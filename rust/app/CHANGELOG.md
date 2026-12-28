@@ -5,22 +5,39 @@ bar of the window and `--version` show it, and Help > What's new shows this file
 program, so a line here is seen by the user: plain words, what one sees, hears or can do).
 
 **How it is kept (rule in `AGENTS.md`, section 7).** A build that goes into `tools\bin` gets the next number and its part here in
-the same step. Every chat that hands code in writes its lines under "Not released yet". At the installation that part gets the
+the same step. The helpers write their lines into the entries they hand in, and the main chat puts them under "Not released yet" when it takes the work in. At the installation that part gets the
 number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, **Faster**, **Known problems**, **Checked**.
 
 ## Not released yet
+
+Nothing yet.
+
+## v0.0.15, 2026-12-27, about 20:15
 
 **Added**
 - While the files of a game are read, the line at the bottom counts along: "reading the game's files: 12 of 40…".
 - Help > Write a report: a row "Pictures" says how many pictures of the object on show were drawn, and how long the program worked for the last one and on average.
 - Inspect > Debug report: what the head only counted is named now, each entry once: what is hidden while this plays (with the reason: it waits for a state, belongs to another look, hangs on a model that is not drawn, a sail that is taken in), the effects that are off, and the lights that cannot be read. At most 12 of each, then "… N more".
 - For checks without a window (for the chats): `--check <file> --ways` plays every show and every shot of the Camera menu and tells in numbers what the film camera did in each: when the show began, its largest step from one picture to the next, where it leaps, whether it goes through a wall of the whole model, how long the object is out of the picture, how long the camera stands inside a part, and whether it is home again at the end.
+- Shows: every one is heard now. Parts that land or dock thud by their weight, a storm roars, the black hole hums, the ground rumbles in Anno 1800 too, and every house has a real explosion. The sounds are the games' own; which one stands for what is our choice.
+- Shows: a house that is put down, upgraded, shot to ruins, blown up, burning or shaken has the sound that the game plays for it, at the moment when it is seen.
+- Shows: shells and bombs (Anno 1800) and the rocks of the volcano (Anno 117) are heard on their way and come closer.
+- Shows: in slow motion the sounds run as slowly and as deep as the picture, and an explosion that runs backwards is heard backwards.
+- Shows: when something cannot begin on an object, the picture says why. Before, a click did nothing.
+- For checks without a window (for the chats): `--strip <name of a show, its group or all>` with `--record <folder>` films a whole show as one sheet of small pictures and tells its numbers; `--check <file.tga> --sounds ["<part of a name>"]` tells what a show plays, when and how loud; `--turns <degrees a second>` lets the camera go round by itself and tells every two seconds how evenly the pictures came.
 
 **Changed**
 - Anno 117: the names come in the language that is set in the game, by itself. The viewer reads it from the game's own account file in your Documents (it only reads it), and the journal says which file it was. A language that you pick yourself still wins (click on the name of the game at the top, "Language of the names"); the first line there is "Like the game" for both games now.
 - The play button under the picture is there only where something plays: an object that moves, the pieces of an open model, the drifting clouds of Anno 1800, or what Space has stopped. A lone rock has none any more.
 - The hint on the time says how the sequence runs: its speed, its scale, and "looped" or "once".
 - Asset list: the short label before a row ends with a whole word and may be 20 letters long ("Residence tier 01", no longer "Residence ti").
+- Light > V-sync is one switch now, on from the start, as in both games. The third choice "every picture equally long" is gone: with the Hippodrome turning it gave 28 to 39 pictures a second where this gives 36 to 47, and they were no more even.
+- Shows: heavy pieces set off slowly and then get faster. Before, a wall fell at full speed in the first moment.
+- "Whirlwind" and "Carried off by a whirlwind": a funnel of many clouds that turns with the pieces, with a ring of dust where it touches the ground, and the dust of the building goes round with it.
+- "Into a black hole": a hole with a glowing disc, and the dust falls into it. The flat black disc is gone.
+- Anno 1800: flags, sails and awnings that the game moves together do so here too, at most three different movements of one kind. Before, each moved by itself. While a show moves an object, each piece moves by itself.
+- Anno 1800: damage tears sails and flags off their poles, as in the game.
+- Shows: a building in pieces stops working. Its hammers and people fall silent when it breaks and are heard again when it stands.
 
 **Fixed**
 - The first show after an object is opened: the camera goes once around the model first, and the show now waits until that is over. Before, a show that builds the model up was over before the camera's shot began, and the camera then never came home: it went on drifting around the model until another show was picked.
@@ -29,11 +46,22 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - A first "Set up add-on" that is stopped leaves no half add-on behind: its files are taken away again, so the next start of Blender sets it up whole instead of taking it for ready. An add-on that was there before stays.
 - After "Launch Blender" the line at the bottom no longer stays at "Checking the Anno add-on before opening Blender…": it says "Blender launched with the Anno add-on ready.", and nothing after Stop or a fault.
 - For checks without a window: `--show <name> <second>` without `--short` ended with "the film camera did not come home", though the camera was right. It now ends after the picture of the show.
+- Shows: the camera no longer hurries down to the street right after the click (Shaken, Lifted and slammed, Collapsing, Felled, bullet time).
+- "Blown up, bullet time: flown through": the camera sets off without a jerk, and it looks back at the pieces and not into the empty air beside them.
+- Anno 1800: flags and sails on something that is turned or that turns with the wind blew to the wrong side. Now they blow with the wind however the object stands. In both games this is also true while a show turns the piece that carries them.
+- Ropes on moving parts of a ship keep their thickness from every side.
+- Under an erupting volcano: the rocks are heard at every building; before, at most buildings they were silent.
+- Anno 117: the catapult is heard when it is drawn and when it fires.
+- Sounds that are stopped fade out and no longer click, and the loudest moments of a show no longer crackle.
+- Anno 117: the small waves of pools and fountains run the way the wind blows.
+
+**Faster**
+- Close to a large building the program no longer draws what lies beside the picture, and the sun's shadow draws only what each part of it needs. In both games, most where a building is made of many pieces: the Hippodrome from close by takes 13 ms a picture instead of 25 (measured in a small picture); with all of it in view it is as fast as before.
 
 **Known problems**
 - Anno 1800: left and right are shared as for headphones. On speakers the game may set sounds further apart.
 - Anno 117: whether a hit in a show still burns as before v0.0.13 was not seen yet; since then the fire takes its files from the game's own list.
-- Full screen: whether the black picture at the switch is gone was not seen on a screen yet, and the three choices of V-sync are not measured in full screen with the free row.
+- Full screen: whether the black picture at the switch is gone was not seen on a screen yet, and V-sync was not measured in full screen.
 - Anno 117: a name that a language does not have is shown in English. What the game shows for it is not known.
 - Anno 1800: people, and parts that carry something, are not moved to the height of the ground that way yet. The log names them.
 - Anno 117: when the game begins such a lasting sound inside a movement is not known; here it begins at the time in the file.
@@ -44,8 +72,18 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Not checked: nobody has listened to the new sounds, the sides and the cone yet; the new rows of the asset list were read as text, not looked at in the window; E during a show was not tried in a window; the guns were not looked at from close by.
 - The play button counts the clouds of Anno 1800 as drifting whenever the game's own light is on; it does not ask the light whether its clouds drift.
 - Anno 117: the language is the one the game saved last. After a change of the language of the game's launcher, start the game once; until then the viewer shows the old one.
-- The games' sounds for a house that is put down, upgraded, shot to ruins, explodes, burns, or stands on shaking ground are found and ready, but the shows do not call them yet; that comes with the next version. For an explosion 1,689 buildings of Anno 1800 have only the quiet sound of tearing down.
 - Not checked: nobody has listened to the falling buildings; the line of the journal about the language and the menu's "Like the game" were not seen in the running window.
+- Not looked at yet: the new whirlwind, the new black hole, and the flags in the wind were checked by numbers and tests only.
+- Nobody has listened to the sounds of the shows yet: how loud they are was set by numbers.
+- The eruption of the volcano itself has no sound, only the shaking and the rocks.
+- Anno 117: the stone of the catapult flies without a sound, as in the game, so "Shelled from far away" is quiet for some seconds; at very large buildings "under fire" begins quietly.
+- "Losing its weight, then crashing down": a strip of a wall can stay up in the air on a house of Anno 1800.
+- "Shelled from far away" on something very small (one person, a window): the camera turns too fast behind the shell.
+- Some shows of the group Assemble begin with an empty picture of up to two seconds on flat or small things.
+- The Hippodrome still turns with 36 to 47 pictures a second on a 160 Hz screen, so its movement is not smooth yet.
+- Water of models: its shadow edge is harder than in the games, foam and leaves on it do not mirror, and in Anno 117 the sun's shine stands a little off by day and night.
+- After Stop on "Launch Blender" the line at the bottom can stay at "Checking the Anno add-on before opening Blender…".
+- Opening an object now and then takes one to two seconds instead of a quarter (2 of 21 openings in a run on no screen), and the picture can stand still for a moment while other programs work the machine hard. The program does not write down late pictures yet, so where the time goes is not measured.
 
 ## v0.0.14, 2026-12-27, about 18:30
 
