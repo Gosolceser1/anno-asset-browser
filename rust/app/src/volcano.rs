@@ -172,7 +172,7 @@ fn moved(by: Way) -> Matrix {
 
 impl Files {
     pub fn read(folder: &Path) -> Result<Self, String> {
-        let game = &Game::open(folder)?;
+        let game = &Game::shared(folder)?;
         let reads = &mut Reads::new(game)?;
         let names = Names::of_117(game)?;
         let (scene, erupts) = scene(game, &names)?;

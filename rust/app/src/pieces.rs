@@ -9,6 +9,7 @@ use anno_effects::outlying::Thing;
 use anno_effects::shape::{Block, Way};
 use anno_effects::targets;
 use anno_effects::through;
+use anno_files::game::Which;
 use anno_render::scene::Stream;
 
 use crate::figure::MORE;
@@ -70,6 +71,33 @@ fn soft(model: &Model, of: &[usize], many: usize) -> BTreeSet<usize> {
     (0..counts.len()).filter(|&piece| counts[piece][1] > counts[piece][0]).collect()
 }
 
+/// Whether the *run* is a prop that Anno 1800 puts under a building, a tile of the quay or the
+/// fence of a field: no .cfg of the object places that, so its entry names the prop itself.
+fn is_mounted_prop(model: &Model, run: &Run) -> bool {
+    let entry = model.drawn.get(run.placement as usize).and_then(|&own| model.entries.get(own));
+    model.which == Some(Which::Anno1800) && entry.is_some_and(|own| own.cfg.ends_with(".prp"))
+}
+
+/// So high above it a mesh is still flat: the shows' own measure, no number of the game.
+const FLAT: f64 = 0.02;
+
+/// Whether what reaches from *low* to *high* is ground: a tile of the quay is flat or goes deeper
+/// than it is high, with its railing; a fence only stands on it (both are built on the height 0).
+fn lies([low, high]: [f64; 2]) -> bool {
+    high <= FLAT - low
+}
+
+/// The *runs* with all that *lies* as the tiles of one part, and the number of that; None:
+/// nothing does.
+fn on_quay(runs: &[Run], lies: impl Fn(&Run) -> bool) -> (Vec<Run>, Option<u32>) {
+    let mut laid = None;
+    let mut found = runs.to_vec();
+    for run in found.iter_mut().filter(|run| lies(run)) {
+        run.part = *laid.get_or_insert(run.part);
+    }
+    (found, laid)
+}
+
 /// Every triangle of the *model* as it rests: for a check that has to look at all of them.
 pub fn at_rest(model: &Model) -> Vec<[Way; 3]> {
     let (rest, each) =
@@ -95,15 +123,24 @@ impl Pieces {
         }];
         let (rest, each) =
             if model.rest.is_empty() { (&model.numbers, EACH) } else { (&model.rest, 3) };
+        let heights = |run: &Run| {
+            let own = 3 * run.triangles.start as usize..3 * run.triangles.end as usize;
+            let high = |&corner: &u32| f64::from(rest[corner as usize * each + 1]);
+            let ends = |[low, top]: [f64; 2], own| [low.min(own), top.max(own)];
+            model.first_like[own].iter().map(high).fold([f64::INFINITY, -f64::INFINITY], ends)
+        };
         let crowd = model.living.as_ref().map(|own| own.crowd(model)).unwrap_or_default();
-        let mut split = split::split(&split::Model {
+        let runs = if model.runs.is_empty() { &all[..] } else { &model.runs };
+        let (runs, laid) = on_quay(runs, |run| is_mounted_prop(model, run) && lies(heights(run)));
+        let cut = split::Model {
             numbers: rest,
             each,
             corners: &model.first_like,
-            runs: if model.runs.is_empty() { &all } else { &model.runs },
+            runs: &runs,
             crowd: &crowd,
             cutouts: &model.holes,
-        })?;
+        };
+        let mut split = split::split_on(&cut, laid)?;
         if let Some(living) = &mut model.living {
             living.on_ground(&mut split);
         }
@@ -268,4 +305,33 @@ fn corners(model: &mut Model, numbers: &[u32]) -> (Vec<f32>, Vec<(u32, u32)>) {
     let mut again: Vec<_> = again.into_iter().map(|((from, _), new)| (from, new)).collect();
     again.sort_unstable();
     (own.into_iter().flat_map(|own| [0.0, 0.0, number(own)]).collect(), again)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_quay_lies_and_a_fence_stands() {
+        assert!(lies([0.0, 0.0]) && lies([-3.5, 0.35]) && lies([0.0, 0.01]));
+        assert!(!lies([0.0, 0.25]) && !lies([-0.05, 0.25]));
+    }
+
+    #[test]
+    fn all_tiles_are_one_part_and_nothing_else_is() {
+        let run = |part: u32| Run {
+            triangles: part..part + 1,
+            part,
+            placement: part,
+            swaying: 0,
+            copied: false,
+            paving: false,
+        };
+        let runs = [0, 1, 2, 3].map(run);
+        let (found, laid) = on_quay(&runs, |own| own.part % 2 == 1);
+        assert_eq!(laid, Some(1));
+        assert_eq!(found.iter().map(|own| own.part).collect::<Vec<_>>(), [0, 1, 2, 1]);
+        assert_eq!(found[3].placement, 3); // it still knows its own entry
+        assert_eq!(on_quay(&runs, |_| false).1, None);
+    }
 }
