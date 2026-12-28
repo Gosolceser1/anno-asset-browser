@@ -151,6 +151,26 @@ impl Item {
         }
     }
 
+    /// Of all that is in it only that recording, when and how often it would come; None: it is not in it.
+    pub fn only(&self, recording: u32) -> Option<Self> {
+        match self {
+            Self::Voice(own) => (own.source.media == recording).then(|| self.clone()),
+            Self::Row(row) => {
+                let mut row = (**row).clone();
+                // The others go whole: what cannot be played would be drawn all the same, and then all is silent.
+                let has = |(weight, own): (i64, Option<Self>)| Some((weight, Some(own?.only(recording)?)));
+                row.choices = row.choices.into_iter().filter_map(has).collect();
+                (!row.choices.is_empty()).then(|| Self::Row(row.into()))
+            }
+            Self::Layer(wait, own) => {
+                let own: Vec<_> = own.iter().filter_map(|own| own.only(recording)).collect();
+                (!own.is_empty()).then(|| Self::Layer(*wait, own))
+            }
+            Self::Chance(share, own) => Some(Self::Chance(*share, own.only(recording)?.into())),
+            Self::Late(wait, own) => Some(Self::Late(*wait, own.only(recording)?.into())),
+        }
+    }
+
     /// Whether anything of it is left to chance.
     pub fn draws(&self) -> bool {
         let varies = |own: &Wait| own.range[0] != own.range[1];
@@ -325,6 +345,10 @@ impl<'a> Tree<'a> {
             What::Sound(source) => {
                 #[cfg(test)]
                 self.tells_silence(own, *source);
+                if let Some(why) = source.is_no_sound() {
+                    self.notes(format!("{id} {why}"));
+                    return None;
+                }
                 let own = self.voice(own, *source);
                 (faded || own.most() > self.quietest).then(|| Item::Voice(Arc::new(own)))
             }
@@ -577,6 +601,16 @@ mod tests {
         [made(EVENT, What::Event(vec![2])), made(2, What::Action { kind: PLAYS, target })]
     }
 
+    #[test]
+    fn what_only_shakes_the_gamepad_is_no_sound() {
+        let of = |is_motion| {
+            let own = What::Sound(Source { media: SWITCH, is_motion, ..Source::default() });
+            let all = event(SWITCH).into_iter().chain([made(SWITCH, own)]).collect();
+            plays(&Bank::made(all, Settings::default()), &told(None, None), false)
+        };
+        assert_eq!((of(false), of(true)), ((vec![SWITCH], 0), (vec![], 1)));
+    }
+
     /// 10 plays the sound 100 and is the usual one, 20 plays 200.
     fn switched(by: By, settings: Settings) -> Bank {
         let switches = vec![(10, vec![100]), (20, vec![200])];
@@ -595,6 +629,39 @@ mod tests {
     fn plays(bank: &Bank, told: &Situation, falls_back: bool) -> (Vec<u32>, usize) {
         let own = playback(&[bank], EVENT, told, Rule { live: &[], falls_back, unsaid: UNSAID });
         (own.voices().iter().map(|own| own.id).collect(), own.notes.len())
+    }
+
+    /// In a layer, in a row within it, and later: the other recordings go, and a row keeps no empty choice.
+    #[test]
+    fn one_recording_of_many() {
+        let bank = Bank::made(event(100).into_iter().chain([sound(100)]).collect(), Settings::default());
+        let own = playback(&[&bank], EVENT, &told(None, None), Rule { live: &[], falls_back: false, unsaid: UNSAID });
+        let voice = |media| {
+            let own = own.voices()[0].clone();
+            Item::Voice(Arc::new(Voice { source: Source { media, ..own.source.clone() }, ..own }))
+        };
+        let turns = Turns {
+            loops: 1,
+            loops_range: [0; 2],
+            transition: 0.0,
+            transition_range: [0.0; 2],
+            avoid_repeat: 0,
+            transition_mode: 0,
+            random_mode: 0,
+            mode: 0,
+            flags: 0,
+            playlist: vec![],
+        };
+        let row = |choices| {
+            Item::Row(Arc::new(Row { id: 9, wait: Wait::default(), turns: turns.clone(), live: vec![], choices }))
+        };
+        let both = row(vec![(1, Some(voice(100))), (2, Some(voice(200))), (3, None)]);
+        let late = Item::Late([5, 6], Box::new(voice(300)));
+        let all = Item::Layer(Wait::default(), vec![voice(100), both, late.clone()]);
+        let of = |own| Some(Item::Layer(Wait::default(), vec![own]));
+        assert_eq!(all.only(200), of(row(vec![(2, Some(voice(200)))])));
+        assert_eq!(all.only(300), of(late));
+        assert_eq!(all.only(400), None);
     }
 
     #[test]

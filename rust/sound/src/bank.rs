@@ -174,6 +174,19 @@ pub struct Source {
     pub silence: Option<f64>,
     /// Anno 117: its file lies in the folder of a language.
     pub is_speech: bool,
+    /// Anno 117: it shakes the gamepad and sounds nowhere.
+    pub is_motion: bool,
+}
+
+impl Source {
+    /// Why it is made by a plugin and gives nothing to hear; None: it has a file, or a silence with a length.
+    pub fn is_no_sound(&self) -> Option<&'static str> {
+        match self.plugin {
+            _ if self.is_motion => Some("only shakes the gamepad"),
+            SILENCE if self.silence.is_none() => Some("is a silence whose length its bank does not say"),
+            _ => None,
+        }
+    }
 }
 
 /// How a container goes through its sounds.

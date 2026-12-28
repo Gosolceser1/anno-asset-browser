@@ -3,7 +3,8 @@
 //! (`anno_effects::eruption`); the mountain, its smoke and lava, the rocks that turn, the smoke
 //! behind them and how one bursts are the game's.
 //!
-//! NOT DRAWN: the lights at the crater, and the hills beside the mountain. NOT PLAYED: its sounds.
+//! NOT DRAWN: the lights at the crater, and the hills beside the mountain. The game's rumble goes with the shaking
+//! of the show (`What::Erupts`).
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;

@@ -426,6 +426,7 @@ impl Rules for Sounds {
             What::Burns => &["incidentsounds/infectedfire"],
             // The ground of this game never shakes.
             What::Shakes => &[],
+            What::Erupts => &[], // it has no volcano
             What::Moves => &[MOVING],
             What::Implodes | What::Plays => &[],
             What::Lands | What::Knocks | What::Blows | What::Pulls => &[],
@@ -450,7 +451,9 @@ impl Rules for Sounds {
             What::Pulls => StandsIn::These(PULLS, None),
             What::Shakes => StandsIn::These(SHAKES, None),
             What::Implodes => StandsIn::These(&[], Some(What::Explodes)),
-            What::Launch | What::Impact | What::Volley | What::Moves | What::Plays => StandsIn::Silence,
+            What::Launch | What::Impact | What::Volley | What::Erupts | What::Moves | What::Plays => {
+                StandsIn::Silence
+            }
             _ => StandsIn::Usual,
         }
     }

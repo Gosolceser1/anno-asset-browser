@@ -2777,11 +2777,11 @@ earthquake, and in Anno 117 nothing explodes. What a show plays then is the **vi
 | in a show | Anno 1800 | Anno 117 |
 |---|---|---|
 | a heavy part lands or docks | 214786 `aui_bld_place_public`, +3: a deep thud and half a second of clatter | 149828 `evt_env_spot_rockfall_impact`, -3: a rock that hits |
-| a light one | 214785 `aui_bld_place_ornamental`, +6: a short knock | 180585 `evt_ee_pro_object_impact`, -3 |
+| a light one | 214785 `aui_bld_place_ornamental`, +6: a short knock | 50105 `evt_ux_3d_construction_farm_module_self_destroy_tp_start` (until 2026-12-27 180585 `evt_ee_pro_object_impact`, which nobody hears from more than 30 to 60 m) |
 | a storm, a whirlwind | 202355 `exp_storm`, +10 | 36677 `evt_env_loc_sea_start`, +3 (the open sea, broad and even), and of 151885 `evt_ux_2d_notification_banner_volcano_phase_p3_winter_start`, +7, only the recording 436686908 `WINDGust_GustHowl_007`: the other one of it is a gong. No event of this game is a storm by its name |
 | a black hole | the same storm, +6, over 276957 `bld_mining_cable_pulley_lp`, -4 | 185343 `evt_ee_pro_portal_lp`, +8, with the sea, +2 |
 | the ground shakes | 276957 (even, 86 % below 120 hertz) with 279014 `env_spot_storyisl_ruins_DebrisExterior_os`, +8: stones that trickle | its own, or the usual |
-| an explosion | its own, or the usual | 147816 `evt_env_spt_volcano_explosion`, +8, and with it what the building has for falling by weapons |
+| an explosion | its own, or the usual | of 147816 `evt_env_spt_volcano_explosion`, +8, only the bang with which it begins, 987780395 `NATDVolc_VolcanoEruptionDirectStereo_v2` (its echo and a second bang come 5 and 8.2 seconds later, when the show is over), and with it what the building has for falling by weapons |
 | an explosion that runs backwards | the one for an explosion, turned round (`Library::makes_backwards`): it swells while the pieces fly back and ends when all shuts | the same |
 
 - Which landings are heard (`noises::thuds`): the hardest first, none within 0.11 s of another, heavy ones 0.3 s apart, each as loud as it is hard. A show that takes a building apart without
@@ -3090,6 +3090,57 @@ All addresses from today's `Anno117.exe` (`code`; nothing at/above `0x1478ed000`
 
 **Two layers: global 2-D state layers plus local 3-D ActiveSounds; the eruption rumble is 2-D, distance-parameterized — not an emitter on the mountain.** Volcano asset 144835 has empty `<SoundEmitter />`. The phase audio state is a global Wwise State (`SetState` on engine `[0x1474702d8]`, no object/emitter argument) plus global RTPCs (`ChangeRTPCGlobal`); it switches the Wwise branches of 2-D events/layers: camera-shake rumble 150066 (`PlaySoundEffect` with no position, no `MaxAttenuation`; its eruption media 570404686), `evt_environment` 3283510066 (world-map 2-D environment, fallout/thunder media), `wwe_music` and murmur events. The only place term for these is RTPC **`gp_volcano_distance` (149702)**: horizontal distance from the listener/camera point passed to `0x142d0d510` (`arg1+0x48`) to the volcano object at `(obj+0x9c, obj+0xa4)` (`0x142d2feae..0x142d2fef4`), recomputed each manager update; Wwise content decides loudness/filter from that value, so the state layer is heard everywhere, scaled by distance to the mountain rather than positioned at it (plus `gp_volcano_current_phase_progress` 149699 and `gp_volcano_winter_ash_amount` 149697). **Separate local 3-D sources** have positions and `MaxAttenuation`: caldera lava spout 147880 (MaxAtt 20, from 30 s, at the caldera splash CFG), ocean boiling 152745 (MaxAtt 10), flowing lava 150495 (MaxAtt 35), wildfire 149834/149832 (MaxAtt 20), rockfall trail/impact 151772/149828 (MaxAtt 375), tremor incident 149424/149918 (MaxAtt 170 at the building/incident) — emitted at their objects, not everywhere. (Protected `0x156…` SetState/PlayEvent bodies and Wwise .bnk RTPC curves were not inspected: UNKNOWN there.)
 - **Old leads marked:** `sound.md` 2721 ("the rumble of the mountain itself (`PhaseAudioState` 149704)") — **confirmed 2026-12-27**: the rumble proper is the CameraShake sound event 150066 state-switched by 149704 (and the state switches the ambience/music/murmur/debris layers listed in 68.1); no sound asset sits on the mountain. `sound.md` 3027–3030 — **confirmed** with the sound now identified (event 150066/570404686 plus the other state-switched bank events); `147816` confirmed named by no asset (has media in BNK_PREPARED but is not called by the phase state). `PhaseAudioState` reader `0x142bcf1b0` and fields `+0x68/+0x6c/+0x70/+0x74/+0x78` confirmed by `code` at `0x142bd0d36..5d` and `0x142bc91a7..e1`.
+
+## The sounds of the shows (both games, 2026-12-27)
+
+### What was read again for them
+
+- **Eruption (Anno 117), confirmed 2026-12-27 in today's `Anno117.exe` with `code`** (job 68 above): `PhaseAudioState` at `0x142bd0d36`, kept at
+  `+224h` (`0x142bd0d4b`); `PhaseAudioStateGroup` at `+68h` (`0x142bc91a7`, `0x142bc91b7`), its default at `+6Ch`; which state it is
+  (`0x142d2fdcf` to `0x142d2fe17`); the state is told at `0x142d35b1b` behind the guards `0x142d35b0e` and `0x142d35b16`, called from
+  `0x142d0d7e5`; `ShakeAudio` at `0x142a86d2f`, kept at `+3Ch` (`0x142a86d3e`); the shake plays it in `0x1435370a0` (`0x143537508` its
+  active flag, `0x143537512` the sound, `0x143537521` compared with the one that plays, `0x14353754e` stops that one) and it is cleared at
+  `0x143159042` to `0x143159067`. Not read again: the call that starts it (named as `0x14353759e` above).
+- **The same in the shipped files, confirmed 2026-12-27:** phase 144837 (`TriggerRockFall` 1, state 149704, shakes 150132 after 1 s for 8 s and
+  152936 after 9 s for 4 s), group 149708, `ShakeAudio` 150066 in `templates.xml` line 24184. In the bank's XML the state of the
+  eruption gives the recording 570404686, every other state but the usual one 388890267.
+- **WRONG as a source of the eruption: 147816.** No asset names it.
+- `rust/sound/src/eruption_117.rs` reads that at run time. NOT TOLD to the banks, as the viewer has none of it: how far the phase is, how far
+  the volcano, how much ash. Anno 1800 has no volcano that erupts, so it has no such sound (`What::Erupts` is empty there).
+
+### All shows measured without a window (2026-12-27, 23:00)
+
+`--check <file> --sounds` tells for each show and each sound now also how loud it is alone at its place (`SILENT`: under -50 dB), and whether it
+came late. 32 shows on four buildings, 128 runs: `residence_tier05_01` and `heavy_06` (Anno 1800), `residence_tier01_01` and `theatre_01`
+(Anno 117). None is silent as a whole, none came late, the loudest moment of each is between -15 and -3 dB. Found and mended, all in Anno 117:
+
+- **The knocks of light pieces** (180585) were silent in 19 of the 32 runs of the theatre: that sound ends between 30 and 60 m from the ear
+  (test `how_far_a_show_is_heard`, which tells for every sound of a show how loud it is from 15 to 300 m). Now 50105, -10 dB at 15 and -17 at 300 m.
+- **The explosion banged again** nine seconds later, when the show was over: 147816 is a whole eruption. Now its first bang alone.
+- **"Only this recording" took nothing away** where all recordings lie in one layer (`Event::only`): so the storm had the gong of its
+  event all the time. `Item::only` goes through layers and rows now.
+
+Left as it is: a shot from far away. The onager that fires at the theatre is so far off that the game's own curve makes its launch silent; under fire in
+bullet time nothing is heard for 14.9 s until it hits, and "Shelled from far away" has 11.4 s between two hits. The stones of the
+volcano are silent where they start and heard as they come near. A stone of the onager has no launch sound of its own (its sound stands in the
+track of the onager). Where two mixers add up, some samples are cut off: at most 4,802 (0.1 s in all) in the earthquake of the house of Anno 117.
+NOT CHECKED: nobody has listened to it; other buildings; the window itself.
+
+### What only shakes the gamepad
+
+Eight sources of the building, rockfall and volcano events of Anno 117 were told as lost files (`998005937`, `981050801`, `996194579`,
+`934879246`, `856192516`, `54430838`, `153005441`, `410534106`). None is lost: the XML files beside the banks call each "Motion Source"
+(`LibId` 26804226 = `0x01990002`): it moves the gamepad and sounds nowhere. `493644620` is a "Wwise Silence" whose length its bank does not say.
+Neither is looked for as a file any more (`Source::is_no_sound`), and the problem list says what each is.
+
+### OPEN: what an event sets before it plays (Anno 117)
+
+The building sounds (`evt_ux_3d_construction_*`) set a switch of their object before they play: the bank's XML has under `ActionSetSwitch`
+the group `sw_building_size` (238758942): `small` (1846755610), `medium` (2849147824) or `large` (4284352190), and for water, marsh and mountain
+also `sw_material_type_environment_only`. We do not carry such an action out (type `0x1901`; `tree.rs::action` follows only what plays), so the
+container takes its usual entry, `medium`: what one hears when a small or a large building is placed or torn down are the recordings of a
+medium one. INFERRED from the files only: in which order the game
+carries the actions of an event out, and for how long the switch counts, was not read in the exe. Nothing is built on it before that.
 
 ## The voices of Anno 117 in the picked language, and sound files by name (2026-12-27)
 

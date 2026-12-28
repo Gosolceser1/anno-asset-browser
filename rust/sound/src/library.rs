@@ -63,8 +63,9 @@ impl Event {
     /// Of all that it begins only that recording; None: it has none.
     fn only(mut self, recording: u32) -> Option<Self> {
         let mut own = (*self.playback).clone();
-        own.items.retain(|own| own.1.voices().iter().any(|own| own.source.media == recording));
-        (self.voices, self.playback) = (own.items.len(), Arc::new(own));
+        let items = own.items.into_iter();
+        own.items = items.filter_map(|(at, own)| Some((at, own.only(recording)?))).collect();
+        (self.voices, self.playback) = (own.voices().len(), Arc::new(own));
         (self.voices > 0).then_some(self)
     }
 }
@@ -133,7 +134,7 @@ fn has_chance(all: &[Item]) -> bool {
 
 impl Library {
     pub fn open(folder: &Path) -> Result<Self, String> {
-        let game = Arc::new(Game::open(folder)?);
+        let game = Game::shared(folder)?;
         let rules: Box<dyn Rules> = match game.which {
             Which::Anno1800 => Box::new(rules_1800::Sounds::read(game.clone())?),
             Which::Anno117 => Box::new(rules_117::Sounds::read(&game)?),
@@ -301,7 +302,13 @@ impl Library {
     pub fn happens(&self, whose: &Whose, what: What, around: &Around) -> Vec<Event> {
         let plain = |own: Vec<i64>| own.into_iter().map(|own| Picked::new(own, 0.0)).collect::<Vec<_>>();
         let (mut sounds, mut values, mut other) = (Vec::new(), Values::default(), None);
+        let mut states = None;
         match (whose, self.list_for(whose, what)) {
+            _ if what == What::Erupts => {
+                let own = self.rules.eruption();
+                sounds = plain(own.iter().map(|own| own.0).collect());
+                states = own.map(|own| own.1.clone());
+            }
             (Whose::Sound(own), _) => sounds = plain(vec![*own]),
             (_, Some((own, list))) => {
                 sounds = plain(self.rules.index().sounds(own, list));
@@ -313,7 +320,8 @@ impl Library {
                 StandsIn::These(own, more) => (sounds, other) = (own.to_vec(), more),
             },
         }
-        let (told, mut notes) = (self.told(&values, around), Vec::new());
+        let (mut told, mut notes) = (self.told(&values, around), Vec::new());
+        told.states.extend(states.into_iter().flatten());
         let event = |own: Picked| {
             let found = self.event(own.sound, &told, &mut notes)?;
             let found = Event { louder: own.louder, ..found };
@@ -600,6 +608,10 @@ mod tests {
             let mut has_all = true;
             // What is played by an object that has none of its own.
             let nobody = Whose::Asset(0);
+            // Only one of the two games has a volcano.
+            let erupts = own.happens(&nobody, What::Erupts, &Around::default());
+            eprintln!("Erupts: {:?}", erupts.iter().map(|own| (&own.name, own.is_looped, own.voices)).collect::<Vec<_>>());
+            assert_eq!(erupts.iter().any(|own| own.voices > 0), !is_old);
             use What::{Blows, Built, Burns, Explodes, Knocks, Lands, Pulls, Ruined, Shakes, Shot, Upgraded};
             for what in [Built, Upgraded, Ruined, Shot, Explodes, Burns, Shakes, Lands, Knocks, Blows, Pulls] {
                 let begins = std::time::Instant::now();
@@ -1073,6 +1085,52 @@ mod tests {
                 let when = format!("loudest at {at:.2} s, over at {until:.2} s, {loud:.0} dB");
                 called.truncate(8);
                 println!("CALL {guid} {name}: {goes}, {many}; {below}; {when}; made of {}", called.join(", "));
+            }
+        }
+    }
+
+    /// ANNO_GAMES as above; ANNO_SOUNDS, if it is there: numbers of sounds, as 180585|147816:987780395 (of that only
+    /// one recording), in place of what `stands_in` says. How loud what a show plays for each thing still is from so far away, in decibels below what fits.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn how_far_a_show_is_heard() {
+        const FROM: [f64; 7] = [15.0, 30.0, 60.0, 90.0, 130.0, 200.0, 300.0];
+        const QUIET: f64 = 0.1; // so that nothing is cut off
+        let asked = std::env::var("ANNO_SOUNDS").unwrap_or_default();
+        let number = |own: &str| own.parse::<i64>().ok();
+        let sound = |own: &str| match own.split_once(':') {
+            Some((sound, only)) => Some((number(sound)?, only.parse::<u32>().ok())),
+            None => Some((number(own)?, None)),
+        };
+        let asked: Vec<_> = asked.split('|').filter_map(sound).collect();
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let own = Arc::new(Library::open(Path::new(folder)).unwrap());
+            println!("FAR {:?}: from {FROM:?} metres", own.game.which);
+            use What::{Blows, Built, Explodes, Knocks, Lands, Pulls, Ruined, Shakes, Shot};
+            let mut all: Vec<(String, Vec<Event>)> = Vec::new();
+            if asked.is_empty() {
+                for what in [Built, Ruined, Shot, Explodes, Shakes, Lands, Knocks, Blows, Pulls] {
+                    let found = own.happens(&Whose::Asset(0), what, &Around::default());
+                    all.push((format!("{what:?}"), found));
+                }
+            }
+            for (sound, only) in &asked {
+                let found = own.event(*sound, &Situation::default(), &mut Vec::new());
+                let found = found.and_then(|own| only.map_or(Some(own.clone()), |only| own.only(only)));
+                all.extend(found.map(|own| (sound.to_string(), vec![own])));
+            }
+            for (what, found) in all {
+                let level = |away: f64| {
+                    own.looks(view(0.6 * away, 0.8 * away));
+                    let makes = found.iter().map(|event| own.makes(event, "", [0.0; 3])(0.0));
+                    let mut mixer = crate::mixer::Mixer::new(makes.collect(), own.ears());
+                    let frames = mixer.render(3 * crate::clip::RATE as usize, QUIET);
+                    let loud = frames.iter().flatten().map(|own| f64::from(*own).abs());
+                    let most = loud.fold(0.0, f64::max) / QUIET / f64::from(i16::MAX);
+                    format!("{:4.0}", 20.0 * most.max(1e-6).log10())
+                };
+                let names: Vec<_> = found.iter().map(|own| own.name.as_str()).collect();
+                println!("FAR {what} {}: {}", FROM.map(level).join(" "), names.join(" + "));
             }
         }
     }

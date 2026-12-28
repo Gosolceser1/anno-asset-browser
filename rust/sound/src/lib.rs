@@ -14,6 +14,7 @@ pub mod cone;
 pub mod cues;
 pub mod curves;
 pub mod ear;
+mod eruption_117;
 pub mod filter;
 pub mod happens;
 pub mod index;
