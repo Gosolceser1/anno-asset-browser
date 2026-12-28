@@ -368,8 +368,9 @@ impl<'a> Maker<'a> {
                 }
             };
             let Some((node, held, mesh)) = self.part(part, sequence) else {
-                // It is told as a hole and left out on purpose: no part that failed.
-                self.report.all -= usize::from(is_hole(part));
+                // A hole is told as one and left out on purpose. One whose mesh cannot be read has failed.
+                let is_left_out = is_hole(part) && self.model(&part.mesh).is_ok();
+                self.report.all -= usize::from(is_left_out);
                 continue;
             };
             let (outer, stands) = self.turned(part, node);
