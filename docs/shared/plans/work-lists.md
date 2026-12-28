@@ -223,7 +223,7 @@ Chat: c1588313-3f7a-40af-82a7-b195e072e416
 - [?] The Windows user folder stands in 17 tracked files (14 docs): a placeholder before the first release?
 - [w] (2026-12-28, 05:50: jobs 83 to 90 answered and saved; 89 confirmed by checks, 90 by files but for one link; the queue is empty; `files` and `shows` are asked which of their files waits for a read in an exe, a job is written when one names it) DeepSeek: its queue in `engine-work-plan.md` is never empty and holds only what a helper's job waits for; its answers are saved
   on `main` and passed on to the helper that waits.
-- [>] Merge each helper's commits after `checks` has read them and said `OK` (the user, 2026-12-27, about 20:25: "Yes, merge them":
+- [w] (2026-12-28, 05:55: every commit `checks` said OK to is merged and pushed, main at 0af854c and after; waiting: files above 1c05d2c with its faster list, drawing's mend of the growing memory, shows' hanging parts) Merge each helper's commits after `checks` has read them and said `OK` (the user, 2026-12-27, about 20:25: "Yes, merge them":
   the main chat merges without asking each time; it never pushes).
 - [w] Delete the old chats' folders in `CHATS`: every helper has its `plan.md` now (2026-12-27, 20:20), but the half-done pieces
   in `CHATS/optimizations/handin/last/half-done` are still read by `drawing` and `files`; they go when D3 and F3, F7 are done.
