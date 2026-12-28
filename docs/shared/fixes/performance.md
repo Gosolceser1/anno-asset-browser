@@ -1256,6 +1256,7 @@ It makes no opening shorter. The same tour as for D2, on no screen; a compiler r
 
   | Program | One opening adds | Round 2 | Round 8 | Round 14 |
   | --- | --- | --- | --- | --- |
+  | v0.0.15 | +1.16 | 2,444 | 2,508 | 2,547 |
   | 75b45e9, `main` just before D3 | +0.54 | 2,759 | 2,795 | 2,834 |
   | 8a7114a, with D3 (measured by `drawing`) | +3.31 | 2,478 | 2,644 | 2,828 |
   | v0.0.16, with D3 | +3.90 | 2,845 | 3,154 | 3,218 |
