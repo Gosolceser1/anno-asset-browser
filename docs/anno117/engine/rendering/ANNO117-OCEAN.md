@@ -13,7 +13,7 @@ tried), **NOT FOUND**. Viewer status: EXACT / CLOSE / APPROXIMATE / MISSING / UN
 **Evidence-base correction (2026-12-05; supersedes the 2026-11-30 "packed exe" note).** `Anno117.exe` is **not**
 packed in the sense that note claimed: Binary Ninja's view (view_1, `tools/Anno117.exe.bndb`) is the same file at the
 same addresses, and BN reads `CEngineSettings` at `0x14555f918`, the address the on-disk PE section table gives
-(PROVEN 2026-12-05). The earlier "BN" addresses in this note (`0x1451e4818..0x1451e4f90`) are the **Anno 1800**
+(PROVEN 2026-12-05). The "BN" addresses that this map had before that day (`0x1451e4818..0x1451e4f90`) are the **Anno 1800**
 addresses of the same strings; the byte search of both executables is
 `research/anno117/engine/tables/ANNO117-STRING-VA-CROSSCHECK.tsv`. The exe *is* protected at its entry and its
 section names are non-standard (code also lives in `.rdata`/`.udata`; see `docs/anno117/engine/ANNO117-ENGINE-MAP.md`
@@ -22,14 +22,42 @@ with the PE section table; UTF-16 strings still have no BN string-index entry an
 
 ## Contents
 
-1. [What the engine ships](#1-what-the-engine-ships)
-2. [The surface: `water_ocean.fx`](#2-the-surface-water_oceanfx)
-3. [The simulation: `ocean_simulation.fx`](#3-the-simulation-ocean_simulationfx)
-4. [What `Anno117.exe` says](#4-what-anno117exe-says)
-   4.1. [Wave and churn particles, physical-wave and foam maps](#41-wave-and-churn-particles-physical-wave-and-foam-maps-job-1-2026-12-26)
-5. [Open questions and searches](#5-open-questions-and-searches)
-6. [Viewer status](#6-viewer-status)
-7. [Next steps](#7-next-steps)
+- [Open issues](#open-issues)
+- [1. What the engine ships](#1-what-the-engine-ships)
+- [2. The surface: `water_ocean.fx`](#2-the-surface-water_oceanfx)
+- [3. The simulation: `ocean_simulation.fx`](#3-the-simulation-ocean_simulationfx)
+- [4. What `Anno117.exe` says](#4-what-anno117exe-says)
+  - [4.1 Wave and churn particles, physical-wave and foam maps (job 1, 2026-12-26)](#41-wave-and-churn-particles-physical-wave-and-foam-maps-job-1-2026-12-26)
+- [5. Open questions and searches](#5-open-questions-and-searches)
+- [6. Viewer status](#6-viewer-status)
+- [7. Next steps](#7-next-steps)
+- [Pictures that float on the sea: `model_ocean_decal.fx` (ShaderID 26, 22 materials; 2026-12-27)](#pictures-that-float-on-the-sea-model_ocean_decalfx-shaderid-26-22-materials-2026-12-27)
+- [Model water wind: starting heading, drift, state and shader reads (job 122, 2026-12-27, installed exe)](#model-water-wind-starting-heading-drift-state-and-shader-reads-job-122-2026-12-27-installed-exe)
+- [Job 69: how the wind turns in Anno 117 (2026-12-27, installed exe, raw `code`; addresses < 0x1478ed000)](#job-69-how-the-wind-turns-in-anno-117-2026-12-27-installed-exe-raw-code-addresses--0x1478ed000)
+- [Job 63 (c): does the wind reach the water? (2026-12-27, installed exe, plain code)](#job-63-c-does-the-wind-reach-the-water-2026-12-27-installed-exe-plain-code)
+- [CWaterManager (MT_WATER) and the shared wave clock (job 123, 2026-12-27, installed exe + shipped data)](#cwatermanager-mt_water-and-the-shared-wave-clock-job-123-2026-12-27-installed-exe--shipped-data)
+  - [1. Identity: MT_WATER = id 30 = `rd3d::CWaterManager` (PROVEN)](#1-identity-mt_water--id-30--rd3dcwatermanager-proven)
+  - [2. Shared wave clock: `CWaterManager+0x64850` (PROVEN, rate 1.0 s/s)](#2-shared-wave-clock-cwatermanager0x64850-proven-rate-10-ss)
+  - [3. `cbWater`: the 136-byte block at `water+0x64868` (PROVEN)](#3-cbwater-the-136-byte-block-at-water0x64868-proven)
+  - [4. OceanSimulator (`water+0x4710`) and the water FFT simulation (PROVEN)](#4-oceansimulator-water0x4710-and-the-water-fft-simulation-proven)
+  - [5. Shipped water parameters, textures and effects (PROVEN, shipped data + exe)](#5-shipped-water-parameters-textures-and-effects-proven-shipped-data--exe)
+  - [6. Water passes: registration, order and gates (PROVEN; callbacks in installed exe)](#6-water-passes-registration-order-and-gates-proven-callbacks-in-installed-exe)
+  - [7. Viewer status (read-only check of current Rust/Python code; gaps)](#7-viewer-status-read-only-check-of-current-rustpython-code-gaps)
+  - [8. UNKNOWNs and protected targets (not inspected)](#8-unknowns-and-protected-targets-not-inspected)
+  - [9. What an object's water lacks, and what an open sea would take (renderer chat, 2026-12-27; read, nothing built)](#9-what-an-objects-water-lacks-and-what-an-open-sea-would-take-renderer-chat-2026-12-27-read-nothing-built)
+- [Model water: every shipped material beside our reader (window chat, 2026-12-27)](#model-water-every-shipped-material-beside-our-reader-window-chat-2026-12-27)
+- [Model water: the shipped shader beside ours, line by line (renderer chat, 2026-12-27)](#model-water-the-shipped-shader-beside-ours-line-by-line-renderer-chat-2026-12-27)
+
+## Open issues
+
+- The sea itself (`water_ocean.fx`, `ocean_simulation.fx`) is not drawn. What it would take, 18 parts: "[9. What an object's water lacks](#9-what-an-objects-water-lacks-and-what-an-open-sea-would-take-renderer-chat-2026-12-27-read-nothing-built)".
+  The user had the earlier stand-in removed (2026-12-20) and has not decided on a new one.
+- The body of the surface pass is protected (`0x14a5db820`): UNKNOWN. The other UNKNOWN places of the water manager: "[8. UNKNOWNs and protected targets](#8-unknowns-and-protected-targets-not-inspected)".
+- Object water: six differences between the shipped shader and ours, listed in "[Model water: the shipped shader beside ours](#model-water-the-shipped-shader-beside-ours-line-by-line-renderer-chat-2026-12-27)". Job D4.
+- Object water: `BRDF_FLAG_DISABLE_GI` for the probes on water and glass was not looked at.
+- Object water: what our reader gives for a number that a material leaves out was read, not counted over all 851 materials.
+- Pictures that float on the sea (`model_ocean_decal.fx`) write no depth here; their place among the passes is UNKNOWN.
+- From the older build and not asked again in the installed exe: the sections "Open questions and searches" and "Next steps".
 
 ## 1. What the engine ships
 
@@ -150,7 +178,7 @@ The engine's render-target names are ASCII and **BN-readable in one block at `.u
 `RTT_POST_INTERMEDIATE` `0x145562138`, `RTT_DEFAULT_DEPTH_COPY` `0x145562150`, `RTT_DESATURATE_MASK` `0x145562168`,
 `RTT_REFLECTION_MASK` `0x145562180`, `RTT_REFLECTION` `0x145562198`, `RTT_UNKNOWN` `0x1455628c8`.
 
-**Correction:** the block `0x1451e4818..0x1451e4f90` quoted earlier is the **Anno 1800** block (same strings,
+**Correction:** the block `0x1451e4818..0x1451e4f90` that this map quoted before 2026-12-05 is the **Anno 1800** block (same strings,
 different game). In particular `RTT_SKY_CUBEMAP` does **not** exist in Anno117.exe at all (0 occurrences,
 `ANNO117-STRING-VA-CROSSCHECK.tsv`), and `RTT_DEFAULT_WITH_VELOCITY` **is** a 117 engine string (0x145561d08) — the
 earlier note had both backwards. The 117 water shader's `RenderTarget = RTT_DEFAULT_WITH_VELOCITY` therefore names a
@@ -176,7 +204,7 @@ the Coliseum event; the remaining categories are ships/units 64, wildlife 14, li
 additional 11 old files under `data/base/graphics/library/effects/_deprecated/particles/` mirror the Anno 1800 names
 (`water_wave_ship_move_01_loop`, `water_splash_large_we_01`, etc.); the active 117 streams are the 8 above. So the
 ship wake (`ship_wave_01` + churn in DLC01) comes from ship/unit configs; buildings and fountains have none, and
-`model_water.fx` does not sample the physical-wave or foam maps (below).
+`model_water.fx` does not sample the physical-wave or foam maps (`+0xF0` and the foam map of this section).
 
 **Settings, resources and formats (PROVEN).** The water quality applier `0x1422a92e0` writes `settings+0x154` =
 0 / 1280 / 1280 / 1440 for levels 0..3 (and `+0x158` 16/32/64/128, `+0x14c` 0.5/0.5/0.5/1.0). Level 3 gives a
@@ -186,7 +214,7 @@ level 0 has Wtex=0). `settings+0x15F` is the physical-waves switch; `0x14afb8640
 `0x14260af20`/`0x14260d200`). `+0x15C` and `+0x15D` are the planar-reflection switches of `0x14260d200`.
 
 The render/camera object at `[0x1472E72F8]` (TAA doc reaches its camera list at `+0x208`; the same object holds the
-water maps below) gets its resources lazily in `0x14260d200` → `0x14260d5e0`:
+water maps of the next list) gets its resources lazily in `0x14260d200` → `0x14260d5e0`:
 - `+0xF0` = RTT `RT_PHYSICAL_WAVES` (logical RTT id `0x11`, created via `0x1426053f0`); state map, two channels:
   shader `Texture2D<float2> cPhysicalWavesMap`, UAV `RWTEX_FORMAT("rg16f") cPhysWavesRT0`; channels x = current
   height, y = previous height.
@@ -321,10 +349,13 @@ water maps below) gets its resources lazily in `0x14260d200` → `0x14260d5e0`:
 
 **Viewer status (117).** The 117 sea itself is MISSING (no deferred G-buffer/velocity/wetness pass, §2). The
 particle/simulation path decoded here is PROVEN in the exe/shaders but is not yet built; `model_water.fx` has no
-access to the maps in the engine either. The copy slot name and the exact RTT descriptor dwords remain UNKNOWN as
-noted above.
+access to the maps in the engine either. The copy slot name and the exact RTT descriptor dwords remain UNKNOWN,
+as this section says at each.
 
 ## 5. Open questions and searches
+
+Written 2026-12-05 for the older build. Section "CWaterManager (MT_WATER) and the shared wave clock" (2026-12-27, installed exe) names the passes of the
+simulation and when they run.
 
 - effect loader functions and the ocean patch grid constants;
 - `.fxo` variant defines (`FFT_MAX_MAP_SIZE`, thread groups, velocity define) — needs the cache variant;
@@ -353,7 +384,7 @@ noted above.
 4. Decode the `RTT_DEFAULT_WITH_VELOCITY` / `RTT_REFLECTION_MASK` / `RTT_WETNESS_MASK` registration and formats (the
    deferred G-buffer layout) — that is the prerequisite for ever drawing the 117 sea.
 
-## Pictures that float on the sea: model_ocean_decal.fx (ShaderID 26, 22 materials; 2026-12-27)
+## Pictures that float on the sea: `model_ocean_decal.fx` (ShaderID 26, 22 materials; 2026-12-27)
 
 - PROVEN, shipped shader: it is pulled toward the camera by 0.1 m, without cDepthBiasFactor (:61), and writes its depth in the pass of the normals and in the light (`ZWriteEnable TRUE`, :198, :219, :233).
 - PROVEN: it throws no shadow in the sun (0x1424b5cb0 followed for number 26).
@@ -365,7 +396,7 @@ All addresses are the installed `Anno117.exe` (below `0x1478ed000` unless marked
 
 **Why the viewer has a constant starting direction (PROVEN).** The viewer's ripple wind comes from the environment renderer constructor `0x142570cd0` (factory case 35 at `0x1422b5cf8`; class vtable `0x145598ac8`; stored into global **`[0x1472e72e8]`** at `0x142571238 48 89 3D A9 60 D7 04`). The constructor initialises its wind direction to `(1.0, 0.0)`:
 - `0x14257124f 48 C7 47 54 00 00 80 3F` (`q[+0x54] = 0x3F800000` → float `+0x54 = 1.0`, `+0x58 = 0.0`), `0x142571257 C7 47 44 CD CC 4C 3E` (`+0x44 = 0.2f`), `0x14257125e C7 47 48 CD CC CC 3E` (`+0x48 = 0.4f`), `0x142571265 48 C7 47 5C 00 00 80 3F` (`+0x5c = (1.0, 0.0)`), `0x14257126d 89 77 64` (`+0x64 = 0`), `0x142571270 48 C7 47 68 00 00 80 3F` (`+0x68 = (1.0, 0.0)`), and `q[+0x4c] = 0` (`+0x4c` heading, `+0x50` strength).
-- That `(1.0, 0.0)` is only the environment renderer's *initial* direction; the game replaces it every frame from the live heading (`0x142573450`, below). The viewer reads this constructor store: `app/wave_settings_117.py:78-85,144`, `app/water_ripples_117.py:217`, `rust/files/src/ripples_117.rs:89-94,119-125`, `rust/render/src/ripples.rs:72-73`, `rust/render/shaders/ripples_117_spectrum.frag:56-59` emit `const vec2 WIND = vec2(1.0, 0.0)`. Thus the viewer keeps the exe's initial direction for ever.
+- That `(1.0, 0.0)` is only the environment renderer's *initial* direction; the game replaces it every frame from the live heading (`0x142573450`, in this section). **REPLACED 2026-12-27 for the viewer** ("Job 63 (c)": it takes the live wind now); as it was then: the viewer reads this constructor store: `app/wave_settings_117.py:78-85,144`, `app/water_ripples_117.py:217`, `rust/files/src/ripples_117.rs:89-94,119-125`, `rust/render/src/ripples.rs:72-73`, `rust/render/shaders/ripples_117_spectrum.frag:56-59` emit `const vec2 WIND = vec2(1.0, 0.0)`. Thus the viewer keeps the exe's initial direction for ever.
 
 **Wind-feature settings (shipped data + reader, PROVEN).** WeatherFeature asset GUID **140832** (`assets.xml:233662`) has an empty `<WindFeature>` (`assets.xml:233665`); the values are the defaults in `properties.xml:4623-4628`: `WindIndicatorDecalCfg data/base/graphics/engine/feedback/wind_direction_decal.cfg`, `ChangeAfter_Min 600000`, `ChangeAfter_Max 1200000`, `BlendDuration 120000`, `MaxAngleChange 90` (degrees). Installed reader **`0x142bd3780`** takes them into `arg1` (the WindFeature data block): `WindIndicatorDecalCfg` → `+0x10` (`0x142bd37b8`), `ChangeAfter_Min` → `+0x18` (`0x142bd3821` call `0x14042ead0`), `ChangeAfter_Max` → `+0x20` (`0x142bd3847`), `BlendDuration` → `+0x28` (`0x142bd386d`), `MaxAngleChange` → `+0x30` float (`0x142bd3893` call `0x14042e8e0`).
 
@@ -406,7 +437,7 @@ All addresses are the installed `Anno117.exe` (below `0x1478ed000` unless marked
 
 **Viewer impact and what would make it match.** The viewer's small-wave spectrum (`rust/render/src/ripples.rs` + `ripples_117_spectrum.frag`, and the Python twin `app/water_ripples_117.py`) computes the FFT slopes of `model_water.fx` with a fixed `WIND = (1, 0)` and only varies `cWaveTime`; it therefore neither turns nor follows the game's gust/turn drift. The viewer already implements the turn rules (`rust/files/src/wind.rs`: `Turning::of_117` from `properties.xml`, first turn `(min+max)/2`, later waits `[ChangeAfter_Min, ChangeAfter_Max]`, ±`MaxAngleChange` blended over `BlendDuration`, own PRNG) for cloth/plants. What is still missing in the viewer for model water: feed that live angle's `(cos, sin)` as `WIND` into the ripple spectrum (and regenerate/redraw slopes when the heading changes), and note the game's first random heading (protected) and its protected RNG are not recoverable from plain code. `WaveSettings.wind_speed`/fetch/depth/directionality/seed and band 3 values are unaffected (ambient `<Water>`). The `start_seconds` value used by both viewers comes from the START pattern at `0x14afaa0f3`, which lies inside protected constructor `0x14afa9dc0` (≥ `0x1478ed000`) — not verified here (**UNKNOWN, protected**).
 
-**Compared with the Rust viewer (renderer chat, 2026-12-27).** All of model_water.fx agrees (no wind in the shader, foam by `cTimer.x * 0.01`, the slopes of band 3) but for this: the viewer's slopes always run towards (1, 0). That the waves take the live wind was INFERRED in job 122; **job 63 below proves it in plain code** (`0x1423573b0` → `0x142354700` writes `cSpectrumParams` `WindDirection` from `env+0x54/+0x58`). What remains the viewer's own: `rust/render/src/ripples.rs` + `ripples_117_spectrum.frag` still use fixed `(1,0)`.
+**Compared with the Rust viewer (renderer chat, 2026-12-27).** All of model_water.fx agrees (no wind in the shader, foam by `cTimer.x * 0.01`, the slopes of band 3) but for this: the viewer's slopes always run towards (1, 0). That the waves take the live wind was INFERRED in job 122; **job 63 proves it in plain code** (section "Job 63 (c)") (`0x1423573b0` → `0x142354700` writes `cSpectrumParams` `WindDirection` from `env+0x54/+0x58`). **REPLACED 2026-12-27:** built since then, see "Job 63 (c)". Until then the viewer's own: `rust/render/src/ripples.rs` + `ripples_117_spectrum.frag` still use fixed `(1,0)`.
 
 **Recorded UNKNOWNs (protected targets ≥ `0x1478ed000`, not inspected).** `0x14d65cd38` (initial random heading; contains old site `0x14d65f880`), `0x14d6b31a0` (manager slot 24 via thunk `0x142d386c0`, weather/session apply), `0x14a399640` (writer of `env+0x4c` at `0x14a399767`, calls `0x142573450`), `0x1482f3710` (random integer wait `[ChangeAfter_Min, ChangeAfter_Max]`) and `0x1482fa620` (RNG state advance called from `0x140458ad0`), `0x14a2ca1f0` (send target via thunk `0x1422d9cd0` at `0x143bfcd1b`), `0x14a3bb7d0` (ambient `<Water>` sub-reader), `0x14afa9dc0` (water renderer ctor; contains `start_seconds` site `0x14afaa0f3`), `0x14afb32d0` (only reader of `water+0x98` ocean-simulation effect, at `0x14afb3499`), plus the writer of `cSpectrumParams`/`cWaveTime` in that protected water-renderer code, the source of `V+0x40c` (ambient record `+0x374`), and the manager registry pointer for factory type 175.
 
@@ -426,7 +457,7 @@ All addresses are the installed `Anno117.exe` (below `0x1478ed000` unless marked
     - confirmed 2026-12-27 (`checks`, read again with `code` in today's exe). **No longer UNKNOWN:** the way from here to `env+0x4c` is PROVEN. `0x14a2ca1f0` writes command 303 (`0x14a2ca252`: FFF47D0Bh xor the number at 0x155ef9474 = 12Fh) with now-100, the last angle sent, now+100 and the angle of now; case 303 (`0x1422c795d`) hands them to `0x14a399640`, and `0x14a2ca38f` has a direct call to the same.
   - **Shipped effect:** turns every 10–20 minutes (`ChangeAfter_Min` 600000 .. `Max` 1200000 ms, wait drawn between), by up to ±90° (`MaxAngleChange`), blended over 120 s (`BlendDuration`) along the shortest arc; strength changes continuously only by the gust formula `±0.103` and the stream-driven `env+0x40` add, no strength scheduler.
 - **(c) Readers (raw confirmed today):**
-  - confirmed 2026-12-27 (`checks`): the reads at the addresses named below stand there. What each reader does with them was not read again.
+  - confirmed 2026-12-27 (`checks`): the reads at the addresses of this list stand there. What each reader does with them was not read again.
   - **Cloth:** **`0x142533410`** (called from cloth frame update `0x142534440` at `0x1425345bf`): reads dir `+0x54` at `0x14253379a`, `+0x58` at `0x14253379f`, strength `+0x50` at `0x1425337a4`; builds cloth force from wind dir/strength.
   - **Particles:** **`0x1424c4510`** (called from `0x1425a2440`): loads env global at `0x1424c4a66 48 8B 05 7B 28 E2 04`, reads `+0x58`/`+0x54` at `0x1424c4a6d/72`, strength `+0x50` at `0x1424c4c36`, adds camera-basis wind motion; also `0x1425a3c90` reads `+0x50` at `0x1425a4358` (entry wind factor `min(strength,2)`).
   - **Water:** **`0x1423573b0`** (water FFT spectrum): reads live dir `+0x54/+0x58` twice at `0x142357470/47a` and `0x1423574b2/4bc`, feeds `0x142354700` `WindDirection` (+0x24/+0x28 stores `0x1423548f4/8f8`) → water buffer `+0x4748`; **`0x1426093a0`** (water-manager table method): reads dir `+0x54/+0x58` at `0x142609422/427`, accumulates `dir * frame_ms/1000 * 0.02` (`1000` at `0x1463245bc`, `0.02` at `0x146323844`) into `+0x4118/+0x411c`, scaled copies ×0.55/×0.47/×1.70 into `+0x4128..+0x4134` (`0x14260948c..4dc`). Also `0x142318f60` (wind-vane alignment mode 2) reads dir at `0x14231912d/132`; `0x142564bd0` cbPerFrame writer reads `+0x50/+0x54/+0x58` at `0x142565699/69f/6a5`.
@@ -504,7 +535,7 @@ All addresses are the installed `Anno117.exe` (390,386,168 bytes, 2026-12-10 16:
   - `0x14260e5f7 48 8B 05 CA 0A E6 04` (`mov rax,[0x14746f0c8]`), `0x14260e5fe 80 B8 C0 03 00 00 00` (`cmp byte [rax+0x3c0],0`), `0x14260e605 74 53` — only when the main view flag `[0x14746f0c8]+0x3c0 != 0`.
   - `0x14260e607 48 8B 05 02 10 E6 04` (`mov rax,[0x14746f610]`), `0x14260e60e 48 8B 88 C8 3D 00 00` (`mov rcx,[rax+0x3dc8]` = view object), `0x14260e615 8B 41 34` (`mov eax,[rcx+0x34]` = unsigned frame delta ms), `0x14260e61c C4 E1 FA 2A C0` (`vcvtsi2ss`), `0x14260e621 C5 FA 5E 05 93 5F D1 03` (`vdivss xmm0,xmm0,[0x1463245bc]` = **1000.0f**, bytes `00 00 7A 44`), `0x14260e629 C5 FA 58 8B 50 48 06 00` (`vaddss xmm1,xmm0,[rbx+64850h]`), `0x14260e631 C5 FA 11 8B 50 48 06 00` (`vmovss [rbx+64850h],xmm1`). Formula: **`clock += frame_ms / 1000.0` → 1.0 wave-second per real second**.
   - **Reset:** `0x14260e637 48 8B 05 88 0A E6 04` loads `[0x14746f0c8]`; `0x14260e640 48 8B 88 20 02 00 00` loads `[rax+0x220]`; `0x14260e647 48 C1 E9 35` (`shr rcx,0x35` = bit 53 = mask `0x20000000000000`); `0x14260e64b F6 C1 01` (`test cl,1`); `0x14260e650 C7 83 50 48 06 00 00 00 48 43` = `mov dword [rbx+64850h], 0x43480000` (**200.0f**). Same bit 53 is the engine reset mask used by the physical-wave compute (`0x14260ec66`) and the wind writer (`0x14256572a`).
-- **Running state:** the clock is advanced in the manager lifecycle slot (`+0x50`) before passes A–D, regardless of the physical-wave switch `settings+0x15f` (that switch only gates the step flag below). It is read in plain code only by `0x1426126c0` for `cbWater.cWaveTime` (`0x142612b15`) and written by `0x14260e190`; the protected ctor is another writer (not inspected; initial value UNKNOWN; the plain reset writes 200.0f, matching the value the viewer pattern at `0x14afaa0f3` reads — protected, UNKNOWN).
+- **Running state:** the clock is advanced in the manager lifecycle slot (`+0x50`) before passes A–D, regardless of the physical-wave switch `settings+0x15f` (that switch only gates the step flag of the simulation). It is read in plain code only by `0x1426126c0` for `cbWater.cWaveTime` (`0x142612b15`) and written by `0x14260e190`; the protected ctor is another writer (not inspected; initial value UNKNOWN; the plain reset writes 200.0f, matching the value the viewer pattern at `0x14afaa0f3` reads — protected, UNKNOWN).
 - **Compared with Anno 1800 (not carried over):** 1800's clock `0x141daa5b0` (vtable slot 9 at `0x1451fb848`) does `[this+0x40] += frameMs/1000 * 0.1` and is skipped while `[[0x1462d7748]+0x388] != 0` (`1800 short 0x141daa5b0`). 117 advances **1.0** per second, **10× faster than Anno 1800**; the same 117 clock feeds ocean FFT, coastal/offshore slopes, caustics and `model_water.fx`.
 - **`water+0x64854`** (32-bit debug flag copied into `cbWater+0x4c` `cWaterInfoDebugMode`): non-protected writer `0x1422e9a17` (`mov [rax+64854h],edx`, in leaf function `0x1422e9a00`); the other writer is the protected constructor (value UNKNOWN, not inspected). The value is read by `0x1426126c0` at `0x142612924`/`0x14261292a`.
 - **Correction to §4.1 (wave time vs caustics intensity):** the later paragraph that says `+0x4C = water time [renderer+0x1BC]` is wrong. `0x14260bf80` copies `[water+0x1bc]` to `water+0x4c`; `0x142564bd0` (cbPerFrame writer) copies `water+0x4c` to **`cbPerFrame+0x1e0` = `cCausticsIntensity`** (`0x142566214 8B 41 4C`, `0x142566217 89 87 E0 01 00 00`), and sets `water+0x50 = 0` (`0x14260c006 C7 43 50 00 00 00 00`) copied to **`cbPerFrame+0x1e4` = `cWaterShadowReflectionIntensity`** (`0x14256621d 8B 41 50`, `0x142566227 89 87 E4 01 00 00`; bytes at `0x1425661f3..0x14256622c`). `water+0x1bc` is the source of caustics intensity, not water time; its writer was not found in plain code (UNKNOWN, probably session/protected).
@@ -569,7 +600,7 @@ Registration calls are to `0x1422b5170(registry, passId, MT_id, callback, name, 
 | `0x0e` **Render Ocean Wetness Mask** | `0x1422acfc5` (14,30,`0x1422ae510`, name `0x145565550`, flags 0) | `0x1422ae510 E9 5B BA 0A 00` → `0x142359f70` | main view; session/weather; `[[0x1472e72a0]+0x130]` non-null; `water+0x64830` ready; `water+0x64858 != 0`; bind `0x14246f030(..., v5,0,0,arg4)` | `water_ocean.fx` **technique 8 `OceanWetnessMask`** (technique number `BA 08 00 00 00` at `0x14235a084`, call `0x1424e9790(v3,8)` at `0x14235a08c`, `vt22(4,0)` at `0x14235a0c1`) → `RTT_WETNESS_MASK` |
 | `0x02` **Ocean reflection mask** (before Deferred Shading) | `0x1422ad626` (2,30,`0x1422ae800`, name `0x145565f98`, flags 8) | `0x1422ae800 E9 1B B4 0A 00` → `0x142359c20` | weather+0x78; `(settings+0x1f3 != 0 or [0x1472e7280]+0xe9c != 0)`; env `+0x410 != 0`; `water+0x64858 != 0`; patch list non-empty; `water+0x64830` ready; `water+0x4700/+0x4708`; pass flags `+0xc0/+0x98`; weather flow `+0x78+0x88`; pass slots `+0x1c0/+0x1c8`; command context | binds flow map + depth; calls **`0x142357a10(pass, water+0x46e8, water+0x64830, 0, 2)`** and **`(..., 1, 2)`** (`0x142359ed3/0x142359eec`) → `water_ocean.fx` **MaskPatchInner/MaskPatchBoundary** (2/3, or 6/7 wireframe) into `RTT_REFLECTION_MASK` |
 | `0x14` **Ocean water rendering** | `0x1422adad4` (20,30,`0x1422aeb00`, name `0x145566308`, flags 2) | `0x1422aeb00 E9 BB 8B 0A 00` → `0x1423576c0 E9 5B 41 28 08` **jmp protected `0x14a5db820`** | body protected (UNKNOWN); non-protected `0x142357a10` called from protected body at `0x14a5dbaf6`/`0x14a5dbb0c` | `water_ocean.fx` surface (`PatchInner`/`PatchBoundary` 0/1 or 4/5 wireframe — base technique passed by protected caller not read; INFERRED 0 from technique table) → `RTT_DEFAULT_WITH_VELOCITY`; 140-byte `cbOceanRenderingPerCall` filled in `0x142357a10` |
-| `0x19` **Water FFT simulation** | `0x1422ad18d` (25,30,`0x1422ae5f0`, name `0x145565430`, flags 0) | `0x1422ae5f0 E9 BB 8D 0A 00` → `0x1423573b0` | above §4: pass flags `+0x98/+0x10`, main view, session/weather, `water+0x64830` ready, `water+0x4740` (ocean effect) ready | `ocean_simulation.fx` techniques **0** Init (16,16,8), **1** Update (16,16,8), **6/7** radix-2 vertical/horizontal (256,1,8)/(1,256,8) ×3, **2** Gradients (16,16,8) |
+| `0x19` **Water FFT simulation** | `0x1422ad18d` (25,30,`0x1422ae5f0`, name `0x145565430`, flags 0) | `0x1422ae5f0 E9 BB 8D 0A 00` → `0x1423573b0` | as in "4. OceanSimulator": pass flags `+0x98/+0x10`, main view, session/weather, `water+0x64830` ready, `water+0x4740` (ocean effect) ready | `ocean_simulation.fx` techniques **0** Init (16,16,8), **1** Update (16,16,8), **6/7** radix-2 vertical/horizontal (256,1,8)/(1,256,8) ×3, **2** Gradients (16,16,8) |
 | `0x19` **Physical Waves Simulation** | `0x1422ad1d7` (25,30,`0x1422ae610`, name `0x1455653f0`, flags 0) | `0x1422ae610 48 8B 0D E1 8C 03 05` (loads `[0x1472e72f8]`) `E9 14 06 36 00` → `0x14260ec30` | step flag `water+0x21c`, bit 53 reset==0, session/weather, `+0xf0/+0x100/+0xf8`, effect `+0xa0` ready, `water+0x118` byte | `water_physical_waves.fx` **technique 0 `tPhysicalWavesSimulation`**, `ceil(settings+0x154/8)²` groups, 8×8×1, temp→RTT copy |
 | `0x05` **Update Water Effects** | `0x1422adbe6` (5,30,`0x1422aeb70`, name `0x145566258`, flags 0) | `0x1422aeb70 E9 FB 99 0A 00` → `0x142358570` | main view; `(~engine+0x21c)&engine+0x218&0x10`; `settings+0x15e != 0`; pass `+0x98`; weather flow/depth; `water+0x64840` ready; pass `+0x160`; depth `[[0x1472e72f0]+0x560]+0x48`; `water+0x278/+0x280` | binds `arg1+0x170..0x1a8`; `water_effects.fx` **technique 0 `WaterEffectsLaunchSpray`**, **technique 1 `WaterEffectsUpdateSpray`** (`0x1423587b9`/`0x142358844`), compute grid from `water+0x64b10` dims (`0x1423157d0(..., [water+0x64b10], 0x800000008)`) |
 | `0x05` **Render Water Effects** | `0x1422adc29` (5,30,`0x1422aeb80`, name `0x145566240`, flags 0) | `0x1422aeb80 E9 7B 9D 0A 00` → `0x142358900` | `b[water+0x288] != 0`; `(~engine+0x21c)&engine+0x218&0x10`; main view; `settings+0x15e`; env+0x410; pass `+0x98`; weather flow; pass `+0x160`; `water+0x64840` ready; `water+0x278/+0x280`; `[0x1472e7240]+0x58` | binds `arg1+0x1a0/188/190/198/1a8/180`; `water_effects.fx` **technique 2 `WaterEffectsRender`**; cell loop `((water+0x64b10>>32) * i[water+0x64b10])` with `vt26(..., v16*16)` (`0x142358cc0`) |
@@ -629,7 +660,7 @@ Counted in the installed game's files and read in today's exe; nothing here was 
 
 Read whole: `model_water.fx` and what it includes, beside `rust/render/shaders/scene.frag` (v0.0.14; line numbers of that version), and all
 **1,240 compiled variants** in `shaders.rda` (`data/shaders/cache/windx12/…_fad4fb276d59a16e_….fxo`, FileDB v3 with DXIL inside), taken apart with the
-game's own `Bin/Win64/dxcompiler.dll` (`dxil.py` in the tools of the renderer chat). Nothing of the differences below is mended yet.
+game's own `Bin/Win64/dxcompiler.dll` (`dxil.py` in the tools of the renderer chat). Mended on the branch of `drawing` (D4), not in `main` on 2026-12-28.
 
 | Field or step | shipped line | our line | |
 |---|---|---|---|
