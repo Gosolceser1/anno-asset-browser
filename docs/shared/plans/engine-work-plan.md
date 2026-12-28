@@ -84,24 +84,11 @@ waits for those. The main chat adds a job when the program needs one.
     *Wanted:* (a) the function that finds a text by its number in the table of the chosen language; (b) what it hands back when the number is missing there (the English text, another language by a list, the number, nothing), with the address of that branch; (c) where the list of other languages to try comes from, if there is one.
     *Record in:* the doc on the texts of Anno 117 that `both about <a text number>` names.
 
-73. `[ ]` **Anno 1800: which guns a skin of a ship gets** (the user, 21:20: ships are shown without their guns; from the main chat, 21:55).
-    *Waits:* `rust/files/src/mounts.rs` (helper `files`, its job F0). Today a skin (Template Skin, for example asset 642, a look of 100442 Battle Cruiser) is shown with no gun.
-    *What one sees then:* a skinned ship stands there with the same guns as in the game.
-    *Known (leads, read them again):* the ship's asset lists its guns in Attacker > Turrets > TurretCfg and its looks in Object > Skins > SkinList; 0x1418e69f0 takes a turret's path from the asset; the folders of the skins 2070 and eoy21 hold a battle_cruiser_turret_01.cfg of their own that no asset names.
-    *Wanted:* (a) the function that makes a ship's turrets and from which asset it takes each TurretCfg when a skin is on; (b) whether the path is changed for a skin (another folder, a name put together from the skin's), with the address of that branch, or taken as it stands; (c) on which dummy of the hull's .ifo the Nth turret is put (by name "turret_N" or by order).
-    *Record in:* the doc that `1800 about TurretCfg` names; none: `docs/anno1800/engine/resources/`, the map of assets there.
 74. `[ ]` **Anno 117: the elements a building carries on its dummies (catapults, scorpions, archers)** (the same ask of the user; from the main chat, 21:55).
     *Waits:* `rust/files/src/` (helper `files`, its job F0b): we do not read Unit > Actor > SingleUnitActor > PreConfiguredElements at all; 18 object files have it.
     *What one sees then:* harbours, towers and gates of Anno 117 stand there with their war machines and archers.
     *Wanted:* (a) the reader of PreConfiguredElements and the fields it fills (which element, which dummy, how many); (b) how an element finds its place: the dummy's name, its transform, and what happens when the dummy is missing; (c) where HidesElementsWhenOutOfCombat is read and what it switches (drawn or not, and by which state), so that our report can say it as the game does.
     *Record in:* the doc that `117 about PreConfiguredElements` names; none: `docs/anno117/engine/`, the map of assets there.
-75. `[ ]` **Anno 117: the language of speech apart from the language of the texts** (from `checks`, 21:30; from the main chat, 21:55).
-    *Waits:* `rust/files/src/` voices of Anno 117 (helper `files`, F8): today the voices follow the language of the texts.
-    *What one hears then:* with German texts and English speech in the game, our program speaks English too.
-    *Known (leads):* 0x142ffa600 and 0x142ffa69b hand the language's folder to the sounds (read 2026-12-27 by `files` and `checks`).
-    *Wanted:* (a) the name of the setting for speech and the file it is saved in (the account file in Documents or another); (b) the function that reads it and where it wins over the language of the texts; (c) its value when the user never set it.
-    *Record in:* `docs/shared/fixes/sound.md`, a new part "Anno 117: the language of speech (job 75)".
-
 76. `[ ]` **Both games, each in its own exe: where a trailer stands behind its vehicle** (the user, 21:25: everything that is missing on an object; from the main chat, 22:15).
     *Waits:* a new reader beside `rust/files/src/mounts.rs` (helper `files`, F0b). Today a cart's animal walks without its wagon: 68 files in Anno 1800, 16 in Anno 117.
     *What one sees then:* carts and wagons whole.
@@ -140,7 +127,7 @@ waits for those. The main chat adds a job when the program needs one.
     *Record in:* the doc that `1800 about AreaPathConfig` names; none: the map of assets of Anno 1800.
 
 
-Queue: 73, 74 first (the user waits for the guns), then 80 (the largest row), 76, 77, 78, 79, 81, 82, 72, 75 (from the main chat, 2026-12-27, 22:55). 76 to 82 do not need each other: one subagent each, and a piece for yourself. What is closed stands under "Finished jobs" and in `mail.md`.
+Queue: 74 first (the user waits for the guns), then 80 (the largest row), 76, 77, 78, 79, 81, 82, 72 (from the main chat, 2026-12-27, 22:55; closed 73 and 75 on 2026-12-27). 76 to 82 do not need each other: one subagent each, and a piece for yourself. What is closed stands under "Finished jobs" and in `mail.md`.
 
 ### The rules (only these four are fixed)
 
@@ -1107,6 +1094,20 @@ beginning: so `renderer+0x938` was `smaa+0xd0`.
     *Record in:* `docs/shared/fixes/sound.md`, beside §4 of job 127.
 
 
+
+73. `[x]` (done 2026-12-27 by DeepSeek + 4 subagents, key addresses verified with raw `code`; docs/anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md new part "Job 73: which guns a skin of a ship gets" beside "Which turret stands on which ship dummy", old wording `[attacker+8]` marked WRONG also in docs/shared/fixes/assets-and-packages.md: (a) maker `rdgs::CPropertyAttacker::CreateTurrets` `0x140cff840` takes owner `[attacker+8]` (`0x140cff9ac`), ship asset GUID `[owner+8]` (`0x140cff9b0`), hull variation `[owner+0x30]` (`0x140cff9b4`), calls `0x1418e69f0` at `0x140cffa92`; `0x1418e69f0` reads asset `Attacker` component via `0x14200de90` at `0x1418e6a99`; model loader/spawn `0x1418e6f70` reads same owner asset GUID `0x1418e6f94` -> `0x14200de90` at `0x1418e6fb1`; TurretCfg paths come from the placed ship own asset (100442 x3 base `battle_cruiser_turret_01.cfg`; 7076 different), never from the Skin asset (skin changes only hull variation/dummies). (b) path taken as it stands, no skin rewrite branch: `0x1418e7102` string view, `0x1418e7140 call 0x140ca5e10`, unchanged pointer passed `0x1418e7255`/`0x1418e725a call 0x141c587d0`; skin-folder cfgs `battle_cruiser_2070` and `eoy21` exist but no asset names/loads them. (c) Nth turret on Nth dummy of group `"turret"` by index/order only: strip `[0-9_]` via `0x1400559e0` set `0x145112a00`, order `.fc` then `.ifo` document order, `0x140cac0e0`/`0x140cae1c0`/`0x140cabe00`, unsorted query `0x140cac9e0` arg5=0 (`0x1418e6a5d`), cap `0x1418e6ab7 cmp ecx,ebx`/`0x1418e6abb cmovl`, strides `0x1418e6e14 add r14,10h`, `0x1418e6e1f add [rbp+4A8h],2Ch`; hull .ifo `turret_0..2` in order; shipped data table + eoy21 unshipped texture path listed; viewer impact mounts.rs on() keyed by hull cfg explained.)
+    *Waits:* `rust/files/src/mounts.rs` (helper `files`, its job F0). Today a skin (Template Skin, for example asset 642, a look of 100442 Battle Cruiser) is shown with no gun.
+    *What one sees then:* a skinned ship stands there with the same guns as in the game.
+    *Known (leads, read them again):* the ship's asset lists its guns in Attacker > Turrets > TurretCfg and its looks in Object > Skins > SkinList; 0x1418e69f0 takes a turret's path from the asset; the folders of the skins 2070 and eoy21 hold a battle_cruiser_turret_01.cfg of their own that no asset names.
+    *Wanted:* (a) the function that makes a ship's turrets and from which asset it takes each TurretCfg when a skin is on; (b) whether the path is changed for a skin (another folder, a name put together from the skin's), with the address of that branch, or taken as it stands; (c) on which dummy of the hull's .ifo the Nth turret is put (by name "turret_N" or by order).
+    *Record in:* the doc that `1800 about TurretCfg` names; none: `docs/anno1800/engine/resources/`, the map of assets there.
+
+75. `[x]` (done 2026-12-27 by DeepSeek + 1 subagent, addresses verified with raw `code`; docs/shared/fixes/sound.md new part "Anno 117: the language of speech (job 75)": (a) setting `CLanguageManager+0x44` (`AudioLanguage`), saved as key `"AudioLanguage"` `0x145646f70` hash `0xDDF815CF` len 13 in the same `<Documents>\Anno 117 - Pax Romana\accounts\<guid>\accountdata.a8s` (slot-22 callback `0x142deb7e0`, `0x142deb8bd` lea r8,[rbx+44h], `0x142deb8ff call 0x142e57650`; file value mapped via 12-word list `0x145657808` in `0x14d9d2110`). (b) sound engine init `0x142ffa600` chooses `+0x46` if `<=11` else `+0x44` (`0x142ffa675`/`0x142ffa67d`/`0x142ffa67f`) and copies LanguageConfig entry `+0x28` folder via `0x142ffa69b call 0x140b5d160`; text init `0x143005a20` uses `+0x42`; writers never cross (`0x142deb9be`, `0x142debd66`), `+0x46` wins over both; only ids 0,1,3,10 have own speech. (c) missing key -> `0xFFFF`, repair `0x142f79450` calls picker `0x142deca60` (loops 0..11 with AudioLanguageType==id, LanguagePack/platform, archive `maindata/<AudioLanguage>.rda` exists; returns 0 if none) -> default English 0 on full install; fresh profile ctor `0x14d9d43a0` copies platform/text default into +0x40/+0x42/+0x44; audio validator 0x14d9dac00 body UNKNOWN.)
+    *Waits:* `rust/files/src/` voices of Anno 117 (helper `files`, F8): today the voices follow the language of the texts.
+    *What one hears then:* with German texts and English speech in the game, our program speaks English too.
+    *Known (leads):* 0x142ffa600 and 0x142ffa69b hand the language's folder to the sounds (read 2026-12-27 by `files` and `checks`).
+    *Wanted:* (a) the name of the setting for speech and the file it is saved in (the account file in Documents or another); (b) the function that reads it and where it wins over the language of the texts; (c) its value when the user never set it.
+    *Record in:* `docs/shared/fixes/sound.md`, a new part "Anno 117: the language of speech (job 75)".
 
 (The remark that stood behind the queue until 2026-12-27, 17:45, about who asked for which job: 66 and 65 are from the main chat, 2026-12-27, out of the Known problems of the change log; 64 is from the main chat, 2026-12-27: the first job under the user's rule that what is decoded already is read again; 63 and 62 are from the main chat, 2026-12-27: the user asked how the wind's direction changes in the game; 61 and 60 are from the archives chat, 2026-12-27; 59 and 58 are from the main chat, 2026-12-27: the user saw tearing; 56, 55 and 54 are from the archives chat; 53 is from the renderer chat; 52 is from the main chat; 51 and 50 are from the optimizations chat; 49 is from the main chat for the archives chat; 43 to 48 are from the chat for people, breaking and cloth, 2026-12-27: what one sees first stands first.)
 
