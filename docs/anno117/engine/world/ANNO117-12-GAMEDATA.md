@@ -15,7 +15,7 @@ document and the element it came from; anything inferred is marked `INFERRED`. A
 the scan. Scratch scripts, extractions and the raw census live in `%TEMP%\opencode\anno117\gamedata\`
 (§11).
 
-Companion file: **[gamedata-fields.csv](gamedata-fields.csv)** — one row per `(element, parent)` pair
+Companion file: **gamedata-fields.csv (`gamedata-fields.csv`, not in this project)** — one row per `(element, parent)` pair
 of the 117 population, 173 rows, no sample.
 
 | column | meaning |
@@ -653,7 +653,7 @@ material sub-block is shared.
 > `Config/Models/Config/FileName`, not `MeshFileName`. Measured on
 > `…/egypt_river_weeds/egypt_river_weeds_plant_single_01.cfg`:
 > `<FileName>data/base/graphics/library/environment/props/vegetation/waterplants/river_weeds_01/rdm/river_weeds_plant_04.fbx</FileName>`,
-> and `[13-PROP-DESCRIPTOR.md](13-PROP-DESCRIPTOR.md)` finds 481/626 `MODEL` values ending in `.fbx`
+> and `[13-PROP-DESCRIPTOR.md](../resources/ANNO117-13-PROP-DESCRIPTOR.md)` finds 481/626 `MODEL` values ending in `.fbx`
 > with a same-stem `.rdm` shipped beside 479 of them. So the 1800 resolution path has a 117
 > counterpart after all: follow `FileName`, then prefer the same-stem `.rdm` (INFERRED, not yet
 > traced in the engine).

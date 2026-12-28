@@ -14,7 +14,7 @@ Sources: `Anno117.exe` (sha256 `7a95636a…13493e6f`, entry `0x14c413b60`), read
 `data/base/config/export/*.xml`.
 
 **Revised 2026-11-09** after an instruction-level check of every dump. Evidence for each statement below
-is in [decompiled/VERIFICATION-2026-11-09.md](decompiled/VERIFICATION-2026-11-09.md). The earlier text
+is in decompiled/VERIFICATION-2026-11-09.md (`decompiled/VERIFICATION-2026-11-09.md`, not in this project). The earlier text
 had nine script methods mapped one slot off. It assigned the Fx tween methods to BezierPath, and it
 read the embedded Luau VM's table code as BezierPath data. Those claims are corrected here, not kept.
 

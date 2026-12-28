@@ -22,7 +22,7 @@ with the file and the element or offset it came from; anything inferred is marke
 Absence claims state the scan. Scratch scripts and extractions live in
 `%TEMP%\opencode\anno117\props\` (§13).
 
-Companion data: **[prop-descriptor-elements.csv](prop-descriptor-elements.csv)** — every element
+Companion data: **prop-descriptor-elements.csv (`prop-descriptor-elements.csv`, not in this project)** — every element
 path of all four corpora in one table, 1,230 rows, no sample. Column meanings in §6.
 
 ---
@@ -31,7 +31,7 @@ path of all four corpora in one table, 1,230 rows, no sample. Column meanings in
 
 The brief says the names are in `gamedata.data`. They are not: they are in the island's
 **`rd3d.data`**, under the root tag `PropGrid` → `FileNames`, exactly where
-[04-ISLANDS.md](04-ISLANDS.md) §3.2 puts them.
+[04-ISLANDS.md](../world/ANNO117-04-ISLANDS.md) §3.2 puts them.
 
 | claim | measurement |
 |---|---|
@@ -450,7 +450,7 @@ elements `Repetition` / `AlphaSharpness` occur **0 times** in all four corpora (
 (`docs/anno1800/audit/RDA-DATA-00-11.md`:253 lists the `<Material>` entries with
 `Repetition`/`AlphaSharpness`; `docs/anno1800/ANNO1800-10-TERRAIN-MATERIALS-BAKE-TINT.md`:20-27 the
 header grit/cliff/slush values) and 117 `roman_materialset_01.xml`
-(`<Repetition>4.000000</><AlphaSharpness>2.500000</>`, [05-CONFIG.md](05-CONFIG.md):559). The only
+(`<Repetition>4.000000</><AlphaSharpness>2.500000</>`, [05-CONFIG.md](ANNO117-05-CONFIG.md):559). The only
 `Repetition`-named field in a prop descriptor is 1800 `.prp`'s `cTerrainTexRepetition` (91 of 626,
 terrain-material props only) — and 117 has **no** equivalent (§7).
 
@@ -705,7 +705,7 @@ has, just with `.cfg` in the middle instead of `.prp`.
 | what do the 40 `[Type]` block markers select — is it `ShaderID`, or a separate bitfield? | **INFERRED** (perfect correlation, §3.1.1); no exe evidence in this pass |
 | what are `ShaderID` 21-24 in 117? | UNKNOWN — the ids are measured, the shader each names is not |
 | does 1800 ship `cTexFlipU`/`cSplatTiling`/`cSheenColor` in a building `.cfg`? | not established: 532 of 8,011 1800 `.cfg` read (6.6 %) |
-| why 117 uses `.cfg` for props at all | UNKNOWN — no 117 reader decompiled (see [10-GHIDRA.md](10-GHIDRA.md)) |
+| why 117 uses `.cfg` for props at all | UNKNOWN — no 117 reader decompiled (see 10-GHIDRA.md (`10-GHIDRA.md`, not in this project)) |
 | what `.bfg` contains and whether it, not `FileName`, is the runtime mesh | UNKNOWN — 19,464 `.bfg` ship, none decoded here |
 | `Config/Models/Config/EntitiesFileName` — 173 occurrences, always empty | UNKNOWN; kept as `empty` in the census |
 | the 1 dangling descriptor (`temple_kit_big_stone_01.cfg`) | a shipped-data gap; which island loses which prop is not enumerated |

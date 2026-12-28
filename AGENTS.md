@@ -266,6 +266,12 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
     `data` (code dumps, unpacked game files, the program's own cache for runs without a window; gone when the question is answered);
   - `C:/Users/vadim/.claude/projects/C--Users-vadim-Desktop-anno-rda-extract/chats/<mail name>/` for what must not be lost and is no
     source: `tools` (scripts), `tours`, `notes`. The main chat, which installs, has `backups` there too (the programs installed before).
+  **Notes are sorted (user rule, 2026-12-28: "dont keep docs files md files txt etc disorginized. orginize it all and whats inside
+  notes too").** A chat's `notes` holds text only (`.md`, `.txt`, `.tsv`), each file named after its subject, and a `README.md` with
+  one line for each file; a note that is answered or went into `docs/` is deleted the same day. A picture that proves something is
+  one small PNG in `reports/screenshots/<mail name>/`; `reports/README.md` says what lies where. In `docs/` every file stands in the
+  list "Every file" of `docs/README.md` (the main chat writes that list anew when a file comes or goes), and a link that leads
+  nowhere is mended or says so.
   No second copy of a source tree, an exe or game data. Nothing of a chat in the main folder besides its worktree (`reports/` is for what the user reads), in
   `AppData/Local` or on the Desktop. Measure before each build (`du -sm`); the main chat measures all every half hour and names who is
   over. Lost anyway: your chat's own record (`<chat id>.jsonl` in that `projects` folder) holds every file you wrote.

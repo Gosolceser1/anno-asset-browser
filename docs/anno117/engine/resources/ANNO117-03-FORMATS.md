@@ -12,11 +12,11 @@ carries it, what the first bytes are, and what class of content it is. Nothing h
 nothing is changed; the reader still refuses 117.
 
 Install: `C:\Program Files (x86)\Steam\steamapps\common\Anno 117 - Pax Romana`, measured 2026-11-07.
-Companion machine-readable file: [`formats-117.csv`](formats-117.csv) (one row per extension).
+Companion machine-readable file: `formats-117.csv` (`formats-117.csv`, not in this project) (one row per extension).
 
 Deep dives that belong to other documents are marked and only counted here: `.fxo`/`.fx`/`.fxh`
-→ [06-SHADERS.md](06-SHADERS.md); `.a7m` `.a7minfo` `.a7me` `.a7t` `.a7te` `.a7tinfo` `.ctt` `.tmc`
-`gamedata.data` `rd3d.data` → [04-ISLANDS.md](04-ISLANDS.md); config schemas → [05-CONFIG.md](05-CONFIG.md).
+→ [06-SHADERS.md](../rendering/ANNO117-06-SHADERS.md); `.a7m` `.a7minfo` `.a7me` `.a7t` `.a7te` `.a7tinfo` `.ctt` `.tmc`
+`gamedata.data` `rd3d.data` → [04-ISLANDS.md](../world/ANNO117-04-ISLANDS.md); config schemas → [05-CONFIG.md](ANNO117-05-CONFIG.md).
 
 ## 0. What was measured, and how
 
@@ -257,7 +257,7 @@ Notes that belong to this table:
   (4,840,928 B) starts `e0 ca 11 7a ee 7d 8b c2 02 02 40 01 01 40 40 00` — **UNKNOWN — GAP**.
 - `.db` — `animations.db`, `fd 02 00 00` (= 765) then 8-byte keys. **Partly UNKNOWN — GAP.**
 - `.fxo` — a **FileDB document**, not raw DXIL: `{u32 0, tag 2}` then attribute `0x8001` holding the
-  shader name (`CAMERA_JITTERED`). Deep dive: [06-SHADERS.md](06-SHADERS.md).
+  shader name (`CAMERA_JITTERED`). Deep dive: [06-SHADERS.md](../rendering/ANNO117-06-SHADERS.md).
 - `.rdm` — `RDM` + `0x01` + u32 `0x14`; 52,488 files, 22 archives.
 - `.wem` — RIFF/WAVE; 69,043 of 69,044 start `RIFF`, one starts `PLUG` (0x504c5547).
 - `.png` — 434 start `89 50 4e 47`; the 435th is the zero-size record from §2.
@@ -385,7 +385,7 @@ without touching the reader.
 | 3 | `animations.db` — 765 8-byte keys + payload | decode the table; `data/base/config/engine/animations.db` |
 | 4 | `.clip` — FileDB document of float vectors, 2 files | what references it (benchmark only?) |
 | 5 | `.db`/`.bin`/`.dat` FileDB documents — no schema in the repository | a schema per document kind |
-| 6 | `ifo_checksum.db` = `3368597954` | see [FORMAT-SURVEY.md](FORMAT-SURVEY.md) §7; still open |
+| 6 | `ifo_checksum.db` = `3368597954` | see FORMAT-SURVEY.md (`FORMAT-SURVEY.md`, not in this project) §7; still open |
 | 7 | why 1,389 index records omit `ArchiveFileIndex` | the engine's index writer (`Anno117.exe`), not data |
 | 8 | `.ctt`'s u32 after `_CTT` | deep dive: 04-ISLANDS.md |
 | 9 | the `.a7minfo`/`.a7tinfo` two-variant split in 1800 vs one variant in 117 | 04-ISLANDS.md + the 1800 index |

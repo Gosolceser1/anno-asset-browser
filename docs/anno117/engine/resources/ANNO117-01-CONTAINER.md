@@ -518,7 +518,7 @@ claimed.
 > `0x1482f9560` **`rda_header_write`** — zeroes `0x318` at `arg1[0x13]`, copies the magic, writes
 > `0x318` bytes, records `arg1[0x7c] = tell() - 8`.
 > Both names are written into `Anno117.exe.bndb`; evidence and the reference scan are in
-> [`RE-NAMES.md`](RE-NAMES.md).
+> `RE-NAMES.md` (`RE-NAMES.md`, not in this project).
 
 > **Independent re-verification 2026-11-09** (raw Python `struct.unpack_from`, no project code):
 > 42 archives, magic at `+0x00` 42/42, gap `[0x13,0x310)` all zero 42/42, u64 at `+0x310`
