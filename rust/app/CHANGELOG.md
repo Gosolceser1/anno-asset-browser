@@ -10,9 +10,39 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ## Not released yet
 
-Nothing yet.
+Merged after v0.0.15, each read by the checks helper before it went in.
 
-## v0.0.15, 2026-12-27, about 20:15
+**Added**
+- Sound files stand under their makers' names in the asset list, the search and the player (both games); a search by number still works.
+- Anno 117: with the language at "Like the game" the voices take the speech language set in the game.
+- Anno 117: the procurator's harbour house has its two catapults with their soldiers.
+- The object's report (Debug) lists what the game puts on an object (guns, soldiers, parts of ships, whose guns a skin has, what the game hides out of combat, what could not be put on it) and the props the dice left out.
+- The journal says for each opening where its time went (OPENED) and why a picture came late (LATE).
+- When a building is lifted off, plants and banners swing where each piece comes loose.
+- Anno 1800: "As a ruin" among an object's states, where the game's files name a ruin for it (95 objects): the building is gone and rubble, embers, smoke and darker ground are left. The collapse itself is not shown.
+- The bottom line says "Opening 'name'…" until the new object is there.
+
+**Changed**
+- In "Whirlwind" and "Wave" (Assemble) heavy pieces start slowly.
+- People whose floor gives way fall over with it and stand again at the end (seen on the Anno 117 tower's archer).
+
+**Fixed**
+- Stone bases stay whole in the ground until their own piece goes.
+- Black hole: no dust or crates hang in the air after it has shut.
+- A torn flag is back on its pole when the building is whole again.
+- Whirlwind: the regular pattern of its clouds is gone; a small leap of the clouds too.
+- In the show Whirlwind (Assemble) flags and trees move in the wind of the column, and the wind is heard; before they hung still and it was silent.
+- The dust of a high house that is blown up wells up from the ground, no longer as a flat slab at half its height (a little of the gap is left).
+- Anno 117 shows: the volcano rumbles with the game's own eruption, the pieces of large buildings knock when they land, an explosion bangs once and not again nine seconds later, the storm has no gong.
+- A selection with Shift that runs over a section's title takes all files of that section, as the Python window does; before they were left out without a word.
+- The sounds of an animated object no longer begin again each time the picture slows down or speeds up (both games).
+
+**Known problems**
+- Nobody has listened to the new sounds and voices.
+- Anno 117's explosion is silent from 200 m away, and a catapult that fires from far at a large building is not heard.
+- The whirlwind costs about 9.6 ms a picture and the black hole 6.0 (theatre_01, 1080p).
+
+## v0.0.15, 2026-12-28, about 01:30
 
 **Added**
 - While the files of a game are read, the line at the bottom counts along: "reading the game's files: 12 of 40…".
@@ -92,6 +122,10 @@ Nothing yet.
 - "Into a black hole": dust can hang on after the hole has shut, and on a ship crates can stay in the air. The cause is found, the mend is not in yet.
 - The whirlwind's clouds show a regular pattern from the side and end flat at the top.
 - "Storm" shows on a house of Anno 117: the stone base disappears early.
+- Anno 117: when a tower is blown up or taken apart, its archers stay standing upright on the wreck.
+- Checked on this very program: the film camera on 121 shows and shots of three objects (every one comes home, no leap, through no wall), 28 openings without growth of memory, handles or threads, and the window by tours on no screen for the asset list, a ship and its menus, scenes (add, arrange, save, clear, load, undo), the extraction of one object and the Full report. Not checked on it: writing and verifying checksums, the Graphics settings of Anno 1800, selecting several rows for "Extract selected", the still picture and the check in Blender.
+- Memory: 118 openings in a row without shows stay level, and no show measured so far (11 of 42) keeps adding. In a run of 100 openings with random shows the program had about 0.4 GB more in use at the end; where that comes from is not found yet.
+- The first opening after a new version can stand still for 4 to 10 seconds while the graphics driver builds the shaders, and a very large object (Hippodrome) holds the window for 5 to 6 seconds while it is made.
 - Anno 117: at towers and gates the war machines and archers that the game shows only in a fight are shown always; the log says so, the window not yet. Which guns a skin gets was read again in the game's program and is built so; what the game hides out of combat was read from the files only.
 - Still missing on objects, counted: the quay or paving under buildings of Anno 1800 (165), flags of war (97), wagons behind vehicles (78 and 16), ruins (146 smoking in Anno 1800, 47 in Anno 117), mine rails (13), the storeys of skyscrapers (8), troops of Anno 117 (12), a wall gate (2). Being read from the games and built.
 - Anno 117: the voices follow the one language picked here. The game has a setting for speech apart from the texts; the program does not read it.

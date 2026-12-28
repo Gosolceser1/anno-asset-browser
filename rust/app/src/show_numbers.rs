@@ -9,6 +9,9 @@ use crate::artillery::Artillery;
 use crate::carried::{Moved, Stand};
 use crate::{camera::Camera, plays::Picks, shelf::Shelf, ways_in::WaysIn};
 
+#[path = "who_reacts.rs"]
+mod reacts;
+
 /// Which share of a square picture the ship covers, as if it filled the ellipsoid in its box.
 fn covered([eye, at]: View, own: &airship::Now, ship: &Block) -> f64 {
     let cross = |a: [f64; 3], b: [f64; 3]| {

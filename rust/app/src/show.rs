@@ -923,6 +923,7 @@ impl Show {
             Plan::Apart(own) => {
                 own.at(seconds, poses);
                 self.ruins.at_apart(own, seconds, poses);
+                self.ruins.topple(own, seconds, standers, poses);
                 if let Some((then, gone)) = own.times.at(seconds).filter(|_| seconds > 0.0) {
                     let calm = own.times.clock.played(own.times.returns);
                     pushed::push(

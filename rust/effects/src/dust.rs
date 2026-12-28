@@ -394,6 +394,10 @@ impl Dust {
         }
         let hard = hit.dusty * hit.hard / scene.strongest;
         let half = hit.half.map(|own| OUTSIDE * own);
+        // It wells up from the ground, also when what hit first did so high up: all at that height
+        // it was a flat slab in the air.
+        let [x, high, z] = hit.place;
+        let bottom = high.min(scene.ground);
         let whole = &scene.whole;
         let mound = whole.high[1] - scene.ground;
         // From under all that comes down, and there as thick as all of that raises. Only where
@@ -406,7 +410,7 @@ impl Dust {
             },
         );
         let (place, wide, full) =
-            under.map_or((hit.place, half, hard), |(middle, own)| (middle, own, 1.0));
+            under.map_or(([x, bottom, z], half, hard), |(middle, own)| (middle, own, 1.0));
         let from = Hit { place, half: wide, hard: full, tall: 0.0, mound };
         self.raise(scene, now, number, &raised::ROLLS, from, false, chance);
         let [across, deep] = halves(whole);
@@ -416,7 +420,7 @@ impl Dust {
             let from = Hit { place: hit.place, half, hard, tall, mound: 0.0 };
             self.raise(scene, now, number, &raised::BURSTS, from, false, chance);
         }
-        let from = Hit { place: hit.place, half, hard, tall: 0.0, mound };
+        let from = Hit { place: [x, bottom, z], half, hard, tall: high - bottom, mound };
         self.raise(scene, now, number, &raised::HANGS, from, false, chance);
     }
 
@@ -629,6 +633,26 @@ mod tests {
         let [waves, others] = after_two_hits(true, 0.0);
         assert!(waves > 0 && others > 0);
         assert_eq!(after_two_hits(false, 0.0)[0], 0);
+    }
+
+    #[test]
+    fn the_haze_over_a_collapse_is_no_flat_slab() {
+        let (scene, mut dust) = (scenery(true), Dust::default());
+        let mut turn = 0.0;
+        let mut chance = || {
+            turn = (turn + 0.618034) % 1.0;
+            turn
+        };
+        let place = [0.0, 6.0, 0.0];
+        let hit = Landing { at: 0.0, hard: 1.0, place, half: [5.0, 5.0], dusty: 1.0, way: None };
+        let now = Moment { ways: &[[0.0; 3]], faded: &[0.0], hits: &[], home: 0.0 };
+        dust.pushed = dust.clock;
+        dust.rolls(&scene, &now, 0, &hit, &mut chance);
+        let high = |own: &Puff| own.billow.place[1];
+        let hangs = dust.puffs.iter().filter(|own| own.wave).map(high);
+        let hangs: Vec<f64> = hangs.collect();
+        let between = |low: f64, top: f64| hangs.iter().any(|own| (low..top).contains(own));
+        assert!((1..5).all(|own| between(f64::from(own), f64::from(own) + 2.0)), "{hangs:?}");
     }
 
     #[test]

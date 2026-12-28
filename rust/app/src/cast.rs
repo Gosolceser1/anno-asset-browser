@@ -137,7 +137,8 @@ pub fn picked(file: &str, game: &Game, catalogue: &Catalogue, picks: Picks) -> O
     let has_people = documents.any(|own| beside(&own).is_some_and(|own| game.has(&own)));
     let people = if has_people { people(game) } else { None };
     let ordered = people.as_ref().and_then(|own| own.orders(&file, picks.state, game, has));
-    let starts = ordered.or_else(|| catalogue.starts(&file).filter(|&id| has(id)));
+    let ruined = crate::as_ruin::starts(picks, game, catalogue).filter(|&id| has(id));
+    let starts = ruined.or(ordered).or_else(|| catalogue.starts(&file).filter(|&id| has(id)));
     let (mounts, ships) = mounted(&file, picks.ship, game);
     let ships = choices(&ships, catalogue);
     let limits = match game.which {

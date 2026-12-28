@@ -4,7 +4,7 @@ mod blast;
 mod comes;
 mod felled;
 pub mod floating;
-mod gone;
+pub mod gone;
 mod shaken;
 pub mod slammed;
 mod storm;

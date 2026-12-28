@@ -4,7 +4,7 @@ use std::f64::consts::TAU;
 
 use super::{Comer, Coming, Core, appears};
 use crate::falling::rest;
-use crate::scene::{PULL, body, chance, clamped, fall_time, shaking, smooth};
+use crate::scene::{HEAVY, PULL, body, chance, clamped, fall_time, shaking, smooth};
 use crate::shape::{Pose, STILL, Spin, UNTURNED, UPRIGHT, Way, axis_angle, minus};
 
 const HANGS: f64 = 0.09; // how high over its place what is carried is let go
@@ -101,7 +101,10 @@ impl Coming for Whirl {
     }
     fn comes(&self, seconds: f64) -> Pose {
         carried(&self.0, seconds, self.0.faded(seconds), false, |share| {
-            let left = 0.5 * ((1.0 - share).powi(2) + 1.0 - smooth(share));
+            // The light ones are blown round already, a heavy one the wind has to get going first.
+            let heavy = (self.0.weight / HEAVY).min(1.0);
+            let blown = heavy + (1.0 - heavy) * 0.5;
+            let left = (1.0 - blown) * (1.0 - share).powi(2) + blown * (1.0 - smooth(share));
             self.0.site.scene.whirled(&self.0.block, left)
         })
     }

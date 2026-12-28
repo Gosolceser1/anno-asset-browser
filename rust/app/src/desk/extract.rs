@@ -770,6 +770,9 @@ impl State {
         }
         let own = &self.extract;
         let wanted = self.wanted(what, is_trial, to.clone());
+        if tour::is_on() && !is_trial && wanted.order.choice.folders.is_empty() {
+            return tour::fails("a tour extracts only folders that it names, not a whole game");
+        }
         own.shows_files.set(wanted.lists && !is_trial);
         let leaves_out = own.is_on(VERIFIES) && !is_trial && !wanted.verifies;
         let made = (!is_trial).then_some((to, Vec::new()));
