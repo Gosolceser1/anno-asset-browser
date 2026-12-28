@@ -135,8 +135,24 @@ impl Codes {
     }
 }
 
+/// A code of one bit at best stands for 258 bytes: no stream makes more of a byte than this.
+const MOST: usize = 8 * 258;
+
 /// The *size* bytes packed in *data*; none if it is damaged or of another size.
 pub fn inflate(data: &[u8], size: usize) -> Option<Vec<u8>> {
+    // The size is what a file says of itself: a damaged one can say anything.
+    let mut out = Vec::new();
+    out.try_reserve_exact(size).ok()?;
+    unpacked(data, size, out).filter(|own| own.len() == size)
+}
+
+/// The bytes packed in *data*, where nothing says how many; none if it is damaged.
+pub fn inflate_all(data: &[u8]) -> Option<Vec<u8>> {
+    unpacked(data, data.len().saturating_mul(MOST), Vec::new())
+}
+
+/// What *data* unpacks to, at most *size* bytes, in the empty *out*.
+fn unpacked(data: &[u8], size: usize, mut out: Vec<u8>) -> Option<Vec<u8>> {
     let (&[method, flags], body) = data.split_first_chunk()?;
     if method & 15 != 8
         || flags & 32 != 0
@@ -144,9 +160,6 @@ pub fn inflate(data: &[u8], size: usize) -> Option<Vec<u8>> {
     {
         return None;
     }
-    // The size is what a file says of itself: a damaged one can say anything.
-    let mut out = Vec::new();
-    out.try_reserve_exact(size).ok()?;
     let mut bits = Bits { data: body, at: 0, held: 0, count: 0 };
     loop {
         let is_last = bits.take(1) == 1;
@@ -178,7 +191,7 @@ pub fn inflate(data: &[u8], size: usize) -> Option<Vec<u8>> {
     }
     let end = bits.at - bits.count as usize / 8;
     let sum = u32::from_be_bytes(body.get(end..end + 4)?.try_into().ok()?);
-    (out.len() == size && adler(&out) == sum).then_some(out)
+    (adler(&out) == sum).then_some(out)
 }
 
 fn adler(data: &[u8]) -> u32 {
@@ -258,7 +271,7 @@ fn block(
 
 #[cfg(test)]
 mod tests {
-    use super::inflate;
+    use super::{inflate, inflate_all};
 
     #[test]
     fn a_short_text() {
@@ -266,6 +279,9 @@ mod tests {
         let packed = [0x78, 0x9C, 0x4B, 0x4C, 0x4A, 0x4E, 0x44, 0x42, 0x00, 0x2D, 0xF5, 0x05, 0xBF];
         assert_eq!(inflate(&packed, 15).as_deref(), Some(&b"abcabcabcabcabc"[..]));
         assert_eq!(inflate(&packed, 14), None);
+        assert_eq!(inflate(&packed, 16), None);
+        assert_eq!(inflate_all(&packed).as_deref(), Some(&b"abcabcabcabcabc"[..]));
+        assert_eq!(inflate_all(&packed[..9]), None);
         assert_eq!(inflate(&packed[..9], 15), None);
         assert_eq!(inflate(b"", 0), None);
         assert_eq!(inflate(&packed, usize::MAX), None);
