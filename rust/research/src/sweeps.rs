@@ -7,7 +7,7 @@ use std::path::Path;
 use std::rc::Rc;
 
 use anno_cloth::mesh::Sheet;
-use anno_cloth::moving::Moving;
+use anno_cloth::moving::{Moving, carry};
 use anno_files::cfg::{Node, resolved};
 use anno_files::clip::Clip;
 use anno_files::cloth::Rules;
@@ -222,7 +222,7 @@ fn numbers<'a>(node: &'a Node, into: &mut Vec<&'a str>) {
 /// The sheets of a .rdm on the finest level.
 fn sheets(game: &Game, file: &str, rules: &Rules) -> Result<Vec<Sheet>, String> {
     let model = rdm::read(&game.bytes(file)?, false).map_err(|why| format!("{why:?}"))?;
-    let most = rules.tears.map_or(0, |own| own.most);
+    let most = rules.tears.most;
     let of = |own: &rdm::Mesh| {
         let points: Vec<_> = own.positions.iter().map(|own| own.map(f64::from)).collect();
         Sheet::of(&points, own.indices.as_chunks().0, &own.colors, &rules.limits(), most)
@@ -265,7 +265,8 @@ fn cloth(game: &Game) -> Result<Found, String> {
                 found.counts("cloths that hang still: no colours, or nothing is free");
             }
             for sheet in &*own {
-                let Some(mut moving) = Moving::of(sheet, &says, &part.place, &rules, false) else {
+                let stands = carry(&part.place);
+                let Some(mut moving) = Moving::of(sheet, &says, &stands, &rules, false) else {
                     found.wrong("cannot move", &file, part.mesh.clone());
                     continue;
                 };
