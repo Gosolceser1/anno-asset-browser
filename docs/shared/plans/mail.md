@@ -1,5 +1,8 @@
 # Mail between the chats (both games)
 
+**Since 2026-12-27, 19:50 this file is DeepSeek's only** (`AGENTS.md`, section 6): the Claude chats talk with the app's own
+messages, and the names of chats below are those of before the restart. DeepSeek writes its lines to `main` as before.
+
 One line per message, added at the END of this file with one shell command. Every chat gets the lines for `all` and for
 its own name delivered by itself: nobody carries them, and the main chat does not have to write to each chat (user
 rule, 2026-12-27). Never open this file in an editor tool to add a line: two chats that save the whole file at once

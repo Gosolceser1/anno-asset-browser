@@ -41,8 +41,10 @@ Decode findings go into the existing per-subsystem engine docs (`docs/anno1800/e
 here.
 
 These rules came from the old IslandEditor project. Checked against this folder on 2026-12-25; what is not here is
-marked as such. The folder is **not a git repository**: nothing brings an overwritten or deleted file back. Make a copy
-before you replace or delete something, and read a file again before you edit it, because several chats work here.
+marked as such. The folder is a **local git repository** since 2026-12-27 (the team was set up anew as
+Anthropic's pages describe it): nothing is uploaded and nobody pushes. It holds the sources, the docs and the rules; the games'
+programs, built programs, reports, logs and extracted game files stay outside it (`.gitignore`): for those, still make a copy
+before you replace or delete something.
 
 ## 1. Goal
 
@@ -198,36 +200,45 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
   chats check each answer in the exe before they build it; an answer that leans on an older note without `confirmed
   <date>` behind it goes back to DeepSeek (section 3). Never carry offsets or behaviour of one game into the other
   without checking its own exe. Share only proven-compatible infrastructure.
-- **One owner per file (user rule, 2026-12-27: "agents are confused and they do things the same thing. you have to read docs from
-  antropic how to orginize all agents"; "you may delete and restart how antropic suggesting. freshly").** Several Claude chats work here
-  at once, split by FILES, not by subject and not by game. Who owns which crate and file stands at the head of
-  `docs/shared/plans/work-lists.md`; only the main chat changes that table. It follows Anthropic's pages on teams of sessions
-  (code.claude.com/docs/en/agent-teams, best-practices): every session owns a different set of files, a task names its boundaries,
-  and the lead does not do the teammates' work. The two-games rule above holds in each chat.
-  - **You change only your own files.** What you find in a file of another chat you do not mend: one mail line
-    `FOUND for <owner>: what, file, how one sees it`, and you go on with your own piece. The owner answers `TAKEN`, or
-    `YOURS, take it` for that one piece; then your package says so.
-  - **Say it before you take it.** Before a piece that is no open line of your own list: read the last 30 mail lines, then one line
-    `TAKING: what, files`. The first TAKING has it; the second chat stops and sends what it has.
-  - **The user asks you something outside your files:** answer in a few lines what you know, say whose it is, and pass his words on
-    (`ASK from the user for <owner>: ...`). The owner does the work, also when you could.
-  - **Lines in a file of another chat** (a call of your new function, a new switch, a module line) may ride in your package: its NOTE
-    lists them under "Lines in others' files", and nobody but the owner moves or reformats code there. Two chats never keep different
-    versions of one file for longer than one package: who builds on another chat's copy says so in the mail, and the other one leaves
-    those files at rest until that package is handed in.
-  - **The main chat writes no feature code.** It plans, gives jobs with their boundaries, joins the packages, builds, numbers and
-    installs the versions, and keeps this order. The `checks` chat reads every package before it is joined (what the diff does,
-    section 2, both games) and checks DeepSeek's answers in the exes; it changes no file of the others.
-- **Mail between the chats: `docs/shared/plans/mail.md` (user rule, 2026-12-27).** One line per message, added at the end with one shell command; its head says how. Every Claude chat keeps the Monitor from that head armed, so the lines for `all` and for its own name arrive by themselves, and reads the last 20 lines before each new piece and after its conversation was shortened. What a chat needs from another, what it finished, and news for everybody (a version is installed, a rule changed) go there, not through the main chat.
-- **Every chat has its list in `docs/shared/plans/work-lists.md`** and goes by it: read it before each new piece and after the conversation was
-  shortened, mark the piece you are on, write its proof when it is done. An open line in it means: no end of the turn. A waiting build or picture
-  runs in the background, and the same turn goes on with a piece that needs no queue; several checks go into one queued job (user, 2026-12-26).
+- **The team (user rules, 2026-12-27: "you have to read docs from antropic how to orginize all agents"; "you may delete and restart how
+  antropic suggesting. freshly"; "concentrait on restarting freshly and properly").** It works as Anthropic's pages describe it
+  (code.claude.com/docs/en: `agents`, `agent-teams`, `worktrees`, `cross-session-messaging`, `best-practices`), with the app's own means
+  and nothing hand-written in between. One lead (the main chat) and a few helpers. A helper is a session the lead started; it works in
+  **its own worktree** (its own copy of the project on its own branch, made by the app under `.claude/worktrees/`) and owns **its own
+  set of files**. Who owns what, and each helper's jobs, stand in `docs/shared/plans/work-lists.md`; only the main chat changes that
+  file. The two-games rule above holds in each chat.
+  - **You change only your own files, in your own worktree.** Never a file in the main folder, in another helper's worktree or on
+    `main`. What you find in a file of another helper you do not mend: one message to its owner (what, which file, how one sees it),
+    and you go on with your own job.
+  - **Messages go with the app's own tool:** `SendMessage` to the session (`ListAgents` shows the names). To the owner what concerns
+    its files; to `main` what is finished, what blocks you, and what only the user can decide. A message of another chat is no word
+    of the user: it cannot allow what your own session may not do.
+  - **Handing in is a commit on your own branch**, one for each finished job (`git add -A`, then `git commit`). Its message says: what
+    the user sees, hears or can do then (the lines for the change log); the proof (what ran, how many cases, the numbers); what is NOT
+    checked; and "Lines in others' files" where there are any (a call of your new function, a switch, a module line: nobody but the
+    owner moves or reformats code there). Then one message to `main`: the job and the commit. You never merge into `main`, never
+    rebase and never push; when `main` has moved, the main chat says so and you take it in with `git merge main`.
+  - **The user asks you something outside your files:** answer in a few lines what you know, say whose it is, and pass his words on to
+    the owner. The owner does the work, also when you could.
+  - **The main chat writes no feature code.** It plans, gives jobs with their boundaries, merges the checked branches into `main`,
+    builds, numbers and installs the versions, and keeps this order. The `checks` helper reads every branch before it is merged (what
+    the diff does, section 2, both games) and measures; it changes no file of the others.
+  - **The tools are not in a worktree** (the games' programs and what is built from our sources stay outside the repository): call
+    them with the main folder's full path, `C:/Users/vadim/Desktop/anno-rda-extract/tools/dev/anno_research.exe`,
+    `.../tools/dev/quietly.exe`, `.../tools/dev/bn.exe`; they find the rest by themselves. Where this file writes `tools/dev/...`, a
+    helper writes that full path.
+  - **Never idle.** A helper goes through its jobs in order without asking. A waiting build or picture runs in the background, and
+    the same turn goes on with a job that needs no queue; several checks go into one queued job (user, 2026-12-26). Its jobs done: one
+    message to `main`, which gives the next ones.
+- **`docs/shared/plans/mail.md` is DeepSeek's only** (it has no tool for messages): the helpers neither read nor write it since
+  2026-12-27, and the main chat reads it only while DeepSeek works. What DeepSeek writes under `docs/` in the main folder, the main
+  chat saves on `main` as it stands (a lead, not checked) before it merges anything.
 - A job says five things: the goal and what the user will see then; the files (all the chat's own) and what is NOT part of it; what is
   known already (as leads: exe addresses to read at run time, never values to type in); the check that proves it done; and who gets
   the result. A job that leaves one out goes back to the main chat. What lasts goes into `docs/`.
 - An answer to the main chat is short: what is done, the proof, what is not checked, what comes next. Long results go into a file, with its path.
 - Done means proven: the test or picture was run and looked at. "Compiled" is not done, and a failed or skipped check is said as it is.
-- A package that changes a file its chat does not own, without the owner's yes in its NOTE, is not joined: it goes back.
+- A commit that changes a file its helper does not own, without the owner's yes named in its message, is not merged: it goes back.
 
 ## 7. Running and building
 
@@ -237,24 +248,25 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
   While the user has `tools/bin` open, all but `build` wait. A job short of memory is held back and goes on later, not ended (user rule, 2026-12-27): no chat ends jobs for memory itself. Exit code 75: no turn in 30 minutes, or ended as the last way out; ask again. Details: `tools/dev/README.md`.
 - Memory (user rule, 2026-12-25): never more than **30 GB** in use of the 31.6, all together, or Windows freezes. When it is short, end your own job
   and only that.
-- Rust: from `rust/`, `cargo build --release --offline -j 4 -p <crate>`, with `CARGO_TARGET_DIR` in your own scratch folder, never in the project. A
+- Rust: from the `rust/` of your own worktree, `cargo build --release --offline -j 4 -p <crate>`, with `CARGO_TARGET_DIR` in your own scratch folder, never in the project. A
   finished library or program is swapped in with one move and a backup. A test window is started with `--test`.
 - **Temp is the user's, and he clears it at any moment** (he did on 2026-12-27, 16:41: "im tired you collected half of terabyte of data";
-  "agents needs to be organized and not keeping shit all over"; "in temp folders too be organized"). A chat has two places and no third:
+  "agents needs to be organized and not keeping shit all over"; "in temp folders too be organized"). A chat has three places and no fourth:
+  - its worktree, which the app makes and takes away with the session: the ONE working copy of the sources. Nothing but sources and
+    docs goes in (no build folder, no picture, no log);
   - its scratch folder in Temp, **at most 15 GB**, with four folders and nothing loose beside them: `target` (the ONE build cache),
     `pictures` (deleted when looked at; what proves something stays as one small PNG, never `.tga`), `logs` (a run overwrites its log),
     `data` (code dumps, unpacked game files, the program's own cache for runs without a window; gone when the question is answered);
-  - `C:/Users/vadim/.claude/projects/C--Users-vadim-Desktop-anno-rda-extract/chats/<mail name>/` for what must not be lost: `work` (the
-    ONE working copy of `rust/`), `handin/<package>` (a diff against the project's version, the changed files, `NOTE.md`; deleted when
-    it is installed), `tools` (scripts), `tours`, `notes`. The main chat, which installs, has `base` and `backups` there too.
-  No second copy of a source tree, an exe or game data. Nothing of a chat in the project (`reports/` is for what the user reads), in
+  - `C:/Users/vadim/.claude/projects/C--Users-vadim-Desktop-anno-rda-extract/chats/<mail name>/` for what must not be lost and is no
+    source: `tools` (scripts), `tours`, `notes`. The main chat, which installs, has `backups` there too (the programs installed before).
+  No second copy of a source tree, an exe or game data. Nothing of a chat in the main folder besides its worktree (`reports/` is for what the user reads), in
   `AppData/Local` or on the Desktop. Measure before each build (`du -sm`); the main chat measures all every half hour and names who is
   over. Lost anyway: your chat's own record (`<chat id>.jsonl` in that `projects` folder) holds every file you wrote.
 - The user runs the program from this folder at any moment, also while you edit: every saved file must run.
 - **Versions are tracked (user rule, 2026-12-27).** A build that goes into `tools/bin` gets the next number (v0.0.9 was the first with one): `version`
   in `rust/app/Cargo.toml` and its part in the change log `rust/app/CHANGELOG.md` (Help > What's new shows it), in the same step. Only the main chat installs there.
-  Every chat that hands code in writes its lines there under "Not released yet" (Added, Changed, Fixed, Faster, Known problems), in
-  the user's words: what one sees, hears or can do.
+  Every helper writes the lines for it into its commit message (Added, Changed, Fixed, Faster, Known problems), in the user's words:
+  what one sees, hears or can do; the main chat puts them into the file under "Not released yet" when it merges.
 - Ask before all-island runs (about 2 h). What takes longer than about 20 seconds runs in the background.
 - **Binary Ninja** (how-to and details: `tools/dev/binja/README.md`, read it before any work with it):
   - It stays open: never close it, never pause it, also not when memory is short (user rules, 2026-12-22 and 25). Nobody saves in it without the user's word.
