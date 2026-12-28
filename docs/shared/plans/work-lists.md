@@ -192,8 +192,8 @@ Chat: c1588313-3f7a-40af-82a7-b195e072e416
   blemishes `shows` saw on its first S2 sheets), the tag, and the install when the user's program is closed.
 - [>] DeepSeek: its queue in `engine-work-plan.md` is never empty and holds only what a helper's job waits for; its answers are saved
   on `main` and passed on to the helper that waits.
-- [w] Merge each helper's commits after `checks` has read them (waits for the helpers, and for the user's word that the main chat may
-  merge without asking each time).
+- [>] Merge each helper's commits after `checks` has read them and said `OK` (the user, 2026-12-27, about 20:25: "Yes, merge them":
+  the main chat merges without asking each time; it never pushes).
 - [w] Delete the old chats' folders in `CHATS`: every helper has its `plan.md` now (2026-12-27, 20:20), but the half-done pieces
   in `CHATS/optimizations/handin/last/half-done` are still read by `drawing` and `files`; they go when D3 and F3, F7 are done.
 - [?] The Blender add-on's work into Rust too, with a thin Python layer left (the user decides; `AGENTS.md`, section 1).
