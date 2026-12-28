@@ -13,6 +13,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Which state and variant is shown](#which-state-and-variant-is-shown)
 - [Everything the game puts on an object: the list (F0b, begun 2026-12-27)](#everything-the-game-puts-on-an-object-the-list-f0b-begun-2026-12-27)
 - [What the games themselves leave out, on the showpieces (F28, 2026-12-28)](#what-the-games-themselves-leave-out-on-the-showpieces-f28-2026-12-28)
+- [Which modules a building owns: fields, wings, enclosures (F30, 2026-12-28)](#which-modules-a-building-owns-fields-wings-enclosures-f30-2026-12-28)
 - [Whole-game audits](#whole-game-audits)
 - [Disk writes while viewing (AGENT_PRINCIPLES 2.7, 2026-12-14)](#disk-writes-while-viewing-agent_principles-27-2026-12-14)
 - [Big scenes, day and night parts, factories (2026-12-20, twenty-third pass)](#big-scenes-day-and-night-parts-factories-2026-12-20-twenty-third-pass)
@@ -26,6 +27,7 @@ Inside a section, entries are in the order they were written; a later one can co
 
 ## Open issues
 
+- OPEN, both games: the modules of a building (fields, wings, enclosures) are read, not drawn beside it; see "Which modules a building owns: fields, wings, enclosures". How the game lays them by itself waits for jobs 96 and 97.
 - OPEN, Anno 1800: 11 bridges and floors on a street that is only a flat picture show nothing of it (told as NOT DRAWN); see "Everything the game puts on an object: the list", row `GroundDecalAsset`.
 - OPEN, Anno 117: a troop has no leader, no banner and the chariot no wagon (told); same section, row `CompositeUnitActor`.
 - OPEN, Anno 1800: the rails of a mine and the water channels are not shown (told): they follow a curve that an island brings; same section, row `WorkAreaPath/AreaPathConfig`, and jobs 82 and 87.
@@ -129,7 +131,7 @@ pile), and the row marked "not counted".
 | `Attackable/IslandWarFlag`: the flag of war | 74 (130) | 122 | 122 before, 0 now | `production_colony03_01` | DONE 2026-12-28, `files/src/war_flag_1800.rs`, on all looks of a building and on its skins: 114 stand on the dummy `warflag`, 8 have none and have it at the place of the building, as the game does it. Shown in peace too, and told. See "Anno 1800: the flag of war on a building (job 81)" |
 | `Trailer/TrailerEndPartCfgVariations`, `TrailerMiddlePart…`: the wagon behind | 80 (92), 2 | 54 with a `TrailerCount` | 54 before, 10 now | `animal_handler_01_front` | DONE 2026-12-27, `files/src/trailers.rs`: 44 have it behind them. The 10 are trains (`TrainDynamic`, `TrainStatic`): their parts hang on nothing and only follow while they drive. The others of the 78 counted here before list parts but no count; that is 0 then (`0x1421146d3`), so the game hangs none on them. Which of several wagons: the likeliest, the first (ours; the game draws it from the number of the vehicle) |
 | `Attacker/Turrets/TurretCfg`: guns | 81 (126) | 56 with skins | 17 before, 0 now | `battle_cruiser_2070_01` | DONE; 3 airship platforms, counted here before, have an empty list of their own |
-| `ModuleOwner/AdditionalModule` | 41 | 38 | - | `production_colony02_01` | an object of its own, beside it |
+| `ModuleOwner/AdditionalModule` | 41 | 38 | - | `production_colony02_01` | an object of its own, beside it; READ since 2026-12-28, not drawn: "Which modules a building owns" |
 | `Attackable/RuinSmokeParticles`, `HasRuinState` | 19 (21), the others by their template | 146 smoke, 636 leave a ruin | 146 | `production_colony03_01` | READ by `files/src/ruins.rs` (`0x140cf46f3` confirmed 2026-12-27); SHOWN since 2026-12-28 with "As a ruin" in the player bar (`app/src/as_ruin.rs`). 95 of the 636 look different as a ruin: something in their `.cfg` waits for the bit that the game raises then (`Ruin` of `RenderConditionIDs`, `0x140cf05f0`) |
 | `WorkAreaPath/AreaPathConfig`: the rails of a mine | 13 | 13 | 13 | `mining_colony03_slot_01` | NOT SHOWN, and told on the object since 2026-12-28 (`files/src/mounts.rs`, `rails`): they follow a curve that an island brings, an object alone has none. INFERRED that the game draws none then (job 82) |
 | `FreeAreaProductivity/AdditionalTreeProp` | 5 | 5 | - | `tree_planter_cherry` | not on it: beside the trees of its area (`gameplay/free-area.md`, a lead) |
@@ -233,6 +235,25 @@ is there; whether the game has another source for these: looked up since, it has
   04 and 05, the airship hangar, the clipper, the battle cruiser, the skyscraper. All are whole and lit, and nothing is missing that is shipped. Also gaps
   of the files: 4 orders of the hippodrome and 1 of the baths for sequences that do not exist, and one ice cream of `monument_05_04` without a picture.
 - NOT CHECKED: other sides and close views of them, and their shows.
+
+## Which modules a building owns: fields, wings, enclosures (F30, 2026-12-28)
+
+User: "every farm has farmfields and every building that have extensions to make it complete building are missing".
+
+- ADDED: `rust/files/src/modules.rs` reads for each building with `ModuleOwner` what may be built for it (`ConstructionOptions/ModuleGUID`,
+  `AdditionalModule`, Anno 1800 also `FertilizerModuleData/Module`) and how many (`ModuleLimits/<kind>/Limit`, the kind is the module's
+  `BuildingModule/ModuleType`; what an asset leaves out stands in its base, its template or properties.xml).
+- COUNTED, each game from its own files:
+
+| | buildings with modules | different modules | modules without a shipped file |
+|---|---|---|---|
+| Anno 1800 | 61 | 95, and 145 filled enclosures that items make | 0 |
+| Anno 117 | 45 | 59 | 0 |
+
+- The tag stands in two more assets of Anno 117 that are settings and own nothing (6000017, 149721).
+- Anno 117 names a folder of pieces for a field (`Polygon/Path`, 13 to 28 pieces) and no single file.
+- NOT SAID by the data, so told as "no limit in the data": the wings of the Palace, the oil pumps (101331, 1010561), the gas pump (112690).
+- NOT DONE: which item fits into which zoo, museum or garden; the unit of `ModuleBuildRadius`, which is told as the number it is.
 
 ## Whole-game audits
 

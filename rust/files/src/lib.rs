@@ -96,6 +96,7 @@ pub mod mesh_levels;
 pub mod mirror_rules;
 pub mod mixed_depth;
 pub mod model_number;
+pub mod modules;
 pub mod mounts;
 pub mod muzzles;
 pub mod names;
