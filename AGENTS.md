@@ -41,8 +41,9 @@ Decode findings go into the existing per-subsystem engine docs (`docs/anno1800/e
 here.
 
 These rules came from the old IslandEditor project. Checked against this folder on 2026-12-25; what is not here is
-marked as such. The folder is a **local git repository** since 2026-12-27 (the team was set up anew as
-Anthropic's pages describe it): nothing is uploaded and nobody pushes. It holds the sources, the docs and the rules; the games'
+marked as such. The folder is a **git repository** since 2026-12-27 (the team was set up anew as
+Anthropic's pages describe it). Its `main` is also on the user's GitHub, private (user, 2026-12-27, 21:00:
+`github.com/Gosolceser1/anno-asset-browser`): only the main chat pushes, only `main` and the version tags; no helper pushes. It holds the sources, the docs and the rules; the games'
 programs, built programs, reports, logs and extracted game files stay outside it (`.gitignore`): for those, still make a copy
 before you replace or delete something.
 
