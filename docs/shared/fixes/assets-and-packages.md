@@ -118,7 +118,7 @@ pile), and the row marked "not counted".
 | `Trailer/TrailerEndPartCfgVariations`, `TrailerMiddlePart…`: the wagon behind | 80 (92), 2 | 78 | 78 | `animal_handler_01_front` | OPEN: decode job, how far behind |
 | `Attacker/Turrets/TurretCfg`: guns | 81 (126) | 59 with skins | 20 before, 3 now | `battle_cruiser_2070_01` | DONE; the 3 (airship platforms) have no place for one |
 | `ModuleOwner/AdditionalModule` | 41 | 38 | - | `production_colony02_01` | an object of its own, beside it |
-| `Attackable/RuinSmokeParticles` | 19 (21) | 19 | 19 | `production_colony03_01` | OPEN: only as a ruin; the rule: `particles-and-effects.md`, "Ruin smoke and sequence" (a lead) |
+| `Attackable/RuinSmokeParticles` | 19 (21) | 19 | 19 | `production_colony03_01` | READ by `files/src/ruins.rs` (all 19; `0x140cf46f3` confirmed 2026-12-27); nobody shows it yet, it belongs to a ruin |
 | `WorkAreaPath/AreaPathConfig`: the rails of a mine | 13 | 13 | 13 | `mining_colony03_slot_01` | OPEN: decode job, along which path (reader `0x14212a8a0`, `+0x10`); 3 of them are water channels |
 | `FreeAreaProductivity/AdditionalTreeProp` | 5 | 5 | - | `tree_planter_cherry` | not on it: beside the trees of its area (`gameplay/free-area.md`, a lead) |
 | `FloorStackOwner/…/FloorCFG`, `RoofCFG`: storeys of skyscrapers | 8 | 2 | 2 | `residence_tier04_01_01` | OPEN: decode job, how they are stacked |
@@ -131,7 +131,7 @@ pile), and the row marked "not counted".
 | tag | assets (with base) | objects | show nothing of it | example | state |
 |---|---|---|---|---|---|
 | `FeedbackController`: people, animals, carts at work | 211 (218) | 157 | see below | `food_cheese_no_marsh` | READ: the `.fc` beside the `.cfg` |
-| `Health/RuinSmokeParticles`, `RuinStateConfig/CustomRuinStateCfg` | 67, 30 | 47, 19 | 47, 19 | `celtic_townhall` | OPEN: only as a ruin; the smoke: `particles-and-effects.md` (a lead) |
+| `Health/RuinSmokeParticles`, `RuinStateConfig/CustomRuinStateCfg` | 67, 30 | 47, 19 | 47, 19 | `celtic_townhall` | READ by `files/src/ruins.rs`: 46 smoke (one has a `Max` of 0 or files that are not there), 19 have the file of their own (`0x1437b1ecf` confirmed 2026-12-27); nobody shows it yet |
 | `SingleUnitActor/PreConfiguredElements`: weapons, archers | 30 (44) | 14 with somebody not always hidden | 14 before, 0 now | `kontor_01`, `roman_gate` | DONE |
 | `Trailer/TrailerEndPartCfgVariations`: the wagon behind | 19 (20) | 16 | 16 | `celtic_donkey_cart_01_front` | OPEN: decode job |
 | `ThirdPersonCharacter/SpawnedPhysicObject`: not a part | 16 | 16 | - | `voada_ship_torchers_04_f_lean` | CLOSED: pots, cats, trees, jellyfish, an arrow, an axe, with a size for the physics: thrown into the world (INFERRED from the files) |
