@@ -37,8 +37,12 @@ Merged after v0.0.15, each read by the checks helper before it went in.
 - A selection with Shift that runs over a section's title takes all files of that section, as the Python window does; before they were left out without a word.
 - The sounds of an animated object no longer begin again each time the picture slows down or speeds up (both games).
 
+**Faster**
+- When a big object is opened, the one before goes on moving until the new one is there: the longest halt of the picture with the Hippodrome is 0.3 to 0.5 s, it was 4 to 6 s (theatre: 0.1 s, it was 0.9). No opening is shorter in all.
+
 **Known problems**
 - Nobody has listened to the new sounds and voices.
+- After an update the very first object takes some 7 s, and the picture halts for up to 1 s meanwhile; after that it is as before.
 - Anno 117's explosion is silent from 200 m away, and a catapult that fires from far at a large building is not heard.
 - The whirlwind costs about 9.6 ms a picture and the black hole 6.0 (theatre_01, 1080p).
 
