@@ -948,3 +948,117 @@ from chosen sides, and `lies.txt`: where each body lies).
 
 Pictures of the other seven objects; Holograms, Blueprints and the Camera group; the show that comes when an object opens; the slowest picture
 of each show; sounds by ear; the last picture beside the first.
+
+## Nothing is a spectator: what answers in each show, by numbers (S4, 2026-12-27)
+
+Six objects: 1800 `residence_tier02_01`, `heavy_06`, `cultural_02_main`; 117 `residence_tier01_01` (roman), `theatre_01`, `kontor_01`. Each number is
+the largest of its whole show, from the weakest to the strongest of the six. *People*: of 36 places around the object, on how many somebody is moved
+(the object with the fewest). *Air*: how hard flags and dust are blown at. *Plants* and *banners*: the strongest swing that the show gives them. *Wind*:
+the show has a wind of its own, which moves plants, flags and sails besides. Measured by `rust/app/src/who_reacts.rs` (an ignored test; ANNO_GAMES, FILES).
+
+| Show | People | Air | Plants | Banners | Wind |
+|---|---|---|---|---|---|
+| From the middle outwards | 36 of 36 | 3.9 to 6.3 | 6.5 to 11.2 | 0.35 to 0.59 | - |
+| From the outside in | 36 of 36 | 3.8 to 6.0 | 6.3 to 11.2 | 0.34 to 0.59 | - |
+| Floor by floor from the sky | 36 of 36 | 4.7 to 6.3 | 10.8 to 13.8 | 0.59 to 0.74 | - |
+| Raining down, tumbling | 36 of 36 | 3.4 to 6.8 | 6.3 to 11.2 | 0.33 to 0.60 | - |
+| Growing out of the ground | 36 of 36 | 4.5 to 7.5 | 8.8 to 16.0 | 0.49 to 0.87 | - |
+| Wave from one end to the other | 36 of 36 | 4.3 to 7.5 | 6.3 to 11.2 | 0.33 to 0.59 | - |
+| Whirlwind | 36 of 36 | 3.8 to 7.5 | 6.7 to 11.2 | 0.37 to 0.61 | - |
+| Orbit, docking one by one | 36 of 36 | 4.0 to 6.6 | 6.7 to 11.2 | 0.36 to 0.62 | - |
+| Magnet, floating pieces snap in | 36 of 36 | 3.6 to 6.3 | 6.5 to 11.2 | 0.35 to 0.62 | - |
+| Rebuilt from its ruin | 36 of 36 | 4.1 to 6.9 | 6.7 to 11.2 | 0.37 to 0.61 | - |
+| Folding up like a pop-up card | 36 of 36 | 3.7 to 6.3 | 6.7 to 11.2 | 0.37 to 0.60 | - |
+| Clockwork, screwed out of the ground | 36 of 36 | 5.5 to 9.9 | 15.4 to 16.0 | 0.84 to 0.88 | - |
+| Explosion running backwards | 36 of 36 | 5.1 to 11.3 | 6.7 to 16.9 | 0.37 to 0.93 | - |
+| Out of an explosion | 36 of 36 | 7.2 to 10.2 | 16.0 to 16.0 | 0.87 to 0.88 | - |
+| Blast after blast | 36 of 36 | 7.0 to 11.9 | 9.6 to 14.7 | 0.53 to 0.80 | - |
+| Blown up | 36 of 36 | 4.8 to 11.3 | 9.0 to 20.4 | 0.49 to 1.10 | - |
+| Blown up in slow motion | 36 of 36 | 4.6 to 11.7 | 9.0 to 20.4 | 0.49 to 1.10 | - |
+| Shaken down by an earthquake | 36 of 36 | 4.7 to 8.7 | 6.7 to 20.1 | 0.37 to 1.07 | - |
+| Lifted and slammed by gravity | 36 of 36 | 5.6 to 10.9 | 11.9 to 22.4 | 0.64 to 1.24 | - |
+| Collapsing into a heap | 36 of 36 | 5.3 to 12.9 | 7.0 to 17.5 | 0.38 to 0.96 | - |
+| Felled like a tree | 33 of 36 | 5.4 to 16.7 | 7.6 to 22.4 | 0.42 to 1.24 | - |
+| Torn away by a storm | 36 of 36 | 4.8 to 14.1 | 7.6 to 18.5 | 0.41 to 0.99 | wind |
+| Carried off by a whirlwind | 36 of 36 | 0.0 to 0.0 | 0.0 to 0.0 | 0.00 to 0.00 | wind |
+| Losing its weight, then crashing down | 36 of 36 | 6.1 to 13.0 | 8.3 to 19.0 | 0.46 to 1.02 | - |
+| Into a black hole | 36 of 36 | 1.7 to 4.2 | 4.0 to 7.2 | 0.22 to 0.37 | wind |
+| Swallowed by the ground | 36 of 36 | 3.2 to 4.6 | 6.5 to 9.6 | 0.35 to 0.53 | - |
+| Lifted off piece by piece | 36 of 36 | 0.0 to 0.0 | 2.8 to 5.6 | 0.12 to 0.31 | - |
+| Blown up, bullet time: once around it | 36 of 36 | 4.6 to 12.6 | 9.0 to 20.4 | 0.49 to 1.10 | - |
+| Blown up, bullet time: flown through | 36 of 36 | 4.6 to 12.6 | 9.0 to 20.4 | 0.49 to 1.10 | - |
+| Blown up, bullet time: under fire | 36 of 36 | 8.1 to 13.9 | 13.5 to 22.4 | 0.75 to 1.23 | - |
+| Shelled from far away | 36 of 36 | 9.4 to 12.5 | 16.0 to 16.0 | 0.87 to 0.89 | - |
+| Bombed from an airship | 36 of 36 | 9.7 to 11.0 | 16.0 to 16.0 | 0.87 to 0.88 | - |
+| Under an erupting volcano | 36 of 36 | 9.4 to 11.8 | 16.0 to 18.4 | 0.88 to 1.02 | - |
+
+- **Lifted off piece by piece** moved no plant and no banner (0.0 on all six). Mended: they swing where each piece comes loose, by its weight (`taking_part.rs`, `trembles`).
+- **Whirlwind** (Assemble) has no wind of its own although it draws a column of cloud: written by `drawing` (`swaying.rs`), in `main` since f057ddb.
+- **Carried off by a whirlwind** has no blows, but its wind moves all of them.
+- **Not measured here:** smoke, loose crates, and people who stand high up (towers, gates, quays): those only by pictures.
+
+## Heavy things feel heavy: the speed of the heaviest piece in Assemble (S5, 2026-12-27)
+
+Sizes of the object in a second, the largest of the same six objects. Only the two rows with two numbers in the first column were changed.
+
+| Show | In its first 0.1 s | At its fastest | 0.1 s before it hits | After it |
+|---|---|---|---|---|
+| Blast after blast | 1.09 | 1.09 | 0.89 | 0.00 |
+| Clockwork, screwed out of the ground | 0.23 | 1.78 | 1.00 | 0.00 |
+| Explosion running backwards | 0.05 | 0.72 | 0.72 | 0.00 |
+| Floor by floor from the sky | 0.05 | 1.09 | 1.11 | 0.00 |
+| Folding up like a pop-up card | 0.00 | 1.99 | 1.99 | 0.00 |
+| From the middle outwards | 0.19 | 0.99 | 0.37 | 0.00 |
+| From the outside in | 0.16 | 1.00 | 0.37 | 0.00 |
+| Growing out of the ground | 0.06 | 0.27 | 0.27 | 0.00 |
+| Magnet, floating pieces snap in | 0.05 | 2.10 | 2.13 | 0.00 |
+| Orbit, docking one by one | 1.31 | 4.17 | 0.37 | 0.00 |
+| Out of an explosion | 1.13 | 1.13 | 0.98 | 0.00 |
+| Raining down, tumbling | 0.08 | 1.09 | 1.11 | 0.00 |
+| Rebuilt from its ruin | 0.17 | 0.89 | 0.37 | 0.00 |
+| Wave from one end to the other | 0.59 before, 0.28 now | 0.73 | 0.73 | 0.00 |
+| Whirlwind | 2.85 before, 1.18 now | 3.05 | 0.37 | 0.00 |
+
+- **Whirlwind:** heavy pieces came in at full speed; now they gather it (`coming/carried.rs`). **Wave:** it rises from rest (`coming/plain.rs`).
+- Every heavy piece stands dead still after its hit; the bump and the dust go by its weight. The two blasts set off at full speed, and should.
+- **Orbit** is on its round already when it appears (1.31): left so, it hangs there and is not set off.
+- What is carried (0.37) is set down as by a crane, slower than it flew.
+
+## The film camera where the numbers say it loses the building (S3, 2026-12-27)
+
+`--ways` names stretches with the middle of the object outside the picture. Looked at, 11 to 15 pictures each (a film's own time is about 15 s later: it goes round the object first):
+
+| Object, show | Pictures without the middle | What is seen there |
+|---|---|---|
+| 117 `theatre_01`, From the middle outwards | 580 | the flight in among the audience before the show: meant |
+| 1800 `residence_tier05_01`, Shelled | 313 | the shell beside the high house, then the roof that it hits: meant |
+| 117 `theatre_01`, flown through | 458 | the stands, the columns, people in the air; one picture mostly dust |
+| 1800 `heavy_06`, flown through | 451 | dust, fires and a torn tank; about 2 s with little else |
+| 1800 `residence_tier05_01`, flown through | 250 | 15 pictures: the house in pieces, the rubble, the way home; always something to see |
+
+No change to the camera. `--ways` once more on the first, second and fourth object, 32 shows each: no leap, never through a wall of the whole model, all come home;
+line by line the same numbers as before S4 and S5.
+
+**Found on these and other pictures, mended (2026-12-28):**
+
+- 1800 `residence_tier05_01`, blown up: its dust stood in two flat slabs. The rolling wave began at the height of the first hard hit (1.85 of 4.00), about 30 clouds at once; now it wells up from the
+  ground and the haze spreads from there to the hit (`dust.rs`, `rolls`). A little of the gap can still be seen.
+- 117 `roman_tower_01`, Blown up: the roof was said to hang over the tower. WRONG, 2026-12-27: seen from close by it leans on the tipped upper storey.
+- An archer stood upright on the wreck of that tower. Whose floor is let go now falls over on it, towards its middle, and stands again on the way home (`ruins.rs`, `topple`).
+  Not seen on an object: the same for people who are a small thing on a piece; who has walked onto another piece than at first goes by the first; copies of one figure are not all known to it.
+
+## The quay is ground (S8, 2026-12-28; decided by the main chat)
+
+Anno 1800 lays a quay under its harbour buildings (`quay_1800.rs`), up to 78 props on the ones below. They were parts like all others and flew along. Now all its
+tiles are one piece that is always ground (`split_on` in `cutting/split.rs`, `on_quay` in `pieces.rs`), and the building is measured and cut as if the quay were not there.
+A tile is told from the fence of a field, which comes the same way, by its shape: it is flat or goes deeper than it is high (-3.50 to 0.35; the fence 0.00 to 0.25).
+The ground of a show is the height 0 there, not the top of the tiles' railings: else low crates stayed standing.
+
+| Show | `harbor_01_var02` (78 tiles) | `kontor_02` | `production_colony03_01` |
+|---|---|---|---|
+| Blown up, Lifted off | lies | lies | lies (only Blown up) |
+| Whirlwind (Assemble) | | there from the start | |
+| Hologram build-up | | is built up with the rest | |
+| Into a black hole | | is swallowed at the end, as paving always was | |
+
+The railings that are part of a tile stay with it. Rubble that falls beside the quay lies on the height 0 and not in the water. The fence of `agriculture_01_field_06` flies.

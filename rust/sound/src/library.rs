@@ -63,8 +63,9 @@ impl Event {
     /// Of all that it begins only that recording; None: it has none.
     fn only(mut self, recording: u32) -> Option<Self> {
         let mut own = (*self.playback).clone();
-        own.items.retain(|own| own.1.voices().iter().any(|own| own.source.media == recording));
-        (self.voices, self.playback) = (own.items.len(), Arc::new(own));
+        let items = own.items.into_iter();
+        own.items = items.filter_map(|(at, own)| Some((at, own.only(recording)?))).collect();
+        (self.voices, self.playback) = (own.voices().len(), Arc::new(own));
         (self.voices > 0).then_some(self)
     }
 }
@@ -133,7 +134,7 @@ fn has_chance(all: &[Item]) -> bool {
 
 impl Library {
     pub fn open(folder: &Path) -> Result<Self, String> {
-        let game = Arc::new(Game::open(folder)?);
+        let game = Game::shared(folder)?;
         let rules: Box<dyn Rules> = match game.which {
             Which::Anno1800 => Box::new(rules_1800::Sounds::read(game.clone())?),
             Which::Anno117 => Box::new(rules_117::Sounds::read(&game)?),
@@ -301,7 +302,13 @@ impl Library {
     pub fn happens(&self, whose: &Whose, what: What, around: &Around) -> Vec<Event> {
         let plain = |own: Vec<i64>| own.into_iter().map(|own| Picked::new(own, 0.0)).collect::<Vec<_>>();
         let (mut sounds, mut values, mut other) = (Vec::new(), Values::default(), None);
+        let mut states = None;
         match (whose, self.list_for(whose, what)) {
+            _ if what == What::Erupts => {
+                let own = self.rules.eruption();
+                sounds = plain(own.iter().map(|own| own.0).collect());
+                states = own.map(|own| own.1.clone());
+            }
             (Whose::Sound(own), _) => sounds = plain(vec![*own]),
             (_, Some((own, list))) => {
                 sounds = plain(self.rules.index().sounds(own, list));
@@ -313,7 +320,8 @@ impl Library {
                 StandsIn::These(own, more) => (sounds, other) = (own.to_vec(), more),
             },
         }
-        let (told, mut notes) = (self.told(&values, around), Vec::new());
+        let (mut told, mut notes) = (self.told(&values, around), Vec::new());
+        told.states.extend(states.into_iter().flatten());
         let event = |own: Picked| {
             let found = self.event(own.sound, &told, &mut notes)?;
             let found = Event { louder: own.louder, ..found };
@@ -555,6 +563,156 @@ mod tests {
         View { place: [0.0, high, away], ahead: [0.0, -high / long, -away / long] }
     }
 
+    fn span(own: [f64; 2], dots: usize) -> String {
+        format!("{:.dots$}..{:.dots$}", own[0] + 0.0, own[1] + 0.0)
+    }
+
+    fn spans(own: &[[f64; 2]], dots: usize) -> String {
+        let mut all: Vec<_> = own.iter().map(|own| format!("'{}'", span(*own, dots))).collect();
+        all.sort();
+        format!("[{}]", all.join(", "))
+    }
+
+    fn waits(own: &tree::Wait) -> String {
+        format!("wait {:.3}+{}", own.least, span(own.range, 3))
+    }
+
+    /// A line for each node, as chats/files/tools/sounds_py.py writes them for the Python program.
+    fn told_tree(own: Option<&Item>, at: &str, lines: &mut Vec<String>) {
+        let Some(own) = own else { return lines.push(format!("{at} -")) };
+        let inside = |all: &[&Item], lines: &mut Vec<String>| {
+            let all = all.iter().enumerate();
+            all.for_each(|(number, own)| told_tree(Some(own), &format!("{at}.{number}"), lines));
+        };
+        match own {
+            Item::Voice(own) => lines.push(format!(
+                "{at} V {} media {} from {} lang {} silence {:.3} loops {}+{}..{} dB {:.2} +{} cents {:.1} +{} {}",
+                own.id,
+                own.source.media,
+                own.source.stream,
+                u8::from(own.source.is_speech),
+                own.source.silence.unwrap_or(0.0),
+                own.loops,
+                own.loops_range[0],
+                own.loops_range[1],
+                own.volume + 0.0,
+                spans(&own.volume_ranges, 2),
+                own.pitch + 0.0,
+                spans(&own.pitch_ranges, 1),
+                waits(&own.wait)
+            )),
+            Item::Row(own) => {
+                let turns = &own.turns;
+                let weights: Vec<_> = own.choices.iter().map(|own| own.0).collect();
+                lines.push(format!(
+                    "{at} R {} random {} on {} loops {}+{}..{} between {:.1}+{} mode {} avoid {} shuffle {} over {} \
+                     back {} global {} {} weights {weights:?}",
+                    own.id,
+                    u8::from(turns.mode == 0),
+                    u8::from(own.is_continuous()),
+                    turns.loops,
+                    turns.loops_range[0],
+                    turns.loops_range[1],
+                    turns.transition,
+                    span(turns.transition_range, 1),
+                    turns.transition_mode,
+                    turns.avoid_repeat,
+                    turns.random_mode,
+                    u8::from(own.starts_over()),
+                    u8::from(own.turns_back()),
+                    u8::from(own.is_global()),
+                    waits(&own.wait)
+                ));
+                for (number, own) in own.choices.iter().enumerate() {
+                    told_tree(own.1.as_ref(), &format!("{at}.{number}"), lines);
+                }
+            }
+            Item::Layer(wait, own) => {
+                lines.push(format!("{at} L {} of {}", waits(wait), own.len()));
+                inside(&own.iter().collect::<Vec<_>>(), lines);
+            }
+            Item::Chance(share, own) => {
+                lines.push(format!("{at} C {share:.3}"));
+                inside(&[own], lines);
+            }
+            Item::Late(range, own) => {
+                lines.push(format!("{at} T {}..{}", range[0], range[1]));
+                inside(&[own], lines);
+            }
+        }
+    }
+
+    fn told_event(guid: i64, own: Option<&Event>, lines: &mut Vec<String>) {
+        let Some(own) = own else { return lines.push(format!("EVENT {guid} NONE")) };
+        lines.push(format!("EVENT {guid} {} looped {}", own.name, u8::from(own.is_looped)));
+        for (number, (after, item)) in own.playback.items.iter().enumerate() {
+            let at = format!("EVENT {guid} [{number}]");
+            lines.push(format!("{at} after {after:.3}"));
+            told_tree(Some(item), &at, lines);
+        }
+    }
+
+    /// What the Python program says that objects play, and what we say, a line each: ANNO_GAMES as above, and in the
+    /// folder ANNO_SOUNDS for each game `python_<game>.txt`, whose lines `OBJECT <file> | <sequence> | <parts>` say which
+    /// objects. Ours goes into `rust_<game>.txt` beside it, and every sound of the game into `events_<game>.txt`.
+    #[test]
+    #[ignore = "reads the installed games, and what Python wrote"]
+    fn what_objects_play_line_by_line() {
+        let to = std::path::PathBuf::from(std::env::var("ANNO_SOUNDS").unwrap());
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let own = Arc::new(Library::open(Path::new(folder)).unwrap());
+            let game = if own.game.which == Which::Anno1800 { "1800" } else { "117" };
+            let asked = std::fs::read_to_string(to.join(format!("python_{game}.txt"))).unwrap();
+            let (around, mut lines) = (Around::default(), Vec::new());
+            for line in asked.lines().filter_map(|own| own.strip_prefix("OBJECT ")) {
+                let [cfg, sequence, files] = line.splitn(3, " | ").collect::<Vec<_>>()[..] else { panic!("{line}") };
+                let play = Play { sequence: sequence.parse().ok(), ..Play::default() };
+                let files = files.split(';').filter(|own| !own.is_empty()).map(str::to_owned).collect();
+                let object = Asked { cfg: cfg.into(), files, play, ..Asked::default() };
+                let set = own.set(&object, &around);
+                lines.push(format!("OBJECT {line}"));
+                let playing = own.playing(cfg, &own.shows(cfg, &object.play).0);
+                let index = own.rules().index();
+                let mut guids = Vec::new();
+                for list in playing.loops.iter().chain(&playing.once) {
+                    for guid in index.sounds_of(&cfg.to_lowercase(), list) {
+                        lines.push(format!("LIST {} {guid}", list.to_lowercase()));
+                        guids.push(guid);
+                    }
+                }
+                for (cue, is_looped) in &set.cues {
+                    let end = cue.end.map_or("None".into(), |own| format!("{own:.3}"));
+                    lines.push(format!(
+                        "CUE {} {} at {:.3} looped {} length {:.3} repeats {} speed {:.3} end {end} lead {:.3}",
+                        cue.cfg.to_lowercase(),
+                        cue.guid,
+                        cue.start,
+                        u8::from(*is_looped),
+                        cue.length,
+                        u8::from(cue.repeats),
+                        cue.speed,
+                        cue.lead
+                    ));
+                    guids.push(cue.guid);
+                }
+                lines.extend(set.extras.iter().map(|own| format!("EXTRA {}", own.to_lowercase())));
+                let (told, mut seen) = (own.told(&playing.values, &around), HashSet::new());
+                for guid in guids.into_iter().filter(|own| seen.insert(*own)) {
+                    told_event(guid, own.event(guid, &told, &mut Vec::new()).as_ref(), &mut lines);
+                }
+            }
+            std::fs::write(to.join(format!("rust_{game}.txt")), lines.join("\n") + "\n").unwrap();
+            let (mut all, mut lines) = (own.rules().index().audio.keys().copied().collect::<Vec<_>>(), Vec::new());
+            all.sort_unstable();
+            for guid in all {
+                let (told, mut notes) = (own.told(&Values::default(), &around), Vec::new());
+                told_event(guid, own.event(guid, &told, &mut notes).as_ref(), &mut lines);
+                lines.extend(notes.iter().map(|own| format!("NOTE {guid} {own}")));
+            }
+            std::fs::write(to.join(format!("events_{game}.txt")), lines.join("\n") + "\n").unwrap();
+        }
+    }
+
     /// ANNO_GAMES: folders of games, `;` between them. What the weapons and buildings of both games have, and what a show
     /// plays on what has nothing.
     #[test]
@@ -600,6 +758,10 @@ mod tests {
             let mut has_all = true;
             // What is played by an object that has none of its own.
             let nobody = Whose::Asset(0);
+            // Only one of the two games has a volcano.
+            let erupts = own.happens(&nobody, What::Erupts, &Around::default());
+            eprintln!("Erupts: {:?}", erupts.iter().map(|own| (&own.name, own.is_looped, own.voices)).collect::<Vec<_>>());
+            assert_eq!(erupts.iter().any(|own| own.voices > 0), !is_old);
             use What::{Blows, Built, Burns, Explodes, Knocks, Lands, Pulls, Ruined, Shakes, Shot, Upgraded};
             for what in [Built, Upgraded, Ruined, Shot, Explodes, Burns, Shakes, Lands, Knocks, Blows, Pulls] {
                 let begins = std::time::Instant::now();
@@ -905,7 +1067,7 @@ mod tests {
             // 127 times what doubling is in decibels, as the exe has it.
             let is_1800 = own.game.which == Which::Anno1800;
             let silent = if is_1800 { -4096.0 } else { -f64::from(127.0 * 6.020_600_3_f32) };
-            let wanted = crate::bank::Unsaid { chance: 100.0, loops: 1, silent, share: is_1800.then_some(100.0) };
+            let wanted = crate::bank::Unsaid { chance: 100.0, loops: 1, silent, share: is_1800.then_some(100.0), stretch: (!is_1800).then_some(1.0) };
             assert_eq!(own.rules().unsaid(), Some(wanted), "{folder}: {:?}", own.problems());
         }
     }
@@ -981,6 +1143,42 @@ mod tests {
             let [plain, more] = took.map(|own| own * 1000.0 / sounds as f64);
             println!("TIME for each second: {plain:.2} ms, with filters {more:.2} ms");
             println!("PROBLEMS {:?}", own.problems());
+        }
+    }
+
+    /// ANNO_GAMES as above. Each sound with a node whose curves by distance are longer than written, and by how much.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn which_sounds_are_heard_from_further_away() {
+        use crate::bank::{Prop, Reach, object};
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let own = Library::open(Path::new(folder)).unwrap();
+            let mut told = Vec::new();
+            for (guid, audio) in &own.rules().index().audio {
+                let Some(event) = own.event(*guid, &Situation::default(), &mut Vec::new()) else { continue };
+                let banks: Vec<&Bank> = event.banks.iter().map(|own| &**own).collect();
+                let voices = event.playback.voices();
+                let mut found: Vec<_> = voices
+                    .iter()
+                    .filter_map(|voice| {
+                        let mut node = object(&banks, voice.id)?;
+                        while node.reach == Reach::Inherited {
+                            node = object(&banks, node.parent)?;
+                        }
+                        let is_far = matches!(node.reach, Reach::By(_));
+                        node.props.get(Prop::Stretch).filter(|_| is_far)
+                    })
+                    .collect();
+                let count = found.len();
+                found.sort_by(f64::total_cmp);
+                found.dedup();
+                if !found.is_empty() {
+                    told.push(format!("{guid} {}: {count} of {} voices, {found:?}", audio.name, voices.len()));
+                }
+            }
+            told.sort_unstable();
+            println!("STRETCH {:?}: {} sounds", own.game.which, told.len());
+            told.iter().for_each(|own| println!("STRETCH {own}"));
         }
     }
 
@@ -1073,6 +1271,52 @@ mod tests {
                 let when = format!("loudest at {at:.2} s, over at {until:.2} s, {loud:.0} dB");
                 called.truncate(8);
                 println!("CALL {guid} {name}: {goes}, {many}; {below}; {when}; made of {}", called.join(", "));
+            }
+        }
+    }
+
+    /// ANNO_GAMES as above; ANNO_SOUNDS, if it is there: numbers of sounds, as 180585|147816:987780395 (of that only
+    /// one recording), in place of what `stands_in` says. How loud what a show plays for each thing still is from so far away, in decibels below what fits.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn how_far_a_show_is_heard() {
+        const FROM: [f64; 7] = [15.0, 30.0, 60.0, 90.0, 130.0, 200.0, 300.0];
+        const QUIET: f64 = 0.1; // so that nothing is cut off
+        let asked = std::env::var("ANNO_SOUNDS").unwrap_or_default();
+        let number = |own: &str| own.parse::<i64>().ok();
+        let sound = |own: &str| match own.split_once(':') {
+            Some((sound, only)) => Some((number(sound)?, only.parse::<u32>().ok())),
+            None => Some((number(own)?, None)),
+        };
+        let asked: Vec<_> = asked.split('|').filter_map(sound).collect();
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let own = Arc::new(Library::open(Path::new(folder)).unwrap());
+            println!("FAR {:?}: from {FROM:?} metres", own.game.which);
+            use What::{Blows, Built, Explodes, Knocks, Lands, Pulls, Ruined, Shakes, Shot};
+            let mut all: Vec<(String, Vec<Event>)> = Vec::new();
+            if asked.is_empty() {
+                for what in [Built, Ruined, Shot, Explodes, Shakes, Lands, Knocks, Blows, Pulls] {
+                    let found = own.happens(&Whose::Asset(0), what, &Around::default());
+                    all.push((format!("{what:?}"), found));
+                }
+            }
+            for (sound, only) in &asked {
+                let found = own.event(*sound, &Situation::default(), &mut Vec::new());
+                let found = found.and_then(|own| only.map_or(Some(own.clone()), |only| own.only(only)));
+                all.extend(found.map(|own| (sound.to_string(), vec![own])));
+            }
+            for (what, found) in all {
+                let level = |away: f64| {
+                    own.looks(view(0.6 * away, 0.8 * away));
+                    let makes = found.iter().map(|event| own.makes(event, "", [0.0; 3])(0.0));
+                    let mut mixer = crate::mixer::Mixer::new(makes.collect(), own.ears());
+                    let frames = mixer.render(3 * crate::clip::RATE as usize, QUIET);
+                    let loud = frames.iter().flatten().map(|own| f64::from(*own).abs());
+                    let most = loud.fold(0.0, f64::max) / QUIET / f64::from(i16::MAX);
+                    format!("{:4.0}", 20.0 * most.max(1e-6).log10())
+                };
+                let names: Vec<_> = found.iter().map(|own| own.name.as_str()).collect();
+                println!("FAR {what} {}: {}", FROM.map(level).join(" "), names.join(" + "));
             }
         }
     }

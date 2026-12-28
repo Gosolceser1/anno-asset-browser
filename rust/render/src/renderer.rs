@@ -2474,14 +2474,16 @@ impl Renderer {
                 self.depths_for_rocks(texture);
             }
         }
+        // Without one the black dot of `fills`: the shader asks first whether there is one.
+        let some = |own: u32| if own == 0 { self.empty } else { own };
         unsafe {
             (self.gl.glActiveTexture)(TEXTURE0 + usual::unit("u_ssao").unwrap_or(0));
-            (self.gl.glBindTexture)(TEXTURE_2D, self.shade);
+            (self.gl.glBindTexture)(TEXTURE_2D, some(self.shade));
             (self.gl.glActiveTexture)(TEXTURE0 + usual::unit("u_sss").unwrap_or(0));
-            (self.gl.glBindTexture)(TEXTURE_2D, self.contact.0);
+            (self.gl.glBindTexture)(TEXTURE_2D, some(self.contact.0));
             let unit = usual::unit("u_wall_mirror").unwrap_or(0);
             (self.gl.glActiveTexture)(TEXTURE0 + unit);
-            (self.gl.glBindTexture)(TEXTURE_2D, self.wall_mirror);
+            (self.gl.glBindTexture)(TEXTURE_2D, some(self.wall_mirror));
             if self.skin_light != 0 {
                 let unit = usual::unit("u_skin_light").unwrap_or(0);
                 (self.gl.glActiveTexture)(TEXTURE0 + unit);

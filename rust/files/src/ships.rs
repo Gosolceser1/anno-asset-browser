@@ -232,8 +232,7 @@ impl Ships {
 
     /// The file of the soldier or weapon *guid* that stands on that *place*: always the same there.
     pub(crate) fn element_at(&self, guid: i64, place: &str) -> Option<&str> {
-        let roll = f64::from(fnv1a(place.as_bytes())) / f64::from(u32::MAX);
-        drawn(self.models.get(&guid)?, roll)
+        always(self.models.get(&guid)?, place)
     }
 
     /// The pieces of the ship *guid*, or of the first one, on the hull *cfg*.
@@ -427,6 +426,11 @@ impl Builder<'_> {
             }
         }
     }
+}
+
+/// Which of the *models* stands on that *place*: always the same there.
+pub(crate) fn always<'a>(models: &'a [(String, f64)], place: &str) -> Option<&'a str> {
+    drawn(models, f64::from(fnv1a(place.as_bytes())) / f64::from(u32::MAX))
 }
 
 /// Which of the *models* with their weights a *roll* from 0 to 1 takes: the first at which their sum reaches it; none

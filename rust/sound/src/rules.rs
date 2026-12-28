@@ -2,7 +2,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use crate::around::Known;
+use crate::around::{Known, States};
 use crate::bank::{Bank, Source, Unsaid};
 use crate::chance::Numbers;
 use crate::cone;
@@ -95,6 +95,11 @@ pub trait Rules: Send + Sync {
     /// What the game tells the sounds of an asset while that happens to it.
     fn values(&self, _guid: i64, _what: What) -> Values {
         Values::default()
+    }
+    /// The sound with which a volcano erupts, and what all sounds are told while it does. None: the game has none, or it is
+    /// not found.
+    fn eruption(&self) -> Option<&(i64, States)> {
+        None
     }
     /// Whether a projectile that hits cuts off the sound with which it left.
     fn hit_ends_launch(&self) -> bool;

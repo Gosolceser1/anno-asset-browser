@@ -4,6 +4,7 @@ use crate::falling::Landing;
 use crate::ground::{self, CALMS, Ground, MOST_FELT, Moves};
 use crate::groups::largest;
 use crate::leaving::floating::CRASH;
+use crate::leaving::gone::SLACK;
 use crate::leaving::slammed::{LIFTS, RISES, SLAMMED, SLAMS};
 use crate::leaving::{GONE, Kind, Leaving};
 use crate::scene::{Scene, fall_time, smooth};
@@ -17,6 +18,7 @@ const BLOWN: f64 = 0.42; // sizes: how far a blast throws the nearest, and up ho
 const SHOVED: [f64; 2] = [0.12, 0.16]; // the same for the wind of something that crashes down
 const TREMBLES: f64 = 0.55; // seconds from one jolt of an earthquake to the next,
 const TREMBLING: f64 = 0.35; // and how hard they swing the banners
+const LOOSENS: f64 = 0.5; // of its weight: how hard a piece swings them that comes loose on its rope
 const HIT: f64 = 0.24; // and for a shell, a bomb or a rock,
 const HIT_FELT: f64 = 0.4; // which throws nobody who is farther away
 const HITS: usize = 12; // so many blows of them the ground feels
@@ -83,9 +85,16 @@ pub fn of(kind: Kind, scene: &Scene, ways: &[Box<dyn Leaving>], ends: f64) -> (G
     (Ground::felt(scene, moves, strikes, goes, feels), sweep)
 }
 
-/// The jolts of an earthquake that its banners swing by: when, x, z, and how hard, from one side
-/// and then from another.
+/// The jolts of the ground that banners and plants swing by: when, x, z, and how hard. Of an
+/// earthquake from one side and then from another; of what is lifted off where it comes loose.
 pub fn trembles(kind: Kind, scene: &Scene, ways: &[Box<dyn Leaving>]) -> Vec<[f64; 4]> {
+    if matches!(kind, Kind::Lifted) {
+        let loose = |way: &Box<dyn Leaving>| {
+            let (core, [x, _, z]) = (way.core(), way.core().block.middle());
+            [core.starts + SLACK * core.lasts, x, z, LOOSENS * core.weight]
+        };
+        return ways.iter().map(loose).collect();
+    }
     if !matches!(kind, Kind::Shaken) {
         return Vec::new();
     }

@@ -4,7 +4,6 @@
 //! each particle is. In a picture only where an effect stands, its colour and its time are sent.
 //!
 //! OPEN: the waves of the air.
-use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ffi::c_void;
 
@@ -214,8 +213,6 @@ struct Sorted {
     /// Their numbers as the card has them, in the order of the file.
     records: Vec<f32>,
     ways: Vec<Straight>,
-    /// In which order the card has them now.
-    now: RefCell<Vec<u32>>,
 }
 
 /// A `Trail` on the card.
@@ -246,6 +243,8 @@ pub struct Particles {
     ahead: HashMap<String, (u32, [f64; 2])>,
     effects: Vec<Effect>,
     left: Vec<Left>,
+    /// Those of all `Sorted` in the order of this picture, one effect behind the other: (vertex array, buffer).
+    in_order: (u32, u32),
 }
 
 fn int(name: &str, value: i32) -> (String, Value) {
@@ -333,6 +332,7 @@ impl Particles {
             ahead: HashMap::new(),
             effects,
             left: Vec::new(),
+            in_order: records(gl, &[]),
         })
     }
 
@@ -454,10 +454,8 @@ impl Particles {
                 Ok(mut part) => {
                     (part.array, part.buffer) = records(gl, &own);
                     part.many = (own.len() / NUMBERS) as i32;
-                    part.sorted = particle_order::straight(&rdp, number).map(|ways| {
-                        let now = RefCell::new((0..ways.len() as u32).collect());
-                        Sorted { records: own, ways, now }
-                    });
+                    part.sorted = particle_order::straight(&rdp, number)
+                        .map(|ways| Sorted { records: own, ways });
                     if kind != Kind::Plain {
                         part.kind = kind; // else `part` knows it better
                     }
@@ -724,6 +722,22 @@ impl Particles {
         if let Some(copy) = copy {
             bind(gl, SCENE, copy);
         }
+        // The same effect stands there many times, each time in another order: all go to the card at once.
+        let mut numbers: Vec<f32> = Vec::new();
+        let one = |&(own, frame, effect, part, _): &(&Stands, f64, &Effect, &Part, f64)| {
+            let first = numbers.len() / NUMBERS;
+            let sorted = part.sorted.as_ref()?;
+            sorted.puts(&mut numbers, (own, frame, &effect.rdp), seen.view);
+            Some(first as u32)
+        };
+        let firsts: Vec<Option<u32>> = order.iter().map(one).collect();
+        if !numbers.is_empty() {
+            let bytes = size_of_val(&numbers[..]) as isize;
+            unsafe {
+                (gl.glBindBuffer)(ARRAY_BUFFER, self.in_order.1);
+                (gl.glBufferData)(ARRAY_BUFFER, bytes, numbers.as_ptr().cast(), STREAM_DRAW);
+            }
+        }
         let mut into = Into::now(gl);
         let shared = shared(seen);
         if let Some((depth, _)) = seen.behind {
@@ -733,12 +747,12 @@ impl Particles {
             bind(gl, DUST, *map);
         }
         sun_shadow::bind(gl, seen.shadow.as_ref().map(|own| &own.0));
-        let (mut adds, mut last) = (None, None);
-        for (own, frame, effect, part, _) in &order {
+        let (mut adds, mut last, mut before) = (None, None, None);
+        for (&(own, frame, effect, part, _), first) in order.iter().zip(firsts) {
             let Some(program) = &mut self.programs[part.kind as usize] else { continue };
             let bends = part.kind == Kind::Bends;
             if last != Some(part.kind) {
-                last = Some(part.kind);
+                (last, before) = (Some(part.kind), None);
                 into.takes(gl, bends);
                 unsafe { (gl.glUseProgram)(program.id) };
                 program.set(gl, &shared);
@@ -762,31 +776,30 @@ impl Particles {
                 };
                 unsafe { (gl.glBlendFuncSeparate)(SRC_ALPHA, color, from, onto) };
             }
-            program.set(gl, &part.settings);
-            program.set(gl, &placed(own, *frame, effect, part, seen));
+            if before != Some(std::ptr::from_ref(part)) {
+                before = Some(std::ptr::from_ref(part));
+                program.set(gl, &part.settings);
+                bind(gl, TICKS, effect.ticks);
+                part.textures.iter().for_each(|&(unit, texture)| bind(gl, unit, texture));
+                let array = if first.is_some() { self.in_order.0 } else { part.array };
+                unsafe { (gl.glBindVertexArray)(array) };
+            }
+            places(program, gl, (own, frame, effect, part), seen);
             let many = if own.how.is_blown { seen.waves.0.len() as i32 } else { 0 };
             let takes = own.how.takes_shadow && part.is_shaded && seen.shadow.is_some();
-            program.set_one(gl, "u_shadowed", &Value::Ints(1, vec![takes.into()]));
-            program.set_one(gl, "u_wave_count", &Value::Ints(1, vec![many]));
-            let marks = own.how.marks.map(|own| own as i32).to_vec();
-            program.set_one(gl, "u_marks", &Value::Ints(1, marks));
+            program.set_ints(gl, "u_shadowed", &[takes.into()]);
+            program.set_ints(gl, "u_wave_count", &[many]);
+            program.set_ints(gl, "u_marks", &own.how.marks.map(|own| own as i32));
             let left = own.how.left.and_then(|at| self.left.get(at));
-            program.set_one(gl, "u_born", &Value::Ints(1, vec![left.is_some().into()]));
+            program.set_ints(gl, "u_born", &[left.is_some().into()]);
             if let Some(left) = left {
                 let shift = left.shift.map(|own| own as f32).to_vec();
                 program.set_one(gl, "u_side", &Value::Floats(1, vec![left.side as f32]));
                 program.set_one(gl, "u_shift", &Value::Floats(3, shift));
                 bind(gl, PLACES, left.texture);
             }
-            if let Some(sorted) = &part.sorted {
-                sorted.puts(gl, part.buffer, (own, *frame, &effect.rdp), seen.view);
-            }
-            bind(gl, TICKS, effect.ticks);
-            part.textures.iter().for_each(|&(unit, texture)| bind(gl, unit, texture));
-            unsafe {
-                (gl.glBindVertexArray)(part.array);
-                (gl.glDrawArraysInstanced)(TRIANGLES, 0, part.corners, part.many);
-            }
+            let (corners, many, first) = (part.corners, part.many, first.unwrap_or(0));
+            unsafe { (gl.glDrawArraysInstancedBaseInstance)(TRIANGLES, 0, corners, many, first) };
         }
         into.takes(gl, false);
         unsafe {
@@ -800,6 +813,11 @@ impl Particles {
 
     pub fn forget(&mut self, gl: &Gl) {
         self.textures.forget(gl);
+        let (array, buffer) = std::mem::take(&mut self.in_order); // 0 is none, and may be given back
+        unsafe {
+            (gl.glDeleteVertexArrays)(1, &array);
+            (gl.glDeleteBuffers)(1, &buffer);
+        }
         for own in self.left.drain(..) {
             unsafe { (gl.glDeleteTextures)(1, &own.texture) };
         }
@@ -890,23 +908,15 @@ fn shadowed(own: Option<&(SunShadow, ParticleShadow)>) -> Settings {
 }
 
 impl Sorted {
-    /// Give the card the particles in the order of this picture.
-    fn puts(&self, gl: &Gl, buffer: u32, (own, frame, rdp): (&Stands, f64, &Rdp), view: &Matrix) {
-        let Some(sight) = sight(own, view) else { return };
+    /// Put the particles behind those that are in *all*, in the order of this picture.
+    fn puts(&self, all: &mut Vec<f32>, (own, frame, rdp): (&Stands, f64, &Rdp), view: &Matrix) {
+        // Of no size at all: nothing of it is seen.
+        let Some(sight) = sight(own, view) else { return all.extend(&self.records) };
         let frames = rdp.frame_count as f64;
         let order = particle_order::deepest_first(&self.ways, frame / frames, frames, &sight);
-        let mut now = self.now.borrow_mut();
-        if *now == order {
-            return;
+        for at in order {
+            all.extend(&self.records[at as usize * NUMBERS..][..NUMBERS]);
         }
-        let numbers = |at: &u32| &self.records[*at as usize * NUMBERS..][..NUMBERS];
-        let records: Vec<f32> = order.iter().flat_map(numbers).copied().collect();
-        let bytes = size_of_val(&records[..]) as isize;
-        unsafe {
-            (gl.glBindBuffer)(ARRAY_BUFFER, buffer);
-            (gl.glBufferData)(ARRAY_BUFFER, bytes, records.as_ptr().cast(), STREAM_DRAW);
-        }
-        *now = order;
     }
 }
 
@@ -967,7 +977,17 @@ fn shared(seen: &Seen) -> Settings {
     ]
 }
 
-fn placed(own: &Stands, frame: f64, effect: &Effect, part: &Part, seen: &Seen) -> Settings {
+fn give<const N: usize>(program: &mut Program, gl: &Gl, name: &str, own: [f64; N]) {
+    program.set_floats(gl, name, N as u8, &own.map(|own| own as f32));
+}
+
+/// Tell the program of this *part* where its effect stands and what is of this one alone.
+fn places(
+    program: &mut Program,
+    gl: &Gl,
+    (own, frame, effect, part): (&Stands, f64, &Effect, &Part),
+    seen: &Seen,
+) {
     let (rdp, lit) = (&effect.rdp, seen.light.is_some());
     let long = |column: usize| {
         own.matrix[column..column + 3].iter().map(|value| value * value).sum::<f64>().sqrt()
@@ -989,32 +1009,32 @@ fn placed(own: &Stands, frame: f64, effect: &Effect, part: &Part, seen: &Seen) -
         tint[3] *= left_at(away.iter().map(|own| own * own).sum::<f64>().sqrt(), fade);
     }
     let lamps = seen.lamps.as_ref().filter(|_| rdp.lighting && lit);
-    let lamps = lamps.map_or(vec![int("u_lamp_count", 0)], |(share, lamps)| {
-        particle_lamps::strongest(lamps, *share, place, part.all_lamps)
-    });
-    let mut found = vec![
-        ("u_model".into(), Value::Matrices4(own.matrix.map(|value| value as f32).to_vec())),
-        floats("u_size", [size]),
-        floats("u_frame", [frame]),
-        int("u_count", rdp.frame_count as i32),
-        floats("u_tint", tint),
-        floats("u_time", [own.seconds]),
-        int("u_lit", (rdp.lighting && lit).into()),
-        int("u_occlude", (rdp.self_occlusion && !part.additive && lit).into()),
-        floats("u_center", rdp.center),
-        floats("u_extents", rdp.occlusion_extents()),
-        int("u_soft", (own.soft && seen.behind.is_some()).into()),
-        floats("u_afar", afar(own.afar)),
-        floats("u_pull", [own.how.pull]),
-        floats("u_wind", own.how.wind),
-        floats("u_frame_seconds", [rdp.frame_time / 1000.0 * own.how.speed]),
-        floats("u_emissive_intensity", [own.how.glow]),
-        floats("u_unexposed", [unexposed]),
-        floats("u_night_left", [night]),
-        floats("u_grows", own.afar.map_or([0.0; 4], |own| own.grows)),
-    ];
-    found.extend(lamps);
-    found
+    match lamps {
+        None => program.set_ints(gl, "u_lamp_count", &[0]),
+        Some((share, lamps)) => {
+            program.set(gl, &particle_lamps::strongest(lamps, *share, place, part.all_lamps));
+        }
+    }
+    let matrix = Value::Matrices4(own.matrix.map(|value| value as f32).to_vec());
+    program.set_one(gl, "u_model", &matrix);
+    give(program, gl, "u_size", [size]);
+    give(program, gl, "u_frame", [frame]);
+    program.set_ints(gl, "u_count", &[rdp.frame_count as i32]);
+    give(program, gl, "u_tint", tint);
+    give(program, gl, "u_time", [own.seconds]);
+    program.set_ints(gl, "u_lit", &[(rdp.lighting && lit).into()]);
+    program.set_ints(gl, "u_occlude", &[(rdp.self_occlusion && !part.additive && lit).into()]);
+    give(program, gl, "u_center", rdp.center);
+    give(program, gl, "u_extents", rdp.occlusion_extents());
+    program.set_ints(gl, "u_soft", &[(own.soft && seen.behind.is_some()).into()]);
+    give(program, gl, "u_afar", afar(own.afar));
+    give(program, gl, "u_pull", [own.how.pull]);
+    give(program, gl, "u_wind", own.how.wind);
+    give(program, gl, "u_frame_seconds", [rdp.frame_time / 1000.0 * own.how.speed]);
+    give(program, gl, "u_emissive_intensity", [own.how.glow]);
+    give(program, gl, "u_unexposed", [unexposed]);
+    give(program, gl, "u_night_left", [night]);
+    give(program, gl, "u_grows", own.afar.map_or([0.0; 4], |own| own.grows));
 }
 
 /// What streams.vert needs of each material: the length of its pieces, tiling and boost, then the

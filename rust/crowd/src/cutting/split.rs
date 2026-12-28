@@ -106,10 +106,20 @@ impl Split {
 
 /// The pieces of *model*; None when it has no triangles or its numbers do not fit together.
 pub fn split(model: &Model) -> Option<Split> {
-    let parts: Vec<Whole> = groups(model)
+    split_on(model, None)
+}
+
+/// The same, on the ground that its game lays under it, the part *laid*: that is one piece, and
+/// all else is measured and cut as if it were not there.
+pub fn split_on(model: &Model, laid: Option<u32>) -> Option<Split> {
+    let mut parts: Vec<Whole> = groups(model)
         .into_iter()
         .map(|runs| Gathered::of(model, &runs)?.measured(runs))
         .collect::<Option<_>>()?;
+    let is_laid = |part: &Whole| laid == Some(part.runs[0].part);
+    // Where there is nothing else it is a part like any other.
+    let at = parts.iter().position(is_laid).filter(|_| parts.len() > 1);
+    let laid = at.map(|own| parts.remove(own));
     let size = diagonal(&around(parts.iter().map(|part| &part.room))?);
     let large = large_ones(&parts, size);
     let own: Vec<&Whole> = parts.iter().zip(&large).filter(|(_, is)| **is).map(own_part).collect();
@@ -133,6 +143,14 @@ pub fn split(model: &Model) -> Option<Split> {
         let apart = !(many > 1 && plant) && diagonal(&part.room) >= SPLIT_SHARE * size;
         part.cut_into(&mut making, size, apart)?;
     }
+    let mut lies = None;
+    if let Some(own) = &laid {
+        let rooms: Vec<Ends> =
+            own.runs.iter().map(|run| own.own.room_of(run)).collect::<Option<_>>()?;
+        plants.push(false);
+        carry.push((own, making.parts.len()));
+        lies = Some(making.lay(&own.runs, &rooms, own.room));
+    }
     let spots = making.spots.clone();
     let mut crowd = Crowd::look_down(people, model.cutouts, &making, &carry)?;
     for (part, is_large) in parts.iter().zip(&large) {
@@ -145,7 +163,7 @@ pub fn split(model: &Model) -> Option<Split> {
         }
     }
     take_off_the_ground(&mut making);
-    let mut found = numbered_all(making, plants);
+    let mut found = numbered_all(making, plants, lies);
     crowd.number(&mut found);
     Some(found)
 }
@@ -162,18 +180,24 @@ fn large_ones(parts: &[Whole], size: f64) -> Vec<bool> {
 }
 
 /// All pieces have their numbers: the small things get theirs after them.
-fn numbered_all(making: Making, plants: Vec<bool>) -> Split {
+/// *lies*: the piece that the game lays under it, the last one.
+fn numbered_all(making: Making, plants: Vec<bool>, lies: Option<usize>) -> Split {
     let Making { piece_of, parts, boxes, spots, stories, small, tiny, people } = making;
     let heads = people.len();
     let mut things = numbered(people, small, boxes.len());
-    let size = around(&boxes).map_or(0.0, |own| diagonal(&own));
+    // Not of what is laid under it, neither for its size nor for what else is ground.
+    let own = lies.unwrap_or(boxes.len());
+    let size = around(&boxes[..own]).map_or(0.0, |own| diagonal(&own));
     settle(&mut things, tiny, heads, size);
     let mut numbers = piece_of.clone();
     for (own, number) in things.iter().zip(boxes.len() as u32..) {
         own.triangles.iter().for_each(|&triangle| numbers[triangle as usize] = number);
     }
+    let parts_of_it = parts.len() - usize::from(lies.is_some());
+    let mut ground = ground_in(&boxes[..own], &parts[..parts_of_it]);
+    ground.resize(boxes.len(), true);
     Split {
-        ground: ground_in(&boxes, &parts),
+        ground,
         piece_of,
         numbers,
         parts,
@@ -511,6 +535,34 @@ mod tests {
         assert_eq!([host(own[0]), host(own[1])], [on(12), on(0)]);
         assert_eq!(found.people.len(), 2);
         assert_eq!(found.reaches()[on(0)][4], 4.5); // who stands on it
+    }
+
+    #[test]
+    fn the_quay_is_one_piece_of_ground_and_cuts_nothing_else() {
+        let (mut numbers, mut corners) = (Vec::new(), Vec::new());
+        add(&mut numbers, &mut corners, [0.0, 0.0, 0.0], [20.0, 9.0, 10.0]);
+        add(&mut numbers, &mut corners, [19.0, 9.1, 5.0], [19.2, 9.3, 5.2]);
+        for x in 0..3 {
+            let x = 20.0 + x as f32;
+            add(&mut numbers, &mut corners, [x, -4.0, 0.0], [x + 1.0, 0.1, 1.0]);
+        }
+        add(&mut numbers, &mut corners, [22.4, 0.1, 0.4], [22.6, 0.5, 0.6]);
+        let tile = |first| Run { placement: first, ..run(first, 2) };
+        let runs = [run(0, 0), run(1, 1), tile(2), tile(3), tile(4), run(5, 5)];
+        let (numbers, corners) = (&numbers[..], &corners[..]);
+        let model = Model { numbers, each: 3, corners, runs: &runs, crowd: &[], cutouts: &[] };
+        let on = |found: &Split, run: usize| found.piece_of[12 * run] as usize;
+        let found = split_on(&model, Some(2)).unwrap();
+        let quay = on(&found, 2);
+        assert_eq!([on(&found, 3), on(&found, 4), on(&found, 5)], [quay; 3]); // with the bollard
+        assert!(found.ground[quay] && !found.ground[on(&found, 0)]);
+        assert_eq!(found.ground.iter().filter(|own| **own).count(), 1);
+        assert_eq!(found.boxes[quay], [20.0, -4.0, 0.0, 23.0, 0.0, 1.0]); // not to its edge
+        let bare = split(&Model { runs: &runs[..2], ..model }).unwrap();
+        assert_eq!(found.boxes[..quay], bare.boxes);
+        assert_eq!(found.piece_of[..24], bare.piece_of[..24]);
+        let alone = split_on(&Model { runs: &runs[2..5], ..model }, Some(2)).unwrap();
+        assert!(!alone.boxes.is_empty());
     }
 
     #[test]

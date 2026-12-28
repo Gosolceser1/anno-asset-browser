@@ -166,6 +166,7 @@ functions! {
     glDisable(what: u32);
     glDrawArrays(how: u32, first: i32, count: i32);
     glDrawArraysInstanced(how: u32, first: i32, count: i32, copies: i32);
+    glDrawArraysInstancedBaseInstance(how: u32, first: i32, count: i32, copies: i32, from: u32);
     glDrawBuffer(which: u32);
     glDrawBuffers(count: i32, places: *const u32);
     glFrontFace(way: u32);

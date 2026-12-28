@@ -2,6 +2,7 @@
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::ffi::{CString, c_char};
+use std::panic::Location;
 use std::time::{Duration, Instant};
 
 use crate::gl::*;
@@ -17,7 +18,16 @@ pub struct Spent {
 }
 
 thread_local! {
+    static SLOWEST: Cell<Option<(Duration, Where)>> = const { Cell::new(None) };
     static SPENT: Cell<Spent> = const { Cell::new(Spent { time: Duration::ZERO, programs: 0 }) };
+}
+
+/// The place in our sources that asked for a program.
+pub type Where = &'static Location<'static>;
+
+/// The one program that took this thread longest since the last call, to begin it or to wait for it, and who wanted it.
+pub fn slowest() -> Option<(Duration, Where)> {
+    SLOWEST.take()
 }
 
 /// All that this thread has spent so far.
@@ -26,11 +36,15 @@ pub fn spent() -> Spent {
 }
 
 /// Do that, and count its time.
-fn counted<T>(programs: u32, does: impl FnOnce() -> T) -> T {
+fn counted<T>(programs: u32, by: Where, does: impl FnOnce() -> T) -> T {
     let since = Instant::now();
     let done = does();
     let own = SPENT.get();
-    let time = own.time + since.elapsed();
+    let took = since.elapsed();
+    if SLOWEST.get().is_none_or(|(longest, _)| took > longest) {
+        SLOWEST.set(Some((took, by)));
+    }
+    let time = own.time + took;
     SPENT.set(Spent { time, programs: own.programs + programs });
     done
 }
@@ -69,6 +83,7 @@ pub struct Begun {
     id: u32,
     shaders: Vec<u32>,
     title: String,
+    by: Where,
 }
 
 /// For finding faults: where that is set, each program tells what it needs and nobody ever told it, so it stayed 0.
@@ -86,16 +101,19 @@ fn title(texts: &[(u32, &str)]) -> String {
 }
 
 impl Begun {
+    #[track_caller]
     pub fn new(gl: &Gl, vertex: &str, fragment: &str) -> Self {
         Self::of(gl, &[(VERTEX_SHADER, vertex), (FRAGMENT_SHADER, fragment)])
     }
 
     /// Of any kinds of shaders, each with its text.
+    #[track_caller]
     pub fn of(gl: &Gl, texts: &[(u32, &str)]) -> Self {
-        counted(1, || Self::begins(gl, texts))
+        let by = Location::caller();
+        counted(1, by, || Self::begins(gl, texts, by))
     }
 
-    fn begins(gl: &Gl, texts: &[(u32, &str)]) -> Self {
+    fn begins(gl: &Gl, texts: &[(u32, &str)], by: Where) -> Self {
         unsafe {
             let id = (gl.glCreateProgram)();
             let one = |&(kind, text): &(u32, &str)| {
@@ -108,7 +126,7 @@ impl Begun {
             };
             let shaders = texts.iter().map(one).collect();
             (gl.glLinkProgram)(id);
-            Self { id, shaders, title: title(texts) }
+            Self { id, shaders, title: title(texts), by }
         }
     }
 
@@ -128,7 +146,7 @@ impl Begun {
 
     /// Wait until it is built. The program is in use afterwards.
     pub fn done(self, gl: &Gl) -> Result<Program, String> {
-        counted(0, || self.waits(gl))
+        counted(0, self.by, || self.waits(gl))
     }
 
     fn waits(self, gl: &Gl) -> Result<Program, String> {
@@ -162,6 +180,7 @@ impl Begun {
 
 impl Program {
     /// It is in use afterwards.
+    #[track_caller]
     pub fn new(gl: &Gl, vertex: &str, fragment: &str) -> Result<Self, String> {
         Begun::new(gl, vertex, fragment).done(gl)
     }
@@ -178,6 +197,38 @@ impl Program {
         if let Some(&at) = self.numbers.get(name) {
             self.settings[at].set(gl, value);
         }
+    }
+
+    /// As `set_one`, for what is set hundreds of times in a picture: nothing is made for it.
+    pub fn set_floats(&mut self, gl: &Gl, name: &str, parts: u8, own: &[f32]) {
+        let Some(&at) = self.numbers.get(name) else { return };
+        let setting = &mut self.settings[at];
+        match &mut setting.given {
+            Some(Value::Floats(same, given)) if *same == parts && given.len() == own.len() => {
+                if given == own {
+                    return;
+                }
+                given.copy_from_slice(own);
+            }
+            given => *given = Some(Value::Floats(parts, own.to_vec())),
+        }
+        setting.given.iter().for_each(|value| send(gl, setting.place, value));
+    }
+
+    /// The same for whole numbers.
+    pub fn set_ints(&mut self, gl: &Gl, name: &str, own: &[i32]) {
+        let Some(&at) = self.numbers.get(name) else { return };
+        let setting = &mut self.settings[at];
+        match &mut setting.given {
+            Some(Value::Ints(1, given)) if given.len() == own.len() => {
+                if given == own {
+                    return;
+                }
+                given.copy_from_slice(own);
+            }
+            given => *given = Some(Value::Ints(1, own.to_vec())),
+        }
+        setting.given.iter().for_each(|value| send(gl, setting.place, value));
     }
 
     /// The same for a material of the *model* with that number, not 0. All of its materials have
@@ -201,7 +252,8 @@ impl Drop for Program {
             return;
         }
         let of = |own: bool| {
-            let all = self.numbers.iter().filter(|(_, at)| self.settings[**at].given.is_some() == own);
+            let all =
+                self.numbers.iter().filter(|(_, at)| self.settings[**at].given.is_some() == own);
             let mut names: Vec<&str> = all.map(|(name, _)| name.as_str()).collect();
             names.sort_unstable();
             names

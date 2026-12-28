@@ -1193,4 +1193,33 @@ and the Hippodrome among them, 1.1 s each; means of each round, just before the 
 | 10 | 4,946 | 2,014 | 535 | 25.4 | 240 |
 
 - From round 2 on one opening adds 5.1 MB of memory, in steps and not evenly; card +1.75 MB (within what one object varies by itself), handles and threads nothing. Highest before a next object: 6,962 MB (Hippodrome).
-- UNKNOWN: a real leak, or pieces the allocator keeps. `checks` runs one game alone, both in turn, and only the two big objects to tell. The times are a hint only: the queue held the job back for 124 s.
+- No leak in opening objects (`checks`, 2026-12-27, same program): the ten objects without shows, 118 openings in 13.5 minutes: memory 5,053 to 5,257 MB from round 4 to 11 with no rise, card 2,412 to 2,448 MB (the last
+  round, only partly run: 2,142), handles 535 to 537, threads 25 to 27, middle opening 297 ms in round 2 and 231 in the last. The run above played a random show with each opening; most likely files are kept for each
+  kind of show (INFERRED; which ones was not measured). NOT CHECKED: a run of an hour.
+- The times are a hint only: the queue held the job back for 124 s.
+
+**First mend (D3, 2026-12-27): the next object is made beside the one that is shown.** `Card::new` and `Scene::new` run on a thread of their own with a context of their own
+(`rust/app/src/next_scene.rs`); the object before goes on moving, then the two are exchanged. OURS: the games leave out what is not there yet and never make a whole scene at once.
+It makes no opening shorter. The same tour as above, on no screen; a compiler ran beside 2 of 126 looks, so "in all" cannot be compared with the tables above:
+
+| Object | In all, ms | Its scene made in, s | The picture stood still before, s | Longest halt of the object before now, ms |
+| --- | --- | --- | --- | --- |
+| `theatre_01`, first | 1,891 | 1.0 | 1.3 | none of 50 or more |
+| `hippodrome`, first | 7,923 | 5.4 | 6.3 | 372 (3 late pictures) |
+| `theatre_01`, again | 1,534 | 1.1 | 0.6 | 160 (5) |
+| `hippodrome`, again | 7,567 | 5.4 | 5.2 | 280 (4) |
+
+- Another object asked for meanwhile: only the last one is shown; the one that is being made is made to its end first and then thrown away (a bakery asked for after the Hippodrome waited 3.8 s for it).
+- Orders for the new object (a show, a film, parts) wait for it; mouse and keys move the old one; light, V-sync and names go to whoever is shown. Seen in a tour (2026-12-28): two orders for a show and six for a picture, given while the Hippodrome was made, were all carried out on it; an assembling show played there (that it was the one asked for and not the random one is not told by the journal).
+- When there is no room for both, the one before goes first, as it was until now. The journal says it (`MADE BESIDE`, `MADE ALONE`) with the numbers. Measured on the card, window of 3840 x 2000: bakery 2.5 GB with
+  220 MB of pictures and corners, `theatre_01` 3.4 with 506, Hippodrome 5.7 with 1,611. Memory of the program (working set) at most 5.2 GB in that tour.
+- OPEN: a driver that knows none of the shaders holds the thread that draws too, whatever thread asks it: single halts of 0.3 to 2.9 s (three objects, a compiler beside 62 of 64 looks), up to 5.0 s in a run of `checks`, and once more 1.1 to 1.2 s for
+  one program some 3 s after the first picture. Before, the picture stood still for all of it, 4 to 10 s.
+  WRONG, 2026-12-28, that this is a first start: in those runs the driver had no store at all, for the folder it lies in (`AppData/Local/NVIDIA` below USERPROFILE) was missing. With an empty
+  store (`agriculture_colony01_06`, then `_07`, Anno 1800) only the first object of all pays: 6.8 s in all, the next one 0.6 s without a late picture. A second run: 6.4 and 0.5 s; the house at the start halts
+  for up to 0.8 and 1.0 s while the driver ends its shaders. Meanwhile a second process of ours built shaders for 6 s: no picture of the first was late. NOT BUILT: a process that fills the store ahead. It would save
+  time only once for each new version, and only when the user waits 6 s before the first object.
+- Once the window gave no answer for 0.37 s (`theatre_01` beside the Hippodrome, with a compiler running); not in the two tours after it. Why is UNKNOWN.
+- Measured again by `checks` (2026-12-28, Anno 117, no shows, a full store of the driver, two rounds; a compiler beside a third of the time): longest halt while the next one is made, Hippodrome 473 and 265 ms (before, it
+  stood still for about 5.2 and 4.2 s), `theatre_01` 111 and 118 ms (0.9 s). In all, before and after: Hippodrome 7.9 / 6.6 and 7.4 / 7.4 s, `theatre_01` 1.31 / 1.28 and 1.26 / 1.24 s: no slower. The 5.0 s above stand only
+  for a driver without its store.
