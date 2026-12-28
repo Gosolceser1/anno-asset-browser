@@ -221,7 +221,7 @@ Chat: c1588313-3f7a-40af-82a7-b195e072e416
 - [x] The cut of `picture.rs`: merged (c65059a; checks: whole functions moved only, 425 tests, 0 of 45 camera lines differ, mouse and keys the same).
 - [?] "My own selection…" with nothing filled in extracts the whole game without asking, as in Python: should it ask first?
 - [?] The Windows user folder stands in 17 tracked files (14 docs): a placeholder before the first release?
-- [>] DeepSeek: its queue in `engine-work-plan.md` is never empty and holds only what a helper's job waits for; its answers are saved
+- [w] (2026-12-28, 05:50: jobs 83 to 90 answered and saved; 89 confirmed by checks, 90 by files but for one link; the queue is empty; `files` and `shows` are asked which of their files waits for a read in an exe, a job is written when one names it) DeepSeek: its queue in `engine-work-plan.md` is never empty and holds only what a helper's job waits for; its answers are saved
   on `main` and passed on to the helper that waits.
 - [>] Merge each helper's commits after `checks` has read them and said `OK` (the user, 2026-12-27, about 20:25: "Yes, merge them":
   the main chat merges without asking each time; it never pushes).
