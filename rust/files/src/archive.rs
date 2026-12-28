@@ -1,6 +1,5 @@
 //! The games' RDA archives (V2.2): which files are in them, and their bytes.
 use std::borrow::Cow;
-use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Cursor, Read, Seek, SeekFrom};
@@ -37,9 +36,7 @@ pub struct Entry {
     pub size: u64,
     /// When it was made, in seconds since 1970; 0: not said.
     pub time: u64,
-    /// The packed piece that holds the file, for a block that is one: offset, stored, unpacked. None too where the
-    /// piece is not packed, as each of the four of Anno 1800 (data8): its files lie there as they are, and nobody
-    /// has to read 42 MB for one of them.
+    /// The packed piece that holds the file, for a block that is one: offset, stored, unpacked.
     piece: Option<(u64, u64, u64)>,
 }
 
@@ -180,17 +177,17 @@ impl Archive {
         if list.len() != count * ENTRY {
             return Err(format!("{count} files, but a list of {} bytes", list.len()));
         }
-        let (mut piece, mut begins) = (None, 0);
-        if is_piece {
+        let piece = if is_piece {
             let sizes = file.read(end, SIZES)?;
             let (stored, size) = (long(&sizes, 0), long(&sizes, 8));
-            let at = start.checked_sub(stored).ok_or("its files begin before the file")?;
-            if flags & PACKED != 0 {
-                piece = Some((at, stored, size));
-            } else {
-                begins = at;
-            }
-        }
+            Some((
+                start.checked_sub(stored).ok_or("its files begin before the file")?,
+                stored,
+                size,
+            ))
+        } else {
+            None
+        };
         entries.extend(list.chunks_exact(ENTRY).map(|entry| {
             let letters: Vec<u16> = entry[..NAME]
                 .chunks_exact(2)
@@ -200,7 +197,7 @@ impl Archive {
             Entry {
                 flags,
                 name: String::from_utf16_lossy(&letters),
-                offset: begins.saturating_add(long(entry, NAME)),
+                offset: long(entry, NAME),
                 stored: long(entry, NAME + 8),
                 size: long(entry, NAME + 16),
                 time: long(entry, NAME + 24),
@@ -318,7 +315,7 @@ impl Live<'_> {
     /// By this they are in the order in which they lie on the disk.
     pub fn place(&self) -> impl Ord {
         let entry = self.entry;
-        (self.archive.path.as_path(), entry.piece, entry.offset, entry.name.as_str())
+        (self.archive.path.clone(), entry.piece, entry.offset, entry.name.clone())
     }
 }
 
@@ -401,22 +398,6 @@ pub fn with_bytes_until<T: Send>(
     with_own(stop, files, |own, bytes| work(own, &bytes))
 }
 
-/// What *work* makes of the archive at *path*, which stays open for the next question of the same thread: the files of an
-/// archive are asked for one after the other, and opening it takes as long as reading a small one. Only for the threads
-/// of `each`: they end with their work, and with them the archive is closed.
-fn in_open<T>(path: &Path, work: impl FnOnce(&mut File) -> Result<T, String>) -> Result<T, String> {
-    thread_local! {
-        static OPEN: RefCell<Option<(PathBuf, File)>> = const { RefCell::new(None) };
-    }
-    OPEN.with_borrow_mut(|open| {
-        let own = match open.take() {
-            Some(own) if own.0 == path => own,
-            _ => (path.to_owned(), File::open(path).map_err(|error| error.to_string())?),
-        };
-        work(&mut open.insert(own).1)
-    })
-}
-
 /// The same; *work* may keep the bytes, which are no copy but for those of a packed piece.
 fn with_own<T: Send>(
     stop: &AtomicBool,
@@ -432,13 +413,18 @@ fn with_own<T: Send>(
         .collect();
     each(&together, |files| {
         let (archive, first) = (files[0].archive, files[0].entry);
-        let (at, stored, size) = first.piece.unwrap_or((first.offset, first.stored, first.size));
-        let raw = if stop.load(Ordering::Relaxed) {
+        let opened = if stop.load(Ordering::Relaxed) {
             Err("stopped".to_string())
         } else {
-            in_open(&archive.path, |file| read(file, at, stored))
+            File::open(&archive.path).map_err(|error| error.to_string())
         };
-        let whole = raw.and_then(|raw| unpack(first, raw, size));
+        let whole =
+            opened.and_then(|mut file| {
+                match first.piece {
+                    Some((at, stored, size)) => unpack(first, read(&mut file, at, stored)?, size),
+                    None => unpack(first, read(&mut file, first.offset, first.stored)?, first.size),
+                }
+            });
         let told = |one: &Live, problem: String| {
             format!("{}: {}: {problem}", archive.name, one.entry.name)
         };
@@ -514,38 +500,6 @@ mod tests {
         own.resize(FIRST_BLOCK as usize, 0);
         own.extend((FIRST_BLOCK + 8).to_le_bytes());
         own
-    }
-
-    /// An archive with one block that is one piece: two files, "ab" and "cde".
-    fn of_one_piece(flags: u32, stored: &[u8]) -> Vec<u8> {
-        let mut own = MAGIC.to_vec();
-        own.resize(FIRST_BLOCK as usize + 8, 0);
-        own.extend(stored);
-        for (name, at, size) in [("a.cfg", 0_u64, 2_u64), ("b.cfg", 2, 3)] {
-            let mut entry: Vec<u8> = name.encode_utf16().flat_map(u16::to_le_bytes).collect();
-            entry.resize(NAME, 0);
-            [at, size, size, 0, 0].iter().for_each(|own| entry.extend(own.to_le_bytes()));
-            own.extend(entry);
-        }
-        [stored.len() as u64, 5].iter().for_each(|size| own.extend(size.to_le_bytes()));
-        let at = own.len() as u64;
-        own.extend([flags, 2].iter().flat_map(|one| one.to_le_bytes()));
-        let list = 2 * ENTRY as u64;
-        [list, list, at + HEADER as u64].iter().for_each(|one| own.extend(one.to_le_bytes()));
-        own[FIRST_BLOCK as usize..][..8].copy_from_slice(&at.to_le_bytes());
-        own
-    }
-
-    #[test]
-    fn a_file_of_a_piece_that_is_not_packed_is_read_alone() {
-        let own = of_one_piece(ONE_PIECE, b"abcde");
-        let entries = Archive::lists(&mut Cursor::new(&own), own.len() as u64).unwrap();
-        assert!(entries.iter().all(|own| own.piece.is_none()));
-        let begins = FIRST_BLOCK + 8;
-        assert_eq!(entries.iter().map(|own| own.offset).collect::<Vec<_>>(), [begins, begins + 2]);
-        let all = members(&own).unwrap();
-        let all: Vec<_> = all.into_iter().map(|(name, own)| (name, own.unwrap())).collect();
-        assert_eq!(all, [("a.cfg".into(), b"ab".to_vec()), ("b.cfg".into(), b"cde".to_vec())]);
     }
 
     #[test]

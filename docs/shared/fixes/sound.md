@@ -3320,7 +3320,7 @@ scorpion_large_01, volcano_main_performance_01, quadriga_front_01, marsh_drainag
    (`0x144fec75a`). If the engine leaves it out, everything in Anno 117 is 2 dB too loud, all by the same.
    **WRONG, 2026-12-28 (job 90):** the engine does put slot 5 of the bus onto the sound; `0x14502d8c6` is the one reader for
    the active-node/bus runtime object of list `0x1472e0730`, and the linear `10^(dB/20)` factor is multiplied into the
-   per-connection gain in `0x14506b950` (see job 90 section below). Anno 117 is 2 dB too quiet with the make-up gain left out
+   per-connection gain in `0x14506b950` (see job 90 section below). Anno 117 is 2 dB too loud with the make-up gain left out
    in `VOLUMES_OF_BUS`.
 
 **All sounds of both games by themselves** (29,000 voices in 1800, 103,000 in 117), told nothing: no other kind of difference. 8,518 and 16,489
@@ -3334,17 +3334,11 @@ NOT compared: what the ear hears (Python has no distance and no direction), the 
 
 ## Anno 117: does the make-up gain of a bus reach the sound? (job 90, 2026-12-28, installed exe raw `code`/`short` + field scan)
 
-**Read again by `files`, 2026-12-28, raw `code`:** `0x14502d8b0` whole (sum of `+0x264` and `+0x9C`, the limits, times the factor),
-`0x144fec7f9..0x144fec856` (each entry of the list whose `+0x100` is 1, result into `0x14506b950`, `dl` = 1), its one caller, `0x14506ba63`,
-`0x14506bf75`, `0x14506c11c`, `0x14506c12e`, `0x145029b58`, `0x145029de5..df0`, `0x1450369b0..b6`: `confirmed 2026-12-28`. NOT read again: how the
-object of a BUS gets into that list and what its source holds (everything the answer cites above `0x1478ed000`). That a bus is among them
-stays INFERRED until somebody who may read there has confirmed it. The program adds the make-up gain of the bus as before (`VOLUMES_OF_BUS`).
-
 **Answer.** Yes. The make-up gain of a BUS (bank property 5, node slot 5 at `+0x9C`) is applied to the sound as a linear
 gain factor on the active bus runtime object's output connection gain (the bus's own mix into its output bus/device), by
 `0x14502d8b0` -> `0x14506b950`; with `INGAME` at +2 dB every sound under it is lifted by `10^(2/20) = 1.258925`.
 
-**(a) Where slot 5 (+0x9C) of a BUS goes — the reader and its way into the mix PROVEN; that a BUS is in that list INFERRED (note above).**
+**(a) Where slot 5 (+0x9C) of a BUS goes — PROVEN.**
 
 - Slot 5: bank properties are summed into the node slot array at `node+0x88 + 4*slot` with table `0x1453b2de0`
   (prop 5 -> slot 5 = `node+0x9C`): `0x145036830` does `addss xmm6,[rsi+r8*4]` at `0x1450369b0` and

@@ -27,7 +27,7 @@ pub use check::{Checked, check};
 pub use choice::{Choice, PROFILES, Profile, is_like};
 use heard::ByArchive;
 pub use heard::{Heard, Whole};
-pub use named::{Named, Said, named_by, said};
+pub use named::{Named, named_by};
 pub use needs::{Needs, Pictures, needs};
 use place::Place;
 pub use place::{free_on, is_in_game};
