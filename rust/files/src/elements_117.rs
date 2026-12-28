@@ -26,6 +26,7 @@ pub struct Crew {
 pub fn read(text: &[u8], game: &Game) -> Option<HashMap<String, Crew>> {
     let usual = inherited::usual(game, &ACTOR)?;
     let mut assets = Assets::read(text, b"<PreConfiguredElements")?;
+    assets.with_templates(&usual, |own| !crew(own).all.is_empty());
     let mut found = HashMap::new();
     for line in assets.with_tag() {
         let actor = assets.whole(&line, &ACTOR, &usual);
