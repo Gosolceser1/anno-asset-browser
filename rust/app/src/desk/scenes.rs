@@ -317,7 +317,7 @@ impl State {
         }
         match std::fs::write(&to, scene::kept(short(which), &stands)) {
             Ok(()) => self.saved("Scene saved", &to),
-            Err(why) => self.tells("The scene was not saved", &why.to_string()),
+            Err(why) => self.tells("The scene was not saved", &format!("{}: {why}", to.display())),
         }
     }
 
@@ -329,7 +329,8 @@ impl State {
         let Some(file) = dialog::open(window, "Load Scene", &from, KIND, &SUFFIX[1..]) else {
             return;
         };
-        let read = std::fs::read_to_string(&file).map_err(|own| own.to_string());
+        let read = std::fs::read_to_string(&file);
+        let read = read.map_err(|own| format!("{}: {own}", file.display()));
         let (game, mut all) = match read.and_then(|own| scene::read(&own)) {
             Ok(own) => own,
             Err(why) => return self.tells("The scene was not opened", &why),

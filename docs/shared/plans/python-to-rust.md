@@ -364,6 +364,11 @@ menu) and `h1_frame` (57, 0 wrong), Anno 1800, 2026-12-28. Seen:
 | Sound (`b2_sound`, 26 steps, 0 wrong) | the switch, the volume from 1 to 8, then "Play once" with the object's lists | SAME |
 | A link of Info: "Gets goods from" Furnace (`b2_sound`) | that building opens, and Info is about it | SAME |
 | Keys (part 8; `k1_keys`, 75 steps; one wrong: the tour has no name for "?") | 5, G, W, R, L, O, C, E, T, Page Up and Down alone and with Ctrl, F11, Esc, F6, F9 did what the list says. 1 to 8, + and −, F, Home only move the camera, which a tour does not tell | SAME as far as seen |
+| Export GLB… (part 10; `x1_export`, 33 steps, 0 wrong) | whole object 63 of 63 parts, one model, a lone .rdm, Anno 117 113 of 113 parts; the proposed names of the table; what is not in the file is told | SAME, MORE IN RUST as in the table |
+| Scenes (part 9; `s1_scenes`) | Save, Clear, Load: both objects come back. Ctrl+Z in the search belongs to the text there, in both | SAME |
+| A scene that cannot be read or written | the box named no file ("The file was not found."); Python names it | WAS DIFFERENT, mended 2026-12-28 |
+| Every entry of Show, 50 of them (part 12; `m1_shows`, 82 steps, 0 wrong) | each begins in place of the one before; no way in: "This building is not open from above: there is no way in." How they look belongs to `shows` | SAME |
+| Graphics settings (part 11; `m1_shows`) | opens with the game's own levels; what does nothing yet is grey. Not one of its levels was changed | SAME as far as seen |
 
 NOT SEEN yet: Read the manual (the copy that a tour runs has no README.md beside it: "NOT FOUND: README.md"), Quit, the page "No game found", the boxes
 of a scene and of a log that cannot be written.
