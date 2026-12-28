@@ -13,6 +13,7 @@
 - [8. DAYNIGHT_TRANSFORM random offset, fade and TimeSlice (117 installed exe, 2026-12-26)](#8-daynight_transform-random-offset-fade-and-timeslice-117-installed-exe-2026-12-26)
 - [9. Which side of a building the sun lights (installed exe, 2026-12-27)](#9-which-side-of-a-building-the-sun-lights-installed-exe-2026-12-27)
 - [10. MT_AMBIENT (id 23), the ambient document reader, AOIntensity and time of day (installed exe, 2026-12-27)](#10-mt_ambient-id-23-the-ambient-document-reader-aointensity-and-time-of-day-installed-exe-2026-12-27)
+- [The step of the day (job 93, Anno 117, 2026-12-28, installed exe raw `code`/`short`)](#the-step-of-the-day-job-93-anno-117-2026-12-28-installed-exe-raw-codeshort)
 <!-- contents: end -->
 
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
