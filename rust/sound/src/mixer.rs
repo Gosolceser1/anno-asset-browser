@@ -1,0 +1,182 @@
+//! Adds up what sounds into blocks for the output.
+use std::sync::{Arc, PoisonError};
+
+use crate::clip::{Frame, RATE};
+use crate::ear::Ears;
+use crate::filter::Chain;
+use crate::side::Sides;
+use crate::timeline::{Placed, Timeline};
+
+/// Sounds of a sequence at once; the busiest one of Anno 117 begins 6 together. The viewer's choice.
+const MOST: usize = 24;
+
+/// Makes a play of an event that begins at that second.
+pub type Makes = Arc<dyn Fn(f64) -> Timeline + Send + Sync>;
+
+/// An event that was started while others play.
+struct Live {
+    key: usize,
+    makes: Makes,
+    repeats: bool,
+    begun: f64,
+    now: Timeline,
+}
+
+struct Active {
+    start: i64,
+    own: Placed,
+    /// None: it belongs to what plays from the start.
+    key: Option<usize>,
+    /// How loud each channel was left and right at the end of the last block; None: it begins.
+    loud: Option<Sides>,
+}
+
+pub struct Mixer {
+    /// What plays from the start.
+    ambient: Vec<Timeline>,
+    live: Vec<Live>,
+    active: Vec<Active>,
+    ears: Ears,
+    /// Where the next block begins.
+    frame: i64,
+}
+
+fn frames(seconds: f64) -> i64 {
+    (seconds * f64::from(RATE)).round_ties_even() as i64
+}
+
+impl Mixer {
+    pub fn new(ambient: Vec<Timeline>, ears: Ears) -> Self {
+        Self { ambient, live: Vec::new(), active: Vec::new(), ears, frame: 0 }
+    }
+
+    /// Where the next block begins on its own clock.
+    pub fn seconds(&self) -> f64 {
+        self.frame as f64 / f64::from(RATE)
+    }
+
+    /// Begin an event at that second of its clock. *repeats*: it begins again each time that it ends.
+    pub fn start(&mut self, key: usize, makes: Makes, repeats: bool, at: f64) {
+        if self.live.len() >= MOST {
+            self.live.remove(self.live.iter().position(|own| !own.repeats).unwrap_or(0));
+        }
+        let begun = at.max(self.seconds());
+        let now = makes(begun);
+        self.live.push(Live { key, makes, repeats, begun, now });
+    }
+
+    /// Stop those events; None: all of them.
+    pub fn stop(&mut self, key: Option<usize>) {
+        self.live.retain(|own| key.is_some_and(|key| own.key != key));
+        let live = &self.live;
+        self.active.retain(|own| own.key.is_none_or(|key| live.iter().any(|own| own.key == key)));
+    }
+
+    /// Whether all has been played.
+    pub fn is_over(&self) -> bool {
+        let now = self.seconds();
+        let is_done = |own: &Timeline| own.end().is_some_and(|end| end <= now);
+        self.active.is_empty() && self.live.is_empty() && self.ambient.iter().all(is_done)
+    }
+
+    pub fn render(&mut self, count: usize, volume: f64) -> Vec<Frame> {
+        let (start, stop) = (self.frame, self.frame + count as i64);
+        let until = stop as f64 / f64::from(RATE);
+        self.ears.go_on(count as f64 / f64::from(RATE));
+        let begun = |own: Placed, key| Active { start: frames(own.start), own, key, loud: None };
+        for own in &mut self.ambient {
+            self.active.extend(own.pull(until).into_iter().map(|own| begun(own, None)));
+        }
+        self.live.retain_mut(|live| loop {
+            self.active.extend(live.now.pull(until).into_iter().map(|own| begun(own, Some(live.key))));
+            let Some(end) = live.now.end().filter(|&end| end < until) else { return true };
+            if !live.repeats {
+                return false;
+            }
+            // One that is over where it begins waits for the next block.
+            let is_empty = end <= live.begun;
+            live.begun = if is_empty { until } else { end };
+            live.now = (live.makes)(live.begun);
+            if is_empty {
+                return true;
+            }
+        });
+        let mut mix = vec![[0.0_f64; 2]; count];
+        let mut sounds = Vec::new();
+        for Active { start: begins, own, loud, .. } in &mut self.active {
+            let now = self.ears.hears(own);
+            let ends = now.sides.map(|own| own.map(|own| own * now.loud));
+            let first = loud.replace(ends).unwrap_or(ends);
+            let mut chain = own.chain.lock().unwrap_or_else(PoisonError::into_inner);
+            if [first, ends].iter().flatten().flatten().all(|own| *own == 0.0) {
+                // What is not played begins anew when it is heard again.
+                *chain = Chain::default();
+                continue;
+            }
+            let from = (start - *begins).max(0) as usize;
+            let at = (*begins - start).max(0) as usize;
+            sounds.clear();
+            let heard = own.frames.iter().skip(from).take(count.saturating_sub(at));
+            sounds.extend(heard.map(|own| own.map(f64::from)));
+            if let Some(numbers) = self.ears.filters {
+                chain.run(&mut sounds, &now.takes, &numbers);
+            }
+            // From block to block it changes evenly.
+            let step = |one: usize, to: usize| (ends[one][to] - first[one][to]) / count as f64;
+            let more = [0, 1].map(|one| [0, 1].map(|to| step(one, to)));
+            for ((number, to), own) in mix.iter_mut().enumerate().skip(at).zip(&sounds) {
+                for side in 0..2 {
+                    let gain = |one: usize| first[one][side] + more[one][side] * number as f64;
+                    to[side] += volume * (own[0] * gain(0) + own[1] * gain(1));
+                }
+            }
+        }
+        self.active.retain(|own| own.start + own.own.frames.len() as i64 > stop);
+        self.frame = stop;
+        // A cast ends at the largest and the smallest number.
+        mix.into_iter().map(|own| own.map(|own| own as i16)).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::chance::tests::voice;
+    use crate::clip::Clip;
+    use crate::tree::Playback;
+
+    fn makes(value: i16, count: usize) -> Makes {
+        let own = Playback { items: vec![(0.0, voice(1))], notes: vec![] };
+        let clip = Clip { rate: RATE, frames: vec![[value, -value]; count].into(), is_mono: false };
+        Arc::new(move |start| {
+            let clip = clip.clone();
+            let clips: crate::timeline::Clips = Arc::new(move |_| Some(clip.clone()));
+            Timeline::new(&own, start, None, clips, crate::timeline::Owner::default())
+        })
+    }
+
+    #[test]
+    fn sounds_add_up_and_end_at_the_limits() {
+        let ambient = [makes(20_000, 700), makes(20_000, 300)].map(|own| own(0.0));
+        let mut own = Mixer::new(ambient.into(), Ears::default());
+        let first = own.render(500, 1.0);
+        assert_eq!((first[0], first[299], first[300]), ([32767, -32768], [32767, -32768], [20_000, -20_000]));
+        let next = own.render(500, 0.5);
+        assert_eq!((next[199], next[200]), ([10_000, -10_000], [0, 0]));
+        assert!(own.is_over());
+    }
+
+    #[test]
+    fn one_that_repeats_begins_again_until_it_is_stopped() {
+        let mut own = Mixer::new(vec![], Ears::default());
+        own.start(3, makes(7, 480), true, 100.0 / f64::from(RATE));
+        let heard = own.render(4800, 1.0);
+        assert_eq!(heard[99], [0, 0]);
+        assert!(heard[100..].iter().all(|own| *own == [7, -7]));
+        assert!(own.render(4800, 1.0).iter().any(|own| own[0] == 7) && !own.is_over());
+        own.stop(Some(4));
+        assert!(!own.live.is_empty());
+        own.stop(Some(3));
+        assert!(own.render(480, 1.0).iter().all(|own| *own == [0, 0]) && own.is_over());
+    }
+}

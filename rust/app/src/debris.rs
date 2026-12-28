@@ -1,0 +1,484 @@
+//! The pieces that a building breaks into where something heavy lands, on the card: app/debris.py
+//! and what app/floor_dust.py does with it. The pictures of the cracks come with them. How they fly says anno_effects::chips.
+use std::collections::{BTreeSet, HashMap};
+use std::path::PathBuf;
+use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::thread;
+use std::time::Instant;
+
+use anno_effects::chips::{self, Chip, FLOOR, Feel, PIECE, STONES, Site, TIMBER, Wall};
+use anno_effects::shape::{Block, Pose, Way};
+use anno_effects::shards;
+use anno_files::game::Which;
+use anno_render::fetched::Rounds;
+use anno_render::looks::{Looks, Shared};
+use anno_render::renderer::{Frame, Renderer};
+use anno_render::scars::{Lies, Scars};
+use anno_render::scene::{self, Corners, Material, Settings};
+use anno_render::sun_shadow::SunShadow;
+use anno_render::textures::Textures;
+
+use crate::card::address;
+use crate::model::Model;
+use crate::own_bits::OwnBits;
+use crate::panes::Panes;
+use crate::pieces::Pieces;
+use crate::rubble::{Off, Rubble};
+
+const LOOKS: usize = 400; // triangles of a piece that are looked at
+const FAIR: f64 = 0.04; // of what lands: so much of it is made of something that breaks off it
+const GOES: f64 = 0.6; // of the way home: what is still there then does not come back
+const MOST: usize = 160; // of one kind at one time, more than all shards of glass
+
+/// The walls of the pieces and what is on them.
+pub struct Walls {
+    walls: Vec<Vec<[Way; 3]>>,
+    /// How many triangles of each material each piece has.
+    counts: Vec<HashMap<usize, usize>>,
+    /// The names of the textures, in small letters without their folder.
+    names: Vec<String>,
+    /// It is a ship, of wood.
+    is_ship: bool,
+}
+
+impl Walls {
+    pub fn of(model: &Model, pieces: &Pieces) -> Self {
+        let mut own = Self {
+            walls: vec![Vec::new(); pieces.blocks.len()],
+            counts: vec![HashMap::new(); pieces.blocks.len()],
+            names: Vec::new(),
+            is_ship: model.dust.as_ref().is_some_and(|own| own.splashes.is_some()),
+        };
+        own.names = model
+            .looks
+            .iter()
+            .map(|own| {
+                let name = own.diffuse.as_deref().unwrap_or_default().to_lowercase();
+                name.rsplit('/').next().unwrap_or_default().to_owned()
+            })
+            .collect();
+        let (from, each) =
+            if model.rest.is_empty() { (&model.numbers, model.each) } else { (&model.rest, 3) };
+        let mut many = vec![0; pieces.blocks.len()];
+        for &piece in &pieces.split.piece_of {
+            many[piece as usize] += 1;
+        }
+        let mut seen = vec![0; pieces.blocks.len()];
+        for block in &model.blocks {
+            for triangle in block.corners.start as usize / 3..block.corners.end as usize / 3 {
+                let piece = pieces.split.piece_of[triangle] as usize;
+                *own.counts[piece].entry(block.material).or_default() += 1;
+                seen[piece] += 1;
+                if seen[piece] % (many[piece] / LOOKS).max(1) != 0 {
+                    continue;
+                }
+                let wall = [0, 1, 2].map(|corner| {
+                    let at = model.first_like[3 * triangle + corner] as usize * each;
+                    [0, 1, 2].map(|axis| f64::from(from[at + axis]))
+                });
+                if chips::out_of(&wall).is_some() {
+                    own.walls[piece].push(wall);
+                }
+            }
+        }
+        own
+    }
+
+    /// Those at the seam of what these *pieces* are, in the *block*.
+    fn seam(&self, pieces: &[usize], block: &Block) -> Vec<Wall> {
+        let all: Vec<[Way; 3]> =
+            pieces.iter().flat_map(|&own| self.walls[own].iter().copied()).collect();
+        chips::seam(&all, block.low, block.high)
+    }
+
+    fn breaks(&self, off: Off, pieces: &[usize]) -> bool {
+        if matches!(off, Off::All | Off::Land) {
+            return off == Off::All || !self.is_ship;
+        }
+        let mut sums: HashMap<usize, usize> = HashMap::new();
+        for (&material, &many) in pieces.iter().flat_map(|&own| &self.counts[own]) {
+            *sums.entry(material).or_default() += many;
+        }
+        let all: usize = sums.values().sum();
+        let fair = |own: &(&usize, &usize)| *own.1 as f64 > FAIR * all as f64;
+        let has = |own: usize| match off {
+            Off::Own(look) => look == own,
+            _ => off.words().iter().any(|word| self.names[own].contains(word)),
+        };
+        sums.iter().filter(fair).any(|own| has(*own.0))
+    }
+}
+
+/// Something that lands, or will.
+pub struct Throw {
+    pub pieces: Vec<usize>,
+    pub block: Block,
+    /// How far it is from its place.
+    pub under: Way,
+    /// How many bits fly: 1 is a whole floor.
+    pub share: f64,
+    /// They are the rubble of a building that is taken apart.
+    pub stays: bool,
+    /// It lands so many seconds from now, and the bits go into its joint.
+    pub ahead: Option<f64>,
+}
+
+/// What is on the card.
+struct Ready {
+    /// Of the last picture; empty: nothing flew.
+    bones: Vec<[f32; 16]>,
+    renderer: Renderer,
+    kinds: Vec<chips::Kind>,
+    offs: Vec<Off>,
+    scars: Scars,
+    /// Pictures since it is there: the driver ends its work on programs and textures only when they
+    /// are drawn first, which would hold up the middle of a show. So both are drawn unseen before.
+    pictures: u8,
+}
+
+/// While its pictures go to the card: all at once would hold up the picture in which they come.
+struct Making {
+    own: Arc<Rubble>,
+    renderer: Renderer,
+    looks: Looks,
+    materials: Vec<Material>,
+    /// How many pictures of the next material are there.
+    ahead: usize,
+    is_begun: bool,
+    rounds: Rounds,
+}
+
+/// Do that; with --times it is told how long it took.
+fn timed<T>(what: &str, does: impl FnOnce() -> T) -> T {
+    let begins = Instant::now();
+    let done = does();
+    if crate::told("--times").next().is_some() {
+        let took = begins.elapsed().as_secs_f64() * 1000.0;
+        println!("debris: {what} {took:.1} ms");
+    }
+    done
+}
+
+impl Making {
+    /// In the thread of a Card.
+    fn new(own: Arc<Rubble>) -> Result<Self, String> {
+        let find = |name: &str| address(name).map_or(std::ptr::null(), |own| own.cast());
+        // The context stays current in this thread as long as there is a Card.
+        let renderer = timed("its renderer", || unsafe { Renderer::beside(&find) })?;
+        let mut looks =
+            timed("its looks", || Looks::new(renderer.gl(), None)).ok_or("no texture")?;
+        looks.textures.fetches = true;
+        let (materials, ahead, rounds) = Default::default();
+        Ok(Self { own, renderer, looks, materials, ahead, is_begun: false, rounds })
+    }
+
+    /// Bring one more picture or material to the card; false: all are there.
+    fn goes_on(&mut self) -> bool {
+        let Some(look) = self.own.looks.get(self.materials.len()) else { return false };
+        let read = |name: &str| self.own.pictures.get(name);
+        // No bit of a wall has water or relief.
+        let (waters, rules) = Default::default();
+        let shared = Shared { waters: &waters, rules: &rules, rooms: None, has_stone: false };
+        let (looks, gl) = (&mut self.looks, self.renderer.gl());
+        // One picture at a time, or three large ones would come at once: it stays for the material.
+        let pictures = [&look.diffuse, &look.normal, &look.metallic];
+        if let Some(name) = pictures.into_iter().flatten().nth(self.ahead) {
+            self.ahead += 1;
+            let alone = anno_files::material::Material {
+                diffuse: Some(name.clone()),
+                ..Default::default()
+            };
+            timed("a picture", || looks.material(gl, &alone, &shared, read));
+            return true;
+        }
+        self.ahead = 0;
+        self.materials.push(timed("a material", || looks.material(gl, look, &shared, read)));
+        true
+    }
+
+    /// All materials are there: the driver begins to build its programs.
+    fn builds(&mut self) -> Result<(), String> {
+        let Self { own, renderer, looks, materials, is_begun, .. } = self;
+        *is_begun = true;
+        // What tells how deep a wall's relief is: the bits have none.
+        let is_relief = |name: &&String| {
+            own.looks.iter().any(|look| look.layers.height.as_ref() == Some(*name))
+        };
+        for name in looks.left_out.iter().filter(|name| !is_relief(name)) {
+            crate::window::say(&format!("NOT DRAWN: the texture {name} of the debris"));
+        }
+        // Every copy hangs on a bone of its own.
+        let all = own.kinds.len() * MOST;
+        let copies: Vec<[f32; 4]> = (0..all).map(|bone| [bone as f32, 0.0, 0.0, 0.0]).collect();
+        let blocks = own.blocks.iter().map(|(kind, block)| {
+            let first = (kind * MOST) as u32;
+            scene::Block { copies: Some(first..first + MOST as u32), ..block.clone() }
+        });
+        let corners = Corners {
+            skinned: true,
+            numbers: &own.numbers,
+            first_like: &own.first_like,
+            copies: &copies,
+            ..Corners::default()
+        };
+        let (blocks, materials) = (blocks.collect(), std::mem::take(materials));
+        timed("its mesh and programs", || renderer.begins(&corners, blocks, materials))
+    }
+
+    fn ends(self) -> Result<Ready, String> {
+        let Self { own, mut renderer, .. } = self;
+        timed("the wait for its programs", || renderer.ends())?;
+        let gl = renderer.gl();
+        let mut textures = Textures::new(gl, None);
+        let pictures = own.scars.each_ref();
+        let scars = Scars::new(gl, pictures.map(|own| textures.shipped(gl, own.as_ref()?)))?;
+        let (kinds, offs) = (own.kinds.clone(), own.offs.clone());
+        Ok(Ready { renderer, kinds, offs, scars, pictures: 0, bones: Vec::new() })
+    }
+}
+
+type Known = Vec<(PathBuf, Arc<Rubble>)>;
+static KNOWN: Mutex<Known> = Mutex::new(Vec::new());
+
+/// That of the game in *folder*, which stays in memory for the next model.
+fn rubble(folder: PathBuf) -> Result<Arc<Rubble>, String> {
+    // Whoever comes while it is read waits for it.
+    let mut known = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(own) = known.iter().find(|own| own.0 == folder) {
+        return Ok(own.1.clone());
+    }
+    let own = Arc::new(Rubble::read(&folder)?);
+    known.push((folder, own.clone()));
+    Ok(own)
+}
+
+pub struct Debris {
+    coming: Option<Receiver<Result<Arc<Rubble>, String>>>,
+    making: Option<Making>,
+    ready: Option<Ready>,
+    /// No picture was drawn yet: the first one has enough to do.
+    is_new: bool,
+    walls: Walls,
+    panes: Panes,
+    /// The pieces whose panes are gone in this show.
+    burst: BTreeSet<usize>,
+    feel: &'static Feel,
+    diagonal: f64,
+    chips: Vec<Chip>,
+    clock: f64,
+    home: f64,
+    chance: u64,
+}
+
+impl Debris {
+    /// For a model of the game *which* in *folder*, None: nothing breaks off it. It is read
+    /// beside the drawing.
+    pub fn new(
+        folder: Option<PathBuf>,
+        which: Option<Which>,
+        (walls, panes, bits): (Walls, Panes, OwnBits),
+        diagonal: f64,
+    ) -> Self {
+        let coming = folder.map(|folder| {
+            let (tell, told) = mpsc::channel();
+            // When nobody waits for them any more they are not needed.
+            thread::spawn(move || {
+                tell.send(rubble(folder).map(|own| {
+                    let mut own = Rubble::clone(&own);
+                    bits.joins(&mut own);
+                    Arc::new(own)
+                }))
+            });
+            told
+        });
+        Self {
+            coming,
+            making: None,
+            ready: None,
+            is_new: true,
+            walls,
+            panes,
+            burst: BTreeSet::new(),
+            feel: if which == Some(Which::Anno117) { &STONES } else { &TIMBER },
+            diagonal,
+            chips: Vec::new(),
+            clock: 0.0,
+            home: 0.0,
+            chance: 0x9E37_79B9_7F4A_7C15,
+        }
+    }
+
+    /// Take it to the card when it is read; *waits*: until it is.
+    pub fn comes(&mut self, waits: bool) {
+        if std::mem::take(&mut self.is_new) && !waits {
+            return;
+        }
+        let came = self.coming.as_ref().and_then(|coming| match waits {
+            true => Some(coming.recv().unwrap_or_else(|_| Err("reading failed".into()))),
+            false => coming.try_recv().ok(),
+        });
+        let fails = |why| crate::window::say(&format!("no debris: {why}"));
+        if let Some(came) = came {
+            self.coming = None;
+            self.making = came.and_then(Making::new).map_err(fails).ok();
+        }
+        let Some(making) = &mut self.making else { return };
+        while !making.is_begun {
+            // Asked once for each: the card may end its work between two questions.
+            if !waits && !making.rounds.is_over(making.renderer.gl()) {
+                return; // a later picture goes on
+            }
+            if !making.goes_on() {
+                break;
+            }
+            making.rounds.begins(making.renderer.gl());
+        }
+        if !making.is_begun
+            && let Err(why) = making.builds()
+        {
+            self.making = None;
+            return fails(why);
+        }
+        if !waits && !making.renderer.is_built() {
+            return;
+        }
+        let ready = self.making.take().map(Making::ends);
+        self.ready = ready.and_then(|own| own.map_err(fails).ok());
+    }
+
+    /// Go on by *seconds*, in which that was thrown; the share *home* of the way home is over.
+    pub fn step(&mut self, seconds: f64, thrown: &[Throw], home: f64) {
+        self.comes(false);
+        self.clock += seconds;
+        self.home = home;
+        chips::left(&mut self.chips, self.clock);
+        let Some(ready) = &self.ready else { return };
+        let own = &mut self.chance;
+        let mut chance = || {
+            *own ^= *own << 13;
+            *own ^= *own >> 7;
+            *own ^= *own << 17;
+            (*own >> 11) as f64 / (1_u64 << 53) as f64
+        };
+        for own in thrown {
+            let fits = |kind: usize| self.walls.breaks(ready.offs[kind], &own.pieces);
+            let numbers = chips::fitting(&ready.kinds, fits);
+            let walls = self.walls.seam(&own.pieces, &own.block);
+            let site = Site {
+                height: own.block.low[1],
+                under: own.under,
+                diagonal: self.diagonal,
+                starts: self.clock + own.ahead.unwrap_or(0.0),
+            };
+            let floor = if own.ahead.is_some() { (FLOOR / 2.0).floor() } else { FLOOR };
+            let count = chips::many(PIECE, floor, own.share);
+            let feel = (self.feel, own.stays);
+            let kinds = (&ready.kinds[..], &numbers[..]);
+            let found = chips::thrown(&walls, kinds, count, site, feel, &mut chance);
+            self.chips.extend(match own.ahead {
+                Some(_) => chips::coming(found),
+                None => chips::one_by_one(found, &ready.kinds, &mut chance),
+            });
+        }
+        chips::left(&mut self.chips, self.clock);
+    }
+
+    /// The panes in those *pieces* burst, where the *poses* have them now. After `step`.
+    pub fn bursts(&mut self, pieces: &[usize], poses: &[Pose]) {
+        let Some(ready) = &self.ready else { return };
+        let fresh: Vec<usize> =
+            pieces.iter().copied().filter(|&own| self.burst.insert(own)).collect();
+        let panes = self.panes.at(&fresh, poses);
+        let glass: Vec<usize> =
+            (0..ready.offs.len()).filter(|&own| ready.offs[own] == Off::Glass).collect();
+        let own = &mut self.chance;
+        let mut chance = || {
+            *own ^= *own << 13;
+            *own ^= *own >> 7;
+            *own ^= *own << 17;
+            (*own >> 11) as f64 / (1_u64 << 53) as f64
+        };
+        let (kinds, when) = ((&ready.kinds[..], &glass[..]), (self.diagonal, self.clock));
+        self.chips.extend(shards::thrown(&panes, self.panes.each, kinds, when, &mut chance));
+        chips::left(&mut self.chips, self.clock);
+    }
+
+    /// The show is over: what lies there vanishes, or it is home already.
+    pub fn ends(&mut self) {
+        if self.home >= GOES {
+            self.chips.clear();
+        }
+        chips::released(&mut self.chips, self.clock);
+        self.burst.clear();
+        self.home = 0.0;
+    }
+
+    /// What lays cracks and dust on the ground, when it is there.
+    pub fn scars(&mut self) -> Option<&mut Scars> {
+        self.ready.as_mut().map(|own| &mut own.scars)
+    }
+
+    /// The scars in the one picture in which they have to be drawn unseen, with nothing that lies.
+    pub fn new_scars(&mut self) -> Option<(&mut Scars, Lies)> {
+        let ready = self.ready.as_mut().filter(|own| own.pictures == 2)?;
+        let zero = [0.0; 2];
+        let lies = Lies {
+            scars: Vec::new(),
+            ground: 0.0,
+            middle: zero,
+            half: zero,
+            high: 0.0,
+            shown: 0.0,
+            color: [0.0; 3],
+        };
+        Some((&mut ready.scars, lies))
+    }
+
+    pub fn is_seen(&self) -> bool {
+        !self.chips.is_empty()
+    }
+
+    /// Put them where they are in this picture, before the shadows are drawn. What casts them, and
+    /// whether it moved; None: there is nothing.
+    pub fn poses(&mut self) -> Option<(&mut Renderer, bool)> {
+        let ready = self.ready.as_mut()?;
+        // Once more after the last one: its shadow has to go.
+        if self.chips.is_empty() && ready.bones.is_empty() {
+            return None;
+        }
+        let mut bones = vec![[0.0_f32; 16]; ready.kinds.len() * MOST];
+        let mut taken = vec![0; ready.kinds.len()];
+        for own in &self.chips {
+            if taken[own.kind] == MOST {
+                continue; // there is no bone left for it
+            }
+            let place = own.kind * MOST + taken[own.kind];
+            taken[own.kind] += 1;
+            let stands = own.bit.stands(self.clock, self.diagonal, self.home);
+            bones[place] = stands.map(|own| own as f32);
+        }
+        let moved = ready.bones != bones;
+        if moved {
+            ready.renderer.pose(&bones);
+        }
+        ready.bones = if self.chips.is_empty() { Vec::new() } else { bones };
+        Some((&mut ready.renderer, moved))
+    }
+
+    /// After `poses`.
+    pub fn draw(&mut self, (settings, sun): (&Settings, Option<&SunShadow>)) -> Result<(), String> {
+        let Some(ready) = &mut self.ready else { return Ok(()) };
+        ready.pictures = ready.pictures.saturating_add(1);
+        // The first time also without any: bones of nothing but zeros show nothing.
+        if self.chips.is_empty() {
+            if ready.pictures > 1 {
+                return Ok(());
+            }
+            ready.renderer.pose(&vec![[0.0; 16]; ready.kinds.len() * MOST]);
+        }
+        ready.renderer.under(sun);
+        ready.renderer.draw_solid(&Frame { settings, scrolled: 0.0 })?;
+        Ok(())
+    }
+}

@@ -1,0 +1,12 @@
+[package]
+name = "anno_cloth"
+version = "0.1.0"
+edition = "2024"
+description = "The cloth of both games, stepped for the viewer, for the app and, as long as that is in Python, through ctypes"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+anno_bridge = { path = "../bridge" }
+anno_files = { path = "../files" }

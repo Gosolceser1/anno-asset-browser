@@ -1,0 +1,9 @@
+[package]
+name = "anno_research"
+version = "0.1.0"
+edition = "2024"
+description = "Searches in the games' exe files, for whoever studies them; not a part of the app"
+
+[dependencies]
+anno_files = { path = "../files" }
+anno_cloth = { path = "../cloth" }

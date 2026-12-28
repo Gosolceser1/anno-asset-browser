@@ -1,0 +1,32 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<title>visual changes - Anno Asset Browser</title>
+<style>
+body { background:#0b0f14; color:#d7dee8; font:14px "Segoe UI", system-ui, sans-serif;
+        margin:0; padding:28px; }
+.wrap { max-width:1240px; margin:0 auto; }
+h1 { font:600 22px "Segoe UI", sans-serif; margin:0 0 4px; }
+.sub { color:#7f8ea3; font-size:12px; margin:4px 0 14px; }
+.tile { background:#11151c; border:1px solid #1f2833; border-radius:10px;
+         padding:12px 14px; margin-bottom:16px; }
+.name { font-family:"Consolas", monospace; font-size:12px; word-break:break-all; }
+.meta { color:#7f8ea3; font-size:12px; margin:2px 0 10px; }
+.pair { display:flex; gap:14px; flex-wrap:wrap; }
+figure { margin:0; flex:1 1 240px; }
+figure img, figure svg { width:100%; max-width:380px; border:1px solid #253040; border-radius:8px;
+              background:repeating-conic-gradient(#141a22 0% 25%, #0f141b 0% 50%) 50% / 18px 18px; }
+figcaption { color:#7f8ea3; font-size:11px; margin-top:4px; }
+a { color:#8fc7ff; }
+</style></head><body><div class="wrap">
+<h1>Visual changes - textures</h1>
+<div class="sub"><b>Replaced images in this scope:</b> <?replaced?>
+(<?types?>)<br>
+shown <?shown?> · not attempted (--image-files limit) <?left?> ·
+too large <?big?> · decode failed <?failed?> · not decodable <?unknown?> (.ctt/.exr/.hdr)<br>
+<b>Not rendered at all:</b> new images <?new?> and deleted images <?gone?>
+(this page compares replacements only).</div>
+<div class="sub">old vs new for replaced, decodable images: localized changes first, then whole-image,
+then unchanged (largest first within each) · red circles mark changed regions, the third panel is the
+pixel difference</div>
+<?tiles?>
+<div class="sub">ano-rda-extract · thumbnails decoded from the archives; alpha is shown over a checkerboard.</div>
+</div></body></html>

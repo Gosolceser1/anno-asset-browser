@@ -1,0 +1,3063 @@
+# Sound (Anno 1800 + Anno 117)
+
+Object, sequence and feedback sounds, Wwise banks, mixing.
+
+Inside a section, entries are in the order they were written; a later one can correct an earlier one.
+
+## Contents
+
+- [Open issues](#open-issues)
+- [Object sounds of Anno 1800](#object-sounds-of-anno-1800)
+- [Object sounds of Anno 117](#object-sounds-of-anno-117)
+- [Object sounds, both games](#object-sounds-both-games)
+- [Sounds of feedback actors (both games, 2026-12-21)](#sounds-of-feedback-actors-both-games-2026-12-21)
+- [Sounds in step with the animation (both games, 2026-12-21)](#sounds-in-step-with-the-animation-both-games-2026-12-21)
+- [Random picks of the sound engines (both games, 2026-12-23)](#random-picks-of-the-sound-engines-both-games-2026-12-23)
+- [The sounds in Rust (both games, 2026-12-25)](#the-sounds-in-rust-both-games-2026-12-25)
+- **Scenes (2026-12-25).** `Plays.sounds` has one `Asked` for each different .cfg of the scene (`plays::heard_in_scene`); `Library::sets` plays the first 4, a choice of the viewer as in Python, and names the silent ones.
+  The same person with the same script and night is heard once in the whole scene. Checked with the shipped files, one scene of 6 objects (one of them twice) in each game: loops and names are those of the objects alone;
+  Anno 117 also 588 cues of 588. Not heard in the window, not compared with Python.
+
+## Open issues
+
+- OPEN (object sounds, not modelled): 3D attenuation and panning, RTPC / states / switches (a switch plays its default), LPF/HPF, the crossfade curve (linear), Seek actions (31), actions 0x1204 (3) and 0x1303 (1). InitialDelay on containers and the step-mode rules: DONE 2026-12-23.
+- OPEN, from "Object sounds of Anno 117": the same playback limits as 1800 (no bus volumes, 3D attenuation/panning, RTPC/states/switches beyond a switch's default); 119 117 actions of type 0x1E03 are not played; only the en_us language banks are loaded; 7 of 400 sampled 117 OBJ_Active media are not shipped and stay silent. The heaviest layered loop (warehouse, 375 voices) still stalls 4 times (8.6 s of audio) in its first 2 minutes while a long ambience variant decodes (~4 s for one media); the granary and forum loops render without stalls, and a replayed building hits the clip cache. Not verified in the live GUI after the last edit: the running app keeps the old modules until it is restarted. The bus volumes of 1800 are applied since 2026-12-15.
+
+- OPEN (2026-12-23): a trigger-rate container whose child never ends holds one copy of it. The 1800 engine starts another copy at every interval (PROVEN, `0x144a4db60` has no test for it) until its voice limits act; those limits (Init bank STMG: 512 voices in 1800, 120 in 117) and which voice they drop are not decoded, and stacking without them would grow without end. 33 such pairs in the 1800 banks, 7 reached by events of the two banks followed (for example `wwe_sfx_bld_factory_col01_04_lp`). 117 has such pairs too (bronze, reed); not traced there.
+- OPEN (2026-12-23): the engine waits at least 512 samples between two children in delay mode (117, seen by a reviewer); the viewer uses its own small guard. When the start-up code gives the 1800 generator its clock seed is INFERRED (the caller is in obfuscated code).
+
+## Object sounds of Anno 1800
+
+- FIXED (feature: object sounds, Anno 1800, 2026-12-12): buildings had no sound in the viewer. A "Sound ▾" menu in the viewer toolbar now plays the asset's ActiveSounds while Play is on. It is OFF by default and has a viewer gain (0 to +48 dB, default +36). New: app/wwise_vorbis.py (Wwise Vorbis decoder, codebooks read from Anno1800.exe), app/wwise_bank.py (BKHD/DIDX/HIRC v0x87 reader, event -> voices), app/sound_output.py (timeline, mixer, winmm waveOut thread), app/sounds_1800.py (assets.xml + soundbanksinfo.json index, caches), app/viewer_sound.py (menu). Hooks: mesh_viewer (menu, set_sound_source, close on destroy), anno_asset_browser (attach after a package loads). Test: tests/test_object_sounds.py.
+  - PROVEN chain (corrected same day: the first scan searched for the word "sound" and missed that CFG sequences do start sounds, as TrackElement Type 3 with an Audio GUID: 1800 5,342 in 510 CFGs, 117 2,977 in 338, the counts anno-editor reports; .fc / .ifo / .prp name none). assets.xml Values/SoundEmitter/ActiveSounds/Item/Sound -> Audio asset GUID -> WwiseStandard/WwiseID = Wwise event id (BaseAssetGUID inherits SoundEmitter); soundbanksinfo.json IncludedEvents -> bank; HIRC Event -> Play action (0x0403) -> Sound / RanSeqCntr / LayerCntr / SwitchCntr; media in the bank (DIDX, stream type 0) or loose data/sound/generatedsoundbanks/windows/<id>.wem (stream type 1/2). Engine side: ANNO1800-22-UNREAD-FORMATS-SOUND §8 (CAkIOHookBlockingImpl::Open 0x14401b400 builds %u.bnk / %u.wem; AK::SoundEngine::LoadBank 0x1449e9c00). Anno1800.exe holds the field names ActiveSounds (0x52b7188), SoundEmitter and WwiseID.
+  - PROVEN decoder: the 598 packed Vorbis codebooks are a table of 599 ascending pointers at file offset 0x5E600F0 in Anno1800.exe (the last is the end), 71,991 bytes, each book bits//8+1 bytes; all build complete Huffman trees. Checked against the 27 PCM twins the game ships: lag 0, gain 0.966-1.017, length exact, SNR 8.6-23.5 dB (flat across block phase; ~0 dB above 16.5 kHz is the encoder lowpass). Every in-bank medium the 446 ActiveSounds events reach (7,001 Vorbis + 1 PCM; 3 more are loose prefetch .wem, 28 are Silence plugin): 1,622,374 packets, 23,895 s of audio, 0 unread tails, 0 early ends, 0 short (276 s wall on a process pool). Speed ~1 s per 10 s of stereo.
+  - PROVEN playback: fountain (cdlc11 ornamental/fountain.cfg, asset 20866, event wwe_sfx_bld_culture_03_fountain 2232430187, bank 2949497804): the stream written to waveOut equals the clips summed at the bank's dB (2 voices, -33 / -45 dB; max difference 0 over 4.25 s; -65 dBFS at 0 dB gain). Pause writes 0 blocks, the thread exits on close. Grain farm (agriculture_01.cfg): RanSeq transition times are milliseconds (trigger rate 10 s hay, 25 s chickens).
+  - Fixes found while building: HIRC Reader used native struct alignment (now "<"); RanSeq transitions were read as seconds; prefetch media (stream type 1) hold only the head in the bank, so the loose .wem is read; 28 "missing" media are the Silence plugin (0x00650002, fDuration), now timed silence.
+  - INFERRED: ActiveSounds play while the building works. The viewer plays them whenever Play is on, for any sequence; no CFG sequence names a sound, so timing is not tied to the sequence.
+- DONE (solved 2026-12-15, see "1800 levels; was OPEN"), was OPEN (object sounds, 1800 levels): bus volumes are not applied. init.bnk and 1394120207.bnk are v0x84 and 2687330899.bnk v0x86, which wwise_bank does not parse (media kept, HIRC skipped). Authored node levels are low (fountain -65 dBFS), hence the viewer gain.
+  - Closed later: see the FIXED 2026-12-15 entry "object sounds, 1800 levels" in this file.
+- FIXED (1800 Play action delays ignored, 2026-12-12): wwise_bank read a Play action's delay from property 0x3B (InitialDelay), which no action carries; 1800 actions carry DelayTime 0x0F as integer ms (wwiser AkPropID_128: 0x0F DelayTime, 0x10 TransitionTime, 0x11 Probability; 52 Play actions in the v0x87 banks, 200-10000 ms). Now read as delay_ms for v0x87 and 0x3A for v0xAC (AkPropID_168). Probability (0x11 / 0x3C) and TransitionTime fade-ins are still not applied.
+- FIXED 2026-12-15 (object sounds, 1800 levels; was OPEN "bus volumes are not applied"): the 1800 Init bank is 1355168291.bnk (soundbanksinfo.json SoundbankVersion 135 lists it as "Init"; 1355168291 = FNV-1 of "init"), v0x87 with 216 Bus objects. The loose init.bnk (v0x84, 190 buses) is a stale Wwise 2018.1 build the manifest does not list, as are 1394120207.bnk (v0x84) and 2687330899.bnk (v0x86); they stay unread. wwise_bank now parses Bus objects (type 8: OverrideBusId parent, device shareset on a root bus, AkPropID_128 bundle; tail skipped) and keeps each node's OverrideBusId. A voice's level adds its nodes' MakeUpGain (0x06) and OutputBusVolume (0x18) and the output bus chain's Volume (0x00) + BusVolume (0x05) up to the master (names from wwiser wdefs AkPropID_128; additive dB is Wwise semantics, INFERRED, not traced in the exe). All 111,812 Sound objects in the v0x87 banks reach an Init bus (1,797 did not with init.bnk). Chains: 0 dB for 59,232, +33 for 21,063, +21 for 10,141, others -2..+43. Fountain voices -33/-45 dB -> 0/-12 dB (+19 +4 +10 on three buses). Viewer gain: 18 sampled building .cfg, 30 s each, now measure -41..-17 dBFS RMS and -18..+5.5 dBFS peak at 0 dB, so 1800 suggests -6 dB (was a fixed +36 standing in for the buses) and the menu gains -6 / -12 dB; +30 dB if the Init bank cannot be read (one note per package). 117 unchanged (its v172 head reader does not keep the bus).
+
+## Object sounds of Anno 117
+
+- FIXED (feature: object sounds, Anno 117, 2026-12-12, continuing the interrupted session): 117 buildings had no sound in the viewer, and the browser called a `sounds_1800.attach_viewer` that did not exist (every preview logged a traceback). The rule is now proven: a 117 CFG reaches its sounds through its asset's `SoundEmitter/OBJ_Active/Item/Sound` (1800's `ActiveSounds` analogue), not through sequence sounds; Anno117.exe has no `ActiveSounds` string and its SoundEmitter reader `sub_142841a70` reads `OBJ_Active` (string at 0x14565f050).
+  - Data: 16,448 Audio assets with a WwiseID in `data/base/config/export/audio_generated.xml`; 926 assets carry sounds, 573 an OBJ_Active loop (Production, OrnamentalBuilding, Warehouse, monuments, animals, units); 6,751 CFGs link to an asset and 1,084 reach an OBJ_Active event; 335 distinct events, 5 play no voice.
+  - New in app/sounds_117.py: assets.xml index (Object/Variations CFG links stored under both the `data/` and `shared/` spelling, SoundEmitter inherited through `BaseAssetGUID`) plus the audio_generated.xml index, cached as one pickle keyed by both entries; `cfg_rows`/`cfg_playback`; every event resolves through the 6 loaded v0xAC banks (`link_v172`, 146,173 HIRC objects, 11,738 media); media decode lazily on first use, with the opening of the tree decoded before playback (the warehouse loop is 375 voices in 8 layers / 62 containers, a 20 s pass starts 34 of them) and a 128-clip LRU; a resolved event is reused when the building is reopened.
+  - sounds_1800 gained the missing `attach_viewer`; both games hand the viewer a `sound_common.SoundSet` through `sequence_sounds.package_loader` (the previewed CFG plus the package's rigged part CFGs), and anno_asset_browser dispatches by game id. `sequence_sounds.CuePlayer` starts a CFG's type-3 sound elements on the mixer as the viewer clock crosses them (CueClock existed but was unused); viewer_sound plays the SoundSet's ambient timelines and polls the cues every 50 ms. The output queue is 50 blocks (2.5 s), and a timeline now owns its random generator (`_SequenceTrack` used the shared bank Sequence's rng, so warming and playing picked different variants and always missed the media cache); the first pick of every layer is decoded before playback starts. The game's listening gain is applied until the user picks one (117 loops are mixed near -36 dBFS where 1800's are near -65: +6 dB vs +36 dB; at +12 dB the warehouse's transients clipped).
+  - Tests: tests/test_sounds_117.py (15: index, inheritance, alias, lazy media, failure notes, attach, plus a real-game class that merges the 44 archives, checks 6 banks and 146,173 objects, decodes a warehouse medium with 0 unread tails and a door CFG's cue); tests/test_sequence_sounds.py (15: cue clock, cue player, package CFGs/loader); tests/test_viewer_sound.py (4: loader -> player, empty/failing sets, cue tick on a real Tk root with a fake device); 1800 attach and suggested-gain tests in tests/test_object_sounds.py. Full suite at the end: 1,282 OK.
+- FIXED (117 single-mode Vorbis media decoded silent, 2026-12-12): all 1,050 media the 117 sequence clips reach decode with the 1800 codebooks (Anno117.exe holds the same 598 books, byte-identical, at file offset 0x6BADE70), 1,905 s of audio. Six mono files left ~93 % of every packet unread and came out at peak 0: harbor repair crane 990736396, 483409594, 430658276 (6 kHz), 832856934 (24 kHz), warehouse crane rope stress 549624909, 736928781 (24 kHz). All six have one Vorbis mode; the decoder took the mode field as ilog(0) = 0 bits, but every one of their 1,633 packets starts with a 0 bit there, so the floor flag read that bit and every floor came out unused. The mode field is now at least 1 bit: all six decode with 0 unread bits, peaks 1,672-5,522. No 1800 medium has a single mode (all 7,002 decoded with no unread bits before). Test: tests/test_sounds_117.py test_a_single_mode_medium_is_not_silent. Still open: media/996194579.wem (evt_env_spt_volcano_explosion) is not in the archives.
+
+## Object sounds, both games
+
+- FIXED (object sounds ignored Play action Probability and random pitch, both games, 2026-12-12): a Play action with Probability (AkPropID_128 0x11 / AkPropID_168 0x3C, percent) now fires on that share of plays (wwise_bank.Chance, rolled once per play; a skipped one ends at its start, so a looped cue does not re-roll every block). Pitch (0x02 / 0x01, cents) and its per-play randomizer are summed down the node chain like volume and applied by resampling the clip (sound_output.pitched, cached in 25-cent steps; 5 s of stereo takes 69 ms). Reach on 117 sequence events: 1,289 of 2,052 voices pitched, 4 actions with a probability. Clips longer than 5 s play unshifted, so a long clip cannot stall the audio thread. Tests: tests/test_object_sounds.py ProbabilityAndPitchTest (5). Still not applied: TransitionTime fade-ins, 3D attenuation and panning, LPF/HPF, bus levels.
+- FIXED 2026-12-12 (user: "sounds make laggy app"): object sound decoding and mixing held the GIL. Pure-Python Vorbis decoded lazily on the audio thread (117 warehouse loop: one 50 ms block took 5.7 s and the stream starved), and the mixer summed samples in a Python loop. Media now decode in child processes (app/sound_decode_worker.py, 2 workers; in-process fallback when none starts). A lazily needed voice that is not decoded yet plays silent once and is decoded in the background (sound_common.DECODE_POOL); `warm` still waits. The mixer's per-sample add and clamp run through map(). Measured on the warehouse loop: 20 s of audio renders in 1.19 s (was 10.5 s), slowest block 49 ms (was 5,714 ms).
+- FIXED 2026-12-12 (sound/effect sync, both games): sequence sound cues and particle clip windows ran on raw playback seconds while the animation runs at elapsed x <Speed> (rdm_skin.sequence_pose; anno-editor playback.rs `time += dt * speed`). sequence_sounds.Cue.clock and particle_playback.effect_time now scale by the sequence Speed. Affected: 117 824 of 2,977 sounds (Speed 0.7 x182 seqs, 0.3 x123); 1800 197 sounds + 77 particle clips (Speed 3.0 x29). Tests: SequenceSpeedTest, test_clip_windows_run_at_the_sequence_speed.
+
+## Sounds of feedback actors (both games, 2026-12-21)
+
+- FIXED (user: "sounds like someone shooting or poping a baloons ... everysingle asset"): the viewer started `wwe_sfx_fbd_ani_hammer_os` (Audio 239298) on nearly every 1800 building. `sequence_sounds` gave every CFG but the top one its default sequence (`particle_playback.effect_sequence`: Work first). For a feedback actor that is wrong: its .fc steps name the sequences it plays. In 118 of the 124 unit CFGs holding the hammer sound the default is 3000, a hammering loop of 1.5-1.8 s.
+- NOW: `actor_sounds.package_actors` / `actor_cues` place each sound inside the step that plays its sequence, on the same clock as the step's clip window (sequence Speed applied, one sound per pass). A looped sound stops at the end of its step (`Cue.end`). A person's body, hat and tool are one actor. Actors without a skeleton (`GlbModel.rigid_actors`) are included. Cues of several scene assets get separate numbers (they all counted from 0, so one asset's loop could block another's).
+- MEASURED (hits per minute, old -> new): food_service_02 117 hammer -> 0; coastal_01 78 -> 0; mining_01 189 hammer -> 56 (hammer and shovel); agriculture_02 78 hammer -> 7 shovel; workshop_01 196 hammer -> 134 (broom, hammer, wrench). 15 buildings of 1800 and 8 of 117 compared; 117 forest_resin and residence_tier01_estate01_skin_02 changed, the other six had no sound cues before or after.
+- PROVEN (2026-12-25, both games): an actor that is hidden, or at home for the night, is silent; the addresses are in `docs/shared/engine/feedback-actors-timing.md` §17. Its loops start again when it comes back.
+- TESTS: `tests/test_actor_sounds.py` (7).
+- DONE (2026-12-23, `AssetBrowser._actor_effects` plans an actor's effects under each sequence its script plays; the missing distance falloff is part of the open entry on object sounds), was OPEN, from "Sounds of feedback actors (both games, 2026-12-21)": particle entries of actor CFGs still take the default sequence (`particle_playback.plan_runs`); to check with the feedback port. No distance falloff, as before.
+
+## Sounds in step with the animation (both games, 2026-12-21)
+
+- FIXED (user: "all souns are dysinchronized from animations"): a triggered sound was heard up to 2.5 s late. `viewer_sound` started a cue when the picture reached it, but `sound_output` keeps `QUEUED_BLOCKS` = 50 blocks (2.5 s) rendered ahead and the cue joined the end of that queue.
+- NOW: the audio thread asks before each block which stretch of the animation is on screen while that block is heard (`sequence_sounds.CuePlayer.place`; device position from `waveOutGetPosition`) and starts each cue at its own sample (`Mixer.start_live(at=)`). A scrub, speed change or stall throws the queue away (`WinmmOutput.flush`). Cues and ambience have separate streams, so a scrub does not cut the ambience. `CueSchedule` replaces `CueClock`; the viewer's `playback_clock` publishes the clock.
+- FIXED: a feedback step wrapped its clip at the clip's length while its sound repeats at the sequence's length, and played only the sequence's first clip. The step window now plays the whole sequence (`timing` inside the window, `rdm_skin.sequence_pose`). Unit/feedback CFG sequences with sounds, model clips whose pass differs from the sequence length: 1800 103 of 1,826, 117 747 of 2,315.
+- FIXED: a sound stopped at the end of its step although the animation runs on through waits (`actor_sounds._sequence_runs`); a sequence with Looped 0 sounded once per length instead of once.
+- PROVEN (1800): sequence node clock `0x141dbb960`: time += (now - last) * Speed, wrapped at the sequence length +0x1c when Looped, else held at length - 0.001; `0x141dbc1d0` dispatches clip and sound elements from that same clock. Sound times are only in the CFG (0 of 1,510 1800 and 0 of 2,816 117 unit sound GUIDs occur in the .ifo).
+- NOT FOUND (1800): the function that posts the Wwise event of a type 3 element (`0x141dbc3a0` only marks it started); an object's sounds as a whole are switched on by `0x141c59700`. PROVEN (117, analysed): sequence step `0x142475ac0`, dispatcher `0x14a8c2fb0`; a one-shot `0x14a8cb980` needs a sound source of its node (`0x14a8cf410`) and is dropped when more than 100 ms late; loops start in `0x14a8cc5f0`, stop in `0x14a8cdcc0`.
+- MEASURED: real sound device, muted, 14 s with a jump: heard minus seen 0-18 ms with the queue 2.5 s deep. workshop_01, mining_01, heavy_01, agriculture_02 (1800) and forest_resin (117): 243 of 243 checked part cues on the sound's own clip frame, the rest (47) are tools held by an animated body. Not listened to. Bluetooth or driver delay behind the device position is not visible to the app.
+- TESTS: `test_sequence_sounds` (heard-with-the-picture simulation), `test_viewer_sound`, `test_actor_sounds`, `test_feedback_actors`; suite 1,798 OK.
+
+## Random picks of the sound engines (both games, 2026-12-23)
+
+User: "Fix the sounds". The viewer started every event from a fixed seed of its own (`sound_common.event_rng`) and drew with Python's generator. Both are gone; each game's rule was decoded in its own exe. Shared rules: `app/sound_random.py`; numbers and addresses per game: `app/sound_random_1800.py`, `app/sound_random_117.py`, read from the installed exe with the instruction checked. Unreadable: the event is reported NOT FOUND and not played. 117 addresses are of the analysed exe.
+
+| Rule (PROVEN) | Anno 1800 | Anno 117 |
+|---|---|---|
+| Generator: state = state * factor + 1, number = state >> 33, seeded from the clock | state `0x1462b82a0`, `0x1597f4fb0` | state `0x1472da5e0`, `0x144fbb690` |
+| Random pick, shuffle, avoid list, weights (only when one differs from 50000) | `0x144a4cb90`, `0x144a4da40` | `0x145005f70`, `0x155d1ff90` |
+| One child per start; memory for the game or for each object | `0x144a4c240` | `0x145004b70`, `0x145006d00` |
+| Continuous: passes, loop count with its range | `0x144a4cec0`, `0x144a4c4b0` | `0x1450046a0`, `0x1450038d0`, `0x1450058e0` |
+| Transition time and trigger rate minimum | `0x144a4d820`, `0x144a4db60` | `0x14500bcd0`, `0x145003f40` |
+| Volume, make-up gain and pitch: one draw for each node of the parent chain | `0x144a13dc0` | `0x1450762b0` |
+| Start delay with its range, on every node (containers and layers too) | `0x144a148f0` | `0x145076d90` |
+| Delay range of a Play action, whole ms | `0x144a5f780` | `0x155efe500` |
+
+- The games differ in two places, both kept apart: a continuous container ends at a child it cannot find in 1800 and goes on in 117; a kept sequence that turns back goes on at its second child in 1800 (`0x144a4c610`) and at its first in 117 (end of `0x1450046a0`).
+- FIXED beside it (117): property 5, the make-up gain, and 13, the output bus volume, were not read (`0x145031c40` adds them, `0x145028cc0` and `0x145066d60` use them). 59,671 of 85,110 sounds had the wrong level, 55,408 of them 9 dB too quiet.
+- FIXED beside it (both): a sound whose media was not decoded in time was left out, which could silence a workshop for 100 s. It is now asked for 3 s ahead and starts late if it must; only a sound that goes with the picture is left out when late. The next play of a repeating cue is picked in order, for its own object, and decoded before what is merely fetched ahead.
+- FIXED beside it: loop ranges are signed; ranges of whole-number properties are read as whole numbers; a faded child stays in its container's choices, as the engine counts it.
+- REVIEW: three independent reviewers. The 1800 rules equal a separate simulation of the disassembly on 40,000 random containers except the turn-back case, since fixed; the 117 functions were compared one by one; 5,000 random trees give the same sounds in 50 ms steps as in one pull.
+- MEASURED: every prepared event of both games plays 30 s without an error (2,920 of 1800; all 16,448 sound assets of 117). In real time, at the listening gain: warehouse_01, granary_tier01 and forum_01 (117) peak at 29,403, 23,509 and 15,827 of 32,767, so +6 dB stays; factory_01 (1800) 14,206; workshop_01 (1800) reached the top of the scale in 5 of 290 blocks. Not listened to.
+- TESTS: `tests/test_sound_random.py` (33); suite 2,415 OK; `audit_games_apart`: 0 of 80 objects changed in either game (it does not cover sounds).
+
+## The sounds in Rust (both games, 2026-12-25)
+
+- DONE: `rust/sound` (`anno_sound`) reads the banks, sound files and lists of both games and plays them; `rust/app/src/desk/sounds.rs` is the menu "Sound", `listen.rs` the page of one .wem file, `rust/app/src/heard.rs` what the picture tells the sounds (its second, its pace, who is at home, the share of the building that is there). `rules_1800.rs` and `rules_117.rs` stand for themselves; what they need from an exe is read there at the addresses of the installed builds, with the instruction checked (`code.rs`).
+- COMPARED with Python, no difference unless named: playback trees 280 (1800) and 32,896 (117); samples of 29 and 30 files; lists of 5,284 and 6,749 objects; all 23,696 and 16,448 sound assets; which lists and values go with a sequence, 1,282 and 2,148 sequences; whole sets (what goes on, cues, names, "Play once") 658 and 502, for the object's own .cfg only. DIFFERENCE: one resident of 117 is named with `//` in the assets; Rust knows the file by its real name.
+- NOTE (117): the exe names a sequence event by its place in the list `SequenceEvent` of datasets.xml, the data files by its id there. `people::events` gives them by place, `Assets::events` by id.
+- NOTE: `assets::Entry` has no template name with a space ("Production Field", 114 assets of 117); `index::template` reads it itself.
+- SEEN in the window, one building each (Tabulus, Steelworks): on, volume, pause, "Play once", quiet while the images are shown; the level of the sound card was measured. The page of a sound file: play, another place, its end, again. The line shows what is heard; in Python it runs 2.5 s ahead.
+- NOT CHECKED: the sound beside the picture by ear or by measure, sounds of moving parts and people against Python, a Show that takes the building away, people at home at night, a scene, a sound card that is taken out. The limits under "Open issues" are the same in Rust.
+
+### Values that nobody has set (both games, 2026-12-26)
+
+- PROVEN (1800): `0x144a1e170` gives the value of a game parameter, 0 without an entry (`0x144a1e1b9`); the entry gets its
+  default from the part STMG of the bus bank (`0x144a0dba6` to `0x144a21620`, +0x10). `0x1449c8db7` to `0x1449c8dfd` looks the
+  curve up with it, so a curve counts also when nothing set its parameter.
+- PROVEN (117): loader `0x145004590`, setter `0x144fdf330` to `0x1450562e0` (node+0x70), getter `0x1562f2d60`, used at
+  `0x144fdd91b` to `0x144fdd97c`.
+- FAULT: the viewer left out a curve whose parameter it had no value for. Layers for one, two and many like buildings sounded
+  together, and rain or a crowd that is not there was heard. Now `Bank::defaults` reads STMG (278 values in 1800, 74 in 117).
+- `gp_cluster_count` (1800) is the number of buildings that share a sound (`0x140c50d91` to `0x140c50dce`): 1 here.
+- Scalings of the curves for volume, pitch and time in the shipped banks: only 0 and 2; 3 and 4 are not built.
+- FAULT, found by a test and mended before it was installed: the pattern of `gp_cluster_count` in `rules_1800.rs` lacked one byte (`90` after the call).
+  Then no rule of the sounds of Anno 1800 was read, and what works was silent. The test `the_sounds_that_are_silent` now ends when a rule is NOT FOUND.
+- BUILT on 2026-12-26, see "By region, time of day, switches and states" below: the daylight and the hour of the picture.
+  **E31 answered 2026-12-26 (installed exes, PROVEN):**
+  - **Anno 1800 sender** `0x1409b1b00` (rcx = per-listener cache): at every step it takes from the clock of the day
+    (`[0x1462D6E38] - 8`) three values and hands them on when they changed:
+    +0x40 (float, `0x1409b1b9b`) to the parameter at +0xC20 of the global sound settings, +0x44 (float, `0x1409b1bdb`)
+    to the one at +0xC1C, and the period +0x32 (`0x1409b1c12`) as the state [+0xC0C + 4 · period] of the group +0xC08.
+    **Tag at each offset (resolved):** `0x1420bb9a2` stores `DaytimeProgressRTPC` at settings+0xC1C, `0x1420bb9b8`
+    stores `DaylightPercentageRTPC` at +0xC20; `0x1420bb859` stores `DaytimePeriod_StateGroup` at +0xC08 and
+    `0x1420bb8b0..` fills the four state ids +0xC0C.. from `DaytimePeriodMapping`. Thus +0x40 = daylight percentage
+    (DaylightPercentageRTPC), +0x44 = day progress (DaytimeProgressRTPC), +0x32 = period 0..3. Floats are sent when
+    |value - cached| >= 1e-6 (`0x1409b1bbe`, `0x1409b1bef`), the period when the word differs (`0x1409b1c1c`); cached at
+    cache+0x38, +0x34, +0x30.
+  - **1800 clock of the day** = `DaytimeManager` (ctor `0x14099a2f0`, vtable `0x1450f43f8`, name `0x1450f6f70`,
+    global `0x1462D6E38` = manager+8): mode word +0x30, period word +0x32 (initial 0xffff), hour +0x38 (13.0 default),
+    hours per tick +0x3c (0.1; init `0x14f466170` sets `24/(DayCycleDuration/100)`), daylight +0x40, progress +0x44.
+    Tick `0x14099ae10` (slot 11) advances H by +0x3c in mode 1 and calls `0x14099bb80` -> `0x14f466d40(manager,
+    &period +0x32, &progress +0x44, &daylight +0x40, H)` (virtualized; the whole formula is proven in
+    `docs/anno1800/engine/rendering/ANNO1800-WATER-ENGINE-MAP.md` §10.1.4): period/progress/daylight from H and the
+    `DayNightFeature` NightTimespans s0..s3; defaults period 1, progress 0.5, daylight 1.0; Sunrise `H<s1`:
+    progress=(H-s0)/(s1-s0), daylight=progress; Day `H<s2`: progress=(H-s1)/(s2-s1), daylight=1; Sunset `H<s3`:
+    progress=(H-s2)/(s3-s2), daylight=1-progress; Night: progress=(H-s3)/(s0+24-s3), daylight=0. Shipped asset 142671:
+    BeginSunset 19.8, EndSunset 22.8, and from the defaults of `properties.xml` (DefaultValues/DayNightFeature)
+    BeginSunrise 2.4, EndSunrise 7.2 -> Night until 2.4, Sunrise to 7.2, Day to 19.8, Sunset to 22.8. Which banks use the parameters: the bus bank 1355168291 names all of them (not counted again here).
+  - **Anno 117, its own values.** Sound settings asset (`0x970BFC`): offsets +0x974 = `DaytimePeriod_StateGroup`
+    (`0x14281191f`), +0x978..+0x984 = four `DaytimePeriodMapping` state ids (`0x142811988..0x142811a25`), +0x988 =
+    `DaytimeProgressRTPC` (`0x142811b02..0x142811b14`), +0x98C = `DaylightPercentageRTPC` (`0x142811b2e..0x142811b40`).
+    `CDaytimeManager` (global `[0x14746ECB8]-8`): +0x40 word current daytime setting, +0x42 word period, +0x44 hour,
+    +0x48 rate, +0x4C daylight percentage, +0x50 progress, +0x54..+0x68 six game→render map floats (`0x14348bd6a`:
+    `lea r9,[rdi+4C], lea r8,[rdi+50], lea rdx,[rdi+42]` passed to `0x14348c290`; debug `0x14348aea0` prints
+    `[+0x44]` as "Current Daytime", `[+0x4C]·100` as "DaylightPercentage", word `+0x42` as "DaytimePeriod" and
+    `[+0x40]` as "Current Daytime Setting"). Formula `0x14348c290` (proven in
+    `docs/anno117/engine/rendering/ANNO117-06-ATMOSPHERE.md` §7): same four arms from H and the runtime record's
+    NightTimespans +0x50..+0x5c; defaults period 1, progress 0.5, daylight 1.0; shipped asset 142671 has
+    BeginSunset 19.8, EndSunset 22.8; BeginSunrise 2.4 and EndSunrise 7.2 come from the defaults of `properties.xml`
+    (DefaultValues/DayNightFeature/NightTimespans), as for every value that an asset does not say. So: Night until 2.4,
+    Sunrise to 7.2, Day to 19.8, Sunset to 22.8 (corrected 2026-12-26; an earlier version said "no Sunrise").
+    **117 sender** inside `0x1434b8d40` (vtable table `0x145737fc8`, rcx = per-listener cache r14; r15 = sound settings
+    via asset `0x970BFC` -> `[0x14746F648]` + `0x142a13c10`; r13 = DaytimeManager from `[0x14746ECB8]-8`):
+    `0x1434b9081..0x1434b90c1` daylight `[mgr+0x4C]` -> RTPC `[settings+0x98C]` via `0x142ff7280` -> `0x14e1f1380`
+    (asset handle -> Wwise id `[rax+0x10]` -> `ChangeRTPCGlobal 0x1445a5090`); `0x1434b90c9..0x1434b90f3` progress
+    `[mgr+0x50]` -> `[settings+0x988]`; `0x1434b90f9..0x1434b911d` period word `[mgr+0x42]` -> state
+    `[settings+0x978+4*period]` of group `[settings+0x974]` via `0x142ff8200`. Thresholds: |delta| >= 1e-6 for floats,
+    word difference for period; cached at listener+0x48, +0x44, +0x40. Which Wwise objects of 117 bind the parameters
+    was not counted.
+  the camera's height and distance keep 0, as if heard from near by; the curves of the mixing buses are not read.
+### Transition curve: seconds added, not a factor (job 4c, 2026-12-26)
+
+- **1800 (PROVEN, `0x144a4d820`, transition time of a container):** reads `transition` fields of the container (`rcx+0x110` base ms, `0x114/0x118` random range: `xmm6 = [0x114]; xmm0 = [0x118]-xmm6; if !=0 random(0..1)*xmm0 + xmm6; xmm6 += [0x110]`). Then, when the property `0x0F` exists (`0x144a4d8d4`), it takes the property value `0x1449fc420(rcx+0x18, 0x0F)` into `xmm7` and, if the node's flag bit `0x00008000` is set (`bt rax,0Fh` at `0x144a4d918`), adds the curve result `0x1449c8e40([0x1462B82E0], node, 0x0F, ...)` (`addss xmm7, xmm0` at `0x144a4d936`); then **multiplies by 1000** (`mulss xmm7, [0x14550df10]` = 1000.0 at `0x144a4d93a`) and **adds it to the container's transition time in ms** (`addss xmm6, xmm7` at `0x144a4d942`). So the curve (property `0x0F`, the bars' `Drives::Transition`) supplies **seconds that are converted to ms and added to the container's own transition/rate time**; it neither replaces the base nor scales it. This matches `rust/sound/src/tree.rs:235` (`more = 1000 * sum(Transition curves); transition += more`). The 1800 bank reader maps curve property `15` (=0x0F) to `Drives::Transition` (`bank_135.rs`).
+- **117 (PROVEN 2026-12-26, installed exe, `0x14500bcd0`):** the same: base `[rsi+110h]`, range `[rsi+114h]`, then property `0x37` (`0x14500bd5d`, `0x14500bdda`) and its curve (`0x14500be33`), together times 1000 (`0x14500be3c`), added (`0x14500be44`). Our code does it so. `0x1450070e0` of older notes is another function in this build.
+
+### State volume: added in decibels to the node that carries the state change (job 4a, 2026-12-26)
+
+- **1800 (PROVEN).** Each node of a bank has a state manager sub-object at `node+0x18` (vtable `0x144f7f178`); the base node reader `0x144a02110` calls its slot `+0x68` = `0x144a12e20`, which calls the StateChunk reader `0x144a11fb0` (the two lists of `bank_135.rs::skip_states`: first `var` count with `var`+2 bytes entries, second `var` count with a group id, one byte, a `var` state count and pairs of `u32`; `0x144a11fb0` stores them through `0x144a11540`). The live value of a state group is applied by `0x144a11c10`: for each state group it looks up the bundle object of the group's current state, reads the bundle's property list (`u16` count at `[bundle]`, `u16` property ids after it, `f32` values after them) and copies each **float value** into the group's active-property table at `[group+0x20]` (`0x144a11cf0..0x144a11e55`).
+  The node's effective parameters are accumulated by `0x1449ff490` (called from `0x144a13dc0` at `0x144a14119`): it writes into one output array with a presence bitmask at `+0x80`, adds this node's own Prop values from the Props blob at `[node+0xA8]` (`addss xmm0,[slot]`), adds RTPC curve results, and, if `[node+0x20]` is set, walks the active-property tables of all state groups (`0x1449ff640..0x1449ff70c`). For every state property it maps the property id to the same output slot via the table at `0x144f79ed0` / `0x144f79ac0` and does **`addss` of the state float onto the slot** (`0x1449ff6d1..0x1449ff6e3`). So a state's volume is a **dB offset added to the same Volume slot as the node's own Volume, MakeUpGain/OutputBusVolume and RTPC curves** — not a multiplier and not a replacement. The code walks only the node's own state-group list; it does not write into a parent or bus. The final voice level sums the nodes of the parent chain (`tree.rs::above/voice`) and then the bus chain (`tree.rs::buses`): a state on a parent or bus therefore reaches the sound only when that parent/bus has its own state change (then its own volume adds in dB), not by propagation from the child.
+- **117, FOUND (PROVEN, installed exe, 2026-12-26; way in: `0x1450360f0`, pseudo code sent by the user):** how a node takes the values of its states.
+  - `0x145007e30` (property list of the node at `+0x28`, property number): from 0 it goes through all state groups of the node (its slot `+0x90`, first at `+8`, next at
+    `+0x18`), looks the property up in the values of each (`+0x38`, `0x145008fc0`, 16 bytes each, number first, value at `+4`) and ADDS it (`addss` `0x145007e91`).
+  - `0x1450c3250` is the same, but from 1 and MULTIPLIES (`mulss` `0x1450c32b1`). Its only caller `0x1450c37e0` asks it for property 0x23.
+  - The caller then adds the curve of the same property (`0x144feba10`): seen for 0x37 (`0x14500bcd0`), 0x2D (`0x1450360f0`), 0x21 and 0x22 (`0x14507a9a0`).
+  - `0x15632ebc0` puts a new value in when a state changes and hands old and new to the node (its slot `+0x50`, `0x15632ec9e`). The upper 16 bits of the property
+    say how: 3 begins at 1 (a factor), all others at 0 (a sum) (`0x15632ebf2` to `0x15632ec02`).
+  - `0x1450360f0` itself is about the place of a sound: 0x2D above 0 sets bit 0x40 of its flags (`0x145036248`), 0x2C (else 100), 0x4B (else 0) and 0x38 (else 1,
+    times its curve, `0x1450363e2`). It goes up to the parent until a node has one of these of its own (`0x145036127`).
+  - `0x14507a9a0` is about MIDI notes and of no use to us: channels (0x47), key (0x21, 0 to 127, range 0x43 and 0x44) and its strength (0x22, 1 to 127, range
+    0x45 and 0x46); outside of them it gives 0x52, else 1. It adds states and curves in the way above.
+  - **The loudness, PROVEN as a sum as far as the running sound** (it is not asked for by `0x145007e30`, it is sent when it changes):
+    - A state change: `0x15632ebc0` gives old and new to the node (table `0x1453ad928`, slot `+0x50` = `0x14505e310`). That one sends to every listener that has
+      the bit of this property: new, old and NEW MINUS OLD (`subss` `0x14505e3fb`, stored `0x14505e42b`, sent `0x14505e431`, slot `+0x18` of the listener).
+    - A change of the value of the node itself makes the same three numbers for the properties 0 to 5 (`0x145039540`: `subss` `0x1450395c6`, slot `+0xB8` =
+      `0x145037630`). So a state counts from 0 beside the own volume, both in the same measure: decibels, added. That is what our code does.
+    - Not opened: the listener itself (what it does with the three numbers).
+  - Defaults of all properties: one table of floats at `0x146baa4e0`, 4 bytes each by number (`0x1450394b9`); 0x1D is at `0x146baa554`, 0x21 at `0x146baa564`.
+  - `0x144feea20` (properties 0x1D, 0x1E) and `0x144fee910` (0x1F), pseudo code sent by the user: here a curve takes the PLACE of the own value, and no state
+    is asked. By their place in the list probably the loudness window of a bus (threshold, ratio, release): INFERRED; our viewer does not have it.
+- **117 StateChunk path in the installed exe (PROVEN, 2026-12-26, confirms the job 14 proof above).** The node vtable method `0x14505e4a0` calls `0x14505aec0`, which reads the StateChunk from the bank: first the changed-property list (var count, each varint property number + 2 bytes), then the state-group count; for each group it creates a group record through `0x14505a040` (size `0x60`, vtable `0x1453b2c30`, node back-pointer `+0x20`, group id `+0x48`, hash `+0x50`, registered in the global map `[0x1472DFDE0]`), and parses each state's property list and game-parameter curves through `0x14505ac20` / `0x14505a770`. On a live state change, `0x14505b550` (node slot +0x28) compares the new state list (4-byte entries `{u16 group, u8 state, u8 flag}`) with the old one, stores it and calls `0x14505a3c0`; `0x14505b6b0` (state-group slot +0x18) sets one group's state. Both write the bundle's `f32` value into the group record's property table at `+0x38` (16-byte entries `{u16 property id, value at +4, transition object at +8}`, count `+0x40`) and notify via `0x14505e310` with new, old and new-minus-old (`subss` at `0x14505e3fb`). The lookup that sums the node's own value with the group values is `0x145007e30` (`addss` at `0x145007e91`, as proven above). The helper `0x1450762b0` / `0x14505edd0` is only a parameter-node copy between parent and voice structs and is not the accumulator.
+
+### Switch/state child fades: milliseconds, linear, on changes and (117) on start (job 4b, 2026-12-26)
+
+- **Per-child data.** 1800 `0x144a6b420` (switch/state container reader) builds the map at `container+0x158` keyed by child node id; its 12-byte value is `+0: fade-out dword`, `+4: fade-in dword`, `+8: flag byte` (the reader parses two flag bytes into bits 0..4 and reads the two dwords at `0x144a6b860..0x144a6b8c7`; `0x144a6b340` copies them as an 8-byte + 4-byte record). 117 `0x145088350` builds the vector at `container+0x110`: each `0x20`-byte entry has `+0: child id`, `+4: fade-out`, `+8: fade-in`, `+0xC: flag bit 0`, `+0xD: flag bit 1` (`0x1450886dd..0x14508871d`); its switch-group list is the vector at `+0x100`. The two times are passed on as raw integers (engine action fade-time fields, in milliseconds; neither engine converts them from floats or scales them).
+- **1800, when used (PROVEN).** On a switch/state change of an active container, `0x144a6b930` calls `0x144a6a640` for each playing instance. `0x144a6a640` compares the current switch value with the new one, finds the old and new group child lists, and updates only the affected children:
+  - old children leaving: `0x144a6a640` → `0x144a6bc70` finds the child's record; if the child is also in the new list and record bit `0x10` (bit 4) is set it is left playing untouched; otherwise, if the record's low 3 flag bits equal `1`, the child stop is sent with **fade-out = record+0** and **curve = 4** (`0x144a6bdca..0x144a6bdde`; the struct gets `[rsp+44h]=fade`, `[rsp+48h]=4`), and with any other low-3 value it calls the child's immediate-stop slot `+0xB0` instead (`0x144a6bd58..0x144a6bdf3`).
+  - new children entering: after checking record bit `0x10` for a kept child, `0x144a6a640` reads **fade-in = record+4** (`0x144a6a953..0x144a6a960`) and builds the play action's fade record as `{fade time = record+4, curve = 4, 0}` at `[rsp+20h..28h]`, linked into the play parameters at `+0x18` (`0x144a6a8ba`, `0x144a6a8f2` → `0x144a4c7a0`).
+  - the first-play path `0x144a6aa10` looks up the same record only for its flag byte (`0x144a6adfc..0x144a6ae8b`) and does not load either time; the two times appear only on the change path.
+- **117, when used (PROVEN).** `0x145087940` handles a switch/state change while the container plays (it returns if `[rsi+8]` already equals the new value): it looks up old/new switch lists via `0x145086ea0` and each child's record via the `+0x110` vector (`0x144ffa1b0`).
+  - old children leaving (`0x145087a50..0x145087b0b`): if the child is in the new list and record byte `+0xD` is non-zero it is kept playing; otherwise `0x145079310` stops it with **fade-out = record+4** (`psrldq xmm1,4`, `0x145087acb..0x145087ad7`) and **curve = 4** (`[rbp-3Dh]=4`).
+  - new children entering (`0x145087b40..0x145087bf3`): if the child is already in the old list and record byte `+0xD` is non-zero it is skipped; otherwise `0x145087da0` starts it, reading **fade-in = record+8** into the action's fade-time field and setting **curve = 4** (`0x145087e98..0x145087eb9`; `0x145075b60` copies these to action parameters `+0x20` time / `+0x24` curve).
+  - first play `0x145088740` also starts each selected child through `0x145087da0` (`0x1450888e1..0x14508890c`), so here the fade-in time is also used when the container starts; when the switch value did not change (`[rbp+67h]==0`), a child whose record byte `+0xC` is non-zero is skipped (`0x1450888e8..0x1450888fa`).
+- **Curve (PROVEN):** both games store the constant **4** in the fade-curve field for fade-in and fade-out (`0x144a6a86a`, `0x144a6a943`, `0x145087aef`, `0x145087eb9`). In the engine's curve-shape table (`0x1449c5540` / jump table `0x144a04ac0`, mirrored by `curves.rs::bent`), shape 4 is the **linear** interpolation (`t`); both fades are therefore linear. No other curve is used for these fades in either game.
+
+### Low-pass and high-pass filter values 0..100: a formula, not a table (job 4d, 2026-12-26, PROVEN in both exes)
+
+Both games convert the filter strength 0..100 to a cutoff frequency with the same piecewise formula (1800 scalar `0x144a9c8c0`; 117 vectorized `0x145063fc0` for LPF and `0x145063680` for HPF, and inlined twice in `0x1450657c0`). Let `G(v)` be the 1800 core `0x144a9c8c0` (and the 117 0x145063680/0x145063fc0 core):
+
+- If `v < 30`: `G(v) = 7000 + (30 - v) * 433.333344` (`0x144a9c8d0..0x144a9c8dc`; constants `30`, `433.333344`, `7000`).
+- If `v >= 30`: let `y = 100 - v`, `i = trunc_signed(y * 1042939.9375 + 1065353216.0)` (`0x144a9c8f2..0x144a9c902`), `m = float_bits((i & 0x7FFFFF) + 0x3F800000)` (normalised mantissa), `e = float_bits(i & 0xFF800000)` (power of two), and
+  `G(v) = ((m * 0.325189769 + 0.0208057724) * m + 0.653043449) * e * 16.7974434` (`0x144a9c922..0x144a9c94d`).
+  This is an exponential-like approximation (`~16.78 Hz` at 100, rising to `~7000 Hz` at 30); it is not a lookup table.
+- Finally the result is clamped to the engine's rate limit: `min(G, 0.45 * sample_rate)` (`0x144a9c955..0x144a9c96b` using global `0x145e5cdf8`; 117 `minps` with `0.45 * [0x146baa484]` at `0x1450637f6..0x145063824` / `0x145064136..0x14506415d`).
+- **LPF** takes `G(value)` directly: 1800 wrapper `0x144a9c8b0` jumps to `0x144a9c8c0`; 117 `0x145063fc0` (and the first half of `0x1450657c0`). Value 0 gives ~20 kHz (no filtering), 30 = 7 kHz, 100 = ~16.78 Hz.
+- **HPF** takes `G(100 - value)`: 1800 wrapper `0x144a9c890` subtracts the value from 100 at `0x144a9c898` before jumping to `0x144a9c8c0`; 117 `0x145063680` computes `100 - pos` before the same core. Value 0 gives ~16.78 Hz (no filtering), 70 = 7 kHz, 100 = ~20 kHz.
+- Both games use the same constants and branches; 117 only vectorises the polynomial over four channels, and its two cores are the same two sides of the 1800 wrappers (`0x145063fc0` = LPF, `0x145063680` = HPF).
+
+### Filters of a sound: the rule that is built (both games, checked in both exes 2026-12-27)
+
+**This replaces the parts "value (a)" of job 33 below. Wrong there:** that one filter takes the larger of the sound's own value and that of its bus or
+distance (they are two filters, one after the other), and that Anno 117 adds the values up (it takes the highest).
+
+For each sound, pairs of filters stand in a row; each pair is a low pass, then a high pass; one that takes 0.1 or less is left out.
+
+- **Pair A, the sound itself:** property 3 (low) and 4 (high) in Anno 1800, 2 and 3 in Anno 117, of the node, of all above it and of **all buses up to the
+  top**, with their curves and states and what each start draws.
+  - Anno 1800: the **sum**, cut to 0..100. Per node 0x1449ff490 (caller 0x1449f7410), buses 0x144a28bb0; drawn ranges 0x144a1416e to 0x144a142e0; targets
+    0x144a52cc0; run 0x144a435a0 -> 0x144a7f7f0 -> 0x144a8de30 (low 0x144a89320, high 0x144a87e90).
+  - Anno 117: the **highest single value** (it begins at 0: 0x145060be5 to 0x145060c15, `maxss` 0x145060c5e) plus the sum of what was drawn (0x145060c81 to
+    0x145060cdc), cut to 0..100 (0x14502ccdf). Per node 0x14507aea0. Highest or sum is a setting of the project: the first number of the part STMG in the init
+    bank (1 = highest), compared at 0x14503691c, 0x145036aa9, 0x14503544b, 0x145060bdc. Run 0x144fec130 -> 0x1450675d0 -> 0x1450657c0.
+- **Pair B, the way to its bus:** the larger of the output-bus filter of the nearest node with a bus of its own (1800: 0x144a140a9 to 0x144a140d2; 117:
+  0x14507b1cd to 0x14507b2a8) and the value by distance, cut to 0..100. 1800: 0x144a7c050 (`maxss` 0x144a7c13b, 0x144a7c1b9); 117: 0x14506e48a, 0x14506e492, run
+  0x14506dca0. By distance: use 3 is the low pass, use 4 the high pass, in 1800 at 0x144a2d6aa and 0x144a2d6cb, in 117 at 0x144fd5c37 and 0x144fd5c62.
+- **Pair C:** one more for each bus above whose own way out has a filter (only by curves: bus 2764240573 in 1800; 1821810158, 2753384918, 3991942870, 984691642
+  in 117).
+- **A new value** is reached in 8 steps of 128 samples. When it goes to nothing, 1800 goes there and then lets what is left of the difference fade over one
+  block (0x144a8a5f0); 117 keeps the old filter once more and fades to the plain sound (0x145064da0).
+- **NOT FOUND:** Anno 117 has a third stage behind each pair that lifts the high tones as a whole (0x1450642f0; use 5 of a curve by distance). Its nine numbers
+  (0x1472E01F8 to 0x1472E0218) are written only by protected code. It concerns 36 entries, 2 curves and 124 curves by distance of 865,503; the program tells it.
+- Volume of an output bus counts only for that nearest node as well. We added those of all: in 1800 1 dB too little for 62 % of the entries.
+
+Built in `rust/sound/src/filter.rs`; not in the project yet.
+A sound that gets almost silent by them (Anno 1800, 2026-12-27): `ornamental/uplay_props/fountain_01.cfg`, -34.6 dB at 5 units. No mistake of ours was found. Its low pass is 35, its high pass 80, before the
+camera's curves, and the banks say both: three containers in one another have low 10, 5, 20 and high 0, 30, 40 (492867058, 985539673, 1071010955), a bus adds 10. The exe adds them (`0x1449ff550`) and makes
+of 80 a high pass at 11.3 kHz (100 less the value, `0x144a9c890`, then `0x144a9c8c0`). In all 50 banks of this version 168 of 39,056 sounds have two filters that add up to 100 or more without buses. Not checked: by ear in the game.
+The two others, node by node, also as the banks say: `dam_construction_state_03` (event 1399974128): container 794039775 low 30, high 20, bus 1213198520 high 10 and by the camera's height up to 36 and 22 more:
+from high up 66 and 52, a low pass at 314 Hz with a high pass at 1,485 Hz, at best -27 dB; from close by 35 and 32, nearly nothing. `cultural_02_module_04_green_giraffe` (event 1153627447): containers
+667729990 high 39 and 670533502 low 20, high 20, bus 949388280 low 10: a high pass at about 2.8 kHz, and most of that sound lies below it (-28 dB in all, only -8 dB above 4 kHz).
+
+### Filters in the playback row: value, block, and place (job 33, 2026-12-26, PROVEN by instructions and numbers; a few links marked INFERRED)
+
+**1800 — value (a).** The node's parameters are resolved into one accumulator struct by `0x144a13dc0` (the vtable slot `+0x150` called for each node of the chain writes into the same `rsi`; 32 float slots at `+0..+0x7C`, a presence bitmask for property ids at `+0x80..+0x8C`). Per node `0x1449ff490` **adds** (`addss`), it does not take a maximum:
+- own `Props` blob at `node+0xA8`: `u8` count, then byte property ids, then `f32` values; `slot[prop] += value` (`addss` `0x1449ff550`; `0x1449ff537` tests the presence bit of the property id, `0x1449ff53d` maps the property id through table `0x144f79ac0` to its slot (default `0x1B` = not stored));
+- RTPC/game-parameter curves: for every bit of the curve mask at `node+0x38`, the bit index `b` gives property id `B[b]` from table `0x144f79ed0`; `0x1449c8e40` evaluates the curve and `addss` adds it into the same slot (`0x1449ff5cd..5ee`);
+- states: if `node+0x20` is set, `0x1449ff612` walks the state bundle's property tables (`u16` count, `u16` property ids, 16-byte value entries); `0x1449ff6d1..6e3` does `slot[prop] += state value` (`addss`).
+The slot tables decoded from the exe: `0x144f79ac0[3] = 2` (LPF), `[4] = 3` (HPF), `[0] = 0` (volume), `[2] = 1` (pitch). Thus property **3 = LPF** and **4 = HPF** (the wwiser names are right), and own value, parent chain, RTPC curves and states are all **sums** in one slot, not alternatives. (INFERRED link: that slots 2 and 3 become the block fields read as `[r14+0x80]`/`[r14+0x84]` in the next step is from the struct layout; the add itself is proven.)
+Per voice `0x144a52cc0` reads `[r14+0x80]`/`[r14+0x84]` (`r14 = [[voice+0x130]+0x18]`), cuts each to **0..100** (`maxss 0` then `minss 100`: `0x144a52dbd..dc3` and `0x144a52e37..e41`), and when it changed stores the new target (`+0xD4`, `+0xE4`) and ramps the current value (`+0xD0`, `+0xE0`) by `delta / 8 * step` (`0x144a52df6..e26`, `+0xE8` step word). `0x144a81c20` fills the other pair `[voice+0xD8]`/`[voice+0xDC]` per bus: either raw listener fields `[r13+0x94]`/`[r13+0x90]` (`0x144a81ea5..eb9`) or sums (`addss`) of the matching 0x20-byte entries of `[bus+0x38]` (`+0x14` and `+0x18`, `0x144a81f0a..15`), zero when none. Finally `0x144a7c050` takes the **larger** of the two, then cuts to 0..100 again: LPF `target = clamp(max([voice+0xE0], [voice+0xD8]), 0, 100)` (`maxss 0x144a7c13b`, clamp `0x144a7c14b..155`), HPF `clamp(max([voice+0xE4], [voice+0xDC]), 0, 100)` (`maxss 0x144a7c1b9`, clamp `0x144a7c1c1..1c9`). So a filter of the bus/listener side is one operand of that **max**, not added on top; own+above+RTPC+states are added before the max.
+*(Number check, float32: value 30 gives `G(30) = 7015.9575 Hz` — the `>=30` branch, not 7000; 1800 LPF at 48,000: `b = (0.125777, 0.251553, 0.125777)`, `a = (-0.777398, 0.280505)`; exact double Butterworth differs by <= 7.8e-8. Value 10 gives `G = 15666.667 Hz`, `b = (0.449158, 0.898315, 0.449158)`, `a = (0.567534, 0.229097)`; value 50 gives `G = 1246.5175 Hz`, `b = (0.005957, 0.011914, 0.005957)`, `a = (-1.770109, 0.793937)`. The earlier job text's `0.125318` was a rounded-side example.)*
+
+**1800 — filter and callers (b).** One 2nd-order biquad per active filter, formulas already proven in 4d above (`0x144a8d700` low, `0x144a8d280` high, `tanf 0x144b9b450`, sqrt2 `0x144f16a60`). Callers: `0x144a7c050` (called once per voice by the bus mix loop `0x144a42fc0`, `0x144a43270`) is the per-voice mix into its bus buffer: normal filtered path `0x144a51080` -> `0x144a8de80` -> `0x144a8bd10` (LPF) + `0x144a87e90` (HPF); optional callback path `0x144a8de30` -> `0x144a89320` (LPF) + `0x144a87e90`; with LPF absent the HPF-only variant `0x144a8a750` is used (`0x144a8dedd..eeb`). `0x144a8e0a0` only checks whether either filter exists and is not bypassed (`0x144a8d700`/`0x144a8d280` return 1 when the stored bypass byte `[rcx+0xD]` is 1). All four filter routines are the same voice filter in two buffer/state layouts, not separate bus effects.
+
+**1800 — block and bypass (c).** Bypassed when the strength is **<= 0.1** (float `0x14550d580 = 0.1`; `comiss`/`setbe` at `0x144a8d72d..747`, stored in `[rcx+0xD]`; high at `0x144a8d280` analogous). Block constants in the exe: sample rate `[0x145e5cdf8] = 48000` (`80 bb 00 00`), `[0x145e5ce00] = 128` frames per step, `[0x145e5ce04] = 1024` frames per block, `[0x145e5ce08] = 8` steps per block. A new target ramps linearly over the 8 steps (both the current value `0x144a52df6..e26` and the coefficient rebuild in `0x144a8d700`, which recomputes `G` and the coefficients at every step, four samples at a time; `0x144a89320`/`0x144a8bd10` do the same at `0x144a89400..5b`). A set `[rcx+0xC]` flag makes it jump at once to the target (`0x144a8d728..738`).
+
+**1800 — place in row (d).** Filter **before** volume/pan (sides). `0x144a7c050` computes the two side/volume factors from `[voice+0x10..0x1C]` (`[rbx+0x10]*[rbx+0x18]`, `[rbx+0x14]*[rbx+0x1C]`, `0x144a7c309..341`) and puts them in the stack arguments of `0x144a51080` / `0x144a50fd0`. `0x144a51080` first runs the filters into a temp buffer (`0x144a8de80` at `0x144a5114c`) and only afterwards calls the mix function `[0x145e5d358]` = `0x144a86dc0` (`0x144a5117c`), which multiplies the filtered samples by those two factors (`mulss` `0x144a86ebe`, `0x144a86ec7`) and adds them. The unfiltered path `0x144a50fd0` calls `0x144a8db90` (copies the last two input samples into the filter history) and then the same mix function.
+
+**117 — filter and callers (b).** The same 2nd-order Butterworth maths, with one difference: 117 does **not** call `tanf`; it evaluates a degree-9 Maclaurin polynomial for `tan` at `x = (pi/rate) * frequency` (pi `0x146324188 = 3.14159274`, rate `0x146baa484 = 48000`): `P(x) = x + 0.333333343 x^3 + 0.13333334 x^5 + 0.0539682545 x^7 + 0.0218694881 x^9` (`0x145065b96..bef`, constants at `0x1453b3270/3260/3250/3230`). Low: `t = P(x)`, `q = 1/t`, `D = 1 + 1.41421354 q + q^2`, `b0=b2=1/D`, `b1=2/D`, `a1=2(1-q^2)/D`, `a2=(1-1.41421354 q+q^2)/D` (`0x145065bf6..c9d`); high: `t = P(pi/rate * G(100-v))`, `D = 1 + 1.41421354 t + t^2`, `b0=b2=1/D`, `b1=-2/D`, `a1=-2(1-t^2)/D`, `a2=(1-1.41421354 t+t^2)/D` (`0x145065f30..100a`). Numbers at 48,000 (LPF; HPF gives the same a with b = `(c, -2c, c)` where `c=1/D`):
+| value | G (Hz) | 117 b | 117 a | max difference to exact tan Butterworth |
+|---|---|---|---|---|
+| 10 | 15666.667 | (0.445160, 0.890320, 0.445160) | (0.554235, 0.226406) | **1.33e-2** (poly tan 1.6276017 vs true 1.6479491; 117 t too low at wide open) |
+| 30 | 7015.9575 | (0.125776, 0.251552, 0.125776) | (-0.777402, 0.280506) | 3.6e-6 (1800: 7.8e-8) |
+| 50 | 1246.5175 | (0.005957, 0.011914, 0.005957) | (-1.770109, 0.793937) | 5.3e-8 |
+At value 30 HPF: 117 `b = (0.514477, -1.028954, 0.514477)`, `a = (-0.777402, 0.280506)`; exact b `(0.514476, -1.028952, 0.514476)`. So up to about value 30 it is Butterworth to a few millionths; for very wide-open low-pass (value 10) the polynomial deviates by about 1.3 %. Roles: `0x1450657c0` is the combined per-record processor (LPF, HPF and a third gain ramp; record layout at `entry+0xC0`: `+4/+8` current/target LPF, `+0x10/+0x14` HPF, `+0x1C/+0x20` gain, flags `+0xC/+0x18/+0x24`, see below), called from the channel mixers `0x1450675d0` (from voice mixer `0x144fec130` and CAkBusFX `0x14506dca0` -> `0x1450675d0`) and `0x1450677e0` (from `0x14506d990`); both mixers are the bus/voice output chain, not two different filter kinds. `0x145063fc0` (LPF only), `0x145063680` (HPF only) and `0x1450639c0` (gain ramp) are single-purpose versions using the same formulas; `0x1450648e0` (called from `0x145065180`) invokes LPF+HPF on a record array and `0x145064ab0` (from `0x145066b80`) invokes LPF+HPF+gain; both mixes run in the same chain after `0x1450657c0`. So `0x145065180`/`0x145066b80` are further bus/output filter passes (not a separate voice filter), and there is no extra filter added to the voice value.
+
+**117 — value (a).** A per-voice/per-listener entry (`entry` from the bus list) gets its own values copied at `0x14506b950`: `[entry+0x198] = [voice_ctx+0xBC]` (LPF, `0x14506bc66`), `[entry+0x19C] = [voice_ctx+0xB8]` (HPF, `0x14506bc77`), `[entry+0x1A0]` from `[voice_ctx+0xC0]` converted dB to linear (`0x14506bc9b..bd29`) where `voice_ctx = [voice+8]`. Property values are again **added**: the node property resolver `0x145007e30` adds own property list and state values (`addss 0x145007e91`), and the curve evaluator `0x144feba10` result is added to the same float (`addss 0x14507baa4` in `0x14507b980`, a generic routine that takes the property number in `edx`). The distance/spatial value is computed per listener by `0x144fd5b40` (called through `0x144fd8220` at `0x14506c303`; it evaluates curves through `0x144fd2a80`) and stored in `[entry+0x1A4]` (LPF), `[entry+0x1A8]` (HPF), `[entry+0x1AC]` (gain). Then `0x14506e380` selects the final values: LPF `clamp(max([entry+0x1A4], [entry+0x198]), 0, 100)` (`maxss 0x14506e48a`, clamp `0x14506e4db..4fc`), HPF `clamp(max([entry+0x1A8], [entry+0x19C]), 0, 100)` (`maxss 0x14506e492`, clamp `0x14506e504..525`), gain `[entry+0x1A0] * [entry+0x1AC]` (`mulss 0x14506e49a`) — **max** between the node's own accumulated value and the 3D/distance value, cut to 0..100 *after* the max, gain multiplied. The results are written as targets `entry+0xC8`, `+0xD4`, `+0xE0` with dirty bit 0 of the flag bytes `+0xCC`, `+0xD8`, `+0xE4` (`or byte ...,1`, `0x14506e4f5`, `0x14506e51e`, `0x14506e536`). A bus's own filtering runs at its own mix pass (`0x145065180`/`0x145066b80`), not added to the voice.
+
+**117 — block and bypass (c).** Bypassed when target **<= 0.1** (`0.1` at `0x1463238f4 = 0.100000001`; `comiss`/`setae` at `0x14506594b..954` for LPF `[r13+8]` and `0x145065959..964` for HPF `[r13+0x14]`, stored in flags at record `+0xC`/`+0x18` bit 2). New target ramps from current `[rec+4]` to target `[rec+8]` linearly over **8 steps** (`[0x146baa490]` word = 8, loaded at `0x145065808`, divide at `0x145065aa5`; 4 steps at a time with `(1,2,3,4)` vector at `0x1463274e0`), recomputing `G` and coefficients for every step (`0x145065ae0..c9d` low, `0x145065e16..100a` high). Block framing: sample rate `[0x146baa484] = 48000`, 8 steps, `[0x146baa492]` word = 128 frames per step (`0x146baa490`: `08 00 80 00`), block = 1024 frames (`[0x146baa48c] = 512` is half of it). Filter errors at 48,000 are listed above: value 30 gives `b = (0.125776, 0.251552, 0.125776)`, `a = (-0.777402, 0.280506)`; value 10 gives about 1.3 % coefficient error from the tan polynomial.
+
+**117 — place in row (d).** Inside `0x1450657c0` the order on the buffer is LPF block (`0x145065a7d..`), then HPF block (`0x145065e16..`), then the gain-ramp record `[r13+0x1C]/[r13+0x20]` (`0x145066152..`). The side/pan gains of the listener entry (`[rdx+0x78]`, `[rdx+0x7C]`) are multiplied into the sample buffer in `0x14506d990` (`mulss 0x14506dbd9`, `0x14506dbe3`; `0x14506d990` loops over entries from `0x14506e380`), and only afterwards `0x1450677e0` runs the chain with `0x1450657c0` (`0x145067c67`/`0x145067c39`). So in 117 the sides come **before** the filter, and the filter comes **before** the gain record; in 1800 the filter comes before the side/volume matrix. (Mathematically linear gain and linear biquad commute except for float rounding/overflow; the engine's order is as stated.)
+
+**What is INFERRED or not opened here.** The bank property numbers 3/4 (1800) and 2/3 (117), and the 4th/5th distance-curve use indices, are the wwiser/bank names; in 1800 the property table maps 3→slot 2 and 4→slot 3 and those slots are the filter slots by layout, but the literal `prop 3` operand into the LPF record was not chased through every vtable hop. In 117 the property resolver is generic in `edx`; property 2/3 mapping is from the bank `PROPS` list and the same generic resolver. In both games the exact curve use index 3/4 was not seen as an immediate in the exe; the curve-by-distance tables (7 and 24 uses) are evaluated in the 3D/listener update (`0x144a81c20`/`0x144fd5b40`) and merged by max with the property sum as above. Struct names of the 3D/listener objects were not assigned.
+
+### Listener azimuth and elevation: which side is right (job 4e, 2026-12-26, PROVEN)
+
+- **1800 `0x144a30500` (callers `0x1449e7760` and `0x144a58220`):** `rel = emitter position (rdx+0x18/0x1C/0x20) - listener position (rcx+0x78/0x7C/0x80)` (floats). It forms `dA = rel·[rcx+0x3C..0x44]` (xmm6, `0x144a30552..0x144a30588`), `dB = rel·[rcx+0x48..0x50]` (xmm4), `dC = rel·[rcx+0x54..0x5C]` (xmm8). Output `[r8]` = azimuth = fast `atan2(dA, dC)` (polynomial `atan(x) ≈ x/(1+0.28*x*x)` for |x|<1, `pi/2 - ...` otherwise; branches at `dC==0`, `0x144a305ab..0x144a306cc`); `[r9]` = elevation = polynomial `asin(dB / |rel|)` using `|rel|` from `rdx+0x24` (clamped ±1, `0x144a306cc..0x144a30758`). Radians.
+- **117 `0x144fda660` (called by `0x14509e5f0` at `0x14509e6e7`, also `0x144fbb770`):** identical formula and row offsets: `dA = rel·[rcx+0x3C..0x44]`, `dB = rel·[rcx+0x48..0x50]`, `dC = rel·[rcx+0x54..0x5C]`, azimuth = fast `atan2(dA, dC)`, elevation = polynomial `asin(dB/|rel|)`. Differences: 117 stores emitter position as doubles at `rdx+0x18/0x20/0x28` and listener position as doubles at `rcx+0x78/0x80/0x88` (subtracted with `subsd`, converted to float), and computes `|rel|` itself (`sqrtss` at `0x144fda6c7`). In `0x14509e5f0` the two angles are multiplied by `57.2957764` (degrees) and sent as parameters 2 (azimuth) and 3 (elevation) through `0x144fdf1b0` when bits 2/4 of byte `[rbx+0x48]` are set (`0x14509e6eb..0x14509e738`); no negation.
+- **Answer: the row at `+0x3C..+0x44` is the RIGHT vector; `+0x48..+0x50` is UP; `+0x54..+0x5C` is FORWARD.** Evidence in the instruction itself: an emitter along the `+0x3C` row gives `dC = 0, dA > 0` and the branch at `0x144a30614` / `0x144fda7d7` returns `+pi/2` (+90° azimuth), while along `+0x54` it returns 0° azimuth; `dB > 0` gives positive elevation. So positive azimuth is to the listener's right, negative to the left (clockwise seen from above); both games agree. (Same matrix rows as the listener transform object whose position is at `+0x78`.)
+
+- PROVEN in each game's exe (2026-12-26): six values for all sounds that go with the camera. While the camera moves, Anno 1800 hands them on at
+  `0x140269792` to `0x1402698e0` (function `0x140269540`, to `0x144020180`) and Anno 117 at `0x142d0e44f` to `0x142d0e5d0` (function `0x142d0e130`,
+  to `0x1445a5090` = `rdse::CSoundEngine::ChangeRTPCGlobal`):
+
+  | number (Wwise) | value |
+  |---|---|
+  | 587070286 (0x22FDFB4E, `camera_height`) and 3568377244 (0xD4B11D9C) | the camera's height, +4 of its place |
+  | 3787491416 (0xE1C08858) | the same less the height of the ground below the camera (0 where there is none) |
+  | 3697869225 (0xDC6901A9, `listener_height`) | the height of the ear |
+  | 2183616677 (0x822758A5) | the same less the height of the ground below the ear, never below 0 |
+  | 1899712512 (0x713B5000) | the angle between where the camera looks and straight down, in degrees |
+
+  So the sounds `evt_bld_rom_tc_..._tag_start` of Anno 117 (376 objects) are heard only from about 12 m above the ground, and many near sounds fade with
+  the height. The viewer leaves all six at the default of the bank, 0: these were silent in it. Built since (`ear.rs`).
+
+### By region, time of day, switches and states (both games, 2026-12-26, in the source, not yet in `tools/bin`)
+
+- What the game tells its sounds (`rust/sound/src/around.rs`, addresses there): the region as a state, the part of the day as a state, its progress and the
+  daylight as values. The app gives the region that also chooses the light (`Shelf::region`) and the time of day of the picture (`heard::is_at`).
+- Containers of switches play what belongs to the state, or to the switch that a value turns. Without an entry Anno 1800 plays the usual one, Anno 117
+  nothing (`tree.rs`, addresses there). What never gets louder than the quietest of the banks (-50 dB in 1800, -60 dB in 117) is not played.
+- What a state adds to a node is read from the banks of both games, in decibels beside the volume of the node. Anno 1800 PROVEN (`0x1449ff6db` adds it to the slot of
+  the property, checked again in the exe); in Anno 117 the loudness is sent as new minus old by `0x14505e310`: PROVEN up to the running sound.
+- A choice of the viewer: when the menu changes the time of day, the sounds are read again and start anew. The games change them while they play.
+- NOT TOLD, noted in the log, the usual one plays: health of the island, algae, heat wave, drought, screen, phase of a volcano, mood of the people.
+  Switches that go by the height of the camera do not follow it.
+- MEASURED with all sounds that objects have from the start, at work, in every region and part of the day (`the_sounds_that_are_silent`):
+
+  | | sounds | silent by day | sunrise, sunset | night | the old code |
+  |---|---|---|---|---|---|
+  | Anno 1800 | 446 | 4 or 5 | 7 or 8 | 47 or 48 | 4 |
+  | Anno 117 | 260 | 13 | 13, 12 | 12 | 11 |
+
+  By region: one sound of 1800 (209210) is silent in the Old World and in Africa only; in 117 none differs. New in 117: 180567 (building site of the
+  pyramid), below the quietest. 36 unit tests. NOT CHECKED: by ear, and in the window.
+
+## Anno 117: audio language and the Wwise bank/media loader (job 129, 2026-12-27, installed exe + shipped files)
+
+**Why spoken sounds are always English in the viewer.** `rust/sound/src/rules_117.rs` has the fixed constant
+`LANGUAGE = "en_us"` (line 36) and uses it in two places: `bank_names()` (lines 194-208) chooses the localized
+`.bnk` files from `<ROOT><LANGUAGE>/…` and `file()` (lines 366-369) makes the speech media path
+`<ROOT>media/<LANGUAGE>/<media>.wem`. Nothing in the viewer reads the chosen language. The engine does read it:
+
+- **LanguageConfig (PROVEN, shipped `data/base/config/export/assets.xml` lines 209449-209604).** Asset 51206
+  `LanguageConfig`, `Languages` has 12 entries in order: English `en_us`, German `de_de`, Spanish `en_us`,
+  French `fr_fr`, Italian `en_us`, Japanese `en_us`, Korean `en_us`, Polish `en_us`, Brazilian `en_us`,
+  Russian `ru_ru`, Simplified_Chinese `zh_cn`, Traditional_Chinese `en_us`. Eight map to `en_us`; only
+  `de_de`, `fr_fr`, `zh_cn` and `ru_ru` differ. Shipped archives in `maindata`: `de_de0.rda`, `en_us0.rda`,
+  `fr_fr0.rda`, `zh_cn0.rda` (there is **no** `ru_ru0.rda`).
+- **CLanguageManager state (PROVEN).** The manager base is `[0x14746eca0] - 8` (e.g. `0x142deb700` zeros the
+  global, its callers pass `q[0x14746eca0] - 8`). `SetTextLanguage` `0x142deb920` validates `0x142dec510`, loads
+  asset 51206 via `[0x14746f648].vt3(51206)` -> `0x14c5d58a0`, reads the entry at `id*0x50 + 0x18`
+  (`0x142deb997`), and writes the current text language word at **`+0x42`** (`0x142deb9be 66 89 73 42`); it fires
+  `TextLanguageChangedEvent` (`0x1456ed620`) and calls listeners `0x1474ca208` (`0x142debbda..0x142debc3a`).
+  `SetAudioLanguage` `0x142debd30` validates through protected `0x14d9dac00` (not inspected), writes the current
+  audio language word at **`+0x44`** (`0x142debd66 66 89 7b 44`), fires `AudioLanguageChangedEvent`
+  (`0x1456ed600`) and calls listeners `0x1474ca228`. The script-facing setters `0x14439cdf0` (text) and
+  `0x14439d070` (audio) call these with the language id. Word `+0x46` is a first choice checked before `+0x42`
+  (text path `0x142e222a8`) and before `+0x44` (sound path, below); its writer is UNKNOWN.
+- **Archive check and fallback (PROVEN).** `0x142dec610(arg1, id)`: id > 11 -> false; loads asset 51206, takes
+  the entry's `AudioLanguage` text at `id*0x50 + 0x28`, formats the wide string `maindata/{}{}.rda`
+  (`0x1456ed590`: string `maindata/`, `{}` argument 0, then the language text), and checks it through
+  `0x1403deaa0(..., 0x8000000)`. Caller `0x142deca60` walks ids 0..11 with the platform/language-list checks
+  and this archive test; a directory language with no archive is skipped (relevant for `ru_ru`).
+- **Sound engine init (PROVEN).** `0x142ffa600` allocates 0x280 bytes, constructs `0x1521fc9a0`, loads asset
+  51206 (`0x142ffa64f..0x142ffa6c3`) and selects the language id: `rbx = [0x14746eca0]` then `sub rbx,8` is
+  the manager base; `0x142ffa673 0f b7 4b 46 66 83 f9 0b 76 04 0f b7 4b 44` uses `w[base+0x46]` if <= 11,
+  else `w[base+0x44]`. It copies that language's `AudioLanguage` string from `entry + 0x28` with
+  `0x140b5d160` (`0x142ffa69b`), loads asset 9899005 (`0x970bfd`) -> `0x142a13490`, and calls
+  `rdse::CSoundEngine::Init` `0x1445a3070(t2, i[r6+0x88], language_string, i[r6+0x84], i[r6+0x88])` at
+  `0x142ffa6fd`.
+- **CSoundEngine::Init `0x1445a3070` (PROVEN where below threshold).** Builds the wide base path
+  `data/sound/GeneratedSoundBanks/Windows/` (`0x1457d5ca0`, copied at `0x1445a34d5`) and `Media/`
+  (`0x1457d5c90`, at `0x1445a3501`), lower-cases ASCII A-Z (`0x1445a3550..0x1445a356d`, and the same for the
+  media part) and converts `\` to `/` (`0x1403af590(&s, 92, 47)` at `0x1445a357e`), then stores the two
+  lower-case prefixes in the wide buffers `0x146c12c28` (banks base) and `0x146c13038` (media base) with
+  `0x1521d8900(..., 260)` (`0x1445a3916`/`0x1445a39a0`). It passes the language string (`arg3`) to
+  `0x15663ffa0(home_18)` at `0x1445a39ac` and calls `0x156635f30` at `0x1445a31dc` (that writes the wide
+  language-folder global `0x1472e11b0`; both bodies lie >= `0x1478ed000`, **UNKNOWN**). The separate protected
+  Wwise callbacks `0x15663ffa0`/`0x156635f30` are therefore not decoded here.
+- **File hooks and the language folder (PROVEN).** `0x1445a0760` and `0x14459fb50` are the two
+  `CAkIOHookBlockingImpl::OpenLegacy` bodies (name string `0x1457d5b60`). In `0x1445a0760` the wide path is
+  built from the engine base `arg1+0x18`, then `arg1+0x220` for bank ids (`i[arg4+4]==0`) or `arg1+0x428` for
+  media (`!=0`), then the wide language-folder global `0x1472e11b0` plus a separator when byte
+  `[arg4+0x18] != 0` (`0x1445a0943..0x1445a09cb`), then the file name from `0x148f948e0` at `0x1445a0a53`:
+  `%u.wem` (`0x1457d65d8`) when `i[arg4+4]!=0`, else `%u.bnk` (`0x1457d65e8`). `0x14459fb50` builds the same
+  language-qualified path for a bank with a wide name in `arg2` (`0x14459fdd5..0x14459ff31`).
+  **Missing file:** `0x1403deaa0` returns false, branch `0x1445a0f60` tests `b[arg4+0x18]`: if it is a bank
+  (byte 0) it formats `"Soundbank '{}' not found.\n"` (`0x1457d5b40`, len 26) and logs; if it is a media file
+  (byte != 0) it skips the log; all failure paths return raw value **2** (`0x1445a1079`, `0x1445a1112`), and
+  only a successful open returns 1 (`0x1445a0d8a` call of `0x6b9d484`). There is no fallback to English and no
+  error sound: a missing `.wem` simply stays silent.
+- **Shipped sound data (PROVEN, archive listing).** `audio_generated.xml` lines 651967-652044 has the five
+  `SoundBank` assets used by `GlobalSoundbankConfiguration` (`GUID 9899002`, `RequiredSoundBanks` lines
+  72943-72960): BNK_VO_MAIN 1648518890, BNK_MUS_MAIN 2558193660, BNK_VO_MURMUR 4028561937, BNK_PREPARED
+  3951764496, BNK_NONPREPARED 1412296107; all five have `<SoundBankLocalized>1</SoundBankLocalized>`
+  (reader `0x14282de40` reads `SoundBankLocalized` at asset+0x10 and `LoadMedia` at +0x11). Shipped
+  `data/sound/generatedsoundbanks/windows/` holds 19 `.bnk`: four each in `de_de/`, `en_us/`, `fr_fr/`,
+  `zh_cn/` (ids 1648518890, 2558193660, 3951764496, 4028561937) plus root `2558193660.bnk` (zz_patchfiles_300),
+  `1355168291.bnk` and `1412296107.bnk` (zz_patchfiles_301). `.wem`: 10,005 in `media/`, 14,774 in
+  `media/de_de/`, 14,775 in `media/en_us/`, 14,746 in `media/fr_fr/`, 14,744 in `media/zh_cn/` (69,044
+  visible paths; no `ru_ru` folder).
+- **Viewer impact (PROVEN).** The viewer already sends speech media to `<ROOT>media/<LANGUAGE>/<media>.wem`
+  via `Source::is_speech` and looks in the banks first for `stream == 0`; a missing file makes
+  `Library::read` fail, is recorded once in `problems()` (`the sound <id>: …`) and the sound stays silent
+  (`library.rs:175-207`). That matches the engine's missing-media result (silent, no log in the engine's
+  media branch), but the folder is fixed to `en_us`, so German/French/Simplified Chinese speech plays the
+  English banks/media. To match the engine, the viewer must take the chosen audio language id (option or
+  runtime `CLanguageManager+0x44`), map it through LanguageConfig asset 51206 `AudioLanguage` (with the
+  archive/exists rule of `0x142deca60`/`0x142dec610`), and use that folder for both `bank_names()` and
+  speech `file()`.
+- **Checked 2026-12-27, one correction.** Byte `[arg4+0x18]` is the flag for the folder of the language, not for media: only when it is set does the path get that folder
+  (0x14459fddb, 0x1445a0943). So a bank that is not in that folder is passed by without a word (0x1445a0f6b), and one that is not in the main folder is logged. INFERRED:
+  the sound library asks for the folder of the language first and for the main one after it. `bank_names()` does the same: a bank of the language takes the place of the
+  one in the main folder, as `2558193660.bnk` is shipped in both. UNKNOWN: where the game keeps the chosen language between two starts.
+- **UNKNOWN.** Bodies of protected Wwise calls `0x15663ffa0`, `0x156635f30`, `0x156637920` and the exact
+  content/source of the global language-folder string `0x1472e11b0` (its writer is `0x156635f30`); how the
+  asset flag `SoundBankLocalized` (`asset+0x10`) reaches the file-hook flag `b[arg4+0x18]`; the writer of
+  `CLanguageManager+0x46`; whether and how Wwise retries another language after a missing language archive
+  for `ru_ru` (the archive loop in `0x142deca60` skips it, but the protected Wwise side was not read).
+
+## Anno 117: sequence sound elements (TrackElement type 3) in the installed exe (job 128, 2026-12-27)
+
+**Boundary and exe.** All addresses are of the installed `Anno117.exe` (SHA-256
+`4FCB96B3706A1126615B8BEC855A00610F8E66C89C4C323BEBAD2FB73B9D9F65`, byte-identical to `tools\Anno117.exe`).
+Only code below `0x1478ed000` (the start of the `.code` section, protected/scrambled) was inspected; every
+target at or above that line is recorded **UNKNOWN** below and was not read. The old lead addresses
+`0x14a8c2fb0`, `0x14a8cb980`, `0x14a8cc5f0`, `0x14a8cdcc0`, `0x14a8cf410`, `0x14a8de940` are all >= that line
+(and belong to another build); nothing here depends on them.
+
+### 1. Element layout, defaults and tags (PROVEN where plain; reader body UNKNOWN)
+
+- **Factory/parser `0x1424d8120`** reads `Type` and switches on `0`..`3`; the type-3 branch allocates from the
+  config manager's type-3 pool `[0x1472e72d0]+0x7b08` and initializes it at `0x1424d8428..0x1424d8449`:
+  `q[e+0x08]=0` (`0x1424d8428`, so StartTime=EndTime=0), `q[e]=0x145587d48` (`0x1424d8430..37`),
+  `i[e+0x10]=0` GUID (`0x1424d843a`), `b[e+0x14]=0` Looped (`0x1424d843d`),
+  `q[e+0x18]=-1` (ModelID=-1, SkeletonID=-1, `0x1424d8441`), `i[e+0x20]=-1` BoneID (`0x1424d8449`).
+  Then `e.vt3(reader, ...)` is called (`0x1424d85c1..cc` `call qword ptr [rax+18h]`). The same defaults are
+  written by the pool getter `0x14255b680` (`0x14255b6fb..0x14255b718`) used by the SEQUENCE property handler
+  `0x1424d90a0` (`0x1424d922d`, `0x1424d93fa`). The Track reader `0x1424d7ca0` reads `TrackID` (`0x1424d7da6`)
+  and calls `0x1424d8120` to append parsed elements to the Track's vector (node `+0x28`, push at
+  `0x1424d85e6..601`).
+- **Type-3 vtable `0x145587d48`** (6 slots): slot 1 `0x1404c2290` = `B8 03 00 00 00 C3` returns **3**;
+  slot 3 `0x142478b50` = `E9 9B 33 5D 08` jumps to protected `0x14aa4bef0` (**body UNKNOWN**);
+  slot 4 `0x142478c40` copies the element out (after checking type==3); slot 5 `0x142478cb0` copies it in.
+  The field offsets are proven by the bytes of slot 4 (`0x142478c61..89`):
+
+  | off | field | type | evidence (slot 4 `0x142478c40`) |
+  |---|---|---|---|
+  | `+0x08` | `StartTime` | i32 (ms) | load `0x142478c61`, store `out+0x04` (`0x142478c65`) |
+  | `+0x0C` | `EndTime` | i32 (ms) | load `0x142478c68`, store `out+0x08` (`0x142478c6c`) |
+  | `+0x10` | `GUID` (Audio asset) | i32 | load `0x142478c6f`, store `out+0x0C` (`0x142478c70`) |
+  | `+0x14` | `Looped` | u8 (bool) | load `0x142478c73`, store `out+0x10` (`0x142478c77`) |
+  | `+0x18` | `ModelID` | i32 | load `0x142478c7a`, store `out+0x14` (`0x142478c7d`) |
+  | `+0x1C` | `SkeletonID` | i32 (u32 hash in data) | load `0x142478c80`, store `out+0x18` (`0x142478c83`) |
+  | `+0x20` | `BoneID` | i32 (u32 hash in data) | load `0x142478c86`, store `out+0x1C` (`0x142478c89`) |
+
+  `StartTime`/`EndTime` are common to all TrackElement types: base helper `0x142478d50` reads the tags
+  `"StartTime"` (`0x145588e00`) into `+0x08` and `"EndTime"` (`0x145588e18`) into `+0x0C` through
+  `0x14042dec0` with default 0 (`0x142478d74..db`). `Looped` is a plain bool reader (`0x140400350`).
+  **No `LoopCount` or `Scale` tag exists on type 3** (those are ANIMATION entries for type 0); a scan of
+  all 2,977 shipped type-3 elements found 0 with either tag.
+
+### 2. Sequence load: order map, type-3 set and duration (`0x1424d8740`, PROVEN)
+
+`0x1424d8740` is called when a sequence config is (re)built (`0x1424d73f5`, `0x1424d778c`, `0x1424d797f`,
+`0x1424d7a95`, `0x1424d947c`). It clears the map at `config+0x28` and the set at `config+0x38`
+(`0x1424d8763..76`) and resets duration `i[config+0x4C]=0` (`0x1424d877b`). It walks every TrackElement
+pointer in every Track vector and for each non-null element `e`:
+
+- inserts a map node into `config+0x28` keyed by `StartTime` (`esi = i[e+0x08]` at `0x1424d87bd`,
+  `i[node+0x20]=esi` `0x1424d87e5`, `q[node+0x28]=e` `0x1424d87e8`, insert `0x1403d8dd0` at `0x1424d8874`).
+  This is the ordered start-time map the clock uses; equal StartTimes are kept in order.
+- sets duration `config+0x4C = max(config+0x4C, i[e+0x0C])` (`0x1424d8879..0x1424d8884`). **A type-3
+  `EndTime` therefore counts in the sequence duration** (as does every type's EndTime).
+- if `e.vt1() == 3` (`0x1424d888d` call, `0x1424d8890 cmp eax,3`), inserts `e` itself into the ordered set
+  at `config+0x38` (`cmp qword ptr [rax+20h],r14` `0x1424d88b3`, `q[node+0x20]=r14` `0x1424d891c`,
+  insert `0x1424d894d`). **No plain path inspected reads `config+0x38`**; it is an all-type-3 pointer set
+  kept for a protected consumer (UNKNOWN).
+- the later pass `0x1424d8a00..` computes `e+0x18` overlapEnd only for type 0 (`vt1()==0`, `0x1424d8a23..90`).
+
+Consequence: if a sequence has only elements with EndTime 0 (possible), duration is 0 and the start
+scheduler `0x142477260` returns without doing anything (`0x14247729f`).
+
+### 3. Run start and sequence clock (`0x1424ceed0`, `0x142476c10`, `0x1424cec30`, PROVEN)
+
+Run node (started by `0x1424ceed0`; caller chain `0x1424ce3e0 -> 0x1424cf1a0 -> 0x1424ceed0`):
+
+| off | meaning | evidence |
+|---|---|---|
+| `+0x10` | layer pointer | `0x1424cefcd` |
+| `+0x18` | sequence config pointer | `0x1424cefd1` |
+| `+0x20` | SequenceID | `0x1424cefd9` |
+| `+0x24` | flags byte (bit0 active/advance, bit1 ended; init bit0=1) | `0x1424cf001..13` |
+| `+0x28` | start time (context ms) | `0x1424cf007` |
+| `+0x2C` | end limit = `0x7ffffffe` | `0x1424cf00c` |
+| `+0x30` | word blend-in (clamped 0xFFFF) | `0x1424cf02d..3a` |
+| `+0x32` | word fade-out | `0x1424cf031` |
+| `+0x34` | speed f32 = caller speed * `config.Speed(+0x50)` | `0x1424ceff3`: `48 8B 47 18`, `0x1424ceffc`: `C5 CA 59 40 50 vmulss xmm0,xmm6,[rax+50h]`, store `0x1424cf01f` |
+| `+0x38` | weight scale f32 | `0x1424cf03e` |
+| `+0x3C` | local time f32 (ms), init 0 | `0x1424cf043` |
+| `+0x40` | previous local time f32, init -1.0 (`BF800000h`) | `0x1424cf047` |
+| `+0x44` | wrapped local time f32, init 0 | `0x1424cf04e` |
+| `+0x48` | last game ms, init -1 | `0x1424cf052` |
+| `+0x4C` | loop index, init 0 | `0x1424cf059` |
+| `+0x50` | active-event list head (cleared by `0x142495ba0`) | `0x1424cf05d` |
+| `+0x58` | active-event count | `0x1424cf075..80` |
+| `+0x60/+0x68` | vector of 24-byte records, purpose UNKNOWN (see below) | `0x1424ceed0` leaves zero; updated in clock |
+
+**Clock `0x142476c10(run, ...)`** (called once per picture per child run by `0x1424cec30` at `0x1424cec8e`):
+
+1. Current time `ms` (`ecx`): if `layer+0x44 & 0x1000` then `[0x14746f0c8]+0x320`, else
+   `[[0x14746f610]+0x3dc8]+0x2c` (`0x142476c57..7b`). If `ms < i[run+0x28]` or `ms < i[run+0x48]`, return.
+2. First tick (`i[run+0x48] == -1`): set `[run+0x48] = [run+0x28]`; if layer bit `0x800` is set call
+   protected `0x14aa3e430` via wrapper `0x1424786c0` (`0x142476ccb`).
+3. `delta = float(ms) - float(lastMs)` (`0x142476cef vsubss`), `step = delta * f[run+0x34]`
+   (`0x142476cf3 vmulss`), `local = step + f[run+0x3c]` (`0x142476cf8 vaddss`), store `f[run+0x3c]`
+   (`0x142476cfd`). **All sequence element times are compared against this raw local time in ms; Speed is
+   multiplied in here.**
+4. If flags bit 1 already set or `local >= float(u32[config+0x4C])`, set flags bit 1 (`0x142476d02..26`).
+5. If `config+0x58` (`Looped`) == 0: `local = min(local, float(duration) - 0.001f)` (constant `0.001f` at
+   `0x1463237a4`; store `0x142476d44`). If Looped != 0 raw `local` keeps growing without clamping.
+6. If `duration > 0`: `f[run+0x44] = fmodf(local, duration)` (`call 0x1451e0328` at `0x142476d60`, store
+   `0x142476d71`); `i[run+0x4c] = int(local / duration)` (`0x142476d76`). For duration <= 0 both become 0.
+   (RestartEffects field `+0x5a/+0x54` has a separate effect-time adjustment at `0x142476da6..dc7`, not sound.)
+7. If time advanced (`step > 0`) and current time is below the run's end limit `[run+0x2c]` and the run is
+   eligible (`[run+0x4c]==0` or `config.Looped(+0x58)!=0`, plus `step != 0 || firstTick`): call
+   **`0x142477260`** at `0x142476f11`, then **`0x1424777d0`** at `0x142476f24`. Otherwise call `0x1424777d0`
+   directly at `0x142476f39` (no start-event scan).
+8. At `ms >= [run+0x2c]`: call protected `0x14aa2f540(run,0)` and `0x14aa429a0(run)` (`0x142476f48..50`),
+   clear bit0 and set bit1 of `[run+0x24]` (`0x142476f5d`). Then `[run+0x24] &= 0xF3`,
+   `f[run+0x40] = f[run+0x3c]` (`0x142476f78`), `i[run+0x48] = ms` (`0x142476f7d`).
+9. `0x1424cec30` removes runs whose flag bit0 is cleared, calls protected `0x14aa2d250(run)` (`0x1424cecd2..d6`)
+   and frees the node.
+
+**Vector at run `+0x60/+0x68` (purpose UNKNOWN):** when time advanced and `[[0x14746f0c8]+0x88]` is
+non-zero, the clock loops over 24-byte records (`count=(+0x68-+0x60)/24`, `0x142476deb..e11`); for a null
+first pointer it uses `arg2` position data (`0x142476e2f..3f`), else follows `[rbx+0x38]` linked list
+`vt1()==9` or uses `double [rbx+0x100]`/`double [rbx+0x60]` (`+0x108`/`+0x68` int), then calls
+`[[0x14746f0c8]+0x88].vt6(record, id, &value, 0)` (`0x142476e20..ec2`). Whether these records are sound
+sources for type-3 `ModelID/SkeletonID/BoneID` or something else is not proven; recorded UNKNOWN.
+
+### 4. Start-crossing scheduler `0x142477260` (PROVEN; only plain path that sees type 3)
+
+Called by the clock right before the active-event tick whenever time advanced. With
+`dur = u32[config+0x4C]`, `raw = f[run+0x3c]`, `prev = f[run+0x40]`, `wrapped = f[run+0x44]`,
+`loop = i[run+0x4c]`, `prevWrapped = fmodf(prev, dur)` (`0x1424772bb` call `0x1451e0328`):
+
+- If `dur == 0` return immediately (`0x14247729f`).
+- **Loop-wrap branch** (`if int(prev/dur) < loop`, `0x1424772c8..dc`): compute
+  `ecx = int(max(wrapped, prevWrapped))` (`0x1424772e2..ec`), find first map node with `StartTime > ecx`,
+  iterate to the end of `config+0x28`. For each element with
+  `StartTime + dur*loop == EndTime + dur*loop` (**StartTime == EndTime only**, `0x142477341 cmp r8d,r9d;
+  jne skip`):
+  - build event `{start=StartTime+dur*loop, end=EndTime+dur*loop, kind=8, -1, element=e}` (`0x142477347..6f`),
+    call `0x142477610` (`0x14247737d`; thunk `E9 5B D6 5B 08` -> **protected `0x14aa34c70`**).
+  - if it returns true, allocate a 0x38-byte record, copy the event into `rec+0x10..0x37`, append to the
+    circular list at `run+0x50` (`0x142477386..3d4`; limit `0x492492492492492` otherwise `"list too long"`).
+  - afterwards the window start `xmm8` is set to `-1.0f` (`0x142477439`, constant `0x14632489c`).
+- **Normal branch**: if no loop wrap, `xmm8 = prevWrapped`; find first map node with `StartTime > int(xmm8)`
+  (`0x142477441..71`). Iterate successors while `wrapped >= float(StartTime)` (else break, `0x142477480..92`):
+  - `startAbs = StartTime + dur*loop`, `endAbs = EndTime + dur*loop` (`0x142477498..4b2`);
+  - skip if `float(startAbs) < xmm8` (`0x1424774c1 vcomiss; jb`) or `raw < float(startAbs)`
+    (`0x1424774cc..d5`);
+  - build event `{start=startAbs, end=endAbs, kind=0, -1, element=e}` (`0x1424774db..4e7`), call
+    `0x142477610` -> protected `0x14aa34c70` (`0x14247750e`); if true append the same 0x38-byte record to
+    `run+0x50` (`0x142477517..565`).
+- Meaning: **every TrackElement (all four types) is passed to protected `0x14aa34c70` when its sequence-local
+  time crosses `StartTime + dur*loop`**; for looped sequences that is once per loop, with the loop index
+  `int(local/dur)`; for non-looped sequences once (local clamped to `dur-0.001`). A zero-duration event
+  (`StartTime==EndTime`) in the tail of a wrapped frame is additionally passed with `kind=8`; non-zero-length
+  events in that tail are not passed by this branch (the normal branch breaks because `wrapped < StartTime`).
+  What accepted events do (start sound, reject late/missing source) is inside protected `0x14aa34c70`.
+
+### 5. Active-event tick `0x1424777d0` (PROVEN)
+
+Walks the circular list at `run+0x50`. Each 56-byte record: `+0x00/+0x08` links, payload at `+0x10`:
+`StartTimeAbs` i32 `+0x10`, `EndTimeAbs` i32 `+0x14`, state dword `+0x18` (initial 0 or 8; bit0 = started,
+bit1 = ended), `+0x1C = -1`, element pointer `+0x20`, `+0x28..+0x37` context copy.
+
+- If `raw` is still before `EndTimeAbs` (`float(end) > raw`, branch at `0x142477820..38`):
+  - if bit0 already set, skip (`0x14247783e..42`).
+  - call `e.vt1(e)` (`0x142477848..4f call qword ptr [rax+8]`). Result `0`: call `0x142477cf0` (type-0 clip
+    start, `0x142477935..40`); `1`: particle path at `0x142477894` (resolves ParticleID through
+    `0x1424cabe0(layer,4,id)` and calls protected `0x14ab80ab0`); `2`: call `0x1424779f0` (condition handler,
+    `0x142477868..75`); **any other result (3 = type 3 sound) jumps to `0x14247794d` with no action and
+    without setting bit0**.
+  - only results 0/1/2 that returned true reach `0x142477949 or dword ptr [rbx+18h],1` (set started).
+- End path (`0x14247799e`): once `raw >= float(EndTimeAbs)` and bit1 not set: if bit0 is set, call
+  `0x142477c00` (`E9 CB 17 5C 08` -> protected **`0x14aa393d0`**, `0x1424779bc`); then unlink and free the
+  record, decrement `[run+0x58]` (`0x1424779c1..e2`). **Because type 3 never sets bit0, the tick never calls
+  the stop path for a type-3 element and never starts one either.**
+
+### 6. Shipped 117 CFG check (all 19,444 `.cfg` extracted from the installed archives)
+
+2,977 `TrackElement` type-3 elements in 338 CFGs (same count as the earlier scan). All 2,977 carry
+StartTime, EndTime, GUID and Looped; 0 carry LoopCount or Scale.
+
+| field/stat | count of 2,977 |
+|---|---|
+| `Looped 0` (one-shot) | 2,713 (91.1 %) |
+| `Looped 1` | 264 (8.9 %) in 103 CFGs; 156 at StartTime 0, 108 at nonzero (104 at 1000 ms) |
+| `StartTime == EndTime` | 708 (672 non-looped, 36 looped) |
+| `StartTime > EndTime` | 15 |
+| `EndTime - StartTime` (non-equal, 2,269) | 1 ms: 2,189; 2-10 ms: 14; 11-100 ms: 5; 101-1000 ms: 40; >1000 ms: 6; negative: 15 |
+| `ModelID != 0` / `SkeletonID != 0` / `BoneID != 0` | 9 / 9 / 30 |
+
+Most frequent GUIDs: 108370 (617), 51235 (544), 51232 (342), 51440 (168), 51234 (167), 79744 (128),
+93959 (104), 51231 (104), 51233 (103), 112163 (89). Examples (from the extracted files):
+`library\props\cranes\roman_harbor_crane_large_01\roman_harbor_crane_large_01.cfg`: sequence 100691457
+(Speed 1, Looped 1) has type3 `Start=0 End=0 GUID=37756 Looped=0 BoneID=1`; sequence 100691458 (Looped 1)
+has `GUID=37756 BoneID=1`; sequence 251691777 (Looped 0) has `GUID=37755 Start=0 End=0 BoneID=2`.
+`roman\buildings\harbor\kontor_01\props\large_door_single_animated_01.cfg`: `GUID=37757 Start=1769
+End=1769 Looped=0 BoneID=0` and `GUID=37758 Start=0 End=0 BoneID=2` (zero-length cues at 1769 ms / 0).
+`celtic\units\inhabitants\residents\resident_tier01_lean_m_01\resident_tier01_lean_m_01.cfg`: TrackID 2
+`Start=1865 End=1865 GUID=108370 Looped=0`; another track `Start=1000 End=1001 GUID=93959 Looped=1`.
+`dlc03\graphics\egypt\buildings\ornaments\hall_of_fame\statues\ancient_portal_01.cfg`: `GUID=185343
+Start=0 End=1 Looped=1`. `library\effects\fire\fire_burst_01.cfg`: `GUID=41895 Start=0 End=1 Looped=0
+ModelID=693 SkeletonID=3107782656 BoneID=192` (the rare fully attached case).
+
+### 7. Viewer impact (`rust/files/src/sequence.rs`, `rust/sound/src/cues.rs`, `rust/app/src/desk/sounds.rs`)
+
+- `sequence.rs` (`Sounded {guid,start,is_looped}`, lines 44-49 and the `"3"` branch ~180-192) reads only
+  GUID, StartTime and Looped; it drops EndTime, ModelID, SkeletonID and BoneID. Its `Looped` default for an
+  absent tag is false, which matches the engine's type-3 default `b[+0x14]=0` (unlike the sequence's own
+  `Looped`, whose default is true). Its `length = max(EndTime)` includes type-3 EndTime, matching the engine
+  builder `0x1424d8740`.
+- `cues.rs` `of_sequence`/`Cue::crossings` schedules a cue when picture seconds * Speed crosses `start`, and
+  `repeats = sequence.is_looped` repeats one-shots on every pass; a looped cue (`is_looped`) plays from
+  `start` until the sequence stops. This matches the plain start-crossing rule (per loop, Speed-scaled,
+  wrapped local time) and the duration rules (length 0 fires nothing, non-looped StartTime >= length-0.001
+  never fires). Differences left open by the protected code: the viewer has no 100 ms late-drop
+  (`sound.md` old lead), no `kind=8` wrap-tail rule for zero-length events, starts a looped cue at its
+  `StartTime` rather than at sequence start (old lead said loops ignore StartTime and stop with the sequence;
+  not verifiable here), and does not use ModelID/SkeletonID/BoneID as a sound source or check whether that
+  model is hidden. `CueFeed::start` only suppresses a cue when `cue.who` is hidden/unseen (script sounds get
+  `who` in `of_script`; sequence-own sounds have `who=None`).
+- To match the proven plain rule: run sequence sound scheduling on the sequence-local clock
+  `local += dt_ms * (callerSpeed * sequence.Speed)`, clamp non-looped at `length - 0.001 ms`, use
+  `fmodf(local,length)` / `int(local/length)` for loops, and trigger each element once when its
+  `StartTime + length*loop` is crossed (and on the `StartTime==EndTime` wrap-tail only per the protected
+  acceptance). Do not tie type-3 scheduling to the MODEL clip-use counter `+0x6E` or draw test `0x1424b4110`:
+  no plain sequence-sound path checks them; whether protected `0x14aa34c70` resolves a node/bone source and
+  drops when missing/hidden is UNKNOWN.
+
+### 8. UNKNOWN (protected `.code` >= 0x1478ed000; old lead not verified in installed exe)
+
+- Type-3 field reader body `0x14aa4bef0` (behind `0x142478b50`): tags/default application beyond the
+  defaults proven in the factory/pool getter; **body not inspected**.
+- Sound trigger/dispatcher `0x14aa34c70` (behind `0x142477260` via `0x142477610`): whether it queues the
+  Wwise event directly or calls another dispatcher, one-shot vs `Looped` handling, repeated start per loop,
+  use of `kind=8`, late-drop threshold (old lead 100 ms), missing sound source / node / bone resolution,
+  and whether it uses `config+0x38` (the type-3 pointer set) — **all UNKNOWN**.
+- Stop/end dispatchers: protected `0x14aa393d0` (behind `0x142477c00`; called by tick only for types 0-2),
+  `0x14aa2f540` and `0x14aa429a0` (called at run end limit), `0x14aa2d250` (called on run removal), and
+  `0x14aa3e430` (called on first tick when layer bit `0x800` is set): what they do to looped/one-shot
+  type-3 sounds (e.g. old lead "looped stop with sequence") — **UNKNOWN**.
+- All old analysed-build addresses (`0x14a8c2fb0` dispatcher, `0x14a8cb980` one-shot/late rule,
+  `0x14a8cc5f0` looped start, `0x14a8cdcc0` stop, `0x14a8cf410` sound source, `0x14a8de940` reader) are
+  >= `0x1478ed000`; they were not inspected and their installed-build equivalents are **UNKNOWN**.
+- `run+0x60/+0x68` 24-byte-record vector and the render-engine call at `0x142476ec2` (purpose/sound-source
+  link) — UNKNOWN. Whether hidden feedback actors/models suppress type-3 sequence sounds: **UNKNOWN** in this
+  path; the documented hidden-actor waiting-sound rule (`0x143723b24`/`0x143c30f3d` in
+  `feedback-actors-timing.md` §17) is a separate actor-controller path, not shown to gate type-3 elements.
+
+## Anno 117: Wwise mixer — buses, volumes, RTPCs, distance and side (job 127, 2026-12-27, installed exe + shipped files)
+
+**Boundary and exe.** All addresses are of the installed `Anno117.exe` (same build as job 128/129). Only code
+below `0x1478ed000` was inspected. Every target at or above that boundary is listed under UNKNOWN and was not
+read. The viewer is `rust/sound` (read-only here; line references are to that source as it stands on
+2026-12-27).
+
+### 1. Shipped 117 Wwise data, initialization and settings loader (PROVEN)
+
+- **Bank format and version (shipped).** All 19 shipped 117 `.bnk` files are Wwise bank version **0xac (172)**
+  (`BKHD+8`, e.g. Init `1355168291.bnk`). Init bank `data/sound/generatedsoundbanks/windows/1355168291.bnk`
+  (21,859 B): chunks `BKHD 48`, `INIT 235`, `STMG 3823`, `HIRC 17693` (170 objects: 114 Bus type 8, 1
+  Attenuation type 14, 11 type 16, 23 type 17, 18 type 18, 3 type 21), `ENVS 4`, `PLAT 8`. The `INIT` chunk is
+  plugin-registration data only (strings `AkSilenceGenerator`, `AkParametricEQ`, `AkDelay`, `AkCompressor`,
+  `AkPeakLimiter`, `AkMatrixReverb`, `AkRoomVerb`, `AkConvolutionReverb`, `AkMeter`, `MasteringSuite`,
+  `AkAudioInput`, `AkMotion`), no mix values.
+- **Banks loaded by settings/meta (shipped XML, job 129 cross-reference).** Asset 9899002
+  `GlobalSoundbankConfiguration` (`assets.xml` line 72938) `RequiredSoundBanks/SoundBanks` names assets
+  234859..36910; `audio_generated.xml` lines 651967-652044 give all five as `SoundBankLocalized=1`:
+  `BNK_VO_MAIN` 1648518890 (GUID 234859), `BNK_MUS_MAIN` 2558193660 (234861), `BNK_VO_MURMUR` 4028561937
+  (234867), `BNK_PREPARED` 3951764496 (32799), `BNK_NONPREPARED` 1412296107 (36910). Init `1355168291.bnk`
+  is the bank of the mixing buses (114 Bus objects, section 2). Patch and language copies are in job 129.
+- **Settings/meta assets.** `SessionSoundConfig` 9899004 (assets.xml line 73011): listener rule fields
+  `ListenerPositionInterpolationValue 0.2`, `ListenerPositionInterpolationValue_WorldMap 0.2`,
+  `ListenerPositionExponent 3`, `ListenerCameraHeightLow 6`, `ListenerCameraTransitionHeight 24`,
+  `ListenerMaxHeight 30`; RTPC/state ids `DaytimeProgressRTPC 205105`, `DaylightPercentageRTPC 205111`,
+  `DaytimePeriod_StateGroup` + mapping (asset 9899004 offsets +0x974/+0x988/+0x98C, sound.md earlier section).
+  `MetaSoundConfig` 9899005 (line 74341): `MusicEvent 203678`, `EnvironmentEvent 37988`, `MoodEvent 37928`,
+  `GlobalAudioTimerRTPC 214099`, `VoiceChatVolumeRtpc 32814`, screen state events `STScreenConfig`, region
+  states `STRegionConfig`/`STRegionGroup 203339`, `STMinimizedGroup 216864`, `STMinimizedConfig`
+  `Minimized 218228` / `NotMinimized 218229`. In `audio_generated.xml`, `StateGroup` asset 216864
+  `st_window_minimized` has `<WwiseID>2820230474</WwiseID>`, `StateChoice` 218228 `A_minimized_true` ->
+  `765829618`, 218229 `B_minimized_false` -> `2989689436`; these are the ids used in the Init bank curves/states
+  below.
+- **STMG (shipped Init bytes + plain loader).** The STMG payload was parsed with the layout of
+  `rust/sound/src/bank.rs::Settings::read` (117: skip 2, f32 quietest, skip 8, then transition/state groups,
+  switch groups, value list) and confirms: **quietest = -60 dB** (bytes `00 00 70 c2` at STMG+2), **61
+  state-transition groups**, **74 game-parameter defaults** (parse consumes 3,819/3,823 bytes; 4 trailing zero
+  bytes). The plain loader `0x145004590` is called from the bank parser `0x145002b00` at `0x145002de6`
+  (`e8 a5 17 00 00`) and reads the chunk through `0x144ffd820`; it installs game-parameter defaults through
+  `0x144fdf330` at `0x145004a5d` (`e8 ce a8 fd ff`) and `0x144fdf400` at `0x145004ae7` (`e8 14 a9 fd ff`), and
+  switch/state tables through the other plain helpers seen in its body; its protected callees (section 8) are
+  not inspected. The runtime quietest comparison is `0x14505fc60`: constant `0.0500000007` (`0x14632388c`,
+  i.e. /20 for dB) -> dB-to-linear -> compares `f[0x146baa498] >= linear(f[node+0x88]) * f[node+0x10c]`
+  (`0x14505fca5..0x14505fd3d`).
+- **Volume constants in `audio_generated.xml` (game Audio template, not bus volume).** 2,358 `<MaxAttenuation>`
+  tags in 2,358 Audio assets (17 values: 0x874, 20x679, 30x235, 170x196, 1000x104, 35x114, 100x26, ...);
+  template reader `0x142a6b970` reads `IsLooping` -> +0x18, `Cluster` -> +0xe0, `ClusterRange` -> +0xe4,
+  `ClusterCount` -> +0xe8, `ActivationRangeOffset` -> +0xec (`0x142a6bc6e`), `MaxAttenuation` -> +0xf0
+  (`0x142a6bc9f`), `StopEvent` -> +0xf4, `ClusterEvent` -> +0xf8. `properties.xml` default is
+  `MaxAttenuation -1`. Its consumer in the Wwise mixer was not found; it belongs to the game-side activation
+  range (`ActivationRangeOffset`), not to a Wwise bus fader (consumer UNKNOWN, section 8).
+- **Global volume sliders are global RTPCs, not bus constants.** Five CSoundEngine wrappers each call
+  `0x144fc6a60` -> `0x144fca250` (RTPC command queue, 6 args: ID, value, game object -1, 0, curve 4, bypass 0):
+  - `SetMasterBusVolume 0x142ff86e0`: `mov ecx,0B874E8A2h` at `0x142ff872e` (`b9 a2 e8 74 b8`), `[rsp+20]=4`
+    (`0x142ff8723`), `r8=-1` (`0x142ff8733`), call `0x144fc6a60` at `0x142ff873a`, stores value at
+    `[CSoundManager+0x108]` (`vmovss [rbx+108h],xmm6` at `0x142ff8853`, `c5 fa 11 b3 08 01 00 00`).
+  - `SetMusicBusVolume 0x142ff88a0`: `mov ecx,245ACFF1h` at `0x142ff88ee`, call at `0x142ff88fa`, stores
+    `+0x10c`.
+  - `SetSFXBusVolume 0x142ff8a60`: `mov ecx,0D6E3E525h` at `0x142ff8aae`, call at `0x142ff8aba`, stores
+    `+0x118`.
+  - `SetUIBusVolume 0x142ff8c20`: `mov ecx,0AC949626h` at `0x142ff8c6e`, call at `0x142ff8c7a`, stores
+    `+0x110`.
+  - `SetVoiceBusVolume 0x142ff8de0`: `mov ecx,0AD94978Dh` at `0x142ff8e2e`, call at `0x142ff8e3a`, stores
+    `+0x114`.
+  These hashes are named in `1355168291.xml/json` `GameParameters`: `0xB874E8A2`=3094669474 `gp_volume_master`,
+  `0x245ACFF1`=609931249 `gp_volume_music`, `0xD6E3E525`=3605259557 `gp_volume_sfx`,
+  `0xAC949626`=2895418918 `gp_volume_ui`, `0xAD94978D`=2912196493 `gp_volume_vo`. Startup
+  `rdgs::CSoundManager::RegisterGlobalSoundGameObjects 0x142ffa8e0` sends all five from the CSoundManager fields
+  `+0x108/+0x10c/+0x110/+0x114/+0x118` (`0x142ffa914` `vmovss xmm1,[rcx+108h]`; calls `0x142ffa91c`,
+  `0x142ffaa2e`, `0x142ffab3a`, `0x142ffac46`, `0x142ffad52`). Options callbacks pass `option * 100.0`
+  (constant 100.0 at `0x146324498`): `0x14440b790` (master), `0x14440b900` (UI), `0x14440ba70` (music),
+  `0x14440bbe0` (voice), `0x14440bd50` (SFX); e.g. `0x14440b790` calls `0x142ff86e0` with `farg2 * 100` at
+  `0x14440b80f`/`0x14440b8af`. **STMG defaults:** master/music/ui/vo/sfx = **100**, ramp kind 1
+  (`Rate`, up=down=100); `gp_volume_voice_chat` 4046020955 = 0.7. Value 0..100 is mapped by RTPC curves on the
+  buses (section 2).
+
+### 2. Buses in the 117 Init bank (shipped bytes; PROVEN)
+
+- Format of HIRC type 8 in v0xac (`bank_172::bus`): `parent u32`; if parent==0 skip 4 (device shareset); one
+  property list (`count u8`, property ids, one `f32` per id); `place` (u8 + byte + optional cone/points +
+  optional 16-byte block + skip 10); `skip_bus(6,1)` (skip 10, `u32 lowered`, `18*lowered` bytes, effects byte,
+  `1+6*effects` bytes, 1 extra byte); curves (u16 count, then parameter u32, skip 2, var drives, skip 4, scaling
+  u8, points); states (skip changed list, groups with `group u32`, skip 5, states with added props). A replica
+  of these steps consumed **all 114 Bus objects exactly to their last byte** in `1355168291.bnk` (object sizes
+  41..519 B), so `bank_172::bus` matches the shipped layout.
+- Statistics of the 114 buses: 47 have curves, 29 have state groups. Property ids used: `0x00` x4, `0x01` x1,
+  `0x02` x2, `0x03` x3, `0x04` x11, `0x05` x1, `0x08` x10, `0x0a` x5, `0x0d` x1, `0x11` x1, `0x2b` x48 (always
+  100.0; maps to ignored slot 28, priority-like). Curve parameters: 40x `3787491416` (Camera_Height_to_terrain),
+  7x `3605259557` (gp_volume_sfx), 3x `764322276`, 2x each `587070286` (Camera_Height), `2912196493`
+  (gp_volume_vo), `3094669474` (gp_volume_master), `4224002231`, 1x each `354635976`, `609931249`
+  (gp_volume_music), `2895418918` (gp_volume_ui), `2013706579`, `3231709762`, `3339982403`, `3571975397`.
+- Bus tree and volume examples (names from `1355168291.xml/json`):
+  - `3803692087 Master Audio Bus` parent=0, props `0x2b:100`.
+  - `2709433292 Muted_When_Minimized` parent Master: curve `par=3094669474` (gp_volume_master) on **prop 0x4**
+    (BusVolume), scaling 2, points `(0,-1,6)(100,0,4)` (0 -> gain -1 = silence, 100 -> 0 dB); state group
+    `2820230474` (`st_window_minimized`) state `765829618` (`A_minimized_true`) adds **prop 0x4 = -108 dB**.
+  - `984691642 INGAME` parent Muted_When_Minimized: prop `0x5:2` (MakeupGain +2 dB); curve
+    `par=3605259557` (gp_volume_sfx) prop 0x4 sc=2 `(0,-1,6)(100,0,4)`; curve `par=4224002231` prop 0xf
+    (Transition) `(0,0,9)(1,0,4)`; state group `3799715075` (`st_screen`) lists 13 states at `0x4=-108` (loading,
+    pause, title, bink, credits, ...).
+  - `3991942870 MUSIC` parent Muted_When_Minimized: props `0x0:-6` (Volume -6 dB), `0x4:-1.5` (BusVolume),
+    curves `par=609931249` (gp_volume_music) prop 0x4 sc=2 `(0,-1,6)(100,0,4)`, `par=2013706579` prop 0x4 sc=2,
+    `par=3339982403` prop 0x0, `par=587070286` prop 0x0.
+  - `1541719291 UX_2D`: props `0x2:10`, `0x4:-2`; curve `par=2895418918` (gp_volume_ui) prop 0x4 sc=2.
+  - `1534528548 VO`: props `0x0:-3`, `0x2b:100`; curve `par=2912196493` (gp_volume_vo) prop 0x4; state group
+    `3799715075` states `960620113,2182592203,2801058124` at `0x4=-108`; `3132327733 VO_commands` (parent
+    `1701182122`) props `0x4:-16`, `0x2b:100`, curve gp_volume_vo prop 0x4 and two camera curves.
+  - Other example: `1229948536 ENVIRONMENT` (parent INGAME) curve gp_volume_sfx prop 0x4 `(0,0,9)(100,0,4)`,
+    state group `4042673479` (`st_gen_meta_mute`) state `3737012943` (`gen_meta_mute_on`) `0x4=-108`.
+- gp_volume_ui/music/vo/sfx/master curves all have the same shape: value 0..100 -> BusVolume dB via scaling 2
+  (gain -1..0 -> silence..0 dB), so the engine's 0..100 slider value is the gain domain; with the STMG default
+  100 the five curves add 0 dB.
+- **Engine semantics of the node slot array (PROVEN).** Every runtime parameter node (voice actor-mixer and
+  bus) has 28 float slots at `node+0x88`. The 33-entry `int32` table at `0x1453b2de0` maps bank property id to
+  slot (bytes `0x1453b2de0..0x1453b2e63`): 0..5 -> 0..5; 6,7 -> 28 (dropped); 8..28 -> 6..26; 29..31 -> 28;
+  32 -> 27. Therefore
+  | property | slot | offset in node |
+  |---|---|---|
+  | 0x00 Volume (dB) | 0 | +0x88 |
+  | 0x01 Pitch | 1 | +0x8c |
+  | 0x02 LPF | 2 | +0x90 |
+  | 0x03 HPF | 3 | +0x94 |
+  | 0x04 BusVolume (dB) | 4 | +0x98 |
+  | 0x05 MakeupGain (dB) | 5 | +0x9c |
+  | 0x08 | 6 | +0xa0 |
+  | 0x0d (0x0D) OutputBusVolume (dB) | 11 | +0xb4 |
+  | 0x0e | 12 | +0xb8 |
+  | 0x0f | 13 | +0xbc |
+  | 0x10 | 14 | +0xc0 |
+  - Accumulation `0x145036830`: loops the node's property-id list `[node+0x80]` and adds each value into
+    `slot[table[prop]]` (`f[t4] += f[prop]` at `0x1450369b6`, `f3 42 0f 11 34 86`); calls `0x1450351c0` at
+    `0x1450369ea` for curves (each curve value from `0x144fd2a80` evaluated with the current game-parameter value
+    from `0x144fde130` is added into the same slot, max over duplicate cache), and adds the node's state
+    property tables (`w[prop]`/`f[value+4]` from `node+0x28.vt12/vt18`) into the same slots at
+    `0x145036b30` (`f3 42 0f 11 34 86`). `0x145007e30` adds the node's state-group values in the same way
+    (sound.md job 4a); live state deltas new-old are sent in dB through `0x14505e310`; own property changes of
+    0..5 are sent by `0x145039540`.
+  - Inheritance/fold in `0x145060810`: copies the parent parameter struct into `arg1+0x88` via
+    `0x14505edd0(arg1+0x88, arg2)` at `0x14506089f`; zeroes the 28 slots at `0x145060947..`; **adds slot 4
+    (BusVolume, +0x98) into slot 11 (+0xb4)** at `0x145060a7d..0x145060a98` (`movss xmm0,[rbx+98h]`,
+    `addss xmm0,[rbx+0b4h]`, `movss [rbx+0b4h],xmm0`; bytes at `0x145060a8c` `f3 0f 58 83 b4 00 00 00`,
+    store at `0x145060a98`); adds base list values `+0x260/+0x268/+0x26c/+0x270` to slots 0..3
+    (`0x145060c94..0x145060cdc`); applies max-list updates (`+0xf8` count `+0x100`, entries 12 bytes)
+    `f[arg1+0x88+4*slot] = max(value, slot)` at `0x145060c1d..0x145060c76`; calls `0x14505f560` at
+    `0x145060ce4`. On a live property change, dispatcher `0x145061cc0` adds prop 4 into `+0xB4` at
+    `0x145061e65..0x145061e72` (`addss xmm0,[rbx+0b4h]; movss [rbx+0b4h],xmm0`), or queues it under key
+    `0x000D` into the `+0xf8` list when global `0x1472dfe08==1` and node `+0x130` bit 13 (`0x145061deb..`).
+    So slot 11 `+0xb4` is the node's effective **output-bus volume in dB = BusVolume + OutputBusVolume**.
+  - Two linear fade/gain factors in `0x14505f560`: `+0x108` = product of `f[list+0x250 + i*16 + 8]` (capped
+    min(product,1)); `+0x10c` = product of `f[list+0x240 + i*24 + 0x10]` (capped 1); `0x14505f568..0x14505f672`.
+  - **Voice gain (PROVEN):** `0x144ff0df0` (and `0x14502a080` for the 2D/other path) converts
+    `f[voice_node+0x88]` dB to linear with the exp2 polynomial (`t = x*0.05`; `2^(t*log2(10)*2^23)` via constants
+    `0.05` `0x14632388c`, `27866352` `0x1453a1858`, `1.06535322e9` `0x1453a185c`, cubic `0.325189769`,
+    `0.0208057724`, `0.653043449` at `0x1453a1840..0x1453a1848`, range ±37) and multiplies by the two linear
+    factors: `voice+0x10 = lin(slot0 dB) * [node+0x10c] * [node+0x108]`; `voice+0x14 = lin(slot0 dB) *
+    [node+0x10c]`; identical formula at `0x14502a1c4/0x14502a250`. The same dB-to-linear of slot 0 times
+    `+0x10c` is the quietest test in `0x14505fc60`.
+  - **MakeupGain (PROVEN):** `0x14502d8b0` (called from the render loop `0x144fec5e0` at `0x144fec82c`)
+    computes `t2 = f[node+0x264] + f[node+0x9C]` (`movss xmm4,[rcx+264h]` at `0x14502d8be`,
+    `addss xmm4,[rcx+9Ch]` at `0x14502d8c6`), converts dB->linear, multiplies by a 2D/3D factor from
+    `[voice+0xe8]+0x10`, and writes the result to `voice+0x170/+0x174`; this value is passed as `farg3` into
+    the second `0x14506b950` call at `0x144fec839`.
+  - **Output-bus volume applied (PROVEN):** in `0x14506b950` (per voice/per listener copy)
+    `movss xmm0,[rsi+0B4h]` at `0x14506bafc` (rsi = `[voice+8]` parameter node) is converted dB->linear
+    (cache compare +0x218/+0x214) and multiplied into the 3D/listener gain `xmm7` at `0x14506bc4b`
+    (`mulss xmm0,xmm7`); briefly, the voice's slot 11 (BusVolume+OutputBusVolume) is a linear gain factor on the
+    listener path. The same function also copies slots at `[rsi+0xBC]` -> listener `+0x198`,
+    `[rsi+0xB8]` -> `+0x19C`, and dB->linear(`[rsi+0xC0]`) -> listener `+0x1A0` (`0x14506bc58..0x14506bd11`);
+    listener `+0x198/+0x19C/+0x1A0` are merged in `0x14506e380` with the distance side values
+    `max(f[+0x1A4],f[+0x198])`, `max(f[+0x1A8],f[+0x19C])`, `f[+0x1AC]*f[+0x1A0]` (`maxss` at `0x14506e48a`,
+    `0x14506e492`, `mulss` at `0x14506e49a`) into targets `+0xC8/+0xD4/+0xE0` with dirty bits `+0xCC/+0xD8/+0xE4`
+    (`0x14506e4f5`, bytes `80 88 cc 00 00 00 01`).
+  - Bus output pass: `0x144fec130` selects global nodes of type 45/17 and calls `0x1450675d0` -> effect/gain
+    chain `0x1450657c0` (record `+0xC0` with +4/+8 current/target LPF, +0x10/+0x14 HPF, +0x1C/+0x20 gain, flags
+    +0xC/+0x18/+0x24; sound.md job 33). Bus filters use property 2/3 of buses and their curves through the same
+    slot table.
+- **Viewer status for buses (important: plan line "bus volumes are not applied for 117" is outdated).**
+  `rust/sound/src/bank_172.rs` already reads Bus objects (lines 105, 122-132) with all 114 shipped Init buses
+  matching; `tree.rs::buses` follows `What::Bus` parent chains and `voice()` adds
+  `VOLUMES_OF_BUS = [Volume, BusVolume, MakeupGain, OutputBusVolume]` of every bus, bus curves with drives
+  Volume (0,4,5,0x0d) and bus states from `told.states` (lines 376-392, 432-451). That matches the proven engine
+  slots 0,4,5,11 (with slot4 folded into slot11) and additive dB state semantics up to rounding and ordering.
+  Remaining gaps: viewer only supplies region/daytime state groups (`around.rs`); it never supplies the 61
+  state groups in STMG, in particular `st_window_minimized` 2820230474 (`A_minimized_true` 765829618: -108 dB
+  on 2709433292, the parent of every bus), `st_screen` 3799715075 (INGAME and children muted -108 dB in
+  loading/pause/title/... states), `st_gen_meta_mute` 4042673479 (3737012943: -108 dB on 1229948536); it
+  leaves out the bus props `0x08`/`0x0a` (sends to echo buses, see "What one hears") and bus curve properties other
+  than volume and the filters; and it applies
+  STMG defaults (100 = 0 dB) instead of live option RTPC values (gp_volume_master/music/sfx/ui/vo from
+  `0x14440b790..`).
+
+### 3. RTPC curves, parameter mapping and built-in values (PROVEN where cited)
+
+- **Curve shapes and scaling:** the evaluator is `0x144fd2a80` (and `0x144feba10` adds a property curve result;
+  sound.md job 33 and `rust/sound/src/curves.rs` document the same nine shapes, scaling 2 = decibels, 117's
+  silence = -127 * 6.0206 = -764.6 dB). In the node accumulator `0x145036830`/`0x1450351c0`, each curve value is
+  added into the property slot from `0x1453b2de0`; states are added as well. `0x1450351c0` resolves the current
+  game-parameter value through `0x144fde130` (recursive resolver: looks up the parameter entry, follows its
+  parent at `+0x20` and evaluates a parent RTPC curve with `0x144fd2a80` at `0x144fde266`), evaluates the curve
+  with `0x144fd2a80` (`0x1450353f4`), and stores running value per evaluator entry (`+0x30/+0x34` last/current,
+  `+0x38/+0x3c` result).
+- **STMG built-in game parameters:** 74 defaults parsed; builtin tag values: `1240670792` (builtin=1, distance;
+  default 0, ramp 0), `1437246667` (builtin=2, azimuth; default 0, ramp 1 up=down=180), `2530703640` and
+  `3073745436` (builtin=3, default 0, ramp 0), `900629543` (builtin=7, default 0, ramp 1 up=down=5). Viewer
+  `ear.rs` recognises only builtin 1 and 2 (`built_in::DISTANCE/AZIMUTH`) and computes 3D Euclidean distance and
+  planar azimuth (right vector = `[-ahead.z,0,ahead.x]`, `atan2(dot(rel,right), dot(rel,ahead))` degrees), which
+  agrees with the engine azimuth formula `0x144fda660` (right/up/forward rows +0x3C/+0x48/+0x54; sound.md job
+  4e). Builtin 3/7 are not consumed by the viewer (UNKNOWN meaning in engine; likely listener motion, no curve
+  uses them in shipped data).
+- **Global RTPCs sent by the camera:** `0x142d0e130` sends height/above-ground/ear-height/ear-above/angle
+  `0x22fdfb4e`, `0xd4b11d9c`, `0xe1c08858`, `0xdc6901a9`, `0x822758a5`, `0x713b5000` through
+  `ChangeRTPCGlobal 0x1445a5090`, plus three motion values `0x22354579`, `0xf8d8a8cc`, `0x400da102` (already
+  in sound.md); `0x142d0d870` sends a global RTPC read from SessionSoundConfig+0x940 (`0x142a149d0`->+0x10)
+  with value a ratio out of `0x140a9be80()` fields +0xec/+0xf0 (function at 0x142d0d936 `vdivss xmm6,xmm2,
+  [rax+0xF0]`) when the difference exceeds 1e-6. Viewer implements the six camera/ear values and daytime
+  RTPCs; the motion and ratio RTPCs default to 0 in the viewer.
+- **Parameter values:** defaults come from STMG (section 1); game code sets them through
+  `ChangeRTPCGlobal 0x1445a5090` / `ChangeRTPCValue 0x1445a4ee0` -> `0x144fc6a60` queue; per-object RTPC
+  curves are summed/evaluated in each node's slot (section 2). Viewer: `bank_172::drives` maps 0/4/5/0xd -> Volume, 1 -> Pitch, 2/3/0xe/0xf -> the filters,
+  0x37 -> Transition; the rest (MIDI 0x21/0x22 and so on) is Drives::Other and left out.
+
+### 4. Distance attenuation and side/panning (PROVEN core; spatialization details partial UNKNOWN)
+
+- **Shipped Attenuation objects (bank v0xac):** type 14 has 24 uses (`BY_DISTANCE = 24` in `bank_172.rs`),
+  optional cone (flag bit0, 20 bytes), then `u8 count` of curves. `bank_172::attenuation` takes the first-use
+  byte to pick the volume curve (use 0); it skips the cone. Engine: attenuation curve set is read by
+  `0x144fdad80(obj, use)` inside `0x144fd5b40` (e.g. uses 9,10,11,17,18 at `0x144fd5ce4..0x144fd5d2c`; filter
+  uses 3/4 at `0x144fd5c37`/`0x144fd5c62`; sound.md job 33). Use 0 is the sound's own distance gain; use 3 LPF,
+  use 4 HPF; the remaining uses (spread/focus/obstruction/occlusion/etc) are UNKNOWN by name.
+- **Distance and per-listener update (PROVEN addresses/formulas):** the per-voice 3D context keeps a vector of
+  `0x88`-byte entries at `voice_node+0x1A8` (count at +0x1B0). `0x144fda930(arg1=voice_node, arg2=&vector)` is
+  called from `0x144ff0df0` at `0x144ff0f60` and `0x14502a080` at `0x14502a270`; if
+  `0x145042e80(arg1)` (`[arg1+0x1e0] != 0`) it takes the path at `0x144fda980..0x144fdaa02`:
+  `t1=1-[e+0x4c]/100`, `t2=1-[e+0x48]/100`, `t3=1-[e+0x54]/100`,
+  `t4=t2^2/([e+0x30]/[0x1472dfef4]+1)*t3^2`, `t5=1-[e+0x50]/100`,
+  `[e+0x40]=[e+0x44]=t4*t5^2`, `[e+0x3c]=t1^2*t4*t5^2`; otherwise `0x144fd6ae0(arg1,arg2)`.
+  `0x144fd6ae0` iterates the 0x88 entries (stride 136): `t2 = f[e+0x30] / v2` (v2 = maxdist from
+  `voice_node+0x188` if `+0x198 & 0x40`, else 1), evaluates two curve pointers `s_f8`/`s_f0` through
+  `0x144fd2a80` into `[e+0x40]`/`[e+0x44]`, optionally writes `[e+0x78] = clamp((f[e+0x34]-
+  f[voice_node+0x18])/(f[voice_node+0x1c]-f[voice_node+0x18]),0,1)` (`0x144fd7071`, bytes
+  `f3 0f 11 43 78`) and multiplies `[e+0x3c]` by dB->linear(`v64 * f[voice_node+0x18c] * 0.05`).
+- **Distance curves and listener values (PROVEN surface):** `0x144fd8220` -> `0x144fd5b40(voice_node,
+  arg2, listener_obj)` (called from `0x14506b950` at `0x14506c303` when `[listener+8]` non-zero and observer
+  mode allows) looks up attenuation curves (`0x144fdad80`), evaluates distance ratio
+  `t4 = f[entry+0x30] / v2` through `0x144fd2a80` at `0x144fd6001..0x144fd6042`, checks curves in the `0x27x`
+  index table of the attenuation object, and writes the listener object's **distance-side LPF `+0x1A4`**
+  (`0x144fd6a96` bytes `f3 45 0f 11 b0 a4 01 00 00`), **HPF `+0x1A8`**, **gain `+0x1AC`**
+  (`0x144fd6ab1/0x144fd6ac2`), and an entry gain `+0x7C` at `0x144fd67de` (`f3 44 0f 11 53 7c`). In
+  `0x14506e380` these are merged with the node-side values by max for the filters and multiplication for the
+  gain (section 2); result goes to the filter/gain record `+0xC8/+0xD4/+0xE0` and to `0x14506d990`.
+- **The pair at `+0x78`/`+0x7C` is NOT left and right (corrected 2026-12-27, PROVEN).** `0x14506d990` multiplies a pair of gains with
+  `[rdx+78h]` and `[rdx+7Ch]` (`0x14506dbc5`, `0x14506dbde`). There `rdx` is a connection of a sound to a bus, a record of `0x118` bytes
+  (`imul rcx,rcx,118h` at `0x14506e4a2`), not one of the `0x88`-byte entries by distance; so `+0x78`/`+0x7C` of those entries, written by
+  `0x144fd6ae0` and `0x144fd5b40`, are other fields. There is one pair for each connection, however many channels it has
+  (`0x14506e555`, `0x14506e55b`), made of `[v]*[v+8]` and `[v+4]*[v+0Ch]` of the sound (`0x14506e44a` to `0x14506e485`), and the second of
+  the pair is set to 0 for a sound in state 17 with something left to end (`0x14506e58a`). INFERRED from this: the gain at the beginning and
+  at the end of the block, as `mixer.rs` does it too. The sides must lie in the two pointers of the connection, `+0x100` and `+0x108`, handed on
+  beside the pair (`0x14506dbeb`, `0x14506dbf7`); who fills them is UNKNOWN.
+- **Viewer status (PROVEN by source read).**
+  - **No sides:** `rust/sound/src/mixer.rs` gives both channels the same gain, so every sound is in the middle; the azimuth acts only through
+    curves that follow it.
+  - **Distance:** loudness (use 0) and the two filters (uses 3 and 4, `Filter::Far`) are applied. Left out: the cone, the sends by
+    distance, `MaxAttenuation`. The constant `GAIN = 6.0` dB (`rules_117.rs`) is ours and the same for all sounds.
+  - **Housekeeping:** `curves.rs::SILENT` is still `-4096.0` for both games (117 engine silence is
+    `-127*6.0206 = -764.6`, already tracked in `hand-written-values.md`); the filters are wired in
+    (`mixer.rs` runs `filter::Chain`).
+
+### What one hears against the game (compared with `rust/sound` and the shipped banks, 2026-12-27)
+
+- **Loudness between sounds: no difference found.** Volumes of the nodes, the buses, their curves and the states of region and daytime are all added
+  as in section 2. The states not told (`st_screen`, minimised, muted) mute whole screens and change nothing between sounds. The sliders stand
+  at 100.
+- **Distance: loudness and dullness as the files say** (uses 0, 3, 4).
+- **Side: built for Anno 1800 since (57.5); missing for Anno 117.** Of 597 nodes in the banks of effects and of English voices that say themselves where they play, 545 have
+  mode 1 (170) or 2 (375), 24 have mode 0 and 28 are flat; nearly all other sounds take it from above. (Corrected: 0 is at the object, 1 beside it, 2 beside
+  the ear, PROVEN in 57.5; built for Anno 1800 there.) In the game a sound at the edge of the picture comes from that side, here from the middle.
+- **Echo: missing.** The bus props `0x08` and `0x0a` are the loudness of the first and third send to an echo bus: PROVEN by the files, all 10 buses with
+  `0x08` name a bus in the first of four places, all 5 with `0x0a` in the third, and no other. The sends, by bus:
+
+  | From | To | dB |
+  |---|---|---|
+  | rain, wind | `FX_REV_EXT_PARK` | none written |
+  | groups of buildings | `FX_REV_EXT_PARK` | -6 |
+  | rocks of the volcano | `FX_REV_EXT_PARK` | -10 |
+  | units, fights included | `FX_REV_EXT_PARK` | -12 |
+  | incidents | `FX_REV_EXT_PARK` | -16 |
+  | feedback of people | `FX_REV_DEFAULT` | -10 |
+  | moods, spots | `FX_REV_DEFAULT` | -6 to -10 |
+  | murmur of a crowd | `FX_REV_DEFAULT` | -18 |
+  | buildings | `FX_REV_DEFAULT` | -20 |
+  | ships | `FX_REV_DEFAULT` | -21 |
+
+  So ours sounds drier: clearly for falling rocks and fights, hardly for single buildings and ships. How loud the echo itself is stands in the
+  settings of the plug-ins (RoomVerb, convolution), not decoded.
+- **Effects on buses: small.** The equalizer of the topmost bus names -3 dB at 8 and 10 kHz and -4 dB at 6 kHz; which of its bands are on is
+  not proven. The equalizers of `INGAME`, `UNITS` and `env_location` have no band that lifts or lowers (one of `INGAME` names +1 dB at
+  20 kHz). The compressor of the murmur evens a crowd out (from -4 dB on, 2:1). The peak limiter at -24 dB hangs on the bus `Meter`, whose
+  own volume is -96 dB: nobody hears it. The `Mastering Suite` of the device is not decoded.
+
+### 5. Shipped checks done
+
+- Init bank `1355168291.bnk` HIRC: all 170 objects walked; 114 type 8 bus objects reproduced to exact end with
+  `bank_172::bus` layout; 114 bus names resolved from `1355168291.xml/json`; curve/state statistics as in §2.
+- STMG parsed to 74 values and -60 dB quietest; identified gp_volume_master/music/sfx/ui/vo/voice_chat ids and
+  their defaults/ramps; `st_window_minimized`, `st_screen`, `st_gen_meta_mute` names and Wwise ids confirmed
+  from `audio_generated.xml`/`1355168291.json`.
+- `audio_generated.xml`: the five required SoundBank assets (lines 651967-652044; all `SoundBankLocalized=1`)
+  and their GUID/name/WwiseID resolved; 2,358 `MaxAttenuation` values counted in `audio_generated.xml`.
+- No viewer run was made here (DeepSeek read-only for code); viewer statements are source-line citations.
+
+### 6. UNKNOWN / not inspected
+
+- **Protected `>= 0x1478ed000` (not inspected):** `CSoundManager` constructor `0x14e1e4f60` (initial values of
+  fields `+0x108/+0x10c/+0x110/+0x114/+0x118` before options load), `rdse::CSoundEngine::SetListenerPosition`
+  `0x15221d440`, `PlaySoundEffect 0x1521ffec0`, `StopSound 0x152201830`, `SetState 0x15221af80`, `SetSwitch
+  0x15221c0f0`, `HandleWwiseCallbacks 0x152223460`, `UnregisterGameObject 0x15220a860`, `SetCameraPosition`'s
+  target `0x155fabf10` (via `0x144fc68d0`), STMG protected callees (`0x155fa1fb0`, `0x155faa4a0`,
+  `0x155fa5c90`, `0x155fad390`), and Wwise bank/media callbacks already listed in job 129 (some addresses are
+  of the old build; the installed-build ones in the calls above are >= boundary).
+- **Bus output pass:** the exact writer that turns a bus node's slots (0 Volume, 5 MakeupGain) into the gain
+  record read by `0x1450657c0` (`+0x1C/+0x20`) was not followed line by line; the voice-node/player path
+  proven in §2 covers slot 0, 4, 5, 11. properties 14/15/16 map to slots 12/13/14 (+0xB8/+0xBC/+0xC0) and `0x14506b950` copies
+  them into listener `+0x198/+0x19C/+0x1A0`, but their bank-level names beyond the slot table are not proven
+  here.
+- **Spatialization:** the complete formula from listener azimuth/elevation, spread/focus/cone and the 24-use
+  attenuation set to the 0x88-entry fields (`+0x30`, `+0x34`, `+0x48..+0x54`, `+0x78`, `+0x7C`, output
+  `+0x3c/+0x40/+0x44`) is only partly decoded; which curve-use indices feed `s_f8`/`s_f0` in `0x144fd6ae0`
+  and the `+0x27x` fields in `0x144fd5b40`, and the meaning of table `0x1472dfef4`, are UNKNOWN.
+- **Game-side Audio template fields:** consumer of `MaxAttenuation` (+0xF0), `ActivationRangeOffset` (+0xEC),
+  `Cluster*` (+0xE0..+0xE8), `StopEvent` (+0xF4), `ClusterEvent` (+0xF8) in the sound/mixer runtime is not
+  traced; only the template reader `0x142a6b970` and shipped counts are proven.
+- **Game-parameter builtins 3 and 7** (`2530703640`, `3073745436`, `900629543`) have no named consumer in the
+  plain code inspected; likely listener-motion RTPCs (compare the three `0x142d0e130` motion sends), not
+  confirmed.
+- 4 trailing zero bytes of STMG (3,823-byte payload parsed to 3,819 by the `Settings::read` layout) have no
+  read site in `bank.rs`; significance UNKNOWN (zero, no effect observed).
+
+## Anno 1800: Wwise mixer — buses, volumes, RTPCs, distance and side (job 35, 2026-12-27, installed exe + shipped files)
+
+**Boundary and exe.** All Anno 1800 addresses are of the installed
+`C:\Program Files (x86)\Steam\steamapps\common\Anno 1800\Bin\Win64\Anno1800.exe`, SHA-256
+`C323FD6BE31BEF2CFD30A80CC6585818BA01E99799DC48E47862AB5A150DA1E7`, byte-identical to `tools\Anno1800.exe`
+(430,808,600 bytes). Anno 1800 has no protected-code boundary; all addresses below were read and byte-checked in this
+file. No Anno 117 value is used for 1800. The viewer is `rust/sound` as it stands on 2026-12-27 (read-only here; line
+references are to that source). No viewer run was made for this job.
+
+### 1. Shipped 1800 Wwise data, Init bank and STMG (PROVEN)
+
+- **Banks and Init bank (shipped).** The archives list 59 `.bnk` files: 51 in
+  `data/sound/generatedsoundbanks/windows/` and 8 in `de_de/`, `en_us/`, `fr_fr/`, `ru_ru/` (two banks each:
+  1648518890, 4028561937). `soundbanksinfo.json` is 97,994,431 bytes (`SchemaVersion 12`, `SoundbankVersion 135`).
+  Three root files are older builds (`init.bnk` v0x84 42,534 B, `1394120207.bnk` v0x84 169,274 B, `2687330899.bnk`
+  v0x86 474,870 B); the audio loader uses the bank named `Init`, **`1355168291.bnk`** (49,100 B, v0x87):
+  chunks `BKHD` at 0 size 32 (version `0x87`, bank id `1355168291`), `INIT` at 40 size 268, `STMG` at 316 size
+  14,570, `HIRC` at 14894 size 34,002, `ENVS` at 48904 size 168, `PLAT` at 49080 size 12. `1355168291.xml` (16,701 B)
+  and `.json` (21,610 B) name the bank's 6 `IncludedAuxBusses` and the 13 game parameters / 9 state groups it
+  includes; the companion `1355168291.txt` (110,648 B) holds the full name tables: 152 switch groups (lines 1-153),
+  their switches (154-461), 52 state groups (462-515), 254 states (516-770), 14 game parameters (943-957), 216 audio
+  buses (962-1179), 6 auxiliary buses (1180-1187), 27 effect plug-ins (1188-1215).
+- **HIRC of the Init bank (shipped).** 423 objects: 170 type 1 (`State` — state value bundles), 216 type 8 (`Bus`),
+  1 type 14 (`Attenuation`, id 820374732), 10 type 16, 16 type 17, 6 type 18, 2 type 19, 2 type 21. The 216 buses
+  all parse to their last byte with the `bank_135::bus` layout (see §2); 170 state bundles are type 1 with
+  `{u16 count, u16 prop ids[count], f32 values[count]}` (checked on all 170; e.g. bundle 698596086 has prop
+  `0x05 = -108`, bundle 142326930 `0x05 = -96`, bundles 474476315 / 155012157 `0x02 = 400` / `800`).
+- **STMG payload (file offset 324, 14,570 B) and its loader `0x144a0d7a0` (1579 B; called at `0x144a0beb1` in
+  `0x144a0bb20`).** Bytes `00 00 48 c2` = f32 **quietest -50.0 dB**; next `00 02` = u16 **512**, `e8 03` = u16
+  **1000** (the loader reads the f32 at `0x144a0d7e1` and passes it to `0x1449f05c0` (jmp `0x15980a050`) at
+  `0x144a0d7f2`, then reads two u16 at `0x144a0d807` and `0x144a0d82c` and passes them to `0x1449ef210` (jmp
+  `0x159808d30`) at `0x144a0d817` and `0x1449ef1c0` at `0x144a0d83c`; the frames of those three external setters
+  were not followed, so their names beyond quietest/max-voice-like counters are **UNKNOWN**). Then `34 00 00 00` =
+  **52 state-transition groups** (read at `0x144a0d85a`; each record: group u32 at `0x144a0d8a6`, one u32 at
+  `0x144a0d8c1`, change count u32 at `0x144a0d91a`, then change entries of 12 bytes read at
+  `0x144a0d956..0x144a0d98e`; group lookup `0x144a07e10` at `0x144a0d8db`, field set `0x144a08e00` at
+  `0x144a0d8ff`, transition entry `0x144a07fe0` at `0x144a0d9ae`). Only groups 429095583 (2 changes), 220323992 (4),
+  2868148442 (2), 3799715075 (23) have changes; all others 0. Next **152 switch groups bound to game parameters**
+  (count read at `0x144a0d9ed`; loop from `0x144a0da10` reads group/parameter/byte/steps at
+  `0x144a0da2a..0x144a0da84` and stores through `0x144a24ed0` at `0x144a0dad8`; each: group u32, parameter u32, u8 0,
+  step count u32, steps `{f32 x, u32 switch, u32 zero}`). All 152 group
+  ids match the 152 switch groups of `1355168291.txt` (exact set). Next **278 game-parameter defaults** (count at
+  `0x144a0db29`; each 21 bytes: id u32, value f32, ramp kind u32, up f32, down f32, builtin u8; saved by
+  `0x144a21620` at `0x144a0dba6`, ramp by `0x144a22140` at `0x144a0dc12`, built-in list by `0x144a1d0f0` at
+  `0x144a0dc41`). The loader consumes 14,566 of 14,570 bytes; 4 trailing zero bytes are not read (**UNKNOWN**,
+  likely padding, no effect).
+- **Quietest threshold (PROVEN).** STMG's -50 dB enters through `0x1449f05c0` (jmp `0x15980a050`). The runtime
+  test `0x1449f4830` computes `v1 = db_to_linear(f[voice_obj+0x60])` (see §2 polynomial) and returns
+  `f[0x145e5d370] >= v1 * f[voice_obj+0xc8]`; a voice is silent when true. The companion setter `0x1449f04a0`
+  accepts only `-96.3 <= dB <= 0` (`-96.3000031` at `0x144f6f0a0`), stores the dB at `0x145e5d374` and the linear
+  threshold at `0x145e5d370` (`max(db_to_linear(dB), 10^(dB*0.05))`, constants same as §2).
+- **Notable STMG defaults in 1800 (shipped bytes).** `Menu_Volume_Master` 1322396954 = **100**, ramp kind 0;
+  `Menu_Volume_Music` 3299253673 = 100 (0); `Menu_Volume_SFX` 1363744781 = 100 (0); `Menu_Volume_UI` 3289179582 =
+  100 (0); `Menu_Volume_VO` 3305957125 = 100 (0). `gp_day_light_percentage` 623618941 = 1, ramp 1 (0.2/0.2);
+  `gp_festival_music_volume` 1294525760 = -60, ramp 2 (4/3); `gp_ui_notif_ani_volume` 3231709762 = -48, ramp 1
+  (10/5); `gp_voice_vol` 3571975397 = -50, ramp 2 (0.5/5); `Camera_Height` 587070286 = 0, ramp 1 (80/80);
+  `Camera_Height_01` 3568377244 = 0; `Camera_Height_to_terrain` 3787491416 = 0; `Listener_Height_to_terrain`
+  2183616677 = 50; 3697869225 = 50; 1899712512 = 0. Built-ins: 1240670792 = builtin 1 (0, ramp 0), 1437246667 =
+  builtin 2 (0, ramp 0), 2141048674 and 2530703640 = builtin 3 (0, ramp 0), 900629543 = builtin 7 (0, ramp 1 5/5).
+  `Productivity` 4245494245 = 0, ramp 0; `ES1_coastline_cliff` 334204036 = 0, ramp 2 (0.5/3);
+  `gp_sfx_env_weather_rain` 239104670 = 0, ramp 0. (Names from `assets.xml`: Productivity asset 9818519 →
+  4245494245; ES1_coastline_cliff GameParameter 9818615 and SwitchGroup 247002 → 334204036; gp_sfx_env_weather_rain
+  9818744 → 239104670; SW_rain SwitchGroup 323625776; SW_productivity SwitchGroup 206382.)
+- **Global RTPC wrappers and option callbacks (PROVEN).** The five Anno 1800 volume calls are not named
+  `gp_volume_*`; they drive the five `Menu_Volume_*` RTPCs through one queue wrapper:
+  - `SetMasterBusVolume 0x144020760`: `b9 1a 2d d2 4e` at `0x144020797` = `0x4ED22D1A` = **1322396954**; call
+    `0x1449efd00` at `0x1440207a0` (`e8 5b f5 9c 00`).
+  - `SetMusicBusVolume 0x144020960`: `b9 a9 9d a6 c4` at `0x144020997` = **3299253673**; call at `0x1440209a0`.
+  - `SetSFXBusVolume 0x144020b60`: `b9 0d 18 49 51` at `0x144020b97` = **1363744781**; call at `0x144020ba0`.
+  - `SetUIBusVolume 0x144020d60`: `b9 be e5 0c c4` at `0x144020d97` = **3289179582**; call at `0x144020da0`.
+  - `SetVoiceBusVolume 0x144020f60`: `b9 05 e7 0c c5` at `0x144020f97` = **3305957125**; call at `0x144020fa0`.
+  Each checks `b[arg1+8]!=0` (sound engine running) and calls `0x1449efd00(id, value, -1, 0, 4, 0)`; on failure it
+  logs the matching `Changing ... Volume using Set...BusVolume() failed!` string (0x1454999c0, 0x145499958,
+  0x145499760, 0x1454996f8, 0x145499810) and returns 0. `0x1449efd00` jumps to `0x1449f1c40`, which stores the
+  command at `[0x1462b82c8]`: `+0xc` id, `+0x10` value, `+4` game object (**-1** = global), `+0x14` 0, `+0x18` 4
+  (curve shape, linear), `+0x1c` 0, `+0x20` 0 (`0x1449f1cbd..0x1449f1ce0`). `ChangeRTPCGlobal 0x144020180` uses
+  the same queue call at `0x1440201c2` with `(id, value, -1, 0, 4, 0)`; `ChangeRTPCValue` lives at `0x14401ff80`
+  and `0x144022ab0`.
+  - **Options callbacks:** 0x1403f1e90 (master, call site 0x1417e917c), 0x1403f1f90 (music, 0x1417ecc83),
+    0x1403f1f10 (UI, 0x1417ebfd5), 0x1403f2010 (voice, 0x1417ebf11), 0x1403f2090 (SFX, 0x1417ea7fb), all inside
+    the options/UI builder `0x1417e8900`. Each receives a normalized float `farg2`, calls the matching `Set*` with
+    **`farg2 * 100.0`** (constant `100.0` at `0x14550dde8`), and on success rounds (`0x14499c6a4`) and stores the
+    integer 0..100 into the settings object `[0x1462bc270]` at `+0x14c` (master), `+0x150` (music), `+0x154` (UI),
+    `+0x158` (voice), `+0x15c` (SFX).
+  - **Startup/apply:** `rdgs::CSoundManager::RegisterGlobalSoundGameObjects 0x14076de10` reads those five ints
+    (`+0x14c/+0x150/+0x154/+0x158/+0x15c`) and calls `SetMasterBusVolume` (0x14076de71), `SetMusicBusVolume`
+    (0x14076e022), `SetUIBusVolume` (0x14076e1c4), `SetVoiceBusVolume` (0x14076e36c) and, for SFX, wrapper
+    `0x14076c2e0` (0x14076e505 → 0x144020b60). Failure logs `SoundManager FAILED to set initial Master/Music/UI/Voice/
+    SFX Volume` (0x1450c95a0, 0x1450c9570, 0x1450c9540, 0x1450c9698, 0x1450c9668). `0x14076e7d0` resets all five to
+    100 (calls at 0x14076e800/843/87d/8b3/8f2, callers 0x14249ab40, 0x1425cb1d0). Script/console setters
+    `rdgs::CScriptGame::SetMasterVolume 0x1415f7910` / `SetMusicVolume 0x1415f75e0` call `0x14076c220` /
+    `0x14076c280`, which pass the value **without** ×100 (0..100), and log `Could not set ... Volume from Console
+    command!` (0x1451821b0, 0x145182270).
+
+### 2. Buses, node slots and gains (PROVEN unless marked)
+
+- **The 216 Init-bank buses (shipped).** Two roots: `Master Audio Bus` 3803692087 and `Master Secondary Bus`
+  805203703 (both parent 0, same device/shareset id 3859886410). 216 of 216 have names in `1355168291.txt`.
+  76 buses carry curves, 40 carry state groups. State groups used by buses (number of buses with a state entry):
+  3349761223 `ST_region` 16, 3799715075 `ST_screen` 18, 2178957281 `ST_in_promo_popup` 2, 2235834131 `ST_mus_type`
+  3, 2820230474 `ST_window_minimized` 1, 220323992 `st_daytime_period` 3, 429095583 `st_aui_game_speed` 6,
+  1118841078 `sound_system` 1, 1432334847 `sf_aui_gen_meta_mute` 7. Own bus property rows (id: buses): `0x00`
+  Volume 7, `0x02` Pitch 4, `0x03` LPF 27, `0x04` HPF 19, `0x05` BusVolume 108, `0x0E` 204, `0x13` 15, `0x14` 1,
+  `0x15` 1, `0x1B`/`0x1C`/`0x1D`/`0x20` each 216. Curve drive indices (bit numbers, see below): 0:28, 3:18, 4:11,
+  5:47, 39:4, 40:1, 41:2, 44:2, 45:2 (115 curves).
+  - **Chain and examples:** `Master Audio Bus 3803692087` → `Muted_When_Minimized 2709433292` (prop-free; curve
+    parameter 1322396954 (Menu_Volume_Master), drive 5 (BusVolume), scaling 2, points `(0,-1,6)(100,0,4)`; state
+    group 2820230474 state 765829618 → bundle 698596086 prop `0x05 = -108`) → `PREMASTER 3090939626` (BusVolume
+    +10) → `INGAME 984691642` (BusVolume +4) → `SFX 393239870` (BusVolume **+19**; curves gp_volume_sfx
+    1363744781 dr5 sc2 `(0,-1,7)(100,0,4)` and Camera_Height_to_terrain 3787491416 dr5 sc2
+    `(0,-0.20567,9)(9,-0.20567,4)(47,0,9)(200,0,4)`; states ST_screen/ST_aui_game_speed (Pitch +400/+800 cents on
+    SFX via bundle 474476315/155012157)/sf_aui_gen_meta_mute (-108 on bundle 231051797)), `Buildings 1213198520`
+    (HPF `0x04=10`, no BusVolume; 4 curves: dr41 dr4 dr0 dr3; states ST_screen in_meta/in_newspaper → -96 bundles),
+    `Animals 949388280` (LPF `0x03=10`, BusVolume +10, prop `0x15=-13`, curves dr41/dr3), `Combat 2764240573`
+    (BusVolume -13, curves dr44/dr0/dr45); `MUSIC 3991942870` under INGAME (BusVolume -8; gp_volume_music
+    3299253673 dr5 sc2 `(0,-1,1)(100,0,4)`; states ST_screen, ST_in_promo_popup, sf_aui_gen_meta_mute);
+    `VO 1534528548` directly under PREMASTER (BusVolume -10; Camera_Height dr0 and gp_volume_vo 3305957125 dr5
+    curves; ST_screen states); `VO_3d 1701182122` → `VO_commands 3132327733` (BusVolume -16; camera dr0 and
+    gp_volume_vo dr5 curves); `UI 1551306167` under PREMASTER (LPF 10, BusVolume -2; gp_volume_ui 3289179582 dr5
+    curve; ST_screen states). `3d_music 35781156` and `Mid_Impact` etc carry prop `0x13=-16/-13` etc.
+- **Node property slots (PROVEN tables).** `0x1449ff490` (accumulator, called by node resolve `0x144a13dc0` at
+  `0x144a14119` and bus resolve `0x144a28bb0` at `0x144a28c14`) uses a **73-entry int32 table at `0x144f79ac0`**
+  mapping bank property id → 32-bit float slot (sentinel **27** = dropped; property ids ≥ 73 skipped at
+  `0x1449ff518`):
+  | prop | slot | | prop | slot | | prop | slot |
+  |---|---|---|---|---|---|---|---|
+  | `0x00` Volume | 0 | | `0x06` MakeupGain | 5 | | `0x18` OutputBusVolume | 11 |
+  | `0x02` Pitch | 1 | | `0x13` | 6 | | `0x19` | 12 |
+  | `0x03` LPF | 2 | | `0x14` | 7 | | `0x1A` | 13 |
+  | `0x04` HPF | 3 | | `0x15` | 8 | | `0x21` | 14 |
+  | `0x05` BusVolume | 4 | | `0x16` | 9 | | `0x3C..0x45` | 15..24 |
+  | | | | `0x17` | 10 | | `0x48` | 25 |
+  (props `0x01`, `0x07..0x12`, `0x1B..0x20` and the rest map to 27 = dropped). `0x1449ff490` first adds each
+  f32 of the node's own `Props` blob at `node+0xA8` (u8 count, byte ids, f32 values) into `slot[table[id]]` by
+  `addss` (`0x1449ff555`), then adds evaluated curves (§ below) and state bundle values (`if b[node+0x20]!=0`,
+  `0x1449ff608..`; state values are `addss` into the same slots — earlier job 4a proof at `0x1449ff6d1..6e3`).
+  The 27 sentinel explains the `0x1B/0x1C/0x1D/0x20 = 100/0/100/0/100` present on all 216 buses: they are
+  deliberately dropped and are not volume.
+- **Curves: `drives` is the bit index, not the property id (PROVEN, corrects the comment in `bank_135.rs`).**
+  The curve-add virtual method at `0x144a02820` (slot `+0x1D8` of node vtable `0x144f7ef10`) jumps to
+  `0x144a06870(arg1=node+0x30, parameter, byte1, byte2, drives_varint, u32, scaling, points, count, bool)`. It
+  registers the curve with `0x144a22180` (at `0x144a06955`) and then tests and sets bit **`drives`** in the 64-bit
+  mask at `q[q[node+0x30]+8]` (`bt rax,rdx` / `bts rax,rdx` at `0x144a06975..7f`). The accumulator walks the set
+  bits of that mask (`0x1449ff598`), maps bit `b` through the 64-entry table at **`0x144f79ed0`** to a property id
+  (table: bit 0..5 → `0x00,0x01,0x02,0x03,0x04,0x05`; 6 → `0x3B`; 7 → `0x06`; 11..14 → `0x2F,0x30,0x36,0x0B`;
+  17..19 → `0x07,0x0C,0x0D`; 23 → `0x47`; 24 → `0x0E`; 34..45 → `0x1B,0x1D,0x1C,0x21,0x17,0x13,0x14,0x15,0x16,
+  0x18,0x19,0x1A`; 47..57 → `0x48,0x3C..0x45`; value `73 (0x49)` = drop), evaluates the curve by bit with
+  `0x1449c8e40(manager, node+0x30, bit, ctx)`, and if `table[bit]<73` and the target slot is not 27 adds the
+  result into the same slot array (`addss` at `0x1449ff5ee`). Bit 15 has table entry 73: it is the **Transition**
+  curve index, read explicitly at `0x144a4d936` (see job 4c), and adds nothing to slots. Bank `0x87` curve record
+  layout (`bank_135::curves`) therefore matches, but `bank_135.rs::drives` currently maps only `0|5` → Volume,
+  `2` → Pitch, `15` → Transition and marks **all other indices Other**: this drops curves on MakeupGain (bit 7),
+  OutputBusVolume (bit 43), filters (bits 3/4) and props `0x13..0x1A` (bits 39..42,44,45); in the Init banks alone
+  40 of 115 bus curves use indices 3,4,39,40,41,44,45 and are ignored by that mapping (their slots 2/3/6..13 are
+  not applied as curves; filters not built in this source).
+- **dB→linear and linear→dB formulas (PROVEN, identical polynomial to the engine's other users).**
+  - dB→linear (`0x144a520d0` at `0x144a52130..9a`, `0x144a53b60` at `0x144a53bb9..c1b`, `0x1449f4830`,
+    `0x144a2db20`, `0x144a82340`, etc.): `t = dB * 0.0500000007` (float at `0x14550d530`: `cd cc 4c 3d`); if
+    `t >= -37` (`-37` at `0x144f6f114`): `i = trunc(t * 27866352 + 1.06535322e9)` (constants at `0x144f6f108`,
+    `0x144f6f10c`), `m = float_bits((i & 0x7FFFFF) + 0x3F800000)`, `e = float_bits(i & 0xFF800000)` (written as
+    `(m * 0.325189769 + 0.0208057724) * m + 0.653043449) * e`), constants `0.325189769` `0x144f6f0f4`,
+    `0.0208057724` `0x144f6f0f0`, `0.653043449` `0x144f6f0f8`; else **0**.
+  - linear→dB (`0x144a81c20` at `0x144a82053..d2`): for positive `t7`: `m = float_bits((bits(t7)&0x7FFFFF)+
+    0x3F800000)`, `((m^3-1)*1.15811861/(m+1)^3)*20 + (exp-127)*6.02060032` (`1.15811861` `0x144f6f0fc`,
+    `6.02060032` `0x144f70998`, `20` `0x14550dce0`, `127` `0x14550de04`).
+- **Voice gain, MakeupGain, bus chain (PROVEN formulas; some field roles UNKNOWN, named below).**
+  - Per active voice the render update `0x144a40d00` calls `0x144a520d0` (`0x144a40d3c`). It checks
+    `q[voice+0x130]+0x18` flags, then `f[voice+0x10] = db_to_linear(f[node+0x60]) * f[node+0xc8]`
+    (`0x144a52130..0x144a5219a`, node = `q[voice+8]`). The same product is tested against the quietest threshold
+    in `0x1449f4830`. If `b[node+0x10c]&8` is set it calls `0x1449f2d10(node)` (3D listener entries update) and
+    `0x144a2db20(node, node+0x140)` (distance-attenuation curve evaluation, §3), then `0x144a81860(voice)`
+    (refreshes connection list). The writer of `node+0x60` and `node+0xc8` was not followed (**UNKNOWN**).
+  - `0x144a53b60` (called from `0x144a52cc0` at `0x144a52d53` and `0x144a53241`) forms
+    `dB = f[node+0x1ec] + f[node+0x8c]`; if changed, `v1 = 1` or the ramp factor from
+    `q[q[voice+0x130]+0x10]` (`f[ptr+4]`, or `* f[ptr]` when flag bit 0x20 is set), then
+    `f[voice+0x1b0] = db_to_linear(dB) * v1`, `f[voice+0x1ac] = dB` (`0x144a53b7a..0x144a53c28`).
+    `f[node+0x8c]` is **slot 5 = MakeupGain** (INFERRED: embedded slot array base `+0x78`, consistent with
+    LPF slot 2 read at `+0x80`, HPF slot 3 at `+0x84` in `0x144a52dcb..` and the table `0x144f79ac0`; the base
+    addition was not read as a separate instruction). `node+0x1ec` is a
+    second dB field whose only reader in the sound range is this instruction; its writer was not found in
+    `0x1449e0000..0x144a90000` (**UNKNOWN**). `f[voice+0x1b0]` is the linear Makeup/level factor passed as
+    `arg4` into `0x144a813f0` at `0x144a52daf` / `0x144a532ba`.
+  - `0x144a813f0(voice, node+0x18, listener_id, f[voice+0x1b0], flag, ...)`: for each connection in
+    `q[voice+0x30]` (walked through `+0x48`) it sets target gain `f[conn+0x14] = (f[voice+0x1b0] *
+    f[voice+0x10]) * f[conn+0x160]` (or 0 when the connection's fade bit 1 is set), swaps/copies the channel
+    matrices `q[conn+0x30]`/`q[conn+0x38]`, updates pan matrix through `0x144a2e890` or `0x144a2ea60`, and applies
+    fades using `conn+0x10..+0x1c`, `+0x160`, `+0x164`, `+0x170` (`0x144a81573..0x144a817e0`).
+  - `0x144a81c20(node, arg2)` (called from `0x144a40d00` at `0x144a40e50`/`0x144a40f3e`): maintains
+    `f[node+0x184] = db_to_linear(f[node+0x8c])` (MakeupGain slot 5, cached in `+0x188`), multiplies it with
+    `v3 = 0x144a16430(q[node+0x50], &home_8)` (1 when `+0x50` is null) and each connection's 3D/gain factors;
+    stores `conn+0x164` in dB (linear→dB approximation plus `f[buffer+0x14]`) and `conn+0x160` linear, sets the
+    quietest bit by `f[0x145e5d374]`, rotates `conn+0x10/18` from `+0x14/+0x1c`, and calls `0x144a2d620` for the
+    distance filters (`0x144a8202c..0x144a822a3`).
+  - `0x144a82340(voice)` (called from `0x144a40d00` at `0x144a4110f`, and from `0x144a52cc0` at
+    `0x144a53233`): walks the bus/duck list at `voice+0x48` (count `+0x50`, 16-byte entries, bus pointer
+    `q[entry]`): `dB = f[bus_node+0x14] - max(f[bus_node+0x360], f[entry+8])`; `f[voice+0x160] *=
+    db_to_linear(dB)` and `f[voice+0x164] += dB`; quietest bit 0 of `voice+0x170` = `f[0x145e5d374] >=
+    f[voice+0x164]` (`0x144a823b4..0x144a8247c`). The roles of `bus_node+0x14`, `+0x360`, `entry+8` beyond the
+    arithmetic are **UNKNOWN** (this is the bus output/duck gain path feeding the voice connections).
+  - `0x144a7c050(voice, source_buffer, conn)` mixes a voice into its bus: it clamps the two filter targets
+    (`max(voice+0xe0, voice+0xd8)` and `max(voice+0xe4, voice+0xdc)` to 0..100, `0x144a7c14e..0x144a7c225`) and
+    computes the two gain factors `home_10 = f[conn+0x10]*f[conn+0x18]`,
+    `home_14 = f[conn+0x14]*f[conn+0x1c]` (`0x144a7c309..0x144a7c341`). It calls `0x144a51080` / `0x144a50fd0`,
+    which filter the source (if non-bypassed) and call `0x144a86dc0` (`[0x145e5d358]`). `0x144a86dc0` loops over
+    every source channel and target channel and calls `0x144a86cb0` with ramped gain
+    `start = f[matrixA + idx] * home_10`, `end = f[matrixB + idx] * home_14` (`matrixA=q[conn+0x38]`,
+    `matrixB=q[conn+0x30]`, `idx = aligned(dst_channels)*src + dst`, ramp slope `* (1/block_samples)` from
+    `arg6`; `0x144a86ebe..0x144a86ee4`). So pan/channel gains act per source→target channel pair, ramped over the
+    block. The two connection float pairs `+0x10/+0x14` and `+0x18/+0x1c` are used as start/end scalars here; the
+    engine writes them in `0x144a813f0`/`0x144a81c20` (above).
+
+### 3. RTPCs, curves, built-ins and camera values (PROVEN where cited)
+
+- **Curve evaluator `0x1449c5540`** (called for every curve; shapes jump table `0x144a04ac0`): scaling byte
+  `i[table+0xc]`: **2** = gain→dB (`<= -1` → `-4096` at `0x14550df6c`? exact bytes: `-4096` `00 00 80 c5` at
+  `0x144f7099c`, `+4096` `00 00 80 45` at `0x14550df6c`; otherwise `20*log10(1+x)` through the mantissa
+  polynomial at `0x1449c5951..0x1449c59e4`), **3** = `10^x` (`0x1449c58e1`), **4** = `10^(x/20)` (`0x1449c5881`,
+  multiplies by `0.05` at `0x14550d530`), any other = raw. Shipped 1800 banks use only scaling 0 and 2 for the
+  curves examined (Init buses, 47 sampled attenuation objects). `curves.rs` implements the same shapes and
+  scaling 2, but its `SILENT = -4096.0` is still a typed constant (the exe bytes were read here, not yet in the
+  Rust source); `Drives` does not distinguish slot 7/43 etc (see §2).
+- **Parameter lookup/defaults:** `0x144a1e170(manager, id, opt_found)` returns `f[record+0x10]` or 0; records are
+  created by `0x144a1e500`; default written by `0x144a21620`; ramp kind at `+0x14`, up/down at `+0x18/+0x1c`
+  written by `0x144a22140`; built-in lists appended by `0x144a1d0f0`. `0x144a219f0` / `0x144a21690` ramp a value
+  (main chat already documented in `curves.rs`). The viewer `bank.rs::Settings::read` matches the STMG layout
+  except it ignores the trailing 4 bytes, and treats all 152 switch groups as `follows` (verified: parsed all
+  152 of the Init bank).
+- **Built-ins and camera/listener values:** `ear.rs::built_in` knows only `DISTANCE=1` and `AZIMUTH=2`. In 1800
+  STMG the built-ins are 1240670792 (1), 1437246667 (2), 2141048674 and 2530703640 (3), 900629543 (7);
+  `0x144a58220` sends per-object parameters 1..7 through `0x144a21560` at `0x144a5830f..0x144a583d1`:
+  1 = `f[entry+0x24]` (distance ratio), 2 = azimuth in degrees (`home_8*57.2957764`, constant `0x144f7cef0`),
+  3 = elevation in degrees (`home_10*57.2957764`), 4 = `f[entry+0x28]*57.2957764`, 5 = `f[entry+0x40]`,
+  6 = `f[entry+0x3c]`, 7 = `f[entry+0x2c]*57.2957764` (entry/listener structure `t1`). The six camera/listener
+  global values are sent by `0x140269540` through `0x144020180`: 587070286, 3568377244, 3787491416,
+  3697869225, 2183616677, 1899712512 (already proven in the 2026-12-26 section; addresses rechecked here, the
+  caller list of `0x144020180` includes `0x140269540`).
+- **Ear/region/daytime assets:** 1800 `SessionSoundConfig` asset **9899004** (assets.xml line 2340735) has
+  `ListenerPositionInterpolationValue 0.2`, `ListenerPositionInterpolationValue_WorldMap 0.2`,
+  `ListenerPositionExponent 3`, `ListenerCameraHeightLow 6`, `ListenerCameraTransitionHeight 24`,
+  `ListenerMaxHeight 30`, `DaytimePeriod_StateGroup 205110`, `DaytimeProgressRTPC 205105`,
+  `DaylightPercentageRTPC 205111`; `MetaSoundConfig` asset **9899005** (line 2341721) has `STRegionConfig` and
+  `STRegionGroup` (ST_region 3349761223 as read by `around.rs` through the asset's Wwise id mapping). The ear rule
+  `0x14026a280` / sender `0x140269540` and day clock `0x1409b1b00` are the addresses already proven in the
+  2026-12-26 sections above; `ear.rs` implements the formula with these asset values.
+- **Azimuth/elevation formula in 1800:** `0x144a30500` (callers `0x1449e7760`, `0x144a58220`) uses listener
+  position `+0x78/+0x7C/+0x80` and rows `+0x3C..0x44` right, `+0x48..0x50` up, `+0x54..0x5C` forward (proven
+  earlier in the 2026-12-26 job 4e section; rechecked caller chain) and returns `[r8]` azimuth = fast
+  `atan2(dA,dC)`, `[r9]` elevation = fast `asin(dB/|rel|)` in radians.
+
+### 4. Distance attenuation and side/panning (PROVEN core; spatialization details partial UNKNOWN)
+
+- **Attenuation object bank layout (shipped + parsed).** `bank_135::attenuation` reads flag u8 (bit 0: cone
+  present → skip 20 bytes), **7 use-first-index bytes**, u8 curve count, then each curve `{u8 scaling, u16
+  point count, points f32 x,f32 y,u32 shape}`. All 47 attenuation objects in four sampled v0x87 banks (1009614236
+  has 3, 226190933 7, 2436901765 30, 3079772663 7) parse exactly to their last byte. None has a cone (flag=0 in
+  all 47). In every sample the first three use bytes are 0 (`uses[0..2] = 0,0,0`), and uses 3..6 point to later
+  curves; e.g. object **64846912** (210 B) uses `[0,0,0,1,2,3,4]`, 5 curves: #0 `sc=2` points
+  `(0,0,9)(0.001,0,9)(5,0,1)(20,-0.80047375,7)(25,-1,4)`, #1 `sc=0` `(0,0,9)(0.0020832,0,4)(25,78,4)`, #2 `sc=0`
+  `(0,0,7)(25,26,4)`, #3 `sc=0` `(0,50,4)(25,0,4)`, #4 `sc=0` `(0,0,4)(15,30,9)(25,30,4)`; object 145262014
+  (78 B) uses `[0,0,0,255,255,255,255]` with only curve #0 (to 25, -1). Curve x runs up to the object's distance
+  scale (15..37 units in samples); 255 = use absent. `bank_135.rs` reads only `uses[0]` and keeps only curve #0
+  (use 0) as a Volume curve; uses 1..6 are not kept.
+- **Runtime attenuation set and distance inputs.** `0x1449f44e0(node+0x120)` resolves the active attenuation
+  record (hash by id, global manager `[0x1462b82f8]+0x180`); `0x1449f55f0(node, record)` copies scalars
+  `record+0x20/+0x24/+0x28` to `node+0x128/+0x12c/+0x130` and adds each 0x30-byte curve record `record+0xe0`
+  through `0x144a22180`; `0x144a2d620` and `0x144a2db20` read seven use indices at `record+0xd8..+0xde`.
+  Per emitter/listener entry (0x68 bytes, array at `node+0x140`, count `+0x148`), `0x144a2e620(emitter, scale,
+  entry)` computes `d = sqrt((entry+0x18 - emitter+0x78)^2 + (entry+0x1c-0x7c)^2 + (entry+0x20-0x80)^2)`,
+  stores **`entry+0x24 = d / (scale * f[emitter+0x84])`** (`0x144a2e6b1..0x144a2e6e0`), and fast angle
+  approximations into `+0x28` and `+0x2c` (polynomial constants `84.3146591`, `-242.719955`, `262.813049`,
+  `-131.11235`, `29.6615391`, `-1.45183837`, `1.53795266`, `π`; `0x144a2e720..0x144a2e857`).
+- **Use 0,1,2 = per-distance values; use 3,4 = distance filters; use 5,6 = two more curves (PROVEN addresses).**
+  - `0x144a2db20(node, entries)` reads use pointers `use0`/`use1`/`use2` at `record+0xd8/+0xd9/+0xda`; for each
+    entry it evaluates `0x1449c5540(curve, entry+0x24)` into `entry+0x30` (use0), `+0x34` (use1), `+0x38` (use2);
+    if `record+0xdf & 1` is set it computes a cone factor from `entry+0x28` against `record+0x18/+0x1c`,
+    stores `entry+0x5c` (0 inside, 1 outside, linear between), converts `(entry+0x5c * f[node+0x128])/20` dB to
+    linear (`0x144a2ddbf..0x144a2de1a`) and multiplies `entry+0x30` (`0x144a2de20`). Global curves at
+    `[0x1462b82d0]+0x50` (if byte `+3` set) evaluated with `entry+0x3c` multiply `+0x30/+0x34/+0x38`, and
+    `[0x1462b82d0]+8` (if byte 0 set) with `entry+0x40` multiplies `+0x30` (`0x144a2de2a..0x144a2dec8`). These
+    values feed the multi-emitter/listener weighting in `0x144a2ea60` (entries matching game object/listener at
+    `+0x50 == conn+0xd0`; selection among `+0x30/+0x34/+0x38` by `i[conn+0x4e8]? conn+0x16c` value 0/1/2, 1
+    otherwise; weights copied at `0x144a2ec50..0x144a2ec93`). `0x144a2ea60` also writes the connection's channel
+    matrix via `0x144a36fe0` (`0x144a2eee2` and `0x144a2f20f`) and blends multiple listeners by weights
+    (`0x144a30080..0x144a3011a`).
+  - `0x144a2d620(node, entries, voice)` (wrapper `0x144a2e610`, called from `0x144a81c20` at `0x144a8229e`)
+    reads use3/use4 at `record+0xdb/+0xdc`, evaluates them at `entry+0x24` and combines with global curves at
+    `[0x1462b82d0]+0x68/+0x80` (angles `entry+0x3c/+0x40`), cone-weight polynomials (constants
+    `9.30272222e-07`, `-0.000175465437`, `-0.00115175906`, `0.984305203`, `0.00316785835`, `-1.31912758e-10`,
+    `0.982247949`) into `entry+0x60/+0x64`, clamped 0..100, averaged and written to `voice+0xe0/+0xe4` (the
+    distance LPF/HPF targets). `0x144a7c050` clamps `max(voice+0xe0, voice+0xd8)` and `max(voice+0xe4, voice+0xdc)`
+    to 0..100 as the active low/high pass strengths (`0x144a7c14e..0x144a7c225`).
+  - `0x1449f3830(node, value)` evaluates use6 (`record+0xde`) and `0x1449f38d0(node, value)` use5 (`record+0xdd`)
+    (both 155-byte functions returning the curve value at `value`, called from `0x144a75690/75770` and
+    `0x144a75120/75200` respectively). Their consumer is proven in job 57 (57.4): use5 = spread, use6 = focus,
+    both percent 0..100, entering `0x144a2ea60` → `0x144a38110`; use 0/1/2 are the three parallel attenuation
+    curve values selected by `conn+0x16c`.
+- **Distance volume in the Rust viewer:** `ear.rs::Hearing::values` supplies parameter 0 = Euclidean distance
+  from the ear to the object's place plus the camera/ear values; `tree.rs::by_distance` picks the nearest node
+  with a `Reach` of its own and attaches only that `Attenuation` object's **first** curve (use 0) as a
+  `Drives::Volume` curve with parameter 0 (`ear.rs FAR=0`). Uses 1..6, the cone, the global curves, the per-listener
+  entry array and the distance filters (`0x144a2db20`/`0x144a2d620`) are not in the viewer (no filter module in
+  `rust/sound/src` as read).
+- **Side/panning (listener-relative channel gain matrix).** The node/3D state object read by `0x144a2e890` holds
+  four live inputs at **`+0x100` (x), `+0x104` (y), `+0x108` (spread/focus), `+0x10C` byte (mode, low 3 bits and
+  bit 3)** and cached copies at `+0x110/+0x114/+0x118/+0x11C` (`0x144a2e898..0x144a2e8f7`). `0x144a2e890(state,
+  target_channel_config, connection)` compares them; when equal and connection bit 1 of `+0x170` is clear it
+  copies the previous 2D channel matrix `q[conn+0x38]` to `q[conn+0x30]` (`0x1443d82b0` memcpy,
+  `0x144a2e943`); otherwise it calls **`0x144a36fe0(x*0.005+0.5 clamped 0..1, y*0.005+0.5 clamped 0..1,
+  spread*0.01, mode&7, target_channel_config, source_channel_config, matrix q[conn+0x30] (flat), speaker_config
+  from 0x144a3dc90(q[conn+0x58]+0x70))`** (`0x144a2e97b..0x144a2ea2c`). `0x144a2e890` is called for each
+  connection by `0x144a813f0` at `0x144a816da`. `0x144a2e350(conn..)` builds the matrix request for sources
+  with `q[conn+0x50]` (called `0x144a816ea`).
+  - `0x144a36fe0` (810 B) is the channel-matrix generator. It clears the matrix, branches on the two channel
+    config high nibbles `(arg>>8)&0xf` and low counts: identical configurations call `0x144a3a430` (identity /
+    copy; for stereo 0x200 it copies identically) or for type 1 call `0x144a37310` (big up/downmix+pan matrix
+    builder); mono/one-channel to stereo uses the speaker angle tables at `0x145e5d130` and `0x145e5d290`/
+    `0x145e5d200` (values `π/2 = 1.5707963`, `π/4 = 0.7853982`) with `0x144993860` and spherical-harmonic
+    coefficients in `0x144a3ba60` (`√3/2 = 0.866025388`, `√3 = 1.73205078`, `√(5/8)=0.790569425`,
+    `√15/2=1.93649173`, `√(3/8)=0.612372458`); other configs call `0x144a359f0` (stereo/multi-channel downmix
+    and upmix; includes a per-channel-config cache keyed by `(arg1,arg2)` at `arg4+0x68` and the
+    `0x145e5cf18`/`0x145e5cf58` layout tables). The exact per-layout gain equations inside `0x144a37310` and
+    `0x144a359f0` were not expanded line-by-line; the coordinate scaling, mode dispatch, matrix buffers and mixer
+    application are proven.
+  - **Mixer application (PROVEN):** `0x144a7c050` multiplies each matrix entry by the start scalar
+    `f[conn+0x10]*f[conn+0x18]` (start) / `f[conn+0x14]*f[conn+0x1c]` (end) and `0x144a86dc0` ramps per
+    source→target channel pair across the block via `0x144a86cb0` (loop `0x144a86eb0..0x144a86ef4`; 0x144a86cb0
+    builds 4-sample arithmetic gain vectors when the delta is large, constant when small). A voice with 1 source
+    channel and stereo output therefore gets its L/R from the mono→stereo matrix entries; a 2D/non-3D voice has
+    no 3D matrix change and is copied from the previous matrix.
+  - **Viewer:** `mixer.rs` lines 114-118 add every frame to `mix[0]` and `mix[1]` with the same `gain`; `timeline.rs`
+    has no channel-matrix or pan fields; `ear.rs` only evaluates `Drives::Volume|Fade` curves as one overall
+    loudness (`loud`), so azimuth affects only bank curves, never left/right. This is the side/pan gap.
+
+### 5. Switch/state variant selection and randomness (PROVEN)
+
+- **Switch container first play `0x144a6aa10`** (called from `0x144a72660` / node start path; vtable table
+  `0x144f7f148`): it builds a context (`s_350 = q[arg2+0x10]`, `s_348 = i[arg2+0x34]`, plus bytes from the
+  playing node) and resolves the current switch value `r2 = 0x144a1c850(arg1+0x100, &s_350,
+  i[arg1+0x124], i[arg1+0x120])` at `0x144a6aab6`. `0x144a1c850`: if `arg4 == 1` (state kind) it calls
+  `0x144a081e0(q[0x1462b82d8], arg3)` on the **state manager** `0x1462b82d8`; otherwise it calls
+  `0x144a25110(q[0x1462b8300], arg3, arg2)` on the **switch-group manager** `0x1462b8300` (both at
+  `0x144a1c873`/`0x144a1c862`). `0x144a25110` looks the group record up by `arg2`; if `i[record+0x20]==0` it
+  uses direct lookup `0x1449c9d40(record+0x38,&ctx)`, else it evaluates the RTPC threshold table through
+  `0x144a1e3b0(manager, record, &ctx)` and returns `0` when the index `>= i[record+0x18]`, else
+  `i[q[record+0x10] + index*4]` (the switch id array). That array is built by `0x144a24d50` from the STMG
+  steps: the second dword of each STMG step (the switch id) goes to the `record+0x10` u32 array; the table
+  `0x144a1f520` gets `{threshold bits, sequential float index, third dword}` (the third dword is not used by
+  `bank.rs`; in all 152 groups the byte between parameter and steps is 0).
+- **Usual fallback (PROVEN):** if the resolved switch id is not a key of the container's switch map (lookup walk
+  at `0x144a6ac91..0x144a6acc6`), `0x144a6aa10` jumps to the fallback at `0x144a6acc8` / `0x144a6ace2`, which
+  uses the `usual` child list (`container+0x128` / the list read after the usual id); a present-but-empty child
+  list plays nothing. On a switch change while active, `0x144a6b930` (called from state/switch notification)
+  loops playing instances and calls `0x144a6a640`, which compares old/new switch values, finds old/new child
+  lists in `container+0x130` (`+0x10` children, `+0x20` fade record) and does the per-child fades already proven
+  in the 2026-12-26 job 4b section (fade-out record+0 at `0x144a6bdca..`, fade-in record+4 at
+  `0x144a6a953..`, curve 4 linear; retention bit record bit 4 = 0x10). `0x144a6aa10`'s `0x144a6aa5a..` also
+  reads the "retrigger" byte (container `+0x98`, stored as record/again at bank `usual` + 1 byte; viewer reads
+  and ignores it).
+- **Shipped 1800 switch examples and why the viewer always plays one variant:**
+  - `SW_productivity` 1844637358 has STMG mapping to **Productivity** 4245494245 (asset 9818519; default **0**):
+    steps `0->A_lazy 3974162015`, `0.9->A_lazy`, `0.901->B_busy 1501130079`, `200->0` (switch id 0 is not a
+    container key → usual). Bank `1009614236.bnk` has four Switch objects (ids 120694881, 280978011, 604395914,
+    673121174): all `bykind=0 group=1844637358 usual=1501130079`, `A_lazy` has **empty child list**, `B_busy`
+    has one child ([638094988], [428999551], [662727424], [988358050]), plus one trailing 14-byte record
+    (skipped by `bank_135`). `rules_1800.rs` tells Productivity = 100 while the object shows `work01` else 0 (read at
+    `0x140db8334`), so only working buildings switch from A_lazy to B_busy.
+  - `SW_rain` 323625776 maps to `gp_sfx_env_weather_rain` 239104670 (asset 9818744; default **0**): steps
+    `0->A_rain_off 2050148609`, `0.00507->A_rain_off`, `0.00607->B_rain_on 3633993954`, `1->B_rain_on`. The
+    viewer never tells this parameter, so the value stays 0 and A_rain_off always plays.
+  - `ES1_coastline_cliff` 334204036 is both GameParameter 9818615 and SwitchGroup 247002 (same Wwise id): steps
+    `0->inactive 646500564`, `1->active 894613961`, `100->active`; STMG default 0 ramp 2 (glide 0.5/3). The
+    viewer never tells it, so inactive always plays. (All 152 Init-bank switch groups have STMG RTPC mappings;
+    many of their parameters are game values the viewer does not supply, so they stay at the STMG default and
+    always pick the same switch. Every parameter the game changes while playing through
+    `ChangeRTPCGlobal`/`ChangeRTPCValue` is otherwise only represented by its static STMG default in
+    `bank.rs::Settings::values`; `rules_1800.rs` adds only Productivity, gp_cluster_count, gp_cmd_ship_motion_speed;
+    `around.rs` adds region/day states and progress/daylight; `ear.rs` adds camera/listener values.)
+  - Viewer `tree.rs::turned` handles `By::State` from `told.states` and `By::Object` from STMG `follows` with
+    `Steps::at`; missing entry → usual (`rule.falls_back = true` for 1800); present empty list → nothing; no
+    live switch changes while a container plays (engine does `0x144a6a640` on change). In addition the viewer
+    tells only state groups `ST_region` 3349761223 and `st_daytime_period` 220323992 (`around.rs`); bus states
+    in the other 7 used groups (e.g., `ST_window_minimized` -108 dB on `Muted_When_Minimized` bundle 698596086,
+    `ST_screen` -96 dB on SFX/Buildings/VO_3d/MUSIC/UI, `st_aui_game_speed` Pitch +400/+800) are never told, so
+    those state changes and mute levels do not play in the viewer.
+- **Randomness (PROVEN addresses; viewer implements).** One generator per engine at `0x1462b82a0` seeded from
+  clock seconds (`0x1597f4fb0`): `state = state * factor + 1; number = state >> 33` (`rules_1800.rs::numbers`
+  reads factor and shift from the instructions at `0x144a4cceb`; constants also `scale` `0x144a14883`, percent
+  scale `0x144a908a4`, `half` `0x144a4b93e`, plain weight 50000 at `0x144a4d6c7`, least rate `0x144a4deed`).
+  `0x144a4cb90` random pick and shuffle/avoid-repeat (`random_mode` 1 = shuffle: each played once before
+  repeat; `played` bitset at container; `0x144a4da40` avoid list adds last picks and removes oldest when over
+  `avoid_repeat`; weights only applied when the playlist is not all plain 50000); `0x144a4c240` one child at a
+  time; `0x144a4cec0`/`0x144a4c4b0` next in order / continuous (flag bit 3, all children; flag bit 4 = global
+  shared place); `0x144a4d820` transition time: container+0x110 base ms + random range +0x114/+0x118, plus
+  property 0x0F curve ×1000 added (proven in job 4c), `0x144a4db60` minimum trigger rate. Viewer `chance.rs`
+  implements generator/seed/shuffle/avoid/weights/global/one-at-a-time/order/continuous using those exe numbers;
+  `tree.rs::Row` flags mode/random_mode/flags from `bank_135::Turns` (`flags & 8` continuous, `&2` starts over,
+  `&4` turns back, `&16` global).
+
+### 6. What the viewer has and what is missing for Anno 1800 (source read, PROVEN by lines)
+
+- **Has:** `bank_135` reads 216/216 Init buses and all nodes' property blobs/curves/states; `bank.rs::Settings`
+  reads STMG quietest, 52 state groups, 152 switch groups, 278 defaults; `tree.rs` follows parent chains, adds
+  node Volume/Pitch/BusVolume/MakeupGain/OutputBusVolume in dB, bus chain volumes (`VOLUMES_OF_BUS`), node and
+  bus curves (only Volume/Pitch/Transition/Fade), state bundle adds, attenuation use 0 as distance curve, and
+  switch container state/switch selection with usual fallback; `curves.rs` implements shapes/scaling/ramps;
+  `ear.rs` implements the camera ear rule, distance/azimuth built-ins, camera RTPCs and loudness; `chance.rs`
+  implements the exe random rules; `rules_1800.rs` gives the four object lists and Productivity/cluster/speed.
+- **Missing / wrong for 1800 (all proven above unless marked):**
+  1. `bank_135.rs::PROPS` lacks **LPF 0x03, HPF 0x04, and 0x13/0x14/0x15** (27+19+15+1+1 = 63 bus property
+     rows in Init bank) so these own values are never put into slots 2,3,6,7,8; it correctly drops
+     0x1B..0x20 (slot 27). No filter module exists in `rust/sound/src` (filters and distance LPF/HPF uses 3/4
+     are not applied).
+  2. `bank_135.rs::drives` uses property-id-like mapping (0|5 Volume, 2 Pitch, 15 Transition, rest Other);
+     the exe maps curve **bit index** through `0x144f79ed0`. Curves with indices 7 (MakeupGain), 43
+     (OutputBusVolume), 39..42,44,45 (props 0x13..0x16,0x19,0x1A) and 3/4 (filters) are currently dropped
+     (`Other`); 40 of 115 Init-bank bus curves are in those indices.
+  3. `curves.rs::SILENT = -4096.0` is still typed; exe bytes were read here (`0x144f7099c`, `0x14550df6c`).
+  4. `tree.rs` adds bank dB volumes uniformly but misses the separate MakeupGain/level dB chain and bus-chain
+     linear/duck fields of §2 (`node+0x1ec`, `voice+0x160/0x164`, `0x144a82340`); bus state/filter outputs are
+     not fed into the voice path; no live updates when values change.
+  5. **Distance:** only use 0 curve per nearest node is used; missing uses 1..6, cone, global distance curves,
+     per-listener entries (`0x144a2d620`/`0x144a2db20`), distance filters, and the engine's smoothing/weights.
+  6. **Side/panning:** no channel matrix, no pan x/y/spread/mode inputs, no `0x144a36fe0`/`0x144a37310`/
+     `0x144a359f0`, no listener speaker config; `mixer.rs` writes the same gain to L and R. Azimuth only affects
+     curves.
+  7. **Switches/states/options:** only 2 of the 9 bus-state groups are supplied (plus no state changes live);
+     the five Menu_Volume sliders and other option callbacks are not read (viewer gain is its own `GAIN = 6.0`
+     dB from `rules_1800.rs`); unknown RTPC values stay at STMG defaults, so switch groups driven by game
+     parameters (rain, coastline, etc.) always play one variant; no `SetSwitch`/`SetState` live changes.
+  8. Viewer still makes its own speaker distance constant (`ear.rs`/`rules_1800.rs GAIN = 6.0 dB`); this is a
+     viewer choice, not a game value.
+
+### 7. Shipped checks done
+
+- Init bank `1355168291.bnk` v0x87: chunks and counts as §1; HIRC 423 objects all walked; STMG parsed 14,566 of
+  14,570 B (quietest -50, 512, 1000, 52 state groups, 152 switch groups, 278 values; 4 zero pad bytes); all 216
+  buses named from `1355168291.txt` and each parsed to exact end with the `bank_135::bus` layout; 76 buses have
+  curves (115 curves, drive distribution above), 40 have states (9 groups); 170 state bundles parsed; 216 names
+  in txt = 216 bus HIRC objects.
+- Four v0x87 banks extracted from archives and parsed: `1009614236.bnk` (269,523 B; 61 HIRC: 18 Snd, 9 Act,
+  9 Event, 7 RanSeq, 4 Switch, 5 Mixer, 6 Blend, 3 Atten), `226190933.bnk` (1,430,896 B; 112: 6 State, 70 Snd,
+  4 Act, 4 Event, 12 RanSeq, 3 Mixer, 6 Blend, 7 Atten), `2436901765.bnk` (2,403,071 B; 142: 6 State, 66 Snd,
+  6 Act, 6 Event, 14 RanSeq, 5 Mixer, 9 Blend, 30 Atten), `3079772663.bnk` (201,641 B; 77: 2 State, 28 Snd,
+  8 Act, 8 Event, 4 RanSeq, 4 Mixer, 16 Blend, 7 Atten). All 47 Attenuation objects parsed to exact end (all
+  flag 0 = no cone, first 3 use bytes 0, curves sc 0/2). Switch containers of 1009614236 parsed (4 ×
+  SW_productivity). Name/ID checks from shipped `assets.xml`: Productivity 9818519 → 4245494245; SW_productivity
+  206382; A_lazy 3974162015 / B_busy 1501130079; gp_sfx_env_weather_rain 9818744 → 239104670; SW_rain 323625776;
+  ES1_coastline_cliff GameParameter 9818615 and SwitchGroup 247002 → 334204036; SessionSoundConfig 9899004 and
+  MetaSoundConfig 9899005 values listed in §3.
+- No viewer run was made; viewer statements are source-line citations.
+
+### 8. UNKNOWN / not followed (1800)
+
+- Writer of the pan/3D state fields `+0x100/+0x104/+0x108/+0x10C` (and cache `+0x110..+0x11C`) on the node
+  sub-object read by `0x144a2e890`/`0x144a2ea60`: `storers 0x100..0x10c` in `0x1449e0000..0x144b00000` found no
+  sound-engine writer (only stack false positives), so how game emitter/listener positions become normalized pan
+  x/y/spread/mode was not traced; the per-speaker equations inside `0x144a36fe0`/`0x144a37310`/`0x144a359f0` and
+  the fields of the speaker config returned by `0x144a3dc90` are not written out.
+- Writer of `node+0x1ec` (only reader `0x144a53b60`; no writer in `0x1449e0000..0x144a90000`), writers of
+  `node+0x60` and `node+0xc8` used by `0x144a520d0`'s voice gain, and the semantic names of the `0x144a82340`
+  bus/duck fields `bus+0x14`, `bus+0x360`, `entry+8` are not traced; `0x144a55c20`/`0x144a55d00` and
+  `0x144a16430` factor internals were not opened.
+- Attenuation uses 1,2,5,6 names (and whether use 0 curve is dB or linear in memory after the conversion table):
+  the curve evaluation and all consumers in `0x144a2db20`/`0x144a2d620`/`0x144a2ea60` are cited, but the
+  semantic label of uses 1,2,5,6 and the exact cone record fields (`record+0x18..+0x28`) beyond the arithmetic
+  are not named.
+- The 52 state-transition group records' 12-byte header fields (group id, four bytes skipped/passed to
+  `0x144a08e00`, change count, 12-byte change records passed to `0x144a07fe0`) are not fully name-mapped beyond
+  the STMG layout; only the four groups with changes are listed.
+- `0x15980a050`, `0x159808d30`, `0x155b4984c`/`0x159807a10` external setters called from the STMG loader (u16
+  512 and 1000, quietest) lie in `.text1` and were not followed; the meaning of 512/1000 beyond being two u16
+  fields passed there is UNKNOWN.
+- `0x144a1e3b0`/`0x144a1f520` threshold interpolation internals were not opened line by line; the switch id
+  table construction (`0x144a24d50`) and result array are proven.
+- `rust/sound/src` did not contain `filter.rs` in the project copy read today; the earlier note in this file that
+  it was built remains a note for the main chat's copy, not a source-read fact here.
+- Versions of the 8 localized banks and of the remaining root banks were not re-read byte-by-byte; only the Init
+  bank and four root banks were parsed here.
+
+### 9. What one hears against the game (compared with `rust/sound` and all shipped banks, 2026-12-27)
+
+Counted over the 51 banks of version `0x87` of all languages together with the English voices: 56,550 sounds, each followed up to its topmost node
+and through its buses; no object failed to read. "Sounds" are the sound objects in the banks, not places in a city. Part 6 was written against an
+older copy of our code: the filters (own, by value, of the bus, by distance: points 1, 2 and the filter half of 5) are in the main chat's copy since
+the package of 2026-12-27, 07:00.
+
+- **Loudness: no gap since the cone is built (57.6).** Volumes of nodes and buses, their curves, and the states of region and daytime are added as in section 2. The
+  **cone** of 8 attenuations belongs to 2,946 sounds, 2,925 of them of `Carriages` (all by object 37218952: full loudness within 115 degrees, -12 dB from 250 on); fights and riots have the rest
+  (90 to 245 degrees, -6 dB). It counts for place mode 0 too, and it points up, not ahead (both PROVEN, 57.6): a carriage is quieter from low beside it, not when it drives away.
+  Part 4 says "no cone": that was true of its four banks only.
+- **Side: built for Anno 1800 since (57.5); missing for Anno 117.** 34,745 of 56,550 sounds have mode 1 (1,798) or 2 (32,947); 21,793 have mode 0 (14,690 of them
+  speech, `VO`), 12 are flat. **Corrected 2026-12-27, 16:10, PROVEN (57.5): 0 is at the object, 1 beside the object, 2 beside the EAR. So 2 never comes from a side of the picture; it is weather, moods and speech.** Two more things belong to it:
+  - 5,287 sounds are set to a side by hand (props `0x0c` and `0x0d`, -100 to 100; `0x144a2e890` brings such numbers to 0..1): the moods (3,885), `Location` (744), wind
+    (416), waves (158), rain (80). In the game wind and rain are wide, ours come from the middle.
+  - 16,063 sounds have prop `0x47` between 50 and 90: how far place counts against the set side (INFERRED from the public tools).
+  - The curves for width by distance (uses 5 and 6) begin at 50 or 100 for most and end at 0 far away (5), or rise from 0 to 10-50 (6).
+- **Echo: missing.** 35,342 sounds reach one: 34,879 through a bus that sends to it, 9,686 by a send of their own, 9,223 by both. Own means here: from the nearest node that overrides (bit 2 of the byte before the four numbers,
+  INFERRED), 5,772 of these at -6 dB or louder. Many follow the height of the ear (curves 39 and 41: 8,114 sounds of the moods are dry near the ground and get half
+  of it from 50 up).
+
+  | Echo | Sounds of their own | Buses that send there |
+  |---|---|---|
+  | `FX_mucho_reverbo` | 5,097 | animals, savanna, meadows, stone coast |
+  | `FX_REV_EXT_PARK` | 3,184 | buildings, carriages, ships, wind, rain, waves, rivers, waterfalls, moods, feedback of people |
+  | `FX_REV_EXT_WALD` | 1,387 | what falls and breaks (`*_Impact`), `Mid_Shot`, mountain sides |
+  | `FX_DELAY_EXT_CITY` | 16 | music of the pavilion, music at buildings |
+  | `FX_MUSIC_REAR_REVERB` | 2 | music of the pavilion |
+
+  The echoes are RoomVerb, Matrix Reverb and Delay; their settings are not decoded.
+- **Effects on the sounds themselves: missing, small.** 4,950 sounds have one that runs live: a compressor (`0x6c0003`, 4,524: 1,808 of the murmur of a crowd, 1,624 of animals,
+  861 of expeditions), an equalizer (`0x690003`, 2,192: the murmur too, 270 of buildings) or another (42). What they are set to is not decoded.
+- **What plays (switches): as told.** Rain and `ES1_coastline_cliff` stay at their default, as an object alone has neither rain nor a coast: no fault.
+
+**Still open for job 54, for Anno 1800** (nothing of 117 answers it): what makes left and right out of the angle, uses 5 and 6 (`0x144a37310`), with the numbers written out;
+what modes 0, 1, 2 do; how props `0x0c`, `0x0d` and `0x47` come in; whether the cone counts at mode 0; which echo wins (own, above, bus) and
+what is added up to its loudness; the settings of RoomVerb and Matrix Reverb.
+Side first: it changes 6 of 10 sounds and needs no plug-in.
+
+## Sound panning left/right and echo sends, both games (job 54, 2026-12-27, installed exes + shipped files)
+
+**Scope and boundary.** Installed `tools\Anno1800.exe` and `tools\Anno117.exe` (117 below `0x1478ed000` only; every
+protected target is listed as UNKNOWN, never read). Shipped files: both `1355168291.bnk` Init banks and their
+`.xml`/`.json`/`.txt` extracted from the installed archives into scratch, plus the `rust/sound/src/bank_135.rs` and
+`bank_172.rs` bank layouts (read only). This section corrects/completes the "Side" and "Echo" parts of §127 (117) and
+§35 / §9 (1800); earlier text stands where not corrected here. "Mode" below is used for two different numbers that
+must not be mixed: **(i) speaker-panning type** (live property `0x40` low 3 bits, used by `GetSpeakerVolumes2DPan` /
+the 1800 matrix builder), and **(ii) bank positioning mode** (bits 5..6 of the bank positioning byte, stored in
+node `+0xB8 & 7` in 1800). Names of enum values are not in the exes (INFERRED from public Wwise names); the
+branches and arithmetic below are PROVEN.
+
+### Anno 117 (installed Anno117.exe, below 0x1478ed000)
+
+#### 1. The two pointers `+0x100` and `+0x108` of a connection: what they are, who fills them, what reads them (a)
+
+- **Record and constructor.** A voice's connection records are `0x118` (280) bytes (`imul ..., 118h`/stride in
+  `0x14506e380` at `0x14506e4af`, `0x145069b40` at `0x145069d22`, `0x14506a1d0` at `0x14506a434`, etc.). The
+  constructor `0x14503e4b0` (273 B) zeroes both pointer fields: `0x14503e590 mov qword ptr [rbx+100h],rdi`,
+  `0x14503e597 mov qword ptr [rbx+108h],rdi` (also `+0x110` byte =0, `+0x112` word=0, `+0x114` dword=0,
+  `+0x78/+0x7C` =1.0f, `+0xC0` = `0x145064520`). Its only callers are protected `0x15625ee10` (`0x15625ee89`,
+  through the 3-instruction wrapper `0x14503e9c0`) and `0x15625f930` (`0x15625f9f8`); connection creation/lookup
+  is `0x14503ed50` (existing hash lookup, else tail-call to that protected creator). So the **pointers themselves**
+  are allocated/assigned in protected code (UNKNOWN); below the boundary they are only **swapped and filled**.
+- **They are pointers to float matrices (per connection, per block), not left/right gains.** `0x14506dca0` reads
+  `q[conn+0x108]` (`0x14506e2de`) and `q[conn+0x100]` (`0x14506e2af`) and multiplies both into the two gain
+  scalars that go to the filter/gain record: `xmm0 = f[conn+0x78]*f[per-channel start]*f[q[conn+0x108]]`,
+  `xmm1 = f[conn+0x7C]*f[per-channel end]*f[q[conn+0x100]]`, stored at `[rcx+0x58]`/`[rcx+0x5C]`
+  (`0x14506e2bb..0x14506e2f7`). So **`+0x108` is the start-of-block matrix, `+0x100` the end-of-block matrix**,
+  and the `+0x78/+0x7C` pair (per connection) is confirmed as the block's start/end scalar gain (not L/R).
+  `0x14506d990` copies the per-connection pointers into two stack arrays at `0x14506dbeb`
+  (`48 8B 82 08 01 00 00 mov rax,[rdx+108h]`; `49 89 44 36 FC`) and `0x14506dbf7`
+  (`48 8B 82 00 01 00 00 mov rax,[rdx+100h]`; `49 89 44 37 FC`), applies `f[conn+0x78]`/`f[conn+0x7C]`
+  (`mulss 0x14506dbca/0x14506dbe3`), and hands the arrays to `0x1450677e0` (`call 0x14506dc66`), which passes
+  them through `0x1450667d0` to `0x145074500` = Binary Ninja name
+  `?ProcessMix@AkMixer@@YAXPEAPEAM0PEAUAkRamp@@PEAPEBM2III@Z` (27 B: `0x1450b5190` or `0x1450bd720` selected by
+  `[0x1472e1100]`). The two arrays are the `float const**` start and end channel matrices for the ramp.
+- **Swap and fill.** `0x14506ad50` calls the real-time update when the positioning state changed; the per-connection
+  worker `0x145069f70` (called at `0x14506af81` when the node's channel config type is not 0) swaps the two
+  pointers before filling the new target:
+  `0x14506a06d mov qword ptr [rdi+10h],rax` / `0x14506a071 mov qword ptr [rdi+18h],rcx`, where `rdi` = conn+0xF0
+  (i.e. conn+0x100 and conn+0x108) — old `+0x100` becomes `+0x108` (start), old `+0x108` buffer is refilled as the
+  new `+0x100` (end). It then calls `0x144fd91c0(flag, &config, voice, conn)` (`0x14506a11f`), which fills
+  `q[conn+0x100]`:
+  - output config type `0x300`: identity via `0x145018690(&in,&out,q[conn+0x100])` (`0x144fd9234`);
+  - unchanged/2-D (`arg1==0` and node flag `[node+0x1c4]>>1 & 1 == 0`): **copy previous matrix to new**
+    `0x1451e6510(q[conn+0x100], q[conn+0x108], t1*4)` (`0x144fd92b1`), i.e. `+0x100 = +0x108` content;
+  - single-listener 2-D/panner path: call to protected `0x15601e340(conn+0x58, &in, &out, 0, bus+0x118, q[conn+0x100])`
+    at `0x144fd932d` (this protected helper calls `GetSpeakerVolumes2DPan` at `0x15601e39a`; body UNKNOWN);
+  - multi-emitter/3-D path: zeros `q[conn+0x100]`, then `0x144fd8a50(conn+0x58, conn+0x28, 1, ...)` (`0x144fd9455`)
+    writes the 3-D matrix into `q[conn+0x100]` through `0x145016410` (preceded, if `f[conn+0x58+0x10] < 1`, by a
+    2-D focus blend: `GetSpeakerVolumes2DPan` at `0x144fd8e7a`, then scaling of the 3-D matrix by focus at
+    `0x144fd8ec8..0x144fd8f84`, then `0x144fd9455`).
+  - When the node's channel config type is 0 (`0x14506af77` branch), `0x14506ad50` calls `0x145069b40` instead
+    (`0x14506af8b`): it writes an **identity matrix** of 1.0f entries into `q[conn+0x100]`
+    (`mov dword ptr [rax+...],3f800000h`: bytes at `0x145069dd0 c7 04 91 00 00 80 3f`; loop
+    `0x145069db0..0x145069e8b`), e.g. 2-D pass-through; and copies `q[conn+0xc0? +0x48]` to `+0x40` at
+    `0x145069f32`.
+  - `0x14506a1d0`/`0x14506a720` (listener-list paths) similarly swap two matrix pointers at
+    `q[v10+0xa4]`/`q[v10+0xac]` (`0x14506a450..0x14506a459`; `v10` is a connection sub-pointer, not the
+    connection base).
+- **Content = per-connection channel/speaker matrix**: for a mono source and stereo output it is the pair
+  `[L,R]` at the first row of the matrix (see §2).
+
+#### 2. From which values and the two-speaker formula (b)
+
+- **`GetSpeakerVolumes2DPan` `0x145015da0` (1636 B; Binary Ninja name
+  `?GetSpeakerVolumes2DPan@CAkSpeakerPan@@SAXMMMMW4AkSpeakerPanningType@@UAkChannelConfig@@1IPEAMPEAUSpeakerInfo@1@@Z`)
+  is the 2-D panning engine.** ABI as read from the code: `xmm0=farg1=panX` (range -1..+1), `xmm1=farg2=panY`
+  (-1..+1), `xmm2=farg3` (third coordinate/pan used only in the multi-channel branch), `xmm3=farg4=spread`
+  (0..1); stack `arg5` = speaker-panning type (read `[rbp+57h]` at `0x145015e54`), `arg6` = pointer to input
+  channel config, `arg7` = pointer to output channel config, `arg8` = flags, `arg9` = `float*` output volumes
+  (row-major, padded), `arg10` = `SpeakerInfo*`. Channel config word: byte 0 = channel count; bits 8..11 = type
+  (0x100 standard, 0x200 ambisonic, 0x300 object; 0 = anonymous); bits 12+ = speaker mask (0x3 stereo, 0x637 7.1,
+  0x633 6.1, 0x607 5.0, 0x603 quad, 0x7 3.0). Dispatch in `0x145015da0`: same-type standard configs; if
+  `arg5==0` or normalized input channels==1 → direct path `0x145015ef9` → `0x145018830`; if `arg5==1` →
+  `call 0x145019190` (`0x145015ea0`); if `arg5==2` → `call 0x14501a2d0` (`0x145015ed8`); after modes 1/2 it calls
+  protected `0x15619cee0(&in,&out,volumes)` via `0x145018c90` (`0x145015eef`; body UNKNOWN).
+- **Mode 0 (direct assignment, `0x145015ef9` → `0x145018830`)**: mono input, output stereo (default branch not
+  matching 0x637/0x633/0x607/0x603/0x7000): L=R=**0.70710677f** (`0x3f3504f3`, bytes at `0x1450188c8:
+  f3 0f 11 07 f3 0f 11 47 04` storing the constant loaded at `0x1450188c0` from `0x146323?`/displayed constant
+  `0x3f3504f3` in short). Mono→3.0 (output mask 0x7000): L=R=`sqrt((1-spread)*0.5)`, C=`sqrt(spread)`. Mono→mono:
+  `1.0`. Non-mono input goes to `0x14500fdd0`. Pan is ignored.
+- **Mode 1 (balance/equal-power, `0x145019190`)**: first normalizes
+  `v1=clamp((panX+1)*0.5,0..1)`, `v2=clamp((panY+1)*0.5,0..1)`, `v3=clamp((farg3+1)*0.5,0..1)`
+  (`0x14501920c..0x14501924d`). For **mono input** (`u8(inConfig)==1`, branch `0x1450192af`) it branches on the
+  **output** mask (derived output config `v4`):
+  - **stereo output (mask 0x3, default branch `0x1450195ce`)**:
+    `f[vol+4] = sqrt(v1)` (R), `f[vol+0] = sqrt(1-v1)` (L) — bytes `0x1450195de f3 0f 11 4f 04` (mov
+    [rdi+4]) and `0x1450195e2 f3 0f 11 07` (mov [rdi]) after `sqrtss xmm1,xmm6` (1-v1) and `sqrtss xmm0,xmm7`
+    (v1). **Equal power: L=sqrt(1-((x+1)/2)), R=sqrt((x+1)/2)**; pan -1→L=1,R=0, 0→L=R=0.70710678,
+    +1→L=0,R=1. `farg2`, `farg3`, `farg4` do not enter stereo output.
+  - 7.1 output (mask 0x637, `0x145019337..0x14501944a`): with `if v1>0.5: v5=(v1-1)*spread+v1,
+    v6=1-v1 else v5=(1-spread)*v1, v6=v1`; `t5=(spread+spread)*v6`;
+    `t6=max((v2*4-1)/3,0)`; `f0=sqrt((1-v5-t5)*t6)`, `f4=sqrt(v5*t6)`, `f8=sqrt(t6*t5)`;
+    `t7=max((3-v2*4)/3,0)`; `f12=sqrt(t7*(1-v1))`, `f16=sqrt(t7*v1)`;
+    `t8=1-(t7+t6)`; `f20=sqrt(t8*(1-v1))`, `f24=sqrt(t8*v1)` (addresses `0x145019337..0x14501944a`).
+  - 0x633 → `0x14501db60(v1,v2,arg7,1587)` (`0x145019472`); 0x607 → 5.0 formula (`0x145019488..0x145019526`);
+    0x603 → `0x14501da00(v1,v2,arg7,1539)` (`0x14501954e`); 0x7000 → 3.0 formula
+    (`0x145019573..0x1450195c4`): `if v1>0.5: v9=((v1-1)*spread+v1), v10=1-v1 else v9=(1-spread)*v1, v10=v1;
+    t10=v10*(spread+spread); f4=sqrt(v9); f0=sqrt(1-v9-t10); f8=sqrt(t10)`.
+  - Non-mono input goes to `0x1450195ee` (multi-channel rounding/mixing; not expanded line by line here).
+- **Mode 2 (steering, `0x14501a2d0`)**: separate 880 B function; it builds vectors with `0x14501c2e0`, applies
+  steering matrix `0x145010c50`, optional spread attenuation when output mask has surround bits and `spread<1`
+  (`0x14501a41a..0x14501a5aa`), then `sqrt` of the matrix entries (`0x14501a5b4..0x14501a626`) and a 0x200
+  ambisonic special path `0x14501a640`. **Its stereo formula was not expanded line by line (UNKNOWN)**; it is
+  proven to be a distinct code path from mode 1.
+- **From the node to the pan values (live state of 117).** The parameter node keeps live 3-D positioning fields:
+  `+0x154/+0x158/+0x15C` floats (x,y,z, hundredths), `+0x160` float (spread, hundredths), `+0x180` float
+  (focus, hundredths), byte `+0x164` (low 3 bits = panning mode, bit 3 = 3-D flag), plus flags `+0x198`
+  bit 6/7. They are written by the live property handler `0x145042fa0` (680 B; called by `0x145044250` from
+  `0x145061cc0`, and by protected caller `0x1563e5270`): property `0x25` adds to `+0x154` (`0x145043007`),
+  `0x26` adds to `+0x158`, `0x27` adds to `+0x15C`, `0x2B` copies `+0x160` (`0x1450430b4`), `0x2C` copies
+  `+0x180` (`0x145043107`), `0x40` sets low 3 bits of `+0x164` (`0x1450430d4: 88 8B 64 01 00 00
+  mov byte ptr [rbx+164h],cl`), `0x45` sets bit 3 of `+0x164` (`0x1450430fb`), `0x2D/0x41` set bits 6/7 of
+  `+0x198`. `0x14506ad50` compares live `+0x154..+0x164` with cached `+0x168..+0x178` (`ucomiss` at
+  `0x14506ad6c..0x14506add7`), scales by `0.01` (`0x146323810`, `mulss` `0x14506adf2..0x14506ae57`) into a
+  stack struct: `s_68=+0x160*0.01` (+0), `s_64=+0x154*0.01` (+4), `s_60=+0x158*0.01` (+8),
+  `s_5C=+0x15C*0.01` (+0xC), `s_58=+0x180*0.01` (+0x10), `s_50=mode&7` (+0x18), `s_4C=1` (+0x1C),
+  `s_48=changed` (+0x20); it copies the live values into the cache at `+0x168..+0x178` (`movups
+  [rsi+168h],xmm0` at `0x14506b07a`). `0x145069f70` folds that struct into the connection's 3-D parameters
+  (`conn+0x58..`: `f[conn+0x58]*=s_68`, `conn+0x5C+=s_64`, `conn+0x60+=s_60`, `conn+0x64+=s_5C`,
+  `conn+0x68*=s_58`, `conn+0x70=mode`, `conn+0x74&=mask`, at `0x14506a082..0x14506a0f5`) and calls
+  `0x144fd91c0` (and through it `0x144fd8a50`→`0x145016410` or the protected 2-D wrapper). **The exact
+  conversion inside `0x145016410`/`0x144fd8a50` from `conn+0x58` to 3-D gains and to `GetSpeakerVolumes2DPan`'s
+  `farg1..4` was not expanded (UNKNOWN); the stereo formula above is the proven 2-D panning path, and the
+  2-D pan struct fed to `0x1450109e0` (`+0x30..+0x3C`, `+0x44`, `+0x48` mode) is read at
+  `0x145010a2e..0x145010a8c` (`xmm0=[+0x34], xmm1=[+0x38], xmm2=[+0x3C], xmm3=[+0x30]`) and built by
+  `0x14501ecb0`/`0x145021920`/vtable methods; its writers from the node state were not closed.**
+- **Per-connection `0x144a`-analogue attenuation/cone**: 117 uses `0x145016410` (8.7 KB) and `0x144fd8a50`
+  for 3-D (spherical harmonic/ambisonic basis `0x1450116d0`, 0x1451d...; spread/focus scaling with
+  `sqrt(max(farg3,0)*0.5*max(farg3,0)+0.5)` at `0x14501684b`/`0x1450168e0`; its complete per-speaker equations
+  are not expanded here; residual UNKNOWN).
+
+#### 3. Where the listener is and its axes (c)
+
+- Listener transform object read by the azimuth/elevation function `0x144fda660`: position is **doubles** at
+  `+0x78/+0x80/+0x88` (`d[arg1+0x78]`, `+0x80`, `+0x88`); orientation rows are floats at `+0x3C..+0x44` (right),
+  `+0x48..+0x50` (up), `+0x54..+0x5C` (forward). `0x144fda660` computes `rel = emitter(double at
+  rdx+0x18/0x20/0x28) − listener`, `dA=rel·right`, `dB=rel·up`, `dC=rel·forward`; azimuth=fast
+  `atan2(dA,dC)`, elevation=poly `asin(dB/|rel|)` (radians); `0x14509e5f0` at `0x14509e6e6` converts to degrees
+  (×57.2957764) for parameters 2/3. Rows confirmed same axes as §4e: +0x3C right, +0x48 up, +0x54 forward.
+- **Where the listener position comes from:** the camera/ear updater `0x142d0e130` computes the ear point
+  through `0x142d0efd0` (session asset `9899004`, same camera-height/angle interpolation as `ear.rs::Rule::ear`),
+  then calls `(q[0x14746ed58]-8).vt51(..., &s_88, v3+0x28, v3+0x18)` at `0x142d0e42c` (`s_88` = ear position;
+  `v3+0x28` = camera forward vector, `v3+0x18` = camera up vector — passed as `v3` of the camera object built
+  at `0x142d0e130` from `q[0x14746f648]`/`0x142d0efd0`). The `CSoundEngine` listener setter wrapper is
+  `0x1445a5220` (`r1 = 0x15221d440(arg1,arg2,arg3,arg4)`; body of `0x15221d440` is protected ≥0x1478ed000,
+  UNKNOWN); its only caller `0x14e1efdd0` is also protected. **Listener = the ear point on the camera's line of
+  sight (NOT the raw camera place and NOT the point the camera looks at; the ear is lowered toward the ground
+  by the session rule), turned as the camera looks (forward/up vectors).** `0x142d0e130` also sends the six
+  camera/ear RTPCs (`0x142d0e44f..0x142d0e5d0`). The protected setter's storing of these 9 values into the
+  listener object fields above is UNKNOWN by direct read, but the fields and caller values are proven.
+
+#### 4. Mode numbers of a node (d)
+
+- **Speaker-panning type (live):** property `0x40` sets `+0x164 & 7` (0..7, modes 0/1/2 used) and property
+  `0x45` sets bit 3 (`+0x164 & 8`); `0x14506ad50` stores `+0x164 & 7` as `s_50` and passes it as the
+  `AkSpeakerPanningType` argument to `GetSpeakerVolumes2DPan`. Proven behavior: **0** = direct assignment
+  (`0x145018830`: pan ignored, mono→stereo L=R=0.70710677f); **1** = balance/fade (`0x145019190`: mono→stereo
+  L=sqrt(1-p),R=sqrt(p) with p=(panX+1)/2); **2** = steering (`0x14501a2d0`, separate path; stereo formula
+  UNKNOWN). The enum names "DirectAssignment / BalanceFade / Steering" are INFERRED from public Wwise; the
+  branches and formulas are PROVEN. (Corrects §127's "position mode numbers INFERRED": the live mode is a
+  panning-type dispatch, not an unknown.)
+- **Bank positioning mode** (from `place` byte in a bank node; counted as 545 mode 1/2, 24 mode 0, 28 flat in
+  the previous check): in 1800 the engine reads it as bits 5..6 (`(place>>5)&3`) into node `+0xB8 & 7`
+  (`0x144a02530`: `0x144a025b4/0x144a025dc`); for 117 the corresponding bank-reader function was not located
+  (UNKNOWN). Semantic names of 0/1/2 (e.g. "2D / user-defined / 3D") are still INFERRED; only the encoding and
+  the 3-D automation branch condition (`(b[node+0xB8]&7)-1 <= 1`, i.e. modes 1 or 2, `0x144a02625`) are PROVEN.
+
+#### 5. Echo sends (bus props 0x08 and 0x0a) and what the echo is (117)
+
+- **Property → slot (PROVEN bytes).** The node slot table at `0x1453b2de0` (33 int32): 0..5→0..5; 6,7→28
+  (dropped); 8→6, 9→7, 10→8, 11→9, 12→10, ..., 28→26; 29..31→28; 32→27. Bytes e.g. `0x1453b2de0:
+  00 00 00 00 01 00 00 00 ... 0a 00 00 00 0b 00 00 00 0c ...`. Slots base is `node+0x88`: prop **0x08** is
+  slot 6 = `node+0xA0`, prop **0x09** = slot 7 = `+0xA4`, prop **0x0A** = slot 8 = `+0xA8`, prop **0x0B** =
+  slot 9 = `+0xAC`, prop **0x0C** = slot 10 = `+0xB0`. `0x145036830`/`0x1450351c0` add bank props, curves and
+  states into these slots; `0x145060810` folds parent/bus values into the same slots (`0x145060c94..`).
+- **Shipped buses and refs (PROVEN files).** Init bank `1355168291.bnk` v0xac (172): 114 buses; `1355168291.json`
+  `SoundBanksInfo.SoundBanks[0].Busses` has 33 buses with `AuxBusRefs`; the target aux buses are `FX_REV_EXT_PARK`
+  535442016, `FX_REV_DEFAULT` 2042819627, `FX_REV_ENV_DISTANCE` 1288965709, `FX_UX_MENU_GENERIC`
+  3010267631, `FX_REV_EXT_CITY`, `FX_REV_EXT_FOREST`, `FX_REV_EXT_MOUNTAIN`, `FX_REV_EXT_BlEED_FX`, etc.
+  Examples: `BUILDINGS`→`FX_REV_DEFAULT`, `UNITS`/`env_weather_rain`/`env_weather_wind`/`sfx_incidents`→
+  `FX_REV_EXT_PARK`, `env_loc_residence_*`→`FX_REV_ENV_DISTANCE`. All 10 buses with prop `0x08` name a bus in
+  the 1st send, all 5 with `0x0A` in the 3rd (previous §127 check; confirms prop `0x08`/`0x0A` = send volumes
+  of send slots 0 and 2 into the buses named by the AuxBusRefs list).
+- **What the echo is.** The auxiliary buses carry effect plug-ins named in `1355168291.xml` ObjectPaths:
+  `FX_REV_DEFAULT` → plugin 841964842 "Have_U_Ever_Been_Outside (Custom)", LibName `Wwise RoomVerb`, LibId
+  7733251; `FX_REV_EXT_CITY` → 786577970 same RoomVerb; `FX_REV_ENV_DISTANCE` → 186982722 "Hall_Conversation",
+  RoomVerb; `FX_REV_EXT_MOUNTAIN` → 510123065 "AK_Hamburg_Harburger_See", `Wwise Convolution Reverb` (LibId
+  8323075); `FX_REV_EXT_FOREST` → 425123487 `Wwise Parametric EQ` on slot 1 (plus reverb); `FX_UX_MENU_GENERIC`
+  → 239669038 "Holy", RoomVerb. So the echo is a **send to an auxiliary reverb/delay bus: the dry bus's signal
+  is copied at the send gain (dB in slot 6/8) into the aux bus, processed by RoomVerb / Convolution Reverb /
+  EQ / Delay plug-ins and returned through the aux bus's parent chain to the master**; the wet level is the
+  send gain plus the plug-in's own wet/dry/reverb settings (plug-in parameter blocks are not decoded here).
+- **Engine consumer of slots 6..26:** not found below the boundary; `0x145060a67` calls protected
+  `0x156088900(s_80, node+0x88, &s_78)` passing the slot array, and the slot array is also passed to
+  `node[0x1d8].vt47` at `0x145060bc9`; the code that turns slots 6..26 into extra aux-bus mixes lies in
+  protected code or was not located (UNKNOWN). The viewer today has none of it.
+
+### Anno 1800 (installed Anno1800.exe)
+
+#### 1. Panning state fields, who writes them (a)
+
+- **State object and fields.** The 457 B function `0x144a2e890` reads the 3-D/pan state of a connection's
+  source node: live `f[+0x100]` (x/pan X), `f[+0x104]` (y/pan Y), `f[+0x108]` (spread), byte `b[+0x10C]`
+  (low 3 bits = mode, bit 3 = 3-D flag), and cached copies `f[+0x110]`, `f[+0x114]`, `f[+0x118]`,
+  `b[+0x11C]` (compare at `0x144a2e8af..0x144a2e8f7`; cache copy `movups [r13+110h],xmm0` from
+  `[r13+100h]` at `0x144a817b8..0x144a817c8` in `0x144a813f0`). The state pointer passed by `0x144a813f0`
+  is `node+0x18` (so on the parameter node the same bytes are `+0x118/+0x11C/+0x120/+0x124`, cached
+  `+0x128..+0x134`).
+- **The writer is the live property handler `0x1449f4a30`** (613 B; called by `0x1449f5730` — itself called
+  from `0x1449f8480`/`0x144a83460`, the virtual property dispatch `0x144a03f40` and `0x144a42e00`), with
+  `arg3` = live property id:
+  - `0x12` → `f[state+0x100] += value` (`0x1449f4a8f: F3 0F 11 B3 00 01 00 00` store; add at
+    `0x1449f4a8b..`, code `f[arg1+0x100]=farg2+f[arg1+0x100]`),
+  - `0x13` → `f[state+0x104] += value` (`0x1449f4aa4`),
+  - `0x18` → `f[state+0x108] = value` (set, not add; `0x1449f4b26: F3 0F 11 B3 08 01 00 00`),
+  - `0x17` → `f[state+0x120] = value`; `0x14/0x16/0x15` → add into `f[q[state+0x160]+4/+8/+0xC]` (three
+    curves/values of the attenuation/positioning entry),
+  - `0x40` → `b[state+0x10C] = (b&0xF8) | (int(value)&7)` (mode; `0x1449f4b33..0x1449f4b40`),
+  - `0x45` → `b[state+0x10C]` bit 3 = `value>0` (3-D flag; `0x1449f4b4b..0x1449f4b62`),
+  - `0x41` → `+0x134` bit 7; `0x2E` → `+0x134` bit 6; `0x46` → `0x1449f4e40(state)`.
+  The earlier §35 note "storers 0x100..0x10C not found" is corrected: the writes are here (the search missed
+  the `0x1449f...` handler). **Which bank node props feed live props 0x12/0x13/0x18 and the earlier
+  §9 "props 0x0C/0x0D/0x47" are the same values is not proven** (UNKNOWN; the bank property table
+  0x144f79ac0/0x144f79ed0 maps props 0x01,0x07..0x12 to 27 = dropped, so there must be a separate bridge;
+  not traced).
+- **Reader `0x144a2e890` / multi-listener `0x144a2ea60`:** `0x144a2e890` computes
+  `v1=clamp(f[+0x100]*0.005+0.5,0..1)` and `v2=clamp(f[+0x104]*0.005+0.5,0..1)` (constants
+  `0.00499999989` at `0x14550d494`, `0.5` `0x14550d700`, `1` `0x14550d868`; code `0x144a2e9b5..0x144a2e9de`:
+  `mulss xmm6,[rsi+104h]` etc), spread `= clamp? f[+0x108]*0.01` (`0x144a2e9de: F3 0F 10 B6 08 01 00 00
+  movss xmm6,[rsi+108h]`; constant `0.00999999978` at `0x14550d4bc`), mode `b[+0x10C]&7`; then calls
+  `0x144a36fe0(v1, v2, spread, mode&7, arg2, i[q[conn+0x58]+0x88], q[conn+0x30], speakerCfg)` at
+  `0x144a2ea2c` (`call 0x144a36fe0`). `0x144a2ea60` does the same for multiple emitters/listeners (uses entry
+  attenuation values `e+0x30/+0x34/+0x38` selected by conn+0x16C 0/1/2, weights, matrix blend). The result
+  matrix is `q[conn+0x30]`; `0x144a813f0` swaps `q[conn+0x30]`/`q[conn+0x38]` (`0x144a81625..0x144a81629`),
+  and `0x144a7c050`/`0x144a86dc0` apply both as start/end matrices ramped per source→target channel pair
+  (already §35; `idx = aligned(dst)*src+dst`, `start=f[matrixA+idx]*home_10`, `end=f[matrixB+idx]*home_14`).
+
+#### 2. Matrix generator, values and the two-speaker formula (b)
+
+- **`0x144a36fe0(x1, x2, spread, mode, inConfig, outConfig, matrix, speakerCfg)`** (810 B; matrix buffer
+  arg7 = `q[conn+0x30]`; arg5 = **input** channel config, arg6 = **output** channel config, proven by the
+  mono→stereo branch below). Clears `padded(inCh)*outCh` floats (`memset 0x1443d8b60` at `0x144a37044`).
+  If type nibbles `(cfg>>8)&0xF` equal: type==1 standard → `call 0x144a37310` (`0x144a37084`); other type →
+  `call 0x144a3a430` (`0x144a37095`, identity/mask copy using table `0x144f7cc38`). If types differ: input
+  type 2 (ambisonic) & output not type 2 → `0x144a359f0` (`0x144a370c1`); input type 1 & output type 2 →
+  harmonic upmix (`0x144a370ea..`); input type 0 & output type 1 (or reverse) → identity on min channels
+  (`0x144a37297..0x144a372ce`); else nothing.
+- **Mono→stereo formula (`0x144a37310`, 3572 B).** With `farg1 = panX01` already in 0..1 (normalized from
+  `node+0x100*0.005+0.5`), `farg2 = panY01` (0..1), `farg3 = spread01` (0..1), `arg4 = mode`:
+  - output stereo (standard type 1, mask 0x3, default branch `0x144a3775c`):
+    `f[matrix+4] = sqrt(farg1)` (R), `f[matrix+0] = sqrt(1 - farg1)` (L). Bytes `0x144a3775c:
+    f3 0f 10 05 04 61 ad 00` (load 1.0), `0x144a37763: 0f 57 c9` (xorps x1), `0x144a37766: f3 0f 5c c6`
+    (subss x0,x6), `0x144a3776a: f3 0f 51 ce` (sqrtss x1,x6), `0x144a3776e: f3 0f 51 c0` (sqrtss x0,x0),
+    `0x144a3777c: f3 0f 11 4d 04`, `0x144a37780: f3 0f 11 45 00`; then `call 0x144a3a700`
+    (`0x144a37787`). **L=sqrt(1-p), R=sqrt(p) with p = clamp(x*0.005+0.5,0,1)** — equal power, identical
+    law to 117 but p is already normalized from a -100..+100 x.
+  - output 7.1 (mask 0x637, `0x144a3744d..0x144a3758e`): `if farg1>0.5: v1=1-farg1, v2=(farg1-1)*farg3+farg1
+    else v1=farg1, v2=(1-farg3)*farg1`; `t2=(farg3+farg3)*v1`; `t3=max((farg2*4-1)/3,0)`;
+    `f0=sqrt((1-v2-t2)*t3)`, `f4=sqrt(t3*v2)`, `f8=sqrt(t2*t3)`; `t4=max((3-farg2*4)/3,0)`;
+    `f12=sqrt(t4*(1-farg1))`, `f16=sqrt(t4*farg1)`; `t5=1-(t4+t3)`; `f20=sqrt(t5*(1-farg1))`,
+    `f24=sqrt(t5*farg1)`; then `0x144a3a700`.
+  - 0x633 → `0x144a3c620(farg1,farg2,matrix,1587)` (`0x144a375b6`): `t1=max((farg2*4-1)/3,0)`,
+    `f0=sqrt((1-farg1)*t1)`, `f4=sqrt(t1*farg1)`, `t2=max((3-farg2*4)/3,0)`, `f8=sqrt(t2*(1-farg1))`,
+    `f12=sqrt(t2*farg1)`, `t3=1-(t2+t1)`, `f16=sqrt(t3*(1-farg1))`, `f20=sqrt(t3*farg1)` (plus LFE slot if
+    arg4&4). 0x607 (5.0): `0x144a37654..0x144a37688` (3 front + 2 rear with y). 0x603 → `0x144a3c4b0`
+    (`0x144a376b6`): `f8=sqrt((1-farg1)*farg2)`, `f12=sqrt(farg1*farg2)`, `f(2)=sqrt((1-farg2)*(1-farg1))`,
+    `f(3)=sqrt((1-farg2)*farg1)`. 0x7000 (3.0): `0x144a376f2..0x144a3774c`.
+  - `0x144a3a700` (101 B) only handles LFE: if input config bit `0x8000`, zero the last output row and if
+    output also has LFE set its diagonal to 1.
+  - **Mode 0** (`arg4==0` branches to `0x144a37fc2` at `0x144a373d6`): mono input & stereo output
+    (`0x144a3803d`, not mask 0x7000) writes `f[matrix]=f[matrix+4]=0x3f3504f3 = 0.70710677f`
+    (`0x144a38040 C7 06 F3 04 35 3F`, `0x144a38048 C7 46 04 F3 04 35 3F`), pan ignored; 3.0 output
+    (`0x144a38021..0x144a38031`): L=R=`sqrt((1-farg3)*0.5)`, C=`sqrt(farg3)`; mono→mono =1
+    (`0x144a3805c`). Non-mono input → `0x144a33f50` downmix (tables `0x144f7c470`, `0x144f7c500`, `0x144f7c410`
+    and masks 0x7/4/3/0x63F; 1726 B). **Mode >0**: `0x144a37310` tests `arg4` only once (`test r9d,r9d` at
+    `0x144a373d3`); values 1..7 all take the same panning formulas (no mode 2 branch in 1800).
+  - Multi-channel input path `0x144a37791` (per-channel gain composition/low-pass mixing; not expanded line
+    by line; uses table `0x145e5d...`/`0x144f...` and `0x144a3a700`).
+- **2-D pan vtable method `0x144a7be60`** (346 B) normalizes `f[arg2]`, `f[arg2+4]` from -1..1 to 0..1 with
+  `(x+1)*0.5` (`0x144a7bf26..0x144a7bf53`) and calls `0x144a36fe0(v5,v6,farg3, 1, inCfg, outCfg, matrix,
+  speakerCfg)` — mode hard-coded 1, i.e. the same equal-power law. The axis values from the bank/node state
+  are therefore already in -100..+100 before the `*0.005+0.5` in `0x144a2e890`.
+- **Connection `+0x78/+0x7C` vs `+0x100/+0x108`:** in 1800 the matrices are `conn+0x30`/`conn+0x38` (pointers
+  swapped at `0x144a81625`) and start/end scalar gains are `conn+0x10/+0x14` (current/target) and
+  `conn+0x18/+0x1C` (ramp factors), not a `+0x100` pair; the 117 layout differs, do not carry offsets between
+  games.
+
+#### 3. Where the listener is and its axes (c)
+
+- **Listener object (constructor `0x144a2e1d0`, 289 B):** fields `+0x60..+0x7F` two 16-byte vectors,
+  `+0x80` dword, identity-ish rows `+0x3C..+0x5C` initialized at `0x144a2e2af..0x144a2e2e8`
+  (`+0x3C=x, +0x40=-0.0078125?, +0x44=0, +0x48..+0x5C` from vectors); linked in global list
+  `[0x1462b8118]`/`[0x1462b8110]`.
+- **Transform setter `0x144a30f60`** (194 B, called by `0x144a30f00` from command `0x144a47570` and by
+  protected `0x1599f138b`): takes a **9-float transform** at `arg2`: `forward[3]` at +0x0/+0x4/+0x8,
+  `up[3]` at +0xC/+0x10/+0x14, `position[3]` at +0x18/+0x1C/+0x20. It copies
+  `[arg1+0x60..0x6F] ← [arg2..+0xF]`, `[arg1+0x70..0x7F] ← [arg2+0x10..+0x1F]`, `[arg1+0x80] ← [arg2+0x20]`;
+  rows: **forward row `+0x54/+0x58/+0x5C` = arg2[0,4,8]** (`0x144a30fd0/0x144a30fdb/0x144a30fee`),
+  **up row `+0x48/+0x4C/+0x50` = arg2[0xC,0x10,0x14]** (`0x144a30fb5/0x144a30fbb/0x144a30fc5`), and
+  **right row `+0x3C/+0x40/+0x44` = forward × up** (`0x144a31000`, `0x144a3100e`, `0x144a31018`, exact
+  components: `r.x=t3*t5-t2*t6`, `r.y=t1*t6-t4*t3`, `r.z=t4*t2-t1*t5`); **position +0x78/+0x7C/+0x80 =
+  arg2[0x18,0x1C,0x20]** (written by the `movups [rcx+70h],xmm1` at `0x144a30f79` and the dword at
+  `0x144a30f7d..0x144a30f80`). So the listener position is the 3 floats arg2[0x18..0x20] and its axes are
+  forward/up/right as above (matches `0x144a30500` azimuth/elevation reading listener `+0x78/+0x7C/+0x80` and
+  rows `+0x3C/+0x48/+0x54`).
+- **Where the transform comes from:** the game calls `rdse::CSoundEngine::SetListenerPosition` `0x144020390`
+  (854 B; wrapper `0x14076aeb0` in vtable `0x1450d9678`). Its inputs: `arg2` = position (3 floats copied to
+  command payload `s_d0..`), `arg3` = camera forward vector (3 floats, `s_e8..`), `arg4` = camera up vector;
+  it computes the normalized cross product `arg3 × arg4` at `0x14402047f..0x14402052a` (right) and queues the
+  9 floats via `0x1449efb30` (`0x14402052a`). The camera/ear updater `0x140269540` computes the ear point with
+  `0x14026a280` (SessionSoundConfig asset 9899004: height/angle interpolation, `ear.rs::Rule::ear`), then
+  calls the sound-engine listener slot `(q[0x1462d5ba0]-8).vt50(..., &s_68, v3+0x28, v3+0x18)` at
+  `0x140269776` (`&s_68` = ear position, `v3+0x28` = camera forward, `v3+0x18` = camera up). Command
+  dispatcher `0x144a18fd0` case type 13 builds `s_308=[cmd+0xC]`, `s_2F8=[cmd+0x1C]`, `s_2E8=[cmd+0x2C]` and
+  calls `0x144a47570` (`0x144a19c42`), which calls `0x144a30f00`→`0x144a30f60` (`0x144a47622`).
+  **Answer: listener = ear point on the camera line of sight (not the raw camera place, not the camera's
+  look-at point; ear lowered per session rule), oriented as the camera looks (forward/up), right = forward×up.**
+- Azimuth/elevation `0x144a30500`: `rel = emitter(rdx+0x18/0x1C/0x20) - listener(rcx+0x78/0x7C/0x80)`;
+  `dA=rel·[+0x3C..+0x44]`, `dB=rel·[+0x48..+0x50]`, `dC=rel·[+0x54..+0x5C]`; azimuth fast atan2(dA,dC),
+  elevation poly asin(dB/|rel|) (radians), same in both games (§4e).
+
+#### 4. Mode numbers of a node (d)
+
+- **Bank positioning reader `0x144a02530` (750 B, called from base node reader `0x144a02110` at
+  `0x144a022f4`):** reads positioning byte `place` (t1): bit 0 = 3-D/positioning active (sets flags
+  `node+0xB0 |= 0x20000FFE` at `0x144a0256c`; if 0 clears `0xDFFFF001`), bit 1 = override/position source
+  present (`b[node+0xBD]` bit 1 at `0x144a02590`), **bits 5..6 = position mode stored in `node+0xB8 & 7`**
+  (`0x144a025b4..0x144a025bc`: `b[+0xB8] = (b&0xF8)|((t1>>5)&3)`), and if bit 1 then reads byte t3 (+14)
+  setting other flags and, **only when `(b[node+0xB8]&7)-1 <= 1` (modes 1 or 2)**, reads the 3-D automation
+  block (counts/points at `0x144a02633..0x144a027d2`, stored through `node+0x80`); mode 0 (and bit0=0 "flat")
+  has no automation block. This is the encoding behind the earlier count (545 mode 1/2, 24 mode 0, 28 flat).
+  (The meaning of 0/1/2 for Anno 1800 is PROVEN since, in 57.5: at the object, beside it, beside the ear.) Older: the names remain **INFERRED** from
+  public Wwise names; the encoding and the mode-1/2 branch are PROVEN. The engine consumes the mode at the
+  node's runtime state `b[+0x10C]&7` (written by live property `0x40`), passed as the panning-type argument
+  to the matrix builder.
+- **Panning type behavior in `0x144a37310`:** 0 = direct assignment (pan ignored; mono→stereo 0.70710677f);
+  1..7 = the equal-power/pan formulas above. There is no separate mode-2 code path in 1800 (unlike 117).
+
+#### 5. Echo sends and what the echo is (1800)
+
+- **Property → slot (PROVEN table).** 1800's 73-entry `node+0x88` slot table at `0x144f79ac0` (job §35) maps
+  props `0x13..0x17` → slots 6..10; this is the 1800 equivalent of 117's aux-send volumes (117 uses
+  `0x08..0x0C`; **values/offsets differ per game — do not transfer**). In the 216 Init-bank buses §35 counted
+  prop `0x13` on 15 buses, `0x14` 1, `0x15` 1; e.g. `3d_music`/`Mid_Impact` carry `0x13`/`0x14`/`0x15`.
+  Props `0x08`/`0x0A` in 1800 map to 27 = dropped (not sends; they are the 117 property numbers).
+- **Shipped auxiliary buses and plug-ins (PROVEN files).** Init bank `1355168291.bnk` v0x87:
+  `IncludedAuxBusses` (XML lines 15-22) = 6 aux buses: `FX_REV_EXT_PARK` 535442016, `FX_REV_EXT_WALD`
+  573902860, `FX_MUSIC_REAR_REVERB` 1666979807, `MUSIC_Gramophone_Worldmap` 2005874238,
+  `FX_mucho_reverbo` 2094656510, `FX_DELAY_EXT_CITY` 3197392747. `1355168291.txt` lines 1188-1215 list 27
+  plug-ins including `Wwise RoomVerb` (48620415 Have_U_Ever_Been_Outside; 268538889 Combat_Distance_Comp),
+  `Wwise Matrix Reverb` (2662085913 Large_Church1), `Wwise Convolution Reverb` (2348467270
+  HamburgVolksdorferWald_Diffusion, 2592818001 DLC03_mummification_villa_basement, 4022399812
+  HamburgStadtpark_Dense_Reflections), `Wwise Delay` (2180422931 One_Tap_Quarter_Second, 1997090256
+  bink_movie8_square_delay), `Wwise Parametric EQ`, compressors/limiters/meters. So the 1800 echo is likewise
+  **an aux-bus send+return with reverb (RoomVerb / Matrix Reverb / Convolution Reverb) or Delay plug-ins**;
+  the bus sends named in §9 (sounds via their bus or own override to `FX_mucho_reverbo`, `FX_REV_EXT_PARK`,
+  `FX_REV_EXT_WALD`, `FX_DELAY_EXT_CITY`, `FX_MUSIC_REAR_REVERB`) are these auxiliary buses. Plug-in
+  settings are not decoded (UNKNOWN).
+- **Aux-send block in the bank reader:** base node reader `0x144a02110` calls virtual method `0x144a01e00`
+  (slot +0x200) which reads a flag byte and, when bit 3 is set, reads **four dwords** into an array at
+  `node+0xA0` (`0x144a01ee2..0x144a01f48`) and sets flags in `node+0xB0/+0xBE` — consistent with a four-slot
+  aux-send structure; the exact binding of those four dwords to the send gains and the mixer consumer of
+  slots 6..10 were not followed (UNKNOWN). The viewer has no echo sends.
+
+### Viewer status and gaps (source read, read-only)
+
+- **117:** `rust/sound/src/mixer.rs` lines 114-118 add every frame to both channels with the same gain
+  (`to[0] += f64::from(own[0]) * gain; to[1] += f64::from(own[1]) * gain`); `timeline.rs` has no pan fields;
+  `bank_172.rs`/`bank_135.rs` do not read positioning/pan state (Rust `bank.rs::place` only reads the
+  attenuation flag/extras); `ear.rs` computes distance/azimuth for curves only. So **side is missing in both
+  games**: every sound is mono-centred; a workshop at the left edge plays in the middle. **Echo is missing**
+  in both (no aux-bus sends, no reverb/delay bus processing). `rules_117.rs`/`rules_1800.rs` `GAIN = 6.0 dB`
+  remains a viewer choice.
+- **What to build for side (from this section):** read the node's panning/positioning values (117 live
+  `+0x154/+0x158/+0x15C/+0x160/+0x180/+0x164` via props 0x25/0x26/0x27/0x2B/0x2C/0x40/0x45; 1800 live
+  `+0x100/+0x104/+0x108/+0x10C` via props 0x12/0x13/0x18/0x40/0x45), normalize as each game does
+  (`*0.01` 117; `x*0.005+0.5`, spread `*0.01` 1800), and for a mono source to stereo apply
+  **equal-power L=sqrt(1-p), R=sqrt(p)** (117 p=(panX+1)/2; 1800 p=clamp(x*0.005+0.5)). 1800 mode 0
+  (`+0x10C&7 == 0`) gives 0.70710677 to both. For stereo/multi-channel sources the 1800 path `0x144a37791`
+  and the 117 3-D path remain to be implemented from `0x144a37310`/`0x145016410` (evidence addresses above).
+- **Residual UNKNOWNs:** (117) protected connection creator and matrix-pointer allocation (`0x15625ee10`,
+  `0x15625f930`), protected `0x15601e340` and `0x15619cee0` bodies, stereo formula of mode 2 `0x14501a2d0`,
+  full 3-D equations of `0x145016410`/`0x144fd8a50` and the writer of `0x1450109e0`'s pan-struct fields,
+  bank positioning-mode reader in 117, slot 6..26 aux-send mixer consumer. (1800) full multi-channel
+  `0x144a33f50`/`0x144a359f0` equations line by line, bridge from bank props 0x0C/0x0D/0x47 to live props
+  0x12/0x13/0x18, aux-send four-dword block binding and slot 6..10 consumer, plug-in parameter values of all
+  reverb/delay buses. Enum display names (AkSpeakerPanningType, position mode semantics) are INFERRED from
+  public Wwise; every address/branch/formula above is in the respective installed exe.
+
+## Anno 1800: when `ProjectileLaunch` and `ProjectileVolley` are heard (job 45, 2026-12-27, installed exe + shipped assets)
+
+Installed `tools\Anno1800.exe`, read with `anno_research bytes/code/short/callers/refs`, plus the shipped
+`assets.xml` (`data/config/export/main/asset/assets.xml`). This is Anno 1800 only.
+
+### 45.1 Where the three lists live and how an event number picks one (PROVEN)
+
+- **XML → template data:** the asset `<SoundEmitter>` parser `0x1420dc520` (table `0x1452c1ba8`) stores
+  `ProjectileSounds` at template `+0x178`. For that child it calls `0x1420d5880(v59+0x178, parser, 0)` at
+  `0x1420dd453`. `0x1420d5880` fills three `std::vector<int>` GUID lists at `+0x178` (ProjectileLaunch),
+  `+0x190` (ProjectileImpact), `+0x1a8` (ProjectileVolley):
+  - Launch tag parsed at `0x1420d58bc..5d60`; its `Item`/`Sound` IDs are appended to `[arg1+0..+0x10]` at
+    `0x1420d5c73..d18`.
+  - Impact tag parsed at `0x1420d6124`; appended to `[arg1+0x18..+0x28]` at `0x1420d6139..149`.
+  - Volley tag parsed at `0x1420d6212`; appended to `[arg1+0x30..+0x40]` at `0x1420d6523..533`.
+  - (The older single-`Sound` helper `0x1420d6690` calls the same `0x1420d5880`; shipped multi-shot assets use
+    the `<Item><Sound>` form.)
+- **Event numbers → lists:** a sound-emitter component (component number `665` on an entity, returned by the
+  entity's `vt3(665, 1)`) resolves its SoundEmitter template pointer via `0x142023b90`. The dispatcher
+  `0x140db97c0(outVector, soundIdOrAsset, soundEmitterTemplate, eventId, variant)` switches on the event number
+  (`home_20 = arg4`). Relevant cases and exact bytes:
+  - event **9** → template `+0x178..+0x180` (`0x140db9e88 4d 8b b7 80 01 00 00 49 8b b7 78 01` = **ProjectileLaunch**);
+  - event **10** → template `+0x190..+0x198` (`0x140db9ed8 4d 8b b7 98 01 00 00 49 8b b7 90 01` = **ProjectileImpact**);
+  - event **11** → template `+0x1a8..+0x1b0` (`0x140db9f28 4d 8b b7 b0 01 00 00 49 8b b7 a8 01` = **ProjectileVolley**);
+  - other known event numbers select the other sound lists (0 ActiveSounds +0x10, 1 +0x70, 2 +0x88, 3 +0x58,
+    4 +0xd0, 5 +0xe8, 6 +0x208, 7 +0x28, 8 +0x160, 12 +0x1c0, 13 +0x1d8, 14 +0x40, 15 +0x1f0, 16 +0x220,
+    17 +0xa0, 18 +0xb8, 19 +0x250, 20 +0x268, 21 +0x280, 22 +0x2b0, 23 +0x2c8, 24 +0x298, 25 +0x148,
+    26 +0x130, 27 +0x118; fallback +0x100 and the `0x140dba37b` special path).
+    **confirmed 2026-12-27** (the whole table 0x140dba4cc read again). The special path at `0x140dba37b` is that of event 3:
+    it adds the list +0x100, `BuildSuccessfulUnique`, when none of its kind stands yet. What each number means: below, "Built, upgraded, fallen".
+- **Play / stop wrappers:**
+  - `0x140db8630(component, eventId, variant=0xFFFFFFFF)` at `0x140db8695` resolves the vector and for each
+    sound GUID calls `0x140db8770(component, id)` at `0x140db86e3`; `0x140db8770` calls
+    `0x140c427f0(sessionSound, id, q[component+8], 0)` (PlaySoundEffect by sound asset at the owner entity).
+  - `0x140db87e0(component, eventId)` at `0x140db8842` resolves the vector and calls
+    `0x140c44310(sessionSound, id, q[component+8])` per GUID (`0x140db8896`); `0x140c44310` calls
+    `0x14401f7c0` (`rdse::CSoundEngine::StopSound`, at `0x140c44438`/`0x140c4444e`) — it stops the list's sound.
+
+### 45.2 `ProjectileLaunch`: once per projectile, at the projectile's own start (PROVEN)
+
+- Spawn path: `0x1413b5200` (called from `CPropertyAttacker::TickLaunchAttacks` via
+  `0x140cfbeb0` loop, and from other spawn paths) creates the projectile object (`0x14088ae60` at `0x1413b56a3`)
+  and calls projectile setup `0x140d8dff0` at `0x1413b56de` (the function stores `world start` at
+  `CPropertyProjectile+0xA0..+0xA8`, `0x140d8e03b..047`). Other setup callers: `0x1413c3dc0` at
+  `0x1413c4088` and `0x140d133b0` at `0x140d137c9`.
+- `0x140d8dff0` gets the projectile entity's component 665 (`q[rbx+8].vt3(665,1)` at `0x140d8e424..436`,
+  result `rdi`), calls `0x140db9190(rdi, [r12+0xb54], [r12+0xb58 + i16(w[arg1+0x98])*4])` at `0x140d8e47f`
+  (sets a Wwise switch through `0x140c448b0`/`0x14401fd90`; `arg1+0x98` is 4 or 5 from the height test at
+  `0x140d8e3a0..a8`), then plays event 9:
+  `0x140d8e484 ba 09 00 00 00; 44 8d 42 f6; 48 8b cf; e8 9b a1 02 00` =
+  `0x140db8630(component, 9, 0xFFFFFFFF)` at `0x140d8e490`.
+- Therefore **`ProjectileLaunch`** (event 9, the **projectile asset's** `<SoundEmitter><ProjectileSounds>
+  <ProjectileLaunch>` list) is played **once for each projectile when it is spawned**, at the projectile's
+  own sound emitter (its world start = muzzle/launch point).
+- At `CPropertyProjectile::OnImpact` `0x140d8e4e0`, the same projectile component **stops event 9** first:
+  `0x140d8e54d 8d 53 09; 48 8b c8; e8 88 a2 02 00` = `0x140db87e0(component, 9)` at `0x140d8e553`; later in
+  the same function it plays event 10 (`0x140d8ebde ba 0a 00 00 00; 44 8d 42 f5; 48 8b c8; e8 41 9a 02 00` =
+  `0x140db8630(component, 10, 0xFFFFFFFF)` at `0x140d8ebea`), i.e. `ProjectileImpact`.
+- Shipped example: asset `101955 Big_Bertha_Shell` (`Template>Projectile`, assets.xml line 631985) has
+  `<SoundEmitter><ProjectileSounds><ProjectileLaunch><Item><Sound>235849</Sound>` and `ProjectileImpact`
+  `<Sound>235848</Sound>` (no volley).
+
+### 45.3 `ProjectileVolley`: once per firing batch, at the attacker (PROVEN)
+
+- `CPropertyAttacker::TickLaunchAttacks` `0x140cf9980` calls `0x140cfbeb0` (`ProjectileLaunchinformation`
+  builder) at `0x140cfa0a1` (primary launch) and at `0x140cfa2b1` (each additional target taken from the
+  target list `[s_278]` in the `v41` loop). Entry guard `0x140cfbf23..28`:
+  `cmp dword [r13+34h],0; jg return` (`arg1+0x34 > 0` skips the whole launch/volley block).
+- `0x140cfbeb0` resolves the projectile asset GUID `r16 = 0x140cfaa10(arg1)` at `0x140cfc391` (attacker data
+  `+0x48`, overridden by component 846's variation list at `0x140cfaa52..9f`), resolves its template
+  `s_590 = 0x142341d50(r16)` at `0x140cfc39b` (`0x142341d50` = asset lookup `0x1462da330.vt3` →
+  `0x14200ff90`), builds launch offsets with `0x140cf9650` at `0x140cfc26b`, and runs the spawn loop
+  `0x140cfcb70..0x140cfcea9` calling `0x1413b5200` at `0x140cfce79` for each projectile.
+- **After the spawn loop** (both `s_580 <= 0` and `> 0` join at `0x140cfceb2`):
+  - `0x140cfceb2..cec4` gets the **attacker's** component 665: `q[arg1+8].vt3(665,1)` → `r38`;
+  - `0x140cfced2..ced4` gets the projectile asset's SoundEmitter template:
+    `v108 = 0x142023b90(q[s_590+8])`;
+  - if both are non-null (`0x140cfcee1/ceea`), it calls
+    `0x140db97c0(&s_4e0, s_548, v108, 11, 0xFFFF)` at `0x140cfcf08` — event **11 = ProjectileVolley** from
+    the **projectile asset's** list;
+  - `0x140cfcf20..cf2e` loops the returned GUIDs and calls `0x140db8770(r38, i[v110])` at `0x140cfcf25`,
+    i.e. PlaySoundEffect on **`r38`, the attacker's sound emitter component**. So the volley sound is heard
+    **at the attacker** (shooter), not at the muzzle and not at the target; it is one sound for the batch,
+    not one per projectile.
+- **Condition between launch and volley:** the exe has **no branch on number of shots, weapon kind or
+  "first shot"** selecting between the lists. Both are straightforward per firing: each projectile's setup
+  plays event 9 (`Launch`) unconditionally if the projectile asset's Launch list is non-empty, and each
+  `0x140cfbeb0` run plays event 11 (`Volley`) unconditionally if that projectile asset's Volley list is
+  non-empty. The choice is in the shipped asset data: the 14 assets that name `ProjectileVolley` (102032
+  Medium_Multi_Shot, 102034 Large_Multi_Shot, 102217 Puckle_Gun_Shot, 102285 Line_Ship_Multi_Shot_01, 102618
+  Large_Multi_Shot_Ridiculous, 2037 Flak_Gun_Shot, 102340 LargeMultiHowitzer, 191508 RocketShipProjectile /
+  RocketProjectile, 1047 Bombs Drop Projectile, 1048 Sea Mines Drop Projectile, 1049 Flyers Projectile, 1050
+  Care Packages Projectile, 1051 Water Drop Projectile) put the single volley sound on the projectile
+  template; e.g. 102034 (assets.xml line 631955, `Name Large_Multi_Shot`) has only `ProjectileImpact`
+  `<Sound>235846</Sound>` and `ProjectileVolley` `<Sound>235847</Sound>` (no Launch), while 101955 has only
+  Launch/Impact (no Volley). If an asset carried both lists, both would play (one launch per projectile at
+  its start, one volley per firing batch at the attacker).
+- **Byte checks:** `0x1420dc520` call at `0x1420dd453`; `0x1420d5880` vector writes at `0x1420d5c73`,
+  `0x1420d6139`, `0x1420d6523`; event switch bytes at `0x140db9e88`, `0x140db9ed8`, `0x140db9f28`; spawn sound
+  `0x140d8e484`/`0x140d8e490`; stop on impact `0x140d8e54d`/`0x140d8e553`; impact `0x140d8ebde`/`0x140d8ebea`;
+  volley `0x140cfceb2`, `0x140cfced4`, `0x140cfcf01..08`, `0x140cfcf20..2e`; component lookup `0x142023b90`
+  (665) at `0x142023bb2`; `0x140db8770` → `0x140c427f0`; `0x140db87e0` → `0x140c44310` → `0x14401f7c0`
+  StopSound.
+
+### 45.4 What the viewer does (read-only, 2026-12-27) and UNKNOWNs
+
+- `rust/sound/src/happens.rs` `What` has `Launch`, `Impact`, `Ruined`, `Moves` only; there is **no Volley**.
+  `rust/sound/src/rules_1800.rs:380..386` maps Launch/Impact to `projectilesounds/projectilelaunch` and
+  `projectilesounds/projectileimpact`; `rust/app/src/show.rs:74..87` reports `What::Launch` for every shell,
+  bomb and rock and `What::Impact` for every hit (at muzzle/from/end place). `rust/sound/src/index.rs:253`
+  already indexes arbitrary sound-list paths and reads the SoundEmitter XML lists, but no caller asks for
+  `projectilesounds/projectilevolley` and the attacker's place is not carried in `Moment` as the volley
+  place. The engine's stop of the Launch list at impact (`0x140db87e0(component, 9)` at `0x140d8e553`) is
+  also not represented in the viewer (events are played once at their moment).
+- **UNKNOWN / not followed:** meaning of `CPropertyAttacker+0x34` beyond its entry gate `>0` (updated in
+  `0x140cf8e40`, not decoded here); whether any of the 14 volley assets also carry a Launch list (not
+  enumerated all); the exact selection rules for the additional-target loop at `0x140cfa0e0..2b1`; the
+  meaning of `arg2 = s_548` inside `0x140db97c0` beyond passing the projectile GUID (only the event list and
+  play/stop calls were followed).
+
+## Anno 1800: sequence sound elements (TrackElement type 3) — where the Wwise event is posted and what hides it (plan line 36, 2026-12-27, installed exe)
+
+**Exe.** Installed `Anno1800.exe` (Steam `Bin\Win64`, 430,808,600 B, 2026-11-26). Every address below was
+checked with `anno_research.exe 1800 code/bytes/slots/short/refs`; no Anno 117 address or rule was used.
+The older note "NOT FOUND (1800): the function that posts the Wwise event of a type 3 element" is
+answered: the sound path is **not** in the sequence event loop `0x141dbc1d0` (it does nothing for type 3);
+it is `0x141dbcb70` (activation) and `0x141dbc040` (per-tick) → `0x141dbca00` → the sound interface
+`[0x1462d7748]+0xe8` (`CSoundInterfaceImpl`, vtable `0x145111888`) → queued command type 2 → drained by
+`0x140c48f10`/`0x140c49780` → `0x140c427f0` → `0x140c439e0` → `0x144021a20` → `0x14401f530` (Wwise post).
+
+### 1. Layout and the type-3 set (PROVEN)
+
+- Type-3 vtable `0x1451fa5b0`; slot 1 `0x140401a60` = `B8 03 00 00 00 C3` (kind 3); slot 3 reader
+  `0x141dbd170` (180 B): `lea r8,[rcx+8]` `0x141dbd17d` → `0x1400903e0` "StartTime" `0x1450df3b0`
+  (`+0x08`, 0x141dbd191); `+0x0C` EndTime "EndTime" `0x14510ba68` (`0x141dbd1a7`); `+0x10` GUID "GUID"
+  `0x1450580ec` (`0x141dbd1bd`); `+0x14` Looped via bool reader `0x140077d90` "Looped" `0x1451127e8`
+  (`0x141dbd1d3`, 1 byte); `+0x18` ModelID (`0x141dbd1e9`), `+0x1C` SkeletonID (`0x141dbd1ff`), `+0x20`
+  BoneID (`0x141dbd21f`, tail-jump `E9 BC 31 2D FE` to `0x1400903e0`).
+- Sequence finalize `0x141cc9800` clears `config+0x40` map and `config+0x50` set, walks all tracks, inserts
+  every element into the StartTime map, sets duration `max EndTime` (`config+0x1C`), and for every element
+  with `vt1()==3` inserts the element pointer into the **set at `config+0x50`**:
+  `0x141cc993a: ff 50 08 83 f8 03 0f 85 ab 00 00 00` (`call [rax+8]; cmp eax,3; jne`) → insert
+  `0x140070e90(arg1+0x50, …)` at `0x141cc99ec` (node key `q[node+0x20]=element`, `0x141cc99c1`). This set is
+  the runtime sound path's list (`0x141dbcb70` reads `config+0x50` at `0x141dbcc01: 48 8B 5B 50`).
+
+### 2. Runtime trigger and Wwise post (PROVEN)
+
+**(a) Activation / first tick — `0x141cc1b00` and `0x141dbcb70`.**
+`0x141cc1b00(object)` (called at object placement `0x141e659f9` in `0x141e659b0`, and from the sequence
+manager's activation check `0x141c60aa0` at `0x141c60af6`) walks the object's active sequence nodes
+(`q[obj+0x28]` list) calling **`0x141dbcb70(node)`** at `0x141cc1b23`, recurses into child nodes with
+`vt1()==1` and `+0x30` (`0x141cc1b6f`), then sets `b[obj+0x48] |= 4` at `0x141cc1b37`
+(`80 4F 48 04`). The node clock `0x141dbb960` repeats the call on the first tick only while that bit is
+set: `0x141dbb9ea: 41 F6 46 48 04; 74 08; call 0x141dbcb70` at `0x141dbb9f4` (`E8 77 11 00 00`).
+
+`0x141dbcb70(node)`:
+- Returns immediately if the sound interface is absent (`[0x1462d7748]+0xE8 == 0`, bytes
+  `0x141dbcb9c: 4C 8B B8 E8 00 00 00; 4D 85 FF; je …`) or the set is empty.
+- Walks the set `config+0x50` (`0x141dbcc01: 48 8B 5B 50; 48 8B 1B`), nodes keyed by element pointer.
+- Keeps a vector of 24-byte **source records** at `node+0x58..+0x68`, sized to the set count. For each
+  element it looks up a record by the triple (ModelID `elem+0x18`, SkeletonID `elem+0x1C`, BoneID
+  `elem+0x20`): `0x141dbcc4e..69` (`mov r9d,[rdi+18h]; cmp [rcx-8],r9d; … mov eax,[rdi+20h]; cmp [rcx],eax;
+  … mov eax,[rdi+1Ch]; cmp [rcx-4],eax`).
+- New record: zeroed; model resolved only if `layer+8 != 0` and `ModelID != -1` via
+  `0x141cbfb90(layer, 2, ModelID)` (`0x141dbccc5`); fields stored `record+0x00=model`,
+  `+0x08=ModelID`, `+0x0C=SkeletonID`, `+0x10=BoneID` (`0x141dbcccce..CE1`); then registered through sound
+  interface **slot 1** (`+0x08 = 0x140c49190`): `0x141dbcd0e: 41 FF D1` → enqueues command type 0 →
+  `0x140269a50` inserts the record into the session map `session+0x98` (`0x140c8de90`).
+- **Looped elements start here:** `0x141dbcd11: 80 7F 14 00 74 0B` (`cmp byte [rdi+14h],0; je skip`);
+  if Looped ≠ 0: `mov rdx,rdi; mov rcx,rbp; call 0x141dbca00` at `0x141dbcd1d` (`E8 DE FC FF FF`).
+  StartTime/EndTime are not tested for looped elements: **a looped type-3 sound starts at activation**
+  (once per element in the set; later ticks do not start it again).
+
+**(b) Per-tick one-shot — `0x141dbbd40` → `0x141dbc040`.**
+The clip-window builder `0x141dbbd40` (called by the node clock at `0x141dbbaf5`) offers elements of the
+StartTime map to `0x141dbc040(node, event)` at `0x141dbbe5c` (loop-wrap branch) and `0x141dbbf91`
+(normal branch), using absolute times `StartTime + duration*loop` (so non-looped elements are offered once
+in every loop pass). `0x141dbc040`: `vt1()==3` branch at `0x141dbc078`:
+`mov rdx,[rbx+10h]` (`0x141dbc07e`); `0x141dbc082: 80 7A 14 00` (`cmp byte [rdx+14h],0`);
+`0x141dbc086: 0F 85 31 01 00 00` (`jne 0x141dbc1bd`, looped: already handled, return true); else
+`0x141dbc08C..09E: … E9 5D 09 00 00` tail-jumps to **`0x141dbca00`**. So a non-looped type-3 element is
+fired when the clock window builder accepts its StartTime window.
+
+**(c) `0x141dbca00(node, element)` — the sound trigger.**
+- `arg2 == 0` → false (`0x141dbca14..17`). Sound interface pointer `r14 = q[q[0x1462d7748]+0xE8]`
+  (`0x141dbca24: 4C 8B B0 E8 00 00 00`); if null → true without playing (`0x141dbca2e je 0x141dbcb4c`).
+- Source record `r15 = 0x141dbd0c0(node, element)`: scans `node+0x58..0x60` by 24 bytes for
+  `record+8 == elem+0x18`, `record+0x10 == elem+0x20`, `record+0xC == elem+0x1C`
+  (`0x141dbd0f4..0x141dbd10c`); **if no record → return false, no play** (`0x141dbca3f je 0x141dbcb5d`).
+  Every element of the set gets a record in (a) (even with ModelID=-1 / model 0) as long as the interface
+  exists, so this normally succeeds.
+- **100 ms late rule** (`0x141dbca45..58`): `ecx = cvttss2si(f[node+0x3C]) - i[element+8]` (sequence-local
+  time ms minus StartTime); `js play` (negative → before start), `cmp ecx,64h; jbe play` (0..100 ms → play);
+  else `cmp byte [element+0x14],0; je 0x141dbcb4c` → **one-shot more than 100 ms late is dropped (still
+  returns true); looped is never late-dropped**.
+- Optional position before play: if `layer = q[node+0x10]` and `q[layer+8]` non-null, walks its linked list
+  for a node with `vt1()==11` (`0x141dbca87..9C`); if found, copies 3 floats from `[v3+0x78]` and calls
+  interface **slot 6** (`+0x30 = 0x140c49590`, command type 5 = set source position) at
+  `0x141dbcb0e: 41 FF D2` (`[rsp+20]=1`).
+- **Play:** loads interface vtable, `r10 = q[rax+0x18]` (slot 3 = `0x140c492f0`), `edx = i[element+0x10]`
+  (GUID), `r8 = r15` (record), `r9d = frame`, `[rsp+20] = 0`; call at `0x141dbcb44: 41 FF D2`.
+  `0x140c492f0` pushes a 0x30-byte command into the interface's ring buffer (critical section
+  `0x144ec95d0/d8/e0`): `0x140c49372: 41 C6 02 02` (type 2), `+4` frame (`0x140c49376`), `+8` record
+  (`0x140c4937A`), `+0x10` GUID (`0x140c4937E: 41 89 52 10`), `+0x14` 0 (`0x140c49382`).
+
+**(d) The sound interface and its command queue (PROVEN).**
+Created in `0x140768310`: `0x14076835C: 48 8D 05 25 95 9A 04` (`lea rax, 0x145111888`) stored to object
+(`0x140768364`), pointer stored to `[0x1462d7748]+0xE8` at `0x14076846A: 48 89 B0 E8 00 00 00`;
+cleared in `0x140768960` at `0x1407689C8`. Vtable `0x145111888` slots 0..7:
+`0x140c48cb0, 0x140c49190, 0x140c49240, 0x140c492f0, 0x140c493f0, 0x140c494e0, 0x140c49590, 0x140c49680`.
+Each slot writes command byte 0,1,2,3,4,5,6 respectively (e.g. slot 2 `0x140c492A6: C6 02 01`, slot 3
+`0x140c49372: 41 C6 02 02`, slot 6 `0x140c4961A: 41 C6 02 05`). Per-frame tick `0x14076aa80` calls
+`0x140c48f10(interface)` at `0x14076ACA6`; it drains commands and calls `0x140c49780(interface, cmd)` at
+`0x140c4909E` (also `0x140c48d60` at `0x140c48E74`). `0x140c49780` switches on `b[cmd]` 0..6:
+- 0 → `0x140269a50` register source record in session map (vt1, at activation);
+- 1 → `0x140269b90` → `0x140c41fa0(session, record)` remove source (vt2, on node reset);
+- 2 → `0x140269ce0(session, edx=i[cmd+0x10] GUID, r8=q[cmd+8] record, r9d=i[cmd+0x14])` at
+  `0x140c497F1: E8 EA 04 62 FF` (**play**, this is our post);
+- 3 → `0x140269d20` → `0x140c44310` stop sound asset by GUID at source;
+- 4 → `0x140269d60` stop source sounds (vt5, on sequence stop);
+- 5 → `0x140269bd0` → `0x140c424a0` update source position (vt6);
+- 6 → `0x140269f50` event id at cmd+0x18 at source.
+
+**(e) Play path to Wwise (PROVEN).**
+`0x140269ce0` (`0x140269d02..0D0C`) calls `0x140c427f0(q[session+0x80], GUID, record, 0)`.
+`0x140c427f0`:
+- Resolves the Audio asset by GUID: `0x140c42820..2A: 48 8B 0D 09 7B 69 05 48 8B 01 FF 50 18` = asset
+  manager `0x1462da330.vt3(rdx=GUID)`; `0x142022f90(asset)` at `0x140c42839` returns the Audio template
+  (reads asset `+0x10`, `+0x30`).
+- Uses Audio template fields: `+0x14` byte at `0x140c428B0` (2D-vs-3D branch: non-zero → queues GUID keyed
+  by asset entry at `0x140c428F8`; zero → source-position branch), `+0xD8` float checked against `-1` at
+  `0x140c4284A..59`.
+- Looks up the source record in session map `session+0x98` via `0x1409055c0` at `0x140c4286E` keyed by
+  record pointer; the entry supplies the position (`+0x18..+0x24`) and per-entry started-event list.
+- Calls `0x140c439e0(session, &pos, audioTemplate, GUID, arg4)` at `0x140c428EB` (r9d = GUID, `[rsp+20]` =
+  0). `0x140c439e0`: checks `b[session+0x19A8]` (early release path at `0x140c43A0D`), checks
+  `b[source]==0` (`0x140c43A5C..62`), distance² of source position against
+  `(f[audio+0xD4] + f[audio+0xD8])²` from listener position `f[session+0x68/+0x6C/+0x70]`
+  (`0x140c43AB4..0x140c43B05`); then Wwise id `eax = 0x142040c10(edx=GUID)` at `0x140c43BCB`
+  (`0x142040c10`: asset vt3 → `0x142024490(asset)` → `i[+0x10]`; `0x140c43BC1..C8` loads source anchor
+  `rdi = [q[r14]+8]`) and calls **`0x144021a20(q[0x1462fa080], &anchor, eax, rdi, r12d=GUID, [rsp+20])`**
+  at `0x140c43BEC: E8 2F DE 3D 03` (bytes `0x140c43bc1..`). `0x144021a20` calls the Wwise play helper
+  **`0x14401f530`** at `0x144021A73: E8 B8 DA FF FF` (`PlaySoundEffect`; same wrapper used by
+  `0x14076b0f0`/SoundEmitter lists), with tracking helpers `0x1440233b0/0x1440234a0/0x144023540`.
+
+**(f) Stop and source removal (PROVEN).**
+- **Sequence stop / end limit:** node clock calls `0x141dbbba0(node,0)` at `0x141dbbb59` when
+  `now >= node+0x24`; sequence stop/reset `0x141cc09f0` also calls it at `0x141cc0A8B`. `0x141dbbba0`
+  first calls `0x141dbc550` for each `node+0x48` event (`0x141dbbbdb`; type 3 is a no-op there), then for
+  each 24-byte record in `node+0x58..0x60` calls interface **slot 5** (`+0x28 = 0x140c494e0`, command
+  type 4) with `(record, frame)` at `0x141dbbc5D: 41 FF D1` (`0x141dbbc30..68`, stride 0x18, count
+  `(end-begin)/24`). Drainer case 4 → `0x140269d60(session, record)` at `0x140c4981C`: looks up the source
+  entry; if it has started sounds calls `0x140c44de0(session, record, 0, list)` at `0x140269E0C` and
+  `0x14401f9c0(q[0x1462fa080], record)` at `0x140269E41` (stops/reset Wwise voices of that source).
+- **Node removal / reset:** `0x141dbcda0(node)` iterates `node+0x58` records calling interface **slot 2**
+  (`+0x10 = 0x140c49240`, command type 1) at `0x141dbce2D: 41 FF D1`, then clears the vector
+  (`0x141dbce48: [node+0x60]=[node+0x58]`). Drainer case 1 → `0x140269b90` → `0x140c41fa0(session, record)`
+  removes the source from the map.
+- **No EndTime stop for type 3:** the event loop `0x141dbc1d0` never calls `0x141dbc550` for type 3 (its
+  `bit0` is never set), and nothing stops a type-3 sound at `element+0xC` EndTime. One-shots last as long as
+  the Wwise event; looped sounds run until sequence stop/end limit (slot 5 → `0x140269d60`) or node
+  removal (slot 2 → `0x140269b90`).
+
+**(g) ModelID / SkeletonID / BoneID are the sound's source, not a second sound (PROVEN).**
+They only select the 24-byte source record (a model pointer + three IDs) whose transform positions the one
+Audio asset of `GUID+0x10`. Per frame `0x141dbce60(node, ctx)` walks the records: `q[t1]` is the model;
+`i[t1+0xC]` SkeletonID, `i[t1+0x10]` BoneID; if both != -1 it calls
+`0x141cac750(model, SkeletonID, BoneID, &out, 1)` at `0x141dbcf23` (bone pose), else
+`0x141cadf70(model)` + `0x141cabde0` + `0x141caef40` at `0x141dbcf6A..0x141dbd024` (model pose); then
+calls interface **slot 6** (`0x140c49590`, command type 5) at `0x141dbd05C: 41 FF D2` with
+`(record, frame, &pos, 0)`. No separate audio asset or event exists for the IDs.
+
+### 3. What gates the trigger: hidden worker / object (PROVEN gates; one render link INFERRED)
+
+- **Only tick path.** The sequence player tick `0x141cbf5d0` (walks active nodes `player+0x28` calling node
+  clock `0x141dbb960` at `0x141cbf621: E8 3A C3 0F 00`) has exactly one direct caller:
+  **`0x141ca6010`** at `0x141ca60F5: E8 D6 94 01 00`. `0x141ca6010` is the update slot (slot 2, vtable
+  `0x1451eec18`) of the object's draw part (`this = object+0x50`).
+- **The shown test inside `0x141ca6010` (bytes):**
+  - `0x141ca601f: F6 41 F8 01` (`test byte [rcx-8],1`, i.e. `object+0x48` bit 0); `0x141ca6028 je
+    0x141ca61b4` → return 0 without ticking if the object is not active.
+  - `0x141ca602E: 8B 41 4C; 25 00 00 00 FF` → alpha = `[object+0x9C] & 0xFF000000` (state+0x24 ARGB top
+    byte).
+  - `0x141ca6031: 8B 51 58; 0x141ca603E: F7 C2 A0 7F 1E 00` → flags = `[object+0xA8]` (state+0x30);
+    if `flags & 0x1E7FA0` and `[object+0xA4] & 0xFF000000` (`0x141ca6046`) → `cl=1` else 0.
+  - `0x141ca6055..5F` → `al = (alpha != 0) || cl`.
+  - `0x141ca606E: C1 EA 06; F6 C2 01; 0x141ca6074: 0F 44 E8` (`cmove ebp,eax`, ebp was 0) → **if bit 6
+    (`0x40`) of flags is set, shown=0, else shown=al**.
+  - `0x141ca607C..8D` compares shown with old `b[this+0xC4]&1`, stores it, and on change calls object
+    slot 14 (`FF 50 70` at `0x141ca608D`).
+  - **`0x141ca60A6..AB: 0F 84 03 01 00 00` (`je 0x141ca61b4`) → if shown==0 the function returns before
+    `0x141ca7550` (child update, `0x141ca60C4`) and before `0x141cbf5d0` (`0x141ca60F5`).**
+  - Consequence: when the model's draw state says hidden (state+0x30 bit 6 set, or alpha 0 with no
+    fade/condition exception), the **sequence clock is not ticked at all**: no type-3 trigger, no loop
+    start, no clock advance. A one-shot whose StartTime fell inside the hidden stretch is >100 ms late on
+    the next tick and is dropped by `0x141dbca4D..58`; an already-posted looped sound keeps playing because
+    no stop is issued while the player is not ticked.
+- **Feedback actors (workers): actor skip gate.** The feedback tick `0x140d55c80` loops actors at
+  `0x140d55DF4..E3F`; opacity is `actor.vt13` = `0x140ed8170`: `f[actor+0x20] * (i[actor+0x24] *
+  0.00392156886) * (i[actor+0x25] * 0.00392156886)` (script visibility × night × distance, `0x140ed81A3`);
+  `0x140d55E05..0B`: `if !(f5 > 0) goto 0x140d55e3f` → **actor skipped entirely**, so actor slot 7
+  `0x140ed7450` is not called: no pending sequence start (`0x140ed75d0`, slot 16 at `0x140ed74C5`), no
+  waiting-sound start (`0x141c58e60` at `0x140ed74A9`), no sound-emitter activation
+  (`0x140c54270` → `0x141c59700` at `0x140ed74F4`). Actor fade/visibility vt12 `0x140ed7530` writes
+  `f[actor+0x20]`, calls vt13 and `0x140cb0e70(actor+0x78)`; `0x140ed4fb0` steps night/distance byte
+  `[actor+0x24]` by ±15/255 per tick (`0x140ed5180..1BB`, calls vt12); `0x140ed7450` sends the actor's
+  render properties to its spawned object via `0x140cb0f40`/`0x141c59370(seqManager, 7, objectId, …)`.
+  **INFERRED:** that this render-property update sets the spawned object model's draw-state alpha
+  (`state+0x24`) to 0 (hence `0x141ca6010` shown=0) was not followed into the property handler; PROVEN is
+  the actor-skip gate (opacity 0 skips actor slot 7 and its sequence start/emitter activation).
+- **Answer to the plan question:** the preview's silence for a hidden worker is **not a guess against the
+  game**; the exe has both an actor-level opacity 0 skip (no actor tick, no pending sequence start /
+  waiting sound / emitter switch) and a model-level shown=0 skip that freezes the sequence player before
+  the type-3 trigger. What the game does *not* do is stop a sound that already runs (same "a sound that runs
+  goes on" as §17); and in the current Rust viewer (below) `.fc` ShowObject hide (timeline opacity 0) is
+  not even in the `who` gate, so only night-at-home and distance-thinning are actually suppressed today.
+
+### 4. Interaction with clip-use counter / draw test / sequence event loop
+
+- `0x141dbc1d0` (event loop) type-3 active branch: `0x141dbc245..24D: 83 E8 01 83 F8 01 0F 85 B0 00 00 00`
+  (`sub eax,1; cmp eax,1; jne 0x141dbc303`) → type 3 is skipped without setting the started bit; type 2
+  alone enters `0x141dbc3a0` at `0x141dbc25D`. End branch `0x141dbc355..361` calls `0x141dbc550` only when
+  bit0 is set; type 3 never sets it, so no stop. 0x141dbc3a0's type-3 branch (`0x141dbc3d7 je 0x141dbc530`,
+  `mov al,1; ret`) is never reached for type 3 from here.
+- `0x141dbcb70`, `0x141dbc040`, `0x141dbca00`, `0x141dbd0c0`, `0x141dbcb70`'s records and `0x141dbce60` read
+  only element fields `+0x08..+0x20`, node fields `+0x10/+0x3C/+0x50/+0x58..+0x68`, and record fields; none
+  reads or writes a model clip-use counter or calls a draw test. 1800's MODEL draw test `0x141caa610` and
+  clip counters are downstream of drawing and are not in the sound path. (The addresses `node+0x6E` and
+  `0x1424b4110` named in the plan are Anno 117's and do not apply to Anno 1800.) The only shared gate is
+  `0x141ca6010`'s shown test, which freezes the whole sequence player (clips, particles, conditions and
+  type-3 sounds together).
+
+### 5. Shipped counts / examples
+
+Earlier census (not re-counted here; no CFG extraction in this job): 5,342 type-3 elements in 510 CFGs of
+Anno 1800 (`docs/shared/fixes/sound.md` line 32; `ANNO1800-ANIMATION-MAP.md` line 70: Type 0 32,306;
+Type 3 5,342; Type 2 4,266; Type 1 2,515; `anno_research both about TrackElement` today: 2,949 `.cfg`
+files with 44,429 TrackElement in all). 1800 type-3 GUIDs are Audio asset GUIDs (e.g. `239298`/`239301` =
+`wwe_sfx_fbd_ani_hammer_os`/`wwe_sfx_fbd_ani_axe_os`, `ANNO1800-ANIMATION-SELECTION.md` §3.4).
+
+### 6. Viewer impact (read-only, lines as of 2026-12-27)
+
+- `rust/files/src/sequence.rs`: `Sounded` lines 44-50 `{guid, start, is_looped}`; the `"3"` branch lines
+  186-190 reads only GUID, StartTime and Looped, dropping EndTime, ModelID, SkeletonID, BoneID; duration =
+  max EndTime (includes type-3 EndTime, matching finalize `0x141cc9800`).
+- `rust/sound/src/cues.rs`: `Cue` 18-33; `of_sequence` 95-101 (`who=None`); `of_script` 103-151 (script
+  cues get `end=run.end`, `who=Some(actor)`); `crossings` 81-93; `Schedule::between` 174-193 triggers
+  `cue.start` crossings for both looped and one-shot cues; `Schedule::begin_again` 159-171;
+  `CueFeed::start` 274-282 — the only suppression is line 276: `cue.who.is_some_and(|who|
+  self.gone.contains(&who) || self.clock.is_unseen(who))`. Differences to the engine: looped type-3 cues
+  start at `StartTime` instead of activation (`0x141dbcb70`) and looped sounds ignore StartTime in the
+  engine; no 100 ms late drop (`0x141dbca4D..58`); no source-record dependency (`0x141dbd0c0`) or bone
+  placement (`0x141dbce60` → slot 6); the engine freezes the whole sequence clock while the model is hidden
+  (`0x141ca6010` shown=0), the viewer keeps ticking. Looped cues ending at run/sequence stop broadly
+  matches slot 5 stop at sequence stop/end (`0x141dbbba0` → `0x140269d60`), not element EndTime.
+- `rust/sound/src/rules_1800.rs`: no type-3 code; only asset sound lists (`ACTIVE/MOVING/DESTROYED` lines
+  38-40, `happens` 380-386, `playing` 393-417). The type-3 work belongs in `sequence.rs`/`cues.rs`.
+- `rust/app`: `heard.rs` `Heard` 22-33, `has_at_home` 124-126; `living.rs::tells_homes` 659-660 sends
+  `[figure.homes(), figure.unseen()]`; `figure.rs::homes` 1207-1211 = night-at-home only,
+  `unseen` 1215-1218 = `Role::is_too_far` (distance thinning `near.share() <= 0`, `is_too_far` 257-259),
+  `is_there` 899-903 includes `timeline.opacity`; `desk/sounds.rs` 460-462 creates `CueFeed` with
+  `Clock::default()`, 484-487 calls `clock.shows(seconds, pace, homes)` and `clock.hides(unseen)`.
+  Current Rust therefore suppresses only at-home (night) and too-far actors; a `.fc` `ShowObject`-hidden
+  actor (timeline opacity 0) is not in `gone`/`unseen`, and sequence-own cues (`who=None`) are never
+  suppressed. To match the engine: keep the `who` silence for hidden actors (opacity 0, including `.fc`
+  hidden), start looped type-3 cues at activation rather than StartTime, drop one-shots more than 100 ms
+  late, stop loops at sequence stop/end (not EndTime), and do not play a type-3 cue when its source
+  record/model is absent.
+
+**Built 2026-12-27 (`begins` in `sound/src/cues.rs`), Anno 1800 only:** a looped sound of a sequence begins with the sequence and not at its
+`StartTime`. Read again in the exe: at the start `0x141dbcd15` hands every element with `Looped` (`+0x14`) to `0x141dbca00`; the clock leaves
+them out later (`0x141dbc086`), and the limit of 100 ms does not count for them (`0x141dbca58`). 98 of 5,342 have a later time, 27 of
+them by more than 0.3 s: the coal tower 25.2 and 8.2 s, the crane site 19.8, 13.0 and 5.0 s, the dam 2.5 s. For Anno 117 (108 elements,
+104 at 1 s) the place lies in protected code: UNKNOWN, its time still counts.
+**Two corrections to part 6, read in our code the same day:** a person hidden by a script (`ShowObject`) is silent already, because
+`Timeline::script` (`files/src/people/timeline.rs`) ends each run where they are out of sight; and no one-shot starts late, because the
+picture's time is handed on without gaps and after a jump (`begin_again`) only looped ones begin.
+
+### 7. UNKNOWN / not followed (1800)
+
+- Exact render-property handler from `0x140cb0f40`/`0x141c59370(seqManager, 7, objectId, …)` to the spawned
+  object's draw-state alpha (`state+0x24`) / `state+0x30` bit 6 — not followed (link INFERRED).
+- Meaning of the `vt1()==11` sibling node used for the pre-play position at `0x141dbca87..C9` — class not
+  identified.
+- Slot 4 of the sound interface (`0x140c493f0`, command type 3 → `0x140269d20` → `0x140c44310` stop by
+  GUID): no caller in the sequence path was found; who uses it is not traced.
+- What exactly `0x140c44de0`/`0x14401f9c0` stop at Wwise level (all voices of a source vs per-GUID) and
+  how `0x14401f530` handles looping (asset `IsLooping` vs event) — not decoded here.
+- Full bit meaning of `object+0x48` (only bit 0 active check in `0x141ca6010`, bit 2 sound-init flag set by
+  `0x141cc1b37`, and bit 0 checked in `0x141c60aa0` were seen).
+- Exact Wwise event id derivation in `0x142040c10`/`0x142024490` (takes asset `+0x10`), and the full Audio
+  template field semantics beyond `+0x14`, `+0xD4`, `+0xD8`.
+- Shipped CFG type-3 counts/examples were not re-extracted/counted in this job (earlier census quoted).
+
+## Anno 1800: a sound's side from its place (job 57, 2026-12-27, installed exe)
+
+Anno 1800 only (installed `Anno1800.exe`; no 117 address or rule was used). Wanted items 1 to 4 are answered;
+items 5 (cone) and 6 (echo aux send) are the second part and are not extended here (cone values are only named
+where they touch `e+0x30`).
+
+### 57.1 A mono sound from its place: `0x144a2ea60` and `0x144a38110`
+
+- **Who takes the 3-D path (PROVEN).** `0x144a813f0` (called per voice) calls `0x144a2ea60(arg2=state,
+  arg2+0x140, arg3=inputConfig, arg4=conn)` at `0x144a816cb` only if `(b[state+0x10c] & 8) != 0`
+  (`0x144a816a7..b0`), `i[conn+0x16c] != 3` (`0x144a816b0..b9`) and `i[state+0x148] != 0` (`0x144a816b9..cb`);
+  otherwise it calls the simple 2-D `0x144a2e890` at `0x144a816da`.
+- **The entry array `state+0x140` (stride 0x68, count `state+0x148`, capacity +0x14c).** Each entry `e` is written
+  by `0x1449f2d10` (called only from the per-render-pass voice update `0x144a40d00` via `0x144a449d0` at
+  `0x144a44a6c` and `0x144a520d0` at `0x144a521ab`, both with `P = q[voice+8]`; guard `b[P+0x10c]&8`):
+  - `e+0x00..0x23` (9 floats): source placement: direction vector at `+0..8`, second vector at `+0xc..0x14`,
+    position at `+0x18/+0x1c/+0x20`; copied from emitter object `+0x60..0x83` (`0x1449f332b/3338/334c`) or
+    from the placement record (`0x1449f31d3..3214`).
+  - `e+0x24`: distance ratio `|e+0x18..20 - emitter+0x78..80| / (scale*f[emitter+0x84])`;
+    `e+0x28`, `e+0x2c`: two fast angle polynomials (radians); `e+0x58 = scale*f[emitter+0x84]` — all four by
+    `0x144a2e620` (`0x144a2e6b1..e857`, called at `0x1449f322f/3682/3796`).
+  - **`e+0x30`, `e+0x34`, `e+0x38` are the three parallel attenuation curve values use0/use1/use2**, not emitter
+    coordinates. `0x144a2db20(node, entries)` (only caller thunk `0x144a30770`, reached from `0x144a449d0` at
+    `0x144a44a84` and `0x144a520d0` at `0x144a521be`, after `0x1449f2d10`) reads use bytes `record+0xd8/+0xd9/+0xda`,
+    resolves each curve slot `record+0x30+use*0x18` and evaluates `0x1449c5540(slot, e+0x24)` into `e+0x30/+0x34/+0x38`
+    (`0x144a2dcfd`, `0x144a2dd35`, `0x144a2dd6d`). If `record+0xdf & 1` (cone), it computes
+    `e+0x5c = clamp((e+0x28 - record+0x18)/(record+0x1c - record+0x18), 0..1)` (`0x144a2dd98..dbb6`), converts
+    `e+0x5c * f[node+0x128]` dB to linear by the same `db_to_linear` polynomial and multiplies **only `e+0x30`**
+    (`0x144a2de20`). Global curves: `[0x1462b82d0]+0x50` evaluated at `e+0x3c` multiply all three
+    (`0x144a2de34..de81`); `[0x1462b82d0]+8` evaluated at `e+0x40` multiplies only `e+0x30`
+    (`0x144a2de90..dec3`). Defaults when the entry array grows (`0x1449f4f20`): `+0x30/+0x34/+0x38 = 1.0`,
+    `+0x24/+0x28/+0x2c = 0`, `+0x4c = -1`, `+0x50 = 0`, `+0x58 = 1.0`, `+0x5c = 1.0`.
+  - `e+0x3c`, `e+0x40`: two placement angles ×100 (`0x1449f335a/3364`, `0x1449f3203/31f6`), x of the global curves
+    and RTPC params 6/5. `e+0x44` (spread default) and `e+0x48` (focus default) come from the placement record
+    (`0x1449f3373/336e`, `0x1449f3214/320b`, `0x144a576f0`); `e+0x4c` mask (`-1` in mode 2, `0x1449f3353`),
+    `e+0x50` game-object id (`q[obj+0x48]`), `e+0x5c` cone factor, `e+0x60/+0x64` distance-filter values (0..100,
+    written by `0x144a2d620` at `0x144a2d94e/954`).
+- **`0x144a2ea60` whole (PROVEN).**
+  1. Normalises input config in `edi` (central `&0x637`, count, type 0x100 → `(mask<<12)|count|0x100`).
+     Looks up listener object in global `[0x1462b8258]` keyed by `conn+0xd0`; if `listener+0x88 == 0` takes the
+     fallback speaker-matrix branch `0x144a2f576..0x144a2f69b`; otherwise `s_150` = listener transform (right row
+     `+0x3c..44`, up `+0x48..50`, forward `+0x54..5c`, position `+0x78..80`).
+  2. Gathers matching entries `q[e+0x50] == q[conn+0xd0]` (`0x144a2ec50..ad`). Weight
+     `w_i = selected(e+0x30/+0x34/+0x38 or 1.0) / conn+0x1c` if `conn+0x1c > [0x145e5d370]`, else without the
+     division (`0x144a2ec1d..93`); selection by `conn+0x16c`: `0→+0x30`, `1→+0x34`, `2→+0x38`, else 1
+     (`0x144a2ec61..93`). `conn+0x1c` is the per-connection maximum selected weight written by `0x144a81c20`
+     (`0x144a8210d..115`, from `maxss` over entries at `0x144a81e3d/1fba/1ffa`), so `w_i` is the weight relative
+     to that max. Connections are created with `conn+0x16c = 0` or `2` (`0x144a80fc0` callers; 1/3 are handled by
+     consumers but no writer was found: **UNKNOWN** whether 1/3 occur).
+  3. Resolves attenuation only if `state+0x134 & 0x40` (`0x144a2ed67..74`): `0x1449f44e0(state+0x120)` → record
+     `v19`; use5/use6 slots as in 57.4.
+  4. **2-D branch** when `(state+0x134 & 0x38) == 0` (`0x144a2edd4..dd7`): calls
+     `0x144a36fe0(clamp(f[state+0x100]*0.005+0.5), clamp(f[state+0x104]*0.005+0.5),
+     f[state+0x108]*0.01, b[state+0x10c]&7, inputCfg, outputCfg, matrix, speakerCfg)` at `0x144a2eee2`
+     (constants 0.005/0.5/0.01 at `0x14550d494/700/4bc`) and copies that matrix to every entry slot
+     (`0x144a2eee7..ef39`). **3-D branch** when `(state+0x134 & 0x38) != 0` (`0x144a2edd7 → 0x144a2ef48`):
+     for each entry `e`, listener object `s_118 = 0x144a3dc90(q[conn+0x58]+0x70)`; distance ratio for curves 5/6
+     is `sqrt((Δ·right)^2 + (Δ·forward)^2) / e+0x58` (`Δ = e+0x18..20 - listener+0x78..80`,
+     `0x144a2efd7..f044`; elevation ignored); `xmm8 = e+0x44` / use5 curve value, `xmm9 = e+0x48` / use6 curve
+     value; if `(state+0x134 & 0x38) == 8` the source struct's first 24 bytes are replaced by
+     `listener+0x60..0x74` (`0x144a2f0ac..e1`); then calls
+     **`0x144a38110(&source, inputCfg, e+0x4c, outputCfg, listenerPos, listenerAxes, s_118, matrixSlot)`** at
+     `0x144a2f12d` with `xmm1 = f[state+0x108]*0.01` (loaded `0x144a2eb25..41`), `xmm2 = xmm8` (spread),
+     `xmm3 = xmm9` (focus); argument slots are `[rsp+20]=matrixSlot`, `[rsp+28]=inputCfg`, `[rsp+30]=e+0x4c`,
+     `[rsp+38]=outputCfg`, `[rsp+40]=listener+0x78`, `[rsp+48]=listener+0x3c`, `[rsp+50]=s_118`
+     (`0x144a2f0e4..12d`).
+  5. **3-D / 2-D mix (PROVEN).** Let `p = f[state+0x120] * 0.01` (`0x144a2ed30..38`; field written by live prop
+     0x17 or bank prop 0x47, see 57.3). If `p < 1` (`0x144a2f151`), it builds the 2-D matrix
+     `M2D = 0x144a36fe0(state+0x100*0.005+0.5, state+0x104*0.005+0.5, state+0x108*0.01, state+0x10c&7, ...)` at
+     `0x144a2f20f`, then replaces every entry slot by `p * M3D + (1-p) * M2D`
+     (`0x144a2f240..0x144a2f4ef`: multiply by `v23 = broadcast(p)`, add `(1-p)*M2D`). If `p >= 1`, the 3-D matrix
+     stands alone.
+  6. **Writing `conn+0x30`.** `s_168 == 0`: return. `s_168 == 1`: direct `memcpy(conn+0x30, slot, size)` at
+     `0x144a2f966` (weight not applied). `s_168 > 1`: if `0x1449f48f0(state)` true (`0x144a2f9b3`), zero
+     `conn+0x30` and **sum** `w_i * M_i` over entries (`0x144a2fa20..0x144a2fcc8`, `addps` at `0x144a2fbbe`);
+     otherwise (`0x144a2fcd8`, `0x1449f57f0(state)`) scales each `w_i` by the low/high-pass filter-window ratios
+     `PL(clamp(e+0x60,0,100))/PL(conn+0xe0)` and `PH(clamp(e+0x64,0,100))/PH(conn+0xe4)`
+     (`PL(x)=((x*9.30272222e-7 - 0.000175465437)*x - 0.00115175906)*x + 0.984305203`;
+     `PH(x)=min((0.00316785835 - x*1.31912758e-10*x)*x + 0.982247949, 1)`, `0x144a2fcfd..0x144a3011a`), then
+     writes per matrix element the **max-magnitude** over `w_i*M_i` (`0x144a30330..0x144a30485`; speaker-config
+     branch `0x144a3a7c0` for `(b[state+0x180]&0xF00)==0x200` at `0x144a30159`). `0x144a813f0` afterwards swaps
+     `conn+0x30/0x38` and the mixer ramps `conn+0x10/0x14` (`0x144a7c050`/`0x144a86dc0`, job 35).
+- **`0x144a38110` for a standard mono source and standard two-speaker output (PROVEN).** Stack arguments are
+  `[rbp+140h]=matrix`, `+148h=inputCfg`, `+150h=e+0x4c mask`, `+158h=outputCfg`, `+160h=listenerPos ptr`,
+  `+168h=listenerAxes ptr (right+up+forward = 9 floats at +0x3c..5c)`, `+170h=s_118`; `xmm1=farg2=node spread01`,
+  `xmm2=farg3=spread from use5/e+0x44`, `xmm3=farg4=focus from use6/e+0x48`. Entry `0x144a38110..` normalises
+  `outputCfg` into `ebx` (stereo = `0x3102`; channel count 2 at `[rbp+148h]`) and `inputCfg` channel count at
+  `[rbp+150h]`; active input mask `r9d=(inputCfg>>12)&e+0x4c` (`0x144a381cb..f6`); `esi = popcount(activeMask)`
+  if the mask is restricted, else `inputCfg low byte` (1 for mono) (`0x144a38f6d..99`).
+  - For standard output type 1 with mask without LFE/extra bits (`(v1>>12)&0xff9c0 == 0`, 0x144a38fcc..fdf;
+    stereo mask 3 qualifies): if `spread01 > 0` (`0x144a38ff2..f6`, constant `0x14550d4bc=0.01`; xmm6 =
+    spread01 from `0x144a3829e..a7`) it takes the cache/spread path at `0x144a39052`, otherwise it calls
+    `0x144a36920(esi, source, listenerAxes, listenerPos)` at `0x144a39048` (`K=1`; it fills vector `(0,0,1,1)`
+    at `0x144a36980..9c` and `0x144a3b5c0` rotates it by the 9-float matrix from `0x144a33b60`).
+  - **Direction matrix `0x144a33b60` (relative position in listener axes).** Inputs `arg1=source+0x18` (position),
+    `arg2=listenerAxes` (9 floats), `arg3=listenerPos`, `arg4=out9`. It forms `rel = sourcePos - listenerPos`,
+    `dA = rel·right` (`arg2+0..8`), `dB = rel·up` (`arg2+0xc..14`), `dC = rel·forward` (`arg2+0x18..0x20`)
+    (`short 0x144a33b60: t5=dot rel,arg2[0..8]; t4=dot rel,arg2[c..14]; t7=dot rel,arg2[18..20]`), normalises
+    `(t10,t9,t11) = (dA,dB,dC)/|rel|`, and writes a 9-float orthogonal matrix whose last row is `(t10,t9,t11)`
+    (for `dA=0,dB=0,dC>0` it is identity; `0x144a33bbb..33d9b`). `0x144a33760` calls it with those three
+    arguments (`0x144a337a7`) and builds a second 9-float matrix at `arg5` from the source's two 3-vectors
+    `source+0x0..0x14` and the listener axes (cross product of the two vectors = third axis; dot products with
+    right/up/forward; `0x144a337ac..33b46`). Both matrices together encode **azimuth and elevation without
+    calling the atan2/asin routine `0x144a30500`**: azimuth/elevation are the components `(dA,dB,dC)` in the
+    listener frame.
+  - **Spread/focus basis for spread > 0 (`0x144a39052`).** `0x144a3a630(s_118, esi, 0)` returns cache record
+    `r3` (created through `0x1598a9d80` → `0x144a35590`): `r14d = i[r3+8] = K`, `q[r3]` = K 16-byte vectors.
+    `0x144a35590` computes `t1 = int(pi * f[s_118+0x4c] / esi + 1.01) & 3`; if zero it uses
+    `v1 = int(...)`, else rounds up to the next multiple of 4 (`0x144a355fb..3560b`), and fills K vectors
+    `(cos θ,0,sin θ)` with `θ` stepping by `-2*pi/(esi*K)` via `0x144993860` (`0x144a35662..35686`). For 1–2
+    active input channels and `f[+0x4c]` 0..1, **K = 4** (e.g. mono angles 3π/4, π/4, −π/4, −3π/4).
+    - **Focus (use6, farg4).** `c = 1 - farg4*0.01` (`0x144a3909f..ad`, second copy `0x144a39611..1f`);
+      `c == 1` (focus 0) copies the K vectors unchanged (`0x144a390b1..bd`); `c > 0.5` (focus < 50) calls
+      `0x144a32ae0`; `c <= 0.5` (focus >= 50) calls `0x144a32d00` with `(vectors, K, dst, c)`
+      (`0x144a390c4..d7`). `0x144a32ae0`: per lane `t10 = ((0.719088018*z² - 0.357860)*z² + 1.08586502)*z*c +
+      (1-c)*π/2`? (as `short`: `t10=((0.719088018*t9 - 0.357859999)*t9 + 1.08586502)*t9*farg4 +
+      (1-farg4)*1.57079637`, `t13=t10*(1 + 0.0083321603*t10² - 0.166666552*t10²) = sin`, `t14=1-t13²`,
+      output `(x,y)*t14*rsqrt(max(t14*(x²+y²),1e-4))`, `z=t13`; `0x144a32bf3..32ca4`). `0x144a32d00`:
+      `t1 = c*pi*1.27323949 - |c*pi|*(c*pi*0.405284703)` (= sin(c*pi)), `t2=|t1|*t1 - t1`, `1/d` with
+      `d=t2*0.225+t1+1e-4`, per lane `z' = max(z,-0.999) + 1/d`, then normalises `(x,y,z')` by
+      `rsqrt(x²+y²+z'²)` (`0x144a32d00..32e5b`). Focus has no clamp.
+    - **Per input channel orientation `0x144a349a0(inputChannels, K, vectors, dst)`** (`0x144a39114`): transforms
+      the K vectors per channel with the 3-float row at `0x144f7cc74+(inputChannels-1)*84+12*channel`:
+      1 channel reads `(0,0,1)` (`0x144f7cc70..78`), 2 channels read `(-1,0,0)` and `(1,0,0)`
+      (`0x144f7ccc4..ccd8`) — the canonical channel direction vectors (left/right/centre).
+    - **Spread rotation `0x144a3b9c0(vectors, K*inputChannels, source, listenerAxes, listenerPos, spread01, dst)`**
+      (`0x144a3916c`, same at `3835c/396e4`): calls `0x144a33760` to get the source/listener matrices, then
+      chooses `0x144a33260` if `spread01 <= 0.5`, else `0x144a32e60` (`0x144a3ba12..43`).
+      - `0x144a33260` (`0x144a33260..335f1`): for each vector `(x,y,z)`, takes
+        `(t8,t10,t12)` = the three dot products of `(x,y,z)` with the 9-float `arg4` matrix
+        (`t8=y*arg4[c]+x*arg4[0]+z*arg4[18]`, `t10=y*arg4[10]+x*arg4[4]+z*arg4[1c]`,
+        `t12=max(y*arg4[14]+x*arg4[8]+z*arg4[20], -0.999) + t4`), normalises them, then multiplies by
+        `arg5` to output (`out[x] = t15*arg5[0]+t14*arg5[c]+t19*arg5[18]`, etc.);
+        `t1 = spread*pi*1.27323949 - |spread*pi|*(spread*pi*0.405284703)` (= sin(spread*pi)),
+        `t2 = |t1|*t1 - t1`, `t4 = 1/(t2*0.225 + t1 + 1e-4)` (`0x144a333e6..3340e`).
+      - `0x144a32e60` (`→0x144a33220`): same first projection by `arg4`; sets
+        `t2=(1-spread)*pi/2`, `t16=((0.719088018*z'²-0.35786)*z'²+1.08586502)*z'*spread + t2`,
+        `t19=t16*(1+0.0083321603*t16²-0.166666552*t16²)` (=sin), `t20=1-t19²`, rescales x/y by
+        `t20*rsqrt(max(t20*(x²+y²),1e-4))`, then multiplies by `arg5` to output
+        (`0x144a32fcd..331ef`). Spread is not clamped above 100; negative spread takes the K=1 path.
+    - **Final output accumulation (`0x144a39217..0x144a39516`).** For every active input channel (descriptor row
+      `0x145e5cf70 + (inputCfgChannels-1)*32`, bit `u16(desc) & activeMask`; source channel index `desc>>16`) it
+      writes one output row `matrix + align4(outChannels)*srcIndex`. For each of the K vectors `(x,y,z)`:
+      - if `outMask == 3` and `i[s_118+0x54] == 1` (`0x144a392f1..302`): `t = 0.5*x + 0.707106769 -
+        0.207106769*x*x` (`0x144a39304..1c`; constants `0x14550d700`, `0x14550d79c`, `0x144f7cec0`), `t2 = t*t`;
+        adds `(t2 > 1 ? 0 : 1 - t2)` to output **L** (`f[rbx]`) and `t2` to output **R** (`f[rbx+4]`) for every
+        vector (`0x144a39320..45`). So x negative gives L, x positive gives R (`x=-1 → t=0 → L=1,R=0`;
+        `x=+1 → t=1 → L=0,R=1`; `x=0 → L=R=0.70710677`). x is the lateral coordinate of the vector in listener
+        axes (right row of the listener is `+0x3c..44`); **INFERRED** sign direction (the axis order is imposed
+        by `0x144a33b60`). No atan2/asin is used in this path.
+      - otherwise `0x144a33670(layout, count, &(x,y,z), layoutDesc, row, weight)` (`0x144a3934c..ad`) projects the
+        vector on the output layout record `0x144a36a20(s_118, outputCfg)` and splits the weight
+        `weight*t7/(t7+t9)` / `weight*t9/(t7+t9)` to the two descriptor output channels
+        (`0x144a33670: 0x144a336d8..3374d`, epsilon `1.1920929e-7`), using a second layout record (config with
+        bit 4 stripped) blended by `xmm11 = f[state+0x108]*0.01` when `node spread < 1` (`0x144a391b8..213`,
+        `0x144a3936f..3a7`).
+      - After the loops every matrix row entry is multiplied by `1/(activeInputChannels*K)` (`xmm14` from
+        `0x144a38fb6..fc2` and `0x144a39258`) and then `sqrt`'d (`0x144a393d0..0x144a39516`, `sqrtps` at
+        `0x144a39513`). **Mono result:** `L = sqrt(mean_j(1 - t_j²))`, `R = sqrt(mean_j(t_j²))` over the K
+        vectors (K=4 with spread > 0, K=1 with spread <= 0), so `L²+R² = 1` per input channel before the later
+        12 dB-style curves? (No: `L²+R² = 1` exactly per vector after the average; t_j² may exceed 1 only for
+        out-of-range x and then L gets 0). Matrix layout: rows=input channels, row stride `align4(outChannels)`
+        floats; for mono→stereo offsets 0x00=L, 0x04=R (the same layout `0x144a36fe0` clears in 57.2).
+  - The other caller of `0x144a38110` is `0x144a7ea10` at `0x144a7ebdf` (caller-supplied values), not the
+    from-place path. Other output layouts/invalid masks go to `0x144a3955d`.
+
+### 57.2 A file of two channels: path `0x144a37791` in `0x144a37310`
+
+- **Dispatch (PROVEN).** `0x144a36fe0` clears `((u8(outCfg)+3)&~3)*u8(inCfg)` floats
+  (`0x144a37027..44`) and calls `0x144a37310` only when both channel-config types `(cfg>>8)&0xF == 1` (standard,
+  `0x144a37065..84`; stereo standard = `0x3102`, 2 channels, mask 3). `0x144a37310` gets
+  `farg1=panX01`, `farg2=panY01`, `farg3=spread01`, `arg4=mode`, `arg5=inCfg`, `arg6=outCfg`, `arg7=matrix`
+  (`0x144a37367/39f/399`). Entry normalisation clears bit15 (LFE) and subtracts 1 from the channel count when
+  LFE is set (`0x144a37326..3cb`). Dispatch: mode 0 (`test r9d,r9d; je 0x144a37fc2` `0x144a373d3/6`), output mono
+  (`cmp r13d,1; je 0x144a37fc2` `0x144a373dc/e0`), input mono (`cmp r12b,1; je` mono branch;
+  `jne 0x144a37791` `0x144a373e6/ea`, bytes `0F 85 A1 03 00 00`) — **two-channel input always enters
+  `0x144a37791`** for any mode > 0.
+- **Stereo `0x3102` → stereo `0x3102` path (PROVEN, complete).**
+  1. `0x144a37791 shr r12d,0Ch; and r12d,63Fh` (`0x144a37791..95`) → inputMask=3; normalisation
+     `(bit9^bit4)=0` leaves 3 (`0x144a3779c..ad`); outputMask `eax=(ebx>>12)&0x63F` = 3
+     (`0x144a377ba..bf`); non-zero → `0x144a37808`.
+  2. `0x144a37808..11`: `r15d = unionMask = 3|3 = 3`; popcounts = 2; input cfg `esi = (3<<12)|2|0x100 = 0x3102`,
+     union cfg `r15d = 0x3102`, unionChannels `[rbp+10h]=2`, inputChannels `[rbp+14h]=2`
+     (`0x144a37815..72`); `s_a8=(2+3)>>2=1`.
+  3. Allocates and zeroes M1 (`2 rows × 4 padded floats`, row stride 16 B; `0x144a37889..8b2`) and weight vector
+     `r13` (4 floats; `0x144a378e4..902`). Mask switch (`0x144a37921..38`): input mask 3 → `0x144a37b3a`.
+  4. `0x144a37b3a` sets `M1[0][0]=1.0` (`0x144a37b51 41 C7 04 24 00 00 80 3F`), `M1[1][1]=1.0`
+     (`0x144a37b59 C7 42 04 00 00 80 3F`) and, since unionMask 3 is not 0x633/0x637/0x603/0x607
+     (`0x144a37b60..73`), writes the weight vector at `0x144a37b75..92`:
+     `r13[0] = sqrt(1 - panX)` (`0x144a37b80 subss xmm0,xmm6; 0x144a37b88 sqrtss`), `r13[1] = sqrt(panX)`
+     (`0x144a37b84 sqrtss xmm1,xmm6; 0x144a37b8c movss [r13+4],xmm1`; constant 1.0 at `0x14550d868`).
+  5. Row scaling `0x144a37dc3..f7b` multiplies `M1[row][j] *= r13[j]` for both rows: `row0=[sqrt(1-panX),0,0,0]`,
+     `row1=[0,sqrt(panX),0,0]`.
+  6. Calls `0x144a3ae00(inCfg=0x3102, unionCfg=0x3102, outCfg=0x3102, nOut=2, M1, matrixOut)` at
+     `0x144a37fa4` (`E8 57 2E 00 00`); its mask dispatch `0x144a3ae1c..47` picks `t1=(outCfg>>12)&0x737=3` →
+     branch `0x144a3afec..0x144a3b0b3`; table `0x144f7c470` = two identity rows `(1,0)` and `(0,1)`
+     (`0x144f7c470`, `0x144f7c478`) maps union speaker 0→L, 1→R, giving the final matrix:
+     ```
+     matrixOut[0][0] = sqrt(1 - panX)   offset 0x00 (in L -> out L)
+     matrixOut[0][1] = 0                offset 0x04 (in L -> out R)
+     matrixOut[1][0] = 0                offset 0x10 (in R -> out L)
+     matrixOut[1][1] = sqrt(panX)       offset 0x14 (in R -> out R)
+     ```
+     (rows = input channels, row stride `(2+3)&~3 = 4` floats = 16 B; padding floats `[2],[3],[6],[7]` stay 0).
+     `0x144a3a700` at `0x144a37fb8` is a no-op for stereo (`test ecx,8000h` at `0x144a3a700..706`; LFE
+     passthrough only if input LFE bit is set).
+- **Answer for two channels:** a stereo file is **balanced**, not cross-mixed: its left sample gets gain
+  `sqrt(1-panX)` to left and 0 to right, its right sample gets 0 to left and `sqrt(panX)` to right, with
+  `panX = clamp(f[state+0x100]*0.005 + 0.5, 0..1)`; at centre both channels are −3 dB (`0.7071`), at the left
+  edge only the left input survives; **panY and spread do not enter the stereo→stereo path** (they are used
+  only by the other layout-mask branches 0x7/0x603/0x607/0x633/0x637, which fill the weight vector with
+  `0x144a3c4b0`/`0x144a3c540`/`0x144a3c720`/`0x144a3c620` instead of `0x144a37b75`; `0x144a3ae00` tables
+  0x144f7c410/500/600/720/890/ca40 with widths 1/3/4/5/6/7 map those union speakers to output channels;
+  mask 0x600 has no branch and stays zero/silent).
+
+### 57.3 A sound set by hand: bank props, live props and where they are read
+
+- **Bank → node fields (PROVEN).** The bank node's extra property list is `q[node+0xa8]`, parsed by
+  `0x144a2afc0` (`0x144a2afea..b040`): byte 0 = count, count ID bytes from `+1`, then count float values at
+  `align4(count+4)`; lookup offset `align4(count+4)+4*index` (`0x1449fe4c9/509/61a` etc).
+  `0x1449ff010(s_118?, node+0x10, node+0x100, node+0x120)` (called from `0x1449f3a10` at `0x1449f3a3e` and
+  `0x1449f7410` at `0x1449f79ac`, also `0x144a83010` at `0x144a83290`) calls
+  **`0x1449fe480(node, node+0x10, node+0x100)`** (`0x1449ff063`):
+  - property ID **0x0C (12)** written to `node+0x100` (float bit copy `i[arg3]` at `0x1449fe4e8`; ID compare
+    `42 80 3C 11 0C cmp byte [rcx+r10],0Ch` at `0x1449fe4c4`, branch `0x1449fe4c9`); default 0; RTPC/parameter
+    bit18 (`bt rax,12h` `0x1449fe545`, `0x1449c8e40(manager,node+0x30,18,ctx)`) is added to `node+0x100`
+    (`0x1449fe560..569`).
+  - property ID **0x0D (13)** written to `node+0x104` (`0x1449fe531 f3 0f 11 47 04`; compare
+    `0x1449fe504 42 80 3C 02 0D`); default 0; parameter bit19 add (`0x1449fe57c..5a1`).
+  - property ID **0x0E (14)** written to `node+0x108` (`0x1449fe655 f3 0f 11 47 08`; compare
+    `0x1449fe615 42 80 3C 02 0E`); default 0; if parameter bit24 (`0x1449fe5b1 bt rax,18h`) is set, its value
+    replaces the property (`0x1449fe5aa..5cc`).
+  - `0x1449fe669..681`: `node+0x10c` mode/3D byte = `(node+0xbd>>2)&7` and bit3 from `node+0xbd & 1` /
+    `node+0xbd*4` (bank positioning reader `0x144a02530` wrote `node+0xbd` from the positioning byte at
+    `0x144a025c5..5bc`).
+  Then back in `0x1449ff010`: `0x1449ff068 0F B7 83 B8 00 00 00; 0x1449ff071 66 89 46 14` copies 2 bytes of
+  `node+0xb8` to `node+0x134`; property **46 decimal = 0x2E** sets bit6 of `node+0x134` when >0
+  (`0x1449fc420(node+0x18,46)` at `0x1449ff0d7`, store at `0x1449ff12a`); property **70 decimal = 0x46** is
+  written to `node+0x124` (`0x1449ff176 89 46 04`; compare `0x1449ff153 42 80 3C 02 46`) = attenuation id read
+  by `0x1449f44e0` from `node+0x120+4`; property **71 decimal = 0x47** is written to **`node+0x120`**
+  (`0x1449ff214 89 06`; compare `0x1449ff1e3 42 80 3C 02 47`), **default 100.0f** (`0x1449ff1c8 C7 44 24 60 00
+  00 C8 42`, `0x42C80000` on the stack passed to the lookup), with parameter bit23 override (`bt rax,17h`
+  `0x1449ff184`, `0x1449ff1a0 movss [rsi],xmm0` returns before prop 0x47).
+- **Correction to the premise:** in 1800, **bank 0x47 does not become spread at `+0x108`**. The fields are:
+  **x at `+0x100` ← bank 0x0C; y at `+0x104` ← bank 0x0D; spread at `+0x108` ← bank 0x0E; 3-D/2-D mix at
+  `+0x120` ← bank 0x47** (and attenuation id at `+0x124` ← bank 0x46). The live property IDs that write the same
+  fields through `0x1449f4a30` (called from `0x1449f5730`, wrapper of vtable funcs `0x1449f8480`/`0x144a83460`,
+  and dispatch `0x144a03f40`/`0x144a42e00`) are: **0x12 → `+0x100` (add), 0x13 → `+0x104` (add),
+  0x18 → `+0x108` (set), 0x17 → `+0x120` (set)** (`0x1449f4a87/9c/b26/b6d`), plus 0x40/0x45 mode/3D flags in
+  `+0x10c`, 0x41/0x2E bits in `+0x134`, 0x14/15/16 to `q[node+0x160]+4/8/0xc` (via `0x1449f5190`). `0x1449f5730`
+  passes live IDs 18..22 and 23..28 to `0x1449f4a30` directly (`0x1449f5755..5781`), other IDs via tables
+  `0x144f79ed0`→`0x144f79ac0` to `node+0x60` slots (`0x1449f5788..b4`). Default reset branch
+  `0x1449f3a10` when `b[node+0x180]&0x40`: `+0x100=0.5f`, `+0x104=1.0f`, `+0x108=100.0f`, `+0x10c low nibble=0`
+  (`0x1449f3a79..8a`).
+- **Where `+0x120` is used:** `0x144a2ea60` reads `p = f[state+0x120]*0.01` and uses it as the weight of the
+  3-D matrix against `(1-p)` of the 2-D pan matrix (step 5 of 57.1). Shipped prop 0x47 values 50..90 therefore
+  mean 50..90 % place and 50..10 % hand-set side; the old §35 note saying "INFERRED" is confirmed.
+
+### 57.4 Curves 5 and 6 of an attenuation (spread, focus): unit and entry point
+
+- **Which curves and layout (PROVEN).** Runtime attenuation record resolved by
+  `0x1449f44e0(node+0x120)` (checks `i[arg1+4] != 0`, returns cached `q[arg1+0x18]` or looks up
+  `[0x1462b82f8]+0x180`, `0x1449f4500..567`). Its seven inline 0x18-byte curve slots are
+  `record+0x30+i*0x18` (i=0..6); each slot: qword points pointer at +0, point count int at +8, scaling int at
+  +0x0c, cached segment index at +0x10 (points: x at +0, y at +4, shape byte at +8; `0x1449c5540` reads cached
+  index `[r8]`, points `[rcx]`, stride 12 B). Use bytes `record+0xd8..0xde` are use0..use6; **use5 at
+  `record+0xdd`, use6 at `record+0xde`**, use0..2 at +d8..da, use3/4 at +db..dc, bit0 of `record+0xdf` = cone.
+  Slot offset formula in `0x144a2ea60` at `0x144a2ed93..dd4`: `(use+2)*0x18` (use5 → `record+0xa8`, use6 →
+  `record+0xc0`), non-null `q[slot]` checked. (Correction to §35: `0x1449f3830` reads use6 at `+0xde`
+  (`0x1449f3856`), `0x1449f38d0` reads use5 at `+0xdd` (`0x1449f38f6`) — swapped in the old note.)
+- **Unit (PROVEN).** Both values are **percent 0..100**. In `0x144a2ea60` each entry `e` gets defaults
+  `xmm8 = e+0x44` (use5/spread, `0x144a2efab`) and `xmm9 = e+0x48` (use6/focus, `0x144a2efb1`); if use5/use6
+  slots exist they are evaluated with `0x1449c5540(slot, v54, &slot+0x10)` at `0x144a2f05e`/`0x144a2f084`
+  (`v54` = horizontal listener-plane distance ratio: if `e+0x24 > 0`, `v54 = sqrt((Δ·right)^2 +
+  (Δ·forward)^2) / e+0x58`, `Δ=e+0x18..20 - listener+0x78..80`; `0x144a2efc5..f044`; both curves evaluated even
+  at `v54=0` when slots exist; null slot keeps the default). They are passed to `0x144a38110` at `0x144a2f12d`
+  in **xmm2 = xmm8 = spread (use5)** (`0x144a2f0f9`, bytes `41 0F 28 D0`) and **xmm3 = xmm9 = focus (use6)**
+  (`0x144a2f0f1`, `41 0F 28 D9`). Inside `0x144a38110`: `xmm6 = spread` and `0x144a3829e..a7` multiplies by
+  **0.01** (`0x14550d4bc` bytes `0a d7 23 3c`) to 0..1 spread; `xmm7 = focus` and `0x144a3909f..ad` (copy at
+  `0x144a39611..1f`) computes focus factor **`c = 1 - focus*0.01`** (0..1). No upper/focus clamp exists; spread
+  <0 takes the 0-spread path, focus has no clamp. Shipped sample (existing parsed bank object 64846912, 210 B,
+  uses `[0,0,0,1,2,3,4]`): use5 curve #3 `sc=0 (0,50)(25,0)` and use6 curve #4 `sc=0 (0,0)(15,30)(25,30)` —
+  both 0..100 raw y. `0x144a2e890` never calls these curves; it only uses `state+0x100/+0x104/+0x108` (2-D).
+- **Where they enter 57.1 (PROVEN).** Spread (use5, 0..100 → 0..1):
+  - `spread <= 0`: `0x144a38ff2..ff6` / `0x144a39561..565` takes K=1 path `0x144a36920`.
+  - `spread > 0`: `0x144a38ff6` → `0x144a39052`; K=4 cache vectors from `0x144a3a630`; spread value is passed
+    as `[rsp+28]` to `0x144a3b9c0` at `0x144a3915d` (`F3 0F 11 74 24 28`), where `spread01 > 0.5` calls
+    `0x144a32e60`, else `0x144a33260` (`0x144a3ba12..43`); those add the spread term to the vector's third
+    component / replace it by the spread sine (formulas in 57.1).
+  Focus (use6, 0..100 → c=1-focus*0.01):
+  - `c == 1` (focus 0) copies cache vectors (`0x144a390b1..bd`); `c > 0.5` (focus < 50) calls `0x144a32ae0`;
+    `c <= 0.5` (focus >= 50) calls `0x144a32d00` (`0x144a390c4..d7`), then `0x144a349a0`/`0x144a3b9c0`
+    as above. Focus is skipped on the K=1 spread≤0 path and when output config type is 0x200 (`0x144a382ac..b2`
+    branches to the ambisonic path; at `0x144a3836a xmm7` is overwritten by `xmm6`).
+
+### 57.5 Checked in the exe and built (archives chat, 2026-12-27)
+
+Built for Anno 1800 in `rust/sound/src/side.rs` (the formulas), `bank.rs` (`Placing`, `Path`), `tree.rs` (`Set`), `ear.rs` (`Ears::hears`), `mixer.rs`. Every
+number is read from the exe at run time. Anno 117 stays as it was: nothing of this was looked for there.
+
+- **Where a sound plays (PROVEN), bits 5 and 6 of the first byte.** `0x1449f2d10` fills the places. 0 and 1 take the emitter of the object (part 0 of the registered object). 2 (`0x1449f2dd2`
+  to `0x1449f3295`) goes over the list `0x144a57a80` of the object's listeners and takes from each its part 2 (`0x144a30780`, `0x144a307ce`), the listener itself, with its place and turn
+  `+0x60..0x83`. 1 and 2 then add the path (`0x1449f33a9` on): beside the ear along the ear's axes (`0x1449f35b2`), beside the object along the object's (`0x1449f3692`). The older remark that 1 and 2 are
+  "from its place" and 0 is not, was wrong.
+- **Counted over the 469 sounds that objects of Anno 1800 have from the start:** 5,815 voices at the object, 364 beside it, none beside the ear. Those beside an object have one path of two equal
+  points: the object itself, 0.12 or 18.5 above it (15 sounds, `agriculture_arctic`).
+- **A path spreads by chance (PROVEN, corrected 16:25; "one point that stays" was wrong).** The start `0x144a58f80` calls `0x144a58c70`: to the first point it adds spread x (-1 to 1), drawn in the
+  order right (`+0xc`), ahead (`+0x10`), up (`+0x14`), so 4 to 20 m for most of these sounds. When the two points are equal and there are no more, both get the same draw (`0x144a5903e`); at the end of the
+  path `0x144a58b82` stops it unless bit 1 of the mode is set. So such a sound draws one place when it starts and keeps it, also while it loops. Built: `Timeline`, `Placed::beside`.
+- **How the game turns its sounds (PROVEN).** All 16 callers place them through `0x1440206f0`, which says each time ahead = (0, 1, 0), so UP, and up = (0, 0, 1). An object that turns does not turn its sound.
+- **Prop `0x0e` (`+0x108`) does not count for two speakers.** In `0x144a38110` it goes to `xmm11`, which only the tables for more speakers use; the width is `xmm2` (use 5), the focus `xmm3` (use 6).
+- **Rays (mended above: they are (sin, 0, cos), not (cos, 0, sin)):** `0x144993860` gives the sine first (`0x14499388a`: x, 1 - x*x/2), so that an arc lies around ahead; `0x144a349a0` turns it to the
+  left (-1, 0, 0) and right (1, 0, 0) for two channels.
+- **Four rays: INFERRED.** `0x144a35590` rounds pi * f / channels + 1.01 up to a multiple of 4, which is four for every f up to 1.27 (one channel) or 2.54 (two). Who writes f (`+0x4c` of the device) lies in
+  the protected code (`0x144a3e2f0` jumps there) and was not read. With eight rays one side would differ by 0.006 in the mean and 0.08 at the most.
+- **For two speakers or for headphones: the rule we take is the one for headphones, by our own choice (found 2026-12-27, 17:20; this chat had built it without saying so).** The formula with the three numbers
+  counts only when `i[device+0x54] == 1` (`0x144a392fe`). That field is the panning rule: `0x1449e9210` (GetPanningRule) returns it, `0x144a40890` writes it for the message that only `0x1449efad0`
+  (SetPanningRule) sends, and nothing that can be read calls that. The start of the game writes 0 for it into the settings of its output (`0x14401e7b5`, `+0x28`; `+0x20` and `+0x2c` too) and then lets
+  `0x1449e89c0` fill in the rest, whose end is protected (`0x144a44d00` to `0x144a406d0`). So the game most likely runs with 0, the rule for speakers: INFERRED.
+  - That rule is `0x144a33670`: between two neighbouring speakers, with four numbers for each pair, `p = (x*m0 + z*m1)^2`, `q = (x*m2 + z*m3)^2`, shares `p/(p+q)` and `q/(p+q)`; mean and root as before.
+  - The four numbers come from the angles at which the speakers stand (`+0x40` of the device, as an arc; `0x144a3e120`). Protected code writes them, the game never sets them (`0x1449f00f0`, SetSpeakerAngles,
+    has no caller), and no such list stands in the readable data of either exe: **NOT FOUND**, so this rule is not built. The table at `0x145e5d130` (30, 45, 90, 135, 150 degrees) is another one: `0x144a36fe0`
+    reads it at `0x144a37167` to spread the channels of a surround sound.
+  - What one hears of it: from 30 degrees beside the middle ours is 6.6 dB louder on that side; with speakers that stand at 30 degrees the game has the sound on that side alone. Sides are never swapped.
+  - Anno 117 is made the same way: `0x145017687` compares its rule with 1, and its start writes 0 (`0x1445a3341`).
+- **Written as the engine does it:** the sine as a parabola, the arc sine as a polynomial that ends 0.12 short of a right angle. Not so: `rsqrt` is a whole root here, and the place is the middle of the object.
+- **Left out:** more than two speakers; a path that goes on to other points (no object of Anno 1800 has one; the test `where_the_sounds_of_objects_play` tells if one comes); the curves on props `0x0c`, `0x0d`, `0x0e`, `0x47` (none in the banks of these sounds); several objects that share one sound
+  (`0x144a2fa20`); cone and echo (second part of job 57).
+- A sound of one channel in the middle is 0.707 left and right (3 dB less than before), one of two channels about 0.93. Measured on 114 objects, old and new code, 20 seconds each: half of them are 2 dB quieter from
+  12 m, the loudest too; none needs another volume. `GAIN` only picks the usual step of the volume in the window and stays 6 dB; 7 of 78 objects were cut off from 5 m before, see the test `how_loud_objects_are`.
+
+### 57.6 The cone of an attenuation at position mode 0 (job 61, 2026-12-27, 1800 exe)
+
+**Checked by the archives chat (2026-12-27, 16:40), PROVEN: (a) and (c) as written, (b) with one correction: `arg1` is the LISTENER in every case, never the object that makes the sound.** `0x144a30780`
+gives part 2 of an object of the table `[0x1462b8258]`, and `0x144a30f60` is what writes its `+0x60` (ahead) and `+0x78` (place). For mode 0 the way is `0x144a577c3` to `0x144a579c3`; beside the ear
+`0x1449f3425` to `0x1449f3682`, with the ear's own ahead (`0x1449f35a2`); beside the object `0x1449f3796` with the same `r11`. So in words: the angle lies between where the sound goes to (up, for all
+sounds of this game) and the line from the sound to the ear. Seen from above a sound with a cone is loudest, from low beside it it is quieter. Where it is read: `0x144a5ee40`, the loader. A bit of the
+flag byte becomes `record+0xdf` bit 0; the two angles stand in the file as whole degrees and become half angles in radians (times 0.00872664619, `0x14550d4ac`), then come the loudness, the low-pass and the
+high-pass of outside (`+0x20`, `+0x24`, `+0x28`), the numbers of the curves (`+0xd8` to `+0xde`) and the curves from `+0x30`. Only the direct way counts (`e+0x30`): what a sound sends to an echo does not get quieter.
+The filters of the cone (PROVEN): `0x144a2d620` takes for the high tones the larger of the share (`e+0x5c`, 0 to 1) times the cone's low-pass and what the curve by distance (use 3) says there (`0x144a2d830`), and the
+same for the low tones with the high-pass and use 4; the result goes the way of the distance filters (`e+0x60`, `e+0x64`).
+The angle was checked with the game's own function: `anno_research 1800 run 0x144a2e620` for an ear 10 m to the side and 1,000 m below to 1,000 m above; our formula differs by 0.000003 at the most.
+
+- **(a) Reached at mode 0? Yes — the gate is the 3-D bit, not the positioning mode.** In both per-pass
+  voice updates the call to `0x144a2db20(node, entries)` (via thunk `0x144a30770`) is guarded only by
+  `(b[state+0x10c] & 8) != 0`: `0x144a44a60 F6 83 0C 01 00 00 08 test byte ptr [rbx+10Ch],8`;
+  `0x144a44a67 74 20 je 0x144a44a89`; then `0x144a44a6c call 0x1449f2d10`; if nonzero
+  `0x144a44a75 48 8D 93 40 01 00 00 lea rdx,[rbx+140h]; 0x144a44a7c mov rcx,rbx;
+  0x144a44a84 E9 E7 BC FE FF jmp 0x144a30770` → `0x144a2db20`; identical in `0x144a520d0` at
+  `0x144a521a6..be`. The positioning mode `b[state+0x134] & 7` (0 at object / 1 beside object / 2 beside
+  ear; read in `0x1449f2d10` at `0x1449f2dd2`, `0x1449f33a9`, `0x1449f3455`) is never tested before
+  the cone. The cone itself is applied only if the attenuation record exists (`0x144a2db89` when
+  `b[state+0x134] & 0x40`) and `b[record+0xdf] & 1` (`0x144a2dc50..59`). The cone factor multiplies
+  **only `e+0x30`** (`0x144a2de20 F3 0F 59 4B 30 mulss xmm1, [rbx+30h]`, store `0x144a2de25`), the use0
+  curve value that `0x144a2ea60` selects as the entry weight when `conn+0x16c == 0` (57.1 step 2:
+  0→`+0x30`, 1→`+0x34`, 2→`+0x38`, `0x144a2ec61..93`); with `conn+0x16c == 2` the weight comes from
+  `+0x38`, which the cone does not touch. The factor itself is computed for every mode.
+- **(b) Angle between the entry's ahead vector and the line to the holder position.** `e+0x28` is computed
+  by `0x144a2e620(arg1, scaleFactor, e)` — called at `0x1449f322f` (listener entries) and `0x1449f3682`
+  (beside-ear path) with `arg1` = listener object, at `0x1449f3796` (beside-object path) with the
+  same listener object (`0x144a30780(...)`; "emitter object" stood here, see above), and in the placement-template builder `0x144a576f0` at
+  `0x144a579c3` (entries later copied for mode 0/1). In `0x144a2e620` (`0x144a2e6b1..e79c`):
+  `Δx = f[e+0x18] - f[arg1+0x78]` (`t3`), `Δy = f[e+0x1c] - f[arg1+0x7c]` (`t1`),
+  `Δz = f[e+0x20] - f[arg1+0x80]` (`t4`), `|Δ| = sqrt(Δx²+Δy²+Δz²)` (`t7`, xmm12;
+  `0x144a2e6b1..e6e0`). Dot product of `Δ` with the entry ahead vector `e+0..8`:
+  `0x144a2e6f3 F3 41 0F 59 50 04 mulss xmm2, dword ptr [r8+4]` (Δy·e_y),
+  `0x144a2e6fd F3 41 0F 59 00 mulss xmm0, dword ptr [r8]` (Δx·e_x),
+  `0x144a2e702 F3 41 0F 59 48 08 mulss xmm1, dword ptr [r8+8]` (Δz·e_z),
+  `0x144a2e708 addss xmm2,xmm0`, `0x144a2e70c addss xmm2,xmm1`,
+  `0x144a2e710 F3 41 0F 5E D4 divss xmm2, xmm12` (÷|Δ|),
+  `0x144a2e715 0F 57 15 ... xorps xmm2, [0x14550f8c0]` (sign flip: negates the cosine), clamp to
+  [-1,1] (`0x144a2e71c..72d`), arccos polynomial (`0x144a2e737..e798`, constants 84.3146591,
+  242.719955, 262.813049, 131.11235, 29.6615391, 1.45183837, 1.53795266, π at `0x144f7b958..`), store
+  `f[e+0x28]` at `0x144a2e79c`. So the angle is
+  `arccos( ((arg1.pos - e.pos)/|arg1.pos - e.pos|) · (e+0..8) )` — between the sound's ahead vector
+  `e+0..8` (the entry direction; for sounds placed through `0x1440206f0` it is the constant ahead
+  `(0,1,0)` with up `(0,0,1)`, so it does not turn with the object, 57.5) and the line from the placed
+  point `e+0x18..20` to the holder position `arg1+0x78..80` (the listener object for modes 1
+  and 2; mode 0 uses the entries copied from the placement templates built by `0x144a576f0`,
+  whose angle was computed by the same `0x144a2e620` at `0x144a579c3`). If `|Δ| == 0` (`t7 <= 0`) the
+  angle is 0 (`0x144a2e6e6..798`), i.e. inside the cone, no change. The second angle `e+0x2c` is
+  computed against `arg1+0x60..68` (`0x144a2e7cc..e838`) and is not used by the cone.
+- **(c) Fields of the attenuation.** Record = `0x1449f44e0(state+0x120)` (`0x144a2db89`):
+  - inner angle: `f[record+0x18]` (`0x144a2dd96`);
+  - outer angle: `f[record+0x1c]` (`0x144a2dda7`);
+  - loudness outside: `f[record+0x20]` dB, copied once to `f[state+0x128]` by `0x1449f55f0`
+    (`0x1449f5623 i[arg1+0x128] = i[arg2+0x20]`) and read there as `f[arg1+0x128]` in `0x144a2db20`
+    (`0x144a2ddba t4 = f[arg1+0x128]`); a second copy `record+0x24 → state+0x12c` at `0x1449f562c`;
+  - cone present: `b[record+0xdf] & 1` (`0x144a2dc59`); curve uses: `record+0xd8/+0xd9/+0xda`
+    (57.1).
+  - Evaluation (`0x144a2dd96..de25`): if `f[e+0x28] <= record+0x18` → `e+0x5c = 0`, factor 1; else if
+    `f[e+0x28] >= record+0x1c` → `e+0x5c = 1` (1.0f), else `e+0x5c = (f[e+0x28] - record+0x18) /
+    (record+0x1c - record+0x18)` (0..1; angles in radians, the same unit as `e+0x28`); then
+    `t = e+0x5c * f[state+0x128] * 0.05` (`0x144a2ddcc..`; `0.0500000007` at `0x14550d530`); if
+    `t < -37` factor 0, else dB-to-linear polynomial
+    `t6 = int(t*27866352 + 1.06535322e9); t7 = t6 & 0xff800000; t8 = (t6 & 0x7fffff) + 0x3f800000;
+    factor = ((t8*0.325189769 + 0.0208057724)*t8 + 0.653043449)*t7` (`0x144a2ddd4..de15`); multiplied
+    into `f[e+0x30]` only (`0x144a2de20..25`). Global curves `[0x1462b82d0]+0x50` (all three uses) and
+    `[0x1462b82d0]+8` (`+0x30` only) apply after the cone (`0x144a2de2a..dec8`, 57.1).
+- **Built for Anno 1800 (archives chat, 2026-12-27, 17:25; handed in, not in a build yet):** `rust/sound/src/cone.rs`, loudness and both filters, numbers from the exe. 28 sounds with 1,939 voices have one: sleds,
+  carriages and small ships 115 to 250 degrees and -12 dB, riots 90 to 245 and -6 dB. None of them has a filter outside, so only the loudness changes. From as high as one is away it takes nothing, from three times
+  as far as high 2.3 dB. Anno 117: none of the 87,344 voices of its events has a cone.
+
+## Sounds of the shows (both games, 2026-12-27)
+
+- What is played is the game's, when is the show's (`rust/app/src/noises.rs`, `rust/sound/src/happens.rs`): the shell, bomb or rock is an asset with a `SoundEmitter`; its lists are named by
+  the readers 0x1420d6690 (Anno1800.exe: `ProjectileLaunch`, `ProjectileImpact`, `ProjectileVolley`) and 0x14283d790 (Anno117.exe: `OBJ_ProjectileLaunch`, `OBJ_ProjectileImpact`).
+- Anno 1800: `Big_Bertha_Shell` 101955 has 235845 `com_big_bertha_launch_os` and 235844 `com_big_bertha_impact_os`; the bomb 1047 has 200968 and 200967; the armed airship 1056 hums with
+  200990 `veh_eots_airship_med_lp` (`MovementStart`); a building that falls has `BuildingRuined`.
+- Anno 117: the stone of the onager 26295 has only an impact, 44498; the rock of the volcano 149382 has 151772 `evt_env_spot_rockfall_trail` in flight and 149828 `evt_env_spot_rockfall_impact`;
+  a building has `OBJ_RuinedOwned`.
+- Whose sounds a shell or rock takes: the asset that shows its file. The three files of the volcano's rocks (`smoke_volcano_rock_01`, `_03`, `_04`) belong to 149382; until v0.0.15 the show asked the rock's
+  own number and stayed silent at most buildings. The onager has no launch sound in an asset: its sounds stand in the animation track of `onager.cfg`, 50222 `evt_uni_grn_com_onager_arm` 33 ms and 50223
+  `evt_uni_grn_com_onager_launch` 1,267 ms after its sequence begins; its stone leaves at 1.600 s. The tracks of the `Big_Bertha` of Anno 1800 have none. (Read in the files 2026-12-27.)
+- INFERRED: that the game plays `ProjectileVolley` once for several shots instead of a launch for each. The shows play each launch.
+- Anno 1800, a ship that moves (PROVEN, 2026-12-27): `0x140db81c0` takes at each tick the speed of what can walk (`0x140db83bb`, call `0x140de1560`) and tells it
+  to the sounds of that object as `0x9b6cf5f7` (`0x140db83cf`), which is 202442 `gp_cmd_ship_motion_speed`; and how far it turned as `0x8c13fb4` (`0x140db8431`), 215921
+  `gp_cmd_ship_motion_delta_angle`. The event 200990 of the armed airship has a container 153615796 that plays nothing at `B_not_moving` (202444, group 202445
+  `SW_cmd_ship_motion`). Mended in v0.0.14: `Rules::values` tells the airship's own `ForwardSpeed` (1056: 13), so it hums as one that flies.
+- Left out: the burning arrows, the rumble of the mountain itself (`PhaseAudioState` 149704). **Confirmed 2026-12-27 (job 68):** the rumble proper is the CameraShake sound event 150066 `evt_cam_dlc_voclano_earthquake_start` (bank 1412296107), switched by group `st_volcano_phase` (state 149704 = `st_volcano_phase_02_Eruption`, media 570404686); the same state also switches the `evt_environment` 3283510066, music and murmur/ambience branches, and the state is set globally by `0x142d2fd70` → `0x142d35ab0` each volcano-manager update. See "Anno 117: the volcano's eruption (job 68)" at the end of this file.
+
+### Built, upgraded, fallen: which list when (both games, read in today's exes 2026-12-27)
+
+A building is told events by number; one function in each game turns the number into a list of its `SoundEmitter`. The lists of `SoundEmitter` in our notes of 45.1 (Anno 1800) are right: confirmed
+2026-12-27 in the reader 0x1420dc520 and in the table 0x140dba4cc of 0x140db97c0. Anno 117: reader 0x1428445a0, table 0x14366375c of 0x143662160.
+
+| What happens | Anno 1800: event, list, who tells it | Anno 117: event, list, who tells it |
+|---|---|---|
+| placed, a plan too | 3, `ConstructionSounds/BuildSuccessful` (+0x58), `BuildGameObject` 0x1408c3e30 at 0x1408c5323 unless bit 0 of its flags | 3, `ConstructionSounds/BLD_Build` (+0x70), `BuildGameObject` 0x143150c30 at 0x143151c62 unless bit 0 of its flags |
+| upgraded | 4, `ConstructionSounds/BuildUpgrade` (+0xd0), 0x140c1b9c0 at 0x140c1bac4 | 4, `ConstructionSounds/BLD_Upgrade` (+0xe8), 0x143606ce0 at 0x143606df6, with the asset of the NEW building |
+| nothing left of its health, and `HasRuinState` | 22, `BuildingRuined` (+0x2b0), `CPropertyAttackable::DeactivateToRuinState` 0x140cf0090 at 0x140cf075a | `RuinStateHelper::EnterRuinState` 0x1437b09a0: 51 `OBJ_RuinedByCombat` (+0x590) when weapons did it, else 19 `OBJ_RuinedOwned` (+0x560), 63 `OBJ_RuinedNotOwned` for that of somebody else (0x1437b0de7 to 0x1437b0e17) |
+| the same without `HasRuinState` | 7, `DestroySounds` (+0x28): 0x140cf02bc leads to 0x140c164e0, 0x140c14650 at 0x140c14892 | 0x14372eee9 leads to `DestructNextGameTick` 0x143381e60; INFERRED by its name that it tells 6, `OBJ_DestroyOrKill` (+0x28): who tells 6 and 50 (`OBJ_SelfDestroy`) stands only in protected code, UNKNOWN |
+
+- **Exploding, burning, shaking (read 2026-12-27, 18:05):**
+  - Anno 1800: an incident tells the building that it takes hold of a number by its kind (0x140ac1770: kind 0 -> 19 `IncidentSounds/InfectedFire` +0x250, 1 -> 21 `InfectedRiot` +0x280, 2 and 4 -> 20
+    `InfectedIllness` +0x268, 3 -> none), told in `IIncident::AddBuilding` at 0x140aba9c6 and stopped in `RemoveBuilding` at 0x140abb9ed. An explosion tells 24 `ExplosionOneShots` (+0x298) once:
+    `CIncidentExplosion::OnBuildingAdded` 0x140ac3af0 at 0x140ac3dfb. No earthquake exists there.
+  - Anno 117: the infection's own setting `IncidentSoundEmitter` (+0x4a, reader 0x142969ad0) says the number; `TryStartInfection` begins it and `StopInfection` ends it (0x143734b82 and 0x14373521e, both
+    through 0x143737f70 to 0x143783cc0). 0x1439fac80 gives every number its name (data set `SoundEmitterTypes`): 16 `BLDIncidentFire` (+0x4e8), 17 `BLDIncidentIllness`, 18 `BLDIncidentRiot`,
+    64 `BLDIncidentTremor` (+0x530: `evt_sfx_inc_earthquake_lp_start` and a frightened crowd), 21 `BLDExplosionOneShot` (+0x548, which no asset fills), 50 `OBJSelfDestroy`, 63 `OBJRuinedNotOwned`,
+    60 and 61 `OBJDamageStage01/02`. Read out of the same function: 19 `OBJRuinedOwned`, 20 `OBJRepaired`, 24 `BLDDowngrade`, 51 `OBJRuinedByCombat`, 52 `BLDBuildNewUnique`.
+  - With it 0x143783cc0 sets the switch `ObjectInfectedSwitch` of `SessionSoundConfig` (+0xaac: group 156746, 156744 while it lasts, 156745 after it) on the building. It chooses among sounds, it is no loudness.
+- **Counted in the installed games (2026-12-27, 18:00; test `what_shows_have_to_play`), building files that have a sound for it:**
+
+  | what | Anno 1800, of 3,132 .cfg | Anno 117, of 2,062 .cfg |
+  |---|---|---|
+  | placed | 3,132 | 1,494 |
+  | upgraded | 3,132 | 2,060 |
+  | falls by itself | 2,089 (before this 124) | 1,476 |
+  | falls by weapons | 2,089 | 1,474 |
+  | explodes | 305 by `ExplosionOneShots` (counted again 19:06); the others take what most of these have (ours, next part) | none: no asset fills the game's own list; ours, next part |
+  | burns | 433 | 1,266 |
+  | the ground shakes | none: that game has no earthquake | 1,350 |
+
+- `HasRuinState` stands in another class in each game: `Attackable` +0x50 in Anno 1800 (reader 0x142069260 at 0x1420694d6), `Health` +0x39 in Anno 117 (0x14295f310 at 0x14295f50e). Where no file says it,
+  it is 0: 0x142068c82 and 0x14295e96d. In the files: 237 assets and 63 templates of Anno 1800, 46 and 47 of Anno 117.
+- A plan makes the sound when it is placed and again when it becomes real. Anno 1800: in `BuildGameObject` the way of a plan (`BlueprintBuiltEvent`, 0x1408c4ce9) and that of a building
+  (`ObjectBuiltEvent`) meet at 0x1408c5296, before event 3. The tool that makes it real is the one for upgrades: 0x140c1b1d0, 0x140c1b9c0 tells event 4 first (0x140c1bac4), then sees that it is a plan
+  (bit 5 of +0x58, 0x140c1bad1) and lets it be built anew at its place (0x140870970, 0x140870f00: flags 0x40 or 0x20, and 0x80; bit 0 is not among them, so event 3 comes too). Anno 117: 0x14314ad40 does the
+  same (flags at 0x14314aeff; bit 0 is what 0x14314a0c0 was given: 0 at 0x143d33a1a, what the command says at 0x143d3376e, the opposite of its sixth value at 0x143386c54).
+- How many buildings are placed at once goes to the sounds of Anno 1800 as 3118680173 (asset 200918 `gp_sfx_aui_place_count_bld`): with several a second voice joins. Who tells it was not looked for; a show places one.
+- Other ways to `BuildSuccessful`: a district's first building (0x140b0b6f6), quests (0x140b442f7); Anno 117 0x1432e993a. They tell the same event 3.
+- Left out, both of Anno 1800: `BuildSuccessfulUnique` comes on top for the first of its kind (0x140dba37b to 453), which only the asset 601470 has; what another player builds has `MultiplayerBuildingSounds`.
+- Ours, said in the code: a building whose ruin has no sound is silent in the games; in a show the whole house falls, so it takes that of one that is destroyed.
+
+### The shows that were silent: ours, with sounds of the same game (2026-12-27, 19:00)
+
+No game takes a building apart or puts it together, so no list of an asset has a sound for a part that lands, for a storm around a building or for a hole that draws it in; Anno 1800 has no
+earthquake, and in Anno 117 nothing explodes. What a show plays then is the **viewer's own choice** (`Rules::stands_in`, one table for each game in `rules_1800.rs` and `rules_117.rs`), no rule of a game:
+
+- **What most objects of the game have for it** (`StandsIn::Usual`, counted in the game's own files when it is asked for the first time): placed, upgraded, ruined, shot, exploding (Anno 1800),
+  burning, shaking (Anno 117). So a house without an explosion of its own has the one of the 293 houses and factories that have one.
+- **A sound that was made for something else** (`StandsIn::These`), picked by its length, its tones and how loud it is, NOT by ear: `sound/src/shape.rs` tells the share of its power below 120, 500 and 2,000 hertz,
+  when it is loudest and over, and draws its tones; test `what_sounds_are_called_so` with `ANNO_DRAWS`. The second number is how many decibels louder than in the game.
+
+| in a show | Anno 1800 | Anno 117 |
+|---|---|---|
+| a heavy part lands or docks | 214786 `aui_bld_place_public`, +3: a deep thud and half a second of clatter | 149828 `evt_env_spot_rockfall_impact`, -3: a rock that hits |
+| a light one | 214785 `aui_bld_place_ornamental`, +6: a short knock | 180585 `evt_ee_pro_object_impact`, -3 |
+| a storm, a whirlwind | 202355 `exp_storm`, +10 | 36677 `evt_env_loc_sea_start`, +3 (the open sea, broad and even), and of 151885 `evt_ux_2d_notification_banner_volcano_phase_p3_winter_start`, +7, only the recording 436686908 `WINDGust_GustHowl_007`: the other one of it is a gong. No event of this game is a storm by its name |
+| a black hole | the same storm, +6, over 276957 `bld_mining_cable_pulley_lp`, -4 | 185343 `evt_ee_pro_portal_lp`, +8, with the sea, +2 |
+| the ground shakes | 276957 (even, 86 % below 120 hertz) with 279014 `env_spot_storyisl_ruins_DebrisExterior_os`, +8: stones that trickle | its own, or the usual |
+| an explosion | its own, or the usual | 147816 `evt_env_spt_volcano_explosion`, +8, and with it what the building has for falling by weapons |
+| an explosion that runs backwards | the one for an explosion, turned round (`Library::makes_backwards`): it swells while the pieces fly back and ends when all shuts | the same |
+
+- Which landings are heard (`noises::thuds`): the hardest first, none within 0.11 s of another, heavy ones 0.3 s apart, each as loud as it is hard. A show that takes a building apart without
+  anything that strikes it (lifted off, blown away) has a soft one, 0.3 of that, where a piece comes loose.
+- What the game plays once and a show needs for longer comes again and again, and a second time half its length later (`sounding::lasting`).
+- What is shot, dropped or thrown takes its sound along (`sounding::Flying`). **Anno 1800, PROVEN 2026-12-27:** `CGameObject::SetPositionAndDirection` 0x140c18f40 calls slot 13 of the object (`call [rax+68h]` at 0x140c19413,
+  table 0x14510ddc0) = 0x140c10140, which tells its sound part 0x140db8460(part, 6) at 0x140c10251; that takes the place of `SoundEmitterDummy` or of the object and hands it on: 0x140269bd0 at
+  0x140db8571, 0x140c424a0 at 0x140269c8b, 0x1440206f0 at 0x140c425e4. **Anno 117, half of it:** the sound part (table 0x14574d560, slot 1 = 0x1436614f0) does the same when it is told number 7: 0x142d0e7e0 at 0x14366160c.
+  It is told so when an object begins (0x1433accb0 tells it to every part, 0x143663860 when its sounds start). That a MOVE tells it is INFERRED: 0x143384300, the same function of this game, goes on at 0x143384860 into
+  protected code. In a show of ours it is a choice for both games.
+- Slow motion (`sound/src/slowed.rs`, `app/src/slow_sounds.rs`; ours): below a pace of 0.7 that lasts longer than 0.3 s the sounds of the show are stretched and get dull with it, with a low rest below 25 hertz taken away; the
+  short stops after a blow (under 0.13 s) and shows that run faster do not touch them. The sounds of the building itself are not slowed.
+- A building in pieces does not work: its hammers and people fade out within 0.4 s once it breaks and come back when it is whole (`Show::works`; ours).
+- The mixer: a sound that is stopped fades within 2,400 samples (0.05 s), the volume moves evenly over a block, and what would be cut off at the top is taken back before it (0.98 of the loudest that fits,
+  `sound/src/limiter.rs`; ours: both games have a plug-in of Audiokinetic on their output, whose settings are not decoded).
+- To hear nothing and still see it: `anno_asset_browser.exe --model <game folder> <cfg> --check <file.tga> --sounds ["<part of a show's name>"]` plays every show without a window through the window's own players
+  and tells for each how many sounds came, how loud every second is, where it is silent, and draws its tones into `<file>/`.
+
+## Anno 117: bank-node positioning modes 0, 1, 2 and left/right of one- and two-channel sounds (job 60, 2026-12-27, installed exe)
+
+Anno 117 only (installed `Anno117.exe`, addresses below `0x1478ed000`; protected items marked UNKNOWN and not
+read). **Two numbers are both called mode and are not mixed here:** **(i) speaker-panning type** live
+`+0x164 & 7` (initialised from bank place bits 2..3, bank `+0xC5 & 7`; also live prop `0x40`); **(ii) bank
+positioning mode** bank `+0xC0 & 7` = place bits 5..6 → live `+0x198 & 7`. Partly answered: (a) complete;
+(b) dispatch and side chain proven, exact place selected by the sub-values `live+0x198` bits 3..5 UNKNOWN;
+(c) speaker-panning types 0/1/2 for standard stereo output proven for mono and 2-channel input (mode 2
+formula derived from the code; surround/3-D matrix formulas UNKNOWN, see 60.4).
+
+### 60.1 (a) The 117 bank-positioning reader and where the mode lands (PROVEN)
+
+- **Reader `0x14503a0c0`** (782 B) — the 117 twin of 1800's `0x144a02530` (same stream cursor `q[arg2]`,
+  same bit tests, same 3-D automation block): `0x14503a0ca 48 8B 02 mov rax,[rdx]`;
+  `0x14503a0d3 0F B6 10 movzx edx,byte ptr [rax]` = place byte `t1`; cursor `q[arg2]` incremented.
+  - bit 0 → 64-bit property-presence mask `q[node+0x88]`: `|= 0x103FFE000000000` if set, else
+    `&= 0xFEFC001FFFFFFFFF` (`0x14503a0dc..107`; 1800's 32-bit `+0xB0` mask `0x20000FFE`/`0xDFFFF001` at
+    `0x144a0256c`); if bit0 = 0 (flat) return 1 (`0x14503a12d..130`).
+  - bit 1 → bit 7 of byte **`node+0xC4`** (`0x14503a112..127`).
+  - bits 2..3 → bits 0..1 of byte **`node+0xC5`** (`0x14503a136 80 A3 C5 00 00 00 F8 and [rbx+0C5h],0F8h`;
+    `0x14503a147..14f shr al,2; and al,3; or [rbx+0C5h],al`).
+  - **bits 5..6 → bits 0..2 of byte `node+0xC0` = POSITIONING MODE**:
+    `0x14503a140 80 A3 C0 00 00 00 F8 and byte [rbx+0C0h],0F8h`;
+    `0x14503a14a C0 EA 05 shr dl,5`; `0x14503a155 80 E2 03 and dl,3`;
+    `0x14503a158 08 93 C0 00 00 00 or byte [rbx+0C0h],dl`.
+  - if bit 1 = 1, a second place byte `t2` follows (`0x14503a16f movzx edi,[rax]`): node `+0xC0` bits 3..7
+    are rewritten from `t2` (bits 3,4 = t2 bits 0,1; bit 6 = t2 bit 3; bit 7 = t2 bit 4;
+    `0x14503a17c..1c9`), node `+0xC1` bits 0..1 = t2 bits 5,7 (`0x14503a1dd`).
+  - **mode 1/2 gate:** `0x14503a1e3 41 80 F8 01 cmp r8b,1`; `0x14503a1e9 41 80 F8 02 cmp r8b,2` →
+    `0x14503a200 call 0x145035130(node)`: parses the 3-D automation block into bank node `+0x58` (count
+    `w[q[+0x58]+0x22] & 0x7FFF`, bit15 = t2 bit6 (`0x14503a24b`), byte `+4`, dword `+8`, points array
+    `q[q[+0x58]+0x18]` of 0x18-byte entries with 3 floats at `+0xC/+0x10/+0x14`, `0x14503a33a..378`).
+    **Mode 0 skips the automation block.** 1800's equivalent is `node+0x80` with `(mode-1)<=1` at
+    `0x144a02625`.
+- **Callers of `0x14503a0c0`:** common base-node reader `0x145039c20` at `0x145039fac` (called by
+  `0x14500b290`, `0x145085e00`, `0x145086110`, `0x145088350`, `0x145089f00`, `0x1450a7520`,
+  `0x1450c40c0`) and vtable method `0x144fe9380` at `0x144fe9436`.
+- **Where the mode lands (live node):** bank word `+0xC0` is copied to **live node `+0x198`** by
+  `0x1450360f0` at `0x145036178` (`movzx eax,word [rsi+0C0h]`; `66 41 89 46 18 mov word [r14+18h],ax`,
+  `r14 = live+0x180`; caller `0x145043330` at `0x14504339f`). So **live `+0x198 & 7` = bank `+0xC0 & 7`
+  = `(place>>5)&3` = positioning mode**. Bits 3..5 of `live+0x198` = second-byte `t2 & 3`; bit 6 is then
+  overwritten from property `0x2D > 0` (`0x145036264`).
+- **Place byte → node offsets, 1800 vs 117 (do not carry 1800 offsets):**
+
+  | place bits | Anno 1800 (`0x144a02530`) | Anno 117 (`0x14503a0c0`) |
+  |---|---|---|
+  | 0 | `node+0xB0` 32-bit mask `0x20000FFE`/`0xDFFFF001` | `q[node+0x88]` 64-bit mask `0x103FFE000000000`/`0xFEFC001FFFFFFFFF` |
+  | 1 | `node+0xBD` bit 1 | `node+0xC4` bit 7 |
+  | 2..3 | `node+0xBD` bits 2..3 | `node+0xC5` bits 0..1 |
+  | **5..6** | **`node+0xB8` bits 0..2** | **`node+0xC0` bits 0..2** |
+  | 2nd byte (if bit1) | `+0xB8` bits 3..7, `+0xB9` bits 0..1 | `+0xC0` bits 3..7, `+0xC1` bits 0..1 |
+  | automation block | `node+0x80` (modes 1/2) | `node+0x58` (modes 1/2, via `0x145035130`) |
+  | mode 1/2 gate | `(b[node+0xB8]&7)-1 <= 1` (`0x144a02625`) | `==1` or `==2` (`0x14503a1e3/1e9`) |
+
+- **The other mode (speaker-panning type) is separate:** `0x1450355d0` (called from `0x1450360f0` at
+  `0x145036162`) at `0x14503593d..950` copies bank `+0xC5 & 7` → **live `+0x164 & 7`** and bank `+0xC4`
+  bit 7 → **live `+0x164` bit 3** (3-D flag). Live prop `0x40` also writes `+0x164 & 7` (`0x145042fa0` at
+  `0x1450430d4`); prop `0x45` sets bit 3 (`0x1450430fb`). Bank positioning mode (`+0xC0 & 7`) is **not**
+  copied to `+0x164`.
+
+### 60.2 (b) Per positioning mode: whose place, and which function works the side out (PROVEN dispatch, partly INFERRED)
+
+- **Bank read:** mode 0 skips the 3-D automation block; modes 1 and 2 parse it into bank `+0x58`.
+- **Per-voice 3-D update `0x145040fc0`** (2676 B; callers `0x144ff0df0` @`0x144ff0f4c`, `0x14502a080`
+  @`0x14502a261`): first calls `0x145043330(arg1, arg2)` at `0x145041014` (state updater running
+  `0x1450360f0`, hence the `+0xC0` → `+0x198` copy). Branches on `live+0x198 & 7`:
+  - `0x14504104c 0F 84 39 05 00 00 je 0x14504158b`: **mode 2** top branch. `0x14504158b` calls
+    protected `0x15628fae0(q[live+8])` and `0x1562ad440(live+0x1a8, i[r11+0x18])` then builds listener
+    entries in a loop `0x1450415f0..777`: listener = `0x144fdaf40(q[v94])`; entry `+0x10 =
+    listener+0x70`, `+0x20 = listener+0x80`, `+0x48/+0x4c = angle*100`, `+0x58/+0x5c`, `+0x68 = -1`,
+    `+0x6c = index`, `+0x70 = listener`.
+  - `0x145041054 78 2D js 0x145041083`: sign bit of `+0x198` set → separate path (56-byte entries at
+    `live+0x1c0`, count `+0x1c8/+0x1cc`, protected `0x15629cfe0`, not expanded).
+  - else (modes 0/1): `0x14504105a call 0x14503f4a0(q[arg1+8])`; `0x145041075 call 0x14509e030(r1,
+    live+0x1a8, q[live+0x1e0])` (fills entries from the object).
+  - Later `0x14504136a t11 = b[live+0x198] & 7; if t11 == 1 goto 0x145041374`;
+    `0x14504136e 0F 85 4D 06 00 00 jne 0x1450419c1`: **modes 1 and 2** need `q[live+0x1d0]` (automation
+    block) at `0x145041374`: `w[q[live+0x1d0]+0x22] >> 15` → `0x14507d6a0(q[q[live+0x140]], t12)` at
+    `0x1450413a9` (protected `0x1562b3d10` possible at `0x1450413ca`); **mode 0** goes to `0x1450419c1`:
+    `r16 = 0x144fdb100(v46, v44)` at `0x1450419c4`, then `v45.vt19(v45, r16, v47)` at `0x1450419e2`.
+  - **Per-listener loop** over vector `live+0x1a8` (stride 0x88, count `live+0x1b0`): listener =
+    `0x144fdaf40(q[entry+0x70])` at `0x145041404`; `0x14504143b 0F 85 4E 04 00 00 jne 0x14504188f`:
+    `if (b[live+0x198] & 7) != 2 goto 0x14504188f`. **Mode 2** (`0x145041449`): if `b[live+0x199] & 1`
+    and `q[entry+0x50]` present, takes the automation/path point: entries `q[q[entry+0x50]+0x88]` stride
+    0x30 (`0x145041487..4c5`), `0x14507d0b0(v64, v63)`, then writes the entry transform from the
+    listener object: `d[entry+0x00] = d[listener+0x60]`, `i[entry+8] = i[listener+0x68]`,
+    `d[entry+0xc] = d[listener+0x6c]`, `i[entry+0x14] = i[listener+0x74]` (`0x1450417b0..7c7`, listener
+    axes/place; the "beside the ear" branch). **Non-mode-2** (`0x14504188f`): rotates/offsets the entry
+    by the live transform `live+0x148..0x150` (products of entry basis vectors with live transform at
+    `0x14504192b..981`) and calls protected `0x15601c5d0(listener, q[q[live+8]+8], entry)` at
+    `0x14504198e`.
+- **Per mode as far as proven:** mode 0 = no automation block/path (skipped at bank read, at
+  `0x14504136e`, runtime `0x1450419c1`); modes 1 and 2 = 3-D automation block parsed and used
+  (`0x145041374`, `q[live+0x1d0]`); mode 2 = listener place: listener entries built from
+  `listener+0x60..0x80` (`0x14504158b` loop, `0x1450417b0..7c7`); mode 1 = non-listener path
+  `0x14504188f` with the live transform. **INFERRED by analogy with 1800 job 57.5:** 0 = at the object,
+  1 = beside the object, 2 = beside the ear. The sub-value `live+0x198` bits 3..5 (= second place byte
+  `t2 & 3`) is read by `0x14506ad50` at `0x14506ae71` (`s_54 = (b[live+0x198] >> 3) & 7`) when the 3-D
+  flag is set and gates `0x14506a720`/`0x14506a1d0` at `0x14506af42` (`(b[live+0x198] & 0x38) == 0`
+  skips; output type 0x300 → `0x14506a720`, else `0x14506a1d0`; `s_54` passed as `+0x14`) — the 117
+  analogue of 1800's `state+0x134 & 0x38`; **which value 0..3 selects listener place / object place /
+  own path is UNKNOWN** (`0x14506a1d0`/`0x14506a720` not expanded).
+- **Which function works the side out:** in 117 the side is the Wwise connection channel matrix in
+  `q[conn+0x100]` (swapped with `+0x108` by `0x145069f70` at `0x14506a06d..71`, job 54 §1), filled by
+  **`0x144fd91c0(flag, &inCfg, node, conn)`** (called from `0x145069f70` at `0x14506a11f`):
+  - output type 0x300 → identity `0x145018690` at `0x144fd9234`;
+  - `i[conn+0x6c] != 0` (`0x144fd9250`) → **3-D path**: `0x144fd9455 call 0x144fd8a50(conn+0x58,
+    conn+0x28, 1, &in, &out, &home, 0, count, r5+0x118, q[conn+0x100])`, which per emitter (0x30-byte
+    entries at `conn+0x28`) calls **`0x145016410`** at `0x144fd8ba8/8d2f/8dca` (3-D matrix builder,
+    8.7 KB; ambisonic/harmonic basis `0x1450116d0`, spread/focus sqrt at `0x14501684b`/`0x1450168e0`);
+    if `f[conn+0x58+0x10] < 1` it blends a 2-D pan matrix: `0x145015da0` at `0x144fd8e7a` scaled by
+    `1 - f[conn+0x58+0x10]` at `0x144fd8ec8..f84`. Entry fields: direction `+0x18/+0x1c/+0x20`,
+    spread `+0x24`, angle `+0x28`, focus `+0x2c` (`0x144fd8c38..dca`);
+  - else if `flag == 0 && (node+0x1c4 bit1) == 0` (`0x144fd9259..65`) → copy previous matrix
+    `0x1451e6510(q[conn+0x100], q[conn+0x108], t1*4)` at `0x144fd92b1`;
+  - else → **2-D path**: protected wrapper `0x15601e340(conn+0x58, &in, &out, 0, r3+0x118,
+    q[conn+0x100])` at `0x144fd932d` (body UNKNOWN; calls `GetSpeakerVolumes2DPan` at `0x15601e39a`);
+  - the 2-D pan struct `conn+0x58..0x74` comes from live `+0x154/+0x158/+0x15c/+0x160/+0x180 × 0.01`
+    and mode `+0x164 & 7` (`0x14506ad50`/`0x145069f70`, job 54 §2: `conn+0x58` gain, `+0x5C/+0x60/+0x64`
+    pan x/y/z, `+0x68` focus, `+0x70` mode, `+0x74` mask). So **the side function is
+    `GetSpeakerVolumes2DPan 0x145015da0` (2-D) and `0x144fd8a50`→`0x145016410` (3-D)**; no game-side
+    side function like 1800's `0x144a38110` exists. Which positioning mode routes to 2-D vs 3-D
+    (`conn+0x6c` writer) was not found → UNKNOWN. **Confirmed and answered 2026-12-27 (archives chat 17:15; re-read in `code`:** `conn+0x6c` is the second place byte `& 3` = `(live+0x198 >> 3) & 7` (`s_54` at `0x14506ae71`), written at **`0x14506a9f2 89 87 7C FF FF FF mov dword ptr [rdi-84h],eax`** (i.e. `conn+0x6c`) only when larger than the current value (`cmp eax,ebx; jle` at `0x14506a9ee..f0`); 0 = side set by panning type `live+0x164&7`, 1 = the place, 2 = place and turn; the whole struct `conn+0x58` is built by `0x14506ad50`, which jumps to `0x14506a720`/`0x14506a1d0` when `b[live+0x198] & 0x38 != 0` (`0x14506af42..67`).**
+
+### 60.3 (c) One-channel and two-channel sound → left/right (speaker-panning type 0/1/2, standard stereo output)
+
+`GetSpeakerVolumes2DPan 0x145015da0`: xmm0 = panX, xmm1 = panY, xmm2 = pan3, xmm3 = spread; stack arg5 =
+mode (`live+0x164 & 7`), arg6 = &inCfg, arg7 = &outCfg, arg8 = flags, arg9 = float* volumes, arg10 =
+speakerInfo. Channel config word: byte0 = channel count, bits 8..11 = type (0x100 standard, 0x200
+ambisonic, 0x300 object), bits 12+ = speaker mask (0x3 stereo, 0x4 center/mono). Dispatch: mode 0 or
+normalized out channels == 1 → `0x145015ef9` → `0x145018830`; mode 1 → `0x145019190` at `0x145015ea0`;
+mode 2 → `0x14501a2d0` at `0x145015ed8`; after modes 1/2 calls `0x145018c90` → protected
+`0x15619cee0(&in,&out,vol)` at `0x145015eef` (body UNKNOWN). Output type 0x300 → `0x145018690` at
+`0x145015f64`. Volume matrix layout: rows = input channels, row stride `align8(outChannels)` floats
+(`((b[outCfg]+7)&~7)`), columns = output speakers (L at row+0, R at row+4 for stereo).
+
+- **Mode 0, direct assignment, `0x145018830`:**
+  - mono input (`b[inCfg] == 1`): mono output → `vol[0] = 1.0` (`0x1450188d5 mov [rdi],3F800000h`);
+    output mask 0x7000 (3.0) → `vol[8] = sqrt(spread)`, `vol[0] = vol[4] = sqrt((1-spread)*0.5)`
+    (`0x1450188a9..b9`); else standard stereo → **`vol[0] = vol[4] = 0.707106769`**
+    (`0x1450188c0..cc`, constant `0x146323ba8`). Pan ignored.
+  - 2-channel input → `0x14500fdd0(&in,&out,outChannels,vol)` at `0x145018919`; stereo output (mask 3)
+    branch `0x14500ff8d`: per active input speaker bit `i` writes row = table `0x1453af850 + 8*i`
+    (`0x14500ffe2..1001a`). Table rows: bit0 L = (1,0), bit1 R = (0,1), bit2 C = (0.7071,0.7071),
+    bit3 LFE = (0,0), bit4 Ls = (0.7071,0), bit5 Rs = (0,0.7071) → **stereo input → stereo output is
+    identity: L_out = L_in, R_out = R_in** (rows [1,0] and [0,1]). LFE flag 0x8000 handling
+    `0x14501892b..964`.
+- **Mode 1, balance/fade, `0x145019190`:**
+  - `v1 = clamp((panX+1)*0.5, 0..1)`, `v2 = clamp((panY+1)*0.5)`, `v3 = clamp((pan3+1)*0.5)`
+    (`0x1450191cd..24d`; panX+1 at `0x1450191cd`, ×0.5 / clamp).
+  - mono input → standard stereo output: **`R = sqrt(v1)`** (`0x1450195d8 sqrtss xmm1,xmm6`; store
+    `[vol+4]` `0x1450195e0`), **`L = sqrt(1-v1)`** (`0x1450195dc`; store `[vol+0]` `0x1450195e5`).
+    panX -1 → L=1,R=0; 0 → both 0.70710678; +1 → R=1. panY/pan3/spread do not enter stereo output.
+  - 2-channel input → stereo output (mask 3 branch `0x1450199ef`): identity 2×2 matrix initialised
+    `0x1450199fe [r13] = 1.0f`, `0x145019a09 [r13 + stride*4 + 4] = 1.0f`; gain array `s+0x30`:
+    `0x145019a32 sqrtss xmm1,xmm6` → `[r15+4] = sqrt(v1)`, `0x145019a36 sqrtss xmm0,xmm7` (xmm7 = 1 −
+    v1 at `0x145019a28`) → `[r15] = sqrt(1-v1)` (`0x145019a3a/40`); every matrix row entry is
+    multiplied by the per-output-channel gain (`0x145019f90..0x14501a0f9`); finally all entries are
+    multiplied by `sqrt(outChannels)` = `sqrt(2)` (out channel count stored to `[rbp+0x100]` at
+    `0x14501970f`; `0x145019efc mov ebx,[rbp+100h]`; `cvtsi2ss`/`sqrtps` at `0x145019f11..f27`;
+    broadcast multiply `0x14501a130..1a170`). **Result: L_out = L_in·sqrt(2·(1−v1)),
+    R_out = R_in·sqrt(2·v1)** (center v1=0.5 → 1.0 each; panX ±1 → √2 on one side, 0 on the other).
+    Then protected `0x15619cee0` is called (`0x14501eef`).
+- **Mode 2, steering, `0x14501a2d0`:**
+  - Input vectors: input mask `r9d = (i[inCfg] >> 12) & 0xffff7` (`0x14501a31b..32d`); for each set
+    bit `i` copies the 3-float vector from table `0x146ba9fe0 + 12*i` (`0x14501a385..394`), count =
+    popcount of mask (`0x14501a36a..3a9`). Table (from the exe, speaker positions in the listener frame
+    x lateral, y front, z up): 0 L = (−1,1,0); 1 R = (1,1,0); 2 C = (0,1,0); 3 = (0,0,0); 4 = (−1,−1,0);
+    5 = (1,−1,0); ... (the standard mono config has mask bit 2 → vector (0,1,0); stereo mask 3 → vectors
+    L and R).
+  - `0x14501c2e0(panX, panY, panZ, count, srcVecs, dstVecs)` (`0x14501a3dc`): componentwise
+    **`dst = clamp(src + (|src|+1)·pan, −1, 1)`** (short `0x14501c330..c617`; constants 1 at
+    `0x146323cb0`, −1 at `0x14632489c`). For mono vector (0,1,0): `x' = clamp(panX)`, `y' =
+    clamp(1+2·panY)`, `z' = panZ`; for stereo L (−1,1,0): `x_L' = clamp(−1+2·panX)`; R (1,1,0):
+    `x_R' = clamp(1+2·panX)`.
+  - Standard output type (`(outCfg & 0xf00) == 0x100`, `0x14501a3f4`) →
+    `0x145010c50(count, dstVecs, &outCfg, vol)` at `0x14501a40d`; ambisonic output ((outCfg & 0xf00) ==
+    0x200) → `0x14501a640(v2, dstVecs, &outCfg, vol)` at `0x14501a621` (26-term basis `0x1450116d0`,
+    not expanded → UNKNOWN).
+  - `0x145010c50` for standard stereo output mask 3 (simple branch `0x145010cf8..d78`): speaker vectors
+    from table `0x146ba9fe0` indices 0,1 = L(−1,1,0), R(1,1,0); term count = 1 (only x component;
+    `0x145010dd4..df4`: edx = 1 when mask has no 0x210/0xff9c0 bits); component flag = `(mask & 4) != 0`
+    = 0 (`0x145010ce3..cf8`); calls `0x145011520(count, dstVecs, 2, spkVecs, 1, &flags, rowBuf)`
+    (`0x145010e46`). With flag 0 the linear branch applies (`0x145011650..666`):
+    `W[v][j] = 0.5·(1 + spk_j.x·x_v)` (row v = input channel, column j = output speaker).
+  - Back in `0x14501a2d0`: if output mask has center bit 0x4 and L/R bits 0x3 and spread < 1, surround
+    spread blend for the center column (`0x14501a489..5aa`: `L += C·(1−spread)·0.5`, `R += C·(1−spread)·0.5`,
+    `C *= spread`; not for stereo mask 3); then **`sqrt` of every matrix entry** (`0x14501a5f6 sqrtss` in
+    the loop `0x14501a5c0..626`).
+  - **Stereo results (mask 3):**
+    - 1 channel (mono vector (0,1,0)): **`L = sqrt(0.5·(1 − panX))`, `R = sqrt(0.5·(1 + panX))`**
+      (panX clamped to [-1,1]; panX −1 → L=1,R=0; 0 → both 0.70710678; +1 → R=1).
+    - 2 channels (L vector (−1,1,0), R vector (1,1,0)): with `x_L = clamp(−1+2·panX)`,
+      `x_R = clamp(1+2·panX)`: **row L → `[sqrt(0.5·(1−x_L)), sqrt(0.5·(1+x_L))]`**,
+      **row R → `[sqrt(0.5·(1−x_R)), sqrt(0.5·(1+x_R))]`** (columns L,R). panX 0 → identity
+      [[1,0],[0,1]]; panX +1 → both rows (0,1); panX −1 → both rows (1,0).
+  - Surround/layout masks in `0x145010c50` (nonlinear weight branch `0x1450115e0..629`: for component
+    `t` and speaker `s`: if `t ≥ 0`: `s ≥ 0 ? (2s−1)(t−0.5)+0.5 : 0`; if `t < 0`: `s ≤ 0 ?
+    (2s+1)(t+0.5)+0.5 : 0`; linear branch `(s·t+1)·0.5`; tables `0x1453b04a0/570/640/6e0`,
+    `0x1453b0770/810/8e0/990/a60`, accumulator `0x145014b50`, basis `0x1450116d0`) — not expanded →
+    UNKNOWN for more than stereo output.
+
+### 60.4 UNKNOWN / protected (job 60)
+
+- Protected (>= `0x1478ed000`, not read): `0x15628fae0`, `0x1562ad440`, `0x15629cfe0`, `0x1562b3d10`,
+  `0x15619cee0`, `0x15601e340`, `0x15601c5d0`, `0x156a33ef0`.
+- (b) Which sub-value of `live+0x198` bits 3..5 (`0x14506ad50` `s_54`) selects listener place, object
+  place or own path in `0x14506a720`/`0x14506a1d0`; bodies of `0x145040fc0` branches `0x145041083`,
+  `0x14504158b`, `0x14504188f`, `0x1450419c1` not expanded; which mode/field sets `conn+0x6c` (2-D vs
+  3-D choice in `0x144fd91c0`) unknown.
+- (c) 3-D matrix builder `0x145016410` per-speaker formula (8.7 KB; only entry points, basis `0x1450116d0`
+  and spread/focus `sqrt(max(farg3,0)*0.5*max(farg3,0)+0.5)` at `0x14501684b/0x1450168e0` proven);
+  surround/layout steering branches of `0x145010c50`; `0x14501a640` ambisonic formula; `live+0x199`
+  bit0 writer unknown.
+- **Answered by the archives chat, 2026-12-27, 17:15 (read in the exe; nothing of it is built):**
+  - What decides between 2-D and 3-D: `conn+0x6c` is the second place byte `& 3` (`(live+0x198 >> 3) & 7`), written at `0x14506a9f2`, only when it is larger than what stands there. 0: the side set by hand alone;
+    1: the place; 2: place and turn. The whole struct at `conn+0x58` is made by `0x14506ad50`: `+0x5c/60/64` the set side (live `+0x154/158/15c` / 100), `+0x68` the share of the place (`+0x180` / 100), `+0x70` the
+    kind of the set side (`+0x164 & 7`).
+  - `0x144fd77f0` makes one entry for each place: right, up and ahead of the ear (axes at `+0x3c/48/54` of the listener), divided by the size of the sound (`+0x60`); its width is the smaller of the emitter's own and
+    the curve at the WHOLE distance (Anno 1800 leaves the height out there), its focus the curve alone.
+  - `0x144fd8a50`, two speakers: the width is at least `up^2 / distance^2`, so what lies right under the ear is on both sides. Then `0x145016410`, the rays, focus and width as in 57.1, with the numbers of this exe;
+    mean, root, mixed with the set side by the share. How many rays a channel has comes from protected code (`0x15619a040`): UNKNOWN.
+  - The set side in words: kind 0 leaves it out (one channel 0.707 on both sides, two channels as they are), kind 1 shifts the balance, kind 2 steers.
+  - Whether the rule for headphones or for speakers counts: 57.5, the same gap.
+- Anno 117, the sounds of its volcano, looked up in assets.xml and audio_generated.xml (2026-12-27; nothing of it is built): the volcano itself (144835) has an empty `SoundEmitter`.
+  `PhaseAudioState` 149704 `st_volcano_phase_02_Eruption` is no sound but a state of the group 149708; which sounds follow it was not looked up. The lava that splashes out of the crater
+  is 149397 `volcano_caldera_splashes` (`VisualEffectConfig`: `ActiveSound` 147880 `evt_env_spt_lava_spout`, `MaxAttenuation` 20, from 30 s of the eruption on, files
+  `lava_explosion_huge_colliding_01` to `_03`); the scene that our show draws has `_05` to `_07`, which name no sound. 147816 `evt_env_spt_volcano_explosion` is named by no asset.
+  **Confirmed 2026-12-27 (job 68):** 149704 is the StateChoice `st_volcano_phase_02_Eruption` (WwiseID 1775903111) of StateGroup 149708 `st_volcano_phase` (WwiseID 2752118871), not a sound; it switches Wwise SwitchContainer branches in several banks: event 150066 `evt_cam_dlc_voclano_earthquake_start` (BNK_NONPREPARED, media 570404686 `NATDVolc_eartquake_rumble_low_001.wav` for Eruption / 388890267 for other phases), `evt_environment` 3283510066 and environment/mood/debris events (BNK_PREPARED), `wwe_music` 2843276012 (BNK_MUS_MAIN), 18 murmur events (BNK_VO_MURMUR). 147816 `evt_env_spt_volcano_explosion` (WwiseID 845563409) is still named by no asset (it has media in BNK_PREPARED but no asset or code chain calls it): not played by the phase state. Details in "Anno 117: the volcano's eruption (job 68)" below.
+
+## Anno 117: the volcano's eruption (job 68, 2026-12-27, installed exe and shipped files)
+
+The eruption is **not** a sound asset on the volcano or the incident: it is a **Wwise State** set globally to the eruption's StateChoice, together with three global RTPCs; the audible sound is the **CameraShake sound** `evt_cam_dlc_voclano_earthquake_start` 150066, whose Wwise SwitchContainer on that state group picks the eruption recording.
+
+### 68.1 (a) Where the shipped files name the sound
+
+- **Volcano phase → audio state:** `assets.xml` `VolcanoPhase` **144837 "Phase 2 - Eruption"** carries **`<PhaseAudioState>149704</PhaseAudioState>`** (line 1555397; `PhaseSequence` Action Work / Info Attack / StartTime 8000; `StartCameraShakes`: 150132 "Volcano Eruption Ground Shake" Delay 1000, 152936 "Volcano Eruption Shockwave Shake" Delay 9000, lines 1555398..1555407). The other phases: 145352 Phase 0 Inactive → 149707, 144831 Phase 1 Prelude → 149703, 145212 Phase 3 Winter → 149705, 145213 Phase 4 Bloom → 149706 (`assets.xml` 1555187, 1555257, 1555606, 1555784).
+- **State definitions (`audio_generated.xml`):** group **149708 `st_volcano_phase`** (WwiseID 2752118871), choices **149704 `st_volcano_phase_02_Eruption`** (WwiseID 1775903111), 149703 Prelude (58527393), 149705 Winter (3994807191), 149706 Bloom (2022473410), 149707 st_volcano_phase_none (4114372764), 152295 Transition (3225644483). `VolcanoEruptionBalancing` 144830 ConfigPerRegion Roman names `<PhaseAudioStateGroup>149708</PhaseAudioStateGroup>`, `<PhaseAudioStateDefault>149707</PhaseAudioStateDefault>`, `<PhaseProgressRTPC>149699</PhaseProgressRTPC>` (`gp_volcano_current_phase_progress`, WwiseID 443778201), `<VolcanoDistanceRTPC>149702</VolcanoDistanceRTPC>` (`gp_volcano_distance`, WwiseID 3688132559), `<AshLevelRTPC>149697</AshLevelRTPC>` (`gp_volcano_winter_ash_amount`, WwiseID 4224002231) (`assets.xml` 1556386..1556392; audio_generated.xml 652671..652697).
+- **Which sounds follow the state (bank XML, new find):** the state group `st_volcano_phase` (WwiseID 2752118871) is used in **SwitchContainer State branches of many Wwise events** in four banks (`data/sound/generatedsoundbanks/windows/*.xml`):
+  - **BNK_NONPREPARED `1412296107.xml`:** event **`evt_cam_dlc_voclano_earthquake_start`** (Id **150066** / WwiseID 1617975544, loop, stop event `evt_cam_dlc_voclano_earthquake_stop` 150069 / WwiseID 920312836) has one branch per state (lines 4408..4477): **state 1775903111 (Eruption) → MediaRef 570404686**, default/None 748895195 also 570404686; Prelude 58527393, Transition 3225644483, `st_volcano_phase_none` 4114372764, Winter 3994807191, Bloom 2022473410 → MediaRef 388890267; each branch also references motion plugin 998005937 (`motion_volcano_tremor_2D`). Both media are `NATDVolc_eartquake_rumble_low_001.wav` (WEM 570404686 / 388890267). This is the **CameraShake rumble** (68.1 "How the event is named", 68.2).
+  - **BNK_PREPARED `3951764496.xml` (68 hits of group 2752118871):** `evt_environment` **3283510066** (`ENV_WORLD_MAP`): Eruption branch adds `NATDVolc_VolcanoEruptionFalloutAmbx.wav` + 29 thunder/rumble/lightning media (Winter: gale gust howls); `evt_env_loc_forest_start` 684756396 and `evt_env_loc_meadow_start` 2025558652 (Eruption/Winter: wind + agitated ocean rumble; normal: insects/birds); `evt_env_loc_production_start` 990947938, `evt_env_loc_residence_rom_cel_t1_t2_start` 3578810218, `evt_env_loc_residence_rom_cel_t3_t4_start` 3467249226 (Eruption: screaming/panic crowd walla; Prelude/Winter: concerned whisper; normal: normal crowd); `evt_env_moo_forest_start` 1293605587 (animal panic, 40 media); `evt_env_moo_meadow_start` 3380271635; `evt_env_moo_res_volcao_sequence` 2350791602 (Eruption: dog panic/whimper 106 media; Winter: coughs); `evt_env_mood_close_start` 2500839398; `evt_sfx_inc_tile_debris_lp_start` 3261507708 / `_cl_start` 436899868 (Eruption: 55 rock-debris tumbling media).
+  - **BNK_MUS_MAIN `2558193660.xml` (242 hits):** `wwe_music` **2843276012** has `st_volcano_phase` branches over the volcano music tracks `MUS_volcano_phase_02_basic.wav`, `MUS_volcano_phase_01_*`, `_03_*`, `_04_*` (adaptive music).
+  - **BNK_VO_MURMUR `4028561937.xml` (126 hits):** 18 `evt_murmur_npc_<name>_start` and `evt_murmur_residences_heartlands_<name>_start` events (e.g. `evt_murmur_npc_athr_start` 2987446170) switch in Eruption to fire murmur files (`VO_MurmurFire_01/03/04/09...`) or Sybil lines, in Winter to coughs.
+  - Other direct (not state-switched) sources on the eruption phase: **lava spout** 147880 (below), ocean boiling 152745, flowing-lava 150495, wildfire 149834/149832, rockfall projectile 151772/149828, Tremor incident sounds 149422/149424/149918, Volcano Camera Sequence 2 (145558) `AdditionalAudio` **152909 `evt_cam_dlc_volcano_earthquake_special`** (WwiseID 2823124935).
+- **How the event is named in the game:** `templates.xml` line 24184, template `CameraShakeConfig` (group CameraSequences) default **`<ShakeAudio>150066</ShakeAudio>`**; `audio_generated.xml` asset 150066 `evt_cam_dlc_voclano_earthquake_start` (Audio, IsLooping 1, StopEvent 150069, WwiseID 1617975544; no MaxAttenuation tag = 2-D/global). The same audio is named in the quest sequences 145610 "Tremor triggers", 145705 "Tremor interrupts", 145723 "Big tremor" (`ActionPlaySound/Sound 150066`) and the stop sound 150069 in 150078 / 150071 / 150074 (`assets.xml` 1503253, 1512756, 1513528, 1504105, 1514496, 1514553).
+- **Warning before, lava/ash after:** Prelude 144831 sets `PhaseAudioState` 149703 = `st_volcano_phase_01_Prelude` (WwiseID 58527393) and has no `StartCameraShakes`; there is **no separate warning sound asset** in the phase chain (only the Prelude branches of the state-switched events above; UI notification banner events `evt_ux_2d_notification_banner_volcano_phase_p1_prelude_start` WwiseID 636808366 / p2_eruption_start 2992155656 exist in audio_generated.xml but belong to UI banners, not traced to the phase). **Transition:** 144837's `EnvironmentSettings/PhaseFadeInAmbient/FadeAudioState` = **152295** `st_volcano_phase_01_Transition` (WwiseID 3225644483; `assets.xml` line 1555309; reader `0x142bcb2f0` stores at `+0x18`, second reader for Season `0x1427f9320`; runtime caller not traced); its `Ambients` name `amb_roman_dlc01_eruption_pre_01` (blend 10000), `amb_roman_dlc01_eruption_01` (blend start 5000, duration 5000), `amb_roman_dlc01_volcanicwinter_01` (start 465000, fade out 1). **Eruption explosion 147816 `evt_env_spt_volcano_explosion`** (WwiseID 845563409) has media in BNK_PREPARED `3951764496.xml` line 140650 (`NATDVolc_VolcanoEruptionReflectionAmbx.wav`, `FIRETrch_BurnFlareWhoosh_003.wav`, `NATDVolc_explosion_close_001.wav`, `ROCKImpt_RubbleDustDebrisThrowPourImpact_001.wav`, `NATDVolc_VolcanoEruptionDirectStereo_v2.wav`; plugin 996194579; AuxBus `FX_REV_EXT_PARK`), and in BNK_NONPREPARED only the motion plugin ref; **no assets.xml element names it** (confirmed: 0 hits) and the `PhaseAudioState` chain does not call it: it is not played by the phase state. **Lava:** caldera splash VisualEffectConfig 149397 `volcano_caldera_splashes` (ActivePhases 144837 StartTime 30000, 3 CFG `_01.._03`, AverageEffectDuration 6000, FadeTime 4000) has `ActiveSound` 147880 `evt_env_spt_lava_spout` (WwiseID 2277152325, MaxAttenuation 20, one-shot 5624–8320 ms; bank media `NATDVolc_lava_spouts_001..006.wav`) — a separate 3-D effect emitter; our show draws `_05.._07` which name no sound. **Flowing lava:** `SessionSoundConfig` 9899004 `LavaSound` **150495 `evt_env_spt_lava_start`** (WwiseID 3430110330, loop, MaxAttenuation 35; stop 150496 `evt_env_spt_lava_stop`, WwiseID 2293209234, 1000 ms); **ocean boiling** effects 149363/150444/149370 → `ActiveSound` **152745 `env_spot_volcano_ocean_boiling_start`** (WwiseID 141132955, loop, MaxAttenuation 10; stop 152746, WwiseID 2446780793; media `GEOGeyser_bubbles_boiling_001.wav`); **wildfire** `GeneralIncidentConfiguration` 2001023 `WildfireAudio` **149834 `evt_env_spt_volcano_wildfire_start`** (WwiseID 4040408185, loop, MaxAttenuation 20, stop 149835, 500 ms; cluster 149832/149833, WwiseID 3132989923/817953761, MaxAttenuation 20). **Ash:** only RTPC `gp_volcano_winter_ash_amount` 149697 (set from volcano manager ash field `+0x224`), no separate ash sound asset in the chain; Winter 145212 switches to `PhaseAudioState` 149705 `st_volcano_phase_03_Winter` (WwiseID 3994807191; murmur events switch to coughs, wind/gale branches). **Tremors:** 144837 has `TriggerIncident` Offset 45000 `Tremors`; the Tremor `IncidentInfection` 144996 uses `IncidentSoundEmitter BLDIncidentTremor` (type 64), sounds 149422 `evt_sfx_inc_earthquake_crowd_panic_start` (WwiseID 695305436, MaxAtt 20), 149424 `evt_sfx_inc_earthquake_lp_start` (WwiseID 2389710823, MaxAtt 170), 149918 `..._cl_start` (WwiseID 3130262565, MaxAtt 170), `gp_incident_earthquake_intensity` 149426. **Not found:** AudioSpot 40034 `Spot_Volcano` names Sound 38122, which is absent from audio_generated.xml (dangling).
+
+### 68.2 (b) The exe: tag readers, state applier, sound start, moments
+
+All addresses from today's `Anno117.exe` (`code`; nothing at/above `0x1478ed000` inspected).
+- **`PhaseAudioState` reader:** VolcanoPhase asset reader **`0x142bcf1b0`** at `0x142bd0d36` loads tag string `0x1456a50f8` (`"PhaseAudioState"`, len 0x0F), `0x142bd0d4b 4D 8D 85 24 02 00 00 lea r8,[r13+224h]`, calls `0x140402180` at `0x142bd0d5d`: stores the phase's asset GUID at **phase data `+0x224`** (144837 → 149704).
+- **Balancing fields reader:** `0x142bc8310` reads `PhaseAudioStateGroup` (`0x1456a5900`) → `+0x68` at `0x142bc91b7`, `PhaseAudioStateDefault` (+0x6c, tag 0x1456a58b8), `PhaseProgressRTPC` (+0x70, 0x1456a58d0), `VolcanoDistanceRTPC` (+0x74, 0x1456a5968), `AshLevelRTPC` (+0x78, 0x1456a5980). `0x142d2df30` (at `0x142d2df45`) resolves 144830 via `[0x14746f648].vt3(…,144830)` and returns the Roman ConfigPerRegion record (stride 0xB0).
+- **Per-update state + RTPC selection — `0x142d2fd70` (called from `0x142d0d510` at `0x142d0d7e5`, slot 4 of table `0x1456d1fc0`):** picks state: if `i[mgr+0xb8]` (OverwriteAudioState) not 0 use it; else default `i[rec+0x6c]` (149707), then looks up current phase asset `i[mgr+0xc0]` (set by `CVolcanoEruptionManager::StartPhase 0x142d304a0`), `0x142a2ce90` → if `i[phase+0x224]` (PhaseAudioState) != 0 use it (`0x142d2fe13`); progress `float(q[mgr+0xf0])/float(q[mgr+0xe0])`; distance `sqrt((f[obj+0x9c]-arg2.x)^2 + (f[obj+0xa4]-arg2.y)^2)` from volcano object (via handle `mgr+0x1c8` → `mgr+0x1d0`) to the listener point `arg2` (= caller context `arg1+0x48`); ash `f[mgr+0x224]`. Calls `0x142d35ab0` at `0x142d2ff18`.
+- **Applier `0x142d35ab0`:** if group `i[rec+0x68] != 0` and cached `i[mgr+0xa8] != stateGuid`: calls **`0x142ff8200`** at `0x142d35b1b` → `0x14e1fd190` (resolves both GUIDs via registry vt3 → `+0x10` WwiseIDs) → tail-jumps to SetState target `0x15221af80`; caches `mgr+0xa8`. Then three global RTPCs via `0x142ff7280` at `0x142d35b57/8e/cd` → `0x14e1f1380` → `0x1445a5090` (`rdse::CSoundEngine::ChangeRTPCGlobal`) for progress 149699, distance 149702, ash 149697 (cached `mgr+0xac/+0xb0/+0xb4`, dead-band 1e-6). **Moment:** on each update of the volcano eruption manager (`0x142d0d510`, returns 400; the inactive path `0x14d608f40` calls the same applier with default 149707, 0, 0, 0 at `0x14d609146`), i.e. on the first update after `StartPhase` sets phase 144837 the state switches to 149704, not at sequence/animation time.
+- **`ShakeAudio` reader:** CameraShakeConfig template reader **`0x142a86aa0`** at `0x142a86d2f` loads tag `0x14568f0d0` (`"ShakeAudio"`, len 0x0A), `0x142a86d3e 4C 8D 46 3C lea r8,[rsi+3Ch]`, calls `0x140402180` at `0x142a86d50`: stores **150066** at config `+0x3c`.
+- **Who starts/stops the sound, and when:** camera manager update `0x143155e90` calls camera shake update **`0x1435370a0`** at `0x14315615b` every frame (shake object `[camera+0x6e0]`, active flag `+0x68`). In it at `0x1435374eb..0x1435375d9`: `r8 = 0x142a1ba50(config asset)`; if active `b[shake+0x68]`, `i[r8+0x3c]` (ShakeAudio) != 0 and != cached `i[shake+0x64]`: if an old id != 0, stops it via `0x1438e2680` → `0x15070e2d0("CameraShake", oldId)` at `0x14353754e`; then **starts** the new event via `0x142ff7450` → `0x14e1f4230` → `0x1521ffec0` (`rdse::CSoundEngine::PlaySoundEffect`) at `0x14353759e` (with audio asset 150066) and caches `i[shake+0x64] = 150066`. When shakes are cleared, **`0x143159030`** at `0x143159040..0x143159067` stops cached sound via `0x15070e2d0("CameraShake", t1)` and zeroes `+0x64`. **Moment:** the eruption phase's `StartCameraShakes` (150132 Ground Shake, Delay 1000; 152936 Shockwave Shake, Delay 9000) starts a shake 1 s and 9 s after the phase begins; the shake update plays `evt_cam_dlc_voclano_earthquake_start` (150066, loop) on the first frame the shake is active, and stops it when the shake is cleared; both shakes inherit ShakeAudio 150066 from the CameraShakeConfig template.
+
+### 68.3 (c) Where it is heard from
+
+**Two layers: global 2-D state layers plus local 3-D ActiveSounds; the eruption rumble is 2-D, distance-parameterized — not an emitter on the mountain.** Volcano asset 144835 has empty `<SoundEmitter />`. The phase audio state is a global Wwise State (`SetState` on engine `[0x1474702d8]`, no object/emitter argument) plus global RTPCs (`ChangeRTPCGlobal`); it switches the Wwise branches of 2-D events/layers: camera-shake rumble 150066 (`PlaySoundEffect` with no position, no `MaxAttenuation`; its eruption media 570404686), `evt_environment` 3283510066 (world-map 2-D environment, fallout/thunder media), `wwe_music` and murmur events. The only place term for these is RTPC **`gp_volcano_distance` (149702)**: horizontal distance from the listener/camera point passed to `0x142d0d510` (`arg1+0x48`) to the volcano object at `(obj+0x9c, obj+0xa4)` (`0x142d2feae..0x142d2fef4`), recomputed each manager update; Wwise content decides loudness/filter from that value, so the state layer is heard everywhere, scaled by distance to the mountain rather than positioned at it (plus `gp_volcano_current_phase_progress` 149699 and `gp_volcano_winter_ash_amount` 149697). **Separate local 3-D sources** have positions and `MaxAttenuation`: caldera lava spout 147880 (MaxAtt 20, from 30 s, at the caldera splash CFG), ocean boiling 152745 (MaxAtt 10), flowing lava 150495 (MaxAtt 35), wildfire 149834/149832 (MaxAtt 20), rockfall trail/impact 151772/149828 (MaxAtt 375), tremor incident 149424/149918 (MaxAtt 170 at the building/incident) — emitted at their objects, not everywhere. (Protected `0x156…` SetState/PlayEvent bodies and Wwise .bnk RTPC curves were not inspected: UNKNOWN there.)
+- **Old leads marked:** `sound.md` 2721 ("the rumble of the mountain itself (`PhaseAudioState` 149704)") — **confirmed 2026-12-27**: the rumble proper is the CameraShake sound event 150066 state-switched by 149704 (and the state switches the ambience/music/murmur/debris layers listed in 68.1); no sound asset sits on the mountain. `sound.md` 3027–3030 — **confirmed** with the sound now identified (event 150066/570404686 plus the other state-switched bank events); `147816` confirmed named by no asset (has media in BNK_PREPARED but is not called by the phase state). `PhaseAudioState` reader `0x142bcf1b0` and fields `+0x68/+0x6c/+0x70/+0x74/+0x78` confirmed by `code` at `0x142bd0d36..5d` and `0x142bc91a7..e1`.

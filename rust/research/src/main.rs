@@ -1,0 +1,1046 @@
+//! Search a whole Anno exe or all archives of a game in moments, without Binary Ninja.
+mod about;
+mod apart;
+mod archives;
+mod blocks;
+mod brief;
+mod called;
+mod callers;
+mod carried;
+mod census;
+mod classes;
+mod code;
+mod crosscheck;
+mod database;
+mod decode;
+mod exe;
+mod fields;
+mod flow;
+mod formula;
+mod instruction;
+mod kinds;
+mod known;
+mod lacks;
+mod leads;
+mod lift;
+mod matching;
+mod named;
+mod notes;
+mod numbers;
+mod patterns;
+mod proof;
+mod records;
+mod said;
+mod serializers;
+mod settings;
+mod shown;
+mod sources;
+mod states;
+mod sweeps;
+mod tags;
+mod takers;
+mod text;
+mod twins;
+mod uses;
+mod word;
+mod worded;
+mod written;
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use exe::Exe;
+
+const HELP: &str = "\
+Search a whole Anno exe or all archives of a game in moments, without Binary Ninja.
+
+First of all, one question for everything (one to three seconds):
+    anno_research both about NightTimespans      what the settings files of both games say of a name, with
+                                                 the defaults; which functions of the exes read it and what
+                                                 is inside of it, and into which fields; what our notes and
+                                                 our code say of it. Also 117 or 1800 alone
+    anno_research both about 142671              the same of an asset: what it says, who names it, and the
+                                                 code that has its number
+    anno_research both about 0x14348c290         the same of an address: who uses it, notes and code
+                                                 Night* or *Timespans: all that begin or end so; --all: also
+                                                 the files of all objects; --limit 200: shows more
+
+In the exe:
+    anno_research 117 text \"Eye Adaptation\"      strings that hold the text, and the code that uses them
+    anno_research 117 code 0x14375fe70           the whole function around an address: who uses it, all
+                                                 instructions with bytes, and the texts, numbers and
+                                                 called functions they lead to; a small one that calls
+                                                 nothing stands whole below its first call, after |
+    anno_research 117 short 0x14375fe70          the same function as formulas, a tenth as long: what it
+                                                 reads, works out, writes, calls and decides, its numbers,
+                                                 what our notes say of what it calls, and a line on each
+                                                 called function (--bare: without those). Read this first;
+                                                 what is claimed of a function is proven with `code`.
+                                                 b w i q f d v y [x]: 1, 2, 4, 8 bytes, a float, a double,
+                                                 4 and 8 floats at x. arg1..arg4: rcx rdx r8 r9 as given,
+                                                 farg1..farg4: xmm0..xmm3. r1 and f1: what call 1 gave
+                                                 back in rax and in xmm0. t1: a value with a name.
+                                                 v1: differs by the way one came. s_10, home_8: its own
+                                                 stack. x.vt3(): slot 3 of the table of x. ?rax: what a
+                                                 call left there. <u: without signs. u8() i16(): only so
+                                                 much of it; a cut to 4 bytes is not marked
+    anno_research 117 run 0x1426525f0 xmm0=0,0.5,1 rcx=@a a+0x10=7:i16
+                                                 lets a function of the game calculate with numbers of
+                                                 ours, once for each value of a list: what comes back in
+                                                 rax and xmm0, and what it wrote. Into rcx rdx r8 r9,
+                                                 xmm0..xmm3, more0..more7; @a: a room of 64 KB of its own,
+                                                 a+0x10=..: what stands there; 1:2:3:4: four floats;
+                                                 0x146..=..: a global. Only code that calculates runs;
+                                                 it checks a formula and is never a source of values
+    anno_research 117 callers 0x14375fe70        who calls it directly, and with what: of each caller the
+                                                 line of its short form with the call (--limit: callers)
+    anno_research 117 formula 8b4108034110c3     what these bytes of instructions do, in the same short
+                                                 form: to try out how something is read
+    anno_research 117 refs 0x1472e1a68           code and data that refer to an address; `carried` marks
+                                                 an instruction that works with it without naming it,
+                                                 which Binary Ninja's database knows (after `database`)
+    anno_research 117 field 0xca0 0xca8          code that reads or writes [register + offset], each hit with its
+                                                 instruction; below 0x80 only with --in <first> <last>
+    anno_research 117 floats 0x1426525f0         constants a function loads
+    anno_research 117 slots 0x1472e1a68 [count]  functions of a table, and where bare jumps go
+    anno_research 117 bytes 0x1426525f0 [count]  what stands at an address (default 64 bytes)
+    anno_research 117 pattern 488b01ba????????ff5018 ...  code with these bytes, ?? being any: in another
+                                                 build, or where the same is done again; what stands in
+                                                 the open parts, and where they lead
+    anno_research 117 number 57.2957795 ...      where a number stands as a constant, and the code that
+                                                 takes it
+    anno_research 117 class 0x144f7e3c0          a table of functions (one for each class): who names it,
+                                                 its functions, and the tables most like it, which are its
+                                                 family. Of a function: the tables that it names
+    anno_research 117 differ <table> <table> ... the slots in which classes differ
+    anno_research 117 sections                   sections, addresses, places in the file
+    anno_research 117 database                   reads the saved Binary Ninja database beside the exe
+                                                 (tools/Anno117.exe.bndb, or the file named), without
+                                                 Binary Ninja: where its functions begin and their names,
+                                                 into Anno117.exe.known. `short` and `code` then show a
+                                                 function's name there, and the names of what it calls.
+                                                 Also the uses of addresses that no bytes show, into
+                                                 Anno117.exe.carried, for `refs`
+    anno_research 117 database weight [file]     how heavy that database is: its saved states, the state
+                                                 in use by the sections of the exe, the heaviest functions
+                                                 and whether Binary Ninja gave their analysis up
+    anno_research 117 names <folder>             lists of all names that the code uses, by kind, with
+                                                 the functions that use them (docs/anno117/engine/names)
+
+In the other exe (about five seconds):
+    anno_research 1800 twin 0x14026a280 ...      the likely twin in Anno 117 of a function of Anno 1800, by
+                                                 its texts, constants and numbers and those around it (and
+                                                 `117 twin` the other way). --other <exe>: in that file,
+                                                 such as a newer build of the same game. A twin is where to
+                                                 look: what it does has to be read there
+
+Fields of a structure, also those below 0x80:
+    anno_research 1800 readers 0x20 0x24 0x28    functions that load floats from all these offsets
+    anno_research 1800 storers 0x40 0x50 0x5c    functions that store to all these offsets
+    anno_research 1800 writers 0x4d7c            all code that writes to an offset
+    anno_research 1800 global 0x1462bc700 0x1b8 [bytes]  who reads and writes an offset of the thing
+                                                 that a global pointer leads to, up to 400 bytes
+                                                 behind its load
+    anno_research 1800 tag Rotation90 ...        from a tag of a game file to its readers;
+                                                 @<file> takes the tags from its lines
+
+Whole readers of game files (<tags.tsv> is what census writes, one or more of them):
+    anno_research 1800 schema 0x14402d200        all tags that a reader takes, with the classes
+                                                 inside it; --depth <levels> (default 6)
+                                                 field: rbx+0x18, arg1+0x18 (a thing the reader
+                                                 was given), stack (goes on from there), - (none),
+                                                 computed (worked out, not followed)
+    anno_research 1800 catalog <folder> <tags.tsv> ...    every function that takes shipped tags,
+                                                 and the outermost ones with all inside them
+    anno_research 1800 tables <out.tsv> <tags.tsv> ...    tables of shipped names that no code
+                                                 takes one by one, and who uses the tables
+
+In the archives (<maindata> is that folder of the installed game):
+    anno_research 1800 index <maindata> <out.tsv>       every entry, also replaced and deleted ones
+    anno_research 1800 files <maindata> <part of name> ...  files as the game sees them;
+                                                        --out <folder> writes them there
+    anno_research 1800 census <maindata> <out.tsv>      all tags of all text files
+    anno_research both lacks <game> <out.tsv>    what the files of that installed game name and it does not have:
+                                                 animations, meshes, joints, effects and their pictures
+    anno_research both sweep meshes <game> <out.tsv>     reads every .rdm of that installed game
+    anno_research both sweep materials <game> <out.tsv>  every ShaderID and the effect that draws it, and entries that
+                                                 name a mesh and that our program does not draw
+    anno_research both sweep cloth <game> <out.tsv>      two seconds of wind on every cloth that a .cfg shows
+    anno_research both sweep effects <game> <out.tsv>    every .rdp: what goes into the water or bends the picture
+    anno_research both addresses <folder rust> <game> [game]  every exe address in our Rust code:
+                                                        are its instructions there?
+    anno_research both crosscheck <folder rust> <folder> <game> [game]  our code beside the files and the exe:
+                                                        paths and names that are not there, tags that
+                                                        nobody here reads, all readers of the exe
+    anno_research both where <name,name> <folder rust> <game> [game]  one tag in files, exe and our code
+    anno_research both apart save <file> <game> [game]  numbers of 400 objects of each game, before a change
+    anno_research both apart compare <file> <meant> <game> [game]  the same after it: LEAK when a game
+                                                        changed that was not meant (117, 1800, both, none)
+                                                        a field that is new or gone is named, not compared
+
+Options: --exe <file> (default: tools/Anno117.exe or tools/Anno1800.exe of this project,
+the ones Binary Ninja works on, else the exe of the game that Steam installed),
+--in <first> <last> (only code there), --limit <lines> (default 60).
+
+Hits are found by their bytes, SSE and AVX forms alike, so a rare one can be the middle of
+another instruction: the words behind `|` show it. Fields written through a pointer into the
+structure are not seen.
+";
+
+struct Options {
+    game: String,
+    what: String,
+    values: Vec<String>,
+    exe: Option<PathBuf>,
+    out: Option<PathBuf>,
+    other: Option<PathBuf>,
+    span: Option<(u64, u64)>,
+    limit: usize,
+    depth: usize,
+    is_all: bool,
+    is_bare: bool,
+}
+
+impl Options {
+    fn read(mut words: impl Iterator<Item = String>) -> Result<Self, String> {
+        let (mut plain, mut exe, mut out, mut other) = (Vec::new(), None, None, None);
+        let (mut span, mut limit) = (None, 60);
+        let (mut depth, mut is_all, mut is_bare) = (6, false, false);
+        while let Some(word) = words.next() {
+            let mut next = || words.next().ok_or(format!("{word}: a value is missing"));
+            match word.as_str() {
+                "--exe" => exe = Some(PathBuf::from(next()?)),
+                "--other" => other = Some(PathBuf::from(next()?)),
+                "--out" => out = Some(PathBuf::from(next()?)),
+                "--in" => span = Some((address(&next()?)?, address(&next()?)?)),
+                "--depth" => depth = address(&next()?)? as usize,
+                "--all" => is_all = true,
+                "--bare" => is_bare = true,
+                "--limit" => limit = whole(&next()?)?.try_into().map_err(|_| "--limit: below 0")?,
+                _ => plain.push(word),
+            }
+        }
+        let mut plain = plain.into_iter();
+        let (Some(game), Some(what)) = (plain.next(), plain.next()) else {
+            return Err(HELP.into());
+        };
+        if !matches!(game.as_str(), "117" | "1800" | "both") {
+            return Err(format!("{game}: the games are 117 and 1800"));
+        }
+        let values: Vec<String> = plain.collect();
+        if values.is_empty() && !matches!(what.as_str(), "sections" | "database") {
+            return Err(format!("{what}: what to look for is missing"));
+        }
+        Ok(Self { game, what, values, exe, out, other, span, limit, depth, is_all, is_bare })
+    }
+
+    fn path(&self) -> Result<PathBuf, String> {
+        match &self.exe {
+            Some(path) => Ok(path.clone()),
+            None => project_exe(&format!("Anno{}.exe", self.game)),
+        }
+    }
+
+    fn open(&self) -> Result<Exe, String> {
+        Exe::open(&self.path()?)
+    }
+}
+
+/// The exe *name* in this project's tools folder, looked for from the folder this program lies
+/// in, then from the one it was started in.
+fn project_exe(name: &str) -> Result<PathBuf, String> {
+    [std::env::current_exe(), std::env::current_dir()]
+        .into_iter()
+        .flatten()
+        .flat_map(|start| start.ancestors().map(PathBuf::from).collect::<Vec<_>>())
+        .map(|folder| folder.join("tools").join(name))
+        .find(|path| path.is_file())
+        .or_else(|| installed_exe(name))
+        .ok_or(format!("{name}: not in this project's tools folder nor installed; use --exe"))
+}
+
+/// The same file of the game that Steam installed, where the tools folder has none.
+fn installed_exe(name: &str) -> Option<PathBuf> {
+    let programs = PathBuf::from(std::env::var_os("ProgramFiles(x86)")?);
+    let games = std::fs::read_dir(programs.join("Steam/steamapps/common")).ok()?.flatten();
+    let own = games.map(|own| own.path().join("Bin/Win64").join(name)).find(|own| own.is_file())?;
+    eprintln!("{}: the installed game's", own.display());
+    Some(own)
+}
+
+/// The folder of the game that Steam installed.
+fn installed_folder(number: &str) -> Result<PathBuf, String> {
+    let exe = installed_exe(&format!("Anno{number}.exe"));
+    let folder = exe.as_deref().and_then(|exe| exe.ancestors().nth(3)).map(PathBuf::from);
+    folder.ok_or(format!("Anno {number}: not installed by Steam"))
+}
+
+/// The folder of this project, looked for as its tools are.
+fn project() -> Result<PathBuf, String> {
+    [std::env::current_exe(), std::env::current_dir()]
+        .into_iter()
+        .flatten()
+        .flat_map(|start| start.ancestors().map(PathBuf::from).collect::<Vec<_>>())
+        .find(|folder| folder.join("docs").is_dir() && folder.join("rust/Cargo.toml").is_file())
+        .ok_or("the project's folder with docs and rust: not found".into())
+}
+
+/// All that is known of each of the values.
+fn about(options: &Options) -> Result<String, String> {
+    let numbers = if options.game == "both" { vec!["1800", "117"] } else { vec![&*options.game] };
+    let games = numbers
+        .into_iter()
+        .map(|number| {
+            let exe = match &options.exe {
+                Some(path) => path.clone(),
+                None => project_exe(&format!("Anno{number}.exe"))?,
+            };
+            Ok(about::Asked { number: number.into(), folder: installed_folder(number)?, exe })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let project = project()?;
+    let one = |own: &String| about::told(own, &games, &project, options.is_all, options.limit);
+    options.values.iter().map(one).collect()
+}
+
+/// The likely twins of functions in the other game, or in another build. `@<file>`: from the lines of a file, each
+/// with an address here and one there, how well known twins are found.
+fn twin(exe: &Exe, options: &Options) -> Result<String, String> {
+    let other = match (&options.other, options.game.as_str()) {
+        (Some(path), _) => Exe::open(path)?,
+        (None, "1800") => installed("117")?,
+        _ => installed("1800")?,
+    };
+    let mut wanted = Vec::new();
+    for value in &options.values {
+        match value.strip_prefix('@') {
+            Some(path) => {
+                let text = std::fs::read_to_string(path).map_err(|why| format!("{path}: {why}"))?;
+                for line in text.lines() {
+                    let mut words = line.split_whitespace().map_while(|own| address(own).ok());
+                    wanted.extend(words.next().map(|own| (own, words.next())));
+                }
+            }
+            None => wanted.push((address(value)?, None)),
+        }
+    }
+    twins::told(exe, &other, &wanted, (options.limit / 12).max(1))
+}
+
+/// The exe of that game in this project's tools.
+fn installed(number: &str) -> Result<Exe, String> {
+    Exe::open(&project_exe(&format!("Anno{number}.exe"))?)
+}
+
+fn whole(text: &str) -> Result<i64, String> {
+    let (sign, digits) = text.strip_prefix('-').map_or((1, text), |digits| (-1, digits));
+    let number = match digits.strip_prefix("0x").or_else(|| digits.strip_prefix("0X")) {
+        Some(digits) => i64::from_str_radix(digits, 16),
+        None => digits.parse(),
+    };
+    number.map(|number| sign * number).map_err(|_| format!("{text}: not a number"))
+}
+
+fn address(text: &str) -> Result<u64, String> {
+    whole(text)?.try_into().map_err(|_| format!("{text}: not an address"))
+}
+
+/// So many found lines are shown with their instruction in words.
+const WORDED: usize = 400;
+const CARRIED: &str = "carried"; // a use that only Binary Ninja's database knows
+const LEAD: &str = "carried: no bytes of that function show the address, an earlier instruction \
+                    worked it out. A lead from Binary Ninja's database: read the function.\n";
+
+/// The found lines, those of the wanted part of the code only.
+struct Lines<'a> {
+    exe: &'a Exe,
+    span: Option<(u64, u64)>,
+    lines: Vec<(u64, String)>,
+}
+
+impl Lines<'_> {
+    fn add(&mut self, address: u64, rest: &str) {
+        if self.span.is_some_and(|(first, last)| !(first..last).contains(&address)) {
+            return;
+        }
+        let place = match self.exe.function(address).first() {
+            Some((start, _)) => format!("in {start:#x}"),
+            None if self.exe.in_code(address) => "in a leaf function".into(),
+            None => "in data".into(),
+        };
+        self.lines.push((address, format!("{address:#x}  {place}  {rest}")));
+    }
+}
+
+fn run() -> Result<String, String> {
+    let options = Options::read(std::env::args().skip(1))?;
+    if options.what == "about" {
+        // The names from the database are those of one exe: with both games asked, none.
+        if options.game != "both" {
+            known::load(&options.path()?);
+        }
+        return about(&options);
+    }
+    if let Some(told) = in_archives(&options) {
+        return told;
+    }
+    if options.what == "formula" {
+        // Machine code as it is typed: `488b4108c3`.
+        let digits: String = options.values.concat().split_whitespace().collect();
+        let bytes: Option<Vec<u8>> = (0..digits.len())
+            .step_by(2)
+            .map(|at| u8::from_str_radix(digits.get(at..at + 2)?, 16).ok())
+            .collect();
+        let exe = Exe::of_code(&bytes.ok_or("wanted: the bytes of instructions, as hex digits")?);
+        return brief::told(&exe, exe.sections[0].start, &notes::Notes::default(), true);
+    }
+    let exe = options.open()?;
+    let path = options.path()?;
+    known::load(&path);
+    carried::load(&path);
+    let mut told = String::new();
+    let mut lines = Lines { exe: &exe, span: options.span, lines: Vec::new() };
+    match options.what.as_str() {
+        "sections" => return Ok(sections(&exe)),
+        "database" => {
+            let is_weighed = options.values.first().is_some_and(|own| own == "weight");
+            let given = options.values.get(usize::from(is_weighed)).map(PathBuf::from);
+            let beside = || PathBuf::from(format!("{}.bndb", path.display()));
+            let from = given.unwrap_or_else(beside);
+            if is_weighed {
+                return states::told(&exe, &from);
+            }
+            let functions = known::write(&exe, &path, &from)?;
+            return Ok(functions + &carried::write(&exe, &path, &from)?);
+        }
+        "bytes" => return bytes(&exe, &options),
+        "slots" => return slots(&exe, &options),
+        "class" => return class(&exe, &options),
+        "differ" => return differ(&exe, &options),
+        "number" => return number(&exe, &options),
+        "code" => {
+            for value in &options.values {
+                told += &shown::function(&exe, &path, address(value)?)?;
+            }
+            return Ok(told);
+        }
+        "short" => return in_short(&exe, &options),
+        "callers" => {
+            let wanted: Vec<u64> =
+                options.values.iter().map(|own| address(own)).collect::<Result<_, _>>()?;
+            let limit = options.limit.min(24);
+            return wanted.into_iter().map(|own| callers::told(&exe, own, limit)).collect();
+        }
+        "run" => {
+            let [function, given @ ..] = &options.values[..] else { return Err(HELP.into()) };
+            return called::told(&exe, &options.path()?, address(function)?, given);
+        }
+        "field" => fields(&mut lines, &options)?,
+        "floats" => floats(&mut lines, &options)?,
+        "writers" => {
+            let (found, away) = fields::writers(&exe, &offsets(&options.values)?);
+            if away > 0 {
+                let _ = writeln!(told, "{away} places left out: inside another instruction");
+            }
+            for one in found {
+                lines.add(one.address, &format!("{} {}", one.what, field(one.offset)));
+            }
+        }
+        "readers" => {
+            return Ok(functions(&fields::loading(&exe, &offsets(&options.values)?), &options));
+        }
+        "storers" => {
+            return Ok(functions(&fields::storing(&exe, &offsets(&options.values)?), &options));
+        }
+        "global" => global(&mut lines, &options)?,
+        "pattern" => {
+            for value in &options.values {
+                let pattern = patterns::Pattern::of(value)?;
+                for place in pattern.places(&exe) {
+                    lines.add(place, &pattern.told(&exe, place).join(", "));
+                }
+            }
+        }
+        "tag" => return tag(&exe, &options),
+        "twin" => return twin(&exe, &options),
+        "schema" => return schema(&exe, &options),
+        "catalog" => return catalog(&exe, &options),
+        "tables" => return tables(&exe, &options),
+        "names" => return named::write(&exe, &options.game, Path::new(&options.values[0])),
+        "refs" => {
+            for value in &options.values {
+                refs(&mut lines, address(value)?, "");
+            }
+        }
+        "text" => {
+            let names: BTreeMap<u64, String> =
+                options.values.iter().flat_map(|value| text::strings(&exe, value)).collect();
+            for (address, name) in &names {
+                let _ = writeln!(told, "{address:#x}  \"{}\"", start(name, 150));
+                refs(&mut lines, *address, name);
+            }
+        }
+        other => return Err(format!("{other}: not one of its searches\n\n{HELP}")),
+    }
+    let found = lines.lines.len();
+    lines.lines.truncate(options.limit);
+    let places: Vec<u64> = lines.lines.iter().map(|line| line.0).collect();
+    let has_words = matches!(options.what.as_str(), "field" | "writers" | "global" | "refs");
+    // Each one is a question to `dumpbin`: of a long list only its beginning gets them.
+    let worded = &places[..places.len().min(WORDED)];
+    let words = if has_words { shown::words(&exe, &options.path()?, worded) } else { Vec::new() };
+    for (at, (_, line)) in lines.lines.iter().enumerate() {
+        let words = words.get(at).filter(|own| !own.is_empty());
+        let _ = writeln!(told, "{line}{}", words.map_or(String::new(), |own| format!("  | {own}")));
+    }
+    let _ = write!(told, "{found} found");
+    if found > options.limit {
+        let _ = write!(told, ", {} not shown (--limit)", found - options.limit);
+    }
+    if has_words && places.len() > WORDED {
+        let _ = write!(told, "; the instruction beside the first {WORDED} only (--in narrows)");
+    }
+    told.push('\n');
+    let marked = format!("  {CARRIED} 0x");
+    if lines.lines.iter().any(|own| own.1.contains(&marked)) {
+        told += LEAD;
+    }
+    Ok(told)
+}
+
+/// Whole functions in short, with what our notes say of those that they call.
+fn in_short(exe: &Exe, options: &Options) -> Result<String, String> {
+    let wanted = options.values.iter().map(|own| address(own)).collect::<Result<Vec<_>, _>>()?;
+    let notes = match project() {
+        Ok(folder) => {
+            notes::Notes::read(&folder, options.game == "117", &about::LISTS, &about::NOT_OURS)
+        }
+        Err(_) => notes::Notes::default(),
+    };
+    wanted.into_iter().map(|own| brief::told(exe, own, &notes, options.is_bare)).collect()
+}
+
+/// The answer of a search in the archives; none if another one is wanted.
+fn in_archives(options: &Options) -> Option<Result<String, String>> {
+    let values: Vec<&Path> = options.values.iter().map(Path::new).collect();
+    Some(match (options.what.as_str(), &values[..]) {
+        ("index", [folder, out]) => archives::index(folder, out),
+        ("census", [folder, out]) => archives::census(folder, out),
+        ("lacks", [folder, out]) => lacks::write(folder, out),
+        ("sweep", [what, folder, out]) => sweeps::write(&what.to_string_lossy(), folder, out),
+        ("sweep", _) => Err("wanted: meshes, materials, cloth or effects, the folder of a game, a file".into()),
+        ("lacks", _) => Err("wanted: the folder of a game and the file to write".into()),
+        ("addresses", [sources, games @ ..]) if !games.is_empty() => proof::told(games, sources),
+        ("apart", [how, file, games @ ..]) if *how == Path::new("save") && !games.is_empty() => {
+            apart::save(file, games)
+        }
+        ("apart", [how, file, meant, games @ ..])
+            if *how == Path::new("compare") && !games.is_empty() =>
+        {
+            apart::compare(file, meant, games)
+        }
+        ("apart", _) => {
+            Err("wanted: save <file> <game> ... or compare <file> <meant> <game> ...".into())
+        }
+        ("crosscheck", [rust, out, games @ ..]) if !games.is_empty() => {
+            crosscheck::told(rust, out, games, &[], installed)
+        }
+        ("where", [names, rust, games @ ..]) if !games.is_empty() => {
+            let names = names.to_string_lossy();
+            let names: Vec<String> = names.split(',').map(String::from).collect();
+            crosscheck::told(rust, rust, games, &names, installed)
+        }
+        ("crosscheck" | "where", _) => {
+            Err("wanted: <folder rust> <folder to write to> <game> ..., or <names> <folder rust> <game> ...".into())
+        }
+        ("addresses", _) => Err("wanted: the folder rust and those of the games".into()),
+        ("index" | "census", _) => Err("wanted: the folder maindata and the file to write".into()),
+        ("files", [folder, _, ..]) => {
+            archives::files(folder, &options.values[1..], options.out.as_deref(), options.limit)
+        }
+        ("files", _) => Err("wanted: the folder maindata and parts of names".into()),
+        _ => return None,
+    })
+}
+
+fn offsets(values: &[String]) -> Result<Vec<i32>, String> {
+    values
+        .iter()
+        .map(|value| {
+            i32::try_from(whole(value)?).map_err(|_| format!("{value}: too far for a field"))
+        })
+        .collect()
+}
+
+fn field(offset: i32) -> String {
+    let sign = if offset < 0 { "-" } else { "" };
+    format!("[+{sign}{:#x}]", offset.unsigned_abs())
+}
+
+/// The functions, each with the places where it uses the fields.
+fn functions(found: &BTreeMap<u64, Vec<fields::Use>>, options: &Options) -> String {
+    let wanted =
+        |start: &u64| options.span.is_none_or(|(first, last)| (first..last).contains(start));
+    let found: Vec<_> = found.iter().filter(|(start, _)| wanted(start)).collect();
+    let mut told = String::new();
+    for (start, uses) in found.iter().take(options.limit) {
+        let uses: Vec<String> = uses
+            .iter()
+            .take(12)
+            .map(|one| format!("{}@{:#x}", field(one.offset), one.address))
+            .collect();
+        let _ = writeln!(told, "{start:#x}  {}", uses.join(" "));
+    }
+    let _ = write!(told, "{} functions", found.len());
+    if found.len() > options.limit {
+        let _ = write!(told, ", {} not shown (--limit)", found.len() - options.limit);
+    }
+    told.push('\n');
+    told
+}
+
+fn global(lines: &mut Lines, options: &Options) -> Result<(), String> {
+    let [pointer, offset, rest @ ..] = &options.values[..] else {
+        return Err("wanted: the address of the global pointer and the offset".into());
+    };
+    let window = rest.first().map_or(Ok(400), |value| address(value))? as usize;
+    let offset = offsets(std::slice::from_ref(offset))?[0];
+    for (load, one) in fields::through_global(lines.exe, address(pointer)?, offset, window) {
+        lines.add(
+            one.address,
+            &format!("{} {}, pointer loaded at {load:#x}", one.what, field(offset)),
+        );
+    }
+    Ok(())
+}
+
+fn schema(exe: &Exe, options: &Options) -> Result<String, String> {
+    let mut told = String::new();
+    for value in &options.values {
+        let wanted = address(value)?;
+        let root = exe.owner(wanted);
+        if exe.whole_function(root).is_empty() {
+            return Err(format!("{value}: not in the code"));
+        }
+        let found = serializers::Schema::of(exe, root, options.depth, options.game == "117");
+        let _ = writeln!(told, "{}", found.lines.join("\n"));
+        let _ = writeln!(told, "{} classes, {} tags below {root:#x}", found.classes(), found.tags);
+    }
+    Ok(told)
+}
+
+fn save(path: &Path, text: &str) -> Result<(), String> {
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder)
+            .map_err(|error| format!("{}: {error}", folder.display()))?;
+    }
+    std::fs::write(path, text).map_err(|error| format!("{}: {error}", path.display()))
+}
+
+/// The *most* kinds of files that most of the *tags* are in.
+fn kinds<'a>(
+    shipped: &serializers::Shipped,
+    tags: impl Iterator<Item = &'a String>,
+    most: usize,
+) -> String {
+    let mut count: BTreeMap<&str, usize> = BTreeMap::new();
+    for kind in tags.filter_map(|tag| shipped.get(tag)).flatten() {
+        *count.entry(kind).or_default() += 1;
+    }
+    let mut kinds: Vec<_> = count.into_iter().collect();
+    kinds.sort_by_key(|&(_, times)| std::cmp::Reverse(times));
+    kinds.iter().take(most).map(|&(kind, _)| kind).collect::<Vec<_>>().join(",")
+}
+
+fn first(tags: &BTreeSet<String>, count: usize) -> String {
+    tags.iter().take(count).map(String::as_str).collect::<Vec<_>>().join(", ")
+}
+
+fn catalog(exe: &Exe, options: &Options) -> Result<String, String> {
+    let [folder, tables @ ..] = &options.values[..] else { return Err(HELP.into()) };
+    if tables.is_empty() {
+        return Err("wanted: the folder to write to and tables of tags".into());
+    }
+    let shipped = serializers::shipped(tables)?;
+    let all = serializers::catalog(exe, &shipped);
+    let mut by_size: Vec<_> = all.iter().collect();
+    by_size.sort_by_key(|(_, one)| std::cmp::Reverse(one.reads));
+    let mut text =
+        String::from("function\ttags\tdistinct\tfile_types\tparents\tchildren\tfirst_tags\n");
+    for (function, one) in by_size {
+        let _ = writeln!(
+            text,
+            "{function:#x}\t{}\t{}\t{}\t{}\t{}\t{}",
+            one.reads,
+            one.tags.len(),
+            kinds(&shipped, one.tags.iter(), 4),
+            one.parents,
+            one.inside.len(),
+            first(&one.tags, 12)
+        );
+    }
+    save(&Path::new(folder).join("serializers.tsv"), &text)?;
+    let mut roots: Vec<_> = all
+        .iter()
+        .filter(|(_, one)| one.parents == 0)
+        .map(|(&root, _)| {
+            let inside = serializers::tree(&all, root);
+            let tags: BTreeSet<String> =
+                inside.iter().flat_map(|one| all[one].tags.clone()).collect();
+            (root, inside.len(), tags)
+        })
+        .collect();
+    roots.sort_by_key(|(_, _, tags)| std::cmp::Reverse(tags.len()));
+    let mut text = String::from("root\tserializers\tdistinct_tags\tfile_types\tfirst_tags\n");
+    for (root, inside, tags) in &roots {
+        let _ = writeln!(
+            text,
+            "{root:#x}\t{inside}\t{}\t{}\t{}",
+            tags.len(),
+            kinds(&shipped, tags.iter(), 5),
+            first(tags, 15)
+        );
+    }
+    save(&Path::new(folder).join("serializer-roots.tsv"), &text)?;
+    // Functions that only call each other in a circle have no outermost one.
+    let below: BTreeSet<u64> =
+        roots.iter().flat_map(|(root, ..)| serializers::tree(&all, *root)).collect();
+    Ok(format!(
+        "{} functions, {} outermost ones, {} in circles below none -> {folder}\n",
+        all.len(),
+        roots.len(),
+        all.len() - below.len()
+    ))
+}
+
+fn tables(exe: &Exe, options: &Options) -> Result<String, String> {
+    let [out, tables @ ..] = &options.values[..] else { return Err(HELP.into()) };
+    if tables.is_empty() {
+        return Err("wanted: the file to write and tables of tags".into());
+    }
+    let (found, wanted) = serializers::tables(exe, &serializers::shipped(tables)?);
+    let mut text = String::from("table\tentries\treaders\tnames\n");
+    for table in &found {
+        let readers: Vec<String> =
+            table.readers.iter().map(|(reader, _)| format!("{reader:#x}")).collect();
+        let names: Vec<&str> = table.entries.iter().map(|(_, name)| name.as_str()).collect();
+        let readers = if readers.is_empty() { "-".into() } else { readers.join(",") };
+        let _ = writeln!(
+            text,
+            "{:#x}\t{}\t{readers}\t{}",
+            table.entries[0].0,
+            names.len(),
+            names.join(", ")
+        );
+    }
+    save(Path::new(out), &text)?;
+    let held: BTreeSet<&String> =
+        found.iter().flat_map(|one| &one.entries).map(|one| &one.1).collect();
+    Ok(format!(
+        "{wanted} names that no code takes by themselves, {} of them in {} tables, {} in \
+                none -> {out}\n",
+        held.len(),
+        found.len(),
+        wanted - held.len()
+    ))
+}
+
+/// A table of the wanted tags, one line for each place in the code that takes their names.
+fn tag(exe: &Exe, options: &Options) -> Result<String, String> {
+    let mut wanted = Vec::new();
+    for value in &options.values {
+        match value.strip_prefix('@') {
+            Some(path) => {
+                let text =
+                    std::fs::read_to_string(path).map_err(|error| format!("{path}: {error}"))?;
+                wanted.extend(
+                    text.lines().map(str::trim).filter(|line| !line.is_empty()).map(String::from),
+                );
+            }
+            None => wanted.push(value.clone()),
+        }
+    }
+    let (found, names) = takers::of_names(exe, options.game == "117", &wanted);
+    let mut told = String::from("tag\tstring\tsite\tfunction\tregister\tfield\treader\tnote\n");
+    for tag in &wanted {
+        let Some(addresses) = names.get(tag) else {
+            let _ = writeln!(told, "{tag}\t-\t-\t-\t-\t-\t-\tstring not in the exe");
+            continue;
+        };
+        for one in found.iter().filter(|one| one.tag == *tag) {
+            let call = one.reader.as_ref().and_then(|own| own.call);
+            let _ = writeln!(
+                told,
+                "{tag}\t{:#x}\t{:#x}\t{:#x}\t{}\t{}\t{}\t{}",
+                one.name,
+                one.site,
+                one.function,
+                one.register,
+                one.reader.as_ref().and_then(|own| own.field.as_deref()).unwrap_or("-"),
+                call.map_or("-".into(), |call| format!("{call:#x}")),
+                if one.is_loose { "not handed over in a record" } else { "" }
+            );
+        }
+        if found.iter().all(|one| one.tag != *tag) {
+            let all: Vec<String> = addresses.iter().map(|one| format!("{one:#x}")).collect();
+            let _ =
+                writeln!(told, "{tag}\t{}\t-\t-\t-\t-\t-\tstring present, no lea", all.join(","));
+        }
+    }
+    Ok(told)
+}
+
+fn start(text: &str, letters: usize) -> String {
+    text.chars().take(letters).collect()
+}
+
+fn refs(lines: &mut Lines, address: u64, name: &str) {
+    for hit in lines.exe.find(&address.to_le_bytes(), false) {
+        lines.add(hit, &format!("data -> {address:#x}"));
+    }
+    let scanned = code::code_refs(lines.exe, address);
+    for (hit, kind) in &scanned {
+        lines.add(*hit, format!("{kind} {address:#x} {}", start(name, 60)).trim_end());
+    }
+    // One line for an instruction, also where several functions own it, and none for one that
+    // the scan has found: an older list still names long conditional jumps.
+    let seen: BTreeSet<u64> = scanned.iter().map(|own| own.0).collect();
+    let hits = carried::of(address).into_iter().map(|own| own.0);
+    let hits: BTreeSet<u64> = hits.filter(|own| !seen.contains(own)).collect();
+    for hit in hits {
+        lines.add(hit, &format!("{CARRIED} {address:#x}"));
+    }
+}
+
+fn fields(lines: &mut Lines, options: &Options) -> Result<(), String> {
+    for value in &options.values {
+        let offset = whole(value)?;
+        let offset = i32::try_from(offset).map_err(|_| format!("{value}: too far"))?;
+        if (-0x80..0x80).contains(&offset) {
+            let span = options.span.ok_or(format!(
+                "{value}: an offset below 0x80 is everywhere; say where with --in <first> <last>"
+            ))?;
+            for one in fields::named(lines.exe, offset, span) {
+                lines.add(one.address, &format!("{} {}", one.what, field(offset)));
+            }
+            continue;
+        }
+        for (hit, kind) in code::field_uses(lines.exe, offset) {
+            lines.add(hit, &format!("{kind} {}", field(offset)));
+        }
+    }
+    Ok(())
+}
+
+fn floats(lines: &mut Lines, options: &Options) -> Result<(), String> {
+    for value in &options.values {
+        let parts = lines.exe.whole_function(address(value)?);
+        if parts.is_empty() {
+            return Err(format!("{value}: not in the code"));
+        }
+        for (low, high) in parts {
+            for (hit, name, target, found) in code::floats(lines.exe, low, high) {
+                lines.add(
+                    hit,
+                    &format!("{name} {target:#x} = {}", found.map(text::short).join(", ")),
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+fn count(options: &Options) -> Result<Option<usize>, String> {
+    options.values.get(1).map(|value| address(value).map(|count| count as usize)).transpose()
+}
+
+fn slots(exe: &Exe, options: &Options) -> Result<String, String> {
+    let found = code::slots(exe, address(&options.values[0])?, count(options)?);
+    let mut told = String::new();
+    for (index, (target, jump)) in found.iter().enumerate() {
+        let jump = jump.map_or(String::new(), |jump| format!(" -> {jump:#x}"));
+        let _ = writeln!(told, "{index:3}  +{:#x}  {target:#x}{jump}", index * 8);
+    }
+    let _ = writeln!(told, "{} slots", found.len());
+    Ok(told)
+}
+
+/// The first *most* of the functions, with where a bare jump goes on.
+fn listed(exe: &Exe, all: &[u64], most: usize) -> String {
+    let one = |own: &u64| match exe.jump(*own) {
+        Some(there) => format!("{own:#x} -> {there:#x}"),
+        None => format!("{own:#x}"),
+    };
+    let own: Vec<String> = all.iter().take(most).map(one).collect();
+    let more = all.len().saturating_sub(most);
+    own.join(", ") + &if more > 0 { format!(" and {more} more") } else { String::new() }
+}
+
+/// Tables of functions by their address, or those that a function names.
+fn class(exe: &Exe, options: &Options) -> Result<String, String> {
+    let all = classes::all(exe);
+    let mut told = String::new();
+    for value in &options.values {
+        let wanted = address(value)?;
+        if exe.in_code(wanted) {
+            let function = exe.owner(wanted);
+            let named: Vec<_> = all
+                .iter()
+                .filter(|own| own.named.iter().any(|at| exe.owner(*at) == function))
+                .collect();
+            let _ = writeln!(told, "{function:#x} names {} tables", named.len());
+            for table in named.iter().take(options.limit) {
+                let slots = listed(exe, &table.slots, 4);
+                let _ = writeln!(
+                    told,
+                    "  {:#x}  {} functions: {slots}",
+                    table.address,
+                    table.slots.len()
+                );
+            }
+            let is_it = |own: u64| own == function || exe.jump(own) == Some(function);
+            let places: Vec<(u64, usize)> = all
+                .iter()
+                .flat_map(|own| {
+                    own.slots.iter().enumerate().map(|(slot, at)| (own.address, slot, *at))
+                })
+                .filter(|own| is_it(own.2))
+                .map(|own| (own.0, own.1))
+                .collect();
+            let _ = writeln!(told, "  and stands in {} tables", places.len());
+            for (table, slot) in places.iter().take(options.limit) {
+                let _ = writeln!(told, "  {table:#x}  slot {slot} (+{:#x})", 8 * slot);
+            }
+            continue;
+        }
+        // One that lies in the middle of a table means that table.
+        let near = all.partition_point(|own| own.address <= wanted);
+        let table = near.checked_sub(1).map(|at| &all[at]);
+        let is_inside = |own: &&classes::Table| wanted < own.address + 8 * own.slots.len() as u64;
+        let table = table.filter(is_inside).ok_or(format!("{value}: no table that code names"))?;
+        let slot = (wanted - table.address) / 8;
+        let is_first = if slot > 0 { format!(" ({value} is slot {slot})") } else { String::new() };
+        let _ = writeln!(told, "{:#x}  {} functions{is_first}", table.address, table.slots.len());
+        let mut makers: Vec<u64> = table.named.iter().map(|own| exe.owner(*own)).collect();
+        makers.dedup();
+        let _ = writeln!(told, "  named by {}", listed(exe, &makers, 8));
+        for (slot, own) in table.slots.iter().enumerate().take(options.limit) {
+            let _ = writeln!(told, "  {slot:3}  +{:#x}  {}", 8 * slot, listed(exe, &[*own], 1));
+        }
+        let family = classes::family(&all, table);
+        let _ = writeln!(told, "  {} tables like it (same functions of all)", family.len());
+        for (other, same) in family.iter().take(options.limit / 3) {
+            let makers: Vec<u64> = other.named.iter().map(|own| exe.owner(*own)).collect();
+            let (count, makers) = (other.slots.len(), listed(exe, &makers, 2));
+            let _ =
+                writeln!(told, "    {:#x}  {same} of {count}, named by {makers}", other.address);
+        }
+    }
+    Ok(told)
+}
+
+fn differ(exe: &Exe, options: &Options) -> Result<String, String> {
+    let all = classes::all(exe);
+    let one = |value: &String| {
+        let wanted = address(value)?;
+        let found = all.iter().find(|own| own.address == wanted);
+        found.ok_or(format!("{value}: no table that code names"))
+    };
+    let tables = options.values.iter().map(one).collect::<Result<Vec<_>, String>>()?;
+    let rows = classes::differing(&tables);
+    let mut told = String::new();
+    for (slot, own) in &rows {
+        let own: Vec<String> = own.iter().map(|own| listed(exe, &[*own], 1)).collect();
+        let _ = writeln!(told, "{slot:3}  +{:#x}  {}", 8 * slot, own.join("  "));
+    }
+    let sizes: Vec<String> = tables.iter().map(|own| own.slots.len().to_string()).collect();
+    let _ = writeln!(told, "{} slots differ; the tables have {}", rows.len(), sizes.join(", "));
+    Ok(told)
+}
+
+/// Where numbers stand as constants, and the code that takes them.
+fn number(exe: &Exe, options: &Options) -> Result<String, String> {
+    let mut told = String::new();
+    let is_wanted = |at: u64| options.span.is_none_or(|(first, last)| (first..last).contains(&at));
+    for value in &options.values {
+        let wanted = numbers::Wanted::of(value)?;
+        let places = wanted.places(exe);
+        let uses = leads::uses(exe, &places.iter().map(|own| own.address).collect());
+        let uses: Vec<_> = uses.into_iter().filter(|own| is_wanted(own.0)).collect();
+        let _ = writeln!(told, "{value}: {} places in the data, {} uses", places.len(), uses.len());
+        let mut left = options.limit;
+        for own in &places {
+            let users: Vec<u64> =
+                uses.iter().filter(|one| one.1 == own.address).map(|one| one.0).collect();
+            if users.is_empty() {
+                continue; // four bytes of something else, mostly
+            }
+            let kind = if own.is_double { "double" } else { "float" };
+            let _ =
+                writeln!(told, "  {:#x} {kind} {}, {} uses", own.address, own.value, users.len());
+            for at in users.iter().take(left) {
+                let _ = writeln!(told, "    {at:#x} in {:#x}", exe.owner(*at));
+            }
+            left = left.saturating_sub(users.len());
+        }
+        let held = takers::of_number(exe, wanted.bits(), options.span);
+        for (at, function, done) in held.iter().take(left) {
+            let _ = writeln!(told, "  {done} by an instruction at {at:#x} in {function:#x}");
+        }
+        if uses.len() + held.len() > options.limit {
+            let _ = writeln!(told, "  not all are shown (--limit)");
+        }
+    }
+    Ok(told)
+}
+
+fn bytes(exe: &Exe, options: &Options) -> Result<String, String> {
+    let first = address(&options.values[0])?;
+    let at = exe.offset(first).ok_or(format!("{first:#x}: not in the file"))?;
+    let end = (at + count(options)?.unwrap_or(64)).min(exe.data.len());
+    let mut told = String::new();
+    for (row, line) in exe.data[at..end].chunks(16).enumerate() {
+        let hex: Vec<String> = line.iter().map(|byte| format!("{byte:02x}")).collect();
+        let plain: String = line
+            .iter()
+            .map(|&byte| if (0x20..0x7F).contains(&byte) { char::from(byte) } else { '.' })
+            .collect();
+        let _ = writeln!(told, "{:#x}  {:47}  {plain}", first + 16 * row as u64, hex.join(" "));
+    }
+    Ok(told)
+}
+
+fn sections(exe: &Exe) -> String {
+    let mut told = format!("base {:#x}\n", exe.base);
+    for one in &exe.sections {
+        let kind = match (one.is_code, one.is_writable) {
+            (true, _) => "code",
+            (false, true) => "data",
+            (false, false) => "read only",
+        };
+        let _ = writeln!(
+            told,
+            "{:8}  {:#x} to {:#x}  at {:#x} in the file  {kind}",
+            one.name,
+            one.start,
+            one.start + one.size as u64,
+            one.offset
+        );
+    }
+    told
+}
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(told) => {
+            print!("{told}");
+            ExitCode::SUCCESS
+        }
+        Err(problem) => {
+            eprintln!("{}", problem.trim_end());
+            ExitCode::from(2)
+        }
+    }
+}

@@ -1,0 +1,304 @@
+//! What an asset puts on its object from outside of the .cfg: the turrets of Anno 1800, and in Anno 117 the pieces of
+//! the modular ships and the crowds of the race track. All of them stand on dummies of the .ifo beside a .cfg.
+//!
+//! The twin of app/turret_mounts.py and of `full_house` in app/audience_117.py, which name the code of the games;
+//! ships.rs has the ships. `parts::with_mounts` places them.
+use std::collections::HashMap;
+
+use crate::assets::{self, Reading, Wanted};
+use crate::catalogue;
+use crate::cfg::{Node, Place, resolved, unit};
+use crate::game::{Game, Which};
+use crate::parts::gather;
+use crate::ships::Ships;
+
+/// The dummies of a ship that turrets stand on have this name and a number.
+const TURRET: &str = "turret";
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mount {
+    pub cfg: String,
+    /// Where it stands on its object.
+    pub place: Place,
+    /// The joint of the object that it follows.
+    pub joint: Option<String>,
+    /// What it is and where it hangs, for a report.
+    pub label: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Mounted {
+    pub all: Vec<Mount>,
+    /// What is left out, and why.
+    pub notes: Vec<String>,
+}
+
+struct Pool {
+    rank: i64,
+    crowds: Vec<String>,
+}
+
+struct Stand {
+    dummies: Vec<String>,
+    pools: Vec<Pool>,
+}
+
+/// What all assets of a game put on their objects.
+#[derive(Default)]
+pub struct Mounts {
+    /// For each .cfg the turrets of every asset that uses it.
+    turrets: HashMap<String, Vec<Vec<String>>>,
+    stands: HashMap<String, Vec<Stand>>,
+    pub ships: Ships,
+}
+
+/// The .ifo beside a .cfg.
+fn beside(cfg: &str, game: &Game) -> Option<Node> {
+    let ifo = |cfg: &str| game.bytes(&format!("{}.ifo", cfg.strip_suffix(".cfg")?)).ok();
+    let bytes = ifo(cfg).or_else(|| ifo(&source(cfg)?))?;
+    Some(Node::read(&tags_once(&String::from_utf8_lossy(&bytes))))
+}
+
+/// The *text* with every MetaTag of a dummy once: that of a volcano of Anno 117 has one of them over a million times.
+fn tags_once(text: &str) -> String {
+    let mut parts = text.split("<MetaTags>");
+    let mut own = parts.next().unwrap_or("").to_string();
+    for part in parts {
+        let Some((tags, rest)) = part.split_once("</MetaTags>") else {
+            own += part;
+            continue;
+        };
+        let mut seen: Vec<&str> = Vec::new();
+        for value in tags.split("<Value>").skip(1).filter_map(|own| own.split_once('<')) {
+            if !seen.contains(&value.0) {
+                seen.push(value.0);
+            }
+        }
+        own += "<MetaTags>";
+        seen.iter().for_each(|value| own += &format!("<Value>{value}</Value>"));
+        own += "</MetaTags>";
+        own += rest;
+    }
+    own
+}
+
+/// Anno 117: the numbers in the MetaTags of the dummies, each with the place of its dummy.
+pub(crate) fn tagged(cfg: &str, game: &Game) -> Vec<(i64, Place)> {
+    let Some(root) = beside(cfg, game) else { return Vec::new() };
+    let list =
+        root.children.iter().flat_map(|root| &root.children).filter(|one| one.name == "dummy");
+    let of = |one: &Node| {
+        let mut own = Vec::new();
+        one.child("metatags").into_iter().for_each(|tags| gather(tags, "value", &mut own));
+        own.iter()
+            .filter_map(|own| Some((own.text.parse().ok()?, standing(one))))
+            .collect::<Vec<_>>()
+    };
+    list.flat_map(of).collect()
+}
+
+/// The dummies of a .ifo in their order: name and place.
+pub fn dummies(cfg: &str, game: &Game) -> Vec<(String, Place)> {
+    let Some(root) = beside(cfg, game) else { return Vec::new() };
+    let list =
+        root.children.iter().flat_map(|root| &root.children).filter(|one| one.name == "dummy");
+    let named = |one: &Node| {
+        Some(one.value("name")).filter(|name| !name.is_empty()).unwrap_or("Dummy").to_string()
+    };
+    list.map(|one| (named(one), standing(one))).collect()
+}
+
+/// The marks on the sequences of a .cfg as its .ifo has them: the sequence, the number of the mark and the second.
+pub fn marks(cfg: &str, game: &Game) -> Vec<(i64, i64, f64)> {
+    let root = beside(cfg, game);
+    let all = root.iter().flat_map(|own| &own.children).flat_map(|own| &own.children);
+    let mut found = Vec::new();
+    for own in all.filter(|own| own.name == "sequence") {
+        for mark in own.children.iter().filter(|own| own.name == "sequencemarker") {
+            let numbers = (own.number("id"), mark.number("sequencemarkerid"));
+            if let ((Some(id), Some(number)), Some(at)) = (numbers, mark.number("markerposition")) {
+                found.push((id as i64, number as i64, at / 1000.0));
+            }
+        }
+    }
+    found
+}
+
+/// The games leave out what is 0.
+fn standing(dummy: &Node) -> Place {
+    let numbers = |name: &str, axis: &str, without| {
+        dummy.child(name).and_then(|own| own.number(axis)).unwrap_or(without)
+    };
+    let position = ["xf", "yf", "zf"].map(|axis| numbers("position", axis, 0.0));
+    let [x, y, z] = ["xf", "yf", "zf"].map(|axis| numbers("rotation", axis, 0.0));
+    let rotation = [x, y, z, numbers("rotation", "wf", 1.0)];
+    Place { position, rotation: unit(rotation), ..Place::default() }
+}
+
+/// The file under data/ of which one under shared/ is the copy.
+fn source(cfg: &str) -> Option<String> {
+    cfg.strip_prefix("shared/").map(|rest| format!("data/{rest}"))
+}
+
+impl Stand {
+    fn all(node: &Node, found: &mut Vec<Self>) {
+        for item in &node.children {
+            if let (Some(pools), Some(places)) =
+                (item.child("cfgpools"), item.child("dummyplacements"))
+            {
+                let texts = |node: &Node, name: &str| {
+                    let mut own = Vec::new();
+                    gather(node, name, &mut own);
+                    own.into_iter()
+                        .map(|one| one.text.clone())
+                        .filter(|text| !text.is_empty())
+                        .collect::<Vec<_>>()
+                };
+                let pool = |pool: &Node| Pool {
+                    rank: texts(pool, "minbuildingrank")
+                        .first()
+                        .and_then(|rank| rank.parse().ok())
+                        .unwrap_or(0),
+                    crowds: texts(pool, "filepath").iter().map(|path| resolved("", path)).collect(),
+                };
+                let pools = pools.children.iter().map(pool).collect();
+                found.push(Self { dummies: texts(places, "dummyname"), pools });
+            }
+            Self::all(item, found);
+        }
+    }
+}
+
+impl Mounts {
+    pub fn read(game: &Game) -> Result<Self, String> {
+        let from = catalogue::sources(game.which).assets;
+        let text = game.bytes(from)?;
+        let tags: &[u8] = match game.which {
+            Which::Anno1800 => b"<TurretCfg",
+            Which::Anno117 => {
+                b"<CfgPools\n<ShipRenderConfiguration\n<ShipModuleOwner\n<LinkedElement\n<ShipModuleConfig"
+            }
+        };
+        let entries = Wanted::new(b"", tags)
+            .and_then(|wanted| assets::entries(&text, &wanted, Reading::Bytes));
+        let entries = entries.ok_or_else(|| format!("{from}: not readable"))?;
+        let mut own = Self::default();
+        for entry in entries.iter().filter(|entry| entry.tags != 0) {
+            let node = Node::read(&String::from_utf8_lossy(
+                &text[entry.start as usize..entry.end as usize],
+            ));
+            let mut files = Vec::new();
+            catalogue::files(&node, game, &mut files);
+            match game.which {
+                Which::Anno1800 => own.add_turrets(&node, &files),
+                Which::Anno117 => {
+                    own.add_stands(&node, &files);
+                    own.ships.add(entry.guid, entry.base, &node, files);
+                }
+            }
+        }
+        if game.which == Which::Anno117 {
+            own.ships.finish(game);
+        }
+        Ok(own)
+    }
+
+    fn add_turrets(&mut self, asset: &Node, files: &[String]) {
+        let mut named = Vec::new();
+        gather(asset, "turretcfg", &mut named);
+        let turrets: Vec<String> = named
+            .iter()
+            .map(|one| if one.text.is_empty() { String::new() } else { resolved("", &one.text) })
+            .collect();
+        if turrets.iter().any(|own| !own.is_empty()) {
+            for file in files {
+                self.turrets.entry(file.clone()).or_default().push(turrets.clone());
+            }
+        }
+    }
+
+    fn add_stands(&mut self, asset: &Node, files: &[String]) {
+        for file in files {
+            let mut found = Vec::new();
+            Stand::all(asset, &mut found);
+            if !found.is_empty() {
+                self.stands.entry(file.clone()).or_insert(found);
+            }
+        }
+    }
+
+    /// What the object *cfg* has on it. *ship*: which asset it is where several ships share a hull (`Ships::of`);
+    /// None: the first.
+    pub fn on(&self, cfg: &str, ship: Option<i64>, game: &Game) -> Mounted {
+        let cfg = cfg.to_lowercase();
+        let source = source(&cfg).unwrap_or_default();
+        let mut found = self.ships.assembled(&cfg, ship, game);
+        if let Some(lists) = self.turrets.get(&cfg) {
+            turrets(&cfg, lists, game, &mut found);
+        }
+        if let Some(stands) = self.stands.get(&cfg).or_else(|| self.stands.get(&source)) {
+            full_house(&cfg, stands, game, &mut found);
+        }
+        found
+    }
+}
+
+/// Of the assets that share a .cfg that counts which has most turrets in the folder of the .cfg. The first turret stands
+/// on the first dummy, and so on, as many as there are of both (0x1418e6ab7, 0x1418e6e14, 0x1418e6e1f); one without a
+/// file keeps its place (0x1418e6c09).
+fn turrets(cfg: &str, lists: &[Vec<String>], game: &Game, found: &mut Mounted) {
+    let folder = cfg.rsplit_once('/').map_or(String::new(), |(folder, _)| format!("{folder}/"));
+    let own = |list: &Vec<String>| list.iter().filter(|turret| turret.starts_with(&folder)).count();
+    let most = lists.iter().map(own).max();
+    let Some(turrets) = lists.iter().find(|list| Some(own(list)) == most) else { return };
+    let is_wanted = |name: &str| {
+        name.trim_end_matches(|letter: char| letter.is_ascii_digit() || letter == '_')
+            .eq_ignore_ascii_case(TURRET)
+    };
+    let places: Vec<(String, Place)> =
+        dummies(cfg, game).into_iter().filter(|(name, _)| is_wanted(name)).collect();
+    if turrets.len() > places.len() {
+        found.notes.push(format!("{} turrets, places for {}", turrets.len(), places.len()));
+    }
+    let pairs = turrets.iter().zip(places).filter(|(turret, _)| !turret.is_empty());
+    for (turret, (name, place)) in pairs {
+        found.all.push(Mount {
+            cfg: turret.clone(),
+            place,
+            joint: None,
+            label: format!("turret on {name}"),
+        });
+    }
+}
+
+/// The crowds of a building of the highest rank: a viewer has no rank.
+fn full_house(cfg: &str, stands: &[Stand], game: &Game, found: &mut Mounted) {
+    let places: HashMap<String, Place> =
+        dummies(cfg, game).into_iter().map(|(name, place)| (name.to_lowercase(), place)).collect();
+    for stand in stands {
+        let highest = stand.pools.iter().map(|pool| pool.rank).max();
+        let pool = stand.pools.iter().find(|pool| Some(pool.rank) == highest);
+        let crowd = pool.and_then(|pool| pool.crowds.first());
+        for name in &stand.dummies {
+            match (crowd, places.get(&name.to_lowercase())) {
+                (Some(crowd), Some(&place)) => {
+                    let label = format!("crowd on {name}");
+                    found.all.push(Mount { cfg: crowd.clone(), place, joint: None, label });
+                }
+                _ => found.notes.push(format!("no place or crowd for {name}")),
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tag_counts_once() {
+        let tag = |value| format!("<Tag><Type>1</Type><Value>{value}</Value></Tag>");
+        let text = format!("a<MetaTags>{}{}{}</MetaTags>b", tag(4), tag(4), tag(5));
+        assert_eq!(tags_once(&text), "a<MetaTags><Value>4</Value><Value>5</Value></MetaTags>b");
+    }
+}

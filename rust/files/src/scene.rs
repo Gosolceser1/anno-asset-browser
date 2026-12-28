@@ -1,0 +1,214 @@
+//! Several objects of one game side by side: the twin of app/scene_layout.py. It is the viewer's
+//! own, no game has it. Places are those of the picture, where x is mirrored in both games.
+use crate::cfg::Place;
+use crate::json::Json;
+use crate::markers::Markers;
+
+/// What a scene is called where an object has its file. No archive has it.
+pub const SCENE: &str = "scene/__scene__.cfg";
+const GAP: f64 = 2.0; // metres between two footprints
+const WIDTH: f64 = 8.0; // of what has none
+pub const SNAP: f64 = 1.0; // a tile
+pub const TURNS: [f64; 4] = [0.0, 90.0, 180.0, 270.0]; // as buildings turn in the games
+const FORMAT: &str = "anno-asset-browser-scene";
+const VERSION: f64 = 1.0;
+pub const SUFFIX: &str = ".annoscene.json";
+
+/// One object, and where it stands.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Stand {
+    pub cfg: String,
+    pub x: f64,
+    pub z: f64,
+    /// In degrees.
+    pub turn: f64,
+}
+
+/// The lowest and highest x of what an object stands on.
+pub type Extent = [f64; 2];
+
+fn turned([x, z]: [f64; 2], turn: f64) -> [f64; 2] {
+    let (sin, cos) = turn.to_radians().sin_cos();
+    [x * cos + z * sin, -x * sin + z * cos]
+}
+
+/// That of all outlines of its .ifo, quay and water too: the pier of a fishery is only in those.
+pub fn extent(markers: &Markers, turn: f64) -> Extent {
+    let points = markers.outlines.iter().flat_map(|own| &own.1);
+    let all = points.map(|&[x, z]| turned([-x, z], turn)[0]);
+    let [low, high] =
+        all.fold([f64::INFINITY, f64::NEG_INFINITY], |own, x| [own[0].min(x), own[1].max(x)]);
+    if high - low < 1.0 || !low.is_finite() { [-WIDTH / 2.0, WIDTH / 2.0] } else { [low, high] }
+}
+
+/// All in one row, in this order, each as it is turned, and the middle of the row in the middle.
+pub fn lined_up(all: &[Stand], extents: &[Extent]) -> Vec<Stand> {
+    let wide: f64 = extents.iter().map(|own| own[1] - own[0]).sum();
+    let mut at = -(wide + GAP * all.len().saturating_sub(1) as f64) / 2.0;
+    let put = |(own, [low, high]): (&Stand, &Extent)| {
+        let found = Stand { x: at - low, z: 0.0, ..own.clone() };
+        at += high - low + GAP;
+        found
+    };
+    all.iter().zip(extents).map(put).collect()
+}
+
+/// *all* and that object at the right of them; the first one stands in the middle.
+pub fn joined(all: &[Stand], extents: &[Extent], cfg: &str, own: Extent) -> Vec<Stand> {
+    let right = all.iter().zip(extents).map(|(own, extent)| own.x + extent[1]).reduce(f64::max);
+    let x = right.map_or(-(own[0] + own[1]) / 2.0, |right| right + GAP - own[0]);
+    let own = Stand { cfg: cfg.into(), x, ..Stand::default() };
+    all.iter().cloned().chain([own]).collect()
+}
+
+/// A half goes to the even number, as in Python.
+fn stepped(own: f64) -> f64 {
+    (own / SNAP).round_ties_even() * SNAP + 0.0
+}
+
+impl Stand {
+    /// On the next tile, turned to the next quarter.
+    pub fn snapped(&self) -> Self {
+        let far = |turn: f64| ((self.turn - turn + 180.0).rem_euclid(360.0) - 180.0).abs();
+        let near = TURNS.into_iter().min_by(|one, other| far(*one).total_cmp(&far(*other)));
+        let turn = near.unwrap_or_default();
+        Self { cfg: self.cfg.clone(), x: stepped(self.x), z: stepped(self.z), turn }
+    }
+
+    /// Pulled so far in the picture.
+    pub fn moved(&self, [x, z]: [f64; 2]) -> Self {
+        Self { x: self.x + x, z: self.z + z, ..self.clone() }.snapped()
+    }
+
+    /// Where that is in the game, which is mirrored in the picture.
+    pub fn place(&self) -> Place {
+        let (sin, cos) = (-self.turn.to_radians() / 2.0).sin_cos();
+        let rotation = [0.0, sin, 0.0, cos];
+        Place { position: [-self.x, 0.0, self.z], rotation, ..Place::default() }
+    }
+}
+
+/// The markers of all objects where these stand.
+pub fn markers(all: &[(Stand, Markers)]) -> Markers {
+    let mut found = Markers::default();
+    for (stand, own) in all {
+        let place = stand.place();
+        let put = |position: [f64; 3], rotation: [f64; 4]| {
+            let mut at = place;
+            at.then(Place { position, rotation, ..Place::default() });
+            at
+        };
+        found.boxes.extend(own.boxes.iter().cloned().map(|mut own| {
+            let at = put(own.place, own.turn);
+            (own.place, own.turn) = (at.position, at.rotation);
+            own
+        }));
+        found.outlines.extend(own.outlines.iter().map(|(kind, points)| {
+            let put = |&[x, z]: &[f64; 2]| {
+                let [x, _, z] = put([x, 0.0, z], Place::default().rotation).position;
+                [x, z]
+            };
+            (*kind, points.iter().map(put).collect())
+        }));
+        if found.path.is_empty() && !own.path.is_empty() {
+            found.path = SCENE.into();
+        }
+    }
+    found
+}
+
+/// The text of a file that keeps them, as the Python program writes it. *game*: "1800" or "117".
+pub fn kept(game: &str, all: &[Stand]) -> String {
+    let one = |own: &Stand| {
+        let cfg = Json::from(own.cfg.as_str());
+        let [x, z, turn] = [own.x, own.z, own.turn].map(|own| format!("{own:?}"));
+        format!(
+            "    {{\n      \"cfg\": {cfg},\n      \"x\": {x},\n      \"z\": {z},\n      \"turn\": {turn}\n    }}"
+        )
+    };
+    let all: Vec<String> = all.iter().map(one).collect();
+    let all = if all.is_empty() { "[]".into() } else { format!("[\n{}\n  ]", all.join(",\n")) };
+    format!(
+        "{{\n  \"format\": \"{FORMAT}\",\n  \"version\": {VERSION},\n  \"game\": {},\n  \"assets\": {all}\n}}",
+        Json::from(game)
+    )
+}
+
+/// The game and the objects of such a file.
+pub fn read(text: &str) -> Result<(String, Vec<Stand>), String> {
+    let root = Json::read(text).ok_or("not a scene file")?;
+    let of = |name: &str| root.get(name).and_then(Json::text).unwrap_or_default();
+    if of("format") != FORMAT {
+        return Err("not an Anno Asset Browser scene file".into());
+    }
+    let version = root.get("version").and_then(Json::number).unwrap_or_default();
+    if version > VERSION {
+        return Err(format!("scene file version {version} is newer than this app"));
+    }
+    let all = match root.get("assets") {
+        Some(Json::List(all)) => all.as_slice(),
+        _ => &[],
+    };
+    let one = |own: &Json| {
+        let cfg = own.get("cfg")?.text()?.trim().to_lowercase();
+        let number = |name: &str| own.get(name).and_then(Json::number).unwrap_or_default();
+        let (x, z, turn) = (number("x"), number("z"), number("turn").rem_euclid(360.0));
+        (!cfg.is_empty()).then_some(Stand { cfg, x, z, turn })
+    };
+    Ok((of("game").into(), all.iter().filter_map(one).collect()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::markers::BUILDS;
+
+    fn stand(x: f64, z: f64, turn: f64) -> Stand {
+        Stand { cfg: "a.cfg".into(), x, z, turn }
+    }
+
+    #[test]
+    fn they_stand_beside_each_other() {
+        let one = joined(&[], &[], "a.cfg", [-2.0, 4.0]);
+        assert_eq!(one, [stand(-1.0, 0.0, 0.0)]);
+        let two = joined(&one, &[[-2.0, 4.0]], "a.cfg", [-3.0, 3.0]);
+        assert_eq!(two[1].x, 8.0);
+        let row = lined_up(&two, &[[-2.0, 4.0], [-3.0, 3.0]]);
+        assert_eq!([row[0].x, row[1].x], [-5.0, 4.0]);
+    }
+
+    #[test]
+    fn a_pulled_one_goes_to_the_next_tile() {
+        assert_eq!(stand(0.0, 1.0, 300.0).moved([1.4, 1.5]), stand(1.0, 2.0, 270.0));
+        assert_eq!(stand(0.0, 0.0, 350.0).snapped().turn, 0.0);
+    }
+
+    #[test]
+    fn a_turned_place_is_the_same_in_the_game_and_in_the_picture() {
+        let own = Markers {
+            outlines: vec![(BUILDS, vec![[-1.0, 0.0], [3.0, 5.0]])],
+            ..Markers::default()
+        };
+        let stand = stand(10.0, 20.0, 90.0);
+        let found = markers(&[(stand.clone(), own.clone())]);
+        for (before, after) in own.outlines[0].1.iter().zip(&found.outlines[0].1) {
+            let [x, z] = turned([-before[0], before[1]], stand.turn);
+            assert!(
+                (-after[0] - x - stand.x).abs() < 1e-9 && (after[1] - z - stand.z).abs() < 1e-9
+            );
+        }
+        let [low, high] = extent(&own, 90.0);
+        assert!(low.abs() < 1e-9 && (high - 5.0).abs() < 1e-9);
+        assert_eq!(extent(&Markers::default(), 0.0), [-4.0, 4.0]);
+    }
+
+    #[test]
+    fn a_kept_scene_comes_back() {
+        let all = vec![
+            stand(1.0, -2.5, 90.0),
+            Stand { cfg: "b \"ü\".cfg".into(), ..stand(0.0, 0.0, 0.0) },
+        ];
+        assert_eq!(read(&kept("117", &all)), Ok(("117".into(), all)));
+        assert!(read("{}").is_err() && read("x").is_err());
+    }
+}

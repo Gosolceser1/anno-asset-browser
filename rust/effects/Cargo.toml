@@ -1,0 +1,12 @@
+[package]
+name = "anno_effects"
+version = "0.1.0"
+edition = "2024"
+description = "Camera, breaking, falling and physics of the Show effects, called from Python"
+
+[lib]
+# cdylib for Python, as long as there is any; rlib for the program in ../app
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+anno_bridge = { path = "../bridge" }

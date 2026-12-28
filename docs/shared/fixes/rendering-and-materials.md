@@ -1,0 +1,1091 @@
+# Rendering and materials (Anno 1800 + Anno 117)
+
+Shaders, materials, textures, decal blending, lighting, shadows and post effects.
+
+Inside a section, entries are in the order they were written; a later one can correct an earlier one.
+
+## Contents
+
+- [Open issues](#open-issues)
+- [Materials and textures](#materials-and-textures)
+- [Decals and ground materials](#decals-and-ground-materials)
+- [Alpha tests](#alpha-tests)
+- [Glow](#glow)
+- [Lighting](#lighting)
+- [Engine-proven texture sampling, LOD and camera rules (supersedes the earlier bicubic attempt) (2026-12-19)](#engine-proven-texture-sampling-lod-and-camera-rules-supersedes-the-earlier-bicubic-attempt-2026-12-19)
+- [engine.ini + shader sharpness fixes (real viewer mismatches) (2026-12-19)](#engineini--shader-sharpness-fixes-real-viewer-mismatches-2026-12-19)
+- [Second fidelity pass: culling, glow, parallax, PRP alpha, shadow filter, glTF handoff (2026-12-20)](#second-fidelity-pass-culling-glow-parallax-prp-alpha-shadow-filter-gltf-handoff-2026-12-20)
+- [Third fidelity pass: engine lights, IBL, sun paths, glass, night glow, splat normals, PRP trace (2026-12-20)](#third-fidelity-pass-engine-lights-ibl-sun-paths-glass-night-glow-splat-normals-prp-trace-2026-12-20)
+- [Texture-quality research + shipped DDS blocks/mip chains in the GL viewer (2026-12-20)](#texture-quality-research--shipped-dds-blocksmip-chains-in-the-gl-viewer-2026-12-20)
+- [C4b vertex data (117 GUID 2878 Production Forest Roman Wood) and cam-dependent foliage alpha (2026-12-20)](#c4b-vertex-data-117-guid-2878-production-forest-roman-wood-and-cam-dependent-foliage-alpha-2026-12-20)
+- [Material blending and wind ripples (117 / 1800 ShaderID 8) (2026-12-20)](#material-blending-and-wind-ripples-117--1800-shaderid-8-2026-12-20)
+- [Sampler anisotropy read from game defines / installed 117 exe (2026-12-19, third pass)](#sampler-anisotropy-read-from-game-defines--installed-117-exe-2026-12-19-third-pass)
+- [1800 PRP material template merge (engine behaviour) (2026-12-19, fourth pass)](#1800-prp-material-template-merge-engine-behaviour-2026-12-19-fourth-pass)
+- [Engine material template defaults in the real CFG path (2026-12-19, fifth pass)](#engine-material-template-defaults-in-the-real-cfg-path-2026-12-19-fifth-pass)
+- [decal_pbr ground materials lost normal / metal / height / parallax maps (2026-12-20, thirteenth pass)](#decal_pbr-ground-materials-lost-normal--metal--height--parallax-maps-2026-12-20-thirteenth-pass)
+- [117 texture tiling, offset, rotation and flip (ENABLE_UV_TRANSFORM) (2026-12-20, seventeenth pass)](#117-texture-tiling-offset-rotation-and-flip-enable_uv_transform-2026-12-20-seventeenth-pass)
+- [View and light directions of decal parallax (decal_pbr.fx, both games) (2026-12-20, eighteenth pass)](#view-and-light-directions-of-decal-parallax-decal_pbrfx-both-games-2026-12-20-eighteenth-pass)
+- [Edge smoothing (both games) and Anno 117 sharpening (2026-12-20, nineteenth pass)](#edge-smoothing-both-games-and-anno-117-sharpening-2026-12-20-nineteenth-pass)
+- [User settings against the shaders (investigation, no code changed) (2026-12-20, twentieth pass)](#user-settings-against-the-shaders-investigation-no-code-changed-2026-12-20-twentieth-pass)
+- [Anno 117 texture level and colour tables (added) (2026-12-20, twenty-first pass)](#anno-117-texture-level-and-colour-tables-added-2026-12-20-twenty-first-pass)
+- [Ambient occlusion of Anno 1800 (2026-12-21)](#ambient-occlusion-of-anno-1800-2026-12-21)
+- [Material and Rendered as in Blender (2026-12-21)](#material-and-rendered-as-in-blender-2026-12-21)
+- [117 lamps shone too far and too bright (2026-12-22)](#117-lamps-shone-too-far-and-too-bright-2026-12-22)
+- [Random choices are the games' own (2026-12-22)](#random-choices-are-the-games-own-2026-12-22)
+- [Every asset in the light of its own region (2026-12-22)](#every-asset-in-the-light-of-its-own-region-2026-12-22)
+- [Colour table of Anno 1800 (2026-12-23)](#colour-table-of-anno-1800-2026-12-23)
+- [Material colours in the viewer (2026-12-23)](#material-colours-in-the-viewer-2026-12-23)
+- [Shine colour removed (2026-12-23)](#shine-colour-removed-2026-12-23)
+- [Glow strength of both games (2026-12-23)](#glow-strength-of-both-games-2026-12-23)
+- [Bloom of both games (2026-12-23)](#bloom-of-both-games-2026-12-23)
+- [Rooms behind windows, Anno 117 (2026-12-24)](#rooms-behind-windows-anno-117-2026-12-24)
+- [Stone, ice and snow on rocks, Anno 1800 (2026-12-24)](#stone-ice-and-snow-on-rocks-anno-1800-2026-12-24)
+- [Light beams, lamp glow and lens flares of both games (2026-12-23)](#light-beams-lamp-glow-and-lens-flares-of-both-games-2026-12-23)
+- [Soft darkening around buildings (2026-12-23)](#soft-darkening-around-buildings-2026-12-23)
+- [Fine darkening in corners of Anno 117 (2026-12-23)](#fine-darkening-in-corners-of-anno-117-2026-12-23)
+- [Sun shadow map of Anno 1800 in parts (2026-12-23)](#sun-shadow-map-of-anno-1800-in-parts-2026-12-23)
+- [Sun shadow map of Anno 117 in parts (2026-12-23)](#sun-shadow-map-of-anno-117-in-parts-2026-12-23)
+- [Contact shadows of Anno 117 (2026-12-23)](#contact-shadows-of-anno-117-2026-12-23)
+- [Alpha limits of props, and darkening in the parallel view, Anno 1800 (2026-12-23)](#alpha-limits-of-props-and-darkening-in-the-parallel-view-anno-1800-2026-12-23)
+- [Cloud shadows, Anno 1800 (2026-12-23)](#cloud-shadows-anno-1800-2026-12-23)
+- [Texture slots and the graphics card's limits (2026-12-23)](#texture-slots-and-the-graphics-cards-limits-2026-12-23)
+- [Smoke in front of glows, lamps of people and vehicles (2026-12-23)](#smoke-in-front-of-glows-lamps-of-people-and-vehicles-2026-12-23)
+- [Lamp shadows of Anno 117 (2026-12-23)](#lamp-shadows-of-anno-117-2026-12-23)
+- [Lamps and fires fade in at night (2026-12-23)](#lamps-and-fires-fade-in-at-night-2026-12-23)
+
+## Open issues
+
+- OPEN, from "Texture slots and the graphics card's limits (2026-12-23)": not run on an AMD or Intel card.
+- OPEN, seen 2026-12-23, cause UNKNOWN: Anno 1800 `heavy_04` at night was orange on roof, walls and chimney in 3 of about 12 test runs between 18:10 and 18:13, in one of them from one frame to the next; it then stayed. Every surface map but the colour read a faint even value (no bumps, no furnace glow, pure orange night glow about 7 times weaker than a white mask). It did not come back in 345 openings afterwards (51 with shaders the driver could not have cached, 184 with six viewers at once, 92 of these with the older code). RULED OUT: lamps, time of day, the mask's channel, one map swapped for another or for white, low mip levels, fresh shader compiling, graphics errors in the log. SEEN AGAIN the same evening, twice in 15 single openings of the version with 117's fine darkening (0 in 11 of the version before; too few to tell them apart, and the first sightings are older than that change): `production_colony03_08` at night (walls, roof and chimney orange) and `scooter_factory` by day (walls too bright, the sun's shadows on the roofs weak). NEW CLUE: each time the first picture was right, and it changed within the next 25 frames of a scene that stood still, then stayed; the shadow map was hit too, not only the surface maps. INFERRED: the graphics driver exchanges the shader for a faster one in the background and that one is faulty; not proven. 63 fresh viewers of 80 frames each (42 with the new code) did not show it. A second, faint random difference (mean 0.01 to 0.05 of 255) shows in both versions. PERHAPS THE SAME, seen once in Anno 117 `lighthouse_egypt_01` by day, right after a new build of the sun shadow: shadowed places too dark in blocks of 8 by 8 pixels, from the first picture kept on, only where the corner darkening acts. It did not come back in 49 fresh viewers and 4 further runs of the same version, nor in 25 and 4 of the one before. NEXT if it is seen again: read the map textures and the corner darkening back in that same viewer.
+- DONE (2026-12-23), was OPEN (lighting): Anno 1800's cloud shadows, see "Cloud shadows, Anno 1800". Solved before: bloom of both games, 1800's colour table, 1800 ambient occlusion, 117 eye adaptation, GetMaxGeometryGloss, the game's sun direction.
+- OPEN, from "117 texture tiling, offset, rotation and flip (ENABLE_UV_TRANSFORM) (2026-12-20, seventeenth pass)": the rotated normal step has no Blender counterpart, so the about 30 rotated materials are lit from a different normal direction there. The Mapping node is set at import and does not follow later edits of the tiling fields in the Anno shader group. Not compared with a game screenshot.
+- OPEN, from "View and light directions of decal parallax (decal_pbr.fx, both games) (2026-12-20, eighteenth pass)": both exes share one decal mesh per grid size, so a decal can inherit the Aspect of the first decal with the same cell counts; the viewer uses each decal's own. Blender shows no parallax. Not compared with a game screenshot.
+- OPEN, from "View and light directions of decal parallax (decal_pbr.fx, both games) (2026-12-20, eighteenth pass)": the viewer fades decal parallax by camera distance like a 1800 model; `decal_pbr.fx` scales it by HeightMapFade, a value of the decal's instance data whose writer is UNKNOWN. Solved since: 117 models use their own fade (`parallax_rules.py`).
+  SETTLED 2026-12-26 (PROVEN, both installed exes): the instance value is clamp((60 - distance) x 0.0625, 0, 1): 1800 0x141cd0b66 to 0x141cd0bab ([0x14550dda4] 60, [0x14550d54c] 0.0625), written as row0.a; 117 0x1424debb5 to 0x1424dec21 ([0x146324468], [0x1463238b0]), packed into the low byte (0x1424decb9), and always 1 when byte +8 of the decal is 1 (0x1424dec4b). That is the rule we draw. CLOSE: the game takes one distance for the whole decal (+0x70; 117 +0x68; who fills it was not followed), we take each dot's.
+- OPEN, from "Edge smoothing (both games) and Anno 117 sharpening (2026-12-20, nineteenth pass)": 117's SMAA is not ported. Not compared with a game screenshot. `GLMeshRenderer.capture` reads the front buffer, which can hold an older frame under the Windows compositor.
+- OPEN, from "User settings against the shaders (investigation, no code changed) (2026-12-20, twentieth pass)": DLSS also sets `cUpscaleMipBias`; its value is not traced. Nothing here was compared with a game screenshot.
+- OPEN, from "Anno 117 texture level and colour tables (added) (2026-12-20, twenty-first pass)": the second colour table (LUTTextureTwoPath), which the game mixes in by time of day behind an engine switch, is not used. Not compared with a game screenshot. Solved since: the light itself follows the time of day. Rule decoded 2026-12-26 (installed exe): the switch renderer+0xF84 is 1 from the constructor, limits 0.18/0.22/0.79/0.81, `<LUTTexturePath>` weight = day trapezoid × preset weight and `<LUTTextureTwoPath>` = complement × preset weight (`0x142519a50`); see `shaders-117-1800.md`, "Colour grading tables". The Rust program mixes both tables by that rule since 2026-12-26 (`rust/files/src/daylight_117.rs`); the Python window still uses the first one only.
+- OPEN, from "Ambient occlusion of Anno 1800 (2026-12-21)": per-sample inputs with MSAA; LOD dither; an AO map on the second UV set (5 materials). Solved since: the parallel view and the alpha limits, see "Alpha limits of props"; the large-scale occlusion, see "Soft darkening around buildings"; 117's own ambient_ssao.fx, see "Fine darkening in corners of Anno 117".
+- OPEN, from "117 lamps shone too far and too bright (2026-12-22)": whether lamps still look faint at night was not checked again. The two causes named then are gone: the game's eye adaptation (`eye_adaptation_117.py`) and its night (world "Game Night") are in, see "No fire on torches: time of day" in `particles-and-effects.md`.
+- DONE (2026-12-23), was OPEN, from "Random choices are the games' own (2026-12-22)": sound variations now follow each game's own Wwise rules; see [sound.md](sound.md), "Random picks of the sound engines".
+
+Also open, inside an entry:
+
+- "Materials and textures": search for "OPEN only if"
+- "Second fidelity pass: culling, glow, parallax, PRP alpha, shadow filter, glTF handoff (2026-12-20)": search for "Still open after this pass" (an old list, parts are done since)
+- "Third fidelity pass: engine lights, IBL, sun paths, glass, night glow, splat normals, PRP trace (2026-12-20)": search for "Still open after this pass" (an old list, parts are done since)
+- "Texture-quality research + shipped DDS blocks/mip chains in the GL viewer (2026-12-20)": search for "Still open after this pass" (an old list, parts are done since)
+- "C4b vertex data (117 GUID 2878 Production Forest Roman Wood) and cam-dependent foliage alpha (2026-12-20)": search for "Still open after this pass" (an old list, parts are done since)
+- "Material blending and wind ripples (117 / 1800 ShaderID 8) (2026-12-20)": search for "Still open after this pass" (an old list, parts are done since)
+
+## Materials and textures
+
+- FOUND 2026-12-26, Anno 117, sheen of ordinary models (`SHEEN_ENABLED`): 1,651 materials in 938 shipped objects have it on (trees, plants, horses,
+  banners, the Hippodrome) and `rust/` drew none of it. Rule: `model_common.fxh` AddSheenToAlbedo (line 1203, called at 918 to 928): the colour fades into
+  the linear `cSheenColor` by (1 - normal * view)^`cSheenFalloff` * `cSheenIntensity`, and only then the colour of the object, the dye and the wind's
+  brightness are multiplied in (993 to 1038). `model_skin.fx` 161 to 166 does it for every skin, without the switch and after the colour of the object.
+  `model_glass.fx` declares the numbers and does not use them. Anno 1800 has no such switch. In rust/ when the pictures are compared.
+- FOUND 2026-12-26, Anno 117, by comparing the tags of all shipped .cfg with the names in `rust/`: switches that nobody read. Numbers: materials that have it on.
+  - Soft edge of pictures on the ground, `decal_pbr.fx` 533 to 590: `cExperimentalEnableAlphaBasedFade` (939) comes before `cEnableBorderFadeout` (665). A
+    decal ends where its last whole field does (floor of twice the extent); one that lies across the grid is measured in diagonals.
+  - `cSunLitSpot` (1,036; plants and trees only), `functions_vegetation.fxh` ComputeSunLitSpot: brighter where the leaf faces the sun.
+  - `cEnableWorldSpaceTiling` (791), `cEnableAQTiling` (14), `functions_pbr.fxh` 619: the textures run on over the ground. The fade map and the shade map stay
+    where the corners say. A decal takes the steps of its pixels from its own places (468 to 485), all others from the tiled ones.
+  - Ground layers with `cSplatWorldTiling` lay mirrored here: the game's x runs the other way. Their bumps too.
+  - `cDontRenderNormal` (281 materials in 204 files): the decal is lit with the plain normal of its surface instead of its own (`u_leaves_below`). CLOSE: in the game
+    the normal of what lies below stays. `cDontRenderDiffuse` (12): what lies below is
+    multiplied by its light with the decal's normal / without it (`Material::bends_light`). CLOSE: sky and sun only, not the lamps and not what it mirrors.
+    Seen 2026-12-26 at `valeria_kontor_building_tier2_01`: the carved ring on the gable is there, it was flat before.
+  - MISSING: `cDontRenderMisc` (209 materials in 141 files): the game sets Dst2.a to 0 and so keeps gloss, metal and self-shadow of what lies below. That needs surfaces
+    kept apart until all decals are drawn (the game's G-buffer); we light each decal at once.
+  - Tests for the shaders themselves: `render/src/names_test.rs` (no name twice, none only for water used by all) and `app/src/shaders_test.rs` (the card builds
+    every file and every version of the scene shader).
+  - Nothing to build: `cWindRipplesMode` (only ComputeTreeWind reads it, and no shipped shader calls that), rain and wetness, `cApplyDamageDirt` (damage).
+  - OPEN: hair (`model_hair.fx`, 36 files) and skin (`cTranslucency`, `cSkinBlur*`, 50 files) of portraits.
+  - Anno 1800, looked at in the same way: `SPEC_OCCLUSION_TEX_ENABLED` is 0 everywhere, no shader reads `SCAO_ENABLED` or `cMetallic`; `ICE_SNOW_ENABLED` (18)
+    only paints ice and snow into the game's terrain (`terrain_baking.fx` 620), which is not here.
+- The sheen of cloth is another one (`cRimColor`, `cRimIntensity`): Anno 1800 `cloth.fx` 618 to 628, Anno 117 543 to 556, which leaves metal out.
+- Face Orientation view added. It exposed a real bug: parts placed by a package rig (skinned) never got winding reversal for mirrored joints, so mirrored oars/hull modules rendered inside-out (back faces = "see-through ghost" when culled). Fixed in mesh_viewer (skin joint × IBM determinant). quinquireme_warship_01: red pixels 26,220 → 4,226; oars 89% → 12% red.
+- BUG FIXED - 1800 props (barrels, tables, chairs, fence_03, troughs) drew white in Blender and washed out in the viewer. 1,295 of 3,405 1800 .prp files say GLOW_ENABLED with an emissive colour and no night-glow map; the engine lights such a prop only where its normal map's blue channel says (anno-editor formats/src/model.rs), but the GLB got a bare emissiveFactor (uniform glow) and the viewer used a full glow mask. The normal map's blue channel is now bound as the glow mask (extras.annoRda.glowMaskTexture, glowMaskSource 'normal blue') and as glTF emissiveTexture; emission with no mask at all is dropped and logged. Tests: tests/test_prop_glow_mask.py (2), test_shader_mapping updated.
+- BUG FIXED (user screenshot) - a lone prop mesh (1800 agriculture_silo_colony_02_01_decal_detail01_lod0.rdm, a 'Decal Detail' grass prop) previewed as opaque earth-textured spikes: it has no owning CFG, only a .prp, so no materials were found. The engine keeps these card heights (prop_decal_detail.fx places them on the terrain, no flattening); the cards are alpha-cut grass. The standalone preview now finds the .prp that names the mesh (_owner_prop_for_rdm: byte scan of nearby .prp, UTF-8 or UTF-16, then the prop's own mesh list; ~50 ms, cached) and uses its material records and textures; the preview says 'materials from prop ...'. Verified: grass texture with alpha, prop_decal_detail shader, cut-out 0.153; screenshot shows grass tufts. Tests: tests/test_owner_prop_for_rdm.py (3).
+- BUG FIXED - CUT_OUT_TERRAIN/CUT_OUT_WATER volumes (and cutout shaders 4/5) were written as opaque white 'anno_cutout' materials: the app's viewer and Blender previews drop them by name, but a manual GLB import showed white slabs (1800 3rd_party_02_ship: a white block over the deck). They are now MASK with baseColorFactor alpha 0 (extras alphaMode MASK too), so any glTF importer clips them. The shader 4/5 branch's zero alpha was also being overwritten by the later baseColorFactor reset. Verified: stock Blender 5.3 glTF import, before/after renders. Test: test_asset_material_resolution (cutout).
+- BUG FIXED (user screenshot) - 1800 CDLC16 stage theatre trees drew as dark opaque leaf cards. 1800 model_pbr.fx (ShaderID 8) defines USE_ALPHA_REF and discards diffuse alpha < ALPHA_REF 0.3 (model_materials.fxh) with no CFG flag. 1800 ShaderID 8 materials with a diffuse are now MASK at 0.3; an explicit CFG alpha mode still wins; 117 unchanged (its sources are not in the reference). Checked: 6 random 1800 packages render the same before/after. Test: tests/test_default_shader_alpha_test.py.
+- FIXED (117 people stone-grey: MULTI_DYE) - 12-package sweep (seed 4040): hippodrome crowd groups drew as white statues. 117 characters use MULTI_DYE_ENABLED: a grey skin/cloth/hair map centred on 0.5, a mask (cDyeMask) and a palette cMultiDyeColorVariationTex (skin_dye_01: 4x2, row 0 skin tones, row 1 hair; residents_tierNN_multi_dye: cloth, tier 3/4 genuinely bright). Measured: grey under the skin mask averages 0.53, so colour = grey x 2 x palette per mask channel. CORRECTED 2026-12-09 from the game's shader source (data/shaders/include/model_common.fxh): the linear albedo is multiplied by lerp(1, raw palette texel, mask) - no x2, palette not linearised (uncompressed 8-bit), at most 2 channels (the larger of mask R/G picks the row). The x2-in-sRGB guess was ~4x too bright in linear terms; viewer, add-on and Blender GLB path now use the engine formula. cfg_text records multi_dye_palette + multi_dye_channels (MULTI_DYE_CHANNEL_COUNT; ignoring it painted a 1-channel muscular body in the near-black hair colour); the palette column per model (first a path hash; since 2026-12-22 the game's own rule, model_random.py) goes into extras.annoRda.multiDyeColors and binds the mask; mesh_viewer sets has_dye=2; the gl_viewer shader applies it in sRGB before linearising. Verified on two crowd groups. Blender too: the io_annocfg add-on (Blender 3D button) adds three 'Multi Dye Tint' inputs to the 1800 default, prop and 117 A8 shader groups (default 1.0 = unchanged; display-only, never exported) and MultiDyePaletteLink fills them at import from one palette column per model (linear multiplier (2 x palette)^2.2; custom prop anno_multi_dye records palette/column/colours; the palette image is freed after reading - keeping it changed the image count between save and reopen, 85 -> 80). The GLB path (Static render, add-on fallback) reads annoRda.multiDyeColors + dyeMaskTexture via blender_preview_utils.configure_anno_multi_dye (logged 'multi-dye materials tinted'). Checked: hippodrome crowd group 4 round trip OK (tints vary per person, exported CFG unchanged in its MULTI_DYE fields), GLB render tinted 42/42, 1800 fountain round trip OK. Tests: tests/test_multi_dye.py, tests/test_blender_multi_dye.py.
+- CHECKED, fine - same sweep: residence/villa/walls/plaza/vulcanus sanctuary/horse pasture correct; UNTEXTURED wtr_* materials are water surfaces (drawn by the water shader), DEGENERATE 1-4 zero-area triangles are in the shipped meshes.
+- CORRECTED 2026-12-12 (airship logo, ShaderID 6 model_decal): the engine does not project it. 1800 model_decal.fx draws the mesh as is (premultiplied blend, no depth write, ApplyDepthBias 0.01), as the viewer already does. The missing part is TEXTURE_ATLAS_ENABLED, on in only 8 1800 materials (airships.cfg 7, airship.cfg 1; 117 none): model_common.fxh psBaseDiffuse multiplies the diffuse (here default_model_diffuse.png, blank) by the player's logo, a cTextureAtlasTex array slice chosen per instance (GetAtlasIndex; functions_logoatlas.fxh, 8x8 cells of 256 px), and :555 paints the whole mesh in the player colour. Without a player the viewer has no logo or colour, so it shows a blank sheet. OPEN only if a stand-in logo is wanted.
+- FIXED (user: grey cards in Ruined village soil 01): bush_jungle_high_02.prp keeps one bare <Material> under <Prop> (no <Materials> wrapper); prop_assets read only the wrapper, so the bush lost its diffuse, normal and plant shader. 12 1800 PRPs use the bare form (bush_jungle_high_02 + _var2, agriculture_04_prop_01..07, railway_buffer_01, white_wall_curved/half); 117 none. Test: tests/test_prop_bare_material.py.
+- FIXED 2026-12-24 (pictures after the 128th material dropped, `anno_asset_browser`): the Egyptian apothecary of 117 was white; its
+  model has 175 materials and three places stopped at 128. No limit now. CENSUS: the only one of 19,444 cfg of 117 (0 of 7,927 of
+  1800, at most 13 there). CHECKED: 244 of its 248 materials have their picture; the other 4 are water and cut-outs, which
+  have none. Test: `test_shipped_picture`.
+- CHECKED 2026-12-24, white or black as shipped: the ground of `addon_01_farm_fence_low_01.cfg` (1800) has `DIFFUSE_ENABLED` 0
+  and a white colour; `harbor_09_test.cfg` (1800) names no pictures; the black `gitter` of `dlc10_scenario02_church.cfg` (1800).
+
+## Decals and ground materials
+
+- FIXED (splat-map grounds drew white/black blotches) - whole-game scan (docs/shared/engine/game-data-scan.md): 102 117 materials set SPLAT_MAP_ENABLED (hippodrome ground, Egypt horizon islands, terrain blockers, pyramid dunes, embankment streets), and nothing read it: the viewer drew the model's diffuse, which for these is only a grey tint map. Implemented from model_common.fxh GetSplatMapShading: up to four layer textures tiled by cSplatTiling (world XZ, V flipped, with cSplatWorldTiling), weights pow(splat, 8 * max(layer alpha, 0.1)) normalised, and with cSplatMixAlbedo albedo = saturate(splat * 2 * linear diffuse red) (the engine linearises every colour texture in the shader: defines.fxh MANUAL_SRGB_TEXTURE_CONVERSION_IN_SHADER). cfg_text.splat_record -> glb_materials.splat_textures (extras.annoRda.splat, logged 'splat ground bound') -> package rebase -> mesh_viewer surface -> gl_viewer units 8-12. Splat normal fields are no longer bindable as the model's own normal. Checked: hippodrome ground, egypt_horizon_top, pyramiddune_01_a, terrainblocker_01_a, embankment street_02 (3-4 layers each, none missing). Not done: splat normals/gloss (base normal kept), SPLAT_SCALE_INVARIANT, and the Blender/static-render path (still the tint map). Tests: tests/test_splat_ground.py.
+- FIXED (117 ground decals drawn as hard opaque squares with smeared borders) - two causes, both from the game's shader source. (1) ShaderID 6 was guessed as 'destruct' and forced OPAQUE; all 1,191 117 materials with ShaderID 6 carry the [ModelDecal] groups, i.e. model_decal.fx, which defines FORCE_ALPHA_BLEND (mosaic/stone plazas, ground decals, burn marks, moss, quay and aqueduct dirt). 117 only: now 'decal' (anno_decal, BLEND, viewer kind 3); 1800's ShaderID 6 is unchanged. (2) ALPHA_TEXTURE_ENABLED (535 materials) was ignored. functions_pbr.fxh: alpha *= SmoothStep(cAlphaTex.g), or with HEIGHT_MAP_ENABLED + HEIGHTMAP_BASED_ALPHA_BLENDING (484 of them) h = remap(cHeightMap.r, cHeightmapLowestPoint, cHeightmapHighestPoint) - (1 - g), alpha *= g >= 1 ? 1 : LinearStep(0, 0.06, h) - a worn, stone-by-stone edge. cfg_text.alpha_fade_record -> glb_materials.alpha_fade_textures (extras.annoRda.alphaFade, logged 'decal alpha fade bound') -> package rebase -> mesh_viewer surface -> gl_viewer units 13-14. Checked: celtic mosaic_01_01 (height fade), roman mosaic_03 (smoothstep), apothecary ground, burnt decal, ground decal, moss. Not done: the Blender/static-render path (no fade), parallax. Open: 117 ShaderID 19 is labelled 'decal' but its materials carry no [ModelDecal] groups - unverified. Tests: tests/test_alpha_fade.py.
+- VERIFIED AGAINST GAME DATA (splat + decal fade, viewer and Blender) - reference images computed in Python from the converted model itself (GLB positions/UVs, the real splat map / layer / diffuse / alpha-gradient / height textures) with the formulas exactly as data/shaders/include/model_common.fxh GetSplatMapShading and functions_pbr.fxh ALPHA_TEXTURE_ENABLED, rasterised top-down; viewer measured with ANNO_VIEWER_DEBUG=splat-albedo / fade-alpha (unlit outputs, off by default) from a top orthographic view, Blender with an unlit emission render. Mean values (reference / viewer / Blender): hippodrome splat sRGB 0.514,0.430,0.324 / 0.512,0.429,0.322 / 0.504,0.423,0.319; egypt_horizon_top 0.590,0.494,0.388 / 0.604,0.506,0.398 / 0.596,0.500,0.393; celtic mosaic fade (height) 0.592 / 0.609 / 0.601; roman mosaic fade (smoothstep) 0.635 / 0.648 / 0.641. Eyeballing lit renders had given a wrong verdict (an atlas-UV 'centre/ring' guess); the measurements replace it. Scratch tools: scratchpad blsplat/reference.py, fade_reference.py, blemit.py, blfade.py, ringmean.py.
+- FIXED (whole-game decode scan, see game-data-scan.md section 4): 117 terrain material maps decoded per the game shader (app/dds_packed.py); A8 DDS shown as grey; Blender add-on now expands the short closer in IFO/XML (2,571 IFOs aborted the editable import); 1800 in-game names (texts keyed by GUID, 0 to 58,682 texts); empty RDM stubs stop before rdm4 with a plain message. Container read of both games: 0 failures over 872,298 members.
+- FIXED (scan §8; see `app-and-tools.md`, "MISSING texture"): a material whose diffuse texture does not ship (1800: 14 CFGs, 117: 35) draws white with the engine default, and the status bar reports 0 missing.
+- FIXED (scan §8): PRP decal props drew opaque (water decal boards as brown squares); prop_decal.fx blends.
+- FIXED (scan §8): 1800 ShaderID 6 is model_decal.fx (alpha blend); dirt/ice/harbor decals drew as solid squares.
+- FIXED (terrain decals ignored cDiffuseOpacity, both games, 2026-12-10): a CFG <Decals> plane's colour reaches the ground as diffuse.a * cDiffuseOpacity (terrain_baking.fx psBakeDecal: 1800 :639, 117 :925; decal_terrain.fx is only the editor preview). package_glb.decal_spec never read it and _write_decal_glb drew every decal at alpha 1, so height-only stamps (117: 73 of 146 [TerrainDecal] materials have opacity 0; e.g. the granite-blocks ground decal under cdlc03 medusa_albion_01) painted their texture over the ground, and partial ones (0.012 - 0.8) were too strong. Now spec["opacity"] is the plane's baseColorFactor alpha and forces BLEND below 1. Checked: medusa_albion_01 package, the stamp's material is alpha 0 and gone from the render, its other decal unchanged. Also: 117 ShaderID 2 was labelled "glass (model_glass.fx?)"; all 146 materials carry only [TerrainDecal], so it is now "decal (terrain_baking.fx)", and a mesh material with it (none found) would draw as a blended decal at cDiffuseOpacity instead of untextured glass; 1800 ShaderID 2 stays glass. Tests: test_decal_package (opacity, 0, default), test_default_shader_alpha_test (117 ID 2, 1800 ID 2). Full suite 1,117 OK.
+
+## Alpha tests
+
+- FIXED (scan §8): cloth alpha-tests (1800 cAlphaRef, 117 0.3); clothlines and flags drew solid.
+- FIXED (scan §8): PRP SimplePBR props alpha-test at 0.3 (prop_simple_pbr.fx).
+- FIXED (1800 alpha-test audit, 2026-12-10): same audit on 1800's 89 .fx. USE_ALPHA_REF: model_pbr (8), model_icon (14), model_vertex_anim (no ShaderID ships it); blend: model_decal (6), model_glass (2), decal_pbr (1), model_frame_cycle (9, premultiplied blend in its main pass, AlphaTest only inside). The viewer drew 1800 ShaderID 14 icons opaque; now MASK at ALPHA_REF 0.3 (1 of 5 icon textures 72 % cut-out: infolayer_a7_feedback_happy). Rule now one table, glb_materials.ALPHA_REF_SHADERS per game. Sampled 1800 ID 8: 8 of 25 textures >10 % below 0.3; the one at 100 % (africa_ornaments_1x1_hut_01, linen_factory) is default_model_transparent_diff.psd, the engine's invisible placeholder, so vanishing is correct. Tests: test_default_shader_alpha_test (1800 icon, 1800 decal/mockup unchanged). Full suite 1,112 OK.
+- FIXED (117 alpha test on every USE_ALPHA_REF shader, 2026-12-10): audit of the 117 .fx sources (MaterialRef groups + `#define USE_ALPHA_REF`) against the viewer. model_pbr, model_icon, model_vat2/3, model_terrain, model_grass/plant/tree all alpha-test at MATERIAL_ALPHA_REF with no CFG flag; hair, skin, glass, street, decal and cutout shaders do not. Viewer fixes (glb_materials.ALPHA_REF_SHADERS_117): ShaderID 20 (model_vat2.fx, 1,715 materials: wooden walls, gates, towers) and 14 (model_icon.fx) were opaque, now MASK 0.3; 24 (only [ModelCommon]+[PhysicallyBasedSubstance], i.e. pbr/icon/terrain, which all alpha-test) MASK 0.3; plants 21-23 were cut at 0.5, now the shader's 0.3 (fuller leaf cards). Sampled diffuse textures with >10 % of texels below 0.3: ID 20 3 of 25 (roman_wall_wood_20_straight 29 %), 14 2 of 10, 24 1 of 25, 21-23 61 of 63. Checked: roman_wall_wood_20_straight built package has all 11 materials MASK 0.3, stake tips cut cleanly in the viewer render. Kept: 26 is a decal ([ModelDecal] groups) and stays BLEND; 12 hair blends via ALPHA_BLEND_ENABLED (all 45 set it). Not ported: ENABLE_CAM_DEPEND_ALPHA (functions_vegetation.fxh:28, leaf cards thin out when seen edge-on). Tests: test_default_shader_alpha_test (117 per-ID cases, CFG mode still wins). Full suite 1,110 OK.
+
+## Glow
+
+- FIXED (user: "do the glow", 2026-12-12): CFG models drew no day glow, and DisableEffects was not applied to glow.
+  - Rule (both games' model_common.fxh psBasePrepare, 1800 :468, 117 :870): a GLOW_ENABLED material glows by day where its normal map's blue channel says, after FixBC7GlowArtifacts (functions.fxh: below 0.35 the value becomes (g/0.35)^2 * 0.35), times cEmissiveColor. glowFactor *= EffectsEnabled comes before the night glow is added, so a sequence with DisableEffects turns the day glow off and leaves night glow alone.
+  - Bug 1: CFG material records had no emissive colour, so glb_materials never built the normal-blue mask for a CFG model and dropped its emission ("emissive dropped: no glow mask"). Only PRP props glowed. cfg_text.glow_color now reads cEmissiveColor under GLOW_ENABLED (engine default 2 when absent, per anno-editor Glow). 1800 CFGs hold 13,130 day-glow-only material entries and 117 CFGs hold 1,188, all with cEmissiveColor; 1,853 and 749 have a night map. normal_glow_png applies the BC7 curve, for props too.
+  - Bug 2: the package walk records each CFG whose playing sequence sets DisableEffects. package_glb.disable_day_glow zeroes the normal-blue glow of that CFG's model parts (not PRP props) and logs "day glow off". It applies in 124 1800 CFGs and 55 117 CFGs under their default play.
+  - Checked: 117 shared malt (ingredient_malt) idle 100691457 glow 0 / work 251691777 glow 1; 1800 agriculture_02 idle 1000 glow 0 / work 3000 glow 1; props unchanged.
+  - Tests: test_effects_glow (8). Full suite 1,162 OK.
+  - Rust (2026-12-26): `Sequence::dims` -> `Surface::dimmed`, for MODEL parts in the viewer and the GLB; compiled and its tests pass, not seen in a picture yet. In Anno 117 the shader and the reader are proven, the update of the flag in its exe is not.
+  - Not checked by eye in the app. Many 1800 buildings now show day glow where their normal blue says, so a wrong mask would show up as unexpected glowing patches.
+- EVIDENCE (Binary Ninja, Anno1800.exe, 2026-12-12): what the game does with DisableEffects.
+  - Stored: AnnoSequenceConfig serializer ZBF::vfunc7 (0x141cc8330) puts SequenceID at +0x18, Looped at +0x20, Speed at +0x24, DisableEffects at +0x28 (byte) and RestartEffects at +0x29. 117 reader sub_14aa582a0 has the same fields (DisableEffects +0x59).
+  - Read: one place only. The per-frame sequence update sub_141cbf5d0 sets node flag byte +0x48 bit 0x2 while a started sequence's config has DisableEffects, and the node's effect clock (+0x40) stops advancing while that bit is set.
+  - Used: the model instance build ZDG::vfunc11 (0x141caa610) takes EffectsEnabled = ~(flags >> 1) & 1 and packs it into the instance word that the shader reads as bit 16. This confirms the glow gate above.
+  - Not found: any code that stops particles because of DisableEffects. Byte-pattern scans for a [+0x10]->[+0x10]->byte[+0x28] read and for flag bit 0x2 tests found no other reader. Three byte reads of +0x48 are still unchecked (0x141d82016, 0x141de5a17, 0x141edaffd). FIXED (user: "Yes, keep them on"): particle_playback no longer turns particles off under DisableEffects. The "No sequence (effects on)" pick and cfg_text.NO_SEQUENCE are removed. 117 shared ceremonial_ground under Neutral Idle 100691457: all 54 own particles run (before: off). Tests: test_particle_effects updated; test_no_sequence_pick removed. Full suite 1,156 OK. Not checked by eye in the app.
+
+## Lighting
+
+- Hunt 9 (1800 glass/water/decal under the game's moderate_01 lighting and Forest): s02_fountain_elephant_2x3_01 (water), eoy21 workshop_07 (glass), dlc03 heating_building_01 (snow decal) all render correctly in both lightings. No bug found.
+- FIXED (lighting, from shader source + game data): Game lighting now adds up as functions_pbr_lighting.fxh does in both games: AO once on ambient, the sun x lerp(1, ao, <SunAO>), highlights x pi ((pi/4) D Vis F N.L), reflections = sky along R x env BRDF x spec occlusion. 1800: sun diffuse x pi (cLgtDiffuse is radiance), ambient = cLgtAmbient x panorama_noon_diffuse.dds (read from the game; up 0.326/0.448/0.570, down 0.194/0.200/0.150), Tone Mapping Lite per channel. 117: sun and ambient from the PhysicalAtmosphere (tools/bake_sky_117.py -> app/sky_117.json, port of anno-editor sky.rs; matches an independent port within 3%), sun height asin(MaxSunElevation), tonemap FixLows (globals TonemapLowEdge 0.1 / Power 0.7).
+
+## Engine-proven texture sampling, LOD and camera rules (supersedes the earlier bicubic attempt) (2026-12-19)
+
+- Superseded: the viewer briefly used a custom Catmull-Rom bicubic magnification filter and 16x anisotropy; the engine does neither, so both were removed.
+- Engine sampler (both games, data/shaders/include/defines.fxh): `#define MAX_ANISOTROPY 8`; `DEFINESAMPLER` sets `Filter = MinMagMipFilter; MaxAnisotropy = MAX_ANISOTROPY`; `constants.fxh` declares `cAnisoWrapSampler`/`cAnisoClampSampler` as `ANISOTROPIC`. Anno 117 static sampler table: s7..s10 anisotropic x8 (ANNO117-EFFECT-BINDING.md). Viewer `gl_viewer.ENGINE_MAX_ANISOTROPY = 8.0` (clamped to driver max) on GL_LINEAR_MIPMAP_LINEAR / GL_LINEAR textures; `_upload_texture` clears stale GL errors before the query and caches it so anisotropy is never silently skipped.
+- Engine texture sampling: `SAMPLETEXTURE2D_UPSCALED` = `Texture.SampleBias(Sampler, UV, cUpscaleMipBias)`; `cUpscaleMipBias = 0` / `Grad = 1` when upscaling is off (`constants.fxh`; 1800 sets `(1 - 2^(factor - 1)) * renderer[0x328]` only for FSR). Viewer uses plain `texture()` (hardware bilinear mag, trilinear + 8x anisotropic min). No sharpening, no detail maps on building materials (`DETAIL_MAP_ENABLED` is water-only; terrain's `DETAIL_TEXTURE_ENABLED` is commented out); parallax requires `HEIGHT_MAP_ENABLED` (basin ground has 0).
+- Texture quality -> `_N.dds`: 1800 maps Texture tier (0..2, max 2) to settings+0x180 = 2 - tier (High -> 0), texture manager +0x48, resolving `%ls_%u.dds` from that level down while missing: `_0.dds` at High, `_1`/`_2` lower. 117 engine.ini ships Texture 2 (max) and TextureQuality max 2; its exact accessor is UNKNOWN in Anno117.exe, but `_0.dds` is the largest shipped slice. Viewer always loads `_0.dds` (highest game texture quality): basin ground diffuse/normal/metal 1280x2048, building 1024x1024, worker 256x256.
+- Model LOD: 1800 data/config/engine/enginesettings/default.xml ViewDistance QualityLevel0..4 LODDistances (High/level 2: LOD0 20m, LOD1 40m, LOD2 70m, LOD3 150m, LOD4 450m; Ultra 30/60/100/200/600), read by FUN_141c72190 and selected by FUN_141e50380 (`min{i: dist2 < LOD[i]^2}`). 117 default.xml adds LODAreas, LODMinDistances 0/5/10/15/20m and LODBias 0.18. Close range uses `_lod0.rdm`; viewer always loads lod0, so it already shows the game's closest-detail mesh (1800 worker lod0 374 tris, lod1 199, lod2 102).
+  - LOD MANAGER DECODED 2026-12-21, each game on its own, checked by a second reader (analysed exe addresses).
+    - 117: per placed MODEL on the CPU, selector 0x1424b4f70 (called by 0x1424bbb70): area = LODBias x rectangle of the projected bounding sphere in NDC (screen = 4); level i when LODAreas[i-1] > area and distance^2 > LODMinDistance[i-1]^2 x bias^2, last match wins; no hysteresis; sphere = half extents of the mesh's own box. An RDM can carry its own areas (root +0x1C, 0x142622070). LODDistances are NOT used for building models. The coarsest level loads first, then finer ones within a budget. Sea shells shows LOD0 up to 54 m at view distance quality 3 (which quality a player gets: UNKNOWN).
+    - 1800: one level per root object, selector 0x141cc1f90: first i with LOD[i]^2 > D, then the option's floor; D from the CFG's Center/Extent box, scaled by fov (0x141d14520). Nested FILEs share it. A missing level falls to the next finer one. With LOD0 = 0 (tiers 0 and 1) level 0 is never chosen. Parts and meshes also have their own minimum pixel size. ExtendedCameraDistance loads extended.xml instead.
+    - NOT DECODED: the player's detected quality (both games), 117 decals, particles, feedback units, cutouts and the not-drawn threshold; 1800 cutout pass and free-walking units.
+- Camera limit (the real reason close-ups look softer than the game): 1800 data/config/game/camera.xml Normal min zoom preset -1 Height 10m Fov 0.675 rad, Default preset 9 Height 60m, MinFromHeight 5.0 / MinTerrainDistance 2.0, ExtendedZoom presets only 15+. 117 Normal camera.xml lowest non-debug preset 0 Height 4.5m Fov 0.7 (debug presets -4..-1 down to 0.8m are Debug=true), MinFromHeight 4.0. Viewer orbit zoom still allows 2% of model radius, far closer than any game camera, magnifying shipped texels past their density; at game-camera distances viewer sampling now matches the engine exactly.
+- Tests: tests/test_texture_detail.py (engine 8x limit with stale-error clearing and caching, driver clamp, unsupported fallback, shader uses hardware sampling and no custom bicubic, 8K material decode caps).
+
+## engine.ini + shader sharpness fixes (real viewer mismatches) (2026-12-19)
+
+- User's local game configs read: Anno 1800 `Documents/Anno 1800/config/engine.ini` `QualitySetting=UltraHigh` (Water 2, Lighting 3, Shadow 4, Terrain 2, Texture 2, AA 1 = 2x MSAA, SMAA 1, Shader 2, PostEffects 1, Object 4, ViewDistance 4, FSRUpscaling 0, 3840x2160) and Anno 117 `Documents/Anno 117 - Pax Romana/config/engine.ini` `QualitySetting=Custom` (Water 3, Lighting 3, Shadow 4, Terrain 2, Texture 2, AA 0, Object 4, ViewDistance 4, Raytracing 3, Upscaling 1 with DLSS/FSR 3, 3840x2160). 1800 FSR 0 confirms posteffect_cas/RCAS is off (CAS gate FSR>0 at 0x141e84a13); SMAA block is commented out in `data/config/engine/posteffects/post/default.pfx`; Texture 2 maps to `_0.dds` in both games as already implemented.
+- FIXED (Anno 117 8K maps were silently 4K): `_load_material_texture_png`, `_mesh_textures` standalone diffuse and decal texture decode used `decode_image(..., (4096, 4096))`. 117 ships 51 maps over 40M px (8192x8192 normal/metal/diffuse on ceremonial_ground, food_wine, gambling_house_01, theatre_01, volcano_mesh_03, world_map), so their normal/metal maps were shrunk to 4096x4096 (4x fewer texels) while base colour stayed 8K. New `MATERIAL_TEXTURE_MAX_SIDE = 8192` is used by all three paths; viewer-only, no change to `_0.dds` selection or shader sampling.
+- FIXED (AO flattened to 55% on every Anno model): `mesh_viewer._material_surfaces` set `ao_strength = 0.55` from guessed `METAL_AO_STRENGTH`. Engine `functions_pbr.fxh InitPbr` sets `aoFactor = metallicSample.a` and `functions_lighting_base.fxh SampleAmbientOcclusion` applies `lerp(1, aoFactor, cAOIntensity)`; `Moderate_01.xml` has `AOIntensity=1.000000` and `SunAO=0.130000` (viewer already passes SunAO). Anno metal maps now use `ao_strength = 1.0` (constant 1.0 alpha is a no-op; the old std>4 gate also dropped constant-alpha AO such as 0.5). The hangar ground metal map is RGB 0 with alpha AO 82..255, so this restores the baked dirt/crevice depth in Game mode.
+- FIXED (normal map gloss dropped when RGB is flat or alpha is constant): the old `has_normal = std(rg) > 2` and `normal_alpha_gloss = std(a) > 4` heuristics skipped the whole normal map for neutral (128,128) gloss-only maps and dropped constant-alpha gloss. Engine `model_common.fxh` (both games) always samples `cModelNormalTex` under NORMAL_ENABLED and accumulates `psBase.Gloss += normalSample.a`. Viewer now keeps any non-black normal map (uniform black placeholder still ignored) and reads alpha gloss for every Anno material (`extra` present); foreign glTF normals still require alpha variation.
+- FIXED (CFG `cGlossinessFactor` applied where engine ignores it): 1800 `model_pbr.fx` and `prop_simple_pbr.fx` (also model_decal/decal_pbr/model_icon/prop_impostor/model_vertex_anim) define `DISABLE_GLOSS_FACTOR`, and 117 `model_pbr.fx`/`model_pbr.fxh` never read `cGlossinessFactor`; only cloth/glass/water/lowpoly/skin/decal_terrain shaders use it. `mesh_viewer.GLOSS_FACTOR_IGNORED_SHADER_FX` forces `gloss_factor = 1.0` for those materials (hangar traced factors 0.5, 1.194, 1.264 on ShaderID 8 were wrongly altering gloss). Synthetic/PRP cloth materials without that shaderFx keep the CFG factor.
+- FIXED (metallic channel): `functions_pbr.fxh InitPbr` (1800 and 117) reads `metallic = metallicSample.r` and `aoFactor = metallicSample.a`, not RGB luma. Viewer Anno metal path now uses `mr.r`; foreign packed glTF still uses `mr.b`.
+- FIXED (roughness floor): engine `D_GGX` clamps roughness at `max(0.01, roughness)` (`functions_pbr_lighting.fxh`); viewer clamped non-water materials at 0.10, capping gloss at 0.90 and widening highlights on polished materials. Viewer clamp is now 0.01 with the same D_GGX guard inside `ggx_specular`; water/glass keep 0.04.
+- Tests: new/updated tests in tests/test_texture_detail.py (8K decode cap for material and standalone paths), tests/test_gl_viewer_post.py (neutral gloss-only normal map, constant AO alpha, ignored gloss factor, mr.r / D_GGX guard) and tests/test_viewer_load_speed.py (neutral map is a valid gloss-only normal). Full suite: 1484 tests OK under `python -W error`.
+
+## Second fidelity pass: culling, glow, parallax, PRP alpha, shadow filter, glTF handoff (2026-12-20)
+
+- FIXED (single-sided alpha-tested models were never back-face culled): `gl_viewer.should_cull_back_faces` required `mode == 0`, but model_pbr.fx defines USE_ALPHA_REF so every ShaderID 8 material gets `alphaMode=MASK` (mode 1); trace showed `material draw cull_back=True` while `render face culling cull=False` for 53 monument_01_05 materials. Culling now depends on sidedness/shader family only (engine raster state is independent of pixel-shader alpha test); foliage/cloth/decal/cutout/glass/water/prop_plant/prop_grass/prop_decal families stay two-sided. Test: `tests/test_anim_viewer_bugfixes.py` BackFaceCullingTests.
+- FIXED (Game shadows 3.7x softer than engine): Game shading now uses `ENGINE_SHADOW_RADIUS = 1.5` and `ENGINE_SHADOW_SAMPLES = 6` from defines.fxh (`BRDF_SHADOW_RADIUS 1.5`, `BRDF_SHADOW_SAMPLES 6`); `u_shadow_samples` makes `shadow_pcf` run the engine tap count (studio Material/Rendered keep 12 taps with their soft key/penumbra radii). Test in `tests/test_gl_viewer_post.py`.
+- FIXED (CFG `cGlossinessFactor` ignored): `cfg_text.material_records` now emits `gloss_factor`; `glb_materials` stores `extras.annoRda.glossFactor`; `mesh_viewer._material_surfaces` reads it for shaders that honour the factor (cloth/cutout/glass/...), still forced to 1.0 for `GLOSS_FACTOR_IGNORED_SHADER_FX` (model_pbr/prop_simple_pbr/etc). cloth.fx without a normal map now uses base gloss 1.0 x factor (matches cloth.fx:644/659). Tests in `tests/test_gl_viewer_post.py`.
+- FIXED (glow mismatch): day glow is always derived from the normal map's blue channel (BC7-fixed) even when a night map exists; `cNightGlowMap` is parsed by `cfg_text` and bound as `nightGlowTexture` (stored/re-based in package merge, not drawn as the day mask). The shader now dims albedo by `(1 - glow_amount)` before lighting and adds `raw linear diffuse (dye-tinted) x raw cEmissiveColor x glow_amount x cGlowBrightness` (model_common.fxh:466/520, functions_lighting_base.fxh:178/283). Viewer reads raw `extras.annoRda.emissive` (2.0 default) unless emissiveFactor was zeroed by a DisableEffects sequence. Tests: `tests/test_effects_glow.py`, `tests/test_gl_viewer_post.py`.
+- FIXED (117/1800 parallax mapping missing): `cfg_text.parallax_record` reads HEIGHT_MAP_ENABLED=1, cHeightMap, PARALLAX_MAPPING_ENABLED (default true), cParallaxScale, SELF_SHADOWING_ENABLED; `glb_materials` binds the height map (`heightMapTexture`, package-rebased, shares the alpha-fade height sampler when both exist); `mesh_viewer` surfaces flag `has_parallax`/`parallax_scale`; `gl_viewer` ports `ParallaxOcclusionMapping` (camera distance fade (60-d)/16, 3..12 view-dependent samples, PARALLAX_SCALE_RANGE 0.01, clamped textureGrad sampling) and applies the offset UV to diffuse/normal/metal/glow/dye/splat/alpha-fade fetches. Self-shadowing is parsed but not yet applied. Tests in `tests/test_alpha_fade.py` ParallaxTests.
+- FIXED (PRP alpha rules vs anno-editor model.rs parse_prop): `Decal Detail` now alpha-blends like `Decal`; `Plant` and `Grass` default to MASK cutoff 0.5 when cAlphaRef is absent (explicit cAlphaRef kept); SimplePBR keeps ALPHA_REF 0.3. Test in `tests/test_asset_material_resolution.py`.
+- FIXED (glTF fallback/external ORM): `glb_materials.gltf_orm_png` reads metallic from the metal map's red channel (`InitPbr metallicSample.r`), not RGB luma; `glb_materials` no longer applies a guessed 0.55 glass opacity cap (model_glass.fx uses diffuse alpha directly). Test in `tests/test_gltf_metal_roughness.py`.
+- FIXED (saved Blender project GLB preview): materials carrying `anno_material_source_xml`/`anno_material_shader_id` (but no `extras.annoRda`) are now treated as raw Anno normal/metal maps, so constant-alpha gloss and non-greyscale metal maps are interpreted like the engine. Test in `tests/test_gl_viewer_post.py`.
+- FIXED (static mesh inside a skinned multi-Meta RDM): `rdm_glb` now emits JOINTS_0 = 0 and WEIGHTS_0 = (1,0,0,0) for static records in a skinned build, matching rdm.rs append padding ("static mesh merged into a skinned one follows the first joint"); Blender no longer leaves them unskinned. Test in `tests/test_rdm_in_memory.py`.
+- Still open after this pass: night-glow rendering pass (map now stored separately), parallax self-shadowing, model_water DETAIL_MAP_ENABLED / vertex-colour foam, SEPARATE_AO second-UV sampling (RDM formats sampled so far carry one T2h), and ORM export when only a normal map carries gloss.
+- Tests: full suite 1515 tests OK under `python -W error`.
+
+## Third fidelity pass: engine lights, IBL, sun paths, glass, night glow, splat normals, PRP trace (2026-12-20)
+
+- FIXED (Gas Power Plant GUID 117547 material caveat: `DisableReviveDistance`, `cAmbientOcclusion`): traced in 1800 shipped effects (`data/shaders/**`, 156 `.fx`/`.fxh`) and the engine readers: `cAmbientOcclusion` is declared/consumed by no shipped effect (material templates come from the effect source via the ANTLR material parser; reader `sub_141ec99b0` reads only template entries), so the engine never reads it (legacy exporter scalar; 206 PRP files, 1,301 CFG materials; e.g. electric_wall_lamp_01 0.486, wooden_box_potato_01 0.991). It is now `prp_fields.ENGINE_UNUSED` -> `ignored` (`ignored_prp_fields` / `ignoredPrpFields`, "PRP ignored by engine" in details), not a "not drawn" caveat. `DisableReviveDistance` is read by the material reader `sub_141ec99b0` as material+0x70 bit 5 (string `0x14520df58`), a world model revive/culling-distance policy flag with no shader consumer; parsed into `disable_revive_distance` / `disableReviveDistance` in CFG/PRP records and classified `scene` (no lone-asset frame effect, not a caveat). Real `electricity_02.cfg` package (21 materials) verified: `uninterpretedPrpFields=[]`, `ignoredPrpFields=['cAmbientOcclusion']`, `_material_caveats` empty; gas_bottle_01.prp's flag is 0 (13 Arctic icefloe decals carry 1). Tests: `tests/test_prp_fields.py`, `tests/test_asset_material_resolution.py`.
+- FIXED (CFG LIGHT blocks and point/spot lights were invented): `scene_markers` now parses raw Diffuse.rgba, Falloff, Range, Theta/Phi, Type, Width/Height, scale, ColorGraph keys (rgb x alpha) + GraphDuration, DAYNIGHT_TRANSFORM TimeSlice/FadeTime, AnimateOffset/AnimateSpeed, spot aim (own -Y) and 117 reach (`sqrt(area * Diffuse.a / 0.008)`). `light_color_at`, `light_graph_at`, `day_night_lit`, `light_position_at`, `light_spot`, `light_reach` follow anno-editor `lights.rs` (117 inverse square Yuksel attenuation, 117 colour `pow(rgb*a,2.2)*Diffuse.a*3`, 1800 `GetLightRangeIntensity` power falloff). Viewer uploads 16 lights with mode (1800/117), attenuates with `GetPointLightAttenuation`/`GetLightRangeIntensity`, applies the Type 2 spot cone, and shades with the exact `GetAnalyticalLighting` (Fresnel_Schlick_Spherical, D_GGX, Vis_Schlick, GGX spec, PI diffuse for 1800 / 1x for 117, AO 1 for local lights); no `u_anno_boost`. Tests: `tests/test_engine_lights.py` (21).
+- FIXED (Game IBL/LUT): 1800 loads its shipped diffuse/specular panorama cubes + `prefiltered_environment_brdf.dds`; 117 loads `data/base/graphics/engine/brdf/prefiltered_environment_brdf.dds` and a new GGX-prefiltered skylight cubemap baked from its physical atmosphere (`sky_117.json`, 32px/6 mips, `tools/bake_sky_117.py`). Fallback for 1800 without cubes is engine `EnvIrradiance` constant `(0.30,0.37,0.40)`; 117 specular uses `specOcclusion=lerp(SO,ao,roughness)` and `Fresnel_Schlick_Roughness`; 1800 uses `F0*cLgtAmbient*SO*A+B`. 1800 fallback LUT/gradient still available. Shared `engine_analytical_lighting` for sun and local lights; specular occlusion formula verified.
+- FIXED (117 tone map output was gamma 2.2 not sRGB): `composite.fx` encodes `Tonemap()` with `functions.fxh ExactLinearToGamma`; shader now does the piecewise sRGB transfer. 1800 `LinearToGamma -> x Exposure -> ToneMappingLite` kept.
+- FIXED (glow wrong colour space and 117 deferred semantics): CFG `cEmissiveColor` is gamma; viewer linearises it (`pow 2.2`, default 2 -> 4.59479). 1800 glow = raw linear diffuse (dye-tinted) x linear emissive; 117 deferred glow = albedo (texture x cDiffuseColor x dye) with emissive only scaling the night mask. Implemented the engine night-glow pass: `nightGlowTexture` role loaded/bound, BC7 power-curve fix, 117 G-buffer UserData (`mask*grey(emissive)/4`, 31 steps), `(mask - day_ratio^2)*4`, orange `(0.9,0.3,0)` tint below day ratio 0.9, `cNightGlowBrightness` from ambient (`NightGlowBrightness` read for 1800, 1.5 for 117), day ratio 0 for studio Night world.
+- FIXED (sun paths): 1800 `sun_direction_1800` ports `sky.rs` `sun_at` (document `<Time>`, `<LightDirection>`, minute quantisation, 22.5 deg floor, day/night moon), plus `scattering_sun` from `SunColorGraph ^2.2` (no variance tag exists for it; fill `0x141da2ef0`); 117 `sun_direction_117` ports `DayPath` noon azimuth `pi + CamYRotOffset2 + 3pi/4` and `bake_sky_117.py` uses it. Re-baked `app/sky_117.json`. Tests in `tests/test_game_lighting.py`.
+- FIXED (glass mismatch): `cGlassReflectivity` parsed (default 0.1); `model_glass.fx psGlass` opacity = diffuse alpha (0 without a diffuse map; cOpacity ignored), albedo saturate(cDiffuseColor*diffuse)*opacity, gloss per game (1800 normal.a*factor; 117 (1+normal.a)*factor with SHADER_AA_SAMPLES 1), lighting gloss lerp(gloss,0,opacity), BRDF_AO off, f0 0.04, no clustered lights, USER_DEFINED_ENV_BRDF (117 `GetAmbientLightDiffuse(N)`, 1800 `cLgtAmbient`) lerped to 0 by roughness, no BRDF LUT for glass, alpha = lerp(mean Fresnel_Schlick(NdotV,cGlassReflectivity)*material_gloss, 1, opacity).
+- FIXED (117 splat grounds had albedo only, no normal/gloss): `cfg_text.splat_record` reads layer `cModelSplatNormalTexR/G/B/A` + `cSplatMixNormal`; `glb_materials.splat_textures` binds normals (rebased in package merge), `mesh_viewer` loads `splat_n_*` roles and surface flags; shader computes sharpened weighted normal + gloss alpha, world-tiling V flip and FixSplatMapNormal/combo (`cSplatMixNormal`), `gloss = splatMapGloss`. 115 117 splat materials all carry normals and mixNormal=1.
+- FIXED (normal tangent frame): ported `model_common.fxh TangentMatrix` (Mikkelsen surface-gradient frame) replacing the UV-derivative approximation.
+- FIXED (back-face culling): engine default CullMode CCW; only cloth.fx / model_cutout / model_volume_cutout / model_street (and clipped cutout volumes) force CullMode NONE. Removed guessed plant/grass/hair/skin/decal/name heuristics; `DOUBLE_SIDED` in info["double_sided"] controls model_pbr/plant/grass/tree/hair/skin/PRP props (117 628 plant + 22 grass with DOUBLE_SIDED=0 now cull). Tests updated in `tests/test_anim_viewer_bugfixes.py`.
+- FIXED (Game water lighting): 1800 reflection uses spec cube x BRDF LUT x `fresnelFactor*cLgtAmbient`, `reflected *= max(day,0.4)`, sun highlight uses `cScatteringSunColor`; 117 sun spec uses `GetAnalyticalSpecularGGX`, roughness `max(1-gloss, RemapClamp(viewDist,3,20,0.05,0.15))`, `Fresnel_Schlick_Roughness(0.04)`, spec cube x BRDF LUT. Detail-map / vertex-colour foam / scene-color refraction remain open.
+- Tests: full suite 1547 tests OK under `python -W error`. Still open after this pass: 1800 colour-grading LUT/bloom, SSAO/HBAO+, cloud shadows, model fog/atmosphere scattering, 117 eye adaptation, water DETAIL_MAP_ENABLED (6/11 materials) and scene-copy refraction, cloth/hair/skin special BRDFs, per-instance night-glow channel selection (viewer uses R), studio LookDev presentation constants (Game mode uses engine path).
+
+## Texture-quality research + shipped DDS blocks/mip chains in the GL viewer (2026-12-20)
+
+- RESEARCH (highest-quality texture data): both games ship model maps as DDS with a prefiltered mip chain and the engine’s texture-manager quality ladder only changes which `<stem>_<level>.dds` slice is opened (Anno 1800 `settings+0x180 = 2 - tier`; High `Texture=2` -> `_0.dds`, walking finer when missing; `ANNO1800-17-GRAPHICS-SETTINGS.md` §3.9.1). Whole-game scan: 1800 `_0.._4` ladders shrink 4x per level (electricity_02 `electricity_01_diff_0/_1/_2/_3/_4` = 1536/768/384/192/96; `gas_tank_*_0.._4` = 1024/512/256/128/64; `prop_atlas_4k_*_0` = 4096); 117 ships 39,960 `_0` slices plus 87,205 unsuffixed files, and its 12 unsuffixed+`_0` pairs have `_0` at 4x the texels (e.g. `quad0.dds` 512 vs `quad0_0.dds` 1024, `worldmap_hdri.dds` 1024 vs `_0` 2048). Pillow’s BC7 decode of `electricity_01_diff_0.dds` was verified byte-identical to texconv (`R8G8B8A8_UNORM`), and `fuel_station._0` textures in the saved .blend are the game’s real maxima (1280/1536/4096; vehicle 384/512) — no lower slice was selected.
+- FIXED (texture-quality slice order): `anno_rda_extract._deps_pick_all` tried `<stem>.dds` before `<stem>_0.dds`, so a source ref (`.psd`/`.tga`) to a texture that ships both unsuffixed and `_0` picked the smaller unsuffixed copy (12 117 textures). Quality candidates now follow the shipped ladder: high `_0`, unsuffixed, `_1`, `_2`; medium `_1`, `_0`, unsuffixed, `_2`; low `_2`, `_1`, `_0`, unsuffixed. Test in `tests/test_dds_mips.py` `TextureQualitySliceTests`.
+- FIXED (viewer discarded shipped mip chains and BC blocks): the engine never decodes a model DDS on the CPU — `0x141db9090` parses only the header and copies the compressed block stream (BC7/BC1/BC4/...) with every shipped mip to the GPU (`ANNO1800-05-TEXTURES-DDS-PNG.md` §4.1, `RawDds.cs` in IslandEditor). The Python viewer decoded only mip 0 to RGBA8 and called `glGenerateMipmap`, so it showed viewer-generated mips instead of the game’s prefiltered chain and lost the shipped BC7 compression. New `app/dds_mips.py` parses single-surface compressed 2D DDS (DX10 BC7/BC1/BC2/BC3/BC4/BC5 linear+sRGB, legacy DXT1/3/5/BC4U/BC5U/ATI1/ATI2; rejects cubes/arrays/volumes/non-4-multiple top levels/broken chains like the engine). `gl_viewer._upload_texture` uploads every shipped level with `glCompressedTexImage2D` when the driver exposes the family extension (real probe: RTX 4090 OpenGL 4.6, `GL_ARB_TEXTURE_COMPRESSION_BPTC`, 1536² BC7 11 mips uploaded, no GL error) and only falls back to decoded-PNG `glTexImage2D` + `glGenerateMipmap` when unsupported or the DDS is non-block/broken. Filtering stays engine 8x anisotropic/trilinear (`complete` chains only; `_0.dds` chains are complete), no custom filter.
+- FIXED (DDS payload transport to the viewer): `app/anno_asset_browser.py` keeps a bounded DDS cache (`MATERIAL_DDS_CACHE_LIMIT`) populated by the PNG decode path and `decode_image` attaches `.anno_dds` to full-size standalone diffuse images. `rdm_glb.build(..., dds=...)` and `glb_materials.add_texture(png, dds)` embed the original DDS as a second `bufferView` referenced by `image.extras.annoRdaDdsView`; `patch_glb_document` takes `dds_loader` for all material maps (including splat/alpha-fade/water/plant-wind extras); `package_glb` rebases image extras and reuses the DDS view when sharing PNGs across parts (without that reuse the electricity_02 package grew 642 MB; with reuse 227 MB vs 140 MB PNG-only). `mesh_viewer.GlbModel._load_embedded_textures` re-attaches `.anno_dds` for the GL uploader. Viewer-only (`folder is None` build and standalone interactive meshes) embeds DDS; disk exports / Blender staging / static renders stay PNG-only GLBs. Verified real `electricity_02.cfg` viewer package: 30 images, 20 with shipped DDS (86,248,964 bytes), `GlbModel` base colour 21/21 and normal 13/13 images carry `.anno_dds`.
+- Tests: new `tests/test_dds_mips.py` (10: parser levels/formats/rejections, quality slice order, GLB extras, package merge rebase, viewer loader) and three upload tests in `tests/test_texture_detail.py`; full suite 1560 tests OK under `python -W error`.
+- Still open after this pass: Blender add-on `io_annocfg` converts only mip 0 to PNG (Blender generates its own mips); saved .blend project preview GLBs exported by Blender contain no DDS extras and fall back to PNG + GPU mips; the 4 shipped DDS files with non-4-multiple top levels and non-block/array formats fall back to the decoded path. Other open visual gaps from the third pass remain (1800 LUT/bloom/SSAO/cloud shadows/fog, 117 eye adaptation, water detail maps/scene refraction, cloth/hair/skin BRDFs, night-glow channel selection, studio LookDev constants).
+
+## C4b vertex data (117 GUID 2878 Production Forest Roman Wood) and cam-dependent foliage alpha (2026-12-20)
+
+- RESEARCH/FIXED (false "C4b vertex data on 3 material(s), engine use unknown" caveat on 117 GUID 2878): traced `forest_wood.cfg` -> `tree_strawberry_01_b.cfg` (ShaderID 23 tree material `tree_tint__soap_factorymaterial57_1dbdbb0_0`: `ENABLE_CAM_DEPEND_ALPHA=1`, terrain adaption/local pivots/plant AO 0) and library props `hand_broom_01.cfg` / `frame_saw_03.cfg` (ShaderID 8 `model_pbr.fx`, all vertex-colour flags 0). 117 shipped sources `model_base.fxh:29-38/129-143` declare `VSInModel.Color` only under `VERTEX_COLORED_TERRAIN_ADAPTION`, `VERTEX_COLORED_LOCAL_PIVOTS`, `VERTEX_COLOR_WIND_RIPPLES_ENABLED`, `ENABLE_CAM_DEPEND_ALPHA`, `APPLY_COLOR_ON_LEAFS_ONLY`, `MATERIAL_BLEND_ENABLED`, `PLANT_VERTEX_AO_ENABLED` or `MODEL_TREE_SHADER`; R = trunk/leaf mask (tree), G/B = local pivot offsets, B = terrain adaption intensity when G == 0, A = wind ripples / material blending / tree per-vertex AO. `prp_fields.vertex_data_role` now takes the CFG flags + ShaderID: tree = `tree leaf mask`; ShaderID 8 (and 21/22) with no vertex-colour define = `unused by material shader`; terrain adaption/local pivots = scene-only note; plant vertex AO = `per-vertex AO`; material blend / wind-ripple weights = explicit `(not drawn)` visual caveat instead of "engine use unknown". `cfg_text` records the 117 flags; `glb_materials` extras store `camDependentAlpha`, `plantVertexAO`, `materialBlend`, `windRipplesVertexColor`, `localPivots` and the role; `mesh_viewer` surfaces read them. GUID 2878 summary is now a single note (`terrain adaption weights, tree leaf mask, unused by material shader (data, not colour)`), no visual caveat.
+- FIXED (117 `ENABLE_CAM_DEPEND_ALPHA` foliage cards not thinned at grazing angles): ported `functions_vegetation.fxh:28-48 ComputeCameraAngleDependentAlpha`: `abs(dot(normalize(cross(ddx(posWS), ddy(posWS))), normalize(cam - posWS)))`, `LinearStep(0.30, 0.10, ndotv) * leafMask` (C4b R), subtracted from texture alpha (`max(0, alpha - subtract)`) before the alpha test (model_common.fxh:576/658-660, GetDiffuseColor). `plant_wind_117.corner_floats` now carries the effective C4b R leaf mask in `a_wind3.z` (1.0 when the attribute is absent, matching wind) and raw C4b A in `a_wind3.w`; plant_wind_1800 GLSL exposes `v_color_leaf` / `v_color_alpha` to the main and skinned fragment shaders. Real `forest_wood.cfg` package render verified: 26,686 triangles / 28 materials, tree material role `tree leaf mask`, `cam_dep_alpha=1`, render OK in Game and Forest worlds.
+- FIXED (117 `PLANT_VERTEX_AO_ENABLED` per-vertex AO not drawn): ported `functions_pbr.fxh:215-226`: `vertexAO = saturate(1 - (1 - C4b.a) * cPlantAOIntensity)`, `aoFactor *= vertexAO`, `albedo *= lerp(1, vertexAO, cPlantAoOnAlbedo)`; CFG/`model_plant` fields `cPlantAOIntensity` (default 1.0) and `cPlantAoOnAlbedo` (default 0.0) reach `plantWind` and the fragment uniforms `u_plant_vertex_ao` / `u_plant_ao_intensity` / `u_plant_ao_on_albedo` (105 117 CFGs set the flag).
+- Still open after this pass: 117 `MATERIAL_BLEND_ENABLED` (917 materials; second diffuse `c2ndModelDiffTex` + `GetMaterialBlendFactor`) and `VERTEX_COLOR_WIND_RIPPLES_ENABLED` (173; `input.VertexColor.a` scales wind-ripple strength) are parsed and reported as `(not drawn)` visual caveats but not rendered. `APPLY_COLOR_ON_LEAFS_ONLY` multiplies `GetObjectColor(instanceData)` (per-instance colour, not available for a lone asset; material `cDiffuseColor` already applies to the whole mesh as in `model_common.fxh:731`). Terrain adaption/local pivots remain scene-only notes.
+- Tests: new `tests/test_c4b_117.py` (8), `tests/test_prp_fields.py` (+3 role/caveat tests), `tests/test_plant_wind_117.py` (+2 C4b varying/layout tests). Full suite 1572 tests OK under `python -W error`.
+
+## Material blending and wind ripples (117 / 1800 ShaderID 8) (2026-12-20)
+
+- RESEARCH (whole 117 CFG scan): 917 materials set `MATERIAL_BLEND_ENABLED=1` (all ShaderID 8 `model_pbr.fx`; 913 author `c2ndModelNormalTex`; 242 set `MATERIAL_BLEND_NORMAL_MAP_ENABLED=1`; 635 set `HEIGHT_MAP_ENABLED=1`, of which 578 use a real height map and 57 the shipped `default_height.png`; `cMaterialBlendModifier` ranges -1..0.634). 3245 117 materials set `WIND_RIPPLES_ENABLED=1` (all ShaderID 8; all bind `clothripple01_1404.psd`; 58 set `VERTEX_COLOR_WIND_RIPPLES_ENABLED=1`, 3187 do not). Evidence: 117 `model_common.fxh:245-258/670-681/762-808`, `functions_pbr.fxh:258-265/1218-1240`, `functions_environment.fxh:7-70`; 1800 `functions_environment.fxh` uses the same ripple formulas without the 117 vertex-colour weight. `BlendSplat` = `saturate(sharpness * (saturate(a) - 1) + (sharpness + 1) * coverage)` (`functions.fxh:2287`), `LinearStep` = `saturate((x-min)/(max-min))` (`functions.fxh:123`).
+- FIXED (117 MATERIAL_BLEND_ENABLED second diffuse/normal layer not drawn): `cfg_text.material_records` now reads `MATERIAL_BLEND_NORMAL_MAP_ENABLED`, `cMaterialBlendModifier`, `c2ndModelDiffTex`, `c2ndModelNormalTex`, `HEIGHT_MAP_ENABLED`, `cHeightMap`; `glb_materials` binds the second diffuse/normal (`secondDiffuseTexture`/`secondNormalTexture`) and the height sampler (`heightMapTexture`, including the shipped `default_height.png` fallback only when material-blend height needs it; other engine placeholders stay ignored), with DDS payloads and prefetch; `package_glb` rebases the new texture slots. Viewer shader (`u_material_blend`, `u_material_blend_modifier`, `u_material_blend_normal`, `u_material_blend_height`, units 29-30): `blendFactor = saturate(C4b.a + modifier)`, height `saturate(4*((1-height)-1) + 5*blendFactor)`, linear diffuse `mix(primary, second, factor)` before `cDiffuseColor`, normal sample `mix(primary, second, factor)` before glow/gloss/normal decode, and day glow from the blended normal blue with `FixBC7GlowArtifacts` (`model_common.fxh:799-806`).
+- FIXED (WIND_RIPPLES_ENABLED normal + vertex ripple not drawn, both games): `cWindRippleTex` is bound as role `wind_ripple`; vertex shader mode 6 carriers (117 C4b users and 117/1800 ripple meshes) apply `ApplyWindRipplesVS` in game space: two `textureLod(..., 2.0)` samples of `coord * 0.5`, offset = product of green channels in -1..1, ground fade `LinearStep(0, 0.3, positionOS.y)`, displacement along wind direction x `cWindRippleMeshIntensity` x `min(windStrength, 1.5)`; 117 `VERTEX_COLOR_WIND_RIPPLES_ENABLED` scales `windStrength` by C4b alpha. Fragment shader applies `ApplyWindRipplesPS`: two hardware samples at wind-ripple coords, product of unbias normal RGB, `normalWS.xy += rippleNormal.xy * cWindRippleNormalIntensity * saturate(windStrength)`, normalize; X sign and world XZ coords are converted back to game space through the package mirror. Shadow depth pass applies the same vertex ripple. `plant_wind_1800.MODE_C4B = 6` carries `a_wind0.z = positionOS.y`, `a_wind1.z = mirror`, `a_wind3.z/w = C4b R/A` without swaying the mesh (`note_c4b_triangles`).
+- FIXED (roles/caveats): `prp_fields.vertex_data_role` now names material-blend and wind-ripple weights as drawn roles (only the vertex-colour ripple flag without `WIND_RIPPLES_ENABLED` stays `unused by material shader`), so 117 ShaderID 8 materials with these layers no longer show false `(not drawn)` visual caveats.
+- Verified real 117 packages: `caeso_depot_building_01.cfg` (blend + height + second diffuse/normal maps bound) and `fireplace_01.cfg` (wind-ripple material with ripple texture and mode-6 carrier) build, load and render OK in Game and Forest worlds; `caeso_generic_tower_01.cfg` (material blend normal flag 1) and `celtic_townhall_ruin.cfg` (9 blend materials, height blend) build and load with the expected surface flags and bound maps. `default_height.png` resolves to the shipped `default_height_0.dds`.
+- Tests: new `tests/test_material_blend_ripple.py` (13: CFG records, GLB extras and texture binding incl. default height placeholder, package rebase, surfaces, mode-6 layout, shader formulas) and two GL readback tests in `tests/test_plant_wind_1800.py` (mode-6 C4b varyings/mirror; ripple VS offset incl. C4b alpha weight and ground fade); updated `tests/test_prp_fields.py`. Full suite 1587 tests OK under `python -W error`.
+- Still open after this pass: third-pass visual gaps remain (1800 colour-grading LUT/bloom/SSAO/cloud shadows/fog, 117 eye adaptation, water detail maps/scene refraction, cloth/hair/skin BRDFs, night-glow channel selection, studio LookDev constants).
+
+## Sampler anisotropy read from game defines / installed 117 exe (2026-12-19, third pass)
+
+- FIXED (`gl_viewer.ENGINE_MAX_ANISOTROPY = 8.0` removed): 1800's `MAX_ANISOTROPY` is read from shipped `data/shaders/include/defines.fxh` (`8`, via shader_defines); 117 does not define it in shader text, so `app/engine_sampler.py` reads the installed Anno117.exe static-sampler table. Re-located on the installed (newer) 117 build: 13 entries × 0x20 at `0x145571868` (copy `0x14558fb18`), fields at +0 filter, +1..+3 address modes, +4 border, +5 comparison, +6 u16 max anisotropy; entries s7..s10 are anisotropic ×8. All 13 entries are validated before the value is used; a mismatch logs `NF-SAMPLER-STATE` and yields None (no number substituted).
+- FIXED (`MeshViewer` renderer initialization): `renderer.max_anisotropy = gl_viewer.engine_max_anisotropy(self)` is set before texture upload; `_configure_texture` clamps the engine value to the GL driver maximum. Tests construct renderers directly with `max_anisotropy` set.
+- Tests: new `tests/test_engine_sampler.py` (3); updated `tests/test_texture_detail.py`; full suite 1622 tests OK under `python -W error`.
+- Still open: remaining typed constants in lighting/sea/wind/particles/PRP classification and the hand-written GLSL renderer.
+
+## 1800 PRP material template merge (engine behaviour) (2026-12-19, fourth pass)
+
+- PORTED (1800 effect templates): `material_params.load_fx_schema` now also stores `effect_templates[effect_path]` from the preprocessed effect source, with keys split into components exactly as the engine property reader `sub_141ecd7f0` reads them (`color -> .r/.g/.b`, `float2/3/4` and `int2/3/4 -> .x/.y/.z/.w`). Component suffix literals are read at run time from installed Anno1800.exe (0x14520db80.., 0x14520dbc0..), alongside the grammar/type literals. 89 effect templates are produced from the installed 1800 archive (e.g. prop_plant.fx 22 keys, prop_simple_pbr.fx 20, prop_terrain.fx 18, model_pbr.fx 41).
+- PORTED (PRP material merge, `sub_141e7ba20` / `sub_141ec99b0` semantics): `prop_assets._merge_engine_material` resolves each PRP `<Material>` as engine template defaults overridden by document keys; `prop_material_records`/`prop_assets_from_root`/`PropSource` take the schema and effect path, and the browser supplies them (`glb_materials.prop_shader` -> shipped effect path, `archive.material_schema` -> effect template). Raw document fields stay in `prp_settings` for audit/classification, while material values (`cDiffuseColor.r/g/b`, `cAlphaRef`, `cEmissiveColor`, `cOpacity`, textures, flags) are read from the merged engine material.
+- Tests: `tests/test_material_fx1800.py` (+2: component template defaults, PRP merge); full suite 1624 tests OK under `python -W error`.
+
+## Engine material template defaults in the real CFG path (2026-12-19, fifth pass)
+
+- PORTED (engine material reader defaults): `cfg_text.material_records(..., game, install_root)` now builds the engine template defaults per CFG MATERIAL chunk. 117: defaults from the `.fxm` classes named in the chunk's `[Class]` group tags (`ModelCommon`, `PhysicallyBasedSubstance`, `ModelPlant`, ...). 1800: defaults from the effect's shipped template (`schema.effect_template(effect_path)`, effect path resolved through `effect_lookup` by owner class + ShaderID). Every material value read by the record path (`DIFFUSE_ENABLED`, `cDiffuseColor`, `cSpecularColor`, `cOpacity`, `cGlossinessFactor`, `cGlassReflectivity`, `cDiffuseOpacity`, `cAlphaRef`, dye/blend/height/vertex-colour flags, wind-ripple/material-blend fields, emissive colour) now falls back to the engine template default when the CFG omits it. `AssetBrowser._material_records_for` passes game/install root.
+- The real PRP path (`prop_assets` + browser) already merges `effect_template` defaults over document values; the browser supplies schema and prop-effect path.
+
+## decal_pbr ground materials lost normal / metal / height / parallax maps (2026-12-20, thirteenth pass)
+
+- CAUSE: `package_glb.decal_spec` read only the decal diffuse/color/opacity and `_write_decal_glb` wrote a textured 2x2 plane with no normal, metallic or height map. A CFG Terrain DECAL material (ShaderID 1 `decal_pbr.fx`, e.g. 1800 `agriculture_09` Hunter's Cabin: NORMAL_ENABLED=1, METALLIC_TEX_ENABLED=1, HEIGHT_MAP_ENABLED=1, PARALLAX_MAPPING_ENABLED=1, cParallaxScale=4.667, SELF_SHADOWING_ENABLED=1) therefore rendered with a constant geometric normal and no parallax: the ground looked like a flat painted sheet, while the RDM parts around it had full PBR channels.
+- FIX (`app/package_glb.py`, `app/anno_asset_browser.py`): `decal_spec` now keeps the DECAL block's `cfg_text.material_records` (with archive schema/game/install_root when available); `_write_decal_glb` runs the finished decal GLB through `glb_materials.patch_glb_document` (same contract as RDM parts) so normal (with gloss alpha + normal-blue glow), Anno metal/AO, height map/parallax and gloss extras are bound, while preserving decal `terrainDecal`, `shaderName` and `baseColorFactor` opacity (diffuse.a * cDiffuseOpacity) and keeping the glTF metallicFactor=1.0 for a bound metal map.
+- VERIFIED: headless build of 1800 `agriculture_09` package (12,355 triangles, 28 materials): decal material info `terrain_decal=True`, `shader_name=decal`, `has_normal_map=True`; surface `has_normal=1, normal_alpha_gloss=1, has_mr=1, mr_packed=0, has_glow=1, has_parallax=1, parallax_scale=4.667, parallax_self_shadow=1`; maps loaded normal / metallic_roughness / glow / height_fade (1280 px). Tests: `test_decal_package` (7), `test_terrain_cutout_decals` (9) pass.
+
+## 117 texture tiling, offset, rotation and flip (ENABLE_UV_TRANSFORM) (2026-12-20, seventeenth pass)
+
+- PROVEN in the shipped `model_common.fxh`: `ApplyUVTransform` (:224) changes the UV every material map samples with; `ApplyUVTransformToNormalTS` (:859) flips the tangent normal and turns it by -cTexRotation, without tiling. `functions_parallax.fxh` samples heights wrapped in 117, clamped in 1800. 1,173 shipped materials in 771 CFGs change their UVs this way; it was ignored in the viewer and in Blender.
+- CHANGED: `app/uv_transform.py` (same file in the add-on) holds the formula. The GLB keeps raw UVs and carries the setting as `extras.annoRda.uvTransform` and `KHR_texture_transform`; the viewer applies it to the UVs, the normal step and the 117 parallax wrap; the add-on puts one Mapping node before a material's textures.
+- CHECKED on `governors_villa_02`, `field_lavender` (270 degrees about the centre) and `residence_tier02_shack_01` (offset, uneven tiling, flip V): viewer UVs equal the shader formula; in headless Blender 5.3 every texture of the transformed materials is mapped, worst error 4e-7, by GLB and by add-on; the add-on exports the 12 materials unchanged. The shack's roof, invisible before, is drawn. Full suite 1,669 tests OK.
+
+## View and light directions of decal parallax (decal_pbr.fx, both games) (2026-12-20, eighteenth pass)
+
+- PROVEN (shipped shader): `decal_pbr.fx` takes ViewTS/LightTS in the decal's own untransformed frame, multiplies y by the vertex value `Aspect`, and in 117 applies `ApplyUVTransformToDirectionTS` (view: after Aspect; light: before it). It is the only shader that calls it; models use the transformed frame (`NO_TANGENT_FRAME_EXPORT` is always defined).
+- PROVEN (exe): Aspect = size.x / size.z, written at vertex +0x34 by the decal mesh builder: Anno1800.exe `0x141e6a490`; Anno117.exe `sub_142569680` (divide `0x1425698b5`, store `0x142569974`; caller `0x14256ade0` passes components 0 and 2 of the size vector). 117 addresses are from the analysed copy, not the newer installed exe. That the vector is the CFG's `Extents` is INFERRED.
+- CHANGED: `package_glb.decal_aspect` -> `annoRda.decalAspect` -> `gl_viewer` `parallax_direction`.
+- SCOPE: 3,344 height decals in 117 and 1,455 in 1800; on 551 and 380 the directions differ by more than 5% from before. Only 57 of those have a UV transform, the rest are non-square.
+- CHECKED: `stone_bridge_transition`, `beach_decal_01` (117) and `earth_street_01` (1800) rendered against the formula written out with axes taken from the mesh: 0 pixels differ for view and light; all decal pixels differed before.
+
+## Edge smoothing (both games) and Anno 117 sharpening (2026-12-20, nineteenth pass)
+
+- ADDED: `gl_antialias.py` + `gl_targets.py`: the frame is drawn at 8x (top step of the 1800 menu; 4x, 2x or off when the driver refuses). With effects, every 1800 sample is tone mapped before averaging, as `psBloomCombineAA` does. Display > Edge smoothing switches it off.
+- ADDED: `gl_sharpen.py` + `sharpen_117.py`: port of `csAmdOldCasSharpenOnly` on the scene-linear frame before tone mapping. Water and detected edges are left alone as in the game. Pixels beside the empty backdrop are also left alone (viewer rule: the backdrop is not scene light).
+- CHANGED: Anno 117 under the game's light always draws through the linear target (`gl_hdr.py`), so its decals and glass blend in linear light even without effects.
+- CHECKED: 117 `food_bakery`, 97,039 pixels against the formula on the CPU: largest difference 0.002 linear (half-float precision). 1800 `food_01`: 3.06% of pixels changed by smoothing, 0 by the sharpening code. 3800x1951 on an RTX 4090: 4.3 ms without, 5.4 ms with smoothing.
+- FIXED while testing: with smoothing off, an old smoothed frame replaced each new one (a reused local name in `render`). Covered by `ToggleTests`.
+- CHECKED: display scaling. With the app's `enable_dpi`, window and drawing size are both physical pixels at 150% scaling.
+- DONE (2026-12-23, `gl_antialias.SceneAntialiasing.resolve`), was OPEN: smoothed edges were too bright. The last averaging went straight into the window, where the graphics driver brightened it (half white, half black: 0.737; off-screen 0.498). Anno 1800's psBloomCombineAA takes the plain average. The frame is now averaged off-screen and copied. MEASURED: the window equals the plain average on every pixel (1800 South America and Arctic, 117 Celtic); against the old picture 0.9 to 2.6 % of the pixels changed, nearly all darker, by at most 80 of 255. That includes 117 and the ground grid's lines. If the driver refuses the off-screen picture, the old way is used and logged. Seen on one computer; other drivers may not have brightened.
+
+## User settings against the shaders (investigation, no code changed) (2026-12-20, twentieth pass)
+
+- FOUND (117 softer than the game): `model_common.fxh` `GetDiffuseColor` samples the colour texture with gradients x 0.5 in deferred shading, x 0.8 in forward. The viewer uses plain `texture()`. Earlier passes checked only `cUpscaleMipBias` and missed it. Anno 1800 has no such factor.
+- MEASURED: `food_bakery` at 1600x917, mean absolute Laplacian of green, plain against x 0.5: 9.64 to 11.72, 14.90 to 17.84, 14.73 to 16.66 and 13.47 to 15.39 at 1x, 2x, 4x and 8x zoom. Repeat runs were identical. In-memory shader copy, every mesh, one asset.
+- FOUND (117 colours): the region's colour table is not applied. It shifts mid grey from 99, 99, 99 to 104, 94, 88 (Roman) or 91, 97, 109 (Celtic). Details and open points in `shaders-117-1800.md`.
+- CORRECTED: the user's Anno 117 has Upscaling 1 (DLSS, Quality), so the game skips CAS there. The sharpening from the nineteenth pass matches Upscaling 0.
+
+## Anno 117 texture level and colour tables (added) (2026-12-20, twenty-first pass)
+
+- ADDED: `texture_detail_117.py` reads each effect's gradient factor from the shipped shaders (deferred value). 0.5 for `model_pbr`, `model_plant`, `decal_pbr`, `model_decal`, `model_street`, `model_skin` and others using `GetDiffuseColor`; 1 for trees, glass, cloth, water and terrain decals. `gl_viewer` samples the colour texture with `textureGrad`.
+- ADDED: the region's colour table between sharpening and tone map (`color_grade_117.py`, `exr_image.py`, `gl_color_grade.py`). Weights and open points: `shaders-117-1800.md`, "Colour grading tables".
+- CHECKED: drawn pixels against the formula on the CPU, worst difference 0.75 of 255: `food_bakery` (Celtic table, 39,564 pixels, mean change by the table 13.1) and `board_games` (Roman table, 57,590 pixels, 9.5). Anno 1800 `food_01` at two zooms: 0 pixels differ from before. Frame time at 1600x867 within 0.3 ms of before.
+- CHANGED afterwards, on the user's choice: assets under `roman_celtic` get the Roman light and table. The `food_bakery` check above was made with the Celtic table.
+
+## Ambient occlusion of Anno 1800 (2026-12-21)
+
+User: "Build darkening first".
+
+- PROVEN (Anno1800.exe and ambient_ssao.fx): pass `0x141dc28d0`, constants `0x141dc4120`; linear depth, 16-way de-interleaved occlusion (8 directions, 4 steps, jitter from the C runtime's rand with seed 0x17317), re-interleave, blur X, blur Y, power. The scene combines it with the material's own AO as the mean of min(a, b) and a * b, then AOIntensity.
+- NOW (files split since: the shared parts are `occlusion_numbers.py`, `ssao_glsl.py` and `gl_ambient_occlusion.py`, 1800's passes `gl_ambient_occlusion_1800.py`): `app/ambient_occlusion_1800.py` reads the numbers from the exe and the far plane from enginesettings/default.xml; `app/ssao_shader_1800.py` respells the shipped shader text as GLSL at run time; `app/gl_ambient_occlusion.py` runs the passes. Only in Game shading of 1800; always on there, without a switch. An unreadable number or shader means no occlusion and an NF report. The Display toggle's old approximation adds no darkening while the game's is on.
+- WHO TAKES PART: buildings (model_pbr) cast and receive; plants and grass cast only; ordinary SimplePBR props, cloth and glass do neither; props with `<ForceZPrePass>` (quays) cast only; CFGs with RenderPropertyFlags bit 22 do neither.
+- MEASURED: against an independent CPU version of the HLSL, 2 models, 6 views, all sizes modulo 4: raw occlusion differs by at most 1/255 from the same depth. agriculture_colony01_01: 8 % of the pixels darker than 0.9; frame time 5.9 ms with and 5.8 ms without. Anno 117, Studio, Rendered and orthographic pictures were identical to the version before.
+- FIXED in review: `dict.get` never asked for the wind and ripple uniforms, so plants stood still in the occlusion; terrain cut-outs (pools, pits) were covered by the ground decal; back faces hidden in the picture still darkened it.
+- APPROXIMATE: ground decals stand in for the island terrain. Scene depth is D24, the game's is INFERRED D32F.
+- TESTS: `test_ambient_occlusion_1800` (10); suite 1,827 OK.
+
+## Material and Rendered as in Blender (2026-12-21)
+
+User: "Rebuild both", "how material botton needs to function", "Add the controls".
+
+Source: Blender 5.3's own code (`rna_space.cc`, `space_view3d.py`, `eevee_lookdev.cc`, `eevee_world.cc`, `eevee_surf_world.bsl.hh`, `eevee_lightprobe_sphere_bake.bsl.hh`) and its shipped studio worlds (CC0).
+- **Shading rebuilt.** A studio world is split as EEVEE splits it: what is brighter than `sun_threshold` is one sun with a shadow, the rest a second-order sky (`app/studio_worlds.py`, generated). Mean colours against Blender renders of the same worlds differ by 4.6 to 12.0 of 255.
+- **Controls added** ("Lighting..." beside the world list, `app/studio_controls.py`): Scene Lights (the asset's lamps), Scene World (the game's own light), World Space Lighting, Rotation, Strength, World Opacity, Blur, with Blender's ranges and start values (0, 1, 0, 0.5, on). Material starts with Scene Lights and Scene World off, Rendered with both on; only these two are kept per mode, the studio world and its settings are shared, as in `View3DShading`. The settings stay when another asset opens; a restart resets them.
+- **Rules** (`app/studio_lighting.py`): Rotation and camera-following light turn sky, sun, shadow, smoke light and picture with one matrix. `tools/studio_worlds_from_blender.py` writes the sharp pictures (`app/studio_pictures/`, 1024x512, 1.1 to 1.9 MB each); `app/gl_studio_blur.py` blurs them on the graphics card with EEVEE's own filter when the world or the strength changes (about 1.2 ms; against the earlier CPU-made levels: mean difference 0.08 to 0.14 %, worst 0.4 %). `app/gl_studio_background.py` draws the result into the scene-linear frame; above Blur 0.84 it passes into the first-order sky, dampened as Blender does so it no longer turns black opposite a strong sky. Every shaded studio frame takes the HDR route. In a parallel view the whole background is one colour, as in Blender.
+- **Changed with it:** a studio frame with see-through pixels now merges with the window colour as Blender's viewport does (tone map, then add the background in linear display light); game light is unchanged.
+- **Measured** on production_colony02_36 (1800): pixels changed against the start values: Strength 2 31.7 %, Rotation 120 25.5 %, camera-following 28.5 %, opacity 1 69.1 %; 7 to 14 ms per frame, 118 to 177 ms once when a world's picture is first shown.
+- **Limits:** reflections use the smooth sky, not the picture; AgX is an approximation; the sun's penumbra is a viewer choice (Blender: 0.526 degrees); the controls were checked against Blender's source, not against a picture of its viewport.
+- `test_point_light_formulas_are_in_the_shader` expected three lit branches; the rebuild merged the two studio ones, so it now expects two.
+
+## 117 lamps shone too far and too bright (2026-12-22)
+
+- Cause: `scene_markers` left LightFactor out, so every 117 lamp reached 5 times too far and was 25 times too bright.
+- PROVEN (installed Anno117.exe): reach = scale x sqrt(area x intensity x LightFactor / LightFalloffEps) at `0x142330342`;
+  colour x LightFactor at `0x14232fdd1`; colour x 3 at the upload, `0x14258510e`. globals.xml: LightFactor 0.04,
+  LightFalloffEps 0.008.
+- PROVEN 2026-12-23 (both Anno117.exe builds): the colour counts Diffuse.a twice. The LIGHT reader multiplies rgb by it
+  (`0x142330693` to `0x1423306bb`), the update raises that to 2.2 (`0x14232ec3c`) and multiplies by it again (`0x14232ec7b`).
+  `light_color_at` does the same, so the 117 Rudolph (red, 5) really floods itself with red; 1800's reaches 0.02 units.
+  Installed exe: `0x1423317c3` to `0x1423317eb`, `0x14232fd6c` and `0x14232fdab`. Both functions and the power function were
+  compared whole in Binary Ninja (`IslandEditor-Old/tools/binja/queries/compare_build.py`): 1,798 instructions, equal but for two
+  moved jump tables. The installed addresses noted here on 2026-12-22 for reach and LightFactor were wrong and are corrected.
+- Fix: `app/lamp_rules_117.py` reads all three at run time. When one is missing it is reported and the lamps stay dark.
+  Anno 1800 lamps are unchanged.
+- Data: 6,683 lamps in 1,073 shipped CFGs; median reach was 6.6 units, now 1.3 (before scale; median authored Range 1.0).
+- Measured on one asset, the Celtic dairy in the Night world: lamps change 2,424 pixels (102,954 before).
+- Tests: full suite 2,156 OK.
+
+## Random choices are the games' own (2026-12-22)
+
+User: "we dont gues. we do it based on the game rules".
+
+- CAUSE: people were drawn from an invented seed (the CFG path) with Python's dice; clothing colours came from a path hash;
+  lit windows were always the red channel; an 1800 object drew only its first `VariationEnabled` container and its first prop.
+- RULES (PROVEN per game): feedback people: `docs/shared/engine/feedback-actors-timing.md` §16. Model number: four TEA rounds of the
+  model object's address; 1800 `0x141caa610` value % 3 at bits 5-6 (model_base.fxh GetRandomValue), 117 `0x1424b4630`
+  (installed `0x1424b59ca`) three bits (functions_model.fxh:129): palette column = number % width (model_common.fxh:989,
+  so columns from 8 on never show), window channel = number % 3 (:886); 1800 the number itself (:478).
+  1800 containers `0x141cbc9f0`: value % 100 < VariationProbability shows prop value % count, else none; each on its own.
+- An address has no meaning outside its run, so the viewer draws an evenly spread number per placed model and keeps it
+  while the app runs (`model_random.py`).
+- COUNTED: 773 CFGs of 1800 have `VariationEnabled` containers, no 117 one. No shipped `.fc` of either game uses asset groups.
+- CHECKED: 117 bardic_hall_01, pasture_camels; 1800 workshop_07, agriculture_colony01_01, park_props_system_1x1_17, each
+  built twice in one run: equal. Numbers measured, pictures not compared with the game.
+- A CHANGE OF STATE KEEPS THE PEOPLE (PROVEN): a person is chosen only while the place is empty (1800 `0x144033e10`, 117
+  `0x144572540`), and the spawner does not look at the state. So the State picker changes what they do, not who they are.
+- A person keeps its clothing colour too: its models are numbered by the person, not by how many equal ones are shown
+  (found by the second review: 363 of 760 people of coliseum_medium changed clothes with the state).
+- A container without VariationProbability takes the constructor default (100, `0x141cbe660`); no shipped file needs it.
+- Another level of detail keeps colours and windows too. A mesh shown on its own keeps its number while the app runs.
+- LIMIT: a static Blender picture stored on disk by an earlier run shows that run's people and colours. The Blender 3D
+  button draws colours of its own (as many numbers as the game has), so they differ from the viewer's.
+- TESTS: `test_feedback_random`, `test_model_random`.
+
+## Every asset in the light of its own region (2026-12-22)
+
+User: "Yes, both games".
+
+- CAUSE: 1800 showed every asset in `moderate_01`; 117 picked its ambient from words typed in for the path.
+- FIXED: `region_ambients.py` reads both links from the open game. An asset's regions: `AssociatedRegions` of the asset, its
+  parents, its template, else the default of the Building property. A region's ambient: `GlobalAmbientName` in the
+  `gamedata.data` of its first map template (`MapTemplate`: TemplateRegion, TemplateFilename).
+- FOUND, each game from its own files: 117 Roman `amb_roman_01`, Celtic `amb_celtic_01`, Egyptian `amb_egypt_01`. 1800
+  Moderate `moderate_01_day_night`, Colony01 `south_america_caribic_01`, Arctic `dlc03_01`, Africa `colony_02`. The other
+  maps of a region name the same one, except one Celtic map (`amb_egypt_01`) and two special maps of 1800.
+- COUNTED over all graphics CFGs: 220 of 19,444 change their light in 117 and 2,353 of 7,867 in 1800. Before, 189 and 451
+  models stood in a region their data does not list; now none.
+- VIEWER'S CHOICE: an asset of several regions takes the one its path names, else the first.
+- INFERRED: 17,927 CFGs of 117 and 5,723 of 1800 belong to no asset with a region. They are placed by the names in their
+  path, else in the first region. The log line "ambient of the region" gives the reason.
+- 117 VOLCANO: a phase that plays the shown sequence brings its own ambient (eruption: `amb_roman_dlc01_eruption_01`).
+  APPROXIMATE: it is shown throughout, without the blends and the phase's later ambients.
+- `sky_117.json` is keyed by ambient and holds the two volcano ambients too; `tools/bake_sky_117.py --missing` adds new ones.
+- NOT FOUND: the eruption's colour table (`roman_dlc01_02_hdr.exr`) is not in the archives, so that view has none (logged,
+  NF-COLOR-TABLE-117). It crashed the view at first: `AssetBrowser._entry_bytes` was defined twice and the second one
+  raised for a missing file. The second one is removed.
+- TESTS: `test_region_ambients`, `test_game_lighting`.
+- DONE (2026-12-23), was OPEN: 1800's colour table is not applied. See "Colour table of Anno 1800 (2026-12-23)".
+
+## Colour table of Anno 1800 (2026-12-23)
+
+- DONE (2026-12-23, `color_table_1800.py`, `gl_hdr.graded_1800`), was OPEN: the ambient's colour table (`<LUTTexturePath>`) is applied. Old World and Africa use `moderate_mr.png`, the Arctic `colony03_lut_02.png`, South America has none.
+- PROVEN in Anno1800.exe (class CPostColorGrading, inside CPostEffectManager at +0x1f0): 0x141ee47e0 creates a 32x32x32 texture in format 6 (not sRGB in the format list 0x1451ebf40) and asks for the file; 0x141ee49d0 copies the bytes of the image's top left strip unchanged: red = column in the tile, green = row, blue = tile. The shipped `color_reference.png` read this way gives every colour back within 0.52 of 255 (rounding).
+- PROVEN: 0x141e95bc0 gives the first table the share min(1, value / 100). The session starts the value at 100 (0x141dbb0db); only the script function 0x141c688f0 changes it. So `<LUTTexturePath1>` has share 0. 0x141ee4120 sets the share to 0 while a file is not loaded.
+- PROVEN (`default.pfx`, `posteffect_colorgrade.fx`): the lookup comes after BloomCombineAA, on the averaged, finished display colour, without a half texel offset. That differs from 117, which grades the scene light before its tone map. Every number is read from the exe with its instruction checked; anything missing gives no grading and `NF-COLOR-TABLE-1800` in the log.
+- MEASURED on `residence_colony01_tier01_01`: against the rule worked out in Python from the shipped table, the middle error is 0.54 (Old World) and 0.58 (Arctic) of 255, 99 % of the pixels are within 1.1, about 30 of 54,000 are over 2. Average shift: -2, -3, -4 (Old World), -13, -2, +9 (Arctic). South America and 117 (Celtic and Egypt) are identical to the pixel.
+- Side effect: an 1800 frame with a table is always drawn in scene light first (`gl_hdr`), also without effects, and its edge samples get the game's plain average.
+- NOT CHECKED: no comparison with a game screenshot. The game's dither before the table is not drawn. 20 ambients name `.psd` files that are not shipped; how the game resolves those is UNKNOWN, and no region's own ambient does.
+
+## Anno 117 materials without a colour texture (2026-12-23)
+
+- DONE (`null_texture_117.py`, `glb_materials.py`): the coal buckets of Military Roman Weapons (GUID 3170) were white. Their material switches `DIFFUSE_ENABLED` on but has no `cModelDiffTex` tag. The viewer put `default_model_diffuse_0.dds` (white) there; the game samples zeros. Shader 8 discards pixels below alpha 0.3, so the game draws nothing. No colour is made up for them.
+- PROVEN in the analysed Anno117.exe: the value reader 0x142618250 (case 0xe) starts from an empty path and always overwrites the parameter's `.fxm` default with what it read. The loader 0x14ae7bca0 turns an empty path into no texture. 0x1426128e0 writes slot 0 for that. 0x142401fe0 puts an entry without texture in slot 0 and fills all 0x8000 slots with the device's `DefaultTexture` (+0x298). 0x1423873f0 makes that one from 0x180 zeroed bytes in format 5, which the table 0x146bd6520 maps to 28 (R8G8B8A8_UNORM).
+- PROVEN (`model_common.fxh`): `GetDiffuseColor` takes the sample as it is, and `AlphaTest` runs in the depth pass and in the colour pass.
+- PROVEN in the installed exe too: 0x142403130, 0x142388520, 0x142389d50, 0x142613a30 (slot 0 and its texture) and 0x1426193a0 (value reader) are the same code; the loader 0x14afcca60 has the same empty-path branch, only its filler instructions differ.
+- COUNTED: 36 of 90,039 materials in the 117 CFGs, in 32 files: coal props and heaps, quay nets, tent parts, sling, pouch, a few decals. `sling_01` and `pouch_01` consist of nothing else and show empty.
+- 1800 is unchanged: its reader is not decoded for this case. Only five materials of the world map (ShaderID 17) are in the same state.
+- NOT CHECKED: no comparison with a game screenshot. A texture that is named but not shipped: see the next section.
+- TESTS: `test_null_texture_117` (both games).
+
+## Anno 117 pictures that are named but not shipped (2026-12-24)
+
+- PROBLEM: `granite_blocks.cfg` stood on a white sheet. Its DECAL names `residence_tier01_estate01_ground_diff.psd`, which no archive has.
+- DONE: a ground plane without its picture is left out in both games and listed under Dependencies (`_collect_cfg_package_nodes`). In MODEL materials such a texture is now zeros in 117 as in 1800 (`null_texture_117.mark`); it was white.
+- PROVEN in the analysed Anno117.exe: the name makes a texture object all the same (0x142603490, 0x142602b60; its size +0xa4 stays 0 when the file is not found). 0x1423917f0 reads nothing for size 0 and queues an empty result. 0x142401cc0 gives the texture a slot of its own. 0x142400ae0 writes the engine's `DefaultTexture` (zeros, see above) into the slot of a texture whose view (+0x140) is missing. 0x1423a1750 makes a view only when there is a resource (+0x128).
+- NOT READ: the step between the queue of finished loads (+0x20b0) and 0x1423923c0.
+- COUNTED: ground planes in files under `buildings`: 117 31 of 3,931 (9 pictures), 1800 2 of 3,063 (1 picture). All switched-on materials of the 117 CFGs: 191 of 87,364, in 121 files, 143 of them ShaderID 8.
+- NOT A FAULT: the walls of `granite_blocks` are flat and almost black. Its materials are ShaderID 18 with dark colours and no pictures, an unfinished model. The mentions found in 117's assets.xml name `granite_blocks_workarea.cfg`.
+- NOT A FAULT: the plain grey tower on the deck of 117 `flagship_01.cfg`. `flagship_01_tower_01.cfg` has ShaderID 18 and one grey, no pictures. Only this file places it; the ship of the game (GUID 5473, Latium Flagship) is built from front_m_01, middle_m_01 and back_m_01. A clicked part whose material names no picture says so since 2026-12-24 (`cfg_blocks.names_a_picture`, `clicked_facts`).
+- NOTHING TO DO: `RENDER_BEFORE_DECALS` (117 only; reader `0x1424b1e00`, bit 0 at +0x5e; pass "Model before decals" registered in `0x1422ab8e0`; its user is UNKNOWN). 579 materials of 41 flat models: ground plates, canal borders, stone bases. Only 34 files also hold a decal, at the plate's height, and the app draws decals after all models with an offset, so they lie on top as in the game. (That is the Python program. Its user is found: 0x1424b5cb0, `ANNO117-OPTIMIZATION-MAP.md` 3.4; the Rust program draws by that order, `Turn`, after version nine. Counted again: 56 files.) `WATER_CUTOUT_ENABLED` (second user `0x142415220`) only keeps the sea off a part; the app draws no sea.
+- NOT CHECKED: no comparison with a game screenshot.
+- TESTS: `test_unshipped_textures`, `test_null_texture_117`.
+
+## Anno 1800 materials whose colour texture is not shipped (2026-12-24)
+
+- PROBLEM: the river mine (`river_mine_pump_building.cfg`) had a white sheet over its rocks. The material names `test_data/graphics/landscape/addon_01/portfolio_rocks/maps/rock_01_diff.psd`, a developer's file; the viewer put `default_model_diffuse_0.dds` (white) there.
+- DONE (`null_texture_1800.py`, marked in `_converted_material_records`, bound in `glb_materials.py`): zeros in colour and alpha. The alpha test then discards the surface, so nothing is drawn; the textured rock of another part is under it.
+- PROVEN in the analysed Anno1800.exe: the lookup 0x141ebca50 replaces such a file only when the options `EnableTestDataHighlighting` or `EnableFailureHighlighting` are on; 0x140a6d1a0 sets both to 0. The binder 0x141d42eb0 takes the effect manager's default view when a variable has no texture, or the texture has no view (0x141d688a0 returns none for an empty list). 0x141d54590 makes those views from no resource, which Direct3D reads as zero.
+- PROVEN (2026-12-27, installed 1800 exe; `ANNO1800-MGR-TextureManager.md` 9.1): a missing texture ends in the tree `mgr+0x1e0` as an empty texture object: after the raw-name fallback (`0x141ec17ac`/`0x141ec1943`) the open fails in `0x141f78c80` (0x1400750c0 returns 0 at 0x141f78dc2), request+0x41 is set with an empty buffer list so `0x141d5ad50` queues no upload (0x141d5ad90), no DDS parse/upload is reached (the view list `tex+0x160..0x168` stays empty; `0x141d688b0` returns 0). The model is still drawn with the default null view (`0x141d42eb0`/`0x141d54590`), read as zeros. The only substitution paths (`0x141ebca50`: `renderEngine+0x70` FailureTextureFileName and `+0xb0` TestDataTextureFileName) are empty unless `Debugging.EnableFailureHighlighting`/`EnableTestDataHighlighting` is on; both default false (`0x140a6d1a0`, stores at `0x140a6d6a6` and `0x140a6d704`; copied only when set by `0x1400e2b00`).
+- CHECKED AGAIN in the installed 1800 exe (archives helper, 2026-12-27): 0x141f78dc2, 0x141f78f95, 0x141d5ad90, 0x141d68934, 0x141d42fb6 to 0x141d430cc. The binder picks its stand-in by the kind of picture, not by which map it is, so a normal or metal map that is named and not shipped is zeros as well. The view has the resource 0 (0x141d54673, 0x141d6aab5), format 1Ch and mapping 1688h.
+- INFERRED: that alpha is 0 too. "Reads 0s" is a rule of Direct3D 12 (Microsoft, CreateShaderResourceView without a resource), which does not name alpha; the Direct3D 11 way through the exe was not followed.
+- Rust: `rust/files/src/zeros.rs` does so for each map that is switched on, named, known to the effect and not shipped (archives helper's package, not installed yet).
+  Looked at 2026-12-27: the pond `irrigation_channel_ground.cfg` from four sides in 4K, v0.0.10 beside it: nothing black, nothing gone, 1 to 15 % of the dots a little brighter or darker.
+- Anno 1800, grass that sways was too pale (found 2026-12-27 in `ruined_village_01.cfg`, `grass_jungle_02.prp`; mended in the archives helper's package, not installed): `factor` in
+  `rust/render/src/looks.rs` made each prop with wind values white, except those of `prop_plant.fx`, and with that dropped the colour from the list `<Colors>` of its .prp. The
+  shader leaves out only `cDiffuseColor` of the material; it multiplies with the colour of the object (`prop_terrain_object.fxh:423`). Measured, new against old: 0.77 / 0.86 / 0.75.
+- COUNTED: 11 of the 8,960 material records read from the 7,927 1800 CFGs, all ShaderID 8: river mine 1, aqua farm module 2, harbor_system_07 5 (its mesh is not shipped either), production_colony03_17_attachment 1, temple_kit_dirtplane 1, audio_spot 1.
+- NOT CHECKED: no comparison with a game screenshot. Other maps (normal, metallic) that are not shipped keep the viewer's neutral value. 117 is unchanged: the comparison of both games found 0 of 80 objects changed in each.
+- NOT A FAULT: the pale field of `agriculture_04_fence_system.cfg` (ShaderID 1) has `DIFFUSE_ENABLED` 0. `model_common.fxh` gives solid 0.5 grey times `cDiffuseColor` (1) there, which the viewer draws; in full sun it looks almost white.
+- TESTS: `test_null_texture_1800` (both games).
+
+## Material colours in the viewer (2026-12-23)
+
+- PROBLEM: the viewer and its GLBs multiplied textures by `cDiffuseColor` as the file writes it. The shader works in linear light, so every colour below 1 came out too bright.
+- PROVEN, Anno 117: `0x14238edb0` case 8 raises a value of type `color` to 2.2 before the shader gets it (constant `0x14631f300`). `cDiffuseColor` is `color` in all five `.fxm` that declare it, `cEmissiveColor` in `model_common.fxm`.
+- PROVEN, Anno 1800: `0x141eca7e0` case 8 does the same (`powf` with `0x400ccccd`). Every `.fx` and `model_materials.fxh` that declare `cDiffuseColor` or `cEmissiveColor` declare them as `color`. Neither function clamps.
+- CHANGE: `app/material_colour.py` converts with the exponent read from the shown game's `functions.fxh`. Used for models, props, water and ground decals (`glb_materials.py`, `package_glb.decal_spec`) and for glow (`mesh_viewer.py`, which had 2.2 typed in). The 0.5 of a switched-off diffuse texture is multiplied after the conversion, as in `model_common.fxh`. An unreadable exponent is logged and the colour stays as written.
+- SAME AS BEFORE: the material panel shows the file's value; the slow renderer without OpenGL multiplies picture colours, so it uses the file's value too. 117 water turns the colour back itself (`model_water.fx:273`), as the game does.
+- MEASURED: one viewer, same model, only the colour switched; two runs with the same colour differ in 0 pixels. Mean RGB of the changed pixels: 117 `residence_tier01_03_skin_01` 82/83/82 -> 66/66/65, 117 `ornament_2x2_fountain_02` (water) 106/147/149 -> 103/139/140, 1800 `destruction_stone_building_04` 74/74/61 -> 63/65/51, 1800 mall `small_fountain` (water) 182/190/196 -> 182/186/193. Colours above 1 (some trees) get brighter, as they should.
+- COUNTED: a colour other than white is in 15,528 of 89,705 materials of the 117 CFGs and 4,930 of 26,990 of the 1800 CFGs. `audit_games_apart` on 80 objects per game: only the model part changed, in 37 (117) and 45 (1800).
+- NOT CHECKED: no comparison with a game screenshot.
+- TESTS: `test_material_colour` (both games).
+
+## Shine colour removed (2026-12-23)
+
+- PROBLEM: the viewer multiplied the 0.04 reflectance by `cSpecularColor`. No shipped shader reads it: only 1800 `prop_decal.fx` and `cloth.fx` declare it, 117 never names it.
+- PROVEN: both games' `functions_lighting_base.fxh` use a fixed dielectric colour of 0.04.
+- CHANGE: the value is no longer read, written to the GLB or drawn. `prp_fields.UNUSED_BY_SHADERS` lists it as ignored.
+- COUNTED: other than 1 in 397 CFGs and 4 props of Anno 1800, mostly cloth (0.2, drawn too dull) and quest objects (0, no shine at all); in no file of Anno 117.
+- CHECKED: `audit_games_apart`: 117 unchanged; in 1800 the material records differ by this entry only (compared in full for two objects), positions are the same.
+- TESTS: `test_asset_material_resolution`, `test_gl_viewer_post`.
+
+## Glow strength of both games (2026-12-23)
+
+- PROBLEM: the viewer gave the shaders `GlowBrightness` and `NightGlowBrightness` as the ambient file writes them. Both engines change them first, each in its own way.
+- PROVEN, Anno 1800: `0x141e79570` raises both to 2.2 (loaded at `0x141e796d5`) and stores them at light +0x150 and +0x154.
+- PROVEN, Anno 117: `0x142583480` (installed: `0x14258467d`) raises both to 2.2, then multiplies by `GlowFactor` (10) and `NightGlowFactor` (0.1) of `globals.xml`, read by `0x14acf29f0` into light manager +0x138 and +0x13c. `0x142563a80` copies the results to `cGlowBrightness` (block +0xc0) and `cNightGlowBrightness` (+0xe0).
+- CHANGE: `app/glow_strength.py`, one rule per game; the power is read from the installed exe, the factors from `globals.xml`. A number that is NOT FOUND is logged and that glow is not drawn.
+- RESULT for the regions' own lights, day glow / night glow: all three 117 regions 1.5 / 1.5 -> 24.4 / 0.244; 1800 Moderate and Arctic 4.59 / 2.44, Colony01 and Africa 4.59 / 1.49.
+- MEASURED at night, mean RGB of the changed pixels: 117 `residence_tier02_11` windows 60/28/6 -> 100/48/5; 1800 `heavy_04` 121/90/61 -> 141/117/77.
+- FOLLOWS: 117's additive particles take the same night value (`functions_particles.fxh:208`), so they are about 6 times dimmer than before in the game's light.
+- NOT CHECKED: no comparison with a game screenshot. In the studio worlds nothing changed.
+- OPEN: `particle_117.NIGHT_GLOW_BRIGHTNESS` (studio worlds only) and the tone mapping's 0.1 and 0.7 in `gl_viewer.py` are still typed; the latter equal `TonemapLowEdge` and `TonemapLowPower` of `globals.xml`.
+- TESTS: `test_glow_strength` (both games).
+
+## Bloom of both games (2026-12-23)
+
+- PROBLEM: bright things (fires, lamps, hot metal) had no soft halo. Both games add one in a pass of their own; the two share nothing but the idea.
+- PROVEN, Anno 1800 (`0x141ee6030`, `default.pfx`, `posteffect_aa_bloom.fx`): BloomBias and BloomBrightness of the ambient are raised to 2.2 (loaded at `0x141ee60c8`), PostBlur is used as written. Bright part at half size, four blurs (the last two twice as wide), then `scene + 0.75 * first + 0.25 * second` (PostBlur takes the scene away) before the tone map of every sample; the colour table follows. The shader's numbers are read from its source.
+- PROVEN, Anno 117 (`0x1425879f0`, `light.fx`): highlight at half size `pow(max(length - threshold, 0), 1.2)`, 13 samples per level down to a smallest side of 3, mixed back up with weight 0.3. Lens flare from the fourth level: 4 fading ghosts and a ring, red and blue 2 pixels apart, blurred by the bell curve of `0x14257fd40`. Result: `mix(1, lens dirt, 0.8) * (0.6 * bloom + 0.01 * flare)`. All numbers come from the constructor of the installed exe (`0x14ae3bb29` to `0x14ae3bbd7`), the dirt from `lensdirt2_0.dds`.
+- PROVEN, Anno 117 threshold: `BloomThreshold` as written. A file without the tag keeps the structure's own 2.0 (`0x14a3be180`; `0x14042e810` leaves a missing tag's field alone). All Roman and Celtic lights are such files: they only have `BloomBias`, which this exe does not know.
+- PROVEN, Anno 117: the flare is off only while `0x142427650` makes impostor pictures. `BloomBrightness` is not used by the pass.
+- INFERRED, Anno 117: bloom works on the picture after the colour table and is added after it, before the tone map (pass list `0x1422ab8e0`, shared picture at engine +0x5a8).
+- CHANGE: `bloom_1800.py` and `bloom_117.py` read the numbers, `gl_bloom.py` runs the passes, `gl_hdr.py` adds the result. A number or the dirt picture NOT FOUND is logged and that game's bloom is not drawn. Studio worlds have no bloom.
+- MEASURED (pixels changed by more than 4 of 255, day / night; bloom off against on in one viewer): 1800 `heavy_04` 3104 / 2883; 117 `heavy_glass` 41 / 3904, `forest_coal` 14 / 388, `residence_tier02_11` 0 / 1 (nothing on it is brighter than the threshold). `heavy_04` by day flickers by 541 pixels on its own. Extra time per frame: none measurable for 1800, up to 2 ms for 117.
+- VIEWER'S CHOICE: over the empty background the halo is added in linear display light. The game always has ground there; 1800's shader hides bloom where nothing is drawn.
+- ADDED, Anno 1800 (`banding_1800.py`, `gl_banding.py`): the last step of the same shader, `FixBanding`. After the tone map and before the colour table it adds `(noise * 2 - 1) / 128` from `blue_noise_32_0.dds` (path read from the exe, loaded at `0x141e66874`), so that smooth areas show no colour steps. INFERRED: the noise is used as stored, not as sRGB. MEASURED on `heavy_04`: the mean colour stays the same (29.915/33.140/36.399 without, 29.915/33.140/36.398 with).
+- LEFT OUT: 1800's eye adaptation in that shader. It needs CPostEffectManager +0x330, which its constructor sets to 0 (`0x141e8416e`), and no write to that field was found in the post effect code. Also the switch that turns 1800's bloom off (bit 5 of [`0x1462d7748`] + 0x310; its writer was not traced), the darkening around build grids (`cDarkeningFactor`) and the user's gamma setting (`GammaAdjust`), which belong to play, not to an asset.
+- NOT CHECKED: no comparison with a game screenshot.
+- WATCH OUT: texture slot 7 holds the bone palette through the whole frame; the final step may only use 0 to 6 (a test checks it).
+- TESTS: `test_bloom` (both games).
+
+## Stone, ice and snow on rocks, Anno 1800 (2026-12-24)
+
+Rocks, pebbles, ice floes and snow (`.prp` of `<Type>Terrain`) looked plain white: their models carry a white picture, and the game lays the landscape's stone over it. `app/terrain_stone_1800.py`. Viewer label CLOSE.
+
+- PROVEN in the files: 221 of 3,405 `.prp` use it. 183 wear the stone (`ENABLE_TERRAIN_MATERIAL`), 12 ice and snow (`ENABLE_ARCTIC_SHADING`), 26 both. 220 CFGs place 1,070 of them, e.g. the mining slots and `rock_moderate_10.cfg`. No `.prp` of Anno 117 has these tags, so nothing of it applies there.
+- PORTED whole, as the shipped text (`hlsl_glsl`), once for each of the three settings: psProp of `prop_terrain.fx` up to its lighting, `SampleTerrainTextures`, and from `functions_terrain.fxh` the three-sided weights and normals, `GetArcticTerrainGloss`, `AddArcticTerrainIceEffect` and `GetArcticTerrainSubSurfaceScattering` with `SampleShadowmapDelta`. No number is typed; a part that is not found is logged (`NF-TERRAIN-STONE`) and the rock keeps its own texture.
+  - Stone: laid on from three sides at world position / `cTerrainTexRepetition`; the rock's own picture adds only its fine contrast.
+  - Ice and snow: red and green of the spec picture. They set the gloss, show a layer below the ice, and let light through, more where less of the rock lies between the place and the sun (read from the shadow map as plain depths, texture unit 45 with its own sampler).
+  - Kept as shipped: the shader takes ddx twice, for ddy too, when it reads the layer below the ice.
+- A fourth version of the scene shader, `STONE` (28 of 32 textures). cLgtDirectionUncapped comes with the light (`uncapped_sun`).
+- PROVEN: the directions the app builds from the texture coordinates are vsProp's negated tangents (pebbles_01_lod0: the stored tangent points against them, mean -0.85).
+- LEFT OUT, because an object shown alone has no island: `cUseTerrainGrit` (grit map), `USE_TERRAIN_TINT` (tint map), `cAdaptToTerrainNormal` (height and normal of the ground; it also fades the rock's contrast out near the ground). Where the pattern lies on a rock depends on where the rock stands on the island. Under the studio lights of the Material view no light passes through the ice; the rest is the same.
+- In Blender: [the rocks of Anno 1800 in Blender](blender-and-export.md#rocks-and-missing-props-of-anno-1800-in-blender-2026-12-24).
+- NOT COMPARED with a game screenshot.
+- CHECKED: 35 objects of Anno 1800 (rocks, mining slots, ice, zoo, canals) open without errors. Where the stone lies, against an own calculation from mesh, camera and shipped picture at 835 triangles of `rock_moderate_10`, seen from three sides: correlation 0.55; mirrored in x, y or z 0.04, 0.06 and 0.35. Two games: 5 of 80 objects changed in 1800, all with such rocks, 0 of 80 in 117. TESTS: `test_terrain_stone_1800` (11).
+
+## Light beams, lamp glow and lens flares of both games (2026-12-23)
+
+- PROBLEM: the light lamps leave in the air was missing, and Anno 1800's lamps lit walls and ground with the wrong strength.
+- METHOD: the viewer runs the functions of the running game's own shipped `light.fx`, turned into OpenGL's spelling when they are loaded (`hlsl_glsl.py`). No number of the shader is typed.
+- PARTS of the pass, in the engine's order (same list in both games, each proven in its own exe):
+  1. Squares: point lamps (Type 0) of 128 pixels or less. DONE.
+  2. Half spheres: larger point lamps. DONE.
+  3. Cones: spot lamps (Type 2), grouped by picture (`LightTexture` with `TextureVolume`). DONE.
+  4. Quads (Type 3) and 5. projectors (Type 4): LEFT OUT, no shipped file of either game uses them.
+  6. Lens flares of point lamps (`LensFlare`): Anno 1800 DONE; NOT PRESENT in Anno 117, whose shader has no such part.
+  7. Lens flare of the sun, Anno 1800: LEFT OUT, the viewer draws no sun. NOT PRESENT in Anno 117.
+- PROVEN, Anno 1800 (installed exe): pass `0x141e49170`, flares `0x141e496a0`, sorter `0x141d8d990`. Size = 2 * range * camera scale / distance against the limit at `0x141d8ed78`. Colour: `Diffuse.rgb * a * tint`, power 2.2 (`0x141d8da0c`), times 0.5 in the air (`0x141d8da87`), times 3 on surfaces (`0x141d8da65`). Range is multiplied by the scale. Meshes: `0x141d8f060`, `0x141d8f750`, `0x141d8fe00`, `0x141d902d0`.
+- PROVEN, Anno 117: sorter `0x142583d70` (installed `0x142584ec0`), pass `0x14251ecb0` (analysed). Limit at `0x1425852f0`, times 0.5 at `0x142585122`, no light at a colour sum of 0.0001 (`0x1425850ef`). The glow reaches Range times the largest scale, which is not the reach on surfaces. Meshes `0x142585ff0`, `0x142586740` (analysed).
+- FIXED, Anno 1800 lamps on surfaces (`lamp_rules_1800.py`): `a` counts before the power, the factor 3 was missing, the reach ignored the scale. FIXED in both games: a lamp with `ClusteredShading` 0 lights no surface (85 lamps in 1800, 21 in 117).
+- COUNTED: Volume above 0 in 441 of 1,917 lights of Anno 1800 and in 6,337 of 6,683 of Anno 117 (6,320 glows, 17 beams). 38 beams of Anno 1800 use a picture.
+- INFERRED: 8 beams in 4 canal files ask for a picture and name none. The engine then binds no texture; the viewer reads it as black, so only the part seen along the beam shows.
+- MEASURED against a separate calculation, glow and beam from the side and from the front, about 290 to 450 pixels each: the largest difference is 0.00024 of a peak of 0.30 (1800) and 0.000008 of 0.012 (117). Pixels at a beam's rim are averaged by the edge smoothing and were left out.
+- MEASURED, pixels changed by more than 4 of 255 (light in the air off against on, day / night): 1800 `heavy_08` (6 beams) 3,421 / 10,305 and `wips_bulb_single` (flare) 31,136 / 34,551; 117 `lighthouse_egypt_01` 8,885 / 43,825. Extra time per frame: none measurable, up to 1.5 ms on the lighthouse at night.
+- MEASURED, Anno 1800 lamps on surfaces, old rule against new, mean RGB of the changed pixels: `heavy_08` day 94/81/68 -> 112/89/73, night 36/33/44 -> 58/45/49; `harbor_15` night 22/33/49 -> 32/44/56, day unchanged.
+- LEFT OUT: the map's fog (`ComputeScattering`, 1800 only) and the unexplored part of a map (`GetUndiscoveredCoverage`): one object has neither. The switches that turn the pass off (bits of [`0x1462d7748`] + 0x310): their writer was not traced.
+- FIXED later the same day: smoke covers the light behind it (next section). DIFFERS: the flare's test for hidden lamps depends on the camera's near and far plane, and those are the viewer's.
+- NOT CHECKED: no comparison with a game screenshot. A CFG that holds only a light cannot be opened, so those were not looked at.
+- CODE: `light_volumes.py` (lists and meshes), `gl_light_volumes.py` (drawing), `hlsl_glsl.py`, `lamp_rules_1800.py`, `lamp_rules_117.py`, `scene_markers.py` (tags). A number, shader part or picture NOT FOUND is logged; the missing part is not drawn, a missing picture reads as black.
+- CHECKED: `audit_games_apart` on 80 objects per game: only the lamp records differ (and the model file that carries them), in 5 (1800) and 22 (117).
+- TESTS: `test_light_volumes`, `test_engine_lights`, `test_lamp_grid`.
+
+## Smoke in front of glows, lamps of people and vehicles (2026-12-23)
+
+- PROBLEM: smoke did not cover the light behind it, and lamps carried by people or fixed to vehicles did not shine.
+- FIXED, smoke (both games): the games draw into one picture, so a covering sprite hides everything behind it. The viewer keeps added light in a second picture; covering sprites now also darken that one by their alpha (`gl_hdr.draw_covering`). The water mark in its alpha stays. Lens flares are drawn after the particles, as the engine does (`0x141e496a0`, Anno 1800).
+- FIXED, lamps (both games): a LIGHT of a feedback actor follows the actor's script: when it exists, its own sequence time, its place, size and fading (`actor_lamps.py`). A lamp of a held file hangs on the holder's joint. An object in Anno 117's unit scale table also sizes its lamps' reach.
+- COUNTED: about 32 objects have such lamps, before lamps of held files. Anno 1800: photographer's flash, scooters, two carriages, two light bringers. Anno 117: dromedary caravans, riders and carts of the hippodrome; also torches of soldiers (`encampment_infantry`).
+- MEASURED, smoke off against on in one run, repeat noise 0: 117 `ceremonial_ground` at night 472 to 511 pixels darker, by day 2. 1800 `heavy_04`, `heavy_08` and `service_01`: no overlap seen from the views tried, so no change. Over an even added light: `heavy_04` 30,488 pixels 78/77/77 -> 52/53/55, `ceremonial_ground` 1,430 pixels; none brighter.
+- MEASURED, lamps off against on, night: 1800 `scooter_factory` 2,738 pixels 29/33/44 -> 68/56/59, `airship_hangar_01` 60 pixels; 117 `hippodrome` 5,285 pixels 115/86/104 -> 122/88/106 (81 lamps, 28.3 ms a frame with and without). `food_beer` and `water_distribution_tower_basin`: one lamp each, burning, but it changed no pixel from the default view.
+- NOT CHECKED: the photographer's flash (chosen at random, not present in the run), a game screenshot.
+- LEFT OUT then: shadows of lamps; built since for Anno 117, see [Lamp shadows of Anno 117](#lamp-shadows-of-anno-117-2026-12-23).
+- CHECKED: `audit_games_apart` on 80 objects per game: 1800 none changed; 117 `encampment_infantry`, by its two torches (its 7 other lamps are identical).
+- TESTS: `test_actor_lamps`, `test_covering_smoke`.
+
+## Lamp shadows of Anno 117 (2026-12-23)
+
+- PROBLEM: lamp and fire light shone through walls, columns and the lamp's own bowl.
+- BUILT (Anno 117 only): lamps with `CastShadows` 1 cast shadows, as at the game's lighting quality 2 and 3 (`0x14a079c20` sets the switch, `0x142582440` hands it to the shaders as `ENABLE_LOCAL_SHADOWS`). Anno 1800's own rule is not decoded, its lamps cast none.
+- FILES: `lamp_shadow_rules_117` (numbers), `lamp_shadow_plan_117` (which lamp gets which tile), `lamp_shadow_glsl_117` (shaders), `gl_lamp_shadows_117` (drawing).
+- WHERE THE NUMBERS COME FROM: the installed exe and the shipped shaders, read when the first such lamp shines. Anything NOT FOUND is logged and no lamp casts a shadow. The installed build has the analysed code `0x1150` further on, the atlas function at `0x14aa50b95`.
+- PROVEN, one depth picture of 4096 x 4096 for all lamps (`0x14a8f63d0`): squares of 512, each in quarters twice. A lamp takes 3 x 2 tiles, a cone one.
+- PROVEN, importance (`0x14247e2a0`): reach / (max(0, distance - reach) * 0.04 + 1); a lamp needs more than 0.25 to enter. Level (`0x14247c710`): log2(5 / (importance * scale)) + 1, a cone up to 1 more; rounded, 3 or more means no shadow. A tile stays while it is less than 0.8 levels off.
+- PROVEN, scale (`0x14247d345`): starts at 2; towards 0.5 when less than 0.2 of the picture is free or tiles were not to be had, towards 4 when more than 0.5 is free; 0.8 a second.
+- PROVEN, drawing (`0x14247fca0`, projection `0x14232ddb0`): near 0.05, far the lamp's reach, no culling, `vsLocalShadow`'s own bias. Lookup: `GetCubemapProjection`, `ViewZToDepth`, `SampleLocalShadowAtlas` as shipped; 6 samples for a lamp, 4 for a cone, 16 offsets from the exe (`0x1425e4207`).
+- MOVING THINGS: a new map, or one whose lamp moved, is drawn at once; otherwise 8 faces a frame, as in the game. The app draws one frame more when a pose stops. Without the limit a moving scene took 13 to 18 ms more a frame.
+- TEXTURE SLOT: the maps use the slot of Anno 1800's occlusion picture, which Anno 117 never has: a further version of the scene shader (`_build_version(.., shadowed)`), built when the first map exists. No shader needs more textures than before.
+- DIFFERENT FROM THE GAME: (1) one map a lamp instead of one for still and one for moving things; only soft edges where two shadows cross can differ. (2) The maps that waited longest are drawn first, the game takes the most important first. (3) The scale is brought to where it settles at once.
+- LEFT OUT: the half second in which the game fades a map in or out (the Rust program has it since 2026-12-26); the noise of the sample angle over time (`cTimer`, it would flicker in a still picture); shadows of area lamps with their own radius of 4 texels (types 5, 6 and 8: 38 of 2,438 casting lamps), because the viewer draws those lamps as point lamps.
+- INFERRED: `0x1451dfdbc` is log2; the parts that cast are those that cast sun shadows (no see-through parts, glass, water or decals).
+- UNKNOWN: what sets the count of missing tiles (`+0xcc`) back; the app counts one frame's.
+- MEASURED at night, off against on, repeat noise 0: lighthouse (Egypt) 29,335 pixels darker, a portrait scene with a cone lamp 6,640, none brighter with sharpening and eye adaptation off. With them on a few hundred to 2,236 pixels get brighter, because the eye opens a little in a darker picture.
+- MEASURED, time of a frame, off / on: temple of Mercury (21 maps) 19.8 / 18.9 ms still, 20.9 / 20.6 ms moving; `ceremonial_ground` close (18 maps) 13.6 / 13.4 and 14.6 / 15.5 ms. The differences are within the noise. `hippodrome` from afar (58 casting lamps, 20 get a map; 3 million triangles): 34.7 / 32.8 ms still; its moving times were too uneven to use (104 / 51 ms).
+- CHECKED: on the graphics card against rays computed in Python, for 2,048 directions, all around, skinned and as a cone: more than 98.5 % agree, also with the shipped shaders. No game screenshot was compared.
+- SAFE: a driver that rejects one of these shaders costs only the shadows; it is logged and the 3D view stays.
+- CHECKED, Anno 1800: `scooter_factory` and `heavy_04` equal in every pixel before and after, no shadow pass started. `audit_games_apart`: 0 of 80 objects changed in each game.
+- TESTS: `test_lamp_shadows_117` (21).
+- FIXED 2026-12-26 (Rust): nearly all torches move (5,559 of 6,683 LIGHT entries by ANIMATION_TRANSFORM, 58 by AnimateOffset), and every lamp that moved was tested in every pixel. One that trembles by less than 0.1 stays in the table of cells now (`render/src/lamps.rs`, `Homes`). Hippodrome at 3840 x 2160: 36 to 37 ms before, 28 to 29 after, measured in two sessions; without lamps 18.5.
+- PROVEN 2026-12-26 (installed build), which maps are drawn again: a lamp counts as moved when its place differs by more than 0.0001 (`0x14232fa1c`); a picture draws 4 such lamps or 12 squares at most (`0x14247dbac`, settings +0xe8 and +0xe4). INFERRED: one over the limit keeps its old map. AnimateOffset moves only what shines, not the place of the map (`0x1423307a0`, called at `0x142585109` alone).
+
+- **Which lamps cast a shadow, Anno 117 (PROVEN, update `0x14232f890`):** it gives any light at all (`0x14232fe18`, against the 0 of `0x14232fca7`), it
+  reaches further than 0.3 (`0x1423303b3`, read from the exe), and its entry says `CastShadows` (`0x1423303bd`; the switch that lets all cast, +0x125 of the
+  manager, starts at 0: `0x142589b32`). With a colour graph only the tint is asked for light (`0x14232fd33`), so a lamp that is dark for a moment keeps
+  its map. One that no longer casts loses it at once (`0x14247d7f6`); being dimmed by the distance is for the card alone and takes nothing away.
+  Built 2026-12-26 (`lamp_light_117.rs` `casts`); before, a lamp lost its map while it was dark. Anno 1800 has no shadow maps for lamps: no such name in its shaders.
+
+## Lamps and fires fade in at night (2026-12-23)
+
+- PROBLEM: parts of the day and of the night (`DAYNIGHT_TRANSFORM`) switched at once; `FadeTime` was read for lamps, never used, and dropped for models and effects.
+- FIXED (both games, `day_fade.DayRun`): lamps, effects and models come and go over their own `FadeTime`, also inside a FILE that has one. A part switches at once when an asset is opened. A paused viewer draws until the last fade has ended, then stops.
+- PROVEN in each game (analysed addresses; 1800 `0x141c9c400`, 117 `0x1423266f0` called by `0x1423265c0`): the share moves by frame seconds / FadeTime and multiplies the alpha of what the part carries; at once when FadeTime is 0 or the part was not updated the frame before.
+- PROVEN, lamps take that alpha differently: 1800 multiplies the colour before its power curve (`0x141ca1e40`), 117 the linear colour (`0x14232ec09` to `0x14232ecc6`). So lamps switched by a sequence are dimmed now too, where they switched at one half before.
+- COUNTED: 972 CFGs of 117, 484 of 1800; every entry names FadeTime. 117: mostly 3 s (fires) and 0.25 s (lamps); 1800: mostly 0.25 s, some 1 to 10 s.
+- MEASURED, paused, day to night and back: 1800 `production_colony03_08` mean 29.98 -> 30.24 (0.5 s) -> 30.57 (1 s) -> 31.05 (2 s, its FadeTime); 117 `coliseum_small` 35.72 -> 35.93 (1 s) -> 36.16 (3 s); 117 `ceremonial_ground` candle flames over 3 s. The end equals the picture of a night switched at once in every pixel, the day after it the first day, and no frame is drawn after the end.
+- LEFT OUT: `ApplyRandomOffset`, by which placed objects differ by up to 0.05 of the twilight. It changes nothing at Dawn, Day, Dusk and Night (checked with 1800's one curve and 117's 101 ambients); it needs a running clock and a placed object's id.
+- LEFT OUT: a model of Anno 1800 that is no decal still switches at one half (`fading_slots`); the engine's rounding of the alpha to 1/255.
+- **E9, what a half-shown mesh of Anno 1800 is (PROVEN in installed files and exe, 2026-12-26):** `0x141c9c400` rounds the
+  part colour's alpha byte to `round(share x alpha)` and leaves rgb alone (`0x141c9c5c0..0x141c9c675`), then calls
+  `0x141cca4a0`. The model shaders take it as `GetObjectColor(modelConstant).a`:
+  - `fx/model_pbr.fx` + `include/model_common.fxh` psBaseOutput (`:634`, `:645`): `Color0.a = psBase.Alpha * ObjectColor.a`
+    (`psBase.Alpha = 1`: `USE_ALPHA_REF` and `DISABLE_MODEL_OPACITY`), `rgb *= a` (premultiplied). `ModelDefault`
+    pass p0 has two state blocks: `sbModel` (slot 0: ZFunc EQUAL, ZWrite off, no blend) and `sbModelAlpha`
+    (slot 1: ZFunc LESS_EQUAL, ZWrite on, `PREMULT_ALPHA_BLEND_STATES` ONE / INV_SRC_ALPHA). The `Transparent
+    Models` pass (#47, `0x141c39710 -> 0x141ed5c60`) sets child `+0x1280 = 1`; opaque `Models` (`0x141ed5760`)
+    sets it 0; the model draw dispatcher `0x141f1e100` passes `[child+0x1280]` to `0x141cdd240` (`0x141f1e215..230`).
+    INFERRED: that stage picks state block 1 (blend) against 0 (opaque); which list a day/night-faded ordinary
+    opacity-1 model enters was not traced (UNKNOWN). In the opaque state block the premultiplied colour only darkens;
+    in the transparent one it is a premultiplied alpha blend.
+  - Shadows: `include/model_footer.fxh` psShadow (`:195-205`): if `ObjectColor.a != 1`, `alpha = ObjectColor.a`
+    (`x cOpacity` unless `DISABLE_MODEL_OPACITY`), `DitheredClip(input.Position.xy, alpha, true)`. `DitheredClip`
+    (`include/functions.fxh:632`) computes `v = frac(0.4*x - 0.9*y)` of the pixel/screen position and keeps the pixel
+    when `alpha - v >= 0`: a diagonal screen-space stipple whose kept share is alpha. `0x141c9c400`'s rounding
+    therefore shows as an alpha share, not brightness.
+  - Cut-out models (`fx/model_cutout.fx` psCutOut `:182-190`): if `ObjectColor.a != 1`,
+    `alpha = saturate(ObjectColor.a - 0.5) * 2`, then the same `DitheredClip`; cut-outs are fully gone at alpha <= 0.5
+    (fade out faster than other objects).
+- **Shadow of a fading part and of a rippling mesh (queue 12, PROVEN in shipped shaders of both games, 2026-12-26):**
+  - Fading shadow: both games' model shadow pixel shaders dither the shadow by the part alpha when
+    `ObjectColor.a != 1`: 1800 `include/model_footer.fxh` psShadow `:195-205` (`alpha = ObjectColor.a`,
+    `x cOpacity` unless `DISABLE_MODEL_OPACITY`); 117 `include/model_footer.fxh` psShadow `:268-282`
+    (`alpha = input.Alpha`, `x MODEL_FOOTER_OPACITY` under `ENABLE_OPACITY_MATERIAL_PARAMETERS`); both call
+    `DitheredClip(pixelPos, alpha, true)`. `vsShadow` writes `output.Alpha = GetObjectColor(modelConstant).a` (1800
+    `:102`) / `UnpackModelAlpha(perFrameData)` (117 `:106`), and the shadow state writes no colour
+    (`ColorWriteEnable = 0x0`), so only pixels whose dither value is below alpha write shadow depth: the shadow fades
+    in density with the same share, no blended shadow.
+  - 117 local (lamp) shadows: `include/model_footer.fxh` `vsLocalShadow` (`:321`): `output.Alpha =
+    UnpackModelAlpha(perFrameData)` (`:348`); `psLocalShadow` (`:425-448`) dithers the same way (with
+    `cLocalShadowModelOpacity` under material parameters). `sbModelLocalShadow` sets `CullMode = NONE`
+    (`:465`). So a fading part's lamp shadow also thins out with the fade.
+  - Rippling mesh in shadows: 1800 `model_footer.fxh` `vsShadow` `:92` and `vsNormalsDepth` `:276` call
+    `ApplyWindRipplesVS(positionWS, input.Position.xyz, normalWS)` exactly as the main `vsBase` (`model_common.fxh
+    :190`), so sun shadow and normals depth use the rippled vertex positions; the main shader also calls
+    `ApplyWindRipplesPS` on the normal (`model_common.fxh:608`).
+  - 117 differs for local shadows: `vsShadow` `:162-170` applies `ApplyWindRipplesVS(..., cAccumulatedWind,
+    cCurrWindDirection, cCurrWindStrength * windStrengthFactor)` as in `vsBase` (`model_common.fxh:245-258`,
+    factor `input.Color.a` if vertex-colour ripples, else 1), so sun shadows follow the ripple. But in
+    `vsLocalShadow` the ripple call is **commented out** (`:384-386`) and `ApplyCurrWind` is commented out too
+    (`:397`, `TODO: use materials for local shadow!`), and `AdaptModelToTerrainHeightNormal` is called with
+    alignment false (`:366`, `TODO: We cannot reference the material parameter here right now since the local
+    shadow rendering does not set the material`): a lamp's 117 shadow of a
+    rippling/wind-moved mesh stays on the unrippled vertices. 1800 shipped shaders have no `LocalShadow` model
+    pass (NOT PRESENT).
+- DIFFERENT: the viewer counts real seconds from the first frame that shows the new time. UNKNOWN: whether the game's frame time (+0x3c) follows the game speed.
+- CHECKED: `audit_games_apart` 30 (1800) and 24 (117) of 80 objects changed, by the new field `dayFade` alone. TESTS: `test_day_night_and_fades`.
+
+## Soft darkening around buildings (2026-12-23)
+
+The games' probe grid: soft darkening under roofs, in courtyards and at the foot of walls (LSAO), the same for reflections (LSSO), and in Anno 1800 sunlight thrown back by sunlit walls.
+
+- FIXED (both games): the viewer had none of it. `probe_rules_1800.py` and `probe_rules_117.py` read each game's numbers from its own exe, `probe_shader_numbers.py` those of the shaders; `probe_scene.py` picks the grids of the placed files; `probe_volume.py` adds them up; `gl_probe_volume.py` holds the texture and the shader's formulas. `filedb_tree.py` reads the grid files. Only under the game's own light (day and night), not in the studio worlds. An unreadable number turns it off and is reported.
+- PROVEN, data: the grid lies in the `.bfg` beside the `.cfg` (tags Config, ProbeGrid), of a prop in its `.brp`. Read without a fault: 5,779 `.bfg` and 3,315 `.brp` of Anno 1800, 279 `.bfg` of Anno 117 (269 trees, 5 heaps, grass, streets, a quay, a vehicle). All cells are 1 m wide.
+- CORRECTED: practically no building of Anno 117 has a grid of its own. Its buildings get only the ground's part, a slight darkening at the foot.
+- PROVEN, volume (1800 / 117, analysed addresses): 7 layers of 1 m from the ground up, one cell a metre. Every column first gets the level ground (`0x141ef67f0` / `0x142451080`), then each object's grid, turned with the object (`0x141ef6ae0` / `0x1424513c0`), then all is rounded to signed bytes (`0x141ef74e0` / `0x142451cb0`). 117 keeps each grid as signed bytes before that (`0x142450c80`).
+- PROVEN, which objects (`0x141e88e10`, `0x141e89810` / `0x14ad46dd0`): a CFG with RenderPropertyFlags bit 0x400, or lower than 0.5 after scaling (Extent.y), counts not at all and neither do the files in it; props inside a CFG never count.
+- PROVEN, strengths: 1.0, at most 0.75, fading 60 to 52 m from the point looked at. Anno 1800 adds the bounced light (1.0); 117 has it switched off at every level. Darkening needs Lighting 3 in 117, and is off there with ray tracing. In 117 glass, water and blended models get none.
+- PROVEN, shipped fault kept: 253 grids of Anno 1800 (quays, among others) have cells whose bounced light has no valid direction (NaN). The game's own rounding makes them -128, and so does the viewer.
+- MEASURED: 4,096 random points on each of 3 objects, shader against an own calculation: at most 0.002 apart. The grid's sides match the models on 8 of 8 objects (correlation 0.41 to 0.85 between direction and slope). Picture mean in daylight: `scooter_factory` 40.73 -> 40.22 (13 % of the pixels), `palace_main_building` 37.48 -> 37.01, 117 `lighthouse_egypt_01` 24.64 -> 24.57 (2 %), `coliseum_small` 49.80 -> 49.73. Drawing time unchanged; adding up takes at most 60 ms. Opened through the app in both games, day, night, studio and back: 0 graphics errors, the same picture on return.
+- DIFFERENT: both games work the eight shares for reading between cells out once, for the first grid after the start of the program, and use them for every later cell (`0x141efb340` / `0x1424556d0`, read in the raw instructions). One object alone cannot tell what they were; the viewer gives each cell its own.
+- CLOSE: plants and terrain objects are darkened per corner in the games, per pixel with the corner's normal here.
+- LEFT OUT: the slope of the island's ground (level ground is assumed); neighbouring buildings; where the building lies on the world's cells (its origin is taken on a cell's corner); people and animals (UNKNOWN whether the game counts them); single models and props opened alone; moving the ground in the viewer, until the object is opened again. UNKNOWN: files inside a CFG that the game hides at that moment; the viewer counts those it places.
+- **117, which objects are skipped (PROVEN, installed exe, 2026-12-26; E45 `regions.rs` `sails`):** the filter that
+  collects an object's grid into the soft darkening is `0x14aec2050` (thunk `0x1425be700`, called for each object from
+  `0x1425c00f9` and `0x14aec8409`). It skips an object only when (a) its config's `RenderPropertyFlags` (`cfg+0x3C`) has
+  bit `0x400` (`0x14aec20dd test dword [rbx+3Ch],400h; jne skip`), or (b) its scaled height
+  `object+0xD8 × cfg Extent.y (+0x54)` is below `0.5` (`0x14aec20ea..0x14aec2104`, `vcomiss 0.5, xmm2; ja skip`). No
+  ship, template or kind test exists there or in the two callers. The grid comes from the object's own `.bfg`/`.brp`;
+  117 has 279 `.bfg` with a ProbeGrid (2026-12-23 count) and none of them is a ship. So a ship gets no soft darkening
+  because it has no grid, not because the engine excludes ships. `regions.rs::sails` (skip surround for template Ship)
+  is a viewer rule that agrees with the shipped data; the engine's own condition is the flag and height test above.
+- **1800, which objects are queried and at what height (PROVEN, installed exe, 2026-12-26; E45 `regions.rs` `sails`):**
+  the scene query is not about object classes: it is an octree with per-kind type lists. `0x141dbd4b0` builds two
+  0x188-byte octrees (`0x141d10490`, root 4096 m, smallest cell 16 m) at `owner+0x68` and `owner+0x70` (the
+  session-side object; probe `r9` is this owner); list 0 and list 1 of the tree at `owner+0x70` are the two lists
+  enabled for this tree (`0x141d107a0(tree, 0, 1)` at `0x141dbd58f`, `(tree, 1, 1)` at `0x141dbd5a0`; lists 2 to 5
+  are set up but switched off at `0x141dbd5b0..0x141dbd5df`, and the other tree at `+0x68` has only list 0 on,
+  `0x141dbd542..0x141dbd552`). The probe loads `[owner+0x70]` (`0x141e89acb`) into `rsi` and passes it as `rcx`
+  (`0x141e89b84`) to the query, and takes the two bytes `0x145208800` = `00 01`, so only those
+  two lists. `0x141d10860` files an entry by list number; for **list 0** the entry is a config object's
+  `object+0x50` (`0x141e5dc20` and `0x141e5dd00`: `rdx=object+0x50`, `r8d=0`; the same object has its config at
+  `object+0x10` and its scale at `object+0x94`), added from the render-object handler `0x141c55040` which walks
+  the render-object table (`engine+0x178`, flags at `engine+0x190`) for entries with `(flag & 0x1f) == 0` and no
+  template test. For **list 1** the entry is a prop instance's `prop+8` (`0x141e93160`, `0x141dc7350`, `0x141f00d60`:
+  `rdx=prop+8`, `r8d=1`; prop record at `prop+0x30`, scale at `prop+0x5C/+0x60/+0x64`); `0x141d10be0` subtracts 8
+  for list 1 and calls `0x141cd2eb0` (prop record and scale), subtracts 0x50 for list 0 and calls `0x141cd2e60`.
+  `0x141e88e10` branches on exactly those offsets: list 0 uses `rdx-0x50` and skips only when `cfg+0x38` has bit
+  0x400 (`0x141e88fed test dword [rax+38h],400h; jne`) or scaled height `cfg+0x50 × object+0x94` is below 0.5
+  (`0x141e88ffa..0x141e89013`); it reads the grid pointer `cfg+0x148` (`0x141e89019`) and recurses through the
+  config's own child configs with `0x141e89810` (`0x141e89810`: same flag and `cfg+0x50 × transform scale` tests,
+  grid at `cfg+0x148`). List 1 uses `rdx-8`, skips on `prop+0x78 & 2` (`0x141e88e73 test byte [rdi+78h],2; jne`),
+  accepts only prop record `+0x18` values 0, 1 and 4 (`0x141e88e8e..0x141e88e9f`), skips scaled height below 0.5
+  (`0x141e88ea5..0x141e88eca`), and reads grid pointer `record+0x270` (`0x141e88ed0`; `0x141f05d00` reads
+  `Prop/ProbeGrid` into that prop record field). So list 0 is config objects (buildings, ships and other `.cfg`
+  models), list 1 is props; there is no Ship/template test anywhere in the query, collection or octree insertion.
+- **1800 ship answer:** a ship is a config object (`command_ship.cfg` is `ConfigType MAIN` with Extent and Models),
+  so a ship in the queried cell is in list 0, not list 1. Its shipped `.bfg` does carry a ProbeGrid: the live
+  `data/graphics/vehicle/command_ship/command_ship.bfg` from `data24.rda` (index offset 2175549125, 124032 bytes)
+  contains the `Config` and `ProbeGrid` tags; 9 `command_ship` variants ship `.bfg`. So the 1800 engine does include
+  a ship's own grid (and its child configs' grids, e.g. modules) in the soft darkening when the ship is inside a
+  queried 8 m cell and passes the `cfg+0x38 & 0x400` and height tests; it has no rule that clears a ship's
+  surround. `regions.rs::sails` (`skip surround for template Ship`) agrees with Anno 117's shipped data (no ship
+  grid there) but is not an Anno 1800 engine rule and must not be applied to 1800 without the same data check.
+- **1800 height of the query, and where it stands (PROVEN):** `0x141e89aa0` fills one 8 x 8 m cell of the probe
+  volume around camera (`0x141e8a3e0`, 9 x 9 ring of 8 m cells around the camera cell) and calls scene query
+  `0x141d121e0(tree, min, max, -1)`. The box is
+  `min = (x*8 - 2.84, 0, z*8 - 2.84)`, `max = (x*8 + 8 + 2.84, 100, z*8 + 8 + 2.84)`: margin 2.84
+  (`0x14550db28`, `0x141e89ac3`), lower y 0 (`xorps xmm0,xmm0` -> `0x141e89afe/89b01`), upper y 100
+  (`0x14550dde8`, `0x141e89b34/89b3c`). Thus the probe query stands on the water plane / world y=0 and reaches
+  100 m up; it does not start on the sea bed. A sailing ship at the surface intersects it and, when its cell is
+  queried, is returned in list 0 with its ProbeGrid. Anno 1800's mirror/reflection plane is about y=0.02 and its
+  shadow sky plane is y=0 (existing water/shadow docs), consistent with y=0 being water level.
+- MENDED 2026-12-26 (Rust): the rule `sails` is gone, so ships of Anno 1800 are darkened by their own grid as in the game; in 117 no ship has one. Seen at `command_ship`: at most 26 of 255 darker.
+- CHECKED: `audit_games_apart`: 0 of 80 objects changed in each game (it does not cover shaders). TESTS: `test_probe_volume` (23), `test_filedb_tree` (4).
+- MOVED 2026-12-26 to Rust (`files/src/probes/`, `render/src/probes.rs`). The sums of 6 objects (3 of each game) equal Python's in every byte. cultural_02_main: 0.2 ms at 3840 x 2160; theatre_01: not measurable. Not compared with Python's picture. The sun's shadow and Anno 1800's clouds fall on smoke since then too (`particle_shadow.rs`).
+
+## Fine darkening in corners of Anno 117 (2026-12-23)
+
+Item 100 of the work plan: Anno 117's own `ambient_ssao.fx`, which darkens corners, joints and leaves in leaves. The viewer had none in this game.
+
+- FIXED (117): `ambient_occlusion_117.py` reads every number from the installed exe (each instruction pattern found once) and the far distance from `enginesettings/default.xml` (highest ViewDistance level); `ssao_shader_117.py` respells the shipped shader at run time; `gl_ambient_occlusion_117.py` runs it. `AOIntensity` of the region's light (`game_lighting.lighting_117`) says how strong it is. An unreadable number or shader turns it off and is reported. Shared with Anno 1800: `occlusion_numbers.py`, `ssao_glsl.py`, `gl_ambient_occlusion.py`; what is 1800's alone moved to `gl_ambient_occlusion_1800.py`.
+- PROVEN (analysed addresses): pass `0x1423d5780`, constants `0x1423d6ce0`, defines `0x1425f5060`, quality `0x14a079c20`, settings `0x1422a6e74`, jitter `0x1423d6950`. Steps: linear depth with normal, 16 parts, occlusion, joined, blur X, blur Y; Upsample only below Lighting 3. Numbers at Lighting 3: 8 directions, 4 steps, blur 4, radius 4, bias 0.2, power 1, sharpness 3 (10 near), small 1, large 3, camera near 0.5, far 750.
+- PROVEN, differences from Anno 1800: it reads the surface's own normals (normal maps, decals blended in), not those of the faces; every solid effect takes part, plants, cloth and props too. Which effect writes them is read from the "Deferred" technique in its shipped file (`gbuffer_effects_117.py`): decals and streets blend in, glass, hair, water and cut-outs do not.
+- HOW: the scene shader itself draws the normals, in a version that ends before the light (`gl_viewer.SURFACE_NORMALS`).
+- TEXTURES: Anno 117's lamp shadow map has its own slot now (`LAMP_ATLAS_UNIT`, 37); before, it lay in the slot of the occlusion picture. The surface version with lamp shadows needs one texture more.
+- MEASURED: raw result against an independent CPU version, `lighthouse_egypt_01`, 6000 points: 0.96 of 255 apart on average, median 0.45, 99 % within 6.3, worst 19.5. Picture mean by day: `lighthouse_egypt_01` 24.59 -> 24.13, `ceremonial_ground` 27.41 -> 26.87, `birch_01` 24.94 -> 23.99; at night `coliseum_small` 32.84 -> 32.55. Time a frame: up to 2.8 ms more on `coliseum_small`, under 1 ms on the others.
+- CHECKED in the app: day, night, studio and back, parallel view, exploded view, wireframe: 0 graphics errors, the same picture on return. `audit_games_apart`: 0 of 80 objects changed in each game (it does not cover shaders). Anno 1800 `scooter_factory` and `production_colony03_08`: equal, except the random faults named under "Open issues".
+- FIXED on the way (117, older fault): a building with lamp glows stopped drawing with an error in the parallel view (`gl_light_volumes`). The glows are left out there.
+- LEFT OUT: the parallel view (as in 1800); the material's own AO rounded to 2 bits with a dither, as the game stores it; one normal per pixel, not per sample of the edge smoothing; the lower Lighting levels. INFERRED: that `cSceneNormalsBuffer` is the first G-buffer picture, and that the camera's far distance is the ViewDistance setting. APPROXIMATE: ground decals stand in for the island's terrain, facing up where they fade out.
+- TESTS: `test_ambient_occlusion_117` (7), one more in `test_light_volumes`.
+
+## Sun shadow map of Anno 1800 in parts (2026-12-23)
+
+Item 12 of the work plan. One straight 2048 box covered the view, so shadows of people, railings and scooters were soft or blocky close up. The game divides the view into one to four parts, each with its own piece of one 5120 map.
+
+- CORRECTED: the older notes named trapezoids fitted on the processor (`0x141ea1380`, `0x141ea5ce0`, `0x141ea9640`). PROVEN: every Shadow level sets mode 6 (`0x14f8dcd00`, copied whole into the manager by `0x14f9b28a0`), which `0x141e9e3a0` turns into 4, "the shader fits the parts" (`0x141ea5510`, `0x141dc1350`). The shipped shaders read only that result (`cShadowInformation`). The trapezoids are not used.
+- PROVEN, by Shadow level 0 to 4: map 2048, 2560, 3072, 4096, 5120; parts at most 2, 2, 3, 3, 4. The app uses level 4, the menu's best. The constructor's step 0.2 is overwritten with 0.25 by the same function.
+- PROVEN, rules: number of parts = ceil(((max(upward share of the middle and of the top edge of the view) + 1) / 1.3)^2 / 0.25). Splits, whole-unit boxes, water level y = 0, depth margin 10, 10 % overlap and its blue-noise mix: `shadow.fx` and `functions_shadow.fxh`. No sun shadow beyond 500 units.
+- FIXED: `shadow_partitions_1800.py` reads the numbers from the exe and the shipped shaders; `gl_shadow_partitions.py` (both games since item 101; the shared base is `shadow_partitions.py`) draws the depth, measures it and draws the parts. A number NOT FOUND is reported and the single box is used.
+- DIFFERENT PLACE: OpenGL 3.3 has no compute shaders, so the measuring runs in fragment shaders and its few numbers are read back; the game keeps them on the graphics card.
+- MEASURED: splits and boxes equal an independent calculation from the same depth picture on `scooter_factory` (4 parts) and `production_colony03_08` (3 parts). A still picture costs nothing more (6.3 ms); turning the camera 6.3 -> 10.5 ms a frame on `scooter_factory`, 6.2 -> 6.3 on `production_colony03_08`; 25 ms once at the start.
+- CHECKED: day, night, studio and back, parallel, exploded, wireframe, very far, straight down: 0 graphics errors. `audit_games_apart`: 0 of 80 objects changed in each game. Anno 117 `lighthouse_egypt_01`: at most 1 of 255 apart (rounding), 0.00001 on average.
+- KEPT AS SHIPPED: with three parts the second is cut by 0.6667 and can come out empty when the building is close; the switch from the first to the third then has no soft mix.
+- `cLastFrameBlend` is built since 2026-12-24 (`app/shadow_glide.py`): a part's end is mixed with last frame's by clamp((moved - 2) * -0.5) * clamp((cosine of the turn - 0.8) / 0.2) * 0.9; not the last part's, and not when the number of parts changed. PROVEN in the measuring pass 0x141dc1350, the numbers are read at 0x141dc1abf, 0x141dc1ae1, 0x141dc1b1c, 0x141dc1b24 and 0x141dc1b3a. Measured on town_hall while the camera turned: a border moves at most 0.33% of its distance per frame instead of 2.4%. The end of the glide is the viewer's own rule: it draws on until what is left is under one step of the 8-bit noise, then takes the exact end, so the still picture is the same to the pixel. 
+- LEFT OUT: the processor-side builders for modes 1 to 3 and 5 (no menu level uses them); the parallel view and the studio worlds, which keep the single box (the game has neither). INFERRED: blended parts count for the second depth picture (`cDepthTexAfterTransparent`); which of them write depth in the game was not checked. UNKNOWN: the map's depth format (24 bits here). NOT COMPARED with a game screenshot.
+- SINCE 2026-12-27 (Rust): what looks away from the sun casts no shadow, as in the game (`files/src/sides.rs`; rule and addresses: `ANNO1800-MATERIALS-SHADERS-MAP.md`, last section). Pictures at 3840x3840 from three sides with and without it (`--still backs`): heavy_06 0.02, 0.01 and 0.03 % of the dots, cultural_02_main 0.12, 0.09 and 0.28 %. Only fine differences at edges, no hole, no lost shadow.
+- TESTS: `test_shadow_partitions_1800` (15).
+
+## Sun shadow map of Anno 117 in parts (2026-12-23)
+
+Item 101 of the work plan, decoded in Anno117.exe on its own. One straight 2048 box covered the view and the soft edge came from the viewer's own disc of samples. The game divides the view into up to four parts in one 5120 map and has its own table of sample places. Addresses are those of the analysed copy; the app finds the instructions in the installed game by their bytes.
+
+- PROVEN, by Shadow level 0 to 4 (`0x14a07ab40`, copied to the manager by `0x1425e1c50`): map 2048, 2560, 3072, 4096, 5120; parts at most 2, 2, 3, 4, 4; reach 200, 250, 300, 400, 500; step 0.25. The app uses level 4, the menu's best.
+- PROVEN, number of parts (`0x1425e4530`): like Anno 1800's, but one more as soon as there are two, because the last part holds the whole view from 0.05 before the eye to the reach, for the fog (`cShadowVolumetricCascade`). The game divides only its main picture this way (engine +0x3bc = 1).
+- PROVEN, other differences from Anno 1800 in the shipped `shadow.fx`: distances start at 0.5; the other parts share 0.8 of the reach; the 0.6667 shortening is commented out; depth margin 20; lines into the sky up to 0.1 below the level count for the last part; no soft mix into the last part.
+- FIXED: `shadow_partitions_117.py` reads these numbers, the blue noise (`blue_noise_32`) and `shadow_rules.py` the 16 sample places (`cShadowSampleOffsets`) from the exe and the shipped files. `shadow_partitions.py` is the shared base, `gl_shadow_partitions.py` (before: `gl_shadow_partitions_1800.py`) the shared drawing; each game keeps its own rules. A number NOT FOUND is reported and the single box is used.
+- MEASURED: ends and boxes of the parts equal an independent calculation from the same depth picture on `lighthouse_egypt_01` (4 parts in two views, 1 straight down) and `institution_01` (3 parts). A still picture costs nothing more (6.3 ms). Turning the camera: 6.3 ms a frame before and after on the lighthouse, 6.3 -> 8.3 on `institution_01`; about 27 ms once at the start.
+- CHECKED: day, night, studio and back, parallel, exploded, wireframe: 0 graphics errors in both games. `audit_games_apart`: 0 of 80 objects changed in each game. Anno 1800 `scooter_factory`: equal in every pixel.
+- `cLastFrameBlend` is built since 2026-12-24 (`app/shadow_glide.py`): a part's end is mixed with last frame's by clamp((moved - 2) * -0.5) * clamp((cosine of the turn - 0.8) / 0.2) * 0.9; not the last part's, and not when the number of parts changed. PROVEN in the update 0x1425e26e0 (manager +0x6c, written at 0x1425e2a26); the numbers are read by byte pattern, found at 0x1425e297b and 0x1425e29d4 (analysed) and 0x1425e3acb and 0x1425e3b24 (installed). With a forced number of parts the game uses 0.99 instead of 0.9. Measured on kontor_03 while the camera turned: a border moves at most 1.8% of its distance per frame instead of 9.7%. The end of the glide is the viewer's own rule: it draws on until what is left is under one step of the 8-bit noise, then takes the exact end, so the still picture is the same to the pixel. 
+- LEFT OUT: the rule that an object smaller than 1024 map dots casts nothing in a part (`cShadowCullSize`; the app joins objects by material and does not know them singly, so small things cast shadows here that the game leaves out); culling per part and the occupation map (they only save work); the lower Shadow levels; the wider blur of light through skin (`model_skin.fx`) and the experimental tree blur; the fog that uses the last part; the parallel view and the studio worlds, which keep the single box. The measured numbers are read back to the processor, because OpenGL 3.3 has no compute shaders. UNKNOWN: the map's depth format (24 bits here); who sets a forced number of parts (`0x147469d30`, manager +0x968). NOT COMPARED with a game screenshot.
+- SINCE 2026-12-27 (Rust): what looks away from the sun casts no shadow, as in the game (`files/src/sides.rs`; rule and addresses: `ANNO117-06-SHADERS.md`, last section). Pictures at 3840x3840 from three sides with and without it (`--still backs`): theatre_01 0.03, 0.04 and 0.03 % of the dots, forum_01 0.10, 0.06 and 0.02 %. Only fine differences at edges, no hole, no lost shadow.
+- TESTS: `test_shadow_partitions_117` (11), `test_shadow_partitions_1800` (15).
+
+## Contact shadows of Anno 117 (2026-12-23)
+
+Item 102 of the work plan. The thin shade where roof tiles, ridges, beams and railings touch, which a shadow map is too coarse for, was missing. The game walks from every pixel 0.2 units towards the sun through the depth picture (`screen_space_shadows.fx`). Addresses are those of the analysed copy; the app finds the instructions in the installed game by their bytes.
+
+- PROVEN, numbers (constructor `0x14ada9520`, handed over by the pass `0x142480d30`): reach 0.2 in 6 steps, thickness 0.04, share of the sun's light 0.5, fading out from 140 to 200 units, no weakening by step. On for every Shadow level but the lowest (`0x14a07ab40`, +0x194), off in the second picture (engine +0x3bc = 2).
+- PROVEN, order: after the fine darkening ("SSAO", then "Screen Space Shadows", `0x1422abff0`), from the scene's depth (`0x1472e1a70` +0x560). The light takes `shadow = min(lerp(1, sss, 0.5), shadow)` (`functions_lighting_base.fxh`); the older note "sun *= ..." was wrong.
+- PROVEN, shader switches: the shader setup `0x1425d8d60` sets `USING_DEFERRED_SHADING` while settings +0x13c is 0 (its start value), which turns the small random start of the walk on. The fade far away needs +0x13c = 0 and no upscaler (`0x14adaa950`), the state the app draws in.
+- PROVEN, who takes them: everything lit from the shared surface pictures, and skin. Not glass, water, hair and see-through models (`BRDF_FLAG_DISABLE_AO`).
+- ADDED: `screen_shadow_117.py` (numbers, receivers, the shipped shader text as GLSL) and `gl_screen_shadow_117.py` (the pass, on the depth that the fine darkening has drawn). A part NOT FOUND is reported and turns them off.
+- FIXED on the way (Anno 117, `ambient_occlusion_117.receives`): see-through models took the fine darkening; the game switches it off for them. LEFT: their own AO map still counts here, in the game it does not.
+- MEASURED: equal to an independent calculation from the same depth on `institution_01` by day (18,000 pixels) and `lighthouse_egypt_01` at night (17,147 of 17,148; one rounding edge). It costs about 0.2 ms a picture (6.4 -> 6.6 ms on `institution_01`).
+- CHECKED: day, night, studio and back, parallel, exploded, wireframe: 0 graphics errors in both games. `audit_games_apart`: 0 of 80 objects changed in each game. Anno 1800 `scooter_factory`: equal in every pixel. Some pixels get brighter; all of them touch a darkened one, which is the game's sharpening.
+- LEFT OUT: `csBilateralBlur`, which is in the file but not run by the pass; multisampling and the path without a random start (forward shading only); the frame counter, which moves the random start from frame to frame (held at 0, so a still picture stays still); the parallel view and the studio worlds, which have no such pass. UNKNOWN: the name of settings +0x13c, and engine +0x220 bit 0x80, which sets the share to 0. NOT COMPARED with a game screenshot.
+- TESTS: `test_screen_shadow_117` (10).
+- MOVED 2026-12-26 to Rust (`contact_shadow_117.rs`, `contact_shade.rs`). theatre_01 by day, 512 x 512: 2.4 % of the pixels change, 0.7 % by more than 8 of 255; 0.1 to 0.2 ms at 3840 x 2160. Not compared with Python's picture.
+
+## Alpha limits of props, and darkening in the parallel view, Anno 1800 (2026-12-23)
+
+Item 33 of the work plan. Its note named two gaps of the corner darkening; the alpha limits turned out to be wrong in the picture and the shadows as well.
+
+- PROVEN (shipped shaders). Plant, Grass, Pebble and Decal Detail test alpha in two ways, `ref` = cAlphaRef:
+
+| Prop type | Picture with edge smoothing (MSAA_ENABLED) | Picture without | Sun shadow |
+|---|---|---|---|
+| Grass, Pebble (no .prp is a Pebble) | drop below 0.25 x ref, then show in the share lerp(ref, alpha, 2) of a pixel's samples | min(18 x ref, 0.9) | Grass casts none (`ENABLE_PROP_SHADOW_CASTING` left out); Pebble ref |
+| Decal Detail | the same | ref | casts none |
+| Plant | the same, but alpha x \|normal . to eye\| ^ leaf mask is what 0.25 x ref drops: leaves seen from the side go | ref | cShadowAlphaRef |
+| SimplePBR | ALPHA_REF 0.3 (was so already) | the same | the same |
+
+- PROVEN (Anno1800.exe): the prop category function `0x141d82b70` withholds its first bit from the types 2, 5 and 7: Grass, Decal, Decal Detail. INFERRED: that bit is the shadow pass; the shaders say the same on their own.
+- COUNTED in all 3,405 .prp files: Grass 49, Decal Detail 1,150, Plant 488 (many with a shadow limit of their own).
+- FIXED: `prop_alpha_1800.py` reads all of this from the shipped effects; the viewer picks the column by its own Edge smoothing switch and fills the samples itself (`gl_SampleMask`). Exports and Blender keep cAlphaRef: they have no such samples. Shadows follow the table only in Anno 1800's own light, the studio worlds keep theirs.
+- WRONG TURN, not shipped: the first build used the column "without" while the viewer smooths edges; the grass in `cactus_big` vanished.
+- ADDED, darkening in the parallel view: the game has no such view, so this is the app's extension of the game's shader. Three places in its text no longer shrink with the distance (`ssao_shader_1800._PARALLEL`); the rest and all numbers stay. The eye is taken to stand where the perspective view of the same size has it.
+- MEASURED: the parallel view against an independent calculation of the raw darkening, 6 objects, 2,500 pixels each: median difference 0 to 0.2 of 255; largest 0.6 in the 5 where the depth was read as the card stored it (16-bit, within its rounding). Frame time unchanged (6.2 to 6.4 ms before, 6.2 to 7.2 after, `production_colony02_24_field_03`).
+- CHECKED: `audit_games_apart`: 0 of 80 objects changed in each game (the change is in the drawing, not in what is read). Anno 117 `institution_01`: old against new differ by at most 1 of 255, as two pictures of one version do. Day, night, studio, parallel, exploded and wireframe, smoothing on and off: 0 graphics errors.
+- LEFT OUT: depth and normals for the darkening have one sample a pixel, so a prop is there once its first sample is; ordinary models test alpha once a pixel, while the game tests it per sample (`model_common.fxh`, USE_ALPHA_REF with MSAA); the pollution scenario, which thins tree leaves (cAirQuality is taken as none); fading between detail levels; the side-on test in the depth used to fit the sun shadow's parts, which only decides how large they are. Without `GL_ARB_sample_shading` a pixel is there or not. Anno 117 has no darkening in the parallel view: its shader is another one. NOT COMPARED with a game screenshot.
+- TESTS: `test_prop_alpha_1800` (10), one more in `test_ambient_occlusion_1800`.
+
+## Cloud shadows, Anno 1800 (2026-12-23)
+
+Item 28 of the work plan. Clouds that one does not see drift over the scene; they weaken the sun, or in the New World strengthen it.
+
+- PROVEN (light, `functions_shadow.fxh:157-219`, `functions_lighting_base.fxh`): `cCloudTex` alpha is read at the ground position at two scales and averaged. `CalculateCloudShadow` turns it into a limit for the sun's shadow (`GetShadow`: the smaller of both) and `CalculateInverseCloudShadowFac` into a factor of the sun's light, diffuse and highlight. `model_water.fx:561-565` limits their product to 1.
+- PROVEN (the flag is turned round, Anno1800.exe `BACS::vfunc9` 0x141e9e3a0): 0x141e9e596 sets `cInvertCloudShadows` to 0 when the document's `<InvertCloudShadows>` (light data +0x874) is 1. So 0 means dark patches and 1 means bright ones. The shader comment alone suggests the opposite, and older notes that say all documents brighten are wrong. Of the light documents 65 have 0 and 23 have 1; the 28 without the flag are 27 global ones and one more.
+- PROVEN (drift, 0x141e9e5c6-0x141e9e6b6): each frame adds seconds x speed x wind strength x wind direction x (0.02, 0.015, 0.005, 0.02) to `cCloudShadowsDeltas`, each kept within one picture. The app reads the four numbers at 0x141e9e608, 0x141e9e611, 0x141e9e61d and 0x141e9e626.
+- PROVEN (picture): `LightSingleton_UpdateFrame` 0x141e798ff binds field +0x88 of the water object 0x1462bc748, which 0x141ec3510 fills with `data/graphics/effects/water/caustics.dds` (256 x 256, DXT5). Its colours are the water's light pattern, its alpha is the clouds. `cloud_layer` belongs to the cloud layer one sees, not to these shadows.
+- ADDED: `cloud_shadow_1800.py` (numbers from the exe, the shipped shader and the light document; one missing means no clouds and a log line `NF-CLOUD-SHADOW-1800`) and `gl_cloud_shadow_1800.py` (shader, slot 39). Models, ground, glass, plants and water take part, in the game's own light only. In a studio world and in Anno 117 nothing changes.
+- ADDED (playing): the clouds drift with the view's clock, so a building without any motion of its own gets the play button too. As with water, the drawing rests 20 seconds after the last mouse move.
+- MEASURED, sun strength over a whole cloud pattern (1 = no clouds): Old World mean 0.93, least 0.48; Caribbean New World mean 1.06, most 2.01; Amazon mean 0.95; colony_02 mean 0.94, least 0.42; dlc03_01 mean 0.96.
+- CHECKED: 56 picture points of 4 objects, each against a picture lit evenly with the cloud value that Python computes for its place: at most 1 of 255 away for the ground points of the farm and the two fountains (42 points); in the park 9 of 14 are equal and 5 are 1 to 10 away, INFERRED because they lie on plants above the ground height that the calculation assumes. For the farm and the fountains the pattern was moved so that a cloud stood over them. With the pattern mirrored on purpose the errors are larger. Drawing time 6.1 ms with and without. TESTS: `test_cloud_shadow_1800` (9).
+- LEFT OUT: the place of a building on its island is unknown, so the pattern starts at the view's origin and at second 0. Since 2026-12-23 the wind turns and gusts as in the game ("The wind, Anno 1800" in `cloth-and-plants.md`). Smoke that receives shadows takes the clouds too since 2026-12-24 ("Shadows on smoke" in `particles-and-effects.md`). The game computes plants' clouds at the corners of a leaf, the app at every pixel. The visible cloud layer is not drawn. Two states of the game are not followed: the drawing option that switches clouds off (bit 0x12 of [0x1462d7748]+0x310) and the one that stops the drift (+0x388). Not compared with a picture of the running game.
+
+## Texture slots and the graphics card's limits (2026-12-23)
+
+- FIXED (both games, `plant_wind_1800.NOISE_UNIT`, `GUST_UNIT`): the plant wind maps (flat) had slots 21 and 22 of the sky's cube maps. OpenGL forbids two kinds of texture in one slot of one shader; the RTX 4090 driver let it pass, a stricter driver may refuse the draw. It concerned every model, not only plants, because the slots are set for every frame. They have 33 and 34 now.
+- ADDED (`gl_limits.py`): at the start the log's "GL driver" line shows what the main shader needs of each texture limit, counted in the shader text. A driver below the shader's OpenGL version, or a card with too few textures, gets the simple Tk drawing with the reason written on the canvas (`MeshViewer._show_gl_problem`).
+- MEASURED: 32 textures a shader on GeForce RTX, Radeon RX, Intel Arc and Intel UHD (opengl.gpuinfo.org); 16 on old ones such as Radeon HD 4000 and Intel HD 3000/4000.
+- CHECKED, reading the slots back at every draw: 2 clashes before (plant and fountain of each game), 0 after (the same and skinned horses); pictures with the old and the new slots are equal in every pixel. A card with 16 textures was simulated. TESTS: `test_gl_limits` (9).
+- DONE (2026-12-23, the main shader is split into versions, next entry), was OPEN: the main shader uses all 32 textures that current cards allow, so it must be split, or maps joined in arrays, before an effect adds one.
+- SPLIT (both games, `gl_shader_versions.py`): the scene's fragment shader stays one text; parts between `#ifdef GROUND` or `#ifdef WATER` and `#endif` exist only in that version. Textures of 32: surface (models, glass, decals, lines) 19, ground (`SPLAT_MAP_ENABLED`) 28, water (model_water.fx) 25 (the cloud shadows added one to each). `GLMeshRenderer._draw_block` picks the version (`version_for`) and `_use_version` switches to it; whoever draws with another version goes back to SURFACE. What a whole frame has in common must be set inside `_shared_settings().recording(gl)`, or the other versions do not get it. A map that only ground or only water needs goes between its marks.
+- FIXED (viewer faults the split uncovered): lines and picking used what the last drawn block had left. A ground decal's terrain hole cut the grid and the markers, and water could be picked only when water was drawn last. `_set_lines` and `pick` now set all they depend on.
+- CHECKED: 12 objects (5 of Anno 1800, 7 of Anno 117: water, ground, glass, decals, blends, ripples, dyes, skins) in 9 views each. Equal in every pixel except grid lines and markers in terrain holes; the 1800 frigate cannot tell, its pictures differ from run to run in the old code too. 0 slot clashes in 38000 draws. Drawing time is the same or shorter (117 objects with water 4.2 to 3.3 ms). TESTS: `test_gl_shader_versions` (8).
+
+## Rooms behind windows, Anno 117 (2026-12-24)
+
+Windows in 226 CFGs (115 Roman, 83 Celtic, 28 of the Egypt DLC) were flat and black. The game draws a wooden wall a little behind the glass. `app/window_interior_117.py`; work plan row 84. Viewer label CLOSE.
+
+- PROVEN in functions_pbr.fxh:59-136 (`ApplyWindowInterior`), ported whole:
+  - Where: the brightest channel of the night glow map says how much of a pixel is window.
+  - Wall: the view ray in the surface's own directions is followed `cWindowInteriorDistance` behind the glass; the wall picture is read there with `cWindowInteriorScale` and `cWindowInteriorOffset`.
+  - Light: mip 7 of the same map makes a bright spot on the wall and darkens the rest; looking steeply down adds light. The four numbers are read from the shipped shader when the app runs.
+  - It replaces colour and self shadow, and weakens the day glow by the darkening and the night glow by its square.
+- PROVEN in Anno117.exe: 0x142594be0 (installed 0x142595d30) loads `window_interior_wall_diff.psd` and binds it as cWindowInteriorTex; the app reads the path from that instruction. No material names a picture.
+- PROVEN in the files: 254 materials in 226 CFGs switch it on, all model_pbr.fx. 246 get a room. 8 do not, as in the game: 7 have the night glow map off, 1 names no map. Anno 1800 has the switch in no CFG and in no shader.
+- PROVEN: the surface directions are those the app already used (model_base.fxh:14 defines NO_TANGENT_FRAME_EXPORT, so TangentMatrix is used); the directions stored in a window mesh agree in all 801 triangles, after the sign change of model_common.fxh:90.
+- FIXED on the way, both games: self shadow is `min(shadow, SelfShadow)` (1800 functions_lighting_base.fxh:994, 117 :1562). The app multiplied them, so relief shaded by parallax was too dark inside a soft shadow edge.
+- CHECKED: where each window pixel lands on the wall against an own ray calculation, 1,106 pixels in 8 views of residence_tier02_01_01 and residence_tier03_estate01: 95 of 100 within 0.6 % of the picture's width (the test colours hold steps of 0.1 %). residence_tier02_06 and chieftain_house open with their rooms too. TESTS: `test_window_interior_117`.
+- LEFT OUT: Blender exports keep the flat window (glTF has no such material). 3 of the 246 materials have GLOW_ENABLED off but the night glow map on: they get the room, but the app does not draw their night glow. Rain puddles, ash and damage that the shader applies around it belong to the running game.
+
+## Flickering wall of the Hippodrome, Anno 117 (2026-12-25)
+
+- PROVEN (geometry): in `final_hippodrome_arena_phase4_90_lod0.rdm` the outer and the inner face of the upper wall lie in one plane (x = 9.828), cut into different triangles. On the other side there is a gap (-9.828, -9.797).
+- CAUSE: the viewer draws walls seen from inside (View menu, on by default). The game leaves such faces out, so there the two never fight for the same pixel.
+- FIXED (both games, `app/back_faces.py`): faces that look away from the camera are drawn a hair further back (4 millionths of the depth, the viewer's own number). Test: `test_back_faces`.
+- OPEN: the sun shadow of Anno 1800 leaves out faces that look away (model_footer.fxh 457, 470), that of Anno 117 does not (459, 471). The app never leaves them out: right for 117, not for 1800.
+- Measured close up on 25 December, pixels that jump in a turn of 0.0004 rad (mean of 5), old -> new: sunny side 147,927 -> 93,994 and
+  320,804 -> 278,713, shaded side 25,249 -> 21,356 and 50,856 -> 49,079. The grey triangles on the sunny wall are gone. What still
+  jumps is not split by cause.
+
+## Dawn, dusk and night in the Rust program, both games (2026-12-25)
+
+`rust/app` shows the light of a region at four times: `--sees game`, `game-dawn`, `game-dusk`, `game-night`, the entries
+of the Lighting menu, and key L goes through them. `app/src/daylight.rs` reads all of them on threads of their own while
+the model loads; `files/src/daylight.rs` (`Hour`) says which TimeSlice of a part is there at that hour.
+
+- PROVEN, each game in its own exe: the switch over the time slices is at 0x141c9c4be in Anno1800.exe (day and night
+  state at +0x4d04) and at 0x1423278b2 in Anno117.exe (at +0x3c90). Its jump table is read at run time. The addresses
+  0x1423266f0 and 0x142325770 in older texts are of an older build of Anno 117.
+- Who is at home at night, and which parts belong to a time, changes with the hour; the program says how many.
+- Looked at in single pictures: celtic_townhall, Hippodrome (27 parts belong to a time) and priests of Anno 117;
+  cultural_02 and two fountains of Anno 1800. All shows ran without errors on one building per game.
+- OPEN: not compared with the Python pictures number by number. Parts switch at once, the fade over FadeTime (1800
+  0x141c9c400) is missing; so are ApplyRandomOffset, lamps and their shadows. The GLB export leaves out all parts with
+  time slices.
+
+## Lit windows at night in the Rust program, both games (2026-12-25)
+
+Each model gets a number from the address where it lies in memory, scrambled; its remainder by three says which of the
+three groups of windows (red, green, blue of cNightGlowMap) is lit. How many numbers there are is read from each exe
+(`files/src/model_number.rs`: Anno 1800 0x141cab21a, 3; Anno 117 0x1424b59c3, 8). The address is chance, so the viewer
+draws it by chance at each start (`dice.rs`): two runs may light other windows, and a picture comparison has to allow
+for that. NOT FOUND: no window is lit.
+Seen on residence_tier01_01, tier01_05, tier02_05 (117) and residence_tier02_04, tier05_06 (1800), dark by day. Not
+compared with the Python program. MISSING: the rooms behind windows (`u_window_room`), the colours of clothes that
+Anno 117 takes from the same number.
+
+**Anno 1800 glow rule (job 18, PROVEN, installed exe + shipped source, 2026-12-27).** The engine model shader uses
+two per-model values packed into `modelConstant` (`model_base.fxh:135-174`):
+- `GetRandomValue(modelConstant) = (modelConstant.y >> 5) & 3` (`model_base.fxh:171-174`) selects one of the three
+  `cNightGlowMap` channels; `model_common.fxh:474-512` reads `nightGlowSample[input.NightGlow.y]` (lines 477-482), so
+  each model instance lights one window group, not all alike. The engine packs it in `0x141caa610`: the low dword at
+  `0x141cab25d` stores `modelConstant.y` at object `+0xa0`, with bits 5..6 = `t48 % 3` (`t48*32 + t48/3*-96` at
+  `0x141cab25d..26d`); Rust already does the same channel choice per model (`model_number.rs`, `scene.frag:2426-2428`).
+- `GetElectrifiedValue(modelConstant) = (modelConstant.x >> 29) & 1` (`model_base.fxh:143-147`); engine packing at
+  `0x141cab20b` stores `modelConstant.x` at `+0x9c`, where bit 29 is bit 25 of `[arg2+0x30]` (word masked `0x2000000`
+  shifted into bit 29). The shader picks one of two hard-coded night colours from that bit (`model_common.fxh:498-510`):
+  `{0.9, 0.3, 0.0}` when not electrified and `{0.75, 0.7, 0.45}` when electrified, then lerps to the day colour over
+  `LinearStep(0.9,1,cDayNight.x)`; `cNightGlowBrightness` scales the mask and the `FixBC7GlowArtifacts` threshold is
+  0.35. Rust currently fixes the first colour in `scene.frag:2445` and does not carry the electrified bit; this is the
+  remaining viewer gap for 1800 night glow (the channel/group part is already implemented). *Checked 2026-12-27 against
+  `model_common.fxh:474-512`:* the three groups, the threshold, the day curve and the colour without electricity are the shader's own; the
+  second colour needs a building that has electricity, which the viewer has no switch for (no fault, a possible addition).
+
+## Lamps light walls and ground in the Rust program (2026-12-25)
+
+`files/src/lamp_light.rs` works out what each lamp gives at a moment, `lamp_light_1800.rs` and `lamp_light_117.rs` hold
+each game's own rule, `render/src/lamps.rs` hands it to the card, `app/src/lamplight.rs` joins it to the model. The
+numbers are read from the exe at start; one that cannot be read means no lamps.
+
+- Anno 1800 (reader 0x141ca2c40, update 0x141ca1e40): colour times strength, power 0x141d8da0c (2.2), factor on surfaces
+  0x141d8da65 (3), darkest lamp 0x141ca251f (0.01), limit of the falloff 0x141ca3030 (2). Reach = range times scale.
+- Anno 117 (reader 0x1423311c0, update 0x142330342): power 0x14232fd41 (2.2), factor 0x14258510e (3), darkest 0x1425850ef
+  (1e-4), LightFactor and LightFalloffEps from globals.xml. Reach = scale * sqrt(strength * LightFactor / eps).
+- The number of cells comes from `functions_light.fxh` of each game.
+- INFERRED: which way a spot points (the shader compares with the way from the surface to the lamp, so the aim is handed
+  over reversed; of two upload loops in 117 one reverses it, 0x14258552e, one does not, 0x142585433), and lamps with a
+  graph in 117.
+- Seen on five buildings, night and day, with and without lamps; not compared with the Python program.
+- Since 2026-12-26 lamps on joints and people move with them, and lamps go with their pieces. A lamp on a joint goes
+  with the nearest piece. The pieces were judged by eye on one explosion only.
+- MISSING: shadows of lamps (117), glow, volumes, flares, the fade at
+  dusk, area lamps of 117 (kinds 5 to 8; reported as not drawn).
+
+## Light settings and depth blur in the Rust program (2026-12-26)
+
+- "Light settings..." (`app/src/desk/lighting.rs`, `wishes.rs`): lamps, light of the game, and the sliders of the studio.
+  Checked on eight pictures of heavy_06; the panel itself was not yet tried in a real window.
+- "Depth blur and contact shadows" (`render/src/depth_blur.rs`). Lines of bones, markers and the chosen part are drawn
+  after it and stay sharp; the Python program blurs them.
+- MISSING: the contact shadows that Anno 117 has in its normal picture (`app/screen_shadow_117.py`).
+
+## Water, surfaces, lamps' glow, lava and sky in the Rust program (2026-12-26)
+
+Looked at once in pictures without a window, not compared with Python pixel by pixel: 1800 lake, fountain_01, rock_moderate_10,
+man_with_lantern, residence_tier02_04, cultural_02_main; 117 ornament_2x2_fountain_01, small_bathhouse_01, lava_splash_01,
+food_bakery, celtic_townhall, theatre_01, coliseum_naumachia, priest_group_vulcan_01.
+
+- Water, both games: `files/src/water.rs`, `mirror_rules.rs`, `ripples_117.rs`. CLOSE: rough water of 117 averages 8 rays
+  at once, the viewer's own number; MISSING: the ground of 117 in the mirror, rings of a show's blast.
+- Surfaces: `surface_rules.rs`, `layered.rs`; layers, relief, turned and scrolled places, second layer and rooms (117),
+  sharpness at a slant. The shadow map does not know relief and scrolling. MISSING: the ambient map on second places.
+- Glow, beams and flares: `volume_rules.rs`, `volumes.rs`. Shadows of lamps (117): `lamp_shadow_117.rs`; CLOSE: one map a
+  lamp, the game has two, for what stands still and for what moves.
+- Lava rivers (117): `lava_117/`, `lava.rs`. MISSING: sky, shadows and lamps on the lava.
+- Reflected sky: `environment.rs`, `sky_cubes.rs`; CLOSE: sizes and numbers of rays are the viewer's own. MISSING: clouds.
+- Stone on rocks (1800): `stone_text.rs`. MISSING: grit, tint, the normal of the ground.
+- Colours: clothing (117), owners, props (1800). The palettes of 117 are plain pixels in a .dds: `unpacked::loose`.
+- Holes that a building cuts into the ground: `cutouts.rs`. Lines behind walls: `Shown::lines_behind`; neither was
+  looked at in a picture of its own.
+- FIXED 2026-12-26: the Rust program never set `u_anno_mode`, so lamps, glow and the gloss of glass of Anno 117 followed the rules of Anno 1800 (a lamp did not get weaker with the distance; the volcano `volcano_main_performance_01` was white from second 37 on). Seen in one picture of the volcano; other objects not compared with Python.
+- FIXED 2026-12-26: making ripples, waves and lava, and drawing the lamps' shadow maps, left another framebuffer bound; the window stayed black for objects with ripples. They go through `targets::beside` now. A check without a window cannot see this fault.
+- PROVEN, Anno 117: a lamp with a ColorGraph skips Diffuse.rgb and the tint's colour (0x14232fd33); 0x142330490 mixes two keys, raises that to the usual power and multiplies by Diffuse.a, LightFactor and the tint's strength. Range does not end the light; it goes into the size by which far lamps are left out (0x1425852aa).
+
+## Decode list E24 and E27, and rippling sheets (2026-12-26, read by Claude in the shipped shader sources)
+
+#### E27 Which texture stops at its edge, Anno 1800: PROVEN (shader sources)
+- The names of the samplers say it: `constants.fxh` DEFINESAMPLER, s0 to s11 (`cAnisoClampSampler` CLAMP s7, `cAnisoWrapSampler` WRAP s8).
+- Everything of a model, a cloth or `decal_pbr.fx` repeats: colours, normals, metal, occlusion, dye, night glow, ripples.
+- It stops at its edge: both pictures of `decal_terrain.fx` (lines 223 and 233) and what `terrain_baking.fx` lays on the ground from them
+  (533 and 543); `cHeightMap` (`functions_parallax.fxh`, `decal_pbr.fx:368`, `street.fx`); `cTextureAtlasTex`; `cWaterFlowMap`, `cWaterInfoMap`.
+
+#### E27 the same, Anno 117: PROVEN (shader sources)
+- Here `cHeightMap` repeats (`functions_pbr.fxh:247`, `functions_parallax.fxh:53`, `decal_pbr.fx:574`), and so does everything else of a model.
+- It stops at its edge: the pictures of `decal_terrain.fx` (97 and 107), laid on the ground by `terrain_baking.fx:892` and `:901`; logos and
+  patterns of `cloth.fx` (388 to 457) and `model_common.fxh:478`; the blurred window mask (`functions_pbr.fxh:109`); `cWaterFlowMap`, `cWaterInfoMapRG/BA`.
+- Not checked: which entry of the table 0x145571868 belongs to which name; the wrap mode is taken from the name.
+- Viewer: height maps and window masks did so already. New: the pictures of `decal_terrain.fx` (`SurfaceRules::paving_ends`, read from
+  each game's own `terrain_baking.fx`; `Looks::paving`). In the source since 2026-12-26; not looked at closely in a picture.
+
+#### E24 Holes in the ground, both games: PROVEN (shader sources and pass lists)
+- `model_cutout.fx` and `model_volume_cutout.fx`, technique CutOut: pass 0 marks the hole in the stencil where the ground does not hide it, pass 1
+  (only CUT_OUT_TERRAIN) sets the depth there with ZFunc ALWAYS and takes the mark away. The colours stay. What is drawn afterwards is seen in the hole.
+  1800 lines 268 to 341, 117 lines 332 to 424.
+- **When (PROVEN; each game runs its list of passes from first to last: 117 `0x1422bab00`, 1800 `0x141c423d0`):** after the depth of the ground and before
+  that of the models. 117 (names given at `0x1422aca10`): Terrain Depth `0x1422acaa6`, CutOut (G-Buffer) `0x1422acad9`, Model Depth `0x1422acb03`, then the
+  colours of the terrain `0x1422acb22`. 1800 (`0x141c389b0`): Terrain (Z Pre-Pass) `0x141c389ef`, decals `0x141c38a35`, CutOut `0x141c38a5b`, models
+  `0x141c38a7d`, then the colours from `0x141c38d6e` on.
+- **Why no ground is seen in it (PROVEN):** the ground is coloured only where the depth is still its own, ZFunc EQUAL (1800 `terrain.fxh:1984` to `2023`,
+  117 `terrain.fxh:2476` to `2495`).
+- **Its edge (PROVEN):** the hole's own triangles, as the camera sees them. They come nearer to the camera first, so that the flat ground does not hide
+  them: `Z_BIAS` 0.5 m in 117, 0.3 m in 1800 (`ApplyDepthBias`: 117 `functions.fxh:1443`, half the way at most; 1800 `functions.fxh:1006`).
+- A decal of the ground (`decal_terrain.fx`) is baked into the picture of the ground, so a hole cuts it whatever stands first in the file. One of
+  `decal_pbr.fx` is not: it only must not be behind what is there, so it lies over an empty hole too (PROVEN from both shader sources).
+- **Viewer (Rust, 2026-12-26):** the ground is cut by the hole's own triangles seen from above (`app/src/holes.rs`). The picture of 256 dots that lay over
+  it and made the edge coarse is gone; `cutouts.rs` only keeps how far each hole is open. CLOSE: from above, not as the camera sees them. COUNTED over all
+  .cfg: 479 of about 620 holes of 117 and 353 of about 410 of 1800 lie flat, where both are the same but for their height (0 to 0.3 m); about 112 and 26
+  slant or stand upright (mines, tombs, tunnels), and of those too little is cut.
+- **It stays so (decided 2026-12-27, from a count by the games' own rule).** With `cAdjustToTerrainHeight` 1 both games first set a hole onto the ground under it: height
+  of the ground there minus that of its object is added (117 `model_cutout.fx` 126 to 140 with `functions_terrain.fxh` 537 and 854; 1800 `model_cutout.fx` 104 to 147
+  with `functions_terrain.fxh:295`). In 117 a bit of the placed object, `GetNoTerrainAdapt`, takes that away; who sets it is UNKNOWN. Counted that way:
+  - 117, 278 objects with a hole in a ground of their own: 1,029.7 m2 at 0.00 m and 1,722.2 m2 at 0.05 m. Deeper, so that the push toward the camera does not bring
+    them up: only the eight coal mines (0.35 to 1.10 m), `mountain_minerals*` (to 0.35 m) and `egypt_basin_*` (0.05 to 0.15 m).
+  - 1800, 337 objects: 2,075.0 m2 at 0.00 m and 45.9 m2 at 0.05 m. Deeper: harbours and mining slots (to 0.50 m), `digging_hole.cfg` (0.25 m), and one at 4.30 m, the bed
+    of the river under `production_colony02_23_main_01.cfg`.
+  - Closed shapes (`model_volume_cutout.fx`): the games cut where the ground lies inside them. 11 meshes in 117, all but one in mines and tombs, whose section with a
+    flat ground is 0 to 5.5 of 10 to 17 m2; 7 meshes in 1800, mining slots and four quest objects, 8.6 to 19.3 of 15 to 24 m2 in the slots. They are made for a slope.
+  - So each hole that ours cuts in another way belongs to an object whose ground in the game is no flat square: a slope, a coast, the bed of a river. A mark on our flat
+    ground would hide the floor of the tunnel or basin there; the cut from above shows it. At the height of the ground both ways cut the same.
+- **There is no separate list of holes in either game (PROVEN, installed exes, 2026-12-26).** The CutOut geometry is an ordinary model
+  part submitted to the model renderer's CutOut pass; the state/visibility test is the normal part test, so a hole is drawn only while its
+  part is drawn. The viewer's OPEN line above is wrong for the games: `rust/app/src/model.rs` should leave out the hole of a part that waits
+  for a state that is not up.
+  - **Anno 117.** Model renderer lists live in manager `[0x1472e7308]+0xE40` (24 passes, stride 0x48). `0x142627de0` enters an object by
+    material and pass: at `0x142627f1c` it asks `0x1424b5cb0` for the material's pass bits, then `0x142627f90..98` tests
+    `shlx ecx, 1, pass; test r9d, ecx`. `0x1424b5cb0` takes the material ShaderID `[material+0x68]` and, for ShaderID 5 (or 4), returns
+    `0x180000` at `0x1424b5ebb` (jump table `0x1424b603c`; bit 19 = 0x80000 is the CutOut pass; the pass starter `0x1422ae2c0` puts
+    `edx=0x80000` and jumps to `0x142625ea0`, registered for both "CutOut (G-Buffer)" and "CutOut (Forward PreZ)" at `0x1422acae7` /
+    `0x1422acd9d`). State: VISIBILITY_TRANSFORM runtime `0x1424d9980` (table `0x145590450` slot +0xE8) calls `0x1424d94e0` ->
+    `0x14abba0f0`, which reads the Conditions mask `[config+0x10]+0x18` and tests `test dword [record+0x3C], mask` at `0x14abba111`;
+    matching is shown, else hidden. Mode 1 (`[config+0x24]`, AnimationTime `[config+0x20]`) fades the record colour's alpha (dword
+    `+0x2C`, `0x1424d9ad1..b84`), mode 2 fades scale (`+0x1C..+0x24`); `0x1424d9980` ends in `0x1424d9570` (state bits + dirty flag
+    `record+0x44 |= 0x100`). `model_cutout.fx` `psCutOut`: `input.Alpha` comes from `UnpackModelAlpha(perFrameData) * entityColor.a`
+    and if not 1 it computes `alpha = saturate(alpha - 0.5) * 2` and `DitheredClip`s it (lines 409-422) — at alpha 0 the part makes no mark.
+  - **Anno 1800.** The model pass lists are rebuilt each picture: `0x141e0a2e0` goes through the visible objects of a view. Per object it
+    calls interface `+0x48` slot `+0x18` (`0x141452300`, returns the object pass mask `[interface+0x48]`) and tests the pass bucket mask
+    (`test [rbp], eax` at `0x141e0a387`). Per part (`0..vtable+0x10` = `0x141cab770` part count) it asks `0x141cab7b0` for the part pass
+    mask and tests `test [rbp+8], eax` at `0x141e0a3bf`; a passing part builds its key (`0x141cab640`) and is inserted by `0x141e22280`.
+    For ShaderID 5 (`[part+0x40] == 5`) `0x141cab7b0` returns `0x40` (or `0xC0` when object mask `& 0x2070 != 0`) at
+    `0x141cab8b9..0x141cab902`; the CutOut pass `0x141ed5410` calls `0x141f1dff0(..., 0x40, viewMask, ...)` at `0x141ed5587` and draws
+    exactly those entries. State: VISIBILITY_TRANSFORM runtime `0x141ccb080` calls `0x141cca420`, which reads Conditions
+    `[config+0x10]+0x18` and tests `test dword [rdx+0x34], mask` at `0x141cca43a`; matching calls the part vfunc +0xD8 with `dl=1`, else
+    with `dl=0`. Then it computes the fade (mode 1 alpha at `[part+0x24]`, mode 2 scale) and calls `0x141cca4a0` with `dl = alpha > 0`.
+    `model_cutout.fx` `psCutOut` takes `input.Alpha = GetObjectColor(modelConstant).a` and dithers `saturate(alpha - 0.5) * 2` — at alpha 0
+    no hole is marked.
+  - **Checked again in both exes (Claude, 2026-12-26):** every address above that makes the rule shows what is written: 117 `0x142627f95`, `0x1424b5ebb`,
+    `0x14abba111`; 1800 `0x141e0a387`, `0x141e0a3bf`, `0x141cab8b9` to `0x141cab8f8`, `0x141cca43a`. ADDED: in 117 `0x142627de0` is the way of
+    off-screen pictures only. The normal picture enters parts by `0x142628ee0` -> `0x142628720`, which asks the same `0x1424b5cb0` (`0x142628851`).
+    The shader and the pass starters were not read again.
+  - **COUNTED, nothing to build (2026-12-26):** all .cfg of both games, each with nothing asked for and with each of its sequences: 398 objects of 1800 and 512
+    of 117 cut the ground. A part that cuts AND waits for a state: none in 1800, two ships in 117 (`calidus_flagship_01`, `caeso_best_ship_01`), whose hull
+    keeps the water out and which stand on no ground. 16 more have a boat that rocks. A part that what plays hides is not in our list of parts, so it
+    cuts nothing already. NOT COUNTED: other variants of 117 buildings than the first, and what .fc files bring.
+- The rendering pass body: in 117 the pass starter is `0x1422ae2c0` -> `0x142625ea0` (pass lists above); in 1800 `0x141c39350` ->
+  `0x141ed5410` (pass list above). CutOut shadow uses the same model parts and the same visibility/state gate (117 passes 0x07..0x0a
+  `CutOut Shadow`; 1800 `CutOut Shadow` `0x141ed55c0`).
+
+#### Rippling sheets in the shadows
+- PROVEN: `vsShadow` of both games moves the corners by ApplyWindRipplesVS (`model_footer.fxh`, 1800 line 92, 117 line 169), 1800 also in
+  `vsNormalsDepth` (276). Written in `rust/render/src/rippled.rs`, in the source since 2026-12-26.
+- CORRECTED 2026-12-26: in the shadows of the lamps of 117 a sheet is stiff in the game too. The call in `vsLocalShadow` stands in a
+  comment (`model_footer.fxh:384-386`), and so does that of the wind in plants (`:397`).
+- Ours let the plants sway there, and each plant counted as near every lamp. Since 2026-12-26 they stand still in the maps of lamps
+  (`lamp_shadows_117.rs`, `reach.rs`; for the sun they sway as before). `theatre_01` at night, 3840 x 2160: lamps' shadows on the card
+  0.97 -> 0.38 ms, on the processor 0.77 -> 0.92 ms (one run each); the pictures differ only at people, dressed at random.
+  `celtic_townhall`: no pixel differs by more than 12 of 255.
+
+## See-through models of Anno 1800 leave their depth (2026-12-26)
+
+- PROVEN (shader sources): the effects `model_*.fx` whose first `SetStateBlock(X, 1)` names a block with `ZWriteEnable = TRUE` write their
+  depth also when they are see-through: icon, impostor, lowpoly, pbr, planet_water, vertex_anim and water. `FALSE`: frame_cycle and video.
+  Decals do not. UNKNOWN: `cloth.fx`, which says nothing about it. Not looked up for Anno 117, where nothing changed.
+- Particles read the live depth (`cReadOnlyDepthBuffer`, `functions_particle.fxh:655`), and the passes run in the order Transparent Models,
+  Bind ReadOnly Depth, Particles After Transparent (`ANNO1800-FRAME-PASS-MAP.md`). So steam ends softly at the surface of a water model,
+  not at the bottom below it.
+- Viewer: `files/src/mixed_depth.rs` reads the list from the game's shaders, `Material::mixed_depth`, `Renderer::draw_mixed`.
+- Compared before and after at 3840: `fountain_01` differs in the water below the steam (at most 73 of 255; the same program twice: 0 there);
+  its bushes get their colours at random in every run. `heavy_06` differs at two people, who are dressed at random.
+
+## The blue and yellow of a waterfall are the game's (Anno 1800, 2026-12-27)
+
+`data/graphics/effects/animated/waterfall_01.cfg` looks blue in the middle and yellow-brown at the sides. Taken for a fault; it is none.
+
+- Blue: `waterfall_diff` is one flat colour (46, 74, 130) with a mask in its alpha; `model_water.fx` lights that part as solid (`lerp(litResultWater, litResultNonWater, diffuseAlpha)`).
+- Yellow-brown: a steep face mirrors the ground half of `panorama_noon_specular.dds`: its face to the ground is 0.14, 0.11, 0.03 (red, green, blue), the sky half 0.3 to 0.9, 0.4 to 1.1, 0.5 to 1.2.
+- `scene.frag` read beside `model_water.fx` (flow, normal, foam, depth, solid part): the same steps. Not compared: a picture of the game itself, where the fall stands before rock.
+
+## The ragged edge of the glass plates is the game's (Anno 1800, 2026-12-27)
+
+`props/storage/glass_plate_stand_multi5.cfg`: the glass in `props_03_diff` has an alpha of 62 to 142 (of 255). `model_pbr.fx` (`USE_ALPHA_REF`) leaves out what is under `ALPHA_REF` 0.3 (`model_materials.fxh:39`),
+that is 76.5: so the plates have holes near their upper edge. Before, `cOpacity` 0.743 was multiplied in, which that shader does not know (`DISABLE_MODEL_OPACITY`): most of the glass fell under the limit.
+
+## The shining ice floe is shipped so (Anno 1800, 2026-12-27)
+
+User, with a picture of v0.0.13: "why ice flow is not properly rendering". Asset 100809 "Ice Floes static", variations 1 and 4 (`ice_floes_large_01.cfg`,
+`ice_floes_medium_01.cfg`, both draw `icefloe_medium_01.prp`): glaring white, the sides upside down (blue above, white below), black wedges at the edges.
+**PROVEN: the fault is in the game's files. Nothing was changed in the program.**
+
+| File below `data/graphics/props/terrain_props/ice/` | First version | What the game takes today |
+|---|---|---|
+| `rdm/icefloe_arctic_coast_large_01_lod0.rdm` | `data8.rda`, 2019-02-22 | the same |
+| `maps/icefloe_arctic_coast_large_01_diff` | `data8.rda`, 1024 wide; every face of the mesh lies on its own part | `data12.rda`, 2019-10-11, 2048 wide, laid out for another mesh |
+| `maps/icefloe_arctic_coast_large_01_norm` | `data8.rda`, blue 0.1 of 255 | `data12.rda`, blue 242 of 255 |
+| `icefloe_medium_01.prp` | `GLOW_ENABLED` 1 | `data11.rda`: still 1 |
+| `icefloe_small_01.prp`, `icefloe_small_02.prp` | `GLOW_ENABLED` 1 | `data12.rda`, `data13.rda`: 0, switched off together with their new pictures |
+
+- The game's own index says the same: `maindata/file.db`, `FileMap`, names archive 12 for the pictures (18 for their sizes `_3` and `_4`) and archive 8 for the mesh.
+- The new pictures were made for the Arctic's floe `data/dlc03/graphics/props/terrain_props/vegetation/ice/ice_floes_static/icefloe_large_01.prp` (a mesh of its own, `ENABLE_ARCTIC_SHADING` 1), which
+  takes them from this folder.
+- Why it shines: "Normal XY, Glow in B and Glossiness in alpha" (`model_materials.fxh:74`). With a full blue the floe gives off about 20 times its own colour in the light of the Arctic
+  (`cEmissiveColor` 2 to the 2.2, times `GlowBrightness` 2 to the 2.2) and keeps 5 % of the light that falls on it (`functions_lighting_base.fxh:178`, `:283`): so nothing of its surface is seen.
+- **No rule can spare it.** A full blue is how both games make a thing shine on purpose. 1800: of 1,891 normal maps of glowing materials six have a mean blue above 100: two markers, the orange jellyfish, a black
+  liquid, `dirt_1x2_02` in `kontor_colony02_03.cfg`, and this one. 117: 3 of 114, two markers and molten glass.
+- **The game shows this floe nowhere:** its number stands in none of the 1,157 map files (`.a7m`, `.a7t`, ...) and no other asset names it. The Arctic uses `ice_floes` (114090, placed 981 times) and `ice_floes_static` (114094, 70 times).
+- Seen, six sides each: both kinds of floes. Share of pure white on the four sides: this one 67 %; `ice_floes_small_01` 51 % and `ice_floes_small_02` 26 % (no glow; the sun of the temperate region on snow of `cDiffuseColor` 1.5 and 1.33);
+  the six floes of the Arctic 0.3 to 4.1 %, with snow above and light through the blue edges.
+- Not looked at: whether a script of a quest makes this asset by number.
+- To show it as it was meant, the program would have to take the two pictures from `data8.rda` for this one prop. That is a correction of the game's files and waits for the user's word (his rule of 2026-12-21: faults stay as shipped).

@@ -1,0 +1,545 @@
+//! The panel "Graphics settings": the options menus of the game that have to do with the picture,
+//! row by row as the game has them, with the levels of its engine.ini (graphics.rs). That file is
+//! never written. A row that does nothing in this program is grey and says why.
+use std::cell::{Cell, RefCell};
+use std::ptr::{null, null_mut};
+use std::sync::Arc;
+use std::thread;
+
+use anno_files::game::Which;
+use anno_files::options_menu::{Kind as Shape, Menu, Row, menus};
+
+use super::does::Does;
+use super::look::{Font, Letters};
+use super::part::{Brush, Kind, Part, Side, holds};
+use super::popup::{self, Line, Under, class};
+use super::{State, is};
+use crate::graphics::Graphics;
+use crate::pace::VSync;
+use crate::shelf::Shelf;
+use crate::system::*;
+use crate::tour;
+
+const PANEL: u32 = 0x00C8_0000 | 0x0200_0000; // WS_CAPTION, WS_SYSMENU, WS_CLIPCHILDREN
+const ESCAPE: usize = 0x1B;
+const PAD: i32 = 12;
+const GAP: i32 = 4;
+/// How wide the help is, and how wide and high its picture, at 100 %.
+const HELP: i32 = 300;
+const PICTURE: i32 = 300;
+const V_SYNC: &str = "VSync";
+const PRESET: &str = "GraphicsQuality";
+/// Those whose levels do something here, and those that do it only for Anno 1800.
+const DOES: [&str; 5] = ["ViewDistance", "Shadow", "Lighting", "AntiAlias", "Texture"];
+const DOES_1800: [&str; 2] = ["Water", "Shader"];
+
+const READS: &str = "Reading the options of the game …";
+const NO_GAME: &str = "Choose a game first.";
+const RESET: &str = "As in the game";
+const START: &str = "The levels start as they are in the game. Its own file is never changed. \
+                     Grey: does nothing in this program yet.";
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Act {
+    /// The menu of that number.
+    Menu(usize),
+    /// Open the choices of that row, or turn it.
+    Row(usize),
+    /// Take that one of the row's choices.
+    Take(usize, usize),
+    Reset,
+}
+
+#[derive(Default)]
+pub struct GraphicsPanel {
+    window: Cell<Option<Pointer>>,
+    letters: RefCell<Option<Letters>>,
+    parts: RefCell<Vec<Part>>,
+    near: Cell<Option<usize>>,
+    /// Which of the menus is shown, and the row whose help is.
+    menu: Cell<usize>,
+    row: Cell<Option<usize>>,
+    /// Where the rows are, by their number in the menu, and the help.
+    rows: RefCell<Vec<(usize, Rect)>>,
+    help: Cell<Rect>,
+    /// The game whose menus are being read.
+    reads: Cell<Option<Which>>,
+}
+
+/// Why a row does nothing here; None: it does.
+fn why_off(option: &str, which: Which) -> Option<&'static str> {
+    let own = option.to_lowercase();
+    let is_one = |names: &[&str]| names.iter().any(|name| own.contains(name));
+    let does = which == Which::Anno1800 && DOES_1800.contains(&option) || DOES.contains(&option);
+    if does || [V_SYNC, PRESET].contains(&option) {
+        return None;
+    }
+    Some(
+        if is_one(&["dlss", "xess", "fsr", "upscaling", "framegen", "reflex", "xell", "antilag"]) {
+            "This program draws every picture itself and at full size: it has no upscaling and makes \
+         no pictures between two others."
+        } else if is_one(&["raytracing"]) {
+            "This program has no ray tracing."
+        } else if own == "posteffects" && which == Which::Anno1800 {
+            "In normal play the game switches only its light shafts with this. They come from the sky \
+         around the sun, and this program shows no sky behind an object."
+        } else if is_one(&["windowmode"]) {
+            "Not connected here. F11 fills the screen."
+        } else if is_one(&["resolution", "adapter", "gamma", "fps", "hdr", "colorblind", "sun"]) {
+            "Not built in this program."
+        } else {
+            "Does nothing here yet: what its levels change in the engine of this game is not proven \
+         yet."
+        },
+    )
+}
+
+/// What is not as in the game of a row that works.
+fn remark(option: &str, which: Which) -> Option<&'static str> {
+    match (option, which) {
+        ("AntiAlias", Which::Anno117) => Some(
+            "TAA smooths over several pictures as in the game, while the light of the game is on. \
+             In a studio light and with plain materials the edges get as many samples as the \
+             graphics card can do instead.",
+        ),
+        ("Shader", Which::Anno1800) => Some(
+            "Changes here how calm small highlights are, how the parts of the sun's shadow meet and \
+             the noise against bands of colour. Rain, drifting snow and the smoke over industry, \
+             which it changes too, are not drawn.",
+        ),
+        _ => None,
+    }
+}
+
+/// Whether the row is seen, by its condition and what is chosen. The game asks the graphics card
+/// for some of them; here such a row is seen when something is chosen in it.
+fn is_seen(row: &Row, own: &Graphics) -> bool {
+    let asked = row.condition.strip_prefix("Options:IsUpscalingTypeEnabled(");
+    if let Some(kind) = asked.and_then(|own| own.strip_suffix(')')) {
+        return own.number("UpscalingIndex") == kind.parse().ok();
+    }
+    row.condition.is_empty()
+        || row.kind == Shape::Headline
+        || own.number(&row.option).is_some_and(|own| own > 0.0)
+}
+
+impl GraphicsPanel {
+    fn redraws(&self) {
+        if let Some(window) = self.window.get() {
+            unsafe { InvalidateRect(window, null(), 0) };
+        }
+    }
+
+    fn act(&self, x: i32, y: i32) -> Option<Act> {
+        let parts = self.parts.borrow();
+        let own = parts.iter().find(|own| own.is_used() && holds(&own.place, x, y))?;
+        if let Some(Does::Graphics(act)) = own.does { Some(act) } else { None }
+    }
+
+    /// The mouse is there: which part lights up, and whose help is shown.
+    fn nears(&self, x: i32, y: i32) {
+        let near =
+            self.parts.borrow().iter().position(|own| own.is_used() && holds(&own.place, x, y));
+        let row = self.rows.borrow().iter().find(|own| holds(&own.1, x, y)).map(|own| own.0);
+        let before = (self.near.get(), self.row.get());
+        self.near.set(near);
+        self.row.set(row.or(before.1)); // the last one stays
+        if before != (self.near.get(), self.row.get()) {
+            self.redraws();
+        }
+    }
+}
+
+impl State {
+    /// Open the panel, or bring it to the front.
+    pub(super) fn sets_graphics(&self) {
+        let own = &self.graphics;
+        if let Some(window) = own.window.get() {
+            unsafe { SetFocus(window) };
+            return;
+        }
+        own.letters.replace(Some(self.own_letters()));
+        let picture = self.places.get().picture;
+        let mut at = Point { x: picture.left + PAD, y: picture.top + PAD };
+        let class = class("AnnoGraphics", answers);
+        let owner = self.window.get();
+        unsafe {
+            ClientToScreen(owner, &mut at);
+            let (none, module) = (null_mut(), GetModuleHandleW(null()));
+            let title = wide("Graphics settings");
+            let (class, title) = (class.as_ptr(), title.as_ptr());
+            let window = CreateWindowExW(
+                0, class, title, PANEL, at.x, at.y, 10, 10, owner, none, module, none,
+            );
+            if window.is_null() {
+                return self.say(crate::window::failed("the graphics settings"));
+            }
+            own.window.set(Some(window));
+            let is_dark = i32::from(self.theme().name != "light");
+            DwmSetWindowAttribute(window, DARK_TITLE, (&raw const is_dark).cast(), 4);
+            SetWindowLongPtrW(window, USER_DATA, (&raw const *self) as isize);
+        }
+        self.lays_graphics();
+        if let Some(window) = own.window.get() {
+            unsafe { ShowWindow(window, SHOWN) };
+        }
+    }
+
+    /// Something that the panel shows was read or chosen elsewhere.
+    pub(super) fn graphics_changed(&self) {
+        if self.graphics.window.get().is_some() {
+            self.lays_graphics();
+        }
+    }
+
+    /// It has another scale now; *long*: where Windows wants it, or 0.
+    pub(super) fn scales_graphics(&self, long: isize) {
+        let own = &self.graphics;
+        if let Some(window) = own.window.get() {
+            self.letters_anew(window, long, (&own.letters, &[]));
+            self.lays_graphics();
+        }
+    }
+
+    fn shuts_graphics(&self) {
+        let own = &self.graphics;
+        own.parts.take();
+        own.rows.take();
+        own.near.set(None);
+        if let Some(window) = own.window.take() {
+            unsafe {
+                SetWindowLongPtrW(window, USER_DATA, 0);
+                DestroyWindow(window);
+            }
+        }
+    }
+
+    /// A key while the panel has them; whether it was one of its own.
+    pub(super) fn keys_of_graphics(&self, root: Pointer, key: usize) -> bool {
+        let is_own = self.graphics.window.get() == Some(root) && key == ESCAPE;
+        if is_own {
+            self.shuts_graphics();
+        }
+        is_own
+    }
+
+    pub(super) fn does_graphics(&self, act: Act) {
+        let own = &self.graphics;
+        match act {
+            Act::Menu(number) => {
+                own.menu.set(number);
+                own.row.set(None);
+                self.lays_graphics();
+            }
+            Act::Row(number) => self.asks_level(number),
+            Act::Take(number, level) => {
+                let Some(option) = self.row_of(number).map(|own| own.option) else { return };
+                self.changes(|own| own.sets(&option, level));
+            }
+            Act::Reset => self.changes(Graphics::resets),
+        }
+    }
+
+    /// Row *number* of the menu that is shown.
+    fn row_of(&self, number: usize) -> Option<Row> {
+        let shelf = self.shelf()?;
+        let menus = shelf.menus.get()?.as_ref().ok()?;
+        menus.get(self.graphics.menu.get())?.rows.get(number).cloned()
+    }
+
+    /// Open the choices of a row under it, or turn a switch.
+    fn asks_level(&self, number: usize) {
+        let (Some(row), Some(shelf)) = (self.row_of(number), self.shelf()) else { return };
+        if row.option == V_SYNC {
+            let way = if self.now().waits == VSync::Off { VSync::Driver } else { VSync::Off };
+            return self.does(Does::Wait(way));
+        }
+        let Shape::Choice(names) = &row.kind else { return };
+        let taken = with(&shelf, |own| own.number(&row.option));
+        let lines: Vec<Line> = names
+            .iter()
+            .enumerate()
+            .map(|(level, name)| {
+                let is_on = taken == Some(level as f64);
+                Line::choice(name.as_str(), is_on, Does::Graphics(Act::Take(number, level)))
+            })
+            .collect();
+        let does = Some(Does::Graphics(Act::Row(number)));
+        let place = {
+            let parts = self.graphics.parts.borrow();
+            parts.iter().find(|own| own.does == does).map(|own| own.place)
+        };
+        let (Some(place), Some(window)) = (place, self.graphics.window.get()) else { return };
+        let mut at = Point { x: place.left, y: place.bottom };
+        unsafe { ClientToScreen(window, &mut at) };
+        let (above, least) = (at.y - (place.bottom - place.top), place.right - place.left);
+        let under = Under { x: at.x, y: at.y, above, least };
+        let letters = self.own_letters();
+        if tour::is_on() {
+            return self.tells_menu(&lines);
+        }
+        if let Some(does) = popup::ask(window, &lines, self.theme(), &letters, under) {
+            self.does(does);
+        }
+    }
+
+    /// Change the settings of the game that is shown, keep them, and read the object again when
+    /// that makes it another one.
+    fn changes(&self, change: impl FnOnce(&mut Graphics)) {
+        let Some(shelf) = self.shelf() else { return };
+        let (is_other, name, written) = with(&shelf, |own| {
+            let levels = |own: &Graphics| {
+                (DOES.map(|name| own.number(name)), DOES_1800.map(|name| own.number(name)))
+            };
+            let before = levels(own);
+            change(own);
+            let is_other = levels(own) != before;
+            (is_other, own.name(), own.written())
+        });
+        self.keeps(name, &written);
+        if is_other {
+            let picks = self.plays.borrow().picks;
+            self.picks(picks);
+        }
+        self.lays_graphics();
+    }
+
+    /// A game was read anew: its menus are too.
+    pub(super) fn forgets_menus(&self) {
+        self.graphics.reads.set(None);
+    }
+
+    /// The menus of the game; None: they are not there yet, or it says why.
+    fn menus_of(&self, shelf: &Arc<Shelf>) -> Result<Vec<Menu>, String> {
+        if let Some(own) = shelf.menus.get() {
+            return own.clone();
+        }
+        let which = shelf.which();
+        if self.graphics.reads.replace(Some(which)) != Some(which) {
+            let (shelf, reporter) = (shelf.clone(), self.reporter.clone());
+            thread::spawn(move || {
+                shelf.menus.get_or_init(|| menus(&shelf.game));
+                reporter.redraws();
+            });
+        }
+        Err(READS.into())
+    }
+
+    /// Put all of it in its place, and make the window as large as that.
+    fn lays_graphics(&self) {
+        let own = &self.graphics;
+        let letters = own.letters.borrow();
+        let (Some(letters), Some(window)) = (letters.as_ref(), own.window.get()) else { return };
+        let shelf = self.shelf();
+        let none = if self.which.get().is_some() { READS } else { NO_GAME };
+        let menus = shelf.as_ref().map_or(Err(none.into()), |own| self.menus_of(own));
+        let title = shelf.as_ref().map_or(String::new(), |own| format!(" of {}", is(own.which())));
+        let title = format!("Graphics settings{title}");
+        let mut inside = Rect::default();
+        match (shelf, menus) {
+            (Some(shelf), Ok(menus)) => {
+                own.menu.set(own.menu.get().min(menus.len() - 1));
+                inside = self.lays_rows(&shelf, &menus, letters);
+            }
+            (_, why) => {
+                let why = why.err().unwrap_or_default();
+                inside.right = 2 * PAD + letters.wide(&why, Font::Usual).max(letters.scaled(HELP));
+                inside.bottom = 2 * PAD + letters.high;
+                let place =
+                    Rect { left: PAD, top: PAD, right: inside.right, bottom: PAD + letters.high };
+                let kind = Kind::Label(Font::Usual, self.theme().text, Side::Left);
+                own.parts.replace(vec![Part::new(place, kind, why, None)]);
+                own.rows.take();
+                own.help.set(Rect::default());
+            }
+        }
+        unsafe {
+            let (mut whole, mut before) = (Rect::default(), Rect::default());
+            GetWindowRect(window, &mut whole);
+            GetClientRect(window, &mut before);
+            let across = inside.right + (whole.right - whole.left) - before.right;
+            let down = inside.bottom + (whole.bottom - whole.top) - before.bottom;
+            let how = 0x2 | NO_ACTIVATE_NO_ORDER; // SWP_NOMOVE
+            SetWindowPos(window, null_mut(), 0, 0, across, down, how);
+            SetWindowTextW(window, wide(&title).as_ptr());
+        }
+        own.redraws();
+    }
+
+    /// The menu that is chosen, row by row, and the help beside it; how large that is.
+    fn lays_rows(&self, shelf: &Arc<Shelf>, menus: &[Menu], letters: &Letters) -> Rect {
+        let (own, theme) = (&self.graphics, self.theme());
+        let wide_of = |text: &str| letters.wide(text, Font::Usual);
+        // As wide as the widest of all menus: the window does not jump from one to the other.
+        let all = || menus.iter().flat_map(|own| &own.rows);
+        let label = all().map(|own| wide_of(&own.title)).max().unwrap_or(0);
+        let names = all().filter_map(|own| match &own.kind {
+            Shape::Choice(names) => Some(names),
+            _ => None,
+        });
+        let choice = names.flatten().map(|own| wide_of(own)).max().unwrap_or(0) + 40;
+        let (left, right) = (PAD + label + 2 * PAD, PAD + label + 2 * PAD + choice);
+        let (high, mut top) = (letters.high, PAD);
+        let (mut parts, mut rows) = (Vec::new(), Vec::new());
+        if menus.len() > 1 {
+            let mut from = PAD;
+            for (number, menu) in menus.iter().enumerate() {
+                let to = from + wide_of(&menu.title) + 2 * PAD;
+                let place = Rect { left: from, top, right: to, bottom: top + high };
+                let kind = Kind::Segment(number == own.menu.get());
+                let does = Some(Does::Graphics(Act::Menu(number)));
+                parts.push(Part::new(place, kind, &*menu.title, does));
+                from = to;
+            }
+            top += high + PAD;
+        }
+        let waits = self.now().waits != VSync::Off;
+        let row = |(number, row): (usize, &Row), own: &Graphics| {
+            let off = why_off(&row.option, own.which);
+            let does = if off.is_none() { Does::Graphics(Act::Row(number)) } else { Does::NotNow };
+            let number = own.number(&row.option);
+            let (kind, text) = match &row.kind {
+                Shape::Headline => return None,
+                Shape::Choice(names) => {
+                    let name = number.and_then(|own| names.get(own as usize)).cloned();
+                    (Kind::Choice, name.unwrap_or("–".into()))
+                }
+                Shape::Switch if row.option == V_SYNC => {
+                    (Kind::Check(waits), if waits { "On" } else { "Off" }.into())
+                }
+                Shape::Switch => match number {
+                    Some(own) => {
+                        (Kind::Check(own > 0.0), if own > 0.0 { "On" } else { "Off" }.into())
+                    }
+                    None => (Kind::Label(Font::Usual, theme.off, Side::Left), "–".into()),
+                },
+                Shape::Slider => {
+                    let text = number.map_or("–".into(), |own| format!("{own}"));
+                    (Kind::Label(Font::Usual, theme.off, Side::Left), text)
+                }
+            };
+            Some((kind, text, does))
+        };
+        let is_changed = with(shelf, |settings| {
+            for (number, one) in menus[own.menu.get()].rows.iter().enumerate() {
+                if !is_seen(one, settings) {
+                    continue;
+                }
+                let place = Rect { left: PAD, top, right, bottom: top + high };
+                match row((number, one), settings) {
+                    Some((kind, text, does)) => {
+                        let color = if does == Does::NotNow { theme.off } else { theme.text };
+                        let name = Kind::Label(Font::Usual, color, Side::Left);
+                        parts.push(Part::new(place, name, &*one.title, None));
+                        parts.push(Part::new(Rect { left, ..place }, kind, text, Some(does)));
+                        rows.push((number, place));
+                    }
+                    None => {
+                        let name = Kind::Label(Font::Bold, theme.text, Side::Left);
+                        parts.push(Part::new(place, name, &*one.title, None));
+                    }
+                }
+                top += high + GAP;
+            }
+            !settings.is_as_in_game()
+        });
+        let does = if is_changed { Does::Graphics(Act::Reset) } else { Does::NotNow };
+        let wide = wide_of(RESET) + 2 * PAD;
+        let place = Rect { left: PAD, top: top + PAD, right: PAD + wide, bottom: top + PAD + high };
+        parts.push(Part::new(place, Kind::Button, RESET, Some(does)));
+        let (from, to) = (right + 2 * PAD, right + 2 * PAD + letters.scaled(HELP));
+        own.help.set(Rect { left: from, top: PAD, right: to, bottom: place.bottom });
+        own.parts.replace(parts);
+        own.rows.replace(rows);
+        Rect { left: 0, top: 0, right: to + PAD, bottom: place.bottom + PAD }
+    }
+
+    fn draws_graphics(&self, device: Pointer, inside: Rect) {
+        let (own, theme) = (&self.graphics, self.theme());
+        let letters = own.letters.borrow();
+        let Some(letters) = letters.as_ref() else { return };
+        let brush = Brush { device, theme, letters };
+        brush.fill(inside, theme.panel);
+        for (number, part) in own.parts.borrow().iter().enumerate() {
+            brush.draw(part, own.near.get() == Some(number));
+        }
+        let help = own.help.get();
+        if help.right == 0 {
+            return;
+        }
+        let edge = help.left - PAD;
+        brush.fill(Rect { left: edge, right: edge + 1, ..help }, theme.line);
+        let mut top = help.top;
+        let mut writes = |text: &str, font: Font, color: u32| {
+            for line in letters.lines_in(text, help.right - help.left, font) {
+                let bottom = top + letters.line_of(font);
+                brush.text(&line, Rect { top, bottom, ..help }, font, color, Side::Left);
+                top = bottom;
+            }
+            top += PAD / 2;
+        };
+        let Some(row) = own.row.get().and_then(|own| self.row_of(own)) else {
+            return writes(START, Font::Usual, theme.soft);
+        };
+        writes(&row.title, Font::Bold, theme.text);
+        writes(&row.help, Font::Usual, theme.text);
+        let which = self.shelf().map(|own| own.game.which);
+        let says = |own| why_off(&row.option, own).or_else(|| remark(&row.option, own));
+        if let Some(own) = which.and_then(says) {
+            writes(own, Font::Usual, theme.soft);
+        }
+        let size = letters.scaled(PICTURE);
+        if let Some(shelf) = self.shelf()
+            && let Some(icon) = self.icons.give(&shelf, &row.picture, size)
+        {
+            icon.draw(device, Rect { top, bottom: top + size, ..help });
+        }
+    }
+}
+
+fn with<T>(shelf: &Shelf, does: impl FnOnce(&mut Graphics) -> T) -> T {
+    does(&mut shelf.graphics.lock().unwrap_or_else(|own| own.into_inner()))
+}
+
+unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long: isize) -> isize {
+    let state = unsafe { GetWindowLongPtrW(window, USER_DATA) } as *const State;
+    let Some(state) = (unsafe { state.as_ref() }) else {
+        return unsafe { DefWindowProcW(window, kind, word, long) };
+    };
+    let own = &state.graphics;
+    let (x, y) = (i32::from(long as u16 as i16), i32::from((long >> 16) as u16 as i16));
+    match kind {
+        PAINT => paints(window, |device, inside| state.draws_graphics(device, inside)),
+        PAINT_BACKGROUND => return 1,
+        MOUSE_MOVE => own.nears(x, y),
+        LEFT_DOWN | DOUBLE_CLICK => {
+            unsafe { SetFocus(window) };
+            if let Some(act) = own.act(x, y) {
+                state.does_graphics(act);
+            }
+        }
+        SCALE_CHANGED => state.scales_graphics(long),
+        CLOSE => state.shuts_graphics(),
+        _ => return unsafe { DefWindowProcW(window, kind, word, long) },
+    }
+    0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_works_and_what_says_why_not() {
+        let [old, new] = [Which::Anno1800, Which::Anno117];
+        let does = [V_SYNC, PRESET, DOES[0], DOES[1], DOES[2], DOES[3]];
+        assert!(does.iter().all(|own| why_off(own, old).is_none() && why_off(own, new).is_none()));
+        assert!(why_off("Water", old).is_none());
+        assert!(why_off("UpscalingIndex", new).unwrap().contains("upscaling"));
+        assert!(why_off("Raytracing", new).unwrap().contains("ray tracing"));
+        assert!(why_off("Water", new).unwrap().contains("not proven"));
+        assert!(why_off("Texture", old).is_none() && why_off("Texture", new).is_none());
+        assert!(why_off("Posteffects", old).unwrap().contains("light shafts"));
+        assert!(remark("AntiAlias", new).is_some() && remark("AntiAlias", old).is_none());
+    }
+}

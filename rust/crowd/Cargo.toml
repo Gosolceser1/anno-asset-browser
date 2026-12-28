@@ -1,0 +1,11 @@
+[package]
+name = "anno_crowd"
+version = "0.1.0"
+edition = "2024"
+description = "People, layers and the pieces of a model, for the app and, as long as that is in Python, through ctypes"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+anno_bridge = { path = "../bridge" }

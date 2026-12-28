@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/tools/dev/keep_working.exe",
+            "args": ["docs/shared/plans/work-lists.md"],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

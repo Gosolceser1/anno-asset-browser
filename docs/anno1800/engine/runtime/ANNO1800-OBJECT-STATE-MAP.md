@@ -1,0 +1,541 @@
+# Anno 1800 object state map (conditions, sequences, placement gates)
+
+Anno 1800 per-object runtime state: condition mask, running sequence, transformer gates. Entries migrated from Old docs are leads until confirmed in Anno1800.exe (AGENTS.md 3).
+
+## Object condition mask and sequence (placement gates)
+- Mesh component serializer 0x141067810: FUN_1400997c0(ar, "Conditions" 0x1450f6878, comp+0x14, 0) default 0; same function Flags, DyeColorDetail, Damage (+0x2d default 0), Scale (+0x40 default 1.0), Orientation (+0x30); SequenceData default 0xffffffff (uStack_f8 = 0x3f800000ffffffff) — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/archive/superseded-2026-11-27/audit/ANNO1800-PLACEMENT-GATES-2026-11-26.md:18
+- 0x141064f09 CALL 0x141c58f00 (render API posts opcode 0x50 OBJECT_SET_CONDITIONS) with R8=[comp+0x10] object id, R9=[comp+0x14] value, mask 0xffffffff; handler 0x141c5fce0: object+0xac = (~mask & old) | (value & mask); opcode names at 0x1451f0d10; case table 0x141c53648 (0x50 -> 0x141c48ee2) — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/archive/superseded-2026-11-27/audit/ANNO1800-PLACEMENT-GATES-2026-11-26.md:19
+- VISIBILITY test 0x141cca420: Conditions==0 -> visible else (ctx+0x34 & Conditions) != 0 (TEST [RDX+0x34],R8D at 0x141cca43a); apply 0x141ccb080 fades by AnimationTime, mode 1 alpha / 2 scale — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/archive/superseded-2026-11-27/audit/ANNO1800-PLACEMENT-GATES-2026-11-26.md:20
+- COLOR apply 0x141c952b0: unapplied when ApplyAlways (bit0 of +0x20) is 0 and ctx+0x30 < 0; mask zeroed unless Conditions & mask; first state with Condition & mask != 0 (or Condition==0 for mask 0) is target colour else white — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/archive/superseded-2026-11-27/audit/ANNO1800-PLACEMENT-GATES-2026-11-26.md:21
+- Transformer readers: VISIBILITY 0x141ccb370 (+0x18 Conditions, +0x20 AnimationTime, +0x24 AnimationMode); COLOR 0x141c95780 (+0x18, +0x20 ApplyAlways/StartInvisible bits, states +0x28 stride 0x1c, Condition +0x14); DAMAGE 0x14f918080; DAYNIGHT 0x14f91acf0; transformer type ids 0x145f047c0 (31 names; VISIBILITY = 25) — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/archive/superseded-2026-11-27/audit/ANNO1800-PLACEMENT-GATES-2026-11-26.md:22
+- ctx+0x30 in COLOR apply = running sequence (default -1); ctx+0x34 = object mask object+0xac (0x141c7493d passes +0xac to per-object call) — [INFERRED] — src: Old docs/anno1800/archive/superseded-2026-11-27/audit/ANNO1800-PLACEMENT-GATES-2026-11-26.md:31
+- NOT FOUND: gameplay code setting further condition bits (single-bit producers 0x140ad76c0/0x140ad7b60, four call sites), BONELINK_TRANSFORM bone pose, event starting one-shot .rdp, DAYNIGHT_TRANSFORM effect; ORIENTATION_TRANSFORM composition order not re-confirmed in exe — [NOT FOUND] — src: Old docs/anno1800/archive/superseded-2026-11-27/audit/ANNO1800-PLACEMENT-GATES-2026-11-26.md:33
+### Which bit is which (2026-12-26, found with anno_research and dumpbin)
+- Each condition bit is `1 << (number - 1)`, the number from the global settings (`[0x1462da328]`): `dec ecx; shl` after `mov ecx,[rax+0x830]` (0x140ad7d48), `+0x834` (0x141b4fa0e), `+0x838` (0x141b4fa3c), `+0x82c` (0x140cea1cd), or by index `[r8+rcx*4+0x7e0]` (0x1410a1ed6) and `[rcx+rbx*4+0x7c8]` (0x140aba8f6). The component keeps the mask at +0x14 and sends it with 0x141065f50 -> 0x141c58f00 - [PROVEN]
+- The numbers are shipped: `RenderConditionIDs` in `data/config/export/main/asset/properties.xml` (28 `GroundDecalDefault`, 29 `GroundDecalVariation`, 26 `Ruin`, 21 `EffectBurn`, 23 `Riot`, 27 `Irrigated`, 30 `Electricity`), described as "RenderCondition IDs to communicate with renderEngine when modifying CFG states"; dataset `RenderCondition` in datasets.xml; read by 0x14225baf0 - [PROVEN: data]. That the array begins at +0x7c8 in the order of the file fits all offsets above, but the reader was not followed to the offset - [INFERRED]
+- 0x141b4f8f0 changes the ground decal: with bit +0x834 up it takes that down and +0x838 up; without it, the other way round. So 134217728 (28) of the island files is **the usual ground decal**, and 0x10000000 (29) the other one: not "intact" and "burned", as the Python program said - [PROVEN]
+- The Rust program raises `GroundDecalDefault` for what it shows (`rust/files/src/placed.rs`), as the islands have it; every object begins like that [PROVEN]: its constructor 0x1410640a0 sets bit 27 (0x1410640fb), and the loader sets it when an object has neither decal bit (0x141067777 to 0x141067799). Anno 117: OPEN.
+
+### Gates re-read in the installed exe (job 21, 2026-12-27): ApplyAlways, colour blend, visibility fade, mask update
+
+All addresses are installed `Anno1800.exe`; bytes checked at the cited addresses. Frame time: `A = [q[0x1462bc7d0]+0x4d60]` (the active BACQ block, see `ANNO1800-LIGHTING-MAP.md` §J); `dt_seconds = float(u32(i[A+0x3c])) / 1000` and the frame counter is `i[A+0x3e8]`.
+
+- **Condition-mask update (PROVEN).** Opcode 0x50 handler `0x141c5fce0` (called from `0x141c48f8b` in `0x141c46150`) only when the object index is in `object+0x178..0x180`, the object pointer is non-null, and flags byte `[object+0x190]` has neither bit 5 (`0x20`) nor any of bits 0..4 set (`0x141c5fd0c..0x141c5fd1a`): writes `i[object+0xac] = (i[object+0xac] & ~mask) | (value & mask)` (`0x141c5fd2d`, bytes `23 81 ac 00 00 00 | 41 0b c0 89 81 ac 00 00 00`). Condition bits are `1 << (number-1)` from the global `RenderConditionIDs` table (`[0x1462da328]`); producers write single bits with `0x141c58f00` (callers include `0x141064f09`, `0x140ad782d`, `0x141b4f8f0`). Gameplay examples decoded: `0x140ad76c0` sets bit `1 << ([0x1462da328]+0x830 - 1)` on an object through `0x141c58f00` at `0x140ad782d`, and its siblings use `+0x834`/`+0x838` (`0x141b4fa0e`/`0x141b4fa3c`) and `+0x82c` (`0x140cea1cd`); these are the damage/riot/burn/ruin-style states the viewer does not simulate.
+- **Condition gate `0x141cca420` (PROVEN; applies to VISIBILITY, COLOR, ANIMATION_TRANSFORM and others).** `if config+0x10 == 0` (null) -> visible; `Conditions = i[config+0x18]`; if `Conditions == 0` -> visible; else `(i[ctx+0x34] & Conditions) != 0` is visible (`0x141cca43e`, bytes `44 85 42 34`; `ctx+0x34` carries the object's mask `object+0xac`, doc line 11 now confirmed by `0x141c7493d`). On a visible transition it sets runtime flag bit 0 of `runtime+0x18` and calls vtable slot 27 with `visible=1`; on hidden it clears bit 0 and calls slot 27 with `0` (`0x141cca442..0x141cca491`).
+- **VISIBILITY_TRANSFORM `0x141ccb080` (PROVEN).** Runtime object: config pointer `+0x10` (config: Conditions `+0x18`, AnimationTime float `+0x20`, AnimationMode byte `+0x24`), visible/gate bit `+0x18` bit 0, 15-bit hold counter `+0x1c`, fade float `+0x20`, last frame counter `+0x24`. It runs the gate above, then:
+  - Mode 0: fade stays as it is; visible/hidden goes straight to the hold step.
+  - Mode != 0 (visible): if fade < 1, it advances **only when the previous update was the immediately preceding frame** (`i[runtime+0x24] == frame-1`): `fade = min(1, fade + dt_seconds / AnimationTime)`; otherwise `fade = 1` (no jump after a pause). Hidden: if fade > 0, with the same consecutive-frame test and AnimationTime > 0, `fade = max(fade - dt_seconds / AnimationTime, 0)`; otherwise `fade = 0`. It stores the frame counter in `runtime+0x24`.
+  - Mode 1: multiplies the render state's alpha byte (`state+0x27`) by fade (rounding `alpha/255*fade*255 + 0.5`, `0x141ccb198` region). Mode 2: scales the render state's scale float (`state+0x1c`) by `max(fade * fade * scale, 0.01f)` (`0x141ccb18e`, constant `0.00999999978` at `0x14550d4bc`).
+  - Hold step `0x141cca4a0(runtime, visible, state)`: if visible, ORs the low 15 bits of `runtime+0x1c` with `0x7fff` (`0x141cca4b9 41 81 c9 ff 7f 00 00`, store at `0x141cca4c1 44 89 49 1c`) and returns true. If hidden: low15 == 0 -> false; low15 == 0x7fff -> ask `runtime+8` vtable slot 7 for a duration `r1` and if non-zero set `low15 = r1 & 0x7fff`, set `state+0x38 |= 1`, return true, else clear and false; otherwise `low15 > dt_ms (i[A+0x3c])` -> subtract dt from low15, set `state+0x38 |= 1`, return true; else clear and return false (`0x141cca530..0x141cca574`). The slot-7 callback is not named (UNKNOWN).
+- **COLOR_TRANSFORM `0x141c952b0` (PROVEN; interpolation over `Time`, not an on/off switch).** Runtime object: config pointer `+0x10`, current state index `+0x20`, current float4 colour `+0x24..+0x30`, elapsed seconds `+0x34`. Config: Conditions `+0x18`, ApplyAlways byte `+0x20` bit 0, state list `+0x28..+0x30`, stride `0x1c`, each state `{Color float4 +0x00..+0x0c, Time float +0x10, Condition +0x14, Multiply byte +0x18}`.
+  - Skip: returns 1 when config null or (`ApplyAlways` bit 0 == 0 and render `state+0x30` has sign bit 31 set) (`0x141c952cd f6 43 20 01 75 0a 83 7a 30 00 0f 8c ...`).
+  - Target state: `t3 = (config.Conditions & ctx+0x34) == 0 ? 0 : ctx+0x34`; the first state with `(state.Condition & t3) != 0` (or, when t3 == 0, `state.Condition == 0`) wins; else index = count (state past the end -> target colour all 1, Time 1). If the index changed, store it and reset elapsed to 0 (`0x141c95393..0x141c95399`).
+  - Blend (`0x141c9539d..0x141c954a4`): target colour and `T = state.Time` (if T > elapsed): `remain = 1 - elapsed/T`; `step = min(dt_seconds, remain)`; `elapsed += step`; `share = (step/T) / remain`; `current = current * (1-share) + target * share` (`0x141c95491`). If T <= elapsed, `current = target`. So the engine linearly blends the colour over Time using the per-frame dt; the viewer's earlier switch-on/off gap is real for old code.
+  - Apply to render state (`0x141c954b9..0x141c95631`): **Multiply** path if `state+0x30` sign bit 31 is set (an earlier transform ran this frame) OR the chosen state has `Multiply != 0`: `new channel = old render channel/255 * current channel`. **Replace** path otherwise (first transform, or past-end white): `t9 = old_alpha/255; new channel = current channel * t9` — note this multiplies RGB by the old alpha too. Channels and alpha clamp 0..1, round `*255 + 0.5`, pack into `i[state+0x24]`, set `state+0x30 |= 0x80000000`, return alpha != 0 (`0x141c9561c 89 57 24 ... c1 ea 18 84 d2 0f 95 c0`).
+- **ANIMATION_TRANSFORM motion gate (PROVEN in `ANNO1800-ANIMATION-MAP.md` §2b).** Per-frame evaluator `0x141c8c110` (runtime vtable `0x1451efeb0` slot 26) runs only when `0x141cca420` passes and object flags `& 0x20` / object state 5 are clear, then applies Spring/Alignment/Rotation steps; its config `Conditions` is `+0x18`.
+- **Viewer status (checked in `rust/files/src/gate.rs`, 2026-12-27).** `colors_of` now implements the ApplyAlways rule, `Blend` blends over Time using seconds, and `Running` fades visibility (alpha and scale) over AnimationTime; the old plan text "ApplyAlways is ignored, meshes switch on or off" is stale. Remaining differences: `gate.rs:167` says the first (non-Multiply) colour does NOT multiply RGB by the old alpha, while the engine's replace path does (`0x141c9553c`, formula above); and no gameplay source raises the damage/riot/upgrade condition bits, only `GroundDecalDefault` in `placed.rs` (viewer gap, not an engine unknown).
+
+## Data census (.cfg / gamedata)
+- Mesh/SequenceData/CurrentSequenceID on 9,686 placements (39 ids); Mesh/Conditions on 29,124 placements (117 islands), always 134217728, absent elsewhere; 93,195 placements, 303 field paths — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/archive/superseded-2026-11-27/audit/ANNO1800-PLACEMENT-GATES-2026-11-26.md:23
+- SEQUENCE TrackElement Type 1 ParticleID indexes the document particle list (residence_tier01_normal_m_01.cfg SEQUENCE 1053, ParticleID 0 riot_torch.rdp, 1319-4318 ms); OBJECTLINK_TRANSFORM ModelID indexes MODEL list (residence_tier04_07.cfg); PROPCONTAINER carries own ORIENTATION_TRANSFORM (3rd_party_10_firebowl_fire_daynight.cfg Scale 0.160295; 7,917 placed containers non-identity on 45 islands) — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/archive/superseded-2026-11-27/audit/ANNO1800-PLACEMENT-GATES-2026-11-26.md:24
+- Viewer rule (ParticleGate) and population counts: 20,463 placed PARTICLE entries; 277,706 placed drawables, 8,581 held back (PROP BONELINK 7,397 etc.); ambassador_ship.cfg hull needs bit 64 not in stored mask (134217728, sequence 1000) — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/archive/superseded-2026-11-27/audit/ANNO1800-PLACEMENT-GATES-2026-11-26.md:37
+- Particle pass in viewer was hand-ported Waterfall.hlsl, not shipped particle.fxo — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/archive/superseded-2026-11-27/audit/ANNO1800-PLACEMENT-GATES-2026-11-26.md:81
+
+## Ground height and terrain tilt of a placed object (E2, in progress)
+
+Build read: installed Anno 1800 `Bin/Win64/Anno1800.exe`, read through `anno_research 1800` and
+`dumpbin`; this is the same executable as the project's Anno 1800 database.
+
+`0x141CA40F0` adjusts a placement record `rdx` from its render flags. Its position is an X/Y/Z
+float triplet at `+0x00/+0x04/+0x08`; the quaternion starts at `+0x0C` (four floats). The
+render flags are the DWORD at `+0x30`.
+
+The terrain-height branch, read from the installed exe:
+
+| Address | Bytes | Instruction |
+|---|---|---|
+| 0x141CA4136 | `44 8B 72 30` | `mov r14d,dword ptr [rdx+30h]` |
+| 0x141CA413A | `41 8B C6` | `mov eax,r14d` |
+| 0x141CA413D | `24 05` | `and al,5` |
+| 0x141CA413F | `3C 01` | `cmp al,1` |
+| 0x141CA4141 | `75 2C` | `jne 0x141CA416F` |
+| 0x141CA4143 | `F3 0F 10 52 08` | `movss xmm2,dword ptr [rdx+8]` |
+| 0x141CA414B | `F3 0F 10 0A` | `movss xmm1,dword ptr [rdx]` |
+| 0x141CA414F | `E8 3C 8E 12 00` | `call 0x141DCCF90` (terrain height at x,z) |
+| 0x141CA4154 | `41 0F BA E6 1A` | `bt r14d,1Ah` (bit 26) |
+| 0x141CA4159 | `73 0A` | `jae 0x141CA4165` |
+| 0x141CA415E | `F3 0F 5F C8` | `maxss xmm1,xmm0` (clamp to 0) |
+| 0x141CA4165 | `F3 0F 58 43 04` | `addss xmm0,dword ptr [rbx+4]` |
+| 0x141CA416A | `F3 0F 11 43 04` | `movss dword ptr [rbx+4],xmm0` |
+
+So when `(RenderFlags & 5) == 1` the object's own Y is increased by the terrain height at its
+**own** XZ place (not at four footprint corners). Bit 26 clamps that sampled height to at least
+zero before it is added.
+
+After that branch, the same function selects exactly one tilt mode:
+
+| Address | Bytes | Instruction | Mode |
+|---|---|---|---|
+| 0x141CA41A9 | `A8 18` | `test al,18h` | flags 3 or 4: call `0x141CA4660` |
+| 0x141CA41B3 | `E8 A8 04 00 00` | `call 0x141CA4660` | floats on waves |
+| 0x141CA41BD | `A8 04` | `test al,4` | bit 2: call `0x141CA5330` |
+| 0x141CA41C7 | `E8 64 11 00 00` | `call 0x141CA5330` | four terrain probes |
+| 0x141CA41D1 | `A8 02` | `test al,2` | bit 1: terrain-normal tilt |
+| 0x141CA4324 | `0F BA E0 17` | `bt eax,17h` | bit 23: clamp to water |
+| 0x141CA4344 | `E8 D7 39 07 00` | `call 0x141D17D20` | water height at x,z |
+| 0x141CA434E | `F3 0F 5D C8` | `minss xmm1,xmm0` | `y = min(y, water)` |
+
+### Tilt modes, probes and quaternion (PROVEN, installed exe, 2026-12-26)
+
+The placement record `R` (`rdx` of `0x141CA40F0`) is 0x40 bytes: x/y/z at `+0x00/+0x04/+0x08`,
+quaternion `(x,y,z,w)` at `+0x0C/+0x10/+0x14/+0x18`, half-extent scalar `r` at `+0x1C`,
+render flags at `+0x30`. `0x141CA40F0` first does the height branch above, then exactly one of
+three tilt modes from the flags (the wave path `0x141CA4660` is still open):
+
+- **Bit 1 (`flags & 2`, bit 2 clear) - terrain-normal tilt.** `0x141DCD040` (rcx = terrain object
+  `[[this+0x60]+0x80]`, x, z, out 3 floats at `rbp-0x59`) returns the terrain normal `N`.
+  `0x141FB0540(rcx=out, rdx=(0,1,0), r8=N)` builds the shortest-arc quaternion `Q` that rotates
+  +Y to `N` (`dot > 0.99999988` -> identity; `dot < -0.99999988` -> 180 degree fallback; helper
+  uses `sqrtf`). The record quaternion becomes `Q * R`: the code at `0x141CA4223..0x141CA431D`
+  computes exactly `x = Qw*Rx + Qx*Rw + Qy*Rz - Qz*Ry`,
+  `y = Qw*Ry + Qy*Rw - Qx*Rz + Qz*Rx`, `z = Qw*Rz + Qz*Rw + Qx*Ry - Qy*Rx`,
+  `w = Qw*Rw - Qx*Rx - Qy*Ry - Qz*Rz`, stores at `R+0x0C` (same product at
+  `0x141CA5E68..0x141CA5F65`). It does not change `R.y` for bit 0
+  clear; with bit 0 set the earlier own-XZ height branch already ran.
+- **Bit 2 (`flags & 4`, bits 3/4 clear) - four terrain probes, smoothed.** `0x141CA5330(S, R)`
+  looks up a state node `B` in the list at `S+0x30` with `[B+0x10] == 1` (creates one from the
+  free list at `[0x1462BC7E8]+0x44A0` if absent). Node layout: `+0x18` last clock (int),
+  `+0x1C` last x, `+0x20` last z, `+0x24..+0x30` four smoothed heights `h0..h3`,
+  `+0x34..+0x40` four velocity/fall scalars `v0..v3`. The local corner offsets are
+  `(sx*r, 0, sz*0.8*r)` with `h0=(+,+)`, `h1=(+,-)`, `h2=(-,+)`, `h3=(-,-)` (checked with the
+  identity quaternion: first call at `0x141CA58B3` gets `(x+r, z+0.8r)`, second at
+  `0x141CA5945` `(x+r, z-0.8r)`); the offsets are rotated by the record quaternion (inverse via
+  conjugate/norm squared `0x141CA55A1..0x141CA55D0`, then multiplied back) and added to `R.x/R.z`.
+  The four calls to terrain height `0x141DCCF90` at `0x141CA58B3`, `0x141CA5945`, `0x141CA59C1`,
+  `0x141CA5A47` sample these XZ points in order `h0,h1,h2,h3`.
+  - Clock/smoothing: `clock = [[0x1462BC7D0]+0x4D60]+0x34`; `delta = min(clock - B+0x18, 500)`,
+    `steps = delta >> 4`, `B+0x18 += steps * 16` (`0x141CA5A50..0x141CA5A87`; max 31 steps).
+    If `(R.x - B+0x1C)^2 + (R.z - B+0x20)^2 >= 1.0` (`0x14550D868`) it teleports: sets
+    `h0..h3 = sampled heights`, `v0..v3 = 0` (`0x141CA5D10..0x141CA5D3D`). If `steps == 0` it
+    only refreshes `B+0x1C/+0x20`.
+  - Each step uses `d = ([S+0x10]+0x78) * 0.0149999997 * 0.0160000008` (`0x141CA5AC5..0x141CA5AE6`)
+    and for each probe `i` with target `ti` (sampled height):
+    if `hi > ti`: `vi -= d; hi = max(hi + vi, ti)`;
+    else: `hi_new = 0.7*hi + 0.3*ti; vi_new = (ti - hi) * 8 * 0.016 * 0.952 + 0.048*max(0, vi)`
+    (`0x141CA5B30..0x141CA5CF5`, constants `0.7`/`0.3`/`8`/`0.016`/`0.952`/`0.048` at
+    `0x14550D794/D630/DC80/D4D0/D824/D52C`). The loop runs `steps` times.
+  - After smoothing (`0x141CA5D56..0x141CA5E63`): with `h0=B+0x24, h1=B+0x28, h2=B+0x2C,
+    h3=B+0x30` and `r = R+0x1C`,
+    `A = (h2+h3)/2 - (h0+h1)/2`, `C = (h1+h3)/2 - (h0+h2)/2`;
+    normal `N = normalize(A, 2*r, C/0.8)` (zero vector if length 0). The same helper
+    `0x141FB0540` builds `Q` from +Y to `N`; `R.quaternion = Q * R` (`0x141CA5E68..0x141CA5F65`).
+  - If `flags & 1` is set (`0x141CA5F6A..0x141CA5FB3`), `R.y = (h0+h1+h2+h3)/4` (average of the
+    smoothed probe heights); otherwise `R.y` is left as it came from the earlier height branch.
+    (Flags 5 = bit 0 + bit 2 therefore stand on the average of the four corners, flags 4 only
+    tilt while keeping the placed y, flags 1/3 use the own-XZ height branch.)
+- **Bits 3/4 (`flags & 0x18`)**: `0x141CA4660` wave/float path, not decoded here.
+- **No height-difference rejection in 1800 (job 21, checked 2026-12-26).** The 117 asset tag
+  `SteepnessMaxHeightDiff` (`0x14568E7E0`, reader `0x142A78C40` at asset building `+0x1A4`, placement
+  check `0x142FDE748`, highest-ground stand `0x143529200`) has no counterpart in Anno 1800: no such
+  string in Anno1800.exe (`SteepnessMaxHeightDiff`, `HeightDiff`, `SteepnessMax` = 0 hits), and no
+  `Steepness|HeightDiff|TerrainHeightDifference|MaxSlope` tag in the 289,292,488-byte shipped
+  `assets.xml`. Anno 1800 stands on uneven ground only by the render-flag modes above (`0x141CA40F0`:
+  own-XZ height, terrain-normal tilt, four smoothed probes, wave). The viewer's `cast.rs` limits
+  `[None; 2]` therefore have no engine value to read; `Reach::of` falls back to the object's
+  foundation depth both ways, which is the viewer's preview slider, not a missing 1800 rule.
+
+Per-object carrier of the flags: the record is the embedded 0x40-byte block at `S+0x78`
+(`0x141CA67E0` copies it to the stack before calling `0x141CA40F0`); `RenderFlags` comes from
+the feedback config (+0xB4 in 1800, +0xA0 in 117; see `feedback-actors-timing.md` §17: 3 in 284
+1800 configs, 8 in 8 configs). The exact config-to-record copy and which carrier sets 8 are still
+open; the wave path and 117 counterpart `0x1424ABEC0` were not checked again here.
+
+## Dust when an object is built or falls (2026-12-26)
+
+PROVEN, `0x141cc4080` (called from `0x141c60f0f`), entered with the new state and the place of the object:
+
+- State 5 (`0x141cc45c5` cmp r14b,5) starts `data/graphics/effects/feedback/collapse_smoke.cfg` (`0x141cc461d`) once, at the place and turn
+  of the object. State 2 (`0x141cc4372`) starts `construct_dust.cfg` (`0x141cc458d`), or `construct_dust_rect.cfg` (`0x141cc454a`)
+  when one of x and z of the object's extent (+0x68, +0x70) is at least 1.3 times (`0x14550d8c8`) the other; turned by 45 degrees more
+  when x is the longer.
+- Size: the scale of the object is multiplied with `MeshRadius` of its file when that is over 0 (`0x141cc45f5` reads +0x74, `0x141cc4608`
+  mulss; +0x74 is written by the reader of the tag at `0x141cc6017`).
+- Files that are part of the object get the state too but start no dust of their own (`0x141cc432a` hands 1 on, `0x141cc4365` leaves).
+
+## Which turret stands on which ship dummy (E45 `mounts.rs`, PROVEN, installed exe, 2026-12-26)
+
+The engine rule in Anno 1800 is **index pairing, with no name, number or id comparison**:
+turret entry `i` of the placed asset's attacker data goes to turret dummy `i` returned
+by the dummy query. Instructions, installed `Anno1800.exe`:
+
+1. `rdgs::CPropertyAttacker::CreateTurrets` `0x140cff840` gets the attacker data
+   (`[attacker+8]`), reads the turret count/context word at `+8` into `r12d` and the
+   dummy-owner/variation pointer at `+0x30` into `r15` (`0x140cff9b0..9b8`); if `r15 == 0`
+   it returns. It allocates a 0x1A8-byte turret block and calls `0x1418e69f0`
+   (`0x140cffa92`) with `rcx = block`, `rdx = r15`, `r8d = r12d`.
+2. `0x1418e69f0` asks the variation/object info for the `"turret"` dummy group:
+   `0x1418e6a3e lea rax,[0x14519f2b8]` (`"turret"`), length 6 at `0x1418e6a4a`,
+   `0x1418e6a72 call 0x140cac9e0(rcx = object info, rdx = output vector at rbp+10h,
+   r8 = &{"turret",6}, r9 = scratch, arg5 = 0)`. `arg5` is set to `sil = 0` at
+   `0x1418e6a5d`.
+3. `0x140cac9e0` resolves the group with `0x140cace80`: it hashes the exact key with
+   FNV-1a (`0x140cba710`: seed `0x811C9DC5`, prime `0x01000193`) and finds the value in
+   the map at object-info `+0x270` (`0x140cd6180`; compares hash then bytes with
+   `0x1443d8d00`, so the key is byte-exact/case-sensitive). If absent it returns the
+   empty list `0x1462C2668`. The group list is a vector of dummy pointers at
+   `group+0x40..+0x50`. **Because arg5 == 0**, `0x140caca50 cmp byte [rbp+7Fh],0`
+   takes `je 0x140caccce` and iterates that vector **as stored, without sorting**
+   (the other branch, `0x140caca5a..0x140cacc79`, would copy and sort the pointers by
+   dummy name with `0x140ce1e70` / comparator `0x14004e920`, but the turret caller never
+   asks for it). Each dummy is copied to a 0x2C-byte output record
+   (`0x140cacd17..0x140cace18`; position/rotation fields from dummy +0x20..+0x48, and
+   `0x140cacc5e` writes `dword [dummy+0x44]` to record +0x28). Output count is at
+   output+0x44C (`0x140cacc4b`), read back at `0x1418e6a78` as `ebx`.
+4. Group membership/order is built by **`0x140cac0e0`** after the variation is loaded:
+   it clears map `+0x270` (`0x140cba360`), then calls `0x140cae1c0(owner, [owner+0x2C8])`
+   first, then walks the `.ifo` dummy vector `[owner+0x2B0]..[owner+0x2B8]`
+   (`0x140cac10d..0x140cac132`) calling `0x140cabe00` on each dummy. Both adders use
+   `0x1400559e0` with the 11-character set `"0123456789_"` (`0x140cabe3f..55`,
+   `0x140cae229..3f`) to strip trailing digits and underscores: the group key is the
+   name up to its last character not in that set (so `turret`, `turret0`, `turret_1`,
+   `turret_01`, `turret__` all join group `"turret"`). `0x140cae1c0` appends the node's
+   own dummies `[node+0x38]..[node+0x40]` in vector order, then recurses into children
+   `[node+0x20]..[node+0x28]` in order (depth-first). Consequently the query order is:
+   **`.fc` tree dummies (own first, then children) in file order, followed by `.ifo`
+   `<Dummy>` entries in `.ifo` document order**, filtered to the stripped key `"turret"`.
+5. Asset side and leftovers (`0x1418e69f0`): global `[0x1462DA330]` slot `+0x18` is
+   called with `edx = r8d` (`0x1418e6a7e..8a`, `0x1418e6a88`), its result is passed to
+   `0x14200de90`, which returns a structure whose turret vector is at `+0x30..+0x38`
+   with **0x10-byte entries** (`0x1418e6aab..b3 sar rcx,4`), each entry's first dword
+   being the turret/TurretCfg id (`0x1418e6bdd mov eax,[r14+r12]` -> output `+0`).
+   The count is capped to the smaller of dummy count `ebx` and turret count `ecx`
+   (`0x1418e6ab7 cmp ecx,ebx; 0x1418e6abb cmovl ebx,ecx`); the loop
+   `0x1418e6b00..0x1418e6e35` advances the dummy record by **0x2C** (`0x1418e6e1f`) and
+   the asset turret entry by **0x10** (`0x1418e6e14`), pairing index `i` with index `i`
+   and copying the dummy's position data into output record +0x20..+0x2C
+   (`0x1418e6c19..c3c`). If turrets exceed dummies, the extra turrets are simply never
+   visited; if dummies exceed turrets, the remaining dummies stay unused; when either
+   count is 0 the loop is skipped (`0x1418e6acf..d2 jle 0x1418e6e44`). No search,
+   wrap, name check or numeric sorting exists anywhere in the loop.
+6. The old note in `assets-and-packages.md` had the two strides swapped: dummy record
+   = 0x2C, asset turret entry = 0x10 (confirmed by the count `>>4` at `0x1418e6ab3`
+   and the loop increments above).
+
+**Viewer impact (`rust/files/src/mounts.rs` `turrets`, line 232).** The "i-th TurretCfg
+on the i-th turret dummy" guess is the engine rule. Two details in the viewer are not
+the engine's: (a) the engine group order puts `.fc` dummies before `.ifo` dummies and
+uses the exact lowercase key `"turret"` (byte-exact), while `mounts.rs::dummies` reads
+only `.ifo` order and `is_wanted` strips digits/`_` case-insensitively; (b) when several
+assets share one `.cfg`, the engine creates turrets from the **placed asset's own**
+attacker data/variation, whereas `turrets()` picks the asset with most turrets in the
+CFG folder (a viewer convenience, not an engine choice). Anno 117 has no `"turret"`
+text/turret dummy pairing: its guns (Catapult, Scorpion, Archers, …) are ship modules
+placed on `ShipModuleOwner` places by the module placement rules, see
+`docs/anno117/engine/runtime/ANNO117-SHIP-MODULES.md` and
+`docs/shared/fixes/assets-and-packages.md` (2026-12-23).
+
+## Cut-out holes and gated parts (job 23, PROVEN, installed exe, 2026-12-26)
+
+- **The CutOut pass draws ordinary model parts.** Pass `#5` `0xb` `"CutOut (Z Pre-Pass)"`
+  (`0x141C39350` -> `0x141ED5410`) requests pass mask `0x40` from the model renderer:
+  `0x141ED557F` `BA 40 00 00 00` (`mov edx,40h`), `0x141ED5587` call `0x141F1DFF0` with the view
+  mask and callback `0x141ED6BA0`; `CutOut Shadow` (`0x141ED55C0`) uses the same model pass in its
+  own mode. `0x141F1E100` draws exactly the entries of that pass (`0x141F2A730` / `0x141F2A910`).
+- **Pass lists are rebuilt each picture with two masks** (`0x141E0A2E0`): per visible object it asks
+  interface `+0x48` slot `+0x18` (`0x141452300`, returns object pass mask `[obj+0x90]`) and tests
+  the pass bucket at `0x141E0A387` `85 45 00` (`test [rbp],eax`); per part it asks slot `+0x20`
+  (`0x141CAB7B0`) and tests `0x141E0A3BF` `85 45 08` (`test [rbp+8],eax`). `0x141CAB7B0`: ShaderID 4
+  or 5 (`ecx = [part+0x40]`, compares at `0x141CAB8B4..BC` -> `0x141CAB8ED`) returns `0x40`
+  (`0xC0` when object mask `& 0x2070 != 0`, `0x141CAB8ED..0x141CAB902`), so exactly CutOut material
+  parts enter the mask `0x40` bucket.
+- **Condition gate `0x141CCA420`: `Conditions` vs state.** It loads `[config+0x10]+0x18`
+  (`0x141CCA424..434`); if zero -> returns true. Else `test dword ptr [rdx+34h],r8d` at
+  `0x141CCA43A` (`74 1E` -> miss). Match: sets node byte `+0x18` bit 0, calls vfunc
+  `[node.vtable+0xD8]` with `dl=1` (`0x141CCA444..451`), returns true; miss: clears bit 0, calls
+  vfunc +0xD8 with `dl=0` (`0x141CCA45E..475`), returns false. `VISIBILITY_TRANSFORM` runtime
+  `0x141CCB080` calls the gate at `0x141CCB0BA`, moves its fade `[node+0x20]` toward 1 or 0 by
+  `AnimationTime` (`0x141CCB0F9..157`), and ends at `0x141CCA4A0` with `dl = fade > 0`
+  (`0x141CCB24A..26F`).
+- **Why no hole:** model colour alpha reaches `model_cutout.fx` `vsCutOutMarkStencil`/`vsCutOutSetDepth`
+  as `output.Alpha = GetObjectColor(modelConstant).a` (`model_cutout.fx:143`, `:170`); `psCutOut`
+  dithers `saturate(alpha - 0.5) * 2` (`model_cutout.fx`), so at alpha 0 (`fade = 0`) every
+  fragment is clipped: no stencil mark, no z write, no hole. Also the conditions gate runs at the
+  start of the per-class virtual methods (12 callers listed at `0x141CCA420`, e.g. `0x141CB7CB0`
+  `0x141CB7D15..D1C` returns immediately when false); `0x141CBF0E0` ORs `[config+0x10]+0x20` into
+  `[rdx+0x30]` only after the gate passes (`0x141CBF0F0..105`).
+- Shipped files: no 1800 `.cfg` has a CutOut part that waits for a condition (0 of 398 cut
+  objects); Anno 117 has two ships. See `docs/shared/fixes/rendering-and-materials.md` E24.
+
+## A sequence without animation, and a model without joints (job 36, 2026-12-26, PROVEN in installed Anno1800.exe)
+
+**Built (2026-12-27, `rust/app/src/figure.rs`, `Reads::rests`):** a clip counts in Anno 1800 only if it binds a joint of the model (`Skeleton::bind`), and a sequence without clips draws none of the models that sequences name (`files/src/sequence.rs`, `puts_away`). Checked again in the exe: 0x1423a8b14, 0x1423a8b1c, 0x141dbc7f5, 0x141cc7a9e, 0x141caa636. Counted in the shipped files: of 29,022 clips that sequences give to models 4 move no joint (`animal_handler_colony_02_01_var_2_back_running.cfg`, sequences 1000, 1001, 2000; `dam_construction_site_2.cfg`, sequence 5102), all because no name of a joint is in both; no model lacks joints. No file opens with an empty sequence, 94 have one among others.
+
+Read with `anno_research 1800 code/short/refs`; addresses are the installed `Anno1800.exe`.
+
+### (a) A model without joints, named by an animation in the sequence: the animation does NOT count, and the model is NOT drawn
+
+- **Where the count sits:** each MODEL node of a CFG carries its clip-use counter at node `+0x38` object, byte
+  `+0x40` (ANIMATION-MAP, "Held models and running clips"; setup `0x141cc10d0` sets every MODEL to 0xFF, then sets
+  0 for every MODEL named by a type-0 element of any SEQUENCE; the type-0 clip start `0x141dbc620` increments it; stop
+  `0x141dbc550` decrements it).
+- **Clip start needs a model with joints:** `0x141dbc620(node, element)` resolves ModelID → ANIMATION entry `t5`, requires
+  `t6 = [t5+0x40]` (loaded clip data) non-null, `f[t5+0x3c]` (Scale) non-zero, `b[t6+0x10] & 1`, `q[r1+0x60]` (the
+  model's animation instance) and `q[t6+8]` non-null (0x141dbc73c..756), then calls `0x142398460`. The animation
+  instance is made in `0x141cabb40` from the model's animation vector (`config+0xb8..+0xc0` non-empty, 0x141cabb5b..)
+  and `[LOD+0x38]` (0x141cabb86..); `0x1423997f0` sizes per-joint pose records from `[LOD+0x38]+0x90..+0x98` (8-byte
+  pointers = joints; `([arg2+0x98]-[arg2+0x90])>>3`, 0x1423998fe..).
+- `0x142398460` → `0x142398730(manager, clipSkeleton=[clip+8], modelMesh=[instance+0x10]=[LOD+0x38], ...)` →
+  `0x1423a8ac0(clipSkeleton, modelMesh)`. `0x1423a8ac0` returns 0 at once when the clip skeleton has no tracks
+  (`([arg1+0xb0]-[arg1+0xa8])>>3 == 0`, `0x1423a8b14`) **or the model has no joints**
+  (`([arg2+0x98]-[arg2+0x90])>>3 == 0`, `0x1423a8b1c`; both jump to `0x1423a909d` return 0).
+- Then `0x142398730` returns 0, `0x142398460` returns 0, `0x141dbc620` goes to `0x141dbc7ef` (`[event+0x18]=0`,
+  returns false) and never reaches the `+1` call (`0x141dbc7de..e8`). The counter stays 0.
+- **Draw test:** `0x141caa610` at `0x141caa636 80 79 40 00 cmp byte [rcx+40h],0`, `0x141caa642 41 0F 97 C1 seta r9b`,
+  `0x141caa649` calls `0x141c9b1e0(node, ..., r9b = count>0)`. `0x141c9b1e0` returns false when `count == 0` unless
+  bit 1 of the engine flag word `[0x1462d7748]+0x310` is set (`0x141c9b212..229`; bit 2 then tints the model red,
+  `0x141c9b2a7..ae`) — a debug-like global flag, not normal rendering — so `0x141caa650 je 0x141cab2dd` leaves the
+  node out.
+- **Answer (a) 1800:** an animation named for a model with no joints cannot start, so it does not count; the model is
+  not drawn for that sequence (and stays hidden while that sequence is the one playing), because its counter stays 0.
+  A model that no sequence of its CFG names keeps 0xFF and is always drawn.
+
+### (b) A placed object whose sequence is empty (or unset): the render player does not substitute; activation chooses the idle sequence when the current id is not in the map
+
+- **Player starts exactly the id it is given, no content test:** `0x141cc1370(player, sequenceId, offset, speed, ...)`
+  walks the player's active children for a node whose slot +8 returns 10 (SEQUENCE) and `[config+0x18] == sequenceId`
+  (`0x141cc13cb..13e2`, `0x141cc1460..1484`); for the one found it calls `0x141cc1d50` (fills start `+0x20`, end
+  `+0x24 = 0x7ffffffe`, speed `+0x2c = caller * config Speed(+0x24)`, weight scale `+0x30`, words `+0x28/+0x2a`,
+  times; no look at Track/Element count). Missing id → returns false, nothing starts.
+- **Tick of an empty sequence:** `0x141dbb960` + event loop `0x141dbc1d0` only dispatch elements in the node's event
+  map `+0x48` (built by SEQUENCE finalize `0x141cc9800`; empty SEQUENCE → empty map). For a non-looped sequence the
+  time is clamped to `duration - 0.001` only when `duration > 0` (`0x141dbba5d..6e`); with `duration == 0` local time
+  is set to 0 (`0x141dbbaa6 i[arg1+0x3c]=0`). No type-0 clip starts, so no counter is incremented; no other sequence is
+  started by the player.
+- **What is drawn then:** every MODEL named by any sequence of the CFG was reset to 0 at setup (`0x141cc10d0` sets
+  all to 0xFF; `0x141cc7980` at `0x141cc7a91..a9e` sets named MODELs to 0); with no clip started they stay 0 →
+  hidden by `0x141caa610`/`0x141c9b1e0`. A MODEL no sequence of the CFG names keeps 0xFF (the +1 clamps at 0xFF,
+  `0x141dbc7e2..e8`) → always drawn. So a cfg whose sequences name no animation draws none of its models that are
+  named by a sequence; models no sequence names still show.
+- **Who chooses another sequence (activation):** `0x141069cf0(obj)` runs at draw-object creation from `0x141066ea0`
+  (call at `0x1410670ab`, after OBJECT_CREATE opcode `0x45` and the mode byte `+0x2C`):
+  1. Idle: if IdleSequenceID (state block `+0x10`) is not in the cfg's sequence map (`0x140ca88c0`), it looks up the
+     asset component (`0x14200f490` from object description) and reads
+     `[0x1462da328] + (signed short [asset+0x16])*4 + 0xea0` (`0x141069d43..5d`); if that id is in the map it uses it
+     (`0x141069d74..8c`); else if the map is non-empty it takes the first node's key (`rax=[rbx+0x30]; rcx=[rax];
+     if rcx != rax; edx=[rcx+0x10]`, `0x141069d7d..89`); stores it with `0x141069570`.
+  2. Current: if CurrentSequenceID (state block `+0x00`) is not in the map, IdleSequenceID is copied to Current and
+     Dirty (`+0x14`) set to 1 (`0x141069d94..dc1`).
+  3. If CurrentSequenceID != -1 and StartTime (block `+0x08`) equals the unset sentinel `0x1462c2ee0`: sequence info
+     `0x140ca8820` gives duration/looped/speed; looped → StartTime = (clock+0x64) − rand(0,duration) (`0x141fa95d0`,
+     `0x141069e14..6e`); else or no info → clock+0x64 (`0x141069e73..98`); set start (`0x141069500`); Play
+     `0x1410692b0(obj, Current, StartTime, Speed)` at `0x141069ece` (writes block, sets dirty).
+- **Answer (b) 1800:** a placed object whose stored CurrentSequenceID is absent or not a key of its cfg's sequence
+  map DOES go on with another sequence at activation: IdleSequenceID — from the asset table `[0x1462da328]+0xea0+short
+  (+0x16)*4` if present in the map, else the first node's key in the sequence map (hash-map list order, key at +0x10);
+  if the map is empty or Idle stays -1, no sequence starts (models no sequence names show, never-named keep 0xFF).
+  If CurrentSequenceID IS a valid map key whose SEQUENCE has no elements, that empty sequence is played and there is
+  no fallback by content: nothing named by a sequence is drawn. Runtime change `0x141069150` accepts a new id only
+  if it is in the map (`0x1410691bb..1c2`).
+
+## Where a gun's projectile starts (job 39, 2026-12-27, PROVEN, installed Anno1800.exe)
+
+**Built (2026-12-27, `rust/files/src/muzzles.rs`):** the two names and the letters left out at the end of a name are read from the exe (0x140cab4fb, 0x1418e6a3e, 0x140cabe48; checked again), upper and lower case count.
+
+- A gun's launch point is a **static `.ifo` (or `.fc` DummyRoot) `<Dummy>`** named `shootFront`, `shootLeft`,
+  `shootRight` or `shootTurret`; trailing digits and `_` are stripped into the group key (`0x1400559e0` with
+  `"0123456789_"` at `0x145112a00`; map at object-info `+0x270`, FNV-1a `0x140cba710` + exact compare `0x1443d8d00`,
+  case-sensitive). For this launch-point offset no RDM bone and no coordinate in `assets.xml` is read (`assets.xml` is
+  read for `TurretCfg` and `ShootingTracking`).
+- **Names and collection.** `0x140cab4a0` (called after `LoadFcFile` at `0x140ca7de8` / `0x140ca8723`) loops four
+  groups: `shootFront` `0x1451127c0` (`0x140cab516` `48 8D 0D A3 72 46 04`), `shootLeft` `0x1451127d0`
+  (`0x140cab50d` `48 8D 0D BC 72 46 04`), `shootRight` `0x1451127a0` (`0x140cab504` `48 8D 0D 95 72 46 04`),
+  `shootTurret` `0x1451127b0` (`0x140cab4fb` `48 8D 0D AE 72 46 04`; loop compare `0x140cab658` `41 83 FE 04`). The
+  string `shootTurret` has only this user (`refs` hit at `0x140cab4fe` inside the lea). Each Dummy's `<Position>`
+  x,y,z (`+0x20/+0x24/+0x28`, written at `0x140cac1db` `F2 0F 11 47 20` and `0x140cac1e3` `89 47 28`) is copied as
+  12 bytes into `CGUIDVariation` vectors **`+0x2D0` Front, `+0x2E8` Left, `+0x300` Right, `+0x318` Turret**
+  (`0x140cab610` `48 83 06 0C`), sorted by `0x140ce1a60` (tolerant y-order: `|Δy|<0.2` at `0x14550d604`
+  loaded at `0x140ce1b74`, tie-broken by x in branch `0x140ce1bb1` -> `0x140ce1cfc`).
+  In the engine, lowercase `shootturret` matches nothing (byte-exact key; the viewer's own dummy lookup is
+  case-insensitive, see Viewer impact); the group reader `0x140cad810(info,index,out)` takes index 0/1/2/3 from those
+  vectors (`0x140cad81f..32`).
+- **Shipped files.** `data/graphics/buildings/special/harbor_06/harbor_06_turret.ifo` has
+  `<Dummy><Name>shootTurret_0</Name><Position><xf>1.328553</xf><yf>2.070457</yf><zf>-0.001056716</zf>`; its mount
+  `turret_0` is in `harbor_06.ifo` at `1.744074, 0.5532259, -0.0001719594` (asset `1010524`, `assets.xml:515219`
+  `TurretCfg` -> `harbor_06_turret.cfg`). `data/graphics/vehicle/battle_cruiser/battle_cruiser.ifo` has
+  `turret_0..2`, `shootLeft_0`, `shootRight_0`; `data/graphics/vehicle/battle_cruiser/battle_cruiser_turret_01.ifo`
+  has `shootTurret_0/1` (`1.213568, 0.31, 0.08617412` and `1.208177, 0.3093891, -0.088791`; copies in eoy21/cdlc04/
+  cdlc05 match the base values). No lowercase `shootturret` in any shipped `.ifo`/`.fc`; shipped files do have
+  `<Name>shoot_0..shoot_39</Name>` (e.g. `colonialist_ship.ifo`, `gun_boat_cannon_02.ifo`, `attraction_booth_02.fc`,
+  group key `shoot`), but the exe has only the four `shootFront/Left/Right/Turret` strings, so `shoot_*` has no use
+  found here.
+- **How a shot chooses the group.** Launch-point builder `0x140cf9650`: info at `[attackerData+0x30]`
+  (`0x140cf96a8`). `0x140cf96d3` `66 83 78 12 02` reads word `+0x12` of the attacker config object returned by
+  `0x14200de90(r1)` (not `r1` directly); `0x14206b710` reads tag `ShootingTracking` (case-insensitive compare
+  `0x140051370`) and stores table index 0=`Side`, 1=`Front`, 2=`TurretFixed` at `+0x12` (`0x14206ba01`; absent/
+  `[NONE]` keeps the previous word).
+  - `TurretFixed` (2): walks turret records `[attacker+0x10]` (count `+0x1A0`, stride `0x68`; with count <=4 the
+    entries are inline in the container, entry begin/end pointers at `+8`/`+0x10`; only `[entry+0x61]!=0`), and for
+    each 12-byte point in entry vector `+8..+0x10` computes `x' = x·cos θ − z·sin θ + entry[+0x20]`,
+    `y' = y + entry[+0x24]`, `z' = x·sin θ + z·cos θ + entry[+0x28]`, `θ = entry[+0x34] + entry[+0x2C]`
+    (`0x140cf9740..`). The entry vector comes from the turret cfg's `shootTurret` group: `0x1418e69f0` resolves the
+    variation via `0x140ca5e10` (`0x1418e6ce2`) and calls `0x140cad810(info, 3, out)` at `0x1418e6d57`
+    (`E8 B4 6A 3C FF`; `mov edx,3` `BA 03 00 00 00` at `0x1418e6d4f`), zero fallback `0x1418e6d7d..9c`.
+  - Otherwise (Side/Front): side 0 -> index 1 `shootLeft`, side 1 -> index 2 `shootRight`, side 2 -> indices 0+1+2
+    `shootFront`+`shootLeft`+`shootRight` (`0x140cf987a..0x140cf98d3`); an empty group falls back to `(0,0,0)`
+    (`0x140cfc278..b1`).
+- **Stored launch and world start.** `0x140cfbeb0` writes 0xA8-byte `ProjectileLaunchinformation` records at
+  attacker `+0x68`; launch offset `+4/+8/+0xC` (`0x140cfcbf1` `F2 0F 11 85 84 00 00 00`, `0x140cfcbf9`; copies
+  `0x140d70743`/`0x140d7074b`), record stride `0x140cfcdff` `49 81 45 70 A8 00 00 00` (`add qword [r13+70h],0A8h`).
+  On due time `0x140cffdc0` -> `0x1413b5200` rotates record `+4/+8/+0xC` by attacker yaw (`+0x4C`; reads
+  `0x1413b5309` `F3 0F 10 5E 0C`, `0x1413b5350`) and adds world base position: normally attacker
+  `+0x40/+0x44/+0x48`, but conditional at `0x1413b52ad..0x1413b52d8` if `[attackerData+0x18] != 0` and vtbl slot 338
+  returns non-null the base comes from `0x14106c3d0(r2,&s_118)`. It creates the object (`0x14088ae60` at
+  `0x1413b56a3`) and `0x140d8dff0` stores the world start at `CPropertyProjectile+0xA0..+0xA8` (`0x140d8e03b`
+  `F2 0F 11 81 A0 00 00 00`, `0x140d8e047` `89 81 A8 00 00 00`), the direction quaternion at `+0xAC..+0xB8`, and
+  the target points at `+0x20..+0x34`.
+
+**Viewer impact:** `rust/app/src/artillery.rs` uses `AT_MUZZLE="shootturret"` and `ON_TOWER="turret"`. Its `dummy()`
+(`artillery.rs:186-190`) strips trailing digits/`_` and compares ASCII-case-insensitively, so it finds the same
+`shootTurret_0`/`turret_0` dummies: **INFERRED before, now PROVEN, no visible change.** The engine names are
+`shootTurret` (byte-exact/case-sensitive) on the turret model and `turret` on the hull; the viewer's case-insensitive
+match is wider than the engine's. The 0.2 comparator constant `0x14550d604` in the sort `0x140ce1a60` is the same
+float used by the lighting code.
+
+## From which side a moving object goes forward (job 43, 2026-12-27, installed Anno1800.exe, PROVEN)
+
+Anno 1800 only. All addresses and bytes below were checked in the installed `tools\Anno1800.exe`. Answer: a moving
+object goes along its **local +X** axis; **no quarter is added** by the engine's heading/turning code; the object's
+rotation is a yaw about **+Y** by `-yaw` (with an optional leaning roll about local **+X** from the `Walking`
+property's runtime `Leaning`), where `yaw = atan2(dz, dx)` of the movement direction. No asset or template field
+changes this forward axis or adds a quarter; the `Walking` property only supplies movement/leaning parameters.
+
+### 43.1 Heading: `yaw = atan2(dz, dx)` from path points (PROVEN)
+
+- `CPropertyWalking` path compile `0x141c07de0` calls the path planner **`0x141c17090`** at `0x141c0815d`
+  (`e8 2e ef 00 00`), and the related planners `0x141c16820` (forced primitive) at `0x141c0811a` and `0x141c19920`
+  (spline) at `0x141c080d2`. Way points are 12-byte `{float x; float y; float z;}` records (stride proved by
+  `0x141c19920`: point 0 at `+0,+4,+8`, next at `+0xc,+0x10,+0x14`).
+- **Planner heading (`0x141c17090`):** at **`0x141c17392`** (`e8 71 32 d8 02` = call `0x14499a608`, atan2) on
+  `f[q[arg4] + 0x14] - f[q[arg4] + 8]` = `z1 - z0` and `f[q[arg4] + 0xc] - f[q[arg4]]` = `x1 - x0`, wrapped into
+  `[0, 2π)` by `0x144b9bb0c` with `6.28318548` at `0x141c173a4`: **`yaw = wrap(atan2(z1 - z0, x1 - x0))`**.
+  `0x141c174ca` calls the same `0x14499a608` on the direction to the next point; `0x141c19920` at
+  `0x141c19bcb` (`e8 38 0a d8 02`) computes the first leg's heading the same way from `+0xc/+0x14` to
+  `+0x18/+0x20` (atan2 of `dz, dx`).
+- The feedback actor path planner is this same `0x141c17090` (also the compiler for `.fc` walks; see
+  `docs/shared/engine/feedback-actors-timing.md` §5.2/§5.6 and `docs/shared/fixes/animation-and-feedback.md`
+  line 111), so `.fc`-driven people, animals and small ships use the same heading convention.
+
+### 43.2 From path yaw to the object's transform (PROVEN)
+
+- **`CPropertyWalking` tick `0x140ddbc40`** reads the movement state at `q[arg1 + 0x30]`: position
+  `d[state + 0x50]` and `i[state + 0x58]`, yaw `f[state + 0x6c]` (`0x140ddbca6..0x140ddbcb8`), and calls
+  **`rdgs::CGameObject::Move` `0x140c12940`** at **`0x140ddbcd1`** (`e8 6a 6c e3 ff`) with
+  `(owner, &pos, &yaw, flags, 1, 3)`.
+- `CGameObject::Move` calls **`SetPositionAndDirection` `0x140c18f40`** at **`0x140c12d4a`** (`e8 f1 61 00 00`);
+  the yaw is loaded into `xmm2` at `0x140c12d3f` (`f3 41 0f 10 17`) and passed as `farg3` through
+  `0x140c12d44..4a`.
+- `SetPositionAndDirection` stores the position and calls `SetDirection`: `movsd [rdi+40h],xmm0`
+  (`0x140c193b4`, x and y), `mov [rdi+48h],eax` (`0x140c193bc`, z), then
+  **`0x140c193cd` `e8 9e 00 00 00` call `0x140c19470`**.
+- **`rdgs::CGameObject::SetDirection` `0x140c19470`** stores the yaw at object **`+0x4c`**:
+  `0x140c19583 f3 0f 11 77 4c movss [rdi+4Ch],xmm6`. If the object has properties (`q[obj+0x18] != 0`), it
+  fetches component **0x152 = 338 (Mesh)** (`0x140c19592 mov edx,152h`, `0x140c1959e ff 50 18 call [rax+18h]`)
+  and calls **`0x141065bb0(mesh)`** at `0x140c195a9` (`e8 02 c6 44 00`).
+- **`0x141065bb0`** computes a quaternion with **`0x14106d9e0`** (`0x141065bcf e8 0c 7e 00 00`) and writes its
+  16 bytes into the Mesh component's rotation at **`mesh+0x30`**: `0x141065bd9 0f 11 43 30 movups [rbx+30h],xmm0`.
+  `0x1410663d0` copies mesh `+0x30` into the placement record `+0x0c` (`0x141066447`) and the render object
+  copies that into its 0x40-byte state (`state+0x0c`; see `ANNO1800-04-RDM-MESH-SKELETON.md` lines 725-734).
+  Thus this quaternion is what turns the drawn object.
+
+### 43.3 Rotation formula: local +X on the way, +Y yaw, optional +X lean (PROVEN)
+
+- **`0x14106d9e0(mesh, &q)`** gets the owner from `mesh+8`, then fetches owner component **0x16F = 367
+  (`Walking`)** (`0x14106d9fe ba 6f 01 00 00 mov edx,16Fh`; property table slot `0x145f0ac88` → `0x1450dc220`
+  `"Walking"`). If the component, its `q[+0x30]` and byte `[+0x29]` are non-zero, it reads
+  `lean = f[q[comp+0x30] + 0x18]` at `0x14106da61`; otherwise `lean = 0`. This is the movement state's
+  **`Leaning`** field (serialized as `"Leaning"` at state `+0x18` by `0x141c08eb0`; see
+  `ANNO1800-FEEDBACK-MAP.md` §20.6).
+- It reads **`yaw = f[owner + 0x4c]`** at `0x14106da81` (`f3 0f 10 78 4c`). Both angles are halved with
+  `mulss [0x14550d700]` (0.5) at `0x14106da67` (lean) and `0x14106da86` (yaw). Cos/sin calls are at
+  `0x14106da74` (cos lean/2), `0x14106da91` (cos yaw/2), `0x14106da9d` (cos 0 = 1), `0x14106daa9` (sin lean/2),
+  `0x14106dab5` (sin yaw/2), `0x14106dac0` (sin 0 = 0).
+- Stores: `q.x` at `0x14106db5f f3 0f 11 17`, `q.y` at `0x14106db68 f3 0f 11 4f 04`, `q.z` at
+  `0x14106db4f f3 44 0f 11 4f 08`, `q.w` at `0x14106db63 f3 0f 11 6f 0c`. Expanded result for `y = yaw`,
+  `l = lean`:
+
+  ```text
+  qx = -cos(y/2) * sin(l/2)
+  qy = -sin(y/2) * cos(l/2)
+  qz = -sin(y/2) * sin(l/2)
+  qw =  cos(y/2) * cos(l/2)
+  ```
+
+  This is the product of a rotation about **+Y by `-y`** and a rotation about **+X by `-l`** (`Ry(-y)·Rx(-l)`).
+  With no lean (`l = 0`): **`q = (0, -sin(y/2), 0, cos(y/2))`**.
+- That quaternion agrees with the engine's own yaw transform (proved for dummies in
+  `ANNO1800-FILE-TYPE-ENGINE-MAP.md` line 818, `0x140ed6140`/`0x140ed69a0`): for yaw `a`,
+  `x' = x cos a - z sin a + ox`, `z' = z cos a + x sin a + oz`. The local axis `(1,0,0)` therefore maps to
+  **`(cos a, 0, sin a)`**. Feeding `a = atan2(dz, dx)` gives `(cos a, sin a) = (dx, dz) / length`:
+  **local +X lies on the way**. Yaw 0 is the identity quaternion; no quarter-turn constant or added angle is
+  present in `0x14106d9e0` or in the planning step (besides the explicit `TurnAngle`/`TurnToDummy` of turn
+  elements, which is user-authored turning, not a model-orientation offset).
+
+**Check with headings put in (lean = 0):**
+
+| movement `(dx, dz)` | `yaw = atan2(dz, dx)` | quaternion `(x, y, z, w)` | image of local +X |
+|---|---:|---|---|
+| `(1, 0)` (+X) | `0` | `(0, 0, 0, 1)` | `(1, 0, 0)` |
+| `(0, 1)` (+Z) | `π/2 = 1.57079633` | `(0, -0.70710678, 0, 0.70710678)` | `(0, 0, 1)` |
+| `(-1, 0)` (−X) | `π = 3.14159265` | `(0, -1, 0, ≈0)` | `(-1, 0, 0)` |
+| `(1, 1)/√2` | `π/4 = 0.78539816` | `(0, -0.38268343, 0, 0.92387953)` | `(0.70710678, 0, 0.70710678)` |
+
+### 43.4 Ships, wagons, people, animals; can an asset or a template change it? (PROVEN)
+
+- **Who uses this path.** In shipped `templates.xml` (1,532 templates) 30 templates carry `<Walking>` — among
+  them `TradeShip`, `WarShip`, `AirShip`, `EventTradeShip`, `DivingBellShip`, `IceFloeDestroyer`,
+  `FeedbackVehicle`, `FeedbackVehiclePatrol`, `FeedbackVehicleWithTrailer`, `SimpleVehicle`, `QuestVehicle`,
+  `TradeFeedbackVehicle`, `Inhabitant`, `LandSpy`, `Painter`, `LandAnimal`, `ThreeHeadedAnimal`, `Bird`, `Fish`;
+  3 carry `<AnimalBase>` (`Herd`, `Flock`, `FishShoal`); 1 carries `<TrafficFeedbackUnit>`. The `Walking`
+  component is property id **367 = 0x16F** (name `0x1450dc220` `"Walking"`, table slot `0x145f0ac88`, reader
+  `0x142126d40` per `ANNO1800-FEEDBACK-MAP.md` §20.6). All `Walking` objects (player ships, land vehicles,
+  people and land animals) go through the same `CPropertyWalking` → `CGameObject::Move` → `SetDirection` →
+  `0x14106d9e0` chain above; `.fc` feedback actors and animals use the same `0x141c17090` planner and +X
+  convention. **Ships, wagons/pulled vehicles and people therefore share the same forward axis and formula.**
+- **Street-life `TrafficFeedbackUnit` (ambient people/vehicles/trailers):** its template inserts property 393
+  (`TrafficFeedbackUnit`); assets carry only `UnitType`/`CfgPath` (e.g. FishingBoat GUID 141661) and have **no**
+  `Walking`/`ForwardSpeed`; they are spawned by `0x140c05300`/`0x140c0ab40` as render command 0x45 records driven
+  by feedback/unit simulation (`ANNO1800-FEEDBACK-MAP.md` lines 545-568; `ANNO1800-ANIMATION-SELECTION.md`
+  lines 181-187). Their own path heading was not traced to a function in this job (UNKNOWN); the `.fc`/feedback
+  actor paths that use `0x141c17090` use the proven +X convention.
+- **Asset/template effect.** The shipped `properties.xml` `<Walking>` block (lines 2489-2523) holds only movement
+  parameters: `WalkSequence`, `IdleSequence2`, `ShortenSailsAfter`, `DiscoverRadius`, `PathPlannerLayer`,
+  `TurnAroundRadius`, `Acceleration`, `Deceleration`, `TurnRadius`, `TurnSpeed`, `TurnSpeedInPlace`,
+  `TurnDeceleration`, `TurnMovement`, `LeaningSpeed`, `LeaningDamping`, `ForwardSpeed`,
+  `WindMinSlowdownFactor`, `WindSlowdownEffectOnTurningSpeed`, `WindMaxSpeedupFactor`,
+  `WindSpeedupEffectOnTurningSpeed`, `CargoThreshold`, `CargoStartFactor`, `CargoFullFactor`,
+  `DamageThreshold`, `DamageStartFactor`, `DamageFullFactor`, `MinSlowdownFactor`,
+  `SessionTransferSpeedFactor`, `IgnoreWeightFactor`, `IgnoreDamageFactor`, `CreatePathPlannerUnit`,
+  `CurveSegmentDensity`, `ShipDoubleClickSelectionRange` (35 fields). None is a forward axis, quarter turn or
+  orientation offset. Assets/templates can override these values (e.g. TradeShip GUID 101321 has
+  `<Walking><PathPlannerLayer>Water</PathPlannerLayer><ForwardSpeed>4.4</ForwardSpeed></Walking>`;
+  `LeaningMaxAngle` is set on ships per `ANNO1800-FEEDBACK-MAP.md` §20.6), so they change speed, turning,
+  path layer and leaning, **never which local axis is forward or a quarter added**.
+- **Mesh orientation of static placements is separate.** The Mesh component's `Orientation` (`+0x30`,
+  serialized by `0x141067810`; `ANNO1800-FILE-TYPE-ENGINE-MAP.md` lines 420-425) is used for static/placed
+  objects where `Direction` does not enter mesh rotation. For a moving object `SetDirection` overwrites
+  `mesh+0x30` every time (`0x141065bd9`), so a cfg `Mesh/Orientation` cannot offset the walking heading.
+
+### 43.5 Viewer status and limits
+
+- `rust/files/src/facing.rs` marks moving cfg files from the same three template properties (`walking`,
+  `trafficfeedbackunit`, `animalbase` for 1800) and records forward = +X from 7 pictures (INFERRED for others).
+  The engine proof above upgrades **+X forward** to PROVEN for all `Walking` and `.fc`-walker objects, and gives
+  the exact rotation to use: `q = (0, -sin(yaw/2), 0, cos(yaw/2))` with `yaw = atan2(dz, dx)` plus
+  `Rx(-lean)` when a Walking lean is present. `rust/app/src/front.rs` uses `Facing::moves` only to choose the
+  viewer's opening camera side ("it goes that way"), which is a viewer choice, not an engine rule; static opened
+  objects keep their placement/orientation. No viewer code change is part of this doc-only job.
+- **Residual UNKNOWNs:** the simulation tick that turns curvature/speed and `LeaningSpeed`/`LeaningDamping`/
+  `LeaningMaxAngle` into `Walking` state `Leaning +0x18` (`ANNO1800-FEEDBACK-MAP.md` §20.6); the exact heading
+  code of street-life `TrafficFeedbackUnit` path simulation; full `CPropertyWalking` runtime state layout beyond
+  `+0x18/+0x29/+0x30/+0x50/+0x58/+0x6c`; whether any shipped moving model is authored facing another axis
+  (not surveyed here). No runtime/picture comparison was made.

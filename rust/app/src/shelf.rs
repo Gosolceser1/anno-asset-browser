@@ -1,0 +1,326 @@
+//! A game that is open: all that is in it, and its models in the light where they belong.
+//! What the list shows of it: desk/leads.rs.
+use std::path::Path;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+
+use anno_files::catalogue::{Catalogue, Thing};
+use anno_files::clock::Clock;
+use anno_files::extract::{Named, named_by};
+use anno_files::game::{Game, Which};
+use anno_files::options_menu::Menu;
+use anno_files::plans::Rules;
+use anno_files::quality;
+use anno_files::regions::{Regions, Why};
+use anno_files::scene::Stand;
+
+use crate::card_facts::CardFacts;
+use crate::cast;
+use crate::daylight::Day;
+use crate::desk::leads::{Lead, Limits};
+use crate::desk::owner::Owners;
+use crate::explosions::Files;
+use crate::front::Told;
+use crate::graphics::Graphics;
+use crate::model::{Model, is_mirrored};
+use crate::opening_times;
+use crate::planned;
+use crate::plays::Picks;
+use crate::project;
+use crate::splashes::Splashes;
+use crate::thrown::Thrown;
+use crate::window::say;
+
+/// What a light was read for: its document, the part of the day and the levels of the settings.
+type Asked = (String, Option<f64>, Vec<(String, usize)>);
+
+/// A game that is open, and all that is in it.
+pub struct Shelf {
+    pub game: Arc<Game>,
+    pub catalogue: Catalogue,
+    /// Where each thing belongs. None: not readable, and told.
+    regions: Option<Regions>,
+    /// Its times of day. None: not readable, and told.
+    clock: Option<Clock>,
+    /// Whose the meshes are, once that has been read.
+    pub owners: OnceLock<Owners>,
+    /// Which files the objects name, once the list has asked for it.
+    named: OnceLock<Named>,
+    /// The list without a search, and its limits, once that has been made.
+    pub whole: OnceLock<(Limits, Arc<Vec<Lead>>)>,
+    thrown: OnceLock<Thrown>,
+    /// The graphics settings, as the game has them and as they were changed here.
+    pub graphics: Mutex<Graphics>,
+    /// The options menus of the game, once they have been read.
+    pub menus: OnceLock<Result<Vec<Menu>, String>>,
+    /// How the game draws what is planned.
+    plans: OnceLock<Result<Arc<Rules>, String>>,
+    /// The light of the object that was opened last: mostly that of the next one too.
+    light: Mutex<Option<(Asked, Day)>>,
+}
+
+impl Shelf {
+    pub fn read(folder: &std::path::Path) -> Result<Self, String> {
+        let game = Game::anew(folder)?;
+        game.unread().iter().for_each(|own| say(&own.told()));
+        let graphics = Graphics::read(&game);
+        crate::language::counts(&game, graphics.saved());
+        let (catalogue, regions) = std::thread::scope(|own| {
+            let regions = own.spawn(|| Regions::open(&game));
+            // The first object would have to wait for them.
+            own.spawn(|| _ = game.shaders());
+            let catalogue = Catalogue::read(&game);
+            (catalogue, regions.join().unwrap_or_else(|_| Err("stopped with an error".into())))
+        });
+        let regions = regions.map_err(|why| say(&format!("NOT FOUND: the regions: {why}")));
+        let (regions, clock) = regions.ok().unzip();
+        let clock = clock.flatten();
+        if clock.is_none() {
+            say("NOT FOUND: the clock of the game, so there is no dawn, dusk and night");
+        }
+        let (owners, named, whole, thrown, menus, plans, light) = Default::default();
+        let graphics = Mutex::new(graphics);
+        // With a damaged archive the reason is that one, and not the file that is not found.
+        let catalogue = catalogue.map_err(|why| {
+            let damaged = game.unread().iter().map(|own| format!("\n{}", own.why));
+            why + &damaged.collect::<String>()
+        })?;
+        catalogue.names_told.iter().for_each(|own| say(own));
+        Ok(Self {
+            catalogue,
+            regions,
+            clock,
+            game,
+            owners,
+            named,
+            whole,
+            thrown,
+            graphics,
+            menus,
+            plans,
+            light,
+        })
+    }
+
+    /// The looks of the object that names this file and in whose folder it lies: of a thing, or
+    /// the .cfg of one that the data of the game does not name. None: there is none.
+    pub fn whose(&self, file: &str) -> Option<&[String]> {
+        let Catalogue { things, others, .. } = &self.catalogue;
+        let named = self.named.get_or_init(|| {
+            let looks: Vec<&[String]> = things.iter().map(|own| &own.files[..]).collect();
+            named_by(&self.game, &looks, others)
+        });
+        let own = named.owner(file)?;
+        Some(match own.checked_sub(things.len()) {
+            None => &things[own].files,
+            Some(own) => std::slice::from_ref(&others[own]),
+        })
+    }
+
+    /// What the list calls the object with that *file*, in the language that is shown now.
+    pub fn name_of(&self, file: &str) -> Option<&str> {
+        let has = |own: &&Thing| own.files.iter().any(|own| own.eq_ignore_ascii_case(file));
+        self.catalogue.things.iter().find(has).map(|own| own.name.as_str())
+    }
+
+    /// With its archives in another order, as long as nobody else has the game.
+    pub fn arranged(
+        self,
+        sorts: impl FnOnce(&mut Game) -> Result<(), String>,
+    ) -> Result<Self, String> {
+        let mut game = Arc::into_inner(self.game).ok_or("somebody else has the game open")?;
+        sorts(&mut game)?;
+        Ok(Self { game: Arc::new(game), ..self })
+    }
+
+    /// The .rdm or .cfg *file*, in the light of the region that it belongs to.
+    /// *picks*: what the user picked for it in the player bar.
+    pub fn model(&self, file: &str, picks: Picks) -> Result<Model, String> {
+        if project::is_saved(file) {
+            let mut model = project::model(self, file)?;
+            let source = project::Project::of(Path::new(file)).source;
+            model.day = self.light(&source, None);
+            model.plays.region = self.region(&source);
+            if let Some(day) = &mut model.day {
+                day.falls_on(&model.looks, &self.game);
+            }
+            return Ok(model);
+        }
+        std::thread::scope(|own| {
+            opening_times::starts();
+            let day = own.spawn(|| self.light(file, picks.sequence));
+            own.spawn(|| _ = self.thrown());
+            let struck = self.catalogue.struck().by_projectile(file);
+            let destroyed = self.catalogue.destroyed(file);
+            let destroyed = destroyed.map(|own| (file.to_owned(), own.clone()));
+            let object = destroyed.clone();
+            let explosion = own.spawn(move || Files::next(&self.game, object.as_ref()));
+            let opening = cast::picked(file, &self.game, &self.catalogue, picks);
+            opening_times::took("choosing what it plays");
+            let model = Model::of(&self.game, file, &opening)?;
+            let mut model = self.in_its_moment(file, picks, model);
+            if let Some(dust) = model.dust.as_mut().filter(|_| self.catalogue.is_on_water(file)) {
+                dust.splashes = Some(Splashes::read(&self.game));
+            }
+            let ends = [model.low, model.high];
+            let mirrored = is_mirrored(self.game.which);
+            let about = CardFacts::of(file, &model.plays.markers, ends, mirrored, &self.game);
+            model.plays.about = Arc::new(about);
+            model.plays.region = self.region(file);
+            opening_times::took("facts for the card");
+            let mut day = day.join().ok().flatten();
+            if let Some(day) = &mut day {
+                day.falls_on(&model.looks, &self.game);
+            }
+            opening_times::took("waiting for the light");
+            let thrown = self.thrown().clone();
+            opening_times::took("waiting for how buildings break");
+            let planned = self.planned(file);
+            opening_times::took("the blueprint");
+            let explosion = explosion.join().ok().flatten();
+            opening_times::took("waiting for the explosion");
+            Ok(Model {
+                day,
+                shakes: self.catalogue.shakes,
+                thrown,
+                struck,
+                destroyed,
+                explosion,
+                planned,
+                faces: Told::of(file, &self.catalogue, &self.game),
+                ..model
+            })
+        })
+    }
+
+    /// An explosion alone whose particles wait for a sequence is shown in the first one that has
+    /// them. The viewer's choice: in the game the shot that hits starts it.
+    fn in_its_moment(&self, file: &str, picks: Picks, model: Model) -> Model {
+        let is_quiet = model.smoke.is_none() || model.plays.usual.is_none();
+        if picks.sequence.is_some() || !model.waits || !is_quiet {
+            return model;
+        }
+        let usual = model.plays.usual;
+        let others = model.plays.sequences.iter().map(|own| own.id).filter(|id| Some(*id) != usual);
+        let mut shown = others.filter_map(|id| {
+            let picks = Picks { sequence: Some(id), ..picks };
+            let opening = cast::picked(file, &self.game, &self.catalogue, picks);
+            Model::of(&self.game, file, &opening).ok().filter(|own| own.smoke.is_some())
+        });
+        shown.next().unwrap_or(model)
+    }
+
+    /// How the game shows the object with that *file* when it is planned and built.
+    fn planned(&self, file: &str) -> Option<planned::Own> {
+        let read = || Rules::read(&self.game).map(Arc::new);
+        let rules = self.plans.get_or_init(read).clone();
+        let own = rules.and_then(|rules| {
+            let (region, lasts) = (self.region(file), self.catalogue.lasts(file));
+            let plan = rules.plan(&self.catalogue.plans, region.as_deref(), lasts)?;
+            Ok(planned::Own { plan, rules })
+        });
+        own.map_err(|why| say(&format!("no blueprint, NOT FOUND: {why}"))).ok()
+    }
+
+    /// How buildings of this game break; read once.
+    fn thrown(&self) -> &Thrown {
+        self.thrown.get_or_init(|| Thrown::read(&self.game))
+    }
+
+    /// These objects side by side, in the light of the first one. *picks*: only the detail level
+    /// is for all of them.
+    pub fn scene(&self, stands: &[Stand], picks: Picks) -> Result<Model, String> {
+        let one = |own: &Stand| {
+            let opening = cast::opening(&own.cfg, &self.game, &self.catalogue);
+            (own.clone(), opening)
+        };
+        let all: Vec<_> = stands.iter().map(one).collect();
+        let mut model = Model::of_scene(&self.game, &all, picks)?;
+        model.shakes = self.catalogue.shakes;
+        model.thrown = self.thrown().clone();
+        model.planned = stands.first().and_then(|own| self.planned(&own.cfg));
+        model.day = stands.first().and_then(|own| self.light(&own.cfg, None));
+        model.plays.region = stands.first().and_then(|own| self.region(&own.cfg));
+        if let Some(day) = &mut model.day {
+            day.falls_on(&model.looks, &self.game);
+        }
+        Ok(model)
+    }
+
+    /// The region that *file* is shown in, and why there.
+    fn placed(&self, file: &str) -> Option<(&str, Why)> {
+        self.regions.as_ref()?.choose(&self.guids(file), file)
+    }
+
+    /// The same for the sounds, which go by it.
+    fn region(&self, file: &str) -> Option<String> {
+        self.placed(file).map(|own| own.0.to_owned())
+    }
+
+    /// The assets that show this *file*.
+    fn guids(&self, file: &str) -> Vec<i64> {
+        let shows = |own: &&Thing| own.files.iter().any(|one| one.eq_ignore_ascii_case(file));
+        let things = self.catalogue.things.iter().filter(shows);
+        things.flat_map(|own| own.guids.iter().copied()).collect()
+    }
+
+    /// The light that *file* is shown in, and the air of its region. Only over land it shimmers,
+    /// so not around a ship.
+    fn light(&self, file: &str, sequence: Option<i64>) -> Option<Day> {
+        let mut day = self.light_alone(file, sequence)?;
+        if let Some((regions, (region, _))) = self.regions.as_ref().zip(self.placed(file))
+            && !self.guids(file).into_iter().any(|own| regions.swims(own))
+        {
+            day.shimmers(&self.game, regions.shimmer(region));
+        }
+        Some(day)
+    }
+
+    /// The light that the program was started with, --light <document> [part of the day, 0 to 1],
+    /// or that of the region of *file*, as its document has it.
+    /// The phase of a volcano that plays the *sequence* brings its own (Anno 117).
+    fn light_alone(&self, file: &str, sequence: Option<i64>) -> Option<Day> {
+        let mut words = crate::told("--light");
+        if let Some(name) = words.next() {
+            return self.lit(&name, words.next().and_then(|own| own.parse().ok()));
+        }
+        let regions = self.regions.as_ref()?;
+        if let Some(name) = sequence.and_then(|own| self.phase_light(file, own)) {
+            say(&format!("the light {name} of the phase"));
+            return self.lit(&name, None);
+        }
+        let (region, why) = self.placed(file)?;
+        let Some(name) = regions.ambient(&self.game, region) else {
+            say(&format!("NOT FOUND: the light of the region {region}"));
+            return None;
+        };
+        say(&format!("the light {name} of the region {region} ({why:?})"));
+        self.lit(&name, None)
+    }
+
+    /// The light document *name* at that part of the day; read anew only when it is another one
+    /// than for the object before.
+    fn lit(&self, name: &str, hour: Option<f64>) -> Option<Day> {
+        let asked = (name.to_owned(), hour, quality::taken(self.game.which));
+        let mut known = self.light.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, day)) = known.as_ref().filter(|own| own.0 == asked) {
+            return Some(day.clone());
+        }
+        let turning = self.regions.as_ref().and_then(|own| own.turning);
+        let day = Day::read(&self.game, name, self.clock.as_ref(), hour, turning)?;
+        *known = Some((asked, day.clone()));
+        Some(day)
+    }
+
+    /// Only that of an object which the phases of the volcanoes belong to.
+    fn phase_light(&self, file: &str, sequence: i64) -> Option<String> {
+        if !anno_files::phases::belongs(file, &self.game) {
+            return None;
+        }
+        let phase = self.game.phases().ok()?.playing(sequence)?;
+        Some(phase.ambient.clone()).filter(|own| !own.is_empty())
+    }
+
+    pub fn which(&self) -> Which {
+        self.game.which
+    }
+}

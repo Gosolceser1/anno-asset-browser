@@ -1,0 +1,279 @@
+//! "Export GLB…": the object on show as one file for other programs (export_glb in
+//! app/anno_asset_browser.py).
+use std::cell::RefCell;
+use std::collections::HashSet;
+use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+
+use anno_export::{Order, Progress, made, proposed, write};
+use anno_files::cfg::Place;
+use anno_files::game::Which;
+use anno_files::mounts::{Mount, Mounts};
+use anno_files::parts::{Around, Part, Parts, Wish, together, whole};
+use anno_files::scene::{SCENE, Stand};
+use anno_files::sequence::Play;
+
+use super::State;
+use super::extract::usual_folder;
+use super::job::{End, Works};
+use super::report;
+use crate::cast::{self, Opening};
+use crate::dialog;
+use crate::dice::Dice;
+use crate::plays::{Picks, model_named, takes_level};
+use crate::shelf::Shelf;
+
+const SMALL: u32 = 16;
+
+/// What of a .cfg is wanted.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Of {
+    #[default]
+    Whole,
+    /// One of its models: the name of the .rdm, and which of those that share it (`model_named`).
+    Model(String),
+    /// The objects of the scene, instead of the one of that name.
+    Scene(Vec<Stand>),
+}
+
+impl Of {
+    /// By what it is called: the model, or the *file* itself.
+    pub fn name<'a>(&'a self, file: &'a str) -> &'a str {
+        if let Self::Model(own) = self { model_named(own).0 } else { file }
+    }
+
+    /// The parts of it, with what the user *picks* for it; None: those that the .cfg has. What is
+    /// not found is told in *lines*.
+    fn parts(
+        &self,
+        file: &str,
+        picks: Picks,
+        shelf: &Shelf,
+        lines: &RefCell<Vec<String>>,
+    ) -> Option<Parts> {
+        let one = |cfg: &str, place| {
+            let (opening, mounts) = opened(shelf, cfg, picks, &mut lines.borrow_mut());
+            let dice = Dice::fixed(cfg);
+            let play = Play {
+                sequence: picks.sequence.or(opening.starts),
+                preferred: opening.names.preferred(),
+                ..Play::default()
+            };
+            let ground = picks.height();
+            let wish = Wish { play, variant: 0, ground, random: &|| dice.roll() };
+            let (people, state) = (opening.people.as_deref(), picks.state);
+            let around = Around { mounts: &mounts, people, state, place, ..Around::default() };
+            let mut found = whole(cfg, &around, &wish, &shelf.game);
+            if picks.level.is_some() {
+                takes_level(picks.level, &mut found, &shelf.game);
+            }
+            found
+        };
+        match self {
+            Self::Whole if picks == Picks::default() => None,
+            Self::Whole => Some(one(file, Place::default())),
+            Self::Model(name) => {
+                let mut found = one(file, Place::default());
+                let (name, entry) = model_named(name);
+                // The .cfg can name it in another folder (data/ or shared/) and as the .fbx that it
+                // was made from.
+                let stem = |own: &str| {
+                    let own = own.rsplit('/').next().unwrap_or(own);
+                    own.rsplit_once('.').map_or(own, |own| own.0).to_lowercase()
+                };
+                let is_it = |own: &Part| {
+                    entry.is_none_or(|entry| own.entry == entry)
+                        && (own.mesh == name || stem(&own.mesh) == stem(name))
+                };
+                if !found.all.iter().any(is_it) {
+                    let all: Vec<_> = found.all.iter().map(|own| own.mesh.as_str()).collect();
+                    crate::window::say(&format!("NOT FOUND: {name}; it has {}", all.join(", ")));
+                }
+                found.all.retain(|own| crate::plays::is_own_model(file, own) && is_it(own));
+                found.people.clear();
+                found.effects.clear();
+                found.lamps.clear();
+                // Once, and where the model itself has its middle.
+                found.all.truncate(1);
+                for own in &mut found.all {
+                    own.place = Place::default();
+                    own.hung.clear();
+                }
+                Some(found)
+            }
+            Self::Scene(all) => {
+                Some(together(all.iter().map(|own| one(&own.cfg, own.place())).collect()))
+            }
+        }
+    }
+}
+
+/// How *file* appears at first, and what is mounted on it.
+fn opened(
+    shelf: &Shelf,
+    file: &str,
+    picks: Picks,
+    lines: &mut Vec<String>,
+) -> (Opening, Vec<Mount>) {
+    let game = &shelf.game;
+    let opening = cast::picked(file, game, &shelf.catalogue, picks);
+    let mounted = match Mounts::read(game) {
+        Ok(own) => own.on(file, picks.ship, game),
+        Err(why) => {
+            lines.push(format!("NOT FOUND: what is mounted on it: {why}"));
+            Default::default()
+        }
+    };
+    lines.extend(mounted.notes);
+    (opening, mounted.all)
+}
+
+/// What *does* makes of the model *file* as it appears in the picture with those *picks* of the
+/// user, and what could not be found for it. *side*: no side of its pictures is longer.
+fn ordered<T>(
+    shelf: &Shelf,
+    file: &str,
+    (of, picks): (&Of, Picks),
+    side: Option<u32>,
+    does: impl FnOnce(&Order) -> Result<T, String>,
+) -> Result<(T, Vec<String>), String> {
+    let game = &shelf.game;
+    // Each export has a thread of its own; the window keeps its people.
+    cast::draws_the_same(game);
+    let mut lines = Vec::new();
+    let is_scene = matches!(of, Of::Scene(_)); // each of its objects has an opening of its own
+    let (opening, mounts) =
+        if is_scene { Default::default() } else { opened(shelf, file, picks, &mut lines) };
+    let told = RefCell::new(Vec::new());
+    let parts = || of.parts(file, picks, shelf, &told).unwrap_or_default();
+    let dice = Dice::fixed(file);
+    let people = opening.people.as_deref();
+    let around = Around { mounts: &mounts, people, ..Around::default() };
+    let preferred = opening.names.preferred();
+    let order = Order {
+        name: file,
+        starts: picks.sequence.or(opening.starts),
+        preferred,
+        around,
+        parts: (*of != Of::Whole || picks != Picks::default()).then_some(&parts),
+        random: &|| dice.roll(),
+        side,
+    };
+    let made = does(&order)?;
+    lines.extend(told.take());
+    let mut known = HashSet::new();
+    lines.retain(|own| known.insert(own.clone()));
+    Ok((made, lines))
+}
+
+/// The bytes of such a file, for its triangles: its pictures are small.
+pub fn as_exported(shelf: &Shelf, file: &str) -> Result<Vec<u8>, String> {
+    let does = |order: &Order| made(&shelf.game, order, &AtomicBool::new(false), |_| ());
+    Ok(ordered(shelf, file, (&Of::Whole, Picks::default()), Some(SMALL), does)?.0.0)
+}
+
+/// Write that *of* the model *file* to *to*.
+pub(super) fn exports(
+    shelf: &Shelf,
+    file: &str,
+    of: (&Of, Picks),
+    to: &Path,
+    works: &Works,
+) -> Result<End, String> {
+    let told = |own: Progress| works.counts(own.done, own.all, "parts");
+    let does = |order: &Order| write(&shelf.game, order, to, &works.stop, told);
+    let (own, mut lines) = ordered(shelf, file, of, None, does)?;
+    let is_partial = own.placed < own.all;
+    let tells = is_partial || !lines.is_empty() || !own.left_out.is_empty();
+    let how = if own.is_animated { "with its animation" } else { "without an animation" };
+    lines.insert(0, format!("Exported to {}", to.display()));
+    lines.insert(
+        1,
+        format!(
+            "{} of {} parts, {} materials, {} pictures, {how}, {}",
+            own.placed,
+            own.all,
+            own.materials,
+            own.pictures,
+            report::size(own.bytes as u64)
+        ),
+    );
+    if !own.left_out.is_empty() {
+        lines.push(String::new());
+        lines.push("Not in the file:".into());
+        lines.extend(own.left_out.iter().map(|own| format!("  {own}")));
+    }
+    let name = to.file_name().unwrap_or_default().to_string_lossy();
+    Ok(End {
+        details: format!(" · {name} · {} of {} parts", own.placed, own.all),
+        lines,
+        has_problems: is_partial,
+        tells,
+        stays: true,
+        ..End::default()
+    })
+}
+
+impl State {
+    /// What of the object is on show: all of it, one model, or the scene.
+    pub(super) fn on_show(&self) -> Of {
+        if self.object.borrow().as_ref().is_some_and(|own| own.file == SCENE) {
+            return Of::Scene(self.stands());
+        }
+        let plays = self.plays.borrow();
+        let own = plays.picks.model.and_then(|own| plays.models.get(own));
+        own.map_or(Of::Whole, |own| Of::Model(own.clone()))
+    }
+
+    /// What the user picked for it in the view: state, sequence, ship, detail level and ground.
+    pub(super) fn picks_on_show(&self) -> Picks {
+        Picks { model: None, ..self.plays.borrow().picks } // that is `on_show`
+    }
+
+    pub(super) fn exports_object(&self) {
+        let Some(own) = self.object.borrow().clone() else {
+            return self.say("Select an object with a 3D model first".into());
+        };
+        let file = own.file.to_lowercase();
+        if !file.ends_with(".cfg") && !file.ends_with(".rdm") {
+            return self.say("Select an object with a 3D model first".into());
+        }
+        if self.ready().is_none() {
+            return;
+        }
+        let Some(shelf): Option<Arc<Shelf>> = self.shelf_of(own.which) else { return };
+        let (of, picks) = (self.on_show(), self.picks_on_show());
+        let to = home(own.which).join(proposed(of.name(&own.file)));
+        let window = self.window.get();
+        // In the folder of the last time, as the Python window; "Save to" only the first time.
+        let kind = ("Binary glTF", "glb");
+        let to = dialog::save_where_last(window, "Export GLB model", &to, kind.0, kind.1);
+        let Some(to) = to else { return };
+        if self.shelves_hold(&to) {
+            return self.say("Nothing is written into the folder of the game".into());
+        }
+        self.extract.shows_files.set(false);
+        let Some(folder) = to.parent().map(Path::to_path_buf) else { return };
+        let name = format!("{EXPORT}{}", own.lead.name);
+        let place = to.display().to_string();
+        let line = match &of {
+            Of::Whole => self.line_of("glb", &[&file, &place]),
+            Of::Model(own) => self.line_of("glb", &[&file, &place, own]),
+            Of::Scene(_) => String::new(), // it has no file yet
+        };
+        let work = move |works: &Works| exports(&shelf, &file, (&of, picks), &to, works);
+        self.starts(&name, &line, Some((folder, Vec::new())), work);
+    }
+}
+
+/// How the name of such a job begins.
+pub(super) const EXPORT: &str = "export ";
+
+/// Where the dialog begins: the folder for files of that game, or the one above when it is not
+/// there yet.
+fn home(which: Which) -> std::path::PathBuf {
+    let usual = usual_folder(which);
+    let own = usual.ancestors().find(|own| own.is_dir()).map(Path::to_path_buf);
+    own.unwrap_or(usual)
+}

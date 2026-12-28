@@ -1,0 +1,37 @@
+#version 330 core
+// The lines of a planned building: gsGhostLines2 of ghost.fx (both games), four corners for a line.
+layout(location = 0) in vec3 a_from;
+layout(location = 1) in vec3 a_to;
+uniform mat4 u_proj;
+uniform mat4 u_view;
+uniform vec4 u_plan;        // as in scene.vert
+uniform vec4 u_plan_more;
+uniform float u_tall;       // the height of the picture in pixels
+out vec3 v_world;
+
+const float WIDTH = 3.5, PULL = 0.0004;     // gsGhostLines2(3.5), vsGhost(0.0004, ...)
+
+float wobble(float t) { return abs(fract(t - 0.5) * 2.0 - 1.0); }
+vec3 as_planned(vec3 at) {
+    if (u_plan.x < 1.5 || u_plan.x > 3.5 || at.y <= u_plan.z) return at;
+    float up = clamp((at.y - u_plan.z) / (u_plan.w * 1.8), 0.0, 1.0);
+    float strength = 0.25 + u_plan_more.x * 0.25, swing = wobble(clamp(u_plan.y * 2.0, 0.0, 1.0));
+    return at - vec3(0.0, swing * swing * 0.4 * strength * up, 0.0);
+}
+
+void main() {
+    vec3 from = as_planned(a_from), to = as_planned(a_to);
+    vec3 eye = -transpose(mat3(u_view)) * u_view[3].xyz;
+    vec3 along = to - from, way = normalize(along);
+    bool is_end = gl_VertexID > 1;
+    vec3 own = is_end ? to : from;
+    // An orthographic picture has no place of the camera, only its way.
+    vec3 to_eye = u_proj[3][3] > 0.5 ? transpose(mat3(u_view))[2] : eye - own;
+    vec3 aside = normalize(cross(to_eye, along)) * (gl_VertexID % 2 == 0 ? 1.0 : -1.0);
+    float far = u_proj[3][3] > 0.5 ? 0.0 : 6.0 + pow(length(from - eye), 0.7);
+    float pixel = 1.0 / (u_proj[1][1] * u_tall);            // tan(half the angle) / height
+    float thick = WIDTH * (u_proj[3][3] > 0.5 ? pixel : far * pixel);
+    v_world = own + (aside + (is_end ? 0.5 : -0.5) * way) * thick;
+    gl_Position = u_proj * u_view * vec4(v_world, 1.0);
+    gl_Position.z -= 2.0 * PULL;                            // depth from -1 to 1 here, 0 to 1 there
+}

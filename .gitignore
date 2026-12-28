@@ -1,0 +1,24 @@
+__pycache__/
+*.pyc
+out/
+reports/
+logs/
+.venv/
+
+# The games' own programs and everything built from our sources: never in the repository
+*.exe
+*.dll
+*.pdb
+*.bndb
+# Game files that were extracted into the top folder
+/cloud_01
+/perlin_noise
+/noise/
+/water/
+# The helpers' own copies of the project (worktrees) and the app's own files
+/.claude/worktrees/
+/.claude/scheduled_tasks.lock
+/.claude/settings.local.json
+# Leftovers of patch
+*.orig
+*.rej

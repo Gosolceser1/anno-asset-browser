@@ -1,0 +1,250 @@
+//! The model in pieces: what the shows move (anno_crowd::cutting), and for the card the number of
+//! the piece of each corner.
+use std::collections::{BTreeSet, HashMap};
+
+use anno_crowd::cutting::split::{self, Run, Split};
+use anno_effects::groups;
+use anno_effects::outlying::Thing;
+use anno_effects::shape::{Block, Way};
+use anno_effects::targets;
+use anno_render::scene::Stream;
+
+use crate::figure::MORE;
+use crate::model::{EACH, Model};
+
+/// The numbers of a corner in scene.vert: shift of the bones, share of the ground, piece from 1.
+pub const OWN: [(u32, u8); 1] = [(9, 3)];
+
+pub struct Pieces {
+    pub split: Split,
+    pub blocks: Vec<Block>,
+    /// With all the small things that go with each.
+    reaches: Vec<Block>,
+    whole: Block,
+    together: Vec<Vec<usize>>,
+    ground: BTreeSet<usize>,
+    /// Those that are somebody.
+    pub people: BTreeSet<usize>,
+    /// Those that are cloth, like a sail.
+    pub soft: BTreeSet<usize>,
+    /// What a shot can meet: points on the walls of each.
+    pub points: Vec<Vec<Way>>,
+    /// Those of each corner.
+    pub corners: Vec<f32>,
+    /// The corners that are there once more because they are on two: from, new.
+    pub again: Vec<(u32, u32)>,
+    /// Of each block that is drawn the pieces it is of, and their shares.
+    shares: Vec<Vec<(usize, f64)>>,
+}
+
+pub fn block(own: &[f64; 6]) -> Block {
+    let [a, b, c, d, e, f] = *own;
+    Block { low: [a, b, c], high: [d, e, f] }
+}
+
+fn with(one: Block, other: &Block) -> Block {
+    Block {
+        low: std::array::from_fn(|axis| one.low[axis].min(other.low[axis])),
+        high: std::array::from_fn(|axis| one.high[axis].max(other.high[axis])),
+    }
+}
+
+/// The pieces of which the most is cloth; *of*: the piece of each triangle, there are so *many*.
+fn soft(model: &Model, of: &[usize], many: usize) -> BTreeSet<usize> {
+    let cloths = model.cloths.iter().flat_map(|own| &own.pieces);
+    let mut ranges: Vec<(u32, u32)> =
+        cloths.map(|own| (own.first, own.first + own.sheet.particle.len() as u32)).collect();
+    ranges.sort_unstable();
+    let mut counts = vec![[0_usize; 2]; if ranges.is_empty() { 0 } else { many }];
+    for (corners, &piece) in model.first_like.chunks_exact(3).zip(of) {
+        let Some(count) = counts.get_mut(piece) else { continue };
+        let before = ranges.partition_point(|own| own.0 <= corners[0]);
+        let is_cloth = before > 0 && corners[0] < ranges[before - 1].1;
+        count[usize::from(is_cloth)] += 1;
+    }
+    (0..counts.len()).filter(|&piece| counts[piece][1] > counts[piece][0]).collect()
+}
+
+impl Pieces {
+    /// Those of the *model*, whose corners on two pieces it doubles; None: it has none.
+    pub fn new(model: &mut Model) -> Option<Self> {
+        let all = [Run {
+            triangles: 0..model.first_like.len() as u32 / 3,
+            part: 0,
+            placement: 0,
+            swaying: 0,
+            copied: false,
+            paving: false,
+        }];
+        let (rest, each) =
+            if model.rest.is_empty() { (&model.numbers, EACH) } else { (&model.rest, 3) };
+        let crowd = model.living.as_ref().map(|own| own.crowd(model)).unwrap_or_default();
+        let mut split = split::split(&split::Model {
+            numbers: rest,
+            each,
+            corners: &model.first_like,
+            runs: if model.runs.is_empty() { &all } else { &model.runs },
+            crowd: &crowd,
+            cutouts: &model.holes,
+        })?;
+        if let Some(living) = &mut model.living {
+            living.on_ground(&mut split);
+        }
+        let blocks: Vec<Block> = split.boxes.iter().map(block).collect();
+        let whole = blocks.iter().copied().reduce(|one, other| with(one, &other))?;
+        let mut reaches = blocks.clone();
+        for thing in &split.things {
+            reaches[thing.piece] = with(reaches[thing.piece], &block(&thing.room));
+        }
+        let ground = (0..blocks.len()).filter(|&piece| split.ground[piece]).collect();
+        let of: Vec<usize> = split.piece_of.iter().map(|&piece| piece as usize).collect();
+        // Who is there is left to chance: the walls must not have other points for that.
+        let is_somebody = |run: &&Run| crowd.iter().any(|own| own.part == run.part);
+        let mut walls = of.clone();
+        for run in model.runs.iter().filter(is_somebody) {
+            let own = run.triangles.start as usize..run.triangles.end as usize;
+            walls.get_mut(own).into_iter().flatten().for_each(|piece| *piece = usize::MAX);
+        }
+        let points = targets::on_walls(blocks.len(), &walls, |number| {
+            [0, 1, 2].map(|corner| {
+                let at = model.first_like[3 * number + corner] as usize * each;
+                [0, 1, 2].map(|axis| f64::from(rest[at + axis]))
+            })
+        });
+        let people =
+            model.living.as_mut().map(|own| own.cut(&split.piece_of, &split.numbers, blocks.len()));
+        if let Some(living) = &mut model.living {
+            let numbers = living.numbers(&model.runs, (&split.numbers, &split.copies));
+            let thing = |number: usize| split.things.get(number.checked_sub(blocks.len())?);
+            living.copied(&numbers, |number| thing(number).map_or(number, |own| own.piece));
+        }
+        let soft = soft(model, &of, blocks.len());
+        let (corners, again) = corners(model, &split.numbers);
+        let shares = model.blocks.iter().map(|own| {
+            let mut count: HashMap<usize, f64> = HashMap::new();
+            // One without a corner goes with the piece that it begins in.
+            let first = own.corners.start as usize / 3;
+            let own = first..(own.corners.end as usize / 3).max(first + 1);
+            let each = 1.0 / own.len().max(1) as f64;
+            for &piece in split.piece_of.get(own).into_iter().flatten() {
+                *count.entry(piece as usize).or_default() += each;
+            }
+            count.into_iter().collect()
+        });
+        Some(Self {
+            shares: shares.collect(),
+            people: people.unwrap_or_default(),
+            soft,
+            points,
+            together: (0..blocks.len()).map(|piece| vec![piece]).collect(),
+            blocks,
+            reaches,
+            whole,
+            ground,
+            corners,
+            again,
+            split,
+        })
+    }
+
+    /// How large all of it is, and of how many triangles, in words: part_facts.py.
+    pub fn measures(&self) -> [String; 2] {
+        let [wide, high, deep] = [0, 1, 2].map(|axis| self.whole.high[axis] - self.whole.low[axis]);
+        let high = format!("{high:.1}");
+        let high = if high == "0.0" { "flat".into() } else { format!("{high} high") };
+        let number = self.split.piece_of.len().to_string();
+        let mut triangles = String::new();
+        for (at, own) in number.chars().enumerate() {
+            if at > 0 && (number.len() - at).is_multiple_of(3) {
+                triangles.push(',');
+            }
+            triangles.push(own);
+        }
+        if self.blocks.len() > 1 {
+            triangles += &format!(" in {} pieces", self.blocks.len());
+        }
+        [format!("{wide:.1} × {deep:.1}, {high}"), triangles]
+    }
+
+    /// The box around all of it.
+    pub fn whole(&self) -> Block {
+        self.whole
+    }
+
+    /// The box around all of it, with the small things.
+    pub fn reach(&self) -> Block {
+        self.reaches.iter().fold(self.whole, |one, other| with(one, other))
+    }
+
+    pub fn stream(&self) -> Stream<'_> {
+        Stream { numbers: &self.corners, attributes: &OWN }
+    }
+
+    /// For the plan of a show; *toward*: the unit way (x, z) to the camera.
+    pub fn model(&self, toward: [f64; 2]) -> groups::Model<'_> {
+        groups::Model {
+            blocks: &self.blocks,
+            reaches: &self.reaches,
+            whole: self.whole,
+            together: &self.together,
+            ground: &self.ground,
+            people: &self.people,
+            size: None,
+            toward,
+        }
+    }
+
+    /// The small things, people too, with the piece that each goes with.
+    pub fn things(&self) -> impl Iterator<Item = Thing> + '_ {
+        let all = (self.blocks.len()..).zip(&self.split.things);
+        all.map(|(number, own)| Thing {
+            number,
+            host: own.piece,
+            block: block(&own.room),
+            base: block(&own.base),
+        })
+    }
+
+    /// How far the middle of each block that is drawn is from its place, when its pieces went
+    /// those *ways*.
+    pub fn moved(&self, ways: impl Fn(usize) -> Way) -> Vec<Way> {
+        let of_block = |shares: &Vec<(usize, f64)>| {
+            shares.iter().fold([0.0; 3], |sum, &(piece, share)| {
+                let way = ways(piece);
+                std::array::from_fn(|axis| sum[axis] + share * way[axis])
+            })
+        };
+        self.shares.iter().map(of_block).collect()
+    }
+}
+
+/// The numbers of each corner; *numbers*: that of each triangle. A corner of two of them is there
+/// twice from now on: from, new.
+fn corners(model: &mut Model, numbers: &[u32]) -> (Vec<f32>, Vec<(u32, u32)>) {
+    let mut own: Vec<Option<u32>> = vec![None; model.numbers.len() / model.each];
+    let mut again: HashMap<(u32, u32), u32> = HashMap::new();
+    for (triangle, &number) in model.first_like.chunks_exact_mut(3).zip(numbers) {
+        for corner in triangle {
+            match own[*corner as usize] {
+                None => own[*corner as usize] = Some(number),
+                Some(other) if other == number => {}
+                Some(_) => {
+                    let from = *corner as usize * model.each;
+                    *corner = *again.entry((*corner, number)).or_insert_with(|| {
+                        model.numbers.extend_from_within(from..from + model.each);
+                        if !model.more.is_empty() {
+                            let from = from / model.each * MORE;
+                            model.more.extend_from_within(from..from + MORE);
+                        }
+                        own.push(Some(number));
+                        own.len() as u32 - 1
+                    });
+                }
+            }
+        }
+    }
+    let number = |own: Option<u32>| own.map_or(0.0, |own| own as f32 + 1.0);
+    let mut again: Vec<_> = again.into_iter().map(|((from, _), new)| (from, new)).collect();
+    again.sort_unstable();
+    (own.into_iter().flat_map(|own| [0.0, 0.0, number(own)]).collect(), again)
+}

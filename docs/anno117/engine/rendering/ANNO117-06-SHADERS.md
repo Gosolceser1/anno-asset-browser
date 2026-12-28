@@ -1,0 +1,1224 @@
+# Anno 117 — shaders: what ships, how it is stored, what is recoverable
+
+> Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/06-SHADERS.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
+
+Game: 117        Topic: shaders
+Status: current
+Last verified: 2026-11-07 (mtime)
+Supersedes: -        Superseded by: -
+
+Read-only survey. Nothing under the install was written, and no reader in `src/` or `tools/` was
+changed: the 1800 `FileDB` reader and `ShaderAudit` were used **as they are** and both work on 117's
+compiled effects unchanged (§3.7).
+
+Install: `C:\Program Files (x86)\Steam\steamapps\common\Anno 117 - Pax Romana`, measured 2026-11-07.
+Scratch: `%TEMP%\opencode\anno117\shaders\`.
+
+This document extends `README.md`, `FORMAT-SURVEY.md` and `03-FORMATS.md`; the `.fxo` container is
+the same FileDB v3 document family already proven in `docs/anno1800/ANNO1800-01-CONTAINERS-FILEDB.md` §1.5, and that
+framing is **not** re-derived here — it is cited and then verified byte-for-byte on 117.
+
+---
+
+## 0. Method, sample sizes, reproduction
+
+| claim | how it was measured | sample |
+|---|---|---|
+| archive size, entry count, stored/plain bytes | `RdaConsole info <game> shaders.rda` | 1/1 archive |
+| full entry list, extension histogram, directory tree | own mmap walk of the archive's 4 directory blocks (`rda_dir.py`) | **34,915/34,915 entries** |
+| `.fxo` document head, footer, DXBC/DXIL presence, `GlobalDefines` block | own mmap pass over every entry (`full_scan.py`) | **34,619/34,619 `.fxo`** |
+| full document walk (dictionaries, tree, techniques, passes, shaders, bytecode parts) | `fxo_scan.py`, validated against the footer | **60/60 `.fxo`** (60 of 34,619 = 0.17 %, stratified by size over the whole range) |
+| define table per sample | same walk, plus `ShaderAudit --file --dump` as an independent reader | 60, of which 10 are printed in Appendix A |
+| HLSL source | all 296 source files extracted and parsed (`src_analysis.py`) | **296/296** |
+| 1800 comparison | `RdaConsole info`/`find`/`read` on the 1800 install, own walker on 5 extracted 1800 `.fxo` | 56,832 census + 5 structural samples |
+| engine literals | chunked byte scan of `Anno117.exe`, 396,163,064 B, ASCII **and** UTF-16LE | whole file |
+| `graphics_engine.rda` | `RdaConsole info` + own directory walk | 177/177 entries |
+
+Scratch scripts (all read-only, none imported by the product): `rda_dir.py`, `hist.py`,
+`extract.py`, `fxo_scan.py`, `scan_all.py`, `full_scan.py`, `src_analysis.py`, `cmp_src.py`,
+`groups.py`, `make_csv.py`, `exe_scan.py`, `exe_strings.py`. Raw results: `shaders_dir.tsv`
+(34,915 rows), `full_scan.json`, `fxo_scan.json` (60 full walks), `appendix.txt`.
+
+Reproduce the headline numbers:
+
+```powershell
+$rda = "tools\RdaConsole\bin\Release\net10.0\RdaConsole.exe"
+$g   = "C:\Program Files (x86)\Steam\steamapps\common\Anno 117 - Pax Romana"
+& $rda info $g shaders.rda
+python -I %TEMP%\opencode\anno117\shaders\rda_dir.py "$g\maindata\shaders.rda" dirs.tsv
+python -I %TEMP%\opencode\anno117\shaders\full_scan.py "$g\maindata\shaders.rda" dirs.tsv full.json
+$sa  = "tools\ShaderAudit\bin\Release\net10.0\ShaderAudit.exe"
+& $sa --file <one extracted .fxo> --dump dump1      # 117 effect read by the 1800 FileDB reader
+```
+
+---
+
+## 1. `shaders.rda`
+
+### 1.1 Archive facts
+
+```
+shaders.rda       34,915 entries  14,316,078,447 stored  14,316,078,447 plain
+```
+(`RdaConsole info`, 2026-11-07.)
+
+* File length **14,370,849,780 B**. `stored == plain` for every entry, so **nothing is compressed**:
+  an entry's bytes are `[offset, offset+plain)` verbatim.
+* Overhead = 14,370,849,780 − 14,316,078,447 = **54,771,333 B**. It is not a header: the 792-byte
+  header is followed by a 1,256-byte gap (the first entry starts at **0x800 = 2048**), and **every
+  entry offset is a multiple of 2048** (34,915/34,915 entries; 17,438 are also multiples of 4096).
+  So the overhead is 4 × 32-byte block descriptors + per-entry 2048-byte alignment padding, not a
+  packed directory.
+* This is the **only** archive that carries `data/shaders/*`: a full `RdaConsole list <game> "" --all`
+  walk of all 42 archives produced 34,915 `data/shaders/` paths and every one of them resolved to
+  `maindata\shaders.rda` (§7.3).
+
+### 1.2 Directory: 4 blocks, chain ends at EOF
+
+| # | block offset | flags | entries | stored | `next` |
+|---:|---|---:|---:|---:|---:|
+| 1 | `0x3584470F8` (14,365,782,264) | 0 | 34,619 | 19,386,640 | `0x358698CAE` |
+| 2 | `0x358698CAE` (14,368,214,190) | 0 | 119 | 66,640 | `0x3588FF5BE` |
+| 3 | `0x3588FF5BE` (14,370,731,454) | 0 | 154 | 86,240 | `0x35891C3D4` |
+| 4 | `0x35891C3D4` (14,370,849,748) | 0 | 23 | 12,880 | `0x35891C3F4` = file length |
+
+The last `next` equals the file length exactly, so the chain terminator is "pointer == EOF" and
+block 4's 32-byte descriptor is the last 32 bytes of the file. All four blocks have `flags = 0`
+(not compressed, not encrypted, no tombstones).
+
+The four entry counts (34,619 / 119 / 154 / 23) equal the four extension counts in §1.3 exactly.
+**INFERRED:** one block per file kind — `.fxo`, `.fx`, `.fxh`, `.fxm`. (Not proven: the walk does not
+record which block an entry came from.)
+
+### 1.3 Extension histogram (all 34,915 entries)
+
+| ext | files | plain bytes | share | first byte evidence |
+|---|---:|---:|---:|---|
+| `.fxo` | 34,619 | 14,311,498,432 | 99.972 % | FileDB v3 effect document (§3) |
+| `.fxh` | 154 | 2,272,970 | 0.016 % | UTF-8 HLSL |
+| `.fx` | 119 | 2,229,761 | 0.016 % | UTF-8 HLSL |
+| `.fxm` | 23 | 77,284 | 0.001 % | UTF-8 material-parameter DSL (§2.4) |
+| **total** | **34,915** | **14,316,078,447** | | |
+
+There is **no** `.h`, `.cso`, `.dxil`, `.fxb`, `.spv`, `.pdb` or `.blob` in this archive — or
+anywhere in the install. Scan: the engine's own index (`format_audit.py --profile 117`, 429,641 live
+records, 51 extensions) lists exactly five shader-adjacent extensions: `.fxo` 34,619,
+`.fxh` 154, `.fx`, 119, `.fxm` 23 and `.pfx` 11 (particle definitions, not shaders — §7.2).
+The two scans agree file-for-file: `.fxo` 34,619 / 14,311,498,432 B in both.
+
+### 1.4 Path tree under `data/shaders/`
+
+```
+data/shaders/cache/windx12/     34,619 .fxo
+data/shaders/fx/                   119 .fx
+data/shaders/include/              154 .fxh
+data/shaders/materials/             23 .fxm
+```
+
+One level deeper, every `.fxo` name has the shape
+
+```
+<16 hex>_<16 hex>_<16 hex>_<16 hex>.fxo
+```
+
+and the first two components are **constant across all 34,619 files**:
+
+| component | distinct values | note |
+|---|---:|---|
+| c1 | 1 | `0fa819bac1ecb3c2` in 34,619/34,619 |
+| c2 | 1 | `a5e40bf2745d8052` in 34,619/34,619 |
+| c3 | 114 | effect group; 20 … 15,839 variants each |
+| c4 | 34,619 | unique per file |
+
+So the informative part of the path is `c3` (114 values) and `c4` (one per variant). `windx12` names
+the DX12 cache; 1800 uses `data/shaders/cache/` with **three 32-hex** components and no subdirectory
+(§4).
+
+---
+
+## 2. HLSL source **does** ship — 296 files
+
+The 1800 install is often described as shipping "compiled `.fxo` only". That is wrong for both
+games, and the correction matters for any 117 work: **both installs ship the HLSL**.
+
+| | Anno 1800 (`data1.rda`) | Anno 117 (`shaders.rda`) |
+|---|---:|---:|
+| `.fxo` | 56,832 / 9,202,344,272 B | 34,619 / 14,311,498,432 B |
+| `.fx` | 89 / 1,357,107 B | **119 / 2,229,761 B** |
+| `.fxh` | 67 / 927,294 B | **154 / 2,272,970 B** |
+| `.fxb` | 12 / 92,576 B (`data/shaders/binaries/`) | — |
+| `.fxm` | — | **23 / 77,284 B** (`data/shaders/materials/`) |
+
+(1800 numbers: `RdaConsole find <1800> "data/shaders/*"`, 57,000 entries / 9,204,721,249 B; the
+`.fxo` count and byte total reproduce the earlier census exactly — 56,832 / 9,202,344,272 — and the
+89 + 67 = 156 files / 2,284,401 B reproduce `docs/anno1800/ANNO1800-06-SHADERS-FXO.md` §0.)
+
+All 296 117 source files were extracted and parsed. 2,229,761 + 2,272,970 + 77,284 = 4,580,015 B of
+text, i.e. **0.032 %** of the archive by size, against 14.3 GB of compiled bytecode.
+
+### 2.1 The 119 effects, grouped by subsystem
+
+| subsystem | n | effects |
+|---|---:|---|
+| model (props, buildings, characters) | 27 | `model_culler`, `model_cutout`, `model_data_updater`, `model_decal`, `model_frame_cycle`, `model_glass`, `model_grass`, `model_hair`, `model_icon`, `model_lowpoly`, `model_pbr`, `model_plant`, `model_skin`, `model_street`, `model_tech_artist_01..04`, `model_tech_artist_example`, `model_tree`, `model_tree_experimental`, `model_vat2`, `model_vat3`, `model_volume_cutout`, `model_water`, `prop_generate`, `prop_visibility` |
+| post-process / display | 26 | `composite`, `copy`, `desaturation`, `fsr3upscaler`, `gradient_circle`, `misc_cubic2equi`, `outlines`, `overlay`, 16 × `posteffect_*`, `smaa`, `upscaling` |
+| water | 9 | `local_water_area`, `model_ocean_decal`, `ocean_simulation`, `water_cluster_flow`, `water_effects`, `water_inland_water`, `water_ocean`, `water_physical_waves`, `water_reflection` |
+| ray tracing | 8 | `pathtrace`, `probe_gi`, `raytrace_ao`, `raytrace_ao_denoise`, `raytrace_gi`, `raytrace_mesh_build`, `raytrace_reflections`, `raytrace_test` |
+| terrain | 7 | `terrain`, `terrain_baking`, `terrain_britannia`, `terrain_compress`, `terrain_dawn`, `terrain_shadow_cull`, `model_terrain` |
+| shadow / light | 4 | `light`, `local_update_mask_blur`, `screen_space_shadows`, `shadow` |
+| gui / text | 4 | `gui_font`, `gui_icon`, `imgui`, `phoenix_gui` |
+| particles / vfx | 3 | `ghost`, `gpu_particles`, `particle_bindless` |
+| sky / atmosphere | 2 | `environment`, `sky` |
+| animation / VAT | 2 | `animation`, `spline_data_updater` |
+| debug / prototype / misc | 15 | `debug`, `debug_post`, `depth_occlusion`, `distance_cluster`, `distance_cluster_atlas_packer`, `misc`, `misc_arrow`, `prototype_draw_indirect`, `prototype_gpu_performance`, `prototype_mesh_shader`, `prototype_visibility_buffer`, `sb_clear`, `texturefeedback`, `undiscovered`, `undiscovered_compute` |
+| lighting / decals / misc core | 12 | `ambient_ssao`, `borderline`, `cloth`, `decal_generate_detail`, `decal_pbr`, `decal_terrain`, `deferred_shading`, `eye_adaptation`, `generate_mips`, `process_mesh`, `skin_blur`, `ssr` |
+
+vs 1800: 59 of the 89 1800 `.fx` names survive (58 of them edited — only 1 of the 59 has the same
+byte size), 30 are gone (`prop_plant`, `prop_terrain`, `prop_simple_pbr`, `posteffect_aa_bloom`,
+`posteffect_godrays`, `model_impostor`, `underwater*`, `terrain_africa/arctic`, …) and 60 are new
+(`raytrace_*`, `pathtrace`, `smaa`, `fsr3upscaler`, `model_vat2/3`, `model_skin`, `ocean_simulation`,
+`deferred_shading`, `gpu_particles`, …). The `.fxh` set grew from 67 to 154 (52 shared, 102 new —
+mostly AMD FidelityFX FSR3 and ray-tracing headers; 15 1800 headers were dropped, e.g.
+`functions_sky.fxh`, `functions_scattering.fxh`, `intrinsics_gl.fxh`).
+
+### 2.2 Source integrity
+
+| measurement | value |
+|---|---:|
+| `.fx` files declaring at least one `technique` | 114 of 119 |
+| `technique` declarations | 612 |
+| `pass` declarations | 594 |
+| distinct `#define` names across all 296 files | 1,735 |
+| distinct `#include` targets | 198 |
+| `#include` targets **not** resolvable inside the archive | 5 |
+
+The 5 unresolvable includes are `ffx_a.h` (×6), `ffx_fsr1.h` (×3), `ffx_cas.h` (×2),
+`ffx_core_glsl.fxh` (×1) and `../include/intrinsics_gl.fxh` (×1), pulled by **5 files**:
+`amd_ffx_a.fxh`, `amd_ffx_cas.fxh`, `amd_ffx_fsr1.fxh`, `ffx_core.fxh` and `test_driver.fxh`. Only the
+`.fxh` variants of the FidelityFX headers ship, and `intrinsics_gl.fxh` was dropped in 117. So **the
+shipped source set is not fully self-contained**: those 5 files cannot be preprocessed from the
+archive alone. Everything else resolves (193 of 198 include targets).
+
+### 2.3 The define table is *not* in the source
+
+The engine's per-variant `#define` table lives in the `.fxo` (§3.6), not in the HLSL:
+
+* 46 distinct names appear in `GlobalDefines` across **all 34,619** `.fxo`;
+* **42 of those 46 are `#define`d in none of the 296 shipped source files**;
+* the 4 that are — `DISABLE_GLOBAL_ILLUMINATION_PROBES`, `DISABLE_SSAO_SAMPLING`,
+  `ENABLE_TERRAFORM`, `SHADER_AA_SAMPLES` — are the ones a header also sets a default for
+  (`defines.fxh` / `constants*.fxh`), so their shipped source value is a fallback, not the variant's.
+
+So the value of a define such as `SHADER_AA_SAMPLES=4` or `NUM_BONES_PER_VERTEX=3` exists **only** in
+the compiled effect (and in the exe that builds the table, as 1800's
+`docs/anno1800/ANNO1800-06-SHADERS-FXO.md` established). Any viewer that needs the resolved define
+set must read it from the `.fxo`.
+
+### 2.4 `.fxm` — material parameter declarations (new in 117)
+
+`data/shaders/materials/*.fxm` is UTF-8 text in a small DSL, 198 … 28,692 B. Example,
+`model_glass.fxm` (284 B, first lines):
+
+```
+material ModelGlass
+{
+	section Common
+	{
+		float cGlassReflectivity
+		{
+			name	= "Reflectivity",
+			min		= 0.0,
+			max		= 1.0,
+			default	= 0.1
+		}
+	}
+}
+```
+
+It declares the *material parameter interface* (name, min, max, default) for a material class — it is
+not a shader and contains no bytecode. 1800 shipped 12 `.fxb` binaries in `data/shaders/binaries/`
+instead; 117 replaced that with 23 text `.fxm`. The exe carries the literals
+`data/shaders/materials/` and `data/shaders/materials/*.fxm` (UTF-16, §6.3).
+
+---
+
+## 3. `.fxo` — a FileDB v3 effect document
+
+### 3.1 No magic; the head is a constant record triple
+
+There is **no** magic string and no header. The first bytes are the first three FileDB records:
+
+```
+00000000: 00 00 00 00 02 00 00 00     size=0, id=2  -> tag EffectFile
+00000008: 00 00 00 00 03 00 00 00     size=0, id=3  -> tag GlobalDefines
+00000010: 00 00 00 00 01 00 00 00     size=0, id=1  -> tag None (first define entry)
+```
+
+Measured on **34,619/34,619** `.fxo`: the first 24 bytes are
+`000000000200000000000000030000000000000001000000` and the last 8 bytes are
+`08000000fdffffff`. That pair is the usable sniff test for a 117 `.fxo` (the 1800 file has the same
+24-byte head, §4, so it does **not** distinguish the two games).
+
+There is **no version field** either. `READER-FILEDB` §1.3 proves the layout is selected by the
+footer sentinel (`0xFFFFFFFD` → the v3 shape, `0xFFFFFFFE` → the 16-byte variant), and 117 carries
+`0xFFFFFFFD` in 34,619/34,619 files — the constant `08000000fdffffff` tail is that check. So "which
+version is this" is answered by the footer, never by a header word.
+
+### 3.2 Record framing (cited, then verified)
+
+`docs/anno1800/ANNO1800-01-CONTAINERS-FILEDB.md` §1.5 (`FUN_140098930`):
+
+```
+record := u32 size ; u16 id ; u16 0 ; value[size] padded up to a multiple of 8
+next   = off + 8 + ((size + 7) & ~7)
+id == 0            -> end of the current level
+id in 1 .. 0x7FFF  -> tag (opens a level)
+id in 0x8000..     -> attribute (value is `size` bytes)
+```
+
+Verified on 117 at byte level. A define with a 25-character name and a 10-character value:
+
+```
+0x7E8  00 00 00 00 01 00 00 00                     tag None (define entry)
+0x7F0  1a 00 00 00 01 80 00 00                     attr size=26, id=0x8001 (Name)
+0x7F8  49 4e 56 41 4c 49 44 5f 42 49 4e 44 4c 45 53 53 5f 54 45 58 5f 49 4e 44 45 58 00 00
+0x818  0a 00 00 00 02 80 00 00                     attr size=10, id=0x8002 (Value)
+0x820  34 32 39 34 39 36 37 32 39 35 00 00 00 00 00 00   "4294967295" padded to 16
+```
+
+So the value field is **size-prefixed, not fixed-width**. (`tools/shaderprep/fxo_defines.py` reads a
+fixed 16-byte value field; that works for every value shipped in 117 — the longest is 10 characters —
+but it is a simplification, and a >16-character value would be mis-read.) A define with no value has
+no Value record at all: `FUSION12` is a name record immediately followed by `id=0`.
+
+### 3.3 Footer (24 bytes) — identical to 1800
+
+Last 24 bytes of every sampled 117 `.fxo`:
+
+| off | field | 117 value | 1800 value |
+|---|---|---|---|
+| `-0x18` | reserved | 0 | 0 |
+| `-0x14` | node count (tags + attributes + root) | varies | varies |
+| `-0x10` | tag-table offset | varies | varies |
+| `-0x0C` | attribute-table offset | varies | varies |
+| `-0x08` | UNKNOWN (`READER-FILEDB` §1.3) | **8** | 8 |
+| `-0x04` | sentinel | `0xFFFFFFFD` | `0xFFFFFFFD` |
+
+For 117 the footer node count is **exactly** `tags + attributes + 1` — 60/60 sampled documents, and
+the walk consumes the body byte-for-byte, ending precisely on the tag-table offset. That is a
+structural validation, not a "the file opened" check:
+
+```
+e.g. 0fa819…_022e0fb8…fxo   tags 951 + attrs 1582 + 1 = 2534 = footer nodeCount
+                            walk end = 58176 = footer tagTable
+```
+
+For 1800 the same check passes on 2 of 5 samples and is *off* on 3 (footer count higher by 6, 10 and
+102 while the walk still ends exactly on the tag table). Cause **UNKNOWN**; it does not affect 117.
+
+### 3.4 The two dictionaries — and why ids must never be hardcoded
+
+The document ends with two dictionaries (`u32 count; u16 id[count]; char name[count][]`). They are
+**document-local**: ids are assigned in first-use order, so the same numeric id means different
+things in different files.
+
+| | 1800 (1 sample) | 117 (60 samples) |
+|---|---:|---:|
+| tag names | 15 | **42** (union) |
+| attribute names | 13 | **48** (union) |
+| dictionary size, most common | 15 / 13 | 42 tags / 44 attrs (58 of 60 files) |
+| distinct tag dictionaries among samples | — | **8** (same 42 names, different ids) |
+| distinct attribute dictionaries among samples | — | **11** |
+
+Measured id drift across the 60 samples:
+
+| name | ids seen |
+|---|---|
+| `Name` | `0x8001` in 60/60 |
+| `Value` | `0x8002` in 60/60 |
+| `Type` | `0x8003` ×49, `0x8004` ×10, `0x8007` ×1 |
+| `SourceHash` | `0x8004` ×49, `0x8005` ×8, `0x8006` ×2 |
+| `ByteCode` | `0x8006` ×49, `0x8007` ×8, `0x8008` ×2 |
+
+`Name`/`Value` happen to be stable only because they are the first two attributes ever interned.
+**Bind by name, never by id** — exactly the rule `README.md` already states for the 117 index, and it
+applies to `.fxo` too. `0x8000` is the anonymous/"None" attribute id (used, e.g., for the vertex-layout
+name string, §3.5).
+
+Tag names present in 117 and absent in 1800 (all DX12):
+
+`RootSignature`, `RootConstants`, `DescriptorTables`, `Ranges`, `Entries`, `BindlessTables`,
+`BindlessDescriptorTableTypes`, `ShaderBinding`, `ShaderDefines`, `Passes`, `StateBlocks`,
+`ConstantBuffers`, `ConstantsSRV`, `ConstantsUAV`, `GlobalsSRV`, `GlobalsUAV`, `VertexLayout`,
+`UsedVertexLayoutElements`, `Elements`, `RenderTargets0..7`, `States`.
+
+Tag names present in 1800 and absent in 117: the **per-stage** nodes `VertexShader`, `PixelShader`,
+`HullShader`, `DomainShader`, `GeometryShader`, `ComputeShader` and their `…Buffers`/`…SRVs`/`…UAVs`
+companions, plus `SamplerStateBlocks`. 117 collapsed them into one `Shaders` node with a stage field.
+
+New attribute names in 117 include `ByteCode`, `ByteCodeHash`, `SourceHash` as explicit ids,
+`ResourceState`, `Visibility`, `RootSignatureName`, `RootFlags`, `NumDescriptors`, `EntryOffset`,
+`ResourceDimension`, `ArraySize`, `GroupID`, `NextType`, `RangeType`, `Topology`,
+`UseStaticSamplers`, `UniformParameterValues`, `StateBlockName0..4`, and two leaked C++ member names:
+**`m_Type`** and **`m_UseMaterialIndexRootConstant`**.
+
+### 3.5 Tree shape (one sample, all 60 identical in shape)
+
+```
+EffectFile
+├─ GlobalDefines/<None>[Name, Value]       39…43 defines, in the order the engine adds them
+├─ LocalDefines/<None>[Name, Value]        0…N per-variant defines (the effect's own)
+├─ GlobalConstantBuffers/<None>/Constants/<None>/Desc/GlobalBinding
+├─ LocalConstantBuffers/<None>/Constants/<None>/Desc/GlobalBinding
+├─ GlobalResourceConstants/<None>/Desc/GlobalBinding
+├─ LocalResourceConstants/<None>/Desc/GlobalBinding
+├─ TemplateConstantBuffers/<None>/Constants/<None>/Desc/GlobalBinding
+├─ RenderStateBlocks/<None>/States           render/sampler/depth state blocks
+├─ Shaders/<None>[Name, Type, SourceHash, ByteCodeHash, ByteCode]    ← the compiled blobs
+└─ Techniques/<None>                          exactly one, unnamed, no attributes
+   └─ Passes/<None>
+      ├─ RootSignature[RootFlags, GlobalTableIndex, UseStaticSamplers]
+      │   ├─ RootConstants, DescriptorTables/<None>/<None>/Entries, Ranges
+      │   └─ BindlessTables
+      ├─ VertexLayout[0x8000 = layout name]   e.g. "P4f_T4f_T4f_T4f_C1c_I1d"
+      ├─ UsedVertexLayoutElements/Elements
+      ├─ ShaderDefines, Shaders (bindings, no bytecode)
+      ├─ StateBlocks, States
+      ├─ ConstantBuffers, ConstantsSRV, ConstantsUAV, GlobalsSRV, GlobalsUAV
+      └─ RenderTargets0 … RenderTargets7
+```
+
+Per-60-sample totals: **1 technique per file** (60/60), **1 … 25 passes** (535 passes total), and
+**535 each** of `RootSignature`, `VertexLayout`, `ShaderDefines`, `BindlessTables`,
+`DescriptorTables` and `RenderTargets0..7` — i.e. every pass carries its own DX12 root signature,
+vertex layout and eight render-target slots.
+
+Two consequences:
+
+* **The technique is anonymous.** In 1800 the technique node carries `Name` ("PlantShadow") and
+  `Topology`; in 117 the technique node has **no attributes at all** and `Topology` moved to the
+  pass/state level. So a 117 `.fxo` does **not** name its effect or its technique anywhere.
+* Only 4 distinct `VertexLayout` name strings occur across the 60 samples (`DebugVtx`,
+  `P4f_T4f_T4f_T4f_C1c_I1d`, `DecalVertex`, `P2f`); the actual per-pass element list is under
+  `UsedVertexLayoutElements/Elements`.
+
+### 3.6 `GlobalDefines` — parsed in 34,619 of 34,619 files
+
+The block sits immediately after the 24-byte document head, so it can be read without walking the
+whole document. Every one of the 34,619 files has it and parses:
+
+| measurement | value |
+|---|---:|
+| files with a `GlobalDefines` block | **34,619 / 34,619** |
+| defines per file (global only) | 39 … 43 |
+| distinct global **names** | **46** |
+| distinct global `(name, value)` pairs | **48** |
+| names present in all 34,619 files | 36 |
+| names only some files set | 10 |
+| distinct define-name **sequences** | 20 |
+
+Always present in all 34,619 files (36 names): `CAMERA_JITTERED=2`, `CAMERA_MAIN=0`,
+`CAMERA_REFLECTION=1`, the 21 `DEBUG_OVERLAY_*` enum values (0 … 31), `DEFAULT_HDR_WHITEPOINT=200`,
+`DISABLE_GLOBAL_ILLUMINATION_PROBES`, `ENABLE_TERRAFORM=1`, `FUSION12`,
+`INVALID_BINDLESS_TEX_INDEX=4294967295`, `MATERIAL_ALPHA_REF=0.3`, `NUM_OCEAN_BANDS=4`,
+`RD_FX_VERSION=0_218`, `RENDERENGINE_LEAN=1`, `SHADER_AA_SAMPLES`, `SHADOW_VOLUME_DAMAGE`,
+`VELOCITY_TYPE=float2`.
+
+The 10 that only some files set (count out of 34,619):
+
+| name | files | value |
+|---|---:|---|
+| `USING_DEFERRED_SHADING` | 17,310 | `1` |
+| `USING_FORWARD_SHADING` | 17,309 | `1` |
+| `MSAA_ENABLED` | 17,309 | `1` |
+| `DISABLE_LSAO_SAMPLING` | 31,157 | — (no value record) |
+| `DISABLE_LSSO_SAMPLING` | 31,157 | — |
+| `DISABLE_SSAO_SAMPLING` | 10,385 | — |
+| `ENABLE_RTGI` | 20,771 | — |
+| `ENABLE_SSR` | 10,386 | — |
+| `ENABLE_RAYTRACED_REFLECTIONS` | 10,386 | — |
+| `ENABLE_LOCAL_SHADOWS` | 13,848 | — |
+
+`USING_DEFERRED_SHADING` and `USING_FORWARD_SHADING` are exactly complementary (17,310 + 17,309 =
+34,619), so every file names its shading path. **Ten** of the 46 names have no `Value` record at all
+(the `#ifdef`-style switches): the seven `DISABLE_*`/`ENABLE_*` rows above plus
+`DISABLE_GLOBAL_ILLUMINATION_PROBES`, `FUSION12` and `SHADOW_VOLUME_DAMAGE`.
+
+Only **one** global define varies in *value* across the population — `SHADER_AA_SAMPLES` is `1` in
+22,502 files, `2` in 5,193 and `4` in 6,924. Everything else is a constant string.
+
+`LocalDefines` is the per-variant half and is where the material switches live. Measured on the 60
+fully-walked files only: **92 distinct names**, 0 … 32 per file, including `DIFFUSE_ENABLED`,
+`NORMAL_ENABLED`, `PARALLAX_MAPPING_ENABLED`, `PUDDLES_ENABLED`, `SELF_SHADOWING_ENABLED`,
+`HEIGHT_MAP_ENABLED`, `METALLIC_TEX_ENABLED`, `DOUBLE_SIDED`, `NUM_BONES_PER_VERTEX`,
+`MULTI_DYE_CHANNEL_COUNT`, `VERTEX_COLORED_TERRAIN_ADAPTION`, `cUseTerrainTinting`,
+`FARM_FIELD_WIND`, `VOLUME_DAMAGE_EFFECT`, `RESPECT_DISPL_MAPPING_FOR_TERRAIN_ADAPTION`,
+`DEBUG_TOPOLOGY`, `ENABLE_SPLINE_RENDERING`, `SKINNING_ENABLED` and 34 names ending `_PARAMETERS`
+(23 of them `*_MATERIAL_PARAMETERS`). Its population-wide distribution is **not** measured here
+(§9) — the head-only pass reads `GlobalDefines` because that block comes first.
+
+Ten full define tables (global then local) are in **Appendix A**.
+
+### 3.7 The 1800 reader parses 117 effects unchanged
+
+`ShaderAudit --file <117 .fxo> --dump <dir>` — which calls `EffectFile.Read` →
+`FileDbDocument.Read(…, GameProfiles.Anno1800.FileDb, …)` — decoded a 117 file and dumped
+`effect.txt` plus one `.dxbc`/`.asm` per shader:
+
+```
+59,248 B  3 shader(s), 13,128 B bytecode, 49 define(s)
+  disassembled 3/3 with fxc/dxc
+```
+
+An independent reader (`fxo_scan.py`) and the repo's reader agree on the same 60 files: define counts
+and shader counts match exactly (60/60), and `dxc -dumpbin` disassembles every blob. The reader works
+because it selects `Name`/`Value`/`ByteCode`/`SourceHash` **by name**; a reader that hardcoded the
+1800 ids would read garbage (see §3.4).
+
+---
+
+## 4. Anno 1800 vs Anno 117 — same framing, different schema and different bytecode
+
+Byte comparison, 5 × 1800 `.fxo` (1,976 / 125,272 / 158,624 / 882,408 B + one 4,472 B) against the
+60 × 117 samples:
+
+| property | Anno 1800 | Anno 117 | same? |
+|---|---|---|---|
+| first 24 bytes | `000000000200000000000000030000000000000001000000` | identical | **yes**, 5/5 vs 34,619/34,619 |
+| last 8 bytes | `08000000fdffffff` | identical | **yes** |
+| footer shape | 24 B, sentinel `-3`, reserved 0, unknown 8 | identical | **yes** |
+| define encoding | `size,id 0x8001,name` + `size,id 0x8002,value`, pad to 8 | identical | **yes** |
+| tag dictionary | 15 names, no DX12 nodes | 42 names incl. root signature / passes / RT0-7 | **no** |
+| attribute dictionary | 13 names | 48 names | **no** |
+| technique node | `Name` + `Topology` | no attributes; `Topology` per pass | **no** |
+| shader node | `Name, Type, SourceHash, ByteCodeSize, ByteCode` (+`NextType` for vs→ps pairs) | `Name, Type, SourceHash, ByteCodeHash, ByteCode` | **no** |
+| stage encoding | `Type`: 0 = vs, 4 = ps (sampled) | `Type`: 0 = vs, 3 = gs, 6 = ps, 7 = cs | **no** |
+| bytecode container | `DXBC` with parts `RDEF ISGN OSGN SHEX STAT` (fxc, DX11) | `DXBC` with parts `SFI0 ISG1 OSG1 PSV0 STAT ILDN HASH DXIL` (dxc, DX12) | **no** |
+| cache path | `data/shaders/cache/<32hex>_<32hex>_<32hex>.fxo` | `data/shaders/cache/windx12/<16hex>_<16hex>_<16hex>_<16hex>.fxo` | **no** |
+| size range (whole population) | 1,976 … 882,408 B (median 158,624) | 3,312 … 1,351,672 B (median 471,088) | — |
+| files | 56,832 | 34,619 | — |
+
+The `.fxo` in 117 is therefore the **same document family, evolved**: identical framing, footer and
+define encoding; a rewritten DX12 node schema; and DXIL instead of DXBC-SHEX. A 1800 reader can open
+it (proven, §3.7) but a 1800 *schema* consumer (anything that walks `EffectFile/VertexShader/…`) sees
+nothing, because those nodes no longer exist.
+
+---
+
+## 5. DXIL vs DXBC — 420,737 blobs, all DXIL
+
+Bytecode container test on every `.fxo` in the archive (34,619 files, 14,311,498,432 B scanned):
+
+| measurement | value |
+|---|---:|
+| files containing the `DXBC` container magic `44 58 42 43` | 34,259 |
+| files containing neither `DXBC` nor `DXIL` | **360** |
+| files containing `DXBC` but no `DXIL` part | **0** |
+| `DXBC` occurrences (= shader blobs) | **420,737** |
+| `DXIL` occurrences | 1,262,211 = 3 × 420,737 |
+| blobs per file | 2 … 64 (mode 13/14) |
+| mean blob size | 34,015 B |
+
+So: **no DXBC-SHEX bytecode ships in 117.** Every blob is a standard `DXBC` container whose part
+table ends in `DXIL` (parts: `SFI0`, `ISG1`, `OSG1`, `PSV0`, `STAT`, `ILDN`, `HASH`, `DXIL`),
+i.e. DXIL compiled by `dxc`. 754/754 blobs in the 60 fully-parsed samples have exactly that part set,
+and the 420,737 figure is cross-checked: for all 60 samples the `DXBC` occurrence count equals the
+number of `EffectFile/Shaders` nodes exactly (60/60).
+
+The 360 no-bytecode files are **one effect group** (`c3 = 43046152cf266875`), 3,464 … 6,184 B each,
+39-43 defines, and no passes at all — a compile target that ships the define/technique shell without
+shaders (the `model_tech_artist_*` template family is the obvious candidate, **INFERRED**).
+
+Shader stage, from the `Type` attribute of `EffectFile/Shaders/<None>` (754 blobs, 60 files):
+`0` = vertex (352), `3` = geometry (22), `6` = pixel (375), `7` = compute (5). Confirmed against the
+blob names (`vs…`/`gs…`/`ps…`/`cs…` prefixes agree with every one of the 754). 76 distinct entry-point
+names occur in the sample (`vsModel` 78×, `vsShadow`/`psShadow`/`vsLocalShadow`/`psLocalShadow` 46×,
+`vsGhost` 44×, `psModelTransparent` 39×, …). Note `ps = 6`, not 1800's `4` — the enum gained at
+least one stage in between (**INFERRED**: a mesh-shader slot, since `prototype_mesh_shader.fx` ships;
+not proven).
+
+---
+
+## 6. Effect identity: the path hash chain, and what the exe knows
+
+### 6.1 The `.fxo` does not name itself
+
+No `Name` attribute on `EffectFile` (60/60), no technique name (§3.5), and the path carries only
+hashes. The only human-readable identity inside a `.fxo` is the **entry-point names** of its shaders.
+
+### 6.2 Hashes that do **not** explain the path (negative results, all tested)
+
+Tested against 119 shipped `.fx` paths and 273 source files:
+
+| hypothesis | result |
+|---|---|
+| `c3` = FNV-1a64 of `data/shaders/fx/<name>.fx` | WRONG, 2026-12-27 ("0 of 119 match"): each byte has to be taken as signed (a byte above 127 spreads its sign over the 64 bits), then 96 of 119 match, see section 12.4 and below |
+| `SourceHash` = FNV-1a64 / md5[:8] / sha1[:8] of the source file bytes | 0 of 1,001 stored hashes match |
+| `ByteCodeHash` = FNV-1a64 / md5[:8] / sha1[:8] of the `ByteCode` bytes | 0 of 3 tested match |
+| `c1`/`c2` = FNV-1a64 of `"windx12"`, `"0_218"`, `"data/shaders/cache"`, `"DXIL"`, … | no match |
+
+So `c1`, `c2`, `SourceHash` and `ByteCodeHash` are **UNKNOWN algorithms**. **`c3` is known (PROVEN in the shipped files, confirmed 2026-12-27 by the renderer chat):** FNV-1a64
+(start `cbf29ce484222325`, times `100000001b3`) over the bytes of the shipped `<name>.fx` as they stand in the archive, each byte as a signed one. 96 of the 119 texts of
+`data/shaders/fx` give a value that is there (`model_water.fx` = `fad4fb276d59a16e`, 1,240 files; `model_culler.fx` = `9b5ec90fccd91542`, 20; `shadow.fx` = `389694173e6d5655`, 20;
+`water_ocean.fx` = `cb9263e71b682d6c`, 40); 23 texts have no compiled file, 18 of the 114 values belong to no text of that folder. So one finds the compiled files of an effect by
+its text. **They can be read:** each holds DXBC parts with DXIL, and the game's own `Bin/Win64/dxcompiler.dll` gives them back as text (`IDxcCompiler::Disassemble`;
+`dxil.py` in `chats/renderer/tools`). A picture is told by its `createHandle` line. That settles which branch of a text is really compiled.
+
+`c3` is also
+useful as an *effect group key*: 114 values for 34,619 variants, with 21 groups of ≥100 variants and
+83 of <30 (the largest group, `7e72196e0cf6acf3`, has 15,839 variants — consistent with a
+material-parameter matrix over `model_common`-style effects, **INFERRED**).
+
+`c1`/`c2` being constant over all 34,619 files means the cache key is *not* per-effect: **INFERRED**
+they are a build/compiler stamp (e.g. engine version + `RD_FX_VERSION=0_218`), but no candidate hash
+was found.
+
+### 6.3 What the engine registers (396,163,064 B scan of `Anno117.exe`)
+
+The exe contains **118 distinct UTF-16 `data/shaders…` literals**:
+
+| literal kind | n | note |
+|---|---:|---|
+| `data/shaders/fx/<effect>.fx` | 93 | the effects the engine names in code |
+| `data/shaders/fx/*.fx` | 1 | glob for the same directory |
+| `data/shaders/include/<name>.fxh` | 18 | all `constants*.fxh` — the define-bearing headers |
+| directory literals | 6 | `data/shaders/`, `…/cache/`, `…/fx/`, `…/include/`, `…/materials/`, `…/materials/*.fxm` |
+
+26 shipped `.fx` have **no** registered path literal: **15 of them are `posteffect_*`** (`posteffect_fsr`
+is the only registered one), plus `debug_post`, `imgui`, `misc_cubic2equi`, `overlay`, `probe_gi`, the
+four `prototype_*`, `raytrace_ao_denoise` and `raytrace_test`. Separately, the exe holds three *bare*
+wide names without a path — `posteffect_fsr.fx`, `posteffect_kuwahara_filter.fx`,
+`posteffect_photomode.fx` — and a wide `posteffect.fxh`, a file that **does not ship** (the archive has
+`posteffect_blur.fxh` and `posteffect_dof_blur.fxh` instead), i.e. a dangling literal.
+The `prototype_*`/`raytrace_test` set is dev/test code (**INFERRED**); where the other 15 post-effect
+names are bound is **UNKNOWN** — checked and excluded: the exe's wide literals,
+`data/base/config/engine/enginesettings/default.xml` (LOD/view distance only, no shader names) and
+every `.xml` under `data/base/config/engine/` (only `ambientsettings/*` + `enginesettings/*` exist).
+
+The exe does **not** contain the string `windx12` (0 ASCII, 0 UTF-16), nor `shaders/cache` as ASCII
+(1 UTF-16 occurrence at `0x56005CA`), nor `.fxo` as ASCII (2 UTF-16). So the cache directory name is
+composed at run time rather than stored — **INFERRED** from the absence, bounded by a full scan of the
+396,163,064-byte image for both encodings.
+
+`DXIL` appears 467× as ASCII in the exe (dxc/DXIL runtime strings) and 0× as UTF-16.
+
+---
+
+## 7. Shader-adjacent data in the other archives
+
+### 7.1 `graphics_engine.rda` — effect **assets**, no pipeline state
+
+```
+graphics_engine.rda       177 entries      85,073,690 stored      85,073,690 plain
+```
+
+All 177 paths are under `data/base/graphics/engine/` (own directory walk, 177/177):
+
+| ext | files | bytes |
+|---|---:|---:|
+| `.dds` | 119 | 84,610,016 |
+| `.cfg` | 16 | 66,583 |
+| `.ifo` | 16 | 20,601 |
+| `.bfg` | 16 | 6,904 |
+| `.rdm` | 8 | 104,805 |
+| `.exr` | 1 | 262,987 |
+| `.rdp` | 1 | 1,794 |
+
+It carries the **textures and props for engine effects** — `engine/water/` (`foam01`, `duckweed`,
+`waves_small_y`, `particles_spray2/3`), `engine/decals/decal_atlas_01_{diff,norm,metal}_0`,
+`engine/sky/moon/{lroc_color_poles_2k,ldem_4_8bit}`, `engine/sky/moon_phases/moon_0`. There is **no**
+`.fxo`, `.fx`, `.fxh`, `.fxm`, root signature, pipeline state object or effect manifest in it
+(extension census over all 177 entries).
+
+`graphics_engine.rda` is also invisible to `RdaConsole list --all`: its paths collide with the same
+`data/base/graphics/engine/...` paths in the graphics archives and the merged `RdaFileSystem` keeps one
+entry per path (429,288 listed rows vs 429,641 live index records = 353 shadowed paths). Its directory
+had to be read from the archive itself, not from the merged view.
+
+### 7.2 `.pfx` — particle definitions (not shaders)
+
+11 `.pfx` files, all in `config.rda` (scan: all 42 archives via the merged list + the index census).
+The exe references them as wide literals `posteffects/*.pfx` and `posteffects/default.pfx`. They are
+particle-effect documents consumed by `gpu_particles.fx`/`particle_bindless.fx`; they contain no
+shader code.
+
+### 7.3 Everything else
+
+* No archive other than `shaders.rda` contains a `data/shaders/` path (34,915/34,915 resolved to
+  `shaders.rda`).
+* No `.cso`, `.dxil`, `.h`, `.fxb`, `.spv` or shader-cache binary exists anywhere in the 429,641 live
+  index records.
+
+---
+
+## 8. `shaders-117.csv`
+
+34,915 rows, one per entry of `shaders.rda`, sorted by path:
+
+| column | meaning |
+|---|---|
+| `path` | the archive path, exactly as stored |
+| `extension` | lower-case extension |
+| `bytes` | plain (uncompressed) size — equals the stored size, nothing is compressed |
+| `magic` | `.fxo` → first 8 bytes `0000000002000000` (FileDB record: size 0, id 2 = `EffectFile`); sources → `text` |
+| `variant` | `.fxo` → `DXIL` (blob has the `DXIL` part) or `none` (no bytecode); `.fx` → `HLSL effect`; `.fxh` → `HLSL include`; `.fxm` → `material parameters` |
+| `has_defines` | `.fxo` → `yes(N)`, N = `GlobalDefines` entries read from the file head (all 34,619 rows); sources → `src(N)`, N = `#define` lines |
+| `notes` | `.fxo` → `dxbc=<n>` for every row, plus `parsed: defines=… passes=… techniques=… blobs=…` for the 60 fully-walked files, plus `no bytecode` for the 360 |
+
+Coverage of the CSV, stated plainly: `magic`, `bytes`, `variant` and `has_defines` are measured on
+**34,619/34,619** `.fxo`; `passes`/`techniques`/blob detail is measured on **60/34,619** (0.17 %) and
+those rows say `head-parsed only` where only the head was read.
+
+---
+
+## 9. What is not established
+
+| question | status |
+|---|---|
+| what `c1`, `c2`, `c4` hash (`c3`: solved, 2026-12-27, the hash of the `.fx` text, so which `.fxo` is which effect is known: see 12.4 and the table of hypotheses above) | **UNKNOWN** — FNV-1a64 (UTF-8 path and file bytes), md5[:8] (LE and BE), sha1[:8] and a list of literal candidates were all tested, 0 matches (§6.2) |
+| what `SourceHash` / `ByteCodeHash` hash | **UNKNOWN** — not the source bytes, not the bytecode bytes |
+| where the 15 unregistered `posteffect_*` effects are bound | **UNKNOWN** — not in the exe literals, not in `enginesettings/*.xml` |
+| why 1800's footer node count exceeds `tags+attrs+1` in 3 of 5 samples | **UNKNOWN**; 117 is exact (60/60) |
+| the `Type` enum's full range (is there a mesh-shader value between 4 and 6?) | **INFERRED** from `prototype_mesh_shader.fx`; not proven |
+| whether the 4 directory blocks map 1:1 to the 4 extensions | **INFERRED** from exact count equality |
+| how `LocalDefines` vary across the population | measured only on the 60 full walks (92 distinct local names), not on 34,619 |
+| whether the 360 bytecode-free `.fxo` are the `model_tech_artist_*` family | **INFERRED** |
+| how the engine decides which `.fxo` to load for a draw (the cache-key algorithm) | **UNKNOWN**; would need Ghidra on `Anno117.exe` |
+| whether `RD_FX_VERSION=0_218` gates the cache | **UNKNOWN** |
+
+---
+
+## 10. Evidence index
+
+| claim | source |
+|---|---|
+| 34,915 entries / 14,316,078,447 B / no compression | `RdaConsole info <117> shaders.rda` |
+| file length 14,370,849,780 B, 4 blocks, offsets, `next` chain to EOF, every entry 2048-aligned | own header/block walk (`rda_dir.py`) + raw `hex` at `0x310` and the last 32 B |
+| extension histogram, path tree | `shaders_dir.tsv` (34,915 rows) |
+| `.fxo` head/footer constants 34,619/34,619 | `full_scan.py` (whole archive) |
+| `GlobalDefines` in 34,619/34,619, 39…43 defines, 46 names, 20 sequences | `full_scan.py` head parse |
+| record framing, define encoding, dictionary contents, tree, techniques/passes | `fxo_scan.py` on 60 files + `dump1\effect.txt` from `ShaderAudit` |
+| 420,737 blobs, all DXIL, 360 empty | `full_scan.py` (`DXBC`/`DXIL` counts) cross-checked on 60/60 against parsed shader nodes |
+| stage `Type` values | 754 blob names vs `Type` in `fxo_scan.json` |
+| 1800 census 56,832 / 9,202,344,272, and 89 + 67 + 12 sources | `RdaConsole info/find <1800> data1.rda`, `find "data/shaders/*"` |
+| 1800 framing/DXBC comparison | `fxo1800/s1..s4.fxo`, `a.fxo` walked with the same tool |
+| source counts, techniques, passes, includes, defines | `src_analysis.py`, `cmp_src.py` over the 296 extracted files |
+| 118 wide `data/shaders` literals, 467 `DXIL`, 0 `windx12` | `exe_scan.py`, `exe_strings.py` over all 396,163,064 B |
+| `graphics_engine.rda` 177 entries / extension census | `RdaConsole info` + `ge_dir.tsv` |
+| 11 `.pfx` in `config.rda` | merged list over 42 archives + `format_audit.py --profile 117` |
+
+---
+
+## Appendix A — ten define tables, verbatim
+
+Sampled at ranks 0, 6, 12, 18, 24, 30, 36, 42, 48 and 59 of the size-sorted 60-file sample (3,312 B …
+1,351,672 B). Each list is the document's defines **in document order**: `GlobalDefines` always comes
+first (39 … 43 entries), so everything after those is `LocalDefines`. `NAME=value` means a Value
+record was present; a bare `NAME` means the define has no value record.
+
+### 0fa819bac1ecb3c2_a5e40bf2745d8052_4cad09f0d3009088_113630e9f1acc2fc.fxo
+3312 B, effect key 4cad09f0d3009088, 0 shader(s), 0 pass(es), 39 define(s)
+    CAMERA_JITTERED=2 CAMERA_MAIN=0 CAMERA_REFLECTION=1 DEBUG_OVERLAY_ALBEDO=11 DEBUG_OVERLAY_AMBIENT=22 DEBUG_OVERLAY_AO=17
+    DEBUG_OVERLAY_BASE_COLOR_EXTREME=24 DEBUG_OVERLAY_BASE_COLOR_OCCLUDED=25 DEBUG_OVERLAY_BLOOM=27 DEBUG_OVERLAY_DEBUG=31 DEBUG_OVERLAY_GLOSS=12
+    DEBUG_OVERLAY_MATERIAL_AO=16 DEBUG_OVERLAY_METAL=13 DEBUG_OVERLAY_NONE=0 DEBUG_OVERLAY_NORMAL=14 DEBUG_OVERLAY_PARTICLE_OVERDRAW=29
+    DEBUG_OVERLAY_RAYTRACED_GI=20 DEBUG_OVERLAY_RAYTRACED_REFLECTIONS=21 DEBUG_OVERLAY_REFLECTION_RATE=23 DEBUG_OVERLAY_SELF_SHADOW=15
+    DEBUG_OVERLAY_SHADER_PROFILER=9 DEBUG_OVERLAY_SO=18 DEBUG_OVERLAY_SSS=7 DEBUG_OVERLAY_VERTEX_COLORS=8 DEFAULT_HDR_WHITEPOINT=200
+    DISABLE_GLOBAL_ILLUMINATION_PROBES ENABLE_LOCAL_SHADOWS ENABLE_SSR ENABLE_TERRAFORM=1 FUSION12 INVALID_BINDLESS_TEX_INDEX=4294967295
+    MATERIAL_ALPHA_REF=0.3 NUM_OCEAN_BANDS=4 RD_FX_VERSION=0_218 RENDERENGINE_LEAN=1 SHADER_AA_SAMPLES=1 SHADOW_VOLUME_DAMAGE USING_DEFERRED_SHADING=1
+    VELOCITY_TYPE=float2
+
+### 0fa819bac1ecb3c2_a5e40bf2745d8052_aa572802d8ff27c1_7487af017e74f95f.fxo
+97784 B, effect key aa572802d8ff27c1, 2 shader(s), 1 pass(es), 45 define(s)
+    CAMERA_JITTERED=2 CAMERA_MAIN=0 CAMERA_REFLECTION=1 DEBUG_OVERLAY_ALBEDO=11 DEBUG_OVERLAY_AMBIENT=22 DEBUG_OVERLAY_AO=17
+    DEBUG_OVERLAY_BASE_COLOR_EXTREME=24 DEBUG_OVERLAY_BASE_COLOR_OCCLUDED=25 DEBUG_OVERLAY_BLOOM=27 DEBUG_OVERLAY_DEBUG=31 DEBUG_OVERLAY_GLOSS=12
+    DEBUG_OVERLAY_MATERIAL_AO=16 DEBUG_OVERLAY_METAL=13 DEBUG_OVERLAY_NONE=0 DEBUG_OVERLAY_NORMAL=14 DEBUG_OVERLAY_PARTICLE_OVERDRAW=29
+    DEBUG_OVERLAY_RAYTRACED_GI=20 DEBUG_OVERLAY_RAYTRACED_REFLECTIONS=21 DEBUG_OVERLAY_REFLECTION_RATE=23 DEBUG_OVERLAY_SELF_SHADOW=15
+    DEBUG_OVERLAY_SHADER_PROFILER=9 DEBUG_OVERLAY_SO=18 DEBUG_OVERLAY_SSS=7 DEBUG_OVERLAY_VERTEX_COLORS=8 DEFAULT_HDR_WHITEPOINT=200
+    DISABLE_GLOBAL_ILLUMINATION_PROBES ENABLE_LOCAL_SHADOWS ENABLE_SSR ENABLE_TERRAFORM=1 FUSION12 INVALID_BINDLESS_TEX_INDEX=4294967295
+    MATERIAL_ALPHA_REF=0.3 NUM_OCEAN_BANDS=4 RD_FX_VERSION=0_218 RENDERENGINE_LEAN=1 SHADER_AA_SAMPLES=1 SHADOW_VOLUME_DAMAGE USING_DEFERRED_SHADING=1
+    VELOCITY_TYPE=float2 DEBUG_ZENABLE DEBUG_ALPHABLEND DEBUG_LIT DEBUG_NOWATERCLIP DEBUG_INSTANCING_ENABLED DEBUG_TOPOLOGY=LineList
+
+### 0fa819bac1ecb3c2_a5e40bf2745d8052_64fbb9aa2f9d9b66_aa6874fcdfe2f964.fxo
+270200 B, effect key 64fbb9aa2f9d9b66, 8 shader(s), 10 pass(es), 62 define(s)
+    CAMERA_JITTERED=2 CAMERA_MAIN=0 CAMERA_REFLECTION=1 DEBUG_OVERLAY_ALBEDO=11 DEBUG_OVERLAY_AMBIENT=22 DEBUG_OVERLAY_AO=17
+    DEBUG_OVERLAY_BASE_COLOR_EXTREME=24 DEBUG_OVERLAY_BASE_COLOR_OCCLUDED=25 DEBUG_OVERLAY_BLOOM=27 DEBUG_OVERLAY_DEBUG=31 DEBUG_OVERLAY_GLOSS=12
+    DEBUG_OVERLAY_MATERIAL_AO=16 DEBUG_OVERLAY_METAL=13 DEBUG_OVERLAY_NONE=0 DEBUG_OVERLAY_NORMAL=14 DEBUG_OVERLAY_PARTICLE_OVERDRAW=29
+    DEBUG_OVERLAY_RAYTRACED_GI=20 DEBUG_OVERLAY_RAYTRACED_REFLECTIONS=21 DEBUG_OVERLAY_REFLECTION_RATE=23 DEBUG_OVERLAY_SELF_SHADOW=15
+    DEBUG_OVERLAY_SHADER_PROFILER=9 DEBUG_OVERLAY_SO=18 DEBUG_OVERLAY_SSS=7 DEBUG_OVERLAY_VERTEX_COLORS=8 DEFAULT_HDR_WHITEPOINT=200
+    DISABLE_GLOBAL_ILLUMINATION_PROBES DISABLE_LSAO_SAMPLING DISABLE_LSSO_SAMPLING DISABLE_SSAO_SAMPLING ENABLE_RAYTRACED_REFLECTIONS ENABLE_RTGI
+    ENABLE_TERRAFORM=1 FUSION12 INVALID_BINDLESS_TEX_INDEX=4294967295 MATERIAL_ALPHA_REF=0.3 NUM_OCEAN_BANDS=4 RD_FX_VERSION=0_218 RENDERENGINE_LEAN=1
+    SHADER_AA_SAMPLES=1 SHADOW_VOLUME_DAMAGE USING_DEFERRED_SHADING=1 VELOCITY_TYPE=float2 ENABLE_SPLINE_RENDERING NUM_BONES_PER_VERTEX=0
+    ENABLE_TERRAIN_TINTING_MATERIAL_PARAMETERS ENABLE_NORMAL_MATERIAL_PARAMETERS ENABLE_OPACITY_MATERIAL_PARAMETERS ENABLE_SHEEN_MATERIAL_PARAMETERS
+    ENABLE_UV_TRANSFORM_MATERIAL_PARAMETERS ENABLE_HEIGHT_MAP_MATERIAL_PARAMETERS ENABLE_HEIGHT_MAP_BASED_WETNESS_PARAMETERS
+    ENABLE_TERRAIN_ADAPTION_PARAMETERS ENABLE_WORLD_SPACE_TILING_PARAMETERS ENABLE_SPLAT_MAP_PARAMETERS METALLIC_TEX_ENABLED DIFFUSE_ENABLED
+    PUDDLES_ENABLED NORMAL_ENABLED PARALLAX_MAPPING_ENABLED SELF_SHADOWING_ENABLED RESPECT_DISPL_MAPPING_FOR_TERRAIN_ADAPTION SPLAT_RED_ENABLED
+
+### 0fa819bac1ecb3c2_a5e40bf2745d8052_96a9334de9ea137e_18fef1fb5b0a9e11.fxo
+399512 B, effect key 96a9334de9ea137e, 10 shader(s), 10 pass(es), 62 define(s)
+    CAMERA_JITTERED=2 CAMERA_MAIN=0 CAMERA_REFLECTION=1 DEBUG_OVERLAY_ALBEDO=11 DEBUG_OVERLAY_AMBIENT=22 DEBUG_OVERLAY_AO=17
+    DEBUG_OVERLAY_BASE_COLOR_EXTREME=24 DEBUG_OVERLAY_BASE_COLOR_OCCLUDED=25 DEBUG_OVERLAY_BLOOM=27 DEBUG_OVERLAY_DEBUG=31 DEBUG_OVERLAY_GLOSS=12
+    DEBUG_OVERLAY_MATERIAL_AO=16 DEBUG_OVERLAY_METAL=13 DEBUG_OVERLAY_NONE=0 DEBUG_OVERLAY_NORMAL=14 DEBUG_OVERLAY_PARTICLE_OVERDRAW=29
+    DEBUG_OVERLAY_RAYTRACED_GI=20 DEBUG_OVERLAY_RAYTRACED_REFLECTIONS=21 DEBUG_OVERLAY_REFLECTION_RATE=23 DEBUG_OVERLAY_SELF_SHADOW=15
+    DEBUG_OVERLAY_SHADER_PROFILER=9 DEBUG_OVERLAY_SO=18 DEBUG_OVERLAY_SSS=7 DEBUG_OVERLAY_VERTEX_COLORS=8 DEFAULT_HDR_WHITEPOINT=200
+    DISABLE_GLOBAL_ILLUMINATION_PROBES DISABLE_LSAO_SAMPLING DISABLE_LSSO_SAMPLING ENABLE_RTGI ENABLE_TERRAFORM=1 FUSION12
+    INVALID_BINDLESS_TEX_INDEX=4294967295 MATERIAL_ALPHA_REF=0.3 NUM_OCEAN_BANDS=4 RD_FX_VERSION=0_218 RENDERENGINE_LEAN=1 SHADER_AA_SAMPLES=1
+    SHADOW_VOLUME_DAMAGE USING_DEFERRED_SHADING=1 VELOCITY_TYPE=float2 VOLUME_DAMAGE_EFFECT NUM_BONES_PER_VERTEX=0
+    ENABLE_TERRAIN_TINTING_MATERIAL_PARAMETERS ENABLE_NORMAL_MATERIAL_PARAMETERS ENABLE_OPACITY_MATERIAL_PARAMETERS ENABLE_SHEEN_MATERIAL_PARAMETERS
+    ENABLE_UV_TRANSFORM_MATERIAL_PARAMETERS ENABLE_HEIGHT_MAP_MATERIAL_PARAMETERS ENABLE_HEIGHT_MAP_BASED_WETNESS_PARAMETERS
+    ENABLE_ALPHA_TEXTURE_PARAMETERS ENABLE_TERRAIN_ADAPTION_PARAMETERS ENABLE_DAMAGE_PARAMETERS ENABLE_WORLD_SPACE_TILING_PARAMETERS
+    ENABLE_RENDER_BEFORE_DECALS_MATERIAL_PARAMETERS ENABLE_TEXTURE_ATLAS_PARAMETERS ENABLE_GBUFFER_BLENDING_PARAMETERS DIFFUSE_ENABLED PUDDLES_ENABLED
+    NORMAL_ENABLED HEIGHT_MAP_ENABLED PARALLAX_MAPPING_ENABLED SELF_SHADOWING_ENABLED
+
+### 0fa819bac1ecb3c2_a5e40bf2745d8052_7e72196e0cf6acf3_241b2a11bd594093.fxo
+458976 B, effect key 7e72196e0cf6acf3, 14 shader(s), 10 pass(es), 66 define(s)
+    CAMERA_JITTERED=2 CAMERA_MAIN=0 CAMERA_REFLECTION=1 DEBUG_OVERLAY_ALBEDO=11 DEBUG_OVERLAY_AMBIENT=22 DEBUG_OVERLAY_AO=17
+    DEBUG_OVERLAY_BASE_COLOR_EXTREME=24 DEBUG_OVERLAY_BASE_COLOR_OCCLUDED=25 DEBUG_OVERLAY_BLOOM=27 DEBUG_OVERLAY_DEBUG=31 DEBUG_OVERLAY_GLOSS=12
+    DEBUG_OVERLAY_MATERIAL_AO=16 DEBUG_OVERLAY_METAL=13 DEBUG_OVERLAY_NONE=0 DEBUG_OVERLAY_NORMAL=14 DEBUG_OVERLAY_PARTICLE_OVERDRAW=29
+    DEBUG_OVERLAY_RAYTRACED_GI=20 DEBUG_OVERLAY_RAYTRACED_REFLECTIONS=21 DEBUG_OVERLAY_REFLECTION_RATE=23 DEBUG_OVERLAY_SELF_SHADOW=15
+    DEBUG_OVERLAY_SHADER_PROFILER=9 DEBUG_OVERLAY_SO=18 DEBUG_OVERLAY_SSS=7 DEBUG_OVERLAY_VERTEX_COLORS=8 DEFAULT_HDR_WHITEPOINT=200
+    DISABLE_GLOBAL_ILLUMINATION_PROBES DISABLE_LSAO_SAMPLING DISABLE_LSSO_SAMPLING ENABLE_TERRAFORM=1 FUSION12 INVALID_BINDLESS_TEX_INDEX=4294967295
+    MATERIAL_ALPHA_REF=0.3 NUM_OCEAN_BANDS=4 RD_FX_VERSION=0_218 RENDERENGINE_LEAN=1 SHADER_AA_SAMPLES=1 SHADOW_VOLUME_DAMAGE USING_DEFERRED_SHADING=1
+    VELOCITY_TYPE=float2 NUM_BONES_PER_VERTEX=0 ENABLE_HEIGHT_MAP_MATERIAL_PARAMETERS ENABLE_HEIGHT_MAP_BASED_WETNESS_PARAMETERS
+    ENABLE_NORMAL_MATERIAL_PARAMETERS ENABLE_WATER_CUTOUT_MATERIAL_PARAMETERS ENABLE_WIND_RIPPLES_MATERIAL_PARAMETERS
+    ENABLE_TEXTURE_SCROLLING_MATERIAL_PARAMETERS ENABLE_DYE_MASK_MATERIAL_PARAMETERS ENABLE_SHEEN_MATERIAL_PARAMETERS
+    ENABLE_MATERIAL_BLEND_MATERIAL_PARAMETERS ENABLE_UV_TRANSFORM_MATERIAL_PARAMETERS ENABLE_MODEL_GLOW_MATERIAL_PARAMETERS
+    ENABLE_NIGHT_GLOW_MATERIAL_PARAMETERS ENABLE_WINDOW_INTERIOR_PARAMETERS ENABLE_TERRAIN_TINTING_MATERIAL_PARAMETERS
+    ENABLE_RENDER_BEFORE_DECALS_MATERIAL_PARAMETERS ENABLE_BACKFACE_MATERIAL_PARAMETERS ENABLE_TERRAIN_ADAPTION_PARAMETERS ENABLE_DAMAGE_PARAMETERS
+    ENABLE_WORLD_SPACE_TILING_PARAMETERS METALLIC_TEX_ENABLED DIFFUSE_ENABLED PUDDLES_ENABLED NORMAL_ENABLED DYE_MASK_ENABLED MULTI_DYE_CHANNEL_COUNT=1
+    PARALLAX_MAPPING_ENABLED
+
+### 0fa819bac1ecb3c2_a5e40bf2745d8052_7e72196e0cf6acf3_b83d119af14e45b2.fxo
+471880 B, effect key 7e72196e0cf6acf3, 13 shader(s), 10 pass(es), 71 define(s)
+    CAMERA_JITTERED=2 CAMERA_MAIN=0 CAMERA_REFLECTION=1 DEBUG_OVERLAY_ALBEDO=11 DEBUG_OVERLAY_AMBIENT=22 DEBUG_OVERLAY_AO=17
+    DEBUG_OVERLAY_BASE_COLOR_EXTREME=24 DEBUG_OVERLAY_BASE_COLOR_OCCLUDED=25 DEBUG_OVERLAY_BLOOM=27 DEBUG_OVERLAY_DEBUG=31 DEBUG_OVERLAY_GLOSS=12
+    DEBUG_OVERLAY_MATERIAL_AO=16 DEBUG_OVERLAY_METAL=13 DEBUG_OVERLAY_NONE=0 DEBUG_OVERLAY_NORMAL=14 DEBUG_OVERLAY_PARTICLE_OVERDRAW=29
+    DEBUG_OVERLAY_RAYTRACED_GI=20 DEBUG_OVERLAY_RAYTRACED_REFLECTIONS=21 DEBUG_OVERLAY_REFLECTION_RATE=23 DEBUG_OVERLAY_SELF_SHADOW=15
+    DEBUG_OVERLAY_SHADER_PROFILER=9 DEBUG_OVERLAY_SO=18 DEBUG_OVERLAY_SSS=7 DEBUG_OVERLAY_VERTEX_COLORS=8 DEFAULT_HDR_WHITEPOINT=200
+    DISABLE_GLOBAL_ILLUMINATION_PROBES DISABLE_LSAO_SAMPLING DISABLE_LSSO_SAMPLING DISABLE_SSAO_SAMPLING ENABLE_RTGI ENABLE_TERRAFORM=1 FUSION12
+    INVALID_BINDLESS_TEX_INDEX=4294967295 MATERIAL_ALPHA_REF=0.3 MSAA_ENABLED=1 NUM_OCEAN_BANDS=4 RD_FX_VERSION=0_218 RENDERENGINE_LEAN=1
+    SHADER_AA_SAMPLES=1 SHADOW_VOLUME_DAMAGE USING_FORWARD_SHADING=1 VELOCITY_TYPE=float2 NUM_BONES_PER_VERTEX=0 ENABLE_HEIGHT_MAP_MATERIAL_PARAMETERS
+    ENABLE_HEIGHT_MAP_BASED_WETNESS_PARAMETERS ENABLE_NORMAL_MATERIAL_PARAMETERS ENABLE_WATER_CUTOUT_MATERIAL_PARAMETERS
+    ENABLE_WIND_RIPPLES_MATERIAL_PARAMETERS ENABLE_TEXTURE_SCROLLING_MATERIAL_PARAMETERS ENABLE_DYE_MASK_MATERIAL_PARAMETERS
+    ENABLE_SHEEN_MATERIAL_PARAMETERS ENABLE_MATERIAL_BLEND_MATERIAL_PARAMETERS ENABLE_UV_TRANSFORM_MATERIAL_PARAMETERS
+    ENABLE_MODEL_GLOW_MATERIAL_PARAMETERS ENABLE_NIGHT_GLOW_MATERIAL_PARAMETERS ENABLE_WINDOW_INTERIOR_PARAMETERS
+    ENABLE_TERRAIN_TINTING_MATERIAL_PARAMETERS ENABLE_RENDER_BEFORE_DECALS_MATERIAL_PARAMETERS ENABLE_BACKFACE_MATERIAL_PARAMETERS
+    ENABLE_TERRAIN_ADAPTION_PARAMETERS ENABLE_DAMAGE_PARAMETERS ENABLE_WORLD_SPACE_TILING_PARAMETERS METALLIC_TEX_ENABLED DIFFUSE_ENABLED PUDDLES_ENABLED
+    NORMAL_ENABLED MULTI_DYE_CHANNEL_COUNT=1 HEIGHT_MAP_ENABLED PARALLAX_MAPPING_ENABLED SELF_SHADOWING_ENABLED RESPECT_DISPL_MAPPING_FOR_TERRAIN_ADAPTION
+
+### 0fa819bac1ecb3c2_a5e40bf2745d8052_7e72196e0cf6acf3_471ae55568c85ca4.fxo
+484272 B, effect key 7e72196e0cf6acf3, 13 shader(s), 10 pass(es), 71 define(s)
+    CAMERA_JITTERED=2 CAMERA_MAIN=0 CAMERA_REFLECTION=1 DEBUG_OVERLAY_ALBEDO=11 DEBUG_OVERLAY_AMBIENT=22 DEBUG_OVERLAY_AO=17
+    DEBUG_OVERLAY_BASE_COLOR_EXTREME=24 DEBUG_OVERLAY_BASE_COLOR_OCCLUDED=25 DEBUG_OVERLAY_BLOOM=27 DEBUG_OVERLAY_DEBUG=31 DEBUG_OVERLAY_GLOSS=12
+    DEBUG_OVERLAY_MATERIAL_AO=16 DEBUG_OVERLAY_METAL=13 DEBUG_OVERLAY_NONE=0 DEBUG_OVERLAY_NORMAL=14 DEBUG_OVERLAY_PARTICLE_OVERDRAW=29
+    DEBUG_OVERLAY_RAYTRACED_GI=20 DEBUG_OVERLAY_RAYTRACED_REFLECTIONS=21 DEBUG_OVERLAY_REFLECTION_RATE=23 DEBUG_OVERLAY_SELF_SHADOW=15
+    DEBUG_OVERLAY_SHADER_PROFILER=9 DEBUG_OVERLAY_SO=18 DEBUG_OVERLAY_SSS=7 DEBUG_OVERLAY_VERTEX_COLORS=8 DEFAULT_HDR_WHITEPOINT=200
+    DISABLE_GLOBAL_ILLUMINATION_PROBES DISABLE_LSAO_SAMPLING DISABLE_LSSO_SAMPLING ENABLE_LOCAL_SHADOWS ENABLE_RTGI ENABLE_SSR ENABLE_TERRAFORM=1 FUSION12
+    INVALID_BINDLESS_TEX_INDEX=4294967295 MATERIAL_ALPHA_REF=0.3 MSAA_ENABLED=1 NUM_OCEAN_BANDS=4 RD_FX_VERSION=0_218 RENDERENGINE_LEAN=1
+    SHADER_AA_SAMPLES=4 SHADOW_VOLUME_DAMAGE USING_FORWARD_SHADING=1 VELOCITY_TYPE=float2 NUM_BONES_PER_VERTEX=3 ENABLE_HEIGHT_MAP_MATERIAL_PARAMETERS
+    ENABLE_HEIGHT_MAP_BASED_WETNESS_PARAMETERS ENABLE_NORMAL_MATERIAL_PARAMETERS ENABLE_WATER_CUTOUT_MATERIAL_PARAMETERS
+    ENABLE_WIND_RIPPLES_MATERIAL_PARAMETERS ENABLE_TEXTURE_SCROLLING_MATERIAL_PARAMETERS ENABLE_DYE_MASK_MATERIAL_PARAMETERS
+    ENABLE_SHEEN_MATERIAL_PARAMETERS ENABLE_MATERIAL_BLEND_MATERIAL_PARAMETERS ENABLE_UV_TRANSFORM_MATERIAL_PARAMETERS
+    ENABLE_MODEL_GLOW_MATERIAL_PARAMETERS ENABLE_NIGHT_GLOW_MATERIAL_PARAMETERS ENABLE_WINDOW_INTERIOR_PARAMETERS
+    ENABLE_TERRAIN_TINTING_MATERIAL_PARAMETERS ENABLE_RENDER_BEFORE_DECALS_MATERIAL_PARAMETERS ENABLE_BACKFACE_MATERIAL_PARAMETERS
+    ENABLE_TERRAIN_ADAPTION_PARAMETERS ENABLE_DAMAGE_PARAMETERS ENABLE_WORLD_SPACE_TILING_PARAMETERS METALLIC_TEX_ENABLED DIFFUSE_ENABLED PUDDLES_ENABLED
+    NORMAL_ENABLED DYE_MASK_ENABLED MULTI_DYE_ENABLED MULTI_DYE_CHANNEL_COUNT=1 PARALLAX_MAPPING_ENABLED
+
+### 0fa819bac1ecb3c2_a5e40bf2745d8052_7e72196e0cf6acf3_8b966f4ad38438ac.fxo
+494752 B, effect key 7e72196e0cf6acf3, 14 shader(s), 10 pass(es), 71 define(s)
+    CAMERA_JITTERED=2 CAMERA_MAIN=0 CAMERA_REFLECTION=1 DEBUG_OVERLAY_ALBEDO=11 DEBUG_OVERLAY_AMBIENT=22 DEBUG_OVERLAY_AO=17
+    DEBUG_OVERLAY_BASE_COLOR_EXTREME=24 DEBUG_OVERLAY_BASE_COLOR_OCCLUDED=25 DEBUG_OVERLAY_BLOOM=27 DEBUG_OVERLAY_DEBUG=31 DEBUG_OVERLAY_GLOSS=12
+    DEBUG_OVERLAY_MATERIAL_AO=16 DEBUG_OVERLAY_METAL=13 DEBUG_OVERLAY_NONE=0 DEBUG_OVERLAY_NORMAL=14 DEBUG_OVERLAY_PARTICLE_OVERDRAW=29
+    DEBUG_OVERLAY_RAYTRACED_GI=20 DEBUG_OVERLAY_RAYTRACED_REFLECTIONS=21 DEBUG_OVERLAY_REFLECTION_RATE=23 DEBUG_OVERLAY_SELF_SHADOW=15
+    DEBUG_OVERLAY_SHADER_PROFILER=9 DEBUG_OVERLAY_SO=18 DEBUG_OVERLAY_SSS=7 DEBUG_OVERLAY_VERTEX_COLORS=8 DEFAULT_HDR_WHITEPOINT=200
+    DISABLE_GLOBAL_ILLUMINATION_PROBES DISABLE_LSAO_SAMPLING DISABLE_LSSO_SAMPLING ENABLE_LOCAL_SHADOWS ENABLE_SSR ENABLE_TERRAFORM=1 FUSION12
+    INVALID_BINDLESS_TEX_INDEX=4294967295 MATERIAL_ALPHA_REF=0.3 NUM_OCEAN_BANDS=4 RD_FX_VERSION=0_218 RENDERENGINE_LEAN=1 SHADER_AA_SAMPLES=1
+    SHADOW_VOLUME_DAMAGE USING_DEFERRED_SHADING=1 VELOCITY_TYPE=float2 ENABLE_SPLINE_RENDERING NUM_BONES_PER_VERTEX=0 ENABLE_HEIGHT_MAP_MATERIAL_PARAMETERS
+    ENABLE_HEIGHT_MAP_BASED_WETNESS_PARAMETERS ENABLE_NORMAL_MATERIAL_PARAMETERS ENABLE_WATER_CUTOUT_MATERIAL_PARAMETERS
+    ENABLE_WIND_RIPPLES_MATERIAL_PARAMETERS ENABLE_TEXTURE_SCROLLING_MATERIAL_PARAMETERS ENABLE_DYE_MASK_MATERIAL_PARAMETERS
+    ENABLE_SHEEN_MATERIAL_PARAMETERS ENABLE_MATERIAL_BLEND_MATERIAL_PARAMETERS ENABLE_UV_TRANSFORM_MATERIAL_PARAMETERS
+    ENABLE_MODEL_GLOW_MATERIAL_PARAMETERS ENABLE_NIGHT_GLOW_MATERIAL_PARAMETERS ENABLE_WINDOW_INTERIOR_PARAMETERS
+    ENABLE_TERRAIN_TINTING_MATERIAL_PARAMETERS ENABLE_RENDER_BEFORE_DECALS_MATERIAL_PARAMETERS ENABLE_BACKFACE_MATERIAL_PARAMETERS
+    ENABLE_TERRAIN_ADAPTION_PARAMETERS ENABLE_DAMAGE_PARAMETERS ENABLE_WORLD_SPACE_TILING_PARAMETERS METALLIC_TEX_ENABLED DIFFUSE_ENABLED PUDDLES_ENABLED
+    NORMAL_ENABLED MULTI_DYE_CHANNEL_COUNT=1 PARALLAX_MAPPING_ENABLED VERTEX_COLORED_TERRAIN_ADAPTION VERTEX_COLORED_LOCAL_PIVOTS ENABLE_UV_TRANSFORM
+
+### 0fa819bac1ecb3c2_a5e40bf2745d8052_917c923c0c8949a1_27bf0318f0e4451f.fxo
+504784 B, effect key 917c923c0c8949a1, 14 shader(s), 10 pass(es), 57 define(s)
+    CAMERA_JITTERED=2 CAMERA_MAIN=0 CAMERA_REFLECTION=1 DEBUG_OVERLAY_ALBEDO=11 DEBUG_OVERLAY_AMBIENT=22 DEBUG_OVERLAY_AO=17
+    DEBUG_OVERLAY_BASE_COLOR_EXTREME=24 DEBUG_OVERLAY_BASE_COLOR_OCCLUDED=25 DEBUG_OVERLAY_BLOOM=27 DEBUG_OVERLAY_DEBUG=31 DEBUG_OVERLAY_GLOSS=12
+    DEBUG_OVERLAY_MATERIAL_AO=16 DEBUG_OVERLAY_METAL=13 DEBUG_OVERLAY_NONE=0 DEBUG_OVERLAY_NORMAL=14 DEBUG_OVERLAY_PARTICLE_OVERDRAW=29
+    DEBUG_OVERLAY_RAYTRACED_GI=20 DEBUG_OVERLAY_RAYTRACED_REFLECTIONS=21 DEBUG_OVERLAY_REFLECTION_RATE=23 DEBUG_OVERLAY_SELF_SHADOW=15
+    DEBUG_OVERLAY_SHADER_PROFILER=9 DEBUG_OVERLAY_SO=18 DEBUG_OVERLAY_SSS=7 DEBUG_OVERLAY_VERTEX_COLORS=8 DEFAULT_HDR_WHITEPOINT=200
+    DISABLE_GLOBAL_ILLUMINATION_PROBES ENABLE_LOCAL_SHADOWS ENABLE_SSR ENABLE_TERRAFORM=1 FUSION12 INVALID_BINDLESS_TEX_INDEX=4294967295
+    MATERIAL_ALPHA_REF=0.3 NUM_OCEAN_BANDS=4 RD_FX_VERSION=0_218 RENDERENGINE_LEAN=1 SHADER_AA_SAMPLES=1 SHADOW_VOLUME_DAMAGE USING_DEFERRED_SHADING=1
+    VELOCITY_TYPE=float2 NUM_BONES_PER_VERTEX=0 ENABLE_NORMAL_MATERIAL_PARAMETERS ENABLE_ALIGN_TO_TERRAIN_NORMAL_MATERIAL_PARAMETERS
+    ENABLE_FARM_FIELD_MATERIAL_PARAMETERS ENABLE_BACKFACE_MATERIAL_PARAMETERS ENABLE_SHADOW_ALPHA_REF_MATERIAL_PARAMETERS
+    ENABLE_CAM_DEPEND_ALPHA_MATERIAL_PARAMETERS ENABLE_SUN_LIT_SPOT_MATERIAL_PARAMETERS ENABLE_TERRAIN_ADAPTION_PARAMETERS
+    ENABLE_TERRAIN_TINTING_MATERIAL_PARAMETERS ENABLE_SHEEN_MATERIAL_PARAMETERS DIFFUSE_ENABLED PUDDLES_ENABLED NORMAL_ENABLED
+    VERTEX_COLORED_TERRAIN_ADAPTION VERTEX_COLORED_LOCAL_PIVOTS cUseTerrainTinting FARM_FIELD_WIND
+
+### 0fa819bac1ecb3c2_a5e40bf2745d8052_a52fef47b161e5a9_10b8a8125a247937.fxo
+1351672 B, effect key a52fef47b161e5a9, 64 shader(s), 25 pass(es), 45 define(s)
+    CAMERA_JITTERED=2 CAMERA_MAIN=0 CAMERA_REFLECTION=1 DEBUG_OVERLAY_ALBEDO=11 DEBUG_OVERLAY_AMBIENT=22 DEBUG_OVERLAY_AO=17
+    DEBUG_OVERLAY_BASE_COLOR_EXTREME=24 DEBUG_OVERLAY_BASE_COLOR_OCCLUDED=25 DEBUG_OVERLAY_BLOOM=27 DEBUG_OVERLAY_DEBUG=31 DEBUG_OVERLAY_GLOSS=12
+    DEBUG_OVERLAY_MATERIAL_AO=16 DEBUG_OVERLAY_METAL=13 DEBUG_OVERLAY_NONE=0 DEBUG_OVERLAY_NORMAL=14 DEBUG_OVERLAY_PARTICLE_OVERDRAW=29
+    DEBUG_OVERLAY_RAYTRACED_GI=20 DEBUG_OVERLAY_RAYTRACED_REFLECTIONS=21 DEBUG_OVERLAY_REFLECTION_RATE=23 DEBUG_OVERLAY_SELF_SHADOW=15
+    DEBUG_OVERLAY_SHADER_PROFILER=9 DEBUG_OVERLAY_SO=18 DEBUG_OVERLAY_SSS=7 DEBUG_OVERLAY_VERTEX_COLORS=8 DEFAULT_HDR_WHITEPOINT=200
+    DISABLE_GLOBAL_ILLUMINATION_PROBES DISABLE_LSAO_SAMPLING DISABLE_LSSO_SAMPLING ENABLE_LOCAL_SHADOWS ENABLE_RTGI ENABLE_SSR ENABLE_TERRAFORM=1 FUSION12
+    INVALID_BINDLESS_TEX_INDEX=4294967295 MATERIAL_ALPHA_REF=0.3 MSAA_ENABLED=1 NUM_OCEAN_BANDS=4 RD_FX_VERSION=0_218 RENDERENGINE_LEAN=1
+    SHADER_AA_SAMPLES=4 SHADOW_VOLUME_DAMAGE USING_FORWARD_SHADING=1 VELOCITY_TYPE=float2 SKINNING_ENABLED ENABLE_SPLINE_RENDERING
+
+
+
+---
+
+## 11. Deliverables and the five findings that matter
+
+**Deliverables**
+
+| file | content |
+|---|---|
+| `docs/anno117/engine/rendering/ANNO117-06-SHADERS.md` | this document |
+| `docs/anno117/shaders-117.csv` | 34,915 rows — one per entry of `shaders.rda`, with per-file `magic`, `variant`, `has_defines` and `notes` |
+
+**1. HLSL source ships — 296 files, and the define table does not.** 119 `.fx` + 154 `.fxh` +
+23 `.fxm` (4,580,015 B) are readable text in `shaders.rda`. 42 of the 46 `GlobalDefines` names the
+compiled effects carry are `#define`d nowhere in that source, so the resolved per-variant define set
+exists only in the `.fxo` (§2.3, §3.6).
+
+**2. The 117 `.fxo` is the 1800 FileDB v3 effect document with a rewritten DX12 schema — and the
+1800 reader opens it unchanged.** Identical first 24 bytes, identical 24-byte footer, identical
+define-record encoding, byte-verified on 34,619/34,619 (head/footer) and 60/60 (full walk, footer
+node count exact). What changed is the schema (42 tags / 48 attributes vs 15 / 13), the technique
+node (now anonymous, `Topology` moved to the pass) and the bytecode (DXIL) (§3, §4, §3.7).
+
+**3. Every one of the 420,737 shader blobs is DXIL, and no DXBC-SHEX ships.** 34,259 `.fxo` carry
+the `DXBC` container with a `DXIL` part; 0 files carry `SHEX`; 360 files (one effect group) carry no
+bytecode at all. Stage enum: 0 = vs, 3 = gs, 6 = ps, 7 = cs — note `ps = 6`, not 1800's `4` (§5).
+
+**4. Attribute ids are document-local — bind by name.** `Name`/`Value` are `0x8001`/`0x8002` in
+60/60 only because they are interned first; `Type`, `SourceHash` and `ByteCode` each move between
+`0x8003`/`0x8006` and `0x8008` depending on the file, and 11 distinct attribute dictionaries occur in
+60 files. This is the same rule the 117 index already forced (§3.4).
+
+**5. The effect identity is not recoverable from the data alone.** The `.fxo` names neither effect nor
+technique; the path is a 4-component hash chain whose first two components are constant over all
+34,619 files and whose remaining two do not match FNV-1a64, md5 or sha1 of the path, the source or
+the bytecode. The exe registers 93 effect paths explicitly and 26 are registered elsewhere or not at
+all — so mapping a `.fxo` back to `terrain`/`water`/… needs the engine's cache-key code (§6).
+
+**Unresolved (full list in §9).** The cache-key hashes (`c1`–`c4`, `SourceHash`, `ByteCodeHash`);
+where the 15 unregistered `posteffect_*` effects are bound; the full `Type` enum; the population-wide
+`LocalDefines` distribution; why 1800's footer node count differs from `tags+attrs+1` in 3 of 5
+samples; and how the engine selects an `.fxo` for a draw (needs Ghidra on `Anno117.exe`).
+
+## The ghost effect: a building that is planned, built or upgraded (Claude, 2026-12-26)
+
+All PROVEN in the installed `Anno117.exe` and the shipped `ghost.fx`, unless a line says otherwise.
+
+- **Techniques** (passes 0x14250a960): 0 GhostSolid, 1 GhostLines, 2 ConstructionSolid, 3 its shadow, 4 its lines, 5 Outline,
+  6 ObscuredHighlight, 7 Unlock, 8 SimpleOutline, 9 Quest, 10 CoSelect, 11 Hover, 12 Underwater, 13 Collapse,
+  14 Holographic, 15 its lines, 16 Upgrade, 17 its shadow, 18 BluePrintBody, 19 BluePrintConstruction, 20 BluePrintLines,
+  21 BluePrintLinesConstruction, 22 Upgradeable, 23 MovingHighlight, 24 Overlay.
+- **Kind of a ghost object** (+0x6C) -> techniques (0x14257adb0): 0 solid and lines, 1 construction and its shadow, 2 none,
+  0xB and 0xC collapse, 0xD holographic and lines, 0xE upgrade and its shadow, 0xF BluePrintBody and lines,
+  0x10 BluePrintConstruction and its lines, 0x11 upgradeable, 0x12 moving, 0x13 overlay.
+- **Which kind**: 0x1424bbd80 without a running state (flags = record +0x38: bit 19 -> 0xF, the model itself is not drawn),
+  0x1424bb7b0 with one (2 being built: a plan 0x10, else 1 in 0xFFFFFFFF; 3: a plan 0xF that fades; 7: 0xE).
+- **Colour of a placed plan**: 0xFFFFFFFF, written by 0x142f53861 and 0x142f53869; bit 19 by 0x142f5382f. BlueprintColor of
+  asset 140577 belongs to the mesh graphs (reader 0x142aa17c0).
+- **How long** (reader 0x1429afa90 of Mesh, milliseconds): state 2 gets ConstructionEffectDuration (+0x28, usual 600;
+  read at 0x14375f4f4, sent at 0x14375f5d7), state 7, the upgrade, ChangeGUIDEffectDuration (+0x40, usual 850; read at
+  0x14375f979, sent at 0x14375fa4d). A length of 0: no effect. State 6 is the collapse (table 0x1424bbd54).
+- **When not**: kind 1 and kind 0xE need bit 0 of +0x193 (0x1424bb891, 0x1424bbd0b). 0x1424c13b0 sets it and takes it away
+  when a material of the object has SPLAT_MAP_ENABLED 1 (115 shipped materials). A plan does not ask for it. Anno 1800 has
+  no such rule (its exe does not have the name).
+- **Numbers for the shader** (0x14257aff0): as in Anno 1800, proven here on their own: kind 2 gets 1 - time, 0xB and 0xC
+  1.5 x time.
+- **Lines** (0x142509f10, 0x142509090): sqrt(4e-6) (0x14250a125), 0.95 (0x14250a12d), 1.0472 (0x142509455); ShaderID 4 to 7
+  and 26 have none (0x142509128).
+- The shader switches AO, GI and mirrored rays off and multiplies all by GetUnshadedExposureFactor (1 / cExposureBuffer[6]).
+- **Does one look into a planned house?** Yes, PROVEN from the entry of the pass (2026-12-26). The frame has three ghost
+  passes: "Ghost Shadows" (0x1422ae6e0: techniques 3 and 0x11), "Ghost Opaque" (0x1422ae9f0: only 0xD, the collapse) and "Ghost
+  Transparent" (registered at 0x1422adc51, 0x1422aeb90 -> 0x14250a960). BluePrintBody (0x12) is asked for in the last one alone, so
+  no pass before it lays its depth. Its state block sbGhostSolid has ZWriteEnable FALSE. Each technique has a list (0x1472e72a8
+  +0x118 + 16 x technique), a sorted tree filled by 0x14257af80 and walked from its start by 0x14250aa90; the key (compared at
+  0x142687c58, c64, c6f) is the shader in use, the mesh and the number of its part. No distance is in it and triangles are not
+  sorted. So a wall that is drawn later covers one in front of it. The first part of the key is an address in memory: which
+  shader comes first differs from one start of the game to the next. The viewer draws the parts in the order of the file,
+  which is the order of the engine wherever two parts share a shader.
+- **GhostHolographic (kind 0xD): NOT FOUND as used.** No instruction of the forms `mov byte ptr [reg+6Ch],0Dh` is in the exe; the
+  writers 0x1424bbd80, 0x1424bb7b0 and 0x1424b4700 write other kinds. No text file of the game but `ghost.fx` names it. Not proven: a kind
+  that comes in through a register from elsewhere. So the viewer draws no building with it.
+- `blueprintfill` and `blueprinthatching` are loaded in 0x1425634e0; no text of `ghost.fx` or its includes uses them.
+- Viewer: the same files as in ANNO1800-MATERIALS-SHADERS-MAP.md, and the same is missing.
+
+## Which sides of a material are drawn (Claude, 2026-12-27, PROVEN)
+
+- **A state that names no `CullMode` hides the back.** `0x142384390` (called at `0x14237f308`) begins with the default at `0x146bf6684`, `0x1F` (loaded at
+  `0x142384464`). `0x1424ef4d0` gives this number to "CCW" (name `0x14558b278` at `0x1424f07a2`, number at `0x1424f07bf`), and the table `0x1455713e0` makes 1 of it
+  (NONE is 0, CW is 2). The front is clockwise on the screen.
+- **In the picture** (every technique that draws into RTT_DEFAULT or RTT_NORMALS, all shipped effects followed as a compiler reads them, with `USING_DEFERRED_SHADING`,
+  which the exe sets at `0x1425da43f`): the back is hidden. Both sides are drawn of `cloth.fx`, always, and of a material with `DOUBLE_SIDED` 1 in `model_grass`,
+  `model_hair`, `model_pbr`, `model_plant`, `model_tree`, `model_tree_experimental`, `model_vat2` and `model_vat3`. So glass, water, decals and streets show their
+  front alone. `CullMode = NONE` in the wall decals, streets and ocean decals stands behind `ENABLE_SPLINE_RENDERING`, which the exe sets for what is laid along a line
+  (`0x142345fe0`, `0x14250a420`); no .cfg names it. `model_cutout.fx` and `model_volume_cutout.fx`, which only cut, have no single answer.
+- **In the map of the sun's shadow** (RTT_SHADOW): the back is hidden too, so what looks away from the sun casts no shadow. Exceptions: `cloth.fx` (`:1084`), and with
+  `DOUBLE_SIDED` every `model_*` effect (`sbModelShadow`, `model_footer.fxh:453`).
+- **In the maps of the lamps' shadows** (RTT_LOCAL_SHADOW) both sides are drawn: `sbModelLocalShadow`, `model_footer.fxh:465`. The remark there: lamps can stand inside.
+- The tag `DoubleSided` (without the line) of a .cfg belongs to area lamps, not to materials.
+- **Viewer:** `rust/files/src/sides.rs` reads the number and its name from the exe and follows the sources when the program starts (`Shaders::fronts`), instead of a typed
+  list. "Walls seen from inside" (on by default) shows both sides of everything in the picture all the same. `--still backs` lets all cast with both sides.
+
+## 12. MT_SHADER / CShaderManager (installed exe, 2026-12-27, job 115)
+
+All addresses are the installed `Anno117.exe` (390,386,168 B); **PROVEN** unless marked. Code targets at or above `0x1478ed000` are recorded as **UNKNOWN** (protected range; not used as evidence here). Shipped counts are from the current install's `maindata/shaders.rda` (14,346,384,372 B, 34,579 `.fxo`, 119 `.fx`, 154 `.fxh`, 23 `.fxm`): the 34,619 / `a5e40bf2745d8052` numbers in §1 and §6 are from the older 2026-11-07 archive.
+
+### 12.1 Identity, factory, vtables, globals
+
+- **Factory (PROVEN):** device factory `0x14235a470` (engine vtable `0x1455726c0` slot `+0x30`) case 4 at `0x14235a695`: `b9 20 0a 00 00` (`mov ecx,0xa20`), `e8 51 25 bc 02` (alloc `0x144f1cbf0`), `e8 d4 5e 03 00` (call ctor `0x142390580`). Size **0xa20 (2592)**; engine stores it at `[0x14746f0c8]+0x90+4*8 = engine+0xb0`.
+- **Base class `CShaderManager`:** name string `0x14559f670` (`"CShaderManager"`); constructor `0x1425d8f40` (1480 B). Final vtables: primary **`0x145596058`** (40 slots), secondary at `+0x20` **`0x1455961a0`** (base ctor stores them at `0x1425d9078..0x1425d9090`).
+- **Backend class `rcpfrqCXHszVzRPQZhylTuD`:** constructor `0x142390580` (429 B): `e8 a1 89 24 00` calls base ctor at `0x14239059a`; stores primary vtable **`0x145570688`** (`lea rax,[0x145570688]` at `0x1423905a0`) and secondary `+0x20` **`0x145570d50`** (`0x1423905aa`); constructs member at `+0x310` by `call 0x14a5fe9c0` at `0x1423905ba` (**UNKNOWN** target). Vtable slots are the backend table below. (The older-build addresses `0x145591758`, `0x14556b668`, ctors `0x1425d7df0` / `0x14238f450` in `ANNO117-MANAGER-MAP.md` are not the installed ones.)
+- **No `CShaderManagerFS`:** no such text, name-table row or class was found in the installed exe or game data (**NOT PRESENT**; searched `both about`, names tables, strings). The split helpers are `CShaderIncludes`, `CShaderFiles`, `CPSOCreatorFS`, `CEffectFilePassFS`, `CMaterialManagerFS`.
+- **Globals:** `0x14746f5e8` = base `CShaderManager*`, stored at `0x1425d9334` (`48 89 35 ad 62 e9 04`) and cleared in base dtor `0x1425d9566`; every `LoadEffectFile` caller and `CheckForPrecompiledShaders` uses it. `0x14746f2a0` = backend `CShaderManager*`, stored at `0x14239070d` (`48 89 1d 8c eb 0d 05`), cleared in backend dtor `0x142390759`; read by material/pipeline/constant code (e.g. `0x14238f504` in `CMaterialManagerFS::BuildMaterialStructures`).
+
+### 12.2 Object layout
+
+**Base subobject (0x000..0x30f; 0x310 B):**
+
+| Offset | Kind / contents | Proof / use |
+|---|---|---|
+| `+0x000` | vtable `0x145596058` | base ctor `0x1425d9078..` |
+| `+0x008..+0x018` | `vector<helper*>` inherited manager base; released by slots `+0x98`/`+0xa0` (`0x142392570` / `0x14238afc0`) | base ctor, `0x1425d8f69..` |
+| `+0x020` | secondary vtable `0x1455961a0` | base ctor |
+| `+0x028` | `std::wstring` name `"CShaderManager"` (len `+0x38`, cap `+0x40`) | `0x1425d9001` copies `0x14559f670` |
+| `+0x048` | 72-byte map/tree sentinel alloc; purpose **UNKNOWN** | base ctor `0x1425d8fb3` |
+| `+0x050`, `+0x058` | zeroed scalars/pointers; purpose **UNKNOWN** | base ctor |
+| `+0x060` | **`CShaderIncludes*`**: vtable `0x145587f10`, name at `0x145588b88`; map tree `+0x40`; `+0x48`/`+0x50` header hash fields (`+0x50` = c2) | base ctor `0x1425d9340..`, `0x1425d942c..`, `0x1425d93bb` |
+| `+0x068` | **`CShaderFiles*`**: vtable `0x145587f90`, name at `0x145588b78`; map `+0x40` key source basename → c3 hash; `+0x48`/`+0x50`; slot `+0x78` = `0x142470da0`, slot `+0x50` = `0x1424714f0` file-read callback | base ctor `0x1425d9485..`; `0x1425db160`; `0x1424714f0` |
+| `+0x070` | **global-define vector object** (vtable `0x145588090`): vector at `+0x08..+0x18` of 0x40-byte records `{wstring name +0x00, wstring value +0x20}`; rebuilt by `UpdateEngineSettings` | base ctor `0x1425d94c5`; dtor `0x142470610` loops `+0x40`; base `UpdateEngineSettings` |
+| `+0x078` | root folder `std::wstring` (exe folder from `GetModuleFileNameW` IAT `0x14534bed0` at `0x1425db7e6`) | InitDirectories `0x1425db7b0` |
+| `+0x098` | cache folder `std::wstring` = `<root>/data/shaders/cache/` + `"WinDX12"` (string `0x145585288`, global `0x146bdb608`) | `0x1425dc632..0x1425dc6f6` |
+| `+0x0d8..+0x198` | seven `std::wstring` dirs: `+0xd8 errors`, `+0xf8 precompiled`, `+0x118 preprocessed`, `+0x138 debug`, `+0x158 binaries`, `+0x178 sources`, `+0x198 crashdumps` | `0x1425dc4bd..0x1425dc553`; strings `0x1455a0720`, `0x1455a0730`, `0x1455a0888`, `0x1455a08a8`, `0x1455a08b8`, `0x1455a08d0`, `0x1455a07f0` |
+| `+0x1b8`, `+0x1d0` | two vectors (0x18 B headers) used by debug reload; elements 0x10 B at `+0x1b8`; purpose of `+0x1d0` **UNKNOWN** | `0x1425e1740`, dtor `0x1425d9624..` |
+| `+0x1e8` | **effect cache** `std::map<key, CEffectFile*>` (sentinel alloc 72; value at node `+0x40`) | `0x1425deb40`; base ctor `0x1425d9201..` |
+| `+0x1f8` | `std::set<CEffectFile*>` (sentinel alloc 40, comparator by pointer) of effects being loaded/queued | base ctor `0x1425d9231..`; `0x1425e1077..` |
+| `+0x208` | `vector<CEffectFile*>` retry list (0x18 B) | `0x1425e11bd`; `0x1423922f0`; `0x142392470` |
+| `+0x220` | `vector<request 0x20 B>` queued file loads (0x18 B) | `0x1425deb40` `0x1425df606`; drained at `0x1425e1000`; cleared by `0x1425d9960` at `0x1425d9985` |
+| `+0x238` | 4×u64-key hash set #1 (precompiled check): count `+0x238`, table `+0x240`, key vector `+0x250`, mask `+0x268`, shift `+0x270` | ctor `0x14267a940`; `CheckForPrecompiledShaders 0x1425e0390` |
+| `+0x278` | 4×u64-key hash set #2 (files found in `precompiled` dir): buckets `+0x290`, mask `+0x2a8`, count `+0x288` | ctor `0x14267a940`; `0x1425de200` |
+| `+0x2b8`, `+0x2d8` | two 0x20-byte `std::string` (SSO len 9): `"anno8main"` (bytes `0x14559f680`), `"localhost"` (`0x145452a18`); purpose **UNKNOWN** (debug compile/reload?) | base ctor `0x1425d92b5..0x1425d9316` |
+| `+0x2f8..+0x309` | `+0x2f8` dword `0x1FA0` (8096), `+0x2fc` word 0, `+0x300` qword 0, flags `+0x304..+0x309` (below) | base ctor `0x1425d9317..0x1425d932b`; `b[+0x307]=1` at `0x1425d94e9` |
+
+Flags: `+0x304` = "defines changed" (set to 1 by each define add helper e.g. `0x1425daa77`, `0x1425dae1d`; read in `CRenderEngine::UpdateEngineSettings` at `0x1422bb32d`); `+0x305` = wait/hold flag (set with `+0x306` by `w[+0x305]=0x0101` at `0x1422bb336`; cleared by base slot `+0x50` `0x1425d9a70` when `+0x220` empty, `+0x200==0`, `+0x208` empty); `+0x306` = reload/validate wait (base slot `+0x80` `0x1425d9ab0`); `+0x307` = add `RENDERENGINE_LEAN` if absent (default 1, `0x1425da47c..0x1425da58b`); `w[+0x308]=0x0100` at ctor `0x1425d932b` (purpose **UNKNOWN**).
+
+**Backend additions (`0x310..0xa1f`, 0x710 B):**
+
+| Offset | Contents / proof |
+|---|---|
+| `+0x310..+0x5ef` | embedded member constructed by `0x14a5fe9c0` (`0x1423905ba`, **UNKNOWN** target; 0x2e0 B). |
+| `+0x5f0` | pipeline/PSO manager pointer: read by slot `+0x90` (`0x142390eb0` passes it to `0x142385220`), destroyed via `0x142384f40` in slot `+0x28` (`0x142390c10`); who assigns it **UNKNOWN**. |
+| `+0x5f8..+0x608` | `vector<CEffectFile*>` waiting pipelines (`0x142390eb0`: advance via `0x1423b3e50`, clear via `0x1423b8320`; `0x1423922f0` removes an effect; `0x142392470` clears). |
+| `+0x610..+0x648` | dword `0x1f` at `+0x610`; sentinel alloc 72 at `+0x618`; vector of 16 pointers (alloc 128) at `+0x628..+0x638`; `+0x640=7`, `+0x648=8`; internal queue, purpose **UNKNOWN**. |
+| `+0x650..+0x98f` | 832-byte zeroed array (13×0x40) cleared at `0x1423906c0`; purpose **UNKNOWN**. |
+| `+0x990`, `+0x9b0`, `+0x9d0` | three zeroed 8-float blocks; `+0x9f0..+0xa18` zeroed qwords (`+0x9f8` read by constant manager `0x14238c600`); purpose **UNKNOWN**. |
+
+### 12.3 Slots that matter
+
+Base `0x145596058`: `+0x00` `0x1425d9510` → **destructor `0x1425d9550`** (clears `[0x14746f5e8]` at `0x1425d9566`, destroys maps `+0x1e8`/`+0x1f8`, vectors `+0x1b8`/`+0x1d0`/`+0x208`/`+0x220`, hash sets `+0x238`/`+0x278`, dirs, `+0x60`/`+0x68`/`+0x70`, then manager base dtor); `+0x10` `0x1425d96e0` → `0x14af05b70` (**UNKNOWN**); `+0x50` `0x1425d9a70` clears `+0x305` when lists empty; `+0x80` `0x1425d9ab0` if `+0x306` set: when `+0x200==0` clears `+0x306` and calls `0x1425e14d0`, else walks cached effects and for paths lacking `"gui"` sets word `[effect+0x154]=0` (`0x1425d9b2a..0x1425d9b35`); then drains queued requests via `0x1425e1000(arg1, [engine+0x7c])` (`0x1425d9bbe`) and retries `+0x208` effects with `0x1424e8bd0` (`0x1425d9bd9`); `+0x88` `0x1425d9c30` → `0x14af07bd0` (**UNKNOWN**); `+0xa8` **`0x1425d9eb0` base `UpdateEngineSettings`**; `+0xb0` `ret 1`.
+
+Backend `0x145570688`: `+0x00` **`0x142390730` destructor** (clears `[0x14746f2a0]` at `0x142390759`, destroys member `+0x310` with `0x144f1cf14`, calls base dtor `0x1425d9550` at `0x1423907c3`, optional free); `+0x10` `0x142390840` **init wrapper** (`0x1425db7b0` InitDirectories, `0x1425dc950` include scan, `0x1425dd320` source scan, `0x1425ddc70`, `0x1425de200` precompiled scan, `0x1423729d0(+0x310)`, `0x14a606570(+0x310)` **UNKNOWN**); `+0x18` `0x142390bd0` → `0x14a658fb0` (**UNKNOWN**); `+0x20` `0x142390bf0` and `+0x28` `0x142390c10` reset/free (the latter frees `+0x5f0` via `0x142384f40` at `0x142390d0e`); `+0x50`/`+0x80`/`+0x88` same base helpers / `0x1425d9c30` → `0x14af07bd0` (**UNKNOWN**); **`+0x90` `0x142390eb0` PRERENDER** (calls helper vtable `+0x18` on `+8` vector, advances `+0x5f8` with `0x1423b3e50`, starts pipeline jobs `0x142385220(q[+0x5f0])` max 16/call and 3×`[engine+0x7c]` active, and when all lists empty and `[engine+0x320]-[+0xb8] >= 30000 ms` and `0x1424dfc20()!=1` starts the pso cache save job via `0x140420f40` at `0x14239101f`); `+0x98`/`+0xa0` shared vector release `0x142392570`/`0x14238afc0`; `+0xa8` `0x142391050` → `0x14a65c730` (**UNKNOWN**; this is the backend override called as vtable slot 21 by `CRenderEngine::UpdateEngineSettings`); `+0xc0/+0xc8` helper add/remove `0x14258a5b0`/`0x14258a610`; `+0x108` `0x142391580` alloc 152; `+0x118` `0x142391630` walks cached effects; `+0x128` `0x1423922f0` **release effect** (removes from `+0x208` and `+0x5f8`, clears `+0x157`, waits job `i[[+0x5f0]+0xc0]` via `0x140420b80`); `+0x138` `0x142392470` clears `+0x208` and marks/clears `+0x5f8`; `+0xd8` `ret 1`; slots `+0xe8..+0x120` mostly thunks into **UNKNOWN** targets (`0x14a662cd0`, `0x14a666a70`, `0x14a668380`, `0x14a66c680`, `0x14a677020`, `0x14a67a390`).
+(Note: in the installed exe `0x142390730` is the destructor, not the kind-map helper noted under that address in `ANNO117-EFFECT-BINDING.md` §2 for an older build; root-signature internals are not re-decoded here.)
+
+### 12.4 Directories, effect cache, precompiled `.fxo` and the four-hash file key
+
+**Startup (`InitDirectories 0x1425db7b0`, 4506 B):** gets module path with `GetModuleFileNameW` (IAT call at `0x1425db7e6`), normalises it to the root folder `+0x78`, builds the `.wstring` directories listed in 12.2 (`errors`, `precompiled`, `preprocessed`, `debug`, `binaries`, `sources`, `crashdumps`, using `0x1403957b0` and `0x1403a93d0`), and sets `+0x98` = `<root>/data/shaders/cache/` + `WinDX12` (`0x1425dc675..0x1425dc6f6`; `WinDX12` = `0x145585288`, pointer global `0x146bdb608`). The backend init wrapper then:
+- `0x1425dc950` scans `data/shaders/include` for `*.fxh`/`.fxh` (`0x1455a00e0`, `0x14543fef8`) into `CShaderIncludes` (`+0x60`); `+0x50` is the include-set value used as hash component c2.
+- `0x1425dd320` calls `CShaderFiles` slot `+0x78` at `0x1425dd35a`, lower-cases and slash-normalises a directory path (`0x1425dd4c3..0x1425dd4f0`), then scans `*.fx` (`0x1455a0030`) through `0x142470de0` / `0x142471090` / `0x1424714f0`. For each `.fx` file the read callback `0x1424a6af0` computes **FNV-1a64 of the source bytes with signed chars** (`0x1424a6b50`: `movsx rcx, byte [rsi+rbx]; xor rax,rcx; imul rax,rdx` with offset `0xcbf29ce484222325`, prime `0x100000001b3`, loop bytes `0x1424a6b4d..0x1424a6b62`) and stores it under the file's basename in the `CShaderFiles` map. That value is hash component **c3**.
+- `0x1425de200` scans `precompiled` for `*.fxo` (`.fxo` literal `0x1455a0748` at `0x1425de271`), parses the four 16-hex components of each filename into four u64 (`0x1425db6b0`, hex digit table `0x145441580`), and indexes them in the hash set at `+0x278..+0x2a8`.
+- `CheckForPrecompiledShaders 0x1425e0390` is called once at startup from `0x1422b6310` at `0x1422b71de`. It builds a local set of a fixed 18-name exception list at `0x1425e0790..0x1425e0adc` (`debug_overdraw.fx` `0x1455a0128`, `debug_post.fx`, `misc_cubic2equi.fx`, `model_glass.fx`, `model_tree_experimental.fx`, `model_vat3.fx`, `overlay.fx`, `pathtrace.fx`, `posteffect_kuwahara_filter.fx`, `posteffect_photomode.fx`, `probe_gi.fx`, `process_mesh.fx`, `prototype_gpu_performance.fx`, `prototype_mesh_shader.fx`, `prototype_visibility_buffer.fx`, `raytrace_ao.fx`, `raytrace_ao_denoise.fx`, `raytrace_test.fx`), prepares the check table from fields `+0x238..+0x270` and the current hash components c1 (`[0x14746f5d8]+0x1c0`) and c2 (`CShaderIncludes+0x50`) (`0x1425e03c7..0x1425e045e`), walks all keys in `CShaderFiles`, skips the exception names, and for the others logs via logger `0x1403d5d50` level 7: `"No precompiled shader for file {} (hash: {:016x})\n"` (`0x1455a03a0`, len 50) at `0x1425e0d52..0x1425e0def`.
+
+**Lookup/load (`LoadEffectFile 0x1425deb40`, 3519 B; named `CShaderManager::LoadEffectFile` in names table, string `0x1455a01a0`):**
+1. Argument roles: `rcx` manager, `rdx` out `CEffectFile*&`, `r8` effect path (`std::wstring`, e.g. `data/shaders/fx/smaa.fx`), `r9` local define vector (`vector` of 0x40-byte `{name,value}` records), stack `arg5` include-override string (default `0x14543b5b5`, empty), `arg6` load-now flag, `arg7` listener interface, `arg8` flag, `arg9` context. `s_2d8 = ([0x14746f0c8]+0x3c5 == 0) ? u8(arg6) : 1` (`0x1425deb86..0x1425deb97`): while engine `+0x3c5` is set by `UpdateEngineSettings`, loads run "at once".
+2. Include override copied to `s_2a8`; effect path normalised via call `0x1425dea00` (tail target `0x14af21410`, **UNKNOWN** ≥ threshold) into `s_2c8`; extension/dir stripped with `0x144f211c0`/`0x140392c50` to the effect basename; cache key built by `0x1424980c0` as `basename|override|name=value;name2=value2...` from `arg4` (0x1425decf7..0x1425df0a3) and searched in the `std::map` at `+0x1e8` (`0x1425deff0..0x1425df08b`, node value `+0x40`). Hit → returns the existing `CEffectFile*`, increments its `+0x148` refcount and appends/notifies listener (`0x1425df0c5..0x1425df189`).
+3. Miss → allocates `CEffectFile` with `0x1425de8c0` (`new(352)` = 0x160 B; fields: path wstring `+0x00`, global defines vector `+0x68`, local defines vector `+0x80`, listener vector `+0x110..+0x120`, include override wstring `+0x128`, refcount qword `+0x148`, flags `+0x154`/`+0x155` ready, `+0x156` synchronous/at-once flag, `+0x157` waiting, `+0x158` failed-shaders, `+0x159..+0x15f`), fills path `+0x00` (0x1425df1db), include override `+0x128` (`0x1425df216`), copies manager global defines (`[manager+0x70]` vector) into `+0x68` (`0x1425df316`) and caller local defines `arg4` into `+0x80` (`0x1425df349`), sets `+0x156`, inserts into `+0x1e8` cache and pointer set `+0x1f8` (`0x1425df228..0x1425df2d1`, `0x1425df473..0x1425df4d1`).
+4. Path choice: unless `engine+0x81 & 8` (`0x1425df3c4`), calls `0x1425e01a0(manager, effect, &wstring)` (tail target `0x14af27f00`, **UNKNOWN**): if true selects the returned path with kind 2 (precompiled `.fxo`), else keeps normalised path with kind 1 (source `.fx`/fallback) (`0x1425df3d7..0x1425df3ed`). If `engine+0x81 & 8` (or false) it goes straight to kind 1.
+5. Read: if synchronous (`s_2d8 != 0`) it calls `0x1403ab250` immediately (callback descriptor `0x14543f490`) at `0x1425df5b6`; otherwise pushes a 0x20-byte request (path kind + context) onto `vector +0x220` and starts the job via `0x1426698f0` at `0x1425df6e1`. `s_2d8` is stored into `+0x156` at `0x1425df765`.
+6. Completion `0x1425e1150` (from `0x1425e1000` at most `[engine+0x7c]` = 64 requests/frame within engine `+0x3a8`/`+0x3b0` 7 ms budget, `0x1425e104e..`): calls `0x1424e88f0(effect, kind, ...)` and `0x1424e8bd0(effect)` (sets ready `+0x155`); if not ready adds effect to retry list `+0x208` (`0x1425e11bd`); if kind==2 and `+0x158` (failed shaders) set calls `ShowPrecompiledShaderErrorMessage 0x1425e21a0` (`0x1425e11e4`); calls listener callbacks `vt1`/`vt2` (`0x1425e120c..0x1425e1222`); then (unless `engine+0x81 & 8` or kind==2) computes the 4-hash key with `0x1425db330`, looks up/inserts the precompiled hash sets `+0x240..+0x268` / `+0x278..+0x2a8`, builds the file name with thunk `0x1425db4f0` (target `0x14af1aa00` **UNKNOWN**) from base dir `+0xf8` and the hash quadruple (`0x1425e1381`), and calls `0x1424e9e30(effect, &name)` (`0x1425e138e`).
+- **Effect failure log:** lambda_4 `0x1425df990` logs `"Loading effect file {} failed\n"` (`0x1455a0050`, len 30) via logger `0x1403d5d50`; called from read-failure callback `0x1426b6d40` at `0x1426b6d6a`.
+- **Failed shaders:** `ShowPrecompiledShaderErrorMessage 0x1425e21a0` formats wide `L"Effect file contains failed shaders"` (`0x14559fde0`, len 35) and for each failed shader `L"{} ({}) for material {} from asset {}"` (`0x14559fe30`), reading shader nodes from the effect tree and context struct (`arg4` fields); used for precompiled effects with `+0x158` set.
+
+**The four-hash `.fxo` name (PROVEN in `0x1425db330`, 437 B):** writes four qwords to `arg3`:
+
+| Part | Source in installed exe | Current shipped value |
+|---|---|---|
+| c1 | `q[q[0x14746f5d8]+0x1c0]` (`mov rax,[0x14746f5d8]; mov rcx,[rax+0x1c0]` at `0x1425db44c..0x1425db453`; `0x14746f5d8` = `CMaterialManager*` from ctor `0x14258b299`; `+0x1c0` initialised 0 at `0x14258b181`; setter not found below `0x1478ed000` → **UNKNOWN**) | constant `0fa819bac1ecb3c2` in all 34,579 `.fxo` names |
+| c2 | `q[q[manager+0x60]+0x50]` (`0x1425db45e..0x1425db46b`; `CShaderIncludes` object; value built by include scan `0x1425dc950`, algorithm not traced below threshold → **UNKNOWN**) | constant `e2581e12708572d9` in all 34,579 names |
+| c3 | `0x1425db160`: strips path/ext of the effect path, looks up basename in `CShaderFiles` map → value from `0x1424a6af0` = **FNV-1a64(signed bytes of .fx source)** | `debug aa572802d8ff27c1`, `ghost a52fef47b161e5a9`, `model_decal 96a9334de9ea137e`, `model_pbr 7e72196e0cf6acf3`, `model_plant 917c923c0c8949a1`, `model_street 64fbb9aa2f9d9b66`; `model_skin e99fcd04a3796a85`, `model_hair 205347d3879b1f74`, `cloth a9d555fc774837e9`, `skin_blur 44ff790d7c8f6e50` (all computed from current `.fx` bytes and each present in the archive) |
+| c4 | FNV-1a64 (same constants, signed chars; loop `0x1425db3f3..0x1425db413`) of the key string built by **`0x142470a30`**: `<effect basename without ext>\|<include override>\|<global defines joined by ';', each NAME=VALUE>\|<local defines joined by ';', each NAME=VALUE>`; a flag without value is written as `NAME=` (`0x142470a30` lines `0x142470b3a..0x142470cba`) | verified: `debug` + empty override + its 39 global + 6 local defines (e.g. `DEBUG_ZENABLE=`) gives string length 1080 and FNV `7487af017e74f95f` = the shipped file `..._aa572802d8ff27c1_7487af017e74f95f.fxo` |
+
+Filename format: format string in data `0x1455a0760` = `{}{:016x}_{:016x}_{:016x}_{:016x}{}`, extension literal `0x1455a0748` = `.fxo`; thunk `0x1425db4f0` called from `0x1425e1381` (implementation target `0x14af1aa00`, **UNKNOWN** ≥ threshold). Shipped layout matches: `data/shaders/cache/windx12/0fa819bac1ecb3c2_e2581e12708572d9_<c3>_<c4>.fxo`. Current archive statistics: 34,579 `.fxo` in 114 c3 groups; `model_pbr` 15,800, `model_skin` 120, `model_hair` 160, `cloth` 260, `skin_blur` 20 variants; 96 of 119 `.fx` sources have a shipped `.fxo` group; 23 do not (`debug_post`, `misc_cubic2equi`, `model_glass`, `model_tech_artist_01..04`, `model_tech_artist_example`, `model_tree_experimental`, `model_vat3`, `overlay`, `pathtrace`, `posteffect_kuwahara_filter`, `posteffect_photomode`, `probe_gi`, `process_mesh`, `prototype_draw_indirect`, `prototype_gpu_performance`, `prototype_mesh_shader`, `prototype_visibility_buffer`, `raytrace_ao`, `raytrace_ao_denoise`, `raytrace_test`).
+
+**From `CEffectFile` to pipeline objects:** parse/prepare is `0x1424e88f0` / `0x1424e8bd0` (sets ready flag `+0x155`; reads effect fields `+0x38..+0x40`, `+0x110..+0x118`). Pipeline creation is CPSOCreatorFS: `rd3d::CPSOCreatorFS::Execute 0x1423878f0` (writes pipeline handle to `q[record+8]` and sets ready byte `record+0x15 = 1` at `0x142387980` / `0x1423879e2`; record has kind `+0x48`: 1 graphics → `0x142385480`, 0 compute → `0x144996b10`, 2 ray tracing → `0x144997030`; cache field `+0xc8`), helpers `CEffectFilePassFS::CreatePipelineStateObjects 0x14237d720`, `CreateVertexBinding 0x14237cdb0`, `CreateRaytracingPipelineStateObject 0x14237e2f0`, `CreateShaderTableDesc 0x14237e9a0`, `CEffectFileShaderFS::Compile 0x142382cd0`, `CEffectFilePass::Create 0x1424faf40`, `CShaderCompilerDXC::Compile 0x1423aa6f0` (names table `ANNO117-NAMES-FUNCTIONS.md`); the per-frame start of up to 16 pipeline jobs is `0x142385220` from slot `+0x90`. Root-signature/binding internals remain in `ANNO117-EFFECT-BINDING.md`.
+
+### 12.5 UpdateEngineSettings, reset/release
+
+- **Engine call:** `rd3d::CRenderEngine::UpdateEngineSettings 0x1422baed0` calls every manager's `vtable+0xa8` (`ff 90 a8 00 00 00` at `0x1422bb2eb`) and `vtable+0xb0` (`ff 90 b0 00 00 00` at `0x1422bb30f`); sets `byte[engine+0x3c5]=1` at `0x1422bb230` and back to 0 at `0x1422bb3ab`; if any returned true or `byte[[0x14746f5e8]+0x304] != 0`, sets word `[[0x14746f5e8]+0x305] = 0x0101` at `0x1422bb336` (both wait flags on).
+- **Base `UpdateEngineSettings 0x1425d9eb0` (2959 B):** reconciles the global define vector `manager+0x70` against current settings: checks existing names with `0x142470760(q[arg1+0x70]+8, &name)` and adds/removes entries via helpers `0x1425daa40`/`0x1425daac0`/`0x1425dabd0`/`0x1425dade0` (each sets `b[manager+0x304]=1` when changed, e.g. `0x1425daa77`, `0x1425dae1d`). Proven names added: `MSAA_ENABLED` (`0x14559f708`, `0x1425da242`), `USING_FORWARD_SHADING` (`0x14559f690`, `0x1425da365`), `USING_DEFERRED_SHADING` (`0x14559f718`, `0x1425da44a`), `RENDERENGINE_LEAN` (`0x14559f6a8`, gated by `+0x307`, `0x1425da58b`), `VELOCITY_TYPE`=`float2` (`0x1455a06c8`, `0x14557eb98`, `0x1425da806..`). (The complete 36 always + optionable global define set is measured from `.fxo` in §3.6.)
+- **Reload/revalidate:** `0x1425e14d0` (called from slot `+0x80` `0x1425d9ab0` when `+0x306` set and pipeline queue `+0x200==0`) sets `w[+0x304]=0x0100` (`+0x305=1`), calls `0x1425e1000(-1)`, walks cached effects calling `0x1424e8410` and listener vt3/vt1, and re-loads effects whose path contains `"gui"`, `"constants"` or `"copy.fx"` (or whose `+0x156` is set) with load-now forced via `LoadEffectFile` at `0x1425e169c`. Separately, while `+0x200 != 0` the slot `+0x80` path clears word `[effect+0x154]=0` for cached effects whose path lacks `"gui"` (`0x1425d9b35`).
+- **Release:** base dtor `0x1425d9550` clears `[0x14746f5e8]`, frees every effect in cache `+0x1e8` (`0x1425d9754..0x1425d9803`: calls `0x1424e8370`, destroys effect fields `+0x128,+0x110,+0xf8,+0xe0,+0xc8,+0xb0,+0x98,+0x80,+0x68,+0x50,+0x38,+0x20`, frees), frees the tree `+0x1e8`, set `+0x1f8`, vectors `+0x208`/`+0x220`, hash sets `+0x238`/`+0x278`, dirs, `+0x60`/`+0x68`/`+0x70`, strings `+0x2d8,+0x2b8,+0x198..+0x98,+0x78`; backend dtor `0x142390730` clears `[0x14746f2a0]`, destroys `+0x310`, calls base dtor. Slot `+0x28` `0x142390c10` is the separate cleanup/reset path (releases `+0x5f0` via `0x142384f40`, destroys lists).
+
+### 12.6 Materials: which effect names and variants are requested (cloth, hair, skin)
+
+- **CShaderManager knows no material names or ShaderIDs.** Its input is an effect path + include override + local define vector (12.4); the effect basename resolves c3 and the define lists resolve c4.
+- **ShaderID→effect tables (data in installed exe):** MODEL table `0x146bf6700..0x146bf6958` (25 records of 0x18 B: `u32 id`, pad, `char* name`, `wchar_t* path`); record id `0x0b` at `0x146bf67c0` = name `"Portrait Skin"` (`0x14558a040`) → `L"data/shaders/fx/model_skin.fx"` (`0x14558a050`); record id `0x0c` at `0x146bf67d8` = name `"Portrait Hair"` (`0x14558a138`) → `L"data/shaders/fx/model_hair.fx"` (`0x14558a000`). DECAL table `0x146bf63f0` (ids 1,2). The table bytes prove these entries; the reader function `0x14ab4e9b0` is ≥ `0x1478ed000` (**UNKNOWN**). Existing counts in `docs/shared/engine/shaders-117-1800.md`: skin 98 materials/50 CFGs, hair 45/36.
+- **Cloth:** Clothes class has a constant path stub: `0x1422abd10` = `48 8d 05 09 8e 2b 03 c3` (`lea rax,[0x145564b20]; ret`) returning `L"data/shaders/fx/cloth.fx"` (uses 754 materials/403 CFGs per `shaders-117-1800.md`); CH cloth materials ignore `ShaderID`.
+- **Skin blur effect is loaded by CModelManager, not by the material:** model manager vtable `0x145597720` slot `+0x18` = `0x1425956f0`; at `0x142595e0b` it calls `0x14259caf0`. `0x14259caf0` pushes `L"data/shaders/fx/skin_blur.fx"` (`0x14559dd10`, len 28; `0x14259cb60` copies it) and calls `LoadEffectFile` at `0x14259cbb5`: manager `[0x14746f5e8]`, out = `modelManager+0x1828`, defines = 0 (no local defines), include override = empty `0x14543b5b5`, load-now = 0 (async), listener = `modelManager+0x60`, context = stack. The same function creates helper textures/material constants at `+0x1830`, `+0x1838`, `+0x1840` via texture manager `0x1426053f0` (`0x14259ce7b`..). Shipped `skin_blur.fx` has 20 `.fxo` variants (c3 `44ff790d7c8f6e50`).
+- **Material blueprints (`.fxm`, 23 files, parsed by `CMaterialManager::ParseMaterialBlueprint` `0x14258bd00` / `0x14258e710`):**
+  - `model_skin.fxm` (1,105 B): `material ModelSkin`, section Skin: `cTranslucency` default 0.05 (max 0.2), `cTranslucencyColor` default (1.0, 0.2, 0.1), `cSkinBlurRadius` default 0.2 (max 1.0; "metal texture used as a skin-exclude mask"), `cSkinBlurColor` default (1.0, 0.5, 0.05).
+  - `model_hair.fxm` (1,628 B): `material ModelHair`, section Hair: `cSpecAnisotropy` 0, `cPrimarySpecGloss` 1, `cSecondarySpecGloss` 1, `cSpecularMix` 0.5, `cSpecularDistance` 0.2.
+  - `cloth.fxm` (5,208 B): `material Cloth`, Common: `DIFFUSE_ENABLED` false, `NORMAL_ENABLED` false, `METALLIC_TEX_ENABLED` false, `cDiffuseColor` default 1, `cGlossinessFactor` 0.5, plus cloth options (rim etc.).
+- **`model_skin.fx` (current 16,165 B) — material refs and passes:** declares `MaterialRef ModelCommon[ENABLE_NORMAL_MATERIAL_PARAMETERS, ENABLE_GLOSS_FACTOR_MATERIAL_PARAMETERS, ENABLE_SHEEN_MATERIAL_PARAMETERS]` and `MaterialRef ModelSkin` (lines 13-21); also `#define SPLIT_PBR_LIGHTING_RESULT`, `BRDF_AO`, `BRDF_SHADOW`, `DISABLE_GLOBAL_ILLUMINATION_PROBES`, `DISABLE_SSAO_SAMPLING` (lines 2-11). Techniques (lines 423-507): `DepthPrepass` (forward only, psSkinForwardPreZ → `RTT_NORMALS`), `ModelDeferred` (`RTT_NORMALS`, psSkinDeferred writes GBuffer normal/gloss/velocity with albedo=1; comment: actual lighting in `ModelTransparent`), `ModelForward` empty, `ModelTransparent` (`RTT_DEFAULT`, `sbModelSkin` ZFunc EQUAL, **psSkin**), `ModelReflection`/`ModelSSR`/`ModelOutline` empty, **`ModelSkin`** (`RTT_SKIN`, `sbModelSkinMask` writes stencil `SKIN_BLUR_STENCIL_REF`, **psSkinMask** outputs MRT `Diffuse` = lit diffuse+translucency and `Params` = float4(cSkinBlurColor, cSkinBlurRadius)).
+  - **The two-stage skin path (PROVEN):** `DefaultOpaque` (group 2) registers `"Model Skin"` at `0x1422ad76c`: `0x1422b5170(arg1, 2, 15, 0x1422ae930, "Model Skin" 0x145565ed8, 0)`. Callback `0x1422ae930` → `0x142624ea0`: guards `modelManager+0x1830 != 0` and `b[[0x1472e7308]+0x1848] != 0`, prepares pass `0x14246f030(modelManager+0x1830, 7, 0, arg4)`, draws model lists with `0x142625ea0(arg1, 0x800000)`, then calls **`FinalizeSkinBlur 0x142627190`** (`0x142624f6d`). `FinalizeSkinBlur`: requires effect `[0x1472e7308]+0x1828 != 0`, ready byte `+0x155 != 0`, `arg1+0xa0 != 0`, and `+0x1830/+0x1838/+0x1840 != 0` (`0x1426271c0..`); runs two full-screen passes of `skin_blur.fx` (pass index 0 = SkinBlurX, then 1 = SkinBlurY) via `0x14246f030` / `0x1424e9790` / `0x1424e9870`, binding `[0x1830]+8/+0x10/+0x48` textures at slots `arg1+0x88/+0x90/+0x98` and drawing with `vtable+0x22(4,0)`. RTT_SKIN MRT targets `skinDiff`, `skinParams`, `skinDepth`, `skinBlurTemp`, `skinBlurResult` are created in `0x1422aee20` (names `0x145566a50/a40/a30/a20/a10`, e.g. `0x1422b1515`, `0x1422b2371`).
+  - **Shading formulas:** `psSkin()` (lines 263-294) = `SkinShading` + `SampleSkinBlur(input.Position.xy, depth)` + `PbrLighting`: `lit = max(0, pbrResult.Specular); lit += lerp(blurredDiffuse, pbrResult.Diffuse, skinExcludeMask)` (line 278); output premultiplied alpha, packed RTT_DEFAULT. `SkinShading` (lines 69-181): albedo from diffuse × `cDiffuseColor` × input colour; normal map with `SHADER_AA_SAMPLES`; gloss; `metallic=0`, AO = metal sample alpha, `skinExcludeMask = metallicSample.r` (line 153); `AddSheenToAlbedo` always applied (lines 161-166); no metallic. `SampleSkinBlur` (197-249): with `MSAA_ENABLED` 5-tap depth-weighted bilateral (`GetDepthWeight` `AbsPow(1-|d-c|/max, 64)` lines 185-193), else `TEXELFETCH2D(cSkinBlurTex, screenPos, 0).rgb` (line 247; `cSkinBlurTex` declared in `constants.fxh:435`, `TX_SRV_REG34`). `GetSkinTranslucency` (37-65): shadow-based thickness `Pow2(GetShadow(BRDF_SHADOW_RADIUS*6,16,...,0))`; normal masks `saturate(dot(n,L)+0.3)` for vertex normal and normal map, lerp by `thickness*0.3`; `sssMask=thickness*normalMask`; `sssColor = cTranslucency * cLightBuffer[0].LgtDiffuse * AbsPow(cTranslucencyColor, 1+(1-thickness)*8)`; returns `sssMask*sssColor`.
+  - **`skin_blur.fx` (current 6,604 B):** techniques `SkinBlurX` (lines 181-193) / `SkinBlurY` (195-207), state `sbSkinBlur` (stencil `SKIN_BLUR_STENCIL_REF`, lines 160-178), `SeparableSkinBlur` (50-134): reads `cSrcTexDiff/cSrcTexDepth/cSrcTexParams` by `TexelFetch`; `materialBlurColor=params.rgb`, `materialBlurRadius=params.a`; depth factor `1/posVS.z`, FOV factor `1/cCameraBuffer[CAMERA_MAIN].FOV.z`, screen factor `cBackBufferSize.y/1080`, `BASE_BLUR_DISTANCE=50`, `KERNEL_RADIUS=8` (17 taps), interleaved-gradient-noise rotation, weight `Pow2(1-|i|/(R+1))` × depth weight (lines 50-127).
+- **`model_hair.fx` (current 4,647 B):** `#define BRDF_HAIR` unconditional (line 33); includes `functions_pbr.fxh` and `model_common.fxh`; only `ModelTransparent` has a pass (lines 137-154, `RTT_DEFAULT`, `psHairTransparent` → `psPbrDefaultForward(..., SHADER_COMPLEXITY_TRANSPARENT, ...)`, state `sbModelHair` or `sbModelHairAlpha` with alpha blend and stencil clearing `SKIN_BLUR_STENCIL_REF`, lines 78-117); all other techniques empty. `functions_pbr.fxh:545-573` under `BRDF_HAIR` builds tangent frame from per-pixel normal and sets `brdfInput.Hair.SpecAnisotropy = MATERIAL_CONSTANT(ModelHair, cSpecAnisotropy)` (or 0 without `NORMAL_ENABLED`); `functions_pbr_lighting.fxh:272+` is the two anisotropic specular lobes path using the `ModelHair` constants. Shipped group c3 `205347d3879b1f74`, 160 `.fxo` variants.
+- **`cloth.fx` (current 39,220 B):** techniques `ClothDeferred` (1105), `ClothForward` (1121), `ClothForwardPreZ` (1137), `ClothTransparent` (1154), `ClothReflection` (1168), `ClothShadow` (1183), `ClothLine` (1198); defines `BRDF_SHADOW` (17), `DISABLE_SSAO_SAMPLING` (20); `GetDamage` (177) darkens/holes from `clothConstant`; `LOGO_ATLAS_ENABLED` paths (251, 352, 380, 487, 662); `LOGO_ATLAS`/rim sheen `cRimColor,cRimIntensity` (543-556 per `rendering-and-materials.md`); options/defines from `cloth.fxm` and `constants_cloth.fxh`. Shipped group c3 `a9d555fc774837e9`, 260 `.fxo` variants.
+- **Material manager boundary (`CMaterialManager`, device factory case 5 at `0x14235a73a`, alloc 8048 = `0x1f70`, ctor `0x14258aef0`):** sets global `q[0x14746f5d8]=arg1` at `0x14258b299`, vtables `0x145570808` / `+0x20 0x145570910` / `+0x240 0x1455707d0`; `+0x1c0=0` at `0x14258b181`. Readable methods: `CollectFromAllEffectFiles 0x14258d950` scans `data/shaders/fx/` / `*.fx` through `[0x14746f5e8]+0x78`; `CollectMaterialComponents 0x14258c9f0`; `GetMaterialThreadSafe 0x14258f630` normalises the requested path via thunk `0x1425dea00`→`0x14af21410` (**UNKNOWN**), hashes it with FNV-1a64 and caches material structures by hash (`+0xf8/+0x108` map), releases/creates material objects; `ParseMaterialBlueprint 0x14258bd00` reads the `.fxm` files; `CMaterialManagerFS::CreateBindlessMaterialTables 0x14238dcb0` and `BuildMaterialStructures 0x14238e780` read backend shader manager `[0x14746f2a0]` (e.g. `0x14238f504`) and allocate GPU material data via `0x14a5dfd20` (**UNKNOWN**). **No direct call from the material manager to `CShaderManager::LoadEffectFile` was found below `0x1478ed000`** (the 64 caller functions / 88 call sites of `0x1425deb40` contain none in the material range `0x14258...` except unrelated misc manager `0x142591200`); material-manager vtable targets at `0x14a64da30`, `0x14a650780`, `0x14a653d80`, `0x14a656c40` and calls `0x14ae639a0`, `0x14ae64a60`, `0x14afc6da0` are ≥ `0x1478ed000` → **UNKNOWN**. Hence the exact local-define assembly per material (which turns a material's settings into the variant key c4) is **UNKNOWN** here; the shipped variant groups for skin (120), hair (160), cloth (260), skin_blur (20) and the blueprint/default values above are proven.
+
+### 12.7 Viewer status (what stands in today)
+
+- `rust/files/src/shaders.rs` reads the installed exe's ShaderID→effect tables (MODEL/DECAL/CLOTH with checked instruction bytes) and parses `.fx/.fxh` for switches/traits (e.g. `model_skin.fx` sheen comes last, `material.rs:37`; `shaders.rs:962` list of effects that are not always-mixed includes `cloth model_hair ... model_skin`); `rust/files/src/material.rs` sets the effect path, cloth `cRimColor/cRimIntensity`, cloth damage/tears, sheen etc.
+- Rendering uses one hand-written GLSL (`rust/render/shaders/scene.frag`) with four kinds only (`rust/render/src/scene.rs`: `Model, Water, Glass, Decal`; `u_kind` 0..3). It has no `model_hair` `BRDF_HAIR` two-lobe anisotropic specular, no `model_skin`/`skin_blur` two-stage skin (RTT_SKIN Diffuse+Params, SkinBlurX/Y separable blur, `cSkinBlurTex` sampling, `cTranslucency`/`cTranslucencyColor`), and cloth only has its special rim sheen, damage darkening/holes and ripple (no separate compiled-effect path). That is the open line: the game's compiled skin/hair/cloth effects are replaced by the viewer's own PBR, so faces have no soft skin look.
+
+### 12.8 UNKNOWN / NOT FOUND
+
+- **UNKNOWN (all ≥ `0x1478ed000`):** `0x14a5fe9c0` (backend `+0x310` member), `0x14af05b70`, `0x14a658fb0`, `0x14af07bd0`, `0x14a65c730` (backend `+0xa8` override), `0x14af21410` (path normalise), `0x14af27f00` (precompiled lookup), `0x14af1aa00` (file-name formatter), `0x14ac2d300` (hash map hash), `0x14b0481d0`, `0x14aa11df0`, `0x14aa114f0`, `0x14a1b5fa0`, `0x14aab9d50`, `0x14a606570`, `0x14a662cd0/0x14a666a70/0x14a668380/0x14a66c680/0x14a677020/0x14a67a390`, `0x14a64da30`, `0x14a650780`, `0x14a653d80`, `0x14a656c40`, `0x14ae639a0`, `0x14ae64a60`, `0x14afc6da0`, `0x14a5dfd20`, `0x14afd0580`, `0x1481d7650` (called from `0x1424980c0`, also reached via `0x142470a30`) and other targets listed above. Exact internals of these are not decoded here.
+- **c1 setter** (writer of nonzero `CMaterialManager+0x1c0`) not found below `0x1478ed000`; runtime value UNKNOWN; shipped constant `0fa819bac1ecb3c2`.
+- **c2 hash algorithm** (how `CShaderIncludes+0x50` is accumulated over `.fxh`/`.fx` files) not traced below `0x1478ed000`; shipped constant `e2581e12708572d9`.
+- **Material→`LoadEffectFile` call site and per-material local define list** (how a CFG material's settings become the exact define vector passed as `arg4`) UNKNOWN (protected/forbidden targets above). Blueprint defaults and shipped variant groups are known; the exact rule tying CFG material fields to a specific c4 `.fxo` is not decoded.
+- **Base/backend field purposes:** `+0x048`, `+0x050`, `+0x058`, `+0x060` map +0x48?, `+0x1d0`, `+0x2b8/+0x2d8` strings (`anno8main`, `localhost`), `+0x2f8..+0x309` beyond the flags cited, backend `+0x310..+0x5ef`, `+0x5f0` initialiser, `+0x610..+0x648`, `+0x650..+0x98f`, `+0x990..+0xa18`.
+- **pso_cache** disk file save/load format and path job not traced here (only the `+0x90` trigger `0x14239101f` via `0x140420f40` is visible; `pso_cache` textures/reads in older notes are leads).
+- The `ShowPrecompiledShaderErrorMessage` context struct (`arg4`) layout beyond the string fields read at `0x1425e221c..0x1425e239b` is UNKNOWN.
+- **CShaderManagerFS: NOT PRESENT** (searched exe texts, names tables, RTTI strings).
+
+## 13. MT_DECAL / terrain: terrain-baked decals (ShaderID 2, decal_terrain.fx), installed exe + shipped data (job 94, 2026-12-27)
+
+All addresses are the installed `Anno117.exe` below `0x1478ed000`; targets at or above that threshold are listed in 13.9 as **UNKNOWN** and were not inspected. Everything is **PROVEN** unless marked INFERRED/UNKNOWN. Shipped files are from the current `Anno 117 - Pax Romana\maindata` (`decal_terrain.fx` 6,639 B, `terrain_baking.fx` 74,643 B, `terrain.fxh` 107,814 B).
+
+### 13.1 What it is and which class bakes it
+
+- **`decal_terrain.fx` is not a live decal shader.** Its own header says "THIS SHADER IS USED ONLY FOR VISUALIZATION IN BobNet!" (`decal_terrain.fx:45,93,177`; only techniques `TerrainDecalDeferredPreZ`/`TerrainDecalDeferred` at :175-205; all other `TerrainDecal*` techniques are empty :207-229). `CDecalManager` itself requests only `"data/shaders/fx/decal_pbr.fx"` into `+0x1d0` (`0x142569971` → `GetMaterialThreadSafe 0x14258f630`); the DECAL ShaderID table record 2 still points to `data/shaders/fx/decal_terrain.fx` (`0x146bf6418`, §12.6).
+- **Baker class:** **`rd3d::CTerrainTextureBaker`** (names `0x1455830c0` `BakeCoarseAlbedoTexture` = `0x1423f3ae0`, `0x1455834d8` `CreateResources` = `0x1423f8470`, `0x145583690` `GenerateGranularityTexture` = `0x1423f6f30`).
+  - Allocated `new(752)` (`0x2f0` bytes) inside **`CTerrainManager`** (`[0x1472e7248]`, stored `48 89 35 EA E1 CE 04` at `0x1425f9057` in ctor `0x1425f8930`), vtable **`0x1455868c8`** (data: slot0 `0x1423f30d0`, +8 `0x1423f4d50`, +0x10 `0x1423f4da0`, +0x18 `0x140394bf0`).
+  - Created by the MT_TERRAIN vtable `0x145595300` slot +0x18 = **`0x1425f9630`**: `r11 = alloc(752)` at `0x1425f9925`, vtable written `0x1425f9938`, stored `q[manager+0x170] = r11` at `0x1425f9a29`; loads `data/shaders/fx/terrain_baking.fx` into `baker+8` via **`0x1423f38d0`** (`0x1423f3991` path string `0x145582f60` → `LoadEffectFile 0x1425deb40`), then calls **`CreateResources 0x1423f8470(baker)`** at `0x1425f9a3b`.
+  - Slot +0x10 **`0x1423f4da0`** resolves the terrain_baking effect's cbuffers/textures by name from the effect (see 13.5).
+- **Old-address map (re-found in installed build):** the notes' cfg reader `0x1423f6d70` is now **`0x1423f7ec0`** (`0x1423f6d70` lies inside `0x1423f6d30`, a terrain texture-bind/draw helper); old "collect" `0x1423f6450` is now **`0x1423f75a0`** (grid query into map) + **`0x1423f7800`** (sort + list build); old "draw" `0x1423f68d0` is now **`0x1423f7a20`** (`0x1423f6830` is the `GENERATE_NORMAL_MAP` compute dispatch). `terrain_baking.fx` is loaded at `0x1423f3991` in `0x1423f38d0` (old `0x1423f3985`/`0x1423f2835`).
+
+### 13.2 The DECAL terrain material reader `0x1423f7ec0` (1441 B; called from `0x1423f77af` in `0x1423f75a0`)
+
+Signature `0x1423f7ec0(baker, node+0x40, material*)` (entry pointer `p = node+0x28`, so `arg2 = p+0x18`). Helper **`0x142618150(component, &name)`** searches the material component's parameter records (stride `0x30`, value bytes `+8`, type dword `+0x20` at the matched record) by constant-name string; `arg3+0x78` is the effect-path string, `arg3+8` the component.
+
+| Shipped material field | Reader site / bytes | Type accepted | Stored in decal entry (relative to `p`, pointer passed to `0x1423f7a20`) | Default if record/type absent |
+|---|---|---|---|---|
+| effect basename == `L"decal_terrain.fx"` (`0x145583730`, 16 wchar) | compare loop `0x1423f7f04..0x1423f7f2e`; hit `80 4B 40 01` (`or byte [rbx+40h],1`) at `0x1423f7f38`; miss `80 63 40 FE` (`and byte [rbx+40h],0FEh`) at `0x1423f8455` | string `arg3+0x78` | `p+0x58` bit 0 ("is decal_terrain") | 0 (other effects skipped) |
+| `GLOSS_TEX_ENABLED` (`0x145583758`) | lookup `0x1423f7faa`; if type==0 and value byte !=0: `41 80 CF 02` (`or r15b,2`) at `0x1423f8001`, `44 88 7B 3C` at `0x1423f8005` | bool (type 0, byte `+8`) | flags byte `p+0x54` bit 1 (`0x02`) | off |
+| `HEIGHT_MAP_ENABLED` (`0x145583770`) | lookup `0x1423f8025`; if type==0 and value byte !=0: `C6 43 3C 01` at `0x1423f8084`, `r15b=1` | bool (type 0) | flags byte `p+0x54` bit 0 (`0x01`) | off |
+| `cDiffuseColor` (`0x145583798`) | lookup `0x1423f80b8`; type 8, floats `+8/+c/+10`; stores `0x1423f811a` (`[rbx+20h]`), `0x1423f811f` (`[rbx+28h]`) | color (8, 12 B) | `p+0x38..0x43` (3 floats) | `(1,1,1)` (`0x146323cb0`) |
+| `cDiffuseOpacity` (`0x145583788`) | lookup `0x1423f8148`; type 4; store `0x1423f8190` (`[rbx+2Ch]`) | float (4) | `p+0x44` | **0** (xmm6 zero `0x1423f8128`; `.fxm` default is 1.0 but reader fallback is 0) |
+| `cGlossinessFactor` (`0x1455837c0`) | lookup `0x1423f81b5`; type 4; store `0x1423f81fd` (`[rbx+30h]`) | float (4) | `p+0x48` | 0 |
+| `cDisplacementFloor` (`0x1455837a8`) | lookup `0x1423f8222`; type 4; store `0x1423f826a` (`[rbx+34h]`) | float (4) | `p+0x4c` | 0 (`.fxm` default -0.2; all 146 CFGs set it) |
+| `cDisplacementCeil` (`0x1455837e8`) | lookup `0x1423f828f`; type 4; store `0x1423f82d1` (`[rbx+38h]`) | float (4) | `p+0x50` | 0 (`.fxm` default 0.2; all 146 CFGs set it) |
+| `cModelDiffTex` (`0x14556a450`) | lookup `0x1423f82ff`; type 10 or 11..13 (`cmp type,10; je; sub 0xb; cmp 2`); `48 89 43 08` at `0x1423f834f` | texture (10..13), qword at `+8` | `p+0x20` | null |
+| `cGlossTex` (`0x1455837d8`) | lookup `0x1423f8373`; type 10..13; `48 89 43 10` at `0x1423f83c3` | texture | `p+0x28` | null |
+| `cHeightMap` (`0x145583468`) | lookup `0x1423f83e7`; type 10..13; `4C 89 7B 18` at `0x1423f8444` | texture | `p+0x30` | null |
+
+- Flags byte is initialised to 0 (`88 53 3C` at `0x1423f7f58`, `dl=0` left by the 16-word compare loop); HEIGHT is tested before GLOSS (`jne 0x1423f800e` at `0x1423f7f6d`, then back to `0x1423f7f7d`), so both on gives `0x03`. `TDB_BAKE_ICE_SNOW 0x4` is declared in `terrain_baking.fx:26` but never set by this reader (no writer found; UNKNOWN if anywhere else).
+- Other entry fields: `p+0x18` = material pointer (`4C 89 02` at `0x1423f7ecb` writes `arg3` to `node+0x40`); `p+0x00..+0x10` = vector of draw-item pointers (begin/end/cap), filled at 13.4.
+
+### 13.3 Shipped data (146 ShaderID 2 DECAL materials)
+
+Earlier counts (confirmed by `anno_research both about` on the installed 117 files): **146 materials** in **146 `.cfg`** have ShaderID 2 in `<Decals>`; all 146 set `cDiffuseOpacity`, `cDisplacementFloor`, `cDisplacementCeil`, `GLOSS_TEX_ENABLED` and carry the `TerrainDecal` block (each tag has 146 uses in 146 files).
+
+- `cDiffuseOpacity`: **0 in 73**, 1 in 43, 0.012195 in 6, 0.6 in 6, 0.80337083 in 4, 0.3 in 3, 0.8 in 3, 0.505837 in 2, +6 others (so 73 are colour-less: opacity 0 → only height/gloss can be baked).
+- `cDisplacementFloor`: 0 in 77, -0.2 in 22, 0.011130539 in 11, -0.1 in 8, -0.227488 in 8, 0.13986 in 8, -0.113744 in 6, -0.264591 in 2, +3 others.
+- `cDisplacementCeil`: 0 in 54, 0.2 in 22, 0.08 in 20, 0.1 in 8, 0.20979 in 8, 0.05 in 6, 0.103896104 in 6, -0.085308 in 4, +8 others.
+- `GLOSS_TEX_ENABLED`: 0 in 136, **1 in 10** (the 3 cliffcave decals with `cliffcave_decal_01_*_spec.psd`, river_weeds gloss, 3 sulfur spec maps and 3 more; `cGlossTex` global text counts: `default_diffuse.png` 107, etc.).
+- `HEIGHT_MAP_ENABLED` count among the 146 was **not** counted separately (tag also appears in 15,281 other cfg files); examples below show both 1 and 0.
+
+Examples (all `<Common [TerrainDecal]>`, ShaderID 2):
+- `data/cdlc03/graphics/roman/buildings/ornaments/mountain_statue_01/medusa_albion_01.cfg`: `Type` (decal) `Terrain`; `HEIGHT_MAP_ENABLED 1`, `cHeightMap .../granite_blocks/maps/mountain_celtic_granite_blocks_ground_decal_height.tga`, floor 0, ceil 0, color (1,1,1), opacity 0, factor 1, GLOSS 0, `cGlossTex default_diffuse.png`.
+- `data/base/graphics/celtic/buildings/production/mountain/base_stations/base_station_neutral_01.cfg`: `Type Terrain`; `HEIGHT_MAP_ENABLED 0`, cHeightMap present, floor -0.2, ceil 0.2, color (1.3,1.3,1.3), opacity 0, factor 1, GLOSS 0.
+- `data/base/graphics/library/environment/props/decals/cliffcave/cliffcave_decal_01_b.cfg`: `Type Terrain-Baked`; `HEIGHT_MAP_ENABLED 1`, cHeightMap, floor 0, **ceil -1**, opacity 0.8, factor 1, **GLOSS 1**, cGlossTex `cliffcave_decal_01_b_spec.psd`.
+- `data/base/graphics/library/environment/props/decals/cracks/crack_decal_01.cfg`: `Type Terrain-Baked`; `HEIGHT_MAP_ENABLED 1`, cHeightMap `library/effects/default_height.png`, floor -0.2, ceil 0.2, opacity 0.6, factor 0.2, GLOSS 0.
+
+### 13.4 Collection, sort and decal draw into the bake targets
+
+1. **Which decals:** `0x1423f75a0(baker, 1)` and `(baker, 0)` (called `0x1423f5fb6/5fc0` in `0x1423f5a30`) query the session object grid `[[0x1472e7260]+0x20]`, slot `u8(arg2)*8+0x48` via **`0x14a5c08d0` (protected, UNKNOWN)**, then walk the result (`q[obj+0x28]` → context; checks `b[context+8] == 2` at `0x1423f76a0` — DECAL `Type` index 2 = `Terrain-Baked` per table `0x1455916f8`, RENDER-CORE §11.2/11.3), take material `q[obj+0x30]`, insert into map `baker+0x298` keyed by an index, allocate `0x88`-byte node at `0x1423f7749`, call reader `0x1423f7ec0`. Purpose of the two grid slots (`arg2` 1 and 0) is **UNKNOWN** (INFERRED: OnStreets before/after order).
+2. **Only `decal_terrain.fx` is pushed:** after the reader, `f6 41 58 01` (`test byte [rcx+58h],1`) at `0x1423f77bd`; if set, `0x1423f77c7` calls `0x1403f38e0(entry, &item)` (vector push) appending the draw item to `entry+0x00..+0x10`. So non-`decal_terrain` materials stay out of the draw list.
+3. **Sort/list:** `0x1423f7800(baker)` walks map `+0x298`; for each entry sorts its item vector with **`0x14243c530`** (comparator reads float `item+0x54`: `vmovss xmm0,[rax+54h]; vcomiss xmm0,[rbx+54h]` at `0x14243c62d/632`; meaning of `item+0x54` **UNKNOWN**) and appends the entry pointer to vector `baker+0x2a8`. No decal_terrain-specific order besides this sort was found.
+4. **Pass `BAKE_DECALS`** (`0x1423f5a30`, `0x1423f6039` scope string `0x145583718`): if list `+0x2a8` is non-empty and effect `baker+8` ready, `0x1424e9790(q[baker+8], 9)` at `0x1423f6068` selects technique index **9 = `TerrainBakeDecal`** of `terrain_baking.fx` (0-based order: 0..8 splat/grit, 9 BakeDecal, 10 NormalFromHeight, 11 GranularityFromHeight, 12 GenerateMip, 13..17 Compress*, 18 CoarseAlbedo); loop per slice calls `0x1424e9870` and for each entry **`0x1423f7a20(baker, entry)`** (`0x1423f60cb`). End `0x1424e9950` / `0x1424e9830`.
+5. **`0x1423f7a20` (per material)** — guard `test byte [rdx+58h],1; je skip` (`f6 42 58 01` at `0x1423f7a2d`) → only `decal_terrain.fx`. It fills the 108-byte **`cbTerrainBakingDecal`** staging at `baker+0x178..0x1e3`:
+   - `baker+0x178..0x1b7` = 16-float world matrix `cTrnDecalWorldMtx`, copied per draw item from `itemobj+0x30` → node `+0x64..+0xa3` (node `+0x60` = uniform scale, used below);
+   - `baker+0x1b8` = `movzx eax, byte [rdx+54h]` (`0x1423f7a57`), `89 81 B8 01 00 00` (`0x1423f7a5b`) → `cTrnDecalMaterialFlags` (HEIGHT 1, GLOSS 2);
+   - `baker+0x1bc,+0x1c0,+0x1c4` = `cTrnDecalDiffuseColor` (`vmovsd` at `0x1423f7a66`, dword at `0x1423f7a79`);
+   - `baker+0x1c8,+0x1cc` = `cTrnDecalNodePosIS` from `baker+0x2c0` (`vmovsd` `0x1423f7a9d`, computed in `0x1423f3150` from tile/node bounds);
+   - `baker+0x1d0` = `cTrnDecalNodeSizeIS` from `baker+0x2e8` (`0x1423f7a97`);
+   - `baker+0x1d4` = `cTrnDecalDiffuseOpacity` (`0x1423f7a82`); `+0x1d8` = `cTrnDecalGlossinessFactor` (`0x1423f7a8b`);
+   - `baker+0x1dc` = `cTrnDecalDisplFloor` = `p+0x4c * node+0x60` (`vmovss [rbx+1DCh],xmm1` `c5 fa 11 8b dc 01 00 00` at `0x1423f7bbb`); `+0x1e0` = `cTrnDecalDisplCeil` = `p+0x50 * node+0x60` (`0x1423f7bce`) — the decal's displacement bounds are multiplied by the placed decal scale.
+   - Per item: `41 b8 6c 00 00 00` (`mov r8d,0x6c` = 108 B) at `0x1423f7cfb`, `call [rax+48h]` at `0x1423f7d07` uploads the 108-byte cbuffer (3 calls vt2 bind textures; then item draw and `vt22(4,0,...)`).
+   - **Texture binds (name map from `0x1423f4da0`):** `baker+0x20` = `cDiffuseTexture` (`"cDiffuseTexture"` `0x145583148` → +0x20); `baker+0x28` = `cHeightTexture` (`0x145583138` → +0x28); `baker+0x30` = `cSpecTexture` (`0x145583168` → +0x30); `baker+0x90` = `cNormalFromHeightDstTex` (`0x145582d28` → +0x90); `baker+0x68` = `cMipGenHeightTexture`; `+0x70` cMipGenGlossTexture; `+0x78` cMipGenNormalTexture; `+0x98` cGranularityFromHeightDstTex; etc. In `0x1423f7a20`: `0x1423f7aba` binds `p+0x20` (cModelDiffTex) → `baker+0x20` (`cDiffuseTexture`); `0x1423f7ad8` binds `p+0x28` (cGlossTex) → `baker+0x30` (`cSpecTexture`); `0x1423f7af6` binds `p+0x30` (cHeightMap) → `baker+0x28` (`cHeightTexture`).
+   - End of `0x1423f7a20`: `test byte [r15+54h],1; cmp qword [r15+30h],0` (`41 f6 47 54 01` `0x1423f7e1c`, `0x1423f7e23`) → `mov [rbx+2ECh],al` (`0x1423f7e30`): sets `baker+0x2ec = 1` iff a drawn decal has `TDB_BAKE_HEIGHT` **and** a non-null `cHeightMap`.
+6. **Normal regeneration:** after `BAKE_DECALS`, `if b[baker+0x2ec] != 0` (`je` at `0x1423f6211`) → `0x1423f6216` calls **`0x1423f6830(baker)`**, scope `GENERATE_NORMAL_MAP` (`0x145582e90`): binds `baker+0x28` (`cHeightTexture`) ← `q[q[baker+0x220]+0x10]` and `baker+0x90` (`cNormalFromHeightDstTex`) ← `q[q[baker+0x220]+0x20]` (`0x1423f68ae`, `0x1423f68ce`), `0x1424e9790(q[baker+8], 10)` at `0x1423f692a` = technique **10 `TerrainNormalFromHeight`**, dispatch via `call [rax+0E0h]` at `0x1423f6975` with `r1>>4, r2>>4, 1`. `0x1423f6830` was also called once at `0x1423f5ea3` (after the splat phase) and is called again here only when a height-changing decal ran.
+7. **Resources:** `CreateResources 0x1423f8470` makes the four-target bake RTT via `0x1426053f0` (`0x1423f8aa8/8aad`) from descriptors named `TerrainBakingDiff` (`0x145583478`), `TerrainBakingHeight` (`0x1455834c0`), `TerrainBakingGloss` (`0x1455834a8`), `TerrainBakingNormal` (`0x145583508`), stored at `baker+0x220`; a second RTT at `+0x228` (`0x1423f8c16`), `TerrainBakingHeight_Mip%d` names, compress pipelines `TerrainBaking_Compress_%hs` (`0x1455835b8`), and `TerrainBakingGranularity` (`0x1455835f0`, stored `+0x270` at `0x1423f94c0`). After the bake, `0x1423f69d0` (scope `GENERATE_MIP`, runs `0x14246f030(arg2, 1, 0, ...)`) and `0x1423f6f30` (`GenerateGranularityTexture`, technique 11 via `0x1424e9790(q[baker+8], 11)` at `0x1423f713f`, binds `cGranularityFromHeightDstTex` ← `+0x270`) run; `0x1423f73e0` copies/binds the 4 bake results against `CTerrainManager+0xc0..` slots (`vt47`). The final compression/upload into `cBaked*TexArray` slices is only partly read (UNKNOWN details in 13.9).
+
+### 13.5 Shader formulas: how a terrain-baked decal changes colour, gloss, height and ground normals
+
+- **`terrain_baking.fx` `cbTerrainBakingDecal`** (`:74-85`, 108 B) matches 13.4 offsets exactly. `cbTerrainBaking` (`:41-71`) has `cTrnBakedTexelSizeWS` at `+0x9c`: filled in `0x1423f3150` staging `baker+0xb8`; `f[baker+0x154] = f[baker+0x2e8] * 0.001953125` (`c5 fa 11 be 54 01 00 00` at `0x1423f36c6`, constant `0x1463237b0` = 1/512), where `baker+0x2e8` = tile extent `float(node[+0xac] << nodeLevelBits) * f[node+0xb0]` (`0x1423f33b2`).
+- **`psBakeDecal`** (`terrain_baking.fx:883-932`, MRT `Color0..2`):
+  - `diff = saturate(tex2D(cDiffuseTexture).rgb * cTrnDecalDiffuseColor)`; `alpha = diffuseSample.a`.
+  - `if (flags & TDB_BAKE_HEIGHT /*1*/)`: `height = cHeightTexture.r; height = lerp(cTrnDecalDisplFloor, cTrnDecalDisplCeil, height); height = LinearStep(-2.0, +2.0, height); height = height*2-1` (`GROUND_MAT_REF_DISPLACEMENT_MIN/MAX = -/+2.0`, `functions_terrain.fxh:33-34`); else height stays 0.5 → maps to 0 (neutral). **Reads `cHeightTexture.r`**, not a separate displacement texture.
+  - `if (flags & TDB_BAKE_GLOSS /*2*/) gloss = saturate(cSpecTexture.r * cGlossinessFactor); else gloss = saturate(cGlossinessFactor)`.
+  - `diffAlpha = alpha * cTrnDecalDiffuseOpacity`; `heightAlpha = (flags & TDB_BAKE_HEIGHT) ? alpha : 0`; `glossAlpha = alpha`.
+  - Outputs: `Color0 = (diff.rgb, diffAlpha)`, `Color1 = (height.rrr, heightAlpha)` (signed format), `Color2 = (gloss.rgb, glossAlpha)`.
+- **Blend state `sbTerrainDecalBaking`** (`:1725-1744`): `CullMode NONE`, `IndependentBlendEnable=TRUE`, `ColorWriteEnable[0..2]=0x7` (RGB only), `[3]=0`; `ZEnable=FALSE`, `ZWriteEnable=FALSE`; RT0..2 use `STANDARD_ALPHA_BLEND_STATES_RT(i)` = `SrcBlend SRC_ALPHA, DstBlend INV_SRC_ALPHA, BlendOp ADD, SrcBlendAlpha INV_DST_ALPHA, DstBlendAlpha ONE` (`defines.fxh:534`). So **height is alpha-blended over the ground height with weight = diffuse texture alpha** (not multiplied by `cDiffuseOpacity`; opacity 0 height stamps still deform the ground, while RT0 colour gets alpha 0). Full ground splats wrote height signed in `Color1` (`psBakeSplat :573-582`: same `linear floor/ceil → LinearStep(-2,2) → *2-1`), bulk path `psBakeSplatsBulk :729-731`.
+  - **No depth test/bias in the bake** (`ZEnable/ZWriteEnable FALSE`). Depth bias belongs to the live `decal_pbr` path only; `decal_terrain.fx` has no depth-bias constant.
+- **Normal map from baked height — `csGenerateNormalFromHeight`** (`terrain_baking.fx:985-1065`, `[numthreads(16,16,1)]`, 3-tap version `USE_3_TAP_NORMAL_GEN`):
+  - `h0 = cHeightTexture[t0].r`, `hx = [t0+(-1,0)].r`, `hz = [t0+(0,-1)].r`; each `h = lerp(-2.0, +2.0, h*0.5+0.5)` (comment: source is SNORM); `dx = (cTrnBakedTexelSizeWS, hx-h0, 0)`, `dz = (0, hz-h0, cTrnBakedTexelSizeWS)`, `n = normalize(cross(dz, dx)).xzy`; `cNormalFromHeightDstTex[xy] = float4(n*0.5+0.5, 1)` (`:1064`, RGBA8 target).
+- **How the ground uses them (`terrain.fxh` / `functions_terrain.fxh`):**
+  - `cBakedHeightTexArray` / `cBakedNormalTexArray` / `cBakedDiffTexArray` / `cBakedSpecTexArray` / `cBakedGranularityTexArray` (`constants_terrain.fxh:73-77`), selected by `cTrnBakedTexArrayIndex` (`cbTerrainNode`).
+  - **Normals:** `terrain.fxh:1317` under `NORMAL_ENABLED`: `normalSampleTS = cBakedNormalTexArray[texCoord]*2-1`; combined at `:1351` (`NORMAL_ENABLED && BUMP_ENABLED`) and transformed to world at `:1378` `normalWS = normalize(MUL(normalTS, tangentMtx))`. (`BUMP_ENABLED` alternatively samples 4 `cBakedHeightTexArray` taps at `:1330-1335`; but `terrain.fxh:109` always `#undef BUMP_ENABLED` — "Height-to-normal map conversion is performed during baking instead".)
+  - **Geometry displacement:** `functions_terrain.fxh:800-820` `SampleMaterialDisplacement(...)`: `h = cBakedHeightTexArray[texCoord, cTrnBakedTexArrayIndex, USED_DISPLACEMENT_HEIGHT_MIP(=2)].r; h = lerp(-2.0, 2.0, h); displace = vertexNormalWS * h`. Used under `MATERIAL_DISPLACEMENT_MAPPING_ENABLED` in `terrain.fxh:760-766` (`dsTerrainInternal`? terrain domain shading at `:1007-1020`), shadow VS `:2256-2262`, shadow DS `:2369-2373`. So in 117 decal height shifts ground vertices up to ±2 m along the normal along with its baked normal.
+  - **Which defines the exe sets:** in 117's terrain define builder **`0x1425ff770`** (called from `0x1425f9630` at `0x1425fa1c5`): always `TERRAIN_BAKED_TEX_SIZE` (`0x1425ff822`, `0x1455a10d0`; value via `0x142683610`); `BUMP_ENABLED` (`0x1455a1010`) only if setting `[[0x1472e71b0]+0x1e5] & 0x40` and device feature (`0x1425ff875..887`); `NORMAL_ENABLED` (`0x145583f18`) if terrain manager byte `+0x35e` (`0x1425ff893..8a5`); `MATERIAL_DISPLACEMENT_MAPPING_ENABLED` (`0x1455a11b8`) if manager byte `+0x365` and setting `+0x1e6 & 8` (`0x1425ff96e..974` → helper `0x142683ac0`, also called by `0x1425ff770`; the name string is added unconditionally by the helper `0x1426afa70`).
+- **`cDeformation` / `cDisplacementTex` / decal normal texture: NOT PRESENT** in Anno 117's `data/shaders/` sources, `ANNO117-NAMES-WORDS.md`, or exe texts (`anno_research 117 text` 0 found; `both about cDeformation`: no text/code in 117). The only height source of a terrain-baked decal is the material's `cHeightMap` (`cHeightTexture` in the bake), the only normal is the generated `TerrainBakingNormal`/`cBakedNormalTexArray`, and no decal mask texture is uploaded to the terrain shader.
+
+### 13.6 Viewer today (read-only audit, no code changed)
+
+- **Rust:** `rust/render/src/looks.rs:61` maps `decal_terrain.fx` to `Kind::Decal` (rendered with `u_kind=3` in `scene.frag`); `rust/files/src/parts.rs:45-48` builds a flat square (−1..1 x/z, same UV orientation as `vsDecal` in `decal_terrain.fx`). `rust/render/src/looks.rs:82` uses `cDiffuseColor` clamped per channel to ≤1 (`_ if effect == "decal_terrain.fx" => own.color.map(|part| part.min(1.0))`) and factor alpha = `own.opacity` (`cDiffuseOpacity`), blended (`mode 2`). `looks.rs:336` + `files/src/surface_rules.rs:26-60` clamp `decal_terrain.fx` textures to edge (`paving_ends`, derived from the bake's `cDiffuseTexture` text). The decal is drawn as a live pulled quad (`renderer.rs:43` `DECAL_PULL`, polygon offset; `scene.frag:1568` `u_kind==3 ? v_opacity : 1`).
+- **Missing in Rust:** nothing reads `cDisplacementFloor`, `cDisplacementCeil`, `cGlossinessFactor`, `GLOSS_TEX_ENABLED` or `cGlossTex` for ShaderID 2 (grep across `rust/`). `rust/files/src/layers.rs:255` reads `HEIGHT_MAP_ENABLED` + `cHeightMap`, but `needs_height()` (`:64-71`) is true only for `PARALLAX_MAPPING_ENABLED`/second texture/alpha fade/decal_pbr edge; shipped terrain decals have none of those, so the height map is not even loaded and never deforms ground height/normal/gloss. Colour formula detail: game does `saturate(tex.rgb * cDiffuseColor)` (colour may exceed 1, e.g. 1.3 in base_station), viewer clamps colour before multiplying. No terrain node system / ground bake exists, so the ±2 m height and generated normal cannot appear; this is the open gap of job 94.
+- **Python:** `app/glb_materials.py:910-924` handles `decal_terrain.fx` as a BLEND decal with `baseColorFactor = [clamp(linear(min(1,c))), opacity]` and comment naming `terrain_baking.fx:881-925`; `app/cfg_text.py` stores `height_map_enabled`/`height_map` generically but no displacement/gloss/no bake for decals; `app/ambient_occlusion_117.py:80-90` treats decals as blending into normals via gbuffer effects. Python also draws them as planes, no terrain bake.
+- **Typed values:** `decal_terrain.fx` already listed in `docs/shared/engine/hand-written-values.md` (`looks.rs`, `app/src/model.rs` `PAVING`); this job adds no typed viewer value.
+
+### 13.6b What of it one can see in the viewer (Claude, renderer helper, 2026-12-27: all 146 `.cfg` counted, shader sources read, no picture made)
+
+- **Drawn today:** all 146 as flat ground pictures, colour x `cDiffuseColor` with `cDiffuseOpacity`. 73 have opacity 0, 6 more 0.012 (work areas and base stations of mines and others): they show nothing, and the game too gives the ground no colour there, only gloss and, in 54 of the 73, height.
+- **Where they are:** 67 have a colour that one can see. 65 of those are single decorations of the islands (cracks, sulfur, paths, ivy, dunes, sea floor) that no other `.cfg` names. One building carries one itself: `celtic_mountain_silver_ore.cfg` of roman_celtic (in `data` and `shared`). The armour workshops have none: their ground pictures are ShaderID 1 (`decal_pbr.fx`).
+- **`HEIGHT_MAP_ENABLED` is 1 in 125 of 146.** With colour, a real height picture and two different bounds: 59, all of them decorations. The silver mine has it 0, so the game bakes no relief there. **Not built:** the ground of the viewer is no landscape, and no building would look different.
+- **Correction to 13.6:** `cGlossinessFactor` is read (`surface.rs`, `has_gloss_factor`). **But a fault is there:** `psBakeDecal` begins with gloss 1.0 (`terrain_baking.fx:887`) and multiplies it by the factor (`:922`; `decal_terrain.fx:103`, `:110`). `shaders.rs` `is_glossy_bare` accepts no `*` and says no, so the shader begins with 0 and the picture is dull. It concerns the 136 without a gloss picture; 57 of them (`crack_decal_01`: 0.2; silver mine: 1) have a colour and a factor above 0. Given to the archives helper, who builds the gloss picture of the other 10. **Mended 2026-12-27, waits for the hand-in** (`is_glossy_bare`: a source that begins with `float gloss = 1.0` and multiplies by the factor counts too). Seen in 4K, before and after: the silver mine's ground changes most (at most 41 of 255), the weeds 33, `crack_decal_01` hardly (11; its factor is 0.2). Anno 1800 has the same lines in its own `decal_terrain.fx:229, 245`, but all 67 of its materials bring a normal picture with gloss, so nothing changes there.
+- Colour: the game clamps `texture x cDiffuseColor`, ours clamps the colour first. Of those with a colour only the sea floor pictures are above 1 (1.013): at most 1.3 % brighter in the game.
+
+### 13.6c Glow and the light of the base colour (2026-12-27; shipped sources and exe; the compiled `.fxo` were not read)
+
+- **At most 1 (PROVEN).** `gbuffer.fxh:184` writes `Glow` into the alpha of `Dst2`. `RT_GBUFFER_2_GLOSS` is made in `0x1425bc200` with the engine's format 5 (`0x1425bc370`). The table
+  `0x14558dee0` (a u32 for each format) turns 5 into 28 = `R8G8B8A8_UNORM`, 7 into 29 (its sRGB form, `RT_GBUFFER_1_ALBEDO`), 33 into 24 = `R10G10B10A2_UNORM` (`RT_GBUFFER_0_NORMALS`);
+  its reader `0x142426f70` hands the entry to `GetDisplayModeList` (`0x14242718e`).
+- **The glow does not lower the base colour.** Albedo and Glow go side by side into the light (`deferred_shading.fx:201-202`, `functions_lighting_base.fxh:220` and `:308`). `Albedo *= 1.0 -
+  saturate(glowCol.a)` stands only in remarks (`pathtrace.fx:3219`, `functions_raytrace_model.fxh:896`); searched by text in all shipped `.fx` and `.fxh`, twice (materials and renderer helper).
+  The remark in `functions_lighting_base.fxh:306` ("reduced accordingly upfront") is not followed by any code there. Anno 1800 does lower it (`functions_lighting_base.fxh:178` of 1800).
+- Viewer: `scene.frag` lowered it for both games; for 117 taken out. It concerns up to 891 materials with `GLOW_ENABLED` in 766 `.cfg`.
+
+### 13.7 Residual UNKNOWNs (job 94)
+
+- **Protected (>= `0x1478ed000`), not inspected:** `0x14a5c08d0` (session grid query for placed decals in `0x1423f75a0`), `0x14a90d400` (tree walk branch in `0x1423f7800`), `0x14a8eb890` (effect resource binding in `0x1423f6830`/`0x1423f69d0`), `0x14a8775c0` (texture descriptor copy in CreateResources), `0x14af8edb0` (RTT creation helper in CreateResources), `0x14a832f60` (in `0x142600ee0`), `0x14a86b090`, `0x14a87f6d0`, `0x14af57650` (caller of `0x1423f3ae0`/`0x1423f8470`/`0x1423f38d0`), `0x14af680a0` (job release in `0x1423f72c0`), `0x14a9f61d0`, `0x14a5fe9c0` etc. Also `([0x1472e7248]+0x1a8)` protected update lane.
+- **Not traced below threshold:** how each `TerrainBaking*` RTT target is copied/compressed into the `cBaked*TexArray` slices (`0x1423f73e0` calls context slots 11/12 and `vt47`; final copy/compress scheduling UNKNOWN), exact DXGI format enums in `0x1423f8470` (`s_334..`, shader comments call `Color1` signed/SNORM and `cNormalFromHeightDstTex` rgba8), why two grid slots `+0x48/+0x50` are queried (`arg2` 1 and 0), what `item+0x54` means in the sort, how `baker+0x298` key index is assigned beyond the plain code read, and whether `CDecalManager` also submits live render objects for the 146 ShaderID 2 decals (its only material is `decal_pbr.fx`; config placement 0x14a4d3050 is protected).
+- **Count not computed:** number of the 146 materials with `HEIGHT_MAP_ENABLED=1` (global census includes all model materials); `.cfg` value distributions above are complete for the 146 per `anno_research both about`. `TDB_BAKE_ICE_SNOW` (4) has no writer in the reader read here.
+- **Not cross-checked:** Anno 1800 terrain baking was not touched (separate game/exe; no rule reused).

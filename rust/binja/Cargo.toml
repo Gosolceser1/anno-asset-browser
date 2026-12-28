@@ -1,0 +1,14 @@
+[package]
+name = "anno_binja"
+version = "0.1.0"
+edition = "2024"
+description = "Questions to Binary Ninja about the games' exe files, and the program that asks them"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "bn"
+path = "src/main.rs"
+
+[dependencies]

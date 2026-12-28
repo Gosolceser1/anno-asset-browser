@@ -1,0 +1,11 @@
+[package]
+name = "anno_picture"
+version = "0.1.0"
+edition = "2024"
+description = "What each frame of the 3D viewer needs, called from Python through ctypes"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+anno_bridge = { path = "../bridge" }

@@ -1,0 +1,720 @@
+//! The steps of a tour (tour.rs) through the window, and what each of them changed there.
+//!
+//!     do <command> [@ <menu>]       a command of the menus, by the name that it has there
+//!     press <text> [#<number>]      a button, switch or link of the page; the second one: #2
+//!     row <number> [menu]           a click on that row of the list that is to be seen; its menu
+//!     slide <number> <0 to 1>       pulls the slider of that number, from the top left, to there
+//!     light <number> <0 to 1 or twice>   a click on that slider of the Light settings, or two
+//!     choose <line>                 a line of the menu that was told last
+//!     each <menu>                   every command of that menu; "each all": of all menus
+//!     each part, each line          every button of the page; every line of the menu told last
+//!     skip <name>; <name>           these are left out by "each"
+//!     game 117 | 1800               open <file of the game>
+//!     search <text>                 write <field> <text>
+//!     reads <field>                 what stands in that field, a line each
+//!     key [ctrl+][alt+][shift+]<name>
+//!     sign <number>                 a click on the sign before the thing in that row of the list
+//!     pull <row> <row>              from the one to the other with the button down
+//!     wheel <picture or list> <notches>   turns the wheel there; tells the first row of the list
+//!     answer <button or path>       what the next question gets
+//!     wait <seconds>                before the next step
+//!     stop <seconds>                presses Stop so long after the next job has begun
+//!     tells                         all that is to be seen
+//!     picture <name>                saves the picture
+//!     look <file.png>               every open window as a picture: file.png, file_2.png ...
+//!     size <wide> <high>            makes the window that large
+//!     shut                          shuts the other windows of the program
+//!
+//! After a step it waits until nothing loads or works, and tells what is another one than before.
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsStr;
+use std::path::PathBuf;
+use std::ptr::{null, null_mut};
+use std::time::{Duration, Instant};
+
+use super::does::Does;
+use super::fields::Field;
+use super::part::{Kind, Part};
+use super::popup::Line;
+use super::seen;
+use super::{ALT, CONTROL, SHIFT, State, has_model, hint, is};
+use crate::system::*;
+use crate::tour::{self, fails, tells};
+use crate::{Event, Told};
+
+pub const TOUR: usize = 86; // the number of its timer
+const TICK_MS: u32 = 50;
+const QUIET: u32 = 5; // so many of them without news: the step is done
+const MOST: Duration = Duration::from_secs(120);
+const MOST_LINES: usize = 40;
+const KEYS: [(&str, usize); 22] = [
+    ("esc", 0x1B),
+    ("enter", 0x0D),
+    ("space", 0x20),
+    ("tab", 0x09),
+    ("back", 0x08),
+    ("delete", 0x2E),
+    ("left", 0x25),
+    ("up", 0x26),
+    ("right", 0x27),
+    ("down", 0x28),
+    ("home", 0x24),
+    ("end", 0x23),
+    ("pageup", 0x21),
+    ("pagedown", 0x22),
+    ("+", 0xBB),
+    ("-", 0xBD),
+    (",", 0xBC),
+    (".", 0xBE),
+    ("/", 0xBF),
+    ("menu", 0x5D),
+    ("[", 0xDB),
+    ("]", 0xDD),
+];
+
+#[link(name = "user32")]
+unsafe extern "system" {
+    fn SetKeyboardState(all: *const [u8; 256]) -> i32;
+    fn EnumThreadWindows(
+        thread: u32,
+        each: unsafe extern "system" fn(Pointer, isize) -> i32,
+        own: isize,
+    ) -> i32;
+    fn IsWindowVisible(window: Pointer) -> i32;
+    fn GetClassNameW(window: Pointer, name: *mut u16, most: i32) -> i32;
+}
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn GetCurrentThreadId() -> u32;
+}
+
+/// What is to be seen at one moment.
+#[derive(Clone, Default)]
+struct Stand {
+    facts: BTreeMap<String, String>,
+    parts: Vec<String>,
+}
+
+#[derive(Default)]
+pub struct Toured {
+    /// So long nothing came.
+    quiet: Cell<u32>,
+    rests: Cell<u32>,
+    begun: Cell<Option<Instant>>,
+    before: RefCell<Stand>,
+    menu: RefCell<Vec<(String, Does)>>,
+    skipped: RefCell<BTreeSet<String>>,
+    /// The small picture was asked for.
+    is_asked: Cell<bool>,
+    /// "stop": so long after the next job began Stop is pressed, and since when that job runs.
+    stops_after: Cell<Option<Duration>>,
+    job_since: Cell<Option<Instant>>,
+}
+
+fn kind(own: Kind) -> &'static str {
+    match own {
+        Kind::Fill(_) => "",
+        Kind::Label(..) => "text",
+        Kind::Button | Kind::Accent => "button",
+        Kind::Open => "button, open",
+        Kind::Segment(true) => "one of several, on",
+        Kind::Segment(false) => "one of several",
+        Kind::Flat(_) => "word",
+        Kind::Choice => "choice",
+        Kind::Field => "field",
+        Kind::Check(true) => "switch, on",
+        Kind::Check(false) => "switch, off",
+        Kind::Radio(true) => "choice, on",
+        Kind::Radio(false) => "choice, off",
+        Kind::Link(..) => "link",
+        Kind::Tile => "tile",
+        Kind::Card => "card",
+        Kind::Position(_) => "line",
+        Kind::Slider(_) => "slider",
+    }
+}
+
+/// A part in one line; "": it is only a colour, or changes by itself.
+fn told(own: &Part) -> String {
+    let goes = [Does::Time, Does::Goto, Does::Heard, Does::HeardTime];
+    if matches!(own.kind, Kind::Fill(_)) || own.does.is_some_and(|own| goes.contains(&own)) {
+        return String::new();
+    }
+    let share = match own.kind {
+        Kind::Position(share) | Kind::Slider(share) => format!(" at {share:.2}"),
+        _ => String::new(),
+    };
+    let is_grey = own.does.is_some() && !own.is_used();
+    let grey = if is_grey { " (grey)" } else { "" };
+    format!("[{}{share}] {}{grey}", kind(own.kind), own.text)
+}
+
+/// The lines of a menu, and what each does that can be used.
+fn lines(all: &[Line], deep: usize, own: &mut Vec<(String, Does)>, told: &mut Vec<String>) {
+    let before = "  ".repeat(deep);
+    for line in all {
+        match line {
+            Line::Rule => told.push(format!("{before}--")),
+            Line::Inside(text, inside) => {
+                told.push(format!("{before}{text} >"));
+                lines(inside, deep + 1, own, told);
+            }
+            Line::Does { text, key, mark, does, .. } => {
+                let is_grey = matches!(does, Does::NotNow);
+                let grey = if is_grey { " (grey)" } else { "" };
+                let key = if key.is_empty() { String::new() } else { format!("  <{key}>") };
+                told.push(format!("{before}{mark}{text}{key}{grey}"));
+                if !is_grey {
+                    own.push((text.clone(), *does));
+                }
+            }
+        }
+    }
+}
+
+/// The marks of the menus: which switch is on, and which one of several is chosen.
+fn marks(place: &str, all: &[Line], found: &mut BTreeMap<String, String>) {
+    for line in all {
+        match line {
+            Line::Rule => {}
+            Line::Inside(text, inside) => marks(text, inside, found),
+            Line::Does { text, mark, .. } => {
+                let own = if mark.is_empty() { "off" } else { "on" };
+                found.insert(format!("{text} @ {place}"), own.into());
+            }
+        }
+    }
+}
+
+/// The windows of this program that are open, and their class and title.
+fn windows() -> (Vec<Pointer>, Vec<String>) {
+    unsafe extern "system" fn each(window: Pointer, own: isize) -> i32 {
+        let own = own as *mut (Vec<Pointer>, Vec<String>);
+        let (mut class, mut title) = ([0_u16; 64], [0_u16; 200]);
+        unsafe {
+            if IsWindowVisible(window) != 0 {
+                (*own).0.push(window);
+                let long = GetClassNameW(window, class.as_mut_ptr(), 64).max(0) as usize;
+                let class = String::from_utf16_lossy(&class[..long]);
+                let long = GetWindowTextW(window, title.as_mut_ptr(), 200).max(0) as usize;
+                let title = String::from_utf16_lossy(&title[..long]);
+                (*own).1.push(format!("{class} {title}"));
+            }
+        }
+        1
+    }
+    let mut found = (Vec::new(), Vec::new());
+    unsafe { EnumThreadWindows(GetCurrentThreadId(), each, &raw mut found as isize) };
+    found.1.sort();
+    found
+}
+
+/// The key with that name, and which of Ctrl, Alt and Shift are held with it.
+fn key(name: &str) -> Option<(usize, [bool; 3])> {
+    let (mut name, mut held) = (name.to_lowercase(), [false; 3]);
+    for (at, own) in ["ctrl+", "alt+", "shift+"].iter().enumerate() {
+        if let Some(rest) = name.strip_prefix(own).filter(|own| !own.is_empty()) {
+            (held[at], name) = (true, rest.to_string());
+        }
+    }
+    let known = KEYS.iter().find(|own| own.0 == name).map(|own| own.1);
+    let number = name.strip_prefix('f').and_then(|own| own.parse::<usize>().ok());
+    let letter = || name.chars().next().filter(|own| own.is_ascii_alphanumeric());
+    let single = || letter().filter(|_| name.len() == 1).map(|own| own.to_ascii_uppercase());
+    let code = known.or(number.map(|own| 0x6F + own)).or_else(|| single().map(|own| own as usize));
+    code.map(|own| (own, held))
+}
+
+fn small() -> PathBuf {
+    std::env::temp_dir().join(format!("anno-tour-{}.png", std::process::id()))
+}
+
+impl Toured {
+    /// Something was told to the window.
+    pub fn hears(&self) {
+        self.quiet.set(0);
+    }
+}
+
+impl State {
+    pub(super) fn begins_tour(&self) {
+        if tour::is_on() {
+            tour::begins();
+            unsafe { SetTimer(self.window.get(), TOUR, TICK_MS, null()) };
+        }
+    }
+
+    /// On a tour a menu is told and not opened.
+    pub(super) fn tells_menu(&self, all: &[Line]) {
+        let (mut own, mut told) = (Vec::new(), Vec::new());
+        lines(all, 2, &mut own, &mut told);
+        told.iter().for_each(|own| tells(own));
+        self.toured.menu.replace(own);
+    }
+
+    fn is_at_work(&self) -> bool {
+        let waits =
+            |own: &super::Object| !own.is_shown && own.why.is_empty() && has_model(&own.file);
+        self.jobs.runs()
+            || !self.reads.borrow().is_empty()
+            || self.step.borrow().is_some()
+            || self.object.borrow().as_ref().is_some_and(waits)
+    }
+
+    /// Once more time went by: when all is done, tell what is another one and take the next step.
+    pub(super) fn tours(&self) {
+        let own = &self.toured;
+        let began = own.begun.get().unwrap_or_else(Instant::now);
+        own.begun.set(Some(began));
+        // A "wait" may take its own time on top; its ticks come late when the computer is busy.
+        let rest = Duration::from_millis(u64::from(own.rests.get()) * 2 * u64::from(TICK_MS));
+        let is_late = began.elapsed() > MOST + rest;
+        if let (Some(after), true) = (own.stops_after.get(), self.jobs.runs()) {
+            let since = own.job_since.get().unwrap_or_else(Instant::now);
+            own.job_since.set(Some(since));
+            if since.elapsed() >= after {
+                own.stops_after.set(None);
+                tells("  Stop is pressed while the job runs");
+                self.does(Does::Extract(super::extract::Act::Stop));
+            }
+        }
+        if self.is_at_work() && !is_late {
+            return own.quiet.set(0);
+        }
+        own.quiet.set(own.quiet.get() + 1);
+        if own.quiet.get() < QUIET + own.rests.get() && !is_late {
+            return;
+        }
+        if is_late {
+            let whats = [
+                (self.jobs.runs(), "a job"),
+                (!self.reads.borrow().is_empty(), "a file is read"),
+                (self.step.borrow().is_some(), "a step"),
+            ];
+            let what: Vec<&str> = whats.iter().filter(|own| own.0).map(|own| own.1).collect();
+            let what = if what.is_empty() {
+                let object = self.object.borrow();
+                let file = object.as_ref().map_or("", |own| own.file.as_str());
+                format!("nothing by name; the object is {file}")
+            } else {
+                what.join(", ")
+            };
+            fails(&format!("it still works after {} s: {what}", MOST.as_secs()));
+        } else if self.sees_model() && !own.is_asked.replace(true) {
+            let _ = std::fs::remove_file(small());
+            let _ = self.tell.send(Told::Keeps(small())); // gone only when all closes
+            return own.quiet.set(0);
+        }
+        self.tells_change();
+        own.is_asked.set(false);
+        own.rests.set(0);
+        own.quiet.set(0);
+        own.begun.set(None);
+        let Some(step) = tour::next() else {
+            unsafe { KillTimer(self.window.get(), TOUR) };
+            tells(&format!("The tour is over, {} steps went wrong", tour::wrong()));
+            let _ = std::fs::remove_file(small());
+            let _ = self.tell.send(Told::Does(Event::Close));
+            return;
+        };
+        tells(&format!("> {step}"));
+        self.takes_step(&step);
+    }
+
+    fn stand(&self) -> Stand {
+        let mut facts = BTreeMap::new();
+        for (place, all) in self.menus() {
+            marks(place, &all, &mut facts);
+        }
+        let mut puts = |name: &str, own: String| _ = facts.insert(name.into(), own);
+        puts("page", format!("{:?}", self.page.get()));
+        puts("game", self.which.get().map_or("", is).into());
+        puts("line", self.says.borrow().clone());
+        let object = self.object.borrow().as_ref().map(|own| own.file.clone());
+        puts("object", object.unwrap_or_default());
+        for (at, own) in windows().1.into_iter().enumerate() {
+            puts(&format!("window {}", at + 1), own);
+        }
+        for field in [Field::SaveTo, Field::Messages, Field::Files] {
+            let text = self.entries.text(field);
+            let last = text.lines().next_back().unwrap_or_default().to_string();
+            puts(&format!("{field:?}"), format!("{} lines, {last}", text.lines().count()));
+        }
+        if self.toured.is_asked.get() {
+            // How long its file is: another picture has nearly never the same.
+            let own = std::fs::read(small()).unwrap_or_default();
+            let sum = own.iter().fold(0_u32, |all, &own| all.rotate_left(5) ^ u32::from(own));
+            puts("picture", format!("{sum:08x}"));
+        }
+        let parts = self.parts.borrow().iter().map(told).filter(|own| !own.is_empty()).collect();
+        Stand { facts, parts }
+    }
+
+    fn tells_change(&self) {
+        let now = self.stand();
+        let before = self.toured.before.replace(now.clone());
+        let mut all = Vec::new();
+        for (name, own) in &now.facts {
+            match before.facts.get(name) {
+                Some(old) if old == own => {}
+                Some(old) if name != "picture" => all.push(format!("{name}: {old} -> {own}")),
+                Some(_) => all.push("the picture is another one".into()),
+                None if own == "off" || own.is_empty() || name == "picture" => {}
+                None => all.push(format!("{name}: {own}")),
+            }
+        }
+        for (name, own) in &before.facts {
+            if name.starts_with("window") && !now.facts.contains_key(name) {
+                all.push(format!("{name} is shut: {own}"));
+            }
+        }
+        let without = |own: &[String], other: &[String], sign: &str| {
+            let mut left = other.to_vec();
+            let mut found = Vec::new();
+            for part in own {
+                match left.iter().position(|own| own == part) {
+                    Some(at) => _ = left.swap_remove(at),
+                    None => found.push(format!("{sign} {part}")),
+                }
+            }
+            found
+        };
+        all.extend(without(&before.parts, &now.parts, "-"));
+        all.extend(without(&now.parts, &before.parts, "+"));
+        if all.is_empty() {
+            tells("  nothing is another one");
+        }
+        all.iter().take(MOST_LINES).for_each(|own| tells(&format!("  {own}")));
+        if all.len() > MOST_LINES {
+            tells(&format!("  … and {} more", all.len() - MOST_LINES));
+        }
+    }
+
+    /// Every command of the menus with that name; "all": of all of them.
+    fn of_menu(&self, wanted: &str) -> Vec<(String, String, Does, bool)> {
+        fn walks(place: &str, all: Vec<Line>, found: &mut Vec<(String, String, Does, bool)>) {
+            for line in all {
+                match line {
+                    Line::Inside(text, inside) => walks(&text, inside, found),
+                    Line::Does { does: Does::NotNow, .. } | Line::Rule => {}
+                    Line::Does { text, does, is_switch, .. } => {
+                        found.push((text, place.into(), does, is_switch));
+                    }
+                }
+            }
+        }
+        let mut found = Vec::new();
+        for (place, all) in self.menus() {
+            walks(place, all, &mut found);
+        }
+        // "Studio light: City" is "Studio light" with what is on.
+        let plain = |place: &str| place.split_once(": ").is_some_and(|own| own.0 == wanted);
+        found.retain(|own| wanted == "all" || own.1 == wanted || plain(&own.1));
+        found
+    }
+
+    fn takes_each(&self, of: &str) {
+        let skipped = self.toured.skipped.borrow();
+        let is_left = |own: &String| !skipped.contains(own);
+        let steps: Vec<String> = match of {
+            "part" => {
+                let parts = self.parts.borrow();
+                let used = parts.iter().filter(|own| own.is_used() && !own.text.is_empty());
+                used.map(|own| own.text.clone())
+                    .filter(is_left)
+                    .map(|own| format!("press? {own}"))
+                    .collect()
+            }
+            "line" => {
+                let menu = self.toured.menu.borrow();
+                let names = menu.iter().map(|own| own.0.clone()).filter(is_left);
+                names.map(|own| format!("choose {own}")).collect()
+            }
+            _ => {
+                let own = self.of_menu(of).into_iter().filter(|own| is_left(&own.0));
+                own.flat_map(|(name, place, _, is_switch)| {
+                    vec![format!("do? {name} @ {place}"); if is_switch { 2 } else { 1 }]
+                })
+                .collect()
+            }
+        };
+        if steps.is_empty() {
+            fails("there is none");
+        }
+        tour::comes_first(steps);
+    }
+
+    fn takes_step(&self, step: &str) {
+        let (word, rest) = step.split_once(' ').unwrap_or((step, ""));
+        let rest = rest.trim();
+        let window = self.window.get();
+        // A step that "each" listed can be gone or grey after the ones before it: that is told,
+        // and is no fault of the window.
+        let (word, is_listed) = word.strip_suffix('?').map_or((word, false), |own| (own, true));
+        let fails = |why: &str| {
+            if is_listed {
+                tells(&format!("  after the steps before it: {why}"))
+            } else {
+                fails(why)
+            }
+        };
+        match word {
+            "do" => {
+                let (name, place) = rest.split_once(" @ ").unwrap_or((rest, "all"));
+                match self.of_menu(place).into_iter().find(|own| own.0 == name) {
+                    Some(own) => self.does(own.2),
+                    None => fails("there is no such command, or it is grey"),
+                }
+            }
+            "press" => {
+                let (name, number) = match rest.rsplit_once(" #") {
+                    Some((name, own)) => (name, own.parse().unwrap_or(1)),
+                    None => (rest, 1_usize),
+                };
+                let all = self.parts.borrow().clone();
+                let mut own = all.iter().filter(|own| own.is_used() && own.text == name);
+                match own.nth(number.max(1) - 1).and_then(|own| own.does) {
+                    Some(own) => {
+                        unsafe { SetFocus(window) }; // as a click does (`presses`)
+                        self.does(own);
+                    }
+                    None => fails("there is no such button, or it is grey"),
+                }
+            }
+            "slide" => {
+                let all = self.parts.borrow().clone();
+                let is_slider =
+                    |own: &&Part| matches!(own.kind, Kind::Slider(_) | Kind::Position(_));
+                let mut own = all.iter().filter(is_slider);
+                let (number, to) = rest.split_once(' ').unwrap_or((rest, ""));
+                let number = number.parse::<usize>().ok().and_then(|own| own.checked_sub(1));
+                match (number.and_then(|at| own.nth(at)), to.parse::<f32>()) {
+                    (Some(Part { place, does: Some(does), .. }), Ok(to)) => {
+                        let wide = (place.right - place.left) as f32;
+                        self.slides_to(*does, place.left + (wide * to) as i32);
+                    }
+                    _ => fails("there is no such slider"),
+                }
+            }
+            "light" => {
+                let (number, how) = rest.split_once(' ').unwrap_or((rest, "twice"));
+                let at = number.parse::<usize>().unwrap_or(1).max(1) - 1;
+                let share = how.parse::<f32>().unwrap_or(0.5);
+                match self.clicks_light(at, share, how == "twice") {
+                    Some(own) => tells(&format!("  {own}")),
+                    None => fails("the light settings have no such slider now"),
+                }
+            }
+            "row" => {
+                let (number, how) = rest.split_once(' ').unwrap_or((rest, ""));
+                let (list, line) = (self.places.get().list, self.letters.borrow().line);
+                let row = number.parse::<i32>().unwrap_or(1).max(1) - 1;
+                let x = (list.left + list.right) / 2;
+                let y = list.top + 1 + row * (line + 1) + line / 2;
+                if y >= list.bottom {
+                    fails("so many rows are not to be seen");
+                } else if how == "menu" {
+                    self.asks_object(x, y);
+                } else {
+                    self.presses(x, y, false);
+                    self.releases(x, y);
+                }
+            }
+            "choose" => {
+                let own = self.toured.menu.borrow().iter().find(|own| own.0 == rest).cloned();
+                own.map_or_else(|| fails("the menu has no such line"), |own| self.does(own.1));
+            }
+            "each" => self.takes_each(rest),
+            "skip" => {
+                let own = rest.split(';').map(|own| own.trim().to_string());
+                self.toured.skipped.borrow_mut().extend(own);
+            }
+            "game" => {
+                let at = self.installs.borrow().iter().position(|own| is(own.0).ends_with(rest));
+                at.map_or_else(|| fails("it is not there"), |own| self.does(Does::Game(own)));
+            }
+            "open" => self.opens_marked(Some(&(rest.into(), String::new()))),
+            "search" => unsafe {
+                SetFocus(self.search.get());
+                SetWindowTextW(self.search.get(), wide(rest).as_ptr());
+            },
+            "write" => {
+                let (name, text) = rest.split_once(' ').unwrap_or((rest, ""));
+                match Field::named(name) {
+                    Some(own) => self.entries.set(own, text),
+                    None => fails("there is no such field"),
+                }
+            }
+            // What stands in a field, a line each: fields draw themselves and are in no part.
+            "reads" => match Field::named(rest) {
+                Some(own) => {
+                    let text = self.entries.text(own);
+                    tells(&format!("  {rest} has {} line(s)", text.lines().count()));
+                    text.lines().for_each(|own| tells(&format!("  | {own}")));
+                }
+                None => fails("there is no such field"),
+            },
+            "key" => {
+                let Some((code, held)) = key(rest) else { return fails("there is no such key") };
+                let mut all = [0_u8; 256];
+                for (own, code) in held.into_iter().zip([CONTROL, ALT, SHIFT]) {
+                    all[code as usize] = if own { 0x80 } else { 0 };
+                }
+                let message = if held[1] { SYSTEM_KEY_DOWN } else { KEY_DOWN };
+                unsafe {
+                    let focus = GetFocus();
+                    let to = if focus.is_null() { window } else { focus };
+                    let whose = match to {
+                        _ if to == window && focus.is_null() => "the window; nothing has the keys",
+                        _ if to == window => "the window",
+                        _ if to == self.search.get() => "the search",
+                        _ if to == self.picture.get() => "the picture",
+                        _ => "another field or window",
+                    };
+                    tells(&format!("  the key goes to {whose}"));
+                    SetKeyboardState(&all);
+                    PostMessageW(to, message, code, 0);
+                }
+            }
+            "sign" | "pull" => {
+                let (from, to) = rest.split_once(' ').unwrap_or((rest, rest));
+                let (list, line) = (self.places.get().list, self.letters.borrow().line);
+                let number = |own: &str| own.parse::<i32>().unwrap_or(1).max(1) - 1;
+                let height = |own: &str| list.top + 1 + number(own) * (line + 1) + line / 2;
+                let x = if word == "sign" { list.left + 27 } else { (list.left + list.right) / 2 };
+                let to = height(to);
+                self.presses(x, height(from), false);
+                let place = |y: i32| (y as isize) << 16 | x as isize;
+                unsafe {
+                    SendMessageW(window, MOUSE_MOVE, 1, place(to - 1));
+                    SendMessageW(window, MOUSE_MOVE, 1, place(to));
+                }
+                self.releases(x, to);
+                tells(&format!("  chosen: {}", self.list.picked().join(", ")));
+            }
+            "wheel" => {
+                let (place, notches) = rest.split_once(' ').unwrap_or((rest, "1"));
+                let notches = notches.parse::<i16>().unwrap_or(1);
+                let is_list = place == "list";
+                let to = if is_list { window } else { self.picture.get() };
+                let mut own = self.places.get().list;
+                unsafe {
+                    if !is_list {
+                        GetClientRect(to, &mut own);
+                    }
+                    let mut at =
+                        Point { x: (own.left + own.right) / 2, y: (own.top + own.bottom) / 2 };
+                    ClientToScreen(to, &mut at);
+                    let before = self.list.first();
+                    let word = usize::from((notches * 120) as u16) << 16;
+                    let long = (at.y as u16 as isize) << 16 | at.x as u16 as isize;
+                    SendMessageW(to, WHEEL, word, long);
+                    tells(&format!("  first row of the list: {before} -> {}", self.list.first()));
+                }
+            }
+            "size" => {
+                let own = rest.split_once(' ').unwrap_or((rest, ""));
+                let [wide, high] = [own.0, own.1].map(|own| own.parse::<i32>().unwrap_or(0));
+                unsafe {
+                    ShowWindow(window, 1); // SW_SHOWNORMAL: a zoomed one keeps its size
+                    SetWindowPos(window, null_mut(), 40, 40, wide, high, NO_ACTIVATE_NO_ORDER);
+                }
+                let own = self.inside();
+                tells(&format!("  inside it is {} x {}", own.right, own.bottom));
+            }
+            "answer" => tour::answers(rest),
+            "stop" => {
+                let seconds = rest.parse::<f64>().unwrap_or(1.0);
+                self.toured.stops_after.set(Some(Duration::from_secs_f64(seconds)));
+                self.toured.job_since.set(None);
+            }
+            "wait" => {
+                let ticks = rest.parse::<f64>().unwrap_or(1.0) * 1000.0 / f64::from(TICK_MS);
+                self.toured.rests.set(ticks as u32);
+            }
+            "tells" => {
+                let all = self.parts.borrow().clone();
+                for own in all.iter().filter(|own| !told(own).is_empty()) {
+                    let about = own.does.map(hint::about).unwrap_or_default();
+                    let about = own.hint.as_deref().unwrap_or(about);
+                    let about = if about.is_empty() { "" } else { &format!("  ({about})") };
+                    tells(&format!("  {}{about}", told(own)));
+                }
+                // What draws itself is in no picture of the window.
+                let own = self.places.get();
+                for (name, own) in [("list", own.list), ("3D", own.picture), ("Info", own.about)] {
+                    let is_there = own.right > own.left && own.bottom > own.top;
+                    let Rect { left, top, right, bottom } = own;
+                    let place = format!("{left},{top} to {right},{bottom}");
+                    tells(&format!(
+                        "  place of {name}: {}",
+                        if is_there { &place } else { "none" }
+                    ));
+                }
+            }
+            "picture" => {
+                let name = PathBuf::from(rest).file_stem().map(OsStr::to_os_string);
+                let name = name.unwrap_or_default().to_string_lossy().into_owned();
+                let _ = self.tell.send(Told::Saves(name)); // gone only when all closes
+            }
+            "look" => {
+                let mut all = windows().0;
+                all.sort_by_key(|own| *own != window);
+                for (at, own) in all.into_iter().enumerate() {
+                    let to = PathBuf::from(rest);
+                    let to = if at == 0 {
+                        to
+                    } else {
+                        let name = to.file_stem().unwrap_or_default().to_string_lossy();
+                        to.with_file_name(format!("{name}_{}.png", at + 1))
+                    };
+                    match seen::keeps(own, &to) {
+                        Ok([wide, high]) => tells(&format!("  {} {wide}x{high}", to.display())),
+                        Err(why) => tells(&format!("  window {}: {why}", at + 1)),
+                    }
+                }
+            }
+            "shut" => {
+                let others = windows().0.into_iter().filter(|own| *own != window);
+                others.for_each(|own| unsafe { _ = PostMessageW(own, CLOSE, 0, 0) });
+            }
+            _ => fails("there is no such step"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keys_have_names() {
+        assert_eq!(key("ctrl+k"), Some((0x4B, [true, false, false])));
+        assert_eq!(key("alt+left"), Some((0x25, [false, true, false])));
+        assert_eq!(key("F5"), Some((0x74, [false; 3])));
+        assert_eq!(key("f"), Some((0x46, [false; 3])));
+        assert_eq!(key("+"), Some((0xBB, [false; 3])));
+        assert_eq!(key("nothing"), None);
+    }
+
+    #[test]
+    fn a_menu_is_told_with_its_marks_and_keys() {
+        let inside = vec![Line::choice("Best", true, Does::Level(None))];
+        let all = [
+            Line::switch("Grid", "G", true, Does::Details),
+            Line::Rule,
+            Line::Inside("Detail".into(), inside),
+            Line::new("Gone", "", Does::NotNow),
+        ];
+        let (mut own, mut told) = (Vec::new(), Vec::new());
+        lines(&all, 0, &mut own, &mut told);
+        assert_eq!(told, ["✓Grid  <G>", "--", "Detail >", "  ●Best", "Gone (grey)"]);
+        assert_eq!(own.len(), 2);
+        let mut found = BTreeMap::new();
+        marks("View", &all, &mut found);
+        assert_eq!(found["Grid @ View"], "on");
+        assert_eq!(found["Best @ Detail"], "on");
+    }
+}

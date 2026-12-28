@@ -1,0 +1,917 @@
+# Cloth, wind and plants (Anno 1800 + Anno 117)
+
+Cloth solver, banners and sails, plant and grass sway.
+
+Inside a section, entries are in the order they were written; a later one can correct an earlier one.
+
+## Contents
+
+- [Open issues](#open-issues)
+- [Sails, banners and swaying plants](#sails-banners-and-swaying-plants)
+- [Cloth levels](#cloth-levels)
+- [The wind, Anno 1800 (2026-12-23)](#the-wind-anno-1800-2026-12-23)
+- [The wind, Anno 117 (2026-12-23)](#the-wind-anno-117-2026-12-23)
+- [Sails and flags, Anno 117 (2026-12-24)](#sails-and-flags-anno-117-2026-12-24)
+- [Sails that are taken in, and cloth that blows by itself, Anno 117 (2026-12-24)](#sails-that-are-taken-in-and-cloth-that-blows-by-itself-anno-117-2026-12-24)
+- [Colours of placed props, Anno 1800 (2026-12-24)](#colours-of-placed-props-anno-1800-2026-12-24)
+- [Plants and grass on decals, Anno 117 (2026-12-24)](#plants-and-grass-on-decals-anno-117-2026-12-24)
+- [The wind on cloth whose object stands turned, turns, or shares its movement, both games (2026-12-27)](#the-wind-on-cloth-whose-object-stands-turned-turns-or-shares-its-movement-both-games-2026-12-27)
+
+## Open issues
+
+- DONE, from "Cloth levels": colliders of Anno 1800 cloths (CollisionIndex), since 2026-12-25, see there. RIPPLES_ENABLED is drawn since 2026-12-24 ("Ripples in the surface of cloth, both games").
+
+Also open, inside an entry:
+
+- "Sails, banners and swaying plants": search for "is OPEN there"
+
+## Sails, banners and swaying plants
+
+- FIXED (1800 CLOTH drawn flat in bind pose): sails, banners and flags now move in the viewer. Engine: the motion is the CPU solver (CClothManager, ANNO1800-04-RDM-MESH-SKELETON.md section 8); 1800 cloth.fx (game data/shaders/fx/cloth.fx) only reads the simulated positions from cClothSimVertices, and its cClothRippleTex is a pixel-shader normal effect that moves no vertex. The C4b stream on cloth meshes is the per-vertex pin/flag word (b0 >= 128 or white pins; b2 rope ribbon sides; b1 group; b3 tear level). app/cloth_1800.py ports the step (Verlet with gravity and wind along the normal, tether to the nearest pin at 1.2 x the path, 1 Jacobi edge pass at LOD 0 damped 0.5^(30 dt), pins lerped back; 66 ms cap; the 1800 global-wind gust formula) from the anno-editor port (formats/src/cloth.rs), whose order matches section 8.4. viewer_cloth.py runs one state per cloth primitive on the playback clock (ambient wind = 1800 Moderate 1.111 along +X, mirrored with the 1800 X mirror) and gl_viewer.update_cloth rewrites those corners with glBufferSubData. 117 cloth stays in bind pose (only 1800 materials get clothSim). The viewer's C4b note now says "cloth pin flags" for CLOTH entries (the record had no cloth key, so it said "engine use unknown"), and a CLOTH entry is drawn two-sided even when its material names only a diffuse. Game data (tools/dev/audit_cloth_1800.py): 1,251 entries in 415 cfgs, every mesh carries C4b and at least one pin, none fully pinned, 2 s under wind: 0 diverge, pins at rest, 1,209 move; median 25 particles (max 768), step 0.07 ms median (2.2 ms max). Clipper sails: 25 particles, 10 pins, up to 25-37 cm of motion in 3 s (residual 0.02). Not done: the ripple normal texture, colliders (masts), damage tearing, finer LODs near the camera, and the local-wind mode (1,209 entries allow it; the instance flag that turns it on is not traced, so all use the ambient wind). Checked in the 1800 exe (Anno1800.exe.bndb): colour decode sub_141c7ea10 is the same rule byte for byte (b0 bit 7 pins, white = b0..b2 255 drops group and merge; b0 bit 6 also marks up to two vertices that give a direction, unused here), step sub_141c850e0, Verlet sub_141c830a0, Jacobi pass sub_141cf0d80, apply sub_141c83590, wind sub_141d86930 (the global and local formulas match), reset sub_141c84da0. Two fixes from it: the step runs int(1.3^lod*3-1)-2 plain passes plus one measuring pass, so LOD 0 relaxes once per frame (not 3+1), and sub_141c830a0 rescales the rotated gravity and wind to their own length, so the placement scale does not touch forces. Tests: tests/test_cloth_1800.py.
+- FIXED (117 grape vines flat green quads + 117 tree trunks swaying, 2026-12-10): (1) 117 model_pbr.fx defines USE_ALPHA_REF like 1800 (model_common.fxh:535 MSAA test, :595 prepass), so ShaderID 8 discards texels below MATERIAL_ALPHA_REF with no CFG flag; the viewer only did this for 1800. field_grapes vine diffuse has 77 % of texels below 0.3, so its cards were solid quads. Now 117 ShaderID 8 is MASK at 0.3 too (the 3 vine materials verified MASK 0.3 in the built package). (2) model_base.fxh:35 turns on the vertex colour for MODEL_TREE_SHADER / APPLY_COLOR_ON_LEAFS_ONLY (all model_tree.fx), ENABLE_CAM_DEPEND_ALPHA, PLANT_VERTEX_AO_ENABLED, MATERIAL_BLEND_ENABLED and VERTEX_COLOR_WIND_RIPPLES_ENABLED, and C4b.r is the "trunk/leaf mask" (:136). The viewer only read it for the two terrain/pivot flags, so tree bark got leaf mask 1 and took full branch + ripple motion. field_olives bark now: 0 cm at the base, 0.7-0.8 cm max in the lower metre (was 5-7 cm), leaves unchanged. Tests: test_default_shader_alpha_test (117 cases), test_plant_wind_117 (mask rule, bark from colour, base stays put). Full suite 1,107 OK.
+- FIXED (117 plants still, 2026-12-10): Anno 117 vegetation now sways in the viewer (app/plant_wind_117.py, through plant_wind_1800's vertex stream as modes 4/5 plus a fourth attribute a_wind3, location 8). Scope from a scan of every 117 CFG: ShaderID 21 grass (1,890 materials), 22 plant (9,628), 23 tree (1,382) define ENABLE_WIND_MOVEMENT (model_grass/plant/tree.fx); 256 of them set ENABLE_RIVER_PLANT. Transcribed from 117 shaders.rda: model_common.fxh:263-287 -> functions_wind.fxh ComputeWind (:214; LeafRippleSpeedTree :184 with TeaRand functions.fxh:1046, BranchWind :168, GlobalWindSpeedTree :137, WindGustStrength :61 from cWindTex data/base/graphics/engine/noise/wind_texture.dds and cNoiseTex2 noise01_0.dds), the per-material Wind [ModelPlant] block (defaults GetDefaultModelPlantMaterial :120), the wildfire lerp every plant effect compiles (saturate(0 + 0.3): 70 % of the sway), ColorBoost on the albedo (:1038), and functions_vegetation.fxh ComputeRiverMovement (:68). Leaf mask = C4b .r only with VERTEX_COLORED_TERRAIN_ADAPTION / _LOCAL_PIVOTS (model_base.fxh:29; 5,675 materials), else 1. Wind: <WindStrength> 1.111 (76 of the 117 ambients), direction (1, 0) (no ambient authors one; anno-editor's 117 port uses (1, 0)). Stated choices, no shipped value: GetWindDistanceFactor (fade 30-100 FOV-scaled m from the camera) is taken as 1 because FOV.w is unknown; trees never author cWindColorBoost, taken as 0. 117 materials keep cDiffuseColor (no 1800 plant tint). 117 packages carry the Anno1800MirrorX root like 1800, handled. Checks: tests/test_plant_wind_117.py (25: settings, cfg record, hand-worked bend / pivot / river / TEA values, corner layout, river axis, glb material + engine maps, package rebase of gustTexture, cache key, GL readback vs CPU incl. TeaRand bit-exact, gust textures, mirrored packages; GL vs CPU < 2e-4 m without the ripple, whose 4e5-rad float32 phase is bounded by its 4 mm amplitude). Real renders (headless MeshViewer, t=0 vs 1.5 / 3 s): acacia_01 13-20 % of pixels, wall_01_corner_360 1.3-2.8 %, wall_01_o 3.4-4.9 %, same clock twice 0 pixels; acacia (0.94 m tall at scale 1) sways up to 8 cm. Full suite 1,101 OK. River plants (178 CFGs, e.g. cdlc02 waterplants/blue_lotus_01: all 214 triangles mode 5, no gust maps as ComputeRiverMovement reads none): 11-16 % of pixels, same clock twice 0. Known, not fixed: decode_image upscales the 256 px cWindTex 4x (Lanczos, non-wrapping) before the viewer fits it to 512; against the source DDS that shifts the gust factor by 0.15 % on average, 1.4 % at worst, so it is left in the shared decoder. 117 PROP_TINT_ENABLED (model_common.fxh:240 ApplyPropTint, functions_vegetation.fxh:5: the 1800 tint formula, multiplied into the object colour on every vertex) is not ported: of all 117 CFG materials only one enables it (base celtic bush_fern_03.cfg, ShaderID 22) and its cPropTintTex is empty, so it tints nothing in the shipped data. Review fix (same day): the river direction was reversed on every mirrored model (every package of both games): _note_117 treated the viewer matrix as S M S, but it is S M (Anno1800MirrorX root over the placement, as centre_x already assumed), so the game +x axis is (matrix[0] * mirror, matrix[2]), functions_vegetation.fxh:75. Test test_river_direction_under_the_package_mirror; suite 1,102 OK.
+- FIXED (plants still): 1800 Plant and Grass props now sway in the viewer's vertex shaders (app/plant_wind_1800.py, included by every gl_viewer VS incl. shadow and skinned), transcribed from the shipped shaders: prop_plant.fx:461-468 + functions.fxh:728-762 ComputeWind (leaf 0.06 x scale.y x foliage mask = first byte of _ANNO_C4B_0, trunk 0.25 x scale.y), prop_terrain_object.fxh:350-362 for Grass (jitter along the wind, leaf 0.05 x scale.y x pos.y, trunk 0.4 x scale.y x 8), and FARM_FIELD_WIND functions_prop.fxh:230-301 ComputeFieldWind with cNoiseTex2 = noise01 and the cWindColorBoost albedo boost. ComputeWind is live (the commented copy in functions_prop.fxh:221 is an older overload), which settles ANNO1800-12 §O 9; the .prp cTrunkWindDeflection / cLeafWindDeflection are not read by the shader. Wind = Moderate WindStrength 1.111, direction (1, 0), in game space (positions un-mirrored from the viewer's X mirror and back); the clock is the viewer playback clock. 117 is untouched (glb_materials gates plantWind on game 1800). Verified: GL readback of the viewer's GLSL vs the CPU reference < 2e-4 m for plant, grass and field wind (nearest-texel noise; linear filtering adds < 1 % of a gust from GPU weight precision); real scenes rendered at t = 0 / 1.5 / 3 s: Ruined village soil 01 29,668 wind triangles, 2.5 % of pixels change (palms, bushes, grass, fields only), Heavy colony 01 module slot 01 1,670, 0.22 % (only its bushes); same t twice is pixel-identical. Test: tests/test_plant_wind_1800.py.
+  - FIXED (review of the plant wind): (1) sway kept every vegetation scene redrawing ~30 times a second forever (the fans-loud bug water had): plant wind now follows the water idle rule (stops 20 s after the last input, Play checkbox shown) and resumes at the clock it stopped on instead of popping ahead; (2) prop_decal_detail.fx (1,150 "Decal Detail" PRPs) runs the same grass ComputeWind (:253-262, no FARM_FIELD_WIND branch) and was drawn still; (3) plant_wind_1800.py decides the GLB plantWind record but was not in CONVERSION_MODULES, so its changes would not reach cached GLBs; (4) the wind vertex buffer was not deleted with the renderer. Checked, fine: foliage mask byte order (palm trunks 0.00, fronds 0.90-0.94, dead trees 0), noise01_0.dds is the picked cNoiseTex2 (the shared decoder smooth-upscales it, as for water). Pick and water-depth passes reuse the frame's wind uniforms (picking hits the swayed pose). Farm fields (production_colony02_01 package + field_01): field wind (mode 3) runs, 15-25 % of pixels change in a field close-up, gusts lean ~1 m crops by up to ~1 m (5 x 1.111 x height factor x noise, the shipped formula); the dark patches inside the field are there at t = 0 too. Wind data build: 2-6 ms. Skinned path: hacienda_main_01 (the only 1800 building cfg with both clips and plant props) draws with the skinned program and its palms and hedges sway (0.73 % of pixels). The wind buffer build there took 45 ms of the Tk thread; non-plant blocks are now zero-filled in one step (19 ms, output identical). Checked, not a bug: plant cutout at cAlphaRef matches prop_plant.fx (no MSAA: AlphaTest(a, alphaRef); with MSAA the A2C midpoint is (0.5 + ref) / 2; the x0.25 test is only an early out). Dark patches in farm fields, checked, not a bug: the plant diffuse textures themselves have 10-12 % near-black texels (< 40/255) above the cutout; front faces render 13.6 % dark pixels, back faces 21 %. prop_plant.fx declares SV_IsFrontFace but never flips the normal, so back faces are not lit differently in the game either; cDiffuseColor on field PRPs is 1.0 (16 use 1.181) and is read into the prop colour.
+  - FIXED (material colour in gamma space): the viewer multiplied cDiffuseColor (baseColorFactor) into the texture before decoding sRGB, so every non-white factor drew as factor^2.2 (1.18 -> 1.44; the DIFFUSE_ENABLED=0 constant 0.5 -> 0.22). model_common.fxh:325/385 and prop_plant.fx multiply after GammaToLinear, as glTF does. Now albedo = decode(tex) x factor. Affects every material with a non-white factor, models included. Anno 117 checked too (shaders.rda data/shaders/include/model_common.fxh:731): Albedo = Diffuse.rgb * DiffuseColor after the linear (sRGB-format) sample, the same order, so the fix is right for both games. CORRECTED (2026-12-23): the order was right, but the colour itself also has to be raised to 2.2, which both engines do before the shader; until then colours drew too bright. See [rendering and materials](rendering-and-materials.md#material-colours-in-the-viewer-2026-12-23).
+  - CORRECTED (2026-12-23): multiplying after the decode is right, but the factor itself must be made linear too (both exes, value type `color`): see [blender-and-export.md](blender-and-export.md#open-in-blender-looked-soft-and-flat-2026-12-23).
+  - FIXED (1800 vegetation tint): prop_plant.fx:578 applies cDiffuseColor only where foliageMask > 0 (trunks keep the texture colour); prop_grass (prop_terrain_object.fxh:423) and prop_decal_detail.fx:289 never read it. 225 of 488 Plant PRPs and 40 Grass PRPs carry a non-white value (0.86-1.65). The viewer tinted whole materials. Now: plant_wind_1800 passes the interpolated foliage mask (v_wind_tint) and the fragment tints where it is > 0; 1800 Grass / Decal Detail materials get a white factor in glb_materials. Open: the engine-set per-instance ObjectColor (UnpackPropColor; cfg <Prop> entries carry no colour, only FileName/Position/Rotation/Scale/Flags), the island terrain tint (cUseTerrainTinting) and decal detail's x2 are not modelled. Evidence (Downloads/docs/anno1800: 12-PROPS-RENDER §4.4, 03-CFG-OBJECT-CONFIG §O 1, 07-ISLAND-DOCUMENTS PropGrid): the colour is the island's PropGrid/Instances/None/Color (0..2, packed /127.5 then GammaToLinear); example islands hold 1.0 and values near 0.51-0.58; how cfg-embedded props get theirs is OPEN there. Left at neutral 1.0: applying decal detail's x2 against an unknown instance colour would double those props on a guess. Binary follow-up (Anno1800.exe, 2026-12-10): ANNO1800-11-VEGETATION §5 proves from a frame capture that the instance colour is the PRP's own <Colors> palette (Color0..N, packed authored*127.5; generated vegetation picks entry hash & 0xf, stored in the instance flag word +0x80 bits 6..9 by FUN_141f02fa0; a PRP without <Colors> sends quiet-NaN 0x7fc00000). The packer itself was not found: the only 127.5f (0x1582274a4, in the protected .text1) has no RIP-relative SSE/AVX operand and no immediate use anywhere in the executable sections (scan of the 430 MB image), and the instance allocator sub_141e92ec0 does not set the palette bits. So the palette entry, if any, used for props placed inside a building cfg is still unknown; next step would be a frame capture of a placed building. Palette check (same day): Plant 228/488, Grass 42/49, SimplePBR 56/1464 PRPs carry <Colors> (entry mean 0.70 / 0.78 / 0.76, median spread inside a palette 0.09); Decal Detail 0/1150, so its x2 never meets a palette. IslandEditor-Old applies the palette to building placement parts with a position hash (PropModels.PlacementLoad.cs:585-590, labelled a viewer rule). But of the five instance colours VEGETATION §5 lists from the capture, only 0xff454e3c equals a PRP palette entry (mountain_jungle_tree_01.prp 0.541/0.616/0.467); the other four match none of 3,405 PRPs (3,435 in the archives). So "instance colour = a palette entry" is not established for most instances (island PropGrid Color is the likelier source), and the viewer keeps the neutral 1.0: a palette tint would darken about half of all vegetation by ~2x (0.70^2.2 = 0.46) on a rule that fails 4 of 5 captured samples. Tests: tests/test_plant_wind_1800.py (GL readback of the mask, glb factor per type and game).
+  - FIXED (package merge dropped nested texture indices): package_glb._rebase_material rebased alphaFade but not water (flow/foam/noise) or plantWind (noise, propTint) texture indices, so in every cfg package those maps were whichever part texture held that index (agriculture_01_field_04: the unrebased propTint index 2 landed on the package's noise01, 128x128, instead of field_noise_01, 256x256). Farm-field gusts and package water sampled the wrong image. Now ANNO_NESTED_TEXTURE_SLOTS lists all three. Audit: every texture index glb_materials writes (annoNormal/annoMetal, dye/glow masks, splat, alphaFade, water, plantWind) is now rebased. Checked on s02_fountain_elephant_2x3_01: the water noise is noise01 (128x128, mean RGB 0.076/0.387/0.387, same as an independent decode) and the foam is foam01 (mean 0.23/0.26/0.05 vs 0.232/0.26/0.054). Test: tests/test_plant_wind_1800.py.
+  - FIXED (1800 crop prop tint): prop_plant.fx:491-505 PROP_TINT_ENABLED (36 Plant PRPs, all field_noise_01, BC7_UNORM 256x256, tiling 0.79-10, intensity 0.35-0.65) tints foliage by lerp(1, map(xz / 256 * tiling, v flipped), intensity) at the rigid world position. The loader now keeps the DDS size in the PNG (annoSourceSize; textures are fitted to 1024), glb_materials records plantWind.propTint, and plant_wind_1800.apply_prop_tints samples it per corner on the CPU after the model is read (a_wind2, location 7). agriculture_01_field_04: 240 corners, tint 0.61-0.77, worst difference to an independent sample of the game DDS 0.008. The world origin is the package origin, not the island's, so the pattern is offset from the game's. Tests: tests/test_viewer_idle_loop.py (+3), tests/test_plant_wind_1800.py.
+
+## Cloth levels
+
+User: "every banner doesnt swing naturaly like in the game", hospital GUID 6355.
+
+- CAUSE: the viewer simulated only the authored mesh (level 0, the coarsest; its comment called it the closest). flag_02.rdm has 16 points and one relaxation pass, so it swung as a flat board and slid up to 13.6 cm sideways.
+- PROVEN (Anno1800.exe): level = int((1 - clamp((distance - 20) * k / 60, 0, 1)) * 7), one step every eighth frame (`0x141d88420`); level n + 1 splits edges longer than 0.5 / 1.3^n m, longest first (`0x141c7fe80`, `0x141c7c330`); midpoints average their ends, take the shorter tether plus half the edge, and are pinned only on an edge whose groups (b1 >> 4) differ by one (`0x141c7efd0`, `0x141c7d110`, `0x141c859c0`); passes int(1.3^level * 3 - 1) - 2 plus one; all cloths drop a level above 320000 edge passes (`0x141d863b0`).
+- FIXED: `cloth_refine` (then `cloth_refine_1800`) splits, `cloth_levels_1800` reads the level constants from the installed exe, `viewer_cloth.refine_parts` draws and simulates the finer triangles.
+- MEASURED (hospital banner, app path): 127 points at level 7, sideways drift 13.6 -> 3.5 cm at 60 fps, 2.9 ms per banner and step (was 0.06).
+- LIMIT (since 2026-12-25): with rust/cloth the game's own, 320000, read from each exe (1800 `0x141d8659d`, 117 `0x14acd6350`). It counts the edges of a level (mesh +0x180: 1800 `0x141c7e39d` and `0x141cf0da9`, 117 `0x14231119b`) times its passes. Without the library `STEP_BUDGET` stays at 12000; the log says when a level is lowered ("cloth level lowered"). The clipper at full screen keeps 160 pictures a second; its cloth costs 1.0 instead of 0.4 ms.
+- COLLIDERS, Anno 1800 (2026-12-25). SEEN: masts stuck through nearly every square sail, because `cloth_1800` ignored `<CollisionIndex>`.
+  - PROVEN (Anno1800.exe): reader of `<Collisions>` `0x141c949a0` (Length, Radius; Extents.x, .y, .z), name table `0x1451f0840` (Plane, Cylinder, Sphere, Box). The driver `0x141d88420` fills the list of a cloth (+0xd8) with the shapes its `<CollisionIndex>` (`0x141c931b0`, kept at +0xd0) names, if they are on (bit 0 of +0x38). The step `0x141c850e0` goes over that list behind the pins (`0x141c85842` to `0x141c8594e`).
+  - PROVEN: space `0x141c87d70`; pushing in slot 4 of the vtables `0x1451f0470` (Plane), `0x1451f0500` (Cylinder), `0x1451f0868` (Sphere), `0x1451f0548` (Box). Compared loop by loop with 117: the same rule. Margin: half the longest edge (+0x218, written at `0x14f90ca20`), at most 0.25 / 1.3^(level - 1); a plane has none. The three numbers are read from the installed exe; without them the cloth hangs on nothing (reported).
+  - PROVEN (installed Anno 1800 exe, 2026-12-26): bit 0 of +0x38 is NOT set when the file is loaded. The runtime COLLISION part class
+    (table `0x1451efd08`, slot +8 `0x1407d2170` returns 9) starts with `+0x38 = 0` (constructor `0x141c94160` at `0x141c941a6`;
+    reset `0x141c94230` at `0x141c9424c`) and `+0x40 = 0`. Its shape pointer `+0x40` is built later by `0x141c946d0` from config
+    `+0x10 -> +0x68` (the `CollisionType` shape object, pools at global `0x1462BC7F8`). The sole writer of bit 0 is the part update
+    `0x141c94270` (`ZCC::vfunc11`, slot +0x58 of `0x1451efd08`): it clears bit 0 at `0x141c94284` (`and dword ptr [rcx+38h],0FFFFFFFEh`),
+    returns false if the config byte at `+0x18` has bit 0 (`0x141c9429f`), a child check fails (`0x141c942c0..c8`), or `+0x40` is null
+    (`0x141c94361..68`); otherwise it copies the current state record's place/turn into the shape object (`+0x10`, `+0x20`, at
+    `0x141c94383..97`) and sets bit 0 (`mov ecx,[rdi+38h]; or ecx,1; mov [rdi+38h],ecx` at `0x141c9439b..a1`). The same call also clears
+    bit 0 of the state record's `+0x38` at `0x141c942a7` before testing. The parent FILE runtime `ZCR::vfunc11` `0x141ca0d00` calls its
+    children's slot +0x58 (`0x141ca0e5d`), so this runs whenever the placed object's scene part is updated with a state record.
+  - PROVEN: the cloth list filler `0x141d88020` (called from cloth `UpdateLOD` `0x141d863b0` at `0x141d864b7`, before the level
+    update `0x141d88420`) reads `test byte ptr [rbx+38h],1` at `0x141d882db` and adds `[rbx+0x40]` to the cloth's collision list only
+    when bit 0 is up (`0x141d882e1..0x141d88311`). So a shape is on only while its COLLISION part passes the part update (not hidden
+    by state/config) and its shape object exists; it is dynamic per update, not a load-time flag. For a visible part with no hiding
+    condition it is already up before the same frame's cloth step runs.
+  - INSIDE A BOX (2026-12-26, found by `anno_research both sweep cloth`): PROVEN (Anno 1800, box push `0x141c85f90`): the radius is divided by the distance (`0x141c86752`) also when that is 0, and the step begins a cloth whose error is no number anew (`0x141c852db`). In the Rust program two cloths vanished every other step by it (sail_7 of `kontor_02.cfg` in cdlc15, a flag of `powerplant.cfg` in eoy21). A corner exactly inside stays where it is now: our rule, as the rounding of the game seldom gives 0. The tent of storyisland_02 (3.12 times as large as its .rdm) begins anew in every step, as by the rule of the game its edges keep the lengths of the .rdm.
+  - FIXED: `cloth_colliders.py` (was `cloth_colliders_117.py`) serves both games; `Collider.placed` puts a shape into the view, where 1800 cloth is simulated.
+  - MEASURED: 448 of 448 named shapes in 145 of the CFG files looked at are found. All 31 vehicle files with such cloth, wind from two sides: 371 free sail points inside a shape before, 0 after, no cloth starts over, no extra time. Not covered: points that are pinned stay where the file has them.
+  - TESTS: `test_cloth_1800` ColliderTests, `test_cloth_solver` (Rust and Python the same).
+- **The level by distance** (2026-12-26, Rust program only; tests, no picture yet). PROVEN in each exe on its own:
+  - Wanted level = int((1 - clamp((distance - 20) x view factor / 60, 0, 1)) x 7). 1800: `0x141d88562` to `0x141d88591`, view +0x6f4; 117:
+    `0x14acf73ed` to `0x14acf7413`, view +0x694. The distance goes to the place that the cloth stands at, the same field that the wave of the wind
+    uses (1800 +0x90: `0x141d88508`, `0x141d86e2a`; 117 +0xd0: `0x14acf739c`, `0x1425336e4`).
+  - One level at a time, and only in one of eight steps (1800 `0x141d88441`, `0x141d8862f`; 117 +0x228, `0x14acf7491`). Cloths that share a simulation
+    take the finest of theirs (`0x141d88678`, `0x14acf74c8`). Above the limit every one goes down one (`0x141d865d4`).
+  - Going finer: each new particle starts halfway between its two, and stands still for that moment (its last place is the same one); going
+    coarser the first particles go on as they are (1800 `0x141c85190` to `0x141c85257`, 117 `0x142310cd4`).
+  - Built in `rust/cloth/src/moving.rs` (`goes_to`, `fills`), `mesh.rs` (`Sheet::coarser`: a coarser one has the first vertices and particles of a
+    finer one), `rust/app/src/cloth/swings.rs` (`next`, `chooses`). The card keeps the finest mesh; what the coarse one does not have lies on its
+    lines, so the picture is that of the coarse mesh and nothing is loaded anew.
+  - Not as in the game: it begins on the finest level; the finest that is drawn is still found once, as if all cloths were near; the cloth of the guns of
+    a show stays fine.
+- CLOSE, not exact, in the Python program: the level does not change with camera distance; UniqueSimulation 0 instances do not share one simulation. The slow gust is added since 2026-12-23, see "The wind, Anno 1800".
+- TESTS: `test_cloth_1800` RefinedClothTests (4) and two ViewerClothTests.
+
+- Seen 2026-12-26 from near: clipper (1800) and roman_ship_01 of the naumachia (117) look as before. A coarser level far away was not
+  yet looked at. `the_numbers_of_both_games_are_read` (files/src/cloth/mod.rs, needs ANNO_GAMES) checks the numbers in both exes.
+
+## The wind, Anno 1800 (2026-12-23)
+
+Item 29 of the work plan. One wind blows on plants, cloth, things that turn with the wind and the cloud shadows.
+
+- PROVEN (heading, Anno1800.exe scheduler 0x1468c6cf0, called at 0x14028c950): drawn between 0 and a full turn when a session begins. After `ChangeInterval` +- `ChangeIntervalRandomDeviation` it turns by up to `MaxDirectionChange` to either side, evenly over `BlendInterval` and the shorter way round, and so on. The numbers stand in the WeatherFeature asset (GUID 140832) of assets.xml: 900000 +- 300000 ms, 120000 ms, 90 degrees. Only its Default weather has a `<Wind>`.
+- PROVEN (gust, 0x141e73e00): t = session milliseconds / 50000 modulo 40 pi; (sin(t/4) cos(t/2) - sin(cos(t/10) t/10)) / 4. COMPUTED range -0.44 to +0.50 (older notes said at most 0.25); 0 at the start, +0.03 after a minute, -0.37 after five.
+- PROVEN (strength, 0x141e73f10): the ambient `<WindStrength>` + the gust + what the running game adds (+0x20), kept between 0.1 and 4.0.
+- ADDED: `weather_1800.py` reads the ten numbers from the exe (instruction bytes checked) and the four from the asset. Users: `plant_wind_1800`, `viewer_cloth`, `mesh_viewer._motion_context` (Alignment 2, which got no wind before) and the clouds, whose way is added up in steps of a second. A missing number logs `NF-WIND-1800`; then the wind stays even along the heading the constructor sets.
+- The game draws a heading for each session, the app one for each run, kept for all views. Two runs therefore show flags in different directions, as two sessions of the game do.
+- FIXED on the way, both games: a moving step got the entry's finished place, also when ORIENTATION steps stand behind it. See "A turn before its shift" in `animation-and-feedback.md`.
+- CHECKED: gust, strength and the clouds' way against a sum over 144,000 frames written apart from the module (way 0.004 of 2,433 away after 40 minutes). wind_pole.cfg and flagpole_01.cfg point the same way at 0, 90 and 200 degrees; a gunboat's flag and sails and a farm's plants follow. 0.003 ms a picture. Anno 117: unchanged by the wind. TESTS: `test_weather_1800` (11).
+- LEFT OUT: what events and items add to the strength; the other weathers (Storm and so on), which a session switches to; local wind zones (0x141e74970 — decoded in job 62 below); the drawing option that stops the gust (bit 0x25 of [0x1462d7748]+0x310); the scenarios' own assets.xml. Smoke does not lean with the wind (items 10 and 11). Ocean, rain, snow and snowdrift are not drawn. The five readers 0x141d17630, 0x141d8ba60, 0x141da94d0, 0x141cb3ed0, 0x141d16a40 are decoded in job 62 below, with the whole reader list. Not compared with a picture of the running game.
+
+## The wind, Anno 117 (2026-12-23)
+
+Item 91 of the work plan. Plants, grass, moving gust patterns and things that turn with the wind now follow a wind that turns and gusts. Addresses are those of the analysed copy; the installed build has the same instructions elsewhere.
+
+- CORRECTED: an older note said the wind turns only when game code calls 0x14a2241d0. The session's wind object calls it on every tick (0x142d37210 -> 0x143bf91c0 new turn, 0x143bf9390 blend, 0x143bf9540 send).
+- PROVEN (heading): drawn between 0 and a full turn at the session start (0x14d65f880). The first turn comes after the middle of `ChangeAfter_Min` and `ChangeAfter_Max`, each later one after a time drawn between the two. A turn goes by up to `MaxAngleChange` to either side, evenly over `BlendDuration`, the shorter way round.
+- PROVEN (data): the WeatherFeature asset 140832 has an empty `<WindFeature />`; the numbers are the DefaultValues of properties.xml (600000, 1200000, 120000 ms, 90 degrees; reader 0x142bd20b0).
+- PROVEN (gust, 0x142570df0): u = (session ms / 50000 modulo 40 pi) x 100 x 0.4; sin(u - sin(u)/2) x 0.2 x (sin(0.37) sin(0.079)/2 + 0.5). COMPUTED: -0.103 to +0.103, a wave of 7.85 s.
+- PROVEN (strength, 0x142572300): (1 + gust) x ambient `<WindStrength>` + what the running game adds (+0x40), kept between 0 and 4.
+- PROVEN (way, `cAccumulatedWind`, 0x14256459c-0x1425645c4): each frame adds direction x strength x seconds.
+- ADDED: `weather.py` holds what both games do the same way (each proven in its own exe), `weather_117.py` and `weather_1800.py` each game's own numbers and rules, `session_winds.py` finds a game's wind. A number missing in the exe logs `NF-WIND-117` and the wind stays even.
+- FIXED, both games: the shaders got "wind now x time" for `cAccumulatedWind`. That is right only for a wind that never changes. Since the 1800 wind turned (earlier the same day) the gust patterns of 1800 materials would have raced during a turn: up to 44 units a second instead of about 1.3. Now the way is added up (`u_wind_way`).
+- CHECKED, both games: strength and way against a sum over 144,000 frames written apart from the module (way at most 0.006 away after 40 minutes); 0.003 ms a picture. A 117 fern and an 1800 farm and windsock change with the wind at 0, 90 and 200 degrees. Two-games check: 0 of 80 objects changed in each game (it does not cover the wind on a picture). TESTS: `test_weather` (9), `test_weather_117` (6), `test_weather_1800` (8).
+- LEFT OUT in 117: the angle +0x40c that is added to the heading (its source is UNKNOWN; the first heading is even over the circle either way — job 63 below shows no plain writer/tag, protected); what the running game adds (+0x40); the switches that stop the gust (0x4000000000 of [0x147469840]+0x220) or hold the wind still (0x142348c80); the distance factor of the plant shader (1, as near the camera). Cloth: see "Sails and flags, Anno 117". The water waves keep the constructor's direction in the viewer (item 122), though the game feeds them the live one in plain code (job 63 / `ANNO117-OCEAN.md` job 63: `0x1423573b0`→`0x142354700` writes `cSpectrumParams` WindDirection). Particles, among them the sand gusts, are not turned by the wind by us; the game's particle wind readers are in job 63 below. Cloud drift and the wind arrow on the ground are not drawn. Not compared with a picture of the running game.
+- LEFT OUT in 1800: the game starts the way again at 10,000 (0x141e68074-0x141e680d5), after more than two hours; the app does not.
+
+## Sails and flags, Anno 117 (2026-12-24)
+
+Item 83 of the work plan. Sails, flags, banners, washing lines and awnings of Anno 117 now move by the game's own cloth step, with the shapes they hang on. Addresses are those of the analysed copy; the installed build has the same instructions elsewhere (each number's bytes were found exactly once in both).
+
+- PROVEN (step, driver 0x14ab9c220 -> 0x14230fae0): one step a frame of at most 66 ms. New place (0x14230dc40), tether at 1.2 x the path to the pin, passes over the edges (max(4, int(1.3^level x 3 - 1)), weakened by 0.5^(30 dt), 0x14a2d7480), pins back to rest, colliders, normals. A step that ends too far off (0.2) starts the cloth over.
+- PROVEN (space): the particles live in the cloth's own unscaled space (0x14a2e78e0); cloth.fx places them afterwards. Gravity and wind are turned into that space and keep their length. So a cloth of Scale 0.5 moves half as far. The bind matrix at +0x40 is the identity: INFERRED here on 2026-12-24, PROVEN 2026-12-27 (0x14a443b90 takes it from 0x146bdad70).
+- PROVEN (wind, 0x1425322c0): the session's wind, 0.05 x WindStrength, slow waves along x and z, and a gust 1 + 0.4 |sin|^16 |sin 5t|^2.
+- PROVEN (levels, 0x14abac3a0, 0x14230ac20, 0x1423075c0, 0x142308300, 0x142310d80): the same splitting as in 1800, read on its own: seven levels, edges of 0.5 / 1.3^n m.
+- PROVEN (colliders, reader 0x14231d610, names 0x145568478, vtables 0x1455684a0, 0x1455684e8, 0x145568578, 0x1455685c0): Plane, Cylinder, Sphere and Box of `<Collisions>`, chosen by `<CollisionIndex>`. A particle inside is put on the surface and stopped there. Margin: half the longest edge, at most 0.25 / 1.3^(level - 1); a plane has none.
+- PROVEN, both games (0x14a2a6ef0 and 0x14a2a7d40; 1800 0x141c7e610): a mesh is one cloth, whatever number of materials it has.
+- PROVEN, both games (`gsClothLine` / `gsLine` of each cloth.fx): a rope is a strip that faces the camera; its width is half one pixel and half 0.005 m. INFERRED: it takes the material its triangles have.
+- COUNTED: 603 cloths in 404 CFG files, 115 meshes (one is missing in the game files: ship_01_sail_playerlogo.rdm). 346 colliders in 227 files. Ten meshes with ropes in 153 cloths; in 1800 one (clothline_lod0.rdm, 7 cloths).
+- ADDED: `cloth.py` (what both games do the same way, each proven in its own exe), `cloth_117.py` (its numbers, read from the installed exe; a missing one logs `NF-CLOTH-117` and the cloth stays still), `cloth_colliders_117.py` (now `cloth_colliders.py`), `cloth_ropes.py` (its numbers come from the shader text). `cloth_refine_1800.py` is now `cloth_refine.py`.
+- FIXED, both games: each material of a mesh was simulated alone. The part without a pin fell out of sight, and ropes had no width. The 1800 washing line lost its towels and its rope this way.
+- CHECKED: a second step written apart from the module agrees within 0.00000006 m over 90 frames of a banner with two colliders. All 189 different cloths ran four seconds: each moves, none breaks. In the app a sail, a banner, a flagship, the building institution_03, a washing line and an awning follow the wind at 0, 90 and 200 degrees. 1800: the solver's results are the same to the last bit and the clipper's picture to the last pixel. Two-games check: 3 of 80 objects changed in 117 and 4 in 1800, all with cloth; the 1800 ones are byte-identical without the new game label. TESTS: `test_cloth_117` (17), `test_cloth_ropes` (6), `test_cloth_1800` (29); 2,900 of 2,901 tests pass live (the other one is about the picture surface, gl_surface.py, which another session was changing).
+- VIEWER LIMIT: `STEP_BUDGET` is 12000 edge passes, the game's 320000 (0x4e200); a ship's sails get level 3 of 7. 1.5 to 8.5 ms a step.
+- PROVEN (117, tearing by damage; `DamageTearingEnabled`, reader 0x14231d090, config +0xF2): the frame update 0x142534440 takes the damage byte +0x110 of the drawn object into +0xAB of the cloth (0x1425346c6 to 0x1425346ea). A step (0x142310f55 to 0x14231100b) compares it with the number of each pin, the fourth byte of its C4b colour (`shr 7`, low byte): damage above it frees the pin; else its hold grows to h * 1.01 (0x146323cd0) + 0.001 (0x1463237a4), at most 1. The pull back to its place counts by that hold (0x142311839 to 0x1423118e7). The middle of a split edge has min(2 * the number of its first end, 0x101), of which the low byte counts (0x142312055 to 0x142312070). PROVEN source of that byte (installed exe, 2026-12-26): `CPropertyHealth::OnHitpointsChanged` 0x143730280 computes `damage = trunc((1 - hitpoints / maxhitpoints) * 255.0f)` from CPropertyHealth `+0x5C`/`+0x60` (if max is 0 -> 255) and calls 0x14375c840 -> 0x150076400, which writes the render property 0x193 `"Damage"` byte at `+0x31` (`cmp`/`mov [rcx+0x31], dl` at 0x150076418..421). 0x15006e7c0 copies it to the 72-byte render record `+0x28` (0x15006e8a9..ad); the cloth object callback 0x14231ab10 -> 0x14231c680 copies it to cloth object `+0x110` (0x14231c8bd..ff) and packs `q = min(damage + 7, 255) >> 4` into bits 28..31 of cloth object `+0xE4` (0x14231ca6a..cb9d), the `clothConstant.x` the shader reads. `cloth.fx`: `GetDamage = ((clothConstant.x >> 28) & 0xf) / 15.0`; `AddDamageRGB` darkens albedo; `AddDamageAlpha` gives `diffuse.a * (1 - saturate(damage - 0.35))` (MATERIAL_ALPHA_REF 0.3); `AlphaTest` clips below 0.3, so holes open at `damage > 0.35` (q >= 6) and reach diffuse alpha < 0.857 at full damage. Details in `docs/anno117/engine/rendering/ANNO117-CLOTH.md` §5.
+- ADDED 2026-12-26, 117 only, Rust: that rule (`Tears` in rust/files/src/cloth, `Cloth::torn`; numbers read from the exe). The game's source is now PROVEN (hit points, above), but the viewer still gives it from a show: the share of the pieces that have let go (`Show::wear`), the viewer's own (matches the 0..255 byte range, not the health formula). Also the viewer's own: torn cloth that has landed is thin, comes apart in its chunks and goes flat (`Felt::lies`, `Pieces::soft`); that part holds for both games. Seen: merchant_ship_01 (117), collapse and earthquake; no ship of 1800 was looked at.
+- FIXED 2026-12-26, both games, Rust, shows only: a torn sail went through the mast. The game's shapes (`<Collisions>`) stayed where they are in the
+  whole ship, while the show moved mast and sail apart. Each shape now goes with the piece that it stands on, as the cloth sees it
+  (`Cloth::carries`, `Solver` in `rust/cloth`, `app/src/cloth`). Tests: a mast that falls against a sail does not go through it; a sail that has landed
+  lies flat around the mast.
+- LEFT OUT: gusts from explosions; a level that changes with the distance; colliders that hang on a bone the cloth does not hang on (`NF-CLOTH-COLLIDER`); the tangents of the moved cloth; the ropes' own dull surface (they keep their material's gloss), and that they throw no shadow. Not compared with a picture of the running game.
+- ADDED 2026-12-24, 117 only: copies without UniqueSimulation share their movement as in the game (`cloth_sharing_117.py`; the engine's rule is in `docs/anno117/engine/data-loading-speed.md`, "Cloth `UniqueSimulation`"). The first 3 pieces of one cloth entry (the number is read from the exe; without it `NF-CLOTH-SHARING-117` and nothing is shared) have a simulation each, the others show one of these in turn at their own place. `STEP_BUDGET` counts each simulation once, so the same work can buy a finer level. MEASURED on governors_villa_02_decorated, 99 cloths: 24 simulations instead of 99, a step takes 13.7 ms instead of 66.3; writing the moved corners (33 to 35 ms) was not faster by this, because every piece still has its own corners (see "FASTER 2026-12-24" below). The temple of Epona, 9 cloths: 3 simulations, level 7 instead of 5, 3.8 ms instead of 7.6. governors_villa_02 (6.3 to 4.2 ms), training_grounds_01 (5.5 to 4.7) and siege_workshop_01 (6.1 to 5.4) gain less; the last two also get one level finer. CHECKED: `tests/test_cloth_sharing_117.py`; two-games check: 1 of 80 objects changed in 117 (its cloth records), none in 1800. Measured by script, not looked at in the app window.
+- FASTER 2026-12-24, both games: writing the moved corners into the vertex buffer data. A piece moves its particles once, axis by axis (`particle_axes`), and block copies spread them over the corners (`_Run._spread_corners`). MEASURED, before and after: decorated villa (99 cloths, 24798 corners) 29.2 to 10.0 ms a picture, temple of Epona 1.9 to 0.64, elephant ship 1.8 to 0.66, 1800 flag_01_b 0.20 to 0.12, 1800 washing line with ropes 0.32 to 0.23. CHECKED: 1.47 million written values of these five objects are the same as before, largest difference 0. The copy to the graphics card and the shadows drawn again are not in these times.
+- WRONG, 2026-12-27, for the wind: the game takes the colliders of the first piece it draws in a frame, and the wind of the LAST (0x1425345d8; Anno 1800 0x141d881e9). The viewer takes those of the first and the last piece of the object since v0.0.15; before it, both of the first.
+- KNOWN since 2026-12-27 (it stood here as UNKNOWN): Anno 1800 shares simulations as well, at most three for each entry without `UniqueSimulation` 1; see "The wind on cloth whose object stands turned, turns, or shares its movement".
+- FIXED (`viewer_cloth.refine_parts`): `sunsail_shape06.cfg` did not open (KeyError). Its sail and its ropes are two materials of
+  one mesh, and a corner of the sail merges onto a rope's corner that only the rope part draws; the picture position of such a
+  corner now comes from the whole cloth. CHECKED: all 11 different cloths of several materials open (10 of 117, 1 of 1800).
+  Test: `test_cloth_ropes`.
+
+## Sails that are taken in, and cloth that blows by itself, Anno 117 (2026-12-24)
+
+RENDERFLAG_TRANSFORM, the step that ship sails carry. `app/sail_steps_117.py`; the wind in `cloth.OwnWind` and `cloth_117.py`. Addresses are those of the analysed copy; the four instructions that hold the numbers were found exactly once each in the installed exe (`NF-SAILS-117` when one is missing: sails then hang out and blow in the weather).
+
+- FIXED: a ship at rest showed its open sail and its folded sail together. Now the open one is gone, as in the game. COUNTED over the 86 CFGs that have the step or place a file that has it: 80 lose their open sails and nothing else, and in each of the 80 a folded sail stays there, which the rule does not know of. Three only get their own wind (`fake_emperor_sail_01`, `peregrini_ship`, the Coliseum's sea battle). In three nothing changes, because their steps wait for sailing (`voada_ship_01`, `voada_ship_03`, `tarragon_front_sail_01`). `fake_emperor_sail_01` has no "take in" step, so it shows its open and its folded sail at rest: shipped like that.
+- PROVEN (the step, config 0x14558c1b0, reader 0x1424c8c70, runtime 0x14558c238, apply 0x1424c8b70): while its Conditions allow (0x14aa5d2f0) it ORs `Flags` into the state's draw flags (+0x38). A FILE hands them on to all it places (0x14232b720). The state goes whole into the drawn object (+0xb8, setter 0x1424aacb0).
+- PROVEN (bit 0x400000, 0x14231b67d): the sail is taken in. States at +0xf4: 0 out, 1 in and not drawn, 2 letting out, 3 taking in, 2000 ms each. A new sail starts out (constructor 0x14a332f00) and folds at once. The step 0x142319ba0 eases a factor f from 1 to 0.005, and 0x14231aaf0 scales the sail by (1, sqrt f, sqrt f) with the first axis along its fold line: the length along the yard stays, the two other directions shrink to it.
+- PROVEN (fold line, mesh reader 0x142309df0, colours 0x1423099d0, `test cl, 0x40` at 0x142309b5e): from the first to the second vertex whose first colour byte has bit 0x40; pure white counts too. Without two marks in different places the sail never folds. CHECKED in the files: all ten meshes with this step have exactly two marks, at the ends of the yard, at right angles to their LocalWindDirection.
+- PROVEN (bit 0x10000, 0x14231b791, force 0x1425322c0): with `AllowLocalWind` the cloth blows by itself. Force 0.2 x (1 + 0.2 sin(0.8 t)^16 sin(5 t)^2) x WindStrength along (cos a, 0, sin a) of `LocalWindDirection` (0x14231bf60), turned with the cloth; gravity is 0. This is why ship sails bulge forward whatever the weather does. The same formula as in 1800 (0x141d86930); there the bit comes from units that move, no shipped file has the step.
+  - `AllowLocalWind`, read again on 2026-12-27 in the installed exe of 117: the rule and the formula confirmed, both addresses WRONG by now (a list is worked on at 0x14231b791). The wind function is 0x142533410: bit 25 of the simulation (+0x108, `shr eax,19h` 0x142533663) and `AllowLocalWind` (`cmp byte [r14+0F1h],0` 0x14253366e), then 0.8, 16, 5 and 2 (0x14253369a to 0x1425336cd), times the direction +0xd0, +0xd4, +0xd8. The same in 1800, confirmed: bit 0 of +0xb0 (0x141d86b9b) and `AllowLocalWind` +0xba (0x141d86ba8), 0.8, 16, 5 and 2 (0x141d86bc9 to 0x141d86bf6). Where today the state bit 0x10000 is copied to these two was not read again.
+- PROVEN: models look at neither bit (0x1424ba660 asks for 0x80000 only). The cloths' loop (0x14231b550) also hides one with 0x80020, which no shipped step sets.
+- COUNTED: 68 CFGs have the step on 111 entries, 2 of them FILEs (the quest's blockade ships). No shipped sequence changes these bits while it runs, so the viewer decides once per sequence.
+- VIEWER LIMIT: the two seconds of folding are not shown; a scene is built for one sequence, with the sail already in or out.
+- NOT FOUND: a place in the people's code (0x143b00000 to 0x143d40000) that raises bit 0x10000, except two debug check boxes. Whether a unit that sails raises it by code was not followed; the viewer's ships do not move.
+- CHECKED: `tests/test_sail_steps_117.py` (14, one with the installed exe). Comparison before and after: the 86 files above; of the 80 usual objects of each game none changed. A click on such a cloth says "Wind: its own".
+
+## Ripples in the surface of cloth, both games (2026-12-24)
+
+RIPPLES_ENABLED of cloth.fx: small ripples that slide over sails, flags and awnings. app/cloth_ripples.py; viewer label CLOSE.
+
+- PROVEN, read in each game's own `data/shaders/fx/cloth.fx` (117: vsClothBase and ClothShading; 1800: vsDefault and psDefault). Both say the same: one picture (cClothRippleTex) is sampled twice on the ground plane at `p.xz * cRippleTiling + (cTimer.x, 0) * cRippleSpeed * k`, with k 0.05 and -0.015; the product of the two, each spread to -1..1, times cRippleNormalIntensity is added to x and y of the world normal, after the normal map. `p` is the cloth turned and scaled but not moved to its place. The wind has no part in it, no vertex moves, and ropes (117 psClothLine, 1800 psLine) have none.
+- The two k are read from the shader text of the game that is open; tiling, speed and strength from the material, else from the defaults the shipped Cloth material declares (117 cloth.fxm, 1800 cloth.fx: 0.5, 1.0, 0.2).
+- Used by 23 of 755 cloth materials in Anno 117 and 674 of 1,258 in Anno 1800. No other kind of material has the switch on.
+- Materials with ripples on and no picture named: 10 in Anno 117, 23 in Anno 1800. Anno 117 samples its zeroed texture for these, which bends the normal the same way everywhere (INFERRED: null_texture_117 proves it for the colour picture; that this picture goes through the same reader was not traced). Anno 1800 does the same (PROVEN 2026-12-25): all 23 lack the tag, its cloth.fx declares no default for this picture, and the binder 0x141d42eb0 gives a variable without a texture the default view of its kind, which reads as zeros (0x141d54590). `null_texture_1800.cloth_ripples_on_nothing`.
+- Each corner carries the place of its cloth in the wind attributes (mode 6 of plant_wind_1800, a_wind0.xy); finer triangles of viewer_cloth get the same.
+- Measured in the real app: the shader's coordinates against a separate calculation, on every ninth pixel in x and y at three moments, as above or below a threshold in three channels. Agreeing comparisons: 117 flag 9,104 of 9,104, 117 sunsail 43,869 of 43,875 (the other six have blended colours), 1800 hanging cloth 6,757 of 6,757. Values within 0.004 of the threshold and pixels showing something else were left out. This checks the coordinates, not the finished brightness.
+- LEFT OUT: the parallax of the ripples (commented out in the shipped shaders); when the game's clock starts over (cTimer.x is called wrapped in 117 and clamped in 1800; the period is UNKNOWN). Ripples stand still after 20 seconds without input, like all moving surfaces of the app. Not compared with a picture of the running game.
+
+## Plant wind by distance and object colours, Anno 117 (2026-12-26)
+
+- FIXED: the wind of a plant is whole up to 30 and gone from 100 (distance of the corner x FOV.w), both read from functions_wind.fxh (`wind_pictures.rs`, `swaying.rs` `Fades`); a show's wind blows everywhere. FOV.w = camera +0x694 PROVEN (0x14252e498 reads it, 0x14252e59c stores it at +0x4c of the shader's CameraData; constants.fxh has FOV at +0x40). No picture compared yet.
+- FIXED: the steady colour of a COLOR_TRANSFORM was left out in Anno 117 (proof: `ANNO1800` rule and 0x14231ecf0, 0x14231ca17; `parts.rs` `shaded`, `fading.rs`). SEEN on burnt_pyre_01 (fresh yellow wood is charred now) and mountain_coal_workarea.
+- FIXED, both games: under a dye mask the dye takes the place of that colour (`u_shade` in scene.frag); a palette dye leaves the glow alone. No picture of a case with both was compared.
+- FIXED, both games (in the sources, 2026-12-26; `files/src/{mark_colors,tone}.rs`): marks on the ground take the colour and the alpha of their
+  COLOR_TRANSFORM. burnt_decal_08 in hippodrome_stage_1.cfg is a mesh that had its colour already; its alpha (0.41) was missing.
+  PROVEN 117: 0x14232a090 takes the four colour bytes of the object (+0x2c), white for a mark of the kind Vehicle (0x14232a2da);
+  0x1424deb00 packs half of the colour in 255 steps; `decal_pbr.fx` doubles it, raises it to 2.2 and multiplies the alpha (604).
+  PROVEN 1800: 0x141c9d590 (white for Vehicle: 0x141c9d98d), 0x141cd0a70 packs half in 128 steps; `decal_pbr.fx:131-137, 444`.
+  PROVEN, alpha of a mesh: its upper four bits, 117 0x1424b4543 and 0x1424bd725, 1800 0x141caad8b. SEEN: roman_river_blocker_01_vulcanos,
+  stranded_crate_01, hippodrome_stage_1 (117), production_colony02_27_field_02 (1800). The GLB has these colours too.
+- FIXED 2026-12-26, made by the change above: the mark of impact_ground_big_01.cfg (117) was gone. At rest its alpha is 0, only the impact
+  (state 32) shows it, and the viewer shows it on purpose, as nothing else of the file has a mesh. Such a part now has the colour of the
+  lowest state in which it is seen (`Colors::seen`, the viewer's own choice).
+- FIXED, both games (in the sources, 2026-12-26; `Thin` in `files/src/material.rs`): a mesh with a steady alpha is no longer drawn whole.
+  PROVEN 1800: below 15/15 it goes to list 8, "Transparent Models" (0x141cab849, 0x141ed5c60), and is mixed (`sbModelAlpha`); only its shadow
+  has holes (model_footer.fxh psShadow). PROVEN 117: DitheredClip (model_common.fxh 600, 692) in the effects that define
+  ENABLE_USE_ALPHA_DITHERING; water and glass multiply their alpha by that of the colour. SEEN: airship_3d_target_marker of both games,
+  special_flower, kontor_colony02_03 (a part with alpha 0 is gone), meadow_dartmoor_ponies. The GLB has it as opacity.
+  `cOpacity` of an 1800 `model_pbr.fx` does nothing (DISABLE_MODEL_OPACITY), so such glass plates stay whole.
+- CLOSE: the game writes depth for the mixed ones (ZWriteEnable of `sbModelAlpha`), our blended pass does not. OPEN: a mesh of 1800 that
+  comes by its colour switches at half of it instead of being mixed (73 .cfg files).
+- FIXED (in the sources, 2026-12-26; `export/src/owned.rs`): a GLB has the owner's colour and logo in the picture of the material, worked out
+  as scene.frag does; the logo is carried over by the second places of the mesh, triangle by triangle. Seen from behind it is the wrong
+  way round there. Where a picture is used twice with other parts of the logo, the first one counts, and the messages say so.
+
+## Colours of placed props, Anno 1800 (2026-12-24)
+
+A .prp can list several colours (`<Colors>`); each placed bush, tree, flower or pot takes one and its texture is multiplied by it. app/prop_colors_1800.py; viewer label CLOSE: the rule is the game's, the number a prop draws is random in the game too.
+
+- PROVEN in Anno1800.exe:
+  - Reader 0x141f05280: `Count`, `Color%d.r/.g/.b`; no alpha. A channel that is not written is 1 (0x141ced2d0). Record: colours +0x258 (four floats each), count +0x260, fixed pick +0x268.
+  - Reset of a prop instance 0x141d82c70 (its two callers: the constructor 0x141f30c20 and FUT(+8) vfunc1 0x141d82a20): bits 6-9 of +0x80 = `rand() / 15 + rand()` with the same roll, which is `rand() % 15` in those four bits, so 0 to 14. Colour +0x68 = white.
+  - CFG props 0x141cbbb80 copy position, turn, scale, colour and flags from their PROP and leave +0x80 alone, so they keep that number. Island plants (0x141f02fa0) and 0x141dc7350 overwrite it with a hash of their position.
+  - Pick 0x141f06d90: `colour[number % count]`, times the instance colour. The fixed pick starts as 0xff (0x141f041b0), which is above every shipped count; 0x141cbb380, an editor property, is the only other writer found.
+  - Packer 0x141d83480: `trunc(c * 0.5 * 255 + 0.5)` per channel, then `and edx, 0xfffffffc` clears the two lowest bits of blue.
+  - Shader functions_prop.fxh UnpackPropColor: `/ 127.5`, then GammaToLinear. Every prop effect multiplies its texture by it; prop_plant.fx:578 only where the leaf mask is above 0.
+- Shipped data: 326 of 3,405 .prp files have colours (228 Plant, 56 SimplePBR, 42 Grass), up to 10 each. 280 of them are placed, 9,822 times: 7,297 Plant, 1,353 SimplePBR, 1,172 Grass. None of the 52,224 PROP entries in the CFGs has a colour of its own.
+- The numbers 15, 255, 0.5 and the blue mask are read from the exe, 127.5 and the gamma from the shader. Not readable: NOT FOUND is logged and the texture stays as it is.
+- The colour goes into the material's base colour factor, so exports carry it. In a .glb the factor also covers the trunk of a Plant: glTF has no leaf mask. That was so for cDiffuseColor before.
+- Why it was visible: cDiffuseColor of these plants goes up to 2.0 and is authored together with the palette. Without the palette leaves were too pale, grey or bright.
+- Measured in the real app (garden.cfg, watchtower.cfg, logistic_01_01.cfg): the material of every prop with colours equals a separate calculation from the raw .prp. Before: none did. On screen 55,803 of 57,505 runs of 16 pixels show exactly an expected colour; the rest was not traced one by one (INFERRED: edges where two surfaces mix).
+- LEFT OUT: the average of the palette (0x141cd85f0, 0x141e8de30), used for baked and low-poly versions the app does not build; the second reader of the pick, 0x141cd3490, same rule, what its list is for is UNKNOWN; cUseTerrainTinting (142 Plant and 42 Grass of the 326 .prp), which multiplies by the island's tint map: an object on its own has no island. Not compared with a picture of the running game.
+
+## Plants and grass on decals, Anno 117 (2026-12-24)
+
+Work plan row 92. Result: nothing to draw for a single asset, so no code was changed. Addresses are those of the analysed exe.
+
+**HasDetails** (72 CFGs, 36 without the `shared/` copies: granaries, warehouses, lavender fields, pastures).
+
+- PROVEN: the decal manager loads `decal_generate_detail.fx` (0x1425685e0), stores its four slots (+0x228 to +0x240, 0x14256c160) and makes two buffers (+0x280, +0x288).
+- PROVEN: no reader of these slots or buffers in the manager, in the 27 functions that use its global (0x1472e1a18) or in their 81 direct callees. The code around the manager in the installed exe has the same uses at the same distances.
+- PROVEN: no function of the exe uses the settings (HasDetails +0xbc, DetailMeshEmpty +0xbd, DetailAlphaRef +0xd8, DetailDensity +0xdc and the scale range) together, by byte pattern; no other shipped shader names `cGeneratedDetail`; the exe holds no `decal_detail` name, so the ready-made meshes of Anno 1800 are not loaded either.
+- INFERRED: the game draws no such plants. Not proven beyond doubt: a call deeper than one level below the users, or a read by a computed address, would not show up. Not compared with the running game.
+
+**GenerateGrassOnDecal** (730 CFGs with the `shared/` copies).
+
+- PROVEN: 0x142576090 finds the grass tiles under each marked decal and runs technique `PlaceGrassOnDecal` (`environment.fx`, `generated_grass.fxh`). It grows nothing: it only switches grass that the island already has on where the decal's picture is clear (alpha under 0.2 in the shader) and off where it is solid.
+- PROVEN: which grass, its colour and its amount come from the ground materials of the island under it and the grass types of `data/base/config/engine/prop_sets.xml`. One asset has no island, and any grass chosen for it would be a guess.
+
+Left out by name, needed only if the app ever shows islands: `csUpdateGrassTile`, `csUpdateGrassTileOnDecal`, `csGenerateBushels`, `vsGrass` and the four grass pixel shaders.
+
+## Stiff banners, and their swing in an effect (2026-12-25)
+
+- PROVEN (files), Anno 117 `celtic_townhall.cfg`: its green wall banners belong to the main mesh (material `public_celtic_townhall_cloth`, ripple 0.1), the others are `celtic_banner_01` (0.0736) and `flag_pedestal_01` (0.016). All have WIND_RIPPLES_ENABLED and a stiff shader (ShaderID 8): the game gives them a small ripple, no cloth movement. The app's ripple follows `ApplyWindRipplesVS/PS` of functions_environment.fxh.
+- ADDED (user's wish, both games, VIEWER'S CHOICE, not from the game): while an effect plays, thin upright rippling sheets swing about their upper edge in blasts and storms and calm down again; one on a wall swings only away from it (`app/banner_flaps.py`; the blasts come from `moved_air.Air.flaps`). Without an effect all is as before.
+- SEEN on screen: Anno 1800 `cultural_02_main`, the two large banners in "Blown up". Anno 117 only in the tests so far. Test: `test_banner_flaps`.
+- IN RUST (2026-12-26): `rust/app/src/hanging_sheets.rs` and `Air::flaps`. Same answers as Python on 600 made-up shapes (56,058 corners) and 400 moments, largest difference 6e-15. Seen without a window in "Torn away by a storm": Anno 1800 `cultural_02_main` (both large banners blow out), Anno 117 `celtic_townhall.cfg` (the wall banners stand off a little). A blast was not seen on a banner.
+
+## Plants and colours on parts that move (Rust, 2026-12-26)
+
+Parts that hang on joints, turn, wait for a state or grow with the distance (DISTANCESCALE) are drawn as a figure.
+
+- **Wind and colours of plants were lost there.** Nothing told the shader which of their corners are plants: the wheat of
+  `agriculture_01_field_09.cfg` (Anno 1800) stood still. `Model::plants_that_move` (rust/app/src/model.rs) now gives them the wind,
+  the colour of the island's map and the varied colour of props. Only this field of 419 moving objects of both games had it when
+  counted; parts that wait for a state came into the figure later and were not counted. Seen in pictures at seconds 2 and 4.
+- **Parts were squashed into a plane.** The two shaders for joints did not know wind mode 8 (only colours, no wind), so x became 0:
+  the standing stones of `ceremonial_ground.cfg` (Anno 117). It needs plants, something that moves and a material that reads
+  corner colours in one object.
+- **Uneven ground was lost there as well.** `Model::puts_on_ground` (model.rs) lowers their corners like those of what stands
+  still. It builds and changes nothing on the 4 objects looked at; no object with ground that differs was looked at. OPEN: parts
+  that hang on something, walk or have joints of their own.
+
+## Anno 1800: CClothManager, CClothEdgeTessellator, cloth LOD and mesh density (2026-12-27, plan 16)
+
+All addresses and bytes below were read in the installed `Anno1800.exe` (`Bin\Win64`, image base 0x140000000) and the
+shipped files; nothing here is taken from 117. This section only adds the mesh-resolution/LOD/tessellation part; the
+solver step, wind, pins and damage are in the sections above and in `ANNO1800-04-RDM-MESH-SKELETON.md` section 8.
+
+### 1. Classes, vtables, globals and the four objects involved
+
+- **CClothManager** (`rd3d`, CPU solver/manager): ctor `0x141e504a0` (`4C 8B DC 49 89 4B 08 ...`), primary vtable
+  **`0x145208b38`** written at `0x141e50548`, secondary `0x145208ab8` at `+0x8` (`0x141e50552`), name `"CClothManager"`
+  (`0x145209f10`), global pointer **`0x1462bc7f0`** written at `0x141e506be` (`48 89 35 2B C1 46 04`), ctor sets `+0x48 = 3`
+  (`0x141e506c5`). Manager list/vtable slots (`slots 0x145208b38`): 0 `0x141e506e0` dtor, 1 `0x141d86000`, 4 `0x141e508a0`
+  (clears cloth list / releases level objects via `0x141c7f460`), 10 **`0x141e50a00` Update**, 11 `0x141dad210`,
+  14 `0x141e50bc0` (wind-zone vector accessor, `0x141e50bc7: q[arg1+0x138]=q[arg1+0x130]`). Secondary vtable slot 6
+  `0x141e51c60 -> 0x14f9a91d0 -> 0x141c7efd0` (**builds level 0 of a cloth mesh**); slot 11 `0x141e51ca0` (on release:
+  waits the job `0x1400c9fe0`, `0x141c800e0(t1)`, then resets `L+0x34=0, L+0x38=-1, L+0x3c=0, L+0x88=0, L+0x90=0`).
+  Manager fields from ctor: `+0x30/+0x50/+0x60` trees/maps, `+0x70` tree, `+0x80` vtable `0x1452057e0`, `+0xb8` vtable
+  `0x145205838`, `+0xd8..+0xe8` vector, `+0xf0` tree/vector of cloth objects, `+0x100..+0x110` vector (ready/hidden),
+  **`+0x118..+0x120` pending rebuild queue** (vector of pointers to level containers L, max 1 entry: 0x141d88420 checks
+  `(end-begin)>>3 >= 1`), `+0x130..+0x138` wind-zone vector (0x14-byte records), object size `0x148`.
+- **CClothRenderer** (id 0x05, vtable `0x1451fd108`; corrected identity in `ANNO1800-04-RDM-MESH-SKELETON.md` 8): slot 8
+  **`0x141d863b0` UpdateLOD** and slot 9 `0x141d866a0 -> 0x141d87840` (`UpdateClothSimVertexSB`). UpdateLOD is called with
+  the renderer object **Ren** (`this`): `Ren+0x78..+0x80` = list of cloth instances **I**; `Ren+0x90..+0x98` = active list of
+  simulations **S** rebuilt each frame by `0x141d88020`; `Ren+0xc0` = capped frame time; `Ren+0xc8` = phase counter 0..7;
+  `Ren+0xd8` = running base vertex offset in `cClothSimVertices`.
+- **View object** behind global `0x1462bc808`: created at `0x141c3df37..0x141c3df66` (vtable `0x145208698`, global stored
+  `mov [0x1462bc808],rbx`), embedded view subobject at `+8` constructed by `0x141c78f00`; camera position is
+  `[0x1462bc808]+0x10..+0x18` (used by 0x141d88420 and `0x141c90dc0`).
+- **I** = cloth instance/placed node (list Ren+0x78): `+0x40..+0x78` matrix passed to `0x141fb2000`,
+  `+0x90/+0x94/+0x98` world position (**LOD distance origin**), `+0xa8 -> S`, `+0xb4` 32-bit constant word
+  (byte 0 = damage, bits 8..13 = previous simulation level written by 0x141d88420, bits 14..21 = logo atlas index),
+  `+0xd4` base vertex offset (copied from Ren+0xd8 by 0x141d88020).
+- **S** = cloth simulation (list Ren+0x90, shared by instances through `I+0xa8`, `0x141e50bd0` reference-counts it at
+  `S+0xa8` word): `+0xa0 -> L`, `+0xa8` flags dword (bit 21 = 0x200000 active, bit 23 = 0x800000 skip/slot flag, bit 22
+  = 0x400000), `+0xaa` dirty bits, `+0xab` byte compared with instance damage, `+0xac..+0xc0` AABB, **`+0xc4` current
+  (displayed/simulated) level**, **`+0xc8` target level for the next step**, `+0xd0` last frame index, `+0xd4` base
+  vertex offset, `+0x138` per-LOD runtime arrays, `+0x150` per-LOD simulation records (stride 0x20).
+- **L** = cloth mesh/LOD container (the object 0x141e51c60/0x14f9a91d0 owns, at `S+0xa0`): `+0x10` `std::string` name
+  (copied into the tessellator), `+0x34` status bits (bit 0 = a build job finished, cleared by manager Update; bit 1 =
+  tessellation failed, permanent stop), `+0x38` highest built level index (starts 0 after level 0), **`+0x3c` highest
+  requested level index** (starts 0, incremented when a job is queued), `+0x40..+0x50` vector of pointers to level
+  records (8 bytes each; level n at `L+0x40[n*8]`), `+0x60/+0x68/+0x70` buffers/aggregates rebuilt by `0x141c7f4f0`.
+- **R** = one level record, **0x220 bytes** (ctor `0x141c80170`; dtor `0x141c80350`):
+  `+0x00` vertex count (uint), `+0x04` triangle index count (3 per triangle), `+0x08` line/rope index count (2 per line),
+  `+0x10..+0xf0` seven vertex-stream blocks of 0x20 bytes each (int stream ID at block+0, `std::vector` at block+8 of
+  0x18-byte entries `{int id, int flags/count, int strideBytes, void* data}`), `+0xf0` line/rope index pairs,
+  `+0x108` edge vectors (float3, one per edge), `+0x120` pointer to per-edge squared lengths (float),
+  `+0x128/+0x12c/+0x130` cumulative base offsets of this level (copied from the previous level at 0x141c7ff55..75),
+  `+0x134` constraint/edge-list entry count, `+0x138` triangle indices before remap, `+0x150` constraint pairs (2 ints
+  per entry), `+0x168` int flags per constraint (bit 0 = edge marked as midpoint pin), **`+0x180` = number of unique
+  surviving edges after weld/remap (the cost multiplier)**, `+0x188` remapped triangle indices, `+0x1a0` unique edge
+  array (2 ints per edge, count `+0x180`), `+0x1b8` vertex remap/dedup array, `+0x1d0` tree, `+0x1e0` refinement
+  triangle count, `+0x1e8` refinement triples, `+0x200` pinned vertex indices, `+0x218` longest edge length (float).
+
+### 2. Level choice: distance x camera FOV factor only (no size/screen area)
+
+**Wanted level** (per instance I, `0x141d88420`):
+
+```
+d       = | cameraPos - I.pos |                    cameraPos = [[0x1462bc808]+0x10,+0x14,+0x18]
+                                                   I.pos     = [I+0x90,+0x94,+0x98]
+F       = tan(view.fovY * 0.5) / tan(0.375)        view.fovY = [view+0x134] (radians, default pi/4 = 0x3f490fdb)
+wanted  = trunc((1 - clamp((d - 20) * F / 60, 0, 1)) * 7)      // integer 0..7
+```
+
+- Instructions: constants loaded at `0x141d88483` (`0x14550dce0` = 20.0f, bytes `00 00 a0 41`), `0x141d88490`
+  (`0x14550dda4` = 60.0f, `00 00 70 42`), `0x141d8849e` (`0x14550dc58` = 7.0f, `00 00 e0 40`), `1.0f` at `0x141d88476`
+  (`0x14550d868`). Distance: `0x141d884ef` loads `[0x1462bc808]`, `0x141d884f6/fb` loads `+0x10/+0x14/+0x18`,
+  subtracts `[rbp+0x90/94/98]` at `0x141d88508..28`; formula at `0x141d88562..0x141d88591`: `subss xmm0,xmm7` (d-20),
+  `mulss xmm0,[rbx+0x6f4]` (`0x141d88570`), `divss xmm0,xmm8` (/60), `maxss` 0, `minss` 1, `1-x`, `*7`,
+  `cvttss2si rbx,xmm0` (`0x141d88591`).
+- **F is the view's FOV distance scale**, written by view matrix update `0x141c79ff0`: `0x141c7b882` loads `[rsi+0x134]`,
+  `0x141c7b88a` multiplies by 0.5 (`0x14550d700`, `00 00 00 3f`), `0x141c7b8a2` calls `tanf` (`0x144b9b450`, verified
+  2/pi range reduction), `0x141c7b8aa` loads 0.375f (`0x14550d678`, `00 00 c0 3e`), `0x141c7b8b2` calls `tanf`,
+  `0x141c7b8e2 divss`, `0x141c7b8e6` stores `[rsi+0x6ec]` and `0x141c7b8f2` its square at `[rsi+0x6f0]`. The view
+  subobject starts at manager+8, so view+0x6ec = **`[0x1462bc808]+0x6f4`** and view+0x6f0 = `+0x6f8` (the latter is the
+  cluster/scale factor). Ctor `0x141c78f00`: `i[+0x134] = 0x3f490fdb` at `0x141c79056`, `i[+0x138] = 0.5f` at
+  `0x141c79060`. With default 45°: F = tan(22.5°)/tan(0.375) = **1.0523008**, so level 7 at d<=20 m, level 0 at
+  d>=20+60/F = **77.018 m**, one level per 60/(7F) = 8.145 m.
+- There is **no mesh size, screen area or triangle-count term** in the level choice. A size test exists only as the
+  generic object visibility cull inside CLOTH node update `0x141c90dc0`: at `0x141c90fa3..0x141c90fc9`,
+  `maxAABBextent * objectScale * 540 / (distance * 0.393626571)` (constants `0x14550d68c`, `0x14550ded8`) is compared
+  with `[0x1462bc5e8]+0xb8` (MinimumObjectSizeInPixels); below it the node returns 0 (not drawn), which only removes
+  cloth, never selects a coarser level.
+- **Smoothing and sharing:** `0x141d88430` increments `Ren+0xc8`, wraps at 8 (`0x141d88441 cmp eax,8`), so `phase==0`
+  once every 8 calls. For each instance: `0x141d88637` reads current `S+0xc4`; if `phase != 0` candidate = current
+  (`0x141d8864f`); if `phase == 0` candidate = current-1 if wanted<current (`0x141d88643`), current+1 if
+  wanted>current (`0x141d8864a`), else wanted. `0x141d88651..5f` clamps candidate to `L+0x38` (highest built level).
+  `0x141d88662..72` writes previous `S+0xc4` into `I+0xb4` bits 8..13 (`and [rbp+0xb4],0FFFFC0FFh; and ecx,3Fh;
+  shl ecx,8; or`). `0x141d88678..83` stores **max(candidate, S+0xc8)** into `S+0xc8`: instances sharing one
+  simulation take the finest wanted level. `S+0xc8` is cleared to 0 at `0x141d8838e` each frame when `0x141d88020`
+  puts S on the active list `Ren+0x90`, so the target is recomputed per frame before the budget pass.
+- **Lazy build request:** if `L+0x38 < L+0x3c` (build pending) skip; if `min(wanted,10) <= L+0x3c` skip
+  (`0x141d8859d..af`); if `L+0x34 & 2` (failed) skip (`0x141d885b4`); if manager pending queue already has 1 entry
+  skip (`0x141d885b8..e0`); otherwise push L into `[0x1462bc7f0]+0x118`, start job `0x1400ca070(jobMgr=[0x1462bc210],
+  id=i[0x1462da2f8], L, 0, 0)` (`0x141d88627`) and increment `L+0x3c` (`0x141d8862c`). Job body is `0x141c800d0 ->
+  0x141c7fe80`. L is level-built on demand; level 0 exists from load, levels 1..7 are created only as distance wants
+  them.
+
+### 3. Cost budget and simulation passes
+
+- In `0x141d863b0`: `[0x1462bc7d0]+0x4d60` is the frame/time state; `+0x3c` (ms) is clamped to **66** and stored
+  `Ren+0xc0` (`0x141d864a0 mov eax,42h`, `0x141d864af mov [rdi+0xc0],r15d`). Then `0x141d88020` (rebuild lists, base
+  vertex offset), `0x141d88420` (above), then the cost loop over active simulations `Ren+0x90..+0x98`.
+- For each active S: `lodIdx = min(S+0xc8, 10)` clamped to `L+0x38` (`0x141d86528..3d`); record = `L+0x40[lodIdx]`
+  (`0x141d86555`); `n = max(2, trunc(pow(1.3, S+0xc8) * 3 - 1)) * R+0x180` (`1.3` double `0x14550da28`,
+  `3.0` `0x14550da60`, `1.0` `0x14550d9f8`; `0x141d86541..0x141d86576`); sum over all active S; if sum **> 0x4e200
+  (320,000)** (`0x141d865a5 cmp esi,4e200h`), decrement `S+0xc8` by 1 for every active S whose target is nonzero
+  (`0x141d865c0..0x141d865d4`). Note exponent uses the target level `S+0xc8`, the record pointer uses target clamped
+  to built levels, and `R+0x180` is the unique surviving edge count (not the authored edge count).
+- **Passes per step** in `0x141c850e0`: `n = trunc(pow(1.3, S+0xc8) * 3 - 1)` with the same double constants
+  (`0x141c85659..0x141c8569a`); if `n <= 2` no loop (`0x141c8569f cmp eax,2`), else `n-2` iterations of
+  `0x141cf07f0 + 0x141c83590` (`0x141c856a4..d3`), then one final `0x141cf0d80 + 0x141c83590`; at the end
+  `S+0xc4 = S+0xc8` (`0x141c859a3`). Effective passes = max(1, n-1).
+
+| level | edge limit to build it (m) | pow(1.3,L) | n=trunc(pow*3-1) | passes in step (=max(1,n-1)) | cost factor (=max(2,n)) |
+|---|---|---|---|---|---|
+| 0 (authored) | none | 1.00000 | 2 | 1 | 2 |
+| 1 | 0.5 | 1.30000 | 2 | 1 | 2 |
+| 2 | 0.384615 | 1.69000 | 4 | 3 | 4 |
+| 3 | 0.295858 | 2.19700 | 5 | 4 | 5 |
+| 4 | 0.227583 | 2.85610 | 7 | 6 | 7 |
+| 5 | 0.175064 | 3.71293 | 10 | 9 | 10 |
+| 6 | 0.134665 | 4.82681 | 13 | 12 | 13 |
+| 7 (finest) | 0.103588 | 6.27485 | 17 | 16 | 17 |
+
+(Finer levels 8..10 are guarded by the min(...,10) / L+0x38 clamps but `wanted` never exceeds 7 because of the 7.0f
+constant; no request above 7 can be generated.)
+
+### 4. Edge tessellation: level 0 from RDM, level n+1 from level n
+
+**Level 0** (`0x141c7efd0`, reached from `0x141e51c60 -> 0x14f9a91d0 -> 0x141c7efd0(L, source)`):
+1. Allocates a 0x220-byte record (`0x141c7f083` with `ecx=0x220h`) and constructs it with `0x141c80170`.
+2. `0x141c7ed00(..., L+0x10, record)` parses the cloth `.rdm` entry (`0x144287460`), `0x141c7e610` calls
+   `0x14f908dc0` to fill the vertex streams, and copies triangle indices from the RDM into `R+0x138` (`0x141c7e654..87`;
+   format 5 copy 4 bytes, format 3 widen). `0x14f908dc0` maps RDM vertex elements into the 7 stream block IDs:
+   element type 0 -> stream 0 (positions, 12 B stride), type 4 -> stream 6, type 5 -> stream 5; the remaining streams
+   are built from the colour/pin data (`0x141c807b0`, `0x141c810e0`).
+3. `0x141c807b0` builds the constraint list `R+0x150` from triangle edges and rope lines; `0x141c810e0` merges/filters
+   the constraints and builds rope/edge helpers; `0x141c80600` welds vertices with equal rest position (updating
+   `R+0x1b8`; merges pin bit 0x1, group bits 0x78, tear/level bits 0x7f80); `0x141c80dc0` builds the unique edge set
+   `R+0x1a0` and sets **`R+0x180` = count** (`0x141c80fb8 mov [r14+0x180],edx`); `0x141c81a60` computes tether paths to
+   the nearest pin; `0x14f90c5d0/0x14f90c930/0x14f90cd30` compute edge vectors, edge squared lengths, longest edge
+   `R+0x218` and pinned index list `R+0x200`; `0x14f908ae0` builds refinement triples `R+0x1e8` (count `R+0x1e0`).
+4. `0x141c7efd0` marks constraint flag bit 0 when the endpoints' group nibbles differ by exactly one:
+   `0x141c7f29d..2b0` computes `abs(((flagA>>3)&0xF) - ((flagB>>3)&0xF))`, `jne` skip, else
+   `or dword [rax+rcx*4],1`. (Group mask is 0x78 of the tessellator flag word; stream 1 flag word: bit 0 pin, bit 1
+   line/copy, bits 3..6 group, bits 7..14 roll/tear field.)
+5. Stores level 0 pointer into `L+0x40[0]` (`0x141c7f3ad`), `L+0x38 = 0`, `L+8 = 1`, calls `0x141c7f4f0` to build
+   buffers (`0x141c7f3bd`).
+
+**Level n+1** (`0x141c7fe80`, job `0x141c800d0`):
+- Source record = `L+0x40[L+0x38]` (level n). Allocates new 0x220-byte record, inits with `0x141c80170`.
+- Computes `f3 = powf(1.3f, (float)n)` (`0x141c7feec` loads float `0x14550d8c8` = 1.3f, `0x141c7fef4` calls
+  `0x1443fe4c0`), then **`limit = 0.5f / f3`** (`0x141c7fef9` `0x14550d700` = 0.5f, `0x141c7ff01 divss`). Thus
+  level 1 uses 0.5 m, level 2 0.5/1.3 = 0.384615 m, ..., level 7 0.5/1.3^6 = 0.103588 m.
+- Initialises the stack tessellator `0x141c7c130(&tess, L+0x10)` (copies the mesh name string, clears trees/vectors)
+  and calls **`CClothEdgeTessellator::TessellateEdges` `0x141c7c330(tess, srcRecord, newRecord, limit)`**
+  (`0x141c7ff22`; source file literal `...\Common\Cloth\ClothEdgeTessellator.cpp` at 0x1451e9e30, function name
+  `0x1451e9e88`, log `"Aborted cloth edge tessellation because of too many vertices!"` at 0x1451e9de0).
+- On success copies cumulative base offsets `new.+0x128 = src.+0`, `new.+0x12c = src.+0x12c + src.+4`,
+  `new.+0x130 = src.+0x130 + src.+8` (`0x141c7ff55..75`) so levels of one mesh concatenate in one buffer;
+  validates with `0x14f90c5d0` (edge vectors), `0x14f90c930` (edge squares + longest edge +0x218),
+  `0x14f90cd30` (pinned list +0x200) (`0x141c7ff82/8e/9a`); if any fails, frees the new record and sets
+  `L+0x34 |= 3` (bit 0 done, bit 1 failed permanent); else stores it at `L+0x40[(L+0x38+1)*8]` (`0x141c7ffcd`) and
+  sets bit 0 by `lock or dword [L+0x34], eax` (`0x141c7ffd8`, eax=1).
+- **Manager Update `0x141e50a00`** drains `[0x1462bc7f0]+0x118`: for finished entries (bit 0 of `L+0x34`), clears
+  bit 0 (`0x141e50b4a`); if bit 1 failed skip; if `L+0x40[L+0x38+1]` exists (`0x141e50b67`), `lock inc dword
+  [L+0x38]` (`0x141e50b69 F0 FF 41 38`) and calls `0x141c7f4f0(L)` (`0x141e50b6d`) to rebuild buffers (`0x141c7f630`,
+  `0x141c7fb20` for two buffer sets, aggregate `L+0x70`); then removes L from the pending vector. So a level appears
+  at most one job step after it is requested, and `L+0x38` is what the level formula clamps to.
+
+**`TessellateEdges 0x141c7c330` steps (PROVEN):**
+1. Checks the source record has vertices/triangles/streams/constraints/nonzero edge count; clears its own trees and
+   vectors, resets the done-edge list (`0x141c7c46d q[tess+0x40]=q[tess+0x38]`); calls **`0x141c7c800(tess)`**
+   (`0x141c7c587`).
+2. `0x141c7c800`: for every source constraint edge (`R+0x134` count, `R+0x150` pairs), computes length from stream 0
+   positions; if **`length >= limit`** pushes it into the waiting max-heap (`0x141c7c900 comiss limit,length`,
+   `0x141c7c906 jbe 0x141c7c94e`, heap insert `0x141cefd30` at `0x141c7c969`), else into the done list
+   (`0x141cf4af0` at `0x141c7c947`). Builds edge -> adjacent-triangle map (`R+0x138` index triples, tree at
+   tess+0x60 via `0x141cf4900/0x140238e60`) and inserts rope/line pairs (`R+0xf0`, tree tess+0x70). Allocates the
+   destination streams: capacity `tess+0x34 = srcVertexCount + 4*srcConstraintCount` (`0x141c7cb93`), copies each of
+   the 7 stream entry lists and their data (`0x141c7cba0..0x141c7cd92`); finally sets `dst.+0 = src.+0` (`0x141c7cdb5
+   89 01`).
+3. Split loop in `0x141c7c330`: while waiting edges remain: `0x141c7c5a0` loads `dst.+0` vertex count,
+   `0x141c7c5a6 cmp ecx,0FFFFh`, `0x141c7c5ac jae 0x141c7c654`: if vertex count **>= 65535** stop splitting, log the
+   message and go to finalize. Otherwise pop the longest waiting edge and call **`0x141c7d110(tess, edge, flag)`**
+   (`0x141c7c627`).
+4. `0x141c7d110` splits one edge: if dest vertex count reached capacity, doubles capacity and reallocates every
+   stream (`0x141c7d154..`); new vertex index = old dest vertex count, dest count incremented (`0x141c7d23b..`); calls
+   **`0x141c859c0(tess, vA, vB, newIdx, edgeFlag)`** to create attributes; splits all adjacent triangles
+   (`0x141c7d560`, `0x141c7dbe0`) and updates the done/waiting lists: each of the two half edges `(vA,new)` and
+   `(vB,new)` is queued in the heap if `length > limit` (`0x141c7d427 comiss limit,length`, `jb 0x141c7d485` and
+   `0x141c7d4c4 jb 0x141c7d517`; here equality goes to done, unlike the initial `>=`), else appended to done.
+5. **`0x141c859c0` midpoint rules** (per stream ID = entry id):
+   - stream 0 (positions, 12 B): new = `(posA + posB) * 0.5` (`0x141c85ac4..0x141c85ad3`);
+   - stream 1 (flag word, 4 B): new = 0 (`0x141c85ae0`); if `edgeFlag & 1` set bit 0 (`0x141c85ae7..f4`); if either
+     endpoint has bit 1 set bit 1 (`0x141c85af9..b09`); bits 7..14 = `min(2 * ((flagA >> 7) & 0xFF), 257) << 7`
+     (`0x141c85b0f..0x141c85b26`; note 257<<7 sets bit 15 when 2*value >=256; effectively doubling the tear/roll
+     level, clamped to 257);
+   - stream 4 (float, 4 B): if both endpoint values are 0.0f new = **0.2f** (`0x14550d604` = `CD CC 4C 3E`), else
+     average (`0x141c85b2e..0x141c85b5d`);
+   - stream 5: copies 4 bytes from endpoint A (`0x141c85b67..0x141c85b85`);
+   - stream 6: averages `stride/4` floats of both endpoints (`0x141c85b8e..0x141c85d22`; 16 bytes = 4 floats when
+     stride is 16);
+   - streams 2 and 3 are not written here (their new slots are produced by the tether step below; other ids are
+     zeroed at `0x141c85e11`).
+   - **Tether/nearest pin** (`0x141c85e23..0x141c85e59`): computes edge length L; compares tether path fields of A
+     and B (float array at stream 3, data pointer from block 0x78); new stream 2 (anchor index) =
+     anchor of the nearer endpoint; new stream 3 (path length) = nearer path + 0.5*L. New vertex is **pinned** only
+     when the edge was marked (`edgeFlag & 1`, i.e. group difference exactly 1, see 0x141c7efd0 above).
+6. **Finalize `0x141c7cdd0`**: calls `0x141c7dd80` (dedups/sorts triangle records), copies done-edge list to
+   `dst.+0x134` count (`0x141c7ce1f`), `dst.+0x150` pairs (low 31 bits of endpoint B) and `dst.+0x168` flags
+   (`0x141c7ce39..0x141c7cef2`); calls `0x141c7cef7 -> 0x14f908470` (welds the two vertices created on a seam by
+   copying/merging `dst.+0x1b8`; a welded copy maps to the surviving vertex) and `0x141c7cf07 -> 0x141c7e240`
+   (rebuilds surviving unique edges from remapped constraints, setting **`dst.+0x180`** at `0x141c7e37e` and
+   `dst.+0x1a0`); remaps triangle indices `dst.+0x138` through `dst.+0x1b8` into `dst.+0x188`
+   (`0x141c7cf40..0x141c7cfc5`, triangle count `dst.+4`); copies rope pairs into `dst.+0xf0` and sets `dst.+8 =
+   2 * ropeCount` (`0x141c7cfe1..0x141c7d0dc`); verifies `dst.+0 <= 0xFFFF` (`0x141c7d0ec cmp dword [rax],0FFFFh`,
+   `ja 0x141c7d0fe` fail) and returns success.
+- On any failure (invalid streams, or vertex count > 65535) `0x141c7fe80` frees the new record and sets the
+  permanent-failed bit `L+0x34 |= 3`; the previous level stays and no further level is requested for this mesh.
+  If the cap 65535 is reached during splitting, splitting stops at <=65535, the log message is emitted, and the
+  partially refined level is kept if finalize passes. `L+0x218` is computed from the longest surviving edge
+  (`0x14f90c930`: `sqrt(max squared length)`) and also serves the collider margin (above).
+
+### 5. Shipped data checks (Anno 1800)
+
+- Extracted `data/config/export/main/asset/properties.xml` (629,867 bytes) and searched case-insensitively for
+  `cloth`, `Gravity`, `WindStrength`, `LocalWind`: **0 hits**. CClothManager has no tag/defaults in the settings
+  files; its numbers are the exe constants above. (`anno_research both about Cloth` likewise finds only text/asset
+  strings, no settings entry.)
+- Extracted `data/shaders/include/constants_cloth.fxh` (1,182 bytes) and `data/shaders/fx/cloth.fx` (30,532 bytes):
+  `cbCloth` contains only `cClothWorldMtx[16]` and `cClothConstant[16]` (`MAX_CLOTH_BATCH_SIZE 16`), and
+  `ClothSimVertex` is 24 bytes (position + packed normal/tangent/bitangent). The shader reads
+  `GetVertexDataOffset = clothConstant.w` (base index into `cClothSimVertices`, filled from `I+0xd4` = running
+  `Ren+0xd8` offset in `0x141d88020`), `GetObjectColor`, `GetObjectDyeColor`, `GetAtlasIndex` (y bits 0..7),
+  `GetNoTerrainAdapt` (y bit 16), `GetObjectPositionY` (z), `GetDamage` (y bits 8..15). It **never reads a LOD,
+  edge length or tessellation level**; geometry density and level are decided only on the CPU in the functions
+  above. (Materials/LOD selection per cloth do not exist in the shader; cClothRippleTex is pixel-normal only.)
+- The C4b stream of cloth `.rdm` meshes is the per-vertex pin/flag source decoded by `0x141c7ea10` (above section,
+  1,251 CLOTH entries in 415 CFGs, audit `tools/dev/audit_cloth_1800.py`); the tessellator's 32-bit flag word then
+  carries pin bit 0, line bit 1, group bits 3..6 (0x78), tear bits 7..14 (0x7f80, with doubling into bit 15).
+
+### 6. What the viewer should compute (and where current Rust can still differ)
+
+- **Level target per cloth instance:** `wanted = trunc((1 - clamp((dist - 20) * F / 60, 0, 1)) * 7)` with
+  `dist = |cameraWorldPos - clothObjectWorldPos|` (the cloth object's own world position `I+0x90..+0x98`, not a
+  model origin or a bounding-box centre), and `F = tan(fovY/2) / tan(0.375)` (vertical FOV in radians; 0.375f and
+  0.5f are the exe constants, default fovY pi/4). For each shared simulation take the maximum wanted over its
+  instances. Move the actual level at most one step per 8 render updates; clamp to the highest built level. No size
+  or screen-area term enters this number.
+- **Mesh density:** level 0 = the authored `.rdm` cloth mesh. Level n+1 splits the level-n triangle/rope mesh at
+  edges longer than `0.5 / 1.3^n` metres, longest edge first, adding a vertex at the midpoint with the attribute
+  rules above; cap 65535 vertices per level. For a viewer that builds all levels at load, the seven split limits
+  are 0.5, 0.5/1.3, ..., 0.5/1.3^6 (0.5, 0.384615, 0.295858, 0.227583, 0.175064, 0.134665, 0.103588 m), giving
+  levels 0..7. Count **unique surviving edges after weld/remap** (`R+0x180`), not the authored constraint count.
+- **Budget:** per frame sum `max(2, trunc(1.3^target * 3 - 1)) * unique_edges(targetLevel)` over active cloth
+  simulations; if the sum exceeds 320000 (`0x4e200`) drop every target by one. The engine does **not** cap a
+  model's permanently built finest level by this budget: each simulation builds levels 0..7 on demand and the
+  budget only lowers the target of active simulations for the step/frame. Hidden/culled cloths are absent from the
+  active list (`Ren+0x90`) and cost nothing. Current `Loom::new` in `rust/app/src/cloth/woven.rs` still selects one
+  model-wide `fine` level by all stepped cloths' edge*passes at the finest level, which makes cloth-heavy ships use
+  a coarser maximum than the game; the engine's lazy per-simulation rule above is the one to follow. `swings.rs`
+  already applies the per-step 8-frame move and the 320000 drop; the remaining differences are that model-wide
+  cap, the distance origin (part placement vs the cloth object's own world position), and that the engine's
+  budget is global over active cloths of the scene, not per model.
+
+### UNKNOWN / not checked here
+
+- The exact meaning of the levels' 7 vertex streams besides stream 0 (positions), 1 (pin/flag word), streams 2/3
+  (anchor/path used by tether), stream 4 (float 0.2 default on split), stream 5 (4-byte copy) and stream 6 (16-byte
+  average); stream 2/3 producers for level 0 are inside `0x141c810e0`/`0x141c81a60` and were only seen by their
+  field accesses here. Not needed for level, edge limit or edge count.
+- LOD bits 8..13 of `I+0xb4` written by `0x141d88420` (`0x141d88662..72`): no reader was found in cloth code or in
+  `cloth.fx` (`GetAtlasIndex` reads bits 14..21 into y bits 0..7); `0x141e50fe0` copies the whole dword. Whether
+  anything else consumes these 6 bits in 1800 is UNKNOWN.
+- Tie-breaking order for equal-length waiting edges inside the heap `0x141cefd30` (existing `rust/cloth/src/refine.rs`
+  comment says "of equal ones the last that came"; not re-proven in this pass); this can change which equal edge is
+  split first and therefore exact vertex order, never the split threshold or counts.
+- Exact job-thread timing (how many frames the async level build takes, job queue details of `0x1400ca070`) and
+  the meaning of `S+0xa8` flag bits beyond the 21/22/23 checks used here.
+- No new shipped-file count of cloth meshes was run in this job beyond the extracted `properties.xml`,
+  `constants_cloth.fxh` and `cloth.fx`; the 1,251 CLOTH entries / 415 CFGs number is the existing audit quoted in
+  this file above, not re-counted here.
+
+## The wind on cloth whose object stands turned, turns, or shares its movement, both games (2026-12-27)
+
+Asked by the user at 16:59: "figure out how the wind direction changes in the game". Every instruction below was read again on
+2026-12-27 in the installed exe of that game (`anno_research.exe <game> code <address>`); what older notes say otherwise is marked there.
+
+| What | Anno 1800 | Anno 117 |
+|---|---|---|
+| The particles hang in the cloth's own space, at the raw places of the `.rdm` | PROVEN: the restart 0x141c84da0 copies them (0x141c84e7e); the matrix +0x40 that it goes through is the identity (0x141c84cf0 -> 0x141c82b70, from 0x145e64e90) | PROVEN: the restart in the step 0x142310c10 copies them through the matrix +0x40 (0x142310ee0), and that is the identity: a new simulation gets it for both matrices (0x14a443b90, from 0x146bdad70) |
+| Each picture turns the simulation with its object | PROVEN: 0x141d88420 writes the inverse of the node's world matrix (+0x40, made in 0x141c91530) into the simulation's first matrix, 0x141d8869d to 0x141d886c7; skipped when more than one piece shows it (`ja` 0x141d8869d) | PROVEN: 0x14acf74e2 `cmp word [rbx+0A8h],1`, inverse by 0x142279330, stored to 0x14acf750a |
+| Gravity and wind are turned with it and keep their length | PROVEN: 0x141c830a0, +0xf0 and +0xfc through the rows +0, +0x10, +0x20, then made as long as before | PROVEN: 0x14230ed70, the same formula |
+| Pieces that share a simulation | PROVEN: 0x141e50bd0, called with `UniqueSimulation` (+0xb9, off when nothing is said, 0x141c93247) at 0x141c90d62 and 0x141c92461: at most 3 per CLOTH entry (0x141e506c5 `C7 46 48 03 00 00 00`), then in turn (0x141e50d71) | PROVEN: 0x142531780, called with +0xf0 at 0x14231bb01 and 0x14a48ac12: at most +0xc0 = 3 (0x14acbb891), then in turn (0x14253195d) |
+| A shared one is not turned with any of them | PROVEN: identity into both matrices, 0x141e50f37 to 0x141e50f93 | PROVEN: identity into both, 0x142531a45 to 0x142531a6e |
+| Which piece gives a shared one its wind | PROVEN: the last that is drawn (its place for the wave too); the first gives colliders and place, 0x141d881e9 | PROVEN: the same, 0x1425345d8; the wind function runs for every node, 0x1425345bf |
+| Damage tears the pins | PROVEN: with `UniqueSimulation` 1 alone; the damage byte goes to +0xab (0x141d88353 to 0x141d8836b); step 0x141c8545f to 0x141c85481 with 1.01 and 0.001; middle of an edge 0x141c85b0f, at most 0x101 | PROVEN: only with `UniqueSimulation` 1 AND `DamageTearingEnabled` 1 (0x1425346c4, 0x1425346c6); the numbers are the same |
+| A cloth that blows by itself does so up to damage 220 | PROVEN: 0x141c911c2 `cmp al,0DCh`; no shipped file has such a cloth | PROVEN: 0x14231c925 `cmp cl,0DCh` |
+| A sail stays taken in up to damage 200 | PROVEN: 0x141c91060; no shipped file has one | PROVEN: 0x14231c7b6 `cmp byte [rsi+28h],0C8h` |
+
+- COUNTED, Anno 1800: `UniqueSimulation` 0 in 722 CLOTH entries, 1 in 529 (415 `.cfg`). Anno 117: 0 in 361, 1 in 242; `DamageTearingEnabled` 1 in 14 of 603.
+- What our program did otherwise until v0.0.14: Anno 1800's cloth was stepped where it stands in the world when it was opened, so on a pole
+  that turns to the wind (12 `.cfg`) or on a part that moves by itself the wind and gravity turned with it; every piece there had a movement of
+  its own; none tore; in both games a cloth on a moving part felt the wind of the first moment; its ropes faced the camera as if it had not moved.
+- BUILT: `rust/cloth/src/moving.rs` (`stands`, `inside`, `own_wind`), `rust/files/src/cloth` (`shared`, `tears`, `own_until`, each read from
+  the exe), `rust/app/src/cloth` (`Cloths::stand` takes the bones of each picture), guns too (`guns.rs`).
+- MEASURED, 2026-12-27, 18:07 (`rust/app/src/cloth/in_wind.rs`, `cloth_goes_where_the_wind_goes`; the files whose parts turn to the wind and about 60 others of each game, taken evenly out of all that have a cloth; four headings of the wind). Each cloth is stepped once without and once with wind; told is how much of the way between the two goes with the wind: 1 all of it, below 0 against it. Cloths that lie along the wind only ripple and are left out here.
+
+  | | 0 | 90 | 180 | 270 |
+  |---|---|---|---|---|
+  | 1800, on a part that stands | 0.89 (2 of 57 against it) | 0.94 (0 of 46) | 0.94 (0 of 57) | 0.82 (2 of 46) |
+  | 1800, on a part that moves by itself | 0.79 | 0.91 | 0.66 | 0.84, none against it |
+  | 117, on a part that stands | 0.90 (0 of 29) | 0.55 (8 of 39) | 0.93 (0 of 29) | 0.86 (2 of 39) |
+  | 117, on a part that moves by itself | 0.98 | 0.79 | 0.98 | 0.49, none against it |
+
+  Before the mend it was 0.69 to 0.79 for all of 1800 together, with 7 to 13 of about 160 against it. What is still against it: 1800 four cloths that move 7 to 12 mm; 117 the small three-cornered flag of `sail_m_02.cfg`, which seven ships have (8.5 cm at 90 degrees: the wind lies just in its plane, so it only hangs), a flag of 1.1 cm, and `institution_03.cfg` cloth 6 (14.7 cm at 270 degrees: OPEN, not looked at yet).
+- COUNTED: none of the 12 files of 1800 with a part that turns to the wind has a cloth on that part. So nothing that one sees there changes.
+- NOT BUILT, by name: a taken-in sail that falls open above damage 200 (Anno 117). It is not in our model while it is taken in, so there is nothing
+  that could fall. Local wind zones of the cloth manager (+0x130, both games): who fills them is UNKNOWN (62.2).
+
+## The wind readers, Anno 1800 (job 62, 2026-12-27, installed exe)
+
+**Who goes with the wind in our program (renderer chat, 2026-12-27, tested on the card with four and five directions: `plants_lean_with_the_wind`, `small_waves_run_with_the_wind`):** the plants of
+both games, the shadows of the clouds of Anno 1800, and from the renderer's last hand-in on the small waves of pools and fountains of Anno 117. MISSING: the shadows of the clouds of Anno 117
+(`GetCloudShadow`, `functions_clouds.fxh`:137). NOT CHECKED: the offset of Anno 1800's fog (`functions_scattering.fxh`:107; our objects have no fog), Anno 1800's small waves on objects
+(`rust/render/src/waves.rs`). Cloth, sails and vanes: the people chat's part, above and below.
+
+Anno 1800 only (`tools\Anno1800.exe`, image base 0x140000000; no 117 address used). Weather object =
+`q[0x1462bc7c8]`: `+0x28` strength (float), `+0x2c/+0x30` direction (x/y float; cosine/sine-like),
+`+0x1c` gust, `+0x8/+0x10` other weather value; its local-zone list is `+0xb0..+0xc0`.
+
+### 62.1 (a) The five unnamed readers
+
+- **`0x141d17630`** (water height-map / FFT simulation, slot 8 `0x141ec4e80(sim)`): reads **direction**
+  `f[q[0x1462bc7c8]+0x2c]` / `+0x30` at `0x141d176b7`/`0x141d176c4` and `0x141d176cb`; if either changed,
+  copies the vector into `d[arg1+0x60]` (`+0x60/+0x64`) and sets `b[arg1+0x68] = 1`. Moves: the water
+  simulation's wind direction (ambient `<Water>` drives its FFT spectrum; docs/anno1800/engine/
+  ANNO1800-OCEAN-EXE-ADDRESS-INDEX.md names `sub_141d17630` with `cbHeightMapInit`).
+- **`0x141d8ba60`** (weather effect renderer slot 9, table `0x1451fd058`): reads **strength**
+  `f[q[0x1462bc7c8]+0x28]` at `0x141d8baca` (also `f[weather+8]` at `0x141d8bb40`): accumulates phase
+  `f[arg1+0x44] += dt/1000 * strength * 0.01` (and keeps fraction), and writes four blend weights
+  `f[arg1+0x30/+0x34/+0x38/+0x3c]` = clamp of `f[session segment+0xbac] + f[weather+8]` in 0.25 steps
+  (`0x141d8bb40..bb82`).
+- **`0x141da94d0`** (weather effect renderer slot 9, table `0x1451fc1e8`): reads **direction**
+  `f[q[0x1462bc7c8]+0x2c]` / `+0x30` at `0x141da959e`: `t3 = dirx*dt/1000*0.02`,
+  `t4 = diry*dt/1000*0.02`; adds them into four phase pairs at `arg1+0x4080/+0x4084` (weights 1),
+  `+0x4088/+0x408c` (×0.55), `+0x4090/+0x4094` (×0.47) and `+0x4098/+0x409c` (×1.7), keeping fractions.
+- **`0x141cb3ed0`** (DoSort node transform, called from `0x141d96c80` at `0x141d96d4c` before building
+  particle buffers): reads **strength** `f[q[0x1462bc7c8]+0x28]` at `0x141cb47b8/47d4/47da`:
+  `min(strength, 2) * 0.0002` multiplies the node's velocity/displacement terms (`t46`, `t43`, `f2`)
+  in the transform output (`t47/t48/t49`). Moves: particle/effect node positions by wind strength.
+- **`0x141d16a40`** (water wave spectrum / `0x141d16dd0`): reads **direction**
+  `f[q[0x1462bc7c8]+0x2c]` / `+0x30` at `0x141d16acc` (and `0x141d16ada`), normalises
+  `(v4,v5) = (diry, dirx)/sqrt(dirx²+diry²)` (`0x141d16acc..b29`), and feeds that unit direction into
+  the spectrum loop (gravity 981, wave-phase table, `0x141d16b58..c8d`) as the wave direction.
+
+### 62.2 (b) Local wind zones `0x141e74970`
+
+- **Called** only from the gust update `0x141e73e00` at `0x141e73e13` with `arg1` = weather object; it
+  first clears the list `q[arg1+0xb8] = q[arg1+0xb0]` (`0x141e74990`).
+- **What makes a zone in code (PROVEN):** it walks the session object list
+  `q[q[0x1462bc740]+8]+0xa8` (`session = q[CSessionManager+8]`; `0x141e749a9..d1`). Each node `v4` has an
+  object `q[v4+0x28]` with:
+  - a vector of **0x20-byte entries** `q[node+0x58] .. q[node+0x60]` (count `(end-begin)>>5`), and
+  - a parameter array `q[node+0x70]` of **0x1c-byte records** `{offset, period?, amplitude, bias}`
+    (used as `sin(t*f[+8] + f[+0]) * f[+0xc] + f[+0x10]`, plus a half-wave
+    `0.5*sin(t/f[+4] + f[+0])+0.5` when `f[+4] > 0`, `0x141e74bb5..c19`), and
+  - position/bounds fields at `node+0x88..0x9c` copied to the stack (`0x141e74aaf..b55`).
+  Only zones whose copied point passes the view frustum test **`0x141fb4e10(&s_138, q[0x1462bc808]+0x680)`**
+  (`0x141e74b69`; 6-plane dot tests) are kept; their node pointers are appended to the weather list
+  `q[arg1+0xb0..+0xc0]` (`0x141e74c31..c44`). Each kept node gets its 0x20-byte entries overwritten in
+  place with the sinusoid results (`f[node+0x58 + i*0x20]`, `+0x10`, `0x141e74bc8..c19`).
+- **Shipped tag:** no `WindZone` or `LocalWind` tag/name exists in either game's files or exe
+  (`both about WindZone` / `LocalWind`: nothing, no text file, exe no name). What creates such a session
+  object in shipped data was not found -> UNKNOWN (no shipped tag found).
+- **Does it replace the direction for cloth or plants near it? No in plain code:**
+  - the only reader of the weather list `[0x1462bc7c8]+0xb0..+0xb8` is `0x141e34c10` (called from
+    `0x141e32790`; check at `0x141e34c53`) which binds a render technique and draws those nodes
+    (`0x141e34d40..`), i.e. a weather **render pass**, not cloth/plants;
+  - cloth `UpdateWind 0x141d86930` reads the weather wind `+0x28/+0x2c/+0x30` and its own zone vector on
+    **CClothManager `q[0x1462bc7f0]+0x130..0x138`** (0x14-byte records, count `/20`, at `0x141d86a7c`),
+    not the weather list; its formula (old lead, `ANNO1800-ANIMATION-MAP.md`) is
+    `direction * (1 - d/(radius*k)) * strength` inside a cloth-manager zone, else the global wind
+    modulated by sin/cos of time;
+  - plants/materials receive the wind only through `cbPerFrame` constants (no zone list read);
+  - CClothManager's zone accessor is `0x141e50bc0` (vtable slot 14: `q[arg+0x138]=q[arg+0x130]`); who
+    fills `+0x130` was not followed here (UNKNOWN).
+
+### 62.3 (c) Whole reader list of `+0x28`, `+0x2c`, `+0x30` on `[0x1462bc7c8]`
+
+`readers 0x28 0x2c 0x30` over the exe returns 166 functions (many are other structures at the same
+offsets); intersected with `refs 0x1462bc7c8` (42 uses) the true readers of this object are (read
+addresses from `short`):
+
+| Function | Reads | Read address(es) | What it does with it |
+|---|---|---|---|
+| `0x141c8ce80` | dir `+0x2c`, `+0x30` | `0x141c8d020`, `0x141c8d034` | Light orientation producer, mode 1: `0x141fb03b0` shortest-arc quaternion from (1,0,0) to direction (`0x141c8d03a`); moves a light's orientation **WRONG, 2026-12-27 (job 64): this is mode 2 (weather wind, case 0x141c8cfef / tag 2); mode 1 is the light branch 0x141c8cf0c reading the light singleton [0x1462bc798], and 0x141fb03b0 is the wind quaternion** |
+| `0x141cb3ed0` | strength `+0x28` | `0x141cb47b8/47d4/47da` | particle/DoSort node transform (above) |
+| `0x141d16a40` | dir `+0x2c`, `+0x30` | `0x141d16acc`, `0x141d16ada` | wave spectrum direction (above) |
+| `0x141d17630` | dir `+0x2c`, `+0x30` | `0x141d176b7/c4/cb` | water simulation wind vector (above) |
+| `0x141d86930` | strength `+0x28`, dir `+0x2c`, `+0x30` | `0x141d86cfb`, `0x141d86d0b` | cloth `UpdateWind`: wind force on cloth particles (with CClothManager zones) |
+| `0x141d8ba60` | strength `+0x28` | `0x141d8baca` | weather effect phase/weights (above) |
+| `0x141d985a0` | strength `+0x28` | `0x141d991bd` load, `0x141d991c4` read | particle emission/velocity scaling (`min(strength,2)` factor in particle buffer `+0x78` at `0x141d991dd`) |
+| `0x141da94d0` | dir `+0x2c`, `+0x30` | `0x141da959e` | weather effect phases `+0x4080..+0x409c` (above) |
+| `0x141e34820` | strength `+0x28`, dir `+0x2c`, `+0x30` | `0x141e3499b/ca/f5/34a20/34a46` | cloud layer / rain & snow renderer pass (callback `0x141c39830`): accumulates `dir*strength*dt` at `+0x6178/+0x617c`, `+0x6188/+0x618c`, `+0x6198/..` (scroll offsets) |
+| `0x141e9e3a0` | strength `+0x28`, dir `+0x2c`, `+0x30` | `0x141e9e654` | `CShadowManager::Update`: scrolls cloud shadow parameters at `+0x650..+0x65c` (`dir*strength*dt` × 0.02/0.015/0.005) into `cbShadow+0x170` `cCloudShadows` |
+
+Named already, not repeated as new: plants and materials (`cbPerFrame`), cloth (`0x141d86930`), particles
+(`0x141d985a0` at `0x141d991bd`), cloud shadows (`0x141e9e3a0`), strength updater `0x141e73f10`, gust
+`0x141e73e00`, `0x141e678a0` (writes cWindDirection). Functions reading the weather object at other
+offsets (`+0x8`, `+0x10`, `+0x18`, `+0x20`, `+0xb0..`) are not wind-vector readers and are left out;
+no other plain-code reader of `+0x28/+0x2c/+0x30` was found.
+
+### 62.4 Checked by the main chat (2026-12-27, 17:20; `anno_research.exe 1800 code`, the installed exe)
+
+Which field each function reads is as written above. The addresses given above are mostly where the value is
+used or stored, not where it is read; a reader that checks bytes at an address needs these (first column of `code`):
+
+| Function | Loads the weather object | Reads |
+|---|---|---|
+| `0x141d17630` | `0x141d176a5` | `+0x2c` at `0x141d176ac` (`F3 0F 10 40 2C`), `+0x30` at `0x141d176b9` (`F3 0F 10 40 30`); both copied at `0x141d176c6` (`F2 0F 10 40 2C`) into `[rdi+0x60]` (`0x141d176cb`) |
+| `0x141d8ba60` | `0x141d8ba83` (into `rbx`) | `+0x28` at `0x141d8bab5` (`F3 0F 59 73 28`, a multiply), `+0x8` at `0x141d8bb05` |
+| `0x141da94d0` | `0x141da952b` | `+0x2c` at `0x141da953c`, `+0x30` at `0x141da9541` |
+| `0x141cb3ed0` | `0x141cb4726` | `+0x28` at `0x141cb472d`; an earlier load at `0x141cb4443`, what is read after it was not followed |
+| `0x141d16a40` | `0x141d16a88` | `+0x30` at `0x141d16aa1`, `+0x2c` at `0x141d16aa7`; `sqrtf` at `0x141d16ada` |
+| `0x141c8ce80` | `0x141c8cfef` | `+0x2c` at `0x141c8d016`, `+0x30` at `0x141c8d01b`; the call `0x141c8d03a` to `0x141fb03b0` |
+
+- `0x141c8ce80` is the alignment of an animated transform (`ANNO1800-ANIMATION-MAP.md`, lines 55 and 638;
+  `rust/files/src/turning.rs` is built after it), what a wind vane turns by. That older note calls the wind its
+  mode 2, the table above mode 1; the switch begins `0x141c8cea5 dec eax`, `cmp eax,5`, and which case holds the
+  wind was not followed here. UNKNOWN until read; nobody changes `turning.rs` on the table's word alone.
+  **Read in job 64 (2026-12-27): mode 2 is the wind (confirmed); the table above is WRONG about mode 1.**
+  Jump table 0x141c8d824: tag1 0x141c8cf0c light, tag2 0x141c8cfef wind, tag3 0x141c8d054 camera,
+  tag4/5/6 clock hour+minute/minute/second. See "Animated transform alignment modes, both games (job 64)".
+- Not read again: what each function does with the value afterwards (the formulas, the 0.0002 and 0.02, the
+  weights 0.55, 0.47 and 1.7), part (b) (the wind zones), and the rows of (c) not named in this table.
+
+## The wind readers, Anno 117 (job 63, 2026-12-27, installed exe)
+
+Anno 117 only (`tools\Anno117.exe`, addresses below `0x1478ed000`; protected items marked UNKNOWN and not
+read). Live wind state object = 2016-byte environment renderer at global **`q[0x1472e72e8]`** (ctor
+`0x142570cd0`, vtable `0x145598ac8`): `+0x50` strength (0..4), `+0x54/+0x58` direction `(cos,sin)`,
+`+0x128/+0x12c` wind vector components `2*cos*S`, `2*sin*S`, `+0x4c` heading, `+0x40/+0x3c` runtime add/gust.
+Writers: ctor `0x142570cd0` (`+0x54 = 1, +0x58 = 0` at `0x14257124f`), per-frame `0x142573450` writes
+`+0x54/+0x58/+0x50/+0x128/+0x12c` at `0x1425734ac/b1/4ea/4f7/507` (`theta = float[V+0x40c] + [env+0x4c]`
+at `0x14257347c..484`); `0x142571520` clears the global.
+
+### 63.1 (a) Every plain-code reader of `+0x50`, `+0x54`, `+0x58`, `+0x128`, `+0x12c` (PROVEN; read addresses from raw `code`)
+
+| Function | Reads (instr addr) | Fields | What it moves or sets with it |
+|---|---|---|---|
+| `0x142318f60` | `0x14231912d`, `0x142319132` | `+0x54`, `+0x58` | Animation-transform alignment mode 2 ("weather wind"; called from `0x14a471360` at `0x14a471415`): stores `(cos, 0, sin)` and feeds the alignment arc (`0x142278020`/`0x1422781a0`) — the wind-vane/alignment turn **confirmed 2026-12-27 (job 64): switch 0x142318f7d on step+0x58, jump table 0x142319ad8 tag 2 -> 0x142319111 -> env+0x54/+0x58 at 0x14231912d/132** |
+| `0x1423573b0` | `0x142357470`, `0x14235747a`, `0x1423574b2`, `0x1423574bc` | `+0x54`, `+0x58` (twice) | Water FFT wave spectrum (pass `0x1423573b0`, callback "Water FFT simulation"): packs live wind direction into the two 28-byte spectrum inputs (coastal `water+0x178`, offshore `water+0x194`) via `0x1423bc030` size 28 (`0x14235748c`, `0x1423574ce`), then `0x142354700` expands ×4 bands into the 8×48-byte `SpectrumParams` and uploads it (`0x142354c03 vt39`) |
+| `0x1424c4510` | `0x1424c4a6d` (`+0x58`), `0x1424c4a72` (`+0x54`), `0x1424c4c36` (`+0x50`) | dir, strength | Running-effect particle update (called from `0x1425a2440`): transforms wind dir into camera basis and adds `min(strength,2)*…*0.0002` wind displacement into each 12-byte particle record in `q[arg1+0xc0]` (writes loop `0x1424c4b60..0x1424c4d23`) |
+| `0x142533410` | `0x14253379a` (`+0x54`), `0x14253379f` (`+0x58`), `0x1425337a4` (`+0x50`) | dir, strength | Cloth wind force (called from cloth frame update `0x142534440` at `0x1425345bf`; this is the current-build function behind old address `0x1425322c0`): `sqrt(dirx²+diry²)`, gust `1 + 0.4·|sin|^16·|sin 5t|²`, writes 6 force floats `0.05·strength·gust·dir` to `q[arg2+0x38]+0xf0..+0x104` (`0x1425339ca..0x142533a08`) |
+| `0x142564bd0` | `0x142565699` (`+0x50`), `0x14256569f` (`+0x54`), `0x1425656a5` (`+0x58`) | dir, strength | `cbPerFrame` writer: `cCurrWindDirection +0x108/+0x10c` (`0x1425656ce/6de`), `cLastWindDirection +0x110/+0x114` (`0x1425656c6`), `cCurrWindStrength +0x118` (`0x1425656d6`), `cLastWindStrength +0x11c` (`0x1425656e6`), `cAccumulatedWind +0x100/+0x104 += dir·strength·dt` (`0x1425656fc/714`) — feeds plant/material shaders (and storm/water gust textures) |
+| `0x142571f40` | `0x1425720ed` (`+0x50`), `0x1425722df` (`+0x128`), `0x1425722d7` (`+0x12c`), `0x1425722e7` (`+0x54`), `0x1425722ec` (`+0x58`) | all five | Environment renderer per-frame slot 10: advances cyclic phase `env+0x2a8` by `dt·0.01·strength` (`0x142572111`), integrates wind vector `+0x128/+0x12c` and dir `+0x54/+0x58` into env scroll/phase fields `+0x130/+0x134/+0x138..+0x14c` (`fmodf` mod `env+0x164`, `0x1425722f6..0x142572410`); calls `0x142573320(arg1)` — this is the only plain reader of `+0x128/+0x12c` |
+| `0x1425a3c90` | `0x1425a4358` | `+0x50` | Particle batch/emitter update (called from `0x1425a32e0`): entry wind factor `f[entry+0x78] = … · min(strength,2)` (`0x1425a4365/4371`) |
+| `0x1426093a0` | `0x142609422` (`+0x54`), `0x142609427` (`+0x58`) | dir | Water-manager table method (`0x1455957b8`): accumulates `dir · frame_ms/1000 · 0.02` wrapped into `arg1+0x4118/+0x411c`, scaled copies ×0.55/×0.47/×1.70 into `+0x4120..+0x4134` (`0x14260947c..0x1426095cc`), copies 4 double pairs (UV scroll) into records `+0x20..+0x38` (`0x1426095f0..0x142609617`) — water/weather surface scroll |
+
+Corrections of older addresses (checked in this exe): `0x142563a80` lies inside shader-constant loader
+`0x1425634e0` (no env use); `0x1425322c0` lies inside path helper `0x142532050` (cloth force is
+`0x142533410`); `0x1424c33c0` is mid-instruction in a constructor tail; `0x1425a31c9` is inside particle
+resource binding `0x1425a2ed0` and reads `[0x1472e72c8]` (RHI), not the env object — particle wind reads
+are `0x1424c4510` and `0x1425a3c90`. Protected refs (`0x14a399640`, `0x14a5db820`, `0x14ae0b240`) UNKNOWN;
+no plain reader of `+0x128/+0x12c` besides `0x142571f40`; the other 89 refs of `[0x1472e72e8]` (leaf
+getters, env substate checks `+0x410/+0x288/+0x2c8`, render passes) touch none of the five fields.
+
+### 63.2 (b) The angle `V+0x40c` (ambient record `+0x374`)
+
+- **The field:** `V = q[q[0x14746f610]+0x3dc8]` (view object); its ambient sample record starts at
+  `V+0x98`; record `+0x374` = `V+0x40c` is a float added to the live heading in `0x142573450`:
+  `0x142573475 mov rbx,q[[0x14746f610]+0x3dc8]`; `0x14257347c vmovss xmm0,[rbx+40Ch]`;
+  `0x142573484 vaddss xmm6,xmm0,[rcx+4Ch]` (`theta = V+0x40c + env+0x4c`). This is the **only** plain
+  reader of the real field.
+- **Writers/readers outside protected code: NONE for `V+0x40c`.** All field-search hits are other
+  structs: write `0x142306f8a` (`0x1423047c0`) is the last float of a quaternion×matrix product at
+  `arg1+0x400..0x40f` of a stack camera/grid helper (`&s_708` from `0x14260e190`); write `0x142577e9a`
+  (`0x142577df0`, "UpdateWetness") sets `env+0x40c = env+0x550` (env renderer, not V); reads
+  `0x1424074e0` (`0x142407230`) and `0x14252ea2f` (`0x14252e330`) are matrix floats of camera records
+  (`camera array [0x1472e7218]+0x40`, stride 0x13E0). For record offset `+0x374`: `0x14243b302`
+  (`0x14243b070`) / `0x14243bb36` (`0x14243b890`) read `[0x1472e7248]+0x374` (manager id 0x1b, vtable
+  `0x145595300`); `0x142565822` (`0x142564bd0`) reads `env+0x374` (0.4f default); `0x1425c0814`
+  (`0x1425c02c0`) reads a GI-cubemap matrix float; `0x1425c39c2` is a false hit (vector size check);
+  `0x142570f84` (`0x142570cd0`, env ctor) writes `env+0x374 = 0.4f` (`3ECCCCCD`); `0x1425f8e38`
+  (`0x1425f8930`, manager id 0x1b ctor) writes `[0x1472e7248]+0x374 = 16f` (`41800000`).
+- **Shipped tag:** the ambient reader `0x1422f5d20` (only caller protected `0x14a3ca060` at
+  `0x14a3ca0a4`) fills `+0x378` `WindStrength` (`0x1422f6125` call `0x14042e8e0`), `+0x37c`
+  `RainParticles` (`0x1422f6151`), `+0x37d` `RainWetness` (`0x1422f617d`), and calls protected
+  `0x14a3bb7d0(arg1+0x380, arg2)` for `<Water>` at `0x1422f61b5`; it never touches `+0x374`
+  (no `0x374` operand in the function) and does no default fill of the record at entry. No tag fills
+  `V+0x40c` (`both about WindAngle`: nowhere; `WindDirection`: only 1800/MinimapScene). **Source of
+  `V+0x40c` is UNKNOWN (protected initialiser or runtime code >= `0x1478ed000`).**
+
+### 63.3 (c) Does the wind reach the water? (summary of `ANNO117-OCEAN.md` job 63)
+
+- **`0x14260e040` copies 144 bytes from `V+0x418..V+0x4a7` to `water+0x178..water+0x207`** (32 B at
+  `0x14260e064/74/84/94`, 16 B at `0x14260e0a4`). The wind angle/strength `V+0x40c/+0x410` (record
+  `+0x374/+0x378`) and the env wind fields (`env+0x4c/+0x50/+0x54/+0x58/+0x128/+0x12c`) are **not**
+  inside; only the ambient `<Water>` values (incl. wind speeds `water+0x17c` = `V+0x41c` and
+  `water+0x198` = `V+0x438`) are. `0x14260e040`, `0x14260e190`, `0x14260bf80`, `0x1426126c0` copy no
+  wind into water.
+- **The wave spectrum DOES get the live wind direction in plain code:** `0x1423573b0` (pass "Water FFT
+  simulation") packs `env+0x54/+0x58` (reads at `0x142357470/47a` and `0x1423574b2/4bc`, stored
+  `0x142357475/47f` and `0x1423574b7/4c1`) with the two water records (`water+0x178`, `water+0x194`)
+  into 28-byte spectrum inputs via `0x1423bc030` size 28; `0x142354700` expands 2 inputs × 4 bands into
+  the 8×48-byte `FFTWaveSpectrumParams` records, with **WindDirection at record `+0x24/+0x28`**
+  (`0x1423548ef/8f4` from input `+0x14`, `0x1423548e8/8f8` from input `+0x18`), WindSpeed at `+0x04`
+  from input `+0x04`, and uploads 384 bytes via vt39 at `0x142354c03` into buffer
+  `water+0x4710+0x38` (`water+0x4748`, vtable `0x145572d08`, created `0x142353230`). `cWaveTime`
+  `water+0x64850` is advanced/reset by `0x14260e190` (`0x14260e631/650`) and copied to `cbWater+0x80`
+  by `0x1426126c0` (`0x142612b21/b27`, upload `0x142612b98`). Protected remains: CWaterManager ctor
+  `0x14afa9dc0` (writes `0x4748` at `0x14afa9eee`, `0x64850` at `0x14afaa0f3`), `0x14afb32d0`, ambient
+  `<Water>` reader `0x14a3bb7d0`, `V+0x40c`/`env+0x4c` writers -> UNKNOWN.
+
+### 63.9 Checked by the main chat (2026-12-27, 17:50, Anno 117's exe)
+
+- The table of 63.1, row by row, against `anno_research.exe 117 global 0x1472e72e8 <offset>` (who reads an offset of the thing whose
+  pointer stands at that address): `+0x54` 8 reads in 7 functions, `+0x58` 8 reads in the same 7, `+0x50` 4 reads in 4. Every
+  address of the table is among them and the tool finds no read that the table lacks: `0x14231912d/132`, `0x142357470/7a`,
+  `0x1423574b2/bc`, `0x1424c4a72/6d`, `0x1424c4c36`, `0x14253379a/9f/a4`, `0x142565699/9f/a5`, `0x1425722e7/ec`, `0x1425a4358`,
+  `0x142609422/27`. **confirmed 2026-12-27.**
+- The three reads of `0x142571f40` that the tool does not list (`0x1425720ed [rbx+50h]`, `0x1425722df [rbx+128h]`,
+  `0x1425722d7 [rbx+12Ch]`) go through the function's own object (`0x142571f49 mov rbx,rcx`), and that object is the weather object:
+  its constructor `0x142570cd0` writes the table `0x145598ac8` into it (`0x142570cf5 lea rax,[0x145598ac8]`, `0x142570cfc mov [rcx],rax`)
+  and stores it at `0x142571238 mov qword ptr [1472E72E8h],rdi`; `0x142571f40` is entry 10 of that table (`0x145598b18`).
+  **confirmed 2026-12-27.**
+- A limit, so that nobody reads more into "every reader": the search by the pointer finds no read that one of the weather object's
+  own functions makes through its own object, as the three above show. Entry 10 was read; whether another entry of the table
+  `0x145598ac8` reads the wind too was NOT looked at here. For what our program does with the wind today (plants and cloth by
+  `cbPerFrame`, waves, smoke, the wind vanes) the rows above are all it uses.
+- Not read again by the main chat: what each function does with the values (the last column of the table), and 63.2 to 63.4.
+
+## Animated transform alignment modes, both games (job 64, 2026-12-27, installed exes)
+
+Each game's own exe; addresses below `0x1478ed000` (all plain code). Reads re-read today with raw `code`;
+old places marked without deleting them.
+
+**Leads checked (user rule, 2026-12-27):**
+- `ANNO1800-ANIMATION-MAP.md` lines 55/638 ("alignment mode 2 gets the weather heading"): **confirmed
+  2026-12-27** for 1800 (`0x141c8ce80` jump table 0x141c8d824 tag 2 -> 0x141c8cfef reads weather
+  `[0x1462bc7c8]+0x2c/+0x30`).
+- `docs/shared/fixes/app-and-tools.md` line 34 ("mode 2 gets the weather heading in both games"):
+  **confirmed 2026-12-27** for both exes (1800 as above; 117 `0x142318f60` table 0x142319ad8 tag 2 ->
+  0x142319111 reads `[0x1472e72e8]+0x54/+0x58` at `0x14231912d/132`).
+- Job 62 table row for `0x141c8ce80` ("Light orientation producer, mode 1 ..."): **WRONG, 2026-12-27** —
+  mode 1 is the light branch `0x141c8cf0c` reading light singleton `[0x1462bc798]`; the `0x141fb03b0`
+  shortest-arc quaternion at `0x141c8d03a` is mode 2 = weather wind (`0x141c8cfef`). Marked at the row
+  and at 62.4.
+- Job 63 row for `0x142318f60` ("alignment mode 2, weather wind"): **confirmed 2026-12-27** (tag 2 of
+  117 table -> 0x142319111).
+
+### 64.1 (a) Anno 1800: switch and tag
+
+- **Source field:** the step object's byte `+0x44`: `0x141c8ce9d 41 0F B6 40 44 movzx eax,byte ptr
+  [r8+44h]`; `0x141c8cea5 FF C8 dec eax`; `0x141c8cea7 83 F8 05 cmp eax,5`;
+  `0x141c8ceaa 0F 87 68 09 00 00 ja 0x141c8d818`; table base `0x141c8ceb4 48 8D 15 45 31 37 FE lea
+  rdx,[0x140000000]`; `0x141c8cf00 8B 8C 82 24 D8 C8 01 mov ecx,dword ptr [rdx+rax*4+1C8D824h]`;
+  `0x141c8cf07 48 03 CA add rcx,rdx`; `0x141c8cf0a FF E1 jmp rcx`.
+- **Jump table `0x140000000+0x1C8D824 = 0x141c8d824`** (6 relative dwords): index0/tag1 →
+  **`0x141c8cf0c`**; index1/tag2 → **`0x141c8cfef`**; index2/tag3 → **`0x141c8d054`**; index3/tag4 →
+  **`0x141c8d3bd`**; index4/tag5 → **`0x141c8d546`**; index5/tag6 → **`0x141c8d650`**.
+- **Tag of the `.cfg`:** `<Alignment>` (string `0x1451ea380`), read by the ANIMATION_TRANSFORM step
+  reader **`0x14f9141c0`** at `0x14f9142ae 48 8D 15 CB 60 8D F5 lea rdx,[0x1451ea380]
+  ; "Alignment"` and stored by call `0x141c24310` at `0x14f9142b5` to `rdi+0x44` (`lea r8,[rdi+44h]`
+  at `0x14f9142a7`; same reader also holds `SpringMin`, `SpringMax`, `SpringOffset`). The value goes
+  unchanged into the switch: **tag value 2 (weather wind)** reaches `0x141c8cfef`; 0 turns alignment off
+  (stays at the step start, no case).
+
+### 64.2 (b) Anno 1800: what each value aligns to (one line each)
+
+- **0** — no alignment (the switch is skipped; the step keeps its own rotation).
+- **1** (`0x141c8cf0c`) — **light/sun**: reads the light singleton `[0x1462bc798]` (its direction
+  fields `+0x18/+0x20`, `0x141c8cf17..cf65`) and turns about y onto that direction.
+- **2** (`0x141c8cfef`) — **weather wind**: reads `[0x1462bc7c8]+0x2c/+0x30` at `0x141c8d020/34` and
+  calls `0x141fb03b0` shortest-arc quaternion from `(1,0,0)` at `0x141c8d03a`.
+- **3** (`0x141c8d054`) — **camera**: reads the camera orientation at `[0x1462bc808]+0x198` through
+  `0x141fafdf0` at `0x141c8d067`.
+- **4** (`0x141c8d3bd`) — **clock: hour + minute**: local time via `0x1443f3c94`/`0x1443f3d04`, hour
+  `s_e0` (mod 12) ×30° + minutes ×0.5° (`0x141c8d46b`).
+- **5** (`0x141c8d546`) — **clock: minute**: local time, `s_e4` ×6° (`0x141c8d5cd`).
+- **6** (`0x141c8d650`) — **clock: second**: local time, `s_e8` ×6° (`0x141c8d6d7`).
+
+### 64.3 (c) Anno 117: switch and tag, and the values
+
+- **Source field:** the step object's byte `+0x58`: `0x142318f7d 41 0F B6 40 58 movzx eax,byte ptr
+  [r8+58h]`; `0x142318f85 FF C8 dec eax`; `0x142318f87 83 F8 06 cmp eax,6`;
+  `0x142318f8a 0F 87 3B 0B 00 00 ja 0x142319acb`; table base `0x142318fe7 48 8D 15 12 70 CE FD lea
+  rdx,[0x140000000]`; `0x142318ffe 8B 8C 82 D8 9A 31 02 mov ecx,dword ptr [rdx+rax*4+2319AD8h]`;
+  `0x142319005 48 03 CA add rcx,rdx`; `0x142319008 FF E1 jmp rcx`.
+- **Jump table `0x140000000+0x2319AD8 = 0x142319ad8`** (7 relative dwords): tag1 → **`0x14231900a`**;
+  tag2 → **`0x142319111`**; tag3 → **`0x14231918f`**; tag4 → **`0x1423191e9`**; tag5 →
+  **`0x1423196da`**; tag6 → **`0x14231981e`**; tag7 → **`0x14231992f`**.
+- **Tag of the `.cfg`:** `<Alignment>` (string `0x14543f9b8`), read by the animation step reader
+  **`0x14a477830`** at `0x14a477ab0 48 8D 15 01 4F F9 FF lea rdx,[0x14543f9b8] ; "Alignment"` and
+  stored by `0x1404fcdb0(arg2,&s_18,arg1+0x58)` at `0x14a477abb`. **Tag value 2 (wind)** reaches
+  `0x142319111`, which reads `[0x1472e72e8]+0x54` at `0x14231912d` and `+0x58` at `0x142319132` and
+  calls `0x14a1979e0` at `0x14231915d` (shortest-arc quaternion from `(1,0,0)`).
+- **Other values (one line each):**
+  - **1** (`0x14231900a`) — **light**: reads the view object `V = q[[0x14746f610]+0x3dc8]` fields
+    `V+0x3cc4` (double) / `V+0x3ccc` (dword) at `0x142319024/02c` (the light direction written into the
+    view object; named `V+0x3CC4 light` in `ANNO117-ENGINE-MAP.md`, not re-traced to its writer here),
+    builds a yaw quaternion.
+  - **2** (`0x142319111`) — **weather wind** (`env+0x54/+0x58`, as above).
+  - **3** (`0x14231918f`) — **camera**: quaternion of camera record from camera manager
+    `[0x1472e7218]` via `0x14252e2e0(...,0)+0x110` and `0x142277880` at `0x142319198/1a9`.
+  - **4** (`0x1423191e9`) — **camera, kept upright**: same camera quaternion `0x14252e2e0`/`0x142277880`
+    at `0x1423191f2/210`, then yaw-only/upright projection (`atan2f 0x140526cd0`, `asin` `0x14227f610`).
+  - **5** (`0x1423196da`) — **clock: hour + minute**: local time via `0x144f4c2b4`/`0x144f4cda8`, hour
+    `s_e0` (mod 12) + minutes `s_e4` (`0x1423196f8..739`).
+  - **6** (`0x14231981e`) — **clock: minute**: `s_e4` ×6° (`0x142319854`).
+  - **7** (`0x14231992f`) — **clock: second**: `s_e8` ×6° (`0x142319965`).
+
+### 64.4 (d) Shipped `.cfg` files per value (`census` of 2026-12-27, all archives, then text scan of all `.cfg`)
+
+Census (both games' installed `maindata`, 1800 24,433 text files / 11,879 tags; 117 34,483 text files /
+12,581 tags): `<Alignment>` occurs only in `.cfg`, 1800 631 files / 1,429 times; 117 1,793 files / 9,127
+times (matches census header). Per value (files / occurrences; a file with several values counts in each,
+so per-value file counts sum above the header total):
+
+| Game | Alignment value | Files | Occurrences |
+|---|---|---|---|
+| 1800 | 0 (none) | 497 | 1,159 |
+| 1800 | **1 (light)** | 1 | 2 |
+| 1800 | **2 (wind)** | **46** | **56** |
+| 1800 | 3 (camera) | 46 | 46 |
+| 1800 | 4 (clock h+m) | 48 | 83 |
+| 1800 | 5 (clock minute) | 47 | 81 |
+| 1800 | 6 (clock second) | 2 | 2 |
+| 117 | 0 (none) | 1,689 | 9,000 |
+| 117 | **2 (wind)** | **27** | **42** |
+| 117 | 3 (camera) | 77 | 81 |
+| 117 | 4 (camera upright) | 4 | 4 |
+| 117 | 1, 5, 6, 7 | 0 | 0 |
+
+So what turns with the wind: 46 `.cfg` files in Anno 1800 and 27 in Anno 117 use `<Alignment>2</Alignment>`
+(the only value the viewer's `turning.rs` needs for wind); modes 3/4 (camera) and clock values turn to the
+camera or the user's clock, 1 to the light, 0 does nothing.
+
+### 64.9 Checked by the main chat (2026-12-27, 17:43, both exes)
+
+- Anno 1800, read again: `0x141c8ce9d 41 0F B6 40 44 movzx eax,byte ptr [r8+44h]`, `0x141c8cea5 dec eax`, `0x141c8cea7 cmp eax,5`,
+  `0x141c8ceaa ja 0x141c8d818`, `0x141c8cf00 mov ecx,dword ptr [rdx+rax*4+1C8D824h]`, `0x141c8cf0a jmp rcx`. The six entries of the
+  table, read from the exe file itself: `0x141c8cf0c`, `0x141c8cfef`, `0x141c8d054`, `0x141c8d3bd`, `0x141c8d546`, `0x141c8d650`.
+  `0x141c8cf0c` (value 1) loads `[0x1462bc798]`, `0x141c8cfef` (value 2) loads the weather object `[0x1462bc7c8]`.
+- Anno 117, read again: `0x142318ffe mov ecx,dword ptr [rdx+rax*4+2319AD8h]`, `0x142319008 jmp rcx`; the six entries:
+  `0x14231900a`, `0x142319111`, `0x14231918f`, `0x1423191e9`, `0x1423196da`, `0x14231981e`. `0x142319111` (value 2) loads
+  `[0x1472e72e8]` and reads `+0x54` at `0x14231912d` and `+0x58` at `0x142319132`.
+- So value 2 of `<Alignment>` is the wind in both games, each proven in its own exe; `rust/files/src/turning.rs` has it so and stays.
+  Not read again by the main chat: the reader of the tag (`0x14f9141c0`), what the values 3 to 6 align to, and the counts of files.

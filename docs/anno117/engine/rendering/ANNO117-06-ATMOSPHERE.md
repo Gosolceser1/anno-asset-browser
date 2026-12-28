@@ -1,0 +1,621 @@
+# Anno 117 — physical atmosphere, sky and aerial perspective
+
+> **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
+
+> Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/06-ATMOSPHERE.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
+
+Status: implemented for the sun+sky path and for the aerial perspective of every surface.
+Moon, star light, the distant-scatter boost, the minimum-sky clamp, the sun disc and the sky's SH
+convolution remain unimplemented and are printed by `PhysicalAtmosphere.Report()` on every run.
+
+Code:
+
+| layer | file |
+|---|---|
+| model, document mapping, LUTs (CPU), report | `src\IslandEditor.Viewer\Environment\PhysicalAtmosphere.cs`, `.Document.cs` |
+| GPU port (both halves) | `src\IslandEditor.Viewer\Shaders\PhysicalAtmosphere.hlsl` |
+| DXC compile (+ the multisampled depth variant) | `src\IslandEditor.Viewer\Passes\PhysicalAtmosphereShader.cs` |
+| sky pass | `src\IslandEditor.Viewer\Passes\PhysicalSkyPass.cs` |
+| aerial perspective | `src\IslandEditor.Viewer\Passes\AerialPerspectivePass.cs` |
+| LUT upload | `src\IslandEditor.Viewer\Passes\LutUpload.cs` |
+
+Wiring: `Dx12Viewer.PostEffects.CreateSky` → `CreatePhysicalSky` (117 branch, chosen by the document
+carrying `<PhysicalAtmosphere>`, never by the profile); `Dx12Viewer.Frame.RecordFrame` draws the sky
+after the opaque phase (engine sub-pass "Sky (after opaque)") and the aerial perspective after the
+MSAA resolve, before eye adaptation; `Dx12Viewer.Reflection.RecordReflectionPass` also draws the sky
+into `RT_REFLECTION_MAP_COLOR` so the sea reflects the sky instead of 1800's neutral scattering.
+
+## 1. The model
+
+`include/functions_atmosphere.fxh:127-189` `SampleAtmosphere` — Rayleigh, Mie and ozone single
+scattering, with the sun's transmittance from the transmittance LUT and the multi-scatter term from
+the multi-scatter LUT. Two consumers:
+
+| consumer | shipped code | port |
+|---|---|---|
+| sky | `fx/sky.fx:853-927` `csComputeSky` | `PhysicalSkyPS` |
+| every surface | `fx/environment.fx:3180-3194` `ComputeAtmosphereEnd` | `AerialPerspectivePS` |
+
+`csComputeSky` integrates from `r = cAtmosphereRadiusBottom + GROUND_HEIGHT` (ground, `:791`) along
+the view direction; `ComputeAtmosphereEnd` integrates from `r0 = cAtmosphereRadiusBottom + ro.y` to
+the pixel's depth. Both use `IntegrateStep` (`functions_volumetric.fxh:75-105`) with
+`BETTER_SCATTER_INTEGRATION`.
+
+The sun's light is `cAtmosphereSunIrradiance * LookupTransmittanceToSun(rd, muSd)`
+(`functions_atmosphere.fxh:153-157`); the phases are
+`3(1+ν²)/16π` (Rayleigh, `:67`) and `ComputeHGPhase(cAtmosphereMieG, ν)` (`:116-121`).
+
+## 2. Document → constant mapping (proven)
+
+`<PhysicalAtmosphere>` is read by the per-element (de)serializer **`0x1422f1ab0`** (728 B): each
+element's name is a `LEA` of a shipped string and each target a `LEA [RBX+0xNN]`, so the block's
+layout is read off the instructions.
+
+| element | target | element | target |
+|---|---|---|---|
+| `SunIrradiance` | `+0x08` | `RayleighScaleHeight` | `+0x44` |
+| `SunStrength` | `+0x14` | `RayleighStrength` | `+0x48` |
+| `GroundAlbedo` | `+0x18` | `OzoneStrength` | `+0x58` |
+| `MieScaleHeight` | `+0x2c` | `Scale` | `+0x64` |
+| `MieG` | `+0x30` | `NearFadeDist` | `+0x68` |
+| `MieStrength` | `+0x34` | `CustomScattering` | `+0x6c` |
+| `RayleighScattering` | `+0x38` | `CustomHeight` | `+0x78` |
+| | | `CustomAbsorption` | `+0x7c` |
+| | | `CustomWidth` | `+0x88` |
+| | | `CustomStrength` | `+0x8c` |
+
+The block's constructor **`0x1422f19d0`** stores the defaults for the slots no element writes:
+`RadiusBottom` 6,360,000 m (`+0x00`), `RadiusTop` 6,420,000 m (`+0x04`), ozone absorption
+(0.65, 1.88, 0.085) (`+0x4c..+0x54`; the standard ozone cross-sections × 1e3, and the three floats
+immediately before `<OzoneStrength>`, mirroring `cbAtmosphere`'s declaration), ozone peak 15,000 m /
+width 25,000 m (`+0x5c/+0x60`; 15,000 = 0.25 × (RadiusTop − RadiusBottom), exactly the shader's
+comment at `functions_atmosphere.fxh:84`), and Mie scattering/absorption 4.0/0.4 (`+0x24/+0x28`,
+ratio 0.1).
+
+The mapping of the block onto `cbAtmosphere` (`constants_atmosphere.fxh:30-68`) is **positional and
+INFERRED**: the engine's CPU fill of that shared cbuffer was not traced. Each side is shipped
+(the document field, or the exe's constructor default), so no value is invented.
+
+INFERRED: `cAtmosphereSunIrradiance = <SunIrradiance> × <SunStrength>`. The block carries both and
+the shader has one member; the shader multiplies it by the scattering and never by a strength of its
+own, so the product is the only reading that consumes both.
+
+`<Scale>` is applied in the `cbAtmosphere` fill below (`+0x64`, `[rbp+0x220]`). **`<NearFadeDist>` is used (E44,
+PROVEN in the installed exe, 2026-12-26):**
+- The block sits at `+0x1bc` of the view object `[[0x14746f610]+0x3dc8]` (0x1425ef9e0 sets
+  `rbp = [[0x14746f610]+0x3dc8]` and reads the block at `rbp+0x1bc`; its `Scale` is `rbp+0x220`, so
+  `NearFadeDist` = `rbp+0x224`).
+- The environment/sky renderer object (vtable `0x145598ac8`, subobject `0x145598bb8`, constructor
+  `0x142570cd0` called from `0x1422b5600`; loads `data/shaders/fx/environment.fx` at `0x142578994`)
+  carries the seven `cbEnvironment` scatter-fade fields consecutively at `+0x2f8..+0x310`
+  (`environment.fx:175-183` / cbuffer `+0x78..+0x90`). Constructor defaults (`0x142570e76..0x142570eb2`):
+  `+0x2f8` 0.35 (`cScatterFadeSunY`), `+0x2fc` 0.1 (`SunYBlend`), `+0x300` -0.4 (`RayY`), `+0x304` 0.2
+  (`RayYBlend`), `+0x308` 0.05 (`MinScatter`), `+0x30c` 100.0 (`cScatterFadeScatterDist`), `+0x310` 40.0
+  (`ScatterBlendDist`). The two fields before them are `+0x2f0` 10000.0 and `+0x2f4` 2, matching
+  `cVolumetricMaxDistance` and `cShadowCutoffHeight` (`cbEnvironment +0x70/+0x74`).
+- The renderer's per-frame update `0x142571f40` (for a presented frame, byte `[ctx+0x3c0] != 0`) copies it
+  every frame: `0x142571ff8..0x14257200e` loads `[[0x14746f610]+0x3dc8]+0x224` and stores it at
+  `[env+0x30c]`, overwriting the 100.0 default with the document's `NearFadeDist`. Of the seven, only
+  `+0x30c` is ever written after the constructor (no other writer found).
+- Effect: `environment.fx:3083-3122` `AtmosphereScatteringFactor` uses `minScatterUntilDist =
+  cScatterFadeScatterDist - 0.5*ScatterBlendDist` and `maxScatterFromDist = cScatterFadeScatterDist +
+  0.5*ScatterBlendDist` for `scatterDist = LinearStep(min, max, distXZ)`, the fade between near-only
+  scattering and full scattering by horizontal distance from the camera. So `NearFadeDist` is the
+  horizontal distance in metres at which distant air reaches full scattering; only the haze of far
+  things changes (the distant-scatter band stays `cAtmosphereDistantScatter*`).
+
+### The fill of cbAtmosphere (installed Anno117.exe, 2026-12-25)
+
+PROVEN, and it settles what is INFERRED or NOT APPLIED above: `0x1425efb83` to `0x1425efd93` write `cbAtmosphere`
+(at `rsi+0x150`) from the block of a document (at `rbp+0x1bc`).
+
+* Every length is divided by `Scale` (`+0x64`, `[rbp+0x220]`): both radii, all scale heights, the ozone's and the custom
+  layer's height and width. Every strength is multiplied by it: Mie, Rayleigh, ozone, custom layer.
+* `cAtmosphereSunIrradiance` = `SunIrradiance` x `SunStrength` (`0x1425efb83` to `0x1425efbb3`).
+* `cAtmosphereOzonePeak` = `+0x60` / Scale (`0x1425efcf3`), 25,000 m; `cAtmosphereOzoneWidth` = `+0x5c` / Scale
+  (`0x1425efcdb`), 15,000 m. Section 2 has the two the other way round.
+* The defaults are written at `0x14a3bbd9e` (the constructor in this build); the block's reader is `0x1422f4070`.
+
+The Scale matters to the shaders: `IntegrateStep` leaves out steps with an extinction under 0.00001 per unit, and
+`csComputeSky` starts with steps of 10 units. In metres nearly all of the upper air would be left out.
+
+## 3. Precomputation (computed, not loaded)
+
+The engine creates the transmittance and multi-scatter LUTs at run time (`fx/sky.fx:556-606`,
+`:647-776`); no shipped file carries a texel. The viewer computes both on the CPU from the same
+document with the same algorithms and uploads them as `R32G32B32A32_FLOAT` textures:
+
+* transmittance 256×64 (256 optical-depth steps per texel);
+* multi-scatter 32×32 (64 Hammersley directions × 8-32 ray steps, geometric series `l2/(1-fms)`).
+
+Both sizes are **viewer choices** — no shipped file states the engine's. `MultiscatUVFromRMuS`
+(`functions_atmosphere.fxh:264-272`) normalises by the transmittance LUT's dimensions even though it
+addresses the multi-scatter LUT; this port normalises each LUT by its own size and prints the
+deviation.
+
+## 4. Light scale
+
+`<LightColor>`/π stays the sun's `cLgtDiffuse` (see `Environment/AmbientSettings.cs`
+`SunDiffuseShare`). The shipped path instead derives that light from the atmosphere —
+`sky.fx:810-824` `cLightBuffer[0].LgtDiffuse = 1/π · transmittance · cAtmosphereSunIrradiance ·
+sunStrength` — which for `amb_celtic_01` is (4.259, 3.893, 3.469) against the document's
+(1.336, 1.145, 1.018). The model's transmittance is used inside the sky and the aerial perspective,
+where it belongs physically; switching the surface light would change every island's exposure, and
+the exe's transfer of the field into `cLightBuffer[0]` was not read, so the measured mapping wins
+and the difference is printed.
+
+## 5. What is left out (and printed)
+
+* `cAtmosphereMoonStrength`/`cAtmosphereMoonScatterFactor` and the `ASF_MOON` path
+  (`functions_atmosphere.fxh:108-122`, `159-178`): the viewer has no moon light; `cDayNight.w` is
+  0, which is the factor that would gate the term.
+* `ATMOSPHERE_STAR_LIGHT` / the night sky box.
+* `cAtmosphereDistantScatter*` (`fx/environment.fx:3112-3119`).
+* `cMinimumSkyLight` (`cbSkyGen`, `fx/sky.fx:47`) — a sky-generation parameter in no shipped
+  document, so the minimum-brightness clamp (`:916-923`) is skipped.
+* The sun disc (`AddSunDiskLight`, `fx/environment.fx:3198-3223`) and the sky's SH convolution
+  (`ConvolveSkyIrradiance`, `fx/sky.fx:944-1156`), so `AmbientRadianceSH` still has no producer.
+* `<AmbientLightFactorOcean>` (117 water ambient) — no consumer in this build's water shader.
+
+## 6. Measured (2026-11-14)
+
+`celtic_island_medium_01`, `amb_celtic_01.xml`, 640×360 and 1280×720, `--scene-time 100`:
+
+| | 640×360 | 1280×720 |
+|---|---|---|
+| frame mean (whole) | (77.7, 79.4, 78.0), luma 78.9 | (77.7, 79.5, 78.0), luma 79.0 |
+| top band mean (sky/sea above the island) | (79.6, 86.4, 91.6) | (79.6, 86.4, 91.6) |
+| island pixels, luma | 74.8 → 77.5 (same snapshot, edits reverted/not) | 74.83 → 77.47, mean abs delta 2.64 |
+| non-clear | 100 % (was 87 %) | 100 % (was 54 %) |
+| MD5 (repo `bin\Debug` build, 15:46) | `106206E0CF6871220484B855B8D6482B` | `8FDC4569462262F438164192B44DD79F` |
+| MD5 (my edits only, same snapshot) | | new `5E03AE52FAF0BF7A2CE0AB630DBB29E9`, reverted `53F3EB2FAB3DA2FC251AB8DA1D0ADE41` |
+
+`<LightColor>` is (4.197, 3.597, 3.198) and the model's horizon in-scatter is (1.10, 1.37, 1.74)
+linear — a blue-white horizon well below the sun's radiance, which is the expected ratio for single
+scattering.
+
+The island's own pixels move by +3.6 % (mean abs delta 2.64 of 255) and that is the aerial
+perspective: `PhysicalAtmosphere.Aerial` prints transmittance 0.986/0.983/0.978 and in-scatter
+0.015/0.022/0.038 over 300 m, i.e. the air between the eye and the far side of the island, which is
+what the model implies at this scale. Nothing else in the island's shading changed.
+
+The visible background of the default framing (`--pitch 0.875`, i.e. 34-66° down) is the **sea**, not
+the sky: the ocean is unbounded and covers the whole frame, and before this work it shaded to black
+because the water's stand-in for the sky cube is 1800's scattering function with a neutral
+`cbScattering`. With the sky in `RT_REFLECTION_MAP_COLOR` and the aerial-perspective pass over the
+result, that region is now the sky's own radiance. At `--pitch 0.45` the sky itself is visible and
+fills the frame above the horizon ((97.7, 122.2, 159.4) in the top band, MD5
+`9A327E3B3CD63A73E624C21DBCE5841D`).
+
+Two more islands, 640×360: `celtic_island_3rdparty_trader_01` (81.0 mean luma, `F6306A6773B614B0B2B03F00D1345863`),
+`celtic_island_deco_08` (78.4, `7D75432DEC6DB21DA09B8459B2C08273`),
+`celtic_island_large_01` (79.9, `B1178D2C9CBCF17982401BBDDB6D887F`).
+`celtic_island_campaign_deco_01` names `pbr_wetlands_rain_light_cold_02.xml`, which this build does
+not resolve (its own loader reports the same for the water plane), so that island has no sky, no sea
+and no document — unchanged by this work and reported as a document-resolution gap.
+
+1800 neutrality, `campaign_moderate_player01_01` 1280×720 `--scene-time 100 --no-props`, both builds
+`--no-incremental` from one snapshot (`%TEMP%\opencode\neutral-{new,rev}`): MD5
+`6FC06C5BD0809ADE3919E683C7BED9B2` both ways.
+
+Diagnostic A/B arms (not rendering options, each prints what it replaced):
+`ISLAND_117_SUN_STRENGTH`, `ISLAND_117_MIE_STRENGTH`. `15 → 30` moves the frame mean 78.9 → 96.0
+(MD5 `2A83D242F302EBF597F0C76D547E04A0`); `MieStrength 1e-5 → 1e-3` drives the sun's transmittance to
+~0 and the frame mean to 59.5 (MD5 `F6795FD4CC0F03EE21D4C3575F4D8939`), which also shows the aerial
+perspective reaching the terrain (island luma 80.5 → 59.4).
+
+## 7. DayNightFeature and `GameDaytimeToRendererDaytimeMapInfo` (installed exe, 2026-12-26)
+
+The symbol is used at `0x142b31d50` (the `DayNightFeature` reader) and `0x14cdc5c00` (its second
+table/default reader). `anno_research 117 schema 0x142b31d50` gives the element names and offsets:
+`DefaultStartTime` at +0x10; `FixTimes` with `Time`, `Icon`, `InfoTip`; `DayCycleDuration` at +0x48;
+`NightTimespans` (`BeginSunrise`, `EndSunrise`, `BeginSunset`, `EndSunset`); `SunriseBackground` +0x60,
+`DayBackground` +0x64, `SunsetBackground` +0x68, `NightBackground` +0x6c; and the six numbers of
+`GameDaytimeToRendererDaytimeMapInfo` at **+0x70..+0x84**, in this order:
+
+| field | offset |
+|---|---:|
+| GametimeSunriseStart | +0x70 |
+| GametimeSunriseEnd | +0x74 |
+| GametimeSunsetStart | +0x78 |
+| GametimeSunsetEnd | +0x7c |
+| RendertimeSunriseStart | +0x80 |
+| RenderertimeSunsetStart | +0x84 |
+
+The code at `0x142b320a2..0x142b320e0` copies the six values one by one into `r12+0x70..0x84` from
+either a parent at `r15+0x70` or the fallback returned by `0x142b31860`; if the tag is present it then
+calls the field reader `0x14cdc3e50` (`0x142b31760`). `TimeInterpolationFactor` follows at +0x88.
+
+**Runtime init.** `0x14f600290` looks up the `DayNightFeature` asset by GUID `22D4Fh` (142671; the same
+GUID as in the shipped 117 `assets.xml`) through `[0x14746F648]`, calls `0x1429fffd0` for the runtime
+record, and fills CDaytimeManager: `[mgr+0x48] = 24 / (DayCycleDuration / 100)` (`0x14f6002c4`..`0x14f6002f9`;
+the signed magic `0A3D70A3D70A3D70Bh` is the division by 100), `[mgr+0x44] = DefaultStartTime`
+(`0x14f60032e`), and the six map values `[feature+0x70..+0x84]` into `[mgr+0x54..+0x68]`
+(`0x14f6002fe..0x14f60032b`). `0x14f600290` is called at `0x14348c1e1` from `0x14348c1e0`.
+
+**Game hour -> renderer day (`0x14f5fcc60`, through the 6-byte jump `0x14348c0c0`, called at
+`0x14348bfb4` inside the `CDaytimeManager` setter `0x14348bd00`).** With a..d =
+GametimeSunriseStart/End, GametimeSunsetStart/End and rs/ss = RendertimeSunriseStart,
+RenderertimeSunsetStart (the six floats now at `mgr+0x54..0x68`), input `t` in xmm1:
+
+| game hour t | from | to |
+|---|---:|---:|
+| t < a | 0 | rs |
+| a <= t <= b | rs | rs + b - a |
+| b < t <= c | rs + b - a | ss |
+| c < t <= d | ss | ss + d - c |
+| t > d | ss + d - c | 24 |
+
+For each segment `u = clamp((t - start) / (end - start), 0, 1)`; the result is
+`fmod((1-u)*from + u*to, 24)`, plus 24 if negative, then divided by **24**. So the function returns a
+normalized renderer day in [0,1), not hours. Branch addresses: t < a at `0x14f5fcc85`; a..b at
+`0x14f5fcc9d..0x14f5fccbb`; b..c at `0x14f5fccc1..0x14f5fcce0`; c..d at `0x14f5fcce7..0x14f5fcd0e`;
+else `0x14f5fcd10..0x14f5fcd22`; interpolation and wrap `0x14f5fcd26..0x14f5fcd75`.
+
+**Shipped 117 values** (`assets.xml`, asset 142671 `DayNightFeature`, read 2026-12-26):
+DefaultStartTime 18; DayCycleDuration 1,440,000; GametimeSunriseStart/End 6/8; GametimeSunsetStart/End
+18/21; RendertimeSunriseStart 6; RenderertimeSunsetStart 15; TimeInterpolationFactor 4. So game hour
+13 lies in [8,18]: u = (13-8)/(18-8)=0.5, renderer hour = 8 + 0.5*(15-8)=11.5, and the function returns
+11.5/24 = 0.4791667. This is the 117 counterpart of the Anno 1800 rule in
+`docs/anno1800/engine/rendering/ANNO1800-WATER-ENGINE-MAP.md`, but every value above was read in
+Anno 117's own exe and `assets.xml`.
+
+**Period, progress and daylight (`0x14348c290`).** The reader writes `NightTimespans` at `+0x50..+0x5c`;
+`0x142b31630` shows the order: BeginSunrise +0x50 (s0), EndSunrise +0x54 (s1), BeginSunset +0x58 (s2),
+EndSunset +0x5c (s3). `0x14348c290` (called from `0x14348bd00` at `0x14348be38`/`0x14348be54`) takes
+the manager and hour `H` and returns three outputs: a word period, a float progress and a float daylight.
+At `0x14348c305..0x14348c43f` each of s0, s1, s2, s3 and H is wrapped into [0,24) with `fmodf(…,24)`;
+s1, s2, s3 get +24 when below s0, and H gets +24 when below s0. Then:
+
+| condition | period | progress | daylight |
+|---|---:|---|---:|
+| H < s1 | 0 (Sunrise) | `(H-s0)/(s1-s0)` | progress |
+| s1 <= H < s2 | 1 (Day) | `(H-s1)/(s2-s1)` | 1 |
+| s2 <= H < s3 | 2 (Sunset) | `(H-s2)/(s3-s2)` | `1-progress` |
+| s3 <= H <= s0+24 | 3 (Night) | `(H-s3)/(s0+24-s3)` | 0 |
+
+Checked in the exe by Claude, 2026-12-26: the table is right; when the asset is missing the answers stay 1 (Day), 0.5 and 1 (`0x14348c2bf` to `0x14348c2d8`).
+Each progress is clamped to [0,1] (`0x14348c460..0x14348c464`, and same in each arm). The shipped 117
+asset 142671 (checked in `data/base/config/export/assets.xml`) gives BeginSunset 19.8 and EndSunset 22.8
+and names no BeginSunrise/EndSunrise. What an asset does not say comes from the defaults of its properties:
+`properties.xml`, DefaultValues/DayNightFeature/NightTimespans, has BeginSunrise 2.4 and EndSunrise 7.2 (line 4522;
+the group is the one that this property stands in, not one of animals only). So s0..s3 = 2.4, 7.2, 19.8, 22.8:
+Night until 2.4, Sunrise to 7.2, Day to 19.8, Sunset to 22.8 (corrected 2026-12-26; an earlier version said that there
+is no Sunrise). The shipped 1800 asset 142671 and its `properties.xml` say the same four; 1800 FixTimes are Dawn 5.68, Day 13, Dusk 21 and its DayCycleDuration/map are 1,440,000 and
+6/8/18/21, 6/15, all checked in `data/config/export/main/asset/assets.xml`.
+
+## 8. DAYNIGHT_TRANSFORM random offset, fade and TimeSlice (117 installed exe, 2026-12-26)
+
+- **Reader** `0x14a4c9370` (called through vtable thunk `0x142327b20`): `Conditions` at transform
+  `+0x18`, `FadeTime` float at `+0x20`, `ApplyRandomOffset` byte at `+0x24`, `TimeSlice` byte at
+  `+0x25`.
+- **Runtime** `0x142327820` (called at `0x14232772e` by `0x1423276f0` and at `0x142327a10` by
+  `0x142327a00`). Input wrapper `rcx`; transform object `r11 = [rcx+0x10]`.
+  - `ApplyRandomOffset` (`cmp byte [r11+0x24],0` at `0x14232783a`, `je 0x142327898`):
+    `rax = [rcx+8]` (owner pointer), `id = dword [rax+8]`; `id &= 0x3ff`
+    (`0x142327853`); convert to float, divide by `571.299988` (`0x14632458C`), floor with
+    `vroundss xmm1,xmm1(0),xmm2,1` and subtract to get `frac` (`0x14232787a..0x14232788c`),
+    multiply by `0.0500000007` (`0x14632388C`) -> `rand` in `[0, 0.05)`; if the byte is 0,
+    `rand = 0`. So the id is **not** the transform but `[[wrapper+8]+8]`, the same two-pointer
+    owner chain as 1800 (`0x141C9C457..0x141C9C49C` uses the same constants).
+  - `TimeSlice` switch (`movzx eax,byte [r11+0x25]` at `0x1423278b1`, jump table `0x1423279e8`,
+    cases 0..5 at `0x1423278da/8f0/8fe/90c/922/930`; >5 keeps r8b=1): cases 0 and 3 test
+    `envTime >= 1 - rand` (`env+0x3C9C` and `env+0x3C94`, `env=[[0x14746F610]+0x3DC8]`), cases
+    1/2/4/5 test `envTime > rand` (`+0x3C9C/+0x3C98/+0x3C94/+0x3C90`).
+  - `FadeTime`/fade tail (`0x142327944..0x1423279e4`): `FadeTime = [r11+0x20]`, progress
+    `[wrapper+0x20]`, frame counter `[ctx+0x338]`, `dt = [env+0x34]/1000.0`
+    (`0x1463245BC`), moving progress to 1 or 0 by `dt / FadeTime` and writing the last frame to
+    wrapper`+0x24`. The same routine is the 117 gate family named in E9; its transform width
+    is that of `ApplyRandomOffset` and `TimeSlice`.
+
+## 9. Which side of a building the sun lights (installed exe, 2026-12-27)
+
+The older note's address of the sun's turn (0x1422AFFA0) is of an older build; today it is 0x142475490.
+
+- The scene's flags at +0x28, bit 2, choose (PROVEN: 0x142475515 and 0x14247525e). The words "Fix Sun Position" and an
+  option `FixSunPosition` (0x14442b390) are there, and the game writes `LightBoundToCamera` into its `engine.ini`, but
+  that name is no plain text in the exe. The bit reaches the shaders as `GCF_BOUND_LIGHT` (0x142565bab puts it into the
+  flags at +0x124), whose remark in functions_water.fxh calls it "light-bound-to-camera". That the option sets the
+  bit is INFERRED; the default is UNKNOWN.
+- Bit clear: the sun's and moon's way is turned by `CamYRotOffset2 + 3π/4` (0x14247551f, 0x142475527). That is what
+  `daylight_117.rs` does.
+- Bit set: that turn is left out, and the light (+0x3cc4) and a second vector (+0x3cd0) are turned by `atan2 of the
+  camera - atan2 of the light + CamYRotOffset2` (+0x288; 0x142475278 to 0x14247535b). So `3π/4` is the camera's standard
+  direction, and the light keeps one side of the camera at every hour. The sun's and moon's own directions (+0x3cac,
+  +0x3cb8) are not turned so. 0x1425845d0 copies them, the turned light and the bit itself (`(flags >> 1) & 1`, to
+  +0x98) into its own object, and 0x142564bd0 hands them on: `cLgtDirection` and `cLgtDirectionUncapped` turned,
+  `cSunDirection` and `cMoonDirection` as they are. sky.fx:453 lights the sky by `cSunDirection` and, for the moon, by
+  `cLgtDirectionUncapped`. So by day the sky stands still while the light goes with the camera, and at the angle that
+  has neither `CamYRotOffset2` nor `3π/4`; by night its moonlight goes along (PROVEN).
+- Water then takes its light from the right of the camera, as in Anno 1800 but read from this game's own shader
+  (`GetWaterSunDirectionWS`).
+- `CamYRotOffset2`: amb_celtic_01 55 degrees (a wall that faces the camera gets 0.57 of the light), amb_egypt_01 114 and
+  amb_roman_01 -140 (such a wall gets none). So binding the sun does not light the fronts of Rome and Egypt.
+
+**A placed object's turn (PROVEN).** One angle in radians, a float at object +0xa8, beside its place at +0x9c..+0xa4
+(`SetPositionAndDirection` 0x143384300; stored at 0x143383d6e). 0x142266620 makes one of eight directions of it,
+in steps of 45 degrees. How it becomes the object's matrix was not followed.
+
+**In our program:** as the table in `docs/anno1800/engine/rendering/ANNO1800-LIGHTING-MAP.md`, section I, with one
+difference: this game's sky pictures are not turned out of the sun (`light.rs::sky_turn` gives none), so a quarter turn
+has to be put in there too.
+
+"Fix Sun Position" is in the project since v0.0.10 (2026-12-27), in the same places as for Anno
+1800. Not exact: at dusk, when sun and moon both light the sky, ours turns whole with the one that is the light, and the
+clouds in the mirrored sky were lit from the unturned light. What a quarter turn leaves out, and the sea, stand there too.
+
+## 10. MT_AMBIENT (id 23), the ambient document reader, AOIntensity and time of day (installed exe, 2026-12-27)
+
+All addresses are the installed `Anno117.exe`. Nothing at or above `0x1478ed000` was read; such callers/callees are
+named as protected and their contents are UNKNOWN.
+
+### 10.1 MT_AMBIENT manager (id 23) — PROVEN
+
+It is **not** the `amb_*.xml` document holder (the old row's "link between manager and reader" is withdrawn):
+
+- **Factory:** common factory `0x1422b5600`; id `0x17` (23) is the case at `0x1422b58a9`. The jump table at
+  `0x1422b6244` has entry 23 at `0x1422b62a0` = `A9 58 2B 02` (image offset `0x022b58a9`). The case allocates
+  `0x70` bytes (`0x1422b58a9 B9 70 00 00 00`, `call 0x144f1cbf0`) and initializes inline: `+8/+0x10/+0x18 = 0`
+  (helper vector), primary vtable `0x14558f320` at `+0` (`0x1422b58c3 48 8D 0D 56 9A 2D 03`), secondary vtable
+  `0x14558f2e8` at `+0x20` (`0x1422b58cd 48 8D 0D 14 9A 2D 03`), global **`0x1472e7208`** = object
+  (`0x1422b58d8 48 89 05 29 19 03 05`), `+0x28/+0x30 = 0`, word `+0x38 = 0`, `+0x40..+0x5f = 0`,
+  `+0x60..+0x6f = 0`.
+- **Vtable `0x14558f320` (29 slots):** slot 0 `0x142525f70` destructor (clears global `0x1472e7208`, restores base
+  vtable `0x145597f38` and secondary `0x14558f2e8`, destroys vector `+8`); slot 4 (`+0x20`) `0x142525fd0` →
+  `0x142526020` releases the eight GPU handles at `+0x28`, `+0x30`, `+0x40`, `+0x48`, `+0x50`, `+0x58`, `+0x60`,
+  `+0x68` through device singleton `[0x1472e7300]` (device vtable `+0x138` for `+0x28`, `+0x118` for the rest:
+  `0x142526042 FF 90 38 01 00 00` vs `0x14252605f FF 90 18 01 00 00`); slot 18
+  (`+0x90`) `0x142525fe0` is the shared PRERENDER helper walk (walks vector `+8..+0x10`, calls element vtable `+0x18`;
+  empty at construction); slots 19/20 (`+0x98/+0xa0`) are generic vector destructor helpers `0x142392570` / `0x14238afc0`;
+  slots 24/25 (`+0xc0/+0xc8`) generic vector add/remove `0x14258a5b0` / `0x14258a610`; all other slots are `ret`
+  (`0x140394bf0`: `C2 00 00`) or `xor eax,eax; ret` (`0x140394c00`: `33 C0 C3`).
+- **What plain code does with it:** `refs 0x1472e7208` has only 4 sites: the factory store, the destructor clear
+  (`0x142525f81`), and the two render-command leaves below. The resource slot **`+0x30`** holds a lazily loaded
+  cubemap texture:
+  - Render command **292 (`0x124`)** at `0x1422c76a0` calls leaf `0x1422eceb0` (`E9 7B 92 23 00` → `0x142526130`).
+    `0x142526167` tests `[manager+0x30] != 0`; the function builds a 128-byte DDS header (magic `0x20534444`,
+    256×256, values at `0x142526256..0x1425262d3`), opens `data/base/graphics/effects/sky/dynamic_cubemap.dds`
+    (string `0x14558daf0`), locks/writes 6 faces × 8 mip levels through texture vtable slots 21/22
+    (`0x1425263ec..0x142526453`), and closes the file stream.
+  - Render command **293 (`0x125`)** at `0x1422c76af` calls leaf `0x1422ecec0` → `0x1425264d0(manager, ...)`: if byte
+    `[manager+0x38]` is 0, releases `[manager+0x30]` (`0x1425264f6 device vt+0x118`), loads
+    `dynamic_cubemap.dds` with `0x142603cb0(device, path, desc, 3)` (`0x142526569`) into `[manager+0x30]`
+    (`0x14252656e 48 89 43 30`) and sets `[manager+0x38] = 1` (`0x142526572 C6 43 38 01`).
+  - The shipped `maindata` holds no `dynamic_cubemap.dds` (`117 files ... dynamic_cubemap` = 0). What sets the other
+    handles (`+0x28`, `+0x40..+0x68`) is **UNKNOWN** (no writer found in plain code); `+0x28` is released through a
+    different device slot than `+0x30..+0x68`.
+
+### 10.2 The ambient document loading chain — PROVEN
+
+- **Folder scan `0x142420500`** (called from `0x142dca858` in `0x142dca820`, slot 0 of the data table
+  `0x1456e62e0`): builds `data/base/config/engine/ambientsettings/` (`0x145584530`, `0x142420538`), wildcard
+  `%ls/*.xml` (`0x1455845d0`, `0x1424205f4`), lists files with `0x1482ef4b0` (protected, not read), and calls
+  `0x1424207e0` per file (`0x142420638`). With arg2 true it also scans `test_data/base/ambientsettings/`
+  (`0x145584590`, `0x142420664`, call at `0x142420736`).
+- **One document `0x1424207e0`:** parses root `AmbientArea` (`0x1455845e8`), reads `Name` (`0x14543f9a8`), allocates
+  a **0xAB0-byte record** (`0x14242128f B9 B0 0A 00 00`, `0x142421294 call 0x144f1cbf0`), calls the jump thunk
+  `0x14244fd50` (`E9 ...` → protected `0x14a986a70`; record initialization, not read), inserts the returned record
+  pointer into the map at loader `+0x40` (`0x1424212b4/0x1424212b9`), then calls thunk `0x1422f7100` (5-byte jump
+  `E9 5B 2F 0D 08` → protected `0x14a3ca060`) with `(record, XML node)` (`0x1424212c3`). That protected wrapper
+  calls the Info reader **`0x1422f5d20(record, node)`** (sole call site `0x14a3ca0a4` in `0x14a3ca060`).
+  Tag metadata for the protected wrapper: it reads `Info`, `Position`, `RadiusInner` (`0x14042e8e0` into
+  `record+0xaa8`), `RadiusOuter` (`record+0xaac`) — the wrapper body was not read (protected).
+- **Record layout:** `0xAB0` bytes = the `0xAA0`-byte environment sample (`record+0x00..+0xa9f`; all Info fields read by
+  `0x1422f5d20`) plus `Position.x/+0xaa0`, `Position.y/+0xaa4` (qword), `RadiusInner/+0xaa8`, `RadiusOuter/+0xaac`
+  (proven by the weight evaluator `0x142518d90` at `0x142519153..0x1425191d4` and by `0x1422ece60` writing
+  `[record+0xAA0]` qword; `0x142519153` reads `[sample+0xaa0]`, `[+0xaa4]`, `[+0xaa8]`, `[+0xaac]`).
+- **Shipped files (101):** `AOIntensity` 100, `SunAO` 101, `SpecOcclusionIntensity` 100, `MinSunElevation` 100,
+  `MaxSunElevation` 100, `StaticLightDir` 100, `SunDirection` 100, `MoonDirection` 100, `Position`/`RadiusInner`/
+  `RadiusOuter` 101 each, `WindStrength` 101, `Exposure` 100, `UseAtmosphere` 99, `AmbientLightFactor` 97,
+  `AmbientLightFactorOcean` 70, `BloomThreshold` 10. `AOIntensity` values: 36× `0.8`, 14× `1` + 10× `1.000000`,
+  13× `0.999` + 12× `0.999000`, 4× `0.648` + 2× `0.648000`, 4× `0.801` + 2× `0.801000`, 2× `0.800000`, 1× `0.747000`,
+  and 1 file missing it: `bob_sreenshots_back.xml` (the sole legacy-shaped file). Samples: `amb_roman_01`/`amb_egypt_01`
+  AO 0.8, `amb_celtic_01` 0.999; Min/MaxSunElevation -0.2/0.644444, StaticLightDir 0, Position (0,0), radii 50/100.
+- **Defaults:** the field readers only overwrite the destination when the tag exists (`0x14042e8e0` missing path
+  `0x14042ea59 call 0x14042b640(v2,0)` and return; `0x1404fbe60` missing path `0x1404fbf4b`; `0x140400350`
+  missing path `0x140400487`). The record's initial defaults come from the protected initializer
+  `0x14244fd50` → `0x14a986a70` and are **UNKNOWN** here (not read). One default is proven elsewhere:
+  `BloomThreshold` missing keeps 2.0 (`0x14a3be180`, `shared/fixes/rendering-and-materials.md`, the bloom section).
+  When `PhysicalAtmosphere` is absent, `0x1422f5d20` copies the default block from protected `0x14a3bbd70`
+  (`0x1422f60ba..0x1422f60f5`); defaults of its fields are documented in §2 (constructor address in protected code).
+
+### 10.3 Reader `0x1422f5d20` — tag → field map (PROVEN; `short` dump of the whole function)
+
+Calling convention: `arg1` = 0xAB0 record, `arg2` = XML node. Four value readers do the actual stores:
+bool/byte `0x140400350`; colour/float3 `0x1404fbe60`; float `0x14042e8e0`; wide string `0x1404004d0` copied with
+`0x1451e6510` into 0xFE-byte buffers (length cap 254 bytes: `t = len*2+2; min(t,254)`).
+
+| tag | offset in record | reader / note |
+|---|---:|---|
+| `StaticLightDir` | +0x1c8 | bool `0x140400350` (bytes at `0x1422f5d54..0x1422f5d7b`) |
+| `UseAtmosphere` | +0x00 | bool |
+| `SunDirection` | +0x1cc | colour/vec3 `0x1404fbe60` |
+| `LightColor` | +0x108 | colour/vec3 |
+| `MoonDirection` | +0x1d8 | colour/vec3 |
+| `MoonLight` | +0x114 | colour/vec3 |
+| `MoonSkyStrength` | +0x120 | float |
+| `EnvironmentMapPath` | +0x02 | wide string |
+| `EnvironmentMapRotation` | +0x104 | float |
+| `MinSunElevation` | +0x1e4 | float |
+| `MaxSunElevation` | +0x1e8 | float |
+| `CamYRotOffset` | +0x1ec | float |
+| `CamYRotOffset2` | +0x1f0 | float |
+| `SunAO` | +0x1f4 | float |
+| **`AOIntensity`** | **+0x1f8** | float (`0x1422f5f20` tag ptr, `0x1422f5f25` len 0x0B, `0x1422f5f2e 4C 8D 86 F8 01 00 00`, `0x1422f5f3d call 0x14042e8e0`) |
+| `SpecOcclusionIntensity` | +0x1fc | float |
+| `AmbientLightFactor` | +0x1c0 | float |
+| `AmbientLightFactorOcean` | +0x1c4 | float |
+| `GroundColorAmbient` | +0x1b4 | colour/vec3 |
+| `PhysicalAtmosphere` | +0x124 | sub-reader `0x1422f4070`, 0x80-byte block (absent: default copy, above) |
+| `WindStrength` | +0x378 | float |
+| `RainParticles` | +0x37c | bool |
+| `RainWetness` | +0x37d | bool |
+| `Water` | +0x380 | protected sub-reader `0x14a3bb7d0` (not read; water block) |
+| `PostBlur` | +0x410 | float |
+| `Exposure` | +0x414 | float |
+| `ToneMappingEnabled` | +0x418 | bool |
+| `ToneMappingMaxLinear` | +0x41c | float |
+| `ToneMappingWhite` | +0x420 | float |
+| `BloomThreshold` | +0x424 | float |
+| `BloomBrightness` | +0x428 | float |
+| `GlowBrightness` | +0x42c | float |
+| `NightGlowBrightness` | +0x430 | float |
+| `RainGust` | +0x200 | float |
+| `Snow` | +0x204 | float |
+| `SnowInfo` | +0x208 | sub-reader `0x1422f4720` |
+| `SnowDrift` | +0x240 | sub-reader `0x1422f48f0` |
+| `CloudAlbedo` | +0x264 | colour/vec3 |
+| `PlanarCloudAltitude` | +0x270 | float |
+| `SkyBoxPathNight` | +0x274 | wide string |
+| `TempVignettePath` | +0x434 | wide string |
+| `TempVignetteMode` | +0x534 | int `0x140402180` |
+| `LUTTexturePath` | +0x538 | wide string |
+| `LUTTextureTwoPath` | +0x638 | wide string |
+| `WeatherMap` | +0x844 | wide string |
+| `PlanarCloudsDir` | +0x944 | wide string |
+| `ShadowCutoffHeight` | +0xa44 | float |
+| `CloudShadowIntensity` | +0xa48 | float |
+| `CloudShadowIntensityNgt` | +0xa4c | float |
+| `MinWetness` | +0xa50 | float |
+| `MaxTerrainGrassGlossiness` | +0xa54 | float |
+| `MaxTerrainNonGrassGlossiness` | +0xa58 | float |
+| `PuddleColor` | +0xa5c | colour/vec3 |
+| `PuddleAlpha` | +0xa68 | float |
+| `UndiscoveredColor` | +0xa6c | colour/vec3 |
+| `UndiscoveredBaseColorDarkening` | +0xa78 | float |
+| `UndiscoveredNoiseLowFrequency` | +0xa7c | float |
+| `UndiscoveredNoiseLowAmplitude` | +0xa80 | float |
+| `UndiscoveredNoiseHighFrequency` | +0xa84 | float |
+| `UndiscoveredNoiseHighAmplitude` | +0xa88 | float |
+| `UndiscoveredHeight` | +0xa8c | float |
+| `UndiscoveredBaseDensity` | +0xa90 | float |
+| `LightningStrength` | +0xa94 | float |
+| `LightningTimeOfDay` | +0xa98 | float |
+
+`BloomBias` is not a tag read by this reader; it is not in the exe's ambient tag list and is ignored.
+
+### 10.4 From records to the view's environment sample — PROVEN
+
+- Current view object **`V = [[0x14746f610] + 0x3dc8]`** (size `0x3D88`, fallback `[0x14746f610]+0x40`; `0x1422c07e0`
+  writes it at `0x1422c0928` and `0x1422c09d9`; same V as §2 and SKY-CUBE). The **environment sample** is embedded at
+  `V+0x98`, size `0xAA0`: its layout is exactly the first `0xAA0` bytes of the 0xAB0 record (so record offset `X`
+  is `V+0x98+X`; e.g. `AOIntensity` record `+0x1f8` = `V+0x290`, `SunAO` `+0x1f4` = `V+0x28c`,
+  `MinSunElevation` `+0x1e4` = `V+0x27c`, `MaxSunElevation` `+0x1e8` = `V+0x280`, `CamYRotOffset2` `+0x1f0` =
+  `V+0x288`, `StaticLightDir` `+0x1c8` = `V+0x260`, `SunDirection` `+0x1cc` = `V+0x264`, `MoonDirection` `+0x1d8` =
+  `V+0x270`, `PhysicalAtmosphere` `+0x124` = `V+0x1bc`).
+- **Scene per-frame slot `+0x78`** of vtable `0x145595f68` = **`0x1425d6c00`** (arg1 = `[0x14746f610]`): calls
+  `0x142474a60(V)` at `0x1425d6c51`, then copies V's time/day outputs into scene fields `+0x3dd0..+0x3dec`
+  (`0x1425d6c56..0x1425d6ccd`) and builds sin/cos tables at `+0x3df0..+0x3e6c` (`0x1425d6cd5..0x1425d6f2a`).
+- **`0x142474a60(V)`:** copies `V+0x98` to stack (`0x142474a7e..0x142474a90`, `r8d=0xAA0`), calls the blend evaluator
+  **`0x142518d90`** with `rcx = V+0x50` (`0x142474a95..0x142474a99`), calls `0x142475780(V)` (day/night classification)
+  and `0x142474de0(V)` (sun/moon directions), creates/updates the sky resources (`0x142475e50` etc, §4) and updates the
+  LUT record list via `0x142519a50`.
+- **Blend evaluator `0x142518d90`:** its arg1 is `V+0x50`, so output sample at `arg1+0x48` = `V+0x98`; helper vector
+  at `arg1+0x30` = `V+0x80` holds pointers to loaded area records (records have `Position`/radii at `+0xaa0..+0xaac`).
+  It computes each record's weight from horizontal distance `d` to the view position: `w = 1` for `d <= RadiusInner`,
+  `w = 1 - clamp((d - RadiusInner)/(RadiusOuter - RadiusInner), 0, 1)` up to `RadiusOuter`, 0 beyond
+  (`0x142519153..0x1425191d4`; sum normalized at `0x1425192c1..0x1425192f3`); it scales/blends samples with
+  `0x1422f4ec0` (weighted copy) and `0x1422f5480` (combine) and writes the result to `V+0x98` (`0x14251930e..0x142519320`).
+  A transition branch (`0x142518e09..0x142519034`) uses the frame clock `V+0x2c`, start/end `V+0x2028/0x2030` and the two
+  staged samples, and outputs the blended sample; `0x142519a50` gets `(manager, sample, weight)` and pushes the LUT
+  paths (`+0x538`, `+0x638`) with time-of-day weight `w(t)` (see `docs/shared/engine/shaders-117-1800.md`).
+  *Correction:* the old row's "weights 0x142518900" is inside the installed function `0x142518740`, called from
+  `0x142517ff0` at `0x142518311` (`0x142517ff0` itself is called from protected `0x14ae2ef50` at `0x14ae2effe`); this
+  pair maintains a spatial tree of ambient entries with device texture handles; it is a helper, not the sample blend.
+
+### 10.5 AOIntensity, SunAO, SpecOcclusionIntensity — consumers (PROVEN)
+
+- **cbPerFrame writer `0x142564bd0`** (called from `0x142564460` at `0x14256447b`):
+  - `0x1425653a1 48 8B 8B C8 3D 00 00` loads `rcx = [scene+0x3dc8]` (= V); then
+    - `0x1425653a8 8B 81 8C 02 00 00` / `0x1425653ae 89 47 70`: `V+0x28c` (SunAO) → cbPerFrame **`+0x70` `cSunAO`**;
+    - `0x1425653b1 8B 81 90 02 00 00` / `0x1425653b7 89 47 74`: `V+0x290` (AOIntensity) → cbPerFrame **`+0x74` `cAOIntensity`**;
+    - `0x1425653ba 8B 81 94 02 00 00` / `0x1425653c0 89 47 78`: `V+0x294` (SpecOcclusionIntensity) →
+      cbPerFrame **`+0x78` `cSOIntensity`** (`cSOIntensity` is zeroed when byte `[rcx+0x1e7]` is set, at
+      `0x1425662fb..0x142566304`; see EFFECT-BINDING §6.5).
+- **Shipped shaders:** `data/shaders/include/constants.fxh:81-83` declares `cSunAO`, `cAOIntensity`, `cSOIntensity` in
+  `cbPerFrame`. `data/shaders/include/functions_lighting_base.fxh`:
+  - `CombineOcclusionFactors(a,b)` (`:1247-1254`) = `lerp(min(a,b), a*b, 0.5)`.
+  - `SampleAmbientOcclusion` (`:1353-1387`): `lsao` from `SampleLSAO`; `ssao = saturate(TEXELFETCH2D(cSSAOTex, ..., 0).r)`;
+    `aoFactor = CombineOcclusionFactors(inputAO, ssao)`; `aoFactor = CombineOcclusionFactors(aoFactor, lsao)`;
+    **`aoFactor = lerp(1.0, aoFactor, cAOIntensity)` (`:1385`)**; `SampleAmbientOcclusion` is called at `:496`.
+  - `:258` `sunAOFactor = lerp(1.0, aoFactor, half(cSunAO))`; `:1437` `so = lerp(1.0, so, cSOIntensity)` in
+    `SampleSpecularOcclusion` (with `soFromAO = 0.5 + 0.5*ao`).
+  - `data/shaders/fx/ambient_ssao.fx` is the SSAO producer (`cSSAOTex`) and never reads `cAOIntensity` (the only two
+    117 shader files that name `cAOIntensity` are `constants.fxh` and `functions_lighting_base.fxh`).
+- **Viewer (Rust, today):** already reads `<AOIntensity>` (`rust/files/src/daylight_117.rs:173` →
+  `Daylight.occlusion` → `rust/render/src/light.rs:137` `u_ao_intensity` → `rust/render/shaders/scene.frag:184-189`,
+  `mix(1.0, combined_occlusion(both, large), u_ao_intensity)`), so the old "AOIntensity ignored" state is no longer
+  true in the Rust viewer. The SSAO pass (`rust/render/src/corner_shade.rs`, shipped `ambient_ssao.fx`) correctly does
+  not use it; the intensity is applied at the lighting combine, as the shader shows.
+
+### 10.6 Time of day — where it comes from and what it feeds (PROVEN)
+
+- **Game clock:** `CDaytimeManager`/`DayNightFeature` asset 142671 maps game hour → renderer day fraction with
+  `0x14f5fcc60` (§7). `0x14348c610` computes the new and previous renderer fractions (`0x14348c757`, `0x14348c770`,
+  `call 0x14f5fcc60`) and calls **`0x1422d1700`** at `0x14348c795`; `0x14348c9e0` does the same at `0x14348cb50`.
+- **Render command 70:** `0x1422d1700` posts command 70 into the view's command stream (`vt6(stream, 70)` at
+  `0x1422d1762`) with the two day fractions and two frame timestamps; with no stream it calls `0x1422dfae0` directly at
+  `0x1422d1878`. The stream dispatcher `0x1422c0ae0` case 70 (`0x1422c23b0..0x1422c2473`) calls
+  `0x1422dfae0(context, actorIndex, start, from, end, to)`. `0x1422dfae0` computes the progress `v2` over
+  `[start, end]` against the view clock `V+0x2c` and `V+0x38` (`0x1422dfb4d..0x1422dfbb5`), interpolates `from`→`to`
+  with `fmod` wrap when the difference is at least 0.5 (crossing midnight; `0x1422dfbc7..0x1422dfc53`), clamps ≥ 0,
+  and stores **`V+0x3c80`** (`0x1422dfc5b C5 FA 11 81 80 3C 00 00`). `V+0x3c80` is the renderer time of day:
+  `0..1`, **0.5 = noon** (the direction math below puts the sun highest at 0.5).
+- **Day/night classification `0x142475780(V)`** (called at `0x142474aa1` from `0x142474a60`): reads `t = V+0x3c80`,
+  `Min = V+0x27c` (record +0x1e4), `Max = V+0x280` (record +0x1e8):
+  - `Min >= 0`: always day; `Max <= 0`: always night (`0x1424757b8..0x142475849`);
+  - else (`0x14247584e..0x1424758c5`): `low = asin(Min)`, `high = asin(Max)` (engine computes via
+    `0x1451e2dc8 = acos` of Min/Max and `0x1451e2ff4 = asin` (double); `0x14247585a..0x142475896`), sunrise fraction
+    **`t4 = 0.25 + asin(2*(-low)/(high-low) - 1)/(2π)`** (`t4 = f32(...)` at `0x1424758ae`), day flag
+    `t4 <= t <= 1 - t4` (`0x1424758b2..0x1424758cd`), night flag = `!day` (`0x1424758d9`). It then writes
+    `DayProgress`/`NightProgress` (`V+0x3c88`, `V+0x3c8c`) and the day/night ratios/values (`V+0x3c90`, `V+0x3c94`,
+    `V+0x3c98`, `V+0x3c9c`) with 0.1-wide linear ramps (`0.100000001` at `0x1463238f4`; `0x1424758ed..0x142475b1a`).
+    For `amb_roman_01` (Min -0.2, Max 0.644444): `low=-0.20136`, `high=0.7004` rad, `t4≈0.1567` (sunrise ≈03:46,
+    sunset ≈20:14).
+- **Sun/moon directions `0x142474de0(V)`** (called at `0x142474aa9`): if `StaticLightDir V+0x260 != 0`, copies the
+  file's `SunDirection V+0x264` and `MoonDirection V+0x270` (`0x142474ea5..0x142474ee7`); otherwise with
+  `lift = 0.5 + 0.5*sin((t - 0.25)*2π)` (equivalently `0.5 - 0.5*cos(2πt)`) it computes sun height
+  `h = asin(Min) + (asin(Max) - asin(Min))*lift` and azimuth `2πt` for the sun, and the moon with azimuth `π - 2πt`
+  and height between `asin(-0.8)` and `asin(0.6)` (`0x142474f66..0x1424750c2`), converts them with `0x142475490`
+  (direction `(cos(h)cos(az), sin(h), cos(h)sin(az))`, turned by `CamYRotOffset2 + 3π/4` when flags `+0x28` bit 2 is
+  clear — §9; heights clamped `max(-1, ...)`), and stores the light directions at `V+0x3cac` (sun), `V+0x3cb8`
+  (moon), `V+0x3cc4` (light) etc. (§9 has the turning and camera-bound-light rule.)
+- **Into cbPerFrame:** `0x1425d6c00` copies `V+0x3c80` → scene `+0x3dd0`, `V+0x3c84` (day byte, zero-extended) →
+  `+0x3dd4`, `V+0x3c88` → `+0x3dd8`, `V+0x3c8c` → `+0x3ddc`, and `V+0x3c90/0x3c98/0x3c94/0x3c9c` →
+  `+0x3de0/+0x3de4/+0x3de8/+0x3dec` (`0x1425d6c56..0x1425d6ccd`). Then `0x142564bd0` copies:
+  `0x142565387 C5 F8 10 83 D0 3D 00 00` (scene +0x3dd0) → `0x14256538f C5 F8 11 47 20` (cbPerFrame **`+0x20`
+  `cTimeOfDay`**), and scene +0x3de0 (`0x142565394`) → cbPerFrame **`+0x30` `cDayNight`** (`0x14256539c`).
+  It also computes the sin/cos rotation tables at scene `+0x3df0..+0x3e6c` from `t` (`0x1425d6cd5..0x1425d6f2a`).
+- **Shader consumers:** `constants.fxh:66-67` declares `cTimeOfDay` (x = time 0..1, 0.5 noon; y = IsDay; z =
+  DayProgress; w = NightProgress) and `cDayNight` (x = day ratio; y = night ratio; z = day value; w = night value).
+  Uses: `sky.fx:206` (`timeOfDay = cTimeOfDay.x`), `sky.fx:464` stars, `sky.fx:813-814` sun/moon strength from
+  `cDayNight.z/w`, `sky.fx:840`; `environment.fx:1685-1686` fog fade by `cTimeOfDay.x`, `:812` night darkening by
+  `cDayNight.x`; `functions_atmosphere.fxh:72` moon scatter gate `LinearStep(0.0, 0.2, cDayNight.w)`;
+  `functions_shadow.fxh:189-190` `isDay`/`dayProgress`; `gbuffer.fxh:305/322` night glow from `cDayNight.x`;
+  `functions_lighting_base.fxh:248` icon visibility from `cTimeOfDay.x`; `pathtrace.fx:873-874`; `posteffect_mirage.fx:225`;
+  `functions_tech_art.fxh:20`.
+- **Viewer (Rust, today):** `rust/app/src/shelf.rs:212-230`: the normal view (`light_alone`, no `--light`) calls
+  `Day::read(..., hour=None)` → `daylight_117::read(game, name, None)` → `fraction = at.unwrap_or(0.5)` = **noon
+  fixed** (`rust/files/src/daylight_117.rs:147`). Only `--light <document> [0..1]` supplies another hour. The clock
+  from asset 142671 is read (`rust/files/src/clock.rs`) for named Dawn/Dusk/Night variants of the UI, but no running
+  clock/`DayCycleDuration` drives the main light, and `<StaticLightDir>1` documents would still get the computed sun
+  instead of the stored `SunDirection`/`MoonDirection` (unimplemented). *Checked 2026-12-27:* 62 of the 100
+  documents have `<StaticLightDir>1` (portraits, campaign scenes, world map), none of them a region's own light, so only
+  `--light` and the portrait lights meet them. Written with a test for the version after eleven (`daylight_117.rs`
+  `from_file`, `shining_of`), not compiled yet: both directions as the file has them (0x142474eaf..0x142474ed9), the moon
+  only when the sun is not above the horizon (0x142474ee7).
+
+### 10.7 What remains UNKNOWN
+
+- Content of the protected glue (`>= 0x1478ed000`): `0x14a3ca060` (root `Info`/`Position`/`Radius*` wrapper that calls
+  the Info reader), `0x14a986a70` (record initializer/defaults), `0x14a3bbd70` (default PhysicalAtmosphere template),
+  `0x14a3bb7d0` (Water sub-reader), `0x1482ef4b0` (file browser), the protected callers `0x14ae2ef50` and the other
+  protected writers of V+0x3c80 (`0x14a320872`, `0x14aa1d9c0` constant 0.5, `0x14aa28cb0`).
+- Numeric defaults of the 0xAB0 record for tags missing from a file (all come from the protected initializer; only
+  `BloomThreshold` 2.0 is documented from another pass). The one shipped file that misses `AOIntensity` is the legacy
+  `bob_sreenshots_back.xml`, so its runtime value cannot be computed from plain code.
+- What writes/uses the seven other GPU handles of the MT_AMBIENT manager (`+0x28`, `+0x40..+0x68`); only release
+  (`0x142526020`) and `+0x30` load/dump are proven. Whether any shipped script posts commands 292/293 in normal play
+  was not searched; the manager has no per-frame work besides the shared empty-vector walk.
+- Full semantics of the spatial tree helper `0x142518740`/`0x142517ff0` (called from protected code) and where the
+  active-area vector `V+0x80` is filled; the blend weight formula in `0x142518d90` itself is proven.

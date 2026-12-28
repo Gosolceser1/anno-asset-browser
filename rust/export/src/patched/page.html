@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Anno overwrite report - <?title?></title>
+<style>
+:root { color-scheme: dark; }
+body { margin:0; padding:28px; background:#11151c; color:#d7dee8;
+       font:14px/1.45 "Segoe UI", system-ui, sans-serif; }
+h1 { font-size:22px; margin:0 0 4px; }
+h2 { font-size:15px; margin:26px 0 10px; color:#9fb3c8; text-transform:uppercase;
+      letter-spacing:.08em; }
+h2.plain { text-transform:none; letter-spacing:0; }
+h3 { font-size:14px; margin:20px 0 2px; color:#c9d4e2; font-family:"Consolas", monospace; }
+details { border-top:1px solid #1f2833; padding:6px 0; }
+summary { cursor:pointer; padding:6px 0; }
+summary .aname { color:#c9d4e2; font-family:"Consolas", monospace; font-size:13px; }
+summary .asub { color:#7f8ea3; font-size:12px; margin-left:14px; }
+.toc { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:12px 0 4px; }
+.toc span { color:#7f8ea3; font-size:12px; margin-right:4px; }
+.toc a { background:#1a212b; border:1px solid #253040; border-radius:6px;
+          padding:3px 8px; font-family:"Consolas", monospace; font-size:12px; color:#9fb3c8; }
+.toc a:hover { color:#d7dee8; border-color:#3b4b60; }
+.overlay { display:none; position:fixed; inset:0; z-index:50;
+            background:rgba(5,8,12,.82); overflow:auto; }
+.overlay.show { display:block; }
+.modal { position:relative; max-width:1180px; margin:40px auto; padding:20px 24px;
+          background:#11151c; border:1px solid #253040; border-radius:12px;
+          box-shadow:0 20px 60px rgba(0,0,0,.55); }
+.modal h3 { margin:0 24px 12px 0; }
+.mbar { display:flex; gap:10px; align-items:center; margin:6px 0 12px; }
+.mfilter { flex:1; max-width:460px; background:#0d1117; color:#d7dee8;
+            border:1px solid #253040; border-radius:6px; padding:6px 10px;
+            font:13px "Segoe UI", system-ui, sans-serif; }
+.mfilter:focus { outline:none; border-color:#3b6b8c; }
+.mcount { color:#7f8ea3; font-size:12px; }
+.mcsv { background:#1a212b; color:#9fb3c8; border:1px solid #253040; border-radius:6px;
+         padding:5px 10px; cursor:pointer; font-size:12px; }
+.mcsv:hover { color:#ffffff; border-color:#3b4b60; }
+.close { position:absolute; right:10px; top:6px; background:transparent; border:0;
+          color:#9fb3c8; font-size:24px; line-height:1; cursor:pointer; }
+.close:hover { color:#ffffff; }
+.totop { position:fixed; right:18px; bottom:18px; background:#1a212b;
+          border:1px solid #253040; border-radius:8px; padding:6px 12px;
+          font-size:12px; color:#9fb3c8; }
+.totop:hover { color:#ffffff; border-color:#3b4b60; }
+.tools { margin:0 0 8px; }
+.tools button { background:#1a212b; color:#9fb3c8; border:1px solid #253040;
+                border-radius:6px; padding:4px 10px; margin-right:8px; cursor:pointer; }
+.live { color:#58a6a6; }
+.dead { color:#d08a3e; }
+h4 { font-size:12px; margin:14px 0 4px; color:#7f8ea3; font-weight:600; }
+a { color:inherit; text-decoration:none; }
+.sub { color:#7f8ea3; margin-bottom:18px; }
+.wrap { max-width:1240px; margin:0 auto; }
+.cards { display:flex; gap:12px; flex-wrap:wrap; margin:16px 0 8px; }
+.card { background:#1a212b; border:1px solid #253040; border-radius:10px;
+         padding:10px 16px; min-width:120px; }
+.card .k { color:#7f8ea3; font-size:12px; }
+.card .v { font-size:20px; font-weight:600; }
+svg .lbl { fill:#c9d4e2; font:11px "Consolas", monospace; }
+svg a { cursor:pointer; }
+svg a .lbl { fill:#a9c8e3; }
+svg a:hover .lbl { fill:#ffffff; text-decoration:underline; }
+svg .val { fill:#8fa3b8; font:11px "Consolas", monospace; }
+svg .axis { fill:#5f7188; font:11px "Segoe UI", sans-serif; }
+svg .new { fill:#3d7ea6; }
+svg .rep { fill:#d08a3e; }
+svg .line { stroke:#58a6a6; stroke-width:2; }
+table { border-collapse:collapse; width:100%; }
+th, td { text-align:left; padding:6px 10px; border-bottom:1px solid #1f2833; }
+th.n { text-align:right; }
+th { color:#7f8ea3; font-weight:600; }
+td.n { text-align:right; font-variant-numeric:tabular-nums; }
+td.p { font-family:"Consolas", monospace; font-size:12px; word-break:break-all; }
+.legend { color:#8fa3b8; font-size:12px; margin:0 0 8px; }
+.sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin:0 4px 0 14px; }
+.sw.new { background:#3d7ea6; }
+.sw.rep { background:#d08a3e; }
+table.fixed { table-layout:fixed; }
+.frow { display:grid; grid-template-columns:260px 1fr 90px; gap:10px; align-items:center;
+         margin:4px 0; }
+.fname { font-family:"Consolas", monospace; font-size:12px; color:#c9d4e2; }
+.fbar { background:#1a212b; height:10px; border-radius:5px; overflow:hidden; }
+.fbar span { display:block; height:100%; background:#d08a3e; }
+.fval { text-align:right; font-variant-numeric:tabular-nums; color:#9fb3c8; }
+.foot { margin-top:26px; color:#5f7188; font-size:12px; }
+.bad { color:#d08a3e; }
+</style></head><body>
+<div class="wrap" id="top">
+<h1>What later archives replace - <?label?></h1>
+<div class="sub"><?filters?> &middot; generated <?generated?></div>
+<div class="cards"><?cards?></div>
+<?contents?>
+
+<h2>Per archive: new vs replaced content</h2>
+<div class="legend"><span class="sw new"></span> new bytes
+<span class="sw rep"></span> replaced bytes</div>
+<?bars?>
+
+<h2>Patch impact: replaced bytes only</h2>
+<?replaced?>
+
+<h2>Live files after each archive</h2>
+<?live?>
+
+<h2>Where the churn is (replaced bytes by folder)</h2>
+<?folders?>
+
+<h2>Most overwritten files</h2>
+<table class="fixed"><colgroup><col style="width:46%"><col style="width:9%">
+<col style="width:19%"><col style="width:13%"><col style="width:13%"></colgroup>
+<tr><th>path</th><th class="n">versions</th><th>first → last</th>
+<th class="n">total bytes</th><th class="n">final size</th></tr>
+<?files?></table>
+
+<?trace?>
+
+<?focus?>
+
+<h2>Archive detail</h2>
+<div class="sub">click an archive to expand it; everything is in the file, nothing is cut.</div>
+<div class="tools"><button onclick="for (const d of document.querySelectorAll('details')) d.open = true">expand all</button>
+<button onclick="for (const d of document.querySelectorAll('details')) d.open = false">collapse all</button></div>
+<?details?>
+
+</div>
+<div class="foot">ano-rda-extract &middot; every number comes from the archives' own file tables.</div>
+<a class="totop" href="#top" title="back to the top">top</a>
+<div id="overlay" class="overlay">
+  <div class="modal">
+    <button class="close" title="close"
+            onclick="document.getElementById('overlay').classList.remove('show')">&times;</button>
+    <div id="modal-body"></div>
+  </div>
+</div>
+<script>
+function enhanceModal(body) {
+  const table = body.querySelector("table");
+  if (!table) return;
+  const bar = document.createElement("div");
+  bar.className = "mbar";
+  const input = document.createElement("input");
+  input.type = "search";
+  input.placeholder = "filter paths, archives, sizes...";
+  input.className = "mfilter";
+  const count = document.createElement("span");
+  count.className = "mcount";
+  const csv = document.createElement("button");
+  csv.type = "button";
+  csv.className = "mcsv";
+  csv.textContent = "download CSV";
+  bar.appendChild(input);
+  bar.appendChild(count);
+  bar.appendChild(csv);
+  body.insertBefore(bar, table);
+  const rows = Array.from(table.querySelectorAll("tr")).slice(1);
+  function apply() {
+    const query = input.value.trim().toLowerCase();
+    let shown = 0;
+    for (const row of rows) {
+      const ok = !query || row.textContent.toLowerCase().indexOf(query) !== -1;
+      row.style.display = ok ? "" : "none";
+      if (ok) shown += 1;
+    }
+    count.textContent = shown.toLocaleString() + " / " + rows.length.toLocaleString() + " rows";
+  }
+  input.addEventListener("input", apply);
+  apply();
+  csv.addEventListener("click", function () {
+    const lines = [];
+    for (const row of table.querySelectorAll("tr")) {
+      const cells = Array.from(row.children).map(function (cell) {
+        return '"' + cell.textContent.replace(/"/g, '""').trim() + '"';
+      });
+      lines.push(cells.join(","));
+    }
+    const blob = new Blob([lines.join(String.fromCharCode(13, 10))], { type: "text/csv" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "archive-changes.csv";
+    link.click();
+    setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+  });
+}
+
+function showModal(details) {
+  const overlay = document.getElementById("overlay");
+  const body = document.getElementById("modal-body");
+  const name = details.querySelector("summary .aname");
+  const sub = details.querySelector("summary .asub");
+  body.innerHTML = "";
+  const heading = document.createElement("h3");
+  heading.textContent = (name ? name.textContent.trim() : "archive")
+    + (sub ? "  —  " + sub.textContent.trim() : "");
+  body.appendChild(heading);
+  for (const child of Array.from(details.children)) {
+    if (child.tagName === "SUMMARY") continue;
+    body.appendChild(child.cloneNode(true));
+  }
+  enhanceModal(body);
+  overlay.classList.add("show");
+}
+document.addEventListener("click", function (event) {
+  const overlay = document.getElementById("overlay");
+  if (event.target === overlay) {
+    overlay.classList.remove("show");
+    return;
+  }
+  const link = event.target.closest ? event.target.closest('a[href^="#"]') : null;
+  if (!link) return;
+  const href = link.getAttribute("href");
+  if (!href || href === "#" || href === "#top") return;
+  let el;
+  try { el = document.querySelector(href); } catch (err) { return; }
+  if (el && el.tagName === "DETAILS") {
+    event.preventDefault();
+    showModal(el);
+    try { history.replaceState(null, "", href); } catch (err) {}
+  }
+});
+document.addEventListener("keydown", function (event) {
+  if (event.key === "Escape") document.getElementById("overlay").classList.remove("show");
+});
+addEventListener("hashchange", function () { revealHash(); });
+function revealHash() {
+  const hash = location.hash;
+  if (!hash || hash.length < 2) return;
+  let el;
+  try { el = document.querySelector(hash); } catch (err) { return; }
+  if (el && el.tagName === "DETAILS") showModal(el);
+}
+addEventListener("load", function () { revealHash(); });
+</script>
+</body></html>

@@ -1,0 +1,744 @@
+# Change log of Anno Asset Browser (the Rust program)
+
+`tools\bin\anno_asset_browser.exe`. The newest version stands on top. The number is `version` in `Cargo.toml` beside this file; the
+bar of the window and `--version` show it, and Help > What's new shows this file from the first version on, as it was when that build was made (it is built into the
+program, so a line here is seen by the user: plain words, what one sees, hears or can do).
+
+**How it is kept (rule in `AGENTS.md`, section 7).** A build that goes into `tools\bin` gets the next number and its part here in
+the same step. Every chat that hands code in writes its lines under "Not released yet". At the installation that part gets the
+number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, **Faster**, **Known problems**, **Checked**.
+
+## Not released yet
+
+Nothing yet: what the chats hand in after v0.0.14 comes here.
+
+## v0.0.14, 2026-12-27, about 18:30
+
+**Added**
+- Anno 1800: carriages, sleds, small ships and the speaker of a riot sound quieter from low beside them than from above, as in the game.
+- For checks without a window (for the chats): `--wind <degrees>` sets where the wind blows to.
+
+**Changed**
+- Asset list: when several things share one folder, each file now stands under the thing that uses it. The "Arena" of the Anno 117 campaign no longer lists the files of the Colosseum, and a field no longer lists those of its farm. About 1,560 files of Anno 1800 and 620 of Anno 117 that nothing uses by name got rows of their own under "Other files".
+
+**Fixed**
+- Anno 1800: the airship that drops bombs hums as in the game while it flies. Before, the part of its sound for a moving ship was missing.
+- Anno 1800: the airship's hum comes from the side on which it flies.
+
+**Faster**
+- Finding out which files an object needs (Extract, Copy to Blender) takes half the time on average; the slowest rocks of Anno 1800 went from 0.2 seconds to 0.01.
+
+**Known problems**
+- Anno 1800: left and right are shared as for headphones. On speakers the game may set sounds further apart.
+- Anno 117: whether a hit in a show still burns as before v0.0.13 was not seen yet; since then the fire takes its files from the game's own list.
+- Full screen: whether the black picture at the switch is gone was not seen on a screen yet, and the three choices of V-sync are not measured in full screen with the free row.
+- Anno 117: which language is set in the game itself cannot be read yet, so it has to be picked once.
+- Anno 117: a name that a language does not have is shown in English. What the game shows for it is not known.
+- Anno 1800: people, and parts that carry something, are not moved to the height of the ground that way yet. The log names them.
+- Anno 117: when the game begins such a lasting sound inside a movement is not known; here it begins at the time in the file.
+- Write a report has no numbers of the last picture yet.
+- After "Open Blender project" the window does not take a scene again by itself when Blender saves it; open it again with Open Blender project (the message says so).
+- The play button is still always there (also where nothing plays), and the hint on the time has no speed, scale or "looped/once" yet: both wait for facts that come with the people chat's package five.
+- Anno 117: sounds still have no side; how that game does it has not been read yet.
+- Echo is not played yet, in both games.
+- Anno 1800: from which side a sound comes is worked out with four rays for a channel; how many the game takes is not read yet. The difference is small (at most 0.08 of a side's loudness). Shots in flight sound from where they were fired.
+- Not checked: nobody has listened to the new sounds, the sides and the cone yet; the new rows of the asset list were read as text, not looked at in the window; E during a show was not tried in a window; the guns were not looked at from close by.
+
+## v0.0.13, 2026-12-27, about 18:00
+
+**Added**
+- Asset list: a section "Island maps". Every island is one row named after the island, and its map tiles (thousands of small pictures, named alike on every island) stand under it. Before, each tile was a row of its own under "Other files": two thirds of the list, and most of them read exactly like another row.
+- Parts and materials: the Details are a text now. One can mark a part of a line with the mouse and copy it (Ctrl+C); before, a click copied the whole line.
+- Help > Write a report: it now says what is missing of the object on show (the first 100 lines of its Debug report), which job runs, how many rows the list shows, and how many files and bytes the cache holds.
+- Anno 1800: sounds come from their side. A workshop on the left of the picture is louder on the left, and it moves over as you turn the camera. Wide sounds stay wide when you are near and draw together further away, as in the game.
+- Anno 1800: sounds that the game scatters around a building (arctic farms, for example) come from another spot each time they start, up to 20 m beside it.
+- Tours (for the chats): the steps `stop <seconds>` and `reads <field>`.
+
+**Changed**
+- Asset list: no two rows of a section read the same any more. Rows that would (the same file name in the folders of several ships, skins or additions) say the folder that tells them apart.
+- Asset list: the mark "×N" behind a thing counts only the looks the game itself gives that thing. Objects that only lie in the same folder still open under the row, but are not counted as looks ("Celtic banner" was ×70 and has one look).
+- Full screen (F11): the picture leaves the lowest row of dots of the screen free. The graphics driver took a picture that covers the whole screen for itself at every switch into full screen and back, and the screen was black for that moment; with the free row it should not any more.
+- Anno 117: the torch throwers on Voada's ship are a mixed crew now, no longer the same person many times.
+- Anno 1800: in a row of guns every crew begins its waiting at a moment by chance, as in the game, no longer each 1.7 seconds after the one before.
+- Anno 1800: most buildings are about 2 dB quieter than before; single sounds in the middle of the picture are now shared between both speakers.
+- When a sound gets louder, quieter or wanders to the other side, it does so evenly and without steps.
+- A hint stays while the mouse is on the hint itself, and goes when the mouse leaves it or one clicks it.
+- Light settings: "Double-click: back to the usual value" comes as a hint at the slider, not as a line at the foot of the panel.
+- The bar above the picture has no "3D" for a file that has neither a model nor an effect.
+- A text that is too long to show whole says "First n lines" beside its size.
+- Extract page: a long line under a choice is broken into as many lines as it needs; the text below Profile stays also in a low window.
+- Reports: Compare archives begins with "checking N archive(s) for <game>" and its totals count blocks and tombstones; Find files says "[everything]"; the Debug report says which placement is wrong and why, how many lights cannot be read, and counts the cloths in the wind "N in this .cfg, M in all".
+- Export GLB proposes the folder used last; "Save to" only the first time.
+- Tools: the box that asks for a program lists only that program first (blender.exe, rdm4*.exe, texconv.exe, FileDBReader.exe).
+- Words of several hints as in the old window (Folder, Archive, cache folder, Clear caches, the x of the list).
+
+**Fixed**
+- Anno 1800: the first bomb of the airship has the second sound too that the game plays for it, and the sound of a shot stops when it hits.
+- Anno 1800: the rim of a chimney no longer hangs in the air after a house came down.
+- Anno 1800: window panes burst as soon as the wall cracks, no longer when it is almost in the ground.
+- Shutting the exploded view with E no longer ends a show that plays.
+- The damage that a show does to cloth no longer vanishes in one leap when the building starts to come back.
+- Stop now ends "Set up add-on" and "Launch Blender" while they wait for Blender; no "The Blender add-on is ready" box after a stopped job.
+
+**Known problems**
+- Full screen: whether the black picture at the switch is gone was not seen on a screen yet, and the three choices of V-sync are not measured in full screen with the free row.
+- Anno 117: which language is set in the game itself cannot be read yet, so it has to be picked once.
+- Anno 117: a name that a language does not have is shown in English. What the game shows for it is not known.
+- Anno 1800: people, and parts that carry something, are not moved to the height of the ground that way yet. The log names them.
+- Anno 117: when the game begins such a lasting sound inside a movement is not known; here it begins at the time in the file.
+- Asset list: loose files of a folder that holds several things still open under the FIRST thing of that folder (the campaign's "Arena" holds the files of the Colosseum). The whole answer is what each .cfg names; that is a job of its own.
+- Write a report has no numbers of the last picture yet.
+- After "Open Blender project" the window does not take a scene again by itself when Blender saves it; open it again with Open Blender project (the message says so).
+- The play button is still always there (also where nothing plays), and the hint on the time has no speed, scale or "looped/once" yet: both wait for facts that come with the people chat's package five.
+- Anno 117: sounds still have no side; how that game does it has not been read yet.
+- Echo is not played yet, in both games.
+- Anno 1800: from which side a sound comes is worked out with four rays for a channel; how many the game takes is not read yet. The difference is small (at most 0.08 of a side's loudness). Shots in flight sound from where they were fired.
+- Not checked: nobody has listened to the new sounds and sides yet; E during a show was not tried in a window; the guns were not looked at from close by.
+
+## v0.0.12, 2026-12-27, about 16:30
+
+**Added**
+- Both games: the names in the list, the info panel and the options menu can be shown in any language of the game. Click on the name of the game at the top and choose "Language of the names". Anno 1800 follows the language of the game by itself; Anno 117 stays English until you pick one.
+- The search finds an object by its English name and by its name in the chosen language.
+- Light > V-sync has three choices now: off, on as Anno 1800 does it (the graphics card's driver waits for the screen with every picture, nothing else), and on with every picture equally long, which is our own way and stays the first one.
+- Anno 1800: damaged ships and houses get burnt holes with charred beams inside, as in the game.
+- Anno 117: buildings get brown and dirty as they are damaged, with the game's own dirt.
+
+**Fixed**
+- Long texts without spaces, as in Chinese and Japanese, stay inside the info panel.
+- After the game files were read again, the info panel and the settings of the game show what was read now, not what they had before.
+- Anno 117: 111 ships, soldiers, walls and others stood in the list with the makers' own name, such as "Egyptian ModularShip Penteconter". They have the name that the game shows, here "Penteconter".
+- Anno 117: 273 objects, most of them ornaments and walls, stood in the wrong group of the list. They are in the group that the game gives them, such as "Ornament" or "Defensive Building".
+- Anno 1800: 454 objects, most of them ornaments, stood in the list with the makers' own name, such as "CDLC09 TowerSquare Big". They have the name that the game shows, here "Square Tower". 30 more had another name than in the game: a "Clipper" is the "Paddle Steamer" that it is.
+- Anno 1800: 489 objects, among them houses, farms and factories, stood in a group named after an inner kind, such as "Factory Building7". They are in the group that the game gives them, such as "Production" or "Residence".
+- Anno 117: behind the windows of many houses there are rooms again. They were plain black, because a picture of the game was not found.
+- Both games: puffs of smoke and drops of fountains cover each other in the game's order, the far ones behind the near ones.
+- Both games: what glows is covered by the smoke in front of it, as in the game.
+- Both games: smoke, spray and flying planks that a movement switches off run on to their end instead of vanishing at once (a sinking ship, sawing, hammering). What only fades in the game fades here too.
+- Anno 1800: smoke that a movement switches on again goes on where it was. Before, it jumped back to its beginning at each round.
+- Anno 1800: the five marks for goods dropped from an airship each show their own sign, not all the bomb. They are also seen now when one opens them; before, the picture stayed empty.
+- Anno 117: the fire of a quest object shows its own flames.
+- Both games: Extract with Convert textures also makes pictures of skies, layered pictures and those with very fine colours (about 460 files). Of a sky the first side is taken. Files that only hold numbers of an island's ground stay as they are, and the log says so.
+- Anno 1800: moving parts that follow the ground stand at the right height: the crane claw of the aluminium smelter, the tower of the airship landing platform (it stood in the snow), the golden machine woman (she floated over her seat) and others, 32 objects.
+- Anno 1800: sounds that go on through a movement begin with it, as in the game. At the coal tower one came 25 seconds too late, at the crane site up to 20.
+
+**Known problems**
+- Anno 117: which language is set in the game itself cannot be read yet, so it has to be picked once.
+- Anno 117: a name that a language does not have is shown in English. What the game shows for it is not known.
+- Anno 1800: people, and parts that carry something, are not moved to the height of the ground that way yet. The log names them.
+- Anno 117: when the game begins such a lasting sound inside a movement is not known; here it begins at the time in the file.
+- The three choices of V-sync were not measured on a screen yet, and the soft endings of smoke were not looked at in a window.
+- Asset list, both games: under "Other files" two rows of three read exactly like another row. They are different files of one name, such as the ground maps that every island has; the row does not say yet which island it is.
+- Asset list, both games: the mark "×N" of a row also counts objects that only lie in the same folder. "Celtic banner ×70" of Anno 117 has one look of its own; the other 69 are other cloths.
+
+## v0.0.11, 2026-12-27, about 15:00
+
+**Added**
+- Anno 117: hair of portraits shines along its strands, and skin is soft, as in the game.
+- Anno 1800: in the game's light by day the sun leaves a lens flare in the picture when one looks towards it, as in the game.
+- Anno 1800: clouds over the world map, lit by the sun, that drift along. Before, a flat grey sheet lay there.
+- Anno 1800: the sea of the world map. Blue water with waves that move, clouds and the sun mirrored in it, foam at the coasts, thinner where it is shallow. Before, five dull brown sheets lay there.
+
+**Changed**
+- Anno 117: holes in leaves and fences have the size that the game gives them.
+- Anno 1800: windows, glass and polished metal mirror a sky that changes along the surface, as in the game, and no longer one single spot of it.
+- Both games: pictures that a game reads without sharpening at a slant (metal, windows at night and others) are read so here too.
+- Anno 117: smoke, fire and other effects thin out from far away and are gone at last, by the game's own rule: small and faint ones first. Before, they stayed as dense as near by. While a show plays, all of them stay whole.
+- Anno 1800: smoke, fire and other effects thin out from far away and are gone at last, by the game's own rule: small ones first. Before, they stayed as dense as near by. While a show plays, all of them stay whole.
+- The log and the bar tell two things apart: what was not found, and what is known but not drawn, with its reason.
+- Tools: Set up add-on and Launch Blender leave you on the Tools page, as the Python window does. While Blender is opened the line at the bottom says "Checking the Anno add-on before opening Blender…".
+- Tools > More tools > Load order: the report names the file that gives the order, and says for each archive whether that file lists it, as the Python one does.
+- The hint of the Asset list button also says that closing the list gives the preview its full width.
+- Anno 117: an object opens with the movement that the game itself gives it. People now stand and look around instead of hammering, and the load of a crane hangs where it belongs, no longer far below it. Buildings are still shown at work.
+- The sails of the big ships of Anno 1800 (clippers, frigates, ships of the line) are cut as fine as in the game when you are near; their folds are a little smoother.
+- Words as in the Python window: the button of four notices is "Close", "Blender did not start", "Load Scene", "Select one or more files first", and an error of Windows without words of its own reads "(error 995)". A lone model without a .cfg can no longer be made a favorite.
+
+**Fixed**
+- Anno 117: trees that fade in the distance have no black spots between their leaves any more.
+- Anno 117: the picture no longer trembles while a slider of the light is pulled.
+- Anno 117: dark, soft gradients show no steps of colour any more, as in the game.
+- Anno 117: rough water no longer mirrors the sky like glass, as in the game (seen in the basins of the concrete works).
+- Anno 117: what glows (forges, fires, lit windows) is a little brighter. The colour under the glow was made darker, which only Anno 1800 does.
+- Both games: simple materials that are metal look like metal: the unit banners, the chariot and the timber bridge of Anno 117, and 25 objects of Anno 1800, such as the ornaments on cloth.
+- Both games: simple materials that glow do so: eight unit banners of Anno 117, and in Anno 1800 the lamp at the tip of the Skyline Tower, which is red by night and no longer black, and a port on the world map. An exported file has the glow too.
+- Anno 117: the sand on the great dunes of Egypt is as fine as in the game. Before, it was stretched with the dune, up to eight times.
+- Anno 117: the ground at cliff caves shines unevenly, by its own picture, and no longer like a mirror. An exported file has it too, and the card of the material names the picture.
+- Anno 117: flat pictures on the ground that have no gloss picture of their own (cracks, river weeds, the ground of the Celtic silver mine) shine as strongly as their files say. Before, they were always dull.
+- In the game's light the glow of flames, lamps and sparks shows over the empty background too; until now it ended at the edge of the building.
+- In the list of what moves, the same problem of several people is said once.
+- F3 finds the next match on the Output page also while the Find field or the messages have the keys.
+- Anno 1800: bird droppings and one wreckage mark are no longer shown as a flat square that the game never shows. The log says that they are left out, and why.
+- Both games: pictures painted into the ground (cracks, grass, paths, sea floor) no longer have a grey shine where their files give them none.
+
+**Faster**
+- The first show with a gun no longer stops the picture while the gun is loaded; the window says "The gun is on its way…".
+
+**Known problems**
+- Anno 117: 209 flat pictures that lie on something let the shine of what is below through in the game; here they have their own.
+- Anno 1800: 12 ground pictures that add only relief, ice or snow to the ground are not drawn, and the relief of 18 half-clear ones is weaker than in the game.
+- Anno 1800: the clouds over the world map throw no shadow on the land yet, and the haze far away is missing.
+- Anno 117: the brown dirt on buildings that a show damages is not drawn yet. Measured: a whole house and a broken one give the same picture.
+
+## v0.0.10, 2026-12-27, about 14:30
+
+**Added**
+- Help > What's new holds the whole history: versions four to nine by parts, and before them the Python program day by day
+  from 2026-12-14.
+- Shows with guns or the airship first go once around the building, slowly, and nothing stands still meanwhile: the crews load,
+  the gun gets ready, the airship comes over the camera's head with turning propellers and its shadow. The first shot falls less than
+  half a second after the round. Without the round it falls after 10 to 11 seconds, with it after 27 to 28, at the arenas after about 42.
+- Every show looks inside buildings that are open from above: the Colosseum and the Hippodrome with their seats, sand and people.
+- `--list-installs` names the games the program finds on this computer, as the Python program did.
+- Writing checksums says so when the folder holds files from inside maps (`_a7m`), which get none.
+- Light settings: the arrow keys, Home and End move the slider that was pressed last, by one degree or one per cent, ten
+  with Ctrl.
+- A new show for Anno 117, "Under an erupting volcano": the volcano of the game rises behind the building and throws its burning rocks at it.
+- What breaks on the water throws up water and splinters instead of brick dust.
+- The two shows with a whirlwind show it: a turning column of dust that carries the pieces.
+- Anno 1800: the windows of a wall burst when it breaks loose; shards of glass fly out and fall.
+- What breaks off a building looks like it: bricks, planks and roof tiles with the picture of its own walls and roof fly beside the stones and beams of the game.
+- "Into a black hole" shows the hole itself: black, with a thin edge of light, and what is behind it bent around it.
+- The shows are heard (menu Sound): the shot and the impact of the big gun, bombs and rocks, the hum of the airship, and the building that comes down, each with the sound of its own game.
+- The Debug report names what makes a model look wrong: pictures that are almost black or very small, materials without a
+  picture, and animations that do not fit their model. It also says how many lights the object has.
+- "Write a report" says which version you have, and what the object on show is made of.
+- A scene says how many assets and triangles it has.
+- Light settings can be used without the mouse: Tab goes through all boxes, sliders, fields and Reset, with a frame around the
+  one that has the keys, and the space bar presses a box or Reset.
+- Dependencies > Full report says whether the object is complete, how many parts, files and textures it has, each missing
+  one by name, and for each placed part what its entry says and its materials.
+- The first start after the Python program also takes over where the window stood and its size, the Details bar, Info, the
+  open sections of the exploded card, the game folder that was chosen there and the game that was open. Once you
+  have used this program, its own settings count.
+- Parts and materials > More tells where a material is written (the .cfg or .prp, and which one there), which part of the
+  mesh wears it, and all that the file sets for it.
+- The bar at the bottom counts what went wrong with the object on show ("ⓘ 2 notes"). Rest the mouse on it to read what,
+  for example a texture that the game does not have.
+- Under an opened thing the list says which of its looks a file is and who else uses it: "variation 3 of 10 · also Small
+  Palm Tree".
+- "An extracted folder", "Two folders" and "Verify checksums" end with "clean: yes" or "clean: no".
+- "An extracted folder" tells how many files should be there and how many are. A file that differs is named with both
+  sizes; if they are equal, it says that only the contents differ. "Two folders" does so too.
+- "Verify checksums" tells how many files the list names.
+- "Report for a bug" names the version of Windows and the folder extracted files go to.
+- When an object is too small or too far away to be seen, as in the game, the bar at the bottom says so, for as long as it is true. Before, one only saw the empty ground.
+- When an object names textures that its game does not ship, the log says it in one plain line: how many, which is the first, and whether parts are not drawn because of it.
+- "Fix Sun Position", an option of the games: switched off, the sun goes with the camera as in the game, each game by its own rule. It starts fixed. In shows and films the sun stands still; afterwards it follows softly.
+- "With electricity" for buildings of Anno 1800 whose windows shine by night: switched on, they shine in the pale yellow of electric light in place of the orange of oil lamps, both colours as in the game. It starts off.
+- Cracks run over walls and roofs in the last second before they give way in a show.
+
+**Changed**
+- Single people vanish at a distance as in the games: at 100 to 110 m, carts at 120 to 150 m, small animals at 25 to 30 m in
+  Anno 1800 and 50 to 55 m in Anno 117. Whoever is not seen begins no sound. Shows and films keep everybody.
+- After the shell's flight the camera rides back to the gun with the house in the picture.
+- In "Out of an explosion" the flash comes first, then the pieces fly.
+- The airship is the armed one of middle size, which no longer hides a house; it takes 96 MB less on the graphics card.
+- Search: textures, models and other loose files are found by the same rules as objects: the words can stand in any order,
+  `*_diff_0.dds` is a pattern, what a row shows finds it again, and a pasted path has to begin at the name of a folder
+  ("roman/maps" no longer finds "old_roman/maps"). An object found by its name brings only the files that belong to it, not
+  all in its folder. (By the optimizations chat; tested by numbers against the Python program's search, not seen yet.)
+- Anno 1800: where a building's doors look to one side, it opens from that side, and of the two corners before it from the one
+  that shows more. The mark where its carts leave no longer counts: it led away from the front the user named. (Not seen in a picture yet.)
+- Small parts that move are left out from far away too, as both games do it.
+- People of Anno 117 change to their simpler shape by their own size and place, as the game does it.
+- What casts a shadow goes by each game's own rules: some things that threw one no longer do, and some see-through things now do.
+- In Anno 1800, what comes and goes at dusk or with the distance fades, as in the game; before it jumped.
+- A double click on a model that the object's own file names shows it alone (Dependencies), and the object stays open.
+  When several share that file, a small menu asks which one and says how they differ. A model of another file in it
+  opens by itself.
+- The tools under the picture stand in the order of the Python window: Arrange, Edited, Changes, Ground, Explode, Slice, Sound,
+  Light, View, full screen, ?.
+- Extract > More options: the line for a terminal at the bottom is a field now: one can mark and copy a part of it.
+- The hint of the game at the top right tells which folder it is read from, and that of the field Archive that
+  `data*.rda` works.
+- "×3" behind a thing in the list counts its looks. The number in brackets behind it counts all its files.
+- With "File paths" on, a path that is too long shows its end, where the name of the file is, no longer its start.
+- After an export to GLB a box comes only when something is missing or has to be told. Else the line at the bottom says
+  that it is done, with the button for the folder.
+- The list of keys has eight rows more, such as Enter in the search, turning a little with 2, 4, 6 and 8, and choosing
+  several in the list.
+- The report under Debug tells what the other parts of an object play too, which models are not drawn, and which sequence
+  was picked in the player bar.
+- The log of an extraction is written while it runs: one line for each archive, with what is in it and how much was
+  written.
+- The scene that is saved for Blender has the name of the object.
+- When Blender has started, its window comes to the front.
+- The space bar plays or stops a sound file that is on show.
+- Debug report: each picture that the game does not ship counts once and is named with the material that asks for it, and the report says whether parts are not drawn because of it. What else a material lacks has its own list; before, it was counted among the pictures.
+- Export GLB tells at the end what such a file cannot show: how many materials have water, wind, light at night, rooms behind windows, a second layer and more. It also names lamps, movements and holes in the ground that are not in the file.
+- Sounds go through the low and high filters that the games' sound files ask for. Not compared by ear with the games.
+- Extract, the ready choice "patches" works in Anno 1800 too: it takes the files that a patch added or replaced, as "new" does.
+- Load order: an archive that somebody else put into the folder and the game does not know comes first, so it replaces nothing.
+- Anno 117: a texture that the game does not ship is no longer taken from the folder of another people. The game's code shows no such search.
+- The light glides to the time of day you pick, as in both games: the sun moves on, the shadows with it, about a tenth of a second for each hour in Anno 1800 and four tenths in Anno 117. In shows and films the hour is there at once, as before.
+
+**Fixed**
+- Anno 1800: buildings no longer open from their back. They are shown from the side that shows the most, with their doors and
+  where their carts leave, as the buildings of Anno 117 are. v0.0.9 turned all of them to one side, which was a guess.
+- Shows leave the ground empty for a second at most; it was up to 2.3 seconds.
+- A gun's crew and arm go over softly from waiting to firing; they leapt.
+- Broken pieces no longer leap when they land.
+- What can do nothing is grey: Exploded view and the slicing plane for an object without a model, One frame back and on
+  where nothing plays, Open in Blender and Export GLB for an object that has only effects, and Compare, Dependencies and
+  Source XML for a single model file. A picture that cannot be read says why. (By the renderer chat; not seen yet.)
+- Old texts of Western Windows keep their dashes and curly quotes; they were invisible signs. A text that is shown only in
+  part says how large the file is. A search with more than 1,000 matches says to type more of the name. The button of a
+  filter in force has the whole folder as its hint. (Tested by numbers, not seen yet.)
+- A game whose files cannot be read: a box says why, and the line above the list says so instead of "reading the game's
+  files…" for good.
+- When the program stops with an error, a box shows the error and where the log is.
+- The notices (About, a log or a scene that was not saved or opened) are the program's own boxes in its colours, not the
+  light ones of Windows.
+- The ? key opens the list of keys on every keyboard, not only on one of the USA.
+- Find with nothing found ends as a problem, and a chain audit with faulty archives says how many failed; "delta" and the
+  triangle count have thousands marks. (Tested by numbers, not seen yet.)
+- 3D view: "Arrange…" stands in the bar under the picture while a scene is on show. (Not seen yet.)
+- Stop now ends Profiles, Folder sizes, Compare with index, Find and Show at once; before, the line said "Stopping…" until the
+  job had run to its end.
+- Tools and Output pages, compared control by control with the Python window. Mended, not built yet: the seconds count while
+  nobody knows how long a job takes; the path of a saved report stands in the messages and in the bottom line with "Show in
+  folder"; "More tools" is taken over from the Python program; "Also read sample files…" stands inside "Check files"; the
+  line at the foot of Output is empty while a job runs.
+- Extract page, compared control by control with the Python window (35 controls, none missing). Mended, not built yet:
+  the first start takes over five more settings of the Python program (Convert textures, Alpha, Delete .dds after converting,
+  Unpack .a7m islands, More options open); the text below each of the four choices goes onto two lines instead of being cut off;
+  a long line in Folders and Leave out stays one line; without a game the lone word "Add" is gone.
+- Extract page: the grey example in the field for archives is an archive of the chosen game. It named one of Anno 117 for
+  Anno 1800 too.
+- The Roman flagship of Anno 117 is there again: a ship of which every part moves was left out from any distance, and only the grid was seen.
+- "Only what is new" in the extractor tells which archives are patches by what they replace, no longer by their names.
+- Anno 1800: the shells of the big gun go off where they land; they vanished without a burst. The bombs of the airship go off on the ground, as in the game, and their sparks fall down to it instead of stopping in the air at the height of the roof.
+- Small things such as the rim of a chimney lie on the rubble of a fallen house; some hung a hand's width over it.
+- Dust and cracks that a fallen house leaves lie on the ground; under houses with a deep foundation they hung below it.
+- Models that the games hide in a movement are hidden here too (four movements of two objects of Anno 1800).
+- Anno 117: the stone of the onager and the arrows leave where and when the game lets them go.
+- A show with a gun, the airship or the volcano, chosen right after opening, no longer holds the picture: it says "The gun is on its way…" and begins when it is there.
+- Esc skips a show also while the exploded view is open, as the hint of the Show button says.
+- When a building has faded away in the distance, its flames and lamp glows no longer stay in the air alone.
+- Shadows of plants and trees in Anno 117 are denser, as in the game.
+- Anno 1800: sails and flags of a ship or house that is hit, burns or is torn apart get dark and full of holes, as those of Anno 117 do.
+- Pictures on the ground (paths, dirt, floors) are drawn under the buildings and lie as close to the ground as in each game,
+  so they no longer show through a floor at the same height. What stands in the ground, such as the lowest steps and the feet
+  of posts, is hidden by it.
+- A damaged archive of the game with nonsense in it no longer ends the program: it is told as damaged, and the rest of
+  the game opens.
+- Several damaged archives: the window says how many there are, also after you changed to the other game and back.
+- When the settings of the game cannot be read because their archive is damaged, the message names that archive.
+- The checks for names that lead to nothing, and the Debug report, say when an archive cannot be read: what is missing
+  can be in it.
+- The Debug report no longer calls an animation missing when the game's own file leaves its name empty.
+- While an archive of the game is damaged, an extraction says how many files stay that the game has deleted.
+- Dependencies says why a file could not be read; it said "Nothing found".
+- After one file had broken its reader, no large file could be read until the next start.
+- The Debug report names every model, picture and animation that is there but cannot be read, and no longer says OK then.
+- Stop ends the Debug report of a large object at once.
+- On a smaller second screen with large letters the window can be made as small as that screen.
+- The Debug report looks for missing parts in the sequence that is on show, together with what the game puts on the
+  object. Before, it always looked at the object's own first one.
+- While an archive of the game is damaged, an extraction leaves the files that are already in your folder as they are,
+  and says how many. Before, it could replace a newer file by an older one from another archive.
+- A file whose text breaks the reader no longer stops all text previews: that one says so, the next ones come.
+- Nothing can be written into the folder of a game any more, also when its path is written with other capital letters,
+  with ".." or through a link. That holds for checksums, reports, GLB files, scenes, logs and what Blender saves.
+- A picture drawn by Blender gets a new name when there is one already; before, the earlier one was replaced.
+- The space bar plays the sound that is open, also when you used the list of parts before; until now it hid a part.
+- The report under Debug says "on show" of the sequence that plays; it said "picked" also when nobody had picked it.
+- The log of an extraction gets its last line when everything is done. If the comparison, the maps or the pictures fail
+  after the writing, it says so.
+- If blender-launcher.exe is chosen as Blender, the Blender beside it is started. The launcher ends at once, and the
+  files could be deleted while Blender still read them.
+- E and C do nothing on an object that is only an effect; what was left on from the object before can always be switched off.
+- In a narrow window or with large letters the buttons under the picture no longer run out of it at the left: the least size
+  of the window grows with the scaling.
+- Copying tries again when another program has the clipboard for a moment.
+- A copied picture stays see-through in programs that know it; for others it is on white.
+- A message or a line at the bottom that is too long for its place ends in "…": all of it comes when the mouse rests on
+  it. A long note over the picture goes on in a second line.
+- "/" shows only the selected part on every keyboard, also where it is typed with Shift.
+- Keys of the 3D view (wireframe, light, grid and others) no longer change anything while a table, a text or nothing is
+  open.
+- A game folder that you had to name yourself is known again at the next start.
+- Shift+F3 in the window of a report goes back to the find before.
+- A damaged archive no longer keeps a game from opening: the game opens with the rest and a line names the archive. "The
+  game's own files" and an extraction name it too, as a fault.
+- The report under Debug said "none (still)" for every model of an object whose files start no sequence, although it
+  moved in the window.
+- An extraction into the folder of the game was refused, but left a log file there.
+- A text file that ends in an open tag no longer stops the previews of all texts until the next start. A text that is cut
+  says the file's size only when the two can be compared.
+- Closing the window while a check runs that cannot be stopped no longer makes the window stand still until it is through.
+- The box after a crash stays on the screen (it could go at once), and the crash is written into the log also then.
+- Anno 1800: grass that sways in the wind has the colour that its file gives it. Before, it was too pale; grass that stands still was right.
+- Export GLB: pictures that lie on the ground over each other, such as the floor of the Roman forum, have the order of the game in every program.
+- Anno 1800: where a file names a map for the slope or the metal of a surface and the game does not ship it, the surface looks as the game draws it. Seen first at the ponds.
+- Export GLB: surfaces whose colour the games make brighter than full were too dark, among them the skin of children in Anno 117. About 3,000 materials of both games have such a colour.
+- Export GLB: people of Anno 117 have the colours of their skin, hair and clothes in every program. Before, only Blender with our scripts showed them.
+- Export GLB: a surface with a changing picture (the painter, the glow worms) showed all its pictures side by side; now it shows the first one, which is an empty canvas for the painter.
+- Export GLB of a file that holds only an animation says so in plain words.
+- Leaves of a single model stay cut out after you saved it in Blender.
+- In a terminal, --profile given several times takes all of the choices together; before, only the last one counted, without a word.
+- The page "Patched files" finds the newest patch by what it replaces, not by its file name.
+- Anno 1800: glass plates show more of their glass. Settings that the shader of a material does not know are ignored, as in the game.
+- Anno 117: river turbulence is one moving picture. Before, all pictures of the film lay side by side.
+- A model named without its detail level gives the file that the game takes, when you extract, check or open it.
+- An object whose pictures the game does not ship no longer says that all its parts are drawn. The bar, the log and the Debug report say how many are whole, how many only in part and how many not at all. The Celtic forum of Anno 117 says 7 of 10 now; before, it said 10 of 10.
+- "Complete package" stands in the bar only when no file is missing. Before, it could stand there beside "1 missing".
+- By dawn and dusk, reflections in Anno 1800 blend both skies, and the sky's reflection is turned as in the game; it was turned by a wrong angle at most hours.
+- Where the light of a game cannot be read, the picture has the usual studio light; sliders in grey no longer change it.
+- Anno 1800: flat props, such as dirt on the ground, are drawn a little nearer than what they lie on, as in the game.
+- Where pictures on the ground lie on each other, the right one is on top, in both games: the forum of Anno 117 has the red flower mosaic in its middle again, in place of a smear.
+- Water, flowing lava and rippling sheets go on moving when nothing else on the object does. Before, a basin without a fountain, people or lamps stood still until you touched the mouse.
+- Anno 117: 46 light files, of portraits, scenes and the world map, bring a finished picture of their sky and their own light on the ground. Both are used now; before, a sky was worked out in their place.
+- In an earthquake the people stagger and fall when the house comes down, and lie until it stands again; they went on eating and drawing water among the ruins.
+- The stones of the onager throw pieces of a size that fits them, no longer lumps as large as a wall.
+- A roof or a stall that was one mesh with a beam falls and lies flat by itself; it could stand upright on its edge beside the ruins.
+- A pergola that falls lies flat; it ended on its side with its crossbars pointing up like a fence.
+- Where a wall broke one sees its raw inside again; the edge had the color of the wall.
+- Shows with shells, bombs or rocks: everybody who stands near feels every hit, not only the last one. People also stagger while a building comes together or is lifted off.
+- Who stands high up on a ladder, a rope or a beam falls with it in a show instead of staying in the air.
+- Who walked from one floor to another goes with the floor that they stand on when it breaks away.
+- People go on for 20 minutes instead of two before their round begins again, and then fade out and in instead of leaping back.
+- Anno 117: the onager's hits throw up the pieces that belong to them, as hits of the other shows do.
+- Banners, sails and plants tremble in an earthquake from its first moment.
+- Burning rocks of the volcano leave dark marks where they land.
+- The gun crew goes on moving while the building stands up again.
+- A movement that plays a counted number of times gives way at once when another one begins, as in the games.
+- Anno 1800: joints move between two poses as in the game.
+
+**Faster**
+- Objects open sooner: a factory of Anno 1800 in 0.77 seconds instead of 1.1, a house on an estate in 0.56 instead of 0.91, a villa of
+  Anno 117 in 1.8 instead of 2.5, a small Celtic house in 1.2 instead of 1.4, the Hippodrome in 6.7 instead of 7.9 (measured without a window,
+  on the computer this is made on; the first opening after an update takes longer).
+
+**Known problems**
+- The smoke of the airship's bombs hides the house for about three seconds.
+- Anno 117: the tower on the flagship's bow is plain light grey. Its file names no picture, only this one colour.
+- Anno 117: two objects lose the parts whose pictures the game does not ship. Nothing in the game's settings names either of them. The forum in the folder roman_celtic loses its whole building, because 30 of its pictures are not shipped under its folder: left are the square, trees, statues that hang in the air and a few loose parts. The ivory casket in the folder egypt shows only its roofs and plants. No other folder is searched, as far as the game's code can be read (it makes a part of the names in protected code), and nobody has compared it with the game itself.
+- Anno 117: five objects that the game uses lack a small map that is not shipped: the meadow beehives (Roman, and Greco-Roman), the copper mountain grounds (Celtic, and Egyptian) and the Celtic mountain station. They look almost the same as before. The white skin of the flagship lacks the mask for its owner's colour.
+- Anno 1800: 52 surfaces in 48 files name a picture that is not shipped. 28 of them have no colour because of that and are not drawn; the others, 18 of them grounds of small ponds, are calculated with zeros in its place. That the game asks for an empty picture there, and of which kind, is read from its code; that such a picture is zeros is a rule of Direct3D. The iron balls of the chain shot get hard black patches by it. Nobody has compared that with the game.
+- Three sounds of Anno 1800 are almost silent: the fountain of the Uplay props, the third state of the dam's building site and the green giraffe. The numbers in the game's own files say so; nobody has compared it with the game by ear.
+- The filters of the sounds were not compared with the games by ear.
+- Anno 117: voices are always English, whatever language the game is set to.
+- When an archive of the game is damaged, its files are missing, or are shown as an older archive has them. Files that a newer version had deleted can be there again. Nothing repairs the archive: that is the work of Steam or Ubisoft Connect.
+- While an archive is damaged, an extraction leaves files that are in your folder already, also those that are the same or older. Files that the game has deleted stay too. The report counts both.
+- Export GLB leaves out what such a file cannot hold, and counts it at the end: a picture that changes (the first one is in the file), a second picture over the first, a second map of shade, grounds of several layers and edges that fade, moving water, rooms behind windows, light that glows at night, what the wind or a river moves, pictures that slide, pieces that fly by a picture of their ways, and depth by a map of heights.
+- The glow worms of Anno 117 cannot be exported as GLB: they are there only at night.
+- Small figures are very small in the pictures that Blender draws of an exported file.
+- Anno 117: damaged buildings do not get the brown, dull patches that the game paints on them.
+- Anno 117: the ground of an island does not tint what stands on it, as there is no island here. Puddles are missing because it never rains here, and there is no sea that a ship's hull would keep out.
+- Anno 117: the small ripples of water in basins always run the same way; in the game they most likely turn with the wind.
+- The first change of the hour after an object was opened can stand still for one to two seconds. Part of it happens only once after a new version; the rest is not explained yet.
+- The world map of Anno 1800 (world_map_01) has no sea yet: flat brown sheets lie in its place. Its continents and clouds are there.
+- Anno 117: in thick smoke and dust, puffs that are behind can lie over puffs in front. The game sorts them; how is not known yet.
+- Anno 117: trees that fade in the distance can show black spots between their leaves.
+- Anno 117: surfaces that glow (lamps, windows, embers) are a little too dark where they glow. A rule of Anno 1800 is used there that Anno 117 does not have.
+
+**Checked**
+- All tests pass, none failed: 387 of the program, 324 of the file reading, 105 of the drawing, 87 of the effects, 46 of the sound,
+  31 of the export, 12 of the cloth and 95 of the search tool.
+- When this build was made, most of what is new here was tested by numbers only and not yet seen in the window. The tours through
+  the window and the look at five objects of both games are run on this build; what they find stands under the next version.
+
+## v0.0.9, 2026-12-27, 02:39
+
+**Added**
+- The version in the bar of the window, and `--version`.
+- Shimmering air over the hot ground of Egypt (Anno 117), by day and when the camera looks along the ground.
+- Lamps' shadows of Anno 117 fade in over half a second; which lamps cast one is read from the game.
+- The blast of a show pushes smoke and fires.
+- Hot air over fires and kilns bends what is behind it, as in both games.
+
+**Changed**
+- An object opens from its front, not from one fixed angle: a ship or cart from before its bow, a building of Anno 1800 from the
+  side its makers let it look to, one of Anno 117 from the view that shows the most, with its doors.
+- Which sides of a surface are drawn, and which cast the sun's shadow, comes from each game's own shader files.
+- A building of Anno 1800 is gone beyond 600 m with all that moves on it, as in the game; cloth and props go by their own rule.
+- Sails and other still cloth in Anno 117 disappear at their own distance, as in the game (one sail: there at 240 m, gone at 450 m).
+- Props of Anno 1800 take their simpler shapes from the distances of the game.
+- Graphics settings: the texture level works in both games.
+
+**Fixed**
+- Far things of both games, most of them in Anno 117, wore wrong textures (about 6,400 of the simpler shapes; 542 more were not drawn at all).
+- The volcano's smoke is lit by the crater; the carved ring on a gable of Valeria shows; a thin leak of sunlight at the small
+  bath house is gone.
+- A crash on objects without bones.
+- Objects that the games never leave out for being small stayed as they were at any distance (333 in Anno 117, 641 in Anno 1800).
+- Sparks and flames of Anno 117 were six times too bright.
+- The ground picture under a gun lies right; ground pictures that overlap are drawn in the order of the games.
+- Ground pictures, water and glass are mixed with what is behind them as each game's effects say.
+- Hits on objects of Anno 117 come from the game's own files.
+- Exported GLB files no longer get a grey picture for a texture that is not there.
+
+**Faster**
+- theatre_01 of Anno 117 at 4K: 7.4 ms a picture instead of 9.6.
+
+**Known problems**
+- The painter with the easel (Anno 1800) shows all his pictures side by side; ten glass plates of Anno 1800 shine through where
+  they should not.
+- Sounds are not dulled by distance yet.
+- Not in it yet: the airship's camera and the round of the guns (people chat, comes with v0.0.10).
+- The first opening of a building with many people can take seconds, because the driver builds its shaders anew (mended for a later version).
+- Sheep in Anno 117 are drawn in full detail even from far away, which costs a little speed.
+- The Hippodrome of Anno 117 at 4K still takes about 21 ms a picture, by day and by night (measured before this version).
+- In Anno 1800, dolphins, zoo water, some signs and far parts of a building jump in and out at dusk or with the distance, where
+  the game fades them.
+- Shadows of leaves in Anno 117 are thinner than in the game, and damaged cloth has holes in Anno 117 only.
+
+**Checked**
+- All tests of the program (324) and of the file reading (273) pass.
+- Without a window: five objects of both games open with no error (theatre_01 by day and by night, heavy_06, residence_tier05_01, universal_farm_module_01).
+- Looked at in 3840 x 3840: theatre_01 (117) opens from its front. heavy_06 (1800) was taken for right and is not: it opens from its
+  back (user, 02:41). Buildings of Anno 1800 were all turned to one side, which was a guess; mended for v0.0.10.
+- Clicked through after the installation: the number in the window bar, Help > What's new, Help > About.
+- Not checked: the window itself with its new entries Help > What's new and About (not yet clicked through), ships and carts from their bow, the shows, the speed.
+- Not seen in a picture yet: the blast on smoke, and the shimmering air under a ship from more than 20 m.
+
+## v0.0.8, 2026-12-26, 22:03
+
+The build called "version eight" until now; it shows no number itself.
+
+**Added**
+
+- Shows: the games' own blueprints, airship bombs (Anno 1800), and two shows that open an object out of explosions.
+- Anno 117: reflections in water and in polished walls, and shadows from trees.
+- Both games: the soft sheen of cloth.
+- GLB export: lamps are in the file; with one part picked, exactly that part is saved.
+
+**Fixed**
+
+- Sails no longer go through the masts.
+
+**Checked**
+
+- Five objects of both games opened without errors and their pictures were looked at. The new shows were not watched in this build.
+
+## v0.0.7, 2026-12-26, about 20:20
+
+**Changed**
+
+- A change of the detail level or of the state during a film keeps your own view.
+- The report on slow pictures also counts the people and the pauses between pictures.
+- Most commands of the old extractor for the terminal work in Rust; the README says how.
+
+**Fixed**
+
+- Clearing the log also clears the line at the bottom.
+
+## v0.0.6, 2026-12-26
+
+**Added**
+
+- The games' own explosions, hits and fireworks play when they are opened.
+
+**Fixed**
+
+- Faults of the asset list, and "More options" on the Extract page.
+
+**Faster**
+
+- Objects with many people open sooner.
+
+## v0.0.5, 2026-12-26, 18:46
+
+**Added**
+
+- F3 and Shift+F3 go from one place found in a text to the next.
+- Question boxes work with the arrow keys and the space bar.
+
+**Fixed**
+
+- Parts that the cutting plane takes away no longer keep their names.
+
+## v0.0.4, 2026-12-26
+
+**Added**
+
+- A show chosen by chance when an object opens (to be switched off in the settings).
+- The button "Clear" beside Recent.
+
+Versions four to seven are written down after the fact, from what was reported in the chat on that day; the days' notes below
+say more. Of the builds before version four no lists were kept.
+
+## Before the version numbers: the Python program, day by day
+
+The program was not numbered then. This part is taken from the dated notes on fixes in `docs/shared/fixes/`, one line per
+note; the notes themselves say what was done and how it was checked. They begin on 2026-12-14: of the time before, when the
+program only extracted archives, no dated notes were kept.
+
+## 2026-12-27
+
+- Speed: Opening: what to change next
+- Speed: The Hippodrome: what to change next
+- Window and tools: Objects open from their front
+
+## 2026-12-26
+
+- Animation and people: Clips that Anno 117 names but does not ship
+- Animation and people: Lamps and effects on something that turns by itself
+- Animation and people: Ships of Anno 117 with parts that seem lost
+- Cloth and plants: Plant wind by distance and object colours, Anno 117
+- Cloth and plants: Plants and colours on parts that move
+- Particles and effects: Smoke, steam and fire of objects in the Rust program
+- Particles and effects: Explosions, impacts and fireworks: which one plays
+- Particles and effects: Destruction explosions, both games
+- Rendering and materials: Light settings and depth blur in the Rust program
+- Rendering and materials: Water, surfaces, lamps' glow, lava and sky in the Rust program
+- Rendering and materials: Decode list E24 and E27, and rippling sheets
+- Rendering and materials: See-through models of Anno 1800 leave their depth
+- Speed: Loading in Rust, timed step by step
+- Speed: Opening a big model: what can run beside what
+- Speed: The Rust shadow no longer waits for the card
+- Speed: Simpler meshes of far people in the Rust program, Anno 117
+- Speed: The long first picture, and Hippodrome, Coliseum and theatre run through
+- Speed: Simpler meshes, ground holes, depth first and the earthquake's stops
+- Speed: One depth, smaller pictures and shared work
+
+## 2026-12-25
+
+- Cloth and plants: Stiff banners, and their swing in an effect
+- Rendering and materials: Flickering wall of the Hippodrome, Anno 117
+- Rendering and materials: Dawn, dusk and night in the Rust program, both games
+- Rendering and materials: Lit windows at night in the Rust program, both games
+- Rendering and materials: Lamps light walls and ground in the Rust program
+- Sound: The sounds in Rust
+- Speed: ARCHIVES AND MESHES IN RUST
+- Speed: THE PICTURE IN RUST: ALL MATERIALS IN ONE TABLE
+- Speed: discard AND pow IN THE SCENE SHADER, READ THROUGH
+- Speed: The Rust picture: finished once a pixel, shaders built by several threads
+
+## 2026-12-24
+
+- Assets and packages: Anno 117: the full audience of the Coliseum and the Hippodrome
+- Blender and export: Rocks and missing props of Anno 1800 in Blender
+- Blender and export: Slow import of large assets
+- Cloth and plants: Sails and flags, Anno 117
+- Cloth and plants: Sails that are taken in, and cloth that blows by itself, Anno 117
+- Cloth and plants: Ripples in the surface of cloth, both games
+- Cloth and plants: Colours of placed props, Anno 1800
+- Cloth and plants: Plants and grass on decals, Anno 117
+- Particles and effects: Broken pieces that fly apart, Anno 117
+- Particles and effects: Smoke in the scene: soft edges, wind and lamps, both games
+- Particles and effects: Streams: water, sparks, flames and trails, both games
+- Particles and effects: Shadows on smoke, both games
+- Particles and effects: Smoke that stays behind, both games
+- Particles and effects: Normal maps of effects, both games
+- Particles and effects: Effect pictures in full size, both games
+- Particles and effects: Fire and lamps on a joint, both games
+- Particles and effects: Lamps and effects moved by their own steps, both games
+- Rendering and materials: Anno 117 pictures that are named but not shipped
+- Rendering and materials: Anno 1800 materials whose colour texture is not shipped
+- Rendering and materials: Stone, ice and snow on rocks, Anno 1800
+- Rendering and materials: Rooms behind windows, Anno 117
+
+## 2026-12-23
+
+- Animation and people: A turn before its shift, both games
+- Blender and export: Open in Blender looked soft and flat
+- Cloth and plants: The wind, Anno 1800
+- Cloth and plants: The wind, Anno 117
+- Particles and effects: Effects without a model: River's lava splashes
+- Particles and effects: 117 flowing lava rivers
+- Rendering and materials: Colour table of Anno 1800
+- Rendering and materials: Anno 117 materials without a colour texture
+- Rendering and materials: Material colours in the viewer
+- Rendering and materials: Shine colour removed
+- Rendering and materials: Glow strength of both games
+- Rendering and materials: Bloom of both games
+- Rendering and materials: Light beams, lamp glow and lens flares of both games
+- Rendering and materials: Smoke in front of glows, lamps of people and vehicles
+- Rendering and materials: Lamp shadows of Anno 117
+- Rendering and materials: Lamps and fires fade in at night
+- Rendering and materials: Soft darkening around buildings
+- Rendering and materials: Fine darkening in corners of Anno 117
+- Rendering and materials: Sun shadow map of Anno 1800 in parts
+- Rendering and materials: Sun shadow map of Anno 117 in parts
+- Rendering and materials: Contact shadows of Anno 117
+- Rendering and materials: Alpha limits of props, and darkening in the parallel view, Anno 1800
+- Rendering and materials: Cloud shadows, Anno 1800
+- Rendering and materials: Texture slots and the graphics card's limits
+- Sound: Random picks of the sound engines
+- Window and tools: Cleaner bars: one job per bar
+- Window and tools: Exploded view
+
+## 2026-12-22
+
+- Animation and people: Transform steps and the state that gates them
+- Animation and people: Clip keys: 117 plays its own
+- Animation and people: Hammers, swords and saddles missing on people and animals
+- Assets and packages: Starting state of 117 buildings
+- Assets and packages: All NPC buildings checked
+- Assets and packages: Hall of Fame skins without their building or ship
+- Ground, water and placement: White sheet under a building
+- Ground, water and placement: Ground height
+- Ground, water and placement: Water mirrors buildings and people
+- Ground, water and placement: Ground slider limits
+- Ground, water and placement: The slider moved the whole object
+- Particles and effects: Missing fire and lamps
+- Particles and effects: No fire on torches: time of day
+- Particles and effects: 117 Volcano: eruption, phase effects and lava
+- Particles and effects: Damage fires on intact buildings and ships
+- Rendering and materials: 117 lamps shone too far and too bright
+- Rendering and materials: Random choices are the games' own
+- Rendering and materials: Every asset in the light of its own region
+- Window and tools: Exe search scripts
+- Window and tools: Controls that did not work properly
+- Window and tools: Wrong and unclear lines in the logs
+- Window and tools: Guard: a change for one game must not change the other
+
+## 2026-12-21
+
+- Animation and people: Feedback movement of Anno 1800
+- Ground, water and placement: Flat ground and floating objects
+- Ground, water and placement: Meshes nothing in the game places
+- Particles and effects: Oil and other refractive particles
+- Particles and effects: Effects on people and vehicles
+- Rendering and materials: Ambient occlusion of Anno 1800
+- Rendering and materials: Material and Rendered as in Blender
+- Sound: Sounds of feedback actors
+- Sound: Sounds in step with the animation
+
+## 2026-12-20
+
+- Animation and people: Installed 117 feedback root/lookup/progression/track lifecycle
+- Animation and people: The engine's rule for joints a clip does not name (1800)
+- Animation and people: Detached and carried objects, scrolling textures, parallax
+- Animation and people: Explorers (GUID 114911), prop containers, splines, and the decode plan
+- Assets and packages: Big scenes, day and night parts, factories
+- Blender and export: The same joint rule in Blender exports
+- Ground, water and placement: Package terrain apron reverted (production_colony02_12)
+- Ground, water and placement: Nested objects on the ground (1800 processing_08), plant shine, and the readers of both exes
+- Rendering and materials: Second fidelity pass: culling, glow, parallax, PRP alpha, shadow filter, glTF handoff
+- Rendering and materials: Third fidelity pass: engine lights, IBL, sun paths, glass, night glow, splat normals, PRP trace
+- Rendering and materials: Texture-quality research + shipped DDS blocks/mip chains in the GL viewer
+- Rendering and materials: C4b vertex data (117 GUID 2878 Production Forest Roman Wood) and cam-dependent foliage alpha
+- Rendering and materials: Material blending and wind ripples (117 / 1800 ShaderID 8)
+- Rendering and materials: decal_pbr ground materials lost normal / metal / height / parallax maps
+- Rendering and materials: 117 texture tiling, offset, rotation and flip (ENABLE_UV_TRANSFORM)
+- Rendering and materials: View and light directions of decal parallax (decal_pbr.fx, both games)
+- Rendering and materials: Edge smoothing (both games) and Anno 117 sharpening
+- Rendering and materials: User settings against the shaders (investigation, no code changed)
+- Rendering and materials: Anno 117 texture level and colour tables (added)
+- Speed: Speed
+- Window and tools: Test suite repaired after the runtime-read rewrite; cloth wind
+
+## 2026-12-19
+
+- Animation and people: Animation fixes (BONELINK, joint-hung lights, diagnostics)
+- Animation and people: Animation engine ported (sampler, sequence defaults, skinning, spin)
+- Animation and people: ANIMATION_TRANSFORM alignment/spring + ANIMATION Scale/LoopCount + feedback containers
+- Animation and people: 117 ANIMATION_TRANSFORM runtime decoded; 117 rotation/offset/spring and clock/camera alignment
+- Animation and people: Installed 117 feedback runtime and element readers; WaitForFading/FadingMode + SequenceEventID
+- Blender and export: Blender io_annocfg normal/gloss/metallic fix + viewer map caps/AO + gorilla stretch false positive
+- Rendering and materials: Engine-proven texture sampling, LOD and camera rules (supersedes the earlier bicubic attempt)
+- Rendering and materials: engine.ini + shader sharpness fixes (real viewer mismatches)
+- Rendering and materials: Sampler anisotropy read from game defines / installed 117 exe
+- Rendering and materials: 1800 PRP material template merge (engine behaviour)
+- Rendering and materials: Engine material template defaults in the real CFG path
+- Window and tools: Continued audit fixes
+- Window and tools: Log-driven fixes
+- Window and tools: UI polish (Assets drawer, viewer, dialogs, theming)
+- Window and tools: Debugger traceability rewrite (all diagnostics share one trace id)
+
+## 2026-12-14
+
+- Assets and packages: Disk writes while viewing

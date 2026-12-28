@@ -1,0 +1,4799 @@
+//! The window of the program, laid out as the Python one: the bar with menu, pages and game, the
+//! bar of the object, the list at the left, the picture (window.rs) and the bar under it. Reading
+//! goes on in other threads, so that it always answers.
+mod about;
+mod arrange;
+mod ask;
+mod asked;
+mod bars;
+mod blender;
+mod caches;
+mod card;
+mod census;
+mod checks;
+mod colored;
+mod command;
+mod condition;
+mod does;
+mod emblem;
+mod export;
+mod extract;
+mod extract_page;
+mod fields;
+mod filters;
+mod find;
+mod graphics;
+mod grouped;
+mod health;
+mod hint;
+mod icons;
+mod images;
+mod inventory;
+mod job;
+pub mod leads;
+mod lighting;
+mod list;
+mod listen;
+pub mod look;
+mod marked;
+mod menus;
+mod missing;
+mod motions;
+mod near;
+mod note;
+mod outline;
+pub mod owner;
+mod pages;
+mod paper;
+mod part;
+mod patched;
+mod pictures;
+pub(crate) mod piece;
+mod placed;
+mod popup;
+mod projects;
+mod readable;
+mod report;
+mod rests;
+mod rich;
+mod ring;
+mod scenes;
+mod script;
+mod seen;
+mod shortcuts;
+mod sounds;
+mod status;
+mod strip;
+mod tagged;
+mod texts;
+mod title;
+mod toured;
+mod trail;
+pub(crate) mod tree;
+mod used;
+mod versions;
+pub mod views;
+mod wheel;
+mod when;
+mod windows;
+mod zoom;
+
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::ptr::{null, null_mut};
+use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::thread;
+use std::time::Instant;
+
+pub use asked::runs as asks;
+pub use command::runs as extracts;
+pub use export::as_exported;
+
+use anno_crowd::opening::spread::Direction;
+use anno_files::game::Which;
+use anno_files::scene::{SCENE, Stand};
+use anno_render::ground::Look;
+use anno_render::studio_worlds::WORLDS;
+
+use crate::camera::{Camera, OPPOSITE};
+use crate::choice::{Part as Of, Picked};
+use crate::clock;
+use crate::ifo_lines;
+use crate::journal;
+use crate::kept::Kept;
+use crate::naming;
+use crate::naming::clicked::Piece;
+use crate::naming::words::headline;
+use crate::nothing;
+use crate::opening::{Opened, Opens};
+use crate::pace::VSync;
+use crate::picture::{HOME, HOME_KEY, TOO_FAR, Timed};
+use crate::plays::{Choice, Picks, Plays, model_title, models_of};
+use crate::project::{Project, is_saved};
+use crate::saved;
+use crate::shelf::Shelf;
+use crate::slice_tool::{self, SliceTool, Slices, With};
+use crate::steps;
+use crate::system::*;
+use crate::titles;
+use crate::tour;
+use crate::window::{Place, failed};
+use crate::wishes::{Sees, Time, Wishes};
+use crate::{Event, Told, dialog, installs};
+use about::{About, Asked};
+use arrange::Arrange;
+use blender::Programs;
+use card::{Card, Press};
+use checks::Task;
+use does::{Does, Page};
+use extract::{Act, Extract};
+use extract_page::Stands;
+use fields::{Field, Fields};
+use filters::{FOLDER, Filters, NAMES, TYPES};
+use find::{Entry, Runs};
+use graphics::GraphicsPanel;
+use hint::Hint;
+use icons::Icons;
+use images::Images;
+use job::{Jobs, Word};
+use leads::{KINDS, Lead};
+use lighting::Lighting;
+pub use list::thousands;
+use list::{Chosen, List};
+use listen::Listen;
+use look::{Font, Letters, THEMES, Theme};
+use marked::Marked;
+use note::Note;
+use outline::Outline;
+use pages::TILES;
+use part::{Brush, Kind, Part, Side, holds, inner};
+use popup::{Line, Under};
+use ring::Ring;
+use scenes::Scenes;
+use shortcuts::Shortcuts;
+use sounds::{Heard, Order, Sounds};
+use texts::{Texts, What};
+use trail::Trails;
+
+const LONGEST_ASKED: usize = 40; // letters of a search that a title repeats
+const WIDE: i32 = 1520; // when it opens and does not fill the screen, at a scale of 100 %
+const HIGH: i32 = 960;
+const USUAL_DPI: i32 = 96;
+const TITLE: &str = "Anno Asset Browser";
+/// What the bar of the window says: the name with the version of this build.
+const WINDOW_TITLE: &str = concat!("Anno Asset Browser v", env!("CARGO_PKG_VERSION"));
+const READS: &str = "Reading the files of";
+/// The line of the entry that says how the object is called in the files.
+const ASSET_NAME: &str = "Asset name";
+/// From other threads, and from the picture: F11.
+const NEWS: u32 = 0x8001;
+pub const FULL_SCREEN: u32 = 0x8002;
+/// From the text field: a click on the name of a file (0), or the right button (1).
+const LINK: u32 = 0x8005;
+const NOTIFY: u32 = 0x4E; // WM_NOTIFY
+/// The timer that waits for the mouse to rest.
+const HINT: usize = 1;
+const TIME: usize = 2;
+/// The timer of the page of a sound file.
+const LISTEN: usize = 80;
+const NOTE: usize = 3;
+/// The timer of the message at the top.
+const LIMITS: u32 = 0x24; // WM_GETMINMAXINFO
+const SAYS: usize = 81;
+const VISITED: usize = 82;
+const PULLS: usize = 87; // a pull past the edge of the list goes on
+const PULLS_MS: u32 = 50;
+const SETTLED: usize = 83; // the user has stopped typing what to search for
+const SETTLES_AFTER_MS: u32 = 350;
+/// An object was seen so long that its picture is kept for the start page.
+const LOOKED: usize = 84;
+const LOOKED_AFTER_MS: u32 = 5000;
+/// How often the line of a job is drawn that does not know yet how much there is to do.
+const WAITS: usize = 85;
+const WAITS_MS: u32 = 30;
+const REST: usize = 4;
+const NOTE_MS: u32 = 5000;
+const LIMIT: &str = "What slows it down";
+const WHATS_NEW: &str = "What's new";
+/// The change log as it was when this program was built.
+const CHANGES: &str = include_str!("../../CHANGELOG.md");
+
+/// The change log from its first version on, without the signs of its file.
+fn changes() -> String {
+    let from = CHANGES.find("\n## v").map_or(0, |at| at + 1);
+    let plain = CHANGES[from..].replace("**", "").replace('`', "");
+    // A line that goes on in the file goes on here too: the window breaks it where it has to.
+    let mut lines: Vec<String> = Vec::new();
+    for own in plain.lines().map(|own| own.strip_prefix("## ").unwrap_or(own)) {
+        match (own.strip_prefix("  "), lines.last_mut()) {
+            (Some(more), Some(last)) if !last.is_empty() => {
+                *last = format!("{last} {}", more.trim())
+            }
+            _ => lines.push(own.to_owned()),
+        }
+    }
+    lines.join("\n")
+}
+const WATCHES: &str = "Watching every frame. Switch it off again for the report";
+const ONE_AT_A_TIME: &str = "One at a time: the other one still measures";
+const TIME_MS: u32 = 33; // between two looks at the clock
+const ACTIVATE: u32 = 0x06;
+const FIELD_COLORS: u32 = 0x138; // WM_CTLCOLORSTATIC: of a field that is only to read
+// Keys.
+const TAB: usize = 0x09;
+const ENTER: usize = 0x0D;
+const BACKSPACE: usize = 0x08;
+pub const SHIFT: i32 = 0x10;
+pub const CONTROL: i32 = 0x11;
+const ALT: i32 = 0x12;
+const ESCAPE: usize = 0x1B;
+const SPACE: usize = 0x20;
+const PAGE_UP: usize = 0x21;
+const PAGE_DOWN: usize = 0x22;
+const LEFT: usize = 0x25;
+const RIGHT: usize = 0x27;
+const DOWN: usize = 0x28;
+const SIDES: &str =
+    "Blue: the front of a surface. Red: its back. Grey: floors, seen from both sides";
+const FRONTS: &str =
+    "Walls now show only from their front, as in the game: look from inside or below";
+const UP: usize = 0x26;
+const F1: usize = 0x70;
+const F3: usize = 0x72;
+const F5: usize = 0x74;
+const F6: usize = 0x75;
+const F7: usize = 0x76;
+const F8: usize = 0x77;
+const F9: usize = 0x78;
+const F11: usize = 0x7A;
+const F12: usize = 0x7B;
+/// Whether that key, with Shift or without, types that *sign* on the keyboard in use: on a German
+/// one "?" is Shift and ß and "/" is Shift and 7, not the key beside the right Shift.
+fn types(sign: u8, key: usize, with_shift: bool) -> bool {
+    let typed = unsafe { VkKeyScanW(u16::from(sign)) };
+    let (needs, shifts) = ((typed & 0xFF) as usize, typed >> 8);
+    typed != -1 && key == needs && shifts & 6 == 0 && with_shift == (shifts & 1 == 1)
+}
+
+const DIVIDE: usize = 0x6F; // of the number pad
+const POINT: usize = 0xBE;
+const PAD_POINT: usize = 0x6E;
+// What is kept, by its names.
+const V_SYNC: &str = "v-sync";
+const FOLDER_OF: &str = "folder of ";
+const GAME: &str = "game";
+const THEME: &str = "theme";
+const LARGER: &str = "larger text";
+const INFO: &str = "info";
+const MORE_OPTIONS: &str = "more options";
+const MORE_TOOLS: &str = "more tools";
+const CARD_SECTIONS: &str = "card sections";
+const DETAILS: &str = "details bar";
+const GRID: &str = "ground grid";
+const LOOKS: [(&str, Option<Look>); 3] =
+    [("off", None), ("quiet", Some(Look::Quiet)), ("clear", Some(Look::Clear))];
+const PLOT: &str = "building plot";
+const SURPRISE: &str = "show at opening";
+const NOT_ZOOMED: &str = "smaller window";
+const PLACE: &str = "window";
+const RECENT: &str = "recent";
+const STARRED: &str = "favorites";
+
+/// What other threads have to say.
+enum News {
+    Shelf(Which, Result<Arc<Shelf>, String>),
+    /// The list without a search is there.
+    Listed(Which),
+    Says(String),
+    /// What is done of the object that is read, and how far along that is, 0 to 1.
+    Step(String, f64),
+    /// That file is in the picture now, or why it is not.
+    Shown(String, Result<Plays, String>),
+    /// What the game says of that file.
+    Facts(String, Box<about::Told>),
+    /// How large what is in the picture is, and its triangles.
+    Measures([String; 2]),
+    /// Which part was clicked, and whether some are hidden.
+    Picked(Picked),
+    /// The exploded view is so now.
+    Opened(Opened),
+    /// How the pictures come.
+    Timed(Timed),
+    /// Pictures that this file names.
+    Images(String, Box<images::Found>),
+    /// That text of that file.
+    Text(String, texts::What, Box<texts::Read>),
+    /// A picture was read.
+    Redraws,
+    /// What it says of it.
+    Piece(Box<piece::Shown>),
+    /// The small picture of a texture on the card; None: it cannot be read.
+    Small(String, Option<anno_render::unpacked::Pixels>),
+    /// From the job that runs.
+    Job(Word),
+    Sounds(sounds::Told),
+    /// A sound file was read.
+    File(String, listen::Read),
+}
+
+/// Tells the desk something from another thread.
+#[derive(Clone)]
+pub struct Reporter {
+    news: Sender<News>,
+    desk: isize,
+}
+
+impl Reporter {
+    fn tell(&self, news: News) {
+        // Without a desk there is nobody to hear it.
+        if self.news.send(news).is_ok() {
+            unsafe { PostMessageW(self.desk as Pointer, NEWS, 0, 0) };
+        }
+    }
+
+    pub fn says(&self, what: String) {
+        self.tell(News::Says(what));
+    }
+
+    pub fn measures(&self, own: [String; 2]) {
+        self.tell(News::Measures(own));
+    }
+
+    pub fn opens(&self, own: Opened) {
+        self.tell(News::Opened(own));
+    }
+
+    pub fn times(&self, own: Timed) {
+        self.tell(News::Timed(own));
+    }
+
+    pub fn picks(&self, own: Picked) {
+        self.tell(News::Picked(own));
+    }
+
+    fn pictures(&self, cfg: &str, found: images::Found) {
+        self.tell(News::Images(cfg.into(), Box::new(found)));
+    }
+
+    fn reads_text(&self, file: String, what: texts::What, own: texts::Read) {
+        self.tell(News::Text(file, what, Box::new(own)));
+    }
+
+    fn redraws(&self) {
+        self.tell(News::Redraws);
+    }
+
+    fn hears_file(&self, file: String, own: listen::Read) {
+        self.tell(News::File(file, own));
+    }
+
+    fn hears_sounds(&self, own: sounds::Told) {
+        self.tell(News::Sounds(own));
+    }
+
+    fn works(&self, own: Word) {
+        self.tell(News::Job(own));
+    }
+}
+
+/// A model that is to be read.
+struct Wanted {
+    shelf: Arc<Shelf>,
+    file: String,
+    /// What the user picked for it; None: it was not on show before.
+    picks: Option<Picks>,
+    /// What was picked for it when it was on show the last time.
+    before: Option<Picks>,
+    /// What a new object plays first; None: as the game does.
+    starts: Option<i64>,
+    /// The objects of a scene, whose file is SCENE.
+    stands: Vec<Stand>,
+    /// Something came to that scene.
+    is_wider: bool,
+}
+
+/// What is open.
+#[derive(Clone)]
+struct Object {
+    which: Which,
+    lead: Lead,
+    file: String,
+    /// It is in the picture, and not only on its way there.
+    is_shown: bool,
+    /// Why it cannot be; "": it can, or that is not known yet.
+    why: String,
+}
+
+/// Where the parts are that are no `Part`.
+#[derive(Clone, Copy, Default)]
+struct Places {
+    list: Rect,
+    bar: Rect,
+    search: Rect,
+    /// The fields of the filters.
+    fields: [Rect; 3],
+    picture: Rect,
+    about: Rect,
+    outline: Rect,
+    tree: Rect,
+    images: Rect,
+    text: Rect,
+    /// The files that the object needs.
+    table: Rect,
+}
+
+struct State {
+    window: Cell<Pointer>,
+    tell: Sender<Told>,
+    wants: Sender<Wanted>,
+    asks_facts: Sender<Asked>,
+    asks_piece: Sender<piece::Asked>,
+    /// What the card says of a piece; None: it is about the whole object.
+    piece: RefCell<Option<Box<piece::Shown>>>,
+    smalls: strip::Smalls,
+    about: About,
+    card: Card,
+    /// What a switch shows, for some seconds, and how the pictures come.
+    note: Note,
+    times: Note,
+    /// The time under the mouse on the time line.
+    pointed: Note,
+    ring: Ring,
+    images: Images,
+    asks_images: Sender<images::Asked>,
+    /// The pictures of the object are to be seen, and not its model.
+    has_images: Cell<bool>,
+    /// The picture that Blender made: of which object, and its file; and whether it is on show.
+    still: RefCell<Option<(String, PathBuf)>>,
+    sees_still: Cell<bool>,
+    /// The camera is so far away that nothing of the object is drawn.
+    is_gone: Cell<bool>,
+    /// The pictures of the list are seen instead of the object.
+    has_thumbs: Cell<bool>,
+    /// A text is seen instead of either.
+    has_text: Cell<Option<What>>,
+    /// The picture that is seen was opened from that list.
+    from_table: Cell<Option<What>>,
+    /// What the object plays first that is opened now.
+    starts: Cell<Option<i64>>,
+    /// The object that the animation on show belongs to, and its sequence.
+    clip_on: RefCell<Option<(String, Option<i64>)>>,
+    /// A lone model and the .cfg that it belongs to.
+    owner: RefCell<Option<(String, String)>>,
+    /// The button went down in the list: more rows are chosen by pulling.
+    pulls_list: Cell<bool>,
+    /// What a search without an answer may have meant.
+    meant: RefCell<Vec<Marked>>,
+    /// The last search had none, and nothing was opened since.
+    is_empty: Cell<bool>,
+    texts: Texts,
+    asks_texts: Sender<texts::Asked>,
+    measures: RefCell<Option<[String; 2]>>,
+    /// What the page says while an object is read; None: it takes no time yet.
+    step: RefCell<Option<(String, f64)>>,
+    picked: RefCell<Picked>,
+    opened: Cell<Opened>,
+    sliced: Cell<SliceTool>,
+    /// The list of its parts.
+    outline: Outline,
+    tree: tree::Tree,
+    /// What the object on show can play.
+    plays: RefCell<Plays>,
+    news: Receiver<News>,
+    reporter: Reporter,
+    installs: RefCell<Vec<(Which, PathBuf)>>,
+    search: Cell<Pointer>,
+    fields: Cell<[Pointer; 3]>,
+    filters: Filters,
+    /// The ground grid that was on last.
+    last_grid: Cell<Option<Look>>,
+    picture: Cell<Pointer>,
+    letters: RefCell<Letters>,
+    field: Cell<Pointer>,
+    icons: Icons,
+    which: Cell<Option<Which>>,
+    shelves: RefCell<Vec<Arc<Shelf>>>,
+    /// Those that are being read.
+    reads: RefCell<Vec<Which>>,
+    /// The games whose files could not be read.
+    unread: RefCell<Vec<Which>>,
+    list: List,
+    parts: RefCell<Vec<Part>>,
+    places: Cell<Places>,
+    /// What the mouse is over.
+    near: Cell<Option<usize>>,
+    /// The part under the mouse that has a hint; it need not do anything.
+    hinted: Cell<Option<usize>>,
+    /// The row of the parts tree that the mouse is over, as the picture knows it.
+    under_row: Cell<Option<anno_crowd::motion::alone::Place>>,
+    /// The field to write in that the mouse is over.
+    near_field: Cell<Pointer>,
+    pressed: Cell<Option<Does>>,
+    wheel: wheel::Wheel,
+    /// The one on the screen, and when the last one went.
+    hint: RefCell<Option<Box<Hint>>>,
+    hint_gone: Cell<Option<Instant>>,
+    /// The thumb of the list is held, so far below its upper edge.
+    held: Cell<Option<i32>>,
+    /// The knob of that slider is held; and whether what moves goes on afterwards.
+    slides: Cell<Option<(Does, bool)>>,
+    says: RefCell<String>,
+    trails: RefCell<Trails>,
+    object: RefCell<Option<Object>>,
+    /// What the user picked for the objects that were on show, by game and file.
+    picked_for: RefCell<HashMap<(&'static str, String), Picks>>,
+    views: views::Views,
+    page: Cell<Page>,
+    is_listed: Cell<bool>,
+    has_info: Cell<bool>,
+    has_filters: Cell<bool>,
+    now: Cell<menus::Now>,
+    rests: Cell<bool>,
+    /// The picture tries what holds it up.
+    finds: Cell<bool>,
+    /// The user walks through the list with the keys: all that it knows are for it then.
+    is_walking: Cell<bool>,
+    sounds: Sounds,
+    /// Its page is open while `has_thumbs` is.
+    listen: Listen,
+    extract: Extract,
+    /// The fields of the pages Extract and Output.
+    entries: Fields,
+    jobs: Jobs,
+    /// Blender and what belongs to it. None: not looked for yet.
+    programs: RefCell<Option<Programs>>,
+    /// How the last job ended.
+    summary: RefCell<String>,
+    more_options: Cell<bool>,
+    more_tools: Cell<bool>,
+    /// How far the page Tools is scrolled.
+    tools_down: Cell<i32>,
+    extract_down: Cell<i32>,
+    /// The check of the game unpacks some files as well.
+    tries_files: Cell<bool>,
+    kept: RefCell<Kept>,
+    scenes: Scenes,
+    arrange: Arrange,
+    /// The scene that was opened last of those saved in Blender.
+    project: RefCell<Option<Project>>,
+    lighting: Lighting,
+    graphics: GraphicsPanel,
+    shortcuts: Shortcuts,
+    toured: toured::Toured,
+    /// The style and the place that it has when it does not fill the screen.
+    before: Cell<Option<(isize, Rect)>>,
+    bar_rests: rests::Rests,
+    /// So many rows at the lower edge of the picture show the bar.
+    uncovered: Cell<i32>,
+}
+
+pub struct Desk {
+    window: Pointer,
+    state: Box<State>,
+}
+
+/// For a test: the program starts as on a computer without the games.
+const NO_GAMES: &str = "--no-games";
+
+/// Where the games are: first what the user chose, then what the launchers say. The first one of
+/// each game is the one that is read.
+fn installed(kept: &Kept) -> Vec<(Which, PathBuf)> {
+    if std::env::args().any(|own| own == NO_GAMES) {
+        return Vec::new();
+    }
+    let own = [Which::Anno1800, Which::Anno117].into_iter().filter_map(|which| {
+        let folder = PathBuf::from(kept.get(&format!("{FOLDER_OF}{}", is(which)))?);
+        // One that is not recognised was named by the user when it was chosen.
+        if installs::which(&folder).is_none() && folder.join("maindata").is_dir() {
+            installs::says(&folder, which);
+        }
+        (installs::which(&folder) == Some(which)).then_some((which, folder))
+    });
+    let mut found: Vec<(Which, PathBuf)> = Vec::new();
+    for own in own.chain(installs::all()) {
+        if !found.iter().any(|one| installs::is_same(&one.1, &own.1)) {
+            found.push(own);
+        }
+    }
+    found
+}
+
+/// What each of them is called: with its folder where a game is there twice
+/// (_format_install_labels of app/anno_rda_gui.py).
+fn called(installs: &[(Which, PathBuf)]) -> Vec<String> {
+    let label = |(which, folder): &(Which, PathBuf)| {
+        if installs.iter().filter(|own| own.0 == *which).count() < 2 {
+            return is(*which).to_string();
+        }
+        let name = folder.file_name().unwrap_or_default().to_string_lossy();
+        format!("{} ({name})", is(*which))
+    };
+    installs.iter().map(label).collect()
+}
+
+/// How large a scene is, and what one can do there (budget_text in app/scene_layout.py; there is
+/// no limit here that it could come near to).
+fn scene_told(objects: usize, triangles: usize) -> String {
+    let end = if objects == 1 { "" } else { "s" };
+    let (objects, triangles) = (thousands(objects), thousands(triangles));
+    format!("{objects} asset{end} · {triangles} triangles · Shift+drag an asset to move it")
+}
+
+/// It can be seen in 3D.
+fn has_model(file: &str) -> bool {
+    file.ends_with(".cfg") || file.ends_with(".rdm") || is_saved(file)
+}
+
+/// What the user wrote in that field.
+fn text_of(field: Pointer) -> String {
+    let mut text = [0_u16; 256];
+    let long = unsafe { GetWindowTextW(field, text.as_mut_ptr(), 256) };
+    String::from_utf16_lossy(&text[..long.max(0) as usize]).trim().into()
+}
+
+pub(crate) fn is(which: Which) -> &'static str {
+    match which {
+        Which::Anno1800 => "Anno 1800",
+        Which::Anno117 => "Anno 117: Pax Romana",
+    }
+}
+
+/// Reads one model after the other. Of all that were wanted meanwhile only the last one counts.
+fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
+    let mut turn = 0;
+    while let Ok(first) = wanted.recv() {
+        let mut is_same = first.picks.is_some();
+        let mut own = first;
+        for next in wanted.try_iter() {
+            is_same &= next.picks.is_some(); // not when one between them is left out
+            own = next;
+        }
+        let Wanted { shelf, file, picks, before, starts, stands, is_wider } = own;
+        let picks = picks.unwrap_or_else(|| {
+            let before = before.unwrap_or_default();
+            Picks { sequence: starts.or(before.sequence), ..before }
+        });
+        turn += 1;
+        let says = reporter.clone();
+        steps::begins(turn, Box::new(move |own, share| says.tell(News::Step(own, share))));
+        let read =
+            if file == SCENE { shelf.scene(&stands, picks) } else { shelf.model(&file, picks) };
+        steps::ends();
+        let read = read.map(|mut model| {
+            (model.plays.is_same, model.plays.is_wider) = (is_same, is_wider);
+            let plays = model.plays.clone();
+            // When nobody listens any more the program is about to end.
+            let _ = tell.send(Told::Shows(Box::new(model)));
+            plays
+        });
+        reporter.tell(News::Shown(file, read));
+    }
+}
+
+fn open_window() -> Result<Pointer, String> {
+    let (name, title) = (wide("AnnoAssetBrowser"), wide(WINDOW_TITLE));
+    unsafe {
+        SetProcessDpiAwarenessContext(ALL_SCALES);
+        let module = GetModuleHandleW(null());
+        let class = Class {
+            size: size_of::<Class>() as u32,
+            style: 0x8, // CS_DBLCLKS
+            answers,
+            class_extra: 0,
+            window_extra: 0,
+            module,
+            icon: emblem::icon(64),
+            cursor: LoadCursorW(null_mut(), ARROW),
+            background: null_mut(),
+            menu: null(),
+            name: name.as_ptr(),
+            small_icon: emblem::icon(16 * GetDpiForSystem() as usize / 96),
+        };
+        if RegisterClassExW(&class) == 0 {
+            return Err(failed("the window's class"));
+        }
+        let scaled = |pixels: i32| pixels * GetDpiForSystem() as i32 / USUAL_DPI;
+        let (across, down) = (scaled(WIDE), scaled(HIGH));
+        let (at, none) = (ANYWHERE, null_mut());
+        let (name, title) = (name.as_ptr(), title.as_ptr());
+        let window = CreateWindowExW(
+            0, name, title, OVERLAPPED, at, at, across, down, none, none, module, none,
+        );
+        if window.is_null() { Err(failed("the window")) } else { Ok(window) }
+    }
+}
+
+impl Desk {
+    pub fn open(tell: Sender<Told>) -> Result<Self, String> {
+        let window = open_window()?;
+        let (says, news) = mpsc::channel();
+        let (wants, wanted) = mpsc::channel();
+        let reporter = Reporter { news: says, desk: window as isize };
+        let (to, by) = (tell.clone(), reporter.clone());
+        thread::spawn(move || reads(&wanted, &to, &by));
+        let (asks_facts, asked) = mpsc::channel();
+        let by = reporter.clone();
+        thread::spawn(move || about::reads(&asked, &by));
+        let (asks_piece, asked) = mpsc::channel();
+        let by = reporter.clone();
+        thread::spawn(move || piece::reads(&asked, &by));
+        let (asks_images, asked) = mpsc::channel();
+        let by = reporter.clone();
+        thread::spawn(move || images::reads(&asked, &by));
+        let (asks_texts, asked) = mpsc::channel();
+        let by = reporter.clone();
+        thread::spawn(move || texts::reads(&asked, &by));
+        let (orders, ordered) = mpsc::channel();
+        let by = reporter.clone();
+        thread::spawn(move || sounds::plays(&ordered, &by));
+        let kept = Kept::read();
+        let theme = THEMES.iter().position(|own| Some(own.name) == kept.get(THEME)).unwrap_or(0);
+        let mut wishes = Wishes::default();
+        let look = LOOKS.iter().find(|own| Some(own.0) == kept.get(GRID));
+        let is_marked = kept.get(PLOT) != Some("off");
+        // A test looks at the object itself, unless its settings say otherwise.
+        let is_test = std::env::args().any(|own| own == "--test" || own == "--tour");
+        let surprises = kept.get(SURPRISE).map_or(!is_test, |own| own == "on");
+        let choices = [Sees::Plot(is_marked), Sees::Surprise(surprises)];
+        for own in look.map(|own| Sees::Grid(own.1)).into_iter().chain(choices) {
+            wishes.take(own);
+            let _ = tell.send(Told::Sees(own));
+        }
+        let now = menus::Now {
+            theme,
+            // Until the user chooses it follows "Make text bigger" of Windows.
+            is_larger: kept.get(LARGER).map_or_else(has_larger_text, |own| own == "on"),
+            waits: VSync::of(kept.get(V_SYNC)),
+            is_exploded: false,
+            is_sliced: false,
+            has_ground: false,
+            deep: false,
+            has_details: kept.get(DETAILS) == Some("on"),
+            has_parts: false,
+            counts: false,
+            watches: false,
+            has_object: false,
+            is_cfg: false,
+            saves_model: false,
+            has_mesh: false,
+            has_time: false,
+            is_favorite: false,
+            trail: [false; 2],
+            which: None,
+            wishes,
+        };
+        let dpi = unsafe { GetDpiForWindow(window) } as i32;
+        let state = Box::new(State {
+            window: Cell::new(window),
+            tell,
+            wants,
+            asks_facts,
+            asks_piece,
+            smalls: strip::Smalls::default(),
+            piece: RefCell::default(),
+            about: About::default(),
+            card: Card::new(),
+            note: Note::new(false),
+            times: Note::new(true),
+            pointed: Note::new(false),
+            ring: Ring::default(),
+            images: Images::default(),
+            asks_images,
+            has_images: Cell::new(false),
+            still: RefCell::default(),
+            sees_still: Cell::new(false),
+            is_gone: Cell::new(false),
+            has_thumbs: Cell::new(false),
+            has_text: Cell::new(None),
+            from_table: Cell::new(None),
+            starts: Cell::default(),
+            clip_on: RefCell::default(),
+            owner: RefCell::default(),
+            pulls_list: Cell::new(false),
+            meant: RefCell::default(),
+            is_empty: Cell::new(false),
+            texts: Texts::default(),
+            asks_texts,
+            measures: RefCell::default(),
+            step: RefCell::default(),
+            picked: RefCell::default(),
+            opened: Cell::default(),
+            sliced: Cell::default(),
+            outline: Outline::default(),
+            tree: tree::Tree::default(),
+            plays: RefCell::default(),
+            news,
+            icons: Icons::new(reporter.clone()),
+            reporter,
+            installs: RefCell::new(installed(&kept)),
+            search: Cell::new(null_mut()),
+            fields: Cell::new([null_mut(); 3]),
+            filters: Filters::default(),
+            last_grid: Cell::new(now.wishes.grid.or(Some(Look::Quiet))),
+            picture: Cell::new(null_mut()),
+            letters: RefCell::new(Letters::new(dpi, now.is_larger)),
+            field: Cell::new(null_mut()),
+            which: Cell::new(None),
+            shelves: RefCell::default(),
+            reads: RefCell::default(),
+            unread: RefCell::default(),
+            list: List::default(),
+            parts: RefCell::default(),
+            places: Cell::default(),
+            near: Cell::new(None),
+            hinted: Cell::new(None),
+            under_row: Cell::new(None),
+            near_field: Cell::new(null_mut()),
+            pressed: Cell::new(None),
+            wheel: wheel::Wheel::default(),
+            hint: RefCell::default(),
+            hint_gone: Cell::new(None),
+            held: Cell::new(None),
+            slides: Cell::new(None),
+            says: RefCell::default(),
+            trails: RefCell::default(),
+            object: RefCell::new(None),
+            picked_for: RefCell::default(),
+            views: views::Views::default(),
+            page: Cell::new(Page::Assets),
+            is_listed: Cell::new(false),
+            has_info: Cell::new(kept.get(INFO) == Some("on")),
+            has_filters: Cell::new(false),
+            now: Cell::new(now),
+            rests: Cell::new(false),
+            finds: Cell::new(false),
+            is_walking: Cell::new(false),
+            sounds: Sounds::new(orders),
+            listen: Listen::default(),
+            extract: Extract::new(),
+            entries: Fields::new(),
+            jobs: Jobs::default(),
+            programs: RefCell::default(),
+            summary: RefCell::default(),
+            more_options: Cell::new(kept.get(MORE_OPTIONS) == Some("on")),
+            more_tools: Cell::new(kept.get(MORE_TOOLS) == Some("on")),
+            tools_down: Cell::new(0),
+            extract_down: Cell::new(0),
+            tries_files: Cell::new(true),
+            kept: RefCell::new(kept),
+            scenes: Scenes::default(),
+            arrange: Arrange::default(),
+            project: RefCell::new(None),
+            lighting: Lighting::default(),
+            graphics: GraphicsPanel::default(),
+            shortcuts: Shortcuts::default(),
+            toured: toured::Toured::default(),
+            before: Cell::new(None),
+            bar_rests: rests::Rests::new(),
+            uncovered: Cell::new(0),
+        });
+        state.entries.make(window)?;
+        state.make_search()?;
+        state.reads_extract();
+        state.card.make(window)?;
+        state.card.opens(state.kept.borrow().get(CARD_SECTIONS).unwrap_or_default());
+        state.note.make(window)?;
+        state.times.make(window)?;
+        state.pointed.make(window)?;
+        state.texts.make(window)?;
+        state.paint_frame();
+        unsafe { SetWindowLongPtrW(window, USER_DATA, &raw const *state as isize) };
+        Ok(Self { window, state })
+    }
+
+    /// The window in which the picture belongs.
+    pub fn window(&self) -> Pointer {
+        self.window
+    }
+
+    /// Keys of the window, also while the picture has the keyboard; whether it was one.
+    pub fn takes(&self, message: &Message) -> bool {
+        let state = &self.state;
+        if message.kind == MOUSE_MOVE && message.window != self.window {
+            state.nears_field(message.window);
+        }
+        if message.kind != KEY_DOWN && message.kind != SYSTEM_KEY_DOWN {
+            return false;
+        }
+        // A report has its own window; its keys are not for the picture.
+        let root = unsafe { GetAncestor(message.window, 2) }; // GA_ROOT
+        if state.keys_of_graphics(root, message.word) {
+            return true;
+        }
+        if state.lighting.is(root) {
+            return state.keys_of_light(message);
+        }
+        if state.arrange.is(root) {
+            return state.keys_of_arrange(message);
+        }
+        if state.shortcuts.is(root) {
+            return state.shortcuts.takes(message.word);
+        }
+        if root != self.window {
+            let held = [SHIFT, CONTROL].map(|own| unsafe { GetKeyState(own) } < 0);
+            if paper::takes(root, message.word, held) {
+                return true;
+            }
+            if message.word == ESCAPE {
+                unsafe { PostMessageW(root, CLOSE, 0, 0) };
+            }
+            return false;
+        }
+        // Esc puts a hint away and does nothing else then.
+        if state.hides_hint() && message.word == ESCAPE {
+            return true;
+        }
+        let is_held = |key: i32| unsafe { GetKeyState(key) } < 0;
+        let (key, writes) = (message.word, message.window == state.search.get());
+        let field = state.fields.get().iter().position(|&own| own == message.window);
+        let entry = state.entries.of(message.window);
+        // What is written into has its keys for itself (`_hotkey` of app/anno_rda_gui.py).
+        let is_written = writes || field.is_some() || entry.is_some();
+        if is_held(CONTROL) {
+            match u8::try_from(key) {
+                Ok(b'K') => state.does(Does::Find),
+                Ok(b'B' | b'D' | b'O' | b'Q') if is_written => {}
+                Ok(b'F') if state.page.get() == Page::Output => {
+                    state.entries.takes_keys(Field::Find);
+                }
+                Ok(b'F') if state.places.get().text.right > 0 || state.has_table() => {
+                    state.entries.takes_keys(Field::InText);
+                }
+                Ok(b'F') => state.looks_for(),
+                Ok(b'A') if entry.is_some() => {
+                    entry.into_iter().for_each(|own| state.entries.select_all(own));
+                }
+                Ok(b'D') => state.does(Does::Star),
+                Ok(b'Z') if state.undoes().is_some() && field.is_none() && !writes => {
+                    if entry.is_some() {
+                        return false;
+                    }
+                    state.does(Does::Scene(scenes::Act::Undo));
+                }
+                Ok(b'B') => state.does(Does::List),
+                Ok(b'Q') => state.does(Does::Quit),
+                Ok(b'O') => state.does(Does::GameFolder),
+                Ok(b'C') if state.has_table() && state.texts.table.has_keys.get() => {
+                    let own = state.texts.table.paths();
+                    if !own.is_empty() {
+                        state.copies(&own.join("\n"));
+                    }
+                }
+                Ok(b'C') if [self.window, state.picture.get()].contains(&message.window) => {
+                    state.does(Does::CopyPicture);
+                }
+                _ if matches!(key, PAGE_DOWN | PAGE_UP) && state.now.get().is_exploded => {
+                    let more = if key == PAGE_DOWN { 1 } else { -1 };
+                    let _ = state.tell.send(Told::Opens(Opens::Floors(more)));
+                }
+                _ if message.window == self.window => {
+                    return state.turns_picture(key as u32 | OPPOSITE);
+                }
+                _ => return false,
+            }
+            return true;
+        }
+        if is_held(ALT) {
+            match key {
+                LEFT | RIGHT if is_written => return false,
+                LEFT => state.does(Does::Neighbour(false)),
+                RIGHT => state.does(Does::Neighbour(true)),
+                _ if key == usize::from(b'F') => state.does(Does::Menu),
+                _ if key == usize::from(b'R') => state.opens_menu("Extract and check"),
+                _ if key == usize::from(b'V') => state.opens_menu("Appearance"),
+                // With a model on show, Alt+H brings back what is hidden.
+                _ if key == usize::from(b'H') && !state.sees_model() => state.opens_menu("Help"),
+                _ if key == usize::from(b'H') => state.does(Does::Part(Of::All)),
+                _ => return false,
+            }
+            return true;
+        }
+        if key == TAB && (writes || field.is_some() || entry.is_some()) {
+            Fields::goes_on(self.window, message.window, is_held(SHIFT));
+            return true;
+        }
+        let is_free = !writes && field.is_none() && entry.is_none();
+        if is_free && key == TAB && message.window != state.texts.window() {
+            state.ring.goes_on(&state.parts.borrow(), is_held(SHIFT));
+            state.hinted.set(state.ring.part(&state.parts.borrow()));
+            unsafe { SetTimer(self.window, HINT, hint::RESTS_MS, null()) };
+            state.redraw();
+            return true;
+        }
+        if is_free && state.keys_of_ring(key) {
+            return true;
+        }
+        if let Some(entry) = entry {
+            let own = match entry {
+                Field::Find => Some(Act::FindsNext),
+                Field::FindFile => Some(Act::Looks(Task::File)),
+                Field::Layers => Some(Act::Looks(Task::Layers)),
+                _ => None,
+            };
+            // F3 finds the next one also while a field of Output has the keys: Find, or the text
+            // that it looks through.
+            let texts = matches!(entry, Field::Find | Field::Messages | Field::Files);
+            if texts && key == F3 && state.page.get() == Page::Output {
+                state.does(Does::Extract(Act::FindsNext));
+                return true;
+            }
+            let finds = own.is_some() && key == ENTER;
+            if let Some(own) = own.filter(|_| finds) {
+                state.does(Does::Extract(own));
+            }
+            if entry == Field::InText && state.has_table() {
+                return state.keys_of_search(key);
+            }
+            if entry == Field::InText && key == ENTER {
+                state.does(Does::Finds(!is_held(SHIFT)));
+                return true;
+            }
+            if entry == Field::Parts && key == ESCAPE {
+                state.does(Does::ClearParts);
+                return true;
+            }
+            if entry == Field::InText && key == ESCAPE {
+                state.entries.set(entry, "");
+                unsafe { SetFocus(state.texts.window()) };
+                return true;
+            }
+            return finds; // the others belong to the text
+        }
+        if message.window == state.texts.window() {
+            if key == ESCAPE {
+                state.does(Does::Model);
+            }
+            return key == ESCAPE;
+        }
+        match key {
+            // While something is written no key begins a job.
+            F1 | F5 | F6 | F7 | F8 | F9 | F11 if writes || field.is_some() => return false,
+            F1 => state.does(Does::Manual),
+            F3 if state.page.get() == Page::Output => state.does(Does::Extract(Act::FindsNext)),
+            F3 if state.places.get().text.right > 0 => state.does(Does::Finds(!is_held(SHIFT))),
+            F5 => state.does(Does::Extract(Act::Everything)),
+            F6 => state.does(Does::Extract(Act::Trial)),
+            F7 => state.does(Does::Extract(Act::Looks(Task::Game))),
+            F8 => state.does(Does::Extract(Act::Looks(Task::Patched))),
+            F9 => state.does(Does::Extract(Act::FolderSizes)),
+            F11 => state.does(Does::FullScreen),
+            F12 => state.does(Does::SavePicture),
+            ESCAPE if state.before.get().is_some() => state.does(Does::FullScreen),
+            ESCAPE | BACKSPACE
+                if !writes
+                    && field.is_none()
+                    && state.sees_images()
+                    && (key == ESCAPE || state.images.alone().is_some()) =>
+            {
+                let left = state.images.alone().filter(|_| state.sees_pictures());
+                state.does(match state.from_table.take() {
+                    Some(own) if state.has_thumbs.get() => Does::Text(own),
+                    _ if state.images.is_of_part() => Does::Model,
+                    _ if state.images.path().is_some() => Does::Images,
+                    _ => Does::Model,
+                });
+                if let Some(own) = left.filter(|_| state.sees_pictures()) {
+                    state.ring.stands_at(Does::Image(own));
+                    state.images.sees(own);
+                    state.lay_out();
+                }
+            }
+            LEFT | RIGHT
+                if !writes
+                    && field.is_none()
+                    && state.sees_pictures()
+                    && let Some(own) = state.images.beside(key == RIGHT) =>
+            {
+                state.does(Does::Image(own));
+            }
+            ESCAPE if writes && text_of(state.search.get()).is_empty() => {
+                unsafe { SetFocus(self.window) };
+                state.does(Does::List);
+            }
+            ESCAPE if writes => state.does(Does::ClearSearch),
+            // The first answer, and one can go on writing.
+            ENTER if writes => state.opens_first(),
+            DOWN if writes => {
+                unsafe { SetFocus(self.window) };
+                state.moves(DOWN);
+            }
+            _ if writes => return false,
+            // What is chosen in the open model goes first: Esc must not end a job by mistake.
+            ESCAPE
+                if field.is_none()
+                    && state.now.get().is_exploded
+                    && !state.sees_images()
+                    && state.picked.borrow().chosen.is_some() =>
+            {
+                let _ = state.tell.send(Told::Opens(Opens::Back));
+            }
+            ESCAPE if state.jobs.runs() => state.does(Does::Extract(Act::Stop)),
+            ENTER if let Some(field) = field => state.filters_by(field, &text_of(message.window)),
+            DOWN if let Some(field) = field.filter(|&own| own != TYPES) => {
+                state.does(Does::Choices(field));
+            }
+            ESCAPE if field.is_some() => {
+                state.show_filters();
+                unsafe { SetFocus(self.window) };
+            }
+            _ if field.is_some() => return false,
+            _ if types(b'?', key, is_held(SHIFT)) => state.does(Does::Keys),
+            SPACE if state.listen.is_open() && state.page.get() == Page::Assets => {
+                state.does(Does::Listen);
+            }
+            _ if state.tree.has_keys.get() && state.keys_of_tree(key) => {}
+            _ if state.outline.has_keys.get() && state.keys_of_parts(key) => {}
+            _ if state.has_table() && state.keys_of_table(key) => {}
+            SPACE => state.does(Does::Play),
+            _ if key == DIVIDE || types(b'/', key, is_held(SHIFT)) => {
+                state.does(Does::Part(Of::Alone));
+            }
+            POINT | PAD_POINT => state.does(Does::Part(Of::Zoom)),
+            _ if key == usize::from(b'H') => state.does(Does::Part(Of::Hide)),
+            _ if key == usize::from(b'N') && state.has_view() => state.does(Does::Parts),
+            _ if key == usize::from(b'I') => state.does(Does::Info),
+            _ if key == usize::from(b'E') => state.does(Does::Exploded),
+            _ if key == usize::from(b'C') => state.does(Does::Slicing),
+            ESCAPE if state.now.get().is_exploded => {
+                let _ = state.tell.send(Told::Opens(Opens::Back));
+            }
+            ESCAPE => {
+                let _ = state.tell.send(Told::Skips);
+            }
+            PAGE_UP | PAGE_DOWN
+                if state.now.get().is_exploded
+                    && (message.window != self.window || !state.is_walking.get()) =>
+            {
+                let by = if key == PAGE_UP { 1 } else { -1 };
+                let _ = state.tell.send(Told::Opens(Opens::Beside(by)));
+            }
+            _ if key == usize::from(b'T') && state.now.get().is_exploded => {
+                state.does(Does::Turntable);
+            }
+            // Without an object they would change what nobody sees, and the grid even for next time.
+            _ if state.has_view()
+                && let Some(own) = state.seen_by(key) =>
+            {
+                state.does(Does::Sees(own));
+            }
+            _ if message.window == self.window => return state.moves_or_turns(key),
+            LEFT | RIGHT => state.does(Does::Frame(key == RIGHT)),
+            _ => return false,
+        }
+        true
+    }
+
+    pub fn reporter(&self) -> Reporter {
+        self.state.reporter.clone()
+    }
+
+    /// That is the picture; now all is there and can be seen.
+    pub fn holds(&self, picture: Place) {
+        let state = &self.state;
+        state.picture.set(picture.pointer());
+        let _ = state.tell.send(Told::Waits(state.now.get().waits));
+        state.opens_any();
+        placed::puts(self.window, state.kept.borrow().get(PLACE).unwrap_or_default());
+        let is_smaller = state.kept.borrow().get(NOT_ZOOMED) == Some("on");
+        unsafe { ShowWindow(self.window, if is_smaller { SHOWN } else { MAXIMIZED }) };
+        state.begins_tour();
+    }
+}
+
+impl Drop for Desk {
+    fn drop(&mut self) {
+        unsafe { SetWindowLongPtrW(self.window, USER_DATA, 0) };
+    }
+}
+
+/// How wide the list of assets is in a window so *wide*.
+fn list_width(wide: i32) -> i32 {
+    (wide as f32 * 0.28).clamp(386.0, 760.0) as i32
+}
+
+impl State {
+    fn theme(&self) -> &'static Theme {
+        &THEMES[self.now.get().theme]
+    }
+
+    /// How it stands for a menu that opens now.
+    fn now(&self) -> menus::Now {
+        let object = self.object.borrow();
+        let is_favorite =
+            object.as_ref().is_some_and(|own| marked::holds(&marked::listed(&self.marked(STARRED).1), &own.file));
+        let trail = self.which.get().map_or([false; 2], |which| self.trails.borrow().can(which));
+        let (has_object, which) = (object.is_some(), self.which.get());
+        let is_cfg = object.as_ref().is_some_and(|own| own.file.ends_with(".cfg"));
+        // What plays is still that of the object before until this one is in the picture.
+        let is_shown = object.as_ref().is_some_and(|own| own.is_shown);
+        let plays = self.plays.borrow();
+        // An object that has only effects has one triangle for the camera, that counts as none.
+        let has_mesh = is_shown && plays.parts.iter().any(|own| own.triangles() > 0);
+        let has_time = is_shown && plays.loops.is_some();
+        let may_have = |own: &Object| has_model(&own.file) && !own.is_shown && own.why.is_empty();
+        let saves_model = has_mesh || object.as_ref().is_some_and(may_have);
+        menus::Now {
+            has_object,
+            is_cfg,
+            saves_model,
+            has_mesh,
+            has_time,
+            is_favorite,
+            trail,
+            which,
+            ..self.now.get()
+        }
+    }
+
+    /// What a key changes in how the model is seen.
+    fn seen_by(&self, key: usize) -> Option<Sees> {
+        let own = self.now.get().wishes;
+        Some(match u8::try_from(key).ok()? {
+            b'L' => {
+                // The next one: the times of the game's day, the studios, and the game again.
+                let next = match (own.time(), own.world()) {
+                    (Some(time), _) => 1 + Time::ALL.iter().position(|&own| own == time)?,
+                    (None, name) => {
+                        let at = WORLDS.iter().position(|own| Some(own.name) == name);
+                        Time::ALL.len() + 1 + at.unwrap_or(0)
+                    }
+                };
+                let studio = || WORLDS.get(next - Time::ALL.len());
+                match Time::ALL.get(next) {
+                    Some(&time) => Sees::Game(time),
+                    None => studio().map_or(Sees::Game(Time::Day), |own| Sees::Studio(own.name)),
+                }
+            }
+            b'5' | 0x65 => Sees::Perspective(!own.perspective), // that of the number pad too
+            b'R' => Sees::InGame(!own.is_in_game()),
+            b'W' => Sees::Wireframe(!own.wireframe),
+            b'O' => Sees::Signs(!own.signs),
+            b'G' if own.grid.is_some() => Sees::Grid(None),
+            b'G' => Sees::Grid(self.last_grid.get()),
+            _ => return None,
+        })
+    }
+
+    fn has(&self, which: Which) -> bool {
+        self.installs.borrow().iter().any(|own| own.0 == which)
+    }
+
+    fn redraw(&self) {
+        unsafe { InvalidateRect(self.window.get(), null(), 0) };
+    }
+
+    fn say(&self, what: String) {
+        if !what.is_empty() && *self.says.borrow() != what {
+            journal::notes(&what);
+        }
+        let what = status::sentence(&status::plain(&what));
+        let window = self.window.get();
+        unsafe {
+            if what.is_empty() || status::lasts(&what) {
+                KillTimer(window, SAYS);
+            } else {
+                SetTimer(window, SAYS, status::SHOWN_MS, null());
+            }
+        }
+        *self.says.borrow_mut() = what;
+        self.lay_out();
+    }
+
+    fn keeps(&self, name: &str, value: &str) {
+        let kept = self.kept.borrow_mut().set(name, value);
+        if let Err(why) = kept {
+            self.say(why);
+        }
+    }
+
+    /// A field to write in.
+    fn make_field(&self) -> Result<Pointer, String> {
+        let (class, none) = (wide("EDIT"), null_mut());
+        let own = unsafe {
+            let (module, window) = (GetModuleHandleW(null()), self.window.get());
+            let (class, style) = (class.as_ptr(), CHILD | EDIT);
+            CreateWindowExW(0, class, null(), style, 0, 0, 0, 0, window, none, module, none)
+        };
+        if own.is_null() { Err(failed("a field to write in")) } else { Ok(own) }
+    }
+
+    fn make_search(&self) -> Result<(), String> {
+        let own = self.make_field()?;
+        self.search.set(own);
+        self.fields.set([self.make_field()?, self.make_field()?, self.make_field()?]);
+        self.show_filters();
+        let hint = wide("Search name or GUID");
+        unsafe { SendMessageW(own, SET_HINT, 1, hint.as_ptr() as isize) };
+        self.letter_search();
+        Ok(())
+    }
+
+    /// The search and the fields of the filters.
+    fn writing(&self) -> [Pointer; 4] {
+        let [folder, types, archive] = self.fields.get();
+        [self.search.get(), folder, types, archive]
+    }
+
+    /// What is in force stands in the fields.
+    fn show_filters(&self) {
+        for (number, own) in self.fields.get().into_iter().enumerate() {
+            unsafe { SetWindowTextW(own, wide(&self.filters.shown(number)).as_ptr()) };
+        }
+    }
+
+    fn filters_by(&self, field: usize, text: &str) {
+        self.filters.takes(field, text);
+        self.show_filters();
+        self.lists();
+        self.opens_first();
+    }
+
+    /// What can be chosen beside that field.
+    fn offers(&self, field: usize) {
+        let Some(shelf) = self.shelf() else { return };
+        let all = if field == FOLDER {
+            let mut limits = self.filters.limits();
+            limits.folder.clear();
+            filters::folders(&leads::all(&shelf, &self.asked(), &limits))
+        } else {
+            let mut own: Vec<String> = shelf.game.archive_names().map(String::from).collect();
+            own.sort_by_key(|own| filters::by_number(own));
+            own
+        };
+        self.filters.offers(field, &text_of(self.fields.get()[field]), all);
+    }
+
+    fn letter_search(&self) {
+        let font = self.letters.borrow().font(Font::Usual) as usize;
+        for own in self.writing() {
+            unsafe { SendMessageW(own, SET_FONT, font, 1) };
+        }
+        self.entries.letter(&self.letters.borrow());
+    }
+
+    /// The parts that Windows draws have the colours of the theme as well.
+    fn paint_frame(&self) {
+        let theme = self.theme();
+        let is_dark = i32::from(theme.name != "light");
+        unsafe {
+            DwmSetWindowAttribute(self.window.get(), DARK_TITLE, (&raw const is_dark).cast(), 4);
+            let before = self.field.replace(CreateSolidBrush(theme.field));
+            if !before.is_null() {
+                DeleteObject(before);
+            }
+            for own in self.writing() {
+                InvalidateRect(own, null(), 1);
+            }
+        }
+        self.entries.paint(theme);
+        self.texts.paints((theme, &self.letters.borrow()));
+    }
+
+    /// The letters as large as the screen and the user want them.
+    fn scale(&self) {
+        let dpi = unsafe { GetDpiForWindow(self.window.get()) } as i32;
+        let own = Letters::new(dpi, self.now.get().is_larger);
+        let before = self.letters.replace(own);
+        self.letter_search(); // before the font goes that it had
+        self.texts.paints((self.theme(), &self.letters.borrow()));
+        drop(before);
+        self.lay_out();
+        self.scales_light(0);
+        self.scales_arrange(0);
+        self.scales_graphics(0);
+    }
+
+    fn inside(&self) -> Rect {
+        let mut inside = Rect::default();
+        unsafe { GetClientRect(self.window.get(), &mut inside) };
+        inside
+    }
+
+    /// Put all parts at their places.
+    fn lay_out(&self) {
+        if self.listen.is_open() && !self.has_thumbs.get() {
+            self.listen.closes(); // something else is there now
+        }
+        self.sounds.hides(self.sees_images());
+        let inside = self.inside();
+        let (mut parts, mut places) = (Vec::new(), Places::default());
+        let (mut entries, mut bar) = (Vec::new(), 0);
+        if self.before.get().is_some() {
+            places.picture = rests::picture_of(inside); // it covers the rest, but for a row
+            bar = self.lay_bar(&mut parts, inside);
+        } else {
+            entries = self.lay_parts(&mut parts, &mut places, inside);
+        }
+        let has_object = self.object.borrow().as_ref().is_some_and(|own| own.is_shown);
+        let shows = |own: Pointer, place: Rect| unsafe {
+            let is_seen = place.right > place.left && place.bottom > place.top;
+            if is_seen {
+                let (wide, high) = (place.right - place.left, place.bottom - place.top);
+                let (x, y) = (place.left, place.top);
+                SetWindowPos(own, null_mut(), x, y, wide, high, NO_ACTIVATE_NO_ORDER);
+            }
+            ShowWindow(own, if is_seen { 4 } else { 0 }); // SW_SHOWNOACTIVATE, SW_HIDE
+        };
+        shows(self.search.get(), places.search);
+        self.entries.lay(&entries, &self.letters.borrow(), self.window.get());
+        for (own, place) in self.fields.get().into_iter().zip(places.fields) {
+            shows(own, place);
+        }
+        shows(self.picture.get(), if has_object { places.picture } else { Rect::default() });
+        self.uncovers(inside, if self.bar_rests.sees_bar.get() { bar } else { 0 });
+        shows(self.texts.window(), places.text);
+        let above = Rect { bottom: places.picture.bottom - bar, ..places.picture };
+        self.lay_card(if has_object { above } else { Rect::default() });
+        self.tells_names();
+        {
+            let letters = self.letters.borrow();
+            parts.iter_mut().for_each(|own| own.fits(&letters));
+        }
+        *self.parts.borrow_mut() = parts;
+        self.places.set(places);
+        self.lay_notes();
+        self.near.set(self.part_under_mouse());
+        self.hinted.set(None);
+        self.redraw();
+    }
+
+    /// What the mouse rests on while the window is laid anew.
+    fn part_under_mouse(&self) -> Option<usize> {
+        let (window, mut at) = (self.window.get(), Point::default());
+        unsafe {
+            if GetCursorPos(&mut at) == 0 || WindowFromPoint(at) != window {
+                return None; // another window is above it
+            }
+            ScreenToClient(window, &mut at);
+        }
+        self.part_at(at.x, at.y)
+    }
+
+    /// In full screen: the bar of the player over the lower edge of the picture; how high it is.
+    fn lay_bar(&self, parts: &mut Vec<Part>, inside: Rect) -> i32 {
+        let (letters, plays) = (self.letters.borrow(), self.plays.borrow());
+        let (wide, high) = (inside.right, inside.bottom);
+        let look = (&*letters, self.theme());
+        high - bars::player(parts, look, (wide, high), &self.playing(&plays))
+    }
+
+    /// The picture leaves its lowest *bar* rows of pixels to what is under it.
+    fn uncovers(&self, inside: Rect, bar: i32) {
+        if self.uncovered.replace(bar) != bar {
+            let region = match bar {
+                0 => null_mut(), // all of it is seen
+                _ => unsafe { CreateRectRgn(0, 0, inside.right, inside.bottom - bar) },
+            };
+            unsafe { SetWindowRgn(self.picture.get(), region, 1) };
+        }
+    }
+
+    /// Where the picture that is seen alone was opened, and what leads there.
+    fn back_of_picture(&self, object: Option<&Object>) -> Option<(String, Does)> {
+        if self.images.is_of_part() {
+            return Some(("← 3D view".into(), Does::Model));
+        }
+        if let Some(own) = self.from_table.get() {
+            return Some((format!("← {}", own.title()), Does::Text(own)));
+        }
+        if self.has_thumbs.get() {
+            let is_one = object.is_some_and(|own| images::is_picture(&own.file));
+            return (!is_one).then(|| ("← Images".into(), Does::Images));
+        }
+        Some((format!("← {}", object?.lead.name), Does::Images))
+    }
+
+    /// Blender has made a *picture* of the object *file*: it is shown when that is still open.
+    fn gets_still(&self, file: String, picture: PathBuf) {
+        let is_open = |own: &Object| own.file.eq_ignore_ascii_case(&file);
+        let is_open = self.object.borrow().as_ref().is_some_and(is_open);
+        self.still.replace(Some((file, picture)));
+        if is_open {
+            self.shows_still();
+        }
+    }
+
+    fn shows_still(&self) {
+        let known = self.still.borrow().clone();
+        let which = self.object.borrow().as_ref().map(|own| (own.which, own.file.clone()));
+        let (Some((_, picture)), Some((which, file))) = (known, which) else { return };
+        if !self.images.shows_still(which, &file, &picture) {
+            return self.say(format!("The picture cannot be read: {}", picture.display()));
+        }
+        self.has_text.set(None);
+        self.has_thumbs.set(false);
+        self.has_images.set(true);
+        self.sees_still.set(true);
+        self.page.set(Page::Assets);
+        self.lay_out();
+    }
+
+    /// Pictures are where the object would be.
+    fn sees_pictures(&self) -> bool {
+        self.has_text.get().is_none() && (self.has_images.get() || self.has_thumbs.get())
+    }
+
+    /// The archive of a file that is no model on show, its size, and what is known of it.
+    fn comes_from(&self, own: &Object) -> String {
+        let Some(shelf) = self.shelf_of(own.which) else { return String::new() };
+        let mut line = images::from(&shelf.game, &own.file);
+        let about = if self.has_text.get().is_some() {
+            self.texts.about()
+        } else if self.listen.is_open() {
+            self.listen.facts()
+        } else if self.sees_pictures() {
+            let (models, images) = (self.plays.borrow().models.len(), self.images.files().len());
+            return format!("this cfg only   |   {models} models · {images} unique images");
+        } else if own.why.is_empty() && !own.is_shown {
+            "loading…".into()
+        } else {
+            String::new()
+        };
+        if !about.is_empty() {
+            line += &format!("   |   {about}");
+        }
+        line
+    }
+
+    /// Pictures or a text are where the object would be.
+    fn sees_images(&self) -> bool {
+        self.has_text.get().is_some() || self.sees_pictures()
+    }
+
+    /// The text of that object, and under it the bar to look for words.
+    fn lay_text(
+        &self,
+        parts: &mut Vec<Part>,
+        places: &mut Places,
+        own: &Object,
+        what: What,
+        free: Rect,
+    ) -> Vec<(Field, Rect)> {
+        let (letters, theme) = (&*self.letters.borrow(), self.theme());
+        if let Some(shelf) = self.shelf_of(own.which) {
+            self.texts.follows(shelf, &own.file, what, &self.asks_texts);
+        }
+        let Rect { left, right, .. } = free;
+        parts.push(Part::new(free, Kind::Fill(theme.field), "", None));
+        if !self.texts.is_there() {
+            let words = match what {
+                What::Source => "Loading the file…",
+                What::Needs { .. } => "Collecting the files it needs…",
+                What::Changes => "Comparing it with the original…",
+            };
+            let kind = Kind::Label(Font::Bold, theme.text, Side::Middle);
+            parts.push(Part::new(free, kind, words, None));
+            return Vec::new();
+        }
+        let is_table = self.texts.is_table();
+        let hint = if is_table { "Find a file (Ctrl+F)" } else { "Find in this text (Ctrl+F)" };
+        self.entries.hints(Field::InText, hint);
+        let above = free.bottom - letters.high - 9;
+        let bar = Rect { top: above, ..free };
+        parts.push(Part::new(bar, Kind::Fill(theme.bar), "", None));
+        let rule = Rect { bottom: above + 1, ..bar };
+        parts.push(Part::new(rule, Kind::Fill(theme.line), "", None));
+        let (top, bottom) = (above + 5, above + 5 + letters.high);
+        let wide = letters.wide("Find in this text (Ctrl+F)", Font::Usual) + 50;
+        let field = Rect { left: left + 8, top, right: (left + 8 + wide).min(right - 8), bottom };
+        parts.push(Part::new(field, Kind::Field, "", None));
+        if is_table {
+            let wide = letters.wide("Full report", Font::Usual) + 20;
+            let report = Rect { left: right - 8 - wide, top, right: right - 8, bottom };
+            let does = Some(Does::FullReport);
+            parts.push(Part::new(report, Kind::Button, "Full report", does));
+            let place = Rect { left: field.right + 12, right: report.left - 8, ..report };
+            let kind = Kind::Label(Font::Usual, theme.soft, Side::Left);
+            parts.push(Part::new(place, kind, self.texts.table.summary(), None));
+            places.table = Rect { bottom: above, ..free };
+            return vec![(Field::InText, field)];
+        }
+        let mut at = field.right + 4;
+        for (sign, is_next) in [("‹", false), ("›", true)] {
+            let place = Rect { left: at, top, right: at + letters.high, bottom };
+            parts.push(Part::new(place, Kind::Button, sign, Some(Does::Finds(is_next))));
+            at = place.right + 4;
+        }
+        let place = Rect { left: at + 8, top, right: right - 8, bottom };
+        let count = self.texts.count(&self.entries.text(Field::InText));
+        let soft = |side| Kind::Label(Font::Usual, theme.soft, side);
+        parts.push(Part::new(place, soft(Side::Left), count, None));
+        parts.push(Part::new(place, soft(Side::Right), self.texts.about(), None));
+        let beside = self.texts.numbers(letters).max(10);
+        places.text = Rect { left: left + beside, top: free.top + 6, right, bottom: above };
+        vec![(Field::InText, field)]
+    }
+
+    fn has_table(&self) -> bool {
+        self.places.get().table.right > 0
+    }
+
+    /// Open a file of the table; a picture leads back to it.
+    fn opens_used(&self, file: Option<String>) {
+        let (Some(file), Some(shelf)) = (file, self.shelf()) else { return self.redraw() };
+        if self.shows_alone(&file) {
+            return;
+        }
+        self.from_table.set(images::is_picture(&file).then(|| self.has_text.get()).flatten());
+        self.shows(Some(Chosen { lead: leads::of(&shelf, &file), file }));
+    }
+
+    /// A key while the table is seen, for it; whether it was one of its own.
+    fn keys_of_table(&self, key: usize) -> bool {
+        let table = &self.texts.table;
+        if !table.has_keys.get() {
+            return false;
+        }
+        let (is_one, file) = { table.key(key, &self.places.get().table, &self.letters.borrow()) };
+        if is_one {
+            self.opens_used(file);
+        }
+        is_one
+    }
+
+    /// A key in the search over the table.
+    fn keys_of_search(&self, key: usize) -> bool {
+        match key {
+            ENTER | DOWN => {
+                unsafe { SetFocus(self.window.get()) };
+                self.texts.table.enters(&self.places.get().table, &self.letters.borrow());
+                self.redraw();
+            }
+            ESCAPE if self.entries.text(Field::InText).is_empty() => self.does(Does::Model),
+            ESCAPE => self.entries.set(Field::InText, ""),
+            _ => return false,
+        }
+        true
+    }
+
+    /// The text field tells of the mouse; whether it is to do nothing itself.
+    fn hears_text(&self, own: rich::Told) -> bool {
+        let rich::Told { kind, word, long, .. } = own;
+        let (x, y) = (i32::from(long as u16 as i16), i32::from((long >> 16) as u16 as i16));
+        match kind {
+            MOUSE_MOVE if word & 1 == 0 => {
+                let which = self.object.borrow().as_ref().map(|own| own.which);
+                let Some(shelf) = which.and_then(|own| self.shelf_of(own)) else { return false };
+                let is_link = self.texts.nears(x, y, &shelf.game);
+                if is_link {
+                    unsafe { SetCursor(LoadCursorW(null_mut(), HAND)) };
+                }
+                return is_link;
+            }
+            LEFT_DOWN => self.texts.presses(x, y),
+            // It must have done all it does itself before its text goes.
+            LEFT_UP if self.texts.releases(x, y).is_some() => unsafe {
+                PostMessageW(self.window.get(), LINK, 0, 0);
+            },
+            RIGHT_UP => unsafe {
+                let mut at = Point { x, y };
+                ClientToScreen(self.texts.window(), &mut at);
+                PostMessageW(
+                    self.window.get(),
+                    LINK,
+                    1,
+                    at.x as u16 as isize | (at.y as isize) << 16,
+                );
+            },
+            _ => {}
+        }
+        false
+    }
+
+    /// Ask for what the game says of that object, once.
+    fn asks_about(&self, own: &Object) {
+        if own.file == SCENE {
+            // It is known here, and another one with each change of the scene.
+            if let Some(shelf) = self.shelf_of(own.which) {
+                self.about.follows(SCENE);
+                let told = scenes::about(&shelf, &self.stands());
+                self.about.hears(SCENE, Ok(Some(told)));
+            }
+            return;
+        }
+        if self.about.follows(&own.file)
+            && let Some(shelf) = self.shelf_of(own.which)
+        {
+            // Its thread is there as long as this window.
+            let _ = self.asks_facts.send((shelf, own.file.clone()));
+        }
+    }
+
+    /// The card stands in the picture while the exploded view is on.
+    fn lay_card(&self, picture: Rect) {
+        let object = self.object.borrow();
+        let now = self.now.get();
+        let is_seen = now.is_exploded && now.wishes.facts && picture.right > picture.left;
+        let Some(own) = object.as_ref().filter(|_| is_seen) else { return self.card.hides() };
+        self.asks_about(own);
+        let shelf = self.shelf_of(own.which);
+        let icon = |icon: &str, size: i32| self.icons.give(shelf.as_ref()?, icon, size);
+        let look = (self.theme(), self.own_letters());
+        if let Some(own) = self.piece.borrow().as_ref() {
+            return self.card.tells(look, picture, own, &self.smalls);
+        }
+        let known = self.about.with(|file, facts| {
+            let measures = self.measures.borrow();
+            let facts = (facts, measures.as_ref(), &*self.plays.borrow().about);
+            let stem = own.lead.name.rsplit_once('.').map_or(&*own.lead.name, |own| own.0);
+            let called = headline(&titles::words(stem));
+            self.card.shows(look, picture, (&called, file), facts, &icon);
+        });
+        if known.is_none() {
+            self.card.hides(); // nothing is read yet
+        }
+    }
+
+    /// Texture *number* of the card's piece, as large as the picture.
+    fn enlarges(&self, number: usize) {
+        let piece = self.piece.borrow();
+        let lines = piece.iter().flat_map(|own| &own.top);
+        let found = lines
+            .filter_map(|own| match own {
+                piece::Line::Pictures(_, own) => own.large(number),
+                _ => None,
+            })
+            .next();
+        let object = self.object.borrow();
+        if let (Some(files), Some(own)) = (found, object.as_ref())
+            && let Some(shelf) = self.shelf_of(own.which)
+        {
+            self.sees_still.set(false);
+            self.images.enlarges((shelf, &self.asks_images), &own.file, files);
+            self.has_images.set(true);
+        }
+        drop((object, piece));
+        self.lay_out();
+    }
+
+    /// The card is about that piece now, once its files are read.
+    fn hears_about(&self, own: Option<Box<Piece>>) {
+        let object = self.object.borrow();
+        let shelf = object.as_ref().and_then(|own| self.shelf_of(own.which));
+        if let (Some(own), Some(shelf)) = (own, shelf) {
+            // Its thread is there as long as this window.
+            let _ = self.asks_piece.send((shelf, own));
+            return;
+        }
+        drop(object);
+        if self.piece.take().is_some() {
+            self.lay_out();
+        }
+    }
+
+    /// The picture hears how the object is called and how names look now.
+    fn tells_names(&self) {
+        let object = self.object.borrow();
+        let Some(own) = object.as_ref() else { return };
+        let known = self.about.with(|file, facts| {
+            let facts = facts.filter(|_| file == own.file)?;
+            let others = facts.entry.iter().filter(|own| own.label == ASSET_NAME);
+            Some((facts.name.clone(), others.map(|own| own.text.clone()).collect()))
+        });
+        let (name, others) = known.flatten().unwrap_or_default();
+        let (theme, now) = (self.theme(), self.now.get());
+        let dpi = unsafe { GetDpiForWindow(self.window.get()) } as i32;
+        let told = naming::Told {
+            file: own.file.clone(),
+            name,
+            others,
+            look: naming::Look {
+                dpi,
+                is_larger: now.is_larger,
+                usual: [theme.soft, theme.bar],
+                marked: [theme.text, theme.back],
+            },
+            taken: self.card.taken(),
+        };
+        if naming::tells(told) {
+            let _ = self.tell.send(Told::Names);
+        }
+    }
+
+    /// Put them all there; where the fields of the pages are.
+    fn lay_parts(
+        &self,
+        parts: &mut Vec<Part>,
+        places: &mut Places,
+        inside: Rect,
+    ) -> Vec<(Field, Rect)> {
+        let (letters, theme) = (&*self.letters.borrow(), self.theme());
+        let inside = self.jobs.lay(parts, (letters, theme), inside);
+        let (wide, mut high) = (inside.right, inside.bottom);
+        let installs = self.installs.borrow();
+        let at = installs.iter().position(|own| Some(own.0) == self.which.get());
+        let game = at.map_or("No game found".into(), |at| called(&installs)[at].clone());
+        drop(installs);
+        let game = game.as_str();
+        let look = (letters, theme);
+        let mut top = bars::top(parts, look, wide, (self.page.get(), game, &self.says.borrow()));
+        if let (Some(at), Some(own)) =
+            (at, parts.iter_mut().rfind(|own| own.does == Some(Does::Games)))
+        {
+            let (which, folder) = &self.installs.borrow()[at];
+            let other = "Another folder: ☰ > Games and programs";
+            own.hint = Some(format!("{}\n{}\n{other}", is(*which), folder.display()).into());
+        }
+        let whole = Rect { top, ..inside };
+        match self.page.get() {
+            Page::Extract => {
+                let has_more = self.more_options.get();
+                let command = if has_more { self.command() } else { String::new() };
+                let (which, is_busy) = (self.which.get(), self.jobs.runs());
+                let now = Stands { which, has_more, is_busy, command };
+                let mut page = pages::Page { parts, letters, theme };
+                let down = self.extract_down.get();
+                let (fields, over) = page.extract(whole, &self.extract, &now, down);
+                self.extract_down.set(down.min(over));
+                // Only when it changed, or what the user marked in it would be lost.
+                if self.entries.text(Field::Command) != now.command {
+                    self.entries.set(Field::Command, &now.command);
+                }
+                return fields;
+            }
+            Page::Tools => {
+                let now = pages::Tools {
+                    has_more: self.more_tools.get(),
+                    tries_files: self.tries_files.get(),
+                    is_busy: self.jobs.runs(),
+                    usual: checks::usual(self.which.get()).map(|own| own.0),
+                    programs: self.programs(),
+                };
+                let mut page = pages::Page { parts, letters, theme };
+                let (fields, over) = page.scrolled_tools(whole, &now, self.tools_down.get());
+                self.tools_down.set(self.tools_down.get().min(over));
+                return fields;
+            }
+            Page::Output => {
+                let (summary, own) = (self.summary.borrow(), &self.extract);
+                let is_busy = self.jobs.runs();
+                return pages::Page { parts, letters, theme }.output(whole, own, &summary, is_busy);
+            }
+            Page::Assets => {}
+        }
+        let has_no_answer = self.has_no_answer();
+        let object = self.object.borrow();
+        let object = object.as_ref().filter(|_| !has_no_answer);
+        if self.now.get().has_details {
+            let (plays, picked) = (self.plays.borrow(), self.picked.borrow());
+            let is_seen = object.is_some_and(|own| own.is_shown);
+            let picture = self.images.facts().filter(|_| self.sees_pictures());
+            let gone = format!("{}  |  The whole object {TOO_FAR}", plays.summary);
+            let summary = match &picture {
+                Some(own) => own.as_str(),
+                None if is_seen && !self.sees_images() && self.is_gone.get() => gone.as_str(),
+                None if is_seen && !self.sees_images() => plays.summary.as_str(),
+                None => &object.map(|own| self.comes_from(own)).unwrap_or_default(),
+            };
+            let of_scene = self.scene_told();
+            let hint = match self.has_text.get() {
+                Some(What::Source) => "The object's .cfg file as the game reads it",
+                Some(What::Changes) => "What was changed in Blender",
+                Some(_) if self.texts.is_table() => "Double-click a file to see it",
+                Some(_) => "Every file this object needs, and the archive it comes from",
+                None if picture.is_some() => "",
+                None if self.sees_images() => "Click a picture to see it in full size",
+                None if is_seen && !picked.says.is_empty() => picked.says.as_str(),
+                None if is_seen && self.is_scene() => of_scene.as_str(),
+                None if is_seen => {
+                    "Drag: turn · Right-drag: move · Wheel: zoom · Click a part to inspect it"
+                }
+                None => "",
+            };
+            let notes = if is_seen { journal::problems() } else { Vec::new() };
+            // That message only leads to the list of what is missing.
+            let notes: Vec<_> = notes.into_iter().filter(|own| own != status::LOST).collect();
+            high = bars::details(parts, look, (wide, high), (summary, &notes, hint));
+        }
+        let mut bottom = high;
+        if let Some(own) = object {
+            let shelf = self.shelf_of(own.which);
+            let icon = shelf.and_then(|shelf| self.icons.give(&shelf, &own.lead.icon, bars::ICON));
+            let still = self.still.borrow();
+            let still = still.as_ref().filter(|known| known.0.eq_ignore_ascii_case(&own.file));
+            let still = still.map(|_| self.sees_still.get() && self.sees_pictures());
+            let sees_still = still == Some(true);
+            let has_images = self.sees_pictures() && !sees_still;
+            let is_open = (self.is_listed.get(), self.sees_info(), has_images);
+            let text = (self.has_text.get(), !has_model(&own.file));
+            let only = self.extract.only_images.get();
+            let plays = self.plays.borrow();
+            let is_empty = plays.models.is_empty() && plays.parts.is_empty();
+            let no_model = own.is_shown && has_model(&own.file) && is_empty;
+            // Neither a model nor an effect: nothing is there in 3D.
+            let in_3d = (!no_model || !plays.signs.effects.is_empty()).then_some(no_model);
+            drop(plays);
+            let alone = self.images.path().filter(|_| has_images);
+            let picture = alone.as_ref().map(|file| title::readable(file, own.which));
+            let name = picture.as_deref().unwrap_or(&own.lead.name);
+            let name = (name, alone.as_deref().unwrap_or(&own.file), icon);
+            let of = if sees_still {
+                None
+            } else if self.sees_pictures() {
+                let choice = self.images.choice().filter(|_| alone.is_none());
+                choice.map(|own| (Kind::Button, own, Some(Does::ImageKinds)))
+            } else {
+                self.part_or_owner(own).filter(|_| self.has_text.get().is_none())
+            };
+            let (at, seen) = ((wide, top), (in_3d, still));
+            top = bars::object(parts, look, at, name, is_open, only, text, seen, of);
+            let saves = parts.iter_mut().rev();
+            let saves = saves.filter(|own| own.does == Some(Does::Extract(Act::Object)));
+            for own in saves.take(1) {
+                let to = self.output_folder();
+                let to = to.map_or("a folder you choose".into(), |own| own.display().to_string());
+                let what = "Save this object with its models and textures in";
+                own.hint = Some(format!("{what}\n{to}").into());
+            }
+            if own.is_shown && !self.sees_images() {
+                let plays = self.plays.borrow();
+                bottom = bars::player(parts, look, (wide, high), &self.playing(&plays));
+            }
+        }
+        let mut free = Rect { left: 0, top, right: wide, bottom };
+        if self.is_listed.get() {
+            let across = list_width(wide);
+            // As high as the window: the bar under the picture is only as wide as the picture.
+            self.lay_list(parts, places, Rect { right: across, ..free });
+            free.left = across + 1;
+        }
+        if self.has_info.get()
+            && let Some(own) = object
+            && let Some(about) = About::width(letters, free.right - free.left)
+            && let Some(shelf) = self.shelf_of(own.which)
+        {
+            places.about = Rect { left: free.right - about - 1, ..free };
+            self.asks_about(own);
+            self.about.lay(parts, look, places.about, &shelf.game);
+            free.right = places.about.left;
+        }
+        if has_no_answer {
+            self.lay_no_answer(&mut pages::Page { parts, letters, theme }, free);
+            return Vec::new();
+        }
+        if let Some(own) = object
+            && let Some(what) = self.has_text.get()
+        {
+            return self.lay_text(parts, places, own, what, free);
+        }
+        if self.listen.is_open() {
+            self.listen.lay(parts, look, free);
+            return Vec::new();
+        }
+        let of_object = object.filter(|_| self.has_images.get());
+        if of_object.is_some() || self.has_thumbs.get() {
+            places.images = free;
+            if !self.has_thumbs.get()
+                && let Some(own) = of_object
+                && let Some(shelf) = self.shelf_of(own.which)
+            {
+                self.images.follows(shelf, &own.file, &self.asks_images);
+            }
+            // The first of all: what is scrolled out of its room is under the bars.
+            let mut cards = Vec::new();
+            self.images.lay(&mut cards, look, free, self.back_of_picture(object));
+            parts.splice(0..0, cards);
+            return Vec::new();
+        }
+        if object.is_some_and(|own| own.is_shown) {
+            let mut entries = Vec::new();
+            if self.now.get().has_parts {
+                let across = Outline::width(letters).min((free.right - free.left) / 2);
+                places.outline = Rect { left: free.right - across, ..free };
+                let picked = self.picked.borrow();
+                let plays = self.plays.borrow();
+                self.outline.follows(&plays.parts, &plays.markers, &plays.stands);
+                self.outline.sees_markers(self.now.get().wishes.markers);
+                self.outline.sees(picked.chosen);
+                entries = self.outline.lay(parts, look, places.outline, &picked);
+                // Only when it changed, or what the user marked in it would be lost.
+                let facts = self.outline.told();
+                if self.entries.text(Field::Facts) != facts {
+                    self.entries.set(Field::Facts, &facts);
+                }
+                free.right = places.outline.left;
+            }
+            let now = self.now.get();
+            if now.is_exploded && now.wishes.tree {
+                let across = tree::Tree::width(letters).min((free.right - free.left) / 2);
+                places.tree = Rect { left: free.right - across, ..free };
+                self.tree.lay(parts, look, places.tree);
+                free.right = places.tree.left;
+            }
+            places.picture = free;
+            return entries;
+        }
+        places.picture = free;
+        let mut page = pages::Page { parts, letters, theme };
+        if let Some(own) = object {
+            let title = if own.why.is_empty() {
+                format!("Opening {}…", own.lead.name)
+            } else if nothing::is_animation(&own.why) {
+                "Animation clip".into()
+            } else {
+                format!("{} has nothing to see in 3D", own.lead.name)
+            };
+            let clip = self.clip_on.borrow();
+            let leads = clip.as_ref().filter(|_| !own.why.is_empty()).map(|on| {
+                let name = on.0.rsplit('/').next().unwrap_or_default();
+                (Kind::Accent, format!("Play it on {name}"), Does::OpenOwner)
+            });
+            if own.why.is_empty() {
+                page.waits(free, &title, self.step.borrow().as_ref());
+            } else {
+                page.start(free, (&title, &own.why), leads.as_slice(), &[]);
+            }
+            return Vec::new();
+        }
+        if self.installs.borrow().is_empty() {
+            let detail =
+                "Choose the folder of Anno 117 or Anno 1800 (the one with \"maindata\" in it).";
+            let choose = (Kind::Accent, "Choose the game folder…".into(), Does::GameFolder);
+            page.start(free, ("No game found", detail), &[choose], &[]);
+            return Vec::new();
+        }
+        let is_listed = self.is_listed.get();
+        let detail = if is_listed {
+            "Pick a building, ship or prop from the list on the left."
+        } else {
+            "Pick a building, ship or prop to see it in 3D."
+        };
+        let shelf = self.shelf();
+        let size = letters.scaled(pages::TILE_ICON);
+        let (which, picture) = (self.which.get(), pages::TILE.map(|own| letters.scaled(own)));
+        let tiles = |all: &[Marked], does: fn(usize) -> Does| {
+            let own = all.iter().take(TILES).enumerate().map(|(number, (file, name))| {
+                let view = which.and_then(|own| self.views.last(own, file, picture));
+                let icon = view.or_else(|| {
+                    let shelf = shelf.as_ref()?;
+                    self.icons.give(shelf, &leads::of(shelf, file).icon, size)
+                });
+                (name.clone(), icon, does(number))
+            });
+            own.collect::<Vec<_>>()
+        };
+        let (starred, recent) = (self.starred(), self.recent());
+        let title = match starred.len().saturating_sub(TILES) {
+            0 => "Favorites".into(),
+            more => format!("Favorites · {more} more with Ctrl+K"),
+        };
+        let mut rows = vec![
+            (title, tiles(&starred, Does::Favorite)),
+            ("Recent".into(), tiles(&recent, Does::Recent)),
+        ];
+        rows.retain(|own| !own.1.is_empty());
+        let browse = [(Kind::Accent, "Browse assets".into(), Does::List)];
+        let browse = if is_listed { &[][..] } else { &browse[..] };
+        page.start(free, (TITLE, detail), browse, &rows);
+        Vec::new()
+    }
+
+    /// Whether the panel Info is wanted and has room beside the list and the picture.
+    fn sees_info(&self) -> bool {
+        let Rect { left, right, .. } = self.inside();
+        let wide = right - left;
+        let listed = if self.is_listed.get() { list_width(wide) + 1 } else { 0 };
+        self.has_info.get() && About::width(&self.letters.borrow(), wide - listed).is_some()
+    }
+
+    fn lay_list(&self, parts: &mut Vec<Part>, places: &mut Places, whole: Rect) {
+        let (letters, theme) = (&*self.letters.borrow(), self.theme());
+        parts.push(Part::new(whole, Kind::Fill(theme.panel), "", None));
+        let rule = Rect { left: whole.right, right: whole.right + 1, ..whole };
+        parts.push(Part::new(rule, Kind::Fill(theme.line), "", None));
+        let (left, right, high) = (whole.left + 8, whole.right - 8, letters.high);
+        let mut line = bars::Line { parts, letters, left, right, top: whole.top + 7 };
+        let shut = line.letters(2, 22);
+        line.end_wide(Kind::Button, "×", Some(Does::List), shut);
+        if let Some(own) = line.parts.last_mut() {
+            // Its own words, as in the Python window (drawer_close_button).
+            own.hint = Some("Close asset list (Ctrl+B or Esc in empty search).".into());
+        }
+        // A search is answered before the list of everything is made.
+        let is_there =
+            self.shelf().is_some_and(|own| own.whole.get().is_some() || self.is_empty.get());
+        let is_unread = self.which.get().is_some_and(|own| self.unread.borrow().contains(&own));
+        let says = if is_there || !self.list.is_empty() {
+            self.list.counted()
+        } else if is_unread {
+            "the game's files could not be read".into()
+        } else {
+            "reading the game's files…".into()
+        };
+        line.put(Kind::Label(Font::Usual, theme.soft, Side::Left), &says, None);
+        line.top += high + 6;
+        (line.left, line.right) = (left, right);
+        if !self.asked().is_empty() {
+            line.end_wide(Kind::Button, "×", Some(Does::ClearSearch), shut);
+            line.right -= 4;
+        }
+        let field = Rect { left, top: line.top, right: line.right, bottom: line.top + high };
+        line.parts.push(Part::new(field, Kind::Field, "", None));
+        let up = (high - letters.line) / 2;
+        let (top, bottom) = (field.top + up, field.bottom - up);
+        places.search = Rect { left: left + 7, right: field.right - 7, top, bottom };
+        line.top += high + 5;
+        (line.left, line.right) = (left, right);
+        let choice = line.letters(16, 35);
+        line.put_wide(
+            Kind::Choice,
+            self.filters.kind().map_or("Custom", |own| KINDS[own].0),
+            Some(Does::Kinds),
+            choice,
+        );
+        let has_filters = self.has_filters.get();
+        let title = match self.filters.in_force().count() {
+            0 => "Filters".into(),
+            many => format!("Filters ({many})"),
+        };
+        line.end(Kind::Check(has_filters), &title, Some(Does::Filters));
+        line.top += high;
+        if has_filters {
+            line.top += 6;
+            let aside = NAMES.map(|own| letters.wide(own, Font::Usual)).into_iter().max();
+            let aside = left + aside.unwrap_or(0) + 7;
+            for (number, name) in NAMES.into_iter().enumerate() {
+                line.left = left;
+                line.put(Kind::Label(Font::Usual, theme.soft, Side::Left), name, None);
+                let field = Rect { left: aside, top: line.top, right, bottom: line.top + high };
+                let (kind, does, free) = match number {
+                    TYPES => (Kind::Field, None, 7),
+                    _ => (Kind::Choice, Some(Does::Choices(number)), 25),
+                };
+                line.parts.push(Part::new(field, kind, "", does));
+                let (top, bottom) = (field.top + up, field.bottom - up);
+                let own = Rect { left: aside + 7, right: right - free, top, bottom };
+                places.fields[number] = own;
+                line.top += high + 4;
+            }
+            line.left = left;
+            let hides = Kind::Check(self.filters.hides_low.get());
+            line.put(hides, "Hide low-detail copies", Some(Does::HideLow));
+            line.top += high;
+            line.left = left;
+            line.put(Kind::Check(self.list.paths.get()), "File paths", Some(Does::Paths));
+            line.left += 12;
+            line.put(Kind::Check(!self.list.flat.get()), "Sections", Some(Does::Sections));
+            line.top += high + 6;
+            (line.left, line.right) = (left, right);
+            line.put(Kind::Button, "Thumbnails", Some(Does::Thumbnails));
+            line.end(Kind::Button, "Clear filters", Some(Does::ClearFilters));
+            line.top += high;
+        } else {
+            for own in self.filters.in_force() {
+                line.top += 4;
+                line.left = left;
+                line.put(Kind::Button, &self.filters.tag(own), Some(Does::EndFilter(own)));
+                // The button shortens a long folder: its hint has all of it.
+                if let Some(part) = line.parts.pop() {
+                    let (name, value) = (filters::NAMES[own], self.filters.value(own));
+                    let hint = format!("{name}: {value}. Click to show everything again.");
+                    line.parts.push(part.hinted(hint));
+                }
+                line.top += high;
+            }
+        }
+        let bar = letters.scaled(96) / 10 + 1;
+        let foot = whole.bottom - 7 - high;
+        let list = Rect { left, top: line.top + 6, right: right - bar, bottom: foot - 6 };
+        places.list = list;
+        places.bar = Rect { left: right - bar, right, ..list };
+        // Fewer rows, or more room for them: no gap below the last one.
+        self.list.scroll(0, &inner(list, 1), letters.line);
+        line.top = foot;
+        line.left = left;
+        let many = self.list.picked().len();
+        let title = match many {
+            0 | 1 => "Extract selected".into(),
+            _ => format!("Extract selected ({})", thousands(many)),
+        };
+        let does = if many > 0 { Does::Extract(Act::Selected) } else { Does::NotNow };
+        line.put(Kind::Button, &title, Some(does));
+    }
+
+    fn draws(&self, device: Pointer, inside: Rect) {
+        let (theme, letters) = (self.theme(), &*self.letters.borrow());
+        let brush = Brush { device, theme, letters };
+        brush.fill(inside, theme.back);
+        let near = self.near.get();
+        let places = self.places.get();
+        for (number, part) in self.parts.borrow().iter().enumerate() {
+            brush.draw(part, near == Some(number));
+            // A label or a bar can have a picture as well.
+            if let (Some(icon), Kind::Fill(_)) = (&part.icon, part.kind) {
+                icon.draw(device, part.place);
+            }
+        }
+        if places.images.right > 0 {
+            self.images.draw(&brush);
+        }
+        self.ring.draw(&brush, &self.parts.borrow());
+        if places.list.right > places.list.left {
+            self.list.draw(&brush, places.list, &self.icons, self.shelf().as_ref());
+            if let Some(thumb) = self.list.thumb(places.bar, letters.line) {
+                let color = if self.held.get().is_some() { theme.accent } else { theme.line };
+                brush.fill(Rect { left: thumb.left + 1, ..thumb }, color);
+            }
+        }
+        if places.text.right > 0 {
+            self.texts.draw(&brush, places.text);
+        }
+        if places.table.right > 0 {
+            self.texts.table.draw(&brush, places.table);
+        }
+        if self.before.get().is_none() {
+            self.jobs.draw(&brush);
+        }
+    }
+
+    /// The game of the last time, or another one that is there.
+    fn opens_any(&self) {
+        let last = self.kept.borrow().get(GAME).map(String::from);
+        let mut games = [Which::Anno1800, Which::Anno117];
+        games.sort_by_key(|&own| last.as_deref() != Some(is(own)));
+        match games.into_iter().find(|&own| self.has(own)) {
+            Some(which) => self.opens(which),
+            None => self.say("Neither Anno 1800 nor Anno 117 was found".into()),
+        }
+    }
+
+    /// The user says where a game is.
+    fn takes_folder(&self) {
+        let title = "Game folder (the folder that contains maindata)";
+        loop {
+            let from = self.which.get().and_then(|which| {
+                self.installs.borrow().iter().find(|own| own.0 == which).map(|own| own.1.clone())
+            });
+            let window = self.window.get();
+            let Some(mut own) = dialog::folder(window, title, &from.unwrap_or_default()) else {
+                return;
+            };
+            if own.file_name().is_some_and(|own| own.eq_ignore_ascii_case("maindata")) {
+                own.pop();
+            }
+            if let Some(which) = installs::which(&own) {
+                return self.takes_game(which, own);
+            }
+            if own.join("maindata").is_dir() {
+                let text =
+                    format!("{}\n\nIt was not recognised: {}", own.display(), installs::why(&own));
+                let (letters, theme) = (self.own_letters(), self.theme());
+                let games = [Which::Anno117, Which::Anno1800];
+                let buttons = [is(games[0]), is(games[1]), "Cancel"];
+                let says = ("Which game is this?", text.as_str());
+                let chosen = ask::ask(window, (theme, &letters), says, &buttons);
+                if let Some(&which) = chosen.and_then(|own| games.get(own)) {
+                    installs::says(&own, which);
+                    self.takes_game(which, own);
+                }
+                return;
+            }
+            let text = format!(
+                "{}\n\nA game folder has a folder named \"maindata\" in it.",
+                own.display()
+            );
+            let (letters, theme) = (self.own_letters(), self.theme());
+            let says = ("This is not a game folder", text.as_str());
+            let buttons = ["Choose another…", "Cancel"];
+            if ask::ask(window, (theme, &letters), says, &buttons) != Some(0) {
+                return;
+            }
+        }
+    }
+
+    /// That game is in this folder from now on.
+    fn takes_game(&self, which: Which, folder: PathBuf) {
+        let is_known = self
+            .installs
+            .borrow()
+            .iter()
+            .find(|own| own.0 == which)
+            .is_some_and(|own| own.1 == folder);
+        if !is_known {
+            self.keeps(&format!("{FOLDER_OF}{}", is(which)), &folder.display().to_string());
+            let mut installs = self.installs.borrow_mut();
+            // It goes where the one was that was read until now; that one stays in the list.
+            let at = installs.iter().position(|own| own.0 == which).unwrap_or(installs.len());
+            let known = installs.iter().position(|own| installs::is_same(&own.1, &folder));
+            match known {
+                Some(own) => installs.swap(at, own),
+                None => installs.insert(at, (which, folder)),
+            }
+            drop(installs);
+            self.shelves.borrow_mut().retain(|own| own.which() != which);
+            self.object.replace(None);
+        }
+        self.opens(which);
+    }
+
+    /// The list is that of this game from now on; it is read the first time.
+    fn opens(&self, which: Which) {
+        if !self.has(which) {
+            return self.say(format!("{} was not found on this PC", is(which)));
+        }
+        let before = self.which.replace(Some(which));
+        if before != Some(which) {
+            self.extract_follows(before, which);
+            let is_other = self.object.borrow().as_ref().is_some_and(|own| own.which != which);
+            if is_other {
+                self.object.replace(None);
+            }
+        }
+        self.keeps(GAME, is(which));
+        self.has_thumbs.set(false);
+        self.lists();
+        self.graphics_changed();
+        let known = self.shelves.borrow().iter().any(|own| own.which() == which);
+        if known || self.reads.borrow().contains(&which) {
+            return self.say(self.damaged(which));
+        }
+        self.reads.borrow_mut().push(which);
+        self.say(format!("{READS} {} …", is(which)));
+        let folder =
+            self.installs.borrow().iter().find(|own| own.0 == which).map(|own| own.1.clone());
+        let (reporter, folder) = (self.reporter.clone(), folder.unwrap_or_default());
+        let limits = self.filters.limits();
+        thread::spawn(move || {
+            let shelf = Shelf::read(&folder).map(Arc::new);
+            let own = shelf.as_ref().ok().cloned();
+            reporter.tell(News::Shelf(which, shelf));
+            if let Some(own) = own {
+                own.whole.get_or_init(|| {
+                    let all = leads::all(&own, "", &limits);
+                    (limits, Arc::new(all))
+                });
+                reporter.tell(News::Listed(which));
+                // Nobody waits for this one.
+                own.owners.get_or_init(|| owner::Owners::kept(&own.game));
+            }
+        });
+    }
+
+    /// What the user has to know of the archives of a game that cannot be read. Empty: all can be, or
+    /// it is not read yet.
+    fn damaged(&self, which: Which) -> String {
+        let Some(shelf) = self.shelf_of(which) else { return String::new() };
+        let all = shelf.game.unread();
+        let first = all.first().map(|own| own.told()).unwrap_or_default();
+        if all.len() < 2 { first } else { format!("{} archives are damaged. {first}", all.len()) }
+    }
+
+    /// The files of the games are read anew, as they are on the disk now.
+    fn reads_again(&self) {
+        let Some(which) = self.which.get() else { return };
+        if self.reads.borrow().is_empty() {
+            self.shelves.borrow_mut().clear();
+            self.opens(which);
+        }
+    }
+
+    fn shelf_of(&self, which: Which) -> Option<Arc<Shelf>> {
+        self.shelves.borrow().iter().find(|own| own.which() == which).cloned()
+    }
+
+    fn shelf(&self) -> Option<Arc<Shelf>> {
+        self.which.get().and_then(|which| self.shelf_of(which))
+    }
+
+    /// What stands in the search.
+    fn asked(&self) -> String {
+        text_of(self.search.get())
+    }
+
+    /// Fill the list with what answers to the search.
+    fn lists(&self) {
+        let (asked, begins) = (self.asked(), Instant::now());
+        let shelf = self.shelf();
+        let example = shelf.as_ref().and_then(|own| filters::example(own.game.archive_names()));
+        self.entries.hints(Field::Archives, &example.unwrap_or_default());
+        let is_ready = |own: &Arc<Shelf>| own.whole.get().is_some() || !asked.trim().is_empty();
+        if !shelf.as_ref().is_some_and(is_ready) {
+            // It comes from the thread that has read the game.
+            self.is_empty.set(false);
+            self.list.takes(Arc::default(), false);
+            return self.lay_out();
+        }
+        let limits = self.filters.limits();
+        let leads = shelf.map_or_else(Arc::default, |own| leads::answers(&own, &asked, &limits));
+        journal::tells(&format!("list: {} assets in {:.0?}", leads.len(), begins.elapsed()));
+        self.meant.replace(if leads.is_empty() { self.guesses(&asked) } else { Vec::new() });
+        self.is_empty.set(leads.is_empty());
+        self.list.takes(leads, !asked.is_empty());
+        self.lay_out();
+    }
+
+    /// The things whose names are nearly what is asked for.
+    fn guesses(&self, asked: &str) -> Vec<Marked> {
+        let Some(shelf) = self.shelf().filter(|_| !asked.trim().is_empty()) else {
+            return Vec::new();
+        };
+        let things = || shelf.catalogue.things.iter().filter(|own| !own.files.is_empty());
+        let names = near::near(asked, things().map(|own| own.name.as_str()));
+        let of = |name: &str| things().find(|own| own.name == name);
+        let own = names.into_iter().filter_map(of);
+        own.map(|own| (own.files[0].clone(), own.name.clone())).collect()
+    }
+
+    /// The list is open and nothing is in it: say so in the place of the object, and what helps.
+    fn has_no_answer(&self) -> bool {
+        self.is_empty.get() && self.is_listed.get() && self.shelf().is_some()
+    }
+
+    fn lay_no_answer(&self, page: &mut pages::Page, free: Rect) {
+        let asked = elided(self.asked().trim());
+        let title = match asked.as_str() {
+            "" => "Nothing found".into(),
+            own => format!("Nothing found for “{own}”"),
+        };
+        let meant = self.meant.borrow();
+        let is_limited = !asked.is_empty() && !self.filters.value(TYPES).is_empty();
+        let (detail, buttons) = if !meant.is_empty() {
+            let own = meant.iter().enumerate();
+            let own = own.map(|(at, own)| (Kind::Button, own.1.clone(), Does::Meant(at)));
+            ("Did you mean:", own.collect())
+        } else if is_limited && let Some(all) = KINDS.iter().position(|own| own.1.is_empty()) {
+            let button = (Kind::Accent, "Search all file types".into(), Does::OfKind(all));
+            ("Only some file types were searched.", vec![button])
+        } else {
+            let button = (Kind::Accent, "Show all assets".into(), Does::ClearFilters);
+            ("Try part of the name, or show all assets again.", vec![button])
+        };
+        page.start(free, (&title, detail), &buttons, &[]);
+    }
+
+    /// Go into the search, and open the list for it.
+    fn looks_for(&self) {
+        self.page.set(Page::Assets);
+        self.is_listed.set(true);
+        self.lay_out();
+        unsafe {
+            SetFocus(self.search.get());
+            SendMessageW(self.search.get(), 0xB1, 0, -1); // EM_SETSEL: all of it
+        }
+    }
+
+    /// The object as it stands now, for its tile on the start page.
+    fn keeps_view(&self) {
+        let object = self.object.borrow();
+        let Some(own) = object.as_ref().filter(|own| own.is_shown) else { return };
+        if let Some(to) = views::file(own.which, &own.file) {
+            self.tell.send(Told::Keeps(to)).unwrap_or_default();
+        }
+    }
+
+    /// The first answer to what the user searches for, unless it is seen already.
+    fn opens_first(&self) {
+        if !self.is_listed.get() {
+            return;
+        }
+        if self.list.is_many() && !self.asked().trim().is_empty() {
+            // As the Python window says it, so nobody waits for a picture that does not come.
+            return self.say("Many matches: type more of the name, or select one.".into());
+        }
+        // Closed sections answer with none.
+        let Some(own) = self.list.chooses_first() else { return };
+        let which = self.shelf().map(|own| own.which());
+        let is_it = |seen: &Object| seen.file == own.file && Some(seen.which) == which;
+        if self.object.borrow().as_ref().is_some_and(is_it) {
+            return self.redraw();
+        }
+        self.shows(Some(own));
+    }
+
+    /// Show that; it is read in another thread.
+    fn shows(&self, own: Option<Chosen>) {
+        if own.is_none() {
+            return self.lay_out(); // a title was chosen: the button says how many files that is
+        }
+        self.redraw();
+        let (Some(Chosen { mut lead, file }), Some(shelf)) = (own, self.shelf()) else { return };
+        self.is_empty.set(false);
+        // Opened from elsewhere: what is marked in the list, and Extract selected with it, may not
+        // stay with the one before.
+        if self.list.marks(&file) {
+            let place = inner(self.places.get().list, 1);
+            self.list.sees_chosen(&place, self.letters.borrow().line);
+        }
+        let which = shelf.which();
+        if lead.section == leads::OTHERS {
+            lead.name = title::readable(&file, which);
+        }
+        self.trails.borrow_mut().opens(which, &file);
+        unsafe { SetTimer(self.window.get(), VISITED, trail::COUNTS_AFTER_MS, null()) };
+        // The title, the menus and Extract are about it too.
+        let is_no_model = |file: &str, why: &str| {
+            let (lead, file, why) = (lead.clone(), file.to_owned(), why.to_owned());
+            self.object.replace(Some(Object { which, lead, file, is_shown: false, why }));
+        };
+        if listen::is_sound(&file) {
+            self.has_thumbs.set(true);
+            self.has_text.set(None);
+            is_no_model(&file, "It is a sound");
+            self.listen.opens(shelf, &file, self.reporter.clone());
+            return self.lay_out();
+        }
+        self.listen.closes();
+        if images::is_picture(&file) {
+            self.has_thumbs.set(true);
+            self.has_text.set(None);
+            is_no_model(&file, "It is a picture");
+            let asks = &self.asks_images;
+            self.images.lists(shelf.clone(), std::slice::from_ref(&file), asks);
+            self.images.opens_only(shelf, file, asks);
+            return self.lay_out();
+        }
+        if !has_model(&file) {
+            self.has_text.set(Some(What::Source));
+            self.object.replace(Some(Object {
+                which,
+                lead,
+                file,
+                is_shown: false,
+                why: String::new(),
+            }));
+            return self.lay_out();
+        }
+        self.has_text.set(None);
+        let is_shown = self.object.borrow().as_ref().is_some_and(|own| own.is_shown);
+        self.has_thumbs.set(false);
+        self.has_images.set(false);
+        self.say(format!("Opening {}…", lead.name));
+        self.step.take(); // that of the one before
+        let own = Object { which, lead, file: file.clone(), is_shown, why: String::new() };
+        self.object.replace(Some(own));
+        self.lay_out();
+        journal::begins(&file);
+        // The thread that reads them is there as long as this window.
+        let before = self.picked_for.borrow().get(&(is(which), file.to_lowercase())).copied();
+        let _ = self.wants.send(Wanted {
+            shelf,
+            file,
+            picks: None,
+            before,
+            starts: self.starts.take(),
+            stands: Vec::new(),
+            is_wider: false,
+        });
+        self.plays.take(); // those of the one before
+    }
+
+    fn hears(&self) {
+        while let Ok(news) = self.news.try_recv() {
+            if !matches!(news, News::Timed(Timed::Line(_))) {
+                self.toured.hears();
+            }
+            match news {
+                News::Says(what) => self.say(what),
+                News::Facts(file, told) => {
+                    self.about.hears(&file, *told);
+                    self.lay_out();
+                }
+                News::Images(file, found) => {
+                    self.images.hears(&file, *found);
+                    self.lay_out();
+                }
+                News::Text(file, what, own) => {
+                    self.entries.set(Field::InText, "");
+                    self.texts.hears(file, what, *own, (self.theme(), &self.letters.borrow()));
+                    self.lay_out();
+                }
+                News::Redraws => {
+                    self.lay_out();
+                    self.graphics_changed();
+                }
+                News::Job(own) => self.hears_job(own),
+                News::Sounds(own) => self.sounds.hears(own),
+                News::File(file, own) => {
+                    self.listen.hears(&file, own);
+                    self.lay_out();
+                }
+                News::Step(own, share) => {
+                    self.step.replace(Some((own, share)));
+                    if self.object.borrow().as_ref().is_some_and(|own| !own.is_shown) {
+                        self.lay_out();
+                    }
+                }
+                News::Shown(file, read) => {
+                    self.step.take();
+                    let mut has_lost = false;
+                    let read = read.map(|mut plays| {
+                        has_lost = !plays.is_same && plays.lost > 0;
+                        // While the slider is pulled the hand knows better.
+                        if plays.is_same && matches!(self.slides.get(), Some((Does::Ground, _))) {
+                            plays.picks.ground = self.plays.borrow().picks.ground;
+                        }
+                        self.measures.take(); // those of the one before
+                        if !plays.is_same {
+                            self.entries.set(Field::Parts, "");
+                            let window = self.window.get();
+                            unsafe { SetTimer(window, LOOKED, LOOKED_AFTER_MS, null()) };
+                            // Another object begins whole, as in the picture.
+                            self.sliced.take();
+                            let mut now = self.now.get();
+                            now.is_sliced = false;
+                            self.now.set(now);
+                        }
+                        self.plays.replace(plays);
+                    });
+                    self.shown(&file, read);
+                    if has_lost {
+                        self.say(status::LOST.into());
+                    }
+                    self.arranged();
+                    self.lay_out();
+                }
+                News::Measures(own) => {
+                    self.measures.replace(Some(own));
+                    self.lay_out();
+                }
+                News::Picked(own) => self.hears_picked(own),
+                News::Timed(Timed::About(own)) => self.hears_about(own),
+                News::Timed(Timed::Gone(own)) => {
+                    self.is_gone.set(own);
+                    self.lay_out();
+                }
+                News::Timed(Timed::Tree(own)) => {
+                    self.tree.hears(own);
+                    self.lay_out();
+                }
+                News::Piece(own) => {
+                    self.piece.replace(Some(own));
+                    self.lay_out();
+                }
+                News::Small(file, own) => {
+                    self.smalls.hears(file, own);
+                    self.lay_out();
+                }
+                News::Timed(Timed::Line(line)) => {
+                    self.times.says(&line);
+                    self.lay_notes();
+                }
+                News::Timed(Timed::Looks(what)) => self.flashes(&what),
+                News::Timed(Timed::Pulled(stand, way)) => self.pulls(stand, way),
+                News::Timed(Timed::Found(report)) => {
+                    self.finds.set(false);
+                    let file = journal::over(journal::LIMIT, &report);
+                    let said = match &file {
+                        Ok(file) => format!("Report saved: {}", file.display()),
+                        Err(why) => format!("The report cannot be written: {why}"),
+                    };
+                    self.flashes("");
+                    let look = (self.theme(), self.own_letters());
+                    let file = (file.as_deref().ok(), false);
+                    let shown = paper::show(self.window.get(), look, (LIMIT, &report), file);
+                    self.say(shown.err().unwrap_or(said));
+                }
+                News::Timed(Timed::Watched(line, report)) => {
+                    let mut now = self.now.get();
+                    now.watches = false;
+                    self.now.set(now);
+                    self.flashes(&match journal::over(journal::SLOW, &report) {
+                        Ok(file) => format!("{line} Report: {}", file.display()),
+                        Err(why) => format!("{line} The report cannot be written: {why}"),
+                    });
+                }
+                News::Opened(own) => {
+                    // While the slider is pulled the hand knows better.
+                    if !matches!(self.slides.get(), Some((Does::Explode, _))) {
+                        self.opened.set(own);
+                        self.lay_out();
+                    }
+                }
+                News::Listed(which) => {
+                    if self.which.get() == Some(which) && self.asked().trim().is_empty() {
+                        self.lists();
+                    }
+                }
+                News::Shelf(which, read) => {
+                    self.reads.borrow_mut().retain(|own| *own != which);
+                    self.unread.borrow_mut().retain(|own| *own != which);
+                    match read {
+                        Ok(shelf) => {
+                            self.renames(&shelf);
+                            self.forgets_menus();
+                            self.shelves.borrow_mut().push(shelf);
+                            // The list of the other game stays as it is.
+                            if self.which.get() == Some(which) {
+                                self.lists();
+                                self.graphics_changed();
+                                let damaged = self.damaged(which);
+                                if !damaged.is_empty() || self.says.borrow().starts_with(READS) {
+                                    self.say(damaged);
+                                }
+                            }
+                        }
+                        // As the Python window: a box with the reason, and the list says so.
+                        Err(why) => {
+                            self.unread.borrow_mut().push(which);
+                            self.say(format!("{} cannot be read: {why}", is(which)));
+                            self.lay_out();
+                            let text = format!("{}\n\n{why}", is(which));
+                            self.tells("The game files could not be read", &text);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Another part is chosen, or none; some are hidden, or not any more.
+    fn hears_picked(&self, own: Picked) {
+        let asks = own.asks;
+        let before = self.picked.replace(own);
+        let picked = self.picked.borrow().clone();
+        if picked.says != before.says && !self.now.get().has_details {
+            self.say(picked.says.clone());
+        }
+        self.lay_out();
+        if let Some([x, y]) = asks {
+            let mut at = Point { x, y };
+            unsafe { ClientToScreen(self.picture.get(), &mut at) };
+            let under = Under { x: at.x, y: at.y, above: at.y, least: 0 };
+            self.asks_at(&menus::part(&picked, self.now.get().has_parts), under);
+        }
+    }
+
+    fn level_lines(&self) -> Vec<Line> {
+        let plays = self.plays.borrow();
+        let picked = plays.picks.level;
+        if plays.levels.len() < 2 {
+            return Vec::new();
+        }
+        let line = |level: Option<u8>| {
+            let text = level.map_or("Best".into(), |own| format!("LOD {own}"));
+            Line::choice(text, picked == level, Does::Level(level))
+        };
+        std::iter::once(None).chain(plays.levels.iter().copied().map(Some)).map(line).collect()
+    }
+
+    /// Beside the name: which model is on show alone, or the object of a lone one.
+    fn part_or_owner(&self, own: &Object) -> Option<(Kind, String, Option<Does>)> {
+        let last = |own: &str| own.rsplit('/').next().unwrap_or(own).to_string();
+        let plays = self.plays.borrow();
+        if let Some(model) = plays.picks.model.and_then(|own| plays.models.get(own)) {
+            return Some((Kind::Choice, last(model), Some(Does::Models)));
+        }
+        let owner = self.owner.borrow();
+        if let Some((_, cfg)) = owner.as_ref().filter(|had| had.0 == own.file) {
+            let text = format!("Complete Package ({})", last(cfg));
+            return Some((Kind::Accent, text, Some(Does::OpenOwner)));
+        }
+        let is_alone = own.is_shown && own.file.to_lowercase().ends_with(".rdm");
+        let soft = Kind::Label(Font::Usual, self.theme().soft, Side::Left);
+        is_alone.then(|| (soft, bars::ALONE.into(), None))
+    }
+
+    /// A model of the object on show is seen alone, and the object stays open, as with "Show one
+    /// model"; whether *file* is one.
+    fn shows_alone(&self, file: &str) -> bool {
+        let (is_shown, is_read) = self.object.borrow().as_ref().map_or((false, false), |own| {
+            (own.is_shown, !own.is_shown && own.why.is_empty() && has_model(&own.file))
+        });
+        if is_read && file.to_lowercase().ends_with(".rdm") {
+            // Else the file would come in place of the object that one is waiting for.
+            self.say("The object is still being loaded: try again when it is on show".into());
+            return true;
+        }
+        let all = if is_shown { models_of(&self.plays.borrow().models, file) } else { Vec::new() };
+        let Some(&first) = all.first() else { return false };
+        self.does(Does::Model);
+        if all.len() == 1 {
+            self.does(Does::OneModel(Some(first)));
+            return true;
+        }
+        // Several look different and share that mesh: the file does not say which one is meant.
+        let is_one = |own: &(usize, Line)| own.0.checked_sub(1).is_some_and(|at| all.contains(&at));
+        let lines = self.model_lines().into_iter().enumerate().filter(is_one);
+        self.asks(Does::LookMenu, &lines.map(|own| own.1).collect::<Vec<_>>());
+        true
+    }
+
+    /// Whether what is on show has nothing that could be opened or cut: effects, no model.
+    fn has_only_effects(&self) -> bool {
+        self.object.borrow().as_ref().is_some_and(|own| own.is_shown)
+            && self.plays.borrow().parts.iter().all(|own| own.triangles() == 0)
+    }
+
+    fn scene_told(&self) -> String {
+        let triangles = self.plays.borrow().parts.iter().map(titles::Group::triangles).sum();
+        scene_told(self.stands().len(), triangles)
+    }
+
+    /// "Show one model": the whole object, and each of its models.
+    fn model_lines(&self) -> Vec<Line> {
+        let plays = self.plays.borrow();
+        let picked = plays.picks.model;
+        if plays.models.len() < 2 {
+            return Vec::new();
+        }
+        let whole = format!("Whole object ({} models)", plays.models.len());
+        let mut lines = vec![Line::choice(whole, picked.is_none(), Does::OneModel(None))];
+        lines.extend((0..plays.models.len()).map(|number| {
+            let name = model_title(&plays.models, &plays.differ, number);
+            Line::choice(name, picked == Some(number), Does::OneModel(Some(number)))
+        }));
+        lines
+    }
+
+    fn playing<'a>(&self, plays: &'a Plays) -> bars::Playing<'a> {
+        let now = self.now.get();
+        let opened = now.is_exploded.then_some(self.opened.get());
+        let sliced = now.is_sliced.then_some(self.sliced.get());
+        let (rests, pace) = (self.rests.get(), now.wishes.pace);
+        bars::Playing {
+            rests,
+            opened,
+            sliced,
+            has_ground: self.now.get().has_ground,
+            plays,
+            pace,
+            is_edited: self.is_edited(),
+            is_scene: self.is_scene(),
+        }
+    }
+
+    /// The time line as the picture is now; only that is drawn anew.
+    fn shows_time(&self) {
+        let plays = self.plays.borrow();
+        let Some(own) = &plays.loops else { return };
+        let (share, text) = (own.share(clock::shown()), self.playing(&plays).time(own));
+        for part in self.parts.borrow_mut().iter_mut() {
+            let place = part.place;
+            let is_other = match (part.does, part.kind) {
+                (Some(Does::Goto), Kind::Position(before)) => {
+                    part.kind = Kind::Position(share);
+                    let long = (place.right - place.left) as f32;
+                    ((share * long) as i32) != ((before * long) as i32)
+                }
+                (Some(Does::Time), _) if part.text != text => {
+                    part.text.clone_from(&text);
+                    true
+                }
+                _ => false,
+            };
+            if is_other {
+                unsafe { InvalidateRect(self.window.get(), &place, 0) };
+            }
+        }
+    }
+
+    /// The line of a sound file as it is now.
+    fn shows_heard(&self) {
+        if !self.listen.goes_on() {
+            unsafe { KillTimer(self.window.get(), LISTEN) };
+            return self.lay_out(); // its button is another one
+        }
+        let (share, text) = self.listen.stands();
+        for part in self.parts.borrow_mut().iter_mut() {
+            match part.does {
+                Some(Does::Heard) => part.kind = Kind::Position(share),
+                Some(Does::HeardTime) => part.text.clone_from(&text),
+                _ => continue,
+            }
+            unsafe { InvalidateRect(self.window.get(), &part.place, 0) };
+        }
+    }
+
+    /// What moves stands still at that second.
+    fn goes_to(&self, second: f64) {
+        let Some(own) = self.plays.borrow().loops else { return };
+        let second = if second < 0.0 { own.at(second) } else { second };
+        let _ = self.tell.send(Told::Goes(second)); // the picture is gone only when all closes
+        if !self.rests.replace(true) {
+            self.sounds.tell(Order::Rests(true));
+            self.lay_out();
+        }
+    }
+
+    /// The picture hears it, and the bar shows the same.
+    fn slices(&self, own: Slices) {
+        let mut tool = self.sliced.get();
+        tool.takes(own, [0.0; 3], || [0.0; 3]); // where it is only the picture has to know
+        self.sliced.set(tool);
+        let mut now = self.now.get();
+        now.is_sliced = tool.is_on;
+        self.now.set(now);
+        let _ = self.tell.send(Told::Slices(own));
+        self.lay_out();
+    }
+
+    /// The knob of the slider *does* is pulled to *x*.
+    fn slides_to(&self, does: Does, x: i32) {
+        let place =
+            self.parts.borrow().iter().find(|own| own.does == Some(does)).map(|own| own.place);
+        let Some(place) = place else { return };
+        let (left, right) = (place.left + part::KNOB, place.right - part::KNOB);
+        let share = ((x - left) as f32 / (right - left).max(1) as f32).clamp(0.0, 1.0);
+        if does == Does::Explode {
+            let amount = f64::from(share);
+            self.opened.set(Opened { amount, ..self.opened.get() });
+            let _ = self.tell.send(Told::Opens(Opens::To(amount)));
+            return self.lay_out();
+        }
+        if does == Does::Heard {
+            self.listen.goes_to(f64::from(share));
+            return self.lay_out();
+        }
+        if does == Does::Ground {
+            let reach = self.plays.borrow().ground;
+            return reach.map_or((), |own| self.grounds(own.tenths(f64::from(share))));
+        }
+        if does == Does::Slice {
+            return self.slices(Slices::To(f64::from(share)));
+        }
+        let own = self.plays.borrow().loops;
+        if let Some(own) = own.filter(|_| does == Does::Goto) {
+            self.goes_to(own.second(share));
+        }
+    }
+
+    /// The ground lies so many tenths of a metre above the height of the object.
+    fn grounds(&self, tenths: i32) {
+        let picks = Picks { ground: tenths, ..self.plays.borrow().picks };
+        if self.plays.borrow().picks != picks {
+            self.plays.borrow_mut().picks = picks;
+            self.picks(picks);
+            self.lay_out();
+        }
+    }
+
+    /// Let the object on show play what the user picked.
+    fn picks(&self, picks: Picks) {
+        let object = self.object.borrow().clone();
+        let Some(own) = object.filter(|own| own.is_shown) else { return };
+        if let Some(shelf) = self.shelf_of(own.which) {
+            // The thread that reads them is there as long as this window.
+            // One model is for this look at it alone.
+            let kept = Picks { model: None, ..picks };
+            let whose = (is(own.which), own.file.to_lowercase());
+            self.picked_for.borrow_mut().insert(whose, kept);
+            let (file, picks) = (own.file, Some(picks));
+            let stands = self.plays.borrow().stands.to_vec();
+            let _ = self.wants.send(Wanted {
+                shelf,
+                file,
+                picks,
+                before: None,
+                starts: None,
+                stands,
+                is_wider: false,
+            });
+        }
+    }
+
+    /// That file was read.
+    fn shown(&self, file: &str, read: Result<(), String>) {
+        let own = {
+            let mut object = self.object.borrow_mut();
+            let Some(own) = object.as_mut().filter(|own| own.file == file) else { return };
+            own.is_shown = read.is_ok(); // else the one before would stand under its name
+            own.why = read.clone().err().unwrap_or_default();
+            own.clone()
+        };
+        self.gives_sounds(own.which, read.is_ok());
+        let clip = own.file.ends_with(".rdm") && nothing::is_animation(&own.why);
+        let shelf = self.shelf_of(own.which).filter(|_| clip);
+        let on = shelf.and_then(|shelf| motions::plays_on(&shelf.game, &own.file));
+        self.clip_on.replace(on);
+        let shelf = self.shelf_of(own.which).filter(|_| own.file.to_lowercase().ends_with(".rdm"));
+        let cfg = shelf.and_then(|shelf| owner::of(&shelf, &own.file));
+        self.owner.replace(cfg.map(|cfg| (own.file.clone(), cfg)));
+        match read {
+            Ok(()) => {
+                if !self.plays.borrow().is_same {
+                    self.rests.set(false);
+                } else if self.rests.get() {
+                    self.sounds.tell(Order::Rests(true)); // it holds their new ones too
+                }
+                self.finds.set(false);
+                let mut now = self.now.get();
+                now.watches = false;
+                self.now.set(now);
+                let has_time = self.plays.borrow().loops.is_some();
+                let window = self.window.get();
+                unsafe {
+                    if has_time {
+                        SetTimer(window, TIME, TIME_MS, null());
+                    } else {
+                        KillTimer(window, TIME);
+                    }
+                }
+                journal::notes(&format!("{} is shown", own.file));
+                if self.is_scene() {
+                    self.say(self.scene_told());
+                } else {
+                    let from = self.plays.borrow().from.clone();
+                    self.say(from); // the user would ask why a lone model looks so
+                }
+            }
+            Err(why) => {
+                self.say(format!("{} cannot be shown: {why}", own.lead.name));
+                self.lay_out();
+            }
+        }
+    }
+
+    /// The sounds of what is in the picture now.
+    fn gives_sounds(&self, which: Which, is_shown: bool) {
+        let own = Arc::clone(&self.plays.borrow().sounds);
+        let own = Some(own).filter(|own| is_shown && !own.is_empty());
+        let installs = self.installs.borrow();
+        let folder = installs.iter().find(|own| own.0 == which).map(|own| own.1.clone());
+        let region = self.plays.borrow().region.clone();
+        self.sounds.shows(folder.zip(own).map(|(folder, asked)| Heard { folder, asked, region }));
+    }
+
+    /// The objects of the game that are kept under *what*, as the settings have them.
+    fn marked(&self, what: &str) -> (String, String) {
+        let name = format!("{what} {}", self.which.get().map_or("", is));
+        let own = self.kept.borrow().get(&name).unwrap_or_default().into();
+        (name, own)
+    }
+
+    fn starred(&self) -> Vec<Marked> {
+        self.called_now(marked::listed(&self.marked(STARRED).1))
+    }
+
+    /// The object on show is called as that *shelf* calls it, which may be in another language than before.
+    fn renames(&self, shelf: &Shelf) {
+        let mut object = self.object.borrow_mut();
+        let Some(own) = object.as_mut().filter(|own| own.which == shelf.which()) else { return };
+        self.about.forgets();
+        let lead = leads::of(shelf, &own.file);
+        if lead.section != leads::OTHERS {
+            own.lead = lead;
+        }
+    }
+
+    /// *all*, called as the list calls them now.
+    fn called_now(&self, mut all: Vec<Marked>) -> Vec<Marked> {
+        let Some(shelf) = self.shelf() else { return all };
+        for (file, name) in &mut all {
+            if let Some(now) = shelf.name_of(file) {
+                *name = now.into();
+            }
+        }
+        all
+    }
+
+    /// What was looked at last. A favorite is listed there already.
+    fn recent(&self) -> Vec<Marked> {
+        let (starred, mut all) = (self.starred(), self.called_now(marked::listed(&self.marked(RECENT).1)));
+        all.retain(|own| !marked::holds(&starred, &own.0));
+        all
+    }
+
+    /// Only what was looked at for a while, not all that one passes by in the list.
+    fn remembers(&self) {
+        let object = self.object.borrow().clone();
+        let is_kept =
+            |own: &Object| own.is_shown && own.file != SCENE && own.file.ends_with(".cfg");
+        let Some(own) = object.filter(is_kept) else { return };
+        let (name, before) = self.marked(RECENT);
+        self.keeps(&name, &marked::looked_at(&before, &own.file, &own.lead.name));
+    }
+
+    fn stars(&self) {
+        let own = self.object.borrow().clone();
+        let Some(own) = own else {
+            return self.say("Open an object first; then Ctrl+D makes it a favorite".into());
+        };
+        if own.file == SCENE {
+            return self.say("A scene is kept with Scene > Save…".into());
+        }
+        if is_saved(&own.file) {
+            return self.say("Open it again with Open Blender project…".into());
+        }
+        if !own.file.ends_with(".cfg") {
+            return self.say("Only an object with a .cfg can be a favorite".into());
+        }
+        let (name, before) = self.marked(STARRED);
+        let (all, is_one) = marked::starred(&before, &own.file, &own.lead.name);
+        self.keeps(&name, &all);
+        let how = if is_one { "is now" } else { "is no longer" };
+        self.say(format!("{} {how} a favorite", own.lead.name));
+    }
+
+    /// Open the list at that *file*, whatever was searched or left out before.
+    fn finds_in_list(&self, file: &str) {
+        self.is_listed.set(true);
+        self.filters.lets_in(file);
+        self.show_filters();
+        let name = file.rsplit('/').next().unwrap_or(file);
+        unsafe { SetWindowTextW(self.search.get(), wide(name).as_ptr()) };
+        self.lists();
+        let stands = || {
+            let place = inner(self.places.get().list, 1);
+            self.list.stands_at(file, &place, self.letters.borrow().line)
+        };
+        let mut is_there = stands();
+        if !is_there {
+            self.filters.hides_low.set(false);
+            self.lists();
+            is_there = stands();
+        }
+        if !is_there {
+            self.say(format!("{name} is not in the list"));
+        }
+        self.lay_out();
+    }
+
+    fn opens_marked(&self, own: Option<&Marked>) {
+        if let (Some((file, _)), Some(shelf)) = (own, self.shelf()) {
+            let lead = leads::of(&shelf, file);
+            self.shows(Some(Chosen { lead, file: file.clone() }));
+        }
+    }
+
+    /// Open a menu under the part that does *does*; what the user takes is done.
+    /// That part of the main menu alone, under its button.
+    fn opens_menu(&self, title: &str) {
+        let found = menus::main(self.now()).into_iter().find_map(|own| match own {
+            Line::Inside(name, lines) if name == title => Some(lines),
+            _ => None,
+        });
+        self.asks(Does::Menu, &found.unwrap_or_default());
+    }
+
+    /// Whether the picture is that of an object, also of one that is still read.
+    fn has_view(&self) -> bool {
+        self.page.get() == Page::Assets
+            && self.has_text.get().is_none()
+            && self.object.borrow().is_some()
+    }
+
+    /// Whether a model can be seen.
+    fn sees_model(&self) -> bool {
+        self.page.get() == Page::Assets
+            && self.has_text.get().is_none()
+            && self.object.borrow().as_ref().is_some_and(|own| own.is_shown)
+    }
+
+    fn asks(&self, does: Does, lines: &[Line]) {
+        let part = self.parts.borrow().iter().find(|own| own.does == Some(does)).cloned();
+        let Some(part) = part else { return };
+        let mut at = Point { x: part.place.left, y: part.place.bottom };
+        let least = if part.kind == Kind::Choice { part.place.right - part.place.left } else { 0 };
+        let window = self.window.get();
+        unsafe { ClientToScreen(window, &mut at) };
+        let above = at.y - (part.place.bottom - part.place.top);
+        self.asks_at(lines, Under { x: at.x, y: at.y, above, least });
+    }
+
+    /// For a menu or a hint: the window can be drawn, or get others, while that is open.
+    /// A panel came to a screen with another scale (*long*: where Windows wants it), or the text
+    /// was made larger: new letters for it and its fields. It has to be laid out after that.
+    fn letters_anew(
+        &self,
+        window: Pointer,
+        long: isize,
+        (keep, fields): (&RefCell<Option<Letters>>, &[Pointer]),
+    ) {
+        let dpi = unsafe { GetDpiForWindow(window) } as i32;
+        let own = Letters::new(dpi, self.now.get().is_larger);
+        let font = own.font(Font::Usual) as usize;
+        let before = keep.replace(Some(own));
+        for &field in fields {
+            unsafe { SendMessageW(field, SET_FONT, font, 1) };
+        }
+        drop(before); // not before its font is out of use
+        if let Some(&Rect { left, top, .. }) = unsafe { (long as *const Rect).as_ref() } {
+            let how = NO_ACTIVATE_NO_ORDER | 1; // SWP_NOSIZE
+            unsafe { SetWindowPos(window, null_mut(), left, top, 0, 0, how) };
+        }
+    }
+
+    fn own_letters(&self) -> Letters {
+        let dpi = unsafe { GetDpiForWindow(self.window.get()) } as i32;
+        Letters::new(dpi, self.now.get().is_larger)
+    }
+
+    fn asks_at(&self, lines: &[Line], under: Under) {
+        if tour::is_on() {
+            return self.tells_menu(lines);
+        }
+        let letters = self.own_letters();
+        let taken = popup::ask(self.window.get(), lines, self.theme(), &letters, under);
+        if let Some(does) = taken {
+            self.does(does);
+        }
+    }
+
+    fn does(&self, does: Does) {
+        let turn = |own: &Cell<bool>| {
+            own.set(!own.get());
+            self.lay_out();
+        };
+        let tells = |told| {
+            let _ = self.tell.send(told); // the picture is gone only when all closes
+        };
+        let mut now = self.now();
+        match does {
+            Does::Menu => self.asks(does, &menus::main(now)),
+            Does::Open(page) => {
+                self.page.set(page);
+                self.lay_out();
+            }
+            Does::Games => {
+                let installs = self.installs.borrow();
+                let now = installs.iter().position(|own| Some(own.0) == self.which.get());
+                let names = called(&installs).into_iter().enumerate();
+                let line = |(at, own)| Line::choice(own, now == Some(at), Does::Game(at));
+                let mut lines: Vec<Line> = names.map(line).collect();
+                drop(installs);
+                if let Some(shelf) = self.shelf() {
+                    lines.push(Line::Rule);
+                    lines.push(match crate::language::choices(&shelf.game) {
+                        Some((names, kept)) => {
+                            let is = |own: &String| kept.as_ref() == Some(own);
+                            let of = |(at, own): (usize, &String)| {
+                                Line::choice(own.as_str(), is(own), Does::Language(Some(at)))
+                            };
+                            let usual = Line::choice(crate::language::usual(shelf.game.which), kept.is_none(), Does::Language(None));
+                            let all = std::iter::once(usual).chain(names.iter().enumerate().map(of));
+                            Line::Inside("Language of the names".into(), all.collect())
+                        }
+                        None => {
+                            let why = "Language of the names: English (those of the game were not found)";
+                            Line::new(why, "", Does::NotNow)
+                        }
+                    });
+                }
+                self.asks(does, &lines);
+            }
+            Does::Game(at) => {
+                let own = self.installs.borrow().get(at).cloned();
+                own.into_iter().for_each(|(which, folder)| self.takes_game(which, folder));
+            }
+            Does::Language(own) => {
+                let all = self.shelf().and_then(|own| crate::language::choices(&own.game));
+                let name = all.zip(own).and_then(|(all, at)| all.0.get(at).cloned());
+                if let Some(which) = self.which.get() {
+                    self.keeps(crate::language::name(which), &name.unwrap_or_default());
+                    // Only this game is read anew, also while the other one is on its way.
+                    self.shelves.borrow_mut().retain(|own| own.which() != which);
+                    self.opens(which);
+                }
+            }
+            Does::List if self.is_listed.get() && self.page.get() == Page::Assets => {
+                turn(&self.is_listed);
+            }
+            Does::List => self.looks_for(),
+            Does::ClearSearch => {
+                unsafe { SetWindowTextW(self.search.get(), wide("").as_ptr()) };
+                self.lists();
+                unsafe { SetFocus(self.search.get()) };
+            }
+            Does::Find => self.finds(),
+            Does::Kinds => {
+                let there = self.shelf().map_or_else(Vec::new, |own| leads::kinds(&own));
+                let line = |(at, own): (usize, &(&str, _))| {
+                    Line::choice(own.0, Some(at) == self.filters.kind(), Does::OfKind(at))
+                };
+                let all = KINDS.iter().enumerate().filter(|own| there.contains(&own.0));
+                self.asks(does, &all.map(line).collect::<Vec<_>>());
+            }
+            Does::OfKind(kind) => {
+                self.filters_by(TYPES, &KINDS[kind].1.join(","));
+            }
+            Does::Filters => turn(&self.has_filters),
+            Does::Paths => turn(&self.list.paths),
+            Does::Sections => {
+                self.list.flat.set(!self.list.flat.get());
+                self.list.lay();
+                let place = inner(self.places.get().list, 1);
+                self.list.sees_chosen(&place, self.letters.borrow().line);
+                self.lay_out();
+            }
+            Does::HideLow => {
+                self.filters.hides_low.set(!self.filters.hides_low.get());
+                self.lists();
+            }
+            Does::ClearFilters => {
+                self.filters.clear();
+                self.show_filters();
+                self.list.paths.set(false);
+                self.list.flat.set(false);
+                self.does(Does::ClearSearch);
+            }
+            Does::Choices(field) => {
+                self.offers(field);
+                let shown = self.filters.shown(field);
+                let line = |(at, own): (usize, &String)| {
+                    Line::choice(own.as_str(), *own == shown, Does::Choice(field, at))
+                };
+                let lines: Vec<Line> =
+                    self.filters.choices.borrow().iter().enumerate().map(line).collect();
+                self.asks(does, &lines);
+            }
+            Does::Choice(field, number) => {
+                let own = self.filters.choices.borrow().get(number).cloned();
+                self.filters_by(field, &own.unwrap_or_default());
+            }
+            Does::EndFilter(field) => self.filters_by(field, ""),
+            Does::Meant(number) => {
+                let own = self.meant.borrow().get(number).cloned();
+                self.does(Does::ClearSearch);
+                self.opens_marked(own.as_ref());
+            }
+            Does::Recent(number) => self.opens_marked(self.recent().get(number)),
+            Does::Favorite(number) => self.opens_marked(self.starred().get(number)),
+            Does::ClearRecent => {
+                self.keeps(&self.marked(RECENT).0, "");
+                self.lay_out();
+                self.say("The recent objects are forgotten; favorites stay".into());
+            }
+            Does::Star => self.stars(),
+            Does::Scene(own) => self.does_scene(own),
+            Does::Arrange(own) => self.does_arrange(own),
+            Does::LightSettings => self.sets_light(),
+            Does::Lighting(own) => self.does_light(own),
+            Does::GraphicsSettings => self.sets_graphics(),
+            Does::Graphics(own) => self.does_graphics(own),
+            Does::Info => {
+                // Asked for without room it stays asked for, as in Python (toggle_about).
+                self.has_info.set(!self.sees_info());
+                self.keeps(INFO, if self.has_info.get() { "on" } else { "off" });
+                self.lay_out();
+                let has_object = self.object.borrow().is_some();
+                if self.has_info.get() && !self.sees_info() && has_object {
+                    self.say("Make the window wider to see Info".into());
+                }
+            }
+            Does::More => {
+                let lines = menus::more(now, self.picture_lines(), self.model_lines());
+                self.asks(does, &lines);
+            }
+            Does::Neighbour(is_next) => {
+                let Some(which) = self.which.get() else { return };
+                let file = self.trails.borrow_mut().goes(which, is_next);
+                self.opens_marked(file.map(|file| (file, String::new())).as_ref());
+            }
+            Does::CopyName | Does::CopyPath => {
+                let own = self.object.borrow().clone();
+                if let Some(own) = own {
+                    let is_name = does == Does::CopyName;
+                    self.copies(if is_name { &own.lead.name } else { &own.file });
+                }
+            }
+            Does::CopyArchive | Does::OnlyFolder | Does::TakesFolder => {
+                let own = self.object.borrow().as_ref().map(|own| own.file.to_lowercase());
+                let Some(file) = own else { return };
+                let folder = file.rsplit_once('/').map_or("", |own| own.0);
+                match does {
+                    Does::OnlyFolder => self.filters_by(FOLDER, folder),
+                    Does::TakesFolder => {
+                        self.entries.set(Field::Folders, &format!("{folder}/"));
+                        self.does(Does::Extract(Act::Own));
+                    }
+                    _ => {
+                        let shelf = self.shelf();
+                        let own = shelf.as_ref().and_then(|own| own.game.archive_of(&file));
+                        own.into_iter().for_each(|own| self.copies(own));
+                    }
+                }
+            }
+            Does::Copies(number) => {
+                let own = self.about.copied(number);
+                own.into_iter().for_each(|own| self.copies(&own));
+            }
+            Does::Goes(list, number) => {
+                let to = self.about.leads_to(list, number);
+                if let (Some(file), Some(shelf)) = (to, self.shelf()) {
+                    self.shows(Some(Chosen { lead: leads::of(&shelf, &file), file }));
+                }
+            }
+            Does::MoreLinks(list) => {
+                self.about.shows_whole(list);
+                self.lay_out();
+            }
+            Does::Still => self.shows_still(),
+            Does::Images => {
+                self.sees_still.set(false);
+                // From one of the list back to all of them, else to those of the object.
+                self.has_text.set(None);
+                if !(self.images.leaves() && self.has_thumbs.get()) {
+                    self.has_thumbs.set(false);
+                    self.has_images.set(true);
+                }
+                self.lay_out();
+            }
+            Does::Opens(what) => match journal::place(what) {
+                Some(own) => self.opens_folder(&own),
+                None if what == journal::Log::Problems => {
+                    self.say("No problems logged yet".into());
+                }
+                None => self.say("Nothing is logged yet: open an object first".into()),
+            },
+            Does::FullReport => {
+                self.texts.is_report.set(true);
+                self.entries.set(Field::InText, "");
+                self.lay_out();
+            }
+            Does::Compares => self.swaps(),
+            Does::Text(what) => {
+                self.goes_to_edited(what);
+                self.texts.is_report.set(false);
+                self.from_table.set(None);
+                let is_there = self.object.borrow().is_some();
+                self.has_text.set(is_there.then_some(what));
+                self.lay_out();
+            }
+            Does::Deep => {
+                now.deep = !now.deep;
+                self.now.set(now);
+                if matches!(self.has_text.get(), Some(What::Needs { .. })) {
+                    self.has_text.set(Some(What::Needs { deep: now.deep }));
+                }
+                self.lay_out();
+            }
+            Does::Details => {
+                now.has_details = !now.has_details;
+                self.now.set(now);
+                self.keeps(DETAILS, if now.has_details { "on" } else { "off" });
+                self.lay_out();
+            }
+            Does::Finds(is_next) => {
+                self.texts.steps(is_next);
+                self.lay_out();
+            }
+            Does::CopyMarked => self.copies(&self.texts.marked()),
+            Does::CopyText => self.copies(&self.texts.text()),
+            Does::CopyLink => self.texts.link().into_iter().for_each(|own| self.copies(&own)),
+            Does::TurnsSection => {
+                self.list.turns_section();
+                self.lay_out();
+            }
+            Does::OpenOwner => {
+                let file = self.object.borrow().as_ref().map(|own| own.file.clone());
+                let clip = self.clip_on.take();
+                if let (Some(file), Some(shelf)) = (file, self.shelf())
+                    && let Some((file, starts)) =
+                        clip.or_else(|| owner::of(&shelf, &file).map(|own| (own, None)))
+                {
+                    self.starts.set(starts);
+                    self.shows(Some(Chosen { lead: leads::of(&shelf, &file), file }));
+                }
+            }
+            Does::OpenLink => {
+                if let (Some(file), Some(shelf)) = (self.texts.link(), self.shelf()) {
+                    self.shows(Some(Chosen { lead: leads::of(&shelf, &file), file }));
+                }
+            }
+            Does::Model if self.has_text.get().is_some() && self.has_only_text() => {}
+            Does::Model => {
+                self.has_text.set(None);
+                self.has_images.set(false);
+                self.has_thumbs.set(false);
+                self.lay_out();
+            }
+            Does::Thumbnails => {
+                if let Some(shelf) = self.shelf() {
+                    self.has_text.set(None);
+                    self.has_thumbs.set(true);
+                    self.listen.closes();
+                    self.images.lists(shelf, &self.list.files(), &self.asks_images);
+                }
+                self.lay_out();
+            }
+            Does::Image(number) => {
+                let which = self.object.borrow().as_ref().map(|own| own.which);
+                let which = if self.has_thumbs.get() { self.which.get() } else { which };
+                if let Some(shelf) = which.and_then(|own| self.shelf_of(own)) {
+                    self.images.opens(number, shelf, &self.asks_images);
+                }
+                self.lay_out();
+            }
+            Does::Zoom(act) => {
+                self.images.zoom().does(act);
+                self.lay_out();
+            }
+            Does::InList => self.images.path().iter().for_each(|own| self.finds_in_list(own)),
+            Does::ImageKinds => {
+                let (kinds, own) = (self.images.kinds(), self.images.role());
+                let roles = std::iter::once("").chain(kinds.iter().map(|own| own.0));
+                let line = |role: &'static str| {
+                    let text = Images::label(role, &kinds);
+                    let text = text.split(" of ").next().unwrap_or_default();
+                    Line::choice(text, role == own, Does::OfImages(role))
+                };
+                self.asks(does, &roles.map(line).collect::<Vec<_>>());
+            }
+            Does::OfImages(role) => {
+                self.images.chooses(role);
+                self.lay_out();
+            }
+            Does::Play => {
+                self.rests.set(!self.rests.get());
+                tells(Told::Rests(self.rests.get()));
+                self.sounds.tell(Order::Rests(self.rests.get()));
+                self.lay_out();
+            }
+            Does::Frame(is_next) => {
+                if self.object.borrow().as_ref().is_some_and(|own| own.is_shown)
+                    && !self.sees_images()
+                    && self.plays.borrow().loops.is_some()
+                {
+                    self.rests.set(true);
+                    self.sounds.tell(Order::Rests(true));
+                    tells(Told::Frames(if is_next { 1 } else { -1 }));
+                    self.lay_out();
+                }
+            }
+            Does::Sequences => {
+                let plays = self.plays.borrow().clone();
+                let line = |own: &Choice| {
+                    let is_shown = plays.picks.sequence == Some(own.id);
+                    Line::choice(own.text.as_str(), is_shown, Does::Sequence(Some(own.id)))
+                };
+                let is_usual = plays.picks.sequence.is_none();
+                let usual = Line::choice(bars::GAME_DEFAULT, is_usual, Does::Sequence(None));
+                let all = std::iter::once(usual).chain(plays.sequences.iter().map(line));
+                self.asks(does, &all.collect::<Vec<_>>());
+            }
+            Does::States => {
+                let plays = self.plays.borrow().clone();
+                let line = |own: &Choice| {
+                    Line::choice(own.text.as_str(), own.id == plays.state, Does::State(own.id))
+                };
+                self.asks(does, &plays.states.iter().map(line).collect::<Vec<_>>());
+            }
+            Does::Models => self.asks(does, &self.model_lines()),
+            Does::Ships => {
+                let plays = self.plays.borrow().clone();
+                let shown = plays.picks.ship.or(plays.ships.first().map(|own| own.id));
+                let line = |own: &Choice| {
+                    Line::choice(own.text.as_str(), shown == Some(own.id), Does::Ship(own.id))
+                };
+                self.asks(does, &plays.ships.iter().map(line).collect::<Vec<_>>());
+            }
+            Does::Ship(ship) => {
+                let picks = self.plays.borrow().picks;
+                self.picks(Picks { ship: Some(ship), ..picks });
+            }
+            Does::Goto | Does::Time => {}
+            Does::Sequence(sequence) => {
+                let picks = self.plays.borrow().picks;
+                self.picks(Picks { sequence, ..picks });
+            }
+            Does::Level(level) => {
+                let picks = self.plays.borrow().picks;
+                self.picks(Picks { level, ..picks });
+            }
+            Does::OneModel(model) => {
+                let picks = self.plays.borrow().picks;
+                self.picks(Picks { model, ..picks });
+            }
+            Does::State(state) => {
+                let picks = self.plays.borrow().picks;
+                self.picks(Picks { state: Some(state), ..picks });
+            }
+            Does::NotNow => {}
+            Does::Part(own) => tells(Told::Part(own)),
+            Does::Counts => {
+                now.counts = !now.counts;
+                self.now.set(now);
+                tells(Told::Counts(now.counts));
+            }
+            Does::Watches if self.finds.get() => self.flashes(ONE_AT_A_TIME),
+            Does::Watches => {
+                now.watches = !now.watches;
+                self.now.set(now);
+                tells(Told::Watches(now.watches));
+                if now.watches {
+                    self.flashes(WATCHES);
+                }
+            }
+            Does::FindsLimit if now.watches => self.flashes(ONE_AT_A_TIME),
+            Does::FindsLimit => {
+                self.finds.set(true);
+                tells(Told::FindsLimit);
+            }
+            Does::Parts => {
+                let mut now = self.now.get();
+                now.has_parts = !now.has_parts;
+                self.now.set(now);
+                self.outline.has_keys.set(false);
+                self.lay_out();
+            }
+            Does::Tree(own) => self.does_tree(own),
+            Does::Row(row) => {
+                if let Some(Some(own)) = self.outline.marker(row) {
+                    self.shows_markers(true);
+                    tells(Told::Marks(Some(own)));
+                }
+                if let Some(own) = self.outline.chooses(row) {
+                    tells(Told::Chooses(own));
+                }
+                self.lay_out();
+            }
+            Does::Eye(row) if self.outline.marker(row) == Some(None) => {
+                self.shows_markers(!now.wishes.markers);
+            }
+            Does::Eye(row) => {
+                let own = self.outline.eye(row, &self.picked.borrow().hidden);
+                own.into_iter().for_each(|own| tells(Told::Hides(own)));
+            }
+            Does::OnlyRow => {
+                let own = self.outline.alone(&self.picked.borrow().hidden);
+                own.into_iter().for_each(|own| tells(Told::Hides(own)));
+            }
+            Does::OpensRow(row) => {
+                self.outline.turns(row, None);
+                self.lay_out();
+            }
+            Does::SortParts(by_triangles) => {
+                self.outline.sorts(by_triangles);
+                self.lay_out();
+            }
+            Does::MoreFacts => {
+                turn(&self.outline.has_all);
+                self.lay_out();
+            }
+            Does::ClearParts => self.entries.set(Field::Parts, ""),
+            Does::ResetCamera => tells(Told::Does(Event::Key(crate::picture::HOME))),
+            Does::Sees(own) => {
+                now.wishes.take(own);
+                self.now.set(now);
+                self.last_grid.set(now.wishes.grid.or(self.last_grid.get()));
+                tells(Told::Sees(own));
+                match own {
+                    Sees::Grid(look) => {
+                        let name = LOOKS.iter().find(|own| own.1 == look);
+                        name.into_iter().for_each(|own| self.keeps(GRID, own.0));
+                    }
+                    Sees::Plot(own) => self.keeps(PLOT, if own { "on" } else { "off" }),
+                    Sees::Surprise(own) => self.keeps(SURPRISE, if own { "on" } else { "off" }),
+                    _ => {}
+                }
+                self.explains(own);
+                self.light_changed();
+            }
+            Does::CopyPicture => {
+                let is_shown = self.object.borrow().as_ref().is_some_and(|own| own.is_shown);
+                if self.sees_pictures() {
+                    if let Some((pixels, size)) = self.images.copied() {
+                        let owner = self.window.get() as isize;
+                        self.say(saved::to_clipboard(&pixels, size, owner));
+                    }
+                } else if is_shown && !self.sees_images() {
+                    tells(Told::Copies(self.window.get() as isize));
+                }
+            }
+            Does::FindGames => {
+                let found = installed(&self.kept.borrow());
+                *self.installs.borrow_mut() = found;
+                self.opens_any();
+            }
+            Does::GameFolder => self.takes_folder(),
+            Does::SavePicture => {
+                let own = self.object.borrow().as_ref().filter(|own| own.is_shown).map(|own| {
+                    let name = own.file.rsplit_once('/').map_or(own.file.as_str(), |own| own.1);
+                    name.rsplit_once('.').map_or(name, |own| own.0).to_string()
+                });
+                own.into_iter().for_each(|own| tells(Told::Saves(own)));
+            }
+            // Their keys do nothing while no object is open: the menu has both grey then.
+            Does::Exploded | Does::Slicing if !self.sees_model() => {}
+            // Off it goes at any time, as when one comes from an object that had a model.
+            Does::Exploded if !now.is_exploded && self.has_only_effects() => {}
+            Does::Slicing if !now.is_sliced && self.has_only_effects() => {}
+            Does::Exploded => {
+                now.is_exploded = !now.is_exploded;
+                self.now.set(now);
+                tells(Told::Opens(Opens::View(now.is_exploded)));
+                self.lay_out();
+            }
+            Does::Explode | Does::Slice | Does::Ground => {}
+            Does::LevelGround => self.grounds(0),
+            Does::HasGround => {
+                now.has_ground = !now.has_ground;
+                self.now.set(now);
+                self.lay_out();
+            }
+            Does::Slicing => self.slices(Slices::Shown(!now.is_sliced)),
+            Does::FlipSlice => self.slices(Slices::Flip),
+            Does::SlicesWith => {
+                let own = self.sliced.get().with;
+                let line = |it: With| Line::choice(it.name(), it == own, Does::SliceWith(it));
+                self.asks(does, &With::all().map(line).collect::<Vec<_>>());
+            }
+            Does::SliceWith(own) => {
+                self.slices(Slices::With(own));
+                if own.is_hole() {
+                    self.flashes(slice_tool::HOW_TO_PLACE);
+                }
+            }
+            Does::Together => tells(Told::Opens(Opens::Together)),
+            Does::Directions => {
+                let own = self.opened.get().direction;
+                let line = |(it, name): (Direction, &str)| {
+                    Line::choice(name, it == own, Does::Direction(it))
+                };
+                self.asks(does, &Direction::ALL.map(line));
+            }
+            Does::Direction(own) => tells(Told::Opens(Opens::Toward(own))),
+            Does::Turntable => {
+                tells(Told::Opens(Opens::Turntable(!self.opened.get().turns)));
+            }
+            Does::Shows => self.asks(does, &menus::shows(now)),
+            Does::Show(name) => tells(Told::Plays(name)),
+            Does::Shot(number) => tells(Told::Films(number)),
+            Does::LookMenu => {
+                let picked = self.picked.borrow().clone();
+                self.asks(does, &menus::view(now, self.level_lines(), &picked, self.has_lines()));
+            }
+            Does::LightMenu => self.asks(does, &menus::light(now, self.plays.borrow().at_night)),
+            Does::SoundMenu => self.asks(does, &self.sounds.lines()),
+            Does::Sounds => self.sounds.turns(),
+            Does::Volume(own) => self.sounds.takes_level(own),
+            Does::Once(own) => self.sounds.once(own),
+            Does::Listen => {
+                self.listen.turns();
+                unsafe { SetTimer(self.window.get(), LISTEN, TIME_MS, null()) };
+                self.lay_out();
+            }
+            Does::Heard | Does::HeardTime => {}
+            Does::Wait(way) => {
+                now.waits = way;
+                self.now.set(now);
+                tells(Told::Waits(now.waits));
+                self.keeps(V_SYNC, way.word());
+                self.graphics_changed();
+            }
+            Does::FullScreen => self.fills_screen(),
+            Does::Theme(number) => {
+                now.theme = number;
+                self.now.set(now);
+                self.paint_frame();
+                self.keeps(THEME, THEMES[number].name);
+                self.lay_out();
+            }
+            Does::Larger => {
+                now.is_larger = !now.is_larger;
+                self.now.set(now);
+                self.keeps(LARGER, if now.is_larger { "on" } else { "off" });
+                self.scale();
+            }
+            Does::ResetWindow => unsafe {
+                ShowWindow(self.window.get(), 9); // SW_RESTORE
+                let scaled = |own: i32| own * GetDpiForWindow(self.window.get()) as i32 / USUAL_DPI;
+                let (across, down) = (scaled(WIDE), scaled(HIGH));
+                SetWindowPos(self.window.get(), null_mut(), 40, 40, across, down, 0x4);
+                placed::puts(self.window.get(), ""); // in the middle, and no larger than the screen
+            },
+            Does::Keys => self.shows_shortcuts(),
+            Does::About => self.tells(
+                TITLE,
+                concat!(
+                    "Version ",
+                    env!("CARGO_PKG_VERSION"),
+                    "\n\nAn unofficial fan tool. It reads the archives of Anno 117 and 1800 in the \
+                     order the game loads them.\n\nWhat each version brought: Help > What's new."
+                ),
+            ),
+            Does::Changes => {
+                let look = (self.theme(), self.own_letters());
+                let shown =
+                    paper::show(self.window.get(), look, (WHATS_NEW, &changes()), (None, false));
+                shown.err().into_iter().for_each(|why| self.say(why));
+            }
+            Does::Manual => self.reads_manual(),
+            Does::Quit => self.closes(),
+            Does::ExtractWhat(number) => {
+                self.extract.what.set(number);
+                self.lay_out();
+            }
+            Does::Extract(act) => self.acts(act),
+            Does::MoreOptions => {
+                turn(&self.more_options);
+                self.keeps(MORE_OPTIONS, if self.more_options.get() { "on" } else { "off" });
+            }
+            Does::MoreTools => {
+                turn(&self.more_tools);
+                self.keeps(MORE_TOOLS, if self.more_tools.get() { "on" } else { "off" });
+            }
+        }
+    }
+
+    /// The object is a file that has neither a model nor pictures.
+    fn has_only_text(&self) -> bool {
+        self.object.borrow().as_ref().is_some_and(|own| !has_model(&own.file))
+    }
+
+    fn tells(&self, title: &str, text: &str) {
+        if tour::instead("a box", &format!("{title} | {text}")) {
+            return;
+        }
+        // The program's own box, in its colours, not the light one of Windows.
+        self.chooses(title, text, &["Close"]);
+    }
+
+    /// The README.md beside the program, or in a folder above it.
+    fn reads_manual(&self) {
+        let own = std::env::current_exe().unwrap_or_default();
+        let found = own.ancestors().map(|own| own.join("README.md")).find(|own| own.is_file());
+        let Some(file) = found else { return self.say("NOT FOUND: README.md".into()) };
+        let file = file.display().to_string();
+        if tour::instead("opens", &file) {
+            return;
+        }
+        let (how, file) = (wide("open"), wide(&file));
+        let (window, how, file) = (self.window.get(), how.as_ptr(), file.as_ptr());
+        unsafe { ShellExecuteW(window, how, file, null(), null(), SHOWN) };
+    }
+
+    fn copies(&self, text: &str) {
+        if !saved::text_to_clipboard(self.window.get(), text) {
+            return self.say("Another program has the clipboard".into());
+        }
+        self.say(match text.lines().count() {
+            0 | 1 => format!("Copied: {text}"),
+            many => {
+                let first = text.lines().next().unwrap_or_default();
+                format!("Copied: {first} and {} more", list::thousands(many - 1))
+            }
+        });
+    }
+
+    /// The picture fills the whole screen, or does not any more.
+    fn fills_screen(&self) {
+        let window = self.window.get();
+        let is_seen = self.object.borrow().as_ref().is_some_and(|own| own.is_shown);
+        // Out of it one always comes.
+        if self.before.get().is_none() && !is_seen {
+            return self.say("Open a 3D model first".into());
+        }
+        let (style, place) = if let Some(before) = self.before.take() {
+            before
+        } else {
+            let (mut place, mut info) = (Rect::default(), Monitor::default());
+            info.size = size_of::<Monitor>() as u32;
+            unsafe {
+                GetWindowRect(window, &mut place);
+                self.before.set(Some((GetWindowLongPtrW(window, STYLE), place)));
+                GetMonitorInfoW(MonitorFromWindow(window, 2), &mut info); // the nearest one
+            }
+            (POPUP as isize, info.whole)
+        };
+        let Rect { left, top, right, bottom } = place;
+        unsafe {
+            SetWindowLongPtrW(window, STYLE, style);
+            let (across, down) = (right - left, bottom - top);
+            SetWindowPos(window, null_mut(), left, top, across, down, FRAME_CHANGED);
+            let is_full = self.before.get().is_some();
+            self.bar_rests.turns(is_full);
+            if is_full {
+                SetTimer(window, REST, rests::CHECK_MS, null());
+            } else {
+                KillTimer(window, REST);
+            }
+        }
+        self.lay_out();
+    }
+
+    /// A key while the window itself has them, and not the picture or a field; whether it was one
+    /// for the list or the picture. What is on show has them as in the Python program, which gave
+    /// it the keyboard as soon as it was there; but the user can walk on through the list.
+    fn moves_or_turns(&self, key: usize) -> bool {
+        let is_first = self.is_walking.get() || !self.sees_model();
+        if is_first && self.moves(key) {
+            return true;
+        }
+        if matches!(key, LEFT | RIGHT) {
+            self.does(Does::Frame(key == RIGHT));
+            return true;
+        }
+        self.turns_picture(key as u32) || !is_first && self.moves(key)
+    }
+
+    /// Give the picture a key that turns its camera; whether it is one.
+    fn turns_picture(&self, key: u32) -> bool {
+        let own = key & !OPPOSITE;
+        let is_one = self.sees_model() && (Camera::knows(own) || matches!(own, HOME | HOME_KEY));
+        if is_one {
+            let _ = self.tell.send(Told::Does(Event::Key(key)));
+        }
+        is_one
+    }
+
+    /// A key for the list; whether it was one.
+    fn moves(&self, key: usize) -> bool {
+        let by = [(0x26, -1), (0x28, 1)].into_iter().find(|own| own.0 == key); // up, down
+        if let Some((_, by)) = by.filter(|_| unsafe { GetKeyState(SHIFT) } < 0) {
+            let (list, line) = (self.places.get().list, self.letters.borrow().line);
+            if list.right > list.left && self.list.extends(by, &inner(list, 1), line) {
+                self.lay_out();
+                return true;
+            }
+        }
+        let places = self.places.get();
+        if places.list.right <= places.list.left || self.list.is_empty() {
+            return false;
+        }
+        let line = self.letters.borrow().line;
+        let (is_one, chosen) = self.list.key(key, &inner(places.list, 1), line);
+        if is_one {
+            self.is_walking.set(self.is_walking.get() || key != ENTER);
+            let is_seen = self.is_on_show(chosen.as_ref());
+            self.shows(chosen.filter(|_| !is_seen));
+        }
+        is_one
+    }
+
+    /// Say it over the picture for some seconds.
+    fn flashes(&self, what: &str) {
+        if !what.is_empty() {
+            tour::instead("says over the picture", what);
+        }
+        self.note.says(what);
+        self.lay_notes();
+        let window = self.window.get();
+        unsafe {
+            if what.is_empty() {
+                KillTimer(window, NOTE);
+            } else {
+                SetTimer(window, NOTE, NOTE_MS, null());
+            }
+        }
+    }
+
+    fn lay_notes(&self) {
+        let has_object = self.object.borrow().as_ref().is_some_and(|own| own.is_shown);
+        let place = if has_object { self.places.get().picture } else { Rect::default() };
+        for own in [&self.note, &self.times] {
+            own.lay((self.theme(), self.own_letters()), place);
+        }
+    }
+
+    /// The boxes of the .ifo, from the list of parts.
+    fn shows_markers(&self, own: bool) {
+        let (mut now, own) = (self.now.get(), Sees::Markers(own));
+        now.wishes.take(own);
+        self.now.set(now);
+        let _ = self.tell.send(Told::Sees(own));
+        self.lay_out();
+    }
+
+    /// Whether it has joints, and boxes or outlines of an .ifo.
+    /// Whether that names the ground which it takes; and whether its ground can move.
+    fn has_lines(&self) -> [bool; 4] {
+        let plays = self.plays.borrow();
+        let has_plot = plays.markers.outlines.iter().any(|own| own.0 == "BuildBlocker");
+        let has_markers = !plays.markers.counts().is_empty();
+        [plays.joints > 0, has_markers, has_plot, plays.ground.is_some()]
+    }
+
+    /// Some switches change little that is seen at once: say what to look for (viewer_menu.py).
+    fn explains(&self, own: Sees) {
+        let joints = self.plays.borrow().joints;
+        match own {
+            Sees::Sides(true) => self.flashes(SIDES),
+            Sees::Inside(false) => self.flashes(FRONTS),
+            Sees::Bones(true) => {
+                let end = if joints == 1 { "" } else { "s" };
+                self.flashes(&format!("In orange: {} bone{end}", thousands(joints)));
+            }
+            Sees::Markers(true) => {
+                self.flashes(&ifo_lines::told(&self.plays.borrow().markers));
+            }
+            Sees::Signs(true) => self.flashes(&self.plays.borrow().signs.told()),
+            Sees::Sides(_)
+            | Sees::Inside(_)
+            | Sees::Bones(_)
+            | Sees::Markers(_)
+            | Sees::Signs(_) => {
+                self.flashes("");
+            }
+            _ => {}
+        }
+    }
+
+    /// What the user does with the parts tree.
+    fn does_tree(&self, own: tree::Act) {
+        let tells = |own| self.tell.send(Told::Opens(own)).unwrap_or_default();
+        match own {
+            tree::Act::Shows => {
+                self.tree.has_keys.set(false);
+                self.does(Does::Sees(Sees::Tree(!self.now.get().wishes.tree)));
+                self.lay_out();
+            }
+            tree::Act::Row(row) => {
+                let own = self.tree.key(row).filter(|_| self.tree.at() != Some(row));
+                own.into_iter().for_each(|own| self.tell.send(Told::Row(own)).unwrap_or_default());
+            }
+            tree::Act::Alone(row) => {
+                self.tree.key(row).into_iter().for_each(|own| tells(Opens::Place(own)));
+            }
+            tree::Act::Eye(row) => {
+                let own = self.tree.key(row).zip(self.tree.is_hidden(row));
+                own.into_iter().for_each(|(own, is)| tells(Opens::Hides(own, !is)));
+            }
+            tree::Act::Opens(row) => {
+                self.tree.turns(row, None);
+                self.lay_out();
+            }
+        }
+    }
+
+    /// A key while the parts tree has them; whether it was one for it.
+    fn keys_of_tree(&self, key: usize) -> bool {
+        let at = self.tree.at();
+        let does = match key {
+            DOWN | UP => self.tree.next(key == DOWN).map(tree::Act::Row),
+            LEFT | RIGHT => {
+                if at.is_some_and(|at| self.tree.turns(at, Some(key == RIGHT))) {
+                    self.lay_out();
+                } else if let Some(row) =
+                    at.filter(|_| key == LEFT).and_then(|at| self.tree.holder(at))
+                {
+                    // Of one that is shut it goes to the one that holds it, as Tk's lists do.
+                    self.does_tree(tree::Act::Row(row));
+                }
+                return true;
+            }
+            ENTER => at.map(tree::Act::Alone),
+            SPACE => at.map(tree::Act::Eye),
+            _ => return false,
+        };
+        does.into_iter().for_each(|own| self.does_tree(own));
+        true
+    }
+
+    /// A key while the list of parts has them; whether it was one for it.
+    fn keys_of_parts(&self, key: usize) -> bool {
+        let at = self.outline.at();
+        let does = match key {
+            DOWN | UP => self.outline.next(key == DOWN).map(Does::Row),
+            LEFT | RIGHT => {
+                let is_turned = at.is_some_and(|at| self.outline.turns(at, Some(key == RIGHT)));
+                if is_turned {
+                    self.lay_out();
+                }
+                return true;
+            }
+            SPACE => at.map(Does::Eye),
+            _ if key == usize::from(b'H') => {
+                let own = self.outline.hides(&self.picked.borrow().hidden);
+                let Some(own) = own else { return false };
+                let _ = self.tell.send(Told::Hides(own));
+                return true;
+            }
+            _ => return false,
+        };
+        does.into_iter().for_each(|own| self.does(own));
+        true
+    }
+
+    fn part_at(&self, x: i32, y: i32) -> Option<usize> {
+        self.part_where(x, y, |own| own.does.is_some())
+    }
+
+    /// The uppermost part there for which *is_one* holds.
+    fn part_where(&self, x: i32, y: i32, is_one: impl Fn(&Part) -> bool) -> Option<usize> {
+        let parts = self.parts.borrow();
+        let is_in = holds(&self.places.get().images, x, y);
+        parts.iter().rposition(|own| {
+            let is_hidden = matches!(own.does, Some(Does::Image(_))) && !is_in;
+            is_one(own) && !is_hidden && holds(&own.place, x, y)
+        })
+    }
+
+    /// The picture frames what the row of the parts tree under the mouse stands for.
+    fn points_row(&self, near: Option<usize>) {
+        let row = near.and_then(|own| match self.parts.borrow().get(own)?.does {
+            Some(Does::Tree(tree::Act::Row(row))) => self.tree.key(row),
+            _ => None,
+        });
+        if self.under_row.replace(row) != row {
+            self.tell.send(Told::Under(row)).unwrap_or_default();
+        }
+    }
+
+    /// Over the time line stands the time that a click there goes to.
+    fn points(&self, x: i32, y: i32) {
+        let is_held = self.slides.get().is_some_and(|own| own.0 == Does::Goto);
+        let line = self.parts.borrow().iter().find(|own| own.does == Some(Does::Goto)).cloned();
+        let place = line.map(|own| own.place).filter(|own| is_held || holds(own, x, y));
+        let own = place.zip(self.plays.borrow().loops);
+        let Some((place, own)) = own else {
+            if !self.pointed.is_empty() {
+                self.pointed.says("");
+                self.pointed.stands_over((self.theme(), self.own_letters()), 0, Rect::default());
+            }
+            return;
+        };
+        let (left, right) = (place.left + part::KNOB, place.right - part::KNOB);
+        let x = x.clamp(left, right.max(left));
+        let share = (x - left) as f32 / (right - left).max(1) as f32;
+        self.pointed.says(&clock::written(own.second(share), own.length));
+        self.pointed.stands_over((self.theme(), self.own_letters()), x, place);
+    }
+
+    /// A key while the frame stands round a part; whether it was for that.
+    fn keys_of_ring(&self, key: usize) -> bool {
+        let part = self.ring.part(&self.parts.borrow());
+        let Some(part) = part.map(|at| self.parts.borrow()[at].clone()) else { return false };
+        let Part { place, kind, does: Some(does), .. } = part else { return false };
+        if let (Does::Image(number), Kind::Card) = (does, kind)
+            && let Some(to) = self.images.moved(number, key)
+        {
+            self.images.sees(to);
+            self.ring.stands_at(Does::Image(to));
+            self.lay_out();
+            return true;
+        }
+        match (key, ring::share(kind)) {
+            (ESCAPE, _) => {
+                self.ring.hides();
+                self.redraw();
+            }
+            (SPACE | ENTER, None) => {
+                if matches!(does, Does::Image(_)) {
+                    self.ring.hides();
+                    self.does(does); // its middle may be out of sight
+                    return true;
+                }
+                let (x, y) = ((place.left + place.right) / 2, (place.top + place.bottom) / 2);
+                self.presses(x, y, false);
+                self.releases(x, y);
+            }
+            (_, Some(_)) if does == Does::Goto => {
+                let Some(own) = self.plays.borrow().loops else { return false };
+                let to = ring::step(key, own.at(clock::shown()), own.length);
+                let Some(to) = to else { return false };
+                let is_running = !self.rests.get();
+                self.goes_to(own.second((to / own.length) as f32));
+                if is_running {
+                    self.does(Does::Play);
+                }
+            }
+            (_, Some(share)) => {
+                let Some(to) = ring::step(key, f64::from(share), 1.0) else { return false };
+                let across = f64::from(place.right - place.left - 2 * part::KNOB);
+                self.slides_to(does, place.left + part::KNOB + (to * across).round() as i32);
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// The mouse is there.
+    fn nears(&self, x: i32, y: i32) {
+        let window = self.window.get();
+        if let Some(below) = self.held.get() {
+            let (bar, line) = (self.places.get().bar, self.letters.borrow().line);
+            if let Some(thumb) = self.list.thumb(bar, line) {
+                let free = (bar.bottom - bar.top) - (thumb.bottom - thumb.top);
+                let share = (y - below - bar.top) as f32 / free.max(1) as f32;
+                self.list.scroll_to(share, &bar, line);
+            }
+            return self.redraw();
+        }
+        if let Some((own, _)) = self.slides.get() {
+            self.points(x, y);
+            return self.slides_to(own, x);
+        }
+        if self.images.zoom().drags(x, y) {
+            return self.redraw();
+        }
+        if self.texts.table.drags(y, &self.places.get().table, &self.letters.borrow()) {
+            return self.redraw();
+        }
+        self.points(x, y);
+        let near = self.part_at(x, y);
+        let was_field = !self.near_field.replace(null_mut()).is_null();
+        let hinted = self.part_where(x, y, |own| own.does.is_some() || own.hint.is_some());
+        let has_moved = self.near.replace(near) != near;
+        // One that put itself away after the mouse had been on it: the next rest brings it again.
+        let is_gone = self.hint.borrow().as_ref().is_some_and(|own| !own.is_seen());
+        if self.hinted.replace(hinted) != hinted || has_moved || was_field || is_gone {
+            self.points_row(near);
+            self.hides_hint();
+            let is_next = self
+                .hint_gone
+                .get()
+                .is_some_and(|own| own.elapsed().as_millis() < hint::NEXT_WITHIN_MS);
+            let wait = if is_next { 1 } else { hint::RESTS_MS };
+            unsafe { SetTimer(window, HINT, wait, null()) };
+            self.redraw();
+        }
+        let size = size_of::<Track>() as u32;
+        let mut track = Track { size, flags: 2, window, time: 0 }; // TME_LEAVE
+        unsafe { TrackMouseEvent(&mut track) };
+    }
+
+    /// The mouse is over that window inside this one.
+    fn nears_field(&self, window: Pointer) {
+        if self.near_field.replace(window) != window {
+            self.hides_hint();
+            if !self.hint_of_field().is_empty() {
+                unsafe { SetTimer(self.window.get(), HINT, hint::RESTS_MS, null()) };
+            }
+        }
+    }
+
+    fn hint_of_field(&self) -> &'static str {
+        let own = self.near_field.get();
+        match self.fields.get().iter().position(|&field| field == own) {
+            _ if own.is_null() => "",
+            None if own == self.search.get() => hint::SEARCH,
+            None => "",
+            Some(TYPES) => hint::TYPES,
+            Some(field) => hint::about(Does::Choices(field)),
+        }
+    }
+
+    /// Whether one was there.
+    fn hides_hint(&self) -> bool {
+        unsafe { KillTimer(self.window.get(), HINT) };
+        let was_there = self.hint.take().is_some();
+        if was_there {
+            self.hint_gone.set(Some(Instant::now()));
+        }
+        was_there
+    }
+
+    /// What the pointer looks like there; None: as usual.
+    fn pointer_at(&self, x: i32, y: i32) -> Option<usize> {
+        if self.images.zoom_at(x, y).is_some() {
+            return Some(ALL_WAYS);
+        }
+        let parts = self.parts.borrow();
+        let own = parts.get(self.part_at(x, y)?)?;
+        let is_link = matches!(own.kind, Kind::Link(..) | Kind::Card | Kind::Tile)
+            || own.does == Some(Does::Goto)
+            || matches!((own.kind, own.does), (Kind::Label(..), Some(Does::Text(_))));
+        is_link.then_some(HAND)
+    }
+
+    /// Where that window stands inside this one.
+    fn place_of(&self, own: Pointer) -> Rect {
+        let mut place = Rect::default();
+        let mut corner = Point { x: 0, y: 0 };
+        unsafe {
+            GetWindowRect(own, &mut place);
+            ClientToScreen(self.window.get(), &mut corner);
+        }
+        Rect {
+            left: place.left - corner.x,
+            top: place.top - corner.y,
+            right: place.right - corner.x,
+            bottom: place.bottom - corner.y,
+        }
+    }
+
+    /// The mouse has rested on a part.
+    fn shows_hint(&self) {
+        let window = self.window.get();
+        unsafe { KillTimer(window, HINT) };
+        let part = self.hinted.get().and_then(|own| self.parts.borrow().get(own).cloned());
+        let (place, text) = match (part, self.near_field.get()) {
+            (Some(Part { place, hint: Some(own), .. }), _) => (place, own.to_string()),
+            (Some(Part { place, does: Some(Does::Time), .. }), _) => (place, self.clip_told()),
+            (Some(Part { place, does: Some(does), .. }), _) => (place, hint::about(does).into()),
+            (_, own) if !own.is_null() => (self.place_of(own), self.hint_of_field().into()),
+            _ => return,
+        };
+        if text.is_empty() || self.hint.borrow().as_ref().is_some_and(|own| own.is_seen()) {
+            return;
+        }
+        let of = hint::on_screen(window, place);
+        let hint = Hint::show(window, &text, self.theme(), self.own_letters(), of);
+        self.hint.replace(Some(hint));
+    }
+
+    /// Which picture of the clip is shown, and what plays.
+    fn clip_told(&self) -> String {
+        let plays = self.plays.borrow();
+        let Some(own) = &plays.loops else { return String::new() };
+        let name = plays.sequences.iter().find(|own| Some(own.id) == plays.picks.sequence);
+        clock::told(own, clock::shown(), plays.tracks, name.map_or("", |own| own.text.as_str()))
+    }
+
+    /// Ctrl+K: any object of the game and any command of the menus.
+    /// The menus as they are now, with what they are called.
+    fn menus(&self) -> Vec<(&'static str, Vec<Line>)> {
+        let now = self.now();
+        let mut all = vec![("Menu", menus::main(now))];
+        if self.object.borrow().is_some() {
+            all.push(("Show", menus::shows(now)));
+            all.push(("Light", menus::light(now, self.plays.borrow().at_night)));
+            let (levels, has_lines) = (self.level_lines(), self.has_lines());
+            all.push(("View", menus::view(now, levels, &self.picked.borrow(), has_lines)));
+            let more = menus::more(now, self.picture_lines(), self.model_lines());
+            all.push(("This object", more));
+        }
+        all
+    }
+
+    fn finds(&self) {
+        if tour::instead("the box that finds anything", "is not opened") {
+            return;
+        }
+        let shelf = self.shelf();
+        let of = |(file, name): Marked, place: &str| {
+            let icon = shelf.as_ref().map(|own| leads::of(own, &file).icon).unwrap_or_default();
+            Entry { name, place: place.into(), key: "", runs: Runs::Opens(file), icon }
+        };
+        let (mut commands, mut viewing) = (Vec::new(), Vec::new());
+        for (place, all) in self.menus() {
+            let is_seen = matches!(place, "Show" | "Light" | "View");
+            let to = if is_seen { &mut viewing } else { &mut commands };
+            to.extend(find::of_menu(all, place));
+        }
+        let mut first: Vec<Entry> =
+            self.starred().into_iter().map(|own| of(own, "Favorite")).collect();
+        first.extend(self.recent().into_iter().take(5).map(|own| of(own, "Recent")));
+        first.extend(viewing.iter().take(3).chain(&commands).cloned());
+        let mut all = shelf.as_ref().map_or(Vec::new(), |own| leads::named(own));
+        all.extend(viewing.into_iter().chain(commands));
+        let icon = |icon: &str| self.icons.give(shelf.as_ref()?, icon, find::ICON);
+        let look = (self.theme(), &self.own_letters());
+        match find::ask(self.window.get(), (&all, &first), look, &icon, find::FOOT) {
+            Some(Runs::Does(does)) => self.does(does),
+            Some(Runs::Opens(file)) => self.opens_marked(Some(&(file, String::new()))),
+            None => {}
+        }
+    }
+
+    fn presses(&self, x: i32, y: i32, is_twice: bool) {
+        self.hides_hint();
+        self.pressed.take(); // one that was let go in another window
+        self.is_walking.set(false);
+        unsafe { SetFocus(self.window.get()) };
+        let (places, line) = (self.places.get(), self.letters.borrow().line);
+        if holds(&places.list, x, y) {
+            let is_held = |key: i32| unsafe { GetKeyState(key) } < 0;
+            let place = inner(places.list, 1);
+            if !is_twice && (is_held(SHIFT) || is_held(CONTROL)) {
+                let left = self.list.adds(y, &place, line, is_held(SHIFT));
+                if left.is_none() || self.is_on_show(left.as_ref()) {
+                    return self.lay_out();
+                }
+                return self.shows(left);
+            }
+            let sign = self.letters.borrow().wide("▸ ", Font::Usual);
+            if self.list.turns_at(Point { x, y }, &place, line, sign, is_twice) {
+                return self.lay_out();
+            }
+            let chosen = self.list.press(y, &place, line, is_twice);
+            if chosen.is_none() {
+                // A title turned and other rows may be under the mouse now, or none is there: a
+                // pull from here would choose what nobody meant.
+                return self.lay_out();
+            }
+            self.pulls_list.set(true);
+            unsafe {
+                SetCapture(self.window.get());
+                SetTimer(self.window.get(), PULLS, PULLS_MS, null());
+            }
+            if self.is_on_show(chosen.as_ref()) {
+                return self.lay_out(); // it would only be read again
+            }
+            return self.shows(chosen);
+        }
+        if holds(&places.bar, x, y)
+            && let Some(thumb) = self.list.thumb(places.bar, line)
+        {
+            if y < thumb.top || y >= thumb.bottom {
+                let by = ((places.bar.bottom - places.bar.top) / (line + 1)) as isize;
+                let place = inner(places.list, 1);
+                self.list.scroll(if y < thumb.top { -by } else { by }, &place, line);
+            } else {
+                self.held.set(Some(y - thumb.top));
+                unsafe { SetCapture(self.window.get()) };
+            }
+            return self.redraw();
+        }
+        self.outline.has_keys.set(holds(&places.outline, x, y));
+        self.tree.has_keys.set(holds(&places.tree, x, y));
+        self.texts.table.has_keys.set(false);
+        if holds(&places.table, x, y) {
+            let is_held = |key: i32| unsafe { GetKeyState(key) } < 0;
+            let held = [is_held(SHIFT), is_held(CONTROL)];
+            let file = {
+                let letters = self.letters.borrow();
+                self.texts.table.presses((x, y), &places.table, &letters, is_twice, held)
+            };
+            if self.texts.table.is_held() {
+                unsafe { SetCapture(self.window.get()) };
+            }
+            return self.opens_used(file);
+        }
+        if holds(&places.images, x, y)
+            && let Some(own) = self.images.zoom_at(x, y)
+        {
+            if is_twice {
+                own.does(zoom::Act::Fit);
+                return self.lay_out();
+            }
+            own.takes(x, y);
+            unsafe { SetCapture(self.window.get()) };
+            return;
+        }
+        let part = self.part_at(x, y);
+        let does = part.and_then(|own| self.parts.borrow()[own].does);
+        if let Some(Does::Tree(tree::Act::Row(row))) = does.filter(|_| is_twice) {
+            return self.does_tree(tree::Act::Alone(row));
+        }
+        if let Some(Does::Row(row)) = does.filter(|_| is_twice) {
+            return self.does(Does::OpensRow(row));
+        }
+        if let Some(own @ (Does::Goto | Does::Explode | Does::Heard | Does::Slice | Does::Ground)) =
+            does
+        {
+            self.slides.set(Some((own, own == Does::Goto && !self.rests.get())));
+            unsafe { SetCapture(self.window.get()) };
+            return self.slides_to(own, x);
+        }
+        match does {
+            // A menu opens as soon as the button is down.
+            Some(
+                own @ (Does::Menu
+                | Does::Games
+                | Does::Kinds
+                | Does::Choices(_)
+                | Does::More
+                | Does::ImageKinds
+                | Does::Extract(Act::Asks(_))
+                | Does::Shows
+                | Does::Sequences
+                | Does::States
+                | Does::Ships
+                | Does::Models
+                | Does::Directions
+                | Does::SlicesWith
+                | Does::LookMenu
+                | Does::LightMenu
+                | Does::SoundMenu),
+            ) => self.does(own),
+            // Not the part's number: the window may be laid anew before the button goes up.
+            _ => self.pressed.set(does),
+        }
+    }
+
+    /// That is seen already, or on its way: as a model, whole.
+    fn is_on_show(&self, chosen: Option<&Chosen>) -> bool {
+        let object = self.object.borrow();
+        let Some((chosen, own)) = chosen.zip(object.as_ref()) else { return false };
+        own.file == chosen.file
+            && self.shelf().is_some_and(|shelf| shelf.which() == own.which)
+            && own.why.is_empty()
+            && !self.sees_images()
+            && self.plays.borrow().picks.model.is_none()
+    }
+
+    fn releases(&self, x: i32, y: i32) {
+        if self.pulls_list.take() {
+            unsafe {
+                KillTimer(self.window.get(), PULLS);
+                ReleaseCapture();
+            }
+        }
+        let is_let_go = self.images.zoom().is_let_go() || self.texts.table.is_let_go();
+        if self.held.take().is_some() || is_let_go {
+            unsafe { ReleaseCapture() };
+            return self.redraw();
+        }
+        if let Some((_, goes_on)) = self.slides.take() {
+            self.points(-1, -1);
+            unsafe { ReleaseCapture() };
+            if goes_on {
+                self.does(Does::Play);
+            }
+            return self.redraw();
+        }
+        let pressed = self.pressed.take();
+        let there = self.part_at(x, y).and_then(|own| self.parts.borrow()[own].does);
+        pressed.filter(|_| pressed == there).into_iter().for_each(|own| self.does(own));
+    }
+
+    fn shows_one_of(&self, files: &[String]) -> bool {
+        self.object.borrow().as_ref().is_some_and(|own| files.contains(&own.file))
+    }
+
+    /// The right button: what can be done with the object under it in the list.
+    fn asks_object(&self, x: i32, y: i32) {
+        let places = self.places.get();
+        if !holds(&places.list, x, y) {
+            return;
+        }
+        let line = self.letters.borrow().line;
+        let mut at = Point { x, y };
+        unsafe { ClientToScreen(self.window.get(), &mut at) };
+        let under = Under { x: at.x, y: at.y, above: at.y, least: 0 };
+        if let Some(is_shut) = self.list.section_at(y, &inner(places.list, 1), line) {
+            self.lay_out();
+            return self.asks_at(&menus::section(is_shut), under);
+        }
+        // A click on one of several leaves them chosen.
+        if !self.list.has_several_at(y, &inner(places.list, 1), line) {
+            let chosen = self.list.press(y, &inner(places.list, 1), line, false);
+            if chosen.is_none() {
+                return self.redraw();
+            }
+            if !self.is_on_show(chosen.as_ref()) {
+                self.shows(chosen);
+            }
+        } else if !self.shows_one_of(&self.list.several()) {
+            // The menu is about the object that is seen: that has to be one of them.
+            self.shows(self.list.goes_to(y, &inner(places.list, 1), line));
+        }
+        let file = self.object.borrow().as_ref().map(|own| own.file.to_lowercase());
+        let file = file.unwrap_or_default();
+        let shelf = self.shelf();
+        let archive = shelf.as_ref().and_then(|own| own.game.archive_of(&file));
+        let owner = shelf.as_ref().and_then(|own| owner::of(own, &file));
+        let of = (archive, owner.as_deref());
+        self.asks_at(&menus::object(self.now(), self.scene_lines(), &file, of), under);
+    }
+
+    fn closes(&self) {
+        if !self.may_close() {
+            return;
+        }
+        // Closed from the taskbar while it is put away it tells nothing about its size.
+        if self.before.get().is_none() && unsafe { IsIconic(self.window.get()) } == 0 {
+            let is_zoomed = unsafe { IsZoomed(self.window.get()) } != 0;
+            self.keeps(NOT_ZOOMED, if is_zoomed { "off" } else { "on" });
+            if !is_zoomed {
+                self.keeps(PLACE, &placed::written(self.window.get()));
+            }
+        }
+        // The picture ends first, and with it the program.
+        let _ = self.tell.send(Told::Does(Event::Close));
+    }
+}
+
+/// Without its middle when it is long: its start and its end tell more.
+fn elided(text: &str) -> String {
+    let own: Vec<char> = text.chars().collect();
+    if own.len() <= LONGEST_ASKED {
+        return text.into();
+    }
+    let end = (LONGEST_ASKED - 1) / 2;
+    let start: String = own[..LONGEST_ASKED - 1 - end].iter().collect();
+    let end: String = own[own.len() - end..].iter().collect();
+    format!("{}…{}", start.trim_end(), end.trim_start())
+}
+
+unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long: isize) -> isize {
+    let state = unsafe { GetWindowLongPtrW(window, USER_DATA) } as *const State;
+    let Some(state) = (unsafe { state.as_ref() }) else {
+        return unsafe { DefWindowProcW(window, kind, word, long) };
+    };
+    let (x, y) = (i32::from(long as u16 as i16), i32::from((long >> 16) as u16 as i16));
+    match kind {
+        SIZE if word == 1 => {} // SIZE_MINIMIZED: nothing to lay out
+        SIZE => state.lay_out(),
+        PAINT => paints(window, |device, inside| state.draws(device, inside)),
+        PAINT_BACKGROUND => return 1,
+        LIMITS => {
+            // Of the five points of MINMAXINFO the fourth: no smaller, or the bars do not fit.
+            // They grow with the letters of the screen.
+            let dpi = unsafe { GetDpiForWindow(window) } as i32;
+            let mut info = Monitor { size: size_of::<Monitor>() as u32, ..Monitor::default() };
+            unsafe { GetMonitorInfoW(MonitorFromWindow(window, 2), &mut info) }; // the nearest one
+            let least = bars::least_size(&info.free, dpi);
+            unsafe { (long as *mut [i32; 2]).add(3).write_unaligned(least) };
+        }
+        COMMAND if word >> 16 & 0xFFFF == TEXT_CHANGED && long as Pointer == state.search.get() => {
+            state.lists();
+            unsafe { SetTimer(window, SETTLED, SETTLES_AFTER_MS, null()) };
+        }
+        COMMAND
+            if word >> 16 & 0xFFFF == TEXT_CHANGED
+                && state.entries.of(long as Pointer) == Some(Field::InText) =>
+        {
+            let wanted = state.entries.text(Field::InText);
+            if state.texts.is_table() {
+                state.texts.table.narrows(&wanted);
+            } else {
+                state.texts.finds(&wanted, state.theme());
+            }
+            state.lay_out();
+        }
+        COMMAND
+            if word >> 16 & 0xFFFF == TEXT_CHANGED
+                && state.entries.of(long as Pointer) == Some(Field::Parts) =>
+        {
+            state.outline.asks(state.entries.text(Field::Parts));
+            state.lay_out();
+        }
+        // While the user writes, the line for a terminal goes with it.
+        COMMAND
+            if word >> 16 & 0xFFFF == TEXT_CHANGED
+                && state.page.get() == Page::Extract
+                && state.more_options.get()
+                && unsafe { GetFocus() } == long as Pointer =>
+        {
+            state.lay_out();
+        }
+        // It scrolled or was drawn: the numbers of its lines go with it.
+        COMMAND if !state.texts.window().is_null() && long as Pointer == state.texts.window() => {
+            let letters = state.letters.borrow();
+            state.texts.redraws(window, state.places.get().text, &letters);
+        }
+        NOTIFY => {
+            let own = unsafe { (long as *const rich::Told).read_unaligned() };
+            if own.window == state.texts.window() && own.code == rich::MOUSE {
+                return isize::from(state.hears_text(own));
+            }
+        }
+        LINK if word == 0 => state.does(Does::OpenLink),
+        LINK => {
+            let has_marked = !state.texts.marked().is_empty();
+            let lines = menus::text(state.texts.link().as_deref(), has_marked);
+            state.asks_at(&lines, Under { x, y, above: y, least: 0 });
+        }
+        MOUSE_MOVE if state.pulls_list.get() => {
+            let (list, line) = (state.places.get().list, state.letters.borrow().line);
+            if word & 1 == 0 {
+                state.releases(-1, -1); // it was let go elsewhere
+            } else if (list.top..list.bottom).contains(&y)
+                && state.list.drags(y, &inner(list, 1), line)
+            {
+                state.lay_out();
+            }
+        }
+        // The button was let go where this window did not hear of it.
+        MOUSE_MOVE
+            if word & 1 == 0
+                && (state.held.get().is_some()
+                    || state.slides.get().is_some()
+                    || state.images.zoom().is_held()
+                    || state.texts.table.is_held()) =>
+        {
+            state.releases(-1, -1);
+        }
+        MOUSE_MOVE => state.nears(x, y),
+        SET_CURSOR if word as Pointer == window && long & 0xFFFF == 1 => {
+            let mut at = Point::default();
+            unsafe {
+                GetCursorPos(&mut at);
+                ScreenToClient(window, &mut at);
+            }
+            let own = state.pointer_at(at.x, at.y).unwrap_or(ARROW);
+            unsafe { SetCursor(LoadCursorW(null_mut(), own)) };
+            return 1;
+        }
+        // The mouse went onto the hint: that stays, with what it is about (app/tooltip.py).
+        MOUSE_LEFT if state.hint.borrow().as_ref().is_some_and(|own| own.keeps()) => {}
+        MOUSE_LEFT => {
+            state.points(-1, -1);
+            state.hides_hint();
+            state.hinted.set(None);
+            if state.near.take().is_some() {
+                state.points_row(None);
+                state.redraw();
+            }
+        }
+        LEFT_DOWN | DOUBLE_CLICK => {
+            state.ring.hides();
+            state.presses(x, y, kind == DOUBLE_CLICK);
+        }
+        LEFT_UP => state.releases(x, y),
+        RIGHT_UP => state.asks_object(x, y),
+        WHEEL => {
+            let notches = state.wheel.turns(word);
+            if notches == 0 {
+                return 0; // a fine wheel or a touchpad: not a whole line yet
+            }
+            let line = state.letters.borrow().line;
+            let is_across = word & 4 != 0; // with Shift
+            let (places, mut at) = (state.places.get(), Point { x, y });
+            unsafe { ScreenToClient(window, &mut at) };
+            if let page @ (Page::Tools | Page::Extract) = state.page.get() {
+                let own = if page == Page::Tools { &state.tools_down } else { &state.extract_down };
+                own.set((own.get() - notches as i32 * line).max(0));
+                state.lay_out();
+            } else if holds(&places.table, at.x, at.y) {
+                let letters = state.letters.borrow();
+                state.texts.table.scrolls(-notches, &places.table, &letters);
+                state.redraw();
+            } else if holds(&places.tree, at.x, at.y) {
+                state.tree.scroll(-notches);
+                state.lay_out();
+            } else if holds(&places.outline, at.x, at.y) {
+                if state.outline.turns_wheel(at.x, at.y, -notches) {
+                    state.entries.scrolls(Field::Facts, -notches);
+                }
+                state.lay_out();
+            } else if holds(&places.about, at.x, at.y) {
+                state.about.scroll(-notches as i32 * line);
+                state.lay_out();
+            } else if holds(&places.images, at.x, at.y)
+                && let Some(own) = state.images.zoom_at(at.x, at.y)
+            {
+                own.turns_wheel(at.x, at.y, notches);
+                state.lay_out();
+            } else if holds(&places.images, at.x, at.y) {
+                state.images.scroll(-notches as i32 * line);
+                state.lay_out();
+            } else if is_across && holds(&places.list, at.x, at.y) {
+                state.list.scroll_across(-notches as i32 * line);
+                state.redraw();
+            } else if holds(&places.list, at.x, at.y) || holds(&places.bar, at.x, at.y) {
+                state.list.scroll(-notches, &inner(places.list, 1), line);
+                state.redraw();
+            } // else over the picture: it zooms, and Windows hands the wheel on to here
+        }
+        ACTIVATE if word != 0 => {
+            state.jobs.taskbar.is_seen(window);
+            return unsafe { DefWindowProcW(window, kind, word, long) };
+        }
+        TIMER if word == HINT => state.shows_hint(),
+        TIMER if word == PULLS => {
+            let (list, line) = (state.places.get().list, state.letters.borrow().line);
+            let mut at = Point::default();
+            unsafe {
+                GetCursorPos(&mut at);
+                ScreenToClient(window, &mut at);
+            }
+            if !(list.top..list.bottom).contains(&at.y)
+                && state.list.drags(at.y, &inner(list, 1), line)
+            {
+                state.lay_out();
+            }
+        }
+        TIMER if word == TIME => state.shows_time(),
+        TIMER if word == LISTEN => state.shows_heard(),
+        TIMER if word == NOTE => state.flashes(""),
+        TIMER if word == SAYS => state.say(String::new()),
+        TIMER if word == WAITS => state.watches_job(),
+        TIMER if word == toured::TOUR => state.tours(),
+        TIMER if word == VISITED => {
+            unsafe { KillTimer(window, VISITED) };
+            state.trails.borrow_mut().counts();
+        }
+        TIMER if word == LOOKED => {
+            unsafe { KillTimer(window, LOOKED) };
+            state.keeps_view();
+            state.remembers();
+        }
+        TIMER if word == SETTLED => {
+            unsafe { KillTimer(window, SETTLED) };
+            state.opens_first();
+        }
+        TIMER if word == REST => {
+            if state.bar_rests.looks(state.picture.get()) {
+                state.lay_out();
+            }
+        }
+        card::PRESSED => match state.card.takes(word) {
+            Some(Press::Copies(own)) => state.copies(&own),
+            Some(Press::Folds(section)) => {
+                state.lay_out();
+                state.keeps(CARD_SECTIONS, &state.card.opened());
+                if state.card.is_too_low_for(section) {
+                    state.flashes(&format!("The window is too low to open {section} here."));
+                }
+            }
+            Some(Press::Enlarges(number)) => state.enlarges(number),
+            None => {}
+        },
+        NEWS => state.hears(),
+        FULL_SCREEN => state.fills_screen(),
+        CLOSE => state.closes(),
+        EDIT_COLORS | FIELD_COLORS => unsafe {
+            SetTextColor(word as Pointer, state.theme().text);
+            SetBkColor(word as Pointer, state.theme().field);
+            return state.field.get() as isize;
+        },
+        SCALE_CHANGED => {
+            if let Some(&Rect { left, top, right, bottom }) =
+                unsafe { (long as *const Rect).as_ref() }
+            {
+                let (across, down) = (right - left, bottom - top);
+                let how = NO_ACTIVATE_NO_ORDER;
+                unsafe { SetWindowPos(window, null_mut(), left, top, across, down, how) };
+            }
+            state.scale();
+        }
+        _ => return unsafe { DefWindowProcW(window, kind, word, long) },
+    }
+    0
+}

@@ -1,0 +1,9 @@
+[package]
+name = "anno_export"
+version = "0.1.0"
+edition = "2024"
+description = "Whole models of the games as GLB files (glTF 2.0) for other programs"
+
+[dependencies]
+anno_files = { path = "../files" }
+anno_render = { path = "../render" }

@@ -1,0 +1,48 @@
+{
+ "text Adapt": [
+  "0x140020010  \"Eye Adaptation\"",
+  "0x140020080  in data  data -> 0x140020010",
+  "0x140018003  in a leaf function  use 0x140020010 Eye Adaptation",
+  "0x140018022  in a leaf function  use 0x140020010 Eye Adaptation",
+  "3 found"
+ ],
+ "text not there": [
+  "0 found"
+ ],
+ "field 0x2b4": [
+  "0x140001100  in 0x140001100  write [+0x2b4]",
+  "0x140001110  in 0x140001100  read [+0x2b4]",
+  "0x140001120  in 0x140001100  address [+0x2b4]",
+  "0x140001130  in 0x140001100  write [+0x2b4]",
+  "0x140001144  in 0x140001100  constant? [+0x2b4]",
+  "0x140001152  in 0x140001100  write [+0x2b4]",
+  "0x140001162  in 0x140001100  write [+0x2b4]",
+  "7 found"
+ ],
+ "field 0x2b4 --limit 2": [
+  "0x140001100  in 0x140001100  write [+0x2b4]",
+  "0x140001110  in 0x140001100  read [+0x2b4]",
+  "7 found, 5 not shown (--limit)"
+ ],
+ "field 0x2b4 --in 0x140001100 0x140001128": [
+  "0x140001100  in 0x140001100  write [+0x2b4]",
+  "0x140001110  in 0x140001100  read [+0x2b4]",
+  "0x140001120  in 0x140001100  address [+0x2b4]",
+  "3 found"
+ ],
+ "refs 0x140020010 0x140001100": [
+  "0x140020080  in data  data -> 0x140020010",
+  "0x140018003  in a leaf function  use 0x140020010",
+  "0x140018022  in a leaf function  use 0x140020010",
+  "0x140018011  in a leaf function  call 0x140001100",
+  "4 found"
+ ],
+ "floats 0x140001100": [
+  "0x140001200  in 0x140001100  mul 0x140020040 = 0.25, 1, 2, 3",
+  "1 found"
+ ],
+ "floats 0x140001200": [
+  "0x140001200  in 0x140001100  mul 0x140020040 = 0.25, 1, 2, 3",
+  "1 found"
+ ]
+}

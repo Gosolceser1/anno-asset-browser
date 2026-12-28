@@ -1,0 +1,10 @@
+[package]
+name = "anno_binja_host"
+version = "0.1.0"
+edition = "2024"
+description = "The plugin that stays in Binary Ninja and hands jobs to anno_binja"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]

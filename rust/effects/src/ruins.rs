@@ -1,0 +1,312 @@
+//! Where everything of a show is that breaks or falls onto the others: whole pieces, chunks, and
+//! who stands on them: Shards.place of app/shards.py, `_broken` of app/exploded_motion.py.
+use crate::apart::Apart;
+use crate::breaks::{Breaks, Broken};
+use crate::chunks::{Row, turned};
+use crate::collisions::{Collisions, Suspect};
+use crate::film::Film;
+use crate::flight::Piece;
+use crate::home::left;
+use crate::scene::smooth;
+use crate::shape::{HOME, Pose, STILL, Spin, UNTURNED, Way, about, minus, plus};
+use crate::together::Together;
+
+const UNSEEN: f64 = 1e-9; // radians: a turn that nobody sees
+const SEEN: f64 = 0.005; // of all: as short as this a crack begins
+
+/// The way, the quaternion and the pivot of a chunk, as the card gets them.
+pub type Chunk = [f64; 10];
+
+/// A piece that is in chunks now.
+#[derive(Clone, Debug, PartialEq)]
+pub struct InChunks {
+    pub piece: usize,
+    pub chunks: Vec<Chunk>,
+    /// How far cracks run over it, 0 to 1, while its chunks still hold together; else 0.
+    pub cracked: f64,
+}
+
+/// What hits what, and the film of it once the card has worked it out.
+struct Hits {
+    collisions: Collisions,
+    film: Vec<f32>,
+    bodies: usize,
+}
+
+pub struct Ruins {
+    pub breaks: Breaks,
+    /// The middles of the chunks of each piece that breaks.
+    homes: Vec<Vec<Way>>,
+    hits: Option<Hits>,
+    /// How they lie when the way home begins.
+    lay: Option<Vec<InChunks>>,
+    /// What is in chunks now.
+    pub now: Vec<InChunks>,
+    /// The small things that fall on their own now, and what each does beside its piece
+    /// (`outlying`).
+    pub beside: Vec<(usize, Pose)>,
+}
+
+/// Its row for `Shards::at`.
+fn row(pose: &Pose) -> Row {
+    let ([x, y, z], Spin { axis: [a, b, c], pivot: [d, e, f] }) =
+        (pose.way, pose.spin.unwrap_or(Spin { axis: STILL, pivot: STILL }));
+    let angle = if pose.spin.is_some() { pose.angle } else { 0.0 };
+    [x, y, z, pose.faded, angle, a, b, c, d, e, f]
+}
+
+fn chunk([x, y, z, a, b, c, d]: [f64; 7], [e, f, g]: Way) -> Chunk {
+    [x, y, z, a, b, c, d, e, f, g]
+}
+
+/// The pose of a chunk as that of a piece.
+fn pose_of(&[x, y, z, a, b, c, d, e, f, g]: &Chunk) -> Pose {
+    Pose::turned([x, y, z], [a, b, c, d], [e, f, g])
+}
+
+/// What is left of it after that *share* of the way home.
+fn homeward(own: &Chunk, share: f64) -> Chunk {
+    let pose = left(&pose_of(own), share);
+    let [a, b, c, d] = pose.spin.map_or(UNTURNED, |spin| about(spin.axis, pose.angle));
+    let [x, y, z] = pose.way;
+    [x, y, z, a, b, c, d, own[7], own[8], own[9]]
+}
+
+/// Where somebody with their *feet* there is, who stands on that chunk.
+fn on_it(own: &Chunk, feet: Way, faded: f64) -> Pose {
+    let (way, turn) = ([own[0], own[1], own[2]], [own[3], own[4], own[5], own[6]]);
+    let arm = minus(feet, [own[7], own[8], own[9]]);
+    Pose { faded, ..Pose::turned(plus(way, minus(turned(arm, turn), arm)), turn, feet) }
+}
+
+impl Ruins {
+    pub fn new(breaks: Breaks) -> Self {
+        let middles = |own: &Broken| {
+            (0..own.cells.many()).map(|chunk| own.cells.block(chunk).middle()).collect()
+        };
+        let homes = breaks.pieces.iter().map(middles).collect();
+        Self { breaks, homes, hits: None, lay: None, now: Vec::new(), beside: Vec::new() }
+    }
+
+    /// The card has worked out how they hit each other: the numbers of the *film*, for that many
+    /// *bodies* (`rigid_bodies::Job`). False when these do not fit.
+    pub fn filmed(
+        &mut self,
+        show: &mut Apart,
+        mut collisions: Collisions,
+        film: Vec<f32>,
+        bodies: usize,
+    ) -> bool {
+        let Some(own) = Film::new(&film, bodies).filter(|_| collisions.bodies() == bodies) else {
+            return false;
+        };
+        collisions.ready(show, &own);
+        self.hits = Some(Hits { collisions, film, bodies });
+        true
+    }
+
+    /// The place in the scene that `lies` writes as *at*; None: nothing falls.
+    pub fn place_of(&self, at: Way) -> Option<Way> {
+        self.hits.as_ref().map(|own| own.collisions.place_of(at))
+    }
+
+    /// `Collisions::suspects`; empty: nothing fell.
+    pub fn suspects(&self) -> Vec<Suspect> {
+        let own = self.hits.as_ref();
+        let film = own.and_then(|own| Some((own, Film::new(&own.film, own.bodies)?)));
+        film.map_or(Vec::new(), |(own, film)| own.collisions.suspects(&film))
+    }
+
+    /// `Collisions::lies`; empty: nothing fell.
+    pub fn lies(&self) -> Vec<String> {
+        let own = self.hits.as_ref();
+        let film = own.and_then(|own| Some((own, Film::new(&own.film, own.bodies)?)));
+        film.map_or(Vec::new(), |(own, film)| own.collisions.lies(&film))
+    }
+
+    /// Of a show that takes it apart: put into *poses*, where `Apart::at` has all pieces after so
+    /// many real *seconds*, what falls onto the others, and into `now` what is in chunks.
+    pub fn at_apart(&mut self, show: &Apart, seconds: f64, poses: &mut [Pose]) {
+        self.now.clear();
+        self.beside.clear();
+        let Some((now, gone)) = show.times.at(seconds) else { return };
+        let home = |piece: usize| show.flight.home(piece, gone).unwrap_or(1.0);
+        let beside = self.hits.as_ref().and_then(|own| {
+            Some(own.collisions.beside(&Film::new(&own.film, own.bodies)?, now, poses))
+        });
+        self.fall(now, &home, &show.flight.pieces, poses);
+        for (piece, things, pose) in beside.into_iter().flatten() {
+            let mut pose = left(&pose, home(piece));
+            pose.way = minus(pose.way, poses[piece].way);
+            // Without a turn of its own it would have that of its piece.
+            pose.spin = pose.spin.or(Some(Spin { axis: [0.0, 1.0, 0.0], pivot: STILL }));
+            pose.angle = if pose.angle == 0.0 { UNSEEN } else { pose.angle };
+            self.beside.extend(things.iter().map(|&number| (number, pose)));
+        }
+        if gone > 0.0 {
+            if self.lay.is_none() {
+                // As they were in the last picture before that, or they would jump.
+                let last = show.times.clock.played(show.times.returns);
+                let mut there = vec![HOME; poses.len()];
+                show.flight.at(last, 0.0, &mut there);
+                let mut lay = self.chunks(last, &there);
+                lay.retain(|own| own.cracked == 0.0);
+                self.lay = Some(lay);
+            }
+            for own in self.lay.iter().flatten() {
+                let share = home(own.piece);
+                if share < 1.0 {
+                    let chunks = own.chunks.iter().map(|own| homeward(own, share)).collect();
+                    self.now.push(InChunks { piece: own.piece, chunks, cracked: 0.0 });
+                }
+            }
+        } else {
+            self.now = self.chunks(now, poses);
+        }
+        self.ride(&show.flight.pieces, poses);
+    }
+
+    /// The same of a show that puts it together.
+    pub fn at_together(&mut self, show: &Together, seconds: f64, poses: &mut [Pose]) {
+        self.now.clear();
+        if !show.is_home(seconds) {
+            self.now = self.chunks(show.clock.played(seconds), poses);
+            self.ride(&show.rise.pieces, poses);
+        }
+    }
+
+    /// Who does not break, but falls onto the others.
+    fn fall(&self, now: f64, home: &impl Fn(usize) -> f64, pieces: &[Piece], poses: &mut [Pose]) {
+        let Some(hits) = &self.hits else { return };
+        let Some(film) = Film::new(&hits.film, hits.bodies) else { return };
+        for piece in 0..poses.len() {
+            if self.breaks.cells(piece).is_some() {
+                continue;
+            }
+            let before = poses[piece];
+            let Some(found) = hits.collisions.poses(&film, piece, now, &before) else { continue };
+            let Some(&[x, y, z, a, b, c, d]) = found.first() else { continue };
+            let middle = pieces[piece].block.middle();
+            let pose = left(&Pose::turned([x, y, z], [a, b, c, d], middle), home(piece));
+            poses[piece] = Pose { faded: before.faded, ..pose };
+            for (person, own) in pieces.iter().enumerate() {
+                if own.rides == Some(piece) {
+                    poses[person] = poses[piece];
+                }
+            }
+        }
+    }
+
+    /// Who stands on a chunk goes with that.
+    fn ride(&self, pieces: &[Piece], poses: &mut [Pose]) {
+        for own in &self.now {
+            for (person, piece) in pieces.iter().enumerate() {
+                if piece.rides != Some(own.piece) {
+                    continue;
+                }
+                let middle = piece.block.middle();
+                let feet = [middle[0], piece.block.low[1], middle[2]];
+                let on = self.breaks.chunk_at(own.piece, feet);
+                if let Some(on) = on.and_then(|on| own.chunks.get(on)) {
+                    poses[person] = on_it(on, feet, poses[person].faded);
+                }
+            }
+        }
+    }
+
+    /// What is in chunks at the second *now* of the show, when that has its pieces there.
+    fn chunks(&self, now: f64, poses: &[Pose]) -> Vec<InChunks> {
+        let pieces = || self.breaks.pieces.iter().zip(&self.homes);
+        let film = self.hits.as_ref().and_then(|hits| {
+            Film::new(&hits.film, hits.bodies).map(|film| (&hits.collisions, film))
+        });
+        let all = |found: &[[f64; 7]], homes: &[Way]| {
+            found.iter().zip(homes).map(|(&own, &home)| chunk(own, home)).collect()
+        };
+        let is_apart = |own: &Broken| match own.when.closed {
+            Some(closed) => now < closed,
+            None => own.when.opens_at().is_some_and(|opens| now > opens),
+        };
+        // They stay until it is in chunks, also while it falls in one.
+        let cracked = |own: &Broken| {
+            let [begins, goes] = own.cracks.filter(|own| own[0] < now)?;
+            let is_whole = film.is_some() || !is_apart(own);
+            is_whole.then(|| smooth((now - begins) / (goes - begins)).max(SEEN))
+        };
+        let is_seen = |own: &Broken| cracked(own).is_some() || film.is_none() && is_apart(own);
+        let mut found = vec![[0.0; 7]; self.homes.iter().map(Vec::len).sum()];
+        if self.breaks.pieces.iter().any(is_seen) {
+            let rows: Vec<Row> = pieces().map(|(own, _)| row(&poses[own.piece])).collect();
+            if self.breaks.shards.at(now, &rows, &mut found).is_none() {
+                return Vec::new();
+            }
+        }
+        let mut rest = &found[..];
+        let mut apart = Vec::new();
+        for (number, (own, homes)) in pieces().enumerate() {
+            let (found, more) = rest.split_at(homes.len());
+            rest = more;
+            let fallen = film.as_ref().and_then(|(collisions, film)| {
+                collisions.poses(film, own.piece, now, &poses[own.piece])
+            });
+            if let Some(fallen) = fallen {
+                apart.push(InChunks {
+                    piece: own.piece,
+                    chunks: all(&fallen, homes),
+                    cracked: 0.0,
+                });
+            } else if let Some(cracked) = cracked(own) {
+                let held = self.breaks.shards.held(number, &row(&poses[own.piece]));
+                apart.push(InChunks { piece: own.piece, chunks: all(&held, homes), cracked });
+            } else if is_seen(own) {
+                let chunks = all(found, homes);
+                apart.push(InChunks { piece: own.piece, chunks, cracked: 0.0 });
+            }
+        }
+        apart
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::breaks::Whole;
+    use crate::chunks::When;
+    use crate::shape::Block;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn a_piece_cracks_where_it_stands_and_then_breaks() {
+        let block = Block { low: [0.0; 3], high: [8.0, 8.0, 0.4] };
+        let blocks = [block];
+        let whole = Whole {
+            blocks: &blocks,
+            triangles: 100,
+            storeys: 1,
+            people: &BTreeSet::new(),
+            size: 10.0,
+        };
+        let when = When { opens: Some(3.0), ..When::default() };
+        let mut breaks = Breaks::new(&whole, &crate::stone::OF_117, |_| false, |_| Some(when));
+        breaks.pieces[0].cracks = Some([2.0, 3.0]);
+        let own = Ruins::new(breaks);
+        let at = |now: f64| own.chunks(now, &[HOME]).first().map(|own| own.cracked);
+        assert_eq!([at(1.9), at(3.1)], [None, Some(0.0)]);
+        assert!(at(2.2).unwrap() < at(2.8).unwrap() && at(3.0) == Some(1.0));
+        let there = &own.chunks(2.5, &[HOME])[0].chunks;
+        assert!(there.iter().all(|own| own[..6].iter().all(|own| own.abs() < 1e-12)));
+    }
+
+    #[test]
+    fn a_chunk_comes_home_and_takes_along_who_stands_on_it() {
+        let turn = about([0.0, 0.0, 1.0], 1.0);
+        let own = [2.0, 0.0, 0.0, turn[0], turn[1], turn[2], turn[3], 5.0, 1.0, 0.0];
+        let there = homeward(&own, 1.0);
+        assert!(there[..6].iter().all(|value| value.abs() < 1e-12) && there[7..] == own[7..]);
+        let half = homeward(&own, 0.5);
+        assert!((half[0] - 1.0).abs() < 1e-12 && (half[6] - 0.25_f64.cos()).abs() < 1e-12);
+        let pose = on_it(&own, [6.0, 1.0, 0.0], 0.0);
+        assert!((pose.way[0] - (2.0 + 1.0_f64.cos() - 1.0)).abs() < 1e-12);
+        assert!((pose.way[1] - 1.0_f64.sin()).abs() < 1e-12);
+    }
+}

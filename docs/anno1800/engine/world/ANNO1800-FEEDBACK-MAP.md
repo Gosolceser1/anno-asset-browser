@@ -1,0 +1,679 @@
+# Anno 1800 Feedback (.fc) Map
+
+Feedback objects (ThirdpartyFeedback) in Anno 1800: file path rule, .fc reader, config/loop/state layout, runner and element types. Entries migrated from Old docs are leads until confirmed in Anno1800.exe (AGENTS.md 3).
+
+## Feedback (.fc) files
+- Feedback objects (Template ThirdpartyFeedback): .cfg holds empty SEQUENCE stubs; content in sibling .fc (2,017 ship): DummyRoot of named dummies, FeedbackDefinition with GuidVariationList, feedback loops, SequenceDefinitions — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/audit/ANNO1800-ISLAND-CONTENT-GAPS-2026-11-26.md:38
+- Path rule 0x140ca8960: object path lowercased, .cfg (0x145112640) -> .fc (0x1451127e0) / .ifo (0x145112800), else .prp (0x1451127f0); 719/719 placed feedback configs have sibling — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/audit/ANNO1800-ISLAND-CONTENT-GAPS-2026-11-26.md:87
+- Root reader 0x140cab680 (callers 0x140ca74f0, 0x140ca7ed0, 0x140ca9150): DummyRoot -> +0x2c8, SplineData -> +0x330, FeedbackDefinition -> +0x340 — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/audit/ANNO1800-ISLAND-CONTENT-GAPS-2026-11-26.md:88
+- Config 0x14402d200: AssetVariationList (GuidVariationList = (GUID i32, variation i32)), MainObject, FeedbackLoops map +0x38, SequenceDefinitions vector +0x48 (Loop0..2), flags +0xb8, ActorCount/MaxActorCount/CreateChance +0xa8/+0xac/+0xb0 — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/audit/ANNO1800-ISLAND-CONTENT-GAPS-2026-11-26.md:89
+- Loop 0x14402cbb0 -> DefaultState 0x14402d050: DummyName, DummyId +0x20, SequenceID +0x24, Visible +0x29, FadeVisibility +0x2a, ResetToDefaultEveryLoop +0x2b, StartDummyGroup +0x30; ElementContainer — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/audit/ANNO1800-ISLAND-CONTENT-GAPS-2026-11-26.md:90
+- FeedbackSequenceType name table 0x145123a00: 0 Default, 1 Work, 2 LowProductivity, 3 Cheer, 4 Boosted, 5 Riot, 6-8 RiotSpecial01-03 — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/audit/ANNO1800-ISLAND-CONTENT-GAPS-2026-11-26.md:91
+- FeedbackLoops lookup 0x14402d800 (leaf, no .pdata): rb-tree at config+0x38 (key node+0x1c, value node+0x20) for runner sequence (runner+0x60), indexes SequenceDefinitions, returns entry+8+loop*8 for loop<=2 (runner+0x64); key = feedback sequence, value = definition index; population 0>0 1>1 x377, 0>0 x18, 1>0 x6, 0>1 1>0 x2 — [PROVEN per old doc 'confirmed'] — src: Old docs/anno1800/audit/ANNO1800-ISLAND-CONTENT-GAPS-2026-11-26.md:92
+- Runner 0x144033e10: loop requests popped from queue runner+0x40 (FUN_144033990); loops with (n & ~2)==0 end, loop 1/3 repeat while no new request (naming INFERRED) — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/audit/ANNO1800-ISLAND-CONTENT-GAPS-2026-11-26.md:93
+- Loop start 0x144032940: [runner+0x18]->vtable[0x30](actor, loop) applies DefaultState (class unresolved); if actor visibility (actor+0x44 bit 2) != DefaultState.Visible (+0x39) and FadeVisibility (+0x3a), ShowObject(Visible) element at t=0; ElementContainer (loop+0x60, vtable+0x10) compiled — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/audit/ANNO1800-ISLAND-CONTENT-GAPS-2026-11-26.md:94
+- Element type 6 0x144032270 (vtable 0x14549a4c8 slot 2): event vtable 0x14549a0a0 ShowObject, time = cursor + TimeOffset, fade = FadingMode != 0, duration 0x4b0 = 1200 ms when FadingMode 2 else 1; execute 0x1440354a0 -> actor vtable +0x58 SetVisible / +0x60 SetFade — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/audit/ANNO1800-ISLAND-CONTENT-GAPS-2026-11-26.md:95
+- Element constructors 0x14402b070: switch elementType 0..0xd; type 0 vtable 0x14549a9f0, 1 0x14549a360, 6 0x14549a4c8, 9 0x14549a3a8 (two 1.0 floats), 11 0x14549a318 (0.2 default radius), 12 0x14549a438 — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/audit/ANNO1800-ISLAND-CONTENT-GAPS-2026-11-26.md:96
+- Actor variation -1 on 576/739 actor refs; pick rule NOT FOUND; ForcedFeedbackVariation reader 0x14219ea97, IgnoreForceActorVariation 0x14402d740; FeedbackController/DefaultActorVariation is zoo enclosure animal, not this rule — [NOT FOUND] — src: Old docs/anno1800/audit/ANNO1800-ISLAND-CONTENT-GAPS-2026-11-26.md:97
+- FeedbackParametersGlobal: UnitScaleFactor 0.5 (reader 0x142212cb0), ClipDistanceMin 0x142212493, FadeRange 0x1420669b6, NightBehavior 0x14221175b — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/audit/ANNO1800-ISLAND-CONTENT-GAPS-2026-11-26.md:99
+- Population (10 third-party islands): 132 files, 403 configs, 782 definitions; element types 0 x2074, 1 x1533, 6 x776, 12 x244, 9 x311, 10 x170, 3 x152, 7 x88, 11 x41, 2 x21; actor templates Inhabitant, SimpleVehicle, LandAnimal, VisualObject — [LEAD (old doc, unconfirmed)] — src: Old docs/anno1800/audit/ANNO1800-ISLAND-CONTENT-GAPS-2026-11-26.md:110
+- DummyId 0 actors stand at object origin — [INFERRED] — src: Old docs/anno1800/audit/ANNO1800-ISLAND-CONTENT-GAPS-2026-11-26.md:108
+
+## 19. FeedbackController: state selection, fields and night actors, Anno 1800, 2026-12-27 — PROVEN / INFERRED / UNKNOWN
+
+Build: `Anno1800.exe` 430,808,600 B, 2026-11-26 20:39:47, SHA-256
+`C323FD6BE31BEF2CFD30A80CC6585818BA01E99799DC48E47862AB5A150DA1E7` (installed Steam exe and
+`tools\Anno1800.exe` are identical). Addresses below are verified in this build. This answers plan
+job 19 and corrects three older leads: `0x140d55c30` is the **class-name getter**, `0x140d57680` is the
+**debug dump** (not a network message), and `SetLocalFeedbackSequence`/`StartLocalFeedbackSequence`
+are fields of the quest/trigger action `ActionStartObjectSequence`, not a Lua binding.
+
+### 19.1 Asset side: FeedbackController settings (property id 0x14B = 331)
+
+- Property table `0x145f0a110 + 8*331 = 0x145f0ab68` points to `"FeedbackController"` at `0x145120130`
+  (same string is the class-name getter's literal and the first tag in the debug dump).
+- Asset settings struct is obtained by `0x14200ed90` (asks property 0x14B through `0x14209ef50`).
+  Reader `0x1422115a0` (table `0x1452da3a8`, asset property reader) reads the block:
+
+| off | type | tag | default / notes | instruction bytes |
+|---|---|---|---|---|
+| +0x10 | u16 | `DefaultFeedbackSequence` | properties.xml default `Default`; reader value `[NONE]` (length 6) -> 0xFFFF, absent/unknown keeps the previous word; enum table `0x145123a00`: 0 Default, 1 Work, 2 LowProductivity, 3 Cheer, 4 Boosted, 5 Riot, 6 RiotSpecial01, 7 RiotSpecial02, 8 RiotSpecial03 | `0x1422116f5 66 44 89 63 10` (`mov word [rbx+10h],r12w`) |
+| +0x12 | bool | `PauseMeshSequence` | reader default 0 | `0x14221170b E8 80 66 E6 FD` reader call |
+| +0x13 | bool | `UpdateMeshSequence` | reader default 0; properties.xml default 1 | `0x142211721 E8 6A 66 E6 FD` |
+| +0x14 | bool | `UseMeshRenderFlags` | reader default 0 | `0x142211737 E8 54 66 E6 FD` |
+| +0x16 | u16 | `NightBehavior` | properties.xml default `HideRand`; enum table `0x1452d0f30` (3 names): 0 HideAll, 1 HideRand, 2 HideNone; `[NONE]` -> 0xFFFF, absent/unknown keeps previous | `0x142211859 66 44 89 6B 16` |
+| +0x18 | bool | `IgnoreIncidents` | default 0 | `0x14221186f E8 1C 65 E6 FD` |
+| +0x19 | bool | `DisableOnAttack` | default 0 | `0x142211885 E8 06 65 E6 FD` |
+| +0x1a | bool | `DisableOnIslandWar` | default 0 | `0x14221189b E8 F0 64 E6 FD` |
+| +0x1b | bool | `StopOldSequenceWhenStartingNewOne` | default 0 | `0x1422118b1 E8 DA 64 E6 FD` |
+| +0x1c | i32 | `DefaultActorVariation` | default 0 (zoo enclosure animal etc.) | `0x1422118c4 E8 77 EF E7 FD` |
+
+- Shipped assets.xml overrides `DefaultFeedbackSequence` 20 times, all `Work` (e.g. asset 1010313
+  processing_02, 100432/100433 Tourism Ship); templates.xml 1 (`airship landing platform colony01
+  cliff`); assetspc.xml 20 (`Work` 18, `Cheer` 1, `Default` 1).
+- `FeedbackController/NightBehavior` in assets.xml (only FeedbackController tags; 594 total): HideNone
+  451, HideAll 106, HideRand 37; templates.xml 20 (HideNone 13, HideAll 7). The other 5 `NightBehavior`
+  values in assets.xml (OnlyShowAtDay x4, OnlyShowAtNight x1) belong to
+  `FeedbackSessionDescriptionOverwritable/Performers`, not to FeedbackController.
+
+### 19.2 Runtime component (property 0x14B on a game object)
+
+- Property holder vtable `0x14511a048` (`0x140cbe6a0` creates it on demand; slot 1 `0x140ccd820` ->
+  `0x140cdbe20` allocates the 0x48-byte controller). Controller vtable `0x145122358` (24 slots).
+  Defaults are written by allocator `0x140cdbe20` at `0x140cdbeac..0x140cdbf04`:
+  `+0x10=0`, `+0x18=-1` (`0x140cdbee5 89 48 18`), `+0x1c=0`, `+0x20=0`, `+0x24=0`,
+  `+0x28=0xFFFFFFFE` (`0x140cdbeef C7 40 28 FE FF FF FF`), `+0x2c=0xFFFF` (`0x140cdbef6 66 89 48 2C`),
+  `+0x30=0`, `+0x38=1/+0x39=0` (`0x140cdbefe 66 C7 40 38 01 00`), `+0x3a=0`, `+0x3b=0`.
+- Serializer/loader `0x140d55e90` (vtable slot 19, also used by the object document save/load;
+  its tags are the island-document fields):
+
+```
+0x140d55e9d 4C 8D 41 18             lea r8,[rcx+18h]            ; CurrentSequence
+0x140d55ea4 48 8D 15 CD A2 3C 04    lea rdx,[0x145120178]       ; "CurrentSequence"
+0x140d55eae 45 33 C9                xor r9d,r9d                 ; default 0
+0x140d55eb1 E8 6A 38 34 FF          call 0x140099720            ; int field read/write
+0x140d55eb6 4C 8D 43 38             lea r8,[rbx+38h]            ; IsFeedbackEnabled (+0x38)
+0x140d55eba 41 B1 01                mov r9b,1                   ; default 1
+0x140d55ebd 48 8D 15 9C A2 3C 04    lea rdx,[0x145120160]       ; "IsFeedbackEnabled"
+0x140d55ec7 E8 74 3B 34 FF          call 0x140099a40            ; bool field
+0x140d55ecc 4C 8D 43 28             lea r8,[rbx+28h]            ; OverrideSequence
+0x140d55ed3 E8 28 88 01 00          call 0x140d6e700            ; uses "OverrideSequence"; absent -> -2
+0x140d55ed8 4C 8D 43 10             lea r8,[rbx+10h]            ; SequenceStartTime (i64)
+0x140d55edf 48 8D 15 F2 A2 3C 04    lea rdx,[0x1451201d8]       ; "SequenceStartTime"
+0x140d55ee6 E8 D5 27 4E FF          call 0x1402386c0
+0x140d55eeb 4C 8D 43 1C             lea r8,[rbx+1Ch]            ; ForcedActorVariation
+0x140d55ef2 48 8D 15 C7 A2 3C 04    lea rdx,[0x1451201c0]       ; "ForcedActorVariation"
+0x140d55efc E8 1F 38 34 FF          call 0x140099720
+0x140d55f01 4C 8D 43 3A             lea r8,[rbx+3Ah]
+0x140d55f08 48 8D 15 51 A2 3C 04    lea rdx,[0x145120160]       ; "IsFeedbackEnabled" again (raw exe duplicate)
+0x140d55f1c E9 1F 3B 34 FF          jmp 0x140099a40             ; default 0
+```
+
+- Fields (all unlisted bytes are padding / not read):
+
+| off | type | name | default | who writes | who reads |
+|---|---|---|---|---|---|
+| +0x08 | ptr | host game object (has vt3 property getter) | - | object setup | nearly all controller functions |
+| +0x10 | i64 | `SequenceStartTime` | 0 | `0x140d56890`, `0x140d55f30` (events 7/8) | debug dump, `0x140d55f30` |
+| +0x18 | i32 | `CurrentSequence` (FeedbackSequenceID) | -1 | `0x140d56890` (0x140d56900), `0x140d55f30` (event 7), cleared to -1 by `0x140d56f70` (0x140d5704e) | debug dump, `0x140d57260`/`0x14154ba60`/`0x140aba110`/`0x140d56920` |
+| +0x1c | i32 | `ForcedActorVariation` | 0 | `0x1402edd00` (from CultureUpgrade+0x14) | `0x140d55f30`, `0x140d57680` |
+| +0x20 | i32 | planned-state delay counter 0..20 | 0 | `0x140d57080` (0x140d57228, random 0..20), `0x140d558a0` case 3 | `0x140ccd830` (`dec [rbx+20h]`) |
+| +0x24 | i32 | planned/current Mesh sequence ID | 0 | `0x140d57080` (0x140d57230) | `0x140d57260` (0x141069650 / modules / work area), `0x140d57080` compare |
+| +0x28 | i32 | `OverrideSequence` (FeedbackSequenceID; -2 = none) | -2 | `0x140aba110`, `0x14154ba60`, `0x140de6d50`, `0x140d57260`, cleared by `0x140d56920`, `0x140d558a0` case 3 | `0x140d56f70`, `0x140d57260`, `0x140d56920` |
+| +0x2c | i16 | planned FeedbackSequenceType (enum index 0..8; 0xFFFF none) | 0xFFFF | only `0x140d57080` (0x140d5722b) | `0x140d569a0`, `0x140d57260`, `0x140d57680` |
+| +0x30 | ptr | feedback track/actor group (vtable `0x145133ff0`, created 0x140d56500, spawned 0x140ed4ab0) | 0 | `0x140d56500`, deleted in `0x140d558a0` cases 3/4 | tick, apply, debug |
+| +0x38 | bool | `IsFeedbackEnabled` | 1 | `0x140d56c00` (and propagated to work-area controllers), `0x140d569a0` via `0x140d56c00` | `0x140d56890` (0x140d568b0), `0x140d56500` (0x140d56781), `0x140d558a0` (0x140d55b84), `0x140d55c80` (0x140d55cee), `0x140d55f30` (0x140d5602d) |
+| +0x39 | bool | planned change pending | 0 | `0x140d57080` (0x140d5721f), `0x140d558a0` case 3; cleared `0x140ccd830` (0x140ccd8c7), `0x140d57260` (0x140d5759b) | `0x140ccd830`, `0x140d57080`, `0x140d56f70` |
+| +0x3a | bool | module-slot loop switch (serialized under duplicate tag `IsFeedbackEnabled`) | 0 | serializer only | `0x140d57260` (0x140d57348) |
+| +0x3b | bool | 100 ms tick spread started | 0 | `0x140d55c80` (set 1 at 0x140d55e64, 0 on failed gate 0x140d55e70) | `0x140d55c80` start |
+
+- Vtable map (`0x145122358` slots): 0/1 destructor/cleanup (`0x140d55800/0x140d558a0`; 1 is also the event
+  handler below), 4 message handler `0x140d55f30`, 7 status callback `0x140d55c10`, 8 class-name getter
+  **`0x140d55c30`** (`0x140d55c45 lea rdx,[0x145120130] "FeedbackController"; 0x140d55c4f E8 FC 9C 2F FF call
+  0x14004f950`; it builds a `std::string` in rdx — not a parser), 11 debug dump `0x140d57680`, 13 tick
+  `0x140d55c80`, 19 serializer `0x140d55e90`, 20 `0x140d55c70` returns property id 331.
+- Debug dump `0x140d57680` (slot 11): prints `  FeedbackController:<br />\n`, then `[Not Created]<br>\n` or
+  `.fc file exists<br>\n` / `.fc file does not exist<br>\n`, `   Disabled` if +0x38==0, else `Current
+  Sequence:` name from table `0x145123a00` or `Undefined`, `Forced Actor Variation:` +0x1c, `Sequence
+  Start Time:` +0x10, `Current Time:` now+100, and if +0x39: `Planned Sequence:` i16 +0x2c.
+- Slot 7 callback `0x140d55c10`: `u16(arg2)` 0/1/2 -> tail-call `0x140d56f70(controller)`, else return
+  (`0x140d55c1f 41 83 F8 01; 0x140d55c25 E9 46 13 00 00 jmp 0x140d56f70`).
+
+### 19.3 How gameplay picks the FeedbackSequenceType (the state)
+
+**1. Disable/enable gate `0x140d569a0` (called from 10 building tick functions: 0x140cec030,
+0x140cf0090, 0x140cf0ed0, 0x140cf1bb0, 0x140cf2070, 0x140cf3050, 0x140da1580, 0x141014820,
+0x141014f80, 0x1410c9600).** It computes `dl=1` = feedback off and `dl=0` = feedback on from:
+Residence7 (vt3 id 0x319) exists with dword +0x40==0; Attackable (0x13B) byte +0x3C bit 2 set; asset
+IgnoreIncidents(+0x18)==0 and Pausable (0x15B) bits {1,2,3} set; Shipyard (0x128) with Pausable
+dword +0x10 != 0 or qword `[Shipyard+0x28]==0`; WorkforceConnector (0x12E) with
+`0x1402908a0(0x1402b0bc0(), u16(0x140c1d550(obj,0))) == 0`; Pausable bit 7 (0x80) with asset
+DisableOnAttack(+0x19); asset DisableOnIslandWar(+0x1a) with `0x140afdf50(player+0x50,
+word[controller+0x2c])+0x230 != 0`. Property ids are immediate operands (`0x140d569b3 BA 19 03 00 00`,
+`0x140d569dc BA 3B 01 00 00`, `0x140d56a00 BA 5B 01 00 00`, `0x140d56a19 BA 28 01 00 00`,
+`0x140d56a32 BA 2E 01 00 00`). If Shipyard or WorkforceConnector exists it calls
+`0x140d57080(controller, dl ^ 1)` directly (`0x140d56bd3 80 F2 01 xor dl,1`; `0x140d56bd9 E8 A2 04 00 00`).
+Otherwise only on a change of +0x38 it sets `+0x38 = dl ^ 1` via `0x140d56c00` (this also writes
++0x38 of every work-area object's controller, `0x140d56c39 40 88 6B 38`, `0x140d56db4 40 88 68 38`),
+and if now enabled calls `0x140d56f70` (`0x140d56bc3 E8 A8 03 00 00`).
+
+**2. "Is it working?" `0x140d56f70`.** Gates: host object (`+8`) non-null, track (`+0x30`) non-null,
+`byte [host+0x58] & 1` set (`0x140d56f91 F6 41 58 01`), and `[controller+0x28]==-2` (no override;
+`0x140d56f9b 83 7F 28 FE`). It resolves the work area via `0x140c1dce0` and tries `0x140c0fe70`
+(which asks property ids 0x301 Factory7, 0x315 Powerplant, 0x124 Monument, 0x306 HeatProvider,
+0x2FD BuffFactory) on the host, else on the work-area object by GUID (`0x140885340` + `0x14088a570`),
+else on the host again. If none: return. Otherwise:
+
+```
+0x140d5704e C7 47 18 FF FF FF FF   mov dword ptr [rdi+18h],0FFFFFFFFh   ; CurrentSequence = -1
+0x140d57055 0F 57 C0               xorps xmm0,xmm0
+0x140d57058 F3 0F 10 88 F4 01 00 00 movss xmm1,dword ptr [rax+1F4h]    ; working-property float
+0x140d57063 0F 2F C8               comiss xmm1,xmm0
+0x140d57066 0F 97 C2               seta dl                               ; dl = (+0x1F4 > 0)
+0x140d5706e E9 0D 00 00 00         jmp 0x140d57080                       ; state selection
+```
+
+So **"working right now" is exactly `float32 at [workingPropertyObject + 0x1F4] > 0`** for the five
+property components above. The viewer rule "asset has a productivity property" is only the capability;
+the engine also tests this float each evaluation. (The simulation that writes +0x1F4 was not traced:
+UNKNOWN; the comparison and offset are PROVEN. `0x140d52cc0` reads the same `f[obj+0x1F4]` to pick the
+Mesh sequence id.)
+
+**3. Choosing the planned state `0x140d57080(controller, dl)`.** `dl=1` means working. Steps:
+
+- Get asset settings (`0x140d570bd call 0x14200ed90`); if none return.
+- If asset `PauseMeshSequence` (+0x12) != 0 (`0x140d570ce 80 78 12 00`): ask Mesh component
+  (`vt3 id 0x152=338`), require `i[Mesh+0x10] != -1`, then call
+  `0x141c59670([0x1462d6d58], u16(v4), i[Mesh+0x10], i[[Mesh+0x18]], working?1.0:0.0)` and return.
+  Controller fields +0x10..+0x2c are NOT touched on this branch. (u16(v4) comes from `0x1400ea2a0`
+  / `0x1408949c0` / `0x1402a84a0`; deeper meaning UNKNOWN.)
+- Otherwise (`asset+0x13 UpdateMeshSequence`, properties default 1):
+  - `v5` = `working ? 1 : word[asset+0x10]` -> planned FeedbackSequenceType (`0x140d5716f..17a`).
+  - Mesh sequence id `ebp`: from global `[0x1462da328] + (working ? 0xF7C : 0xEA4)` (`0x140d57191 B9 A4
+    0E 00 00; 0x140d57196 BA 7C 0F 00 00; 0x140d5719e 0F 45 CA; 0x140d571a8 8B 2C 11`). If
+    UpdateMeshSequence==0, keep `controller+0x24` (`0x140d571b1 8B 6E 24`). If the object has Shipyard
+    (0x128), is not working and `[Shipyard+0x28]!=0` and `(f[[Shipyard+0x20][0]+0x18] -
+    f[...+0x14]) / f[...+0x18] > 0`, use global id `[0x1462da328]+0xF84` (`0x140d571e7 8B AA 84 0F 00 00`).
+  - If `(word[+0x2c]==v5 && dword[+0x24]==ebp && byte[+0x39]!=0)` return (no change).
+  - Else lock `gs:[58]+0x1570`, set `byte[+0x39]=1` (`0x140d5721f C6 46 39 01`),
+    `dword[+0x20]=0x140d57620()` (0..20), `word[+0x2c]=v5` (`0x140d5722b 66 44 89 76 2C`),
+    `dword[+0x24]=ebp` (`0x140d57230 89 6E 24`), unlock.
+- `0x140d57620` random: lock; `rng = q[0x1402667e0()+0x40]`; call `0x141fa9710(rng)`; result
+  `(u32 [rng + i[rng]*4 + 8] * 21) >> 32` -> 0..20 (`0x140d5765e 8B 4C 87 08; 0x140d57662 48 6B C1 15;
+  0x140d57666 48 C1 E8 20`).
+
+**4. Apply tick `0x140ccd830` (holder vtable `0x14511a048` slot 4).** Iterates the holder's controller
+vector `+0x28..+0x30`; for each with `byte[controller+0x39]!=0`: `dec dword[controller+0x20]`
+(`0x140ccd8b6 FF 4B 20`), and when `<=0` (`0x140ccd8b9 83 7B 20 00; 0x140ccd8bd 7F 0C`) call
+`0x140d57260(controller)` (`0x140ccd8c2 E8 99 99 08 00`) and clear `byte[+0x39]=0`
+(`0x140ccd8c7 C6 43 39 00`). Thus a state change is delayed by a random 0..20 calls of this holder tick.
+The tick period of the holder slot 4 caller was not resolved (UNKNOWN); if it is the fixed 100 ms game
+tick it is 0..2.0 s (INFERRED).
+
+**5. Apply `0x140d57260`.** `r15 = i16 word[+0x2c]` (planned type). If `dword[+0x28] != -2`
+(OverrideSequence active): if `r15w != 0xFFFE` set `dword[+0x28] = r15d` (`0x140d572b9 44 89 7E 28`)
+and return without changing the visible sequence (the override stays; its saved value becomes the
+latest planned type). Else normal apply (`0x140d572c2`):
+- `bl = byte[asset+0x1b]` StopOldSequenceWhenStartingNewOne (`0x140d572e5 80 78 1B 00`);
+- if `i[+0x24] != 0` call `0x141069650(Mesh component vt3 0x152, i[+0x24], 1.0)` (`0x140d57319`);
+- call `0x140d567f0(controller, r15w, bl)` (`0x140d57329`):
+  - if `controller+0x30` (track) null return;
+  - if `bl != 0` call `0x140ed5bd0` -> `0x14f66e120(track)` (reset track) (`0x140d56837 E8 94 F3 17 00`);
+  - time = `[thread+0x1580] ? q[session+0x508]+0x64 : 0`;
+  - `edx = i[[0x1462da328] + i16(type)*4 + 0x4E4]` (`0x140d5685d 8B 94 A8 E4 04 00 00`) and call
+    `0x140d56890(controller, edx, time)` (`0x140d56867 E8 24 00 00 00`).
+- iff `byte[controller+0x3a] != 0` (`0x140d57348 80 7E 3A 00`): for slot bx=1..15 call
+  `0x14108b430(ModuleOwner vt3 0x123, i[+0x24], r15w, bx)` (`0x140d57362`); else one call with slot
+  0xFFFF (`0x140d57380`, `0x140d57370 41 B9 FF FF FF FF`).
+- work-area loop (`0x140d57385..0x140d57576`): finds objects of the building's work area through
+  `0x140231d10` / `0x140232620` / `0x14026b970` / `0x140c21ee0`; for each: if it has Mesh (0x152) and
+  `i[+0x24]!=0`, `0x141069650(Mesh, i[+0x24], 1.0)` (`0x140d574f8`); if it has FeedbackController
+  (0x14B) and a track, call `0x140d56890(workAreaController, i[[0x1462da328] + r15*4 + 0x4E4], now+100)`
+  (`0x140d57539..0x140d57564`); the area objects are resolved through the session/area lookup
+  `0x140231d10`/`0x140232620`/`0x14026b970`/`0x140c21ee0` and `0x14088a570` (`0x140d57420..d5`).
+- normal path clears `byte[+0x39]=0` (`0x140d5759b C6 46 39 00`).
+
+**6. `0x140d56890(controller, feedbackSequenceID edx, time r8)` — the only real state starter:**
+- requires track `+0x30` non-null, `byte[+0x38]` (IsFeedbackEnabled) non-null, and
+  `q[track+0x40]` (the .fc FeedbackDefinition) non-null (`0x140d568a5..bd`);
+- validates the type (`edi=edx`): allowed without list if `edi <= 7 && bit(0x91, edi)` — bits 0,4,7 =
+  Default, Boosted, RiotSpecial02 (`0x140d568bf 83 FA 07; 0x140d568c4 BA 91 00 00 00; 0x140d568c9 0F A3
+  FA; 0x140d568cc 72 24`); otherwise scans `dword[dword[track+0x40]+0x20..0x28]` for edi (ValidSequenceIDs
+  vector of FeedbackDefinition);
+- if accepted: `call [track.vtable+0x80](track, edx, time, 0)` (`0x140d568fa FF 90 80 00 00 00`),
+  `dword[controller+0x18] = edi` (`0x140d56900 89 7E 18`), `qword[controller+0x10] = r8`
+  (`0x140d56903 48 89 5E 10`).
+
+**7. `0x14108b430(moduleOwner, meshSeqId edx, plannedType r8w, slot r9d)` — modules.** For each module
+in the ModuleOwner vector: resolve object; read BuildingModule asset property 0x115 via `0x14200b790`
+and compare word +0x14 with slot (unless slot == 0xFFFF) (`0x14108b52f 66 39 68 14`); skip if module
+object itself has a working property (`0x140c0fe70` != 0); get module Mesh (0x152) and module
+FeedbackController (0x14B): if controller exists call `0x140d57080(moduleController, plannedType==1)`
+(`0x14108b584`); else if edx != 0 call `0x141069650(moduleMesh, edx, 1.0)` (`0x14108b599`). So a module
+is "working" exactly when its owner's planned type is Work (1), and otherwise evaluates its own default.
+
+**8. Mapping tables (data).** `FeedbackSequenceType` names `0x145123a00` = Default, Work,
+LowProductivity, Cheer, Boosted, Riot, RiotSpecial01, RiotSpecial02, RiotSpecial03. properties.xml
+`GlobalConfig/FeedbackSequenceIDs` fixes Work=1, LowProductivity=2, Cheer=3, Boosted=4, Riot=5,
+RiotSpecial01=6, RiotSpecial02=7, RiotSpecial03=8; the runtime table is `[0x1462da328]+0x4E4+type*4`
+(0..8). `[0x1462da328]+0xEA0` is the `SequenceIDs` (SequenceType -> CFG/Mesh SequenceID) table used by
+`0x141543cd0`/`0x141600d90`; `+0xEA4` (not working), `+0xF7C` (working), `+0xF84` (Shipyard progress)
+are global Mesh sequence IDs. In shipped properties the FeedbackSequenceIDs values equal the enum
+indices 0..8.
+
+**9. Who sets/overrides the state (all PROVEN call sites):**
+
+| producer | action on controller |
+|---|---|
+| `IIncident::AddBuilding` `0x140aba110` (`0x140aba81d FF 90 E0 00 00 00 call [incident.vtable+0xE0]`, type 0..8) | `dword[+0x28] = dword[+0x18]` (`0x140aba853 8B 48 18; 0x140aba856 89 48 28`), then if track: `0x140d56890(controller, [FeedbackSequenceIDs+type*4], now+100)` (`0x140aba8a2 42 8B 94 B8 E4 04 00 00; 0x140aba8ad E8 DE BF 29 00`). Which incident subclass returns which type from slot +0xE0 is UNKNOWN (not enumerated). |
+| `IIncident::RemoveBuilding` `0x140abb310` | if incident slot +0xE0 <= 8 and controller exists (0x14B), call `0x140d56920(controller)` (`0x140abb85d E8 BE B0 29 00`). |
+| `0x140d56920(controller)` (called from RemoveBuilding, `0x140de4fe0`, `0x140de5640`) | if `dword[+0x28] != -2`: `0x140d56890(controller, dword[+0x28], now+100)` (`0x140d5697a E8 11 FF FF FF`), then `dword[+0x28] = -2` (`0x140d5697f C7 47 28 FE FF FF FF`). This restores the pre-override state. |
+| `CActionStartObjectSequence` reader `0x141543f90` (fields SetMeshSequence +0x40, startSequence +0x42 via `0x141bd4cd0`, SetLocalFeedbackSequence +0x44, StartLocalFeedbackSequence +0x46 via `0x141bd4eb0`, OverwriteLocalFeedback +0x48), vtable slot 7 (table base `0x1451afd60`) is OnExecute `0x141543cd0` -> per-object lambda vtable `0x145179ab0` slot 2 `0x14154ba60` | `0x14154ba7f..8c`: if SetMeshSequence call `0x140c19600(object, i[SequenceIDs+startSequence*4+0xEA0])`. If SetLocalFeedbackSequence and controller exists: `0x14154ba98 FF 50 60`; if OverwriteLocalFeedback (`0x14154bac7 FF 92 80 00 00 00`): `dword[+0x28]=dword[+0x18]` (`0x14154bae2 89 4F 28`), stop track (`0x14154bb0e`), `0x140d56890(controller, [FeedbackSequenceIDs+type*4], now+100)` (`0x14154bb34 8B 94 A8 E4 04 00 00; 0x14154bb3e E8 ...`); else `0x140d567f0(controller, type, 1)` (`0x14154bb56 E8 95 AC 80 FF`). Shipped assets.xml: 22 actions with SetLocalFeedbackSequence 1, 15 StartLocalFeedbackSequence (Work 8, Cheer 6, LowProductivity 1), on Quest/Trigger actions (e.g. asset 118769 BullCeremony3_Photo). |
+| console command/Python binding `startFeedbackSequence` `0x141600d90` (string `startFeedbackSequence` 0x145095d60; used in console command table 0x140361240 and Python binding 0x141616900 / 0x1415ec380) | hashes name -> object (`0x14088a570`), gets controller 0x14B, `0x140d56890(controller, arg2, now+100)` (`0x141600ee1`). |
+| repair crane `0x140d99790` / `0x140d99630` | `0x140d57080(controller, 1)` while a target exists (`0x140d99a60`), `0x140d57080(controller, 0)` when lost (`0x140d99781`). |
+| `0x141878900` (called from `0x141878660`/`0x141878850`) | looks up object by GUID, controller 0x14B, calls `0x140d567f0(controller, 1, 1)` (Work). |
+| `0x141511cd0` (record handler from queue `0x1402aa9b0`) | looks up object, sets Attackable hitpoints via `0x140cf2d00(...,1)` (`0x141511eed`), then `0x140d567f0(controller, 1, 0)` (Work) (`0x141511f14`). |
+| item socket / CultureUpgrade `0x1402edc00` -> `0x1402edd00` (called from ItemSocketContainer `0x1402ec380` AddItem and others) | type = u8(arg3); if valid/ValidSequenceIDs: `0x140d567f0(controller, type, 1)` (`0x1402edec4`); sets `controller+0x1c = i[CultureUpgrade(0x333)+0x14]` (`0x1402eded1`), copies forced variation to `track+0x50` (`0x1402edefc..f00`). |
+| scripted object state machine `0x140de6d50` (state 7, strings `quest_spawn_0`, `Mr_King_0`) | `dword[+0x28]=dword[+0x18]`, resets track, `0x140d56890(controller, i[[0x1462da328]+0x4EC], now+100)` (FeedbackSequenceIDs[2] = LowProductivity), sets state 8 and 240000 ms timer (`0x140de7d6a..7d7c`). |
+| controller event handler slot 1 `0x140d558a0(controller, u16 arg2)` | 0 -> `0x140d56500(c,1)` create track+start; 1 -> `0x140d56500(c,0)` create; 2 -> no-op; 3 -> `dword[+0x28]=-2`, delete track, `0x140d56500(c,1)`, `byte[+0x39]=1`, `dword[+0x20]=0x140d57620()` (`0x140d558d8..904`); 4 -> delete track; 5 -> if definition exists: create/respawn actors (`0x140ed4ee0`/`0x140ed4ab0`) and restart `CurrentSequence` on track (`0x140d559c7..d2` and 0x140d55a0a/55a4e); 6 -> if track and vt9(time) == 0, restart CurrentSequence (check ValidSequenceIDs mask) on track and set +0x18/+0x10 (`0x140d55b15..bd6`). Event id names UNKNOWN. |
+| controller message handler slot 4 `0x140d55f30(controller, msg*)` | if `msg+0x10 == 8`: sets `+0x10 = now+100` (`0x140d55f9a 48 89 41 10`), picks default FeedbackSequenceID if +0x18==-1, starts it on track (`track.vtable+0x80`, `0x140d56071 FF 90 80 00 00 00`) without storing +0x18. If `msg+0x10 == 7` and (`msg+0xC==0` or `msg+8 < 0x1D`) and `dword[host+8] == 0x10A2 (4258)` (`0x140d55fef 81 78 08 A2 10 00 00`): sets `+0x18 = FeedbackSequenceIDs[asset+0x10]` (`0x140d56022 44 89 77 18`) and starts on track; then sets track+0x50 forced variation (controller+0x1c else asset+0x1c). Message kinds 7/8 and object type 4258 names UNKNOWN. |
+
+**10. Answer to "what determines an object as working":** for ordinary buildings, the controller re-evaluates
+on state notifications (`0x140d55c10`, building ticks calling `0x140d569a0`, `0x140d52cc0`, `0x14088c330`,
+`0x140c16d20`); the state is Work (type 1) iff the working property object returned by `0x140c0fe70`
+has float `+0x1F4 > 0`, otherwise the asset's `DefaultFeedbackSequence` (properties default `Default`).
+Shipyard/WorkforceConnector objects take the `0x140d569a0` enabled/disabled path with the same
+`0x140d57080`; a work-area owner applies its type to the area object's controller; modules take
+"working" = parent planned type is Work; repair cranes pass 1 while repairing. The selected type is
+accepted only if the .fc's ValidSequenceIDs allows it or it is one of Default/Boosted/RiotSpecial02
+(0x91). A change is recorded as planned type + planned Mesh sequence id and applied after a random
+0..20-tick delay. Incidents, quest ActionStartObjectSequence, console `startFeedbackSequence` and a few
+scripted/object handlers can force any FeedbackSequenceType (including Riot/LowProductivity/Cheer) and,
+except the two `0x140d567f0` callers without OverwriteLocalFeedback, save the previous state in
+`OverrideSequence` so that `0x140d56920` restores it. Normal production buildings have no path to
+LowProductivity/Cheer/Boosted/Riot found in the exe other than those overrides/action/incident handlers.
+
+### 19.4 Night behavior of actors (Anno 1800)
+
+- Enum tables: building `NightBehavior` (`0x1452d0f30`, 3 names) = 0 HideAll, 1 HideRand, 2 HideNone;
+  actor `UnitNightBehavior` (`0x1452d1df8`, reader 0x1421a0c20 checks indices 0..3) = 0 Default,
+  1 OnlyShowAtNight, 2 OnlyShowAtDay, 3 AlwaysShow (a 4th entry `Water` at index 4 is not read by
+  0x1421a0c20). Reader `0x1421a0c20` reads `DayNightReaction/UnitNightBehavior` string into word +0x10
+  of that asset property (`0x1421a0d7c w[arg1+0x10]=v1`). Data: assets.xml UnitNightBehavior 22
+  (OnlyShowAtDay 18, AlwaysShow 4), templates Bird/Fish/LandAnimal AlwaysShow, properties.xml default
+  Default; building NightBehavior counts in 19.1.
+- Tick `0x140d55c80` (controller vtable slot 13, runs in the 100 ms game tick): if `byte[+0x3b]==0`, it
+  checks the game clock `[0x1462bc248]` (`0x140d55c8f 48 8B 0D B2 65 56 05`) and runs only when
+  `(13 * i[host+0x28] + tickNumber(0x140724180)) % 7 == 0` (`0x140d55cac 45 6B DA 0D; 0x140d55cb0 44 03
+  D8; 0x140d55cca 44 3B D8; 0x140d55ccd 0F 85 ... jne`), else returns; once all gates pass it sets
+  `byte[+0x3b]=1` (`0x140d55e64 41 C6 46 3B 01`). Gates: track `+0x30` non-null, `byte[+0x38]`
+  enabled, `0x140c1d040(host) != 0`, distance test `0x140d560a0` returns true (factor written to
+  [rsp+70h], same function that feeds the distance fade in `feedback-actors-timing.md` §17).
+- Then reads building NightBehavior = `word[asset+0x16]` (`0x140d55d50 0F B7 70 16`) and calls
+  `0x140ed4fb0(track, time=now+100 or 0, arg3, nightBehavior, distanceFactor)` (`0x140d55da4 E8 07 F2 17
+  00`; note `0x140d55d94 F3 0F 11 74 24 20` passes the thinning factor as 5th stack arg).
+- `0x140ed4fb0(track=controller+0x30, time, arg3, buildingNightBehavior, distanceFactor)`: loops
+  per-actor tracks in `[track+0x28..+0x30]` (`0x140ed4fcc/4fd4`); for each `rbx=q[r14]`:
+  - `call 0x144033e10(rbx, time, arg3)` = `rdlf::CFeedbackTrack::TickFeedback`
+    (`0x140ed503a E8 D1 ED 15 03`), result al (r12b).
+  - skip night block if `q[rbx+0x20]==0` (actor graphic host), `q[rbx+0x38]==0` (FeedbackConfig),
+    `byte[[rbx+0x38]+0xB8] & 4` (config IsAlwaysVisibleActor) (`0x140ed505d 41 F6 87 B8 00 00 00 04`)
+    or TickFeedback returned 0 (`0x140ed506b 84 C0`).
+  - building behaviour: `bp = u16(buildingNightBehavior)`; if 0 -> bl=1; if 1 -> sil=1; else both 0
+    (`0x140ed5075..5089`).
+  - actor own behaviour: `rdi = [rbx+0x20]`; `call [rdi.vtable+0xE0]` (`0x140ed5091 FF 90 E0 00 00 00`);
+    ax==0 (Default) keeps building bl/sil; ax==1 -> bpl=1, bl=1; ax==2 -> bl=1, bpl=0; any other
+    (>=3 AlwaysShow/Water) clears bl/sil and uses always-visible (`0x140ed5097..50d5`). The returned
+    enum is the UnitNightBehavior table above (link to asset reader 0x1421a0c20 INFERRED; dispatch
+    PROVEN).
+  - day/least: `xmm2 = f[[0x1462d6e38]-8+0x40]` (`0x140ed50bc..50ef`), `xmm3 =
+    f[[0x1408f4ee0()+0x38]+0x624B4]` (`0x140ed50f4..50f8`). If bl!=0: `xmm2 = day+day`, `xmm3 = 0`
+    (`0x140ed5102..510e`).
+  - lot: magic multiply `0x140ed5111 48 B8 8B 7C D6 0D A6 C8 67 DD` / `mul rax,rdi` / `rdx >>= 5` /
+    `imul rax,rdx,0x25` / `sub rcx,rax` -> `lot = (u64(actorHostPtr) % 37) * 0.0270270277f` (constant
+    0x14550d4f8; `0x140ed5151 mulss xmm1,xmm8`). Visible/out condition `dl = seta(least + (1-least)*day
+    > lot)` (`0x140ed514d..5165`):
+    `0x140ed514d 41 0F 28 C1` (1.0), `0x140ed5151 F3 41 0F 59 C8` (*lot), `0x140ed5156 F3 0F 5C C3`
+    (1-least), `0x140ed515a F3 0F 59 C2` (*day), `0x140ed515e F3 0F 58 C3` (+least), `0x140ed5162 0F 2F
+    C1`, `0x140ed5165 0F 97 C2`.
+  - opacity: `r8b = byte[rdi+0x24]`; direction `cl = dl ^ 1`; if bpl==0 use `dl` instead
+    (`0x140ed5178..517b cmove ecx,eax`); if cl!=0 add 15 (cap 255) (`0x140ed5182 41 8D 48 0F`), else
+    subtract 15 (floor 0) (`0x140ed5197 41 8D 40 F1`); if changed store `[rdi+0x24]` and call
+    `[rdi.vtable+0x60]` (`0x140ed51bb FF 50 60`).
+  - distance/fade block (same as §17): `r9b = (config+0xB8>>2)&1`, local float 1.0, xmm1=distanceFactor,
+    `call [rdi.vtable+0xC8]` (`0x140ed51f2 FF 90 C8 00 00 00`); only if TickFeedback returned non-zero
+    (`0x140ed51fd 45 84 E4`): compare the returned share against double 0.8 (0x14550d9d8): <0.8
+    subtract 30 (floor 0), else add 30 (cap 255) (`0x140ed5202..5238`); call `[rdi.vtable+0xD8]`
+    (`0x140ed5246 FF 90 D8 00 00 00`) with final opacity. §17 has the distance/thinning rule and the
+    "cannot be seen cannot be heard" gate (0x140d55e08 etc.).
+- Rule summary (per actor, per 100 ms tick, `lot = (u64(actorHost) % 37)/37`, D = f[[0x1462d6e38]-8+0x40],
+  L = f[[0x1408f4ee0()+0x38]+0x624B4]):
+
+| actor UnitNightBehavior | building HideAll (0) | building HideRand (1) | building HideNone (2) |
+|---|---|---|---|
+| Default (0) | visible while `2*D > lot` (L=0, day doubled) | visible while `L + (1-L)*D > lot` | always visible |
+| OnlyShowAtNight (1) | own rule overrides building: visible while NOT(`2*D > lot`) (L=0, day doubled, inverted) | same | same |
+| OnlyShowAtDay (2) | own rule overrides building: visible while `2*D > lot` | same | same |
+| AlwaysShow (3+) | always visible | always visible | always visible |
+
+  Opacity moves 15/255 per tick toward the state (0..255). `OnlyShowAtNight` overrides the building
+  through bpl=1 (direction inverted) with L=0 and doubled D; `OnlyShowAtDay` sets bl=1 (doubled D,
+  L=0); both ignore building HideNone/HideRand/HideAll decisions. (Values 0/1/2/3+ branch addresses
+  0x140ed5075..0x140ed50d5 PROVEN.)
+
+### 19.5 Checked with / viewer consequences / left over
+
+- Checked against shipped settings: `FeedbackController` defaults and overrides (19.1), `FeedbackSequenceIDs`
+  (9 states), assets.xml/templates.xml/properties.xml counts above; island document
+  `FeedbackController/{CurrentSequence,OverrideSequence,SequenceStartTime}` on 5,403 objects matches
+  serializer 0x140d55e90 tags (grounded in §19.2).
+- Viewer consequence (for the Claude chats): `feedback_state_1800.py`'s "object always works" is not the
+  engine: the engine picks Work only while the working property float +0x1F4 > 0 (or shipyard/workforce
+  connector enabled, module parent type Work, repair crane active), else the asset's
+  DefaultFeedbackSequence; it applies only after 0..20 holder ticks; a disable gate
+  (residence/attack/pausable/shipyard queue/workforce/attack&war switches) can suppress feedback; and
+  incidents/actions/console can override with `OverrideSequence`. `UseMeshRenderFlags`/`PauseMeshSequence`
+  branches differ. Night rule in `night_people.py` matches the enum/table semantics above (HideAll/HideRand/
+  HideNone, OnlyShowAtDay/Night/AlwaysShow), with the viewer substituting a stable random lot for the
+  engine's pointer % 37 and holding distance fade separately.
+- Left over (UNKNOWN): event names for slot 1 ids 0..6 and slot 4 message kinds 7/8 / object type 4258
+  (0x10A2); incident subclasses' vt+0xE0 values (mapping to Riot etc.) not enumerated; caller period of
+  holder tick 0x140ccd830 (0..20 -> milliseconds INFERRED); producer of float +0x1F4 on Factory7/
+  Powerplant/Monument/HeatProvider/BuffFactory; PauseMeshSequence branch internals 0x141c59670 /
+  0x141c605c0; exact cleanup context of 0x140de4fe0/0x140de5640 and script owner of 0x140de6d50; per-class
+  actor vtable +0xE0 implementation (value link INFERRED from reader 0x1421a0c20); purpose of the
+  duplicated `IsFeedbackEnabled` tag for +0x3a.
+
+### 19.6 Checked by the people chat (2026-12-27)
+
+Read again in the installed exe: `0x140d56f70`, `0x140d57080`, `0x140d57620`, `0x140ccd830`, `0x140d56890`, `0x140d56500` (its end), `0x140ed4fb0`.
+Not read again: the disable gate 19.3 (1), the modules, the list of producers 19.3 (9), the serializer.
+
+- **HOLDS:** Work only while the number at `+0x1F4` is above 0 (`0x140d57058` `F3 0F 10 88 F4 01 00 00`, `0x140d57066` `0F 97 C2`), else the
+  DefaultFeedbackSequence (`0x140d57178` `75 05 | 44 0F B7 70 10`); a change waits 0 to 20 ticks; Default, Boosted and RiotSpecial02 need no
+  line in the .fc (`0x140d568c4` `BA 91 00 00 00 | 0F A3 FA`); the table of 19.4 for the night, 15 of 255 for each tick.
+- **Nothing wrong found.** `PauseMeshSequence` is set for one asset only, 1010313 (flour mill).
+- **What follows for our files:** nothing to build. `assets.rs` (`state`) shows Work for all that can work, which is the viewer's choice, as it has
+  no economy; the accepted states and the night (`night.rs`) are this rule already. The wait of 0 to 20 ticks has no use here: no state changes by itself.
+
+## 20. FeedbackManager (RTTI `RES`, job 25, 2026-12-27): class, the global feedback asset and where its numbers are used — PROVEN / INFERRED / UNKNOWN
+
+Build: installed `Anno1800.exe` 430,808,600 B, 2026-11-26 20:39:47, SHA-256
+`C323FD6BE31BEF2CFD30A80CC6585818BA01E99799DC48E47862AB5A150DA1E7` (same as §19). All addresses are from this
+build. This section replaces the old lead bullet "FeedbackParametersGlobal: UnitScaleFactor 0.5 (reader 0x142212cb0)...":
+those four addresses are not readers in this build (`0x142212cb0` is the `lea rdx,[0x1452da108] "UnitScaleFactor"`
+instruction inside reader `0x142212c30`). The reader is `0x142212c30`; the real offsets and consumers are below.
+
+### 20.1 Class, manager factory, session pointer, vtable
+
+- **Class/RTTI.** `0x1408f4b50` is the constructor (445 B, object size `0xF8` = 248 B). It stores the manager name
+  "FeedbackManager" (`0x1450e11b0`, length 15) at `+0x08`/`+0x10` (`0x1408f4b72 48 8D 05 37 C6 7E 04 lea rax,[0x1450e11b0]`;
+  `0x1408f4b79 48 89 41 08`). Its vtable is **`0x1450e89d8`** (`0x1408f4ba1 48 8D 05 30 3E 7F 04 lea rax,[0x1450e89d8]`;
+  `0x1408f4ba8 48 89 01`). The RTTI name is **`RES`**: vtable-8 `0x1450e89d0` -> COL `0x1455b97b0` -> type descriptor
+  `0x14603d6c8` -> name `0x14603d6d8` bytes `2E 3F 41 56 52 45 53 00` (`".?AVRES"`).
+- **Factory, not a session constructor.** `0x1402a4d80` (13,156 B) is the **manager factory**: `cmp eax,99h` at
+  `0x1402a4d9d`, then a 154-way switch over `i16(kind)` (0..153) that allocates and constructs one manager and returns
+  it. Its address sits in a data table at `0x1450742b0`; no direct caller was found (**INFERRED**: called through a
+  manager-creator pointer; the job line's "session constructor 0x1402a4d80" is this factory). Kind **115 (0x73)** is
+  FeedbackManager: `0x1402a50ec B9 F8 00 00 00 mov ecx,0F8h`; `0x1402a50f1 E8 72 08 13 04 call 0x1443d5968`;
+  `0x1402a5100 E8 4B FA 64 00 call 0x1408f4b50`. The kind id is returned by vtable slot 36 (`0x1450e89d8+0x120 =
+  0x1450e8af8` holds `0x1408fcc10`, bytes `B8 73 00 00 00 C3` = return 115).
+- **Sub-objects made by the constructor:**
+  - `+0x38`: a **`0x6D128`-byte (446,760 B) street-life / traffic unit manager**, ctor `0x140ee0450`
+    (`0x1408f4bf5 B9 28 D1 06 00 mov ecx,6D128h`; call at `0x1408f4bfa`;
+    `0x1408f4c0d 48 89 43 38 mov [rbx+38h],rax`), vtable `0x145133fc0`. Every FeedbackParametersGlobal number is
+    loaded into this object.
+  - `+0x40`: a `0xC8`-byte helper object, vtable `0x145133f48`, back-pointer at `+0xC0` to the manager, fields set
+    by `0x1408f4c16..0x1408f4ce0` (stored `0x1408f4ce0 48 89 4B 40`).
+  - manager defaults: `+0x00` vtable, `+0x08` name ptr, `+0x10` len 15, `+0x18` byte 0, `+0x20` ptr 0, `+0x28` byte 0,
+    `+0x30` ptr 0, `+0x48/+0x50/+0x58` 0, embedded block `+0x60..+0xa0` (byte `+0xa0` = 0), `+0xa8` qword 0, `+0xb0`
+    byte 0, `+0xb8` word 0, `+0xc0` qword `0x181300`, `+0xc8` int 0, `+0xca` word 0, `+0xcc/+0xd8/+0xe0/+0xe8`
+    qword 0, `+0xf0` byte 0.
+- **Vtable `0x1450e89d8` (52 slots; all others `0x14004ee00`):** 0 dtor `0x1408f4d10`; 1 `0x1408f4f40`
+  (registers session callbacks `0x1402c36b0`/`0x140946c20`/`0x1402c3850` with `0x1462c1b50`/`0x1462c1c50`/
+  `0x1462c13a0`, passing `0x1408f6cb0`); 3 `0x1408f5050`; 14 `0x1408f5620` (reads InputManager/session flags
+  `+0xb9`, `+0xc0`, updates the `+0x40` helper); 15 `0x1408f59f0` (resets the `+0x40` helper to -100 / 1.0 / 0);
+  23 **`0x1408f6b20`** (initialises the unit manager and loads asset 2002022, §20.3); 26 `0x1408f7010` (reload:
+  deletes `+0x38`, allocates a new `0x6D128` via `0x140ee0450`, calls `0x1408f6b20`, then `0x1408fa9f0`);
+  36 `0x1408fcc10` (returns 115); 37 `0x1408f70d0` (debug overlay: "Behaviours" `0x1450e1128`, "Debug Commands"
+  `0x1450dc6c8`, "KillAllUnits" `0x1450e12c0`, "Reload Feedback Desc" `0x1450e12e8`, "Increase Inhabitants (x2)"
+  `0x1450e1300`, "(+) TestUnit" `0x1450e1278`, "Test Tractor Path" `0x1450e1298`, FF debug switches); 45
+  `0x1408fa2d0` (sets inactivity time `+0xa8` from unit manager `+0x624e0` and flag `+0xb0` = 1); 48 `0x1408f52e0`
+  (tick: gates `+0x28`/`+0xb0`/`+0xa8`, calls `0x1408fa350` and `0x1408f5ae0`); 49 `0x1408f5540`; 51 `0x1415a1f30`.
+- **Session pointer (no static global).** Two identical getters: **`0x1408f4ee0`** (212 direct callers) and
+  **`0x1408fcc20`** (33 direct callers). Body of both: `gs:[0x58]` thread block; `session = q[thread[0]+0x1580]`
+  (`0x1408f4ee6 65 48 8B 04 25 58 00 00 00`; `0x1408f4eef BB 80 15 00 00`); rejects null session and a session
+  failing its vt3 / `0x1400d22b0(session, 1, 13)` test; returns **`q[session+0x3d0]`**
+  (`0x1408f4f28 48 8B 83 D0 03 00 00`; the twin has it at `0x1408fcc68`). `0x38 + 115*8 = 0x3D0`, i.e. the session
+  keeps manager pointers in an array at `+0x38` indexed by kind (**INFERRED**: slot layout; the `+0x3d0` offset is
+  **PROVEN**).
+
+### 20.2 Asset 2002022 "FeedbackParametersGlobal": property 389, reader `0x142212c30`, values
+
+- Asset **2002022** "FeedbackParametersGlobal" (Template `FeedbackParametersGlobal`, assets.xml line 696911, assetspc.xml
+  the same) is property **389 (0x185)**: property table slot `0x145f0a110 + 8*389 = 0x145f0ad38` holds name pointer
+  `0x1452adc38` ("FeedbackParametersGlobal"). Getter **`0x142012790`** (253 B) asks the entity's property container
+  `0x14209ef50(entity+8, ..., &389)` and returns the settings struct. Asset 2002022 is taken in 13 functions (15
+  call sites): `0x1408f5ae0`, `0x1408f6b20`, `0x1408f6cb0`, `0x140ed9390`, `0x140edcf00`, `0x140eea260`,
+  `0x1418692e0`, `0x141869780`, `0x141888370` (3 takes), `0x1418897d0`, `0x14188a640`, `0x14188a7a0`, `0x14188a850`;
+  all call `0x142012790`. The 14th caller of `0x142012790` (3 calls) is the inheritance helper `0x1582d78d0` (18 calls
+  in all). A second reader, `0x142212420` (used at
+  `0x141ff6170` in `0x141ff4d70`), reads only container-value overrides for ClippingInfos / InteractionInfos /
+  MemoryLimitsConfig / TrainParameters / UnitCountFactorByQualitySetting; it does not read the first four fields.
+- **Reader `0x142212c30`** (2,965 B, table entry `0x1452da358`). Fields written into the settings struct (arg1 = `rbx`):
+
+| off | type | tag (string addr) | default (properties.xml DefaultValues, line 4656) | asset 2002022 (assets.xml line 696914) | reader instruction |
+|---|---|---|---|---|---|
+| `+0x10` | i32 | `SoundFadeOutDuration` `0x1452da0c0` | 1000 | inherits 1000 | `0x142212c81` call `0x140090840` (`lea r8,[rbx+10h]` at `0x142212c73`) |
+| `+0x14` | i32 | `TrafficSoundEmitterCount` `0x1452da0d8` | 10 | inherits 10 | `0x142212c94` call `0x140090840` |
+| `+0x18` | f32 | `FeedbackLeaning` `0x1452da0f8` | 1 | inherits 1 (asset silent) | `0x142212ca7` call `0x140090960` (`48 8D 05 54 74 0C 03` at `0x142212c9d`) |
+| `+0x1c` | f32 | `UnitScaleFactor` `0x1452da108` | not in DefaultValues | **0.5** | `0x142212cba` call `0x140090960` |
+| `+0x20` | ClippingInfos[4] × 0x2c | `ClippingInfos` `0x1452d9d10` | see table | see table | outer loop `0x142212ce8..` (`imul rax,rcx,2Ch` `0x142212cf0`; kind table `0x1452d23c0`) |
+| `+0xd0` | InteractionInfos[23] × 0x20 | `InteractionInfos` `0x1452d9d20` | entries default empty; container default `ApproachInDummyDirection 1` (properties.xml line 4371) | entries 7..22 set (below) | loop `0x142212e06..`; entry names table `0x1452d2050`; sub-reader `0x142211ef0` |
+| `+0x3b0` | f32 | `UnscaledDistanceFirstToSecond` `0x1452d9db8` | 1 | 2 | `0x142212f94` call `0x140090960` |
+| `+0x3b4` | f32 | `UnscaledDistanceTrailerToTrailer` `0x1452d9dd8` | 1 | 2 | `0x142212faa` call `0x140090960` |
+| `+0x3b8` | vector<f32> (24 B) | `UnitCountFactorByQualitySetting` `0x1452d9d48` | empty | 0.3, 0.6, 1, 1.2, 1.5 | loop `0x142212fe0..0x14221353e` (`0x1422132??` `UnitCountFactor` `0x1452d9e00`) |
+| `+0x3d0` | MemoryLimitsConfig[5] × 0x18 | `MemoryLimitsConfig` `0x1452d9d68` | template.xml: `NoLimit {Limit -1, DespawnUnitsOnLimitPercent -1}` | below | loop `0x142213560..0x142213618`; sub-reader `0x142212160` |
+| `+0x448` | bool | `UseMemoryLimits` `0x1452da118` | 0 (`r9d=0` in `0x140077d90`) | 1 | `0x142213691` call `0x140077d90` |
+| `+0x44c` | i32 | `MaxUnitSpawnPerAreaPerTick` `0x1452da128` | not in DefaultValues | 75 | `0x1422136a7` call `0x140090840` (`lea r8,[r15+44Ch]` `0x142213696`) |
+| `+0x450` | i64 | `DeleteInactiveSessionUnitsAfter` `0x1452da148` | not in DefaultValues | 60000 | `0x1422136bd` call `0x140090ab0` |
+| `+0x458` | f32 | `TargetUnitCountFactor_OutOfFrustum` `0x1452da098` | not in DefaultValues | 1 | `0x1422136d3` call `0x140090960` |
+
+- **ClippingInfos layout** (sub-readers `0x142211d80` copy of the default struct, `0x1582d59c0` read of the tags):
+  each kind is 44 bytes (`0x2c`): `+0` f32 `FadeRange` (`0x1582d59df` call `0x140090960`), then five levels at
+  `+4 + level*8` (min, `ClipDistanceMin` `0x1452d9bb8`, `0x1582d5a88`) and `+8 + level*8` (max, `ClipDistanceMax`
+  `0x1452d9bc8`, `0x1582d5a9b`). Level order 0..4 = **Low, Medium, High, VeryHigh, UltraHigh** (table `0x1450ec5c8`
+  -> strings `0x145054de8`, `0x145054de0`, `0x145054dfc`, `0x145054df0`, `0x145054e10`); kind order 0..3 =
+  **SmallAnimal, Person, Vehicle, HugeVehicle** (table `0x1452d23c0` -> `0x1452ce330`, `0x1452ce33c`, `0x1451ebff0`,
+  `0x1452ce348`). Values (min/max; "d" = properties.xml default, "a" = asset 2002022 override; absent tag keeps the
+  default and an omitted level keeps every default number):
+
+| kind | FadeRange | Low | Medium | High | VeryHigh | UltraHigh |
+|---|---|---|---|---|---|---|
+| SmallAnimal | a 2 | a 15/20 | a 15/20 | a 25/30 | a 25/30 | a 25/30 |
+| Person | d 10, a 3 | d 30/40 | d 30/55, a max 40 -> 30/40 | a 50/60 | a 80/90 | a 100/110 |
+| Vehicle | d 20, a 10 | d 70/90, a 45/55 | d 70/120, a max 80 -> 70/80 | d 90/160, a 100/130 | d 100/180, a 110/140 | d 110/200, a 120/150 |
+| HugeVehicle | d 40 | d 130/130 | d 200/200 | d 400/400 | d 450/450 | d 500/500 |
+
+- **InteractionInfos layout:** 23 entries × 32 bytes at `+0xd0` (names table `0x1452d2050`, index 0..22): `0 Listen,
+  1 Greet, 2 Talk, 3 Protest, 4 Cheer, 5 MobJoining, 6 DangerAvoiding, 7 DummyTalk, 8 DummyTrade, 9 DummyVanish,
+  10 DummyLayDown, 11 DummyFish, 12 DummyPray, 13 DummyCelebrate, 14 DummyReact, 15 DummySit,
+  16 DummyWorkHammerWall, 17 DummyWorkHammerFloor, 18 DummyWorkShovel, 19 DummyWorkThink, 20 DummyWorkHands,
+  21 DummyIdle_Vehicle, 22 DummyDrink_Vehicle`. Entry fields (reader `0x142211ef0`): `+0` `DummyIdentifier`
+  (string token via `0x1420a1410`, copied by `0x140a75a30`), `+8` i64 `DummyInteractionDurationMin` (`0x140090ab0`),
+  `+0x10` i64 `DummyInteractionDurationMax`, `+0x18` bool `DummyFadeOutInteraction` (default 0), `+0x19` bool
+  `ApproachInDummyDirection` (reader default 0; properties DefaultContainerValues sets 1). Asset 2002022 sets entries
+  7..22: DummyTalk `talk` 4000-7000; DummyTrade `trade` 8000-13000; DummyVanish `vanish` 1000-1000, fadeOut=1;
+  DummyLayDown `layDown` 10000-20000; DummyFish `fish` 8400-8400; DummyPray `pray` 7800-7800; DummyCelebrate
+  `celebrate` 12000-20000; DummyReact `react` 5000-10000; DummySit `sit` 10000-25000, ApproachInDummyDirection=0;
+  DummyWorkHammerWall `workWall` 5000-10000; DummyWorkHammerFloor `workFloor` 5000-10000; DummyWorkShovel `workShovel`
+  5000-10000; DummyWorkThink `workThink` 8000-12000; DummyWorkHands `workHands` 7000-9000; DummyIdle_Vehicle
+  `idle_vehicle` 5000-15000; DummyDrink_Vehicle `drink_vehicle` 5000-15000.
+- **MemoryLimitsConfig layout** (`0x142212160`): 5 entries × 24 bytes at `+0x3d0` in table order `0x1450e8b78`:
+  0 NoLimit, 1 Tourists, 2 Productions, 3 Inhabitants, 4 Vehicles. Entry: `+0` i32 `Limit` (`0x1450e16c4`), `+4`
+  u16 `Category` (string-to-index over 4 names `0x1452d2268`: 0 Session, 1 Area, 2 SpawnGroup, 3 SpawnGroupInstance),
+  `+8` i32 `DespawnUnitsOnLimitPercent` (`0x1452d9e10`), `+0xc` i32 `DespawnFactor` (`0x1452d9e30`), `+0x10` i32
+  `KeepUnitsCount` (`0x1452d9cf0`), `+0x14` i32 `SpawnFactor` (`0x1452d9d00`). Shipped: NoLimit Limit -1,
+  DespawnUnitsOnLimitPercent -1 (template), SpawnFactor 1; Tourists 40 / SpawnGroupInstance / (despawn pct absent) /
+  DespawnFactor 1 / KeepUnitsCount -1 / SpawnFactor 1; Productions 2000 / (category absent) / 75 / 5 / -1 / 3;
+  Inhabitants 2750 / - / 75 / 5 / -1 / 3; Vehicles 750 / - / 80 / 2 / -1 / 2.
+
+### 20.3 How the manager loads asset 2002022 (slot 23 `0x1408f6b20`)
+
+`0x1408f6b20` (400 B): if `q[arg1+0x38]` (unit manager) is non-null it fetches asset 2002022 through
+`q[0x1462da330].vt3(..., 2002022)` (`0x1408f6b51`) and calls `0x142012790` (`0x1408f6b60`); when null or missing it
+jumps to cleanup of the manager's `+0x60` block (`b[arg1+0xa0]`). With the settings pointer `r2`:
+- calls **`0x140ee8150(unitManager, r2)`** at `0x1408f6be8`: `+0x1c` (UnitScaleFactor) -> unitManager `+0x624b8`
+  (`0x140ee816e F3 0F 10 4A 1C`; `0x140ee8173 F3 0F 11 89 B8 24 06 00`), `+0x3b4` * scale -> `+0x624ac`,
+  `+0x3b0` * scale -> `+0x624a8` (`0x140ee817e..0x140ee8196`), copies the `+0x3b8..+0x3c8` vector to
+  `+0x624c0..+0x624c8` (`0x140ee819e..`), then calls `0x140ee80c0(unitManager, r2)` at `0x140ee828f`; `0x140ee80c0`
+  is a 5-byte `jmp 0x14f677d10` (`0x140ee80c0 E9 4B FC 78 0E`) into the protected ClippingInfos copy (§20.4a).
+- writes `+0x448` (UseMemoryLimits) to byte `unitManager+0x624d8` (`0x1408f6bff 41 0F B6 8E 48 04 00 00 movzx
+  ecx,byte [r14+448h]`; `0x1408f6c07 88 8B D8 24 06 00 mov [rbx+624D8h],cl`) and `+0x450`
+  (DeleteInactiveSessionUnitsAfter) to qword `unitManager+0x624e0` (`0x1408f6c0d 49 8B 8E 50 04 00 00 mov
+  rcx,[r14+450h]`; `0x1408f6c14 48 89 8B E0 24 06 00 mov [rbx+624E0h],rcx`).
+- calls the unit manager's init parts with the region settings `r8`: `0x140ee1610`, `0x140ee20d0`,
+  `0x140ee2e30(t1,r8)`, `0x140ee33f0(t1,r8)`, `0x140ee24b0(t1)`, `0x140ee8310(t1)`, `0x140ee7430(t1)`,
+  `0x140ee43a0(t1,r8,w[r6+0x18])`, `0x140ee86b0(t1,r8)`, `0x140ee8c50(t1,r8)` (`0x1408f6c21..0x1408f6c7d`).
+- Slot 26 `0x1408f7010` calls the same `0x1408f6b20` after recreating the unit manager. The callbacks registered in
+  slot 1 (`0x1408f4f40`) and used by slot 3 (`0x1408f5050`) are `0x1408f6cb0`: it fetches asset 2002022, calls
+  `0x142012790`, and tail-jumps to `0x140ee80c0` -> `0x14f677d10(unitManager, settings)` (`0x1408f6ce4 E9 D7 13 5F 00`)
+  to re-copy ClippingInfos when the quality level changes.
+
+### 20.4 Where the numbers are used
+
+**(a) ClippingInfos -> distance disappear and fade.** `0x14f677d10` (starts `0x14f676e5c`, protected/scrambled body:
+the copy loop cannot be read; **wall**) is called only through `0x140ee80c0` (from `0x1408f6cb0` tail and
+`0x140ee8150`). Consumer `0x141864f40` proves the destination layout: it calls getter `0x1408fcc20` at `0x141864f90`,
+takes unitManager `+0x38`, computes
+`t3 = unitManager + (kind + (kind+0x914c)*2 + 0x914c)*4 = unitManager + 0x6CF90 + 12*kind` (`0x141864fbf`), and reads
+`f[t3]` = FadeRange, `f[t3+4]` = ClipDistanceMin, `f[t3+8]` = ClipDistanceMax for the **chosen quality level**
+(replacing the `0x2c` source stride by 12 packed bytes per kind). Only 4 kinds × 12 = 48 bytes are kept there.
+`0x141864f40` computes `lot = (arg2 & 0xfff) mod 37 / 37` (`0x141864fbf`: magic `0xbacf914d`, `*0.0270270277`),
+`t4 = (1-lot)*min + lot*max`, returns 0 and out=0 beyond `t4^2`, else the share over `(t4-FadeRange)^2..t4^2`
+(§17 has the full opacity stepping in `0x140ed4fb0`: ±30/255 per tick, threshold 0.8 double `0x14550d9d8`). The
+quality level is chosen by ViewDistance as in §17 (preset `[0x1462bc270]` byte `+0xB`, option entry 11 of
+`0x145f046a0`, 5 or more -> 0); the protected copy handles that selection. Kind comes from actor vtable slot
+`0xC8` (`0x145134130+0xC8 = 0x1451341F8` -> `0x140ed7b70`): if arg4 != 0 (always visible) kind = 3 (HugeVehicle);
+else asset property 389's Mesh field `+0x56` (`Mesh/LocalFeedbackObjectSizeCategory`, via `0x14200f490`); missing
+asset/component -> kind = 1 (Person) (`0x140ed7b92..0x140ed7bbe`). Callers of `0x141864f40`: `0x1408f2090`,
+`0x140c08850`, `0x140ed7b70` (the last is the feedback actor's own slot). This is the engine's "disappear by distance"
+and it IS driven by FeedbackParametersGlobal ClippingInfos; see §17 for the sibling 117 rule.
+
+**(b) UnitScaleFactor -> street-life unit model scale, train gaps, traffic simulation.** `+0x1c` lands in
+unitManager `+0x624b8` (float, ctor default 1.0 at `0x140ee04c4`). Field `+0x624b8` has exactly 11 reader functions:
+1. **Render scale of traffic units (actor size IS affected for traffic units).** `0x140c05300` (TrafficFeedbackUnit
+   graphic spawner, called from `0x140c05670`) reads property 393 `TrafficFeedbackUnit` via `0x142012b90` (reader
+   `0x142113c30`, fields CfgPath/UnitType/SpeedSource/OverwriteSpeed/ResidentCamInteraction), takes the unit's CfgPath
+   string (`q[r3+0x18]` at `0x140c0548f`), fetches FeedbackManager via `0x1408f4ee0` and reads unitManager `+0x624b8`
+   (`0x140c0546d F3 44 0F 10 81 B8 24 06 00`), stores it at `[rbp-74h]` (`0x140c05476 F3 44 0F 11 45 8C`), then
+   copies the 0x38-byte block `[rbp-50h]` (`lea rcx,[rbp-50h]` at `0x140c054e8`) to `0x140b00630` at `0x140c0550a`.
+   `[rbp-74h]` maps to block offset **`+0x1C`** ([rbp-40h] = copy of [rbp-80h], [rbp-74h] = [rbp-80h]+0xC). Same
+   builder in `0x140c0ab40` (traffic/trailer spawner): `+0x624b8` read at `0x140c0b394 F3 0F 10 B1 B8 24 06 00`, stored
+   at `s_1e4` and packed as the 4th float of the `(t28,t29,t30,t31)` tuple -> block offset `+0x1C`; call `0x140b00630`
+   at `0x140c0b438`. `0x140b00630` writes a type-1 message (record stride 0x678; string copy + 0x38-byte payload at
+   `record+0x20`), `0x140b00ef0` case 1 (`0x140b00f4e..0x140b00f9b`) calls
+   `0x141c587d0(q[0x1462d6d58], +8, +0x10=4, +4, q[+0x18], record+0x20, ...)`; `0x141c587d0` posts **render command
+   0x45 `OBJECT_CREATE`** (`0x141c5882f BA 45 00 00 00` + `call [rax+0x30]`) and appends the **0x38-byte payload**
+   (`0x141c5883d BA 38 00 00 00` + `call [rax+0x38]`). That payload's `+0x1C` is the render-object scale: the `.fc`
+   feedback actor creation `0x140ed7710` writes its own actor scale `f[actor+0x128]` there (actor vt15 `0x140ed72f0`
+   is `movss xmm0,[rcx+128h]; ret`; `0x140ed78c4 0F C6 D2 FF shufps xmm2,xmm2,0FFh` picks the 4th dword of
+   `[rbx+11Ch]` = `[rbx+0x128]`, `0x140ed78cc F3 0F 11 55 FB movss [rbp-5],xmm2`, payload base `lea [rbp-21h]` at
+   `0x140ed7918`, call `0x141c587d0` at `0x140ed7936`; `[rbp-5] = base+0x1C`). So **traffic units (street-life
+   TrafficFeedbackUnit people/vehicles/trailers) are drawn at scale UnitScaleFactor = 0.5; `.fc` feedback actors are
+   NOT scaled by UnitScaleFactor** (their scale is the actor's own `+0x128`, default 1.0, from .fc element 9).
+2. **Speed/time of traffic units.** `0x140c06510` gets TrafficFeedbackUnit data (`0x142012b90`); word `+0x20`==1 uses
+   `f[+0x24]` (`OverwriteSpeed`) raw; ==0 (person) takes the CFG sequence value `f[seq+8]` from `0x140ca8820` (else
+   0.25) and multiplies it by `+0x624b8` (`0x140c06639..0x140c0663d F3 0F 59 B0 B8 24 06 00`); called from 5 street-life
+   functions (`0x14186b364`, `0x141870f67`, `0x1418838e4`, `0x14188ef7a`, `0x14189029a`).
+3. **Animation/sequence pick by distance.** `0x140c09240` reads `+0x624b8` (`0x140c0969a`/`0x140c096ab`) and passes
+   it as arg9 (11-arg call) to `0x1408f97a0`; there `f[def+8] * arg9` is compared with / divided into arg6
+   (`0x1408f9883`, `0x1408f98d4`, `0x1408f9914`, `0x1408f994a`) and the function emits sequence ids from the global
+   SequenceIDs table (`[0x1462da328]+type*4+0xEA0`), a mode byte and float weights through its two out pointers.
+4. **Train car spacing.** `+0x624a8 = UnitScaleFactor * UnscaledDistanceFirstToSecond`, `+0x624ac =
+   UnitScaleFactor * UnscaledDistanceTrailerToTrailer` (shipped 0.5*2 = 1.0 m). `0x140c0ab40` chooses
+   `f[unitManager+0x624a8]` when its flag is 0 else `+0x624ac` (`0x140c0af0e..0x140c0af1c`).
+5. **Traffic simulation footprint/placement (not render size).** `0x140ee24b0` (`joint_back`/`joint_front` dummy
+   offsets ×scale: `0x140ee29ac`, `0x140ee29c4`, `0x140ee29eb`, `0x140ee2a49`); `0x140ee43a0` (box centre ± half
+   extent×scale ±0.1: `0x140ee6d2c`/`0x140ee6d9b`); `0x140efd4e0` (radius 0.6×scale in sin/cos:
+   `0x140efdb1e..0x140efdb3d`); `0x140f07bc0` (`0x140f07e02/7e75`, `0x140f07f3e/fa0`); `0x140f08090`
+   (`0x140f082c3/8336`); `0x141880be0` (`SpeakerPosition` dummy offset ×scale: `0x141880d8d/da7/dc8`).
+
+**(c) InteractionInfos (23 entries).** `0x140eea260` (the `feedback_` dummy-name classifier, §5.1a) iterates all 23
+entries comparing `DummyIdentifier` (`0x140232bd0(settings+0xd0+i*32, &name)` at `0x140eea456`), handles literal
+`door`/`ship` tokens, calls `0x140eea5b0` to parse a `...ms`/decimal token (tokens ending in `ms` = milliseconds),
+sets door/ship flags and returns the entry index / parsed ms. Other readers: `0x140edcf00` reads entry bool `+0x19`
+`ApproachInDummyDirection` at `0x140edd8ae` (`b[i16(r20)*32 + r2 + 0xe9]`); `0x1418692e0` reads entry bool `+0x18`
+`DummyFadeOutInteraction` at `0x1418695e0` (`b[i16(r11)*32 + settings + 0xe8]`, sets bit 0 of unit state `+0x44`);
+`0x141869780` reads `+8` and `+0x10` (`DummyInteractionDurationMin/Max`) at `0x141869846` and calls
+`0x141fa95d0(rng, min, max)` (uniform float draw) -> stored at `[arg1+0x70]` (interaction duration).
+
+**(d) UnitCountFactorByQualitySetting, MemoryLimitsConfig, UseMemoryLimits, limits (all in the unit manager).**
+- `+0x3b8` vector copied to `+0x624c0`; read by `0x1408f5ae0` (roundf(limit × factor[ViewDistance]) per group, builds
+  the `0x1e0`-byte records in manager vector `+0xd8..+0xe8`), and by `0x140ee4340` (returned to
+  `0x141888370`/`0x1418897d0`; data-loading-speed §16 values 0.3/0.6/1/1.2/1.5).
+- `0x141888370` uses `MemoryLimitsConfig` (`+0x3d0 + type*24`): `+0x14 SpawnFactor` at `0x141888421`, `+0x10
+  KeepUnitsCount` at `0x14188861c`, `+8 DespawnUnitsOnLimitPercent` at `0x141888622`, `+0xc DespawnFactor` at
+  `0x141888636`; `TargetUnitCountFactor_OutOfFrustum +0x458` at `0x141888548`; result drives the spawn target of an
+  area/spawn group (data-loading-speed §16-18).
+- `0x1418897d0` reads `DespawnUnitsOnLimitPercent` (`settings + (type + (type+0x29)*2 + 0x29)*8 = +0x3d8 +
+  type*24`) at `0x141889876`; `0x14188a640` reads `Category` word `+0x3d4` at `0x14188a6c1`; `0x14188a7a0` reads
+  `Limit +0x3d0` at `0x14188a80c`; `0x14188a850` reads `Category +0x3d4` at `0x14188a909`; `0x1408f5ae0` reads
+  `Limit (+0x3d0 + group*0x18)` at `0x1408f5c98/5ca3`.
+- `UseMemoryLimits +0x448` -> `+0x624d8`; gates `0x1408f5ae0` (`b[arg1+0xf0]` + `b[unitManager+0x624d8]` +
+  `b[arg1+0xa0]`) and the tick path. `DeleteInactiveSessionUnitsAfter +0x450` -> `+0x624e0`; slot 45 `0x1408fa2d0`
+  sets the deadline `+0xa8 = qword[+0x624e0] - int((now - start)*-1000)` (delay plus elapsed ms; `0x1408fa32e`) and
+  sets `+0xb0 = 1`; slot 48 `0x1408f52e0` runs its timeout branch once elapsed ms reach `+0xa8` (`0x1408f5372`).
+- `MaxUnitSpawnPerAreaPerTick +0x44c`: `0x140ed9390` (called from `0x140793df0`, the AreaFeedbackManager side) reads
+  it at `0x140ed9460` (`home_10 = i[settings+0x44c] <= 0 ? 0x7fffffff : i[settings+0x44c]`) and caps spawns per area
+  per tick (data-loading-speed §19).
+- `TargetUnitCountFactor_OutOfFrustum +0x458`: `0x141888548` multiplies the target count when the area is out of view.
+
+### 20.5 Stored in the struct but never read: SoundFadeOutDuration, TrafficSoundEmitterCount, FeedbackLeaning
+
+- All three are parsed into `+0x10`, `+0x14`, `+0x18` by `0x142212c30`, but **no consumer was found in the installed
+  1800 exe (NOT FOUND)**: of the 13 functions that fetch asset 2002022 and all 14 callers of `0x142012790` every one
+  was read for its uses of the settings pointer: `0x1408f5ae0` reads only `+0x3d0..`; `0x1408f6b20` passes the pointer to `0x140ee8150`
+  (reads `+0x1c`, `+0x3b0`, `+0x3b4`, `+0x3b8..+0x3c8`) and reads `+0x448/+0x450`; `0x1408f6cb0` passes it to
+  `0x140ee80c0` -> protected `0x14f677d10`; `0x140ed9390` reads `+0x44c`; `0x140edcf00` reads only entry `+0xe9` of
+  InteractionInfos; `0x140eea260` reads only entry name at `+0xd0` (via `0x140232bd0`); `0x1418692e0` reads `+0xe8`;
+  `0x141869780` reads `+0xd8/+0xe0`; `0x141888370` reads `+0x3d8..+0x3e4`, `+0x458`; `0x1418897d0` reads `+0x3d8`;
+  `0x14188a640`/`0x14188a850` read `+0x3d4`; `0x14188a7a0` reads `+0x3d0`; `0x1582d78d0` is the inheritance helper.
+  No store of the settings pointer into another object was found, and reader `0x142212420` does not read these
+  fields either. One wall remains: the scrambled body of `0x14f677d10` (`0x14f676e5c`) cannot be disassembled, so a
+  hidden read of `+0x10/+0x14/+0x18` inside it cannot be excluded by inspection, only that its callers pass only
+  unitManager+settings and its result is the ClippingInfos copy (§20.4a).
+- **Consequence:** `FeedbackLeaning` (default 1, asset silent) has **no effect** in the installed Anno 1800 engine:
+  actor leaning does NOT come from FeedbackParametersGlobal. `SoundFadeOutDuration` and `TrafficSoundEmitterCount`
+  are likewise dead fields in 1800. (117's asset reader `0x142909e00` stores them too; 117 was not examined here.)
+
+### 20.6 Where leaning actually comes from in Anno 1800
+
+- **Walking property (id 367 = 0x16F**, name string `0x1450dc220`, property table slot `0x145f0ac88`, reader
+  **`0x142126d40`** at table 0x1452bff10, 3,197 B): fields `+0x54` f32 **`LeaningSpeed`** (`0x1452bbce8`, read
+  `0x142127500`), `+0x58` f32 **`LeaningDamping`** (`0x1452bbaa0`, `0x142127513`), `+0x5c` f32
+  **`LeaningMaxAngle`** (`0x1452bba90`, `0x142127526`), plus `+0x60 ForwardSpeed` (`0x1452bba80`, `0x142127539`) and
+  the rest of the movement block. properties.xml `Walking` defaults (line 2489): `LeaningSpeed 0.3`,
+  `LeaningDamping 0.13`, `LeaningMaxAngle` absent (description in properties-toolone.xml: "0 = no Leaning"; its
+  parsed default was not verified); the value is per asset (assetspc.xml Walking entries, e.g. ships, set
+  `LeaningMaxAngle 10`). The Walking component is id 0x16F (the same component `0x140ed6cc0` tests on feedback hosts
+  to skip height adaptation, §15/§18.1).
+- **Runtime state:** the movement state block holds `Leaning` f32 at `+0x18` and `LeaningChanged` bool; serializer/
+  loader **`0x141c08eb0`** (called from `0x140ddd0e0`, 3,043 B) writes/reads `"Leaning"` (`0x1451e2238`) into
+  `arg1+0x18` with `0x140099c10` at `0x141c09675` and `"LeaningChanged"` (`0x1451e2228`) with `0x140099a40` at
+  `0x141c0965c`, alongside `ExternalSpeedFactor +0x34`, `WayTime +0x38`, `LastPos +0x50`, `LastDirView +0x6c`,
+  `DriftingOffset +0x48`, `GroupOffset +0x90`, etc. (the walking/movement state component 0x16F).
+- **What remains UNKNOWN:** the simulation tick that turns curvature/speed + `LeaningSpeed`/`LeaningDamping`/
+  `LeaningMaxAngle` into the state's `Leaning` value was not traced (no formula). What is proven: the global
+  FeedbackLeaning is not part of it; the .fc feedback actor path (UTN/track, §18.4) has no lean field in its state
+  and uses position and yaw only, with its own scale `actor+0x128`.
+
+### 20.7 Viewer impact (for the Claude chats)
+
+- **Distance thinning is already right:** `rust/files/src/people/reach.rs` reads the ClippingInfos tags/levels
+  (`KINDS` smallanimal/person/vehicle/hugevehicle, `LEVELS` low..ultrahigh) and the formula matches `0x141864f40`
+  and §17; no change needed (no FeedbackParametersGlobal read is missing there).
+- **Size:** only street-life traffic units (TrafficFeedbackUnit CfgPath objects spawned by `0x140c05300` and trailer
+  objects `0x140c0ab40`) are drawn at scale `UnitScaleFactor` (shipped 0.5, asset 2002022). The `.fc` feedback
+  actors the viewer shows keep their own scale (`actor+0x128`, .fc element 9, default 1.0); do **not** apply 0.5 to
+  them. If street-life traffic is ever shown, multiply the OBJECT_CREATE model scale by the asset's
+  UnitScaleFactor.
+- **Leaning:** do not implement it from FeedbackLeaning (dead). If moving units are ever given leaning, the data is
+  the Walking property (`LeaningSpeed`, `LeaningDamping`, `LeaningMaxAngle` at struct +0x54/+0x58/+0x5c) and the
+  state slot `+0x18`; the formula is UNKNOWN.
+- **SoundFadeOutDuration / TrafficSoundEmitterCount:** dead in 1800.
+
+### 20.8 Left over (UNKNOWN / walls)
+
+- Protected body `0x14f677d10` (`0x14f676e5c`, scrambled): exact copy loop for choosing the quality level and copying
+  4×(FadeRange, min, max) into unitManager `+0x6cf90` is not readable; the destination layout and level choice are
+  proven from `0x141864f40` and §17.
+- Movement tick that writes/uses state `Leaning +0x18` with the Walking fields (formula).
+- Exact purpose and consumers of the FeedbackManager fields `+0x48/+0x50/+0x58` vector, `+0x60..+0xa0` block, and
+  the `+0x40` helper object; `0x1408f70d0` debug page internals; `0x1408fa9f0` (called after reload).
+- What 0x140b00540 / 0x140b00630 queue is in full (record list of stride 0x678; `0x140b00ef0` dispatches it to
+  render commands; only its type-1 OBJECT_CREATE path is followed here).
+- 0x140c05300 / 0x140c0ab40 owning class names (they sit in the street-life/FeedbackUnitClass tables around
+  0x14510e288/0x14510e2d8; not named here).
+- Not checked: Anno 117 FeedbackManager (job 130), assetspc.xml variant line-by-line (same values as assets.xml in
+  `both about FeedbackParametersGlobal`).

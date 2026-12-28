@@ -1,0 +1,251 @@
+//! A scene that was saved in Blender: which object of which game it is, and its .glb as a model for
+//! the window (`open_blender_project` of app/anno_asset_browser.py).
+mod changes;
+
+use std::collections::HashMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::thread;
+
+use anno_export::jpeg;
+use anno_export::opened::{self, Look, Saved};
+use anno_files::casters::Casts;
+use anno_files::json::Json;
+use anno_files::material::{Alpha, Material};
+use anno_files::surface::Surface;
+use anno_render::unpacked::{Pixels, as_file};
+
+use crate::desk::as_exported;
+use crate::model::Model;
+use crate::shelf::Shelf;
+
+pub use changes::{Diff, summary};
+
+const ABOUT: &str = ".anno-project.json";
+const LARGEST: u32 = 2048; // pixels of a side; a larger picture is made smaller
+const MOST_CHANGES: usize = 200; // materials that are listed
+
+/// What the file beside a saved scene says of it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Project {
+    pub blend: PathBuf,
+    pub glb: PathBuf,
+    /// "1800" or "117"; "": it is not known.
+    pub game: String,
+    /// The object that it was made of, by its name in the archives; "": not known.
+    pub source: String,
+    pub saves: String,
+    pub saved_at: String,
+    /// Why nothing is known of it; "": all is well.
+    pub warning: String,
+}
+
+impl Project {
+    /// *path*: its .blend, its .glb or the file beside them.
+    pub fn of(path: &Path) -> Self {
+        let whole = path.to_string_lossy();
+        let stem = match whole.strip_suffix(ABOUT) {
+            Some(own) => own.to_owned(),
+            None => path.with_extension("").to_string_lossy().into_owned(),
+        };
+        let mut own = Self {
+            blend: format!("{stem}.blend").into(),
+            glb: format!("{stem}.glb").into(),
+            saves: "?".into(),
+            saved_at: "?".into(),
+            ..Self::default()
+        };
+        let Ok(text) = fs::read_to_string(format!("{stem}{ABOUT}")) else { return own };
+        let Some(about @ Json::Object(_)) = Json::read(&text) else {
+            own.warning = format!(
+                "{} is unreadable — game check and saved GLB name skipped",
+                Path::new(&format!("{stem}{ABOUT}")).file_name().unwrap_or_default().display()
+            );
+            return own;
+        };
+        let told = |name: &str| match about.get(name)? {
+            Json::Text(own) => Some(own.clone()).filter(|own| !own.is_empty()),
+            Json::Number(own) => Some(own.to_string()),
+            _ => None,
+        };
+        own.game = told("game").unwrap_or_default();
+        own.source = told("source").unwrap_or_default().to_lowercase();
+        own.saves = told("saves").unwrap_or(own.saves);
+        own.saved_at = told("saved_at").unwrap_or(own.saved_at);
+        if let (Some(name), Some(folder)) = (told("glb"), path.parent()) {
+            own.glb = folder.join(name);
+        }
+        own
+    }
+
+    pub fn name(&self) -> String {
+        self.blend.file_name().unwrap_or_default().to_string_lossy().into_owned()
+    }
+
+    fn note(&self) -> String {
+        format!(
+            "Blender project · {} save(s) · last {} · Open in Blender reopens {}",
+            self.saves,
+            self.saved_at,
+            self.name()
+        )
+    }
+}
+
+/// Whether that *file* is one of these, and none of the games'.
+pub fn is_saved(file: &str) -> bool {
+    file.to_lowercase().ends_with(".glb")
+}
+
+/// The pictures as the renderer takes them: each once for each way in which it is wanted.
+struct Pictures<'a> {
+    unpacked: &'a [Option<Pixels>],
+    made: HashMap<String, Vec<u8>>,
+}
+
+impl Pictures<'_> {
+    fn get(&self, number: Option<usize>) -> Option<&Pixels> {
+        self.unpacked.get(number?)?.as_ref()
+    }
+
+    fn add(&mut self, name: String, make: impl FnOnce(&Self) -> Option<Vec<u8>>) -> Option<String> {
+        if !self.made.contains_key(&name) {
+            let own = make(self)?;
+            self.made.insert(name.clone(), own);
+        }
+        Some(name)
+    }
+
+    /// glTF has the roughness and the metal in one picture; the shaders want the gloss in the alpha
+    /// of the normal map, the metal in the red of a picture of its own and the shade in its alpha.
+    fn material(&mut self, own: &Look) -> Material {
+        let color = |all: &Self| {
+            let own = all.get(own.diffuse)?;
+            Some(as_file(own.across as u32, own.down as u32, own.own.as_flattened()))
+        };
+        let number = |own: Option<usize>| own.map_or("none".into(), |own| own.to_string());
+        let diffuse =
+            own.diffuse.and_then(|number| self.add(format!("saved/{number} color"), color));
+        let name = format!("saved/{} {}", number(own.normal), number(own.rough));
+        let normal = |all: &Self| {
+            let (normal, rough) = (all.get(own.normal), all.get(own.rough));
+            let size = normal.or(rough)?;
+            let bare = (255.0 * (1.0 - own.roughness.clamp(0.0, 1.0))).round() as u8;
+            Some(made(size, |place| {
+                let [x, y, ..] = normal.map_or([128, 128, 0, 0], |own| own.at(place));
+                [x, y, 0, rough.map_or(bare, |own| u8::MAX - own.at(place)[1])]
+            }))
+        };
+        let normal = self.add(format!("{name} normal"), normal);
+        let metal = |all: &Self| {
+            let own = all.get(own.rough)?;
+            Some(made(own, |place| {
+                let [shade, _, metal, _] = own.at(place);
+                [metal, 0, 0, shade]
+            }))
+        };
+        Material {
+            name: own.name.clone(),
+            diffuse,
+            normal,
+            metallic: self.add(format!("{name} metal"), metal),
+            color: own.color,
+            opacity: own.opacity,
+            alpha: own.alpha,
+            casts: casts(own.alpha),
+            is_double_sided: own.is_double_sided,
+            surface: Surface {
+                gloss_factor: Some(1.0),
+                bare_gloss: 1.0 - own.roughness.clamp(0.0, 1.0),
+                has_highlights: true,
+                reflects: true,
+                ..Surface::default()
+            },
+            ..Material::default()
+        }
+    }
+}
+
+/// What a file of Blender says of its shadow: it has holes where the material has them.
+fn casts(alpha: Alpha) -> Casts {
+    let limit = if let Alpha::Mask(own) = alpha { own } else { 0.0 };
+    Casts { sun: alpha != Alpha::Blend, lamps: alpha != Alpha::Blend, limits: [limit; 2] }
+}
+
+/// A picture as large as *size*; *one*: the pixel at a place of the texture.
+fn made(size: &Pixels, one: impl Fn([f64; 2]) -> [u8; 4]) -> Vec<u8> {
+    let (across, down) = (size.across, size.down);
+    let middle = |at: usize, side: usize| (at as f64 + 0.5) / side as f64;
+    let pixels: Vec<[u8; 4]> = (0..across * down)
+        .map(|own| one([middle(own % across, across), middle(own / across, down)]))
+        .collect();
+    as_file(across as u32, down as u32, pixels.as_flattened())
+}
+
+/// A few at a time: unpacked they are large.
+fn unpacked(own: &Saved) -> Vec<Option<Pixels>> {
+    let one = |file: &Vec<u8>| {
+        let read = jpeg::unpacked(file);
+        let (across, down, pixels) =
+            read.inspect_err(|why| crate::journal::tells(&format!("NOT DRAWN: {why}"))).ok()?;
+        Pixels::read(&as_file(across, down, &pixels), LARGEST)
+    };
+    let mut found = Vec::new();
+    for some in own.pictures.chunks(8) {
+        found.extend(thread::scope(|own| {
+            let all: Vec<_> = some.iter().map(|file| own.spawn(move || one(file))).collect();
+            all.into_iter().map(|own| own.join().ok().flatten()).collect::<Vec<_>>()
+        }));
+    }
+    found
+}
+
+/// The saved scene as a model, in the light of the object that it was made of.
+pub fn model(shelf: &Shelf, file: &str) -> Result<Model, String> {
+    let project = Project::of(Path::new(file));
+    let bytes = fs::read(file).map_err(|why| format!("{file}: {why}"))?;
+    let saved = opened::read(&bytes)?;
+    drop(bytes);
+    saved.problems.iter().for_each(|own| crate::journal::tells(&format!("NOT DRAWN: {own}")));
+    let pixels = unpacked(&saved);
+    let mut pictures = Pictures { unpacked: &pixels, made: HashMap::new() };
+    let looks = saved.looks.iter().map(|own| pictures.material(own)).collect();
+    let mut own = Model::of_saved(&shelf.game, file, &saved.pieces, looks, pictures.made)?;
+    own.plays.summary += &format!("  |  {}", project.note());
+    Ok(own)
+}
+
+/// What was changed in it, against the object that it was made of.
+pub fn compared(shelf: &Shelf, file: &str) -> Result<Vec<String>, String> {
+    let project = Project::of(Path::new(file));
+    if !project.source.ends_with(".cfg") {
+        return Err("it is not known which object this was made of".into());
+    }
+    let read = fs::read(file).map_err(|why| format!("{file}: {why}"))?;
+    // As Blender got it: people and machines stand in it as in the saved scene.
+    let original = opened::read(&as_exported(shelf, &project.source)?)?;
+    let edited = opened::read(&read)?;
+    Ok(summary(&Diff::of(&original, &edited), MOST_CHANGES))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_file_beside_a_scene_is_read() {
+        let folder = std::env::temp_dir().join(format!("anno-project-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let text =
+            r#"{"game":"117","source":"data/A.cfg","glb":"b.glb","saves":3,"saved_at":"now"}"#;
+        fs::write(folder.join("a.anno-project.json"), text).unwrap();
+        fs::write(folder.join("c.anno-project.json"), "[1]").unwrap();
+        let own = Project::of(&folder.join("a.anno-project.json"));
+        assert_eq!(own, Project::of(&folder.join("a.blend")));
+        assert_eq!((own.glb.clone(), own.source.as_str()), (folder.join("b.glb"), "data/a.cfg"));
+        assert!(own.note().starts_with("Blender project · 3 save(s) · last now"));
+        assert!(Project::of(&folder.join("c.blend")).warning.contains("unreadable"));
+        assert_eq!(Project::of(&folder.join("d.blend")).glb, folder.join("d.glb"));
+        fs::remove_dir_all(folder).unwrap();
+    }
+}

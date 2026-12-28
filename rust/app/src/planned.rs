@@ -1,0 +1,232 @@
+//! The blueprints of the games in the Show menu: the building as its own game draws it when it is
+//! planned, then built, and when it is upgraded. The looks, their colour, their lines and how long
+//! each takes are the game's (`anno_files::plans`, `anno_render::planned`); which comes after
+//! which, and how long a plan stands, is ours.
+use std::sync::Arc;
+use std::thread::JoinHandle;
+
+use anno_effects::plan_lines::{self, lines};
+use anno_effects::shots::{Shot, planned as shot_of};
+use anno_files::plans::{Plan, Rules};
+use anno_render::gl::{Gl, TEXTURE_2D, TEXTURE0};
+use anno_render::planned::{Look, PlanLines, Planned};
+use anno_render::textures::Textures;
+use anno_render::usual;
+
+use crate::burn::points::Solid;
+use crate::window::say;
+
+const BUILT: &str = "Planned, then built";
+const UPGRADED: &str = "Upgraded";
+pub const NAMES: [&str; 2] = [BUILT, UPGRADED];
+
+/// Nothing is there yet, a plan stands, and what is real is looked at. Seconds.
+const EMPTY: f64 = 0.8;
+const STANDS: f64 = 6.0;
+const REAL: f64 = 2.5;
+
+/// What an object has for it.
+#[derive(Clone)]
+pub struct Own {
+    pub plan: Plan,
+    pub rules: Arc<Rules>,
+}
+
+/// None in the list: the model as it always is. No look: nothing.
+type Stage = (Option<Option<Look>>, f64);
+
+/// *is_bare*: the game goes from the plan to what is real at once, and has no upgrade.
+fn stages(name: &str, [built, upgraded]: [f64; 2], is_bare: bool) -> Option<Vec<Stage>> {
+    let look = |own: Look| Some(Some(own));
+    let is_built = if is_bare { 0.0 } else { built };
+    Some(match name {
+        BUILT => vec![
+            (Some(None), EMPTY),
+            (look(Look::PlanComes), built),
+            (look(Look::Plan), STANDS),
+            (look(Look::Built), is_built),
+            (None, REAL),
+        ],
+        UPGRADED if !is_bare => {
+            vec![(Some(None), EMPTY), (look(Look::Upgraded), upgraded), (None, REAL)]
+        }
+        _ => return None,
+    })
+}
+
+/// Which stage it is, and how much of it is over, 0 to 1. None: all are over.
+fn at(stages: &[Stage], seconds: f64) -> Option<(Option<Option<Look>>, f64)> {
+    let mut left = seconds.max(0.0);
+    for &(look, long) in stages {
+        if left < long {
+            return Some((look, left / long));
+        }
+        left -= long;
+    }
+    None
+}
+
+/// Those of an object, and the one that plays.
+pub struct Plans {
+    own: Option<Own>,
+    /// cNoiseTex2 on the card; it lies in the place of that of the wind, which is the same.
+    noise: Option<u32>,
+    lines: PlanLines,
+    finds: Option<JoinHandle<Vec<[[f32; 3]; 2]>>>,
+    plays: Option<(Vec<Stage>, f64)>,
+    now: Option<Planned>,
+    /// How high it is, and half of its longest side.
+    size: [f64; 2],
+    keeps_depth: bool,
+    /// Anno 117 alone: a material of it is a ground of several layers (SPLAT_MAP_ENABLED), and
+    /// then it is neither built nor upgraded with an effect (0x1424c13b0, 0x1424bb891).
+    is_bare: bool,
+}
+
+impl Plans {
+    pub fn new(own: Option<Own>, is_117: bool, has_layers: bool) -> Self {
+        Self {
+            own,
+            noise: None,
+            lines: PlanLines::default(),
+            finds: None,
+            plays: None,
+            now: None,
+            size: [1.0; 2],
+            keeps_depth: !is_117,
+            is_bare: is_117 && has_layers,
+        }
+    }
+
+    /// Begin the one with that *name*; how long it takes. None: there is none. *without*: which
+    /// materials have no lines.
+    pub fn begin(
+        &mut self,
+        name: &str,
+        now: f64,
+        [low, high]: [[f64; 3]; 2],
+        solid: impl FnOnce() -> Solid,
+        without: Vec<bool>,
+    ) -> Option<f64> {
+        let own = self.own.as_ref()?;
+        let stages = stages(name, own.plan.lasts, self.is_bare)?;
+        let half = [0, 1, 2].map(|axis| (high[axis] - low[axis]) / 2.0);
+        self.size = [half[1], half[0].max(half[1]).max(half[2])];
+        let has_lines = |own: &Stage| own.0.flatten().is_some_and(Look::has_lines);
+        if self.lines.is_empty() && self.finds.is_none() && stages.iter().any(has_lines) {
+            let (solid, edges) = (solid(), own.rules.edges.clone());
+            self.finds = Some(std::thread::spawn(move || {
+                let began = std::time::Instant::now();
+                let rules =
+                    plan_lines::Rules { near: edges.near, alike: edges.alike, angle: edges.angle };
+                let found = solid.parts(|own| !without.get(own).copied().unwrap_or(false));
+                let found: Vec<_> =
+                    found.iter().flat_map(|(corners, list)| lines(corners, list, &rules)).collect();
+                let took = began.elapsed().as_secs_f64();
+                say(&format!("{} lines of the plan in {took:.2} s", found.len()));
+                found
+            }));
+        }
+        let long = stages.iter().map(|own| own.1).sum();
+        self.plays = Some((stages, now));
+        Some(long)
+    }
+
+    /// Until its lines are found, and bring them to the card.
+    pub fn waits(&mut self, gl: &Gl) {
+        let Some(Ok(found)) = self.finds.take().map(JoinHandle::join) else { return };
+        if let Err(why) = self.lines.take(gl, &found) {
+            say(&format!("no lines of the plan: {why}"));
+        }
+    }
+
+    /// Go on to *now*; whether one plays, and whether the model is drawn otherwise than before.
+    pub fn step(&mut self, gl: &Gl, now: f64, clock: f64, unshaded: f64) -> (bool, bool) {
+        if self.finds.as_ref().is_some_and(JoinHandle::is_finished) {
+            self.waits(gl);
+        }
+        if let (true, None, Some(own)) = (self.plays.is_some(), self.noise, &self.own) {
+            self.noise = Textures::new(gl, None).shipped(gl, &own.rules.noise);
+            if self.noise.is_none() {
+                // No other picture stands in for it, and nothing is read from an empty unit.
+                say("NOT DRAWN: the blueprint: the noise of the game's is in no known form");
+                (self.own, self.plays) = (None, None);
+            }
+        }
+        if let (true, Some(noise)) = (self.plays.is_some(), self.noise)
+            && let Some(unit) = usual::unit("u_wind_noise")
+        {
+            unsafe {
+                (gl.glActiveTexture)(TEXTURE0 + unit);
+                (gl.glBindTexture)(TEXTURE_2D, noise);
+                (gl.glActiveTexture)(TEXTURE0);
+            }
+        }
+        let before = self.now.take();
+        let found = self.plays.as_ref().and_then(|(stages, began)| at(stages, now - began));
+        if found.is_none() {
+            self.plays = None;
+        }
+        if let (Some((Some(look), time)), Some(own)) = (found, &self.own) {
+            // Nothing is a plan that covers nothing.
+            let color = look.map_or([0.0; 4], |_| own.plan.color);
+            let look = look.unwrap_or(Look::Plan);
+            let [high, longest] = self.size;
+            let foot = 0.0;
+            self.now = Some(Planned { look, time, color, foot, high, longest, clock, unshaded });
+        }
+        (self.plays.is_some(), before != self.now)
+    }
+
+    pub fn ends(&mut self) {
+        (self.plays, self.now) = (None, None);
+    }
+
+    pub fn plays(&self) -> bool {
+        self.plays.is_some()
+    }
+
+    pub fn now(&self) -> Option<&Planned> {
+        self.now.as_ref()
+    }
+
+    pub fn keeps_depth(&self) -> bool {
+        self.keeps_depth
+    }
+
+    pub fn draw_lines(&mut self, gl: &Gl, settings: &anno_render::scene::Settings) {
+        if self.now.is_some_and(|own| own.look.has_lines()) {
+            self.lines.draw(gl, settings);
+        }
+    }
+}
+
+/// How the film camera sees it.
+pub fn shot(name: &str, seconds: f64) -> Shot {
+    Shot { seconds, ..shot_of(name == UPGRADED) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_plan_comes_stands_and_is_built() {
+        let own = stages(BUILT, [0.5, 1.0], false).unwrap();
+        assert_eq!(at(&own, 0.0), Some((Some(None), 0.0)));
+        assert_eq!(at(&own, EMPTY + 0.25), Some((Some(Some(Look::PlanComes)), 0.5)));
+        assert_eq!(at(&own, EMPTY + 0.5 + STANDS + 0.25), Some((Some(Some(Look::Built)), 0.5)));
+        assert_eq!(at(&own, EMPTY + 1.0 + STANDS + 0.1).unwrap().0, None);
+        assert_eq!(at(&own, 100.0), None);
+        assert!(stages("Lifted off piece by piece", [0.5, 1.0], false).is_none());
+    }
+
+    #[test]
+    fn an_object_without_an_effect_goes_on_to_the_next_stage() {
+        let own = stages(BUILT, [0.0, 0.0], false).unwrap();
+        assert_eq!(at(&own, EMPTY).unwrap().0, Some(Some(Look::Plan)));
+        let own = stages(BUILT, [0.5, 1.0], true).unwrap();
+        assert_eq!(at(&own, EMPTY + 0.5 + STANDS + 0.1).unwrap().0, None);
+        assert!(stages(UPGRADED, [0.5, 1.0], true).is_none());
+    }
+}

@@ -1,0 +1,8 @@
+[package]
+name = "anno_bench"
+version = "0.1.0"
+edition = "2024"
+description = "Compares pictures and keeps copies of the source to work in; not a part of the app"
+
+[dependencies]
+anno_files = { path = "../files" }

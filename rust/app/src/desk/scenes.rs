@@ -1,0 +1,392 @@
+//! Several objects side by side: "Compare with another…" and the menu "Scene" of the Python window
+//! (app/anno_asset_browser.py from `_scene_entries` to `open_scene`).
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use anno_files::facts::{self, Facts, Link};
+use anno_files::game::Which;
+use anno_files::markers::Markers;
+use anno_files::scene::{self, Extent, SCENE, SUFFIX, Stand};
+
+use super::does::Does;
+use super::find::{self, Entry, Runs};
+use super::leads::{self, Lead};
+use super::popup::Line;
+use super::{Object, State, Wanted, is, journal};
+use crate::dialog;
+use crate::shelf::Shelf;
+
+const STEPS: usize = 50; // that can be undone
+const NAMED: usize = 12; // of those that are missing
+const KIND: &str = "Scene";
+const EMPTY: &str = "The scene is empty. More > Compare with another… puts two objects in it";
+
+/// What a scene is changed by.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Act {
+    /// Put another object beside the one on show.
+    Compare,
+    /// Put the object on show into it, or one that the user names.
+    Add,
+    Join,
+    /// The panel with their places.
+    Arrange,
+    Show,
+    Save,
+    Load,
+    Clear,
+    Undo,
+}
+
+/// The objects of a scene, all of one game.
+type Scene = (Which, Vec<Stand>);
+
+#[derive(Default)]
+pub struct Scenes {
+    now: RefCell<Option<Scene>>,
+    /// What was there before each change, and what that change was.
+    before: RefCell<Vec<(String, Scene)>>,
+    /// What the .ifo files say that were read for it: one of Anno 117 has 102 MB.
+    read: RefCell<HashMap<(&'static str, String), Rc<Markers>>>,
+}
+
+/// How a game is called in a file.
+pub(super) fn short(which: Which) -> &'static str {
+    match which {
+        Which::Anno1800 => "1800",
+        Which::Anno117 => "117",
+    }
+}
+
+impl Scenes {
+    /// Those of that game.
+    fn stands(&self, which: Which) -> Vec<Stand> {
+        let now = self.now.borrow();
+        now.as_ref().filter(|own| own.0 == which).map_or(Vec::new(), |own| own.1.clone())
+    }
+
+    /// It is so from now on; *what* names the change. Where nothing is another one there is
+    /// nothing to undo.
+    fn takes(&self, which: Which, all: Vec<Stand>, what: &str) {
+        let old = self.stands(which);
+        if old == all {
+            return;
+        }
+        let mut before = self.before.borrow_mut();
+        before.push((what.into(), (which, old)));
+        let extra = before.len().saturating_sub(STEPS);
+        before.drain(..extra);
+        self.now.replace((!all.is_empty()).then_some((which, all)));
+    }
+
+    /// The change that would be undone in that game.
+    fn last(&self, which: Which) -> Option<String> {
+        let before = self.before.borrow();
+        before.last().filter(|own| own.1.0 == which).map(|own| own.0.clone())
+    }
+
+    fn extent(&self, shelf: &Shelf, cfg: &str, turn: f64) -> Extent {
+        let key = (short(shelf.which()), cfg.to_owned());
+        let mut read = self.read.borrow_mut();
+        let own = read.entry(key).or_insert_with(|| Rc::new(Markers::read(cfg, &shelf.game)));
+        scene::extent(own, turn)
+    }
+}
+
+/// The one name that an object has in a scene: Anno 117 ships most of its .cfg files twice, and
+/// the Python window kept the scene with the name of the copy.
+fn named(which: Which, file: &str, has: impl Fn(&str) -> bool) -> String {
+    let source = file.strip_prefix("shared/").filter(|_| which == Which::Anno117);
+    let source = source.map(|rest| format!("data/{rest}")).filter(|own| has(own));
+    source.unwrap_or_else(|| file.to_owned())
+}
+
+pub(super) fn objects(many: usize) -> String {
+    format!("{many} object{}", if many == 1 { "" } else { "s" })
+}
+
+/// What the panel Info says of a scene: its objects, each a click away.
+pub(super) fn about(shelf: &Shelf, stands: &[Stand]) -> Facts {
+    let one = |own: &Stand| Link { name: leads::of(shelf, &own.cfg).name, cfg: own.cfg.clone() };
+    Facts {
+        name: KIND.into(),
+        lines: vec![facts::Line { label: "Holds", text: objects(stands.len()), copies: None }],
+        links: vec![("Objects", stands.iter().map(one).collect())],
+        ..Facts::default()
+    }
+}
+
+impl State {
+    pub(super) fn stands(&self) -> Vec<Stand> {
+        self.which.get().map_or(Vec::new(), |which| self.scenes.stands(which))
+    }
+
+    pub(super) fn is_scene(&self) -> bool {
+        self.object.borrow().as_ref().is_some_and(|own| own.file == SCENE)
+    }
+
+    /// What Ctrl+Z would undo; None: nothing.
+    pub(super) fn undoes(&self) -> Option<String> {
+        self.scenes.last(self.which.get()?)
+    }
+
+    /// The menu "Scene", for the list.
+    pub(super) fn scene_lines(&self) -> Vec<Line> {
+        let line = |text: &str, key, own| Line::new(text, key, Does::Scene(own));
+        let many = self.stands().len();
+        let mut lines = Vec::new();
+        if many > 0 {
+            lines.push(line("Show", "", Act::Show));
+            lines.push(line("Arrange…", "", Act::Arrange));
+            lines.push(line("Save…", "", Act::Save));
+        }
+        lines.push(line("Load…", "", Act::Load));
+        if many > 0 {
+            lines.push(line("Clear", "", Act::Clear));
+        }
+        if let Some(what) = self.undoes() {
+            lines.push(Line::Rule);
+            lines.push(line(&format!("Undo: {what}"), "Ctrl+Z", Act::Undo));
+        }
+        let title = if many > 0 { format!("{KIND} ({many})") } else { KIND.into() };
+        let own = self.object.borrow().as_ref().is_some_and(|own| own.file.ends_with(".cfg"));
+        let adds = (own && !self.is_scene()).then(|| line("Add to scene", "", Act::Add));
+        adds.into_iter().chain([Line::Inside(title, lines)]).collect()
+    }
+
+    pub(super) fn does_scene(&self, act: Act) {
+        let shown = self.object.borrow().as_ref().map(|own| own.file.clone());
+        match act {
+            Act::Compare => self.compares(shown),
+            Act::Add => shown.into_iter().for_each(|own| self.joins(&own, None)),
+            Act::Join => self.compares(None),
+            Act::Arrange => self.arranges(),
+            Act::Show => self.shows_scene(false),
+            Act::Save => self.saves_scene(),
+            Act::Load => self.loads_scene(),
+            Act::Clear => {
+                if let Some(which) = self.which.get() {
+                    self.scenes.takes(which, Vec::new(), "Clear scene");
+                    self.arranges_anew();
+                    self.say("Scene cleared · Ctrl+Z brings it back".into());
+                }
+            }
+            Act::Undo => self.undoes_scene(),
+        }
+    }
+
+    /// What each of them stands on, as it is turned.
+    pub(super) fn extents(&self, all: &[Stand]) -> Vec<Extent> {
+        let Some(shelf) = self.shelf() else { return Vec::new() };
+        all.iter().map(|own| self.scenes.extent(&shelf, &own.cfg, own.turn)).collect()
+    }
+
+    /// These are the scene from now on: the panel changed it.
+    pub(super) fn sets_scene(&self, all: Vec<Stand>) {
+        let Some(which) = self.which.get() else { return };
+        let is_less = all.len() < self.stands().len();
+        let is_empty = all.is_empty();
+        let what = if is_less { "Remove from scene" } else { "Arrange scene" };
+        self.scenes.takes(which, all, what);
+        if is_empty {
+            self.say("Scene cleared · Ctrl+Z brings it back".into());
+        } else {
+            self.shows_scene(false);
+        }
+    }
+
+    /// The user pulled that object so far in the picture.
+    pub(super) fn pulls(&self, stand: usize, way: [f64; 2]) {
+        let (Some(which), mut all) = (self.which.get(), self.stands()) else { return };
+        let Some(own) = all.get_mut(stand) else { return };
+        *own = own.moved(way);
+        self.scenes.takes(which, all, "Move");
+        self.shows_scene(false);
+    }
+
+    /// Put an object at the right of the others, and before it *beside*, unless that is there.
+    fn joins(&self, file: &str, beside: Option<&str>) {
+        let Some(shelf) = self.shelf() else { return };
+        let mut all = self.stands();
+        let own_name = |own: &str| named(shelf.which(), own, |name| shelf.game.has(name));
+        let (file, beside) = (own_name(file), beside.map(own_name));
+        let first = beside.filter(|own| all.iter().all(|one| one.cfg != *own));
+        for file in first.iter().chain([&file]) {
+            all = scene::joined(
+                &all,
+                &self.extents(&all),
+                file,
+                self.scenes.extent(&shelf, file, 0.0),
+            );
+        }
+        self.scenes.takes(shelf.which(), all, "Add to scene");
+        self.shows_scene(true);
+    }
+
+    /// The box of Ctrl+K with objects only; the one that is taken stands beside the one on show.
+    fn compares(&self, shown: Option<String>) {
+        let Some(shelf) = self.shelf() else { return };
+        let beside = shown.filter(|own| own != SCENE && own.ends_with(".cfg"));
+        let is_object =
+            |own: &Entry| matches!(&own.runs, Runs::Opens(own) if own.ends_with(".cfg"));
+        let mut all = leads::named(&shelf);
+        all.retain(is_object);
+        let marked = self.starred().into_iter().map(|own| (own, "Favorite"));
+        let marked = marked.chain(self.recent().into_iter().map(|own| (own, "Recent")));
+        let first: Vec<Entry> = marked
+            .map(|((file, name), place)| {
+                let icon = leads::of(&shelf, &file).icon;
+                Entry { name, place: place.into(), key: "", runs: Runs::Opens(file), icon }
+            })
+            .filter(is_object)
+            .collect();
+        let icon = |icon: &str| self.icons.give(&shelf, icon, find::ICON);
+        let look = (self.theme(), &self.own_letters());
+        let does =
+            if beside.is_some() { "shows it beside this one" } else { "adds it to the scene" };
+        let foot = format!("Type an object · ↑ ↓ choose · Enter {does} · Esc closes");
+        let taken = find::ask(self.window.get(), (&all, &first), look, &icon, &foot);
+        if let Some(Runs::Opens(file)) = taken {
+            self.joins(&file, beside.as_deref());
+        }
+    }
+
+    /// Show all of them together. *is_wider*: something came to it.
+    fn shows_scene(&self, is_wider: bool) {
+        let (Some(shelf), stands) = (self.shelf(), self.stands()) else { return };
+        if stands.is_empty() {
+            return self.say(EMPTY.into());
+        }
+        self.arranges_anew();
+        let is_shown = self.object.borrow().as_ref().is_some_and(|own| own.is_shown);
+        let is_same = is_shown && self.is_scene();
+        self.has_text.set(None);
+        self.has_thumbs.set(false);
+        let lead = Lead { name: KIND.into(), files: vec![SCENE.into()], ..Lead::default() };
+        let (which, file, why) = (shelf.which(), SCENE.to_owned(), String::new());
+        self.object.replace(Some(Object { which, lead, file: file.clone(), is_shown, why }));
+        self.say(format!("Opening Scene: {}…", objects(stands.len())));
+        self.lay_out();
+        journal::begins(&file);
+        let picks = is_same.then(|| self.plays.borrow().picks);
+        if !is_same {
+            self.plays.take(); // those of the one before
+        }
+        // The thread that reads them is there as long as this window.
+        let _ = self.wants.send(Wanted {
+            shelf,
+            file,
+            picks,
+            before: None,
+            starts: None,
+            stands,
+            is_wider,
+        });
+    }
+
+    /// The scene as it was before its last change.
+    fn undoes_scene(&self) {
+        let own = self.undoes().and_then(|_| self.scenes.before.borrow_mut().pop());
+        let Some((what, (which, all))) = own else { return };
+        let is_empty = all.is_empty();
+        self.scenes.now.replace((!is_empty).then_some((which, all)));
+        if !is_empty {
+            self.shows_scene(false);
+        } else {
+            self.arranges_anew();
+        }
+        if is_empty && self.is_scene() {
+            self.object.take();
+            self.plays.take();
+            self.lay_out();
+        }
+        self.say(format!("Undone: {what}"));
+    }
+
+    fn saves_scene(&self) {
+        let (Some(which), stands) = (self.which.get(), self.stands()) else { return };
+        if stands.is_empty() {
+            return;
+        }
+        let window = self.window.get();
+        let to = super::extract::usual_folder(which).join(format!("scene{SUFFIX}"));
+        let Some(to) = dialog::save(window, "Save scene", &to, KIND, &SUFFIX[1..]) else { return };
+        if self.shelves_hold(&to) {
+            return self.say("Nothing is written into the folder of the game".into());
+        }
+        match std::fs::write(&to, scene::kept(short(which), &stands)) {
+            Ok(()) => self.saved("Scene saved", &to),
+            Err(why) => self.tells("The scene was not saved", &why.to_string()),
+        }
+    }
+
+    fn loads_scene(&self) {
+        let Some(shelf) = self.shelf() else { return };
+        let which = shelf.which();
+        let from = super::extract::usual_folder(which);
+        let window = self.window.get();
+        let Some(file) = dialog::open(window, "Load Scene", &from, KIND, &SUFFIX[1..]) else {
+            return;
+        };
+        let read = std::fs::read_to_string(&file).map_err(|own| own.to_string());
+        let (game, mut all) = match read.and_then(|own| scene::read(&own)) {
+            Ok(own) => own,
+            Err(why) => return self.tells("The scene was not opened", &why),
+        };
+        if !game.is_empty() && game != short(which) {
+            let title = format!("This scene is for Anno {game}");
+            let what = "Choose that game at the top right, then load the scene again.";
+            return self.tells(&title, what);
+        }
+        let mut missing: Vec<String> = Vec::new();
+        all.retain(|own| {
+            let has = shelf.game.has(&own.cfg);
+            if !has {
+                missing.push(leads::of(&shelf, &own.cfg).name);
+            }
+            has
+        });
+        if !missing.is_empty() {
+            let more = missing.len().saturating_sub(NAMED);
+            missing.truncate(NAMED);
+            if more > 0 {
+                missing.push(format!("and {more} more"));
+            }
+            let what = "They are not in this game and were left out:\n";
+            self.tells("Some objects are missing", &format!("{what}{}", missing.join("\n")));
+        }
+        if all.is_empty() {
+            return self.say(format!("The scene has no object of {}", is(which)));
+        }
+        for own in &mut all {
+            own.cfg = named(which, &own.cfg, |name| shelf.game.has(name));
+        }
+        self.scenes.takes(which, all, "Load scene");
+        self.shows_scene(true);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_changes_nothing_is_no_step_to_undo() {
+        let (own, game) = (Scenes::default(), Which::Anno117);
+        let all = vec![Stand { cfg: "data/a.cfg".into(), ..Stand::default() }];
+        own.takes(game, all.clone(), "Add to scene");
+        own.takes(game, all, "Move");
+        assert_eq!(own.last(game).as_deref(), Some("Add to scene"));
+        assert_eq!(own.before.borrow().len(), 1);
+        assert_eq!(own.last(Which::Anno1800), None);
+    }
+
+    #[test]
+    fn a_copy_has_the_name_of_its_source() {
+        let has = |name: &str| name == "data/a.cfg";
+        assert_eq!(named(Which::Anno117, "shared/a.cfg", has), "data/a.cfg");
+        assert_eq!(named(Which::Anno117, "shared/b.cfg", has), "shared/b.cfg");
+        assert_eq!(named(Which::Anno1800, "shared/a.cfg", has), "shared/a.cfg");
+    }
+}

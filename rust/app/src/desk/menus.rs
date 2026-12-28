@@ -1,0 +1,534 @@
+//! What the menus of the window offer: the same entries in the same order as in the Python one
+//! (_build_menus in app/anno_rda_gui.py, asset_menu in app/anno_asset_browser.py, and
+//! app/viewer_menu.py). What this program cannot do yet stands there in grey.
+use anno_crowd::hologram;
+use anno_effects::shots::ALONE;
+use anno_files::game::Which;
+use anno_render::ground::Look;
+use anno_render::studio_worlds::WORLDS;
+
+use super::blender::What as Gives;
+use super::checks::Task;
+use super::does::{Does, Page};
+use super::extract::Act;
+use super::look::THEMES;
+use super::popup::Line;
+use super::scenes;
+use super::texts::What;
+use crate::choice::{Part, Picked};
+use crate::journal::Log;
+use crate::pace::VSync;
+use crate::planned;
+use crate::show;
+use crate::wishes::{Sees, Time, Wishes};
+
+fn inside(text: &str, lines: Vec<Line>) -> Line {
+    Line::Inside(text.into(), lines)
+}
+
+/// How the window stands, as far as menus show it.
+#[derive(Clone, Copy, Default)]
+pub struct Now {
+    pub theme: usize,
+    pub is_larger: bool,
+    pub waits: VSync,
+    pub is_exploded: bool,
+    pub is_sliced: bool,
+    /// The slider of the ground's height is there.
+    pub has_ground: bool,
+    /// "Dependencies" lists also what those files need.
+    pub deep: bool,
+    pub has_details: bool,
+    /// The list of parts is open.
+    pub has_parts: bool,
+    pub counts: bool,
+    pub watches: bool,
+    /// Something is open.
+    pub has_object: bool,
+    /// That is a .cfg, or the scene: it names files and has a text of its own.
+    pub is_cfg: bool,
+    /// It can go to Blender and into a GLB.
+    pub saves_model: bool,
+    /// It is in the picture and has triangles: there is something to take apart.
+    pub has_mesh: bool,
+    /// It is in the picture and has a time line.
+    pub has_time: bool,
+    /// The object on show is starred.
+    pub is_favorite: bool,
+    /// Something was opened before what is on show, and after it.
+    pub trail: [bool; 2],
+    /// The game whose objects are open: some effects need what only one has.
+    pub which: Option<Which>,
+    pub wishes: Wishes,
+}
+
+/// One of several looks, and one that is on or off.
+fn sees(text: &str, key: &'static str, is_on: bool, own: Sees) -> Line {
+    match Line::choice(text, is_on, Does::Sees(own)) {
+        Line::Does { text, mark, does, is_switch, .. } => {
+            Line::Does { text, key, mark, does, is_switch }
+        }
+        other => other,
+    }
+}
+
+fn turns(text: &str, key: &'static str, is_on: bool, own: fn(bool) -> Sees) -> Line {
+    Line::switch(text, key, is_on, Does::Sees(own(!is_on)))
+}
+
+fn through(text: &str, key: &'static str, is: bool, is_next: bool) -> Line {
+    Line::new(text, key, if is { Does::Neighbour(is_next) } else { Does::NotNow })
+}
+
+/// Grey unless there *is* something that it could be done with.
+fn only(is: bool, mut own: Line) -> Line {
+    if let Line::Does { does, .. } = &mut own
+        && !is
+    {
+        *does = Does::NotNow;
+    }
+    own
+}
+
+fn act(text: &str, key: &'static str, own: Act) -> Line {
+    Line::new(text, key, Does::Extract(own))
+}
+
+fn star(now: Now) -> Line {
+    let text = if now.is_favorite { "Remove from favorites" } else { "Add to favorites" };
+    Line::new(text, "Ctrl+D", Does::Star)
+}
+
+fn surprise(now: Now) -> Line {
+    let is_on = now.wishes.surprises;
+    turns("A random show for each object I open", "", is_on, Sees::Surprise)
+}
+
+/// The one behind the three lines.
+pub fn main(now: Now) -> Vec<Line> {
+    let themes = THEMES.iter().enumerate();
+    let themes =
+        themes.map(|own| Line::choice(own.1.title, now.theme == own.0, Does::Theme(own.0)));
+    vec![
+        Line::new("Find anything…", "Ctrl+K", Does::Find),
+        Line::Rule,
+        act("Open output folder", "", Act::OpenFolder),
+        act("Choose output folder…", "", Act::Browse),
+        act("Open Blender project…", "", Act::Looks(Task::OpensProject)),
+        Line::Rule,
+        inside(
+            "Extract and check",
+            vec![
+                act("Extract everything", "F5", Act::Everything),
+                act("Extract what patches changed", "", Act::Changed),
+                act("Extract everything for Blender", "", Act::ForBlender),
+                act("My own selection…", "", Act::Own),
+                act("Trial run", "F6", Act::Trial),
+                Line::Rule,
+                act("Check the game files", "F7", Act::Looks(Task::Game)),
+                act("Check an extraction…", "", Act::Looks(Task::Folder)),
+                act("Patched files…", "F8", Act::Looks(Task::Patched)),
+                act("Check the object in Blender", "", Act::Looks(Task::Blender(Gives::Checks))),
+                Line::Rule,
+                act("Folder sizes", "F9", Act::FolderSizes),
+                act("Load order", "", Act::Looks(Task::Order)),
+                act("Profiles", "", Act::ProfileSizes),
+                act("Audit descriptor chains", "", Act::Looks(Task::Budget)),
+            ],
+        ),
+        inside(
+            "Games and programs",
+            vec![
+                Line::new("Choose game folder…", "Ctrl+O", Does::GameFolder),
+                Line::new("Find installed games again", "", Does::FindGames),
+                Line::Rule,
+                act("Locate Blender…", "", Act::Looks(Task::Locates(0))),
+                act("Locate rdm4…", "", Act::Looks(Task::Locates(1))),
+                act("Locate texconv…", "", Act::Looks(Task::Locates(2))),
+                act("Locate FileDBReader…", "", Act::Looks(Task::Locates(3))),
+            ],
+        ),
+        inside(
+            "Appearance",
+            vec![
+                inside("Theme", themes.collect()),
+                Line::switch("Larger text", "", now.is_larger, Does::Larger),
+                Line::Rule,
+                surprise(now),
+                Line::Rule,
+                Line::new("Reset window position", "", Does::ResetWindow),
+            ],
+        ),
+        inside(
+            "Logs",
+            vec![
+                act("Extractions and checks", "", Act::Details),
+                act("Copy last command", "", Act::CopiesLast),
+                Line::Rule,
+                Line::new("Warnings and errors", "", Does::Opens(Log::Problems)),
+                Line::new("Everything (debug log)", "", Does::Opens(Log::Everything)),
+                Line::new("The last opened object", "", Does::Opens(Log::LastObject)),
+                Line::new("Folder of all objects opened", "", Does::Opens(Log::Objects)),
+            ],
+        ),
+        inside(
+            "Help",
+            vec![
+                Line::new("Read the manual", "F1", Does::Manual),
+                Line::new("Keyboard shortcuts", "?", Does::Keys),
+                Line::Rule,
+                act("Test the app", "", Act::Looks(Task::Program)),
+                act("Write a report", "", Act::Looks(Task::Report)),
+                Line::Rule,
+                Line::new("What's new", "", Does::Changes),
+                Line::new("About", "", Does::About),
+            ],
+        ),
+        Line::Rule,
+        Line::new("Quit", "Ctrl+Q", Does::Quit),
+    ]
+}
+
+/// "More" beside the object. *saves*: what "Extract" saves; *models*: which
+/// of them can be seen alone.
+pub fn more(now: Now, saves: Vec<Line>, models: Vec<Line>) -> Vec<Line> {
+    let of_object = |own: Line| only(now.has_object, own);
+    let of_cfg = |own: Line| only(now.is_cfg, own);
+    let of_model = |own: Line| only(now.saves_model, own);
+    vec![
+        // Only what has a .cfg can be a favorite, as in the Python window.
+        of_cfg(star(now)),
+        through("Previous object", "Alt+Left", now.trail[0], false),
+        through("Next object", "Alt+Right", now.trail[1], true),
+        of_cfg(Line::new("Compare with another…", "", Does::Scene(scenes::Act::Compare))),
+        Line::Rule,
+        of_model(act("Open in Blender", "", Act::Looks(Task::Blender(Gives::Opens)))),
+        of_model(act("Export GLB…", "", Act::ExportGlb)),
+        of_object(act("Still picture (Blender)", "", Act::Looks(Task::Blender(Gives::Draws)))),
+        inside("What Extract saves", saves),
+        Line::Rule,
+        if models.is_empty() {
+            Line::new("Show one model", "", Does::NotNow) // it has only one
+        } else {
+            inside("Show one model", models)
+        },
+        inside(
+            "Inspect",
+            vec![
+                of_cfg(Line::new("Dependencies", "", Does::Text(What::Needs { deep: now.deep }))),
+                of_cfg(Line::new("Source XML", "", Does::Text(What::Source))),
+                act("Debug report", "", Act::Looks(Task::Object)),
+                Line::Rule,
+                Line::switch("List props inside props too", "", now.deep, Does::Deep),
+                Line::switch("Details bar", "", now.has_details, Does::Details),
+            ],
+        ),
+    ]
+}
+
+/// The effects.
+pub fn shows(now: Now) -> Vec<Line> {
+    let names = show::names_of(now.which);
+    let names: Vec<_> = names.map(|own| Line::new(own, "", Does::Show(own))).collect();
+    let mut together = names;
+    let apart = together.split_off(show::together());
+    let holograms =
+        hologram::STYLES.iter().map(|own| Line::new(own.name, "", Does::Show(own.name)));
+    let planned = planned::NAMES.into_iter().map(|own| Line::new(own, "", Does::Show(own)));
+    let shots = ALONE.iter().enumerate().map(|own| Line::new(own.1.0, "", Does::Shot(own.0)));
+    vec![
+        inside("Blueprints of the game", planned.collect()),
+        inside("Holograms", holograms.collect()),
+        inside("Assemble", together),
+        inside("Take apart", apart),
+        inside("Camera", shots.collect()),
+        Line::Rule,
+        turns("Film camera in the effects", "", now.wishes.filmed, Sees::Filmed),
+        surprise(now),
+    ]
+}
+
+/// *at_night*: how many lamps and effects of the object are there at night alone.
+pub fn light(now: Now, at_night: usize) -> Vec<Line> {
+    let own = now.wishes;
+    let world = own.world();
+    let hour = |text, time| sees(text, "", own.time() == Some(time), Sees::Game(time));
+    // Its mark is inside: so the one in use is named outside too.
+    let title = world.map_or("Studio light".into(), |own| format!("Studio light: {own}"));
+    let worlds = WORLDS
+        .iter()
+        .map(|own| sees(own.name, "", world == Some(own.name), Sees::Studio(own.name)));
+    let mut lines = vec![
+        sees("In-game look", "R", own.is_in_game(), Sees::InGame(true)),
+        sees("Plain materials", "R", !own.is_in_game(), Sees::InGame(false)),
+        Line::Rule,
+        hour("Game day", Time::Day),
+        hour("Game dawn", Time::Dawn),
+        hour("Game dusk", Time::Dusk),
+        hour("Game night", Time::Night),
+        inside(&title, worlds.collect()),
+        Line::Rule,
+    ];
+    if at_night > 0 {
+        // The night of the game, and back to its day.
+        let next = if own.time() == Some(Time::Night) { Time::Day } else { Time::Night };
+        let text = format!("Night: {at_night} more fires and lamps");
+        lines.push(Line::new(&text, "", Does::Sees(Sees::Game(next))));
+    }
+    lines.extend([
+        // Two options of the games themselves; the second is of Anno 1800 alone.
+        turns("Fix Sun Position", "", own.fixed_sun, Sees::FixedSun),
+        turns("With electricity (Anno 1800)", "", own.electric, Sees::Electric),
+        Line::Rule,
+        turns("Edge smoothing", "", own.smooth, Sees::Smooth),
+        inside("V-sync", v_sync(now.waits)),
+        turns("Depth blur and contact shadows", "", own.blurred, Sees::Blurred),
+        Line::new("Light settings…", "", Does::LightSettings),
+        Line::new("Graphics settings…", "", Does::GraphicsSettings),
+    ]);
+    lines
+}
+
+/// Who waits for the screen.
+fn v_sync(taken: VSync) -> Vec<Line> {
+    let ways = [
+        ("Off", VSync::Off),
+        ("On, as Anno 1800 does it", VSync::Driver),
+        ("On, every picture equally long", VSync::Even),
+    ];
+    ways.map(|(text, own)| Line::choice(text, own == taken, Does::Wait(own))).into()
+}
+
+/// Something that is done with the part that is chosen, if there *is* one.
+fn with_part(text: &str, key: &'static str, is: bool, own: Part) -> Line {
+    Line::new(text, key, if is { Does::Part(own) } else { Does::NotNow })
+}
+
+/// The right button on the picture: for the part under it, or for all of the view.
+pub fn part(picked: &Picked, is_listed: bool) -> Vec<Line> {
+    let mut lines = if picked.row.is_empty() {
+        vec![Line::new("Reset camera", "F", Does::ResetCamera)]
+    } else {
+        vec![
+            Line::new(picked.row.as_str(), "", Does::NotNow),
+            Line::Rule,
+            with_part("Zoom to it", ".", true, Part::Zoom),
+            with_part("Hide it", "H", true, Part::Hide),
+            with_part("Show only it", "/", true, Part::Alone),
+        ]
+    };
+    if !picked.hidden.is_empty() {
+        lines.push(with_part("Show all parts", "Alt+H", true, Part::All));
+    }
+    lines.extend([
+        Line::switch("Parts and materials", "N", is_listed, Does::Parts),
+        Line::Rule,
+        Line::new("Copy picture", "Ctrl+C", Does::CopyPicture),
+        Line::new("Save picture (PNG)", "F12", Does::SavePicture),
+    ]);
+    lines
+}
+
+/// *levels*: the detail levels to choose from; *picked*: what is chosen in the picture.
+/// *moves*: something of the object moves on joints; *has_markers*: it has an .ifo.
+/// *has_plot*: that names the ground which it takes; *has_reach*: its ground can move.
+pub fn view(
+    now: Now,
+    levels: Vec<Line>,
+    picked: &Picked,
+    [moves, has_markers, has_plot, has_reach]: [bool; 4],
+) -> Vec<Line> {
+    let is = !picked.says.is_empty();
+    let own = now.wishes;
+    let grids =
+        [("Off", "G", None), ("Quiet", "", Some(Look::Quiet)), ("Clear", "", Some(Look::Clear))];
+    let speeds = [("0.1x", 10), ("0.25x", 25), ("0.5x", 50), ("1x", 100), ("2x", 200)];
+    let speeds = speeds.map(|(text, pace)| sees(text, "", own.pace == pace, Sees::Pace(pace)));
+    let grids = grids.map(|(text, key, look)| sees(text, key, own.grid == look, Sees::Grid(look)));
+    let mut grids = Vec::from(grids);
+    if has_plot {
+        grids.extend([Line::Rule, turns("Building plot", "", own.plot, Sees::Plot)]);
+    }
+    vec![
+        Line::new("Reset camera", "F", Does::ResetCamera),
+        turns("Perspective", "5", own.perspective, Sees::Perspective),
+        if levels.is_empty() {
+            Line::new("Detail level", "", Does::NotNow)
+        } else {
+            inside("Detail level", levels)
+        },
+        Line::Rule,
+        inside("Speed", speeds.into()),
+        only(now.has_time, Line::new("One frame back", "Left", Does::Frame(false))),
+        only(now.has_time, Line::new("One frame on", "Right", Does::Frame(true))),
+        Line::Rule,
+        inside("Ground grid", grids),
+        if has_reach {
+            Line::switch("Ground height", "", now.has_ground, Does::HasGround)
+        } else {
+            Line::new("Ground height", "", Does::NotNow)
+        },
+        // What is on can be switched off, also where nothing can be opened.
+        only(
+            now.has_mesh || now.has_object && now.is_exploded,
+            Line::switch("Exploded view", "E", now.is_exploded, Does::Exploded),
+        ),
+        inside(
+            "Exploded view shows",
+            vec![
+                turns("Names and lines", "", own.names, Sees::Names),
+                turns("Facts", "", own.facts, Sees::Facts),
+                turns("Dust and weight", "", own.dust, Sees::Dust),
+                turns("Film camera", "", own.filmed, Sees::Filmed),
+                turns("Parts tree", "", own.tree, Sees::Tree),
+            ],
+        ),
+        only(
+            now.has_mesh || now.has_object && now.is_sliced,
+            Line::switch("Slicing plane and round hole", "C", now.is_sliced, Does::Slicing),
+        ),
+        Line::Rule,
+        with_part("Zoom to the selected part", ".", is, Part::Zoom),
+        with_part("Hide the selected part", "H", is, Part::Hide),
+        with_part("Show only the selected part", "/", is, Part::Alone),
+        with_part("Show all parts", "Alt+H", !picked.hidden.is_empty(), Part::All),
+        Line::Rule,
+        inside(
+            "Inspect",
+            vec![
+                Line::switch("Parts and materials", "N", now.has_parts, Does::Parts),
+                turns("Wireframe", "W", own.wireframe, Sees::Wireframe),
+                turns("Light and particle markers", "O", own.signs, Sees::Signs),
+                if moves {
+                    turns("Bones", "", own.bones, Sees::Bones)
+                } else {
+                    Line::new("Bones", "", Does::NotNow)
+                },
+                if has_markers {
+                    turns("Dummies, blockers and lights", "", own.markers, Sees::Markers)
+                } else {
+                    Line::new("Dummies, blockers and lights", "", Does::NotNow)
+                },
+                turns("Front and back of surfaces", "", own.sides, Sees::Sides),
+                turns("Walls seen from inside", "", own.inside, Sees::Inside),
+                Line::switch("Times over the picture", "", now.counts, Does::Counts),
+                Line::switch("Trace slow frames", "", now.watches, Does::Watches),
+                Line::new("Find what slows it down", "", Does::FindsLimit),
+            ],
+        ),
+        Line::Rule,
+        Line::new("Save picture (PNG)", "F12", Does::SavePicture),
+        Line::new("Copy picture", "Ctrl+C", Does::CopyPicture),
+    ]
+}
+
+/// A right click on the *file* in the list, that is in that *archive*. *scene*: what of a scene can
+/// be done.
+pub fn object(
+    now: Now,
+    scene: Vec<Line>,
+    file: &str,
+    (archive, owner): (Option<&str>, Option<&str>),
+) -> Vec<Line> {
+    let is_model = file.ends_with(".cfg") || file.ends_with(".rdm");
+    let mut lines = vec![
+        act("Extract the object", "", Act::Object),
+        act("Extract only the selected files", "", Act::Selected),
+    ];
+    if let Some(own) = owner {
+        let name = own.rsplit('/').next().unwrap_or(own);
+        let text = format!("Open the whole object ({name})");
+        lines.insert(0, Line::new(&text, "", Does::OpenOwner));
+    }
+    if is_model {
+        lines.push(act("Export GLB…", "", Act::ExportGlb));
+    }
+    lines.push(Line::Rule);
+    if file.ends_with(".cfg") {
+        lines.push(star(now));
+    }
+    lines.extend(scene);
+    lines.extend([
+        Line::Rule,
+        Line::new("Show only this folder", "", Does::OnlyFolder),
+        Line::new("Use this folder in the Extract tab", "", Does::TakesFolder),
+        Line::new("Copy name", "", Does::CopyName),
+        Line::new("Copy path", "", Does::CopyPath),
+    ]);
+    if let Some(own) = archive {
+        lines.push(Line::new(&format!("Copy archive name ({own})"), "", Does::CopyArchive));
+    }
+    lines
+}
+
+/// A right click on the title of a section in the list.
+pub fn section(is_shut: bool) -> Vec<Line> {
+    let text = if is_shut { "Expand section" } else { "Collapse section" };
+    vec![Line::new(text, "", Does::TurnsSection)]
+}
+
+/// The right button on a text. *link*: the file that the mouse is over.
+pub fn text(link: Option<&str>, has_marked: bool) -> Vec<Line> {
+    let mut lines = Vec::new();
+    if let Some(link) = link {
+        let name = link.rsplit('/').next().unwrap_or(link);
+        lines.push(Line::new(&format!("Open {name}"), "", Does::OpenLink));
+        lines.push(Line::new("Copy its path", "", Does::CopyLink));
+        lines.push(Line::Rule);
+    }
+    let does = if has_marked { Does::CopyMarked } else { Does::NotNow };
+    lines.push(Line::new("Copy", "Ctrl+C", does));
+    lines.push(Line::new("Copy all of the text", "", Does::CopyText));
+    lines
+}
+
+pub const PAGES: [(Page, &str); 3] =
+    [(Page::Assets, "Assets"), (Page::Extract, "Extract"), (Page::Tools, "Tools")];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The names of all that is grey, also in the menus inside.
+    fn grey(lines: &[Line]) -> Vec<&str> {
+        let of = |own| match own {
+            &Line::Does { ref text, does: Does::NotNow, .. } => vec![text.as_str()],
+            Line::Inside(_, lines) => grey(lines),
+            _ => Vec::new(),
+        };
+        lines.iter().flat_map(of).collect()
+    }
+
+    fn of(now: Now) -> [Vec<Line>; 2] {
+        [more(now, Vec::new(), Vec::new()), view(now, Vec::new(), &Picked::default(), [false; 4])]
+    }
+
+    #[test]
+    fn what_can_do_nothing_is_grey() {
+        const FILES: [&str; 3] = ["Compare with another…", "Dependencies", "Source XML"];
+        const MODEL: [&str; 2] = ["Open in Blender", "Export GLB…"];
+        const APART: [&str; 2] = ["Exploded view", "Slicing plane and round hole"];
+        const TIME: [&str; 2] = ["One frame back", "One frame on"];
+        let has = |[more, view]: &[Vec<Line>; 2], own: &[&str]| {
+            let all = [grey(more), grey(view)].concat();
+            let many = own.iter().filter(|own| all.contains(own)).count();
+            assert!(many == 0 || many == own.len(), "some of {own:?} are grey, and others not");
+            many > 0
+        };
+        let own = Now { has_object: true, ..Now::default() };
+        // A building that moves.
+        let (is_cfg, saves_model, has_mesh, has_time) = (true, true, true, true);
+        let lines = of(Now { is_cfg, saves_model, has_mesh, has_time, ..own });
+        assert_eq!([&FILES[..], &MODEL, &APART, &TIME].map(|own| has(&lines, own)), [false; 4]);
+        // An object that has only effects.
+        let lines = of(Now { is_cfg, has_time, ..own });
+        let found = [&FILES[..], &MODEL, &APART, &TIME].map(|own| has(&lines, own));
+        assert_eq!(found, [false, true, true, false]);
+        // A lone .rdm that stands still.
+        let lines = of(Now { saves_model, has_mesh, ..own });
+        let found = [&FILES[..], &MODEL, &APART, &TIME].map(|own| has(&lines, own));
+        assert_eq!(found, [true, false, false, true]);
+        // Without anything, what is wrong can still be reported.
+        assert!(!has(&of(Now::default()), &["Debug report"]));
+    }
+}

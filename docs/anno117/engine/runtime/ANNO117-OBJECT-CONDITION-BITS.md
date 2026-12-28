@@ -1,0 +1,652 @@
+# Anno 117 — object render-condition bits (E1, in progress)
+
+Build read: installed `Anno117.exe`, 390,386,168 bytes, file date 2026-12-10 16:23:37,
+SHA-256 `4FCB96B3706A1126615B8BEC855A00610F8E66C89C4C323BEBAD2FB73B9D9F65`.
+
+This file records the proof gathered for E1. E1 is still **taken**: the bit table and the
+ruin-state bit are proven, but the bits of the intact, damaged and burning states are not complete yet.
+
+## The 32 names and their bit values (PROVEN in the installed exe)
+
+`0x1424D9730` builds a name -> bit map. It is called at the end of the constructors of transform
+configurations (`0x1424C3E60` and `0x142327D10` both tail-jump to it), so every transform configuration
+gets this same map.
+
+The map loop is:
+
+| Address | Bytes | Instruction |
+|---|---|---|
+| 0x1424D977B | `BB 01 00 00 00` | `mov ebx,1` |
+| 0x1424D9794 | `BE 20 00 00 00` | `mov esi,20h` |
+| 0x1424D9900 | `48 8B 0F` | `mov rcx,qword ptr [rdi]` (name pointer from the table) |
+| 0x1424D9903 | `44 8B C3` | `mov r8d,ebx` (the bit value) |
+| 0x1424D9906 | `49 8B D6` | `mov rdx,r14` (the map) |
+| 0x1424D9909 | `E8 D2 EB 64 02` | `call 0x144B284E0` (insert name -> bit) |
+| 0x1424D990E | `D1 C3` | `rol ebx,1` |
+| 0x1424D9910 | `48 8D 7F 08` | `lea rdi,[rdi+8]` |
+| 0x1424D9914 | `48 83 EE 01` | `sub rsi,1` |
+| 0x1424D9918 | `75 E6` | `jne 0x1424D9900` |
+
+Thus the first name gets `1`, the next `2`, `4`, ... and the 32nd `80000000h` (the rotate is on 32 bits).
+The 32 name pointers, read from the exe at `0x145672F20` (eight bytes each), are:
+
+| Index | Name | Bit | `RenderConditionIDs` number |
+|---:|---|---:|---:|
+| 0 | ColorTransform | 00000001 | 1 |
+| 1 | PhysicsTransform | 00000002 | 2 |
+| 2 | DestructionTransform | 00000004 | 3 |
+| 3 | Selected | 00000008 | 4 |
+| 4 | Unselected | 00000010 | 5 |
+| 5 | Common01 | 00000020 | 6 |
+| 6 | Common02 | 00000040 | 7 |
+| 7 | Common03 | 00000080 | 8 |
+| 8 | Common04 | 00000100 | 9 |
+| 9 | Common05 | 00000200 | 10 |
+| 10 | Common06 | 00000400 | 11 |
+| 11 | Common07 | 00000800 | 12 |
+| 12 | Common08 | 00001000 | 13 |
+| 13 | Common09 | 00002000 | 14 |
+| 14 | Common10 | 00004000 | 15 |
+| 15 | Common11 | 00008000 | 16 |
+| 16 | SkyDay | 00010000 | 17 |
+| 17 | EffectShield | 00020000 | 18 |
+| 18 | EffectRepair | 00040000 | 19 |
+| 19 | EffectStun | 00080000 | 20 |
+| 20 | EffectBurn | 00100000 | 21 |
+| 21 | ShowWarningLights | 00200000 | 22 |
+| 22 | Riot | 00400000 | 23 |
+| 23 | RiotSpecial01 | 00800000 | 24 |
+| 24 | NoInhabitants | 01000000 | 25 |
+| 25 | Ruin | 02000000 | 26 |
+| 26 | Irrigated | 04000000 | 27 |
+| 27 | GroundDecalDefault | 08000000 | 28 |
+| 28 | GroundDecalVariation | 10000000 | 29 |
+| 29 | Electricity | 20000000 | 30 |
+| 30 | Common12 | 40000000 | not in `RenderConditionIDs` |
+| 31 | EnableShipWave | 80000000 | not in `RenderConditionIDs` |
+
+The first 30 numbers are the shipped `RenderConditionIDs` group of the `GlobalBalancing` asset
+(GUID 2001270) in `data/base/config/export/assets.xml`; the same numbers stand in
+`data/base/config/export/properties.xml`. `Common12` and `EnableShipWave` are in this 32-entry
+name table and have bit 30 and 31 even though the group does not list their numbers. That is a
+new gap (E43): where those two numbers come from is not decoded.
+
+The 30 numbers of the group arrived in the installed game's `GlobalBalancing` object at
+`[0x14746F618]`. `0x142A31E40` gets asset id `1E8976h` = 2001270 (named `GlobalBalancing` in
+`assets.xml`) and stores the returned object into the global. A code path that takes the group by
+index is `0x143700CE0`: `mov edx,dword ptr [rax+rdi*4+0DCh]`, then `dec edx`, `mov eax,1`,
+`shlx ecx,eax,edx` (see its `0x143700CE0` callers `CPropertyBuffable::RemoveBuffGUID`). So the
+DWORD array begins at `[GlobalBalancing]+0xDCh`; entry 25 is offset `0xDC + 25*4 = 0x140`, its
+name is `Ruin`, and its bit is `1 << (26-1) = 0x02000000`. This agrees with the semantic caller
+below.
+
+`0x8000000` is indeed `GroundDecalDefault` in this name table. That does **not** make it the
+bit the game raises for a placed object; it is also the bit of the hand-broom animation sequence
+(`docs/shared/engine/hand-written-values.md`, line 34), and the setter that decides whether it is
+raised for ground decal has not been tied to placement yet.
+
+## What a ruin transition raises (PROVEN)
+
+`0x1437B09A0` (`rdgs::RuinStateHelper::EnterRuinState`) fetches property 0x193 from the object
+and calls `0x14375FE70` with `dl=1`:
+
+| Address | Bytes | Instruction |
+|---|---|---|
+| 0x1437B0D0C | `BA 93 01 00 00` | `mov edx,193h` |
+| 0x1437B0D11 | `48 8B 06` | `mov rax,qword ptr [rsi]` |
+| 0x1437B0D17 | `48 8B CE` | `mov rcx,rsi` |
+| 0x1437B0D1A | `FF 50 10` | `call qword ptr [rax+10h]` (property 0x193) |
+| 0x1437B0D20 | `74 0A` | `je 0x1437B0D2C` |
+| 0x1437B0D22 | `B2 01` | `mov dl,1` |
+| 0x1437B0D24 | `48 8B C8` | `mov rcx,rax` |
+| 0x1437B0D27 | `E8 44 F1 FA FF` | `call 0x14375FE70` |
+
+`0x14375FE70` then does:
+
+| Address | Bytes | Instruction |
+|---|---|---|
+| 0x14375FF81 | `48 8B 05 90 F6 D0 03` | `mov rax,qword ptr [0x14746F618]` |
+| 0x14375FF8D | `8B 88 40 01 00 00` | `mov ecx,dword ptr [rax+140h]` |
+| 0x14375FF93 | `B8 01 00 00 00` | `mov eax,1` |
+| 0x14375FF98 | `FF C9` | `dec ecx` |
+| 0x14375FF9A | `C4 E2 71 F7 D0` | `shlx edx,eax,ecx` |
+| 0x14375FF9F | `8B 4B 14` | `mov ecx,dword ptr [rbx+14h]` |
+| 0x14375FFA2 | `85 CA` | `test edx,ecx` |
+| 0x14375FFA7 | `40 3A C6` | `cmp al,sil` |
+| 0x14375FFAA | `74 1E` | `je 0x14375FFCA` |
+| 0x14375FFAF | `74 07` | `je 0x14375FFB8` |
+| 0x14375FFB1 | `0B CA` | `or ecx,edx` |
+| 0x14375FFB3 | `89 4B 14` | `mov dword ptr [rbx+14h],ecx` |
+| 0x14375FFB8 | `C4 E2 68 F2 C1` | `andn eax,edx,ecx` |
+| 0x14375FFBD | `89 43 14` | `mov dword ptr [rbx+14h],eax` |
+
+So the call with `dl=1` raises the `Ruin` bit when it is not already up; the other arm clears it
+with `andn`. The field changed is the DWORD at `+0x14` of the property-0x193 object returned by
+the object's getter for 0x193. A caller that reaches this path is
+`rdgs::CPropertyHealth::SetHitpoints`: with HP <= 0 and no existing ruin guard it calls
+`0x14372B590`, which is the path whose `0x1437B0D27` call is shown above.
+
+## What a whole building raises (PROVEN, checked by Claude 2026-12-26)
+
+All addresses: the installed `Anno117.exe`, read with `anno_research 117 code`.
+
+- `0x14ff80a70` (reached through `0x143732870`, from `CPropertyHealth`) sets the bit by the health:
+  1. The object's Health group (`0x1429f8cd0`) must have the word 1 at +0x40 (`0x14ff80aa5`): `UsedRuinStateBehavior`.
+     Its names are the table at `0x145673060` (read by `0x1428dbc50`); number 1 is `AnimateWithRenderConditions`.
+  2. The health is 1 (`0x14ff80abe`), or, with bit 1 at +0xB4 of the object, the hit points left by the most of them
+     (+0x5C / +0x60, `0x14ff80ade` to `0x14ff80aeb`).
+  3. `0x143730100` picks from `DamagedRenderConditions` (+0x50 to +0x58, 8 bytes each: limit, name): the first entry,
+     then each one whose limit is not below the health and not above that of the last pick (`0x143730147` to
+     `0x143730168`).
+  4. The bit of the entry before goes down (`0x14ff80b87` to `0x14ff80bad`), that of the new one goes up
+     (`0x14ff80bfa` to `0x14ff80c1d`), both `1 << (number - 1)` at +0x14 of property 0x193.
+- So a building that was never hit has the first entry up. All 11 shipped lists are the same: `Common01` at 1 (`0x20`),
+  `Common02` at 0.66, `Common03` at 0.33, `Common04` without a limit. 13 more assets inherit one by `BaseAssetGUID`.
+- What waits for it: the governor's villas, the archer and ballista towers. The Roman Celtic villa raises `0x20` in its
+  own sequence. For the others the viewer found the same state so far by a rule of its own (parts.rs `standing`: the
+  lowest bit that shows a model), so they are drawn whole already; nothing of them is missing.
+- `rust/files/src/health_117.rs` (in the source since 2026-12-26) reads the rule of the game, for the building's own
+  .cfg.
+- **The files that its .cfg holds DO get the bit (PROVEN, installed exe, 2026-12-26).** The mask travels in the
+  object's 72-byte render record and is passed down the scene tree:
+  - `0x143760880` builds the record at `rsp+0x40` and calls `0x14375b050` -> `0x15006e7c0`. That function copies
+    `[property_193+0x14]` into record `+0x3C` (`0x15006e8b0` to `0x15006e8b3`) and `[+0x18]` into `+0x40`
+    (`0x15006e8b6` to `0x15006e8b9`). The record is sent by object id: `0x1422d2ff0` (`0x143760bce`, `0x143760c44`,
+    and `0x1422d43a0` at `0x143760dc2`) reaches `0x1422e3ef0` -> `0x1424abe00`, which copies the 72 bytes into the
+    scene node `+0xB8` (conditions at `+0xF4` = record `+0x3C`).
+  - The file-root scene-node slot `+0x40` is `0x1424ca3e0` in both root class tables (`0x145590e20` and
+    `0x1455913e0`): it copies the record to `node+0x48` and calls every child's slot `+0x40` with the same record.
+  - The FILE scene-node class (`0x14556bfb0`) has its own slot `+0x40` = `0x14232c850`. It modifies only the
+    record's draw flags at `+0x44` (`0x14232c9c6` to `0x14232c9e4`), leaving the conditions at `+0x3C` untouched,
+    and calls the nested scene node `[FILE node+0x30]` slot `+0x40` with the same record (`0x14232ca0e`, record copy
+    at `0x14232c9e7` to `0x14232ca05`). A part inside a FILE entry or inside its nested file therefore sees the
+    building's condition mask at record `+0x3C`.
+  - Contrast: objects in a parent's attached/held list (`parent+0x120`, updated by `0x1424af320`) get record `+0x3C`
+    cleared to 0 (`0x1424af35a` xor r12d, `0x1424af499` mov `[rsp+0x7C]`, r12d), so hand-held .cfg files do not
+    inherit the parent's mask. FILE entries are children of the scene tree and do.
+- **An entry without `EqualOrBelowHealth` has limit `0.0f` (PROVEN, installed exe, 2026-12-26).** The fresh entry is
+  the static at `0x1474BEDD8` (getter `0x14295D790`; guarded by `0x1474BEDD0`), and the list reader at `0x14295E384`
+  zeroes both its dword limit (`[rax]`, `mov dword ptr [rax], esi`, esi=0) and its word name (`[rax+4]`) before it
+  calls `0x14295D680` (`EqualOrBelowHealth` into `[rax]`, `RenderCondition` into `[rax+4]` via `0x1428DAED0`). A missing
+  tag therefore leaves `0.0f`. The picker `0x143730100` (`0x143730147..0x14373016B`): it always takes the first entry
+  (`test cx,cx; je` sets `cx` and `xmm1` on its first pass regardless of its limit), then replaces the pick only when
+  `limit >= health` (`vcomiss limit,health; jb skip`) and `last_limit >= limit` (`vcomiss last,limit; jb skip`). Thus
+  `Common04` (limit 0.0) is picked only at health `0`: a dead building (`hp = 0`) raises `Common04`, health in
+  `(0, 0.33]` keeps `Common03`. `rust/files/src/health_117.rs` must treat a missing limit as `0.0`, not `None`/skip.
+
+### What the entries show (counted in the shipped .cfg, 2026-12-26; not built)
+
+Entries of the .cfg that wait for each state; one can wait for several.
+
+| .cfg | Common01, whole | Common02, up to 0.66 | Common03, up to 0.33 | Common04, last |
+|---|---|---|---|---|
+| Roman governors_villa_02 | 102 files, 5 models | 79, 5, 1 effect | 58, 6, 3 effects | 27, 6, 3 effects |
+| Egyptian governors_villa_02 | 130 files, 6 models | 122, 6, 1 effect | 96, 6, 3 effects | 27, 6, 3 effects |
+| Roman Celtic governors_villa_02 | 127 files, 7 models | 109, 5, 1 effect | 83, 6, 3 effects | 31, 6, 3 effects |
+| roman_tower_01 | tower_02, flag | roman_tower_die_07_01 | ..._07_02 | ..._07_03 |
+| roman_tower_02 | ballista_tower, crane, flag, 4 torches | ..._02_die_02_01, crane, 4 torches | ..._02_02, crane, 2 torches | ..._02_03 |
+| roman_tower_wood_01 | tower_wall_wood, flag | ..._wood_die_01_01 | ..._01_02 | ..._01_03 |
+
+- With each state banners, torches and plants go, and pieces of ruins come (`roman_residence_ruin_estate_villa_01` to
+  `_10`). `smoke_billow_mid_01.rdp` rises in the last state (two of its three effects).
+- PROVEN (2026-12-26): a health of 0 shows `Common04`; its missing limit is `0.0f` (see the picker and reader above).
+
+## Ruin in the shipped files (counted 2026-12-26)
+
+- 162 .cfg files wait for `0x2000000`, 171 times. All are people: it is a fishing rod or an axe in the hand. No building
+  waits for it, so the viewer raises nothing for it.
+- The numbers of `Common12` (31) and `EnableShipWave` (32) stand in `RenderConditionIDs` of `assets.xml`, not of
+  `properties.xml`: this answers E43.
+- The function `0x1424D9730` puts its 32 names on the stack, one by one; it does not read the table at `0x145672F20`.
+  That table has other readers (`0x1428dafe0`, `0x142ec73f0`, `0x142ee6150`). The names and their order hold.
+
+## Who else raises bits (Claude, 2026-12-26; installed exe)
+
+- **Defaults (PROVEN, shipped files).** `properties.xml`: `UsedRuinStateBehavior` is `SpawnDynamicRuinMeshes`. So for an
+  asset that sets nothing itself, in a base or in its template, `0x14ff80a70` raises nothing (`ship_01`,
+  `household_amphorae`). `templates.xml` sets it in two templates only: `MeshGraphHealthDummy` and
+  `MeshGraphHealthDummyBuffable`, with the same list as the towers (`Common01` at 1,
+  `Common02` at 0.66, `Common03` at 0.33, `Common04` last).
+- **Walls.** The assets of walls and ornament walls name such a dummy (`MeshGraphEdgeHealth` / `HealthDummy`; 27889 names
+  31567) and their pieces only by a folder (`TileSetCfgFolder`). The template of 31567 has the list: a whole wall edge is
+  `Common01`. The dummy has no mesh; the picked state is kept in the health property all the same (+0xF0, valid with
+  +0xF2, `0x14ff80beb` to `0x14ff80bef`). **UNKNOWN: what carries it to the tiles.**
+- **What a change of health does to a wall (PROVEN).** `CPropertyHealth::OnHitpointsChanged` takes the network from
+  property `0x17D` or `0x17F` (the dummy's `MeshGraphEdgeHealthDummy`, network number at +0x10; `0x1437303a3` to
+  `0x14373041a`) and calls its slot +0x260 (`0x1437304c1`) with the place of the object as two whole numbers (+0x9C and
+  +0xA4). The tables with that slot are `0x1456ce5f8` and `0x14573ac18` (`0x142d660b0`), `0x1456cf9a8` and
+  `0x145705130` (`0x142d5f710`). It redoes the places from x-1 to x+2 in both directions:
+  - `0x142f20190` keeps one dummy for each place. Where two stand on one place, the one with more hit points stays
+    (property `0x182`: +0x5C now, +0x60 at most; `0x142f2061d`).
+  - `0x142f1f6b0` marks each edge: +0x33 "not at full health" (`0x142f1f72f` to `0x142f1f735`, written `0x142f1f825`),
+    +0x32 a byte (+0x39) of the object's data, only read when the health's +0x58 is up (`0x142f1f73c` to `0x142f1f762`).
+  - `0x142f20be0` skips places at full health (`0x142f20d7f`); around the others it calls `0x142f10fc0` for the place and
+    both ends of each of its edges. INFERRED: that cuts long pieces into single ones; `0x142f10fc0` was read only at its start.
+  - None of what was read here hands on a `Common` bit. NOT READ: `0x142f11540` (`CMeshGraph<2>::Apply…`), which runs last
+    (`0x142f21302`), and who reads +0x32 and +0x33.
+- **Ruled out:** `0x143763550` gives the state of an object to each piece in its property `0x1A5`, but the template of the
+  dummy (Object, Health, MeshGraphEdgeHealthDummy, SoundEmitter, Locked) names no such list.
+- The tiles of an edge get bits from `0x142eb57a0` (class table `0x1456c8330`, slot +0x110), called by one method per kind
+  of network (`0x142ef4e90`, `0x142f4a5b0` and those that hold `0x142f04a96`, `0x142f181aa`, `0x142f2c1b6`,
+  `0x142f3a02a`): `0x1000` when bit 1 of the edge's byte +0x1C is up; `0x142f4a5b0` adds `0x20000000` (Electricity);
+  `0x142eb57a0` adds `0x80000` (EffectStun). None of them raises a state of health.
+- Bits reach the graphics by `0x1422d2710` (4 callers) and `0x1422d25c0` (15 functions). Numbers taken from
+  `GlobalBalancing` +0xDC: Irrigated `0x14373fea0` (at `0x14374031d`, property 0x193 of an object), Common09 to Common11 `0x143668c20`,
+  the four effects `0x143380820`, Common07 and Common08 `0x142c929b0`, NoInhabitants `0x143c96fa0`, `0x143ca4c20`, `0x143cb6d80`,
+  `0x143d67630`; by number from data `0x142dc6720`, `0x143700ce0`, `0x143709b10`.
+- NOT FOUND: who raises `SkyDay` (no reader of +0x11C among the users of `GlobalBalancing`), and what makes a tile of an
+  irrigation channel `Irrigated`.
+- **Ground decal bits are only cleared (installed exe, 2026-12-26; checked in the exe by Claude).** `0x14375ccd0` at `0x14375d25a` reads
+  `[0x14746F618]+0x148` (the `GroundDecalDefault` number), does `dec` / `shlx` to make the bit, tests it in
+  `[rdi+0x14]`, and `andn` clears it at `0x14375d26e..0x14375d276`; then calls `0x14375a9b0`. The same function
+  reads `+0x14c` (Variation) at `0x14375d288` and clears that too. `0x14375d410` does the identical two clears
+  at `0x14375e03d` and `0x14375e06c` on `[r15+0x14]`. Both are called only from `0x14375cab0`
+  (`0x14375cb1c`, `0x14375cb2c`; a vtable entry at `0x145751c48`). No code was found that ORs either bit from
+  these slots: in 117 they are not the general placed-object default they are in Anno 1800. The placed, whole
+  building bit remains the `DamagedRenderConditions` first entry through the health path above.
+- **Effect bits are only cleared there too (installed exe, 2026-12-26; checked in the exe by Claude).** A scan of all 41 functions that
+  reference `GlobalBalancing` found one reader of the four effect IDs: `0x143380820` reads `+0x12c`
+  (`EffectBurn`) at `0x143380f25`, `+0x124` (`EffectRepair`) at `0x143380f5a`, `+0x120` (`EffectShield`) at
+  `0x143380f8a`, and `+0x128` (`EffectStun`) at `0x143380fba`. For each it does `dec`/`shlx` and tests the bit
+  in `[r15+0x14]`; if set, `andn` clears it (`0x143380f3f`, `0x143380f6f`, `0x143380f9f`, `0x143380fcf`) and
+  calls `0x14375a9b0`. This is a remover, not the writer that raises `EffectBurn`. No OR site through the
+  `GlobalBalancing` slots was found.
+
+## What is not proven yet
+
+- Whether anything is raised for a newly placed object that has no `DamagedRenderConditions`.
+- Which code raises `EffectBurn` (name-table index 20, bit `0x00100000`) for a burning object.
+  The condition-bit setter pattern is known (`dec`, `1 << n`, `or` into `[+0x14]`), but the
+  caller for the burning state has not been identified.
+
+## Searches done that did not finish this answer
+
+- `anno_research 117 writers 0x14 --in 0x142400000 0x144000000`: bit writers are not enough to
+  identify the owner; a raw hit may sit inside another instruction (`0x1425C1C89` was wrong, the
+  instruction was `0x1425C1C87 48 89 45 80 mov [rbp-80h],rax`).
+- `anno_research 117 tag DamagedRenderConditions`: two readers, `0x14295D800` (RuinStateConfig)
+  and `0x14295E2E0` (Health group). The parsed vector is read by the config loader, not yet by a
+  runtime caller.
+- Binary Ninja (old-build database) on `sub_14295C0F0` / `sub_14295BF70` showed the item format;
+  `CPropertyHealth::OnHitpointsChanged` (`sub_14372CA00`) computes the HP fraction and drives
+  visual damage, but it does not iterate the `DamagedRenderConditions` vector itself.
+- 2026-12-26, the guide's E1 leads followed in the installed exe: `0x14294bf00` is the large data-side
+  function around the `RenderConditionIDs` tag (`AnimalFrights`, `AutoTargets…` and other asset fields follow
+  in the same function; it is not a runtime condition setter). `0x1424d9730` builds the 32-name map on the
+  stack (`GroundDecalDefault` at `0x1424d98c3`; the word it is paired with is `1Bh` = 27, the zero-based
+  index behind `RenderConditionIDs` 28) and `0x1439a1260` builds another name/number table (`0x1439a1c8e`,
+  value `1Bh`/`1Ch` at `0x1439a1c81`/`0x1439a1c9d`, inserted by `0x143ae8a90`).
+  Neither name-table builder writes a condition byte. The only caller of `0x1439a1260` is `0x143acd230`
+  (at `0x143acd392`), the `datasets` enum-table registration that also calls the tables of SequenceInfo,
+  Rotation90, etc.; it registers the "RenderCondition" dataset, not a runtime setter. The runtime writer that
+  raises a ground-decal bit from the shipped number (or the consumer of the table at `0x145672ff8`) is still
+  NOT FOUND.
+- 2026-12-26: all 41 functions that reference the `GlobalBalancing` pointer `0x14746f618` were searched for
+  the literal masks `0x08000000` / `0x10000000`; none contains one (one float constant matches the hex
+  `8000000h` spelling only). The bit is therefore computed from a condition number or set through another
+  route; the literal-mask shortcut does not find it.
+
+## Dust when an object is built or falls (2026-12-26)
+
+PROVEN in this game's exe, `0x1424d2030`, entered with the new state and the place of the object:
+
+- States 5 and 6 (`0x1424d27e2` sub 5, `0x1424d27e6` cmp 1, `0x1424d27ea` ja) start `data/base/graphics/engine/feedback/collapse_smoke.cfg`
+  (`0x1424d2867`) once, at the place of the object. State 2 (`0x1424d2356`) starts `construct_dust.cfg` (`0x1424d2417`), or
+  `construct_dust_rect.cfg` (`0x1424d26ab`) when x or z of the extent (+0x6c, +0x74) is at least 1.3 times (`0x146323d58`) the other.
+- Size: the scale of the object is multiplied with `MeshRadius` when that is over 0 (`0x1424d2815` reads +0x78, which the reader of the tag
+  writes at `0x1424d500f`).
+- Files that are part of the object start no dust of their own (`0x1424d229a`, `0x1424d22d3`).
+
+## Walls and watered fields (2026-12-26) — partial, PROVEN parts in installed exe
+
+**Watered fields (`0x14373fea0`).**
+- Called from `0x14373fdb0` (transform/step `0x14373f880`, table `0x14572d8f8`), which runs on an object with bit 0 of
+  `[object+0xB4]` and looks up its region/island.
+- It reads property **0x16C** at `0x14373ff0a` (`BA 6C 01 00 00`) and asks `0x1436674d0(prop, 2)` for the connector set at
+  index 2. `0x143667560` names the five indices: 0 `marsh_street_connector`, 1 `aqueduct_connector`, 2
+  `irrigation_connector` (`0x145754fa0`, selected at `0x14366761b`), 3 `overground_sewer_connector`, 4
+  `underground_sewer_connector`. For each 12-byte entry
+  `0x143668880(entry, 2, 0)` checks the tile grid at the entry's x/z (`entry+0`, `entry+4`) for the connector network;
+  any hit sets `bl = 1` (`0x1437401de`). So the property is the irrigation/connector network of the object, not a texture.
+- It gets property **0x193** at `0x14373ff63` (`BA 93 01 00 00`), then toggles the **`Irrigated`** bit from
+  `[0x14746F618]+0x144` (= `RenderConditionIDs` number 27, `1 << 26 = 0x04000000`) in `[prop193+0x14]` at
+  `0x143740313..0x14374034f` (bit test `0x14374032f`, `or` at `0x14374033d`, `andn` at `0x143740342`, store
+  `0x143740347`, notify `0x14375a9b0` at `0x14374034f`).
+- At `0x143740303` it also calls `0x14375c950(prop193, 0x1D, r8b, 1)` -> `0x150076710`, which takes the condition number
+  from `[GlobalBalancing + 0xDC + 0x1D*4]` = `+0x150` (`RenderConditionIDs` number 30, `Electricity`, bit `0x20000000`)
+  and sets/clears it in `[prop193+0x14]` from the distance test (`0x1437402dc..0x1437402f9`, threshold `0.05`). That
+  second bit is proven from the data order, though its purpose on a field is not read further.
+- At the end `0x143740621` gets property **0x18F** (if present) and calls `0x143724ce0(prop18F, bl, 1)`
+  (`0x143740640`); that setter uses `[GlobalBalancing + 0xB8 + id*4]` and `0x143724d80`. Its meaning is still open.
+- What the viewer needs for the watered tiles is therefore the **`Irrigated` condition bit** (bit 26, `0x04000000`):
+  parts/cfgs that wait for `<Conditions>67108864</Conditions>` are shown while the field is watered. In the shipped
+  files that condition is proven on field-worker basket cfgs (`field_worker_*basket*.cfg`, 28 occurrences); the field
+  cfgs (`field_oats.cfg` / `field_wheat.cfg` etc.) use only the growth condition bits 32/64, and their `field` ground
+  planes are generic `generic_groundplane_*.cfg` / `maps/*_diff.tga`. Where the watered ground tile itself is drawn
+  (which cfg or texture, and which property selects it) is **still UNKNOWN**; it was not found in `0x14373fea0`.
+- Related asset data: `IrrigationConfig.IrrigationTiles.IrrigationTileDefinitions` in `assets.xml` (assets 8789
+  "IrrigationConfig - Celtic", 149721 "IrrigationConfig - Egypt") only gives spread radii/tile-self-irrigation flags
+  (`Source_Static`, `Source_Canal`, `Source_Building_*`), not a cfg/texture; `VisualsAndEffects.Vegetation
+  (FadingSpeed 0.01, BlurRadius 3)` and `CanalFlowFeedback` are its visuals. Read by `0x14c084360` / `0x142972310`.
+
+**Walls under construction / stand-in (`0x142f11540`).**
+- `0x142f11540` is `rdgs::meshgraph::CMeshGraph<2>::ApplyVerifiedAtomicChanges` (log text `MeshGraph: {} {}` at
+  `0x142f117b4`). It runs last in the wall health update `0x142f20be0` (`0x142f21302`) after `0x142f10fc0` splits the
+  places of an edge whose health dummy (`property 0x182`, hit points `+0x5C`/`+0x60`) is not at full health. It only
+  applies the collected mesh-graph changes (its calls are generic graph/undo helpers); it reads no render property or
+  texture itself. The render data of a wall comes from the wall asset's **`MeshGraphStyle`** property in `assets.xml`:
+  - reader `0x1426f2540` reads `MeshGraphType`, `PerSkinConfig` (items), `AdditionalConfigs`, `CrossingReplacements`,
+    `MaintenancePerUnitLength`, `CreateBorderAroundBlocking`, `ConnectionTool`, `UpgradesTo`; `0x1426f1c60` reads each
+    `PerSkinConfig` item's `SkinGUID`, `TileSetCfgFolder` (`0x1426f1c9d`/`0x1426f1cf8`) and `FilePath1x1Preview`
+    (`0x1426f1cfd`/`0x1426f1d53`).
+  - Example (base Roman wood wall asset **54986**, `Military Roman Wall Wood`, `WallBaseAsset` in properties.xml
+    `ConstructionAI > Military > Walls > PerRegion > Roman`): `MeshGraphStyle.PerSkinConfig[0].TileSetCfgFolder =
+    data/base/graphics/roman/infrastructure/walls/wall_wood/`, `FilePath1x1Preview =
+    data/base/graphics/roman/infrastructure/walls/wall_wood/roman_wall_wood_preview.cfg`, `UpgradesTo = 27889`
+    (`WallUpgradeAsset`, Military Roman Wall Stone), `MeshGraphEdgeHealth.HealthDummy = 54987`. The preview cfg is a 1x1
+    MODEL with material `voada_island_walls` (ShaderID 8) and textures
+    `data/base/graphics/roman/infrastructure/walls/wall_wood/maps/voada_island_walls_diff.tga`, `_norm.tga`,
+    `_metal.tga`, `_height.tga`; the real wall pieces are cfgs in `TileSetCfgFolder` (the wood crossing asset 153389
+    points to `walls/wall_wood_crossing_canal/`, etc.).
+  - **Wall piece cfg conditions (added 2026-12-26, shipped files):** the straight piece cfg named by `HitBoxReferenceCfg`
+    (`data/base/graphics/roman/infrastructure/walls/wall_wood/roman_wall_wood_10_straight.cfg`) has four MODELs, each with a
+    `VISIBILITY_TRANSFORM` waiting on one wall state bit: `<Conditions>32</Conditions>` for model `wall_wood_10` (same
+    `voada_island_walls` textures), then 64, 128, 256 for the three `roman_wall_wood_10_straight_die_01_0[1-3]_lod0`
+    models. These are `RenderConditionIDs` Common01..Common04 (intact and three damage stages), so a wall tile draws only
+    while the matching Common bit is in its condition mask; the source of the Common bit on tiles is the open point above.
+    The `FilePath1x1Preview` cfg (`roman_wall_wood_preview.cfg`) is one model `wall_wood_x_01.fbx` with materials
+    `voada_island_walls` and `rope_atlas` (diffuse `.../wall_wood/maps/voada_island_walls_diff.tga` and
+    `.../ropes/rope_kit_01/maps/rope_atlas_diff.tga`); INFERRED to be the 1x1 placement/under-construction stand-in, not
+    read to its draw call.
+  - Still **UNKNOWN**: which of these cfgs is the visible stand-in while a wall is under construction, and how the health
+    dummy's picked `Common` state reaches the wall tiles (`0x142f11540` does not read +0x32/+0x33). For watered fields,
+    the `67108864` (`Irrigated`) condition in the shipped files was found only on field-worker basket/shovel FILE entries
+    and irrigation-channel waterfall particles, not on field ground-plane cfgs; the watered ground tile's own cfg/texture
+    is still not found.
+
+## Cut-out holes and gated parts (job 23, PROVEN, installed exe, 2026-12-26)
+
+- A ground hole is not a separate list in Anno 117. CutOut geometry is an ordinary MODEL part
+  whose material has ShaderID 4 or 5; `0x1424B5CB0` returns material pass bits `0x180000` for
+  ShaderID 4/5 at `0x1424B5EBB` (bit 19 = `0x80000` = CutOut), and the picture pass-list entry
+  `0x142627F90..98` tests the pass bit with `shlx`/`test` (off-screen lists go through
+  `0x142627DE0`; normal pictures through `0x142628EE0` -> `0x142628720`, which asks the same
+  `0x1424B5CB0` at `0x142628851`). The CutOut pass starter `0x1422AE2C0` is
+  `BA 00 00 08 00` (`mov edx,0x80000h`) + `E9 D6 7B 37 00` -> `0x142625EA0`; it is registered for
+  both CutOut passes (`0x1422ACAE7`, `0x1422ACD9D`).
+- The state test is the normal model-node draw test. MODEL scene-node class `0x145591018` slot
+  `+0x40` = `0x1424B45F0` copies the record and calls `0x1424B4110`; at `0x1424B41DB..E5` it
+  loads the node's shown flag `byte [node+0x6E] > 0` into `r9b` and calls `0x142325120`; on false
+  it jumps to `0x1424B45CD` (node not drawn in any pass, CutOut included). `0x142325120` returns
+  false when `[node+0x18] & 0x2000000` (`0x14232513A..14F`), when `r9b == 0`
+  (`0x142325151..154`), when a child/part's condition test fails (`0x142325180..19D`), or when
+  `[config+0x10]+0x30` is nonzero and misses `test dword ptr [rdx+40h],ecx` at `0x142325161`
+  (`je 0x1423251BE`). Only when all pass does it return true (`0x1423251B8`), optionally forcing
+  colour RGB to white with `or dword [rsi+2Ch],0FFFFFFh` at `0x1423251B1` (alpha kept).
+- The visibility transform runtime `0x1424D9980` / `0x14ABBA0F0` tests the condition mask at
+  `0x14ABBA111` (`test dword [record+0x3C],mask`) and hides the node via `0x1424D9570`; the hidden
+  node then enters `0x1424B4110` with `node+0x6E == 0` and draws nowhere. `model_cutout.fx`
+  `psCutOut` additionally dithers `saturate(alpha - 0.5) * 2` (`model_cutout.fx:409..422`), so at
+  alpha 0 it writes no stencil mark and no depth. Result: a gated cut-out part writes no hole; the
+  viewer's old hole of a hidden/not-yet-shown part (`rust/app/src/model.rs:751` `stays`) is wrong.
+
+## A sequence without animation, and a model without joints (job 36, 2026-12-26, installed Anno117.exe)
+
+**Built (2026-12-27, `rust/app/src/figure.rs`, `Reads::rests`):** nothing asks for joints in Anno 117; a sequence without clips draws none of the models that sequences name (`files/src/sequence.rs`, `puts_away`). Counted in the shipped files: each of 28,066 clips that sequences give to models moves a joint, so the wall at `0x14ac7f430` hides nothing that is shipped. No file opens with an empty sequence, 134 have one among others.
+
+Read with `anno_research 117 code/short/refs`; addresses are the installed `Anno117.exe`. The clip-use counter rule
+is in `docs/anno117/engine/managers/ANNO117-OPTIMIZATION-MAP.md` ("Held models and running clips": MODEL node byte
+`+0x6E`, setup `0x1424ce130`, draw test `0x1424b4110` → `0x142325120`).
+
+### (a) A model without joints, named by an animation in the sequence: it counts and the model is drawn
+
+- **Type-0 clip start `0x142477cf0`:**
+  - resolves ModelID through `0x1424cabe0(layer, 2, ModelID)` (`0x142477d36`); reads the model's animation list from
+    `[config+0xd0]` (entry 8 bytes, index = AnimationID `[element+0x14]`, bounds by `q[config+0xd8]`); null → fail.
+  - requires Scale (`f[entry+0x5c]`) non-zero: `0x142477de6 0F 84 6F 02 00 00 je 0x14247805b` (fail).
+  - reads the node's current LOD: lod index from node `+0x54` high bits and LOD array word `[config+0x150]>>9`, <5
+    (`0x142477f84..fd0`), then LOD object `v11 = [config+0x150 + index*8 + 8]` and its RDM data `v10 = [v11+0x18]`
+    (`0x142478008..012`; `InitLOD 0x1426218b0` stores `LOD+0x18 = RDM data` and `LOD+0x88 = RDM record +8`).
+  - calls `0x14252b0d0(lodIndex, [node+0x30] figure key, v10, [entry+0x60] clip-data index, ...)` (`0x142478039`); if
+    the result is `-1` (`0x142478049..4c`) it returns false. Otherwise `0x142478052` calls `0x142478a80(event+0x18)`,
+    which increments the MODEL node counter byte `+0x6E` if `< 0xFF` (`0x142478a8d..a98`), and returns true.
+- **Readable gates of `0x14252b0d0` (480 B):** `arg4` (clip-data index) `< (animmgr+0x650 − +0x648)>>5` and the
+  0x20-byte entry `[animmgr+0x648 + arg4*0x20]` non-null with `i[entry+0x1c] < 0` (`0x14252b10c..12f`); `arg3 != 0`
+  (`0x14252b125`, arg3 = `[LOD+0x18]` RDM data); figure lookup `0x142526f80(animmgr, arg2)` (thunk to protected
+  `0x14ac7f430`) must give an index `< (animmgr+0xa0 − +0x98)/0x248` and `arg2.y < [figure+0x130]`
+  (`0x14252b16f..18a`); then it allocates a slot ticket and queues a 0x30-byte command. **No joint count is tested**
+  in readable code.
+- **Figure binding does not require joints when animations exist:** `0x1424bb490` chooses LOD object `v4`; requires
+  `i[v4+0x88] > 0`; takes the figure branch (sets bit 0 of node `+0x44`) when the model's skeleton joints
+  `([RDM+0xb8]−[RDM+0xb0])>>3 > 0` **OR** the animation list is non-empty `q[config+0xd0] != q[config+0xd8]`
+  (`0x1424bb521..54e`). It then hashes the figure name and calls `0x14252ac80(key, ...)`, which writes the figure
+  key into `[node+0x30]` (`0x1424bb697..6fc`). A model with animations but no joints therefore stays on the figure
+  branch.
+- **Draw test:** `0x1424b4110` reads `cmp byte [node+0x6E], 0; seta r9b` and calls `0x142325120`, which only tests
+  config flags, the counter (r9b) and the condition mask (`0x14232513a..164`) — no joint test.
+- **Answer (a) 117:** yes, the animation counts (the clip use counter is incremented at `0x142478052`) and the model
+  is drawn; a jointless model stands in its rigid/bind pose (no joints are moved). *Wall:* the figure lookup
+  `0x14ac7f430` and the clip start/update `0x142527e20`/`0x14ac7f800` are protected jumps (>= `0x1478ed000`) and were
+  not read; if the protected lookup still returned no figure for a jointless model, `0x14252b0d0` would return -1.
+  The readable counter +1 and draw test above contain no joint requirement.
+
+### (b) A placed object whose sequence is empty (or unset): the render player starts only the id sent; the component switches to IdleSequenceID on the state message, otherwise nothing plays
+
+- **Game component SequenceData block** (`Mesh/SequenceData`, pointer at component `+0x20`; serializer `0x14376dd20` →
+  `0x1437772a0`, defaults created at `0x14375cf51..82` when absent; default block 40 bytes):
+  `+0x00 CurrentSequenceID = 0x00FFFFFF`, `+0x04 IdleSequenceID = 0x00FFFFFF`, `+0x08 CurrentSequenceSpeed = 1.0f`,
+  `+0x10 CurrentSequenceStartTime (i64) = 0`, `+0x18 CurrentSequenceBlendTime = 166`, `+0x20 Dirty = 0` (bytes at
+  `0x14375cf57..7e`: word FFFF at +0, dword FFFF00FF at +2, word 00FF at +6, 1.0f at +8, qword at +0x10 = 0, qword 0xA6
+  at +0x18, byte 0 at +0x20). Setters: `0x14375e550(comp, id)` stores CurrentSequenceID (+0) and Dirty=1 (if id is
+  sentinel and block is null it does not create one); `0x14375e5f0(comp, speed)` writes +8, Dirty=1;
+  `0x14375e690(comp, start)` writes +0x10, Dirty=1.
+- **Sender `0x1437632c0(comp, threadIndex)`** (called from the component update slot `0x143759d90` at `0x143759f90`
+  and from `0x143760880`): if block `!= 0` and `b[block+0x20] != 0`, builds start = (thread clock + block `+0x10`)
+  and calls `0x1422d3500(interface [0x14746f878], threadIndex, objectId=[comp+0x10], seqId=0x1547fdb80(&block[+0]),
+  start, speed=block[+8], -1, blend=block[+0x18])` (`0x143763421..459`); command `0x8F` "object-start-sequence"
+  writes: object index, SequenceID, 8-byte start time, speed, -1, blend. Then clears Dirty (`0x143763490
+  b[block+0x20]=0`). The seqId goes through `0x144979840` → protected jump `0x1547fdb80` (not read).
+- **Receiver/direct `0x1422e4080(manager, objectIndex, sequenceId, startTime, speed, ...)`:** looks up the render object
+  `[manager+0x1c0] + objectIndex*8` if flags `[manager+0x1d8][index]` pass (bit 0x20, 0x1F clear); if
+  `[object+0x44]` bit 9 set calls `0x1424ce3e0(object, sequenceId, startTime − clockBase, speed, 1)` directly
+  (`0x1422e40de..10d`), else queues `0x142333dc0`. `0x1424ce3e0` recurses layer children (type 1 nodes with child
+  `+0x30`) and calls `0x1424cf340(player, sequenceId)`: walks `[player+0x88..+0x90]` from the last child down for a
+  node whose vtable slot 1 returns 8 (SEQUENCE) and `[config+0x48] == sequenceId` (`0x1424cf35d..3a1`), then
+  `0x1424ceed0` starts the run node (`+0x18` config, `+0x20` SequenceID, `+0x24` flags, `+0x28` start, `+0x2c`
+  0x7ffffffe, `+0x34` speed = caller speed * config `+0x50`, `+0x30/+0x32` blend words, `+0x38` weight scale,
+  `+0x3c` time 0, `+0x40` last -1, `+0x44` loop 0). Missing id → 0, nothing starts. **No element/track count is
+  tested.**
+- **Tick of an empty sequence:** `0x1424777d0` walks the run node's element list `+0x50` and dispatches only elements
+  present; an empty SEQUENCE starts no clip, so MODELs named by any sequence of the CFG (counter reset to 0 by
+  `0x1424ce130`) stay 0 → hidden by `0x1424b4110`/`0x142325120`; MODELs no sequence names keep 0xFF → drawn.
+- **Choosing another sequence (Idle):** component handler `0x14375ee90` (vtable `0x145751ba0` slot 5) reads
+  `i[arg2+0x10]`: for kind 7, 8, 12, 13 (and 9 when word `[[component+8]+0x10] == 4`) it calls
+  `0x14375e690(comp, 0)` (StartTime 0, Dirty=1, `0x14375eef4..f4`) and then, unless the CurrentSequenceID has bits
+  24..31 non-zero AND bits 16..23 != 0xFF AND low 16 != 0xFFFF (`0x14375ef18..30`), it copies IdleSequenceID
+  (block `+0x04`) into CurrentSequenceID through `0x14375e550` (`0x14375ef32..51`). For ordinary small sequence ids
+  (high byte 0) and for the default 0x00FFFFFF this copies Idle. There is no asset-table or first-key fallback in the
+  readable 117 code; if Idle is 0x00FFFFFF, the sent id matches no SEQUENCE node and nothing starts.
+- **Answer (b) 117:** an empty playing sequence really draws nothing of the models named by any sequence (never-named
+  models keep 0xFF); it does not pick another sequence by content. Another sequence is chosen only through the
+  component's state message `0x14375ee90`, which copies IdleSequenceID into CurrentSequenceID (and sets Dirty, so the
+  next component update sends command 0x8F); with Idle unset (0x00FFFFFF) no sequence plays. A placed object whose
+  SequenceData block is absent has Current=Idle=0x00FFFFFF and Dirty=0 → nothing is sent → no sequence plays.
+
+## A model of a sequence before, between and after its clips (job 46, 2026-12-27, installed exe + shipped cfg)
+
+Installed `Anno117.exe` (390,386,168 B; SHA-256 `4FCB96B3706A1126615B8BEC855A00610F8E66C89C4C323BEBAD2FB73B9D9F65`), read with
+`anno_research 117 bytes/code/short/callers/refs`. Addresses and instruction bytes below are from this build. The counter
+question is the MODEL node byte `+0x6E` read by the draw test `0x1424b4110`; the particle node byte `+0xC8` uses the same
+helper shape and is only mentioned where the same code touches it. Code at `>= 0x1478ed000` (section `.code`) was not
+inspected; its targets are recorded UNKNOWN below.
+
+### 1. The event tick, the record and the element kinds (PROVEN)
+
+- Sequence run nodes keep a circular list `[run+0x50]` of 0x38-byte event records (sound.md §5; `0x1424777d0`).
+  Record payload starts at `+0x10`: `StartTimeAbs i32 +0x10`, `EndTimeAbs i32 +0x14`, state dword `+0x18` (bit0 started
+  `1`, bit1 ended `2`, bit2 `4`), clip slot id `+0x1c`, element pointer `+0x20`, context 16 B at `+0x28` = `{kind:i32;
+  node:ptr at +0x30}`. `0x1424777d0` gets `run` in rcx, mask pointer in rdx, changed-flag pointer in r8; it calls
+  `0x1424779f0(run, record+0x10, maskPtr, changedPtr)` and `0x142477cf0(run, record+0x10)` with those arguments.
+- The TrackElement factory `0x1424d8120` maps XML `<Type>` to class vtables: Type 0 (ModelID/AnimationID clip) →
+  `0x1455880b8` (`0x1424d8587..8e`), Type 1 (ParticleID) → `0x145588128` (`0x1424d851d..24`), Type 2 (Condition) →
+  `0x1455880f0` (`0x1424d84b0..b7`), Type 3 (GUID sound) → `0x145587d48` (`0x1424d8430..37`). Vtable slot 1
+  (`[element.vt]+8`) is a pure kind getter: `0x140394c00` = `33 C0 C3` returns 0; `0x1403d4d80` =
+  `B8 01 00 00 00 C3` returns 1; `0x1404c2a80` = `B8 02 00 00 00 C3` returns 2; `0x1404c2290` =
+  `B8 03 00 00 00 C3` returns 3. Both the outer dispatch in `0x1424777d0` (`0x14247784f..862`, bytes
+  `FF 50 08 85 C0 0F 84 DB 00 00 00 83 E8 01 74 35 83 F8 01`) and the inner dispatch in `0x1424779f0`
+  (`0x142477a15..a2c`, bytes `48 8B 01 FF 50 08 85 C0 0F 84 89 00 00 00 83 E8 01 74 23 83 E8 01 74 10`) call it.
+- Record context for a Type-0 clip is `{kind = 2, node}`: `0x142477cf0` stores the model node at `[rsp+58h]` and `2` at
+  `[rsp+50h]` (`0x142477d79..89` bytes `48 89 44 24 58 8B 45 00 C7 44 24 50 02 00 00 00 C5 F8 10 44 24 50`) and writes
+  the 16-byte pair to `[rbp+18h]` = record+0x28 (`0x142477d8f`, `C5 F8 11 45 18`). Record context for a Type-1 particle is
+  `{kind = 1, node}` written by `0x1424777d0` at `0x1424778c7..8e4` (`C7 44 24 30 01 00 00 00`, `mov ecx,6Eh`,
+  `mov eax,0C8h`, `vmovups [rbx+28h],xmm0`).
+
+### 2. Who raises +0x6E at a clip start (PROVEN)
+
+- **Start trigger:** while `raw` (run local time `f[run+0x3c]`) is before `EndTimeAbs`
+  (`0x142477834 C5 F8 2F C1 | 0x142477838 0F 86 60 01 00 00 jbe 0x14247799e` = end path when end <= raw) and state bit0 is
+  clear (`0x14247783e F6 43 18 01; 0x142477842 0F 85 42 01 00 00`), `0x1424777d0` asks the element kind. Kind 0 calls
+  `0x142477cf0` (`0x142477935 48 8D 53 10 41 C6 07 01 48 8B CE E8 ...`); on true it sets bit0
+  (`0x142477949 83 4B 18 01`). The start scheduler `0x142477260` builds a new record with `StartTimeAbs = StartTime +
+  duration*loop` when local time crosses `StartTime` (sound.md §4); before that crossing no record exists.
+- **0x142477cf0 gates:** layer != 0; ModelID != -1; model node found via `0x1424cabe0(layer, 2, ModelID)` (`0x142477d31..d36`);
+  AnimationID in bounds of the model's animation list `[config+0xd0]..[config+0xd8]` (8-byte entries) and entry != 0
+  (`0x142477d47..d6f`). It resolves the model's LOD and calls `0x14252b0d0(lodIndex, [node+0x30], rdmData,
+  [anim+0x60], startMs, blendMs, loops, speed, weightScale)` at `0x142478039` (`E8 92 30 0B 00`). Scale `[anim+0x5c] == 0`
+  fails at `0x142477de6 0F 84 6F 02 00 00`. LoopCount `[anim+0x58]`: if 0 and sequence `Looped` byte `[config+0x58] == 0`
+  it becomes 1 (`0x142477df4 85 DB 75 0F; 0x142477df8 48 8B 46 18; 0x142477dfc B9 01 00 00 00; 0x142477e01 38 58 58;
+  0x142477e04 0F 44 D9`); in a looped sequence LoopCount 0 stays 0 (infinite wrap until the event window ends).
+  If `0x14252b0d0` returns `-1` it fails (`0x142478049 83 F8 FF 74 0D`) and does not touch the counter.
+- **Increment:** on success `0x14247804e 48 8D 4D 18; 0x142478052 E8 29 0A 00 00 call 0x142478a80` passes the record context.
+  `0x142478a80` tests `kind == 2` (`0x142478a84 83 39 02 48 8B 41 08 75 15`), reads byte `[node+0x6E]`
+  (`0x142478a8d 0F B6 48 6E`), and if `< 0xFF` increments and stores (`0x142478a91 80 F9 FF 73 2F FE C1;
+  0x142478a98 88 48 6E`).
+  A non-2 context goes to byte `+0xC8` and calls `0x1424c6470`. Return value 1 only if the increment happened; it does
+  not check joints. This is the sole readable raiser for `+0x6E`, and it is the same one for every next clip of the same
+  model (each clip start adds 1 while another may still be >0).
+
+### 3. Who lowers +0x6E at a clip end — readable correction to job 13 (PROVEN / UNKNOWN)
+
+- **Decrement helper `0x142478ad0` (PROVEN bytes):** `0x142478ad0 48 83 EC 28 83 39 02 48 8B 41 08 75 14` = if context
+  `kind == 2` then `0x142478add 0F B6 48 6E; 0x142478ae1 84 C9 74 2E; 0x142478ae5 FE C9; 0x142478ae7 88 48 6E` (decrement
+  `[node+0x6E]` if non-zero); otherwise byte `+0xC8` (`0x142478af1..afe`) and `0x1424c6470`. It exists for both kinds.
+- **Its only readable caller is NOT a clip-end call:** `callers 0x142478ad0` / `refs` find one use, the call at
+  `0x142477a70` inside `0x1424779f0` (`0x142477a6c 48 8D 4B 18; 0x142477a70 E8 5B 10 00 00`). That call sits in the
+  kind-1 branch at `0x142477a4b` (reached only when element vt1() == 1, Type 1 ParticleTrackElement, vtable
+  `0x145588128` slot1 = `B8 01 00 00 00 C3`). Its condition is run flag `b[run+0x24] & 4` plus speed/state bit2:
+  `0x142477a4b F6 47 24 04; 0x142477a55 vmovss xmm0,[rdi+34h]; 0x142477a5e vucomiss xmm0,0; 0x142477a66 F6 43 08 04` →
+  if speed == 0 and state bit2 clear, call `0x142478ad0(record+0x28)` and set state bit2 (`0x142477a75 83 4B 08 04`);
+  the reverse branch at `0x142477a82` calls `0x142478a80` and clears bit2 (`0x142477a9f 83 63 08 FB`). That is a
+  particle pause/resume pair; the stored particle context has kind 1, so even there `0x142478ad0` takes the non-2 branch
+  and decrements particle `+0xC8`, not model `+0x6E`. The Type-0 branch of `0x1424779f0` is `0x142477aac` (weights /
+  `0x1424783e0`, no counter change). Thus job 13's note “-1 on clip stop, called from 0x1424779f0 at 0x142477a71” is a
+  misreading of that particle pause/resume branch; in readable code **no Type-0 clip end reaches the `+0x6E` decrement**.
+- **Type-0 end path at EndTime:** when `raw >= EndTimeAbs` (`0x14247799e C5 F8 2F C8 72 A9`), state bit1 clear
+  (`A8 02 75 A2`), and bit0 set (`A8 01 74 12`), the tick calls `0x142477c00(run, record+0x10, changedPtr, 0)`
+  (`0x1424779af 45 33 C9; 0x1424779b2 48 8D 53 10; 0x1424779b6 4D 8B C7; 0x1424779b9 48 8B CE; 0x1424779bc E8 3F 02 00 00`)
+  and then unlinks/frees the record. `0x142477c00` is only a 5-byte jump: `0x142477c00 E9 CB 17 5C 08` →
+  **protected `0x14aa393d0`** (`>= 0x1478ed000`, body UNKNOWN). By the callers index, `0x14aa393d0` calls plain
+  `0x142478080` at `0x14aa394bc` (`r3 = 0x142478080(arg1, arg2, u8(arg4))`); with arg4 = r9 = 0 from the tick this is the
+  fade-out branch: it resolves ModelID/AnimationID (`0x1424780d9`), sets the old slot's weight record in `F+0x70` to
+  `{own unchanged, from = current line share 0x142528230, to = 0, begin, end = begin + span}` (`0x142478381..3a7`) and
+  writes expiry `[F+0x88][slot] = end`, then clears record slot `[state+0xc] = -1`; span = word `[run+0x32]` or 166 ms
+  (`0x142478226`), cut to 0 ms in the two documented cases (`0x14247822d..245`). Full bytes/ranges are in
+  ANNO117-OPTIMIZATION-MAP.md “Fade-out / stop 0x142478080”. A code scan of the whole 849-byte `0x142478080` finds **no
+  read or write of `+0x6E`** and no call to `0x142478ad0`/`0x142478a80`.
+- **Therefore:** the only readable `+0x6E` decrement helper has no readable Type-0 caller; the protected end dispatcher
+  `0x14aa393d0` is the only place where a Type-0 clip-end decrement of `+0x6E` can be hiding (inline write or indirect
+  call; no direct call to `0x142478ad0` is indexed from readable/protected code by `callers`/`refs`). Its body is
+  UNKNOWN. Whether the counter goes 1 → 0 at `EndTimeAbs` (and thus whether a model is hidden between two clip windows
+  or after the last one) is **UNKNOWN from readable exe code**; the plain tick + `0x142478080` leave the counter at 1.
+  If the protected dispatcher does lower it there, the model is hidden in every gap and after the last clip (INFERRED
+  from that likely purpose, the helper's kind-2 branch existing, and the user-visible behaviour that tools/goods must
+  vanish between movements). A protected non-decrement is also consistent with everything readable.
+
+### 4. Before first, between, after, overlapping — exact readable status
+
+| Moment | Readable proof | Result / label |
+|---|---|---|
+| Setup / object load | `0x1424ce130` walked per CFG config build (callers `0x1424ca0d0` at `0x1424ca226`, `0x1424cd9f0` at `0x1424cdb70`, recursive at `0x1424ce3ba`); bytes `0x1424ce316 0F B6 47 6E; 0x1424ce31A 84 C9; 0x1424ce322 C6 47 6E 00` (named by any sequence → 0), `0x1424ce328 3C FF; 0x1424ce32C C6 47 6E FF` (unnamed → 0xFF); draw test `0x1424b4110` at `0x1424b41db 80 7B 6E 00` → `seta r9b` → `0x142325120` rejects r9b==0 | Named model hidden before first clip **PROVEN** (counter 0 until a start); never-named model drawn (0xFF) **PROVEN** |
+| Clip start | Type 0 record created at StartTime crossing; tick requires end > raw and bit0 clear; `0x142477cf0` → `0x14252b0d0` != -1 → `0x142478a80` increments `+0x6E` (`0x142478a98`) | Raises **PROVEN**; drawn while count > 0 |
+| Clip EndTime | Tick branch `0x14247799e..9bc` → `0x142477c00` jmp protected `0x14aa393d0` → `0x142478080` fade-out; no readable `+0x6E` write | Lowering **UNKNOWN** (protected); if lowered → hidden, else stays drawn (count ≥ 1) |
+| Between two clips | No clock/scheduler/tick/`0x142478080` code decrements `+0x6E`; next clip raises again via 0x142477cf0/0x142478a80 | Hidden **only if** protected end lowering happens; **UNKNOWN** by exe proof, **INFERRED** hidden in game |
+| Adjacent/overlapping clips | Each start adds +1; old clip's fade runs on after EndTime; if a tick both ends old (if lowered → 0) and starts new (→1), only the list order matters; overlapping means count 2 before old end, at least 1 after | Drawn throughout if any clip counter > 0 (PROVEN arithmetic); no blink proven if end lowering exists and old record precedes new |
+| After last clip | Same EndTime path; sequence end limit calls protected `0x14aa2f540(run,0)` and `0x14aa429a0(run)` (`0x142476f48..50`), run removed via protected `0x14aa2d250`; non-looped local time is clamped to `duration - 0.001` (`0x142476d44`), so an element ending exactly at duration never reaches the tick EndTime compare | Hidden only if protected lowering; otherwise counter stays ≥1 → **UNKNOWN**; sequence stop body UNKNOWN |
+| Zero-length clip (`StartTime == EndTime`) | If a record exists, tick checks `EndTimeAbs <= raw` before start (`0x142477838`), so it takes the end path with bit0 clear and frees the record without calling `0x142477cf0`; whether the scheduler creates the record at all depends on protected acceptance `0x142477610` → `0x14aa34c70` | No increment/start in the readable tick; record creation **UNKNOWN** (protected) |
+
+### 5. One shipped `.cfg` checked by name, times put in
+
+- File: `data/base/graphics/celtic/infrastructure/water_canal/irrigation_system_01/irrigation_channel_short_05_duck.cfg`
+  (extracted from the installed archives; 19,444 `.cfg` scanned). Sequence `<SequenceID>0</SequenceID>`, Speed 1,
+  Looped 1, one TrackID 1 with three Type-0 elements on **ModelID 3**, and two ANIMATION entries:
+  - AnimationID 0 = `data\base\graphics\roman\units\wildlife\swan\anim\swan_walk_01.rdm`, LoopCount 0, Scale 1.
+  - AnimationID 1 = `data\base\graphics\roman\units\wildlife\swan\anim\swan_stand_01.rdm`, LoopCount 0, Scale 1.
+  - Type-0 elements: `[0,666]` AnimationID 0; `[3000,3200]` AnimationID 1; `[7200,7400]` AnimationID 1.
+  - Sequence length = max EndTime = 7400 ms (factory `0x1424d8740`, sound.md §6).
+- Engine times put in (readable rule):
+  - `t < 0`: setup has ModelID 3 named ⇒ `+0x6E = 0`, hidden (PROVEN).
+  - `t = 0`: crossing StartTime 0 creates record; raw 0 < 666; `0x142477cf0` resolves ModelID 3, anim0 Scale 1,
+    LoopCount 0 with sequence Looped=1 stays 0; `0x14252b0d0` slot; `0x142478a80` makes counter 0 → 1 at
+    `0x142478a98` ⇒ drawn (PROVEN). The clip wraps on swan_walk_01's period until its **event** window ends.
+  - `t = 666`: raw ≥ 666 takes tick end path → protected fade-out `0x142478080` (span word `[run+0x32]` = 0 → 166 ms;
+    sequence Looped=1 so the non-looped cut-to-0 case does not apply; anim LoopCount=0 so the loop-count cut case does
+    not apply): old slot fades to 0 over 166 ms and expiry `F+0x88 = 666+166`; record freed. Counter change UNKNOWN
+    (if protected lowers it: 1 → 0 at 666 ⇒ hidden for 666..3000; if not: stays 1 ⇒ drawn).
+  - `t = 3000`: record crosses StartTime 3000; Start 3000 < End 3200; `0x142477cf0` → `0x142478a80` adds 1 (0 → 1 or
+    1 → 2) ⇒ drawn; `t = 3200` ends/fades as above; `t = 7200` starts again; at `t = 7400` local wraps (`fmod`) and the
+    next loop's records start at `StartTime + 7400*loop` (7400, 10400, …), each starting a clip again and adding 1.
+- Viewer today (`rust/app/src/figure.rs`, read-only): `Clipped::is_endless()` (lines 87–91) is
+  `loops == 0 && start == 0.0` and ignores the sequence's `Looped` flag; `Moves::at` maps such a clip to
+  `ends = INFINITY` when the sequence is looped and `Moves::is_on` (lines 123–133) passes `lasts = own.is_endless()` to
+  `runs` (lines 115–118). At `t = 1000` ms on this file: `at(1000)` returns clip 0 `[0,666]` (`is_endless` true),
+  `runs([0,666], lasts=true, now=1000)` returns true, so the viewer draws ModelID 3 in the whole 666..3000 ms gap (and
+  freezes it on swan_walk_01) although the engine's readable tick ended the clip's event window at 666 ms. This is a
+  viewer bug independent of the protected counter question: in the engine LoopCount 0 stays 0 only in a looped
+  sequence, but the event EndTime still stops the clip and fades it. Between `[3000,3200]` and `[7200,7400]`, the
+  viewer's `at` picks the last begun clip (start 3000, not endless), so `is_on` already returns false (hidden), showing
+  the inconsistency.
+- Shipped counts from the 19,444 extracted `.cfg`: 30,327 SEQUENCE configs (matches the 30,327 in
+  animation-and-feedback.md); Type 0 = 31,938 elements, Type 1 = 950, Type 2 = 14,338, Type 3 = 2,977. Positive gaps
+  between consecutive Type-0 windows of the same ModelID in one sequence: **17 clauses in 10 files** (duck file,
+  `mud_bathing_elephant_01.cfg`, `harbor_repair_crane_animated_top.cfg` data+shared, `onager*.cfg` variants,
+  `voada_crew_onager.cfg`, `kandis_crew_onager.cfg`, `thoth_festive_cart_rear_animated.cfg`). Type-0 clips with
+  StartTime 0, Animation LoopCount 0 and a later clip on the same model: **51 clauses in 32 files** (includes the duck,
+  onager variants, chariots, wildlife, ships, repair crane). The job's “21 .cfg files” is not reproduced by either
+  simple gap/endless count over this extraction; the named duck file is in the gap set and shows the viewer fault
+  clearly.
+
+### 6. Viewer status / gaps
+
+- `before first clip`: `figure.rs` `Moves::is_on` hides when `start > now` (it takes `at` fallback first clip and
+  `runs` requires `start <= now`) — CLOSE/exact for finite starts; EXCEPT when the first clip is `start==0 && loops==0`
+  the same `is_endless` branch keeps it drawn past its finite `end`.
+- `at clip start`: `is_on` returns true while `now` in window — matches the readable +1/draw test; pose loop count 0
+  wraps as engine (`within`), EXCEPT the visibility lasts past `end` as above.
+- `between clips`: `is_on` hides the gap when the last begun clip has `start != 0` or `loops != 0`; when the last begun
+  clip has `start == 0 && loops == 0`, `at` gives it `ends = INFINITY` (looped sequence) and `runs` gets `lasts=true`,
+  so the gap up to the next clip's start is drawn wrongly (duck example 666..3000 ms). After a later finite clip ends,
+  `at` picks that later clip and hides. The viewer therefore over-draws the first gap after a start-0/LoopCount-0 clip
+  and may under-draw against an engine that keeps count ≥1 if the protected handler never decrements.
+- `after last clip`: for a non-looped sequence `is_last` makes the last clip last (`runs` lasts=true) — holds last pose
+  and drawn; for looped sequences at wrap it picks new loop's clip; engine exact after-last rule depends on protected
+  end lowering UNKNOWN.
+- `rests` (lines 480–491) handles whole-sequence absence of a clip for a named model; not changed.
+- Missing in viewer: the exact engine counter rule at clip EndTime (cannot be built until protected `0x14aa393d0` is
+  known or accepted as lower-at-EndTime); the current `is_endless` lasting-past-event-end is wrong against the readable
+  event window (`0x142477838`/`0x142478080`) and should not depend on `LoopCount 0` for visibility past `end`.
+
+### 7. Residual UNKNOWNs
+
+- UNKNOWN (protected, >= 0x1478ed000): body of `0x14aa393d0` (called through `0x142477c00` at tick event end and from
+  protected run-end `0x14aa2f540`): whether it decrements `[node+0x6E]` for Type-0 elements (inline or indirect call to
+  `0x142478ad0` with context kind 2), and for Type-1/2 records what it does to `+0xC8`/condition mask. No direct call to
+  `0x142478ad0` is indexed from it by `callers`/`refs`; its body was not read.
+- UNKNOWN (protected): run-end stop `0x14aa2f540`, `0x14aa429a0`, run removal `0x14aa2d250` — whether they decrement
+  model counters, reset them, or call `0x1424ce130`.
+- UNKNOWN (protected `0x142477610` → `0x14aa34c70`): acceptance of zero-length / late events (whether records for
+  StartTime==EndTime Type-0 clips are ever queued).
+- UNKNOWN (protected `0x142527e20` → `0x14ac7f800`): clip-expiry body; it only has figure/slot, no scene-node pointer,
+  so it is not the place to write `+0x6E` in plain code, but its callback freedom is not inspected.
+- Viewer `is_endless` bug reproduces the “stays in picture between two movements” symptom for clips with
+  `StartTime 0 && LoopCount 0` (32 shipped files / 51 clauses); exact gap rule in the game awaits the protected
+  `0x14aa393d0` answer above.

@@ -1,0 +1,36 @@
+# The Rust side of the app. One crate per area, so that nobody edits another one's file:
+#   bridge    the guard that all of them use; no error may close the app
+#   picture   what each frame needs: poses, moving pieces, calls to the graphics card
+#   effects   camera, breaking, falling and physics of the Show effects
+#   crowd     people, holograms, layers, labels
+#   cloth     sails, banners and flags: the simulation of both games
+#   files     archives, models, textures, assets and names
+#   research  searches in the games' exe files, a tool of its own
+#   binja       questions to Binary Ninja about the exe files, and the program that asks them
+#   binja-host  the plugin in Binary Ninja that hands the questions on
+#   screen    when a window's pictures came to the screen, a tool for tests
+#   render    draws a model with OpenGL: shaders, buffers, materials, the order of the draws
+#   export    whole models as GLB files for other programs
+#   sound     the sounds of the games: which an object has, reading them, playing them
+#   bench     pictures compared, and copies of this source to work in: a tool for whoever works here
+#   app       the program without Python: its window, its main loop, its clock; uses all others
+# Build from this folder: cargo build --release --offline
+[workspace]
+resolver = "2"
+members = ["bridge", "picture", "files", "crowd", "cloth", "effects", "research", "screen", "app", "render", "export", "sound", "binja", "binja-host", "bench"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+# An error must not close the app: every call from Python goes through a guard that catches it
+# and says so (bridge), and Python does the work itself. "abort" would end the app.
+panic = "unwind"
+
+# For a short look while one works: `cargo build --profile quick`. As fast to run for most of it, and
+# built in a fraction of the time. What goes to tools/bin is built with "release".
+[profile.quick]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true

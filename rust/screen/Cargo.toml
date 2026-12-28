@@ -1,0 +1,7 @@
+[package]
+name = "anno_screen"
+version = "0.1.0"
+edition = "2024"
+description = "Tells when the pictures of a window came to the screen, for tests; not a part of the app"
+
+[dependencies]

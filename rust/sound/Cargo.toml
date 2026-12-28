@@ -1,0 +1,8 @@
+[package]
+name = "anno_sound"
+version = "0.1.0"
+edition = "2024"
+description = "The sounds of the games: banks, sound files, what an object plays, and playing it"
+
+[dependencies]
+anno_files = { path = "../files" }

@@ -1,0 +1,18 @@
+[package]
+name = "anno_app"
+version = "0.0.14"
+edition = "2024"
+description = "The program itself: its window, its main loop and its clock"
+
+[[bin]]
+name = "anno_asset_browser"
+path = "src/main.rs"
+
+[dependencies]
+anno_cloth = { path = "../cloth" }
+anno_files = { path = "../files" }
+anno_crowd = { path = "../crowd" }
+anno_effects = { path = "../effects" }
+anno_export = { path = "../export" }
+anno_render = { path = "../render" }
+anno_sound = { path = "../sound" }
