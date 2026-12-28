@@ -102,9 +102,30 @@ waits for those. The main chat adds a job when the program needs one.
     *Wanted:* (a) the name of the setting for speech and the file it is saved in (the account file in Documents or another); (b) the function that reads it and where it wins over the language of the texts; (c) its value when the user never set it.
     *Record in:* `docs/shared/fixes/sound.md`, a new part "Anno 117: the language of speech (job 75)".
 
+76. `[ ]` **Both games, each in its own exe: where a trailer stands behind its vehicle** (the user, 21:25: everything that is missing on an object; from the main chat, 22:15).
+    *Waits:* a new reader beside `rust/files/src/mounts.rs` (helper `files`, F0b). Today a cart's animal walks without its wagon: 68 files in Anno 1800, 16 in Anno 117.
+    *What one sees then:* carts and wagons whole.
+    *Known (lead):* tags `Trailer/TrailerEndPartCfgVariations`, `TrailerMiddlePartCfgVariations`, `TrailerCount`, `Stiffness`; reader in 1800: 0x142114700.
+    *Wanted, per game:* (a) the reader and its fields; (b) where the first part is put behind the vehicle (which dummy or which distance) and each next one behind the last; (c) which of the variations is taken (by chance, by number); (d) what Stiffness does to a part at rest, in one line; how it swings on the way is not asked.
+    *Record in:* the doc that `<game> about Trailer` names; none: that game's map of assets.
+77. `[ ]` **Anno 1800: how the floors of a skyscraper are stacked** (the same ask; from the main chat, 22:15).
+    *Waits:* a new reader in `rust/files/src/` (helper `files`, F0b). 8 assets; today only the ground floor shows.
+    *Known (lead):* `FloorStackOwner`: `FloorCount`, Big/Medium/TinyFloor, `FloorCFG`, `RoofCFG`; readers 0x1422449c0, 0x142245240.
+    *Wanted:* (a) the fields; (b) which floor file comes at which place and how many of each; (c) the height of each floor (from a dummy, a box, a number in the asset); (d) what gets the roof and where.
+    *Record in:* the doc that `1800 about FloorStackOwner` names; none: `docs/anno1800/engine/resources/`.
+78. `[ ]` **Anno 117: how the soldiers of a troop stand** (the same ask; from the main chat, 22:15).
+    *Waits:* a new reader in `rust/files/src/` (helper `files`, F0b). 12 troops; today one soldier shows.
+    *Known (lead):* `CompositeUnitActor`: `ElementAsset`, `Elements`, `ElementsPerRowDefault` and its neighbours, the distances.
+    *Wanted:* (a) the reader and its fields; (b) the place of the Nth soldier at rest (rows, distance between rows and in a row, who stands in the middle); (c) which element asset each place gets when there are several. Formations in a fight are not asked.
+    *Record in:* the doc that `117 about CompositeUnitActor` names; none: `docs/anno117/engine/`.
+79. `[ ]` **Anno 117: where `MeshGraphStyle/AdditionalConfigs` puts its file** (the same ask; from the main chat, 22:15).
+    *Waits:* a new reader in `rust/files/src/` (helper `files`, F0b). Today `gate_stone_empty` opens empty.
+    *Wanted:* (a) the reader and its fields (`Position`, `Length` and what stands beside them); (b) how Position and Length become the place and turn of the file on the object; (c) when it is left out.
+    *Record in:* the doc that `117 about MeshGraphStyle` names; none: `docs/anno117/engine/`.
+
 (64 to 66 are from the main chat, 2026-12-27: 64 is the first job under the user's rule that what is decoded already is read again, 65 and 66 come out of the Known problems of the change log; 60 is from the archives chat. Who asked for the moved jobs stands with them under "Finished jobs".)
 
-Queue: 72, then 73, 74, 75 (from the main chat, 2026-12-27, 21:55; 73 first if 72 is not begun: the user waits for the guns). Closed: 71 (2026-12-27, answer in ANNO1800-STREAMING-MAP.md "Loading while the game runs (job 71)"), 70 (2026-12-27, answer in data-loading-speed.md "Loading while the game runs (job 70)"), 69 (2026-12-27, answers in ANNO117-OCEAN.md Job 69 and ANNO1800-WATER-ENGINE-MAP.md §10.3.1), 60 (2026-12-27, closed as asked with stereo output proven in docs/shared/fixes/sound.md 60.5 and one "Left over" line), 68 (2026-12-27, answer in docs/shared/fixes/sound.md), 67 (2026-12-27, answer in ANNO117-OPTIMIZATION-MAP.md Job 67); 15 (protected code). What was answered stands under "Finished jobs": 34 to 39 and 43 to 66 at its end, moved there on 2026-12-27 so that the part a new chat reads stays short. **Whoever marks a job `[x]` moves its whole block to the end of "Finished jobs" in the same edit:** the part from the top to that heading has to stay under 50 KB, or a new chat does not reach the rules and the fast ways in its one read.
+Queue: 73, 74 first (the user waits for the guns), then 72, 75, 76, 77, 78, 79 (from the main chat, 2026-12-27, 22:15). 76 to 79 do not need each other: one subagent each, and a piece for yourself. Closed: 71 (2026-12-27, answer in ANNO1800-STREAMING-MAP.md "Loading while the game runs (job 71)"), 70 (2026-12-27, answer in data-loading-speed.md "Loading while the game runs (job 70)"), 69 (2026-12-27, answers in ANNO117-OCEAN.md Job 69 and ANNO1800-WATER-ENGINE-MAP.md §10.3.1), 60 (2026-12-27, closed as asked with stereo output proven in docs/shared/fixes/sound.md 60.5 and one "Left over" line), 68 (2026-12-27, answer in docs/shared/fixes/sound.md), 67 (2026-12-27, answer in ANNO117-OPTIMIZATION-MAP.md Job 67); 15 (protected code). What was answered stands under "Finished jobs": 34 to 39 and 43 to 66 at its end, moved there on 2026-12-27 so that the part a new chat reads stays short. **Whoever marks a job `[x]` moves its whole block to the end of "Finished jobs" in the same edit:** the part from the top to that heading has to stay under 50 KB, or a new chat does not reach the rules and the fast ways in its one read.
 
 ### The rules (only these four are fixed)
 
