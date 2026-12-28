@@ -39,6 +39,10 @@ pub fn counts(game: &Game, saved: Option<&Json>) {
     let kept = Kept::read().get(name(game.which)).map(String::from);
     let documents = crate::graphics::documents();
     let own = picked(&all, kept.as_deref(), saved, documents.as_deref());
+    // The user's pick counts for the voices too; without one the game has a language of its own for them.
+    let mut all = all;
+    let is_picked = kept.is_some() && kept == own;
+    all.speech = documents.filter(|_| !is_picked).and_then(|own| all.spoken(&own).map(String::from));
     takes(game.which, own.map(|own| (all, own)));
 }
 
@@ -99,6 +103,7 @@ mod tests {
             let all = Languages::read(&game).unwrap();
             let found = all.in_account(&documents);
             let own = picked(&all, None, None, Some(&documents));
+            println!("SPEECH {:?}: {:?}", game.which, all.spoken(&documents));
             println!("LANGUAGE {:?}: {found:?}, taken {own:?}", game.which);
             let Some((from, said)) = found else {
                 assert_eq!((game.which, own), (Which::Anno1800, None));

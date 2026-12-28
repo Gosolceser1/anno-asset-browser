@@ -42,6 +42,8 @@ pub struct Languages {
     /// Anno 117: the file of a player's account, which says it there. None: that game has none,
     /// or NOT FOUND.
     pub(crate) account: Option<Account>,
+    /// The one for the voices, where it is another than that for the texts.
+    pub speech: Option<String>,
 }
 
 /// Why the file of an account gives no language although it was read.
@@ -107,6 +109,13 @@ impl Languages {
         Some((path, name.map(String::as_str)))
     }
 
+    /// Anno 117: the language of the voices that the same file names. None: it names none, or cannot be read.
+    pub fn spoken(&self, documents: &Path) -> Option<&str> {
+        let account = self.account.as_ref()?;
+        let own = fs::read(account.files(documents).into_iter().next()?).ok()?;
+        self.names.get(account.speech(&own)??).map(String::as_str)
+    }
+
     /// Whether the game keeps its language in a file that was not found in its exe.
     pub fn lacks_account(&self) -> bool {
         self.setting.is_none() && self.account.is_none()
@@ -130,6 +139,7 @@ mod tests {
             missing: Some(own(["No ", "!"])),
             setting: Some(own(["Part", "Language"])),
             account: None,
+            speech: None,
         }
     }
 
