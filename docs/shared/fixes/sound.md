@@ -3404,3 +3404,19 @@ runtime object of list `0x1472e0730`, not "a voice only". Lines 833-836 / 980-98
 not followed") WRONG 2026-12-28: `+0x1C/+0x20` at `0x1450657c0` are HPF biquad coefficients (`f[rec+0x1C]=b2`,
 `f[rec+0x20]=a1`, `0x145068320..34b`), and MakeupGain is applied through `0x14502d8b0` -> `0x14506b950`. F18 item 5
 (L3311-3314) WRONG 2026-12-28: the engine applies the bus make-up gain; `VOLUMES_OF_BUS` should keep MakeupGain.
+
+## What the sound costs in memory (F16, 2026-12-28)
+
+Until v0.0.15 the sound part opened the game a second time, with its own lists of all files (`Game::open` in `rust/sound/src/library.rs`).
+Since 02081e0 it takes the game that is open already (`Game::shared`). Both programs ran the same tour (open the object, 20 s, Sound > Play
+sounds, 40 s), v0.0.15 as installed and the program built from this state; private memory of the process in MB, one run each:
+
+| | Anno 1800, `heavy_06`: v0.0.15 | now | Anno 117, `theatre_01`: v0.0.15 | now |
+|---|---|---|---|---|
+| object open, before the sound is turned on | 2,689 | 2,381 | 5,661 | 5,206 |
+| 40 s after | 3,109 | 2,470 | 5,993 | 5,361 |
+| **the sound alone** | **420** | **89** | **332** | **155** |
+| most at one moment while it is read | +690 | +295 | +342 | +174 |
+
+What is left are the banks and the sounds that play. The lower first line comes from other changes since v0.0.15, not from this one. Both
+tours went through without a wrong step. NOT measured: more than one run, other objects, several objects with sound one after another.

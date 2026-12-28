@@ -388,6 +388,10 @@ impl Quays {
         let before = found.all.len();
         for ([x, z], own) in laid {
             let street = &self.streets[&own.street];
+            // Without a .cfg it has no style, and the game leaves its tiles out (0x140c68202, 0x141dcae10).
+            if street.cfg.is_empty() {
+                continue;
+            }
             let props = props.entry(own.street).or_insert_with(|| street.props(game));
             let Some((file, inner)) = props.get(&own.picture.into()) else {
                 *flat.entry(own.street).or_default() += 1;
