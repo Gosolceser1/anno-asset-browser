@@ -254,6 +254,15 @@ impl Cloth {
         self.clears();
     }
 
+    /// That *share* of what is left of its way home is over: the pins that were torn off hold again by
+    /// as much, or it would fall once more.
+    pub fn mends(&mut self, share: f64) {
+        for &index in &self.mesh.pinned {
+            self.free[index as usize] *= 1.0 - share;
+        }
+        self.settles(share);
+    }
+
     /// What it hangs on is carried off so, each in its order, as seen from the cloth; None: it is at its place.
     pub fn carries(&mut self, all: &[Option<Carry>]) {
         self.away.clear();

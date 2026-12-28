@@ -215,6 +215,15 @@ impl Moving {
         self.damage = damage;
     }
 
+    /// Its object is mended in a show, and that *share* of what is left of the way home is over: what
+    /// was torn off goes back to its place with it, and is there when its object is whole. The game
+    /// itself mends more slowly (`Cloth::torn`), and has no such show.
+    pub fn mends(&mut self, share: f64) {
+        if self.tears {
+            self.levels[self.level].mends(share.clamp(0.0, 1.0));
+        }
+    }
+
     /// `Cloth::carries`, for the steps to come.
     pub fn carries(&mut self, all: &[Option<Carry>]) {
         self.levels[self.level].carries(all);
@@ -478,6 +487,37 @@ mod tests {
     /// How far its particles are off its plane now, in the middle.
     fn off(own: &Moving) -> f64 {
         own.particles().iter().map(|at| at[2]).sum::<f64>() / own.particles().len() as f64
+    }
+
+    #[test]
+    fn a_torn_cloth_is_back_when_its_object_is_mended() {
+        let says = Says { gravity: 9.0, wind: 1.0, tears: true, ..Says::default() };
+        let mut sheet = hanging();
+        sheet.tears.fill(100); // the damage that each pin stands
+        let mut own = Moving::of(&sheet, &says, &carry(&Stands::default()), &rules(), false).unwrap();
+        let rest = own.particles().to_vec();
+        let off = |own: &Moving| {
+            let all = own.particles().iter().zip(&rest);
+            all.map(|(at, rest)| length(add(*at, times(*rest, -1.0)))).fold(0.0, f64::max)
+        };
+        own.damaged(255);
+        (0..120).for_each(|_| own.step(0.016, [0.0; 2], None));
+        assert!(off(&own) > 1.0, "it falls: {}", off(&own));
+        let mut last = off(&own);
+        for left in (0_u8..100).rev() {
+            own.damaged(2 * left);
+            own.mends(1.0 / f64::from(left + 1));
+            own.step(0.016, [0.0; 2], None);
+            assert!(off(&own) < last + 0.05, "it comes and does not leap");
+            last = off(&own);
+        }
+        // It hangs from its pins again, and stays there.
+        (0..60).for_each(|_| own.step(0.016, [0.0; 2], None));
+        let is_pin = |own: &Point| [[0.0, 1.0, 0.0], [1.0, 1.0, 0.0]].contains(own);
+        for (at, rest) in own.particles().iter().zip(&rest).filter(|own| is_pin(own.1)) {
+            assert!(length(add(*at, times(*rest, -1.0))) < 1e-6, "a pin at {at:?}, not at {rest:?}");
+        }
+        assert!(off(&own) < 0.6, "it hangs: {}", off(&own));
     }
 
     /// Its object turned by a quarter about y, so that it faces along the x of the game.
