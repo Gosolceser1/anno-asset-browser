@@ -1322,7 +1322,7 @@ Today's Rust viewer (`rust/app/src/daylight.rs`, `rust/files/src/daylight_117.rs
 `files/src/clock.rs`), the setter `0x14348bd00` (shorter way, daylight above 0.2 on both sides, steps), one step for each update
 (`0x14348b880`), a new sky above 0.0005 (`0x1425f1003`). Not checked: the protected code. Checked 2026-12-27, 05:55: the tick takes one step at a time (0x14348b954 to 0x14348b993) and sends each with a begin and
 an end 100 later (0x14348cb13, 0x14348cb17); the renderer goes evenly between the two lights, the shorter way round the day from a distance of 0.5 on
-(0x1422dfae0: 0x1422dfb9c to 0x1422dfc5b, 0.5 at 0x146323af0). So six hours are 24 steps of 100; INFERRED: milliseconds. Correction to 8.7: the
+(0x1422dfae0: 0x1422dfb9c to 0x1422dfc5b, 0.5 at 0x146323af0). So six hours are 24 steps of 100; INFERRED: milliseconds. [PROVEN, 2026-12-28 (job 93): milliseconds (100 = 100 ms); the end token is `0x14348cb27 48 8D 73 64 lea rsi,[rbx+64h]` and `0x14348cb17` is `vmovaps xmm1,xmm2` (0x14348cb13 adds 100 to the start token on the clock path); the compared time is game-clock ms `dword[V+0x2c]` (`0x1422dfb59`) + base `V+0x38` from `CGameClock+0x68`, tick `clock+0x98 += 0x64` at `0x142fb59c3`; `DayCycleDuration` is divided by 100 at `0x14f6002c4..2f9` (`24/(DayCycleDuration/100)`). See `docs/anno117/engine/rendering/ANNO117-06-ATMOSPHERE.md` "The step of the day".] Correction to 8.7: the
 plain province light is light hour 12.0, about 13:43 on the clock, not the preset "Day" (12:00, light hour 10.8).
 
 ### 8.8 UNKNOWN (with what was tried)
