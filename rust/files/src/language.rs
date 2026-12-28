@@ -208,10 +208,21 @@ mod tests {
                 let there = |own: &str| game.names().any(|name| name.starts_with(&folder(own)));
                 let of = |lost: &[&str]| {
                     let is_there = |own: &str| !lost.contains(&own) && there(own);
-                    language_117::speech(&game, &assets, is_there).unwrap()
+                    language_117::speech(&game, &assets, None, is_there).unwrap()
                 };
                 // All are there; without the English ones the next that has its own.
                 let own = [of(&[]), of(&["en_us"]), of(&["en_us", "de_de"]), of(&["en_us", "de_de", "fr_fr"])];
+                assert_eq!(own, ["en_us", "de_de", "fr_fr", "zh_cn"]);
+                let all = Languages::read(&game).unwrap().names;
+                let picked: Vec<_> = all
+                    .iter()
+                    .map(|name| language_117::speech(&game, &assets, Some(name), there).unwrap())
+                    .collect();
+                for (name, folder) in all.iter().zip(&picked) {
+                    println!("VOICES {name}: {folder}");
+                }
+                let own = |name: &str| picked[all.iter().position(|own| own == name).unwrap()].as_str();
+                let own = ["English", "German", "French", "Simplified_Chinese"].map(own);
                 assert_eq!(own, ["en_us", "de_de", "fr_fr", "zh_cn"]);
             }
         }

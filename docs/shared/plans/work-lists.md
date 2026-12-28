@@ -20,10 +20,10 @@ to the owner of its crate or folder.
 | Helper | Whole crates of `rust/` | In `rust/app/src` | Also |
 |---|---|---|---|
 | `main` (the lead: plans, merges, builds, installs; no feature code) | `bridge` | `check`, `main`, `usage`; `build.rs` of `rust/app` | `rust/Cargo.toml`, `Cargo.lock`, `rustfmt.toml`, `rust/app/Cargo.toml`, `rust/app/CHANGELOG.md`; `AGENTS.md`, `README.md`, `docs/README.md`, this file; `tools/bin` |
-| `drawing` (what is drawn, the light, the water, the speed of the pictures and of opening) | `render` with its shaders, `picture`, `screen` | `bringing`, `camera`, `card`, `card_test`, `choice`, `cloudy`, `daylight`, `dice`, `driver_log`, `dyes`, `early_pictures`, `framing`, `front`, `glide_film`, `graphics`, `grid`, `holes`, `hover`, `ifo_lines`, `joined`, `lamplight`, `limit`, `model`, `models_117`, `opening_times`, `others`, `places`, `pulling`, `shaders_test`, `shown`, `signs`, `simpler`, `sky_ahead`, `slice_tool`, `slicing`, `small`, `smoke`, `speed`, `stand_in`, `stills`, `sun_goes`, `sun_sides_test`, `surround`, `swaying`, `swept`, `tiny`, `trace`, `unit_scale`; `pace/` | lent from `files`: `water.rs`, `water_shader.rs`, `on_water.rs`, `planet_water.rs`, `ripples_117.rs`, `looks.rs`, `cloth_sheen.rs`, `torn_cloth.rs`, `cloth_afar_117.rs` of `files/src`; `docs/<game>/engine/rendering/`; `docs/shared/fixes/performance.md` |
+| `drawing` (what is drawn, the light, the water, the speed of the pictures and of opening) | `render` with its shaders, `picture`, `screen` | `bringing`, `camera`, `card`, `card_test`, `cloudy`, `daylight`, `dice`, `driver_log`, `dyes`, `early_pictures`, `framing`, `front`, `glide_film`, `graphics`, `grid`, `holes`, `joined`, `lamplight`, `limit`, `model`, `models_117`, `opening_times`, `others`, `places`, `shaders_test`, `shown`, `simpler`, `sky_ahead`, `slicing`, `small`, `smoke`, `speed`, `stand_in`, `stills`, `sun_goes`, `sun_sides_test`, `surround`, `swaying`, `swept`, `tiny`, `trace`, `unit_scale`; `pace/` | lent from `files`: `water.rs`, `water_shader.rs`, `on_water.rs`, `planet_water.rs`, `ripples_117.rs`, `looks.rs`, `cloth_sheen.rs`, `torn_cloth.rs`, `cloth_afar_117.rs` of `files/src`; `docs/<game>/engine/rendering/`; `docs/shared/fixes/performance.md` |
 | `shows` (the Show menu, the film camera, what moves: people, cloth, pieces) | `effects`, `crowd`, `cloth` | `airship`, `artillery`, `burns`, `camera_shake`, `carried`, `cast`, `cloud`, `collider`, `colors`, `cuts`, `debris`, `dusty`, `explosions`, `fades`, `fading`, `figure`, `film_ways`, `flung`, `flying`, `follows`, `guns`, `hand`, `hanging`, `hanging_sheets`, `in_turn`, `living`, `moves`, `noises`, `opened_frame`, `opening`, `opening_shot`, `own_bits`, `panes`, `picture`, `pieces`, `planned`, `recorder`, `rubble`, `same_piece`, `settles`, `sheet`, `shipped`, `show`, `show_numbers`, `splashes`, `strips`, `surprise`, `swings`, `thrown`, `together`, `views`, `volcano`, `ways_in`; `burn/`, `cloth/`, `figure/` | lent from `files`: `files/src/cloth/`; `docs/shared/plans/show-effects-polish.md` |
 | `files` (reads the games: archives, models, names, languages; sounds; export; Blender) | `files`, `sound`, `export` | `blender`, `card_facts`, `film_sounds`, `heard`, `installs`, `language`, `named`, `nothing`, `plays`, `shelf`, `slow_sounds`, `sounding`, `titles`; `naming/`, `project/`; `blender_sets_up.py` | `tools/blender-addons`, `tools/blender-scripts` (not changed before the user decides); `docs/shared/fixes/sound.md` |
-| `window` (the window, 1:1 with the Python one, and its double check) | none | `before`, `clock`, `dialog`, `journal`, `kept`, `saved`, `steps`, `system`, `taskbar`, `test_place`, `tour`, `window`, `wishes`; `desk/` | `docs/shared/plans/python-to-rust.md` |
+| `window` (the window, 1:1 with the Python one, and its double check) | none | `before`, `choice`, `clock`, `dialog`, `hover`, `ifo_lines`, `journal`, `kept`, `pulling`, `saved`, `signs`, `slice_tool`, `steps`, `system`, `taskbar`, `test_place`, `tour`, `window`, `wishes`; `desk/` | `docs/shared/plans/python-to-rust.md` |
 | `checks` (reads every branch before it is merged, measures leaks and speed, keeps our tools; changes no file of the others) | `research`, `binja`, `binja-host`, `bench` | none | the sources of `tools/dev` and its `README.md`; the marks `confirmed <date>` and `WRONG` under an answer of DeepSeek that the main chat asks it to check |
 | `deepseek` (OpenCode, in the main folder, not a session of the app; decodes in the two exes, writes only `.md`) | none | none | its answers in `docs/<game>/engine/` and `docs/shared/fixes/`, by its queue in `docs/shared/plans/engine-work-plan.md`; `docs/shared/plans/mail.md` |
 
@@ -47,7 +47,7 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 
 ## drawing
 
-- [ ] **D1 Read in** (no code). `CHATS/renderer/notes/HANDOVER.md`, `CHATS/renderer/handin/last/NOTE.md`, `CHATS/optimizations/notes/HANDOVER.md`,
+- [x] **D1 Read in** (no code). `CHATS/renderer/notes/HANDOVER.md`, `CHATS/renderer/handin/last/NOTE.md`, `CHATS/optimizations/notes/HANDOVER.md`,
   `CHATS/optimizations/handin/last/NOTE.md` with its `half-done/` (files read ahead on several cores, the window stays alive while a
   large object is made, simpler shapes far away), the old lists under "Renderer" and "Optimizations" in the first entry, and the files
   of your row. Result: `CHATS/drawing/notes/plan.md`, at most 60 lines: what is half done and where it lies, which files of your row
@@ -76,7 +76,7 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 
 ## shows
 
-- [ ] **S1 Read in** (no code). `CHATS/people/notes/HANDOVER.md`, `CHATS/people/handin/last/NOTE.md`, `CHATS/main/notes/film-camera.md`
+- [x] **S1 Read in** (no code). `CHATS/people/notes/HANDOVER.md`, `CHATS/people/handin/last/NOTE.md`, `CHATS/main/notes/film-camera.md`
   with `ways_1900/`, `docs/shared/plans/show-effects-polish.md`, the old list under "People" and the film camera's lines under "Main"
   in the first entry, and the files of your row. Result: `CHATS/shows/notes/plan.md`, at most 60 lines, as in D1. Message to `main`.
 - [ ] **S2 See what is switched on and was never seen** (the people chat's last package): the new black hole (`render/shaders/hole.frag`,
@@ -100,10 +100,34 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 
 ## files
 
-- [ ] **F1 Read in** (no code). `CHATS/archives/notes/HANDOVER.md`, `CHATS/archives/handin/last/NOTE.md`,
+- [x] **F1 Read in** (no code). `CHATS/archives/notes/HANDOVER.md`, `CHATS/archives/handin/last/NOTE.md`,
   `CHATS/optimizations/handin/last/half-done/` (the scenario names, the archives in the game's index order), the old lists under
   "Archives" and "Optimizations" in the first entry, and the files of your row. Result: `CHATS/files/notes/plan.md`, at most 60 lines,
   as in D1. Message to `main`.
+- [ ] **F0 Ships are shown without their guns: FIRST, before F2 goes on** (user, 2026-12-27, about 20:30, with a picture of v0.0.14:
+  "check ships and everything what relate to guns. its missing guns"; the object: Anno 1800, "AnnoversatySkin Type01 Cruiser", its
+  round gun platforms stand empty). Goal: a ship, and everything else that carries guns (harbour defences, towers, Anno 117's ships
+  and war machines), is shown with the guns the game puts on it. Step 1, facts, no code: where each game names the guns of an object
+  (a tag of its cfg, a file beside it, or its asset in `assets.xml`: turrets, their models, the bones or dummies they sit on), each
+  game from its own files (`anno_research.exe both about turret`, `<game> tag`, `census`); and how many objects of each game have
+  such guns and show none in our program (a count, not one ship). Step 2: the mend where it lies in your files (reading it, handing
+  it on); what has to be drawn or placed is `drawing`'s (`model`): tell it the lines. A rule of the engine you cannot read from the
+  files goes to `main` as a decode job. Check: the count before and after; pictures without a window of five ships of Anno 1800 (this
+  cruiser among them) and of what Anno 117 has, looked at; unit tests for each game; `both apart` before and after. NOT part of it:
+  guns that shoot in a show (`shows`'s battery), unless the same reader is wrong there too: then say so.
+- [ ] **F0b Everything the game puts on an object, not only guns: right after F0's Anno 1800 mend** (user, 2026-12-27, about
+  21:25: "everything whats missing needs to be added not just guns . make it complete"; and to the war machines the game hides in
+  peace: "Yes, show them"). Goal: an object opened in our program shows every part the game shows on it. Step 1, the whole list
+  first (section 2, "List first, gaps last"), for each game from its own `assets.xml` and files: every tag of an asset that names a
+  file to draw or to play on the object, or an element put on one of its dummies (guns and turrets, modules, pre-configured
+  elements, skins and what they take from their ship, parts taken from a base asset, flags, sails, lights, smoke and other
+  effects, people on it, cargo, upgrades that are seen, what a state such as damage or work adds or takes away); for each tag:
+  how many assets have it, whether our program reads it, and how many objects show nothing of it. One table per game in
+  `docs/shared/fixes/assets-and-packages.md`, each row with an example object; what the game hides in some state is shown and
+  named in the object's report. Step 2: mend row by row, the largest count first; a row that is another helper's file goes to its
+  owner with the lines; a rule that only the exe can say goes to `main` as a decode job. A row that is left open stands in the
+  table by name with its reason. Check: the table's counts before and after, from our program (not only a script); pictures of
+  five objects per mended row, looked at; unit tests per game; `both apart` before and after.
 - [ ] **F2 The shows' sounds, which nobody has heard.** For every show of both games `--check <file.tga> --sounds` tells what plays,
   when and how loud. A table: every named sound is in the archives, is not near silence (three of Anno 1800 are known to be), begins
   with its cause and ends; a show with no sound at all is named. The eruption of the volcano has none yet: DeepSeek's answer of
@@ -112,18 +136,37 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   `docs/shared/fixes/sound.md`.
 - [ ] **F3 The names of the scenarios** (half done by the optimizations chat on v0.0.12): take what holds and write it on today's
   code, each game from its own files. Check: unit tests for each game, and `anno_research.exe both apart` before and after.
-- [ ] **F4 The ice floe** (user, 17:40: "why ice flow is not properly rendering?"; `Ice Floes static`, GUID 100809, Template IceFloe,
+- [w] **F4 The ice floe** (user, 17:40: "why ice flow is not properly rendering?"; `Ice Floes static`, GUID 100809, Template IceFloe,
   Variation 1 of 4). What the game's files say about it (its cfg, its variations, its first pictures, its material) and why ours
   looks wrong; `CHATS/renderer/notes/ice` has leads. Result: the finding in the fitting file of `docs/shared/fixes/` and a message to
-  `main`. NO mend: the user decides whether it stays as shipped.
+  `main`. NO mend: the user decides whether it stays as shipped. Handed in 2026-12-27, 20:20 (commit 1e32163: shipped so, no
+  change of the program); waits for `checks` and the merge.
 - [ ] **F5 Export to GLB, checked.** Five objects of each game: the written file read back, its meshes, materials, textures and
   animations counted against the model. A table; mend what is lost on the way.
 - [ ] **F6 The pick of the language of Anno 117** (in the joined code). Every language the game ships: the names of 20 assets each
   against the game's own text files; what falls back says so. Check: a unit test with the game's files, and the table.
 
+- [ ] **F7 Archives in the order of the game's own index** (proposed by `files` after reading in; half done by the optimizations
+  chat: `CHATS/optimizations/handin/last/half-done/second-bundle-on-v0.0.14`, `files/src/archive_order.rs` with hunks in `archive.rs`,
+  `game.rs`, `shelf.rs`; its hunk in `desk/command.rs` is `window`'s). Goal: where two archives hold the same path, our program opens
+  the file the game opens. First the count that says whether it matters: for each game, the paths that lie in more than one archive
+  and for how many of them today's order picks another file than the game's index does. No difference: no code, say so. The rule by
+  which the game orders its archives is a lead: read it again in that game's exe, or ask `main` for a decode job. Check: the count
+  before and after, unit tests for each game, `anno_research.exe both apart` before and after. NOT part of it: reading files ahead
+  (`drawing`'s).
+- [ ] **F8 The voices of Anno 117 in the picked language.** Today `sound/src/rules_117.rs` with `speech` in
+  `files/src/language_117.rs` takes the first language of the game's list always. Goal: one hears the voices in the language picked
+  in the window; a language that ships no voices does what the game does then (not known: tell `main`, it becomes a decode job).
+  Check: for every language the game ships, the voice files that a show or a building names, by a unit test with the game's files
+  and a table. The line that hands the pick on from the window is `window`'s: tell it. After F6, which proves the pick itself.
+- [ ] **F9 Sound files under their real names** (facts: `CHATS/archives/notes/HANDOVER.md`, "next" no. 4). Goal: the asset list
+  and the sound panel show a sound under the name the game's own files give it, not under a number. Each game from its own files; a
+  sound that no file names keeps its number and is counted. Check: named and unnamed per game, 20 names of each game against the
+  game's files, unit tests.
+
 ## window
 
-- [ ] **W1 Read in** (no code). `CHATS/window/notes/HANDOVER.md` (with the table of the double check), `CHATS/window/handin/last/NOTE.md`,
+- [x] **W1 Read in** (no code). `CHATS/window/notes/HANDOVER.md` (with the table of the double check), `CHATS/window/handin/last/NOTE.md`,
   `docs/shared/plans/python-to-rust.md`, the old list under "window" in the first entry, and the files of your row. Result:
   `CHATS/window/notes/plan.md`, at most 60 lines, as in D1. Message to `main`.
 - [ ] **W2 After Stop on "Launch Blender" the bottom line stays** at "Checking the Anno add-on before opening Blender..." (seen by the
@@ -167,14 +210,18 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 
 Chat: c1588313-3f7a-40af-82a7-b195e072e416
 
-- [>] v0.0.15: test the joined code as a whole, merge it into `main`, then build, picture checks, tours, the leak run, the change log,
-  and install when the user's program is closed.
+- [>] v0.0.15: the candidate is built from `main` at 6f56e00 (2026-12-27, 20:05). Done: every crate's tests, nine check pictures
+  looked at, `--ways` on three objects (16, 14 and 15 lines `NOT home` after take-apart shows: `shows` reads it as the check ending
+  too early, its proof run is awaited). Open: that proof, the 27 tours, the leak run. Then the change log's Known problems (the
+  blemishes `shows` saw on its first S2 sheets), the tag, and the install when the user's program is closed.
 - [>] DeepSeek: its queue in `engine-work-plan.md` is never empty and holds only what a helper's job waits for; its answers are saved
   on `main` and passed on to the helper that waits.
-- [w] Merge each helper's commits after `checks` has read them (waits for the helpers, and for the user's word that the main chat may
-  merge without asking each time).
-- [w] Delete the old chats' folders in `CHATS` when every helper has its `plan.md` (waits for D1, S1, F1, W1).
-- [?] The Blender add-on's work into Rust too, with a thin Python layer left (the user decides; `AGENTS.md`, section 1).
+- [>] Merge each helper's commits after `checks` has read them and said `OK` (the user, 2026-12-27, about 20:25: "Yes, merge them":
+  the main chat merges without asking each time; it never pushes).
+- [w] Delete the old chats' folders in `CHATS`: every helper has its `plan.md` now (2026-12-27, 20:20), but the half-done pieces
+  in `CHATS/optimizations/handin/last/half-done` are still read by `drawing` and `files`; they go when D3 and F3, F7 are done.
+- [x] The Blender add-on stays as it is, in Python (user, 2026-12-27, about 21:45: "yeah blender adon stays"). Nobody moves its work
+  into Rust or changes it for that reason.
 - [?] The ice floe: mend it, or as shipped (default: as shipped; F4 brings the facts).
 - [?] Which of the new shows found in the game files to build.
 - [?] Test windows on a screen again (the user closed them on 2026-12-27, 18:48).

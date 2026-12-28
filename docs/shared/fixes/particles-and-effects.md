@@ -838,7 +838,7 @@ box).
   DocklandModule, etc.).
 - **Other names on the job list:** `TurretExplosionEffectAsset` is an `Attacker` property (`0x14206b710` reads it to
   config `+0x4C` with `0x140090840`; asset 3700 harbor_18 = 102183; assets.xml 22×: 101994/2296/101975/102183,
-  assetspc 6×: 101994; properties.xml default 0). Its consumer is `0x140cf1bb0`: it checks `[attackerConfig+0x4C]`
+  assetspc 6×: 101994; properties.xml default 0). Its consumer is `0x140cf1bb0`: it checks `[attackerConfig+0x4C]` [WRONG, 2026-12-27 (job 81, raw code): `0x140cf1bb0` consumes the Attackable config `+0x4C` = `IslandWarFlag`, not an Attacker property: r14 comes from `0x14200dd90(q[owner+0x18])`, which calls `0x14209ef50(entity+8, ..., &315)` (315 = 0x13B = Attackable); reader `0x142069260`: `0x1420694bc 4C 8D 43 4C lea r8,[rbx+4Ch]`, `0x1420694c0 lea rdx,[0x1452b1a80] "IslandWarFlag"`, `0x1420694ca call 0x140090840`. See assets-and-packages.md "Anno 1800: the flag of war on a building (job 81)".]
   nonzero (`0x140cf1cad`, dword at `0x140cf1eb3`), looks up the object's `"warflag"` dummy (`0x14511bfb0` at
   `0x140cf1cb8`, lookup `0x140c1c8c0`), takes the dummy position and spawns the VisualObject asset id through
   `0x14088ae60` at `0x140cf1eba` (`edx = [config+0x4C]`, `r8d = 0`); entries are VisualObjects (101994

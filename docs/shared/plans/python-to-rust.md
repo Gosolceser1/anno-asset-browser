@@ -260,6 +260,140 @@ were compared by a test: 236,664 names of both games, 15 texts each, no differen
 state during a film keeps the user's own view, not the camera of the film; the report on slow pictures tries it without the people and
 counts pauses between pictures as late; clearing the log clears the bottom line too.
 
+## The second check, in the running window (since 2026-12-27, evening)
+
+The other sections are the first check: both programs read side by side. Here each row was used in the running Rust window (a tour in a
+window on no screen, `CHATS/window/tours`), and what it did is laid beside what the Python code says, read again the same day. The
+Python window itself is never started. SAME: text and result agree; the last column says how it was seen. Numbers in brackets are lines
+of the Python file named first in the row or before it.
+
+**What ends a job.** One fault was behind five of these rows: a job was begun as "launch Blender", shown as "Launch Blender", and that
+shown name was compared at its end, so nothing that hangs on the name ever happened.
+
+| Control | Python | Seen in Rust | | How |
+|---|---|---|---|---|
+| Launch Blender, Stop while it works | nothing to stop there (`auto_blender_setup`, `anno_rda_gui.py` 3297) | the bottom line is empty 1, 3 and 8 s after Stop; Messages has one line | MENDED: it stayed at "Checking the Anno add-on…" | tour `w2_stop` |
+| Launch Blender, the add-on is there | "Blender launched with the Anno add-on ready." (3382) | the same words | SAME, MENDED | tour `w2_opens` |
+| Launch Blender, the add-on cannot be set up | box "Blender was not started", "Setting up the Anno add-on failed: …" (3389) | the same title and words | SAME, MENDED: no box came | tour `w2_boxes` |
+| Launch Blender, Blender itself does not start | box "Blender did not start" (3492) | the title, by a unit test only | not seen in the window | test |
+| Set up add-on, how it ended | box "The Blender add-on is ready" or "… was not set up" (3392) | "… was not set up" with the reason; none after Stop | SAME, MENDED: no box came. "is ready" not seen: the stand-in Blender enables nothing | tours `w2_boxes`, `w2_stop` |
+| Export GLB…, how it ended | box "The model is exported", Open folder (`anno_asset_browser.py` 15272) | the same title, what is not in the file, [Open folder] [Close] | SAME, MENDED: no box came | tour `w2_boxes`, heavy_06, 63 of 63 parts |
+| Only its pictures, how it ended | no box | no box | SAME | tour `w2_boxes` |
+| Still picture (Blender) that failed | box "Blender could not render this" (15335) | the same line of code as above | not seen: needs a Blender that runs | reading |
+
+**The Debug report, list by list (W3).** Six objects that fill as many lists as possible, opened from Inspect > Debug report and read whole in
+Messages (tour `w3_lists`): gunboat, tunnel_entrance_02_03 and birdscat of Anno 1800; ornament_4x4_burial_mount_hill_01, ship_trireme_02 and
+wreck_small_01 of Anno 117. To find them, 208 such reports of 207 objects of both games were read (`--ask object`). "Never filled": in none
+of the 208. Python: `format_report` in `package_debug.py`; the numbers behind a name are how many lines each shows.
+
+| List in Python | List in Rust | Seen in Rust | |
+|---|---|---|---|
+| the line at the top, OK or what is wrong | the same | "OK: every part was found…", "NEEDS A LOOK: 1 missing", "… 1 picture(s) that the game does not ship" | SAME |
+| Unresolved/missing entries (20) | Missing (20) | trireme 1, wreck 15 with "×34" behind one that is asked for more often | SAME, other name |
+| Placement anomalies (8) | Without a valid place (20) | never filled | not seen; a unit test has the text of a line |
+| Unmapped shader IDs | Shaders without a name (20) | never filled | not seen |
+| Unresolved normal/metallic/rough/height refs (8) | Pictures that the game does not ship (20) | tunnel 1: the file, the mesh and its material | SAME; Rust names every kind of picture, not four |
+| – | Not found for a material (20) | never filled | ONLY IN RUST, not seen |
+| – | Materials without a picture (20) | burial mount 1 | ONLY IN RUST |
+| Hidden by the playing sequence (12) | Hidden while this plays, by name (12) | gunboat 3 (one of them ×6), trireme 8, each with its reason | SAME, other name |
+| Skipped/limited entries (12): effects | Effects that are off, by name (12) | gunboat 14: twelve lines and "… 2 more" | SAME for effects that are off |
+| Skipped/limited entries: ground pictures that draw nothing (`cOpacity 0`) | Known and not drawn yet (12) | birdscat 1, with the reason | MENDED: the picture's own log told it, the report did not |
+| Skipped/limited entries: props that the dice did not pick | – | – | **MISSING IN RUST**: which prop of a container is not shown is not told (`files/src/parts.rs`, `picked`) |
+| Skipped/limited entries: more parts or deeper files than its limit | – | – | not needed: Rust has no limit of parts |
+| – | Lights that cannot be read, by name (12) | never filled | ONLY IN RUST, not seen |
+| – | Cannot be read (20) | never filled | ONLY IN RUST, not seen |
+| – | Taken in place of a file that is not shipped | never filled | ONLY IN RUST, not seen; a unit test has it |
+| – | Clips that do not fit | filled in 12 of the 208 reports; none of the six of the tour | ONLY IN RUST; its words come from the same report, not read in the window |
+| – | Pictures that are almost black | never filled | ONLY IN RUST, not seen |
+| – | Very small pictures; In the colour of the owner | trireme 2 and 11, gunboat 5 | ONLY IN RUST |
+| PRP materials with raw fields (8) | – | in the panel of a part: Details > More | another place |
+| Materials preserving C4b (8) | – | – | MISSING IN RUST, as before: it only says what the GLB keeps |
+| Sequences, Models, other .cfg files, people | the same | all five objects; people: burial mount 6 | SAME (the words: the table of the reports below) |
+
+**Light settings, control by control (W4).** `studio_controls.py`, heavy_06 of Anno 1800, tour `w4_panel`: after each step the tour told every
+control of the panel with its value and whether it is grey. (SAME: what the named line of Python does.)
+
+| Control | Python | Seen in Rust | |
+|---|---|---|---|
+| in the light of a game | all but the two upper boxes grey, the two lines of words (117) | the same nine controls grey, the same words | SAME |
+| The object's own lamps | turns for the look on show (173) | off, on again; the rest does not move | SAME |
+| The game's own light, off | the studio that was last on (179) | Light > Studio light goes to Forest, "Game day" loses its mark, all is usable, the words go | SAME |
+| The game's own light, on again | back to the time of day | "Game day" has its mark, all is grey again | SAME |
+| start values | 0°, 100 %, 0 %, 50 % | the same four | SAME |
+| Direction, by the mouse | -180 to 180, the field goes with it (152) | a click at three quarters: 100° (not 90: the ends of the slider keep half a knob free) | SAME |
+| Strength, by the mouse | 0 to 200 % | a click at a quarter: 44 % | SAME |
+| Background, by the mouse | 0 to 100 % | a click at three quarters: 78 %; a double click puts it back to 0 % | SAME |
+| Background blur, by the mouse | 0 to 100 % | a click at the left end: 0 % | SAME |
+| double click on each slider | that value alone goes back (144) | Direction, Strength, Background and blur each back to its start value, the others stay | SAME |
+| Direction typed: -200,5 | comma counts as a point, held at the end (160) | -180° | SAME |
+| Strength typed: 350 | more than the slider has | 350 %, the knob at the right end | SAME |
+| Background typed: abc | the value before comes back | 0 % | SAME |
+| Background blur typed: 120 % | held at the end | 100 % | SAME |
+| Right, Ctrl+Right on a slider | a step of 1, of 10 (Tk's own rule) | 0° to 1°, to 11° | SAME; the first check said "nothing": out of date |
+| Home, End on a slider | to the ends | -180°, 180° | SAME; the same |
+| Light stays in place when the view turns | turns (185) | off; Reset can be used then | SAME |
+| Reset | all settings back, the two upper boxes stay (191), then grey (133) | the same, and "Light stays in place…" is on again | SAME |
+| each look keeps its own two boxes | `scene_lights[mode]`, `scene_world[mode]` | Plain materials: both off; In-game look: both on again | SAME |
+| Esc | shuts the panel (87) | shut | SAME |
+
+**The menu Light (W4).** `fill_light` in `viewer_menu.py` (206), heavy_06 of Anno 1800 and the bakery of Anno 117, tour `w4_light`: every entry
+used, all marks of the menu told before and after.
+
+| Entry | Python | Seen in Rust | |
+|---|---|---|---|
+| In-game look, Plain materials | one of two; each look keeps its light | the mark moves; Plain goes to the studio, In-game back to the time of day it had | SAME |
+| Game day, dawn, dusk, night | one of four | each takes the mark from the one before | SAME |
+| Studio light, eight worlds | the same eight | the mark is inside, and the entry says "Studio light: Night" | SAME, and one reads it without opening the menu |
+| Night: 1 more fires and lamps (bakery: 8) | `toggle_night` (3242): night, and back to day | the same; the number is of the object | SAME |
+| Edge smoothing | a switch, on | off, on | SAME |
+| V-sync | "V-sync, every picture equally long", until the program ends | ONE switch, "V-sync", as in both games; kept for the next start | DIFFERS on purpose |
+| Depth blur and contact shadows | a switch, off | on, off | SAME |
+| Light settings… | opens the panel | opens it | SAME |
+| Fix Sun Position | – | on, off, on in both games | ONLY IN RUST |
+| With electricity (Anno 1800) | – | Anno 1800: on, off. Anno 117: grey | ONLY IN RUST; MENDED: in Anno 117 it could be turned and did nothing |
+| R | the other look (3884) | in-game, plain, in-game | SAME |
+| L | the next light of all twelve (3891) | dawn, dusk, night, City, Courtyard | SAME |
+| the line at night | "At night most people and animals stay home, as in the game" | the same, and it goes after a while | SAME |
+
+**The menu View and its keys (W4).** `fill_view` (58), `_key` in `mesh_viewer.py` (3836), heavy_06 of Anno 1800, tour `w4_view`: every entry of the
+menu told, its marks and what is grey; then each used by its key, or by the menu where it has none.
+
+| Entry, key | Seen in Rust | |
+|---|---|---|
+| all entries, their order and keys | all entries of Python in its order; also "LOD 0" to "LOD 4" for this object | SAME |
+| Perspective, 5 | off, on | SAME |
+| Reset camera, F | the picture changes, no mark does | SAME; where the camera stands then was not measured |
+| Detail level: LOD 1, Best | the mark moves; the object is read anew: 63 of 63 parts both times | SAME |
+| Speed: 0.25x, 1x | the mark moves | SAME |
+| Space | the button turns from pause to play, and back | SAME |
+| One frame on, One frame back | the picture changes while paused | SAME |
+| Ground grid: Off (G), Clear, Quiet | the mark moves among the three; G turns it off | SAME |
+| Building plot | off, on | SAME |
+| Ground height | its slider and "0.0" come below the picture, and go | SAME |
+| Exploded view, E | Explode, slider, per cent, Layers, Turn, Show, Parts come, with the line on what a click does; and go | SAME |
+| Exploded view shows: Names and lines, Facts, Dust and weight | each off, on | SAME |
+| Exploded view shows: Film camera | off, on, together with "Film camera in the effects" of the menu Show | SAME: one switch in both programs |
+| Exploded view shows: Parts tree | the tree comes with its parts and triangles (25,348 in all), and goes | SAME |
+| Slicing plane and round hole, C | Slice, slider, Flip, From above come, and go | SAME |
+| Zoom to, Hide, Show only the selected part, without a part | grey | SAME (Python: dimmed, and they do nothing) |
+| the same three with a part | usable; the line says "Selected: Material #35 · heavy part" | SAME, the words too (`anno_asset_browser.py` 13237) |
+| Hide, H | the dot of that part is empty, "Show all" can be used, the line is empty | SAME |
+| Show all parts, Alt+H | the dot is full again, "Show all" is grey | SAME |
+| Show only the selected part, / | nothing while no part is chosen; with one, the dots of all other parts are empty and "Show all" can be used | SAME (3858) |
+| Parts and materials, N | the panel with 54 parts comes, and goes | SAME |
+| Wireframe, W | on, off | SAME |
+| Light and particle markers, O | "Yellow: 13 lights. Blue: 30 smoke, fire and other effects" over the picture | SAME, the words too (28) |
+| Bones | "In orange: 725 bones" | SAME words; Python counts the bones of its one joined skeleton, not compared |
+| Dummies, blockers and lights | "Lines of the .ifo file: 7 dummies, 1 bounding box, 1 mesh bounding box, 1 build blocker, …" | SAME, the words too (37) |
+| Front and back of surfaces | on, off, with the note on blue, red and grey | SAME, the words too (47) |
+| Walls seen from inside | off (with its note), on (without) | SAME, the words too (48) |
+| Times over the picture | on, off | SAME; its numbers were not read |
+| Save picture (PNG), F12 | "Saved …\heavy_06_20261227_204101.png", a file of 7.4 MB | SAME: folder, name (3699). A tour now writes below Temp, not into the pictures of the user |
+| Copy picture, Ctrl+C | "Picture copied (3840 × 1914)" | SAME words (4468); a tour does not touch the clipboard |
+
+Not seen in these three: Trace slow frames and Find what slows it down (they measure for a while), the right click in the picture, and what each
+light does to the picture (the renderer's own comparisons have that).
+
 ## Light and graphics panels, control by control (2026-12-27, 03:45)
 
 Read side by side, nothing clicked: `studio_controls.py`, `studio_lighting.py`, the Light menu in `viewer_menu.py` with
@@ -283,7 +417,7 @@ a ninth that neither window has.
 | "These are for studio light. ..." | the same | seen in the game's light | nothing | SAME |
 | click beside the knob | jumps there | Python (Tk's own rule, `ttk/scale.tcl`): one step of 1 towards it, repeated while held. That is 1 degree for Direction, but 100 % for the others | the same settings | DIFFERS: Rust is better, keep |
 | right or middle button on a slider | nothing | Python: jumps there, as the left one does in Rust | the same settings | DIFFERS: not needed |
-| arrow keys, Ctrl+arrows, Home, End on a slider | nothing | Python: a step of 1, of 10, to the ends; the arrows are of use for Direction alone | the same settings | MISSING IN RUST |
+| arrow keys, Ctrl+arrows, Home, End on a slider | nothing | Python: a step of 1, of 10, to the ends; the arrows are of use for Direction alone | the same settings | Out of date: they work, seen in the window on 2026-12-27 (second check, above) |
 | Tab | goes only through the four fields | Python: through boxes, sliders, fields and Reset; the space bar turns a box | nothing | DIFFERS; Mended 2026-12-27, in the main chat's build (359 tests of the window passed), seen in the window by the main chat's tour (150 %): three Tabs frame "The object's own lamps", Space unticks it: the same way as Python, with a frame |
 | "Double-click: back to the usual value" | the same words | Python: a small window at the mouse; Rust: at the bottom of the panel | nothing | DIFFERS: place only **Written 2026-12-27 by the window chat (its hand-in one, 392 tests; not seen with a real mouse): a hint at the slider once the mouse rests on it, the line at the foot is gone.** |
 | the settings when the light of a game was not read | - | Python: the forest at its start values. Rust: the forest with the values of the grey sliders | sky, sun, picture behind | DIFFERS: mended in the renderer's copy after version eleven, with a test; not compiled |
@@ -788,7 +922,7 @@ of dashes and columns. Both show 20 files of a kind (Find: 30). Python says "mis
 
 **Debug report.** Python writes a text and a table for programs (.json) into `logs` and shows them in a window of their own; Rust writes on Output, and
 Save… keeps it. Not in Rust: times and names of a trace (Trace, Generated, collected in, Sources), the raw fields of a .prp, materials with C4b, what
-is hidden by name (only how many). In the part on people: from where to where one walks, and the mark DATA / ENGINE / STAND-IN behind each step; the
+is hidden by name (told since: second check, above). In the part on people: from where to where one walks, and the mark DATA / ENGINE / STAND-IN behind each step; the
 latter on purpose (`motions.rs`, first lines). Triangles and people are counted without marks: "Triangles: 123456".
 
 **What differs and matters**

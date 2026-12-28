@@ -100,17 +100,17 @@ One call puts ONE file into an archive, as a block of its own; if the archive is
 7. **One request function for every kind of file**: `rdsdk::CResourceHandler` [0x1462da2d8], 0x141f78490, called from 42 places. It makes a request
    (0x141f7850c): name +0x10, flags +8, owner +0x48, number +0x50, object +0x58; tells the owner (slot +0x48 at 0x141f785c0, +0x10 at 0x141f785cc). Flag 4:
    loaded here and now (0x141f785d8 -> `LoadResourceDirectImpl` 0x141f78c80). Else it goes to the one read thread (0x141f787da ->
-   0x141f79320 -> 0x1400875e0). Flag 1: the caller waits and runs the pump itself meanwhile (0x141f788a7).
-8. **After the read** (0x141f78b30) a worker (0x141fbf240) asks the owner: ready? slot +0x18 (0x141fbf27d); if not, the job is queued again
+   0x141f79320 -> 0x1400875e0). Flag 1: the caller waits and runs the pump itself meanwhile (0x141f788a7). [confirmed 2026-12-27 (job 71): raw 0x141f785d8 call 0x141f78c80, 0x141f787da call 0x141f79320, 0x141f79474 call 0x1400875e0; callback 0x141f78b30 submits owner job via 0x1400ca070 at 0x141f78bdf.]
+8. **After the read** (0x141f78b30) a worker (0x141fbf240) asks the owner: ready? slot +0x18 (0x141fbf27d); if not, the job is queued again [WRONG, 2026-12-27 (job 71): worker job is 0x141fbf250; 0x141f240 is ret inside 0x141fbf1d0; slots +0x18 at 0x141fbf27d, requeue 0x141fbf2b1, +0x28 0x141fbf2c9 confirmed.]
    (0x141fbf2b1). Then slot +0x28 works on the bytes (0x141fbf2c9).
-9. **The main thread** (pump 0x141f77dd0, called at 0x14033ccce) hands the result over: slot +0x30 (0x141f77f2f), or +0x38 if it was cancelled
+9. **The main thread** (pump 0x141f77dd0, called at 0x14033ccce) hands the result over: slot +0x30 (0x141f77f2f), or +0x38 if it was cancelled [confirmed 2026-12-27 (job 71): raw 0x14033ccce call 0x141f77dd0 with rdx=0; handover slots +0x30 at 0x141f77f2f, +0x38 at 0x141f77f5b, +0x40 at 0x141f77f6e.]
    (0x141f77f5b), then +0x40 (0x141f77f6e).
 10. **What each owner does with it:**
    - Texture (owner table 0x1451f33e0). Start 0x141dba820 -> 0x141ec0ee0: entered in the tree under both names (0x141ec100e, 0x141ec1062) BEFORE the
      request (0x141ec1109). Ready: files up to 300 MiB need a free upload buffer (0x141d5acab, 0x141d5acbc). Worker: copies the bytes into it
-     (0x141d5ad48). Main thread 0x141d5ad50: slot +0x70 (0x141d5aee0) = DDS reader 0x141db9090 -> 0x141d67d10 -> CreateCommittedResource
+     (0x141d5ad48). Main thread 0x141d5ad50: slot +0x70 (0x141d5aee0) = DDS reader 0x141db9090 -> 0x141d67d10 -> CreateCommittedResource [WRONG, 2026-12-27 (job 71): 0x141d5ad50 only pushes pending entries to mgr+0x4b8; DDS parse 0x141db9090 runs at 0x141ebd80c inside 0x141ebd710 on worker job 0x141fbf250 (slot +0x70 at 0x141fbf2d3); upload admission round is 0x141d5b340 (job 0x141d5b564, body UNKNOWN).] [WRONG in part, 2026-12-27 (`checks`): the first note was right about 0x141d5aee0. It lies in the upload job 0x141d5ae30, on the queue Background, and calls the DDS reader 0x141db9090 there; the worker job 0x141fbf250 does not read the DDS (slot +70h of the texture owner only returns 1).]
      0x141d3fa4c -> CopyTextureRegion 0x141d3e1b1 (../managers/ANNO1800-MGR-TextureManager.md, "GPU upload").
-   - Mesh (owner table 0x1452077f0; nothing on the worker). One request per level of detail, number = level + 1 (0x141e7ee70 -> 0x141e7f039). Main
+   - Mesh (owner table 0x1452077f0; nothing on the worker). One request per level of detail, number = level + 1 (0x141e7ee70 -> 0x141e7f039). Main [confirmed 2026-12-27 (job 71): 0x141e7ee70 one loop over all levels calls 0x141f78490 at 0x141e7f039; 0x141ed3850 recomputes +0x350/+0x351; main thread 0x141e7e880 -> 0x141ed3b70 .rdm reader 0x142397ba0 at 0x141ed3bc5.]
      thread 0x141e7e880 -> 0x141ed3b70: **.rdm reader 0x142397ba0** (0x141ed3bc5; the older notes say NOT FOUND) -> 0x144287460; box
      0x141ed3bf9; corner buffer "(ModelVB)" (0x141ed4997) and index buffer "(ModelIB)" (0x141ed4c22) from slots of the device [0x1462bc810];
      lists of bones per block 0x141ed4e60.

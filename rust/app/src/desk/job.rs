@@ -162,6 +162,9 @@ impl Works {
 }
 
 struct Running {
+    /// As it was called when it began: what happens at its end goes by that.
+    called: String,
+    /// The same as a title, for the line at the bottom.
     name: String,
     since: Instant,
     stop: Arc<AtomicBool>,
@@ -220,6 +223,12 @@ impl Jobs {
         self.now.borrow().as_ref().map(|own| own.name.clone())
     }
 
+    /// What it was called when it began, while it runs. `name` begins with a capital letter and is
+    /// for the eye: compared with the name of a job it is never the same.
+    pub fn called(&self) -> Option<String> {
+        self.now.borrow().as_ref().map(|own| own.called.clone())
+    }
+
     /// Begin *work*; *made*: where its files go, None: it writes none.
     pub fn starts(
         &self,
@@ -228,6 +237,7 @@ impl Jobs {
         reporter: Reporter,
         work: impl FnOnce(&Works) -> Result<End, String> + Send + 'static,
     ) {
+        let called = name.to_string();
         let mut letters = name.chars();
         let name = letters.next().map(|own| own.to_uppercase().chain(letters).collect::<String>());
         let name = name.unwrap_or_default();
@@ -251,7 +261,7 @@ impl Jobs {
             reporter.works(Word::Ended(number, ended));
         });
         let since = Instant::now();
-        self.now.replace(Some(Running { name, since, stop, deaf, number, thread }));
+        self.now.replace(Some(Running { called, name, since, stop, deaf, number, thread }));
     }
 
     pub fn goes(&self, own: Progress, what: &str) {
@@ -422,5 +432,24 @@ impl Jobs {
             None => self.text.borrow().clone(),
         };
         on.text(&said, text, Font::Usual, on.theme.soft, Side::Left);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The box after a job, and the line at the bottom, go by the name that the job was begun with:
+    /// "Launch Blender" was once compared with "launch Blender", and the line stayed for ever.
+    #[test]
+    fn a_job_is_known_by_the_name_it_was_begun_with() {
+        let (news, hears) = std::sync::mpsc::channel();
+        let jobs = Jobs::default();
+        jobs.starts("launch Blender", None, Reporter { news, desk: 0 }, |_| Ok(End::default()));
+        assert_eq!(jobs.called().as_deref(), Some("launch Blender"));
+        assert_eq!(jobs.name().as_deref(), Some("Launch Blender"));
+        assert!(hears.recv().is_ok());
+        assert!(jobs.ended(&Ok(End::default())).0.starts_with("Done: Launch Blender"));
+        assert_eq!(jobs.called(), None);
     }
 }

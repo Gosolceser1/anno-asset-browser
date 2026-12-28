@@ -1436,6 +1436,11 @@ impl Scene {
         self.film.plays()
     }
 
+    /// Whether the picture is out of its place now, because of a blow or of ground that shakes.
+    pub fn gives_way(&self) -> bool {
+        self.lowered != [0.0; 2] || self.camera.turned != [0.0; 2]
+    }
+
     /// Fly the shot of the camera that has that number.
     pub fn films(&mut self, number: usize, now: f64) -> bool {
         self.opening.does(&self.pieces.split, self.camera.yaw, Opens::Turntable(false));

@@ -3,9 +3,11 @@
 mod compare;
 mod copy;
 mod distances;
+mod leaks;
 mod picture;
 mod sheet;
 mod tags;
+mod watched;
 
 use std::process::ExitCode;
 
@@ -21,6 +23,13 @@ Pictures are .tga files as the program writes them with --check, or .png files.
                          [--at 1,100,200,300,450,600,1200,2500] [--dots 3840] [--more \"<words>\"]
         an object from many distances, each with and without the words of the switch, and compared, for example
         --switch \"--still small\". Pictures without a window, each in its turn (quietly picture)
+    quietly unseen anno_bench leaks <exe> <folder> [--rounds 4] [--stay 7] [--minutes 14] [--list <file>]
+                         [--shows no] [--limits <memory MB>,<card MB>,<handles>,<threads>]
+        opens the same objects round after round in a window on no screen, a random show for each,
+        and tells what the program holds; the exit code is 1 when one opening adds more for good
+        than the limits (5,5,1,0.3) from the second round on, when openings get slower, or when one
+        fails. The list has a line for each object: 117 <file> or 1800 <file>. The folder must be a
+        new one: tour, samples, table (told.txt), and the settings and the journal of the program
     anno_bench tags <file>
         the tags of a FileDB file: how often each is there, and how many bytes its attributes have
 
@@ -77,6 +86,9 @@ fn run() -> Result<bool, String> {
         "compare" => compare::run(&asked(&["--out"])?),
         "sheet" => sheet::run(&asked(&["--wide"])?),
         "distances" => distances::run(&asked(&["--switch", "--at", "--dots", "--more"])?),
+        "leaks" => {
+            leaks::run(&asked(&["--rounds", "--stay", "--list", "--shows", "--limits", "--minutes"])?)
+        }
         "tags" => tags::run(&asked(&[])?),
         "copy" => copy::run(&asked(&[])?),
         _ => Err(USAGE.to_owned()),

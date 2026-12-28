@@ -34,6 +34,9 @@ pub(super) const LAUNCH_JOB: &str = "launch Blender";
 /// What the bottom line says when that job ended well (`launch_blender` in app/anno_rda_gui.py).
 pub(super) const LAUNCHED: &str = "Blender launched with the Anno add-on ready.";
 
+/// How the reason begins when the add-on could not be set up, and so Blender was not started.
+pub(super) const NOT_READY: &str = "Setting up the Anno add-on failed: ";
+
 /// The user pressed Stop while Blender ran: it was ended, and nothing is told as a fault.
 fn stopped() -> End {
     End { is_stopped: true, ..End::default() }
@@ -376,8 +379,7 @@ impl State {
             if works.is_stopped() {
                 return Ok(stopped());
             }
-            let mut lines =
-                ready.map_err(|why| format!("Setting up the Anno add-on failed: {why}"))?;
+            let mut lines = ready.map_err(|why| format!("{NOT_READY}{why}"))?;
             launches(&blender)?;
             lines.push(LAUNCHED.into());
             Ok(End { lines, ..End::default() })

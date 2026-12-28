@@ -17,6 +17,8 @@ type Limits = [u32; 36];
 const LIMITS: i32 = 9; // JobObjectExtendedLimitInformation
 const FLAGS: usize = 4;
 const ENDS_WITH_ME: u32 = 0x2000; // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+const CORES: usize = 12; // and 13: the cores it may use
+const ON_CORES: u32 = 0x10; // JOB_OBJECT_LIMIT_AFFINITY
 const RATE: i32 = 15; // JobObjectCpuRateControlInformation
 const CAPPED: u32 = 0x1 | 0x4; // JOB_OBJECT_CPU_RATE_CONTROL_ENABLE | _HARD_CAP
 /// Hundredths of a percent of ALL cores: 100 would be a sixth of one core on this computer, and a
@@ -41,6 +43,15 @@ impl Job {
                 Err(io::Error::last_os_error())
             }
         }
+    }
+
+    /// Only these cores work for all that it holds, one bit each.
+    pub fn works_on(&self, cores: usize) -> bool {
+        let mut limits: Limits = [0; 36];
+        limits[FLAGS] = ENDS_WITH_ME | ON_CORES;
+        [limits[CORES], limits[CORES + 1]] = [cores as u32, (cores as u64 >> 32) as u32];
+        let length = size_of::<Limits>() as u32;
+        unsafe { SetInformationJobObject(self.0, LIMITS, limits.as_ptr(), length) != 0 }
     }
 
     pub fn ends(&self) {

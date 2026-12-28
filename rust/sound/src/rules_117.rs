@@ -321,7 +321,8 @@ impl Sounds {
             let raw = game.bytes(from.assets);
             // The banks can be read only when their language is known, which assets.xml says.
             let banks = raw.as_ref().map_err(String::clone).and_then(|raw| {
-                let language = speech(game, raw, has)?;
+                let picked = anno_files::language::taken(game);
+                let language = speech(game, raw, picked.as_ref().map(|own| own.1.as_str()), has)?;
                 read_banks(game, &language).map(|own| (own, language))
             });
             (raw, audio.join().unwrap_or_else(|_| Err(stopped())), banks)

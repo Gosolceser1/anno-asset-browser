@@ -652,6 +652,55 @@ mod tests {
         assert!(!own.problems().iter().any(|own| own.contains("plays nothing")));
     }
 
+    /// ANNO_GAMES as above. Anno 117: the voices in each language that can be picked: whether every recording that a
+    /// sound names is there in that folder, and some of them read.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn the_voices_of_every_language_are_there() {
+        use anno_files::language::{Languages, takes};
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            if game.which != Which::Anno117 {
+                continue;
+            }
+            let all = Languages::read(&game).unwrap();
+            let mut firsts = HashSet::new();
+            for name in &all.names {
+                takes(game.which, Some((all.clone(), name.clone())));
+                let own = Library::open(folder.as_ref()).unwrap();
+                let told = own.told(&Values::new(), &Around::default());
+                let (mut speech, mut events) = (HashMap::new(), 0);
+                for &guid in own.rules().index().audio.keys() {
+                    let Some(event) = own.event(guid, &told, &mut Vec::new()) else { continue };
+                    let before = speech.len();
+                    let voices = event.playback.voices();
+                    let spoken = voices.iter().filter(|own| own.source.is_speech);
+                    speech.extend(spoken.map(|own| (own.source.media, own.source)));
+                    events += usize::from(speech.len() > before);
+                }
+                let mut speech: Vec<Source> = speech.into_values().collect();
+                speech.sort_unstable_by_key(|own| own.media);
+                let file = |source: &Source| own.rules().file(source).unwrap();
+                let lost = speech.iter().filter(|source| !own.game.has(&file(source))).count();
+                let some: Vec<_> = speech.iter().filter(|source| own.game.has(&file(source))).collect();
+                assert!(some.len() > 100, "{name}: {} of {}", some.len(), speech.len());
+                let mut seconds = 0.0;
+                for source in some.iter().step_by(some.len() / 5).take(5) {
+                    seconds += own.read(source, &[]).unwrap().seconds();
+                }
+                let first = file(some[0]);
+                println!(
+                    "VOICES {name}: {}, {} recordings of {events} sounds, {lost} not there, five last {seconds:.1} s",
+                    first.rsplit('/').nth(1).unwrap(),
+                    speech.len()
+                );
+                firsts.insert(first.rsplit('/').nth(1).unwrap().to_owned());
+            }
+            takes(game.which, None);
+            assert_eq!(firsts.len(), 4);
+        }
+    }
+
     /// ANNO_GAMES as above. The numbers of the sides stand in the exe, and only Anno 1800 has them so far.
     #[test]
     #[ignore = "reads the installed games of ANNO_GAMES"]

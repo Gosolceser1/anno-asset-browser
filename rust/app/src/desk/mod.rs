@@ -1209,8 +1209,9 @@ impl State {
     /// How it stands for a menu that opens now.
     fn now(&self) -> menus::Now {
         let object = self.object.borrow();
-        let is_favorite =
-            object.as_ref().is_some_and(|own| marked::holds(&marked::listed(&self.marked(STARRED).1), &own.file));
+        let is_favorite = object
+            .as_ref()
+            .is_some_and(|own| marked::holds(&marked::listed(&self.marked(STARRED).1), &own.file));
         let trail = self.which.get().map_or([false; 2], |which| self.trails.borrow().can(which));
         let (has_object, which) = (object.is_some(), self.which.get());
         let is_cfg = object.as_ref().is_some_and(|own| own.file.ends_with(".cfg"));
@@ -2722,6 +2723,7 @@ impl State {
                         Ok(shelf) => {
                             self.renames(&shelf);
                             self.forgets_menus();
+                            self.sounds.tell(sounds::Order::Anew(shelf.game.folder.clone()));
                             self.shelves.borrow_mut().push(shelf);
                             // The list of the other game stays as it is.
                             if self.which.get() == Some(which) {
@@ -2866,9 +2868,10 @@ impl State {
 
     /// Whether there is something to play and to stop (`_add_play_button` in app/mesh_viewer.py):
     /// the object moves, pieces of the open model hang in the air, or the clouds of Anno 1800 drift
-    /// in the game's own light; and what was stopped can go on again. OURS: the window does not ask
-    /// the light whether its clouds have a drift (`_has_cloud_drift` does): it takes the game's own
-    /// light of Anno 1800 for it.
+    /// in the game's own light; and what was stopped can go on again. The light is not asked whether
+    /// its clouds have a drift (`_has_cloud_drift` does), because each has one: all light documents of
+    /// Anno 1800 with `<CloudShadowParams>` give them a speed (y) of 0.9 to 2.0, read on 2026-12-27.
+    /// Only a light whose clouds cannot be read (the journal says so) still shows the button.
     fn plays_anything(&self) -> bool {
         let now = self.now.get();
         let clouds = self.which.get() == Some(Which::Anno1800) && now.wishes.time().is_some();
@@ -3101,7 +3104,8 @@ impl State {
 
     /// What was looked at last. A favorite is listed there already.
     fn recent(&self) -> Vec<Marked> {
-        let (starred, mut all) = (self.starred(), self.called_now(marked::listed(&self.marked(RECENT).1)));
+        let (starred, mut all) =
+            (self.starred(), self.called_now(marked::listed(&self.marked(RECENT).1)));
         all.retain(|own| !marked::holds(&starred, &own.0));
         all
     }
@@ -3272,12 +3276,18 @@ impl State {
                             let of = |(at, own): (usize, &String)| {
                                 Line::choice(own.as_str(), is(own), Does::Language(Some(at)))
                             };
-                            let usual = Line::choice(crate::language::usual(shelf.game.which), kept.is_none(), Does::Language(None));
-                            let all = std::iter::once(usual).chain(names.iter().enumerate().map(of));
+                            let usual = Line::choice(
+                                crate::language::usual(shelf.game.which),
+                                kept.is_none(),
+                                Does::Language(None),
+                            );
+                            let all =
+                                std::iter::once(usual).chain(names.iter().enumerate().map(of));
                             Line::Inside("Language of the names".into(), all.collect())
                         }
                         None => {
-                            let why = "Language of the names: English (those of the game were not found)";
+                            let why =
+                                "Language of the names: English (those of the game were not found)";
                             Line::new(why, "", Does::NotNow)
                         }
                     });

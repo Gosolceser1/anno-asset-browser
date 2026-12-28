@@ -21,6 +21,7 @@ pub mod library;
 mod limiter;
 pub mod media;
 pub mod mixer;
+pub mod names;
 mod output;
 pub mod player;
 pub mod rules;
