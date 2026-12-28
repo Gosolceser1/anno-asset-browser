@@ -1061,4 +1061,4 @@ The ground of a show is the height 0 there, not the top of the tiles' railings: 
 | Hologram build-up | | is built up with the rest | |
 | Into a black hole | | is swallowed at the end, as paving always was | |
 
-The railings that are part of a tile stay with it. Rubble that falls beside the quay lies on the height 0 and not in the water. The fence of `agriculture_01_field_06` flies.
+The railings that are part of a tile stay with it. OPEN: rubble that falls over the edge of the quay stops in the air at the height 0, beside its wall (seen from close by on `kontor_02`, 7 s). The fence of `agriculture_01_field_06` flies.
