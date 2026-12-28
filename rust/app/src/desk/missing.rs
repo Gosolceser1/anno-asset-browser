@@ -333,6 +333,8 @@ fn told(
     let hidden = named(&found.left_out, |own| !matches!(own, Unseen::Off | Unseen::Unread));
     let off = named(&found.left_out, |own| own == Unseen::Off);
     let unlit = named(&found.left_out, |own| own == Unseen::Unread);
+    let known: Vec<String> =
+        found.not_drawn.iter().cloned().collect::<BTreeSet<_>>().into_iter().collect();
     let shown_elsewhere = "the game shows these in another state, look or sequence; no fault";
     let lists = [
         ("Missing", "named by the game's files and not in its archives", &missing),
@@ -347,6 +349,7 @@ fn told(
         ("Hidden while this plays, by name", shown_elsewhere, &hidden),
         ("Effects that are off, by name", "no fault", &off),
         ("Lights that cannot be read, by name", "they are not drawn", &unlit),
+        ("Known and not drawn yet", "read, and left out for the reason given", &known),
     ];
     let limited = lists.map(|own| (own, LISTED)).into_iter().chain(names.map(|own| (own, NAMED)));
     for ((title, about, own), most) in limited {

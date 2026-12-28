@@ -278,7 +278,10 @@ pub fn light(now: Now, at_night: usize) -> Vec<Line> {
     lines.extend([
         // Two options of the games themselves; the second is of Anno 1800 alone.
         turns("Fix Sun Position", "", own.fixed_sun, Sees::FixedSun),
-        turns("With electricity (Anno 1800)", "", own.electric, Sees::Electric),
+        only(
+            now.which != Some(Which::Anno117),
+            turns("With electricity (Anno 1800)", "", own.electric, Sees::Electric),
+        ),
         Line::Rule,
         turns("Edge smoothing", "", own.smooth, Sees::Smooth),
         v_sync(now.waits),
@@ -497,6 +500,13 @@ mod tests {
 
     fn of(now: Now) -> [Vec<Line>; 2] {
         [more(now, Vec::new(), Vec::new()), view(now, Vec::new(), &Picked::default(), [false; 4])]
+    }
+
+    #[test]
+    fn electricity_is_of_anno_1800_alone() {
+        let of = |which| light(Now { which: Some(which), ..Now::default() }, 0);
+        assert_eq!(grey(&of(Which::Anno117)), ["With electricity (Anno 1800)"]);
+        assert!(grey(&of(Which::Anno1800)).is_empty());
     }
 
     #[test]
