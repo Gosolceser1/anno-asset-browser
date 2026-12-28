@@ -122,9 +122,15 @@ waits for those. The main chat adds a job when the program needs one.
     *Waits:* a new reader in `rust/files/src/` (helper `files`, F0b). Today `gate_stone_empty` opens empty.
     *Wanted:* (a) the reader and its fields (`Position`, `Length` and what stands beside them); (b) how Position and Length become the place and turn of the file on the object; (c) when it is left out.
     *Record in:* the doc that `117 about MeshGraphStyle` names; none: `docs/anno117/engine/`.
+80. `[ ]` **Anno 1800: the quay or paving under a building** (the user: everything missing on an object; the largest row, 165 objects; from the main chat, 22:40).
+    *Waits:* a new reader in `rust/files/src/` (helper `files`, F0b), then the ground of `drawing`. Our docs have nothing on it.
+    *What one sees then:* the quay or the paving under harbour and production buildings.
+    *Known (leads):* `Blocking/GroundDecalAsset` (reader 0x142077100, field +0x1c), also `GroundDecalInvisible`; for example asset 100446 "Quay System Base": `CfgFileName` quay_system_01.cfg, `DecalMapping` data/config/street/quay_new.txt.bin, `DecalVariation` quay_new_var.txt, `StyleRows` and `StyleCols` 8, `IsGroundDecal` 1.
+    *Wanted:* (a) on which tiles of the building's ground plan the game lays it; (b) how DecalMapping turns the neighbours of a tile into one of the 8 x 8 pictures and its turn, and the layout of the .txt.bin (count the file against it); (c) when DecalVariation picks another picture; (d) when GroundDecalInvisible counts instead.
+    *Record in:* the doc that `1800 about GroundDecalAsset` names; none: a new part in `docs/anno1800/engine/rendering/`, in the map of the ground there.
 
 
-Queue: 73, 74 first (the user waits for the guns), then 72, 75, 76, 77, 78, 79 (from the main chat, 2026-12-27, 22:15). 76 to 79 do not need each other: one subagent each, and a piece for yourself. What is closed stands under "Finished jobs" and in `mail.md`.
+Queue: 73, 74 first (the user waits for the guns), then 80 (the largest row), 76, 77, 78, 79, 72, 75 (from the main chat, 2026-12-27, 22:40). 76 to 80 do not need each other: one subagent each, and a piece for yourself. What is closed stands under "Finished jobs" and in `mail.md`.
 
 ### The rules (only these four are fixed)
 
