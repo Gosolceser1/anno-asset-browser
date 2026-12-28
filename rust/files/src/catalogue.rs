@@ -18,6 +18,7 @@ use crate::on_water;
 use crate::opens_117::{self, Opens};
 use crate::plans;
 use crate::program::Program;
+use crate::scenarios_1800;
 use crate::struck_117::{self, Struck};
 use crate::shakes_117::{self, Shakes};
 
@@ -80,6 +81,8 @@ pub struct Thing {
 pub struct Catalogue {
     /// What there is to tell of names in another language than English.
     pub names_told: Option<String>,
+    /// How many objects are only in scenarios, or why they are not known. `None` for Anno 117.
+    pub scenarios_told: Option<String>,
     /// By group and name, those of rank `Other` last.
     pub things: Vec<Thing>,
     /// The .cfg files that no asset names, by name.
@@ -116,6 +119,9 @@ pub struct Catalogue {
     /// Which look of a thing each of them is, and who else has it.
     pub looks: Looks,
 }
+
+/// The `guid` of what only a scenario has: the number of its asset belongs to something else, or is only there then.
+const OF_SCENARIO: i64 = 0;
 
 /// An asset as assets.xml has it.
 struct Asset {
@@ -189,27 +195,30 @@ fn all_looks(things: &[Thing], assets: &[Asset]) -> Looks {
 }
 
 fn asset(guid: i64, base: i64, text: &[u8], game: &Game) -> Asset {
-    let node = Node::read(&String::from_utf8_lossy(text));
+    of_node(guid, base, &Node::read(&String::from_utf8_lossy(text)), game)
+}
+
+fn of_node(guid: i64, base: i64, node: &Node, game: &Game) -> Asset {
     let mut own = Vec::new();
-    files(&node, game, &mut own);
+    files(node, game, &mut own);
     let start = node.find("defaultsequence").map_or(String::new(), |own| own.text.to_lowercase());
     let menu = node.find("buildingcategoryname").map_or("", |own| &own.text);
     Asset {
         guid,
         base,
         template: node.value("template").into(),
-        name: plain(at(&node, &["values", "standard", "name"])),
-        text: at(&node, &["values", "text", text_tag(game.which)]).into(),
+        name: plain(at(node, &["values", "standard", "name"])),
+        text: at(node, &["values", "text", text_tag(game.which)]).into(),
         menu: menu.into(),
-        icon: at(&node, &["values", "standard", "iconfilename"]).into(),
+        icon: at(node, &["values", "standard", "iconfilename"]).into(),
         files: own,
-        looks: looks(&node, |own| game.has(own)),
+        looks: looks(node, |own| game.has(own)),
         start,
         opens: match game.which {
             Which::Anno1800 => Default::default(),
             Which::Anno117 => opens_117::Own::of(node.child("values")),
         },
-        fall: at(&node, &["values", "building", "steepnessmaxheightdiff"]).parse().ok(),
+        fall: at(node, &["values", "building", "steepnessmaxheightdiff"]).parse().ok(),
         struck: match game.which {
             Which::Anno1800 => Default::default(), // `OnImpact` there: another rule
             Which::Anno117 => struck_117::Said::of(node.child("values")),
@@ -220,7 +229,7 @@ fn asset(guid: i64, base: i64, text: &[u8], game: &Game) -> Asset {
         },
         on_water: on_water::of(node.child("values")),
         lasts: plans::LASTS.map(|tag| {
-            let own = at(&node, &["values", "mesh", &tag.to_lowercase()]).parse::<f64>();
+            let own = at(node, &["values", "mesh", &tag.to_lowercase()]).parse::<f64>();
             own.ok().map(|own| own / 1000.0)
         }),
     }
@@ -234,6 +243,32 @@ fn text_tag(which: Which) -> &'static str {
     match which {
         Which::Anno1800 => "textoverride",
         Which::Anno117 => "oasisid",
+    }
+}
+
+impl Asset {
+    /// It is a copy of *from*, over which lies what it says itself.
+    fn takes(&mut self, from: &Self) {
+        for (own, from) in [
+            (&mut self.template, &from.template),
+            (&mut self.menu, &from.menu),
+            (&mut self.icon, &from.icon),
+            // `text_tag`: a number that is not said stays that of the base (0x1429c7c21 of Anno 117 copies all).
+            (&mut self.text, &from.text),
+        ] {
+            if own.is_empty() {
+                own.clone_from(from);
+            }
+        }
+        if self.files.is_empty() {
+            self.files.clone_from(&from.files);
+            self.looks.clone_from(&from.looks);
+        }
+        self.fall = self.fall.or(from.fall);
+        self.destroyed.fills(&from.destroyed);
+        self.struck.fills(&from.struck);
+        self.on_water = self.on_water.or(from.on_water);
+        self.lasts = [0, 1].map(|at| self.lasts[at].or(from.lasts[at]));
     }
 }
 
@@ -269,6 +304,47 @@ fn inherit(assets: &mut [Asset]) {
             base = from.base;
         }
     }
+}
+
+/// Anno 1800: what the scenario in *node* shows with files that none of *assets* has, each called as it is there. The
+/// second number: how many lie over an asset without a file, which gives neither name nor group.
+fn of_scenario(node: &Node, assets: &[Asset], game: &Game) -> (Vec<Asset>, usize) {
+    fn gather<'a>(node: &'a Node, found: &mut Vec<&'a Node>) {
+        for one in &node.children {
+            if one.name == "asset" { found.push(one) } else { gather(one, found) }
+        }
+    }
+    let known: HashSet<&str> = assets.iter().flat_map(|one| &one.files).map(String::as_str).collect();
+    let by_guid: HashMap<i64, &Asset> = assets.iter().map(|one| (one.guid, one)).collect();
+    let (mut all, mut found, mut lost) = (Vec::new(), Vec::new(), 0);
+    gather(node, &mut all);
+    for one in all {
+        let mut own = of_node(OF_SCENARIO, OF_SCENARIO, one, game);
+        own.files.retain(|file| !known.contains(file.as_str()));
+        if own.files.is_empty() {
+            continue;
+        }
+        let number = |tag: &str| one.value(tag).parse::<i64>().ok();
+        let base = number("baseassetguid").or_else(|| number("scenariobaseassetguid"));
+        let from = base.and_then(|base| by_guid.get(&base));
+        if let Some(from) = from {
+            own.takes(from);
+            if own.name.is_empty() {
+                own.name.clone_from(&from.name);
+            }
+        }
+        if own.template.is_empty() {
+            lost += 1;
+            continue;
+        }
+        if own.text.is_empty() {
+            // Without another number it is called by that of the asset itself.
+            let guid = at(one, &["values", "standard", "guid"]);
+            own.text = if guid.is_empty() { from.map_or(String::new(), |own| own.guid.to_string()) } else { guid.into() };
+        }
+        found.push(own);
+    }
+    (found, lost)
 }
 
 /// An asset begins as a copy of its template, and what it says itself lies over that: Anno 117 0x142a2d5f0, 0x1429c73d0,
@@ -592,7 +668,13 @@ impl Catalogue {
         let nodes = Node::read(&templates);
         groups(&nodes, "", &mut by_template);
         let raw = game.together(from.assets)?;
-        let (assets, shakes) = thread::scope(|scope| {
+        let (assets, shakes, scenarios) = thread::scope(|scope| {
+            let scenarios = (game.which == Which::Anno1800).then(|| {
+                scope.spawn(|| {
+                    let files = scenarios_1800::files(&Program::open(&game.exe())?, &raw)?;
+                    files.iter().map(|own| Ok(Node::read(&text(own)?))).collect::<Result<Vec<Node>, String>>()
+                })
+            });
             let shakes = (game.which == Which::Anno117).then(|| {
                 scope.spawn(|| {
                     let noise = Program::open(&game.exe()).ok().and_then(|own| Noise::read(&own));
@@ -600,9 +682,21 @@ impl Catalogue {
                 })
             });
             let assets = read_assets(&raw, game);
-            (assets, shakes.map(|own| own.join().expect("the shakes").unwrap_or_default()))
+            let shakes = shakes.map(|own| own.join().expect("the shakes").unwrap_or_default());
+            (assets, shakes, scenarios.map(|own| own.join().expect("the scenarios")))
         });
         let mut assets = assets.ok_or_else(|| format!("{}: not readable", from.assets))?;
+        let of_main = assets.len();
+        let scenarios_told = scenarios.map(|own| match own {
+            Ok(all) => {
+                let found: Vec<_> = all.iter().map(|one| of_scenario(one, &assets, game)).collect();
+                let lost: usize = found.iter().map(|own| own.1).sum();
+                assets.extend(found.into_iter().flat_map(|own| own.0));
+                let own = assets.len() - of_main;
+                format!("{} scenarios: {own} objects with files of their own, {lost} without a name", all.len())
+            }
+            Err(why) => why,
+        });
         of_templates(game.which, &nodes, &mut assets);
         let named: HashSet<&str> = assets.iter().flat_map(|one| &one.files).map(String::as_str).collect();
         let is_copy = |name: &str| name.strip_prefix("shared/").is_some_and(|rest| game.has(&format!("data/{rest}")));
@@ -613,7 +707,7 @@ impl Catalogue {
             .collect();
         others.sort_unstable();
         let (mut files, mut places): (Vec<(String, Vec<i64>)>, HashMap<String, usize>) = Default::default();
-        for one in &assets {
+        for one in &assets[..of_main] {
             for file in &one.files {
                 let place = *places.entry(file.clone()).or_insert(files.len());
                 if place == files.len() {
@@ -684,8 +778,8 @@ impl Catalogue {
             Some((_, Err(why))) => names_told = Some(format!("NOT FOUND, so the names are English: {why}")),
             None => {}
         }
-        let looks = all_looks(&things, &assets);
-        Ok(Self { names_told, looks, plans, facing, on_water, lasts, things, others, owner: owner(game.which, &raw), sequences, shakes, falls, destroyed, struck, starts, opens, opens_usual, named: files, places })
+        let looks = all_looks(&things, &assets[..of_main]);
+        Ok(Self { names_told, scenarios_told, looks, plans, facing, on_water, lasts, things, others, owner: owner(game.which, &raw), sequences, shakes, falls, destroyed, struck, starts, opens, opens_usual, named: files, places })
     }
 
     /// The assets that show the file *cfg*, in the order of assets.xml.
@@ -966,7 +1060,9 @@ fn things(assets: &[Asset], shown: &HashMap<&str, String>, by_template: &HashMap
         }
         let thing = &mut found[number];
         thing.rank = thing.rank.min(rank);
-        thing.guids.push(one.guid);
+        if one.guid != OF_SCENARIO {
+            thing.guids.push(one.guid);
+        }
         if thing.icon.is_empty() {
             thing.icon.clone_from(&one.icon);
         }
@@ -1150,6 +1246,35 @@ mod tests {
         inherit(&mut all);
         assert_eq!(all.each_ref().map(|one| one.template.as_str()), ["Farm"; 3]);
         assert_eq!(all.each_ref().map(|one| one.files[0].as_str()), ["a.cfg", "b.cfg", "b.cfg"]);
+    }
+
+    /// Files of a scenario have the name that they have there, else that of what they stand for.
+    #[test]
+    #[ignore = "needs Anno 1800"]
+    fn what_only_scenarios_have_is_called_as_there() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            let begins = std::time::Instant::now();
+            let own = Catalogue::read_in(&game, None).unwrap();
+            println!("SCENARIOS {:?}: {:?}, {:?}, {} others", game.which, own.scenarios_told, begins.elapsed(), own.others.len());
+            if game.which == Which::Anno117 {
+                // No asset of it names such a file, so there is nothing to lay over the others.
+                let raw = game.bytes(sources(game.which).assets).unwrap();
+                assert!(plans::memmem(&raw, b"<ScenarioAssetFile>").is_none());
+                assert!(own.scenarios_told.is_none());
+                continue;
+            }
+            for file in own.things.iter().flat_map(|one| &one.files).filter(|own| own.contains("/scenario") || own.contains("/eoy21/")) {
+                let thing = own.things.iter().find(|one| one.files.contains(file)).unwrap();
+                println!("SCENARIO {file}: {} ({}) {:?} {}", thing.name, thing.group, thing.guids, thing.files.len());
+            }
+            let called = |end: &str| {
+                let own = own.things.iter().find(|one| one.files.iter().any(|own| own.ends_with(end)));
+                own.map(|own| own.name.as_str())
+            };
+            assert_ne!(called("/goat_farm.cfg"), None);
+            assert_ne!(called("/goat_farm.cfg"), called("/agriculture_colony01_09.cfg"));
+        }
     }
 
     #[test]

@@ -90,7 +90,7 @@ impl Shelf {
             let damaged = game.unread().iter().map(|own| format!("\n{}", own.why));
             why + &damaged.collect::<String>()
         })?;
-        catalogue.names_told.iter().for_each(|own| say(own));
+        catalogue.names_told.iter().chain(&catalogue.scenarios_told).for_each(|own| say(own));
         Ok(Self {
             catalogue,
             regions,

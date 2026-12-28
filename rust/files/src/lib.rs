@@ -135,6 +135,7 @@ pub mod rdp;
 pub mod regions;
 pub mod ripples_117;
 pub mod samples;
+pub mod scenarios_1800;
 pub mod scene;
 pub mod sequence;
 pub mod shader_text;
