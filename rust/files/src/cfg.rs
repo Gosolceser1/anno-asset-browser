@@ -108,7 +108,7 @@ impl Node {
         self.value(name).parse().ok()
     }
 
-    fn numbers<const N: usize>(&self, name: &str, axes: [char; N], without: [f64; N]) -> [f64; N] {
+    pub(crate) fn numbers<const N: usize>(&self, name: &str, axes: [char; N], without: [f64; N]) -> [f64; N] {
         std::array::from_fn(|axis| {
             self.number(&format!("{name}.{}", axes[axis])).unwrap_or(without[axis])
         })

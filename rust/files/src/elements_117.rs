@@ -50,6 +50,26 @@ fn stood_on(asset: &Node) -> Vec<String> {
     files.filter(|own| !own.is_empty()).map(|own| resolved("", own)).collect()
 }
 
+/// The gate in a wall of Anno 117: for each .cfg of such an asset the file of the gate (`MeshGraphStyle/
+/// AdditionalConfigs`, items read at 0x14b1b26f0). The game puts it at `Position` between the two ends of its piece of
+/// wall (0x14248d570); it is in the middle in all of them, so here it stands in the middle of the object.
+pub fn gates(text: &[u8], game: &Game) -> Option<HashMap<String, String>> {
+    let mut assets = Assets::read(text, b"<AdditionalConfigs")?;
+    let gate = |own: &Node| {
+        let list = down(own, &["values", "meshgraphstyle", "additionalconfigs"]);
+        let files = list.into_iter().flat_map(|own| &own.children).map(|own| own.value("configfile"));
+        files.filter(|own| !own.is_empty()).map(|own| resolved("", own)).collect::<Vec<_>>()
+    };
+    let mut found = HashMap::new();
+    for line in assets.with_tag() {
+        let Some(gate) = assets.first(&line, gate).into_iter().next() else { continue };
+        for file in assets.first(&line, |own| inherited::files(own, game)) {
+            found.entry(file).or_insert_with(|| gate.clone());
+        }
+    }
+    Some(found)
+}
+
 fn crew(actor: &Node) -> Crew {
     let list = actor.child("preconfiguredelements").into_iter().flat_map(|own| &own.children);
     let shown = list.filter(|own| own.name == "item" && !is_on(own, "alwayshide"));
@@ -89,6 +109,29 @@ mod tests {
         );
         let node = Node::read(&text);
         assert_eq!(stood_on(node.child("asset").unwrap_or(&node)), ["data/gate.cfg"]);
+    }
+
+    /// Each piece of wall with a gate, and all that is shown on it.
+    #[test]
+    #[ignore = "needs the installed game"]
+    fn walls_have_their_gates() {
+        let games = std::env::var("ANNO_GAMES").unwrap();
+        let mut games = games.split(';').map(|own| Game::open(own.as_ref()).unwrap());
+        let game = games.find(|own| own.which == Which::Anno117).unwrap();
+        let gates = gates(&game.bytes(catalogue::sources(game.which).assets).unwrap(), &game).unwrap();
+        let mounts = Mounts::read(&game).unwrap();
+        let mut files: Vec<_> = gates.iter().collect();
+        files.sort_unstable();
+        for (file, gate) in files {
+            let models = crate::cfg::Node::read(&String::from_utf8_lossy(&game.bytes(file).unwrap()));
+            let mut own = Vec::new();
+            crate::parts::gather(&models, "model", &mut own);
+            let found = mounts.on(file, None, &game);
+            let shown: Vec<_> = found.all.iter().filter_map(|own| own.cfg.rsplit('/').next()).collect();
+            println!("GATE {file}: {} models of its own, {gate}, {shown:?}, {:?} {:?}", own.len(), found.told, found.notes);
+            assert!(game.has(gate), "{gate}");
+        }
+        assert!(!gates.is_empty());
     }
 
     /// Each building with such a list, and what of it is shown.

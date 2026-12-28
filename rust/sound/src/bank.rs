@@ -51,6 +51,8 @@ pub enum Prop {
     OutputBusVolume,
     /// The number of the object with its curves by distance.
     Attenuation,
+    /// By how much those curves are longer: the engine divides the distance by it (Anno 117, 0x144fd7c85, 0x14506a56f).
+    Stretch,
     /// How much it takes away, 0 to 100.
     Filter(Filter),
     /// How much louder the high tones are as a whole (Anno 117).
@@ -82,6 +84,8 @@ pub struct Unsaid {
     pub silent: f64,
     /// Percent that the place of a sound counts. None: a game whose banks are not asked for it.
     pub share: Option<f64>,
+    /// `Prop::Stretch`. None: a game whose banks are not asked for it.
+    pub stretch: Option<f64>,
 }
 
 impl Unsaid {
@@ -93,17 +97,19 @@ impl Unsaid {
     ) -> Result<Self, String> {
         let numbers: Vec<u8> = known.iter().map(|own| own.number).collect();
         let all = table(&numbers)?;
-        let (mut chance, mut loops, mut share) = (None, None, None);
+        let (mut chance, mut loops, mut share, mut stretch) = (None, None, None, None);
         for (own, raw) in known.iter().zip(all) {
             match own.prop {
                 Prop::Probability => chance = Some(f32::from_bits(raw).into()),
                 Prop::Loop => loops = Some((raw as i32).into()),
                 Prop::Share => share = Some(f32::from_bits(raw).into()),
+                Prop::Stretch => stretch = Some(f32::from_bits(raw).into()),
                 _ if raw != 0 => return Err(format!("the property {:#x} begins at {raw:#x}", own.number)),
                 _ => {}
             }
         }
-        chance.zip(loops).map(|(chance, loops)| Self { chance, loops, silent, share }).ok_or_else(|| "not in the table".into())
+        let found = chance.zip(loops).map(|(chance, loops)| Self { chance, loops, silent, share, stretch });
+        found.ok_or_else(|| "not in the table".into())
     }
 }
 
@@ -756,7 +762,7 @@ mod tests {
             })
         };
         let half = 50.0_f32.to_bits();
-        assert_eq!(read([0, half, 2]), Ok(Unsaid { chance: 50.0, loops: 2, silent: -99.0, share: None }));
+        assert_eq!(read([0, half, 2]), Ok(Unsaid { chance: 50.0, loops: 2, silent: -99.0, share: None, stretch: None }));
         assert!(read([half, half, 2]).is_err());
     }
 
