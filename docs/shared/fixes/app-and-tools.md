@@ -1590,3 +1590,25 @@ angle (217 degrees in `camera.rs`), so many buildings showed their back or side.
   `the_picture_never_covers_the_whole_screen`.
 - NOT SEEN on a screen yet: a window on no screen cannot show it; the user tries it with F11. Not measured: the three choices of V-sync
   in full screen with the free row (the renderer chat measures with and without it).
+
+## Blender from the Rust program (F14, 2026-12-28)
+
+- **Where it looks.** The add-on is `tools/blender-addons/io_annocfg`, the scripts are `tools/blender-scripts`. The program looks for the
+  two folders in its own folder and in every folder above it. Who copies only `tools/bin` elsewhere loses Blender; with the two folders in
+  a folder `tools` beside the program it works again.
+- **Mended:** it said "the scripts for Blender are missing". Now the message says which folders to copy, into which folder, and where they
+  were looked for (`beside` in `rust/app/src/blender.rs`). Setting up the add-on asks only for the add-on, the check and the still picture
+  for both. Test `what_is_missing_for_blender_is_told_with_its_places`.
+- **Proof, by v0.0.15 as installed with Blender 5.3.1, no window of ours on a screen, settings of its own for Blender:**
+
+| what | Theatre (117, `theatre_01.cfg`) | Heavy Weapons Factory (1800, `heavy_06.cfg`) |
+|---|---|---|
+| "Check the object in Blender": opened, saved, opened again, exported | 118 of 118 parts, 126.1 s | 63 of 63 parts, 26.0 s |
+| what Blender itself counts | 1,417 objects, 166,393 surfaces, 142 of 142 pictures | 199 objects, 45,014 surfaces, 11 of 11 pictures |
+| the saved file | 213 materials, 527.1 MiB | 24 materials, 196.8 MiB |
+| "Still picture (Blender)" | 2560 x 1440, looked at: walls, roofs, people, trees | 2560 x 1440, looked at: walls, chimneys, crane, guns |
+| Launch Blender | started, answers, add-on set up | not tried apart |
+
+- What is not in the file is listed by the program itself (effects of particles, ways that people walk, the movement of crowds, and more).
+- The user's own Blender folder has the same files, sizes and times as before the runs.
+- NOT checked: the add-on's own panels in the open Blender by hand; other versions of Blender than 5.3; a computer without Blender.

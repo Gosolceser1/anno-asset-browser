@@ -563,6 +563,156 @@ mod tests {
         View { place: [0.0, high, away], ahead: [0.0, -high / long, -away / long] }
     }
 
+    fn span(own: [f64; 2], dots: usize) -> String {
+        format!("{:.dots$}..{:.dots$}", own[0] + 0.0, own[1] + 0.0)
+    }
+
+    fn spans(own: &[[f64; 2]], dots: usize) -> String {
+        let mut all: Vec<_> = own.iter().map(|own| format!("'{}'", span(*own, dots))).collect();
+        all.sort();
+        format!("[{}]", all.join(", "))
+    }
+
+    fn waits(own: &tree::Wait) -> String {
+        format!("wait {:.3}+{}", own.least, span(own.range, 3))
+    }
+
+    /// A line for each node, as chats/files/tools/sounds_py.py writes them for the Python program.
+    fn told_tree(own: Option<&Item>, at: &str, lines: &mut Vec<String>) {
+        let Some(own) = own else { return lines.push(format!("{at} -")) };
+        let inside = |all: &[&Item], lines: &mut Vec<String>| {
+            let all = all.iter().enumerate();
+            all.for_each(|(number, own)| told_tree(Some(own), &format!("{at}.{number}"), lines));
+        };
+        match own {
+            Item::Voice(own) => lines.push(format!(
+                "{at} V {} media {} from {} lang {} silence {:.3} loops {}+{}..{} dB {:.2} +{} cents {:.1} +{} {}",
+                own.id,
+                own.source.media,
+                own.source.stream,
+                u8::from(own.source.is_speech),
+                own.source.silence.unwrap_or(0.0),
+                own.loops,
+                own.loops_range[0],
+                own.loops_range[1],
+                own.volume + 0.0,
+                spans(&own.volume_ranges, 2),
+                own.pitch + 0.0,
+                spans(&own.pitch_ranges, 1),
+                waits(&own.wait)
+            )),
+            Item::Row(own) => {
+                let turns = &own.turns;
+                let weights: Vec<_> = own.choices.iter().map(|own| own.0).collect();
+                lines.push(format!(
+                    "{at} R {} random {} on {} loops {}+{}..{} between {:.1}+{} mode {} avoid {} shuffle {} over {} \
+                     back {} global {} {} weights {weights:?}",
+                    own.id,
+                    u8::from(turns.mode == 0),
+                    u8::from(own.is_continuous()),
+                    turns.loops,
+                    turns.loops_range[0],
+                    turns.loops_range[1],
+                    turns.transition,
+                    span(turns.transition_range, 1),
+                    turns.transition_mode,
+                    turns.avoid_repeat,
+                    turns.random_mode,
+                    u8::from(own.starts_over()),
+                    u8::from(own.turns_back()),
+                    u8::from(own.is_global()),
+                    waits(&own.wait)
+                ));
+                for (number, own) in own.choices.iter().enumerate() {
+                    told_tree(own.1.as_ref(), &format!("{at}.{number}"), lines);
+                }
+            }
+            Item::Layer(wait, own) => {
+                lines.push(format!("{at} L {} of {}", waits(wait), own.len()));
+                inside(&own.iter().collect::<Vec<_>>(), lines);
+            }
+            Item::Chance(share, own) => {
+                lines.push(format!("{at} C {share:.3}"));
+                inside(&[own], lines);
+            }
+            Item::Late(range, own) => {
+                lines.push(format!("{at} T {}..{}", range[0], range[1]));
+                inside(&[own], lines);
+            }
+        }
+    }
+
+    fn told_event(guid: i64, own: Option<&Event>, lines: &mut Vec<String>) {
+        let Some(own) = own else { return lines.push(format!("EVENT {guid} NONE")) };
+        lines.push(format!("EVENT {guid} {} looped {}", own.name, u8::from(own.is_looped)));
+        for (number, (after, item)) in own.playback.items.iter().enumerate() {
+            let at = format!("EVENT {guid} [{number}]");
+            lines.push(format!("{at} after {after:.3}"));
+            told_tree(Some(item), &at, lines);
+        }
+    }
+
+    /// What the Python program says that objects play, and what we say, a line each: ANNO_GAMES as above, and in the
+    /// folder ANNO_SOUNDS for each game `python_<game>.txt`, whose lines `OBJECT <file> | <sequence> | <parts>` say which
+    /// objects. Ours goes into `rust_<game>.txt` beside it, and every sound of the game into `events_<game>.txt`.
+    #[test]
+    #[ignore = "reads the installed games, and what Python wrote"]
+    fn what_objects_play_line_by_line() {
+        let to = std::path::PathBuf::from(std::env::var("ANNO_SOUNDS").unwrap());
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let own = Arc::new(Library::open(Path::new(folder)).unwrap());
+            let game = if own.game.which == Which::Anno1800 { "1800" } else { "117" };
+            let asked = std::fs::read_to_string(to.join(format!("python_{game}.txt"))).unwrap();
+            let (around, mut lines) = (Around::default(), Vec::new());
+            for line in asked.lines().filter_map(|own| own.strip_prefix("OBJECT ")) {
+                let [cfg, sequence, files] = line.splitn(3, " | ").collect::<Vec<_>>()[..] else { panic!("{line}") };
+                let play = Play { sequence: sequence.parse().ok(), ..Play::default() };
+                let files = files.split(';').filter(|own| !own.is_empty()).map(str::to_owned).collect();
+                let object = Asked { cfg: cfg.into(), files, play, ..Asked::default() };
+                let set = own.set(&object, &around);
+                lines.push(format!("OBJECT {line}"));
+                let playing = own.playing(cfg, &own.shows(cfg, &object.play).0);
+                let index = own.rules().index();
+                let mut guids = Vec::new();
+                for list in playing.loops.iter().chain(&playing.once) {
+                    for guid in index.sounds_of(&cfg.to_lowercase(), list) {
+                        lines.push(format!("LIST {} {guid}", list.to_lowercase()));
+                        guids.push(guid);
+                    }
+                }
+                for (cue, is_looped) in &set.cues {
+                    let end = cue.end.map_or("None".into(), |own| format!("{own:.3}"));
+                    lines.push(format!(
+                        "CUE {} {} at {:.3} looped {} length {:.3} repeats {} speed {:.3} end {end} lead {:.3}",
+                        cue.cfg.to_lowercase(),
+                        cue.guid,
+                        cue.start,
+                        u8::from(*is_looped),
+                        cue.length,
+                        u8::from(cue.repeats),
+                        cue.speed,
+                        cue.lead
+                    ));
+                    guids.push(cue.guid);
+                }
+                lines.extend(set.extras.iter().map(|own| format!("EXTRA {}", own.to_lowercase())));
+                let (told, mut seen) = (own.told(&playing.values, &around), HashSet::new());
+                for guid in guids.into_iter().filter(|own| seen.insert(*own)) {
+                    told_event(guid, own.event(guid, &told, &mut Vec::new()).as_ref(), &mut lines);
+                }
+            }
+            std::fs::write(to.join(format!("rust_{game}.txt")), lines.join("\n") + "\n").unwrap();
+            let (mut all, mut lines) = (own.rules().index().audio.keys().copied().collect::<Vec<_>>(), Vec::new());
+            all.sort_unstable();
+            for guid in all {
+                let (told, mut notes) = (own.told(&Values::default(), &around), Vec::new());
+                told_event(guid, own.event(guid, &told, &mut notes).as_ref(), &mut lines);
+                lines.extend(notes.iter().map(|own| format!("NOTE {guid} {own}")));
+            }
+            std::fs::write(to.join(format!("events_{game}.txt")), lines.join("\n") + "\n").unwrap();
+        }
+    }
+
     /// ANNO_GAMES: folders of games, `;` between them. What the weapons and buildings of both games have, and what a show
     /// plays on what has nothing.
     #[test]
