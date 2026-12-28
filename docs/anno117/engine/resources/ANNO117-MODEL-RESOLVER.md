@@ -1,5 +1,18 @@
 # ANNO 117 — model resolver (Anno117.exe)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. `.fbx` → `.rdm`: same stem, extension replaced — PROVEN](#1-fbx--rdm-same-stem-extension-replaced--proven)
+- [2. Which files are the levels of a mesh — PROVEN (installed exe, 2026-12-26)](#2-which-files-are-the-levels-of-a-mesh--proven-installed-exe-2026-12-26)
+- [3. What was called the model loader is the studio's own tool — PROVEN (installed exe, 2026-12-26)](#3-what-was-called-the-model-loader-is-the-studios-own-tool--proven-installed-exe-2026-12-26)
+- [4. `.cfg` / `.bfg` companion — the question the fifth review left open](#4-cfg--bfg-companion--the-question-the-fifth-review-left-open)
+- [5. `.ifo` — a name, not a consumer](#5-ifo--a-name-not-a-consumer)
+- [6. Viewer status](#6-viewer-status)
+- [7. Next steps](#7-next-steps)
+- [8. Job 118 (2026-12-27, installed `tools/Anno117.exe`): CModelManager request path, missing files, viewer guesses](#8-job-118-2026-12-27-installed-toolsanno117exe-cmodelmanager-request-path-missing-files-viewer-guesses)
+<!-- contents: end -->
+
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
 
 > **Evidence-base correction (2026-12-05; supersedes the 2026-11-30 "packed exe" note).** `Anno117.exe` is **not**

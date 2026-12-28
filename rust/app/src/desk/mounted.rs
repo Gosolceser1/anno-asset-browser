@@ -2,7 +2,7 @@
 //! guns, soldiers, parts of ships, crowds. The Python report has only their number.
 use std::collections::BTreeMap;
 
-use anno_files::mounts::{Mount, Mounted};
+use anno_files::mounts::{Mount, Mounted, Until};
 
 /// So many of them are named.
 const NAMED: usize = 20;
@@ -12,7 +12,7 @@ const PLACES: usize = 6;
 
 /// Each file once, with where it stands: "gun.cfg ×2: turret on turret_1, turret_2". What stands
 /// there goes before each place only where it is another one.
-fn rows(all: &[Mount]) -> Vec<String> {
+fn rows<'a>(all: impl IntoIterator<Item = &'a Mount>) -> Vec<String> {
     let mut places: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for own in all {
         places.entry(own.cfg.as_str()).or_default().push(own.label.as_str());
@@ -35,16 +35,30 @@ fn rows(all: &[Mount]) -> Vec<String> {
     places.into_iter().map(row).collect()
 }
 
+/// Those that the game hides *until* there is war or a fight.
+fn hidden(own: &Mounted, until: Until) -> Vec<&Mount> {
+    own.hidden_in_peace().filter(|own| own.1 == until).map(|own| own.0).collect()
+}
+
 /// The lines about it; none for an object that carries nothing of the kind.
 pub fn lines(own: &Mounted) -> Vec<String> {
     let mut lines = Vec::new();
+    let (war, fight) = (hidden(own, Until::War), hidden(own, Until::Fight));
     let lists = [
         ("Put on it by the game", "its own .cfg does not name them", rows(&own.all)),
+        ("Shown here, in the game only in war", "", rows(war.iter().copied())),
+        ("Shown here, by the game's data hidden out of a fight", "", rows(fight.iter().copied())),
         ("To know about them", "", own.told.clone()),
         ("Not put on it", "", own.notes.clone()),
     ];
     for (title, about, rows) in lists.into_iter().filter(|own| !own.2.is_empty()) {
-        let many = if title.starts_with("Put") { own.all.len() } else { rows.len() };
+        // Parts are counted, and a file can be there several times.
+        let many = match title {
+            _ if title.starts_with("Put") => own.all.len(),
+            _ if title.ends_with("war") => war.len(),
+            _ if title.ends_with("fight") => fight.len(),
+            _ => rows.len(),
+        };
         lines.extend([String::new(), format!("{title}: {many}")]);
         if !about.is_empty() {
             lines.push(format!("  ({about})"));
@@ -84,6 +98,12 @@ mod tests {
         assert_eq!(lines[3..5], ["  gun.cfg ×2: gun on a, b", "  mast.cfg: mast"]);
         assert_eq!(lines[6..8], ["To know about them: 1", "  a skin"]);
         assert_eq!(lines[9..], ["Not put on it: 1", "  3 turrets, places for 2"]);
+        let mut own = Mounted { all: own.all, ..Mounted::default() };
+        own.hidden = vec![(0, Until::Fight), (2, Until::Fight), (1, Until::War)];
+        let lines = super::lines(&own);
+        assert_eq!(lines[6..8], ["Shown here, in the game only in war: 1", "  mast.cfg: mast"]);
+        assert_eq!(lines[9], "Shown here, by the game's data hidden out of a fight: 2");
+        assert_eq!(lines[10..], ["  gun.cfg ×2: gun on a, b"]);
         assert!(super::lines(&Mounted::default()).is_empty());
         let many: Vec<Mount> = (1..=9).map(|at| one("gun.cfg", &format!("gun on {at}"))).collect();
         assert_eq!(rows(&many), ["gun.cfg ×9: gun on 1, 2, 3, 4, 5, 6 and 3 more"]);

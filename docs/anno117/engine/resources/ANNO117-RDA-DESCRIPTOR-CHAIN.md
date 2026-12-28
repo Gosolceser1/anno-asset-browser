@@ -1,5 +1,21 @@
 # Anno 117 — the `.rda` 32-byte descriptor chain, validated on all 42 archives
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [0. Result in one paragraph](#0-result-in-one-paragraph)
+- [1. What was measured, with what](#1-what-was-measured-with-what)
+- [2. The record, field by field](#2-the-record-field-by-field)
+- [3. Chain location and termination](#3-chain-location-and-termination)
+- [4. The 1800-paper hypotheses, tested against 117 data](#4-the-1800-paper-hypotheses-tested-against-117-data)
+- [5. Corroboration from the entry side (why the descriptor decode is not self-confirming)](#5-corroboration-from-the-entry-side-why-the-descriptor-decode-is-not-self-confirming)
+- [6. Unknown / unproven](#6-unknown--unproven)
+- [7. Per-archive summary](#7-per-archive-summary)
+- [8. Reproducing every number](#8-reproducing-every-number)
+- [9. Evidence index (claim → source)](#9-evidence-index-claim--source)
+- [10. Relationship to the earlier documents](#10-relationship-to-the-earlier-documents)
+<!-- contents: end -->
+
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
 
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/RDA-DESCRIPTOR-CHAIN.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
@@ -20,12 +36,12 @@ the shipped bytes with a parser written for this task
 (`docs\anno117\scripts\rda_descriptor_probe.py`); it does **not** call the project reader, the
 1800 documentation or any previous script. The install was opened `rb` only. No archive was written,
 extracted or copied. Binary Ninja was not opened; the "one `read 0x20`" fact is taken as given from
-[`RE-NAMES.md`](RE-NAMES.md) (`rda_read_descriptor 0x14830aa30`), not re-derived here.
+`RE-NAMES.md` (`RE-NAMES.md`, not in this project) (`rda_read_descriptor 0x14830aa30`), not re-derived here.
 
 Scope: **the descriptor chain only** — where it starts, how the next descriptor is located, how it
 ends, and what its 32 bytes mean. The 560-byte directory entry is used as corroboration (it must
 parse at the offset the descriptor implies) but its own field labels are
-[`01-CONTAINER.md`](01-CONTAINER.md) §4's subject, not re-established here.
+[`01-CONTAINER.md`](ANNO117-01-CONTAINER.md) §4's subject, not re-established here.
 
 ---
 
@@ -62,7 +78,7 @@ Raw outputs (checked in, machine-readable):
 - `docs\anno117\audit\rda-descriptor-aggregate.json` — totals and histograms
 
 The descriptor is read by the game with a single 32-byte read at the position taken from header
-`+0x310` (`rda_read_descriptor 0x14830aa30`, [`RE-NAMES.md`](RE-NAMES.md) line 17; given). The
+`+0x310` (`rda_read_descriptor 0x14830aa30`, `RE-NAMES.md` (`RE-NAMES.md`, not in this project) line 17; given). The
 walk here uses the same 32-byte stride and does not need that function: the stride is proven
 independently in §1.1.
 
@@ -301,7 +317,7 @@ parses at `descriptorOffset − size`. Independent checks:
 
 The one zero-length member explains why "entries with non-zero size" is 466,328 while "entries in
 live blocks" is 466,329 — the same off-by-one that
-[`01-CONTAINER.md`](01-CONTAINER.md) §4.3 describes. It is a data fact, not a parse failure.
+[`01-CONTAINER.md`](ANNO117-01-CONTAINER.md) §4.3 describes. It is a data fact, not a parse failure.
 
 ---
 
@@ -339,7 +355,7 @@ intent.
 ### 6.5 What was not attempted
 
 - No binary work: the single `read 0x20` and the cursor update are taken from
-  [`RE-NAMES.md`](RE-NAMES.md) and [`01-CONTAINER.md`](01-CONTAINER.md) §2, not re-derived.
+  `RE-NAMES.md` (`RE-NAMES.md`, not in this project) and [`01-CONTAINER.md`](ANNO117-01-CONTAINER.md) §2, not re-derived.
 - No member extraction and no decompression test: the descriptor walk needs neither, and
   `01-CONTAINER.md` §5 already covers stored-vs-deflated with 247 extracted members. Here the
   compressed/uncompressed question is settled only at the directory level (equality on all
@@ -455,13 +471,13 @@ Which command produces which number:
 
 ## 10. Relationship to the earlier documents
 
-- [`01-CONTAINER.md`](01-CONTAINER.md) §3 states the same stride, chain rule and flag histogram.
+- [`01-CONTAINER.md`](ANNO117-01-CONTAINER.md) §3 states the same stride, chain rule and flag histogram.
   This document reproduces those numbers with an independent parser (§1, §7) and adds the
   discriminating field tests (§2.1), the candidate-chain falsification (§2.1 test 2), the
   name-offset/timestamp negative tests (§4) and the last-descriptor-at-EOF check (§3.3). No
   contradiction was found; the two entry counts differ only by the single zero-length member
   (§5).
-- [`RE-NAMES.md`](RE-NAMES.md) and the `rda_read_descriptor 0x14830aa30` line are the binary-side
+- `RE-NAMES.md` (`RE-NAMES.md`, not in this project) and the `rda_read_descriptor 0x14830aa30` line are the binary-side
   statement of the same 32-byte read. They are cited, not re-derived (offline task).
 - The 1800 documents are correct as a description of the shared struct; the one thing they cannot
   settle for 117 is the stored/uncompressed labelling and the flag-bit meanings (§6.1, §6.2).

@@ -1,5 +1,21 @@
 # Anno 1800 — Graphics settings
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [0. Section map](#0-section-map)
+- [1. Option tables in the exe](#1-option-tables-in-the-exe)
+- [2. Shipped menu data (`SettingsMenu`)](#2-shipped-menu-data-settingsmenu)
+- [3. The apply step, per option (`CGraphicsSettings_ApplyAndClamp`)](#3-the-apply-step-per-option-cgraphicssettings_applyandclamp)
+- [4. `CEngineSettings` fields and the tier copy into `+0x90`](#4-cenginesettings-fields-and-the-tier-copy-into-0x90)
+- [5. Defaults: `engine.ini` keys → code defaults, and the shipped `enginesettings` XML](#5-defaults-engineini-keys--code-defaults-and-the-shipped-enginesettings-xml)
+- [6. Viewer bindings](#6-viewer-bindings)
+- [C. Corrections](#c-corrections)
+- [O. Open](#o-open)
+- [N. Not carried](#n-not-carried)
+- [Z. Proposed ledger rows](#z-proposed-ledger-rows)
+<!-- contents: end -->
+
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno1800/ANNO1800-17-GRAPHICS-SETTINGS.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
 
 Game: 1800        Topic: graphics settings (menu → config → `CEngineSettings` → apply → renderer)

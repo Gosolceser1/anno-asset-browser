@@ -1,0 +1,43 @@
+name: Something is wrong
+description: An object looks wrong, a show misbehaves, the program halts or closes
+labels: [problem]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version of Anno Asset Browser
+      description: It stands in the title bar and under Help > What's new.
+      placeholder: v0.0.15
+    validations:
+      required: true
+  - type: dropdown
+    id: game
+    attributes:
+      label: Game
+      options: ["Anno 1800", "Anno 117: Pax Romana", "Both", "Neither (the program itself)"]
+    validations:
+      required: true
+  - type: input
+    id: object
+    attributes:
+      label: Object
+      description: Its name, its number (GUID) or its file, as the info card shows it.
+      placeholder: "Theatre, data/base/graphics/roman/buildings/public/theatre/theatre_01.cfg"
+  - type: textarea
+    id: seen
+    attributes:
+      label: What you did and what you saw
+      description: A picture helps most. For a show, name the show and about which second.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: If the game shows it differently, a picture from the game is the best proof.
+  - type: textarea
+    id: report
+    attributes:
+      label: Debug report
+      description: Tools > Debug report of the object, pasted or attached. It names the files, what is missing and your graphics card.
+      render: text

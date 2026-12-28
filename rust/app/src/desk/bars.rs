@@ -566,7 +566,7 @@ fn boxes(line: &Line, plays: &Plays) -> Vec<Choose> {
     let own = [
         ("Animation", &plays.sequences, picked, GAME_DEFAULT, Does::Sequences),
         ("State", &looks, Some(look), "", Does::States),
-        ("Ship", &plays.ships, ship, "", Does::Ships),
+        (if plays.are_troops { "Troop" } else { "Ship" }, &plays.ships, ship, "", Does::Ships),
     ];
     let own = own.into_iter().filter(|own| !own.1.is_empty());
     let choose = |(name, all, shown, usual, does): (_, &Vec<Choice>, Option<i64>, &str, _)| {
@@ -737,6 +737,20 @@ mod tests {
                     |own: &[Rect]| own[0].top != own[1].top || own[0].right <= own[1].left;
                 assert!(places.windows(2).all(is_apart), "{told}");
             }
+        }
+    }
+
+    #[test]
+    fn a_soldier_has_troops_and_a_hull_has_ships() {
+        let choice = |id, text: &str| Choice { id, text: text.into() };
+        let ships = vec![choice(1, "One (1)"), choice(2, "Two (2)")];
+        for (are_troops, name) in [(true, "Troop"), (false, "Ship")] {
+            let plays = Plays { ships: ships.clone(), are_troops, ..Plays::default() };
+            let letters = Letters::new(96, false);
+            let mut parts = Vec::new();
+            let line = Line { parts: &mut parts, letters: &letters, left: 8, right: 900, top: 4 };
+            let own = boxes(&line, &plays);
+            assert_eq!(own.iter().map(|own| own.name).collect::<Vec<_>>(), [name]);
         }
     }
 

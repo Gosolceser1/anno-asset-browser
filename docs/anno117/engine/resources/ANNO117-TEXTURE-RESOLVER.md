@@ -1,5 +1,19 @@
 # ANNO 117 — texture resolver (Anno117.exe)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [Job 119 — installed build (2026-12-27): the short answer, PROVEN](#job-119--installed-build-2026-12-27-the-short-answer-proven)
+- [0. Method and the tool gap this note closes](#0-method-and-the-tool-gap-this-note-closes)
+- [1. The two format strings that exist in Anno117.exe](#1-the-two-format-strings-that-exist-in-anno117exe)
+- [2. `%ls%d/%ls.dds` is the material-map builder, not a slice rule — PROVEN](#2-lsdlsdds-is-the-material-map-builder-not-a-slice-rule--proven)
+- [3. The file-system loader (`CTextureManagerFS::LoadTexture`, installed `0x142392920`) — PROVEN](#3-the-file-system-loader-ctexturemanagerfsloadtexture-installed-0x142392920--proven)
+- [4. Texture quality and mip selection (installed exe, job 119, PROVEN)](#4-texture-quality-and-mip-selection-installed-exe-job-119-proven)
+- [5. UNKNOWN (residual, tried)](#5-unknown-residual-tried)
+- [6. Viewer status and what to change (installed rule vs current Rust)](#6-viewer-status-and-what-to-change-installed-rule-vs-current-rust)
+- [7. Left over](#7-left-over)
+<!-- contents: end -->
+
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
 
 Game: **Anno 117 - Pax Romana** (`Anno117.exe`, PE 0x140000000..0x157203910). Everything below was read

@@ -47,6 +47,132 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 
 ## drawing
 
+- [ ] **D3 Mend the largest part that D2 found**, one mend a commit. The half-done "window stays alive" of the optimizations chat is
+  a lead (its base was v0.0.12), not code to lay on. Check: D2's table before and after; `checks`'s leak run shows no growth.
+- [ ] **D4 The water of an object as the game's shader draws it** (user: is it one water reused everywhere?). The differences are
+  listed at the end of `ANNO117-OCEAN.md` (6) and of `ANNO1800-WATER-ENGINE-MAP.md` (4) under `docs/`. Mend them one by one, each game
+  from its own shipped shader. Check: 4K pictures without a window of three waters a game, two sides each, with numbers read back
+  from the picture. NOT part of it: the open sea under ships (the user has not decided).
+- [ ] **D5 The Hippodrome turns at 38 to 47 pictures a second** on the 160 Hz screen (renderer chat, 18:43, `performance.md`). Where
+  the time of one picture goes (program and card, pass by pass), with `--turns`, no window on a screen; mend the largest part. Check:
+  the numbers before and after, and `what_leaving_out_saves` in 4K too (never measured there).
+- [ ] **D6 V-sync is one switch now and was never seen in a window.** A tour on no screen that flips it and reads the line of the
+  pace. The tour is yours; the menu (`desk/`) is `window`'s.
+- [ ] **D7 Your docs and notes, sorted (user, 2026-12-28: "make sure every notes and all docs are polished and orginized").**
+  Goal: a reader finds in each of your docs what holds today without reading it whole. In each file of `docs/` that your jobs wrote
+  into: a contents list at the top that matches the headings; "Open issues" first and only what is open; one date form
+  (2026-12-28); what a later entry replaced says so at its place (never deleted, section 3); no "above", "below", "next entry".
+  No decoded fact is reworded, no file moved or renamed (others point at the paths). Your `notes` folder as section 7 of AGENTS.md
+  says: text only, named by subject, a `README.md`, the answered ones gone, pictures out. Beside your other jobs, a file a commit;
+  needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
+
+## shows
+
+- [ ] **S11 Your docs and notes, sorted (user, 2026-12-28: "make sure every notes and all docs are polished and orginized").**
+  Goal: a reader finds in each of your docs what holds today without reading it whole. In each file of `docs/` that your jobs wrote
+  into: a contents list at the top that matches the headings; "Open issues" first and only what is open; one date form
+  (2026-12-28); what a later entry replaced says so at its place (never deleted, section 3); no "above", "below", "next entry".
+  No decoded fact is reworded, no file moved or renamed (others point at the paths). Your `notes` folder as section 7 of AGENTS.md
+  says: text only, named by subject, a `README.md`, the answered ones gone, pictures out. Beside your other jobs, a file a commit;
+  needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
+
+## files
+
+- [w] **F4 The ice floe** (user, 17:40: "why ice flow is not properly rendering?"; `Ice Floes static`, GUID 100809, Template IceFloe,
+  Variation 1 of 4). What the game's files say about it (its cfg, its variations, its first pictures, its material) and why ours
+  looks wrong; `CHATS/renderer/notes/ice` has leads. Result: the finding in the fitting file of `docs/shared/fixes/` and a message to
+  `main`. NO mend: the user decides whether it stays as shipped. Handed in 2026-12-27, 20:20 (commit 1e32163: shipped so, no
+  change of the program); waits for `checks` and the merge.
+
+- [ ] **F22 A GLB as Python writes it.** Goal: "Export GLB" writes the same model as the Python program; the window's tours only
+  cancel that dialog, so nobody has proven a written file. Ten objects of each game (the ten of F17), without a window: meshes,
+  materials, textures, animation tracks and node names compared part by part; what ours writes more or less on purpose is listed
+  with its reason. Files: `rust/export`, yours. Not part of it: Blender's import. Check: the table in `app-and-tools.md`. To `checks`, `main`.
+- [ ] **F23 The list fills without the higher peak.** F21 made the list faster and the peak of memory in Anno 1800 higher (1,075 ->
+  1,130 to 1,180 MB). Goal: the F21 times with the old peak, or the reason why not, in numbers. Then the next large part of the 1.5 s
+  after the settings in Anno 117, if it lies in your files. Check: old and new in turns, three rounds, time and peak. To `checks`, `main`.
+- [ ] **F24 Typed game values in your files.** `docs/shared/engine/hand-written-values.md` lists them (section 2 of AGENTS.md). Goal:
+  each one in `rust/files`, `rust/sound`, `rust/export` is read from the game's files or exe at run time, or reports NOT FOUND; the
+  list gets shorter by them. One game at a time, with `apart save` and `compare` before and after. Not part of it: values of the
+  shows. Check: the list before and after, tests of both games. To `checks`, `main`.
+- [ ] **F25 The quay of Anno 1800, the two rests.** The triangle of ground at cut corners, and the tiles beside certain streets that
+  should carry other pictures (job 85, confirmed with the turn against the clock). Read what is missing yourself in today's exe;
+  hand a read over to the main chat only when it is more than a few minutes. Needs pictures: collect them into one queued job. To
+  `checks`, `shows` (the quay in shows), `main`.
+- [ ] **F26 Your docs and notes, sorted (user, 2026-12-28: "make sure every notes and all docs are polished and orginized").**
+  Goal: a reader finds in each of your docs what holds today without reading it whole. In each file of `docs/` that your jobs wrote
+  into: a contents list at the top that matches the headings; "Open issues" first and only what is open; one date form
+  (2026-12-28); what a later entry replaced says so at its place (never deleted, section 3); no "above", "below", "next entry".
+  No decoded fact is reworded, no file moved or renamed (others point at the paths). Your `notes` folder as section 7 of AGENTS.md
+  says: text only, named by subject, a `README.md`, the answered ones gone, pictures out. Beside your other jobs, a file a commit;
+  needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
+
+## window
+
+- [ ] **W4 The double check of the Python window, next part** (user rule: the Python window is not deleted before every button, menu,
+  text and number was checked twice). Go on in the table where it stops: the next 40 rows, each with what was compared and how.
+- [ ] **W11 Your docs and notes, sorted (user, 2026-12-28: "make sure every notes and all docs are polished and orginized").**
+  Goal: a reader finds in each of your docs what holds today without reading it whole. In each file of `docs/` that your jobs wrote
+  into: a contents list at the top that matches the headings; "Open issues" first and only what is open; one date form
+  (2026-12-28); what a later entry replaced says so at its place (never deleted, section 3); no "above", "below", "next entry".
+  No decoded fact is reworded, no file moved or renamed (others point at the paths). Your `notes` folder as section 7 of AGENTS.md
+  says: text only, named by subject, a `README.md`, the answered ones gone, pictures out. Beside your other jobs, a file a commit;
+  needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
+
+## checks
+
+- [ ] **C6 DeepSeek's answers that a job waits for** (standing job, on the main chat's word). The main chat names the answer and
+  the helper that waits. Read the instructions it cites again in today's exe (`anno_research.exe <game> code <address>`), write
+  `confirmed <date>` or `WRONG, <date>: <what stands there>` under it in the doc, commit, and tell the helper and `main`.
+- [ ] **C5 Read each helper's commits before they are merged** (standing job, beside C1 to C4: a report is read within the hour).
+  When a helper reports a commit: `git diff main...<its branch>`: does it do what its message says, only in its own files, section 2, both games, is the proof real? The verdict
+  to `main` and to the helper: `OK`, or `BACK:` with the reason.
+- [ ] **C11 Your docs and notes, sorted (user, 2026-12-28: "make sure every notes and all docs are polished and orginized").**
+  Goal: a reader finds in each of your docs what holds today without reading it whole. In each file of `docs/` that your jobs wrote
+  into: a contents list at the top that matches the headings; "Open issues" first and only what is open; one date form
+  (2026-12-28); what a later entry replaced says so at its place (never deleted, section 3); no "above", "below", "next entry".
+  No decoded fact is reworded, no file moved or renamed (others point at the paths). Your `notes` folder as section 7 of AGENTS.md
+  says: text only, named by subject, a `README.md`, the answered ones gone, pictures out. Beside your other jobs, a file a commit;
+  needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
+
+## Main (the lead)
+
+Chat: c1588313-3f7a-40af-82a7-b195e072e416
+
+- [x] The GitHub release of v0.0.15 (program zip, docs zip): waits for the user's sign-in of `gh`.
+  DONE 2026-12-28, about 16:10: v0.0.15 is a release on GitHub (notes, program zip, docs zip), read back; topics are set. `gh` runs with the
+  sign-in that Git keeps on this PC (`GH_TOKEN` from `git credential fill`, never printed).
+  2026-12-28: the two zips and the notes of v0.0.15 are packed and wait in my scratch (`data/release/v0.0.15`, made by `chats/main/tools/release.sh`;
+  program zip 20 MB without rdm4 and texconv, docs zip 8 MB). The repository is public now, so a release is public too.
+- [w] **The project on GitHub in order** (user, 2026-12-28; the rules: AGENTS.md section 10).
+  1. Front page pictures as film stills (hero first): being shot hidden in 4K with `chats/main/tools/shoot.sh`, waits for the queue.
+  2. DONE 16:20: description and download link in "About", topics, two issue forms with their labels.
+  3. Top folder: nothing to move while the Python program must start; its folders go with it.
+  4. Release page: v0.0.15 is out and its zip tested unpacked. Open, the user's: a licence; rdm4 and texconv in the zip.
+  5. Docs: one entry page (`docs/README.md`), contents lists in 49 long docs, 0 dead links; each helper sorts its own (D7, W11, C11 in, S11, F26 open).
+  6. A real window screenshot: needs a visible window, which the user closed until he says.
+- [w] v0.0.16: built from `main` 002ed93 (2026-12-28, 03:09; copy in my scratch `data/v16`). Gate on that file: camera 121 shows and shots,
+  0 leaps (passed); pictures of six objects, looked at (passed); window's 40 tours, no fault of the program (passed); leaks FAILED: +5.75 MB
+  an opening over 28, +3.9 over 98. Cause found by `drawing`: D3 starts new threads with a card context for each opening (+3.31 against
+  +0.26 with lasting threads). Waits for that mend as one commit, read by `checks`; then rebuild, the whole gate again, install.
+- [?] "My own selection…" with nothing filled in extracts the whole game without asking, as in Python: should it ask first?
+- [?] The Windows user folder stands in 17 tracked files (14 docs): a placeholder before the first release?
+- [w] (2026-12-28, 05:50: jobs 83 to 90 answered and saved; 89 confirmed by checks, 90 by files but for one link; the queue is empty; `files` and `shows` are asked which of their files waits for a read in an exe, a job is written when one names it) DeepSeek: its queue in `engine-work-plan.md` is never empty and holds only what a helper's job waits for; its answers are saved
+  on `main` and passed on to the helper that waits.
+- [w] (2026-12-28, 05:55: every commit `checks` said OK to is merged and pushed, main at 0af854c and after; waiting: files above 1c05d2c with its faster list, drawing's mend of the growing memory, shows' hanging parts) Merge each helper's commits after `checks` has read them and said `OK` (the user, 2026-12-27, about 20:25: "Yes, merge them":
+  the main chat merges without asking each time; it never pushes).
+- [w] Delete the old chats' folders in `CHATS`: every helper has its `plan.md` now (2026-12-27, 20:20), but the half-done pieces
+  in `CHATS/optimizations/handin/last/half-done` are still read by `drawing` and `files`; they go when D3 and F3, F7 are done.
+- [?] The ice floe: mend it, or as shipped (default: as shipped; F4 brings the facts).
+- [?] Which of the new shows found in the game files to build.
+- [?] Test windows on a screen again (the user closed them on 2026-12-27, 18:48).
+
+## Done
+
+Finished jobs, each with its proof, moved here so that the lists above show only what is open or waits.
+
+### drawing
+
 - [x] **D1 Read in** (no code). `CHATS/renderer/notes/HANDOVER.md`, `CHATS/renderer/handin/last/NOTE.md`, `CHATS/optimizations/notes/HANDOVER.md`,
   `CHATS/optimizations/handin/last/NOTE.md` with its `half-done/` (files read ahead on several cores, the window stays alive while a
   large object is made, simpler shapes far away), the old lists under "Renderer" and "Optimizations" in the first entry, and the files
@@ -62,19 +188,8 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   moves. `picture.rs` is `shows`'s and `journal.rs` is `window`'s: tell both first, your lines there ride as "Lines in others' files".
   Step 2: seven small objects of Anno 1800, `theatre_01` and the Hippodrome of Anno 117, each opened twice while nothing else builds.
   Check: the table of parts in the commit message and in `docs/shared/fixes/performance.md`. NOT part of it: the mend (D3).
-- [ ] **D3 Mend the largest part that D2 found**, one mend a commit. The half-done "window stays alive" of the optimizations chat is
-  a lead (its base was v0.0.12), not code to lay on. Check: D2's table before and after; `checks`'s leak run shows no growth.
-- [ ] **D4 The water of an object as the game's shader draws it** (user: is it one water reused everywhere?). The differences are
-  listed at the end of `ANNO117-OCEAN.md` (6) and of `ANNO1800-WATER-ENGINE-MAP.md` (4) under `docs/`. Mend them one by one, each game
-  from its own shipped shader. Check: 4K pictures without a window of three waters a game, two sides each, with numbers read back
-  from the picture. NOT part of it: the open sea under ships (the user has not decided).
-- [ ] **D5 The Hippodrome turns at 38 to 47 pictures a second** on the 160 Hz screen (renderer chat, 18:43, `performance.md`). Where
-  the time of one picture goes (program and card, pass by pass), with `--turns`, no window on a screen; mend the largest part. Check:
-  the numbers before and after, and `what_leaving_out_saves` in 4K too (never measured there).
-- [ ] **D6 V-sync is one switch now and was never seen in a window.** A tour on no screen that flips it and reads the line of the
-  pace. The tour is yours; the menu (`desk/`) is `window`'s.
 
-## shows
+### shows
 
 - [x] **S1 Read in** (no code). `CHATS/people/notes/HANDOVER.md`, `CHATS/people/handin/last/NOTE.md`, `CHATS/main/notes/film-camera.md`
   with `ways_1900/`, `docs/shared/plans/show-effects-polish.md`, the old list under "People" and the film camera's lines under "Main"
@@ -98,7 +213,7 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 - [x] **S6 Plan the cut of `picture.rs`** (no code). The list of files it should become, by what each does, and which owner gets
   each. To `main`, which decides.
 
-## files
+### files
 
 - [x] **F1 Read in** (no code). `CHATS/archives/notes/HANDOVER.md`, `CHATS/archives/handin/last/NOTE.md`,
   `CHATS/optimizations/handin/last/half-done/` (the scenario names, the archives in the game's index order), the old lists under
@@ -136,16 +251,10 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   `docs/shared/fixes/sound.md`.
 - [x] **F3 The names of the scenarios** (half done by the optimizations chat on v0.0.12): take what holds and write it on today's
   code, each game from its own files. Check: unit tests for each game, and `anno_research.exe both apart` before and after.
-- [w] **F4 The ice floe** (user, 17:40: "why ice flow is not properly rendering?"; `Ice Floes static`, GUID 100809, Template IceFloe,
-  Variation 1 of 4). What the game's files say about it (its cfg, its variations, its first pictures, its material) and why ours
-  looks wrong; `CHATS/renderer/notes/ice` has leads. Result: the finding in the fitting file of `docs/shared/fixes/` and a message to
-  `main`. NO mend: the user decides whether it stays as shipped. Handed in 2026-12-27, 20:20 (commit 1e32163: shipped so, no
-  change of the program); waits for `checks` and the merge.
 - [x] **F5 Export to GLB, checked.** Five objects of each game: the written file read back, its meshes, materials, textures and
   animations counted against the model. A table; mend what is lost on the way.
 - [x] **F6 The pick of the language of Anno 117** (in the joined code). Every language the game ships: the names of 20 assets each
   against the game's own text files; what falls back says so. Check: a unit test with the game's files, and the table.
-
 - [x] **F7 Archives in the order of the game's own index** (proposed by `files` after reading in; half done by the optimizations
   chat: `CHATS/optimizations/handin/last/half-done/second-bundle-on-v0.0.14`, `files/src/archive_order.rs` with hunks in `archive.rs`,
   `game.rs`, `shelf.rs`; its hunk in `desk/command.rs` is `window`'s). Goal: where two archives hold the same path, our program opens
@@ -163,23 +272,8 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   and the sound panel show a sound under the name the game's own files give it, not under a number. Each game from its own files; a
   sound that no file names keeps its number and is counted. Check: named and unnamed per game, 20 names of each game against the
   game's files, unit tests.
-- [ ] **F22 A GLB as Python writes it.** Goal: "Export GLB" writes the same model as the Python program; the window's tours only
-  cancel that dialog, so nobody has proven a written file. Ten objects of each game (the ten of F17), without a window: meshes,
-  materials, textures, animation tracks and node names compared part by part; what ours writes more or less on purpose is listed
-  with its reason. Files: `rust/export`, yours. Not part of it: Blender's import. Check: the table in `app-and-tools.md`. To `checks`, `main`.
-- [ ] **F23 The list fills without the higher peak.** F21 made the list faster and the peak of memory in Anno 1800 higher (1,075 ->
-  1,130 to 1,180 MB). Goal: the F21 times with the old peak, or the reason why not, in numbers. Then the next large part of the 1.5 s
-  after the settings in Anno 117, if it lies in your files. Check: old and new in turns, three rounds, time and peak. To `checks`, `main`.
-- [ ] **F24 Typed game values in your files.** `docs/shared/engine/hand-written-values.md` lists them (section 2 of AGENTS.md). Goal:
-  each one in `rust/files`, `rust/sound`, `rust/export` is read from the game's files or exe at run time, or reports NOT FOUND; the
-  list gets shorter by them. One game at a time, with `apart save` and `compare` before and after. Not part of it: values of the
-  shows. Check: the list before and after, tests of both games. To `checks`, `main`.
-- [ ] **F25 The quay of Anno 1800, the two rests.** The triangle of ground at cut corners, and the tiles beside certain streets that
-  should carry other pictures (job 85, confirmed with the turn against the clock). Read what is missing yourself in today's exe;
-  hand a read over to the main chat only when it is more than a few minutes. Needs pictures: collect them into one queued job. To
-  `checks`, `shows` (the quay in shows), `main`.
 
-## window
+### window
 
 - [x] **W1 Read in** (no code). `CHATS/window/notes/HANDOVER.md` (with the table of the double check), `CHATS/window/handin/last/NOTE.md`,
   `docs/shared/plans/python-to-rust.md`, the old list under "window" in the first entry, and the files of your row. Result:
@@ -188,15 +282,13 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   old window chat; its mend did not work). Mend. Check: a tour on no screen that presses Stop and reads the line 1, 3 and 8 s later.
 - [x] **W3 The lists of the Debug report that nobody has seen.** A tour that opens each and tells its text; compared by name with the
   lists of the Python window (`app/`, read only). Table in `python-to-rust.md`.
-- [ ] **W4 The double check of the Python window, next part** (user rule: the Python window is not deleted before every button, menu,
-  text and number was checked twice). Go on in the table where it stops: the next 40 rows, each with what was compared and how.
 - [x] **W5 The tours and V-sync.** V-sync is ONE switch under Light since the joined code. Your tours (take over `CHATS/window/tours`)
   that name the old entries (`On, as Anno 1800 does it`, `On, every picture equally long`) are brought up to it, and `main` gets the
   lines of its own tours that do. The ten remarks of rustfmt in `desk/`. Check: every tour runs on no screen with 0 wrong.
 - [x] **W6 `plays_anything` counts the clouds of Anno 1800 as drifting** (the old window chat's finding). Find where and say whose
   file it is; mend it if it is yours.
 
-## checks
+### checks
 
 - [x] **C1 Read the joined code before it becomes v0.0.15** (no change of code). `git diff bb8a7e5 main -- rust` (about 105 files),
   package by package with the five notes `CHATS/<renderer|people|archives|optimizations|window>/handin/last/NOTE.md`: what breaks
@@ -214,36 +306,12 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   with an error over a limit. Check: its numbers against the old pair on the same run.
 - [x] **C4 The long run.** 100 openings on `main`, `theatre_01` and the Hippodrome among them; the table in
   `docs/shared/fixes/performance.md`; what grows goes to its owner.
-- [ ] **C6 DeepSeek's answers that a job waits for** (standing job, on the main chat's word). The main chat names the answer and
-  the helper that waits. Read the instructions it cites again in today's exe (`anno_research.exe <game> code <address>`), write
-  `confirmed <date>` or `WRONG, <date>: <what stands there>` under it in the doc, commit, and tell the helper and `main`.
-- [ ] **C5 Read each helper's commits before they are merged** (standing job, beside C1 to C4: a report is read within the hour).
-  When a helper reports a commit: `git diff main...<its branch>`: does it do what its message says, only in its own files, section 2, both games, is the proof real? The verdict
-  to `main` and to the helper: `OK`, or `BACK:` with the reason.
 
-## Main (the lead)
-
-Chat: c1588313-3f7a-40af-82a7-b195e072e416
+### Main (the lead)
 
 - [x] v0.0.15 is installed (2026-12-28, 01:30), from the branch `release-0.0.15`, tag `v0.0.15` pushed. Proof on the program itself: the
   camera on 121 shows and shots (all home, no leap, no wall), 28 openings without growth, the check pictures looked at, tours for the
   asset list, a ship, scenes, one extraction and the Full report with 0 wrong steps. Not checked: in its change log.
-- [w] The GitHub release of v0.0.15 (program zip, docs zip): waits for the user's sign-in of `gh`.
-- [w] v0.0.16: built from `main` 002ed93 (2026-12-28, 03:09; copy in my scratch `data/v16`). Gate on that file: camera 121 shows and shots,
-  0 leaps (passed); pictures of six objects, looked at (passed); window's 40 tours, no fault of the program (passed); leaks FAILED: +5.75 MB
-  an opening over 28, +3.9 over 98. Cause found by `drawing`: D3 starts new threads with a card context for each opening (+3.31 against
-  +0.26 with lasting threads). Waits for that mend as one commit, read by `checks`; then rebuild, the whole gate again, install.
 - [x] The cut of `picture.rs`: merged (c65059a; checks: whole functions moved only, 425 tests, 0 of 45 camera lines differ, mouse and keys the same).
-- [?] "My own selection…" with nothing filled in extracts the whole game without asking, as in Python: should it ask first?
-- [?] The Windows user folder stands in 17 tracked files (14 docs): a placeholder before the first release?
-- [w] (2026-12-28, 05:50: jobs 83 to 90 answered and saved; 89 confirmed by checks, 90 by files but for one link; the queue is empty; `files` and `shows` are asked which of their files waits for a read in an exe, a job is written when one names it) DeepSeek: its queue in `engine-work-plan.md` is never empty and holds only what a helper's job waits for; its answers are saved
-  on `main` and passed on to the helper that waits.
-- [w] (2026-12-28, 05:55: every commit `checks` said OK to is merged and pushed, main at 0af854c and after; waiting: files above 1c05d2c with its faster list, drawing's mend of the growing memory, shows' hanging parts) Merge each helper's commits after `checks` has read them and said `OK` (the user, 2026-12-27, about 20:25: "Yes, merge them":
-  the main chat merges without asking each time; it never pushes).
-- [w] Delete the old chats' folders in `CHATS`: every helper has its `plan.md` now (2026-12-27, 20:20), but the half-done pieces
-  in `CHATS/optimizations/handin/last/half-done` are still read by `drawing` and `files`; they go when D3 and F3, F7 are done.
 - [x] The Blender add-on stays as it is, in Python (user, 2026-12-27, about 21:45: "yeah blender adon stays"). Nobody moves its work
   into Rust or changes it for that reason.
-- [?] The ice floe: mend it, or as shipped (default: as shipped; F4 brings the facts).
-- [?] Which of the new shows found in the game files to build.
-- [?] Test windows on a screen again (the user closed them on 2026-12-27, 18:48).

@@ -1,5 +1,32 @@
 # Anno 1800 props rendering map
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [Shader source in archive](#shader-source-in-archive)
+- [Effect selection by Prop/Type](#effect-selection-by-proptype)
+- [Vertex contract](#vertex-contract)
+- [Per-instance colour and flags](#per-instance-colour-and-flags)
+- [Alpha cutout](#alpha-cutout)
+- [Double-sided, cull, glow, normal maps](#double-sided-cull-glow-normal-maps)
+- [Gloss / metallic / AO / colour space](#gloss--metallic--ao--colour-space)
+- [Plant pixel shader (psPlant prop_plant.fx:547-648)](#plant-pixel-shader-psplant-prop_plantfx547-648)
+- [SimplePBR pixel shader](#simplepbr-pixel-shader)
+- [Terrain prop pixel shader (prop_terrain.fx:383-624)](#terrain-prop-pixel-shader-prop_terrainfx383-624)
+- [Grass / Pebble](#grass--pebble)
+- [Wind](#wind)
+- [Terrain-integration keys](#terrain-integration-keys)
+- [Techniques / states](#techniques--states)
+- [Renderer factory, instancing and cloth renderer](#renderer-factory-instancing-and-cloth-renderer)
+- [Dead / live .prp keys](#dead--live-prp-keys)
+- [Model-material keys and population (delivery audit 2026-11-10)](#model-material-keys-and-population-delivery-audit-2026-11-10)
+- [Meshes (.rdm)](#meshes-rdm)
+- [Prop LOD rule](#prop-lod-rule)
+- [Scatter, clusters, probes, particles, textures](#scatter-clusters-probes-particles-textures)
+- [Viewer delivery (dated leads)](#viewer-delivery-dated-leads)
+- [CPropManager, `.prp` documents, material parsing, PROPCONTAINER variation and prop instances (job 23, 2026-12-27, installed exe + shipped data)](#cpropmanager-prp-documents-material-parsing-propcontainer-variation-and-prop-instances-job-23-2026-12-27-installed-exe--shipped-data)
+<!-- contents: end -->
+
 Prop render path in Anno 1800: effect selection, vertex contract, per-effect pixel shaders, wind, terrain integration, techniques, .prp keys, meshes, LOD, scatter and viewer delivery. Facts migrated from Old docs; labels and src citations kept. Old-doc labels are leads until reconfirmed in Anno1800.exe and the shipped files (AGENTS.md 3).
 - Merged 2026-12-12 from ANNO1800-PROP-MAP, ANNO1800-PROP-MATERIAL-MAP, ANNO1800-MODEL-PROP-RENDER-MAP, ANNO1800-MODEL-RENDERER-MAP and the prop parts of ANNO1800-PROPS-VEGETATION-MAP (vegetation/scatter parts moved to ANNO1800-VEGETATION-MAP.md). Bullets identical to an existing bullet were dropped once; no contradictions resolved (conflicting lines are kept side by side).
 

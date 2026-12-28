@@ -1,5 +1,25 @@
 # Anno 1800 engine settings map (rd3d::CEngineSettings, enginesettings XML, quality tiers, LOD)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [Migrated from extract batch-10](#migrated-from-extract-batch-10)
+- [Migrated from extract batch-11](#migrated-from-extract-batch-11)
+- [Migrated from extract batch-15](#migrated-from-extract-batch-15)
+- [Migrated from extract batch-17](#migrated-from-extract-batch-17)
+- [Migrated from extract batch-18](#migrated-from-extract-batch-18)
+- [Migrated from extract batch-22](#migrated-from-extract-batch-22)
+- [Migrated from extract batch-24](#migrated-from-extract-batch-24)
+- [Migrated from extract batch-26](#migrated-from-extract-batch-26)
+- [Migrated from extract batch-27](#migrated-from-extract-batch-27)
+- [Migrated from extract batch-29](#migrated-from-extract-batch-29)
+- [Migrated from extract batch-46](#migrated-from-extract-batch-46)
+- [Migrated from extract batch-46 (adversarial check additions)](#migrated-from-extract-batch-46-adversarial-check-additions)
+- [Graphics settings chain: engine.ini render keys, settings registry, ApplyAndClamp (merged from ANNO1800-GRAPHICS-SETTINGS-MAP.md, batches 13-14)](#graphics-settings-chain-engineini-render-keys-settings-registry-applyandclamp-merged-from-anno1800-graphics-settings-mapmd-batches-13-14)
+- [Recheck additions (batches 10, 14, 18, 21, 22, 26)](#recheck-additions-batches-10-14-18-21-22-26)
+- [Viewer: preset FSRUpscaling in the settings image (2026-12-17)](#viewer-preset-fsrupscaling-in-the-settings-image-2026-12-17)
+<!-- contents: end -->
+
 Runtime map for Anno 1800 engine settings. Findings merged from the Old docs migration extracts (batches 10, 11, 15, 17, 18, 22, 24, 26, 27, 29, 46); each line keeps its evidence label and src citation. Old-doc findings are leads until re-confirmed in Anno1800.exe (AGENTS.md 3).
 
 ## Migrated from extract batch-10

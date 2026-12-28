@@ -1,5 +1,21 @@
 # ANNO 117 — sky and reflection generation (Anno117.exe + the 117 archive)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [0. The answer to the job's question](#0-the-answer-to-the-jobs-question)
+- [1. The sky target: a 2D `rgba16f` texture, per-face fields — PROVEN (shipped source)](#1-the-sky-target-a-2d-rgba16f-texture-per-face-fields--proven-shipped-source)
+- [2. The pass chain — PROVEN (technique list of `sky.fx`)](#2-the-pass-chain--proven-technique-list-of-skyfx)
+- [3. What Anno117.exe says — PROVEN: the sky effect's resource binder](#3-what-anno117exe-says--proven-the-sky-effects-resource-binder)
+- [4. UNKNOWN (tried)](#4-unknown-tried)
+- [5. Viewer status](#5-viewer-status)
+- [6. Next steps](#6-next-steps)
+- [7. Reflected-cloud pass in the installed build (E12, in progress)](#7-reflected-cloud-pass-in-the-installed-build-e12-in-progress)
+- [8. E12 points 1-4 answered (2026-12-26, installed exe)](#8-e12-points-1-4-answered-2026-12-26-installed-exe)
+- [9. cbClouds writer and the atmosphere object (2026-12-26, installed exe)](#9-cbclouds-writer-and-the-atmosphere-object-2026-12-26-installed-exe)
+- [10. MT_SKY manager (id 32): lifecycle, update triggers and what is baked vs dynamic (job 88, installed exe, 2026-12-27)](#10-mt_sky-manager-id-32-lifecycle-update-triggers-and-what-is-baked-vs-dynamic-job-88-installed-exe-2026-12-27)
+<!-- contents: end -->
+
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
 
 Game: **Anno 117 - Pax Romana**. Anno 117 only. Labels: **PROVEN** (shipped file or decoded

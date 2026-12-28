@@ -265,7 +265,7 @@ independently confirming the secondary-vtable layout derived from the factory st
 
 **Unwind-map evidence for the anchor chain (offline, no BN).** The exception directory (`.pdata`) plus a
 relative-call scan (`tools/annore/pe/pe_callers.py`, mmap-based) resolves the creators without the decompiler:
-the engine constructor `sub_1422aaf90` (installed exe: `0x1422ac0c0`, looked up again 2026-12-27) is called at **`0x140466443`** inside the device setup `sub_140465bb0` (installed exe: `0x140465c80`, looked up again 2026-12-27)
+the engine constructor `sub_1422aaf90` (installed exe: `0x1422ac0c0`, looked up again 2026-12-27) is called at **`0x140466443`** inside the device setup `sub_140465bb0` (installed exe: `0x140465c80`, looked up again 2026-12-27) [WRONG, 2026-12-28 (job 92): the caller of `0x1422ac0c0` in today's exe is **`0x140466513`** (`0x140466513 E8 A8 5B E4 01 call 0x1422ac0c0`; tool `about 0x1422ac0c0` lists only this call site), not `0x140466443`]
 (which itself has no direct callers — it is invoked through the device table `0x1454404b0`). The host constructor
 `sub_1422bbf90` is called at **`0x14e03bfbb`** inside **`0x14e03bf90`**, and that function is called from
 **`0x142fb8cd0`**, which has **no `.pdata` range** (code in `.rdata`, i.e. the protected/obfuscated region; the

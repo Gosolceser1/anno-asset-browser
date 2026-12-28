@@ -1,5 +1,21 @@
 # ANNO 117 — manager corpus and recovery plan (Anno117.exe)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. Method and what a row proves](#1-method-and-what-a-row-proves)
+- [2. The corpus in numbers](#2-the-corpus-in-numbers)
+- [3. Core (engine-facing) managers and their proven evidence](#3-core-engine-facing-managers-and-their-proven-evidence)
+- [4. How an implementation is recovered (the method for every row)](#4-how-an-implementation-is-recovered-the-method-for-every-row)
+- [4.5 Manager factories — construction is found (PROVEN)](#45-manager-factories--construction-is-found-proven)
+- [4.6 The 49 manager types and the per-frame passes (PROVEN)](#46-the-49-manager-types-and-the-per-frame-passes-proven)
+- [4.8 `MT_SESSION` = `rd3d::CSessionManager` (INFERRED, field-level evidence)](#48-mt_session--rd3dcsessionmanager-inferred-field-level-evidence)
+- [4.9 `rdgs::CGameSessionManager` — interface table and session event flow](#49-rdgscgamesessionmanager--interface-table-and-session-event-flow)
+- [5. First four concrete targets (chosen by engine impact)](#5-first-four-concrete-targets-chosen-by-engine-impact)
+- [6. Open questions](#6-open-questions)
+- [7. Rebuild](#7-rebuild)
+<!-- contents: end -->
+
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
 
 Game: **Anno 117 - Pax Romana**. Anno 117 only. This is the manager subsystem map: every manager name the

@@ -10,16 +10,43 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Loading, conversion and caches](#loading-conversion-and-caches)
 - [Frame rate and animation speed](#frame-rate-and-animation-speed)
 - [Speed (2026-12-20, twenty-fifth pass)](#speed-2026-12-20-twenty-fifth-pass)
+- [ARCHIVES AND MESHES IN RUST (2026-12-25)](#archives-and-meshes-in-rust-2026-12-25)
+- [THE PICTURE IN RUST: ALL MATERIALS IN ONE TABLE (2026-12-25)](#the-picture-in-rust-all-materials-in-one-table-2026-12-25)
+- [`discard` AND `pow` IN THE SCENE SHADER, READ THROUGH (2026-12-25)](#discard-and-pow-in-the-scene-shader-read-through-2026-12-25)
+- [The Rust picture: finished once a pixel, shaders built by several threads (2026-12-25)](#the-rust-picture-finished-once-a-pixel-shaders-built-by-several-threads-2026-12-25)
+- [Loading in Rust, timed step by step (2026-12-26)](#loading-in-rust-timed-step-by-step-2026-12-26)
+- [Opening a big model: what can run beside what (2026-12-26, by reading the code)](#opening-a-big-model-what-can-run-beside-what-2026-12-26-by-reading-the-code)
+- [Opening: what to change next (2026-12-27, from timings and both exes)](#opening-what-to-change-next-2026-12-27-from-timings-and-both-exes)
+- [The Rust shadow no longer waits for the card (2026-12-26)](#the-rust-shadow-no-longer-waits-for-the-card-2026-12-26)
+- [Simpler meshes of far people in the Rust program, Anno 117 (2026-12-26)](#simpler-meshes-of-far-people-in-the-rust-program-anno-117-2026-12-26)
+- [The long first picture, and Hippodrome, Coliseum and theatre run through (2026-12-26)](#the-long-first-picture-and-hippodrome-coliseum-and-theatre-run-through-2026-12-26)
+- [Simpler meshes, ground holes, depth first and the earthquake's stops (2026-12-26)](#simpler-meshes-ground-holes-depth-first-and-the-earthquakes-stops-2026-12-26)
+- [One depth, smaller pictures and shared work (Rust, 2026-12-26)](#one-depth-smaller-pictures-and-shared-work-rust-2026-12-26)
+- [The Hippodrome: what to change next (2026-12-27, from timings)](#the-hippodrome-what-to-change-next-2026-12-27-from-timings)
+- [Opening, told by the program itself (2026-12-27, D2)](#opening-told-by-the-program-itself-2026-12-27-d2)
 
 ## Open issues
 
-- SOLVED 2026-12-26: what the 117 settings EnableAnimationPruning (frees blocks of animations that `animations.db` does not name) and OptimizeOutInactiveMeshes (off as shipped; leaves out what is in a session that is not shown) do: `docs/anno117/engine/data-loading-speed.md`, points 19 and 20. The viewer needs neither: the first saves memory, the second is about several sessions.
+The Rust program:
+
+- OPEN, 2026-12-28: v0.0.16 (not installed) keeps 3 to 4 MB more with each object that is opened; see "Opening, told by the program itself".
+- OPEN: a driver that has none of our shaders in its store holds the picture for 0.3 to 5.0 s at the first object; same section.
+- OPEN: the Hippodrome takes longer than 6.25 ms a picture (21.2 ms on 2026-12-26); see "The Hippodrome: what to change next". The 31 ms in "The long first picture" are older.
+- OPEN: why movement in the pass of the normals costs the program 1 to 2 ms more (seen in one start only); see "One depth, smaller pictures and shared work".
+- OPEN: two textures of a gun were told as NOT DRAWN (`onager_height_0.dds`, `default_height_0.dds`, 2026-12-26); not looked at again; see "The long first picture".
+- OPEN: once the window gave no answer for 0.37 s while the Hippodrome was made; why is UNKNOWN; see "Opening, told by the program itself".
+- OPEN: effects on joints and on people are not left out when they are too small, and whether those of Anno 117 fade is UNKNOWN; the size of nested files and the fade of the whole object (Anno 117); see "Simpler meshes, ground holes".
+- NOT CHECKED in any section: a graphics card that is not NVIDIA's, and a run of an hour.
+
+The Python program, and what is still to be traced:
+
 - OPEN, from "Speed (2026-12-20, twenty-fifth pass)": the Coliseum's drawing time has to be measured again (needs 10-12 GB free); it was about 48 ms for 400 blocks. The cause named then, uniforms set again for every block, is gone since 2026-12-22 (`gl_material_states.py`).
 - OPEN, from "Speed (2026-12-20, twenty-fifth pass)" (confirmed, not fixed): `_model_animation_clip` and `cfg_default_plays` re-parse the owner CFG per call; `_preview_selected_row` walks a whole package on the UI thread to label an .rdm; `read_bytes` holds one archive lock during inflate; `clash_labels` and `_rank_leads` per-lead work on the UI thread; per-skin node scan (not checked again) at model load; IFO overlay rebuilt every frame. Solved since (2026-12-23 check): `_posed_points` groups the corners by bone record, and the untextured report counts the triangles once. The animation blocks of a CFG are cached per text now, so the re-parsing costs less.
 - OPEN, from "Speed (2026-12-20, twenty-fifth pass)": which loader flag drives the 1800 one-level skip (`sub_141dba550`) and the 117 skip is still not traced (it is about the largest size of a texture, not about a mesh; PROVEN 2026-12-26 for 1800: bit 0 of +0x9c of the description that the texture was asked for with, 0x141db9664 to 0x141db966a, and only when byte +0xcc & 5 is 1; who sets the bit: E48 of `engine-work-plan.md`); the viewer keeps every level (the highest quality). SOLVED 2026-12-23: the code that applies the quality settings of both games is traced, and the 1800 Texture setting picks the file `<name>_<n>.dds` instead of skipping levels, while 117 skips the largest mips inside one file (0x142606f20); see "Quality settings and limits" in the two `data-loading-speed.md` files.
 
 ## Loading, conversion and caches
 
+- SOLVED 2026-12-26: what the 117 settings EnableAnimationPruning (frees blocks of animations that `animations.db` does not name) and OptimizeOutInactiveMeshes (off as shipped; leaves out what is in a session that is not shown) do: `docs/anno117/engine/data-loading-speed.md`, points 19 and 20. The viewer needs neither: the first saves memory, the second is about several sessions.
 - Speed (hunt 10): three full scans of the ~441k-entry index per model (_owner_cfg_for_rdm, _model_diffuses, _local_material_diffuses, animation owner lookup) replaced by a per-suffix folder index. Colosseum: str.startswith 50,874,395 -> 25,102 calls, identical output (784 parts, 420,408 tris). Project compare open 21.3 s -> 9.9 s. Remaining time is rdm4 subprocesses, texture decode and the pure-Python mesh build.
 - SPEED - GLB texture decode: distinct images are decoded in a thread pool (PNG decode/resample release the GIL). Same pixels, maps and surfaces (hash compare). Total GlbModel load with the shared-buffer fix: institution 0.97 -> 0.18 s, marsh-aurochs 0.83 -> 0.19 s, 117 residence project 3.85 -> 1.28 s.
 - BUG FIXED (from the module moves) - the converted-GLB cache was invalidated only when anno_asset_browser.py (plus the colour/multimesh modules) changed. After the material patch, CFG parsing, archive lookup and GLB writer moved to their own files, a fix in any of them would have kept serving old cached GLBs. Their modification times are now part of the cache key (CONVERSION_MODULES). Existing caches convert once more. Test: test_cache_lifecycle.test_rdm_glb_key_changes_when_any_conversion_module_changes.
@@ -56,11 +83,11 @@ Inside a section, entries are in the order they were written; a later one can co
   - Placements keep their numbers: what is left out has no part, so nothing is renumbered. The first stage goes into no cache and no report. A scene, a view that is already open and an object without memory for both stages (`FirstStage.fits`) open in one go as before.
   - The loading waits until the building is drawn, and its wind stands still until the people are there: beside the loading the first picture took 16 s instead of 2.
   - BUG FIXED on the way: `GlbModel` kept the whole file and every number read from it until the loading ended, because its two walks call themselves and `quick_load` rests the search that would find them. coliseum_naumachia holds 3.2 instead of 4.5 GB after reading. Both stages share one copy of each texture.
-  - MEASURED in the app from the click to the picture (117, one run each, the old code from a copy): hippodrome 67 s before; now the building after 30 s, all after 71 s. coliseum_naumachia 37 s before; now the building after 19 s, all after about 43 s. The 25.8 s of the entry above are building and unpacking only: working out the first picture and drawing it come on top.
+  - MEASURED in the app from the click to the picture (117, one run each, the old code from a copy): hippodrome 67 s before; now the building after 30 s, all after 71 s. coliseum_naumachia 37 s before; now the building after 19 s, all after about 43 s. The 25.8 s of the entry before this one are building and unpacking only: working out the first picture and drawing it come on top.
   - The price: the whole comes 4 to 6 s later, the hippodrome's peak memory is 13.5 instead of 9.8 GB, and the window still stands still while the whole is first drawn (hippodrome about 8 s; it did before, behind the loading page).
   - 1800 has few objects with such a crowd: among the 70 scripts looked at the largest had 55 people. Tried there with the limit lowered (coastal_02_01: building 4.9 s, all 7.7 s).
   - CHECKED: the whole package is byte for byte the same with and without a first stage (coliseum_naumachia, coliseum, 1800 coastal_02_01); 80 objects of each game (74 and 71 whole models) equal, old code against old code with this change. Tried in the app: the same camera in both stages, a view turned meanwhile, a second stage made to fail, another object chosen meanwhile. Tests: `test_first_stage`. Full suite 3,142 OK.
-  - Preparing the first picture was the longest step left: next entry.
+  - Preparing the first picture was the longest step left: see "PREPARING THE FIRST PICTURE".
 - FIXED 2026-12-24, PREPARING THE FIRST PICTURE (user: "speed up preparing the first picture"; both games). Results equal to the last bit:
   - Corner data (`gl_viewer._corner_rows`): filled column by column instead of corner by corner; a bone record that thousands of corners share is turned into bytes once. Plant wind the same way, a triangle at a time.
   - Camera (`posed_extent.py`, new): a person whose box, with the box of every joint in it, stays inside what the building and the others fill cannot change the picture and is not posed vertex by vertex. Who sticks out is.
@@ -250,14 +277,14 @@ Inside a section, entries are in the order they were written; a later one can co
 
   - **So our own way was slower here and not more even, and it is taken out** (`rust/app/src/pace/`, last hand-in of the renderer chat): the switch is now off or on, and on is what
     both games do (Present gets 0 or 1 and nobody waits beside it). It waited in the program before it handed a picture over, so program and card no longer
-    worked side by side, and its number of refreshes jumped between 1, 4, 5 and 7. It had been good for pictures of 7 to 10 ms (the table of 2026-12-25 above, Python).
+    worked side by side, and its number of refreshes jumped between 1, 4, 5 and 7. It had been good for pictures of 7 to 10 ms (the table of 2026-12-25 under "TEARING", Python).
   - **"Pauses up to a second, 56 % uneven over the whole screen" (the measurement of 16:33 the same day) came from desktop duplication** (`anno_screen.exe`) and not from the program. Do
     not measure the whole screen with it.
   - What makes the turning camera stutter is the speed: a picture takes 21 to 25 ms, between 3 and 4 refreshes of 6.25 ms. Under 18.75 ms all would stay 3, under 12.5 ms 2.
   - NOT measured: the 60 Hz screen; `anno_screen` in a normal window with the driver's wait; the new version; light things of 6 to 12 ms (theatre_01), where the driver's
     wait may give 1, 2, 1, 2 refreshes. If those are seen as uneven: let the DRIVER hold each picture for n refreshes (`wglSwapIntervalEXT(n)`) and measure that against interval 1, with and without
     the window of one pixel that kept Windows awake (`beat.rs`, in the source of v0.0.14).
-- ADDED 2026-12-26 (Rust, `rust/app/src/pace/`; taken out again on 2026-12-27, see the line before): the even picture pace of the Python viewer (screen_pace, screen_refresh, screen_beat, card_clock). Every picture stays the same number of screen refreshes. Measured once each on the 160 Hz screen, Theatre of Anno 117 opened in Layers and turning, 6 s, with `anno_screen.exe`: pictures that did not stay one refresh 4.5 % before and 3.1 % after, the longest 4 refreshes before and 3 after. One run each, so the difference is not certain. Not measured: a show, a large building, the second screen.
+- ADDED 2026-12-26 (Rust, `rust/app/src/pace/`; taken out again on 2026-12-27, see "MEASURED 2026-12-27, 18:43 to 18:48"): the even picture pace of the Python viewer (screen_pace, screen_refresh, screen_beat, card_clock). Every picture stays the same number of screen refreshes. Measured once each on the 160 Hz screen, Theatre of Anno 117 opened in Layers and turning, 6 s, with `anno_screen.exe`: pictures that did not stay one refresh 4.5 % before and 3.1 % after, the longest 4 refreshes before and 3 after. One run each, so the difference is not certain. Not measured: a show, a large building, the second screen.
 
 ## Speed (2026-12-20, twenty-fifth pass)
 
@@ -266,7 +293,7 @@ Inside a section, entries are in the order they were written; a later one can co
   - glb_materials `standard_maps`: a package only the viewer reads carries no glTF normal and ORM maps; Export and Blender still get them.
   - glb_io.join_glb_pieces: the package buffer is copied once instead of three times.
   - Checked old against new on 117 residence_tier02_estate05 and 1800 institution_advanced_colony01_01: every GlbModel field equal except the label and two texture numbers. Such a comparison must remove app/ from sys.path AFTER importing audit_common, which puts it back.
-  - DONE 2026-12-22 (PNG COPIES ONLY ON EXPORT, below): 1.4 GB of PNG copies next to 1.0 GB of shipped DDS, encoded and decoded again for the viewer.
+  - DONE 2026-12-22 (see "PNG COPIES ONLY ON EXPORT"): 1.4 GB of PNG copies next to 1.0 GB of shipped DDS, encoded and decoded again for the viewer.
 - 2026-12-21, logs written every frame: "particles drawing" was logged on each frame without a particle, and the motion warnings on each pose. Both now log a change once. Files the game hides are INFO, not a warning: 1,312 lines, each opening two files, for one opening of institution_advanced_colony01_01. Tests: tests/test_repeated_logs.py.
 - RUN-TIME PERFORMANCE DECODED 2026-12-21, each game in its own exe (analysed copies), checked by a second reader. Corrected claims only:
   - 117 poses on the GPU (shipped animation.fx: two keys per bone, blend, parent chain, one shared bone buffer); the CPU sends 32 bytes per skeleton and 16 per bone and clip (0x142526970). NOT FOUND: a lower animation rate by distance.
@@ -328,7 +355,7 @@ Inside a section, entries are in the order they were written; a later one can co
   - FIXED on the way: Pillow blackens texels of alpha 0 when it resizes RGBA, so a matt normal map (gloss 0) passed for a black one and lost its bumps: coast_sea_shells material 13 (117), institution_advanced_colony01_01 material 6 (1800). Colour and alpha are now measured apart, for occlusion maps and foreign metal maps too.
   - SWEPT: the small shipped level decides "not black" for 3,409 of 3,456 top-size normal maps (1800) and 6,883 of 6,951 (117), none wrong; the rest are measured in full.
   - Checked: 24 pictures of one object a game, old code (with the matt-map fix) against new: all identical. Review found a load that failed on a damaged PNG, a cache that counted too little, a wrong header length for files with extra bytes, and missing tests: all fixed, 13 deliberate faults caught by the tests.
-  - DONE (next entry): the build is now the longest part. About 80 thread-seconds of the Coliseum's go into decoding textures, mostly to write PNG copies that only Blender and other programs need.
+  - DONE (see "PNG COPIES ONLY ON EXPORT"): the build is now the longest part. About 80 thread-seconds of the Coliseum's go into decoding textures, mostly to write PNG copies that only Blender and other programs need.
 - 2026-12-22, PNG COPIES ONLY ON EXPORT: a preview package holds each texture as the DDS the game ships (`image/vnd-ms.dds`), with no PNG beside it. A PNG is made only for a texture the card does not take unchanged (uncompressed, sides that are no multiple of 4, not a DDS) and for the day glow taken from the normal map. Every build with a folder (Export, Blender, disk render, compare) makes PNG copies as before.
   - Code: `AssetBrowser._load_material_texture` / `_preview_texture` for previews, `_load_material_texture_png` / `_diffuse_png` for exports; `shipped_picture.goes_as_shipped` decides. Removed: `embed_dds`, `dds_loader`, `dds_payloads`, `extras.annoRdaDdsView`. `PngCache.fetch` lets parts built at the same time share one read; both texture caches are emptied when the archives change.
   - MEASURED: coast_sea_shells (117) build 6.9 to 4.2 s, model in memory 457 to 233 MB; institution_advanced_colony01_01 (1800) build 24.5 to 17.7 s, mostly the asset index, which varies from run to run. coliseum_naumachia not measured: too little free memory.
@@ -587,7 +614,7 @@ a `Person` each). `People::read` takes 0.6 s for Anno 1800 and 0.2 s for Anno 11
   last digit of `math.dist` and `math.hypot` decides them: with the distances of the C library in Python 32 are left, and
   no clip or place differs. Those 32 were not followed further (the ones looked at: 1 ms).
 - Parts and effects, every 4th file of Anno 117 (6,804 people) and every 6th of Anno 1800 (3,328): the same but for those
-  milliseconds, a mesh that Python guesses by its name, and the sled above.
+  milliseconds, a mesh that Python guesses by its name, and the sled of this section.
 - Night: 44,356 questions of both games, all the same.
 Typed, because the exe's list of names is not decoded: which properties of Anno 1800 can work (`WORKING` in
 `people/assets.rs`, `_WORKING` in Python), and the names of the night rules. NOT in it: the lamps and sounds of people,
@@ -758,14 +785,17 @@ ms; the steps are sorted by what all six cost together:
 | still parts and their simpler meshes | 49 | 35 | 10 | 12 | 18 | 292 |
 | simpler meshes joined, streams | 61 | 53 | 8 | 3 | 11 | 117 |
 
-- **Making the renderer is one call to the driver:** `glMaxShaderCompilerThreads` (above: 0.19 s for each further call in one context). Each object has a
+- **Making the renderer is one call to the driver:** `glMaxShaderCompilerThreads` (0.19 s for each further call in one context, told earlier in this section). Each object has a
   context of its own, so each one told the driver again, and the call waits for the threads that built the shaders of the object before. In all 14
   later openings that were timed it took 178 to 250 ms, in the first ones 0 to 1. MEASURED with a small program (NVIDIA 621.47, 32 new shaders in each
   of four contexts, one after the other): told once for the whole run, the driver goes on building beside each other in the later contexts;
   never told, it builds one after the other; told each time, each further call takes 0.13 to 0.33 s. So it is told once now (`render/src/early.rs`).
 
 
-## Opening: what to change next (2026-12-27, from timings and both exes, nothing built yet)
+## Opening: what to change next (2026-12-27, from timings and both exes)
+
+State on 2026-12-28, looked up in the source: the next object is made beside the one that is shown (section "Opening, told by the program itself", D3). `ready.rs` and `coarse_first.rs`, named in
+this section as written, are not in the project, nor is drawing without the shaders that are not ready.
 
 **The Hippodrome**, version eight, two runs of 2026-12-27 (15,371 and 14,438 ms; the third is missing), the program started anew, `--check` at 1024 x 1024. By cost, ms:
 
@@ -853,7 +883,7 @@ read. Only for a view that stands still is it asked, a picture later, whether th
 - OPEN, the next to look at (`Scene::new` in `app/src/picture.rs`, Hippodrome, ONE run with timers and a new program, so the card's
   driver had probably no finished shaders yet): `Shown::new` 3,725 ms of 4,234, `Pieces::new` 357. With shaders known the whole step
   took 1,627 and 1,824 ms. What of `Shown::new` is shaders and what is textures and corners: not measured.
-- The step above timed on its own (2026-12-26, Hippodrome, shaders known to the driver, three runs): textures 465 to 482 ms (1.3 GB), corners
+- The step `Scene::new` timed on its own (2026-12-26, Hippodrome, shaders known to the driver, three runs): textures 465 to 482 ms (1.3 GB), corners
   and shaders 300 to 400, `Pieces::new` 285 to 370. Shaders the driver does not know yet cost 1.4 to 2.4 seconds, once after each new program.
 - TRIED AND LEFT OUT: textures laid into the driver's own memory by 8 helpers (pixel unpack buffers, 128 MB at a time). Same pictures, but
   SLOWER: Hippodrome 837 to 1,377 ms, Coliseum 264 to 351 (before 192 to 289). The driver's own copy is the faster one.
@@ -934,7 +964,7 @@ something outside that stretch (index out of bounds). It poses only the chain no
 - OPEN: the Hippodrome is as slow as before (31 ms): lamp shadows 10 ms of the card, model 8 ms, sun shadow 5 ms.
 - OPEN: two textures of a gun are told as NOT DRAWN (`onager_height_0.dds`, `default_height_0.dds`).
 
-## Simpler meshes, ground holes, depth first and the earthquake's stops (2026-12-26, in the source, not yet in `tools/bin`)
+## Simpler meshes, ground holes, depth first and the earthquake's stops (2026-12-26)
 
 **What is new.** Each part can be switched off for a comparison (`--still <word>`). `--as-from <metres>` decides as if the camera stood so
 far away.
@@ -1010,7 +1040,7 @@ casters and other changes). In the light of the region 22 lamps there cast shado
 
 - One depth of the models for the corners, the light and the sun's parts in Anno 117, as the game has it (ANNO117-OPTIMIZATION-MAP.md 3.5); `--still twice`
   is the old way. theatre_01, 3840x2160, in a row: 9.6 and 7.7 ms before, 7.4 and 7.4 after. The pictures differ by 0.04 % of the dots, two runs of the same by 0.02 %.
-  Hippodrome by night: about 3.5 ms of the card less (measured 2026-12-27, below).
+  Hippodrome by night: about 3.5 ms of the card less (measured 2026-12-27, see "The Hippodrome: what to change next").
 - The second picture of the scene has one byte a dot instead of eight, the glow of 117 four instead of eight. Not measured yet.
 - MEASURED 2026-12-27: the first picture of the scene with 4 bytes a dot, as Anno 117 has it, instead of 8: `theatre_01` by day at 3840x2160 in a
   row 8.38 and 8.47 ms, with 8 bytes 8.64. No gain, so it is not built.
@@ -1022,7 +1052,9 @@ casters and other changes). In the light of the region 22 lamps there cast shado
 - `Reach::stand` shared among up to four cores: 0.28 ms instead of 0.29 for 43,200 boxes, so it was left out.
 - The map of cells for the sun's shadow of 117 is in, but off (`--still cells`): nobody has measured yet whether it saves time.
 
-## The Hippodrome: what to change next (2026-12-27, from timings, nothing built yet)
+## The Hippodrome: what to change next (2026-12-27, from timings)
+
+State on 2026-12-28, looked up in the source: the sorting of the sun's shadow (`sun_sort.comp`) and leaving out what lies beside the picture (`Reach::is_in`) are in the project.
 
 One run of 2026-12-26, 15:43, by day, 3840 x 2160: 21.2 ms a picture in a row. That program did not have the one depth for corners, light and sun yet. ms of the program and of the card:
 
@@ -1049,7 +1081,7 @@ By night the card needs 9.1 ms for the sun's or moon's shadow, 7.6 for the model
 3. **People and moving parts.** Bones on the card gained nothing here because our sorting needs to know where the joints are. The game asks the box of the model file, so the program
    does not need them: with that box in the sorting, `--poses` can be tried again. NOT CHECKED: whether this holds for people that belong to a building.
 
-**BUILT 2026-12-27 (renderer, in its last hand-in on v0.0.14, `chats/renderer/handin/last`; not in the project yet; times below, in 4K NOT MEASURED):**
+**BUILT 2026-12-27 (renderer, in its last hand-in on v0.0.14, `chats/renderer/handin/last`; in the project since; the times that follow are not in 4K, that is NOT MEASURED):**
 - The sun's shadow: `sun_sort.comp` packs what is left of each run of draws, and the card reads their number (`glMultiDrawElementsIndirectCount`), as Anno 117
   packs its instances (ANNO117-OPTIMIZATION-MAP.md, `cModelGPUCulledInstanceData`). Before, about 96,000 mostly empty draws went out with every picture here (24,000 things x 4 parts).
 - `Reach::is_in`: a part whose box lies outside the picture is not drawn in any pass for the camera. Both games leave out whole objects beside the picture; asking each part
@@ -1194,13 +1226,13 @@ and the Hippodrome among them, 1.1 s each; means of each round, just before the 
 
 - From round 2 on one opening adds 5.1 MB of memory, in steps and not evenly; card +1.75 MB (within what one object varies by itself), handles and threads nothing. Highest before a next object: 6,962 MB (Hippodrome).
 - No leak in opening objects (`checks`, 2026-12-27, same program): the ten objects without shows, 118 openings in 13.5 minutes: memory 5,053 to 5,257 MB from round 4 to 11 with no rise, card 2,412 to 2,448 MB (the last
-  round, only partly run: 2,142), handles 535 to 537, threads 25 to 27, middle opening 297 ms in round 2 and 231 in the last. The run above played a random show with each opening; most likely files are kept for each
+  round, only partly run: 2,142), handles 535 to 537, threads 25 to 27, middle opening 297 ms in round 2 and 231 in the last. The run of 100 openings before it played a random show with each opening; most likely files are kept for each
   kind of show (INFERRED; which ones was not measured). NOT CHECKED: a run of an hour.
 - The times are a hint only: the queue held the job back for 124 s.
 
 **First mend (D3, 2026-12-27): the next object is made beside the one that is shown.** `Card::new` and `Scene::new` run on a thread of their own with a context of their own
 (`rust/app/src/next_scene.rs`); the object before goes on moving, then the two are exchanged. OURS: the games leave out what is not there yet and never make a whole scene at once.
-It makes no opening shorter. The same tour as above, on no screen; a compiler ran beside 2 of 126 looks, so "in all" cannot be compared with the tables above:
+It makes no opening shorter. The same tour as for D2, on no screen; a compiler ran beside 2 of 126 looks, so "in all" cannot be compared with the tables of D2:
 
 | Object | In all, ms | Its scene made in, s | The picture stood still before, s | Longest halt of the object before now, ms |
 | --- | --- | --- | --- | --- |
@@ -1219,6 +1251,18 @@ It makes no opening shorter. The same tour as above, on no screen; a compiler ra
   store (`agriculture_colony01_06`, then `_07`, Anno 1800) only the first object of all pays: 6.8 s in all, the next one 0.6 s without a late picture. A second run: 6.4 and 0.5 s; the house at the start halts
   for up to 0.8 and 1.0 s while the driver ends its shaders. Meanwhile a second process of ours built shaders for 6 s: no picture of the first was late. NOT BUILT: a process that fills the store ahead. It would save
   time only once for each new version, and only when the user waits 6 s before the first object.
+- **OPEN, 2026-12-28: with D3 the program keeps memory with each opening** (`checks` and `drawing`; `anno_bench leaks`, seven farm buildings of Anno 1800, 14 rounds, 2 s each, a random show with each, on no screen).
+  Private memory, MB, means of a round; card, handles and threads stay level in all:
+
+  | Program | One opening adds | Round 2 | Round 8 | Round 14 |
+  | --- | --- | --- | --- | --- |
+  | v0.0.15 | +1.16 | 2,444 | 2,508 | 2,547 |
+  | 75b45e9, `main` just before D3 | +0.54 | 2,759 | 2,795 | 2,834 |
+  | 8a7114a, with D3 (measured by `drawing`) | +3.31 | 2,478 | 2,644 | 2,828 |
+  | v0.0.16, with D3 | +3.90 | 2,845 | 3,154 | 3,218 |
+  | a trial with two lasting threads, and other work in it (by `drawing`) | +0.26 | 2,866 | 2,921 | 2,919 |
+
+  So it comes in with D3. That it is the new thread with a new context for each object is INFERRED from the last row.
 - Once the window gave no answer for 0.37 s (`theatre_01` beside the Hippodrome, with a compiler running); not in the two tours after it. Why is UNKNOWN.
 - Measured again by `checks` (2026-12-28, Anno 117, no shows, a full store of the driver, two rounds; a compiler beside a third of the time): longest halt while the next one is made, Hippodrome 473 and 265 ms (before, it
   stood still for about 5.2 and 4.2 s), `theatre_01` 111 and 118 ms (0.9 s). In all, before and after: Hippodrome 7.9 / 6.6 and 7.4 / 7.4 s, `theatre_01` 1.31 / 1.28 and 1.26 / 1.24 s: no slower. The 5.0 s above stand only

@@ -61,10 +61,15 @@ impl Row {
         Self { stand, texts }
     }
 
-    /// As its fields say; one that is no number says what it said before.
+    /// As its fields say, with a point or a comma; one that is no number says what it said before.
     fn stand(&self, snaps: bool) -> Stand {
         let read = |own: &str, before: f64| {
-            own.trim().parse().ok().filter(|own: &f64| own.is_finite()).unwrap_or(before)
+            own.trim()
+                .replace(',', ".")
+                .parse()
+                .ok()
+                .filter(|own: &f64| own.is_finite())
+                .unwrap_or(before)
         };
         let [x, z] = [read(&self.texts[0], self.stand.x), read(&self.texts[1], self.stand.z)];
         let own = Stand { x, z, ..self.stand.clone() };
@@ -300,6 +305,35 @@ impl State {
         } else {
             self.lays_arrange();
         }
+    }
+
+    /// For a tour: "press <text>", or "<row> <x or z> <metres>" as typed there and Enter. All that
+    /// is in the window then; None: there is no such thing.
+    pub(super) fn tours_arrange(&self, what: &str) -> Option<Vec<String>> {
+        let own = &self.arrange;
+        if !own.is_open() {
+            return None;
+        }
+        if let Some(text) = what.strip_prefix("press ") {
+            let does = |part: &Part| match part.does {
+                Some(Does::Arrange(act)) if part.text == text => Some(act),
+                _ => None,
+            };
+            let act = own.parts.borrow().iter().find_map(does)?;
+            self.does_arrange(act);
+        } else if !what.is_empty() {
+            let (row, rest) = what.split_once(' ')?;
+            let (axis, text) = rest.split_once(' ')?;
+            let row = row.parse::<usize>().ok()?.checked_sub(1)?;
+            let axis = ["x", "z"].iter().position(|own| *own == axis)?;
+            let field = own.fields.get().get(row)?[axis];
+            unsafe { SetWindowTextW(field, wide(text).as_ptr()) };
+            self.applies_arrange();
+        }
+        let line = |own: &Stand| format!("x {}, z {}, turn {}", own.x, own.z, own.turn);
+        let mut all: Vec<_> = own.applied.borrow().iter().map(line).collect();
+        all.push(own.says.get().into());
+        Some(all)
     }
 
     pub(super) fn does_arrange(&self, act: Act) {
@@ -679,5 +713,7 @@ mod tests {
         row.texts = ["x".into(), "3.6".into()];
         assert_eq!((row.stand(false).x, row.stand(false).z), (2.25, 3.6));
         assert_eq!((row.stand(true).x, row.stand(true).z), (2.0, 4.0));
+        row.texts = ["-7,5".into(), "1,2,3".into()];
+        assert_eq!((row.stand(false).x, row.stand(false).z), (-7.5, -0.0001));
     }
 }

@@ -1,5 +1,19 @@
 # Anno 1800: optimization map (what makes the engine fast)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. The list](#1-the-list)
+- [2. Read in the exe for this file](#2-read-in-the-exe-for-this-file)
+- [3. What to build, by expected gain](#3-what-to-build-by-expected-gain)
+- [4. The list against the exe](#4-the-list-against-the-exe)
+- [5. What the developers wrote themselves (2026-12-25)](#5-what-the-developers-wrote-themselves-2026-12-25)
+- [6. Far and small things: what we lack (2026-12-26)](#6-far-and-small-things-what-we-lack-2026-12-26)
+- [A draw whose pipeline is not there yet is left out (PROVEN 2026-12-27)](#a-draw-whose-pipeline-is-not-there-yet-is-left-out-proven-2026-12-27)
+- [LOD selector and quality tier: CEngineSettings consumed by models and props (job 30, PROVEN, 2026-12-27)](#lod-selector-and-quality-tier-cenginesettings-consumed-by-models-and-props-job-30-proven-2026-12-27)
+- [Who casts a shadow, and with which holes (Claude, 2026-12-27, PROVEN)](#who-casts-a-shadow-and-with-which-holes-claude-2026-12-27-proven)
+<!-- contents: end -->
+
 Anno 1800 only. The numbered list of every system in `tools/Anno1800.exe` that makes data load, stay in memory or draw fast,
 what our Rust program does in its place, and what to build first. Details of most systems are in
 `docs/anno1800/engine/data-loading-speed.md` ("the notes" below); this file is the list, the check against the exe and the

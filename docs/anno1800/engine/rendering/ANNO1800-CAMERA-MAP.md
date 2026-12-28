@@ -1,5 +1,20 @@
 # Anno 1800 camera map
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [View matrix](#view-matrix)
+- [Projection](#projection)
+- [Up axis and vertex path](#up-axis-and-vertex-path)
+- [camera.xml](#cameraxml)
+- [engine.ini reader and code defaults](#engineini-reader-and-code-defaults)
+- [Shipped enginesettings XML](#shipped-enginesettings-xml)
+- [Camera sequences](#camera-sequences)
+- [Camera shake (2026-12-26, installed Anno1800.exe)](#camera-shake-2026-12-26-installed-anno1800exe)
+- [Window, input and options leads (from old camera/window/input doc)](#window-input-and-options-leads-from-old-camerawindowinput-doc)
+- [Camera object BADV (engine type id 10) and SessionCameraManager RFP (job 50, installed exe, 2026-12-27)](#camera-object-badv-engine-type-id-10-and-sessioncameramanager-rfp-job-50-installed-exe-2026-12-27)
+<!-- contents: end -->
+
 Camera view, projection, presets (camera.xml), camera sequences, engine.ini reader/defaults and shipped enginesettings XML in Anno1800.exe. Findings migrated from Old docs;
 labels are as recorded there. Old-doc labels are leads until re-confirmed in the exe (AGENTS.md 3).
 Source keys: A18 = Old docs/anno1800/ANNO1800-18-CAMERA-WINDOW-INPUT.md, A17 = Old docs/anno1800/ANNO1800-17-GRAPHICS-SETTINGS.md,

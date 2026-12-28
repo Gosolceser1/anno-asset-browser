@@ -1,5 +1,27 @@
 # Anno 1800 — `.rdm` mesh and skeleton, `LowPolyData`, animation / skinning / cloth, prop model loading
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [0. Section map](#0-section-map)
+- [1. What the format carries (CONFIRMED, population 2026-11-10)](#1-what-the-format-carries-confirmed-population-2026-11-10)
+- [2. Engine address map, with a direction verdict (CONFIRMED call tree)](#2-engine-address-map-with-a-direction-verdict-confirmed-call-tree)
+- [3. Header (20 bytes) and block framing (CONFIRMED)](#3-header-20-bytes-and-block-framing-confirmed)
+- [3a. Checked again in the exe, and next to Anno 117 — PROVEN 2026-12-25](#3a-checked-again-in-the-exe-and-next-to-anno-117--proven-2026-12-25)
+- [4. Records](#4-records)
+- [5. LOD naming `<stem>_lodN` (CONFIRMED, population)](#5-lod-naming-stem_lodn-confirmed-population)
+- [6. The viewer reader (`src/IslandEditor.Viewer/Assets/RdmMesh*.cs`, `RdmMesh.Read` at `RdmMesh.cs:118`)](#6-the-viewer-reader-srcislandeditorviewerassetsrdmmeshcs-rdmmeshread-at-rdmmeshcs118)
+- [7. Skeletal animation, skinning and instancing (RD3D-ANIMATION, 2026-11-03, historical; `ghproj_anim`)](#7-skeletal-animation-skinning-and-instancing-rd3d-animation-2026-11-03-historical-ghproj_anim)
+- [8. Cloth — CPU simulation (RD3D-ANIMATION)](#8-cloth--cpu-simulation-rd3d-animation)
+- [9. `LowPolyData` — distance-cluster geometry in `.brp` / `.bfg` (READER-LOWPOLYDATA, 2026-11-15)](#9-lowpolydata--distance-cluster-geometry-in-brp--bfg-reader-lowpolydata-2026-11-15)
+- [10. Prop model loading — `PropGrid` → `.prp` → `.rdm` → textures (PROP-MODELS, 2026-11-07)](#10-prop-model-loading--propgrid--prp--rdm--textures-prop-models-2026-11-07)
+- [11. Reproduce](#11-reproduce)
+- [C. Corrections](#c-corrections)
+- [O. Open](#o-open)
+- [N. Not carried](#n-not-carried)
+- [Z. Proposed ledger rows](#z-proposed-ledger-rows)
+<!-- contents: end -->
+
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno1800/ANNO1800-04-RDM-MESH-SKELETON.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
 
 Game: 1800        Topic: readers / renderer
@@ -8,12 +30,12 @@ Last verified: 2026-11-15 (newest merged source; the BONELINK data read in the d
 Supersedes: `anno1800/archive/testings/RD3D-ANIMATION.md`, `anno1800/island/PROP-MODELS.md`,
 `anno1800/readers/READER-LOWPOLYDATA.md`, `anno1800/readers/READER-RDM.md`, `audit/READER-RDM-2026-11-10.md`
 Primary elsewhere: `engine/ANNO1800-CFG-CONFIG-DISPATCH-2026-11-27.md` §4 (live — `.rdm` skeleton joints, inverse
-bind pose, BONELINK placement). Prop pixel shading / prop draw → [`ANNO1800-12-PROPS-RENDER.md`](ANNO1800-12-PROPS-RENDER.md);
-`.prp`/`.cfg` material keys → [`ANNO1800-03-CFG-OBJECT-CONFIG.md`](ANNO1800-03-CFG-OBJECT-CONFIG.md); DDS →
+bind pose, BONELINK placement). Prop pixel shading / prop draw → `ANNO1800-12-PROPS-RENDER.md` (`ANNO1800-12-PROPS-RENDER.md`, not in this project);
+`.prp`/`.cfg` material keys → `ANNO1800-03-CFG-OBJECT-CONFIG.md` (`ANNO1800-03-CFG-OBJECT-CONFIG.md`, not in this project); DDS →
 [`ANNO1800-05-TEXTURES-DDS-PNG.md`](ANNO1800-05-TEXTURES-DDS-PNG.md); FileDB (`.brp`) →
-[`ANNO1800-01-CONTAINERS-FILEDB.md`](ANNO1800-01-CONTAINERS-FILEDB.md); renderer ids/passes →
-[`ANNO1800-16-RENDERER-CORE.md`](ANNO1800-16-RENDERER-CORE.md); island `PropGrid` document →
-[`ANNO1800-07-ISLAND-DOCUMENTS.md`](ANNO1800-07-ISLAND-DOCUMENTS.md).
+`ANNO1800-01-CONTAINERS-FILEDB.md` (`ANNO1800-01-CONTAINERS-FILEDB.md`, not in this project); renderer ids/passes →
+`ANNO1800-16-RENDERER-CORE.md` (`ANNO1800-16-RENDERER-CORE.md`, not in this project); island `PropGrid` document →
+[`ANNO1800-07-ISLAND-DOCUMENTS.md`](../world/ANNO1800-07-ISLAND-DOCUMENTS.md).
 Ledger rows: none yet — proposed rows in §Z
 
 Everything here is Anno 1800 (`Anno1800.exe` `sha256 c323fd6b…50da1e7`, image base `0x140000000`). Labels:
@@ -367,7 +389,7 @@ Rule: a single symmetric 8-bit rule in the family `(b−128)/127 … 2b/255−1`
 `2b/255−1` is acceptable if labelled and the measurement printed; `(b−128)/127` fits the alphabet better. **Do not**
 "gate the packed decode on interpretation == 6" by adopting `2x/127−1` (READER-AUDIT §1.2 row 1) — it doubles every
 normal. Settles it: the prop VS input declaration (`R8G8B8A8_UNORM` vs `SNORM`) or the PSO's `D3D12_INPUT_ELEMENT_DESC`
-for semantic 1 — from the 1800 `.fxo` cache ([`ANNO1800-06-SHADERS-FXO.md`](ANNO1800-06-SHADERS-FXO.md)). The 4th byte
+for semantic 1 — from the 1800 `.fxo` cache (`ANNO1800-06-SHADERS-FXO.md` (`ANNO1800-06-SHADERS-FXO.md`, not in this project)). The 4th byte
 of N/G/B is **not padding**: over 1,179,600 vectors only `0`/`1` occur (N 63.8/36.2 %, G 65.1/34.9 %, B 72.8/27.2 %) —
 meaning UNKNOWN. The old PROP-MODELS reading (`0x80 → 0.004`, `0xFF → 1.0`, `0x00 → -1.0`, example N
 `(0.004, 1.0, 0.004, -1.0)`, "4th byte padding") is §C row 2.
@@ -909,7 +931,7 @@ quads (v0..v3 y = 1.697, x/z ±0.72; v4..v7 x ≈ 0, y 2.3418/0, z ±0.7749; v8.
 
 Example island `data/dlc01/sessions/islands/pool/moderate_3rdparty06_01/moderate_3rdparty06_01.a7m|rd3d.data`: 1,848
 `PropGrid/Instances`, 99 `PropGrid/FileNames` (island-scoped counts; population in doc 03 §1.2). **Draw and shading:
-[`ANNO1800-12-PROPS-RENDER.md`](ANNO1800-12-PROPS-RENDER.md)** — carried here only so the old doc's facts survive.
+`ANNO1800-12-PROPS-RENDER.md` (`ANNO1800-12-PROPS-RENDER.md`, not in this project)** — carried here only so the old doc's facts survive.
 
 ```
 rd3d.data  PropGrid/FileNames[i]  →  <prop>.prp   (pseudo-XML descriptor)
@@ -932,7 +954,7 @@ vertices / 88,137 triangles (37 … 3,585 vertices, 34 … 3,854 triangles per m
 `<Prop><Type>Plant</><VertexFormat>P4h_N4b_G4b_B4b_T2h_C4b_C4b</><MeshFileName>data/…/x_lod0.rdm</>…` — every element
 closed by `</>`, no attributes, no XML declaration (`XDocument.Parse` fails: `Name cannot begin with the '>' character`);
 `<Materials><Material>…</></>` and `<Colors><Count>N</><Color0.r>…` are lists; empty leaf `<BackFace></>`; UTF-8, CRLF.
-Grammar: [`ANNO1800-02-PSEUDOXML.md`](ANNO1800-02-PSEUDOXML.md).
+Grammar: `ANNO1800-02-PSEUDOXML.md` (`ANNO1800-02-PSEUDOXML.md`, not in this project).
 
 Root over the 98 `.prp`: `Prop/Type` 98 (`Plant` 42, `SimplePBR` 31, `Terrain` 25; stored as an index at `+0x18`),
 `VertexFormat` 98 (agrees with the `.rdm` 98/98), `MeshFileName`, `AlwaysVisible`, `Indestructible`,

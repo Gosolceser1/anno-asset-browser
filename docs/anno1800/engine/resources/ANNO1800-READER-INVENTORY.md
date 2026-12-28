@@ -1,5 +1,15 @@
 # Anno 1800: engine reader inventory (2026-12-02)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [Method (re-runnable, ~20 s)](#method-re-runnable-20-s)
+- [Numbers](#numbers)
+- [Largest gaps in graphics and island data (by shipped document uses)](#largest-gaps-in-graphics-and-island-data-by-shipped-document-uses)
+- [Whole-engine reader map (2026-12-02)](#whole-engine-reader-map-2026-12-02)
+- [Migrated findings from Old docs (2026-12-12)](#migrated-findings-from-old-docs-2026-12-12)
+<!-- contents: end -->
+
 Every element name the shipped Anno 1800 data uses, mapped to the Anno1800.exe code that reads it, and joined with what
 the viewer source names. Source of truth for "which engine readers does the viewer still miss".
 

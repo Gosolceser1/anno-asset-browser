@@ -110,6 +110,8 @@ pub struct Opening {
     pub mounts: Vec<Mount>,
     /// The ships that share this hull, to choose from.
     pub ships: Vec<Choice>,
+    /// They are troops of a soldier (Anno 117), and no ships.
+    pub are_troops: bool,
     /// How far its game lets the ground under it fall away and rise; None: not known.
     pub limits: [Option<f64>; 2],
     /// What the user picked in place of that.
@@ -140,6 +142,7 @@ pub fn picked(file: &str, game: &Game, catalogue: &Catalogue, picks: Picks) -> O
     let ruined = crate::as_ruin::starts(picks, game, catalogue).filter(|&id| has(id));
     let starts = ruined.or(ordered).or_else(|| catalogue.starts(&file).filter(|&id| has(id)));
     let (mounts, ships) = mounted(&file, picks.ship, game);
+    let are_troops = ships.iter().any(|own| own.1.is_some());
     let ships = choices(&ships, catalogue);
     let limits = match game.which {
         Which::Anno1800 => [None; 2], // NOT PRESENT in 1800: SteepnessMaxHeightDiff
@@ -148,7 +151,7 @@ pub fn picked(file: &str, game: &Game, catalogue: &Catalogue, picks: Picks) -> O
     };
     let names = Names::read(game, &catalogue.sequences, catalogue.opens(&file));
     let assets = catalogue.assets_of(&file).to_vec();
-    Opening { assets, starts, people, mounts, ships, limits, picks, names }
+    Opening { assets, starts, people, mounts, ships, are_troops, limits, picks, names }
 }
 
 #[cfg(test)]
@@ -178,8 +181,20 @@ mod tests {
             let more: std::collections::BTreeSet<_> = more.collect();
             println!("{:?}: {} files that can be a troop", game.which, more.len());
             assert_eq!(more.is_empty(), game.which == Which::Anno1800);
+            // Ships stay ships, in both games.
+            let is_ship = |file: &&String| match game.which {
+                Which::Anno1800 => file.contains("/vehicle"),
+                Which::Anno117 => own.ships.of(file).len() > 1,
+            };
+            let ships: Vec<_> = files().filter(is_ship).collect();
+            assert!(!ships.is_empty());
+            for file in ships.iter().take(20) {
+                assert!(!opening(file, &game, &all).are_troops, "{file}");
+            }
+            println!("{:?}: {} ships and vehicles", game.which, ships.len());
             for file in more {
                 let alone = opening(file, &game, &all);
+                assert!(alone.are_troops, "{file}");
                 let texts: Vec<_> = alone.ships.iter().map(|own| &own.text).collect();
                 println!("  {file}: {texts:?}");
                 assert!(texts.len() < 2 || texts.iter().all(|own| !own.starts_with("Ship (")));

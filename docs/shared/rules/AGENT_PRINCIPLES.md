@@ -1,5 +1,20 @@
 # Anno Asset Browser: agent principles
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [2.1 Game data is the source of truth](#21-game-data-is-the-source-of-truth)
+- [2.2 A working feature is not proof](#22-a-working-feature-is-not-proof)
+- [2.3 Fix the shared cause, not one example](#23-fix-the-shared-cause-not-one-example)
+- [2.4 Keep the original game information](#24-keep-the-original-game-information)
+- [2.5 Accuracy before visual approximation](#25-accuracy-before-visual-approximation)
+- [2.6 Readers, not hand-written tables (the hard rule)](#26-readers-not-hand-written-tables-the-hard-rule)
+- [2.7 Read from the archives; extract only for Blender or the user](#27-read-from-the-archives-extract-only-for-blender-or-the-user)
+- [4.1 Keep the original load order](#41-keep-the-original-load-order)
+- [4.2 Two separate workflows](#42-two-separate-workflows)
+- [4.3 Archive access](#43-archive-access)
+<!-- contents: end -->
+
 Project-wide rules for any agent that investigates, changes, tests or documents this project. They apply to features, bug fixes, refactoring, rendering, data parsing, performance work and reverse engineering. Section 0 holds the working rules specific to this folder. Sections 1 to 25 are the general principles, drafted with ChatGPT from a summary of the project and adjusted to match it.
 
 **Project:** unofficial Anno Asset Browser (not affiliated with Ubisoft).

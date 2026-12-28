@@ -1,5 +1,17 @@
 # Anno 1800 object config map (.cfg / .prp / .brp)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [Populations](#populations)
+- [Engine loader (from dispatch doc, not in batch)](#engine-loader-from-dispatch-doc-not-in-batch)
+- [Chain and structure](#chain-and-structure)
+- [Material keys — which are real](#material-keys--which-are-real)
+- [.prp serializer](#prp-serializer)
+- [DECAL nodes](#decal-nodes)
+- [1800 CConfigManager, .cfg loader and node factory (job 39, 2026-12-27, installed exe + shipped data)](#1800-cconfigmanager-cfg-loader-and-node-factory-job-39-2026-12-27-installed-exe--shipped-data)
+<!-- contents: end -->
+
 Anno 1800 object configuration files: populations, engine loader, chain, material keys, the .prp serializer and DECAL nodes. Facts migrated from the Old docs are leads until re-proven in Anno1800.exe and the shipped files (AGENTS.md 3); each keeps its old label and source.
 
 ## Populations

@@ -1,5 +1,28 @@
 # Anno 1800 materials and shaders map (materials, shader sources, .fxo effects, defines, shader manager, PSO)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [Notes carried over from the merged files](#notes-carried-over-from-the-merged-files)
+- [1. Shipped shader sources and .fxo corpus (Reader / Container)](#1-shipped-shader-sources-and-fxo-corpus-reader--container)
+- [2. .fxo container and FileDB schema (Decoder / Parser)](#2-fxo-container-and-filedb-schema-decoder--parser)
+- [3. .fxo cache name and hashes (Resolver)](#3-fxo-cache-name-and-hashes-resolver)
+- [4. Defines: global list, per-effect table, define assembly (Initializer)](#4-defines-global-list-per-effect-table-define-assembly-initializer)
+- [5. Shader manager rd3d::CShaderManager12 (Registrar / Resource Manager)](#5-shader-manager-rd3dcshadermanager12-registrar--resource-manager)
+- [6. Load path .fxo -> effect -> root signature -> PSO (Loader / Allocator)](#6-load-path-fxo---effect---root-signature---pso-loader--allocator)
+- [7. PSO cache and runtime shader cache (user state)](#7-pso-cache-and-runtime-shader-cache-user-state)
+- [8. Materials: effect vocabulary and ShaderID table (Runtime)](#8-materials-effect-vocabulary-and-shaderid-table-runtime)
+- [9. Shipped HLSL behaviour per pass (Renderer / GPU)](#9-shipped-hlsl-behaviour-per-pass-renderer--gpu)
+- [10. Blocked values, open items, corrections, evidence](#10-blocked-values-open-items-corrections-evidence)
+- [The ghost effect: a building that is planned, built or upgraded (Claude, 2026-12-26)](#the-ghost-effect-a-building-that-is-planned-built-or-upgraded-claude-2026-12-26)
+- [Which state block a model material draws with: water and the frame-cycle easel (job 34, 2026-12-26, PROVEN)](#which-state-block-a-model-material-draws-with-water-and-the-frame-cycle-easel-job-34-2026-12-26-proven)
+- [Which sides of a material are drawn (Claude, 2026-12-27, PROVEN)](#which-sides-of-a-material-are-drawn-claude-2026-12-27-proven)
+- [Texture sampler states: the static samplers of CShaderManager12 (job 43, 2026-12-27, 1800)](#texture-sampler-states-the-static-samplers-of-cshadermanager12-job-43-2026-12-27-1800)
+- [CShaderManager / CShaderManager12: class, API split, effect cache, loading, variants and ShaderID selection (job 13, 2026-12-27, 1800)](#cshadermanager--cshadermanager12-class-api-split-effect-cache-loading-variants-and-shaderid-selection-job-13-2026-12-27-1800)
+- [CMaterialManager (type id 5; RTTI ZHO, per-API ZHR DX11 / ZFU DX12), material declarations in `.fx`, material instances and parameter packing (job 14, 2026-12-27, 1800)](#cmaterialmanager-type-id-5-rtti-zho-per-api-zhr-dx11--zfu-dx12-material-declarations-in-fx-material-instances-and-parameter-packing-job-14-2026-12-27-1800)
+- [Burnt holes in damaged models: mask, hit places and voxel picture (job 53, 2026-12-27, installed exe + shipped shader)](#burnt-holes-in-damaged-models-mask-hit-places-and-voxel-picture-job-53-2026-12-27-installed-exe--shipped-shader)
+<!-- contents: end -->
+
 Anno 1800 only (Anno1800.exe). One map for the materials/shader subsystem (AGENTS.md section 9), organised along the engine data path: shipped sources -> .fxo container -> cache name -> defines -> shader manager -> load/PSO -> caches -> materials -> per-pass HLSL. Merged from the former ANNO1800-SHADER-MAP.md, ANNO1800-SHADERS-MAP.md, ANNO1800-SHADER-FXO-MAP.md, ANNO1800-SHADER-EFFECT-MAP.md and ANNO1800-SHADER-CACHE-MAP.md; every line keeps its evidence label and src citation. Subsection headings name the former file the lines came from. Lines that disagree with each other are both kept; conflicting statements are marked CONTRADICTION/Contradiction in the line itself. Old-doc findings are leads until confirmed in Anno1800.exe and the shipped files (AGENTS.md section 3); addresses are read at run time, never typed into the viewer.
 
 ## Notes carried over from the merged files

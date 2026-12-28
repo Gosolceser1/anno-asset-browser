@@ -1,5 +1,7 @@
 # S6: the cut of `picture.rs` (3,017 lines, read whole on 2026-12-27, commit 68c746e)
 
+**DONE, 2026-12-28:** the cut is merged (c65059a; read by `checks`: whole functions moved only, 425 tests, the camera lines the same). This file stays as the record of who owns which file under `rust/app/src/picture/`.
+
 **Done, 2026-12-28.** As in the table below, by whole functions (3,059 lines became `picture.rs` with about 750 and eleven files in `picture/`). Two things are not as
 planned: `step` and `sees` were not cut in themselves, so that nothing but whole functions moved; the show's half of `step` can go to `plays.rs` later.
 `thread.rs` took no line of others along, `Same` and `Holds` are in `opened.rs`. What stands below is the plan as it was.

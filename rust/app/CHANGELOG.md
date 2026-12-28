@@ -10,13 +10,18 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ## Not released yet
 
-Nothing yet.
+### Changed
+- A soldier of Anno 117 has a box "Troop" in the view; it said "Ship".
+- Arrange scene takes "7,5" like "7.5"; a number with a comma was passed over before.
+- The Debug report of towers and gates of Anno 117 says "Shown here, by the game's data hidden out of a fight"; it claimed more
+  than is known.
 
-## v0.0.16, 2026-12-28, about 04:00
+## v0.0.16, not installed yet (built 2026-12-28; waits for the mend of the growing memory)
 
 Each piece was read by the checks helper before it went in.
 
 **Added**
+- The Debug report names what the game hides until there is war or a fight.
 - Sound files stand under their makers' names in the asset list, the search and the player (both games); a search by number still works.
 - Anno 117: with the language at "Like the game" the voices take the speech language set in the game.
 - Anno 117: the procurator's harbour house has its two catapults with their soldiers.
@@ -36,6 +41,8 @@ Each piece was read by the checks helper before it went in.
 - People whose floor gives way fall over with it and stand again at the end (seen on the Anno 117 tower's archer).
 
 **Fixed**
+- Anno 1800: the hacienda's paving and four bridges no longer say that a street is missing under them; the game draws none there either.
+- A check of an extracted folder says that converted pictures are not in the game, and no longer calls them foreign.
 - Stone bases stay whole in the ground until their own piece goes.
 - Black hole: no dust or crates hang in the air after it has shut.
 - A torn flag is back on its pole when the building is whole again.

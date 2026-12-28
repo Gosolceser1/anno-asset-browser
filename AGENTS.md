@@ -68,16 +68,17 @@ profiles of the Python program. Allowed are `cargo build`, `cargo test`, one sho
 Rust part with the Python it replaces, and the few unit tests that belong to it before it is installed. Real testing
 follows on the Rust program (section 8).
 
-**Where it stands.** What the user starts is still the Python program (`app/`). It calls the finished Rust parts as
-libraries (`tools/bin/anno_*.dll`, loaded by `app/rust_library.py`; without them Python does the work itself). The new
-program is `rust/app` (`anno_asset_browser.exe`): its window is laid out 1:1 as the Python one (user rule, 2026-12-25; `desk/`): bars, tabs, list,
-panels, menus. What Python can and it cannot yet is grey there (`Does::Later`). It draws whole models and plays all 29 shows with the film camera, breaking,
-collisions, dust, the guns, the people and the light of the region; it extracts, exports GLB files and checks archives. It
-has no Blender yet, and what it has was seldom checked twice. A built
-one lies in `tools/bin`; for a look while you work build with `--profile quick`, and `--check <file> --short` ends after
-one picture. The crates and what each is for: the head of `rust/Cargo.toml`. What is done, compared and open:
-`docs/shared/plans/show-effects-polish.md`. No Python file goes before its Rust part is proven, `rust/app` uses it, and
-the user has seen it run.
+**Where it stands (2026-12-28).** The program is `rust/app` (`anno_asset_browser.exe`); the installed one lies in `tools/bin`, with its
+version in the bar (`rust/app/CHANGELOG.md` says what each has). Its window is laid out 1:1 as the Python one (user rule, 2026-12-25;
+`desk/`): bars, tabs, list, panels, menus. It draws whole models of both games with what the game mounts on them, plays about 50
+shows with the film camera, breaking, collisions, dust, people, sound and the light of the region; it extracts, converts textures,
+exports GLB files, checks archives and hands objects to Blender. Still Python only: Anno 2070's archives and the maps as XML for
+Blender's island import. The Python program (`app/`) still starts (`launcher.cmd`) and calls Rust parts as libraries
+(`tools/bin/anno_*.dll`, loaded by `app/rust_library.py`); it stays until the double check is through:
+`docs/shared/plans/python-to-rust.md` lists it row by row, with what no tour has shown yet. For a look while you work build with
+`--profile quick`, and `--check <file> --short` ends after one picture. The crates and what each is for: the head of
+`rust/Cargo.toml`. What is done, compared and open in the shows: `docs/shared/plans/show-effects-polish.md`. No Python file goes
+before its Rust part is proven, `rust/app` uses it, and the user has seen it run.
 **The Python window is not deleted before everything in it was checked twice against the Rust one** (user rule,
 2026-12-25): every button, menu, text and number, listed by name with what was compared.
 
@@ -266,6 +267,12 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
     `data` (code dumps, unpacked game files, the program's own cache for runs without a window; gone when the question is answered);
   - `C:/Users/vadim/.claude/projects/C--Users-vadim-Desktop-anno-rda-extract/chats/<mail name>/` for what must not be lost and is no
     source: `tools` (scripts), `tours`, `notes`. The main chat, which installs, has `backups` there too (the programs installed before).
+  **Notes are sorted (user rule, 2026-12-28: "dont keep docs files md files txt etc disorginized. orginize it all and whats inside
+  notes too").** A chat's `notes` holds text only (`.md`, `.txt`, `.tsv`), each file named after its subject, and a `README.md` with
+  one line for each file; a note that is answered or went into `docs/` is deleted the same day. A picture that proves something is
+  one small PNG in `reports/screenshots/<mail name>/`; `reports/README.md` says what lies where. In `docs/` every file stands in the
+  list "Every file" of `docs/README.md` (the main chat writes that list anew when a file comes or goes), and a link that leads
+  nowhere is mended or says so.
   No second copy of a source tree, an exe or game data. Nothing of a chat in the main folder besides its worktree (`reports/` is for what the user reads), in
   `AppData/Local` or on the Desktop. Measure before each build (`du -sm`); the main chat measures all every half hour and names who is
   over. Lost anyway: your chat's own record (`<chat id>.jsonl` in that `projects` folder) holds every file you wrote.
@@ -311,3 +318,21 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
 - One map per subsystem (`docs/anno1800/engine/rendering/ANNO1800-*-MAP.md`,
   `docs/anno1800/engine/resources/`, `docs/anno1800/engine/runtime/`); add findings to the existing map.
 - Keep code organised: one responsibility per file.
+
+## 10. The project on GitHub
+
+The repository is public (`github.com/Gosolceser1/anno-asset-browser`): what is pushed, anybody reads (user rule, 2026-12-28:
+"we need to be super orginized in the projects"). Only the main chat changes what this section names.
+
+- **The top folder** holds what a visitor needs and nothing new: `README.md`, `AGENTS.md`, `rust/`, `docs/`, `tools/`, `.github/`,
+  and the Python program with what belongs to it (`app/`, `tests/`, `presets/`, `scripts/`, the launchers), which goes when the
+  double check is through. No new file or folder there without the main chat.
+- **The front page** (`README.md`) stays one screen: title, one sentence, one hero picture, the download link, what it does in six
+  points, where it stands, links. Everything longer goes to `docs/shared/manual.md` or a doc, with a link.
+- **Pictures of the front page** lie in `docs/pictures/`, taken by the program itself without a window in 4K and cut down
+  (`chats/main/tools/shoot.sh`): moments of shows and the game's own light, no check sheets, no labels, no screenshots of a desktop.
+  A new version whose looks changed gets new ones.
+- **A release** for every installed version, in the step of the install: the tag, its part of the change log as notes, the program
+  zip (tested once unpacked in an empty folder) and the docs zip (`chats/main/tools/release.sh`).
+- **Issues** come through the two forms in `.github/ISSUE_TEMPLATE/`; the main chat reads them and makes jobs of them.
+- **Nothing personal is pushed**: no chats, memory notes, reports, logs, game files or programs of others.

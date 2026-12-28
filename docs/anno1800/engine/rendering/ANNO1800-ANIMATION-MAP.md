@@ -1,5 +1,24 @@
 # Anno 1800: animation map (started 2026-12-02)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. What ships (live files, all archives, memory-resident blocks included)](#1-what-ships-live-files-all-archives-memory-resident-blocks-included)
+- [2. Engine structure (PROVEN)](#2-engine-structure-proven)
+- [2b. ANIMATION_TRANSFORM decoded (2026-12-02, PROVEN)](#2b-animation_transform-decoded-2026-12-02-proven)
+- [2c. Sequence player decoded (2026-12-02, PROVEN unless marked)](#2c-sequence-player-decoded-2026-12-02-proven-unless-marked)
+- [3. Next](#3-next)
+- [Sequence track elements and who starts a sequence (PROVEN, 2026-12-03)](#sequence-track-elements-and-who-starts-a-sequence-proven-2026-12-03)
+- [Object creation state (Anno 1800, PROVEN 2026-12-03)](#object-creation-state-anno-1800-proven-2026-12-03)
+- [4. Migrated from Old docs (2026-12-12; leads to confirm in Anno1800.exe unless labelled otherwise)](#4-migrated-from-old-docs-2026-12-12-leads-to-confirm-in-anno1800exe-unless-labelled-otherwise)
+- [Colour of a mesh (Anno 1800, 2026-12-26)](#colour-of-a-mesh-anno-1800-2026-12-26)
+- [Transform state, COLOR_TRANSFORM callers and prop colour (E40, E42, 2026-12-26)](#transform-state-color_transform-callers-and-prop-colour-e40-e42-2026-12-26)
+- [Installed-exe track weights (E3, 2026-12-26)](#installed-exe-track-weights-e3-2026-12-26)
+- [Held models and running clips (jobs 3 and 13, solved, 2026-12-26)](#held-models-and-running-clips-jobs-3-and-13-solved-2026-12-26)
+- [Several clips at once on one model (job 25, 2026-12-26, PROVEN in installed Anno 1800 exe)](#several-clips-at-once-on-one-model-job-25-2026-12-26-proven-in-installed-anno-1800-exe)
+- [Mixing joint rotations when one clip has no track (job 47, 2026-12-27, installed Anno 1800 exe, PROVEN)](#mixing-joint-rotations-when-one-clip-has-no-track-job-47-2026-12-27-installed-anno-1800-exe-proven)
+<!-- contents: end -->
+
 Every kind of motion in the shipped data, the exe code that reads it, and what the viewer does with it. Sources: the
 full archive census (`tools/re-scan/rda/rda_files.py`, 20,153 live `.cfg/.fc/.ifo`), Binary Ninja on Anno1800.exe.
 Labels: PROVEN / INFERRED / NOT FOUND.
