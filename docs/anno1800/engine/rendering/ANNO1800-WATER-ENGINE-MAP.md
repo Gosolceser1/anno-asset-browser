@@ -12362,7 +12362,11 @@ mended on the branch of `drawing` (D4), not in `main` on 2026-12-28.
 | depth is written | :752 `ZWriteEnable = TRUE` | `mixed_depth.rs`, `renderer.rs` `draw_mixed` | same |
 | `DisableReviveDistance` (183, always 0), `cDynamicEnvironment` (3, always 0) | no line of this shader | not read | nothing to build |
 
-**Different (to be mended):**
+**Different; 1 to 3 mended on 2026-12-28 (`drawing`, D4), the shipped lines read again that day, confirmed 2026-12-28; 4 is open:**
+1: `water_shadow` in `scene.frag`, 8 and 10 read by `water_shader.rs`. 2: `solid_mirror`. 3: `nudged` in `scene.vert` and `scene_skinned.vert`: the depth is f / (f - n) *
+(distance - n) with n = 0.5 m (`0x140b50f7d`) and `ZFunc = LESS_EQUAL` (:749), so the water lies further away by at most 0.001 of its distance.
+
+**What was different:**
 
 1. **The edge of the shadow on water:** `psShadow2Obj(8, 10, …)` (:562): the middle and 9 rows times **8** texels. Ours: `shadow_pcf(v_world,
    u_shadow_radius)` at :2939 with the 1.5 texels and 6 places of solid things: 5.3 times narrower.

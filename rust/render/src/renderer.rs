@@ -560,12 +560,13 @@ fn scene_texts(
     let vertex = winds(wind, if skinned { SKINNED_VERTEX } else { VERTEX });
     let vertex = &*vertex;
     let burns = (version == Version::Burnt).then(|| burnt::seen_from(vertex));
-    let vertex = burns.as_deref().unwrap_or(vertex);
+    let vertex = source(burns.as_deref().unwrap_or(vertex), version);
+    let moves = matches!(writes, Writes::Movement | Writes::NormalsMoving);
+    let vertex = if moves { movement::vertex(&vertex) } else { vertex };
+    let vertex = vertex.replacen(WATER, &WaterShader::text(water), 1);
     if writes == Writes::Movement {
-        return texts(table, [&movement::vertex(vertex), movement::FRAGMENT], Use::Scene);
+        return texts(table, [&vertex, movement::FRAGMENT], Use::Scene);
     }
-    let twice = (writes == Writes::NormalsMoving).then(|| movement::vertex(vertex));
-    let vertex = twice.as_deref().unwrap_or(vertex);
     let own = |text: &str| {
         let text = source(text, version).replacen(ROCKS, stone.map_or("", String::as_str), 1);
         let text = text.replacen(burnt::PLACE, &burnt.map_or(String::new(), Burnt::seen), 1);
@@ -583,7 +584,7 @@ fn scene_texts(
         Writes::Depth => own(&depth_source()),
         Writes::Faces => own(&corner_shade::first_faces_source()),
     };
-    texts(table, [&source(vertex, version), &text], Use::Scene)
+    texts(table, [&vertex, &text], Use::Scene)
 }
 
 /// Whether faces that look away are left out.
@@ -2833,6 +2834,25 @@ mod tests {
         assert!(!is_laid_once(&own));
     }
     use crate::scene::Stream;
+
+    /// A place that nobody filled ends the whole program, like the movement, and with it what smooths the edges.
+    #[test]
+    fn no_shader_of_the_scene_keeps_a_place_for_numbers() {
+        use Version::{Burnt, Film, Ground, Planet, Stone, Surface, Water};
+        use Writes::{Depth, Faces, Light, Movement, Normals, NormalsMoving};
+        for version in [Surface, Ground, Water, Stone, Film, Planet, Burnt] {
+            for writes in [Light, Normals, Depth, Movement, NormalsMoving, Faces] {
+                for skinned in [false, true] {
+                    let own =
+                        Own { lamps: None, stone: None, wind: None, burnt: None, water: None, surface: None };
+                    for text in scene_texts(None, version, skinned, writes, own) {
+                        let left = text.lines().find(|own| own.trim_start().starts_with('@'));
+                        assert_eq!(left, None, "{writes:?} {skinned}");
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn a_model_that_reads_past_an_end_is_refused() {

@@ -13,7 +13,7 @@ use crate::finished_sky_117::Finished;
 use crate::game::{Game, Which};
 use crate::operands::loads;
 use crate::program::Program;
-use crate::shadow::words;
+use crate::shadow::{find, words};
 use crate::sky_cube_117::{Rules, Whole};
 
 pub(crate) const FOLDER: &str = "data/base/config/engine/ambientsettings/";
@@ -131,6 +131,8 @@ pub struct Kept {
     /// The sun that goes with the camera, by night and by day.
     bound: [Option<Bound>; 2],
     tables: [String; 2],
+    /// How much of the sun that is kept above its lowest height the sun of the water has (GetWaterSunDirectionWS).
+    water: Option<f64>,
     /// What does not change with the hour.
     plain: Daylight,
 }
@@ -229,7 +231,9 @@ impl Kept {
             return Err(own.missing);
         }
 
-        let bound = text("data/shaders/include/functions_water.fxh").map(|own| words(&own)).and_then(|water| {
+        let water = text("data/shaders/include/functions_water.fxh").map(|own| words(&own));
+        let of_water = water.as_ref().ok().and_then(|own| find(own, "- normalize ( cLgtDirectionUncapped + cLgtDirection * # )"));
+        let bound = water.and_then(|water| {
             let one = |is_day: bool| Bound::read(&program, game.which, &own, &water, is_day.then_some(-turn));
             Ok([Some(one(false).map_err(|why| vec![why])?), Some(one(true).map_err(|why| vec![why])?)])
         });
@@ -237,6 +241,7 @@ impl Kept {
             without.push(format!("the sun that goes with the camera: {}", why.join(", ")));
             [None; 2]
         });
+        without.extend(of_water.is_none().then(|| "the sun of the water".to_owned()));
         // A document with a finished picture of its sky has its light on the ground from the file too.
         let picture = own.path("environmentmappath");
         let is_finished = own.number("useatmosphere") == Some(0.0);
@@ -303,7 +308,7 @@ impl Kept {
             without,
         };
         let tables = [own.path("luttexturepath"), own.path("luttexturetwopath")];
-        Ok(Self { numbers, heights, turn, fixed, moonlight, makes, factor, share, bound, tables, plain })
+        Ok(Self { numbers, heights, turn, fixed, moonlight, makes, factor, share, bound, tables, water: of_water.map(|own| own[0]), plain })
     }
 
     fn lamps(&self, at: Option<f64>) -> Lamps {
@@ -341,12 +346,24 @@ impl Kept {
             Makes::Air(makings) => makings.shining(&own),
         };
         let shares = self.numbers.tables.map(|limits| by_day(limits, at.unwrap_or(0.5)));
+        // 0x142474de0: cLgtDirectionUncapped (+0x3CD0) is by day the sun's own way (0x1424750db), at night the moon's
+        // (0x1424750f6), by the byte +0x3C84 (0x142475089), confirmed 2026-12-28; with fixed ways it is the one that shines.
+        let uncapped = match (self.fixed, own.is_day) {
+            (Some(_), _) => own.light,
+            (None, true) => own.sun,
+            (None, false) => own.moon.towards,
+        };
+        let water_sun = self.water.map_or(own.light, |share| {
+            let both: Rgb = std::array::from_fn(|k| uncapped[k] + own.light[k] * share);
+            let long = both.iter().map(|own| own * own).sum::<f64>().sqrt();
+            both.map(|own| own / long)
+        });
         Daylight {
             moment: own.moment,
             sun: own.light,
             sun_color,
-            water_sun: own.light,
-            uncapped_sun: own.light,
+            water_sun,
+            uncapped_sun: uncapped,
             scattered_sun: sun_color,
             bound: self.bound[usize::from(own.is_day)],
             color_tables: color_tables(self.tables.clone(), shares),
@@ -480,6 +497,27 @@ mod tests {
             }
             kinds.iter().for_each(|(own, count)| println!("{count:4} {own}"));
             wrong.iter().for_each(|own| println!("WRONG {own}"));
+        }
+    }
+
+    /// The same folders. With the sun at its highest all three are one way; when it sets, the water's lies between.
+    #[test]
+    #[ignore = "needs the games"]
+    fn the_sun_of_the_water_lies_between_the_two() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let Some(game) = Game::open(folder.as_ref()).ok().filter(|own| own.which == Which::Anno117) else {
+                continue;
+            };
+            let own = Kept::open(&game, "amb_roman_01").unwrap();
+            assert_eq!(own.water, Some(0.5));
+            for at in [0.0, 0.2, 0.24, 0.27, 0.3, 0.5, 0.75] {
+                let own = own.at(Some(at));
+                println!("{at}: {:.3?} {:.3?} {:.3?}", own.uncapped_sun, own.water_sun, own.sun);
+                let [low, middle, high] = [own.uncapped_sun[1], own.water_sun[1], own.sun[1]];
+                assert!(low <= middle + 1e-9 && middle <= high + 1e-9, "{at}");
+                let long: f64 = own.water_sun.iter().map(|own| own * own).sum();
+                assert!((long - 1.0).abs() < 1e-9);
+            }
         }
     }
 
