@@ -72,6 +72,8 @@ pub struct Stepped {
     side: f64,
     /// The steps so far.
     count: usize,
+    /// How damaged the object was at the last one.
+    damage: u8,
 }
 
 struct Wanted {
@@ -116,7 +118,7 @@ pub(super) fn laid(woven: Woven, laid: &Laid, side: f64) -> Option<(Vec<Drawn>, 
     let Woven { rules, ropes, pieces, .. } = woven;
     let each = laid.each;
     let mut own =
-        Stepped { cloths: Vec::new(), of: Vec::new(), shown: Vec::new(), rules, side, count: 0 };
+        Stepped { cloths: Vec::new(), of: Vec::new(), shown: Vec::new(), rules, side, count: 0, damage: 0 };
     let mut simulations = std::collections::HashMap::new();
     let mut drawn = Vec::new();
     for (number, piece) in pieces.iter().enumerate() {
@@ -300,6 +302,10 @@ impl Stepped {
         if self.shown.len() > self.cloths.len() && wanted.felt.iter().any(Option::is_some) {
             self.parts();
         }
+        // Only a show mends it, on the way home: by that share of what was left.
+        let before = f64::from(std::mem::replace(&mut self.damage, wanted.damage));
+        let mended = (f64::from(wanted.damage) < before)
+            .then(|| 1.0 - f64::from(wanted.damage) / before);
         for (cloth, &[of, last]) in self.cloths.iter_mut().zip(&self.of) {
             let felt = wanted.felt.get(of).and_then(Option::as_ref);
             // What lies there goes flat again.
@@ -309,6 +315,7 @@ impl Stepped {
             let carries = carries.map(|own| own.as_ref().and_then(|own| inside(own, view)));
             cloth.carries(&carries.collect::<Vec<_>>());
             cloth.stands(&self.shown[last].stands);
+            mended.into_iter().for_each(|share| cloth.mends(share));
             cloth.step(wanted.seconds, wanted.wind, felt);
         }
         let cloths = &mut self.cloths;

@@ -4,10 +4,9 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
 use super::icons::Icons;
-use super::leads::{Lead, OTHERS};
+use super::leads::{self, Lead, OTHERS};
 use super::look::Font;
 use super::part::{Brush, Side, inner};
-use super::title;
 use crate::shelf::Shelf;
 use crate::system::*;
 
@@ -549,7 +548,7 @@ impl List {
                     let name = match shelf {
                         _ if self.paths.get() => file.clone(),
                         Some(shelf) if lead.section == OTHERS => {
-                            title::row(file, shelf.which(), &lead.label)
+                            leads::row(shelf, file, &lead.label)
                         }
                         _ => lead.name.clone(),
                     };
@@ -573,7 +572,7 @@ impl List {
                     let name = match shelf {
                         Some(shelf) if !self.paths.get() => {
                             let told = |guid| shelf.catalogue.looks.told(file, guid);
-                            title::row(file, shelf.which(), &guid.map_or_else(String::new, told))
+                            leads::row(shelf, file, &guid.map_or_else(String::new, told))
                         }
                         _ => file.clone(),
                     };

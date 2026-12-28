@@ -19,14 +19,14 @@ use anno_files::extract::{
 use anno_files::game::{Game, Which};
 use anno_files::scene::SCENE;
 
-use super::blender::{ADDON_JOB, DRAW, LAUNCH_JOB, LAUNCHED};
+use super::blender::{ADDON_JOB, DRAW, LAUNCH_JOB, LAUNCHED, NOT_READY};
 use super::checks::Task;
 use super::does::{Does, Page};
 use super::export::EXPORT;
 use super::fields::Field;
 use super::job::{End, Made, Word, Works};
 use super::list::thousands;
-use super::pictures::{ALPHAS, FORMATS, KINDS, PAGE_ALPHAS, converts};
+use super::pictures::{ALPHAS, FORMATS, IMAGES_JOB, KINDS, PAGE_ALPHAS, converts};
 use super::popup::Line;
 use super::scenes::{objects, short};
 use super::{State, WAITS, WAITS_MS, WINDOW_TITLE, ask, command, is, report};
@@ -904,7 +904,7 @@ impl State {
         let is_good =
             ended.as_ref().is_ok_and(|own| !own.has_problems && !own.is_stopped && !own.stays);
         let is_bad = ended.as_ref().map_or(true, |own| own.has_problems);
-        let name = self.jobs.name().unwrap_or_default();
+        let name = self.jobs.called().unwrap_or_default();
         let (text, took) = self.jobs.ended(&ended);
         if text.is_empty() {
             return; // it was stopped because the program ends
@@ -915,7 +915,7 @@ impl State {
         });
         // Stopped by the user: the bottom line says so, and nothing is ready.
         let addon = addon.filter(|_| !ended.as_ref().is_ok_and(|own| own.is_stopped));
-        let is_export = name.starts_with(EXPORT);
+        let is_export = is_model_export(&name);
         let made = is_export.then(|| match &ended {
             Ok(own) if own.is_stopped => None,
             Ok(own) if !own.tells => None, // the line at the bottom says it
@@ -957,7 +957,7 @@ impl State {
             self.chooses(title, &told, &["Close"]);
         }
         if let Some(why) = unopened {
-            self.chooses("Blender did not start", &why, &["Close"]);
+            self.chooses(unopened_title(&why), &why, &["Close"]);
         }
         if let Some(why) = undrawn {
             let told = format!("{why}\n\nThe live 3D view still shows it.");
@@ -1248,6 +1248,17 @@ impl State {
     }
 }
 
+/// Whether the job of that name writes a model; "export images" begins alike and writes pictures.
+fn is_model_export(called: &str) -> bool {
+    called != IMAGES_JOB && called.starts_with(EXPORT)
+}
+
+/// The box after "Launch Blender" (`finish_setup` and `_popen_blender` in app/anno_rda_gui.py):
+/// Blender was not even asked, or it did not come.
+fn unopened_title(why: &str) -> &'static str {
+    if why.starts_with(NOT_READY) { "Blender was not started" } else { "Blender did not start" }
+}
+
 /// The button of the window in the task bar calls until the user comes, when another window is
 /// in front.
 fn calls(window: Pointer) -> bool {
@@ -1306,6 +1317,15 @@ mod tests {
         assert_eq!(of(&["data/a/b", "data/a/c/y"]), to.join("data/a"));
         assert_eq!(of(&[]), to);
         std::fs::remove_dir_all(to).unwrap();
+    }
+
+    #[test]
+    fn a_job_ends_with_the_box_of_its_name() {
+        assert!(is_model_export("export heavy_06"));
+        assert!(!is_model_export(IMAGES_JOB));
+        assert!(!is_model_export("extract heavy_06"));
+        assert_eq!(unopened_title(&format!("{NOT_READY}no disk")), "Blender was not started");
+        assert_eq!(unopened_title("no such file"), "Blender did not start");
     }
 
     #[test]

@@ -41,8 +41,9 @@ Decode findings go into the existing per-subsystem engine docs (`docs/anno1800/e
 here.
 
 These rules came from the old IslandEditor project. Checked against this folder on 2026-12-25; what is not here is
-marked as such. The folder is a **local git repository** since 2026-12-27 (the team was set up anew as
-Anthropic's pages describe it): nothing is uploaded and nobody pushes. It holds the sources, the docs and the rules; the games'
+marked as such. The folder is a **git repository** since 2026-12-27 (the team was set up anew as
+Anthropic's pages describe it). Its `main` is also on the user's GitHub, private (user, 2026-12-27, 21:00:
+`github.com/Gosolceser1/anno-asset-browser`): only the main chat pushes, only `main` and the version tags; no helper pushes. It holds the sources, the docs and the rules; the games'
 programs, built programs, reports, logs and extracted game files stay outside it (`.gitignore`): for those, still make a copy
 before you replace or delete something.
 
@@ -59,7 +60,8 @@ Nothing based on Python stays (user, again on 2026-12-25): the app, the tools, t
 New code is Rust. A part that is still Python is moved whole, checked once against the old one, and then the Python version
 is removed: it does not stay as a second way. Until its Rust part runs, the Python part stays, because the user runs the
 app from this folder at every moment. Shaders stay in the language of the graphics card. The Blender add-on can only be
-Python; ask the user before it is changed or removed for that reason.
+Python, and it stays (user, 2026-12-27: "yeah blender adon stays"): it is the one Python part that is kept, and nobody
+moves its work into Rust.
 
 **Move first, test later (user rule, 2026-12-25).** Until the program runs in Rust: no test suites, viewer runs, films or
 profiles of the Python program. Allowed are `cargo build`, `cargo test`, one short comparison without a window of a new
@@ -250,7 +252,7 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
 - **Heavy work waits for its turn by itself**, one job per chat, started in the background (a user rule, 2026-12-25: the PC froze from too many):
   `tools/dev/quietly.exe build <command>` for builds, tests, checks (four at once); `picture` for the viewer without a window (`--check`);
   `unseen` for a window on no screen (`--tour <file>` uses every button by name); `look` for a window, a film or a measurement of speed (alone).
-  While the user has `tools/bin` open, all but `build` wait. A job short of memory is held back and goes on later, not ended (user rule, 2026-12-27): no chat ends jobs for memory itself. Exit code 75: no turn in 30 minutes, or ended as the last way out; ask again. Details: `tools/dev/README.md`.
+  While the user has `tools/bin` open, all but `build` wait. A job short of memory is held back and goes on later, not ended (user rule, 2026-12-27): no chat ends jobs for memory itself. Exit code 75: no turn in 90 minutes for what draws (`picture`, `unseen`), in 30 for `build` and `look` (who waits is told who has the turn and since when), or ended as the last way out; ask again. Details: `tools/dev/README.md`.
 - Memory (user rule, 2026-12-25): never more than **30 GB** in use of the 31.6, all together, or Windows freezes. When it is short, end your own job
   and only that.
 - Rust: from the `rust/` of your own worktree, `cargo build --release --offline -j 4 -p <crate>`, with `CARGO_TARGET_DIR` in your own scratch folder, never in the project. A
@@ -270,6 +272,9 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
 - The user runs the program from this folder at any moment, also while you edit: every saved file must run.
 - **Versions are tracked (user rule, 2026-12-27).** A build that goes into `tools/bin` gets the next number (v0.0.9 was the first with one): `version`
   in `rust/app/Cargo.toml` and its part in the change log `rust/app/CHANGELOG.md` (Help > What's new shows it), in the same step. Only the main chat installs there.
+  Each installed version, from v0.0.15 on, also becomes a release on the user's GitHub (user, 2026-12-27, 21:35: "do we have
+  releases?", "and all documentations"): its tag, its part of the change log as the notes, the program with what it needs beside
+  it as one zip, and all documentation (`docs/`, `README.md`, the change log) as a second zip. Only the main chat makes it.
   Every helper writes the lines for it into its commit message (Added, Changed, Fixed, Faster, Known problems), in the user's words:
   what one sees, hears or can do; the main chat puts them into the file under "Not released yet" when it merges.
 - Ask before all-island runs (about 2 h). What takes longer than about 20 seconds runs in the background.

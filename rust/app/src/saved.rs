@@ -200,9 +200,11 @@ pub fn clock() -> String {
     format!("{hour:02}:{minute:02}:{second:02}.{part:03}")
 }
 
+/// Where that picture goes; on a tour below "Temp", as the pictures of the user are the user's.
 fn file(name: &str) -> PathBuf {
     let [year, month, _, day, hour, minute, second, _] = now();
-    let mut path = PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default());
+    let home = || PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default());
+    let mut path = if tour::is_on() { std::env::temp_dir() } else { home() };
     path.extend(FOLDER);
     let stem = if name.is_empty() { "render" } else { name };
     path.join(format!("{stem}_{year:04}{month:02}{day:02}_{hour:02}{minute:02}{second:02}.png"))

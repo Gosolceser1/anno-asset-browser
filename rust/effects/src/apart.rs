@@ -29,7 +29,6 @@ const WAITS: f64 = 0.7; // seconds until the first one goes
 const SPREAD: f64 = 5.5; // from the first piece's start to the last one's end, at most
 const RESTS: f64 = 1.5; // seconds what fell lies there, while the dust settles
 const UNDER: f64 = 0.1; // so far under all of it the card cuts nothing yet,
-const CUTS: f64 = 0.6; // seconds in which the height of the cut comes up to the ground
 const EMPTY: f64 = 0.3; // seconds the place is empty
 const RUNS_BACK: f64 = 0.42; // of the time it took all of it runs back: it is there again,
 const BACK: [f64; 2] = [1.8, 5.5]; // but in so many seconds at least and at the most
@@ -42,6 +41,7 @@ const CRACKING: f64 = 1.1; // seconds in which cracks run over a piece before it
 const LEAST_CRACKING: f64 = 0.15; // and with fewer nobody would see them
 const HOLE_OPENS: f64 = 0.5; // seconds before the first piece goes the black hole opens,
 const HOLE_SHUTS: f64 = 0.22; // and so many after the last one it is shut
+const HOLE_CLEARS: f64 = 0.6; // so long before the last one is in, the dust hurries after it
 const HOLE_WIDE: [f64; 2] = [0.022, 0.06]; // of the model's size: half as wide it is, first and last
 const HOLE_BACK: [f64; 3] = [0.1, 0.55, 0.25]; // of the way back: it opens, begins to shut, takes
 const HOLE_GLOWS: f64 = 0.3; // of all that it swallows: so much of it makes its disc glow in full
@@ -384,16 +384,14 @@ impl Apart {
     }
 
     /// The height under which nothing of what has moved is drawn, None for no such height. What
-    /// stands in the ground is there until the first piece goes: until then it is under all of
-    /// it.
+    /// stands in the ground stays there for the card (moves.rs): from the first piece on that is
+    /// cut off from what goes. Until then the height is under all of it.
     pub fn cut_at(&self, seconds: f64) -> Option<f64> {
         if !self.style.cut || seconds >= self.seconds() {
             return None;
         }
-        let (then, gone) = self.times.moment(seconds);
-        let share = smooth((then - self.cut_from) / CUTS) * (1.0 - self.flight.ground_home(gone));
-        let ground = self.site.scene.ground;
-        Some(ground - (ground - self.under_all) * (1.0 - share))
+        let goes = self.times.moment(seconds).0 >= self.cut_from;
+        Some(if goes { self.site.scene.ground } else { self.under_all })
     }
 
     /// Where somebody with their *feet* there is, None when they are not moved.
@@ -504,7 +502,7 @@ impl Apart {
             return None;
         }
         let (then, gone) = self.times.moment(seconds);
-        let ends = self.flight.ways.iter().map(|way| way.core().ends).reduce(f64::max)?;
+        let ends = self.swallowed()?;
         let open = if seconds > self.times.returns {
             smooth(gone / HOLE_BACK[0]) * (1.0 - smooth((gone - HOLE_BACK[1]) / HOLE_BACK[2]))
         } else {
@@ -521,6 +519,22 @@ impl Apart {
         })
     }
 
+    /// The second at which the black hole has the last piece; the ground goes after the building.
+    fn swallowed(&self) -> Option<f64> {
+        let last = self.flight.ways.iter().map(|way| way.core().ends).reduce(f64::max)?;
+        let is_whole = self.site.uncut.is_empty();
+        Some(if is_whole { last } else { last.max(self.flight.ground.is_gone()) })
+    }
+
+    /// How far the hole has shut then, 0 to 1: the dust that is still outside goes in with it. On
+    /// the way back it draws nothing.
+    pub fn closes(&self, seconds: f64) -> f64 {
+        let is_away = matches!(self.style.kind, Kind::Sucked) && seconds <= self.times.returns;
+        let Some(ends) = self.swallowed().filter(|_| is_away) else { return 0.0 };
+        let then = self.times.moment(seconds).0;
+        smooth((then - ends + HOLE_CLEARS) / (HOLE_CLEARS + HOLE_SHUTS))
+    }
+
     /// What draws the dust along that this show raises.
     pub fn draws(&self) -> Option<Drawn> {
         let by = match self.style.kind {
@@ -529,7 +543,7 @@ impl Apart {
             _ => return None,
         };
         let scene = &self.site.scene;
-        Some(Drawn { by, middle: scene.whole.middle(), size: scene.size })
+        Some(Drawn { by, middle: scene.whole.middle(), size: scene.size, closes: 0.0 })
     }
 
     /// The clouds of the whirlwind: it comes before the first piece goes and blows itself out while

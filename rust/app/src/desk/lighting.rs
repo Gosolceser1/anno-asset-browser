@@ -9,6 +9,7 @@ use super::hint::Resting;
 use super::look::{Font, Letters};
 use super::part::{Brush, KNOB, Kind, Part, Side, holds};
 use super::popup::class_twice;
+use super::toured::told;
 use super::{CONTROL, SHIFT, State, text_of};
 use crate::system::*;
 use crate::wishes::{Controls, Sees, Wishes};
@@ -322,6 +323,49 @@ impl State {
             unsafe { SendMessageW(window, kind, word, long) };
         }
         Some(format!("{}: {before} -> {}", SLIDERS[number].name, text_of(field)))
+    }
+
+    /// A tour: every part of the panel in a line, the fields with what stands in them.
+    pub(super) fn tells_light(&self) -> Vec<String> {
+        let (own, mut fields) = (&self.lighting, self.lighting.fields.get().into_iter());
+        let parts = own.parts.borrow();
+        let line = |own: &Part| match own.kind {
+            Kind::Field => format!("[field] {}", fields.next().map(text_of).unwrap_or_default()),
+            _ => told(own),
+        };
+        let mut all: Vec<String> = parts.iter().map(line).collect();
+        if own.is_open() && self.wishes().world().is_none() {
+            all.push(format!("[text] {}", WHY_OFF.join(" ")));
+        }
+        all
+    }
+
+    /// A tour's click with the mouse on the box or button of that name; false: there is none, or it
+    /// is off.
+    pub(super) fn presses_light(&self, name: &str) -> bool {
+        let own = &self.lighting;
+        let is_it = |own: &&Part| own.text == name && matches!(own.does, Some(Does::Lighting(_)));
+        let Some(place) = own.parts.borrow().iter().find(is_it).map(|own| own.place) else {
+            return false;
+        };
+        let (x, y) = ((place.left + place.right) / 2, (place.top + place.bottom) / 2);
+        for (kind, word) in [(LEFT_DOWN, 1), (LEFT_UP, 0)] {
+            unsafe {
+                SendMessageW(own.window.get(), kind, word, y as isize * 0x1_0000 + x as isize)
+            };
+        }
+        true
+    }
+
+    /// A tour writes that into the field of a slider and leaves it with Enter.
+    pub(super) fn writes_light(&self, number: usize, text: &str) {
+        if let Some(&field) = self.lighting.fields.get().get(number).filter(|own| !own.is_null()) {
+            unsafe {
+                SetFocus(field);
+                SetWindowTextW(field, wide(text).as_ptr());
+                PostMessageW(field, KEY_DOWN, ENTER, 0);
+            }
+        }
     }
 
     /// What was typed is taken; what is no number goes back to what it was.

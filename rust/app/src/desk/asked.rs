@@ -17,7 +17,7 @@ use super::export::{Of, exports};
 use super::extract::{DEPTH, MOST};
 use super::grouped::{grouped, last_run};
 use super::job::{End, Works, stays_awake};
-use super::{blender, command, is, missing, motions, patched, report, versions};
+use super::{blender, command, is, missing, motions, mounted, patched, report, versions};
 use crate::cast;
 use crate::installs;
 use crate::journal;
@@ -141,6 +141,10 @@ pub(super) fn object(shelf: &Shelf, works: &Works, cfg: &str, picked: Option<i64
     };
     let stops: &dyn Fn() -> bool = &|| works.is_stopped();
     let (mut lines, is_good) = missing::report(&shelf.game, cfg, (play, &opening.mounts), stops)?;
+    match Mounts::read(&shelf.game) {
+        Ok(own) => lines.extend(mounted::lines(&own.on(cfg, None, &shelf.game))),
+        Err(why) => lines.push(format!("NOT FOUND: what is mounted on it: {why}")),
+    }
     let (moves, problems) = motions::report(shelf, cfg, picked, stops)?;
     if is_good && problems > 0 {
         // The first line must not promise more than the last one.

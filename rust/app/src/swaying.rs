@@ -358,6 +358,8 @@ pub struct Gale {
 pub enum Blower {
     Storm,
     Whirlwind,
+    /// The one that brings the pieces turns the other way round (`Show::draws` of `together.rs`).
+    WhirlwindBack,
     Hole,
 }
 
@@ -367,6 +369,7 @@ impl Blower {
         match show {
             "Torn away by a storm" => Some(Self::Storm),
             "Carried off by a whirlwind" => Some(Self::Whirlwind),
+            "Whirlwind" => Some(Self::WhirlwindBack),
             "Into a black hole" => Some(Self::Hole),
             _ => None,
         }
@@ -385,6 +388,7 @@ impl Gale {
         let (times, rounds) = match own {
             Blower::Storm => (6.0, 0.0),
             Blower::Whirlwind => (5.0, 0.55),
+            Blower::WhirlwindBack => (5.0, -0.55),
             Blower::Hole => (3.5, 0.35),
         };
         let share = smooth(seconds / RISES) * smooth((calm + DIES - seconds) / DIES);
@@ -414,6 +418,17 @@ mod tests {
         assert_eq!((own(0.0), own(11.0)), (None, None));
         let full = own(5.0).unwrap();
         assert_eq!((full.way, full.over(([0.0, 1.0], 0.5))), ([-1.0, 0.0], ([-1.0, 0.0], 3.0)));
+    }
+
+    /// Both whirlwinds blow, each round its own way.
+    #[test]
+    fn the_wind_turns_with_its_whirlwind() {
+        let own = |show| Gale::of(Blower::of(show)?, 3.0, 10.0, [0.0, 1.0], 1.0);
+        let off = own("Carried off by a whirlwind").unwrap();
+        let back = own("Whirlwind").unwrap();
+        assert_eq!((off.times, off.share), (back.times, back.share));
+        assert!((off.way[0] - back.way[0]).abs() < 1e-12);
+        assert!((off.way[1] + back.way[1]).abs() < 1e-12 && off.way[1].abs() > 0.1);
     }
 
     #[test]
