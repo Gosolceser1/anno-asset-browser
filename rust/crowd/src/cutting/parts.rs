@@ -394,6 +394,21 @@ impl Making {
         Thing { room, triangles, piece, like: None, base: room }
     }
 
+    /// Put down *runs* with their *rooms* as one piece that is never cut, however small each is;
+    /// what is small goes with it only where one of them is the nearest.
+    /// Its box ends at the height 0, on which the game builds, not at the top of a railing.
+    pub fn lay(&mut self, runs: &[Run], rooms: &[Ends], mut room: Ends) -> usize {
+        room[4] = room[4].min(0.0).max(room[1]);
+        let piece = self.boxes.len();
+        self.parts.push(vec![piece]);
+        self.boxes.push(room);
+        self.mark(runs, piece);
+        let spot =
+            |(run, &room): (&Run, &Ends)| Spot { room, piece, placement: Some(run.placement) };
+        self.spots.extend(runs.iter().zip(rooms).map(spot));
+        piece
+    }
+
     fn mark(&mut self, runs: &[Run], piece: usize) {
         for run in runs {
             let own = run.triangles.start as usize..run.triangles.end as usize;

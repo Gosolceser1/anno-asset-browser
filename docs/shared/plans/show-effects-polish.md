@@ -1046,3 +1046,19 @@ line by line the same numbers as before S4 and S5.
 - 117 `roman_tower_01`, Blown up: the roof was said to hang over the tower. WRONG, 2026-12-27: seen from close by it leans on the tipped upper storey.
 - An archer stood upright on the wreck of that tower. Whose floor is let go now falls over on it, towards its middle, and stands again on the way home (`ruins.rs`, `topple`).
   Not seen on an object: the same for people who are a small thing on a piece; who has walked onto another piece than at first goes by the first; copies of one figure are not all known to it.
+
+## The quay is ground (S8, 2026-12-28; decided by the main chat)
+
+Anno 1800 lays a quay under its harbour buildings (`quay_1800.rs`), up to 78 props on the ones below. They were parts like all others and flew along. Now all its
+tiles are one piece that is always ground (`split_on` in `cutting/split.rs`, `on_quay` in `pieces.rs`), and the building is measured and cut as if the quay were not there.
+A tile is told from the fence of a field, which comes the same way, by its shape: it is flat or goes deeper than it is high (-3.50 to 0.35; the fence 0.00 to 0.25).
+The ground of a show is the height 0 there, not the top of the tiles' railings: else low crates stayed standing.
+
+| Show | `harbor_01_var02` (78 tiles) | `kontor_02` | `production_colony03_01` |
+|---|---|---|---|
+| Blown up, Lifted off | lies | lies | lies (only Blown up) |
+| Whirlwind (Assemble) | | there from the start | |
+| Hologram build-up | | is built up with the rest | |
+| Into a black hole | | is swallowed at the end, as paving always was | |
+
+The railings that are part of a tile stay with it. Rubble that falls beside the quay lies on the height 0 and not in the water. The fence of `agriculture_01_field_06` flies.
