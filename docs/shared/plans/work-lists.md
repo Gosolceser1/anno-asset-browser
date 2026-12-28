@@ -34,12 +34,13 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 
 1. Read the job: its goal and what the user sees then, your files, what is NOT part of it, the leads, the check.
 2. Do it in your worktree. Build from its `rust/` with `CARGO_TARGET_DIR` in your Temp scratch (`<scratch>/target`, the one build
-   cache). Heavy runs go through `C:/Users/vadim/Desktop/anno-rda-extract/tools/dev/quietly.exe`, one at a time, in the background.
+   cache) and `--profile quick`; the release build is the main chat's (who measures speed and needs it says so in its commit). Heavy runs go through `C:/Users/vadim/Desktop/anno-rda-extract/tools/dev/quietly.exe`, one at a time, in the background.
 3. Prove it with the check the job names. **No window on a screen:** only `--check` (no window) and `quietly.exe unseen` (a window on
    no screen), until the user allows windows again (he closed them himself on 2026-12-27, 18:48). A test that uses the graphics card
    runs as `quietly.exe picture`, never as `build`: it waits while the user's own program is open.
 4. What is decoded already is a lead (`AGENTS.md`, section 3): read it again in today's exe or in the shipped files before you build on it.
-5. Commit on your branch (`AGENTS.md`, section 6, "Handing in"), one message to `main` (job, commit, one line), go on with the next job.
+5. Commit on your branch (`AGENTS.md`, section 6, "Handing in"), one message to `main` and the same to `checks` (job, branch, commit,
+   one line), go on with the next job. `checks` answers both of you with `OK` or `BACK:`; what comes back is mended before the next job.
 6. Programs are swapped in by the main chat only, after the merge: the user's program in `tools/bin` and our tools in `tools/dev`
    alike. What you build lies in your own `target` and is run from there.
 
@@ -153,8 +154,8 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   with an error over a limit. Check: its numbers against the old pair on the same run.
 - [ ] **C4 The long run.** 100 openings on `main`, `theatre_01` and the Hippodrome among them; the table in
   `docs/shared/fixes/performance.md`; what grows goes to its owner.
-- [ ] **C5 Read each helper's commits before they are merged** (standing job). When a helper reports a commit: `git diff
-  main...<its branch>`: does it do what its message says, only in its own files, section 2, both games, is the proof real? The verdict
+- [ ] **C5 Read each helper's commits before they are merged** (standing job, beside C1 to C4: a report is read within the hour).
+  When a helper reports a commit: `git diff main...<its branch>`: does it do what its message says, only in its own files, section 2, both games, is the proof real? The verdict
   to `main` and to the helper: `OK`, or `BACK:` with the reason.
 
 ## Main (the lead)
