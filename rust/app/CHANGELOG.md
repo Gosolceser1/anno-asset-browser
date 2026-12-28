@@ -10,7 +10,11 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ## Not released yet
 
-Merged after v0.0.15, each read by the checks helper before it went in.
+Nothing yet.
+
+## v0.0.16, 2026-12-28, about 04:00
+
+Each piece was read by the checks helper before it went in.
 
 **Added**
 - Sound files stand under their makers' names in the asset list, the search and the player (both games); a search by number still works.
@@ -19,11 +23,16 @@ Merged after v0.0.15, each read by the checks helper before it went in.
 - The object's report (Debug) lists what the game puts on an object (guns, soldiers, parts of ships, whose guns a skin has, what the game hides out of combat, what could not be put on it) and the props the dice left out.
 - The journal says for each opening where its time went (OPENED) and why a picture came late (LATE).
 - When a building is lifted off, plants and banners swing where each piece comes loose.
+- Anno 1800: skyscrapers stand whole with their storeys and roof (12), 44 vehicles pull their wagons, 97 buildings carry the flag of war (also on their other looks and skins; the game shows it only in war), harbour buildings stand on their quay and fields have their fence (299 of 359 objects; the object says why where it has none).
+- Anno 117: 16 vehicles pull their wagons, the gate has its archers in the two empty pieces of wall, and troops stand in formation (legionaries, scorpions and cavalry in rows, rioters scattered).
+- Anno 117: two sounds carry as far as the game's own setting says (the crowd of the Hippodrome, the deer god).
 - Anno 1800: "As a ruin" among an object's states, where the game's files name a ruin for it (95 objects): the building is gone and rubble, embers, smoke and darker ground are left. The collapse itself is not shown.
 - The bottom line says "Opening 'name'…" until the new object is there.
 
 **Changed**
 - In "Whirlwind" and "Wave" (Assemble) heavy pieces start slowly.
+- When the program's files for Blender are missing (a copy of tools\bin alone), the message says which two folders to copy and where to.
+- The quay under a harbour building stays on the ground in the shows, as paving does; a field's fence flies.
 - People whose floor gives way fall over with it and stand again at the end (seen on the Anno 117 tower's archer).
 
 **Fixed**
@@ -34,13 +43,23 @@ Merged after v0.0.15, each read by the checks helper before it went in.
 - In the show Whirlwind (Assemble) flags and trees move in the wind of the column, and the wind is heard; before they hung still and it was silent.
 - The dust of a high house that is blown up wells up from the ground, no longer as a flat slab at half its height (a little of the gap is left).
 - Anno 117 shows: the volcano rumbles with the game's own eruption, the pieces of large buildings knock when they land, an explosion bangs once and not again nine seconds later, the storm has no gong.
+- A right click on a section's title among several chosen rows acts on all of them; the messages of a scene name its file.
+- The check of an extracted folder against the game names the files that do not belong to it; a BMP keeps its transparency.
 - A selection with Shift that runs over a section's title takes all files of that section, as the Python window does; before they were left out without a word.
 - The sounds of an animated object no longer begin again each time the picture slows down or speeds up (both games).
 
+**Faster**
+- When a big object is opened, the one before goes on moving until the new one is there: the longest halt of the picture with the Hippodrome is 0.3 to 0.5 s, it was 4 to 6 s (theatre: 0.1 s, it was 0.9). No opening is shorter in all.
+- The dust clouds of the shows cost about a third less (the whirlwind some 4.6 ms a picture, it was 9.6 with the black hole at 6.0); the picture is the same in every byte.
+
 **Known problems**
 - Nobody has listened to the new sounds and voices.
+- Compared with the Python program by running both: the extraction of ten objects (1,952 files, none missing, none different) and the sounds of twenty objects (1,071 lines equal). Open: all Anno 117 sounds are 2 dB louder than in Python; which is right is being read in the game's program.
+- Anno 1800: rubble that falls over the edge of a quay stops in the air beside the wall.
+- Anno 1800: at cut corners of a quay a triangle of ground is missing, and some quay tiles beside certain streets should carry other pictures.
+- After an update the very first object takes some 7 s, and the picture halts for up to 1 s meanwhile; after that it is as before.
 - Anno 117's explosion is silent from 200 m away, and a catapult that fires from far at a large building is not heard.
-- The whirlwind costs about 9.6 ms a picture and the black hole 6.0 (theatre_01, 1080p).
+- The whirlwind still costs about 4.6 ms a picture; at 160 pictures a second there are 6.25 for everything.
 
 ## v0.0.15, 2026-12-28, about 01:30
 

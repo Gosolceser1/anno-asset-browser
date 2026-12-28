@@ -274,17 +274,17 @@ entry, text or number. Done before this list: the menus View and Light, the Ligh
 | Nr | Part | Rows | Where the first check has them | Second check |
 |---|---|---|---|---|
 | 1 | Assets page: list, search, filters, rows; favourites and recent | 46 | "The Assets page", "Favourites and recent" | the most used seen (below); what is NOT SEEN is listed there |
-| 2 | Extract page; right click > Extract; Only its pictures | 57 | "Extract page", "Extract", "Only its pictures" | open |
-| 3 | Tools and Output pages; the reports of the checks | 66 | "Tools and Output pages", "The reports of the checks" | open |
-| 4 | Pages for the browser; what an extraction leaves on the disk | 32 | "Files that patches replaced", "What an extraction leaves" | the five searches of the page done (F8), the rest open |
-| 5 | Info and the small windows of the 3D view | 34 | "3D view: the small windows" | open |
-| 6 | Bars above and under the picture, More, Sound, right click | about 30 | "3D view: menus and bars", without View and Light | open |
-| 7 | Help and the frame: menus, status, start, questions, what is kept | 52 | "The frame of the window" | open |
-| 8 | Keys: of the window, in the list, in panels | 49 | "Keys of the whole window", A, B and C of "The list of keys" | open |
-| 9 | Settings, hints, scenes | 25 | "D. Settings", "Hints", "Scenes" | open |
-| 10 | Export GLB…, Blender, a sound file | 70 | the sections of that name | open; what needs a Blender that runs cannot be seen in a tour |
-| 11 | Graphics settings | about 10 | "Light and graphics panels" | open |
-| 12 | Shows: menu and controls | 28 | "The shows" (the shows themselves belong to `shows`) | open |
+| 2 | Extract page; right click > Extract; Only its pictures | 57 | "Extract page", "Extract", "Only its pictures" | the most seen (below), with what is NOT SEEN |
+| 3 | Tools and Output pages; the reports of the checks | 66 | "Tools and Output pages", "The reports of the checks" | the most seen (below), with what is NOT SEEN |
+| 4 | Pages for the browser; what an extraction leaves on the disk | 32 | "Files that patches replaced", "What an extraction leaves" | the most seen (below) |
+| 5 | Info and the small windows of the 3D view | 34 | "3D view: the small windows" | the most seen (below), with what is NOT SEEN |
+| 6 | Bars above and under the picture, More, Sound, right click | about 30 | "3D view: menus and bars", without View and Light | the most seen (below), with what is NOT SEEN |
+| 7 | Help and the frame: menus, status, start, questions, what is kept | 52 | "The frame of the window" | the most seen (below), with what is NOT SEEN |
+| 8 | Keys: of the window, in the list, in panels | 49 | "Keys of the whole window", A, B and C of "The list of keys" | the most seen (below), with what is NOT SEEN |
+| 9 | Settings, hints, scenes | 25 | "D. Settings", "Hints", "Scenes" | the most seen (below), with what is NOT SEEN |
+| 10 | Export GLB…, Blender, a sound file | 70 | the sections of that name | Export GLB… and a sound seen; what needs a Blender that runs cannot be seen in a tour |
+| 11 | Graphics settings | about 10 | "Light and graphics panels" | the most seen (below), with what is NOT SEEN |
+| 12 | Shows: menu and controls | 28 | "The shows" (the shows themselves belong to `shows`) | the most seen (below), with what is NOT SEEN |
 | 13 | What moves, and the two reports line by line | 36 | the two sections of that name | read whole for six objects (W3); each line beside Python: open |
 | | **together** | **about 535** | | |
 
@@ -302,8 +302,12 @@ and 28: no step wrong; what they wrote was laid beside the table "The Assets pag
 
 | Several rows chosen with Shift, a section title among them (`a4_several`, 33 steps) | the title counts for all files of its section: "Extract selected (18)"; before it said 2 | WAS A FAULT, mended 2026-12-28 (6c6d53e) |
 | Right click on a row: Copy name, Copy path, favorites, Show only this folder (`a5_menu_of_rows`, 34 steps) | "Folder: …/public/institution_01  ×", 1 asset · 24 files; "Filters (1)"; Clear filters | SAME |
+| Right click on a title among several chosen rows (`a6_right_on_title`, Anno 117, 22 steps) | all stay chosen, "(18)", and the menu of the files comes; on a title alone "Collapse section" | WAS DIFFERENT, mended 2026-12-28 |
 
-NOT SEEN in a tour yet: Folder, Types and Archive with a value; what Ctrl+K lists (it opened and shut); recent; Copy archive name; the wheel
+| Favorites, Recent and its Clear on the start page (`v2_ctrlk`, 25 steps, 0 wrong) | each game has its own; "The recent objects are forgotten; favorites stay" | SAME |
+| Wheel, and rows pulled over with the mouse (`v1_rest`, 74 steps; one wrong, the tour's own: "Export images" stands there only after "Only its pictures") | nine rows for three notches; "Extract selected (17)" | SAME |
+
+NOT SEEN in a tour yet: Folder, Types and Archive with a value; what Ctrl+K lists (it opened and shut); Copy archive name; the wheel
 with Shift.
 
 **The Extract page, Tools and Output (W8, parts 2 and 3; what is NOT SEEN is listed below).** Tours of Anno 1800 (`e1_extract`: Anno 117), 2026-12-28, all with
@@ -325,7 +329,11 @@ extracted files" is grey in a trial run, as in Python), `t1_tools` 28, `t2_repor
 | Check… of a folder, Write and Verify checksums… (`e4_converting`) | "verified 50 files are as in the game", then what is missing | SAME |
 | Anno 117 (`t3_tools117`, 36 steps): Check, Load order, Profiles, Compare with index, Audit, Find, Show, Test | 44 archives; 430,836 paths, no difference | SAME |
 
-NOT SEEN yet: Report… (F8), Compare… of two folders, Check for missing Blender files…, Locate…, Set up add-on, and the reports line by line.
+| Compare… (`t4_rest`, 51 steps, 0 wrong) | "new 0   gone 0   changed 0   the same 44", "clean: yes" | SAME |
+| Report… (`t4_rest`) | asks where to, saves and opens the page; 38 archives with their numbers | SAME |
+| Locate…, Set up add-on with Cancel (`t4_rest`) | "Saved: …", "Ready"; the box asks and nothing is copied. Any .exe is taken, in Python too | SAME |
+
+NOT SEEN yet: Check for missing Blender files… of a folder that has .cfg files, and the reports line by line.
 A tour can start no real extraction that names no folder (`g1_guard`; 5c547d1).
 For the user to decide: "My own selection" with nothing in it starts the whole game (70 or 156 GB) without a question, in both programs.
 
@@ -340,7 +348,41 @@ step that did not work was the tour's own: "Undo" stands in the menu of a row as
 | Source XML: Find in this text, ‹ › | 3,574 lines; "1 of 134", on and back; the places are marked | SAME |
 | Scene of two objects, Arrange scene, Info of a scene | "2 assets · 50,659 triangles · Shift+drag an asset to move it"; the window as in the table; both objects as links | SAME |
 
-NOT SEEN yet: a click on a link of Info, Show only and Show all, Details of a part, the card and the exploded view, a change in Arrange scene, Save and Load.
+| Show only, Show all, H, Alt+H, Details and More (`i4_parts`, 46 steps) | the circles of the others go empty and full again; Details 8 lines, with More 66: every raw field of the material | SAME |
+| "Undo: Add to scene", Clear (`i4_parts`) | back to "1 asset · 35,677 triangles"; "Scene cleared · Ctrl+Z brings it back" | SAME |
+
+NOT SEEN yet: the card and the exploded view, a change in Arrange scene, Save and Load.
+
+**Bars, menus and keys (W8, parts 6 and 7, begun).** Tours `b1_bars` (51 steps; two wrong ones were the tour's: "Play sounds" is taken from the open
+menu) and `h1_frame` (57, 0 wrong), Anno 1800, 2026-12-28. Seen:
+
+| Control | What the tour showed | |
+|---|---|---|
+| More: favorites on and off, Details bar, Show one model, Inspect | "… is now a favorite", "… is no longer a favorite"; 35,677 triangles · 54 textured materials | SAME |
+| Images | eight cards with kind and size; 3D leads back | SAME |
+| Alt+Left, Space, Left, Right; a lone model | the object before; "Single model", what needs a .cfg is grey | SAME |
+| ☰ with its sub menus; the logs | the entries of the table; each log opens its own file | SAME |
+| Keyboard shortcuts, What's new, About | as in the table | SAME, What's new ONLY IN RUST |
+| Larger text, Ctrl+B, Ctrl+F, F11, Esc, Find installed games again | each did what it says | SAME |
+| Sound (`b2_sound`, 26 steps, 0 wrong) | the switch, the volume from 1 to 8, then "Play once" with the object's lists | SAME |
+| A link of Info: "Gets goods from" Furnace (`b2_sound`) | that building opens, and Info is about it | SAME |
+| Keys (part 8; `k1_keys`, 75 steps; one wrong: the tour has no name for "?") | 5, G, W, R, L, O, C, E, T, Page Up and Down alone and with Ctrl, F11, Esc, F6, F9 did what the list says. 1 to 8, + and −, F, Home only move the camera, which a tour does not tell | SAME as far as seen |
+| Export GLB… (part 10; `x1_export`, 33 steps, 0 wrong) | whole object 63 of 63 parts, one model, a lone .rdm, Anno 117 113 of 113 parts; the proposed names of the table; what is not in the file is told | SAME, MORE IN RUST as in the table |
+| Scenes (part 9; `s1_scenes`) | Save, Clear, Load: both objects come back. Ctrl+Z in the search belongs to the text there, in both | SAME |
+| A scene that cannot be read or written | the box named no file ("The file was not found."); Python names it | WAS DIFFERENT, mended 2026-12-28 |
+| Every entry of Show, 50 of them (part 12; `m1_shows`, 82 steps, 0 wrong) | each begins in place of the one before; no way in: "This building is not open from above: there is no way in." How they look belongs to `shows` | SAME |
+| Graphics settings (part 11; `m1_shows`) | opens with the game's own levels; what does nothing yet is grey. Not one of its levels was changed | SAME as far as seen |
+| On the disk (part 4; `d1_disk`): `_manifest.tsv`, `_extract.log`, a second run, Stop | 94 files, new manifest, the log goes on; stopped after 632 files: each of the 632 is there with the size that the manifest says, no half file | SAME, Stop BETTER IN RUST |
+| The pages of Report… (part 4), looked at in a browser, Anno 1800 | six numbers, 38 archives, 11 texts, 1 picture with its two circles; an archive opens over the page with its filter and "download CSV"; no broken picture. The bar of the newest archive leads nowhere (`#a33`: it stands under `#focus`), in Python too | SAME |
+| What is kept (part 9; `d2_settings`) | theme, larger text, details bar, folders, Save to and the choices of Extract stand in program.txt at once | SAME, table D |
+| Hints of a filter and of the game, notes of the details bar | "Folder: data/… Click to show everything again."; name and folder of the game; "ⓘ 5 notes" with all of them | SAME now: the four that the first check mended are seen, but for the cut message |
+
+NOT SEEN yet: Read the manual (the copy that a tour runs has no README.md beside it: "NOT FOUND: README.md"), Quit, the page "No game found", the boxes
+of a scene and of a log that cannot be written.
+
+**The main chat's tours that these replace** (their steps compared by a script, 2026-12-28): `d`, `g`, `j`, `n` wholly; `e`, `s`, `u`, `v`, `w` with
+`v1_rest`, but for "Still picture" and "Check the object in Blender" (`e`, `v`), which need a Blender, and "Export images" (`v`). Not replaced: `a`, `b`, `c`, `f`, `h`, `i`, `info`, `k`,
+`l`, `leak`, `m`, `o`, `p`, `p14`, `p15`, `q`, `r`, `v9`, `v12`, `v14`, `x`, `y`, `z`.
 
 **What ends a job.** One fault was behind five of these rows: a job was begun as "launch Blender", shown as "Launch Blender", and that
 shown name was compared at its end, so nothing that hangs on the name ever happened.
