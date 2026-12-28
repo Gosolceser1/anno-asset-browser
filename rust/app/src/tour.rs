@@ -95,13 +95,13 @@ pub fn chooses(title: &str, text: &str, buttons: &[&str]) -> Option<Option<usize
     Some(at)
 }
 
-/// The file or folder that the tour names; the outer None: there is a user.
+/// The file or folder that the tour names, or "Cancel"; the outer None: there is a user.
 pub fn chooses_file(title: &str, from: &Path) -> Option<Option<PathBuf>> {
     is_on().then(|| {
         let own = answered();
         let said = own.as_deref().unwrap_or("Cancel");
         tells(&format!("  asks for a file: {title} | {} -> {said}", from.display()));
-        own.map(PathBuf::from)
+        own.filter(|own| own != "Cancel").map(PathBuf::from)
     })
 }
 
