@@ -98,14 +98,20 @@ struct Walls {
     all: Vec<[Way; 3]>,
     cell: f64,
     boxes: HashMap<[i64; 3], Vec<u32>>,
+    wide: Vec<u32>, // walls through more boxes than MANY: every way looks at them
 }
 
 impl Walls {
     fn new(all: Vec<[Way; 3]>, size: f64) -> Self {
         let cell = (size / CELLS).max(1e-9);
         let mut boxes: HashMap<[i64; 3], Vec<u32>> = HashMap::new();
+        let mut wide = Vec::new();
         for (number, corners) in all.iter().enumerate() {
             let (low, high) = Self::reach(cell, corners);
+            if Self::is_many(&low, &high) {
+                wide.push(number as u32);
+                continue;
+            }
             for x in low[0]..=high[0] {
                 for y in low[1]..=high[1] {
                     for z in low[2]..=high[2] {
@@ -114,7 +120,14 @@ impl Walls {
                 }
             }
         }
-        Self { all, cell, boxes }
+        Self { all, cell, boxes, wide }
+    }
+
+    /// Whether more boxes than MANY lie from *low* to *high*. Counted with a point: a long way through
+    /// small boxes has more of them than a whole number holds.
+    fn is_many(low: &[i64; 3], high: &[i64; 3]) -> bool {
+        let count: f64 = (0..3).map(|axis| high[axis] as f64 - low[axis] as f64 + 1.0).product();
+        count.is_nan() || count > MANY
     }
 
     /// The first and the last box that those *points* reach.
@@ -135,16 +148,18 @@ impl Walls {
             return every(); // no grid was made: there are no walls, or nothing has a size
         }
         let (low, high) = Self::reach(self.cell, &[from, to]);
-        // Counted with a point: a long way through small boxes has more than a whole number holds.
-        let count: f64 = (0..3).map(|axis| high[axis] as f64 - low[axis] as f64 + 1.0).product();
-        if count.is_nan() || count > MANY {
+        if Self::is_many(&low, &high) {
             return every();
+        }
+        let hits = |wall: &u32| crosses(from, to, &self.all[*wall as usize]);
+        if self.wide.iter().any(hits) {
+            return true;
         }
         (low[0]..=high[0]).any(|x| {
             (low[1]..=high[1]).any(|y| {
                 (low[2]..=high[2]).any(|z| {
                     let here = self.boxes.get(&[x, y, z]).into_iter().flatten();
-                    here.into_iter().any(|&wall| crosses(from, to, &self.all[wall as usize]))
+                    here.into_iter().any(hits)
                 })
             })
         })
@@ -414,7 +429,13 @@ mod tests {
         assert!(walls.crossed([-500.0, 0.0, 0.0], [500.0, 0.0, 0.0]), "a way through many boxes");
         assert!(!Walls::default().crossed([0.0; 3], [1.0; 3]), "no walls at all");
         let tiny = Walls::new(vec![wall(5.0)], 1e-6);
+        assert_eq!((tiny.wide.len(), tiny.boxes.len()), (1, 0), "a wall through too many boxes");
         assert!(tiny.crossed([-1e9, 0.0, 0.0], [1e9, 0.0, 0.0]), "more boxes than a number holds");
+        assert!(
+            tiny.crossed([4.9999999, 0.0, 0.0], [5.0000001, 0.0, 0.0]),
+            "a short way, a wide wall"
+        );
+        assert!(!tiny.crossed([4.9999999, 9.0, 9.0], [5.0000001, 9.0, 9.0]), "and beside it");
     }
 
     #[test]
