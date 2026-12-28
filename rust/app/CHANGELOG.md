@@ -27,6 +27,8 @@ Merged after v0.0.15, each read by the checks helper before it went in.
 
 **Changed**
 - In "Whirlwind" and "Wave" (Assemble) heavy pieces start slowly.
+- When the program's files for Blender are missing (a copy of tools\bin alone), the message says which two folders to copy and where to.
+- The quay under a harbour building stays on the ground in the shows, as paving does; a field's fence flies.
 - People whose floor gives way fall over with it and stand again at the end (seen on the Anno 117 tower's archer).
 
 **Fixed**
@@ -45,6 +47,8 @@ Merged after v0.0.15, each read by the checks helper before it went in.
 
 **Known problems**
 - Nobody has listened to the new sounds and voices.
+- Compared with the Python program by running both: the extraction of ten objects (1,952 files, none missing, none different) and the sounds of twenty objects (1,071 lines equal). Open: all Anno 117 sounds are 2 dB louder than in Python; which is right is being read in the game's program.
+- Anno 1800: at cut corners of a quay a triangle of ground is missing, and some quay tiles beside certain streets should carry other pictures.
 - After an update the very first object takes some 7 s, and the picture halts for up to 1 s meanwhile; after that it is as before.
 - Anno 117's explosion is silent from 200 m away, and a catapult that fires from far at a large building is not heard.
 - The whirlwind costs about 9.6 ms a picture and the black hole 6.0 (theatre_01, 1080p).
