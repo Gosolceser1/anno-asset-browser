@@ -123,9 +123,8 @@ waits for those. The main chat adds a job when the program needs one.
     *Wanted:* (a) the reader and its fields (`Position`, `Length` and what stands beside them); (b) how Position and Length become the place and turn of the file on the object; (c) when it is left out.
     *Record in:* the doc that `117 about MeshGraphStyle` names; none: `docs/anno117/engine/`.
 
-(64 to 66 are from the main chat, 2026-12-27: 64 is the first job under the user's rule that what is decoded already is read again, 65 and 66 come out of the Known problems of the change log; 60 is from the archives chat. Who asked for the moved jobs stands with them under "Finished jobs".)
 
-Queue: 73, 74 first (the user waits for the guns), then 72, 75, 76, 77, 78, 79 (from the main chat, 2026-12-27, 22:15). 76 to 79 do not need each other: one subagent each, and a piece for yourself. Closed: 71 (2026-12-27, answer in ANNO1800-STREAMING-MAP.md "Loading while the game runs (job 71)"), 70 (2026-12-27, answer in data-loading-speed.md "Loading while the game runs (job 70)"), 69 (2026-12-27, answers in ANNO117-OCEAN.md Job 69 and ANNO1800-WATER-ENGINE-MAP.md §10.3.1), 60 (2026-12-27, closed as asked with stereo output proven in docs/shared/fixes/sound.md 60.5 and one "Left over" line), 68 (2026-12-27, answer in docs/shared/fixes/sound.md), 67 (2026-12-27, answer in ANNO117-OPTIMIZATION-MAP.md Job 67); 15 (protected code). What was answered stands under "Finished jobs": 34 to 39 and 43 to 66 at its end, moved there on 2026-12-27 so that the part a new chat reads stays short. **Whoever marks a job `[x]` moves its whole block to the end of "Finished jobs" in the same edit:** the part from the top to that heading has to stay under 50 KB, or a new chat does not reach the rules and the fast ways in its one read.
+Queue: 73, 74 first (the user waits for the guns), then 72, 75, 76, 77, 78, 79 (from the main chat, 2026-12-27, 22:15). 76 to 79 do not need each other: one subagent each, and a piece for yourself. What is closed stands under "Finished jobs" and in `mail.md`.
 
 ### The rules (only these four are fixed)
 
