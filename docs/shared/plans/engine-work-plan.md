@@ -128,9 +128,19 @@ waits for those. The main chat adds a job when the program needs one.
     *Known (leads):* `Blocking/GroundDecalAsset` (reader 0x142077100, field +0x1c), also `GroundDecalInvisible`; for example asset 100446 "Quay System Base": `CfgFileName` quay_system_01.cfg, `DecalMapping` data/config/street/quay_new.txt.bin, `DecalVariation` quay_new_var.txt, `StyleRows` and `StyleCols` 8, `IsGroundDecal` 1.
     *Wanted:* (a) on which tiles of the building's ground plan the game lays it; (b) how DecalMapping turns the neighbours of a tile into one of the 8 x 8 pictures and its turn, and the layout of the .txt.bin (count the file against it); (c) when DecalVariation picks another picture; (d) when GroundDecalInvisible counts instead.
     *Record in:* the doc that `1800 about GroundDecalAsset` names; none: a new part in `docs/anno1800/engine/rendering/`, in the map of the ground there.
+81. `[ ]` **Anno 1800: the flag of war on a building** (97 objects; from the main chat, 22:55).
+    *Waits:* a new reader in `rust/files/src/` (helper `files`, F0b).
+    *Known (leads):* `Attackable/IslandWarFlag`, reader 0x142069260, field +0x4c; assets 102303, 102307, 102308, file war_flag_01.cfg.
+    *Wanted:* (a) where on the building the flag is put (a dummy by name, the middle, a corner of the ground plan), with the instruction; (b) when it is shown and when taken away; (c) which of the three assets a building gets.
+    *Record in:* the doc that `1800 about IslandWarFlag` names; none: the map of assets of Anno 1800.
+82. `[ ]` **Anno 1800: the rails of a mine (and the water channels)** (13 objects; from the main chat, 22:55).
+    *Waits:* a new reader in `rust/files/src/` (helper `files`, F0b).
+    *Known (leads):* `WorkAreaPath/AreaPathConfig`, reader 0x14212a8a0, field +0x10; 0x1490bbf4b names the tag too; mining_rail_01.cfg.
+    *Wanted:* (a) along which path the file is laid (from which point of the building to where, taken from which data); (b) in what steps and with what turn each piece; (c) what an object shows of it when it stands alone, without a work area.
+    *Record in:* the doc that `1800 about AreaPathConfig` names; none: the map of assets of Anno 1800.
 
 
-Queue: 73, 74 first (the user waits for the guns), then 80 (the largest row), 76, 77, 78, 79, 72, 75 (from the main chat, 2026-12-27, 22:40). 76 to 80 do not need each other: one subagent each, and a piece for yourself. What is closed stands under "Finished jobs" and in `mail.md`.
+Queue: 73, 74 first (the user waits for the guns), then 80 (the largest row), 76, 77, 78, 79, 81, 82, 72, 75 (from the main chat, 2026-12-27, 22:55). 76 to 82 do not need each other: one subagent each, and a piece for yourself. What is closed stands under "Finished jobs" and in `mail.md`.
 
 ### The rules (only these four are fixed)
 
