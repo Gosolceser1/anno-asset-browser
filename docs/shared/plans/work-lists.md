@@ -47,7 +47,7 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 
 ## drawing
 
-- [ ] **D1 Read in** (no code). `CHATS/renderer/notes/HANDOVER.md`, `CHATS/renderer/handin/last/NOTE.md`, `CHATS/optimizations/notes/HANDOVER.md`,
+- [x] **D1 Read in** (no code). `CHATS/renderer/notes/HANDOVER.md`, `CHATS/renderer/handin/last/NOTE.md`, `CHATS/optimizations/notes/HANDOVER.md`,
   `CHATS/optimizations/handin/last/NOTE.md` with its `half-done/` (files read ahead on several cores, the window stays alive while a
   large object is made, simpler shapes far away), the old lists under "Renderer" and "Optimizations" in the first entry, and the files
   of your row. Result: `CHATS/drawing/notes/plan.md`, at most 60 lines: what is half done and where it lies, which files of your row
@@ -76,7 +76,7 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 
 ## shows
 
-- [ ] **S1 Read in** (no code). `CHATS/people/notes/HANDOVER.md`, `CHATS/people/handin/last/NOTE.md`, `CHATS/main/notes/film-camera.md`
+- [x] **S1 Read in** (no code). `CHATS/people/notes/HANDOVER.md`, `CHATS/people/handin/last/NOTE.md`, `CHATS/main/notes/film-camera.md`
   with `ways_1900/`, `docs/shared/plans/show-effects-polish.md`, the old list under "People" and the film camera's lines under "Main"
   in the first entry, and the files of your row. Result: `CHATS/shows/notes/plan.md`, at most 60 lines, as in D1. Message to `main`.
 - [ ] **S2 See what is switched on and was never seen** (the people chat's last package): the new black hole (`render/shaders/hole.frag`,
@@ -100,7 +100,7 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 
 ## files
 
-- [ ] **F1 Read in** (no code). `CHATS/archives/notes/HANDOVER.md`, `CHATS/archives/handin/last/NOTE.md`,
+- [x] **F1 Read in** (no code). `CHATS/archives/notes/HANDOVER.md`, `CHATS/archives/handin/last/NOTE.md`,
   `CHATS/optimizations/handin/last/half-done/` (the scenario names, the archives in the game's index order), the old lists under
   "Archives" and "Optimizations" in the first entry, and the files of your row. Result: `CHATS/files/notes/plan.md`, at most 60 lines,
   as in D1. Message to `main`.
@@ -112,18 +112,37 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   `docs/shared/fixes/sound.md`.
 - [ ] **F3 The names of the scenarios** (half done by the optimizations chat on v0.0.12): take what holds and write it on today's
   code, each game from its own files. Check: unit tests for each game, and `anno_research.exe both apart` before and after.
-- [ ] **F4 The ice floe** (user, 17:40: "why ice flow is not properly rendering?"; `Ice Floes static`, GUID 100809, Template IceFloe,
+- [w] **F4 The ice floe** (user, 17:40: "why ice flow is not properly rendering?"; `Ice Floes static`, GUID 100809, Template IceFloe,
   Variation 1 of 4). What the game's files say about it (its cfg, its variations, its first pictures, its material) and why ours
   looks wrong; `CHATS/renderer/notes/ice` has leads. Result: the finding in the fitting file of `docs/shared/fixes/` and a message to
-  `main`. NO mend: the user decides whether it stays as shipped.
+  `main`. NO mend: the user decides whether it stays as shipped. Handed in 2026-12-27, 20:20 (commit 1e32163: shipped so, no
+  change of the program); waits for `checks` and the merge.
 - [ ] **F5 Export to GLB, checked.** Five objects of each game: the written file read back, its meshes, materials, textures and
   animations counted against the model. A table; mend what is lost on the way.
 - [ ] **F6 The pick of the language of Anno 117** (in the joined code). Every language the game ships: the names of 20 assets each
   against the game's own text files; what falls back says so. Check: a unit test with the game's files, and the table.
 
+- [ ] **F7 Archives in the order of the game's own index** (proposed by `files` after reading in; half done by the optimizations
+  chat: `CHATS/optimizations/handin/last/half-done/second-bundle-on-v0.0.14`, `files/src/archive_order.rs` with hunks in `archive.rs`,
+  `game.rs`, `shelf.rs`; its hunk in `desk/command.rs` is `window`'s). Goal: where two archives hold the same path, our program opens
+  the file the game opens. First the count that says whether it matters: for each game, the paths that lie in more than one archive
+  and for how many of them today's order picks another file than the game's index does. No difference: no code, say so. The rule by
+  which the game orders its archives is a lead: read it again in that game's exe, or ask `main` for a decode job. Check: the count
+  before and after, unit tests for each game, `anno_research.exe both apart` before and after. NOT part of it: reading files ahead
+  (`drawing`'s).
+- [ ] **F8 The voices of Anno 117 in the picked language.** Today `sound/src/rules_117.rs` with `speech` in
+  `files/src/language_117.rs` takes the first language of the game's list always. Goal: one hears the voices in the language picked
+  in the window; a language that ships no voices does what the game does then (not known: tell `main`, it becomes a decode job).
+  Check: for every language the game ships, the voice files that a show or a building names, by a unit test with the game's files
+  and a table. The line that hands the pick on from the window is `window`'s: tell it. After F6, which proves the pick itself.
+- [ ] **F9 Sound files under their real names** (facts: `CHATS/archives/notes/HANDOVER.md`, "next" no. 4). Goal: the asset list
+  and the sound panel show a sound under the name the game's own files give it, not under a number. Each game from its own files; a
+  sound that no file names keeps its number and is counted. Check: named and unnamed per game, 20 names of each game against the
+  game's files, unit tests.
+
 ## window
 
-- [ ] **W1 Read in** (no code). `CHATS/window/notes/HANDOVER.md` (with the table of the double check), `CHATS/window/handin/last/NOTE.md`,
+- [x] **W1 Read in** (no code). `CHATS/window/notes/HANDOVER.md` (with the table of the double check), `CHATS/window/handin/last/NOTE.md`,
   `docs/shared/plans/python-to-rust.md`, the old list under "window" in the first entry, and the files of your row. Result:
   `CHATS/window/notes/plan.md`, at most 60 lines, as in D1. Message to `main`.
 - [ ] **W2 After Stop on "Launch Blender" the bottom line stays** at "Checking the Anno add-on before opening Blender..." (seen by the
@@ -167,13 +186,16 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 
 Chat: c1588313-3f7a-40af-82a7-b195e072e416
 
-- [>] v0.0.15: test the joined code as a whole, merge it into `main`, then build, picture checks, tours, the leak run, the change log,
-  and install when the user's program is closed.
+- [>] v0.0.15: the candidate is built from `main` at 6f56e00 (2026-12-27, 20:05). Done: every crate's tests, nine check pictures
+  looked at, `--ways` on three objects (16, 14 and 15 lines `NOT home` after take-apart shows: `shows` reads it as the check ending
+  too early, its proof run is awaited). Open: that proof, the 27 tours, the leak run. Then the change log's Known problems (the
+  blemishes `shows` saw on its first S2 sheets), the tag, and the install when the user's program is closed.
 - [>] DeepSeek: its queue in `engine-work-plan.md` is never empty and holds only what a helper's job waits for; its answers are saved
   on `main` and passed on to the helper that waits.
 - [w] Merge each helper's commits after `checks` has read them (waits for the helpers, and for the user's word that the main chat may
   merge without asking each time).
-- [w] Delete the old chats' folders in `CHATS` when every helper has its `plan.md` (waits for D1, S1, F1, W1).
+- [w] Delete the old chats' folders in `CHATS`: every helper has its `plan.md` now (2026-12-27, 20:20), but the half-done pieces
+  in `CHATS/optimizations/handin/last/half-done` are still read by `drawing` and `files`; they go when D3 and F3, F7 are done.
 - [?] The Blender add-on's work into Rust too, with a thin Python layer left (the user decides; `AGENTS.md`, section 1).
 - [?] The ice floe: mend it, or as shipped (default: as shipped; F4 brings the facts).
 - [?] Which of the new shows found in the game files to build.
