@@ -1,5 +1,23 @@
 # Anno 117 — object render-condition bits (E1, in progress)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [The 32 names and their bit values (PROVEN in the installed exe)](#the-32-names-and-their-bit-values-proven-in-the-installed-exe)
+- [What a ruin transition raises (PROVEN)](#what-a-ruin-transition-raises-proven)
+- [What a whole building raises (PROVEN, checked by Claude 2026-12-26)](#what-a-whole-building-raises-proven-checked-by-claude-2026-12-26)
+- [Ruin in the shipped files (counted 2026-12-26)](#ruin-in-the-shipped-files-counted-2026-12-26)
+- [Who else raises bits (Claude, 2026-12-26; installed exe)](#who-else-raises-bits-claude-2026-12-26-installed-exe)
+- [What is not proven yet](#what-is-not-proven-yet)
+- [Searches done that did not finish this answer](#searches-done-that-did-not-finish-this-answer)
+- [Dust when an object is built or falls (2026-12-26)](#dust-when-an-object-is-built-or-falls-2026-12-26)
+- [Walls and watered fields (2026-12-26) — partial, PROVEN parts in installed exe](#walls-and-watered-fields-2026-12-26--partial-proven-parts-in-installed-exe)
+- [Cut-out holes and gated parts (job 23, PROVEN, installed exe, 2026-12-26)](#cut-out-holes-and-gated-parts-job-23-proven-installed-exe-2026-12-26)
+- [A sequence without animation, and a model without joints (job 36, 2026-12-26, installed Anno117.exe)](#a-sequence-without-animation-and-a-model-without-joints-job-36-2026-12-26-installed-anno117exe)
+- [A model of a sequence before, between and after its clips (job 46, 2026-12-27, installed exe + shipped cfg)](#a-model-of-a-sequence-before-between-and-after-its-clips-job-46-2026-12-27-installed-exe--shipped-cfg)
+- [Job 79: where `MeshGraphStyle/AdditionalConfigs` puts its file (Anno 117, 2026-12-27, installed exe raw `code` + shipped files)](#job-79-where-meshgraphstyleadditionalconfigs-puts-its-file-anno-117-2026-12-27-installed-exe-raw-code--shipped-files)
+<!-- contents: end -->
+
 Build read: installed `Anno117.exe`, 390,386,168 bytes, file date 2026-12-10 16:23:37,
 SHA-256 `4FCB96B3706A1126615B8BEC855A00610F8E66C89C4C323BEBAD2FB73B9D9F65`.
 

@@ -1,5 +1,22 @@
 # ANNO 117 — engine architecture and reconstruction map
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [The whole run, from start to finished picture (Anno 117, installed exe, 2026-12-27)](#the-whole-run-from-start-to-finished-picture-anno-117-installed-exe-2026-12-27)
+- [0. Evidence base — correction of the 2026-11-30 "packed exe" premise](#0-evidence-base--correction-of-the-2026-11-30-packed-exe-premise)
+- [1. Image layout — where code and data actually are](#1-image-layout--where-code-and-data-actually-are)
+- [2. Bootstrap and lifecycle](#2-bootstrap-and-lifecycle)
+- [3. Object system — RTTI and vtables](#3-object-system--rtti-and-vtables)
+- [4. Manager architecture — the 309-name corpus](#4-manager-architecture--the-309-name-corpus)
+- [5. What is connected, end to end (PROVEN flows)](#5-what-is-connected-end-to-end-proven-flows)
+- [6. Priority order for the next recovery steps](#6-priority-order-for-the-next-recovery-steps)
+- [7. Tables and tools](#7-tables-and-tools)
+- [8. CDaytimeManager: the clock of the day, its advance, and the light over 24 h (job 89, installed exe, 2026-12-27)](#8-cdaytimemanager-the-clock-of-the-day-its-advance-and-the-light-over-24-h-job-89-installed-exe-2026-12-27)
+- [Job 74: the elements a building carries on its dummies (catapults, scorpions, archers) (2026-12-27, installed Anno 117 exe + shipped files)](#job-74-the-elements-a-building-carries-on-its-dummies-catapults-scorpions-archers-2026-12-27-installed-anno-117-exe--shipped-files)
+- [Job 76: where a trailer stands behind its vehicle (Anno 117, 2026-12-27, installed exe raw `code` + shipped files)](#job-76-where-a-trailer-stands-behind-its-vehicle-anno-117-2026-12-27-installed-exe-raw-code--shipped-files)
+<!-- contents: end -->
+
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
 
 Game: **Anno 117 - Pax Romana**, `Anno117.exe` (385,723,896 B, SHA-256

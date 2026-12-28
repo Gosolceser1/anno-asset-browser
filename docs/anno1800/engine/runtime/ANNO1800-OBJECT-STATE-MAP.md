@@ -13,6 +13,7 @@
 - [A sequence without animation, and a model without joints (job 36, 2026-12-26, PROVEN in installed Anno1800.exe)](#a-sequence-without-animation-and-a-model-without-joints-job-36-2026-12-26-proven-in-installed-anno1800exe)
 - [Where a gun's projectile starts (job 39, 2026-12-27, PROVEN, installed Anno1800.exe)](#where-a-guns-projectile-starts-job-39-2026-12-27-proven-installed-anno1800exe)
 - [From which side a moving object goes forward (job 43, 2026-12-27, installed Anno1800.exe, PROVEN)](#from-which-side-a-moving-object-goes-forward-job-43-2026-12-27-installed-anno1800exe-proven)
+- [Modules of a building (job 96, Anno 1800, 2026-12-28)](#modules-of-a-building-job-96-anno-1800-2026-12-28)
 <!-- contents: end -->
 
 Anno 1800 per-object runtime state: condition mask, running sequence, transformer gates. Entries migrated from Old docs are leads until confirmed in Anno1800.exe (AGENTS.md 3).

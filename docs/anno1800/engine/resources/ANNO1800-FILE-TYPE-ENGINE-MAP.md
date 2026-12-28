@@ -1,5 +1,25 @@
 # Anno 1800 file types -> engine code map
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [How to read it](#how-to-read-it)
+- [1. Every extension in the archives](#1-every-extension-in-the-archives)
+- [2. The 41 load-request functions (callers of `sub_141f78490`) and the extensions they name](#2-the-41-load-request-functions-callers-of-sub_141f78490-and-the-extensions-they-name)
+- [3. Island files (`.a7t`/`.a7tinfo`, `.a7m`/`.a7minfo`, `_gamedata` pages): how the engine picks, loads and places an island](#3-island-files-a7ta7tinfo-a7ma7minfo-_gamedata-pages-how-the-engine-picks-loads-and-places-an-island)
+- [4. Model LOD streaming (`.rdm` levels)](#4-model-lod-streaming-rdm-levels)
+- [5. Prop document loaders (`.prp` / `.brp`)](#5-prop-document-loaders-prp--brp)
+- [6. Decode order (from this map)](#6-decode-order-from-this-map)
+- [`.ifo` Dummy: storage and consumers (Anno 1800, 2026-12-02)](#ifo-dummy-storage-and-consumers-anno-1800-2026-12-02)
+- [Shader variants: how the engine builds one (Anno 1800, PROVEN 2026-12-03)](#shader-variants-how-the-engine-builds-one-anno-1800-proven-2026-12-03)
+- [Engine components and classes (Anno 1800, 2026-12-03)](#engine-components-and-classes-anno-1800-2026-12-03)
+- [Frame constants (`cbPerFrame_Fill` 0x141e678a0) and the frame clock (Anno 1800, PROVEN 2026-12-03)](#frame-constants-cbperframe_fill-0x141e678a0-and-the-frame-clock-anno-1800-proven-2026-12-03)
+- [Exe <-> data evidence graph (Anno 1800, 2026-12-03)](#exe---data-evidence-graph-anno-1800-2026-12-03)
+- [Migrated findings from Old docs (Anno 1800, merged 2026-12-12)](#migrated-findings-from-old-docs-anno-1800-merged-2026-12-12)
+- [`.ifo` object info: feedback areas and `MeshHeightmap` (job 47, 2026-12-27, installed Anno1800.exe)](#ifo-object-info-feedback-areas-and-meshheightmap-job-47-2026-12-27-installed-anno1800exe)
+- [Job 77: how the floors of a skyscraper are stacked (Anno 1800, 2026-12-27, installed exe + shipped files)](#job-77-how-the-floors-of-a-skyscraper-are-stacked-anno-1800-2026-12-27-installed-exe--shipped-files)
+<!-- contents: end -->
+
 Anno 1800 only (Anno1800.exe, Ghidra `ghproj_anim`). Built 2026-11-30 by Claude from the game data, not from guesses: every extension the install's 38 archives hold (`work/engine/inventory-1800.tsv`: 34 `dataN.rda` + 4 language `.rda`, indexed by `file.db`), searched in the exe's data sections in ASCII and UTF-16 (`tools/annore/ghidra/ghidra_scripts/ext_refs.py`), each string's code references attributed to their `.pdata` function. Full rows: `ANNO1800-FILE-TYPE-ENGINE-MAP.tsv` (this folder) and `work/engine/decode/rs/ext-refs-1800.tsv`.
 
 ## How to read it
