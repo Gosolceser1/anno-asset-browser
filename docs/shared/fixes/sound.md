@@ -3148,6 +3148,50 @@ container takes its usual entry, `medium`: what one hears when a small or a larg
 medium one. INFERRED from the files only: in which order the game
 carries the actions of an event out, and for how long the switch counts, was not read in the exe. Nothing is built on it before that.
 
+### The ear, and how far a sound carries (F10, 2026-12-28)
+
+**The ear was already where each game has it** (`rust/sound/src/ear.rs`, each game by its own numbers; job 86 found nothing else), so it is not
+moved. Shows tell their sounds the place where the thing happens. NOT CHECKED: whether every building's sound stands on the building's own origin.
+
+**What was missing, Anno 117 only:** a node can say that its curves by distance are longer (property 0x38). The game divides the distance by it.
+Read in today's `Anno117.exe`: 1.0 where nothing is said (`0x145036342`), the property (`0x145036363`), kept at `+8` (`0x145036397`), taken only with
+curves by distance (`0x144fd6b27`, `0x14506a98c`), `1/x` at `0x14506a9c0`. Built as `Prop::Stretch`; the usual value is read from the exe.
+In the shipped banks a few nodes have it (1.2, 2, 2.5 and 10), and no curve or state of a loaded bank turns it. Of all sounds that assets name only two play
+such a node: 155638 `evt_bld_rom_won_hippodrome_crowd_ambx` (2.5) and 149404 `evt_ee_pro_anm_deer_god` (1.2). Test: `which_sounds_are_heard_from_further_away`.
+Anno 1800: NOT LOOKED FOR in its exe; its banks are read as before.
+
+The crowd of the Hippodrome, loudest moment in dB (test `how_far_a_show_is_heard`; the draws differ from run to run by a few dB):
+
+| metres from the camera to the sound | 15 | 30 | 60 | 90 | 130 and more |
+|---|---|---|---|---|---|
+| before | -12 | -18 | -24 | -36 | silent |
+| after | -5 | -9 | -17 | -28 | silent: a curve by the height of the camera ends at 67 m |
+
+**The two cases of F2 are the games' own curves, no fault of the ear.** Neither sound has the property:
+
+| sound | what ends it |
+|---|---|
+| 147816, the bang of an explosion (Anno 117) | the height of the camera above the ground: full up to 50 m, nothing from 106 m on. By distance it would carry 10,000 m |
+| 43748 / 51734, a building falls by weapons (Anno 117) | 30 m from the ear |
+| 50223 / 93620, the onager's launch (Anno 117) | 20 m from the ear |
+
+Measured again with the program (`--check <file> --sounds`), before (2026-12-27) and after:
+
+| case | before | after |
+|---|---|---|
+| Hippodrome, "Blast after blast": the show | loudest -5 dB, heard until 9.3 s | loudest -6 dB, heard until 9.4 s |
+| the explosion in it, alone | -6 dB | -6 dB |
+| theatre, "Shelled from far away": arming and launch of the onager, alone | silent | silent |
+| the stone that hits, alone | -7 dB | -7 dB |
+
+What differs by a few dB is the chance in the sounds: neither case has the property.
+
+**OPEN: the onager at 3.5 s.** When all shows run one after another, "Shelled from far away" lets one hear something from 3.5 to 5 s (-8 dB at
+most, before and after this change); when it runs alone, nothing is heard until 16 s. INFERRED: the film camera begins where the show before left
+it, and so passes nearer to the onager. Not measured yet.
+
+Nobody has listened to any of it.
+
 ## The voices of Anno 117 in the picked language, and sound files by name (2026-12-27)
 
 **Voices.** The game takes the folder that its language list gives for the language that counts for speech, and asks

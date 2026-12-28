@@ -554,10 +554,16 @@ impl<'a> Tree<'a> {
 
     /// What a distance does to it: the nearest node that has a place of its own says so.
     fn by_distance(&mut self, above: &[&'a Object]) -> (Vec<Curve>, Option<Cone>) {
-        let own = above.iter().map(|own| own.reach).find(|own| *own != Reach::Inherited);
-        let Some(Reach::By(id)) = own else { return Default::default() };
+        let node = above.iter().find(|own| own.reach != Reach::Inherited);
+        let Some((node, Reach::By(id))) = node.map(|own| (own, own.reach)) else { return Default::default() };
         if let Some(What::Attenuation(own, cone)) = object(self.banks, id).map(|own| &own.what) {
-            return (own.clone(), *cone);
+            // Of the same node (Anno117.exe 0x14503633b), and only with such curves (0x144fd6b15, 0x144fd6b27).
+            let stretch = node.props.get(Prop::Stretch).or(self.rule.unsaid.stretch);
+            let mut curves = own.clone();
+            for point in curves.iter_mut().flat_map(|own| &mut own.points) {
+                point.0 *= stretch.unwrap_or(1.0);
+            }
+            return (curves, *cone);
         }
         self.notes(format!("the curves by distance {id} are not in the loaded banks"));
         Default::default()
@@ -585,7 +591,7 @@ mod tests {
     use crate::curves::{Pass, Usual};
 
     const EVENT: u32 = 1;
-    const UNSAID: Unsaid = Unsaid { chance: 100.0, loops: 1, silent: -99.0, share: None };
+    const UNSAID: Unsaid = Unsaid { chance: 100.0, loops: 1, silent: -99.0, share: None, stretch: None };
     const SWITCH: u32 = 3;
     const GROUP: u32 = 50;
 
@@ -771,5 +777,25 @@ mod tests {
         let own = takes(true);
         assert_eq!(own.at([0.0; 2], 0.0, &away(0.0)), [20.0, 7.0, 10.0, 0.0, 0.0, 0.0]);
         assert_eq!(own.at([0.0, 3.0], 0.0, &away(75.0)), [30.0, 10.0, 60.0, 15.0, 0.0, 22.5]);
+    }
+
+    #[test]
+    fn a_stretched_curve_ends_further_away() {
+        const AWAY: u32 = 0;
+        let ends = |own: &[(Prop, f64)], stretch| {
+            let points = vec![(0.0, 0.0, 4), (100.0, -40.0, 4)];
+            let far = Curve { parameter: AWAY, drives: Drives::Volume, scaling: 0, points, silent: -99.0 };
+            let props = Props::made(own, &[]);
+            let near = Object { parent: 7, ..sound(100) };
+            let above = Object { id: 7, ..Node { props, reach: Reach::By(12), ..Node::default() }.with(What::Mixer) };
+            let all = event(100).into_iter().chain([near, above, made(12, What::Attenuation(vec![far], None))]);
+            let bank = Bank::made(all.collect(), Settings::default());
+            let rule = Rule { live: &[AWAY], falls_back: false, unsaid: Unsaid { stretch, ..UNSAID } };
+            let own = playback(&[&bank], EVENT, &told(None, None), rule);
+            own.voices()[0].live.iter().flat_map(|own| &own.points).map(|own| own.0).fold(0.0, f64::max)
+        };
+        assert_eq!(ends(&[], Some(1.0)), 100.0);
+        assert_eq!(ends(&[(Prop::Stretch, 2.5)], Some(1.0)), 250.0);
+        assert_eq!(ends(&[], None), 100.0);
     }
 }

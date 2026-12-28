@@ -917,7 +917,7 @@ mod tests {
             // 127 times what doubling is in decibels, as the exe has it.
             let is_1800 = own.game.which == Which::Anno1800;
             let silent = if is_1800 { -4096.0 } else { -f64::from(127.0 * 6.020_600_3_f32) };
-            let wanted = crate::bank::Unsaid { chance: 100.0, loops: 1, silent, share: is_1800.then_some(100.0) };
+            let wanted = crate::bank::Unsaid { chance: 100.0, loops: 1, silent, share: is_1800.then_some(100.0), stretch: (!is_1800).then_some(1.0) };
             assert_eq!(own.rules().unsaid(), Some(wanted), "{folder}: {:?}", own.problems());
         }
     }
@@ -993,6 +993,42 @@ mod tests {
             let [plain, more] = took.map(|own| own * 1000.0 / sounds as f64);
             println!("TIME for each second: {plain:.2} ms, with filters {more:.2} ms");
             println!("PROBLEMS {:?}", own.problems());
+        }
+    }
+
+    /// ANNO_GAMES as above. Each sound with a node whose curves by distance are longer than written, and by how much.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn which_sounds_are_heard_from_further_away() {
+        use crate::bank::{Prop, Reach, object};
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let own = Library::open(Path::new(folder)).unwrap();
+            let mut told = Vec::new();
+            for (guid, audio) in &own.rules().index().audio {
+                let Some(event) = own.event(*guid, &Situation::default(), &mut Vec::new()) else { continue };
+                let banks: Vec<&Bank> = event.banks.iter().map(|own| &**own).collect();
+                let voices = event.playback.voices();
+                let mut found: Vec<_> = voices
+                    .iter()
+                    .filter_map(|voice| {
+                        let mut node = object(&banks, voice.id)?;
+                        while node.reach == Reach::Inherited {
+                            node = object(&banks, node.parent)?;
+                        }
+                        let is_far = matches!(node.reach, Reach::By(_));
+                        node.props.get(Prop::Stretch).filter(|_| is_far)
+                    })
+                    .collect();
+                let count = found.len();
+                found.sort_by(f64::total_cmp);
+                found.dedup();
+                if !found.is_empty() {
+                    told.push(format!("{guid} {}: {count} of {} voices, {found:?}", audio.name, voices.len()));
+                }
+            }
+            told.sort_unstable();
+            println!("STRETCH {:?}: {} sounds", own.game.which, told.len());
+            told.iter().for_each(|own| println!("STRETCH {own}"));
         }
     }
 
