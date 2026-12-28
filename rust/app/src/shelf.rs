@@ -62,7 +62,7 @@ pub struct Shelf {
 }
 
 /// Which files the objects of the *catalogue* name.
-fn named_in(catalogue: &Catalogue, said: &extract::Said) -> Named {
+fn named_in(catalogue: &Catalogue, said: extract::Said) -> Named {
     let looks: Vec<&[String]> = catalogue.things.iter().map(|own| &own.files[..]).collect();
     named_by(said, &looks, &catalogue.others)
 }
@@ -105,7 +105,7 @@ impl Shelf {
             let damaged = game.unread().iter().map(|own| format!("\n{}", own.why));
             why + &damaged.collect::<String>()
         })?;
-        let named = said.map(|own| named_in(&catalogue, &own));
+        let named = said.map(|own| named_in(&catalogue, own));
         let named = named.map_or_else(OnceLock::new, OnceLock::from);
         catalogue.names_told.iter().chain(&catalogue.scenarios_told).for_each(|own| say(own));
         Ok(Self {
@@ -129,7 +129,7 @@ impl Shelf {
     /// the .cfg of one that the data of the game does not name. None: there is none.
     pub fn whose(&self, file: &str) -> Option<&[String]> {
         let Catalogue { things, others, .. } = &self.catalogue;
-        let read = || named_in(&self.catalogue, &extract::said(&self.game));
+        let read = || named_in(&self.catalogue, extract::said(&self.game));
         let named = self.named.get_or_init(read);
         let own = named.owner(file)?;
         Some(match own.checked_sub(things.len()) {

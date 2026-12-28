@@ -37,7 +37,9 @@ pub struct Entry {
     pub size: u64,
     /// When it was made, in seconds since 1970; 0: not said.
     pub time: u64,
-    /// The packed piece that holds the file, for a block that is one: offset, stored, unpacked.
+    /// The packed piece that holds the file, for a block that is one: offset, stored, unpacked. None too where the
+    /// piece is not packed, as each of the four of Anno 1800 (data8): its files lie there as they are, and nobody
+    /// has to read 42 MB for one of them.
     piece: Option<(u64, u64, u64)>,
 }
 
@@ -178,17 +180,17 @@ impl Archive {
         if list.len() != count * ENTRY {
             return Err(format!("{count} files, but a list of {} bytes", list.len()));
         }
-        let piece = if is_piece {
+        let (mut piece, mut begins) = (None, 0);
+        if is_piece {
             let sizes = file.read(end, SIZES)?;
             let (stored, size) = (long(&sizes, 0), long(&sizes, 8));
-            Some((
-                start.checked_sub(stored).ok_or("its files begin before the file")?,
-                stored,
-                size,
-            ))
-        } else {
-            None
-        };
+            let at = start.checked_sub(stored).ok_or("its files begin before the file")?;
+            if flags & PACKED != 0 {
+                piece = Some((at, stored, size));
+            } else {
+                begins = at;
+            }
+        }
         entries.extend(list.chunks_exact(ENTRY).map(|entry| {
             let letters: Vec<u16> = entry[..NAME]
                 .chunks_exact(2)
@@ -198,7 +200,7 @@ impl Archive {
             Entry {
                 flags,
                 name: String::from_utf16_lossy(&letters),
-                offset: long(entry, NAME),
+                offset: begins.saturating_add(long(entry, NAME)),
                 stored: long(entry, NAME + 8),
                 size: long(entry, NAME + 16),
                 time: long(entry, NAME + 24),
@@ -512,6 +514,38 @@ mod tests {
         own.resize(FIRST_BLOCK as usize, 0);
         own.extend((FIRST_BLOCK + 8).to_le_bytes());
         own
+    }
+
+    /// An archive with one block that is one piece: two files, "ab" and "cde".
+    fn of_one_piece(flags: u32, stored: &[u8]) -> Vec<u8> {
+        let mut own = MAGIC.to_vec();
+        own.resize(FIRST_BLOCK as usize + 8, 0);
+        own.extend(stored);
+        for (name, at, size) in [("a.cfg", 0_u64, 2_u64), ("b.cfg", 2, 3)] {
+            let mut entry: Vec<u8> = name.encode_utf16().flat_map(u16::to_le_bytes).collect();
+            entry.resize(NAME, 0);
+            [at, size, size, 0, 0].iter().for_each(|own| entry.extend(own.to_le_bytes()));
+            own.extend(entry);
+        }
+        [stored.len() as u64, 5].iter().for_each(|size| own.extend(size.to_le_bytes()));
+        let at = own.len() as u64;
+        own.extend([flags, 2].iter().flat_map(|one| one.to_le_bytes()));
+        let list = 2 * ENTRY as u64;
+        [list, list, at + HEADER as u64].iter().for_each(|one| own.extend(one.to_le_bytes()));
+        own[FIRST_BLOCK as usize..][..8].copy_from_slice(&at.to_le_bytes());
+        own
+    }
+
+    #[test]
+    fn a_file_of_a_piece_that_is_not_packed_is_read_alone() {
+        let own = of_one_piece(ONE_PIECE, b"abcde");
+        let entries = Archive::lists(&mut Cursor::new(&own), own.len() as u64).unwrap();
+        assert!(entries.iter().all(|own| own.piece.is_none()));
+        let begins = FIRST_BLOCK + 8;
+        assert_eq!(entries.iter().map(|own| own.offset).collect::<Vec<_>>(), [begins, begins + 2]);
+        let all = members(&own).unwrap();
+        let all: Vec<_> = all.into_iter().map(|(name, own)| (name, own.unwrap())).collect();
+        assert_eq!(all, [("a.cfg".into(), b"ab".to_vec()), ("b.cfg".into(), b"cde".to_vec())]);
     }
 
     #[test]
