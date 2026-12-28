@@ -51,6 +51,7 @@ pub struct Game {
     owner: OnceLock<Result<[f64; 3], String>>,
     phases: OnceLock<Result<Phases, String>>,
     ruins: OnceLock<Result<HashMap<String, Ruin>, String>>,
+    ruin_dims: OnceLock<Result<f64, String>>,
     placed: OnceLock<Result<Placed, String>>,
     healthy: OnceLock<Result<Healthy, String>>,
     logo: OnceLock<Result<String, String>>,
@@ -142,6 +143,7 @@ impl Game {
             owner: OnceLock::new(),
             phases: OnceLock::new(),
             ruins: OnceLock::new(),
+            ruin_dims: OnceLock::new(),
             placed: OnceLock::new(),
             healthy: OnceLock::new(),
             logo: OnceLock::new(),
@@ -299,6 +301,11 @@ impl Game {
     /// What each building is like as a ruin, by its .cfg. Err: not readable.
     pub fn ruins(&self) -> Result<&HashMap<String, Ruin>, &str> {
         self.ruins.get_or_init(|| ruins::read(self)).as_ref().map_err(|why| &why[..])
+    }
+
+    /// Anno 1800: what the colour of the decals of a ruin is taken times. Err: NOT FOUND.
+    pub fn ruin_dims(&self) -> Result<f64, &str> {
+        self.ruin_dims.get_or_init(|| ruins::dims(self)).as_ref().copied().map_err(|why| &why[..])
     }
 
     /// The bits that an object has up as it stands on an island.

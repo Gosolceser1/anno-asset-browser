@@ -49,6 +49,7 @@ pub(crate) use functions;
 functions! { Functions:
     glGetString(name: u32) -> *const c_char;
     glGetError() -> u32;
+    glGetIntegerv(what: u32, found: *mut i32);
     glFinish();
     glReadPixels(x: i32, y: i32, wide: i32, high: i32, parts: u32, kind: u32, to: *mut c_void);
     glCreateShader(kind: u32) -> u32;
@@ -158,6 +159,19 @@ impl Card {
         (name(VENDOR_NAME), name(VERSION))
     }
 
+    /// The bytes that are free on it; None: its driver does not say it.
+    pub fn free(&self) -> Option<u64> {
+        const FREE_NOW: u32 = 0x9049; // GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX, in KB
+        let mut found = 0;
+        unsafe {
+            (self.gl.glGetIntegerv)(FREE_NOW, &mut found);
+            if found == 0 {
+                (self.gl.glGetError)(); // it does not know the word: nobody else hears of it
+            }
+        }
+        (found > 0).then(|| found as u64 * 1024)
+    }
+
     /// Show what was drawn; with *waits* at the next refresh of the screen.
     pub fn waits(&self, waits: bool) {
         unsafe { (self.gl.wglSwapIntervalEXT)(i32::from(waits)) };
@@ -225,8 +239,40 @@ impl Drop for Card {
         unsafe {
             wglMakeCurrent(null_mut(), null_mut());
             wglDeleteContext(self.context);
-            ReleaseDC(self.place.pointer(), self.device);
+            if !self.device.is_null() {
+                ReleaseDC(self.place.pointer(), self.device);
+            }
         }
+    }
+}
+
+/// A Card on its way from the thread that made it to another one: it is current in none.
+pub struct Resting(Card);
+
+// Its functions are the driver's, which is asked by the thread that has the context. The device was given back.
+unsafe impl Send for Resting {}
+
+impl Card {
+    pub fn rests(mut self) -> Resting {
+        unsafe {
+            wglMakeCurrent(null_mut(), null_mut());
+            // Windows wants it back from the thread that took it.
+            ReleaseDC(self.place.pointer(), std::mem::replace(&mut self.device, null_mut()));
+        }
+        Resting(self)
+    }
+}
+
+impl Resting {
+    /// This thread has it from now on; the one it had before must be gone.
+    pub fn comes(mut self) -> Result<Card, String> {
+        unsafe {
+            self.0.device = GetDC(self.0.place.pointer());
+            if wglMakeCurrent(self.0.device, self.0.context) == 0 {
+                return Err("the OpenGL context does not go to another thread".into());
+            }
+        }
+        Ok(self.0)
     }
 }
 

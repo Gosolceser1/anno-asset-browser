@@ -24,9 +24,30 @@ thread_local! {
     static MOUNTS: RefCell<HashMap<PathBuf, Option<Rc<Mounts>>>> = RefCell::default();
 }
 
-/// What the asset of *file* puts on it, and the ships that are built on that hull. *ship*: which
-/// of them it is.
-fn mounted(file: &str, ship: Option<i64>, game: &Game) -> (Vec<Mount>, Vec<i64>) {
+/// An asset, and its name where assets.xml says it.
+type Named = (i64, Option<String>);
+
+/// What an object can be: the number of an asset, and its name for one that the list of objects
+/// has not: a troop has no file of its own.
+pub trait Asset {
+    fn asset(&self) -> (i64, Option<&str>);
+}
+
+impl Asset for i64 {
+    fn asset(&self) -> (i64, Option<&str>) {
+        (*self, None)
+    }
+}
+
+impl Asset for Named {
+    fn asset(&self) -> (i64, Option<&str>) {
+        (self.0, self.1.as_deref())
+    }
+}
+
+/// What the asset of *file* puts on it, and what it can be: the ships that are built on that hull,
+/// or a soldier and his troops. *ship*: which of them it is.
+fn mounted(file: &str, ship: Option<i64>, game: &Game) -> (Vec<Mount>, Vec<Named>) {
     let known = MOUNTS.with_borrow(|read| read.get(&game.folder).cloned());
     let own = known.unwrap_or_else(|| {
         let own = Mounts::read(game);
@@ -36,18 +57,20 @@ fn mounted(file: &str, ship: Option<i64>, game: &Game) -> (Vec<Mount>, Vec<i64>)
         own
     });
     let Some(mounts) = own else { return Default::default() };
-    let ships = mounts.ships.of(file).to_vec();
+    let ships = mounts.choices(file);
     let own = mounts.on(file, ship.filter(|own| ships.contains(own)), game);
     own.notes.iter().for_each(|note| say(&format!("NOT DRAWN: {note}")));
     own.told.iter().for_each(|note| say(&format!("On this object: {note}")));
-    (own.all, ships)
+    let named = |id: &i64| (*id, mounts.name(*id).map(String::from));
+    (own.all, ships.iter().map(named).collect())
 }
 
 /// What the box of ships has to choose from; nothing for a single one.
-pub fn choices(ships: &[i64], catalogue: &Catalogue) -> Vec<Choice> {
-    let named = |&id: &i64| {
+pub fn choices(ships: &[impl Asset], catalogue: &Catalogue) -> Vec<Choice> {
+    let named = |own: &_| {
+        let (id, name) = Asset::asset(own);
         let own = catalogue.things.iter().find(|own| own.guids.contains(&id));
-        let name = own.map_or("Ship", |own| &own.name);
+        let name = own.map_or(name.unwrap_or("Ship"), |own| &own.name);
         Choice { id, text: format!("{name} ({id})") }
     };
     if ships.len() < 2 { Vec::new() } else { ships.iter().map(named).collect() }
@@ -114,7 +137,8 @@ pub fn picked(file: &str, game: &Game, catalogue: &Catalogue, picks: Picks) -> O
     let has_people = documents.any(|own| beside(&own).is_some_and(|own| game.has(&own)));
     let people = if has_people { people(game) } else { None };
     let ordered = people.as_ref().and_then(|own| own.orders(&file, picks.state, game, has));
-    let starts = ordered.or_else(|| catalogue.starts(&file).filter(|&id| has(id)));
+    let ruined = crate::as_ruin::starts(picks, game, catalogue).filter(|&id| has(id));
+    let starts = ruined.or(ordered).or_else(|| catalogue.starts(&file).filter(|&id| has(id)));
     let (mounts, ships) = mounted(&file, picks.ship, game);
     let ships = choices(&ships, catalogue);
     let limits = match game.which {
@@ -125,4 +149,44 @@ pub fn picked(file: &str, game: &Game, catalogue: &Catalogue, picks: Picks) -> O
     let names = Names::read(game, &catalogue.sequences, catalogue.opens(&file));
     let assets = catalogue.assets_of(&file).to_vec();
     Opening { assets, starts, people, mounts, ships, limits, picks, names }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_is_not_in_the_list_has_the_name_of_its_asset() {
+        let own = Catalogue::default();
+        let texts = |own: Vec<Choice>| own.into_iter().map(|own| own.text).collect::<Vec<_>>();
+        let named = [(7, Some("Troop".to_owned())), (8, None)];
+        assert_eq!(texts(choices(&named, &own)), ["Troop (7)", "Ship (8)"]);
+        assert_eq!(texts(choices(&[7, 8], &own)), ["Ship (7)", "Ship (8)"]);
+        assert!(choices(&named[..1], &own).is_empty());
+    }
+
+    /// Anno 117: a soldier alone or in a troop. Anno 1800: only what shares a hull, as before.
+    #[test]
+    #[ignore = "needs the installed games: ANNO_GAMES"]
+    fn a_soldier_can_stand_in_his_troop() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            let all = Catalogue::read(&game).unwrap();
+            let own = Mounts::read(&game).unwrap();
+            let files = || all.things.iter().flat_map(|own| &own.files);
+            let more = files().filter(|own_file| own.choices(own_file) != own.ships.of(own_file));
+            let more: std::collections::BTreeSet<_> = more.collect();
+            println!("{:?}: {} files that can be a troop", game.which, more.len());
+            assert_eq!(more.is_empty(), game.which == Which::Anno1800);
+            for file in more {
+                let alone = opening(file, &game, &all);
+                let texts: Vec<_> = alone.ships.iter().map(|own| &own.text).collect();
+                println!("  {file}: {texts:?}");
+                assert!(texts.len() < 2 || texts.iter().all(|own| !own.starts_with("Ship (")));
+                let Some(troop) = alone.ships.get(1) else { continue };
+                let picks = Picks { ship: Some(troop.id), ..Picks::default() };
+                assert!(picked(file, &game, &all, picks).mounts.len() > alone.mounts.len());
+            }
+        }
+    }
 }

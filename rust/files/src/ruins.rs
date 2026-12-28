@@ -12,8 +12,15 @@ use crate::catalogue;
 use crate::cfg::{Node, resolved};
 use crate::game::{Game, Which};
 use crate::inherited::{self, Assets};
+use crate::operands::{float, place};
+use crate::program::Program;
 use crate::sequence::Sequences;
 use crate::ships::down;
+
+/// Anno 1800: over the next when bit 0x20 of the draw flags is not set, then the colour, 0.5, and the number that it is
+/// taken times. A ruin has that bit up (0x141066b73, 0x141066b7e; all read 2026-12-28).
+const DIMS: (u64, &str) =
+    (0x1_41C9_D794, "f64730200f84????????448b47240f57c0f30f100d????????418bc0f30f1015????????c1e810");
 
 /// The one of `UsedRuinStateBehavior` with a file of its own.
 const REPLACED: &str = "ReplaceWithCustomMesh";
@@ -30,6 +37,17 @@ pub struct Ruin {
     pub mesh: Option<String>,
     /// Anno 1800: it becomes a ruin at all; what does not is destroyed (0x140cf02bc, read 2026-12-27).
     pub is_left: bool,
+}
+
+pub(crate) fn dims(game: &Game) -> Result<f64, String> {
+    if game.which != Which::Anno1800 {
+        return Err("the decals of a ruin: only read for Anno 1800".into());
+    }
+    let program = Program::open(&game.exe())?;
+    let found = program.located(DIMS.0, DIMS.1);
+    let at = found.and_then(|(at, code)| place(at, &code, 36, 36));
+    let own = at.and_then(|at| program.exactly(at)).map(float);
+    own.ok_or_else(|| "in the exe: how dark the decals of a ruin are".into())
 }
 
 /// For each .cfg the ruin of the first asset that shows it, of those that have one.
@@ -57,9 +75,8 @@ fn of_text(text: &[u8], game: &Game) -> Option<HashMap<String, Ruin>> {
         Which::Anno117 => "health",
     };
     let usual = inherited::usual(game, &[path])?;
-    let defaults = game.bytes(catalogue::sources(game.which).properties).ok()?;
-    let defaults = Node::read(&String::from_utf8_lossy(&defaults));
-    let defaults = default(&defaults, path);
+    let defaults = inherited::defaults(game)?;
+    let defaults = inherited::default(&defaults, "defaultvalues", path);
     let mut assets = Assets::read(text, b"<RuinSmokeParticles>\n<CustomRuinStateCfg>\n<HasRuinState>")?;
     // Most say nothing of it themselves, only their template does.
     let speaks = |own: &Node| {
@@ -82,12 +99,6 @@ fn of_text(text: &[u8], game: &Game) -> Option<HashMap<String, Ruin>> {
         }
     }
     Some(found)
-}
-
-/// What properties.xml says of *name* where nobody says anything.
-fn default<'a>(node: &'a Node, name: &str) -> Option<&'a Node> {
-    let own = || node.children.iter().find(|own| own.name == "defaultvalues")?.child(name);
-    own().or_else(|| node.children.iter().find_map(|own| default(own, name)))
 }
 
 fn is_left(own: &Node, defaults: Option<&Node>) -> bool {

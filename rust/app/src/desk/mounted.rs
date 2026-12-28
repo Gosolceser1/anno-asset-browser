@@ -77,6 +77,7 @@ mod tests {
             ],
             notes: vec!["3 turrets, places for 2".into()],
             told: vec!["a skin".into()],
+            ..Mounted::default()
         };
         let lines = lines(&own);
         assert_eq!(lines[1], "Put on it by the game: 3");
