@@ -10,6 +10,35 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ## Not released yet
 
+Merged after v0.0.15, each read by the checks helper before it went in.
+
+**Added**
+- Sound files stand under their makers' names in the asset list, the search and the player (both games); a search by number still works.
+- Anno 117: with the language at "Like the game" the voices take the speech language set in the game.
+- Anno 117: the procurator's harbour house has its two catapults with their soldiers.
+- The object's report (Debug) lists what the game puts on an object (guns, soldiers, parts of ships, whose guns a skin has, what the game hides out of combat, what could not be put on it) and the props the dice left out.
+- The journal says for each opening where its time went (OPENED) and why a picture came late (LATE).
+- When a building is lifted off, plants and banners swing where each piece comes loose.
+
+**Changed**
+- In "Whirlwind" and "Wave" (Assemble) heavy pieces start slowly.
+- People whose floor gives way fall over with it and stand again at the end (seen on the Anno 117 tower's archer).
+
+**Fixed**
+- Stone bases stay whole in the ground until their own piece goes.
+- Black hole: no dust or crates hang in the air after it has shut.
+- A torn flag is back on its pole when the building is whole again.
+- Whirlwind: the regular pattern of its clouds is gone; a small leap of the clouds too.
+- In the show Whirlwind (Assemble) flags and trees move in the wind of the column, and the wind is heard; before they hung still and it was silent.
+- The dust of a high house that is blown up wells up from the ground, no longer as a flat slab at half its height (a little of the gap is left).
+- Anno 117 shows: the volcano rumbles with the game's own eruption, the pieces of large buildings knock when they land, an explosion bangs once and not again nine seconds later, the storm has no gong.
+- The sounds of an animated object no longer begin again each time the picture slows down or speeds up (both games).
+
+**Known problems**
+- Nobody has listened to the new sounds and voices.
+- Anno 117's explosion is silent from 200 m away, and a catapult that fires from far at a large building is not heard.
+- The whirlwind costs about 9.6 ms a picture and the black hole 6.0 (theatre_01, 1080p).
+
 Nothing yet.
 
 ## v0.0.15, 2026-12-28, about 01:30
