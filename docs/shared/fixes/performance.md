@@ -1220,3 +1220,6 @@ It makes no opening shorter. The same tour as above, on no screen; a compiler ra
   for up to 0.8 and 1.0 s while the driver ends its shaders. Meanwhile a second process of ours built shaders for 6 s: no picture of the first was late. NOT BUILT: a process that fills the store ahead. It would save
   time only once for each new version, and only when the user waits 6 s before the first object.
 - Once the window gave no answer for 0.37 s (`theatre_01` beside the Hippodrome, with a compiler running); not in the two tours after it. Why is UNKNOWN.
+- Measured again by `checks` (2026-12-28, Anno 117, no shows, a full store of the driver, two rounds; a compiler beside a third of the time): longest halt while the next one is made, Hippodrome 473 and 265 ms (before, it
+  stood still for about 5.2 and 4.2 s), `theatre_01` 111 and 118 ms (0.9 s). In all, before and after: Hippodrome 7.9 / 6.6 and 7.4 / 7.4 s, `theatre_01` 1.31 / 1.28 and 1.26 / 1.24 s: no slower. The 5.0 s above stand only
+  for a driver without its store.

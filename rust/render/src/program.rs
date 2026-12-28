@@ -199,6 +199,38 @@ impl Program {
         }
     }
 
+    /// As `set_one`, for what is set hundreds of times in a picture: nothing is made for it.
+    pub fn set_floats(&mut self, gl: &Gl, name: &str, parts: u8, own: &[f32]) {
+        let Some(&at) = self.numbers.get(name) else { return };
+        let setting = &mut self.settings[at];
+        match &mut setting.given {
+            Some(Value::Floats(same, given)) if *same == parts && given.len() == own.len() => {
+                if given == own {
+                    return;
+                }
+                given.copy_from_slice(own);
+            }
+            given => *given = Some(Value::Floats(parts, own.to_vec())),
+        }
+        setting.given.iter().for_each(|value| send(gl, setting.place, value));
+    }
+
+    /// The same for whole numbers.
+    pub fn set_ints(&mut self, gl: &Gl, name: &str, own: &[i32]) {
+        let Some(&at) = self.numbers.get(name) else { return };
+        let setting = &mut self.settings[at];
+        match &mut setting.given {
+            Some(Value::Ints(1, given)) if given.len() == own.len() => {
+                if given == own {
+                    return;
+                }
+                given.copy_from_slice(own);
+            }
+            given => *given = Some(Value::Ints(1, own.to_vec())),
+        }
+        setting.given.iter().for_each(|value| send(gl, setting.place, value));
+    }
+
     /// The same for a material of the *model* with that number, not 0. All of its materials have
     /// the same settings in the same order (`usual::complete`), so each name is looked up once.
     pub fn set_material(&mut self, gl: &Gl, settings: &Settings, model: u64) {
