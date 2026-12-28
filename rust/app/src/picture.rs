@@ -1999,7 +1999,8 @@ impl Scene {
             // One thing goes on at a time, and an airship is louder than that.
             if rumbles > 0.0 && show.airship(show.nears(now)).is_none() {
                 let place = self.pieces.whole().middle();
-                goes_on(What::Shakes, place, rumbles);
+                let what = if show.erupts() { What::Erupts } else { What::Shakes };
+                goes_on(what, place, rumbles);
             }
             // While time stands after a large blow the picture does not swing either.
             seconds *= show.pace(gone);
