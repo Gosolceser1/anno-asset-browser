@@ -42,6 +42,7 @@ fn why(own: Unseen) -> &'static str {
         Unseen::TakenIn => "a sail that is taken in",
         Unseen::Off => "off while this plays, or its model is not drawn",
         Unseen::Unread => "leaves out a value whose usual one was NOT FOUND in the game's program",
+        Unseen::NotRolled => "the dice of its container chose another prop, or none",
     }
 }
 
@@ -330,7 +331,7 @@ fn told(
     let others: Vec<String> = lacks.others.into_iter().collect();
     let bare: Vec<String> = bare.into_iter().collect();
     // What the head only counts, by name.
-    let hidden = named(&found.left_out, |own| !matches!(own, Unseen::Off | Unseen::Unread));
+    let hidden = named(&found.left_out, |own| !matches!(own, Unseen::Off | Unseen::Unread | Unseen::NotRolled));
     let off = named(&found.left_out, |own| own == Unseen::Off);
     let unlit = named(&found.left_out, |own| own == Unseen::Unread);
     let known: Vec<String> =

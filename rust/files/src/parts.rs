@@ -205,6 +205,8 @@ pub enum Unseen {
     Off,
     /// A light of which something was NOT FOUND in the exe.
     Unread,
+    /// Anno 1800: of the props of its container one is shown at most: the dice chose another, or none.
+    NotRolled,
 }
 
 /// An entry that is not among the parts.
@@ -221,7 +223,7 @@ pub struct LeftOut {
 
 impl LeftOut {
     fn is_counted_as_hidden(&self) -> bool {
-        !matches!(self.why, Unseen::Off | Unseen::Unread)
+        !matches!(self.why, Unseen::Off | Unseen::Unread | Unseen::NotRolled)
     }
 }
 
@@ -1549,6 +1551,7 @@ impl Walk<'_> {
         outer.ground.carries |= follows;
         for (number, entry) in props.into_iter().enumerate() {
             if is_varied && picked != Some(number) {
+                self.tells((number, entry), here, Unseen::NotRolled);
                 continue;
             }
             let Some(target) = self.target(entry, here.cfg) else { continue };
@@ -1691,6 +1694,36 @@ mod tests {
             println!("{entry}: {own} alone, {scale} inside");
             assert!((scale / own - 3.5).abs() < 1e-4, "{own} {scale}");
         }
+    }
+
+    /// Of a container that shows one of its props, those that the dice left out are told, and nothing else
+    /// changes in the counts.
+    #[test]
+    #[ignore = "needs the installed game"]
+    fn props_that_the_dice_left_out_are_told() {
+        let games = std::env::var("ANNO_GAMES").unwrap();
+        let mut games = games.split(';').map(|own| Game::open(own.as_ref()).unwrap());
+        let game = games.find(|own| own.which == Which::Anno1800).unwrap();
+        let varies = |own: &&str| {
+            let text = own.ends_with(".cfg").then(|| game.bytes(own).unwrap_or_default());
+            text.is_some_and(|text| String::from_utf8_lossy(&text).contains("<VariationEnabled>1<"))
+        };
+        let mut most = 0;
+        for cfg in game.names().filter(varies).take(4) {
+            let told = [0_u32, 1, 2, 99].map(|roll| {
+                let random = || roll;
+                let wish = Wish { play: Play::default(), variant: 0, ground: 0.0, random: &random };
+                let found = parts(cfg, &wish, &game);
+                let is_told = |own: &&LeftOut| own.why == Unseen::NotRolled;
+                let told = found.left_out.iter().filter(is_told).count();
+                let counted = found.hidden + found.quiet + found.unread_lamps;
+                assert_eq!(found.left_out.len() - told, counted);
+                told
+            });
+            println!("ROLLED {cfg}: {told:?} props left out");
+            most = most.max(told[0]);
+        }
+        assert!(most > 0);
     }
 
     /// Reads the installed Anno 1800: the ball is gone when it hits, and its explosion is there.
