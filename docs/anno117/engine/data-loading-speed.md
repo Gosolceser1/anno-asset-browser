@@ -1387,7 +1387,7 @@ choice.
   `data/base/config/gui/texts_<lowercase name>.xml` (all 12 ship; table in section 3).
 - `(c)` A missing text is **not** blank: the getter `0x143005e80` looks in the chosen language's
   map, then in the fallback map at `CTextManager+0x80` (loaded from `texts_english.xml` by the
-  protected loader — INFERRED, see section 4), and if that also lacks the id it creates, caches
+  protected loader — INFERRED, see section 4), and if that also lacks the id it creates, caches [WRONG/UNPROVEN, 2026-12-27 (job 72): the +0x80 map being texts_english.xml is NOT proven; plain code has no writer of q[CTextManager+0x80]; see new section "Job 72: the name the game shows when the chosen language has no text for it".]
   and returns the literal **`"{0:08X} missing."`** (wide string `0x1456f8ac0`) with the LineId
   in uppercase hex. All 12 shipped text files contain all 44,400 metadata LineIds; missing ones
   are `<Text />` (self-closing) entries, which the plain XML callback skips.
@@ -1594,7 +1594,7 @@ and French (3) explicitly. Hence only ids 0, 1, 3, 10 satisfy `AudioLanguageType
 
 ### 4. (c) What is shown when the chosen file lacks a text
 
-**How text gets into the maps (plain callbacks).** `CTextManager` (vtable `0x145707e80`, base
+**How text gets into the maps (plain callbacks).** `CTextManager` (vtable `0x145707e80`, base [WRONG, 2026-12-27 (job 72): vtable base is 0x145707e78; 0x145707e80 is slot 1; slot 0 is destructor 0x143005920; init 0x143005a20 is slot 1; 0x143005ba0 slot 2; slot 11 (+0x58) thunk 0x143005cc0 -> protected 0x14e21a320.]
 `[0x14746eca8]-8`): slot 0 `0x143005a20` registers callbacks, reads current text id as
 `w[base+0x46] <= 11 ? +0x46 : +0x42` (`0x143005b4d..0x143005b53`), calls protected
 `0x14e21c020` via thunk `0x143005ce0` (`e9 3b 63 21 0b`), calls `0x143007140` (creates
@@ -1646,9 +1646,9 @@ language id`):
 **Is the fallback map English?** PROVEN: the getter falls back to `CTextManager+0x80` map at
 `+0x20`; PROVEN data: protected loader `0x14fd082d0` holds `texts_english.xml` `0x14574ecf0`
 (only use of that string in the exe) alongside `texts_%hs.xml` `0x14574ec80`, and the manager
-has only these two lookups; INFERRED (strong): `CTextManager+0x80` is the map filled from
+has only these two lookups; INFERRED (strong): `CTextManager+0x80` is the map filled from [WRONG, 2026-12-27 (job 72): +0x80 being the English map is still unproven. Plain code has no writer of q[CTextManager+0x80] (field 0x80 --in 0x143005000 0x143007000 = 2 reads only: getter 0x143006000, destructor 0x143005961); the +0x80 object is 0x68 B with map at +0x20; its allocation/fill is in protected code (plain thunk 0x1430056d0 jmp 0x14e2181d0); no list of other languages exists.]
 `texts_english.xml`, while `+0x40` holds per-language maps filled from `texts_%hs.xml`. Which
-protected function fills `+0x80` and when is UNKNOWN. Consequences for the shipped data: for
+protected function fills `+0x80` and when is UNKNOWN. Consequences for the shipped data: for [confirmed 2026-12-27 (job 72): still UNKNOWN; the "returns the English text" consequences below are INFERRED only.]
 the 3,774–5,389 ids where a language has `<Text />` but English has text, the game returns the
 English text; for the 73 ids where English itself has `<Text />` (and any resolved variation id
 missing in the fallback map too), the game shows the made-up **`<uppercase hex LineId> missing.`**
@@ -1668,7 +1668,7 @@ one hands it the entry of the asked language in the map at `CTextManager+0x40`, 
 only when the file of the language itself is not in the archives (`0x14fd083be call 0x1403deaa0`; `0x14fd083c5 jne`;
 `0x14fd083cd lea rdx,[0x14574ecf0]`): PROVEN, and it is a stand-in for a whole file, not for one text. The name is made of the
 table 0x145657830 (`0x14fd0832c`) and turned to small letters by `0x1403e2e30` (`0x14fd0834b`). What makes and fills `+0x80`:
-UNKNOWN (one more caller of `0x143007300` lies in scrambled code, `0x14e21a335`, not read). `+0x94` is no language but a test of
+UNKNOWN (one more caller of `0x143007300` lies in scrambled code, `0x14e21a335`, not read). `+0x94` is no language but a test of [confirmed/corrected 2026-12-27 (job 72): callers of 0x143007300 = plain 0x143005a20, 0x143005df0, 0x1430078d0 and protected call sites 0x14e21a334 in 0x14e218423, 0x14e21c093 in 0x14e21c020; +0x94 toggle 0x143005df0 confirmed; getter fallback path raw confirmed; no plain writer of q[+0x80].]
 translations (0 to 3, `0x1430074b0`; 3 puts "-" for each letter outside of braces). So for a text that a language lacks the viewer
 shows the English one as its own choice, and counts it (`rust/files/src/language_117.rs`).
 
