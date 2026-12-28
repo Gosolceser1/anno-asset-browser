@@ -79,6 +79,7 @@ pub mod lamp_shadow_117;
 pub mod language;
 pub mod language_117;
 pub mod language_1800;
+pub mod layouts;
 pub mod lamps;
 pub mod lava_117;
 pub mod layers;

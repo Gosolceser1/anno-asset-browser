@@ -27,7 +27,7 @@ Inside a section, entries are in the order they were written; a later one can co
 
 ## Open issues
 
-- OPEN, both games: the modules of a building (fields, wings, enclosures) are read, not drawn beside it; see "Which modules a building owns: fields, wings, enclosures". How the game lays them by itself waits for jobs 96 and 97.
+- OPEN, both games: the modules of a building (fields, wings, enclosures) are read, not drawn beside it; see "Which modules a building owns: fields, wings, enclosures". Layouts from the games' own files can be read for 8 of 61 buildings of Anno 1800 and 21 of 45 of Anno 117. How the game lays them by itself waits for jobs 96 and 97.
 - OPEN, Anno 1800: 11 bridges and floors on a street that is only a flat picture show nothing of it (told as NOT DRAWN); see "Everything the game puts on an object: the list", row `GroundDecalAsset`.
 - OPEN, Anno 117: a troop has no leader, no banner and the chariot no wagon (told); same section, row `CompositeUnitActor`.
 - OPEN, Anno 1800: the rails of a mine and the water channels are not shown (told): they follow a curve that an island brings; same section, row `WorkAreaPath/AreaPathConfig`, and jobs 82 and 87.
@@ -254,6 +254,25 @@ User: "every farm has farmfields and every building that have extensions to make
 - Anno 117 names a folder of pieces for a field (`Polygon/Path`, 13 to 28 pieces) and no single file.
 - NOT SAID by the data, so told as "no limit in the data": the wings of the Palace, the oil pumps (101331, 1010561), the gas pump (112690).
 - NOT DONE: which item fits into which zoo, museum or garden; the unit of `ModuleBuildRadius`, which is told as the number it is.
+
+**Where the games themselves put them (F30b, 2026-12-28).** `rust/files/src/layouts.rs` reads whole farms as they are shipped:
+`Layouts::of(game, owners, cfg)` gives each with its modules, the `.cfg`, place and turn of each (`file`, `beside`), and the
+borders of the drawn fields.
+
+| source | game | farms | kinds | modules | time |
+|---|---|---|---|---|---|
+| stamps every player starts with, `data/config/defaultstamp/` | 1800 | 9 | 4 | 1,361 | 0.01 s |
+| finished islands of scenario 3, `.a7m` | 1800 | 9 | 5 | 613 | 0.2 s |
+| three saved cities of the game's benchmark, `.a8s` | 117 | 761 | 21 | 1,353, and 418 drawn fields with 133 fences | 3 to 4 s |
+
+- Anno 1800, 8 of 61 (one kind is in both sources): potato, banana, cattle (scenario), corn (scenario), alpaca, goose, sanga, airship platform. None for the Palace, a zoo, a museum
+  or a garden. Anno 117, 21 of 45: Latium and Albion; none of the Egyptian and Greco-Roman ones.
+- FOUND IN THE DATA, not in the exe: a building tells its modules in `ModuleOwner/BinArray` as steps from one object number to the next (less 1;
+  the last entry is none). All 612 modules of `scenario03_l_04` with the part `BuildingModule` and all 1,353 of the cities are named that way, none twice, and no number leads nowhere.
+- `Direction` against `Mesh/Orientation`: the same turn for all 22,920 upright objects of the maps of Anno 1800 and all 259,436 of Anno 117.
+- INFERRED: `Variation` is the place in the list of looks (none is larger than its list); `Dir` of a stamp turns as `Direction` does.
+- NOT KNOWN: which quarter of a tile each of its four bits is, and which pieces the game puts into a drawn field (job 97). The 6 cattle modules of
+  `scenario03_storyisland_04` name no building and no building names them, so they are left out.
 
 ## Whole-game audits
 
