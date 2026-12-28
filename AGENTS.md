@@ -318,3 +318,21 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
 - One map per subsystem (`docs/anno1800/engine/rendering/ANNO1800-*-MAP.md`,
   `docs/anno1800/engine/resources/`, `docs/anno1800/engine/runtime/`); add findings to the existing map.
 - Keep code organised: one responsibility per file.
+
+## 10. The project on GitHub
+
+The repository is public (`github.com/Gosolceser1/anno-asset-browser`): what is pushed, anybody reads (user rule, 2026-12-28:
+"we need to be super orginized in the projects"). Only the main chat changes what this section names.
+
+- **The top folder** holds what a visitor needs and nothing new: `README.md`, `AGENTS.md`, `rust/`, `docs/`, `tools/`, `.github/`,
+  and the Python program with what belongs to it (`app/`, `tests/`, `presets/`, `scripts/`, the launchers), which goes when the
+  double check is through. No new file or folder there without the main chat.
+- **The front page** (`README.md`) stays one screen: title, one sentence, one hero picture, the download link, what it does in six
+  points, where it stands, links. Everything longer goes to `docs/shared/manual.md` or a doc, with a link.
+- **Pictures of the front page** lie in `docs/pictures/`, taken by the program itself without a window in 4K and cut down
+  (`chats/main/tools/shoot.sh`): moments of shows and the game's own light, no check sheets, no labels, no screenshots of a desktop.
+  A new version whose looks changed gets new ones.
+- **A release** for every installed version, in the step of the install: the tag, its part of the change log as notes, the program
+  zip (tested once unpacked in an empty folder) and the docs zip (`chats/main/tools/release.sh`).
+- **Issues** come through the two forms in `.github/ISSUE_TEMPLATE/`; the main chat reads them and makes jobs of them.
+- **Nothing personal is pushed**: no chats, memory notes, reports, logs, game files or programs of others.
