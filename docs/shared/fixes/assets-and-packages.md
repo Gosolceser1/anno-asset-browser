@@ -12,6 +12,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Models that did not convert](#models-that-did-not-convert)
 - [Which state and variant is shown](#which-state-and-variant-is-shown)
 - [Everything the game puts on an object: the list (F0b, begun 2026-12-27)](#everything-the-game-puts-on-an-object-the-list-f0b-begun-2026-12-27)
+- [What the games themselves leave out, on the showpieces (F28, 2026-12-28)](#what-the-games-themselves-leave-out-on-the-showpieces-f28-2026-12-28)
 - [Whole-game audits](#whole-game-audits)
 - [Disk writes while viewing (AGENT_PRINCIPLES 2.7, 2026-12-14)](#disk-writes-while-viewing-agent_principles-27-2026-12-14)
 - [Big scenes, day and night parts, factories (2026-12-20, twenty-third pass)](#big-scenes-day-and-night-parts-factories-2026-12-20-twenty-third-pass)
@@ -221,6 +222,17 @@ is there; whether the game has another source for these: looked up since, it has
   - **Conclusion:** for a placed 1800 object with no `.fc` beside its own `.cfg` path, `info+0x340` stays 0 -> `0x140d56500` never creates a track -> `0x140ed4ab0` never runs -> **the game's FeedbackController system puts nobody on it.** No asset-self, template, shared-group or basename fallback in the exe.
   - **confirmed 2026-12-27** (checks, read again in the installed exe): the `.fc` with the name of the `.cfg` itself (`0x140ca8c88..0x140ca8d3e`), and without it or with an empty list no track (`0x140d56576..0x140d5658e`). `0x140d56e50` calls the spawner itself too (`0x140d56ed3`), but only for a track that is there (`0x140d56e91`), so the conclusion holds. For our program: those 133 (and the looks without a `.fc` of their own) show nobody, as in the game; nothing to mend.
 - **UNKNOWN (Anno 1800 piece):** any non-FeedbackController source of visible people on these objects (ship passenger/tourist rendering, street-life/AreaFeedbackManager, population/dummy visuals, quest scripting); callers/purpose of third `.fc` loader `0x140ca9150` via `0x140cadec0`; why authored assets carry vestigial `FeedbackController` blocks without `.fc`.
+
+## What the games themselves leave out, on the showpieces (F28, 2026-12-28)
+
+- STAYS AS SHIPPED (the lead's word, 2026-12-28): `coliseum_large.cfg` of Anno 117 has two ships of the sea battle that nobody can show. Its
+  figures 28673 and 28674 name `events/naumachia/ships/ship_01.cfg` and `ship_02.cfg`, and no archive has either. They are told as NOT
+  FOUND; no other ship stands in for them.
+- CHECKED: 13 showpieces, each with `--ask object` and one picture without a window (`--check --short`), looked at one by one. Anno 117: the
+  coliseum, the hippodrome, the Roman baths, the Egyptian lighthouse. Anno 1800: the Palace, the World's Fair, the last looks of monuments 02,
+  04 and 05, the airship hangar, the clipper, the battle cruiser, the skyscraper. All are whole and lit, and nothing is missing that is shipped. Also gaps
+  of the files: 4 orders of the hippodrome and 1 of the baths for sequences that do not exist, and one ice cream of `monument_05_04` without a picture.
+- NOT CHECKED: other sides and close views of them, and their shows.
 
 ## Whole-game audits
 
