@@ -1282,6 +1282,20 @@ It makes no opening shorter. The same tour as for D2, on no screen; a compiler r
   the same v0.0.16 stood at 2,378 MB in round 2 in one run and at 2,845 in another (why is UNKNOWN). That the driver keeps the memory for each thread is INFERRED: our own code keeps nothing for a thread that ends (scene and
   context go, no store of a thread is filled there), and with lasting threads most of the growth is gone. Card, handles and threads are level in all three.
 
+**Second mend (D3, 2026-12-28): which corners each block of a model has is found by all cores.** `Reach::new` (`rust/render/src/reach.rs`) sorted the corners of every block; now a list of who was seen last does it
+without sorting, and the blocks are shared out among the cores (`rust/render/src/cores.rs`, from 100,000 corners on; below that one core does it). `Alike::new` (`gather.rs`) goes the same way, without a gain that shows.
+
+| Object | Corners used by its blocks | Before, ms | After, ms |
+| --- | --- | --- | --- |
+| `hippodrome` (117), two runs | 7,136,563 | 890 and 1,129 | 52 and 58 |
+| `theatre_01` (117) | 512,140 | 60.6 | 5.4 |
+| coal | 41,474 | 4.6 | 1.1 |
+| estate | 8,812 | 1.2 | 0.4 |
+| fountain | 313 | 0.21 | 0.06 |
+
+- Old and new ran one after the other in the same program and gave the same answer in all six runs. Other runs of the old way alone took 720 to 734 ms for the Hippodrome.
+- `Alike::new`, Hippodrome: 137 to 141 ms before, 175 to 219 after, in different runs with other work beside: no gain is claimed. NOT CHECKED: a whole opening in the window, before and after.
+
 ## From the start to a list one can use (F21, F23, 2026-12-28)
 
 From the start of the program until the asset list is filled, told by its journal; window on no screen, 1900 x 1000. "cold": the archives thrown out of Windows' memory
