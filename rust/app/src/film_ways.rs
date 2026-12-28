@@ -55,6 +55,9 @@ struct Ways {
     left: String,
     /// Pictures in which it stands in the box of a part, and the first second of them.
     inside: (u32, f64),
+    /// Pictures that still give way to the last blow when the show and the camera are done, and by
+    /// how many pixels the first of them does.
+    settles: (u32, f64),
 }
 
 /// Where the camera stands and where it looks.
@@ -233,7 +236,7 @@ impl Ways {
         self.pictures += 1;
     }
 
-    fn told(&self, name: &str, parts: usize, stray: f64) -> String {
+    fn told(&self, name: &str, parts: usize, stray: &Stray) -> String {
         let leaps = if self.leaps.is_empty() {
             "no leap".to_string()
         } else {
@@ -248,8 +251,12 @@ impl Ways {
                 format!("{many} pictures from {first:.2} s")
             }
         };
-        let home =
-            if stray < HOME { "home again".to_string() } else { format!("NOT home: {stray:.4}") };
+        let settles = match self.settles {
+            (0, _) => String::new(),
+            (many, by) => {
+                format!("; then {many} pictures settle after the last blow, from {by:.4} pixels")
+            }
+        };
         let ended = if self.pictures >= LONGEST {
             format!(", DID NOT END ({})", self.left)
         } else {
@@ -267,7 +274,7 @@ impl Ways {
             "{name}: {} pictures{began}{ended}; largest step {:.3} sizes at {:.2} s, largest \
              turn {:.1} degrees at {:.2} s, {leaps}; through a wall of the whole model: {}; middle \
              outside the picture: {}; fewest parts in it: {} of {parts} at {:.2} s; in the box of \
-             a part: {}{way}; {home}",
+             a part: {}{way}{settles}; {}",
             self.pictures,
             self.step.0,
             self.step.1,
@@ -278,6 +285,7 @@ impl Ways {
             self.fewest.0,
             self.fewest.1,
             counted(self.inside),
+            stray.told(),
         )
     }
 }
@@ -299,16 +307,41 @@ fn middles(blocks: &[Block]) -> Vec<Way> {
     blocks.iter().map(middle).collect()
 }
 
-/// How far an eye is from another: its angles, its zoom, and how far its picture and its middle
-/// were moved, the last in sizes of the object.
-fn stray(eye: &Eye, home: &Eye, size: f64) -> f64 {
-    let pan = (0..2).map(|k| (eye.pan[k] - home.pan[k]).abs()).sum::<f64>();
-    let center = (0..3).map(|k| (eye.center[k] - home.center[k]).abs()).sum::<f64>() / size;
-    (eye.yaw - home.yaw).abs()
-        + (eye.pitch - home.pitch).abs()
-        + (eye.zoom - home.zoom).abs()
-        + pan
-        + center
+/// How far an eye is from another: each part of it by its name, radians, shares of the zoom, pixels
+/// that the picture is moved, and its middle in sizes of the object.
+struct Stray([(&'static str, f64); 5]);
+
+impl Stray {
+    fn new(eye: &Eye, home: &Eye, size: f64) -> Self {
+        let pan = (0..2).map(|k| (eye.pan[k] - home.pan[k]).abs()).sum::<f64>();
+        let middle = (0..3).map(|k| (eye.center[k] - home.center[k]).abs()).sum::<f64>() / size;
+        Self([
+            ("yaw", (eye.yaw - home.yaw).abs()),
+            ("pitch", (eye.pitch - home.pitch).abs()),
+            ("zoom", (eye.zoom - home.zoom).abs()),
+            ("pan", pan),
+            ("middle", middle),
+        ])
+    }
+
+    fn told(&self) -> String {
+        let is_off = |own: &&(&str, f64)| own.1.is_nan() || own.1 >= HOME;
+        let off: Vec<_> =
+            self.0.iter().filter(is_off).map(|(name, by)| format!("{name} {by:.4}")).collect();
+        match off.is_empty() {
+            true => "home again".into(),
+            false => format!("NOT home: {}", off.join(", ")),
+        }
+    }
+}
+
+/// Whether the check has seen all of a show: it does not *play* any more, the camera does not
+/// *film*, and the picture does not *give way* to the last blow. That moves the picture too, and
+/// comes when the pieces shut, so it is there when the show ends and the camera is long home.
+/// The fire that an explosion leaves is not waited for: it goes out with the pictures that are
+/// drawn, and this check draws none.
+fn is_over(plays: bool, films: bool, gives_way: bool) -> bool {
+    !(plays || films || gives_way)
 }
 
 /// Go on picture by picture until nothing moves any more, and tell what the camera did; *home*:
@@ -321,9 +354,15 @@ fn follows(scene: &mut Scene, object: &Object, name: &str, home: &Eye) -> Result
         let moves = scene.step(now)?;
         scene.waits_for_way();
         ways.takes(scene, object, &mut before, now);
-        // The camera's part is over when nothing plays and it films no more. The fire that an
-        // explosion leaves goes out with the pictures that are drawn, and this check draws none.
-        if !moves || !(scene.is_playing() || scene.is_filming()) {
+        let (plays, films, gives_way) = (scene.is_playing(), scene.is_filming(), scene.gives_way());
+        if gives_way && is_over(plays, films, false) {
+            if ways.settles.0 == 0 {
+                let by = Stray::new(&scene.camera.eye(), home, object.size);
+                ways.settles.1 = by.0[3].1;
+            }
+            ways.settles.0 += 1;
+        }
+        if !moves || is_over(plays, films, gives_way) {
             break;
         }
         if ways.pictures >= LONGEST {
@@ -338,7 +377,7 @@ fn follows(scene: &mut Scene, object: &Object, name: &str, home: &Eye) -> Result
         }
     }
     let parts = object.middles.len();
-    Ok(ways.told(name, parts, stray(&scene.camera.eye(), home, object.size)))
+    Ok(ways.told(name, parts, &Stray::new(&scene.camera.eye(), home, object.size)))
 }
 
 /// Play every show to the end of its film, then every shot of the camera alone, and tell what the
@@ -439,11 +478,36 @@ mod tests {
     }
 
     #[test]
-    fn a_camera_that_did_not_move_is_home() {
+    fn a_camera_that_did_not_move_is_home_and_one_that_did_says_what_is_off() {
         let camera = Camera::new([0.0; 3], 1.0);
-        assert!(stray(&camera.eye(), &camera.eye(), 2.0) < HOME);
+        assert_eq!(Stray::new(&camera.eye(), &camera.eye(), 2.0).told(), "home again");
         let mut moved = camera.eye();
-        moved.yaw += 0.5;
-        assert!(stray(&moved, &camera.eye(), 2.0) > 0.4);
+        (moved.yaw, moved.pan[1]) = (moved.yaw + 0.5, 3.0);
+        let told = Stray::new(&moved, &camera.eye(), 2.0).told();
+        assert_eq!(told, "NOT home: yaw 0.5000, pan 3.0000");
+    }
+
+    /// Until 2026-12-27 the check looked where the camera is while the picture still gave way to
+    /// the blow with which the pieces shut, and said of nearly every show that it is not home.
+    #[test]
+    fn the_check_waits_until_the_picture_has_settled_after_the_last_blow() {
+        let mut camera = Camera::new([0.0; 3], 1.0);
+        camera.size = [1920.0, 1080.0];
+        let (home, mut thud) = (camera.eye(), anno_effects::thud::Thud::new());
+        thud.slam(1.0, true);
+        let (mut pictures, mut furthest) = (0, 0.0_f64);
+        loop {
+            let lowered = thud.step(1.0 / PACE, camera.size[1]);
+            camera.pan[1] = home.pan[1] + lowered.unwrap_or(0.0);
+            furthest = furthest.max(Stray::new(&camera.eye(), &home, 2.0).0[3].1);
+            pictures += 1;
+            // Neither a show nor a film: only the picture that gives way.
+            if is_over(false, false, lowered.is_some()) || pictures == LONGEST {
+                break;
+            }
+        }
+        assert!(furthest > 0.5, "the blow moves the picture: {furthest}");
+        assert!((2..LONGEST).contains(&pictures), "{pictures} pictures");
+        assert_eq!(Stray::new(&camera.eye(), &home, 2.0).told(), "home again");
     }
 }
