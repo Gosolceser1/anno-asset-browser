@@ -18,6 +18,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Choosing the folder above the game, or one inside it, is enough. When no game is found, the program says which folder is meant.
 
 ### Fixed
+- Opening one object after another no longer takes more memory each time (v0.0.16 as first built took about 3 MB more for each; now under 1 MB, as before).
 - A GLB of an object that cuts a hole into ground or water (docks, ships with an inside, pumps) is no longer called incomplete
   when nothing failed; and one whose hole could not be read is no longer called complete.
 - When a folder for Blender is missing, the message names only the one that is missing.
@@ -33,6 +34,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - At the cut corners of some quays a triangle of ground picture still hangs past the wall.
 
 ### Added
+- The card and the Debug report say which fields, wings and enclosures a building owns. They are not drawn yet.
 
 - The games are found on more computers: by the key each game's installer writes, by Windows' list of installed apps, beside a Ubisoft launcher installed elsewhere and, when nothing names a game, in the usual folders of all built-in disks.
 - "Find" on the page Tools gives the objects with that name first (name, group, GUIDs, files), then the files: "World's Fair" finds the World's Fair.

@@ -16,6 +16,7 @@
 - [A sequence without animation, and a model without joints (job 36, 2026-12-26, installed Anno117.exe)](#a-sequence-without-animation-and-a-model-without-joints-job-36-2026-12-26-installed-anno117exe)
 - [A model of a sequence before, between and after its clips (job 46, 2026-12-27, installed exe + shipped cfg)](#a-model-of-a-sequence-before-between-and-after-its-clips-job-46-2026-12-27-installed-exe--shipped-cfg)
 - [Job 79: where `MeshGraphStyle/AdditionalConfigs` puts its file (Anno 117, 2026-12-27, installed exe raw `code` + shipped files)](#job-79-where-meshgraphstyleadditionalconfigs-puts-its-file-anno-117-2026-12-27-installed-exe-raw-code--shipped-files)
+- [Modules of a building (job 97, Anno 117, 2026-12-28)](#modules-of-a-building-job-97-anno-117-2026-12-28)
 <!-- contents: end -->
 
 Build read: installed `Anno117.exe`, 390,386,168 bytes, file date 2026-12-10 16:23:37,
