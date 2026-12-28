@@ -80,23 +80,33 @@ Replaced, each with a test that reads the installed games (in the project from v
 | Which effects are always mixed with what is behind them | files/shaders.rs `is_always_mixed`, export/looks.rs | both | the .fx: `#define FORCE_ALPHA_BLEND`, or no state to be drawn in that does not mix. One that binds both, by number (1800) or behind `#ifdef ALPHA_BLEND_ENABLED` (hair of 117), leaves it to the material. Built after version nine |
 | 0.5, the grey of a texture that is turned off | export/pictures.rs `plain` | both | the part after `#else //DIFFUSE_ENABLED` of model_common.fxh. Built after version nine |
 
-Still typed, place known:
+**Gone through again on 2026-12-28 (F24) by reading our code: of the ten rows that stood here as "still typed" one is left, by its nature.** No address was read again for
+this; each reader checks its instruction bytes when the program starts, and says NOT FOUND when they are not there.
 
-| What | Where | Game | Where the game has it |
-|---|---|---|---|
-| `model_water.fx` and `model_frame_cycle.fx` are always mixed (219 materials) | files/material.rs `is_mixed` | 1800 | PROVEN (job 34, `ANNO1800-MATERIALS-SHADERS-MAP.md`): `0x141cab7b0` sends ShaderID 7 (water, 217) always to the transparent list (mask `0xC0C4` bit 7 at `0x141cab864..871`); both transparent model passes set pass `+0x1280 = 1` (`0x141ed5c60`: `0x141ed5c84`, `0x141ed5ab0`: `0x141ed5ad4`), opaque Models `0x141ed5760` sets 0 (`0x141ed578d`). ShaderID 9 (`model_frame_cycle.fx`, 2 painter easel materials) is NOT in the mask: it takes the opaque Models path (state 0) unless object alpha < 15/15, opacity < 1 or `[material+0x7D]` bit 0 is set. `ALPHA_BLEND_ENABLED` (+0x65 bit 0, `0x141caa10a..17f`) has no model consumer |
-| -4096, a gain of nothing (it also stood in for 117, which has its own) | sound/curves.rs `SILENT` | each its own | PROVEN: 1800 0x1449c59f0 reads -4096 from 0x144f7099c, 0x1449c5a96 reads 4096 from 0x14550df6c. 117: 0x144fd2f9e and 0x144fd2fa6, 0 - 127 (0x1463244c0) times 6.02060032 (0x1453a3820) = -764.6. Read from there in the version after ten (`Unsaid::silent`): written, not tested |
-| The meaning of numbers in files: elements of a .fc, height modes, LineType, TimeSlice, TargetType | files/people/script.rs, people/mod.rs, stream_rules.rs, trail_rules.rs, daylight.rs, links.rs | each its own | the switches at the addresses that stand beside them. A meaning is code, not a value that can be read |
-| What a property of a sound is that no bank gives: probability 100, loops 1, delays, pitch, volumes and filters 0 | sound/tree.rs (`unwrap_or`, `map_or`) | each its own | PROVEN 2026-12-27, one table by property number, 4 bytes each: 1800 0x145e5ccd0 (read at 0x144a01a49; 0x11 = 100, 0x3A = 1), 117 0x146baa4e0 (read at 0x1450394b9; 0x3C = 100, 0x4A = 1). All of ours are the same as there. To be read from it |
-| How quiet a sound has to be to be left out, when no bank tells it: half of `SILENT` | sound/tree.rs `playback` | none | an own number for a case that does not happen: the bank with the buses of both games tells it (-50 and -60 dB, part STMG). It goes: without it nothing is left out |
+| What stood here | Now |
+|---|---|
+| `model_water.fx` and `model_frame_cycle.fx` are always mixed (1800) | read: the numbers and the mask of 1800 0x141cab864 (`files/shaders.rs` `MIXED`) |
+| -4096, a gain of nothing (`SILENT`) | read for each game (`sound/bank.rs` `Unsaid::silent`; 1800 0x1449c59f0 and 0x1449c5a86) |
+| What a property of a sound is that no bank gives | probability and loops are read from the table of each exe; for every other property the table has to say 0, else the sounds of that game are NOT FOUND (`Unsaid::read`) |
+| How quiet a sound has to be to be left out, when no bank tells it | gone: nothing is left out then (`sound/tree.rs`, `quietest`) |
+| A missing file is looked for in the folder of another people (`PEOPLES`) | gone |
+| A missing mesh is replaced by its nearest level (`nearest_level`) | gone: `mesh_levels::finest`, the way of both games. Its `LEVELS` = 4 is the form of the data (last part of this file) |
+| Which archives are patches | gone: an archive is a patch when it replaces or deletes files |
+| 0.5 of a texture that is turned off (`export/looks.rs` `PLAIN`) | read: `export/pictures.rs` `plain`, from model_common.fxh |
+| The meaning of numbers in files: elements of a .fc, height modes, LineType, TimeSlice, TargetType | STAYS: a meaning is code and no value that can be read; the switches stand beside each |
 
-Still typed, no place in a game known:
-
-| What | Where | Game | What one sees |
-|---|---|---|---|
-| A missing file is looked for in the folder of another people (`PEOPLES`) | files/game.rs `of_another_people` | 117 | the textures of buildings of a mixed people. Version ten follows the game instead (`docs/anno117/engine/resources/ANNO117-TEXTURE-RESOLVER.md` 2.4): written, not in the project yet |
-| A missing mesh is replaced by its nearest level of detail (`LEVELS` 0 to 4) | files/game.rs `nearest_level` | both | a part that would be missing. Solved, see the last part of this file; version ten asks `mesh_levels::finest`: written, not in the project yet |
-| Which archives are patches (zz_patchfiles, data1 and up) | files/extract/mod.rs `is_patch` | each its own | only what the extraction page picks. Solved 2026-12-27, see the last part of this file |
+**The constants that came since the audit of 2026-12-26**, 336 in 65 new and 35 known files, were listed by a script (every `const` and `static` outside the tests that the table below does not
+name) and gone through by name and value:
+- *place*, an address with the bytes that are checked there: the largest part, among them account_117, burnt_1800, casters, fewer_sizes_117, language_117 and _1800, muzzles,
+  out_of_step, part_size, prop_distance_1800, quay_1800, sides, sun_flare_1800, whole_object_1800, zeros. The value itself is read.
+- *path* and *word*, a shipped file, a tag, or a line of a shipped shader with `#` where the number is read: cloth_sheen, dirt_117, nearer, planet_clouds, planet_water, shimmer_117,
+  skin_117, surface_shader, torn_cloth, water_shader, troops_117, trailers, floors_1800, inherited, people/reach.
+- *format*: half.rs, the heads of a .dds (burnt_1800, fewer_sizes_117, shimmer_117), the head of a .bmp (export/images.rs).
+- *ours*: the sounds of the shows and how loud they are (sound/rules_1800.rs from `STORM` on, rules_117.rs from `SEA` on; happens.rs), the output (limiter.rs, mixer.rs `FADES`), slow motion
+  (slowed.rs), the picture of a sound (shape.rs), the names in our own shaders (plain_pictures.rs), limits of the program, how far a decal of a GLB lies above another (export/ground.rs).
+- No typed game value was found among them. The numbers that stand in for a missing one (`unwrap_or`, `map_or`) were listed too, 54: each is a 1 that does not multiply, a -1 for "none",
+  a number of processors, or our own choice (noon, where nobody told a time). NOT gone through again: numbers in the middle of a formula, and the files lent to `drawing` and `shows` only by
+  the same lists.
 
 Ours on purpose:
 
@@ -1008,7 +1018,7 @@ Searched after that, for loading: `pieces`, `joined`, `shown`, `opening`, `read_
 | FixLows 0.1 and 0.7 (`finish.frag`, `scene.frag`) | read: TonemapLowEdge and TonemapLowPower of 117's `globals.xml` (`Daylight::lows`) |
 | ACROSS 0.2 (`app/src/model.rs`) | read: isDiagonal in 117's `decal_pbr.fx` (`SurfaceRules::across`) |
 | BENDS (`app/src/swaying.rs`, four `.vert`) | read: the two `*_WIND_DEFLECTION` of each effect of 1800 go with each corner (`Sway::Prop`); whether it is grass says what ComputeWind is given |
-| PLAIN 0.5 (`render/src/looks.rs`) | read for each game from its `model_common.fxh` (`SurfaceRules::plain`). Still typed: `export/src/looks.rs` |
+| PLAIN 0.5 (`render/src/looks.rs`) | read for each game from its `model_common.fxh` (`SurfaceRules::plain`); the export has its own reader (`export/src/pictures.rs` `plain`) |
 | order and size of 1800's blurs (`bloom_1800.rs`) | read: `posteffects/post/default.pfx` (`bloom_1800::Pictures`) |
 | DECAL_PULL (`renderer.rs`) | still typed; job 38 asks for the factor of 117 |
 | u_alpha_cutoff 0.5 (`usual.rs`) | reaches no material of a game: one with holes always brings its own limit (`looks.rs`, `Shown::Mask`) |
