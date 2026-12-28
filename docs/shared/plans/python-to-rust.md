@@ -283,8 +283,8 @@ shown name was compared at its end, so nothing that hangs on the name ever happe
 
 **The Debug report, list by list (W3).** Six objects that fill as many lists as possible, opened from Inspect > Debug report and read whole in
 Messages (tour `w3_lists`): gunboat, tunnel_entrance_02_03 and birdscat of Anno 1800; ornament_4x4_burial_mount_hill_01, ship_trireme_02 and
-wreck_small_01 of Anno 117. To find them, the same report was asked of 219 objects of both games (57 and 162, `--ask object`). "Never filled": in none
-of the 219. Python: `format_report` in `package_debug.py`; the numbers behind a name are how many lines each shows.
+wreck_small_01 of Anno 117. To find them, 208 such reports of 207 objects of both games were read (`--ask object`). "Never filled": in none
+of the 208. Python: `format_report` in `package_debug.py`; the numbers behind a name are how many lines each shows.
 
 | List in Python | List in Rust | Seen in Rust | |
 |---|---|---|---|
@@ -303,7 +303,7 @@ of the 219. Python: `format_report` in `package_debug.py`; the numbers behind a 
 | – | Lights that cannot be read, by name (12) | never filled | ONLY IN RUST, not seen |
 | – | Cannot be read (20) | never filled | ONLY IN RUST, not seen |
 | – | Taken in place of a file that is not shipped | never filled | ONLY IN RUST, not seen; a unit test has it |
-| – | Clips that do not fit | filled in 12 of the 219 reports; none of the six of the tour | ONLY IN RUST; its words come from the same report, not read in the window |
+| – | Clips that do not fit | filled in 12 of the 208 reports; none of the six of the tour | ONLY IN RUST; its words come from the same report, not read in the window |
 | – | Pictures that are almost black | never filled | ONLY IN RUST, not seen |
 | – | Very small pictures; In the colour of the owner | trireme 2 and 11, gunboat 5 | ONLY IN RUST |
 | PRP materials with raw fields (8) | – | in the panel of a part: Details > More | another place |
