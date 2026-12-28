@@ -82,6 +82,7 @@ use crate::model::{Model, is_mirrored};
 use crate::naming::beside::{self, Beside};
 use crate::naming::clicked::{Click, Piece};
 use crate::naming::rows::{self, Row, is_in, key_of};
+use crate::next_scene::{self, About, Coming, Ready, Wanted};
 use crate::noises;
 use crate::opening::{Kept, Opened, Opening, Opens};
 use crate::opening_times;
@@ -2686,27 +2687,29 @@ pub fn run(
         impl Fn(Timed),
     ),
 ) -> Result<String, String> {
-    let (mut model, mut waits, mut wishes) = (model, VSync::default(), Wishes::default());
+    let (mut waits, mut wishes) = (VSync::default(), Wishes::default());
+    let mut next = Wanted::Model(Box::new(model));
+    let mut later = Vec::new();
     let mut wanted = crate::told("--show").next();
     let (mut seen, mut kept, mut speed) = (None, Kept::NOTHING, None);
     let mut slice = SliceTool::default();
     let mut surprises = Surprises::default();
     loop {
-        let is_own = model.which.is_none();
+        let is_own = next.is_own();
         match shows(
             place,
-            told,
-            model,
+            (told, &mut later),
+            next,
             wanted.take(),
             (&mut waits, &mut wishes, &mut seen, &mut kept, &mut speed, &mut slice, &mut surprises),
             (&says, &measured, &picked, &opened, &timed),
         ) {
-            Ok(Some(next)) => model = *next,
+            Ok(Some(own)) => next = own,
             Ok(None) => return Ok(String::new()),
             // One that cannot be drawn is no reason to go; when not even the stand-in can, it is.
             Err(why) if !is_own => {
                 says(format!("It cannot be drawn: {why}"));
-                model = stand_in::model();
+                next = Wanted::Model(Box::new(stand_in::model()));
             }
             Err(why) => return Err(why),
         }
@@ -2714,11 +2717,12 @@ pub fn run(
 }
 
 /// Draws that *model* until another one is to be seen, which it gives back; None: the window is
-/// to be closed. Each has the card for itself, so that nothing of the one before stays on it.
+/// to be closed. Each has a context of the card for itself, so that nothing of the one before stays on it. *later*: the
+/// orders that came for this one while it was made.
 fn shows(
     place: Place,
-    told: &Receiver<Told>,
-    model: Model,
+    (told, later): (&Receiver<Told>, &mut Vec<Told>),
+    next: Wanted,
     show: Option<String>,
     (waits, wishes, seen, kept, speed, slice, surprises): (
         &mut VSync,
@@ -2736,11 +2740,10 @@ fn shows(
         &impl Fn(Opened),
         &impl Fn(Timed),
     ),
-) -> Result<Option<Box<Model>>, String> {
-    opening_times::goes_on(&model.times);
-    opening_times::took(opening_times::GOES);
-    let card = Card::new(place)?;
-    opening_times::took("a new context of the card");
+) -> Result<Option<Wanted>, String> {
+    let clicked = seen.as_ref().and_then(|own| own.marks.clicked.as_ref());
+    let Ready { card, mut scene, about } = next.ready(place, clicked)?;
+    let About { is_own, is_same, is_wider, playing, loops, .. } = about;
     let is_heard = std::env::args().any(|word| word == "--driver");
     let mut driver = is_heard.then(DriverLog::new).flatten();
     CARD.get_or_init(|| {
@@ -2748,13 +2751,8 @@ fn shows(
         crate::journal::notes(&format!("drawn by {name}, OpenGL {version}"));
         format!("{name}, OpenGL {version}")
     });
-    let is_own = model.which.is_none(); // the house that is there before the first model
-    let (playing, is_wider) = (model.plays.picks.sequence, model.plays.is_wider);
-    let loops = model.plays.loops;
     // Not when it is only drawn anew, and not when the user builds a scene of several.
-    let is_new = !(is_own || model.plays.is_same || is_wider);
-    let clicked = seen.as_ref().and_then(|own| own.marks.clicked.as_ref());
-    let mut scene = Scene::new(&card, model, clicked)?;
+    let is_new = !(is_own || is_same || is_wider);
     measured(scene.pieces.measures());
     if is_own {
         scene.model.prepares();
@@ -2786,6 +2784,7 @@ fn shows(
     let mut gone = None;
     opening_times::took("rest of the scene");
     let mut late = Late::new();
+    let mut coming: Option<Coming> = None;
     loop {
         let works = Instant::now();
         late.did(0);
@@ -2845,10 +2844,40 @@ fn shows(
         // Take all that has come meanwhile, so that one picture shows the last of it; when
         // nothing moves, sleep until something is another one.
         loop {
-            let first = if changed {
+            let there = coming.as_mut();
+            let there = there.and_then(|own| own.is_there(|| card.free()));
+            if let Some(next) = there {
+                let next = next?;
+                let is_same = next.is_same();
+                // Another animation begins anew; people go on in another state.
+                let lived = (next.playing() == playing).then_some(scene.lived);
+                // The user's own view, not where a film just has the camera.
+                let mut eye = scene.camera.eye();
+                scene.film.leave(&mut eye);
+                *seen = is_same.then(|| Before {
+                    eye,
+                    radius: scene.camera.radius,
+                    lived,
+                    rests: scene.rests,
+                    held: scene.choice.held(),
+                    marks: scene.marks_same(),
+                });
+                *kept = scene.opening.keeps(is_same);
+                *slice = if is_same { scene.slice } else { SliceTool::default() };
+                if matches!(next, Wanted::Made(_)) {
+                    Ready { card, scene, about }.goes();
+                }
+                return Ok(Some(next));
+            }
+            let kept_back = if coming.is_none() { std::mem::take(later) } else { Vec::new() };
+            let first = if changed || !kept_back.is_empty() {
                 told.try_recv().ok()
             } else {
-                let first = match scene.hover.waits() {
+                let sleeps = scene.hover.waits();
+                let looks = coming.is_some().then_some(next_scene::LOOKS);
+                let sleeps =
+                    sleeps.map_or(looks, |own| Some(looks.map_or(own, |looks| looks.min(own))));
+                let first = match sleeps {
                     None => told.recv().map_err(|_| RecvTimeoutError::Disconnected),
                     Some(own) => told.recv_timeout(own),
                 };
@@ -2859,31 +2888,25 @@ fn shows(
                     Err(RecvTimeoutError::Disconnected) => return Ok(None),
                 }
             };
-            for order in first.into_iter().chain(told.try_iter()) {
+            for order in kept_back.into_iter().chain(first).chain(told.try_iter()) {
                 let now = begins.elapsed().as_secs_f64();
                 let is_new = match order {
                     Told::Does(Event::Close) => return Ok(None),
                     Told::Shows(next) => {
-                        opening_times::goes_on(&next.times);
-                        opening_times::took(opening_times::WAITS);
-                        let is_same = next.plays.is_same;
-                        // Another animation begins anew; people go on in another state.
-                        let goes_on = next.plays.picks.sequence == playing;
-                        let lived = goes_on.then_some(scene.lived);
-                        // The user's own view, not where a film just has the camera.
-                        let mut eye = scene.camera.eye();
-                        scene.film.leave(&mut eye);
-                        *seen = is_same.then(|| Before {
-                            eye,
-                            radius: scene.camera.radius,
-                            lived,
-                            rests: scene.rests,
-                            held: scene.choice.held(),
-                            marks: scene.marks_same(),
-                        });
-                        *kept = scene.opening.keeps(is_same);
-                        *slice = if is_same { scene.slice } else { SliceTool::default() };
-                        return Ok(Some(next));
+                        // Orders for one that is not shown any more.
+                        later.retain(next_scene::is_for_any);
+                        if let Some(own) = &mut coming {
+                            own.asks(next);
+                        } else {
+                            let clicked = scene.marks_same().clicked.filter(|_| next.plays.is_same);
+                            let free = card.free();
+                            coming = Some(Coming::new(place, next, clicked, free));
+                        }
+                        false
+                    }
+                    own if coming.is_some() && !next_scene::is_for_the_one_before(&own) => {
+                        later.push(own);
+                        false
                     }
                     Told::Pulls([x, y]) => {
                         let press = Event::Press { button: Button::Left, x, y };

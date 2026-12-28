@@ -84,6 +84,7 @@ mod models_117;
 mod moves;
 mod named;
 mod naming;
+mod next_scene;
 mod noises;
 mod nothing;
 mod opened_frame;

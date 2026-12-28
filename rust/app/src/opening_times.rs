@@ -21,8 +21,10 @@ const PEOPLE: [&str; 5] = [
 ];
 /// Between the thread that reads and the one that draws.
 pub const WAITS: &str = "waiting for the picture before";
-const WAITED: [&str; 2] = [WAITS, GOES];
+const WAITED: [&str; 3] = [WAITS, GOES, COMES];
 pub const GOES: &str = "the object before goes";
+/// It was made on a thread of its own, and comes to the one that draws.
+pub const COMES: &str = "coming to the screen";
 /// Those of the first picture itself.
 pub const FIRST: [&str; 3] = ["its movement", "its drawing", "to the screen"];
 const LISTED: usize = 4; // steps of one part that are named
@@ -111,9 +113,8 @@ impl Steps {
         let is_first = |own: &Took| FIRST.contains(&own.name);
         let is_waited = |own: &Took| WAITED.contains(&own.name);
         let is_shaders = |own: &Took| own.name == SHADERS;
-        let is_other = |own: &Took| {
-            !(is_people(own) || is_first(own) || is_waited(own) || is_shaders(own))
-        };
+        let is_other =
+            |own: &Took| !(is_people(own) || is_first(own) || is_waited(own) || is_shaders(own));
         let parts = [
             self.part("files read", |own| own.is_read && is_other(own)),
             self.part("people", is_people),
@@ -170,11 +171,12 @@ pub fn of(path: &str) -> Times {
     own
 }
 
-/// This thread goes on with the object of those *times*: it draws it.
+/// This thread goes on with the object of those *times*: it makes its scene, or draws it.
 pub fn goes_on(times: &Times) {
     let mut own = times.own();
-    if own.is_read {
-        (own.is_read, own.by, own.spent) = (false, thread::current().id(), spent());
+    own.is_read = false;
+    if own.by != thread::current().id() {
+        (own.by, own.spent) = (thread::current().id(), spent());
     }
     drop(own);
     NOW.set(Some(times.clone()));
@@ -251,17 +253,19 @@ fn watches(times: &Times) {
             }
             // Without its model, which could not be read or was never drawn, it is over too.
             let is_over = times.upgrade().is_none_or(|own| {
+                // Only the thread that reads still knows it, and this one: its model was not read, or nobody wants it.
+                let is_left = Arc::strong_count(&own) == 2;
                 let own = Times(own);
                 let own = own.own();
                 path.clone_from(&own.path);
-                own.is_opened
+                own.is_opened || (is_left && !path.is_empty())
             });
             if is_over {
                 ends = ends.min(Instant::now() + AFTER);
             }
             thread::sleep(ASKS);
         }
-        if longest >= STUCK {
+        if longest >= STUCK && !path.is_empty() {
             crate::journal::notes(&format!(
                 "LATE window: it gave no answer for {longest:.0} ms, {at:.2} s after {path} was begun"
             ));
