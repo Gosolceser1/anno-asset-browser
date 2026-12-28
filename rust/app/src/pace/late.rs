@@ -3,7 +3,7 @@
 use std::collections::VecDeque;
 use std::time::Instant;
 
-use anno_render::program::{Spent, spent};
+use anno_render::program::{Spent, slowest, spent};
 
 use crate::trace::middle;
 
@@ -55,11 +55,19 @@ impl Late {
     pub fn ends(&mut self) -> Option<String> {
         self.did(PARTS.len() - 1);
         let (before, now) = (self.spent, spent());
-        let shaders = ((now.time - before.time).as_secs_f64() * 1000.0, now.programs - before.programs);
+        let shaders =
+            ((now.time - before.time).as_secs_f64() * 1000.0, now.programs - before.programs);
         self.spent = now;
         let at = (self.since - self.begun).as_secs_f64();
         let took = std::mem::take(&mut self.took);
-        self.takes(at, took, shaders)
+        let slowest =
+            slowest().map(|(time, by)| (time.as_secs_f64() * 1000.0, by.file(), by.line()));
+        let line = self.takes(at, took, shaders)?;
+        let slowest = slowest.filter(|own| own.0 >= LATE);
+        Some(match slowest {
+            Some((ms, file, row)) => format!("{line}; the longest {ms:.0}, wanted at {file}:{row}"),
+            None => line,
+        })
     }
 
     fn takes(&mut self, at: f64, took: [f64; PARTS.len()], shaders: (f64, u32)) -> Option<String> {
@@ -81,8 +89,11 @@ impl Late {
         let parts: Vec<_> =
             PARTS.iter().zip(took).map(|(name, took)| format!("{name} {took:.0}")).collect();
         let (ms, many) = shaders;
-        let shaders =
-            if many > 0 { format!("; {ms:.0} of it for {many} shaders") } else { String::new() };
+        let shaders = if many > 0 || ms >= LATE {
+            format!("; {ms:.0} of it for {many} shaders")
+        } else {
+            String::new()
+        };
         let last = if self.told == MOST { "; no more are told for this object" } else { "" };
         Some(format!(
             "LATE picture {} of this object, {at:.2} s after its first: {all:.0} ms, usual {usual:.0}: {}{shaders}{last}",
