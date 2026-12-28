@@ -163,6 +163,21 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   and the sound panel show a sound under the name the game's own files give it, not under a number. Each game from its own files; a
   sound that no file names keeps its number and is counted. Check: named and unnamed per game, 20 names of each game against the
   game's files, unit tests.
+- [ ] **F22 A GLB as Python writes it.** Goal: "Export GLB" writes the same model as the Python program; the window's tours only
+  cancel that dialog, so nobody has proven a written file. Ten objects of each game (the ten of F17), without a window: meshes,
+  materials, textures, animation tracks and node names compared part by part; what ours writes more or less on purpose is listed
+  with its reason. Files: `rust/export`, yours. Not part of it: Blender's import. Check: the table in `app-and-tools.md`. To `checks`, `main`.
+- [ ] **F23 The list fills without the higher peak.** F21 made the list faster and the peak of memory in Anno 1800 higher (1,075 ->
+  1,130 to 1,180 MB). Goal: the F21 times with the old peak, or the reason why not, in numbers. Then the next large part of the 1.5 s
+  after the settings in Anno 117, if it lies in your files. Check: old and new in turns, three rounds, time and peak. To `checks`, `main`.
+- [ ] **F24 Typed game values in your files.** `docs/shared/engine/hand-written-values.md` lists them (section 2 of AGENTS.md). Goal:
+  each one in `rust/files`, `rust/sound`, `rust/export` is read from the game's files or exe at run time, or reports NOT FOUND; the
+  list gets shorter by them. One game at a time, with `apart save` and `compare` before and after. Not part of it: values of the
+  shows. Check: the list before and after, tests of both games. To `checks`, `main`.
+- [ ] **F25 The quay of Anno 1800, the two rests.** The triangle of ground at cut corners, and the tiles beside certain streets that
+  should carry other pictures (job 85, confirmed with the turn against the clock). Read what is missing yourself in today's exe;
+  hand a read over to the main chat only when it is more than a few minutes. Needs pictures: collect them into one queued job. To
+  `checks`, `shows` (the quay in shows), `main`.
 
 ## window
 
