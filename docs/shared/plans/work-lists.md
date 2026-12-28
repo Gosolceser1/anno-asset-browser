@@ -118,6 +118,9 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   No decoded fact is reworded, no file moved or renamed (others point at the paths). Your `notes` folder as section 7 of AGENTS.md
   says: text only, named by subject, a `README.md`, the answered ones gone, pictures out. Beside your other jobs, a file a commit;
   needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
+- [ ] W12 (2026-12-28): the first start of a stranger who unpacked the release zip: no game, one game, no Blender, no rdm4/texconv, old settings; what the window says in each case, and the mend.
+- [ ] W13: Help has the manual, "Report a problem" (the issue form) and the releases page.
+- [ ] W14: one voice in every menu, dialog, hint and message; a list first, then one commit.
 
 ## checks
 
