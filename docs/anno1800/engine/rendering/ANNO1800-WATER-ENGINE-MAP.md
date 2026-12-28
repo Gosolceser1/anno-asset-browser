@@ -19,6 +19,9 @@ map (`docs/anno117/engine/rendering/ANNO117-OCEAN.md`). The viewer's water code 
 `.../ShippedInlandSsr.cs`, `.../ShippedModelWater.cs`, `.../WaterfallVolumeLines.cs`, `.../Passes/WaterPass.cs`,
 `.../Environment/WaterPlane.cs` and `src/IslandEditor.Sequence/IslandWater.cs`.
 
+**Which viewer.** Where the sections 1 to 12 say "the viewer" and name `.cs` files, they mean the old viewer (IslandEditor), which is not in this project; their
+status lines are history. What our program does with water stands in the sections of 2026-12-27 at the end of this map and under "Open issues".
+
 **Provenance.** Built from the game data and the exe over 2026-11-30..2026-12-05: the all-island water read
 (`SequenceCore --water-read`), the water-term scan of the exe, the water debugger, the planar-reflection and inland-water
 audits, the waterfall audit, and the later Binary Ninja decodes. Earlier long-form notes were merged into this map; their
@@ -38,6 +41,7 @@ states the corrected rule and records the old claim in that log.
 
 ## Contents
 
+- [Open issues](#open-issues)
 - [1. System overview](#1-system-overview)
   - [1.1 Water in the engine, by stage](#11-water-in-the-engine-by-stage)
   - [1.2 Passes and frame order](#12-passes-and-frame-order)
@@ -106,6 +110,7 @@ states the corrected rule and records the old claim in that log.
   - [10.1 Ambient selection, graphs and time of day](#101-ambient-selection-graphs-and-time-of-day)
   - [10.2 Sky cube, moon and sun direction](#102-sky-cube-moon-and-sun-direction)
   - [10.3 Wind](#103-wind)
+  - [10.3.1 Job 69: how the wind turns in Anno 1800 (2026-12-27, installed exe, raw `code`; addresses < 0x1478ed000)](#1031-job-69-how-the-wind-turns-in-anno-1800-2026-12-27-installed-exe-raw-code-addresses--0x1478ed000)
   - [10.4 Camera near/far and view-projection](#104-camera-nearfar-and-view-projection)
   - [10.5 Wave clock and cPerlinMovement](#105-wave-clock-and-cperlinmovement)
   - [10.6 Session space vs island-local frame](#106-session-space-vs-island-local-frame)
@@ -130,6 +135,31 @@ states the corrected rule and records the old claim in that log.
   - [B.2 Correction log](#b2-correction-log)
   - [B.3 Old-to-new section map](#b3-old-to-new-section-map)
 - [Appendix C. Companion documents](#appendix-c-companion-documents)
+- [Migrated leads from Old docs (Anno 1800, unconfirmed)](#migrated-leads-from-old-docs-anno-1800-unconfirmed)
+  - [Model water `model_water.fx`: the 20-second idle stop is a viewer choice (job 34, 2026-12-27, PROVEN in installed exe + shipped shader)](#model-water-model_waterfx-the-20-second-idle-stop-is-a-viewer-choice-job-34-2026-12-27-proven-in-installed-exe--shipped-shader)
+  - [Wave particle pass (pass type 9, `CParticleRenderer` phase 1; job 45, 2026-12-27, PROVEN in installed exe + shipped shader)](#wave-particle-pass-pass-type-9-cparticlerenderer-phase-1-job-45-2026-12-27-proven-in-installed-exe--shipped-shader)
+- [1800 ocean water renderer and CWaterManager (job 44, 2026-12-27, installed exe + shipped data)](#1800-ocean-water-renderer-and-cwatermanager-job-44-2026-12-27-installed-exe--shipped-data)
+  - [44.1 Identity, factory and global (PROVEN)](#441-identity-factory-and-global-proven)
+  - [44.2 Vtables and slot bodies (PROVEN)](#442-vtables-and-slot-bodies-proven)
+  - [44.3 Manager object field map (`BADM`, 0x4688 B)](#443-manager-object-field-map-badm-0x4688-b)
+  - [44.4 Full flow (how the manager, ocean renderer, coastal and inland passes fit)](#444-full-flow-how-the-manager-ocean-renderer-coastal-and-inland-passes-fit)
+  - [44.5 Current viewer status and what ships/harbours miss (read-only check 2026-12-27)](#445-current-viewer-status-and-what-shipsharbours-miss-read-only-check-2026-12-27)
+  - [44.6 Residual UNKNOWNs and corrections ledger](#446-residual-unknowns-and-corrections-ledger)
+  - [44.7 What an object's water lacks, and what an open sea would take (renderer chat, 2026-12-27; read, nothing built)](#447-what-an-objects-water-lacks-and-what-an-open-sea-would-take-renderer-chat-2026-12-27-read-nothing-built)
+  - [Model water: every shipped material beside our reader (window chat, 2026-12-27, for the user's question "one water reused everywhere?")](#model-water-every-shipped-material-beside-our-reader-window-chat-2026-12-27-for-the-users-question-one-water-reused-everywhere)
+  - [Model water: the shipped shader beside ours, line by line (renderer chat, 2026-12-27)](#model-water-the-shipped-shader-beside-ours-line-by-line-renderer-chat-2026-12-27)
+
+## Open issues
+
+Of our program (Rust):
+
+- Fog between the camera and an object (`ApplyScattering`) is missing on all models of Anno 1800, not only on water: a job of its own.
+- The sea, rivers, lakes and waterfalls of an island are not drawn. What an open sea would take, 16 parts: "[44.7 What an object's water lacks](#447-what-an-objects-water-lacks-and-what-an-open-sea-would-take-renderer-chat-2026-12-27-read-nothing-built)".
+  The user had the earlier stand-in for the sea removed (2026-12-20) and has not decided on a new one.
+- Object water: four differences between the shipped shader and ours, and what is still to check, in "[Model water: the shipped shader beside ours](#model-water-the-shipped-shader-beside-ours-line-by-line-renderer-chat-2026-12-27)". Job D4 mends 1 to 3.
+
+Of the engine, not found or UNKNOWN: "[44.6 Residual UNKNOWNs](#446-residual-unknowns-and-corrections-ledger)" (installed exe, 2026-12-27) and in "[12.3 Open items](#123-open-items-work-order)" the numbers
+5, 7, 12, 13, 14 and 17. The other numbers of 12.3 are about the old viewer. The "Migrated leads" were never confirmed.
 
 ## 1. System overview
 
@@ -839,7 +869,7 @@ shipped Anno 1800 `.rdp` contains `<ChurnParticle>`. The 11 `.rdp` files (and th
 `very_large_area_water_miss_02` 14, `very_large_area_landr_miss_01` 7, `very_large_area_landr_miss_02` 7,
 `water_effect` 6, `explosion_water_a7_01` 2, `water_effect_animals_01_distortion` 1, `water_shot_miss_01_03` 1,
 `waterfall_foam_wave` 1. Hence the visible ship wake comes from the ship `.cfg`/`.rdp` streams; fountains and buildings
-have no such particles, and `model_water.fx` ignores the surf maps (below). The missing rings around buildings/fountains
+have no such particles, and `model_water.fx` ignores the surf maps (end of this section). The missing rings around buildings/fountains
 are therefore not a missing ship-style particle stream: only the ship/effect streams write into the surf map.
 
 **Window and texel grid (PROVEN).** Water quality applier `0x14f8dc270` writes `settings+0xf8` = 0 / 1536 / 2048
@@ -1977,7 +2007,7 @@ Writers of S`+0x4cf0` (whole-exe scan, `field_writers.py`, 4 hits):
 - `sub_141c5e580` = render message 0x03a SCENE_SET_TIMEOFDAY_INTERPOLATED (0x141c47d98): from-time f, to-time g
   (both clamped 0..1), tick window [t0, t1] against the session tick S`+0x34` minus S`+0x40`; p = clamp((tick - t0) /
   (t1 - t0)); if |g - f| < 0.5, T = f + (g - f)·p; otherwise it goes the short way around the day:
-  T = frac(f + (1 - |g - f|)·p) in the matching direction (floorf at 0x141c5e6af / 0x141c5e6ea). Only applied to the
+  T = frac(f + (1 - |g - f|)·p) in the matching direction (floorf at 0x141c5e6af / 0x141c5e6ea). [marked 2026-12-28 (job 94): raw `code` confirms the handler subtracts `A+0x40` from both tokens and compares `A+0x34` (`0x141c5e5f5`/`0x141c5e606`/`0x141c5e613..61e`), where A is the active `CAmbientSettings`/scene clock (`q[q[0x1462BC7D0]+0x4D60]`, or embedded `[0x1462BC7D0]+0x28` when arg2=-1), not a session tick S; exact formulas and the 100 ms unit are in `ANNO1800-LIGHTING-MAP.md` "The step of the day" (job 94).] Only applied to the
   active session (`rbx == [G+0x4d60]`, 0x141c5e5ef).
 - `sub_14f464830` 0x14f464b2b: the same write done directly when no render session queue exists.
 Every writer then calls `sub_14f9a79e0`(S`+0x4cf4`, T), which fills the day/night split: `+0x4cf4` = T,
@@ -2003,7 +2033,7 @@ Sunrise, Day, Sunset, Night; preset names (0x1450f43d0): Dawn, Day, Dusk, Night.
   -> `+0x38..+0x44`, the four `*Background` -> `+0x48..+0x54`, `GameDaytimeToRendererDaytimeMapInfo` -> `+0x58`
   (`sub_1421a0110`: GametimeSunriseStart, GametimeSunriseEnd, GametimeSunsetStart, GametimeSunsetEnd,
   RendertimeSunriseStart, RenderertimeSunsetStart at +0x0..+0x14).
-- Shipped (assets.xml, GUID 142671): DayCycleDuration 1440000 (so `+0x3c` = 24/14400 h per tick); map info
+- Shipped (assets.xml, GUID 142671): DayCycleDuration 1440000 (so `+0x3c` = 24/14400 h per tick); map info [confirmed 2026-12-28 (job 94): 100 = 100 ms = one fixed 10 Hz game tick (`0x140724435`/`0x14072470a` `64h`), `0x14f466170` divides `DayCycleDuration` (`+0x30` in the 1800 feature record, not +0x48) by 100 with magic `0xA3D70A3D70A3D70B` and stores `24/(D/100)` at `+0x3c`; tokens 100 apart at `0x14099c0e8`/`0x14099c11f`; see `ANNO1800-LIGHTING-MAP.md` "The step of the day".]
   6, 8, 18, 21, 6, 15; FixTimes Dawn 5.68, Day 13, Dusk 21; NightTimespans BeginSunset 19.8, EndSunset 22.8.
 
 **Game hours -> render T** (`sub_14f4654e0`, with a..d = GametimeSunriseStart/End/SunsetStart/End, rs = RendertimeSunriseStart,
@@ -2137,7 +2167,7 @@ cbScattering (+0xc0); `sub_141da2ef0` fills cbScattering and binds the cloud/nig
 | Face loop | `sub_141da2760`: faces 0..5 (`cmp ebx,6` 0x141da2d20), target face i (`sub_141db3080`), technique 0, pass = (face == 3) (`sete dl` 0x141da2c7e), `Draw(4,0)` | EXACT |
 | Bottom face | face 3 drawn only while bit 0 of +0x13c is clear, then set (0x141da28a0..0x141da28b6); cleared only by the effect release `sub_141da2570`. So -Y = pass p1 `psSkyCubeMapGrey` (0.6 grey, sky.fx:105-108), once per effect load; this is the face the capture does not redraw | EXACT (was: all 6 faces with p0 every frame) |
 | cMtxSkyCubeFace | built per face from jump table 0x141da2dec: faces 0/1/5 rotate about Y by `[0x14550e1e4]` -pi/2, `[0x14550d938]` pi/2, `[0x14550db50]` pi (rows (cos,0,sin,0), Y, (-sin,0,cos,0), W); faces 2/3 rotate about X by pi/2, -pi/2 (rows X, (0,cos,-sin,0), (0,sin,cos,0), W); face 4 = identity rows `0x145e64e90`; X/Y/W rows `0x14550e330/e3c0/f350`; stored transposed at +0x80 and copied to cbuffer +0x78 | EXACT, computed from the exe values; maps (x,y,1) to the D3D face directions (+X,-X,+Y,-Y,+Z,-Z) |
-| Mips | post-face loop `0x141da2db2`: texture vtable `+0xa0` forwards to the active renderer's mip generator; see the native dispatch trace below | CLOSE: viewer uses the captured 12 array dispatches; the two executable generator variants select different handles, so the exact variant selection for the capture still needs reconciliation |
+| Mips | post-face loop `0x141da2db2`: texture vtable `+0xa0` forwards to the active renderer's mip generator; see the native dispatch trace in this section | CLOSE: viewer uses the captured 12 array dispatches; the two executable generator variants select different handles, so the exact variant selection for the capture still needs reconciliation |
 | Dome | `sub_141eaea60(latitude [0x14550d57c] pi/32, longitude [0x14550d5fc] pi/16)`: 0x21 rings x 0x21 columns, vertex (sin b sin a, cos a, cos b sin a, 0); 16-bit strip (k, k+0x21) for every ring but 0x20; 0x441 vertices, 0x840 indices (`SkyVB`/`SkyIB`) | EXACT geometry, read from the exe (`SkySphereMesh.Build`), drawn as a 16-bit TriStrip (was a 48x24 viewer sphere) |
 | Sky box draw | `sub_141dc2670` (skipped when `sub_141d894b0([0x1462bc6e8]) == 4`): bind SkyVB/SkyIB, sky.fx technique 2 `SkyBoxAtmosphere` every pass, `DrawIndexed(IB bytes/stride, 0, VB bytes/stride, 0)` | Shipped technique and dome verified on `ggj_l_01` (build 9, run `e74e568d`: 2,112 strip indices); full sky parity still open |
 | Sky constants | `cMtxSkyRotDay` / `cMtxSkyRotNight` / `cSkyCloudDensity` (cbPerFrame, constants.fxh:85-87) from the session clock writer `0x141e95bc0` (2pi `[0x14550dc44]`, 0.5 `[0x14550d700]`) and `<SkyCloudDensity>` (CAmbientSettings+0x3b0); read by ComputeSkyBoxColor in the sky box, the moon and every water reflection (water_ocean.fx:369, water_inland_water.fx:400/807) | FIXED 2026-12-01: the shipped frame block never wrote them, so every shipped water reflection sampled the cloud and night cubes along a zero direction with cloud density 0 |
@@ -2530,6 +2560,8 @@ session (static evidence only: no writer found), and the build schedule of `cUnd
 
 ### 12.1 Implementation map
 
+Of the old viewer (IslandEditor), which is not in this project.
+
 | area | viewer files | status | remaining |
 |---|---|---|---|
 | ocean surface | `Rendering/Dx12Viewer.EngineOcean.cs`, `Dx12Viewer.EngineOceanPatches.cs`, `Rendering/ShippedOceanFftChain.cs` | EXACT (cascade, cull, index sets, draw) | viewport in scaled/cropped modes (NOT APPLICABLE: viewer renders at full output size) |
@@ -2588,6 +2620,8 @@ reported NOT FOUND.
   be run, i.e. Anno 117 sessions or a missing exe.
 
 ### 12.3 Open items (work order)
+
+Of the old viewer, as of 2026-12-05; what is open today stands under "Open issues" at the top.
 
 Ordered by frame impact. Each item names the stage that is missing and the section that holds the evidence.
 
@@ -2791,7 +2825,7 @@ view-box test `sub_141fb4b90`; inland water `sub_141cdd240`/`sub_141cdd150`; ref
 underwater builder gate `0x141da71d0`; `sub_141e42910` (river -> cbInlandWater), `sub_141e42360` (inland SSR);
 `sub_141e678a0` (water quality); wave clock `sub_141daa5b0`; sky `sub_141da2760`, `sub_141da2ef0`. Not seen (203):
 load-time code ran before the recording; absence in a few frames is not proof that code never runs. A recording is
-a lead: every statement above about what the code does is from the static analysis already in this map.
+a lead: every statement of this map about what the code does is from the static analysis already in this map.
 
 ### B.2 Correction log
 
@@ -12301,13 +12335,13 @@ Counted in the installed game's files and read in today's exe; nothing here was 
 - **Not checked here:** `rust/render/shaders/scene.frag` line by line beside the shipped shader; any picture. A suspect
   for the renderer chat: `water()` in `rust/render/src/looks.rs` hands 0.0 to the shader where a number is None; with the
   defaults above that should not happen for Anno 1800, but then it must be NOT FOUND and not 0.
-- **Other water of the game that an object does not carry** (sections 5 to 9 above, older notes, not read again): the
+- **Other water of the game that an object does not carry** (sections 5 to 9 of this map, older notes, not read again): the
   ocean, rivers and lakes, waterfalls as particles. Around an object our program draws a stand-in sea, not the ocean.
 
 ### Model water: the shipped shader beside ours, line by line (renderer chat, 2026-12-27)
 
-Read whole: `model_water.fx` of Anno 1800 and what it includes, beside `rust/render/shaders/scene.frag` (v0.0.14; line numbers of that version). Nothing of
-the differences below is mended yet.
+Read whole: `model_water.fx` of Anno 1800 and what it includes, beside `rust/render/shaders/scene.frag` (v0.0.14; line numbers of that version). Differences 1 to 3 are
+mended on the branch of `drawing` (D4), not in `main` on 2026-12-28.
 
 | Field or step | shipped line | our line | |
 |---|---|---|---|

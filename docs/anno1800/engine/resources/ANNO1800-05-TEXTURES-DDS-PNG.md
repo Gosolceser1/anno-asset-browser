@@ -1,5 +1,22 @@
 # Anno 1800 — textures: DDS reader, shipped DDS formats, codec audit, texture upload
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [0. Section map](#0-section-map)
+- [1. Shipped DDS population (data, CONFIRMED)](#1-shipped-dds-population-data-confirmed)
+- [2. Engine DDS reader `0x141db9090` and the format tables](#2-engine-dds-reader-0x141db9090-and-the-format-tables)
+- [3. Runtime texture classes and streaming (RD3D-TEXTURES, 2026-11-03)](#3-runtime-texture-classes-and-streaming-rd3d-textures-2026-11-03)
+- [4. GPU upload and mip generation](#4-gpu-upload-and-mip-generation)
+- [5. Block-codec audit (engine) — no CPU codec, CONFIRMED](#5-block-codec-audit-engine--no-cpu-codec-confirmed)
+- [6. Viewer DDS paths vs the engine (`src/`, 2026-11-08 / 2026-11-10 audit)](#6-viewer-dds-paths-vs-the-engine-src-2026-11-08--2026-11-10-audit)
+- [7. Reproduction](#7-reproduction)
+- [C. Corrections](#c-corrections)
+- [O. Open](#o-open)
+- [N. Not carried](#n-not-carried)
+- [Z. Proposed ledger rows](#z-proposed-ledger-rows)
+<!-- contents: end -->
+
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno1800/ANNO1800-05-TEXTURES-DDS-PNG.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
 
 Game: 1800        Topic: readers / renderer (textures)

@@ -1,5 +1,19 @@
 # Anno 117 — the island family
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [0. Method and what was measured](#0-method-and-what-was-measured)
+- [1. Inventory — the whole population](#1-inventory--the-whole-population)
+- [2. `.a7minfo` — the island index record](#2-a7minfo--the-island-index-record)
+- [3. `.a7m` — the island bundle](#3-a7m--the-island-bundle)
+- [4. Pages and levels — the LOD ladder](#4-pages-and-levels--the-lod-ladder)
+- [5. `.a7me`, `.a7t`, `.a7te`, `.a7tinfo`](#5-a7me-a7t-a7te-a7tinfo)
+- [6. Can the existing Anno 1800 reader read a 117 island?](#6-can-the-existing-anno-1800-reader-read-a-117-island)
+- [7. What is not established](#7-what-is-not-established)
+- [8. Evidence index](#8-evidence-index)
+<!-- contents: end -->
+
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/04-ISLANDS.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
 
 Game: 117        Topic: island
@@ -15,7 +29,7 @@ the file and the field or offset it came from; anything inferred is marked `INFE
 claims state the scan. Scratch scripts and extractions live in
 `%TEMP%\opencode\anno117\islands\` (listed in §8).
 
-The companion file **[islands-117.csv](islands-117.csv)** is the complete enumeration: one row per
+The companion file **islands-117.csv (`islands-117.csv`, not in this project)** is the complete enumeration: one row per
 shipped record of the family, 872 rows, no sample.
 
 | column | meaning |

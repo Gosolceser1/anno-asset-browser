@@ -1,5 +1,21 @@
 # Anno 117 — TAA (Anti-Aliasing level 0: deferred shading + SMAA T2x temporal AA)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. What "Anti-Aliasing 0" is](#1-what-anti-aliasing-0-is)
+- [2. Entry points](#2-entry-points)
+- [3. Shader and defines](#3-shader-and-defines)
+- [4. Render targets and textures created by the SMAA manager](#4-render-targets-and-textures-created-by-the-smaa-manager)
+- [5. The passes (shader data flow, PROVEN from `smaa.fx`)](#5-the-passes-shader-data-flow-proven-from-smaafx)
+- [6. Jitter — the list of shifts and who writes it into the matrix](#6-jitter--the-list-of-shifts-and-who-writes-it-into-the-matrix)
+- [7. How much history is kept and what drops it](#7-how-much-history-is-kept-and-what-drops-it)
+- [8. Place of the pass and what the viewer does](#8-place-of-the-pass-and-what-the-viewer-does)
+- [9. Open / not decoded](#9-open--not-decoded)
+- [10. The passes as the viewer builds them](#10-the-passes-as-the-viewer-builds-them)
+- [11. CPostEffectManager and SMAA: owner, constants, subsamples and cut-out edges (job 105, 2026-12-27, installed exe + shipped `smaa.fx`)](#11-cposteffectmanager-and-smaa-owner-constants-subsamples-and-cut-out-edges-job-105-2026-12-27-installed-exe--shipped-smaafx)
+<!-- contents: end -->
+
 Read from the installed `Anno117.exe` (2026-12-10, same file as the game) with `anno_research 117 code`,
 `bytes`, `refs`, `writers` and the shipped shader `data/shaders/fx/smaa.fx` (2814 lines, extracted
 from the archives). Date: 2026-12-26. Every address here is a run-time address of the installed exe.

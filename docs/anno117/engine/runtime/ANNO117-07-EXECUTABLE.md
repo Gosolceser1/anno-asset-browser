@@ -1,5 +1,21 @@
 # Anno 117 — the executable
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. PE facts](#1-pe-facts)
+- [2. String scan — method and totals](#2-string-scan--method-and-totals)
+- [3. The RDA / FileDB layer](#3-the-rda--filedb-layer)
+- [4. The renderer](#4-the-renderer)
+- [5. Version and identity](#5-version-and-identity)
+- [6. Compared with `Anno1800.exe`](#6-compared-with-anno1800exe)
+- [7. What the string table tells you about structure](#7-what-the-string-table-tells-you-about-structure)
+- [8. Absence claims — exact scans](#8-absence-claims--exact-scans)
+- [9. What a Ghidra pass on `Anno117.exe` would have to answer first](#9-what-a-ghidra-pass-on-anno117exe-would-have-to-answer-first)
+- [10. Evidence index](#10-evidence-index)
+- [11. Deliverables, the five findings that matter, and what is still open](#11-deliverables-the-five-findings-that-matter-and-what-is-still-open)
+<!-- contents: end -->
+
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
 
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/07-EXECUTABLE.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
@@ -27,8 +43,8 @@ Companion data files:
 
 | file | rows | content |
 |---|---:|---|
-| [exe-classes.csv](exe-classes.csv) | 3,435 | every `namespace::Class::Method`-shaped string: `scope,offset,count` |
-| [exe-paths.csv](exe-paths.csv) | 433 | every string containing `data/`, `shared/` or `filebrowsercache/`: `path,offset,encoding` |
+| exe-classes.csv (`exe-classes.csv`, not in this project) | 3,435 | every `namespace::Class::Method`-shaped string: `scope,offset,count` |
+| exe-paths.csv (`exe-paths.csv`, not in this project) | 433 | every string containing `data/`, `shared/` or `filebrowsercache/`: `path,offset,encoding` |
 
 ---
 
@@ -480,7 +496,7 @@ adjacency in a string table, **not** a call relationship (marked INFERRED where 
 | `mod-loader.log` | 88,737,096 / `0x54A0548` | a | `rdsdk::CModArchive::Init` @ 88,737,016 |
 | `active-profile.txt` | 88,736,864 / `0x54A0460` | u | `rdsdk::CInOutBinary::WriteToFile` @ 88,735,984 |
 
-**Correction to [FORMAT-SURVEY.md](FORMAT-SURVEY.md) §4:** that document gives the wide
+**Correction to FORMAT-SURVEY.md (`FORMAT-SURVEY.md`, not in this project) §4:** that document gives the wide
 `maindata/checksum_h.db` string as `0x54A3792`. The string starts at `0x54A3780` (88,749,952);
 `0x54A3792` is 18 bytes into it. Byte-verified: at `0x54A3780` the bytes are
 `6d 00 61 00 69 00 6e 00 …` (`m\0a\0i\0n\0…`). The salt offset (`0x54A3690`) and the
@@ -613,7 +629,7 @@ per-domain set (`RT_TERRAIN`, `RT_WATER`, `RT_MODEL`, `RT_PROP`, `RT_SKY`, `RT_C
 ```
 
 Anno 1800 has `cbTerrainNode` exactly (see
-[READER-CBTERRAINNODE.md](../anno1800/readers/READER-CBTERRAINNODE.md), b1 of the terrain pass);
+READER-CBTERRAINNODE.md (`../anno1800/readers/READER-CBTERRAINNODE.md`, not in this project), b1 of the terrain pass);
 **117 has no exact `cbTerrainNode`** — its nearest name is `cbTerrainNodeShadowCulled`, plus a
 separate `cbTerrainShadowCull`. Whether that is the same 60-byte b1 block under a new name, or a
 new block, cannot be answered from strings.
@@ -817,14 +833,14 @@ dispatcher was read, so this is name-level only.
 * `filebrowsercache` (88,734,024) is immediately followed by `data/base/config/file_browser_patterns.xml`
   (88,734,064) and the archive-map names `Buffer` / `CArchive` / `ArchiveMap` / `FileMap`
   (88,734,160 … 88,734,200), matching the shipped `file_browse_patterns` archive and the flat
-  `ArchiveMap > FileMap` schema of [02-INDEX.md](02-INDEX.md).
+  `ArchiveMap > FileMap` schema of [02-INDEX.md](../resources/ANNO117-02-INDEX.md).
 * The FileDB attribute names 117's reader must accept are all present as literals in the same
   block: `FileName` (88,736,176), `Position` (88,736,192), `ArchiveFileIndex` (88,736,208),
   `UncompressedSize` (88,736,232), `CompressedSize` (88,736,256), `ModificationTime` (88,736,280),
   `PathMap` (88,736,304), `ResidentBufferIndex` (88,736,312), `BrowsePattern` (88,736,352),
   `BrowserPatterns` (88,736,368), `Pattern` (88,736,384), `SearchSubDirs` (88,736,392).
   Note `ResidentBufferIndex` **is** still a name in 117 — it just is not emitted by 117's records
-  (see [02-INDEX.md](02-INDEX.md)); do not infer the schema from this list.
+  (see [02-INDEX.md](../resources/ANNO117-02-INDEX.md)); do not infer the schema from this list.
 
 ---
 
@@ -860,7 +876,7 @@ scan. Everything in §8 is "not found in the string table", never "does not exis
 > the **call graph**: some `E8 rel32` targets are patched at load, so `xref`/`callees` are empty and
 > a call target read from disk can point outside the image. So item 1 below is a blocker for
 > *call-graph* work, not for string-anchored work. Recipe and first results:
-> [10-GHIDRA.md](10-GHIDRA.md).
+> 10-GHIDRA.md (`10-GHIDRA.md`, not in this project).
 
 In dependency order — each item blocks the next:
 
@@ -996,7 +1012,7 @@ other document were left untouched.
     archives does that produce at runtime? Does it include `maindata/benchmark.rda`?
 11. `ifo_checksum.db` — only `[IFO] Failed to find ifo checksum in ifo_checksum.db` and
     `ifo_checksum_debug.txt` name it; which code reads it, and what does `3368597954` cover?
-    ([FORMAT-SURVEY.md](FORMAT-SURVEY.md) §7 still lists this as UNKNOWN.)
+    (FORMAT-SURVEY.md (`FORMAT-SURVEY.md`, not in this project) §7 still lists this as UNKNOWN.)
 12. Why is `file_h.db` 4× smaller than 1800's while the install is 2× larger? Still open from
     FORMAT-SURVEY §7, and the exe does not answer it.
 13. Is `ResidentBufferIndex` still written by 117's writer (it is still a literal at 88,736,312),

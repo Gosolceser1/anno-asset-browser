@@ -238,20 +238,23 @@ pub fn plain(color: [f64; 3]) -> Material {
 fn gathered(name: &str, opening: &Opening, place: Place, game: &Game) -> Parts {
     let dice = Dice::of(name);
     let random = &|| dice.roll();
+    let ruin = crate::as_ruin::of(name, opening.picks, game, random);
     let play = Play {
         sequence: opening.picks.sequence.or(opening.starts),
         preferred: opening.names.preferred(),
+        placed: ruin.as_ref().map_or(0, |own| own.raised),
         ..Play::default()
     };
     let wish = Wish { play, variant: 0, ground: opening.picks.height(), random };
+    let mounts = ruin.as_ref().map(|own| own.mounts(&opening.mounts, game));
     let around = Around {
-        people: opening.people.as_deref(),
-        mounts: &opening.mounts,
+        people: opening.people.as_deref().filter(|_| ruin.is_none()),
+        mounts: mounts.as_deref().unwrap_or(&opening.mounts),
         state: opening.picks.state,
         place,
         ..Around::default()
     };
-    whole(name, &around, &wish, game)
+    whole(ruin.as_ref().map_or(name, |own| &own.file), &around, &wish, game)
 }
 
 fn told_still(why: &&str) {
@@ -891,6 +894,7 @@ impl Model {
         }
         // After the list of models, whose names stay those of the .cfg.
         self.plays.ships.clone_from(&opening.ships);
+        self.plays.are_troops = opening.are_troops;
         self.plays.levels = crate::plays::takes_level(opening.picks.level, &mut found, making.game);
         self.standing = std::mem::take(&mut found.standing);
         self.lamps = Lamplight::of(&found, making.game);

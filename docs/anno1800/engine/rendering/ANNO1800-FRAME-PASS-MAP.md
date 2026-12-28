@@ -1,5 +1,18 @@
 # Anno 1800 frame and pass map (CRenderEngine frame, passes, job system, D3D12 submission, render targets)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. Frame execution and frame order](#1-frame-execution-and-frame-order)
+- [2. Pass registration, pass graph and executor](#2-pass-registration-pass-graph-and-executor)
+- [3. Render targets](#3-render-targets)
+- [4. Submission, culling and render messages](#4-submission-culling-and-render-messages)
+- [5. Shaders and post-processing](#5-shaders-and-post-processing)
+- [6. CRenderEngine and renderer classes](#6-crenderengine-and-renderer-classes)
+- [7. Public-source cross-check](#7-public-source-cross-check)
+- [8. Movement between two pictures, and the depth that is drawn once (2026-12-27)](#8-movement-between-two-pictures-and-the-depth-that-is-drawn-once-2026-12-27)
+<!-- contents: end -->
+
 Scope: Anno 1800 (Anno1800.exe). Merged from Old docs (testings/AGENT-ENDFRAME, AGENT-JOB, AGENT-PASS0, AGENT-SUBMIT, CRENDERENGINE, FXO-RENDER-TARGETS). All entries are leads to re-confirm in the exe per AGENTS.md 3; labels as given by the old docs. Lines marked Contradiction are conflicting leads (from Old docs) recorded side by side.
 
 Also merged: former ANNO1800-RENDER-PASS-MAP.md (deleted) (render pass registration, order and per-pass behaviour; batches 25/26/34/36). Anno 1800 render pass registration, order and per-pass behaviour. Facts migrated from Old docs keep their evidence labels and src citations; [LEAD (old doc, unconfirmed)] entries are leads to confirm in Anno1800.exe (AGENTS.md 3).

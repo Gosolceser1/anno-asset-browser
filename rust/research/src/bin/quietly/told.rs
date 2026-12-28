@@ -32,9 +32,7 @@ pub struct Line {
 
 impl Line {
     fn text(&self, folder: &str) -> String {
-        let words: Vec<_> = self.command.iter().map(|own| own.to_string_lossy()).collect();
-        let command = words.join(" ").replace(['\r', '\n'], " ");
-        let command: String = command.chars().take(LONGEST).collect();
+        let command = in_a_line(&self.command);
         let notes = if self.notes.is_empty() {
             String::new()
         } else {
@@ -49,17 +47,23 @@ impl Line {
 
     /// Nothing stops because of it: a log that cannot be written is left out.
     pub fn writes(&self) {
-        let Some(file) = file() else { return };
+        let Some(file) = beside("quietly.log") else { return };
         let folder = std::env::current_dir().map_or(String::new(), |own| own.display().to_string());
         _ = adds(&file, &self.text(&folder));
     }
 }
 
-/// logs/quietly.log, from tools/dev/quietly.exe.
-fn file() -> Option<PathBuf> {
+/// The words of a command, as many as there is room for.
+pub fn in_a_line(command: &[OsString]) -> String {
+    let words: Vec<_> = command.iter().map(|own| own.to_string_lossy()).collect();
+    words.join(" ").replace(['\r', '\n'], " ").chars().take(LONGEST).collect()
+}
+
+/// A file in logs/ of the project, from tools/dev/quietly.exe.
+pub fn beside(name: &str) -> Option<PathBuf> {
     let own = std::env::current_exe().ok()?;
     let folder = own.ancestors().nth(3)?.join("logs");
-    folder.is_dir().then(|| folder.join("quietly.log"))
+    folder.is_dir().then(|| folder.join(name))
 }
 
 fn adds(file: &Path, line: &str) -> std::io::Result<()> {

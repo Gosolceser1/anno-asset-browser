@@ -14,8 +14,11 @@ const fn named(number: u8, prop: Prop, whole: bool) -> Numbered {
     Numbered { number, prop, whole }
 }
 
+/// "Motion Source" in the XML files beside the banks (LibId 26804226).
+const MOTION: u32 = 0x0199_0002;
+
 /// AkPropID_168 of wwiser.
-pub(crate) const PROPS: [Numbered; 15] = [
+pub(crate) const PROPS: [Numbered; 16] = [
     named(0x00, Prop::Volume, false),
     named(0x01, Prop::Pitch, false),
     named(0x02, Prop::Filter(Filter::Own(Pass::Low)), false),
@@ -27,6 +30,7 @@ pub(crate) const PROPS: [Numbered; 15] = [
     named(0x0f, Prop::Filter(Filter::Bus(Pass::Low)), false),
     named(0x10, Prop::Shelf, false),
     named(0x24, Prop::InitialDelay, false),
+    named(0x38, Prop::Stretch, false),
     named(0x3a, Prop::Delay, true),
     named(0x3c, Prop::Probability, false),
     named(0x4a, Prop::Loop, true),
@@ -155,7 +159,7 @@ fn sound(from: &mut Reader) -> Result<Object, String> {
     from.skip(8)?;
     let is_speech = from.u8()? & 1 != 0;
     let silence = silence(from, plugin)?;
-    let source = Source { plugin, stream, media, silence, is_speech };
+    let source = Source { plugin, stream, media, silence, is_speech, is_motion: plugin == MOTION };
     Ok(node(from)?.with(What::Sound(source)))
 }
 

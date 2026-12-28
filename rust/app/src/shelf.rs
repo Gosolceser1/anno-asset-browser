@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use anno_files::catalogue::{Catalogue, Thing};
 use anno_files::clock::Clock;
-use anno_files::extract::{Named, named_by};
+use anno_files::extract::{self, Named, named_by};
 use anno_files::game::{Game, Which};
 use anno_files::options_menu::Menu;
 use anno_files::plans::Rules;
@@ -61,24 +61,39 @@ pub struct Shelf {
     light: Mutex<Option<(Asked, Day)>>,
 }
 
+/// So many numbers of an object are told in a line.
+const MOST_GUIDS: usize = 6;
+
+/// Which files the objects of the *catalogue* name.
+fn named_in(catalogue: &Catalogue, said: extract::Said) -> Named {
+    let looks: Vec<&[String]> = catalogue.things.iter().map(|own| &own.files[..]).collect();
+    named_by(said, &looks, &catalogue.others)
+}
+
 impl Shelf {
     pub fn read(folder: &std::path::Path) -> Result<Self, String> {
-        Self::read_told(folder, &|_, _| ())
+        Self::made(Game::anew_told(folder, &|_, _| ())?, false)
     }
 
-    /// The same; *told* hears how many of the game's archives are read, of how many
-    /// (`Game::anew_told`).
+    /// The same for the window; *told* hears how many of the game's archives are read, of how many
+    /// (`Game::anew_told`). Which files the objects name is read beside the rest: the list asks
+    /// `whose` at once.
     pub fn read_told(folder: &Path, told: &anno_files::archive::Told) -> Result<Self, String> {
-        let game = Game::anew_told(folder, told)?;
+        Self::made(Game::anew_told(folder, told)?, true)
+    }
+
+    fn made(game: Arc<Game>, is_listed: bool) -> Result<Self, String> {
         game.unread().iter().for_each(|own| say(&own.told()));
         let graphics = Graphics::read(&game);
         crate::language::counts(&game, graphics.saved());
-        let (catalogue, regions) = std::thread::scope(|own| {
+        let (catalogue, regions, said) = std::thread::scope(|own| {
+            let said = is_listed.then(|| own.spawn(|| extract::said(&game)));
             let regions = own.spawn(|| Regions::open(&game));
             // The first object would have to wait for them.
             own.spawn(|| _ = game.shaders());
             let catalogue = Catalogue::read(&game);
-            (catalogue, regions.join().unwrap_or_else(|_| Err("stopped with an error".into())))
+            let regions = regions.join().unwrap_or_else(|_| Err("stopped with an error".into()));
+            (catalogue, regions, said.and_then(|own| own.join().ok()))
         });
         let regions = regions.map_err(|why| say(&format!("NOT FOUND: the regions: {why}")));
         let (regions, clock) = regions.ok().unzip();
@@ -86,13 +101,15 @@ impl Shelf {
         if clock.is_none() {
             say("NOT FOUND: the clock of the game, so there is no dawn, dusk and night");
         }
-        let (owners, named, whole, sounds, thrown, menus, plans, light) = Default::default();
+        let (owners, whole, sounds, thrown, menus, plans, light) = Default::default();
         let graphics = Mutex::new(graphics);
         // With a damaged archive the reason is that one, and not the file that is not found.
         let catalogue = catalogue.map_err(|why| {
             let damaged = game.unread().iter().map(|own| format!("\n{}", own.why));
             why + &damaged.collect::<String>()
         })?;
+        let named = said.map(|own| named_in(&catalogue, own));
+        let named = named.map_or_else(OnceLock::new, OnceLock::from);
         catalogue.names_told.iter().chain(&catalogue.scenarios_told).for_each(|own| say(own));
         Ok(Self {
             catalogue,
@@ -115,10 +132,8 @@ impl Shelf {
     /// the .cfg of one that the data of the game does not name. None: there is none.
     pub fn whose(&self, file: &str) -> Option<&[String]> {
         let Catalogue { things, others, .. } = &self.catalogue;
-        let named = self.named.get_or_init(|| {
-            let looks: Vec<&[String]> = things.iter().map(|own| &own.files[..]).collect();
-            named_by(&self.game, &looks, others)
-        });
+        let read = || named_in(&self.catalogue, extract::said(&self.game));
+        let named = self.named.get_or_init(read);
         let own = named.owner(file)?;
         Some(match own.checked_sub(things.len()) {
             None => &things[own].files,
@@ -151,6 +166,28 @@ impl Shelf {
         }
         let has = |own: &&Thing| own.files.iter().any(|own| own.eq_ignore_ascii_case(file));
         self.catalogue.things.iter().find(has).map(|own| own.name.as_str())
+    }
+
+    /// The objects that the search of the list finds by *text*, by the names on the screen, with their files: lines
+    /// for a reader, no more than *most* objects. None: it finds none.
+    pub fn called(&self, text: &str, most: usize) -> Option<Vec<String>> {
+        let own = self.catalogue.search(text).things;
+        if own.is_empty() {
+            return None;
+        }
+        let mut lines = vec![format!("{} object(s) called or described so in the list", own.len())];
+        if own.len() > most {
+            lines.push(format!("  showing the first {most}"));
+        }
+        lines.push(String::new());
+        for one in own.into_iter().take(most) {
+            let guids: Vec<String> = one.guids.iter().take(MOST_GUIDS).map(i64::to_string).collect();
+            let more = if one.guids.len() > MOST_GUIDS { " ..." } else { "" };
+            lines.push(format!("  {}  ({}; GUID {}{more})", one.name, one.group, guids.join(", ")));
+            lines.extend(one.files.iter().map(|own| format!("    {own}")));
+        }
+        lines.push(String::new());
+        Some(lines)
     }
 
     /// With its archives in another order, as long as nobody else has the game.

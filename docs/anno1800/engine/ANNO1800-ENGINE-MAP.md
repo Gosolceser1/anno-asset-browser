@@ -1,5 +1,21 @@
 # Anno 1800 engine architecture — reconstruction map
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [The whole run, from start to finished picture (Anno 1800, 2026-12-27)](#the-whole-run-from-start-to-finished-picture-anno-1800-2026-12-27)
+- [1. Layer model (what the exe calls what)](#1-layer-model-what-the-exe-calls-what)
+- [2. Bootstrap and lifetime (render engine)](#2-bootstrap-and-lifetime-render-engine)
+- [3. Manager registry: the engine's systems (PROVEN type ids)](#3-manager-registry-the-engines-systems-proven-type-ids)
+- [4. Render pass system (the frame graph)](#4-render-pass-system-the-frame-graph)
+- [5. Resource pipeline (file → data → GPU)](#5-resource-pipeline-file--data--gpu)
+- [6. Session/world layer (`rdgs`)](#6-sessionworld-layer-rdgs)
+- [7. Cross-layer flows (the pipelines the reader must reproduce)](#7-cross-layer-flows-the-pipelines-the-reader-must-reproduce)
+- [7b. Naming evidence in the database (2026-12-05)](#7b-naming-evidence-in-the-database-2026-12-05)
+- [8. Coverage and open work (see the ledger for per-system status)](#8-coverage-and-open-work-see-the-ledger-for-per-system-status)
+- [9. Migrated findings (from Old docs)](#9-migrated-findings-from-old-docs)
+<!-- contents: end -->
+
 Living engine map for Anno1800.exe. It records the engine's systems and their relationships, not single functions:
 Engine → Systems → Managers → Components → Data loaders → Runtime objects → Execution pipelines. Every row cites
 the exe evidence (function / vtable / global / instruction) and the shipped data it consumes. Per-system functional

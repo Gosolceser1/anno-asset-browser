@@ -1,5 +1,26 @@
 # Anno 1800 TextureManager (RTTI ZIH)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [How the system works (plain words)](#how-the-system-works-plain-words)
+- [1. Identity and purpose](#1-identity-and-purpose)
+- [2. Responsibilities](#2-responsibilities)
+- [3. Operations](#3-operations)
+- [4. Internal state and ownership](#4-internal-state-and-ownership)
+- [5. Resources](#5-resources)
+- [6. Dependencies](#6-dependencies)
+- [7. Events](#7-events)
+- [8. Lifecycle](#8-lifecycle)
+- [9. Runtime behaviour](#9-runtime-behaviour)
+- [10. Failure handling](#10-failure-handling)
+- [11. Supporting classes and symbols](#11-supporting-classes-and-symbols)
+- [12. Evidence and unresolved questions](#12-evidence-and-unresolved-questions)
+- [13. Completeness matrix](#13-completeness-matrix)
+- [14. Migrated findings from Old docs](#14-migrated-findings-from-old-docs)
+- [Player-logo lookup in the atlas (E29, 2026-12-26)](#player-logo-lookup-in-the-atlas-e29-2026-12-26)
+<!-- contents: end -->
+
 Functional reconstruction of the render-engine texture manager of Anno1800.exe. Sources: the class recovery
 (`research/anno1800/engine/managers/dossiers/CTextureManager__ZIH.*`), Binary Ninja through the job bridge (decompile / disasm / xrefs), and
 byte reads of `tools/Anno1800.exe` (vtable slots, rip-relative targets, string references). Archive checks with

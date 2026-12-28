@@ -15,6 +15,105 @@ is done.
 | Not needed any more | 83 |
 | Run inside Blender: stay Python | 70 |
 
+## Contents
+
+- [Open issues](#open-issues)
+- [What a user would notice, the largest first](#what-a-user-would-notice-the-largest-first)
+- [Tried in the window (the check before the Python window may go)](#tried-in-the-window-the-check-before-the-python-window-may-go)
+- [The window, compared by reading (second check, texts)](#the-window-compared-by-reading-second-check-texts)
+- [The window, compared by reading (third check, what a click does)](#the-window-compared-by-reading-third-check-what-a-click-does)
+- [The window, compared by reading (fourth check, limits and what a click changes; 2026-12-26, 17:43)](#the-window-compared-by-reading-fourth-check-limits-and-what-a-click-changes-2026-12-26-1743)
+- [The second check, in the running window (since 2026-12-27, evening)](#the-second-check-in-the-running-window-since-2026-12-27-evening)
+  - [The thirteen parts and what was seen of each (W8)](#the-thirteen-parts-and-what-was-seen-of-each-w8)
+  - [Assets page (part 1)](#assets-page-part-1)
+  - [Extract page, Tools and Output (parts 2 and 3)](#extract-page-tools-and-output-parts-2-and-3)
+  - [Info and the small windows (part 5)](#info-and-the-small-windows-part-5)
+  - [Bars, menus, keys, scenes, export, shows (parts 4, 6 to 12)](#bars-menus-keys-scenes-export-shows-parts-4-6-to-12)
+  - [What ends a job](#what-ends-a-job)
+  - [The Debug report, list by list (W3)](#the-debug-report-list-by-list-w3)
+  - [Light settings, control by control (W4)](#light-settings-control-by-control-w4)
+  - [The menu Light (W4)](#the-menu-light-w4)
+  - [The menu View and its keys (W4)](#the-menu-view-and-its-keys-w4)
+- [Light and graphics panels, control by control (2026-12-27, 03:45)](#light-and-graphics-panels-control-by-control-2026-12-27-0345)
+- [3D view: menus and bars, entry by entry (2026-12-27, 03:50)](#3d-view-menus-and-bars-entry-by-entry-2026-12-27-0350)
+- [3D view: the small windows, control by control (2026-12-27, 03:55)](#3d-view-the-small-windows-control-by-control-2026-12-27-0355)
+- [The shows: menu and controls, entry by entry (2026-12-27, 04:05)](#the-shows-menu-and-controls-entry-by-entry-2026-12-27-0405)
+- [Files that are no models: the previews, control by control (2026-12-27, 04:00)](#files-that-are-no-models-the-previews-control-by-control-2026-12-27-0400)
+- [Extract page, control by control (2026-12-27)](#extract-page-control-by-control-2026-12-27)
+- [Tools and Output pages, control by control (2026-12-27)](#tools-and-output-pages-control-by-control-2026-12-27)
+- [The reports of the checks, line by line (2026-12-27)](#the-reports-of-the-checks-line-by-line-2026-12-27)
+- [The Assets page, control by control (2026-12-27)](#the-assets-page-control-by-control-2026-12-27)
+- [Archives, extraction, names, sounds, export: what is still Python only (2026-12-28, files chat)](#archives-extraction-names-sounds-export-what-is-still-python-only-2026-12-28-files-chat)
+- [Getting files out: extract, export, Blender, control by control (2026-12-27)](#getting-files-out-extract-export-blender-control-by-control-2026-12-27)
+  - [What differs, the largest first](#what-differs-the-largest-first)
+  - [Extract](#extract)
+  - [Only its pictures](#only-its-pictures)
+  - [Export GLB…](#export-glb)
+  - [Blender](#blender)
+  - [A sound file](#a-sound-file)
+  - [What an extraction leaves on the disk](#what-an-extraction-leaves-on-the-disk)
+  - ["Files that patches replaced" (F8): the pages for the browser](#files-that-patches-replaced-f8-the-pages-for-the-browser)
+  - [What moves: package_motion.py beside desk/motions.rs (second half of the Debug report)](#what-moves-package_motionpy-beside-deskmotionsrs-second-half-of-the-debug-report)
+  - [The two reports line by line: package_debug.py, anim_debug.py, debug_tools.py beside desk/missing.rs, census.rs, health.rs](#the-two-reports-line-by-line-package_debugpy-anim_debugpy-debug_toolspy-beside-deskmissingrs-censusrs-healthrs)
+- [The frame of the window: menus, status bar, dialogs, keys, what is kept (2026-12-27)](#the-frame-of-the-window-menus-status-bar-dialogs-keys-what-is-kept-2026-12-27)
+  - [What differs, the largest first](#what-differs-the-largest-first-1)
+  - [Menus](#menus)
+  - [Status at the top right](#status-at-the-top-right)
+  - [Start and switch of the game](#start-and-switch-of-the-game)
+  - [Questions and boxes](#questions-and-boxes)
+  - [Keys of the whole window](#keys-of-the-whole-window)
+  - [What is kept between two starts](#what-is-kept-between-two-starts)
+- [Tooltips, hints, scenes, favourites, drag and drop (2026-12-27)](#tooltips-hints-scenes-favourites-drag-and-drop-2026-12-27)
+  - [What differs, the largest first](#what-differs-the-largest-first-2)
+  - [Hints, word for word](#hints-word-for-word)
+  - [Scenes](#scenes)
+  - [Favourites and recent](#favourites-and-recent)
+  - [Drag and drop](#drag-and-drop)
+- [The list of keys and the settings (2026-12-27)](#the-list-of-keys-and-the-settings-2026-12-27)
+  - [The differences, the largest first](#the-differences-the-largest-first)
+  - [A. The rows of the list against what the keys do](#a-the-rows-of-the-list-against-what-the-keys-do)
+  - [B. Keys that mean two things](#b-keys-that-mean-two-things)
+  - [C. Keys inside panels and small windows, not listed in either](#c-keys-inside-panels-and-small-windows-not-listed-in-either)
+  - [D. Settings](#d-settings)
+- [The settings of the shaders, name by name (2026-12-26)](#the-settings-of-the-shaders-name-by-name-2026-12-26)
+- [The start files (presets/, scripts/, launcher.*, anno-rda-gui.cmd)](#the-start-files-presets-scripts-launcher-anno-rda-guicmd)
+- [Missing (1)](#missing-1)
+- [Partly there (10)](#partly-there-10)
+  - [The words of app/anno_rda_extract.py, one by one (2026-12-27, 03:30)](#the-words-of-appanno_rda_extractpy-one-by-one-2026-12-27-0330)
+- [Not needed any more (83)](#not-needed-any-more-83)
+- [Run inside Blender: stay Python (70)](#run-inside-blender-stay-python-70)
+- [Done in Rust, as far as read (484)](#done-in-rust-as-far-as-read-484)
+
+## Open issues
+
+Only what is open on 2026-12-28. What each is about stands in the section named.
+
+**For the user to decide**
+
+- "My own selection" with nothing in it starts the whole game (70 or 156 GB) without a question, in both programs ("Extract page, Tools and
+  Output").
+- Anno 2070 and the switch `--filedb-reader` (maps as XML; needs two files that are not on this PC) ("Partly there", "Archives,
+  extraction, names, sounds, export").
+- `studio_worlds_from_blender.py` and `tools/dev/film/encode.py` run inside Blender: whether they stay Python ("Missing", "What a user would
+  notice").
+
+**Not in Rust**
+
+- The banner of the fixed onager (117), a water ray that goes on over the heights of the island (117), the spring of one light of a
+  portrait (117) ("What a user would notice", 2, 3 and 5).
+- The walk speed of each person and the sequences of each person's own .cfg in the Debug report ("The two reports line by line").
+- The colours of the corners (`C4b`) in a GLB; the program says so ("Export GLB…").
+- Particles that draw waves and foam into the water; Python has none either ("Partly there", `app/gl_particles.py`).
+
+**Not seen in the second check**
+
+- What needs a Blender that runs: Still picture and "Check the object in Blender" (both seen in the first look, 2026-12-26), Open in
+  Blender, the add-on being added ("Blender").
+- A tour cannot show: what Ctrl+K lists, the wheel with Shift, the text on the card of a piece, how a hint looks, a real mouse that drags
+  files ("Assets page (part 1)", "Info and the small windows (part 5)").
+- Read the manual, Quit, the page "No game found", the boxes of a scene and of a log that cannot be written ("Bars, menus, keys ...").
+- Trace slow frames and Find what slows it down ("The menu View and its keys (W4)"); each level of Graphics settings.
+
 ## What a user would notice, the largest first
 
 1. **Light**: nothing known (cracks, lying dust, smoke and the bits of a broken building take or cast the sun's shadow, 2026-12-26).
@@ -28,9 +127,12 @@ is done.
 9. **Extraction**: Anno 2070 (the user decides); a few switches left out on purpose (row `app/anno_rda_extract.py`).
 10. `tools/blender-scripts/studio_worlds_from_blender.py` and `tools/dev/film/encode.py` run inside Blender: ask the user.
 11. Gone from the project since 2026-12-26 (backup: `reports/tools-before-2026-12-26.zip`): `tools/audits/`, `tools/bake_sky_117.py`,
-    `tools/dev/{audit_*,stage_blender_bundle,quietly}.py` and their tests. Their rows below stay, to say what took their place.
+    `tools/dev/{audit_*,stage_blender_bundle,quietly}.py` and their tests. Their rows stay, to say what took their place.
 
 ## Tried in the window (the check before the Python window may go)
+
+**Replaced since 2026-12-28 by "The second check, in the running window"; kept as it was written on 2026-12-26.** What it calls "waiting"
+or "not tried" is only still open where "Open issues" names it.
 
 Each was clicked in the running Rust program and looked at. This is the first look; the second one, beside the Python window, is
 open for all of them. Popup menus follow the real mouse, so a script has to use the arrow keys and Enter in them.
@@ -102,7 +204,7 @@ styles, keys (compared earlier) and lines that only go into a log.
 | List, right button | all entries, "Open the whole object (...)", "Copy archive name (...)", Scene | the same; Rust adds "Copy name" |
 | List, when nothing is found | "Nothing found for", "Did you mean:", search all types, show all | the same. "... matches. Showing the first ..." is not there: the Rust list shows all of them |
 | View | all entries with their keys (`viewer_menu.py`) | the same; what does not fit the object is grey, and Python left it out |
-| Light | all entries | **"Night: ... more fires and lamps" was missing**: written, see below. Rust adds "Graphics settings…" |
+| Light | all entries | **"Night: ... more fires and lamps" was missing**: written, its row is in "Light and graphics panels". Rust adds "Graphics settings…" |
 | Show | 45 names of film shots, the shows, holograms | the same; the tooltip is shorter |
 | Card of a part | `clicked_facts.py`, `piece_card.py` (60 texts) | **"Wind: its own" of a sail (117) was missing**: written |
 | Exploded view | 25 texts; Esc | **Esc did not let go of what was clicked**: written. "Esc puts this one back" stays away: Python never did that |
@@ -124,6 +226,9 @@ styles, keys (compared earlier) and lines that only go into a log.
 2026-12-26, by reading only: about 190 controls (asset page, 3D view, everything else), the Python handler against the Rust one. What
 is not named here was found the same, or better in Rust. "Seen in the code" = read a second time by another reader; the rest was read
 once. Nothing was clicked. A row is struck out here when it is mended.
+
+**Later, 2026-12-27 and 2026-12-28:** the points that this section leaves open were read again in the code by the window chat, none is
+open there; what was then seen in a window stands in "The second check, in the running window". A "Not seen yet" here is of 2026-12-26.
 
 **Wrong, seen in the code**
 
@@ -163,7 +268,7 @@ a new difference there would be found by the tours of the asset page. The rest o
 read at 17:55 in the source of v0.0.13: the three faults of the command line (`desk/extract.rs:450` "the game has no such file",
 `:398` " given up", and the islands heed limit and sample in `files/src/extract/islands.rs`), the four rows of "What moves"
 (`desk/motions.rs`), each material in Report for a bug (`desk/health.rs`, with a test), "Wind: its own" (`desk/piece.rs:375`, the
-same words as `app/clicked_facts.py:72`), the smallest window (below) all stand in the code; the parts tree has no tooltip in
+same words as `app/clicked_facts.py:72`), the smallest window (seen later, tour x) all stand in the code; the parts tree has no tooltip in
 either program, the hint is on its button in both. The list with file and line:
 `C:/Users/vadim/.claude/projects/C--Users-vadim-Desktop-anno-rda-extract/chats/window/notes/section5-reread.md`.
 
@@ -206,7 +311,7 @@ Found on the way: a .cfg that the installed game does not have (an old favorite)
   start stops there (Python: end of the loop). V8 Shift+drag beside the model does not take the lifted piece. V9 a double click that places a hole
   also selects. V10 camera shots of an open model do not know where its pieces are. V11 the finder of slow frames and the trace can be on together.
   V12 the hint on the time does not say frame and clip.
-- Asset page: ~~A1 to A20~~, all done on 2026-12-26 (above); not yet clicked through.
+- Asset page: ~~A1 to A20~~, all done on 2026-12-26 (the paragraph "Mended on 2026-12-26"); not yet clicked through (2026-12-28: the page was, see "Assets page (part 1)").
 - Elsewhere: E3 test, report and clearing caches are grey during a job. E4 messages come at the end of a job. E5 a job
   without a total has a still bar. E6 the title does not name the job. E7 two installs of one game: only one is listed. E9 Ctrl+B outside the asset page does nothing visible. E10 Copy last command knows extractions only. E12 Clear caches does not read again. E15 how Blender ended is not looked at. E16 Ctrl+Q, Ctrl+O while something is written act.
 
@@ -219,7 +324,7 @@ written in.
 **Settled on 2026-12-26, 17:15, by reading both:** another direction of the open model, and "put together", let go of what was clicked (both). Python's GLB
 follows the state, the ground and the detail level that are picked in the view; Rust exported the object as it appears at first. Written, not tried yet:
 the GLB and Blender's still picture follow all picks (sequence, state, ship, detail level, ground). "Open in Blender" and its check stay with the object as
-the game has it, because what is saved there is compared with that; Python's picks went in there too: other on purpose. The details bar: above.
+the game has it, because what is saved there is compared with that; Python's picks went in there too: other on purpose. The details bar: "Other on purpose, or for the user to decide".
 
 **In the project since 2026-12-26, 17:33** (compiled; 294 unit tests passed, before the two new steps of the tour were added; not clicked yet): the GLB
 and the still picture follow the picks; a file that the installed game lacks is named as such; `--tour` can take a picture of every open window
@@ -241,7 +346,7 @@ nine: it stayed blue without room for the panel, and a click then forgot the wis
 Read side by side: `scene_panel.py`, `scene_layout.py` and the scene commands with `scenes.rs`, `arrange.rs`, `files/src/scene.rs`;
 `studio_controls.py` with `lighting.rs`; `used_files.py` with `used.rs`; `outliner_panel.py` with `outline.rs`; `quick_find.py` with
 `find.rs`; `image_view.py` with `zoom.rs`. Of `exploded_tool.py` only the choices, the parts tree and the texts. The same but for these,
-which are mended in the working copy (compiled but for the list of parts; only the scenes have a test that ran; clicked since: the tours below):
+which are mended in the working copy (compiled but for the list of parts; only the scenes have a test that ran; clicked since: the tours of the paragraphs after this list):
 
 - Scenes: a change that changes nothing was a step to undo; `shared/` and `data/` of Anno 117 were two objects.
 - Light settings: a double click on a slider never came (the window's class did not ask Windows for it).
@@ -267,7 +372,145 @@ window on no screen, `CHATS/window/tours`), and what it did is laid beside what 
 Python window itself is never started. SAME: text and result agree; the last column says how it was seen. Numbers in brackets are lines
 of the Python file named first in the row or before it.
 
-**What ends a job.** One fault was behind five of these rows: a job was begun as "launch Blender", shown as "Launch Blender", and that
+### The thirteen parts and what was seen of each (W8)
+
+Counted from the tables of the first check (the sections from "Light and graphics panels" on): each row is one button, menu
+entry, text or number. Done before this list: the menus View and Light, the Light settings, the Debug report, the ends of the Blender jobs
+(95 rows, in this section).
+
+| Nr | Part | Rows | Where the first check has them | Second check |
+|---|---|---|---|---|
+| 1 | Assets page: list, search, filters, rows; favourites and recent | 46 | "The Assets page", "Favourites and recent" | the most used seen: "Assets page"; what is NOT SEEN is listed there |
+| 2 | Extract page; right click > Extract; Only its pictures | 57 | "Extract page", "Extract", "Only its pictures" | the most seen: "Extract page, Tools and Output", with what is NOT SEEN |
+| 3 | Tools and Output pages; the reports of the checks | 66 | "Tools and Output pages", "The reports of the checks" | the most seen: "Extract page, Tools and Output", with what is NOT SEEN |
+| 4 | Pages for the browser; what an extraction leaves on the disk | 32 | "Files that patches replaced", "What an extraction leaves" | the most seen: "Bars, menus, keys ..." |
+| 5 | Info and the small windows of the 3D view | 34 | "3D view: the small windows" | the most seen: "Info and the small windows", with what is NOT SEEN |
+| 6 | Bars above and under the picture, More, Sound, right click | about 30 | "3D view: menus and bars", without View and Light | the most seen: "Bars, menus, keys ...", with what is NOT SEEN |
+| 7 | Help and the frame: menus, status, start, questions, what is kept | 52 | "The frame of the window" | the most seen: "Bars, menus, keys ...", with what is NOT SEEN |
+| 8 | Keys: of the window, in the list, in panels | 49 | "Keys of the whole window", A, B and C of "The list of keys" | the most seen: "Bars, menus, keys ...", with what is NOT SEEN |
+| 9 | Settings, hints, scenes | 25 | "D. Settings", "Hints", "Scenes" | the most seen: "Bars, menus, keys ...", with what is NOT SEEN |
+| 10 | Export GLB…, Blender, a sound file | 70 | the sections of that name | Export GLB… and a sound seen; what needs a Blender that runs cannot be seen in a tour |
+| 11 | Graphics settings | about 10 | "Light and graphics panels" | the most seen: "Bars, menus, keys ...", with what is NOT SEEN |
+| 12 | Shows: menu and controls | 28 | "The shows" (the shows themselves belong to `shows`) | the most seen: "Bars, menus, keys ...", with what is NOT SEEN |
+| 13 | What moves, and the two reports line by line | 36 | the two sections of that name | seen: the two tables by reading, and the mended lines in the window (`r13_reports`, under them) |
+| | **together** | **about 535** | | |
+
+### Assets page (part 1)
+
+Tours `a1_search` (Anno 1800, 50 steps), `a2_filters` (41) and `a3_search117` (Anno 117, 25), 2026-12-27
+and 2026-12-28: no step wrong; what they wrote was laid beside the table "The Assets page, control by control". The table's rows hold, and:
+
+| Control | What the tour showed | |
+|---|---|---|
+| Line above the search | Anno 1800 "25,149 assets · 197,763 files", Anno 117 "38,079 assets · 172,652 files"; "No matches" | SAME |
+| Search: brackets and patterns (difference 1 there) | "institution 01 (diff)" 16 assets, the texture opens; `*theatre*_diff_0.dds` 37 | SAME now: mended since the first check |
+| Search: words in any order, British and American | "gray" and "grey" the same 63, "theater" and "theatre" the same 96; "barley farm" 8 | SAME |
+| Nothing found | "Nothing found for “barlei farm”", "Did you mean:", Barley Farm; for "barley farm" in Anno 1800, which has none: "Only some file types were searched.", "Search all file types" | SAME |
+| Filters, Hide low-detail copies, File paths, Sections, Thumbnails | each turned once; without the hiding 38,130 assets · 207,116 files | SAME |
+| Tooltips | × "Close asset list (Ctrl+B or Esc in empty search).": Python says "drawer" | SAME in sense |
+
+| Several rows chosen with Shift, a section title among them (`a4_several`, 33 steps) | the title counts for all files of its section: "Extract selected (18)"; before it said 2 | WAS A FAULT, mended 2026-12-28 (6c6d53e) |
+| Right click on a row: Copy name, Copy path, favorites, Show only this folder (`a5_menu_of_rows`, 34 steps) | "Folder: …/public/institution_01  ×", 1 asset · 24 files; "Filters (1)"; Clear filters | SAME |
+| Right click on a title among several chosen rows (`a6_right_on_title`, Anno 117, 22 steps) | all stay chosen, "(18)", and the menu of the files comes; on a title alone "Collapse section" | WAS DIFFERENT, mended 2026-12-28 |
+
+| Favorites, Recent and its Clear on the start page (`v2_ctrlk`, 25 steps, 0 wrong) | each game has its own; "The recent objects are forgotten; favorites stay" | SAME |
+| Wheel, and rows pulled over with the mouse (`v1_rest`, 74 steps; one wrong, the tour's own: "Export images" stands there only after "Only its pictures") | nine rows for three notches; "Extract selected (17)" | SAME |
+
+| Folder, Types and Archive with a value, typed and Enter (`f1_filters`, 51 steps; one wrong, the tour's own) | heavy_06: 1 asset; with dds 40 files, with data12.rda 6; "Filters (2)"; each emptied again: all 166,042 rows | SAME |
+
+| Copy archive name (`c1_card`) | "Copied: data22.rda" | SAME |
+
+NOT SEEN: what Ctrl+K lists (a tour only tells that the box would open: it asks for a hand on it); the wheel with Shift.
+
+### Extract page, Tools and Output (parts 2 and 3)
+
+Tours of Anno 1800 (`e1_extract`: Anno 117), 2026-12-28, all with
+0 wrong steps but one, which was the tour's own: `e1_extract` 41 steps, `e2_extracting` 38, `e3_choices` 31 (its one wrong step: "Verify
+extracted files" is grey in a trial run, as in Python), `t1_tools` 28, `t2_reports` 31. Seen:
+
+| Control | What the tour showed | |
+|---|---|---|
+| The four choices, More options, Folders, File types, Archives, Clear, + graphics … + interface | each once; the command line goes along | SAME |
+| Existing files | "newer" gives `--newer`; "never": a second run writes 0 files | SAME |
+| Convert textures; Profile | keep .dds, png, tga, jpg, bmp; (none) and the 14, each with its note | SAME |
+| Trial run, then the real one with Verify | "verified … files are as in the game"; the page stays, with Details, Open folder and × | SAME |
+| Files, Messages, Wrap lines, Save…, Clear on Output | each once | SAME |
+| Profile sizes, Folder sizes | tables of 14 profiles and 39 folders | SAME |
+| Load order, Test, Write, Clear caches, the four Open … | each answers | SAME |
+| Check (F7), Compare with index, Audit descriptor chains | 38 archives; 441,372 paths, no difference; delta +0 | SAME |
+| Find, Show, Presets, Show in Assets | 190 matches, the first 30 shown; the layers of assets.xml; the search in the list | SAME |
+| Convert to png, Alpha "separate", Delete .dds after converting (`e4_converting`, 46 steps) | 50 of 50 pictures converted, 45 with an alpha of its own | SAME |
+| Check… of a folder, Write and Verify checksums… (`e4_converting`) | "verified 50 files are as in the game", then what is missing | SAME |
+| Anno 117 (`t3_tools117`, 36 steps): Check, Load order, Profiles, Compare with index, Audit, Find, Show, Test | 44 archives; 430,836 paths, no difference | SAME |
+
+| Compare… (`t4_rest`, 51 steps, 0 wrong) | "new 0   gone 0   changed 0   the same 44", "clean: yes" | SAME |
+| Report… (`t4_rest`) | asks where to, saves and opens the page; 38 archives with their numbers | SAME |
+| Locate…, Set up add-on with Cancel (`t4_rest`) | "Saved: …", "Ready"; the box asks and nothing is copied. Any .exe is taken, in Python too | SAME |
+
+Check for missing Blender files… of a folder with a .cfg (`f1_filters`, heavy_06): "54 files are missing in this folder:", 20 of them and "… 34 more". It counts
+every mention, so one picture stands there several times; Python counts the same way (`cmd_blendercheck`). SAME.
+A tour can start no real extraction that names no folder (`g1_guard`; 5c547d1).
+For the user to decide: "My own selection" with nothing in it starts the whole game (70 or 156 GB) without a question, in both programs.
+
+### Info and the small windows (part 5)
+
+Tours `i1_info` (both games, 31 steps), `i2_texts` (34) and `i3_scene` (29), 2026-12-28. The one
+step that did not work was the tour's own: "Undo" stands in the menu of a row as "Undo: Add to scene". Seen:
+
+| Control | What the tour showed | |
+|---|---|---|
+| Info, Anno 1800 (heavy_06) and Anno 117 (tavern_01) | cost, upkeep, needs, makes, region, "Gets goods from" and the entry's lines, in the order of the table | SAME |
+| Parts and materials: Search parts, ×, a click on Triangles | 54 parts; "No part matches"; sorted by number, with ▾ | SAME |
+| Dependencies: groups, Find a file, the sum, Full report | 43 files · 121.0 MiB; "diff" leaves 2 files · 32.3 MiB; a report of 610 lines | SAME |
+| Source XML: Find in this text, ‹ › | 3,574 lines; "1 of 134", on and back; the places are marked | SAME |
+| Scene of two objects, Arrange scene, Info of a scene | "2 assets · 50,659 triangles · Shift+drag an asset to move it"; the window as in the table; both objects as links | SAME |
+
+| Show only, Show all, H, Alt+H, Details and More (`i4_parts`, 46 steps) | the circles of the others go empty and full again; Details 8 lines, with More 66: every raw field of the material | SAME |
+| "Undo: Add to scene", Clear (`i4_parts`) | back to "1 asset · 35,677 triangles"; "Scene cleared · Ctrl+Z brings it back" | SAME |
+
+| A click in the exploded view (`c1_card`, 49 steps, 0 wrong; a saved picture was looked at) | the piece has a blue outline, a frame and its name; "Shift+drag pushes a piece aside · Esc puts this one back"; a double click opens it alone | SAME |
+| Arrange scene, a change (`c1_card`) | x of the second object to 40, "Line up" puts both side by side again; the line at the bottom follows | SAME |
+| Arrange scene, a number with a comma | Python keeps the number before; Rust takes the comma as a point, as Light settings do in both | BETTER IN RUST, 2026-12-28 |
+
+NOT SEEN: what the card of a piece says (it is in no saved picture, and no tour tells it).
+
+### Bars, menus, keys, scenes, export, shows (parts 4, 6 to 12)
+
+Tours `b1_bars` (51 steps; two wrong ones were the tour's: "Play sounds" is taken from the open
+menu) and `h1_frame` (57, 0 wrong), Anno 1800, 2026-12-28. Seen:
+
+| Control | What the tour showed | |
+|---|---|---|
+| More: favorites on and off, Details bar, Show one model, Inspect | "… is now a favorite", "… is no longer a favorite"; 35,677 triangles · 54 textured materials | SAME |
+| Images | eight cards with kind and size; 3D leads back | SAME |
+| Alt+Left, Space, Left, Right; a lone model | the object before; "Single model", what needs a .cfg is grey | SAME |
+| ☰ with its sub menus; the logs | the entries of the table; each log opens its own file | SAME |
+| Keyboard shortcuts, What's new, About | as in the table | SAME, What's new ONLY IN RUST |
+| Larger text, Ctrl+B, Ctrl+F, F11, Esc, Find installed games again | each did what it says | SAME |
+| Sound (`b2_sound`, 26 steps, 0 wrong) | the switch, the volume from 1 to 8, then "Play once" with the object's lists | SAME |
+| A link of Info: "Gets goods from" Furnace (`b2_sound`) | that building opens, and Info is about it | SAME |
+| Keys (part 8; `k1_keys`, 75 steps; one wrong: the tour has no name for "?") | 5, G, W, R, L, O, C, E, T, Page Up and Down alone and with Ctrl, F11, Esc, F6, F9 did what the list says. 1 to 8, + and −, F, Home only move the camera, which a tour does not tell | SAME as far as seen |
+| Export GLB… (part 10; `x1_export`, 33 steps, 0 wrong) | whole object 63 of 63 parts, one model, a lone .rdm, Anno 117 113 of 113 parts; the proposed names of the table; what is not in the file is told | SAME, MORE IN RUST as in the table |
+| Scenes (part 9; `s1_scenes`) | Save, Clear, Load: both objects come back. Ctrl+Z in the search belongs to the text there, in both | SAME |
+| A scene that cannot be read or written | the box named no file ("The file was not found."); Python names it | WAS DIFFERENT, mended 2026-12-28 |
+| Every entry of Show, 50 of them (part 12; `m1_shows`, 82 steps, 0 wrong) | each begins in place of the one before; no way in: "This building is not open from above: there is no way in." How they look belongs to `shows` | SAME |
+| Graphics settings (part 11; `m1_shows`) | opens with the game's own levels; what does nothing yet is grey. Not one of its levels was changed | SAME as far as seen |
+| On the disk (part 4; `d1_disk`): `_manifest.tsv`, `_extract.log`, a second run, Stop | 94 files, new manifest, the log goes on; stopped after 632 files: each of the 632 is there with the size that the manifest says, no half file | SAME, Stop BETTER IN RUST |
+| The pages of Report… (part 4), looked at in a browser, Anno 1800 | six numbers, 38 archives, 11 texts, 1 picture with its two circles; an archive opens over the page with its filter and "download CSV"; no broken picture. The bar of the newest archive leads nowhere (`#a33`: it stands under `#focus`), in Python too | SAME |
+| The same pages of Anno 117 (`d3_pages117`), looked at in a browser, 2026-12-28 | six numbers, 44 archives, 32 texts, 24 pictures with their circles, none broken; "content diffs" and "visual diffs" open; the bar of the newest archive (`#a42`) leads nowhere here too | SAME |
+| What is kept (part 9; `d2_settings`) | theme, larger text, details bar, folders, Save to and the choices of Extract stand in program.txt at once | SAME, table D |
+| Hints of a filter and of the game, notes of the details bar | "Folder: data/… Click to show everything again."; name and folder of the game; "ⓘ 5 notes" with all of them | SAME now: the four that the first check mended are seen, but for the cut message |
+
+NOT SEEN: Read the manual (the copy that a tour runs has no README.md beside it: "NOT FOUND: README.md"), Quit, the page "No game found", the boxes
+of a scene and of a log that cannot be written.
+
+**The main chat's tours that these replace** (their steps compared by a script, 2026-12-28): `d`, `g`, `j`, `n` wholly; `e`, `s`, `u`, `v`, `w` with
+`v1_rest`, but for "Still picture" and "Check the object in Blender" (`e`, `v`), which need a Blender, and "Export images" (`v`). Not replaced: `a`, `b`, `c`, `f`, `h`, `i`, `info`, `k`,
+`l`, `leak`, `m`, `o`, `p`, `p14`, `p15`, `q`, `r`, `v9`, `v12`, `v14`, `x`, `y`, `z`.
+
+### What ends a job
+
+One fault was behind five of these rows: a job was begun as "launch Blender", shown as "Launch Blender", and that
 shown name was compared at its end, so nothing that hangs on the name ever happened.
 
 | Control | Python | Seen in Rust | | How |
@@ -281,7 +524,9 @@ shown name was compared at its end, so nothing that hangs on the name ever happe
 | Only its pictures, how it ended | no box | no box | SAME | tour `w2_boxes` |
 | Still picture (Blender) that failed | box "Blender could not render this" (15335) | the same line of code as above | not seen: needs a Blender that runs | reading |
 
-**The Debug report, list by list (W3).** Six objects that fill as many lists as possible, opened from Inspect > Debug report and read whole in
+### The Debug report, list by list (W3)
+
+Six objects that fill as many lists as possible, opened from Inspect > Debug report and read whole in
 Messages (tour `w3_lists`): gunboat, tunnel_entrance_02_03 and birdscat of Anno 1800; ornament_4x4_burial_mount_hill_01, ship_trireme_02 and
 wreck_small_01 of Anno 117. To find them, 208 such reports of 207 objects of both games were read (`--ask object`). "Never filled": in none
 of the 208. Python: `format_report` in `package_debug.py`; the numbers behind a name are how many lines each shows.
@@ -298,7 +543,10 @@ of the 208. Python: `format_report` in `package_debug.py`; the numbers behind a 
 | Hidden by the playing sequence (12) | Hidden while this plays, by name (12) | gunboat 3 (one of them ×6), trireme 8, each with its reason | SAME, other name |
 | Skipped/limited entries (12): effects | Effects that are off, by name (12) | gunboat 14: twelve lines and "… 2 more" | SAME for effects that are off |
 | Skipped/limited entries: ground pictures that draw nothing (`cOpacity 0`) | Known and not drawn yet (12) | birdscat 1, with the reason | MENDED: the picture's own log told it, the report did not |
-| Skipped/limited entries: props that the dice did not pick | – | – | **MISSING IN RUST**: which prop of a container is not shown is not told (`files/src/parts.rs`, `picked`) |
+| Skipped/limited entries: props that the dice did not pick | Props that the dice left out, by name (12) | restaurant_table_01 (Anno 1800) 6, residence_tier05_03_02 12; asked in a terminal the dice fall anew | SAME, other name |
+| – | Put on it by the game (20): guns, soldiers, parts of ships, crowds, each file with its places | battle_cruiser (a skin) 3, roman_tower_01 16, roman_gate 20, kontor_01 1 | ONLY IN RUST |
+| – | To know about them | the skin: whose guns it has; tower and gate: what the game hides out of combat | ONLY IN RUST |
+| – | Not put on it | no example known: the airship platform stood here until `files` found that its empty list means none (6684fed) | ONLY IN RUST, not seen since |
 | Skipped/limited entries: more parts or deeper files than its limit | – | – | not needed: Rust has no limit of parts |
 | – | Lights that cannot be read, by name (12) | never filled | ONLY IN RUST, not seen |
 | – | Cannot be read (20) | never filled | ONLY IN RUST, not seen |
@@ -308,9 +556,11 @@ of the 208. Python: `format_report` in `package_debug.py`; the numbers behind a 
 | – | Very small pictures; In the colour of the owner | trireme 2 and 11, gunboat 5 | ONLY IN RUST |
 | PRP materials with raw fields (8) | – | in the panel of a part: Details > More | another place |
 | Materials preserving C4b (8) | – | – | MISSING IN RUST, as before: it only says what the GLB keeps |
-| Sequences, Models, other .cfg files, people | the same | all five objects; people: burial mount 6 | SAME (the words: the table of the reports below) |
+| Sequences, Models, other .cfg files, people | the same | all five objects; people: burial mount 6 | SAME (the words: "The two reports line by line") |
 
-**Light settings, control by control (W4).** `studio_controls.py`, heavy_06 of Anno 1800, tour `w4_panel`: after each step the tour told every
+### Light settings, control by control (W4)
+
+`studio_controls.py`, heavy_06 of Anno 1800, tour `w4_panel`: after each step the tour told every
 control of the panel with its value and whether it is grey. (SAME: what the named line of Python does.)
 
 | Control | Python | Seen in Rust | |
@@ -336,7 +586,9 @@ control of the panel with its value and whether it is grey. (SAME: what the name
 | each look keeps its own two boxes | `scene_lights[mode]`, `scene_world[mode]` | Plain materials: both off; In-game look: both on again | SAME |
 | Esc | shuts the panel (87) | shut | SAME |
 
-**The menu Light (W4).** `fill_light` in `viewer_menu.py` (206), heavy_06 of Anno 1800 and the bakery of Anno 117, tour `w4_light`: every entry
+### The menu Light (W4)
+
+`fill_light` in `viewer_menu.py` (206), heavy_06 of Anno 1800 and the bakery of Anno 117, tour `w4_light`: every entry
 used, all marks of the menu told before and after.
 
 | Entry | Python | Seen in Rust | |
@@ -355,7 +607,9 @@ used, all marks of the menu told before and after.
 | L | the next light of all twelve (3891) | dawn, dusk, night, City, Courtyard | SAME |
 | the line at night | "At night most people and animals stay home, as in the game" | the same, and it goes after a while | SAME |
 
-**The menu View and its keys (W4).** `fill_view` (58), `_key` in `mesh_viewer.py` (3836), heavy_06 of Anno 1800, tour `w4_view`: every entry of the
+### The menu View and its keys (W4)
+
+`fill_view` (58), `_key` in `mesh_viewer.py` (3836), heavy_06 of Anno 1800, tour `w4_view`: every entry of the
 menu told, its marks and what is grey; then each used by its key, or by the menu where it has none.
 
 | Entry, key | Seen in Rust | |
@@ -417,7 +671,7 @@ a ninth that neither window has.
 | "These are for studio light. ..." | the same | seen in the game's light | nothing | SAME |
 | click beside the knob | jumps there | Python (Tk's own rule, `ttk/scale.tcl`): one step of 1 towards it, repeated while held. That is 1 degree for Direction, but 100 % for the others | the same settings | DIFFERS: Rust is better, keep |
 | right or middle button on a slider | nothing | Python: jumps there, as the left one does in Rust | the same settings | DIFFERS: not needed |
-| arrow keys, Ctrl+arrows, Home, End on a slider | nothing | Python: a step of 1, of 10, to the ends; the arrows are of use for Direction alone | the same settings | Out of date: they work, seen in the window on 2026-12-27 (second check, above) |
+| arrow keys, Ctrl+arrows, Home, End on a slider | nothing | Python: a step of 1, of 10, to the ends; the arrows are of use for Direction alone | the same settings | Out of date: they work, seen in the window on 2026-12-27 ("Light settings, control by control (W4)") |
 | Tab | goes only through the four fields | Python: through boxes, sliders, fields and Reset; the space bar turns a box | nothing | DIFFERS; Mended 2026-12-27, in the main chat's build (359 tests of the window passed), seen in the window by the main chat's tour (150 %): three Tabs frame "The object's own lamps", Space unticks it: the same way as Python, with a frame |
 | "Double-click: back to the usual value" | the same words | Python: a small window at the mouse; Rust: at the bottom of the panel | nothing | DIFFERS: place only **Written 2026-12-27 by the window chat (its hand-in one, 392 tests; not seen with a real mouse): a hint at the slider once the mouse rests on it, the line at the foot is gone.** |
 | the settings when the light of a game was not read | - | Python: the forest at its start values. Rust: the forest with the values of the grey sliders | sky, sun, picture behind | DIFFERS: mended in the renderer's copy after version eleven, with a test; not compiled |
@@ -457,7 +711,7 @@ keys), `exploded_tool.py`, `exploded_shows.py`, `slice_tool.py`, `ground_control
 `bars.rs`, `sounds.rs`, `hint.rs`, the keys and `does` in `desk/mod.rs`, `camera.rs`. `desk/views.rs`, `strip.rs`, `zoom.rs` and `look.rs` hold nothing of
 these menus (pictures of the start page, small textures, the large picture, colours).
 
-"Hidden" below: Python leaves the entry out; Rust keeps it in its place, in grey. Light has its own table in the section above.
+"Hidden" in these tables: Python leaves the entry out; Rust keeps it in its place, in grey. Light has its own table in "Light and graphics panels".
 
 **View** (same order in both)
 
@@ -514,7 +768,7 @@ only while something is hidden; Parts and materials; Copy picture; Save picture.
 |---|---|---|---|
 | Asset list, picture and name of the object | there | there | SAME |
 | 3D, 3D (effects) | only where there is a model or an effect | always | DIFFERS: for the text of a lone file it is left out in both **Window chat, 2026-12-27: written (hand-in one, in v0.0.13): no "3D" for a file that has neither a model nor an effect (`desk/bars.rs`). Seen in a tour: impact_brick.cfg keeps it; not seen: a file without both.** |
-| Images | only with pictures | always; says so when there are none | DIFFERS on purpose (above) |
+| Images | only with pictures | always; says so when there are none | DIFFERS on purpose ("Other on purpose, or for the user to decide") |
 | Dependencies, Source XML | only while on show | the same | SAME |
 | the one model on show | a choice, only while one is shown alone | the same | SAME |
 | the object of a lone model, "Single model" | not in this bar | there | ONLY IN RUST |
@@ -528,7 +782,8 @@ only while something is hidden; Parts and materials; Copy picture; Save picture.
 | Play or pause, Space | only where something plays; comes later with clouds | always | DIFFERS **Window chat, 2026-12-27: written (hand-in two; 403 tests of the app pass, one for this): the button is there only where something plays (`plays_anything` in `desk/mod.rs`: `Model::has_motion`, the open model, the clouds of Anno 1800 in the game's own light, or what Space has stopped). OURS: the window takes the game's own light of Anno 1800 for drifting clouds and does not ask the light. Not seen in a window yet.** |
 | time line, time | only with a skeleton that plays | where there is a loop; the time also says the speed when it is not 1x | DIFFERS: more in Rust |
 | Animation, State, Ship | left out without a choice | the same | SAME, the same order |
-| Arrange… | for a scene | not in the bar; it is in the scene's entries of the list's right click | **MISSING IN RUST** in the bar |
+| State: "As a ruin" (W7) | none | last in the list where the game leaves a ruin (95 objects of Anno 1800, 19 of Anno 117), grey elsewhere; an object without states has "Intact" and it. Anno 1800: the building falls down as its exe has it (models without `IgnoreRuinState` and props of containers gone, decals darker), what waits for the ruin's bit comes, its smoke, the sequence `default`, nobody there. Anno 117: the file that the asset names, its smoke, nobody there. `as_ruin.rs`; the exported GLB is the ruin too. NOT FOUND: whether guns leave a ruin of Anno 1800 (they stay), and which sequence Anno 117 starts (protected code) | ONLY IN RUST |
+| Arrange… | for a scene | not in the bar; it is in the scene's entries of the list's right click | **MISSING IN RUST** in the bar. Replaced 2026-12-28: it is in the bar of a scene (`compares` in `desk/bars.rs`; pressed by tours `i3_scene`, `c1_card`) |
 | Edited / Original, Changes | in that order | the same words, the other way round | DIFFERS: order |
 | order of the tools, from the left | Arrange, Edited, Changes, Ground, Explode, Slice, Sound, Light, View, full screen, ? | Slice, Ground, Explode, Changes, Edited, Sound, Light, View, full screen, ? | DIFFERS: order |
 | Ground: slider, height, back to 0 | the same | the same | SAME |
@@ -542,7 +797,7 @@ ONLY IN RUST: "Blueprints of the game" (2), "Bombed from an airship" (Anno 1800 
 PgDn with and without Ctrl, F12, Ctrl+C and Esc do the same. L goes through the four times of the game, then the eight studios, in both.
 
 **What the next object keeps.** Python made a new view: only light, look, V-sync, grid, film camera and sound stayed. In Rust all of it stays (known, "for the
-user to decide" above): so do speed, wireframe, markers, bones, front and back, walls from inside, perspective and the open exploded view. Slicing, pause and
+user to decide" in "third check"): so do speed, wireframe, markers, bones, front and back, walls from inside, perspective and the open exploded view. Slicing, pause and
 Trace slow frames begin anew in both.
 
 Not checked: nothing was clicked here, and the widths of the controls were not compared.
@@ -623,7 +878,7 @@ Width 270, not opened with less than 520 left for the picture, six buildings bef
 **Card of the open exploded view** (`exploded_card.py`, `clicked_facts.py`, `piece_card.py`; `desk/card.rs`, `piece.rs`): sections Asset, Model, Files, Material, Placement, their lines, what a click
 copies, what gives way in a low window, and "The window is too low to open ... here.": SAME.
 
-**Exploded view, slicing, ground, parts tree** (controls: section above). Texts and hints are the same but for these of the exploded view that are nowhere in Rust: "The parts of this model could not
+**Exploded view, slicing, ground, parts tree** (controls: "3D view: menus and bars"). Texts and hints are the same but for these of the exploded view that are nowhere in Rust: "The parts of this model could not
 be found. The log says why.", "The parts are still being found. Try again in a moment.", "Still looking for a way in. Try again in a moment.", "The gun is on its way…". The last three belong to
 Python's waiting; whether Rust ever has to wait there was not looked at. The first is a fault that the user should hear of. The parts tree has the same keys (arrows, Enter, space, H, Alt+H, /, E, F, T, Esc). **Window chat, 2026-12-27: "The gun is on its way…" is in Rust (`picture.rs`, `comes`). The two waits do not exist in Rust: the pieces and the way in are found while the object is read (`WaysIn::of`), so there is nothing to try again. The first sentence stays out (people chat, mail of 15:17): pieces are missing only where a model has no triangles or its numbers do not fit, and the program says that in its own words.**
 
@@ -796,7 +1051,7 @@ By reading only; nothing was clicked, Python was not run. Python: `_build_tools_
 `stop` in `app/anno_rda_gui.py`, `job_bar.py`, `status_line.py`, `plain_error.py`. Rust: `desk/pages.rs`, `checks.rs`, `asked.rs`, `patched.rs`,
 `blender.rs`, `caches.rs`, `health.rs`, `extract_page.rs` (`output`), `extract.rs`, `job.rs`, `fields.rs`, `status.rs`, as in the project at 03:42.
 "P" is Python, "R" Rust; one value stands for both. "Job": grey while a job runs. What the reports of the checks say line by line was not
-compared here. The numbers behind DIFFERS are those of the list below the tables.
+compared here. The numbers behind DIFFERS are those of the list after the tables of this section.
 
 **Tools**
 
@@ -916,13 +1171,13 @@ of dashes and columns. Both show 20 files of a kind (Find: 30). Python says "mis
 | Write checksums | "hashed N files  size", the place of the list | – | – | "stopped; no list was written" |
 | Verify checksums | – | "N files are as listed", then the kinds (P one line: listed, missing, extra, changed, unreadable; then a line for each file) | – (mended, 3 and 5) | how many are as listed |
 | Files that patches replaced | every line from "what later archives replace" on | "the browser takes its time with it" (P "--html-limit N caps rows") | "scanning N archive(s) for …" | what could not be read |
-| Debug report | "OK: …" or "NEEDS A LOOK: …", CFG, Sections, missing things with "×3", 20 of each | see below | see below | triangles without normals, texture corners or an area |
+| Debug report | "OK: …" or "NEEDS A LOOK: …", CFG, Sections, missing things with "×3", 20 of each | the paragraph "Debug report" of this section | the same place | triangles without normals, texture corners or an area |
 | Test the app | "[OK] / [WARN] / [FAIL] part: detail" and "5/7 OK, 1 warning(s), 1 error(s)" | rdm4 not there: a warning (P an error) | the lines on Python itself, its scripts, the add-on that comes with it | each game that is installed (P only the one on show), the log, the line on where the archives are checked |
 | Report for a bug | the test of the program, size of the window, what is in the window, the last 300 lines of the log | – | – (mended, 7) | the page, the choices, the kinds of problems with their counts, the last 40 problems |
 
 **Debug report.** Python writes a text and a table for programs (.json) into `logs` and shows them in a window of their own; Rust writes on Output, and
 Save… keeps it. Not in Rust: times and names of a trace (Trace, Generated, collected in, Sources), the raw fields of a .prp, materials with C4b, what
-is hidden by name (told since: second check, above). In the part on people: from where to where one walks, and the mark DATA / ENGINE / STAND-IN behind each step; the
+is hidden by name (told since: "The Debug report, list by list (W3)"). In the part on people: from where to where one walks, and the mark DATA / ENGINE / STAND-IN behind each step; the
 latter on purpose (`motions.rs`, first lines). Triangles and people are counted without marks: "Triangles: 123456".
 
 **What differs and matters**
@@ -942,14 +1197,14 @@ latter on purpose (`motions.rs`, first lines). Triangles and people are counted 
 7. Report for a bug: the version of Windows and the folder of the output are missing. Mended 2026-12-27, in the main chat's build (359 tests of the window passed), not looked at in the window yet; also the version of the program and every material.
 8. Numbers without marks: "delta" of the descriptor chains, "Triangles" of the Debug report.
 
-`package_motion.py` and the pages in the browser that "Files that patches replaced" makes: compared 2026-12-27, tables at the end of "Getting files out" below.
+`package_motion.py` and the pages in the browser that "Files that patches replaced" makes: compared 2026-12-27, tables at the end of "Getting files out".
 
 ## The Assets page, control by control (2026-12-27)
 
 By reading only; nothing was clicked. Python: `app/anno_asset_browser.py` (the drawer from line 2735 on, `_filter_loaded`, `asset_query_matcher`,
 `_populate`, `_format_list_row`, `_format_identity_row`, `_show_list_menu`, `_show_message`), `asset_search.py`, `drop_lists.py`, `quick_find.py`,
 `recent_assets.py`, `favorite_assets.py`. Rust: `desk/mod.rs` (`lay_list`, `lists`, `lay_no_answer`, `asks_object`, `finds`), `list.rs`, `leads.rs`,
-`filters.rs`, `find.rs`, `marked.rs`, `menus.rs`, `pages.rs`, `hint.rs`; `files/src/catalogue.rs`. What the checks of 2026-12-26 (above) found and
+`filters.rs`, `find.rs`, `marked.rs`, `menus.rs`, `pages.rs`, `hint.rs`; `files/src/catalogue.rs`. What the checks of 2026-12-26 ("The window, compared by reading") found and
 mended is not told again.
 
 | Control | Python | Rust | |
@@ -975,6 +1230,7 @@ mended is not told again.
 | Titles of sections | "▸ Food  · 12" | the same | SAME |
 | Row of a thing | "▸ Barley Farm  ×3": the number of its .cfg files, no number of files | both: "×3" counts the looks the game's data gives it (`Lead.looks`), "(12)" all its files; an object that only lies in its folder opens under it and is no look | MORE IN RUST, 3, 10 |
 | Row of a loose file | "DDS  name  · place"; "▸ …  (4)"; the folder in front when two read the same | the same; where that one folder does not tell them apart, the folder in which THOSE rows differ, at last the file's own name: no two rows of a section read the same | MORE IN RUST, 10 |
+| Sound files (.wem) | their number, in the list, the search and the player | the name their makers gave them, then the number; found by both; the player has the name as heading and the number under it. A sound that no file of the game names keeps its number | ONLY IN RUST |
 | Maps of an island | each tile a row of its own under "Other files" | a section "Island maps": an island a row, its tiles under it | ONLY IN RUST, 10 |
 | Files under a thing | "↳ …", for a look shared with others "variation 2 · also Tropical Forest" | "variation 3 of 10 · also Small Palm Tree" | SAME in sense, 4 |
 | A name that is too long | "…" at the edge | the same; Shift and the wheel move the names | SAME |
@@ -982,7 +1238,7 @@ mended is not told again.
 | Colours of the rows, pictures beside them | named, file of a thing, loose file, title; in three themes | the same kinds | SAME |
 | "Show more" | after 1,000 rows | not needed: all rows are there | ONLY IN PYTHON |
 | Keys | ↑ ↓ PgUp PgDn Home End, ← → out and in, Enter, Shift and Ctrl | the same | SAME |
-| Click, double click | a title turns at one click, a thing at two; the list shuts after a pick | the same, also one click on the sign; the list stays (on purpose, above) | SAME |
+| Click, double click | a title turns at one click, a thing at two; the list shuts after a pick | the same, also one click on the sign; the list stays (on purpose: "Other on purpose, or for the user to decide") | SAME |
 | More than 1,000 hits | the start page, "N matches. Showing the first …" | nothing opens by itself, what was on show stays | DIFFERS, 8 |
 | Right click on a title | "Expand section" or "Collapse section" | the same | SAME |
 | Right click on a row | open the whole object, extract it, only the selected files, Export GLB…, favorite, Add to scene, Scene, only this folder, folder for Extract, copy path, copy archive name | the same in the same order; and "Copy name" | SAME |
@@ -1035,14 +1291,91 @@ mended is not told again.
     none lost or doubled; 8,289 files of Anno 1800 and 1,921 of Anno 117 change their row, 1,557 and 616 rows are new ("Other files"),
     0 alike; made in 1.6 s and 2.0 s. The Arena shows 13 files, all its own. What nothing names goes by name and folder as before.
 
+## Archives, extraction, names, sounds, export: what is still Python only (2026-12-28, files chat)
+
+These 46 files of `app/`, sorted by what was done with them ("55" stood here until 2026-12-28: a wrong count, found by `checks`). "Compared" means that both programs, or their numbers, were run
+against each other; "read" means side by side on 2026-12-26, and that is no proof.
+
+| Area | Done and compared | Done, only read | Missing |
+|---|---|---|---|
+| Archives | `game_archive` (files of 430 `.cfg`), the pages of `anno_rda_extract` (both games whole) | `file_db`, `filedb_tree` | RDA of Anno 2070 (the user decides) |
+| Extraction | `anno_rda_extract extract --deps` (ten objects: "The extraction, compared (F17)") | the other switches of the command line, `extract_folders`, `extract_options`, `result_folder`; seen in the window by the W8 tours | maps as XML for the import of islands in Blender (`--filedb-reader`: needs FileDBReader and its two schemas, not on this PC; the user decides) |
+| Names | `part_titles` (236,664 names), `exploded_names` | `near_names`, `people_names`, `sequence_names` | nothing |
+| Sounds | what plays, for ten objects of each game (F18) | all 18: `sounds_*`, `sound_*`, `emitter_*`, `wwise_*`, `actor_sounds`, `sequence_sounds`, `viewer_sound` | nothing |
+| Export | `package_glb` (six objects, places of 61,636 entries), `glb_animation` (1,173 clips), `material_params` (1,444 materials) | `rdm_glb`, `glb_materials`, `glb_accessors`, `dds_mips`, `dds_packed` | the colours of the corners (`C4b`), told in the file: no Blender script reads them |
+| Blender | nothing | `blender_setup`, `blender_shader_rules`, `external_tools`; the runs are in `docs/shared/fixes/app-and-tools.md` | nothing; the scripts inside Blender stay Python |
+| Not needed | | `index_store`, `glb_pieces`, `rust_names`, `sound_decode_worker`, `rdm_glb_colors` | |
+
+Counted elsewhere in this file, not in the table:
+
+- Scripts that run inside Blender and stay Python, each the same file as in `tools/blender-scripts`: `blender_check`, `blender_glb_images`,
+  `blender_preview_utils`, `blender_project`, `blender_rock_stone`, `blender_viewport`. `glb_io` belongs to them (the Python program uses it
+  too): reading and writing the container of a GLB, in Rust a part of `rust/export`. The list: "`app/`: `blender_check.py`, …" in this section.
+- Of the window: `used_files`, `drop_lists`, `package_debug`, `package_motion`, each compared or read beside its Rust file by the window chat.
+- Of the drawing: `package_parts`, a store so that Python converts a mesh once; no function of its own.
+
+So of these 46 files no feature is missing but the two that wait for the user. That sentence says nothing about files named elsewhere. **The
+sounds were weakest in proof; since 2026-12-28 they are compared by running both (F18, last section of `docs/shared/fixes/sound.md`).**
+
+**The extraction, compared (F17).** Ten objects, five of each game, extracted with `app/anno_rda_extract.py extract --deps <cfg>` and with
+`--extract <game> <to> --object <cfg>`, then file by file: name, size, SHA-1 (1800: `heavy_06`, `residence_tier02_01`, `agriculture_colony01_06`,
+`food_colony01_03` of eoy21, `battle_cruiser_2070_01`; 117: `theatre_01`, `tavern_01`, `onager`, `resident_tier01_child_f_01`, `ship_hull_slots_04`).
+
+- Of the 1,952 files that Python writes none is missing and none has another content.
+- Seven objects are the same file for file. Three of 117 have more in Rust: 29, 179 and 6 files, the baked twins of the parts below `shared/` and the
+  coarse pictures that only those name. Meant so: `files/src/extract/needs.rs` takes the twin too.
+- `_manifest.tsv`: Python writes a file once for each archive that has it and lists each time; Rust writes the last one alone. Checked for the
+  cruiser: 26 such lines, the last line of all 53 files is the same.
+- Seconds, Python and Rust: 5.0 to 10.8 and 1.6 to 2.4 with most objects of 1800, 1.3 to 5.9 and 1.0 to 1.2 with 117. One run each.
+- Python ran without its Rust libraries, so it did all itself. Not compared: other sizes of the pictures, whole folders. Pictures as PNG: "Extraction with pictures, compared (F20)".
+
+**Checksums and the check of archives, compared (F19, 2026-12-28).** `heavy_06` (1800, 57 files) and `tavern_01` (117, 829 files) extracted, then
+both programs over the same folder:
+
+| | Anno 1800 | Anno 117 |
+|---|---|---|
+| list of checksums (`hash`; `write-sums`), line by line | the same 57 | the same 829 |
+| each reads the list of the other one, folder whole | clean, both | clean, both |
+| one file changed in one byte, one missing, one foreign: by checksums | the same three named, both | the same three named, both |
+| the same folder against the game (`verify --manifest`; `folder --manifest`) | see "Mended" after this table | see "Mended" after this table |
+| all archives, 3 files of each tried (`check --deep 3`; `check`) | 38, each number the same | 44, each number the same |
+| a copy of an archive cut short, hurt in its list, hurt in its last block | the same verdict | the same verdict |
+
+- **Mended:** against the game with `--manifest` Rust said nothing of a foreign file, and "clean: yes" when that was all. The list of written
+  files also kept the foreign ones out (`extra`, `rust/files/src/inspect/trees.rs`).
+- Better in Rust: it finds the changed file, Python compares sizes there. A file that the game has and that extraction did not write is
+  "extra" in Python and not told in Rust.
+- Neither finds changed bytes in a file that is not packed: the archives hold no checksum of it. Python ends with 2 where Rust ends with 1.
+- Tried with `data5.rda`, `infotips.rda` and `file_browse_patterns.rda`, in a made-up game folder; the user's game was only read.
+
+**Extraction with pictures, compared (F20, 2026-12-28).** The ten objects of F17, `--convert-to png` and `--convert png`; the second one of each
+game also as TGA, JPG, BMP and with the two other choices for the alpha. texconv makes Python's pictures, `rust/export/src/images.rs` ours. So no
+two files have the same bytes; compared pixel by pixel, all of them:
+
+| | pictures | the same pixels | at most 1 of 255 apart | more |
+|---|---|---|---|---|
+| PNG, 1800, five objects | 77 | 73 | 4 | 0 |
+| PNG, 117, five objects | 480 | 410 | 70 | 0 |
+| TGA, `residence_tier02_01` and `tavern_01` | 175 | 151 | 24 | 0 |
+| PNG, alpha multiplied in, the same two | 175 | 151 | 24 | 0 |
+| BMP, the same two, after the mend | 175 | 151 | 24 | 0 |
+| JPG, the same two | 175 | 151 | 0 | 24; of the 12 that were listed at most 12, on average below 1 |
+
+- **Mended:** a BMP had no alpha and nobody said so; with "Delete the .dds files afterwards" it was gone. Now 32 bits where there is alpha.
+- Alpha as a file of its own: the colours are the same, Python leaves the alpha in the picture and makes no file. On purpose, as before.
+- Those 12 JPG are all heights (`…_height_0`); as PNG they are at most 1 apart. The other 12 were not looked at by name.
+- What is not converted is the same byte for byte. Rust has more pictures of 117: the coarse ones and twins, as in F17.
+- Seconds for the five objects as PNG: 1800 39.3 and 10.1, 117 31.3 and 8.9 (Python, Rust; one run).
+- Not compared: whole folders, cubes and volumes (21 samples, point 5 under "Assets"), how a paint program opens the BMP.
+
 ## Getting files out: extract, export, Blender, control by control (2026-12-27)
 
 By reading only; nothing was clicked, Python was not run, no exported file was compared. "P" is Python, "R" Rust; one value stands for both.
 Python: `extract_deps` 15555, `extract_selected` 15594, `export_images` 15616, `export_glb` 6524, `open_in_blender` 13631, `_blender_save_path`
 13810, `_spawn_blender_viewer` 13901, `_raise_viewer` 13966 in `app/anno_asset_browser.py`; `Journal` 1487 and `convert_dds_tree` 5582 in
 `app/anno_rda_extract.py`; `blender_setup.py`, `sound_view.py`. Rust: `desk/{extract,export,pictures,blender,projects,listen}.rs`, `app/src/blender.rs`,
-`export/src/images.rs`, `files/src/extract/`. Not repeated here: the page Extract, Tools and Output, the Assets page, the boxes (sections above and
-below), the menu Sound (3D view).
+`export/src/images.rs`, `files/src/extract/`. Not repeated here: the page Extract, Tools and Output, the Assets page, the boxes (sections of their
+own), the menu Sound (3D view).
 
 ### What differs, the largest first
 
@@ -1062,7 +1395,7 @@ below), the menu Sound (3D view).
    terminal: a line for each archive as it ends (sum of the files as at the end), the last line when all is done. A folder of a game gets nothing:
    seven ways to write into a made-up one were refused, and it was unchanged. How long each archive took is not in it.
 4. **A box after every GLB.** Rust always shows "The model is exported" with what is in it. Python does so only when something is missing or to be
-   told; else the line at the bottom says "Model exported: … in …". The row "GLB is written" below under "Questions and boxes" says SAME: true for
+   told; else the line at the bottom says "Model exported: … in …". The row "GLB is written" under "Questions and boxes" says SAME: true for
    the words, not for when it comes.
    Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: as in Python.
 5. **MENDED 2026-12-27 (archives chat, comes with the package after v0.0.11), `flat` in `rust/export/src/any.rs`:** counted from the heads of all .dds of both games
@@ -1124,7 +1457,7 @@ below), the menu Sound (3D view).
 | Failed | "The model was not exported" and why | the same | SAME |
 
 **What the file holds, field by field** (read side by side 2026-12-27: `package_glb.py`, `glb_materials.py`, `glb_animation.py`,
-`rdm_glb.py` beside `rust/export/src`; and six objects written by both, below). Largest difference first.
+`rdm_glb.py` beside `rust/export/src`; and "Six objects written by both"). Largest difference first.
 
 | Field | Python | Rust | |
 |---|---|---|---|
@@ -1155,10 +1488,10 @@ below), the menu Sound (3D view).
 | Effects (particles, and the meshes that they throw) | only marks in the extras | "N effects of particles" is told | DIFFERS, told |
 | Coarser models of an object | the finest only | the finest only | SAME |
 | A file with only an animation | the mesh that it belongs to, without the movement | "it holds an animation, no model" (until 2026-12-27 the bare word AnimationOnly); the window says on what it plays | DIFFERS |
-| Corners, triangles, joints, weights, ways back, transforms, sides (x turned round, both games) | | | SAME (compared on 2026-12-26, and below) |
+| Corners, triangles, joints, weights, ways back, transforms, sides (x turned round, both games) | | | SAME (compared on 2026-12-26, and in "Six objects written by both") |
 | Alpha, opacity, both sides, normal, roughness, metal, day glow | | | SAME rules (compared on 2026-12-26). Rust says a glow above 1 with `KHR_materials_emissive_strength`; Python cuts it at 1 |
 
-**Left out by Rust without a word** until 2026-12-27; now each is told under "Not in the file:" (985 tests, the six objects below written again; seen there: 1 and 5,
+**Left out by Rust without a word** until 2026-12-27; now each is told under "Not in the file:" (985 tests, the six objects of "Six objects written by both" written again; seen there: 1 and 5,
 the others only compiled; comes with the archives chat's package): 1. the colours of the corners (`Mesh::colors`); 2. lamps whose
 numbers are NOT FOUND (`Parts::unread_lamps`); 3. lamps that light no surface but only their own glow (`shines::lamp`, `lights_surfaces`); 4. figures of a crowd with a
 colour that `places` does not say (`Parts::tinted`); 5. cut-outs of ground and water (`Alpha::Cut` in `shape`); 6. a clip that the sequence names and the
@@ -1193,7 +1526,7 @@ of the pictures; of the other four the look in Blender.
 | Set up add-on: the question | "Install the Anno add-on in Blender X?" | the same | SAME |
 | Blender older than 4.2 | "Blender X is older than the bundled add-on's minimum 4.2; it was left unchanged. Use an existing supported Blender or update Blender yourself." | "Blender X is older than 4.2, which the add-on needs; it was left unchanged" | SAME in sense |
 | version not known | goes on, then "could not determine Blender profile path" | "which version this Blender is, is not known" | SAME in sense |
-| add-on files are missing | "bundled Anno add-on missing" | "the add-on is missing in tools/blender-addons" | SAME in sense |
+| add-on files are missing | "bundled Anno add-on missing" | which folders are missing, every place where they were looked for, and where to put them (2026-12-28) | MORE IN RUST |
 | copied, but not enabled | "add-on did not verify in Blender …" and its last lines | "the add-on was copied, but Blender did not enable it:" and its last six lines | SAME in sense |
 | the end | "The Blender add-on is ready", "The Blender add-on was not set up" | the same | SAME |
 | no Blender, then Locate | installs without the question | asks the question after it | DIFFERS on purpose |
@@ -1286,7 +1619,7 @@ tried from a terminal with the painter of 1800, once as it opens and once with s
 
 ### The two reports line by line: `package_debug.py`, `anim_debug.py`, `debug_tools.py` beside `desk/missing.rs`, `census.rs`, `health.rs`
 
-First half; the second one, what moves, is the table above this one. By reading only (2026-12-27, against the main chat's copy for v0.0.11).
+First half; the second one, what moves, is "What moves: `package_motion.py` ...". By reading only (2026-12-27, against the main chat's copy for v0.0.11).
 The largest difference first. "Debug report" is about one object, "Report for a bug" about the program.
 
 | Line | Python | Rust | |
@@ -1312,9 +1645,31 @@ The largest difference first. "Debug report" is about one object, "Report for a 
 | Debug report: raw fields of a .prp, materials with C4b | 8 each | – | MISSING; the fields stand at the material, "Details > More" |
 | Debug report: files taken in place of others | – | "Taken in place of a file that is not shipped" | MORE IN RUST |
 | Debug report: Trace, Generated, collected in, Sources, the .json | yes | – | LEFT OUT: they are about Python's own steps |
-| People: head, "Problems", each state with its actors | `anim_debug.py` | `motions.rs` | SAME in sense, see the table above |
+| People: head, "Problems", each state with its actors | `anim_debug.py` | `motions.rs` | SAME in sense, see "What moves: `package_motion.py` ..." |
 
-Not checked: no report of the two was laid beside the other for a real object; the lines were compared in the code.
+**Seen in the window (W8, part 13; `r13_reports`, 20 steps, 0 wrong, 2026-12-28), heavy_06 (1800) and tavern_01 (117), both reports read whole:** the head with the
+version of the program and of Windows, "output:", "Pictures" (2,097 of the object, 0.92 ms for the last), "running job:", "rows shown:", "cache:", the first
+100 lines of the Debug report, and in that "Lights, with those of the files in it: 13", "Clips that do not fit: 1", "In the colour of the owner: 2" and "Cloths in the
+wind: 0 in this .cfg, 0 in all". `w10_hidden`: "Shown here, in the game only in war: 1" (production_colony03_01) and "by the game's data hidden out of a fight: 16" (roman_tower_01; reworded 2026-12-28, as that rule is INFERRED from the name of the field), ONLY IN RUST.
+
+**Both reports of a real object side by side (W8, 2026-12-28):** the Debug report of Python (written without a window) and ours, for heavy_06 (1800) and tavern_01 (117).
+
+| Line | Python | Rust | |
+|---|---|---|---|
+| Verdict, sections of the .cfg (Models, Files, Decals ...) | "every placement resolved"; 6, 1, 1 / 2, 191, 2 | "every part was found"; the same numbers | SAME |
+| Lights | 13 / 18 | 13 / 18 | SAME |
+| Effects | 21 / 17 | 30 / 17 | 21 folds ten equal ones at one point into one; what Python draws is 30 as well: SAME |
+| Sequences of the object: loop, length, clips, sounds, condition bits | 1000 and 3000 / one of 8.87 s | the same | SAME |
+| What each model plays | parts 2, 5, 6 | the same three clips | SAME |
+| People, state Work of heavy_06 | 21 at 21 places | 21 at the same places | who stands there is drawn by lot in both: 9 of 21 the same |
+| People, tavern_01, shown and never shown | 90 + 21 = 111 | 82 + 29 = 111, the same number in each group | SAME; which ones stay away is drawn by lot in both |
+| Placed | 63 / 104, with the people and what they hold | 23 / 7, the object alone; people have their own part | DIFFERS, on purpose |
+| Hidden by the playing sequence | 133, all in the hands of people / 200: the 12 kinds it lists hang on a sequence of the people (184579073), it does not list 65 more | "Waiting for a state": 0 / 0, of the object alone | DIFFERS, on purpose |
+| Triangles, clips that do not fit, colour of the owner | - | told | ONLY IN RUST |
+| Walk speed of each person, the sequences of each person's own .cfg | told | - | MISSING IN RUST; Inspect tells the sequences when that person is opened |
+
+Not checked: other objects than these two. "Write a report" has a line for each of
+the 54 materials with its shader, pictures and triangles; three of them were read.
 
 MISSING IN RUST: no control. What both write into a GLB: under "Export GLB…". Not checked: whether both write the same bytes into a JPG or TGA, and whether Blender really opens behind.
 
@@ -1491,7 +1846,7 @@ By reading, and by a script that looked for each text of a Python tooltip in `ru
    folder: ☰ > Games and programs". Two folders of one game have the folder's name in the list in Rust.
    Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: the hint has name and folder.
 5. **A hint goes when the mouse moves onto it** in Rust (it lets the mouse through, `NOT_ACTIVE`); in Python it stays while the mouse is on it. **Written 2026-12-27 by the window chat (its hand-in one, 392 tests; not seen with a real mouse, a tour has none): the hint takes the mouse, stays while it is on it, goes 150 ms after it left both, and at a click.**
-6. **Words** (the table below): seven hints say it in other words.
+6. **Words** ("Hints, word for word"): seven hints say it in other words.
 
 More in Rust than in Python: "Clear" beside Recent; hints for the list of models, the sequences, the states, the ships, the time slider, the ground, the sound
 menu and "Look again"; "Copy name" in the menu of the list.
@@ -1558,7 +1913,7 @@ By reading only; nothing was pressed or clicked. Python: `shortcuts_dialog.py`, 
 `browse_install`, `refresh_installs`, `apply_theme`, `apply_fonts`, `reset_window`), `mesh_viewer.py` (`_key`, `_numpad_key`), `external_tools.py`,
 `anno_asset_browser.py` (`find_blender`, `_list_sideways`). Rust, the main chat's working copy: `desk/shortcuts.rs`, `desk/mod.rs` (`takes`,
 `seen_by`, `moves_or_turns`, `keys_of_…`), `camera.rs`, `lighting.rs`, `arrange.rs`, `paper.rs`, `popup.rs`, `find.rs`, `used.rs`, `desk/blender.rs`,
-`blender.rs`, `placed.rs`, `installs.rs`. The keys of the whole window and what is kept stand above, in "The frame of the window".
+`blender.rs`, `placed.rs`, `installs.rs`. The keys of the whole window and what is kept stand in "The frame of the window".
 
 ### The differences, the largest first
 
@@ -1644,7 +1999,7 @@ Neither has one settings window: they stand in ☰ under Games and programs, App
 | Reset window position | middle of the main screen, 1520 × 960 at most | the same, and no longer over the whole screen | SAME |
 | Show at opening | – | on, off | ONLY IN RUST |
 
-Kept: Python writes theme and larger text when it closes, so a crash loses them; Rust writes each at once. Names and what is taken over: table above.
+Kept: Python writes theme and larger text when it closes, so a crash loses them; Rust writes each at once. Names and what is taken over: the table of this section.
 
 Not checked: the number pad without Num Lock, keyboards other than those of the USA and Germany, and anything in the running window.
 

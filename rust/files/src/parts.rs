@@ -207,6 +207,8 @@ pub enum Unseen {
     Unread,
     /// Anno 1800: of the props of its container one is shown at most: the dice chose another, or none.
     NotRolled,
+    /// Anno 1800: it fell down when the object became a ruin.
+    Collapsed,
 }
 
 /// An entry that is not among the parts.
@@ -267,6 +269,7 @@ pub fn with_mounts(cfg: &str, mounts: &[Mount], wish: &Wish, game: &Game) -> Par
 pub fn whole(cfg: &str, around: &Around, wish: &Wish, game: &Game) -> Parts {
     let own = game.placed();
     let bits = own.unwrap_or_default();
+    let wish_raised = wish.play.placed;
     let play = Play {
         placed: wish.play.placed | bits.placed,
         fates: wish.play.fates | bits.fates,
@@ -277,6 +280,7 @@ pub fn whole(cfg: &str, around: &Around, wish: &Wish, game: &Game) -> Parts {
         whole: cfg,
         game,
         wish,
+        wish_raised,
         around,
         placed: Vec::new(),
         acting: None,
@@ -451,6 +455,8 @@ struct Above {
     casts_none: bool,
     /// By whose distance from the camera its parts grow.
     whole: Arc<Whole>,
+    /// Anno 1800: the object is a ruin, and what a FILE names with it: 0x141ca0e41 to 0x141ca0e5d.
+    is_ruin: bool,
 }
 
 /// Somebody whose files are walked.
@@ -473,6 +479,8 @@ struct Walk<'a> {
     acting: Option<Acting>,
     game: &'a Game,
     wish: &'a Wish<'a>,
+    /// `Play::placed` as the caller had it.
+    wish_raised: u32,
     around: &'a Around<'a>,
     files: HashMap<String, Option<Rc<File>>>,
     props: HashMap<String, Rc<Vec<PropMesh>>>,
@@ -651,7 +659,10 @@ impl Walk<'_> {
         let (main, place) = (self.whole, self.around.place);
         let whole = |cfg: &str| Arc::new(Whole { cfg: cfg.into(), measured: (main.into(), place) });
         let shows_all = self.shows_all;
-        let above = Above { place, ground, whole: whole(main), shows_all, ..Above::default() };
+        // Only who asks for a ruin raises that bit. What is mounted on it has draw flags of its own (0x141ca65fe).
+        let ruin = self.game.placed().map_or(0, |own| own.ruin);
+        let is_ruin = self.wish_raised & ruin != 0;
+        let above = Above { place, ground, whole: whole(main), shows_all, is_ruin, ..Above::default() };
         self.walk(&cfg, &above, 0);
         let own = self.found.all.len();
         for mount in self.around.mounts {
@@ -677,6 +688,13 @@ impl Walk<'_> {
                 whole: whole(&file),
                 ..Above::default()
             };
+            if file.ends_with(".prp") {
+                let first = self.found.all.len();
+                // Not of the object: its .cfg has no entry for this one.
+                self.prop(&file, 0, &file, &above);
+                self.found.all[first..].iter_mut().for_each(|own| own.prop.clone_from(&file));
+                continue;
+            }
             self.walk(&self.game.loaded_cfg(&file), &above, 1);
         }
         if let Some(people) = self.around.people {
@@ -1040,7 +1058,13 @@ impl Walk<'_> {
                 self.found.hidden += 1;
                 self.tells((number, entry), here, Unseen::PutAway);
             }
-            if !is_away && !is_hidden {
+            // 0x141caaf31 to 0x141caaf58: only its GhostCollapse is drawn, which has dissolved at its end (ghost.fx).
+            let is_fallen = here.above.is_ruin && !is_cloth && !is_on(entry, "ignoreruinstate");
+            if is_fallen && !is_away && !is_hidden {
+                self.found.hidden += 1;
+                self.tells((number, entry), here, Unseen::Collapsed);
+            }
+            if !is_away && !is_hidden && !is_fallen {
                 if !is_second(&mesh(is_cloth, number).0.0) {
                     shown.push((is_cloth, number, entry));
                 }
@@ -1330,6 +1354,14 @@ impl Walk<'_> {
             below.ground.carries |= is_ground;
             if kind == "vehicle" {
                 below.shade = None; // 0x141c9d98d of Anno 1800, 0x14232a2da of Anno 117
+            } else if here.above.is_ruin {
+                match self.game.ruin_dims() {
+                    Ok(own) => {
+                        let [red, green, blue, alpha] = below.shade.unwrap_or([1.0; 4]);
+                        below.shade = Some([red * own, green * own, blue * own, alpha]);
+                    }
+                    Err(why) => self.found.missing.push(why.into()),
+                }
             }
             self.add(
                 Kind::Decal,
@@ -1537,6 +1569,12 @@ impl Walk<'_> {
 
     /// Anno 1800: props that stand in a frame of their own.
     fn container(&mut self, (own, container): (usize, &Node), here: &Here, depth: usize) {
+        if here.above.is_ruin {
+            // 0x141cbd122: the colour of all of its props is 0, and their alpha.
+            self.found.hidden += 1;
+            self.tells((own, container), here, Unseen::Collapsed);
+            return;
+        }
         let props: Vec<&Node> = container.entries("props", "PROP").collect();
         let is_varied = !matches!(
             container.value("variationenabled").to_lowercase().as_str(),

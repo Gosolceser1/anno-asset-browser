@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: The manual
+    url: https://github.com/Gosolceser1/anno-asset-browser/blob/main/docs/shared/manual.md
+    about: Every command, option and recipe
+  - name: What each version brought
+    url: https://github.com/Gosolceser1/anno-asset-browser/blob/main/rust/app/CHANGELOG.md
+    about: The change log, also under Help > What's new

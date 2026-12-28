@@ -36,14 +36,46 @@ pub const TOOLS: [(&str, &str, &[&str]); 4] = [
     ("FileDBReader", "FILEDB_READER", &["FileDBReader.exe"]),
 ];
 
-/// The folder of the project: with the add-on, and the scripts for Blender.
-fn project() -> Option<PathBuf> {
-    let program = env::current_exe().ok()?;
-    program.ancestors().find(|own| source(own).is_dir()).map(Path::to_path_buf)
+/// What Blender needs of ours, in the folder `tools`.
+const ADDONS: &str = "blender-addons";
+const SCRIPTS: &str = "blender-scripts";
+
+/// The folder of the project, with those of its folders for Blender.
+fn project(needs: &[&str]) -> Result<PathBuf, String> {
+    let program = env::current_exe().map_err(|own| own.to_string())?;
+    beside(program.parent().unwrap_or(&program), needs)
+}
+
+/// The same for a program in *folder*: that folder or one above it. The error says what is missing,
+/// where it can be put, and where it was looked for.
+fn beside(folder: &Path, needs: &[&str]) -> Result<PathBuf, String> {
+    let has = |own: &Path, need: &str| match need {
+        ADDONS => source(own).is_dir(),
+        _ => own.join("tools").join(need).is_dir(),
+    };
+    if let Some(own) = folder.ancestors().find(|own| needs.iter().all(|need| has(own, need))) {
+        return Ok(own.to_path_buf());
+    }
+    // Beside the one that is there, else beside the program.
+    let begun = folder.ancestors().find(|own| needs.iter().any(|need| has(own, need)));
+    let to = begun.unwrap_or(folder);
+    let missing = needs.iter().filter(|need| !has(to, need));
+    let missing: Vec<_> = missing.map(|own| format!("tools\\{own}")).collect();
+    Err(format!(
+        "the program's files for Blender are missing. Copy {} from where the program came from \
+         into {}. They were looked for in {} and in every folder above it",
+        missing.join(" and "),
+        to.join("tools").display(),
+        folder.display()
+    ))
+}
+
+fn scripts_of(project: &Path) -> PathBuf {
+    project.join("tools").join(SCRIPTS)
 }
 
 fn source(project: &Path) -> PathBuf {
-    project.join("tools").join("blender-addons").join(ADDON)
+    project.join("tools").join(ADDONS).join(ADDON)
 }
 
 fn folder(name: &str) -> Option<PathBuf> {
@@ -72,7 +104,7 @@ pub fn found(tool: usize, said: &str) -> Option<PathBuf> {
             }
         }
     } else {
-        let tools = project().map(|own| own.join("tools"));
+        let tools = project(&[ADDONS]).map(|own| own.join("tools"));
         folders.extend(tools.into_iter().flat_map(|own| [own.join("bin"), own]));
         for editor in [".vscode", ".cursor"] {
             let home = folder("USERPROFILE").unwrap_or_default().join(editor).join("extensions");
@@ -226,7 +258,7 @@ fn copies(from: &Path, to: &Path) -> std::io::Result<()> {
 
 /// Without starting Blender, so it can be asked at any moment.
 pub fn addon(blender: &Path) -> Addon {
-    let Some(source) = project().map(|own| source(&own)) else { return Addon::NoSource };
+    let Ok(source) = project(&[ADDONS]).map(|own| source(&own)) else { return Addon::NoSource };
     let Some(target) = version(blender).and_then(target) else { return Addon::Unknown };
     if !target.join("__init__.py").is_file() {
         return Addon::NotThere;
@@ -261,7 +293,7 @@ pub fn sets_up(
     forced: bool,
     stop: Option<&AtomicBool>,
 ) -> Result<Vec<String>, String> {
-    let project = project().ok_or("the add-on is missing in tools/blender-addons")?;
+    let project = project(&[ADDONS])?;
     let is_stopped = || stop.is_some_and(|own| own.load(Ordering::Relaxed));
     let version = asked_version(blender, stop).ok_or(if is_stopped() {
         "stopped"
@@ -366,7 +398,7 @@ fn seeds(blender: &Path, config: &Path) {
 /// Blender with settings and an add-on of its own in the staged folder: those of the user stay as
 /// they are. And where the scripts are.
 fn ready(own: &Opening) -> Result<(Command, PathBuf), String> {
-    let project = project().ok_or("the scripts for Blender are missing")?;
+    let project = project(&[ADDONS, SCRIPTS])?;
     let [config, scripts] = ["blender-config", "blender-scripts"].map(|name| own.staged.join(name));
     let failed = |why: std::io::Error| format!("{}: {why}", own.staged.display());
     fs::create_dir_all(&config).map_err(failed)?;
@@ -379,7 +411,7 @@ fn ready(own: &Opening) -> Result<(Command, PathBuf), String> {
     if let Some(logs) = crate::journal::beside("logs") {
         command.env("ANNO_RDA_LOG_DIR", logs);
     }
-    Ok((command, project.join("tools").join("blender-scripts")))
+    Ok((command, scripts_of(&project)))
 }
 
 /// What the scripts open, behind their own names.
@@ -568,6 +600,29 @@ mod tests {
         assert!(fault(&png(&[0, 0, 0, 0, 200, 9, 9, 0]), [2, 1]).unwrap().contains("nothing"));
         assert!(fault(&png(&[0; 8]), [1, 1]).unwrap().contains("2 x 1"));
         assert_eq!(fault(b"no", [1, 1]).unwrap(), "is damaged");
+    }
+
+    #[test]
+    fn what_is_missing_for_blender_is_told_with_its_places() {
+        let home = env::temp_dir().join(format!("anno-beside-{}", std::process::id()));
+        let own = home.join("tools").join("bin");
+        fs::create_dir_all(&own).unwrap();
+        fs::create_dir_all(source(&home)).unwrap();
+        let both = [ADDONS, SCRIPTS];
+        assert_eq!(beside(&own, &both[..1]).unwrap(), home);
+        // One is there: only the other is asked for, and beside it.
+        let why = beside(&own, &both).unwrap_err();
+        assert!(why.contains(&format!("into {}.", home.join("tools").display())), "{why}");
+        assert!(why.contains(&format!("in {} and", own.display())), "{why}");
+        assert!(why.contains(SCRIPTS) && !why.contains(ADDONS), "{why}");
+        fs::remove_dir_all(source(&home)).unwrap();
+        let why = beside(&own, &both).unwrap_err();
+        assert!(why.contains(&format!("into {}.", own.join("tools").display())), "{why}");
+        assert!(why.contains(SCRIPTS) && why.contains(ADDONS), "{why}");
+        fs::create_dir_all(source(&home)).unwrap();
+        fs::create_dir_all(scripts_of(&home)).unwrap();
+        assert_eq!(beside(&own, &both).unwrap(), home);
+        fs::remove_dir_all(home).unwrap();
     }
 
     #[test]

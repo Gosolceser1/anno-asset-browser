@@ -26,19 +26,34 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Exploded view (2026-12-23)](#exploded-view-2026-12-23)
 - [Objects open from their front (2026-12-27)](#objects-open-from-their-front-2026-12-27)
 - [Full screen: the screen went black at every switch (2026-12-27, v0.0.13)](#full-screen-the-screen-went-black-at-every-switch-2026-12-27-v0013)
+- [Blender from the Rust program (F14, 2026-12-28)](#blender-from-the-rust-program-f14-2026-12-28)
+- ["Export GLB" against the Python program (F22, 2026-12-28)](#export-glb-against-the-python-program-f22-2026-12-28)
+- [Finding the games on another computer (F27, 2026-12-28)](#finding-the-games-on-another-computer-f27-2026-12-28)
+- [Find by the name on the screen (F29, 2026-12-28)](#find-by-the-name-on-the-screen-f29-2026-12-28)
 
 ## Open issues
 
+The Rust program:
+
+- OPEN, from "Asset list, search and previews": two thirds of the rows of the list are written exactly like another row of their section (counted 2026-12-27, not counted again since).
+- NOT CHECKED, from "Blender from the Rust program (F14, 2026-12-28)": the add-on's panels by hand, other versions of Blender than 5.3, a computer without Blender.
+- NOT TRIED, from "Finding the games on another computer (F27, 2026-12-28)": a real installation of Ubisoft Connect or of Epic, a library on a second disk.
+- NOT COMPARED, from ""Export GLB" against the Python program (F22, 2026-12-28)": the colours in the pictures one by one, normals and places on the pictures, how another program shows the files.
+
+Written about the Python program; whether they hold for the Rust one was not looked up here:
+
 - OPEN, from "Scenes with several assets" (limitation): a model two assets share (1800 plane.rdm, worker tools) is one GLB material. Its parts therefore list under the first asset that uses it, and hiding that asset hides them for both. Parts with no model path list under "(other)".
 - OPEN, from "Scenes with several assets": dragging needs the GPU view (no software fallback). The preview is the extent rectangle; the mesh itself moves after the rebuild. Solved since: with the same asset twice, the copy under the mouse moves (`scene_layout.nearest_copy`). Tests: SceneDragTest.
-- SOLVED 2026-12-23: ANIMATION_TRANSFORM alignment mode 2 gets the weather heading in both games ("The wind" in `cloth-and-plants.md`). confirmed 2026-12-27 (job 64): 1800 `0x141c8ce80` jump table `0x141c8d824` tag 2 -> `0x141c8cfef` (weather `[0x1462bc7c8]+0x2c/+0x30` at `0x141c8d020/34`); 117 `0x142318f60` jump table `0x142319ad8` tag 2 -> `0x142319111` (`[0x1472e72e8]+0x54/+0x58` at `0x14231912d/132`); `<Alignment>` 2 in 46 .cfg files (1800) and 27 (117).
 - OPEN, from "Controls that did not work properly (2026-12-22)": preparing the first picture of a very large package still holds the window for a few seconds.
 - OPEN, from "Guard: a change for one game must not change the other (2026-12-22)": seven crossings to resolve by moving what both games use into a neutral module: building_floor_1800, feedback_compile_117, feedback_sources_117, feedback_spawn_117, plant_wind_1800, water_gradients_1800, water_reflections_117.
 - OPEN, from "Guard: a change for one game must not change the other (2026-12-22)": game checks inside shared modules (about 68 lines in `anno_asset_browser.py`) to move into one rule set per game, one subject at a time.
+- OPEN, from "Wrong and unclear lines in the logs (2026-12-22)": gated meshes of Anno 1800 switch at half opacity, the game blends them.
+- OPEN, from "Exploded view (2026-12-23)": `3rd_party07_door` turned white once; what did it is NOT FOUND.
+- OPEN, from "Scenes with several assets": search for "OPEN: a harbour"
 
-Also open, inside an entry:
+Solved since:
 
-- "Scenes with several assets": search for "OPEN: a harbour"
+- SOLVED 2026-12-23: ANIMATION_TRANSFORM alignment mode 2 gets the weather heading in both games ("The wind" in `cloth-and-plants.md`). confirmed 2026-12-27 (job 64): 1800 `0x141c8ce80` jump table `0x141c8d824` tag 2 -> `0x141c8cfef` (weather `[0x1462bc7c8]+0x2c/+0x30` at `0x141c8d020/34`); 117 `0x142318f60` jump table `0x142319ad8` tag 2 -> `0x142319111` (`[0x1472e72e8]+0x54/+0x58` at `0x14231912d/132`); `<Alignment>` 2 in 46 .cfg files (1800) and 27 (117).
 
 ## Viewer controls and display
 
@@ -1590,3 +1605,118 @@ angle (217 degrees in `camera.rs`), so many buildings showed their back or side.
   `the_picture_never_covers_the_whole_screen`.
 - NOT SEEN on a screen yet: a window on no screen cannot show it; the user tries it with F11. Not measured: the three choices of V-sync
   in full screen with the free row (the renderer chat measures with and without it).
+
+## Blender from the Rust program (F14, 2026-12-28)
+
+- **Where it looks.** The add-on is `tools/blender-addons/io_annocfg`, the scripts are `tools/blender-scripts`. The program looks for the
+  two folders in its own folder and in every folder above it. Who copies only `tools/bin` elsewhere loses Blender; with the two folders in
+  a folder `tools` beside the program it works again.
+- **Mended:** it said "the scripts for Blender are missing". Now the message says which folders to copy, into which folder, and where they
+  were looked for (`beside` in `rust/app/src/blender.rs`). Setting up the add-on asks only for the add-on, the check and the still picture
+  for both. Test `what_is_missing_for_blender_is_told_with_its_places`.
+- **Proof, by v0.0.15 as installed with Blender 5.3.1, no window of ours on a screen, settings of its own for Blender:**
+
+| what | Theatre (117, `theatre_01.cfg`) | Heavy Weapons Factory (1800, `heavy_06.cfg`) |
+|---|---|---|
+| "Check the object in Blender": opened, saved, opened again, exported | 118 of 118 parts, 126.1 s | 63 of 63 parts, 26.0 s |
+| what Blender itself counts | 1,417 objects, 166,393 surfaces, 142 of 142 pictures | 199 objects, 45,014 surfaces, 11 of 11 pictures |
+| the saved file | 213 materials, 527.1 MiB | 24 materials, 196.8 MiB |
+| "Still picture (Blender)" | 2560 x 1440, looked at: walls, roofs, people, trees | 2560 x 1440, looked at: walls, chimneys, crane, guns |
+| Launch Blender | started, answers, add-on set up | not tried apart |
+
+- What is not in the file is listed by the program itself (effects of particles, ways that people walk, the movement of crowds, and more).
+- The user's own Blender folder has the same files, sizes and times as before the runs.
+- NOT checked: the add-on's own panels in the open Blender by hand; other versions of Blender than 5.3; a computer without Blender.
+
+## "Export GLB" against the Python program (F22, 2026-12-28)
+
+Ten objects of each game written by both programs, without a window, and compared part by part: triangles, box and area of each surface where it stands in the first pose of its bones,
+its material with the size of each picture, tracks, names. A row counts surfaces (a mesh has one for each material).
+
+| object | surfaces, Python | ours | the same in both | materials, Python / ours | pictures, Python / ours | movement, ours (Python: none) | MB, Python / ours |
+|---|---|---|---|---|---|---|---|
+| 1800 `heavy_06` | 63 | 63 | 63 | 31 / 24 | 34 / 28 | 600 joints and parts, 29.7 s | 359 / 206 |
+| 1800 `heavy_02` | 44 | 43 | 42 | 30 / 22 | 37 / 25 | 130 joints and parts, 40.8 s | 163 / 100 |
+| 1800 `strongman` | 17 | 18 | 12 | 15 / 16 | 37 / 30 | 243 joints and parts, 12.0 s | 106 / 62 |
+| 1800 `harbor_14_01` | 121 | 208 | 120 | 30 / 31 | 61 / 62 | 363 joints and parts, 76.3 s | 198 / 121 |
+| 1800 `stage_theatre` | 83 | 75 | 43 | 67 / 43 | 85 / 72 | 610 joints and parts, 295.7 s | 289 / 133 |
+| 1800 `airship_agile_small` | 3 | 3 | 3 | 3 / 3 | 17 / 9 | 12 joints and parts, 10.0 s | 47 / 21 |
+| 1800 `flak_cannon_tower_platform_moderate` | 16 | 61 | 16 | 14 / 18 | 25 / 39 | 102 joints and parts, 9.6 s | 127 / 73 |
+| 1800 `residence_colony_01_tier01_normal_m_02` | 2 | 2 | 2 | 2 / 2 | 2 / 2 | 32 joints and parts, 1.5 s | 0.4 / 0.3 |
+| 1800 `residence_tier02_01` | 2 | 2 | 2 | 2 / 2 | 12 / 7 | none | 105 / 46 |
+| 1800 `battle_cruiser_2070_01` | 6 | 9 | 6 | 5 / 6 | 15 / 13 | 21 joints and parts, 1.7 s | 162 / 85 |
+| 117 `harbor_repair_crane` | 63 | 59 | 51 | 34 / 29 | 86 / 63 | 431 joints and parts, 50.3 s | 246 / 116 |
+| 117 `coliseum_naumachia` | 4637 | 20336 | 1994 | 633 / 443 | 687 / 614 | 28,839 joints and parts, 166.6 s | 2,135 / 1,066 |
+| 117 `onager` | 25 | 25 | 25 | 15 / 12 | 42 / 30 | 145 joints and parts, 5.7 s | 66 / 33 |
+| 117 `scorpion_large_01` | 14 | 14 | 14 | 8 / 9 | 35 / 23 | 82 joints and parts, 4.3 s | 11 / 6 |
+| 117 `volcano_main_performance_01` | 5 | 5 | 5 | 3 / 3 | 13 / 9 | none | 390 / 208 |
+| 117 `quadriga_front_01` | 17 | 25 | 17 | 13 / 18 | 21 / 29 | 260 joints and parts, 13.2 s | 33 / 19 |
+| 117 `marsh_drainage_pump` | 91 | 94 | 81 | 59 / 59 | 179 / 121 | 200 joints and parts, 20.9 s | 512 / 239 |
+| 117 `voada_ship_03` | 10 | 9 | 9 | 10 / 8 | 43 / 24 | 61 joints and parts, 3.8 s | 208 / 96 |
+| 117 `theatre_01` | 438 | 1483 | 214 | 240 / 213 | 385 / 361 | 2,336 joints and parts, 16.6 s | 1,092 / 553 |
+| 117 `tavern_01` | 380 | 406 | 136 | 262 / 192 | 415 / 357 | 2,772 joints and parts, 28.4 s | 935 / 472 |
+
+**Nothing that stands still is lost.** Every model that is not drawn by lot is in both files, as often and at the same place (furthest 0.002, areas alike). What is only in one of them:
+
+| what | in | why |
+|---|---|---|
+| people, animals and what they carry | both, others | drawn by lot at each start, in Python too: the theatre stage of Anno 1800 has 19 to 30 people from one start to the next. Ours takes the same lot for the same object, so a file made again is the same |
+| crowds (theatre 291, naumachia 4,161 figures) | ours | Python leaves the figures out that Anno 117 draws in one go |
+| flags of war, the quay under a harbour building, turrets, the second half of a chariot | ours | F18 and F20: the game mounts them |
+| the hole that a building cuts into ground or water | Python, as a surface with alpha 0 | nothing of it is ever seen; ours says it under "Not in the file" |
+| 19 pictures of glow | Python | each is black in every pixel |
+| a spoon in the hand of 4 priests (theatre) | Python | their script shows it for a thousandth of a second |
+| small kettles of `heavy_02`: 760 triangles for 1,824 | other | the .cfg names the model without a level: the game takes `_lod1` and never `_lod0` (`rust/files/src/game.rs`) |
+| a bush of the naumachia, 5 cm lower | other | ours is right: it goes down to the ground by its own height, 0.149. Python lowers it inside its own matrix, which is scaled by 0.64, and so by 0.095 only |
+
+What ours says more, or in another way:
+- the movement of the first sequence, lamps (`KHR_lights_punctual`), the strength of what glows (`KHR_materials_emissive_strength`);
+- the names of the nodes and materials as the game's files have them; Python calls them "armature" and "anno_default";
+- roughness, metal and shade in one picture for each material that has a normal picture, where Python writes one number for the material;
+- a colour brighter than 1 is in the picture, because glTF allows no factor above 1 (Python writes 1.2 to 3.5, which is not valid);
+- which materials show both sides: as the game draws them. Python has flat pictures on the ground on both sides, and flags, sails and cloth on one;
+- each picture once: together 3.7 GB for Python's 7.2.
+
+**Mended:** an object with such a hole was told as "39 of 40 parts", with a warning in the window and code 1 for `--ask glb`, although nothing had failed: 5 of these 20 objects. It counts no more.
+All 20 written again after that: code 0, every file the same in every byte.
+
+NOT compared: the colours in the pictures one by one, normals and places on the pictures, how another program shows the files.
+
+## Finding the games on another computer (F27, 2026-12-28)
+
+`rust/app/src/installs.rs`. The start page, the menu of games, `--list-installs` and `--ask ... 1800` all take their games from
+`installs::all()`. A folder is a game when `maindata` in it holds the index of that game (`which`: `file_h.db` Anno 117,
+`file.db` Anno 1800); its name does not matter. What is looked at, in this order:
+
+| Place | Before | Now |
+|---|---|---|
+| `ANNO117_DIR`, `ANNO117_PATH`, `ANNO1800_DIR` | yes, each for its game | the same |
+| Steam: its folder in the registry and the usual one, all libraries in `libraryfolders.vdf` | yes; a list with one letter that is not UTF-8 was dropped whole | read also then |
+| Ubisoft Connect: the folder of each game in `Ubisoft\Launcher\Installs` and the usual one | yes | also `games` beside the launcher, when the launcher itself was installed elsewhere |
+| Epic: `InstallLocation` in its manifests | yes, by looking for the word; letters written as `\u00fc` stayed so | read as JSON, also in two bytes a letter |
+| The key of each game: `Ubisoft\Anno 1800` and `Ubisoft\Anno 117 - Pax Romana`, `installdir` | no | yes, each only where the folder is that game |
+| "Installed apps" of Windows, for everybody and for the user: programs with "Anno" in the name | no | yes |
+| All built-in disks: the top folder, `Games`, `SteamLibrary` and other usual folders | no | only when nothing before names a game |
+
+The names of the games' own keys come from the scripts in the folders of the games (`anno1800_install_script.vdf`,
+`anno8_install_script.vdf`); on this computer both are under `SOFTWARE\WOW6432Node`.
+
+A folder that somebody chooses need not be exact: `installs::near` takes the folder above the game, `maindata`'s neighbour `Bin`
+or anything in it. With two games below the chosen folder it takes none.
+
+Proof: tests with made-up computers in a temp folder (a library on another disk with a letter that is not English, a manifest in
+two bytes a letter, games that no launcher names, a folder near the game); on this computer the same two games as before.
+NOT TRIED: this computer has Steam only and one library, so Ubisoft Connect, Epic and a second disk were never seen for real.
+A game on a network disk or a USB disk that Windows calls removable is not looked for; it can be chosen.
+
+## Find by the name on the screen (F29, 2026-12-28)
+
+`--ask find` and "Find an asset" of the page Tools looked only into the names of files, so "World's Fair" found nothing; the search
+of the list looks into the names in the game's language. Now both answers come: first the objects by the search of the list
+(`Shelf::called`), with their group, GUIDs and `.cfg` files, then the files. With a choice of files (`--type` and so on) only
+files are told, as before. A search that finds neither ends with 1, as before.
+
+By it: the World's Fair of Anno 1800 is `data/graphics/buildings/public/monument_01/monument_01_04/monument_01_04.cfg`, its shows
+are in `monument_01_05`. The skyscrapers are `data/dlc09/graphics/buildings/residence/residence_tier04_*` (engineers, 3 levels) and
+`residence_tier05_*` (investors, 5 levels): all levels name the same `..._01.cfg`, which the viewer opens with the most floors.
+The Skyline Tower is `data/dlc09/graphics/buildings/public/monument_05/monument_05_04.cfg`.

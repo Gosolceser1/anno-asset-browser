@@ -11,7 +11,7 @@ Supersedes: -        Superseded by: -
 
 Measured 2026-11-07 on `Anno117.exe` (`ghproj_117`). Every row is an address plus the instruction
 that proves it; `INFERRED` marks the rows that rest on a neighbouring proof. This closes gaps 12 and
-13 of [GAPS.md](GAPS.md).
+13 of GAPS.md (`GAPS.md`, not in this project).
 
 ## 1. Splat order — proven
 
@@ -75,7 +75,7 @@ an absent field takes the default 2 and is accepted.
 | Internal names `Anno117_prot.exe`, `Anno117_prot.pdb` | `0x157728668`, `0x15772f6a0` |
 
 `Anno117.exe` is not a literal in the image; the on-disk name is from
-[02-INDEX.md](02-INDEX.md) §8.2 (`Bin\Win64\Anno117.exe`, 396,163,064 B). Detection can key on
+[02-INDEX.md](../resources/ANNO117-02-INDEX.md) §8.2 (`Bin\Win64\Anno117.exe`, 396,163,064 B). Detection can key on
 `Bin\Win64\Anno117.exe` + `maindata\file_h.db` + `maindata\checksum_h.db`.
 
 ## 5. Field-name hash — proven

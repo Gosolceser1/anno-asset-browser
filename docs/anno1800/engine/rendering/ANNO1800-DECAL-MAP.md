@@ -1,5 +1,20 @@
 # Anno 1800 decal map
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. Shipped data: .cfg DECAL nodes](#1-shipped-data-cfg-decal-nodes)
+- [2. Decal types and material shaders](#2-decal-types-and-material-shaders)
+- [3. Render passes](#3-render-passes)
+- [4. Decal mesh (DecalMeshVB)](#4-decal-mesh-decalmeshvb)
+- [5. Open questions](#5-open-questions)
+- [6. Viewer status (2026-12-15)](#6-viewer-status-2026-12-15)
+- [7. ShaderID 6 `model_decal` models (2026-12-17)](#7-shaderid-6-model_decal-models-2026-12-17)
+- [8. Which picture lies on which (PROVEN, installed exe, 2026-12-26)](#8-which-picture-lies-on-which-proven-installed-exe-2026-12-26)
+- [9. Projected decals and `TexCoords` (job 40, 2026-12-27, installed exe + shipped shader)](#9-projected-decals-and-texcoords-job-40-2026-12-27-installed-exe--shipped-shader)
+- [10. Terrain-Baked decals: bake into the terrain node (job 32, 2026-12-27, installed exe + shipped data)](#10-terrain-baked-decals-bake-into-the-terrain-node-job-32-2026-12-27-installed-exe--shipped-data)
+<!-- contents: end -->
+
 Decals in Anno 1800: shipped `.cfg` DECAL nodes, the material shaders that draw them, the render passes, and the
 decal mesh generator. Migrated from Old docs; every line keeps its evidence label and source. Old-doc leads still
 need confirming in Anno1800.exe and the shipped files (AGENTS.md 3).

@@ -37,5 +37,6 @@ pub(crate) fn read(program: &Program) -> Option<Languages> {
         missing: Some(around(&program.wide_text(address(MISSING, 10)?)?, "%d")?),
         setting: Some([program.text(address(PART, 7)?)?, program.text(address(SETTING, 14)?)?]),
         account: None,
+        speech: None,
     })
 }

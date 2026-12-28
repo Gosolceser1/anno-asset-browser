@@ -15,6 +15,7 @@ use anno_files::markers::Markers;
 use anno_files::mesh_levels::{LEVELS, shipped};
 use anno_files::parts::{Kind, Part, Parts};
 use anno_files::people::{Night, People, SequenceNames};
+use anno_files::ruins;
 use anno_files::scene::Stand;
 use anno_files::sequence::{Play, Sequence, Sequences};
 use anno_sound::library::{Asked, Somebody};
@@ -25,6 +26,7 @@ use crate::clock::Loop;
 use crate::figure::Reads;
 use crate::signs::Signs;
 use crate::titles::Group;
+use crate::window::say;
 
 /// What the user picked for the object on show; None: as the game has it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -40,6 +42,8 @@ pub struct Picks {
     pub ship: Option<i64>,
     /// How high the ground under it lies, in tenths of a metre.
     pub ground: i32,
+    /// As the ruin that is left of it (`as_ruin`).
+    pub is_ruin: bool,
 }
 
 impl Picks {
@@ -117,6 +121,10 @@ pub struct Plays {
     pub levels: Vec<u8>,
     /// The ships and skins that are built on this hull; empty: there is only one.
     pub ships: Vec<Choice>,
+    /// They are troops of a soldier (Anno 117), and no ships.
+    pub are_troops: bool,
+    /// It has a look as a ruin (`anno_files::ruins::is_shown`).
+    pub has_ruin: bool,
     /// How far the ground under it can be moved; None: that would show nothing.
     pub ground: Option<Reach>,
     /// What was read, for the Details bar: `_mesh_preview_summary` of the Python window.
@@ -176,6 +184,7 @@ impl Plays {
             let all = files(cfg, found, &mut |_| true).0;
             (own.states, own.state) = states(&all, people, picks.state, reads.game);
         }
+        own.has_ruin = has_ruin(cfg, reads);
         (own.models, own.differ) = models(cfg, found, reads).into_iter().unzip();
         own.signs = Arc::new(Signs::of(found));
         own.at_night = at_night(found);
@@ -183,6 +192,12 @@ impl Plays {
             Arc::new(vec![heard((cfg, opening), found, &movers.0, (&|_| true, &mut Vec::new()))]);
         own
     }
+}
+
+fn has_ruin(cfg: &str, reads: &mut Reads) -> bool {
+    let Ok(root) = reads.root(cfg) else { return false };
+    let tells = |why| say(&format!("NOT FOUND: whether it has a look as a ruin: {why}"));
+    ruins::is_shown(cfg, &root.1, reads.game).map_err(tells).unwrap_or(false)
 }
 
 fn at_night(found: &Parts) -> usize {

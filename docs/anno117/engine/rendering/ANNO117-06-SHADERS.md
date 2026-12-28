@@ -1,5 +1,27 @@
 # Anno 117 — shaders: what ships, how it is stored, what is recoverable
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [0. Method, sample sizes, reproduction](#0-method-sample-sizes-reproduction)
+- [1. `shaders.rda`](#1-shadersrda)
+- [2. HLSL source **does** ship — 296 files](#2-hlsl-source-does-ship--296-files)
+- [3. `.fxo` — a FileDB v3 effect document](#3-fxo--a-filedb-v3-effect-document)
+- [4. Anno 1800 vs Anno 117 — same framing, different schema and different bytecode](#4-anno-1800-vs-anno-117--same-framing-different-schema-and-different-bytecode)
+- [5. DXIL vs DXBC — 420,737 blobs, all DXIL](#5-dxil-vs-dxbc--420737-blobs-all-dxil)
+- [6. Effect identity: the path hash chain, and what the exe knows](#6-effect-identity-the-path-hash-chain-and-what-the-exe-knows)
+- [7. Shader-adjacent data in the other archives](#7-shader-adjacent-data-in-the-other-archives)
+- [8. `shaders-117.csv`](#8-shaders-117csv)
+- [9. What is not established](#9-what-is-not-established)
+- [10. Evidence index](#10-evidence-index)
+- [Appendix A — ten define tables, verbatim](#appendix-a--ten-define-tables-verbatim)
+- [11. Deliverables and the five findings that matter](#11-deliverables-and-the-five-findings-that-matter)
+- [The ghost effect: a building that is planned, built or upgraded (Claude, 2026-12-26)](#the-ghost-effect-a-building-that-is-planned-built-or-upgraded-claude-2026-12-26)
+- [Which sides of a material are drawn (Claude, 2026-12-27, PROVEN)](#which-sides-of-a-material-are-drawn-claude-2026-12-27-proven)
+- [12. MT_SHADER / CShaderManager (installed exe, 2026-12-27, job 115)](#12-mt_shader--cshadermanager-installed-exe-2026-12-27-job-115)
+- [13. MT_DECAL / terrain: terrain-baked decals (ShaderID 2, decal_terrain.fx), installed exe + shipped data (job 94, 2026-12-27)](#13-mt_decal--terrain-terrain-baked-decals-shaderid-2-decal_terrainfx-installed-exe--shipped-data-job-94-2026-12-27)
+<!-- contents: end -->
+
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/06-SHADERS.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
 
 Game: 117        Topic: shaders

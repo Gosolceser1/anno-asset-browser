@@ -1,5 +1,23 @@
 # Anno 117 — the configuration tree
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [0. Method, and what was and was not used](#0-method-and-what-was-and-was-not-used)
+- [1. The five archives](#1-the-five-archives)
+- [2. The path tree](#2-the-path-tree)
+- [3. The 1800 reader's config paths, and their 117 equivalents](#3-the-1800-readers-config-paths-and-their-117-equivalents)
+- [4. `assets.xml`](#4-assetsxml)
+- [5. `templates.xml`, `properties.xml`, and the two new export documents](#5-templatesxml-propertiesxml-and-the-two-new-export-documents)
+- [6. Engine settings, ambient, camera, material sets, prop sets](#6-engine-settings-ambient-camera-material-sets-prop-sets)
+- [7. JSON configuration](#7-json-configuration)
+- [8. The rest of `config.rda`](#8-the-rest-of-configrda)
+- [9. Two archives hold FileDB documents, not text](#9-two-archives-hold-filedb-documents-not-text)
+- [10. Evidence index](#10-evidence-index)
+- [11. Unresolved questions](#11-unresolved-questions)
+- [CConfigManager process kinds (`0x142557140`, the line's `0x1425574b0`) — job 107, 2026-12-27, installed exe](#cconfigmanager-process-kinds-0x142557140-the-lines-0x1425574b0--job-107-2026-12-27-installed-exe)
+<!-- contents: end -->
+
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/05-CONFIG.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
 
 Game: 117        Topic: settings
@@ -21,7 +39,7 @@ was written, moved or renamed. Scratch is `%TEMP%\opencode\anno117\config\`.
 
 | step | how | validation |
 |---|---|---|
-| archive census | block walk of the five `.rda` (792-byte header, u64 first-block offset at `+0x310`, 32-byte descriptor, 560-byte entry — the layout `src/IslandEditor.Formats/Archive/RdaDirectory.cs` implements and [FORMAT-SURVEY.md](FORMAT-SURVEY.md) §2 proves for 117) | all five entry counts and byte sums reproduce `RdaConsole info` **exactly** (5/5) |
+| archive census | block walk of the five `.rda` (792-byte header, u64 first-block offset at `+0x310`, 32-byte descriptor, 560-byte entry — the layout `src/IslandEditor.Formats/Archive/RdaDirectory.cs` implements and FORMAT-SURVEY.md (`FORMAT-SURVEY.md`, not in this project) §2 proves for 117) | all five entry counts and byte sums reproduce `RdaConsole info` **exactly** (5/5) |
 | path lists | the same walk emits every live path with its uncompressed size | 49,303 paths, **0** collisions across the five archives |
 | index cross-check | `python -I tools\FileDbDiff\filedb_path_lookup.py --profile 117 --grep …` (full 452,477-record walk of `file_h.db`) | agrees with the archive walk on every `data/base/config` path, **once tombstones are excluded** (see §1.1) |
 | extraction | `RdaConsole extract <game> <path> <dir>` | every extracted size equals the census size |
@@ -94,7 +112,7 @@ claim is unaffected either way: a tombstone could only add a hit.
 
 ## 2. The path tree
 
-[`config-tree.csv`](config-tree.csv) — 2,834 rows, columns `prefix,files,bytes,archives`:
+`config-tree.csv` (`config-tree.csv`, not in this project) — 2,834 rows, columns `prefix,files,bytes,archives`:
 
 - `prefix` — every distinct directory path under `data/`, `shared/`, `filebrowsercache/`, ancestors
   included;
@@ -419,7 +437,7 @@ and no declaration. Sample, `default.xml`:
 `GlobalAmbientInfo` document type does not exist in 117. Element names: **177** in 117 against
 **150** in 1800 — **80 shared, 97 only in 117, 70 only in 1800**.
 
-**This is a schema change, not a rename.** [FORMAT-SURVEY.md](FORMAT-SURVEY.md) §2 records that 117
+**This is a schema change, not a rename.** FORMAT-SURVEY.md (`FORMAT-SURVEY.md`, not in this project) §2 records that 117
 "keeps 1800's … ambient element names", on the evidence of one file (`amb_celtic_01.xml`, read
 verbatim). Measured across all 101 files, that holds for the container only:
 
@@ -883,7 +901,7 @@ ba 00 00 00 | 00 80 00 00          u32 size 186, id 0x8000
 
 so the cache is `{BrowseFiles: [{0x8000: utf16 path}, …]}` with **no attributes at all** — the
 attribute dictionary is empty, which is why the generic FileDB reader must tolerate a document with
-zero attributes (117's `file_h.db` needs the same tolerance, see [FORMAT-COMPARISON.md](FORMAT-COMPARISON.md)).
+zero attributes (117's `file_h.db` needs the same tolerance, see FORMAT-COMPARISON.md (`FORMAT-COMPARISON.md`, not in this project)).
 
 `INFERRED`: the numeric file names are a hash of the pattern they cache. Not proven — the mapping
 from pattern to id was not recovered, and 463 ids against 458 patterns means it is not a plain
@@ -918,7 +936,7 @@ Scratch scripts and intermediate TSVs: `%TEMP%\opencode\anno117\config\` (`censu
    is **not** the md5 of the shipped bytes under any of six derivations (raw, LF-normalised,
    CRLF-normalised, BOM-stripped, UTF-16-LE of the text, trailing-newline-stripped). 1800 behaves the
    same way (`templates.xml.checksum` `81fa5a3d…` against a file md5 of `28a05121…`), so this is a
-   shared, unexplained mechanism, not a 117 change. → belongs in [GAPS.md](GAPS.md).
+   shared, unexplained mechanism, not a 117 change. → belongs in GAPS.md (`GAPS.md`, not in this project).
 2. **Which `engine.ini` wins, and which FOV?** `game/engine.ini` (`InitFileVersion` 19, no `Camera`
    section) and `luna/game/engine.ini` (33, with a developer GPU and `Camera.FOV` 0.785398) are both
    shipped; every `camera.xml` preset states `Fov="0.7"`. Which file the engine loads, what selects

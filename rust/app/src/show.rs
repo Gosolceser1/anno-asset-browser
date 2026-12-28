@@ -452,7 +452,7 @@ impl Show {
         match &self.plan {
             Plan::Apart(own) => {
                 let (clock, still) = (&own.times.clock, own.times.returns);
-                let first = clock.shown(own.cut_from);
+                let first = clock.shown(own.cut_from).min(still);
                 let heavy = hardest(still).map(|at| clock.shown(at));
                 let heavy = heavy.unwrap_or(between(first, still)).clamp(first, still);
                 vec![
@@ -534,6 +534,11 @@ impl Show {
             Plan::Apart(own) => own.draws(),
             Plan::Together(own) => own.draws(),
         }
+    }
+
+    /// How far the black hole has shut then, 0 to 1.
+    pub fn closes(&self, seconds: f64) -> f64 {
+        if let Plan::Apart(own) = &self.plan { own.closes(seconds) } else { 0.0 }
     }
 
     /// The black hole as it is then.
@@ -918,6 +923,7 @@ impl Show {
             Plan::Apart(own) => {
                 own.at(seconds, poses);
                 self.ruins.at_apart(own, seconds, poses);
+                self.ruins.topple(own, seconds, standers, poses);
                 if let Some((then, gone)) = own.times.at(seconds).filter(|_| seconds > 0.0) {
                     let calm = own.times.clock.played(own.times.returns);
                     pushed::push(

@@ -1,5 +1,20 @@
 # Anno 117: optimization map (what makes the engine fast)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. Addresses of older documents](#1-addresses-of-older-documents)
+- [2. The list](#2-the-list)
+- [3. Read in the installed exe for this file](#3-read-in-the-installed-exe-for-this-file)
+- [4. The Hippodrome, counted](#4-the-hippodrome-counted)
+- [5. What to build, by expected gain](#5-what-to-build-by-expected-gain)
+- [6. The list against the exe](#6-the-list-against-the-exe)
+- [7. What the developers wrote themselves (2026-12-25)](#7-what-the-developers-wrote-themselves-2026-12-25)
+- [8. Far and small things: what we lack (2026-12-26)](#8-far-and-small-things-what-we-lack-2026-12-26)
+- [8. LOD choice by screen area (job 125, installed exe and shipped files, 2026-12-27)](#8-lod-choice-by-screen-area-job-125-installed-exe-and-shipped-files-2026-12-27)
+- [Who casts a shadow, and with which holes (Claude, 2026-12-27, PROVEN)](#who-casts-a-shadow-and-with-which-holes-claude-2026-12-27-proven)
+<!-- contents: end -->
+
 Anno 117 only. The numbered list of every system in `tools/Anno117.exe` that makes data load, stay in memory or draw fast,
 what our Rust program does in its place, and what to build first. Details of most systems are in
 `docs/anno117/engine/data-loading-speed.md` ("the notes" below); this file is the list, the check against the installed exe

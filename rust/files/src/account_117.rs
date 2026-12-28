@@ -15,8 +15,8 @@
 //! - 0x142e57650 goes into the tag of such a number, and 0x14d9d2110 reads its attribute `id`: a
 //!   number that stands for a language in a list of twelve (0x145657808). The place of the
 //!   number in that list is the language, in the order of the names (0x145657830,
-//!   `language_117`). A number below 0 or one that the list does not have says nothing
-//!   (0x14d9d21a5, 0x14d9d21be), and the language stays as it was.
+//!   `language_117`). A number below 0 or one that the list does not have names none
+//!   (0x14d9d21a5, 0x14d9d21c1 write 0xFFFF; read again by `checks` 2026-12-27), which the start mends, see below.
 //! - A language that the player may not have is mended at the start: 0x142f79450 asks
 //!   0x142dec510 and takes the first that they may have (0x142dec880).
 //!
@@ -41,6 +41,9 @@ use crate::program::Program;
 /// `mov dword ptr [rbp-40h], ..`
 const KEY: (u64, &str) =
     (0x1_42DE_B873, "4c 8d 43 42 89 45 c4 48 8d 55 e0 48 8d 05 ?? ?? ?? ?? c7 45 c0");
+/// The same for `lea r8, [rbx+44h]`, the language of the speech.
+const SPEECH: (u64, &str) =
+    (0x1_42DE_B8BD, "4c 8d 43 44 89 45 c4 48 8d 55 e0 48 8d 05 ?? ?? ?? ?? c7 45 c0");
 /// `lea r14, [numbers]`; four more; `cmp di, the last language`; `ja`;
 /// `movzx r9d, word ptr [r14+rdi*2]`; `cmp byte ptr [rdx+40h], 0`; `je`;
 /// `lea rax, [the name of the attribute]`
@@ -65,6 +68,8 @@ pub struct Account {
     file: String,
     /// The tag with the language of the texts, and the attribute with its number.
     key: [String; 2],
+    /// The tag with the language of the speech; None: NOT FOUND.
+    speech: Option<String>,
     /// The number that stands for each language, in the order of their names.
     numbers: Vec<u16>,
 }
@@ -80,6 +85,8 @@ impl Account {
         };
         let (at, code) = program.located(KEY.0, KEY.1)?;
         let tag = program.text(target(at, &code, 18)?)?;
+        let speech = program.located(SPEECH.0, SPEECH.1);
+        let speech = speech.and_then(|(at, code)| program.text(target(at, &code, 18)?));
         let (at, code) = program.located(NUMBERS.0, NUMBERS.1)?;
         let (list, last) = (target(at, &code, 7)?, u64::from(code[25]));
         let number = |id| Some(u16::from_le_bytes(program.exactly(list + 2 * id)?));
@@ -87,6 +94,7 @@ impl Account {
             folder: [wide(GAME)?, wide(ACCOUNTS)?].iter().collect(),
             file: wide(NAME)? + &wide(ENDING)?,
             key: [tag, program.text(target(at, &code, 46)?)?],
+            speech,
             numbers: (0..=last).map(number).collect::<Option<_>>()?,
         })
     }
@@ -115,10 +123,19 @@ impl Account {
     /// The place of the language of the texts among the names, as the bytes of such a *file*
     /// have it. None: they are no tag file. Some(None): it names none, or more than one.
     pub fn language(&self, file: &[u8]) -> Option<Option<usize>> {
+        self.named(file, &self.key[0])
+    }
+
+    /// The same for the language of the speech. None also: its tag was NOT FOUND in the exe.
+    pub fn speech(&self, file: &[u8]) -> Option<Option<usize>> {
+        self.named(file, self.speech.as_ref()?)
+    }
+
+    fn named(&self, file: &[u8], tag: &str) -> Option<Option<usize>> {
         let all = filedb::read(file)?;
-        let [key, number] = &self.key;
+        let number = &self.key[1];
         let mut found = Vec::new();
-        tags(&all, key, &mut found);
+        tags(&all, tag, &mut found);
         let &[own] = &found[..] else { return Some(None) };
         let own = filedb::bytes(own, number).and_then(|own| own.try_into().ok());
         let own = own.and_then(|own| u16::try_from(i16::from_le_bytes(own)).ok());
@@ -171,6 +188,7 @@ pub(crate) mod tests {
             folder: "Game/accounts".into(),
             file: "data.file".into(),
             key: ["Texts", "number"].map(String::from),
+            speech: Some("Texts".into()),
             numbers: vec![0, 5, 4],
         }
     }
@@ -183,6 +201,11 @@ pub(crate) mod tests {
         // A number that the list does not have, one below 0, none at all and two say nothing.
         assert_eq!([of(&[1]), of(&[-1]), of(&[]), of(&[5, 5])], [Some(None); 4]);
         assert_eq!(own.language(b"no tag file"), None);
+        // The speech has a tag of its own.
+        assert_eq!(own.speech(&file(&[5])), Some(Some(1)));
+        let other = Account { speech: Some("Speech".into()), ..account() };
+        assert_eq!(other.speech(&file(&[5])), Some(None));
+        assert_eq!(Account { speech: None, ..other }.speech(&file(&[5])), None);
     }
 
     #[test]
@@ -226,6 +249,7 @@ pub(crate) mod tests {
             assert_eq!(numbers.len(), all.names.len(), "two languages with one number");
             assert!(own.folder.ends_with("accounts") && own.file.contains('.'));
             assert!(own.key.iter().all(|own| !own.is_empty()));
+            assert!(own.speech.is_some_and(|speech| !speech.is_empty() && speech != own.key[0]));
         }
     }
 }

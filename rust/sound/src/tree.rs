@@ -151,6 +151,26 @@ impl Item {
         }
     }
 
+    /// Of all that is in it only that recording, when and how often it would come; None: it is not in it.
+    pub fn only(&self, recording: u32) -> Option<Self> {
+        match self {
+            Self::Voice(own) => (own.source.media == recording).then(|| self.clone()),
+            Self::Row(row) => {
+                let mut row = (**row).clone();
+                // The others go whole: what cannot be played would be drawn all the same, and then all is silent.
+                let has = |(weight, own): (i64, Option<Self>)| Some((weight, Some(own?.only(recording)?)));
+                row.choices = row.choices.into_iter().filter_map(has).collect();
+                (!row.choices.is_empty()).then(|| Self::Row(row.into()))
+            }
+            Self::Layer(wait, own) => {
+                let own: Vec<_> = own.iter().filter_map(|own| own.only(recording)).collect();
+                (!own.is_empty()).then(|| Self::Layer(*wait, own))
+            }
+            Self::Chance(share, own) => Some(Self::Chance(*share, own.only(recording)?.into())),
+            Self::Late(wait, own) => Some(Self::Late(*wait, own.only(recording)?.into())),
+        }
+    }
+
     /// Whether anything of it is left to chance.
     pub fn draws(&self) -> bool {
         let varies = |own: &Wait| own.range[0] != own.range[1];
@@ -325,6 +345,10 @@ impl<'a> Tree<'a> {
             What::Sound(source) => {
                 #[cfg(test)]
                 self.tells_silence(own, *source);
+                if let Some(why) = source.is_no_sound() {
+                    self.notes(format!("{id} {why}"));
+                    return None;
+                }
                 let own = self.voice(own, *source);
                 (faded || own.most() > self.quietest).then(|| Item::Voice(Arc::new(own)))
             }
@@ -530,10 +554,16 @@ impl<'a> Tree<'a> {
 
     /// What a distance does to it: the nearest node that has a place of its own says so.
     fn by_distance(&mut self, above: &[&'a Object]) -> (Vec<Curve>, Option<Cone>) {
-        let own = above.iter().map(|own| own.reach).find(|own| *own != Reach::Inherited);
-        let Some(Reach::By(id)) = own else { return Default::default() };
+        let node = above.iter().find(|own| own.reach != Reach::Inherited);
+        let Some((node, Reach::By(id))) = node.map(|own| (own, own.reach)) else { return Default::default() };
         if let Some(What::Attenuation(own, cone)) = object(self.banks, id).map(|own| &own.what) {
-            return (own.clone(), *cone);
+            // Of the same node (Anno117.exe 0x14503633b), and only with such curves (0x144fd6b15, 0x144fd6b27).
+            let stretch = node.props.get(Prop::Stretch).or(self.rule.unsaid.stretch);
+            let mut curves = own.clone();
+            for point in curves.iter_mut().flat_map(|own| &mut own.points) {
+                point.0 *= stretch.unwrap_or(1.0);
+            }
+            return (curves, *cone);
         }
         self.notes(format!("the curves by distance {id} are not in the loaded banks"));
         Default::default()
@@ -561,7 +591,7 @@ mod tests {
     use crate::curves::{Pass, Usual};
 
     const EVENT: u32 = 1;
-    const UNSAID: Unsaid = Unsaid { chance: 100.0, loops: 1, silent: -99.0, share: None };
+    const UNSAID: Unsaid = Unsaid { chance: 100.0, loops: 1, silent: -99.0, share: None, stretch: None };
     const SWITCH: u32 = 3;
     const GROUP: u32 = 50;
 
@@ -575,6 +605,16 @@ mod tests {
 
     fn event(target: u32) -> [Object; 2] {
         [made(EVENT, What::Event(vec![2])), made(2, What::Action { kind: PLAYS, target })]
+    }
+
+    #[test]
+    fn what_only_shakes_the_gamepad_is_no_sound() {
+        let of = |is_motion| {
+            let own = What::Sound(Source { media: SWITCH, is_motion, ..Source::default() });
+            let all = event(SWITCH).into_iter().chain([made(SWITCH, own)]).collect();
+            plays(&Bank::made(all, Settings::default()), &told(None, None), false)
+        };
+        assert_eq!((of(false), of(true)), ((vec![SWITCH], 0), (vec![], 1)));
     }
 
     /// 10 plays the sound 100 and is the usual one, 20 plays 200.
@@ -595,6 +635,39 @@ mod tests {
     fn plays(bank: &Bank, told: &Situation, falls_back: bool) -> (Vec<u32>, usize) {
         let own = playback(&[bank], EVENT, told, Rule { live: &[], falls_back, unsaid: UNSAID });
         (own.voices().iter().map(|own| own.id).collect(), own.notes.len())
+    }
+
+    /// In a layer, in a row within it, and later: the other recordings go, and a row keeps no empty choice.
+    #[test]
+    fn one_recording_of_many() {
+        let bank = Bank::made(event(100).into_iter().chain([sound(100)]).collect(), Settings::default());
+        let own = playback(&[&bank], EVENT, &told(None, None), Rule { live: &[], falls_back: false, unsaid: UNSAID });
+        let voice = |media| {
+            let own = own.voices()[0].clone();
+            Item::Voice(Arc::new(Voice { source: Source { media, ..own.source.clone() }, ..own }))
+        };
+        let turns = Turns {
+            loops: 1,
+            loops_range: [0; 2],
+            transition: 0.0,
+            transition_range: [0.0; 2],
+            avoid_repeat: 0,
+            transition_mode: 0,
+            random_mode: 0,
+            mode: 0,
+            flags: 0,
+            playlist: vec![],
+        };
+        let row = |choices| {
+            Item::Row(Arc::new(Row { id: 9, wait: Wait::default(), turns: turns.clone(), live: vec![], choices }))
+        };
+        let both = row(vec![(1, Some(voice(100))), (2, Some(voice(200))), (3, None)]);
+        let late = Item::Late([5, 6], Box::new(voice(300)));
+        let all = Item::Layer(Wait::default(), vec![voice(100), both, late.clone()]);
+        let of = |own| Some(Item::Layer(Wait::default(), vec![own]));
+        assert_eq!(all.only(200), of(row(vec![(2, Some(voice(200)))])));
+        assert_eq!(all.only(300), of(late));
+        assert_eq!(all.only(400), None);
     }
 
     #[test]
@@ -704,5 +777,25 @@ mod tests {
         let own = takes(true);
         assert_eq!(own.at([0.0; 2], 0.0, &away(0.0)), [20.0, 7.0, 10.0, 0.0, 0.0, 0.0]);
         assert_eq!(own.at([0.0, 3.0], 0.0, &away(75.0)), [30.0, 10.0, 60.0, 15.0, 0.0, 22.5]);
+    }
+
+    #[test]
+    fn a_stretched_curve_ends_further_away() {
+        const AWAY: u32 = 0;
+        let ends = |own: &[(Prop, f64)], stretch| {
+            let points = vec![(0.0, 0.0, 4), (100.0, -40.0, 4)];
+            let far = Curve { parameter: AWAY, drives: Drives::Volume, scaling: 0, points, silent: -99.0 };
+            let props = Props::made(own, &[]);
+            let near = Object { parent: 7, ..sound(100) };
+            let above = Object { id: 7, ..Node { props, reach: Reach::By(12), ..Node::default() }.with(What::Mixer) };
+            let all = event(100).into_iter().chain([near, above, made(12, What::Attenuation(vec![far], None))]);
+            let bank = Bank::made(all.collect(), Settings::default());
+            let rule = Rule { live: &[AWAY], falls_back: false, unsaid: Unsaid { stretch, ..UNSAID } };
+            let own = playback(&[&bank], EVENT, &told(None, None), rule);
+            own.voices()[0].live.iter().flat_map(|own| &own.points).map(|own| own.0).fold(0.0, f64::max)
+        };
+        assert_eq!(ends(&[], Some(1.0)), 100.0);
+        assert_eq!(ends(&[(Prop::Stretch, 2.5)], Some(1.0)), 250.0);
+        assert_eq!(ends(&[], None), 100.0);
     }
 }

@@ -3,7 +3,8 @@
 //! (`anno_effects::eruption`); the mountain, its smoke and lava, the rocks that turn, the smoke
 //! behind them and how one bursts are the game's.
 //!
-//! NOT DRAWN: the lights at the crater, and the hills beside the mountain. NOT PLAYED: its sounds.
+//! NOT DRAWN: the lights at the crater, and the hills beside the mountain. The game's rumble goes with the shaking
+//! of the show (`What::Erupts`).
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
@@ -171,7 +172,7 @@ fn moved(by: Way) -> Matrix {
 
 impl Files {
     pub fn read(folder: &Path) -> Result<Self, String> {
-        let game = &Game::open(folder)?;
+        let game = &Game::shared(folder)?;
         let reads = &mut Reads::new(game)?;
         let names = Names::of_117(game)?;
         let (scene, erupts) = scene(game, &names)?;

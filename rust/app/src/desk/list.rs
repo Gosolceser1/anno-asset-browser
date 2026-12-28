@@ -4,10 +4,9 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
 use super::icons::Icons;
-use super::leads::{Lead, OTHERS};
+use super::leads::{self, Lead, OTHERS};
 use super::look::Font;
 use super::part::{Brush, Side, inner};
-use super::title;
 use crate::shelf::Shelf;
 use crate::system::*;
 
@@ -24,6 +23,8 @@ enum Row {
 
 /// Rows; a search with more answers opens none by itself.
 const MANY: usize = 1_000;
+/// Before the name of a section among the files that are chosen: no path begins so.
+const TITLE: char = '\t';
 
 /// What the user chose.
 #[derive(Clone, Debug, PartialEq)]
@@ -42,7 +43,8 @@ pub struct List {
     pub paths: Cell<bool>,
     pub flat: Cell<bool>,
     chosen: Cell<Option<usize>>,
-    /// The files that are chosen together with that one; empty: it is alone.
+    /// The files that are chosen together with that one, and of titles `TITLE` and the section;
+    /// empty: it is alone.
     several: RefCell<BTreeSet<String>>,
     /// The row at the other end of those, while they are chosen with Shift and an arrow.
     end: Cell<Option<usize>>,
@@ -283,6 +285,14 @@ impl List {
         }
     }
 
+    /// What stands for that row among several: its file, or its section when it is a title.
+    fn key_of(&self, at: usize) -> Option<String> {
+        match self.rows.borrow().get(at)? {
+            Row::Section(lead) => Some(format!("{TITLE}{}", self.leads.borrow()[*lead].section)),
+            _ => self.file_of(at),
+        }
+    }
+
     fn row_at(&self, y: i32, place: &Rect, line: i32) -> usize {
         self.first.get() + ((y - place.top) / (line + 1)).max(0) as usize
     }
@@ -291,25 +301,25 @@ impl List {
     /// no longer. What is chosen when only one is left.
     pub fn adds(&self, y: i32, place: &Rect, line: i32, up_to: bool) -> Option<Chosen> {
         let at = self.row_at(y, place, line);
-        let file = self.file_of(at)?;
+        let own = self.key_of(at)?;
         let before = self.chosen.get();
         let from = before.unwrap_or(at);
         let mut several = self.several.take();
         if up_to {
-            several = (from.min(at)..=from.max(at)).filter_map(|own| self.file_of(own)).collect();
+            several = (from.min(at)..=from.max(at)).filter_map(|own| self.key_of(own)).collect();
         } else {
             if several.is_empty() {
-                several.extend(before.and_then(|own| self.file_of(own)));
+                several.extend(before.and_then(|own| self.key_of(own)));
             }
-            if !several.remove(&file) {
-                several.insert(file);
+            if !several.remove(&own) {
+                several.insert(own);
             }
         }
         self.end.set(Some(at));
         // The next one with Shift goes from the one that was pressed last with Ctrl.
         self.chosen.set(Some(if up_to { from } else { at }));
         if several.len() < 2 {
-            let is_it = |&own: &usize| self.file_of(own).is_some_and(|own| several.contains(&own));
+            let is_it = |&own: &usize| self.key_of(own).is_some_and(|own| several.contains(&own));
             let own = (0..self.rows.borrow().len()).find(is_it);
             self.chosen.set(own);
             return self.chooses(own?);
@@ -318,9 +328,13 @@ impl List {
         None
     }
 
-    /// The row there, while the others stay chosen too.
+    /// The row there, while the others stay chosen too; of a title the first thing under it. None: the
+    /// section of that title is shut.
     pub fn goes_to(&self, y: i32, place: &Rect, line: i32) -> Option<Chosen> {
-        self.chooses(self.row_at(y, place, line))
+        let is_title = |at| matches!(self.rows.borrow().get(at), Some(Row::Section(_)));
+        let at = self.row_at(y, place, line);
+        let at = if is_title(at) { at + 1 } else { at };
+        if is_title(at) || at >= self.rows.borrow().len() { None } else { self.chooses(at) }
     }
 
     /// A press on the sign before a thing of several files, as wide as *sign*: opens or shuts it,
@@ -335,10 +349,11 @@ impl List {
         is_sign && (is_twice || self.turns(row, None))
     }
 
-    /// Whether the row there is one of several that are chosen.
+    /// Whether the row there, a title too, is one of several that are chosen.
     pub fn has_several_at(&self, y: i32, place: &Rect, line: i32) -> bool {
-        let file = self.file_of(self.row_at(y, place, line));
-        file.is_some_and(|own| self.several.borrow().contains(&own))
+        let own = self.key_of(self.row_at(y, place, line));
+        let several = self.several.borrow(); // Shift there and back leaves a single one in it
+        several.len() > 1 && own.is_some_and(|own| several.contains(&own))
     }
 
     /// Shift and an arrow, *by* one row: all from the chosen row to there; whether it could.
@@ -368,7 +383,7 @@ impl List {
 
     fn reaches(&self, from: usize, to: usize, place: &Rect, line: i32) {
         let all = from.min(to)..=from.max(to);
-        self.several.replace(all.filter_map(|own| self.file_of(own)).collect());
+        self.several.replace(all.filter_map(|own| self.key_of(own)).collect());
         self.end.set(Some(to));
         let (first, fits) = (self.first.get(), self.fits(place, line));
         self.first.set(first.min(to).max((to + 1).saturating_sub(fits)));
@@ -390,9 +405,18 @@ impl List {
         }
     }
 
-    /// The first files of the rows that are chosen, when they are several.
+    /// The first files of the rows that are chosen, when they are several; of a title those of
+    /// all things of its section.
     pub fn several(&self) -> Vec<String> {
-        self.several.borrow().iter().cloned().collect()
+        let (leads, several) = (self.leads.borrow(), self.several.borrow());
+        let of = |own: &String| match own.strip_prefix(TITLE) {
+            None => vec![own.clone()],
+            Some(title) => {
+                let all = leads.iter().filter(|own| own.section == title);
+                all.map(|own| own.files[0].clone()).collect()
+            }
+        };
+        several.iter().flat_map(of).collect::<BTreeSet<_>>().into_iter().collect()
     }
 
     /// All files that are chosen. A thing that is not opened stands for all of its files, a title for those
@@ -406,13 +430,20 @@ impl List {
         let several = self.several.borrow();
         if !several.is_empty() {
             let of = |own: &String| {
+                if let Some(title) = own.strip_prefix(TITLE) {
+                    let all = leads.iter().filter(|own| own.section == title);
+                    return all.flat_map(|own| own.files.iter().cloned()).collect();
+                }
                 if self.flat.get() {
                     return vec![own.clone()]; // each row is one file there
                 }
                 let lead = leads.iter().find(|lead| lead.files[0] == *own);
                 lead.map_or_else(|| vec![own.clone()], of_lead)
             };
-            return several.iter().flat_map(of).collect();
+            // A title and what is under it can both be chosen: each file once.
+            let mut seen = HashSet::new();
+            let all = several.iter().flat_map(of);
+            return all.filter(|own| seen.insert(own.clone())).collect();
         }
         let rows = self.rows.borrow();
         match self.chosen.get().and_then(|own| rows.get(own)) {
@@ -524,7 +555,7 @@ impl List {
             let is_one = |own: &String| self.several.borrow().contains(own);
             let is_chosen = match *row {
                 _ if self.several.borrow().is_empty() => self.chosen.get() == Some(at),
-                Row::Section(_) => false,
+                Row::Section(_) => self.key_of(at).is_some_and(|own| is_one(&own)),
                 Row::Lead(lead) => is_one(&leads[lead].files[0]),
                 Row::File(lead, file) => is_one(&leads[lead].files[file]),
             };
@@ -549,7 +580,7 @@ impl List {
                     let name = match shelf {
                         _ if self.paths.get() => file.clone(),
                         Some(shelf) if lead.section == OTHERS => {
-                            title::row(file, shelf.which(), &lead.label)
+                            leads::row(shelf, file, &lead.label)
                         }
                         _ => lead.name.clone(),
                     };
@@ -573,7 +604,7 @@ impl List {
                     let name = match shelf {
                         Some(shelf) if !self.paths.get() => {
                             let told = |guid| shelf.catalogue.looks.told(file, guid);
-                            title::row(file, shelf.which(), &guid.map_or_else(String::new, told))
+                            leads::row(shelf, file, &guid.map_or_else(String::new, told))
                         }
                         _ => file.clone(),
                     };
@@ -732,7 +763,7 @@ mod tests {
         assert!(own.drags(400, &PLACE, 25) && own.drags(400, &PLACE, 25));
         assert_eq!((own.first(), own.several().len()), (2, 11));
         assert!(own.drags(-5, &PLACE, 25));
-        assert_eq!(own.several().len(), 1);
+        assert_eq!(own.several().len(), 1); // the first thing alone again
     }
 
     #[test]
@@ -815,6 +846,34 @@ mod tests {
         assert!(!own.drags(26 + 5, &PLACE, 25));
         assert!(own.drags(2 * 26 + 5, &PLACE, 25));
         assert_eq!(own.picked().len(), 4);
+    }
+
+    #[test]
+    fn a_title_among_several_stands_for_its_section() {
+        let own = list(true); // the title of Food, the mill, the farm, the title of the others
+        let all = own.leads.borrow().iter().map(|own| own.files.len()).sum::<usize>();
+        own.press(26 + 3, &PLACE, 25, false).unwrap();
+        assert!(own.extends(1, &PLACE, 25) && own.extends(1, &PLACE, 25));
+        assert_eq!(own.picked().len(), all); // the others are shut, and none is left out
+        assert_eq!(own.several().len(), own.leads.borrow().len());
+        // With the title of what is chosen already each file is there once.
+        assert!(own.drags(3, &PLACE, 25));
+        assert_eq!(own.picked().len(), 4);
+        // The right button on one of them, a title too, leaves all of them chosen.
+        assert!([3, 26 + 3].iter().all(|y| own.has_several_at(*y, &PLACE, 25)));
+        assert!(!own.has_several_at(2 * 26 + 3, &PLACE, 25));
+        assert_eq!(own.goes_to(3, &PLACE, 25).unwrap().file, "mill_0.cfg");
+        assert_eq!(own.picked().len(), 4);
+        assert!(own.goes_to(3 * 26 + 3, &PLACE, 25).is_none()); // it is shut
+        // Shift and the arrows there and back: the title alone, which has a menu of its own.
+        own.section_at(3, &PLACE, 25).unwrap();
+        assert!(own.extends(1, &PLACE, 25) && own.has_several_at(3, &PLACE, 25));
+        assert!(own.extends(-1, &PLACE, 25) && !own.has_several_at(3, &PLACE, 25));
+        // Ctrl takes a title in and out too.
+        own.press(26 + 3, &PLACE, 25, false).unwrap();
+        own.adds(3 * 26 + 3, &PLACE, 25, false);
+        assert_eq!(own.picked().len(), all - 3);
+        assert_eq!(own.adds(3 * 26 + 3, &PLACE, 25, false).unwrap().file, "mill_0.cfg");
     }
 
     #[test]

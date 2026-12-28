@@ -33,6 +33,8 @@ pub enum What {
     /// It burns, or the ground under it shakes: that goes on until it is over.
     Burns,
     Shakes,
+    /// A volcano erupts, wherever that is heard, until it is over.
+    Erupts,
     /// It begins to move, or to fly.
     Moves,
     /// Nothing that an asset has a list for: a sound that is named itself.

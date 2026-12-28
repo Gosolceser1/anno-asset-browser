@@ -296,8 +296,9 @@ impl Feed for CueFeed {
 
     fn fits(&mut self, waiting: f64) -> bool {
         let (heard, speed, gone) = self.clock.ahead(waiting);
-        let is_near = |next: f64| (heard - next).abs() <= APART * speed;
-        self.next.is_some_and(is_near) && speed == self.speed && gone == self.gone
+        // The picture brakes and runs on by and by: what waits stays as long as it is still in time.
+        let is_near = |next: f64| (heard - next).abs() <= APART * speed.max(self.speed);
+        self.next.is_some_and(is_near) && gone == self.gone
     }
 
     fn begin_again(&mut self) {
@@ -312,8 +313,9 @@ impl Feed for CueFeed {
 
     fn place(&mut self, waiting: f64, block: f64) {
         let from = self.next.unwrap_or(0.0);
-        let to = self.clock.ahead(waiting + block).0.max(from);
-        self.next = Some(to);
+        let (to, speed, _) = self.clock.ahead(waiting + block);
+        let to = to.max(from);
+        (self.next, self.speed) = (Some(to), speed);
         for (at, number, begins) in self.schedule.between([from, to]) {
             if begins {
                 self.start(number, self.mixer.seconds() + (at - from) / (to - from) * block);
@@ -358,6 +360,23 @@ mod tests {
         let whole = cue(1.0, 4.0);
         let mut own = Schedule { cues: vec![(whole, true)], running: HashSet::new() };
         assert_eq!(own.between([0.0, 20.0]), [(1.0, 0, true)]);
+    }
+
+    #[test]
+    fn what_waits_stays_while_the_picture_brakes() {
+        let clock = Arc::new(Clock::default());
+        let mut own = CueFeed::new(vec![], HashMap::new(), clock.clone(), Ears::default());
+        clock.shows(5.0, 1.0, Arc::default());
+        own.begin_again();
+        own.place(0.0, 0.05);
+        assert!(own.fits(0.05));
+        clock.shows(5.0, 0.9, Arc::default());
+        assert!(own.fits(0.05));
+        // But not when the picture leaps, or somebody goes home.
+        clock.shows(5.0, 0.9, Arc::new(HashSet::from([1])));
+        assert!(!own.fits(0.05));
+        clock.shows(9.0, 0.9, Arc::default());
+        assert!(!own.fits(0.05));
     }
 
     #[test]

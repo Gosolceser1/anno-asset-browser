@@ -6,7 +6,7 @@ use std::f64::consts::TAU;
 use crate::scene::{Scene, smooth};
 use crate::shape::Way;
 
-const CLOUDS: usize = 120;
+const CLOUDS: usize = 140;
 const FOOT: usize = 40; // clouds more of the ring on the ground that it draws in
 const RISES: f64 = 2.4; // seconds in which a cloud gets from the ground to the top
 const TURNS: f64 = 2.0; // and how often it goes round meanwhile, if it were as fast all the way;
@@ -14,6 +14,11 @@ const SLOWER: f64 = 0.35; // but the wider the column the slower it is: so much 
 // Of a turn, and of its time: with two numbers that have nothing to do with each other the clouds
 // are spread over all of the column. With one for both they stood in a single line that winds up.
 const APART: [f64; 2] = [0.754_877_666_246_693, 0.569_840_290_998_053];
+// Each cloud stands off that order by up to so much of a turn and of its time, goes up so much less
+// or more, and is so much smaller or larger: in strict order they were a pattern like an egg box.
+const STRAYS: [f64; 2] = [0.06, 0.05];
+const TOPS: f64 = 0.14;
+const SIZES: f64 = 0.3;
 // Of the model's size:
 const HIGH: f64 = 0.95;
 const WIDE: [f64; 2] = [0.05, 0.33]; // on the ground and at the top
@@ -30,6 +35,12 @@ const RING: [f64; 2] = [0.36, 0.08];
 const LOW: [f64; 2] = [0.03, 0.06];
 const PUFFS: [f64; 2] = [0.05, 0.075];
 const DUSTY: f64 = 0.35;
+
+/// -1 to 1, without any order, the same each time for the cloud *number*.
+fn stray(number: usize, salt: f64) -> f64 {
+    let own = (number as f64 * 12.9898 + salt * 78.233).sin() * 43_758.545_3;
+    2.0 * own.rem_euclid(1.0) - 1.0
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cloud {
@@ -51,14 +62,17 @@ pub fn clouds(scene: &Scene, clock: f64, shown: f64, brings: bool) -> Vec<Cloud>
     let between = |[low, top]: [f64; 2], share: f64| (low + (top - low) * share) * scene.size;
     // How far one is on its way, and at which side of the column that began.
     let begun = |number: usize, long: f64| {
-        let [turned, gone] = APART.map(|own| own * number as f64);
-        (turned.fract(), (clock / long + gone).rem_euclid(1.0))
+        let [turned, gone] = [0, 1].map(|at| {
+            APART[at] * number as f64 + STRAYS[at] * stray(number, at as f64)
+        });
+        (turned.rem_euclid(1.0), (clock / long + gone).rem_euclid(1.0))
     };
     let sense = if brings { -1.0 } else { 1.0 };
     let rises = |number: usize| {
         let (turned, up) = begun(number, RISES);
         let angle = TAU * (turned + sense * TURNS * (up - SLOWER * up * up));
-        let high = scene.ground + HIGH * scene.size * up;
+        let top = HIGH * (1.0 + TOPS * stray(number, 2.0));
+        let high = scene.ground + top * scene.size * up;
         let [x, y, z] = scene.around(between(WIDE, up.powf(1.2)), angle, high);
         let blown = SWAYS * scene.size * up;
         let place = [
@@ -67,7 +81,8 @@ pub fn clouds(scene: &Scene, clock: f64, shown: f64, brings: bool) -> Vec<Cloud>
             z + blown * (1.1 * clock + 2.0 * up).cos(),
         ];
         let there = smooth(up / COMES) * (1.0 - smooth((up - 1.0 + GOES) / GOES));
-        let (size, age) = (between(LARGE, up), RISES * up);
+        let size = between(LARGE, up) * (1.0 + SIZES * stray(number, 3.0));
+        let age = RISES * up;
         Cloud { place, size, thick: THICK * there * shown, turn: TAU * turned, age }
     };
     let drawn_in = |number: usize| {

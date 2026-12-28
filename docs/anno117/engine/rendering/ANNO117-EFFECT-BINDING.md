@@ -1,5 +1,16 @@
 # Anno 117 - effect binding (.fxo root signatures, bindings, DXIL)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. What the file holds](#1-what-the-file-holds)
+- [2. Root signature (PROVEN)](#2-root-signature-proven)
+- [3. Names and registers](#3-names-and-registers)
+- [4. Constant-buffer layouts](#4-constant-buffer-layouts)
+- [5. Viewer status (2026-12-09, one island: celtic_island_3rdparty_trader_01)](#5-viewer-status-2026-12-09-one-island-celtic_island_3rdparty_trader_01)
+- [6. Post-effect values (Anno117.exe)](#6-post-effect-values-anno117exe)
+<!-- contents: end -->
+
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
 
 How Anno117.exe turns a shipped `.fxo` (DX12 node schema, DXIL blobs) into a D3D12 root signature, and how

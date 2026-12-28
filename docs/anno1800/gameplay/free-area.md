@@ -1,5 +1,20 @@
 # Anno 1800: free-area productivity (lumberjacks, hunters, tree planters)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [Asset data layout, cross-referenced with the game data](#asset-data-layout-cross-referenced-with-the-game-data)
+- [Worker count (`CreateWorker` 0x140d5f3c0)](#worker-count-createworker-0x140d5f3c0)
+- [Simple worker (`TickWorkerSimple` 0x140d5f820)](#simple-worker-tickworkersimple-0x140d5f820)
+- [The radius cap of 30](#the-radius-cap-of-30)
+- [Area grid](#area-grid)
+- [Productivity (`sub_140d5ca40`, end of the function)](#productivity-sub_140d5ca40-end-of-the-function)
+- [Workers (`TickWorker` state machine)](#workers-tickworker-state-machine)
+- [Tree props](#tree-props)
+- [Raising the cap](#raising-the-cap)
+- [Whole-exe audit of InfluenceRadius (2026-12-13)](#whole-exe-audit-of-influenceradius-2026-12-13)
+<!-- contents: end -->
+
 Decoded from Anno1800.exe in Binary Ninja (2026-12-13). Read-only; nothing was patched.
 Game data: `data/config/export/main/asset/assets.xml`, `<FreeAreaProductivity>`.
 The schema is in `properties-toolone.xml`; it gives no min/max, only "be careful with high values, this has impact on performance".

@@ -3,6 +3,7 @@
 use std::collections::{BTreeSet, HashSet};
 
 use anno_files::json::Json;
+use anno_files::mounts::{Mount, Mounts};
 
 use super::*;
 
@@ -13,6 +14,9 @@ const OF_1800: [&str; 5] = [
     "data/dlc03/graphics/vehicles/husky_sled/husky_01.cfg",
     "data/graphics/props/flags/animated_flags/flag_anim_horizontal_var13.cfg",
 ];
+/// Each cuts a hole into ground or water.
+const HOLE_1800: &str = "data/graphics/buildings/production/heavy_02/heavy_02.cfg";
+const HOLE_117: &str = "data/base/graphics/celtic/units/ships/voada_ship/voada_ship_03.cfg";
 const OF_117: [&str; 5] = [
     "data/base/graphics/roman/buildings/residences/residence_tier01_01/residence_tier01_01.cfg",
     "data/base/graphics/roman/buildings/public/theatre/theatre_01.cfg",
@@ -134,6 +138,54 @@ fn found(file: &[u8]) -> Counts {
     }
 }
 
+/// Objects of which an asset puts more on them than their .cfg has, and what that is called there.
+const MOUNTED_1800: [(&str, &str); 11] = [
+    ("data/dlc03/graphics/buildings/production/production_colony03_01/production_colony03_01.cfg", "quay on"),
+    ("data/graphics/buildings/production/agriculture_01/agriculture_01_field_06.cfg", "quay on"),
+    ("data/dlc07/graphics/buildings/special/harbor_module_01/harbor_module_01_export_cross.cfg", "quay on"),
+    ("data/dlc07/graphics/buildings/special/harbor_module_04/harbor_module_04_pier_tcross.cfg", "quay on"),
+    ("data/graphics/buildings/special/harbor_01/harbor_01_var02.cfg", "quay on"),
+    ("data/cdlc04/graphics/vehicles/skinpack_ships_01/battle_cruiser/battle_cruiser.cfg", "turret"),
+    ("data/dlc11/graphics/vehicle/ships/monitor_flak/monitor_flak_01.cfg", "turret"),
+    ("data/cdlc15/graphics/buildings/special/kontor_01/kontor_01_01.cfg", "flag of war"),
+    ("data/dlc06/graphics/vehicle/animal_handler/animal_handler_colony_02_03_back.cfg", "part"),
+    ("data/dlc09/graphics/buildings/residence/residence_tier05_01/residence_tier05_01_01.cfg", "roof"),
+    ("data/graphics/buildings/special/harbor_06_colony01/harbor_06_colony01.cfg", "turret"),
+];
+const MOUNTED_117: [(&str, &str); 5] = [
+    ("data/base/graphics/roman/buildings/harbor/kontor_01/kontor_01.cfg", "element"),
+    ("data/base/graphics/roman/infrastructure/walls/tower_stone/roman_tower_02.cfg", "element"),
+    ("data/base/graphics/roman/infrastructure/walls/gate_stone_empty/gate_stone_empty.cfg", "gate in the wall"),
+    ("data/dlc02/graphics/roman/units/vehicles/quadriga/quadriga_front_01.cfg", "part"),
+    ("data/base/graphics/roman/units/army/slinger_lean_m_01/slinger_lean_m_01.cfg", "soldier"),
+];
+
+/// One object, written and read again; what differs.
+fn differs(game: &Game, name: &str, mounts: &[Mount]) -> Option<String> {
+    let order = Order {
+        name,
+        starts: None,
+        preferred: vec![],
+        around: Around { mounts, ..Around::default() },
+        parts: None,
+        random: &|| 0,
+        side: Some(256),
+    };
+    let (file, report) = made(game, &order, &AtomicBool::new(false), |_| {}).unwrap();
+    let (wanted, found) = (wanted(game, &order), found(&file));
+    println!(
+        "GLB {:?} {name}: {} bytes, {} materials and {} pictures in the file\n  game {}\n  file {}\n  told {:?}",
+        game.which,
+        file.len(),
+        report.materials,
+        report.pictures,
+        many(&wanted),
+        many(&found),
+        report.left_out
+    );
+    (wanted != found).then(|| format!("{name}: {wanted:?}, but {found:?}"))
+}
+
 /// `cargo test -p anno_export --lib -- --ignored --nocapture what_is_written_is_what_the_game_has`
 #[test]
 #[ignore = "needs both games"]
@@ -143,32 +195,81 @@ fn what_is_written_is_what_the_game_has() {
     for folder in folders.split(';') {
         let game = Game::open(folder.as_ref()).unwrap();
         let all = if game.which == Which::Anno1800 { OF_1800 } else { OF_117 };
-        for name in all {
-            let (random, side) = (|| 0, Some(256));
-            let order = Order {
-                name,
-                starts: None,
-                preferred: vec![],
-                around: Around::default(),
-                parts: None,
-                random: &random,
-                side,
-            };
-            let (file, report) = made(&game, &order, &AtomicBool::new(false), |_| {}).unwrap();
-            let (wanted, found) = (wanted(&game, &order), found(&file));
-            println!(
-                "GLB {:?} {name}: {} bytes, {} materials and {} pictures in the file\n  game {}\n  file {}\n  told {:?}",
-                game.which,
-                file.len(),
-                report.materials,
-                report.pictures,
-                many(&wanted),
-                many(&found),
-                report.left_out
-            );
-            if wanted != found {
-                lost.push(format!("{name}: {wanted:?}, but {found:?}"));
+        lost.extend(all.iter().filter_map(|name| differs(&game, name, &[])));
+    }
+    assert!(lost.is_empty(), "{}", lost.join("\n"));
+}
+
+/// What only cuts a hole is left out on purpose and does not count; a hole whose mesh cannot be read has failed.
+#[test]
+#[ignore = "needs both games"]
+fn a_hole_counts_only_when_its_mesh_cannot_be_read() {
+    let folders = std::env::var("ANNO_GAMES").unwrap();
+    for folder in folders.split(';') {
+        let game = Game::open(folder.as_ref()).unwrap();
+        let name = if game.which == Which::Anno1800 { HOLE_1800 } else { HOLE_117 };
+        let wish = Wish { play: Play::default(), variant: 0, ground: 0.0, random: &|| 0 };
+        let all = whole(name, &Around::default(), &wish, &game).all;
+        let holes: Vec<_> = all.iter().filter(|own| is_hole(own)).collect();
+        assert!(!holes.is_empty(), "{name} cuts no hole");
+        let order = Order {
+            name,
+            starts: None,
+            preferred: vec![],
+            around: Around::default(),
+            parts: None,
+            random: &|| 0,
+            side: Some(256),
+        };
+        let counts = |is_broken: bool| {
+            let mut own = Maker::new(&game, &order);
+            if is_broken {
+                let mesh = holes[0].mesh.to_lowercase();
+                own.models.insert(mesh, Err("not readable".into()));
             }
+            own.parts(&order, &AtomicBool::new(false), &mut |_| ()).unwrap();
+            (own.report.placed, own.report.all)
+        };
+        let (placed, many) = counts(false);
+        assert_eq!((placed, many), (all.len() - holes.len(), placed), "{name}");
+        let is_same = |own: &&&Part| own.mesh.eq_ignore_ascii_case(&holes[0].mesh);
+        let broken = holes.iter().filter(is_same).count();
+        assert_eq!(counts(true), (placed, placed + broken), "{name}");
+    }
+}
+
+/// The same with guns, a flag of war, storeys, wagons, a quay, a crew and a troop; and that each of them brings parts.
+#[test]
+#[ignore = "needs both games"]
+fn what_an_asset_puts_on_an_object_is_in_its_file() {
+    let folders = std::env::var("ANNO_GAMES").unwrap();
+    let mut lost = Vec::new();
+    for folder in folders.split(';') {
+        let game = Game::open(folder.as_ref()).unwrap();
+        let is_1800 = game.which == Which::Anno1800;
+        let mounts = Mounts::read(&game).unwrap();
+        for (name, label) in if is_1800 { &MOUNTED_1800[..] } else { &MOUNTED_117[..] } {
+            // A soldier alone is the first of his choices, his troop the last.
+            let choices = mounts.choices(name);
+            let choice = if *label == "soldier" { choices.last() } else { choices.first() };
+            let all = mounts.on(name, choice.copied(), &game).all;
+            let mut labels: Vec<&str> = all.iter().map(|own| own.label.as_str()).collect();
+            labels.dedup();
+            println!("ON {name}: {} {:?}", all.len(), &labels[..labels.len().min(4)]);
+            if !all.iter().any(|own| own.label.starts_with(label)) {
+                lost.push(format!("{name}: nothing called {label:?} is on it"));
+            }
+            let wish = Wish { play: Play::default(), variant: 0, ground: 0.0, random: &|| 0 };
+            let many = |mounts: &[Mount]| {
+                whole(name, &Around { mounts, ..Around::default() }, &wish, &game).all.len()
+            };
+            let bare = many(&[]);
+            for own in &all {
+                if many(std::slice::from_ref(own)) == bare {
+                    lost.push(format!("{name}: {} ({}) brings no part", own.label, own.cfg));
+                }
+            }
+            lost.extend(differs(&game, name, &all));
         }
     }
     assert!(lost.is_empty(), "{}", lost.join("\n"));

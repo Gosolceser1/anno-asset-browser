@@ -39,6 +39,7 @@ mod marked;
 mod menus;
 mod missing;
 mod motions;
+mod mounted;
 mod near;
 mod note;
 mod outline;
@@ -475,6 +476,8 @@ struct State {
     measures: RefCell<Option<[String; 2]>>,
     /// What the page says while an object is read; None: it takes no time yet.
     step: RefCell<Option<(String, f64)>>,
+    /// Its "Opening …", and what is said once it is really drawn.
+    drawn: RefCell<Option<[String; 2]>>,
     picked: RefCell<Picked>,
     opened: Cell<Opened>,
     sliced: Cell<SliceTool>,
@@ -804,6 +807,7 @@ impl Desk {
             asks_texts,
             measures: RefCell::default(),
             step: RefCell::default(),
+            drawn: RefCell::default(),
             picked: RefCell::default(),
             opened: Cell::default(),
             sliced: Cell::default(),
@@ -1288,6 +1292,23 @@ impl State {
         }
         *self.says.borrow_mut() = what;
         self.lay_out();
+    }
+
+    /// Its file is read, but the card may still take seconds for it: "Opening …" stays until then.
+    fn says_when_drawn(&self, what: String) {
+        let says = self.says.borrow().clone();
+        if self.plays.borrow().is_same || !status::opens(&says) {
+            return self.say(what);
+        }
+        self.drawn.replace(Some([says, what]));
+    }
+
+    /// The first picture of it is there. What was said since then stays: that it cannot be drawn.
+    fn is_drawn(&self) {
+        let Some([opening, what]) = self.drawn.take() else { return };
+        if *self.says.borrow() == opening {
+            self.say(what);
+        }
     }
 
     fn keeps(&self, name: &str, value: &str) {
@@ -2266,7 +2287,7 @@ impl State {
             if own.file_name().is_some_and(|own| own.eq_ignore_ascii_case("maindata")) {
                 own.pop();
             }
-            if let Some(which) = installs::which(&own) {
+            if let Some((which, own)) = installs::near(&own) {
                 return self.takes_game(which, own);
             }
             if own.join("maindata").is_dir() {
@@ -2362,6 +2383,7 @@ impl State {
                 reporter.tell(News::Listed(which));
                 // Nobody waits for this one.
                 own.owners.get_or_init(|| owner::Owners::kept(&own.game));
+                own.sound_name(""); // so that the first search does not wait for their list
             }
         });
     }
@@ -2513,7 +2535,7 @@ impl State {
         }
         let which = shelf.which();
         if lead.section == leads::OTHERS {
-            lead.name = title::readable(&file, which);
+            lead.name = leads::called(&shelf, &file);
         }
         self.trails.borrow_mut().opens(which, &file);
         unsafe { SetTimer(self.window.get(), VISITED, trail::COUNTS_AFTER_MS, null()) };
@@ -2555,6 +2577,7 @@ impl State {
         self.has_thumbs.set(false);
         self.has_images.set(false);
         self.say(format!("Opening {}…", lead.name));
+        self.drawn.take();
         self.step.take(); // that of the one before
         let own = Object { which, lead, file: file.clone(), is_shown, why: String::new() };
         self.object.replace(Some(own));
@@ -2636,13 +2659,14 @@ impl State {
                     });
                     self.shown(&file, read);
                     if has_lost {
-                        self.say(status::LOST.into());
+                        self.says_when_drawn(status::LOST.into());
                     }
                     self.arranged();
                     self.lay_out();
                 }
                 News::Measures(own) => {
                     self.measures.replace(Some(own));
+                    self.is_drawn();
                     self.lay_out();
                 }
                 News::Picked(own) => self.hears_picked(own),
@@ -3046,10 +3070,10 @@ impl State {
                 }
                 journal::notes(&format!("{} is shown", own.file));
                 if self.is_scene() {
-                    self.say(self.scene_told());
+                    self.says_when_drawn(self.scene_told());
                 } else {
                     let from = self.plays.borrow().from.clone();
-                    self.say(from); // the user would ask why a lone model looks so
+                    self.says_when_drawn(from); // the user would ask why a lone model looks so
                 }
             }
             Err(why) => {
@@ -3586,10 +3610,19 @@ impl State {
             }
             Does::States => {
                 let plays = self.plays.borrow().clone();
+                let is_ruin = plays.picks.is_ruin;
                 let line = |own: &Choice| {
-                    Line::choice(own.text.as_str(), own.id == plays.state, Does::State(own.id))
+                    let (is_on, does) = match own.id {
+                        bars::RUIN => (is_ruin, Does::Ruin),
+                        id => (!is_ruin && id == plays.state, Does::State(id)),
+                    };
+                    Line::choice(own.text.as_str(), is_on, does)
                 };
-                self.asks(does, &plays.states.iter().map(line).collect::<Vec<_>>());
+                let mut lines: Vec<_> = bars::looks(&plays).iter().map(line).collect();
+                if !plays.has_ruin {
+                    lines.push(Line::new(bars::AS_RUIN, "no ruin in the game", Does::NotNow));
+                }
+                self.asks(does, &lines);
             }
             Does::Models => self.asks(does, &self.model_lines()),
             Does::Ships => {
@@ -3619,7 +3652,13 @@ impl State {
             }
             Does::State(state) => {
                 let picks = self.plays.borrow().picks;
-                self.picks(Picks { state: Some(state), ..picks });
+                // One without people has no states: then this is the way back from the ruin.
+                let state = if self.plays.borrow().states.is_empty() { None } else { Some(state) };
+                self.picks(Picks { state, is_ruin: false, ..picks });
+            }
+            Does::Ruin => {
+                let picks = self.plays.borrow().picks;
+                self.picks(Picks { is_ruin: true, ..picks });
             }
             Does::NotNow => {}
             Does::Part(own) => tells(Told::Part(own)),
@@ -4559,12 +4598,12 @@ impl State {
         let mut at = Point { x, y };
         unsafe { ClientToScreen(self.window.get(), &mut at) };
         let under = Under { x: at.x, y: at.y, above: at.y, least: 0 };
-        if let Some(is_shut) = self.list.section_at(y, &inner(places.list, 1), line) {
-            self.lay_out();
-            return self.asks_at(&menus::section(is_shut), under);
-        }
-        // A click on one of several leaves them chosen.
+        // A click on one of several leaves them chosen, on a title too (`_show_list_menu`).
         if !self.list.has_several_at(y, &inner(places.list, 1), line) {
+            if let Some(is_shut) = self.list.section_at(y, &inner(places.list, 1), line) {
+                self.lay_out();
+                return self.asks_at(&menus::section(is_shut), under);
+            }
             let chosen = self.list.press(y, &inner(places.list, 1), line, false);
             if chosen.is_none() {
                 return self.redraw();

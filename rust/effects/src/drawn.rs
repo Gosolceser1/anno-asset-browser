@@ -27,6 +27,8 @@ pub struct Drawn {
     pub by: Draws,
     pub middle: Way,
     pub size: f64,
+    /// How far the hole has shut, 0 to 1: with it goes what it has not swallowed yet.
+    pub closes: f64,
 }
 
 impl Drawn {
@@ -42,7 +44,8 @@ impl Drawn {
         match self.by {
             Draws::Hole => {
                 let share = (age / FALLS).clamp(0.0, 1.0).powf(HURRIES);
-                let left = 1.0 - share;
+                let left = (1.0 - share) * (1.0 - self.closes);
+                let share = 1.0 - left;
                 let goes = 1.0 - smooth((share - SHOWS) / (1.0 - SHOWS));
                 let there = round(TAU * ROUND * share, left, left * y);
                 (there, [large * (1.0 - NARROW * share), thick * goes])
@@ -67,7 +70,7 @@ mod tests {
 
     #[test]
     fn the_hole_has_a_cloud_in_the_end_and_it_never_leaps() {
-        let own = Drawn { by: Draws::Hole, middle: MIDDLE, size: 10.0 };
+        let own = Drawn { by: Draws::Hole, middle: MIDDLE, size: 10.0, closes: 0.0 };
         assert_eq!(own.along(PLACE, [1.0, 0.5], 0.0), (PLACE, [1.0, 0.5]));
         let mut before = PLACE;
         for step in 1..=200 {
@@ -81,8 +84,19 @@ mod tests {
     }
 
     #[test]
+    fn nothing_hangs_there_when_the_hole_has_shut() {
+        let at = |closes: f64| {
+            let own = Drawn { by: Draws::Hole, middle: MIDDLE, size: 10.0, closes };
+            own.along(PLACE, [1.0, 0.5], 0.1)
+        };
+        let far = |closes: f64| length(minus(at(closes).0, MIDDLE));
+        assert!(far(0.0) > far(0.5) && far(0.5) > far(0.9));
+        assert!(far(1.0) < 1e-9 && at(1.0).1[1] == 0.0);
+    }
+
+    #[test]
     fn the_whirlwind_takes_it_up_and_keeps_it_as_far_out() {
-        let own = Drawn { by: Draws::Whirlwind(1.0), middle: MIDDLE, size: 10.0 };
+        let own = Drawn { by: Draws::Whirlwind(1.0), middle: MIDDLE, size: 10.0, closes: 0.0 };
         let (at, own) = own.along(PLACE, [1.0, 0.5], 2.0);
         let out = |at: Way| (at[0] - MIDDLE[0]).hypot(at[2] - MIDDLE[2]);
         assert!((out(at) - out(PLACE)).abs() < 1e-9 && at[1] > PLACE[1] + 1.0);
