@@ -42,7 +42,7 @@ pub struct Picks {
     pub ship: Option<i64>,
     /// How high the ground under it lies, in tenths of a metre.
     pub ground: i32,
-    /// As the ruin that is left of it. OPEN: nothing reads it yet.
+    /// As the ruin that is left of it (`as_ruin`).
     pub is_ruin: bool,
 }
 

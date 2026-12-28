@@ -301,7 +301,7 @@ of the 208. Python: `format_report` in `package_debug.py`; the numbers behind a 
 | Skipped/limited entries: props that the dice did not pick | Props that the dice left out, by name (12) | restaurant_table_01 (Anno 1800) 6, residence_tier05_03_02 12; asked in a terminal the dice fall anew | SAME, other name |
 | – | Put on it by the game (20): guns, soldiers, parts of ships, crowds, each file with its places | battle_cruiser (a skin) 3, roman_tower_01 16, roman_gate 20, kontor_01 1 | ONLY IN RUST |
 | – | To know about them | the skin: whose guns it has; tower and gate: what the game hides out of combat | ONLY IN RUST |
-| – | Not put on it | airship_landing_platform_v1 1: "1 turrets, places for 0" | ONLY IN RUST |
+| – | Not put on it | no example known: the airship platform stood here until `files` found that its empty list means none (6684fed) | ONLY IN RUST, not seen since |
 | Skipped/limited entries: more parts or deeper files than its limit | – | – | not needed: Rust has no limit of parts |
 | – | Lights that cannot be read, by name (12) | never filled | ONLY IN RUST, not seen |
 | – | Cannot be read (20) | never filled | ONLY IN RUST, not seen |
@@ -567,6 +567,7 @@ Read side by side, nothing clicked; the texts were also compared by a script. "S
 
 **Scene and Compare with another…** (`anno_asset_browser.py`; `desk/scenes.rs`)
 
+| State: "As a ruin" (W7) | none | last in the list where the game leaves a ruin (95 objects of Anno 1800, 19 of Anno 117), grey elsewhere; an object without states has "Intact" and it. Anno 1800: the building falls down as its exe has it (models without `IgnoreRuinState` and props of containers gone, decals darker), what waits for the ruin's bit comes, its smoke, the sequence `default`, nobody there. Anno 117: the file that the asset names, its smoke, nobody there. `as_ruin.rs`; the exported GLB is the ruin too. NOT FOUND: whether guns leave a ruin of Anno 1800 (they stay), and which sequence Anno 117 starts (protected code) | ONLY IN RUST |
 | Part | Python | Rust | |
 |---|---|---|---|
 | the box to choose from | objects only, favorites and recent ones first, the same two foot lines | the same | SAME |

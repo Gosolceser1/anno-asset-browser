@@ -3588,10 +3588,19 @@ impl State {
             }
             Does::States => {
                 let plays = self.plays.borrow().clone();
+                let is_ruin = plays.picks.is_ruin;
                 let line = |own: &Choice| {
-                    Line::choice(own.text.as_str(), own.id == plays.state, Does::State(own.id))
+                    let (is_on, does) = match own.id {
+                        bars::RUIN => (is_ruin, Does::Ruin),
+                        id => (!is_ruin && id == plays.state, Does::State(id)),
+                    };
+                    Line::choice(own.text.as_str(), is_on, does)
                 };
-                self.asks(does, &plays.states.iter().map(line).collect::<Vec<_>>());
+                let mut lines: Vec<_> = bars::looks(&plays).iter().map(line).collect();
+                if !plays.has_ruin {
+                    lines.push(Line::new(bars::AS_RUIN, "no ruin in the game", Does::NotNow));
+                }
+                self.asks(does, &lines);
             }
             Does::Models => self.asks(does, &self.model_lines()),
             Does::Ships => {
@@ -3621,7 +3630,13 @@ impl State {
             }
             Does::State(state) => {
                 let picks = self.plays.borrow().picks;
-                self.picks(Picks { state: Some(state), ..picks });
+                // One without people has no states: then this is the way back from the ruin.
+                let state = if self.plays.borrow().states.is_empty() { None } else { Some(state) };
+                self.picks(Picks { state, is_ruin: false, ..picks });
+            }
+            Does::Ruin => {
+                let picks = self.plays.borrow().picks;
+                self.picks(Picks { is_ruin: true, ..picks });
             }
             Does::NotNow => {}
             Does::Part(own) => tells(Told::Part(own)),

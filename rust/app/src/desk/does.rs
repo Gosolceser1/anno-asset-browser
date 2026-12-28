@@ -144,6 +144,8 @@ pub enum Does {
     Ships,
     Ship(i64),
     State(i64),
+    /// What is left of it when it is destroyed.
+    Ruin,
     /// The time line, and where its loop is.
     Goto,
     Time,
