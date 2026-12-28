@@ -1,7 +1,9 @@
 //! The next object is made on a thread of its own, on a context of the card of its own, while the one before goes on
 //! moving. OURS: the games leave out what is not there yet and never make a whole scene at once.
-use std::sync::mpsc::{self, Receiver, TryRecvError};
-use std::thread::{self, JoinHandle};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::Mutex;
+use std::sync::mpsc::{self, Receiver, SendError, Sender, TryRecvError};
+use std::thread;
 use std::time::Duration;
 
 use crate::Told;
@@ -70,8 +72,7 @@ impl Ready {
     /// It is not shown any more. What it had on the card takes up to a quarter of a second to go: not the next one's.
     pub fn goes(self) {
         let own = self.rests();
-        // Without a thread it goes here: what could not begin is dropped.
-        let _ = thread::Builder::new().name("the scene before goes".into()).spawn(|| own.leaves());
+        LEAVES.does(Box::new(|| own.leaves()));
     }
 }
 
@@ -151,6 +152,48 @@ pub fn instead(why: String, says: &impl Fn(String)) -> Wanted {
     Wanted::Model(Box::new(stand_in::model()))
 }
 
+type Work = Box<dyn FnOnce() + Send>;
+
+/// A thread that stays as long as the program. With a new one for each opening the memory grew by 3.3 MB every time, with
+/// these by 1.2 (98 openings each, 2026-12-28). INFERRED: the driver of the card keeps it for each that had a context.
+struct Lasting {
+    name: &'static str,
+    asks: Mutex<Option<Sender<Work>>>,
+}
+
+static MAKES: Lasting = Lasting::new("makes the next scene");
+static LEAVES: Lasting = Lasting::new("the scene before goes");
+
+impl Lasting {
+    const fn new(name: &'static str) -> Self {
+        Self { name, asks: Mutex::new(None) }
+    }
+
+    /// It does that after all that it was asked for before. When there can be no thread, the *work* is dropped.
+    fn does(&self, work: Work) {
+        const ROOM: usize = 8 << 20; // bytes of its stack: a scene is made in one piece
+        let mut asks = self.asks.lock().unwrap_or_else(|own| own.into_inner());
+        let work = match &*asks {
+            None => work,
+            Some(own) => match own.send(work) {
+                Ok(()) => return,
+                Err(SendError(work)) => work,
+            },
+        };
+        let (tells, told) = mpsc::channel::<Work>();
+        let works = move || {
+            for own in told {
+                // Whoever waits for it hears that it ended; the next one is done all the same.
+                let _ = catch_unwind(AssertUnwindSafe(own));
+            }
+        };
+        let begun = thread::Builder::new().name(self.name.into()).stack_size(ROOM).spawn(works);
+        if begun.is_ok() && tells.send(work).is_ok() {
+            *asks = Some(tells);
+        }
+    }
+}
+
 type Outcome = Result<Box<Made>, String>;
 
 /// The one that is made now, and the last of those that were asked for meanwhile.
@@ -159,7 +202,6 @@ pub struct Coming {
     clicked: Option<Mark>,
     is_same: bool,
     told: Receiver<Outcome>,
-    thread: Option<JoinHandle<()>>,
     /// There is no room for two: the one that shows it makes it, when the one before is gone.
     alone: Option<Box<Model>>,
     then: Option<Box<Model>>,
@@ -173,23 +215,17 @@ impl Coming {
         let is_same = model.plays.is_same;
         if !has_room(&model, free) {
             let alone = Some(model);
-            return Self { place, clicked, is_same, told, thread: None, alone, then: None };
+            return Self { place, clicked, is_same, told, alone, then: None };
         }
         let mark = clicked.clone();
-        const ROOM: usize = 8 << 20; // bytes of its stack: a scene is made in one piece
         let makes = move || {
             opening_times::goes_on(&model.times);
             opening_times::took(opening_times::WAITS);
             let own = Ready::make(place, model, mark.as_ref());
-            // Who asked listens until this thread has ended.
             let _ = tells.send(own.map(|own| Box::new(own.rests())));
         };
-        let thread = thread::Builder::new()
-            .name("makes the next scene".into())
-            .stack_size(ROOM)
-            .spawn(makes)
-            .ok();
-        Self { place, clicked, is_same, told, thread, alone: None, then: None }
+        MAKES.does(Box::new(makes));
+        Self { place, clicked, is_same, told, alone: None, then: None }
     }
 
     /// Another one was asked for meanwhile: only the last one counts.
@@ -214,7 +250,7 @@ impl Coming {
             return Some(own.map(Wanted::Made));
         };
         if let Ok(own) = own {
-            thread::spawn(|| own.leaves());
+            LEAVES.does(Box::new(|| own.leaves()));
         }
         let clicked = self.clicked.take().filter(|_| next.plays.is_same);
         *self = Self::new(self.place, next, clicked, free());
@@ -225,11 +261,15 @@ impl Coming {
 impl Drop for Coming {
     /// The program must not end while the driver works for it.
     fn drop(&mut self) {
-        if let Some(own) = self.thread.take() {
-            let _ = own.join();
-        }
-        if let Ok(Ok(own)) = self.told.try_recv() {
-            let _ = thread::spawn(|| own.leaves()).join(); // this thread has the card of the one before
+        // It ends at once when nothing is made, or no longer.
+        if let Ok(Ok(own)) = self.told.recv() {
+            let (tells, told) = mpsc::channel::<()>();
+            // This thread has the card of the one before.
+            LEAVES.does(Box::new(move || {
+                own.leaves();
+                drop(tells);
+            }));
+            let _ = told.recv();
         }
     }
 }
