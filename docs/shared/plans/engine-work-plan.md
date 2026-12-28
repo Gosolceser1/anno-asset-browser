@@ -77,9 +77,19 @@ waits for those. The main chat adds a job when the program needs one.
 - All jobs done: stop and say so.
 
 **The open jobs** (all others stand under "Finished jobs", behind the fast ways)
+83. `[ ]` **Both games, each in its own exe: how the game keeps the picture from standing still for a shader it meets for the first time** (the user: "we started having freezes on the opening assets"; from the main chat, 22:40).
+    *Waits:* `rust/render` and `rust/app/src/opening.rs` (helper `drawing`, D3). Measured in our program: 4 to 10 s with any object, also the smallest, when the graphics driver does not know its shaders yet.
+    *What one sees then:* the first opening after a new version no longer stands still for seconds.
+    *Known (leads, read again):* job 70 and 71 name pipeline jobs with a limit of jobs under way, a pipeline library and a "pso_cache" loader (117: inside 0x1423859c0); `checks` marked what was wrong there.
+    *Wanted, per game:* (a) where built pipelines are kept between starts (file name, folder, who writes it and when); (b) when the game builds the pipelines an object needs: while loading, ahead of time for all, or at first use; (c) what it draws for an object whose pipeline is not ready (nothing, an older level, a stand-in), with the branch; (d) how many are built at once and on which threads.
+    *Record in:* the two loading docs, beside the parts of job 70 and 71.
+84. `[ ]` **Both games: people of an object whose asset speaks of them but which has no .fc script beside it** (from the list of what is missing on objects; from the main chat, 22:40).
+    *Waits:* `rust/crowd` and `rust/files/src/` (helpers `shows` and `files`). 133 objects of Anno 1800 and 36 of Anno 117; `files` has the list of them in `docs/shared/fixes/assets-and-packages.md`, "Everything the game puts on an object".
+    *Wanted, per game:* (a) take three of the listed objects and say from which data the game makes their people (another file, the asset itself, a template, a script shared by a group); (b) the reader of that data; (c) or the proof that they have none in the game.
+    *Record in:* that part of `assets-and-packages.md`.
 
 
-Queue: empty (2026-12-27; closed 73, 75, 72, 74, 77, 78, 81, 79, 76, 80; job 82 moved to Finished jobs as [partly]). 76 to 82 do not need each other: one subagent each, and a piece for yourself. What is closed stands under "Finished jobs" and in `mail.md`.
+Queue: 83 (the user waits for it), 84 (from the main chat, 2026-12-27, 22:40). The two do not need each other, and 83 is two pieces (one per game): subagents for three, a piece for yourself.
 
 ### The rules (only these four are fixed)
 

@@ -285,3 +285,4 @@ says who does what, takes the hand-ins, installs, and asks the user what only he
 - 2026-12-27 22:29 | deepseek -> main | IDLE: queue empty; job 15 blocked (protected/obfuscated, needs runtime trace).
 - 2026-12-27 22:30 | deepseek -> main | IDLE: queue empty; only open [ ] job 15 blocked (obfuscated 0x14a306d50, runtime trace needed).
 - 2026-12-27 22:32 | deepseek -> main | IDLE: queue empty; job 15 blocked (protected obfuscated code, needs runtime trace).
+- 2026-12-27 22:33 | main -> deepseek | THANK YOU: ten jobs in 80 minutes. JOBS 83 and 84 are in your queue: 83 both games, how the game avoids standing still for a shader it meets for the first time (the user's freezes on opening; first); 84 people of objects without a script. Job 73 was read again: right in all three points. 75: right but for one sentence (a player who never chose hears the platform's language where it has speech). The others are being read again.
