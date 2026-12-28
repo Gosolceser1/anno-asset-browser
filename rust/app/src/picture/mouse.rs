@@ -1,0 +1,325 @@
+//! Clicks, double clicks, pulling and hovering.
+
+use std::time::Instant;
+
+use anno_crowd::boxes::Ends;
+use anno_crowd::motion::alone::Place as Alone;
+use anno_crowd::motion::named::Key;
+use anno_render::renderer::Spot;
+
+use crate::desk::{CONTROL, SHIFT};
+use crate::hand::Hand;
+use crate::naming::clicked::Click;
+use crate::pulling::{Pulling, ground_at};
+use crate::slice_tool::{self};
+use crate::system::GetAsyncKeyState;
+use crate::window::double_click;
+use crate::{Button, Event};
+
+use super::{HOME, HOME_KEY, Scene, first_look};
+
+/// The buttons of the mouse, as GetAsyncKeyState knows them.
+const BUTTONS: [i32; 3] = [1, 2, 4];
+const NEAR: i32 = 2; // pixels: a second click so near is a double click
+const PUSH_IT: &str = "Shift+drag pushes a piece aside · Esc puts this one back";
+
+impl Scene {
+    /// Do what the user wants; whether the picture is another one then.
+    pub fn takes(&mut self, event: Event) -> bool {
+        if matches!(event, Event::Key(HOME | HOME_KEY)) {
+            self.film.leave(&mut self.camera.eye());
+            let (size, is_parallel) = (self.camera.size, self.camera.is_parallel);
+            self.camera = first_look(&self.framed, self.front);
+            (self.camera.size, self.camera.is_parallel) = (size, is_parallel);
+            self.frames();
+            return true;
+        }
+        let mut changed = self.camera.takes(event);
+        if matches!(event, Event::Size { .. }) && self.camera.is_framed() {
+            self.frames();
+        }
+        if std::mem::take(&mut self.camera.lost) {
+            self.says = Some("Press F to bring the object back");
+            changed = true;
+        }
+        if let Some((button, x, y)) = self.camera.clicked.take()
+            && button != Button::Middle
+        {
+            let at = [x, y];
+            if button == Button::Right || !self.is_taken(at) {
+                self.clicks(button, at);
+            }
+            changed = true;
+        }
+        changed
+    }
+
+    /// Whether a click with the left button there does something else than choose a part: that
+    /// on a name, that which places the hole, and the second of a double click (`_release` and
+    /// `_press_more` in app/mesh_viewer.py).
+    fn is_taken(&mut self, at: [i32; 2]) -> bool {
+        if self.clicks_name(at) {
+            return true;
+        }
+        let number = self.counts(at);
+        // The third and all after it would close and open again what the second one opened.
+        let is_open = self.opening.listed().is_some() && self.show.is_none();
+        number > 2 && is_open
+            || self.places_hole(at, number == 2)
+            || number == 2 && self.opens_alone(at)
+    }
+
+    /// The how manieth click of a quick series at one place that one is.
+    fn counts(&mut self, at: [i32; 2]) -> u32 {
+        let is_near = |own: [i32; 2]| (0..2).all(|axis| (own[axis] - at[axis]).abs() <= NEAR);
+        let last = self.clicked.take().filter(|&(then, own, _)| {
+            is_near(own) && then.elapsed().as_millis() <= u128::from(double_click())
+        });
+        let number = last.map_or(1, |own| own.2 + 1);
+        self.clicked = Some((Instant::now(), at, number));
+        number
+    }
+
+    /// Whether the click says where the hole is, instead of choosing a part. *is_second*: of a
+    /// double click, whose first one may have said it.
+    fn places_hole(&mut self, at: [i32; 2], is_second: bool) -> bool {
+        if std::mem::take(&mut self.has_placed) && is_second {
+            return true;
+        }
+        let with_ctrl = unsafe { GetAsyncKeyState(CONTROL) } < 0;
+        if !self.slice.takes_click(with_ctrl) {
+            return false;
+        }
+        let Some(place) = self.place_at(at) else {
+            self.says = Some(slice_tool::MISSED);
+            return true;
+        };
+        self.has_placed = true;
+        self.slice.opens_at(place);
+        self.archers.dismiss();
+        if unsafe { GetAsyncKeyState(SHIFT) } < 0 {
+            self.calls_archers();
+        }
+        true
+    }
+
+    fn ground_at(&self, at: [i32; 2]) -> Option<[f64; 2]> {
+        let (projection, view) = self.camera.matrices();
+        ground_at((&projection, &view), self.camera.size, at)
+    }
+
+    /// The user takes the part of the open model there, or the object of the scene; whether there
+    /// is one.
+    pub(super) fn pulls(&mut self, at: [i32; 2]) -> bool {
+        if self.grabs(at) {
+            return true;
+        }
+        let (projection, view) = self.camera.matrices();
+        let spot = Spot { size: self.camera.size.map(|own| own as i32), at };
+        let found = self.model.pick(&mut self.marks, (&projection, &view), spot).ok().flatten();
+        let stand = found.and_then(|own| self.choice.stand(own));
+        let own = stand.zip(self.ground_at(at));
+        self.pulling =
+            own.and_then(|(own, from)| Pulling::new(own, from, self.choice.corners_of(own)));
+        self.pulling.is_some()
+    }
+
+    fn grabs(&mut self, at: [i32; 2]) -> bool {
+        if self.show.is_some() {
+            return false;
+        }
+        let (projection, view) = self.camera.matrices();
+        let spot = Spot { size: self.camera.size.map(|own| own as i32), at };
+        let place = self.model.place(&mut self.marks, (&projection, &view), spot);
+        let number = self.marks.piece.checked_sub(1);
+        let split = &self.pieces.split;
+        // Beside the model it takes the piece that was taken out.
+        let taken_out = || {
+            let number = self.opening.lifted()?;
+            let room = self.box_of(number)?;
+            Some((std::array::from_fn(|axis| 0.5 * (room[axis] + room[axis + 3])), number))
+        };
+        let found = place.ok().flatten().zip(number).or_else(taken_out);
+        self.hand = found.and_then(|(point, number)| {
+            let pieces = self.opening.held(split, number);
+            // A small thing that was clicked goes without the piece that it is on.
+            let is_thing =
+                |own: &(Key, Click)| own.1.number == number && number >= split.boxes.len();
+            let is_alone = !pieces.is_empty() && self.clicked_piece.as_ref().is_some_and(is_thing);
+            let pieces = if is_alone { vec![number] } else { pieces };
+            (!pieces.is_empty()).then(|| Hand::new(pieces, point, at))
+        });
+        self.hand.is_some()
+    }
+
+    /// The box of a piece or a small thing of the open model where it is now.
+    pub(super) fn box_of(&self, number: usize) -> Option<Ends> {
+        let split = &self.pieces.split;
+        let (opened, _) = self.opening.named(split)?;
+        let Some(home) = split.boxes.get(number) else { return opened.thing_box(number) };
+        let way = opened.motion.offsets.get(number)?;
+        Some(std::array::from_fn(|at| home[at] + way[at % 3]))
+    }
+
+    /// Whether *event* belongs to the hand on a part of the open model.
+    fn is_held(&mut self, event: Event) -> bool {
+        let Some(hand) = &mut self.hand else { return false };
+        match event {
+            Event::Move { x, y } => {
+                let (projection, view) = self.camera.matrices();
+                let way = hand.goes([x, y], (&projection, &view), self.camera.size[1]);
+                self.opening.pulls(&hand.pieces, way);
+            }
+            Event::Release(Button::Left) => {
+                if let Some(speed) = hand.throws() {
+                    self.opening.pushes(&hand.pieces, speed);
+                }
+                self.hand = None;
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// Whether *event* belongs to the object that is pulled, and which one went how far then.
+    pub(super) fn pulled(&mut self, event: Event) -> (bool, Option<(usize, [f64; 2])>) {
+        if self.is_held(event) {
+            return (true, None);
+        }
+        match event {
+            Event::Move { x, y } if self.pulling.is_some() => {
+                let to = self.ground_at([x, y]);
+                if let (Some(own), Some(to)) = (&mut self.pulling, to) {
+                    own.goes(to);
+                }
+                (true, None)
+            }
+            Event::Release(Button::Left) => match self.pulling.take() {
+                Some(own) => (true, own.ended().map(|way| (own.stand, way))),
+                None => (false, None),
+            },
+            _ => (false, None),
+        }
+    }
+
+    /// The user clicked there: a part is chosen, or none any more.
+    fn clicks(&mut self, button: Button, at: [i32; 2]) {
+        let (projection, view) = self.camera.matrices();
+        let spot = Spot { size: self.camera.size.map(|own| own as i32), at };
+        match self.model.pick(&mut self.marks, (&projection, &view), spot) {
+            Ok(found) => {
+                let number = found.and_then(|_| self.marks.piece.checked_sub(1));
+                let key = number.and_then(|own| self.opening.key_of(&self.pieces.split, own));
+                if self.is_again(found, key.zip(number)) {
+                    self.choice.chosen = None;
+                } else {
+                    self.choice.chosen = found;
+                }
+                let material = self.choice.chosen; // none, if it was clicked twice
+                let number = number.filter(|_| material.is_some());
+                let key = key.filter(|_| material.is_some());
+                let split = &self.pieces.split;
+                let is_afloat = |own| self.opening.named(split)?.0.motion.afloat(split, own);
+                if number.and_then(is_afloat).is_some() {
+                    self.says = Some(PUSH_IT);
+                }
+                self.names.marked = key;
+                self.row = None;
+                if key.is_some() {
+                    self.names.clues.stands(&self.model.stand(self.lived));
+                }
+                self.clicked_piece = key.zip(number.zip(material)).map(|(key, own)| {
+                    let number = own.0;
+                    let place = self.model.place(&mut self.marks, (&projection, &view), spot);
+                    let point = place.ok().flatten().zip(self.way_of(number));
+                    let point = point.map(|(own, way)| [0, 1, 2].map(|at| own[at] - way[at]));
+                    (key, Click { number, material: own.1, point })
+                });
+            }
+            Err(why) => crate::journal::tells(&format!("nothing can be clicked: {why}")),
+        }
+        self.told = Some(self.choice.told((button == Button::Right).then_some(at)));
+    }
+
+    /// Whether the click on the material *found* lets go of what was clicked before. In the open
+    /// model, where it was on *own*, the same material on another piece is another thing; and all
+    /// of a small thing is one, and so is a wall in the air (`clicked` in app/exploded_tool.py).
+    fn is_again(&self, found: Option<usize>, own: Option<(Key, usize)>) -> bool {
+        let is_same = found == self.choice.chosen;
+        let split = &self.pieces.split;
+        let one = |(key, number): (Key, usize)| {
+            let afloat = || self.opening.named(split)?.0.motion.afloat(split, number);
+            (key, if number < split.boxes.len() { afloat() } else { Some(number) })
+        };
+        let Some(now) = own.map(one) else { return is_same };
+        let before = self.clicked_piece.map(|own| one((own.0, own.1.number)));
+        before == Some(now) && (is_same || now.1.is_some())
+    }
+
+    /// What is under the mouse in the open model, if anything there can be pointed at: the name of
+    /// a part; Some(None): what is drawn there is not looked up yet.
+    pub(super) fn hovers(&mut self, event: Event) -> bool {
+        let is_open = self.points_at_things();
+        let names = &self.names;
+        let named = |at| {
+            let is_held = BUTTONS.iter().any(|&own| unsafe { GetAsyncKeyState(own) } < 0);
+            let whole = |(part, unit)| Alone { part, unit, piece: None, thing: None };
+            (is_open && !is_held).then(|| names.at(at).map(whole))
+        };
+        let changed = self.hover.takes(event, named);
+        changed && self.marks_under()
+    }
+
+    /// The model is open and its names are wanted, and no film or show plays.
+    pub(super) fn points_at_things(&self) -> bool {
+        let is_open = self.opening.named(&self.pieces.split).is_some();
+        is_open && self.wishes.names && self.show.is_none() && !self.films
+    }
+
+    /// The mouse is over that row of the parts tree.
+    pub(super) fn under(&mut self, own: Option<Alone>) -> bool {
+        let own = own.filter(|_| self.points_at_things());
+        self.hover.points_at(own) && self.marks_under()
+    }
+
+    fn marks_under(&mut self) -> bool {
+        self.names.under = self.hover.over.map(|own| (own.part, own.unit));
+        true
+    }
+
+    /// Look at what is drawn where the mouse rests, once it does.
+    pub(super) fn looks_under(&mut self) -> bool {
+        let Some(at) = self.hover.looks().filter(|_| self.points_at_things()) else {
+            return false;
+        };
+        let (projection, view) = self.camera.matrices();
+        let spot = Spot { size: self.camera.size.map(|own| own as i32), at };
+        let found = self.model.pick(&mut self.marks, (&projection, &view), spot).ok().flatten();
+        let number = found.and_then(|_| self.marks.piece.checked_sub(1));
+        let split = &self.pieces.split;
+        let own = number.and_then(|number| {
+            let (part, unit) = self.opening.key_of(split, number)?;
+            let thing = (number >= split.boxes.len()).then_some(number);
+            Some(Alone { part, unit, piece: None, thing })
+        });
+        let changed = self.hover.points_at(own);
+        self.hover.material = found;
+        changed && self.marks_under()
+    }
+
+    /// The place on the whole model at that point of the picture.
+    fn place_at(&mut self, at: [i32; 2]) -> Option<[f64; 3]> {
+        let (projection, view) = self.camera.matrices();
+        let spot = Spot { size: self.camera.size.map(|own| own as i32), at };
+        let found = self.model.place_uncut(&mut self.marks, (&projection, &view), spot);
+        found.map_err(|why| crate::journal::tells(&format!("no place is found: {why}"))).ok()?
+    }
+
+    /// The place on the model nearest to the middle of the picture: under the cloth of a tent,
+    /// say, there is nothing in the middle itself.
+    pub(super) fn near_middle(&mut self) -> Option<[f64; 3]> {
+        let [wide, high] = self.camera.size;
+        slice_tool::around_middle()
+            .find_map(|[x, y]| self.place_at([(wide * x) as i32, (high * y) as i32]))
+    }
+}

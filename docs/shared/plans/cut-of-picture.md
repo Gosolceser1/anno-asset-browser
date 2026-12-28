@@ -1,4 +1,8 @@
-# S6: the cut of `picture.rs` (3,017 lines, read whole on 2026-12-27, commit 68c746e). The plan; no code yet
+# S6: the cut of `picture.rs` (3,017 lines, read whole on 2026-12-27, commit 68c746e)
+
+**Done, 2026-12-28.** As in the table below, by whole functions (3,059 lines became `picture.rs` with about 750 and eleven files in `picture/`). Two things are not as
+planned: `step` and `sees` were not cut in themselves, so that nothing but whole functions moved; the show's half of `step` can go to `plays.rs` later.
+`thread.rs` took no line of others along, `Same` and `Holds` are in `opened.rs`. What stands below is the plan as it was.
 
 **How it can be cut without changing what it does.** `picture.rs` stays as the head of a folder `picture/`. A module inside it sees the
 private fields of `Scene`, so each part becomes an `impl Scene` block in a file of its own and nothing has to be made public for the fields.
