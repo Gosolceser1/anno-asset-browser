@@ -19,6 +19,8 @@ Merged after v0.0.15, each read by the checks helper before it went in.
 - The object's report (Debug) lists what the game puts on an object (guns, soldiers, parts of ships, whose guns a skin has, what the game hides out of combat, what could not be put on it) and the props the dice left out.
 - The journal says for each opening where its time went (OPENED) and why a picture came late (LATE).
 - When a building is lifted off, plants and banners swing where each piece comes loose.
+- Anno 1800: "As a ruin" among an object's states, where the game's files name a ruin for it (95 objects): the building is gone and rubble, embers, smoke and darker ground are left. The collapse itself is not shown.
+- The bottom line says "Opening 'name'…" until the new object is there.
 
 **Changed**
 - In "Whirlwind" and "Wave" (Assemble) heavy pieces start slowly.
@@ -32,6 +34,7 @@ Merged after v0.0.15, each read by the checks helper before it went in.
 - In the show Whirlwind (Assemble) flags and trees move in the wind of the column, and the wind is heard; before they hung still and it was silent.
 - The dust of a high house that is blown up wells up from the ground, no longer as a flat slab at half its height (a little of the gap is left).
 - Anno 117 shows: the volcano rumbles with the game's own eruption, the pieces of large buildings knock when they land, an explosion bangs once and not again nine seconds later, the storm has no gong.
+- A selection with Shift that runs over a section's title takes all files of that section, as the Python window does; before they were left out without a word.
 - The sounds of an animated object no longer begin again each time the picture slows down or speeds up (both games).
 
 **Known problems**
