@@ -2,10 +2,11 @@
 //! (a tour, app/src/tour.rs) and is watched from outside once a second: memory, the graphics card's memory, handles, threads.
 //! The first round fills what is kept on purpose; from the second on a round must hold as much as the one before it.
 use std::fmt::Write;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread::sleep;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::Asked;
 use crate::watched::{Program, Sample, clock};
@@ -22,6 +23,8 @@ const USUAL: &str = "\
 ";
 const EVERY: Duration = Duration::from_secs(1);
 const DAY: f64 = 86_400.0; // seconds
+/// It ends the program itself after so long: `quietly.exe` ends a job after 15, and then nothing would be told.
+const MINUTES: f64 = 14.0;
 /// Rounds that are compared: the second and at least two after it.
 const LEAST: usize = 3;
 
@@ -222,6 +225,8 @@ pub fn run(asked: &Asked) -> Result<bool, String> {
         None => Ok(usual),
     };
     let (rounds, stay) = (number("--rounds", 4.0)? as usize, number("--stay", 7.0)?);
+    let longest = Duration::try_from_secs_f64(number("--minutes", MINUTES)? * 60.0)
+        .map_err(|why| format!("--minutes: {why}"))?;
     let limits = limits(asked.switch("--limits"))?;
     let list = asked.switch("--list").map(std::fs::read_to_string).transpose();
     let list = list.map_err(|why| format!("--list: {why}"))?;
@@ -254,19 +259,28 @@ pub fn run(asked: &Asked) -> Result<bool, String> {
         .map_err(|why| format!("{}: {why}", exe.display()))?;
     let mut program = Program::of(&child);
     let mut samples: Vec<Sample> = Vec::new();
-    let mut lines = String::from(
-        "second of the day;working MB;private MB;card MB;handles;threads;cpu s;card %\n",
-    );
+    // Each line at once, so that a run which somebody ends leaves what it has seen.
+    let file = std::fs::File::create(folder.join("samples.csv"));
+    let mut lines = file.map_err(|why| why.to_string())?;
+    let writes = |why: std::io::Error| format!("samples.csv: {why}");
+    writeln!(lines, "second of the day;working MB;private MB;card MB;handles;threads;cpu s;card %")
+        .map_err(writes)?;
+    let began = Instant::now();
+    // None: it was ended because the time was over.
     let code = loop {
         sleep(EVERY);
         if let Some(own) = child.try_wait().map_err(|why| why.to_string())? {
-            break own;
+            break Some(own);
+        }
+        if began.elapsed() > longest {
+            child.kill().and_then(|()| child.wait()).map_err(|why| why.to_string())?;
+            break None;
         }
         let Some(mut own) = program.sample() else { continue };
         if samples.last().is_some_and(|last| own.at < last.at - DAY / 2.0) {
             own.at += DAY;
         }
-        _ = writeln!(
+        writeln!(
             lines,
             "{:.1};{:.0};{:.0};{:.0};{:.0};{:.0};{:.1};{:.0}",
             own.at,
@@ -277,25 +291,36 @@ pub fn run(asked: &Asked) -> Result<bool, String> {
             own.threads,
             own.worked,
             own.load
-        );
+        )
+        .map_err(writes)?;
         samples.push(own);
     };
-    let all = opened(&journal(&settings.join("anno-rda-extract").join("logs")));
+    let mut all = opened(&journal(&settings.join("anno-rda-extract").join("logs")));
+    if code.is_none() {
+        all.pop(); // it was just being opened, or on show for less long than the others
+    }
     let (text, mut faults) = told(&all, &samples, each, limits);
-    if all.len() != each * rounds {
+    if code.is_some() && all.len() != each * rounds {
         faults.push(format!("{} of {} objects were opened", all.len(), each * rounds));
     }
-    if !code.success() {
+    if let Some(code) = code.filter(|own| !own.success()) {
         faults.push(format!("the program ended with {code}, see said.txt"));
     }
     let mut text = format!("{} samples, {} objects opened\n{text}", samples.len(), all.len());
+    if code.is_none() {
+        _ = writeln!(
+            text,
+            "STOPPED after {:.1} minutes, with {} of {} objects; only whole rounds are compared.",
+            longest.as_secs_f64() / 60.0,
+            all.len(),
+            each * rounds
+        );
+    }
     faults.iter().for_each(|own| _ = writeln!(text, "OVER: {own}"));
     if faults.is_empty() {
         text += "Nothing grows.\n";
     }
-    let written = std::fs::write(folder.join("samples.csv"), lines)
-        .and_then(|()| std::fs::write(folder.join("told.txt"), &text));
-    written.map_err(|why| why.to_string())?;
+    std::fs::write(folder.join("told.txt"), &text).map_err(|why| why.to_string())?;
     print!("{text}");
     Ok(faults.is_empty())
 }
