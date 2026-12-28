@@ -15,12 +15,14 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Arrange scene takes "7,5" like "7.5"; a number with a comma was passed over before.
 - The Debug report of towers and gates of Anno 117 says "Shown here, by the game's data hidden out of a fight"; it claimed more
   than is known.
+- Choosing the folder above the game, or one inside it, is enough. When no game is found, the program says which folder is meant.
 
 ### Fixed
 - A GLB of an object that cuts a hole into ground or water (docks, ships with an inside, pumps) is no longer called incomplete
   when nothing failed; and one whose hole could not be read is no longer called complete.
 - When a folder for Blender is missing, the message names only the one that is missing.
 - The program no longer says that some quay tiles may carry another picture: the rule for them is read from the game.
+- Libraries and lists of launchers with letters that are not English are read.
 
 ### Faster
 - The asset list is there sooner after the start: Anno 1800 in 1.95 s instead of 2.55, Anno 117 in 1.82 s instead of 2.98.
@@ -29,6 +31,11 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ### Known problems
 - While the list fills, Anno 1800 needs about 25 MB more memory than before (1,107 MB instead of 1,081); Anno 117 needs less.
 - At the cut corners of some quays a triangle of ground picture still hangs past the wall.
+
+### Added
+
+- The games are found on more computers: by the key each game's installer writes, by Windows' list of installed apps, beside a Ubisoft launcher installed elsewhere and, when nothing names a game, in the usual folders of all built-in disks.
+- "Find" on the page Tools gives the objects with that name first (name, group, GUIDs, files), then the files: "World's Fair" finds the World's Fair.
 
 ## v0.0.16, not installed yet (built 2026-12-28; waits for the mend of the growing memory)
 
