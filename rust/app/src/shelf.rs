@@ -61,6 +61,9 @@ pub struct Shelf {
     light: Mutex<Option<(Asked, Day)>>,
 }
 
+/// So many numbers of an object are told in a line.
+const MOST_GUIDS: usize = 6;
+
 /// Which files the objects of the *catalogue* name.
 fn named_in(catalogue: &Catalogue, said: extract::Said) -> Named {
     let looks: Vec<&[String]> = catalogue.things.iter().map(|own| &own.files[..]).collect();
@@ -163,6 +166,28 @@ impl Shelf {
         }
         let has = |own: &&Thing| own.files.iter().any(|own| own.eq_ignore_ascii_case(file));
         self.catalogue.things.iter().find(has).map(|own| own.name.as_str())
+    }
+
+    /// The objects that the search of the list finds by *text*, by the names on the screen, with their files: lines
+    /// for a reader, no more than *most* objects. None: it finds none.
+    pub fn called(&self, text: &str, most: usize) -> Option<Vec<String>> {
+        let own = self.catalogue.search(text).things;
+        if own.is_empty() {
+            return None;
+        }
+        let mut lines = vec![format!("{} object(s) called or described so in the list", own.len())];
+        if own.len() > most {
+            lines.push(format!("  showing the first {most}"));
+        }
+        lines.push(String::new());
+        for one in own.into_iter().take(most) {
+            let guids: Vec<String> = one.guids.iter().take(MOST_GUIDS).map(i64::to_string).collect();
+            let more = if one.guids.len() > MOST_GUIDS { " ..." } else { "" };
+            lines.push(format!("  {}  ({}; GUID {}{more})", one.name, one.group, guids.join(", ")));
+            lines.extend(one.files.iter().map(|own| format!("    {own}")));
+        }
+        lines.push(String::new());
+        Some(lines)
     }
 
     /// With its archives in another order, as long as nobody else has the game.

@@ -248,8 +248,13 @@ fn finds_most(shelf: &Shelf, text: &str, most: usize, choice: &Choice) -> Answer
     let mut own = inspect::find(&shelf.game, text);
     own.iter_mut().for_each(|own| own.1.retain(|own| choice.wants_archive(&own.archive)));
     own.retain(|own| !own.1.is_empty() && choice.wants_file(&own.0));
+    // Files alone can be chosen. By name on the screen it finds what the list finds.
+    let called = if *choice == Choice::default() { shelf.called(text, most) } else { None };
     // Nothing found is a problem, as it is for the Python program.
-    ended(report::found(text, &own, most), !own.is_empty(), false)
+    let is_good = !own.is_empty() || called.is_some();
+    let files = (!own.is_empty() || called.is_none()).then(|| report::found(text, &own, most));
+    let lines = called.into_iter().chain(files).flatten().collect();
+    ended(lines, is_good, false)
 }
 
 pub(super) fn layers(shelf: &Shelf, text: &str) -> Answer {
