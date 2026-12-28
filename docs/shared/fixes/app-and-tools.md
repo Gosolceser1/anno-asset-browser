@@ -31,16 +31,26 @@ Inside a section, entries are in the order they were written; a later one can co
 
 ## Open issues
 
+The Rust program:
+
+- OPEN, from "Asset list, search and previews": two thirds of the rows of the list are written exactly like another row of their section (counted 2026-12-27, not counted again since).
+- NOT CHECKED, from "Blender from the Rust program (F14, 2026-12-28)": the add-on's panels by hand, other versions of Blender than 5.3, a computer without Blender.
+- NOT COMPARED, from ""Export GLB" against the Python program (F22, 2026-12-28)": the colours in the pictures one by one, normals and places on the pictures, how another program shows the files.
+
+Written about the Python program; whether they hold for the Rust one was not looked up here:
+
 - OPEN, from "Scenes with several assets" (limitation): a model two assets share (1800 plane.rdm, worker tools) is one GLB material. Its parts therefore list under the first asset that uses it, and hiding that asset hides them for both. Parts with no model path list under "(other)".
 - OPEN, from "Scenes with several assets": dragging needs the GPU view (no software fallback). The preview is the extent rectangle; the mesh itself moves after the rebuild. Solved since: with the same asset twice, the copy under the mouse moves (`scene_layout.nearest_copy`). Tests: SceneDragTest.
-- SOLVED 2026-12-23: ANIMATION_TRANSFORM alignment mode 2 gets the weather heading in both games ("The wind" in `cloth-and-plants.md`). confirmed 2026-12-27 (job 64): 1800 `0x141c8ce80` jump table `0x141c8d824` tag 2 -> `0x141c8cfef` (weather `[0x1462bc7c8]+0x2c/+0x30` at `0x141c8d020/34`); 117 `0x142318f60` jump table `0x142319ad8` tag 2 -> `0x142319111` (`[0x1472e72e8]+0x54/+0x58` at `0x14231912d/132`); `<Alignment>` 2 in 46 .cfg files (1800) and 27 (117).
 - OPEN, from "Controls that did not work properly (2026-12-22)": preparing the first picture of a very large package still holds the window for a few seconds.
 - OPEN, from "Guard: a change for one game must not change the other (2026-12-22)": seven crossings to resolve by moving what both games use into a neutral module: building_floor_1800, feedback_compile_117, feedback_sources_117, feedback_spawn_117, plant_wind_1800, water_gradients_1800, water_reflections_117.
 - OPEN, from "Guard: a change for one game must not change the other (2026-12-22)": game checks inside shared modules (about 68 lines in `anno_asset_browser.py`) to move into one rule set per game, one subject at a time.
+- OPEN, from "Wrong and unclear lines in the logs (2026-12-22)": gated meshes of Anno 1800 switch at half opacity, the game blends them.
+- OPEN, from "Exploded view (2026-12-23)": `3rd_party07_door` turned white once; what did it is NOT FOUND.
+- OPEN, from "Scenes with several assets": search for "OPEN: a harbour"
 
-Also open, inside an entry:
+Solved since:
 
-- "Scenes with several assets": search for "OPEN: a harbour"
+- SOLVED 2026-12-23: ANIMATION_TRANSFORM alignment mode 2 gets the weather heading in both games ("The wind" in `cloth-and-plants.md`). confirmed 2026-12-27 (job 64): 1800 `0x141c8ce80` jump table `0x141c8d824` tag 2 -> `0x141c8cfef` (weather `[0x1462bc7c8]+0x2c/+0x30` at `0x141c8d020/34`); 117 `0x142318f60` jump table `0x142319ad8` tag 2 -> `0x142319111` (`[0x1472e72e8]+0x54/+0x58` at `0x14231912d/132`); `<Alignment>` 2 in 46 .cfg files (1800) and 27 (117).
 
 ## Viewer controls and display
 
