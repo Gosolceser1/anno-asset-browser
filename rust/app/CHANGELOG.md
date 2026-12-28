@@ -19,6 +19,9 @@ Merged after v0.0.15, each read by the checks helper before it went in.
 - The object's report (Debug) lists what the game puts on an object (guns, soldiers, parts of ships, whose guns a skin has, what the game hides out of combat, what could not be put on it) and the props the dice left out.
 - The journal says for each opening where its time went (OPENED) and why a picture came late (LATE).
 - When a building is lifted off, plants and banners swing where each piece comes loose.
+- Anno 1800: skyscrapers stand whole with their storeys and roof (12), 44 vehicles pull their wagons, 97 buildings carry the flag of war (also on their other looks and skins; the game shows it only in war), harbour buildings stand on their quay and fields have their fence (299 of 359 objects; the object says why where it has none).
+- Anno 117: 16 vehicles pull their wagons, the gate has its archers in the two empty pieces of wall, and troops stand in formation (legionaries, scorpions and cavalry in rows, rioters scattered).
+- Anno 117: two sounds carry as far as the game's own setting says (the crowd of the Hippodrome, the deer god).
 - Anno 1800: "As a ruin" among an object's states, where the game's files name a ruin for it (95 objects): the building is gone and rubble, embers, smoke and darker ground are left. The collapse itself is not shown.
 - The bottom line says "Opening 'name'…" until the new object is there.
 
