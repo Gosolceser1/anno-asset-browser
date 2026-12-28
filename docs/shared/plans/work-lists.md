@@ -214,9 +214,11 @@ Chat: c1588313-3f7a-40af-82a7-b195e072e416
   camera on 121 shows and shots (all home, no leap, no wall), 28 openings without growth, the check pictures looked at, tours for the
   asset list, a ship, scenes, one extraction and the Full report with 0 wrong steps. Not checked: in its change log.
 - [w] The GitHub release of v0.0.15 (program zip, docs zip): waits for the user's sign-in of `gh`.
-- [>] v0.0.16: merged so far stands in the change log under "Not released yet"; waits for `checks` on D3 (772ba6f with b1d0bff), W7
-  (7edef68, 0da0b15) and F0b (1b358f1, 5aada15, 5c1e587). Then build from `main`, the gate (camera, leaks, pictures, window's own tours), install.
-- [w] The cut of `picture.rs` (docs/shared/plans/cut-of-picture.md): after D3 is merged, on my word.
+- [w] v0.0.16: built from `main` 002ed93 (2026-12-28, 03:09; copy in my scratch `data/v16`). Gate on that file: camera 121 shows and shots,
+  0 leaps (passed); pictures of six objects, looked at (passed); window's 40 tours, no fault of the program (passed); leaks FAILED: +5.75 MB
+  an opening over 28, +3.9 over 98. Cause found by `drawing`: D3 starts new threads with a card context for each opening (+3.31 against
+  +0.26 with lasting threads). Waits for that mend as one commit, read by `checks`; then rebuild, the whole gate again, install.
+- [x] The cut of `picture.rs`: merged (c65059a; checks: whole functions moved only, 425 tests, 0 of 45 camera lines differ, mouse and keys the same).
 - [?] "My own selection…" with nothing filled in extracts the whole game without asking, as in Python: should it ask first?
 - [?] The Windows user folder stands in 17 tracked files (14 docs): a placeholder before the first release?
 - [>] DeepSeek: its queue in `engine-work-plan.md` is never empty and holds only what a helper's job waits for; its answers are saved
