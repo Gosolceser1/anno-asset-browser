@@ -79,10 +79,83 @@ Inside a section, entries are in the order they were written; a later one can co
   `0x140cabe00`); key is the dummy name with trailing `"0123456789_"` cut (`0x1400559e0`), lookup exact bytes/case
   (`0x140cba710` FNV-1a, `0x140cd6180`, compare `0x1443d8d00`). The viewer currently uses only `.ifo` order and picks
   among assets sharing a CFG by most turrets in the folder; the engine uses the placed asset's own data.
+- FIXED 2026-12-27 (user: "check ships and everything what relate to guns. its missing guns"; the object: 1800
+  "AnnoversatySkin Type01 Cruiser"). **Anno 1800:** 59 `.cfg` files belong to an asset with turrets; 39 showed them and 17 more do
+  now, 3 airship platforms have no place for one in their `.ifo`. The 17: 13 looks of a ship or a harbour house (assets of
+  the template `Skin`: only another hull, listed in the ship's `Object/Skins/SkinList`) and 4 defences that have their
+  turrets from their base asset (`BaseAssetGUID`): `harbor_04_colony01`, `harbor_06_colony01`, `harbor_05_nodecal_02`,
+  `flak_cannon_tower_platform_south_america_no_decal`. A look has the turrets of the first ship of assets.xml that lists
+  it: several list the same one, and a file does not say which is meant. INFERRED: that the game does not change the turrets for
+  a look; the folders of 2070 and eoy21 have turret files of their own that no asset names. `rust/files/src/turrets_1800.rs`.
+  **Anno 117:** the weapons and soldiers on buildings (`Unit/Actor/SingleUnitActor/PreConfiguredElements`, read by the game at
+  `0x14282abd0` and `0x14282a790`: the element, its dummy, `AlwaysHide`) were not read at all: 14 `.cfg`, now all show them (at the two gates of walls on the file that has `UseForUnitPlacement`, their own is empty).
+  5 of these (towers and gates of walls) have `HidesElementsWhenOutOfCombat`: the game shows theirs only in a fight; we show
+  them and say so (user: "Yes, show them"). Those with `AlwaysHide` (villas) are not shown. The ships have their weapons as modules:
+  71 ships on their hulls, no weapon without a model or a place; 2 (91320, 91321) have archers and no place for them.
+  `rust/files/src/elements_117.rs`.
 - FIXED 2026-12-13: roman_tower_02 drew a lone wreck piece on the ground in front of it. 117 wall pieces gate every part on gameplay state bits: intact parts need 32 (torches 32|64 or 32|64|128), the three die_* wreck stages need 64, 128, 256 alone. The empty-package fallback dropped visibility altogether, so the wrecks showed with the intact tower. It now first raises only the lowest bit the hidden parts need (cfg_text.fallback_state) and falls back to "show all" only if that is still empty. Sweep (117: 900 random CFGs + every wall/tower): 6 packages hit the fallback (roman_tower_01/02/wood_01, roman_wall_14/28_straight, roman_wall_wood_t); each drops exactly its 3 die_* parts, nothing else. 1800 (900 random CFGs): 10 fallback packages (quest crowds, pigeons, steam carriage), all unchanged: their parts' visibility gates fail at the lowest needed bit as well, so they still show every part. Tests: tests/test_sequence_visibility.py FallbackStateTests.
 - FIXED 2026-12-13 (audit sweep, 117): walls/ornaments that play no sequence drew the intact piece (Conditions 32) and its wreck stages (die_* 64/128/256, ruin stone_heap 256) together: with no sequence raised was None, so no VISIBILITY gate applied. The walk now raises cfg_text.fallback_state of the CFG's gates for a 117 CFG that plays nothing. roman_wall_t: 4 -> 1 part. Sweep of 600 random 117 CFGs: 4 change, each loses only a 256-gated stone_heap (wall_01_y, wall_t, wall_01_28_straight, garden_wall_v5_40_straight). About 107 117 CFGs have this shape (audit count by name).
 - DONE (solved 2026-12-14, see `animation-and-feedback.md`, "inherited feedback actor GUIDs"), was OPEN (audit): 1800 GUIDs 102433 / 102434 (production_worker_free_area*) have an empty <Object/> and inherit Variations via BaseAssetGUID 1000155 / 101623; _variations_by_guid does not follow BaseAssetGUID, so 16 actors are skipped ("has no model CFG"). 117 skips (GUIDs 28573, 30397, 117775) are absent from assets.xml: correct.
   - Closed later: see the FIXED 2026-12-14 entry on inherited feedback actor GUIDs in `animation-and-feedback.md`.
+
+## Everything the game puts on an object: the list (F0b, begun 2026-12-27)
+
+User: "everything whats missing needs to be added not just guns . make it complete". The tags of each game's `assets.xml` that
+name a `.cfg` to draw or play, or an asset that has one, without quests, texts, menus and maps. "Assets": those that say it
+themselves, and with those that have it from their base asset. "Objects": the different first `.cfg` of all of these (looks of a
+skin are not among them, a skin has no tags of its own). "Nobody": no Rust source of ours names the tag (searched 2026-12-27), so all its
+objects are shown without it. What a `.cfg` itself has on it (its props, effects, lights, sails, flags, animations) is read from the
+`.cfg` and is not in this list. NOT CHECKED YET: tags that name no file and no asset but switch something on (a logo, a goods
+pile), and the row marked "not counted".
+
+**Anno 1800**
+
+| tag | assets (with base) | objects | show nothing of it | example | state |
+|---|---|---|---|---|---|
+| `Blocking/GroundDecalAsset`: the quay or street under it | 262 (267) | 165 | 165 | `production_colony03_01` | OPEN: decode job (reader `0x142077100`, `+0x1c`); an asset `Street` with a map of tiles |
+| `FeedbackController`: people, animals, carts at work | 764 (770) | 611 | see below | `canalbridge_01` | READ: who comes stands in the `.fc` beside the `.cfg` (`files/src/people/`) |
+| `Attackable/IslandWarFlag`: the flag of war | 74 (130) | 97 | 97 | `production_colony03_01` | OPEN: only in war; it is `war_flag_01.cfg` (102303, 102307, 102308), its place is not in the files |
+| `Trailer/TrailerEndPartCfgVariations`, `TrailerMiddlePart…`: the wagon behind | 80 (92), 2 | 78 | 78 | `animal_handler_01_front` | OPEN: decode job, how far behind |
+| `Attacker/Turrets/TurretCfg`: guns | 81 (126) | 59 with skins | 20 before, 3 now | `battle_cruiser_2070_01` | DONE; the 3 (airship platforms) have no place for one |
+| `ModuleOwner/AdditionalModule` | 41 | 38 | - | `production_colony02_01` | an object of its own, beside it |
+| `Attackable/RuinSmokeParticles` | 19 (21) | 19 | 19 | `production_colony03_01` | OPEN: only as a ruin; the rule: `particles-and-effects.md`, "Ruin smoke and sequence" (a lead) |
+| `WorkAreaPath/AreaPathConfig`: the rails of a mine | 13 | 13 | 13 | `mining_colony03_slot_01` | OPEN: decode job, along which path (reader `0x14212a8a0`, `+0x10`); 3 of them are water channels |
+| `FreeAreaProductivity/AdditionalTreeProp` | 5 | 5 | - | `tree_planter_cherry` | not on it: beside the trees of its area (`gameplay/free-area.md`, a lead) |
+| `FloorStackOwner/…/FloorCFG`, `RoofCFG`: storeys of skyscrapers | 8 | 2 | 2 | `residence_tier04_01_01` | OPEN: decode job, how they are stacked |
+| `Attacker/MuzzleEffectAssets`, `Attackable/ExplosionEffects` | 73 (203), 71 (125) | 53, 91 | - | `flagship_01` | only while it shoots or breaks: the shows |
+| `Street/CfgAdditionAtlas` | 12 | none | - | irrigation channels | streets are not objects of the list |
+| `VisualEffectWhenActive` | 6 | none | - | item 191970 | of items, not of an object |
+
+**Anno 117**
+
+| tag | assets (with base) | objects | show nothing of it | example | state |
+|---|---|---|---|---|---|
+| `FeedbackController`: people, animals, carts at work | 211 (218) | 157 | see below | `food_cheese_no_marsh` | READ: the `.fc` beside the `.cfg` |
+| `Health/RuinSmokeParticles`, `RuinStateConfig/CustomRuinStateCfg` | 67, 30 | 47, 19 | 47, 19 | `celtic_townhall` | OPEN: only as a ruin; the smoke: `particles-and-effects.md` (a lead) |
+| `SingleUnitActor/PreConfiguredElements`: weapons, archers | 30 (44) | 14 with somebody not always hidden | 14 before, 0 now | `kontor_01`, `roman_gate` | DONE |
+| `Trailer/TrailerEndPartCfgVariations`: the wagon behind | 19 (20) | 16 | 16 | `celtic_donkey_cart_01_front` | OPEN: decode job |
+| `ThirdPersonCharacter/SpawnedPhysicObject`: not a part | 16 | 16 | - | `voada_ship_torchers_04_f_lean` | CLOSED: pots, cats, trees, jellyfish, an arrow, an axe, with a size for the physics: thrown into the world (INFERRED from the files) |
+| `ShipModuleOwner`, `ShipRenderConfiguration`: hull, sails, weapons, crew | 46 (73) | 71 ships on 4 hulls | 0 | `ship_hull_slots_04` | DONE before; 2 ships (91320, 91321) have archers and no place |
+| `CompositeUnitActor`: a troop, its banner, its camp | 12 kinds | none | all 12 | Troop Roman Legionary, 44 soldiers | OPEN: decode job, how they stand; a troop has no `.cfg`, so it is not in the list either |
+| `MeshGraphStyle/AdditionalConfigs`: the gate in a wall | 9 (14) | 2 | 2 | `gate_stone_empty` | OPEN: decode job; the gate itself, `roman_gate`, is shown |
+| `VisualEffectConfig`, by the MetaTags of dummies | 16 | not counted | not counted | the volcano | read by `files/src/phases.rs` |
+
+**People, animals and carts at work, counted by our program** (`people::counted::who_shows_nobody`, 2026-12-27; the state that the
+game shows first; the dice at seed 1):
+
+| | Anno 1800 | Anno 117 |
+|---|---|---|
+| `.cfg` with a `.fc` beside it | 2,015 | 1,283 |
+| show somebody | 1,476 | 1,195 |
+| show nobody: the `.fc` names nobody (only sequences of the object itself, or places) | 382 | 80 |
+| show nobody now, somebody in another state (the player bar has the states) | 56 | 2 |
+| show nobody: its entries say "never" for every state we asked | 51 | 6 |
+| show nobody: the dice left them out this time (`CreateChance`), some also "never" | 49 | 0 |
+| show nobody, no reason told | 1 (`balloonarch_v3`) | 0 |
+| `.fc` that cannot be read | 0 | 0 |
+
+Of the objects whose asset says something in `FeedbackController`, 133 of 611 and 36 of 157 have no `.fc` beside their `.cfg`, so nobody
+is there; whether the game has another source for these was not looked up. Whether everybody a `.fc` names is shown was not counted.
 
 ## Whole-game audits
 
