@@ -92,7 +92,8 @@ Nothing yet.
 - "Storm" shows on a house of Anno 117: the stone base disappears early.
 - Ships that are a skin of another ship (five Battle Cruisers and four Monitors of Anno 1800) and four harbour defences are shown without their guns; in Anno 117 the war machines and archers on towers, gates and harbours are not shown. Being mended.
 - Anno 117: the voices follow the one language picked here. The game has a setting for speech apart from the texts; the program does not read it.
-- The flags and sails of Anno 1800 after their change, and the new black hole and whirlwind, were looked at on small sheets only, not in the window and not in 4K.
+- Anno 1800: a flag torn off in a show comes back to its pole a moment after the show, crumpled at first (seen on a pub's flag in "Blown up").
+- The flags and sails of Anno 1800 after their change were looked at in 4K on four objects (two flags, two ships) and are right at rest; the other 26 changed objects, and cloth in motion, were not looked at. The new black hole and whirlwind were looked at on small sheets only.
 - Nobody has listened to the voices of Anno 117, and the new boxes "Blender did not start" and "Blender could not render this" were not seen.
 
 ## v0.0.14, 2026-12-27, about 18:30
