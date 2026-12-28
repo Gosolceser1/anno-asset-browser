@@ -18,8 +18,8 @@ Supersedes: -        Superseded by: -
 
 Nothing under `src\` was modified, and no file under `tools\annore\` was edited; the only writes were
 this document and the two tables next to it:
-[audit/pass-registry-117.csv](audit/pass-registry-117.csv) (the 162 registrations) and
-[audit/pass-impl-117.csv](audit/pass-impl-117.csv) (the same rows joined to their thunk,
+audit/pass-registry-117.csv (`audit/pass-registry-117.csv`, not in this project) (the 162 registrations) and
+audit/pass-impl-117.csv (`audit/pass-impl-117.csv`, not in this project) (the same rows joined to their thunk,
 implementation target and variant, §1.2c). (The Ghidra install in
 `tools\Ghidra_12.3-DEV_2026-11-24` — then `tools\ghidra_12.2_PUBLIC` — may have written its own
 language cache/lock files, e.g. `x86-64.sla.lock`, as
@@ -28,11 +28,11 @@ it always does when a processor module is used.) No game was launched, no debugg
 table, the decoded thunk list) are in `%TEMP%\re117\`.
 
 This document is the 117 counterpart of
-[ENGINE-PERFORMANCE-2026-11-13.md](../audit/ENGINE-PERFORMANCE-2026-11-13.md) (1800). It does **not**
+ENGINE-PERFORMANCE-2026-11-13.md (`../audit/ENGINE-PERFORMANCE-2026-11-13.md`, not in this project) (1800). It does **not**
 re-derive anything about 1800; every 1800 address below is quoted from that document and marked
 *ADOPTED*.
 
-Confidence labels are those of [RULES.md](../RULES.md): **CONFIRMED** = the instruction (or the
+Confidence labels are those of [RULES.md](../../../shared/rules/RULES.md): **CONFIRMED** = the instruction (or the
 shipped string/data) proves it and a second method agrees; **INFERRED** = read from proven
 instructions but a branch, caller or consumer was not observed; **NOT FOUND** = searched, and the
 search is listed in §8.
@@ -232,7 +232,7 @@ Waters` → `MT_INLANDWATER`, `Sky Moon and Stars` → `MT_SKY`, `Clear GUI MRT`
 (two independent methods: the label table read as bytes, and the pass names against the slots).
 
 The full 162-row table (registration address, pass id, MT id + name, logged name, flags) is
-[audit/pass-registry-117.csv](audit/pass-registry-117.csv). Grouped by pass id, in registration
+audit/pass-registry-117.csv (`audit/pass-registry-117.csv`, not in this project). Grouped by pass id, in registration
 order (the groups are contiguous address ranges in `0x1422a9fe1..0x1422ab7ba`; `/` separates
 registrations, `[…]` is the MT slot):
 
@@ -368,8 +368,8 @@ Both files are published:
 
 | file | what it adds |
 |---|---|
-| [audit/pass-registry-117.csv](audit/pass-registry-117.csv) | the 162 registrations: address, pass id, `MT_` id + name, logged name, flag word |
-| [audit/pass-impl-117.csv](audit/pass-impl-117.csv) | the same rows plus **`thunk`** (4th argument), **`implTarget`** (decoded jump target, 119 rows) and **`variantEdx`** |
+| audit/pass-registry-117.csv (`audit/pass-registry-117.csv`, not in this project) | the 162 registrations: address, pass id, `MT_` id + name, logged name, flag word |
+| audit/pass-impl-117.csv (`audit/pass-impl-117.csv`, not in this project) | the same rows plus **`thunk`** (4th argument), **`implTarget`** (decoded jump target, 119 rows) and **`variantEdx`** |
 
 Examples from the join: `Hierarchical Z Generation` → `0x142650890`, `Prepare Tiled Deferred Shading`
 → `0x14264b790`, `Deferred Shading` → `0x14264bcd0`, `Terrain Shadow` → `0x1423ef9b0` (inside the
@@ -1180,7 +1180,7 @@ per-draw root-constant rewrite per material is not the 117 model.
 (`0x1455e5f58`) — all config/transform transformers, unrelated to draw merging. **NOT FOUND** — but
 note that a name's absence is weak evidence (§8): the 1800 name came
 from a symbol table, and 117's symbol table is not usable (RTTI obfuscated to four-letter codes,
-[10-GHIDRA.md](10-GHIDRA.md) §4).
+10-GHIDRA.md (`10-GHIDRA.md`, not in this project) §4).
 
 What *is* established is the shape: a `cInstanceDataBuffer` per (whatever the group is) plus GPU
 culling into `cDrawArgs` — i.e. **117 batches by instance buffer, not by per-instance draw calls**.
@@ -1392,7 +1392,7 @@ inventing a rule.
    (`src/IslandEditor.Viewer/Passes/`: `PropPass.cs`, `ShadowPass.cs`, `SkyPass.cs`, `WaterPass.cs`,
    `ReflectionPass.cs`, `PostChain.cs`, …) with no path flag.
 2. **Reproduce the `MT_` enum before anything else.** §1.2. The 49 names are known
-   (`0x1455cf9b0`), the 162 bindings are in [audit/pass-registry-117.csv](audit/pass-registry-117.csv).
+   (`0x1455cf9b0`), the 162 bindings are in audit/pass-registry-117.csv (`audit/pass-registry-117.csv`, not in this project).
    Without the enum, draw order, culling groups and markers cannot match; the viewer's per-feature
    `Pass` classes do not encode it.
 3. **Dispatch through a pass-id byte list, not a hand-ordered `List<RenderPass>`.** §1.3:
@@ -1406,7 +1406,7 @@ inventing a rule.
    class names are the shipped `rd3d.data` fields that 117's own reader table at `0x1422f5260`
    registers. The viewer already reads a terrain header, but the 117 constants
    (`MaterialMapWidth = GridWidth/4`, `MaxMeshLevel = 12`) differ from 1800
-   ([16-PORT-ENGINE.md](16-PORT-ENGINE.md) §5.1, *ADOPTED* — measured there, not re-measured here),
+   (16-PORT-ENGINE.md (`16-PORT-ENGINE.md`, not in this project) §5.1, *ADOPTED* — measured there, not re-measured here),
    and the `P >= 2.0` expand arm has no viewer equivalent: the ladder must be re-derived, not copied.
 5. **Add an indirect path for models, grass, particles and terrain shadows.** §2.2, §4.1. The
    viewer currently issues **one draw call per instance for props and terrain**: `0` occurrences of
@@ -1527,7 +1527,7 @@ parsing the `disasm 0x1422a9fa0 0x1422ab7de` output with the string table
 | item | status | what was tried |
 |---|---|---|
 | which pass issues `ExecuteIndirect`, and whether a plain `DrawIndexedInstanced` path survives | UNKNOWN | the chain is now followed to the submit (§4.4): thunk → `FUN_142432860` (per-kind container at `[0x14735b590]+0x460+kind*0x10`) → `FUN_1424384a0` (per-object constants) → `(**(code **)(*ctx + 0x58))()` per instance record, with `ctx = *(long*)(*(long*)([gs:0x58]+0x180)+0x10)`. The **vtable of that thread-local context was not resolved**, so the primitive is unknown. `searchbytes` for the raw D3D12 slots `+0x68` / `+0x1d8` / `+0x70` inside the emit function → 0 hits each. Earlier attempts: `find ExecuteIndirect` (1 hit, no xref), `find DrawArgs` (12), `find GPUCull` (5, all `ModelGPUCull_*`) |
-| the **CPU merge/batch key** (1800: mesh + material id, `OptimizeProps 0x141df4470`) | NOT FOUND | `find OptimizeProps` → 0 hits; the `rd3d::` method sweep (176 matches) holds only `OptimizeTransformers` / `OptimizeFileConfig` / `OptimizeCfg`; no `Merge`/`Batch` engine symbol was located. 117's symbol table is unusable (RTTI obfuscated, [10-GHIDRA.md](10-GHIDRA.md) §4), so an unnamed equivalent cannot be excluded |
+| the **CPU merge/batch key** (1800: mesh + material id, `OptimizeProps 0x141df4470`) | NOT FOUND | `find OptimizeProps` → 0 hits; the `rd3d::` method sweep (176 matches) holds only `OptimizeTransformers` / `OptimizeFileConfig` / `OptimizeCfg`; no `Merge`/`Batch` engine symbol was located. 117's symbol table is unusable (RTTI obfuscated, 10-GHIDRA.md (`10-GHIDRA.md`, not in this project) §4), so an unnamed equivalent cannot be excluded |
 | ~~the **residency budget**~~ | **RESOLVED for textures** (§3.5) | found by following the one xref to `rd3d::CTextureStreaming::UpdateEngineSettings` (`0x1455e4a08` → `0x1423fd4d7` → `FUN_1423fd460`): budget = `{0x600,0x28a,500}[tier] × 1 MiB` at `+0x148`. A **mesh** byte budget is still not found: three `cmp dword [r+0x24],0x5000000` encodings (0 hits each), `mov ecx,0x5000000` (4 hits, all in data), `find Residency`/`Budget`/`Streaming`/`PageCache` (no engine symbol) |
 | ~~the **terrain LOD predicate**~~ | **RESOLVED** (§2.4b) | found in `FUN_1423ed940` by following `callers 0x1423e73b0`; `P <= 1.0` accept + `P >= 2.0` expand, `max(0.001,d)`, `2tan(fov/2)`, `K = 512/h` with the 2,304,000 budget and the 1200 floor. The earlier scan for a *named* LOD function failed because there is none: the selector is an un-named member of the cluster-tree module (`…\Terrain\TerrainMeshClusterTree.cpp`, `0x1455e3fb0`) |
 | the **per-frame chunk/object cap** (1800: `settings+0x170`) | NOT FOUND | no counterpart found in the `CVisibilityTree` traversal (`ForAllObjects` has no counter), and no `ChunkBudget`/`BakeLimit` symbol in the inventory |
