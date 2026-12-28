@@ -15,7 +15,7 @@ use anno_files::lamp_light::Shining;
 use anno_files::particle_order::{self, Sight, Straight};
 use anno_files::particle_rules::{ParticleRules, Shares};
 use anno_files::particle_shadow::ParticleShadow;
-use anno_files::rdp::{Material, Rdp};
+use anno_files::rdp::{Material, Particle, Rdp, Tick};
 use anno_files::stream_rules::{MARCHING, StreamRules};
 use anno_files::trail_rules::{TRAIL, TrailRules};
 
@@ -37,6 +37,9 @@ const BENDS: &str = include_str!("../shaders/bends.frag");
 const MOST_STREAMS: usize = 32;
 // Of one particle: start, life, span, first tick, lateness, number.
 const NUMBERS: usize = 6;
+/// Seconds. OURS, a look of the shows: a flame leans a little as the wave of a blast goes by, and stays on its torch.
+/// Its particles stand still all their life, so all the wind since their birth would carry it off, as it does smoke.
+const STAYS_FOR: f64 = 0.0015;
 const TICK_ROW: usize = 1024; // texels in a row of the table of the ticks, as in particles.vert
 const TICK_TEXELS: usize = 4;
 const MOST_ROWS: usize = 16384;
@@ -228,6 +231,22 @@ struct Effect {
     rdp: Rdp,
     ticks: u32,
     parts: Vec<Part>,
+    /// The wind of a blast does not carry it off.
+    stays: bool,
+}
+
+/// Whether an effect that takes no light stays where it is: nine tenths of its particles never go farther than they are
+/// large. OURS, for the shows alone. Counted 2026-12-28 in both games: the torches, most small fires, decals and what
+/// marks a place do; smoke, sparks and falling water do not.
+fn stays(particles: &[Particle], ticks: &[Tick]) -> bool {
+    let goes = |own: &&Particle| {
+        let all = ticks.get(own.first_tick..own.first_tick + own.span.max(1)).unwrap_or_default();
+        let Some(from) = all.first() else { return true };
+        let far = |own: &Tick| (0..3).map(|at| (own.place[at] - from.place[at]).powi(2)).sum::<f64>().sqrt();
+        let far = all.iter().map(far).fold(0.0, f64::max);
+        far > all.iter().map(|own| own.scale[0].abs().max(own.scale[1].abs())).fold(0.0, f64::max)
+    };
+    !particles.is_empty() && 10 * particles.iter().filter(goes).count() <= particles.len()
 }
 
 pub struct Particles {
@@ -473,7 +492,8 @@ impl Particles {
                 Err(why) => left_out.push(format!("material {number}: {why}")),
             }
         }
-        self.effects.push(Effect { rdp, ticks, parts });
+        let stays = !rdp.lighting && stays(&rdp.particles, &rdp.ticks);
+        self.effects.push(Effect { rdp, ticks, parts, stays });
         Ok(self.effects.len() - 1)
     }
 
@@ -1030,6 +1050,8 @@ fn places(
     give(program, gl, "u_afar", afar(own.afar));
     give(program, gl, "u_pull", [own.how.pull]);
     give(program, gl, "u_wind", own.how.wind);
+    let blown = if effect.stays { STAYS_FOR } else { f64::from(f32::MAX) };
+    give(program, gl, "u_blown_for", [blown]);
     give(program, gl, "u_frame_seconds", [rdp.frame_time / 1000.0 * own.how.speed]);
     give(program, gl, "u_emissive_intensity", [own.how.glow]);
     give(program, gl, "u_unexposed", [unexposed]);
@@ -1108,4 +1130,24 @@ fn records(gl: &Gl, own: &[f32]) -> (u32, u32) {
         (gl.glBindVertexArray)(0);
     }
     (array, buffer)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_torch_stays_and_what_rises_goes() {
+        let particle = Particle { starts: 0, life: 3, span: 3, first_tick: 0, late: 0.0, material: 0 };
+        let of = |far: f64| {
+            [0.0, 0.5, 1.0].map(|at| Tick { place: [0.0, at * far, 0.0], scale: [2.0; 3], ..Tick::default() })
+        };
+        let ticks = [of(0.1), of(5.0)].concat();
+        let risen = Particle { first_tick: 3, ..particle };
+        assert!(stays(&[particle], &ticks) && !stays(&[risen], &ticks));
+        // One spark among ten flames does not carry them off; two do.
+        assert!(stays(&[vec![particle; 9], vec![risen]].concat(), &ticks));
+        assert!(!stays(&[vec![particle; 8], vec![risen; 2]].concat(), &ticks));
+        assert!(!stays(&[], &ticks) && !stays(&[Particle { first_tick: 9, ..particle }], &ticks));
+    }
 }
