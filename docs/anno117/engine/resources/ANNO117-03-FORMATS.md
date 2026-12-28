@@ -1,5 +1,22 @@
 # Anno 117 — the shipped file formats
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [0. What was measured, and how](#0-what-was-measured-and-how)
+- [1. The census at a glance](#1-the-census-at-a-glance)
+- [2. How the counts were cross-checked](#2-how-the-counts-were-cross-checked)
+- [3. Top 20](#3-top-20)
+- [4. Every extension](#4-every-extension)
+- [5. Containers inside containers](#5-containers-inside-containers)
+- [6. The `</>` pseudo-XML dialect](#6-the--pseudo-xml-dialect)
+- [7. The Anno 1800 formats our project already reads](#7-the-anno-1800-formats-our-project-already-reads)
+- [8. What our code can read today, and what it cannot](#8-what-our-code-can-read-today-and-what-it-cannot)
+- [9. Unknowns — the gap list](#9-unknowns--the-gap-list)
+- [10. Evidence index](#10-evidence-index)
+- [11. Open questions](#11-open-questions)
+<!-- contents: end -->
+
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/03-FORMATS.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
 
 Game: 117        Topic: data

@@ -1,5 +1,20 @@
 # Anno 117 — physical atmosphere, sky and aerial perspective
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. The model](#1-the-model)
+- [2. Document → constant mapping (proven)](#2-document--constant-mapping-proven)
+- [3. Precomputation (computed, not loaded)](#3-precomputation-computed-not-loaded)
+- [4. Light scale](#4-light-scale)
+- [5. What is left out (and printed)](#5-what-is-left-out-and-printed)
+- [6. Measured (2026-11-14)](#6-measured-2026-11-14)
+- [7. DayNightFeature and `GameDaytimeToRendererDaytimeMapInfo` (installed exe, 2026-12-26)](#7-daynightfeature-and-gamedaytimetorendererdaytimemapinfo-installed-exe-2026-12-26)
+- [8. DAYNIGHT_TRANSFORM random offset, fade and TimeSlice (117 installed exe, 2026-12-26)](#8-daynight_transform-random-offset-fade-and-timeslice-117-installed-exe-2026-12-26)
+- [9. Which side of a building the sun lights (installed exe, 2026-12-27)](#9-which-side-of-a-building-the-sun-lights-installed-exe-2026-12-27)
+- [10. MT_AMBIENT (id 23), the ambient document reader, AOIntensity and time of day (installed exe, 2026-12-27)](#10-mt_ambient-id-23-the-ambient-document-reader-aointensity-and-time-of-day-installed-exe-2026-12-27)
+<!-- contents: end -->
+
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
 
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/06-ATMOSPHERE.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.

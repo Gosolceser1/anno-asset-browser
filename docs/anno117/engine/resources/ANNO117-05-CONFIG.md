@@ -1,5 +1,23 @@
 # Anno 117 — the configuration tree
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [0. Method, and what was and was not used](#0-method-and-what-was-and-was-not-used)
+- [1. The five archives](#1-the-five-archives)
+- [2. The path tree](#2-the-path-tree)
+- [3. The 1800 reader's config paths, and their 117 equivalents](#3-the-1800-readers-config-paths-and-their-117-equivalents)
+- [4. `assets.xml`](#4-assetsxml)
+- [5. `templates.xml`, `properties.xml`, and the two new export documents](#5-templatesxml-propertiesxml-and-the-two-new-export-documents)
+- [6. Engine settings, ambient, camera, material sets, prop sets](#6-engine-settings-ambient-camera-material-sets-prop-sets)
+- [7. JSON configuration](#7-json-configuration)
+- [8. The rest of `config.rda`](#8-the-rest-of-configrda)
+- [9. Two archives hold FileDB documents, not text](#9-two-archives-hold-filedb-documents-not-text)
+- [10. Evidence index](#10-evidence-index)
+- [11. Unresolved questions](#11-unresolved-questions)
+- [CConfigManager process kinds (`0x142557140`, the line's `0x1425574b0`) — job 107, 2026-12-27, installed exe](#cconfigmanager-process-kinds-0x142557140-the-lines-0x1425574b0--job-107-2026-12-27-installed-exe)
+<!-- contents: end -->
+
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/05-CONFIG.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
 
 Game: 117        Topic: settings

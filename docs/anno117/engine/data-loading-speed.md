@@ -1,5 +1,16 @@
 # Anno 117: how the engine makes its data fast
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [E13: Area lights in Anno 117 — cfg Type 5, 6, 8 (PROVEN, installed exe, 2026-12-26)](#e13-area-lights-in-anno-117--cfg-type-5-6-8-proven-installed-exe-2026-12-26)
+- [Lamp brake `0x14251dd80` and the `+0x118` bit 1 (job 5, PROVEN, installed exe, 2026-12-26)](#lamp-brake-0x14251dd80-and-the-0x118-bit-1-job-5-proven-installed-exe-2026-12-26)
+- [A texture file missing at the named path, and people folders (job 30, 2026-12-26, installed exe)](#a-texture-file-missing-at-the-named-path-and-people-folders-job-30-2026-12-26-installed-exe)
+- [CAssetDataManager (assets.xml values): installed-exe re-read (job 131, 2026-12-27)](#cassetdatamanager-assetsxml-values-installed-exe-re-read-job-131-2026-12-27)
+- [Text and audio language, and missing texts (job 50, 2026-12-27, installed exe + shipped files)](#text-and-audio-language-and-missing-texts-job-50-2026-12-27-installed-exe--shipped-files)
+- [Loading while the game runs (job 70, 2026-12-27, installed exe, raw `code`; addresses < 0x1478ed000)](#loading-while-the-game-runs-job-70-2026-12-27-installed-exe-raw-code-addresses--0x1478ed000)
+<!-- contents: end -->
+
 How each engine makes its data fast (2026-12-22; three readers a game, each claim then attacked by a fourth).
 
 The two lists are independent: nothing in one is evidence for the other game. CHECKED = the second reader confirmed the core in raw code or recounted files; CORRECTED = the text here is the corrected claim; INFERRED = the finder's own label, the reason or link is not proven. 117 addresses are of the analysed exe, which is older than the installed one. No timing was measured in either game. Run-time findings of 2026-12-21 (poses, culling, people) are further up.

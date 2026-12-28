@@ -1,5 +1,23 @@
 # Anno 117 — the `.cfg` prop descriptor, field by field against Anno 1800
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. Where the prop names actually live (a correction to the brief)](#1-where-the-prop-names-actually-live-a-correction-to-the-brief)
+- [2. What the bytes are](#2-what-the-bytes-are)
+- [3. Anatomy of the three documents](#3-anatomy-of-the-three-documents)
+- [4. Element census — method](#4-element-census--method)
+- [5. Element census — the numbers](#5-element-census--the-numbers)
+- [6. The companion CSV](#6-the-companion-csv)
+- [7. The fields the viewer needs, field by field](#7-the-fields-the-viewer-needs-field-by-field)
+- [8. Answer](#8-answer)
+- [9. The `.brp` case](#9-the-brp-case)
+- [10. What the viewer's `.prp` reader would have to learn](#10-what-the-viewers-prp-reader-would-have-to-learn)
+- [11. Corrections to earlier documents](#11-corrections-to-earlier-documents)
+- [12. What is not established](#12-what-is-not-established)
+- [13. Evidence index](#13-evidence-index)
+<!-- contents: end -->
+
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/13-PROP-DESCRIPTOR.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
 
 Game: 117        Topic: props

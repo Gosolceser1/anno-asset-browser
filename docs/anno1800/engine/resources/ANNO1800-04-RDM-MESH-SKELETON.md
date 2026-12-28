@@ -1,5 +1,27 @@
 # Anno 1800 — `.rdm` mesh and skeleton, `LowPolyData`, animation / skinning / cloth, prop model loading
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [0. Section map](#0-section-map)
+- [1. What the format carries (CONFIRMED, population 2026-11-10)](#1-what-the-format-carries-confirmed-population-2026-11-10)
+- [2. Engine address map, with a direction verdict (CONFIRMED call tree)](#2-engine-address-map-with-a-direction-verdict-confirmed-call-tree)
+- [3. Header (20 bytes) and block framing (CONFIRMED)](#3-header-20-bytes-and-block-framing-confirmed)
+- [3a. Checked again in the exe, and next to Anno 117 — PROVEN 2026-12-25](#3a-checked-again-in-the-exe-and-next-to-anno-117--proven-2026-12-25)
+- [4. Records](#4-records)
+- [5. LOD naming `<stem>_lodN` (CONFIRMED, population)](#5-lod-naming-stem_lodn-confirmed-population)
+- [6. The viewer reader (`src/IslandEditor.Viewer/Assets/RdmMesh*.cs`, `RdmMesh.Read` at `RdmMesh.cs:118`)](#6-the-viewer-reader-srcislandeditorviewerassetsrdmmeshcs-rdmmeshread-at-rdmmeshcs118)
+- [7. Skeletal animation, skinning and instancing (RD3D-ANIMATION, 2026-11-03, historical; `ghproj_anim`)](#7-skeletal-animation-skinning-and-instancing-rd3d-animation-2026-11-03-historical-ghproj_anim)
+- [8. Cloth — CPU simulation (RD3D-ANIMATION)](#8-cloth--cpu-simulation-rd3d-animation)
+- [9. `LowPolyData` — distance-cluster geometry in `.brp` / `.bfg` (READER-LOWPOLYDATA, 2026-11-15)](#9-lowpolydata--distance-cluster-geometry-in-brp--bfg-reader-lowpolydata-2026-11-15)
+- [10. Prop model loading — `PropGrid` → `.prp` → `.rdm` → textures (PROP-MODELS, 2026-11-07)](#10-prop-model-loading--propgrid--prp--rdm--textures-prop-models-2026-11-07)
+- [11. Reproduce](#11-reproduce)
+- [C. Corrections](#c-corrections)
+- [O. Open](#o-open)
+- [N. Not carried](#n-not-carried)
+- [Z. Proposed ledger rows](#z-proposed-ledger-rows)
+<!-- contents: end -->
+
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno1800/ANNO1800-04-RDM-MESH-SKELETON.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
 
 Game: 1800        Topic: readers / renderer

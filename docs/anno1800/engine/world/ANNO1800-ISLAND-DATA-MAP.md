@@ -1,5 +1,15 @@
 # Anno 1800 island data map — what every island bundle ships, what the engine reads, what the viewer reads
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. Population result (301 island bundles)](#1-population-result-301-island-bundles)
+- [2. Unread paths by group (root cause, final)](#2-unread-paths-by-group-root-cause-final)
+- [3. File-level reads (one island, `95fc4d69`): 920 declared files](#3-file-level-reads-one-island-95fc4d69-920-declared-files)
+- [4. Next steps (ordered by render value)](#4-next-steps-ordered-by-render-value)
+- [Migrated findings (from Old docs)](#migrated-findings-from-old-docs)
+<!-- contents: end -->
+
 The island-side counterpart of `ANNO1800-ENGINE-MAP.md`: it joins the **shipped island data** (every element/attribute
 path of every island bundle, across the whole population) with the **exe reader** for that path and with the **C#
 viewer** reader. It answers "why does island data still not read fully": which paths, which system, which cause.

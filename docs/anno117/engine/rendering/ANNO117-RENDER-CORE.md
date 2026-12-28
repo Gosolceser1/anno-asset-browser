@@ -1,5 +1,24 @@
 # ENGINE-117-RENDER-CORE — the Anno 117 render frame, pass registry, culling, streaming and submission
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [0. Short answer table](#0-short-answer-table)
+- [1. The frame structure](#1-the-frame-structure)
+- [2. Culling and LOD](#2-culling-and-lod)
+- [3. Streaming and residency](#3-streaming-and-residency)
+- [4. Draw submission](#4-draw-submission)
+- [5. What contradicts "117 is 1800 with a deferred terrain pass"](#5-what-contradicts-117-is-1800-with-a-deferred-terrain-pass)
+- [6. Viewer implications — what a 117 renderer must do differently](#6-viewer-implications--what-a-117-renderer-must-do-differently)
+- [7. Reproduce](#7-reproduce)
+- [8. What could NOT be established, and what was tried](#8-what-could-not-be-established-and-what-was-tried)
+- [9. Evidence index (one line per finding)](#9-evidence-index-one-line-per-finding)
+- [10. MT_MATERIAL: CMaterialManager / CMaterialManagerFS, the 23 `.fxm` blueprints and how components/options reach shaders (job 114, 2026-12-27, installed exe + shipped files)](#10-mt_material-cmaterialmanager--cmaterialmanagerfs-the-23-fxm-blueprints-and-how-componentsoptions-reach-shaders-job-114-2026-12-27-installed-exe--shipped-files)
+- [11. MT_DECAL: CDecalManager, the DECAL config and render objects (job 93, 2026-12-27, installed exe + shipped data)](#11-mt_decal-cdecalmanager-the-decal-config-and-render-objects-job-93-2026-12-27-installed-exe--shipped-data)
+- [12. MT_LIGHT screen-space reflections (job 120, 2026-12-27, installed exe + shipped shader)](#12-mt_light-screen-space-reflections-job-120-2026-12-27-installed-exe--shipped-shader)
+- [14. Job 59 (2026-12-27): the time of a frame and the FPS limit (Anno 117, PROVEN in installed exe)](#14-job-59-2026-12-27-the-time-of-a-frame-and-the-fps-limit-anno-117-proven-in-installed-exe)
+<!-- contents: end -->
+
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
 
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/ENGINE-117-RENDER-CORE.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.

@@ -1,5 +1,32 @@
 # Anno 117 — the RDA container, all 42 archives
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [0. What was measured, and with what](#0-what-was-measured-and-with-what)
+- [0a. The writer (packing) — PROVEN 2026-12-25, *installed* exe](#0a-the-writer-packing--proven-2026-12-25-installed-exe)
+- [0b. The loader of an archive (0x1403dc060) — PROVEN 2026-12-25, *installed* exe](#0b-the-loader-of-an-archive-0x1403dc060--proven-2026-12-25-installed-exe)
+- [0b-2. `file_h.db`, field by field — PROVEN 2026-12-25, *installed* exe and the shipped file (148,949,672 bytes)](#0b-2-file_hdb-field-by-field--proven-2026-12-25-installed-exe-and-the-shipped-file-148949672-bytes)
+- [0c. After the loader: from the index to the bytes and on — PROVEN 2026-12-25, *installed* exe](#0c-after-the-loader-from-the-index-to-the-bytes-and-on--proven-2026-12-25-installed-exe)
+- [1. The layout, proven by a byte budget that closes exactly](#1-the-layout-proven-by-a-byte-budget-that-closes-exactly)
+- [1a. Member records — independent re-derivation (2026-11-09)](#1a-member-records--independent-re-derivation-2026-11-09)
+- [1b. Nested `.a7m` bundles — SOLVED 2026-11-09](#1b-nested-a7m-bundles--solved-2026-11-09)
+- [1c. `gamedata.data` — FileDB v4 stream, PARTIALLY decoded](#1c-gamedatadata--filedb-v4-stream-partially-decoded)
+- [2. The 792-byte header, verified on all 42](#2-the-792-byte-header-verified-on-all-42)
+- [3. Block descriptors — 32 bytes, chain, flags](#3-block-descriptors--32-bytes-chain-flags)
+- [4. Directory entries — 560 bytes, and the offsets actually used](#4-directory-entries--560-bytes-and-the-offsets-actually-used)
+- [5. Compression, encryption, resident content: there is none in this build](#5-compression-encryption-resident-content-there-is-none-in-this-build)
+- [6. Tombstones — the rule, corrected](#6-tombstones--the-rule-corrected)
+- [7. Path shape](#7-path-shape)
+- [8. Every archive](#8-every-archive)
+- [9. `container-archives.csv`](#9-container-archivescsv)
+- [10. The merged view — and what it explains about `file_h.db`](#10-the-merged-view--and-what-it-explains-about-file_hdb)
+- [11. Corrections and limits of this document](#11-corrections-and-limits-of-this-document)
+- [12. Reproducing the numbers](#12-reproducing-the-numbers)
+- [13. Evidence index](#13-evidence-index)
+- [14. Open questions — for `GAPS.md`](#14-open-questions--for-gapsmd)
+<!-- contents: end -->
+
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
 
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/01-CONTAINER.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.

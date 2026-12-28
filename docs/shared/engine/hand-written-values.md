@@ -1,5 +1,15 @@
 # Hand-written values still in the code (AGENT_PRINCIPLES 2.6 list)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [Moved to runtime game data / shipped shader / exe reads (2026-12-19/20)](#moved-to-runtime-game-data--shipped-shader--exe-reads-2026-12-1920)
+- [Still hand-written (remaining trace list)](#still-hand-written-remaining-trace-list)
+- [Anno 1800: where the placed state 0x8000000 comes from (SOLVED 2026-12-26)](#anno-1800-where-the-placed-state-0x8000000-comes-from-solved-2026-12-26)
+- [Rust (rust/files, export, effects, sound; audit of 2026-12-26)](#rust-rustfiles-export-effects-sound-audit-of-2026-12-26)
+- [Rust (rust/render, rust/app/src; audit of 2026-12-27, job 37)](#rust-rustrender-rustappsrc-audit-of-2026-12-27-job-37)
+<!-- contents: end -->
+
 Audit 2026-12-14, updated 2026-12-19/20 after the game/exe runtime-read pass.
 REPLACEABLE = a game file/exe holds the value; GUESS = no source yet; ENGINE = exe-only, needs an address read;
 VIEWER = viewer-only presentation/geometry, not an engine value.

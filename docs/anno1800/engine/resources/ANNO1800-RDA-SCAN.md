@@ -1,5 +1,14 @@
 # Anno 1800: full RDA archive scan (2026-12-02)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [Archive layout facts (PROVEN by the scan)](#archive-layout-facts-proven-by-the-scan)
+- [Text census](#text-census)
+- [Findings](#findings)
+- [Migrated findings from Old docs (archive, file.db, container reader, census)](#migrated-findings-from-old-docs-archive-filedb-container-reader-census)
+<!-- contents: end -->
+
 Scope: the 34 archives `maindata/data0.rda`..`data33.rda` of the Steam install (89 GB). Tools:
 `tools/re-scan/rda/rda_index.py` (directory-only index, seconds) and `tools/re-scan/rda/rda_tag_census.py` (every XML-style tag
 of every live text file). Outputs in `work/engine/scan/`: `rda-index.tsv`, `tag-census.tsv`, `skipped.tsv`.

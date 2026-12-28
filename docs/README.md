@@ -139,15 +139,15 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 |---|---|---|
 | [`ANNO117-ENGINE-MAP.md`](anno117/engine/ANNO117-ENGINE-MAP.md) | ANNO 117 — engine architecture and reconstruction map | 1,584 |
 | [`arrow-flight.md`](anno117/engine/arrow-flight.md) | Anno 117: how an arrow flies | 133 |
-| [`data-loading-speed.md`](anno117/engine/data-loading-speed.md) | Anno 117: how the engine makes its data fast | 2,094 |
+| [`data-loading-speed.md`](anno117/engine/data-loading-speed.md) | Anno 117: how the engine makes its data fast | 2,105 |
 | [`fire-incident.md`](anno117/engine/fire-incident.md) | Anno 117: how a fire incident is shown | 31 |
 
 ### `anno117/engine/managers/`
 
 | File | Title | Lines |
 |---|---|---|
-| [`ANNO117-MANAGER-MAP.md`](anno117/engine/managers/ANNO117-MANAGER-MAP.md) | ANNO 117 — manager corpus and recovery plan (Anno117.exe) | 537 |
-| [`ANNO117-OPTIMIZATION-MAP.md`](anno117/engine/managers/ANNO117-OPTIMIZATION-MAP.md) | Anno 117: optimization map (what makes the engine fast) | 1,772 |
+| [`ANNO117-MANAGER-MAP.md`](anno117/engine/managers/ANNO117-MANAGER-MAP.md) | ANNO 117 — manager corpus and recovery plan (Anno117.exe) | 553 |
+| [`ANNO117-OPTIMIZATION-MAP.md`](anno117/engine/managers/ANNO117-OPTIMIZATION-MAP.md) | Anno 117: optimization map (what makes the engine fast) | 1,787 |
 
 ### `anno117/engine/names/`
 
@@ -163,42 +163,42 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 
 | File | Title | Lines |
 |---|---|---|
-| [`ANNO117-06-ATMOSPHERE.md`](anno117/engine/rendering/ANNO117-06-ATMOSPHERE.md) | Anno 117 — physical atmosphere, sky and aerial perspective | 622 |
-| [`ANNO117-06-SHADERS.md`](anno117/engine/rendering/ANNO117-06-SHADERS.md) | Anno 117 — shaders: what ships, how it is stored, what is recoverable | 1,225 |
+| [`ANNO117-06-ATMOSPHERE.md`](anno117/engine/rendering/ANNO117-06-ATMOSPHERE.md) | Anno 117 — physical atmosphere, sky and aerial perspective | 637 |
+| [`ANNO117-06-SHADERS.md`](anno117/engine/rendering/ANNO117-06-SHADERS.md) | Anno 117 — shaders: what ships, how it is stored, what is recoverable | 1,247 |
 | [`ANNO117-22-SPLAT-ORDER.md`](anno117/engine/rendering/ANNO117-22-SPLAT-ORDER.md) | Anno 117 exe — splat order, material-set default, header gate | 97 |
 | [`ANNO117-CLOTH.md`](anno117/engine/rendering/ANNO117-CLOTH.md) | ANNO 117 — cloth (Anno117.exe + the 117 archive) | 308 |
-| [`ANNO117-EFFECT-BINDING.md`](anno117/engine/rendering/ANNO117-EFFECT-BINDING.md) | Anno 117 - effect binding (.fxo root signatures, bindings, DXIL) | 540 |
+| [`ANNO117-EFFECT-BINDING.md`](anno117/engine/rendering/ANNO117-EFFECT-BINDING.md) | Anno 117 - effect binding (.fxo root signatures, bindings, DXIL) | 551 |
 | [`ANNO117-LAVA-RIVER-SHADING.md`](anno117/engine/rendering/ANNO117-LAVA-RIVER-SHADING.md) | Anno 117 — lava river PbrLighting (E16) | 73 |
 | [`ANNO117-OCEAN.md`](anno117/engine/rendering/ANNO117-OCEAN.md) | Anno 117 ocean engine map | 680 |
 | [`ANNO117-PLANT-WIND-DISTANCE.md`](anno117/engine/rendering/ANNO117-PLANT-WIND-DISTANCE.md) | Anno 117 — plant wind distance fade (E7) | 33 |
 | [`ANNO117-RAYTRACE.md`](anno117/engine/rendering/ANNO117-RAYTRACE.md) | Anno 117 - ray tracing (MT_RAYTRACE and the ray-traced passes of MT_LIGHT) | 1,182 |
-| [`ANNO117-RENDER-CORE.md`](anno117/engine/rendering/ANNO117-RENDER-CORE.md) | ENGINE-117-RENDER-CORE — the Anno 117 render frame, pass registry, culling, streaming and submission | 2,655 |
-| [`ANNO117-SKY-CUBE.md`](anno117/engine/rendering/ANNO117-SKY-CUBE.md) | ANNO 117 — sky and reflection generation (Anno117.exe + the 117 archive) | 1,159 |
-| [`ANNO117-TAA.md`](anno117/engine/rendering/ANNO117-TAA.md) | Anno 117 — TAA (Anti-Aliasing level 0: deferred shading + SMAA T2x temporal AA) | 492 |
+| [`ANNO117-RENDER-CORE.md`](anno117/engine/rendering/ANNO117-RENDER-CORE.md) | ENGINE-117-RENDER-CORE — the Anno 117 render frame, pass registry, culling, streaming and submission | 2,674 |
+| [`ANNO117-SKY-CUBE.md`](anno117/engine/rendering/ANNO117-SKY-CUBE.md) | ANNO 117 — sky and reflection generation (Anno117.exe + the 117 archive) | 1,175 |
+| [`ANNO117-TAA.md`](anno117/engine/rendering/ANNO117-TAA.md) | Anno 117 — TAA (Anti-Aliasing level 0: deferred shading + SMAA T2x temporal AA) | 508 |
 
 ### `anno117/engine/resources/`
 
 | File | Title | Lines |
 |---|---|---|
-| [`ANNO117-01-CONTAINER.md`](anno117/engine/resources/ANNO117-01-CONTAINER.md) | Anno 117 — the RDA container, all 42 archives | 1,135 |
-| [`ANNO117-02-INDEX.md`](anno117/engine/resources/ANNO117-02-INDEX.md) | Anno 117 — `maindata\file_h.db`, in full | 825 |
-| [`ANNO117-03-FORMATS.md`](anno117/engine/resources/ANNO117-03-FORMATS.md) | Anno 117 — the shipped file formats | 428 |
-| [`ANNO117-05-CONFIG.md`](anno117/engine/resources/ANNO117-05-CONFIG.md) | Anno 117 — the configuration tree | 1,096 |
-| [`ANNO117-13-PROP-DESCRIPTOR.md`](anno117/engine/resources/ANNO117-13-PROP-DESCRIPTOR.md) | Anno 117 — the `.cfg` prop descriptor, field by field against Anno 1800 | 749 |
+| [`ANNO117-01-CONTAINER.md`](anno117/engine/resources/ANNO117-01-CONTAINER.md) | Anno 117 — the RDA container, all 42 archives | 1,162 |
+| [`ANNO117-02-INDEX.md`](anno117/engine/resources/ANNO117-02-INDEX.md) | Anno 117 — `maindata\file_h.db`, in full | 844 |
+| [`ANNO117-03-FORMATS.md`](anno117/engine/resources/ANNO117-03-FORMATS.md) | Anno 117 — the shipped file formats | 445 |
+| [`ANNO117-05-CONFIG.md`](anno117/engine/resources/ANNO117-05-CONFIG.md) | Anno 117 — the configuration tree | 1,114 |
+| [`ANNO117-13-PROP-DESCRIPTOR.md`](anno117/engine/resources/ANNO117-13-PROP-DESCRIPTOR.md) | Anno 117 — the `.cfg` prop descriptor, field by field against Anno 1800 | 767 |
 | [`ANNO117-FILE-TYPE-ENGINE-MAP.md`](anno117/engine/resources/ANNO117-FILE-TYPE-ENGINE-MAP.md) | ANNO 117 — file type → engine-code map (Anno117.exe) | 129 |
-| [`ANNO117-MODEL-RESOLVER.md`](anno117/engine/resources/ANNO117-MODEL-RESOLVER.md) | ANNO 117 — model resolver (Anno117.exe) | 375 |
-| [`ANNO117-RDA-DESCRIPTOR-CHAIN.md`](anno117/engine/resources/ANNO117-RDA-DESCRIPTOR-CHAIN.md) | Anno 117 — the `.rda` 32-byte descriptor chain, validated on all 42 archives | 468 |
-| [`ANNO117-TEXTURE-RESOLVER.md`](anno117/engine/resources/ANNO117-TEXTURE-RESOLVER.md) | ANNO 117 — texture resolver (Anno117.exe) | 532 |
+| [`ANNO117-MODEL-RESOLVER.md`](anno117/engine/resources/ANNO117-MODEL-RESOLVER.md) | ANNO 117 — model resolver (Anno117.exe) | 388 |
+| [`ANNO117-RDA-DESCRIPTOR-CHAIN.md`](anno117/engine/resources/ANNO117-RDA-DESCRIPTOR-CHAIN.md) | Anno 117 — the `.rda` 32-byte descriptor chain, validated on all 42 archives | 484 |
+| [`ANNO117-TEXTURE-RESOLVER.md`](anno117/engine/resources/ANNO117-TEXTURE-RESOLVER.md) | ANNO 117 — texture resolver (Anno117.exe) | 546 |
 
 ### `anno117/engine/runtime/`
 
 | File | Title | Lines |
 |---|---|---|
-| [`ANNO117-07-EXECUTABLE.md`](anno117/engine/runtime/ANNO117-07-EXECUTABLE.md) | Anno 117 — the executable | 1,019 |
+| [`ANNO117-07-EXECUTABLE.md`](anno117/engine/runtime/ANNO117-07-EXECUTABLE.md) | Anno 117 — the executable | 1,035 |
 | [`ANNO117-COLOR-TRANSFORM.md`](anno117/engine/runtime/ANNO117-COLOR-TRANSFORM.md) | Anno 117 — COLOR_TRANSFORM (E41, answered) | 51 |
 | [`ANNO117-COMPOSITE-UNIT-ACTOR.md`](anno117/engine/runtime/ANNO117-COMPOSITE-UNIT-ACTOR.md) | Anno 117 — CompositeUnitActor: how the soldiers of a troop stand (job 78, 2026-12-27, installed exe raw `code` + shipped files) | 27 |
 | [`ANNO117-CREW-MODEL-CHOICE.md`](anno117/engine/runtime/ANNO117-CREW-MODEL-CHOICE.md) | Anno 117 — crew member's `Models` and `RelativeWeight` (E19, answered 2026-12-26) | 102 |
-| [`ANNO117-ENGINE-SETTINGS.md`](anno117/engine/runtime/ANNO117-ENGINE-SETTINGS.md) | ANNO 117 — engine settings and quality appliers (Anno117.exe + the 117 archive) | 571 |
+| [`ANNO117-ENGINE-SETTINGS.md`](anno117/engine/runtime/ANNO117-ENGINE-SETTINGS.md) | ANNO 117 — engine settings and quality appliers (Anno117.exe + the 117 archive) | 583 |
 | [`ANNO117-OBJECT-CONDITION-BITS.md`](anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md) | Anno 117 — object render-condition bits (E1, in progress) | 674 |
 | [`ANNO117-SHIP-MODULES.md`](anno117/engine/runtime/ANNO117-SHIP-MODULES.md) | Anno 117 — how a ship's module slots and first modules are set up (E45 `ships.rs`) | 107 |
 | [`ANNO117-VOLCANO-PHASES.md`](anno117/engine/runtime/ANNO117-VOLCANO-PHASES.md) | Anno 117 — volcano phase effects (E17) | 106 |
@@ -207,15 +207,15 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 
 | File | Title | Lines |
 |---|---|---|
-| [`ANNO117-04-ISLANDS.md`](anno117/engine/world/ANNO117-04-ISLANDS.md) | Anno 117 — the island family | 563 |
-| [`ANNO117-12-GAMEDATA.md`](anno117/engine/world/ANNO117-12-GAMEDATA.md) | Anno 117 — `gamedata.data`: the session-document schema | 722 |
-| [`ANNO117-BEZIERPATH.md`](anno117/engine/world/ANNO117-BEZIERPATH.md) | BezierPath — Anno 117, decompiled | 555 |
+| [`ANNO117-04-ISLANDS.md`](anno117/engine/world/ANNO117-04-ISLANDS.md) | Anno 117 — the island family | 577 |
+| [`ANNO117-12-GAMEDATA.md`](anno117/engine/world/ANNO117-12-GAMEDATA.md) | Anno 117 — `gamedata.data`: the session-document schema | 739 |
+| [`ANNO117-BEZIERPATH.md`](anno117/engine/world/ANNO117-BEZIERPATH.md) | BezierPath — Anno 117, decompiled | 573 |
 
 ### `anno1800/engine/`
 
 | File | Title | Lines |
 |---|---|---|
-| [`ANNO1800-ENGINE-MAP.md`](anno1800/engine/ANNO1800-ENGINE-MAP.md) | Anno 1800 engine architecture — reconstruction map | 1,626 |
+| [`ANNO1800-ENGINE-MAP.md`](anno1800/engine/ANNO1800-ENGINE-MAP.md) | Anno 1800 engine architecture — reconstruction map | 1,642 |
 | [`data-loading-speed.md`](anno1800/engine/data-loading-speed.md) | Anno 1800: how the engine makes its data fast | 621 |
 | [`fire-incident.md`](anno1800/engine/fire-incident.md) | Anno 1800: how a fire incident is shown | 696 |
 
@@ -223,8 +223,8 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 
 | File | Title | Lines |
 |---|---|---|
-| [`ANNO1800-MGR-TextureManager.md`](anno1800/engine/managers/ANNO1800-MGR-TextureManager.md) | Anno 1800 TextureManager (RTTI ZIH) | 1,099 |
-| [`ANNO1800-OPTIMIZATION-MAP.md`](anno1800/engine/managers/ANNO1800-OPTIMIZATION-MAP.md) | Anno 1800: optimization map (what makes the engine fast) | 642 |
+| [`ANNO1800-MGR-TextureManager.md`](anno1800/engine/managers/ANNO1800-MGR-TextureManager.md) | Anno 1800 TextureManager (RTTI ZIH) | 1,120 |
+| [`ANNO1800-OPTIMIZATION-MAP.md`](anno1800/engine/managers/ANNO1800-OPTIMIZATION-MAP.md) | Anno 1800: optimization map (what makes the engine fast) | 656 |
 
 ### `anno1800/engine/names/`
 
@@ -240,19 +240,19 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 
 | File | Title | Lines |
 |---|---|---|
-| [`ANNO1800-ANIMATION-MAP.md`](anno1800/engine/rendering/ANNO1800-ANIMATION-MAP.md) | Anno 1800: animation map (started 2026-12-02) | 1,280 |
+| [`ANNO1800-ANIMATION-MAP.md`](anno1800/engine/rendering/ANNO1800-ANIMATION-MAP.md) | Anno 1800: animation map (started 2026-12-02) | 1,299 |
 | [`ANNO1800-ANIMATION-SELECTION.md`](anno1800/engine/rendering/ANNO1800-ANIMATION-SELECTION.md) | Anno 1800 animation selection (which clip, when) — exe decode | 287 |
-| [`ANNO1800-CAMERA-MAP.md`](anno1800/engine/rendering/ANNO1800-CAMERA-MAP.md) | Anno 1800 camera map | 404 |
-| [`ANNO1800-DECAL-MAP.md`](anno1800/engine/rendering/ANNO1800-DECAL-MAP.md) | Anno 1800 decal map | 409 |
-| [`ANNO1800-FRAME-PASS-MAP.md`](anno1800/engine/rendering/ANNO1800-FRAME-PASS-MAP.md) | Anno 1800 frame and pass map (CRenderEngine frame, passes, job system, D3D12 submission, render targets) | 373 |
-| [`ANNO1800-LIGHTING-MAP.md`](anno1800/engine/rendering/ANNO1800-LIGHTING-MAP.md) | Anno 1800 lighting map (sun, ambient, cbPerFrame, sky, shadows, IBL, AO, post) | 991 |
-| [`ANNO1800-MATERIALS-SHADERS-MAP.md`](anno1800/engine/rendering/ANNO1800-MATERIALS-SHADERS-MAP.md) | Anno 1800 materials and shaders map (materials, shader sources, .fxo effects, defines, shader manager, PSO) | 1,370 |
+| [`ANNO1800-CAMERA-MAP.md`](anno1800/engine/rendering/ANNO1800-CAMERA-MAP.md) | Anno 1800 camera map | 419 |
+| [`ANNO1800-DECAL-MAP.md`](anno1800/engine/rendering/ANNO1800-DECAL-MAP.md) | Anno 1800 decal map | 424 |
+| [`ANNO1800-FRAME-PASS-MAP.md`](anno1800/engine/rendering/ANNO1800-FRAME-PASS-MAP.md) | Anno 1800 frame and pass map (CRenderEngine frame, passes, job system, D3D12 submission, render targets) | 386 |
+| [`ANNO1800-LIGHTING-MAP.md`](anno1800/engine/rendering/ANNO1800-LIGHTING-MAP.md) | Anno 1800 lighting map (sun, ambient, cbPerFrame, sky, shadows, IBL, AO, post) | 1,028 |
+| [`ANNO1800-MATERIALS-SHADERS-MAP.md`](anno1800/engine/rendering/ANNO1800-MATERIALS-SHADERS-MAP.md) | Anno 1800 materials and shaders map (materials, shader sources, .fxo effects, defines, shader manager, PSO) | 1,393 |
 | [`ANNO1800-OCEAN-EXE-ADDRESS-INDEX.md`](anno1800/engine/rendering/ANNO1800-OCEAN-EXE-ADDRESS-INDEX.md) | Anno 1800 ocean water: exe address index | 275 |
 | [`ANNO1800-POST-EFFECTS-MAP.md`](anno1800/engine/rendering/ANNO1800-POST-EFFECTS-MAP.md) | Anno 1800 post-effects map | 299 |
-| [`ANNO1800-PROPS-MAP.md`](anno1800/engine/rendering/ANNO1800-PROPS-MAP.md) | Anno 1800 props rendering map | 578 |
-| [`ANNO1800-RENDERER-CORE-MAP.md`](anno1800/engine/rendering/ANNO1800-RENDERER-CORE-MAP.md) | Anno 1800 renderer core map (rd3d engine, device, frame, submit) | 3,141 |
+| [`ANNO1800-PROPS-MAP.md`](anno1800/engine/rendering/ANNO1800-PROPS-MAP.md) | Anno 1800 props rendering map | 605 |
+| [`ANNO1800-RENDERER-CORE-MAP.md`](anno1800/engine/rendering/ANNO1800-RENDERER-CORE-MAP.md) | Anno 1800 renderer core map (rd3d engine, device, frame, submit) | 3,501 |
 | [`ANNO1800-SHADOWS-MAP.md`](anno1800/engine/rendering/ANNO1800-SHADOWS-MAP.md) | Anno 1800 shadows map | 270 |
-| [`ANNO1800-TERRAIN-MAP.md`](anno1800/engine/rendering/ANNO1800-TERRAIN-MAP.md) | Anno 1800 terrain engine map | 4,027 |
+| [`ANNO1800-TERRAIN-MAP.md`](anno1800/engine/rendering/ANNO1800-TERRAIN-MAP.md) | Anno 1800 terrain engine map | 4,041 |
 | [`ANNO1800-VEGETATION-MAP.md`](anno1800/engine/rendering/ANNO1800-VEGETATION-MAP.md) | Anno 1800 vegetation map (prop sets, ground-cover scatter, plant shading) | 354 |
 | [`ANNO1800-WATER-ENGINE-MAP.md`](anno1800/engine/rendering/ANNO1800-WATER-ENGINE-MAP.md) | Anno 1800 water engine map | 12,346 |
 
@@ -260,15 +260,15 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 
 | File | Title | Lines |
 |---|---|---|
-| [`ANNO1800-04-RDM-MESH-SKELETON.md`](anno1800/engine/resources/ANNO1800-04-RDM-MESH-SKELETON.md) | Anno 1800 — `.rdm` mesh and skeleton, `LowPolyData`, animation / skinning / cloth, prop model loading | 1,110 |
-| [`ANNO1800-05-TEXTURES-DDS-PNG.md`](anno1800/engine/resources/ANNO1800-05-TEXTURES-DDS-PNG.md) | Anno 1800 — textures: DDS reader, shipped DDS formats, codec audit, texture upload | 1,225 |
+| [`ANNO1800-04-RDM-MESH-SKELETON.md`](anno1800/engine/resources/ANNO1800-04-RDM-MESH-SKELETON.md) | Anno 1800 — `.rdm` mesh and skeleton, `LowPolyData`, animation / skinning / cloth, prop model loading | 1,132 |
+| [`ANNO1800-05-TEXTURES-DDS-PNG.md`](anno1800/engine/resources/ANNO1800-05-TEXTURES-DDS-PNG.md) | Anno 1800 — textures: DDS reader, shipped DDS formats, codec audit, texture upload | 1,242 |
 | [`ANNO1800-ARCHIVE-FILEDB-MAP.md`](anno1800/engine/resources/ANNO1800-ARCHIVE-FILEDB-MAP.md) | Anno 1800 archive (RDA) and FileDB map | 243 |
 | [`ANNO1800-FILE-TYPE-ENGINE-MAP.md`](anno1800/engine/resources/ANNO1800-FILE-TYPE-ENGINE-MAP.md) | Anno 1800 file types -> engine code map | 2,243 |
 | [`ANNO1800-MODEL-MAP.md`](anno1800/engine/resources/ANNO1800-MODEL-MAP.md) | Anno 1800 model map (.prp / .cfg descriptors, material keys, .rdm meshes, LowPolyData) | 113 |
-| [`ANNO1800-OBJECT-CONFIG-MAP.md`](anno1800/engine/resources/ANNO1800-OBJECT-CONFIG-MAP.md) | Anno 1800 object config map (.cfg / .prp / .brp) | 304 |
+| [`ANNO1800-OBJECT-CONFIG-MAP.md`](anno1800/engine/resources/ANNO1800-OBJECT-CONFIG-MAP.md) | Anno 1800 object config map (.cfg / .prp / .brp) | 316 |
 | [`ANNO1800-PHX-UI-MAP.md`](anno1800/engine/resources/ANNO1800-PHX-UI-MAP.md) | Anno 1800 PHX UI (Phoenix studio) file map | 82 |
-| [`ANNO1800-RDA-SCAN.md`](anno1800/engine/resources/ANNO1800-RDA-SCAN.md) | Anno 1800: full RDA archive scan (2026-12-02) | 359 |
-| [`ANNO1800-READER-INVENTORY.md`](anno1800/engine/resources/ANNO1800-READER-INVENTORY.md) | Anno 1800: engine reader inventory (2026-12-02) | 759 |
+| [`ANNO1800-RDA-SCAN.md`](anno1800/engine/resources/ANNO1800-RDA-SCAN.md) | Anno 1800: full RDA archive scan (2026-12-02) | 368 |
+| [`ANNO1800-READER-INVENTORY.md`](anno1800/engine/resources/ANNO1800-READER-INVENTORY.md) | Anno 1800: engine reader inventory (2026-12-02) | 769 |
 | [`ANNO1800-SOUND-MAP.md`](anno1800/engine/resources/ANNO1800-SOUND-MAP.md) | Anno 1800 Sound Map (Wwise banks and media) | 17 |
 | [`ANNO1800-STREAMING-MAP.md`](anno1800/engine/resources/ANNO1800-STREAMING-MAP.md) | Anno 1800 island page streaming map | 117 |
 
@@ -276,19 +276,19 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 
 | File | Title | Lines |
 |---|---|---|
-| [`ANNO1800-17-GRAPHICS-SETTINGS.md`](anno1800/engine/runtime/ANNO1800-17-GRAPHICS-SETTINGS.md) | Anno 1800 — Graphics settings | 2,519 |
+| [`ANNO1800-17-GRAPHICS-SETTINGS.md`](anno1800/engine/runtime/ANNO1800-17-GRAPHICS-SETTINGS.md) | Anno 1800 — Graphics settings | 2,535 |
 | [`ANNO1800-AI-PIPELINE-MAP.md`](anno1800/engine/runtime/ANNO1800-AI-PIPELINE-MAP.md) | Anno 1800 AI pipeline map | 196 |
 | [`ANNO1800-ASSET-ENUM-MAP.md`](anno1800/engine/runtime/ANNO1800-ASSET-ENUM-MAP.md) | Anno 1800 asset enum map (DataSet enums: name tables, storage, value limits) | 33 |
-| [`ANNO1800-ENGINE-DIAGNOSTICS.md`](anno1800/engine/runtime/ANNO1800-ENGINE-DIAGNOSTICS.md) | Anno 1800 engine diagnostics: what the original executable can tell us | 442 |
-| [`ANNO1800-ENGINE-SETTINGS-MAP.md`](anno1800/engine/runtime/ANNO1800-ENGINE-SETTINGS-MAP.md) | Anno 1800 engine settings map (rd3d::CEngineSettings, enginesettings XML, quality tiers, LOD) | 932 |
+| [`ANNO1800-ENGINE-DIAGNOSTICS.md`](anno1800/engine/runtime/ANNO1800-ENGINE-DIAGNOSTICS.md) | Anno 1800 engine diagnostics: what the original executable can tell us | 463 |
+| [`ANNO1800-ENGINE-SETTINGS-MAP.md`](anno1800/engine/runtime/ANNO1800-ENGINE-SETTINGS-MAP.md) | Anno 1800 engine settings map (rd3d::CEngineSettings, enginesettings XML, quality tiers, LOD) | 952 |
 | [`ANNO1800-GAMEPLAY-MAP.md`](anno1800/engine/runtime/ANNO1800-GAMEPLAY-MAP.md) | Anno 1800 gameplay map | 18 |
 | [`ANNO1800-INPUT-MAP.md`](anno1800/engine/runtime/ANNO1800-INPUT-MAP.md) | Anno 1800 input map (input actions and key bindings) | 21 |
 | [`ANNO1800-JOB-SYSTEM-MAP.md`](anno1800/engine/runtime/ANNO1800-JOB-SYSTEM-MAP.md) | Anno 1800 job system and frame map (engine task pool, frame loop) | 100 |
 | [`ANNO1800-LOAD-SEQUENCE-MAP.md`](anno1800/engine/runtime/ANNO1800-LOAD-SEQUENCE-MAP.md) | Anno 1800 load sequence map (session loader, render command stream, island load) | 78 |
-| [`ANNO1800-OBJECT-STATE-MAP.md`](anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md) | Anno 1800 object state map (conditions, sequences, placement gates) | 554 |
+| [`ANNO1800-OBJECT-STATE-MAP.md`](anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md) | Anno 1800 object state map (conditions, sequences, placement gates) | 569 |
 | [`ANNO1800-PYTHON-SCRIPTING-MAP.md`](anno1800/engine/runtime/ANNO1800-PYTHON-SCRIPTING-MAP.md) | Anno 1800 Python scripting map (script host and Anno1800.exe embedded pybind11 modules) | 166 |
 | [`ANNO1800-RENDER-COMMAND-QUEUE-MAP.md`](anno1800/engine/runtime/ANNO1800-RENDER-COMMAND-QUEUE-MAP.md) | Anno 1800 render command queue map (rd3d::CRenderInterface / CMessageQueue, render message opcodes, terrain messages) | 62 |
-| [`ANNO1800-WINDOW-MAP.md`](anno1800/engine/runtime/ANNO1800-WINDOW-MAP.md) | Anno 1800 window and swap chain — reconstruction map | 662 |
+| [`ANNO1800-WINDOW-MAP.md`](anno1800/engine/runtime/ANNO1800-WINDOW-MAP.md) | Anno 1800 window and swap chain — reconstruction map | 675 |
 
 ### `anno1800/engine/world/`
 
@@ -296,20 +296,20 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 |---|---|---|
 | [`ANNO1800-07-ISLAND-DOCUMENTS.md`](anno1800/engine/world/ANNO1800-07-ISLAND-DOCUMENTS.md) | Anno 1800 — island documents (`gamedata.data`, `rd3d.data`, session files) | 4,865 |
 | [`ANNO1800-FEEDBACK-MAP.md`](anno1800/engine/world/ANNO1800-FEEDBACK-MAP.md) | Anno 1800 Feedback (.fc) Map | 692 |
-| [`ANNO1800-ISLAND-DATA-MAP.md`](anno1800/engine/world/ANNO1800-ISLAND-DATA-MAP.md) | Anno 1800 island data map — what every island bundle ships, what the engine reads, what the viewer reads | 1,479 |
+| [`ANNO1800-ISLAND-DATA-MAP.md`](anno1800/engine/world/ANNO1800-ISLAND-DATA-MAP.md) | Anno 1800 island data map — what every island bundle ships, what the engine reads, what the viewer reads | 1,489 |
 | [`ANNO1800-SESSION-MAP.md`](anno1800/engine/world/ANNO1800-SESSION-MAP.md) | Anno 1800 session map (a7te / a7tinfo / a7t) | 54 |
 
 ### `anno1800/gameplay/`
 
 | File | Title | Lines |
 |---|---|---|
-| [`free-area.md`](anno1800/gameplay/free-area.md) | Anno 1800: free-area productivity (lumberjacks, hunters, tree planters) | 328 |
+| [`free-area.md`](anno1800/gameplay/free-area.md) | Anno 1800: free-area productivity (lumberjacks, hunters, tree planters) | 343 |
 
 ### `shared/`
 
 | File | Title | Lines |
 |---|---|---|
-| [`manual.md`](shared/manual.md) | Anno Asset Browser: the manual | 992 |
+| [`manual.md`](shared/manual.md) | Anno Asset Browser: the manual | 1,015 |
 
 ### `shared/audits/`
 
@@ -327,7 +327,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 | [`engine-readers.md`](shared/engine/engine-readers.md) | Engine readers (Anno 1800 + Anno 117) | 48 |
 | [`feedback-actors-timing.md`](shared/engine/feedback-actors-timing.md) | Feedback actors: timing, movement and placement (Anno 1800 + Anno 117) | 2,089 |
 | [`game-data-scan.md`](shared/engine/game-data-scan.md) | Whole-game data scan (2026-12-09) | 589 |
-| [`hand-written-values.md`](shared/engine/hand-written-values.md) | Hand-written values still in the code (AGENT_PRINCIPLES 2.6 list) | 1,028 |
+| [`hand-written-values.md`](shared/engine/hand-written-values.md) | Hand-written values still in the code (AGENT_PRINCIPLES 2.6 list) | 1,038 |
 | [`light-colorgraph-defaults.md`](shared/engine/light-colorgraph-defaults.md) | LIGHT ColorGraph key defaults — Anno 1800 and Anno 117 | 42 |
 | [`shaders-117-1800.md`](shared/engine/shaders-117-1800.md) | Anno engine shaders — Anno 117 and Anno 1800 | 287 |
 
@@ -362,7 +362,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 
 | File | Title | Lines |
 |---|---|---|
-| [`AGENT_PRINCIPLES.md`](shared/rules/AGENT_PRINCIPLES.md) | Anno Asset Browser: agent principles | 495 |
+| [`AGENT_PRINCIPLES.md`](shared/rules/AGENT_PRINCIPLES.md) | Anno Asset Browser: agent principles | 510 |
 | [`PYTHON_AGENT_CLEAN_CODE_STANDARD.md`](shared/rules/PYTHON_AGENT_CLEAN_CODE_STANDARD.md) | Python Clean-Code Standard for Coding Agents | 232 |
 | [`RULES.md`](shared/rules/RULES.md) | Decompiling rules — every claim must pass these | 84 |
 

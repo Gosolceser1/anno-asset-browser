@@ -1,5 +1,26 @@
 # Anno 1800 engine diagnostics: what the original executable can tell us
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [Summary](#summary)
+- [1. Logging (CLogger) - PROVEN, ACTIVE](#1-logging-clogger---proven-active)
+- [2. Assertions, errors, crash handling](#2-assertions-errors-crash-handling)
+- [3. File/archive loading diagnostics - PROVEN, ACTIVE](#3-filearchive-loading-diagnostics---proven-active)
+- [4. Resource lifetime / session diagnostics - PROVEN, ACTIVE](#4-resource-lifetime--session-diagnostics---proven-active)
+- [5. Memory diagnostics - INFERRED](#5-memory-diagnostics---inferred)
+- [6. CPU profiling / timing - INFERRED](#6-cpu-profiling--timing---inferred)
+- [7. GPU markers / GPU error checks](#7-gpu-markers--gpu-error-checks)
+- [8. Visualization modes - INFERRED (strings only)](#8-visualization-modes---inferred-strings-only)
+- [9. Console / debug commands / overlays - INFERRED](#9-console--debug-commands--overlays---inferred)
+- [10. Config keys (engine.ini, `OneDrive\Documents\Anno 1800\config\engine.ini`)](#10-config-keys-engineini-onedrivedocumentsanno-1800configengineini)
+- [DLLs (Bin\Win64)](#dlls-binwin64)
+- [Activation map](#activation-map)
+- [Useful for our viewer's debugger (suggestions only)](#useful-for-our-viewers-debugger-suggestions-only)
+- [11. Migrated findings (from Old docs)](#11-migrated-findings-from-old-docs)
+- [Stub files (no facts; superseded/archived pointers only)](#stub-files-no-facts-supersededarchived-pointers-only)
+<!-- contents: end -->
+
 Scope: `Anno1800.exe` (Steam, build string in the log: "Anno7 Steam Goldmaster Win64 Release-Static v18.4.1412158"),
 its DLLs, the user's `engine.ini`, and the log files the game writes. Read-only RE: Binary Ninja (view_3,
 `tools\Anno1800.exe.bndb`, view re-selected before every batch) and Ghidra byte-scan xrefs/disasm (`tools\annore\ghidra\ghidra.ps1`).

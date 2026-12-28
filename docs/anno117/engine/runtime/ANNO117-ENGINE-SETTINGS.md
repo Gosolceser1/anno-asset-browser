@@ -1,5 +1,17 @@
 # ANNO 117 — engine settings and quality appliers (Anno117.exe + the 117 archive)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. The settings documents — PROVEN, and a different schema from 1800](#1-the-settings-documents--proven-and-a-different-schema-from-1800)
+- [2. The settings object in Anno117.exe — PROVEN anchors, layout UNKNOWN](#2-the-settings-object-in-anno117exe--proven-anchors-layout-unknown)
+- [3. Viewer status — PROVEN by the run log](#3-viewer-status--proven-by-the-run-log)
+- [3b. The Options screen and engine.ini (2026-12-26)](#3b-the-options-screen-and-engineini-2026-12-26)
+- [3c. What each graphics level changes — installed exe (2026-12-26)](#3c-what-each-graphics-level-changes--installed-exe-2026-12-26)
+- [4. UNKNOWN (tried)](#4-unknown-tried)
+- [5. Next steps](#5-next-steps)
+<!-- contents: end -->
+
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
 
 > **Address provenance (2026-11-30 correction).** The shipped Anno117.exe is **packed**: its on-disk

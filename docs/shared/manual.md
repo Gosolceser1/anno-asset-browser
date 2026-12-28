@@ -1,5 +1,28 @@
 # Anno Asset Browser: the manual
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [Quick start](#quick-start)
+- [Commands](#commands)
+- [The load order](#the-load-order)
+- [Profiles](#profiles)
+- [Extract options](#extract-options)
+- [Recipes](#recipes)
+- [Seeing what patches overwrite](#seeing-what-patches-overwrite)
+- [What is big](#what-is-big)
+- [Verifying an extraction](#verifying-an-extraction)
+- [Anno 1800 specifics](#anno-1800-specifics)
+- [Anno 2070 / RDA v2.0](#anno-2070--rda-v20)
+- [Manifest, log and exit codes](#manifest-log-and-exit-codes)
+- [Troubleshooting](#troubleshooting)
+- [Evidence](#evidence)
+- [Graphical UI](#graphical-ui)
+- [Linux / macOS](#linux--macos)
+- [The move to Rust](#the-move-to-rust)
+- [Layout](#layout)
+<!-- contents: end -->
+
 Every command, option and recipe. The short front page is `README.md` at the top of the project.
 
 *Unofficial fan tool. Not affiliated with or endorsed by Ubisoft; Anno is a trademark of Ubisoft.*

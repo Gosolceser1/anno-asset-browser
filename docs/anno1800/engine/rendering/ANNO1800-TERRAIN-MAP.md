@@ -1,5 +1,19 @@
 # Anno 1800 terrain engine map
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. Data model (`rd3d.data`, node `Terrain`)](#1-data-model-rd3ddata-node-terrain)
+- [2. Island object and lifecycle](#2-island-object-and-lifecycle)
+- [3. Node tree, LOD and culling](#3-node-tree-lod-and-culling)
+- [4. Pages and resource formats](#4-pages-and-resource-formats)
+- [5. Rendering and bake](#5-rendering-and-bake)
+- [6. Viewer status (by subsystem)](#6-viewer-status-by-subsystem)
+- [7. Open items (work order)](#7-open-items-work-order)
+- [8. Migrated leads from Old docs (Anno 1800, unconfirmed)](#8-migrated-leads-from-old-docs-anno-1800-unconfirmed)
+- [9. Height query and terrain adaption of placed objects (Anno 1800, job 38, 2026-12-27)](#9-height-query-and-terrain-adaption-of-placed-objects-anno-1800-job-38-2026-12-27)
+<!-- contents: end -->
+
 Terrain system end to end: `rd3d.data` `Terrain` document → `rd3d::CTerrainIsland` → node tree and LOD → page resources
 (`.ctt` height pages, `.tmc` mesh pages, material map, tint pages, grit/slush) → material set → bake → passes → GPU.
 Companion tables: **`ANNO1800-TERRAIN-TAGS.tsv`** (44 tag → reader → object-field rows, generated from

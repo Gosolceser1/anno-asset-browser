@@ -1,5 +1,21 @@
 # Anno 117 — the executable
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. PE facts](#1-pe-facts)
+- [2. String scan — method and totals](#2-string-scan--method-and-totals)
+- [3. The RDA / FileDB layer](#3-the-rda--filedb-layer)
+- [4. The renderer](#4-the-renderer)
+- [5. Version and identity](#5-version-and-identity)
+- [6. Compared with `Anno1800.exe`](#6-compared-with-anno1800exe)
+- [7. What the string table tells you about structure](#7-what-the-string-table-tells-you-about-structure)
+- [8. Absence claims — exact scans](#8-absence-claims--exact-scans)
+- [9. What a Ghidra pass on `Anno117.exe` would have to answer first](#9-what-a-ghidra-pass-on-anno117exe-would-have-to-answer-first)
+- [10. Evidence index](#10-evidence-index)
+- [11. Deliverables, the five findings that matter, and what is still open](#11-deliverables-the-five-findings-that-matter-and-what-is-still-open)
+<!-- contents: end -->
+
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
 
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/07-EXECUTABLE.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.

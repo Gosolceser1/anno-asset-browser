@@ -1,5 +1,20 @@
 # Anno 1800 object state map (conditions, sequences, placement gates)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [Object condition mask and sequence (placement gates)](#object-condition-mask-and-sequence-placement-gates)
+- [Data census (.cfg / gamedata)](#data-census-cfg--gamedata)
+- [Ground height and terrain tilt of a placed object (E2, in progress)](#ground-height-and-terrain-tilt-of-a-placed-object-e2-in-progress)
+- [Dust when an object is built or falls (2026-12-26)](#dust-when-an-object-is-built-or-falls-2026-12-26)
+- [Which turret stands on which ship dummy (E45 `mounts.rs`, PROVEN, installed exe, 2026-12-26)](#which-turret-stands-on-which-ship-dummy-e45-mountsrs-proven-installed-exe-2026-12-26)
+- [Job 73: which guns a skin of a ship gets (2026-12-27, installed Anno 1800 exe + shipped files, raw `code`)](#job-73-which-guns-a-skin-of-a-ship-gets-2026-12-27-installed-anno-1800-exe--shipped-files-raw-code)
+- [Cut-out holes and gated parts (job 23, PROVEN, installed exe, 2026-12-26)](#cut-out-holes-and-gated-parts-job-23-proven-installed-exe-2026-12-26)
+- [A sequence without animation, and a model without joints (job 36, 2026-12-26, PROVEN in installed Anno1800.exe)](#a-sequence-without-animation-and-a-model-without-joints-job-36-2026-12-26-proven-in-installed-anno1800exe)
+- [Where a gun's projectile starts (job 39, 2026-12-27, PROVEN, installed Anno1800.exe)](#where-a-guns-projectile-starts-job-39-2026-12-27-proven-installed-anno1800exe)
+- [From which side a moving object goes forward (job 43, 2026-12-27, installed Anno1800.exe, PROVEN)](#from-which-side-a-moving-object-goes-forward-job-43-2026-12-27-installed-anno1800exe-proven)
+<!-- contents: end -->
+
 Anno 1800 per-object runtime state: condition mask, running sequence, transformer gates. Entries migrated from Old docs are leads until confirmed in Anno1800.exe (AGENTS.md 3).
 
 ## Object condition mask and sequence (placement gates)

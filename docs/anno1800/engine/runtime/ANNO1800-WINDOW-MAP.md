@@ -1,5 +1,18 @@
 # Anno 1800 window and swap chain — reconstruction map
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. Window objects (PROVEN)](#1-window-objects-proven)
+- [2. engine.ini `Window` (PROVEN reader, INFERRED consumers)](#2-engineini-window-proven-reader-inferred-consumers)
+- [3. Window modes - `Window.FullscreenType` (PROVEN)](#3-window-modes---windowfullscreentype-proven)
+- [4. D3D12 swap chain - `rd3d::CDevice3D12::SetupSwapChain` (PROVEN)](#4-d3d12-swap-chain---rd3dcdevice3d12setupswapchain-proven)
+- [5. WndProc (`sub_141d0e410`, reached from `sub_141d0ec70`)](#5-wndproc-sub_141d0e410-reached-from-sub_141d0ec70)
+- [6. Viewer port status](#6-viewer-port-status)
+- [7. Open items](#7-open-items)
+- [8. Migrated findings (from Old docs)](#8-migrated-findings-from-old-docs)
+<!-- contents: end -->
+
 Win32 output window, the `engine.ini` `Window` settings, the engine's three window modes and the D3D12 swap chain.
 Labels as in `ANNO1800-ENGINE-MAP.md`: **PROVEN** (instruction / shipped file with address), **INFERRED**, **UNKNOWN**,
 **NOT FOUND**. Viewer status: EXACT / CLOSE / APPROXIMATE / MISSING. Base address `0x140000000`; globals are

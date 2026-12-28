@@ -1,5 +1,22 @@
 # Anno 117 — `gamedata.data`: the session-document schema
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [0. Method and what was measured](#0-method-and-what-was-measured)
+- [1. Framing — 117 is 100 % FileDB v3; 1800 is a mix, and v1 had to be derived here](#1-framing--117-is-100--filedb-v3-1800-is-a-mix-and-v1-had-to-be-derived-here)
+- [2. The document at a glance](#2-the-document-at-a-glance)
+- [3. Element census](#3-element-census)
+- [4. Attribute census](#4-attribute-census)
+- [5. `block` — 96 % of the element records](#5-block--96--of-the-element-records)
+- [6. Value shapes — the 20 most common](#6-value-shapes--the-20-most-common)
+- [7. Anno 1800, measured the same way](#7-anno-1800-measured-the-same-way)
+- [8. The four fields `04-ISLANDS.md` named — where they actually live](#8-the-four-fields-04-islandsmd-named--where-they-actually-live)
+- [9. What a 117 reader has to do (all INFERRED from the measurements above)](#9-what-a-117-reader-has-to-do-all-inferred-from-the-measurements-above)
+- [10. Not established](#10-not-established)
+- [11. Evidence index](#11-evidence-index)
+<!-- contents: end -->
+
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/12-GAMEDATA.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
 
 Game: 117        Topic: data

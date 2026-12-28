@@ -1,5 +1,23 @@
 # BezierPath — Anno 117, decompiled
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. What the asset is](#1-what-the-asset-is)
+- [2. Where BezierPath sits in the executable](#2-where-bezierpath-sits-in-the-executable)
+- [3. The object layout](#3-the-object-layout)
+- [4. The 60-byte point record](#4-the-60-byte-point-record)
+- [5. Tessellation](#5-tessellation)
+- [6. `BezierCurve` — the curve parameters](#6-beziercurve--the-curve-parameters)
+- [7. `AssignDefaultProfile` — the only code site](#7-assigndefaultprofile--the-only-code-site)
+- [8. Cross-check against shipped data](#8-cross-check-against-shipped-data)
+- [9. Coverage](#9-coverage)
+- [10. Not established](#10-not-established)
+- [11. Finish-line status](#11-finish-line-status)
+- [12. C++ side, serialization and shipped island data (added 2026-11-09)](#12-c-side-serialization-and-shipped-island-data-added-2026-11-09)
+- [13. Reference implementation (added 2026-11-10)](#13-reference-implementation-added-2026-11-10)
+<!-- contents: end -->
+
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
 
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/BEZIERPATH.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.

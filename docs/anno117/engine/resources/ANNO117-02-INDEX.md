@@ -1,5 +1,24 @@
 # Anno 117 — `maindata\file_h.db`, in full
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [0. At a glance](#0-at-a-glance)
+- [1. Header and footer](#1-header-and-footer)
+- [2. Dictionaries, and the id rule](#2-dictionaries-and-the-id-rule)
+- [3. Every record — 452,477, no sample](#3-every-record--452477-no-sample)
+- [4. The 8-byte `0x8000` key — FNV-1a64, all 452,477](#4-the-8-byte-0x8000-key--fnv-1a64-all-452477)
+- [5. Paths](#5-paths)
+- [6. `ArchiveFiles`, `LastArchiveFile`, `ArchiveFileIndex`](#6-archivefiles-lastarchivefile-archivefileindex)
+- [7. `ResidentBuffers`](#7-residentbuffers)
+- [8. `ifo_checksum.db`](#8-ifo_checksumdb)
+- [9. Structure map](#9-structure-map)
+- [10. `index-roots.csv`](#10-index-rootscsv)
+- [11. Corrections to earlier notes](#11-corrections-to-earlier-notes)
+- [12. Evidence index](#12-evidence-index)
+- [13. Open questions](#13-open-questions)
+<!-- contents: end -->
+
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/02-INDEX.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
 
 Game: 117        Topic: data

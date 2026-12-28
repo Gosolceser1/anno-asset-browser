@@ -1,5 +1,42 @@
 # Anno 1800 lighting map (sun, ambient, cbPerFrame, sky, shadows, IBL, AO, post)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [Sky / atmosphere / shadows (shipped HLSL)](#sky--atmosphere--shadows-shipped-hlsl)
+- [Sun / per-frame constants](#sun--per-frame-constants)
+- [Lighting/shadow shader constants (shipped files)](#lightingshadow-shader-constants-shipped-files)
+- [SDSM and shadow cascades](#sdsm-and-shadow-cascades)
+- [Ambient documents](#ambient-documents)
+- [IBL, shadows, reflections](#ibl-shadows-reflections)
+- [Post](#post)
+- [cbPerFrame fill 0x141e678a0 (CBPERFRAME-FILL)](#cbperframe-fill-0x141e678a0-cbperframe-fill)
+- [cLgtAmbient / cLgtDiffuse](#clgtambient--clgtdiffuse)
+- [Ambient occlusion: SSAO + LSAO (TERRAIN-SSAO-SPEC)](#ambient-occlusion-ssao--lsao-terrain-ssao-spec)
+- [LightDirection -> CAmbientSettings (AGENT-LIGHT.md)](#lightdirection---cambientsettings-agent-lightmd)
+- [ambient manager -> lighting singleton [0x1462bc798] (AGENT-LIGHT.md)](#ambient-manager---lighting-singleton-0x1462bc798-agent-lightmd)
+- [cbPerFrame (AGENT-LIGHT.md)](#cbperframe-agent-lightmd)
+- [CAmbientSettings and cbPerFrame](#cambientsettings-and-cbperframe)
+- [cbPerFrame live layout and writers (RUNTIME-CAPTURE)](#cbperframe-live-layout-and-writers-runtime-capture)
+- [Lighting/shadow/post status (gap ledger)](#lightingshadowpost-status-gap-ledger)
+- [Ambient document reader 0x141c70b20](#ambient-document-reader-0x141c70b20)
+- [cbuffer contract](#cbuffer-contract)
+- [Light orientation producer 0x141c8ce80](#light-orientation-producer-0x141c8ce80)
+- [Reference tool look (not game data)](#reference-tool-look-not-game-data)
+- [Lighting / shadow / post / sky / camera](#lighting--shadow--post--sky--camera)
+- [A. Exe identity](#a-exe-identity)
+- [B. Ambient settings documents: reader, field layout, graphs, area blend](#b-ambient-settings-documents-reader-field-layout-graphs-area-blend)
+- [C. Sun direction, session clock, light colours, sky/light object](#c-sun-direction-session-clock-light-colours-skylight-object)
+- [D. Atmosphere / scattering (reader, evaluator, cbScattering, shader)](#d-atmosphere--scattering-reader-evaluator-cbscattering-shader)
+- [E. Sky pass, clear colour, pass registration](#e-sky-pass-clear-colour-pass-registration)
+- [F. cbPerFrame fill and live values](#f-cbperframe-fill-and-live-values)
+- [G. Shading consumers: terrain lighting, SSAO, SSR/planar reflection, rasterizer](#g-shading-consumers-terrain-lighting-ssao-ssrplanar-reflection-rasterizer)
+- [H. Corrections and open items](#h-corrections-and-open-items)
+- [I. Which side of a building the sun lights (installed exe, 2026-12-27)](#i-which-side-of-a-building-the-sun-lights-installed-exe-2026-12-27)
+- [J. Scene settings object BACQ (type id 9), the active ambient document, and what the running game changes in it (installed Anno 1800 exe, 2026-12-27)](#j-scene-settings-object-bacq-type-id-9-the-active-ambient-document-and-what-the-running-game-changes-in-it-installed-anno-1800-exe-2026-12-27)
+- [K. 1800 Light singleton (factory id 8): sun, ambient, exposure, glow, environment cubes, cMtxEnvironmentRotation (job 17, 2026-12-27, installed exe + shipped data)](#k-1800-light-singleton-factory-id-8-sun-ambient-exposure-glow-environment-cubes-cmtxenvironmentrotation-job-17-2026-12-27-installed-exe--shipped-data)
+<!-- contents: end -->
+
 Map of the Anno 1800 lighting subsystem. Facts below were migrated from the Old docs (via work/engine/docs-migration/extract batches); each keeps its evidence label and src citation. Old-doc labels are leads until re-confirmed in Anno1800.exe and the shipped files (AGENTS.md 3). Sections are grouped by topic as extracted; overlapping facts from different source docs are kept side by side.
 
 <!-- migrated from extract batch-08 -->

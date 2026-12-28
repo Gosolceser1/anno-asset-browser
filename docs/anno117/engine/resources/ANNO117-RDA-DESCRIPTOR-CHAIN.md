@@ -1,5 +1,21 @@
 # Anno 117 — the `.rda` 32-byte descriptor chain, validated on all 42 archives
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [0. Result in one paragraph](#0-result-in-one-paragraph)
+- [1. What was measured, with what](#1-what-was-measured-with-what)
+- [2. The record, field by field](#2-the-record-field-by-field)
+- [3. Chain location and termination](#3-chain-location-and-termination)
+- [4. The 1800-paper hypotheses, tested against 117 data](#4-the-1800-paper-hypotheses-tested-against-117-data)
+- [5. Corroboration from the entry side (why the descriptor decode is not self-confirming)](#5-corroboration-from-the-entry-side-why-the-descriptor-decode-is-not-self-confirming)
+- [6. Unknown / unproven](#6-unknown--unproven)
+- [7. Per-archive summary](#7-per-archive-summary)
+- [8. Reproducing every number](#8-reproducing-every-number)
+- [9. Evidence index (claim → source)](#9-evidence-index-claim--source)
+- [10. Relationship to the earlier documents](#10-relationship-to-the-earlier-documents)
+<!-- contents: end -->
+
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
 
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/RDA-DESCRIPTOR-CHAIN.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
