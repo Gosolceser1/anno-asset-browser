@@ -10,7 +10,11 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ## Not released yet
 
-Nothing yet.
+### Changed
+- A soldier of Anno 117 has a box "Troop" in the view; it said "Ship".
+- Arrange scene takes "7,5" like "7.5"; a number with a comma was passed over before.
+- The Debug report of towers and gates of Anno 117 says "Shown here, by the game's data hidden out of a fight"; it claimed more
+  than is known.
 
 ## v0.0.16, not installed yet (built 2026-12-28; waits for the mend of the growing memory)
 
