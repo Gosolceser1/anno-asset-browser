@@ -92,7 +92,7 @@ Nothing yet.
 - "Into a black hole": dust can hang on after the hole has shut, and on a ship crates can stay in the air. The cause is found, the mend is not in yet.
 - The whirlwind's clouds show a regular pattern from the side and end flat at the top.
 - "Storm" shows on a house of Anno 117: the stone base disappears early.
-- Anno 117: at towers and gates the war machines and archers that the game shows only in a fight are shown always; the log says so, the window not yet. Where the game puts a ship's guns under a skin, and what it hides out of combat, was read from the files, not yet from the game's program.
+- Anno 117: at towers and gates the war machines and archers that the game shows only in a fight are shown always; the log says so, the window not yet. Which guns a skin gets was read again in the game's program and is built so; what the game hides out of combat was read from the files only.
 - Still missing on objects, counted: the quay or paving under buildings of Anno 1800 (165), flags of war (97), wagons behind vehicles (78 and 16), ruins (146 smoking in Anno 1800, 47 in Anno 117), mine rails (13), the storeys of skyscrapers (8), troops of Anno 117 (12), a wall gate (2). Being read from the games and built.
 - Anno 117: the voices follow the one language picked here. The game has a setting for speech apart from the texts; the program does not read it.
 - Anno 1800: a flag torn off in a show comes back to its pole a moment after the show, crumpled at first (seen on a pub's flag in "Blown up").
