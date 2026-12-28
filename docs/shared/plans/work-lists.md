@@ -115,6 +115,19 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   files goes to `main` as a decode job. Check: the count before and after; pictures without a window of five ships of Anno 1800 (this
   cruiser among them) and of what Anno 117 has, looked at; unit tests for each game; `both apart` before and after. NOT part of it:
   guns that shoot in a show (`shows`'s battery), unless the same reader is wrong there too: then say so.
+- [ ] **F0b Everything the game puts on an object, not only guns: right after F0's Anno 1800 mend** (user, 2026-12-27, about
+  21:25: "everything whats missing needs to be added not just guns . make it complete"; and to the war machines the game hides in
+  peace: "Yes, show them"). Goal: an object opened in our program shows every part the game shows on it. Step 1, the whole list
+  first (section 2, "List first, gaps last"), for each game from its own `assets.xml` and files: every tag of an asset that names a
+  file to draw or to play on the object, or an element put on one of its dummies (guns and turrets, modules, pre-configured
+  elements, skins and what they take from their ship, parts taken from a base asset, flags, sails, lights, smoke and other
+  effects, people on it, cargo, upgrades that are seen, what a state such as damage or work adds or takes away); for each tag:
+  how many assets have it, whether our program reads it, and how many objects show nothing of it. One table per game in
+  `docs/shared/fixes/assets-and-packages.md`, each row with an example object; what the game hides in some state is shown and
+  named in the object's report. Step 2: mend row by row, the largest count first; a row that is another helper's file goes to its
+  owner with the lines; a rule that only the exe can say goes to `main` as a decode job. A row that is left open stands in the
+  table by name with its reason. Check: the table's counts before and after, from our program (not only a script); pictures of
+  five objects per mended row, looked at; unit tests per game; `both apart` before and after.
 - [ ] **F2 The shows' sounds, which nobody has heard.** For every show of both games `--check <file.tga> --sounds` tells what plays,
   when and how loud. A table: every named sound is in the archives, is not near silence (three of Anno 1800 are known to be), begins
   with its cause and ends; a show with no sound at all is named. The eruption of the volcano has none yet: DeepSeek's answer of
