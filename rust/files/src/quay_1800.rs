@@ -16,11 +16,11 @@
 //! says. What one sees of a picture is the prop that stands in its cell in the .cfg of the street
 //! (0x141dc8010, 0x141dc7350).
 //!
-//! Left out, and told: before `DecalVariation` the game puts another picture on some tiles beside
-//! another street (0x140c6aaa0: 39, 30 or 22 for the pictures 3, 4 and 1), but only of the streets
-//! that have the places 11, 12, 30 and 31 of its table. It fills that at the start: first with all
-//! streets of its list of assets (0x140c67730), then with those of the region (0x140c67c60). NOT
-//! FOUND: in which order that list has them, and so which streets these are.
+//! Between the two (0x140c6aaa0, `Beside`): a corner, a narrow end and an inner corner of four
+//! streets, those with `InternalID` 11, 12, 30 and 31, get another picture where another street or
+//! paving lies past them. The number of a street in the table of the game is its `InternalID`
+//! (0x140c68210, stored at 0x140c688e0), and no two streets of the shipped assets have the same,
+//! so the order in which the game fills that table does not matter.
 //!
 //! Ours, and told: the place on the map is not known, so the variations are those of a building
 //! at its corner; and with `OverwriteGroundDecalWithRegionQuay`, where the game takes both streets
@@ -59,10 +59,30 @@ const STARTS: [(u64, &str); 2] = [
     (0x1_40C7_132B, "8d 8f ?? ?? ?? ?? 49 f7 f1 41 03 c8 8b c1 c1 e0 0f"),
 ];
 
+/// Which streets, from the first number on so many more, twice.
+const OWN: (u64, &str) = (0x1_40C6_AB83, "8d 41 ?? 3c ?? 76 0c 80 e9 ?? 80 f9 ?? 0f 87");
+/// A bit for each street that changes nothing; a number above the largest is asked before (0x140c6ac1f).
+const PLAIN: (u64, &str) = (0x1_40C6_AAFE, "41 bc ?? ?? ?? ?? 4c 89 74 24 58");
+/// Take the four directions, x and z, eight bytes each, in two halves; the first is number 7 - turn.
+const WAYS: (u64, &str) = (
+    0x1_40C6_AB9E,
+    "ba 07 00 00 00 66 0f 6f 05 ?? ?? ?? ?? 66 0f 6f 0d ?? ?? ?? ?? 41 c1 e8 08 41 83 e0 03",
+);
+/// The second is number 6 - turn.
+const SECOND: (u64, &str) = (0x1_40C6_ABD9, "b8 06 00 00 00 03 d2 41 2b c0 25 03 00 00 80");
+/// The pictures that change, and what each becomes: past the first direction, past one of the two, past both together.
+const PICTURES: [[(u64, &str); 2]; 3] = [
+    [(0x1_40C6_ABF3, "66 83 f9 ?? 75 3f 48 63 c2"), (0x1_40C6_AC2D, "41 b9 ?? 00 00 00 e9 b5")],
+    [(0x1_40C6_AC38, "66 83 f9 ?? 75 68 48 63 ca"), (0x1_40C6_AC9E, "41 b9 ?? 00 00 00 eb 47")],
+    [(0x1_40C6_ACA6, "66 83 f9 ?? 75 53 48 63 c8"), (0x1_40C6_ACE7, "41 b9 ?? 00 00 00 44 88 44 24 20")],
+];
+
 type Tile = (i32, i32);
 
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Street {
+    /// `InternalID`, of which the game keeps one byte.
+    number: u8,
     cfg: String,
     mapping: String,
     variation: String,
@@ -86,6 +106,62 @@ struct Numbers {
     /// The neighbours of a tile, x and z, from the lowest bit on.
     around: [Tile; 8],
     starts: [u32; 2],
+    beside: Beside,
+}
+
+/// How a tile changes beside another street.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Beside {
+    /// The first and the last of the streets that do.
+    own: [[u8; 2]; 2],
+    plain: u32,
+    ways: [Tile; 4],
+    /// Which picture becomes which.
+    pictures: [[u8; 2]; 3],
+}
+
+impl Beside {
+    fn read(program: &Program) -> Option<Self> {
+        let of = |(at, pattern): (u64, &str)| program.located(at, pattern).map(|own| own.1);
+        let own = of(OWN)?;
+        let first = own[2].wrapping_neg();
+        let (at, code) = program.located(WAYS.0, WAYS.1)?;
+        of(SECOND)?;
+        let half = |place: usize| -> Option<[Tile; 2]> {
+            let way = i32::from_le_bytes(code.get(place..place + 4)?.try_into().ok()?);
+            let own: [u8; 16] = program.exactly((at + place as u64 + 4).checked_add_signed(way.into())?)?;
+            let number = |at: usize| i32::from_le_bytes([0, 1, 2, 3].map(|byte| own[4 * at + byte]));
+            Some([(number(0), number(1)), (number(2), number(3))])
+        };
+        let ([a, b], [c, d]) = (half(9)?, half(17)?);
+        let mut pictures = [[0; 2]; 3];
+        for (own, [from, to]) in pictures.iter_mut().zip(PICTURES) {
+            *own = [of(from)?[3], of(to)?[2]];
+        }
+        Some(Self {
+            own: [[first, first.wrapping_add(own[4])], [own[9], own[9].wrapping_add(own[12])]],
+            plain: u32::from_le_bytes(of(PLAIN)?.get(2..6)?.try_into().ok()?),
+            ways: [a, b, c, d],
+            pictures,
+        })
+    }
+
+    /// The picture of a tile of that *street*. *at*: the street so far from it, 0 for none.
+    fn of(&self, street: u8, (picture, turn): (u8, u32), at: impl Fn(Tile) -> u8) -> u8 {
+        if !self.own.iter().any(|[first, last]| (*first..=*last).contains(&street)) {
+            return picture;
+        }
+        let way = |number: u32| self.ways[((number - (turn & 3)) & 3) as usize];
+        let (first, second) = (way(7), way(6));
+        let is_other = |own: Tile| self.plain.checked_shr(at(own).into()).is_none_or(|own| own & 1 == 0);
+        let changes = |place: usize| match place {
+            0 => is_other(first),
+            1 => is_other(first) || is_other(second),
+            _ => is_other((first.0 + second.0, first.1 + second.1)),
+        };
+        let place = self.pictures.iter().position(|own| own[0] == picture);
+        place.filter(|own| changes(*own)).map_or(picture, |own| self.pictures[own][1])
+    }
 }
 
 impl Numbers {
@@ -101,7 +177,8 @@ impl Numbers {
             Some(u32::from_le_bytes(code.get(2..6)?.try_into().ok()?))
         };
         let starts = [start(STARTS[0])?, start(STARTS[1])?];
-        Some(Self { around: std::array::from_fn(|own| (number(8 * own), number(8 * own + 4))), starts })
+        let around = std::array::from_fn(|own| (number(8 * own), number(8 * own + 4)));
+        Some(Self { around, starts, beside: Beside::read(&program)? })
     }
 }
 
@@ -328,7 +405,7 @@ impl Quays {
 
     /// Which tiles lie under *cfg*: the middle of each and what it shows. What is not readable goes into *notes*.
     fn laid(&self, ground: &Ground, cfg: &str, game: &Game, notes: &mut Vec<String>) -> Vec<([f64; 2], Laid)> {
-        let Some(Numbers { around, starts }) = self.numbers else {
+        let Some(Numbers { around, starts, beside }) = self.numbers else {
             notes.push("the quay under it: how its tiles are picked is NOT FOUND in the program".into());
             return Vec::new();
         };
@@ -360,6 +437,11 @@ impl Quays {
                 let near = around.iter().map(|own| streets.get(&(x + own.0, z + own.1)).is_some_and(counts));
                 let mask = near.enumerate().fold(0, |mask, (bit, is)| mask | usize::from(is) << bit);
                 let (picture, turn) = (mapping[2 * mask], u32::from(mapping[2 * mask + 1]) & 3);
+                let number = |own: Tile| {
+                    let own = streets.get(&(x + own.0, z + own.1)).and_then(|own| self.streets.get(own));
+                    own.map_or(0, |own| own.number)
+                };
+                let picture = beside.of(street.number, (picture, turn), number);
                 laid.insert((x, z), Laid { street: *guid, picture, turn, is_large: false });
             }
             let text = game.bytes(&street.variation).unwrap_or_default();
@@ -415,7 +497,6 @@ impl Quays {
             let count = found.all.len() - before;
             let own = if ground.is_of_region { ", that of one region; the game takes that of its island" } else { "" };
             found.told.push(format!("{count} tiles of the quay under it{own}; which variation goes by the place on the map"));
-            found.told.push("some tiles beside another street get another picture in the game: which streets is NOT FOUND".into());
         }
     }
 }
@@ -425,6 +506,7 @@ impl Street {
         let number = |name: &str| own.value(name).trim().parse().unwrap_or(0);
         let file = |name: &str| Some(own.value(name)).filter(|own| !own.is_empty()).map(|own| resolved("", own));
         Self {
+            number: own.value("internalid").trim().parse::<i64>().unwrap_or(0) as u8,
             cfg: file("cfgfilename").unwrap_or_default(),
             mapping: file("decalmapping").unwrap_or_default(),
             variation: file("decalvariation").unwrap_or_default(),
@@ -477,6 +559,30 @@ mod tests {
         vec![[low, low], [low, high], [high, high], [high, low]]
     }
 
+    const BESIDE: Beside = Beside {
+        own: [[11, 12], [30, 31]],
+        plain: 0x4000_5801,
+        ways: [(0, 1), (1, 0), (0, -1), (-1, 0)],
+        pictures: [[3, 39], [4, 30], [1, 22]],
+    };
+
+    #[test]
+    fn another_street_beside_a_tile_changes_its_picture() {
+        let of = |street, picture, turn, other: Tile, number| {
+            BESIDE.of(street, (picture, turn), |at| if at == other { number } else { 0 })
+        };
+        // Turn 0: the first way is (-1, 0), the second (0, -1).
+        assert_eq!(of(12, 3, 0, (-1, 0), 17), 39);
+        assert_eq!(of(12, 3, 0, (0, -1), 17), 3);
+        assert_eq!(of(12, 3, 1, (0, -1), 17), 39);
+        assert_eq!([(-1, 0), (0, -1), (1, 0)].map(|at| of(31, 4, 0, at, 32)), [30, 30, 4]);
+        assert_eq!([(-1, -1), (0, -1)].map(|at| of(30, 1, 0, at, 200)), [22, 1]);
+        // Those of the quay itself change nothing, and no other street and picture changes.
+        assert_eq!([0, 11, 12, 14, 30].map(|own| of(12, 3, 0, (-1, 0), own)), [3; 5]);
+        assert_eq!(of(12, 3, 0, (-1, 0), 31), 39);
+        assert_eq!([of(17, 3, 0, (-1, 0), 12), of(12, 2, 0, (-1, 0), 17)], [3, 2]);
+    }
+
     #[test]
     fn a_tile_belongs_where_its_middle_is() {
         assert_eq!(middles(&[&square(-1.0, 1.0)]), [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]);
@@ -519,7 +625,12 @@ mod tests {
         let own = Quays::read(&text, &game).unwrap();
         println!("TOOK {:?}, {:?}", begun.elapsed(), own.numbers);
         let around = [(-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1), (-1, 0)];
-        assert_eq!(own.numbers, Some(Numbers { around, starts: [0xB0BF, 0x1617E] }));
+        let beside = BESIDE;
+        assert_eq!(own.numbers, Some(Numbers { around, starts: [0xB0BF, 0x1617E], beside }));
+        // The same without the rule for another street: no street has a number in its ranges.
+        let mut without = Quays::read(&text, &game).unwrap();
+        without.numbers = Some(Numbers { around, starts: [0xB0BF, 0x1617E], beside: Beside { own: [[1, 0]; 2], ..BESIDE } });
+        let mut changed = 0;
         let mut streets: Vec<_> = own.streets.iter().collect();
         streets.sort_unstable_by_key(|own| own.0);
         for (guid, street) in streets {
@@ -533,10 +644,16 @@ mod tests {
             let begun = std::time::Instant::now();
             own.lay(file, &game, &mut found);
             let took = begun.elapsed().as_millis();
-            println!("QUAY {file}: {} tiles in {took} ms, {ground:?} {:?}", found.all.len(), found.notes);
+            let laid = own.laid(ground, file, &game, &mut Vec::new());
+            let was = without.laid(ground, file, &game, &mut Vec::new());
+            let new: Vec<_> = laid.iter().zip(&was).filter(|own| own.0.1.picture != own.1.1.picture).collect();
+            changed += usize::from(!new.is_empty());
+            println!("QUAY {file}: {} tiles in {took} ms, {} changed beside another street", found.all.len(), new.len());
+            new.iter().for_each(|(own, was)| println!("    CHANGED {:?} at {:?}, was {}", own.1.picture, own.0, was.1.picture));
+            println!("    {ground:?} {:?}", found.notes);
             shown += usize::from(!found.all.is_empty());
         }
-        println!("QUAYS {}, {shown} shown", own.under.len());
+        println!("QUAYS {}, {shown} shown, {changed} with a tile that another street changes", own.under.len());
         assert!(shown > 0);
     }
 }
