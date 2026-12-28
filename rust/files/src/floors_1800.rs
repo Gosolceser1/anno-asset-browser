@@ -4,8 +4,8 @@
 //!
 //! There are three sizes of floors. The game begins with the big one and rolls before each floor,
 //! the first one too: in 50 of 101 cases it goes on with the next smaller size (0x140d58afc). Of a
-//! size it takes the entry with the number of the building's own look (0x140d58f02; INFERRED: that
-//! it counts in `Object/Variations`; both lists are as long and in the same order). A floor stands
+//! size it takes the entry with the number of the building's own look (0x140d58f02;
+//! where it counts: `Assets::looks`). A floor stands
 //! at the height that the dummy `nextFloor` of what is below it gives, in the middle; last the
 //! roof of the topmost floor (0x140d58cf0).
 //!
@@ -36,10 +36,11 @@ pub fn read(text: &[u8], game: &Game) -> Option<HashMap<String, Stack>> {
     let mut assets = Assets::read(text, b"<FloorCount")?;
     let mut found: HashMap<String, Stack> = HashMap::new();
     for line in assets.with_tag() {
-        let looks = assets.first(&line, looks);
+        let looks = assets.looks(&line);
         let own = assets.first(&line, |own| down(own, &["values", "floorstackowner"]).cloned().into_iter().collect());
         let Some(own) = own.first() else { continue };
-        for (number, file) in looks.into_iter().enumerate().filter(|own| game.has(&own.1)) {
+        let looks = looks.into_iter().flat_map(|own| own.into_iter().enumerate());
+        for (number, file) in looks.filter(|own| game.has(&own.1)) {
             let Some(stack) = stack(own, number) else { continue };
             let best = found.entry(file).or_default();
             if stack.count > best.count {
@@ -52,12 +53,6 @@ pub fn read(text: &[u8], game: &Game) -> Option<HashMap<String, Stack>> {
 
 fn items(node: &Node) -> impl Iterator<Item = &Node> {
     node.children.iter().filter(|own| own.name == "item")
-}
-
-/// The looks of an *asset* in their order; one without a file keeps its number.
-fn looks(asset: &Node) -> Vec<String> {
-    let list = down(asset, &["values", "object", "variations"]);
-    list.into_iter().flat_map(items).map(|own| resolved("", own.value("filename"))).collect()
 }
 
 /// None: no floors, or none for the look with that *number*.

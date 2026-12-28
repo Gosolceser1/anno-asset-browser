@@ -22,9 +22,14 @@ pub fn read(text: &[u8], game: &Game) -> Option<HashMap<String, String>> {
         let own = assets.whole(&line, &["attackable"], &usual).as_ref().and_then(flag);
         let files = |own: &Node| inherited::files(own, game);
         let Some(flag) = own.and_then(|own| assets.node(own).map(files)?.into_iter().next()) else { continue };
-        // The first is the building; others are its ruins and its smoke.
-        if let Some(file) = assets.first(&line, files).into_iter().next() {
-            found.entry(file).or_insert(flag);
+        // All its looks are the building; of an asset that lists none it is the first file, others are its ruins and its smoke.
+        let mut shown = assets.looks(&line).concat();
+        shown.retain(|own| game.has(own));
+        if shown.is_empty() {
+            shown.extend(assets.first(&line, files).into_iter().next());
+        }
+        for file in shown {
+            found.entry(file).or_insert_with(|| flag.clone());
         }
     }
     Some(found)

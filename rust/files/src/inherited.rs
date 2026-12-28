@@ -3,8 +3,9 @@ use std::collections::{HashMap, HashSet};
 
 use crate::assets::{self, Entry, Reading, Wanted};
 use crate::catalogue;
-use crate::cfg::Node;
+use crate::cfg::{Node, resolved};
 use crate::game::Game;
+use crate::parts::gather;
 use crate::ships::{down, merged};
 
 const TEMPLATE: &[u8] = b"<Template>";
@@ -20,7 +21,30 @@ pub(crate) struct Assets<'a> {
     read: HashMap<i64, Node>,
 }
 
+/// The files of the items of a *list* in their order; "" for one without a file.
+fn items(list: Option<&Node>) -> Vec<String> {
+    let items = list.into_iter().flat_map(|own| &own.children).filter(|own| own.name == "item");
+    let file = |own: &Node| Some(own.value("filename")).filter(|own| !own.is_empty()).map(|own| resolved("", own));
+    items.map(|own| file(own).unwrap_or_default()).collect()
+}
+
 impl<'a> Assets<'a> {
+    /// The looks of the asset that a *line* begins with: the list of its own (`Object/Variations`), then that of each of its
+    /// skins (`SkinVariations`). The number of a building's look counts in the one that is used: 0x140c0d0c0, 0x140ca60e0,
+    /// read by `checks`, 2026-12-28.
+    pub fn looks(&mut self, line: &[i64]) -> Vec<Vec<String>> {
+        let own = self.first(line, |own| items(down(own, &["values", "object", "variations"])));
+        let skins = |own: &Node| {
+            let mut found = Vec::new();
+            gather(own, "skinassetguid", &mut found);
+            found.iter().filter_map(|own| own.text.parse::<i64>().ok()).collect()
+        };
+        let skins = self.first(line, skins);
+        let of = |own: &Node| items(down(own, &["values", "skin", "skinvariations"]));
+        let skins = skins.into_iter().map(|own| self.node(own).map(of).unwrap_or_default());
+        std::iter::once(own).chain(skins.collect::<Vec<_>>()).collect()
+    }
+
     /// *tag* is what somebody looks for, as it stands in the *text* of assets.xml. None: not readable.
     pub fn read(text: &'a [u8], tag: &[u8]) -> Option<Self> {
         let all = assets::entries(text, &Wanted::new(b"", tag)?, Reading::Bytes)?;
@@ -54,7 +78,7 @@ impl<'a> Assets<'a> {
     }
 
     /// *guid*, its base, the base of that, and so on.
-    fn line(&self, guid: i64) -> Vec<i64> {
+    pub fn line(&self, guid: i64) -> Vec<i64> {
         let (mut line, mut next) = (Vec::new(), guid);
         while let Some(own) = self.entries.get(&next).filter(|_| !line.contains(&next)) {
             line.push(next);
