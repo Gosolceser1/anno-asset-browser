@@ -151,6 +151,13 @@ before its Rust part is proven, `rust/app` uses it, and the user has seen it run
   stands there>`. A wrong note is marked where it stands and not deleted, so that nobody builds on it again. What was not
   read again is INFERRED, whatever label it carries. Confirm decompiler output against the raw disassembly.
 - Reconstruct the real execution graph first; never create classes or behaviour because a checklist names them.
+- **An address never stands alone (user rule, 2026-12-28: "give alittle notes what each adress and bites do make sure we know how
+  engine works ... not just collecting adresses and bites").** Wherever an address or a byte pattern is written (a doc, a job's
+  answer, a comment beside a reader in our code), three things stand with it: **what the code there does** in the engine, in one
+  sentence a newcomer understands (who calls it, what it takes, what it decides); **what our program uses it for** (the file of
+  ours, and what one sees or hears then), or "not used"; and **what finds it again** after a game update (the text it uses or its
+  instruction bytes; `docs/shared/engine/engine-readers.md`, "When a game gets an update"). Old entries get this when their part
+  is next used, the places our program reads first. Generated lists (`names/`, `engine-managers.tsv`) are indexes and are exempt.
 
 ## 4. Data path
 
