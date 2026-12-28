@@ -55,7 +55,8 @@ fn books(game: &Game) -> Result<Arc<Library>, String> {
     Ok(own)
 }
 
-fn read(game: &Game, file: &str) -> Read {
+fn read(shelf: &Shelf, file: &str) -> Read {
+    let game = &shelf.game;
     let own = Sound::read(&game.bytes(file)?, &*books(game)?)?;
     let sides = match own.channels {
         1 => "Mono".into(),
@@ -64,7 +65,9 @@ fn read(game: &Game, file: &str) -> Read {
     };
     let rate = format!("{} kHz", f64::from(own.rate) / 1000.0);
     let kind = if own.is_vorbis { "Vorbis" } else { "Pcm" };
-    let facts = [spoken_in(file), sides, rate, kind.into()];
+    // Under its name the number is told here: that is what the archives call it.
+    let number = shelf.sound_name(file).and_then(|_| file.rsplit('/').next()).unwrap_or_default();
+    let facts = [spoken_in(file), sides, rate, kind.into(), number.into()];
     let facts: Vec<String> = facts.into_iter().filter(|own| !own.is_empty()).collect();
     Ok((Clip::of(&own), facts.join(" · ")))
 }
@@ -76,6 +79,8 @@ pub fn is_sound(file: &str) -> bool {
 #[derive(Default)]
 pub struct Listen {
     file: RefCell<Option<String>>,
+    /// What its makers called it, or the name of the file.
+    name: RefCell<String>,
     /// None: it is being read.
     found: RefCell<Option<Result<(Listened, String), String>>>,
     player: RefCell<Option<Player>>,
@@ -86,9 +91,11 @@ impl Listen {
     pub fn opens(&self, shelf: Arc<Shelf>, file: &str, reporter: Reporter) {
         self.closes();
         self.file.replace(Some(file.into()));
+        let number = || file.rsplit('/').next().unwrap_or(file);
+        self.name.replace(shelf.sound_name(file).unwrap_or_else(number).into());
         let file = file.to_owned();
         thread::spawn(move || {
-            let own = read(&shelf.game, &file);
+            let own = read(&shelf, &file);
             reporter.hears_file(file, own);
         });
     }
@@ -161,14 +168,17 @@ impl Listen {
     }
 
     pub fn lay(&self, parts: &mut Vec<Part>, (letters, theme): (&Letters, &Theme), free: Rect) {
-        let file = self.file.borrow();
-        let name = file.as_deref().unwrap_or_default();
-        let name = name.rsplit('/').next().unwrap_or(name);
+        let name = self.name.borrow();
         let label = |font, color, side| Kind::Label(font, color, side);
         let heading = letters.line_of(Font::Title);
         let mut top = (free.top + free.bottom - heading - 2 * letters.high) / 2;
         let place = Rect { top, bottom: top + heading, ..free };
-        parts.push(Part::new(place, label(Font::Title, theme.text, Side::Middle), name, None));
+        parts.push(Part::new(
+            place,
+            label(Font::Title, theme.text, Side::Middle),
+            name.as_str(),
+            None,
+        ));
         top += heading + 14;
         let below = |top: i32| Rect { top, bottom: top + letters.high, ..free };
         let soft = |side| label(Font::Usual, theme.soft, side);

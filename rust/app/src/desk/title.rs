@@ -361,6 +361,18 @@ pub fn row(path: &str, which: Which, label: &str) -> String {
     format!("{kind}  {label}{name}{place}")
 }
 
+/// The recording that a sound file was made from, *name* as its makers wrote it, without what one
+/// need not read: "Voices/hello_01.wav" is "hello_01".
+pub fn recording(name: &str) -> &str {
+    let own = name.rsplit('/').next().unwrap_or(name);
+    own.strip_suffix(".wav").filter(|own| !own.is_empty()).unwrap_or(own)
+}
+
+/// The `row` of a sound file that is called *name*: that first, then its number.
+pub fn sound_row(path: &str, which: Which, label: &str, name: &str) -> String {
+    row(path, which, label).replacen("  ", &format!("  {} · ", recording(name)), 1)
+}
+
 /// For files of one name the first folder in which they differ, None: there is none.
 pub fn labels(same: &[&str]) -> Option<Vec<String>> {
     // data/ and shared/ of Anno 117 have copies of one file: the first folder tells nothing.
@@ -441,6 +453,14 @@ pub fn apart(same: &[&str]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sound_has_its_name_before_its_number() {
+        let file = "data/sound/generatedsoundbanks/windows/123456.wem";
+        let row = sound_row(file, Which::Anno1800, "", "Voices/hello_01.wav");
+        assert!(row.starts_with("WEM  hello_01 · 123456"), "{row}");
+        assert_eq!(["a.wav", "b/c", ".wav"].map(recording), ["a", "c", ".wav"]);
+    }
 
     #[test]
     fn rows_are_those_of_the_old_program() {
