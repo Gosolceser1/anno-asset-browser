@@ -26,6 +26,8 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Exploded view (2026-12-23)](#exploded-view-2026-12-23)
 - [Objects open from their front (2026-12-27)](#objects-open-from-their-front-2026-12-27)
 - [Full screen: the screen went black at every switch (2026-12-27, v0.0.13)](#full-screen-the-screen-went-black-at-every-switch-2026-12-27-v0013)
+- [Blender from the Rust program (F14, 2026-12-28)](#blender-from-the-rust-program-f14-2026-12-28)
+- ["Export GLB" against the Python program (F22, 2026-12-28)](#export-glb-against-the-python-program-f22-2026-12-28)
 
 ## Open issues
 
@@ -1612,3 +1614,57 @@ angle (217 degrees in `camera.rs`), so many buildings showed their back or side.
 - What is not in the file is listed by the program itself (effects of particles, ways that people walk, the movement of crowds, and more).
 - The user's own Blender folder has the same files, sizes and times as before the runs.
 - NOT checked: the add-on's own panels in the open Blender by hand; other versions of Blender than 5.3; a computer without Blender.
+
+## "Export GLB" against the Python program (F22, 2026-12-28)
+
+Ten objects of each game written by both programs, without a window, and compared part by part: triangles, box and area of each surface where it stands in the first pose of its bones,
+its material with the size of each picture, tracks, names. A row counts surfaces (a mesh has one for each material).
+
+| object | surfaces, Python | ours | the same in both | materials, Python / ours | pictures, Python / ours | movement, ours (Python: none) | MB, Python / ours |
+|---|---|---|---|---|---|---|---|
+| 1800 `heavy_06` | 63 | 63 | 63 | 31 / 24 | 34 / 28 | 600 joints and parts, 29.7 s | 359 / 206 |
+| 1800 `heavy_02` | 44 | 43 | 42 | 30 / 22 | 37 / 25 | 130 joints and parts, 40.8 s | 163 / 100 |
+| 1800 `strongman` | 17 | 18 | 12 | 15 / 16 | 37 / 30 | 243 joints and parts, 12.0 s | 106 / 62 |
+| 1800 `harbor_14_01` | 121 | 208 | 120 | 30 / 31 | 61 / 62 | 363 joints and parts, 76.3 s | 198 / 121 |
+| 1800 `stage_theatre` | 83 | 75 | 43 | 67 / 43 | 85 / 72 | 610 joints and parts, 295.7 s | 289 / 133 |
+| 1800 `airship_agile_small` | 3 | 3 | 3 | 3 / 3 | 17 / 9 | 12 joints and parts, 10.0 s | 47 / 21 |
+| 1800 `flak_cannon_tower_platform_moderate` | 16 | 61 | 16 | 14 / 18 | 25 / 39 | 102 joints and parts, 9.6 s | 127 / 73 |
+| 1800 `residence_colony_01_tier01_normal_m_02` | 2 | 2 | 2 | 2 / 2 | 2 / 2 | 32 joints and parts, 1.5 s | 0.4 / 0.3 |
+| 1800 `residence_tier02_01` | 2 | 2 | 2 | 2 / 2 | 12 / 7 | none | 105 / 46 |
+| 1800 `battle_cruiser_2070_01` | 6 | 9 | 6 | 5 / 6 | 15 / 13 | 21 joints and parts, 1.7 s | 162 / 85 |
+| 117 `harbor_repair_crane` | 63 | 59 | 51 | 34 / 29 | 86 / 63 | 431 joints and parts, 50.3 s | 246 / 116 |
+| 117 `coliseum_naumachia` | 4637 | 20336 | 1994 | 633 / 443 | 687 / 614 | 28,839 joints and parts, 166.6 s | 2,135 / 1,066 |
+| 117 `onager` | 25 | 25 | 25 | 15 / 12 | 42 / 30 | 145 joints and parts, 5.7 s | 66 / 33 |
+| 117 `scorpion_large_01` | 14 | 14 | 14 | 8 / 9 | 35 / 23 | 82 joints and parts, 4.3 s | 11 / 6 |
+| 117 `volcano_main_performance_01` | 5 | 5 | 5 | 3 / 3 | 13 / 9 | none | 390 / 208 |
+| 117 `quadriga_front_01` | 17 | 25 | 17 | 13 / 18 | 21 / 29 | 260 joints and parts, 13.2 s | 33 / 19 |
+| 117 `marsh_drainage_pump` | 91 | 94 | 81 | 59 / 59 | 179 / 121 | 200 joints and parts, 20.9 s | 512 / 239 |
+| 117 `voada_ship_03` | 10 | 9 | 9 | 10 / 8 | 43 / 24 | 61 joints and parts, 3.8 s | 208 / 96 |
+| 117 `theatre_01` | 438 | 1483 | 214 | 240 / 213 | 385 / 361 | 2,336 joints and parts, 16.6 s | 1,092 / 553 |
+| 117 `tavern_01` | 380 | 406 | 136 | 262 / 192 | 415 / 357 | 2,772 joints and parts, 28.4 s | 935 / 472 |
+
+**Nothing that stands still is lost.** Every model that is not drawn by lot is in both files, as often and at the same place (furthest 0.002, areas alike). What is only in one of them:
+
+| what | in | why |
+|---|---|---|
+| people, animals and what they carry | both, others | drawn by lot at each start, in Python too: the theatre stage of Anno 1800 has 19 to 30 people from one start to the next. Ours takes the same lot for the same object, so a file made again is the same |
+| crowds (theatre 291, naumachia 4,161 figures) | ours | Python leaves the figures out that Anno 117 draws in one go |
+| flags of war, the quay under a harbour building, turrets, the second half of a chariot | ours | F18 and F20: the game mounts them |
+| the hole that a building cuts into ground or water | Python, as a surface with alpha 0 | nothing of it is ever seen; ours says it under "Not in the file" |
+| 19 pictures of glow | Python | each is black in every pixel |
+| a spoon in the hand of 4 priests (theatre) | Python | their script shows it for a thousandth of a second |
+| small kettles of `heavy_02`: 760 triangles for 1,824 | other | the .cfg names the model without a level: the game takes `_lod1` and never `_lod0` (`rust/files/src/game.rs`) |
+| a bush of the naumachia, 5 cm lower | other | ours is right: it goes down to the ground by its own height, 0.149. Python lowers it inside its own matrix, which is scaled by 0.64, and so by 0.095 only |
+
+What ours says more, or in another way:
+- the movement of the first sequence, lamps (`KHR_lights_punctual`), the strength of what glows (`KHR_materials_emissive_strength`);
+- the names of the nodes and materials as the game's files have them; Python calls them "armature" and "anno_default";
+- roughness, metal and shade in one picture for each material that has a normal picture, where Python writes one number for the material;
+- a colour brighter than 1 is in the picture, because glTF allows no factor above 1 (Python writes 1.2 to 3.5, which is not valid);
+- which materials show both sides: as the game draws them. Python has flat pictures on the ground on both sides, and flags, sails and cloth on one;
+- each picture once: together 3.7 GB for Python's 7.2.
+
+**Mended:** an object with such a hole was told as "39 of 40 parts", with a warning in the window and code 1 for `--ask glb`, although nothing had failed: 5 of these 20 objects. It counts no more.
+All 20 written again after that: code 0, every file the same in every byte.
+
+NOT compared: the colours in the pictures one by one, normals and places on the pictures, how another program shows the files.
