@@ -352,7 +352,8 @@ impl List {
     /// Whether the row there, a title too, is one of several that are chosen.
     pub fn has_several_at(&self, y: i32, place: &Rect, line: i32) -> bool {
         let own = self.key_of(self.row_at(y, place, line));
-        own.is_some_and(|own| self.several.borrow().contains(&own))
+        let several = self.several.borrow(); // Shift there and back leaves a single one in it
+        several.len() > 1 && own.is_some_and(|own| several.contains(&own))
     }
 
     /// Shift and an arrow, *by* one row: all from the chosen row to there; whether it could.
@@ -864,6 +865,10 @@ mod tests {
         assert_eq!(own.goes_to(3, &PLACE, 25).unwrap().file, "mill_0.cfg");
         assert_eq!(own.picked().len(), 4);
         assert!(own.goes_to(3 * 26 + 3, &PLACE, 25).is_none()); // it is shut
+        // Shift and the arrows there and back: the title alone, which has a menu of its own.
+        own.section_at(3, &PLACE, 25).unwrap();
+        assert!(own.extends(1, &PLACE, 25) && own.has_several_at(3, &PLACE, 25));
+        assert!(own.extends(-1, &PLACE, 25) && !own.has_several_at(3, &PLACE, 25));
         // Ctrl takes a title in and out too.
         own.press(26 + 3, &PLACE, 25, false).unwrap();
         own.adds(3 * 26 + 3, &PLACE, 25, false);
