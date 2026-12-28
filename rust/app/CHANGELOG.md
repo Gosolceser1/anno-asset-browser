@@ -60,6 +60,8 @@ Nothing yet.
 - "Set up add-on", a launch of Blender that failed, "Export GLB…" and a still picture by Blender that failed say in a box how they ended, as the Python window does. None of these boxes ever came. After "Export GLB…" the box offers the folder; it no longer opens by itself.
 - After Stop on "Launch Blender" the line at the bottom is empty again.
 - Anno 117: in Japanese, Korean and both kinds of Chinese an object was not found by typing the name one sees.
+- Ships that are a skin of another ship were shown without their guns: the five skins of the Battle Cruiser and the four of the Monitor have their turrets now, and four harbour defences of Anno 1800 their guns (56 of 59 objects with guns show them, before 39; three airship platforms have no place for one). A skin opened alone gets the guns of the first ship that lists it.
+- Anno 117: harbours, platforms, towers and gates have their catapults, scorpions and archers (14 buildings showed none).
 
 **Faster**
 - Close to a large building the program no longer draws what lies beside the picture, and the sun's shadow draws only what each part of it needs. In both games, most where a building is made of many pieces: the Hippodrome from close by takes 13 ms a picture instead of 25 (measured in a small picture); with all of it in view it is as fast as before.
@@ -90,7 +92,8 @@ Nothing yet.
 - "Into a black hole": dust can hang on after the hole has shut, and on a ship crates can stay in the air. The cause is found, the mend is not in yet.
 - The whirlwind's clouds show a regular pattern from the side and end flat at the top.
 - "Storm" shows on a house of Anno 117: the stone base disappears early.
-- Ships that are a skin of another ship (five Battle Cruisers and four Monitors of Anno 1800) and four harbour defences are shown without their guns; in Anno 117 the war machines and archers on towers, gates and harbours are not shown. Being mended.
+- Anno 117: at towers and gates the war machines and archers that the game shows only in a fight are shown always; the log says so, the window not yet. Where the game puts a ship's guns under a skin, and what it hides out of combat, was read from the files, not yet from the game's program.
+- Still missing on objects, counted: the quay or paving under buildings of Anno 1800 (165), flags of war (97), wagons behind vehicles (78 and 16), ruins (146 smoking in Anno 1800, 47 in Anno 117), mine rails (13), the storeys of skyscrapers (8), troops of Anno 117 (12), a wall gate (2). Being read from the games and built.
 - Anno 117: the voices follow the one language picked here. The game has a setting for speech apart from the texts; the program does not read it.
 - Anno 1800: a flag torn off in a show comes back to its pole a moment after the show, crumpled at first (seen on a pub's flag in "Blown up").
 - The flags and sails of Anno 1800 after their change were looked at in 4K on four objects (two flags, two ships) and are right at rest; the other 26 changed objects, and cloth in motion, were not looked at. The new black hole and whirlwind were looked at on small sheets only.
