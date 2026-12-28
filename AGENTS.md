@@ -271,6 +271,9 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
 - The user runs the program from this folder at any moment, also while you edit: every saved file must run.
 - **Versions are tracked (user rule, 2026-12-27).** A build that goes into `tools/bin` gets the next number (v0.0.9 was the first with one): `version`
   in `rust/app/Cargo.toml` and its part in the change log `rust/app/CHANGELOG.md` (Help > What's new shows it), in the same step. Only the main chat installs there.
+  Each installed version, from v0.0.15 on, also becomes a release on the user's GitHub (user, 2026-12-27, 21:35: "do we have
+  releases?", "and all documentations"): its tag, its part of the change log as the notes, the program with what it needs beside
+  it as one zip, and all documentation (`docs/`, `README.md`, the change log) as a second zip. Only the main chat makes it.
   Every helper writes the lines for it into its commit message (Added, Changed, Fixed, Faster, Known problems), in the user's words:
   what one sees, hears or can do; the main chat puts them into the file under "Not released yet" when it merges.
 - Ask before all-island runs (about 2 h). What takes longer than about 20 seconds runs in the background.
