@@ -274,6 +274,13 @@ impl Shown {
         self.renderer.moved(); // the maps are made anew
     }
 
+    /// What of the sun's map is drawn, to see where its time goes.
+    #[cfg(test)]
+    pub fn sun_costs(&mut self, own: anno_render::sun_sort::Costs) {
+        self.renderer.sun_costs = own;
+        self.renderer.moved();
+    }
+
     #[cfg(test)]
     pub fn told_of_wind(&self) -> Vec<String> {
         let gl = self.renderer.gl();

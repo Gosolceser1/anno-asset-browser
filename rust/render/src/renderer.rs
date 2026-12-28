@@ -36,7 +36,7 @@ use crate::sun::{Shining, SunMap};
 use crate::sun_fit;
 use crate::sun_parts::{Camera, Cut, Draws, Laid, SunParts};
 use crate::sun_shadow::SunShadow;
-use crate::sun_sort::{Asked, SunSort};
+use crate::sun_sort::{Asked, Costs, SunSort};
 use crate::table::{Command, More, Rows, Table, Use};
 use crate::targets::{Bound, Target};
 use crate::usual;
@@ -150,6 +150,8 @@ pub struct Renderer {
     pub casts_backs: bool,
     /// Anno 117: the parts of the sun's shadow ask its cells too. Not measured yet, so off.
     pub marks_cells: bool,
+    /// What of the sun's map is drawn; all, but for a measurement.
+    pub sun_costs: Costs,
     materials: Vec<Material>,
     /// Of each material whether it is left out.
     hidden: Vec<bool>,
@@ -966,6 +968,7 @@ impl Renderer {
             in_picture: None,
             casts_backs: false,
             marks_cells: false,
+            sun_costs: Costs::All,
             alike: Alike::default(),
             materials: Vec::new(),
             hidden: Vec::new(),
@@ -1469,6 +1472,7 @@ impl Renderer {
             none => none.insert(SunParts::new(&self.gl, cut.clone(), self.found)?),
         };
         parts.marks_cells = self.marks_cells;
+        let costs = self.sun_costs;
         let (gl, depth) = (&self.gl, &mut self.depth);
         let (things, bones, rounds) = (things!(self), &self.bones, &self.rounds);
         let is_known = knows(things, rounds, frame)
@@ -1503,6 +1507,7 @@ impl Renderer {
             Draws::Seen(into, through) => pass.draw(&self.seen[usize::from(through)], into, None),
             Draws::Sorts(own) => {
                 if let Some((sorter, reach)) = sorter.as_mut().zip(reach) {
+                    sorter.costs = costs;
                     sorted = pass.sorted(&self.casters, sorter, reach, own, casts_backs);
                 }
             }
@@ -1515,9 +1520,16 @@ impl Renderer {
                     front_only: !casts_backs,
                     is_lamp: false,
                 };
+                let is_painted = costs == Costs::All;
+                if !is_painted {
+                    unsafe { (gl.glEnable)(RASTERIZER_DISCARD) };
+                }
                 match &sorted {
                     Some(own) => pass.draw_sorted(own, light(), part),
                     None => pass.draw(&self.casters, &[0.0; 16], Some(light())),
+                }
+                if !is_painted {
+                    unsafe { (gl.glDisable)(RASTERIZER_DISCARD) };
                 }
                 for beside in beside.iter_mut() {
                     if let Err(why) = beside.casts_too(light()) {
