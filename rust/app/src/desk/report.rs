@@ -230,7 +230,10 @@ pub fn differences(own: &Checked, extra: &[String]) -> String {
 
 /// What an extracted folder has and the game does not.
 pub fn extra(all: &[String]) -> Vec<String> {
-    some("files are not in the game (of an older version, or added by hand)", all, Clone::clone)
+    // Pictures that an extraction converted are among them: the game has only the .dds.
+    let what =
+        "files are not in the game (converted pictures, of an older version, or added by hand)";
+    some(what, all, Clone::clone)
 }
 
 /// An archive in a table: its name, what is counted in it, and whether it is good.
