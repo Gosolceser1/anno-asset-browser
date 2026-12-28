@@ -158,6 +158,12 @@ before its Rust part is proven, `rust/app` uses it, and the user has seen it run
   ours, and what one sees or hears then), or "not used"; and **what finds it again** after a game update (the text it uses or its
   instruction bytes; `docs/shared/engine/engine-readers.md`, "When a game gets an update"). Old entries get this when their part
   is next used, the places our program reads first. Generated lists (`names/`, `engine-managers.tsv`) are indexes and are exempt.
+- **The engine's formulas are written out (user rule, 2026-12-28: "if engine has any math or calculations or furmulas we need to
+  have them in the notes too ... its important to keep").** Where the code at an address calculates something (a blend, a curve, a
+  distance, a time step, a limit, a random choice), the note holds the whole formula as one would write it on paper, with every
+  term named, its unit, where each number comes from (the instruction, a setting, a tag of the game data), the order of the steps,
+  and the range the result is kept in. `anno_research <game> short <address>` gives it as formulas already: copy what is proven,
+  never only "it scales by the distance". A formula of our own code that came from the exe names that note.
 
 ## 4. Data path
 
