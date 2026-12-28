@@ -104,6 +104,17 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   `CHATS/optimizations/handin/last/half-done/` (the scenario names, the archives in the game's index order), the old lists under
   "Archives" and "Optimizations" in the first entry, and the files of your row. Result: `CHATS/files/notes/plan.md`, at most 60 lines,
   as in D1. Message to `main`.
+- [ ] **F0 Ships are shown without their guns: FIRST, before F2 goes on** (user, 2026-12-27, about 20:30, with a picture of v0.0.14:
+  "check ships and everything what relate to guns. its missing guns"; the object: Anno 1800, "AnnoversatySkin Type01 Cruiser", its
+  round gun platforms stand empty). Goal: a ship, and everything else that carries guns (harbour defences, towers, Anno 117's ships
+  and war machines), is shown with the guns the game puts on it. Step 1, facts, no code: where each game names the guns of an object
+  (a tag of its cfg, a file beside it, or its asset in `assets.xml`: turrets, their models, the bones or dummies they sit on), each
+  game from its own files (`anno_research.exe both about turret`, `<game> tag`, `census`); and how many objects of each game have
+  such guns and show none in our program (a count, not one ship). Step 2: the mend where it lies in your files (reading it, handing
+  it on); what has to be drawn or placed is `drawing`'s (`model`): tell it the lines. A rule of the engine you cannot read from the
+  files goes to `main` as a decode job. Check: the count before and after; pictures without a window of five ships of Anno 1800 (this
+  cruiser among them) and of what Anno 117 has, looked at; unit tests for each game; `both apart` before and after. NOT part of it:
+  guns that shoot in a show (`shows`'s battery), unless the same reader is wrong there too: then say so.
 - [ ] **F2 The shows' sounds, which nobody has heard.** For every show of both games `--check <file.tga> --sounds` tells what plays,
   when and how loud. A table: every named sound is in the archives, is not near silence (three of Anno 1800 are known to be), begins
   with its cause and ends; a show with no sound at all is named. The eruption of the volcano has none yet: DeepSeek's answer of
