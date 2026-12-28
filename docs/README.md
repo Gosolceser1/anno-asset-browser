@@ -270,7 +270,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 | [`ANNO1800-RDA-SCAN.md`](anno1800/engine/resources/ANNO1800-RDA-SCAN.md) | Anno 1800: full RDA archive scan (2026-12-02) | 368 |
 | [`ANNO1800-READER-INVENTORY.md`](anno1800/engine/resources/ANNO1800-READER-INVENTORY.md) | Anno 1800: engine reader inventory (2026-12-02) | 769 |
 | [`ANNO1800-SOUND-MAP.md`](anno1800/engine/resources/ANNO1800-SOUND-MAP.md) | Anno 1800 Sound Map (Wwise banks and media) | 17 |
-| [`ANNO1800-STREAMING-MAP.md`](anno1800/engine/resources/ANNO1800-STREAMING-MAP.md) | Anno 1800 island page streaming map | 117 |
+| [`ANNO1800-STREAMING-MAP.md`](anno1800/engine/resources/ANNO1800-STREAMING-MAP.md) | Anno 1800 island page streaming map | 128 |
 
 ### `anno1800/engine/runtime/`
 
@@ -351,12 +351,12 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 | File | Title | Lines |
 |---|---|---|
 | [`cut-of-picture.md`](shared/plans/cut-of-picture.md) | S6: the cut of `picture.rs` (3,017 lines, read whole on 2026-12-27, commit 68c746e) | 40 |
-| [`engine-work-plan.md`](shared/plans/engine-work-plan.md) | Engine work plan (Anno 1800 + Anno 117) | 1,405 |
-| [`mail.md`](shared/plans/mail.md) | Mail between the chats (both games) | 346 |
-| [`python-to-rust.md`](shared/plans/python-to-rust.md) | What the Rust program still lacks: every Python file, one by one | 2,587 |
+| [`engine-work-plan.md`](shared/plans/engine-work-plan.md) | Engine work plan (Anno 1800 + Anno 117) | 1,411 |
+| [`mail.md`](shared/plans/mail.md) | Mail between the chats (both games) | 348 |
+| [`python-to-rust.md`](shared/plans/python-to-rust.md) | What the Rust program still lacks: every Python file, one by one | 2,735 |
 | [`show-effects-polish.md`](shared/plans/show-effects-polish.md) | Polishing the Show menu of the exploded view (Anno 117 and Anno 1800) | 1,065 |
 | [`showcase-video.md`](shared/plans/showcase-video.md) | Showcase video of the exploded view (Anno 117 and Anno 1800) | 174 |
-| [`work-lists.md`](shared/plans/work-lists.md) | The team's plan (both games) | 309 |
+| [`work-lists.md`](shared/plans/work-lists.md) | The team's plan (both games) | 318 |
 
 ### `shared/rules/`
 
