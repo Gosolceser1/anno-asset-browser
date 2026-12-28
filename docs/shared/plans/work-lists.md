@@ -24,7 +24,8 @@ to the owner of its crate or folder.
 | `shows` (the Show menu, the film camera, what moves: people, cloth, pieces) | `effects`, `crowd`, `cloth` | `airship`, `artillery`, `burns`, `camera_shake`, `carried`, `cast`, `cloud`, `collider`, `colors`, `cuts`, `debris`, `dusty`, `explosions`, `fades`, `fading`, `figure`, `film_ways`, `flung`, `flying`, `follows`, `guns`, `hand`, `hanging`, `hanging_sheets`, `in_turn`, `living`, `moves`, `noises`, `opened_frame`, `opening`, `opening_shot`, `own_bits`, `panes`, `picture`, `pieces`, `planned`, `recorder`, `rubble`, `same_piece`, `settles`, `sheet`, `shipped`, `show`, `show_numbers`, `splashes`, `strips`, `surprise`, `swings`, `thrown`, `together`, `views`, `volcano`, `ways_in`; `burn/`, `cloth/`, `figure/` | lent from `files`: `files/src/cloth/`; `docs/shared/plans/show-effects-polish.md` |
 | `files` (reads the games: archives, models, names, languages; sounds; export; Blender) | `files`, `sound`, `export` | `blender`, `card_facts`, `film_sounds`, `heard`, `installs`, `language`, `named`, `nothing`, `plays`, `shelf`, `slow_sounds`, `sounding`, `titles`; `naming/`, `project/`; `blender_sets_up.py` | `tools/blender-addons`, `tools/blender-scripts` (not changed before the user decides); `docs/shared/fixes/sound.md` |
 | `window` (the window, 1:1 with the Python one, and its double check) | none | `before`, `clock`, `dialog`, `journal`, `kept`, `saved`, `steps`, `system`, `taskbar`, `test_place`, `tour`, `window`, `wishes`; `desk/` | `docs/shared/plans/python-to-rust.md` |
-| `checks` (reads every branch before it is merged, measures leaks and speed, keeps our tools; changes no file of the others) | `research`, `binja`, `binja-host`, `bench` | none | the sources of `tools/dev` and its `README.md` |
+| `checks` (reads every branch before it is merged, measures leaks and speed, keeps our tools; changes no file of the others) | `research`, `binja`, `binja-host`, `bench` | none | the sources of `tools/dev` and its `README.md`; the marks `confirmed <date>` and `WRONG` under an answer of DeepSeek that the main chat asks it to check |
+| `deepseek` (OpenCode, in the main folder, not a session of the app; decodes in the two exes, writes only `.md`) | none | none | its answers in `docs/<game>/engine/` and `docs/shared/fixes/`, by its queue in `docs/shared/plans/engine-work-plan.md`; `docs/shared/plans/mail.md` |
 
 **Hub files.** `picture.rs` (about 2,900 lines, used by all) belongs to `shows` until it is cut by what it does (job S6). `main.rs`,
 `check.rs` and `usage.rs` belong to `main`: your module line, your `--check` branch and your switch ride in your commit as "Lines in
@@ -105,8 +106,9 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   as in D1. Message to `main`.
 - [ ] **F2 The shows' sounds, which nobody has heard.** For every show of both games `--check <file.tga> --sounds` tells what plays,
   when and how loud. A table: every named sound is in the archives, is not near silence (three of Anno 1800 are known to be), begins
-  with its cause and ends; a show with no sound at all is named (the eruption has none: it waits for a decode, leave it). Mend what
-  is wrong in your files. `--sounds` gets its line in `tools/dev/README.md` (`checks`'s file: send it the line). Check: the table in
+  with its cause and ends; a show with no sound at all is named. The eruption of the volcano has none yet: DeepSeek's answer of
+  19:38 stands in `docs/shared/fixes/sound.md` ("Anno 117: the volcano's eruption (job 68)"); read it again in the exe, then build
+  it. Mend what is wrong in your files. `--sounds` gets its line in `tools/dev/README.md` (`checks`'s file: send it the line). Check: the table in
   `docs/shared/fixes/sound.md`.
 - [ ] **F3 The names of the scenarios** (half done by the optimizations chat on v0.0.12): take what holds and write it on today's
   code, each game from its own files. Check: unit tests for each game, and `anno_research.exe both apart` before and after.
@@ -154,6 +156,9 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   with an error over a limit. Check: its numbers against the old pair on the same run.
 - [ ] **C4 The long run.** 100 openings on `main`, `theatre_01` and the Hippodrome among them; the table in
   `docs/shared/fixes/performance.md`; what grows goes to its owner.
+- [ ] **C6 DeepSeek's answers that a job waits for** (standing job, on the main chat's word). The main chat names the answer and
+  the helper that waits. Read the instructions it cites again in today's exe (`anno_research.exe <game> code <address>`), write
+  `confirmed <date>` or `WRONG, <date>: <what stands there>` under it in the doc, commit, and tell the helper and `main`.
 - [ ] **C5 Read each helper's commits before they are merged** (standing job, beside C1 to C4: a report is read within the hour).
   When a helper reports a commit: `git diff main...<its branch>`: does it do what its message says, only in its own files, section 2, both games, is the proof real? The verdict
   to `main` and to the helper: `OK`, or `BACK:` with the reason.
@@ -164,6 +169,8 @@ Chat: c1588313-3f7a-40af-82a7-b195e072e416
 
 - [>] v0.0.15: test the joined code as a whole, merge it into `main`, then build, picture checks, tours, the leak run, the change log,
   and install when the user's program is closed.
+- [>] DeepSeek: its queue in `engine-work-plan.md` is never empty and holds only what a helper's job waits for; its answers are saved
+  on `main` and passed on to the helper that waits.
 - [w] Merge each helper's commits after `checks` has read them (waits for the helpers, and for the user's word that the main chat may
   merge without asking each time).
 - [w] Delete the old chats' folders in `CHATS` when every helper has its `plan.md` (waits for D1, S1, F1, W1).

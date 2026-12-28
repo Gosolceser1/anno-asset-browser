@@ -230,9 +230,14 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
   - **Never idle.** A helper goes through its jobs in order without asking. A waiting build or picture runs in the background, and
     the same turn goes on with a job that needs no queue; several checks go into one queued job (user, 2026-12-26). Its jobs done: one
     message to `main`, which gives the next ones.
-- **`docs/shared/plans/mail.md` is DeepSeek's only** (it has no tool for messages): the helpers neither read nor write it since
-  2026-12-27, and the main chat reads it only while DeepSeek works. What DeepSeek writes under `docs/` in the main folder, the main
-  chat saves on `main` as it stands (a lead, not checked) before it merges anything.
+- **DeepSeek belongs to the team without the app's tools** (user, 2026-12-27, 20:05: "and dont forget about DeepSeek"). It works in
+  OpenCode in the main folder, through its queue in `docs/shared/plans/engine-work-plan.md`, and writes only `.md` under `docs/`
+  there. `docs/shared/plans/mail.md` is its only way to talk: only the main chat reads and answers it, the helpers neither read nor
+  write it. The main chat keeps the queue filled, saves what DeepSeek writes on `main` as it stands (a lead, not checked) and tells
+  the helper whose job waits for it. A helper that needs something decoded asks the main chat with one message (which file of ours
+  waits, what one sees or hears then); the main chat writes the job. Before a helper builds on an answer it reads the named
+  instructions again in today's exe (section 3) and writes `confirmed <date>` or `WRONG` at the place; `checks` does the same for an
+  answer the main chat asks it to check.
 - A job says five things: the goal and what the user will see then; the files (all the chat's own) and what is NOT part of it; what is
   known already (as leads: exe addresses to read at run time, never values to type in); the check that proves it done; and who gets
   the result. A job that leaves one out goes back to the main chat. What lasts goes into `docs/`.
