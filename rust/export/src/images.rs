@@ -28,12 +28,12 @@ pub enum Kind {
 /// What becomes of the alpha.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Alpha {
-    /// It stays in the picture where that can have one: PNG and TGA.
+    /// It stays in the picture where that can have one: all but JPG.
     Kept,
     LeftOut,
     /// A grey picture of its own, `..._alpha`; none when all of it is full.
     Apart,
-    /// The colours are multiplied by it. A PNG and a TGA have it too.
+    /// The colours are multiplied by it. The picture has it too where it can.
     MultipliedIn,
 }
 
@@ -125,24 +125,39 @@ fn times([red, green, blue, alpha]: [u8; 4]) -> [u8; 4] {
     [part(red), part(green), part(blue), alpha]
 }
 
-/// 24 bits for each pixel, the lowest line first.
-fn bmp(pixels: &[[u8; 3]], across: usize) -> Option<Vec<u8>> {
-    const HEAD: usize = 54;
-    let line = (across * 3).next_multiple_of(4);
+/// 24 bits for each pixel, the lowest line first; 32 with alpha, whose place a longer head tells
+/// (BITMAPV4HEADER: without it other programs leave the alpha out).
+fn bmp<const N: usize>(pixels: &[[u8; N]], across: usize) -> Option<Vec<u8>> {
+    const FILE: usize = 14;
+    const MASKS: [u32; 4] = [0xFF << 16, 0xFF << 8, 0xFF, 0xFF << 24]; // red, green, blue, alpha
+    const S_RGB: [u8; 4] = *b"BGRs";
+    let has_alpha = N == 4;
+    let head = if has_alpha { 108 } else { 40 };
+    let line = (across * N).next_multiple_of(4);
     let size = line.checked_mul(pixels.len() / across)?;
     let long = |own: usize| u32::try_from(own).ok().map(u32::to_le_bytes);
-    let mut found = Vec::with_capacity(HEAD + size);
+    let before = FILE + head;
+    let mut found = Vec::with_capacity(before + size);
     found.extend(b"BM");
-    for own in [HEAD + size, 0, HEAD, 40, across, pixels.len() / across] {
+    for own in [before + size, 0, before, head, across, pixels.len() / across] {
         found.extend(long(own)?);
     }
-    found.extend([1, 0, 24, 0]); // one plane, 24 bits
-    for own in [0, size, 0, 0, 0, 0] {
+    found.extend([1, 0, 8 * N as u8, 0]); // one plane
+    let kind = if has_alpha { 3 } else { 0 }; // as the masks say, or plain
+    for own in [kind, size, 0, 0, 0, 0] {
         found.extend(long(own)?);
+    }
+    if has_alpha {
+        MASKS.iter().for_each(|own| found.extend(own.to_le_bytes()));
+        found.extend(S_RGB);
+        found.resize(before, 0);
     }
     for row in pixels.chunks_exact(across).rev() {
-        row.iter().for_each(|&[red, green, blue]| found.extend([blue, green, red]));
-        found.resize(found.len() + line - across * 3, 0);
+        for &(mut pixel) in row {
+            pixel.swap(0, 2);
+            found.extend(pixel);
+        }
+        found.resize(found.len() + line - across * N, 0);
     }
     Some(found)
 }
@@ -168,6 +183,7 @@ fn tga<const N: usize>(pixels: &[[u8; N]], across: usize) -> Option<Vec<u8>> {
 fn whole(pixels: &[[u8; 4]], across: usize, kind: Kind) -> Result<Vec<u8>, String> {
     let own = match kind {
         Kind::Tga => tga(pixels, across),
+        Kind::Bmp => bmp(pixels, across),
         _ => png::packed(pixels.as_flattened(), across, 4),
     };
     own.ok_or("it is no whole picture".into())
@@ -214,7 +230,7 @@ fn convert(file: &Path, way: Way, made: &mut Made) -> Result<(), String> {
             .collect()
     };
     let has_alpha = own.own.iter().any(|pixel| pixel[3] < u8::MAX);
-    let can_keep = has_alpha && matches!(way.kind, Kind::Png | Kind::Tga);
+    let can_keep = has_alpha && way.kind != Kind::Jpg;
     let picture = match way.alpha {
         Alpha::Kept if can_keep => whole(&own.own, across, way.kind)?,
         Alpha::MultipliedIn if can_keep => {
@@ -310,11 +326,11 @@ mod tests {
             let made = convert_all(std::slice::from_ref(&source), way, &stop, |_| ());
             assert_eq!((made.pictures, made.alphas, made.failed.len()), (1, alphas, 0));
             let own = fs::read(folder.join("a.bmp")).unwrap();
-            let second = if alpha == Alpha::MultipliedIn { [25, 50, 100] } else { [50, 100, 200] };
-            assert_eq!(
-                (&own[54..57], &own[57..60], own.len()),
-                (&[50, 100, 200][..], &second[..], 62)
-            );
+            if alpha == Alpha::MultipliedIn {
+                assert_eq!(own[122..], [50, 100, 200, 255, 25, 50, 100, 128]);
+                continue;
+            }
+            assert_eq!((&own[54..60], own.len()), (&[50, 100, 200, 50, 100, 200][..], 62));
         }
         assert!(!source.exists());
         assert_eq!(
@@ -322,6 +338,15 @@ mod tests {
             [255, 255, 255, 128, 128, 128]
         );
         fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_bmp_keeps_its_alpha() {
+        let own = bmp(&[[200, 100, 50, 255], [9, 8, 7, 128]], 1).unwrap();
+        // Where the pixels begin, the head, the bits, and where the alpha lies.
+        assert_eq!((own[10], own[14], own[28], own[30]), (122, 108, 32, 3));
+        assert_eq!(own[66..70], [0, 0, 0, 0xFF]);
+        assert_eq!(own[122..], [7, 8, 9, 128, 50, 100, 200, 255]); // the lowest line first
     }
 
     #[test]

@@ -1195,7 +1195,46 @@ sounds were weakest in proof; since 2026-12-28 they are compared by running both
 - `_manifest.tsv`: Python writes a file once for each archive that has it and lists each time; Rust writes the last one alone. Checked for the
   cruiser: 26 such lines, the last line of all 53 files is the same.
 - Seconds, Python and Rust: 5.0 to 10.8 and 1.6 to 2.4 with most objects of 1800, 1.3 to 5.9 and 1.0 to 1.2 with 117. One run each.
-- Python ran without its Rust libraries, so it did all itself. Not compared: other sizes of the pictures, whole folders, pictures as PNG.
+- Python ran without its Rust libraries, so it did all itself. Not compared: other sizes of the pictures, whole folders. Pictures as PNG: F20 below.
+
+**Checksums and the check of archives, compared (F19, 2026-12-28).** `heavy_06` (1800, 57 files) and `tavern_01` (117, 829 files) extracted, then
+both programs over the same folder:
+
+| | Anno 1800 | Anno 117 |
+|---|---|---|
+| list of checksums (`hash`; `write-sums`), line by line | the same 57 | the same 829 |
+| each reads the list of the other one, folder whole | clean, both | clean, both |
+| one file changed in one byte, one missing, one foreign: by checksums | the same three named, both | the same three named, both |
+| the same folder against the game (`verify --manifest`; `folder --manifest`) | see below | see below |
+| all archives, 3 files of each tried (`check --deep 3`; `check`) | 38, each number the same | 44, each number the same |
+| a copy of an archive cut short, hurt in its list, hurt in its last block | the same verdict | the same verdict |
+
+- **Mended:** against the game with `--manifest` Rust said nothing of a foreign file, and "clean: yes" when that was all. The list of written
+  files also kept the foreign ones out (`extra`, `rust/files/src/inspect/trees.rs`).
+- Better in Rust: it finds the changed file, Python compares sizes there. A file that the game has and that extraction did not write is
+  "extra" in Python and not told in Rust.
+- Neither finds changed bytes in a file that is not packed: the archives hold no checksum of it. Python ends with 2 where Rust ends with 1.
+- Tried with `data5.rda`, `infotips.rda` and `file_browse_patterns.rda`, in a made-up game folder; the user's game was only read.
+
+**Extraction with pictures, compared (F20, 2026-12-28).** The ten objects of F17, `--convert-to png` and `--convert png`; the second one of each
+game also as TGA, JPG, BMP and with the two other choices for the alpha. texconv makes Python's pictures, `rust/export/src/images.rs` ours. So no
+two files have the same bytes; compared pixel by pixel, all of them:
+
+| | pictures | the same pixels | at most 1 of 255 apart | more |
+|---|---|---|---|---|
+| PNG, 1800, five objects | 77 | 73 | 4 | 0 |
+| PNG, 117, five objects | 480 | 410 | 70 | 0 |
+| TGA, `residence_tier02_01` and `tavern_01` | 175 | 151 | 24 | 0 |
+| PNG, alpha multiplied in, the same two | 175 | 151 | 24 | 0 |
+| BMP, the same two, after the mend | 175 | 151 | 24 | 0 |
+| JPG, the same two | 175 | 151 | 0 | 24; of the 12 that were listed at most 12, on average below 1 |
+
+- **Mended:** a BMP had no alpha and nobody said so; with "Delete the .dds files afterwards" it was gone. Now 32 bits where there is alpha.
+- Alpha as a file of its own: the colours are the same, Python leaves the alpha in the picture and makes no file. On purpose, as before.
+- Those 12 JPG are all heights (`…_height_0`); as PNG they are at most 1 apart. The other 12 were not looked at by name.
+- What is not converted is the same byte for byte. Rust has more pictures of 117: the coarse ones and twins, as in F17.
+- Seconds for the five objects as PNG: 1800 39.3 and 10.1, 117 31.3 and 8.9 (Python, Rust; one run).
+- Not compared: whole folders, cubes and volumes (21 samples, point 5 under "Assets"), how a paint program opens the BMP.
 
 ## Getting files out: extract, export, Blender, control by control (2026-12-27)
 
