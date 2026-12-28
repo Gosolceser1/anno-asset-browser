@@ -319,8 +319,12 @@ extracted files" is grey in a trial run, as in Python), `t1_tools` 28, `t2_repor
 | Check (F7), Compare with index, Audit descriptor chains | 38 archives; 441,372 paths, no difference; delta +0 | SAME |
 | Find, Show, Presets, Show in Assets | 190 matches, the first 30 shown; the layers of assets.xml; the search in the list | SAME |
 
-NOT SEEN yet: a converting run (Alpha, Delete .dds), Load order and the reports for Anno 117, Report… (F8), Check… and Compare… of folders,
-checksums, Locate…, Set up add-on, and the reports line by line.
+| Convert to png, Alpha "separate", Delete .dds after converting (`e4_converting`, 46 steps) | 50 of 50 pictures converted, 45 with an alpha of its own | SAME |
+| Check… of a folder, Write and Verify checksums… (`e4_converting`) | "verified 50 files are as in the game", then what is missing | SAME |
+| Anno 117 (`t3_tools117`, 36 steps): Check, Load order, Profiles, Compare with index, Audit, Find, Show, Test | 44 archives; 430,836 paths, no difference | SAME |
+
+NOT SEEN yet: Report… (F8), Compare… of two folders, Check for missing Blender files…, Locate…, Set up add-on, and the reports line by line.
+For the user to decide: "My own selection" with nothing in it starts the whole game (70 or 156 GB) without a question, in both programs.
 
 **What ends a job.** One fault was behind five of these rows: a job was begun as "launch Blender", shown as "Launch Blender", and that
 shown name was compared at its end, so nothing that hangs on the name ever happened.
