@@ -333,7 +333,7 @@ impl Together {
         let scene = &self.site.scene;
         let is_whirl = matches!(self.style.kind, Kind::Whirl);
         let (by, middle) = (Draws::Whirlwind(-1.0), scene.whole.middle());
-        is_whirl.then_some(Drawn { by, middle, size: scene.size })
+        is_whirl.then_some(Drawn { by, middle, size: scene.size, closes: 0.0 })
     }
 
     /// The clouds of the whirlwind that brings the pieces; it is over soon after the last of them.
