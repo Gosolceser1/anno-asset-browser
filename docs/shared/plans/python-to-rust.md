@@ -309,7 +309,9 @@ and 28: no step wrong; what they wrote was laid beside the table "The Assets pag
 
 | Folder, Types and Archive with a value, typed and Enter (`f1_filters`, 51 steps; one wrong, the tour's own) | heavy_06: 1 asset; with dds 40 files, with data12.rda 6; "Filters (2)"; each emptied again: all 166,042 rows | SAME |
 
-NOT SEEN in a tour yet: what Ctrl+K lists (it opened and shut); Copy archive name taken (it is in the menu); the wheel with Shift.
+| Copy archive name (`c1_card`) | "Copied: data22.rda" | SAME |
+
+NOT SEEN: what Ctrl+K lists (a tour only tells that the box would open: it asks for a hand on it); the wheel with Shift.
 
 **The Extract page, Tools and Output (W8, parts 2 and 3; what is NOT SEEN is listed below).** Tours of Anno 1800 (`e1_extract`: Anno 117), 2026-12-28, all with
 0 wrong steps but one, which was the tour's own: `e1_extract` 41 steps, `e2_extracting` 38, `e3_choices` 31 (its one wrong step: "Verify
@@ -353,7 +355,11 @@ step that did not work was the tour's own: "Undo" stands in the menu of a row as
 | Show only, Show all, H, Alt+H, Details and More (`i4_parts`, 46 steps) | the circles of the others go empty and full again; Details 8 lines, with More 66: every raw field of the material | SAME |
 | "Undo: Add to scene", Clear (`i4_parts`) | back to "1 asset · 35,677 triangles"; "Scene cleared · Ctrl+Z brings it back" | SAME |
 
-NOT SEEN yet: the card and the exploded view, a change in Arrange scene, Save and Load.
+| A click in the exploded view (`c1_card`, 49 steps, 0 wrong; a saved picture was looked at) | the piece has a blue outline, a frame and its name; "Shift+drag pushes a piece aside · Esc puts this one back"; a double click opens it alone | SAME |
+| Arrange scene, a change (`c1_card`) | x of the second object to 40, "Line up" puts both side by side again; the line at the bottom follows | SAME |
+| Arrange scene, a number with a comma | Python keeps the number before; Rust takes the comma as a point, as Light settings do in both | BETTER IN RUST, 2026-12-28 |
+
+NOT SEEN: what the card of a piece says (it is in no saved picture, and no tour tells it).
 
 **Bars, menus and keys (W8, parts 6 and 7, begun).** Tours `b1_bars` (51 steps; two wrong ones were the tour's: "Play sounds" is taken from the open
 menu) and `h1_frame` (57, 0 wrong), Anno 1800, 2026-12-28. Seen:
@@ -1518,9 +1524,25 @@ The largest difference first. "Debug report" is about one object, "Report for a 
 **Seen in the window (W8, part 13; `r13_reports`, 20 steps, 0 wrong, 2026-12-28), heavy_06 (1800) and tavern_01 (117), both reports read whole:** the head with the
 version of the program and of Windows, "output:", "Pictures" (2,097 of the object, 0.92 ms for the last), "running job:", "rows shown:", "cache:", the first
 100 lines of the Debug report, and in that "Lights, with those of the files in it: 13", "Clips that do not fit: 1", "In the colour of the owner: 2" and "Cloths in the
-wind: 0 in this .cfg, 0 in all". `w10_hidden`: "Shown here, in the game only in war: 1" (production_colony03_01) and "… only in a fight: 16" (roman_tower_01), ONLY IN RUST.
+wind: 0 in this .cfg, 0 in all". `w10_hidden`: "Shown here, in the game only in war: 1" (production_colony03_01) and "by the game's data hidden out of a fight: 16" (roman_tower_01; reworded 2026-12-28, as that rule is INFERRED from the name of the field), ONLY IN RUST.
 
-Not checked: no report of the Python program was laid beside ours for a real object; its lines were compared in the code. "Write a report" has a line for each of
+**Both reports of a real object side by side (W8, 2026-12-28):** the Debug report of Python (written without a window) and ours, for heavy_06 (1800) and tavern_01 (117).
+
+| Line | Python | Rust | |
+|---|---|---|---|
+| Verdict, sections of the .cfg (Models, Files, Decals ...) | "every placement resolved"; 6, 1, 1 / 2, 191, 2 | "every part was found"; the same numbers | SAME |
+| Lights | 13 / 18 | 13 / 18 | SAME |
+| Effects | 21 / 17 | 30 / 17 | 21 folds ten equal ones at one point into one; what Python draws is 30 as well: SAME |
+| Sequences of the object: loop, length, clips, sounds, condition bits | 1000 and 3000 / one of 8.87 s | the same | SAME |
+| What each model plays | parts 2, 5, 6 | the same three clips | SAME |
+| People, state Work of heavy_06 | 21 at 21 places | 21 at the same places | who stands there is drawn by lot in both: 9 of 21 the same |
+| People, tavern_01, shown and never shown | 90 + 21 = 111 | 82 + 29 = 111, the same number in each group | SAME; which ones stay away is drawn by lot in both |
+| Placed | 63 / 104, with the people and what they hold | 23 / 7, the object alone; people have their own part | DIFFERS, on purpose |
+| Hidden by the playing sequence | 133, all in the hands of people / 200: the 12 kinds it lists hang on a sequence of the people (184579073), it does not list 65 more | "Waiting for a state": 0 / 0, of the object alone | DIFFERS, on purpose |
+| Triangles, clips that do not fit, colour of the owner | - | told | ONLY IN RUST |
+| Walk speed of each person, the sequences of each person's own .cfg | told | - | MISSING IN RUST; Inspect tells the sequences when that person is opened |
+
+Not checked: other objects than these two. "Write a report" has a line for each of
 the 54 materials with its shader, pictures and triangles; three of them were read.
 
 MISSING IN RUST: no control. What both write into a GLB: under "Export GLB…". Not checked: whether both write the same bytes into a JPG or TGA, and whether Blender really opens behind.
