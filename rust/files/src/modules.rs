@@ -34,7 +34,9 @@ pub struct Module {
     pub name: String,
     /// Which limit of the owner counts it.
     pub kind: String,
-    /// Its looks that are shipped: of these the game takes one for each.
+    /// All looks that its asset names, in its order: a variation is a place in here.
+    pub looks: Vec<String>,
+    /// Those that are shipped: of these the game takes one for each.
     pub files: Vec<String>,
     /// Looks that its asset names and no archive has.
     pub lost: Vec<String>,
@@ -129,8 +131,8 @@ fn module(assets: &mut Assets, guid: i64, part: &Part, game: &Game) -> Module {
     let line = assets.line(guid);
     let kind = part.of(assets, &line).map(|own| own.value(KIND).trim().to_lowercase());
     let looks = assets.looks(&line).into_iter().next().unwrap_or_default();
-    let looks = looks.into_iter().filter(|own| !own.is_empty());
-    let (mut files, lost): (Vec<_>, Vec<_>) = looks.partition(|own| game.has(own));
+    let named = looks.iter().filter(|own| !own.is_empty()).cloned();
+    let (mut files, lost): (Vec<_>, Vec<_>) = named.partition(|own| game.has(own));
     let path = |own: &Node| {
         let own = down(own, &["values", "polygon", "path"]).map(|own| own.text.trim());
         own.filter(|own| !own.is_empty()).map(|own| resolved("", own)).into_iter().collect()
@@ -140,7 +142,7 @@ fn module(assets: &mut Assets, guid: i64, part: &Part, game: &Game) -> Module {
         files.extend(pieces(&format!("{}/", folder.trim_end_matches('/')), game));
     }
     let (name, kind) = (name(assets, guid), kind.unwrap_or_default());
-    Module { guid, name, kind, files, lost, folder, becomes: Vec::new() }
+    Module { guid, name, kind, looks, files, lost, folder, becomes: Vec::new() }
 }
 
 /// What items make of enclosures, in the order of the *text* of assets.xml, each once.

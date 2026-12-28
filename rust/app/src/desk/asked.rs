@@ -21,6 +21,7 @@ use super::{blender, command, is, missing, motions, mounted, patched, report, ve
 use crate::cast;
 use crate::installs;
 use crate::journal;
+use crate::owned;
 use crate::plays::Picks;
 use crate::project;
 use crate::shelf::Shelf;
@@ -145,6 +146,7 @@ pub(super) fn object(shelf: &Shelf, works: &Works, cfg: &str, picked: Option<i64
         Ok(own) => lines.extend(mounted::lines(&own.on(cfg, None, &shelf.game))),
         Err(why) => lines.push(format!("NOT FOUND: what is mounted on it: {why}")),
     }
+    lines.extend(owned::lines(shelf, cfg));
     let (moves, problems) = motions::report(shelf, cfg, picked, stops)?;
     if is_good && problems > 0 {
         // The first line must not promise more than the last one.
