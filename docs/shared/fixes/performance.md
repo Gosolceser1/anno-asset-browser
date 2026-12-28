@@ -24,6 +24,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [One depth, smaller pictures and shared work (Rust, 2026-12-26)](#one-depth-smaller-pictures-and-shared-work-rust-2026-12-26)
 - [The Hippodrome: what to change next (2026-12-27, from timings)](#the-hippodrome-what-to-change-next-2026-12-27-from-timings)
 - [Opening, told by the program itself (2026-12-27, D2)](#opening-told-by-the-program-itself-2026-12-27-d2)
+- [From the start to a list one can use (F21, F23, 2026-12-28)](#from-the-start-to-a-list-one-can-use-f21-f23-2026-12-28)
 
 ## Open issues
 
@@ -1268,7 +1269,7 @@ It makes no opening shorter. The same tour as for D2, on no screen; a compiler r
   stood still for about 5.2 and 4.2 s), `theatre_01` 111 and 118 ms (0.9 s). In all, before and after: Hippodrome 7.9 / 6.6 and 7.4 / 7.4 s, `theatre_01` 1.31 / 1.28 and 1.26 / 1.24 s: no slower. The 5.0 s above stand only
   for a driver without its store.
 
-## From the start to a list one can use (F21, 2026-12-28)
+## From the start to a list one can use (F21, F23, 2026-12-28)
 
 From the start of the program until the asset list is filled, told by its journal; window on no screen, 1900 x 1000. "cold": the archives thrown out of Windows' memory
 before each start; "warm": as they are. The program before and the one after ran in turns, 3 rounds; the average, and in brackets the slowest.
@@ -1291,3 +1292,22 @@ Other chats' jobs ran beside it, so single starts differ by up to 0.4 s; old and
 
 Proof that the list is the same: the whole list of each game written out before and after (section, name, label, number, all files of each row): equal in every byte.
 Who asks without the window (`--ask`, `--check`, `--extract`) does not read this. NOT measured: another computer, a slower disk; "cold" does not empty the disk's own memory.
+
+**The memory it cost, and most of it back (F23).** Same measure, F21 against F23, 3 rounds in turns in the same run as the table before:
+
+| | F21, cold / warm | F23, cold / warm | most memory: before F21 | F21 | F23 |
+|---|---|---|---|---|---|
+| Anno 1800 | 1.95 / 1.89 s | 1.84 / 1.77 s | 1,081 MB | 1,197 MB | 1,107 MB |
+| Anno 117 | 1.82 / 1.53 s | 1.70 / 1.62 s | 827 MB | 865 MB | 814 MB |
+
+The times of the two are the same within what single starts differ by; the memory is not.
+
+- An archive can hold many files in one piece. Where the piece is packed it has to be read whole. Four pieces of data8.rda are not packed, and one of them holds 1,866 .cfg in 41.8 MB: it
+  was in memory whole while they were read. A file of such a piece is read alone now (`archive.rs`).
+- The names that the files say (148,547 and 403,229) were kept as a text each; each different name is kept once now (`extract/named.rs`).
+- Why Anno 1800 stays about 25 MB over the old peak: the files are read while the catalogue is in the making, by all cores at once. The 16 largest of its files are 11 MB (Anno 117: 21 MB); the
+  rest is the names. Not taken apart further.
+- What is left of the time in Anno 117: 19,444 .cfg and .prp (706 MB) are read and searched, 0.5 to 1.0 s on a busy machine; the catalogue is 0.26 s (texts 0.08, assets 0.07). Mended there:
+  sorting the files by their place in the archives copied two texts for each comparison. What that brings is not in the table.
+
+Taking out files uses the same reader: 8,429 files of Anno 1800's production folder, 416 of them out of such pieces, are the same in every byte, and "Check archives" of Anno 1800 tells the same.
