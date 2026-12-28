@@ -86,7 +86,7 @@ use crate::noises;
 use crate::opening::{Kept, Opened, Opening, Opens};
 use crate::opening_times;
 use crate::own_bits::OwnBits;
-use crate::pace::{Paced, VSync};
+use crate::pace::{Late, Paced, VSync};
 use crate::panes::Panes;
 use crate::pieces::Pieces;
 use crate::planned;
@@ -399,6 +399,7 @@ impl Scene {
         let collider = Collider::new(card)
             .map_err(|why| crate::window::say(&format!("pieces do not hit each other: {why}")))
             .ok();
+        opening_times::took("the collider of the pieces");
         let block = Block { low: model.low, high: model.high };
         let framed = framed(&block, &model.flown);
         let folder = model.folder.take();
@@ -416,7 +417,7 @@ impl Scene {
         let ifo = Arc::clone(&model.plays.markers);
         let signs = Arc::clone(&model.plays.signs);
         let markers = ifo_lines::lines(&ifo, side, None);
-        opening_times::took("collider, explosions, walls");
+        opening_times::took("explosions, walls");
         // Both look at every triangle.
         let (made, covers, swings, ways, cuts, front) = std::thread::scope(|scope| {
             let covers = scope.spawn(|| beside::covers(&model, &pieces));
@@ -2731,7 +2732,10 @@ fn shows(
         &impl Fn(Timed),
     ),
 ) -> Result<Option<Box<Model>>, String> {
+    opening_times::goes_on(&model.times);
+    opening_times::took(opening_times::GOES);
     let card = Card::new(place)?;
+    opening_times::took("a new context of the card");
     let is_heard = std::env::args().any(|word| word == "--driver");
     let mut driver = is_heard.then(DriverLog::new).flatten();
     CARD.get_or_init(|| {
@@ -2775,8 +2779,11 @@ fn shows(
     let mut open = scene.opening.now;
     let mut settling = SETTLES;
     let mut gone = None;
+    opening_times::took("rest of the scene");
+    let mut late = Late::new();
     loop {
         let works = Instant::now();
+        late.did(0);
         if scene.model.without == Some(Without::Slower) {
             Without::works();
         }
@@ -2788,6 +2795,8 @@ fn shows(
             scene.camera.yaw += turns * (now - last);
             changed = true;
         }
+        late.did(1);
+        opening_times::took(opening_times::FIRST[0]);
         scene.draw_in_window()?;
         if let Some(own) = &mut driver {
             own.tells();
@@ -2800,7 +2809,12 @@ fn shows(
         let worked = works.elapsed().as_secs_f64();
         speed::counts(worked);
         mark(&mut scene.trace, trace::SCREEN);
+        late.did(2);
+        opening_times::took(opening_times::FIRST[1]);
         paced.shows(&card);
+        opening_times::took(opening_times::FIRST[2]);
+        let lines = [late.ends(), opening_times::opened()];
+        lines.iter().flatten().for_each(|own| crate::journal::notes(own));
         scene.trace.iter_mut().for_each(Trace::ends);
         if let (Some(finder), Some(trace)) = (&mut scene.finder, &mut scene.trace) {
             changed = true; // it needs one picture after the other
@@ -2833,6 +2847,7 @@ fn shows(
                     None => told.recv().map_err(|_| RecvTimeoutError::Disconnected),
                     Some(own) => told.recv_timeout(own),
                 };
+                late.wakes();
                 match first {
                     Ok(first) => Some(first),
                     Err(RecvTimeoutError::Timeout) => None,
@@ -2844,6 +2859,8 @@ fn shows(
                 let is_new = match order {
                     Told::Does(Event::Close) => return Ok(None),
                     Told::Shows(next) => {
+                        opening_times::goes_on(&next.times);
+                        opening_times::took(opening_times::WAITS);
                         let is_same = next.plays.is_same;
                         // Another animation begins anew; people go on in another state.
                         let goes_on = next.plays.picks.sequence == playing;

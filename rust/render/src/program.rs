@@ -1,10 +1,39 @@
 //! A program on the graphics card, and what its settings are set to.
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::ffi::{CString, c_char};
+use std::time::{Duration, Instant};
 
 use crate::gl::*;
 use crate::scene::{Settings, Value};
 use crate::usual;
+
+/// What a thread gave the driver of its time to build programs: to begin them, and to wait until they are done.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Spent {
+    pub time: Duration,
+    /// How many were begun.
+    pub programs: u32,
+}
+
+thread_local! {
+    static SPENT: Cell<Spent> = const { Cell::new(Spent { time: Duration::ZERO, programs: 0 }) };
+}
+
+/// All that this thread has spent so far.
+pub fn spent() -> Spent {
+    SPENT.get()
+}
+
+/// Do that, and count its time.
+fn counted<T>(programs: u32, does: impl FnOnce() -> T) -> T {
+    let since = Instant::now();
+    let done = does();
+    let own = SPENT.get();
+    let time = own.time + since.elapsed();
+    SPENT.set(Spent { time, programs: own.programs + programs });
+    done
+}
 
 const LONGEST_NAME: usize = 256;
 const LONGEST_TOLD: usize = 8192;
@@ -63,6 +92,10 @@ impl Begun {
 
     /// Of any kinds of shaders, each with its text.
     pub fn of(gl: &Gl, texts: &[(u32, &str)]) -> Self {
+        counted(1, || Self::begins(gl, texts))
+    }
+
+    fn begins(gl: &Gl, texts: &[(u32, &str)]) -> Self {
         unsafe {
             let id = (gl.glCreateProgram)();
             let one = |&(kind, text): &(u32, &str)| {
@@ -95,6 +128,10 @@ impl Begun {
 
     /// Wait until it is built. The program is in use afterwards.
     pub fn done(self, gl: &Gl) -> Result<Program, String> {
+        counted(0, || self.waits(gl))
+    }
+
+    fn waits(self, gl: &Gl) -> Result<Program, String> {
         let id = self.id;
         unsafe {
             let of = |own| told(own, COMPILE_STATUS, gl.glGetShaderiv, gl.glGetShaderInfoLog);
