@@ -1,7 +1,8 @@
 //! What each show of the program keeps: one object is opened and plays a show, then another object is opened that
 //! plays none. What the program holds then is compared with what it held there before the show. Each show comes
 //! several times one after the other: what the first one adds may be files that are kept on purpose, what the
-//! later ones add is lost.
+//! later ones add is lost. From one time to the next the memory goes up and down by some 60 MB, so what counts is
+//! the row `all`: the last time against the time before the first.
 use std::fmt::Write;
 use std::path::Path;
 use std::time::Duration;
@@ -78,7 +79,15 @@ fn level(samples: &[Sample], from: f64, until: f64) -> Option<[f64; 4]> {
     }))
 }
 
-/// The table: a row for each time that a show played.
+/// What is held more than *before*.
+fn row(name: &str, time: &str, most: &str, before: [f64; 4], after: [f64; 4]) -> String {
+    let [memory, card, handles, threads] = [0, 1, 2, 3].map(|kind| after[kind] - before[kind]);
+    format!(
+        "{name:40} {time:>4} | {most:>7} | {memory:+9.1} | {card:+7.1} | {handles:+7.0} | {threads:+7.0}\n"
+    )
+}
+
+/// The table: a row for each time that a show played, and one for all of them.
 fn told(opened: &[f64], samples: &[Sample], names: &[&str], times: usize) -> (String, bool) {
     let mut text = String::from(
         "What is held when the other object is there, against the time before the show.\n\
@@ -88,23 +97,26 @@ fn told(opened: &[f64], samples: &[Sample], names: &[&str], times: usize) -> (St
     // After the last one the program gives everything back and ends.
     let rest = |at: usize| level(samples, end(at)?, end(at + 1).unwrap_or(end(at)? + RESTS));
     let (mut before, mut is_whole) = (rest(2 * BEFORE - 1), true);
+    let mut first = before;
     let played = names.iter().flat_map(|own| (1..=times).map(move |time| (own, time)));
     for (number, (name, time)) in played.enumerate() {
         let at = 2 * (BEFORE + number);
         let after = rest(at + 1);
         let name: String = name.chars().take(40).collect();
-        let (Some(first), Some(last)) = (before, after) else {
+        if time == 1 {
+            first = before;
+        }
+        let (Some(own), Some(last)) = (before, after) else {
             _ = writeln!(text, "{name:40} {time:4} | was not measured");
             (before, is_whole) = (after.or(before), false);
             continue;
         };
-        let [memory, card, handles, threads] = [0, 1, 2, 3].map(|kind| last[kind] - first[kind]);
         let during = samples.iter().filter(|own| opened[at] <= own.at && own.at < opened[at + 1]);
         let most = during.map(|own| own.private).fold(0.0, f64::max);
-        _ = writeln!(
-            text,
-            "{name:40} {time:4} | {most:7.0} | {memory:+9.1} | {card:+7.1} | {handles:+7.0} | {threads:+7.0}"
-        );
+        text += &row(&name, &time.to_string(), &format!("{most:.0}"), own, last);
+        if let (true, Some(first)) = (time == times, first) {
+            text += &row(&name, "all", "", first, last);
+        }
         before = after;
     }
     (text, is_whole)
@@ -169,6 +181,7 @@ mod tests {
         let rows: Vec<&str> = text.lines().skip(2).collect();
         assert!(is_whole && rows[0].contains("1500 |     +20.0"), "{text}");
         assert!(rows[1].contains("1500 |      +0.0"), "{text}");
+        assert!(rows[2].contains(" all ") && rows[2].contains("+20.0"), "{text}");
         assert!(!told(&opened[..7], &samples, &["Fold"], 2).1);
     }
 }
