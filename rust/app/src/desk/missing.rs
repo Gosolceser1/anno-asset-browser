@@ -42,6 +42,7 @@ fn why(own: Unseen) -> &'static str {
         Unseen::TakenIn => "a sail that is taken in",
         Unseen::Off => "off while this plays, or its model is not drawn",
         Unseen::Unread => "leaves out a value whose usual one was NOT FOUND in the game's program",
+        Unseen::Collapsed => "fell down when the object became a ruin",
         Unseen::NotRolled => "the dice of its container chose another prop, or none",
     }
 }

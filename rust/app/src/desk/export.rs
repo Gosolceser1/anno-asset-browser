@@ -18,6 +18,7 @@ use super::State;
 use super::extract::usual_folder;
 use super::job::{End, Works};
 use super::report;
+use crate::as_ruin;
 use crate::cast::{self, Opening};
 use crate::dialog;
 use crate::dice::Dice;
@@ -55,16 +56,22 @@ impl Of {
         let one = |cfg: &str, place| {
             let (opening, mounts) = opened(shelf, cfg, picks, &mut lines.borrow_mut());
             let dice = Dice::fixed(cfg);
+            let ruin = as_ruin::of(cfg, picks, &shelf.game, &|| dice.roll());
+            let mounts =
+                ruin.as_ref().map_or(mounts.clone(), |own| own.mounts(&mounts, &shelf.game));
             let play = Play {
                 sequence: picks.sequence.or(opening.starts),
                 preferred: opening.names.preferred(),
+                placed: ruin.as_ref().map_or(0, |own| own.raised),
                 ..Play::default()
             };
             let ground = picks.height();
             let wish = Wish { play, variant: 0, ground, random: &|| dice.roll() };
-            let (people, state) = (opening.people.as_deref(), picks.state);
+            let people = opening.people.as_deref().filter(|_| ruin.is_none());
+            let state = picks.state;
             let around = Around { mounts: &mounts, people, state, place, ..Around::default() };
-            let mut found = whole(cfg, &around, &wish, &shelf.game);
+            let mut found =
+                whole(ruin.as_ref().map_or(cfg, |own| &own.file), &around, &wish, &shelf.game);
             if picks.level.is_some() {
                 takes_level(picks.level, &mut found, &shelf.game);
             }

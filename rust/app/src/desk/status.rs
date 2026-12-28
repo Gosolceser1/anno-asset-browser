@@ -80,6 +80,11 @@ pub fn lasts(text: &str) -> bool {
     text.ends_with('…') || WORK.iter().any(|own| small.starts_with(own))
 }
 
+/// Whether *text* says that an object is being opened.
+pub fn opens(text: &str) -> bool {
+    text.starts_with("Opening ") && text.ends_with('…')
+}
+
 /// Whether *text* says that something is wrong.
 pub fn is_problem(text: &str) -> bool {
     let small = text.to_lowercase();
@@ -112,6 +117,7 @@ mod tests {
         assert_eq!(sentence("rdm4 is there"), "rdm4 is there");
         assert_eq!(sentence(".cfg only"), ".cfg only");
         assert!(lasts("Opening Bakery…") && lasts("Loading 3 of 4") && !lasts("Copied"));
+        assert!(opens("Opening Bakery…") && !opens("Opening Bakery") && !opens("Loading…"));
         assert!(is_problem("The log was not saved") && is_problem("Not found: x"));
         assert!(!is_problem("nothing is dismissing it") && !is_problem("Copied"));
     }

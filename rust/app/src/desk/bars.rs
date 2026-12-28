@@ -540,13 +540,32 @@ impl Choose {
     }
 }
 
+/// The one of `looks` that is the ruin; no state has that number.
+pub const RUIN: i64 = i64::MIN;
+
+/// What the box of states has to choose from: those of its people, and the ruin where the game has one.
+pub fn looks(plays: &Plays) -> Vec<Choice> {
+    let mut all = plays.states.clone();
+    if plays.has_ruin {
+        if all.is_empty() {
+            all.push(Choice { id: plays.state, text: "Intact".into() });
+        }
+        all.push(Choice { id: RUIN, text: AS_RUIN.into() });
+    }
+    all
+}
+
+pub const AS_RUIN: &str = "As a ruin";
+
 /// What the object plays.
 fn boxes(line: &Line, plays: &Plays) -> Vec<Choose> {
     let picked = plays.picks.sequence;
     let ship = plays.picks.ship.or(plays.ships.first().map(|own| own.id));
+    let looks = looks(plays);
+    let look = if plays.picks.is_ruin { RUIN } else { plays.state };
     let own = [
         ("Animation", &plays.sequences, picked, GAME_DEFAULT, Does::Sequences),
-        ("State", &plays.states, Some(plays.state), "", Does::States),
+        ("State", &looks, Some(look), "", Does::States),
         ("Ship", &plays.ships, ship, "", Does::Ships),
     ];
     let own = own.into_iter().filter(|own| !own.1.is_empty());
