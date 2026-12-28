@@ -151,6 +151,19 @@ before its Rust part is proven, `rust/app` uses it, and the user has seen it run
   stands there>`. A wrong note is marked where it stands and not deleted, so that nobody builds on it again. What was not
   read again is INFERRED, whatever label it carries. Confirm decompiler output against the raw disassembly.
 - Reconstruct the real execution graph first; never create classes or behaviour because a checklist names them.
+- **An address never stands alone (user rule, 2026-12-28: "give alittle notes what each adress and bites do make sure we know how
+  engine works ... not just collecting adresses and bites").** Wherever an address or a byte pattern is written (a doc, a job's
+  answer, a comment beside a reader in our code), three things stand with it: **what the code there does** in the engine, in one
+  sentence a newcomer understands (who calls it, what it takes, what it decides); **what our program uses it for** (the file of
+  ours, and what one sees or hears then), or "not used"; and **what finds it again** after a game update (the text it uses or its
+  instruction bytes; `docs/shared/engine/engine-readers.md`, "When a game gets an update"). Old entries get this when their part
+  is next used, the places our program reads first. Generated lists (`names/`, `engine-managers.tsv`) are indexes and are exempt.
+- **The engine's formulas are written out (user rule, 2026-12-28: "if engine has any math or calculations or furmulas we need to
+  have them in the notes too ... its important to keep").** Where the code at an address calculates something (a blend, a curve, a
+  distance, a time step, a limit, a random choice), the note holds the whole formula as one would write it on paper, with every
+  term named, its unit, where each number comes from (the instruction, a setting, a tag of the game data), the order of the steps,
+  and the range the result is kept in. `anno_research <game> short <address>` gives it as formulas already: copy what is proven,
+  never only "it scales by the distance". A formula of our own code that came from the exe names that note.
 
 ## 4. Data path
 
@@ -252,7 +265,7 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
 
 - **Heavy work waits for its turn by itself**, one job per chat, started in the background (a user rule, 2026-12-25: the PC froze from too many):
   `tools/dev/quietly.exe build <command>` for builds, tests, checks (four at once); `picture` for the viewer without a window (`--check`);
-  `unseen` for a window on no screen (`--tour <file>` uses every button by name); `look` for a window, a film or a measurement of speed (alone).
+  `unseen` for a window on no screen (`--tour <file>` uses every button by name): two at once, or one beside a picture, each with its own settings folder (APPDATA), and who begins beside another needs 10 GB free; `look` for a window, a film or a measurement of speed (alone). A measurement of memory whose level matters also runs alone: beside another run it still tells a leak from none, but the level is 130 to 200 MB off (trial of 2026-12-28).
   While the user has `tools/bin` open, all but `build` wait. A job short of memory is held back and goes on later, not ended (user rule, 2026-12-27): no chat ends jobs for memory itself. Exit code 75: no turn in 90 minutes for what draws (`picture`, `unseen`), in 30 for `build` and `look` (who waits is told who has the turn and since when), or ended as the last way out; ask again. Details: `tools/dev/README.md`.
 - Memory (user rule, 2026-12-25): never more than **30 GB** in use of the 31.6, all together, or Windows freezes. When it is short, end your own job
   and only that.

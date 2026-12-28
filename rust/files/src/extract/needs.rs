@@ -3,7 +3,7 @@
 //!
 //! The twin of `_collect_dependencies` in app/anno_rda_extract.py, with two differences: a name counts also when it is
 //! relative to the .cfg, and Anno 117 gets the copy of a .cfg that it loads in place of the named one.
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::OnceLock;
 
 use crate::cfg::{Node, resolved};
@@ -62,6 +62,43 @@ fn sizes(game: &Game, found: String, which: Pictures) -> Vec<String> {
     vec![own.next().unwrap_or(found)]
 }
 
+/// Whether the ending of *name* is one of these.
+fn is_one(name: &str, endings: &[&str]) -> bool {
+    let own = ending(name);
+    endings.iter().any(|one| own.eq_ignore_ascii_case(one))
+}
+
+/// The files that the elements of a .cfg or .prp name, each once. The texts are those that `Node::read` gives them;
+/// only, no tree is made of the many that name no file: the list of a game asks up to 19,000 files.
+fn named(text: &str) -> HashSet<&str> {
+    let mut found = HashSet::new();
+    let mut rest = text;
+    // The text of an element is the first that stands in it, before what it holds.
+    let mut is_open = true;
+    while let Some(start) = rest.find('<') {
+        let (before, tag) = rest.split_at(start);
+        let before = before.trim();
+        if is_open && !before.is_empty() {
+            is_open = false;
+            if is_one(before, &PICTURES) || is_one(before, &OTHERS) || is_one(before, &[EFFECT]) {
+                found.insert(before);
+            }
+        }
+        if let Some(comment) = tag.strip_prefix("<!--") {
+            rest = comment.find("-->").map_or("", |end| &comment[end + 3..]);
+            continue;
+        }
+        let Some(end) = tag.find('>') else { break };
+        let inside = &tag[1..end];
+        rest = &tag[end + 1..];
+        if !inside.starts_with(['?', '!']) {
+            // The group of a material, `<Normal [ModelCommon]>`, is its text.
+            is_open = !inside.starts_with('/') && !inside.ends_with('/') && !inside.contains(" [");
+        }
+    }
+    found
+}
+
 /// What single files name.
 pub(super) struct Search<'a> {
     game: &'a Game,
@@ -80,17 +117,13 @@ impl<'a> Search<'a> {
         Self { game, pictures, rocks, found: Needs::default() }
     }
 
-    fn names(&mut self, file: &str, node: &Node) {
-        let named = node.text.trim();
-        let kind = ending(named).to_lowercase();
-        let is_picture = PICTURES.contains(&kind.as_str());
-        if is_picture || kind == EFFECT || OTHERS.contains(&kind.as_str()) {
+    fn names(&mut self, file: &str, text: &str) {
+        for named in named(text) {
             let found = self.game.pick(&resolved(file, named));
-            let which = if is_picture { self.pictures } else { Pictures::Full };
+            let which = if is_one(named, &PICTURES) { self.pictures } else { Pictures::Full };
             let found = found.into_iter().flat_map(|own| sizes(self.game, own, which));
             self.found.files.extend(found);
         }
-        node.children.iter().for_each(|one| self.names(file, one));
     }
 
     /// A rock that leaves a texture out gets that of its effect.
@@ -120,10 +153,9 @@ impl<'a> Search<'a> {
             self.found.unread.push((file.into(), "it is no text".into()));
             return self.found;
         }
-        let root = Node::read(&text);
-        self.names(file, &root);
-        if file.ends_with(".prp") {
-            self.rock(&root);
+        self.names(file, &text);
+        if self.rocks.is_some() && file.ends_with(".prp") {
+            self.rock(&Node::read(&text));
         }
         let Some(stem) = file.strip_suffix(".cfg") else { return self.found };
         self.found.cfgs += 1;
@@ -181,4 +213,60 @@ pub fn needs(game: &Game, roots: &[impl AsRef<str>], pictures: Pictures) -> Need
         }
     }
     all
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The same by the tree of all elements.
+    fn by_tree<'a>(own: &'a Node, found: &mut HashSet<&'a str>) {
+        let kind = ending(own.text.trim()).to_lowercase();
+        let kinds = PICTURES.iter().chain(&OTHERS).chain([&EFFECT]);
+        if kinds.into_iter().any(|own| *own == kind) {
+            found.insert(own.text.trim());
+        }
+        own.children.iter().for_each(|one| by_tree(one, found));
+    }
+
+    #[test]
+    fn a_text_names_what_its_elements_say() {
+        let text = "<A><F> a/x.CFG </F><F>a/x.CFG</F><!-- <F>no.dds</F> --><N [M]>no.dds</N>\
+            <T>x.psd<B/>no.dds</T><T><B>1</B>no.dds</T><E><!-- y -->y.rdp</E><W>word</W></A>";
+        assert_eq!(named(text), HashSet::from(["a/x.CFG", "x.psd", "y.rdp"]));
+        let tree = Node::read(text);
+        let mut own = HashSet::new();
+        by_tree(&tree, &mut own);
+        assert_eq!(named(text), own);
+    }
+
+    /// ANNO_GAMES: folders, `;` between them.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn every_file_names_what_its_tree_does() {
+        for path in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(path.as_ref()).unwrap();
+            let all: Vec<String> =
+                game.names().filter(|own| names_others(own)).map(str::to_string).collect();
+            let found = game.each_named(all.iter(), |_, bytes| {
+                let text = String::from_utf8_lossy(bytes);
+                let (tree, mut own) = (Node::read(&text), HashSet::new());
+                by_tree(&tree, &mut own);
+                (named(&text) == own, own.len())
+            });
+            let is_bad = |own: &&(String, Result<(bool, usize), String>)| {
+                own.1.as_ref().is_ok_and(|own| !own.0)
+            };
+            let bad: Vec<_> = found.iter().filter(is_bad).collect();
+            let names: usize = found.iter().filter_map(|own| Some(own.1.as_ref().ok()?.1)).sum();
+            let unread = found.iter().filter(|own| own.1.is_err()).count();
+            println!(
+                "SAID {path}: {} files, {names} names, {unread} not read, {} not alike {:?}",
+                found.len(),
+                bad.len(),
+                bad.first()
+            );
+            assert!(bad.is_empty() && names > 0);
+        }
+    }
 }

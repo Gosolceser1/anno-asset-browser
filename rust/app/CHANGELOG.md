@@ -10,7 +10,25 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ## Not released yet
 
-Nothing yet.
+### Changed
+- A soldier of Anno 117 has a box "Troop" in the view; it said "Ship".
+- Arrange scene takes "7,5" like "7.5"; a number with a comma was passed over before.
+- The Debug report of towers and gates of Anno 117 says "Shown here, by the game's data hidden out of a fight"; it claimed more
+  than is known.
+
+### Fixed
+- A GLB of an object that cuts a hole into ground or water (docks, ships with an inside, pumps) is no longer called incomplete
+  when nothing failed; and one whose hole could not be read is no longer called complete.
+- When a folder for Blender is missing, the message names only the one that is missing.
+- The program no longer says that some quay tiles may carry another picture: the rule for them is read from the game.
+
+### Faster
+- The asset list is there sooner after the start: Anno 1800 in 1.95 s instead of 2.55, Anno 117 in 1.82 s instead of 2.98.
+- Whatever reads many files: taking out all buildings of Anno 117 in 12.7 s instead of 13.6, "Check archives" in 1.1 s instead of 1.9.
+
+### Known problems
+- While the list fills, Anno 1800 needs about 25 MB more memory than before (1,107 MB instead of 1,081); Anno 117 needs less.
+- At the cut corners of some quays a triangle of ground picture still hangs past the wall.
 
 ## v0.0.16, not installed yet (built 2026-12-28; waits for the mend of the growing memory)
 

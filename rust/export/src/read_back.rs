@@ -14,6 +14,9 @@ const OF_1800: [&str; 5] = [
     "data/dlc03/graphics/vehicles/husky_sled/husky_01.cfg",
     "data/graphics/props/flags/animated_flags/flag_anim_horizontal_var13.cfg",
 ];
+/// Each cuts a hole into ground or water.
+const HOLE_1800: &str = "data/graphics/buildings/production/heavy_02/heavy_02.cfg";
+const HOLE_117: &str = "data/base/graphics/celtic/units/ships/voada_ship/voada_ship_03.cfg";
 const OF_117: [&str; 5] = [
     "data/base/graphics/roman/buildings/residences/residence_tier01_01/residence_tier01_01.cfg",
     "data/base/graphics/roman/buildings/public/theatre/theatre_01.cfg",
@@ -195,6 +198,44 @@ fn what_is_written_is_what_the_game_has() {
         lost.extend(all.iter().filter_map(|name| differs(&game, name, &[])));
     }
     assert!(lost.is_empty(), "{}", lost.join("\n"));
+}
+
+/// What only cuts a hole is left out on purpose and does not count; a hole whose mesh cannot be read has failed.
+#[test]
+#[ignore = "needs both games"]
+fn a_hole_counts_only_when_its_mesh_cannot_be_read() {
+    let folders = std::env::var("ANNO_GAMES").unwrap();
+    for folder in folders.split(';') {
+        let game = Game::open(folder.as_ref()).unwrap();
+        let name = if game.which == Which::Anno1800 { HOLE_1800 } else { HOLE_117 };
+        let wish = Wish { play: Play::default(), variant: 0, ground: 0.0, random: &|| 0 };
+        let all = whole(name, &Around::default(), &wish, &game).all;
+        let holes: Vec<_> = all.iter().filter(|own| is_hole(own)).collect();
+        assert!(!holes.is_empty(), "{name} cuts no hole");
+        let order = Order {
+            name,
+            starts: None,
+            preferred: vec![],
+            around: Around::default(),
+            parts: None,
+            random: &|| 0,
+            side: Some(256),
+        };
+        let counts = |is_broken: bool| {
+            let mut own = Maker::new(&game, &order);
+            if is_broken {
+                let mesh = holes[0].mesh.to_lowercase();
+                own.models.insert(mesh, Err("not readable".into()));
+            }
+            own.parts(&order, &AtomicBool::new(false), &mut |_| ()).unwrap();
+            (own.report.placed, own.report.all)
+        };
+        let (placed, many) = counts(false);
+        assert_eq!((placed, many), (all.len() - holes.len(), placed), "{name}");
+        let is_same = |own: &&&Part| own.mesh.eq_ignore_ascii_case(&holes[0].mesh);
+        let broken = holes.iter().filter(is_same).count();
+        assert_eq!(counts(true), (placed, placed + broken), "{name}");
+    }
 }
 
 /// The same with guns, a flag of war, storeys, wagons, a quay, a crew and a troop; and that each of them brings parts.
