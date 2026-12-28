@@ -252,7 +252,7 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
 - **Heavy work waits for its turn by itself**, one job per chat, started in the background (a user rule, 2026-12-25: the PC froze from too many):
   `tools/dev/quietly.exe build <command>` for builds, tests, checks (four at once); `picture` for the viewer without a window (`--check`);
   `unseen` for a window on no screen (`--tour <file>` uses every button by name); `look` for a window, a film or a measurement of speed (alone).
-  While the user has `tools/bin` open, all but `build` wait. A job short of memory is held back and goes on later, not ended (user rule, 2026-12-27): no chat ends jobs for memory itself. Exit code 75: no turn in 30 minutes, or ended as the last way out; ask again. Details: `tools/dev/README.md`.
+  While the user has `tools/bin` open, all but `build` wait. A job short of memory is held back and goes on later, not ended (user rule, 2026-12-27): no chat ends jobs for memory itself. Exit code 75: no turn in 90 minutes for what draws (`picture`, `unseen`), in 30 for `build` and `look` (who waits is told who has the turn and since when), or ended as the last way out; ask again. Details: `tools/dev/README.md`.
 - Memory (user rule, 2026-12-25): never more than **30 GB** in use of the 31.6, all together, or Windows freezes. When it is short, end your own job
   and only that.
 - Rust: from the `rust/` of your own worktree, `cargo build --release --offline -j 4 -p <crate>`, with `CARGO_TARGET_DIR` in your own scratch folder, never in the project. A
