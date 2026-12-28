@@ -476,6 +476,8 @@ struct State {
     measures: RefCell<Option<[String; 2]>>,
     /// What the page says while an object is read; None: it takes no time yet.
     step: RefCell<Option<(String, f64)>>,
+    /// Its "Opening …", and what is said once it is really drawn.
+    drawn: RefCell<Option<[String; 2]>>,
     picked: RefCell<Picked>,
     opened: Cell<Opened>,
     sliced: Cell<SliceTool>,
@@ -805,6 +807,7 @@ impl Desk {
             asks_texts,
             measures: RefCell::default(),
             step: RefCell::default(),
+            drawn: RefCell::default(),
             picked: RefCell::default(),
             opened: Cell::default(),
             sliced: Cell::default(),
@@ -1289,6 +1292,23 @@ impl State {
         }
         *self.says.borrow_mut() = what;
         self.lay_out();
+    }
+
+    /// Its file is read, but the card may still take seconds for it: "Opening …" stays until then.
+    fn says_when_drawn(&self, what: String) {
+        let says = self.says.borrow().clone();
+        if self.plays.borrow().is_same || !status::opens(&says) {
+            return self.say(what);
+        }
+        self.drawn.replace(Some([says, what]));
+    }
+
+    /// The first picture of it is there. What was said since then stays: that it cannot be drawn.
+    fn is_drawn(&self) {
+        let Some([opening, what]) = self.drawn.take() else { return };
+        if *self.says.borrow() == opening {
+            self.say(what);
+        }
     }
 
     fn keeps(&self, name: &str, value: &str) {
@@ -2557,6 +2577,7 @@ impl State {
         self.has_thumbs.set(false);
         self.has_images.set(false);
         self.say(format!("Opening {}…", lead.name));
+        self.drawn.take();
         self.step.take(); // that of the one before
         let own = Object { which, lead, file: file.clone(), is_shown, why: String::new() };
         self.object.replace(Some(own));
@@ -2638,13 +2659,14 @@ impl State {
                     });
                     self.shown(&file, read);
                     if has_lost {
-                        self.say(status::LOST.into());
+                        self.says_when_drawn(status::LOST.into());
                     }
                     self.arranged();
                     self.lay_out();
                 }
                 News::Measures(own) => {
                     self.measures.replace(Some(own));
+                    self.is_drawn();
                     self.lay_out();
                 }
                 News::Picked(own) => self.hears_picked(own),
@@ -3048,10 +3070,10 @@ impl State {
                 }
                 journal::notes(&format!("{} is shown", own.file));
                 if self.is_scene() {
-                    self.say(self.scene_told());
+                    self.says_when_drawn(self.scene_told());
                 } else {
                     let from = self.plays.borrow().from.clone();
-                    self.say(from); // the user would ask why a lone model looks so
+                    self.says_when_drawn(from); // the user would ask why a lone model looks so
                 }
             }
             Err(why) => {
