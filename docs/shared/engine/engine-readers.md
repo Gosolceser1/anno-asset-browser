@@ -45,3 +45,34 @@ Entries are in the order they were written. A later entry can correct an earlier
 - `sea_surface`: removed typed `SEA_SETTINGS`/`SEA_TURBIDITY`/`SEA_REFLECTIVITY`; browser installs a `material_schema` provider for ModelWater/ModelCommon; `sea_factor` uses only ambient WaterColorDeep (NF skips the sea draw); viewer-only geometry constants remain listed.
 - `plant_wind_117/1800`, `viewer_cloth`: removed typed plant/river defaults and `AMBIENT_WIND`/`WIND_STRENGTH` 1.111; defaults come from ModelPlant+ModelCommon schema, WindStrength from the ambient document (`game_lighting.wind_strength`), cWindColorBoost/PROP_TINT from PRP merged with effect template; missing values report NF and disable wind/tint. Direction remains the documented base heading 0 (+X) because no render reader consumes `<WindDirection>` (water map §10.3).
 - Trace list above records every remaining typed value by module with its source or required decode; biggest remaining gap is still the transcribed GLSL (no shipped `.fxo` pipeline yet).
+
+## When a game gets an update (2026-12-28)
+
+An update builds the exe anew: nearly every address moves. What that does, and what to do, in this order.
+
+**What survives by itself.**
+- The program. It never trusts an address alone: each value is read through `Program::located` (`rust/files/src/program.rs`), which
+  looks for the instruction bytes at the address of the build that was analysed and, when they are not there, in all code of the exe;
+  they count only if they are there once. Moved code is found again; code that was built differently is `NOT FOUND` and is not drawn
+  (AGENTS.md section 2). A wrong number cannot come of it.
+- The texts of the exe (tags, setting names, log lines): they keep their wording, only their address moves. The five name lists of each
+  game (`docs/<game>/engine/names/`) are written anew in a second: `tools/dev/anno_research.exe <game> names <folder>`.
+- What a doc says a function does. The rule stays true until the game's makers change it; only the address beside it is old.
+
+**What is lost.**
+- Every address written in a doc, a job or a comment is of the old build. It is still the name by which we talk about that code, and
+  it leads to the new place only through something that survives: a text the function uses, or its instruction bytes.
+- The old exe itself, when Steam writes over it. Without it nobody can read again what an old note cites.
+
+**What to do.**
+1. Before anything else copy the new exe beside the old one; never over it. `tools/Anno117.exe` and `tools/Anno1800.exe` are our own
+   copies and are not touched by Steam; keep each old build under a name with its date (they are not in the repository).
+2. Run the program's own check of every place it reads (`tools/dev/anno_research.exe both addresses`, see `tools/dev/README.md`) and
+   the gate's pictures: the list of `NOT FOUND` is the work list. Only those are decoded again.
+3. Write the name lists anew.
+4. A doc is corrected when its part is next used (section 3 of AGENTS.md: what is decoded already is a lead): the new address beside
+   the old one, with the date and the build.
+
+**The rule for new notes.** An address alone is not enough. Beside it stands what finds the place again: the text it uses, or the
+bytes of the instruction (with `??` for what moves), and one sentence of what the code does. The form of an answer in
+`docs/shared/plans/engine-work-plan.md` asks for the bytes already.
