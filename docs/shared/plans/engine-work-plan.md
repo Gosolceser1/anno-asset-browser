@@ -87,9 +87,13 @@ waits for those. The main chat adds a job when the program needs one.
     *Waits:* `rust/crowd` and `rust/files/src/` (helpers `shows` and `files`). 133 objects of Anno 1800 and 36 of Anno 117; `files` has the list of them in `docs/shared/fixes/assets-and-packages.md`, "Everything the game puts on an object".
     *Wanted, per game:* (a) take three of the listed objects and say from which data the game makes their people (another file, the asset itself, a template, a script shared by a group); (b) the reader of that data; (c) or the proof that they have none in the game.
     *Record in:* that part of `assets-and-packages.md`.
+85. `[ ]` **Anno 1800: the quay under a building, the last step: from picture number and turn to the place in the texture** (follows job 80; from the main chat, 22:55).
+    *Waits:* the reader of `files` (F0b) and the ground of `drawing`. Job 80 was read again by `checks`: read its marks first (rows and columns are x, then z; the tiles come from QuayArea / InvisibleQuayArea / ExtraBlocker of the .ifo, else BuildBlocker; the weights and the use of the M lines were wrong).
+    *Wanted:* (a) the function that turns a tile's picture number (0 to 63 with StyleRows and StyleCols 8) and its turn into the corner coordinates in the texture, with the formula as the instructions have it; (b) which texture that is (from the cfg in `CfgFileName`, which material); (c) how the turn is applied (the coordinates are turned, or the tile).
+    *Record in:* the part of job 80.
 
 
-Queue: 83 (the user waits for it), 84 (from the main chat, 2026-12-27, 22:40). The two do not need each other, and 83 is two pieces (one per game): subagents for three, a piece for yourself.
+Queue: 83 (the user waits for it), 85, 84 (from the main chat, 2026-12-27, 22:40). The two do not need each other, and 83 is two pieces (one per game): subagents for three, a piece for yourself.
 
 ### The rules (only these four are fixed)
 
