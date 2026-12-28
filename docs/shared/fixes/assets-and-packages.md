@@ -11,15 +11,24 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Finding textures and owners](#finding-textures-and-owners)
 - [Models that did not convert](#models-that-did-not-convert)
 - [Which state and variant is shown](#which-state-and-variant-is-shown)
+- [Everything the game puts on an object: the list (F0b, begun 2026-12-27)](#everything-the-game-puts-on-an-object-the-list-f0b-begun-2026-12-27)
 - [Whole-game audits](#whole-game-audits)
 - [Disk writes while viewing (AGENT_PRINCIPLES 2.7, 2026-12-14)](#disk-writes-while-viewing-agent_principles-27-2026-12-14)
 - [Big scenes, day and night parts, factories (2026-12-20, twenty-third pass)](#big-scenes-day-and-night-parts-factories-2026-12-20-twenty-third-pass)
 - [Starting state of 117 buildings (2026-12-22)](#starting-state-of-117-buildings-2026-12-22)
 - [All NPC buildings checked (2026-12-22)](#all-npc-buildings-checked-2026-12-22)
 - [Hall of Fame skins without their building or ship (2026-12-22)](#hall-of-fame-skins-without-their-building-or-ship-2026-12-22)
+- [Anno 117: the full audience of the Coliseum and the Hippodrome (2026-12-24)](#anno-117-the-full-audience-of-the-coliseum-and-the-hippodrome-2026-12-24)
+- [Damaged game archives (Rust, 2026-12-27)](#damaged-game-archives-rust-2026-12-27)
+- [Anno 1800: the flag of war on a building (job 81)](#anno-1800-the-flag-of-war-on-a-building-job-81)
+- [Anno 1800: the rails of a mine and the water channels — WorkAreaPath/AreaPathConfig (job 82, 2026-12-27, installed exe raw code + shipped files; PARTLY — step/turn algorithm and standalone rendering still open)](#anno-1800-the-rails-of-a-mine-and-the-water-channels--workareapathareapathconfig-job-82-2026-12-27-installed-exe-raw-code--shipped-files-partly--stepturn-algorithm-and-standalone-rendering-still-open)
 
 ## Open issues
 
+- OPEN, Anno 1800: 11 bridges and floors on a street that is only a flat picture show nothing of it (told as NOT DRAWN); see "Everything the game puts on an object: the list", row `GroundDecalAsset`.
+- OPEN, Anno 117: a troop has no leader, no banner and the chariot no wagon (told); same section, row `CompositeUnitActor`.
+- OPEN, Anno 1800: the rails of a mine and the water channels are not shown (told): they follow a curve that an island brings; same section, row `WorkAreaPath/AreaPathConfig`, and jobs 82 and 87.
+- NOT COUNTED: whether everybody that a `.fc` names is shown; objects that `VisualEffectConfig` of Anno 117 reaches; same section.
 - OPEN, from "Big scenes, day and night parts, factories (2026-12-20, twenty-third pass)": Blender exports hold both versions. Nothing here was compared with a game screenshot. Solved since: FILE heights, ABSOLUTE and vertex-colour-weighted terrain materials (`terrain_adapt.py`), and smoke takes the light of the studio world (`StudioLightTests`). Skinned parts: see the open entry in `ground-water-and-placement.md`.
 - OPEN, from "Hall of Fame skins without their building or ship (2026-12-22)": 117 ships: Voada's torcher ship (68556) shows the first of its crew's 5 weighted models only; how the game draws one (RelativeWeight) is NOT FOUND.
 
@@ -114,9 +123,9 @@ pile), and the row marked "not counted".
 
 | tag | assets (with base) | objects | show nothing of it | example | state |
 |---|---|---|---|---|---|
-| `Blocking/GroundDecalAsset`: the quay or street under it | 262 (267) | 359 with all looks | 359 before, 60 now | `production_colony03_01` | DONE 2026-12-28, `files/src/quay_1800.rs`: the tiles of the quay, and the fence round a field, in the pictures and turns of the game (jobs 80, 85). 299 have them. Of the 60, 41 are fields whose street has no fence for a field alone, 5 have only the invisible quay, 11 are bridges and floors on a street that is only a flat picture (NOT DRAWN, and told), 1 is a bridge without an area for it (`africa_bridge_wood_01`), 2 quest objects are without `HasBuildingBaseTiles`. Ours, and told: the variations are those of one place on the map, and the 19 assets with `OverwriteGroundDecalWithRegionQuay`, which have that of their island in the game, have that of the first region they belong to |
+| `Blocking/GroundDecalAsset`: the quay or street under it | 262 (267) | 359 with all looks | 359 before, 60 now | `production_colony03_01` | DONE 2026-12-28, `files/src/quay_1800.rs`: the tiles of the quay, and the fence round a field, in the pictures and turns of the game (jobs 80, 85). 299 have them. Of the 60, 41 are fields whose street has no fence for a field alone, 5 have only the invisible quay, 11 are bridges and floors on a street that is only a flat picture (NOT DRAWN, and told), 1 is a bridge without an area for it (`africa_bridge_wood_01`), 2 quest objects are without `HasBuildingBaseTiles`. Ours, and told: the variations are those of one place on the map, and the 19 assets with `OverwriteGroundDecalWithRegionQuay`, which have that of their island in the game, have that of the first region they belong to. Since F25 (2026-12-28) also the pictures beside another street (0x140c6aaa0), read from the exe by the `InternalID` of the streets (11, 12, 30, 31). Under a building alone they never come up: all 359 laid with the rule and without, no tile differs. They count where streets lie beside each other on an island |
 | `FeedbackController`: people, animals, carts at work | 764 (770) | 611 | see below | `canalbridge_01` | READ: who comes stands in the `.fc` beside the `.cfg` (`files/src/people/`) |
-| `Attackable/IslandWarFlag`: the flag of war | 74 (130) | 122 | 122 before, 0 now | `production_colony03_01` | DONE 2026-12-28, `files/src/war_flag_1800.rs`, on all looks of a building and on its skins: 114 stand on the dummy `warflag`, 8 have none and have it at the place of the building, as the game does it. Shown in peace too, and told. See "the flag of war on a building (job 81)" below |
+| `Attackable/IslandWarFlag`: the flag of war | 74 (130) | 122 | 122 before, 0 now | `production_colony03_01` | DONE 2026-12-28, `files/src/war_flag_1800.rs`, on all looks of a building and on its skins: 114 stand on the dummy `warflag`, 8 have none and have it at the place of the building, as the game does it. Shown in peace too, and told. See "Anno 1800: the flag of war on a building (job 81)" |
 | `Trailer/TrailerEndPartCfgVariations`, `TrailerMiddlePart…`: the wagon behind | 80 (92), 2 | 54 with a `TrailerCount` | 54 before, 10 now | `animal_handler_01_front` | DONE 2026-12-27, `files/src/trailers.rs`: 44 have it behind them. The 10 are trains (`TrainDynamic`, `TrainStatic`): their parts hang on nothing and only follow while they drive. The others of the 78 counted here before list parts but no count; that is 0 then (`0x1421146d3`), so the game hangs none on them. Which of several wagons: the likeliest, the first (ours; the game draws it from the number of the vehicle) |
 | `Attacker/Turrets/TurretCfg`: guns | 81 (126) | 56 with skins | 17 before, 0 now | `battle_cruiser_2070_01` | DONE; 3 airship platforms, counted here before, have an empty list of their own |
 | `ModuleOwner/AdditionalModule` | 41 | 38 | - | `production_colony02_01` | an object of its own, beside it |
@@ -157,7 +166,7 @@ game shows first; the dice at seed 1, the files in the order of their names; ano
 | `.fc` that cannot be read | 0 | 0 |
 
 Of the objects whose asset says something in `FeedbackController`, 133 of 611 and 36 of 157 have no `.fc` beside their `.cfg`, so nobody
-is there; whether the game has another source for these was not looked up. Whether everybody a `.fc` names is shown was not counted.
+is there; whether the game has another source for these: looked up since, it has none for the people of a `.fc` (jobs 84 and 91, the entries that follow). Whether everybody a `.fc` names is shown was not counted.
 
 
 ### Job 84 (Anno 117 piece): people of objects whose asset says `FeedbackController` but which have no `.fc` beside (2026-12-27, installed exe + shipped files, raw `code`/`short`)

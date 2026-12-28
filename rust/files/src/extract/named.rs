@@ -5,6 +5,7 @@
 //! choice of the viewer, for its list alone.
 use std::cmp::Reverse;
 use std::collections::HashMap;
+use std::sync::{Mutex, PoisonError};
 
 use super::needs::{Pictures, Search, names_others};
 use crate::game::Game;
@@ -19,7 +20,7 @@ pub struct Named {
     numbers: HashMap<String, u32>,
     /// For each file the number of its object.
     owners: Vec<Option<u32>>,
-    /// So many .cfg and .prp were read.
+    /// So many .cfg and .prp were followed.
     pub read: usize,
 }
 
@@ -56,18 +57,36 @@ impl Web {
     }
 }
 
-/// What each of the *files* names; nothing where one cannot be read. All cores work, and what is packed together is
-/// unpacked once.
-fn read(game: &Game, files: &[String]) -> Vec<(String, Vec<String>)> {
+/// What every .cfg and .prp of a game names, each name kept once.
+pub struct Said {
+    web: Web,
+    /// Those that were read.
+    read: Vec<bool>,
+}
+
+/// The same, read; nothing where one cannot be read. All cores work, and what is packed together is unpacked once.
+/// The objects reach nearly all of these files, so nobody has to know the objects before: it goes beside the catalogue.
+pub fn said(game: &Game) -> Said {
+    let files: Vec<String> = game.names().filter(|own| names_others(own)).map(str::to_owned).collect();
+    let web = Mutex::new(Web::default());
     let names = |file: &str, bytes: &[u8]| {
         // Not what a rock takes from its effect, which all rocks share.
         let own = Search::new(game, Pictures::Every, None).of(&file.to_lowercase(), bytes);
         let mut all: Vec<String> = own.files.into_iter().collect();
         with_simpler(game, &mut all);
-        all
+        let mut web = web.lock().unwrap_or_else(PoisonError::into_inner);
+        all.iter().map(|own| web.number(own)).collect::<Vec<u32>>()
     };
     let found = game.each_named(files.iter(), names);
-    found.into_iter().map(|(file, names)| (file, names.unwrap_or_default())).collect()
+    let mut web = web.into_inner().unwrap_or_else(PoisonError::into_inner);
+    let mut read = Vec::new();
+    for (file, names) in found {
+        let file = web.number(&file) as usize;
+        web.names[file] = names.unwrap_or_default();
+        read.resize(web.names.len(), false);
+        read[file] = true;
+    }
+    Said { web, read }
 }
 
 /// The simpler copies of a model go with it.
@@ -84,33 +103,19 @@ fn with_simpler(game: &Game, all: &mut Vec<String>) {
 /// each with its looks; *loose*: the .cfg of the others. A thing goes before a loose one; of its kind, the one whose
 /// look lies nearest, then the one that names it by the fewest steps, of these the one with the most looks that do,
 /// and then the first.
-pub fn named_by(game: &Game, things: &[&[String]], loose: &[String]) -> Named {
-    let mut web = Web::default();
-    let mut left: Vec<String> = Vec::new();
-    for file in things.iter().flat_map(|own| own.iter()).chain(loose) {
-        let known = web.names.len();
-        if web.number(file) as usize == known && names_others(file) {
-            left.push(file.clone());
-        }
-    }
+pub fn named_by(said: Said, things: &[&[String]], loose: &[String]) -> Named {
+    let Said { mut web, mut read } = said;
+    let mut left: Vec<u32> =
+        things.iter().flat_map(|own| own.iter()).chain(loose).map(|own| web.number(own)).collect();
+    let mut seen = vec![false; web.names.len()];
+    read.resize(web.names.len(), false);
     let mut count = 0;
-    while !left.is_empty() {
-        count += left.len();
-        let mut more = Vec::new();
-        for (file, names) in read(game, &left) {
-            let mut own = Vec::with_capacity(names.len());
-            for name in names {
-                let known = web.names.len();
-                let number = web.number(&name);
-                if number as usize == known && names_others(&name) {
-                    more.push(name);
-                }
-                own.push(number);
-            }
-            let file = web.numbers[&file] as usize;
-            web.names[file] = own;
+    while let Some(file) = left.pop() {
+        let file = file as usize;
+        if !std::mem::replace(&mut seen[file], true) {
+            count += usize::from(read[file]);
+            left.extend(&web.names[file]);
         }
-        left = more;
     }
     let numbers = |own: &[String]| own.iter().map(|own| web.numbers[own]).collect::<Vec<u32>>();
     let looks = things.iter().map(|own| (numbers(own), false));
@@ -278,10 +283,10 @@ mod tests {
             let all = Catalogue::read(&game).unwrap();
             let things: Vec<&[String]> = all.things.iter().map(|own| &own.files[..]).collect();
             let began = std::time::Instant::now();
-            let found = named_by(&game, &things, &all.others);
+            let said = said(&game);
             let took = began.elapsed();
             let again = std::time::Instant::now();
-            assert_eq!(named_by(&game, &things, &all.others), found);
+            let found = named_by(said, &things, &all.others);
             let again = again.elapsed();
             let mut folders: HashMap<&str, BTreeSet<usize>> = HashMap::new();
             for (number, looks) in things.iter().enumerate() {
@@ -305,8 +310,8 @@ mod tests {
             let mut kinds: Vec<_> = kinds.into_iter().collect();
             kinds.sort_unstable_by_key(|own| Reverse(own.1));
             println!(
-                "NAMED {path}: {} things, {} loose, {} .cfg and .prp read in {took:.2?}, \
-                 again {again:.2?}; {of_things} \
+                "NAMED {path}: {} things, {} loose, {} .cfg and .prp followed, read in {took:.2?}, \
+                 told apart in {again:.2?}; {of_things} \
                  files of things, {of_loose} of loose ones, {of_none} named by none {:?}; {} of {} folders have several \
                  things",
                 things.len(),

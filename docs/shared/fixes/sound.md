@@ -14,15 +14,47 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Sounds in step with the animation (both games, 2026-12-21)](#sounds-in-step-with-the-animation-both-games-2026-12-21)
 - [Random picks of the sound engines (both games, 2026-12-23)](#random-picks-of-the-sound-engines-both-games-2026-12-23)
 - [The sounds in Rust (both games, 2026-12-25)](#the-sounds-in-rust-both-games-2026-12-25)
-- **Scenes (2026-12-25).** `Plays.sounds` has one `Asked` for each different .cfg of the scene (`plays::heard_in_scene`); `Library::sets` plays the first 4, a choice of the viewer as in Python, and names the silent ones.
-  The same person with the same script and night is heard once in the whole scene. Checked with the shipped files, one scene of 6 objects (one of them twice) in each game: loops and names are those of the objects alone;
-  Anno 117 also 588 cues of 588. Not heard in the window, not compared with Python.
+- [Anno 117: audio language and the Wwise bank/media loader (job 129, 2026-12-27, installed exe + shipped files)](#anno-117-audio-language-and-the-wwise-bankmedia-loader-job-129-2026-12-27-installed-exe--shipped-files)
+- [Anno 117: sequence sound elements (TrackElement type 3) in the installed exe (job 128, 2026-12-27)](#anno-117-sequence-sound-elements-trackelement-type-3-in-the-installed-exe-job-128-2026-12-27)
+- [Anno 117: Wwise mixer — buses, volumes, RTPCs, distance and side (job 127, 2026-12-27, installed exe + shipped files)](#anno-117-wwise-mixer--buses-volumes-rtpcs-distance-and-side-job-127-2026-12-27-installed-exe--shipped-files)
+- [Anno 1800: Wwise mixer — buses, volumes, RTPCs, distance and side (job 35, 2026-12-27, installed exe + shipped files)](#anno-1800-wwise-mixer--buses-volumes-rtpcs-distance-and-side-job-35-2026-12-27-installed-exe--shipped-files)
+- [Sound panning left/right and echo sends, both games (job 54, 2026-12-27, installed exes + shipped files)](#sound-panning-leftright-and-echo-sends-both-games-job-54-2026-12-27-installed-exes--shipped-files)
+- [Anno 1800: when ProjectileLaunch and ProjectileVolley are heard (job 45, 2026-12-27, installed exe + shipped assets)](#anno-1800-when-projectilelaunch-and-projectilevolley-are-heard-job-45-2026-12-27-installed-exe--shipped-assets)
+- [Anno 1800: sequence sound elements (TrackElement type 3) — where the Wwise event is posted and what hides it (plan line 36, 2026-12-27, installed exe)](#anno-1800-sequence-sound-elements-trackelement-type-3--where-the-wwise-event-is-posted-and-what-hides-it-plan-line-36-2026-12-27-installed-exe)
+- [Anno 1800: a sound's side from its place (job 57, 2026-12-27, installed exe)](#anno-1800-a-sounds-side-from-its-place-job-57-2026-12-27-installed-exe)
+- [Sounds of the shows (both games, 2026-12-27)](#sounds-of-the-shows-both-games-2026-12-27)
+- [Anno 117: bank-node positioning modes 0, 1, 2 and left/right of one- and two-channel sounds (job 60, 2026-12-27, installed exe)](#anno-117-bank-node-positioning-modes-0-1-2-and-leftright-of-one--and-two-channel-sounds-job-60-2026-12-27-installed-exe)
+- [Anno 117: the volcano's eruption (job 68, 2026-12-27, installed exe and shipped files)](#anno-117-the-volcanos-eruption-job-68-2026-12-27-installed-exe-and-shipped-files)
+- [The sounds of the shows (both games, 2026-12-27)](#the-sounds-of-the-shows-both-games-2026-12-27)
+- [The voices of Anno 117 in the picked language, and sound files by name (2026-12-27)](#the-voices-of-anno-117-in-the-picked-language-and-sound-files-by-name-2026-12-27)
+- [Anno 117: the language of speech (job 75, 2026-12-27, installed exe, raw code/short; addresses verified today)](#anno-117-the-language-of-speech-job-75-2026-12-27-installed-exe-raw-codeshort-addresses-verified-today)
+- [Anno 117: from where the game hears a sound (job 86, 2026-12-28, installed exe raw code/short + shipped files)](#anno-117-from-where-the-game-hears-a-sound-job-86-2026-12-28-installed-exe-raw-codeshort--shipped-files)
+- [Anno 1800: from where the game hears a sound (job 86, 2026-12-28, installed exe raw code/short + shipped files)](#anno-1800-from-where-the-game-hears-a-sound-job-86-2026-12-28-installed-exe-raw-codeshort--shipped-files)
+- [The sounds of ten objects of each game, Python beside Rust (F18, 2026-12-28)](#the-sounds-of-ten-objects-of-each-game-python-beside-rust-f18-2026-12-28)
+- [Anno 117: does the make-up gain of a bus reach the sound? (job 90, 2026-12-28, installed exe raw code/short + field scan)](#anno-117-does-the-make-up-gain-of-a-bus-reach-the-sound-job-90-2026-12-28-installed-exe-raw-codeshort--field-scan)
+- [What the sound costs in memory (F16, 2026-12-28)](#what-the-sound-costs-in-memory-f16-2026-12-28)
 
 ## Open issues
 
+The Rust program:
+
+- OPEN, Anno 117: what an event sets before it plays (actions of the type 0x1901) is not carried out, so a small and a large building sound like a medium one when they are placed or torn
+  down; the order in the exe was not read. See "OPEN: what an event sets before it plays (Anno 117)" in "The sounds of the shows".
+- OPEN, both games: of an event only the actions that play something are followed (`tree.rs::action`); the others are named in the log. Of those Anno 1800 has 31 that jump in a sound (Seek), 3 of
+  0x1204 and 1 of 0x1303, Anno 117 has 119 of 0x1E03 (counted 2026-12-12).
+- OPEN, both games: voice limits. In the game a container that starts a child at a fixed rate starts the next copy also while the last one still plays; ours keeps one copy when the child
+  never ends (`timeline.rs`), because how the engines choose which voice to drop is not decoded. 33 such pairs in the banks of Anno 1800 (2026-12-23); not counted in Anno 117.
+- OPEN, both games: no echo sends; see "Sound panning left/right and echo sends, both games". Sound for more than two loudspeakers is not made.
+- NOT FOUND, Anno 117: the nine numbers of a third stage that lifts the high tones; see "Filters of a sound: the rule that is built" in "The sounds in Rust".
+- INFERRED, Anno 117: that a bus is among the objects whose make-up gain is read; see "Anno 117: does the make-up gain of a bus reach the sound?".
+- NOT CHECKED in any section: by ear, beside the running game.
+
+Written about the Python program, answered since for the Rust one (the entries as they stood, from 2026-12-12 to 2026-12-23):
+
+- **Built in Rust since 2026-12-26:** distance and side, curves (RTPC), states, switches, both filters, the volumes of the buses of both games, the voices in the picked language. Still open of
+  the first two: the actions named in the list for the Rust program.
 - OPEN (object sounds, not modelled): 3D attenuation and panning, RTPC / states / switches (a switch plays its default), LPF/HPF, the crossfade curve (linear), Seek actions (31), actions 0x1204 (3) and 0x1303 (1). InitialDelay on containers and the step-mode rules: DONE 2026-12-23.
 - OPEN, from "Object sounds of Anno 117": the same playback limits as 1800 (no bus volumes, 3D attenuation/panning, RTPC/states/switches beyond a switch's default); 119 117 actions of type 0x1E03 are not played; only the en_us language banks are loaded; 7 of 400 sampled 117 OBJ_Active media are not shipped and stay silent. The heaviest layered loop (warehouse, 375 voices) still stalls 4 times (8.6 s of audio) in its first 2 minutes while a long ambience variant decodes (~4 s for one media); the granary and forum loops render without stalls, and a replayed building hits the clip cache. Not verified in the live GUI after the last edit: the running app keeps the old modules until it is restarted. The bus volumes of 1800 are applied since 2026-12-15.
-
 - OPEN (2026-12-23): a trigger-rate container whose child never ends holds one copy of it. The 1800 engine starts another copy at every interval (PROVEN, `0x144a4db60` has no test for it) until its voice limits act; those limits (Init bank STMG: 512 voices in 1800, 120 in 117) and which voice they drop are not decoded, and stacking without them would grow without end. 33 such pairs in the 1800 banks, 7 reached by events of the two banks followed (for example `wwe_sfx_bld_factory_col01_04_lp`). 117 has such pairs too (bronze, reed); not traced there.
 - OPEN (2026-12-23): the engine waits at least 512 samples between two children in delay mode (117, seen by a reviewer); the viewer uses its own small guard. When the start-up code gives the 1800 generator its clock seed is INFERRED (the caller is in obfuscated code).
 
@@ -119,7 +151,7 @@ User: "Fix the sounds". The viewer started every event from a fixed seed of its 
 - Scalings of the curves for volume, pitch and time in the shipped banks: only 0 and 2; 3 and 4 are not built.
 - FAULT, found by a test and mended before it was installed: the pattern of `gp_cluster_count` in `rules_1800.rs` lacked one byte (`90` after the call).
   Then no rule of the sounds of Anno 1800 was read, and what works was silent. The test `the_sounds_that_are_silent` now ends when a rule is NOT FOUND.
-- BUILT on 2026-12-26, see "By region, time of day, switches and states" below: the daylight and the hour of the picture.
+- BUILT on 2026-12-26, see "By region, time of day, switches and states" in this section: the daylight and the hour of the picture.
   **E31 answered 2026-12-26 (installed exes, PROVEN):**
   - **Anno 1800 sender** `0x1409b1b00` (rcx = per-listener cache): at every step it takes from the clock of the day
     (`[0x1462D6E38] - 8`) three values and hands them on when they changed:
@@ -223,7 +255,7 @@ Both games convert the filter strength 0..100 to a cutoff frequency with the sam
 
 ### Filters of a sound: the rule that is built (both games, checked in both exes 2026-12-27)
 
-**This replaces the parts "value (a)" of job 33 below. Wrong there:** that one filter takes the larger of the sound's own value and that of its bus or
+**This replaces the parts "value (a)" of job 33 ("Filters in the playback row"). Wrong there:** that one filter takes the larger of the sound's own value and that of its bus or
 distance (they are two filters, one after the other), and that Anno 117 adds the values up (it takes the highest).
 
 For each sound, pairs of filters stand in a row; each pair is a low pass, then a high pass; one that takes 0.1 or less is left out.
@@ -327,6 +359,9 @@ At value 30 HPF: 117 `b = (0.514477, -1.028954, 0.514477)`, `a = (-0.777402, 0.2
 
   By region: one sound of 1800 (209210) is silent in the Old World and in Africa only; in 117 none differs. New in 117: 180567 (building site of the
   pyramid), below the quietest. 36 unit tests. NOT CHECKED: by ear, and in the window.
+- **Scenes (2026-12-25).** `Plays.sounds` has one `Asked` for each different .cfg of the scene (`plays::heard_in_scene`); `Library::sets` plays the first 4, a choice of the viewer as in Python, and names the silent ones.
+  The same person with the same script and night is heard once in the whole scene. Checked with the shipped files, one scene of 6 objects (one of them twice) in each game: loops and names are those of the objects alone;
+  Anno 117 also 588 cues of 588. Not heard in the window, not compared with Python.
 
 ## Anno 117: audio language and the Wwise bank/media loader (job 129, 2026-12-27, installed exe + shipped files)
 
@@ -821,7 +856,7 @@ read. The viewer is `rust/sound` (read-only here; line references are to that so
     `[voice+0xe8]+0x10`, and writes the result to `voice+0x170/+0x174`; this value is passed as `farg3` into
     the second `0x14506b950` call at `0x144fec839`.
     (Confirmed 2026-12-28 by raw re-read of `0x14502d8b0`, `0x14506b950`, `0x144fec5e0`; the object is the list-730
-    active-node runtime object, not a voice only — the bus node reaches the same reader, see job 90 below.)
+    active-node runtime object, not a voice only — the bus node reaches the same reader, see "Anno 117: does the make-up gain of a bus reach the sound?".)
   - **Output-bus volume applied (PROVEN):** in `0x14506b950` (per voice/per listener copy)
     `movss xmm0,[rsi+0B4h]` at `0x14506bafc` (rsi = `[voice+8]` parameter node) is converted dB->linear
     (cache compare +0x218/+0x214) and multiplied into the 3D/listener gain `xmm7` at `0x14506bc4b`
@@ -987,7 +1022,7 @@ read. The viewer is `rust/sound` (read-only here; line references are to that so
   **WRONG, 2026-12-28 (job 90):** `+0x1C/+0x20` at `0x1450657c0` are not a gain ramp but the HPF biquad
   coefficients b2/a1 (`0x145068320..0x14506834b`: `f[rec+0x1C]=t14`, `f[rec+0x20]=(1-f4^2)*t14*-2`). The
   MakeupGain writer is not in `0x1450657c0` at all; it is `0x14502d8b0` → `0x14506b950` connection target gain,
-  see "Anno 117: does the make-up gain of a bus reach the sound? (job 90)" below.
+  see "Anno 117: does the make-up gain of a bus reach the sound? (job 90)".
 - **Spatialization:** the complete formula from listener azimuth/elevation, spread/focus/cone and the 24-use
   attenuation set to the 0x88-entry fields (`+0x30`, `+0x34`, `+0x48..+0x54`, `+0x78`, `+0x7C`, output
   `+0x3c/+0x40/+0x44`) is only partly decoded; which curve-use indices feed `s_f8`/`s_f0` in `0x144fd6ae0`
@@ -3103,7 +3138,7 @@ All addresses from today's `Anno117.exe` (`code`; nothing at/above `0x1478ed000`
 
 ### What was read again for them
 
-- **Eruption (Anno 117), confirmed 2026-12-27 in today's `Anno117.exe` with `code`** (job 68 above): `PhaseAudioState` at `0x142bd0d36`, kept at
+- **Eruption (Anno 117), confirmed 2026-12-27 in today's `Anno117.exe` with `code`** ("Anno 117: the volcano's eruption"): `PhaseAudioState` at `0x142bd0d36`, kept at
   `+224h` (`0x142bd0d4b`); `PhaseAudioStateGroup` at `+68h` (`0x142bc91a7`, `0x142bc91b7`), its default at `+6Ch`; which state it is
   (`0x142d2fdcf` to `0x142d2fe17`); the state is told at `0x142d35b1b` behind the guards `0x142d35b0e` and `0x142d35b16`, called from
   `0x142d0d7e5`; `ShakeAudio` at `0x142a86d2f`, kept at `+3Ch` (`0x142a86d3e`); the shake plays it in `0x1435370a0` (`0x143537508` its
@@ -3314,13 +3349,13 @@ scorpion_large_01, volcano_main_performance_01, quadriga_front_01, marsh_drainag
    plugin that shakes the gamepad (0x1990002, `volcano_main_performance_01`). Python finds no file for them.
 4. **117, `voada_ship_03`: two lists more in "extras"** (`unt_shp_mp_drop`, `bld_mp_destroy`), which Python does not find: they come from
    the asset whose template is empty and that takes its base's.
-5. **117, +2 dB: OPEN.** It is the make-up gain (property 5) of the bus `INGAME` (984691642), under which all of these play; Python reads no
+5. **117, +2 dB: answered the same day, see WRONG at the end of this point.** It is the make-up gain (property 5) of the bus `INGAME` (984691642), under which all of these play; Python reads no
    bus of Anno 117. It is added into the bus's own values (`0x1450369b6`, confirmed 2026-12-28), but where the engine puts that value of a
    BUS onto the sound was NOT FOUND: the only reader found (`0x14502d8c6`) is for voices, and the bus itself is mixed with 1 there
    (`0x144fec75a`). If the engine leaves it out, everything in Anno 117 is 2 dB too loud, all by the same.
    **WRONG, 2026-12-28 (job 90):** the engine does put slot 5 of the bus onto the sound; `0x14502d8c6` is the one reader for
    the active-node/bus runtime object of list `0x1472e0730`, and the linear `10^(dB/20)` factor is multiplied into the
-   per-connection gain in `0x14506b950` (see job 90 section below). Anno 117 is 2 dB too loud with the make-up gain left out
+   per-connection gain in `0x14506b950` (see "Anno 117: does the make-up gain of a bus reach the sound?"). Anno 117 is 2 dB too quiet with the make-up gain left out
    in `VOLUMES_OF_BUS`.
 
 **All sounds of both games by themselves** (29,000 voices in 1800, 103,000 in 117), told nothing: no other kind of difference. 8,518 and 16,489
@@ -3334,11 +3369,17 @@ NOT compared: what the ear hears (Python has no distance and no direction), the 
 
 ## Anno 117: does the make-up gain of a bus reach the sound? (job 90, 2026-12-28, installed exe raw `code`/`short` + field scan)
 
+**Read again by `files`, 2026-12-28, raw `code`:** `0x14502d8b0` whole (sum of `+0x264` and `+0x9C`, the limits, times the factor),
+`0x144fec7f9..0x144fec856` (each entry of the list whose `+0x100` is 1, result into `0x14506b950`, `dl` = 1), its one caller, `0x14506ba63`,
+`0x14506bf75`, `0x14506c11c`, `0x14506c12e`, `0x145029b58`, `0x145029de5..df0`, `0x1450369b0..b6`: `confirmed 2026-12-28`. NOT read again: how the
+object of a BUS gets into that list and what its source holds (everything the answer cites above `0x1478ed000`). That a bus is among them
+stays INFERRED until somebody who may read there has confirmed it. The program adds the make-up gain of the bus as before (`VOLUMES_OF_BUS`).
+
 **Answer.** Yes. The make-up gain of a BUS (bank property 5, node slot 5 at `+0x9C`) is applied to the sound as a linear
 gain factor on the active bus runtime object's output connection gain (the bus's own mix into its output bus/device), by
 `0x14502d8b0` -> `0x14506b950`; with `INGAME` at +2 dB every sound under it is lifted by `10^(2/20) = 1.258925`.
 
-**(a) Where slot 5 (+0x9C) of a BUS goes — PROVEN.**
+**(a) Where slot 5 (+0x9C) of a BUS goes — the reader and its way into the mix PROVEN; that a BUS is in that list INFERRED (note above).**
 
 - Slot 5: bank properties are summed into the node slot array at `node+0x88 + 4*slot` with table `0x1453b2de0`
   (prop 5 -> slot 5 = `node+0x9C`): `0x145036830` does `addss xmm6,[rsi+r8*4]` at `0x1450369b0` and
