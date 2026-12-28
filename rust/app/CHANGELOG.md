@@ -12,7 +12,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 Nothing yet.
 
-## v0.0.15, 2026-12-28, about 00:30
+## v0.0.15, 2026-12-28, about 01:30
 
 **Added**
 - While the files of a game are read, the line at the bottom counts along: "reading the game's files: 12 of 40…".
@@ -93,6 +93,7 @@ Nothing yet.
 - The whirlwind's clouds show a regular pattern from the side and end flat at the top.
 - "Storm" shows on a house of Anno 117: the stone base disappears early.
 - Anno 117: when a tower is blown up or taken apart, its archers stay standing upright on the wreck.
+- Checked on this very program: the film camera on 121 shows and shots of three objects (every one comes home, no leap, through no wall), 28 openings without growth of memory, handles or threads, and the window by tours on no screen for the asset list, a ship and its menus, scenes (add, arrange, save, clear, load, undo), the extraction of one object and the Full report. Not checked on it: writing and verifying checksums, the Graphics settings of Anno 1800, selecting several rows for "Extract selected", the still picture and the check in Blender.
 - Memory: 118 openings in a row without shows stay level, and no show measured so far (11 of 42) keeps adding. In a run of 100 openings with random shows the program had about 0.4 GB more in use at the end; where that comes from is not found yet.
 - The first opening after a new version can stand still for 4 to 10 seconds while the graphics driver builds the shaders, and a very large object (Hippodrome) holds the window for 5 to 6 seconds while it is made.
 - Anno 117: at towers and gates the war machines and archers that the game shows only in a fight are shown always; the log says so, the window not yet. Which guns a skin gets was read again in the game's program and is built so; what the game hides out of combat was read from the files only.
