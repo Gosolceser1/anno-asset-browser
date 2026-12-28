@@ -152,7 +152,8 @@ Chat: c1588313-3f7a-40af-82a7-b195e072e416
   2026-12-28: the two zips and the notes of v0.0.15 are packed and wait in my scratch (`data/release/v0.0.15`, made by `chats/main/tools/release.sh`;
   program zip 20 MB without rdm4 and texconv, docs zip 8 MB). The repository is public now, so a release is public too.
 - [w] **The project on GitHub in order** (user, 2026-12-28; the rules: AGENTS.md section 10).
-  1. Front page pictures as film stills (hero first): being shot hidden in 4K with `chats/main/tools/shoot.sh`, waits for the queue.
+  1. Front page pictures: seven showpieces close and low, after wind, on the page since 17:17 (2a840ad). The user: the buildings stand in the
+     shadow. Sun measured from eight sides (117 morning: lit from yaw 0; 1800: from yaw 135); reshoot with the sun 45 degrees off runs.
   2. DONE 16:20: description and download link in "About", topics, two issue forms with their labels.
   3. Top folder: nothing to move while the Python program must start; its folders go with it.
   4. Release page: v0.0.15 is out and its zip tested unpacked. Open, the user's: a licence; rdm4 and texconv in the zip.
@@ -162,6 +163,7 @@ Chat: c1588313-3f7a-40af-82a7-b195e072e416
   0 leaps (passed); pictures of six objects, looked at (passed); window's 40 tours, no fault of the program (passed); leaks FAILED: +5.75 MB
   an opening over 28, +3.9 over 98. Cause found by `drawing`: D3 starts new threads with a card context for each opening (+3.31 against
   +0.26 with lasting threads). Waits for that mend as one commit, read by `checks`; then rebuild, the whole gate again, install.
+  17:22: the mend is committed (53bb55f, +1.23 MB an opening over 98); `checks` reads and measures it first of all.
 - [?] "My own selection…" with nothing filled in extracts the whole game without asking, as in Python: should it ask first?
 - [?] The Windows user folder stands in 17 tracked files (14 docs): a placeholder before the first release?
 - [w] (2026-12-28, 05:50: jobs 83 to 90 answered and saved; 89 confirmed by checks, 90 by files but for one link; the queue is empty; `files` and `shows` are asked which of their files waits for a read in an exe, a job is written when one names it) DeepSeek: its queue in `engine-work-plan.md` is never empty and holds only what a helper's job waits for; its answers are saved
