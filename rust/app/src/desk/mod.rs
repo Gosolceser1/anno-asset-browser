@@ -2287,7 +2287,7 @@ impl State {
             if own.file_name().is_some_and(|own| own.eq_ignore_ascii_case("maindata")) {
                 own.pop();
             }
-            if let Some(which) = installs::which(&own) {
+            if let Some((which, own)) = installs::near(&own) {
                 return self.takes_game(which, own);
             }
             if own.join("maindata").is_dir() {

@@ -28,6 +28,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Full screen: the screen went black at every switch (2026-12-27, v0.0.13)](#full-screen-the-screen-went-black-at-every-switch-2026-12-27-v0013)
 - [Blender from the Rust program (F14, 2026-12-28)](#blender-from-the-rust-program-f14-2026-12-28)
 - ["Export GLB" against the Python program (F22, 2026-12-28)](#export-glb-against-the-python-program-f22-2026-12-28)
+- [Finding the games on another computer (F27, 2026-12-28)](#finding-the-games-on-another-computer-f27-2026-12-28)
 
 ## Open issues
 
@@ -35,6 +36,7 @@ The Rust program:
 
 - OPEN, from "Asset list, search and previews": two thirds of the rows of the list are written exactly like another row of their section (counted 2026-12-27, not counted again since).
 - NOT CHECKED, from "Blender from the Rust program (F14, 2026-12-28)": the add-on's panels by hand, other versions of Blender than 5.3, a computer without Blender.
+- NOT TRIED, from "Finding the games on another computer (F27, 2026-12-28)": a real installation of Ubisoft Connect or of Epic, a library on a second disk.
 - NOT COMPARED, from ""Export GLB" against the Python program (F22, 2026-12-28)": the colours in the pictures one by one, normals and places on the pictures, how another program shows the files.
 
 Written about the Python program; whether they hold for the Rust one was not looked up here:
@@ -1678,3 +1680,30 @@ What ours says more, or in another way:
 All 20 written again after that: code 0, every file the same in every byte.
 
 NOT compared: the colours in the pictures one by one, normals and places on the pictures, how another program shows the files.
+
+## Finding the games on another computer (F27, 2026-12-28)
+
+`rust/app/src/installs.rs`. The start page, the menu of games, `--list-installs` and `--ask ... 1800` all take their games from
+`installs::all()`. A folder is a game when `maindata` in it holds the index of that game (`which`: `file_h.db` Anno 117,
+`file.db` Anno 1800); its name does not matter. What is looked at, in this order:
+
+| Place | Before | Now |
+|---|---|---|
+| `ANNO117_DIR`, `ANNO117_PATH`, `ANNO1800_DIR` | yes, each for its game | the same |
+| Steam: its folder in the registry and the usual one, all libraries in `libraryfolders.vdf` | yes; a list with one letter that is not UTF-8 was dropped whole | read also then |
+| Ubisoft Connect: the folder of each game in `Ubisoft\Launcher\Installs` and the usual one | yes | also `games` beside the launcher, when the launcher itself was installed elsewhere |
+| Epic: `InstallLocation` in its manifests | yes, by looking for the word; letters written as `\u00fc` stayed so | read as JSON, also in two bytes a letter |
+| The key of each game: `Ubisoft\Anno 1800` and `Ubisoft\Anno 117 - Pax Romana`, `installdir` | no | yes, each only where the folder is that game |
+| "Installed apps" of Windows, for everybody and for the user: programs with "Anno" in the name | no | yes |
+| All built-in disks: the top folder, `Games`, `SteamLibrary` and other usual folders | no | only when nothing before names a game |
+
+The names of the games' own keys come from the scripts in the folders of the games (`anno1800_install_script.vdf`,
+`anno8_install_script.vdf`); on this computer both are under `SOFTWARE\WOW6432Node`.
+
+A folder that somebody chooses need not be exact: `installs::near` takes the folder above the game, `maindata`'s neighbour `Bin`
+or anything in it. With two games below the chosen folder it takes none.
+
+Proof: tests with made-up computers in a temp folder (a library on another disk with a letter that is not English, a manifest in
+two bytes a letter, games that no launcher names, a folder near the game); on this computer the same two games as before.
+NOT TRIED: this computer has Steam only and one library, so Ubisoft Connect, Epic and a second disk were never seen for real.
+A game on a network disk or a USB disk that Windows calls removable is not looked for; it can be chosen.

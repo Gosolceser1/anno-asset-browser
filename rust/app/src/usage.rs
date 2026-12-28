@@ -53,7 +53,9 @@ const INSTALLS: &str = "--list-installs";
 
 fn installed(found: &[(anno_files::game::Which, std::path::PathBuf)]) -> String {
     if found.is_empty() {
-        return "no game of Anno 1800 or Anno 117 was found".into();
+        return "no game of Anno 1800 or Anno 117 was found. Say where it is: start the app and choose its folder, \
+            the one with \"maindata\" in it, or set ANNO1800_DIR or ANNO117_DIR to it"
+            .into();
     }
     let line = |own: &(anno_files::game::Which, std::path::PathBuf)| {
         format!("{}\t{}", crate::desk::is(own.0), own.1.display())
