@@ -23,7 +23,7 @@ Pictures are .tga files as the program writes them with --check, or .png files.
                          [--at 1,100,200,300,450,600,1200,2500] [--dots 3840] [--more \"<words>\"]
         an object from many distances, each with and without the words of the switch, and compared, for example
         --switch \"--still small\". Pictures without a window, each in its turn (quietly picture)
-    quietly unseen anno_bench leaks <exe> <folder> [--rounds 4] [--stay 7] [--list <file>]
+    quietly unseen anno_bench leaks <exe> <folder> [--rounds 4] [--stay 7] [--minutes 14] [--list <file>]
                          [--shows no] [--limits <memory MB>,<card MB>,<handles>,<threads>]
         opens the same objects round after round in a window on no screen, a random show for each,
         and tells what the program holds; the exit code is 1 when one opening adds more for good
@@ -87,7 +87,7 @@ fn run() -> Result<bool, String> {
         "sheet" => sheet::run(&asked(&["--wide"])?),
         "distances" => distances::run(&asked(&["--switch", "--at", "--dots", "--more"])?),
         "leaks" => {
-            leaks::run(&asked(&["--rounds", "--stay", "--list", "--shows", "--limits"])?)
+            leaks::run(&asked(&["--rounds", "--stay", "--list", "--shows", "--limits", "--minutes"])?)
         }
         "tags" => tags::run(&asked(&[])?),
         "copy" => copy::run(&asked(&[])?),
