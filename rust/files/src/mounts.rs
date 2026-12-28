@@ -42,6 +42,39 @@ pub struct Mounted {
     pub notes: Vec<String>,
     /// What is to be said of something that is shown.
     pub told: Vec<String>,
+    /// What of *all* the game hides in peace, by its place there. All of it is shown (user, 2026-12-27: "Yes, show
+    /// them"); a switch would leave out these.
+    pub hidden: Vec<(usize, Until)>,
+}
+
+/// When the game shows a part that it hides in peace.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Until {
+    /// Anno 1800, the flag of war: while the owner of the island is at war (0x140cebae1; job 88).
+    War,
+    /// Anno 117, who stands on a tower or a gate: while there is a fight. INFERRED from the name of the switch,
+    /// `HidesElementsWhenOutOfCombat` (elements_117.rs).
+    Fight,
+}
+
+impl Mounted {
+    /// The parts from the place *from* on are hidden in peace.
+    pub fn hides(&mut self, from: usize, until: Until) {
+        let count = self.all.len().saturating_sub(from);
+        if count == 0 {
+            return;
+        }
+        self.hidden.extend((from..self.all.len()).map(|own| (own, until)));
+        self.told.push(match until {
+            Until::War => "the flag of war is shown, which the game puts up only in war".into(),
+            Until::Fight => format!("{count} soldiers or weapons are shown that the game hides out of combat"),
+        });
+    }
+
+    /// What the game hides in peace, and until when.
+    pub fn hidden_in_peace(&self) -> impl Iterator<Item = (&Mount, Until)> {
+        self.hidden.iter().filter_map(|&(at, until)| Some((self.all.get(at)?, until)))
+    }
 }
 
 struct Pool {
@@ -314,10 +347,7 @@ impl Mounts {
     /// Anno 117: the soldiers and weapons on a building. Those that the game hides in peace are shown too, and
     /// told (user, 2026-12-27: "Yes, show them").
     fn manned(&self, cfg: &str, crew: &Crew, game: &Game, found: &mut Mounted) {
-        if crew.hides {
-            let many = crew.all.len();
-            found.told.push(format!("{many} soldiers or weapons are shown that the game hides out of combat"));
-        }
+        let before = found.all.len();
         let places: HashMap<String, Place> = dummies(cfg, game).into_iter().collect();
         for (element, name) in &crew.all {
             let file = self.ships.element_at(*element, &format!("{name} {cfg}"));
@@ -328,6 +358,9 @@ impl Mounts {
                 }
                 _ => found.notes.push(format!("no model or place for the element {element} on {name}")),
             }
+        }
+        if crew.hides {
+            found.hides(before, Until::Fight);
         }
     }
 }
@@ -403,6 +436,21 @@ fn full_house(cfg: &str, stands: &[Stand], game: &Game, found: &mut Mounted) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_peace_hides_is_told_and_shown() {
+        let one = |label: &str| {
+            Mount { cfg: String::new(), place: Place::default(), joint: None, label: label.into() }
+        };
+        let mut own = Mounted { all: vec![one("gate"), one("flag")], ..Mounted::default() };
+        own.hides(1, Until::War);
+        own.all.extend([one("archer"), one("archer")]);
+        own.hides(2, Until::Fight);
+        own.hides(4, Until::Fight);
+        let hidden: Vec<_> = own.hidden_in_peace().map(|(own, until)| (own.label.as_str(), until)).collect();
+        assert_eq!(hidden, [("flag", Until::War), ("archer", Until::Fight), ("archer", Until::Fight)]);
+        assert_eq!((own.all.len(), own.told.len()), (4, 2));
+    }
 
     #[test]
     fn a_tag_counts_once() {

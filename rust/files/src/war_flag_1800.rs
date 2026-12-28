@@ -1,16 +1,16 @@
 //! The flag of war on a building of Anno 1800: `Attackable/IslandWarFlag` of its asset is the
 //! number of the object that is put up (field +0x4c, read at 0x142069260; 0x140cf1cb2). It stands
 //! on the dummy "warflag" of the building as that is turned (0x140cf1cbf), without one at the
-//! place of the building (0x140cf1d26); read again by `checks`, 2026-12-27. INFERRED: that it
-//! stands only in war, and that an object alone does not turn it (0x140cf1dbd turns those of an
-//! area).
+//! place of the building (0x140cf1d26); read again by `checks`, 2026-12-27. It stands
+//! only in war (0x140cebae1, read again by `checks`, 2026-12-28). INFERRED: that an object alone
+//! does not turn it (0x140cf1dbd turns those of an area).
 use std::collections::HashMap;
 
 use crate::cfg::{Node, Place};
 use crate::destroyed_1800::TURRET as DUMMY;
 use crate::game::Game;
 use crate::inherited::{self, Assets};
-use crate::mounts::{Mount, Mounted, dummies};
+use crate::mounts::{Mount, Mounted, Until, dummies};
 
 /// For each .cfg the file of the flag of the first asset of assets.xml, the *text*, that shows it.
 pub fn read(text: &[u8], game: &Game) -> Option<HashMap<String, String>> {
@@ -46,8 +46,8 @@ pub fn hoist(cfg: &str, flag: &str, game: &Game, found: &mut Mounted) {
     let at = own.as_ref().map_or("the place of the building", |own| &own.0);
     let label = format!("flag of war on {at}");
     let place = own.as_ref().map_or(Place::default(), |own| own.1);
-    found.told.push("the flag of war is shown, which the game puts up only in war".into());
     found.all.push(Mount { cfg: flag.into(), place, joint: None, label });
+    found.hides(found.all.len() - 1, Until::War);
 }
 
 #[cfg(test)]
