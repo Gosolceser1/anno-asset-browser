@@ -1,10 +1,12 @@
 //! Which turrets an object of Anno 1800 has. They are .cfg files of their own, which the asset of a ship or a
-//! harbour defence lists (`Attacker/Turrets`); an asset that says none has those of its base.
+//! harbour defence lists (`Attacker/Turrets`); an asset that says nothing of them has
+//! those of its base or of its template, and one with an empty list has none.
 //!
 //! A skin (`Object/Skins/SkinList` of a ship) is only another hull: it has no turrets in assets.xml, but its .ifo
 //! has the places for them. The game builds the turrets of the asset that is placed (0x1418e69f0: from its
-//! `Attacker`, the files as they stand there; confirmed 2026-12-27), so a skin has those of its ship. INFERRED: that
-//! no code changes them for a skin; several have turret files of their own in their folder that no asset names.
+//! `Attacker`, the files as they stand there; confirmed 2026-12-27), so a skin has those of its ship. No code
+//! changes them for a skin: what builds one gets only the name of its file (0x1418e6ce2, 0x140ca5e10; confirmed
+//! 2026-12-27 by `checks`); several have turret files of their own in their folder that no asset names.
 use std::collections::HashMap;
 
 use crate::catalogue;
@@ -23,9 +25,9 @@ pub struct List {
     pub ship: Option<String>,
 }
 
-/// The turrets that an asset lists itself; each list that is shipped names all of its files (2026-12-27).
-fn turrets(asset: &Node) -> Vec<String> {
-    let list = down(asset, &["values", "attacker", "turrets"]);
+/// The turrets of an *attacker*.
+fn turrets(attacker: &Node) -> Vec<String> {
+    let list = attacker.child("turrets");
     let items = list.into_iter().flat_map(|own| &own.children).filter(|own| own.name == "item");
     let file = |own: &Node| Some(own.value("turretcfg")).filter(|own| !own.is_empty()).map(|own| resolved("", own));
     items.map(|own| file(own).unwrap_or_default()).collect()
@@ -39,7 +41,9 @@ pub fn read(game: &Game) -> Result<HashMap<String, Vec<List>>, String> {
 }
 
 fn of_text(text: &[u8], game: &Game) -> Option<HashMap<String, Vec<List>>> {
-    let mut assets = Assets::read(text, b"<Turrets>")?;
+    let usual = inherited::usual(game, &["attacker"])?;
+    let mut assets = Assets::read(text, b"<Turrets")?;
+    assets.with_templates(&usual, |own| !turrets(own).is_empty());
     let files = |own: &Node| inherited::files(own, game);
     let skins = |own: &Node| {
         let mut found = Vec::new();
@@ -52,7 +56,7 @@ fn of_text(text: &[u8], game: &Game) -> Option<HashMap<String, Vec<List>>> {
     };
     let mut found: HashMap<String, Vec<List>> = HashMap::new();
     for line in assets.with_tag() {
-        let turrets = assets.first(&line, turrets);
+        let turrets = assets.whole(&line, &["attacker"], &usual).map(|own| turrets(&own)).unwrap_or_default();
         if turrets.iter().all(String::is_empty) {
             continue;
         }

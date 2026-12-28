@@ -14,6 +14,7 @@ use crate::mesh_levels;
 use crate::owner_color;
 use crate::phases::Phases;
 use crate::placed::{self, Placed};
+use crate::ruins::{self, Ruin};
 use crate::rdp;
 use crate::shaders::Shaders;
 use crate::slots::Slots;
@@ -49,6 +50,7 @@ pub struct Game {
     users: OnceLock<Users>,
     owner: OnceLock<Result<[f64; 3], String>>,
     phases: OnceLock<Result<Phases, String>>,
+    ruins: OnceLock<Result<HashMap<String, Ruin>, String>>,
     placed: OnceLock<Result<Placed, String>>,
     healthy: OnceLock<Result<Healthy, String>>,
     logo: OnceLock<Result<String, String>>,
@@ -139,6 +141,7 @@ impl Game {
             users: OnceLock::new(),
             owner: OnceLock::new(),
             phases: OnceLock::new(),
+            ruins: OnceLock::new(),
             placed: OnceLock::new(),
             healthy: OnceLock::new(),
             logo: OnceLock::new(),
@@ -291,6 +294,11 @@ impl Game {
     /// Anno 117: the phases of its volcanoes, with the ambient and the lava of each. Err: NOT FOUND.
     pub fn phases(&self) -> Result<&Phases, &str> {
         self.phases.get_or_init(|| Phases::read(self)).as_ref().map_err(|why| &why[..])
+    }
+
+    /// What each building is like as a ruin, by its .cfg. Err: not readable.
+    pub fn ruins(&self) -> Result<&HashMap<String, Ruin>, &str> {
+        self.ruins.get_or_init(|| ruins::read(self)).as_ref().map_err(|why| &why[..])
     }
 
     /// The bits that an object has up as it stands on an island.

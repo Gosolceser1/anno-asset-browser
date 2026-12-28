@@ -7,6 +7,8 @@ use crate::cfg::Node;
 use crate::game::Game;
 use crate::ships::{down, merged};
 
+const TEMPLATE: &[u8] = b"<Template>";
+
 /// The assets by their numbers; each is read when it is asked for.
 pub(crate) struct Assets<'a> {
     text: &'a [u8],
@@ -29,6 +31,20 @@ impl<'a> Assets<'a> {
             entries: all.into_iter().map(|own| (own.guid, own)).collect(),
             read: HashMap::new(),
         })
+    }
+
+    /// Count among the ones with the tag those for which their template *speaks* by what it says there: *usual*.
+    pub fn with_templates(&mut self, usual: &HashMap<String, Node>, speaks: impl Fn(&Node) -> bool) {
+        let templates = usual.iter().filter(|own| speaks(own.1)).map(|own| &own.0[..]);
+        let templates: HashSet<&str> = templates.collect();
+        let is_of = |own: &Entry| {
+            let text = &self.text[own.start as usize..own.end as usize];
+            let at = text.windows(TEMPLATE.len()).position(|own| own == TEMPLATE)? + TEMPLATE.len();
+            let end = text[at..].iter().position(|&own| own == b'<')?;
+            Some(templates.contains(std::str::from_utf8(&text[at..at + end]).ok()?.trim()))
+        };
+        let own = self.entries.iter().filter(|own| is_of(own.1).unwrap_or(false));
+        self.tagged.extend(own.map(|own| *own.0));
     }
 
     /// The assets that have the tag, or have it from another, each with all that it has something from (`line`).
