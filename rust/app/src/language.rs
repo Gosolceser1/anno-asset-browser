@@ -42,7 +42,7 @@ pub fn counts(game: &Game, saved: Option<&Json>) {
     // The user's pick counts for the voices too; without one the game has a language of its own for them.
     let mut all = all;
     let is_picked = kept.is_some() && kept == own;
-    all.speech = documents.filter(|_| !is_picked).and_then(|own| all.spoken(&own).map(String::from));
+    all.speech = documents.filter(|_| !is_picked).and_then(|own| Some(all.spoken(&own)?.map(String::from)));
     takes(game.which, own.map(|own| (all, own)));
 }
 

@@ -65,8 +65,9 @@ fn asset(text: &[u8], number: i32) -> Option<Node> {
 
 /// The folder of the speech in the language *picked*, by its name: that which the game's list gives for it, which for
 /// a language without a speech of its own is that of another. So the game hands it to its sounds, with no question whose
-/// speech it is (0x142ffa600: `AudioLanguage` of that entry, 0x142ffa69b; confirmed 2026-12-27). It takes the setting for
-/// the speech, and only without one that for the texts (0x142ffa675): `Languages::speech`.
+/// speech it is (0x142ffa600: `AudioLanguage` of that entry, 0x142ffa69b; confirmed 2026-12-27). It takes the
+/// language that a script fixes (0x142ffa675), else that of the speech (0x142ffa67f), never that of the texts; one
+/// that cannot be had is mended at the start in the way below (0x142f798e1 to 0x142f79902): `Languages::speech`.
 ///
 /// When nothing is picked, or the folder is not there: that of the first language that has a speech of its own which is
 /// there (0x142deca60: its `AudioLanguageType` is itself, 0x142decb15, and its archive is there, 0x142deccbb).

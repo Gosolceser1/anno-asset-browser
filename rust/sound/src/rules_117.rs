@@ -322,7 +322,7 @@ impl Sounds {
             // The banks can be read only when their language is known, which assets.xml says.
             let banks = raw.as_ref().map_err(String::clone).and_then(|raw| {
                 let picked = anno_files::language::taken(game);
-                let picked = picked.as_ref().map(|own| own.0.speech.as_ref().unwrap_or(&own.1).as_str());
+                let picked = picked.as_ref().and_then(|own| own.0.of_speech(&own.1));
                 let language = speech(game, raw, picked, has)?;
                 read_banks(game, &language).map(|own| (own, language))
             });

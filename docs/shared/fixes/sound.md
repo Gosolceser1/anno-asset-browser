@@ -3095,11 +3095,11 @@ All addresses from today's `Anno117.exe` (`code`; nothing at/above `0x1478ed000`
 
 **Voices.** The game takes the folder that its language list gives for the language that counts for speech, and asks
 nothing more (`0x142ffa600`: the entry's `AudioLanguage`, `0x142ffa69b`; confirmed 2026-12-27). The game has a setting for
-the speech beside the one for the texts; it takes the
-one for the speech, and only when that is above 11 the one for the texts (`0x142ffa675` to `0x142ffa67f`). A language picked in our
-program counts for the voices too. Under "Like the game" they take the `AudioLanguage` that the game has saved in the player's file,
-beside `TextLanguage` (`0x142deb8bd`, read 2026-12-27), and only without one the language of the texts. The folder not there, or
-no language known: the first language that has a speech of its own which is there (`0x142deca60`).
+the speech beside the one for the texts. It takes the language that a script fixes (`0x142ffa675`, +0x46, when it is 0 to 11), else
+the one for the speech (`0x142ffa67f`, +0x44), never the one for the texts (corrected 2026-12-27, `checks`; read again). A speech
+that cannot be had is mended at the start (`0x142f798e1` to `0x142f79902`). A language picked in our program counts for the voices
+too. Under "Like the game" they take the `AudioLanguage` of the player's file, beside `TextLanguage` (`0x142deb8bd`); a script is not
+known here. The file names none, the folder is not there, or no language known: the first language that has a speech of its own which is there (`0x142deca60`).
 
 | picked | voices | recordings that sounds name | not there |
 |---|---|---|---|
