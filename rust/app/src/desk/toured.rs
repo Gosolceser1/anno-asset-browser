@@ -12,6 +12,7 @@
 //!     skip <name>; <name>           these are left out by "each"
 //!     game 117 | 1800               open <file of the game>
 //!     search <text>                 write <field> <text>
+//!     filter <Folder, Types or Archive> <text>   types it there, and Enter
 //!     reads <field>                 what stands in that field, a line each
 //!     key [ctrl+][alt+][shift+]<name>
 //!     sign <number>                 a click on the sign before the thing in that row of the list
@@ -560,6 +561,18 @@ impl State {
                 SetFocus(self.search.get());
                 SetWindowTextW(self.search.get(), wide(rest).as_ptr());
             },
+            "filter" => {
+                let (name, text) = rest.split_once(' ').unwrap_or((rest, ""));
+                let Some(at) = super::filters::NAMES.iter().position(|own| *own == name) else {
+                    return fails("there is no such filter");
+                };
+                let own = self.fields.get()[at];
+                unsafe {
+                    SetFocus(own);
+                    SetWindowTextW(own, wide(text).as_ptr());
+                }
+                tour::comes_first(vec!["key enter".into()]);
+            }
             "write" => {
                 let (name, text) = rest.split_once(' ').unwrap_or((rest, ""));
                 match Field::named(name) {
