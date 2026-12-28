@@ -21,7 +21,7 @@ root, with its picture in `pictures/`.
 | File | Holds |
 |---|---|
 | `AGENT_PRINCIPLES.md` | Working rules for this folder and the general principles |
-| `PYTHON_AGENT_CLEAN_CODE_STANDARD.md` | Code standard, applied after the tests pass |
+| `PYTHON_AGENT_CLEAN_CODE_STANDARD.md` | Code standard for the Python that stays (the Blender add-on); new code is Rust |
 | `RULES.md` | How a claim about the game exes is proven and quoted |
 
 ## Plans (`shared/plans/`)
@@ -35,7 +35,7 @@ root, with its picture in `pictures/`.
 | `rust/app/CHANGELOG.md` (not in `docs/`) | Change log of the Rust program in `tools\bin`: per version what was added, changed, fixed, and how it was checked |
 | `showcase-video.md` | Shot list of the Discord video of the exploded view |
 | `show-effects-polish.md` | What to polish in the effects of the Show menu, and who does it |
-| `cut-of-picture.md` | How `rust/app/src/picture.rs` is cut into 12 files without changing what it does: the owner of each part and the order |
+| `cut-of-picture.md` | DONE 2026-12-28, kept as the record: how `rust/app/src/picture.rs` was cut into 12 files without changing what it does: the owner of each part and the order |
 
 ## Fixes and open issues, by topic (`shared/fixes/`)
 
