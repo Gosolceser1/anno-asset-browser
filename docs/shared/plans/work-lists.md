@@ -106,6 +106,9 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   No decoded fact is reworded, no file moved or renamed (others point at the paths). Your `notes` folder as section 7 of AGENTS.md
   says: text only, named by subject, a `README.md`, the answered ones gone, pictures out. Beside your other jobs, a file a commit;
   needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
+- [ ] F27 finding the games, also from the folder above or inside (`def6575`, waits for `checks`); F29 find by the name on screen (`51cc48a`, waits for `checks`); F28 the showpieces of the front page read whole (done by `--ask object`, pictures open).
+- [ ] **F30 Buildings with what belongs to them (user, 2026-12-28: "everyfarm has farmfields and every building that have extensions ... are missing").** (a) what each `ModuleOwner` owns, both games apart; (b) layouts the game ships; (c) the rule of laying them only after DeepSeek's jobs 96 and 97 are confirmed.
+- [ ] **F31 An object's animation is the timelines of all its files (user, 2026-12-28, the Anniversary Rocket: the box offers "Idle, Walk, Work" of 0.7 s, no firework).** (a) where `plays.rs` takes the list and the length from, and what the view does with a mounted file whose timeline is longer; (b) how many objects of each game get them from a mounted file; (c) the names for 1000, 2000, 3000 on what is no person. The rule itself: DeepSeek's job 98, built only when confirmed.
 
 ## window
 
@@ -121,6 +124,7 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 - [ ] W12 (2026-12-28): the first start of a stranger who unpacked the release zip: no game, one game, no Blender, no rdm4/texconv, old settings; what the window says in each case, and the mend.
 - [ ] W13: Help has the manual, "Report a problem" (the issue form) and the releases page.
 - [ ] W14: one voice in every menu, dialog, hint and message; a list first, then one commit.
+- [w] After F31 and job 98: the Animation box offers what the object itself has, with its true length (the main chat writes the job then).
 
 ## checks
 
