@@ -8,9 +8,11 @@ use std::collections::HashMap;
 use crate::assets::{self, Reading, Wanted};
 use crate::catalogue;
 use crate::cfg::{Node, Place, resolved, unit};
+use crate::elements_117::{self, Crew};
 use crate::game::{Game, Which};
 use crate::parts::gather;
 use crate::ships::Ships;
+use crate::turrets_1800;
 
 /// The dummies of a ship that turrets stand on have this name and a number.
 const TURRET: &str = "turret";
@@ -31,6 +33,8 @@ pub struct Mounted {
     pub all: Vec<Mount>,
     /// What is left out, and why.
     pub notes: Vec<String>,
+    /// What is to be said of something that is shown.
+    pub told: Vec<String>,
 }
 
 struct Pool {
@@ -46,9 +50,11 @@ struct Stand {
 /// What all assets of a game put on their objects.
 #[derive(Default)]
 pub struct Mounts {
-    /// For each .cfg the turrets of every asset that uses it.
-    turrets: HashMap<String, Vec<Vec<String>>>,
+    /// For each .cfg the turrets of every asset that shows it.
+    turrets: HashMap<String, Vec<turrets_1800::List>>,
     stands: HashMap<String, Vec<Stand>>,
+    /// Anno 117: who and what stands on a building, by its .cfg.
+    crews: HashMap<String, Crew>,
     pub ships: Ships,
 }
 
@@ -171,14 +177,12 @@ impl Stand {
 
 impl Mounts {
     pub fn read(game: &Game) -> Result<Self, String> {
+        if game.which == Which::Anno1800 {
+            return Ok(Self { turrets: turrets_1800::read(game)?, ..Self::default() });
+        }
         let from = catalogue::sources(game.which).assets;
         let text = game.bytes(from)?;
-        let tags: &[u8] = match game.which {
-            Which::Anno1800 => b"<TurretCfg",
-            Which::Anno117 => {
-                b"<CfgPools\n<ShipRenderConfiguration\n<ShipModuleOwner\n<LinkedElement\n<ShipModuleConfig"
-            }
-        };
+        let tags = b"<CfgPools\n<ShipRenderConfiguration\n<ShipModuleOwner\n<LinkedElement\n<ShipModuleConfig";
         let entries = Wanted::new(b"", tags)
             .and_then(|wanted| assets::entries(&text, &wanted, Reading::Bytes));
         let entries = entries.ok_or_else(|| format!("{from}: not readable"))?;
@@ -189,32 +193,13 @@ impl Mounts {
             ));
             let mut files = Vec::new();
             catalogue::files(&node, game, &mut files);
-            match game.which {
-                Which::Anno1800 => own.add_turrets(&node, &files),
-                Which::Anno117 => {
-                    own.add_stands(&node, &files);
-                    own.ships.add(entry.guid, entry.base, &node, files);
-                }
-            }
+            own.add_stands(&node, &files);
+            own.ships.add(entry.guid, entry.base, &node, files);
         }
-        if game.which == Which::Anno117 {
-            own.ships.finish(game);
-        }
+        own.ships.finish(game);
+        own.crews = elements_117::read(&text, game)
+            .ok_or_else(|| format!("{from}: who stands on buildings is not readable"))?;
         Ok(own)
-    }
-
-    fn add_turrets(&mut self, asset: &Node, files: &[String]) {
-        let mut named = Vec::new();
-        gather(asset, "turretcfg", &mut named);
-        let turrets: Vec<String> = named
-            .iter()
-            .map(|one| if one.text.is_empty() { String::new() } else { resolved("", &one.text) })
-            .collect();
-        if turrets.iter().any(|own| !own.is_empty()) {
-            for file in files {
-                self.turrets.entry(file.clone()).or_default().push(turrets.clone());
-            }
-        }
     }
 
     fn add_stands(&mut self, asset: &Node, files: &[String]) {
@@ -239,18 +224,44 @@ impl Mounts {
         if let Some(stands) = self.stands.get(&cfg).or_else(|| self.stands.get(&source)) {
             full_house(&cfg, stands, game, &mut found);
         }
+        if let Some(crew) = self.crews.get(&cfg).or_else(|| self.crews.get(&source)) {
+            self.manned(&cfg, crew, game, &mut found);
+        }
         found
+    }
+
+    /// Anno 117: the soldiers and weapons on a building. Those that the game hides in peace are shown too, and
+    /// told (user, 2026-12-27: "Yes, show them").
+    fn manned(&self, cfg: &str, crew: &Crew, game: &Game, found: &mut Mounted) {
+        if crew.hides {
+            let many = crew.all.len();
+            found.told.push(format!("{many} soldiers or weapons are shown that the game hides out of combat"));
+        }
+        let places: HashMap<String, Place> = dummies(cfg, game).into_iter().collect();
+        for (element, name) in &crew.all {
+            let file = self.ships.element_at(*element, &format!("{name} {cfg}"));
+            match (file, places.get(name)) {
+                (Some(file), Some(&place)) => {
+                    let label = format!("element {element} on {name}");
+                    found.all.push(Mount { cfg: file.into(), place, joint: None, label });
+                }
+                _ => found.notes.push(format!("no model or place for the element {element} on {name}")),
+            }
+        }
     }
 }
 
-/// Of the assets that share a .cfg that counts which has most turrets in the folder of the .cfg. The first turret stands
-/// on the first dummy, and so on, as many as there are of both (0x1418e6ab7, 0x1418e6e14, 0x1418e6e1f); one without a
-/// file keeps its place (0x1418e6c09).
-fn turrets(cfg: &str, lists: &[Vec<String>], game: &Game, found: &mut Mounted) {
+/// Of the assets that share a .cfg that counts which has most turrets in the folder of the .cfg, else the first of
+/// assets.xml: which of them is meant, a file does not say. The first turret stands on the first dummy, and so on, as
+/// many as there are of both (0x1418e6ab7, 0x1418e6e14, 0x1418e6e1f); one without a file keeps its place (0x1418e6c09).
+fn turrets(cfg: &str, lists: &[turrets_1800::List], game: &Game, found: &mut Mounted) {
     let folder = cfg.rsplit_once('/').map_or(String::new(), |(folder, _)| format!("{folder}/"));
-    let own = |list: &Vec<String>| list.iter().filter(|turret| turret.starts_with(&folder)).count();
+    let own = |list: &turrets_1800::List| list.all.iter().filter(|turret| turret.starts_with(&folder)).count();
     let most = lists.iter().map(own).max();
-    let Some(turrets) = lists.iter().find(|list| Some(own(list)) == most) else { return };
+    let Some(list) = lists.iter().find(|list| Some(own(list)) == most) else { return };
+    let turrets = &list.all;
+    let ship = list.ship.iter();
+    found.told.extend(ship.map(|own| format!("a skin: its turrets are those of the ship {own}, the first that lists it")));
     let is_wanted = |name: &str| {
         name.trim_end_matches(|letter: char| letter.is_ascii_digit() || letter == '_')
             .eq_ignore_ascii_case(TURRET)
