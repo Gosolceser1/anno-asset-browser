@@ -121,6 +121,8 @@ pub struct Plays {
     pub levels: Vec<u8>,
     /// The ships and skins that are built on this hull; empty: there is only one.
     pub ships: Vec<Choice>,
+    /// They are troops of a soldier (Anno 117), and no ships.
+    pub are_troops: bool,
     /// It has a look as a ruin (`anno_files::ruins::is_shown`).
     pub has_ruin: bool,
     /// How far the ground under it can be moved; None: that would show nothing.

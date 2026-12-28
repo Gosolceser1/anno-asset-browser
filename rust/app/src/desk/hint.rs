@@ -84,7 +84,9 @@ pub fn about(does: Does) -> &'static str {
         Does::Goto => "Where the animation is; pull it to another moment",
         Does::Sequences => "What the object plays",
         Does::States => "What its people and animals do, or what is left of it as a ruin",
-        Does::Ships => "The ships and skins that are built on this hull",
+        Does::Ships => {
+            "What it can be: a ship or skin built on this hull, or a troop of this soldier"
+        }
         Does::Ground => {
             "How high the ground under the object lies. It keeps its own height; its foundation and \
              outer stairs are built for lower ground."

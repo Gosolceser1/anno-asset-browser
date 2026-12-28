@@ -61,10 +61,15 @@ impl Row {
         Self { stand, texts }
     }
 
-    /// As its fields say; one that is no number says what it said before.
+    /// As its fields say, with a point or a comma; one that is no number says what it said before.
     fn stand(&self, snaps: bool) -> Stand {
         let read = |own: &str, before: f64| {
-            own.trim().parse().ok().filter(|own: &f64| own.is_finite()).unwrap_or(before)
+            own.trim()
+                .replace(',', ".")
+                .parse()
+                .ok()
+                .filter(|own: &f64| own.is_finite())
+                .unwrap_or(before)
         };
         let [x, z] = [read(&self.texts[0], self.stand.x), read(&self.texts[1], self.stand.z)];
         let own = Stand { x, z, ..self.stand.clone() };
@@ -708,5 +713,7 @@ mod tests {
         row.texts = ["x".into(), "3.6".into()];
         assert_eq!((row.stand(false).x, row.stand(false).z), (2.25, 3.6));
         assert_eq!((row.stand(true).x, row.stand(true).z), (2.0, 4.0));
+        row.texts = ["-7,5".into(), "1,2,3".into()];
+        assert_eq!((row.stand(false).x, row.stand(false).z), (-7.5, -0.0001));
     }
 }

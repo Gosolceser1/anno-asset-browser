@@ -47,7 +47,7 @@ pub fn lines(own: &Mounted) -> Vec<String> {
     let lists = [
         ("Put on it by the game", "its own .cfg does not name them", rows(&own.all)),
         ("Shown here, in the game only in war", "", rows(war.iter().copied())),
-        ("Shown here, in the game only in a fight", "", rows(fight.iter().copied())),
+        ("Shown here, by the game's data hidden out of a fight", "", rows(fight.iter().copied())),
         ("To know about them", "", own.told.clone()),
         ("Not put on it", "", own.notes.clone()),
     ];
@@ -102,7 +102,7 @@ mod tests {
         own.hidden = vec![(0, Until::Fight), (2, Until::Fight), (1, Until::War)];
         let lines = super::lines(&own);
         assert_eq!(lines[6..8], ["Shown here, in the game only in war: 1", "  mast.cfg: mast"]);
-        assert_eq!(lines[9], "Shown here, in the game only in a fight: 2");
+        assert_eq!(lines[9], "Shown here, by the game's data hidden out of a fight: 2");
         assert_eq!(lines[10..], ["  gun.cfg ×2: gun on a, b"]);
         assert!(super::lines(&Mounted::default()).is_empty());
         let many: Vec<Mount> = (1..=9).map(|at| one("gun.cfg", &format!("gun on {at}"))).collect();
