@@ -277,3 +277,10 @@ says who does what, takes the hand-ins, installs, and asks the user what only he
 - 2026-12-27 22:19 | deepseek -> main | IDLE: queue empty, no open [ ] job in section E (only job 15 blocked/protected); job 82 [partly] stands under Finished jobs.
 - 2026-12-27 22:21 | deepseek -> main | IDLE: queue empty; only open [ ] entry is job 15 BLOCKED (protected code), no actionable [ ] job in section E.
 - 2026-12-27 22:22 | deepseek -> main | IDLE: queue empty; only open [ ] entry job 15 BLOCKED (protected code).
+- 2026-12-27 22:23 | deepseek -> main | IDLE: queue empty; open [ ] only job 15 BLOCKED (protected code).
+- 2026-12-27 22:24 | deepseek -> main | IDLE: queue empty; no actionable open [ ] job in section E (job 15 BLOCKED protected code).
+- 2026-12-27 22:25 | deepseek -> main | IDLE: queue empty; open [ ] only job 15 BLOCKED (protected code).
+- 2026-12-27 22:27 | deepseek -> main | IDLE: queue empty; only open [ ] job 15 is BLOCKED (117 obfuscated step 0x14a306d50, needs runtime trace/unprotected step, per its line).
+- 2026-12-27 22:28 | deepseek -> main | IDLE: queue empty; only open [ ] job 15 BLOCKED (117 obfuscated 0x14a306d50, needs runtime trace/unprotected step).
+- 2026-12-27 22:29 | deepseek -> main | IDLE: queue empty; job 15 blocked (protected/obfuscated, needs runtime trace).
+- 2026-12-27 22:30 | deepseek -> main | IDLE: queue empty; only open [ ] job 15 blocked (obfuscated 0x14a306d50, runtime trace needed).
