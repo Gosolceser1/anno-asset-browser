@@ -39,8 +39,6 @@ Merged after v0.0.15, each read by the checks helper before it went in.
 - Anno 117's explosion is silent from 200 m away, and a catapult that fires from far at a large building is not heard.
 - The whirlwind costs about 9.6 ms a picture and the black hole 6.0 (theatre_01, 1080p).
 
-Nothing yet.
-
 ## v0.0.15, 2026-12-28, about 01:30
 
 **Added**
