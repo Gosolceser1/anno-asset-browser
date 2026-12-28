@@ -636,6 +636,7 @@ impl State {
             }
             "tells" => {
                 let all = self.parts.borrow().clone();
+                tells(&format!("  bottom line: {}", self.says.borrow()));
                 // The time changes with every picture, so `told` leaves it out: here it is
                 // named once, with the hint that is made when the mouse rests there.
                 let is_time = |own: &&Part| matches!(own.does, Some(Does::Time));

@@ -18,6 +18,8 @@ use super::list::thousands;
 use super::{State, images, report};
 use crate::shelf::Shelf;
 
+/// What the job is called; it begins like that of a model (`EXPORT`).
+pub(super) const IMAGES_JOB: &str = "export images";
 pub const KINDS: [(&str, Kind); 3] = [("PNG", Kind::Png), ("JPG", Kind::Jpg), ("BMP", Kind::Bmp)];
 pub const ALPHAS: [(&str, Alpha); 3] = [
     ("Leave alpha out", Alpha::LeftOut),
@@ -167,8 +169,11 @@ fn exports(
     }
     let choice = Choice { files: Some(files.iter().cloned().collect()), ..Choice::default() };
     let order = Order { to: to.into(), choice, ..Order::default() };
-    let mut end =
-        extracts(shelf, &Wanted { order, verifies: false, lists, way: None, islands: false, object: None }, works)?;
+    let mut end = extracts(
+        shelf,
+        &Wanted { order, verifies: false, lists, way: None, islands: false, object: None },
+        works,
+    )?;
     if end.is_stopped {
         return Ok(end);
     }
@@ -249,9 +254,7 @@ impl State {
             Of::Folder(own) => vec![own.clone()],
         };
         let made = Some((to.clone(), shown));
-        self.starts("export images", "", made, move |works| {
-            exports(&shelf, of, &to, way, lists, works)
-        });
+        self.starts(IMAGES_JOB, "", made, move |works| exports(&shelf, of, &to, way, lists, works));
     }
 }
 
