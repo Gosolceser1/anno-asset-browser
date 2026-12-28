@@ -220,7 +220,8 @@ Chat: c1588313-3f7a-40af-82a7-b195e072e416
   the main chat merges without asking each time; it never pushes).
 - [w] Delete the old chats' folders in `CHATS`: every helper has its `plan.md` now (2026-12-27, 20:20), but the half-done pieces
   in `CHATS/optimizations/handin/last/half-done` are still read by `drawing` and `files`; they go when D3 and F3, F7 are done.
-- [?] The Blender add-on's work into Rust too, with a thin Python layer left (the user decides; `AGENTS.md`, section 1).
+- [x] The Blender add-on stays as it is, in Python (user, 2026-12-27, about 21:45: "yeah blender adon stays"). Nobody moves its work
+  into Rust or changes it for that reason.
 - [?] The ice floe: mend it, or as shipped (default: as shipped; F4 brings the facts).
 - [?] Which of the new shows found in the game files to build.
 - [?] Test windows on a screen again (the user closed them on 2026-12-27, 18:48).

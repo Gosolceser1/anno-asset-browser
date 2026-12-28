@@ -60,7 +60,8 @@ Nothing based on Python stays (user, again on 2026-12-25): the app, the tools, t
 New code is Rust. A part that is still Python is moved whole, checked once against the old one, and then the Python version
 is removed: it does not stay as a second way. Until its Rust part runs, the Python part stays, because the user runs the
 app from this folder at every moment. Shaders stay in the language of the graphics card. The Blender add-on can only be
-Python; ask the user before it is changed or removed for that reason.
+Python, and it stays (user, 2026-12-27: "yeah blender adon stays"): it is the one Python part that is kept, and nobody
+moves its work into Rust.
 
 **Move first, test later (user rule, 2026-12-25).** Until the program runs in Rust: no test suites, viewer runs, films or
 profiles of the Python program. Allowed are `cargo build`, `cargo test`, one short comparison without a window of a new
