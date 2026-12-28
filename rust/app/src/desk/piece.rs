@@ -224,7 +224,7 @@ fn is_home(entry: &Node) -> bool {
 fn pictures(files: &[String], game: &Game, block: &str, is_same_kind: bool) -> Line {
     if files.is_empty() {
         let has_none = !block.is_empty() && !names_a_picture(block);
-        let text = if has_none { "none in the game's file, only a colour" } else { "" };
+        let text = if has_none { "none in the game's file, only a color" } else { "" };
         return Line::Fact(Fact::new("Textures", text.into()));
     }
     let strip = Strip::new(files.to_vec(), game, is_same_kind);

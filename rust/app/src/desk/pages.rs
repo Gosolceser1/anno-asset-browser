@@ -41,7 +41,7 @@ const CHECKS: [Tool; 4] = [
     ("The game's own files", "Complete and readable? Nothing is extracted.", "Check", Task::Game),
     (
         "Files that patches replaced",
-        "A report with pictures of before and after.",
+        "A report with images of before and after.",
         "Report…",
         Task::Patched,
     ),
@@ -55,7 +55,7 @@ const CHECKS: [Tool; 4] = [
 ];
 const REPAIRS: [Tool; 2] = [
     ("Test the app", "Its programs, the game's files, 3D view and sound.", "Test", Task::Program),
-    ("Report for a bug", "Saves what is needed to find the fault.", "Write", Task::Report),
+    ("Write a report", "Saves what is needed to find the fault.", "Write", Task::Report),
 ];
 const MORE_CHECKS: [More; 4] = [
     ("Check for missing Blender files…", Task::Named),
@@ -65,7 +65,7 @@ const MORE_CHECKS: [More; 4] = [
 ];
 const MORE_REPAIRS: [More; 5] = [
     ("Open debug log", Task::Opens(Log::Everything)),
-    ("Open last asset trace", Task::Opens(Log::LastObject)),
+    ("Open last object trace", Task::Opens(Log::LastObject)),
     ("Open reports folder", Task::ReportsFolder),
     ("Open cache folder", Task::CacheFolder),
     ("Clear caches", Task::ClearsCaches),
@@ -336,7 +336,7 @@ impl Page<'_> {
             bottom: foot - 8,
         };
         self.add(rule, Kind::Fill(theme.line), "", None);
-        let text = if has_more { "Fewer tools" } else { "More tools…" };
+        let text = if has_more { "Fewer tools" } else { "More tools" };
         self.line(whole.left + 10, whole.right, foot).put(
             Kind::Button,
             text,
@@ -400,7 +400,7 @@ impl Page<'_> {
         let unless_busy = |own| if now.is_busy { None } else { Some(Does::Extract(own)) };
         for (name, does) in [
             ("Load order", unless_busy(Act::Looks(Task::Order))),
-            ("Profiles", unless_busy(Act::ProfileSizes)),
+            ("Profile sizes", unless_busy(Act::ProfileSizes)),
             ("Folder sizes", unless_busy(Act::FolderSizes)),
             ("Compare with index", unless_busy(Act::Looks(Task::Index))),
         ] {

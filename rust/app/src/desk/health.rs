@@ -118,7 +118,7 @@ impl State {
             Some((pictures, last, mean)) => {
                 let pictures = thousands(pictures);
                 let detail = format!(
-                    "{pictures} of the object on show; the program worked {last} for the last \
+                    "{pictures} of the object on show; the app worked {last} for the last \
                      one, {mean} on average"
                 );
                 row("Pictures", Status::Good, detail)
@@ -194,14 +194,14 @@ impl State {
     pub(super) fn tests_itself(&self) {
         let rows = self.health();
         let sum = summary(&rows);
-        journal::notes(&format!("test of the program: {sum}"));
-        let mut told = vec![format!("\n=== Test of the program: {sum} ===")];
+        journal::notes(&format!("test of the app: {sum}"));
+        let mut told = vec![format!("\n=== Test of the app: {sum} ===")];
         told.extend(lines(&rows));
         told.push("The archives themselves: Tools > The game's own files > Check".into());
         self.extract.shows_files.set(false);
         self.entries.adds(Field::Messages, &told.join("\n"));
         self.page.set(Page::Output);
-        self.say(format!("Test of the program: {sum}"));
+        self.say(format!("Test of the app: {sum}"));
         self.lay_out();
     }
 
@@ -243,7 +243,7 @@ impl State {
         let rows = self.health();
         let output = self.entries.text(Field::SaveTo);
         let mut text = head(&crate::saved::stamp(), &windows::version(), &output);
-        let _ = writeln!(text, "test of the program: {}", summary(&rows));
+        let _ = writeln!(text, "test of the app: {}", summary(&rows));
         lines(&rows).iter().for_each(|own| text += &format!("{own}\n"));
         let inside = self.inside();
         let _ = writeln!(text, "\nwindow: {}x{}", inside.right, inside.bottom);

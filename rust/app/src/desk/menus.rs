@@ -138,7 +138,7 @@ pub fn main(now: Now) -> Vec<Line> {
                 Line::Rule,
                 act("Folder sizes", "F9", Act::FolderSizes),
                 act("Load order", "", Act::Looks(Task::Order)),
-                act("Profiles", "", Act::ProfileSizes),
+                act("Profile sizes", "", Act::ProfileSizes),
                 act("Audit descriptor chains", "", Act::Looks(Task::Budget)),
             ],
         ),
@@ -458,7 +458,7 @@ pub fn object(
     lines.extend([
         Line::Rule,
         Line::new("Show only this folder", "", Does::OnlyFolder),
-        Line::new("Use this folder in the Extract tab", "", Does::TakesFolder),
+        Line::new("Use this folder on the Extract page", "", Does::TakesFolder),
         Line::new("Copy name", "", Does::CopyName),
         Line::new("Copy path", "", Does::CopyPath),
     ]);

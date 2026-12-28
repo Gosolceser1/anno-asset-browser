@@ -69,6 +69,7 @@ is done.
   - [Scenes](#scenes)
   - [Favourites and recent](#favourites-and-recent)
   - [Drag and drop](#drag-and-drop)
+- [One voice: words that differ from Python on purpose (W14, 2026-12-28)](#one-voice-words-that-differ-from-python-on-purpose-w14-2026-12-28)
 - [The list of keys and the settings (2026-12-27)](#the-list-of-keys-and-the-settings-2026-12-27)
   - [The differences, the largest first](#the-differences-the-largest-first)
   - [A. The rows of the list against what the keys do](#a-the-rows-of-the-list-against-what-the-keys-do)
@@ -1906,6 +1907,27 @@ than 0.25 m is no move; it ends on whole metres) and a part of a model that is t
 suggests itself: a scene file or a .blend dropped on the window could open.
 
 Not checked: how the hints look, where they stand at the edge of a screen, and the hints of the window "Graphics".
+
+## One voice: words that differ from Python on purpose (W14, 2026-12-28)
+
+All texts of the window were read once in one list. "Object" is what is on show, "image" a file of the game on the page Images, "picture" what the view shows
+or saves, "app" this program, "page" one of Assets, Extract and Tools. Three dots stand only where something is asked first. Hints are commands and end with a
+full stop. Changed for that, and other than in Python:
+
+| Where | Python | Rust |
+|---|---|---|
+| Start without a game | "Choose the game folder…" | "Choose game folder…", as in the menu |
+| Extract page, Tools page | "More options…", "More tools…" | without the dots: they open on the same page and ask nothing |
+| Menu, Tools page | "Profiles" | "Profile sizes", as on the Extract page |
+| Tools page | "Report for a bug" | "Write a report", as in the menu |
+| Tools page | "Open last asset trace" | "Open last object trace" |
+| Extract, its menu | "Only its pictures" | "Only its images" (the kept setting has its old name) |
+| Scene, bottom line | "2 assets · … · Shift+drag an asset to move it" | "2 objects · … · Shift+drag an object to move it" |
+| Menu of a row | "Use this folder in the Extract tab" | "Use this folder on the Extract page" |
+| Test the app | "health check: …" | "Test of the app: …" |
+| Tools page, a converter that is not found | "Missing", in red | "Optional", in grey: the app itself works without any of the four (W12) |
+| Open in Blender without rdm4 or texconv | refuses, sends to the Tools tab | opens the finished model and says what is missing (W12) |
+| Help | the manual is the README beside the app | the manual's page on GitHub, "Report a problem", "Download the newest version" (W13) |
 
 ## The list of keys and the settings (2026-12-27)
 

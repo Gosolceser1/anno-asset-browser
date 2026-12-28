@@ -629,7 +629,7 @@ fn called(installs: &[(Which, PathBuf)]) -> Vec<String> {
 fn scene_told(objects: usize, triangles: usize) -> String {
     let end = if objects == 1 { "" } else { "s" };
     let (objects, triangles) = (thousands(objects), thousands(triangles));
-    format!("{objects} asset{end} · {triangles} triangles · Shift+drag an asset to move it")
+    format!("{objects} object{end} · {triangles} triangles · Shift+drag an object to move it")
 }
 
 /// It can be seen in 3D.
@@ -1532,7 +1532,7 @@ impl State {
         let which = self.object.borrow().as_ref().map(|own| (own.which, own.file.clone()));
         let (Some((_, picture)), Some((which, file))) = (known, which) else { return };
         if !self.images.shows_still(which, &file, &picture) {
-            return self.say(format!("The picture cannot be read: {}", picture.display()));
+            return self.say(format!("The image cannot be read: {}", picture.display()));
         }
         self.has_text.set(None);
         self.has_thumbs.set(false);
@@ -1906,7 +1906,7 @@ impl State {
                 Some(_) if self.texts.is_table() => "Double-click a file to see it",
                 Some(_) => "Every file this object needs, and the archive it comes from",
                 None if picture.is_some() => "",
-                None if self.sees_images() => "Click a picture to see it in full size",
+                None if self.sees_images() => "Click an image to see it in full size",
                 None if is_seen && !picked.says.is_empty() => picked.says.as_str(),
                 None if is_seen && self.is_scene() => of_scene.as_str(),
                 None if is_seen => {
@@ -2558,7 +2558,7 @@ impl State {
         if images::is_picture(&file) {
             self.has_thumbs.set(true);
             self.has_text.set(None);
-            is_no_model(&file, "It is a picture");
+            is_no_model(&file, "It is an image");
             let asks = &self.asks_images;
             self.images.lists(shelf.clone(), std::slice::from_ref(&file), asks);
             self.images.opens_only(shelf, file, asks);
