@@ -2,6 +2,9 @@
 
 Start here. The rules for agents are in `AGENTS.md` at the project root and in `docs/shared/rules/`.
 
+The manual for users (every command, option and recipe) is `shared/manual.md`; the short front page is `README.md` at the project
+root, with its picture in `pictures/`.
+
 ## Where to write
 
 - **A fix, check or open issue** goes into the topic file under `shared/fixes/`. Each topic file has a contents list, then "Open issues", then one section per subject.
