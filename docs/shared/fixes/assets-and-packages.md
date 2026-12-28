@@ -114,7 +114,7 @@ pile), and the row marked "not counted".
 |---|---|---|---|---|---|
 | `Blocking/GroundDecalAsset`: the quay or street under it | 262 (267) | 165 | 165 | `production_colony03_01` | OPEN: decode job (reader `0x142077100`, `+0x1c`); an asset `Street` with a map of tiles |
 | `FeedbackController`: people, animals, carts at work | 764 (770) | 611 | see below | `canalbridge_01` | READ: who comes stands in the `.fc` beside the `.cfg` (`files/src/people/`) |
-| `Attackable/IslandWarFlag`: the flag of war | 74 (130) | 97 | 97 | `production_colony03_01` | OPEN: only in war; it is `war_flag_01.cfg` (102303, 102307, 102308), its place is not in the files |
+| `Attackable/IslandWarFlag`: the flag of war | 74 (130) | 97 | 97 | `production_colony03_01` | OPEN: only in war; it is `war_flag_01.cfg` (102303, 102307, 102308), its place is not in the files | [DONE job 81: see "Anno 1800: the flag of war on a building (job 81)" below.]
 | `Trailer/TrailerEndPartCfgVariations`, `TrailerMiddlePart…`: the wagon behind | 80 (92), 2 | 78 | 78 | `animal_handler_01_front` | OPEN: decode job, how far behind |
 | `Attacker/Turrets/TurretCfg`: guns | 81 (126) | 59 with skins | 20 before, 3 now | `battle_cruiser_2070_01` | DONE; the 3 (airship platforms) have no place for one |
 | `ModuleOwner/AdditionalModule` | 41 | 38 | - | `production_colony02_01` | an object of its own, beside it |

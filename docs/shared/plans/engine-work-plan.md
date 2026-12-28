@@ -84,16 +84,6 @@ waits for those. The main chat adds a job when the program needs one.
     *Known (lead):* tags `Trailer/TrailerEndPartCfgVariations`, `TrailerMiddlePartCfgVariations`, `TrailerCount`, `Stiffness`; reader in 1800: 0x142114700.
     *Wanted, per game:* (a) the reader and its fields; (b) where the first part is put behind the vehicle (which dummy or which distance) and each next one behind the last; (c) which of the variations is taken (by chance, by number); (d) what Stiffness does to a part at rest, in one line; how it swings on the way is not asked.
     *Record in:* the doc that `<game> about Trailer` names; none: that game's map of assets.
-77. `[ ]` **Anno 1800: how the floors of a skyscraper are stacked** (the same ask; from the main chat, 22:15).
-    *Waits:* a new reader in `rust/files/src/` (helper `files`, F0b). 8 assets; today only the ground floor shows.
-    *Known (lead):* `FloorStackOwner`: `FloorCount`, Big/Medium/TinyFloor, `FloorCFG`, `RoofCFG`; readers 0x1422449c0, 0x142245240.
-    *Wanted:* (a) the fields; (b) which floor file comes at which place and how many of each; (c) the height of each floor (from a dummy, a box, a number in the asset); (d) what gets the roof and where.
-    *Record in:* the doc that `1800 about FloorStackOwner` names; none: `docs/anno1800/engine/resources/`.
-78. `[ ]` **Anno 117: how the soldiers of a troop stand** (the same ask; from the main chat, 22:15).
-    *Waits:* a new reader in `rust/files/src/` (helper `files`, F0b). 12 troops; today one soldier shows.
-    *Known (lead):* `CompositeUnitActor`: `ElementAsset`, `Elements`, `ElementsPerRowDefault` and its neighbours, the distances.
-    *Wanted:* (a) the reader and its fields; (b) the place of the Nth soldier at rest (rows, distance between rows and in a row, who stands in the middle); (c) which element asset each place gets when there are several. Formations in a fight are not asked.
-    *Record in:* the doc that `117 about CompositeUnitActor` names; none: `docs/anno117/engine/`.
 79. `[ ]` **Anno 117: where `MeshGraphStyle/AdditionalConfigs` puts its file** (the same ask; from the main chat, 22:15).
     *Waits:* a new reader in `rust/files/src/` (helper `files`, F0b). Today `gate_stone_empty` opens empty.
     *Wanted:* (a) the reader and its fields (`Position`, `Length` and what stands beside them); (b) how Position and Length become the place and turn of the file on the object; (c) when it is left out.
@@ -104,11 +94,6 @@ waits for those. The main chat adds a job when the program needs one.
     *Known (leads):* `Blocking/GroundDecalAsset` (reader 0x142077100, field +0x1c), also `GroundDecalInvisible`; for example asset 100446 "Quay System Base": `CfgFileName` quay_system_01.cfg, `DecalMapping` data/config/street/quay_new.txt.bin, `DecalVariation` quay_new_var.txt, `StyleRows` and `StyleCols` 8, `IsGroundDecal` 1.
     *Wanted:* (a) on which tiles of the building's ground plan the game lays it; (b) how DecalMapping turns the neighbours of a tile into one of the 8 x 8 pictures and its turn, and the layout of the .txt.bin (count the file against it); (c) when DecalVariation picks another picture; (d) when GroundDecalInvisible counts instead.
     *Record in:* the doc that `1800 about GroundDecalAsset` names; none: a new part in `docs/anno1800/engine/rendering/`, in the map of the ground there.
-81. `[ ]` **Anno 1800: the flag of war on a building** (97 objects; from the main chat, 22:55).
-    *Waits:* a new reader in `rust/files/src/` (helper `files`, F0b).
-    *Known (leads):* `Attackable/IslandWarFlag`, reader 0x142069260, field +0x4c; assets 102303, 102307, 102308, file war_flag_01.cfg.
-    *Wanted:* (a) where on the building the flag is put (a dummy by name, the middle, a corner of the ground plan), with the instruction; (b) when it is shown and when taken away; (c) which of the three assets a building gets.
-    *Record in:* the doc that `1800 about IslandWarFlag` names; none: the map of assets of Anno 1800.
 82. `[ ]` **Anno 1800: the rails of a mine (and the water channels)** (13 objects; from the main chat, 22:55).
     *Waits:* a new reader in `rust/files/src/` (helper `files`, F0b).
     *Known (leads):* `WorkAreaPath/AreaPathConfig`, reader 0x14212a8a0, field +0x10; 0x1490bbf4b names the tag too; mining_rail_01.cfg.
@@ -116,7 +101,7 @@ waits for those. The main chat adds a job when the program needs one.
     *Record in:* the doc that `1800 about AreaPathConfig` names; none: the map of assets of Anno 1800.
 
 
-Queue: 80 (the largest row), 76, 77, 78, 79, 81, 82 (from the main chat, 2026-12-27, 22:55; closed 73, 75, 72, 74 on 2026-12-27). 76 to 82 do not need each other: one subagent each, and a piece for yourself. What is closed stands under "Finished jobs" and in `mail.md`.
+Queue: 80 (the largest row), 76, 79, 82 (from the main chat, 2026-12-27, 22:55; closed 73, 75, 72, 74, 77, 78, 81 on 2026-12-27). 76 to 82 do not need each other: one subagent each, and a piece for yourself. What is closed stands under "Finished jobs" and in `mail.md`.
 
 ### The rules (only these four are fixed)
 
@@ -1109,6 +1094,12 @@ beginning: so `renderer+0x938` was `smaa+0xd0`.
     *What one sees then:* harbours, towers and gates of Anno 117 stand there with their war machines and archers.
     *Wanted:* (a) the reader of PreConfiguredElements and the fields it fills (which element, which dummy, how many); (b) how an element finds its place: the dummy's name, its transform, and what happens when the dummy is missing; (c) where HidesElementsWhenOutOfCombat is read and what it switches (drawn or not, and by which state), so that our report can say it as the game does.
     *Record in:* the doc that `117 about PreConfiguredElements` names; none: `docs/anno117/engine/`, the map of assets there.
+
+7
+
+7
+
+8
 
 (The remark that stood behind the queue until 2026-12-27, 17:45, about who asked for which job: 66 and 65 are from the main chat, 2026-12-27, out of the Known problems of the change log; 64 is from the main chat, 2026-12-27: the first job under the user's rule that what is decoded already is read again; 63 and 62 are from the main chat, 2026-12-27: the user asked how the wind's direction changes in the game; 61 and 60 are from the archives chat, 2026-12-27; 59 and 58 are from the main chat, 2026-12-27: the user saw tearing; 56, 55 and 54 are from the archives chat; 53 is from the renderer chat; 52 is from the main chat; 51 and 50 are from the optimizations chat; 49 is from the main chat for the archives chat; 43 to 48 are from the chat for people, breaking and cloth, 2026-12-27: what one sees first stands first.)
 
