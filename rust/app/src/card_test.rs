@@ -406,7 +406,8 @@ fn moved_by(pairs: &[[&[f64]; 2]]) -> [f64; 2] {
 }
 
 /// What it saves on the Hippodrome while the camera goes round, by turns, so that other work on the PC meets each way
-/// alike: ms of the program, and until the card is done. A small picture: it is about the draws, not the dots.
+/// alike: ms of the program, and until the card is done. A small picture: it is about the draws, not the dots; ANNO_PICTURE,
+/// as 3840x2160, makes it larger.
 #[test]
 #[ignore = "needs the installed game: ANNO_117"]
 fn what_leaving_out_saves() {
@@ -424,8 +425,11 @@ fn what_leaving_out_saves() {
     let _closes = Closes(window.place());
     let card = Card::new(window.place()).unwrap();
     let mut scene = picture::Scene::new(&card, model, None).unwrap();
-    let _place = Place::new(&card.gl);
-    scene.camera.takes(Event::Size { wide: SIZE, high: SIZE });
+    let asked = std::env::var("ANNO_PICTURE").ok();
+    let asked = asked.map(|own| own.split('x').map(|own| own.parse().unwrap()).collect::<Vec<i32>>());
+    let size = asked.map_or([SIZE; 2], |own| own.try_into().unwrap());
+    let _place = Place::sized(&card.gl, size);
+    scene.camera.takes(Event::Size { wide: size[0], high: size[1] });
     let mut now = 0.0;
     for view in VIEWS {
         [scene.camera.yaw, scene.camera.pitch, scene.camera.zoom] = view;
