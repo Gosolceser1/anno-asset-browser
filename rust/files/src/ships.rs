@@ -55,7 +55,7 @@ pub struct Ships {
     hulls: HashMap<String, Vec<i64>>,
 }
 
-fn down<'a>(node: &'a Node, path: &[&str]) -> Option<&'a Node> {
+pub(crate) fn down<'a>(node: &'a Node, path: &[&str]) -> Option<&'a Node> {
     path.iter().try_fold(node, |node, name| node.child(name))
 }
 
@@ -65,7 +65,7 @@ fn is_list(node: &Node) -> bool {
 
 /// *own* with what it leaves to *base*. A list takes the place of that of its base: its items are new, or the item with
 /// the number InheritedIndex with changes.
-fn merged(base: Option<&Node>, own: Option<&Node>) -> Option<Node> {
+pub(crate) fn merged(base: Option<&Node>, own: Option<&Node>) -> Option<Node> {
     let (Some(base), Some(own)) = (base, own) else { return own.or(base).cloned() };
     if own.children.is_empty() {
         return Some(if own.text.is_empty() && !is_list(base) { base.clone() } else { own.clone() });
@@ -230,6 +230,12 @@ impl Ships {
         owners.clone().find(|one| one.skins.contains(&guid)).or_else(|| owners.next())
     }
 
+    /// The file of the soldier or weapon *guid* that stands on that *place*: always the same there.
+    pub(crate) fn element_at(&self, guid: i64, place: &str) -> Option<&str> {
+        let roll = f64::from(fnv1a(place.as_bytes())) / f64::from(u32::MAX);
+        drawn(self.models.get(&guid)?, roll)
+    }
+
     /// The pieces of the ship *guid*, or of the first one, on the hull *cfg*.
     pub(crate) fn assembled(&self, cfg: &str, guid: Option<i64>, game: &Game) -> Mounted {
         let among = self.of(cfg);
@@ -264,7 +270,7 @@ fn items<'a>(node: &'a Node, path: &[&str]) -> impl Iterator<Item = &'a Node> {
     down(node, path).into_iter().flat_map(|list| &list.children).filter(|one| one.name == "item")
 }
 
-fn is_on(node: &Node, name: &str) -> bool {
+pub(crate) fn is_on(node: &Node, name: &str) -> bool {
     !matches!(node.value(name), "" | "0")
 }
 

@@ -26,12 +26,13 @@ Start here. The rules for agents are in `AGENTS.md` at the project root and in `
 | File | Holds |
 |---|---|
 | `engine-work-plan.md` | DeepSeek's queue, only what our program needs, with the form of an answer (E), engine managers (M1 to M10) and the decode plan (A to D) |
-| `mail.md` | Mail between all chats, DeepSeek included: one line per message, added at the end; each chat gets its lines delivered by itself (how: its head) |
+| `mail.md` | Mail between the main chat and DeepSeek: one line per message, added at the end (the helpers use the app's own messages) |
 | `work-lists.md` | What each chat works on, what comes next, and how it is proven |
 | `python-to-rust.md` | Every Python file: done in Rust, partly, missing, not needed, or for Blender |
 | `rust/app/CHANGELOG.md` (not in `docs/`) | Change log of the Rust program in `tools\bin`: per version what was added, changed, fixed, and how it was checked |
 | `showcase-video.md` | Shot list of the Discord video of the exploded view |
 | `show-effects-polish.md` | What to polish in the effects of the Show menu, and who does it |
+| `cut-of-picture.md` | How `rust/app/src/picture.rs` is cut into 12 files without changing what it does: the owner of each part and the order |
 
 ## Fixes and open issues, by topic (`shared/fixes/`)
 

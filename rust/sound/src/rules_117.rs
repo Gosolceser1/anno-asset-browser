@@ -23,7 +23,7 @@ use anno_files::language_117::speech;
 use anno_files::people::{self, Event};
 use anno_files::program::Program;
 
-use crate::around::{Known, META};
+use crate::around::{Known, META, States};
 use crate::bank::{Bank, Source, Unsaid};
 use crate::bank_172;
 use crate::chance::Numbers;
@@ -31,6 +31,7 @@ use crate::code::Code;
 use crate::ear::{self, Hearing, Rule, SESSION, Session, Told};
 use crate::filter;
 use crate::happens::What;
+use crate::eruption_117;
 use crate::index::{Audio, Index, Said, assets, down, gather, template};
 use crate::rules::{Picked, Playing, Rules, Shows, StandsIn};
 
@@ -215,6 +216,7 @@ pub struct Sounds {
     filters: Option<filter::Numbers>,
     unsaid: Option<Unsaid>,
     known: Option<Known>,
+    eruption: Option<(i64, States)>,
     banks: Vec<Arc<Bank>>,
     /// The folder of the speech.
     language: String,
@@ -230,6 +232,7 @@ struct One {
     config: Option<Node>,
     session: Option<Node>,
     meta: Option<Node>,
+    erupts: Option<eruption_117::Said>,
 }
 
 fn one(node: &Node) -> One {
@@ -246,6 +249,7 @@ fn one(node: &Node) -> One {
         config: down(values, &["globalconfig", "sequenceevents"]).cloned(),
         session: values.child(SESSION).cloned(),
         meta: values.child(META).cloned(),
+        erupts: eruption_117::Said::of(values),
     }
 }
 
@@ -321,7 +325,9 @@ impl Sounds {
             let raw = game.bytes(from.assets);
             // The banks can be read only when their language is known, which assets.xml says.
             let banks = raw.as_ref().map_err(String::clone).and_then(|raw| {
-                let language = speech(game, raw, has)?;
+                let picked = anno_files::language::taken(game);
+                let picked = picked.as_ref().and_then(|own| own.0.of_speech(&own.1));
+                let language = speech(game, raw, picked, has)?;
                 read_banks(game, &language).map(|own| (own, language))
             });
             (raw, audio.join().unwrap_or_else(|_| Err(stopped())), banks)
@@ -338,12 +344,16 @@ impl Sounds {
             "<SequenceEvents>",
             "<SessionSoundConfig>",
             "<MetaSoundConfig>",
+            "<VolcanoPhase>",
+            "<VolcanoEruptionBalancing>",
+            "<CameraShakeConfig>",
         ];
         let all =
             assets(&raw, &tags, one).ok_or_else(|| format!("{}: not readable", from.assets))?;
         let mut index = Index { audio, body: BODY, ..Index::default() };
         let (mut config, mut named) = (None, [None; 2]);
         let (mut sessions, mut metas) = (HashMap::new(), HashMap::new());
+        let mut erupts = Vec::new();
         for (entry, own) in all {
             if entry.base != -1 {
                 index.base.insert(entry.guid, entry.base);
@@ -354,6 +364,7 @@ impl Sounds {
             config = own.config.or(config);
             sessions.extend(own.session.map(|own| (entry.guid, own)));
             metas.extend(own.meta.map(|own| (entry.guid, own)));
+            erupts.extend(own.erupts.map(|own| (entry.guid, own)));
             named = [0, 1].map(|at| own.values[at].or(named[at]));
             for file in own.files.iter().flat_map(|own| both(own)) {
                 let known = index.shown.entry(file).or_default();
@@ -384,6 +395,8 @@ impl Sounds {
         let unsaid = unsaid(&code).map_err(|why| told("what counts where the banks say nothing", why)).ok();
         let known = known(&code, &metas, &sessions, &in_banks);
         let known = known.map_err(|why| told("how sounds learn of the place and the time", why)).ok();
+        let eruption = eruption_117::of(&erupts, &templates, |own| in_banks.get(&own).copied());
+        let eruption = eruption.map_err(|why| told("what a volcano sounds like", why)).ok();
         let hushed = |own: Bank| match unsaid {
             Some(unsaid) => own.with_silence(unsaid.silent),
             None => own, // nothing plays then
@@ -400,6 +413,7 @@ impl Sounds {
             filters,
             unsaid,
             known,
+            eruption,
             banks,
             language,
             notes,
@@ -432,6 +446,10 @@ impl Rules for Sounds {
 
     fn known(&self) -> Option<&Known> {
         self.known.as_ref()
+    }
+
+    fn eruption(&self) -> Option<&(i64, States)> {
+        self.eruption.as_ref()
     }
 
     /// 0x145086ea0 finds nothing, and nothing plays.
@@ -467,6 +485,7 @@ impl Rules for Sounds {
             What::Explodes => &["incidentsounds/bld_explosiononeshot"],
             What::Burns => &["incidentsounds/bld_incidentfire"],
             What::Shakes => &["incidentsounds/bld_incidenttremor"],
+            What::Erupts => &[], // no asset's: `eruption`
             What::Moves => &[MOVING],
             What::Implodes | What::Plays => &[],
             What::Lands | What::Knocks | What::Blows | What::Pulls => &[],
@@ -481,10 +500,12 @@ impl Rules for Sounds {
         const GUST: Picked = Picked::new(151885, 7.0).only(436686908);
         const BLOWS: &[Picked] = &[Picked::new(SEA, 3.0), GUST];
         const LANDS: &[Picked] = &[Picked::new(149828, -3.0)]; // evt_env_spot_rockfall_impact
-        const KNOCKS: &[Picked] = &[Picked::new(180585, -3.0)]; // evt_ee_pro_object_impact
+        const KNOCKS: &[Picked] = &[Picked::new(50105, 0.0)]; // evt_ux_3d_construction_farm_module_self_destroy_tp_start
         // evt_ee_pro_portal_lp over the sea.
         const PULLS: &[Picked] = &[Picked::new(185343, 8.0), Picked::new(SEA, 2.0)];
-        const BANG: &[Picked] = &[Picked::new(147816, 8.0)]; // evt_env_spt_volcano_explosion
+        // Of evt_env_spt_volcano_explosion the bang with which it begins (NATDVolc_VolcanoEruptionDirectStereo_v2): the rest
+        // are its echo and a second bang after five and eight seconds, when the show is over.
+        const BANG: &[Picked] = &[Picked::new(147816, 8.0).only(987780395)];
         match what {
             What::Lands => StandsIn::These(LANDS, None),
             What::Knocks => StandsIn::These(KNOCKS, None),
@@ -493,7 +514,9 @@ impl Rules for Sounds {
             // The bang, and the walls that fall.
             What::Explodes => StandsIn::These(BANG, Some(What::Shot)),
             What::Implodes => StandsIn::These(&[], Some(What::Explodes)),
-            What::Launch | What::Impact | What::Volley | What::Moves | What::Plays => StandsIn::Silence,
+            What::Launch | What::Impact | What::Volley | What::Erupts | What::Moves | What::Plays => {
+                StandsIn::Silence
+            }
             _ => StandsIn::Usual,
         }
     }

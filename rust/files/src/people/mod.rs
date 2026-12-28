@@ -351,3 +351,89 @@ fn choose(config: &Config, forced: i64, cast: &Cast, dice: &Dice) -> Option<(Opt
     let own = usize::try_from(variation).ok().filter(|&own| own < count);
     Some((Some(guid), own.unwrap_or_else(|| if count > 1 { dice.below(count) } else { 0 })))
 }
+
+#[cfg(test)]
+mod counted {
+    use std::collections::BTreeMap;
+
+    use super::*;
+    use crate::catalogue;
+    use crate::cfg::Node;
+    use crate::inherited;
+    use crate::ships::down;
+
+    /// How many objects that should have people show nobody, and why: those with a .fc, and those whose asset says
+    /// something about people (`FeedbackController`).
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn who_shows_nobody() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            let people = People::read(&game, 1).unwrap();
+            let text = game.bytes(catalogue::sources(game.which).assets).unwrap();
+            let mut assets = inherited::Assets::read(&text, b"<FeedbackController").unwrap();
+            let (mut said, mut without) = (0, 0);
+            let mut files: Vec<String> = Vec::new();
+            for line in assets.with_tag() {
+                let says = |own: &Node| {
+                    let own = down(own, &["values", "feedbackcontroller"]);
+                    own.into_iter().filter(|own| !own.children.is_empty()).map(|_| ()).collect()
+                };
+                if assets.first(&line, says).is_empty() {
+                    continue;
+                }
+                let shown = |own: &Node| {
+                    let mut found = Vec::new();
+                    catalogue::files(own, &game, &mut found);
+                    found
+                };
+                files.extend(assets.first(&line, shown).into_iter().next());
+            }
+            files.sort_unstable();
+            files.dedup();
+            for file in &files {
+                said += 1;
+                without += usize::from(beside(file, &game).is_none());
+            }
+            println!("{:?}: {said} objects whose asset says something, {without} of them have no .fc", game.which);
+            let own = game.names().filter(|own| own.starts_with("data/") && own.ends_with(".fc"));
+            let own = own.map(|own| format!("{}cfg", &own[..own.len() - 2])).filter(|own| game.has(own));
+            // The dice go on from one to the next.
+            let mut own: Vec<String> = own.collect();
+            own.sort_unstable();
+            let (mut all, mut shown, mut later, mut damaged) = (0, 0, 0, 0);
+            let mut why: BTreeMap<String, (usize, String)> = BTreeMap::new();
+            for cfg in own {
+                let Some(found) = people.on(&cfg, &Asked::default(), &game) else {
+                    damaged += 1;
+                    continue;
+                };
+                all += 1;
+                if found.actors.iter().any(|own| own.cfg.is_some()) {
+                    shown += 1;
+                    continue;
+                }
+                let asked = |&state: &i64| people.on(&cfg, &Asked { state: Some(state), ground: 0.0 }, &game);
+                let elsewhere = found.states.iter().filter_map(asked).any(|own| !own.actors.is_empty());
+                later += usize::from(elsewhere);
+                let configs = people.document(&cfg, &game).map_or(0, |own| {
+                    own.configs.iter().filter(|own| !own.is_main_object).count()
+                });
+                let mut reasons: Vec<&str> = found.skipped.iter().map(|own| own.1).collect();
+                reasons.sort_unstable();
+                reasons.dedup();
+                let reason = match (configs, elsewhere) {
+                    (0, _) => "its .fc puts nobody there".to_owned(),
+                    (_, true) => "somebody in another state".to_owned(),
+                    _ => format!("NOBODY: {}", reasons.join("; ")),
+                };
+                let own = why.entry(reason).or_insert((0, cfg.clone()));
+                own.0 += 1;
+            }
+            println!("{:?}: {all} with a .fc, {shown} show somebody, {later} only in another state", game.which);
+            println!("{:?}: {damaged} .fc cannot be read", game.which);
+            why.iter().for_each(|(why, (many, cfg))| println!("NOBODY {many}: {why}, e.g. {cfg}"));
+            assert!(shown > 0);
+        }
+    }
+}

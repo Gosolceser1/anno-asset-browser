@@ -500,8 +500,7 @@ impl<'a> Rows<'a> {
             let hint = if text == words { "" } else { words.as_str() };
             (text.as_str(), icon, hint)
         });
-        let all: Vec<_> =
-            own.chain((!behind.is_empty()).then_some((behind, None, ""))).collect();
+        let all: Vec<_> = own.chain((!behind.is_empty()).then_some((behind, None, ""))).collect();
         for (text, icon, hint) in all {
             let text = if icon.is_some() { format!(" {text}") } else { text.into() };
             let sign = if icon.is_some() { line } else { 0 };
@@ -630,9 +629,8 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
             MOUSE_MOVE => {
                 let (x, y) = (i32::from(long as u16 as i16), i32::from((long >> 16) as u16 as i16));
                 let spots = own.spots.borrow();
-                let over = spots.iter().position(|own| {
-                    !own.hint.is_empty() && holds(&own.place, x, y)
-                });
+                let over =
+                    spots.iter().position(|own| !own.hint.is_empty() && holds(&own.place, x, y));
                 own.rests.moves(window, over);
                 let is_pressed = own.at(x, y).is_some();
                 SetCursor(LoadCursorW(null_mut(), if is_pressed { HAND } else { ARROW }));

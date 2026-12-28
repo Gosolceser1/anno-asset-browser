@@ -126,6 +126,7 @@ fn opened(
         }
     };
     lines.extend(mounted.notes);
+    lines.extend(mounted.told);
     (opening, mounted.all)
 }
 

@@ -20,6 +20,8 @@ pub mod opened;
 mod owned;
 pub mod patched;
 mod pictures;
+#[cfg(test)]
+mod read_back;
 mod rounds;
 mod shapes;
 mod shines;

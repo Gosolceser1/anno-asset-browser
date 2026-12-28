@@ -39,6 +39,7 @@ fn mounted(file: &str, ship: Option<i64>, game: &Game) -> (Vec<Mount>, Vec<i64>)
     let ships = mounts.ships.of(file).to_vec();
     let own = mounts.on(file, ship.filter(|own| ships.contains(own)), game);
     own.notes.iter().for_each(|note| say(&format!("NOT DRAWN: {note}")));
+    own.told.iter().for_each(|note| say(&format!("On this object: {note}")));
     (own.all, ships)
 }
 

@@ -1087,3 +1087,110 @@ How much each gives is UNKNOWN until it is measured; 6.25 ms needs all three and
 - Pauses in the first start: 994 ms at 1.75 s in "shade in corners" and 851 ms at 5.65 s in "rubble comes to the card"; in the six later starts the
   longest picture was 87 to 161 ms. The first start had a new program, for which the driver had nothing stored (INFERRED as the reason).
 - Dearest on the card now: sun 6.0, corners 4.4, model 3.5, bloom and edges 2.2, lamps 1.3. The next step stays point 1: all parts of the sun's shadow in one pass.
+
+## Opening, told by the program itself (2026-12-27, D2)
+
+Every opening writes one line into the journal, `OPENED <file> in N ms`, with its parts in ms: they do not overlap and add up to N, from the click until the first
+picture is on the screen (`rust/app/src/opening_times.rs`). Each picture that took 50 ms or more, and at least twice the usual, writes `LATE picture` with what it waited for
+(`pace/late.rs`; at most 40 an object); a window that gives no answer for 50 ms or more while an object opens writes `LATE window`. `--check <file> --steps N --short` prints all steps.
+
+Measured with a tour of the window on no screen (`quietly.exe unseen`), each object twice in one run, 3 s between two. The column "shaders" is the driver building programs; it is
+taken out of the other columns. "waited" is the reader's model waiting for the thread that draws, and the object before going.
+
+**The driver knows the shaders already (the usual case), Anno 1800.** No late picture and no late window in all 14. A compiler of another chat ran beside it in 44 of 67 looks,
+so single figures can be too high.
+
+| Object | In all | Files read | People, joints | Waited | Scene made | Shaders | First picture |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `agriculture_colony01_06`, first | 1095 | 829 | 42 | 4 | 102 | 82 | 36 |
+| `agriculture_colony01_07`, first | 587 | 245 | 127 | 39 | 68 | 78 | 30 |
+| `agriculture_colony01_08`, first | 386 | 132 | 23 | 35 | 86 | 67 | 44 |
+| `agriculture_colony01_10`, first | 512 | 214 | 64 | 41 | 86 | 70 | 35 |
+| `food_colony01_03`, first | 518 | 163 | 126 | 32 | 96 | 70 | 30 |
+| `food_colony01_04`, first | 369 | 123 | 60 | 30 | 59 | 63 | 34 |
+| `food_colony01_05`, first | 481 | 124 | 105 | 29 | 98 | 90 | 36 |
+| `agriculture_colony01_06`, again | 333 | 98 | 39 | 31 | 74 | 59 | 33 |
+| `agriculture_colony01_07`, again | 396 | 123 | 74 | 33 | 62 | 75 | 29 |
+| `agriculture_colony01_08`, again | 492 | 136 | 22 | 45 | 112 | 137 | 40 |
+| `agriculture_colony01_10`, again | 399 | 127 | 62 | 37 | 76 | 62 | 36 |
+| `food_colony01_03`, again | 486 | 155 | 110 | 31 | 99 | 62 | 29 |
+| `food_colony01_04`, again | 342 | 114 | 46 | 31 | 54 | 65 | 33 |
+| `food_colony01_05`, again | 493 | 128 | 96 | 31 | 104 | 94 | 40 |
+
+**The driver knows the shaders already, Anno 117.** A compiler ran beside it in all 72 looks: the figures are too high, the order of the parts is what counts.
+
+| Object | In all | Files read | People, joints | Waited | Scene made | Shaders | First picture |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `theatre_01`, first | 3228 | 1193 | 268 | 9 | 1277 | 389 | 91 |
+| `hippodrome`, first | 9620 | 2195 | 804 | 99 | 6348 | 83 | 92 |
+| `theatre_01`, again | 1474 | 325 | 142 | 255 | 605 | 88 | 60 |
+| `hippodrome`, again | 8307 | 2074 | 712 | 122 | 5221 | 83 | 95 |
+
+The longest steps of the Hippodrome, first and second opening:
+
+| Step | First | Again | Which thread, today |
+| --- | --- | --- | --- |
+| corners and shaders onto the card (building the shaders taken out) | 1,867 | 1,520 | draws |
+| pieces | 1,186 | 1,164 | draws; needs no card |
+| still parts and their simpler meshes | 1,034 | 1,012 | reads |
+| textures onto the card | 1,015 | 660 | draws |
+| colours, names, cuts, ways in | 973 | 885 | draws; needs no card |
+| finding the parts | 625 | 621 | reads |
+| what moves | 420 | 371 | reads |
+
+**Why opening an object freezes, then:**
+
+1. Shaders the driver does not know: 4 to 10 s with any object, also the smallest (next table).
+2. Otherwise only with big objects: "scene made" runs on the thread that draws, and nothing moves on the screen meanwhile: 5.2 and 6.3 s with the Hippodrome, 0.6 and 1.3 s with `theatre_01`, 0.05 to 0.11 s with the
+   seven small ones. "Files read" and "people" (0.15 to 3.0 s) run on the reader's thread, and the object before goes on moving.
+3. The window itself gave its answer all the time, but for once 51 ms (`theatre_01`).
+
+After the opening the Hippodrome had 32 and 34 more pictures of 50 to 119 ms in the 50 s or so that each opening was shown (usual 15 to 40), 59 of the 66 mostly "movement"; `theatre_01`
+two the first time (70 and 91 ms), none the second. With the compiler beside it; D5 looks at it.
+
+**The driver knows none of them.** The same openings with the driver's store of built programs out of reach (`USERPROFILE` led elsewhere, by mistake at first). INFERRED: so it is at the first start of a
+version whose shader texts are new. A compiler ran beside it in 104 of 170 looks.
+
+| Object | In all | Files read | People, joints | Waited | Scene made | Shaders | First picture |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `agriculture_colony01_06`, first | 7513 | 791 | 53 | 9 | 616 | 5347 | 697 |
+| `agriculture_colony01_07`, first | 6152 | 132 | 74 | 47 | 463 | 4657 | 778 |
+| `agriculture_colony01_08`, first | 6580 | 124 | 29 | 40 | 459 | 5179 | 749 |
+| `agriculture_colony01_10`, first | 7026 | 139 | 74 | 38 | 482 | 4793 | 1500 |
+| `food_colony01_03`, first | 6906 | 173 | 309 | 37 | 562 | 5116 | 709 |
+| `food_colony01_04`, first | 6299 | 177 | 108 | 58 | 630 | 4899 | 427 |
+| `food_colony01_05`, first | 8465 | 154 | 104 | 40 | 500 | 6886 | 782 |
+| `agriculture_colony01_06`, again | 5833 | 98 | 49 | 45 | 467 | 4434 | 741 |
+| `agriculture_colony01_07`, again | 6394 | 125 | 80 | 42 | 483 | 4843 | 821 |
+| `agriculture_colony01_08`, again | 6216 | 138 | 78 | 57 | 483 | 4618 | 842 |
+| `agriculture_colony01_10`, again | 5877 | 118 | 67 | 51 | 455 | 4511 | 675 |
+| `food_colony01_03`, again | 6459 | 149 | 137 | 38 | 500 | 4926 | 710 |
+| `food_colony01_04`, again | 6209 | 114 | 62 | 42 | 446 | 5124 | 421 |
+| `food_colony01_05`, again | 9391 | 145 | 121 | 45 | 659 | 7400 | 1021 |
+| `theatre_01`, first | 13056 | 757 | 263 | 50 | 1171 | 9754 | 1060 |
+| `hippodrome`, first | 17607 | 2191 | 838 | 103 | 5616 | 4567 | 4290 |
+| `theatre_01`, again | 9659 | 299 | 129 | 271 | 948 | 7168 | 844 |
+| `hippodrome`, again | 14777 | 1818 | 609 | 114 | 5112 | 4093 | 3031 |
+
+- There shaders are 26 to 82 of 100 parts of an opening. A little after the first picture (that build still counted the time from too early) the picture stands still once more: 1.1 to 1.6 s with small objects, up to 2.3 s with `theatre_01` and the
+  Hippodrome. With small objects it is one single program, built in "movement" (which one is UNKNOWN). `LATE window` never came: the window answers, the picture stands still.
+- With the store within reach that second halt was not there in any of the 14 openings of Anno 1800.
+
+**A hundred openings, one after the other** (measured by `checks`, 2026-12-27; program of main `cf04ac9`, `anno_bench leaks`, a window on no screen; ten objects of both games ten times over, `theatre_01`
+and the Hippodrome among them, 1.1 s each; means of each round, just before the next object is asked for). This is the "before" for the mends of D3.
+
+| Round | Memory, MB | Card, MB | Handles | Threads | Middle opening, ms |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 3,998 | 2,000 | 550 | 34.4 | 354 |
+| 2 | 4,530 | 1,903 | 546 | 31.4 | 375 |
+| 3 | 4,534 | 1,903 | 535 | 25.1 | 381 |
+| 4 | 4,614 | 1,953 | 535 | 25.0 | 390 |
+| 5 | 4,750 | 1,891 | 535 | 25.6 | 279 |
+| 6 | 4,811 | 2,017 | 535 | 27.1 | 309 |
+| 7 | 4,829 | 2,008 | 535 | 25.7 | 272 |
+| 8 | 4,829 | 2,017 | 535 | 25.1 | 257 |
+| 9 | 4,829 | 2,024 | 535 | 25.1 | 268 |
+| 10 | 4,946 | 2,014 | 535 | 25.4 | 240 |
+
+- From round 2 on one opening adds 5.1 MB of memory, in steps and not evenly; card +1.75 MB (within what one object varies by itself), handles and threads nothing. Highest before a next object: 6,962 MB (Hippodrome).
+- UNKNOWN: a real leak, or pieces the allocator keeps. `checks` runs one game alone, both in turn, and only the two big objects to tell. The times are a hint only: the queue held the job back for 124 s.

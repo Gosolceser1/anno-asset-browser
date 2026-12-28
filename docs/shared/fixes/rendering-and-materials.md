@@ -1088,4 +1088,8 @@ User, with a picture of v0.0.13: "why ice flow is not properly rendering". Asset
 - Seen, six sides each: both kinds of floes. Share of pure white on the four sides: this one 67 %; `ice_floes_small_01` 51 % and `ice_floes_small_02` 26 % (no glow; the sun of the temperate region on snow of `cDiffuseColor` 1.5 and 1.33);
   the six floes of the Arctic 0.3 to 4.1 %, with snow above and light through the blue edges.
 - Not looked at: whether a script of a quest makes this asset by number.
+- **Read again by the `files` helper, confirmed 2026-12-27**, in the shipped archives and shader sources: asset 100809 names the four files (`large_01`, `small_01`, `small_02`, `medium_01`), and `large_01` and `medium_01` both show
+  `icefloe_medium_01.prp`. Its mesh is only in `data8.rda`. The pictures are 1024 wide in `data8.rda` and 2048 in `data12.rda` (no later archive has the largest three sizes); mean blue of the normal map 0.1 and 242.3 of 255. `GLOW_ENABLED` is 1 for this
+  prop and 0 for the two small ones; the Arctic's prop takes the same two pictures over a mesh of its own. `model_materials.fxh:74` and `functions_lighting_base.fxh:178`, `:283` stand as told. Its number stands once in `assets.xml`.
+  Not read again: the dates of the archives, the search through the map files, the count of glowing maps and the shares of white in our pictures.
 - To show it as it was meant, the program would have to take the two pictures from `data8.rda` for this one prop. That is a correction of the game's files and waits for the user's word (his rule of 2026-12-21: faults stay as shipped).

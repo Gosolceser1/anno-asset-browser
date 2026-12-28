@@ -5,6 +5,7 @@
 //!     row <number> [menu]           a click on that row of the list that is to be seen; its menu
 //!     slide <number> <0 to 1>       pulls the slider of that number, from the top left, to there
 //!     light <number> <0 to 1 or twice>   a click on that slider of the Light settings, or two
+//!     panel tells | press <box or button> | write <number> <text>    in the Light settings
 //!     choose <line>                 a line of the menu that was told last
 //!     each <menu>                   every command of that menu; "each all": of all menus
 //!     each part, each line          every button of the page; every line of the menu told last
@@ -137,7 +138,7 @@ fn kind(own: Kind) -> &'static str {
 }
 
 /// A part in one line; "": it is only a colour, or changes by itself.
-fn told(own: &Part) -> String {
+pub(super) fn told(own: &Part) -> String {
     let goes = [Does::Time, Does::Goto, Does::Heard, Does::HeardTime];
     if matches!(own.kind, Kind::Fill(_)) || own.does.is_some_and(|own| goes.contains(&own)) {
         return String::new();
@@ -507,6 +508,25 @@ impl State {
                     None => fails("the light settings have no such slider now"),
                 }
             }
+            // The panel "Light settings": all of it, a box or button of it, or a field.
+            "panel" => {
+                let (what, rest) = rest.split_once(' ').unwrap_or((rest, ""));
+                match what {
+                    "press" if !self.presses_light(rest) => {
+                        fails("the panel has no such box or button, or it is off")
+                    }
+                    "write" => {
+                        let (number, text) = rest.split_once(' ').unwrap_or((rest, ""));
+                        self.writes_light(number.parse::<usize>().unwrap_or(1).max(1) - 1, text);
+                    }
+                    _ => {}
+                }
+                let all = self.tells_light();
+                if all.is_empty() {
+                    fails("the light settings are not open");
+                }
+                all.iter().for_each(|own| tells(&format!("  {own}")));
+            }
             "row" => {
                 let (number, how) = rest.split_once(' ').unwrap_or((rest, ""));
                 let (list, line) = (self.places.get().list, self.letters.borrow().line);
@@ -636,6 +656,7 @@ impl State {
             }
             "tells" => {
                 let all = self.parts.borrow().clone();
+                tells(&format!("  bottom line: {}", self.says.borrow()));
                 // The time changes with every picture, so `told` leaves it out: here it is
                 // named once, with the hint that is made when the mouse rests there.
                 let is_time = |own: &&Part| matches!(own.does, Some(Does::Time));

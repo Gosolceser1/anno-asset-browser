@@ -58,6 +58,15 @@ impl Turns {
         takes(&[self.drawn], true, left())
     }
 
+    /// Nobody makes a picture or asks for it. Only a look: it takes no place in the line.
+    pub fn is_free(&self) -> bool {
+        let is_free = takes(&[self.picture], true, 0).is_ok();
+        if is_free {
+            gives(self.picture);
+        }
+        is_free
+    }
+
     /// Somebody makes a picture, or waits for the memory of one.
     pub fn has_picture(&self) -> bool {
         let is_free = takes(&[self.drawn], true, 0).is_ok();
@@ -224,7 +233,9 @@ mod tests {
             sleep(soon());
             ends
         };
+        assert!(Turns::new("anno_test_pictures").is_free());
         let first = picture("first picture");
+        assert!(!Turns::new("anno_test_pictures").is_free());
         let _second = picture("second picture");
         let builds = Turns::new("anno_test_pictures");
         builds.next(50).unwrap();

@@ -64,7 +64,7 @@ use crate::holes;
 use crate::lamplight::Lamplight;
 use crate::living::Living;
 use crate::nothing::{self, ONLY_MOVES};
-use crate::opening_times;
+use crate::opening_times::{self, Times};
 use crate::plays::{Picks, Plays, Reach, Timing, heard_in_scene};
 use crate::smoke::Smoke;
 use crate::steps::{self, Step};
@@ -84,6 +84,8 @@ pub(crate) const UNMOVED: [f64; 16] =
 
 /// What the renderer takes, and the lowest and highest corner of it all.
 pub struct Model {
+    /// How long each step of opening it took so far.
+    pub times: Times,
     /// Its file in the archives; "": it is none of the games'.
     pub path: String,
     pub numbers: Vec<f32>,
@@ -461,6 +463,7 @@ impl Model {
     /// These objects of the *game*, each as it appears of itself and where it stands. What all of
     /// them play together cannot be chosen.
     pub fn of_scene(game: &Game, all: &[(Stand, Opening)], picks: Picks) -> Result<Self, String> {
+        opening_times::starts();
         let picks = Picks { level: picks.level, ..Picks::default() };
         let mut own = Self::made(game, SCENE, &Opening { picks, ..Opening::default() }, all)?;
         (own.plays.sequences, own.plays.models) = Default::default();
@@ -500,6 +503,7 @@ impl Model {
     /// Nothing yet of that *name*.
     fn none(game: &Game, name: &str) -> Self {
         Self {
+            times: opening_times::of(name),
             path: name.into(),
             numbers: Vec::new(),
             each: EACH,

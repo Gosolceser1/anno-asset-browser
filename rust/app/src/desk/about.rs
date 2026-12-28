@@ -33,7 +33,8 @@ pub type Told = Result<Option<Facts>, String>;
 /// Answers one after the other. Of all that were asked for meanwhile only the last one counts.
 /// The book of a game is read when it is needed first, and again when the game was read anew.
 pub fn reads(asked: &Receiver<Asked>, reporter: &Reporter) {
-    let mut books: HashMap<bool, (Arc<Shelf>, Result<Book, String>, Option<Hosts>)> = HashMap::new();
+    let mut books: HashMap<bool, (Arc<Shelf>, Result<Book, String>, Option<Hosts>)> =
+        HashMap::new();
     while let Ok(first) = asked.recv() {
         let (shelf, file) = asked.try_iter().last().unwrap_or(first);
         let is_117 = shelf.which() == Which::Anno117;

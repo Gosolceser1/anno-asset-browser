@@ -18,6 +18,7 @@ use anno_sound::clip::{Clip, Frame, RATE};
 use anno_sound::ear::Stands;
 use anno_sound::happens::{GoesOn, Happens, Told, What, Whose};
 use anno_sound::library::{Event, Library};
+use anno_sound::mixer::Mixer;
 use anno_sound::player::Feed;
 use anno_sound::shape::{drawn, louds};
 use anno_sound::slowed::Runs;
@@ -38,6 +39,24 @@ const AFTER: u32 = PACE * 6;
 /// So many decibels below full it is silent, and so many seconds each number of the line stands for.
 const SILENT: f64 = -50.0;
 const PART: f64 = 0.5;
+/// So many seconds of a sound are tried alone, and of those that come often only the first few.
+const TRIED: usize = 4;
+const TRIES: usize = 3;
+/// A sound that was told so many seconds after its moment came late.
+const LATE: f64 = 0.03;
+
+/// How often a thing sounds, and how.
+struct Count {
+    many: usize,
+    /// At least and at most.
+    loud: [f64; 2],
+    /// The loudest moment of it alone, in decibels, and how many seconds it takes until one hears it.
+    most: f64,
+    waits: f64,
+    /// It came so many seconds after its moment.
+    late: f64,
+    first: f64,
+}
 
 /// What goes on, how loud it is, and in which picture that was told last.
 struct Lasts {
@@ -61,8 +80,7 @@ struct Band {
     runs: Runs,
     /// When the picture is seen, by its own clock.
     now: Instant,
-    /// How often each thing sounds, and how loud at least and at most.
-    counts: BTreeMap<String, (usize, f64, f64)>,
+    counts: BTreeMap<String, Count>,
     all: Vec<Frame>,
     cut: usize,
 }
@@ -96,17 +114,41 @@ impl Band {
             .or_insert_with_key(|own| library.happens(&own.0, own.1, &Around::default()))
     }
 
-    fn counts(&mut self, what: What, loud: f64, found: &[Event]) {
+    /// *late*: so many seconds after its moment it was told.
+    fn counts(&mut self, what: What, loud: f64, found: &[Event], place: [f64; 3], late: f64) {
         let names: Vec<_> = found.iter().map(|own| own.name.as_str()).collect();
         let names = if names.is_empty() { "NOTHING TO PLAY".into() } else { names.join(" + ") };
-        let own = self.counts.entry(format!("{what:?} ({names})")).or_insert((0, loud, loud));
-        *own = (own.0 + 1, own.1.min(loud), own.2.max(loud));
+        let first = self.all.len() as f64 / f64::from(RATE);
+        let own = self.counts.entry(format!("{what:?} ({names})")).or_insert(Count {
+            many: 0,
+            loud: [loud; 2],
+            most: f64::NEG_INFINITY,
+            waits: f64::INFINITY,
+            late: 0.0,
+            first,
+        });
+        own.many += 1;
+        own.loud = [own.loud[0].min(loud), own.loud[1].max(loud)];
+        own.late = own.late.max(late);
+        if own.many > TRIES {
+            return;
+        }
+        let makes = |own| self.library.makes_so_loud(own, "", place, loud)(0.0);
+        let mut alone = Mixer::new(found.iter().map(makes).collect(), self.library.ears());
+        let frames = alone.render(TRIED * RATE as usize, self.volume).into();
+        let parts = louds(&Clip { rate: RATE, frames, is_mono: false }, 0.05);
+        own.most = parts.iter().copied().fold(own.most, f64::max);
+        if let Some(at) = parts.iter().position(|own| *own >= SILENT) {
+            own.waits = own.waits.min(0.05 * at as f64);
+        }
     }
 
     fn begins(&mut self, noise: &Noise) {
         let found = self.finds(noise.whose.clone(), noise.what).to_vec();
-        self.counts(noise.what, noise.loud, &found);
-        let at = self.now + noise.at.saturating_duration_since(Instant::now());
+        let now = Instant::now();
+        let late = now.saturating_duration_since(noise.at).as_secs_f64();
+        self.counts(noise.what, noise.loud, &found, noise.place, late);
+        let at = self.now + noise.at.saturating_duration_since(now);
         let noise = Noise { at, ..noise.clone() };
         // The player is there as long as its sender.
         let all = shots(&self.library, &found, &noise, &mut self.flying);
@@ -120,7 +162,8 @@ impl Band {
             if !self.lasts.iter().any(is_it) {
                 let place = Stands::from(told.place);
                 let found = self.finds(told.whose.clone(), told.what).to_vec();
-                self.counts(told.what, told.loud, &found);
+                // It swells from nothing: tried as loud as it gets.
+                self.counts(told.what, 1.0, &found, told.place, 0.0);
                 let plays = lasting(&self.library, &found, &place, &self.runs);
                 let Some(plays) = plays else { continue };
                 let of = (told.whose.clone(), told.what);
@@ -174,8 +217,8 @@ impl Band {
     }
 
     /// The line of it, and its picture.
-    fn told(self, name: &str, calm: f64) -> (String, usize, Vec<u8>) {
-        let clip = Clip { rate: RATE, frames: self.all.into(), is_mono: false };
+    fn told(self, name: &str, calm: f64, ends_at: f64) -> (String, usize, Vec<u8>) {
+        let clip = Clip { rate: RATE, frames: self.all.clone().into(), is_mono: false };
         let (fine, parts) = (louds(&clip, 0.05), louds(&clip, PART));
         let most = fine.iter().copied().fold(f64::NEG_INFINITY, f64::max);
         let loudest = fine.iter().position(|own| *own == most).unwrap_or(0);
@@ -185,20 +228,34 @@ impl Band {
             silent = if *own < SILENT { silent + 1 } else { 0 };
             longest = longest.max((silent, at));
         }
-        let count = |(what, (many, least, most)): (&String, &(usize, f64, f64))| {
-            format!("{many} x {what} at {least:.2} to {most:.2}")
+        let count = |(what, own): (&String, &Count)| {
+            let [least, most] = own.loud;
+            let late = if own.late > LATE {
+                format!(", LATE by {:.2} s", own.late)
+            } else {
+                String::new()
+            };
+            let heard = match own.most < SILENT {
+                true => "SILENT".to_owned(),
+                false => format!("alone {:.0} dB after {:.2} s", own.most, own.waits),
+            };
+            let (many, first) = (own.many, own.first);
+            format!("{many} x {what} at {least:.2} to {most:.2} from {first:.1} s, {heard}{late}")
         };
+        let last = fine.iter().rposition(|own| *own >= SILENT).map_or(0.0, |own| 0.05 * own as f64);
+        let ends = if self.is_over() { "" } else { ", STILL SOUNDS when it was given up" };
         let counts: Vec<_> = self.counts.iter().map(count).collect();
         let parts: Vec<_> = parts.iter().map(|own| format!("{:.0}", own.max(-99.0))).collect();
         let line = format!(
             "{name}: {:.1} s, still at {calm:.1} s; loudest {most:.0} dB at {:.2} s; {} samples cut off; \
-             silent for {:.1} s until {:.1} s\n  {}\n  dB each half second: {}",
+             silent for {:.1} s until {:.1} s; last heard at {last:.1} s, the show ends at {ends_at:.1} s{ends}\n  \
+             {}\n  dB each half second: {}",
             clip.seconds(),
             0.05 * loudest as f64,
             self.cut,
             0.05 * longest.0 as f64,
             0.05 * longest.1 as f64,
-            if counts.is_empty() { "NOTHING IS HEARD".into() } else { counts.join("; ") },
+            if counts.is_empty() { "NOTHING IS HEARD".into() } else { counts.join("\n  ") },
             parts.join(" "),
         );
         let (wide, tones) = drawn(&clip, 0.0, clip.seconds());
@@ -246,7 +303,8 @@ pub fn told(scene: &mut Scene) -> Result<String, String> {
                 break;
             }
         }
-        let (line, wide, tones) = band.told(name, calm);
+        let (line, wide, tones) =
+            band.told(name, calm, f64::from(over.unwrap_or(picture)) / f64::from(PACE));
         said.push(line);
         if let (Some(into), Some(png)) = (&into, anno_files::png::packed(&tones, wide, 1)) {
             let file = into.join(format!("{number:02} {}.png", name.replace([',', ':', ' '], "_")));

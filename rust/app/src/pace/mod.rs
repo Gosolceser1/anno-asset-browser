@@ -5,6 +5,7 @@
 //! v0.0.14 there was a way of our own beside it that held every picture for equally many refreshes. On the Hippodrome,
 //! turning, it gave 28 to 39 pictures a second where the driver gives 36 to 47, and they were no more even (2026-12-27,
 //! docs/shared/fixes/performance.md).
+mod late;
 mod told;
 
 use std::sync::LazyLock;
@@ -12,6 +13,7 @@ use std::time::Instant;
 
 use crate::card::Card;
 use crate::window::Place;
+pub use late::Late;
 pub use told::turns;
 use told::{Moment, Told};
 
@@ -56,6 +58,7 @@ pub struct Paced {
 impl Paced {
     /// For the window at *place*, in the thread that has its Card.
     pub fn new(place: Place) -> Self {
+        crate::opening_times::asks(place.pointer());
         Self { place, way: VSync::default(), given: None, told: Told::default() }
     }
 

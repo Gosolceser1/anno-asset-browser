@@ -42,6 +42,9 @@ pub struct Languages {
     /// Anno 117: the file of a player's account, which says it there. None: that game has none,
     /// or NOT FOUND.
     pub(crate) account: Option<Account>,
+    /// Anno 117: the one for the voices, as the file of the player has it; Some(None): it names none. None: the voices
+    /// go with the language that was taken, as when it was picked in this program.
+    pub speech: Option<Option<String>>,
 }
 
 /// Why the file of an account gives no language although it was read.
@@ -107,6 +110,19 @@ impl Languages {
         Some((path, name.map(String::as_str)))
     }
 
+    /// Anno 117: the language of the voices that the same file names; Some(None): it names none. None: the game
+    /// has no such file, or it cannot be read.
+    pub fn spoken(&self, documents: &Path) -> Option<Option<&str>> {
+        let account = self.account.as_ref()?;
+        let own = fs::read(account.files(documents).into_iter().next()?).ok()?;
+        Some(account.speech(&own)?.and_then(|own| self.names.get(own)).map(String::as_str))
+    }
+
+    /// The language that the voices take, where *taken* is the one of the texts. None: the first that has a speech.
+    pub fn of_speech<'a>(&'a self, taken: &'a str) -> Option<&'a str> {
+        self.speech.as_ref().map_or(Some(taken), |own| own.as_deref())
+    }
+
     /// Whether the game keeps its language in a file that was not found in its exe.
     pub fn lacks_account(&self) -> bool {
         self.setting.is_none() && self.account.is_none()
@@ -130,6 +146,7 @@ mod tests {
             missing: Some(own(["No ", "!"])),
             setting: Some(own(["Part", "Language"])),
             account: None,
+            speech: None,
         }
     }
 
@@ -138,6 +155,18 @@ mod tests {
         assert_eq!(languages().file("Two"), "a/texts_two.xml");
         assert_eq!(languages().missing("12").as_deref(), Some("No 12!"));
         assert_eq!(Languages { missing: None, ..languages() }.missing("12"), None);
+    }
+
+    #[test]
+    fn the_voices_have_a_language_of_their_own() {
+        let of = |speech: Option<Option<&str>>| {
+            let speech = speech.map(|own| own.map(String::from));
+            Languages { speech, ..languages() }.of_speech("One").map(String::from)
+        };
+        assert_eq!(of(None).as_deref(), Some("One"));
+        assert_eq!(of(Some(Some("Two"))).as_deref(), Some("Two"));
+        // The file names none: not that of the texts.
+        assert_eq!(of(Some(None)), None);
     }
 
     #[test]
@@ -208,10 +237,21 @@ mod tests {
                 let there = |own: &str| game.names().any(|name| name.starts_with(&folder(own)));
                 let of = |lost: &[&str]| {
                     let is_there = |own: &str| !lost.contains(&own) && there(own);
-                    language_117::speech(&game, &assets, is_there).unwrap()
+                    language_117::speech(&game, &assets, None, is_there).unwrap()
                 };
                 // All are there; without the English ones the next that has its own.
                 let own = [of(&[]), of(&["en_us"]), of(&["en_us", "de_de"]), of(&["en_us", "de_de", "fr_fr"])];
+                assert_eq!(own, ["en_us", "de_de", "fr_fr", "zh_cn"]);
+                let all = Languages::read(&game).unwrap().names;
+                let picked: Vec<_> = all
+                    .iter()
+                    .map(|name| language_117::speech(&game, &assets, Some(name), there).unwrap())
+                    .collect();
+                for (name, folder) in all.iter().zip(&picked) {
+                    println!("VOICES {name}: {folder}");
+                }
+                let own = |name: &str| picked[all.iter().position(|own| own == name).unwrap()].as_str();
+                let own = ["English", "German", "French", "Simplified_Chinese"].map(own);
                 assert_eq!(own, ["en_us", "de_de", "fr_fr", "zh_cn"]);
             }
         }
