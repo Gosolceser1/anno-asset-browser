@@ -4,8 +4,9 @@ use crate::hours::Rule;
 use crate::operands::loads;
 use crate::program::Program;
 
-/// PROVEN: 100 from one step to the next (0x14099c0e8, 0x14099c11f). INFERRED: thousandths of a second, as the length
-/// of the day in the assets, which 0x14f466170 divides by the same 100 to have what a step of the running day adds.
+/// PROVEN: 100 from one step to the next (0x14099c0e8, 0x14099c11f), in thousandths of a second: the clock is the seconds of
+/// the computer's counter times 1000 (0x1407240be in 0x140724080, confirmed 2026-12-28). So is the length of the day in the
+/// assets, which 0x14f466170 divides by the same 100 to have what a step of the running day adds.
 const THOUSANDTHS: f64 = 1000.0;
 
 /// Err: what was not found in the exe.

@@ -18,8 +18,10 @@
 //!   A `build` that draws on the graphics card (card.rs: a viewer, or `cargo test -p anno_app --
 //!   --ignored`) waits for this
 //!   turn by itself; it steps back like a build and may take as long as it needs.
-//! * `unseen`, for a viewer whose window is used, but not to measure its speed: a turn like that
-//!   of `picture`, and the window, its menus and its boxes are on a desktop that no screen shows.
+//! * `unseen`, for a viewer whose window is used, but not to measure its speed: the window, its
+//!   menus and its boxes are on a desktop that no screen shows. It takes a second place beside
+//!   that of `picture`, or that one: who begins while another one draws needs 10 GB free. Each
+//!   needs a folder of its own for its settings (APPDATA).
 //! * `look`, for a viewer: alone, with 6 GB free, and it does not step back. The builds that run
 //!   end first, new ones wait. It is ended after 15 minutes of work.
 //!
@@ -29,7 +31,8 @@
 //! when 0.5 GB stay free for eight seconds, or all held jobs stand for three minutes with less than
 //! 1.2 GB, one held job is ended, with the exit code 75.
 //!
-//! None but builds begin while the user has the program itself open (tools/bin).
+//! None but builds begin while the user has the program itself open (tools/bin), also when it was
+//! opened while they stood in the line.
 //!
 //! Who had no turn within 30 minutes gets the exit code 75 and may ask again; a picture keeps its
 //! place in the line of pictures for 90, as who asks again stands at the end of it. It tells who
@@ -44,6 +47,7 @@ mod told;
 mod turns;
 mod unseen;
 
+use std::cell::Cell;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::windows::io::AsRawHandle;
@@ -53,7 +57,7 @@ use std::time::{Duration, Instant};
 
 use holder::Holder;
 use job::Job;
-use turns::{Held, Tries, Turns};
+use turns::{Held, Places, Tries, Turns};
 
 const NORMAL: u32 = 0x20; // NORMAL_PRIORITY_CLASS
 const IDLE: u32 = 0x40; // IDLE_PRIORITY_CLASS; programs that it starts begin with the same one
@@ -66,12 +70,21 @@ const IN_LINE: Duration = Duration::from_mins(90);
 /// keeps them back until it has its turn; not when nobody works, for then no memory comes free.
 const POLITE: Duration = Duration::from_mins(10);
 const LONGEST_LOOK: Duration = Duration::from_mins(15);
+/// `quietly unseen <this> <command>`: one run that lasts an hour. It has the second place all that
+/// time, and nobody gets a `look`: so only when the lead has said yes to that run.
+const HOUR: &str = "--an-hour-that-the-lead-allowed";
+const LONGEST_HOUR: Duration = Duration::from_mins(70);
+/// What `unseen` calls itself on the desktop that no screen shows.
+const HIDDEN: &str = "hidden";
 const BUILD_NEEDS: f64 = 3.0; // GB
 /// So long a build grows: with less than twice what one needs the next one looks only then.
 const GROWS: Duration = Duration::from_secs(40);
 const BESIDE_A_PICTURE: f64 = 6.0;
 // A picture that waits for more keeps all builds behind it waiting too.
 const PICTURE_NEEDS: f64 = 4.5;
+/// While another one draws. One holds some 3 GB, with the largest object 4.4, and takes them bit by
+/// bit.
+const BESIDE_ONE_NEEDS: f64 = 10.0;
 const LOOK_NEEDS: f64 = 6.0;
 const LEAST: f64 = 2.2;
 /// A job that was held back for lack of memory goes on with so much more than `LEAST`: less than
@@ -86,6 +99,9 @@ const LOW: Duration = Duration::from_secs(8);
 /// So long held jobs may stand with less than `AT_ONCE` free before one of them ends.
 const STUCK: Duration = Duration::from_mins(3);
 const TICK: Duration = Duration::from_millis(250);
+/// So many milliseconds a job that keeps the others back waits before it looks again whether the
+/// user has opened the program.
+const STEP: u32 = 2000;
 /// So long a held job waits for room before it tries without (held jobs give nothing back, so
 /// somebody has to go on), and so long a try lasts before the next held one may go on.
 const HOLD: Duration = Duration::from_secs(30);
@@ -163,6 +179,10 @@ enum Turn {
     /// A build that draws: it waits like a picture and works like a build.
     Drawing,
     Picture,
+    /// Like a picture, on a desktop that no screen shows: it may take the second place.
+    Unseen,
+    /// The same for an hour, and only in the second place.
+    Hour,
     Look,
 }
 
@@ -171,6 +191,7 @@ impl Turn {
         match word.to_str()? {
             "build" => Some(Self::Build),
             "picture" => Some(Self::Picture),
+            HIDDEN => Some(Self::Unseen),
             "look" => Some(Self::Look),
             _ => None,
         }
@@ -181,12 +202,25 @@ impl Turn {
             Self::Build => "build",
             Self::Drawing => "build that draws",
             Self::Picture => "picture",
+            Self::Unseen => "unseen",
+            Self::Hour => "unseen for an hour",
             Self::Look => "look",
         }
     }
 
-    fn is_picture(self) -> bool {
-        matches!(self, Self::Picture | Self::Drawing)
+    /// The places for those who draw; None: it asks for none of them.
+    fn places(self) -> Option<Places> {
+        match self {
+            Self::Picture | Self::Drawing => Some(Places::First),
+            Self::Unseen => Some(Places::Both),
+            Self::Hour => Some(Places::Second),
+            Self::Build | Self::Look => None,
+        }
+    }
+
+    /// It is ended when it has worked so long.
+    fn longest(self) -> Duration {
+        if self == Self::Hour { LONGEST_HOUR } else { LONGEST_LOOK }
     }
 
     /// It gets only the time that nobody else wants.
@@ -195,14 +229,17 @@ impl Turn {
     }
 }
 
-/// Wait until the user has closed the program: nothing takes the graphics card from it.
-fn leaves_the_user_alone() {
+/// Wait until the user has closed the program: nothing takes the graphics card from it. The answer
+/// is how long that took.
+fn leaves_the_user_alone() -> Duration {
+    let began = Instant::now();
     if tested::is_open() {
         eprintln!("quietly: waits until the user has closed the program");
     }
     while tested::is_open() {
         sleep(Duration::from_secs(5));
     }
+    began.elapsed()
 }
 
 /// Wait for that turn; it lasts until this program ends. A build is still at the gate then.
@@ -212,26 +249,36 @@ fn waits(turn: Turn, command: &[OsString]) -> io::Result<(Turns, Option<Holder>)
         leaves_the_user_alone();
     }
     let (asked, turns) = (Instant::now(), Turns::new("anno_quietly"));
-    let needs = match turn {
-        Turn::Build => BUILD_NEEDS,
-        Turn::Picture | Turn::Drawing => PICTURE_NEEDS,
-        Turn::Look => LOOK_NEEDS,
-    };
-    let mut holder = None;
-    if turn.is_picture() {
-        if !turns.is_free() {
-            eprintln!("quietly: waits; {}", holder::told());
+    let (mut holder, mut place) = (None, None);
+    if let Some(places) = turn.places() {
+        let taken = turns.taken(places);
+        if !taken.is_empty() {
+            eprintln!("quietly: waits; {}", holder::told(&taken));
         }
-        turns.picture(IN_LINE.as_millis() as u32)?;
-        holder = Some(Holder::writes(command));
+        let own = turns.picture(places, IN_LINE.as_millis() as u32)?;
+        (holder, place) = (Some(Holder::writes(own, command)), Some(own));
         leaves_the_user_alone(); // it can have been opened since
     }
-    let began = Instant::now(); // the user's time is not that of the queue
-    let left = || PATIENCE.saturating_sub(began.elapsed()).as_millis() as u32;
+    // The other one can begin or end while this one waits.
+    let needs = || match (turn, place) {
+        (_, Some(own)) if turns.is_beside(own) => BESIDE_ONE_NEEDS,
+        (_, Some(_)) => PICTURE_NEEDS,
+        (Turn::Look, _) => LOOK_NEEDS,
+        _ => BUILD_NEEDS,
+    };
+    let (began, his) = (Instant::now(), Cell::new(Duration::ZERO));
+    // The user's time is not that of the queue.
+    let stood = || began.elapsed().saturating_sub(his.get());
+    let left = || PATIENCE.saturating_sub(stood()).as_millis() as u32;
+    // The program can be opened while this one stands in the line.
+    let is_in_the_way = || turn != Turn::Build && tested::is_open();
     let mut held = None;
     loop {
+        if is_in_the_way() {
+            his.set(his.get() + leaves_the_user_alone());
+        }
         turns.next(left())?;
-        let insists = began.elapsed() > POLITE;
+        let insists = stood() > POLITE;
         // While the user has the program open no picture begins; and when nobody works, one that
         // waits for memory gets none by it that a build waits too.
         let gives_way = turn == Turn::Build
@@ -239,22 +286,30 @@ fn waits(turn: Turn, command: &[OsString]) -> io::Result<(Turns, Option<Holder>)
             && !tested::is_open()
             && turns.has_picture()
             && turns.has_work();
-        let needs = if gives_way { BESIDE_A_PICTURE } else { needs };
+        let needs = || if gives_way { BESIDE_A_PICTURE } else { needs() };
         if gives_way && held.is_none() {
             held = turns.is_held(); // until it begins, or gives up
         }
-        while insists && free() < needs && left() > 0 && turns.has_work() {
+        while insists && free() < needs() && left() > 0 && turns.has_work() && !is_in_the_way() {
             sleep(Duration::from_secs(2));
         }
-        let wait = if insists { left() } else { 0 };
-        let goes = free() >= needs
-            && match turn {
+        let goes = loop {
+            if free() < needs() || is_in_the_way() {
+                break false;
+            }
+            let wait = if insists { left().min(STEP) } else { 0 };
+            let has_it = match turn {
                 Turn::Look => turns.look(wait),
                 _ => turns.build(wait),
             }
             .is_ok();
+            if has_it || wait == 0 {
+                break has_it;
+            }
+        };
         if goes {
-            if turn.is_picture() {
+            if let Some(own) = place {
+                turns.begins(own)?;
                 turns.steps_aside();
             }
             break;
@@ -262,8 +317,9 @@ fn waits(turn: Turn, command: &[OsString]) -> io::Result<(Turns, Option<Holder>)
         turns.steps_aside();
         if left() == 0 {
             return Err(io::Error::other(format!(
-                "{:.1} of {needs} GB were free",
-                free()
+                "{:.1} of {} GB were free",
+                free(),
+                needs()
             )));
         }
         sleep(Duration::from_secs(2));
@@ -276,10 +332,10 @@ fn waits(turn: Turn, command: &[OsString]) -> io::Result<(Turns, Option<Holder>)
 }
 
 /// Run a viewer until it ends, takes too long or takes too much.
-fn looks(mut command: Command) -> io::Result<Ended> {
+fn looks(mut command: Command, longest: Duration) -> io::Result<Ended> {
     let (began, mut child) = (Instant::now(), command.spawn()?);
     let job = Job::of(child.as_raw_handle().cast())?;
-    let ended = guards(&job, &mut child, began, Some(LONGEST_LOOK), None, false)?;
+    let ended = guards(&job, &mut child, began, Some(longest), None, false)?;
     if matches!(&ended, Ended::Itself(_, notes) if notes.contains(&HELD_BACK)) {
         eprintln!("quietly: it was held back meanwhile; times measured in it do not count");
     }
@@ -433,7 +489,7 @@ fn answer(code: Option<i32>) -> ExitCode {
 fn main() -> ExitCode {
     let mut words = std::env::args_os().skip(1).peekable();
     if words.peek().is_some_and(|own| own == "unseen") {
-        return match unseen::runs("picture") {
+        return match unseen::runs(HIDDEN) {
             Ok(own) => answer(Some(own as i32)),
             Err(why) => {
                 eprintln!("quietly: no desktop of its own: {why}");
@@ -444,6 +500,10 @@ fn main() -> ExitCode {
     let mut turn = words.peek().and_then(|own| Turn::named(own));
     if turn.is_some() {
         words.next();
+    }
+    if turn == Some(Turn::Unseen) && words.peek().is_some_and(|own| own == HOUR) {
+        words.next();
+        turn = Some(Turn::Hour);
     }
     let words: Vec<_> = words.collect();
     let Some((name, more)) = words.split_first() else {
@@ -481,7 +541,7 @@ fn main() -> ExitCode {
     }
     let ended = match (turn, &turns) {
         (Some(own), Some(turns)) if own.steps_back() => builds(command, turns),
-        (Some(_), _) => looks(command),
+        (Some(own), _) => looks(command, own.longest()),
         (None, _) => command.status().map(|own| Ended::Itself(own, Vec::new())),
     };
     match ended {

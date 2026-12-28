@@ -6,8 +6,23 @@
 </p>
 
 <p align="center">
-  <img src="docs/pictures/overview.png" alt="Six objects of Anno 1800 and Anno 117 as the program draws them" width="900">
+  <img src="docs/pictures/hero-colosseum.jpg" alt="The Colosseum of Anno 117 in evening light, with its crowd, as the program draws it" width="900">
 </p>
+
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/pictures/palace.jpg" alt="The Palace of Anno 1800" width="290"><br><sub>The Palace · Anno 1800</sub></td>
+    <td align="center"><img src="docs/pictures/clipper.jpg" alt="A clipper of Anno 1800 under full sail" width="290"><br><sub>A clipper under sail · Anno 1800</sub></td>
+    <td align="center"><img src="docs/pictures/baths.jpg" alt="The Roman baths of Anno 117" width="290"><br><sub>The baths · Anno 117</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/pictures/skyscraper.jpg" alt="The skyscraper monument of Anno 1800" width="290"><br><sub>The skyscraper · Anno 1800</sub></td>
+    <td align="center"><img src="docs/pictures/iron-tower.jpg" alt="The iron tower of Anno 1800" width="290"><br><sub>The iron tower · Anno 1800</sub></td>
+    <td align="center"><img src="docs/pictures/lighthouse.jpg" alt="The Egyptian lighthouse of Anno 117" width="290"><br><sub>The lighthouse · Anno 117</sub></td>
+  </tr>
+</table>
+
+<p align="center"><sub>Every picture is drawn by the program from the game's files, nothing retouched.</sub></p>
 
 <p align="center"><i>Unofficial fan tool. Not affiliated with or endorsed by Ubisoft; Anno is a trademark of Ubisoft.</i></p>
 

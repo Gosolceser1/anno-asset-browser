@@ -1,18 +1,22 @@
-//! Who has the turn for pictures, for those who wait behind it: a line in `logs/quietly.turn` of the project. Who
-//! gets the turn writes it, and takes it away at the end. The turn itself is not in it (turns.rs): a line that a
-//! killed job left behind is written over by the next one.
+//! Who has the turn for pictures, for those who wait behind it: a line in `logs/quietly.turn` of
+//! the project, and in `logs/quietly.second` for the second place. Who gets the turn writes it, and
+//! takes it away at the end. The turn itself is not in it (turns.rs): a line that a killed job left
+//! behind is written over by the next one.
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use crate::told;
 
+/// By the number of the place (turns.rs).
+const FILES: [&str; 2] = ["quietly.turn", "quietly.second"];
+
 /// The line is there as long as this is.
 pub struct Holder(Option<PathBuf>);
 
 impl Holder {
-    /// The *command* has the turn from now on.
-    pub fn writes(command: &[OsString]) -> Self {
-        Self::at(told::beside("quietly.turn"), command)
+    /// The *command* has that place from now on.
+    pub fn writes(place: usize, command: &[OsString]) -> Self {
+        Self::at(told::beside(FILES[place]), command)
     }
 
     fn at(file: Option<PathBuf>, command: &[OsString]) -> Self {
@@ -28,9 +32,10 @@ impl Drop for Holder {
     }
 }
 
-/// What to say to somebody who has to wait.
-pub fn told() -> String {
-    said(told::beside("quietly.turn").as_deref())
+/// What to say to somebody who has to wait for these *places*.
+pub fn told(places: &[usize]) -> String {
+    let all = places.iter().map(|&own| said(told::beside(FILES[own]).as_deref()));
+    all.collect::<Vec<_>>().join("; ")
 }
 
 fn said(file: Option<&Path>) -> String {

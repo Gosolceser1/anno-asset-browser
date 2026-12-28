@@ -24,6 +24,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [One depth, smaller pictures and shared work (Rust, 2026-12-26)](#one-depth-smaller-pictures-and-shared-work-rust-2026-12-26)
 - [The Hippodrome: what to change next (2026-12-27, from timings)](#the-hippodrome-what-to-change-next-2026-12-27-from-timings)
 - [Opening, told by the program itself (2026-12-27, D2)](#opening-told-by-the-program-itself-2026-12-27-d2)
+- [From the start to a list one can use (F21, F23, 2026-12-28)](#from-the-start-to-a-list-one-can-use-f21-f23-2026-12-28)
 
 ## Open issues
 
@@ -1267,3 +1268,59 @@ It makes no opening shorter. The same tour as for D2, on no screen; a compiler r
 - Measured again by `checks` (2026-12-28, Anno 117, no shows, a full store of the driver, two rounds; a compiler beside a third of the time): longest halt while the next one is made, Hippodrome 473 and 265 ms (before, it
   stood still for about 5.2 and 4.2 s), `theatre_01` 111 and 118 ms (0.9 s). In all, before and after: Hippodrome 7.9 / 6.6 and 7.4 / 7.4 s, `theatre_01` 1.31 / 1.28 and 1.26 / 1.24 s: no slower. The 5.0 s above stand only
   for a driver without its store.
+
+- **The threads of this mend made the memory grow (found by the lead in v0.0.16, mended 2026-12-28).** Each opening began two new threads that had a context of the card for a moment. Now two threads stay as long as the program
+  (`Lasting` in `next_scene.rs`). `anno_bench leaks`, seven small objects of Anno 1800 with shows, 98 openings, 14 rounds, a window on no screen; only the threads differ between the last two:
+
+| Program | One opening adds, MB | Memory in round 2, MB | in round 8 | in round 14 |
+| --- | --- | --- | --- | --- |
+| before D3 (`75b45e9`, measured by `checks`) | 0.54 | 2,759 | 2,795 | 2,834 |
+| new threads each time (`8a7114a`) | 3.31 | 2,478 | 2,644 | 2,828 |
+| two threads that stay | 1.23 | 2,463 | 2,529 | 2,617 |
+
+  Shows are picked at random, which moves a round by some 40 MB; that alone makes the growth uncertain by about 0.4 MB an opening, so whether 1.23 is really more than the 0.54 from before D3 is UNKNOWN. The level says nothing:
+  the same v0.0.16 stood at 2,378 MB in round 2 in one run and at 2,845 in another (why is UNKNOWN). That the driver keeps the memory for each thread is INFERRED: our own code keeps nothing for a thread that ends (scene and
+  context go, no store of a thread is filled there), and with lasting threads most of the growth is gone. Card, handles and threads are level in all three.
+
+## From the start to a list one can use (F21, F23, 2026-12-28)
+
+From the start of the program until the asset list is filled, told by its journal; window on no screen, 1900 x 1000. "cold": the archives thrown out of Windows' memory
+before each start; "warm": as they are. The program before and the one after ran in turns, 3 rounds; the average, and in brackets the slowest.
+
+| | before, cold | after, cold | before, warm | after, warm | most memory, before | after |
+|---|---|---|---|---|---|---|
+| Anno 1800, 25,149 rows | 2.55 s (2.92) | 1.95 s (2.22) | 2.09 s (2.29) | 1.89 s (2.01) | 1,081 MB | 1,197 MB |
+| Anno 117, 38,079 rows | 2.98 s (3.15) | 1.82 s (2.07) | 2.29 s (2.37) | 1.53 s (1.59) | 827 MB | 865 MB |
+
+Other chats' jobs ran beside it, so single starts differ by up to 0.4 s; old and new ran in turns.
+
+**The largest part that could go** was the question which files each object names (`extract/named.rs`): 0.5 s and 1.2 s, and it began only when the catalogue was read.
+- It is read beside the catalogue now (`Shelf::read_told`, `extract::said`). That nobody knows the objects yet costs little: they reach 9,928 of the 11,332 .cfg and
+  .prp of Anno 1800 and all 19,444 of Anno 117.
+- The file names are taken from the text without a tree of its elements (`extract/needs.rs`, `named`): 148,547 and 403,229 names, the same as by the tree in every file.
+
+- An archive stays open for the thread that reads from it (`in_open` in `archive.rs`): it was opened anew for each of the 19,444 files. Whoever reads many files gains by it:
+  taking out all of Anno 117's buildings (11,018 files, 18.1 GB) 13.6 -> 12.7 s and the production folder of Anno 1800 (8,429 files, 2.7 GB) 5.7 -> 4.8 s, the second run of
+  each; "Check archives" 1.9 -> 1.1 s and 1.8 -> 1.4 s. What was taken out is the same in every byte.
+
+Proof that the list is the same: the whole list of each game written out before and after (section, name, label, number, all files of each row): equal in every byte.
+Who asks without the window (`--ask`, `--check`, `--extract`) does not read this. NOT measured: another computer, a slower disk; "cold" does not empty the disk's own memory.
+
+**The memory it cost, and most of it back (F23).** Same measure, F21 against F23, 3 rounds in turns in the same run as the table before:
+
+| | F21, cold / warm | F23, cold / warm | most memory: before F21 | F21 | F23 |
+|---|---|---|---|---|---|
+| Anno 1800 | 1.95 / 1.89 s | 1.84 / 1.77 s | 1,081 MB | 1,197 MB | 1,107 MB |
+| Anno 117 | 1.82 / 1.53 s | 1.70 / 1.62 s | 827 MB | 865 MB | 814 MB |
+
+The times of the two are the same within what single starts differ by; the memory is not.
+
+- An archive can hold many files in one piece. Where the piece is packed it has to be read whole. Four pieces of data8.rda are not packed, and one of them holds 1,866 .cfg in 41.8 MB: it
+  was in memory whole while they were read. A file of such a piece is read alone now (`archive.rs`).
+- The names that the files say (148,547 and 403,229) were kept as a text each; each different name is kept once now (`extract/named.rs`).
+- Why Anno 1800 stays about 25 MB over the old peak: the files are read while the catalogue is in the making, by all cores at once. The 16 largest of its files are 11 MB (Anno 117: 21 MB); the
+  rest is the names. Not taken apart further.
+- What is left of the time in Anno 117: 19,444 .cfg and .prp (706 MB) are read and searched, 0.5 to 1.0 s on a busy machine; the catalogue is 0.26 s (texts 0.08, assets 0.07). Mended there:
+  sorting the files by their place in the archives copied two texts for each comparison. What that brings is not in the table.
+
+Taking out files uses the same reader: 8,429 files of Anno 1800's production folder, 416 of them out of such pieces, are the same in every byte, and "Check archives" of Anno 1800 tells the same.

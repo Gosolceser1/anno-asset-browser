@@ -57,7 +57,9 @@ fn opened(journal: &str) -> Vec<f64> {
             day += DAY;
         }
         last = at + day;
-        if rest.contains(" Opening ") {
+        // Not the lines about its own window, which name that text too: "line:  -> Opening …".
+        let said = rest.split_once(' ').map(|own| own.1.trim_start());
+        if said.is_some_and(|own| own.starts_with("Opening ")) {
             found.push(last);
         }
     }
@@ -163,6 +165,17 @@ mod tests {
         assert_eq!(own.matches("open a.cfg").count(), BEFORE + 2);
         assert!(own.contains("open a.cfg\nwait 1\ndo Fold @ Assemble\nwait 9\nopen b.cfg\n"));
         assert!(tour(["117 a.cfg", "1800 b.cfg"], &[], 1, 1.0).is_err());
+    }
+
+    #[test]
+    fn what_the_journal_says_of_the_window_is_no_opening() {
+        let journal = "16:32:08.500 INFO  Opening Heavy Weapons Factory…\n\
+             16:32:10.406 INFO    line:  -> Opening Heavy Weapons Factory…\n\
+             16:32:10.408 INFO    + [text] Opening Heavy Weapons Factory…\n\
+             16:32:20.500 INFO  Opening Residence tier02 01…\n";
+        let found = opened(journal);
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert!((found[1] - found[0] - 12.0).abs() < 1e-6, "{found:?}");
     }
 
     #[test]
