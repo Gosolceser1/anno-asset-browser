@@ -171,6 +171,8 @@ pub mod torn_cloth;
 pub mod trail_rules;
 pub mod turning;
 mod trailers;
+mod quay_1800;
+mod troops_117;
 mod floors_1800;
 mod turrets_1800;
 pub mod unshipped;

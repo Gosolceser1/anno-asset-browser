@@ -103,7 +103,7 @@ Inside a section, entries are in the order they were written; a later one can co
 User: "everything whats missing needs to be added not just guns . make it complete". The tags of each game's `assets.xml` that
 name a `.cfg` to draw or play, or an asset that has one, without quests, texts, menus and maps. What only the TEMPLATE of an asset says
 was not counted at first (found 2026-12-27, evening): guns, weapons and ruins count it now. Of the other rows
-only the ground under a building has it too (templates `BridgeBuilding` and `HarborOrnament`), so its 165 can be more. "Assets": those that say it
+only the ground under a building has it too (templates `BridgeBuilding` and `HarborOrnament`); it is counted with them and with all looks since 2026-12-28. "Assets": those that say it
 themselves, and with those that have it from their base asset. "Objects": the different first `.cfg` of all of these (looks of a
 skin are not among them, a skin has no tags of its own). "Nobody": no Rust source of ours names the tag (searched 2026-12-27), so all its
 objects are shown without it. What a `.cfg` itself has on it (its props, effects, lights, sails, flags, animations) is read from the
@@ -114,7 +114,7 @@ pile), and the row marked "not counted".
 
 | tag | assets (with base) | objects | show nothing of it | example | state |
 |---|---|---|---|---|---|
-| `Blocking/GroundDecalAsset`: the quay or street under it | 262 (267) | 165 | 165 | `production_colony03_01` | OPEN: decode job (reader `0x142077100`, `+0x1c`); an asset `Street` with a map of tiles |
+| `Blocking/GroundDecalAsset`: the quay or street under it | 262 (267) | 359 with all looks | 359 before, 60 now | `production_colony03_01` | DONE 2026-12-28, `files/src/quay_1800.rs`: the tiles of the quay, and the fence round a field, in the pictures and turns of the game (jobs 80, 85). 299 have them. Of the 60, 41 are fields whose street has no fence for a field alone, 5 have only the invisible quay, 11 are bridges and floors on a street that is only a flat picture (NOT DRAWN, and told), 1 is a bridge without an area for it (`africa_bridge_wood_01`), 2 quest objects are without `HasBuildingBaseTiles`. Ours, and told: the variations are those of one place on the map, and the 19 assets with `OverwriteGroundDecalWithRegionQuay`, which have that of their island in the game, have that of the first region they belong to |
 | `FeedbackController`: people, animals, carts at work | 764 (770) | 611 | see below | `canalbridge_01` | READ: who comes stands in the `.fc` beside the `.cfg` (`files/src/people/`) |
 | `Attackable/IslandWarFlag`: the flag of war | 74 (130) | 122 | 122 before, 0 now | `production_colony03_01` | DONE 2026-12-28, `files/src/war_flag_1800.rs`, on all looks of a building and on its skins: 114 stand on the dummy `warflag`, 8 have none and have it at the place of the building, as the game does it. Shown in peace too, and told. See "the flag of war on a building (job 81)" below |
 | `Trailer/TrailerEndPartCfgVariations`, `TrailerMiddlePart…`: the wagon behind | 80 (92), 2 | 54 with a `TrailerCount` | 54 before, 10 now | `animal_handler_01_front` | DONE 2026-12-27, `files/src/trailers.rs`: 44 have it behind them. The 10 are trains (`TrainDynamic`, `TrainStatic`): their parts hang on nothing and only follow while they drive. The others of the 78 counted here before list parts but no count; that is 0 then (`0x1421146d3`), so the game hangs none on them. Which of several wagons: the likeliest, the first (ours; the game draws it from the number of the vehicle) |

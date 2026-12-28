@@ -677,6 +677,13 @@ impl Walk<'_> {
                 whole: whole(&file),
                 ..Above::default()
             };
+            if file.ends_with(".prp") {
+                let first = self.found.all.len();
+                // Not of the object: its .cfg has no entry for this one.
+                self.prop(&file, 0, &file, &above);
+                self.found.all[first..].iter_mut().for_each(|own| own.prop.clone_from(&file));
+                continue;
+            }
             self.walk(&self.game.loaded_cfg(&file), &above, 1);
         }
         if let Some(people) = self.around.people {

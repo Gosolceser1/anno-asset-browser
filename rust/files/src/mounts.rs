@@ -1,5 +1,5 @@
-//! What an asset puts on its object from outside of the .cfg: in Anno 1800 turrets, the flag of war and the storeys of
-//! skyscrapers, in Anno 117 the pieces of the modular ships, the crowds of the race track, soldiers and the gates of
+//! What an asset puts on its object from outside of the .cfg: in Anno 1800 turrets, the flag of war, the storeys of
+//! skyscrapers and the quay under a building, in Anno 117 the pieces of the modular ships, the crowds of the race track, soldiers and the gates of
 //! walls, in both what a vehicle pulls. Nearly all of them stand on dummies of the .ifo beside a .cfg.
 //!
 //! The twin of app/turret_mounts.py and of `full_house` in app/audience_117.py, which name the code of the games;
@@ -10,11 +10,14 @@ use crate::assets::{self, Reading, Wanted};
 use crate::catalogue;
 use crate::cfg::{Node, Place, resolved, unit};
 use crate::elements_117::{self, Crew};
-use crate::game::{Game, Which};
-use crate::parts::gather;
-use crate::ships::Ships;
-use crate::trailers::{self, Trailer};
 use crate::floors_1800::{self, Stack};
+use crate::game::{Game, Which};
+use crate::inherited::{self, Assets};
+use crate::parts::gather;
+use crate::quay_1800::Quays;
+use crate::ships::{Ships, down};
+use crate::trailers::{self, Trailer};
+use crate::troops_117::Troops;
 use crate::{turrets_1800, war_flag_1800};
 
 /// The dummies of a ship that turrets stand on have this name and a number.
@@ -22,6 +25,7 @@ const TURRET: &str = "turret";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Mount {
+    /// A .cfg, or the .prp of a prop.
     pub cfg: String,
     /// Where it stands on its object.
     pub place: Place,
@@ -64,9 +68,16 @@ pub struct Mounts {
     flags: HashMap<String, String>,
     /// Anno 1800: the storeys of a skyscraper, by the .cfg of its ground floor.
     stacks: HashMap<String, Stack>,
+    /// Anno 1800: the rails of a mine or the water of a channel, by the .cfg of its place. INFERRED, 2026-12-27:
+    /// that the game lays none without the curve of an island; so it is only told.
+    rails: HashMap<String, String>,
+    /// Anno 1800: the quay or the fence that lies under a building.
+    quays: Quays,
     /// What a vehicle pulls, by its .cfg.
     trailers: HashMap<String, Trailer>,
     pub ships: Ships,
+    /// Anno 117: what the soldier of a .cfg can stand in.
+    troops: Troops,
 }
 
 /// The .ifo beside a .cfg.
@@ -194,25 +205,36 @@ impl Mounts {
         let pulls = || trailers::read(&text, game).ok_or_else(|| fails("what vehicles pull is"));
         if game.which == Which::Anno1800 {
             // Each goes through all assets: side by side.
-            let (turrets, flags, stacks, trailers) = std::thread::scope(|all| {
+            let (turrets, flags, stacks, rails, quays, trailers) = std::thread::scope(|all| {
                 let turrets = all.spawn(|| turrets_1800::read(&text, game));
                 let flags = all.spawn(|| war_flag_1800::read(&text, game));
                 let stacks = all.spawn(|| floors_1800::read(&text, game));
+                let rails = all.spawn(|| rails(&text, game));
+                let quays = all.spawn(|| Quays::read(&text, game));
                 let trailers = pulls();
+                let (rails, quays) = (rails.join().ok().flatten(), quays.join().ok().flatten());
                 let (turrets, flags) = (turrets.join().ok().flatten(), flags.join().ok().flatten());
-                (turrets, flags, stacks.join().ok().flatten(), trailers)
+                (turrets, flags, stacks.join().ok().flatten(), rails, quays, trailers)
             });
             let turrets = turrets.ok_or_else(|| fails("the turrets are"))?;
             let flags = flags.ok_or_else(|| fails("the flags of war are"))?;
             let stacks = stacks.ok_or_else(|| fails("the storeys of skyscrapers are"))?;
-            return Ok(Self { turrets, flags, stacks, trailers: trailers?, ..Self::default() });
+            let rails = rails.ok_or_else(|| fails("the rails of mines are"))?;
+            let quays = quays.ok_or_else(|| fails("the quays under buildings are"))?;
+            let trailers = trailers?;
+            return Ok(Self { turrets, flags, stacks, rails, quays, trailers, ..Self::default() });
         }
-        let trailers = pulls()?;
+        let (troops, trailers) = std::thread::scope(|all| {
+            let troops = all.spawn(|| Troops::read(&text, game));
+            let trailers = pulls();
+            (troops.join().ok().flatten(), trailers)
+        });
+        let (troops, trailers) = (troops.ok_or_else(|| fails("the troops are"))?, trailers?);
         let tags = b"<CfgPools\n<ShipRenderConfiguration\n<ShipModuleOwner\n<LinkedElement\n<ShipModuleConfig";
         let entries = Wanted::new(b"", tags)
             .and_then(|wanted| assets::entries(&text, &wanted, Reading::Bytes));
         let entries = entries.ok_or_else(|| format!("{from}: not readable"))?;
-        let mut own = Self { trailers, ..Self::default() };
+        let mut own = Self { trailers, troops, ..Self::default() };
         for entry in entries.iter().filter(|entry| entry.tags != 0) {
             let node = Node::read(&String::from_utf8_lossy(
                 &text[entry.start as usize..entry.end as usize],
@@ -238,8 +260,19 @@ impl Mounts {
         }
     }
 
-    /// What the object *cfg* has on it. *ship*: which asset it is where several ships share a hull (`Ships::of`);
-    /// None: the first.
+    /// What the object *cfg* can be: the ships that share a hull, a soldier and the troops made of it. The first is
+    /// what it is when nobody chooses.
+    pub fn choices(&self, cfg: &str) -> &[i64] {
+        let ships = self.ships.of(cfg);
+        if ships.is_empty() { self.troops.of(cfg) } else { ships }
+    }
+
+    /// What assets.xml calls one of the `choices` that is no ship: a troop has no .cfg, so it is not in the list.
+    pub fn name(&self, guid: i64) -> Option<&str> {
+        self.troops.name(guid)
+    }
+
+    /// What the object *cfg* has on it. *ship*: which of its `choices` it is; None: the first.
     pub fn on(&self, cfg: &str, ship: Option<i64>, game: &Game) -> Mounted {
         let cfg = cfg.to_lowercase();
         let source = source(&cfg).unwrap_or_default();
@@ -261,6 +294,11 @@ impl Mounts {
         }
         if let Some(trailer) = self.trailers.get(&cfg) {
             trailers::hang(&cfg, trailer, game, &mut found);
+        }
+        self.quays.lay(&cfg, game, &mut found);
+        self.troops.line_up(&cfg, ship, &mut found);
+        if let Some(rails) = self.rails.get(&cfg) {
+            found.notes.push(format!("{rails}: it follows a curve of the island, and an object alone has none"));
         }
         // The gate with who stands on it; a gate has none in it itself.
         if let Some(gate) = self.gates.get(&cfg).filter(|own| **own != cfg) {
@@ -292,6 +330,23 @@ impl Mounts {
             }
         }
     }
+}
+
+/// The files of `WorkAreaPath/AreaPathConfig`, for each .cfg of the first asset that has one.
+fn rails(text: &[u8], game: &Game) -> Option<HashMap<String, String>> {
+    let mut assets = Assets::read(text, b"<AreaPathConfig")?;
+    let path = |own: &Node| {
+        let own = down(own, &["values", "workareapath"]).map(|own| own.value("areapathconfig").to_owned());
+        own.into_iter().filter(|own| !own.is_empty()).map(|own| resolved("", &own)).collect()
+    };
+    let mut found = HashMap::new();
+    for line in assets.with_tag() {
+        let Some(own) = assets.first(&line, path).into_iter().next() else { continue };
+        for file in assets.first(&line, |own| inherited::files(own, game)) {
+            found.entry(file).or_insert_with(|| own.clone());
+        }
+    }
+    Some(found)
 }
 
 /// Of the assets that share a .cfg that counts which has most turrets in the folder of the .cfg, else the first of
