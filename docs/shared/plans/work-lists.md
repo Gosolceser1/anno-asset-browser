@@ -140,6 +140,8 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 Chat: c1588313-3f7a-40af-82a7-b195e072e416
 
 - [w] The GitHub release of v0.0.15 (program zip, docs zip): waits for the user's sign-in of `gh`.
+  2026-12-28: the two zips and the notes of v0.0.15 are packed and wait in my scratch (`data/release/v0.0.15`, made by `chats/main/tools/release.sh`;
+  program zip 20 MB without rdm4 and texconv, docs zip 8 MB). The repository is public now, so a release is public too.
 - [w] v0.0.16: built from `main` 002ed93 (2026-12-28, 03:09; copy in my scratch `data/v16`). Gate on that file: camera 121 shows and shots,
   0 leaps (passed); pictures of six objects, looked at (passed); window's 40 tours, no fault of the program (passed); leaks FAILED: +5.75 MB
   an opening over 28, +3.9 over 98. Cause found by `drawing`: D3 starts new threads with a card context for each opening (+3.31 against
