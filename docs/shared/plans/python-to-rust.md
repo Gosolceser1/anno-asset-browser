@@ -260,6 +260,27 @@ were compared by a test: 236,664 names of both games, 15 texts each, no differen
 state during a film keeps the user's own view, not the camera of the film; the report on slow pictures tries it without the people and
 counts pauses between pictures as late; clearing the log clears the bottom line too.
 
+## The second check, in the running window (since 2026-12-27, evening)
+
+The other sections are the first check: both programs read side by side. Here each row was used in the running Rust window (a tour in a
+window on no screen, `CHATS/window/tours`), and what it did is laid beside what the Python code says, read again the same day. The
+Python window itself is never started. SAME: text and result agree; the last column says how it was seen. Numbers in brackets are lines
+of the Python file named first in the row or before it.
+
+**What ends a job.** One fault was behind five of these rows: a job was begun as "launch Blender", shown as "Launch Blender", and that
+shown name was compared at its end, so nothing that hangs on the name ever happened.
+
+| Control | Python | Seen in Rust | | How |
+|---|---|---|---|---|
+| Launch Blender, Stop while it works | nothing to stop there (`auto_blender_setup`, `anno_rda_gui.py` 3297) | the bottom line is empty 1, 3 and 8 s after Stop; Messages has one line | MENDED: it stayed at "Checking the Anno add-on…" | tour `w2_stop` |
+| Launch Blender, the add-on is there | "Blender launched with the Anno add-on ready." (3382) | the same words | SAME, MENDED | tour `w2_opens` |
+| Launch Blender, the add-on cannot be set up | box "Blender was not started", "Setting up the Anno add-on failed: …" (3389) | the same title and words | SAME, MENDED: no box came | tour `w2_boxes` |
+| Launch Blender, Blender itself does not start | box "Blender did not start" (3492) | the title, by a unit test only | not seen in the window | test |
+| Set up add-on, how it ended | box "The Blender add-on is ready" or "… was not set up" (3392) | "… was not set up" with the reason; none after Stop | SAME, MENDED: no box came. "is ready" not seen: the stand-in Blender enables nothing | tours `w2_boxes`, `w2_stop` |
+| Export GLB…, how it ended | box "The model is exported", Open folder (`anno_asset_browser.py` 15272) | the same title, what is not in the file, [Open folder] [Close] | SAME, MENDED: no box came | tour `w2_boxes`, heavy_06, 63 of 63 parts |
+| Only its pictures, how it ended | no box | no box | SAME | tour `w2_boxes` |
+| Still picture (Blender) that failed | box "Blender could not render this" (15335) | the same line of code as above | not seen: needs a Blender that runs | reading |
+
 ## Light and graphics panels, control by control (2026-12-27, 03:45)
 
 Read side by side, nothing clicked: `studio_controls.py`, `studio_lighting.py`, the Light menu in `viewer_menu.py` with
