@@ -650,7 +650,7 @@ release queues → poll async); 10 `0x141d5ab60` `RetireUploads` (ring `+0x520..
 **`CreateTextureObject`** (`CTexture12` 0x198); 21 `0x141d5b0a0` alloc 0x178; 22 `0x141d5b0d0` alloc 0x58; 24
 `0x141d5b120` **`PurgeUnused`** (drains `+0x480`, `0x141ec12c0` per texture, clears `+0x4b8/+0x4d0/+0x4e8/+0x500`); 26
 `0x141d5b2d0` **`ReleaseTexture`** (deferred free of `tex+0x30` into `+0x518`, then `0x141ec1670`). Interface
-`0x1451f33e0` (object `+0x8`): `[5] = 0x141d5acf0` readback copy (guard `iVar1-1 < 0x12c00000` = 300 MiB), `[6] = — confirmed 2026-12-27 (job 71): worker job 0x141fbf250 calls [owner+0x18] (ready 0x141d5ac90, 300 MiB guard 0x141d5acab), [owner+0x28] (copy 0x141d5acf0 -> 0x141d5ad48 jmp 0x1443d82b0), and [owner+0x70] at 0x141fbf2d3 -> 0x141ebd710 (DDS parse 0x141db9090 at 0x141ebd80c) on a Base worker; 0x141f240 is ret inside 0x141fbf1d0 (WRONG old worker name 0x141fbf240).
+`0x1451f33e0` (object `+0x8`): `[5] = 0x141d5acf0` readback copy (guard `iVar1-1 < 0x12c00000` = 300 MiB), `[6] = — confirmed 2026-12-27 (job 71): worker job 0x141fbf250 calls [owner+0x18] (ready 0x141d5ac90, 300 MiB guard 0x141d5acab), [owner+0x28] (copy 0x141d5acf0 -> 0x141d5ad48 jmp 0x1443d82b0), and [owner+0x70] at 0x141fbf2d3 -> 0x141ebd710 (DDS parse 0x141db9090 at 0x141ebd80c) on a Base worker; 0x141f240 is ret inside 0x141fbf1d0 (WRONG old worker name 0x141fbf240). [WRONG in part, 2026-12-27 (`checks`): the worker job reads no DDS; the DDS reader 0x141db9090 runs in the upload job 0x141d5ae30 (at 0x141d5aee0) on the queue Background. See ANNO1800-STREAMING-MAP.md, job 71, (b).]
 0x141d5ad50`, `[3] = 0x141d5ac90`. Base vtable `0x1452068e0` slot 20 is `_purecall`-equivalent (`0x1443d7da0`) — resolve
 `CreateTexture` through the derived `0x1451f3300`.
 
