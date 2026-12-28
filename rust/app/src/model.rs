@@ -894,6 +894,7 @@ impl Model {
         }
         // After the list of models, whose names stay those of the .cfg.
         self.plays.ships.clone_from(&opening.ships);
+        self.plays.are_troops = opening.are_troops;
         self.plays.levels = crate::plays::takes_level(opening.picks.level, &mut found, making.game);
         self.standing = std::mem::take(&mut found.standing);
         self.lamps = Lamplight::of(&found, making.game);
