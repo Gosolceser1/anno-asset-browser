@@ -1,5 +1,7 @@
 //! Where everything of a show is that breaks or falls onto the others: whole pieces, chunks, and
 //! who stands on them: Shards.place of app/shards.py, `_broken` of app/exploded_motion.py.
+use std::f64::consts::FRAC_PI_2;
+
 use crate::apart::Apart;
 use crate::breaks::{Breaks, Broken};
 use crate::chunks::{Row, turned};
@@ -7,10 +9,15 @@ use crate::collisions::{Collisions, Suspect};
 use crate::film::Film;
 use crate::flight::Piece;
 use crate::home::left;
+use crate::pushed::Stander;
 use crate::scene::smooth;
-use crate::shape::{HOME, Pose, STILL, Spin, UNTURNED, Way, about, minus, plus};
+use crate::sweep::by_chance;
+use crate::shape::{HOME, Pose, STILL, Spin, UNTURNED, Way, about, minus, plus, then};
 use crate::together::Together;
 
+const FALLEN: f64 = FRAC_PI_2; // who has fallen lies flat on their floor
+const TOPPLES: f64 = 0.5; // seconds after their floor was let go: within so many they lose hold
+const TOPPLING: f64 = 0.75; // and in so many they are down
 const UNSEEN: f64 = 1e-9; // radians: a turn that nobody sees
 const SEEN: f64 = 0.005; // of all: as short as this a crack begins
 
@@ -77,6 +84,26 @@ fn on_it(own: &Chunk, feet: Way, faded: f64) -> Pose {
     let (way, turn) = ([own[0], own[1], own[2]], [own[3], own[4], own[5], own[6]]);
     let arm = minus(feet, [own[7], own[8], own[9]]);
     Pose { faded, ..Pose::turned(plus(way, minus(turned(arm, turn), arm)), turn, feet) }
+}
+
+/// How far over somebody is so many seconds after they lost hold, when that share of the way
+/// *home* is over: 1, and they stand again.
+fn fallen(since: f64, home: f64) -> f64 {
+    FALLEN * smooth(since / TOPPLING) * (1.0 - home)
+}
+
+/// Somebody with that *pose*, who tips over so far about their *feet*, *toward* that place of
+/// their floor: they lie on it, however it has turned.
+fn tipped(pose: &Pose, feet: Way, toward: Way, angle: f64) -> Pose {
+    let [x, _, z] = minus(toward, feet);
+    let far = x.hypot(z);
+    let (x, z) = if far > 1e-6 { (x / far, z / far) } else { (1.0, 0.0) };
+    let (turn, shift) = match pose.spin.filter(|_| pose.angle != 0.0) {
+        Some(spin) => (about(spin.axis, pose.angle), spin.shift(pose.angle, feet)),
+        None => (UNTURNED, STILL),
+    };
+    let turn = then(about([z, 0.0, -x], angle), turn);
+    Pose { faded: pose.faded, ..Pose::turned(plus(pose.way, shift), turn, feet) }
 }
 
 impl Ruins {
@@ -214,6 +241,54 @@ impl Ruins {
         }
     }
 
+    /// Whose floor was let go does not stand on it as if nothing had happened: they fall over,
+    /// towards its middle, and get up again on the way home. After `at_apart`, which has put the
+    /// floors into *poses*; *standers*: all who are there, pieces alone or small things on one.
+    pub fn topple(
+        &mut self,
+        show: &Apart,
+        seconds: f64,
+        standers: &[Stander],
+        poses: &mut [Pose],
+    ) {
+        let (Some(hits), Some((now, gone))) = (&self.hits, show.times.at(seconds)) else { return };
+        let pieces = &show.flight.pieces;
+        for own in standers.iter().filter(|own| !own.is_solid) {
+            let rides = || pieces.get(own.number).and_then(|piece| piece.rides);
+            let Some(floor) = own.host.or_else(rides) else { continue };
+            let Some(falls) = hits.collisions.falls(floor) else { continue };
+            // Who falls on their own already does so.
+            if self.beside.iter().any(|other| other.0 == own.number) {
+                continue;
+            }
+            let middle = own.block.middle();
+            let first = [middle[0], own.block.low[1], middle[2]];
+            let feet = plus(first, own.gone);
+            let since = now - falls - TOPPLES * by_chance(first);
+            let home = show.flight.home(floor, gone).unwrap_or(1.0);
+            let angle = fallen(since, home);
+            if angle <= 0.0 {
+                continue;
+            }
+            let chunk = self.breaks.chunk_at(floor, middle);
+            let cells = chunk.zip(self.breaks.cells(floor));
+            let under = cells.map_or(pieces[floor].block, |(chunk, cells)| cells.block(chunk));
+            let toward = under.middle();
+            if own.host.is_none() {
+                poses[own.number] = tipped(&poses[own.number], feet, toward, angle);
+                continue;
+            }
+            let there = self.now.iter().find(|own| own.piece == floor);
+            let there = there.zip(chunk).and_then(|(own, chunk)| own.chunks.get(chunk));
+            let pose = there.map_or(poses[floor], |own| on_it(own, feet, poses[floor].faded));
+            let mut pose = tipped(&pose, feet, toward, angle);
+            pose.way = minus(pose.way, poses[floor].way);
+            // Without a turn of its own it would have that of its piece.
+            pose.spin = pose.spin.or(Some(Spin { axis: [0.0, 1.0, 0.0], pivot: STILL }));
+            self.beside.push((own.number, pose));
+        }
+    }
+
     /// What is in chunks at the second *now* of the show, when that has its pieces there.
     fn chunks(&self, now: f64, poses: &[Pose]) -> Vec<InChunks> {
         let pieces = || self.breaks.pieces.iter().zip(&self.homes);
@@ -295,6 +370,38 @@ mod tests {
         assert!(at(2.2).unwrap() < at(2.8).unwrap() && at(3.0) == Some(1.0));
         let there = &own.chunks(2.5, &[HOME])[0].chunks;
         assert!(there.iter().all(|own| own[..6].iter().all(|own| own.abs() < 1e-12)));
+    }
+
+    #[test]
+    fn one_falls_with_the_floor_and_stands_again_at_home() {
+        assert_eq!([fallen(-1.0, 0.0), fallen(0.0, 0.0)], [0.0, 0.0], "not before");
+        assert!(fallen(0.4, 0.0) > 0.5 && fallen(0.4, 0.0) < FALLEN);
+        assert_eq!([fallen(9.0, 0.0), fallen(9.0, 1.0)], [FALLEN, 0.0]);
+        assert!(fallen(9.0, 0.5) < FALLEN && fallen(9.0, 0.5) > 0.0);
+    }
+
+    #[test]
+    fn who_loses_their_floor_lies_on_it_however_it_has_turned() {
+        let (feet, head) = ([3.0, 1.0, 0.0], [3.0, 2.8, 0.0]);
+        let there = |pose: &Pose, point: Way| {
+            let shift = pose.spin.map_or(STILL, |own| own.shift(pose.angle, point));
+            plus(plus(point, pose.way), shift)
+        };
+        let is_near = |a: Way, b: Way| minus(a, b).iter().all(|own| own.abs() < 1e-9);
+        // The floor has only come down: they lie with the head towards its middle.
+        let level = Pose { way: [0.0, -1.0, 0.0], faded: 0.25, ..HOME };
+        let lies = tipped(&level, feet, [0.0, 1.0, 0.0], FALLEN);
+        assert!(is_near(there(&lies, feet), [3.0, 0.0, 0.0]) && lies.faded == 0.25);
+        assert!(is_near(there(&lies, head), [1.2, 0.0, 0.0]));
+        // It has turned too: they are where that place of the floor is now.
+        let turn = about([0.0, 0.0, 1.0], 0.7);
+        let steep = Pose::turned([0.5, 2.0, 0.0], turn, [0.0, 1.0, 0.0]);
+        let lies = tipped(&steep, feet, [0.0, 1.0, 0.0], FALLEN);
+        assert!(is_near(there(&lies, feet), there(&steep, feet)));
+        assert!(is_near(there(&lies, head), there(&steep, [1.2, 1.0, 0.0])));
+        // Not yet begun: as they stood.
+        let stands = tipped(&steep, feet, [0.0, 1.0, 0.0], 0.0);
+        assert!(is_near(there(&stands, head), there(&steep, head)));
     }
 
     #[test]

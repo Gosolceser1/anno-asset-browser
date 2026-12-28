@@ -70,7 +70,7 @@ pub enum Sweep {
 }
 
 /// 0 to 1, the same each time for that place.
-fn by_chance([x, _, z]: Way) -> f64 {
+pub fn by_chance([x, _, z]: Way) -> f64 {
     (x * 12.9898 + z * 78.233).rem_euclid(1.0)
 }
 

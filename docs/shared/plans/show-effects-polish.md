@@ -993,7 +993,7 @@ the show has a wind of its own, which moves plants, flags and sails besides. Mea
 | Under an erupting volcano | 36 of 36 | 9.4 to 11.8 | 16.0 to 18.4 | 0.88 to 1.02 | - |
 
 - **Lifted off piece by piece** moved no plant and no banner (0.0 on all six). Mended: they swing where each piece comes loose, by its weight (`taking_part.rs`, `trembles`).
-- **Whirlwind** (Assemble) has no wind of its own although it draws a column of cloud: written by `drawing` (`swaying.rs`), in its next commit.
+- **Whirlwind** (Assemble) has no wind of its own although it draws a column of cloud: written by `drawing` (`swaying.rs`), in `main` since f057ddb.
 - **Carried off by a whirlwind** has no blows, but its wind moves all of them.
 - **Not measured here:** smoke, loose crates, and people who stand high up (towers, gates, quays): those only by pictures.
 
@@ -1034,6 +1034,15 @@ Sizes of the object in a second, the largest of the same six objects. Only the t
 | 1800 `residence_tier05_01`, Shelled | 313 | the shell beside the high house, then the roof that it hits: meant |
 | 117 `theatre_01`, flown through | 458 | the stands, the columns, people in the air; one picture mostly dust |
 | 1800 `heavy_06`, flown through | 451 | dust, fires and a torn tank; about 2 s with little else |
+| 1800 `residence_tier05_01`, flown through | 250 | 15 pictures: the house in pieces, the rubble, the way home; always something to see |
 
-**Found on these and other pictures, not mended:** 1800 `residence_tier05_01`, blown up: its dust stands in two flat slabs with a dark gap between them.
-117 `roman_tower_01`, Blown up: the roof hangs over the tower when all is at rest. No archers were on the tower and the gate in the pictures: how they fall is not seen.
+No change to the camera. `--ways` once more on the first, second and fourth object, 32 shows each: no leap, never through a wall of the whole model, all come home;
+line by line the same numbers as before S4 and S5.
+
+**Found on these and other pictures, mended (2026-12-28):**
+
+- 1800 `residence_tier05_01`, blown up: its dust stood in two flat slabs. The rolling wave began at the height of the first hard hit (1.85 of 4.00), about 30 clouds at once; now it wells up from the
+  ground and the haze spreads from there to the hit (`dust.rs`, `rolls`). A little of the gap can still be seen.
+- 117 `roman_tower_01`, Blown up: the roof was said to hang over the tower. WRONG, 2026-12-27: seen from close by it leans on the tipped upper storey.
+- An archer stood upright on the wreck of that tower. Whose floor is let go now falls over on it, towards its middle, and stands again on the way home (`ruins.rs`, `topple`).
+  Not seen on an object: the same for people who are a small thing on a piece; who has walked onto another piece than at first goes by the first; copies of one figure are not all known to it.
