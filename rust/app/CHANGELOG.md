@@ -25,6 +25,9 @@ Nothing yet.
 - Shows: in slow motion the sounds run as slowly and as deep as the picture, and an explosion that runs backwards is heard backwards.
 - Shows: when something cannot begin on an object, the picture says why. Before, a click did nothing.
 - For checks without a window (for the chats): `--strip <name of a show, its group or all>` with `--record <folder>` films a whole show as one sheet of small pictures and tells its numbers; `--check <file.tga> --sounds ["<part of a name>"]` tells what a show plays, when and how loud; `--turns <degrees a second>` lets the camera go round by itself and tells every two seconds how evenly the pictures came.
+- Anno 1800: objects that only a scenario has stand in the asset list under their names, in the group they belong to: the Fish Stew Kitchen, the Saltpetre Works, the Cyanide Leacher, the goat farm, the fishponds and the dry fields. Before, they were bare file names. Two of the 27 carry the makers' own inner name, as shipped.
+- Anno 117: with German, French or simplified Chinese picked, its people speak that language; the eight languages without voices of their own get the English ones, as the game's list says. A change of the language counts at once, without a new start.
+- Sound files, which are bare numbers in the archives, are called as their makers called them (69,226 of 70,997 in Anno 1800, 68,953 of 69,044 in Anno 117); so far in the favorites and in what was looked at last.
 
 **Changed**
 - Anno 117: the names come in the language that is set in the game, by itself. The viewer reads it from the game's own account file in your Documents (it only reads it), and the journal says which file it was. A language that you pick yourself still wins (click on the name of the game at the top, "Language of the names"); the first line there is "Like the game" for both games now.
@@ -54,6 +57,9 @@ Nothing yet.
 - Anno 117: the catapult is heard when it is drawn and when it fires.
 - Sounds that are stopped fade out and no longer click, and the loudest moments of a show no longer crackle.
 - Anno 117: the small waves of pools and fountains run the way the wind blows.
+- "Set up add-on", a launch of Blender that failed, "Export GLB…" and a still picture by Blender that failed say in a box how they ended, as the Python window does. None of these boxes ever came. After "Export GLB…" the box offers the folder; it no longer opens by itself.
+- After Stop on "Launch Blender" the line at the bottom is empty again.
+- Anno 117: in Japanese, Korean and both kinds of Chinese an object was not found by typing the name one sees.
 
 **Faster**
 - Close to a large building the program no longer draws what lies beside the picture, and the sun's shadow draws only what each part of it needs. In both games, most where a building is made of many pieces: the Hippodrome from close by takes 13 ms a picture instead of 25 (measured in a small picture); with all of it in view it is as fast as before.
@@ -70,10 +76,8 @@ Nothing yet.
 - Echo is not played yet, in both games.
 - Anno 1800: from which side a sound comes is worked out with four rays for a channel; how many the game takes is not read yet. The difference is small (at most 0.08 of a side's loudness). Shots in flight sound from where they were fired.
 - Not checked: nobody has listened to the new sounds, the sides and the cone yet; the new rows of the asset list were read as text, not looked at in the window; E during a show was not tried in a window; the guns were not looked at from close by.
-- The play button counts the clouds of Anno 1800 as drifting whenever the game's own light is on; it does not ask the light whether its clouds drift.
 - Anno 117: the language is the one the game saved last. After a change of the language of the game's launcher, start the game once; until then the viewer shows the old one.
 - Not checked: nobody has listened to the falling buildings; the line of the journal about the language and the menu's "Like the game" were not seen in the running window.
-- Not looked at yet: the new whirlwind, the new black hole, and the flags in the wind were checked by numbers and tests only.
 - Nobody has listened to the sounds of the shows yet: how loud they are was set by numbers.
 - The eruption of the volcano itself has no sound, only the shaking and the rocks.
 - Anno 117: the stone of the catapult flies without a sound, as in the game, so "Shelled from far away" is quiet for some seconds; at very large buildings "under fire" begins quietly.
@@ -82,8 +86,14 @@ Nothing yet.
 - Some shows of the group Assemble begin with an empty picture of up to two seconds on flat or small things.
 - The Hippodrome still turns with 36 to 47 pictures a second on a 160 Hz screen, so its movement is not smooth yet.
 - Water of models: its shadow edge is harder than in the games, foam and leaves on it do not mirror, and in Anno 117 the sun's shine stands a little off by day and night.
-- After Stop on "Launch Blender" the line at the bottom can stay at "Checking the Anno add-on before opening Blender…".
 - Opening an object now and then takes one to two seconds instead of a quarter (2 of 21 openings in a run on no screen), and the picture can stand still for a moment while other programs work the machine hard. The program does not write down late pictures yet, so where the time goes is not measured.
+- "Into a black hole": dust can hang on after the hole has shut, and on a ship crates can stay in the air. The cause is found, the mend is not in yet.
+- The whirlwind's clouds show a regular pattern from the side and end flat at the top.
+- "Storm" shows on a house of Anno 117: the stone base disappears early.
+- Ships that are a skin of another ship (five Battle Cruisers and four Monitors of Anno 1800) and four harbour defences are shown without their guns; in Anno 117 the war machines and archers on towers, gates and harbours are not shown. Being mended.
+- Anno 117: the voices follow the one language picked here. The game has a setting for speech apart from the texts; the program does not read it.
+- The flags and sails of Anno 1800 after their change, and the new black hole and whirlwind, were looked at on small sheets only, not in the window and not in 4K.
+- Nobody has listened to the voices of Anno 117, and the new boxes "Blender did not start" and "Blender could not render this" were not seen.
 
 ## v0.0.14, 2026-12-27, about 18:30
 
