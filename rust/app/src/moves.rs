@@ -49,6 +49,29 @@ pub struct Moves {
     on: bool,
     /// Under that height nothing is drawn that has moved.
     floor: Option<[f64; 2]>,
+    /// What stands in the ground, while there is such a height.
+    base: Option<Base>,
+    /// The texture of its table, kept for the next time.
+    base_texture: u32,
+}
+
+/// The part of the pieces that is under the ground, like the stone base of a house on a slope: it
+/// stays there while what stood on it goes. It is drawn once more, at its place, up to that height.
+struct Base {
+    high: f64,
+    /// The first corners of the blocks that show something of it.
+    blocks: Vec<u32>,
+}
+
+/// The rows of a table in which only the numbers *stay*, at their places, and only up to *high*.
+fn standing(stay: &BTreeSet<u32>, high: f64, rows: usize) -> Vec<f32> {
+    let row = |number: usize| {
+        // The minus says that it is the ground itself: the height of the cut is no matter to it.
+        let own = |low: f64, high: f64| [0.0, 0.0, 0.0, 0.0, low, high, number as f64, -UNTURNED];
+        let is_there = number.checked_sub(1).is_some_and(|own| stay.contains(&(own as u32)));
+        if is_there { own(-FAR, high) } else { own(FAR, -FAR) }
+    };
+    (0..rows).flat_map(row).map(|own| own as f32).collect()
 }
 
 impl Moves {
@@ -90,12 +113,14 @@ impl Moves {
             shows: Vec::new(),
             on: false,
             floor: None,
+            base: None,
+            base_texture: 0,
         }
     }
 
     /// All are at their places.
     pub fn home(&mut self) {
-        (self.on, self.floor) = (false, None);
+        (self.on, self.floor, self.base) = (false, None, None);
     }
 
     /// The pieces of the *split* have those *poses*, but for what the *ruins* have in chunks;
@@ -174,23 +199,39 @@ impl Moves {
         }
         std::mem::swap(&mut self.textures, &mut self.before);
         for (texture, table) in self.textures.iter_mut().zip(&self.tables) {
-            unsafe {
-                if *texture == 0 {
-                    (gl.glGenTextures)(1, texture);
-                }
-                bind(gl, *texture);
-                (gl.glTexParameteri)(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST);
-                (gl.glTexParameteri)(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
-                let (wide, high) = (2 * IN_ROW as i32, high as i32);
-                let from = table.as_ptr().cast();
-                (gl.glTexImage2D)(TEXTURE_2D, 0, RGBA32F, wide, high, 0, RGBA, FLOAT, from);
-                (gl.glActiveTexture)(TEXTURE0);
-            }
+            brings(gl, texture, table);
         }
+        self.stands(gl, split, floor);
         // So deep under it is the foundation of what stands.
         let deep = around(&split.boxes).as_ref().map_or(0.0, |own| DEEP * diagonal(own));
         (self.on, self.floor) = (true, floor.map(|high| [high, deep]));
         Ok(())
+    }
+
+    /// What is under that *floor* stays there, but for the ground itself, which is drawn whole.
+    fn stands(&mut self, gl: &Gl, split: &Split, floor: Option<f64>) {
+        if self.base.as_ref().map(|own| own.high) == floor {
+            return;
+        }
+        self.base = floor.map(|high| {
+            let rooms = split.boxes.iter().chain(split.things.iter().map(|own| &own.room));
+            let rooms = (0_u32..).zip(rooms);
+            let is_whole = |own: u32| {
+                let on = (own as usize).checked_sub(split.boxes.len());
+                let host = on.map_or(own, |at| self.hosts[at]);
+                self.uncut.contains(&host) && !self.deep.contains(&(own as usize))
+            };
+            let under = rooms.filter(|(own, room)| room[1] < high && !is_whole(*own));
+            let stay: BTreeSet<u32> = under.map(|own| own.0).collect();
+            let within = self.within.iter().filter(|(_, within)| !within.is_disjoint(&stay));
+            let mut blocks: Vec<u32> = within.map(|own| own.0).collect();
+            blocks.sort_unstable();
+            if !blocks.is_empty() {
+                let rows = (split.boxes.len() + self.hosts.len() + 1).next_multiple_of(IN_ROW);
+                brings(gl, &mut self.base_texture, &standing(&stay, high, rows));
+            }
+            Base { high, blocks }
+        });
     }
 
     /// Find out what has to be drawn, when it is not the same as in the last picture; whether it is not.
@@ -232,7 +273,12 @@ impl Moves {
     pub fn rounds(&self) -> Vec<Round> {
         let before = if self.fits { &self.before } else { &self.textures };
         let own = self.textures.iter().zip(before).zip(&self.shows).filter(|_| self.on);
-        own.map(|((&table, &before), blocks)| Round { table, before, blocks: blocks.clone() })
+        let own = own.map(|((&table, &before), blocks)| {
+            Round { table, before, blocks: blocks.clone() }
+        });
+        let base = self.base.iter().filter(|own| self.on && !own.blocks.is_empty());
+        let table = self.base_texture;
+        own.chain(base.map(|own| Round { table, before: table, blocks: Some(own.blocks.clone()) }))
             .collect()
     }
 
@@ -253,6 +299,22 @@ fn is_deep(room: &Ends, host: &Ends, deepest: f64) -> bool {
     room[4] - room[1] > deepest || room[4] < host[1].min(0.0)
 }
 
+/// The *table* into that *texture* of the card, which is made if there is none.
+fn brings(gl: &Gl, texture: &mut u32, table: &[f32]) {
+    let (wide, high) = (2 * IN_ROW as i32, (table.len() / (IN_ROW * NUMBERS)) as i32);
+    unsafe {
+        if *texture == 0 {
+            (gl.glGenTextures)(1, texture);
+        }
+        bind(gl, *texture);
+        (gl.glTexParameteri)(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST);
+        (gl.glTexParameteri)(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
+        let from = table.as_ptr().cast();
+        (gl.glTexImage2D)(TEXTURE_2D, 0, RGBA32F, wide, high, 0, RGBA, FLOAT, from);
+        (gl.glActiveTexture)(TEXTURE0);
+    }
+}
+
 unsafe fn bind(gl: &Gl, texture: u32) {
     let unit = usual::unit("u_piece_moves").unwrap_or_default();
     unsafe {
@@ -264,6 +326,18 @@ unsafe fn bind(gl: &Gl, texture: u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_stands_in_the_ground_stays_at_its_place_up_to_the_ground() {
+        let table = standing(&BTreeSet::from([1]), 0.5, IN_ROW);
+        let rows: Vec<&[f32]> = table.chunks(NUMBERS).collect();
+        let far = FAR as f32;
+        assert_eq!(rows.len(), IN_ROW);
+        // The number 1 has the row 2: row 0 is of what belongs to no piece.
+        assert_eq!(rows[2], [0.0, 0.0, 0.0, 0.0, -far, 0.5, 2.0, -0.25]);
+        let hidden = rows.iter().enumerate().filter(|own| own.0 != 2);
+        assert!(hidden.into_iter().all(|(_, row)| row[4] == far && row[5] == -far));
+    }
 
     #[test]
     fn a_slab_under_the_paving_goes_with_the_foundation() {

@@ -13,7 +13,8 @@ use crate::game::{Game, Which};
 const NUMBERS: &str = "RenderConditionIDs";
 const DECAL: &str = "grounddecaldefault";
 /// What it has instead, or when it is a ruin.
-const OTHERS: [&str; 2] = ["grounddecalvariation", "ruin"];
+const OTHERS: [&str; 2] = ["grounddecalvariation", RUIN];
+const RUIN: &str = "ruin";
 
 /// Those numbers out of the *text*.
 fn numbers(text: &str) -> Option<Node> {
@@ -41,6 +42,8 @@ pub(crate) fn numbers_of(game: &Game) -> Result<Vec<Node>, String> {
 pub struct Placed {
     pub placed: u32,
     pub fates: u32,
+    /// The one of them that a ruin has up too: 0x140cf05f0 to 0x140cf060c raises it (read 2026-12-27).
+    pub ruin: u32,
 }
 
 pub(crate) fn read(game: &Game) -> Result<Placed, String> {
@@ -60,7 +63,7 @@ pub(crate) fn read(game: &Game) -> Result<Placed, String> {
     for name in OTHERS {
         fates |= own(name)?;
     }
-    Ok(Placed { placed, fates })
+    Ok(Placed { placed, fates, ruin: own(RUIN)? })
 }
 
 #[cfg(test)]

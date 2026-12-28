@@ -388,6 +388,11 @@ impl Sequences {
         Self { all, clips, conditions, named }
     }
 
+    /// Whether an entry of the file waits for one of these *bits*.
+    pub fn waits_for(&self, bits: u32) -> bool {
+        self.conditions.iter().any(|own| own & bits != 0)
+    }
+
     fn moves(&self, sequence: &Sequence) -> bool {
         sequence
             .clips
@@ -437,9 +442,7 @@ impl Sequences {
         if let Some(own) = self.chosen(play) {
             return Some(State::of(own, play.placed));
         }
-        self.conditions
-            .iter()
-            .any(|bits| bits & play.fates != 0)
+        self.waits_for(play.fates)
             .then(|| State::steady(play.placed))
     }
 

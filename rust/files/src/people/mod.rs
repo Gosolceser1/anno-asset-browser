@@ -398,6 +398,9 @@ mod counted {
             println!("{:?}: {said} objects whose asset says something, {without} of them have no .fc", game.which);
             let own = game.names().filter(|own| own.starts_with("data/") && own.ends_with(".fc"));
             let own = own.map(|own| format!("{}cfg", &own[..own.len() - 2])).filter(|own| game.has(own));
+            // The dice go on from one to the next.
+            let mut own: Vec<String> = own.collect();
+            own.sort_unstable();
             let (mut all, mut shown, mut later, mut damaged) = (0, 0, 0, 0);
             let mut why: BTreeMap<String, (usize, String)> = BTreeMap::new();
             for cfg in own {

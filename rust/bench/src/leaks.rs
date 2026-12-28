@@ -1,5 +1,5 @@
 //! Does the program keep what it should give back? It opens the same objects round after round in its own window
-//! (a tour, app/src/tour.rs) and is watched from outside once a second: memory, the graphics card's memory, handles, threads.
+//! (a tour, app/src/tour.rs) and is watched from outside four times a second: memory, the graphics card's memory, handles, threads.
 //! The first round fills what is kept on purpose; from the second on a round must hold as much as the one before it.
 use std::fmt::Write;
 use std::io::Write as _;
@@ -21,7 +21,8 @@ const USUAL: &str = "\
 1800 data/eoy21/graphics/buildings/storytelling/village/production/food_colony01_04.cfg
 1800 data/eoy21/graphics/buildings/storytelling/village/production/food_colony01_05.cfg
 ";
-const EVERY: Duration = Duration::from_secs(1);
+/// A sample may come so long before the next object is asked for: a slow watch would catch that one while it loads.
+const EVERY: Duration = Duration::from_millis(250);
 const DAY: f64 = 86_400.0; // seconds
 /// It ends the program itself after so long: `quietly.exe` ends a job after 15, and then nothing would be told.
 const MINUTES: f64 = 14.0;
@@ -110,11 +111,12 @@ fn holds(own: &Sample) -> [f64; 4] {
     [own.private, own.card, own.handles, own.threads]
 }
 
-/// The table, and what is over its limit. *each*: objects in a round.
+/// The table, and what is over its limit. *each*: objects in a round; *stay*: seconds that each was on show.
 fn told(
     all: &[Opened],
     samples: &[Sample],
     each: usize,
+    stay: f64,
     limits: [f64; 4],
 ) -> (String, Vec<String>) {
     let mut text = String::from(
@@ -124,7 +126,9 @@ fn told(
     // Of each object the last sample before the next one is asked for, and how long it took.
     let mut ends: Vec<Option<(Sample, f64)>> = Vec::new();
     for (number, own) in all.iter().enumerate() {
-        let until = all.get(number + 1).map_or(f64::INFINITY, |own| own.asked);
+        // After the last one the program gives everything back and ends.
+        let ends_at = own.shown.unwrap_or(own.asked) + stay;
+        let until = all.get(number + 1).map_or(ends_at, |own| own.asked);
         let mine: Vec<&Sample> =
             samples.iter().filter(|at| (own.asked..until).contains(&at.at)).collect();
         let took = own.shown.map_or(f64::NAN, |at| (at - own.asked) * 1000.0);
@@ -299,7 +303,7 @@ pub fn run(asked: &Asked) -> Result<bool, String> {
     if code.is_none() {
         all.pop(); // it was just being opened, or on show for less long than the others
     }
-    let (text, mut faults) = told(&all, &samples, each, limits);
+    let (text, mut faults) = told(&all, &samples, each, stay, limits);
     if code.is_some() && all.len() != each * rounds {
         faults.push(format!("{} of {} objects were opened", all.len(), each * rounds));
     }
@@ -362,7 +366,7 @@ mod tests {
                 ..Sample::default()
             })
             .collect();
-        told(&all, &samples, 2, LIMITS)
+        told(&all, &samples, 2, 7.0, LIMITS)
     }
 
     #[test]
@@ -375,8 +379,17 @@ mod tests {
     }
 
     #[test]
+    fn what_the_program_gives_back_at_its_end_does_not_count() {
+        let all = [Opened { name: "a".into(), asked: 1.0, shown: Some(2.0) }];
+        let sample = |at: f64, private: f64| Sample { at, private, ..Sample::default() };
+        let samples = [sample(4.0, 900.0), sample(5.5, 20.0)];
+        let (text, _) = told(&all, &samples, 1, 3.0, LIMITS);
+        assert!(text.contains("     900 ") && !text.contains("      20 "), "{text}");
+    }
+
+    #[test]
     fn too_few_rounds_are_no_proof() {
-        assert!(!told(&[], &[], 2, LIMITS).1.is_empty());
+        assert!(!told(&[], &[], 2, 7.0, LIMITS).1.is_empty());
         assert_eq!(limits(Some("1,2,3,4")), Ok([1.0, 2.0, 3.0, 4.0]));
         assert!(limits(Some("1,2")).is_err());
     }

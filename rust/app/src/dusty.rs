@@ -4,7 +4,7 @@ use std::f64::consts::TAU;
 
 use anno_effects::billows::{self, Course};
 use anno_effects::chips::COMES;
-use anno_effects::drawn::Drawn;
+use anno_effects::drawn::{Drawn, Draws};
 use anno_effects::dust::{Body, Dust, Moment, Scenery, around, bodies, clear_view};
 use anno_effects::film_camera::Plays;
 use anno_effects::marks;
@@ -295,7 +295,9 @@ impl Raises {
         for (body, &group) in self.groups.iter().enumerate() {
             hits.extend(show.landings(group, before, flown).into_iter().map(|hit| (body, hit)));
         }
-        if self.scenery.apart && !hits.is_empty() && self.wet.is_none() {
+        // What a black hole swallows does not collapse: that smoke would hang there after it has shut.
+        let falls = self.drawn.is_none_or(|own| own.by != Draws::Hole);
+        if self.scenery.apart && falls && !hits.is_empty() && self.wet.is_none() {
             self.burst.get_or_insert(self.dust.clock());
         }
         let now = Moment { ways: &ways, faded: &faded, hits: &hits, home: show.gone_home(flown) };
@@ -321,6 +323,12 @@ impl Raises {
             self.dust.thrown.clear();
             let lasts = own.lasts(MOST * self.scenery.whole.diagonal());
             wet.step((&self.scenery, &self.dust), poses, now.home, seconds, lasts);
+        }
+        if let Some(own) = &mut self.drawn {
+            own.closes = show.closes(flown);
+            if own.closes >= 1.0 {
+                self.dust.puffs.clear(); // or they were back when the hole opens again
+            }
         }
         self.throws = self.thrown(show, before, flown);
         // On the water there is no dust to carry up.

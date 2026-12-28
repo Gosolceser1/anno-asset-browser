@@ -56,6 +56,7 @@ pub fn model() -> Model {
     let block = |material, corners| Block { material, corners, copies: None, middle: [0.0; 3] };
     let high = [HALF[0] + EAVES, ROOF, HALF[1] + EAVES].map(f64::from);
     Model {
+        times: Default::default(),
         path: String::new(),
         each: EACH,
         rest: Vec::new(),
