@@ -29,6 +29,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Blender from the Rust program (F14, 2026-12-28)](#blender-from-the-rust-program-f14-2026-12-28)
 - ["Export GLB" against the Python program (F22, 2026-12-28)](#export-glb-against-the-python-program-f22-2026-12-28)
 - [Finding the games on another computer (F27, 2026-12-28)](#finding-the-games-on-another-computer-f27-2026-12-28)
+- [Find by the name on the screen (F29, 2026-12-28)](#find-by-the-name-on-the-screen-f29-2026-12-28)
 
 ## Open issues
 
@@ -1707,3 +1708,15 @@ Proof: tests with made-up computers in a temp folder (a library on another disk 
 two bytes a letter, games that no launcher names, a folder near the game); on this computer the same two games as before.
 NOT TRIED: this computer has Steam only and one library, so Ubisoft Connect, Epic and a second disk were never seen for real.
 A game on a network disk or a USB disk that Windows calls removable is not looked for; it can be chosen.
+
+## Find by the name on the screen (F29, 2026-12-28)
+
+`--ask find` and "Find an asset" of the page Tools looked only into the names of files, so "World's Fair" found nothing; the search
+of the list looks into the names in the game's language. Now both answers come: first the objects by the search of the list
+(`Shelf::called`), with their group, GUIDs and `.cfg` files, then the files. With a choice of files (`--type` and so on) only
+files are told, as before. A search that finds neither ends with 1, as before.
+
+By it: the World's Fair of Anno 1800 is `data/graphics/buildings/public/monument_01/monument_01_04/monument_01_04.cfg`, its shows
+are in `monument_01_05`. The skyscrapers are `data/dlc09/graphics/buildings/residence/residence_tier04_*` (engineers, 3 levels) and
+`residence_tier05_*` (investors, 5 levels): all levels name the same `..._01.cfg`, which the viewer opens with the most floors.
+The Skyline Tower is `data/dlc09/graphics/buildings/public/monument_05/monument_05_04.cfg`.
