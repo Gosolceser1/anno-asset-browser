@@ -2362,6 +2362,7 @@ impl State {
                 reporter.tell(News::Listed(which));
                 // Nobody waits for this one.
                 own.owners.get_or_init(|| owner::Owners::kept(&own.game));
+                own.sound_name(""); // so that the first search does not wait for their list
             }
         });
     }
@@ -2513,7 +2514,7 @@ impl State {
         }
         let which = shelf.which();
         if lead.section == leads::OTHERS {
-            lead.name = title::readable(&file, which);
+            lead.name = leads::called(&shelf, &file);
         }
         self.trails.borrow_mut().opens(which, &file);
         unsafe { SetTimer(self.window.get(), VISITED, trail::COUNTS_AFTER_MS, null()) };

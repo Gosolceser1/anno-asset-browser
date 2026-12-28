@@ -9,6 +9,7 @@ use anno_files::game::Which;
 use anno_files::names::{self, Words};
 
 use super::find::{Entry, Runs};
+use super::listen::is_sound;
 use super::title;
 use crate::shelf::Shelf;
 
@@ -168,6 +169,25 @@ fn written(own: &Lead, which: Which) -> String {
     } else {
         own.name.clone()
     }
+}
+
+/// What the makers called that *file*, if it is a sound: others do not wait for the list of them.
+fn recorded<'a>(shelf: &'a Shelf, file: &str) -> Option<&'a str> {
+    if is_sound(file) { shelf.sound_name(file) } else { None }
+}
+
+/// The row of the list for a file of the section `OTHERS`, or for one that belongs to a thing.
+pub fn row(shelf: &Shelf, file: &str, label: &str) -> String {
+    recorded(shelf, file).map_or_else(
+        || title::row(file, shelf.which(), label),
+        |name| title::sound_row(file, shelf.which(), label, name),
+    )
+}
+
+/// The name of a file that no thing of the game has.
+pub fn called(shelf: &Shelf, file: &str) -> String {
+    let plain = || title::readable(file, shelf.which());
+    recorded(shelf, file).map_or_else(plain, |own| title::recording(own).into())
 }
 
 /// No two rows of a section read the same: those that would get what tells them apart, first
@@ -408,12 +428,17 @@ pub fn all(shelf: &Shelf, asked: &str, limits: &Limits) -> Vec<Lead> {
     }
     let (query, words) = (Query::of(asked), parts());
     let named = query.as_ref().map_or_else(Named::default, |own| Named::new(&found, own));
+    // The path of a sound has only its number.
+    let is_called = |query: &Query, own: &str| {
+        recorded(shelf, own).is_some_and(|name| query.has(&name.to_lowercase()))
+    };
     let is_plain = |own: &&str| {
         !own.ends_with(".cfg")
             && is_of(own, endings)
             && !(*hides_low && is_low(own))
             && is_packed(own)
-            && (query.as_ref().is_none_or(|query| query.has(own)) || named.has(own, &words))
+            && (query.as_ref().is_none_or(|query| query.has(own) || is_called(query, own))
+                || named.has(own, &words))
     };
     let mut plain: Vec<&str> = shelf.game.names().filter(is_plain).collect();
     plain.sort_unstable();
@@ -435,7 +460,7 @@ pub fn of(shelf: &Shelf, file: &str) -> Lead {
     let mut all = shelf.catalogue.things.iter();
     let own = all.find(|own| own.files.iter().any(|own| own == file));
     own.and_then(of_thing).unwrap_or_else(|| {
-        let name = title::readable(file, shelf.which());
+        let name = called(shelf, file);
         Lead { name, ..of_file(file) }
     })
 }

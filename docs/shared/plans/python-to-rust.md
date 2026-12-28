@@ -975,6 +975,7 @@ mended is not told again.
 | Titles of sections | "▸ Food  · 12" | the same | SAME |
 | Row of a thing | "▸ Barley Farm  ×3": the number of its .cfg files, no number of files | both: "×3" counts the looks the game's data gives it (`Lead.looks`), "(12)" all its files; an object that only lies in its folder opens under it and is no look | MORE IN RUST, 3, 10 |
 | Row of a loose file | "DDS  name  · place"; "▸ …  (4)"; the folder in front when two read the same | the same; where that one folder does not tell them apart, the folder in which THOSE rows differ, at last the file's own name: no two rows of a section read the same | MORE IN RUST, 10 |
+| Sound files (.wem) | their number, in the list, the search and the player | the name their makers gave them, then the number; found by both; the player has the name as heading and the number under it. A sound that no file of the game names keeps its number | ONLY IN RUST |
 | Maps of an island | each tile a row of its own under "Other files" | a section "Island maps": an island a row, its tiles under it | ONLY IN RUST, 10 |
 | Files under a thing | "↳ …", for a look shared with others "variation 2 · also Tropical Forest" | "variation 3 of 10 · also Small Palm Tree" | SAME in sense, 4 |
 | A name that is too long | "…" at the edge | the same; Shift and the wheel move the names | SAME |
