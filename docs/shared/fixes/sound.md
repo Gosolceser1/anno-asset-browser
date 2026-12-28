@@ -820,6 +820,8 @@ read. The viewer is `rust/sound` (read-only here; line references are to that so
     `addss xmm4,[rcx+9Ch]` at `0x14502d8c6`), converts dB->linear, multiplies by a 2D/3D factor from
     `[voice+0xe8]+0x10`, and writes the result to `voice+0x170/+0x174`; this value is passed as `farg3` into
     the second `0x14506b950` call at `0x144fec839`.
+    (Confirmed 2026-12-28 by raw re-read of `0x14502d8b0`, `0x14506b950`, `0x144fec5e0`; the object is the list-730
+    active-node runtime object, not a voice only — the bus node reaches the same reader, see job 90 below.)
   - **Output-bus volume applied (PROVEN):** in `0x14506b950` (per voice/per listener copy)
     `movss xmm0,[rsi+0B4h]` at `0x14506bafc` (rsi = `[voice+8]` parameter node) is converted dB->linear
     (cache compare +0x218/+0x214) and multiplied into the 3D/listener gain `xmm7` at `0x14506bc4b`
@@ -982,6 +984,10 @@ read. The viewer is `rust/sound` (read-only here; line references are to that so
   proven in §2 covers slot 0, 4, 5, 11. properties 14/15/16 map to slots 12/13/14 (+0xB8/+0xBC/+0xC0) and `0x14506b950` copies
   them into listener `+0x198/+0x19C/+0x1A0`, but their bank-level names beyond the slot table are not proven
   here.
+  **WRONG, 2026-12-28 (job 90):** `+0x1C/+0x20` at `0x1450657c0` are not a gain ramp but the HPF biquad
+  coefficients b2/a1 (`0x145068320..0x14506834b`: `f[rec+0x1C]=t14`, `f[rec+0x20]=(1-f4^2)*t14*-2`). The
+  MakeupGain writer is not in `0x1450657c0` at all; it is `0x14502d8b0` → `0x14506b950` connection target gain,
+  see "Anno 117: does the make-up gain of a bus reach the sound? (job 90)" below.
 - **Spatialization:** the complete formula from listener azimuth/elevation, spread/focus/cone and the 24-use
   attenuation set to the 0x88-entry fields (`+0x30`, `+0x34`, `+0x48..+0x54`, `+0x78`, `+0x7C`, output
   `+0x3c/+0x40/+0x44`) is only partly decoded; which curve-use indices feed `s_f8`/`s_f0` in `0x144fd6ae0`
@@ -3312,6 +3318,10 @@ scorpion_large_01, volcano_main_performance_01, quadriga_front_01, marsh_drainag
    bus of Anno 117. It is added into the bus's own values (`0x1450369b6`, confirmed 2026-12-28), but where the engine puts that value of a
    BUS onto the sound was NOT FOUND: the only reader found (`0x14502d8c6`) is for voices, and the bus itself is mixed with 1 there
    (`0x144fec75a`). If the engine leaves it out, everything in Anno 117 is 2 dB too loud, all by the same.
+   **WRONG, 2026-12-28 (job 90):** the engine does put slot 5 of the bus onto the sound; `0x14502d8c6` is the one reader for
+   the active-node/bus runtime object of list `0x1472e0730`, and the linear `10^(dB/20)` factor is multiplied into the
+   per-connection gain in `0x14506b950` (see job 90 section below). Anno 117 is 2 dB too loud with the make-up gain left out
+   in `VOLUMES_OF_BUS`.
 
 **All sounds of both games by themselves** (29,000 voices in 1800, 103,000 in 117), told nothing: no other kind of difference. 8,518 and 16,489
 voices are silent only for us. Nearly all follow the productivity, which is 0 when nobody tells it: an idle building is quiet. The buildings
@@ -3321,3 +3331,76 @@ by the banks (-63 dB and less), or of whole squads of Anno 117 (`evt_uni_grn_mov
 none of the ten objects plays.
 
 NOT compared: what the ear hears (Python has no distance and no direction), the drawing of lots, people with a script of their own.
+
+## Anno 117: does the make-up gain of a bus reach the sound? (job 90, 2026-12-28, installed exe raw `code`/`short` + field scan)
+
+**Answer.** Yes. The make-up gain of a BUS (bank property 5, node slot 5 at `+0x9C`) is applied to the sound as a linear
+gain factor on the active bus runtime object's output connection gain (the bus's own mix into its output bus/device), by
+`0x14502d8b0` -> `0x14506b950`; with `INGAME` at +2 dB every sound under it is lifted by `10^(2/20) = 1.258925`.
+
+**(a) Where slot 5 (+0x9C) of a BUS goes — PROVEN.**
+
+- Slot 5: bank properties are summed into the node slot array at `node+0x88 + 4*slot` with table `0x1453b2de0`
+  (prop 5 -> slot 5 = `node+0x9C`): `0x145036830` does `addss xmm6,[rsi+r8*4]` at `0x1450369b0` and
+  `movss [rsi+r8*4],xmm6` at `0x1450369b6` (raw, 2026-12-28). The bank object's parameter block is filled through its
+  vtable slot 47 (`+0x178`): for a Bus bank object (vtable `0x1453add50`, from `0x144fe5cb0`) slot 47 = `0x144fe6580`,
+  which checks `b[block+0xA0]&1`, adds `max(f[bank+0x104]==-96.3, sum at q[bank+0x130])` to slot 0 and calls
+  `0x145036830(bank, block, event)`; for a Sound bank object (vtable `0x1453b3ff0`, from `0x145085b90`) slot 47 =
+  `0x145085ce0` -> `0x15644f830` -> `0x14507aea0` -> `0x145036830`. The block is copied into the node's slot array by
+  the fold `0x145060810` (`0x14505edd0(node+0x88, block)` at `0x14506089f`; `movups` at `0x1450608a4/ab`, `mov` at
+  `0x1450608b2/b8`, adds at `0x145060a85..0x145060cdc`); it folds slot 4 (`+0x98`, BusVolume) into slot 11 (`+0xB4`)
+  at `0x145060a7d..0x145060a98`, and copies block `+0xC8/+0xCC/+0xD0/+0xD4` to node `+0x260/+0x264/+0x268/+0x26C` and
+  block `+0xD8` to node `+0x270`.
+- The ONLY float reader of node `+0x9C` in the Wwise code is `0x14502d8c6` (`addss xmm4,[rcx+9Ch]` inside
+  `0x14502d8b0`; field scan `0x144e00000..0x147000000`: other `+0x9C` hits are bytes/ints of other structs, and
+  `movss xmm8,[rdi+9Ch]` at `0x145070d40` is the list-720 object's own field, not a node). `0x14502d8b0` has ONE
+  caller: `0x144fec82c` in the render loop `0x144fec5e0`, for every entry of global list `0x1472e0730` (count
+  `[0x1472e0738]`, stride 8) whose `dword [obj+0x100] == 1` (`0x144fec820..83e`).
+- Node of that object: `0x14502d8b0` reads `rcx = q[q[obj+0xe8]+0x18]` (`0x14502d8b0..8ba`). `obj` is the list-730
+  runtime object created for an active parameter node by `0x1560cc150`: `0x145029970(obj, node, 1)` creates a source
+  via `0x1564d7f40(type, ID, node)`; for the type-2 branch `0x1450c8da0` -> `0x156588e20` -> base `0x1564d6130`
+  stores `mov [rcx+0x18], rdx` (rdx = node, raw `0x1564d614c`); `0x145029b30` stores `q[obj+0xE8] = source` at
+  `0x145029de5`, `q[obj+8] = q[source+0x18] = node` at `0x145029df0`, and `q[node+0x288] = obj` at `0x145029b58`.
+  So `q[q[obj+0xe8]+0x18] == q[obj+8] == node`, the active node's parameter node (for a bus, the bus node). The queue
+  feeding `0x1560cc150` is `0x1472e0df8` (entries state 0/1 from `0x15637dc10` via `0x1450621d0`, called at
+  `0x1450bf340` in `0x1450bf290` and `0x1450d5cc9` in `0x1450d59c0`), processed by `0x145058d20` at `0x144fe026b`.
+- The old lead "slot 5 is read for voices only; the bus is mixed with 1 at `0x144fec75a`" is corrected: `0x144fec75a`
+  is the FIRST `0x14506b950(obj, 0, 1.0)` call in the loop over the other list `0x1472e0720`; the MakeupGain reader
+  runs on list `0x1472e0730` entries (active-node runtime objects, including the active bus node's object) and passes
+  its result as `arg3` to the second `0x14506b950(obj, 1, f1)` at `0x144fec839` (raw `0x144fec82c..0x144fec839`,
+  2026-12-28).
+
+**(b) Stage and formula — PROVEN.**
+
+- Stage: the bus's own mix / output connection target gain (`conn+4` of the 0x118-byte connection records at
+  `q[obj+0x40]`), not the node slot-0 gain and not the output/device pass: `0x14502d8b0` returns `xmm0`, the caller
+  moves it to `xmm2`, `dl=1`, and calls `0x14506b950` (`0x144fec834..839`). In `0x14506b950`: `xmm6 = arg3`;
+  `xmm9 = f[obj+0x10]; mulss xmm9,xmm6` (`0x14506ba63`), stored `[rsp+168]` (`0x14506ba6e`); in the connection loop
+  `xmm9 = [rsp+168]` (`0x14506bf75`), `mulss xmm7,xmm9` (`0x14506c11c`), `movss [conn+4],xmm7` (`0x14506c12e`), with
+  `[conn]` = old target or 0 and `[conn+0xC]` per flags (`0x14506c119..12e`). `xmm7` already contains the slot 11
+  factor `10^(f[node+0xB4]/20)` (`0x14506bafc..0x14506bba0`, cache `node+0x218/+0x214`), factor `[rsp+24h]` from
+  `0x145044c30` or 1 (`0x14506bf7f`), and the per-listener 3D/distance gain (`0x145044a10` at `0x14506bc4b`). The mixer
+  then multiplies `[conn+0]*[conn+8]` and `[conn+4]*[conn+0xC]` per side (`mulss xmm6,[rdx]` `0x14506e481`,
+  `mulss xmm7,[rdx+4]` `0x14506e485` in `0x14506e380`).
+- Formula: `dB = f[node+0x264] + f[node+0x9C]` (`0x14502d8be/c6`); if `|dB*0.05| > 37` (|dB| > 740) -> 0; if `dB == 0`
+  -> 1; else `lin = 10^(dB/20)` via `2^(x*log2(10))`, `x = dB*0.05` (constants `0.05` `0x14632388c`, `27866352`
+  `0x1453a1858`, `1.06535322e9` `0x1453a185c`, cubic `0.325189769`/`0.0208057724`/`0.653043449`
+  `0x1453a1840..48`, limits `-37` `0x1453a1868` / `37` `0x1453a1854`, `0x14502d901..0x14502d986`). Then factor = 1
+  unless `q[q[obj+0xe8]+0x10] != 0`: `factor = f[r+4]` (times `f[r+0]` if bit `0x20` of `node+0x13A`,
+  `0x14502d8e7..fb`); result `lin * factor` is returned and stored `f[obj+0x170] = dB`, `f[obj+0x174] = lin*factor`
+  (`0x14502d98a/992`). So it is a dB value added before the mix (linear factor): INGAME `+2 dB` -> `x1.258925`.
+- `node+0x264` is the inherited offset copied from source block `+0xCC` by the fold (`0x1450608a4/ab`) and added ONLY
+  here (`0x14502d8be/c6`); no plain-code writer of block `+0xCC` was found -> INFERRED 0 for INGAME (value used = its
+  own slot 5 = +2 dB).
+
+**UNKNOWN / not checked:** whether the non-type-2 source factory `0x144fca590` (table `0x1472e02c0`) also returns an
+object whose `+0x18` is the node (proven only for type-2 path `0x156588e20`); exact per-frame condition that lets
+`0x145058d20` process a bus node beyond the state 0/1 and `node+0x2ab` bit checks (`0x145058d60..e21`); meaning of the
+two-float factor at `q[source+0x10]` used at `0x14502d8e7..fb`; writer of parameter block `+0xCC/+0xC8..` (none in
+plain code).
+
+**Old marks:** §2 MakeupGain paragraph (L818-822) confirmed 2026-12-28 and corrected: the object is the active-node
+runtime object of list `0x1472e0730`, not "a voice only". Lines 833-836 / 980-984 ("gain record +0x1C/+0x20", "writer
+not followed") WRONG 2026-12-28: `+0x1C/+0x20` at `0x1450657c0` are HPF biquad coefficients (`f[rec+0x1C]=b2`,
+`f[rec+0x20]=a1`, `0x145068320..34b`), and MakeupGain is applied through `0x14502d8b0` -> `0x14506b950`. F18 item 5
+(L3311-3314) WRONG 2026-12-28: the engine applies the bus make-up gain; `VOLUMES_OF_BUS` should keep MakeupGain.
