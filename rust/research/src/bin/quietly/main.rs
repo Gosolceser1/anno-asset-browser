@@ -31,7 +31,8 @@
 //! when 0.5 GB stay free for eight seconds, or all held jobs stand for three minutes with less than
 //! 1.2 GB, one held job is ended, with the exit code 75.
 //!
-//! None but builds begin while the user has the program itself open (tools/bin).
+//! None but builds begin while the user has the program itself open (tools/bin), also when it was
+//! opened while they stood in the line.
 //!
 //! Who had no turn within 30 minutes gets the exit code 75 and may ask again; a picture keeps its
 //! place in the line of pictures for 90, as who asks again stands at the end of it. It tells who
@@ -46,6 +47,7 @@ mod told;
 mod turns;
 mod unseen;
 
+use std::cell::Cell;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::windows::io::AsRawHandle;
@@ -97,6 +99,9 @@ const LOW: Duration = Duration::from_secs(8);
 /// So long held jobs may stand with less than `AT_ONCE` free before one of them ends.
 const STUCK: Duration = Duration::from_mins(3);
 const TICK: Duration = Duration::from_millis(250);
+/// So many milliseconds a job that keeps the others back waits before it looks again whether the
+/// user has opened the program.
+const STEP: u32 = 2000;
 /// So long a held job waits for room before it tries without (held jobs give nothing back, so
 /// somebody has to go on), and so long a try lasts before the next held one may go on.
 const HOLD: Duration = Duration::from_secs(30);
@@ -224,14 +229,17 @@ impl Turn {
     }
 }
 
-/// Wait until the user has closed the program: nothing takes the graphics card from it.
-fn leaves_the_user_alone() {
+/// Wait until the user has closed the program: nothing takes the graphics card from it. The answer
+/// is how long that took.
+fn leaves_the_user_alone() -> Duration {
+    let began = Instant::now();
     if tested::is_open() {
         eprintln!("quietly: waits until the user has closed the program");
     }
     while tested::is_open() {
         sleep(Duration::from_secs(5));
     }
+    began.elapsed()
 }
 
 /// Wait for that turn; it lasts until this program ends. A build is still at the gate then.
@@ -258,12 +266,19 @@ fn waits(turn: Turn, command: &[OsString]) -> io::Result<(Turns, Option<Holder>)
         (Turn::Look, _) => LOOK_NEEDS,
         _ => BUILD_NEEDS,
     };
-    let began = Instant::now(); // the user's time is not that of the queue
-    let left = || PATIENCE.saturating_sub(began.elapsed()).as_millis() as u32;
+    let (began, his) = (Instant::now(), Cell::new(Duration::ZERO));
+    // The user's time is not that of the queue.
+    let stood = || began.elapsed().saturating_sub(his.get());
+    let left = || PATIENCE.saturating_sub(stood()).as_millis() as u32;
+    // The program can be opened while this one stands in the line.
+    let is_in_the_way = || turn != Turn::Build && tested::is_open();
     let mut held = None;
     loop {
+        if is_in_the_way() {
+            his.set(his.get() + leaves_the_user_alone());
+        }
         turns.next(left())?;
-        let insists = began.elapsed() > POLITE;
+        let insists = stood() > POLITE;
         // While the user has the program open no picture begins; and when nobody works, one that
         // waits for memory gets none by it that a build waits too.
         let gives_way = turn == Turn::Build
@@ -275,16 +290,23 @@ fn waits(turn: Turn, command: &[OsString]) -> io::Result<(Turns, Option<Holder>)
         if gives_way && held.is_none() {
             held = turns.is_held(); // until it begins, or gives up
         }
-        while insists && free() < needs() && left() > 0 && turns.has_work() {
+        while insists && free() < needs() && left() > 0 && turns.has_work() && !is_in_the_way() {
             sleep(Duration::from_secs(2));
         }
-        let wait = if insists { left() } else { 0 };
-        let goes = free() >= needs()
-            && match turn {
+        let goes = loop {
+            if free() < needs() || is_in_the_way() {
+                break false;
+            }
+            let wait = if insists { left().min(STEP) } else { 0 };
+            let has_it = match turn {
                 Turn::Look => turns.look(wait),
                 _ => turns.build(wait),
             }
             .is_ok();
+            if has_it || wait == 0 {
+                break has_it;
+            }
+        };
         if goes {
             if let Some(own) = place {
                 turns.begins(own)?;
