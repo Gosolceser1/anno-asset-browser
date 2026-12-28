@@ -57,9 +57,8 @@ fn of_text(text: &[u8], game: &Game) -> Option<HashMap<String, Ruin>> {
         Which::Anno117 => "health",
     };
     let usual = inherited::usual(game, &[path])?;
-    let defaults = game.bytes(catalogue::sources(game.which).properties).ok()?;
-    let defaults = Node::read(&String::from_utf8_lossy(&defaults));
-    let defaults = default(&defaults, path);
+    let defaults = inherited::defaults(game)?;
+    let defaults = inherited::default(&defaults, "defaultvalues", path);
     let mut assets = Assets::read(text, b"<RuinSmokeParticles>\n<CustomRuinStateCfg>\n<HasRuinState>")?;
     // Most say nothing of it themselves, only their template does.
     let speaks = |own: &Node| {
@@ -82,12 +81,6 @@ fn of_text(text: &[u8], game: &Game) -> Option<HashMap<String, Ruin>> {
         }
     }
     Some(found)
-}
-
-/// What properties.xml says of *name* where nobody says anything.
-fn default<'a>(node: &'a Node, name: &str) -> Option<&'a Node> {
-    let own = || node.children.iter().find(|own| own.name == "defaultvalues")?.child(name);
-    own().or_else(|| node.children.iter().find_map(|own| default(own, name)))
 }
 
 fn is_left(own: &Node, defaults: Option<&Node>) -> bool {

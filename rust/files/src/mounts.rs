@@ -1,5 +1,6 @@
-//! What an asset puts on its object from outside of the .cfg: the turrets of Anno 1800, and in Anno 117 the pieces of
-//! the modular ships and the crowds of the race track. All of them stand on dummies of the .ifo beside a .cfg.
+//! What an asset puts on its object from outside of the .cfg: in Anno 1800 turrets, the flag of war and the storeys of
+//! skyscrapers, in Anno 117 the pieces of the modular ships, the crowds of the race track, soldiers and the gates of
+//! walls, in both what a vehicle pulls. Nearly all of them stand on dummies of the .ifo beside a .cfg.
 //!
 //! The twin of app/turret_mounts.py and of `full_house` in app/audience_117.py, which name the code of the games;
 //! ships.rs has the ships. `parts::with_mounts` places them.
@@ -12,7 +13,9 @@ use crate::elements_117::{self, Crew};
 use crate::game::{Game, Which};
 use crate::parts::gather;
 use crate::ships::Ships;
-use crate::turrets_1800;
+use crate::trailers::{self, Trailer};
+use crate::floors_1800::{self, Stack};
+use crate::{turrets_1800, war_flag_1800};
 
 /// The dummies of a ship that turrets stand on have this name and a number.
 const TURRET: &str = "turret";
@@ -55,6 +58,14 @@ pub struct Mounts {
     stands: HashMap<String, Vec<Stand>>,
     /// Anno 117: who and what stands on a building, by its .cfg.
     crews: HashMap<String, Crew>,
+    /// Anno 117: the gate in a piece of wall, by the .cfg of the piece.
+    gates: HashMap<String, String>,
+    /// Anno 1800: the file of the flag of war on a building, by its .cfg.
+    flags: HashMap<String, String>,
+    /// Anno 1800: the storeys of a skyscraper, by the .cfg of its ground floor.
+    stacks: HashMap<String, Stack>,
+    /// What a vehicle pulls, by its .cfg.
+    trailers: HashMap<String, Trailer>,
     pub ships: Ships,
 }
 
@@ -177,16 +188,31 @@ impl Stand {
 
 impl Mounts {
     pub fn read(game: &Game) -> Result<Self, String> {
-        if game.which == Which::Anno1800 {
-            return Ok(Self { turrets: turrets_1800::read(game)?, ..Self::default() });
-        }
         let from = catalogue::sources(game.which).assets;
         let text = game.bytes(from)?;
+        let fails = |what: &str| format!("{from}: {what} not readable");
+        let pulls = || trailers::read(&text, game).ok_or_else(|| fails("what vehicles pull is"));
+        if game.which == Which::Anno1800 {
+            // Each goes through all assets: side by side.
+            let (turrets, flags, stacks, trailers) = std::thread::scope(|all| {
+                let turrets = all.spawn(|| turrets_1800::read(&text, game));
+                let flags = all.spawn(|| war_flag_1800::read(&text, game));
+                let stacks = all.spawn(|| floors_1800::read(&text, game));
+                let trailers = pulls();
+                let (turrets, flags) = (turrets.join().ok().flatten(), flags.join().ok().flatten());
+                (turrets, flags, stacks.join().ok().flatten(), trailers)
+            });
+            let turrets = turrets.ok_or_else(|| fails("the turrets are"))?;
+            let flags = flags.ok_or_else(|| fails("the flags of war are"))?;
+            let stacks = stacks.ok_or_else(|| fails("the storeys of skyscrapers are"))?;
+            return Ok(Self { turrets, flags, stacks, trailers: trailers?, ..Self::default() });
+        }
+        let trailers = pulls()?;
         let tags = b"<CfgPools\n<ShipRenderConfiguration\n<ShipModuleOwner\n<LinkedElement\n<ShipModuleConfig";
         let entries = Wanted::new(b"", tags)
             .and_then(|wanted| assets::entries(&text, &wanted, Reading::Bytes));
         let entries = entries.ok_or_else(|| format!("{from}: not readable"))?;
-        let mut own = Self::default();
+        let mut own = Self { trailers, ..Self::default() };
         for entry in entries.iter().filter(|entry| entry.tags != 0) {
             let node = Node::read(&String::from_utf8_lossy(
                 &text[entry.start as usize..entry.end as usize],
@@ -197,8 +223,8 @@ impl Mounts {
             own.ships.add(entry.guid, entry.base, &node, files);
         }
         own.ships.finish(game);
-        own.crews = elements_117::read(&text, game)
-            .ok_or_else(|| format!("{from}: who stands on buildings is not readable"))?;
+        own.crews = elements_117::read(&text, game).ok_or_else(|| fails("who stands on buildings is"))?;
+        own.gates = elements_117::gates(&text, game).ok_or_else(|| fails("the gates of walls are"))?;
         Ok(own)
     }
 
@@ -226,6 +252,23 @@ impl Mounts {
         }
         if let Some(crew) = self.crews.get(&cfg).or_else(|| self.crews.get(&source)) {
             self.manned(&cfg, crew, game, &mut found);
+        }
+        if let Some(flag) = self.flags.get(&cfg) {
+            war_flag_1800::hoist(&cfg, flag, game, &mut found);
+        }
+        if let Some(stack) = self.stacks.get(&cfg) {
+            floors_1800::pile(&cfg, stack, game, &mut found);
+        }
+        if let Some(trailer) = self.trailers.get(&cfg) {
+            trailers::hang(&cfg, trailer, game, &mut found);
+        }
+        // The gate with who stands on it; a gate has none in it itself.
+        if let Some(gate) = self.gates.get(&cfg).filter(|own| **own != cfg) {
+            let label = "gate in the wall".into();
+            found.all.push(Mount { cfg: gate.clone(), place: Place::default(), joint: None, label });
+            if let Some(crew) = self.crews.get(gate) {
+                self.manned(gate, crew, game, &mut found);
+            }
         }
         found
     }

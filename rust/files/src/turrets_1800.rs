@@ -9,7 +9,6 @@
 //! 2026-12-27 by `checks`); several have turret files of their own in their folder that no asset names.
 use std::collections::HashMap;
 
-use crate::catalogue;
 use crate::cfg::{Node, resolved};
 use crate::game::Game;
 use crate::inherited::{self, Assets};
@@ -33,14 +32,8 @@ fn turrets(attacker: &Node) -> Vec<String> {
     items.map(|own| file(own).unwrap_or_default()).collect()
 }
 
-/// For each .cfg the turrets of the assets that show it, in the order of assets.xml.
-pub fn read(game: &Game) -> Result<HashMap<String, Vec<List>>, String> {
-    let from = catalogue::sources(game.which).assets;
-    let text = game.bytes(from)?;
-    of_text(&text, game).ok_or_else(|| format!("{from}: not readable"))
-}
-
-fn of_text(text: &[u8], game: &Game) -> Option<HashMap<String, Vec<List>>> {
+/// For each .cfg the turrets of the assets that show it, in the order of assets.xml, the *text*.
+pub fn read(text: &[u8], game: &Game) -> Option<HashMap<String, Vec<List>>> {
     let usual = inherited::usual(game, &["attacker"])?;
     let mut assets = Assets::read(text, b"<Turrets")?;
     assets.with_templates(&usual, |own| !turrets(own).is_empty());
@@ -79,6 +72,7 @@ fn of_text(text: &[u8], game: &Game) -> Option<HashMap<String, Vec<List>>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::catalogue;
     use crate::game::Which;
     use crate::mounts::{Mounts, dummies};
 
@@ -89,7 +83,7 @@ mod tests {
         let games = std::env::var("ANNO_GAMES").unwrap();
         let mut games = games.split(';').map(|own| Game::open(own.as_ref()).unwrap());
         let game = games.find(|own| own.which == Which::Anno1800).unwrap();
-        let lists = read(&game).unwrap();
+        let lists = read(&game.bytes(catalogue::sources(game.which).assets).unwrap(), &game).unwrap();
         let mounts = Mounts::read(&game).unwrap();
         let (mut bare, mut all) = (Vec::new(), 0);
         let mut files: Vec<_> = lists.iter().collect();
@@ -98,7 +92,8 @@ mod tests {
             let places = dummies(file, &game);
             let places = places.iter().filter(|own| own.0.to_lowercase().starts_with("turret")).count();
             let found = mounts.on(file, None, &game);
-            let guns: Vec<_> = found.all.iter().filter_map(|own| own.cfg.rsplit('/').next()).collect();
+            let guns = found.all.iter().filter(|own| own.label.starts_with("turret"));
+            let guns: Vec<_> = guns.filter_map(|own| own.cfg.rsplit('/').next()).collect();
             println!("GUNS {file}: {places} places, {guns:?}, {} lists, {:?}, {:?}", lists.len(), found.told, found.notes);
             found.all.iter().for_each(|own| assert!(game.has(&own.cfg), "{}", own.cfg));
             all += 1;
@@ -114,6 +109,7 @@ mod tests {
         let gun = "data/graphics/vehicle/battle_cruiser/battle_cruiser_turret_01.cfg";
         assert_eq!(found.iter().map(|own| own.cfg.as_str()).collect::<Vec<_>>(), [gun; 3]);
         let tower = "data/graphics/buildings/special/harbor_06_colony01/harbor_06_colony01.cfg";
-        assert_eq!(mounts.on(tower, None, &game).all.len(), 1);
+        let guns = mounts.on(tower, None, &game).all;
+        assert_eq!(guns.iter().filter(|own| own.label.starts_with("turret")).count(), 1);
     }
 }

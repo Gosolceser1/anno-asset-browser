@@ -3128,6 +3128,10 @@ volcano are silent where they start and heard as they come near. A stone of the 
 track of the onager). Where two mixers add up, some samples are cut off: at most 4,802 (0.1 s in all) in the earthquake of the house of Anno 117.
 NOT CHECKED: nobody has listened to it; other buildings; the window itself.
 
+**A very large building, asked by `checks`:** Explodes falls from 2 dB at 130 m to silence at 200 m. Measured 2026-12-27 on the Hippodrome,
+one show, "Blast after blast": heard from 0.5 s to 9.3 s, the loudest moment -5 dB, the explosion alone -6 dB, nothing cut off. The other shows
+were not measured on it.
+
 ### What only shakes the gamepad
 
 Eight sources of the building, rockfall and volcano events of Anno 117 were told as lost files (`998005937`, `981050801`, `996194579`,

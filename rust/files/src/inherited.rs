@@ -91,6 +91,19 @@ impl<'a> Assets<'a> {
     }
 }
 
+/// properties.xml, for `default`. None: not readable.
+pub(crate) fn defaults(game: &Game) -> Option<Node> {
+    let text = game.bytes(catalogue::sources(game.which).properties).ok()?;
+    Some(Node::read(&String::from_utf8_lossy(&text)))
+}
+
+/// What `defaults` say of *name* where nobody says anything. *group*: "defaultvalues", or "defaultcontainervalues" for
+/// what an entry of a list has.
+pub(crate) fn default<'a>(node: &'a Node, group: &str, name: &str) -> Option<&'a Node> {
+    let own = || node.children.iter().filter(|own| own.name == group).find_map(|own| own.child(name));
+    own().or_else(|| node.children.iter().find_map(|own| default(own, group, name)))
+}
+
 /// What the templates of a game say at *path*, below their properties, by their names. None: not readable.
 pub(crate) fn usual(game: &Game, path: &[&str]) -> Option<HashMap<String, Node>> {
     fn walk(node: &Node, path: &[&str], found: &mut HashMap<String, Node>) {

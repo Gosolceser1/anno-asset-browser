@@ -116,14 +116,14 @@ pile), and the row marked "not counted".
 |---|---|---|---|---|---|
 | `Blocking/GroundDecalAsset`: the quay or street under it | 262 (267) | 165 | 165 | `production_colony03_01` | OPEN: decode job (reader `0x142077100`, `+0x1c`); an asset `Street` with a map of tiles |
 | `FeedbackController`: people, animals, carts at work | 764 (770) | 611 | see below | `canalbridge_01` | READ: who comes stands in the `.fc` beside the `.cfg` (`files/src/people/`) |
-| `Attackable/IslandWarFlag`: the flag of war | 74 (130) | 97 | 97 | `production_colony03_01` | OPEN: only in war; it is `war_flag_01.cfg` (102303, 102307, 102308), its place is not in the files | [DONE job 81: see "Anno 1800: the flag of war on a building (job 81)" below.]
-| `Trailer/TrailerEndPartCfgVariations`, `TrailerMiddlePart…`: the wagon behind | 80 (92), 2 | 78 | 78 | `animal_handler_01_front` | OPEN: decode job, how far behind |
+| `Attackable/IslandWarFlag`: the flag of war | 74 (130) | 97 | 97 before, 0 now | `production_colony03_01` | DONE 2026-12-27, `files/src/war_flag_1800.rs`: 89 stand on the dummy `warflag`, 8 have none and have it at the place of the building, as the game does it. Shown in peace too, and told. See "the flag of war on a building (job 81)" below |
+| `Trailer/TrailerEndPartCfgVariations`, `TrailerMiddlePart…`: the wagon behind | 80 (92), 2 | 54 with a `TrailerCount` | 54 before, 10 now | `animal_handler_01_front` | DONE 2026-12-27, `files/src/trailers.rs`: 44 have it behind them. The 10 are trains (`TrainDynamic`, `TrainStatic`): their parts hang on nothing and only follow while they drive. The others of the 78 counted here before list parts but no count; that is 0 then (`0x1421146d3`), so the game hangs none on them. Which of several wagons: the likeliest, the first (ours; the game draws it from the number of the vehicle) |
 | `Attacker/Turrets/TurretCfg`: guns | 81 (126) | 56 with skins | 17 before, 0 now | `battle_cruiser_2070_01` | DONE; 3 airship platforms, counted here before, have an empty list of their own |
 | `ModuleOwner/AdditionalModule` | 41 | 38 | - | `production_colony02_01` | an object of its own, beside it |
 | `Attackable/RuinSmokeParticles`, `HasRuinState` | 19 (21), the others by their template | 146 smoke, 636 leave a ruin | 146 | `production_colony03_01` | READ by `files/src/ruins.rs` (`0x140cf46f3` confirmed 2026-12-27); nobody shows it yet. 95 of the 636 look different as a ruin: something in their `.cfg` waits for the bit that the game raises then (`Ruin` of `RenderConditionIDs`, `0x140cf05f0`) |
 | `WorkAreaPath/AreaPathConfig`: the rails of a mine | 13 | 13 | 13 | `mining_colony03_slot_01` | OPEN: decode job, along which path (reader `0x14212a8a0`, `+0x10`); 3 of them are water channels | [DONE partly job 82: see "Anno 1800: the rails of a mine and the water channels — WorkAreaPath/AreaPathConfig (job 82...)" below.]
 | `FreeAreaProductivity/AdditionalTreeProp` | 5 | 5 | - | `tree_planter_cherry` | not on it: beside the trees of its area (`gameplay/free-area.md`, a lead) |
-| `FloorStackOwner/…/FloorCFG`, `RoofCFG`: storeys of skyscrapers | 8 | 2 | 2 | `residence_tier04_01_01` | OPEN: decode job, how they are stacked |
+| `FloorStackOwner/…/FloorCFG`, `RoofCFG`: storeys of skyscrapers | 8 | 12 ground floors | 12 before, 0 now | `residence_tier04_01_01` | DONE 2026-12-27, `files/src/floors_1800.rs`: 3 storeys on tier 4, 5 on tier 5, and the roof. Ours: the most storeys, as a ground floor belongs to several levels, and all of the big size, the likeliest at each roll; both told |
 | `Attacker/MuzzleEffectAssets`, `Attackable/ExplosionEffects` | 73 (203), 71 (125) | 53, 91 | - | `flagship_01` | only while it shoots or breaks: the shows |
 | `Street/CfgAdditionAtlas` | 12 | none | - | irrigation channels | streets are not objects of the list |
 | `VisualEffectWhenActive` | 6 | none | - | item 191970 | of items, not of an object |
@@ -135,11 +135,11 @@ pile), and the row marked "not counted".
 | `FeedbackController`: people, animals, carts at work | 211 (218) | 157 | see below | `food_cheese_no_marsh` | READ: the `.fc` beside the `.cfg` |
 | `Health/RuinSmokeParticles`, `RuinStateConfig/CustomRuinStateCfg` | 67, 30 | 47, 19 | 47, 19 | `celtic_townhall` | READ by `files/src/ruins.rs`: 46 smoke (one has a `Max` of 0 or files that are not there), 19 have the file of their own (`0x1437b1ecf` confirmed 2026-12-27); nobody shows it yet |
 | `SingleUnitActor/PreConfiguredElements`: weapons, archers | 30 (44) | 15 with somebody not always hidden, `procurator_kontor_01` by its template | 15 before, 0 now | `kontor_01`, `roman_gate` | DONE |
-| `Trailer/TrailerEndPartCfgVariations`: the wagon behind | 19 (20) | 16 | 16 | `celtic_donkey_cart_01_front` | OPEN: decode job |
+| `Trailer/TrailerEndPartCfgVariations`: the wagon behind | 19 (20) | 16 | 16 before, 0 now | `celtic_donkey_cart_01_front` | DONE 2026-12-27, `files/src/trailers.rs` |
 | `ThirdPersonCharacter/SpawnedPhysicObject`: not a part | 16 | 16 | - | `voada_ship_torchers_04_f_lean` | CLOSED: pots, cats, trees, jellyfish, an arrow, an axe, with a size for the physics: thrown into the world (INFERRED from the files) |
 | `ShipModuleOwner`, `ShipRenderConfiguration`: hull, sails, weapons, crew | 46 (73) | 71 ships on 4 hulls | 0 | `ship_hull_slots_04` | DONE before; 2 ships (91320, 91321) have archers and no place |
 | `CompositeUnitActor`: a troop, its banner, its camp | 12 kinds | none | all 12 | Troop Roman Legionary, 44 soldiers | OPEN: decode job, how they stand; a troop has no `.cfg`, so it is not in the list either |
-| `MeshGraphStyle/AdditionalConfigs`: the gate in a wall | 9 (14) | 2 | 2 | `gate_stone_empty` | OPEN: decode job; the gate itself, `roman_gate`, is shown |
+| `MeshGraphStyle/AdditionalConfigs`: the gate in a wall | 9 (14) | 2 | 2 before, 0 now | `gate_stone_empty` | DONE 2026-12-27, `elements_117::gates`: the gate with its archers stands in the middle of the piece. The 7 hedges with a gate show no file of their own, so they are not in the list |
 | `VisualEffectConfig`, by the MetaTags of dummies | 16 | not counted | not counted | the volcano | read by `files/src/phases.rs` |
 
 **People, animals and carts at work, counted by our program** (`people::counted::who_shows_nobody`, 2026-12-27; the state that the
