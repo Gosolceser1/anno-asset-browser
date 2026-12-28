@@ -44,7 +44,7 @@ const DOCUMENT: [u8; 8] = [8, 0, 0, 0, 0xfd, 0xff, 0xff, 0xff];
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Placed {
     pub guid: i64,
-    /// Which of its looks: the place in `Module::files`.
+    /// Which of its looks: the place in `Module::looks`.
     pub variation: usize,
     /// From the building to it, in the directions of the map. Stamps have no height: 0.
     pub place: [f32; 3],
@@ -84,7 +84,8 @@ impl Layout {
     pub fn file<'a>(&self, owners: &'a Owners, own: &Placed) -> Option<&'a str> {
         let known = owners.numbered(self.owner)?.modules.iter().find(|one| one.guid == own.guid);
         let known = known.or_else(|| owners.filled.get(&own.guid))?;
-        known.files.get(own.variation).map(String::as_str)
+        let look = known.looks.get(own.variation)?;
+        known.files.contains(look).then_some(look)
     }
 
     /// A place beside the building as the building itself sees it: for a view that shows the
@@ -374,6 +375,7 @@ pub fn islands(game: &Game, owners: &Owners) -> Vec<Layout> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::modules::Module;
     use std::collections::HashSet;
     use std::time::Instant;
 
@@ -393,6 +395,22 @@ mod tests {
         let (place, turned) = own.beside(&one);
         assert!((place[0] - 3.0).abs() < 1e-6 && place[1] == 1.0 && place[2].abs() < 1e-6);
         assert!((turned - 3.0 * turn).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_look_that_is_not_shipped_moves_no_other() {
+        let looks = ["a", "b", "c"].map(String::from).to_vec();
+        let (files, lost) = (vec!["a".into(), "c".into()], vec!["b".into()]);
+        let module = Module { guid: 7, looks, files, lost, ..Module::default() };
+        let owner = Owner { guid: 1, modules: vec![module], ..Owner::default() };
+        let mut owners = Owners::default();
+        owners.all.push(owner);
+        let layout = Layout { owner: 1, ..Layout::default() };
+        let file = |variation| {
+            let own = Placed { guid: 7, variation, ..Placed::default() };
+            layout.file(&owners, &own).map(String::from)
+        };
+        assert_eq!([0, 1, 2, 3].map(file), [Some("a".into()), None, Some("c".into()), None]);
     }
 
     /// What the layouts lean on, for one source.
