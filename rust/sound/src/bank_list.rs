@@ -2,12 +2,17 @@
 //! is of no use here, so it is walked through and not taken into memory as a tree.
 use std::collections::HashMap;
 
-struct Walk<'a> {
+pub(crate) struct Walk<'a> {
     data: &'a [u8],
     at: usize,
 }
 
 impl<'a> Walk<'a> {
+    /// From the first object on; None: there is none.
+    pub(crate) fn new(data: &'a [u8]) -> Option<Self> {
+        Some(Self { data, at: data.iter().position(|&own| own == b'{')? })
+    }
+
     fn next(&mut self) -> Option<u8> {
         let rest = self.data.get(self.at..)?;
         self.at +=
@@ -16,7 +21,7 @@ impl<'a> Walk<'a> {
     }
 
     /// A text without its quotes; what is written with a backslash stays so.
-    fn text(&mut self) -> Option<&'a [u8]> {
+    pub(crate) fn text(&mut self) -> Option<&'a [u8]> {
         if self.next()? != b'"' {
             return None;
         }
@@ -29,7 +34,7 @@ impl<'a> Walk<'a> {
         self.data.get(start..end)
     }
 
-    fn skip(&mut self) -> Option<()> {
+    pub(crate) fn skip(&mut self) -> Option<()> {
         let mut depth = 0;
         loop {
             match self.next()? {
@@ -56,7 +61,11 @@ impl<'a> Walk<'a> {
     }
 
     /// Go through what stands between *open* and its end.
-    fn inside(&mut self, open: u8, mut each: impl FnMut(&mut Self) -> Option<()>) -> Option<()> {
+    pub(crate) fn inside(
+        &mut self,
+        open: u8,
+        mut each: impl FnMut(&mut Self) -> Option<()>,
+    ) -> Option<()> {
         if self.next()? != open {
             return None;
         }
@@ -82,7 +91,7 @@ pub struct Banks {
 /// None: it is damaged.
 pub fn read(data: &[u8]) -> Option<Banks> {
     let mut found = Banks::default();
-    let mut walk = Walk { data, at: data.iter().position(|&own| own == b'{')? };
+    let mut walk = Walk::new(data)?;
     walk.inside(b'{', |walk| match walk.text()? {
         b"SoundBanksInfo" => walk.inside(b'{', |walk| match walk.text()? {
             b"SoundBanks" => walk.inside(b'[', |walk| bank(walk, &mut found)),

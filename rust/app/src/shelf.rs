@@ -12,6 +12,7 @@ use anno_files::plans::Rules;
 use anno_files::quality;
 use anno_files::regions::{Regions, Why};
 use anno_files::scene::Stand;
+use anno_sound::names::Names;
 
 use crate::card_facts::CardFacts;
 use crate::cast;
@@ -47,6 +48,8 @@ pub struct Shelf {
     named: OnceLock<Named>,
     /// The list without a search, and its limits, once that has been made.
     pub whole: OnceLock<(Limits, Arc<Vec<Lead>>)>,
+    /// What the makers called the sound files, once one of them is asked for.
+    sounds: OnceLock<Names>,
     thrown: OnceLock<Thrown>,
     /// The graphics settings, as the game has them and as they were changed here.
     pub graphics: Mutex<Graphics>,
@@ -83,7 +86,7 @@ impl Shelf {
         if clock.is_none() {
             say("NOT FOUND: the clock of the game, so there is no dawn, dusk and night");
         }
-        let (owners, named, whole, thrown, menus, plans, light) = Default::default();
+        let (owners, named, whole, sounds, thrown, menus, plans, light) = Default::default();
         let graphics = Mutex::new(graphics);
         // With a damaged archive the reason is that one, and not the file that is not found.
         let catalogue = catalogue.map_err(|why| {
@@ -99,6 +102,7 @@ impl Shelf {
             owners,
             named,
             whole,
+            sounds,
             thrown,
             graphics,
             menus,
@@ -122,8 +126,29 @@ impl Shelf {
         })
     }
 
-    /// What the list calls the object with that *file*, in the language that is shown now.
+    /// What the game's own list calls the sound file *file* (.wem). None: nothing there names it,
+    /// and it keeps its number. The first question takes about a fifth of a second.
+    pub fn sound_name(&self, file: &str) -> Option<&str> {
+        let own = self.sounds.get_or_init(|| {
+            let own = Names::read(&self.game).unwrap_or_else(|why| {
+                say(&format!("NOT FOUND: the names of the sound files: {why}"));
+                Names::default()
+            });
+            let all = self.game.names().filter(|own| own.ends_with(".wem"));
+            let (named, nameless): (Vec<_>, Vec<_>) = all.partition(|file| own.of(file).is_some());
+            let (named, nameless) = (named.len(), nameless.len());
+            say(&format!("sound files: {named} with a name, {nameless} keep their number"));
+            own
+        });
+        own.of(file)
+    }
+
+    /// What the list calls the object with that *file*, in the language that is shown now; a sound
+    /// file as its makers did.
     pub fn name_of(&self, file: &str) -> Option<&str> {
+        if file.ends_with(".wem") {
+            return self.sound_name(file);
+        }
         let has = |own: &&Thing| own.files.iter().any(|own| own.eq_ignore_ascii_case(file));
         self.catalogue.things.iter().find(has).map(|own| own.name.as_str())
     }

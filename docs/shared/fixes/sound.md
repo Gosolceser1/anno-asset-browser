@@ -3092,3 +3092,32 @@ All addresses from today's `Anno117.exe` (`code`; nothing at/above `0x1478ed000`
 
 **Two layers: global 2-D state layers plus local 3-D ActiveSounds; the eruption rumble is 2-D, distance-parameterized — not an emitter on the mountain.** Volcano asset 144835 has empty `<SoundEmitter />`. The phase audio state is a global Wwise State (`SetState` on engine `[0x1474702d8]`, no object/emitter argument) plus global RTPCs (`ChangeRTPCGlobal`); it switches the Wwise branches of 2-D events/layers: camera-shake rumble 150066 (`PlaySoundEffect` with no position, no `MaxAttenuation`; its eruption media 570404686), `evt_environment` 3283510066 (world-map 2-D environment, fallout/thunder media), `wwe_music` and murmur events. The only place term for these is RTPC **`gp_volcano_distance` (149702)**: horizontal distance from the listener/camera point passed to `0x142d0d510` (`arg1+0x48`) to the volcano object at `(obj+0x9c, obj+0xa4)` (`0x142d2feae..0x142d2fef4`), recomputed each manager update; Wwise content decides loudness/filter from that value, so the state layer is heard everywhere, scaled by distance to the mountain rather than positioned at it (plus `gp_volcano_current_phase_progress` 149699 and `gp_volcano_winter_ash_amount` 149697). **Separate local 3-D sources** have positions and `MaxAttenuation`: caldera lava spout 147880 (MaxAtt 20, from 30 s, at the caldera splash CFG), ocean boiling 152745 (MaxAtt 10), flowing lava 150495 (MaxAtt 35), wildfire 149834/149832 (MaxAtt 20), rockfall trail/impact 151772/149828 (MaxAtt 375), tremor incident 149424/149918 (MaxAtt 170 at the building/incident) — emitted at their objects, not everywhere. (Protected `0x156…` SetState/PlayEvent bodies and Wwise .bnk RTPC curves were not inspected: UNKNOWN there.)
 - **Old leads marked:** `sound.md` 2721 ("the rumble of the mountain itself (`PhaseAudioState` 149704)") — **confirmed 2026-12-27**: the rumble proper is the CameraShake sound event 150066 state-switched by 149704 (and the state switches the ambience/music/murmur/debris layers listed in 68.1); no sound asset sits on the mountain. `sound.md` 3027–3030 — **confirmed** with the sound now identified (event 150066/570404686 plus the other state-switched bank events); `147816` confirmed named by no asset (has media in BNK_PREPARED but is not called by the phase state). `PhaseAudioState` reader `0x142bcf1b0` and fields `+0x68/+0x6c/+0x70/+0x74/+0x78` confirmed by `code` at `0x142bd0d36..5d` and `0x142bc91a7..e1`.
+
+## The voices of Anno 117 in the picked language, and sound files by name (2026-12-27)
+
+**Voices.** The game takes the folder that its language list gives for the language that counts for speech, and asks
+nothing more (`0x142ffa600`: the entry's `AudioLanguage`, `0x142ffa69b`; confirmed 2026-12-27). The game has a setting for
+the speech beside the one for the texts; our program has one pick, and the voices go with it. Nothing picked, or the folder
+not there: the first language that has a speech of its own which is there (`0x142deca60`).
+
+| picked | voices | recordings that sounds name | not there |
+|---|---|---|---|
+| English | `en_us` | 14,585 | 0 |
+| German | `de_de` | 14,578 | 0 |
+| French | `fr_fr` | 14,550 | 0 |
+| Simplified_Chinese | `zh_cn` | 14,548 | 0 |
+| Spanish, Italian, Japanese, Korean, Polish, Brazilian, Russian, Traditional_Chinese | `en_us` | 14,585 each | 0 |
+
+Test: `the_voices_of_every_language_are_there` (`rust/sound/src/library.rs`), all twelve, five recordings of each read.
+
+**Names.** A sound file is a number in the archives; `soundbanksinfo.json` of each game has the name of the recording it was
+made from (`rust/sound/src/names.rs`). What it does not name keeps its number, and the program says how many.
+
+| folder below `data/sound/generatedsoundbanks/windows` | with a name | without |
+|---|---|---|
+| Anno 1800: no language | 166 | 20 |
+| Anno 1800: de_de, en_us, fr_fr, ru_ru | 17,283, 17,283, 17,252, 17,242 | 441, 432, 438, 440 |
+| Anno 117: `media` | 9,940 | 65 |
+| Anno 117: `media/` de_de, en_us, fr_fr, zh_cn | 14,766, 14,773, 14,738, 14,736 | 8, 2, 8, 8 |
+
+These are the live files of the archives. Test: `most_sound_files_have_a_name`, 20 names of each game against the file's own words.
