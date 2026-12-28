@@ -81,7 +81,7 @@ mod zoom;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -1062,7 +1062,7 @@ impl Desk {
         match key {
             // While something is written no key begins a job.
             F1 | F5 | F6 | F7 | F8 | F9 | F11 if writes || field.is_some() => return false,
-            F1 => state.does(Does::Manual),
+            F1 => state.does(Does::Web(menus::MANUAL)),
             F3 if state.page.get() == Page::Output => state.does(Does::Extract(Act::FindsNext)),
             F3 if state.places.get().text.right > 0 => state.does(Does::Finds(!is_held(SHIFT))),
             F5 => state.does(Does::Extract(Act::Everything)),
@@ -3861,7 +3861,8 @@ impl State {
                     "Version ",
                     env!("CARGO_PKG_VERSION"),
                     "\n\nAn unofficial fan tool. It reads the archives of Anno 117 and 1800 in the \
-                     order the game loads them.\n\nWhat each version brought: Help > What's new."
+                     order the game loads them and never writes to them.\n\nWhat each version \
+                     brought: Help > What's new."
                 ),
             ),
             Does::Changes => {
@@ -3870,7 +3871,7 @@ impl State {
                     paper::show(self.window.get(), look, (WHATS_NEW, &changes()), (None, false));
                 shown.err().into_iter().for_each(|why| self.say(why));
             }
-            Does::Manual => self.reads_manual(),
+            Does::Web(page) => self.opens_folder(Path::new(page)),
             Does::Quit => self.closes(),
             Does::ExtractWhat(number) => {
                 self.extract.what.set(number);
@@ -3899,20 +3900,6 @@ impl State {
         }
         // The program's own box, in its colours, not the light one of Windows.
         self.chooses(title, text, &["Close"]);
-    }
-
-    /// The README.md beside the program, or in a folder above it.
-    fn reads_manual(&self) {
-        let own = std::env::current_exe().unwrap_or_default();
-        let found = own.ancestors().map(|own| own.join("README.md")).find(|own| own.is_file());
-        let Some(file) = found else { return self.say("NOT FOUND: README.md".into()) };
-        let file = file.display().to_string();
-        if tour::instead("opens", &file) {
-            return;
-        }
-        let (how, file) = (wide("open"), wide(&file));
-        let (window, how, file) = (self.window.get(), how.as_ptr(), file.as_ptr());
-        unsafe { ShellExecuteW(window, how, file, null(), null(), SHOWN) };
     }
 
     fn copies(&self, text: &str) {
