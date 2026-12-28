@@ -2866,9 +2866,10 @@ impl State {
 
     /// Whether there is something to play and to stop (`_add_play_button` in app/mesh_viewer.py):
     /// the object moves, pieces of the open model hang in the air, or the clouds of Anno 1800 drift
-    /// in the game's own light; and what was stopped can go on again. OURS: the window does not ask
-    /// the light whether its clouds have a drift (`_has_cloud_drift` does): it takes the game's own
-    /// light of Anno 1800 for it.
+    /// in the game's own light; and what was stopped can go on again. The light is not asked whether
+    /// its clouds have a drift (`_has_cloud_drift` does), because each has one: all light documents of
+    /// Anno 1800 with `<CloudShadowParams>` give them a speed (y) of 0.9 to 2.0, read on 2026-12-27.
+    /// Only a light whose clouds cannot be read (the journal says so) still shows the button.
     fn plays_anything(&self) -> bool {
         let now = self.now.get();
         let clouds = self.which.get() == Some(Which::Anno1800) && now.wishes.time().is_some();
