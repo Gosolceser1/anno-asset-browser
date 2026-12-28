@@ -285,7 +285,7 @@ entry, text or number. Done before this list: the menus View and Light, the Ligh
 | 10 | Export GLB…, Blender, a sound file | 70 | the sections of that name | Export GLB… and a sound seen; what needs a Blender that runs cannot be seen in a tour |
 | 11 | Graphics settings | about 10 | "Light and graphics panels" | the most seen (below), with what is NOT SEEN |
 | 12 | Shows: menu and controls | 28 | "The shows" (the shows themselves belong to `shows`) | the most seen (below), with what is NOT SEEN |
-| 13 | What moves, and the two reports line by line | 36 | the two sections of that name | read whole for six objects (W3); each line beside Python: open |
+| 13 | What moves, and the two reports line by line | 36 | the two sections of that name | seen: the two tables by reading, and the mended lines in the window (`r13_reports`, below them) |
 | | **together** | **about 535** | | |
 
 **The Assets page (W8, part 1).** Tours `a1_search` (Anno 1800, 50 steps), `a2_filters` (41) and `a3_search117` (Anno 117, 25), 2026-12-27
@@ -307,8 +307,9 @@ and 28: no step wrong; what they wrote was laid beside the table "The Assets pag
 | Favorites, Recent and its Clear on the start page (`v2_ctrlk`, 25 steps, 0 wrong) | each game has its own; "The recent objects are forgotten; favorites stay" | SAME |
 | Wheel, and rows pulled over with the mouse (`v1_rest`, 74 steps; one wrong, the tour's own: "Export images" stands there only after "Only its pictures") | nine rows for three notches; "Extract selected (17)" | SAME |
 
-NOT SEEN in a tour yet: Folder, Types and Archive with a value; what Ctrl+K lists (it opened and shut); Copy archive name; the wheel
-with Shift.
+| Folder, Types and Archive with a value, typed and Enter (`f1_filters`, 51 steps; one wrong, the tour's own) | heavy_06: 1 asset; with dds 40 files, with data12.rda 6; "Filters (2)"; each emptied again: all 166,042 rows | SAME |
+
+NOT SEEN in a tour yet: what Ctrl+K lists (it opened and shut); Copy archive name taken (it is in the menu); the wheel with Shift.
 
 **The Extract page, Tools and Output (W8, parts 2 and 3; what is NOT SEEN is listed below).** Tours of Anno 1800 (`e1_extract`: Anno 117), 2026-12-28, all with
 0 wrong steps but one, which was the tour's own: `e1_extract` 41 steps, `e2_extracting` 38, `e3_choices` 31 (its one wrong step: "Verify
@@ -333,7 +334,8 @@ extracted files" is grey in a trial run, as in Python), `t1_tools` 28, `t2_repor
 | Report… (`t4_rest`) | asks where to, saves and opens the page; 38 archives with their numbers | SAME |
 | Locate…, Set up add-on with Cancel (`t4_rest`) | "Saved: …", "Ready"; the box asks and nothing is copied. Any .exe is taken, in Python too | SAME |
 
-NOT SEEN yet: Check for missing Blender files… of a folder that has .cfg files, and the reports line by line.
+Check for missing Blender files… of a folder with a .cfg (`f1_filters`, heavy_06): "54 files are missing in this folder:", 20 of them and "… 34 more". It counts
+every mention, so one picture stands there several times; Python counts the same way (`cmd_blendercheck`). SAME.
 A tour can start no real extraction that names no folder (`g1_guard`; 5c547d1).
 For the user to decide: "My own selection" with nothing in it starts the whole game (70 or 156 GB) without a question, in both programs.
 
@@ -1474,7 +1476,13 @@ The largest difference first. "Debug report" is about one object, "Report for a 
 | Debug report: Trace, Generated, collected in, Sources, the .json | yes | – | LEFT OUT: they are about Python's own steps |
 | People: head, "Problems", each state with its actors | `anim_debug.py` | `motions.rs` | SAME in sense, see the table above |
 
-Not checked: no report of the two was laid beside the other for a real object; the lines were compared in the code.
+**Seen in the window (W8, part 13; `r13_reports`, 20 steps, 0 wrong, 2026-12-28), heavy_06 (1800) and tavern_01 (117), both reports read whole:** the head with the
+version of the program and of Windows, "output:", "Pictures" (2,097 of the object, 0.92 ms for the last), "running job:", "rows shown:", "cache:", the first
+100 lines of the Debug report, and in that "Lights, with those of the files in it: 13", "Clips that do not fit: 1", "In the colour of the owner: 2" and "Cloths in the
+wind: 0 in this .cfg, 0 in all". `w10_hidden`: "Shown here, in the game only in war: 1" (production_colony03_01) and "… only in a fight: 16" (roman_tower_01), ONLY IN RUST.
+
+Not checked: no report of the Python program was laid beside ours for a real object; its lines were compared in the code. "Write a report" has a line for each of
+the 54 materials with its shader, pictures and triangles; three of them were read.
 
 MISSING IN RUST: no control. What both write into a GLB: under "Export GLB…". Not checked: whether both write the same bytes into a JPG or TGA, and whether Blender really opens behind.
 

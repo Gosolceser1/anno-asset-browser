@@ -6,6 +6,8 @@
 //!     slide <number> <0 to 1>       pulls the slider of that number, from the top left, to there
 //!     light <number> <0 to 1 or twice>   a click on that slider of the Light settings, or two
 //!     panel tells | press <box or button> | write <number> <text>    in the Light settings
+//!     click <across> <down> [twice]      in the 3D picture, from 0 to 1 of its size
+//!     arrange [press <text> | <row> <x or z> <metres>]   in Arrange scene; tells its rows
 //!     choose <line>                 a line of the menu that was told last
 //!     each <menu>                   every command of that menu; "each all": of all menus
 //!     each part, each line          every button of the page; every line of the menu told last
@@ -507,6 +509,33 @@ impl State {
                 match self.clicks_light(at, share, how == "twice") {
                     Some(own) => tells(&format!("  {own}")),
                     None => fails("the light settings have no such slider now"),
+                }
+            }
+            "arrange" => match self.tours_arrange(rest) {
+                Some(all) => all.iter().for_each(|own| tells(&format!("  {own}"))),
+                None => fails("Arrange scene is not open, or has no such thing"),
+            },
+            // A click in the 3D picture, by shares of its width and height.
+            "click" => {
+                let mut own = rest.split(' ');
+                let mut share = || own.next().and_then(|own| own.parse::<f32>().ok());
+                let (Some(across), Some(down)) = (share(), share()) else {
+                    return fails("a click needs two numbers from 0 to 1");
+                };
+                let to = self.picture.get();
+                let mut inside = Rect::default();
+                unsafe {
+                    GetClientRect(to, &mut inside);
+                    let x = (inside.right as f32 * across) as isize;
+                    let y = (inside.bottom as f32 * down) as isize;
+                    let place = y << 16 | x;
+                    SendMessageW(to, MOUSE_MOVE, 0, place);
+                    SendMessageW(to, LEFT_DOWN, 1, place);
+                    SendMessageW(to, LEFT_UP, 0, place);
+                    if own.next() == Some("twice") {
+                        SendMessageW(to, DOUBLE_CLICK, 1, place);
+                        SendMessageW(to, LEFT_UP, 0, place);
+                    }
                 }
             }
             // The panel "Light settings": all of it, a box or button of it, or a field.

@@ -302,6 +302,35 @@ impl State {
         }
     }
 
+    /// For a tour: "press <text>", or "<row> <x or z> <metres>" as typed there and Enter. All that
+    /// is in the window then; None: there is no such thing.
+    pub(super) fn tours_arrange(&self, what: &str) -> Option<Vec<String>> {
+        let own = &self.arrange;
+        if !own.is_open() {
+            return None;
+        }
+        if let Some(text) = what.strip_prefix("press ") {
+            let does = |part: &Part| match part.does {
+                Some(Does::Arrange(act)) if part.text == text => Some(act),
+                _ => None,
+            };
+            let act = own.parts.borrow().iter().find_map(does)?;
+            self.does_arrange(act);
+        } else if !what.is_empty() {
+            let (row, rest) = what.split_once(' ')?;
+            let (axis, text) = rest.split_once(' ')?;
+            let row = row.parse::<usize>().ok()?.checked_sub(1)?;
+            let axis = ["x", "z"].iter().position(|own| *own == axis)?;
+            let field = own.fields.get().get(row)?[axis];
+            unsafe { SetWindowTextW(field, wide(text).as_ptr()) };
+            self.applies_arrange();
+        }
+        let line = |own: &Stand| format!("x {}, z {}, turn {}", own.x, own.z, own.turn);
+        let mut all: Vec<_> = own.applied.borrow().iter().map(line).collect();
+        all.push(own.says.get().into());
+        Some(all)
+    }
+
     pub(super) fn does_arrange(&self, act: Act) {
         let own = &self.arrange;
         match act {
