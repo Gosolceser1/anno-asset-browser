@@ -300,10 +300,13 @@ and 28: no step wrong; what they wrote was laid beside the table "The Assets pag
 | Filters, Hide low-detail copies, File paths, Sections, Thumbnails | each turned once; without the hiding 38,130 assets · 207,116 files | SAME |
 | Tooltips | × "Close asset list (Ctrl+B or Esc in empty search).": Python says "drawer" | SAME in sense |
 
-NOT SEEN in a tour yet: Folder, Types and Archive with a value; what Ctrl+K lists (it opened and shut); favorites and recent; Copy path and Copy archive name; the wheel
-with Shift; three themes.
+| Several rows chosen with Shift, a section title among them (`a4_several`, 33 steps) | the title counts for all files of its section: "Extract selected (18)"; before it said 2 | WAS A FAULT, mended 2026-12-28 (6c6d53e) |
+| Right click on a row: Copy name, Copy path, favorites, Show only this folder (`a5_menu_of_rows`, 34 steps) | "Folder: …/public/institution_01  ×", 1 asset · 24 files; "Filters (1)"; Clear filters | SAME |
 
-**The Extract page, Tools and Output (W8, parts 2 and 3, begun).** Tours of Anno 1800 (`e1_extract`: Anno 117), 2026-12-28, all with
+NOT SEEN in a tour yet: Folder, Types and Archive with a value; what Ctrl+K lists (it opened and shut); recent; Copy archive name; the wheel
+with Shift.
+
+**The Extract page, Tools and Output (W8, parts 2 and 3; what is NOT SEEN is listed below).** Tours of Anno 1800 (`e1_extract`: Anno 117), 2026-12-28, all with
 0 wrong steps but one, which was the tour's own: `e1_extract` 41 steps, `e2_extracting` 38, `e3_choices` 31 (its one wrong step: "Verify
 extracted files" is grey in a trial run, as in Python), `t1_tools` 28, `t2_reports` 31. Seen:
 
@@ -318,13 +321,26 @@ extracted files" is grey in a trial run, as in Python), `t1_tools` 28, `t2_repor
 | Load order, Test, Write, Clear caches, the four Open … | each answers | SAME |
 | Check (F7), Compare with index, Audit descriptor chains | 38 archives; 441,372 paths, no difference; delta +0 | SAME |
 | Find, Show, Presets, Show in Assets | 190 matches, the first 30 shown; the layers of assets.xml; the search in the list | SAME |
-
 | Convert to png, Alpha "separate", Delete .dds after converting (`e4_converting`, 46 steps) | 50 of 50 pictures converted, 45 with an alpha of its own | SAME |
 | Check… of a folder, Write and Verify checksums… (`e4_converting`) | "verified 50 files are as in the game", then what is missing | SAME |
 | Anno 117 (`t3_tools117`, 36 steps): Check, Load order, Profiles, Compare with index, Audit, Find, Show, Test | 44 archives; 430,836 paths, no difference | SAME |
 
 NOT SEEN yet: Report… (F8), Compare… of two folders, Check for missing Blender files…, Locate…, Set up add-on, and the reports line by line.
+A tour can start no real extraction that names no folder (`g1_guard`; 5c547d1).
 For the user to decide: "My own selection" with nothing in it starts the whole game (70 or 156 GB) without a question, in both programs.
+
+**Info and the small windows (W8, part 5, begun).** Tours `i1_info` (both games, 31 steps), `i2_texts` (34) and `i3_scene` (29), 2026-12-28. The one
+step that did not work was the tour's own: "Undo" stands in the menu of a row as "Undo: Add to scene". Seen:
+
+| Control | What the tour showed | |
+|---|---|---|
+| Info, Anno 1800 (heavy_06) and Anno 117 (tavern_01) | cost, upkeep, needs, makes, region, "Gets goods from" and the entry's lines, in the order of the table | SAME |
+| Parts and materials: Search parts, ×, a click on Triangles | 54 parts; "No part matches"; sorted by number, with ▾ | SAME |
+| Dependencies: groups, Find a file, the sum, Full report | 43 files · 121.0 MiB; "diff" leaves 2 files · 32.3 MiB; a report of 610 lines | SAME |
+| Source XML: Find in this text, ‹ › | 3,574 lines; "1 of 134", on and back; the places are marked | SAME |
+| Scene of two objects, Arrange scene, Info of a scene | "2 assets · 50,659 triangles · Shift+drag an asset to move it"; the window as in the table; both objects as links | SAME |
+
+NOT SEEN yet: a click on a link of Info, Show only and Show all, Details of a part, the card and the exploded view, a change in Arrange scene, Save and Load.
 
 **What ends a job.** One fault was behind five of these rows: a job was begun as "launch Blender", shown as "Launch Blender", and that
 shown name was compared at its end, so nothing that hangs on the name ever happened.
