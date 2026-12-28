@@ -7,6 +7,7 @@ use anno_files::catalogue::{Catalogue, Thing};
 use anno_files::clock::Clock;
 use anno_files::extract::{self, Named, named_by};
 use anno_files::game::{Game, Which};
+use anno_files::modules::Owners as Modules;
 use anno_files::options_menu::Menu;
 use anno_files::plans::Rules;
 use anno_files::quality;
@@ -24,6 +25,7 @@ use crate::front::Told;
 use crate::graphics::Graphics;
 use crate::model::{Model, is_mirrored};
 use crate::opening_times;
+use crate::owned;
 use crate::planned;
 use crate::plays::Picks;
 use crate::project;
@@ -51,6 +53,8 @@ pub struct Shelf {
     /// What the makers called the sound files, once one of them is asked for.
     sounds: OnceLock<Names>,
     thrown: OnceLock<Thrown>,
+    /// Which buildings have modules, once an object was opened.
+    modules: OnceLock<Result<Modules, String>>,
     /// The graphics settings, as the game has them and as they were changed here.
     pub graphics: Mutex<Graphics>,
     /// The options menus of the game, once they have been read.
@@ -101,7 +105,7 @@ impl Shelf {
         if clock.is_none() {
             say("NOT FOUND: the clock of the game, so there is no dawn, dusk and night");
         }
-        let (owners, whole, sounds, thrown, menus, plans, light) = Default::default();
+        let (owners, whole, sounds, thrown, modules, menus, plans, light) = Default::default();
         let graphics = Mutex::new(graphics);
         // With a damaged archive the reason is that one, and not the file that is not found.
         let catalogue = catalogue.map_err(|why| {
@@ -121,6 +125,7 @@ impl Shelf {
             whole,
             sounds,
             thrown,
+            modules,
             graphics,
             menus,
             plans,
@@ -217,6 +222,7 @@ impl Shelf {
             opening_times::starts();
             let day = own.spawn(|| self.light(file, picks.sequence));
             own.spawn(|| _ = self.thrown());
+            own.spawn(|| _ = self.modules());
             let struck = self.catalogue.struck().by_projectile(file);
             let destroyed = self.catalogue.destroyed(file);
             let destroyed = destroyed.map(|own| (file.to_owned(), own.clone()));
@@ -231,7 +237,8 @@ impl Shelf {
             }
             let ends = [model.low, model.high];
             let mirrored = is_mirrored(self.game.which);
-            let about = CardFacts::of(file, &model.plays.markers, ends, mirrored, &self.game);
+            let mut about = CardFacts::of(file, &model.plays.markers, ends, mirrored, &self.game);
+            about.shape.extend(owned::fact(self, file));
             model.plays.about = Arc::new(about);
             model.plays.region = self.region(file);
             opening_times::took("facts for the card");
@@ -287,6 +294,15 @@ impl Shelf {
             Ok(planned::Own { plan, rules })
         });
         own.map_err(|why| say(&format!("no blueprint, NOT FOUND: {why}"))).ok()
+    }
+
+    /// Which buildings have modules, and which ones; or why that is not known.
+    pub fn modules(&self) -> Result<&Modules, &str> {
+        let read = || {
+            Modules::read(&self.game)
+                .inspect_err(|why| say(&format!("NOT FOUND: the modules of buildings: {why}")))
+        };
+        self.modules.get_or_init(read).as_ref().map_err(String::as_str)
     }
 
     /// How buildings of this game break; read once.
