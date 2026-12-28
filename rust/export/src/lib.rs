@@ -88,7 +88,7 @@ pub struct Progress {
 
 #[derive(Debug, Default)]
 pub struct Report {
-    /// Parts that stand in the file, and how many there are.
+    /// Parts that stand in the file, and how many there are without those that only cut a hole.
     pub placed: usize,
     pub all: usize,
     pub pictures: usize,
@@ -98,6 +98,11 @@ pub struct Report {
     pub bytes: usize,
     /// What is not in the file, each once.
     pub left_out: Vec<String>,
+}
+
+/// Whether the *part* only cuts a hole into ground or water: nothing of it is seen.
+fn is_hole(part: &Part) -> bool {
+    !part.materials.is_empty() && part.materials.iter().all(|own| own.alpha == Alpha::Cut)
 }
 
 /// The file name that the browser proposes for *name*.
@@ -362,7 +367,11 @@ impl<'a> Maker<'a> {
                     Some(own)
                 }
             };
-            let Some((node, held, mesh)) = self.part(part, sequence) else { continue };
+            let Some((node, held, mesh)) = self.part(part, sequence) else {
+                // It is told as a hole and left out on purpose: no part that failed.
+                self.report.all -= usize::from(is_hole(part));
+                continue;
+            };
             let (outer, stands) = self.turned(part, node);
             let place = match host {
                 Some((host, out, place)) => {
