@@ -25,7 +25,10 @@
 
 Windows 10 or 11, a graphics card with current drivers, and an installed Anno 1800 or Anno 117.
 
-Packaged versions will stand under **Releases**. Until then, build it (Rust 1.101, nothing is downloaded):
+**[Download the newest version](https://github.com/Gosolceser1/anno-asset-browser/releases/latest)**: unpack the zip anywhere and start
+`anno_asset_browser.exe`. Windows may warn about an unknown program, because it is not signed.
+
+Or build it yourself (Rust 1.101, nothing is downloaded):
 
 ```powershell
 cd rust

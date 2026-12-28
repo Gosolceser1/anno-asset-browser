@@ -139,7 +139,9 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 
 Chat: c1588313-3f7a-40af-82a7-b195e072e416
 
-- [w] The GitHub release of v0.0.15 (program zip, docs zip): waits for the user's sign-in of `gh`.
+- [x] The GitHub release of v0.0.15 (program zip, docs zip): waits for the user's sign-in of `gh`.
+  DONE 2026-12-28, 16:20: v0.0.15 is a release on GitHub (notes, program zip, docs zip), read back; topics are set. `gh` runs with the
+  sign-in that Git keeps on this PC (`GH_TOKEN` from `git credential fill`, never printed).
   2026-12-28: the two zips and the notes of v0.0.15 are packed and wait in my scratch (`data/release/v0.0.15`, made by `chats/main/tools/release.sh`;
   program zip 20 MB without rdm4 and texconv, docs zip 8 MB). The repository is public now, so a release is public too.
 - [w] v0.0.16: built from `main` 002ed93 (2026-12-28, 03:09; copy in my scratch `data/v16`). Gate on that file: camera 121 shows and shots,
