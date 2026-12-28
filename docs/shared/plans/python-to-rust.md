@@ -1117,7 +1117,7 @@ mended is not told again.
 
 ## Archives, extraction, names, sounds, export: what is still Python only (2026-12-28, files chat)
 
-All 55 files of `app/` that belong here, sorted by what was done with them. "Compared" means that both programs, or their numbers, were run
+These 46 files of `app/`, sorted by what was done with them ("55" stood here until 2026-12-28: a wrong count, found by `checks`). "Compared" means that both programs, or their numbers, were run
 against each other; "read" means side by side on 2026-12-26, and that is no proof.
 
 | Area | Done and compared | Done, only read | Missing |
@@ -1125,13 +1125,21 @@ against each other; "read" means side by side on 2026-12-26, and that is no proo
 | Archives | `game_archive` (files of 430 `.cfg`), the pages of `anno_rda_extract` (both games whole) | `file_db`, `filedb_tree` | RDA of Anno 2070 (the user decides) |
 | Extraction | `anno_rda_extract extract --deps` (ten objects, below) | the other switches of the command line, `extract_folders`, `extract_options`, `result_folder`; seen in the window by the W8 tours | maps as XML for the import of islands in Blender (`--filedb-reader`: needs FileDBReader and its two schemas, not on this PC; the user decides) |
 | Names | `part_titles` (236,664 names), `exploded_names` | `near_names`, `people_names`, `sequence_names` | nothing |
-| Sounds | nothing | all 18: `sounds_*`, `sound_*`, `emitter_*`, `wwise_*`, `actor_sounds`, `sequence_sounds`, `viewer_sound` | nothing |
+| Sounds | what plays, for ten objects of each game (F18) | all 18: `sounds_*`, `sound_*`, `emitter_*`, `wwise_*`, `actor_sounds`, `sequence_sounds`, `viewer_sound` | nothing |
 | Export | `package_glb` (six objects, places of 61,636 entries), `glb_animation` (1,173 clips), `material_params` (1,444 materials) | `rdm_glb`, `glb_materials`, `glb_accessors`, `dds_mips`, `dds_packed` | the colours of the corners (`C4b`), told in the file: no Blender script reads them |
 | Blender | nothing | `blender_setup`, `blender_shader_rules`, `external_tools`; the runs are in `docs/shared/fixes/app-and-tools.md` | nothing; the scripts inside Blender stay Python |
 | Not needed | | `index_store`, `glb_pieces`, `rust_names`, `sound_decode_worker`, `rdm_glb_colors` | |
 
-So no feature of this area is missing but the two that wait for the user. **What is weakest is the proof of the sounds: they were read and never
-compared**, sample by sample or event by event.
+Counted elsewhere in this file, not in the table:
+
+- Scripts that run inside Blender and stay Python, each the same file as in `tools/blender-scripts`: `blender_check`, `blender_glb_images`,
+  `blender_preview_utils`, `blender_project`, `blender_rock_stone`, `blender_viewport`. `glb_io` belongs to them (the Python program uses it
+  too): reading and writing the container of a GLB, in Rust a part of `rust/export`. The list: "`app/`: `blender_check.py`, …" below.
+- Of the window: `used_files`, `drop_lists`, `package_debug`, `package_motion`, each compared or read beside its Rust file by the window chat.
+- Of the drawing: `package_parts`, a store so that Python converts a mesh once; no function of its own.
+
+So of these 46 files no feature is missing but the two that wait for the user. That sentence says nothing about files named elsewhere. **The
+sounds were weakest in proof; since 2026-12-28 they are compared by running both (F18, last section of `docs/shared/fixes/sound.md`).**
 
 **The extraction, compared (F17).** Ten objects, five of each game, extracted with `app/anno_rda_extract.py extract --deps <cfg>` and with
 `--extract <game> <to> --object <cfg>`, then file by file: name, size, SHA-1 (1800: `heavy_06`, `residence_tier02_01`, `agriculture_colony01_06`,
