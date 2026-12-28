@@ -11,6 +11,7 @@ use crate::model::Model;
 use crate::opening_times::{self, Times};
 use crate::picture::Scene;
 use crate::same_piece::Mark;
+use crate::stand_in;
 use crate::window::Place;
 
 /// How long the loop may sleep while one is made, when nothing moves.
@@ -142,6 +143,12 @@ impl Wanted {
             Self::Made(own) => own.comes(),
         }
     }
+}
+
+/// What is shown instead of an object that cannot be drawn: *why* is said, and the house comes back.
+pub fn instead(why: String, says: &impl Fn(String)) -> Wanted {
+    says(format!("It cannot be drawn: {why}"));
+    Wanted::Model(Box::new(stand_in::model()))
 }
 
 type Outcome = Result<Box<Made>, String>;
@@ -295,6 +302,14 @@ fn free_memory() -> Option<u64> {
 mod tests {
     use super::*;
     use crate::Event;
+
+    #[test]
+    fn one_that_cannot_be_made_leaves_the_house() {
+        let said = std::cell::RefCell::new(Vec::new());
+        let next = instead("no light".into(), &|own| said.borrow_mut().push(own));
+        assert!(next.is_own() && !next.is_same()); // `run` ends only when that one fails too
+        assert_eq!(said.into_inner(), ["It cannot be drawn: no light"]);
+    }
 
     #[test]
     fn two_objects_only_where_both_have_room() {

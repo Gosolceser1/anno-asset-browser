@@ -82,7 +82,7 @@ use crate::model::{Model, is_mirrored};
 use crate::naming::beside::{self, Beside};
 use crate::naming::clicked::{Click, Piece};
 use crate::naming::rows::{self, Row, is_in, key_of};
-use crate::next_scene::{self, About, Coming, Ready, Wanted};
+use crate::next_scene::{self, About, Coming, Ready, Wanted, instead};
 use crate::noises;
 use crate::opening::{Kept, Opened, Opening, Opens};
 use crate::opening_times;
@@ -101,7 +101,6 @@ use crate::signs::Signs;
 use crate::slice_tool::{self, SliceTool, Slices};
 use crate::slicing::{Cut, Shape};
 use crate::speed::{self, Speed};
-use crate::stand_in;
 use crate::surprise::Surprises;
 use crate::swaying::{Blower, Gale};
 use crate::swings::Swings;
@@ -2707,10 +2706,7 @@ pub fn run(
             Ok(Some(own)) => next = own,
             Ok(None) => return Ok(String::new()),
             // One that cannot be drawn is no reason to go; when not even the stand-in can, it is.
-            Err(why) if !is_own => {
-                says(format!("It cannot be drawn: {why}"));
-                next = Wanted::Model(Box::new(stand_in::model()));
-            }
+            Err(why) if !is_own => next = instead(why, &says),
             Err(why) => return Err(why),
         }
     }
@@ -2847,7 +2843,7 @@ fn shows(
             let there = coming.as_mut();
             let there = there.and_then(|own| own.is_there(|| card.free()));
             if let Some(next) = there {
-                let next = next?;
+                let next = next.unwrap_or_else(|why| instead(why, says));
                 let is_same = next.is_same();
                 // Another animation begins anew; people go on in another state.
                 let lived = (next.playing() == playing).then_some(scene.lived);

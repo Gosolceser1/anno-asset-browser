@@ -1210,9 +1210,13 @@ It makes no opening shorter. The same tour as above, on no screen; a compiler ra
 | `hippodrome`, again | 7,567 | 5.4 | 5.2 | 280 (4) |
 
 - Another object asked for meanwhile: only the last one is shown; the one that is being made is made to its end first and then thrown away (a bakery asked for after the Hippodrome waited 3.8 s for it).
-- Orders for the new object (a show, a film, parts) wait for it; mouse and keys move the old one; light, V-sync and names go to whoever is shown.
+- Orders for the new object (a show, a film, parts) wait for it; mouse and keys move the old one; light, V-sync and names go to whoever is shown. Seen in a tour (2026-12-28): two orders for a show and six for a picture, given while the Hippodrome was made, were all carried out on it; an assembling show played there (that it was the one asked for and not the random one is not told by the journal).
 - When there is no room for both, the one before goes first, as it was until now. The journal says it (`MADE BESIDE`, `MADE ALONE`) with the numbers. Measured on the card, window of 3840 x 2000: bakery 2.5 GB with
   220 MB of pictures and corners, `theatre_01` 3.4 with 506, Hippodrome 5.7 with 1,611. Memory of the program (working set) at most 5.2 GB in that tour.
-- OPEN: a driver that knows none of the shaders holds the thread that draws too, whatever thread asks it: single halts of 0.3 to 2.9 s (three objects, a compiler beside 62 of 64 looks), and once more 1.1 to 1.2 s for
-  one program some 3 s after the first picture. Before, the picture stood still for all of it, 4 to 10 s. Next in D3.
+- OPEN: a driver that knows none of the shaders holds the thread that draws too, whatever thread asks it: single halts of 0.3 to 2.9 s (three objects, a compiler beside 62 of 64 looks), up to 5.0 s in a run of `checks`, and once more 1.1 to 1.2 s for
+  one program some 3 s after the first picture. Before, the picture stood still for all of it, 4 to 10 s.
+  WRONG, 2026-12-28, that this is a first start: in those runs the driver had no store at all, for the folder it lies in (`AppData/Local/NVIDIA` below USERPROFILE) was missing. With an empty
+  store (`agriculture_colony01_06`, then `_07`, Anno 1800) only the first object of all pays: 6.8 s in all, the next one 0.6 s without a late picture. A second run: 6.4 and 0.5 s; the house at the start halts
+  for up to 0.8 and 1.0 s while the driver ends its shaders. Meanwhile a second process of ours built shaders for 6 s: no picture of the first was late. NOT BUILT: a process that fills the store ahead. It would save
+  time only once for each new version, and only when the user waits 6 s before the first object.
 - Once the window gave no answer for 0.37 s (`theatre_01` beside the Hippodrome, with a compiler running); not in the two tours after it. Why is UNKNOWN.
