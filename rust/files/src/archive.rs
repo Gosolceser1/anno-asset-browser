@@ -318,7 +318,7 @@ impl Live<'_> {
     /// By this they are in the order in which they lie on the disk.
     pub fn place(&self) -> impl Ord {
         let entry = self.entry;
-        (self.archive.path.clone(), entry.piece, entry.offset, entry.name.clone())
+        (self.archive.path.as_path(), entry.piece, entry.offset, entry.name.as_str())
     }
 }
 

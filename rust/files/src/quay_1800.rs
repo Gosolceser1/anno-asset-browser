@@ -627,6 +627,10 @@ mod tests {
         let around = [(-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1), (-1, 0)];
         let beside = BESIDE;
         assert_eq!(own.numbers, Some(Numbers { around, starts: [0xB0BF, 0x1617E], beside }));
+        // The same without the rule for another street: no street has a number in its ranges.
+        let mut without = Quays::read(&text, &game).unwrap();
+        without.numbers = Some(Numbers { around, starts: [0xB0BF, 0x1617E], beside: Beside { own: [[1, 0]; 2], ..BESIDE } });
+        let mut changed = 0;
         let mut streets: Vec<_> = own.streets.iter().collect();
         streets.sort_unstable_by_key(|own| own.0);
         for (guid, street) in streets {
@@ -641,12 +645,15 @@ mod tests {
             own.lay(file, &game, &mut found);
             let took = begun.elapsed().as_millis();
             let laid = own.laid(ground, file, &game, &mut Vec::new());
-            let new = BESIDE.pictures.map(|own| laid.iter().filter(|one| one.1.picture == own[1]).count());
-            println!("QUAY {file}: {} tiles in {took} ms, {new:?} beside another street", found.all.len());
+            let was = without.laid(ground, file, &game, &mut Vec::new());
+            let new: Vec<_> = laid.iter().zip(&was).filter(|own| own.0.1.picture != own.1.1.picture).collect();
+            changed += usize::from(!new.is_empty());
+            println!("QUAY {file}: {} tiles in {took} ms, {} changed beside another street", found.all.len(), new.len());
+            new.iter().for_each(|(own, was)| println!("    CHANGED {:?} at {:?}, was {}", own.1.picture, own.0, was.1.picture));
             println!("    {ground:?} {:?}", found.notes);
             shown += usize::from(!found.all.is_empty());
         }
-        println!("QUAYS {}, {shown} shown", own.under.len());
+        println!("QUAYS {}, {shown} shown, {changed} with a tile that another street changes", own.under.len());
         assert!(shown > 0);
     }
 }
