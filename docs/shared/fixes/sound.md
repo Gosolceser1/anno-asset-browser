@@ -3025,9 +3025,11 @@ mode 2 → `0x14501a2d0` at `0x145015ed8`; after modes 1/2 calls `0x145018c90` �
   surround/layout steering branches of `0x145010c50`; `0x14501a640` ambisonic formula; `live+0x199`
   bit0 writer unknown. **2026-12-27 (job 60 remainder):** `live+0x199` bit0 answered (60.5: written by
   the word copy `0x145036178` from bank `node+0xC1` bit0; bank `node+0xC1` bits 0..1 = second place
-  byte `t2` bits 5,7 at `0x14503a1dd`); matrix/surround/ambisonic formulas: see subagent answer below
-  where proven.
-- **Answered by the archives chat, 2026-12-27, 17:15 (read in the exe; nothing of it is built):**
+  byte `t2` bits 5,7 at `0x14503a1dd`); matrix/surround/ambisonic formulas: answered in 60.5 where
+  proven (weight function `0x145011520` linear/nonlinear raw; steering `0x145010c50` tables/passes;
+  ambisonic `0x14501a640`; 3-D builder `0x145016410` main flow short-only); remaining UNKNOWNs listed
+  at the end of 60.5.
+- **Answered by the archives chat, 2026-12-27, 17:15 (read in the exe; nothing of it is built):** **Re-read 2026-12-27 (job 60 remainder, `code`): `0x14506a9f2` confirmed, with corrections in 60.5 — `0x14506a1d0` also writes `conn+0x6c = max(..., s_54)` at `0x14506a5e8`, and output type 0x300 goes to `0x14506a1d0` (not `0x14506a720`); weight function `0x145011520` and the `0x145010c50`/`0x14501a640` maps in 60.5.**
   - What decides between 2-D and 3-D: `conn+0x6c` is the second place byte `& 3` (`(live+0x198 >> 3) & 7`), written at `0x14506a9f2`, only when it is larger than what stands there. 0: the side set by hand alone;
     1: the place; 2: place and turn. The whole struct at `conn+0x58` is made by `0x14506ad50`: `+0x5c/60/64` the set side (live `+0x154/158/15c` / 100), `+0x68` the share of the place (`+0x180` / 100), `+0x70` the
     kind of the set side (`+0x164 & 7`).
