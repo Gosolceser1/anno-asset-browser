@@ -4598,12 +4598,12 @@ impl State {
         let mut at = Point { x, y };
         unsafe { ClientToScreen(self.window.get(), &mut at) };
         let under = Under { x: at.x, y: at.y, above: at.y, least: 0 };
-        if let Some(is_shut) = self.list.section_at(y, &inner(places.list, 1), line) {
-            self.lay_out();
-            return self.asks_at(&menus::section(is_shut), under);
-        }
-        // A click on one of several leaves them chosen.
+        // A click on one of several leaves them chosen, on a title too (`_show_list_menu`).
         if !self.list.has_several_at(y, &inner(places.list, 1), line) {
+            if let Some(is_shut) = self.list.section_at(y, &inner(places.list, 1), line) {
+                self.lay_out();
+                return self.asks_at(&menus::section(is_shut), under);
+            }
             let chosen = self.list.press(y, &inner(places.list, 1), line, false);
             if chosen.is_none() {
                 return self.redraw();
