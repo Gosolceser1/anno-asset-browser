@@ -62,7 +62,7 @@ impl View {
 
 /// Whether the program is to look itself for what is wrong.
 pub fn hunts_for() -> bool {
-    has_word("hunt")
+    has_word("hunt") || crate::told("--strip").next().is_some()
 }
 
 /// To a place in the scene around which something so large, half of it, is.

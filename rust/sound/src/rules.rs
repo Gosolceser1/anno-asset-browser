@@ -31,6 +31,37 @@ pub struct Playing {
     pub values: Values,
 }
 
+/// What a show of the viewer plays for something for which an asset has no sound. The game would be silent: this is the
+/// viewer's own choice, among the sounds of the same game.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum StandsIn {
+    Silence,
+    /// What most objects of the game have for it.
+    Usual,
+    /// These, all together; and what the asset has for that other thing.
+    These(&'static [Picked], Option<What>),
+}
+
+/// A sound of the game that the viewer took for something else.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Picked {
+    pub sound: i64,
+    /// So many decibels more than the game plays it.
+    pub louder: f64,
+    /// Of all that it begins only this recording.
+    pub only: Option<u32>,
+}
+
+impl Picked {
+    pub const fn new(sound: i64, louder: f64) -> Self {
+        Self { sound, louder, only: None }
+    }
+
+    pub const fn only(self, recording: u32) -> Self {
+        Self { only: Some(recording), ..self }
+    }
+}
+
 pub trait Rules: Send + Sync {
     fn index(&self) -> &Index;
     /// None: not found in the exe, and nothing is left to chance.
@@ -57,8 +88,10 @@ pub trait Rules: Send + Sync {
     /// The lists that are played with what an object shows; the others wait for something to happen.
     fn lists(&self) -> &[&'static str];
     fn playing(&self, cfg: &str, own: &Shows) -> Playing;
-    /// The list for something that happens.
-    fn happens(&self, what: What) -> &'static str;
+    /// The lists for something that happens to an asset, what counts most first: the first that has a sound is played.
+    fn happens(&self, guid: i64, what: What) -> &'static [&'static str];
+    /// What a show of the viewer plays for that when no list of the asset has a sound.
+    fn stands_in(&self, what: What) -> StandsIn;
     /// What the game tells the sounds of an asset while that happens to it.
     fn values(&self, _guid: i64, _what: What) -> Values {
         Values::default()

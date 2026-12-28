@@ -2,8 +2,8 @@
 //! NUM_OCEAN_BANDS - 1), which model_water.fx takes its ripples from, and the light on the ground below water. The twin
 //! of app/wave_settings_117.py.
 //!
-//! The game turns the wind: a session starts at a random angle and drifts. That angle is in no file, so it is the way
-//! that the wind object is made with.
+//! The game turns the wind, and the waves with it (`Wind`); until somebody tells it, it is the way that the wind object
+//! is made with.
 use crate::color_table_117::define;
 use crate::daylight_117::FOLDER;
 use crate::game::{Game, Which};

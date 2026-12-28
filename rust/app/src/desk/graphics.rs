@@ -251,7 +251,7 @@ impl State {
     fn asks_level(&self, number: usize) {
         let (Some(row), Some(shelf)) = (self.row_of(number), self.shelf()) else { return };
         if row.option == V_SYNC {
-            let way = if self.now().waits == VSync::Off { VSync::Driver } else { VSync::Off };
+            let way = if self.now().waits == VSync::Off { VSync::On } else { VSync::Off };
             return self.does(Does::Wait(way));
         }
         let Shape::Choice(names) = &row.kind else { return };
@@ -393,7 +393,7 @@ impl State {
             }
             top += high + PAD;
         }
-        let waits = self.now().waits != VSync::Off;
+        let waits = self.now().waits == VSync::On;
         let row = |(number, row): (usize, &Row), own: &Graphics| {
             let off = why_off(&row.option, own.which);
             let does = if off.is_none() { Does::Graphics(Act::Row(number)) } else { Does::NotNow };

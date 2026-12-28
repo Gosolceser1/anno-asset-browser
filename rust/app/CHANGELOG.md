@@ -10,7 +10,42 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ## Not released yet
 
-Nothing yet: what the chats hand in after v0.0.14 comes here.
+**Added**
+- While the files of a game are read, the line at the bottom counts along: "reading the game's files: 12 of 40…".
+- Help > Write a report: a row "Pictures" says how many pictures of the object on show were drawn, and how long the program worked for the last one and on average.
+- Inspect > Debug report: what the head only counted is named now, each entry once: what is hidden while this plays (with the reason: it waits for a state, belongs to another look, hangs on a model that is not drawn, a sail that is taken in), the effects that are off, and the lights that cannot be read. At most 12 of each, then "… N more".
+- For checks without a window (for the chats): `--check <file> --ways` plays every show and every shot of the Camera menu and tells in numbers what the film camera did in each: when the show began, its largest step from one picture to the next, where it leaps, whether it goes through a wall of the whole model, how long the object is out of the picture, how long the camera stands inside a part, and whether it is home again at the end.
+
+**Changed**
+- Anno 117: the names come in the language that is set in the game, by itself. The viewer reads it from the game's own account file in your Documents (it only reads it), and the journal says which file it was. A language that you pick yourself still wins (click on the name of the game at the top, "Language of the names"); the first line there is "Like the game" for both games now.
+- The play button under the picture is there only where something plays: an object that moves, the pieces of an open model, the drifting clouds of Anno 1800, or what Space has stopped. A lone rock has none any more.
+- The hint on the time says how the sequence runs: its speed, its scale, and "looped" or "once".
+- Asset list: the short label before a row ends with a whole word and may be 20 letters long ("Residence tier 01", no longer "Residence ti").
+
+**Fixed**
+- The first show after an object is opened: the camera goes once around the model first, and the show now waits until that is over. Before, a show that builds the model up was over before the camera's shot began, and the camera then never came home: it went on drifting around the model until another show was picked.
+- "Blown up, bullet time: flown through": the camera now looks for its way between the hanging pieces and flies it. Before, nobody asked for that way, so it flew the plain shot around the model.
+- Anno 1800: a building that falls has the game's own sound. Before, 1,965 of 2,089 buildings fell silently.
+- A first "Set up add-on" that is stopped leaves no half add-on behind: its files are taken away again, so the next start of Blender sets it up whole instead of taking it for ready. An add-on that was there before stays.
+- After "Launch Blender" the line at the bottom no longer stays at "Checking the Anno add-on before opening Blender…": it says "Blender launched with the Anno add-on ready.", and nothing after Stop or a fault.
+- For checks without a window: `--show <name> <second>` without `--short` ended with "the film camera did not come home", though the camera was right. It now ends after the picture of the show.
+
+**Known problems**
+- Anno 1800: left and right are shared as for headphones. On speakers the game may set sounds further apart.
+- Anno 117: whether a hit in a show still burns as before v0.0.13 was not seen yet; since then the fire takes its files from the game's own list.
+- Full screen: whether the black picture at the switch is gone was not seen on a screen yet, and the three choices of V-sync are not measured in full screen with the free row.
+- Anno 117: a name that a language does not have is shown in English. What the game shows for it is not known.
+- Anno 1800: people, and parts that carry something, are not moved to the height of the ground that way yet. The log names them.
+- Anno 117: when the game begins such a lasting sound inside a movement is not known; here it begins at the time in the file.
+- After "Open Blender project" the window does not take a scene again by itself when Blender saves it; open it again with Open Blender project (the message says so).
+- Anno 117: sounds still have no side; how that game does it has not been read yet.
+- Echo is not played yet, in both games.
+- Anno 1800: from which side a sound comes is worked out with four rays for a channel; how many the game takes is not read yet. The difference is small (at most 0.08 of a side's loudness). Shots in flight sound from where they were fired.
+- Not checked: nobody has listened to the new sounds, the sides and the cone yet; the new rows of the asset list were read as text, not looked at in the window; E during a show was not tried in a window; the guns were not looked at from close by.
+- The play button counts the clouds of Anno 1800 as drifting whenever the game's own light is on; it does not ask the light whether its clouds drift.
+- Anno 117: the language is the one the game saved last. After a change of the language of the game's launcher, start the game once; until then the viewer shows the old one.
+- The games' sounds for a house that is put down, upgraded, shot to ruins, explodes, burns, or stands on shaking ground are found and ready, but the shows do not call them yet; that comes with the next version. For an explosion 1,689 buildings of Anno 1800 have only the quiet sound of tearing down.
+- Not checked: nobody has listened to the falling buildings; the line of the journal about the language and the menu's "Like the game" were not seen in the running window.
 
 ## v0.0.14, 2026-12-27, about 18:30
 

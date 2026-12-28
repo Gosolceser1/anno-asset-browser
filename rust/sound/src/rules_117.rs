@@ -32,7 +32,7 @@ use crate::ear::{self, Hearing, Rule, SESSION, Session, Told};
 use crate::filter;
 use crate::happens::What;
 use crate::index::{Audio, Index, Said, assets, down, gather, template};
-use crate::rules::{Playing, Rules, Shows};
+use crate::rules::{Picked, Playing, Rules, Shows, StandsIn};
 
 const AUDIO: &str = "data/base/config/export/audio_generated.xml";
 const ROOT: &str = "data/sound/generatedsoundbanks/windows/";
@@ -42,6 +42,8 @@ const GAIN: f64 = 6.0;
 const ACTIVE: &str = "obj_active";
 const MOVING: &str = "unitsounds/unt_movestart";
 const DESTROYED: &str = "obj_destroyorkill";
+/// The part of an asset that says `HasRuinState` (0x14295f310: +0x39).
+const BODY: &str = "health";
 /// In the asset with the template SoundEmitterConfig: the values that sounds follow.
 const PRODUCTIVITY: &str = "bld_productivityrtpc";
 const SPEED: &str = "unt_movespeedrtpc";
@@ -238,7 +240,7 @@ fn one(node: &Node) -> One {
     let files = files.iter().map(|own| resolved("", &own.text));
     let config = |name| down(values, &["soundemitterconfig", name])?.text.parse().ok();
     One {
-        said: Said { lists: crate::index::Lists::of(values), walking: None },
+        said: Said { walking: None, ..Said::of(values, BODY) },
         files: files.filter(|own| own.ends_with(".cfg")).collect(),
         values: [config(PRODUCTIVITY), config(SPEED)],
         config: down(values, &["globalconfig", "sequenceevents"]).cloned(),
@@ -327,6 +329,7 @@ impl Sounds {
         let (raw, (audio, in_banks), ((banks, lost), language)) = (raw?, audio?, banks?);
         let tags = [
             "<SoundEmitter>",
+            "<HasRuinState>",
             "<Cfg>",
             "<CFG>",
             "<Filename>",
@@ -338,7 +341,7 @@ impl Sounds {
         ];
         let all =
             assets(&raw, &tags, one).ok_or_else(|| format!("{}: not readable", from.assets))?;
-        let mut index = Index { audio, ..Index::default() };
+        let mut index = Index { audio, body: BODY, ..Index::default() };
         let (mut config, mut named) = (None, [None; 2]);
         let (mut sessions, mut metas) = (HashMap::new(), HashMap::new());
         for (entry, own) in all {
@@ -441,14 +444,57 @@ impl Rules for Sounds {
         false
     }
 
-    fn happens(&self, what: What) -> &'static str {
+    /// The numbers of these events in the table of 0x143662160 (0x14366375c), read again 2026-12-27. `BuildGameObject`
+    /// tells 3 (0x143151c62), 0x143606df6 tells 4, `EnterRuinState` tells 51 when weapons did it, else 19 for one's own
+    /// (0x1437b0de7). What has no `HasRuinState` (0x14372eee9) is destroyed instead. INFERRED: which list that tells,
+    /// by its name; it stands in protected code. An incident that takes hold of a building tells what its
+    /// `IncidentSoundEmitter` says (+0x4a, 0x143738206; called at 0x143734b82, and at its end at 0x14373521e):
+    /// `BLDIncidentFire` is 16, `BLDIncidentTremor` 64 (0x1439fba7b).
+    fn happens(&self, guid: i64, what: What) -> &'static [&'static str] {
         match what {
-            What::Launch => "projectilesounds/obj_projectilelaunch",
-            What::Impact => "projectilesounds/obj_projectileimpact",
+            What::Launch => &["projectilesounds/obj_projectilelaunch"],
+            What::Impact => &["projectilesounds/obj_projectileimpact"],
             // No asset of this game has such a list.
-            What::Volley => "",
-            What::Ruined => "obj_ruinedowned",
-            What::Moves => MOVING,
+            What::Volley => &[],
+            What::Built => &["constructionsounds/bld_build"],
+            What::Upgraded => &["constructionsounds/bld_upgrade"],
+            // A ruin without a sound is silent in the game. In a show the whole house falls, so ours is that of one
+            // destroyed.
+            What::Ruined if self.index.has_ruin(guid) => &["obj_ruinedowned", DESTROYED],
+            What::Shot if self.index.has_ruin(guid) => &["obj_ruinedbycombat", DESTROYED],
+            What::Ruined | What::Shot => &[DESTROYED],
+            // The table has this list (21), but no asset fills it.
+            What::Explodes => &["incidentsounds/bld_explosiononeshot"],
+            What::Burns => &["incidentsounds/bld_incidentfire"],
+            What::Shakes => &["incidentsounds/bld_incidenttremor"],
+            What::Moves => &[MOVING],
+            What::Implodes | What::Plays => &[],
+            What::Lands | What::Knocks | What::Blows | What::Pulls => &[],
+        }
+    }
+
+    /// Ours, picked by their length and their tones (sound.md, "The shows that were silent").
+    fn stands_in(&self, what: What) -> StandsIn {
+        // No sound of this game is a storm. evt_env_loc_sea_start: the open sea roars most like one; and of evt_ux_2d_
+        // notification_banner_volcano_phase_p3_winter_start the gust that howls (WINDGust_GustHowl_007), without its gong.
+        const SEA: i64 = 36677;
+        const GUST: Picked = Picked::new(151885, 7.0).only(436686908);
+        const BLOWS: &[Picked] = &[Picked::new(SEA, 3.0), GUST];
+        const LANDS: &[Picked] = &[Picked::new(149828, -3.0)]; // evt_env_spot_rockfall_impact
+        const KNOCKS: &[Picked] = &[Picked::new(180585, -3.0)]; // evt_ee_pro_object_impact
+        // evt_ee_pro_portal_lp over the sea.
+        const PULLS: &[Picked] = &[Picked::new(185343, 8.0), Picked::new(SEA, 2.0)];
+        const BANG: &[Picked] = &[Picked::new(147816, 8.0)]; // evt_env_spt_volcano_explosion
+        match what {
+            What::Lands => StandsIn::These(LANDS, None),
+            What::Knocks => StandsIn::These(KNOCKS, None),
+            What::Blows => StandsIn::These(BLOWS, None),
+            What::Pulls => StandsIn::These(PULLS, None),
+            // The bang, and the walls that fall.
+            What::Explodes => StandsIn::These(BANG, Some(What::Shot)),
+            What::Implodes => StandsIn::These(&[], Some(What::Explodes)),
+            What::Launch | What::Impact | What::Volley | What::Moves | What::Plays => StandsIn::Silence,
+            _ => StandsIn::Usual,
         }
     }
 

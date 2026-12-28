@@ -73,15 +73,16 @@ pub struct Rules {
     /// beyond that it is pushed.
     pub margin: [f64; 2],
     pub clear: f64,
-    /// Anno 117: the most simulations of one entry with <UniqueSimulation> 0.
+    /// The most simulations of one entry without <UniqueSimulation> 1.
     pub shared: usize,
-    /// Anno 117: how damage frees the pins of a cloth.
-    pub tears: Option<Tears>,
+    pub tears: Tears,
+    /// A cloth that blows by itself does so only up to that damage of its object; above it, it blows in the weather.
+    pub own_until: u8,
 }
 
-/// A pin whose number is below the damage of its object holds nothing. Else it holds a little more after each step:
-/// `grows` times as much and `adds`, up to all. The middle of an edge has twice the number of its first end, `most` at
-/// the most, and of that the lowest byte.
+/// How damage frees the pins of a cloth. A pin whose number is below the damage of its object holds nothing. Else it
+/// holds a little more after each step: `grows` times as much and `adds`, up to all. The middle of an edge has twice
+/// the number of its first end, `most` at the most, and of that the lowest byte.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tears {
     pub grows: f64,
@@ -135,9 +136,9 @@ pub struct Sheet {
     pub is_let: bool,
     /// Anno 117: it does (`sails_117`).
     pub blows_itself: bool,
-    /// Anno 117: its pieces share a few simulations.
+    /// Its pieces share a few simulations (no <UniqueSimulation> 1), and none of them tears.
     pub shares: bool,
-    /// Anno 117: damage of its object tears it off (<DamageTearingEnabled>).
+    /// Damage of its object tears it off. Anno 117 wants <DamageTearingEnabled> as well.
     pub tears: bool,
     /// What it hangs on, as seen from the cloth.
     pub shapes: Vec<Shape>,
@@ -150,14 +151,18 @@ impl Sheet {
     pub(crate) fn of(root: &Node, entry: &Node, stands: &Place, raised: u32, which: Which) -> Self {
         let number = |name: &str, usual: f64| entry.number(name).unwrap_or(usual);
         let (shapes, left_out) = collisions::of(root, entry, stands, raised);
+        // 1800 asks for it at 0x141c90d62 and 0x141c92461, and it is off when nothing is said (0x141c93247). Each CLOTH
+        // that Anno 117 ships says it.
+        let is_alone = number("uniquesimulation", 0.0) == 1.0;
+        let tears = which == Which::Anno1800 || number("damagetearingenabled", 0.0) == 1.0;
         Self {
             gravity: number("gravity", 0.0),
             wind: number("windstrength", 1.0),
             direction: number("localwinddirection", 0.0),
             is_let: number("allowlocalwind", 0.0) == 1.0,
             blows_itself: false,
-            shares: which == Which::Anno117 && entry.value("uniquesimulation") == "0",
-            tears: which == Which::Anno117 && number("damagetearingenabled", 0.0) == 1.0,
+            shares: !is_alone,
+            tears: is_alone && tears,
             shapes,
             left_out,
         }
@@ -176,11 +181,10 @@ mod tests {
             let game = Game::open(folder.as_ref()).unwrap();
             let own = Rules::read(&game).expect("the numbers of cloth");
             assert_eq!((own.away, own.finest), ([20.0, 60.0], 7), "{folder}");
-            let tears = own.tears.map(|own| [own.grows, own.adds, f64::from(own.most)]);
-            let known = (game.which == Which::Anno117).then_some([1.01, 0.001, 257.0]);
+            let tears = [own.tears.grows, own.tears.adds, f64::from(own.tears.most)];
             let near = |(a, b): (&f64, &f64)| (a - b).abs() < 1e-6;
-            assert_eq!(tears.is_some(), known.is_some(), "{folder}");
-            assert!(tears.iter().flatten().zip(known.iter().flatten()).all(near), "{tears:?}");
+            assert!(tears.iter().zip(&[1.01, 0.001, 257.0]).all(near), "{folder} {tears:?}");
+            assert_eq!((own.shared, own.own_until), (3, 220), "{folder}");
             assert_eq!([own.level(20.0, 1.0), own.level(50.0, 1.0), own.level(80.0, 1.0)], [7, 3, 0]);
         }
     }

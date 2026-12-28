@@ -30,7 +30,7 @@ use crate::ear::{self, Hearing, Rule, SESSION, Session, Told};
 use crate::filter;
 use crate::happens::What;
 use crate::index::{Audio, Index, Said, assets, down, gather, template};
-use crate::rules::{Playing, Rules, Shows};
+use crate::rules::{Picked, Playing, Rules, Shows, StandsIn};
 use crate::side;
 
 const ROOT: &str = "data/sound/generatedsoundbanks/windows/";
@@ -41,6 +41,8 @@ const BUSES_GIVE: f64 = 36.0;
 const ACTIVE: &str = "activesounds";
 const MOVING: &str = "vehiclesounds/movementstart";
 const DESTROYED: &str = "destroysounds";
+/// The part of an asset that says `HasRuinState` (0x142069260: +0x50).
+const BODY: &str = "attackable";
 /// A number of a sequence in the table of the engine has so many bytes: the *4 with which the table is read.
 const ENTRY: i64 = 4;
 /// Banks that are kept.
@@ -234,7 +236,7 @@ fn one(node: &Node) -> One {
     let files = files.iter().map(|own| resolved("", &own.text));
     let files = files.filter(|own| own.ends_with(".cfg")).collect();
     let [session, meta] = [SESSION, META].map(|own| values.child(own).cloned());
-    One { audio, said: Said::of(values), files, session, meta }
+    One { audio, said: Said::of(values, BODY), files, session, meta }
 }
 
 fn hushed(bank: Bank, unsaid: Option<Unsaid>) -> Bank {
@@ -260,6 +262,7 @@ impl Sounds {
         let raw = raw?;
         let tags = [
             "<SoundEmitter>",
+            "<HasRuinState>",
             "<WwiseStandard>",
             "<Walking>",
             "<Filename>",
@@ -268,7 +271,7 @@ impl Sounds {
         ];
         let all =
             assets(&raw, &tags, one).ok_or_else(|| format!("{}: not readable", from.assets))?;
-        let mut index = Index::default();
+        let mut index = Index { body: BODY, ..Index::default() };
         let (mut sessions, mut metas) = (HashMap::new(), HashMap::new());
         for (entry, own) in all {
             if entry.base != -1 {
@@ -401,13 +404,54 @@ impl Rules for Sounds {
         true
     }
 
-    fn happens(&self, what: What) -> &'static str {
+    /// The numbers of these events in the table of 0x140db97c0 (0x140dba4cc), read again 2026-12-27: 9, 10 and 11 of a
+    /// projectile. `BuildGameObject` tells 3 (0x1408c5323), 0x140c1bac4 tells 4, `DeactivateToRuinState` tells 22
+    /// (0x140cf075a), and what has no `HasRuinState` (0x140cf02bc) is destroyed instead, which tells 7 (0x140c14892).
+    /// `CIncidentExplosion::OnBuildingAdded` tells 24 (0x140ac3dfb). A fire tells 19 when it takes hold (0x140ac179d,
+    /// told at 0x140aba9c6) and stops it when it is out (0x140abb9ed).
+    fn happens(&self, guid: i64, what: What) -> &'static [&'static str] {
         match what {
-            What::Launch => "projectilesounds/projectilelaunch",
-            What::Impact => "projectilesounds/projectileimpact",
-            What::Volley => "projectilesounds/projectilevolley",
-            What::Ruined => "buildingruined",
-            What::Moves => "vehiclesounds/movementstart",
+            What::Launch => &["projectilesounds/projectilelaunch"],
+            What::Impact => &["projectilesounds/projectileimpact"],
+            What::Volley => &["projectilesounds/projectilevolley"],
+            What::Built => &["constructionsounds/buildsuccessful"],
+            What::Upgraded => &["constructionsounds/buildupgrade"],
+            // A ruin without a sound is silent in the game. In a show the whole house falls, so ours is that of one
+            // destroyed.
+            What::Ruined | What::Shot if self.index.has_ruin(guid) => {
+                &["buildingruined", DESTROYED]
+            }
+            What::Ruined | What::Shot => &[DESTROYED],
+            What::Explodes => &["incidentsounds/explosiononeshots"],
+            What::Burns => &["incidentsounds/infectedfire"],
+            // The ground of this game never shakes.
+            What::Shakes => &[],
+            What::Moves => &[MOVING],
+            What::Implodes | What::Plays => &[],
+            What::Lands | What::Knocks | What::Blows | What::Pulls => &[],
+        }
+    }
+
+    /// Ours, picked by their length and their tones (sound.md, "The shows that were silent").
+    fn stands_in(&self, what: What) -> StandsIn {
+        const STORM: i64 = 202355; // exp_storm, of the expeditions
+        const RUMBLE: i64 = 276957; // bld_mining_cable_pulley_lp: even, and most of it below 120 hertz
+        const DEBRIS: i64 = 279014; // env_spot_storyisl_ruins_DebrisExterior_os: stones that trickle
+        // aui_bld_place_public and _ornamental: a house is put down, and something small.
+        const LANDS: &[Picked] = &[Picked::new(214786, 3.0)];
+        const KNOCKS: &[Picked] = &[Picked::new(214785, 6.0)];
+        const BLOWS: &[Picked] = &[Picked::new(STORM, 10.0)];
+        const PULLS: &[Picked] = &[Picked::new(STORM, 6.0), Picked::new(RUMBLE, -4.0)];
+        const SHAKES: &[Picked] = &[Picked::new(RUMBLE, 0.0), Picked::new(DEBRIS, 8.0)];
+        match what {
+            What::Lands => StandsIn::These(LANDS, None),
+            What::Knocks => StandsIn::These(KNOCKS, None),
+            What::Blows => StandsIn::These(BLOWS, None),
+            What::Pulls => StandsIn::These(PULLS, None),
+            What::Shakes => StandsIn::These(SHAKES, None),
+            What::Implodes => StandsIn::These(&[], Some(What::Explodes)),
+            What::Launch | What::Impact | What::Volley | What::Moves | What::Plays => StandsIn::Silence,
+            _ => StandsIn::Usual,
         }
     }
 

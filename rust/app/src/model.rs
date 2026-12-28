@@ -58,7 +58,7 @@ use crate::early_pictures::{self, Files};
 use crate::explosions::Files as Explosion;
 use crate::fading::Closing;
 use crate::figure::hook::Hook;
-use crate::figure::{Figure, Reads, hung_view};
+use crate::figure::{Figure, Reads};
 use crate::hanging_sheets::sheets;
 use crate::holes;
 use crate::lamplight::Lamplight;
@@ -1082,8 +1082,7 @@ impl Model {
         if let Some(loom) = &mut loom {
             for (number, at) in hung {
                 // Its corners are in its own space there, and the bones bring them to their place.
-                let part = &found.all[number];
-                loom.hangs(number, part, first + at, &hung_view(part, game.which));
+                loom.hangs(number, &found.all[number], first + at, &UNMOVED);
             }
         }
         self.cloths = loom.and_then(Loom::ends);
@@ -1720,17 +1719,13 @@ impl Model {
     }
 }
 
-/// How what the cloth of a *part* that stands still is stepped in comes into the view: Anno 1800
-/// steps it where it is in the world, Anno 117 in its own space.
+/// How the space of its own, in which the cloth of a *part* that stands still is stepped, comes into the view.
 fn hanging(part: &Part, which: Which) -> [f64; 16] {
     let mut side = UNMOVED;
     if is_mirrored(which) {
         side[0] = -1.0;
     }
-    match which {
-        Which::Anno1800 => side,
-        Which::Anno117 => times(&side, &part.place.matrix()),
-    }
+    times(&side, &part.place.matrix())
 }
 
 /// Tell for every corner of *mesh* where on the texture it is by the map of its group. How many

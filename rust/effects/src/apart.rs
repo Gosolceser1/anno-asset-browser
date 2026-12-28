@@ -7,6 +7,7 @@ use std::sync::Arc;
 use crate::air::{Air, Wave};
 use crate::barrage::{Barrage, Cannon};
 use crate::clock::{Clock, Times};
+use crate::drawn::{Drawn, Draws};
 use crate::eruption::{Eruption, Volcano};
 use crate::falling::{Landing, landing};
 use crate::flight::Flight;
@@ -43,6 +44,7 @@ const HOLE_OPENS: f64 = 0.5; // seconds before the first piece goes the black ho
 const HOLE_SHUTS: f64 = 0.22; // and so many after the last one it is shut
 const HOLE_WIDE: [f64; 2] = [0.022, 0.06]; // of the model's size: half as wide it is, first and last
 const HOLE_BACK: [f64; 3] = [0.1, 0.55, 0.25]; // of the way back: it opens, begins to shut, takes
+const HOLE_GLOWS: f64 = 0.3; // of all that it swallows: so much of it makes its disc glow in full
 const WIND_COMES: f64 = 0.7; // seconds in which the whirlwind comes, before the first piece goes,
 const WIND_GOES: f64 = 0.4; // and the share of the way back in which it goes
 const RUMBLES: [f64; 2] = [1.2, 0.5]; // seconds until the ground shakes as hard as it does, and
@@ -156,6 +158,16 @@ enum Fire {
     Shells(Barrage),
     Bombs(Raid),
     Rocks(Eruption),
+}
+
+/// The black hole of a show: its middle, half of how wide it is, how bright the disc around it
+/// glows, 0 to 1, and how many seconds that has turned.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hole {
+    pub middle: Way,
+    pub wide: f64,
+    pub fed: f64,
+    pub clock: f64,
 }
 
 /// What the game has to attack a building with; None: it has none, or it is not there.
@@ -485,9 +497,9 @@ impl Apart {
         if let Fire::Shots(volley) = &self.fire { Some(volley) } else { None }
     }
 
-    /// Where the black hole is and half of how wide it is: it opens before the first piece goes,
-    /// grows with what it swallows and shuts behind the last one. Then it lets all out again.
-    pub fn hole(&self, seconds: f64) -> Option<(Way, f64)> {
+    /// The black hole: it opens before the first piece goes, grows with what it swallows and shuts
+    /// behind the last one. Then it lets all out again.
+    pub fn hole(&self, seconds: f64) -> Option<Hole> {
         if !matches!(self.style.kind, Kind::Sucked) || seconds >= self.seconds() {
             return None;
         }
@@ -501,7 +513,23 @@ impl Apart {
         };
         let fed = clamped((then - self.cut_from) / (ends - self.cut_from).max(1e-6));
         let wide = (HOLE_WIDE[0] + (HOLE_WIDE[1] - HOLE_WIDE[0]) * fed) * self.site.scene.size;
-        (open > 0.0).then(|| (self.site.scene.whole.middle(), wide * open))
+        (open > 0.0).then(|| Hole {
+            middle: self.site.scene.whole.middle(),
+            wide: wide * open,
+            fed: smooth(fed / HOLE_GLOWS),
+            clock: then + (seconds - self.times.returns).max(0.0),
+        })
+    }
+
+    /// What draws the dust along that this show raises.
+    pub fn draws(&self) -> Option<Drawn> {
+        let by = match self.style.kind {
+            Kind::Sucked => Draws::Hole,
+            Kind::Whirled => Draws::Whirlwind(1.0),
+            _ => return None,
+        };
+        let scene = &self.site.scene;
+        Some(Drawn { by, middle: scene.whole.middle(), size: scene.size })
     }
 
     /// The clouds of the whirlwind: it comes before the first piece goes and blows itself out while
@@ -513,7 +541,22 @@ impl Apart {
         let (then, gone) = self.times.moment(seconds);
         let shown = smooth((then - self.cut_from + WIND_COMES) / WIND_COMES);
         let clock = then + (seconds - self.times.returns).max(0.0);
-        twister::clouds(&self.site.scene, clock, shown * (1.0 - smooth(gone / WIND_GOES)))
+        twister::clouds(&self.site.scene, clock, shown * (1.0 - smooth(gone / WIND_GOES)), false)
+    }
+
+    /// Whether weapons bring it down.
+    pub fn is_shot(&self) -> bool {
+        !matches!(self.fire, Fire::None)
+    }
+
+    /// The second at which the ground begins to swallow it. None: it does not.
+    pub fn sinks(&self) -> Option<f64> {
+        (self.style.kind == Kind::Swallowed).then_some(self.cut_from)
+    }
+
+    /// The second at which it blows up by itself. None: it does not.
+    pub fn explodes(&self) -> Option<f64> {
+        (self.style.kind == Kind::Blast && !self.is_shot()).then_some(self.cut_from)
     }
 
     /// The guns that fire at it, with the seconds of the show.
@@ -816,7 +859,7 @@ mod tests {
         };
         let of = |name| Apart::new(name, &model, &PLAIN, Weapons::default(), None).unwrap();
         let show = of("Into a black hole");
-        let wide = |at: f64| show.hole(at).map_or(0.0, |own| own.1);
+        let wide = |at: f64| show.hole(at).map_or(0.0, |own| own.wide);
         let ends = show.seconds();
         let is_first = |at: &f64| show.times.moment(*at).0 >= show.cut_from;
         let moments: Vec<f64> = (0..=1000).map(|at| ends * f64::from(at) / 1000.0).collect();

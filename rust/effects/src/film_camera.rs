@@ -233,10 +233,46 @@ impl FilmCamera {
         Some(films.takes_to_show() - films.gone + passes + last.comes - last.early)
     }
 
-    /// Whether the shot goes through what flies: then `look_for_way` has to be called.
+    /// Whether the shot goes through what flies and nobody looks for its way yet: then
+    /// `look_for_way` has to be called.
     pub fn wants_way(&self) -> bool {
         let doing = self.films.as_ref().and_then(|films| films.doing.as_ref());
-        doing.is_some_and(|doing| doing.shot.through)
+        doing.is_some_and(|doing| doing.shot.through && doing.ways.is_none())
+    }
+
+    /// Whether it goes around the model first, or into it: no effect begins before that is over
+    /// (`shows_round` in app/film_camera.py).
+    pub fn shows_round(&self) -> bool {
+        self.films.as_ref().is_some_and(|films| !films.next.is_empty())
+    }
+
+    /// The show that it films is over. A shot that never saw it fly would wait for it for ever:
+    /// it has seen all there was. One that still looks at the model has nothing to film any more.
+    pub fn show_is_over(&mut self) {
+        let Some(films) = &mut self.films else { return };
+        if !films.next.is_empty() {
+            films.go_home();
+        } else if let Some(doing) = &mut films.doing {
+            doing.flies = true;
+        }
+    }
+
+    /// Whether it has its way between the pieces.
+    pub fn flies_through(&self) -> bool {
+        let doing = self.films.as_ref().and_then(|films| films.doing.as_ref());
+        doing.is_some_and(|doing| doing.way.is_some())
+    }
+
+    /// Wait until the way that `look_for_way` looks for is found or given up: for a check without
+    /// a window, whose seconds do not wait for anything. The window never waits.
+    pub fn waits_for_way(&mut self) {
+        let doing = self.films.as_mut().and_then(|films| films.doing.as_mut());
+        let Some(doing) = doing.filter(|doing| doing.way.is_none() && doing.share == 0.0) else {
+            return;
+        };
+        if let Some(way) = doing.ways.as_ref().and_then(|ways| ways.recv().ok()) {
+            doing.way = Some(way);
+        }
     }
 
     /// Film what is on the *stage* with *shot* from the second *now* on.
@@ -285,9 +321,11 @@ impl FilmCamera {
         thread::spawn(move || {
             let ground = aim.stage.ground + EYES * aim.stage.high();
             let (first, last) = (aim.eye(&shot.begins, away), aim.eye(&shot.ends, away));
-            if let Some(found) = through::find(&triangles(), ground, first, last) {
+            let triangles = triangles();
+            if let Some(found) = through::find(&triangles, ground, first, last) {
                 let way = Flown::new(&found);
-                let looks = aim.looks_along(&way, &shot, away);
+                let some = through::some(&triangles, ground);
+                let looks = aim.looks_along(&way, &shot, away, &some);
                 let _ = tell.send((way, looks)); // nobody waits for it when the shot is over
             }
         });
@@ -426,11 +464,12 @@ impl Films {
             return shot.comes;
         }
         let around = self.aim.faces - self.home[0] + shot.begins.around;
-        let turns = (around - self.from.yaw).abs();
+        let there = self.adds_of(eye, shot, away, shot.begins, None);
+        // Down to the street it turns as calmly as round the model.
+        let turns = (around - self.from.yaw).hypot(there.pitch - self.from.pitch);
         if self.had != Adds::default() && !self.placed {
             return shot.comes.max(TURNS_TO * turns); // it has to lose its speed
         }
-        let there = self.adds_of(eye, shot, away, shot.begins, None);
         let near = turns
             + (self.from.zoom - there.zoom).abs()
             + apart(self.from.shift, there.shift) / away;
@@ -521,7 +560,11 @@ impl Films {
     /// One step in the shot itself.
     fn step_shot(&mut self, eye: &Eye, flight: Option<(&dyn Plays, f64)>) -> Option<Adds> {
         let doing = self.doing.as_mut()?;
-        if let Some(way) = doing.ways.as_ref().and_then(|ways| ways.try_recv().ok()) {
+        // A way that is found when the shot has begun already is not taken: the camera would leap
+        // from where it goes round to where the way is by then.
+        if let Some(way) = doing.ways.as_ref().and_then(|ways| ways.try_recv().ok())
+            && doing.share == 0.0
+        {
             doing.way = Some(way);
         }
         let point = doing.subjects.as_ref().and_then(|subjects| subjects.try_recv().ok());
@@ -798,4 +841,98 @@ impl Films {
 fn heeds(share: f64) -> f64 {
     let (seeks, leaves) = (share - SEEKS, share - LETS_GO);
     soft(seeks / (FINDS - SEEKS)) * (1.0 - soft(leaves / (1.0 - LETS_GO)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shape::Block;
+    use crate::shots::EFFECTS;
+
+    /// An effect that takes so many seconds.
+    struct Lasts(f64);
+
+    impl Plays for Lasts {
+        fn told(&self, seconds: f64) -> f64 {
+            (seconds / self.0).clamp(0.0, 1.0)
+        }
+        fn calm(&self) -> f64 {
+            self.0
+        }
+        fn ride(&self, _: f64, last: View) -> View {
+            last
+        }
+    }
+
+    fn eye() -> Eye {
+        Eye {
+            yaw: 0.8,
+            pitch: 0.4,
+            zoom: 1.0,
+            pan: [0.0; 2],
+            center: [0.0, 1.0, 0.0],
+            wide: 1920.0,
+            high: 1080.0,
+            away: 8.0,
+            held: false,
+            framed: true,
+            touched: 0,
+        }
+    }
+
+    /// Also when it only has to go down or up: then it hurried, for it had nothing to go round.
+    #[test]
+    fn it_turns_calmly_to_every_shot() {
+        let block = Block { low: [-2.0, 0.0, -2.0], high: [2.0, 3.0, 2.0] };
+        let (blocks, room, whole, gun, begins) = (vec![block], None, None, None, None);
+        let stage = Stage { block, ground: 0.0, blocks, room, whole, gun, begins };
+        let looks = |eye: &Eye| axes(eye.yaw, eye.pitch)[2];
+        for (name, shot) in EFFECTS.iter().filter(|own| !own.1.rides && !own.1.inside) {
+            for front in [0.8, 2.0, 3.9] {
+                let (mut camera, mut eye) = (FilmCamera::default(), eye());
+                let how = Playing { alone: false, front: Some(front), around: false };
+                camera.play(&mut eye, *shot, stage.clone(), how, 0.0);
+                let (mut before, mut fastest) = (looks(&eye), 0.0_f64);
+                for picture in 1..900 {
+                    camera.step(&mut eye, None, f64::from(picture) / 60.0);
+                    let now = looks(&eye);
+                    fastest = fastest.max(60.0 * length(minus(now, before)).to_degrees());
+                    before = now;
+                }
+                assert!(fastest < 40.0, "{name}, front {front}: {fastest:.0} degrees a second");
+            }
+        }
+    }
+
+    /// Whoever films an effect gives the user's view back, also when that has ended before the
+    /// camera was there, or was ended.
+    #[test]
+    fn it_comes_home_from_every_effect() {
+        let block = Block { low: [-2.0, 0.0, -2.0], high: [2.0, 3.0, 2.0] };
+        let (blocks, room, whole, gun, begins) = (vec![block], None, None, None, None);
+        let stage = Stage { block, ground: 0.0, blocks, room, whole, gun, begins };
+        for around in [false, true] {
+            for (begins, long) in [(20.0, 6.0), (0.0, 3.0), (0.0, 0.1)] {
+                let (mut camera, mut eye) = (FilmCamera::default(), eye());
+                let (home, effect) = ([eye.yaw, eye.pitch, eye.zoom], Lasts(long));
+                let how = Playing { alone: false, front: Some(1.0), around };
+                camera.play(&mut eye, EFFECTS[0].1, stage.clone(), how, 0.0);
+                let (mut now, mut is_over) = (0.0, false);
+                while camera.plays() && now < 60.0 {
+                    now += 1.0 / 60.0;
+                    let flown = now - begins;
+                    if flown >= long && !std::mem::replace(&mut is_over, true) {
+                        camera.show_is_over();
+                    }
+                    let plays = (flown < long).then_some((&effect as &dyn Plays, flown));
+                    camera.step(&mut eye, plays, now);
+                }
+                let told = format!("around: {around}, from {begins} s on for {long} s");
+                assert!(!camera.plays(), "{told}: it does not come home");
+                for (own, was) in [eye.yaw, eye.pitch, eye.zoom].into_iter().zip(home) {
+                    assert!((own - was).abs() < 1e-9, "{told}: {own} is not {was}");
+                }
+            }
+        }
+    }
 }

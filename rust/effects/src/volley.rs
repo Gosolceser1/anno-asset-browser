@@ -78,6 +78,14 @@ impl Volley {
         first.map(|own| (own.hits, own.place))
     }
 
+    /// When and where that one is seen first.
+    pub fn first_comes(&self) -> Option<(f64, Way)> {
+        let first = self.lanes.iter().min_by(|one, two| one.hits.total_cmp(&two.hits))?;
+        let far = FAR * self.size;
+        let place = std::array::from_fn(|axis| first.place[axis] - first.way[axis] * far);
+        Some((first.hits - FAR / FAST, place))
+    }
+
     /// Those that are in the air then.
     pub fn at(&self, seconds: f64) -> Vec<Shot> {
         let flies = |lane: &Lane| {

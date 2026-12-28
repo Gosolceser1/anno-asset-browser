@@ -4,6 +4,7 @@ use std::f64::consts::TAU;
 
 use anno_effects::billows::{self, Course};
 use anno_effects::chips::COMES;
+use anno_effects::drawn::Drawn;
 use anno_effects::dust::{Body, Dust, Moment, Scenery, around, bodies, clear_view};
 use anno_effects::film_camera::Plays;
 use anno_effects::marks;
@@ -239,6 +240,8 @@ pub struct Raises {
     wet: Option<Wet>,
     /// The clouds of a whirlwind now.
     twister: Vec<twister::Cloud>,
+    /// What draws the dust along.
+    drawn: Option<Drawn>,
 }
 
 impl Raises {
@@ -265,7 +268,7 @@ impl Raises {
         let chance = 0x9E37_79B9_7F4A_7C15;
         let (dust, throws) = (Dust::default(), Vec::new());
         let wet = stuff.splashes.as_ref().map(|_| Wet::default());
-        let twister = Vec::new();
+        let (twister, drawn) = (Vec::new(), show.draws());
         Some(Self {
             tints,
             dust,
@@ -277,6 +280,7 @@ impl Raises {
             throws,
             wet,
             twister,
+            drawn,
         })
     }
 
@@ -444,7 +448,8 @@ impl Raises {
 
     /// The clouds as they are now.
     pub fn seen(&mut self, stuff: &Stuff, poses: &[Pose], air: Air) -> Vec<Seen> {
-        let mut found = seen(&mut self.dust, &self.scenery, &self.tints, stuff, poses, air);
+        let of = (&self.tints[..], self.drawn.as_ref());
+        let mut found = seen(&mut self.dust, &self.scenery, of, stuff, poses, air);
         found.extend(self.twister.iter().filter_map(|own| self.whirls(stuff, own, air.0)));
         found
     }
@@ -467,11 +472,12 @@ impl Raises {
 /// The side that the picture is seen from, and the way the wind blows, x and z.
 pub type Air = (f64, [f64; 2]);
 
-/// The clouds of the *dust* as they are now.
+/// The clouds of the *dust* as they are now. *tints*: of the dust of each body, *drawn*: what draws it
+/// along.
 pub fn seen(
     dust: &mut Dust,
     scenery: &Scenery,
-    tints: &[Color],
+    (tints, drawn): (&[Color], Option<&Drawn>),
     stuff: &Stuff,
     poses: &[Pose],
     (yaw, wind): Air,
@@ -483,6 +489,14 @@ pub fn seen(
         let piece = bodies.get(puff.body)?.pieces[0];
         let way = poses.get(piece).map_or([0.0; 3], |own| own.way);
         let place = puff.lowered([x, y, z], way, *ground, clock);
+        let (place, size, thick) = match drawn {
+            Some(own) => {
+                let age = clock - puff.billow.starts;
+                let (place, [size, thick]) = own.along(place, [size, thick], age);
+                (place, size, thick)
+            }
+            None => (place, size, thick),
+        };
         let thick = thick * stuff.thick * clear_view(whole, *ground, place, size, yaw);
         let [red, green, blue] = over(*tints.get(puff.body)?, stuff.churns.shows);
         Some(Seen {

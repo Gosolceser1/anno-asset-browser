@@ -19,10 +19,12 @@ use anno_sound::happens::{Happens, Told as Shot, What, Whose};
 use anno_sound::library::{Asked, Event, Library, Set};
 use anno_sound::mixer::Mixer;
 use anno_sound::player::Player;
+use anno_sound::slowed::Runs;
 
 use super::Reporter;
 use super::does::Does;
 use super::popup::Line;
+use crate::sounding::{Flying, lasting, shots};
 use crate::{heard, journal, tour};
 
 /// Decibels, from the quietest to the loudest. The viewer's choice.
@@ -183,8 +185,18 @@ struct Shows {
     known: HashMap<(Whose, What), Vec<Event>>,
     plays: Option<(Player, Sender<Shot>)>,
     last: Option<Instant>,
-    /// What goes on beside the building.
-    beside: Option<(Player, Stands, Instant)>,
+    beside: Vec<GoesOn>,
+    flying: Flying,
+    /// How the time of the show runs.
+    runs: Runs,
+}
+
+/// What goes on for a while: whose it is, where it is, and when it was told last.
+struct GoesOn {
+    of: (Option<Whose>, What),
+    plays: Player,
+    place: Stands,
+    when: Instant,
 }
 
 /// The thread's side.
@@ -278,7 +290,7 @@ impl Band<'_> {
                 heard::listens(own);
                 if !own {
                     // Nobody looks at them while it is off.
-                    (self.shows.plays, self.shows.beside) = (None, None);
+                    (self.shows.plays, self.shows.beside) = (None, Vec::new());
                 }
             }
             Order::Level(own) => self.level = Some(own),
@@ -319,12 +331,15 @@ impl Band<'_> {
         let library = self.library.as_ref().map(|own| own.1.clone());
         let (Some(library), Some(own)) = (library, self.object.clone()) else { return };
         let is_heard = self.is_on && !self.rests && !self.is_hidden;
+        if let Some((gone, began)) = told.runs {
+            self.shows.runs.sets(gone.map(|own| (own, began)));
+        }
         let volume = self.volume();
         let has_any = !told.needs.is_empty() || !told.told.is_empty();
         if is_heard && has_any {
             self.shows.last = Some(Instant::now());
             if self.shows.plays.is_none() {
-                let (feed, tells) = Happens::new(library.ears());
+                let (feed, tells) = Happens::new(library.ears(), &self.shows.runs);
                 self.shows.plays = Some((Player::new(feed, volume), tells));
             }
         }
@@ -335,24 +350,14 @@ impl Band<'_> {
             self.finds(&library, &own, whose, what);
         }
         for noise in told.told.into_iter().filter(|_| is_heard) {
-            let found = self.finds(&library, &own, noise.whose, noise.what);
-            let mut shots: Vec<Shot> = Vec::new();
-            if noise.what == What::Impact {
-                shots.push(Shot::Ends(noise.number, noise.at)); // of what its flight sounds like
-            }
-            shots.extend(found.iter().map(|own| {
-                let makes = library.makes(own, "", noise.place);
-                let is_cut = noise.what == What::Launch && library.rules().hit_ends_launch();
-                match own.is_looped {
-                    true => Shot::Begins(noise.number, makes, noise.at),
-                    false if is_cut => Shot::Flies(noise.number, makes, noise.at),
-                    false => Shot::Once(makes, noise.at),
-                }
-            }));
+            let found = self.finds(&library, &own, noise.whose.clone(), noise.what);
+            let found = found.to_vec();
+            let shots = shots(&library, &found, &noise, &mut self.shows.flying);
             let Some((_, tells)) = &self.shows.plays else { continue };
             // The player is there as long as its sender.
             shots.into_iter().for_each(|own| _ = tells.send(own));
         }
+        self.shows.flying.moves(&told.flying);
         if self.shows.last.is_some_and(|own| own.elapsed() > QUIET) {
             (self.shows.plays, self.shows.last) = (None, None);
         }
@@ -360,31 +365,38 @@ impl Band<'_> {
             own.set_volume(volume);
             own.runs(is_heard);
         }
-        self.hums(told.beside, &library, &own, is_heard);
+        self.goes_on(told.beside, &library, &own, is_heard);
     }
 
-    /// The airship of a show, as loud as it is near.
-    fn hums(&mut self, told: Option<heard::Beside>, library: &Arc<Library>, own: &Heard, runs: bool) {
-        let Some(told) = told else {
-            // It is told with every picture; without one for a while the show is over.
-            if self.shows.beside.as_ref().is_some_and(|own| own.2.elapsed() > LEFT) {
-                self.shows.beside = None;
+    /// The airship of a show, its storm or the ground that shakes, as loud as each is told.
+    fn goes_on(
+        &mut self,
+        told: Vec<heard::Beside>,
+        library: &Arc<Library>,
+        own: &Heard,
+        runs: bool,
+    ) {
+        // It is told with every picture; without one for a while it is over.
+        self.shows.beside.retain(|own| own.when.elapsed() <= LEFT);
+        for told in told {
+            let is_it = |own: &GoesOn| (&own.of.0, own.of.1) == told.of();
+            if !self.shows.beside.iter().any(is_it) {
+                let place = Stands::from(told.place);
+                let found = self.finds(library, own, told.whose.clone(), told.what);
+                // Not every object has a sound for it.
+                let found = found.to_vec();
+                let runs = &self.shows.runs;
+                let Some(plays) = lasting(library, &found, &place, runs) else { continue };
+                let (of, plays) = ((told.whose.clone(), told.what), Player::new(plays, 0.0));
+                self.shows.beside.push(GoesOn { of, plays, place, when: told.when });
             }
-            return;
-        };
-        if self.shows.beside.is_none() {
-            let found = self.finds(library, own, Some(told.whose), What::Moves);
-            let place = Stands::from(told.place);
-            let all = found.iter().map(|own| library.makes(own, "", place.clone())(0.0)).collect();
-            let plays = Player::new(Mixer::new(all, library.ears()), 0.0);
-            self.shows.beside = Some((plays, place, told.when));
-        }
-        let volume = self.volume() * told.loud;
-        if let Some((own, place, when)) = &mut self.shows.beside {
-            place.moves(told.place);
-            *when = told.when;
-            own.set_volume(volume);
-            own.runs(runs);
+            let volume = self.volume() * told.loud;
+            if let Some(own) = self.shows.beside.iter_mut().find(|own| is_it(own)) {
+                own.place.moves(told.place);
+                own.when = told.when;
+                own.plays.set_volume(volume);
+                own.plays.runs(runs);
+            }
         }
     }
 
@@ -477,7 +489,7 @@ impl Band<'_> {
         if let (Some((_, own)), Some(view)) = (&self.library, view) {
             own.looks(view);
         }
-        let share = now.as_ref().map_or(1.0, |own| own.share);
+        let share = now.as_ref().map_or(1.0, |own| own.works);
         let volume = self.volume();
         if let Some(own) = &self.ambience {
             own.set_volume(volume * share);

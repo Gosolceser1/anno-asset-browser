@@ -1,5 +1,6 @@
 //! Reading the game's files, called from Python through ctypes.
 pub mod animation;
+pub mod account_117;
 pub mod archive;
 pub mod assets;
 pub mod atmosphere_117;

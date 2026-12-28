@@ -67,12 +67,19 @@ impl Rows {
     }
 }
 
+/// glMultiDrawElementsIndirectCount: how many draws there are stands in a buffer of the card.
+type Counted = unsafe extern "system" fn(u32, u32, *const c_void, isize, i32, i32);
+
 macro_rules! more {
     ($($name:ident($($kind:ty),*) $(-> $gives:ty)?;)*) => {
         /// The functions that not every card has.
         #[allow(non_snake_case)]
         #[derive(Clone, Copy)]
-        pub struct More { $(pub(crate) $name: unsafe extern "system" fn($($kind),*) $(-> $gives)?,)* }
+        pub struct More {
+            $(pub(crate) $name: unsafe extern "system" fn($($kind),*) $(-> $gives)?,)*
+            /// Of OpenGL 4.6; None: the draws that are left out stay, as empty ones.
+            counted: Option<Counted>,
+        }
 
         impl More {
             /// None: the driver has not all of them.
@@ -88,7 +95,15 @@ macro_rules! more {
                         *const c_void,
                         unsafe extern "system" fn($($kind),*) $(-> $gives)?,
                     >(there) }
-                },)* })
+                },)*
+                    counted: {
+                        let there = find("glMultiDrawElementsIndirectCount");
+                        // As above.
+                        (!there.is_null()).then(|| unsafe {
+                            std::mem::transmute::<*const c_void, Counted>(there)
+                        })
+                    },
+                })
             }
         }
     };
@@ -449,7 +464,17 @@ impl Table {
         }
     }
 
-    /// Let *sort* change the draws that it has taken: their buffer on the card.
+    /// Room for so *many* draws that a shader makes (`sorts`). They are empty where the card cannot
+    /// be told how many there are.
+    pub fn has_room(&self, gl: &Gl, many: usize) {
+        self.again(gl);
+        let bytes = many * size_of::<Command>();
+        let empty = self.more.counted.is_none().then(|| vec![0_u8; bytes]);
+        let from = empty.as_ref().map_or(std::ptr::null(), |own| own.as_ptr().cast());
+        unsafe { (gl.glBufferData)(INDIRECT_BUFFER, bytes as isize, from, STREAM_DRAW) };
+    }
+
+    /// Let *sort* fill the draws: their buffer on the card.
     pub fn sorts(&self, gl: &Gl, sort: impl FnOnce(&More, u32)) {
         sort(&self.more, self.draws);
         unsafe { (gl.glBindBuffer)(INDIRECT_BUFFER, self.draws) };
@@ -480,6 +505,26 @@ impl Table {
             mesh.bind(gl, is_copied(&run[0]), bound);
             self.draw_all(from..from + run.len());
             from += run.len();
+        }
+    }
+
+    /// Draw what a shader left of that *range*, which stands at its beginning: number *at* of the
+    /// numbers in *counts* says how many. All of them are of copies or none is.
+    pub fn draw_left(
+        &self,
+        gl: &Gl,
+        mesh: &Mesh,
+        (range, is_copied): (Range<usize>, bool),
+        (counts, at): (u32, usize),
+        bound: &mut u32,
+    ) {
+        mesh.bind(gl, is_copied, bound);
+        let Some(draws) = self.more.counted else { return self.draw_all(range) };
+        let from = std::ptr::without_provenance(range.start * size_of::<Command>());
+        unsafe {
+            (gl.glBindBuffer)(PARAMETER_BUFFER, counts);
+            draws(TRIANGLES, UNSIGNED_INT, from, 4 * at as isize, range.len() as i32, 0);
+            (gl.glBindBuffer)(PARAMETER_BUFFER, 0);
         }
     }
 

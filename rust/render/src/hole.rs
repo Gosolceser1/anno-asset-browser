@@ -1,5 +1,6 @@
-//! A black hole in the air: black in its middle, a thin edge of light around it, and what is
-//! behind it bent, out of a copy of the picture. A look of the viewer; the games have none.
+//! A black hole in the air: black in its middle, a thin edge of light around it, what is behind it
+//! bent, out of a copy of the picture, and the glowing disc of what it tears apart. A look of the
+//! viewer; the games have none.
 use crate::gl::*;
 use crate::program::Program;
 use crate::scene::{Settings, Value};
@@ -24,14 +25,16 @@ impl Hole {
         Ok(Self { program, empty })
     }
 
-    /// Draw it at *middle*, half as wide as *wide*, over the scene. *settings*: those of the
-    /// scene; *picture*: a copy of what has been drawn, in the light of the scene.
+    /// Draw it at *middle*, half as wide as *wide*, over the scene. *fed*: how much it has
+    /// swallowed, 0 to 1, with that its disc glows, which has turned for *clock* seconds.
+    /// *settings*: those of the scene; *picture*: a copy of what has been drawn, in its light.
     pub fn draw(
         &mut self,
         gl: &Gl,
         settings: &Settings,
         picture: u32,
         (middle, wide): ([f64; 3], f64),
+        [fed, clock]: [f64; 2],
     ) {
         if wide <= 0.0 {
             return;
@@ -42,7 +45,9 @@ impl Hole {
             self.program.set(gl, settings);
             self.program.set_one(gl, "u_picture", &Value::Ints(1, vec![UNIT as i32]));
             self.program.set_one(gl, "u_middle", &middle);
-            self.program.set_one(gl, "u_wide", &Value::Floats(1, vec![wide as f32]));
+            for (name, own) in [("u_wide", wide), ("u_fed", fed), ("u_clock", clock)] {
+                self.program.set_one(gl, name, &Value::Floats(1, vec![own as f32]));
+            }
             (gl.glActiveTexture)(TEXTURE0 + UNIT);
             (gl.glBindTexture)(TEXTURE_2D, picture);
             (gl.glEnable)(DEPTH_TEST);

@@ -151,6 +151,7 @@ fn turn() -> usize {
 
 impl Kind {
     pub fn read(cfg: &str, game: &Game) -> Result<Self, String> {
+        crate::journal::tells(&format!("what goes off: {cfg}"));
         let play = |sequence| Self::played(cfg, game, sequence);
         if let Some(own) = play(None) {
             return Ok(own);

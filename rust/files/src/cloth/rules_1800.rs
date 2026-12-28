@@ -1,8 +1,8 @@
 //! The numbers of Anno 1800's cloth (`CClothManager`), each from the instruction that loads it: the step 0x141c850e0,
 //! its forces 0x141d86930, its passes 0x141cf0d80 and 0x141c83590, the frame 0x141d863b0, the levels 0x141d88420 and
-//! 0x141c7fe80, the shapes 0x141c85842 and 0x141c89181.
+//! 0x141c7fe80, the shapes 0x141c85842 and 0x141c89181, the simulations that pieces share 0x141e506c5.
 //! Docs: ANNO1800-04-RDM-MESH-SKELETON.md, section 8.
-use super::{Blowing, Gust, Rules};
+use super::{Blowing, Gust, Rules, Tears};
 use crate::game::Which;
 use crate::operands::{loads, place, written};
 use crate::program::Program;
@@ -72,7 +72,25 @@ pub(super) fn read(program: &Program) -> Option<Rules> {
         most: whole(0x1_41D8_65A5, "81fe????????7636", 2)? as usize,
         margin: [one(0x1_41C8_5866, "f30f100d")?, one(0x1_41C8_584A, "f30f1005")?],
         clear: one(0x1_41C8_9181, "f3440f1035")?,
-        shared: 0,
-        tears: None,
+        // mov dword ptr [rsi+48h], shared
+        shared: whole(0x1_41E5_06C5, "c74648????????488bc64883c450", 3)? as usize,
+        tears: tears(program)?,
+        own_until: own_until(program)?,
     })
+}
+
+/// How damage frees a pin: 0x141c8545f to 0x141c85481, its number `shr 7` of the flags of its vertex; and the number of
+/// the middle of an edge, 0x141c85b0f to 0x141c85b22.
+fn tears(program: &Program) -> Option<Tears> {
+    let code = "f30f1015????????f30f101d????????908b0c914c8b8308010000418b0489c1e8073883ab000000772b";
+    let [grows, adds] = loads(program, 0x1_41C8_545F, code, [8, 16])?;
+    let code = "c1e807b9????????0fb6c003c03bc10f42c8c1e107";
+    let most = u32::from_le_bytes(written(program, 0x1_41C8_5B0F, code, [4])?[0]);
+    Some(Tears { grows, adds, most })
+}
+
+/// cmp al, that; jbe; and dl, 0FEh: above it the bit goes that lets a cloth blow by itself.
+fn own_until(program: &Program) -> Option<u8> {
+    let (_, code) = program.located(0x1_41C9_11C2, "3c??760980e2fe8893b0000000")?;
+    Some(code[1])
 }

@@ -85,6 +85,7 @@ pub const ARRAY_BUFFER: u32 = 0x8892;
 pub const ELEMENT_BUFFER: u32 = 0x8893;
 pub const STORAGE_BUFFER: u32 = 0x90D2;
 pub const INDIRECT_BUFFER: u32 = 0x8F3F;
+pub const PARAMETER_BUFFER: u32 = 0x80EE;
 pub const STATIC_DRAW: u32 = 0x88E4;
 pub const STREAM_DRAW: u32 = 0x88E0;
 pub const STREAM_READ: u32 = 0x88E1;

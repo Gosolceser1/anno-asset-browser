@@ -12,17 +12,17 @@ use crate::around::{Around, Situation};
 use crate::bank::{Bank, Source};
 use crate::books;
 use crate::chance::Engine;
-use crate::clip::Clip;
+use crate::clip::{Clip, RATE};
 use crate::cues::{self, Acting, Cue};
 use crate::curves::Values;
 use crate::ear::{Ears, Hearing, Stands, View};
 use crate::happens::{What, Whose};
 use crate::media::Sound;
-use crate::mixer::Makes;
-use crate::rules::{Playing, Rules, Shows};
+use crate::mixer::{Makes, Mixer};
+use crate::rules::{Picked, Playing, Rules, Shows, StandsIn};
 use crate::rules_117;
 use crate::rules_1800;
-use crate::timeline::{Owner, Timeline};
+use crate::timeline::{self, Owner, Timeline};
 use crate::tree::{self, Item, Playback, Rule};
 
 /// Decoded sounds that are kept. The viewer's choice: a building of many layers plays about 85 in two minutes.
@@ -41,6 +41,8 @@ pub struct Library {
     books: OnceLock<Option<books::Library>>,
     /// The one that was used last at the end.
     clips: Mutex<Clips>,
+    /// What most objects have for something that happens: see `usual`.
+    usual: Mutex<HashMap<What, Vec<i64>>>,
     /// What went wrong and was not told yet.
     problems: Mutex<Vec<String>>,
 }
@@ -51,8 +53,20 @@ pub struct Event {
     pub name: String,
     pub is_looped: bool,
     pub voices: usize,
+    /// So many decibels more than the game plays it: only where the viewer took it for something else.
+    louder: f64,
     playback: Arc<Playback>,
     banks: Arc<Vec<Arc<Bank>>>,
+}
+
+impl Event {
+    /// Of all that it begins only that recording; None: it has none.
+    fn only(mut self, recording: u32) -> Option<Self> {
+        let mut own = (*self.playback).clone();
+        own.items.retain(|own| own.1.voices().iter().any(|own| own.source.media == recording));
+        (self.voices, self.playback) = (own.items.len(), Arc::new(own));
+        (self.voices > 0).then_some(self)
+    }
 }
 
 /// Somebody at an object.
@@ -128,8 +142,8 @@ impl Library {
         let hearing = rules.hearing().map(Arc::new);
         let live = hearing.as_ref().map_or(vec![], |own| own.numbers());
         let problems = Mutex::new(rules.notes());
-        let (books, clips) = (OnceLock::new(), Mutex::default());
-        Ok(Self { game, rules, engine, hearing, live, books, clips, problems })
+        let (books, clips, usual) = (OnceLock::new(), Mutex::default(), Mutex::default());
+        Ok(Self { game, rules, engine, hearing, live, books, clips, usual, problems })
     }
 
     /// The camera of the picture is there now.
@@ -243,24 +257,75 @@ impl Library {
             name: name.clone(),
             is_looped: own.is_looped,
             voices: items.iter().map(|own| own.voices().len()).sum(),
+            louder: 0.0,
             playback: Arc::new(playback),
             banks: Arc::new(banks),
         })
     }
 
+    /// The asset, and which list of it has sounds for that.
+    pub fn list_for(&self, whose: &Whose, what: What) -> Option<(i64, &'static str)> {
+        let index = self.rules.index();
+        let first = |guid: i64| {
+            let has = |list: &&str| !index.sounds(guid, list).is_empty();
+            Some((guid, self.rules.happens(guid, what).iter().copied().find(has)?))
+        };
+        match whose {
+            Whose::Asset(guid) => first(*guid),
+            Whose::File(cfg) => {
+                index.assets_of(&cfg.to_lowercase()).iter().copied().find_map(first)
+            }
+            Whose::Sound(_) => None,
+        }
+    }
+
+    /// The sounds that most objects of the game have for that, which therefore stand for those of the others in a show
+    /// of the viewer.
+    fn usual(&self, what: What) -> Vec<i64> {
+        let mut known = self.usual.lock().unwrap_or_else(PoisonError::into_inner);
+        let counts = || {
+            let mut counts: HashMap<Vec<i64>, usize> = HashMap::new();
+            for own in self.rules.index().shown.keys() {
+                if let Some((guid, list)) = self.list_for(&Whose::File(own.clone()), what) {
+                    *counts.entry(self.rules.index().sounds(guid, list)).or_default() += 1;
+                }
+            }
+            // Of those that as many have the one with the smaller number, so that it is the same each time.
+            counts.into_iter().map(|own| (own.1, std::cmp::Reverse(own.0))).max()
+        };
+        let known = known.entry(what).or_insert_with(|| counts().map_or(vec![], |own| own.1.0));
+        known.clone()
+    }
+
     /// The sounds of an asset for something that happens, ready to be played in time.
     pub fn happens(&self, whose: &Whose, what: What, around: &Around) -> Vec<Event> {
-        let (index, list) = (self.rules.index(), self.rules.happens(what));
-        let has = |guid: &i64| !index.sounds(*guid, list).is_empty();
-        let own = match whose {
-            Whose::Asset(guid) => Some(*guid),
-            Whose::File(cfg) => index.assets_of(&cfg.to_lowercase()).iter().copied().find(has),
+        let plain = |own: Vec<i64>| own.into_iter().map(|own| Picked::new(own, 0.0)).collect::<Vec<_>>();
+        let (mut sounds, mut values, mut other) = (Vec::new(), Values::default(), None);
+        match (whose, self.list_for(whose, what)) {
+            (Whose::Sound(own), _) => sounds = plain(vec![*own]),
+            (_, Some((own, list))) => {
+                sounds = plain(self.rules.index().sounds(own, list));
+                values = self.rules.values(own, what);
+            }
+            _ => match self.rules.stands_in(what) {
+                StandsIn::Silence => {}
+                StandsIn::Usual => sounds = plain(self.usual(what)),
+                StandsIn::These(own, more) => (sounds, other) = (own.to_vec(), more),
+            },
+        }
+        let (told, mut notes) = (self.told(&values, around), Vec::new());
+        let event = |own: Picked| {
+            let found = self.event(own.sound, &told, &mut notes)?;
+            let found = Event { louder: own.louder, ..found };
+            let Some(recording) = own.only else { return Some(found) };
+            let (name, found) = (found.name.clone(), found.only(recording));
+            if found.is_none() {
+                notes.push(format!("{name}: its recording {recording} is NOT FOUND, not played"));
+            }
+            found
         };
-        let Some(own) = own else { return Vec::new() };
-        let told = self.told(&self.rules.values(own, what), around);
-        let mut notes = Vec::new();
-        let events = index.sounds(own, list).into_iter().filter_map(|guid| self.event(guid, &told, &mut notes));
-        let events: Vec<Event> = events.collect();
+        let mut events: Vec<Event> = sounds.into_iter().filter_map(event).collect();
+        events.extend(other.into_iter().flat_map(|own| self.happens(whose, own, around)));
         notes.into_iter().for_each(|own| self.tells(own));
         events.iter().for_each(|own| self.warm(own));
         events
@@ -268,13 +333,68 @@ impl Library {
 
     /// What begins that event on the object *owner* at *place*.
     pub fn makes(self: &Arc<Self>, own: &Event, owner: &str, place: impl Into<Stands>) -> Makes {
+        self.makes_so_loud(own, owner, place, 1.0)
+    }
+
+    /// The same, but so *loud*: 1 is as the game has it.
+    pub fn makes_so_loud(
+        self: &Arc<Self>,
+        own: &Event,
+        owner: &str,
+        place: impl Into<Stands>,
+        loud: f64,
+    ) -> Makes {
         let (library, banks) = (self.clone(), own.banks.clone());
-        let clips: crate::timeline::Clips = Arc::new(move |own| library.clip(&own.source, &banks));
-        let owner = Owner { name: owner.to_owned(), place: place.into(), hearing: self.hearing.clone() };
+        let clips: timeline::Clips = Arc::new(move |own| library.clip(&own.source, &banks));
+        let (name, hearing) = (owner.to_owned(), self.hearing.clone());
+        let loud = loud * 10_f64.powf(own.louder / 20.0);
+        let owner = Owner { name, place: place.into(), hearing, loud };
         let (playback, engine) = (own.playback.clone(), self.engine.clone());
         Arc::new(move |start| {
             Timeline::new(&playback, start, engine.clone(), clips.clone(), owner.clone())
         })
+    }
+
+    /// The same from its end to its beginning: it swells up, and after so many seconds comes the blow with which it
+    /// begins. For a show of the viewer in which an explosion runs backwards.
+    pub fn makes_backwards(
+        self: &Arc<Self>,
+        own: &Event,
+        place: impl Into<Stands>,
+        (loud, seconds): (f64, f64),
+    ) -> Option<Makes> {
+        let plays = self.makes(own, "", [0.0; 3])(0.0);
+        let mut mixer = Mixer::new(vec![plays], Ears::default());
+        let mut frames = mixer.render((seconds * f64::from(RATE)) as usize, 1.0);
+        frames.reverse();
+        // It comes out of the silence.
+        let rises = frames.len() / 2;
+        for (number, own) in frames.iter_mut().enumerate().take(rises) {
+            let share = (number as f64 / rises as f64).powi(2);
+            *own = own.map(|own| (f64::from(own) * share) as i16);
+        }
+        let clip = Clip { rate: RATE, frames: frames.into(), is_mono: false };
+        let clips: timeline::Clips = Arc::new(move |_| Some(clip.clone()));
+        // All of it is one voice now, which gets quieter with the distance as the first one of them.
+        let first = own.playback.voices().first().copied()?.clone();
+        let (wait, loops, loops_range) = (tree::Wait::default(), 1, [0; 2]);
+        let (volume_ranges, pitch_ranges) = (Vec::new(), Vec::new());
+        let own = tree::Voice {
+            wait,
+            loops,
+            loops_range,
+            volume: 0.0,
+            volume_ranges,
+            pitch: 0.0,
+            pitch_ranges,
+            ..first
+        };
+        let playback = tree::Playback { items: vec![(0.0, Item::Voice(own.into()))], notes: vec![] };
+        let (name, hearing) = (String::new(), self.hearing.clone());
+        let owner = Owner { name, place: place.into(), hearing, loud };
+        Some(Arc::new(move |start| {
+            Timeline::new(&playback, start, None, clips.clone(), owner.clone())
+        }))
     }
 
     /// Decode what a sequence is going to begin, as it has to come in time.
@@ -413,8 +533,11 @@ impl Library {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::*;
     use crate::curves::{self, Drives};
+    use crate::shape::{drawn, shape};
     use anno_files::clock::{Part, Period};
 
     /// The middle of each part of the day.
@@ -432,9 +555,8 @@ mod tests {
         View { place: [0.0, high, away], ahead: [0.0, -high / long, -away / long] }
     }
 
-    /// ANNO_GAMES: folders of games, `;` between them. The sounds that objects have from the start and that the values
-    /// make silent, at rest and at work, and those at work that no camera hears.
-    /// What the weapons and buildings of both games have.
+    /// ANNO_GAMES: folders of games, `;` between them. What the weapons and buildings of both games have, and what a show
+    /// plays on what has nothing.
     #[test]
     #[ignore = "reads the installed games"]
     fn what_shows_have_to_play() {
@@ -455,25 +577,60 @@ mod tests {
                     (file(ship), What::Moves),
                 ]
             } else {
+                let rock = "data/dlc01/graphics/library/effects/smoke/smoke_volcano_rock_01.cfg";
+                let rock = || Whose::File(rock.into());
+                // The stone of the onager has no launch: that sound stands in the track with which the onager fires.
                 vec![
                     (Whose::Asset(26295), What::Launch),
                     (Whose::Asset(26295), What::Impact),
-                    (Whose::Asset(149382), What::Launch),
-                    (Whose::Asset(149382), What::Impact),
+                    (Whose::Sound(50223), What::Launch),
+                    (rock(), What::Launch),
+                    (rock(), What::Impact),
                 ]
             };
             for (whose, what) in asks {
                 let found = own.happens(whose, *what, &Around::default());
                 let names: Vec<_> = found.iter().map(|own| (&own.name, own.is_looped, own.voices)).collect();
                 eprintln!("{what:?} of {whose:?}: {names:?}");
-                assert!(!names.is_empty() || *what == What::Launch);
+                assert_eq!(names.is_empty(), (whose, what) == (&Whose::Asset(26295), &What::Launch));
             }
-            // How many of the objects have a sound for a ruin.
+            // How many of the objects have a sound for it, and from which list.
             let index = own.rules().index();
             let all: Vec<&String> = index.shown.keys().filter(|own| own.contains("/buildings/")).collect();
-            let list = own.rules().happens(What::Ruined);
-            let has = all.iter().filter(|own| !index.sounds_of(own, list).is_empty()).count();
-            eprintln!("{list}: {has} of {} buildings; problems {:?}", all.len(), own.problems());
+            let mut has_all = true;
+            // What is played by an object that has none of its own.
+            let nobody = Whose::Asset(0);
+            use What::{Blows, Built, Burns, Explodes, Knocks, Lands, Pulls, Ruined, Shakes, Shot, Upgraded};
+            for what in [Built, Upgraded, Ruined, Shot, Explodes, Burns, Shakes, Lands, Knocks, Blows, Pulls] {
+                let begins = std::time::Instant::now();
+                let found = own.happens(&nobody, what, &Around::default());
+                let took = begins.elapsed().as_millis();
+                let names: Vec<_> = found.iter().map(|own| (&own.name, own.is_looped, own.voices, own.louder)).collect();
+                eprintln!("{what:?} without a list: {names:?}, found in {took} ms");
+                assert!(found.iter().any(|own| own.voices > 0), "{what:?} is silent");
+            }
+            for what in [Built, Upgraded, Ruined, Shot, Explodes, Burns, Shakes] {
+                let (mut lists, mut names) = (BTreeMap::new(), BTreeMap::new());
+                for cfg in &all {
+                    let whose = Whose::File((*cfg).clone());
+                    let Some((guid, list)) = own.list_for(&whose, what) else { continue };
+                    *lists.entry((list, index.has_ruin(guid))).or_insert(0) += 1;
+                    for one in own.happens(&whose, what, &Around::default()) {
+                        let known = names.entry(one.name.clone());
+                        known.or_insert((0, one.voices, one.is_looped)).0 += 1;
+                    }
+                }
+                let count: usize = lists.values().sum();
+                let many = all.len();
+                eprintln!("{what:?}: {count} of {many}; list and whether it has a ruin: {lists:?}");
+                names.iter().for_each(|own| eprintln!("  {own:?}"));
+                // Some only set a state, of the music: those have no voice. The ground of Anno 1800 never shakes, and in
+                // Anno 117 nothing explodes.
+                let is_heard = names.values().any(|own: &(usize, usize, bool)| own.1 > 0);
+                has_all &= is_heard != (what == if is_old { Shakes } else { Explodes });
+            }
+            eprintln!("problems {:?}", own.problems());
+            assert!(has_all, "nothing to play");
         }
     }
 
@@ -605,6 +762,8 @@ mod tests {
         }
     }
 
+    /// ANNO_GAMES as above. The sounds that objects have from the start and that the values make silent, at rest and at
+    /// work, and those at work that no camera hears.
     #[test]
     #[ignore]
     fn the_sounds_that_are_silent() {
@@ -773,6 +932,99 @@ mod tests {
             let [plain, more] = took.map(|own| own * 1000.0 / sounds as f64);
             println!("TIME for each second: {plain:.2} ms, with filters {more:.2} ms");
             println!("PROBLEMS {:?}", own.problems());
+        }
+    }
+
+    /// ANNO_GAMES as above; ANNO_WORDS: parts of names, with | between them. What to choose from: each sound called so,
+    /// whether it goes on, how many voices it has, and how long and how loud they are at most; then the middle of what
+    /// `shape` says of its first ones, with their own volume. ANNO_VALUES, if it is there: what the game tells them, as
+    /// 3118680173=1|587070286=20. ANNO_DRAWS: a folder for a picture of the first one, its tones over the time.
+    /// ANNO_MADE_OF: only those with a recording that is called so, as wind|gale.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn what_sounds_are_called_so() {
+        /// What the makers of the game called each recording: the list that is shipped beside the banks says it.
+        fn recordings(game: &Game) -> HashMap<u32, String> {
+            let folder = "data/sound/generatedsoundbanks/windows";
+            let raw = game.bytes(&format!("{folder}/soundbanksinfo.json")).unwrap();
+            let text = String::from_utf8_lossy(&raw);
+            let quoted = |own: &str| own.split('"').nth(1).map(String::from);
+            let name = |own: &str| {
+                let id = quoted(own)?.parse().ok()?;
+                let called = quoted(own.split_once("\"ShortName\":")?.1)?;
+                Some((id, called.rsplit(['\\', '/']).next()?.trim_end_matches(".wav").to_owned()))
+            };
+            text.split("\"Id\":").skip(1).filter_map(name).collect()
+        }
+        let made_of = std::env::var("ANNO_MADE_OF").unwrap_or_default().to_lowercase();
+        let words = std::env::var("ANNO_WORDS").unwrap().to_lowercase();
+        let values = std::env::var("ANNO_VALUES").unwrap_or_default();
+        let value = |own: &str| {
+            let (key, own) = own.split_once('=')?;
+            Some((key.parse().ok()?, own.parse().ok()?))
+        };
+        let values = values.split('|').filter_map(value).collect();
+        let told = Situation { values, ..Situation::default() };
+        let draws = std::env::var("ANNO_DRAWS").ok();
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let own = Library::open(Path::new(folder)).unwrap();
+            let index = own.rules().index();
+            let has = |name: String| words.split('|').any(|own| name.contains(own));
+            let is_asked = |name: &str| has(name.to_lowercase());
+            let mut all: Vec<_> = index.audio.iter().filter(|own| is_asked(&own.1.name)).collect();
+            all.sort_unstable_by(|one, two| one.1.name.cmp(&two.1.name));
+            println!("CALLED {folder}: {} of {}", all.len(), index.audio.len());
+            let recordings = recordings(&own.game);
+            println!("{} recordings have a name", recordings.len());
+            for (guid, audio) in all {
+                let Some(event) = own.event(*guid, &told, &mut Vec::new()) else { continue };
+                let voices = event.playback.voices();
+                let called = voices.iter().filter_map(|own| recordings.get(&own.source.media));
+                let mut called: Vec<_> = called.map(|own| own.trim_end_matches(|own: char| own.is_ascii_digit())).collect();
+                called.sort_unstable();
+                called.dedup();
+                let is_wanted = |name: &str| made_of.split('|').any(|own| name.to_lowercase().contains(own));
+                called.retain(|name| is_wanted(name));
+                if !made_of.is_empty() && called.is_empty() {
+                    continue;
+                }
+                let clip = |voice: &crate::tree::Voice| own.clip(&voice.source, &event.banks);
+                let clips = voices.iter().filter_map(|voice| clip(voice));
+                let longest = clips.map(|own| own.seconds()).fold(0.0, f64::max);
+                let loudest = voices.iter().map(|own| own.volume).fold(f64::NEG_INFINITY, f64::max);
+                let (name, goes) = (&audio.name, if event.is_looped { "goes on" } else { "once" });
+                let many = format!("{} voices, {longest:.1} s, {loudest:.0} dB", event.voices);
+                if voices.len() < 9 {
+                    for (number, voice) in voices.iter().enumerate() {
+                        let Some(clip) = clip(voice) else { continue };
+                        let (media, volume) = (voice.source.media, voice.volume);
+                        let called = recordings.get(&media).map_or("no name", String::as_str);
+                        let made = shape(&clip).map(|own| (own * 100.0).round() / 100.0);
+                        println!("  voice {number}: {media} {called}, {volume:.0} dB, shape {made:?}");
+                    }
+                }
+                let first = voices.iter().take(12).filter_map(|voice| Some((clip(voice)?, voice.volume)));
+                let first: Vec<_> = first.collect();
+                if let Some((folder, (clip, volume))) = draws.as_ref().zip(first.first()) {
+                    let (wide, all) = drawn(clip, *volume, 12.0);
+                    let file = format!("{folder}/{guid}_{}.png", &name[name.len().saturating_sub(40)..]);
+                    std::fs::write(file, anno_files::png::packed(&all, wide, 1).unwrap()).unwrap();
+                }
+                let mut made: [Vec<f64>; 6] = Default::default();
+                for (clip, volume) in first {
+                    let [low, middle, high, at, until, loud] = shape(&clip);
+                    let all = [low, middle, high, at, until, loud + volume];
+                    made.iter_mut().zip(all).for_each(|(own, one)| own.push(one));
+                }
+                let [low, middle, high, at, until, loud] = made.map(|mut own| {
+                    own.sort_unstable_by(f64::total_cmp);
+                    own.get(own.len() / 2).copied().unwrap_or(f64::NAN)
+                });
+                let below = format!("below 120/500/2000 Hz {low:.2} {middle:.2} {high:.2}");
+                let when = format!("loudest at {at:.2} s, over at {until:.2} s, {loud:.0} dB");
+                called.truncate(8);
+                println!("CALL {guid} {name}: {goes}, {many}; {below}; {when}; made of {}", called.join(", "));
+            }
         }
     }
 

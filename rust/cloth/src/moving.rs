@@ -1,9 +1,14 @@
 //! One cloth on its object: what blows on it, and its steps. What a step of the solver does is in `solver`; here is
 //! what the games give it: gravity, the wind of the session or its own, and less of both in long pictures
-//! (0x141d86930 in Anno1800.exe, 0x1425322c0 in the analysed Anno117.exe).
+//! (0x141d86930 in Anno1800.exe, 0x142533410 in Anno117.exe).
+//!
+//! Both games step a cloth in its own space, where it hangs as in its file, and turn what blows on it there with the
+//! object in each picture: Anno 1800 puts the inverse of the matrix of its object into the simulation (0x141d8869d to
+//! 0x141d886c7) and turns gravity and wind with it, as strong as they are (0x141c830a0); Anno 117 does the same
+//! (0x14acf74e2 to 0x14acf750a). A simulation that several pieces show has no direction of its own and stays unturned
+//! (0x141e50f37; 0x142531a45), and the piece that is drawn last says what blows on it (0x141d881e9; 0x1425345d8).
 use anno_files::cfg::{Place as Stands, rotated};
 use anno_files::cloth::{Gust, Kind, Rules, Shape, Sheet as Says};
-use anno_files::game::Which;
 
 use crate::mesh::Sheet;
 use crate::solver::{Carry, Cloth, Collider, Form, Mesh, Place, Point, Step, add, cross, dot, times};
@@ -21,11 +26,13 @@ pub struct Felt {
     /// Of the air of a blast, as strong as a wind.
     pub push: Point,
     pub speed: Point,
-    pub down: Point,
+    /// Where the three axes of the game go there.
+    pub axes: [Point; 3],
     /// It lies on the ground, which carries it and takes the wind from it.
     pub lies: bool,
 }
 
+#[derive(Clone)]
 pub struct Moving {
     /// The same cloth on each level, the coarsest first. The finest is also what is shown.
     levels: Vec<Cloth>,
@@ -38,16 +45,17 @@ pub struct Moving {
     rules: Rules,
     gravity: f64,
     wind: f64,
-    /// Which way it blows by itself, if it does.
+    /// Which way it blows by itself, as seen from it, if it does.
     own_way: Option<Point>,
-    /// Where it is, for the wave of the wind.
-    origin: Point,
-    /// From the world into the space of its particles, by columns; None: they are in the world.
+    /// Where the piece that it blows on stands in the game.
+    stands: Carry,
+    /// From the game into the space of its particles, by rows; None: pieces that stand in different ways show it.
     back: Option<[Point; 3]>,
     seconds: f64,
     speed: Point,
-    /// How damaged its object is, if that tears it.
-    damage: Option<u8>,
+    /// How damaged its object is, and whether that tears it.
+    damage: u8,
+    tears: bool,
     /// How often it began anew.
     pub resets: usize,
 }
@@ -69,18 +77,31 @@ fn length(own: Point) -> f64 {
     dot(own, own).sqrt()
 }
 
-/// *shape*, which a cloth that stands at *place* hangs on, where that puts it. *margin*: how far off the cloth stays.
-fn collider(shape: &Shape, place: &Stands, margin: f64, clear: f64) -> Collider {
-    let size = place.scale[0].abs();
-    let mut own = *place;
-    own.then(Stands { position: shape.at, rotation: shape.turn, scale: [shape.scale; 3] });
-    let (at, scale) = (own.position, shape.scale * size);
-    let turned = |way: Point| rotated(own.rotation, way);
-    let margin = margin * size;
+/// Where what stands so is in the game: its three axes and its place.
+pub fn carry(own: &Stands) -> Carry {
+    let [a, b, c] = columns(own);
+    [a, b, c, own.position]
+}
+
+/// What brings the game into the space of what stands so, by rows; None: that is flat, and nothing of it is seen.
+fn inverse([a, b, c, _]: &Carry) -> Option<[Point; 3]> {
+    let size = dot(*a, cross(*b, *c));
+    (size != 0.0).then(|| [cross(*b, *c), cross(*c, *a), cross(*a, *b)].map(|own| times(own, 1.0 / size)))
+}
+
+/// A *way* of what stands so, as the game sees it.
+fn out_of([a, b, c, _]: &Carry, way: Point) -> Point {
+    add(add(times(*a, way[0]), times(*b, way[1])), times(*c, way[2]))
+}
+
+/// *shape*, which a cloth hangs on, in the space of the cloth. *margin*: how far off the cloth stays.
+fn collider(shape: &Shape, margin: f64, clear: f64) -> Collider {
+    let (at, scale) = (shape.at, shape.scale);
+    let turned = |way: Point| rotated(shape.turn, way);
     let (form, radius, clear) = match shape.kind {
         Kind::Plane => {
             let up = turned([0.0, 1.0, 0.0]);
-            (Form::Plane { up, height: dot(up, at) }, 0.0, clear * size)
+            (Form::Plane { up, height: dot(up, at) }, 0.0, clear)
         }
         Kind::Sphere => (Form::Sphere { centre: at }, scale + margin, clear),
         Kind::Cylinder { length, radius } => {
@@ -98,16 +119,14 @@ fn collider(shape: &Shape, place: &Stands, margin: f64, clear: f64) -> Collider 
 }
 
 /// One level of the cloth *sheet* (`Moving::of`).
-fn cloth(sheet: &Sheet, says: &Says, stands: &Stands, rules: &Rules) -> Option<Cloth> {
-    let in_world = rules.which == Which::Anno1800;
+fn cloth(sheet: &Sheet, says: &Says, rules: &Rules) -> Option<Cloth> {
     // The lengths are those of the .rdm however large it stands there: the pass 0x141cf0d80 takes them from
     // what all cloths of that file share.
     let squares = sheet.squares();
     let longest = squares.iter().copied().fold(0.0, f64::max).sqrt();
     let [most, growth] = rules.margin;
     let margin = (rules.half * longest).min(most / growth.powi(sheet.level as i32 - 1));
-    let place = if in_world { *stands } else { Stands::default() };
-    let shapes = says.shapes.iter().map(|own| collider(own, &place, margin, rules.clear));
+    let shapes = says.shapes.iter().map(|own| collider(own, margin, rules.clear));
     Cloth::of(Mesh {
         colliders: shapes.collect(),
         vertices: sheet.particle.len() as f64,
@@ -115,7 +134,7 @@ fn cloth(sheet: &Sheet, says: &Says, stands: &Stands, rules: &Rules) -> Option<C
         slack: rules.slack,
         squares,
         faces: sheet.faces(),
-        rest: if in_world { sheet.rest.iter().map(|&own| at(stands, own)).collect() } else { sheet.rest.clone() },
+        rest: sheet.rest.clone(),
         edges: sheet.edges.clone(),
         pinned: sheet.pinned.clone(),
         tears: sheet.tears.clone(),
@@ -125,21 +144,12 @@ fn cloth(sheet: &Sheet, says: &Says, stands: &Stands, rules: &Rules) -> Option<C
 }
 
 impl Moving {
-    /// The cloth *sheet* of a CLOTH that *says* so and stands at *stands*: Anno 1800 has its particles in the world
-    /// (`placed`), Anno 117 in the cloth's own space. *is_shared*: other pieces show it too, so it is not turned
-    /// (0x1425308ed). None: it cannot move.
-    pub fn of(sheet: &Sheet, says: &Says, stands: &Stands, rules: &Rules, is_shared: bool) -> Option<Self> {
-        let in_world = rules.which == Which::Anno1800;
-        let turned = if is_shared { Stands::default() } else { *stands };
-        let [a, b, c] = columns(&turned);
-        let size = dot(a, cross(b, c));
-        if size == 0.0 {
-            return None;
-        }
-        let along = [says.direction.cos(), 0.0, says.direction.sin()];
-        let way = add(add(times(a, along[0]), times(b, along[1])), times(c, along[2]));
+    /// The cloth *sheet* of a CLOTH that *says* so and stands at *stands* in the game (`carry`). *is_shared*: other
+    /// pieces show it too. None: it cannot move.
+    pub fn of(sheet: &Sheet, says: &Says, stands: &Carry, rules: &Rules, is_shared: bool) -> Option<Self> {
+        let back = if is_shared { None } else { Some(inverse(stands)?) };
         let all = || sheet.coarser.iter().chain([sheet]);
-        let levels: Vec<Cloth> = all().map(|own| cloth(own, says, stands, rules)).collect::<Option<_>>()?;
+        let levels: Vec<Cloth> = all().map(|own| cloth(own, says, rules)).collect::<Option<_>>()?;
         Some(Self {
             level: levels.len() - 1,
             levels,
@@ -148,14 +158,22 @@ impl Moving {
             rules: *rules,
             gravity: says.gravity,
             wind: says.wind,
-            own_way: says.blows_itself.then_some(way),
-            origin: stands.position,
-            back: (!in_world).then(|| [cross(b, c), cross(c, a), cross(a, b)].map(|own| times(own, 1.0 / size))),
+            own_way: says.blows_itself.then(|| [says.direction.cos(), 0.0, says.direction.sin()]),
+            stands: *stands,
+            back,
             seconds: 0.0,
             speed: [0.0; 3],
-            damage: says.tears.then_some(0),
+            damage: 0,
+            tears: says.tears,
             resets: 0,
         })
+    }
+
+    /// The piece that it blows on stands there *now* (`carry`). What is flat is not seen: it stays as it was.
+    pub fn stands(&mut self, now: &Carry) {
+        let Some(back) = inverse(now) else { return };
+        self.stands = *now;
+        self.back = self.back.map(|_| back);
     }
 
     /// Go on by *seconds* in that *wind*, in the space of the game (x and z, as long as it is strong). *felt*: None:
@@ -182,8 +200,8 @@ impl Moving {
             weight: self.rules.ease.powf(self.rules.ease_rate * seconds),
             passes: self.passes[self.level].0,
         };
-        if let (Some(damage), Some(rule)) = (self.damage, &self.rules.tears) {
-            self.levels[self.level].torn(damage, rule);
+        if self.tears {
+            self.levels[self.level].torn(self.damage, &self.rules.tears);
         }
         self.levels[self.level].step(&step);
         if felt.is_some_and(|own| own.lies) {
@@ -194,7 +212,7 @@ impl Moving {
 
     /// Its object has that much *damage* now.
     pub fn damaged(&mut self, damage: u8) {
-        self.damage = self.damage.map(|_| damage);
+        self.damage = damage;
     }
 
     /// `Cloth::carries`, for the steps to come.
@@ -254,11 +272,17 @@ impl Moving {
         }
     }
 
-    /// Gravity and wind of this step.
+    /// The way it blows by itself now; None: it blows in the weather.
+    fn own_wind(&self) -> Option<Point> {
+        self.own_way.filter(|_| self.damage <= self.rules.own_until)
+    }
+
+    /// Gravity and wind of this step, as the game sees them.
     fn forces(&self, seconds: f64, [x, z]: [f64; 2]) -> (Point, Point) {
         let (rules, now) = (&self.rules, self.seconds);
-        let (fall, blows) = match self.own_way {
+        let (fall, blows) = match self.own_wind() {
             Some(way) => {
+                let way = out_of(&self.stands, way);
                 let (strength, own) = rules.own;
                 let own = gust(&own, (own.pace * now).sin(), (own.beat * now).sin());
                 ([0.0; 3], times(way, strength * (1.0 + strength * own)))
@@ -267,7 +291,7 @@ impl Moving {
                 let own = &rules.blowing;
                 let strong = x.hypot(z);
                 let [nx, nz] = if strong > 0.0 { [x / strong, z / strong] } else { [0.0; 2] };
-                let [ox, _, oz] = self.origin;
+                let [ox, _, oz] = self.stands[3];
                 let over_x = (ox / own.wide[0] + own.drift * now).sin().abs();
                 let over_z = (oz / own.wide[1] + own.drift * now).cos().abs();
                 let first = (nx * ox + nz * oz + own.gust.pace * now).sin().abs();
@@ -296,7 +320,13 @@ impl Moving {
                 (*fall, *blows) = ([0.0; 3], [0.0; 3]);
                 return;
             }
-            *fall = times(own.down, length(*fall));
+            // The weather stays where it is when the piece turns; what it blows by itself goes along.
+            let [a, b, c] = own.axes;
+            let turned = |way: Point| out_of(&[a, b, c, [0.0; 3]], way);
+            *fall = turned(*fall);
+            if self.own_wind().is_none() {
+                *blows = turned(*blows);
+            }
             let feels = add(own.push, times(own.speed, -TRAILS));
             *blows = add(*blows, times(feels, self.rules.blowing.scale * self.wind));
         }
@@ -309,6 +339,13 @@ impl Moving {
         let turned = back.map(|row| dot(row, own));
         let long = length(turned);
         if long > 0.0 { times(turned, length(own) / long) } else { own }
+    }
+
+    /// The same cloth as it is now, for one piece alone that stands there: from now on it moves by itself.
+    pub fn alone(&self, stands: &Carry) -> Self {
+        let mut own = self.clone();
+        (own.stands, own.back) = (*stands, inverse(stands).or(self.back));
+        own
     }
 
     /// `Cloth::show`.
@@ -332,12 +369,6 @@ impl Moving {
     }
 }
 
-/// Where the point *own* of what stands so is.
-fn at(stands: &Stands, own: Point) -> Point {
-    let [a, b, c] = columns(stands);
-    add(add(times(a, own[0]), times(b, own[1])), add(times(c, own[2]), stands.position))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -346,7 +377,7 @@ mod tests {
     fn rules() -> Rules {
         let gust = Gust { pace: 1.0, power: 2.0, beat: 1.0, beat_power: 2.0 };
         Rules {
-            which: Which::Anno117,
+            which: anno_files::game::Which::Anno117,
             longest: 0.1,
             reset: 0.5,
             slack: 1.2,
@@ -368,7 +399,8 @@ mod tests {
             margin: [0.25, 1.3],
             clear: 0.0,
             shared: 0,
-            tears: Some(anno_files::cloth::Tears { grows: 1.01, adds: 0.001, most: 257 }),
+            tears: anno_files::cloth::Tears { grows: 1.01, adds: 0.001, most: 257 },
+            own_until: 220,
         }
     }
 
@@ -394,7 +426,7 @@ mod tests {
         let at = [0.5, 0.4, -2.0];
         let shape = Shape { kind: Kind::Sphere, at, turn: [0.0, 0.0, 0.0, 1.0], scale: 0.2 };
         let says = Says { gravity: 9.0, wind: 1.0, shapes: vec![shape], ..Says::default() };
-        let mut own = Moving::of(&sheet, &says, &Stands::default(), &rules(), false).unwrap();
+        let mut own = Moving::of(&sheet, &says, &carry(&Stands::default()), &rules(), false).unwrap();
         let carry = |far: f64| Some([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, far]]);
         // It comes from behind, a hand's breadth in each step, and stops where the cloth hung.
         for step in 0..60 {
@@ -422,9 +454,10 @@ mod tests {
         let kind = Kind::Cylinder { length: 3.0, radius: 0.1 };
         let shape = Shape { kind, at: [0.5, 0.5, 3.0], turn: [0.0, 0.0, 0.0, 1.0], scale: 1.0 };
         let says = Says { gravity: 9.0, wind: 1.0, tears: true, shapes: vec![shape], ..Says::default() };
-        let mut own = Moving::of(&sheet, &says, &Stands::default(), &rules(), false).unwrap();
+        let mut own = Moving::of(&sheet, &says, &carry(&Stands::default()), &rules(), false).unwrap();
         let carry = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, -3.05]];
-        let felt = Felt { push: [0.0; 3], speed: [0.0; 3], down: [0.0, 0.0, -1.0], lies: true };
+        let axes = [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]];
+        let felt = Felt { push: [0.0; 3], speed: [0.0; 3], axes, lies: true };
         for _ in 0..200 {
             own.carries(&[Some(carry)]);
             own.step(0.016, [0.0; 2], Some(&felt));
@@ -435,6 +468,74 @@ mod tests {
         assert!(nearest > 0.1 - 1e-9, "{nearest}");
     }
 
+    /// A cloth of the size of a door that hangs from its upper edge and faces along z.
+    fn hanging() -> Sheet {
+        let positions = [[0.0, 1.0, 0.0], [1.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0; 3]];
+        let (pin, free) = ([255; 4], [0; 4]);
+        Sheet::of(&positions, &[[0, 1, 2], [0, 2, 3]], &[pin, pin, free, free], &rules().limits(), 257)
+    }
+
+    /// How far its particles are off its plane now, in the middle.
+    fn off(own: &Moving) -> f64 {
+        own.particles().iter().map(|at| at[2]).sum::<f64>() / own.particles().len() as f64
+    }
+
+    /// Its object turned by a quarter about y, so that it faces along the x of the game.
+    const TURNED: Carry = [[0.0, 0.0, -1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [1.0, 2.0, 3.0]];
+
+    #[test]
+    fn the_wind_blows_on_it_from_where_its_object_stands_now() {
+        let says = Says { gravity: 9.0, wind: 1.0, ..Says::default() };
+        let straight = carry(&Stands::default());
+        let of = |stands: &Carry, is_shared: bool| Moving::of(&hanging(), &says, stands, &rules(), is_shared).unwrap();
+        let blows = |own: &mut Moving| (0..40).for_each(|_| own.step(0.016, [9.0, 0.0], None));
+        let (mut along, mut turned) = (of(&straight, false), of(&TURNED, false));
+        (blows(&mut along), blows(&mut turned));
+        // Along its plane it catches nothing.
+        assert!(off(&along).abs() < 1e-9 && off(&turned) > 0.02, "{} {}", off(&along), off(&turned));
+        // Its object turns, and what is not seen stays as it was.
+        along.stands(&TURNED);
+        along.stands(&[[0.0; 3]; 4]);
+        blows(&mut along);
+        assert!(off(&along) > 0.02, "{}", off(&along));
+        // One that several pieces show is not turned with any of them.
+        let mut shared = of(&straight, true);
+        shared.stands(&TURNED);
+        blows(&mut shared);
+        assert!(off(&shared).abs() < 1e-9, "{}", off(&shared));
+    }
+
+    #[test]
+    fn it_falls_as_the_game_falls_when_its_object_lies_on_its_side() {
+        // Its z points down there.
+        let fallen = [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0], [0.0; 3]];
+        let says = Says { gravity: 9.0, wind: 1.0, ..Says::default() };
+        let mut own = Moving::of(&hanging(), &says, &fallen, &rules(), false).unwrap();
+        (0..200).for_each(|_| own.step(0.016, [0.0; 2], None));
+        assert!(off(&own) > 0.3, "{}", off(&own));
+        // And on a piece of a show that is turned back again it hangs down as at first.
+        let axes = [[1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, 1.0, 0.0]];
+        let felt = Felt { push: [0.0; 3], speed: [0.0; 3], axes, lies: false };
+        (0..400).for_each(|_| own.step(0.016, [0.0; 2], Some(&felt)));
+        assert!(off(&own).abs() < 0.05, "{}", off(&own));
+    }
+
+    #[test]
+    fn what_blows_by_itself_goes_with_the_weather_when_its_object_is_badly_hurt() {
+        let direction = std::f64::consts::FRAC_PI_2;
+        let says = Says { gravity: 9.0, wind: 1.0, direction, blows_itself: true, ..Says::default() };
+        let mut own = Moving::of(&hanging(), &says, &TURNED, &rules(), false).unwrap();
+        let (fall, blows) = own.forces(0.01, [0.0, 5.0]);
+        assert_eq!(fall, [0.0; 3]);
+        // Along its own z, which is the x of the game.
+        assert!(blows[0] > 0.9 && blows[2].abs() < 1e-9, "{blows:?}");
+        own.damaged(220);
+        assert_eq!(own.forces(0.01, [0.0, 5.0]).0, [0.0; 3]);
+        own.damaged(221);
+        let (fall, blows) = own.forces(0.01, [0.0, 5.0]);
+        assert!(fall[1] < 0.0 && blows[0].abs() < 1e-9 && blows[2] > 0.0, "{fall:?} {blows:?}");
+    }
+
     #[test]
     fn it_goes_on_from_where_it_is_on_another_level() {
         let positions = [[0.0, 1.0, 0.0], [1.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0; 3]];
@@ -442,7 +543,7 @@ mod tests {
         let faces = [[0, 1, 2], [0, 2, 3]];
         let sheet = Sheet::of(&positions, &faces, &[pin, pin, free, free], &rules().limits(), 257);
         let says = Says { gravity: 9.0, wind: 1.0, ..Says::default() };
-        let mut own = Moving::of(&sheet, &says, &Stands::default(), &rules(), false).unwrap();
+        let mut own = Moving::of(&sheet, &says, &carry(&Stands::default()), &rules(), false).unwrap();
         let blows = |own: &mut Moving| (0..20).for_each(|_| own.step(0.016, [0.5, 3.0], None));
         blows(&mut own);
         let finest = own.particles().to_vec();

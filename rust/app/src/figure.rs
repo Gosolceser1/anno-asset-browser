@@ -714,14 +714,6 @@ fn carries(found: &Parts, number: usize) -> bool {
         || found.effects.iter().any(|own| on_it(&own.hung))
 }
 
-/// The corners of a cloth on bones are in its own space: the way there from where it is stepped.
-pub fn hung_view(part: &Part, which: Which) -> Matrix {
-    match which {
-        Which::Anno1800 => back(&part.place.matrix()).unwrap_or(UNMOVED),
-        Which::Anno117 => UNMOVED,
-    }
-}
-
 impl Figure {
     /// The *cfg* that plays the *sequence*, None: its own first one, with what is mounted on it.
     pub fn read(
@@ -798,8 +790,7 @@ impl Figure {
         own.pictures = read.filter_map(|(name, bytes)| Some((name, bytes.ok()?))).collect();
         if let Some(loom) = &mut loom {
             for &(number, first) in &own.cloths {
-                let part = &found.all[number];
-                loom.hangs(number, part, first, &hung_view(part, game.which));
+                loom.hangs(number, &found.all[number], first, &UNMOVED);
             }
         }
         Ok((own, loom.and_then(Loom::ends)))

@@ -288,7 +288,13 @@ pub fn sets_up(
     let mut command = Command::new(blender);
     tells(&mut command, &project, tools);
     command.args(["--background", "--python-expr", SETS_UP]).env("ANNO_RDA_DEFAULT_FOLDER", to);
-    let text = told(&ends(&mut command, LONGEST, stop)?);
+    let ended = ends(&mut command, LONGEST, stop);
+    if ended.is_err() && is_stopped() && !is_there {
+        // Copied for the first time, and Blender never enabled it: the next start would take it
+        // for ready. One that was there before stays: Blender has it enabled already.
+        let _ = fs::remove_dir_all(&target);
+    }
+    let text = told(&ended?);
     let is_good = text.contains("ANNO_ADDON_ENABLED (True, True)")
         && text.contains("ANNO_ADDON_PREFS_SAVE_RESULT {'FINISHED'}");
     if !is_good {

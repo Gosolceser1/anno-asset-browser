@@ -7,7 +7,7 @@ use anno_files::cfg::Node;
 use anno_files::game::Game;
 use anno_files::material::{Alpha, Material};
 use anno_files::mounts::Mount;
-use anno_files::parts::{Around, Kind, Parts, Wish, whole};
+use anno_files::parts::{Around, Kind, LeftOut, Parts, Unseen, Wish, whole};
 use anno_files::rdm;
 use anno_files::sequence::{Play, Sequences};
 use anno_files::unshipped;
@@ -28,6 +28,44 @@ const SECTIONS: [(&str, &str); 10] = [
     ("InstancingModels", "INSTANCINGMODEL"),
 ];
 const LISTED: usize = 20;
+/// So many of the entries that are left out are named: `_grouped_lines(…, 12)` of
+/// app/package_debug.py.
+const NAMED: usize = 12;
+
+/// Why an entry is left out, in the words of the report.
+fn why(own: Unseen) -> &'static str {
+    match own {
+        Unseen::Waits => "waits for a state that does not play, or its colour hides it",
+        Unseen::Other => "belongs to another look of the object",
+        Unseen::PutAway => "other sequences move it, and none that plays does",
+        Unseen::Hangs => "hangs on a model that is not drawn",
+        Unseen::TakenIn => "a sail that is taken in",
+        Unseen::Off => "off while this plays, or its model is not drawn",
+        Unseen::Unread => "leaves out a value whose usual one was NOT FOUND in the game's program",
+    }
+}
+
+/// Those of *all* that *fits* takes, each once and with how often it stands there: several people
+/// can bring the same entry ("Hidden by the playing sequence" and "Skipped/limited entries" of
+/// app/package_debug.py name theirs so).
+fn named(all: &[LeftOut], fits: impl Fn(Unseen) -> bool) -> Vec<String> {
+    let (mut many, mut rows): (BTreeMap<String, usize>, Vec<String>) = Default::default();
+    for own in all.iter().filter(|own| fits(own.why)) {
+        let name = if own.name.is_empty() { "(no name)" } else { own.name.as_str() };
+        let (kind, cfg, why) = (&own.kind, base(&own.cfg), why(own.why));
+        let row = format!("{kind} {name} ({cfg}, entry {}): {why}", own.entry);
+        let count = many.entry(row.clone()).or_default();
+        *count += 1;
+        if *count == 1 {
+            rows.push(row);
+        }
+    }
+    let counted = |own: String| match many[&own] {
+        1 => own,
+        count => format!("{own} ×{count}"),
+    };
+    rows.into_iter().map(counted).collect()
+}
 
 /// What is missing only while another of its sequences plays.
 fn in_others(
@@ -291,7 +329,12 @@ fn told(
     let (pictures, about_them) = (lacks.pictures(), lacks.about());
     let others: Vec<String> = lacks.others.into_iter().collect();
     let bare: Vec<String> = bare.into_iter().collect();
-    for (title, about, own) in [
+    // What the head only counts, by name.
+    let hidden = named(&found.left_out, |own| !matches!(own, Unseen::Off | Unseen::Unread));
+    let off = named(&found.left_out, |own| own == Unseen::Off);
+    let unlit = named(&found.left_out, |own| own == Unseen::Unread);
+    let shown_elsewhere = "the game shows these in another state, look or sequence; no fault";
+    let lists = [
         ("Missing", "named by the game's files and not in its archives", &missing),
         ("Cannot be read", "they are in the archives; damaged, or new to this program", &unread),
         ("Without a valid place", "", &misplaced),
@@ -299,7 +342,14 @@ fn told(
         ("Pictures that the game does not ship", about_them.as_str(), &pictures),
         ("Not found for a material", "it is drawn without", &others),
         ("Materials without a picture", "their files name none: drawn in one colour", &bare),
-    ] {
+    ];
+    let names = [
+        ("Hidden while this plays, by name", shown_elsewhere, &hidden),
+        ("Effects that are off, by name", "no fault", &off),
+        ("Lights that cannot be read, by name", "they are not drawn", &unlit),
+    ];
+    let limited = lists.map(|own| (own, LISTED)).into_iter().chain(names.map(|own| (own, NAMED)));
+    for ((title, about, own), most) in limited {
         if own.is_empty() {
             continue;
         }
@@ -307,9 +357,9 @@ fn told(
         if !about.is_empty() {
             lines.push(format!("  ({about})"));
         }
-        lines.extend(own.iter().take(LISTED).map(|own| format!("  {own}")));
-        if own.len() > LISTED {
-            lines.push(format!("  … {} more", own.len() - LISTED));
+        lines.extend(own.iter().take(most).map(|own| format!("  {own}")));
+        if own.len() > most {
+            lines.push(format!("  … {} more", own.len() - most));
         }
     }
     (lines, is_good)
@@ -330,6 +380,31 @@ mod tests {
         own[13] = f64::NAN;
         assert!(misplaced(&own).unwrap().starts_with("its place is not a number, at [1.5000, NaN"));
         assert_eq!(base("data/a/wheel.rdm"), "wheel.rdm");
+    }
+
+    #[test]
+    fn what_is_left_out_is_named_once() {
+        let one = |kind: &str, name: &str, why| LeftOut {
+            kind: kind.into(),
+            cfg: "data/a/house.cfg".into(),
+            entry: 3,
+            name: name.into(),
+            why,
+        };
+        let all = [
+            one("MODEL", "data/a/flag.rdm", Unseen::Waits),
+            one("PARTICLE", "smoke", Unseen::Off),
+            one("MODEL", "data/a/flag.rdm", Unseen::Waits),
+            one("LIGHT", "", Unseen::Unread),
+        ];
+        let hidden = named(&all, |own| !matches!(own, Unseen::Off | Unseen::Unread));
+        let waits = "waits for a state that does not play, or its colour hides it";
+        assert_eq!(hidden, [format!("MODEL data/a/flag.rdm (house.cfg, entry 3): {waits} ×2")]);
+        let off = named(&all, |own| own == Unseen::Off);
+        assert_eq!(off.len(), 1);
+        assert!(off[0].starts_with("PARTICLE smoke (house.cfg, entry 3): off while this plays"));
+        let unlit = named(&all, |own| own == Unseen::Unread);
+        assert!(unlit[0].starts_with("LIGHT (no name) (house.cfg, entry 3): leaves out a value"));
     }
 
     #[test]

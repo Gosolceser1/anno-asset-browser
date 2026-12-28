@@ -12,8 +12,10 @@ use anno_render::gl::{Gl, TEXTURE_2D, TEXTURE0};
 use anno_render::planned::{Look, PlanLines, Planned};
 use anno_render::textures::Textures;
 use anno_render::usual;
+use anno_sound::happens::What;
 
 use crate::burn::points::Solid;
+use crate::noises::{By, Moment, Moments};
 use crate::window::say;
 
 const BUILT: &str = "Planned, then built";
@@ -54,6 +56,25 @@ fn stages(name: &str, [built, upgraded]: [f64; 2], is_bare: bool) -> Option<Vec<
     })
 }
 
+/// What is heard of them at that *place*: a plan is put down and becomes real with the same sound, and Anno 1800 tells
+/// that of an upgrade then too ("Built, upgraded, fallen" in docs/shared/fixes/sound.md).
+fn moments(stages: &[Stage], is_117: bool, place: [f64; 3]) -> Vec<Moment> {
+    let (mut found, mut at) = (Vec::new(), 0.0);
+    for (number, &(look, long)) in stages.iter().enumerate() {
+        let all: &[What] = match look.flatten() {
+            Some(Look::PlanComes) => &[What::Built],
+            Some(Look::Built) if is_117 => &[What::Built],
+            Some(Look::Built) => &[What::Built, What::Upgraded],
+            Some(Look::Upgraded) => &[What::Upgraded],
+            _ => &[],
+        };
+        let own = |&what: &What| Moment::new(number, at, By::House, what, place);
+        found.extend(all.iter().map(own));
+        at += long;
+    }
+    found
+}
+
 /// Which stage it is, and how much of it is over, 0 to 1. None: all are over.
 fn at(stages: &[Stage], seconds: f64) -> Option<(Option<Option<Look>>, f64)> {
     let mut left = seconds.max(0.0);
@@ -74,10 +95,11 @@ pub struct Plans {
     lines: PlanLines,
     finds: Option<JoinHandle<Vec<[[f32; 3]; 2]>>>,
     plays: Option<(Vec<Stage>, f64)>,
+    moments: Moments,
     now: Option<Planned>,
     /// How high it is, and half of its longest side.
     size: [f64; 2],
-    keeps_depth: bool,
+    is_117: bool,
     /// Anno 117 alone: a material of it is a ground of several layers (SPLAT_MAP_ENABLED), and
     /// then it is neither built nor upgraded with an effect (0x1424c13b0, 0x1424bb891).
     is_bare: bool,
@@ -91,9 +113,10 @@ impl Plans {
             lines: PlanLines::default(),
             finds: None,
             plays: None,
+            moments: Moments::default(),
             now: None,
             size: [1.0; 2],
-            keeps_depth: !is_117,
+            is_117,
             is_bare: is_117 && has_layers,
         }
     }
@@ -111,6 +134,8 @@ impl Plans {
         let own = self.own.as_ref()?;
         let stages = stages(name, own.plan.lasts, self.is_bare)?;
         let half = [0, 1, 2].map(|axis| (high[axis] - low[axis]) / 2.0);
+        let middle = [0, 1, 2].map(|axis| low[axis] + half[axis]);
+        self.moments = Moments::new(moments(&stages, self.is_117, middle));
         self.size = [half[1], half[0].max(half[1]).max(half[2])];
         let has_lines = |own: &Stage| own.0.flatten().is_some_and(Look::has_lines);
         if self.lines.is_empty() && self.finds.is_none() && stages.iter().any(has_lines) {
@@ -191,7 +216,18 @@ impl Plans {
     }
 
     pub fn keeps_depth(&self) -> bool {
-        self.keeps_depth
+        !self.is_117
+    }
+
+    /// The sounds of it, each once.
+    pub fn needs(&self) -> Vec<(By, What)> {
+        self.moments.needs()
+    }
+
+    /// Those that come from the second *now* on until a little later (`noises::tells`).
+    pub fn sounds(&mut self, now: f64) -> Vec<(Moment, f64)> {
+        let began = self.plays.as_ref().map(|own| own.1);
+        self.moments.come(|more| Some(now + more - began?))
     }
 
     pub fn draw_lines(&mut self, gl: &Gl, settings: &anno_render::scene::Settings) {
@@ -219,6 +255,19 @@ mod tests {
         assert_eq!(at(&own, EMPTY + 1.0 + STANDS + 0.1).unwrap().0, None);
         assert_eq!(at(&own, 100.0), None);
         assert!(stages("Lifted off piece by piece", [0.5, 1.0], false).is_none());
+    }
+
+    #[test]
+    fn it_sounds_when_the_plan_comes_and_when_it_is_real() {
+        let own = stages(BUILT, [0.5, 1.0], false).unwrap();
+        let told = |is_117| -> Vec<_> {
+            let own = moments(&own, is_117, [0.0; 3]);
+            own.iter().map(|own| (own.at, own.what)).collect()
+        };
+        let real = EMPTY + 0.5 + STANDS;
+        let new = [(EMPTY, What::Built), (real, What::Built)];
+        assert_eq!(told(true), new);
+        assert_eq!(told(false), [new[0], new[1], (real, What::Upgraded)]);
     }
 
     #[test]

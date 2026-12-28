@@ -41,6 +41,9 @@ pub struct Ripples {
     size: i32,
     start: f64,
     seconds: Option<f64>,
+    /// The way that the wind blows to, and the one that the spectrum was made for.
+    wind: [f64; 2],
+    made_for: Option<[f64; 2]>,
     /// What the water has to be told of them.
     pub told: Settings,
 }
@@ -69,8 +72,7 @@ fn head(own: &Rules) -> String {
     for (name, number) in floats.chain(more) {
         _ = writeln!(text, "const float {name} = {number:?};");
     }
-    let [x, y] = own.wind;
-    _ = writeln!(text, "const vec2 WIND = vec2({x:?}, {y:?});");
+    _ = writeln!(text, "uniform vec2 u_wind_to;"); // WindDirection
     _ = writeln!(text, "const int SIZE = {};", own.size);
     _ = writeln!(text, "const uint SEED = {}u;\nconst uint BAND = {}u;", own.seed, own.band);
     text
@@ -108,6 +110,8 @@ impl Ripples {
             size,
             start: rules.start,
             seconds: None,
+            wind: rules.wind,
+            made_for: None,
             told: vec![
                 ("u_water_caustic".into(), floats(&rules.caustic())),
                 ("u_water_caustic_curve".into(), floats(&rules.caustic_curve())),
@@ -144,6 +148,14 @@ impl Ripples {
         Err("the ripples: the card cannot draw them".into())
     }
 
+    /// The *way* that the wind blows to now, x and z of the game: the waves run with it. The game makes their spectrum
+    /// anew with every picture, from the wind that all others have too (0x142357470, 0x14235747a; 0x1423548f4).
+    pub fn blows(&mut self, way: [f64; 2]) {
+        if self.wind != way {
+            (self.wind, self.seconds) = (way, None);
+        }
+    }
+
     /// Lay the slopes as they are after so many *seconds* into the texture *unit*.
     pub fn lay(&mut self, gl: &Gl, seconds: f64, unit: u32) {
         if self.seconds != Some(seconds) {
@@ -177,8 +189,10 @@ impl Ripples {
             program.set(gl, &own);
             unsafe { (gl.glDrawArrays)(TRIANGLES, 0, 3) };
         };
-        if self.seconds.is_none() {
-            draw(0, self.spectrum.buffer, 0, Settings::new());
+        if self.made_for != Some(self.wind) {
+            let wind = Value::Floats(2, self.wind.map(|own| own as f32).into());
+            draw(0, self.spectrum.buffer, 0, vec![("u_wind_to".to_owned(), wind)]);
+            self.made_for = Some(self.wind);
         }
         let now = Value::Floats(1, vec![(self.start + seconds) as f32]);
         let now = vec![("u_seconds".to_owned(), now)];

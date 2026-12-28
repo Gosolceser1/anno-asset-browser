@@ -2,13 +2,14 @@
 //! games step near the camera, `swings` steps them beside the pictures, and here is what the
 //! pieces of a show do to them (app/viewer_cloth.py, app/cloth_rides.py).
 use anno_cloth::moving::Felt;
+use anno_cloth::solver::Carry;
 use anno_cloth::strips::Look;
 use anno_crowd::cutting::split::Split;
 use anno_effects::air::Air;
 use anno_effects::chunks::turned;
 use anno_effects::shape::{minus, plus};
 use anno_files::hurt::Hurt;
-use anno_render::matrix::Matrix;
+use anno_render::matrix::{Matrix, back};
 use anno_render::renderer::Renderer;
 
 use crate::carried::{Carried, Moved};
@@ -16,7 +17,7 @@ use crate::carried::{Carried, Moved};
 mod swings;
 pub mod woven;
 
-use swings::{Drawn, Swings};
+use swings::{Drawn, Swings, on_bone, seen};
 pub use woven::Woven;
 
 /// The viewer's: pictures do not come evenly, so the speed of a piece is a mean of so many
@@ -25,7 +26,7 @@ const SMOOTH: f64 = 0.06;
 const MOST: f64 = 18.0;
 /// Metres a second: a torn cloth that goes no faster along any axis has landed.
 const SLOW: f64 = 0.3;
-const DOWN: [f64; 3] = [0.0, -1.0, 0.0];
+const AXES: [[f64; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
 
 /// The blasts of a show, and the second that it is in.
 pub struct Blasts<'a>(pub &'a Air, pub f64);
@@ -33,6 +34,8 @@ pub struct Blasts<'a>(pub &'a Air, pub f64);
 pub struct Cloths {
     drawn: Vec<Drawn>,
     swings: Swings,
+    /// Where each that is on a bone stands in the game now.
+    stands: Vec<Option<Carry>>,
     /// Where each is at home, in the view, and how it moves with its piece.
     homes: Vec<[f64; 3]>,
     carried: Option<Carried>,
@@ -51,8 +54,7 @@ pub struct Cloths {
     /// `Woven::camera`, and where it stands in the game with how much its angle brings things nearer.
     camera: Option<[f64; 2]>,
     seen: Option<([f64; 3], f64)>,
-    /// How much of its hit points the object lost, 0 to 1: that makes cloth dark and full of holes, and tears
-    /// some sails of Anno 117.
+    /// How much of its hit points the object lost, 0 to 1: that makes cloth dark and full of holes, and tears it off.
     pub wear: f64,
     hurt: Option<Hurt>,
 }
@@ -91,6 +93,8 @@ fn beside(homes: [[f64; 3]; 2], places: [([f64; 3], [f64; 4]); 2]) -> Option<Mat
 pub struct Laid<'a> {
     pub each: usize,
     pub numbers: &'a [f32],
+    /// How many of its first bones hold what stands still.
+    pub still: usize,
     /// The corners that are there once more, on another piece: from, new.
     pub again: &'a [(u32, u32)],
 }
@@ -99,8 +103,8 @@ impl Cloths {
     /// None: nothing of it moves.
     pub fn new(woven: Woven, laid: &Laid, side: f64) -> Option<Self> {
         let (camera, hurt) = (woven.camera, woven.hurt);
-        let (drawn, stepped) = swings::laid(woven, laid)?;
-        let homes = drawn.iter().map(Drawn::middle).collect();
+        let (drawn, stepped) = swings::laid(woven, laid, side)?;
+        let homes = drawn.iter().map(|own| own.home).collect();
         let each = |(cloth, own): (usize, &Drawn)| {
             let all = own.shapes.clone().into_iter().enumerate();
             all.filter_map(move |(shape, at)| Some((cloth, shape, at?)))
@@ -110,6 +114,7 @@ impl Cloths {
         let (away, carried, clock, look) = Default::default();
         Some(Self {
             swings: Swings::new(stepped),
+            stands: vec![None; drawn.len()],
             drawn,
             homes,
             carried,
@@ -170,7 +175,8 @@ impl Cloths {
         if gone > 0.0 {
             let felt = self.feels(gone, air);
             let damage = self.hurt.map_or(0, |own| own.byte(self.wear));
-            self.swings.go(gone, wind, self.seen, (felt, self.carries()), damage);
+            let feels = (self.stands.clone(), felt);
+            self.swings.go(gone, wind, self.seen, feels, self.carries(), damage);
         }
         if self.swings.fetch(&mut self.drawn) {
             let last = self.drawn.len().saturating_sub(1);
@@ -178,6 +184,20 @@ impl Cloths {
                 own.faces(self.look.as_ref());
                 own.brings(card, false, at == last); // one new shadow for all of them
             }
+        }
+    }
+
+    /// The *bones* are so now, in the view: the cloths on them stand elsewhere, and their ropes see the camera from
+    /// there. Who is not seen has none.
+    pub fn stand(&mut self, bones: &[[f32; 16]]) {
+        for (own, stands) in self.drawn.iter_mut().zip(&mut self.stands) {
+            let bone = own.bone.and_then(|at| bones.get(at));
+            let Some(now) = bone.and_then(|bone| on_bone(bone, self.side)) else { continue };
+            if own.has_ropes() && *stands != Some(now) {
+                own.back = back(&seen(&now, self.side)).unwrap_or(own.back);
+                own.turned = true;
+            }
+            *stands = Some(now);
         }
     }
 
@@ -189,10 +209,10 @@ impl Cloths {
 
     /// The camera is there now: ropes turn to it.
     pub fn looked_at(&mut self, card: &mut Renderer, look: Look) {
-        if self.look != Some(look) {
-            self.look = Some(look);
-            for own in self.drawn.iter_mut().filter(|own| own.has_ropes()) {
-                own.faces(self.look.as_ref());
+        let is_other = self.look.replace(look) != Some(look);
+        for own in self.drawn.iter_mut().filter(|own| own.has_ropes()) {
+            if std::mem::take(&mut own.turned) || is_other {
+                own.faces(Some(&look));
                 own.brings(card, true, false);
             }
         }
@@ -230,7 +250,9 @@ impl Cloths {
             };
             let lies =
                 wear > 0.0 && ride.speed.iter().all(|own| own.abs() < SLOW) && place[1] < home[1];
-            Some(Felt { push: own([x, 0.0, z]), speed: own(ride.speed), down: own(DOWN), lies })
+            // The first axis of the game is that of the view, or the other way round.
+            let axes = AXES.map(|[x, y, z]| own([side * x, y, z]));
+            Some(Felt { push: own([x, 0.0, z]), speed: own(ride.speed), axes, lies })
         });
         each.collect()
     }

@@ -286,11 +286,13 @@ enum News {
     Shelf(Which, Result<Arc<Shelf>, String>),
     /// The list without a search is there.
     Listed(Which),
+    /// So many of the archives of that game are read, of so many.
+    Reads(Which, usize, usize),
     Says(String),
     /// What is done of the object that is read, and how far along that is, 0 to 1.
     Step(String, f64),
-    /// That file is in the picture now, or why it is not.
-    Shown(String, Result<Plays, String>),
+    /// That file is in the picture now, and whether something of it moves; or why it is not.
+    Shown(String, Result<(Plays, bool), String>),
     /// What the game says of that file.
     Facts(String, Box<about::Told>),
     /// How large what is in the picture is, and its triangles.
@@ -497,6 +499,8 @@ struct State {
     shelves: RefCell<Vec<Arc<Shelf>>>,
     /// Those that are being read.
     reads: RefCell<Vec<Which>>,
+    /// How far that is with one of them: so many of its archives, of so many.
+    far: Cell<Option<(Which, usize, usize)>>,
     /// The games whose files could not be read.
     unread: RefCell<Vec<Which>>,
     list: List,
@@ -531,6 +535,8 @@ struct State {
     has_filters: Cell<bool>,
     now: Cell<menus::Now>,
     rests: Cell<bool>,
+    /// Something of the object on show moves by itself (`Model::has_motion`).
+    moves: Cell<bool>,
     /// The picture tries what holds it up.
     finds: Cell<bool>,
     /// The user walks through the list with the keys: all that it knows are for it then.
@@ -663,7 +669,7 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
         steps::ends();
         let read = read.map(|mut model| {
             (model.plays.is_same, model.plays.is_wider) = (is_same, is_wider);
-            let plays = model.plays.clone();
+            let plays = (model.plays.clone(), model.has_motion());
             // When nobody listens any more the program is about to end.
             let _ = tell.send(Told::Shows(Box::new(model)));
             plays
@@ -818,6 +824,7 @@ impl Desk {
             which: Cell::new(None),
             shelves: RefCell::default(),
             reads: RefCell::default(),
+            far: Cell::new(None),
             unread: RefCell::default(),
             list: List::default(),
             parts: RefCell::default(),
@@ -843,6 +850,7 @@ impl Desk {
             has_filters: Cell::new(false),
             now: Cell::new(now),
             rests: Cell::new(false),
+            moves: Cell::new(false),
             finds: Cell::new(false),
             is_walking: Cell::new(false),
             sounds: Sounds::new(orders),
@@ -2100,7 +2108,11 @@ impl State {
         } else if is_unread {
             "the game's files could not be read".into()
         } else {
-            "reading the game's files…".into()
+            let far = self.far.get().filter(|own| Some(own.0) == self.which.get());
+            far.map_or_else(
+                || "reading the game's files…".into(),
+                |(_, done, all)| format!("reading the game's files: {done} of {all}…"),
+            )
         };
         line.put(Kind::Label(Font::Usual, theme.soft, Side::Left), &says, None);
         line.top += high + 6;
@@ -2336,7 +2348,9 @@ impl State {
         let (reporter, folder) = (self.reporter.clone(), folder.unwrap_or_default());
         let limits = self.filters.limits();
         thread::spawn(move || {
-            let shelf = Shelf::read(&folder).map(Arc::new);
+            let hears = reporter.clone();
+            let told = move |done: usize, all: usize| hears.tell(News::Reads(which, done, all));
+            let shelf = Shelf::read_told(&folder, &told).map(Arc::new);
             let own = shelf.as_ref().ok().cloned();
             reporter.tell(News::Shelf(which, shelf));
             if let Some(own) = own {
@@ -2598,7 +2612,8 @@ impl State {
                 News::Shown(file, read) => {
                     self.step.take();
                     let mut has_lost = false;
-                    let read = read.map(|mut plays| {
+                    let read = read.map(|(mut plays, moves)| {
+                        self.moves.set(moves);
                         has_lost = !plays.is_same && plays.lost > 0;
                         // While the slider is pulled the hand knows better.
                         if plays.is_same && matches!(self.slides.get(), Some((Does::Ground, _))) {
@@ -2606,6 +2621,7 @@ impl State {
                         }
                         self.measures.take(); // those of the one before
                         if !plays.is_same {
+                            crate::speed::counts_anew();
                             self.entries.set(Field::Parts, "");
                             let window = self.window.get();
                             unsafe { SetTimer(window, LOOKED, LOOKED_AFTER_MS, null()) };
@@ -2686,7 +2702,20 @@ impl State {
                         self.lists();
                     }
                 }
+                // As `index_progress` in app/anno_asset_browser.py: only between the first and
+                // the last. The game that is not shown is read without a word.
+                News::Reads(which, done, all) if self.which.get() == Some(which) => {
+                    self.far.set((0 < done && done < all).then_some((which, done, all)));
+                    if self.far.get().is_some() {
+                        self.say(format!("{READS} {}: {done} of {all} …", is(which)));
+                        self.lay_out();
+                    }
+                }
+                News::Reads(..) => {}
                 News::Shelf(which, read) => {
+                    if self.far.get().is_some_and(|own| own.0 == which) {
+                        self.far.take();
+                    }
                     self.reads.borrow_mut().retain(|own| *own != which);
                     self.unread.borrow_mut().retain(|own| *own != which);
                     match read {
@@ -2824,6 +2853,7 @@ impl State {
         let (rests, pace) = (self.rests.get(), now.wishes.pace);
         bars::Playing {
             rests,
+            moves: self.plays_anything(),
             opened,
             sliced,
             has_ground: self.now.get().has_ground,
@@ -2832,6 +2862,17 @@ impl State {
             is_edited: self.is_edited(),
             is_scene: self.is_scene(),
         }
+    }
+
+    /// Whether there is something to play and to stop (`_add_play_button` in app/mesh_viewer.py):
+    /// the object moves, pieces of the open model hang in the air, or the clouds of Anno 1800 drift
+    /// in the game's own light; and what was stopped can go on again. OURS: the window does not ask
+    /// the light whether its clouds have a drift (`_has_cloud_drift` does): it takes the game's own
+    /// light of Anno 1800 for it.
+    fn plays_anything(&self) -> bool {
+        let now = self.now.get();
+        let clouds = self.which.get() == Some(Which::Anno1800) && now.wishes.time().is_some();
+        self.moves.get() || self.rests.get() || now.is_exploded || clouds
     }
 
     /// The time line as the picture is now; only that is drawn anew.
@@ -4290,7 +4331,10 @@ impl State {
         let plays = self.plays.borrow();
         let Some(own) = &plays.loops else { return String::new() };
         let name = plays.sequences.iter().find(|own| Some(own.id) == plays.picks.sequence);
-        clock::told(own, clock::shown(), plays.tracks, name.map_or("", |own| own.text.as_str()))
+        let name = name.map_or("", |own| own.text.as_str());
+        let told = clock::told(own, clock::shown(), plays.tracks, name);
+        // How the sequence runs, as Python says it there.
+        told + &plays.timing.as_ref().map(bars::timed).unwrap_or_default()
     }
 
     /// Ctrl+K: any object of the game and any command of the menus.

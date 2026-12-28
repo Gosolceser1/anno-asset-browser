@@ -15,6 +15,7 @@ use anno_files::rdm::{self, Group, Mesh};
 use anno_render::matrix::Matrix;
 
 /// One mesh that is drawn.
+#[derive(Clone)]
 pub struct Piece {
     /// Its first corner in the model.
     pub first: u32,
@@ -23,11 +24,12 @@ pub struct Piece {
     pub stands: Place,
     /// Which simulation it shows: the number of the piece that has it, its own or another one.
     pub shows: usize,
-    /// How its corners stand in the model: from the game's world there, or from its own space.
+    /// From its own space to where its corners are in the model: on a bone they stay in it.
     pub view: Matrix,
 }
 
 /// All of a model.
+#[derive(Clone)]
 pub struct Woven {
     pub rules: Rules,
     pub ropes: Option<Ropes>,
@@ -54,8 +56,9 @@ pub struct Loom {
     known: HashMap<(usize, usize), usize>,
 }
 
-/// Of each part the number of the one that steps for it. Anno 117 gives the pieces of an entry with
-/// <UniqueSimulation> 0 a few simulations in turn (0x142530630); all others have their own.
+/// Of each part the number of the one that steps for it. Both games give the pieces of an entry without
+/// <UniqueSimulation> 1 a few simulations in turn (1800: 0x141e50bd0, 117: 0x142531780); all others have
+/// their own.
 fn leaders(all: &[Part], rules: &Rules) -> Vec<usize> {
     let mut rings: HashMap<(&str, usize), (Vec<usize>, usize)> = HashMap::new();
     let each = all.iter().enumerate().map(|(number, part)| {
@@ -110,7 +113,7 @@ impl Loom {
             found.all.iter().filter(is_cloth).map(|own| &own.mesh[..]).collect();
         let models: Vec<_> = names.into_iter().filter_map(|own| Some((own, mesh(own)?))).collect();
         let limits = rules.limits();
-        let most = rules.tears.map_or(0, |own| own.most);
+        let most = rules.tears.most;
         // Each as fine as it may be when it is the only one near (0x141d8859d). What all together may
         // cost, and which of the coarser ones is stepped, `swings` minds in each step (0x141d865a5,
         // 0x14acd6350).
@@ -175,8 +178,7 @@ impl Loom {
         self.cuts.get(name).map(|own| own.model.clone())
     }
 
-    /// The part with that *number* was put into the model from the corner *first* on, and stands there
-    /// as *view* says: its own space for Anno 117, the world of the game for Anno 1800.
+    /// The part with that *number* was put into the model from the corner *first* on. *view*: `Piece::view`.
     pub fn hangs(&mut self, number: usize, part: &Part, first: u32, view: &Matrix) {
         let (Some(cut), Some(says)) = (self.cuts.get(&part.mesh), &part.sheet) else { return };
         let mut first = first;
@@ -287,12 +289,14 @@ mod tests {
                 let text = || game.bytes(own).unwrap_or_default().to_ascii_lowercase();
                 own.ends_with(".cfg") && text().windows(7).any(|own| own == b">cloth<")
             };
-            let files: Vec<&str> = game.names().filter(|own| own.starts_with("data/")).filter(is_cloth).collect();
+            let files: Vec<&str> =
+                game.names().filter(|own| own.starts_with("data/")).filter(is_cloth).collect();
             let (mut all, mut coarse, mut sums) = (0, Vec::new(), (0, 0.0_f64, 0));
             for &file in &files {
                 let wish = Wish { play: Play::default(), variant: 0, ground: 0.0, random: &|| 0 };
                 let found = with_mounts(file, &[], &wish, &game);
-                let mut mesh = |name: &str| rdm::read(&game.bytes(name).ok()?, false).ok().map(Rc::new);
+                let mut mesh =
+                    |name: &str| rdm::read(&game.bytes(name).ok()?, false).ok().map(Rc::new);
                 let begun = std::time::Instant::now();
                 let Some(own) = Loom::new(&game, &found, &mut mesh) else { continue };
                 all += 1;
@@ -308,8 +312,14 @@ mod tests {
                 }
             }
             coarse.sort_by(|a, b| a.0.cmp(&b.0));
-            println!("COARSER {:?}: {} of {all}; edges, longest s, most corners {sums:.2?}", game.which, coarse.len());
-            coarse.iter().for_each(|own| println!("COARSER level {} pieces {} {:.2} s {}", own.0, own.1, own.2, own.3));
+            println!(
+                "COARSER {:?}: {} of {all}; edges, longest s, most corners {sums:.2?}",
+                game.which,
+                coarse.len()
+            );
+            coarse.iter().for_each(|own| {
+                println!("COARSER level {} pieces {} {:.2} s {}", own.0, own.1, own.2, own.3)
+            });
         }
     }
 }

@@ -22,7 +22,7 @@ const STREET_LIFE: &str = "FeedbackQualityLevel";
 const PRESET: &str = "GraphicsQuality";
 
 /// Where the user has the documents, which can be in OneDrive.
-fn documents() -> Option<PathBuf> {
+pub(crate) fn documents() -> Option<PathBuf> {
     let mut path = [0_u16; LONGEST];
     let told = unsafe { SHGetFolderPathW(null_mut(), DOCUMENTS, null_mut(), 0, path.as_mut_ptr()) };
     let end = path.iter().position(|&own| own == 0)?;

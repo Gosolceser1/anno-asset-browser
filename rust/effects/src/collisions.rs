@@ -14,10 +14,11 @@ use crate::cells::Cells;
 use crate::chunks::turned;
 use crate::falling::Landing;
 use crate::film::{Film, Leaves};
+use crate::leaving::Core;
 use crate::outlying::Outlying;
 use crate::rigid_bodies::{Body, FRAMES, Job, KEYS, MOST};
 use crate::scene::{PULL, smooth};
-use crate::shape::{Block, Pose, STILL, Turn, UNTURNED, Way, about, minus, plus, then};
+use crate::shape::{Block, Pose, STILL, Turn, UNTURNED, Way, about, axis_angle, minus, plus, then};
 use crate::sinks;
 use crate::slabs::{LOOSE, Slab, flat, slab};
 use crate::stone::Stone;
@@ -98,6 +99,16 @@ fn stands(part: &Part, pose: &Pose, size: f64, zero: Way) -> Vec<(Way, Turn)> {
         (std::array::from_fn(|axis| (at[axis] - zero[axis]) / size), turn)
     };
     part.blocks.iter().map(own).collect()
+}
+
+/// By how much *later* is turned against *turn*, the shorter way: an axis as long as the angle.
+fn turned_by(turn: Turn, later: Turn) -> Way {
+    let mut between = then([-turn[0], -turn[1], -turn[2], turn[3]], later);
+    if between[3] < 0.0 {
+        between = between.map(|value| -value);
+    }
+    let (axis, angle) = axis_angle(between);
+    axis.map(|own| own * angle)
 }
 
 /// The Pose of a *piece* alone at that second of the show, with the Spin it is about.
@@ -438,20 +449,50 @@ impl Collisions {
         shatters: bool,
         block: &Block,
     ) -> Vec<(Way, Way)> {
-        let [before, after] = [at, at + LOOKS]
-            .map(|at| stands(part, &pose_of(show, part.piece, at), self.size, self.zero));
         let middle = block.middle();
         let (x, z) = (middle[0] - self.zero[0], middle[2] - self.zero[2]);
         let out = x.hypot(z);
         let tips = if shatters || out < MIDDLE * self.size { 0.0 } else { TIPS / out };
+        let core = show.flight.pieces[part.piece].way.map(|way| show.flight.ways[way].core());
+        let is_let_go = |own: &&Core| own.lets_go == Some(at) && own.top == Some(at);
+        let lands = core.filter(is_let_go).and_then(|own| own.strikes.last()).map(|own| own.at);
+        let mut found = match lands.filter(|own| *own > at) {
+            Some(lands) => self.let_go(show, part, [at, lands]),
+            None => self.thrown(show, part, at),
+        };
+        for (_, spin) in &mut found {
+            *spin = [spin[0] + tips * z, spin[1], spin[2] - tips * x];
+        }
+        found
+    }
+
+    /// The same as the show moves it right after that second.
+    fn thrown(&self, show: &Apart, part: &Part, at: f64) -> Vec<(Way, Way)> {
+        let [before, after] = [at, at + LOOKS]
+            .map(|at| stands(part, &pose_of(show, part.piece, at), self.size, self.zero));
         let own = |((a, turn), (b, later)): (&(Way, Turn), &(Way, Turn))| {
-            let [p, q, r, w] = then([-turn[0], -turn[1], -turn[2], turn[3]], *later);
-            let side = if w >= 0.0 { 2.0 } else { -2.0 };
-            let spin = [p, q, r].map(|value| side * value / LOOKS);
             let speed = std::array::from_fn(|axis| (b[axis] - a[axis]) / LOOKS);
-            (speed, [spin[0] + tips * z, spin[1], spin[2] - tips * x])
+            (speed, turned_by(*turn, *later).map(|own| own / LOOKS))
         };
         before.iter().zip(&after).map(own).collect()
+    }
+
+    /// The same of what is only let go: in the show it starts slowly (`falling::Fall`), and the
+    /// bodies hold each other up besides. So each gets what brings it evenly to where the show has
+    /// it land; only its weight takes it down.
+    fn let_go(&self, show: &Apart, part: &Part, [at, lands]: [f64; 2]) -> Vec<(Way, Way)> {
+        let [from, to] = [at, lands].map(|at| pose_of(show, part.piece, at));
+        let turn = |own: &Pose| own.spin.map_or(UNTURNED, |spin| about(spin.axis, own.angle));
+        let spin = turned_by(turn(&from), turn(&to)).map(|own| own / (lands - at));
+        let [x, _, z] = minus(to.way, from.way).map(|own| own / self.size / (lands - at));
+        let pivot = to.spin.map_or(self.zero, |own| own.pivot);
+        let pivot = minus(plus(pivot, from.way), self.zero).map(|own| own / self.size);
+        let own = |(place, _): &(Way, Turn)| {
+            let [right, up, deep] = minus(*place, pivot);
+            let [p, q, r] = spin;
+            ([x + q * deep - r * up, r * right - p * deep, z + p * up - q * right], spin)
+        };
+        stands(part, &from, self.size, self.zero).iter().map(own).collect()
     }
 
     /// Where the *points* on the walls of the pieces go with their bodies.

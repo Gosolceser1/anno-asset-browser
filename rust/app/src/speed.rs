@@ -2,6 +2,7 @@
 //! the graphics card (app/speed_line.py, app/card_load.py). Nothing here makes a picture wait.
 use std::ffi::c_void;
 use std::ptr::null_mut;
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::time::Instant;
 
 use crate::system::{Pointer, wide};
@@ -162,6 +163,32 @@ fn told(every: f64, program: f64, card: Option<f64>) -> String {
     parts.join("  ·  ")
 }
 
+/// The pictures of the object on show, for the report for a bug (`_gpu_stats` in
+/// app/mesh_viewer.py): how many, and the microseconds of work for all of them and for the last.
+static DRAWN: [AtomicU64; 3] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
+
+/// A picture is there, and the program *worked* so many seconds for it.
+pub fn counts(worked: f64) {
+    let own = (worked * 1e6) as u64;
+    DRAWN[0].fetch_add(1, Relaxed);
+    DRAWN[1].fetch_add(own, Relaxed);
+    DRAWN[2].store(own, Relaxed);
+}
+
+/// Another object is on show: its pictures are counted from here.
+pub fn counts_anew() {
+    DRAWN.iter().for_each(|own| own.store(0, Relaxed));
+}
+
+/// How many pictures the object on show had, and what the last one and one on average cost the
+/// program; None: none yet.
+pub fn drawn() -> Option<(usize, String, String)> {
+    let [pictures, all, last] = [0, 1, 2].map(|at| DRAWN[at].load(Relaxed));
+    let seconds = |own: u64| own as f64 / 1e6;
+    let mean = seconds(all) / pictures.max(1) as f64;
+    (pictures > 0).then(|| (pictures as usize, ms(seconds(last)), ms(mean)))
+}
+
 fn ms(seconds: f64) -> String {
     let many = if seconds >= 0.001 { 1 } else { 2 };
     format!("{:.many$} ms", seconds * 1000.0)
@@ -178,5 +205,16 @@ mod tests {
             "160 pictures a second  ·  one every 6.2 ms  ·  program 0.50 ms  ·  card 3.1 ms"
         );
         assert_eq!(told(0.02, 0.0125, None).matches('·').count(), 2);
+    }
+
+    #[test]
+    fn the_pictures_of_an_object_are_counted_from_its_first() {
+        counts_anew();
+        assert_eq!(drawn(), None);
+        [0.004, 0.002, 0.0005].into_iter().for_each(counts);
+        let (pictures, last, mean) = drawn().unwrap();
+        assert_eq!((pictures, last.as_str(), mean.as_str()), (3, "0.50 ms", "2.2 ms"));
+        counts_anew();
+        assert_eq!(drawn(), None);
     }
 }

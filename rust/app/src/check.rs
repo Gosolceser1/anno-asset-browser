@@ -63,6 +63,9 @@ pub fn check(
 fn one(card: &Card, model: Model, begins: Instant) -> Result<String, String> {
     let is_timed = std::env::args().any(|word| word == "--steps");
     let mut driver = DriverLog::new();
+    // --ways looks at every triangle of the model as it rests: taken before the scene has it.
+    let asks_ways = std::env::args().any(|word| word == "--ways");
+    let walls = if asks_ways { crate::pieces::at_rest(&model) } else { Vec::new() };
     let mut scene = Scene::new(card, model, None)?;
     let [wide, high] = checked();
     scene.camera.takes(Event::Size { wide, high });
@@ -100,6 +103,11 @@ fn one(card: &Card, model: Model, begins: Instant) -> Result<String, String> {
             let save = |file: &str, own: &Vec<[u8; 4]>| save(file, own);
             let wide = wide as usize;
             let look = Look { read: &read, wait: &wait, save: &save, wide };
+            if let Some(wanted) = crate::told("--strip").next() {
+                let said = crate::strips::makes(&mut scene, &look, Path::new(&folder), &wanted)?;
+                driver.as_mut().map(DriverLog::tells);
+                return Ok(said);
+            }
             let name = crate::told("--show").next().unwrap_or_else(|| "all".into());
             let said = records(&mut scene, &look, Path::new(&folder), &name)?;
             driver.as_mut().map(DriverLog::tells);
@@ -160,12 +168,20 @@ fn one(card: &Card, model: Model, begins: Instant) -> Result<String, String> {
         let said = driver.as_mut().map_or(0, DriverLog::tells);
         return Ok(format!("one picture, error {error:#x}, {said} messages of the driver"));
     }
+    // --ways: what the film camera does in every show, in numbers.
+    if asks_ways {
+        return crate::film_ways::told(&mut scene, walls);
+    }
     // --poses: the joints that the card moves against those of the processor, at three moments.
     if std::env::args().any(|word| word == "--poses") {
         let told = [0.35, 4.2, 17.9].map(|now| {
             scene.poses_differ(now).unwrap_or_else(|| "the processor poses the joints".into())
         });
         return Ok(format!("{}\nerror {:#x}", told.join("\n"), unsafe { (gl.glGetError)() }));
+    }
+    // --sounds: what every show lets one hear, in numbers and as pictures beside the file.
+    if std::env::args().any(|word| word == "--sounds") {
+        return crate::film_sounds::told(&mut scene);
     }
     let draws = Instant::now();
     for _picture in 0..PICTURES {
@@ -175,6 +191,15 @@ fn one(card: &Card, model: Model, begins: Instant) -> Result<String, String> {
     let each = draws.elapsed().as_secs_f64() * 1e6 / f64::from(PICTURES);
     if std::env::args().any(|word| word == "--times") {
         return times(card, &mut scene, (ready, each));
+    }
+    // A show at its second was the picture that was asked for: the shots and the shows that follow
+    // without one would begin in the middle of it, with its camera taken for the one at home.
+    if crate::told("--show").next().is_some() {
+        let said = driver.as_mut().map_or(0, DriverLog::tells);
+        return Ok(format!(
+            "one picture of the show and {PICTURES} for the time ({each:.0} us each), error \
+             {error:#x}, {said} messages of the driver"
+        ));
     }
     // All shots once, at 60 pictures a second.
     let (mut now, mut filmed, home) = (0.0, 0, scene.camera.eye());

@@ -46,11 +46,19 @@ pub struct Placed {
 }
 
 /// The object that an event plays on.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct Owner {
     pub name: String,
     pub place: Stands,
     pub hearing: Option<Arc<Hearing>>,
+    /// How loud all of it is: 1 as the game has it. Only a show of the viewer wants something else.
+    pub loud: f64,
+}
+
+impl Default for Owner {
+    fn default() -> Self {
+        Self { name: String::new(), place: Stands::default(), hearing: None, loud: 1.0 }
+    }
 }
 
 /// What one play of an event draws with.
@@ -147,7 +155,7 @@ impl Track {
                 Self::Voice(VoiceTrack {
                     voice: voice.clone(),
                     start,
-                    gain: 10_f64.powf(volume / 20.0),
+                    gain: play.owner.loud * 10_f64.powf(volume / 20.0),
                     drawn: voice.takes.ranges.each_ref().map(|own| play.sum(own)),
                     beside: path.map_or([0.0; 3], |own| play.beside(own)),
                     chain: Arc::default(),

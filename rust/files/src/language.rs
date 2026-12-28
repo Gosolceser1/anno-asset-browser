@@ -1,7 +1,10 @@
 //! The languages of a game: their names, the file with the texts of each, and what stands in for a text that is missing.
 //! Each game has its own rule for them: `language_1800` and `language_117`.
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use crate::account_117::Account;
 use crate::game::{Game, Which};
 use crate::json::Json;
 use crate::program::Program;
@@ -36,7 +39,13 @@ pub struct Languages {
     pub(crate) missing: Option<[String; 2]>,
     /// The part of engine.ini and the name in it that say the language. None: that game has it elsewhere.
     pub(crate) setting: Option<[String; 2]>,
+    /// Anno 117: the file of a player's account, which says it there. None: that game has none,
+    /// or NOT FOUND.
+    pub(crate) account: Option<Account>,
 }
+
+/// Why the file of an account gives no language although it was read.
+const UNNAMED: &str = "names no language";
 
 /// Where the last four of the first *end* bytes of *code* lead.
 pub(crate) fn target(at: u64, code: &[u8], end: usize) -> Option<u64> {
@@ -83,6 +92,26 @@ impl Languages {
         self.names.iter().find(|name| *name == own).or(self.names.first()).map(String::as_str)
     }
 
+    /// Anno 117: the language that the game saved last for the player, and the file below their
+    /// *documents* that says so: that of the account that was written last. Without a language:
+    /// why that file, or the folder of the accounts, gives none. None: the game has no such file.
+    pub fn in_account(&self, documents: &Path) -> Option<(PathBuf, Result<&str, &'static str>)> {
+        let account = self.account.as_ref()?;
+        let Some(path) = account.files(documents).into_iter().next() else {
+            return Some((account.place(documents), Err("has no account with its settings")));
+        };
+        let place = fs::read(&path).map_err(|_| "cannot be read");
+        let place = place.and_then(|own| account.language(&own).ok_or("is no tag file"));
+        // Without one the game stays with the language of the platform (0x14d9d43a0).
+        let name = place.and_then(|own| own.and_then(|own| self.names.get(own)).ok_or(UNNAMED));
+        Some((path, name.map(String::as_str)))
+    }
+
+    /// Whether the game keeps its language in a file that was not found in its exe.
+    pub fn lacks_account(&self) -> bool {
+        self.setting.is_none() && self.account.is_none()
+    }
+
     /// What the game shows for the text *id* that the file of its language does not have. None: not known.
     pub fn missing(&self, id: &str) -> Option<String> {
         self.missing.as_ref().map(|[before, behind]| format!("{before}{id}{behind}"))
@@ -100,6 +129,7 @@ mod tests {
             file: own(["a/texts_", ".xml"]),
             missing: Some(own(["No ", "!"])),
             setting: Some(own(["Part", "Language"])),
+            account: None,
         }
     }
 
@@ -132,6 +162,33 @@ mod tests {
         assert_eq!(elsewhere.chosen(&Json::read(r#"{"Part": {"Language": "Two"}}"#).unwrap()), None);
     }
 
+    #[test]
+    fn the_file_of_an_account_says_the_language() {
+        use crate::account_117::tests::{account, file};
+        let documents = std::env::temp_dir().join(format!("anno_language_{}", std::process::id()));
+        let path = documents.join("Game/accounts/one/data.file");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let own = Languages { setting: None, account: Some(account()), ..languages() };
+        let of = |bytes: Vec<u8>| {
+            fs::write(&path, bytes).unwrap();
+            own.in_account(&documents).unwrap()
+        };
+        // The second number of the list is the second language; one that it does not have and
+        // a number for a language without a name say nothing.
+        let found = [of(file(&[5])), of(file(&[9])), of(file(&[4])), of(b"no tag file".into())];
+        fs::remove_dir_all(&documents).unwrap();
+        let said = |own: Result<&'static str, &'static str>| (path.clone(), own);
+        let wanted = [Ok("Two"), Err(UNNAMED), Err(UNNAMED), Err("is no tag file")].map(said);
+        assert_eq!(found, wanted);
+        let folder = documents.join("Game/accounts");
+        let empty = Some((folder, Err("has no account with its settings")));
+        // A game that has its language in engine.ini is not asked for an account.
+        let other = languages();
+        assert_eq!([own.in_account(&documents), other.in_account(&documents)], [empty, None]);
+        assert_eq!([own.lacks_account(), languages().lacks_account()], [false; 2]);
+        assert!(Languages { setting: None, ..languages() }.lacks_account());
+    }
+
     /// The setting has to be what 0x140a6f7a0 of Anno 1800 reads, and each language that a game can take has to be shipped.
     #[test]
     #[ignore = "needs the games"]
@@ -144,6 +201,7 @@ mod tests {
             assert_eq!(own.file(&own.names[0]), crate::catalogue::sources(game.which).texts);
             let is_1800 = game.which == Which::Anno1800;
             assert_eq!([own.missing.is_some(), own.setting.is_some()], [is_1800; 2]);
+            assert_eq!(own.account.is_some(), !is_1800);
             if !is_1800 {
                 let assets = game.bytes(crate::catalogue::sources(game.which).assets).unwrap();
                 let folder = |own: &str| format!("data/sound/generatedsoundbanks/windows/{own}/");

@@ -1,11 +1,39 @@
 //! The way of a camera through a building that hangs in the air in pieces: `find` of
 //! app/flown_through.py.
-use crate::shape::Way;
+use crate::shape::{Pose, Way, plus};
 use crate::space::{Cell, Space, WIDE, apart};
 
 const FEW: f64 = 0.02; // of the corners are thrown farther than the way has to care for
 const SMOOTHED: usize = 60; // times each point goes to between its two,
 pub const POINTS: usize = 120; // of so many
+pub const MOST: usize = 12_000; // triangles are looked at, at the most
+const SOME: usize = 500; // corners tell where there is something to see
+
+/// Each of so many triangles is looked at when a model has that *many*.
+pub fn each(many: usize) -> usize {
+    (many / MOST).max(1)
+}
+
+/// The *triangles* where the *poses* have their pieces; *piece_of*: the piece of each. What is not
+/// drawn then is left out: `moved` of app/flown_through.py, which also takes only some of them.
+pub fn moved(triangles: &[[Way; 3]], piece_of: &[u32], poses: &[Pose]) -> Vec<[Way; 3]> {
+    let hangs = |(corners, &piece): (&[Way; 3], &u32)| {
+        let pose = poses.get(piece as usize).filter(|pose| pose.faded < 1.0)?;
+        let turned = |corner: Way| match &pose.spin {
+            Some(spin) => plus(corner, spin.shift(pose.angle, corner)),
+            None => corner,
+        };
+        Some(corners.map(|corner| plus(turned(corner), pose.way)))
+    };
+    triangles.iter().zip(piece_of).filter_map(hangs).collect()
+}
+
+/// A corner of each of some of the *triangles*, over the *ground*, evenly out of all.
+pub fn some(triangles: &[[Way; 3]], ground: f64) -> Vec<Way> {
+    let over: Vec<Way> = triangles.iter().map(|own| own[0]).filter(|own| own[1] > ground).collect();
+    let every = over.len().div_ceil(SOME).max(1);
+    over.into_iter().step_by(every).collect()
+}
 
 /// The points of the way, the middle of the place that it goes through, how near to that it is
 /// slower, and where the most of the pieces are.
@@ -101,6 +129,43 @@ fn smoothed(mut points: [Way; POINTS], space: &Space) -> [Way; POINTS] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shape::{HOME, Spin};
+
+    #[test]
+    fn a_triangle_goes_with_its_piece_and_one_that_is_not_drawn_is_left_out() {
+        let corners = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+        let poses = [
+            Pose { way: [0.0, 5.0, 0.0], ..HOME },
+            Pose { faded: 1.0, ..HOME },
+            Pose { way: [1.0, 0.0, 0.0], angle: std::f64::consts::PI, ..HOME },
+        ];
+        // The third has no piece at all: it is left out too.
+        let found = moved(&[corners; 4], &[0, 1, 2, 9], &poses);
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0], [[0.0, 5.0, 0.0], [1.0, 5.0, 0.0], [0.0, 6.0, 0.0]]);
+        // Without something to turn about a piece only goes its way.
+        assert_eq!(found[1], [[1.0, 0.0, 0.0], [2.0, 0.0, 0.0], [1.0, 1.0, 0.0]]);
+    }
+
+    #[test]
+    fn a_piece_that_turns_takes_its_triangle_round_and_then_goes_its_way() {
+        let spin = Spin { axis: [0.0, 1.0, 0.0], pivot: [0.0; 3] };
+        let pose =
+            Pose { way: [0.0, 0.0, 2.0], angle: std::f64::consts::PI, spin: Some(spin), ..HOME };
+        let found = moved(&[[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]]], &[0], &[pose]);
+        let near = |point: Way, other: Way| (0..3).all(|k| (point[k] - other[k]).abs() < 1e-9);
+        // Half round the upright through the middle: x changes its side, what is on it stays.
+        assert!(near(found[0][0], [-1.0, 0.0, 2.0]), "{:?}", found[0][0]);
+        assert!(near(found[0][1], [0.0, 1.0, 2.0]), "{:?}", found[0][1]);
+        assert!(near(found[0][2], [0.0, 0.0, 2.0]), "{:?}", found[0][2]);
+    }
+
+    #[test]
+    fn of_a_large_model_only_some_triangles_are_looked_at() {
+        assert_eq!(each(100), 1);
+        assert_eq!(each(MOST), 1);
+        assert_eq!(each(10 * MOST), 10);
+    }
 
     /// A wall across, from the ground up, with a gap in the middle.
     fn wall() -> Vec<[Way; 3]> {

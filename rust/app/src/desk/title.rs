@@ -101,7 +101,9 @@ const ROLES: [(&str, &str); 16] = [
     ("alpha", "alpha"),
     ("rough", "rough"),
 ];
-const LONGEST_LABEL: usize = 12;
+/// The longest label of a row, in letters. OURS: the old program cut each after 12 letters, also
+/// in the middle of a word (`label[:12]` in app/anno_asset_browser.py): "Residence ti".
+const LONGEST_LABEL: usize = 20;
 
 type Pairs = &'static [(&'static str, &'static str)];
 
@@ -319,8 +321,7 @@ fn place(path: &str, which: Which, label: &str) -> String {
     let is_told = |own: &str| {
         !label.is_empty() && {
             let (low, label) = (own.to_lowercase(), label.to_lowercase());
-            let own: String = low.chars().take(LONGEST_LABEL).collect();
-            own == label || low == label
+            fitting(&low) == label || low == label
         }
     };
     let first = match folders[..] {
@@ -370,8 +371,25 @@ pub fn labels(same: &[&str]) -> Option<Vec<String>> {
     let all: Vec<_> = same.iter().map(folders).collect();
     let depth = all.iter().map(Vec::len).min()?;
     let at = (0..depth).find(|&at| all.iter().any(|own| own[at] != all[0][at]))?;
-    let label = |own: &Vec<String>| told(&own[at]).chars().take(LONGEST_LABEL).collect();
-    Some(all.iter().map(label).collect())
+    Some(all.iter().map(|own| fitting(&told(&own[at]))).collect())
+}
+
+/// The words of *label* that fit into a label, at least the first one; half a word only where
+/// the first one alone is too long.
+fn fitting(label: &str) -> String {
+    if label.chars().count() <= LONGEST_LABEL {
+        return label.into();
+    }
+    let mut kept = String::new();
+    for word in label.split_whitespace() {
+        let gap = usize::from(!kept.is_empty());
+        if kept.chars().count() + gap + word.chars().count() > LONGEST_LABEL {
+            break;
+        }
+        kept += if gap == 1 { " " } else { "" };
+        kept += word;
+    }
+    if kept.is_empty() { label.chars().take(LONGEST_LABEL).collect() } else { kept }
 }
 
 /// A folder as a label says it.
@@ -485,5 +503,28 @@ mod tests {
             ["DLC 3", "CDLC 11"]
         );
         assert_eq!(labels(&["data/a/x.cfg", "shared/a/x.cfg"]), None);
+    }
+
+    #[test]
+    fn a_label_ends_with_a_whole_word() {
+        let same = [
+            "data/graphics/residence_tier_01/x.cfg",
+            "data/graphics/residence_tier_02_upgraded_and_painted/x.cfg",
+            "data/graphics/shared_textures/x.cfg",
+            "data/graphics/a_very_long_word_supercalifragilistic/x.cfg",
+            "data/graphics/supercalifragilisticexpialidocious/x.cfg",
+        ];
+        let all = labels(&same).unwrap();
+        assert_eq!(all[0], "Residence tier 01");
+        assert_eq!(all[1], "Residence tier 02");
+        assert_eq!(all[2], "Shared textures");
+        assert_eq!(all[3], "A very long word");
+        assert_eq!(all[4], "Supercalifragilistic");
+        assert!(all.iter().all(|own| own.chars().count() <= LONGEST_LABEL));
+        // The folder that the label says already is not said again behind the name.
+        let file = "data/graphics/theory_of_evolution_of_species/maps/x_diff_0.dds";
+        let row = row(file, Which::Anno1800, &fitting("Theory of evolution of species"));
+        assert!(row.starts_with("DDS  Theory of evolution · "), "{row}");
+        assert!(!row.contains("theory of evolution of species"), "{row}");
     }
 }

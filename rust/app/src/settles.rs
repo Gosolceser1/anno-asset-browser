@@ -81,7 +81,7 @@ impl Settles {
             (*own >> 11) as f64 / (1_u64 << 53) as f64
         };
         self.dust.opens(&self.scenery, &at, &floors, seconds, &mut chance);
-        seen(&mut self.dust, &self.scenery, &self.tints, stuff, poses, air)
+        seen(&mut self.dust, &self.scenery, (&self.tints, None), stuff, poses, air)
     }
 
     /// Whether some of it is in the air.

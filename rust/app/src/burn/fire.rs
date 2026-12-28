@@ -119,6 +119,7 @@ const GROWING: f64 = 0.5; // until a flame has its size
 const FULL: f64 = 0.4; // after the hole is open, until the flames begin to die down
 pub const DYING: f64 = 1.1; // until the last one is out
 const MOMENTS: u32 = 8; // at which an effect is measured
+const LOUD: f64 = 1.5; // the share of all flames that burns, so many times, is how loud it is
 
 /// An effect of a file.
 struct Part {
@@ -455,6 +456,16 @@ impl Fire {
         }
         let ends = self.loose.iter().map(|own| own.starts + loose::LASTS + LICK);
         ends.fold(0.0, f64::max)
+    }
+
+    /// Where it burns *seconds* after it was lit, and how loud that is, 0 to 1. None: it does not.
+    pub fn heard(&self, seconds: f64) -> Option<(Way, f64)> {
+        let hole = self.of?.0;
+        let burns = self.flames.iter().filter(|own| matches!(own.of, Of::Wall | Of::Roof));
+        let (sum, all) =
+            burns.fold((0.0, 0), |(sum, all), own| (sum + strength(own, seconds), all + 1));
+        let loud = (LOUD * sum / f64::from(all.max(1))).min(1.0);
+        (loud > 0.0).then_some((hole.centre, loud))
     }
 
     /// Of the open hole.

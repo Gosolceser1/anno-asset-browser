@@ -1,12 +1,14 @@
 //! The model in pieces: what the shows move (anno_crowd::cutting), and for the card the number of
 //! the piece of each corner.
 use std::collections::{BTreeSet, HashMap};
+use std::sync::Arc;
 
 use anno_crowd::cutting::split::{self, Run, Split};
 use anno_effects::groups;
 use anno_effects::outlying::Thing;
 use anno_effects::shape::{Block, Way};
 use anno_effects::targets;
+use anno_effects::through;
 use anno_render::scene::Stream;
 
 use crate::figure::MORE;
@@ -29,6 +31,9 @@ pub struct Pieces {
     pub soft: BTreeSet<usize>,
     /// What a shot can meet: points on the walls of each.
     pub points: Vec<Vec<Way>>,
+    /// Some of the triangles as they rest, at most `through::MOST`, and the piece of each: what
+    /// the film camera looks at for its way between the pieces.
+    pub hanging: Arc<(Vec<[Way; 3]>, Vec<u32>)>,
     /// Those of each corner.
     pub corners: Vec<f32>,
     /// The corners that are there once more because they are on two: from, new.
@@ -63,6 +68,18 @@ fn soft(model: &Model, of: &[usize], many: usize) -> BTreeSet<usize> {
         count[usize::from(is_cloth)] += 1;
     }
     (0..counts.len()).filter(|&piece| counts[piece][1] > counts[piece][0]).collect()
+}
+
+/// Every triangle of the *model* as it rests: for a check that has to look at all of them.
+pub fn at_rest(model: &Model) -> Vec<[Way; 3]> {
+    let (rest, each) =
+        if model.rest.is_empty() { (&model.numbers, EACH) } else { (&model.rest, 3) };
+    let corner = |number: usize| -> Way {
+        let at = model.first_like[number] as usize * each;
+        [0, 1, 2].map(|axis| f64::from(rest[at + axis]))
+    };
+    let count = model.first_like.len() / 3;
+    (0..count).map(|number| [0, 1, 2].map(|own| corner(3 * number + own))).collect()
 }
 
 impl Pieces {
@@ -105,12 +122,15 @@ impl Pieces {
             let own = run.triangles.start as usize..run.triangles.end as usize;
             walls.get_mut(own).into_iter().flatten().for_each(|piece| *piece = usize::MAX);
         }
-        let points = targets::on_walls(blocks.len(), &walls, |number| {
+        let triangle = |number: usize| -> [Way; 3] {
             [0, 1, 2].map(|corner| {
                 let at = model.first_like[3 * number + corner] as usize * each;
                 [0, 1, 2].map(|axis| f64::from(rest[at + axis]))
             })
-        });
+        };
+        let points = targets::on_walls(blocks.len(), &walls, &triangle);
+        let some = (0..split.piece_of.len()).step_by(through::each(split.piece_of.len()));
+        let hanging = some.map(|number| (triangle(number), split.piece_of[number])).unzip();
         let people =
             model.living.as_mut().map(|own| own.cut(&split.piece_of, &split.numbers, blocks.len()));
         if let Some(living) = &mut model.living {
@@ -136,6 +156,7 @@ impl Pieces {
             people: people.unwrap_or_default(),
             soft,
             points,
+            hanging: Arc::new(hanging),
             together: (0..blocks.len()).map(|piece| vec![piece]).collect(),
             blocks,
             reaches,

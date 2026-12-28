@@ -6,7 +6,6 @@ use std::sync::mpsc::Sender;
 use crate::camera::OPPOSITE;
 use crate::desk::{CONTROL, FULL_SCREEN};
 use crate::hover::ON_NAME;
-use crate::pace;
 use crate::system::*;
 use crate::{Button, Event, Told, tour};
 
@@ -17,17 +16,13 @@ const NOTCH: f64 = 120.0; // WHEEL_DELTA
 const WITH_SHIFT: usize = 0x4; // MK_SHIFT
 const USUAL_DPI: i32 = 96;
 
-/// Which window it is, for other threads too, and the one of a single pixel in it (pace/beat.rs).
+/// Which window it is, for other threads too.
 #[derive(Clone, Copy)]
-pub struct Place(isize, isize);
+pub struct Place(isize);
 
 impl Place {
     pub fn pointer(self) -> Pointer {
         self.0 as Pointer
-    }
-
-    pub fn pixel(self) -> Pointer {
-        self.1 as Pointer
     }
 }
 
@@ -89,7 +84,7 @@ impl Window {
                 return Err(failed("the window"));
             }
             SetWindowLongPtrW(window, USER_DATA, &raw const *tells as isize);
-            Ok(Self { place: Place(window as isize, pace::pixel(window) as isize), _tells: tells })
+            Ok(Self { place: Place(window as isize), _tells: tells })
         }
     }
 

@@ -60,7 +60,13 @@ pub struct Shelf {
 
 impl Shelf {
     pub fn read(folder: &std::path::Path) -> Result<Self, String> {
-        let game = Game::anew(folder)?;
+        Self::read_told(folder, &|_, _| ())
+    }
+
+    /// The same; *told* hears how many of the game's archives are read, of how many
+    /// (`Game::anew_told`).
+    pub fn read_told(folder: &Path, told: &anno_files::archive::Told) -> Result<Self, String> {
+        let game = Game::anew_told(folder, told)?;
         game.unread().iter().for_each(|own| say(&own.told()));
         let graphics = Graphics::read(&game);
         crate::language::counts(&game, graphics.saved());

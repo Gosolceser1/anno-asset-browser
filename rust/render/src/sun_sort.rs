@@ -4,7 +4,8 @@
 //! The games test whole objects; here each part of the one object is tested, so more is left out. A part of a house
 //! begins above the ground, and Anno 1800 adds only what is below an object: here both games add its full height.
 //! For Anno 117 also by its map of cells that says where a shadow can be seen (`shadow_cells`). NOT HERE: its least
-//! size, which no building is under.
+//! size (1,024 dots of the map, 0x1422a7f6e). It is asked of each mesh, a crowd as one, so from far away it leaves out
+//! single people and small things: at most a tenth of the work (ANNO117-OPTIMIZATION-MAP.md 3.5, point 2).
 use std::ffi::c_void;
 
 use crate::gl::*;
@@ -20,11 +21,18 @@ const STREAM: u32 = 0x88E0;
 const COMMAND_BARRIER: u32 = 0x40;
 const THINGS: u32 = 4; // as in the shader
 const DRAWS: u32 = 5;
+const GIVEN: u32 = 7;
+const COUNTS: u32 = 3;
 const GROUP: u32 = 64;
 
 pub struct SunSort {
     program: Program,
     things: u32,
+    /// The draws as they are given, and how many of them are left in each run.
+    given: u32,
+    pub counts: u32,
+    /// What `given` holds.
+    last: Vec<Command>,
     cells: Option<Cells>,
     /// The lists of the picture before, for the room that they have: the Hippodrome has 24,000 things.
     pub spare: (Vec<Command>, Vec<Boxed>),
@@ -47,13 +55,22 @@ impl SunSort {
     pub fn new(gl: &Gl) -> Result<Self, String> {
         let text = include_str!("../shaders/sun_sort.comp");
         let program = Begun::of(gl, &[(COMPUTE_SHADER, text)]).done(gl)?;
-        let mut things = 0;
-        unsafe { (gl.glGenBuffers)(1, &mut things) };
-        Ok(Self { program, things, cells: None, spare: Default::default() })
+        let mut made = [0; 3];
+        unsafe { (gl.glGenBuffers)(3, made.as_mut_ptr()) };
+        let [things, given, counts] = made;
+        Ok(Self { program, things, given, counts, last: Vec::new(), cells: None, spare: Default::default() })
     }
 
-    /// Of the *draws* on the card, one for each of the *things* and that for each part, leave out what is not needed.
-    pub fn sort(&mut self, gl: &Gl, more: &More, things: &[Boxed], draws: u32, own: &Asked) {
+    /// Of the *commands*, one for each of the *things*, put what each part needs into *draws*, which has room for all of
+    /// them in each part. *begins*: where the runs begin; each stays behind its own beginning.
+    pub fn sort(
+        &mut self,
+        gl: &Gl,
+        more: &More,
+        (commands, things, begins): (&[Command], &[Boxed], &[u32]),
+        draws: u32,
+        own: &Asked,
+    ) {
         if things.is_empty() {
             return;
         }
@@ -73,6 +90,7 @@ impl SunSort {
             ("u_pieces", floats(4, &pieces)),
             ("u_count", whole(things.len())),
             ("u_parts", whole(own.parts)),
+            ("u_runs", whole(begins.len())),
             ("u_ahead", floats(4, &own.ahead)),
             ("u_lowest", floats(1, &[own.way[1].abs().max(f64::from(f32::MIN_POSITIVE))])),
             ("u_overlap", floats(1, &[own.overlap])),
@@ -81,12 +99,19 @@ impl SunSort {
         ]
         .map(|(name, value)| (name.to_owned(), value))
         .into();
+        let mut counts = vec![0; own.parts * begins.len()];
+        counts.extend_from_slice(begins);
+        fill(gl, self.counts, &counts);
+        fill(gl, self.things, things);
+        if self.last != commands {
+            self.last.clear();
+            self.last.extend_from_slice(commands);
+            fill(gl, self.given, commands);
+        }
         unsafe {
-            (gl.glBindBuffer)(STORAGE_BUFFER, self.things);
-            let bytes = size_of_val(things) as isize;
-            (gl.glBufferData)(STORAGE_BUFFER, bytes, things.as_ptr().cast::<c_void>(), STREAM);
-            (gl.glBindBuffer)(STORAGE_BUFFER, 0);
             (more.glBindBufferBase)(STORAGE_BUFFER, THINGS, self.things);
+            (more.glBindBufferBase)(STORAGE_BUFFER, GIVEN, self.given);
+            (more.glBindBufferBase)(STORAGE_BUFFER, COUNTS, self.counts);
             (more.glBindBufferBase)(STORAGE_BUFFER, DRAWS, draws);
             (gl.glUseProgram)(self.program.id);
             self.program.set(gl, &settings);
@@ -100,7 +125,17 @@ impl SunSort {
         self.cells.take().into_iter().for_each(|mut own| own.forget(gl));
         unsafe {
             (gl.glDeleteProgram)(self.program.id);
-            (gl.glDeleteBuffers)(1, &self.things);
+            (gl.glDeleteBuffers)(3, [self.things, self.given, self.counts].as_ptr());
         }
+    }
+}
+
+/// The numbers of *own* into that *buffer* of the card.
+fn fill<T>(gl: &Gl, buffer: u32, own: &[T]) {
+    unsafe {
+        (gl.glBindBuffer)(STORAGE_BUFFER, buffer);
+        let bytes = size_of_val(own) as isize;
+        (gl.glBufferData)(STORAGE_BUFFER, bytes, own.as_ptr().cast::<c_void>(), STREAM);
+        (gl.glBindBuffer)(STORAGE_BUFFER, 0);
     }
 }

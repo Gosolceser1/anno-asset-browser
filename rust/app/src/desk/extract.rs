@@ -19,7 +19,7 @@ use anno_files::extract::{
 use anno_files::game::{Game, Which};
 use anno_files::scene::SCENE;
 
-use super::blender::{ADDON_JOB, DRAW, LAUNCH_JOB};
+use super::blender::{ADDON_JOB, DRAW, LAUNCH_JOB, LAUNCHED};
 use super::checks::Task;
 use super::does::{Does, Page};
 use super::export::EXPORT;
@@ -923,6 +923,11 @@ impl State {
             Err(why) => Some(("The model was not exported", why.clone())),
         });
         let unopened = ended.as_ref().err().filter(|_| name == LAUNCH_JOB).cloned();
+        if name == LAUNCH_JOB {
+            // "Checking the Anno add-on…" is over: Python's line at the end, or none.
+            let is_open = ended.as_ref().is_ok_and(|own| !own.is_stopped);
+            self.say(if is_open { LAUNCHED.into() } else { String::new() });
+        }
         let undrawn = ended.as_ref().err().filter(|_| name.starts_with(DRAW)).cloned();
         let own = ended
             .unwrap_or_else(|why| End { lines: vec![format!("error: {why}")], ..End::default() });

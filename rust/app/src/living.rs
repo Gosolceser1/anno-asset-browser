@@ -28,7 +28,7 @@ use crate::simpler::Finest;
 use crate::swept;
 
 const MOST: f64 = 0.5; // a joint moves a corner that follows it by more than this
-const STILL: usize = 1; // the bones before those of the figure
+pub const STILL: usize = 1; // the bones before those of the figure
 pub const ON_BONES: usize = 8; // the numbers of a corner before its joints and weights
 
 const STEP: f64 = 0.15; // of somebody's height: so far over the ground they still stand on it

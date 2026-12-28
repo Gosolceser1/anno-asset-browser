@@ -1,5 +1,5 @@
 //! What is filmed, and from where the camera sees all of it: the geometry of film_camera.rs.
-use std::f64::consts::FRAC_PI_8;
+use std::f64::consts::{FRAC_PI_8, TAU};
 use std::sync::Arc;
 
 use crate::flown::Flown;
@@ -28,6 +28,8 @@ pub const LOOKS: usize = 180; // so many looks along it are found before,
 const EVENS: f64 = 0.11; // each the mean of those so far around it: it never turns at once
 const LOOKS_DOWN: f64 = 0.45; // radians, in the middle of that turn
 const HEEDS: f64 = 0.6; // how much it looks at the most of the pieces while it comes, not ahead
+const WIDE: f64 = 1.6; // times as wide as high is a picture, about: so much of it one sees,
+const FEW: f64 = 0.02; // and with less of the pieces in it there is nothing to see
 pub const GETS_CLOSE: f64 = 0.2; // of the time of that way: then it is inside
 const NO_GUN: f64 = 0.25; // diagonals of the model: so large a gun counts that is not there
 const FAR: f64 = 12.0; // diagonals of the model from it to the guns
@@ -170,6 +172,25 @@ pub fn off(point: Way, way: Way, far: f64) -> Way {
     std::array::from_fn(|axis| point[axis] + far * way[axis])
 }
 
+/// How many looks at the most follow each other in which there is next to nothing of the *pieces*.
+fn nothing_seen(way: &Flown, looks: &[[f64; 2]], pieces: &[Way]) -> usize {
+    let (up, aside) = (picture_edge(), WIDE * picture_edge());
+    let sees = |(at, &[yaw, pitch]): (usize, &[f64; 2])| {
+        let (eye, own) = (way.at(at as f64 / LOOKS as f64), axes(yaw, pitch));
+        let is_seen = |&&point: &&Way| {
+            let [x, y, near] = along(minus(point, eye), own);
+            near < 0.0 && x.abs() < -near * aside && y.abs() < -near * up
+        };
+        pieces.iter().filter(is_seen).count() as f64 > FEW * pieces.len() as f64
+    };
+    let mut longest = (0, 0);
+    for sees in looks.iter().enumerate().map(sees) {
+        longest.1 = if sees { 0 } else { longest.1 + 1 };
+        longest.0 = longest.0.max(longest.1);
+    }
+    longest.0
+}
+
 /// The stage, the yaw before its front, and the pitch that the user has.
 #[derive(Clone)]
 pub struct Aim {
@@ -241,10 +262,29 @@ impl Aim {
     }
 
     /// (yaw, pitch) at evenly spread moments of a *way*: it looks where it goes and at the most
-    /// of the pieces, and back to them once it is by the middle.
-    pub fn looks_along(&self, way: &Flown, shot: &Shot, away: f64) -> Vec<[f64; 2]> {
-        let end = |rig: &Rig| [self.faces + rig.around, self.pitch(rig, away * (1.0 - rig.nearer))];
-        let (begins, ends) = (end(&shot.begins), end(&shot.ends));
+    /// of the pieces, and back to them once it is by the middle, on the side where there is more to
+    /// see. *pieces*: some points of what hangs there.
+    pub fn looks_along(
+        &self,
+        way: &Flown,
+        shot: &Shot,
+        away: f64,
+        pieces: &[Way],
+    ) -> Vec<[f64; 2]> {
+        let turns = shot.ends.around - shot.begins.around;
+        let round = |ends: f64| {
+            let looks = self.looks_by(way, shot, away, ends);
+            (nothing_seen(way, &looks, pieces), looks)
+        };
+        let (one, other) = (round(turns), round(turns - TAU.copysign(turns)));
+        if other.0 < one.0 { other.1 } else { one.1 }
+    }
+
+    /// The same when it turns by so much *round* from its beginning to its end.
+    fn looks_by(&self, way: &Flown, shot: &Shot, away: f64, round: f64) -> Vec<[f64; 2]> {
+        let pitch = |rig: &Rig| self.pitch(rig, away * (1.0 - rig.nearer));
+        let first = self.faces + shot.begins.around;
+        let (begins, ends) = ([first, pitch(&shot.begins)], [first + round, pitch(&shot.ends)]);
         let look = |number: usize| {
             let share = number as f64 / LOOKS as f64;
             let (eye, on) = (way.at(share), way.at((share + AHEAD).min(1.0)));
@@ -265,7 +305,8 @@ impl Aim {
             [yaw + (ends[0] - yaw) * turns, pitch + (ends[1] - pitch) * turns + down]
         };
         let mut found: Vec<[f64; 2]> = (0..=LOOKS).map(look).collect();
-        // Two times the mean of its neighbours; it begins and ends as it did.
+        // Two times the mean of its neighbours.
+        let was = [found[0], found[LOOKS]];
         let wide = (EVENS * LOOKS as f64).round_ties_even() as usize;
         for _time in 0..2 {
             let even = |at: usize| {
@@ -278,6 +319,89 @@ impl Aim {
             };
             found = (0..=LOOKS).map(even).collect();
         }
+        // That has moved both ends too: it begins and ends as it did, or the camera would kick.
+        let by = |axis: usize| [was[0][axis] - found[0][axis], was[1][axis] - found[LOOKS][axis]];
+        let by = [by(0), by(1)];
+        for (at, look) in found.iter_mut().enumerate() {
+            let share = at as f64 / LOOKS as f64;
+            let near = [share, 1.0 - share].map(|own| 1.0 - soft(own / GETS_CLOSE));
+            for (value, by) in look.iter_mut().zip(by) {
+                *value += near[0] * by[0] + near[1] * by[1];
+            }
+        }
         found
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scene::chance;
+    use crate::shots::EFFECTS;
+    use crate::through;
+
+    #[test]
+    fn it_takes_its_way_between_the_pieces_without_a_kick() {
+        const AWAY: f64 = 26.0;
+        let block = Block { low: [-6.0, 0.0, -5.0], high: [6.0, 8.0, 5.0] };
+        let (blocks, room, whole) = (Vec::new(), None, None);
+        let stage = Stage { block, ground: 0.0, blocks, room, whole, gun: None, begins: None };
+        let shot = EFFECTS.iter().find(|own| own.1.through).unwrap().1;
+        for faces in [0.0, 1.3, 2.9] {
+            let aim = Aim { stage: Arc::new(stage.clone()), faces, own: 0.5 };
+            // Pieces that hang all around where the house was.
+            let hangs: Vec<[Way; 3]> = (0..300)
+                .map(|number| {
+                    let at = |kind: f64| chance(f64::from(number), kind);
+                    let [x, y, z] = [24.0 * at(1.0) - 12.0, 13.0 * at(2.0), 24.0 * at(3.0) - 12.0];
+                    [[x, y, z], [x + 0.4, y, z], [x, y + 0.4, z]]
+                })
+                .collect();
+            let (first, last) = (aim.eye(&shot.begins, AWAY), aim.eye(&shot.ends, AWAY));
+            let way = Flown::new(&through::find(&hangs, 0.5, first, last).unwrap());
+            let looks = aim.looks_along(&way, &shot, AWAY, &through::some(&hangs, 0.5));
+            let begins = [faces + shot.begins.around, aim.pitch(&shot.begins, AWAY)];
+            assert!((0..2).all(|axis| (looks[0][axis] - begins[axis]).abs() < 1e-9));
+            // It sets off slowly, and never turns all at once.
+            for (at, pair) in looks.windows(2).enumerate() {
+                let turns = (pair[1][0] - pair[0][0]).hypot(pair[1][1] - pair[0][1]);
+                assert!(turns < if at < 3 { 0.01 } else { 0.1 }, "{turns} at {at}");
+            }
+        }
+    }
+
+    /// It flies by a heap: it looks back at that and not into the empty air beside it.
+    #[test]
+    fn it_turns_to_the_side_where_there_is_something_to_see() {
+        const AWAY: f64 = 26.0;
+        let block = Block { low: [-6.0, 0.0, -5.0], high: [6.0, 8.0, 5.0] };
+        let (blocks, room, whole) = (Vec::new(), None, None);
+        let stage = Stage { block, ground: 0.0, blocks, room, whole, gun: None, begins: None };
+        let shot = EFFECTS.iter().find(|own| own.1.through).unwrap().1;
+        let turns = shot.ends.around - shot.begins.around;
+        for faces in [0.0, 1.3, 2.9, 4.4] {
+            let aim = Aim { stage: Arc::new(stage.clone()), faces, own: 0.5 };
+            for side in [-1.0, 1.0] {
+                // All that hangs there is on one side of the way.
+                let hangs: Vec<[Way; 3]> = (0..300)
+                    .map(|number| {
+                        let at = |kind: f64| chance(f64::from(number), kind);
+                        let (aside, on) = (side * (1.0 + 7.0 * at(1.0)), 12.0 * at(3.0) - 6.0);
+                        let (sin, cos) = (faces + shot.begins.around).sin_cos();
+                        let (x, z) = (aside * cos + on * sin, on * cos - aside * sin);
+                        [[x, 9.0 * at(2.0), z]; 3]
+                    })
+                    .collect();
+                let (first, last) = (aim.eye(&shot.begins, AWAY), aim.eye(&shot.ends, AWAY));
+                let way = Flown::new(&through::find(&hangs, 0.5, first, last).unwrap());
+                let pieces = through::some(&hangs, 0.5);
+                let blind = |looks: &[[f64; 2]]| nothing_seen(&way, looks, &pieces);
+                let chosen = blind(&aim.looks_along(&way, &shot, AWAY, &pieces));
+                for round in [turns, turns - TAU.copysign(turns)] {
+                    let other = blind(&aim.looks_by(&way, &shot, AWAY, round));
+                    assert!(chosen <= other, "{chosen} and {other} of {LOOKS}");
+                }
+            }
+        }
     }
 }

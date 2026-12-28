@@ -7,7 +7,7 @@ use crate::blender::TOOLS;
 use super::does::Page;
 use super::fields::Field;
 use super::list::thousands;
-use super::{State, is, windows};
+use super::{State, has_model, is, windows};
 use crate::card::CARD;
 use crate::journal;
 use crate::titles::Group;
@@ -107,6 +107,25 @@ fn head(stamp: &str, windows: &str, output: &str) -> String {
 }
 
 impl State {
+    /// How many pictures the object on show had and what they cost (`_gpu_stats` in
+    /// app/mesh_viewer.py, "GPU setup/draw stats" in `report` of app/debug_tools.py).
+    fn pictures(&self) -> Row {
+        let object = self.object.borrow();
+        let is_shown = object.as_ref().is_some_and(|own| own.is_shown && has_model(&own.file));
+        match crate::speed::drawn() {
+            _ if !is_shown => row("Pictures", Status::Good, "no 3D object is on show"),
+            None => row("Pictures", Status::Doubtful, "none of the object on show yet"),
+            Some((pictures, last, mean)) => {
+                let pictures = thousands(pictures);
+                let detail = format!(
+                    "{pictures} of the object on show; the program worked {last} for the last \
+                     one, {mean} on average"
+                );
+                row("Pictures", Status::Good, detail)
+            }
+        }
+    }
+
     fn health(&self) -> Vec<Row> {
         let mut rows = Vec::new();
         let program = std::env::current_exe().unwrap_or_default();
@@ -115,6 +134,7 @@ impl State {
             Some(own) => row("3D view", Status::Good, own),
             None => row("3D view", Status::Bad, "the graphics card has not answered"),
         });
+        rows.push(self.pictures());
         rows.push(match journal::place(journal::Log::Everything) {
             Some(own) => row("Log", Status::Good, own.display().to_string()),
             None => row("Log", Status::Doubtful, "it cannot be written"),

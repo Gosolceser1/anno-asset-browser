@@ -1,6 +1,6 @@
 //! What the graphics card is told of the parts in Anno 117, which poses them itself (render/src/poses.rs): 0x142527ac0.
 //!
-//! The processor still poses what something else asks for: joints on which another part, a lamp or an effect is.
+//! The processor still poses what something else asks for: joints on which another part, a lamp or an effect is, and cloth.
 use std::collections::HashSet;
 use std::ops::Range;
 
@@ -29,7 +29,9 @@ impl OnCard {
             return None;
         }
         let hosts = members.iter().filter_map(|own| Some(own.hangs.as_ref()?.host));
-        let hosts: HashSet<usize> = hosts.collect();
+        // Who steps the cloth has to know where it is.
+        let cloths = figure.cloths.iter().filter_map(|own| *figure.among.get(own.0)?);
+        let hosts: HashSet<usize> = hosts.chain(cloths).collect();
         let hooks: Vec<usize> = figure
             .lamps
             .iter()

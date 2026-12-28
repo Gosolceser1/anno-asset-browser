@@ -12,6 +12,7 @@ pub mod clock;
 pub mod collisions;
 pub mod coming;
 pub mod debris;
+pub mod drawn;
 pub mod dust;
 pub mod eruption;
 pub mod eruption_ride;

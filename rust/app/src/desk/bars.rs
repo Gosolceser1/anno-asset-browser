@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use crate::clock::{self, Loop};
 use crate::opening::Opened;
-use crate::plays::{Choice, Plays};
+use crate::plays::{Choice, Plays, Timing};
 use crate::slice_tool::SliceTool;
 
 use super::does::Does;
@@ -277,9 +277,26 @@ pub fn object(
 /// How large the picture of the object is beside its name.
 pub const ICON: i32 = 28;
 
+/// How the sequence runs, for the end of the hint on the time (`_animation_label` in
+/// app/mesh_viewer.py): " · sequence 3000 at 1.50x · scale 2.00 · looped". "": what plays is no
+/// sequence of the object.
+pub fn timed(own: &Timing) -> String {
+    let Some(sequence) = own.sequence else { return String::new() };
+    let mut text = format!(" · sequence {sequence}");
+    if own.speed != 1.0 {
+        text += &format!(" at {:.2}x", own.speed);
+    }
+    if own.scale != 1.0 {
+        text += &format!(" · scale {:.2}", own.scale);
+    }
+    text + if own.is_looped { " · looped" } else { " · once" }
+}
+
 /// What the player bar shows.
 pub struct Playing<'a> {
     pub rests: bool,
+    /// There is something to play and to stop: the button for it is there.
+    pub moves: bool,
     /// The exploded view, when it is on.
     pub opened: Option<Opened>,
     /// What cuts it open, when that is on.
@@ -365,8 +382,11 @@ pub fn player(
         slices(&mut first, theme, own.sliced);
     }
     ends(&mut first, above_them);
-    let sign = if own.rests { "▶" } else { "⏸" };
-    first.put_wide(Kind::Flat(Font::Sign), sign, Some(Does::Play), small);
+    // Only where something plays, as `_add_play_button` in app/mesh_viewer.py.
+    if own.moves {
+        let sign = if own.rests { "▶" } else { "⏸" };
+        first.put_wide(Kind::Flat(Font::Sign), sign, Some(Does::Play), small);
+    }
     if top == above {
         first.right -= picks + if picks > 0 { GAP } else { 0 };
     }
@@ -622,6 +642,7 @@ mod tests {
         let plays = Plays::default();
         let own = Playing {
             rests: false,
+            moves: true,
             opened: Some(Opened::default()),
             sliced: Some(SliceTool::default()),
             has_ground: true,
@@ -676,6 +697,7 @@ mod tests {
             for (is_open, is_cut) in [(false, false), (true, false), (false, true), (true, true)] {
                 let own = Playing {
                     rests: false,
+                    moves: true,
                     opened: is_open.then(Opened::default),
                     sliced: is_cut.then(SliceTool::default),
                     has_ground: true,
@@ -719,11 +741,20 @@ mod tests {
             ] {
                 let is_exploded = opened.is_some() || sliced.is_some();
                 let mut parts = Vec::new();
-                let (rests, pace, is_edited) = (false, 50, None);
+                let (rests, moves, pace, is_edited) = (false, true, 50, None);
                 let has_ground = true;
                 let is_scene = false;
-                let own =
-                    Playing { rests, opened, sliced, has_ground, plays, pace, is_edited, is_scene };
+                let own = Playing {
+                    rests,
+                    moves,
+                    opened,
+                    sliced,
+                    has_ground,
+                    plays,
+                    pace,
+                    is_edited,
+                    is_scene,
+                };
                 let top = player(&mut parts, (&letters, &THEMES[0]), (wide, 1000), &own);
                 let is_two = top < 1000 - letters.high - 9;
                 assert!(is_two == (rows == 2) || is_exploded, "{wide} {top}");
@@ -744,5 +775,35 @@ mod tests {
                 );
             }
         }
+    }
+    #[test]
+    fn the_hint_ends_with_how_the_sequence_runs() {
+        let own = Timing { sequence: Some(3000), speed: 1.5, scale: 2.0, is_looped: true };
+        assert_eq!(timed(&own), " · sequence 3000 at 1.50x · scale 2.00 · looped");
+        let plain = Timing { sequence: Some(1000), speed: 1.0, scale: 1.0, is_looped: false };
+        assert_eq!(timed(&plain), " · sequence 1000 · once");
+        assert_eq!(timed(&Timing { sequence: None, ..own }), "");
+    }
+
+    #[test]
+    fn the_play_button_is_there_only_where_something_plays() {
+        let (plays, letters) = (Plays::default(), Letters::new(96, false));
+        let buttons = |moves: bool| {
+            let own = Playing {
+                rests: false,
+                moves,
+                opened: None,
+                sliced: None,
+                has_ground: false,
+                plays: &plays,
+                pace: 100,
+                is_edited: None,
+                is_scene: false,
+            };
+            let mut parts = Vec::new();
+            player(&mut parts, (&letters, &THEMES[0]), (1600, 1000), &own);
+            parts.iter().filter(|own| matches!(own.does, Some(Does::Play))).count()
+        };
+        assert_eq!((buttons(true), buttons(false)), (1, 0));
     }
 }

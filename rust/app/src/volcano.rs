@@ -44,12 +44,12 @@ const MOUNTAIN: &str = "roman_dlc01_volcano_mesh_04_a.cfg";
 /// What comes out of the crater before it erupts.
 const CALM: &str = "data/dlc01/graphics/library/effects/smoke/smoke_volcano_small_01.cfg";
 /// Two small ones, and a large one that turns slowly with two more beside it.
-const ROCKS: [&str; KINDS] = [
+pub const ROCKS: [&str; KINDS] = [
     "data/dlc01/graphics/library/effects/smoke/smoke_volcano_rock_01.cfg",
     "data/dlc01/graphics/library/effects/smoke/smoke_volcano_rock_03.cfg",
     "data/dlc01/graphics/library/effects/smoke/smoke_volcano_rock_04.cfg",
 ];
-pub const BURSTS: &str = "data/dlc01/graphics/library/effects/impact/impact_ground_big_01.cfg";
+const BURSTS: &str = "data/dlc01/graphics/library/effects/impact/impact_ground_big_01.cfg";
 /// Their names in the game's tables: the eruption, and a rock in the air.
 const ERUPTS: &str = "Work Attack";
 const FLIES: &str = "Neutral Idle";

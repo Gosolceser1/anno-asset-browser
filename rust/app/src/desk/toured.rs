@@ -636,6 +636,12 @@ impl State {
             }
             "tells" => {
                 let all = self.parts.borrow().clone();
+                // The time changes with every picture, so `told` leaves it out: here it is
+                // named once, with the hint that is made when the mouse rests there.
+                let is_time = |own: &&Part| matches!(own.does, Some(Does::Time));
+                if all.iter().any(|own| is_time(&own)) {
+                    tells(&format!("  [time]  ({})", self.clip_told().replace('\n', " / ")));
+                }
                 for own in all.iter().filter(|own| !told(own).is_empty()) {
                     let about = own.does.map(hint::about).unwrap_or_default();
                     let about = own.hint.as_deref().unwrap_or(about);

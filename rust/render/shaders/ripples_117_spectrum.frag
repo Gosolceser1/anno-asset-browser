@@ -56,7 +56,7 @@ void main() {
     float alpha = alpha_scale * pow(WIND_SPEED * WIND_SPEED / (FETCH * gravity), alpha_power);
     float omega_p = peak_scale * pow(gravity * gravity / (WIND_SPEED * FETCH), peak_power);
     // :214 hands the wind's x to atan2 as y; :263 reads the result transposed.
-    float theta = atan(k.y, k.x) - atan(WIND.x, WIND.y);
+    float theta = atan(k.y, k.x) - atan(u_wind_to.x, u_wind_to.y);
     if (theta < -PI) theta += TWOPI;
     if (theta > PI) theta -= TWOPI;
     float phase = TWOPI * gauss(BAND, texel.y);

@@ -47,6 +47,12 @@ impl Room {
         }
     }
 
+    /// The room that holds both.
+    fn with(mut self, other: &Self) -> Self {
+        other.0.into_iter().for_each(|own| self.takes(own));
+        self
+    }
+
     fn is_off(&self, was: &Self) -> bool {
         let (own, was) = (self.0.as_flattened(), was.0.as_flattened());
         own.iter().zip(was).any(|(own, was)| (own - was).abs() > STAYS)
@@ -164,6 +170,44 @@ impl Sees {
     }
 }
 
+/// What a camera shows: the four sides of its picture and the plane before it, each as the numbers by which the dots
+/// inside are not below 0. Both games leave out the objects beside the picture (`CVisibilityTree`,
+/// `ModelGPUCull_VisibilityCull`); here each part of the one object is asked, which no picture shows.
+#[derive(Clone, Copy, Debug)]
+pub struct InPicture([[f64; 4]; 5]);
+
+/// Metres around a room that count too: a shader pulls some things toward the camera.
+const BESIDE: f64 = 0.25;
+
+impl InPicture {
+    /// *into*: from the scene into the picture, column by column.
+    pub fn of(into: &[f64; 16]) -> Self {
+        let row = |axis: usize| [into[axis], into[4 + axis], into[8 + axis], into[12 + axis]];
+        let with = |axis: usize, by: f64| {
+            let (own, all) = (row(axis), row(3));
+            std::array::from_fn(|at| all[at] + by * own[at])
+        };
+        Self([with(0, 1.0), with(0, -1.0), with(1, 1.0), with(1, -1.0), with(2, 1.0)])
+    }
+
+    fn holds(&self, room: &Room) -> bool {
+        let [middle, half] = room.middle_and_half();
+        self.0.iter().all(|own| {
+            let at = own[3] + (0..3).map(|axis| own[axis] * middle[axis]).sum::<f64>();
+            at + (0..3).map(|axis| own[axis].abs() * (half[axis] + BESIDE)).sum::<f64>() >= 0.0
+        })
+    }
+
+    /// Whether no corner of the room is beside the picture.
+    fn holds_whole(&self, room: &Room) -> bool {
+        let [middle, half] = room.middle_and_half();
+        self.0.iter().all(|own| {
+            let at = own[3] + (0..3).map(|axis| own[axis] * middle[axis]).sum::<f64>();
+            at - (0..3).map(|axis| own[axis].abs() * half[axis]).sum::<f64>() >= 0.0
+        })
+    }
+}
+
 /// A room as the card gets it: its low corner, 1 or 0: whether anybody knows it, its high corner.
 pub type Boxed = [f32; 8];
 
@@ -196,6 +240,8 @@ pub struct Reach {
     stands: Vec<Stands>,
     /// Where each thing is in this picture. None: nobody knows.
     now: Vec<Option<Room>>,
+    /// The room of all of them when all were looked at.
+    whole: Option<Room>,
     /// Which things have moved since the model is there. CLOSE: the game asks whether a part has an animation or hangs
     /// on a node that moves (0x1424857f2, 0x142325840), so it knows before the first step.
     moves: Vec<bool>,
@@ -332,6 +378,9 @@ impl Reach {
                 self.now[thing] = now;
             }
         }
+        if !keeps {
+            self.whole = self.now.iter().flatten().copied().reduce(|all, own| all.with(&own));
+        }
         begins
     }
 
@@ -360,6 +409,20 @@ impl Reach {
             return false;
         }
         at.and_then(|at| self.now.get(at)).and_then(Option::as_ref).is_none_or(|own| face.meets(own))
+    }
+
+    /// Whether the *picture* may show something of the *block*: also when nobody knows where it is.
+    pub fn is_in(&self, block: usize, picture: &InPicture) -> bool {
+        if self.sways.get(block).is_none_or(|&sways| sways) {
+            return true;
+        }
+        let own = self.now.get(self.first[block]..self.first[block + 1]);
+        own.is_none_or(|own| own.iter().any(|own| own.as_ref().is_none_or(|own| picture.holds(own))))
+    }
+
+    /// Whether the *picture* shows the whole object, as far as anybody knows without looking for each thing anew.
+    pub fn is_whole_in(&self, picture: &InPicture) -> bool {
+        self.whole.as_ref().is_some_and(|own| picture.holds_whole(own))
     }
 
     /// The room of that copy of the *block* for the sun, in whose shadow it sways.
@@ -461,6 +524,36 @@ mod tests {
 
     fn room(at: Point, half: f64) -> Room {
         Room([at.map(|own| own - half), at.map(|own| own + half)])
+    }
+
+    #[test]
+    fn a_picture_shows_what_is_before_the_camera_and_not_beside_it() {
+        // The camera stands at 0 and looks along -z; the picture is as wide as it is far away, to each side.
+        let into = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0, -0.2, 0.0];
+        let own = InPicture::of(&into);
+        for (at, half, seen) in [
+            ([0.0, 0.0, -9.0], 0.5, true),
+            ([0.0, 0.0, 9.0], 0.5, false), // behind the camera
+            ([12.0, 0.0, -9.0], 0.5, false),
+            ([0.0, -12.0, -9.0], 0.5, false),
+            ([12.0, 0.0, -9.0], 3.0, true), // a part of it is in
+            ([0.0, 0.0, 9.0], 50.0, true),  // the camera is in it
+            ([0.0, 0.0, -9e5], 0.5, true),  // far away
+        ] {
+            assert_eq!(own.holds(&room(at, half)), seen, "{at:?} {half}");
+        }
+        for (at, half, whole) in [
+            ([0.0, 0.0, -9.0], 0.5, true),
+            ([9.0, 0.0, -9.0], 0.5, false), // half of it is beside the picture
+            ([0.0, 0.0, 9.0], 50.0, false), // the camera is in it
+            ([0.0, 0.0, 9.0], 0.5, false),
+        ] {
+            assert_eq!(own.holds_whole(&room(at, half)), whole, "{at:?} {half}");
+        }
+        assert!(!own.holds_whole(&Room::NONE), "a room without corners is nowhere");
+        assert!(!Reach::default().is_whole_in(&own), "nobody has looked yet");
+        let both = room([1.0; 3], 1.0).with(&room([5.0, 0.0, -2.0], 0.5));
+        assert_eq!(both.0, [[0.0, -0.5, -2.5], [5.5, 2.0, 2.0]]);
     }
 
     #[test]

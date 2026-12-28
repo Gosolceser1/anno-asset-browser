@@ -72,19 +72,29 @@ impl Sheet {
 }
 
 /// Those pictures, each so *wide*, beside each other in one *file*.
-fn write(file: &Path, taken: &[impl AsRef<[[u8; 4]]>], wide: usize) -> Result<(), String> {
-    let (pixels, wide) = beside(taken, wide);
+pub fn write(file: &Path, taken: &[impl AsRef<[[u8; 4]]>], wide: usize) -> Result<(), String> {
+    write_in(file, taken, wide, COLUMNS)
+}
+
+/// The same with that many *columns*.
+pub fn write_in(
+    file: &Path,
+    taken: &[impl AsRef<[[u8; 4]]>],
+    wide: usize,
+    columns: usize,
+) -> Result<(), String> {
+    let (pixels, wide) = beside(taken, wide, columns);
     let bytes = png::packed(&pixels, wide, CHANNELS).ok_or("the sheet cannot be packed")?;
     std::fs::write(file, bytes).map_err(|why| format!("{}: {why}", file.display()))
 }
 
-/// Pictures of that width, *each* of them, line by line from the top, and how wide all is.
-fn beside(taken: &[impl AsRef<[[u8; 4]]>], each: usize) -> (Vec<u8>, usize) {
+/// Pictures of that width, *each* of them, in so many *columns*, line by line from the top, and how wide all is.
+fn beside(taken: &[impl AsRef<[[u8; 4]]>], each: usize, columns: usize) -> (Vec<u8>, usize) {
     let high = taken.first().map_or(0, |own| own.as_ref().len() / each);
-    let wide = each * COLUMNS.min(taken.len());
-    let mut found = vec![0; wide * high * taken.len().div_ceil(COLUMNS) * CHANNELS];
+    let wide = each * columns.min(taken.len());
+    let mut found = vec![0; wide * high * taken.len().div_ceil(columns) * CHANNELS];
     for (number, own) in taken.iter().map(AsRef::as_ref).enumerate() {
-        let (left, top) = (number % COLUMNS * each, number / COLUMNS * high);
+        let (left, top) = (number % columns * each, number / columns * high);
         for (line, pixels) in own.chunks_exact(each).rev().enumerate() {
             let begins = ((top + line) * wide + left) * CHANNELS;
             let into = found[begins..begins + each * CHANNELS].chunks_exact_mut(CHANNELS);
@@ -102,15 +112,15 @@ mod tests {
     fn they_stand_beside_each_other_from_the_top() {
         let one = |own: u8| (0..4).map(|at| [own + at, 0, 0, 255]).collect::<Vec<_>>();
         let all: Vec<_> = (1..=5).map(|own| one(10 * own)).collect();
-        let (found, wide) = beside(&all, 2);
+        let (found, wide) = beside(&all, 2, COLUMNS);
         assert_eq!((wide, found.len()), (8, 8 * 4 * 3));
         let red = |x: usize, y: usize| found[(y * wide + x) * 3];
         // The upper line of a picture is its last one.
         assert_eq!([red(0, 0), red(1, 0), red(0, 1), red(2, 0)], [12, 13, 10, 22]);
         assert_eq!([red(0, 2), red(1, 3), red(2, 2)], [52, 51, 0]);
         // One line of four is as good as two of two.
-        assert_eq!(beside(&all, 4).1, 16);
-        assert_eq!(beside(&all, 4).0[..12], [10, 0, 0, 11, 0, 0, 12, 0, 0, 13, 0, 0]);
+        assert_eq!(beside(&all, 4, COLUMNS).1, 16);
+        assert_eq!(beside(&all, 4, COLUMNS).0[..12], [10, 0, 0, 11, 0, 0, 12, 0, 0, 13, 0, 0]);
     }
 
     #[test]

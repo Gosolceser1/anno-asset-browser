@@ -47,10 +47,14 @@ pub struct Said {
     pub lists: Lists,
     /// None: it has no such part.
     pub walking: Option<Walking>,
+    /// Whether a ruin of it stays when nothing is left of its health. None: it does not say.
+    pub has_ruin: Option<bool>,
 }
 
 #[derive(Default)]
 pub struct Index {
+    /// The part of an asset that says `HasRuinState`: each game has it in another one.
+    pub body: &'static str,
     pub audio: HashMap<i64, Audio>,
     pub said: HashMap<i64, Said>,
     pub base: HashMap<i64, i64>,
@@ -133,12 +137,14 @@ impl Walking {
 }
 
 impl Said {
-    pub fn of(values: &Node) -> Self {
+    /// *body*: as in `Index`.
+    pub fn of(values: &Node, body: &str) -> Self {
         let walking = values.child("walking").map(|own| Walking {
             sequence: Some(own.value("walksequence").to_lowercase()).filter(|own| !own.is_empty()),
             speed: own.number("forwardspeed"),
         });
-        Self { lists: Lists::of(values), walking }
+        let ruin = down(values, &[body, "hasruinstate"]).map(|own| own.text.trim() == "1");
+        Self { lists: Lists::of(values), walking, has_ruin: ruin }
     }
 
     /// What of it *own* says as well counts.
@@ -147,6 +153,7 @@ impl Said {
         if let Some(walking) = own.walking {
             self.walking.get_or_insert_default().under(&walking);
         }
+        self.has_ruin = own.has_ruin.or(self.has_ruin);
     }
 }
 
@@ -199,13 +206,13 @@ impl Index {
         gather(templates, "template", &mut found);
         for own in found {
             if let (Some(name), Some(values)) = (own.child("name"), own.child("properties")) {
-                self.templates.insert(name.text.clone(), Said::of(values));
+                self.templates.insert(name.text.clone(), Said::of(values, self.body));
             }
         }
         for block in blocks {
             let mut found = Vec::new();
             gather(properties, block, &mut found);
-            found.into_iter().for_each(|own| self.usual.under(Said::of(own)));
+            found.into_iter().for_each(|own| self.usual.under(Said::of(own, self.body)));
         }
     }
 
@@ -287,6 +294,12 @@ impl Index {
         found
     }
 
+    /// Whether a ruin of it stays. Both games begin with none: 0x142068c82 (Anno 1800), 0x14295e96d
+    /// (Anno 117), read 2026-12-27.
+    pub fn has_ruin(&self, guid: i64) -> bool {
+        self.levels(guid).iter().find_map(|own| own.has_ruin).unwrap_or(false)
+    }
+
     /// The sequence in which an asset walks, and how fast; None: its template does not walk.
     pub fn walking(&self, guid: i64) -> Option<(String, f64)> {
         self.template(&self.lineage(guid))?.walking.as_ref()?;
@@ -302,8 +315,8 @@ mod tests {
     use super::*;
 
     fn index() -> Index {
-        let said = |text: &str| Said::of(&Node::read(text));
-        let mut own = Index::default();
+        let said = |text: &str| Said::of(&Node::read(text), "health");
+        let mut own = Index { body: "health", ..Index::default() };
         own.usual =
             said("<SoundEmitter><On><Item><Sound>1</Sound></Item></On><Gone/></SoundEmitter>");
         own.templates.insert(
@@ -344,6 +357,20 @@ mod tests {
         assert_eq!((own.walking(10), own.walking(12)), (None, None));
         own.template_of.insert(11, String::new());
         assert_eq!(own.walking(11), Some(("walk01".into(), 2.0)));
+    }
+
+    #[test]
+    fn a_ruin_is_told_by_the_nearest_that_says_it() {
+        let said = |text: &str| Said::of(&Node::read(text), "health");
+        let mut own = index();
+        assert!(!own.has_ruin(11)); // nobody says it
+        own.templates.insert("T".into(), said("<Health><HasRuinState>1</HasRuinState></Health>"));
+        assert!(own.has_ruin(10) && own.has_ruin(11) && !own.has_ruin(12));
+        own.said.insert(11, said("<Health><HasRuinState>0</HasRuinState></Health>"));
+        assert!(own.has_ruin(10) && !own.has_ruin(11));
+        // What the other game says elsewhere is not read.
+        own.said.insert(12, said("<Attackable><HasRuinState>1</HasRuinState></Attackable>"));
+        assert!(!own.has_ruin(12));
     }
 
     #[test]

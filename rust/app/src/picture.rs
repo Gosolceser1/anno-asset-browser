@@ -23,6 +23,7 @@ use anno_effects::pushed::Stander;
 use anno_effects::shape::{Block, Pose, plus};
 use anno_effects::shots::{ALONE, HOLOGRAMS, Shot};
 use anno_effects::stone::{self, Stone};
+use anno_effects::through;
 use anno_effects::thud::Thud;
 use anno_files::game::Which;
 use anno_files::markers::Markers;
@@ -43,6 +44,7 @@ use anno_render::rings::{Flies, Rings};
 use anno_render::scars::Lies;
 use anno_render::shimmer_117;
 use anno_render::trail::Trail;
+use anno_sound::happens::What;
 
 use crate::burn::crew::{Aim, Archers};
 use crate::burn::fire::Fire;
@@ -115,6 +117,8 @@ use crate::{Button, Event, Told};
 /// OURS: so many pictures a scene that stands still is drawn, until no more edge changes.
 const SETTLES: u32 = 64;
 const DOUBLE: Duration = Duration::from_millis(500);
+const NO_BLAST: &str = "This show needs an explosion of the game, and its files cannot be read.";
+const NOTHING_GOES: &str = "This object has no part that such a show could move.";
 const PUSH_IT: &str = "Shift+drag pushes a piece aside · Esc puts this one back";
 const NEAR: i32 = 2; // pixels: a second click so near is a double click
 /// The buttons of the mouse, as GetAsyncKeyState knows them.
@@ -146,6 +150,11 @@ struct Same {
 
 /// What is alone, what was clicked and which row was chosen.
 type Holds = (Option<Alone>, Option<(Key, Click)>, Option<Alone>);
+
+/// What goes on for a while is heard, as loud as that: told with every picture.
+fn goes_on(what: What, place: [f64; 3], loud: f64) {
+    heard::is_beside(heard::Beside { whose: None, what, place, loud, when: Instant::now() });
+}
 
 /// What to say while the game's own weapon for the show with that *name* is still read; None: it
 /// needs none.
@@ -1356,6 +1365,9 @@ impl Scene {
             (self.model.gl(), self.particles.as_mut()),
             || self.model.solid(self.lived, ways()),
         );
+        if let Some((place, loud)) = burnt.and_then(|seconds| self.fire.heard(seconds)) {
+            goes_on(What::Burns, place, loud);
+        }
         if std::mem::take(&mut self.fire.has_new_bits) {
             self.model.sheds(&self.fire.bits)?;
         }
@@ -1393,6 +1405,34 @@ impl Scene {
             self.model.hides(&self.choice.hidden);
         }
         self.told = Some(self.choice.told(None));
+    }
+
+    /// A shot that goes between the pieces: give the film camera those as they hang, once, so
+    /// that it finds its way beside the picture (`film.look_for_way` in app/exploded_shows.py).
+    /// Until that is found, and without a show that takes the model apart, it goes around.
+    fn looks_for_way(&mut self) {
+        if !self.film.wants_way() {
+            return;
+        }
+        let Some(poses) = self.show.as_ref().and_then(Show::hangs) else {
+            return;
+        };
+        let hanging = Arc::clone(&self.pieces.hanging);
+        self.film.look_for_way(move || through::moved(&hanging.0, &hanging.1, &poses));
+    }
+
+    /// For a check without a window: wait for the way that the film camera looks for.
+    pub fn waits_for_way(&mut self) {
+        self.film.waits_for_way();
+    }
+
+    /// Whether the film camera has its way between the pieces, and whether it films at all.
+    pub fn flies_through(&self) -> bool {
+        self.film.flies_through()
+    }
+
+    pub fn is_filming(&self) -> bool {
+        self.film.plays()
     }
 
     /// Fly the shot of the camera that has that number.
@@ -1440,6 +1480,7 @@ impl Scene {
     fn plans(&mut self, name: &str, now: f64) -> bool {
         let Block { low, high } = self.pieces.whole();
         let Some(seconds) = self.model.plans(name, now, [low, high]) else { return false };
+        heard::needs(self.model.plans_need().into_iter().map(|own| (None, own.1)).collect());
         if self.wishes.filmed {
             self.film_alone(planned::shot(name, seconds), now);
         }
@@ -1479,6 +1520,7 @@ impl Scene {
         if [pace::BLAST, pace::BLASTS].contains(&name)
             && !self.explosions.prepare(self.model.gl(), (&mut self.particles, &mut self.flights))
         {
+            self.says = Some(NO_BLAST);
             return false;
         }
         // Shots need the game's gun: they wait for it.
@@ -1490,8 +1532,12 @@ impl Scene {
             _ => {}
         }
         let show = Show::new(name, &self.pieces, toward, &self.manner, &self.stone, weapons);
-        let Some(mut show) = show else { return false };
-        let needs = show.moments.needs().into_iter();
+        let Some(mut show) = show else {
+            self.says = Some(NOTHING_GOES);
+            return false;
+        };
+        show.guns_tell(self.battery.tells());
+        let needs = show.needs().into_iter();
         heard::needs(needs.map(|own| (self.battery.whose(own.0), own.1)).collect());
         if let Some(collider) = &mut self.collider {
             collider.stop();
@@ -1606,7 +1652,7 @@ impl Scene {
         (self.show, self.raises, self.air) = (None, None, None);
         self.model.gale = None;
         self.signs_now = None;
-        heard::is_there(1.0);
+        heard::works(1.0);
         heard::is_over();
         self.clouds.clear();
         self.stones.clear();
@@ -1708,10 +1754,12 @@ impl Scene {
         }
         self.model.scan = scan;
         let is_planned = self.model.goes_on_planned(now);
+        noises::tells(self.model.sounds_planned(now), |_| None);
         self.films = self.film.plays();
         let moves = self.film.step(&mut eye, flight, now) || self.build_up.is_some() || is_planned;
         let moves = moves || self.awaits.is_some();
         self.camera.follows(&eye);
+        self.looks_for_way();
         if let Some((place, _)) = self.camera.stands() {
             let (projection, view) = self.camera.matrices();
             heard::looks(place, way_out(&projection, &view).0.map(|own| -own));
@@ -1760,6 +1808,7 @@ impl Scene {
             let ([x, _, z], size) = (whole.middle(), whole.diagonal());
             self.explosions.stands([x, whole.low[1], z], size, self.lived);
             self.ends();
+            self.film.show_is_over();
         } else {
             // A show that shoots has waited for them; bringing them to the card now would hold a picture.
             if let Some(guns) = self.battery.now() {
@@ -1767,9 +1816,11 @@ impl Scene {
                 guns.step(row.as_ref(), &show.flying(show.gone(now)), now);
                 let wind = self.day.as_mut().and_then(|own| own.wind.as_mut());
                 let ([x, z], strong) = wind.map_or(([0.0; 2], 0.0), |own| own.at(self.lived));
-                guns.swings(row.as_ref(), now, [x * strong, z * strong]);
+                guns.swings(now, [x * strong, z * strong]);
             }
             noises::tells(show.sounds(now), |from| self.battery.whose(from));
+            heard::flies(show.in_the_air(now));
+            heard::runs(show.slowed(), show.gone(now));
             let flies = show.airship(show.nears(now));
             if let Some(own) = &flies {
                 self.battery.hums(own);
@@ -1793,8 +1844,7 @@ impl Scene {
             self.swings.step(seconds, &self.poses, &wind, &mut thrown);
             drop(wind);
             show.thrown = thrown;
-            let sizes = self.pieces.split.boxes.iter().map(heard::size);
-            heard::is_there(heard::share(sizes, &self.poses));
+            heard::works(show.works(gone));
             self.model.in_show(show.lights(gone));
             self.model.take(&self.pieces, &self.poses, Some(&show.ruins), &show.thrown, floor)?;
             let (poses, thrown) = (&self.poses[..], &show.thrown[..]);
@@ -1848,6 +1898,12 @@ impl Scene {
             Gale::of(Blower::of(own.name)?, own.gone(now), own.calm(), toward, self.side)
         };
         self.model.gale = self.show.as_ref().and_then(gale);
+        if let Some(own) = &self.model.gale {
+            let (place, loud) = (self.pieces.whole().middle(), own.share);
+            let is_hole =
+                self.show.as_ref().and_then(|own| Blower::of(own.name)) == Some(Blower::Hole);
+            goes_on(if is_hole { What::Pulls } else { What::Blows }, place, loud);
+        }
         self.model.wear = self.show.as_ref().map_or(0.0, |own| own.wear(own.gone(now)));
         let blasts = self.show.as_ref().map(|own| own.blasts(own.gone(now)));
         self.model.blasts = (blasts.unwrap_or_default(), self.block.diagonal(), self.side);
@@ -1867,6 +1923,21 @@ impl Scene {
         });
         let wind = self.day.as_mut().and_then(|own| own.wind.as_mut());
         self.model.swings(wind, blasts);
+    }
+
+    /// From now on its wind blows to *degrees* of the game and never turns. The side of its x.
+    #[cfg(test)]
+    pub fn blows_to(&mut self, degrees: f64) -> f64 {
+        if let Some(day) = &mut self.day {
+            day.wind = day.wind.take().map(|own| own.held(degrees));
+        }
+        self.side
+    }
+
+    /// What the plants and the shadows of the clouds are told of the wind.
+    #[cfg(test)]
+    pub fn told_of_wind(&self) -> Vec<String> {
+        self.model.told_of_wind()
     }
 
     /// Which way the open game's wind blows. Without one the dust only falls.
@@ -1919,6 +1990,11 @@ impl Scene {
         if let Some(show) = self.show.as_ref().filter(|_| self.opening.is_home()) {
             let gone = show.gone(now);
             (rumbles, apart) = (show.rumbles(gone), show.is_apart());
+            // One thing goes on at a time, and an airship is louder than that.
+            if rumbles > 0.0 && show.airship(show.nears(now)).is_none() {
+                let place = self.pieces.whole().middle();
+                goes_on(What::Shakes, place, rumbles);
+            }
             // While time stands after a large blow the picture does not swing either.
             seconds *= show.pace(gone);
             let raises = self.raises.iter().filter(|_| has_weight);
@@ -2038,11 +2114,39 @@ impl Scene {
         own.is_some_and(|own| !size.contains(&0) && !own.is_prepared(size))
     }
 
+    /// Where the pieces are now, after the first show.
+    pub fn poses(&self) -> &[Pose] {
+        &self.poses
+    }
+
+    /// Whether the film camera has the picture.
+    pub fn is_filmed(&self) -> bool {
+        self.film.plays()
+    }
+
+    /// The clock of what moves for itself.
+    pub fn lived(&self) -> f64 {
+        self.lived
+    }
+
+    /// What moves for itself is where it was at that second of its own, for two pictures that are
+    /// compared (strips.rs).
+    pub fn lives_at(&mut self, lived: f64, now: f64) -> Result<(), String> {
+        (self.lived, self.last) = (lived, Some(now));
+        self.step(now).map(drop)
+    }
+
     /// What the camera sees from another place now: people grow with the distance, and who is too far away has gone.
     pub fn looks_again(&mut self) {
         self.lives_on();
         std::thread::sleep(crate::views::GOES);
         self.lives_on();
+    }
+
+    /// For a comparison: as `Shown::draws_all`.
+    #[cfg(test)]
+    pub fn draws_all(&mut self, are: [bool; 2]) {
+        self.model.draws_all(are);
     }
 
     /// Draw a picture that stands still, with as many before it as it takes.
@@ -2208,7 +2312,7 @@ impl Scene {
             rings.draw(gl, &settings, scene, &shots);
         }
         let hole = self.show.as_ref().and_then(|own| own.hole(own.gone(self.last.unwrap_or(0.0))));
-        if let Some(place) = hole {
+        if let Some(own) = hole {
             let settings = self.model.lit(&projection, &view);
             let gl = self.model.gl();
             let hole = match &mut self.hole {
@@ -2216,7 +2320,7 @@ impl Scene {
                 none => none.insert(Hole::new(gl)?),
             };
             let scene = self.finish.copy_scene(gl)?;
-            hole.draw(gl, &settings, scene, place);
+            hole.draw(gl, &settings, scene, (own.middle, own.wide), [own.fed, own.clock]);
         }
         let gl = self.model.gl();
         let light = &self.model.light;
@@ -2646,7 +2750,8 @@ fn shows(
     if is_own {
         scene.model.prepares();
     }
-    let mut paced = Paced::new(place)?;
+    let mut turned: Option<f64> = None;
+    let mut paced = Paced::new(place);
     paced.takes(*waits);
     scene.sees(*wishes)?;
     let (wide, high) = size_of_inside(place);
@@ -2668,11 +2773,9 @@ fn shows(
         return Err(format!("there is no show \"{name}\""));
     }
     let mut open = scene.opening.now;
-    let mut moves = false;
     let mut settling = SETTLES;
     let mut gone = None;
     loop {
-        paced.begins(moves);
         let works = Instant::now();
         if scene.model.without == Some(Without::Slower) {
             Without::works();
@@ -2680,6 +2783,11 @@ fn shows(
         mark(&mut scene.trace, "movement, dust and collisions");
         let now = begins.elapsed().as_secs_f64();
         let mut changed = scene.step(now)? | scene.names(now) | scene.lives();
+        if let Some(turns) = crate::pace::turns() {
+            let last = turned.replace(now).unwrap_or(now);
+            scene.camera.yaw += turns * (now - last);
+            changed = true;
+        }
         scene.draw_in_window()?;
         if let Some(own) = &mut driver {
             own.tells();
@@ -2690,8 +2798,8 @@ fn shows(
         let mut wanted = changed;
         changed |= settling > 0 && scene.joins();
         let worked = works.elapsed().as_secs_f64();
+        speed::counts(worked);
         mark(&mut scene.trace, trace::SCREEN);
-        paced.rests(scene.trace.is_some());
         paced.shows(&card);
         scene.trace.iter_mut().for_each(Trace::ends);
         if let (Some(finder), Some(trace)) = (&mut scene.finder, &mut scene.trace) {
@@ -2714,10 +2822,6 @@ fn shows(
         }
         if let Some(line) = speed.as_mut().and_then(|own| own.picture(worked)) {
             timed(Timed::Line(line));
-        }
-        moves = changed;
-        if moves {
-            paced.rest(); // before the user is asked, so that the next picture shows the newest
         }
         // Take all that has come meanwhile, so that one picture shows the last of it; when
         // nothing moves, sleep until something is another one.

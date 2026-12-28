@@ -11,7 +11,7 @@ use anno_effects::collisions::{Collisions, bare, filled};
 use anno_effects::dust::around;
 use anno_effects::eruption::Seen;
 use anno_effects::eruption_ride;
-use anno_effects::falling::Landing;
+use anno_effects::falling::{Landing, landing};
 use anno_effects::film_camera::{FilmCamera, Plays};
 use anno_effects::groups::{Group, Site};
 use anno_effects::inside::Room;
@@ -23,6 +23,7 @@ use anno_effects::pushed::{self, Floors, Stander};
 use anno_effects::raid_ride;
 use anno_effects::rigid_bodies::Job;
 use anno_effects::ruins::Ruins;
+use anno_effects::scene::smooth;
 use anno_effects::shape::{Block, Pose, Way};
 use anno_effects::shell_ride::{Ride, View};
 use anno_effects::shots::{EFFECTS, Shot};
@@ -32,15 +33,26 @@ use anno_effects::together::{self, Together};
 use anno_effects::volley;
 use anno_files::game::Which;
 use anno_sound::happens::What;
+use anno_sound::slowed::Gone;
 
 use crate::airship;
 use crate::guns;
-use crate::noises::{By, Moment, Moments};
+use crate::noises::{AHEAD, By, Moment, Moments, thuds};
 use crate::pieces::Pieces;
+use crate::slow_sounds;
 use crate::volcano;
 
 const SPARE: f64 = 0.05; // seconds before the first one falls
 const THERE: f64 = 0.2; // seconds that the camera is there before the first shot falls
+/// How hard a heavy piece that is only lifted off sounds beside one that falls, and the least of a light one.
+const LOOSE: f64 = 0.3;
+const LIGHTEST: f64 = 0.3;
+const BACK: f64 = 0.95; // time that runs so fast after a slow motion is back
+/// Seconds in which the work in a building is silent once it breaks, and is heard again when all is still.
+const BREAKS: f64 = 0.4;
+const RESTS: f64 = 0.8;
+/// From that share of the way home on it is heard again.
+const NEARLY_HOME: f64 = 0.9;
 
 /// The guns of a show.
 struct Row {
@@ -55,13 +67,15 @@ struct Row {
 fn moments(plan: &Plan) -> Vec<Moment> {
     let mut found = Vec::new();
     let mut comes =
-        |number, at, from, what, place| found.push(Moment { number, at, from, what, place });
+        |number, at, from, what, place| found.push(Moment::new(number, at, from, what, place));
     let whole = site_of(plan).scene.whole.middle();
     let own = match plan {
         Plan::Together(own) => {
-            // The first blast tears it apart.
+            // The first blast tears it apart, and what stands again sounds like a house that is put down.
             let first = own.blasts.first().into_iter();
-            first.for_each(|own| comes(0, own.at, By::House, What::Ruined, whole));
+            first.for_each(|own| comes(0, own.at, By::House, What::Explodes, whole));
+            comes(1, own.stands_at(), By::House, What::Built, whole);
+            found.extend(implodes(own, whole));
             return found;
         }
         Plan::Apart(own) => own,
@@ -69,6 +83,9 @@ fn moments(plan: &Plan) -> Vec<Moment> {
     // They hit as good as together: one sound is enough, more would only be cut off.
     if let Some((at, place)) = own.volley().and_then(|own| own.first_hit()) {
         comes(0, at, By::Shell, What::Impact, place);
+    }
+    if let Some((at, place)) = own.volley().and_then(|own| own.first_comes()) {
+        comes(0, at, By::Shell, What::Launch, place);
     }
     let all = own.barrage().into_iter().flat_map(|own| &own.shells);
     for (number, own) in all.enumerate() {
@@ -92,11 +109,50 @@ fn moments(plan: &Plan) -> Vec<Moment> {
         comes(number, own.hits, By::Rock, What::Impact, own.end);
     }
     let falls = own.flight.ways.iter().filter_map(|own| own.core().lets_go);
-    let falls = falls.fold(f64::INFINITY, f64::min);
-    if falls.is_finite() {
-        comes(0, falls, By::House, What::Ruined, whole);
+    let falls = falls.fold(own.sinks().unwrap_or(f64::INFINITY), f64::min);
+    // One sound for all of it: that of an explosion has the falling in it.
+    let (at, what) = match own.explodes() {
+        Some(at) => (at, What::Explodes),
+        None => (falls, if own.is_shot() { What::Shot } else { What::Ruined }),
+    };
+    if at.is_finite() {
+        comes(0, at, By::House, what, whole);
     }
     found
+}
+
+/// An explosion that runs backwards swells up from when on its pieces fly back, until all shuts at once.
+fn implodes(own: &Together, place: Way) -> Option<Moment> {
+    if !own.is_backwards() {
+        return None;
+    }
+    let all = (0..own.groups.len()).flat_map(|number| own.landings(number, -1.0, own.seconds()));
+    let hits = own.clock.shown(all.max_by(|one, two| one.hard.total_cmp(&two.hard))?.at);
+    let before = (2..).map(|own| hits - f64::from(own) * 0.02).take_while(|at| *at > 0.0);
+    let begins = before.take_while(|at| own.clock.runs(*at) > BACK).last()?;
+    let own = Moment::new(0, own.clock.played(begins), By::House, What::Implodes, place);
+    Some(Moment { lasts: hits - begins, ..own })
+}
+
+/// All that lands, docks or shuts in it, at its second before it is slowed down.
+fn landed(plan: &Plan) -> Vec<Landing> {
+    match plan {
+        Plan::Together(own) => {
+            let all = 0..own.groups.len();
+            all.flat_map(|number| own.landings(number, -1.0, own.seconds())).collect()
+        }
+        Plan::Apart(own) => {
+            let all = 0..own.groups.len();
+            let hits = all.flat_map(|number| own.landings(number, -1.0, own.times.returns));
+            // What goes and hits nothing is heard when it comes loose.
+            let gone = own.flight.ways.iter().map(|own| own.core());
+            let gone = gone.filter(|own| own.strikes.is_empty()).map(|own| {
+                let hard = LOOSE * own.weight.clamp(LIGHTEST, 1.0);
+                landing(&own.block, own.starts, hard, own.scene.ground, 0.0)
+            });
+            hits.chain(gone).collect()
+        }
+    }
 }
 
 impl Row {
@@ -187,7 +243,13 @@ struct Falls {
 
 pub struct Show {
     pub name: &'static str,
-    pub moments: Moments,
+    moments: Moments,
+    /// The time in which its sounds run, None is as always.
+    slowed: Option<Gone>,
+    /// The second of the show at which the building breaks.
+    breaks_at: f64,
+    /// What was taken apart is told to stand again.
+    stands_again: bool,
     plan: Plan,
     /// The guns that shell it, and the gun of the game.
     guns: Option<Row>,
@@ -318,9 +380,28 @@ impl Show {
             }
             Plan::Together(_) => None,
         };
+        let (clock, breaks_at) = match &plan {
+            Plan::Together(own) => (&own.clock, f64::NEG_INFINITY),
+            Plan::Apart(own) => {
+                let starts = own.flight.ways.iter().map(|own| own.core().starts);
+                (&own.times.clock, starts.fold(f64::INFINITY, f64::min))
+            }
+        };
+        let seconds = match &plan {
+            Plan::Together(own) => own.seconds(),
+            Plan::Apart(own) => own.seconds(),
+        };
+        let slowed = slow_sounds::of(|own| clock.runs(own), seconds);
+        let mut heard = moments(&plan);
+        if falls.is_none() {
+            heard.extend(thuds(landed(&plan)));
+        }
         Some(Self {
             name,
-            moments: Moments::new(moments(&plan)),
+            moments: Moments::new(heard),
+            slowed,
+            breaks_at,
+            stands_again: false,
             plan,
             guns,
             cannon: weapons.cannon,
@@ -344,6 +425,7 @@ impl Show {
     pub fn filmed_falls(&mut self, film: Vec<f32>) {
         if let (Plan::Apart(own), Some(falls)) = (&mut self.plan, self.falls.take()) {
             self.ruins.filmed(own, falls.collisions, film, falls.bodies);
+            self.moments.adds(thuds(landed(&self.plan)));
         }
     }
 
@@ -355,6 +437,39 @@ impl Show {
             self.began = self.stood.map(|gone| now - gone);
         } else {
             self.stood = Some(self.gone(now));
+        }
+    }
+
+    /// Eight moments that say the most of it, in seconds since it began, and one just after its
+    /// end, for whoever looks it through (strips.rs).
+    pub fn looked_at(&self) -> Vec<f64> {
+        let ends = self.seconds();
+        let between = |a: f64, b: f64| 0.5 * (a + b);
+        let hardest = |until: f64| {
+            let all = (0..self.groups().len()).flat_map(|own| self.landings(own, 0.0, until));
+            all.max_by(|a, b| a.hard.total_cmp(&b.hard)).map(|own| own.at)
+        };
+        match &self.plan {
+            Plan::Apart(own) => {
+                let (clock, still) = (&own.times.clock, own.times.returns);
+                let first = clock.shown(own.cut_from);
+                let heavy = hardest(still).map(|at| clock.shown(at));
+                let heavy = heavy.unwrap_or(between(first, still)).clamp(first, still);
+                vec![
+                    first + 0.15,
+                    between(first, heavy).max(first + 0.2),
+                    heavy.max(first + 0.2) + 0.1,
+                    between(heavy, still).max(first + 0.4),
+                    still - 0.05,
+                    between(still, ends),
+                    ends - 0.02,
+                    ends + 0.5,
+                ]
+            }
+            Plan::Together(own) => {
+                let shares = [0.03, 0.18, 0.36, 0.54, 0.72, 0.99].map(|share| share * own.calm);
+                shares.into_iter().chain([ends - 0.02, ends + 0.5]).collect()
+            }
         }
     }
 
@@ -413,8 +528,16 @@ impl Show {
         }
     }
 
-    /// Where the black hole is then, and half of how wide it is.
-    pub fn hole(&self, seconds: f64) -> Option<([f64; 3], f64)> {
+    /// What draws the dust along that it raises.
+    pub fn draws(&self) -> Option<anno_effects::drawn::Drawn> {
+        match &self.plan {
+            Plan::Apart(own) => own.draws(),
+            Plan::Together(own) => own.draws(),
+        }
+    }
+
+    /// The black hole as it is then.
+    pub fn hole(&self, seconds: f64) -> Option<anno_effects::apart::Hole> {
         let Plan::Apart(own) = &self.plan else { return None };
         own.hole(seconds)
     }
@@ -470,7 +593,13 @@ impl Show {
         if let (None, Some(until), Some(_)) = (self.coming, until, self.first_shot()) {
             self.coming = Some((Nearing::new(until), now));
         }
-        let is_there = matches!(self.plan, Plan::Together(_)) || camera.there();
+        // No effect begins before the camera has gone round the model (`shows_round` in
+        // app/film_camera.py): what is put together stands there whole until then, and what is
+        // taken apart also waits until the camera is where its shot begins.
+        let is_there = match self.plan {
+            Plan::Together(_) => !camera.shows_round(),
+            Plan::Apart(_) => camera.there(),
+        };
         let left = self.coming.as_mut().map_or(0.0, |(own, last)| {
             own.step(until, now - std::mem::replace(last, now));
             own.left()
@@ -656,9 +785,93 @@ impl Show {
     pub fn sounds(&mut self, now: f64) -> Vec<(Moment, f64)> {
         let mut own = std::mem::take(&mut self.moments);
         let gone = self.gone(now);
-        let come = own.come(|more| self.played(gone + more));
+        let mut come = own.come(|more| self.played(gone + more));
         self.moments = own;
+        // Time runs back there, so that it is no moment of the show itself.
+        let left = self.seconds() - gone;
+        if matches!(self.plan, Plan::Apart(_)) && left < AHEAD && !self.stands_again {
+            self.stands_again = true;
+            let place = site_of(&self.plan).scene.whole.middle();
+            let own = Moment::new(1, gone + left, By::House, What::Built, place);
+            come.push((own, left.max(0.0)));
+        }
         come
+    }
+
+    /// The time in which its sounds run, None is as always.
+    pub fn slowed(&self) -> Option<&Gone> {
+        self.slowed.as_ref()
+    }
+
+    /// How much of the work in the building is heard then, 0 to 1: nothing works that is in pieces. Ours.
+    pub fn works(&self, seconds: f64) -> f64 {
+        match &self.plan {
+            Plan::Together(own) => smooth((seconds - own.calm) / RESTS),
+            Plan::Apart(own) => {
+                let (played, home) = own.times.moment(seconds);
+                let breaks = smooth((played - self.breaks_at) / BREAKS);
+                (1.0 - breaks).max(smooth((home - NEARLY_HOME) / (1.0 - NEARLY_HOME)))
+            }
+        }
+    }
+
+    /// Where what is shot, dropped or thrown is at the second *now*, each with its number among what is heard.
+    pub fn in_the_air(&self, now: f64) -> Vec<(usize, Way)> {
+        let Plan::Apart(own) = &self.plan else { return Vec::new() };
+        let played = own.times.moment(self.nears(now)).0;
+        let share = |begins: f64, hits: f64| {
+            let share = (played - begins) / (hits - begins);
+            (0.0..1.0).contains(&share).then_some(share)
+        };
+        let shells = own.barrage().into_iter().flat_map(|barrage| {
+            let place =
+                |own: &barrage::Shell| Some(barrage.along(own, share(own.fires, own.hits)?));
+            barrage.shells.iter().map(place).enumerate().collect::<Vec<_>>()
+        });
+        let bombs = own.raid().into_iter().flat_map(|own| &own.bombs);
+        let bombs = bombs.map(|own| Some(own.along(share(own.drops, own.hits)?))).enumerate();
+        let rocks = own.eruption().into_iter().flat_map(|own| &own.rocks);
+        let rocks = rocks.map(|own| Some(own.along(share(own.flies, own.hits)?))).enumerate();
+        let first = own.volley().and_then(|own| {
+            let ((begins, from), (hits, to)) = (own.first_comes()?, own.first_hit()?);
+            let share = share(begins, hits)?;
+            Some((
+                0,
+                Some(std::array::from_fn(|axis| from[axis] + (to[axis] - from[axis]) * share)),
+            ))
+        });
+        let all = shells.chain(bombs).chain(rocks).chain(first);
+        all.filter_map(|own| Some((own.0, own.1?))).collect()
+    }
+
+    /// What the track of the gun's own sequence lets one hear while it fires. *tells*: see `Artillery::tells`.
+    pub fn guns_tell(&mut self, tells: &[(f64, i64)]) {
+        let Plan::Apart(own) = &self.plan else { return };
+        let shells = own.barrage().into_iter().flat_map(|own| own.shells.iter().enumerate());
+        let all = shells.flat_map(|(number, own)| {
+            tells.iter().map(move |(after, sound)| {
+                let (at, from) = (own.fires + after, By::Track(*sound));
+                Moment::new(number, at, from, What::Plays, own.muzzle)
+            })
+        });
+        // Of a shot that comes from out of the picture only what it leaves with.
+        let last = tells.iter().max_by(|one, two| one.0.total_cmp(&two.0));
+        let first = own.volley().and_then(|own| own.first_comes()).zip(last);
+        let first = first.map(|((at, place), (_, sound))| {
+            Moment::new(0, at, By::Track(*sound), What::Plays, place)
+        });
+        self.moments.adds(all.chain(first).collect());
+    }
+
+    /// The sounds of it, each once.
+    pub fn needs(&self) -> Vec<(By, What)> {
+        let mut own = self.moments.needs();
+        // What falls is known only once the card has worked it out.
+        let more = [What::Built, What::Lands, What::Knocks].map(|own| (By::House, own));
+        let more = more.into_iter().filter(|_| matches!(self.plan, Plan::Apart(_)));
+        let more: Vec<_> = more.filter(|more| !own.contains(more)).collect();
+        own.extend(more);
+        own
     }
 
     /// How fast time runs then, and the wind that its blows make at a place (x, z).
@@ -668,6 +881,18 @@ impl Show {
             Plan::Apart(own) => (&own.air, &own.times.clock, own.waves(seconds)),
         };
         (clock.runs(seconds), move |place| air.push(&waves, place))
+    }
+
+    /// Where the pieces hang in the middle of the slowest moment of a show that takes the model
+    /// apart: what the film camera needs for its way between them (`flown.stands` in
+    /// app/exploded_shows.py). None: the show takes nothing apart.
+    pub fn hangs(&self) -> Option<Vec<Pose>> {
+        let Plan::Apart(own) = &self.plan else {
+            return None;
+        };
+        let mut poses = Vec::new();
+        own.at(own.times.clock.stands(), &mut poses);
+        Some(poses)
     }
 
     /// Write down where the pieces are after so many *seconds*; the height under which what has

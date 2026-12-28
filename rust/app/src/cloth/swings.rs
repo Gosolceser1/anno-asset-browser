@@ -4,7 +4,7 @@
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 
-use anno_cloth::moving::{Felt, Moving};
+use anno_cloth::moving::{Felt, Moving, carry};
 use anno_cloth::solver::{Carry, Place};
 use anno_cloth::strips::{Look, strip};
 use anno_files::cloth::Rules;
@@ -13,6 +13,7 @@ use anno_render::matrix::{Matrix, back, moved, times};
 use anno_render::renderer::Renderer;
 
 use super::{Laid, Woven};
+use crate::model::UNMOVED;
 
 /// Metres: such a step is only rounding.
 const LITTLE: f32 = 1e-3;
@@ -28,7 +29,14 @@ pub struct Drawn {
     ends: Vec<[u32; 2]>,
     /// Where the ends are.
     points: Vec<[[f64; 3]; 2]>,
-    /// The middle of each shape that it hangs on, in the view; empty: another one steps for it.
+    /// The bone that moves it, and what brings the view into the space of its corners now.
+    pub bone: Option<usize>,
+    pub back: Matrix,
+    /// That is another one than when its ropes were turned to the camera.
+    pub turned: bool,
+    /// The middle of its corners in the view, when it begins.
+    pub home: [f64; 3],
+    /// The middle of each shape that it hangs on, in the view.
     pub shapes: Vec<Option<[f64; 3]>>,
     rules: Option<Ropes>,
     again: Vec<(u32, u32)>,
@@ -38,8 +46,8 @@ pub struct Drawn {
 struct Shown {
     /// Which of the simulations it shows.
     shows: usize,
-    /// Where it stands in the game.
-    stands: [f64; 3],
+    /// Where it stands in the game now.
+    stands: Carry,
     place: Place,
     view: Matrix,
     /// The particle of each corner, or that and all particles where its normal is turned round.
@@ -55,10 +63,13 @@ struct Shown {
 /// What goes into the thread.
 pub struct Stepped {
     cloths: Vec<Moving>,
-    /// The piece that each simulation is of: what that feels it feels.
-    of: Vec<usize>,
+    /// The first piece that shows each simulation: what that feels in a show it feels, and the shapes that this one
+    /// hangs on push it. And the last one: on that the wind blows.
+    of: Vec<[usize; 2]>,
     shown: Vec<Shown>,
     rules: Rules,
+    /// `Cloths::side`.
+    side: f64,
     /// The steps so far.
     count: usize,
 }
@@ -69,6 +80,8 @@ struct Wanted {
     /// `Cloths::seen`.
     seen: Option<([f64; 3], f64)>,
     felt: Vec<Option<Felt>>,
+    /// Where each piece stands in the game now; None: where it stood before.
+    stands: Vec<Option<Carry>>,
     /// Of each cloth how its shapes are carried off in the view, as seen from it.
     carries: Vec<Vec<Option<Matrix>>>,
     damage: u8,
@@ -80,30 +93,47 @@ fn inside(own: &Matrix, view: &Matrix) -> Option<Carry> {
     Some(std::array::from_fn(|at| [all[4 * at], all[4 * at + 1], all[4 * at + 2]]))
 }
 
+/// Where what is on that *bone* of the view stands in the game; None: it is not seen.
+pub(super) fn on_bone(bone: &[f32; 16], side: f64) -> Option<Carry> {
+    let row = |at: usize| {
+        let [x, y, z] = [bone[at], bone[at + 1], bone[at + 2]].map(f64::from);
+        [side * x, y, z]
+    };
+    (bone[15] != 0.0).then(|| [0, 4, 8, 12].map(row))
+}
+
+/// What stands so in the game, in the view that sees it from that *side*.
+pub(super) fn seen(&[a, b, c, place]: &Carry, side: f64) -> Matrix {
+    let row = |[x, y, z]: [f64; 3], last: f64| [side * x, y, z, last];
+    let all = [row(a, 0.0), row(b, 0.0), row(c, 0.0), row(place, 1.0)];
+    std::array::from_fn(|at| all[at / 4][at % 4])
+}
+
 type Ready = Vec<(Vec<f32>, Vec<[[f64; 3]; 2]>)>;
 
-/// The two sides of the *woven* cloth, whose corners are *laid* in the model.
-pub(super) fn laid(woven: Woven, laid: &Laid) -> Option<(Vec<Drawn>, Stepped)> {
+/// The two sides of the *woven* cloth, whose corners are *laid* in the model. *side*: `Cloths::side`.
+pub(super) fn laid(woven: Woven, laid: &Laid, side: f64) -> Option<(Vec<Drawn>, Stepped)> {
     let Woven { rules, ropes, pieces, .. } = woven;
     let each = laid.each;
     let mut own =
-        Stepped { cloths: Vec::new(), of: Vec::new(), shown: Vec::new(), rules, count: 0 };
+        Stepped { cloths: Vec::new(), of: Vec::new(), shown: Vec::new(), rules, side, count: 0 };
     let mut simulations = std::collections::HashMap::new();
     let mut drawn = Vec::new();
     for (number, piece) in pieces.iter().enumerate() {
+        let stands = carry(&piece.stands);
         let shows = match simulations.get(&piece.shows) {
             Some(&known) if piece.shows != number => known,
             _ => {
                 let is_shared = pieces[number + 1..].iter().any(|other| other.shows == number);
-                let sheet = &piece.sheet;
-                let made = Moving::of(sheet, &piece.says, &piece.stands, &rules, is_shared);
+                let made = Moving::of(&piece.sheet, &piece.says, &stands, &rules, is_shared);
                 let Some(made) = made else { continue };
                 own.cloths.push(made);
-                own.of.push(drawn.len());
+                own.of.push([drawn.len(); 2]);
                 simulations.insert(number, own.cloths.len() - 1);
                 own.cloths.len() - 1
             }
         };
+        own.of[shows][1] = drawn.len();
         let first = piece.first as usize;
         let ropes_at = piece.sheet.particle.len();
         let all = ropes_at + 4 * piece.sheet.ropes.len();
@@ -128,13 +158,18 @@ pub(super) fn laid(woven: Woven, laid: &Laid) -> Option<(Vec<Drawn>, Stepped)> {
         let ends_lowered = piece.sheet.ropes.iter().map(|own| own.0.map(of_end)).collect();
         let corners = piece.sheet.particle.iter().zip(against);
         let corners = corners.map(|(&at, turns)| at + if turns { count } else { 0 }).collect();
-        let steps = own.of.get(shows) == Some(&drawn.len());
-        let seen = |own: [f64; 3]| {
-            let [x, y, z, _] = moved(&piece.view, own);
+        // Its first corner says which bone moves it; its corners are in its own space then.
+        let bone = now.get(8).filter(|_| each > 8).map(|own| *own as usize);
+        let bone = bone.filter(|own| *own >= laid.still);
+        let in_view = seen(&stands, side);
+        let to_view = |from: &Matrix, own: [f64; 3]| {
+            let [x, y, z, _] = moved(from, own);
             [x, y, z]
         };
-        let shapes = own.cloths[shows].hangs_on().into_iter().map(|own| own.map(seen));
-        let shapes = shapes.filter(|_| steps).collect();
+        let home = middle(&now, each);
+        let home = if bone.is_some() { to_view(&in_view, home) } else { home };
+        let shapes = own.cloths[shows].hangs_on().into_iter();
+        let shapes = shapes.map(|own| own.map(|own| to_view(&in_view, own))).collect();
         let on = |at: u32| piece.sheet.particle[at as usize];
         let ends: Vec<_> = piece.sheet.ropes.iter().map(|own| own.0.map(on)).collect();
         let range = piece.first..piece.first + all as u32;
@@ -146,6 +181,10 @@ pub(super) fn laid(woven: Woven, laid: &Laid) -> Option<(Vec<Drawn>, Stepped)> {
             ropes: ropes_at,
             ends: ends.clone(),
             points: Vec::new(),
+            bone,
+            back: bone.and_then(|_| back(&in_view)).unwrap_or(UNMOVED),
+            turned: false,
+            home,
             shapes,
             rules: ropes,
             again: again.map(|&(from, new)| (from - piece.first, new)).collect(),
@@ -153,7 +192,7 @@ pub(super) fn laid(woven: Woven, laid: &Laid) -> Option<(Vec<Drawn>, Stepped)> {
         let now = rest;
         own.shown.push(Shown {
             shows,
-            stands: piece.stands.position,
+            stands,
             place,
             view: piece.view,
             corners,
@@ -165,6 +204,14 @@ pub(super) fn laid(woven: Woven, laid: &Laid) -> Option<(Vec<Drawn>, Stepped)> {
         });
     }
     (!drawn.is_empty()).then_some((drawn, own))
+}
+
+/// The middle of the corners in *now*, of which *each* has so many numbers.
+fn middle(now: &[f32], each: usize) -> [f64; 3] {
+    let share = each as f64 / now.len().max(1) as f64;
+    now.chunks_exact(each).fold([0.0; 3], |sum, own| {
+        std::array::from_fn(|axis| sum[axis] + share * f64::from(own[axis]))
+    })
 }
 
 impl Shown {
@@ -209,7 +256,8 @@ impl Stepped {
     fn chooses(&mut self, (eye, scale): ([f64; 3], f64)) {
         let mut wants = vec![0; self.cloths.len()];
         for own in &self.shown {
-            let far = (0..3).map(|at| (eye[at] - own.stands[at]).powi(2)).sum::<f64>().sqrt();
+            let away = |at: usize| (eye[at] - own.stands[3][at]).powi(2);
+            let far = (0..3).map(away).sum::<f64>().sqrt();
             wants[own.shows] = self.rules.level(far, scale).max(wants[own.shows]);
         }
         for (own, cloth) in wants.iter_mut().zip(&self.cloths) {
@@ -217,23 +265,50 @@ impl Stepped {
         }
         let levels: Vec<usize> = self.cloths.iter().map(Moving::level).collect();
         let cost = |at: usize, level: usize| self.cloths[at].costs(level);
-        let found = next(&levels, &wants, self.count.is_multiple_of(self.rules.seldom), self.rules.most, cost);
+        let found = next(
+            &levels,
+            &wants,
+            self.count.is_multiple_of(self.rules.seldom),
+            self.rules.most,
+            cost,
+        );
         self.cloths.iter_mut().zip(found).for_each(|(own, level)| own.goes_to(level));
         self.count += 1;
+    }
+
+    /// A show takes the object apart: from now on each piece moves by itself, also those that showed one simulation
+    /// together, and goes on from there. They stay so when it is whole again, so that nothing leaps.
+    fn parts(&mut self) {
+        let shared = std::mem::take(&mut self.cloths);
+        for own in &mut self.shown {
+            let [first, last] = self.of[own.shows];
+            let is_alone = first == last;
+            let cloth = &shared[own.shows];
+            self.cloths.push(if is_alone { cloth.clone() } else { cloth.alone(&own.stands) });
+            own.shows = self.cloths.len() - 1;
+        }
+        self.of = (0..self.shown.len()).map(|own| [own; 2]).collect();
     }
 
     fn step(&mut self, wanted: &Wanted) -> Ready {
         if let Some(seen) = wanted.seen {
             self.chooses(seen);
         }
-        for (cloth, &of) in self.cloths.iter_mut().zip(&self.of) {
+        for (own, now) in self.shown.iter_mut().zip(&wanted.stands) {
+            own.stands = now.unwrap_or(own.stands);
+        }
+        if self.shown.len() > self.cloths.len() && wanted.felt.iter().any(Option::is_some) {
+            self.parts();
+        }
+        for (cloth, &[of, last]) in self.cloths.iter_mut().zip(&self.of) {
             let felt = wanted.felt.get(of).and_then(Option::as_ref);
             // What lies there goes flat again.
             cloth.damaged(if felt.is_some_and(|own| own.lies) { 0 } else { wanted.damage });
-            let view = &self.shown[of].view;
+            let view = &seen(&self.shown[of].stands, self.side);
             let carries = wanted.carries.get(of).into_iter().flatten();
             let carries = carries.map(|own| own.as_ref().and_then(|own| inside(own, view)));
             cloth.carries(&carries.collect::<Vec<_>>());
+            cloth.stands(&self.shown[last].stands);
             cloth.step(wanted.seconds, wanted.wind, felt);
         }
         let cloths = &mut self.cloths;
@@ -250,15 +325,6 @@ impl Stepped {
 }
 
 impl Drawn {
-    /// The middle of its corners.
-    pub fn middle(&self) -> [f64; 3] {
-        let all = self.now.chunks_exact(self.each);
-        let share = 1.0 / all.len().max(1) as f64;
-        all.fold([0.0; 3], |sum, own| {
-            std::array::from_fn(|axis| sum[axis] + share * f64::from(own[axis]))
-        })
-    }
-
     pub fn has_ropes(&self) -> bool {
         !self.ends.is_empty() && self.rules.is_some()
     }
@@ -266,6 +332,8 @@ impl Drawn {
     /// Turn its ropes to the camera.
     pub fn faces(&mut self, look: Option<&Look>) {
         let (Some(look), Some(rules)) = (look, &self.rules) else { return };
+        let [x, y, z, _] = moved(&self.back, look.eye);
+        let look = &Look { eye: [x, y, z], ..*look };
         let corners = self.now[self.ropes * self.each..].chunks_exact_mut(self.each);
         let strips = self.points.iter().flat_map(|&[a, b]| strip(a, b, look, rules));
         for (corner, (at, normal)) in corners.zip(strips) {
@@ -319,14 +387,15 @@ impl Swings {
         seconds: f64,
         wind: [f64; 2],
         seen: Option<([f64; 3], f64)>,
-        (felt, carries): (Vec<Option<Felt>>, Vec<Vec<Option<Matrix>>>),
+        (stands, felt): (Vec<Option<Carry>>, Vec<Option<Felt>>),
+        carries: Vec<Vec<Option<Matrix>>>,
         damage: u8,
     ) {
         self.waits += seconds;
         if !self.works {
             let seconds = std::mem::take(&mut self.waits);
-            self.works =
-                self.asks.send(Wanted { seconds, wind, seen, felt, carries, damage }).is_ok();
+            let wanted = Wanted { seconds, wind, seen, felt, stands, carries, damage };
+            self.works = self.asks.send(wanted).is_ok();
         }
     }
 
@@ -346,6 +415,10 @@ impl Swings {
         true
     }
 }
+
+#[cfg(test)]
+#[path = "in_wind.rs"]
+mod in_wind;
 
 #[cfg(test)]
 mod tests {

@@ -31,6 +31,8 @@ pub(super) const DRAW: &str = "draw "; // how the name of a job begins that make
 pub(super) const ADDON_JOB: &str = "set up the Blender add-on";
 /// And one after which only a failure is told so.
 pub(super) const LAUNCH_JOB: &str = "launch Blender";
+/// What the bottom line says when that job ended well (`launch_blender` in app/anno_rda_gui.py).
+pub(super) const LAUNCHED: &str = "Blender launched with the Anno add-on ready.";
 
 /// The user pressed Stop while Blender ran: it was ended, and nothing is told as a fault.
 fn stopped() -> End {
@@ -377,7 +379,7 @@ impl State {
             let mut lines =
                 ready.map_err(|why| format!("Setting up the Anno add-on failed: {why}"))?;
             launches(&blender)?;
-            lines.push("Blender launched with the Anno add-on ready.".into());
+            lines.push(LAUNCHED.into());
             Ok(End { lines, ..End::default() })
         });
     }

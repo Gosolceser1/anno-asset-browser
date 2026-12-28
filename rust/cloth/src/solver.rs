@@ -7,6 +7,7 @@ use anno_files::cloth::Tears;
 pub type Point = [f64; 3];
 
 /// What a cloth is made of; it never changes.
+#[derive(Clone)]
 pub struct Mesh {
     pub rest: Vec<Point>,
     pub edges: Vec<[u32; 2]>,
@@ -67,6 +68,7 @@ pub struct Place {
     normals: [Point; 3],
 }
 
+#[derive(Clone)]
 pub struct Cloth {
     mesh: Mesh,
     pub now: Vec<Point>,

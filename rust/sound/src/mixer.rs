@@ -4,11 +4,15 @@ use std::sync::{Arc, PoisonError};
 use crate::clip::{Frame, RATE};
 use crate::ear::Ears;
 use crate::filter::Chain;
+use crate::limiter::Limiter;
 use crate::side::Sides;
 use crate::timeline::{Placed, Timeline};
 
 /// Sounds of a sequence at once; the busiest one of Anno 117 begins 6 together. The viewer's choice.
 const MOST: usize = 24;
+
+/// So many samples after it was stopped a sound is silent: cut off at once it would click.
+const FADES: usize = 2400;
 
 /// Makes a play of an event that begins at that second.
 pub type Makes = Arc<dyn Fn(f64) -> Timeline + Send + Sync>;
@@ -29,6 +33,8 @@ struct Active {
     key: Option<usize>,
     /// How loud each channel was left and right at the end of the last block; None: it begins.
     loud: Option<Sides>,
+    /// It was stopped.
+    ends: bool,
 }
 
 pub struct Mixer {
@@ -39,6 +45,9 @@ pub struct Mixer {
     ears: Ears,
     /// Where the next block begins.
     frame: i64,
+    /// How loud the last block was asked for.
+    volume: Option<f64>,
+    limiter: Limiter,
 }
 
 fn frames(seconds: f64) -> i64 {
@@ -47,7 +56,8 @@ fn frames(seconds: f64) -> i64 {
 
 impl Mixer {
     pub fn new(ambient: Vec<Timeline>, ears: Ears) -> Self {
-        Self { ambient, live: Vec::new(), active: Vec::new(), ears, frame: 0 }
+        let (live, active, limiter) = (Vec::new(), Vec::new(), Limiter::default());
+        Self { ambient, live, active, ears, frame: 0, volume: None, limiter }
     }
 
     /// Where the next block begins on its own clock.
@@ -68,8 +78,9 @@ impl Mixer {
     /// Stop those events; None: all of them.
     pub fn stop(&mut self, key: Option<usize>) {
         self.live.retain(|own| key.is_some_and(|key| own.key != key));
-        let live = &self.live;
-        self.active.retain(|own| own.key.is_none_or(|key| live.iter().any(|own| own.key == key)));
+        for own in &mut self.active {
+            own.ends |= own.key.is_some_and(|key| self.live.iter().all(|own| own.key != key));
+        }
     }
 
     /// Whether all has been played.
@@ -83,7 +94,12 @@ impl Mixer {
         let (start, stop) = (self.frame, self.frame + count as i64);
         let until = stop as f64 / f64::from(RATE);
         self.ears.go_on(count as f64 / f64::from(RATE));
-        let begun = |own: Placed, key| Active { start: frames(own.start), own, key, loud: None };
+        let begun = |own: Placed, key| {
+            Active { start: frames(own.start), own, key, loud: None, ends: false }
+        };
+        // It changes evenly over the block.
+        let before = self.volume.replace(volume).unwrap_or(volume);
+        let volume = |number: usize| before + (volume - before) * number as f64 / count as f64;
         for own in &mut self.ambient {
             self.active.extend(own.pull(until).into_iter().map(|own| begun(own, None)));
         }
@@ -103,7 +119,7 @@ impl Mixer {
         });
         let mut mix = vec![[0.0_f64; 2]; count];
         let mut sounds = Vec::new();
-        for Active { start: begins, own, loud, .. } in &mut self.active {
+        for Active { start: begins, own, loud, ends: is_stopped, .. } in &mut self.active {
             let now = self.ears.hears(own);
             let ends = now.sides.map(|own| own.map(|own| own * now.loud));
             let first = loud.replace(ends).unwrap_or(ends);
@@ -124,16 +140,20 @@ impl Mixer {
             // From block to block it changes evenly.
             let step = |one: usize, to: usize| (ends[one][to] - first[one][to]) / count as f64;
             let more = [0, 1].map(|one| [0, 1].map(|to| step(one, to)));
-            for ((number, to), own) in mix.iter_mut().enumerate().skip(at).zip(&sounds) {
+            let fades = count.min(FADES);
+            let heard = if *is_stopped { fades } else { count };
+            for ((number, to), own) in mix.iter_mut().enumerate().take(heard).skip(at).zip(&sounds) {
+                let left = if *is_stopped { 1.0 - number as f64 / fades as f64 } else { 1.0 };
+                let volume = volume(number) * left;
                 for side in 0..2 {
                     let gain = |one: usize| first[one][side] + more[one][side] * number as f64;
                     to[side] += volume * (own[0] * gain(0) + own[1] * gain(1));
                 }
             }
         }
-        self.active.retain(|own| own.start + own.own.frames.len() as i64 > stop);
+        self.active.retain(|own| !own.ends && own.start + own.own.frames.len() as i64 > stop);
         self.frame = stop;
-        // A cast ends at the largest and the smallest number.
+        self.limiter.holds(&mut mix);
         mix.into_iter().map(|own| own.map(|own| own as i16)).collect()
     }
 }
@@ -156,14 +176,19 @@ mod tests {
     }
 
     #[test]
-    fn sounds_add_up_and_end_at_the_limits() {
-        let ambient = [makes(20_000, 700), makes(20_000, 300)].map(|own| own(0.0));
+    fn sounds_add_up_and_what_does_not_fit_is_taken_back() {
+        let ambient = [makes(10_000, 700), makes(10_000, 300)].map(|own| own(0.0));
         let mut own = Mixer::new(ambient.into(), Ears::default());
         let first = own.render(500, 1.0);
-        assert_eq!((first[0], first[299], first[300]), ([32767, -32768], [32767, -32768], [20_000, -20_000]));
+        assert_eq!((first[0], first[299], first[300]), ([20_000, -20_000], [20_000, -20_000], [10_000, -10_000]));
+        // Half as loud, but not from one sample to the next.
         let next = own.render(500, 0.5);
-        assert_eq!((next[199], next[200]), ([10_000, -10_000], [0, 0]));
+        assert_eq!((next[0], next[100], next[200]), ([10_000, -10_000], [9_000, -9_000], [0, 0]));
         assert!(own.is_over());
+        let ambient = [makes(20_000, 700), makes(20_000, 300)].map(|own| own(0.0));
+        let first = Mixer::new(ambient.into(), Ears::default()).render(500, 1.0);
+        assert!(first.iter().all(|own| own[0] < i16::MAX && own[1] > i16::MIN));
+        assert!(first[..240].iter().all(|own| own[0] > 32_000));
     }
 
     #[test]
@@ -177,6 +202,9 @@ mod tests {
         own.stop(Some(4));
         assert!(!own.live.is_empty());
         own.stop(Some(3));
-        assert!(own.render(480, 1.0).iter().all(|own| *own == [0, 0]) && own.is_over());
+        // It fades, and then it is gone.
+        let heard: Vec<i16> = own.render(4800, 1.0).iter().map(|own| own[0]).collect();
+        assert!(heard[0] > 5 && heard.is_sorted_by(|a, b| a >= b));
+        assert!(heard[FADES..].iter().all(|own| *own == 0) && own.is_over());
     }
 }

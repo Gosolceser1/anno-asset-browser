@@ -62,8 +62,15 @@ pub(super) fn read(program: &Program) -> Option<Rules> {
         margin: [margin, growth],
         clear,
         shared: shared as usize,
-        tears: Some(tears(program)?),
+        tears: tears(program)?,
+        own_until: own_until(program)?,
     })
+}
+
+/// cmp cl, that; jbe; btr edx, 19h: above it the bit goes that lets a cloth blow by itself.
+fn own_until(program: &Program) -> Option<u8> {
+    let (_, code) = program.located(0x1_4231_C925, "80f9??760a0fbaf219899308010000")?;
+    Some(code[2])
 }
 
 /// How damage frees a pin: 0x142310fbe to 0x142310fec, its number `shr 7` of the flags of its vertex; and the number of

@@ -7,6 +7,7 @@ use std::sync::Arc;
 use crate::air::{Air, Wave};
 use crate::clock::Clock;
 use crate::coming::{self, Comer, Coming, Kind};
+use crate::drawn::{Drawn, Draws};
 use crate::falling::Landing;
 use crate::gives::SETTLED;
 use crate::ground::{Ground, Moves};
@@ -204,6 +205,11 @@ fn strikes<'a>(ways: impl IntoIterator<Item = &'a Box<dyn Coming>>) -> Vec<Landi
 }
 
 impl Together {
+    /// Whether it is an explosion that runs backwards.
+    pub fn is_backwards(&self) -> bool {
+        matches!(self.style.kind, Kind::Unblast)
+    }
+
     /// The show with that *name* of the *model*, None for one that there is not.
     pub fn new(name: &str, model: &Model, manner: &Manner) -> Option<Self> {
         let style = *STYLES.iter().find(|own| own.name == name)?;
@@ -263,6 +269,11 @@ impl Together {
         self.seconds
     }
 
+    /// The second of the show at which the last piece is at its place.
+    pub fn stands_at(&self) -> f64 {
+        self.rise.ways.iter().map(|way| way.core().hits).fold(0.0, f64::max)
+    }
+
     /// Whether all of it is at its place, going from there at the most.
     pub fn is_home(&self, seconds: f64) -> bool {
         !(LEAVES..self.seconds).contains(&seconds)
@@ -317,6 +328,14 @@ impl Together {
         self.style.rumbles * smooth(seconds / up).min(smooth((self.calm - seconds) / down))
     }
 
+    /// What draws the dust along that this show raises.
+    pub fn draws(&self) -> Option<Drawn> {
+        let scene = &self.site.scene;
+        let is_whirl = matches!(self.style.kind, Kind::Whirl);
+        let (by, middle) = (Draws::Whirlwind(-1.0), scene.whole.middle());
+        is_whirl.then_some(Drawn { by, middle, size: scene.size })
+    }
+
     /// The clouds of the whirlwind that brings the pieces; it is over soon after the last of them.
     pub fn twister(&self, seconds: f64) -> Vec<twister::Cloud> {
         if !matches!(self.style.kind, Kind::Whirl) || seconds >= self.seconds {
@@ -324,7 +343,7 @@ impl Together {
         }
         let goes = smooth((seconds - self.calm + WIND[1]) / WIND[1]);
         let shown = smooth((seconds - LEAVES) / WIND[0]) * (1.0 - goes);
-        twister::clouds(&self.site.scene, self.clock.played(seconds), shown)
+        twister::clouds(&self.site.scene, self.clock.played(seconds), shown, true)
     }
 
     /// The share of the show that is over, for a camera that goes along with it.

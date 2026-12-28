@@ -1,12 +1,13 @@
 //! What somebody tells while it plays: shots, hits, a building that falls. Each begins in its own moment, so only little may
 //! wait in the output.
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use crate::clip::Frame;
 use crate::ear::Ears;
 use crate::mixer::{Makes, Mixer};
 use crate::player::Feed;
+use crate::slowed::{Runs, Slowed};
 
 /// Seconds that wait in the output. Who tells something tells it earlier than that. The viewer's choice.
 const MOST: f64 = 0.15;
@@ -19,10 +20,32 @@ pub enum What {
     Impact,
     /// Those of one attack leave: once for all of them, where the attacker is. Anno 1800 alone.
     Volley,
-    /// A building becomes a ruin.
+    /// A building is placed, as a plan too, or a plan becomes real.
+    Built,
+    /// It becomes what it is upgraded to.
+    Upgraded,
+    /// Nothing is left of its health. One that has no ruin is gone then, which has a sound of its own.
     Ruined,
+    /// So too, but by weapons.
+    Shot,
+    /// It explodes.
+    Explodes,
+    /// It burns, or the ground under it shakes: that goes on until it is over.
+    Burns,
+    Shakes,
     /// It begins to move, or to fly.
     Moves,
+    /// Nothing that an asset has a list for: a sound that is named itself.
+    Plays,
+    /// It explodes, but backwards. The viewer's own, as the four that follow.
+    Implodes,
+    /// A heavy part of it comes down or docks, and a light one. No game takes a building apart, so no list has these
+    /// and the two that follow.
+    Lands,
+    Knocks,
+    /// A storm blows around it, or a hole draws it in, until that is over.
+    Blows,
+    Pulls,
 }
 
 /// Which asset.
@@ -31,6 +54,8 @@ pub enum Whose {
     Asset(i64),
     /// The first one that shows this file and has such a list.
     File(String),
+    /// A sound itself, which for example the track of a sequence names.
+    Sound(i64),
 }
 
 /// What is told, each with its moment.
@@ -48,6 +73,7 @@ pub enum Told {
 /// Plays each sound at the moment that is told with it.
 pub struct Happens {
     mixer: Mixer,
+    slowed: Slowed,
     told: Receiver<Told>,
     /// What still ends, and the numbers of the others: beyond those that are told.
     ends: Vec<(usize, Instant)>,
@@ -57,24 +83,24 @@ pub struct Happens {
 }
 
 impl Happens {
-    pub fn new(ears: Ears) -> (Self, Sender<Told>) {
+    /// *runs*: how the time of the show runs.
+    pub fn new(ears: Ears, runs: &Runs) -> (Self, Sender<Told>) {
         let (tells, told) = channel();
-        let mixer = Mixer::new(vec![], ears);
+        let (mixer, slowed) = (Mixer::new(vec![], ears), Slowed::new(runs));
         let next = usize::MAX / 2;
-        (Self { mixer, told, ends: Vec::new(), next, begun: Vec::new() }, tells)
-    }
-}
-
-impl Feed for Happens {
-    fn render(&mut self, count: usize, volume: f64) -> Vec<Frame> {
-        self.mixer.render(count, volume)
+        (Self { mixer, slowed, told, ends: Vec::new(), next, begun: Vec::new() }, tells)
     }
 
-    fn place(&mut self, waiting: f64, _block: f64) {
+    /// Whether nothing sounds any more.
+    pub fn is_silent(&self) -> bool {
+        self.mixer.is_over()
+    }
+
+    /// The next block is heard at that moment: begin and end what was told for it.
+    pub fn heard_at(&mut self, heard: Instant) {
+        self.slowed.place(heard);
         // One that is late begins now.
-        let left = |at: Instant| {
-            (at.saturating_duration_since(Instant::now()).as_secs_f64() - waiting).max(0.0)
-        };
+        let left = |at: Instant| self.slowed.left(at);
         for own in self.told.try_iter() {
             let now = self.mixer.seconds();
             match own {
@@ -100,6 +126,47 @@ impl Feed for Happens {
             self.mixer.stop(Some(own.0));
         }
     }
+}
+
+impl Feed for Happens {
+    fn render(&mut self, count: usize, volume: f64) -> Vec<Frame> {
+        self.slowed.render(&mut self.mixer, count, volume)
+    }
+
+    fn place(&mut self, waiting: f64, _block: f64) {
+        self.heard_at(Instant::now() + Duration::from_secs_f64(waiting.max(0.0)));
+    }
+
+    fn most(&self) -> f64 {
+        MOST
+    }
+}
+
+/// What goes on for a while in a show, in its time.
+pub struct GoesOn {
+    mixer: Mixer,
+    slowed: Slowed,
+}
+
+impl GoesOn {
+    pub fn new(mixer: Mixer, runs: &Runs) -> Self {
+        Self { mixer, slowed: Slowed::new(runs) }
+    }
+
+    /// The next block is heard at that moment.
+    pub fn heard_at(&mut self, heard: Instant) {
+        self.slowed.place(heard);
+    }
+}
+
+impl Feed for GoesOn {
+    fn render(&mut self, count: usize, volume: f64) -> Vec<Frame> {
+        self.slowed.render(&mut self.mixer, count, volume)
+    }
+
+    fn place(&mut self, waiting: f64, _block: f64) {
+        self.heard_at(Instant::now() + Duration::from_secs_f64(waiting.max(0.0)));
+    }
 
     fn most(&self) -> f64 {
         MOST
@@ -109,7 +176,6 @@ impl Feed for Happens {
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
-    use std::time::Duration;
 
     use super::*;
     use crate::chance::tests::voice;
@@ -129,7 +195,7 @@ mod tests {
 
     /// The first sample that is heard of what is told so many seconds before its moment.
     fn first(early: f64, waiting: f64) -> usize {
-        let (mut own, tells) = Happens::new(Ears::new(None, None));
+        let (mut own, tells) = Happens::new(Ears::new(None, None), &Runs::default());
         let at = Instant::now() + Duration::from_secs_f64(early);
         tells.send(Told::Once(makes(), at)).unwrap();
         own.place(waiting, 0.05);
@@ -147,7 +213,7 @@ mod tests {
 
     #[test]
     fn a_shot_in_the_air_is_silent_from_its_hit() {
-        let (mut own, tells) = Happens::new(Ears::new(None, None));
+        let (mut own, tells) = Happens::new(Ears::new(None, None), &Runs::default());
         let now = Instant::now();
         let is_loud = |own: &[Frame]| own.iter().any(|own| own[0] != 0);
         tells.send(Told::Flies(3, makes(), now)).unwrap();
@@ -155,7 +221,7 @@ mod tests {
         assert!(is_loud(&own.render(RATE as usize / 20, 1.0))); // half of its clip
         tells.send(Told::Ends(3, now)).unwrap();
         own.place(0.0, 0.05);
-        assert!(!is_loud(&own.render(RATE as usize, 1.0)));
+        assert!(!is_loud(&own.render(RATE as usize, 1.0)[2400..])); // it fades for 0.05 s
         // And it does not begin again by itself.
         tells.send(Told::Flies(4, makes(), Instant::now())).unwrap();
         own.place(0.0, 0.05);
@@ -164,7 +230,7 @@ mod tests {
 
     #[test]
     fn what_goes_on_ends_with_its_hit() {
-        let (mut own, tells) = Happens::new(Ears::new(None, None));
+        let (mut own, tells) = Happens::new(Ears::new(None, None), &Runs::default());
         let now = Instant::now();
         tells.send(Told::Begins(3, makes(), now)).unwrap();
         tells.send(Told::Ends(3, now + Duration::from_secs(60))).unwrap();
@@ -173,7 +239,7 @@ mod tests {
         assert!(own.render(RATE as usize, 1.0)[40_000..].iter().any(|own| own[0] != 0));
         tells.send(Told::Ends(3, now)).unwrap();
         own.place(0.0, 0.05);
-        assert!(own.render(RATE as usize, 1.0).iter().all(|own| own[0] == 0));
+        assert!(own.render(RATE as usize, 1.0)[2400..].iter().all(|own| own[0] == 0));
         // A show that is stopped has no hit.
         tells.send(Told::Begins(4, makes(), now)).unwrap();
         tells.send(Told::Over).unwrap();

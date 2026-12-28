@@ -67,8 +67,8 @@ pub struct Artillery {
     /// The number of what it shoots; 0: none was found.
     pub projectile: i64,
     pub is_117: bool,
-    /// Anno 117: that of the rocks of the volcano.
-    pub rock: Option<i64>,
+    /// The sounds in the track with which it fires, each with its seconds from the moment in which the shell leaves it.
+    pub tells: Vec<(f64, i64)>,
     /// Anno 117: what its shell shows where it hits. Of several files the game draws one by lot.
     /// Anno 1800: on land and on water, both on the ground.
     pub hits: Vec<Kind>,
@@ -245,6 +245,14 @@ pub fn leaves(root: &Node, sequences: &Sequences, id: i64, what: &str) -> Option
     raised.map(|raised| raised.end / own.speed).reduce(f64::min)
 }
 
+/// The sounds in the track of that sequence, each with its seconds from *leaves* on. Without those that go on: no gun
+/// has one.
+fn track(sequences: &Sequences, id: i64, leaves: f64) -> Vec<(f64, i64)> {
+    let Some(own) = sequences.all.iter().find(|own| own.id == id) else { return Vec::new() };
+    let once = own.sounds.iter().filter(|sound| !sound.is_looped);
+    once.map(|sound| (sound.start / own.speed - leaves, sound.guid)).collect()
+}
+
 /// The cloth of two figures of one file, the second behind so many *corners* of the first: it
 /// shows what the first does.
 fn together(first: Option<Woven>, second: Option<Woven>, corners: u32) -> Option<Woven> {
@@ -380,6 +388,7 @@ impl Artillery {
         let gone = leaves(root, sequences, fires, STONE)
             .ok_or_else(|| missing("when the stone leaves the sling"))?;
         let shot = Leaves::read(game, ONAGER, fires)?;
+        let tells = track(sequences, fires, shot.seconds);
         let mut read = |id| Figure::with_cloth(reads, ONAGER, &[], id);
         let (waits, (fires, hung)) = (read(waits)?, read(fires)?);
         // Over the ground it goes as the stone does before, and up as the assets say.
@@ -401,13 +410,12 @@ impl Artillery {
         let (up, along) = said.angle.to_radians().sin_cos();
         let way = [x / flat * along, up, z / flat * along];
         let mut own = Self::with(reads, waits, (fires, hung), &said, shot.seconds, muzzle, way)?;
+        own.tells = tells;
         let files = struck.get(&said.projectile).into_iter().flatten();
         let read = |cfg: &String| Kind::read(cfg, game);
         let tells = |why: &String| crate::window::say(&format!("a hit is left out: {why}"));
         own.hits = files.filter_map(|cfg| read(cfg).inspect_err(tells).ok()).collect();
         let tells = |why: &String| crate::window::say(&format!("no volcano: {why}"));
-        let bursts = |own: &(&i64, &Vec<String>)| own.1.iter().any(|cfg| cfg == volcano::BURSTS);
-        own.rock = struck.iter().filter(bursts).map(|own| *own.0).min();
         own.volcano = volcano::numbers(game, &names).inspect_err(tells).ok();
         Ok(own)
     }
@@ -446,7 +454,7 @@ impl Artillery {
         Ok(Self {
             projectile: said.projectile,
             is_117,
-            rock: None,
+            tells: Vec::new(),
             hits,
             same: fires.same_in(&waits),
             fade: fade.inspect_err(tells).ok(),

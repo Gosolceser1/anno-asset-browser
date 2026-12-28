@@ -2,12 +2,14 @@
 //! each. PROVEN;
 //! docs/anno117/engine/data-loading-speed.md, "Text and audio language, and missing texts".
 //!
-//! What a player picks is a number (`TextLanguage`, 0x142deb7e0) in a file that is not known: NOT READ. Without one the
-//! game takes the first language that the player may have (0x142dec880): the first of all, where all are there.
+//! What a player picks is a number (`TextLanguage`, 0x142deb7e0) in the file of their account:
+//! `account_117`. Without one the game takes the first language that the player may have
+//! (0x142dec880): the first of all, where all are there.
 //!
 //! A text that the file of a language does not have is looked for in a second list (0x143006000), and "missing." is said
 //! only when it is not there either. What fills that list is UNKNOWN: the file of the English texts is opened by
 //! 0x14fd082d0 only where a language has no file at all. So `missing` is None here.
+use crate::account_117::Account;
 use crate::catalogue::sources;
 use crate::cfg::Node;
 use crate::game::Game;
@@ -35,7 +37,10 @@ pub(crate) fn read(program: &Program) -> Option<Languages> {
     // Both have to go by the same names.
     target(at, &code, 7).filter(|own| *own == table)?;
     let file = around(&program.wide_text(target(at, &code, 18)?)?, "%hs")?;
-    Some(Languages { names: names(program, table, last)?, file, missing: None, setting: None })
+    let names = names(program, table, last)?;
+    // Its numbers are for these names, one each.
+    let account = Account::read(program).filter(|own| own.languages() == names.len());
+    Some(Languages { names, file, missing: None, setting: None, account })
 }
 
 fn down<'a>(node: &'a Node, path: &[&str]) -> Option<&'a Node> {

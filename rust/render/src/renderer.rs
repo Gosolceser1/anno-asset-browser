@@ -25,7 +25,7 @@ use crate::movement;
 use crate::planned::{self, Look};
 use crate::poses::{Orders, Poses};
 use crate::program::{Begun, Program};
-use crate::reach::{Reach, Sees};
+use crate::reach::{InPicture, Reach, Sees};
 use crate::rippled;
 use crate::rounds::{self, Round};
 use crate::scene::{
@@ -138,6 +138,14 @@ pub struct Renderer {
     pub reaches_all: bool,
     /// The sun's shadow: every part gets all things, as before `sun_sort`. For checks.
     pub sorts_nothing: bool,
+    /// Also what lies beside the picture is drawn.
+    pub draws_beside: bool,
+    /// It is known where each thing stands (`Reach`), so that the parts of the sun's map get only
+    /// what they need, and what moved is told from what did not. Before `model`; with lamps that
+    /// cast shadows it is known anyway.
+    pub knows_places: bool,
+    /// Which blocks the last camera shows: a picture has several passes with the same one.
+    in_picture: Option<InView>,
     /// The sun's shadow: faces that look away from the sun cast one too. For checks.
     pub casts_backs: bool,
     /// Anno 117: the parts of the sun's shadow ask its cells too. Not measured yet, so off.
@@ -601,10 +609,21 @@ fn knows(things: Things, rounds: &[Round], frame: &Frame) -> bool {
 /// draws that a part does not need have no copies.
 struct Sorted {
     commands: Vec<Command>,
+    /// How many of each run are left in each part, on the card.
+    counts: u32,
     /// Those of one part.
     many: usize,
     /// The runs of one part.
     runs: Vec<Run>,
+}
+
+/// What a camera shows of each block.
+struct InView {
+    /// From the scene into the picture.
+    into: [f64; 16],
+    /// `Renderer::changes` at that time.
+    of: u64,
+    shows: Vec<bool>,
 }
 
 /// Draws that need the same.
@@ -615,6 +634,7 @@ struct Run {
     /// How much of the shadow is gone.
     gone: f32,
     front_only: bool,
+    is_copied: bool,
 }
 
 impl DepthPass<'_> {
@@ -641,10 +661,13 @@ impl DepthPass<'_> {
         let same =
             |a: usize, b: usize| ripples(a) == ripples(b) && things.gone(a) == things.gone(b);
         // Those that cast only with their front first, then the others: so there are few runs.
-        let order = [true, false]
-            .map(|front| blocks.iter().copied().filter(move |&at| is_front(at) == front));
+        let kind = |at: usize| (is_front(at), things.blocks[at].copies.is_some());
+        let order = [(true, false), (true, true), (false, false), (false, true)]
+            .map(|own| blocks.iter().copied().filter(move |&at| kind(at) == own));
         let order: Vec<usize> = order.into_iter().flatten().collect();
-        for run in order.chunk_by(|&a, &b| is_front(a) == is_front(b) && same(a, b)) {
+        let mut begins = Vec::new();
+        for run in order.chunk_by(|&a, &b| kind(a) == kind(b) && same(a, b)) {
+            begins.push(commands.len() as u32);
             for &at in run {
                 let (block, (first, count)) = (&things.blocks[at], things.corners_of(at, true));
                 if count == 0 {
@@ -657,7 +680,9 @@ impl DepthPass<'_> {
                 for copy in 0..many {
                     let look = look + copy;
                     commands.push(Command { count, copies: 1, first, vertex: 0, look });
-                    rooms.push(reach.boxed(at, copy as usize));
+                    let mut room = reach.boxed(at, copy as usize);
+                    room[7] = runs.len() as f32;
+                    rooms.push(room);
                 }
             }
             runs.push(Run {
@@ -665,16 +690,16 @@ impl DepthPass<'_> {
                 sheet: ripples(run[0]),
                 gone: things.gone(run[0]),
                 front_only: is_front(run[0]),
+                is_copied: things.blocks[run[0]].copies.is_some(),
             });
         }
         let many = commands.len();
-        for _ in 1..own.parts {
-            commands.extend_from_within(..many);
-        }
-        table.take(self.gl, &commands);
-        table.sorts(self.gl, |more, draws| sorter.sort(self.gl, more, &rooms, draws, own));
+        table.has_room(self.gl, many * own.parts);
+        table.sorts(self.gl, |more, draws| {
+            sorter.sort(self.gl, more, (&commands, &rooms, &begins), draws, own);
+        });
         sorter.spare.1 = rooms;
-        Some(Sorted { commands, many, runs })
+        Some(Sorted { commands, counts: sorter.counts, many, runs })
     }
 
     /// Draw what is `sorted` into that *part*.
@@ -687,11 +712,14 @@ impl DepthPass<'_> {
         rounds::begin(gl, None, things.cuts);
         let (mut bound, mut begins, first) = (0, 0, part * own.many);
         turn_over(gl, true);
-        for &Run { end, sheet, gone, front_only } in &own.runs {
+        for (at, run) in own.runs.iter().enumerate() {
+            let &Run { end, sheet, gone, front_only, is_copied } = run;
             program.set_one(gl, "u_part_gone", &Value::Floats(1, vec![gone]));
             rippled::bind(gl, program, sheet.map(|own| &things.materials[own]));
             cull(gl, front_only);
-            table.draw(gl, things.mesh, &own.commands, first + begins..first + end, &mut bound);
+            let left = (own.counts, part * own.runs.len() + at);
+            let range = first + begins..first + end;
+            table.draw_left(gl, things.mesh, (range, is_copied), left, &mut bound);
             begins = end;
         }
         cull(gl, false);
@@ -932,6 +960,9 @@ impl Renderer {
             settled: 0,
             reaches_all: false,
             sorts_nothing: false,
+            draws_beside: true, // only the object itself asks for less
+            knows_places: false,
+            in_picture: None,
             casts_backs: false,
             marks_cells: false,
             alike: Alike::default(),
@@ -1029,10 +1060,9 @@ impl Renderer {
         if !fits_too(&simpler, corners, blocks.len()) {
             simpler = Simpler::default();
         }
-        // Only the maps of lamps ask for it.
-        let has_lamps = self.lamp_texts.is_some();
+        let knows = self.knows_places || self.lamp_texts.is_some();
         self.reach =
-            if has_lamps { Reach::new(corners, &blocks, &simpler) } else { Reach::default() };
+            if knows { Reach::new(corners, &blocks, &simpler) } else { Reach::default() };
         let order = order.iter().map(|&at| &blocks[at]);
         self.mesh = Mesh::new(&self.gl, corners, order, &simpler);
         self.places = blocks.iter().map(|own| self.mesh.place(own)).collect();
@@ -1052,6 +1082,7 @@ impl Renderer {
         self.table =
             self.more.and_then(|more| Table::new(&self.gl, more, &materials, &self.alike, &copied));
         (self.blocks, self.materials) = (blocks, materials);
+        self.in_picture = None;
         // Nothing is drawn before `ends` has filled these again.
         self.gathered = Gathered::default();
         self.casters.clear();
@@ -1439,7 +1470,10 @@ impl Renderer {
         parts.marks_cells = self.marks_cells;
         let (gl, depth) = (&self.gl, &mut self.depth);
         let (things, bones, rounds) = (things!(self), &self.bones, &self.rounds);
-        let is_known = knows(things, rounds, frame) && !self.sorts_nothing && cut.rise.is_some();
+        let is_known = knows(things, rounds, frame)
+            && !self.sorts_nothing
+            && self.poses.is_none()
+            && cut.rise.is_some();
         if is_known && self.sun_sort.is_none() {
             self.sun_sort = Some(SunSort::new(gl)?);
         }
@@ -1448,7 +1482,8 @@ impl Renderer {
             self.settled += u64::from(self.reach.stand(bones.matrices()));
         }
         // What is cut or taken apart shows the inside of its walls, so there these cast a shadow too.
-        let casts_backs = self.casts_backs || !is_known;
+        let casts_backs =
+            self.casts_backs || !knows(things, rounds, frame) || cut.rise.is_none();
         let (reach, sorter) = (is_known.then_some(&self.reach), &mut self.sun_sort);
         let mut sorted: Option<Sorted> = None;
         let mut pass = depth_pass(gl, depth, things, bones, rounds, frame, None)?;
@@ -1524,7 +1559,8 @@ impl Renderer {
             return Ok(());
         }
         let mut pass = depth_pass(gl, depth, things, bones, rounds, frame, texts)?;
-        let is_known = knows(things, rounds, frame) && !self.reaches_all;
+        let is_known =
+            knows(things, rounds, frame) && !self.reaches_all && self.poses.is_none();
         let reach = &mut self.reach;
         if is_known && self.stood != Some(self.changes) {
             self.stood = Some(self.changes);
@@ -2452,10 +2488,15 @@ impl Renderer {
                 (self.gl.glBindTexture)(TEXTURE_2D, self.skin_light);
             }
         }
+        let picture = self.shows_only(frame);
+        let picture = if picture { self.in_picture.take() } else { None };
         let rounds = std::mem::take(&mut self.rounds);
         let done: Result<(), String> = rounds::all(&rounds).try_for_each(|round| {
             rounds::begin(&self.gl, round, self.cuts);
-            let draws = |at: &usize| round.is_none_or(|own| own.draws(&self.blocks[*at].corners));
+            let draws = |at: &usize| {
+                round.is_none_or(|own| own.draws(&self.blocks[*at].corners))
+                    && picture.as_ref().is_none_or(|own| own.shows[*at])
+            };
             let shown: Vec<usize> = order.iter().copied().filter(draws).collect();
             let alike = &self.alike;
             let same = if self.table.is_some() { &alike.states } else { &alike.looks };
@@ -2481,6 +2522,7 @@ impl Renderer {
             })
         });
         self.rounds = rounds;
+        self.in_picture = picture.or(self.in_picture.take());
         rounds::end(&self.gl);
         done?;
         unsafe {
@@ -2489,6 +2531,51 @@ impl Renderer {
             (self.gl.glBindVertexArray)(0);
         }
         Ok(order.len())
+    }
+
+    /// Learn what the camera of the *frame* shows (`in_picture`), so that the rest need not be
+    /// drawn. False: nobody knows where the parts are, or all are to be drawn.
+    fn shows_only(&mut self, frame: &Frame) -> bool {
+        let matrix = |name: &str| {
+            let own = frame.settings.iter().find(|own| own.0 == name)?;
+            let Value::Matrices4(own) = &own.1 else { return None };
+            let own: [f32; 16] = own.get(..16)?.try_into().ok()?;
+            Some(own.map(f64::from))
+        };
+        // What is being built sinks (as_planned in scene.vert).
+        let sinks = frame.settings.iter().any(|own| own.0 == "u_plan" && !own.1.is_nothing());
+        // Bones that the card poses are known to nobody here.
+        let is_known = self.poses.is_none() && knows(things!(self), &self.rounds, frame);
+        let Some((shape, view)) = matrix("u_proj").zip(matrix("u_view")) else { return false };
+        if self.draws_beside || sinks || !is_known {
+            return false;
+        }
+        let (into, of) = (times(&shape, &view), self.changes);
+        if self.in_picture.as_ref().is_some_and(|own| own.into == into && own.of == of) {
+            return true;
+        }
+        let picture = InPicture::of(&into);
+        // Nothing to leave out while the whole object is in the picture. Who has walked away from
+        // it since is drawn as well.
+        if self.reach.is_whole_in(&picture) {
+            return false;
+        }
+        self.stands();
+        let shows = self.blocks.iter().enumerate().map(|(at, block)| {
+            // The clouds of the world map stand above their sheet (u_sheet_lift).
+            version_of(&self.materials[block.material]) == Version::Planet
+                || self.reach.is_in(at, &picture)
+        });
+        self.in_picture = Some(InView { into, of, shows: shows.collect() });
+        true
+    }
+
+    /// Learn where all things are, once for each change of the model.
+    fn stands(&mut self) {
+        if self.stood != Some(self.changes) {
+            self.stood = Some(self.changes);
+            self.settled += u64::from(self.reach.stand(self.bones.matrices()));
+        }
     }
 
     /// Draw blocks that look the same, or that *range* of the commands that the table has taken.

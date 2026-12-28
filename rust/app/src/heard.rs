@@ -1,14 +1,14 @@
-//! What the picture tells the sounds: its second, how fast it runs, who is at home, how much of the building is there,
+//! What the picture tells the sounds: its second, how fast it runs, who is at home, how much of the building works,
 //! where its camera is, and which part of the day it is.
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use anno_effects::shape::Pose;
 use anno_files::clock::Period;
 use anno_sound::ear::View;
 use anno_sound::happens::{What, Whose};
+use anno_sound::slowed::Gone;
 
 #[derive(Clone)]
 pub struct Heard {
@@ -17,8 +17,8 @@ pub struct Heard {
     pub pace: f64,
     /// When that was.
     pub when: Instant,
-    /// 1: all of the building is there.
-    pub share: f64,
+    /// How much of its own sounds is heard, 0 to 1: a building in pieces does not work.
+    pub works: f64,
     /// The numbers of those who are at home, in the order of `Parts::people`.
     pub homes: Arc<HashSet<usize>>,
     /// Those who are too far away to be seen.
@@ -39,16 +39,30 @@ pub struct Noise {
     pub whose: Option<Whose>,
     pub what: What,
     pub place: [f64; 3],
+    /// 1: as the game has it.
+    pub loud: f64,
+    /// Seconds: what runs backwards is heard for so long.
+    pub lasts: f64,
     pub at: Instant,
 }
 
-/// What goes on beside the building: the airship of a show, and how loud it is.
+/// What goes on for a while in a show, and how loud it is: its airship flies, the ground shakes.
+/// It is told with every picture.
 #[derive(Clone, Debug)]
 pub struct Beside {
-    pub whose: Whose,
+    /// None: the building in the picture.
+    pub whose: Option<Whose>,
+    pub what: What,
     pub place: [f64; 3],
     pub loud: f64,
     pub when: Instant,
+}
+
+impl Beside {
+    /// What tells one from another.
+    pub fn of(&self) -> (&Option<Whose>, What) {
+        (&self.whose, self.what)
+    }
 }
 
 /// What a show tells the sounds.
@@ -59,11 +73,22 @@ pub struct Noises {
     pub told: Vec<Noise>,
     /// The show before these is over.
     pub is_over: bool,
-    pub beside: Option<Beside>,
+    /// Each only once, as it was told last.
+    pub beside: Vec<Beside>,
+    /// Where what was shot, dropped or thrown is now, each with its number.
+    pub flying: Vec<(usize, [f64; 3])>,
+    /// How the time of the show runs, None is as always, and when it began; None: that was not told.
+    pub runs: Option<(Option<Gone>, Instant)>,
 }
 
-static NOISES: Mutex<Noises> =
-    Mutex::new(Noises { needs: Vec::new(), told: Vec::new(), is_over: false, beside: None });
+static NOISES: Mutex<Noises> = Mutex::new(Noises {
+    needs: Vec::new(),
+    told: Vec::new(),
+    is_over: false,
+    beside: Vec::new(),
+    flying: Vec::new(),
+    runs: None,
+});
 /// Whether somebody takes them.
 static LISTENS: AtomicBool = AtomicBool::new(false);
 
@@ -86,14 +111,29 @@ pub fn needs(all: Vec<(Option<Whose>, What)>) {
 /// The show is over, or was stopped.
 pub fn is_over() {
     tells(|own| (own.is_over, own.told) = (true, Vec::new()));
+    runs(None, 0.0);
+}
+
+/// The time of the show runs so, and *since* so many seconds.
+pub fn runs(own: Option<&Gone>, since: f64) {
+    let now = Instant::now();
+    let began = now.checked_sub(Duration::from_secs_f64(since.max(0.0))).unwrap_or(now);
+    tells(|told| told.runs = Some((own.cloned(), began)));
 }
 
 pub fn happens(noise: Noise) {
     tells(|own| own.told.push(noise));
 }
 
+pub fn flies(all: Vec<(usize, [f64; 3])>) {
+    tells(|own| own.flying = all);
+}
+
 pub fn is_beside(beside: Beside) {
-    tells(|own| own.beside = Some(beside));
+    tells(|own| {
+        own.beside.retain(|other| other.of() != beside.of());
+        own.beside.push(beside);
+    });
 }
 
 /// What was told since the last call.
@@ -107,7 +147,7 @@ fn change(change: impl FnOnce(&mut Heard)) {
         seconds: 0.0,
         pace: 1.0,
         when: Instant::now(),
-        share: 1.0,
+        works: 1.0,
         homes: Arc::default(),
         unseen: Arc::default(),
         view: None,
@@ -135,36 +175,10 @@ pub fn is_at(period: Period) {
     change(|own| own.period = Some(period));
 }
 
-pub fn is_there(share: f64) {
-    change(|own| own.share = share);
+pub fn works(share: f64) {
+    change(|own| own.works = share);
 }
 
 pub fn now() -> Option<Heard> {
     NOW.lock().unwrap_or_else(PoisonError::into_inner).clone()
-}
-
-/// How long a box is from corner to corner: its lowest and its highest corner.
-pub fn size(own: &[f64; 6]) -> f64 {
-    (0..3).map(|side| (own[side + 3] - own[side]).powi(2)).sum::<f64>().sqrt()
-}
-
-/// How much of a building has not faded, by the size of its pieces (`there_of` in app/exploded_shows.py).
-/// *sizes*: how long each piece is from corner to corner.
-pub fn share(sizes: impl Iterator<Item = f64>, poses: &[Pose]) -> f64 {
-    let each = sizes.zip(poses).map(|(size, pose)| (size * size, 1.0 - pose.faded));
-    let (whole, left) = each.fold((0.0, 0.0), |sum, own| (sum.0 + own.0, sum.1 + own.0 * own.1));
-    if whole > 0.0 { left / whole } else { 1.0 }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use anno_effects::shape::HOME;
-
-    #[test]
-    fn a_large_piece_counts_more() {
-        let gone = Pose { faded: 1.0, ..HOME };
-        assert_eq!(share([2.0, 1.0].into_iter(), &[gone, HOME]), 0.2);
-        assert_eq!(share([].into_iter(), &[]), 1.0);
-    }
 }

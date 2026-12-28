@@ -281,7 +281,7 @@ pub fn light(now: Now, at_night: usize) -> Vec<Line> {
         turns("With electricity (Anno 1800)", "", own.electric, Sees::Electric),
         Line::Rule,
         turns("Edge smoothing", "", own.smooth, Sees::Smooth),
-        inside("V-sync", v_sync(now.waits)),
+        v_sync(now.waits),
         turns("Depth blur and contact shadows", "", own.blurred, Sees::Blurred),
         Line::new("Light settings…", "", Does::LightSettings),
         Line::new("Graphics settings…", "", Does::GraphicsSettings),
@@ -289,14 +289,10 @@ pub fn light(now: Now, at_night: usize) -> Vec<Line> {
     lines
 }
 
-/// Who waits for the screen.
-fn v_sync(taken: VSync) -> Vec<Line> {
-    let ways = [
-        ("Off", VSync::Off),
-        ("On, as Anno 1800 does it", VSync::Driver),
-        ("On, every picture equally long", VSync::Even),
-    ];
-    ways.map(|(text, own)| Line::choice(text, own == taken, Does::Wait(own))).into()
+/// Whether pictures wait for the screen, as the switch of both games.
+fn v_sync(taken: VSync) -> Line {
+    let is_on = taken == VSync::On;
+    Line::switch("V-sync", "", is_on, Does::Wait(if is_on { VSync::Off } else { VSync::On }))
 }
 
 /// Something that is done with the part that is chosen, if there *is* one.

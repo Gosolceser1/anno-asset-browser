@@ -2,6 +2,7 @@
 //! other, which the card works out: what jumps, how long nothing moves, how the camera turns.
 use anno_effects::film_camera::{FilmCamera, Playing};
 use anno_effects::shape::{minus, plus};
+use anno_effects::through;
 
 use super::*;
 use crate::artillery::Artillery;
@@ -143,6 +144,17 @@ fn the_airship_is_heard_from_where_it_flies() {
 }
 
 const PICTURES: f64 = 60.0; // a second
+const COMES_HOME: f64 = 15.0; // seconds after the end: half around the model is a long way
+
+/// MANY: only what is wrong is told.
+macro_rules! tell {
+    ($($own:tt)*) => {
+        if std::env::var_os("MANY").is_none() {
+            println!($($own)*);
+        }
+    };
+}
+const THREADS: usize = 4; // that play shows at the same time
 const POINTS: usize = 600; // of the model that are followed
 const STILL: f64 = 0.0004; // of its size in a picture: so little is no movement to the eye
 const FRONT: f64 = 0.8; // the yaw before the front of each model
@@ -179,7 +191,8 @@ struct Films {
 
 impl Films {
     fn sees(&mut self, size: f64, at: f64) {
-        let place = self.camera.stands().unwrap().0;
+        let place = self.camera.stands();
+        let place = place.unwrap_or_else(|| panic!("no place for {:?}", self.camera.eye())).0;
         let view = self.camera.matrices().1;
         let ahead = [-view[2], -view[6], -view[10]];
         if let Some((from, before, rate)) = self.before {
@@ -206,6 +219,14 @@ fn on_it([eye, ahead]: View, point: [f64; 3]) -> Option<[f64; 2]> {
     let along = |way: [f64; 3]| (0..3).map(|axis| own[axis] * way[axis]).sum::<f64>();
     let deep = along(ahead) * (0.5 * crate::camera::FIELD).tan();
     (deep > 0.0).then(|| [along(side) / deep / WIDE, along(up) / deep])
+}
+
+/// Whether that *piece* is blown off or struck at about that second: then it goes all at once.
+fn is_thrown(show: &Show, piece: usize, gone: f64) -> bool {
+    let (Plan::Apart(own), Some(played)) = (&show.plan, show.played(gone)) else { return false };
+    let core = own.flight.pieces[piece].way.map(|way| own.flight.ways[way].core());
+    let begins = core.filter(|own| own.top > own.lets_go).and_then(|own| own.lets_go);
+    begins.is_some_and(|at| (played - at).abs() < 3.0 / PICTURES)
 }
 
 /// Whether a thing of that *size* around *at* is in it, and not only as a dot.
@@ -270,11 +291,10 @@ fn played(
 ) {
     let mut must = |is_right: bool, what: &str| {
         if !is_right {
-            println!("SHOW FAULT {name}: {what}");
             faults.push(format!("{name}: {what}"));
         }
     };
-    let Some(mut show) = new(name) else { return println!("SHOW {name}: none here") };
+    let Some(mut show) = new(name) else { return must(false, "does not begin") };
     let (whole, size) = (pieces.whole(), pieces.whole().diagonal());
     let mut camera = Camera::new(whole.middle(), 0.5 * size);
     camera.size = [3840.0, 2160.0];
@@ -293,17 +313,19 @@ fn played(
     when.sort_by(|a, b| a[0].total_cmp(&b[0]));
     let some = when.iter().step_by((when.len() / 8).max(1));
     let some: Vec<_> = some.map(|own| format!("{:.1}-{:.1}", own[0], own[1])).collect();
-    println!(
-        "SHOW {name}: {} of {} that break crack: {}",
-        when.len(),
-        cracks.len(),
-        some.join(" ")
-    );
+    tell!("SHOW {name}: {} of {} that break crack: {}", when.len(), cracks.len(), some.join(" "));
+    if let Some(falls) = &show.falls {
+        let none = (0..pieces.blocks.len()).filter(|&own| falls.collisions.falls(own).is_none());
+        let none = none.filter(|own| !pieces.split.ground[*own] && !pieces.people.contains(own));
+        let none: Vec<_> = none.map(|own| own.to_string()).collect();
+        let many = falls.collisions.bodies();
+        tell!("SHOW {name}: {many} bodies fall; without one: piece {}", none.join(" "));
+    }
     // The card works all of it out, until what goes last lies still.
     if let Some(job) = show.job() {
         let last = job.bodies.iter().filter_map(|own| own.free).fold(0.0, f64::max);
         let left = job.ends() - last;
-        println!("SHOW {name}: {:.1} s worked out, {left:.1} after the last falls", job.ends());
+        tell!("SHOW {name}: {:.1} s worked out, {left:.1} after the last falls", job.ends());
         must(left > 3.0, "something is still falling when all stops");
     }
     let (first_shot, mut early) = (show.first_shot(), 0.0);
@@ -318,6 +340,7 @@ fn played(
     let (mut now, mut rests, mut waited) = (0.0, 0.0, 0.0);
     let (mut stood, mut stands_longest, mut inside) = (0.0, Most::default(), 0.0);
     let (mut hull, mut comes, mut there) = (Most::default(), None, None);
+    let mut leaper = String::new();
     let home = Moved { poses: &[], thrown: &[], ruins: None, floor: None };
     let at_home: Vec<_> = stands.iter().map(|own| (own.now(&home).place, 1.0)).collect();
     // Until all is gone, and until it is back.
@@ -331,10 +354,11 @@ fn played(
     let tells = std::env::var("TELLS").is_ok_and(|own| name.contains(&own));
     let tell = |[at, now]: [f64; 2], [building, ship]: [f64; 2], has: bool, rate: (f64, f64)| {
         if tells && (now * PICTURES).round() % 15.0 == 0.0 {
-            println!(
+            tell!(
                 "SHOW {at:6.2} {now:6.2}: building {building:.2}, ship or gun {ship:.2}, more: {has}; \
                  the camera turns {:.1}, goes {:.3}",
-                rate.0, rate.1
+                rate.0,
+                rate.1
             );
         }
     };
@@ -343,9 +367,11 @@ fn played(
         all.sort_by(|a, b| b.ends.total_cmp(&a.ends));
         for own in all.iter().take(8) {
             let Block { low, high } = own.block;
-            println!(
+            tell!(
                 "SHOW goes from {:.2} to {:.2}, weighs {:.2}: {low:.1?} to {high:.1?}",
-                own.starts, own.ends, own.weight
+                own.starts,
+                own.ends,
+                own.weight
             );
         }
     }
@@ -355,6 +381,12 @@ fn played(
         now += 1.0 / PICTURES;
         if films.film.there() {
             there.get_or_insert(now);
+        }
+        if let (true, Some(poses)) = (films.film.wants_way(), show.hangs()) {
+            let hanging = Arc::clone(&pieces.hanging);
+            let moved = move || through::moved(&hanging.0, &hanging.1, &poses);
+            films.film.look_for_way(moved);
+            films.film.waits_for_way();
         }
         show.waits_for(&films.film, now);
         let (gone, nears) = (show.gone(now), show.nears(now));
@@ -414,6 +446,14 @@ fn played(
         if gone >= show.seconds() {
             break;
         }
+        // A whirlwind, and a black hole that has begun to swallow, are something to see by themselves.
+        let round = |own: &anno_effects::twister::Cloud| {
+            own.thick > 0.05 && is_seen(eye, own.place, 2.0 * own.size)
+        };
+        let hole = show.hole(gone).is_some_and(|own| is_seen(eye, own.middle, 2.0 * own.wide));
+        let draws = hole || show.twister(gone).iter().any(round);
+        moves |= draws;
+        has |= draws;
         let floor = show.at(gone, &[], &mut poses);
         let moved = Moved { poses: &poses, thrown: &show.thrown, ruins: Some(&show.ruins), floor };
         let own: Vec<_> = stands.iter().map(|own| own.now(&moved)).collect();
@@ -437,7 +477,12 @@ fn played(
                 most = most.max(step);
                 // A jump is many times as far as the picture before.
                 let had = places[1].get(at).map_or(step, |old| far(*from, *old) / size);
-                if step > 0.02 && step > 5.0 * had {
+                let leaps = step > 0.02 && step > 5.0 * had;
+                if leaps && !is_thrown(&show, stands[at].piece, gone) {
+                    if step > jumps.0 {
+                        leaper =
+                            format!("by {step:.3} of its size at {gone:.2} s: {:?}", stands[at]);
+                    }
                     jumps.is(step, gone);
                 }
             }
@@ -463,7 +508,8 @@ fn played(
     }
     // Then the camera still looks at it for a moment and goes home.
     let over = now;
-    while films.film.plays() && now < over + 10.0 {
+    films.film.show_is_over();
+    while films.film.plays() && now < over + COMES_HOME {
         now += 1.0 / PICTURES;
         let mut eye = films.camera.eye();
         films.film.step(&mut eye, None, now);
@@ -472,14 +518,16 @@ fn played(
         let sees = room.as_ref().is_some_and(|own| own.shows_floor(films.before.unwrap().0));
         inside += f64::from(u8::from(sees)) / PICTURES;
     }
+    tell!("SHOW {name}: the camera is home {:.1} s after the end", now - over);
+    must(!films.film.plays(), "the camera does not come home");
     if let Plan::Apart(own) = &show.plan {
-        println!("SHOW {name}: all lies until {:.2} s", own.times.returns);
+        tell!("SHOW {name}: all lies until {:.2} s", own.times.returns);
     }
     let ends = last.iter().zip(stands).filter(|(own, _)| own.1 > 0.02);
     let off = ends.map(|(own, stand)| far(own.0, stand.now(&home).place) / size);
     let off = off.fold(0.0, f64::max);
     let Films { turns, kicks, goes, .. } = films;
-    println!(
+    tell!(
         "SHOW {name:44} {:5.1} s, waits {waited:4.1}, jump {:.3} at {:.2}, still {:.2} until \
          {:.2}, at the end {off:.3} off; camera turns {:.0} at {:.2}, kicks {:.0} at {:.2}, goes \
          {:.2} at {:.2}",
@@ -495,50 +543,70 @@ fn played(
         goes.0,
         goes.1,
     );
-    must(off < 1e-3, "it ends with a leap");
-    println!(
+    must(off < 1e-3, &format!("it ends with a leap of {off:.3} sizes"));
+    tell!(
         "SHOW {name}: nothing at all moves for {:.2} s until {:.2}",
-        stands_longest.0, stands_longest.1
+        stands_longest.0,
+        stands_longest.1
     );
-    println!(
+    tell!(
         "SHOW {name}: nothing is in the picture for {:.2} s until {:.2}, with the way back {:.2} s \
          until {:.2}",
-        empties.0, empties.1, empties_after.0, empties_after.1
+        empties.0,
+        empties.1,
+        empties_after.0,
+        empties_after.1
     );
     // What comes out of the ground is too low for these points at first; films show it there.
     let low = ["Growing out of the ground", "Clockwork, screwed out of the ground"];
     let most = if low.contains(&name) { 0.8 } else { 0.5 };
-    must(empties.0 < most && empties_after.0 < 1.0, "a picture is empty");
-    println!(
+    let told = format!(
+        "a picture is empty for {:.2} s until {:.2} s, with the way back {:.2} s until {:.2} s",
+        empties.0, empties.1, empties_after.0, empties_after.1
+    );
+    must(empties.0 < most && empties_after.0 < 1.0, &told);
+    tell!(
         "SHOW {name}: at the most {:.2} of it is beside the picture, at {:.2}; more than a tenth \
          for {:.2} s until {:.2}",
-        offs.0, offs.1, longest.0, longest.1
+        offs.0,
+        offs.1,
+        longest.0,
+        longest.1
     );
     if let Some(first) = first_shot {
         // The camera says that it is there so much earlier.
         let (falls, there) = (show.began.unwrap() + first, there.unwrap() + early);
         let after = falls - there;
-        println!(
+        tell!(
             "SHOW {name}: around first: {around}; the first shot {falls:.1} s after the start, \
              {after:.2} s after the camera is there"
         );
         if let Some((away, at)) = comes {
-            println!(
+            tell!(
                 "SHOW {name}: the ship first {away:.1} sizes away at {at:.2} s; its hull takes \
                  {:.2} of the picture at {:.2}",
-                hull.0, hull.1
+                hull.0,
+                hull.1
             );
-            must(hull.0 < 0.36, "the hull fills the picture");
+            let told = format!("the hull fills {:.2} of the picture at {:.2} s", hull.0, hull.1);
+            must(hull.0 < 0.36, &told);
         }
-        must((0.0..0.5).contains(&after), "the first shot lets one wait");
+        let told = format!("the first shot comes {after:.2} s after the camera");
+        must((0.0..0.5).contains(&after), &told);
     }
     if room.is_some() {
-        println!("SHOW {name}: its floor is seen for {inside:.1} s");
+        tell!("SHOW {name}: its floor is seen for {inside:.1} s");
         must(inside > 1.0, "it never shows the inside");
     }
-    must(stands_longest.0 < 1.0, "a picture stands still");
-    must(jumps.0 == 0.0, "something leaps");
-    must(turns.0 < 80.0 && kicks.0 < 10.0, "the camera turns too fast");
+    let told =
+        format!("nothing moves for {:.2} s until {:.2} s", stands_longest.0, stands_longest.1);
+    must(stands_longest.0 < 1.0, &told);
+    must(jumps.0 == 0.0, &format!("something leaps, {leaper}"));
+    let told = format!(
+        "the camera turns too fast: {:.0} at {:.2} s, kicks {:.0} at {:.2} s",
+        turns.0, turns.1, kicks.0, kicks.1
+    );
+    must(turns.0 < 80.0 && kicks.0 < 10.0, &told);
 }
 
 /// How far a gun and its crew go from one picture to the next at the most, as a share of its size:
@@ -578,28 +646,17 @@ fn goes_over(own: &Artillery) -> String {
     )
 }
 
-#[test]
-#[ignore = "reads the games"]
-fn all_shows_are_played() {
-    let games = std::env::var("ANNO_GAMES").expect("ANNO_GAMES");
-    let (old, new) = games.split_once(';').unwrap();
-    let residence = "residence_tier02_01/residence_tier02_01.cfg";
-    let files = vec![
-        (old, format!("data/graphics/buildings/residence/{residence}")),
-        (old, "data/graphics/buildings/production/heavy_04/heavy_04.cfg".to_owned()),
-        (new, format!("data/base/graphics/roman/buildings/residences/{residence}")),
-        (new, "data/base/graphics/roman/buildings/public/tavern/tavern_01.cfg".to_owned()),
-    ];
-    // FILE: another of Anno 117 instead of them.
-    let files = std::env::var("FILE").map_or(files, |own| vec![(new, own)]);
-    // GAME: a part of the folder of the only game that is played then.
-    let game = std::env::var("GAME").unwrap_or_default();
-    let files = files.into_iter().filter(|own| own.0.contains(&game));
-    let mut faults = Vec::new();
-    for (game, file) in files {
-        let (folder, is_old) = (std::path::Path::new(game), game == old);
-        let mut model = Shelf::read(folder).unwrap().model(&file, Picks::default()).unwrap();
-        let pieces = Pieces::new(&mut model).unwrap();
+/// What the shows of one game need beside the object.
+struct Stage {
+    shelf: Shelf,
+    which: Which,
+    weapons: Weapons,
+    manner: Manner,
+    stone: Stone,
+}
+
+impl Stage {
+    fn read(folder: &std::path::Path, which: Which) -> Self {
         let own = Artillery::read(folder, &std::collections::HashMap::new()).ok();
         let cannon = own.as_ref().map(|own| own.cannon);
         if let Some(own) = &own {
@@ -608,12 +665,34 @@ fn all_shows_are_played() {
         }
         let volcano = own.as_ref().and_then(|own| own.volcano);
         let airship = own.and_then(|own| own.airship).map(|own| own.own);
+        let (manner, stone) = match which {
+            Which::Anno1800 => (Manner::of_1800(Vec::new(), None), anno_effects::stone::OF_1800),
+            Which::Anno117 => (Manner::of_117(Vec::new()), anno_effects::stone::OF_117),
+        };
         let weapons = Weapons { cannon, airship, volcano };
-        let manner =
-            if is_old { Manner::of_1800(Vec::new(), None) } else { Manner::of_117(Vec::new()) };
-        let stone = if is_old { anno_effects::stone::OF_1800 } else { anno_effects::stone::OF_117 };
-        let room = WaysIn::of(&model, &pieces, &manner).room;
-        println!("SHOW == {file}: open from above: {}", room.is_some());
+        Self { shelf: Shelf::read(folder).unwrap(), which, weapons, manner, stone }
+    }
+
+    /// *many* objects of all kinds, evenly out of all that there are.
+    fn some(&self, many: usize) -> Vec<String> {
+        let is_one = |own: &str| {
+            ["/buildings/", "/units/", "/vehicle"].iter().any(|kind| own.contains(kind))
+        };
+        let names = self.shelf.game.names().filter(|own| own.ends_with(".cfg") && is_one(own));
+        let mut all: Vec<String> = names.map(str::to_owned).collect();
+        all.sort();
+        let every = all.len().div_ceil(many).max(1);
+        all.into_iter().step_by(every).collect()
+    }
+
+    /// Every show of the *file* that has *only* in its name; what is wrong. None: it cannot be shown.
+    fn plays(&self, file: &str, only: &str) -> Option<Vec<String>> {
+        let mut model = self.shelf.model(file, Picks::default()).ok()?;
+        let pieces = Pieces::new(&mut model)?;
+        if pieces.points.iter().all(Vec::is_empty) {
+            return None; // only people walk there, or nothing is there at all
+        }
+        let room = WaysIn::of(&model, &pieces, &self.manner).room;
         let split = &pieces.split;
         let [stands, ground] = [false, true].map(|is_ground| -> Vec<Stand> {
             let own = pieces.points.iter().enumerate().filter(|(piece, _)| {
@@ -626,23 +705,93 @@ fn all_shows_are_played() {
             let every = (all.len() / POINTS).max(1);
             all.into_iter().step_by(every).collect()
         });
-        println!("SHOW == {file}: {} points", stands.len());
-        let which = if is_old { Which::Anno1800 } else { Which::Anno117 };
+        println!("SHOW == {file}: open from above: {}, {} points", room.is_some(), stands.len());
         let make = |name: &str| {
             let side = side_of(name, FRONT)?;
-            Show::new(name, &pieces, [side.sin(), side.cos()], &manner, &stone, weapons)
+            let toward = [side.sin(), side.cos()];
+            Show::new(name, &pieces, toward, &self.manner, &self.stone, self.weapons)
         };
-        let only = std::env::var("ONLY").unwrap_or_default();
-        for name in names_of(Some(which)).filter(|own| own.contains(&only)) {
+        let mut faults = Vec::new();
+        for name in names_of(Some(self.which)).filter(|own| own.contains(only)) {
             let shoots = [pace::SHELLED, pace::BOMBED, pace::ERUPTS].contains(&name);
-            for around in [false, true].into_iter().take(1 + usize::from(shoots)) {
+            // What is put together is over before the camera would have been around it.
+            let both = shoots || names_of(Some(self.which)).next() == Some(name);
+            for around in [false, true].into_iter().take(1 + usize::from(both)) {
                 let how = (room.clone(), around);
                 let stands = [&stands[..], &ground[..]];
-                played(name, &pieces, stands, how, &weapons, &make, &mut faults);
+                played(name, &pieces, stands, how, &self.weapons, &make, &mut faults);
             }
         }
+        Some(faults)
     }
-    assert!(faults.is_empty(), "{faults:#?}");
+}
+
+/// ANNO_GAMES: both. FILES: these objects, with ; between; MANY: so many of each game, and then only
+/// what is wrong is told; ONLY: a part of the name of the shows; GAME: a part of the folder of the
+/// only game.
+#[test]
+#[ignore = "reads the games"]
+fn all_shows_are_played() {
+    let told = |name: &str| std::env::var(name).unwrap_or_default();
+    let (games, files, only) = (told("ANNO_GAMES"), told("FILES"), told("ONLY"));
+    let (old, new) = games.split_once(';').unwrap();
+    let residence = "residence_tier02_01/residence_tier02_01.cfg";
+    let usual = [
+        format!("data/graphics/buildings/residence/{residence}"),
+        "data/graphics/buildings/production/heavy_04/heavy_04.cfg".to_owned(),
+        format!("data/base/graphics/roman/buildings/residences/{residence}"),
+        "data/base/graphics/roman/buildings/public/tavern/tavern_01.cfg".to_owned(),
+    ];
+    let wanted: Vec<_> =
+        files.split(';').filter(|own| !own.is_empty()).map(str::to_owned).collect();
+    let mut all = Vec::new();
+    for (folder, which) in [(old, Which::Anno1800), (new, Which::Anno117)] {
+        if !folder.contains(&told("GAME")) {
+            continue;
+        }
+        let stage = Stage::read(folder.as_ref(), which);
+        let files = match told("MANY").parse() {
+            Ok(many) => stage.some(many),
+            Err(_) if wanted.is_empty() => usual.to_vec(),
+            Err(_) => wanted.clone(),
+        };
+        let files: Vec<_> = files.into_iter().filter(|own| stage.shelf.game.has(own)).collect();
+        let (begun, next) = (std::time::Instant::now(), std::sync::atomic::AtomicUsize::new(0));
+        let plays = || {
+            let (mut found, mut left_out) = (Vec::new(), 0);
+            while let Some(file) =
+                files.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+            {
+                let played = std::panic::AssertUnwindSafe(|| stage.plays(file, &only));
+                match std::panic::catch_unwind(played) {
+                    Ok(Some(own)) => {
+                        found.extend(own.into_iter().map(|own| format!("{file}: {own}")));
+                    }
+                    Ok(None) => left_out += 1,
+                    Err(_) => found.push(format!("{file}: the program stops")),
+                }
+            }
+            (found, left_out)
+        };
+        let (mut faults, mut left_out) = (Vec::new(), 0);
+        std::thread::scope(|scope| {
+            let threads: Vec<_> = (0..THREADS).map(|_| scope.spawn(plays)).collect();
+            for (found, none) in threads.into_iter().map(|own| own.join().unwrap()) {
+                faults.extend(found);
+                left_out += none;
+            }
+        });
+        println!(
+            "SHOW == {which:?}: {} objects in {:.1} s, {left_out} of them cannot be shown, {} faults",
+            files.len(),
+            begun.elapsed().as_secs_f64(),
+            faults.len()
+        );
+        faults.sort();
+        faults.iter().for_each(|own| println!("SHOW FAULT {own}"));
+        all.extend(faults);
+    }
+    assert!(all.is_empty(), "{} faults", all.len());
 }
 
 /// ANNO_GAMES: of how many people nobody can say what they stand on, in every so-manieth object.

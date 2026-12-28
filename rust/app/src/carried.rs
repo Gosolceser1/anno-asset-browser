@@ -21,7 +21,7 @@ const SHORT: f64 = 0.01; // of the model's diagonal: so near is on a small thing
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stand {
     point: Way,
-    piece: usize,
+    pub piece: usize,
     /// The small thing on that piece, like the lamp of a light, numbered after the pieces.
     thing: Option<usize>,
     /// That piece is the ground, which is also seen under itself.

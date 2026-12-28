@@ -21,7 +21,7 @@ use anno_render::renderer::{Frame, Renderer};
 use anno_render::scene::{Block, Settings};
 use anno_render::sun_shadow::SunShadow;
 use anno_render::textures::Textures;
-use anno_sound::happens::Whose;
+use anno_sound::happens::{What, Whose};
 
 use crate::airship::Airship;
 use crate::artillery::{Artillery, Shell};
@@ -193,7 +193,7 @@ impl Guns {
         let mut both = Joined::default();
         both.add(&own.waits, 0, 0);
         both.add(&own.fires, 0, own.waits.bones);
-        let laid = Laid { each: EACH, numbers: &both.numbers, again: &[] };
+        let laid = Laid { each: EACH, numbers: &both.numbers, still: 0, again: &[] };
         let cloths = own.woven.take().and_then(|own| Cloths::new(own, &laid, SIDE));
         let (mut blows, mut burns) = (Vec::new(), Vec::new());
         if let Some(to) = to {
@@ -319,9 +319,11 @@ impl Guns {
     }
 
     /// Their cloth goes on to the second *now* in that *wind*, x and z of the game.
-    pub fn swings(&mut self, row: Option<&Row>, now: f64, wind: [f64; 2]) {
-        let (Some(cloths), Some(row)) = (&mut self.cloths, row) else { return };
-        let wind = in_front(&self.cannon, row.away, wind);
+    pub fn swings(&mut self, now: f64, wind: [f64; 2]) {
+        let Some(cloths) = self.cloths.as_mut().filter(|_| self.shown > 0.0) else { return };
+        // One that fires is another model than one that waits: the first of each says where they stand.
+        let guns = &self.drawn[..self.places.len().min(self.drawn.len())];
+        guns.iter().rev().for_each(|own| cloths.stand(own));
         cloths.step(&mut self.renderer, now, wind, None);
     }
 
@@ -421,13 +423,6 @@ fn turned(gun: &Cannon, place: Way, away: [f64; 2]) -> Matrix {
         spin, 0.0, turn, 0.0, //
         a, b, c, 1.0,
     ]
-}
-
-/// A *wind* of the game as a gun that fires *away* feels it: in the space of its own file.
-fn in_front(gun: &Cannon, away: [f64; 2], [x, z]: [f64; 2]) -> [f64; 2] {
-    let own = turned(gun, [0.0; 3], away);
-    let x = SIDE * x;
-    [SIDE * (own[0] * x + own[2] * z), own[8] * x + own[10] * z]
 }
 
 /// *All* of a file at *place*, so that together they reach as far as *room*.
@@ -603,10 +598,16 @@ impl Battery {
         let asset = |guid: Option<i64>| Whose::Asset(guid.unwrap_or_default());
         match from {
             By::Shell => Some(asset(own.map(|own| own.projectile))),
-            By::Rock => Some(asset(own.and_then(|own| own.rock))),
+            By::Rock => Some(Whose::File(crate::volcano::ROCKS[0].into())),
+            By::Track(sound) => Some(Whose::Sound(sound)),
             By::Bomb => Some(Whose::File(crate::airship::BOMB.into())),
             By::House => None,
         }
+    }
+
+    /// See `Artillery::tells`.
+    pub fn tells(&self) -> &[(f64, i64)] {
+        self.guns.as_ref().map_or(&[], |own| &own.own.tells)
     }
 
     /// Whether they are still read or go to the card: a show with shots waits for them.
@@ -649,7 +650,8 @@ impl Battery {
             return;
         }
         crate::heard::is_beside(crate::heard::Beside {
-            whose: Whose::File(crate::airship::SHIP.into()),
+            whose: Some(Whose::File(crate::airship::SHIP.into())),
+            what: What::Moves,
             place: now.place,
             loud: now.shown(),
             when: std::time::Instant::now(),
@@ -696,8 +698,6 @@ impl Battery {
 
 #[cfg(test)]
 mod tests {
-    use anno_effects::shape::Block;
-
     use super::*;
 
     #[test]
@@ -724,15 +724,5 @@ mod tests {
         assert_eq!(all.more.len(), 5 * MORE);
         assert_eq!(all.more[2 * MORE..][..5], [10.0, 7.0, 7.0, 7.0, 0.5]);
         assert!(all.more[..2 * MORE].iter().all(|own| *own == 0.0));
-    }
-
-    #[test]
-    fn a_wind_that_blows_the_way_a_gun_fires_blows_from_behind_it() {
-        let block = Block { low: [0.0; 3], high: [1.0; 3] };
-        let gun = Cannon { muzzle: [0.0; 3], way: [0.0, 0.6, 0.8], angle: 0.5, block };
-        for away in [[1.0, 0.0], [0.0, -1.0], [-0.6, 0.8]] {
-            let [x, z] = in_front(&gun, away, [SIDE * away[0], away[1]]);
-            assert!(x.abs() < 1e-12 && (z - 1.0).abs() < 1e-12, "{away:?}: {x} {z}");
-        }
     }
 }

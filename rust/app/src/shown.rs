@@ -48,6 +48,7 @@ use anno_render::sun_parts::{Camera, Cut};
 use anno_render::textures::Textures;
 use anno_render::usual;
 use anno_render::waves::Waves;
+use anno_sound::happens::What;
 
 use crate::burn::bits::{self, Bit};
 use crate::burn::loose::{self, Loose};
@@ -71,6 +72,7 @@ use crate::living::{self, Living};
 use crate::model::{COLORED, COLORED_EACH, Model, is_mirrored};
 use crate::models_117::Look as Away;
 use crate::moves::Moves;
+use crate::noises::{By, Moment};
 use crate::opening_times;
 use crate::pieces::Pieces;
 use crate::places::{self, Table};
@@ -265,6 +267,23 @@ fn farther(place: Point) -> f64 {
 }
 
 impl Shown {
+    /// Whether is drawn too what no part of the sun's map shows, and what no picture does.
+    #[cfg(test)]
+    pub fn draws_all(&mut self, [casts, seen]: [bool; 2]) {
+        (self.renderer.sorts_nothing, self.renderer.draws_beside) = (casts, seen);
+        self.renderer.moved(); // the maps are made anew
+    }
+
+    #[cfg(test)]
+    pub fn told_of_wind(&self) -> Vec<String> {
+        let gl = self.renderer.gl();
+        let blowing = self.blowing.as_ref().map(|own| own.settings(gl));
+        let cloudy = self.cloudy.as_ref().map(|own| own.settings(gl));
+        let all = blowing.into_iter().chain(cloudy).flatten();
+        let all = all.filter(|own| ["u_wind", "u_wind_way", "u_cloud_moved"].contains(&&*own.0));
+        all.map(|(name, own)| format!("{name} {own:?}")).collect()
+    }
+
     /// Let the card get ready for the models of the games, while there is none.
     pub fn prepares(&self) {
         self.renderer.prepares();
@@ -524,6 +543,8 @@ impl Shown {
         renderer.reaches_all = is_still("reach");
         renderer.over_time = model.over_time.is_some();
         renderer.sorts_nothing = is_still("sorts");
+        renderer.draws_beside = is_still("beside");
+        renderer.knows_places = !is_still("places");
         renderer.casts_backs = is_still("backs");
         renderer.marks_cells = is_still("cells");
         renderer.lamp_texts = model.lamps.as_ref().and_then(Lamplight::shadow_texts);
@@ -556,7 +577,12 @@ impl Shown {
             }
         }
         opening_times::took("shade in the corners");
-        let laid = Laid { each: model.each, numbers: &model.numbers, again: &pieces.again };
+        let laid = Laid {
+            each: model.each,
+            numbers: &model.numbers,
+            still: crate::living::STILL,
+            again: &pieces.again,
+        };
         let side = if model.which.is_some_and(is_mirrored) { -1.0 } else { 1.0 };
         let cloths = model.cloths.filter(|_| !is_still("cloth"));
         let cloths = cloths.and_then(|own| Cloths::new(own, &laid, side));
@@ -823,6 +849,15 @@ impl Shown {
             ways: None,
         };
         self.plans.begin(name, now, ends, solid, self.unlined.clone())
+    }
+
+    /// What of it is heard, and what of that comes now (`noises::tells`).
+    pub fn plans_need(&self) -> Vec<(By, What)> {
+        self.plans.needs()
+    }
+
+    pub fn sounds_planned(&mut self, now: f64) -> Vec<(Moment, f64)> {
+        self.plans.sounds(now)
     }
 
     /// Go on with it; whether it plays.
@@ -1174,10 +1209,12 @@ impl Shown {
             let (orders, bones) = living.orders(card, seconds);
             self.renderer.pose_by(&orders, living.count());
             self.lights(&bones);
+            self.cloths.iter_mut().for_each(|own| own.stand(&bones));
             return;
         }
         let mut bones = self.living.as_ref().map(|own| own.bones(seconds)).unwrap_or_default();
         self.lights(&bones);
+        self.cloths.iter_mut().for_each(|own| own.stand(&bones));
         if let Some(living) = &self.living {
             // `v_opacity` of the shaders; no other matrix that is made of these has it.
             let faded = living.faded(seconds);
@@ -1351,6 +1388,9 @@ impl Shown {
     /// Its cloth and the clouds go on to the second of `live`, in the *wind* of the game and the *air* that a
     /// show pushes away.
     pub fn swings(&mut self, mut wind: Option<&mut Wind>, air: Option<Blasts>) {
+        if let (Some(ripples), Some(wind)) = (&mut self.ripples, &mut wind) {
+            ripples.blows(wind.at(self.lived).0);
+        }
         if let (Some(cloudy), Some(wind)) = (&mut self.cloudy, &mut wind) {
             cloudy.step(wind, self.lived);
         }
