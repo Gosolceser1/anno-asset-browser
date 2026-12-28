@@ -56,12 +56,16 @@ fn beside(folder: &Path, needs: &[&str]) -> Result<PathBuf, String> {
     if let Some(own) = folder.ancestors().find(|own| needs.iter().all(|need| has(own, need))) {
         return Ok(own.to_path_buf());
     }
-    let missing: Vec<_> = needs.iter().map(|own| format!("tools\\{own}")).collect();
+    // Beside the one that is there, else beside the program.
+    let begun = folder.ancestors().find(|own| needs.iter().any(|need| has(own, need)));
+    let to = begun.unwrap_or(folder);
+    let missing = needs.iter().filter(|need| !has(to, need));
+    let missing: Vec<_> = missing.map(|own| format!("tools\\{own}")).collect();
     Err(format!(
         "the program's files for Blender are missing. Copy {} from where the program came from \
          into {}. They were looked for in {} and in every folder above it",
         missing.join(" and "),
-        folder.join("tools").display(),
+        to.join("tools").display(),
         folder.display()
     ))
 }
@@ -606,11 +610,16 @@ mod tests {
         fs::create_dir_all(source(&home)).unwrap();
         let both = [ADDONS, SCRIPTS];
         assert_eq!(beside(&own, &both[..1]).unwrap(), home);
+        // One is there: only the other is asked for, and beside it.
         let why = beside(&own, &both).unwrap_err();
-        for part in [&own, &own.join("tools")] {
-            assert!(why.contains(&part.display().to_string()), "{why}");
-        }
-        assert!(why.contains(SCRIPTS), "{why}");
+        assert!(why.contains(&format!("into {}.", home.join("tools").display())), "{why}");
+        assert!(why.contains(&format!("in {} and", own.display())), "{why}");
+        assert!(why.contains(SCRIPTS) && !why.contains(ADDONS), "{why}");
+        fs::remove_dir_all(source(&home)).unwrap();
+        let why = beside(&own, &both).unwrap_err();
+        assert!(why.contains(&format!("into {}.", own.join("tools").display())), "{why}");
+        assert!(why.contains(SCRIPTS) && why.contains(ADDONS), "{why}");
+        fs::create_dir_all(source(&home)).unwrap();
         fs::create_dir_all(scripts_of(&home)).unwrap();
         assert_eq!(beside(&own, &both).unwrap(), home);
         fs::remove_dir_all(home).unwrap();

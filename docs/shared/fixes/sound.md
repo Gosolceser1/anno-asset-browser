@@ -3360,7 +3360,7 @@ stays INFERRED until somebody who may read there has confirmed it. The program a
 gain factor on the active bus runtime object's output connection gain (the bus's own mix into its output bus/device), by
 `0x14502d8b0` -> `0x14506b950`; with `INGAME` at +2 dB every sound under it is lifted by `10^(2/20) = 1.258925`.
 
-**(a) Where slot 5 (+0x9C) of a BUS goes — PROVEN.**
+**(a) Where slot 5 (+0x9C) of a BUS goes — the reader and its way into the mix PROVEN; that a BUS is in that list INFERRED (note above).**
 
 - Slot 5: bank properties are summed into the node slot array at `node+0x88 + 4*slot` with table `0x1453b2de0`
   (prop 5 -> slot 5 = `node+0x9C`): `0x145036830` does `addss xmm6,[rsi+r8*4]` at `0x1450369b0` and

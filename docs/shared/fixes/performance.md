@@ -1223,3 +1223,21 @@ It makes no opening shorter. The same tour as above, on no screen; a compiler ra
 - Measured again by `checks` (2026-12-28, Anno 117, no shows, a full store of the driver, two rounds; a compiler beside a third of the time): longest halt while the next one is made, Hippodrome 473 and 265 ms (before, it
   stood still for about 5.2 and 4.2 s), `theatre_01` 111 and 118 ms (0.9 s). In all, before and after: Hippodrome 7.9 / 6.6 and 7.4 / 7.4 s, `theatre_01` 1.31 / 1.28 and 1.26 / 1.24 s: no slower. The 5.0 s above stand only
   for a driver without its store.
+
+## From the start to a list one can use (F21, 2026-12-28)
+
+From the start of the program until the asset list is filled, told by its journal; window on no screen, 1900 x 1000. "cold": the archives thrown out of Windows' memory
+before each start; "warm": as they are. The program before and the one after ran in turns, 3 rounds; the average, and in brackets the slowest.
+
+| | before, cold | after, cold | before, warm | after, warm | most memory, before | after |
+|---|---|---|---|---|---|---|
+| Anno 1800, 25,149 rows | 2.26 s (2.29) | 1.89 s (1.92) | 1.85 s (1.89) | 1.63 s (1.76) | 1,082 MB | 1,184 MB |
+| Anno 117, 38,079 rows | 2.87 s (2.91) | 2.52 s (2.54) | 2.35 s (2.41) | 1.96 s (1.98) | 821 MB | 834 MB |
+
+**The largest part that could go** was the question which files each object names (`extract/named.rs`): 0.5 s and 1.2 s, and it began only when the catalogue was read.
+- It is read beside the catalogue now (`Shelf::read_told`, `extract::said`). That nobody knows the objects yet costs little: they reach 9,928 of the 11,332 .cfg and
+  .prp of Anno 1800 and all 19,444 of Anno 117.
+- The file names are taken from the text without a tree of its elements (`extract/needs.rs`, `named`): 148,547 and 403,229 names, the same as by the tree in every file.
+
+Proof that the list is the same: the whole list of each game written out before and after (section, name, label, number, all files of each row): equal in every byte.
+Who asks without the window (`--ask`, `--check`, `--extract`) does not read this. NOT measured: another computer, a slower disk; "cold" does not empty the disk's own memory.
