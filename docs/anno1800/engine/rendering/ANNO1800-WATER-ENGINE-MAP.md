@@ -2007,7 +2007,7 @@ Writers of S`+0x4cf0` (whole-exe scan, `field_writers.py`, 4 hits):
 - `sub_141c5e580` = render message 0x03a SCENE_SET_TIMEOFDAY_INTERPOLATED (0x141c47d98): from-time f, to-time g
   (both clamped 0..1), tick window [t0, t1] against the session tick S`+0x34` minus S`+0x40`; p = clamp((tick - t0) /
   (t1 - t0)); if |g - f| < 0.5, T = f + (g - f)·p; otherwise it goes the short way around the day:
-  T = frac(f + (1 - |g - f|)·p) in the matching direction (floorf at 0x141c5e6af / 0x141c5e6ea). Only applied to the
+  T = frac(f + (1 - |g - f|)·p) in the matching direction (floorf at 0x141c5e6af / 0x141c5e6ea). [marked 2026-12-28 (job 94): raw `code` confirms the handler subtracts `A+0x40` from both tokens and compares `A+0x34` (`0x141c5e5f5`/`0x141c5e606`/`0x141c5e613..61e`), where A is the active `CAmbientSettings`/scene clock (`q[q[0x1462BC7D0]+0x4D60]`, or embedded `[0x1462BC7D0]+0x28` when arg2=-1), not a session tick S; exact formulas and the 100 ms unit are in `ANNO1800-LIGHTING-MAP.md` "The step of the day" (job 94).] Only applied to the
   active session (`rbx == [G+0x4d60]`, 0x141c5e5ef).
 - `sub_14f464830` 0x14f464b2b: the same write done directly when no render session queue exists.
 Every writer then calls `sub_14f9a79e0`(S`+0x4cf4`, T), which fills the day/night split: `+0x4cf4` = T,
@@ -2033,7 +2033,7 @@ Sunrise, Day, Sunset, Night; preset names (0x1450f43d0): Dawn, Day, Dusk, Night.
   -> `+0x38..+0x44`, the four `*Background` -> `+0x48..+0x54`, `GameDaytimeToRendererDaytimeMapInfo` -> `+0x58`
   (`sub_1421a0110`: GametimeSunriseStart, GametimeSunriseEnd, GametimeSunsetStart, GametimeSunsetEnd,
   RendertimeSunriseStart, RenderertimeSunsetStart at +0x0..+0x14).
-- Shipped (assets.xml, GUID 142671): DayCycleDuration 1440000 (so `+0x3c` = 24/14400 h per tick); map info
+- Shipped (assets.xml, GUID 142671): DayCycleDuration 1440000 (so `+0x3c` = 24/14400 h per tick); map info [confirmed 2026-12-28 (job 94): 100 = 100 ms = one fixed 10 Hz game tick (`0x140724435`/`0x14072470a` `64h`), `0x14f466170` divides `DayCycleDuration` (`+0x30` in the 1800 feature record, not +0x48) by 100 with magic `0xA3D70A3D70A3D70B` and stores `24/(D/100)` at `+0x3c`; tokens 100 apart at `0x14099c0e8`/`0x14099c11f`; see `ANNO1800-LIGHTING-MAP.md` "The step of the day".]
   6, 8, 18, 21, 6, 15; FixTimes Dawn 5.68, Day 13, Dusk 21; NightTimespans BeginSunset 19.8, EndSunset 22.8.
 
 **Game hours -> render T** (`sub_14f4654e0`, with a..d = GametimeSunriseStart/End/SunsetStart/End, rs = RendertimeSunriseStart,

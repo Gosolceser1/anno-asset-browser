@@ -165,7 +165,7 @@ User: "Fix the sounds". The viewer started every event from a fixed seed of its 
     cache+0x38, +0x34, +0x30.
   - **1800 clock of the day** = `DaytimeManager` (ctor `0x14099a2f0`, vtable `0x1450f43f8`, name `0x1450f6f70`,
     global `0x1462D6E38` = manager+8): mode word +0x30, period word +0x32 (initial 0xffff), hour +0x38 (13.0 default),
-    hours per tick +0x3c (0.1; init `0x14f466170` sets `24/(DayCycleDuration/100)`), daylight +0x40, progress +0x44.
+    hours per tick +0x3c (0.1; init `0x14f466170` sets `24/(DayCycleDuration/100)`), daylight +0x40, progress +0x44. [confirmed 2026-12-28 (job 94): 0.1 is only the ctor default (`0x14099a36f`), overwritten by init to `24/14,400 = 0.0016666667 h` per 100 ms fixed tick for shipped DayCycleDuration 1,440,000; 100 = 100 ms; see docs/anno1800/engine/rendering/ANNO1800-LIGHTING-MAP.md "The step of the day".]
     Tick `0x14099ae10` (slot 11) advances H by +0x3c in mode 1 and calls `0x14099bb80` -> `0x14f466d40(manager,
     &period +0x32, &progress +0x44, &daylight +0x40, H)` (virtualized; the whole formula is proven in
     `docs/anno1800/engine/rendering/ANNO1800-WATER-ENGINE-MAP.md` §10.1.4): period/progress/daylight from H and the
