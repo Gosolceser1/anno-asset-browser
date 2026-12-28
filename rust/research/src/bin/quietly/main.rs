@@ -31,23 +31,27 @@
 //!
 //! None but builds begin while the user has the program itself open (tools/bin).
 //!
-//! Who had no turn within 30 minutes gets the exit code 75 and may ask again.
+//! Who had no turn within 30 minutes gets the exit code 75 and may ask again; a picture keeps its
+//! place in the line of pictures for 90, as who asks again stands at the end of it. It tells who
+//! has the turn and since when (holder.rs).
 //!
 //! Each job leaves a line in `logs/quietly.log` of the project (told.rs).
 mod card;
+mod holder;
 mod job;
 mod tested;
 mod told;
 mod turns;
 mod unseen;
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::windows::io::AsRawHandle;
 use std::process::{Child, Command, ExitCode, ExitStatus};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+use holder::Holder;
 use job::Job;
 use turns::{Held, Tries, Turns};
 
@@ -56,6 +60,8 @@ const IDLE: u32 = 0x40; // IDLE_PRIORITY_CLASS; programs that it starts begin wi
 const SHARE: usize = 2; // one of so many cores
 const NO_TURN: u8 = 75;
 const PATIENCE: Duration = Duration::from_mins(30);
+/// So long a picture waits for those before it: six jobs of the longest kind.
+const IN_LINE: Duration = Duration::from_mins(90);
 /// So long a job lets others go first while it lacks memory or the others still work; then it
 /// keeps them back until it has its turn; not when nobody works, for then no memory comes free.
 const POLITE: Duration = Duration::from_mins(10);
@@ -200,7 +206,8 @@ fn leaves_the_user_alone() {
 }
 
 /// Wait for that turn; it lasts until this program ends. A build is still at the gate then.
-fn waits(turn: Turn) -> io::Result<Turns> {
+/// The Holder is that of a picture.
+fn waits(turn: Turn, command: &[OsString]) -> io::Result<(Turns, Option<Holder>)> {
     if turn != Turn::Build {
         leaves_the_user_alone();
     }
@@ -210,8 +217,13 @@ fn waits(turn: Turn) -> io::Result<Turns> {
         Turn::Picture | Turn::Drawing => PICTURE_NEEDS,
         Turn::Look => LOOK_NEEDS,
     };
+    let mut holder = None;
     if turn.is_picture() {
-        turns.picture(PATIENCE.as_millis() as u32)?;
+        if !turns.is_free() {
+            eprintln!("quietly: waits; {}", holder::told());
+        }
+        turns.picture(IN_LINE.as_millis() as u32)?;
+        holder = Some(Holder::writes(command));
         leaves_the_user_alone(); // it can have been opened since
     }
     let began = Instant::now(); // the user's time is not that of the queue
@@ -260,7 +272,7 @@ fn waits(turn: Turn) -> io::Result<Turns> {
     if waited > 1 {
         eprintln!("quietly: waited {waited} s for the turn");
     }
-    Ok(turns)
+    Ok((turns, holder))
 }
 
 /// Run a viewer until it ends, takes too long or takes too much.
@@ -448,8 +460,9 @@ fn main() -> ExitCode {
         let worked = began.elapsed().saturating_sub(waited);
         told::Line { asked: asked.clone(), turn, waited, worked, ended, notes, command }.writes();
     };
-    let turns = match turn.map(waits).transpose() {
-        Ok(own) => own,
+    // The holder's line goes when this function ends, just before the turn does.
+    let (turns, _holder) = match turn.map(|own| waits(own, &words)).transpose() {
+        Ok(own) => own.map_or((None, None), |(turns, holder)| (Some(turns), holder)),
         Err(why) => {
             eprintln!("quietly: no turn: {why}");
             tells(began.elapsed(), "no turn".into(), Vec::new());

@@ -75,7 +75,7 @@ A tour uses the window of the Rust program by itself and writes down what each c
 
 Each job leaves one line in `logs/quietly.log`: when it asked, which turn, how long it waited and worked, how it ended, whether it was held back or halved, the folder and the command. A job that is ended together with `quietly.exe` from outside leaves none. Over 1 MB the file begins anew (`quietly.log.1` keeps the last one).
 
-The answer is the exit code of the command; 75: no turn within 30 minutes, ask again. A command that is ended gives its turn back. A file with the ending `.sh` is started with `bash` in front. The turns count only for what is started this way.
+The answer is the exit code of the command; 75: no turn, ask again: a picture keeps its place in the line for 90 minutes, a build or a look for 30 (who asks again stands at the end). A picture that waits says who has the turn and since when (`logs/quietly.turn`). A command that is ended gives its turn back. A file with the ending `.sh` is started with `bash` in front. The turns count only for what is started this way.
 A recorded test tells how much other programs used.
 
 Which tool for which question:
@@ -88,6 +88,7 @@ Which tool for which question:
 | Why does this one picture look wrong: each draw call, texture, shader? | RenderDoc (installed; core profile only). For our own viewer's faults, never as a source of game values (AGENTS.md section 2) |
 | Did a change alter a picture? | `anno_bench.exe compare` |
 | Does the program keep memory, the card's memory, handles or threads, or open slower and slower? | `quietly.exe unseen anno_bench.exe leaks <exe> <new folder> --rounds 4`: the same objects round after round, a table (`told.txt`), exit code 1 over a limit. The program has to lie outside the project, else it writes into its logs. The run ends itself after `--minutes 14`, as a turn ends after 15, and tells what it has: some 80 openings with `--stay 3`, 100 with `--stay 1.1`. `samples.csv` grows while it runs |
+| Which show leaves something behind in memory? | `quietly.exe unseen anno_bench.exe shows <exe> <new folder> <list>`: one object plays each show of the list three times (`<show> @ <menu>`, a line each), another object is opened after each time, and what is held there is compared with the time before. What only the first time adds may be files that are kept on purpose; what each time adds is lost. About 19 s for each time: 14 shows are the most for one run |
 | Do the pictures reach the screen evenly? | `anno_screen.exe` (`rust/screen`), by itself in every `tracing/` test (all pictures in `screen.csv`); for any window: `python tools/dev/tracing/screen_times.py <window handle> <seconds>`. Needs no administrator rights: Windows tells it each change of the screen (desktop duplication); the sums are those of PresentMon |
 | Where does compiled Rust spend its time? | the counters of `rust/bridge/src/spent.rs`; Tracy (not installed) for more |
 

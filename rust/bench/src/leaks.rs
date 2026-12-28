@@ -3,8 +3,8 @@
 //! The first round fills what is kept on purpose; from the second on a round must hold as much as the one before it.
 use std::fmt::Write;
 use std::io::Write as _;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::path::Path;
+use std::process::{Command, ExitStatus, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
@@ -213,32 +213,23 @@ fn limits(asked: Option<&str>) -> Result<[f64; 4], String> {
         .ok_or(format!("--limits {own}: four numbers are needed"))
 }
 
-/// Whether nothing grows. Everything is written into the *folder*.
-pub fn run(asked: &Asked) -> Result<bool, String> {
-    let [exe, folder] = &asked.words[..] else {
-        return Err("leaks needs the program and a folder".into());
-    };
+/// What a watched run left behind.
+pub struct Watched {
+    pub samples: Vec<Sample>,
+    pub journal: String,
+    /// None: it was ended because the time was over.
+    pub code: Option<ExitStatus>,
+}
+
+/// Lets the program do those *steps* of a tour and watches it from outside. Everything is written into the *folder*,
+/// which must be a new one. After *longest* it is ended.
+pub fn watch(exe: &str, folder: &Path, steps: &str, longest: Duration) -> Result<Watched, String> {
     let exe = std::fs::canonicalize(exe).map_err(|why| format!("{exe}: {why}"))?;
     if !is_outside(&exe) {
         return Err(
             "the program lies in the project and would write into its logs: copy it out".into()
         );
     }
-    let number = |name: &str, usual: f64| match asked.switch(name) {
-        Some(own) => own.parse::<f64>().map_err(|_| format!("{name} {own}")),
-        None => Ok(usual),
-    };
-    let (rounds, stay) = (number("--rounds", 4.0)? as usize, number("--stay", 7.0)?);
-    let longest = Duration::try_from_secs_f64(number("--minutes", MINUTES)? * 60.0)
-        .map_err(|why| format!("--minutes: {why}"))?;
-    let limits = limits(asked.switch("--limits"))?;
-    let list = asked.switch("--list").map(std::fs::read_to_string).transpose();
-    let list = list.map_err(|why| format!("--list: {why}"))?;
-    let shows = asked.switch("--shows") != Some("no");
-    let steps = tour(list.as_deref().unwrap_or(USUAL), rounds, stay, shows);
-    let (steps, each) = steps.ok_or("each line of the list is 117 <file> or 1800 <file>")?;
-
-    let folder = PathBuf::from(folder);
     let failed = |why| format!("{}: {why}", folder.display());
     // A journal of an earlier run would be read as this one's.
     let settings = folder.join("settings");
@@ -246,7 +237,7 @@ pub fn run(asked: &Asked) -> Result<bool, String> {
         return Err(format!("{} is there: a new folder for each run", settings.display()));
     }
     std::fs::create_dir_all(&settings).map_err(failed)?;
-    let folder = std::path::absolute(&folder).map_err(|why| why.to_string())?;
+    let folder = std::path::absolute(folder).map_err(|why| why.to_string())?;
     let (settings, file) = (folder.join("settings"), folder.join("tour.txt"));
     std::fs::write(&file, steps).map_err(|why| why.to_string())?;
     let says = std::fs::File::create(folder.join("said.txt")).map_err(|why| why.to_string())?;
@@ -299,7 +290,32 @@ pub fn run(asked: &Asked) -> Result<bool, String> {
         .map_err(writes)?;
         samples.push(own);
     };
-    let mut all = opened(&journal(&settings.join("anno-rda-extract").join("logs")));
+    let journal = journal(&settings.join("anno-rda-extract").join("logs"));
+    Ok(Watched { samples, journal, code })
+}
+
+/// Whether nothing grows. Everything is written into the *folder*.
+pub fn run(asked: &Asked) -> Result<bool, String> {
+    let [exe, folder] = &asked.words[..] else {
+        return Err("leaks needs the program and a folder".into());
+    };
+    let number = |name: &str, usual: f64| match asked.switch(name) {
+        Some(own) => own.parse::<f64>().map_err(|_| format!("{name} {own}")),
+        None => Ok(usual),
+    };
+    let (rounds, stay) = (number("--rounds", 4.0)? as usize, number("--stay", 7.0)?);
+    let longest = Duration::try_from_secs_f64(number("--minutes", MINUTES)? * 60.0)
+        .map_err(|why| format!("--minutes: {why}"))?;
+    let limits = limits(asked.switch("--limits"))?;
+    let list = asked.switch("--list").map(std::fs::read_to_string).transpose();
+    let list = list.map_err(|why| format!("--list: {why}"))?;
+    let shows = asked.switch("--shows") != Some("no");
+    let steps = tour(list.as_deref().unwrap_or(USUAL), rounds, stay, shows);
+    let (steps, each) = steps.ok_or("each line of the list is 117 <file> or 1800 <file>")?;
+
+    let folder = Path::new(folder);
+    let Watched { samples, journal, code } = watch(exe, folder, &steps, longest)?;
+    let mut all = opened(&journal);
     if code.is_none() {
         all.pop(); // it was just being opened, or on show for less long than the others
     }
