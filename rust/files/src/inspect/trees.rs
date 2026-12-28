@@ -51,15 +51,21 @@ pub(super) fn files(folder: &Path) -> Result<BTreeMap<String, Found>, String> {
 }
 
 /// The files below *folder* that the *game* does not have, as an older version of it or somebody left them, as far as
-/// the *choice* would take them.
+/// the *choice* would take them. Its list of files counts not: what somebody added is on no list.
 pub fn extra(game: &Game, folder: &Path, choice: &Choice) -> Result<Vec<String>, String> {
+    added(folder, choice, |name| game.has(name))
+}
+
+/// The same for a game that *has* some files.
+fn added(folder: &Path, choice: &Choice, has: impl Fn(&str) -> bool) -> Result<Vec<String>, String> {
+    let choice = Choice { files: None, ..choice.clone() };
     let front = choice.drops.trim_matches(['/', '\\']).replace('\\', "/").to_lowercase();
     let whole =
         |own: &str| if front.is_empty() { own.to_owned() } else { format!("{front}/{own}") };
     let is_extra = |own: &String| {
         // One that has not that front keeps its whole path.
         let names = [whole(own), own.clone()];
-        !names.iter().any(|own| game.has(own)) && names.iter().any(|own| choice.wants_file(own))
+        !names.iter().any(|own| has(own)) && names.iter().any(|own| choice.wants_file(own))
     };
     let all = files(folder)?.into_iter().filter(|own| is_extra(&own.0));
     Ok(all.map(|own| own.1.name).collect())
@@ -170,5 +176,20 @@ mod tests {
         assert_eq!([&own.new[0], &own.gone[0]], ["new.x", "gone.x"]);
         let changed: Vec<_> = own.changed.iter().map(|own| (own.name.as_str(), own.sizes)).collect();
         assert_eq!(changed, [("d/changed.x", [2, 2]), ("longer.x", [3, 1])]);
+    }
+
+    #[test]
+    fn a_file_that_somebody_added_is_told_also_when_only_what_was_written_counts() {
+        let home = std::env::temp_dir().join(format!("anno-extra-{}", std::process::id()));
+        let there = ["data/x.cfg", "data/added.txt", "data/other.dds"];
+        fs::create_dir_all(home.join("data")).unwrap();
+        there.iter().for_each(|name| fs::write(home.join(name), "").unwrap());
+        let written = Choice { files: Some(["data/x.cfg".into()].into()), ..Choice::default() };
+        let texts = Choice { types: vec!["txt".into()], ..written.clone() };
+        let own = [&written, &texts].map(|choice| added(&home, choice, |own| own == "data/x.cfg"));
+        fs::remove_dir_all(&home).unwrap();
+        let [all, texts] = own.map(|own| own.unwrap());
+        assert_eq!(all, ["data/added.txt", "data/other.dds"]);
+        assert_eq!(texts, ["data/added.txt"]); // what the user chose counts still
     }
 }
