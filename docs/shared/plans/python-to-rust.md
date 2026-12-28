@@ -267,6 +267,61 @@ window on no screen, `CHATS/window/tours`), and what it did is laid beside what 
 Python window itself is never started. SAME: text and result agree; the last column says how it was seen. Numbers in brackets are lines
 of the Python file named first in the row or before it.
 
+**What the second check has left (W8), in this order.** Counted from the tables of the first check below: each row is one button, menu
+entry, text or number. Done before this list: the menus View and Light, the Light settings, the Debug report, the ends of the Blender jobs
+(95 rows, in this section).
+
+| Nr | Part | Rows | Where the first check has them | Second check |
+|---|---|---|---|---|
+| 1 | Assets page: list, search, filters, rows; favourites and recent | 46 | "The Assets page", "Favourites and recent" | the most used seen (below); what is NOT SEEN is listed there |
+| 2 | Extract page; right click > Extract; Only its pictures | 57 | "Extract page", "Extract", "Only its pictures" | open |
+| 3 | Tools and Output pages; the reports of the checks | 66 | "Tools and Output pages", "The reports of the checks" | open |
+| 4 | Pages for the browser; what an extraction leaves on the disk | 32 | "Files that patches replaced", "What an extraction leaves" | the five searches of the page done (F8), the rest open |
+| 5 | Info and the small windows of the 3D view | 34 | "3D view: the small windows" | open |
+| 6 | Bars above and under the picture, More, Sound, right click | about 30 | "3D view: menus and bars", without View and Light | open |
+| 7 | Help and the frame: menus, status, start, questions, what is kept | 52 | "The frame of the window" | open |
+| 8 | Keys: of the window, in the list, in panels | 49 | "Keys of the whole window", A, B and C of "The list of keys" | open |
+| 9 | Settings, hints, scenes | 25 | "D. Settings", "Hints", "Scenes" | open |
+| 10 | Export GLB…, Blender, a sound file | 70 | the sections of that name | open; what needs a Blender that runs cannot be seen in a tour |
+| 11 | Graphics settings | about 10 | "Light and graphics panels" | open |
+| 12 | Shows: menu and controls | 28 | "The shows" (the shows themselves belong to `shows`) | open |
+| 13 | What moves, and the two reports line by line | 36 | the two sections of that name | read whole for six objects (W3); each line beside Python: open |
+| | **together** | **about 535** | | |
+
+**The Assets page (W8, part 1).** Tours `a1_search` (Anno 1800, 50 steps), `a2_filters` (41) and `a3_search117` (Anno 117, 25), 2026-12-27
+and 28: no step wrong; what they wrote was laid beside the table "The Assets page, control by control". The table's rows hold, and:
+
+| Control | What the tour showed | |
+|---|---|---|
+| Line above the search | Anno 1800 "25,149 assets · 197,763 files", Anno 117 "38,079 assets · 172,652 files"; "No matches" | SAME |
+| Search: brackets and patterns (difference 1 there) | "institution 01 (diff)" 16 assets, the texture opens; `*theatre*_diff_0.dds` 37 | SAME now: mended since the first check |
+| Search: words in any order, British and American | "gray" and "grey" the same 63, "theater" and "theatre" the same 96; "barley farm" 8 | SAME |
+| Nothing found | "Nothing found for “barlei farm”", "Did you mean:", Barley Farm; for "barley farm" in Anno 1800, which has none: "Only some file types were searched.", "Search all file types" | SAME |
+| Filters, Hide low-detail copies, File paths, Sections, Thumbnails | each turned once; without the hiding 38,130 assets · 207,116 files | SAME |
+| Tooltips | × "Close asset list (Ctrl+B or Esc in empty search).": Python says "drawer" | SAME in sense |
+
+NOT SEEN in a tour yet: Folder, Types and Archive with a value; what Ctrl+K lists (it opened and shut); favorites and recent; Copy path and Copy archive name; the wheel
+with Shift; three themes.
+
+**The Extract page, Tools and Output (W8, parts 2 and 3, begun).** Tours of Anno 1800 (`e1_extract`: Anno 117), 2026-12-28, all with
+0 wrong steps but one, which was the tour's own: `e1_extract` 41 steps, `e2_extracting` 38, `e3_choices` 31 (its one wrong step: "Verify
+extracted files" is grey in a trial run, as in Python), `t1_tools` 28, `t2_reports` 31. Seen:
+
+| Control | What the tour showed | |
+|---|---|---|
+| The four choices, More options, Folders, File types, Archives, Clear, + graphics … + interface | each once; the command line goes along | SAME |
+| Existing files | "newer" gives `--newer`; "never": a second run writes 0 files | SAME |
+| Convert textures; Profile | keep .dds, png, tga, jpg, bmp; (none) and the 14, each with its note | SAME |
+| Trial run, then the real one with Verify | "verified … files are as in the game"; the page stays, with Details, Open folder and × | SAME |
+| Files, Messages, Wrap lines, Save…, Clear on Output | each once | SAME |
+| Profile sizes, Folder sizes | tables of 14 profiles and 39 folders | SAME |
+| Load order, Test, Write, Clear caches, the four Open … | each answers | SAME |
+| Check (F7), Compare with index, Audit descriptor chains | 38 archives; 441,372 paths, no difference; delta +0 | SAME |
+| Find, Show, Presets, Show in Assets | 190 matches, the first 30 shown; the layers of assets.xml; the search in the list | SAME |
+
+NOT SEEN yet: a converting run (Alpha, Delete .dds), Load order and the reports for Anno 117, Report… (F8), Check… and Compare… of folders,
+checksums, Locate…, Set up add-on, and the reports line by line.
+
 **What ends a job.** One fault was behind five of these rows: a job was begun as "launch Blender", shown as "Launch Blender", and that
 shown name was compared at its end, so nothing that hangs on the name ever happened.
 
@@ -531,6 +586,7 @@ only while something is hidden; Parts and materials; Copy picture; Save picture.
 | Play or pause, Space | only where something plays; comes later with clouds | always | DIFFERS **Window chat, 2026-12-27: written (hand-in two; 403 tests of the app pass, one for this): the button is there only where something plays (`plays_anything` in `desk/mod.rs`: `Model::has_motion`, the open model, the clouds of Anno 1800 in the game's own light, or what Space has stopped). OURS: the window takes the game's own light of Anno 1800 for drifting clouds and does not ask the light. Not seen in a window yet.** |
 | time line, time | only with a skeleton that plays | where there is a loop; the time also says the speed when it is not 1x | DIFFERS: more in Rust |
 | Animation, State, Ship | left out without a choice | the same | SAME, the same order |
+| State: "As a ruin" (W7) | none | last in the list where the game leaves a ruin (95 objects of Anno 1800, 19 of Anno 117), grey elsewhere; an object without states has "Intact" and it. Anno 1800: the building falls down as its exe has it (models without `IgnoreRuinState` and props of containers gone, decals darker), what waits for the ruin's bit comes, its smoke, the sequence `default`, nobody there. Anno 117: the file that the asset names, its smoke, nobody there. `as_ruin.rs`; the exported GLB is the ruin too. NOT FOUND: whether guns leave a ruin of Anno 1800 (they stay), and which sequence Anno 117 starts (protected code) | ONLY IN RUST |
 | Arrange… | for a scene | not in the bar; it is in the scene's entries of the list's right click | **MISSING IN RUST** in the bar |
 | Edited / Original, Changes | in that order | the same words, the other way round | DIFFERS: order |
 | order of the tools, from the left | Arrange, Edited, Changes, Ground, Explode, Slice, Sound, Light, View, full screen, ? | Slice, Ground, Explode, Changes, Edited, Sound, Light, View, full screen, ? | DIFFERS: order |
@@ -567,7 +623,6 @@ Read side by side, nothing clicked; the texts were also compared by a script. "S
 
 **Scene and Compare with another…** (`anno_asset_browser.py`; `desk/scenes.rs`)
 
-| State: "As a ruin" (W7) | none | last in the list where the game leaves a ruin (95 objects of Anno 1800, 19 of Anno 117), grey elsewhere; an object without states has "Intact" and it. Anno 1800: the building falls down as its exe has it (models without `IgnoreRuinState` and props of containers gone, decals darker), what waits for the ruin's bit comes, its smoke, the sequence `default`, nobody there. Anno 117: the file that the asset names, its smoke, nobody there. `as_ruin.rs`; the exported GLB is the ruin too. NOT FOUND: whether guns leave a ruin of Anno 1800 (they stay), and which sequence Anno 117 starts (protected code) | ONLY IN RUST |
 | Part | Python | Rust | |
 |---|---|---|---|
 | the box to choose from | objects only, favorites and recent ones first, the same two foot lines | the same | SAME |
