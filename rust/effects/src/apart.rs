@@ -515,7 +515,7 @@ impl Apart {
             middle: self.site.scene.whole.middle(),
             wide: wide * open,
             fed: smooth(fed / HOLE_GLOWS),
-            clock: then + (seconds - self.times.returns).max(0.0),
+            clock: self.times.goes_on(seconds),
         })
     }
 
@@ -554,7 +554,7 @@ impl Apart {
         }
         let (then, gone) = self.times.moment(seconds);
         let shown = smooth((then - self.cut_from + WIND_COMES) / WIND_COMES);
-        let clock = then + (seconds - self.times.returns).max(0.0);
+        let clock = self.times.goes_on(seconds);
         twister::clouds(&self.site.scene, clock, shown * (1.0 - smooth(gone / WIND_GOES)), false)
     }
 

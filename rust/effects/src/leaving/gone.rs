@@ -9,7 +9,7 @@ use crate::scene::{
 use crate::shape::{Pose, UNTURNED, UPRIGHT, Way, minus};
 
 const SKY: f64 = 1.1; // how high up a piece is lifted
-const SLACK: f64 = 0.22; // of that time the rope is drawn tight,
+pub const SLACK: f64 = 0.22; // of that time the rope is drawn tight,
 const JERK: f64 = 1.5; // and so much further it jumps when it comes loose, then hangs back
 const HOLE_TURNS: f64 = 1.6; // how often a piece goes round the black hole
 const HOLE: f64 = 0.6; // how hard the hole shuts

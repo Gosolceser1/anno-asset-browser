@@ -186,6 +186,12 @@ impl Times {
         (self.last, ((seconds - self.returns) / self.back).clamp(0.0, 1.0))
     }
 
+    /// The second for what turns on and on by itself, also on the way back: it never leaps, while
+    /// that of the pieces does, from where the clock is at the turn to the last one.
+    pub fn goes_on(&self, seconds: f64) -> f64 {
+        self.clock.played(seconds.min(self.returns)) + (seconds - self.returns).max(0.0)
+    }
+
     /// (the second of the show, the share of the way back that is over), None when it is over.
     pub fn at(&self, seconds: f64) -> Option<(f64, f64)> {
         if seconds >= self.ends {
@@ -228,5 +234,16 @@ mod tests {
         assert_eq!(times.at(3.0), Some((3.0, 0.0)));
         assert_eq!(times.at(6.0), Some((4.0, 0.5)));
         assert_eq!(times.at(7.0), None);
+    }
+
+    #[test]
+    fn what_turns_by_itself_does_not_leap_when_the_way_back_begins() {
+        let times = Times::new(Clock::new(&[], 1.8), 9.0, 12.0, 4.0);
+        let mut before = times.goes_on(0.0);
+        for number in 1..960 {
+            let now = times.goes_on(f64::from(number) / 60.0);
+            assert!(now > before && now - before < 0.017, "at picture {number}");
+            before = now;
+        }
     }
 }
