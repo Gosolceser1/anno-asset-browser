@@ -1,5 +1,6 @@
 //! The games' RDA archives (V2.2): which files are in them, and their bytes.
 use std::borrow::Cow;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Cursor, Read, Seek, SeekFrom};
@@ -398,6 +399,22 @@ pub fn with_bytes_until<T: Send>(
     with_own(stop, files, |own, bytes| work(own, &bytes))
 }
 
+/// What *work* makes of the archive at *path*, which stays open for the next question of the same thread: the files of an
+/// archive are asked for one after the other, and opening it takes as long as reading a small one. Only for the threads
+/// of `each`: they end with their work, and with them the archive is closed.
+fn in_open<T>(path: &Path, work: impl FnOnce(&mut File) -> Result<T, String>) -> Result<T, String> {
+    thread_local! {
+        static OPEN: RefCell<Option<(PathBuf, File)>> = const { RefCell::new(None) };
+    }
+    OPEN.with_borrow_mut(|open| {
+        let own = match open.take() {
+            Some(own) if own.0 == path => own,
+            _ => (path.to_owned(), File::open(path).map_err(|error| error.to_string())?),
+        };
+        work(&mut open.insert(own).1)
+    })
+}
+
 /// The same; *work* may keep the bytes, which are no copy but for those of a packed piece.
 fn with_own<T: Send>(
     stop: &AtomicBool,
@@ -413,18 +430,13 @@ fn with_own<T: Send>(
         .collect();
     each(&together, |files| {
         let (archive, first) = (files[0].archive, files[0].entry);
-        let opened = if stop.load(Ordering::Relaxed) {
+        let (at, stored, size) = first.piece.unwrap_or((first.offset, first.stored, first.size));
+        let raw = if stop.load(Ordering::Relaxed) {
             Err("stopped".to_string())
         } else {
-            File::open(&archive.path).map_err(|error| error.to_string())
+            in_open(&archive.path, |file| read(file, at, stored))
         };
-        let whole =
-            opened.and_then(|mut file| {
-                match first.piece {
-                    Some((at, stored, size)) => unpack(first, read(&mut file, at, stored)?, size),
-                    None => unpack(first, read(&mut file, first.offset, first.stored)?, first.size),
-                }
-            });
+        let whole = raw.and_then(|raw| unpack(first, raw, size));
         let told = |one: &Live, problem: String| {
             format!("{}: {}: {problem}", archive.name, one.entry.name)
         };

@@ -1267,3 +1267,27 @@ It makes no opening shorter. The same tour as for D2, on no screen; a compiler r
 - Measured again by `checks` (2026-12-28, Anno 117, no shows, a full store of the driver, two rounds; a compiler beside a third of the time): longest halt while the next one is made, Hippodrome 473 and 265 ms (before, it
   stood still for about 5.2 and 4.2 s), `theatre_01` 111 and 118 ms (0.9 s). In all, before and after: Hippodrome 7.9 / 6.6 and 7.4 / 7.4 s, `theatre_01` 1.31 / 1.28 and 1.26 / 1.24 s: no slower. The 5.0 s above stand only
   for a driver without its store.
+
+## From the start to a list one can use (F21, 2026-12-28)
+
+From the start of the program until the asset list is filled, told by its journal; window on no screen, 1900 x 1000. "cold": the archives thrown out of Windows' memory
+before each start; "warm": as they are. The program before and the one after ran in turns, 3 rounds; the average, and in brackets the slowest.
+
+| | before, cold | after, cold | before, warm | after, warm | most memory, before | after |
+|---|---|---|---|---|---|---|
+| Anno 1800, 25,149 rows | 2.55 s (2.92) | 1.95 s (2.22) | 2.09 s (2.29) | 1.89 s (2.01) | 1,081 MB | 1,197 MB |
+| Anno 117, 38,079 rows | 2.98 s (3.15) | 1.82 s (2.07) | 2.29 s (2.37) | 1.53 s (1.59) | 827 MB | 865 MB |
+
+Other chats' jobs ran beside it, so single starts differ by up to 0.4 s; old and new ran in turns.
+
+**The largest part that could go** was the question which files each object names (`extract/named.rs`): 0.5 s and 1.2 s, and it began only when the catalogue was read.
+- It is read beside the catalogue now (`Shelf::read_told`, `extract::said`). That nobody knows the objects yet costs little: they reach 9,928 of the 11,332 .cfg and
+  .prp of Anno 1800 and all 19,444 of Anno 117.
+- The file names are taken from the text without a tree of its elements (`extract/needs.rs`, `named`): 148,547 and 403,229 names, the same as by the tree in every file.
+
+- An archive stays open for the thread that reads from it (`in_open` in `archive.rs`): it was opened anew for each of the 19,444 files. Whoever reads many files gains by it:
+  taking out all of Anno 117's buildings (11,018 files, 18.1 GB) 13.6 -> 12.7 s and the production folder of Anno 1800 (8,429 files, 2.7 GB) 5.7 -> 4.8 s, the second run of
+  each; "Check archives" 1.9 -> 1.1 s and 1.8 -> 1.4 s. What was taken out is the same in every byte.
+
+Proof that the list is the same: the whole list of each game written out before and after (section, name, label, number, all files of each row): equal in every byte.
+Who asks without the window (`--ask`, `--check`, `--extract`) does not read this. NOT measured: another computer, a slower disk; "cold" does not empty the disk's own memory.
