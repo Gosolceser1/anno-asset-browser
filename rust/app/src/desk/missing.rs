@@ -331,7 +331,10 @@ fn told(
     let others: Vec<String> = lacks.others.into_iter().collect();
     let bare: Vec<String> = bare.into_iter().collect();
     // What the head only counts, by name.
-    let hidden = named(&found.left_out, |own| !matches!(own, Unseen::Off | Unseen::Unread | Unseen::NotRolled));
+    let hidden = named(&found.left_out, |own| {
+        !matches!(own, Unseen::Off | Unseen::Unread | Unseen::NotRolled)
+    });
+    let unrolled = named(&found.left_out, |own| own == Unseen::NotRolled);
     let off = named(&found.left_out, |own| own == Unseen::Off);
     let unlit = named(&found.left_out, |own| own == Unseen::Unread);
     let known: Vec<String> =
@@ -348,6 +351,11 @@ fn told(
     ];
     let names = [
         ("Hidden while this plays, by name", shown_elsewhere, &hidden),
+        (
+            "Props that the dice left out, by name",
+            "of several the game shows one or none, chosen anew for each object it places; no fault",
+            &unrolled,
+        ),
         ("Effects that are off, by name", "no fault", &off),
         ("Lights that cannot be read, by name", "they are not drawn", &unlit),
         ("Known and not drawn yet", "read, and left out for the reason given", &known),
@@ -400,8 +408,14 @@ mod tests {
             one("PARTICLE", "smoke", Unseen::Off),
             one("MODEL", "data/a/flag.rdm", Unseen::Waits),
             one("LIGHT", "", Unseen::Unread),
+            one("PROP", "data/a/sack.prp", Unseen::NotRolled),
         ];
-        let hidden = named(&all, |own| !matches!(own, Unseen::Off | Unseen::Unread));
+        let found = Parts { left_out: all.to_vec(), ..Parts::default() };
+        let (lines, _) = told("data/a/house.cfg", "", &found, |_| true, BTreeSet::new());
+        let at = lines.iter().position(|own| own == "Props that the dice left out, by name: 1");
+        assert!(lines[at.unwrap() + 2].starts_with("  PROP data/a/sack.prp (house.cfg, entry 3)"));
+        assert!(lines.contains(&"Hidden while this plays, by name: 1".to_owned()));
+        let hidden = named(&all, |own| own == Unseen::Waits);
         let waits = "waits for a state that does not play, or its colour hides it";
         assert_eq!(hidden, [format!("MODEL data/a/flag.rdm (house.cfg, entry 3): {waits} ×2")]);
         let off = named(&all, |own| own == Unseen::Off);
