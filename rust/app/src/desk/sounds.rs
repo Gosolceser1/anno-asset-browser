@@ -58,6 +58,8 @@ pub enum Order {
     Hidden(bool),
     /// Play that list once.
     Once(String),
+    /// The game in that folder was read anew: perhaps with voices of another language.
+    Anew(PathBuf),
 }
 
 /// What the menu shows.
@@ -297,6 +299,15 @@ impl Band<'_> {
             Order::Rests(own) => self.rests = own,
             Order::Hidden(own) => self.is_hidden = own,
             Order::Once(list) => self.plays_once(&list),
+            Order::Anew(folder) => self.forgets(&folder),
+        }
+    }
+
+    /// What was read of the game in that *folder* is out of date; what plays of it begins anew.
+    fn forgets(&mut self, folder: &PathBuf) {
+        if self.library.take_if(|own| own.0 == *folder).is_some() {
+            (self.ambience, self.cues, self.once) = (None, None, None);
+            (self.shows, self.is_read) = (Shows::default(), false);
         }
     }
 
@@ -314,7 +325,13 @@ impl Band<'_> {
     }
 
     /// The sounds of an asset for that; None: the first one of the building in the picture.
-    fn finds(&mut self, library: &Library, own: &Heard, whose: Option<Whose>, what: What) -> &[Event] {
+    fn finds(
+        &mut self,
+        library: &Library,
+        own: &Heard,
+        whose: Option<Whose>,
+        what: What,
+    ) -> &[Event] {
         let house = || Whose::File(own.asked.first().map_or(String::new(), |own| own.cfg.clone()));
         let (whose, around) = (whose.unwrap_or_else(house), self.around(own));
         self.shows.known.entry((whose, what)).or_insert_with_key(|(whose, what)| {
