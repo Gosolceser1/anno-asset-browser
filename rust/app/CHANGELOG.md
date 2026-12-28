@@ -10,7 +10,11 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ## Not released yet
 
-Merged after v0.0.15, each read by the checks helper before it went in.
+Nothing yet.
+
+## v0.0.16, 2026-12-28, about 04:00
+
+Each piece was read by the checks helper before it went in.
 
 **Added**
 - Sound files stand under their makers' names in the asset list, the search and the player (both games); a search by number still works.
@@ -40,6 +44,7 @@ Merged after v0.0.15, each read by the checks helper before it went in.
 - The dust of a high house that is blown up wells up from the ground, no longer as a flat slab at half its height (a little of the gap is left).
 - Anno 117 shows: the volcano rumbles with the game's own eruption, the pieces of large buildings knock when they land, an explosion bangs once and not again nine seconds later, the storm has no gong.
 - A right click on a section's title among several chosen rows acts on all of them; the messages of a scene name its file.
+- The check of an extracted folder against the game names the files that do not belong to it; a BMP keeps its transparency.
 - A selection with Shift that runs over a section's title takes all files of that section, as the Python window does; before they were left out without a word.
 - The sounds of an animated object no longer begin again each time the picture slows down or speeds up (both games).
 
@@ -50,6 +55,7 @@ Merged after v0.0.15, each read by the checks helper before it went in.
 **Known problems**
 - Nobody has listened to the new sounds and voices.
 - Compared with the Python program by running both: the extraction of ten objects (1,952 files, none missing, none different) and the sounds of twenty objects (1,071 lines equal). Open: all Anno 117 sounds are 2 dB louder than in Python; which is right is being read in the game's program.
+- Anno 1800: rubble that falls over the edge of a quay stops in the air beside the wall.
 - Anno 1800: at cut corners of a quay a triangle of ground is missing, and some quay tiles beside certain streets should carry other pictures.
 - After an update the very first object takes some 7 s, and the picture halts for up to 1 s meanwhile; after that it is as before.
 - Anno 117's explosion is silent from 200 m away, and a catapult that fires from far at a large building is not heard.
