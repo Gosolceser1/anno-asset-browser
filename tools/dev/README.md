@@ -75,7 +75,7 @@ A tour uses the window of the Rust program by itself and writes down what each c
 
 Each job leaves one line in `logs/quietly.log`: when it asked, which turn, how long it waited and worked, how it ended, whether it was held back or halved, the folder and the command. A job that is ended together with `quietly.exe` from outside leaves none. Over 1 MB the file begins anew (`quietly.log.1` keeps the last one).
 
-The answer is the exit code of the command; 75: no turn within 30 minutes, ask again. A command that is ended gives its turn back. A file with the ending `.sh` is started with `bash` in front. The turns count only for what is started this way.
+The answer is the exit code of the command; 75: no turn, ask again: a picture keeps its place in the line for 90 minutes, a build or a look for 30 (who asks again stands at the end). A picture that waits says who has the turn and since when (`logs/quietly.turn`). A command that is ended gives its turn back. A file with the ending `.sh` is started with `bash` in front. The turns count only for what is started this way.
 A recorded test tells how much other programs used.
 
 Which tool for which question:
