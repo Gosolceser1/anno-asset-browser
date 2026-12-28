@@ -87,6 +87,7 @@ Which tool for which question:
 | Which drawing pass or thread is the slow one? | View > Inspect in the program (`rust/app/src/limit.rs`, `trace.rs`) |
 | Why does this one picture look wrong: each draw call, texture, shader? | RenderDoc (installed; core profile only). For our own viewer's faults, never as a source of game values (AGENTS.md section 2) |
 | Did a change alter a picture? | `anno_bench.exe compare` |
+| Does the program keep memory, the card's memory, handles or threads, or open slower and slower? | `quietly.exe unseen anno_bench.exe leaks <exe> <new folder> --rounds 4`: the same objects round after round, a table (`told.txt`), exit code 1 over a limit. The program has to lie outside the project, else it writes into its logs. A turn ends after 15 minutes of work: about 100 openings with `--stay 3` |
 | Do the pictures reach the screen evenly? | `anno_screen.exe` (`rust/screen`), by itself in every `tracing/` test (all pictures in `screen.csv`); for any window: `python tools/dev/tracing/screen_times.py <window handle> <seconds>`. Needs no administrator rights: Windows tells it each change of the screen (desktop duplication); the sums are those of PresentMon |
 | Where does compiled Rust spend its time? | the counters of `rust/bridge/src/spent.rs`; Tracy (not installed) for more |
 
