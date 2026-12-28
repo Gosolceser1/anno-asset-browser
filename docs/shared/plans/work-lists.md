@@ -73,6 +73,13 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   the numbers before and after, and `what_leaving_out_saves` in 4K too (never measured there).
 - [ ] **D6 V-sync is one switch now and was never seen in a window.** A tour on no screen that flips it and reads the line of the
   pace. The tour is yours; the menu (`desk/`) is `window`'s.
+- [ ] **D7 Your docs and notes, sorted (user, 2026-12-28: "make sure every notes and all docs are polished and orginized").**
+  Goal: a reader finds in each of your docs what holds today without reading it whole. In each file of `docs/` that your jobs wrote
+  into: a contents list at the top that matches the headings; "Open issues" first and only what is open; one date form
+  (2026-12-28); what a later entry replaced says so at its place (never deleted, section 3); no "above", "below", "next entry".
+  No decoded fact is reworded, no file moved or renamed (others point at the paths). Your `notes` folder as section 7 of AGENTS.md
+  says: text only, named by subject, a `README.md`, the answered ones gone, pictures out. Beside your other jobs, a file a commit;
+  needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
 
 ## shows
 
@@ -97,6 +104,13 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   (`show_numbers.rs`); mend what starts at full speed or stops softly. Check: the numbers before and after.
 - [x] **S6 Plan the cut of `picture.rs`** (no code). The list of files it should become, by what each does, and which owner gets
   each. To `main`, which decides.
+- [ ] **S11 Your docs and notes, sorted (user, 2026-12-28: "make sure every notes and all docs are polished and orginized").**
+  Goal: a reader finds in each of your docs what holds today without reading it whole. In each file of `docs/` that your jobs wrote
+  into: a contents list at the top that matches the headings; "Open issues" first and only what is open; one date form
+  (2026-12-28); what a later entry replaced says so at its place (never deleted, section 3); no "above", "below", "next entry".
+  No decoded fact is reworded, no file moved or renamed (others point at the paths). Your `notes` folder as section 7 of AGENTS.md
+  says: text only, named by subject, a `README.md`, the answered ones gone, pictures out. Beside your other jobs, a file a commit;
+  needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
 
 ## files
 
@@ -178,6 +192,13 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   should carry other pictures (job 85, confirmed with the turn against the clock). Read what is missing yourself in today's exe;
   hand a read over to the main chat only when it is more than a few minutes. Needs pictures: collect them into one queued job. To
   `checks`, `shows` (the quay in shows), `main`.
+- [ ] **F26 Your docs and notes, sorted (user, 2026-12-28: "make sure every notes and all docs are polished and orginized").**
+  Goal: a reader finds in each of your docs what holds today without reading it whole. In each file of `docs/` that your jobs wrote
+  into: a contents list at the top that matches the headings; "Open issues" first and only what is open; one date form
+  (2026-12-28); what a later entry replaced says so at its place (never deleted, section 3); no "above", "below", "next entry".
+  No decoded fact is reworded, no file moved or renamed (others point at the paths). Your `notes` folder as section 7 of AGENTS.md
+  says: text only, named by subject, a `README.md`, the answered ones gone, pictures out. Beside your other jobs, a file a commit;
+  needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
 
 ## window
 
@@ -195,6 +216,13 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   lines of its own tours that do. The ten remarks of rustfmt in `desk/`. Check: every tour runs on no screen with 0 wrong.
 - [x] **W6 `plays_anything` counts the clouds of Anno 1800 as drifting** (the old window chat's finding). Find where and say whose
   file it is; mend it if it is yours.
+- [ ] **W11 Your docs and notes, sorted (user, 2026-12-28: "make sure every notes and all docs are polished and orginized").**
+  Goal: a reader finds in each of your docs what holds today without reading it whole. In each file of `docs/` that your jobs wrote
+  into: a contents list at the top that matches the headings; "Open issues" first and only what is open; one date form
+  (2026-12-28); what a later entry replaced says so at its place (never deleted, section 3); no "above", "below", "next entry".
+  No decoded fact is reworded, no file moved or renamed (others point at the paths). Your `notes` folder as section 7 of AGENTS.md
+  says: text only, named by subject, a `README.md`, the answered ones gone, pictures out. Beside your other jobs, a file a commit;
+  needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
 
 ## checks
 
@@ -220,6 +248,13 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 - [ ] **C5 Read each helper's commits before they are merged** (standing job, beside C1 to C4: a report is read within the hour).
   When a helper reports a commit: `git diff main...<its branch>`: does it do what its message says, only in its own files, section 2, both games, is the proof real? The verdict
   to `main` and to the helper: `OK`, or `BACK:` with the reason.
+- [ ] **C11 Your docs and notes, sorted (user, 2026-12-28: "make sure every notes and all docs are polished and orginized").**
+  Goal: a reader finds in each of your docs what holds today without reading it whole. In each file of `docs/` that your jobs wrote
+  into: a contents list at the top that matches the headings; "Open issues" first and only what is open; one date form
+  (2026-12-28); what a later entry replaced says so at its place (never deleted, section 3); no "above", "below", "next entry".
+  No decoded fact is reworded, no file moved or renamed (others point at the paths). Your `notes` folder as section 7 of AGENTS.md
+  says: text only, named by subject, a `README.md`, the answered ones gone, pictures out. Beside your other jobs, a file a commit;
+  needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
 
 ## Main (the lead)
 
