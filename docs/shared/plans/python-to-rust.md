@@ -302,6 +302,7 @@ and 28: no step wrong; what they wrote was laid beside the table "The Assets pag
 
 | Several rows chosen with Shift, a section title among them (`a4_several`, 33 steps) | the title counts for all files of its section: "Extract selected (18)"; before it said 2 | WAS A FAULT, mended 2026-12-28 (6c6d53e) |
 | Right click on a row: Copy name, Copy path, favorites, Show only this folder (`a5_menu_of_rows`, 34 steps) | "Folder: …/public/institution_01  ×", 1 asset · 24 files; "Filters (1)"; Clear filters | SAME |
+| Right click on a title among several chosen rows (`a6_right_on_title`, Anno 117, 22 steps) | all stay chosen, "(18)", and the menu of the files comes; on a title alone "Collapse section" | WAS DIFFERENT, mended 2026-12-28 |
 
 NOT SEEN in a tour yet: Folder, Types and Archive with a value; what Ctrl+K lists (it opened and shut); recent; Copy archive name; the wheel
 with Shift.
@@ -325,7 +326,11 @@ extracted files" is grey in a trial run, as in Python), `t1_tools` 28, `t2_repor
 | Check… of a folder, Write and Verify checksums… (`e4_converting`) | "verified 50 files are as in the game", then what is missing | SAME |
 | Anno 117 (`t3_tools117`, 36 steps): Check, Load order, Profiles, Compare with index, Audit, Find, Show, Test | 44 archives; 430,836 paths, no difference | SAME |
 
-NOT SEEN yet: Report… (F8), Compare… of two folders, Check for missing Blender files…, Locate…, Set up add-on, and the reports line by line.
+| Compare… (`t4_rest`, 51 steps, 0 wrong) | "new 0   gone 0   changed 0   the same 44", "clean: yes" | SAME |
+| Report… (`t4_rest`) | asks where to, saves and opens the page; 38 archives with their numbers | SAME |
+| Locate…, Set up add-on with Cancel (`t4_rest`) | "Saved: …", "Ready"; the box asks and nothing is copied. Any .exe is taken, in Python too | SAME |
+
+NOT SEEN yet: Check for missing Blender files… of a folder that has .cfg files, and the reports line by line.
 A tour can start no real extraction that names no folder (`g1_guard`; 5c547d1).
 For the user to decide: "My own selection" with nothing in it starts the whole game (70 or 156 GB) without a question, in both programs.
 
@@ -340,7 +345,28 @@ step that did not work was the tour's own: "Undo" stands in the menu of a row as
 | Source XML: Find in this text, ‹ › | 3,574 lines; "1 of 134", on and back; the places are marked | SAME |
 | Scene of two objects, Arrange scene, Info of a scene | "2 assets · 50,659 triangles · Shift+drag an asset to move it"; the window as in the table; both objects as links | SAME |
 
-NOT SEEN yet: a click on a link of Info, Show only and Show all, Details of a part, the card and the exploded view, a change in Arrange scene, Save and Load.
+| Show only, Show all, H, Alt+H, Details and More (`i4_parts`, 46 steps) | the circles of the others go empty and full again; Details 8 lines, with More 66: every raw field of the material | SAME |
+| "Undo: Add to scene", Clear (`i4_parts`) | back to "1 asset · 35,677 triangles"; "Scene cleared · Ctrl+Z brings it back" | SAME |
+
+NOT SEEN yet: the card and the exploded view, a change in Arrange scene, Save and Load.
+
+**Bars, menus and keys (W8, parts 6 and 7, begun).** Tours `b1_bars` (51 steps; two wrong ones were the tour's: "Play sounds" is taken from the open
+menu) and `h1_frame` (57, 0 wrong), Anno 1800, 2026-12-28. Seen:
+
+| Control | What the tour showed | |
+|---|---|---|
+| More: favorites on and off, Details bar, Show one model, Inspect | "… is now a favorite", "… is no longer a favorite"; 35,677 triangles · 54 textured materials | SAME |
+| Images | eight cards with kind and size; 3D leads back | SAME |
+| Alt+Left, Space, Left, Right; a lone model | the object before; "Single model", what needs a .cfg is grey | SAME |
+| ☰ with its sub menus; the logs | the entries of the table; each log opens its own file | SAME |
+| Keyboard shortcuts, What's new, About | as in the table | SAME, What's new ONLY IN RUST |
+| Larger text, Ctrl+B, Ctrl+F, F11, Esc, Find installed games again | each did what it says | SAME |
+| Sound (`b2_sound`, 26 steps, 0 wrong) | the switch, the volume from 1 to 8, then "Play once" with the object's lists | SAME |
+| A link of Info: "Gets goods from" Furnace (`b2_sound`) | that building opens, and Info is about it | SAME |
+| Keys (part 8; `k1_keys`, 75 steps; one wrong: the tour has no name for "?") | 5, G, W, R, L, O, C, E, T, Page Up and Down alone and with Ctrl, F11, Esc, F6, F9 did what the list says. 1 to 8, + and −, F, Home only move the camera, which a tour does not tell | SAME as far as seen |
+
+NOT SEEN yet: Read the manual (the copy that a tour runs has no README.md beside it: "NOT FOUND: README.md"), Quit, the page "No game found", the boxes
+of a scene and of a log that cannot be written.
 
 **What ends a job.** One fault was behind five of these rows: a job was begun as "launch Blender", shown as "Launch Blender", and that
 shown name was compared at its end, so nothing that hangs on the name ever happened.
