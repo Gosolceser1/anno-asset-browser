@@ -116,7 +116,13 @@ impl Coming for Wave {
     fn comes(&self, seconds: f64) -> Pose {
         let core = &self.core;
         let gone = (seconds - core.starts).max(0.0) - self.up;
-        let high = (WAVE_HIGH - 0.5 * PULL * gone * gone) * core.size();
+        // The wave takes hold of it slowly, and it falls from its crest.
+        let below = if gone < 0.0 {
+            (WAVE_HIGH - WAVE_LOW) * smooth(-gone / self.up)
+        } else {
+            0.5 * PULL * gone * gone
+        };
+        let high = (WAVE_HIGH - below) * core.size();
         let leans = WAVE_LEANS * (1.1 - core.weight) * (1.0 - core.share(seconds));
         Pose::new([0.0, high, 0.0], leans, core.faded(seconds))
     }
