@@ -1136,7 +1136,13 @@ beginning: so `renderer+0x938` was `smaa+0xd0`.
     *Known (leads, read again):* the choice of picture and turn is read at 0x140c68f00 and 0x140c6a3c0; the mapping is `data/config/street/streetdecal.txt.bin`. Job 85 gave the same step for the quay: read its marks (the turn goes against the clock).
     *Wanted, for a street WITHOUT a .cfg (assets 24774, 101383, 101385, 101588, 18270):* (a) which tags of the Street asset name its picture or pictures; (b) how picture number, rows and columns (all five: 9 x 4) and the turn become the piece of the picture; (c) on which height, size and mesh it is laid; (d) which material or shader draws it; (e) which of its pictures lies on a bridge.
     *Record in:* `docs/anno1800/engine/rendering/ANNO1800-TERRAIN-MAP.md`, beside job 80 and 85.
-Queue: 89 (from the main chat, 2026-12-28, 01:45). Five points: a subagent for (a)+(e), one for (c)+(d), (b) yourself.
+90. `[ ]` **Anno 117: does the make-up gain of a BUS reach the sound?** (from `files`, F18; from the main chat, 2026-12-28, 02:20).
+    *Waits:* `rust/sound/src/tree.rs`, `VOLUMES_OF_BUS`. All Anno 117 sounds play 2 dB louder with us than in the Python program, all by the same: the make-up gain (property 5) of the bus INGAME, 984691642.
+    *What one hears then:* all of Anno 117 is 2 dB quieter, or stays as it is.
+    *Known (leads, read again):* 0x14502d8c6 reads slot 5 (+9Ch) for voices only; the bus is mixed with 1 at 0x144fec75a.
+    *Wanted:* (a) where Anno117.exe puts slot 5 (+9Ch) of a BUS onto the sound, or the proof that it never does; (b) if it does: on which stage (the voice, the bus's own mix, the output) and with which formula (dB added, or a factor).
+    *Record in:* `docs/shared/fixes/sound.md`, beside the last section.
+Queue: 89 (from the main chat, 2026-12-28, 01:45). Five points: a subagent for (a)+(e), one for (c)+(d), (b) yourself. Then 90 (Anno 117: the make-up gain of a bus; small, yourself).
 (The remark that stood behind the queue until 2026-12-27, 17:45, about who asked for which job: 66 and 65 are from the main chat, 2026-12-27, out of the Known problems of the change log; 64 is from the main chat, 2026-12-27: the first job under the user's rule that what is decoded already is read again; 63 and 62 are from the main chat, 2026-12-27: the user asked how the wind's direction changes in the game; 61 and 60 are from the archives chat, 2026-12-27; 59 and 58 are from the main chat, 2026-12-27: the user saw tearing; 56, 55 and 54 are from the archives chat; 53 is from the renderer chat; 52 is from the main chat; 51 and 50 are from the optimizations chat; 49 is from the main chat for the archives chat; 43 to 48 are from the chat for people, breaking and cloth, 2026-12-27: what one sees first stands first.)
 
 ### Old table of gaps: to look things up, not to work on
