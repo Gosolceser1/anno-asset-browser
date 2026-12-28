@@ -68,16 +68,17 @@ profiles of the Python program. Allowed are `cargo build`, `cargo test`, one sho
 Rust part with the Python it replaces, and the few unit tests that belong to it before it is installed. Real testing
 follows on the Rust program (section 8).
 
-**Where it stands.** What the user starts is still the Python program (`app/`). It calls the finished Rust parts as
-libraries (`tools/bin/anno_*.dll`, loaded by `app/rust_library.py`; without them Python does the work itself). The new
-program is `rust/app` (`anno_asset_browser.exe`): its window is laid out 1:1 as the Python one (user rule, 2026-12-25; `desk/`): bars, tabs, list,
-panels, menus. What Python can and it cannot yet is grey there (`Does::Later`). It draws whole models and plays all 29 shows with the film camera, breaking,
-collisions, dust, the guns, the people and the light of the region; it extracts, exports GLB files and checks archives. It
-has no Blender yet, and what it has was seldom checked twice. A built
-one lies in `tools/bin`; for a look while you work build with `--profile quick`, and `--check <file> --short` ends after
-one picture. The crates and what each is for: the head of `rust/Cargo.toml`. What is done, compared and open:
-`docs/shared/plans/show-effects-polish.md`. No Python file goes before its Rust part is proven, `rust/app` uses it, and
-the user has seen it run.
+**Where it stands (2026-12-28).** The program is `rust/app` (`anno_asset_browser.exe`); the installed one lies in `tools/bin`, with its
+version in the bar (`rust/app/CHANGELOG.md` says what each has). Its window is laid out 1:1 as the Python one (user rule, 2026-12-25;
+`desk/`): bars, tabs, list, panels, menus. It draws whole models of both games with what the game mounts on them, plays about 50
+shows with the film camera, breaking, collisions, dust, people, sound and the light of the region; it extracts, converts textures,
+exports GLB files, checks archives and hands objects to Blender. Still Python only: Anno 2070's archives and the maps as XML for
+Blender's island import. The Python program (`app/`) still starts (`launcher.cmd`) and calls Rust parts as libraries
+(`tools/bin/anno_*.dll`, loaded by `app/rust_library.py`); it stays until the double check is through:
+`docs/shared/plans/python-to-rust.md` lists it row by row, with what no tour has shown yet. For a look while you work build with
+`--profile quick`, and `--check <file> --short` ends after one picture. The crates and what each is for: the head of
+`rust/Cargo.toml`. What is done, compared and open in the shows: `docs/shared/plans/show-effects-polish.md`. No Python file goes
+before its Rust part is proven, `rust/app` uses it, and the user has seen it run.
 **The Python window is not deleted before everything in it was checked twice against the Rust one** (user rule,
 2026-12-25): every button, menu, text and number, listed by name with what was compared.
 
