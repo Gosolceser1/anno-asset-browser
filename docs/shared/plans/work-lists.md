@@ -163,6 +163,21 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   and the sound panel show a sound under the name the game's own files give it, not under a number. Each game from its own files; a
   sound that no file names keeps its number and is counted. Check: named and unnamed per game, 20 names of each game against the
   game's files, unit tests.
+- [ ] **F22 A GLB as Python writes it.** Goal: "Export GLB" writes the same model as the Python program; the window's tours only
+  cancel that dialog, so nobody has proven a written file. Ten objects of each game (the ten of F17), without a window: meshes,
+  materials, textures, animation tracks and node names compared part by part; what ours writes more or less on purpose is listed
+  with its reason. Files: `rust/export`, yours. Not part of it: Blender's import. Check: the table in `app-and-tools.md`. To `checks`, `main`.
+- [ ] **F23 The list fills without the higher peak.** F21 made the list faster and the peak of memory in Anno 1800 higher (1,075 ->
+  1,130 to 1,180 MB). Goal: the F21 times with the old peak, or the reason why not, in numbers. Then the next large part of the 1.5 s
+  after the settings in Anno 117, if it lies in your files. Check: old and new in turns, three rounds, time and peak. To `checks`, `main`.
+- [ ] **F24 Typed game values in your files.** `docs/shared/engine/hand-written-values.md` lists them (section 2 of AGENTS.md). Goal:
+  each one in `rust/files`, `rust/sound`, `rust/export` is read from the game's files or exe at run time, or reports NOT FOUND; the
+  list gets shorter by them. One game at a time, with `apart save` and `compare` before and after. Not part of it: values of the
+  shows. Check: the list before and after, tests of both games. To `checks`, `main`.
+- [ ] **F25 The quay of Anno 1800, the two rests.** The triangle of ground at cut corners, and the tiles beside certain streets that
+  should carry other pictures (job 85, confirmed with the turn against the clock). Read what is missing yourself in today's exe;
+  hand a read over to the main chat only when it is more than a few minutes. Needs pictures: collect them into one queued job. To
+  `checks`, `shows` (the quay in shows), `main`.
 
 ## window
 
@@ -214,14 +229,16 @@ Chat: c1588313-3f7a-40af-82a7-b195e072e416
   camera on 121 shows and shots (all home, no leap, no wall), 28 openings without growth, the check pictures looked at, tours for the
   asset list, a ship, scenes, one extraction and the Full report with 0 wrong steps. Not checked: in its change log.
 - [w] The GitHub release of v0.0.15 (program zip, docs zip): waits for the user's sign-in of `gh`.
-- [>] v0.0.16: merged so far stands in the change log under "Not released yet"; waits for `checks` on D3 (772ba6f with b1d0bff), W7
-  (7edef68, 0da0b15) and F0b (1b358f1, 5aada15, 5c1e587). Then build from `main`, the gate (camera, leaks, pictures, window's own tours), install.
-- [w] The cut of `picture.rs` (docs/shared/plans/cut-of-picture.md): after D3 is merged, on my word.
+- [w] v0.0.16: built from `main` 002ed93 (2026-12-28, 03:09; copy in my scratch `data/v16`). Gate on that file: camera 121 shows and shots,
+  0 leaps (passed); pictures of six objects, looked at (passed); window's 40 tours, no fault of the program (passed); leaks FAILED: +5.75 MB
+  an opening over 28, +3.9 over 98. Cause found by `drawing`: D3 starts new threads with a card context for each opening (+3.31 against
+  +0.26 with lasting threads). Waits for that mend as one commit, read by `checks`; then rebuild, the whole gate again, install.
+- [x] The cut of `picture.rs`: merged (c65059a; checks: whole functions moved only, 425 tests, 0 of 45 camera lines differ, mouse and keys the same).
 - [?] "My own selection…" with nothing filled in extracts the whole game without asking, as in Python: should it ask first?
 - [?] The Windows user folder stands in 17 tracked files (14 docs): a placeholder before the first release?
-- [>] DeepSeek: its queue in `engine-work-plan.md` is never empty and holds only what a helper's job waits for; its answers are saved
+- [w] (2026-12-28, 05:50: jobs 83 to 90 answered and saved; 89 confirmed by checks, 90 by files but for one link; the queue is empty; `files` and `shows` are asked which of their files waits for a read in an exe, a job is written when one names it) DeepSeek: its queue in `engine-work-plan.md` is never empty and holds only what a helper's job waits for; its answers are saved
   on `main` and passed on to the helper that waits.
-- [>] Merge each helper's commits after `checks` has read them and said `OK` (the user, 2026-12-27, about 20:25: "Yes, merge them":
+- [w] (2026-12-28, 05:55: every commit `checks` said OK to is merged and pushed, main at 0af854c and after; waiting: files above 1c05d2c with its faster list, drawing's mend of the growing memory, shows' hanging parts) Merge each helper's commits after `checks` has read them and said `OK` (the user, 2026-12-27, about 20:25: "Yes, merge them":
   the main chat merges without asking each time; it never pushes).
 - [w] Delete the old chats' folders in `CHATS`: every helper has its `plan.md` now (2026-12-27, 20:20), but the half-done pieces
   in `CHATS/optimizations/handin/last/half-done` are still read by `drawing` and `files`; they go when D3 and F3, F7 are done.
