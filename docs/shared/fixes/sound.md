@@ -3186,9 +3186,10 @@ Measured again with the program (`--check <file> --sounds`), before (2026-12-27)
 
 What differs by a few dB is the chance in the sounds: neither case has the property.
 
-**OPEN: the onager at 3.5 s.** When all shows run one after another, "Shelled from far away" lets one hear something from 3.5 to 5 s (-8 dB at
-most, before and after this change); when it runs alone, nothing is heard until 16 s. INFERRED: the film camera begins where the show before left
-it, and so passes nearer to the onager. Not measured yet.
+**The onager at 3.5 s, explained (2026-12-28).** When all shows run one after another, "Shelled from far away" lets one hear something from 3.5 to 5 s
+(-8 dB at most, before and after this change); when it runs alone, nothing is heard until 16 s. Measured, the camera at the launch (3.55 s): in the
+long run it films the onager, 31 m from it; alone it stays at the theatre, 253 m from it. So one hears the shot when one sees it, as it should be.
+Not looked for: why the film camera chose the onager one time and not the other (`shows`).
 
 Nobody has listened to any of it.
 

@@ -1115,6 +1115,36 @@ mended is not told again.
     none lost or doubled; 8,289 files of Anno 1800 and 1,921 of Anno 117 change their row, 1,557 and 616 rows are new ("Other files"),
     0 alike; made in 1.6 s and 2.0 s. The Arena shows 13 files, all its own. What nothing names goes by name and folder as before.
 
+## Archives, extraction, names, sounds, export: what is still Python only (2026-12-28, files chat)
+
+All 55 files of `app/` that belong here, sorted by what was done with them. "Compared" means that both programs, or their numbers, were run
+against each other; "read" means side by side on 2026-12-26, and that is no proof.
+
+| Area | Done and compared | Done, only read | Missing |
+|---|---|---|---|
+| Archives | `game_archive` (files of 430 `.cfg`), the pages of `anno_rda_extract` (both games whole) | `file_db`, `filedb_tree` | RDA of Anno 2070 (the user decides) |
+| Extraction | `anno_rda_extract extract --deps` (ten objects, below) | the other switches of the command line, `extract_folders`, `extract_options`, `result_folder`; seen in the window by the W8 tours | maps as XML for the import of islands in Blender (`--filedb-reader`: needs FileDBReader and its two schemas, not on this PC; the user decides) |
+| Names | `part_titles` (236,664 names), `exploded_names` | `near_names`, `people_names`, `sequence_names` | nothing |
+| Sounds | nothing | all 18: `sounds_*`, `sound_*`, `emitter_*`, `wwise_*`, `actor_sounds`, `sequence_sounds`, `viewer_sound` | nothing |
+| Export | `package_glb` (six objects, places of 61,636 entries), `glb_animation` (1,173 clips), `material_params` (1,444 materials) | `rdm_glb`, `glb_materials`, `glb_accessors`, `dds_mips`, `dds_packed` | the colours of the corners (`C4b`), told in the file: no Blender script reads them |
+| Blender | nothing | `blender_setup`, `blender_shader_rules`, `external_tools`; the runs are in `docs/shared/fixes/app-and-tools.md` | nothing; the scripts inside Blender stay Python |
+| Not needed | | `index_store`, `glb_pieces`, `rust_names`, `sound_decode_worker`, `rdm_glb_colors` | |
+
+So no feature of this area is missing but the two that wait for the user. **What is weakest is the proof of the sounds: they were read and never
+compared**, sample by sample or event by event.
+
+**The extraction, compared (F17).** Ten objects, five of each game, extracted with `app/anno_rda_extract.py extract --deps <cfg>` and with
+`--extract <game> <to> --object <cfg>`, then file by file: name, size, SHA-1 (1800: `heavy_06`, `residence_tier02_01`, `agriculture_colony01_06`,
+`food_colony01_03` of eoy21, `battle_cruiser_2070_01`; 117: `theatre_01`, `tavern_01`, `onager`, `resident_tier01_child_f_01`, `ship_hull_slots_04`).
+
+- Of the 1,952 files that Python writes none is missing and none has another content.
+- Seven objects are the same file for file. Three of 117 have more in Rust: 29, 179 and 6 files, the baked twins of the parts below `shared/` and the
+  coarse pictures that only those name. Meant so: `files/src/extract/needs.rs` takes the twin too.
+- `_manifest.tsv`: Python writes a file once for each archive that has it and lists each time; Rust writes the last one alone. Checked for the
+  cruiser: 26 such lines, the last line of all 53 files is the same.
+- Seconds, Python and Rust: 5.0 to 10.8 and 1.6 to 2.4 with most objects of 1800, 1.3 to 5.9 and 1.0 to 1.2 with 117. One run each.
+- Python ran without its Rust libraries, so it did all itself. Not compared: other sizes of the pictures, whole folders, pictures as PNG.
+
 ## Getting files out: extract, export, Blender, control by control (2026-12-27)
 
 By reading only; nothing was clicked, Python was not run, no exported file was compared. "P" is Python, "R" Rust; one value stands for both.
@@ -1273,7 +1303,7 @@ of the pictures; of the other four the look in Blender.
 | Set up add-on: the question | "Install the Anno add-on in Blender X?" | the same | SAME |
 | Blender older than 4.2 | "Blender X is older than the bundled add-on's minimum 4.2; it was left unchanged. Use an existing supported Blender or update Blender yourself." | "Blender X is older than 4.2, which the add-on needs; it was left unchanged" | SAME in sense |
 | version not known | goes on, then "could not determine Blender profile path" | "which version this Blender is, is not known" | SAME in sense |
-| add-on files are missing | "bundled Anno add-on missing" | "the add-on is missing in tools/blender-addons" | SAME in sense |
+| add-on files are missing | "bundled Anno add-on missing" | which folders are missing, every place where they were looked for, and where to put them (2026-12-28) | MORE IN RUST |
 | copied, but not enabled | "add-on did not verify in Blender …" and its last lines | "the add-on was copied, but Blender did not enable it:" and its last six lines | SAME in sense |
 | the end | "The Blender add-on is ready", "The Blender add-on was not set up" | the same | SAME |
 | no Blender, then Locate | installs without the question | asks the question after it | DIFFERS on purpose |
