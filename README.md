@@ -60,6 +60,18 @@ rebuilt from what the game's own program and files do, not from how it looks:
 | [Documentation index](docs/README.md) | how both engines work, per game and per subsystem |
 | [Python to Rust](docs/shared/plans/python-to-rust.md) | the double check of the two windows, row by row |
 
+## Problems and wishes
+
+Open an issue on this page and say which game, which object (its name or number) and what you saw. The Debug report of the
+object (Tools) says the rest and can be attached.
+
+## Credits
+
+- The games, their files and everything shown from them belong to Ubisoft. This program ships none of them; it reads your own install.
+- [rdm4](https://github.com/lukts30/rdm4) by lukts30 (GPL-3.0) turns the games' models into glTF for Blender.
+- [DirectXTex texconv](https://github.com/Microsoft/DirectXTex) by Microsoft (MIT) converts textures for Blender.
+- The studio lights are HDRIs by Greg Zaal, [Poly Haven](https://polyhaven.com) (CC0).
+
 ## The folders
 
 | Folder | Holds |
