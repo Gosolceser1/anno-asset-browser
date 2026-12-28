@@ -3273,3 +3273,51 @@ These are the live files of the archives. Test: `most_sound_files_have_a_name`, 
 > 0x142d0e42c; the factor of the distance 0x144fd7c85 (that it is one number for each sound: not read); the offset 0x143258487; the place of an
 > object's sound 0x1436614f0: the dummy "SoundEmitterDummy", else the place of the object (0x143761310: with the height of the ground when bit 0 or 3
 > of `+0x28` is set). Not read again: the numbers told besides (RTPC), the ways into Wwise, the other sources of sound.
+
+## The sounds of ten objects of each game, Python beside Rust (F18, 2026-12-28)
+
+What each side says is played was written as lines and compared: which list, which sound, when it starts, loop or once, and the whole tree
+of each sound with file, volume, pitch, repeats, pauses, weights and waits. Python: its own `SoundLibrary`, without a window; Rust: the
+ignored test `what_objects_play_line_by_line` (`rust/sound/src/library.rs`). Neither side was told a region, a time of day or a camera.
+
+| | Anno 1800 | Anno 117 |
+|---|---|---|
+| objects, with the sequences that were tried | 10, 17 | 10, 24 |
+| lists, starts, loops and names: equal | 358 lines | 713 lines |
+| containers: equal | 53 of 53 | 76 of 82 |
+| voices with the same file, repeats, pitch and wait | 242 of 242 | 546 of 546 |
+| of these the volume differs | 73, all by +1 dB | 546, all by +2 dB |
+| voices that only Python has | 2 | 2 |
+
+1800: heavy_06, heavy_02, strongman, harbor_14_01, stage_theatre, airship_agile_small, flak_cannon_tower_platform_moderate,
+residence_colony_01_tier01_normal_m_02, residence_tier02_01, battle_cruiser_2070_01. 117: harbor_repair_crane, coliseum_naumachia, onager,
+scorpion_large_01, volcano_main_performance_01, quadriga_front_01, marsh_drainage_pump, voada_ship_03, theatre_01, tavern_01.
+
+**Each difference:**
+
+1. **1800, +1 dB: ours follows the exe.** A container below the one with a bus of its own says -1 dB for "its way to the bus"
+   (`OutputBusVolume`, property 0x18). Python adds that at every node. The exe takes it only from the node that has the bus: there it sets
+   the sum to 0 first (`0x144a140ba`, `mov [rsi+2Ch],0`) and only then lets the three properties count (`0x144a140c2`, bits 0x7000000 =
+   0x18 to 0x1a); a property without its bit is left out (`0x1449ff537`), and after each node the bits are gone again (`0x144a1412f`).
+   0x18 is place 11, so +2Ch, by the table at `0x144f79ac0`. Confirmed 2026-12-28.
+2. **117, pauses of six containers, 1 s against 5 s: ours follows the bank.** The pause has a curve of
+   `gp_cluster_productive_building_count` (1773034598): +4 s at 0, nothing from 6 buildings on. The bank gives the value 0, and nothing in
+   Anno117.exe names it. Python leaves a curve out when nobody told its value. That the engine takes the bank's value then was read only up
+   to the call at `0x144fde368`; INFERRED from there on.
+3. **Voices that only Python has: nothing to hear.** Three are the plugin that plays silence (0x650002) without a length, one is the
+   plugin that shakes the gamepad (0x1990002, `volcano_main_performance_01`). Python finds no file for them.
+4. **117, `voada_ship_03`: two lists more in "extras"** (`unt_shp_mp_drop`, `bld_mp_destroy`), which Python does not find: they come from
+   the asset whose template is empty and that takes its base's.
+5. **117, +2 dB: OPEN.** It is the make-up gain (property 5) of the bus `INGAME` (984691642), under which all of these play; Python reads no
+   bus of Anno 117. It is added into the bus's own values (`0x1450369b6`, confirmed 2026-12-28), but where the engine puts that value of a
+   BUS onto the sound was NOT FOUND: the only reader found (`0x14502d8c6`) is for voices, and the bus itself is mixed with 1 there
+   (`0x144fec75a`). If the engine leaves it out, everything in Anno 117 is 2 dB too loud, all by the same.
+
+**All sounds of both games by themselves** (29,000 voices in 1800, 103,000 in 117), told nothing: no other kind of difference. 8,518 and 16,489
+voices are silent only for us. Nearly all follow the productivity, which is 0 when nobody tells it: an idle building is quiet. The buildings
+tell 100 in both programs; the fisheries `coastal_02`, `coastal_03`, the ice factory, the calamari fishery and `production_colony02_02`, whose
+sounds go by a switch of that value, were compared as objects too: same voices, 51 of 124 by the +1 dB above. The rest is muted
+by the banks (-63 dB and less), or of whole squads of Anno 117 (`evt_uni_grn_mov_*`: how many soldiers, how they walk), which
+none of the ten objects plays.
+
+NOT compared: what the ear hears (Python has no distance and no direction), the drawing of lots, people with a script of their own.
