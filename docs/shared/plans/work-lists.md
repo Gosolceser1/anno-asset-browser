@@ -144,6 +144,13 @@ Chat: c1588313-3f7a-40af-82a7-b195e072e416
   sign-in that Git keeps on this PC (`GH_TOKEN` from `git credential fill`, never printed).
   2026-12-28: the two zips and the notes of v0.0.15 are packed and wait in my scratch (`data/release/v0.0.15`, made by `chats/main/tools/release.sh`;
   program zip 20 MB without rdm4 and texconv, docs zip 8 MB). The repository is public now, so a release is public too.
+- [w] **The project on GitHub in order** (user, 2026-12-28; the rules: AGENTS.md section 10).
+  1. Front page pictures as film stills (hero first): being shot hidden in 4K with `chats/main/tools/shoot.sh`, waits for the queue.
+  2. DONE 16:20: description and download link in "About", topics, two issue forms with their labels.
+  3. Top folder: nothing to move while the Python program must start; its folders go with it.
+  4. Release page: v0.0.15 is out and its zip tested unpacked. Open, the user's: a licence; rdm4 and texconv in the zip.
+  5. Docs: one entry page (`docs/README.md`), contents lists in 49 long docs, 0 dead links; each helper sorts its own (D7, W11, C11 in, S11, F26 open).
+  6. A real window screenshot: needs a visible window, which the user closed until he says.
 - [w] v0.0.16: built from `main` 002ed93 (2026-12-28, 03:09; copy in my scratch `data/v16`). Gate on that file: camera 121 shows and shots,
   0 leaps (passed); pictures of six objects, looked at (passed); window's 40 tours, no fault of the program (passed); leaks FAILED: +5.75 MB
   an opening over 28, +3.9 over 98. Cause found by `drawing`: D3 starts new threads with a card context for each opening (+3.31 against
