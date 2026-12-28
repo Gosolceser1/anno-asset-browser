@@ -61,22 +61,22 @@ impl Programs {
         let own = self.places[tool].as_ref();
         let folder = own.and_then(|own| own.parent()?.file_name()).unwrap_or_default();
         let text = match tool {
+            0 if own.is_none() => "To open objects in it".into(),
             0 => folder.to_string_lossy().into_owned(),
-            1 => "For models".into(),
-            2 => "For textures".into(),
+            1 => "For models in Blender".into(),
+            2 => "For textures in Blender".into(),
             _ => ".prp, .a7m".into(),
         };
-        let is_needed = tool < TOOLS.len() - 1;
-        (
-            text,
-            if own.is_some() {
-                "Ready"
-            } else if is_needed {
-                "Missing"
-            } else {
-                "Optional"
-            },
-        )
+        // This program itself works without any of them.
+        (text, if own.is_some() { "Ready" } else { "Optional" })
+    }
+
+    /// What the import of the add-on needs and does not find: without rdm4 it has no models, without
+    /// texconv no textures (`convert_to_glb`, `get_texture` in tools/blender-addons/io_annocfg).
+    fn lacks(&self) -> Option<String> {
+        let own = [1, 2].into_iter().filter(|&own| self.places[own].is_none());
+        let names: Vec<_> = own.map(|own| TOOLS[own].0).collect();
+        (!names.is_empty()).then(|| names.join(" and "))
     }
 
     /// How the add-on stands, and in which colour.
@@ -195,6 +195,14 @@ fn read(report: &Path) -> Result<(Vec<String>, bool), String> {
     Ok((lines, own.get("ok").and_then(Json::is) == Some(true)))
 }
 
+/// What is said when Blender gets the finished model alone.
+fn finished(lacks: &str) -> String {
+    format!(
+        "{lacks} not found: Blender gets the finished model with its textures, not the single parts \
+         that the Anno add-on would import. Tools > Locate… says where to look"
+    )
+}
+
 /// What is said when a Blender with *label* in it ended with an error.
 fn tells_error(label: &str, works: &Works) -> impl FnOnce(i32) + Send + 'static {
     let (label, says) = (label.to_owned(), works.later());
@@ -225,6 +233,8 @@ fn hands_over(
         let mut end = exports(shelf, file, (of, picks), &glb, works)?;
         end.lines.remove(0);
         let is_cfg = *of == Of::Whole && file.ends_with(".cfg") && what != What::Draws;
+        let lacks = programs.lacks().filter(|_| is_cfg);
+        let is_cfg = is_cfg && lacks.is_none();
         let cfg = if is_cfg && !works.is_stopped() {
             Some(stages(shelf, file, &staged.join("rda"), works)?)
         } else {
@@ -286,6 +296,9 @@ fn hands_over(
             }
         };
         end.lines.insert(0, line);
+        if let Some(own) = lacks {
+            end.lines.insert(1, finished(&own));
+        }
         end.stays = what == What::Opens;
         Ok(end)
     };
@@ -336,7 +349,8 @@ impl State {
             return Some(own.clone());
         }
         let buttons = ["Locate Blender…", "Open the download page", "Cancel"];
-        let text = "This app does not install Blender itself.";
+        let text = "Only opening objects in Blender and its still pictures need it; everything else works \
+                    without. Blender is free, and this app does not install it.";
         match self.chooses("Blender was not found", text, &buttons) {
             Some(0) => self.locates(0),
             Some(1) => self.opens_folder(Path::new(PAGE)),
@@ -402,6 +416,7 @@ impl State {
         }
         let Some(shelf) = self.shelf_of(which) else { return };
         let (programs, to, of) = (self.programs(), self.saves_to(which), self.on_show());
+        let lacks = programs.lacks().filter(|_| what == What::Opens);
         // What is saved in Blender is compared with the object as the game has it
         // (project::compared).
         let picks = if what == What::Draws { self.picks_on_show() } else { Picks::default() };
@@ -415,6 +430,10 @@ impl State {
         self.starts(&name, "", made, move |works| {
             hands_over(&shelf, (&file, (&of, picks), what), &programs, &to, works)
         });
+        // Not before: a job begins with an empty line.
+        if let Some(own) = lacks {
+            self.say(format!("Without {own}: Blender gets the finished model"));
+        }
     }
 
     /// Open a scene in Blender that was saved there.
@@ -451,8 +470,13 @@ mod tests {
     #[test]
     fn the_page_says_what_is_there() {
         let mut own = Programs::default();
-        assert_eq!(own.line(0), (String::new(), "Missing"));
+        assert_eq!(own.line(0), ("To open objects in it".into(), "Optional"));
         assert_eq!(own.line(3), (".prp, .a7m".into(), "Optional"));
+        assert_eq!(own.lacks().as_deref(), Some("rdm4 and texconv"));
+        own.places[1] = Some("rdm4-bin.exe".into());
+        assert_eq!(own.lacks().as_deref(), Some("texconv"));
+        own.places[2] = Some("texconv.exe".into());
+        assert_eq!(own.lacks(), None);
         assert_eq!(own.addon(&THEMES[0]).0, "Launch Blender offers the download page");
         own.places[0] = Some(r"C:\Blender Foundation\Blender 5.3\blender.exe".into());
         assert_eq!(own.addon(&THEMES[0]).0, "Add-on is checked when Blender starts");

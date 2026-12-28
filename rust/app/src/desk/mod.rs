@@ -583,15 +583,17 @@ pub struct Desk {
     state: Box<State>,
 }
 
-/// For a test: the program starts as on a computer without the games.
+/// For a test: the program starts as on a computer where no launcher knows a game. A folder that the
+/// settings name counts all the same.
 const NO_GAMES: &str = "--no-games";
 
 /// Where the games are: first what the user chose, then what the launchers say. The first one of
 /// each game is the one that is read.
 fn installed(kept: &Kept) -> Vec<(Which, PathBuf)> {
-    if std::env::args().any(|own| own == NO_GAMES) {
-        return Vec::new();
-    }
+    let launchers = match std::env::args().any(|own| own == NO_GAMES) {
+        true => Vec::new(),
+        false => installs::all(),
+    };
     let own = [Which::Anno1800, Which::Anno117].into_iter().filter_map(|which| {
         let folder = PathBuf::from(kept.get(&format!("{FOLDER_OF}{}", is(which)))?);
         // One that is not recognised was named by the user when it was chosen.
@@ -601,7 +603,7 @@ fn installed(kept: &Kept) -> Vec<(Which, PathBuf)> {
         (installs::which(&folder) == Some(which)).then_some((which, folder))
     });
     let mut found: Vec<(Which, PathBuf)> = Vec::new();
-    for own in own.chain(installs::all()) {
+    for own in own.chain(launchers) {
         if !found.iter().any(|one| installs::is_same(&one.1, &own.1)) {
             found.push(own);
         }
@@ -2058,9 +2060,10 @@ impl State {
             return Vec::new();
         }
         if self.installs.borrow().is_empty() {
-            let detail =
-                "Choose the folder of Anno 117 or Anno 1800 (the one with \"maindata\" in it).";
-            let choose = (Kind::Accent, "Choose the game folder…".into(), Does::GameFolder);
+            let detail = "Choose the folder of Anno 117 or Anno 1800: the one with \"maindata\" \
+                          in it.\nIn Steam: right-click the game, Manage, Browse local files.\n\
+                          In Ubisoft Connect: the game, Properties, Open folder.";
+            let choose = (Kind::Accent, "Choose game folder…".into(), Does::GameFolder);
             page.start(free, ("No game found", detail), &[choose], &[]);
             return Vec::new();
         }

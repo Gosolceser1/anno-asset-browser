@@ -144,7 +144,8 @@ impl State {
             rows.push(match &programs.places[tool] {
                 Some(own) if own.is_file() => row(name, Status::Good, own.display().to_string()),
                 Some(own) => row(name, Status::Bad, format!("missing: {}", own.display())),
-                None => row(name, Status::Doubtful, "not found; Tools > Locate"),
+                // Nothing is wrong without it: only what goes to Blender uses it.
+                None => row(name, Status::Good, "not found; only what goes to Blender needs it"),
             });
         }
         let installs = self.installs.borrow();

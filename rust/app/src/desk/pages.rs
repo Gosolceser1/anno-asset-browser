@@ -120,7 +120,7 @@ impl Page<'_> {
         rows: &[Row],
     ) -> i32 {
         let (letters, theme) = (self.letters, self.theme);
-        let lines = letters.lines(detail, WRAP);
+        let lines = letters.lines(detail, letters.scaled(WRAP));
         let (heading, line) = (letters.line_of(Font::Title), letters.line);
         let [across, down] = TILE.map(|own| letters.scaled(own) + 2 * AROUND_TILE);
         let down = down + line + 4;
@@ -355,11 +355,7 @@ impl Page<'_> {
             let (text, state) = now.programs.line(tool);
             line.end(Kind::Button, "Locate…", look(Task::Locates(tool)));
             line.right -= 8;
-            let color = match state {
-                "Ready" => theme.fine,
-                "Missing" => theme.fails,
-                _ => theme.soft,
-            };
+            let color = if state == "Ready" { theme.fine } else { theme.soft };
             line.end(Kind::Label(Font::Heading, color, Side::Right), state, None);
             let at = now.programs.places[tool].as_ref();
             let at = at.map_or("Not found".into(), |own| own.display().to_string());
