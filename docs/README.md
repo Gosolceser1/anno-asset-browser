@@ -139,7 +139,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 |---|---|---|
 | [`ANNO117-ENGINE-MAP.md`](anno117/engine/ANNO117-ENGINE-MAP.md) | ANNO 117 — engine architecture and reconstruction map | 1,584 |
 | [`arrow-flight.md`](anno117/engine/arrow-flight.md) | Anno 117: how an arrow flies | 133 |
-| [`data-loading-speed.md`](anno117/engine/data-loading-speed.md) | Anno 117: how the engine makes its data fast | 2,116 |
+| [`data-loading-speed.md`](anno117/engine/data-loading-speed.md) | Anno 117: how the engine makes its data fast | 2,117 |
 | [`fire-incident.md`](anno117/engine/fire-incident.md) | Anno 117: how a fire incident is shown | 31 |
 
 ### `anno117/engine/managers/`
@@ -270,7 +270,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 | [`ANNO1800-RDA-SCAN.md`](anno1800/engine/resources/ANNO1800-RDA-SCAN.md) | Anno 1800: full RDA archive scan (2026-12-02) | 368 |
 | [`ANNO1800-READER-INVENTORY.md`](anno1800/engine/resources/ANNO1800-READER-INVENTORY.md) | Anno 1800: engine reader inventory (2026-12-02) | 769 |
 | [`ANNO1800-SOUND-MAP.md`](anno1800/engine/resources/ANNO1800-SOUND-MAP.md) | Anno 1800 Sound Map (Wwise banks and media) | 17 |
-| [`ANNO1800-STREAMING-MAP.md`](anno1800/engine/resources/ANNO1800-STREAMING-MAP.md) | Anno 1800 island page streaming map | 128 |
+| [`ANNO1800-STREAMING-MAP.md`](anno1800/engine/resources/ANNO1800-STREAMING-MAP.md) | Anno 1800 island page streaming map | 129 |
 
 ### `anno1800/engine/runtime/`
 
@@ -337,12 +337,12 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 |---|---|---|
 | [`animation-and-feedback.md`](shared/fixes/animation-and-feedback.md) | Animation and feedback actors (Anno 1800 + Anno 117) | 635 |
 | [`app-and-tools.md`](shared/fixes/app-and-tools.md) | App, UI and tools (Anno 1800 + Anno 117) | 1,615 |
-| [`assets-and-packages.md`](shared/fixes/assets-and-packages.md) | Assets, files and packages (Anno 1800 + Anno 117) | 489 |
+| [`assets-and-packages.md`](shared/fixes/assets-and-packages.md) | Assets, files and packages (Anno 1800 + Anno 117) | 490 |
 | [`blender-and-export.md`](shared/fixes/blender-and-export.md) | Blender and export (Anno 1800 + Anno 117) | 171 |
 | [`cloth-and-plants.md`](shared/fixes/cloth-and-plants.md) | Cloth, wind and plants (Anno 1800 + Anno 117) | 920 |
 | [`ground-water-and-placement.md`](shared/fixes/ground-water-and-placement.md) | Ground, water and placement (Anno 1800 + Anno 117) | 620 |
 | [`particles-and-effects.md`](shared/fixes/particles-and-effects.md) | Particles and effects (Anno 1800 + Anno 117) | 2,854 |
-| [`performance.md`](shared/fixes/performance.md) | Performance (Anno 1800 + Anno 117) | 1,269 |
+| [`performance.md`](shared/fixes/performance.md) | Performance (Anno 1800 + Anno 117) | 1,270 |
 | [`rendering-and-materials.md`](shared/fixes/rendering-and-materials.md) | Rendering and materials (Anno 1800 + Anno 117) | 1,096 |
 | [`sound.md`](shared/fixes/sound.md) | Sound (Anno 1800 + Anno 117) | 3,423 |
 
