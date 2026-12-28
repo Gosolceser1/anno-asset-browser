@@ -650,7 +650,7 @@ release queues → poll async); 10 `0x141d5ab60` `RetireUploads` (ring `+0x520..
 **`CreateTextureObject`** (`CTexture12` 0x198); 21 `0x141d5b0a0` alloc 0x178; 22 `0x141d5b0d0` alloc 0x58; 24
 `0x141d5b120` **`PurgeUnused`** (drains `+0x480`, `0x141ec12c0` per texture, clears `+0x4b8/+0x4d0/+0x4e8/+0x500`); 26
 `0x141d5b2d0` **`ReleaseTexture`** (deferred free of `tex+0x30` into `+0x518`, then `0x141ec1670`). Interface
-`0x1451f33e0` (object `+0x8`): `[5] = 0x141d5acf0` readback copy (guard `iVar1-1 < 0x12c00000` = 300 MiB), `[6] =
+`0x1451f33e0` (object `+0x8`): `[5] = 0x141d5acf0` readback copy (guard `iVar1-1 < 0x12c00000` = 300 MiB), `[6] = — confirmed 2026-12-27 (job 71): worker job 0x141fbf250 calls [owner+0x18] (ready 0x141d5ac90, 300 MiB guard 0x141d5acab), [owner+0x28] (copy 0x141d5acf0 -> 0x141d5ad48 jmp 0x1443d82b0), and [owner+0x70] at 0x141fbf2d3 -> 0x141ebd710 (DDS parse 0x141db9090 at 0x141ebd80c) on a Base worker; 0x141f240 is ret inside 0x141fbf1d0 (WRONG old worker name 0x141fbf240).
 0x141d5ad50`, `[3] = 0x141d5ac90`. Base vtable `0x1452068e0` slot 20 is `_purecall`-equivalent (`0x1443d7da0`) — resolve
 `CreateTexture` through the derived `0x1451f3300`.
 
@@ -741,7 +741,7 @@ Then a 0x70-byte budget tracker (vtable `0x1451f21b0`) with per-tier "recently u
 
 **Upload admission** — `CTextureManager12::UploadPendingTextures` `0x141d5b340`: `budget = ctx->memInfo[0]; used =
 ctx->memInfo[2]` (`ctx = *(device+0x330)+8, +0x50`); `limit = budget - 0x1400000` (`0x141d5b3c1`); newest first, admit
-while `used + size <= limit`. `0x1400000` = **20,971,520 bytes (20 MiB) headroom** is the only hard admission constant.
+while `used + size <= limit`. `0x1400000` = **20,971,520 bytes (20 MiB) headroom** is the only hard admission constant. — confirmed 2026-12-27 (job 71): raw 0x141d5b3c1 49 81 EE 00 00 40 01 sub r14,1400000h; admission 0x141d5b3f6 add rcx,rbp / 0x141d5b3f9 cmp rcx,r14 / 0x141d5b3fc ja; lists +0x4b8 (0x20-B entries) and +0x438 (0x10-B entries); submits job 0x141d5b564 call 0x1400ca070 (body UNKNOWN); completion 0x141d5ad50 pushes 0x20-B entries to +0x4b8 (no DDS call there).
 
 **Residency accounting** — `CTexture12::ComputeTotalSizeBytes(mipCount)` `0x141dba420`: `pixels = w*h*depth*arraySize`;
 `total = (int)(pow(4.0, mips) * pixels * bpp[format] + 0.5)`; `for i in 1..mips-1: total += (int)(total / pow(4.0, i))`;
@@ -754,7 +754,7 @@ decremented in `PollAsyncLoads` `0x141d5b7b0` by `ComputeTotalSizeBytes(tex, 2 -
 `+0x200/+0x208`; LRU lists (16-byte entries) `+0x438`, `+0x450`, `+0x468`; pending-release `+0x480..+0x488` (pushed by
 `0x141dcf6f0`, `0x141dceec0`; drained by `PurgeUnused`, which unlinks from `+0x4b8`, `+0x4d0`, `+0x4e8` (0x20-byte) and
 `+0x500` (0x28-byte)); deferred free ring `+0x520/+0x528/+0x530/+0x538` freed at `engine->frame >= submitFrame + 2` (fixed
-**2-frame** deferral); frame-fenced list `0x141d5b580` moves `+0x4e8`/`+0x468` into `+0x500` stamped with
+**2-frame** deferral); frame-fenced list `0x141d5b580` moves `+0x4e8`/`+0x468` into `+0x500` stamped with — confirmed 2026-12-27 (job 71): 0x141d5ab8f mov esi,[rax+3e8h]; 0x141d5abd0 add eax,2; 0x141d5abd3 cmp eax,esi; 0x141d5abd5 ja.
 `CStagingTexturePool+0x578` and pushes `+0x4a0` into the pool free list `+0xd0`.
 
 **Eviction** — no size-driven LRU eviction found. Released only by refcount → 0 (`DestroyTexture`, from `PurgeUnused` and
