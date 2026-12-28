@@ -1130,7 +1130,13 @@ beginning: so `renderer+0x938` was `smaa+0xd0`.
     *Waits:* the reader of `files` (F0b, 13 objects). Read the marks under job 82 first.
     *Wanted:* (a) from the fields of `WorkAreaPath/AreaPathConfig` to the places and turns of the pieces, as the instructions have it; (b) what is drawn where a piece has no partner; (c) which cfg each piece is.
     *Record in:* the part of job 82.
-Queue: no open jobs (closed 83, 84, 85 on 2026-12-27; 86, 87, 88 on 2026-12-28). No open job waits for another.
+89. `[ ]` **Anno 1800: the flat picture of a street under a building or on a bridge** (from `files`, F13; from the main chat, 2026-12-28, 01:45).
+    *Waits:* `rust/files/src/quay_1800.rs`, then the ground of `drawing`. Today the street is missing and the object says so.
+    *What one sees then:* the paving of 7 floor pieces of the hacienda and the road on 4 bridges (bridge_train_01, bridge_stone_road_01, bridge_dirt_road_01, africa_bridge_stone_01).
+    *Known (leads, read again):* the choice of picture and turn is read at 0x140c68f00 and 0x140c6a3c0; the mapping is `data/config/street/streetdecal.txt.bin`. Job 85 gave the same step for the quay: read its marks (the turn goes against the clock).
+    *Wanted, for a street WITHOUT a .cfg (assets 24774, 101383, 101385, 101588, 18270):* (a) which tags of the Street asset name its picture or pictures; (b) how picture number, rows and columns (all five: 9 x 4) and the turn become the piece of the picture; (c) on which height, size and mesh it is laid; (d) which material or shader draws it; (e) which of its pictures lies on a bridge.
+    *Record in:* `docs/anno1800/engine/rendering/ANNO1800-TERRAIN-MAP.md`, beside job 80 and 85.
+Queue: 89 (from the main chat, 2026-12-28, 01:45). Five points: a subagent for (a)+(e), one for (c)+(d), (b) yourself.
 (The remark that stood behind the queue until 2026-12-27, 17:45, about who asked for which job: 66 and 65 are from the main chat, 2026-12-27, out of the Known problems of the change log; 64 is from the main chat, 2026-12-27: the first job under the user's rule that what is decoded already is read again; 63 and 62 are from the main chat, 2026-12-27: the user asked how the wind's direction changes in the game; 61 and 60 are from the archives chat, 2026-12-27; 59 and 58 are from the main chat, 2026-12-27: the user saw tearing; 56, 55 and 54 are from the archives chat; 53 is from the renderer chat; 52 is from the main chat; 51 and 50 are from the optimizations chat; 49 is from the main chat for the archives chat; 43 to 48 are from the chat for people, breaking and cloth, 2026-12-27: what one sees first stands first.)
 
 ### Old table of gaps: to look things up, not to work on
