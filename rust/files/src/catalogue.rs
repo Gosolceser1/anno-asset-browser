@@ -406,8 +406,13 @@ fn sign(name: &str) -> Option<char> {
 
 /// Some names have line breaks for the place where the game shows them.
 pub(crate) fn one_line(text: &str) -> String {
+    let text: String = text.chars().filter(|&own| own != MAY_BREAK).collect();
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
+
+/// ZERO WIDTH SPACE of Unicode: in the Japanese, Korean and Chinese texts of Anno 117 it says between words where a line
+/// may break. Nobody types it, so that a name with it would not be found.
+const MAY_BREAK: char = '\u{200b}';
 
 /// The texts by their numbers: Anno 117 calls these LineId, Anno 1800 GUID.
 pub(crate) fn texts(text: &str) -> HashMap<&str, String> {
@@ -773,7 +778,14 @@ impl Catalogue {
         match other {
             Some((all, Ok((file, own)))) => {
                 let [missing, empty] = tell(&mut things, &texts(&own), |id, english| stands_in(all, id, english));
-                names_told = Some(format!("{file}: {missing} names are not there, {empty} are empty and stay English{}", if all.missing("").is_none() { ", and so do the missing ones: what the game shows for them is not known" } else { "" }));
+                names_told = Some(match all.missing("") {
+                    Some(_) => format!("{file}: {missing} names are not there, {empty} are empty and stay English"),
+                    // An empty text of Anno 117 has no end of its own, so both are the same here.
+                    None => format!(
+                        "{file}: names without a text: {}. They stay English: what the game shows for them is not known",
+                        missing + empty
+                    ),
+                });
             }
             Some((_, Err(why))) => names_told = Some(format!("NOT FOUND, so the names are English: {why}")),
             None => {}
@@ -1180,6 +1192,11 @@ mod tests {
     }
 
     #[test]
+    fn a_place_where_a_line_may_break_is_no_letter() {
+        assert_eq!(one_line("\u{200b}燕麦\u{200b}农场  2"), "燕麦农场 2");
+    }
+
+    #[test]
     fn another_language_has_the_same_rows_and_both_names_answer() {
         let mut assets = [
             asset(1, "a_01", "Farm", "data/a.cfg"),
@@ -1211,6 +1228,71 @@ mod tests {
         assert_eq!(names("barn"), ["No 3"]);
         // One without a text keeps its inner name.
         assert_eq!(names("d 01"), ["D 01"]);
+    }
+
+    /// Anno 117: the names of 20 objects in each language that it ships, beside the lines of the game's own files; and what
+    /// falls back on the English name.
+    #[test]
+    #[ignore = "needs Anno 117"]
+    fn each_language_of_117_has_the_names_of_its_own_file() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            if game.which != Which::Anno117 {
+                continue;
+            }
+            let all = Languages::read(&game).unwrap();
+            let english = Catalogue::read_in(&game, None).unwrap();
+            let mut asked: Vec<(i64, String, String)> = english
+                .things
+                .iter()
+                .filter(|own| own.rank != Rank::Other && !own.said[0].is_empty())
+                .map(|own| (own.guids[0], own.said[0].clone(), own.name.clone()))
+                .collect();
+            asked.sort();
+            let step = asked.len() / 20;
+            let asked: Vec<_> = asked.into_iter().step_by(step).take(20).collect();
+            assert_eq!(asked.len(), 20);
+            let mut languages = 0;
+            for language in all.shipped(&game) {
+                let file = all.file(language);
+                let text = String::from_utf8(game.bytes(&file).unwrap()).unwrap().replace('\r', "");
+                let own = Catalogue::read_in(&game, Some((&all, language))).unwrap();
+                let (mut from_file, mut stays) = (0, Vec::new());
+                for (guid, id, english) in &asked {
+                    let shown = &own.things.iter().find(|own| own.guids.contains(guid)).unwrap().name;
+                    // The line of the file itself, without `texts`.
+                    let line = text.split_once(&format!("<LineId>{id}</LineId>")).map(|own| own.1);
+                    let line = line.and_then(|own| own.trim_start().strip_prefix("<Text>"));
+                    match line.and_then(|own| own.split_once("</Text>")) {
+                        Some((line, _)) => {
+                            let line = plain(&line.replace('\u{200b}', ""));
+                            assert_eq!(shown, &one_line(&line), "{language} {guid}");
+                            // Whoever types what one sees finds it.
+                            let typed = Query::of(shown).unwrap();
+                            let found = own.things.iter().any(|own| {
+                                own.guids.contains(guid) && typed.tier(own).is_some_and(|own| own < FAR)
+                            });
+                            assert!(found, "{language} {guid}: {shown} is not found by its name");
+                            from_file += 1;
+                        }
+                        None => {
+                            assert_eq!(shown, english, "{language} {guid}");
+                            stays.push(guid);
+                        }
+                    }
+                    println!("NAME\t{language}\t{guid}\t{id}\t{shown}");
+                }
+                let of_file = texts(&text);
+                for own in &english.things {
+                    if !own.said[0].is_empty() && of_file.get(own.said[0].as_str()).is_none_or(String::is_empty) {
+                        println!("STAYS ENGLISH\t{language}\t{:?}\t{}\t{}", own.guids, own.said[0], own.name);
+                    }
+                }
+                languages += 1;
+                println!("LANGUAGE\t{language}\t{file}\t{from_file} of 20\t{stays:?}\t{:?}", own.names_told);
+            }
+            assert_eq!(languages, 12);
+        }
     }
 
     /// Each language of both games: the rows are those of the English list, and what the second file costs.
