@@ -298,7 +298,10 @@ of the 208. Python: `format_report` in `package_debug.py`; the numbers behind a 
 | Hidden by the playing sequence (12) | Hidden while this plays, by name (12) | gunboat 3 (one of them ×6), trireme 8, each with its reason | SAME, other name |
 | Skipped/limited entries (12): effects | Effects that are off, by name (12) | gunboat 14: twelve lines and "… 2 more" | SAME for effects that are off |
 | Skipped/limited entries: ground pictures that draw nothing (`cOpacity 0`) | Known and not drawn yet (12) | birdscat 1, with the reason | MENDED: the picture's own log told it, the report did not |
-| Skipped/limited entries: props that the dice did not pick | – | – | **MISSING IN RUST**: which prop of a container is not shown is not told (`files/src/parts.rs`, `picked`) |
+| Skipped/limited entries: props that the dice did not pick | Props that the dice left out, by name (12) | restaurant_table_01 (Anno 1800) 6, residence_tier05_03_02 12; asked in a terminal the dice fall anew | SAME, other name |
+| – | Put on it by the game (20): guns, soldiers, parts of ships, crowds, each file with its places | battle_cruiser (a skin) 3, roman_tower_01 16, roman_gate 20, kontor_01 1 | ONLY IN RUST |
+| – | To know about them | the skin: whose guns it has; tower and gate: what the game hides out of combat | ONLY IN RUST |
+| – | Not put on it | airship_landing_platform_v1 1: "1 turrets, places for 0" | ONLY IN RUST |
 | Skipped/limited entries: more parts or deeper files than its limit | – | – | not needed: Rust has no limit of parts |
 | – | Lights that cannot be read, by name (12) | never filled | ONLY IN RUST, not seen |
 | – | Cannot be read (20) | never filled | ONLY IN RUST, not seen |

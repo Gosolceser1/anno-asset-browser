@@ -39,6 +39,7 @@ mod marked;
 mod menus;
 mod missing;
 mod motions;
+mod mounted;
 mod near;
 mod note;
 mod outline;
