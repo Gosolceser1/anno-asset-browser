@@ -411,7 +411,8 @@ pub(crate) fn one_line(text: &str) -> String {
 }
 
 /// ZERO WIDTH SPACE of Unicode: in the Japanese, Korean and Chinese texts of Anno 117 it says between words where a line
-/// may break. Nobody types it, so that a name with it would not be found.
+/// may break. Nobody types it, so that a name with it would not be found. It says nothing else in any text, so the names
+/// of Anno 1800 go without it too.
 const MAY_BREAK: char = '\u{200b}';
 
 /// The texts by their numbers: Anno 117 calls these LineId, Anno 1800 GUID.
