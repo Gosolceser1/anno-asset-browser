@@ -23,6 +23,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - View > Work area and trees: a woodcutter, hunter or planter with the ground it works on, tile by tile, and in Anno 1800 the trees of its region, planted as the game plants them.
 - A click on a line of the Info panel copies it.
 
+- Sailing ships of Anno 1800 behave as in the game: under way every sail is full of its own wind, at rest the sails are taken in, and they roll up and let out when the sequence changes.
+- The heap of a building that fell smokes, as its ruin does in the game.
+
 ### Changed
 - The water of objects is lit as each game's own shader does it.
 - In the hologram shows lamps shine only where the building is real already.
@@ -30,12 +33,16 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - What is mounted on an object plays the object's own sequence and starts nothing where it has none, as both games do: 40 objects of Anno 1800 and 103 of Anno 117 change (the courthouse's crane, the coliseum's spectators).
 
 ### Fixed
+- The player bar shows the true length of an object's animation, also where its mounted files run longer.
+- What broke into chunks falls instead of hanging in the air; people brace themselves in the whirlwind.
 - In "Blown up" the flames stay on their torches.
 
 ### Faster
 - Very large buildings are ready sooner: the Hippodrome opens about 9 % sooner (one step of making it took about 0.9 s, now 0.05 s).
 
 ### Known problems
+- In "Blown up" a person can still lose parts or vanish (the elephant's handler); the mend is being checked.
+- Sails of Anno 117's ships are not done the game's way yet.
 - 14 crop farms of Anno 117 ship only the border of their fields: their switch is grey.
 - The trees in a work area of Anno 117 are not drawn yet.
 - The giant dromedary of Anno 117 opens without its animal (its files say so); the other sequence in the player bar has it.
