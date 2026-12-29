@@ -1,7 +1,7 @@
 //! The numbers of Anno 117's cloth, each from the instruction that loads it (addresses of the analysed build): the
 //! step 0x14230fae0, its forces 0x1425322c0, the frame 0x14acd624c, the levels 0x14acf7278 and 0x14230bdc0, the
 //! shapes 0x14231190c and 0x142314d91, the simulations that pieces share 0x14acbb891.
-use super::{Blowing, Gust, Rules, Tears};
+use super::{Blowing, Gust, Marks, Rules, Tears};
 use crate::game::Which;
 use crate::operands::{loads, place, written};
 use crate::program::Program;
@@ -63,6 +63,7 @@ pub(super) fn read(program: &Program) -> Option<Rules> {
         clear,
         shared: shared as usize,
         tears: tears(program)?,
+        marks: Marks::read_117(program)?,
         own_until: own_until(program)?,
     })
 }

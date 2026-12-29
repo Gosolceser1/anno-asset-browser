@@ -621,6 +621,12 @@ All PROVEN in the installed `Anno1800.exe` and the shipped `ghost.fx`, unless a 
 
 ### Job 110 (Anno 1800), own piece (b): shader path, constants, writers and formulas of blueprint and ghost looks (re-read 2026-12-28, installed exe raw `short`/`code` + shipped shaders extracted today)
 
+confirmed 2026-12-28 by `checks`, read again in the shipped `ghost.fx` and `functions.fxh`: `psDiffuse` (no tint by the colour, the line
+is commented out), `psGhostLines` with (true, false, 6.0, 0.0, 0.25), `GhostFlash`, `GetCloudNoise`, `ConstructionDeform`, the state
+blocks; in the exe the colour with bit 19 (0x14106676b to 0x141066782), the way of the colour word (0x141caa8cb to 0x141caa8d7) and the
+time (0x141e3bc12). Missing in the formula of the lines: before the colour is multiplied by its alpha come `ApplyUndiscovered` and
+`ApplyScattering` (the haze); Anno 117 has only the first. NOT read again: `psGhostSolid`, its grid, and the outlines.
+
 **Re-read of the 2026-12-26 section above:** the technique order 0..24 (`ghost.fx`), the kind->techniques map
 `0x141d8c5e0`, the pass order `0x141e3b140`, the plan colour reader `0x1410664a0`, the kind rules of `0x141caa610`,
 the durations and the shader constants are all confirmed in today's exe/shipped files. Details and additions:
@@ -730,10 +736,234 @@ the durations and the shader constants are all confirmed in today's exe/shipped 
   `arg4` 0..17 (raw `short` shows branches 0,1,3..17; 2 no techniques; branch 15/16 = BluePrint pairs per old note);
   pass order `0x141e3b140` calls `0x141e3b250` for technique ids 15,6,0,1,7,5,8,9,10,12,11,16,17,18,20,22,21,23,24
   (raw, 19 calls, confirmed old list). *What:* the exe fills per-pass sorted lists of ghost instances by technique.
-- **UNKNOWN (b):** exact source of the colour word fed into param3.x (`s_104` at `0x141e3bb3b` from `i[q[arg3]+0xac]`;
-  the old lead `record+0x2C` was not traced to this read in this pass); whether the compiled `.fxo` of BluePrintBody
-  differs from the shipped source (source has no RGB tint); meaning of `1/lineWidth` exponent form in `psGhostSolid`'s
-  `grid` is copied as written.
+- **Colour word link (resolved 2026-12-28, job 110a):** the colour word in `param3.x` comes from `node+0xac` read at
+  `0x141e3bb3b` and stored at `0x141e3c0fa`; `node+0xac` is copied by the model draw node `0x141caa610` from the state
+  record's ghost colour `state+0x2C` (`0x141caae...`; `i[arg1+0xac] = ...`), so the record colour `+0x2C` IS the source —
+  old lead `record+0x2C` confirmed.
+- **UNKNOWN (b):** whether the compiled `.fxo` of BluePrintBody differs from the shipped source (source has no RGB tint);
+  meaning of `1/lineWidth` exponent form in `psGhostSolid`'s `grid` is copied as written.
+
+#### Job 110 (Anno 1800), own pieces (a) and (c): flags/state of blueprint and placing ghost, and the building site (2026-12-28; subagent 110A + own raw checks)
+
+confirmed 2026-12-28 by `checks`, read again in today's exe: the usual state 0x47 (0x140c0d073); blueprint = (bit 5 or automatic) and
+not bit 6 (0x1408c4b22), then 0x66 in place of 0x47 (0x1408c4b33); the state 66 of 0x14026faf0; bit 1 of +0x29 (0x140c1d106); the
+effect of a site: 600 ms usual, the delay (0x14106a894), the dust, the long one when a side is at least 1.3 times the other
+(0x141cc43e1 to 0x141cc4598); the pulse of 750 ms while one places (0x140b34059).
+WRONG, 2026-12-28: `b[comp+0x28]&0x80` is no third way to the blueprint's look. 0x1410665ff sets the bits 0x80040000 there, not bit 19,
+and leaves by 0x14106663e or 0x141066648 to 0x1410667c3, past 0x141066782: the colours are those of the component's own block. Only
+state bit 5 and bit 1 of +0x29 lead to 0x14106672b.
+WRONG, 2026-12-28: the delay is not `obj+0x44` but +0x44 of the Mesh property itself (arg1 of 0x14106a7b0), times 45.
+NOT read again: the monuments, the sequences while building, the modules' build command.
+
+##### (a) What marks a blueprint and a placing ghost, and who sets it
+
+- **Game-object state word: `CGameObject +0x58` "StateBits" (32-bit).** `Create 0x140c0cfe0` stores arg10 at
+  `0x140c0d0fe`; default **`mov dword [arg1+58h],71`** at `0x140c0d073` (`0x47` = bits 0,1,2,6). **Bit 5 (`0x20`) =
+  Blueprint.** `ChangeState 0x140c13f10`: `cmp dword [rcx+58h],edx / je` at `0x140c13f3a..3d`; `mov [rdi+58h],r15d` at
+  `0x140c13f94`; `test sil,20h` at `0x140c14253` and `test byte [rdi+58h],20h` at `0x140c1425d`; when bit 5 goes from
+  old to new it builds `BlueprintStateChangedEvent` (`0x14510cfc8`; `lea rdx` bytes `48 8D 15 91 8C 4F 04` at `0x140c14330`,
+  length 0x1A at `0x140c1432a`) and publishes it; same event on create with bit 5 (`0x140c0d6f8`, `0x140c0d8d9`) and
+  destroy with bit 5 (`0x140c14e93`). Normal state **71 (0x47)**, blueprint **102 (0x66 = Visible+BPP+Blueprint+
+  AllowSelectable; bit 5 set, bit 0 clear vs 71).** Persistence: island/object serializer `0x140c102a0` reads/writes tag
+  `"StateBits"` (`0x14510d110`) to/from `+0x58` (`0x140c110a3`, `0x140c110d7`; default `71` passed to Create at
+  `0x140c111bb`); save-record serializer `0x141a051e0` also writes `"BlueprintState"` u16 (`0x145134bd8`, record `+0xc`).
+  Inherited on remake/copy/upgrade: `0x14026d190` reads old `+0x58` at `0x14026d4eb`, calls `0x14088ae60` at `0x14026d54c`
+  with `102` if bit5 else `71`, and syncs work-area member byte at `0x14026d6cb..d7`. *Meaning:* every object carries
+  StateBits; bit 5 marks a written plan (blueprint). *Viewer:* not used (Rust reads none of StateBits; `rust/files/src/plans.rs`
+  only colours/durations; `planned.rs` own looks). *Finds again:* strings `"StateBits"`, `"BlueprintState"`,
+  `"BlueprintStateChangedEvent"`; bytes above.
+- **Who decides a blueprint: `CObjectCommandManager::BuildGameObject 0x1408c3e30` (5816 B)** (arg8 build flags):
+  1. explicit blueprint = bit 5: `t5 = (arg8>>5)&1` at `0x1408c4331` (bytes `8B F8 8B C6 C1 E8 05 24 01 89 85 C0 06 00
+     00` at `0x1408c4328`);
+  2. skip cost check if `arg8 & 4` (`0x1408c4338 test r15b,4 jne`) or `arg8 & 8` (`0x1408c4984 test r15b,8`);
+  3. otherwise pay `CBuildCost::Pay 0x140b22a60` at `0x1408c4ace`; if cannot pay: `test r15b,40h` at `0x1408c4a30` bytes
+     `41 F6 C7 40 75 19`: bit6 clear -> `0x1402ba940(..., "auto blueprint"@0x1450df888)` at `0x1408c4a42`, `mov sil,1` at
+     `0x1408c4a47` and jump `0x1408c4b22`; bit6 set -> log `"cannot afford in area {}"@0x1450df898` and fail;
+  4. final **`blueprint = (bit5 | auto) & ~bit6`** at `0x1408c4b22..2d` (`eax=flags>>6; not al; and sil,al`);
+  5. state choice at `0x1408c4b33..3d`: bytes `BB 47 00 00 00 B8 66 00 00 00 0F 45 D8` (`ebx=0x47`, `eax=0x66`,
+     `cmovne ebx,eax`), then `0x14088ae60(..., ebx, 0)` at `0x1408c4b9f` creates 102 (blueprint) or 71; fires
+     `rdgs::events::BlueprintBuiltEvent` (`0x1450df8b8`) at `0x1408c4cf4` (`0x14004f350(&s_6e0, ..., 33)`).
+  Modules: module build command `0x140b30390` (called from `0x140b2d460`, `0x140b2e770`, `0x140b34ef0`,
+  `0x140b47cb0`): if `u8(v1)==0` adds blueprint to placement state (`40 84 FF 75 1A 41 83 CF 20 BA 0E 00 00 00 49 8B CE`
+  at `0x140b304f3..508`); v1 = byte `CBuildModeManager+0x74` (`0x140871260` ctor vtable `0x1450ec050`, byte init 0 at
+  `0x1408712ee`, zeroed by setter `0x140872400` at `0x1408726f0`) else `0x140783ab0(session, assetGuid)`.
+- **Placing ghost / build-mode object:** `0x14026faf0` (called from `0x14026f870` at `0x14026fa5a/fa8b` and from
+  `0x140b0bc80` "CreateInitialKontor" at `0x140b0c261/c288`) creates an object with **state 66 (`0x42` = bits 1,6; bit0
+  and bit5 clear)** via `0x14088ae60(..., 66, 0)` at `0x14026fcd2`, puts it on area list `q[arg1+0x48]+0x50`, updates
+  trees `0x14026c340`, calls `0x140c1d0c0(obj,1)` at `0x14026fd15` forcing blueprint look. Exact build-mode role besides
+  state 66 + forced look: UNKNOWN.
+- **Renderer side (`CPropertyMesh` flags `comp+0x28..0x2b`, reader `CPropertyMesh::UpdateState 0x1410664a0`, called from
+  `0x141066000`, `0x1410663d0`, `0x141064bc0`, `0x140daae30`):** outputs mask `arg2`, main colour `arg3`, ghost colour
+  `arg4`. Blueprint branch (bit 19 = `0x80000`) triggered by **any of**: owner `+0x58` bit5 (`0x141066651..5a: mov ecx,[rax+58h];
+  shr ecx,5; test cl,1; jne 0x14106672b`), `b[comp+0x29]&2` (`0x141066660 test byte [rbp+29h],2`), or `b[comp+0x28]&0x80`
+  (`0x1410665f9..605 or ecx,80040000h`). Colour formula: `0x1400ea2a0()` Building -> region `0x140894470` -> entry
+  `0x142368600`; `idx = i16(w[entry+0x18])*3`; console `i[0x140401a70()+0x10]==1` -> `i[ColorConfig+idx*4+0x2E8]` else
+  `+0x2E4` (ColorConfig asset 140577 via `0x142019b90`); stored `arg4` (-> state `+0x2C`) and alpha `colour>>24`; then
+  **`or dword ptr [r14],80000h` at `0x141066782` bytes `41 81 0E 00 00 08 00`** (raw colour loads `0x141066761` console /
+  `0x14106676b` normal). Colour shipped: templates.xml line 9540 Meta BlueprintColor `1713274088 = 0x661E7CE8`;
+  assets.xml line 743285 asset 140577 Arctic `-937526040 = 0xC81E7CE8`. If colour block `q[comp+0x18]` exists and
+  `b[comp+0x2b]&1` and `i[block+0x30]!=0`, that colour overrides and mask gets bit31 (`0x141066798..7bc`).
+  **Setter of `comp+0x29 bit1`: `0x140c1d0c0(obj, arg2, arg3)` (128 B)** — raw `0x140c1d0e6..106`: if
+  `((b[comp+0x29]>>1)&1) != arg2` writes `b[comp+0x29] = (b & ~2) | (arg2<<1)`, calls `0x141066000(comp,1)` (render
+  commands 0x4F/0x52/0x55 at `0x141066173/18d/1a4`), also sets WorkAreaPath (387) byte `+0x10 = arg2` at `0x140c1d12d`
+  and calls `0x140de3a00 -> 0x14f6266b0`. Two callers only: **`0x140b33f90`** (build-mode preview tint: called from
+  `0x140b30b00` at `0x140b30b2c/0x140b30d24`; calls `0x140c1d0c0` at `0x140b34010`; sets `comp+0x2a bit3 = (arg3==0)` at
+  `0x140b3408d` -> mask `0x1000000`; pulse colour formula `f4 = sin(((time() % 750)/750 - 0.5) * 6.28318548)` at
+  `0x140b34059`, 750 at `0x14550def8`, 2pi `0x14550dc44`; cases arg3: 0 RED `(1,0.25,0.25,1)` at `0x140b340e8` const
+  `0x14550f460`; 1 `r=g=b=0.75-(f4+1)*0.25, a=1` at `0x140b340f6..d5`; 2 `(1, 0.75-(f4+1)*0.25, same, 1)` at
+  `0x140b340b9..d5`; 3 `(1, 0.4+(f4+1)*0.1, same, 1)` at `0x140b3410d..2e`; 5 GREEN `(0.8,1,0.8,1)` at `0x140b34130`
+  const `0x14550f580`; 4 owner vt3(381) + `0x1468bcf20` at `0x140b34152..78`; packed to AARRGGBB by `0x141067530(comp,
+  &colour)` at `0x140b3414b` into colour block `+0x38` (`0x1410675cd`), reset by `0x1410675f0(comp, arg3)` at `0x140b3417b`)
+  and `0x14026faf0` (state-66 object). Other flags read by `0x1410664a0`: `comp+0x28 bit4` hover (`0x140b2a630`
+  slot24 sets/clears at `0x140b2a753/803`, `0x140b2adbc..ae1b`; `0x140b47970` sets/clears at `0x140b479fa`) -> colour
+  `0x80808080`, mask `0x80000000`; `comp+0x29 bit2` asset IgnoreDamageDesaturation -> mask `0x8000`; `comp+0x29 bit5` ->
+  mask `0x400` + region colour `ColorConfig+idx*4+0xd4`; owner `+0x58 bit3` -> mask `0x20000`; colour block `+0x38` ->
+  bit31+colour, `+0x3c` -> 0x200, `+0x40` -> 0x1000 (`0x141066817..8d2`). *Viewer:* none used; own approximations in
+  `planned.rs`.
+- **UseGhostMode (build-mode feature fading existing buildings, separate):** asset 142880 "BuildmodeFeature", shipped
+  `Default;Street;Move;Tree`; reader `0x142082240` stores bitmask per build mode at feature `+0x34..`, plus
+  `MinimumAlpha +0x28`, `CheckRadius +0x2c`, `FadeDurationInMs +0x30`, `RemoveToolCanRemoveTrees +0x38`, `MultiMove +0x3c`,
+  `IgnoreBuildCosts +0x44`, `MaxHarbourAreaRenderCount +0x48`, `MultiPlaceGridRadiusMultiplier +0x4c`,
+  `MaxCosmeticModuleCount +0x50`; factory slot 55 `0x140872c80` (thunk `0x140872c40`) tests bit arg4 of `+0x34` at
+  `0x140872fa6..3075` and creates helper `0x140b41d80` (224 B, vtable `0x145106630`) stored manager `+0x58`; helper reads
+  fields `0x140b41efb..f26`; teardown/update `0x140b41fe0` from `0x140871f40`: skips owner+0x58 bit3 or Building
+  `+0x149 FadeOutInGhostMode == 0` (`0x140b420d6`), checks `(comp+0x28&5)==5`, bit4 clear, alpha 255
+  (`0x140b42318..2b`), queues fades; final write `comp+0x28 |= 4`, `comp+0x2e = -1/alpha`, `0x141066000`
+  (`0x140b4266f..7c`). Shipped `FadeOutInGhostMode` (Building): 9 uses, assets 601888..601898 `residence_tier04`.
+  Fade curve/thresholds UNKNOWN.
+- **Kind reaches the ghost techniques (`0x141caa610`, model draw node vtable `0x1451ee630` slot 11):** copies state
+  record to node: `d[node+0x70]=d[state]`, `i[node+0x78]=i[state+8]`, `i[node+0x8c]=i[state+0x1c]`,
+  **`i[node+0xac]=i[state+0x2c]`** (ghost colour2; colour link above), `i[node+0x90]=i[state+0x38]`,
+  `i[node+0x94]=i[state+0x30]`, `v[node+0x7c]=v[state+0xc]`. Kind is low 5 bits of `node+0x58` (entry `0x141caa620`
+  `& 0xfffffff2 | 0x12`, normal draw bit0). No running state (`state+0x3c & 1 == 0`): bit31 -> kind 0; bit19 -> kind 15
+  (`0x141caaf20..24`); bit18 -> kind 13; bits 8..14 -> kinds 3..10; else kind 18 + normal draw. With running state
+  (`state+0x3c |= 1`, record in node list at node+0x30; `t = 0x141c9bdf0(clock, start(+0x1c), length(+0x2c))` at
+  `0x141caa937`): switch on record type `b[record+0x18]`: **type 2 (being built): plan bit19 -> kind 16**
+  (`0x141caaee9: node+0x58 & ~0xf | 0x10`), **non-plan -> kind 1 with `node+0xac = -1`** (`0x141caaef4..f01`);
+  **type 3:** plan kind 15 with ghost alpha `(t7.alpha/255)*(1-t)*255` (`0x141caae1a..70`), non-plan normal draw alpha
+  `(1-t)`; **type 4** kind 10; **type 6 (ChangeGUID/upgrade)** kind 14 (`0x141caa971..975: &~0x11|0xe`); **type 5**
+  rotate/transform kinds 11/12; types 7/8 colour overlay in `0x141cc4a90`. Alpha fold: plan colour alpha multiplied at
+  `0x141caad27..68`. Added to draw list if `b[node+0x54]&1` or low5 != 0 (`0x141cab29a..2d9`). *Meaning:* picks ghost kind
+  and colour per frame; *viewer:* not used.
+- **Kind -> technique pairs (`0x141d8c5e0`, called from `0x141d8bff0` per model node `0x141cab300`, append `0x141d8c7c0`):**
+  0->{0,1}; 1->{2,3} (`0x141d8c636..63f`); 2->none; 3->{5}; 4->{8}; 5->{9}; 6->{10}; 7->{11}; 8->{12}; 9->{6}; 10->{7};
+  11->{13,14}; 12->{15,14}; 13->{16,17}; 14->{18,19} (`0x141d8c704..70d`); 15->{20,22} (`0x141d8c720..729`);
+  16->{21,23} (`0x141d8c73c..745`); 17->{24}; >17 none. (**Technique 4 GhostConstructionLines is never selected.**)
+  Technique order in shipped `ghost.fx`: 0 GhostSolid, 1 GhostLines, 2 GhostConstructionSolid, 3 GhostConstructionShadow,
+  4 GhostConstructionLines, 5 GhostOutline, 6 GhostLocked, 7 GhostUnlock, 8 GhostSimpleOutline, 9 GhostQuestOutline,
+  10 GhostCoSelectOutline, 11 GhostHoverOutline, 12 GhostUnderwaterOutline, 13 GhostCollapse, 14 GhostCollapseShadow,
+  15 GhostCollapseOutlined, 16 GhostHolographic, 17 GhostHolographicLines, 18 GhostUpgrade, 19 GhostUpgradeShadow,
+  20 BluePrintBody, 21 BluePrintConstruction, 22 BluePrintLines, 23 BluePrintLinesConstruction, 24 GhostUpgradeable.
+- **Frame passes/order:** **#20 Ghost Shadows** `0x141c39480` (callback `0x141c38c64`) draws techniques 14,3,19
+  (`0x141c39494..b3`); **#39 Opaque Ghost Effects** `0x141c39640` (`0x141c38ee3`) draws 13,2 (`0x141c39654..66`);
+  **#57 Ghost Transparent** `0x141c397b0 -> 0x141e3b140` draws 15,6,0,1,7,5,8,9,10,12,11,16,17,18,20,22,21,23,24 (raw
+  `0x141e3b140` list); dispatcher `0x141e3b250`, draw buckets `0x141e3b350`, `0x141e3bad0` writes `cbGhost` from node
+  values (`node+0xac` read at `0x141e3bb3b` -> `cGhostParam3.x` at `0x141e3c0fa`). *Meaning:* per-pass technique order and
+  buckets; *viewer:* own look stages in `planned.rs`, no engine pass order.
+
+##### (c) What a building site shows while it is built (models, sequence, order)
+
+- **Ordinary building: own model only, no scaffold asset.** `0x14106a8c0` starts timed visual state type 2 and
+  optional effects; no separate site model/asset is spawned. Start `0x14106a8c0(meshProperty, &centerDelta, delayMs,
+  useMoveDuration)` (1042 B; called from `0x14106a7b0` at `0x14106a894` and `0x14026d190` at `0x14026d66d`):
+  1. early return if `vt3(381)` = DistributionCenterMarker present (`0x14106a8f0`); resolve asset Mesh record
+     `0x14200f490(q[obj+0x18])` (`0x14106a916..921`); **duration** = `q[Mesh+0x30]` (`MoveEffectDuration`) if arg4 !=0
+     else `q[Mesh+0x20]` (**ConstructionEffectDuration**) at `0x14106a926..92e`. Mesh record offsets from reader
+     `0x1422b25a0`: `+0x20 ConstructionEffectDuration` (0x1422b2980, default 600 ms), `+0x28 DeconstructionEffectDuration`
+     (default 3000), `+0x30 MoveEffectDuration`, `+0x38 ChangeGUIDEffectDuration` (default 850), `+0x40
+     ConstructionEffectCfg` (`0x1422b29f4`), `+0x48 ConstructionEffectScale` (default 1), `+0x4c ForbidCollapseEffect`,
+     `+0x4d IgnoreDamageDesaturation`, `+0x50 GridHighlightEffect`, `+0x51 HeatEffect`, `+0x52 SetCompanyLogo`,
+     `+0x53 UnderwaterOutlineIfOwnedOrAllianceMember`, `+0x54 IsVisibleInTemplateMapImage`, `+0x55 SkyDayListener`.
+  2. gates: `i[mesh+0x10] != -1`; Building exists and `b[0x1400ea2a0()+0x49] != 0` (`0x14106a942..94b`); skip if
+     `vt3(315)` (property 0x13B Attackable) `b[+0x3c] & 4` (`0x14106a98e F6 40 3C 04`); skip if duration == 0
+     (`0x14106a993`).
+  3. calls **`0x141c59870(session q[0x1462d6d58], u16(region), objectId, type=2, &payload(center x,y,z), duration,
+     delay=arg3, colour=0xffffffff)` at `0x14106aa07`** (raw `41 B1 02` at `0x14106a9d9`, `[rsp+38h]=0xFFFFFFFF` at
+     `0x14106a9dc`, delay `[rsp+30h]` at `0x14106a9f4`, duration `[rsp+28h]` at `0x14106a9f9`).
+  4. **blueprints skip Cfg/grid** via `0x14106aa18: ((i[owner+0x58]>>5)&1)!=0 goto end` (state type 2 itself still
+     starts for blueprints).
+  5. optional `ConstructionEffectCfg` (Mesh `+0x40` non-null, `w[cfg]!=0`) spawns visual object
+     `0x141c58910(session, region, q[Mesh+0x40], payload, ..., scale f[Mesh+0x48], ...)` at `0x14106ab3a`; **0 shipped
+     assets set ConstructionEffectCfg**; `ConstructionEffectScale` only asset 132540 "Docklands_Orna_Barge" = 0.
+  6. optional grid highlight `b[Mesh+0x50]` -> `0x14106ab43..acab` uses vt3(274) and spawns grid effect with
+     `max(dx,dz)*2.5` (`2.5` at `0x14550dad0`); shipped only asset 113762 "FishShoal Kraken" sets 1 (no building).
+  - Wrapper `0x14106a7b0(meshProperty, arg2)` computes payload from object rotation `f[obj+0x4c] - 1.57079637`
+    (`0x14106a82e..85c`), **delay = `int(f[obj+0x44] * 45)`** (`0x14106a862..867`, 45 at `0x14550dd84`), passes arg2 as
+    useMoveDuration; callers `0x14088c330` at `0x14088c500`, `0x140b0ae40` at `0x140b0b13d`, `0x140c1cd60` at
+    `0x140c1cdcc`, `0x140cb8690` at `0x140cb8bee` (all arg2=0), `0x1410642c0` at `0x141064490` (arg2=1 MoveEffectDuration
+    after clearing `i[arg1+0x44]=0`).
+  - ChangeGUID/upgrade effect `0x14106ace0(meshProperty)` (called from `0x1410642c0` at `0x141064601`, `0x141090dd0`
+    at `0x141090e96`, `0x1414fe800` at `0x1414fead0`): reads `q[Mesh+0x38] ChangeGUIDEffectDuration` via `0x14200f490`
+    (`0x14106acff..ad07`), delay `int(f[obj+0x44]*30)` (30 at `0x14550dd38`), calls `0x141c59870(..., type=6, &payload,
+    duration, delay, 0xffffffff)` at `0x14106adeb`.
+  - Type 3 callers: `0x140cb1780` (from `0x140da83d0`, `0x141ae1c00`) calls `0x141c59870(..., type=3, &payload, 1000,
+    0, 0xffffffff)` with hardcoded **1000 ms** (`0x140cb182b`); consumer of Mesh `+0x28 DeconstructionEffectDuration`
+    not found today (UNKNOWN).
+- **Record maker/update:** `0x141c59870` (279 B) sends direct via vt6/7/8 if `q[renderMgr+0x70]+playerId*8` has object
+  (`0x141c59893..935`), else `0x141c60e70` at `0x141c5997c`; `0x141c60e70` bounds-checks object index in render manager
+  list `q[arg1+0x178]`, checks flags byte bit 0x20 clear and low5 == 0 (`0x141c60eb2..bc`), skip `b[t3+0x70]&0x10`, if
+  `b[t3+0x48]&1` calls **`0x141cc4080(t3, type, delay, &payload, duration, colour, t3+0x78, 0)` at `0x141c60f0f`**.
+  `0x141cc4080` (1564 B): frees previous record in `obj+0x30` list (`0x141cc4105..12b`, one timed state per object);
+  `duration = durationMs != 0 ? durationMs : i[type*4 + 0x1451f1838]` (`0x141cc413a..147`); takes 0x58-byte record from
+  pool `q[0x1462bc7e8]+0x4470`, resets (`+0x18=9`, `+0x24=1.0f`, `+0x30=-1`, `+0x4c/+0x50=0x1f`), writes **type `+0x18`**
+  (`0x141cc42a7`), **`start = clock + delayMs`** (`home_10 = i[clockObj+0x34] + arg3`, clock chain `0x1462bc7d0 -> +0x4d60
+  -> +0x34`, stored `0x141cc42b1`), payload `+0x20/+0x28` (`0x141cc42bf/c7`), **duration `+0x2c`** (`0x141cc42ca`),
+  colour `+0x30` (`0x141cc42d4`), transform/flags `+0x34..+0x44`, inserts at head of `obj+0x30` (`0x141cc42da..42e7`);
+  recurses children `q[obj+0x18]` count `i[obj+0x20]` calling `0x141cc4080(child, ..., 1)` at `0x141cc4350`; **dust/smoke**
+  (top only arg8==0): type 2 spawns feedback cfg `"data/graphics/effects/feedback/construct_dust_rect.cfg"`
+  (`0x1451eb950`) if scale ratio test picks rect (`f[obj+0x10+0x68] >= f[obj+0x10+0x70]*1.29999995` or reverse), else
+  `"data/graphics/effects/feedback/construct_dust.cfg"` (`0x1451eb8e0`) via `0x141e659b0` (`0x141cc4555..45ba`), scale
+  `f[state+0x1c]*f[obj+0x10+0x74]`; type 5 spawns `"data/graphics/effects/feedback/collapse_smoke.cfg"` (`0x1451eb9e0`)
+  at `0x141cc4628..464a`.
+  Per-frame `0x141cbf770(obj,state)` (from `0x141ca61d0` at `0x141ca6500`) calls **`0x141cc4a90(obj, record, state)`** at
+  `0x141cbf7ae`; `0x141cc4a90` marks `state+0x3c |= 1` (`0x141cc4aaf`), grace = 20000 ms for types 1,3,5,8 else 0
+  (`0x141cc4ad1..ae2`), removes/frees expired (`start+length+grace < clock`, `0x141cc4af0..b4d`), per-type alpha/blend
+  (types 0/1 alpha t or 1-t; types 2..5 copy record transform; 7/8 `w = t'^2` blend colour/alpha; type 6 only marks
+  running) — formulas proven at `0x141cc4b6e..d05`. Progress formula `0x141c9bdf0`:
+  `t = clamp((float(i[[[0x1462bc7d0]+0x4d60]+0x34] - i[start]) / float(i[length]), 0, 1)` (`0x141c9be24`, constant 1 at
+  `0x14550d868`).
+- **What is drawn while building:** normal building type 2 -> kind 1 (`node+0xac=0xFFFFFFFF`, normal draw bit clear) ->
+  techniques 2+3: **GhostConstructionSolid** (`vsGhost(0,0,VS_GHOST_CONSTRUCT_DEFORM)` + `psDiffuseHighlight()`, state
+  `sbAlphaNoCull`) and **GhostConstructionShadow** (`vsConstructionShadow` + `psConstructionShadow`, `sbShadow`, target
+  `RTT_SHADOW`); the wobble/sink is `ConstructionDeform` in own (b). Blueprint type 2 -> kind 16 -> techniques 21+23:
+  **BluePrintConstruction** (`VS_GHOST_CONSTRUCT_DEFORM` + `psDiffuse`, `sbGhostSolid`) and
+  **BluePrintLinesConstruction** (`vsGhost(...CONSTRUCT_DEFORM)`, `gsGhostLines2(3.5)`, `psGhostLines(true,false,6.0,0.0,
+  0.25)`, `sbGhostLines2`). Upgrade (type 6) -> kind 14 -> GhostUpgrade + GhostUpgradeShadow, duration
+  ChangeGUIDEffectDuration default 850 ms. Order: object created state 71 (or 102 blueprint) -> `0x14106a8c0`/`0x14106a7b0`
+  starts type-2 record (start clock+delay, length ConstructionEffectDuration) + dust effect -> per-frame
+  `0x141cbf770 -> 0x141cc4a90` -> `0x141caa610` picks kind 1/16 -> `0x141d8c5e0` buckets -> pass #20 Ghost Shadows (3),
+  #39 Opaque Ghost Effects (2), #57 Ghost Transparent (list incl. 21,23) -> record expires after length (type 2 grace 0)
+  -> normal draw kind 18.
+- **Sequence while building:** no construction sequence started by these paths. The building's own animation runs
+  normally: Mesh `DefaultSequence` default **`idle01`** (`properties.xml` line 2314; GlobalBalancing asset 2001270
+  `idle01 1000`, `work01 3000`, `work03 3002`, assets.xml line 740730); production buildings use FeedbackController
+  `0x140d57080` work01 3000 if `Factory7+0x1F4 > 0` else idle01 1000 (job 106), so an idle/under-construction factory
+  plays `idle01` (1000). *Viewer:* uses none; `rust/files/src/plans.rs` reads only BlueprintColor/ConstructionEffectDuration/
+  ChangeGUIDEffectDuration; `planned.rs` own looks.
+- **Monument sites (World's Fair etc.; shipped data + core exe):** 1800 CPropertyMonument (`PropertyMonument.cpp`,
+  handlers `0x14108fdf0` Init, `0x141091670` OnProductionFinish, `0x141093730`, `0x141094790`, `0x141097060`):
+  `MicrophaseCount` reader `0x1422cb670 -> +0x18`; `0x141091670` calls `OnProductionFinish 0x140d527a0` at `0x141091695`,
+  increments `+0x238` FinishedMicrophases (`0x1410916aa`), compares `i[+0x238] < i[asset+0x18]` (`0x1410916ec`), sets
+  InfoLayer icon 2001768 (`0x14109172b`), checks asset `+0xc0` (`0x14109174b`), at equal count builds/fires
+  **`MonumentConstructionUpdateEvent` (`0x145145b88`) at `0x141091848`**. `0x141091b30` (580 B): remaining phases
+  `t1 = i[asset+0x18] - i[+0x238]` (`0x141091b9f`); for each scheduled input `{product, amount}` (`+0x148`, stride 8)
+  computes `v4 = (b[+0x130]==0 ? t1 : t1-1)`, `t4 = v4 * amount`, queries storage type 29 (`vt11` at `0x141091c33`),
+  reserves via `vt13`/`vt23` (`0x141091bd3/c04`). `0x141091620` if `i[+0x238] < i[asset+0x18]` starts cycle
+  `0x140d521e0` and calls `0x141091b30`. Shipped World's Fair chain: `1010489 "monument_01_00"` (`MicrophaseCount 30`,
+  `UpgradeTarget 1010490`) -> `1010490 "monument_01_01"` (30, ->101336) -> `101336 "monument_01_02"` (30, ->1010491) ->
+  `1010491 "monument_01_03"`; UI texts 163002 "Finish construction: [Selection Object Monument UpgradeTarget]", 163004
+  "Start construction: …"; 38 assets carry MicrophaseCount 30/1/5 (Monument 16, ScenarioRuinEco 15, MonumentColony 5,
+  ResearchCenter 2). Stage cfgs models/sequences and full monument event logic UNKNOWN in detail (subagent listed
+  cfg counts: 01_00 3 MODEL/1 FILE/2 SEQ, 01_01 8/20/3 incl. `monument_crane_*`, `scaffold_01..03_lod0.rdm`, 01_02
+  4/20/3, 01_03 2/30/3; SEQUENCES 1000/3000/0).
+- **Old statements re-read:** old ghost doc lines 588-619 confirmed (technique list/order, kind->techniques, plan bit
+  19 colour ColorConfig 140577, durations, line thresholds not re-read); note technique 4 `GhostConstructionLines` is
+  never selected by kind map (new). Colour source `record+0x2C` confirmed. **UNKNOWN (a)/(c):** module build helper
+  `0x140783ab0` and byte `CBuildModeManager+0x74`; writer of `comp+0x28 bit7`; names of `+0x58` bits other than bit5;
+  case arg3==4 path `0x1468bcf20` and `0x14026faf0` build-mode role; UseGhostMode fade curve; consumer of
+  `DeconstructionEffectDuration`/type-3 other sources; full CPropertyMonument event logic; fallback render-command packet
+  in `0x141c60e70` (`0x141c60f22..`); meaning of Attackable `+0x3c bit2`; `0x14106a8c0 vt3(315)` is property 0x13B
+  Attackable (not Powerplant).
 
 ## Which state block a model material draws with: water and the frame-cycle easel (job 34, 2026-12-26, PROVEN)
 
