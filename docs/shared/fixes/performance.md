@@ -1309,6 +1309,18 @@ without sorting, and the blocks are shared out among the cores (`rust/render/src
 - Old and new ran one after the other in the same program and gave the same answer in all six runs. Other runs of the old way alone took 720 to 734 ms for the Hippodrome.
 - `Alike::new`, Hippodrome: 137 to 141 ms before, 175 to 219 after, in different runs with other work beside: no gain is claimed. NOT CHECKED: a whole opening in the window, before and after.
 
+**TRIED 2026-12-28, no gain, left out (D5): the copies of a block as one draw in the sun's shadow, as both games do it** (`InstanceCount` in `model_culler.fx`; ours has one draw for each copy).
+Hippodrome, 3840x2160, alone on the card, old and new by turns, six measurements each, the middle one in ms of the card:
+
+| View | whole step, a draw for each copy | copies joined | the draws alone (one triangle each) | joined |
+| --- | --- | --- | --- | --- |
+| close | 5.52 | 5.42 | 2.16 | 1.42 |
+| halfway | 6.26 | 6.24 | 1.90 | 1.36 |
+| all in view | 3.49 | 3.65 | 1.46 | 1.33 |
+
+The draws get cheaper by themselves, but the card does them while it is still busy with the corners, so the step does not get shorter. The pictures were the same in 72 views of both games.
+So the "draws" of the D5 table are no part that can be saved: only fewer or cheaper corners help. A pixel stage without holes would save 0.3 to 0.7 ms (measured, not built).
+
 **TRIED 2026-12-28, no gain, left out (D3): all meshes of an object read ahead by all cores.** Three openings each way by turns, `--check`, the same picture:
 the step "still parts and their simpler meshes" of the Hippodrome took 784, 961 and 935 ms with it and 783, 922 and 941 without, and the reading itself 43 to 46 ms more.
 Reading the finest meshes is not what that step waits for. `theatre_01` and `heavy_06`: no difference either.

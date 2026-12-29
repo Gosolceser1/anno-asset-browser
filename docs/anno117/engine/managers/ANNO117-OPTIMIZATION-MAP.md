@@ -1005,7 +1005,10 @@ What follows for our files:
 each, `+0x17e0`) and the draws (16 bytes each, `+0x17f8`), and binds six buffers (`+0x17a0` to `+0x17c8`) and three numbers: objects, draws and one byte of the
 shadow manager (`+0x1750`; INFERRED: the number of parts). Then two compute passes: number 0 over the draws, number 2 over the objects, 512 to a group
 (`0x1424fe000` divides and rounds up). The two results are then made ready for drawing. If a list is empty or larger than its buffer, nothing is sorted.
-Ours: `rust/render/src/sun_sort.rs`, for each part of the one object; the 32 x 32 cells of point 1 are not there yet.
+Ours: `rust/render/src/sun_sort.rs`, for each part of the one object. WRONG, 2026-12-28: "the 32 x 32 cells of point 1 are not there yet": they are, in `rust/render/src/shadow_cells.rs`.
+**The two passes, confirmed 2026-12-28 in the shipped `model_culler.fx` of Anno 117, and the same in that of Anno 1800:** `csModelCullInit` writes one draw of 20 bytes for each batch (all copies of a mesh with one
+material) with `InstanceCount` 0. `csModelCull` tests each copy against each part; one that stays does `n = InterlockedAdd(InstanceCount, EntityCount)` (Anno 1800: + 1) and writes its row to
+`BatchOutputStartOffset + n / EntityCount`. So the copies that are left are ONE draw. Ours draws each copy that is left by itself: joined as in the game it was tried and gained nothing (`docs/shared/fixes/performance.md`, D5).
 
 **The map of 32 x 32 cells (PROVEN in the shipped shaders, 2026-12-26: `fx/shadow.fx` `csMarkShadowRegions`, `include/functions_shadow_cull.fxh`):**
 - One map for all parts together: a part has the cells of its place in the sun map (`PartitionSize`, `PartitionOffset`). A cell is one number, a depth.
