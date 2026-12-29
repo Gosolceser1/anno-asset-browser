@@ -227,7 +227,7 @@ struct Laid {
     is_large: bool,
 }
 
-/// The number of a tile, with one of `Numbers::starts`; for the looks of fields too (`field_looks_1800`).
+/// The number of a tile, with one of `Numbers::starts`; for the looks of fields too (`field_looks`).
 pub(crate) fn mixed((x, z): Tile, start: u32) -> u32 {
     let own = (x as u32).wrapping_add((z as u32) << 16).wrapping_add(start);
     let own = own.wrapping_add(!(own << 15));

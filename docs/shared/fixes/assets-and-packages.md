@@ -657,13 +657,34 @@ Test `fields_side_by_side_have_one_fence`: 25 fields in a square have 16 pieces 
 another way. All 359 objects with such a ground have the same tiles as before when they stand alone. Not known: the place on the map, by which the game picks
 among the variations of a picture.
 
-**Which look a field has and how it is turned (2026-12-29, Anno 1800 only, `rust/files/src/field_looks_1800.rs`; for "Lay out its modules").** While a player
+**Which look a field has and how it is turned (2026-12-29, both games, `rust/files/src/field_looks.rs`; for "Lay out its modules").** Anno 1800: while a player
 pulls an area of fields, 0x140b2d460 goes over its tiles and asks 0x140b33930 for each (call at 0x140b2d7a5), confirmed 2026-12-29:
 `look = hash(x + (z << 16) + 0xB0BF) % number of looks` (0x140b339aa, 0x140b33b01) and `angle = angle before + (hash(x + (z << 16) + 0x1617E) & 3) * 90 degrees *
 BuildModeRandomRotation / 90`, to the nearest quarter (0x140b33a13 to 0x140b33adf); `hash` is that of the tiles of a quay, all in 32 bits:
 `a = n + ~(n << 15); b = (a ^ (a >> 10)) * 9; c = b ^ (b >> 6); d = c + ~(c << 11); d ^ (d >> 16)`. The look goes by it only when `InfluencedByNeighbors` names
 nothing (0x140b3399d) and `BuildModeStartVariation` is -1 (0x140b339a6). The two numbers are read in the exe, found again by the instructions that take them.
-`Module::built` has the tags. Not built: the rule for what goes by its neighbours, and anything of Anno 117. Ours: x and z are those of the scene.
+`Module::built` has the tags. Ours: x and z are those of the scene.
+
+Anno 117 (job 138; 0x1435088c0 read again whole, confirmed 2026-12-29): asked for each piece of an area that is pulled (call at 0x1435031b8), not for one laid by a
+click (0x1435031a1 to 0x1435031ab), and only if `VariationControl` is `ByPlayer` (0x143508994, number 1 in datasets.xml) and `BuildModeStartVariation` -1. The same
+`hash`, and the same two numbers there (0x1435089aa, 0x1435089f8; read in that exe, found again by the instructions that take them). `look = hash(..0xB0BF) % number of
+looks` (0x143508a9e). `turn = turn before - q * 90 degrees`, h = `hash(..0x1617E)`: q = h & 3 for a `BuildModeRandomRotation` of 90, (h & 1) * 2 for 180, else 0
+(0x143508a2e to 0x143508a7c; each quarter goes two eighths back in the table 6 7 0 1 2 3 4 5 8 at 0x143508a50). So it turns the other way round than Anno 1800.
+That N is the length of the asset's list is taken from the job, not read. It is so for 12 of 59 modules, the pastures and the marsh; the other fields are drawn from
+a folder of pieces.
+
+**What looks by its neighbours (2026-12-29, Anno 1800 only, `rust/files/src/joined_1800.rs`, asked with `Built::joins`; for "Lay out its modules").** A pier of
+the docklands, the pathway of the hacienda and seven more modules pick look and turn by what touches them (job 139; 0x140d198e0, 0x140d1a110 and 0x140c18770 read again,
+confirmed 2026-12-29; found again by the tags in the reader 0x14207af50). q = the quarters of `Direction` that the piece has:
+- `sides` = the sum of 1 << n over the sides n that are touched: +X, +Z, -X, -Z of the map. Touched: the middles of both sides are less than 0.1 of a tile apart
+  (dx^2 + dz^2 < 0.01, 0x140d1a284), and the other is one of `InfluencedByNeighbors`, of the same player.
+- With `KeepRotationInBlock` the sides are told from the piece: `((sides << (4 - q)) | (sides >> q)) & 15` (0x140d19c8d to 0x140d19ccf).
+- Entry number `sides` of `InfluencedVariationDirection` has `Direction` and `Type`; no such entry, or `DontCare`: nothing changes (0x140d19cf6, 0x140d19d0c).
+- The list of that type in `BuildingBlockPool`: the first item with the look that the piece has already (0x140d19e74), else one is drawn, as likely as max(1, `Weight`)
+  of their sum (0x140d19eba, 0x140d19f0f).
+- `q = (Direction + DirectionOffet) mod 4`, only without `KeepRotationInBlock`, on square ground and not for `Single` (0x140d19fa5 to 0x140d19fe6).
+- The pieces that touch it are then asked once more, each by its own table (0x140d19f31). Who lays the pieces does that, and finds out who touches whom.
+CHECKED: 25224 (straight, corner, three ways, crossing, end, on eight kinds of sides) and the pier 601460 turned by 0 and 1 quarter, by hand from their tags. Not seen in a picture yet.
 
 (Before 2026-12-28:) **NOT in the data:** how many buildings of one step feed one of the next. A chain has no numbers. The amounts and the seconds of both sides are given; what else counts
 (how many modules stand, how much of the ground is free, electricity, items) the game works out, and that was not read. Also not told: where the
