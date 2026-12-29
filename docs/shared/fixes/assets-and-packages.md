@@ -1107,7 +1107,7 @@ calculate the count.**
   (859)+0x18 stock type 45 for product (`0x143719ebd call 0x1509ded50`), requires Product block `0x14277a5d0(v2)` word
   `+0x3e == 1` (`0x143719f1b: 66 83 78 3E 01 0F 85`); tries warehouse connections `factory+0xe0..+0xe8` (48-byte entries)
   via `0x14371ac30` (`0x14371a1be`), or assigned consumers `factory+0x38..+0x40` (56-byte entries) via `0x14371b090`
-  (`0x14371a446`). *Meaning:* goods leave via LogisticNode transporter/delivery to warehouse/consumer; warehouses never
+  (`0x14371a446`). **[WRONG, 2026-12-29 (job 132, read again in today's exe): reversed.** `factory+0xe0` 48-byte entries = **assigned consumers** (`AddConsumerAssignment 0x143721430`, delivery `0x14371ac30` at `0x14371a1be`); `factory+0x38` 56-byte entries = **warehouse connections** (`0x1502a3de0`, `TryStartWarehouseDelivery 0x14371b090` at `0x14371a446`). Assigned consumers tried first; warehouse only if no consumer order can be made and (no assignments or own storage full). See ANNO117-OBJECT-CONDITION-BITS.md Job 132.]** *Meaning:* goods leave via LogisticNode transporter/delivery to warehouse/consumer; warehouses never
   pass goods through an input->output conversion. *Viewer today:* `whole_chain.rs:162-167` reads FactoryBase
   inputs/outputs/CycleTime, treats empty as idle; `flow()` line 311 skips empty `ways()` as pass-through; on 117 it
   therefore mis-treats Obsidian 145102 as idle pass-through and lists it `lacks` for Idols/Boardgames; aqueduct chains
@@ -1116,6 +1116,7 @@ calculate the count.**
   consequence of being unsupplied (mandatory pause / optional buff; `0x142c911d0` + protected `0x14d349b90`) not
   decoded; internal capacity check `0x1437182c0` and consumer delivery `0x14371b090` not fully decoded; field name/meaning
   of Product block `+0x3e` gate UNKNOWN; warehouse connection creation linkage `+0xe0..+0xe8` not fully traced.
+  **[Partly answered/corrected 2026-12-29 (job 132):** `0x14371b090` is **TryStartWarehouseDelivery** (not consumer delivery); consumer delivery is `0x14371ac30` (with `0x1437182c0` output cap: `T=L/P`, cycles in travel duration D, `available+n*amount` capped at capacity). `factory+0xe0` written by `AddConsumerAssignment 0x143721430`; `factory+0x38` by `0x1502a3de0` from `CreateOrUpdateOutgoingConnection 0x14371bfb0`; outgoing connections `factory+0x58`. See ANNO117-OBJECT-CONDITION-BITS.md Job 132.]**
 
 ## What the studio itself says a property is (2026-12-29)
 
