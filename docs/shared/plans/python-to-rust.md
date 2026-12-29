@@ -1943,6 +1943,8 @@ full stop. Changed for that, and other than in Python:
 | The bar under the picture | Play or pause alone; one step only by the keys Left and Right | also a button for one step on, that holds there (W17) |
 | The asset list | one list of all assets | also "Build menu": the region, its tiers and categories, and the production chains, as `anno_files::build_menu` reads them (W16) |
 | Asset list | no build menu | "Build menu" shows it with the game's icons: tiers, what stands in them, and each chain as a graph with arrows; "List" has the same as rows, and a search too (W16) |
+| The graph of a chain | none | each icon says how many of it one last building needs; Anno 1800: switches for silo or tractor barn, silo for fertilizer and electricity change the numbers; Anno 117 offers none and says why (W22, `desk/chain.rs`) |
+| The card | nothing of the kind | "Materials": how many of them the game itself ships without a texture, in one colour (W23); "Productivity" under "Work area" (W21) |
 | Info, card | nothing about the ground of a building | "Stands on", "Comes with", "Modules on" and "Work area" (W16) |
 | View | nothing about what belongs to a building | also "Fields and modules" and "Work area and trees", grey with the reason where a building has none (W15, W18) |
 | View | - | "Lay out its modules": the user lays them on the build grid of the game (Anno 1800: over the walls), which its rules allow or refuse (`anno_files::plot`; without a radius a module has to touch the building or one that does); R turns by a quarter, in Anno 117 by an eighth, and the grid turns too; "As I laid it out" shows that again; kept in `layouts.txt` beside the settings (W20) |

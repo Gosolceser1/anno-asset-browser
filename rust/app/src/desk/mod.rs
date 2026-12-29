@@ -1843,10 +1843,12 @@ impl State {
         }
         let known = self.about.with(|file, facts| {
             let measures = self.measures.borrow();
-            let facts = (facts, measures.as_ref(), &*self.plays.borrow().about);
+            let plays = self.plays.borrow();
+            let facts = (facts, measures.as_ref(), &*plays.about);
+            let plain = card::plain(&plays.summary);
             let stem = own.lead.name.rsplit_once('.').map_or(&*own.lead.name, |own| own.0);
             let called = headline(&titles::words(stem));
-            self.card.shows(look, picture, (&called, file), facts, &icon);
+            self.card.shows(look, picture, (&called, file), facts, plain, &icon);
         });
         if known.is_none() {
             self.card.hides(); // nothing is read yet
