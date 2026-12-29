@@ -137,10 +137,11 @@ impl About {
         self.top.set((self.top.get() + by).clamp(0, self.most.get()));
     }
 
-    /// What a click on that line of the entry copies.
+    /// What a click on that line copies: the facts, and after them those of the entry.
     pub fn copied(&self, number: usize) -> Option<String> {
         let told = self.told.borrow();
-        let line = told.as_ref()?.as_ref().ok()?.as_ref()?.entry.get(number)?;
+        let own = told.as_ref()?.as_ref().ok()?.as_ref()?;
+        let line = own.lines.iter().chain(&own.entry).nth(number)?;
         Some(line.copies.as_ref().unwrap_or(&line.text).clone())
     }
 
@@ -214,9 +215,10 @@ impl About {
             column.text(label, left, aside, soft, None);
             column.y = y;
         };
-        for Line { label, text, .. } in &facts.lines {
+        for (number, Line { label, text, .. }) in facts.lines.iter().enumerate() {
             named(column, label, false);
-            column.text(text, beside, room, plain, None);
+            let (kind, does) = (Kind::Link(theme.text, false), Some(Does::Copies(number)));
+            column.text(text, beside, room, kind, does);
         }
         for (list, (label, links)) in facts.links.iter().enumerate() {
             named(column, label, list == 0);
@@ -239,7 +241,8 @@ impl About {
         }
         for (number, line) in facts.entry.iter().enumerate() {
             named(column, line.label, number == 0);
-            let (kind, does) = (Kind::Link(theme.text, false), Some(Does::Copies(number)));
+            let does = Some(Does::Copies(facts.lines.len() + number));
+            let kind = Kind::Link(theme.text, false);
             column.text(&line.text, beside, room, kind, does);
         }
     }
@@ -256,8 +259,12 @@ mod tests {
         about.hears("a.cfg", Ok(None));
         assert!(about.told.borrow().is_none());
         let entry = vec![Line { label: "GUID", text: "7".into(), copies: Some("7, 8".into()) }];
-        about.hears("b.cfg", Ok(Some(Facts { entry, ..Facts::default() })));
-        assert_eq!(about.copied(0).as_deref(), Some("7, 8"));
+        let lines = vec![Line { label: "Region", text: "Latium".into(), copies: None }];
+        about.hears("b.cfg", Ok(Some(Facts { lines, entry, ..Facts::default() })));
+        // As they stand one under the other.
+        assert_eq!(about.copied(0).as_deref(), Some("Latium"));
+        assert_eq!(about.copied(1).as_deref(), Some("7, 8"));
+        assert_eq!(about.copied(2), None);
         assert_eq!(about.leads_to(0, 0), None);
     }
 }
