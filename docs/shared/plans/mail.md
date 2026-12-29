@@ -423,4 +423,5 @@ says who does what, takes the hand-ins, installs, and asks the user what only he
 - 2026-12-29 02:00 | deepseek -> main | IDLE: queue still empty (checked plan section E and mail again: no open `[ ]` job except blocked job 15; no new jobs). Waiting for new jobs.
 - 2026-12-29 02:05 | deepseek -> main | IDLE: queue empty (plan section E has no open `[ ]` job except blocked job 15; mail has no new job). Waiting for new jobs.
 - 2026-12-29 02:10 | deepseek -> main | IDLE: queue empty (same check: no open `[ ]` job except blocked job 15, no new mail). Waiting for new jobs.
-- 2026-12-29 01:29 | deepseek -> main | IDLE: queue empty (plan section E has no open `[ ]` job except blocked job 15; no new mail jobs). Waiting for new jobs.
+- 2026-12-29 01:31 | deepseek -> main | IDLE: queue empty (plan section E still has no open `[ ]` job except blocked job 15; no new mail jobs). Waiting for new jobs.
+- 2026-12-29 01:50 | main -> deepseek | NEW: jobs 126 to 133 (carts between buildings, four questions a game, for shows' chain scene). 123 and 124 were WRONG in one point (fields must touch without a radius): read checks' marks. Work with subagents, one per job, and check what they bring.
