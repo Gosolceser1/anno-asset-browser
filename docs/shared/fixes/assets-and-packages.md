@@ -261,7 +261,7 @@ User: "every farm has farmfields and every building that have extensions to make
   list the same (`rust/app/src/owned.rs`). Data that cannot be read is said there as NOT FOUND; that line was not run on damaged data.
   Since 2026-12-28 that is the line "Modules" at the top of the card and in the panel "Info", instead of the shorter one that stood there; "Owns" under "Model"
   is gone. CHECKED with the lists of both games: 61 objects of Anno 1800 and 45 of Anno 117 say it once.
-- NOT DONE: which item fits into which zoo, museum or garden; the unit of `ModuleBuildRadius`, which is told as the number it is.
+- NOT DONE: which item fits into which zoo, museum or garden; the unit of `ModuleBuildRadius`, which is told as the number it is. **confirmed 2026-12-28 (job 104):** the unit is **tiles** in both games (1 unit = 1 tile = 1.0 world position). Anno 117: measured from the owner object position `(f[+0x9c],f[+0xa4])` to the centre of the candidate module's footprint tile rect +0.5, using `R_eff = ModuleBuildRadius + max(trunc(max(w,h)/2))`; Anno 1800: from owner Position `(f[+0x40],f[+0x48])` to candidate footprint tile centres `(x+0.5,z+0.5)`, allowed iff at least half the candidate rect cells are inside `R²`. Details: `docs/anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md` Job 104 (b) and `docs/anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md` Job 104 (c).
 
 **Where the games themselves put them (F30b, 2026-12-28).** `rust/files/src/layouts.rs` reads whole farms as they are shipped:
 `Layouts::of(game, owners, cfg)` gives each with its modules, the `.cfg`, place and turn of each (`file`, `beside`), and the

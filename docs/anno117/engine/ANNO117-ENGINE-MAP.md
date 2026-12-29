@@ -775,7 +775,11 @@ The material pipeline is now visible from the manager side:
      −45°; if +0x175==0 and +0x176==0 and direction is odd → −45° (both branches `0x1434fd274..2a9` and `0x1434fd2c1..2f6` use
      table `[7,0,1,2,3,4,5,6,8]` = −1 index; table `[6,7,0,1,2,3,4,5,8]` at `0x1434fd1fc..21c` is the random-rotation table only).
      117 data: properties.xml line 2601 defaults all three to 1; 11 harbor assets (8 HarborWarehouse, 2 PirateBuildingKontorUnit,
-     1 PirateBuildingKontor) set `AllowAQ00 0`/`AllowAQ10 0`. **PROVEN.**
+     1 PirateBuildingKontor) set `AllowAQ00 0`/`AllowAQ10 0`. **PROVEN.** confirmed 2026-12-28 (job 104, raw code: reader
+    `0x142a77e10` calls at `0x142a77e43/5c/6c/95`, block copy `0x142a7a4e1..50a`, ghost tables `0x1434fd26a..2f6`):
+    `AllowXZ` allows straight dirs 0,2,4,6; `AllowAQ00`/`AllowAQ10` allow the two slanted-grid parity classes and
+    slanted dirs (both 0 forbids slanted; only one -> parity test `0x14352af20`); full formula in
+    `docs/anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md` "Job 104 (a)".
   8. Copies `b[+0x29] = b[+0x28]` (`0x1434fd2fa 41 0F B6 46 28`, `0x1434fd2ff 41 88 46 29`).
 - **All writers/readers of +0x28/+0x29 found on CBuildModeObject:** writer `0x1434fd070` (current direction; also copies to +0x29 as saved
   start direction), writer `0x14350c300` (Water/Coast, both bytes), writer `0x1434fd330` (vtable slot +0x98: takes a placed-object handle

@@ -1929,6 +1929,7 @@ full stop. Changed for that, and other than in Python:
 | Open in Blender without rdm4 or texconv | refuses, sends to the Tools tab | opens the finished model and says what is missing (W12); also when only texconv is missing, as the add-on would then import the parts without textures |
 | Help | the manual is the README beside the app | the manual's page on GitHub, "Report a problem", "Download the newest version" (W13) |
 | The bar under the picture | Play or pause alone; one step only by the keys Left and Right | also a button for one step on, that holds there (W17) |
+| The asset list | one list of all assets | also "Build menu": the region, its tiers and categories, and the production chains, as `anno_files::build_menu` reads them (W16) |
 
 ## The list of keys and the settings (2026-12-27)
 
