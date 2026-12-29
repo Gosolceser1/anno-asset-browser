@@ -44,8 +44,11 @@ Inside a section, entries are in the order they were written; a later one can co
   not come in that minute: their person comes later. The 13 files concerned were opened a second time (12 with effects on people): each opening
   deals the people anew, so other ones were late: 27, in hippodrome.cfg of dlc02 (23, Anno 117), institution_colony02_03 (2),
   stadium_03_world_championship_var01 and beach_house_01 (1 each, Anno 1800). The first run of each one's script begins after 65 to 315
-  seconds, and 25 of the 27 people are there within 15 minutes. OPEN: two torch bearers of the hippodrome have a script from second 194 on and are
-  not there in 15 minutes; and 6 torches on joints in camseq04_crowd_01_procession (117), not looked into.
+  seconds, and 25 of the 27 people are there within 15 minutes. SOLVED (2026-12-29), nothing was wrong:
+  the other two of the hippodrome and 6 torches on joints in camseq04_crowd_01_procession (117) are for the night only, and the count was made by day. In the parade
+  groups of Anno 117 a `DAYNIGHT_TRANSFORM` with `TimeSlice` 1 stands before `torch_parade_01.cfg`, in all 105 places where they name it (52 files). Counted again at night: 6 of 6
+  in the procession at once, the two of the hippodrome from second 206 on. Their bearers walk (sequence 100694785) and are left out while their group stands (100691457), as the
+  file says.
 - OPEN, from "Missing fire and lamps (2026-12-22)": A person's effect that plays once starts on the package clock, so 30 (1800, mostly riot_torch) end before the person appears; when the game creates it is INFERRED only. Seven 1800 cannon flash lamps fade in too briefly to pass the viewer's half-alpha gate.
 
 ## How effects are drawn

@@ -326,9 +326,10 @@ impl Mounts {
         if let Some(stack) = self.stacks.get(&cfg) {
             floors_1800::pile(&cfg, stack, game, &mut found);
         }
-        if let Some(trailer) = self.trailers.get(&cfg) {
-            trailers::hang(&cfg, trailer, game, &mut found);
-        }
+        let pulled = self.pulled(&cfg, game);
+        found.all.extend(pulled.all);
+        found.notes.extend(pulled.notes);
+        found.told.extend(pulled.told);
         self.quays.lay(&cfg, game, &mut found);
         self.troops.line_up(&cfg, ship, &mut found);
         if let Some(rails) = self.rails.get(&cfg) {
@@ -341,6 +342,15 @@ impl Mounts {
             if let Some(crew) = self.crews.get(gate) {
                 self.manned(gate, crew, game, &mut found);
             }
+        }
+        found
+    }
+
+    /// Only what the vehicle *cfg* pulls, one behind the other.
+    pub fn pulled(&self, cfg: &str, game: &Game) -> Mounted {
+        let (cfg, mut found) = (cfg.to_lowercase(), Mounted::default());
+        if let Some(trailer) = self.trailers.get(&cfg) {
+            trailers::hang(&cfg, trailer, game, &mut found);
         }
         found
     }

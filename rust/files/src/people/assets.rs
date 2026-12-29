@@ -114,6 +114,25 @@ pub fn events(game: &Game, config: &Node, usual: &Node) -> Result<HashMap<i64, E
     Ok(places.filter_map(|(place, (_, id))| Some((place as i64, by_id.remove(id)?))).collect())
 }
 
+/// Anno 117: what those events show, by their *names* in datasets.xml. *config*, *usual*: as in
+/// `events`.
+pub(crate) fn events_called<const N: usize>(
+    game: &Game,
+    config: &Node,
+    usual: &Node,
+    names: [&str; N],
+) -> Result<[Event; N], String> {
+    let sets = Datasets::read(&String::from_utf8_lossy(&game.bytes(DATASETS)?));
+    let mut by_id = sets.events(config, usual, &super::numbers::legacy(game)?);
+    let mut found = [(); N].map(|()| Event::default());
+    for (own, name) in found.iter_mut().zip(names) {
+        let id = sets.all("SequenceEvent").iter().find(|own| own.0 == name).map(|own| own.1);
+        let event = id.and_then(|id| by_id.remove(&id));
+        *own = event.ok_or_else(|| format!("NOT FOUND: the sequence event {name}"))?;
+    }
+    Ok(found)
+}
+
 /// Anno 117: what gives the number of a sequence in a .cfg from the names of its action and info, and its variant.
 pub(crate) fn sequence_117(game: &Game) -> Result<impl Fn([&str; 3]) -> Option<i64> + use<>, String> {
     let names = Datasets::read(&String::from_utf8_lossy(&game.bytes(DATASETS)?));

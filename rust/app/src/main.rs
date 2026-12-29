@@ -301,7 +301,9 @@ fn chosen(known: &mut Option<shelf::Shelf>) -> Result<model::Model, String> {
             let sequence = told("--sequence").next().and_then(|own| own.parse().ok());
             let picks = plays::Picks { ground, sequence, ..Default::default() };
             // The whole production chain with that number, instead of the object.
-            if let Some(chain) = told("--chain").next().and_then(|own| own.parse().ok()) {
+            if std::env::args().any(|own| own == "--chain") {
+                let word = told("--chain").next().unwrap_or_default();
+                let chain = word.parse().map_err(|_| format!("--chain {word:?}: no number"))?;
                 return chain_scene::opened(shelf, chain, picks);
             }
             // With what was built for it.

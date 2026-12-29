@@ -27,7 +27,7 @@ to the owner of its crate or folder.
 | `checks` (reads every branch before it is merged, measures leaks and speed, keeps our tools; changes no file of the others) | `binja`, `binja-host`, `bench` | none | the sources of `tools/dev` and its `README.md`; the marks `confirmed <date>` and `WRONG` under an answer of DeepSeek that the main chat asks it to check |
 | `deepseek` (OpenCode, in the main folder, not a session of the app; decodes in the two exes, writes only `.md`) | none | none | its answers in `docs/<game>/engine/` and `docs/shared/fixes/`, by its queue in `docs/shared/plans/engine-work-plan.md`; `docs/shared/plans/mail.md` |
 
-**Hub files.** `picture.rs` (about 2,900 lines, used by all) belongs to `shows` until it is cut by what it does (job S6). `main.rs`,
+**Hub files.** `picture.rs` is cut by what it does (job S6, done; `cut-of-picture.md` has the table): in `picture/`, `thread.rs`, `mouse.rs` and `opened.rs` belong to `window`; `draws.rs`, `lines.rs`, `hour.rs` and `limit.rs` to `drawing`; the rest to `shows`. `main.rs`,
 `check.rs` and `usage.rs` belong to `main`: your module line, your `--check` branch and your switch ride in your commit as "Lines in
 others' files". The Python program `app/` is nobody's: it is not changed any more, only read.
 

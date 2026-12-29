@@ -580,6 +580,15 @@ impl State {
                 }
             }
             // The panel "Light settings": all of it, a box or button of it, or a field.
+            // The whole tree of the menus, also what is grey.
+            "names" => {
+                for (place, all) in self.menus() {
+                    let mut found = Vec::new();
+                    lines(&all, 1, &mut Vec::new(), &mut found);
+                    tells(&format!("  {place} >"));
+                    found.iter().for_each(|own| tells(&format!("  {own}")));
+                }
+            }
             "panel" => {
                 let (what, rest) = rest.split_once(' ').unwrap_or((rest, ""));
                 match what {
