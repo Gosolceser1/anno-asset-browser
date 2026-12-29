@@ -293,7 +293,7 @@ them; and a field at the place 0, 0 was left out, because the format leaves out 
   down each thing that a stamp holds, with a = the turn that the stamp is laid with: place = (x cos a - z sin a, x sin a + z cos a) + the place of the stamp
   + 0.5 of a tile on both axes; turn = a + `Dir`, brought to the next quarter: floor((turn + pi/4) / (pi/2)) x pi/2. `Layout::beside` leaves the rounding out,
   because all modules of the shipped stamps stand by quarters already (the test looks). Not read for Anno 117, which ships no stamp.
-- NOT KNOWN: which quarter of a tile each of its four bits is, and which pieces the game puts into a drawn field (job 97). The 6 cattle modules of
+- Known since 2026-12-29 (`ANNO117-OBJECT-CONDITION-BITS.md`, "What the game lays on a drawn field"): the four bits of a tile are its triangles towards +x, +z, -x and -z, and which pieces the game puts into a drawn field. The 6 cattle modules of
   `scenario03_storyisland_04` name no building and no building names them, so they are left out.
 
 **From saved games (F35, 2026-12-28).** Yes: `layouts::saved(file, owners)` reads a player's own save (`.a7s`, `.a8s`) with the reader that
@@ -341,7 +341,7 @@ what the assets say, and `Rules::piece(guid, files, spots, game)` all of it for 
   Terrain_Including_Beach, 10 Water_Excluding_Coast). Anno 117 `TerrainType2`, one or more (of 880: 745 NormalLand, 44 Water;Coast, 30 Coast, 21 Embankment, 20 Marsh, 11
   Coast;NormalLand, 7 Water;Coast;NormalLand, 2 MarshStatic), and `CanBeBuildOnAreasWithState` (832 FullyClaimed).
 - `BuildingModule/PlazaSize`: above 0 many are laid in one go ("allows drag build of farmfields", says the game's own description in Anno 1800). What the number means is
-  not looked up. The fields of Anno 117 with a drawn border have no tiles of their own: their 609 pieces are put in by the game.
+  not looked up. The fields of Anno 117 with a drawn border have no tiles of their own: the game puts the pieces in (mended 2026-12-29: `rust/app/src/fields/pieces.rs` does so by its rule, `ANNO117-OBJECT-CONDITION-BITS.md`, "What the game lays on a drawn field").
 - CHECKED with all farms that the games ship (`the_farms_of_the_games_stand_on_one_grid`): Anno 1800 826 modules (1,972 until 2026-12-29, with the fields of a stamp counted
   for each farm) and Anno 117 1,170 on one grid with their building, none on another. Two fields of a corn farm of `scenario03_l_04` stand in the place of another one: the file has them twice. The modules look the same after half
   a turn, so which way round is checked with the lopsided buildings of all maps: on another building stand 5 of 238 in Anno 1800 and 57 of 689 in Anno 117; turned the other way it

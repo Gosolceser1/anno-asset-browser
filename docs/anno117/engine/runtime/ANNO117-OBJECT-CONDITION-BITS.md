@@ -874,7 +874,7 @@ confirmed 2026-12-28 by `files`, read again in today's exe: the radius with half
 grid gives the same field again. Our program: `rust/app/src/fields/pieces.rs` (a farm with its fields, as the game ships it), from the grids that `rust/files/src/layouts.rs` reads out of the shipped cities.
 
 **The asset** (reader `0x14276f3c0`, slot of the table at `0x14564aea0`; found again by the text `PathDiagonal`): `Path` +0x10, `PathDiagonal` +0x18, `FencePath` +0x20, `IsDirected` +0x28 (byte), `Category` +0x2a,
-`CountsAsMeadowForBeehives` +0x2c, `IsFeedbackWalkable` +0x2d, `AutoFillEnabled` +0x2e, `AutoFillMaxArea` +0x30, `CreateBorderRect` +0x34 (bits). `IsDirected` is 1 at 7 assets, 5 of them fields. Used: `Path`, `IsDirected`.
+`CountsAsMeadowForBeehives` +0x2c, `IsFeedbackWalkable` +0x2d, `AutoFillEnabled` +0x2e, `AutoFillMaxArea` +0x30, `CreateBorderRect` +0x34 (bits). `IsDirected` is 1 at 7 assets, 5 of them fields. Used: `Path`, `IsDirected`, `FencePath`.
 
 **The names of the files** (`0x142640ba0`, once for each folder, called at the end of a picture by `0x1422cb8d9`; it lists `{}*.cfg`; found again by that text): the five letters before `_v<n>.cfg`, or before `.cfg`:
 - `_` and four of `0`, `x`, `X`: which of the four parts are there, the first letter being part 3, the last part 0. The number `8 a + 4 b + 2 c + d` is the row of the table.
@@ -907,7 +907,19 @@ the fourth in a quarter. Rectangles take `h = (hash % 1000) / 1000` of the tile 
 
 **Height:** with bit 1 of +9 each piece stands on the ground at its middle (`0x1423d9fa0`). Our picture is flat.
 
-**OPEN:** the fences along a field (`FencePath`, files `fence_c...`, `fence_d...`, `fence_s...`; `0x14b000250`, names read by `0x142641700`); when `PathDiagonal` is taken instead of `Path`; the order in which the game lists the files of a folder
+**The fence** (`0x14b000250`, after the pieces; found again by its call of the reader of names `0x142641700`, which asks for the folder `FencePath`). Used: `rust/app/src/fields/fences.rs`, for the 9 fields with a `FencePath` and for the ground of
+pastures (`Blocking/GroundPolygonAsset`, 8 `PolygonObject`). It works on the grid as it was, not on the copy.
+- **Names:** the letter eight places from the end (eleven with `_v<n>`), then three digits: `s004` straight, 4 tiles long; `d002` slantwise, 2 halves of a tile (0.71 each); `c...` a corner or post. No folder of a field has a `c`, so no post stands there
+  (byte +0x4b of the folder's record says whether there is one; the corners `0x14263d850` are not read further).
+- **Where:** the four parts of a tile are the triangles towards +x (part 0), +z (1), -x (2), -z (3). A stretch of fence stands where the one part is covered and the one that touches it is not: part 1 of the tile above and part 3 of the one below
+  (`0x142639540`, row by row), part 0 of the left and 2 of the right (`0x14263a5a0`), and in a tile on its slants 3 | 0 and 2 | 1 (`0x14263b5e0`), 1 | 0 and 2 | 3 (`0x14263c710`). Other fields of the same group that lie beside it count as covered too
+  (`0x14b022300`: +0x14 of the field's record is the same and not 0, its number +0x10 is another): no fence between two of them. What +0x14 is: UNKNOWN; ours takes those of the same building with the same asset (INFERRED).
+- **Runs:** stretches in a row with the same side covered are one run, along +x, along +z, and on the slants towards -x. From its beginning the longest piece that has room is taken, again and again (`0x1426422e0`); among equally long ones the k-th for which `1 / k >= h`,
+  `h = (hash & 0xffff) / 65535` of the tile of the island at which the run ended: all pieces of a run have the same `h`. Middle of a piece: beginning + (what is laid already + half its length) x way of one stretch (1 tile; 0.5 and 0.5 on a slant).
+- **Turn** (the quaternion `(0, -sin h, 0, cos h)`, h half the angle: 1.5708, 3.1416, 0.7854, 2.3562, 1.1781, 2.7489, 0.3927, 1.9635 in the instructions' constants): covered above 180, below 0; left 90, right 270; slant from top right: parts 3, 2 covered 135, 0, 1 covered 315;
+  slant from bottom right: 1, 2 covered 45, 0, 3 covered 225 degrees.
+
+**OPEN:** when `PathDiagonal` is taken instead of `Path`; the order in which the game lists the files of a folder
 (INFERRED: by name; it decides which variant a number means, not which shape). Bytes +0x4b, +0x59 of the folder's record: UNKNOWN (+0x59 fills a second list at +0x98 with tile, turn and variant).
 
 ## Job 124 (Anno 117, 2026-12-29, installed exe raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`texts_english.xml`/Lua bindings): what else decides whether a module may stand, beyond the radius — PROVEN unless marked

@@ -10,8 +10,10 @@ use anno_files::scene::Stand;
 use crate::model::Model;
 use crate::plays::Picks;
 use crate::shelf::Shelf;
+use fences::{Fences, Grid};
 use pieces::{Folder, Piece, Rules};
 
+mod fences;
 mod pieces;
 
 pub struct Farm {
@@ -30,15 +32,12 @@ impl Farm {
         let many = |own: &&Layout| own.placed.len() + own.drawn.len();
         let most = all.iter().map(many).max()?;
         let own = all.into_iter().find(|own| many(own) == most)?;
-        let rules = own
-            .drawn
-            .iter()
-            .any(|own| !own.is_fence)
-            .then(|| Program::open(&game.exe()).and_then(|exe| Rules::read(&exe)));
+        let rules =
+            own.drawn.first().map(|_| Program::open(&game.exe()).and_then(|exe| Rules::read(&exe)));
         Some(Self::made(own, owners, cfg, rules))
     }
 
-    /// *rules*: how the pieces of a drawn field are laid. None: there is no such field.
+    /// *rules*: how the pieces of a drawn field are laid. None: there is no such field or fence.
     fn made(
         own: &Layout,
         owners: &Owners,
@@ -58,8 +57,7 @@ impl Farm {
             stands.push(stand(file, [x, z], turn));
         }
         let (mut bare, mut directed) = (0, 0);
-        let (fences, fields): (Vec<_>, Vec<_>) = own.drawn.iter().partition(|own| own.is_fence);
-        for field in &fields {
+        for field in own.drawn.iter().filter(|own| !own.is_fence) {
             let module = owners.numbered(own.owner);
             let module =
                 module.and_then(|own| own.modules.iter().find(|own| own.guid == field.guid));
@@ -69,20 +67,39 @@ impl Farm {
             };
             directed += usize::from(module.is_directed);
             let folder = Folder::new(rules, module.is_directed, &module.files);
-            let corner = corner(own, field).map(|own| own.round() as i32);
-            let (found, left) = folder.laid(&field.covers, field.size[0], corner);
+            let (found, left) = folder.laid(&field.covers, field.size[0], corner(own, field));
             bare += left;
             stands.extend(found.iter().map(|piece| {
                 let ([x, _, z], turn) = own.beside(&placed(field, piece));
                 stand(&module.files[piece.file], [x, z], turn)
             }));
         }
+        let (mut bald, mut corners, mut open) = (0, 0, 0);
+        for (at, one) in own.drawn.iter().enumerate() {
+            let files = owners.fences.get(&one.guid);
+            let (Some(files), Some(Ok(rules))) = (files, &rules) else {
+                bald += usize::from(one.is_fence);
+                continue;
+            };
+            let same = own.drawn.iter().enumerate();
+            let same = same.filter(|(other, own)| *other != at && own.guid == one.guid);
+            let same: Vec<_> = same.map(|(_, one)| grid(own, one)).collect();
+            let fences = Fences::new(rules, files);
+            corners += fences.others;
+            let (found, left) = fences.around(&grid(own, one), &same);
+            open += left;
+            stands.extend(found.iter().map(|piece| {
+                let ([x, _, z], turn) = own.beside(&placed(one, piece));
+                stand(&files[piece.file], [x, z], turn)
+            }));
+        }
         let lacks = [
             (unshipped, "modules without a file of their own"),
             (bare, "tiles of drawn fields that no piece fits on"),
             (directed, "fields whose rows may run slantwise: here they never do"),
-            (fields.len(), "drawn fields: the fence along those that have one"),
-            (fences.len(), "fences around pastures"),
+            (bald, "fences around pastures whose pieces nobody names"),
+            (corners, "files of fences that are for corners or have other names"),
+            (open, "stretches of a fence that no piece is short enough for"),
             (heights, "differences in height: here all stand on the building's level"),
         ];
         let lacks = lacks.into_iter().filter(|own| own.0 > 0);
@@ -101,15 +118,19 @@ fn stand(cfg: &str, [x, z]: [f32; 2], turn: f32) -> Stand {
     }
 }
 
-/// Where the grid of the *field* begins on the island.
-fn corner(own: &Layout, field: &Drawn) -> [f32; 2] {
-    [own.stands[0] + field.corner[0], own.stands[2] + field.corner[1]]
+/// The tile of the island that the grid of the *field* begins with.
+fn corner(own: &Layout, field: &Drawn) -> [i32; 2] {
+    [own.stands[0] + field.corner[0], own.stands[2] + field.corner[1]].map(|own| own.round() as i32)
+}
+
+fn grid<'a>(own: &Layout, field: &'a Drawn) -> Grid<'a> {
+    Grid { covers: &field.covers, wide: field.size[0], corner: corner(own, field) }
 }
 
 /// A piece of the *field* as a module that somebody put there.
 fn placed(field: &Drawn, piece: &Piece) -> Placed {
     let ([x, z], [right, down]) = (field.corner, piece.place);
-    let turn = f32::from(piece.quarters) * std::f32::consts::FRAC_PI_2;
+    let turn = f32::from(piece.eighths) * std::f32::consts::FRAC_PI_4;
     Placed { guid: field.guid, place: [x + right, 0.0, z + down], turn, ..Placed::default() }
 }
 
@@ -162,7 +183,7 @@ mod tests {
         let owners = shelf.modules().unwrap();
         for cfg in owners.all.iter().filter_map(|own| own.files.first()) {
             let own = Farm::of(&shelf.game, owners, &shelf.layouts, cfg);
-            if let Some(own) = own.filter(|own| own.lacks.iter().any(|own| own.contains("drawn"))) {
+            if let Some(own) = own {
                 println!("{cfg}: {} objects, {:?}", own.stands.len(), own.lacks);
                 assert!(!own.lacks.iter().any(|own| own.contains("no piece")), "{cfg}");
             }

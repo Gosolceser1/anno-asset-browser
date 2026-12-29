@@ -128,11 +128,16 @@ impl Rules {
         (self.mix.of(x, z) % self.steps) as f32 / self.steps as f32
     }
 
+    /// The same from the lower half of the number, for triangles and fences.
+    pub fn fine_share(&self, x: i32, z: i32) -> f32 {
+        f32::from(self.mix.of(x, z) as u16) / f32::from(u16::MAX)
+    }
+
     /// One of those that are alike. The game goes through them and takes the next one if a number
     /// between 0 and 1 is not above 1 / (how many there were), which is the same for all of them:
     /// so not each comes equally often.
-    fn one<'a>(&self, alike: impl Iterator<Item = &'a Kind>, share: f32) -> Option<&'a Kind> {
-        let taken = |(at, _): &(usize, &Kind)| 1.0 / (at + 1) as f32 >= share;
+    pub fn one<T>(&self, alike: impl Iterator<Item = T>, share: f32) -> Option<T> {
+        let taken = |(at, _): &(usize, T)| 1.0 / (at + 1) as f32 >= share;
         alike.enumerate().filter(taken).last().map(|own| own.1)
     }
 }
@@ -170,7 +175,8 @@ pub struct Piece {
     pub file: usize,
     /// From the first corner of the grid, x and z, in tiles.
     pub place: [f32; 2],
-    pub quarters: u8,
+    /// In eighths of a circle; a fence alone has odd ones.
+    pub eighths: u8,
 }
 
 /// The five letters before `_v1.cfg`, or before `.cfg`, and which row of the table they are.
@@ -237,7 +243,11 @@ impl<'a> Folder<'a> {
         let own = &list[mixed.checked_rem(list.len())?];
         field.clears(x as i32, z as i32);
         let quarters = ((turn - own.turn).rem_euclid(360) / 90) as u8;
-        Some(Piece { file: own.file, place: [x as f32 + 0.5, z as f32 + 0.5], quarters })
+        Some(Piece {
+            file: own.file,
+            place: [x as f32 + 0.5, z as f32 + 0.5],
+            eighths: 2 * quarters,
+        })
     }
 
     /// 0x142637e40.
@@ -284,7 +294,7 @@ impl<'a> Folder<'a> {
             field.clears(x as i32, z as i32);
         }
         let place = [x as f32 + 0.5 * wide as f32, z as f32 + 0.5 * high as f32];
-        Some(Piece { file, place, quarters: (quarters + u8::from(is_turned)) & 3 })
+        Some(Piece { file, place, eighths: 2 * ((quarters + u8::from(is_turned)) & 3) })
     }
 
     /// 0x1426389d0.
@@ -312,9 +322,7 @@ impl<'a> Folder<'a> {
         let room = 1 + (1..most).take_while(goes_on).count();
         let size = list.iter().map(|own| own.size[0]).filter(|own| *own <= room).max()?;
         let alike = list.iter().filter(|own| own.size[0] == size);
-        // Here it is the lower half of the number, of 65535.
-        let share = f32::from(self.rules.mix.of(x, z) as u16) / f32::from(u16::MAX);
-        let file = self.rules.one(alike, share)?.file;
+        let file = self.rules.one(alike, self.rules.fine_share(x, z))?.file;
         let size = size as i32;
         for line in 0..size {
             for own in 0..=line {
@@ -325,7 +333,7 @@ impl<'a> Folder<'a> {
             (x + (size - 1) * next + right * size + i32::from(quarters & 1 == 1)) as f32,
             (z + down * size + size) as f32,
         ];
-        Some(Piece { file, place, quarters })
+        Some(Piece { file, place, eighths: 2 * quarters })
     }
 }
 
@@ -362,11 +370,11 @@ impl Field {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use anno_files::game::Game;
 
-    fn rules() -> Rules {
+    pub fn rules() -> Rules {
         let list = |list, turn| Row { list, turn };
         let rows = [
             (11, 0),
@@ -441,7 +449,7 @@ mod tests {
         let covers: Vec<bool> = [15, 12, 12, 0].into_iter().flat_map(half).collect();
         let (found, left) = folder.laid(&covers, 8, [0; 2]);
         assert_eq!((found.len(), left), (1, 0));
-        assert_eq!(found[0], Piece { file: 3, place: [0.0, 0.0], quarters: 0 });
+        assert_eq!(found[0], Piece { file: 3, place: [0.0, 0.0], eighths: 0 });
     }
 
     #[test]
