@@ -6,7 +6,8 @@
 //!     slide <number> <0 to 1>       pulls the slider of that number, from the top left, to there
 //!     light <number> <0 to 1 or twice>   a click on that slider of the Light settings, or two
 //!     panel tells | press <box or button> | write <number> <text>    in the Light settings
-//!     click <across> <down> [twice]      in the 3D picture, from 0 to 1 of its size
+//!     click <across> <down> [twice, right or over]   in the 3D picture, from 0 to 1 of its size
+//!     sweep <across> <down> <across> <down>   there too, with Shift and the left button down
 //!     arrange [press <text> | <row> <x or z> <metres>]   in Arrange scene; tells its rows
 //!     choose <line>                 a line of the menu that was told last
 //!     each <menu>                   every command of that menu; "each all": of all menus
@@ -532,12 +533,45 @@ impl State {
                     let y = (inside.bottom as f32 * down) as isize;
                     let place = y << 16 | x;
                     SendMessageW(to, MOUSE_MOVE, 0, place);
+                    let how = own.next();
+                    if how == Some("right") {
+                        SendMessageW(to, RIGHT_DOWN, 2, place);
+                        SendMessageW(to, RIGHT_UP, 0, place);
+                        return;
+                    }
+                    if how == Some("over") {
+                        return;
+                    }
                     SendMessageW(to, LEFT_DOWN, 1, place);
                     SendMessageW(to, LEFT_UP, 0, place);
-                    if own.next() == Some("twice") {
+                    if how == Some("twice") {
                         SendMessageW(to, DOUBLE_CLICK, 1, place);
                         SendMessageW(to, LEFT_UP, 0, place);
                     }
+                }
+            }
+            // With Shift and the left button down from there to there.
+            "sweep" => {
+                let all: Vec<f32> = rest.split(' ').filter_map(|own| own.parse().ok()).collect();
+                let [from_x, from_y, to_x, to_y] = all[..] else {
+                    return fails("a sweep needs four numbers from 0 to 1");
+                };
+                const STEPS: u8 = 60;
+                let to = self.picture.get();
+                let mut inside = Rect::default();
+                unsafe { GetClientRect(to, &mut inside) };
+                let at = |step: u8| {
+                    let share = f32::from(step) / f32::from(STEPS);
+                    let x = inside.right as f32 * (from_x + (to_x - from_x) * share);
+                    let y = inside.bottom as f32 * (from_y + (to_y - from_y) * share);
+                    (y as isize) << 16 | x as isize
+                };
+                unsafe {
+                    SendMessageW(to, LEFT_DOWN, 1 | 4, at(0)); // MK_LBUTTON, MK_SHIFT
+                    for step in 1..=STEPS {
+                        SendMessageW(to, MOUSE_MOVE, 1 | 4, at(step));
+                    }
+                    SendMessageW(to, LEFT_UP, 4, at(STEPS));
                 }
             }
             // The panel "Light settings": all of it, a box or button of it, or a field.

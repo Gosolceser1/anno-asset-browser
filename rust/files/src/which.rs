@@ -5,10 +5,8 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use crate::archive::{MAGIC_SIZE, Shape};
 use crate::game::Which;
-
-const OF_1800_AND_117: &[u8] = b"Resource File V2.2";
-const OF_2070: &str = "Resource File V2.0";
 
 static SAID: Mutex<Vec<(PathBuf, Which)>> = Mutex::new(Vec::new());
 
@@ -40,7 +38,6 @@ pub fn why(folder: &Path) -> String {
         Ok(own) => own.flatten(),
         Err(why) => return format!("cannot inspect game archives in {place}: {why}"),
     };
-    let old: Vec<u8> = OF_2070.bytes().flat_map(|own| [own, 0]).collect();
     let (mut is_new, mut is_old, mut unread) = (false, false, Vec::new());
     for own in files {
         let name = own.file_name().to_string_lossy().into_owned();
@@ -49,11 +46,12 @@ pub fn why(folder: &Path) -> String {
         }
         let mut head = Vec::new();
         match File::open(own.path())
-            .and_then(|file| file.take(old.len() as u64).read_to_end(&mut head))
+            .and_then(|file| file.take(MAGIC_SIZE).read_to_end(&mut head))
         {
             Ok(_) => {
-                is_new |= head.starts_with(OF_1800_AND_117);
-                is_old |= head == old;
+                let is_of = Shape::told(&head).map(Shape::is_old);
+                is_new |= is_of == Some(false);
+                is_old |= is_of == Some(true);
             }
             Err(_) => unread.push(name),
         }

@@ -81,6 +81,7 @@ use crate::opening_times;
 use crate::own_bits::OwnBits;
 use crate::panes::Panes;
 use crate::pieces::Pieces;
+use crate::desk::plot::Plot;
 use crate::pulling::Pulling;
 use crate::same_piece::{Mark, Origins};
 use crate::settles::Settles;
@@ -177,6 +178,8 @@ pub struct Scene {
     markers: Vec<Colored>,
     /// The object of a scene that the user pulls.
     pulling: Option<Pulling>,
+    /// The user lays the modules of the building.
+    pub(crate) laying: Option<Plot>,
     /// The hand on a part of the open model.
     hand: Option<Hand>,
     ifo: Arc<Markers>,
@@ -435,6 +438,7 @@ impl Scene {
             ground,
             markers,
             pulling: None,
+            laying: None,
             hand: None,
             ifo,
             hanging,

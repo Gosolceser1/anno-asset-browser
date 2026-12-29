@@ -34,6 +34,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The shows under "Blueprints of the game" raise the game's own dust when a building site starts, in both games.
 - Anno 1800: what may not stand where it is put shows as the game's red hologram, a body of light with lines and sparkles.
 
+- View > "Lay out its modules": the game's tiles round a farm; a click lays a field, Shift and pulling lays many, the right button takes one away, R turns it; green where the game allows it, red with the reason where not. What is laid is kept and there again after a new start.
+- Ships of Anno 117 set their sails under way and take them in when they stand, as Anno 1800's do.
+
 ### Changed
 - The water of objects is lit as each game's own shader does it.
 - In the hologram shows lamps shine only where the building is real already.
@@ -53,6 +56,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Very large buildings are ready sooner: the Hippodrome opens about 9 % sooner (one step of making it took about 0.9 s, now 0.05 s).
 
 ### Known problems
+- Laying out in Anno 117: 33 of its 45 buildings with modules have fields the game draws as a border, which cannot be laid yet; slanted pieces lie straight.
+- A ship of Anno 117 takes its sails in at once when it stops: the game's own waiting time is not found yet.
 - "Whirlwind" under Assemble needs about 5.5 ms a picture in 4K and can fall below 160 pictures a second on a large building.
 - Inside the red hologram of one factory of Anno 1800 some orange light is still seen.
 - Sails of Anno 117's ships are not done the game's way yet.

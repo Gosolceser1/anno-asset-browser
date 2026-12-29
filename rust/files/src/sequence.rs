@@ -359,9 +359,17 @@ pub struct Play {
     pub fates: u32,
     /// Anno 1800: the draw flags of the object itself (`cloth::sails_1800`).
     pub flags: u32,
-    /// Anno 1800: it has just begun to go or has just come to its place, and its sails are let out,
-    /// or taken in when it has stood for so many seconds. None: that is long past.
-    pub turns: Option<f64>,
+    /// It has just begun something else, and its sails go in or out. None: that is long past.
+    pub turns: Option<Turns>,
+}
+
+/// How the sails of something follow what it does.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Turns {
+    /// Anno 1800: at once let out, or taken in when it has stood for so many seconds.
+    After(f64),
+    /// Anno 117: as the .cfg has them in this sequence, which it played before.
+    From(Option<i64>),
 }
 
 /// The sequences of one .cfg, and which models they move.

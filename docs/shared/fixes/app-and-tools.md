@@ -30,6 +30,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - ["Export GLB" against the Python program (F22, 2026-12-28)](#export-glb-against-the-python-program-f22-2026-12-28)
 - [Finding the games on another computer (F27, 2026-12-28)](#finding-the-games-on-another-computer-f27-2026-12-28)
 - [Find by the name on the screen (F29, 2026-12-28)](#find-by-the-name-on-the-screen-f29-2026-12-28)
+- [Archives of Anno 2070 (F45, 2026-12-28)](#archives-of-anno-2070-f45-2026-12-28)
 
 ## Open issues
 
@@ -1720,3 +1721,15 @@ By it: the World's Fair of Anno 1800 is `data/graphics/buildings/public/monument
 are in `monument_01_05`. The skyscrapers are `data/dlc09/graphics/buildings/residence/residence_tier04_*` (engineers, 3 levels) and
 `residence_tier05_*` (investors, 5 levels): all levels name the same `..._01.cfg`, which the viewer opens with the most floors.
 The Skyline Tower is `data/dlc09/graphics/buildings/public/monument_05/monument_05_04.cfg`.
+
+## Archives of Anno 2070 (F45, 2026-12-28)
+
+`rust/files/src/archive.rs` reads both versions of the archives: V2.2 (Anno 1800, Anno 117) and V2.0 (Anno 2070). The two differ in the bytes of a number, of a block's
+header and of a file's entry (`Shape`), and in V2.0 lists and files can be encrypted (`decrypt`). The numbers are those of `app/anno_rda_extract.py`; no game says them.
+
+- CHECKED: 28 archives of V2.0 that a script built (all kinds of blocks and their mixtures, empty files, odd sizes, names with an umlaut): all 591 files and deletions as the
+  Python program reads them, with place, sizes, time and bytes; 3 damaged ones are refused by both (test `an_old_archive_is_read_as_python_reads_it`).
+- CHECKED: Anno 1800 (38 archives) and Anno 117 (44): `--ask check` says the same, letter for letter, as the program before.
+- NOT CHECKED with archives of the game itself: Anno 2070 is not on this computer; the Python program was never checked with them either.
+- NOT DONE: the program does not open the folder of Anno 2070 yet. What it asks of a game (`Which`) knows two games.
+- NOT THE SAME: of a file that one archive both has and deletes Python keeps nothing, ours keeps the file, as proven for the other two games. What Anno 2070 does is not known.

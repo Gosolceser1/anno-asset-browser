@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/pictures/hero-colosseum.jpg" alt="The Colosseum of Anno 117 in evening light, with its crowd, as the program draws it" width="900">
+  <img src="docs/pictures/hero-colosseum-whirlwind.jpg" alt="The Colosseum of Anno 117 taken apart ring by ring by the show Carried off by a whirlwind, at dusk, with its crowd still on the stands" width="900">
 </p>
 
 <table align="center">

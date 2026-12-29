@@ -1937,6 +1937,7 @@ full stop. Changed for that, and other than in Python:
 | Asset list | no build menu | "Build menu" shows it with the game's icons: tiers, what stands in them, and each chain as a graph with arrows; "List" has the same as rows, and a search too (W16) |
 | Info, card | nothing about the ground of a building | "Stands on", "Comes with", "Modules on" and "Work area" (W16) |
 | View | nothing about what belongs to a building | also "Fields and modules" and "Work area and trees", grey with the reason where a building has none (W15, W18) |
+| View | - | "Lay out its modules": the user lays them on the tiles of the game, which its files allow or refuse; "As I laid it out" shows that again; kept in `layouts.txt` beside the settings (W20) |
 | Info | only the lines of the entry (GUID, Template, ...) are copied by a click | also the facts above them, as on the card (W19) |
 
 ## The list of keys and the settings (2026-12-27)

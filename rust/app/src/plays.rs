@@ -605,6 +605,11 @@ impl File<'_> {
     }
 }
 
+/// The states that a sequence raises at any time.
+fn raises(own: &Sequence) -> i64 {
+    own.raised.iter().fold(0, |all, own| all | i64::from(own.bits))
+}
+
 fn sounds(node: &Node) -> bool {
     node.children.iter().any(|one| {
         let is_sound = one.name == "trackelement" && one.value("type") == "3";
@@ -621,7 +626,7 @@ fn sequences(
     reads: &mut Reads,
 ) -> (Vec<Choice>, Option<i64>) {
     let mut found = BTreeMap::new();
-    let mut usual = None;
+    let (mut usual, mut raised) = (None, 0);
     for (number, &cfg) in cfgs.iter().enumerate() {
         let Ok(own) = reads.root(cfg) else { continue };
         let (root, all) = &*own;
@@ -630,10 +635,13 @@ fn sequences(
         if number == 0 {
             let play = Play { preferred: names.preferred(), ..Play::default() };
             usual = starts.or_else(|| all.playing(&play)?.sequence);
+            raised = all.all.iter().find(|own| Some(own.id) == usual).map_or(0, raises);
         }
         for (at, own) in all.all.iter().enumerate() {
             let is_usual = number == 0 && usual == Some(own.id);
-            if found.contains_key(&own.id) || !(is_usual || file.is_worth(at, own)) {
+            // At rest a bakery moves nothing, but what waits for its work goes out.
+            let ends_it = number == 0 && raises(own) != raised;
+            if found.contains_key(&own.id) || !(is_usual || ends_it || file.is_worth(at, own)) {
                 continue;
             }
             let once = if own.is_looped { "" } else { ", once" };
