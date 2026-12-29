@@ -1298,18 +1298,22 @@ It makes no opening shorter. The same tour as for D2, on no screen; a compiler r
   for up to 0.8 and 1.0 s while the driver ends its shaders. Meanwhile a second process of ours built shaders for 6 s: no picture of the first was late. NOT BUILT: a process that fills the store ahead. It would save
   time only once for each new version, and only when the user waits 6 s before the first object.
 - **Shaders ahead, 2026-12-29** (`rust/app/src/ahead.rs`): once a game's list is read, a thread with a context of its own draws the small house of the start page as that game would, on 256 x 256 dots that nobody sees, and lets the driver
-  build what other objects ask for (`Renderer::prepares`): the texts go by the game, not by the object. It ends when an object is opened; the journal says `AHEAD <game>: N shader programs in S s`.
+  build what other objects ask for (`Renderer::prepares`): the texts go by the game, not by the object. It ends when an object is opened, another game is chosen or the program is closed; the journal says `AHEAD <game>: N shader programs in S s`. A file
+  (`browser-cache/shaders-<game>.list`) tells for which driver and which build of the program it came to its end: then it is left out.
   Cause of the old wait: the house of the start page had begun shaders for the next object before, but without the texts that are read from the games' files since; no object ever asked for those.
   Tour `ahead` on no screen, one run each, each with an EMPTY store of the driver (NVIDIA 621.47); ms from the click to the first picture, of which shaders. Other chats' jobs ran beside.
-  The new column is from a trial build that had `built.rs` in it, switched off; it is told anew for the final program where that differs:
 
   | Object | Before | Now |
   | --- | --- | --- |
-  | `agriculture_05` (1800, first object; the thread had built 34 of 47) | 12,021 / 7,735 | 5,495 / 352 |
-  | `heavy_06` (1800, second) | 1,487 | 1,717 |
-  | `pasture_wool` (117, first) | 10,486 / 8,064 | 2,428 / 143 |
+  | `agriculture_05` (1800, first object; the thread had built 34 of 47) | 12,021 / 7,735 | 5,423 / 430 |
+  | `heavy_06` (1800, second) | 1,487 | 1,603 |
+  | `pasture_wool` (117, first) | 10,486 / 8,064 | 4,423 / 236 (two trials: 2,428 and 2,755) |
 
-  Pictures of 100 ms and more in that tour: 23 before (14.4 s together, longest 2.9), 5 now (1.5 s together, longest 0.5).
+  Pictures of 100 ms and more in that tour: 23 before (14.4 s together, longest 2.9), 4 now (1.6 s together, longest 0.5).
+  With a store that knows the shaders (each program with a store of its own, runs by turns), first object of each game opened 3 s after its list was there: before 2,382 and 1,641, then 2,186 and 1,481 ms;
+  now 1,634 and 1,530, then 2,549 and 1,593: no difference that stands out of the scatter.
+  **Found with it:** the store of this PC is full (1,025 MB, its limit), so the driver throws out what is oldest: the program before paid 8.5 to 9.2 s for `pasture_wool` in two of three runs with the usual store. Each test program of ours
+  fills it too, so a measurement takes a store of its own (USERPROFILE to an empty folder with `AppData/Local/NVIDIA` in it).
   **How to measure it:** the store lies in `AppData/Local/NVIDIA` below USERPROFILE. Where that folder is missing the driver has none at all, and EACH object pays anew: that is no first start (I took it for one again
   for some hours). It is also kept per name of the program file.
   **TRIED, no gain, left out:** keeping the built programs ourselves (`glGetProgramBinary`) and handing them to the next context: 4,666, 1,518 and 2,755 ms with it, 5,495, 1,717 and 2,428 without. It helps only where there is no store.

@@ -112,7 +112,10 @@ pub fn run(
             (&says, &measured, &picked, &opened, &timed),
         ) {
             Ok(Some(own)) => next = own,
-            Ok(None) => return Ok(String::new()),
+            Ok(None) => {
+                crate::ahead::ends();
+                return Ok(String::new());
+            }
             // One that cannot be drawn is no reason to go; when not even the stand-in can, it is.
             Err(why) if !is_own => next = instead(why, &says),
             Err(why) => return Err(why),
@@ -159,7 +162,7 @@ fn shows(
     // Not when it is only drawn anew, and not when the user builds a scene of several.
     let is_new = !(is_own || is_same || is_wider);
     measured(scene.pieces.measures());
-    crate::ahead::draws_in(place);
+    crate::ahead::draws_in(place, &card);
     let (mut turned, mut day) = (None::<f64>, clock::Running::default());
     let mut paced = Paced::new(place);
     paced.takes(*waits);

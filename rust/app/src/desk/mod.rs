@@ -2583,7 +2583,7 @@ impl State {
                     (limits, Arc::new(all))
                 });
                 reporter.tell(News::Listed(which));
-                crate::ahead::begins(&own);
+                crate::ahead::begins(&own, caches::folder());
                 // Nobody waits for this one.
                 own.owners.get_or_init(|| owner::Owners::kept(&own.game));
                 speeds::reads(&own);
