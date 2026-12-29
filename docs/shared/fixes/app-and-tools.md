@@ -35,7 +35,6 @@ Inside a section, entries are in the order they were written; a later one can co
 
 The Rust program:
 
-- OPEN, from "Asset list, search and previews": two thirds of the rows of the list are written exactly like another row of their section (counted 2026-12-27, not counted again since).
 - NOT CHECKED, from "Blender from the Rust program (F14, 2026-12-28)": the add-on's panels by hand, other versions of Blender than 5.3, a computer without Blender.
 - NOT TRIED, from "Finding the games on another computer (F27, 2026-12-28)": a real installation of Ubisoft Connect or of Epic, a library on a second disk.
 - NOT COMPARED, from ""Export GLB" against the Python program (F22, 2026-12-28)": the colours in the pictures one by one, normals and places on the pictures, how another program shows the files.
@@ -110,9 +109,12 @@ Solved since:
   - Minimized, the program kept the tiny size as its own and laid itself out for nothing (`mod.rs` `closes`, `SIZE`).
   - "Light settings", "Arrange" and "Graphics settings" kept the old text size on a screen with another scale (`scales_*`). Not seen on a second screen yet.
   - Checked: compiled, 304 tests. The clicks by `--tour` are in `../plans/work-lists.md` until they have run.
-- OPEN (Rust, counted 2026-12-27 on the whole list of both games as the window builds it; user: "we have multiple copys of assets";
+- FIXED, counted again 2026-12-29 (was: counted 2026-12-27 on the whole list of both games as the window builds it; user: "we have multiple copys of assets";
   `rust/app/src/desk/leads.rs`, `title.rs`, `list.rs`; the job is with the window chat, mail of 16:06):
-  - Two thirds of the rows are written exactly like another row of their section: Anno 117 85,538 of 124,824 (6,990 groups), Anno 1800
+  - **2026-12-29: none.** Each of the seven filters, with and without the simpler copies, in both games (at most 166,054 rows in Anno 1800
+    and 150,886 in Anno 117, under "Everything"; the names as the rows show them, sounds under their makers' names): 0 rows read like another
+    of their section. `leads.rs` `tells_apart`; test `no_two_rows_read_the_same_whatever_is_listed` (needs the games). What it was:
+  - Two thirds of the rows were written exactly like another row of their section: Anno 117 85,538 of 124,824 (6,990 groups), Anno 1800
     61,655 of 93,907 (3,422 groups), nearly all under "Other files". They are different files of one name (every island has its own
     `matalpha.dds` and `0x0.dds`, every ship skin its own `back_m_01.cfg`); the label names one folder for all files of that name
     (`title::labels`), which is "Base" for 83 islands.
