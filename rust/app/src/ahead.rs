@@ -144,6 +144,9 @@ fn all(shelf: &Shelf, place: Place, opened: u32) -> Result<(u32, bool), String> 
             break;
         }
     }
+    if is_all {
+        scene.draw_plans()?;
+    }
     Ok((anno_render::program::spent().programs - before, is_all))
 }
 
