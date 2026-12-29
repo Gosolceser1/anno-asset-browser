@@ -1206,6 +1206,8 @@ Filename format: format string in data `0x1455a0760` = `{}{:016x}_{:016x}_{:016x
 
 ### 12.7 Viewer status (what stands in today)
 
+- **WRONG since, 2026-12-28 (read in our code):** the point about hair and skin. Both are drawn now: the two shines along the hair (`hair_shine` in `scene.frag`,
+  numbers by `rust/files/src/material.rs` `Hair`) and the blurred soft light of skin (`rust/render/src/skin.rs`, `rust/files/src/skin_117.rs`).
 - `rust/files/src/shaders.rs` reads the installed exe's ShaderID→effect tables (MODEL/DECAL/CLOTH with checked instruction bytes) and parses `.fx/.fxh` for switches/traits (e.g. `model_skin.fx` sheen comes last, `material.rs:37`; `shaders.rs:962` list of effects that are not always-mixed includes `cloth model_hair ... model_skin`); `rust/files/src/material.rs` sets the effect path, cloth `cRimColor/cRimIntensity`, cloth damage/tears, sheen etc.
 - Rendering uses one hand-written GLSL (`rust/render/shaders/scene.frag`) with four kinds only (`rust/render/src/scene.rs`: `Model, Water, Glass, Decal`; `u_kind` 0..3). It has no `model_hair` `BRDF_HAIR` two-lobe anisotropic specular, no `model_skin`/`skin_blur` two-stage skin (RTT_SKIN Diffuse+Params, SkinBlurX/Y separable blur, `cSkinBlurTex` sampling, `cTranslucency`/`cTranslucencyColor`), and cloth only has its special rim sheen, damage darkening/holes and ripple (no separate compiled-effect path). That is the open line: the game's compiled skin/hair/cloth effects are replaced by the viewer's own PBR, so faces have no soft skin look.
 
