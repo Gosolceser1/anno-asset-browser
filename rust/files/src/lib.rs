@@ -163,6 +163,7 @@ mod sky_box;
 pub mod sky_cube_117;
 pub mod slots;
 pub mod smooth_shine;
+pub mod speeds;
 pub mod stone_text;
 pub mod stream_rules;
 pub mod struck_117;
@@ -193,6 +194,7 @@ pub mod whole_object_1800;
 pub mod wind;
 pub mod wind_pictures;
 pub mod whole_building;
+pub mod whole_chain;
 pub mod work_area;
 pub mod zeros;
 
