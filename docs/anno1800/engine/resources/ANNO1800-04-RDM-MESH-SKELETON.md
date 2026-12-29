@@ -671,7 +671,7 @@ pinned indices; `+0x180` cost multiplier; `+0x1e0`/`+0x1e8` refinement triples `
 
 Inside a zone (distance < `radius * k`): `dir * (1 - d/(radius*k)) * strength`, clamped by global strength; else the
 global wind modulated by sin/cos of time (`FUN_14499aa00`/`FUN_1443fe4c0`). Written to `obj+0xf0` / `obj+0xfc`, scaled by
-`(frameTime - k) / k2` and `*(float*)(obj+0xc0)`.
+`(frameTime - k) / k2` and `*(float*)(obj+0xc0)`. **WRONG, 2026-12-28 (job 99): actual zone weight `w = max(0.05, (1 - d/(2*radius)) * strength)` for `d < 2*radius`, sum of unit dirs * w, second vector `accum/dt`, wind vector 0; frame-delta stability factor `k2 = k + (1-k)*0.2`, `k = clamp((0.1 - dt)/0.0666666627, 0, 1)` with `dt` from `+0x3c`; see `docs/shared/fixes/cloth-and-plants.md` Job 99 (a).**
 
 ### 8.6 GPU buffers and dispatch
 
@@ -821,7 +821,7 @@ bit 27 is set (`0x141cab054..57`), and ORs it into model instance data `+0xA0` l
 **6b. Two more things that the byte does to a cloth (read again in the exe on 2026-12-27; PROVEN).** Both in `0x141c90dc0`:
 - Above 200 a sail is not furled any more: `0x141c91054 80 7F 20 C8 cmp byte [rdi+20h], 0C8h`, `cmovbe edx, eax` with `eax` = bit 22 of
   the state's `+0x30`. Furling (`[cloth+0xC8] = 3`, 1200 ms) and letting out again (`= 2`, 3000 ms) are asked only for a cloth whose
-  record has one of the three numbers `+0x88`, `+0x8C`, `+0x90` (its way).
+  record has one of the three numbers `+0x88`, `+0x8C`, `+0x90` (its way). **WRONG, 2026-12-28 (job 99): durations swapped — state 3 = taking in over 3000 ms (`divss 3000` at `0x141c91b42`), state 2 = letting out over 1200 ms (`divss 1200` at `0x141c91bcc`); `+0x88/+0x8c/+0x90` are the fold direction vector in the cloth LOD container, built from the first two C4b colour-bit-0x40 vertices (`0x141c7ea10` -> `0x141c7efd0`); furling geometry `M = R·diag(1,√f,√f)·Rᵀ` `0x141c92530`; see `docs/shared/fixes/cloth-and-plants.md` Job 99 (c).**
 - Above 220 it loses the wind of its own: `0x141c911c2 3C DC cmp al, 0DCh`, `0x141c911c6 80 E2 FE and dl, 0FEh` clears bit 0 of
   `[cloth+0xB0]` (bit 16 of the state's `+0x30`). `UpdateWind` `0x141d86930` asks for it at `0x141d86b9b`: with it, and the switch
   `+0xBA` of the record, a sail is blown the way `+0xF0..+0xF8` says instead of by the wind of the world (`0x141d86cba`).
