@@ -383,6 +383,13 @@ impl Shelf {
         Ok(model)
     }
 
+    /// The house of the start page as this game would draw it, in the light of its first building: that is known then.
+    pub fn house(&self) -> Model {
+        let mut files = self.catalogue.things.iter().flat_map(|own| &own.files);
+        let first = files.find(|own| own.contains("/buildings/"));
+        Model::house(&self.game, first.and_then(|own| self.light(own, None)))
+    }
+
     /// The quays and fences under objects side by side have one edge around them all.
     fn lays_the_ground(&self, all: &mut [(Stand, cast::Opening)]) {
         if all.len() < 2 {

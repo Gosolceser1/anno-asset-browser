@@ -487,6 +487,14 @@ struct DepthPass<'a> {
     bones: &'a Bones,
     rounds: &'a [Round],
     frame: &'a Frame<'a>,
+    /// What one part of the sun's map has drawn: the others draw the same.
+    given: Option<Given>,
+}
+
+/// The commands of all rounds, which the table has taken, and the runs of each round among them: a block and where.
+struct Given {
+    commands: Vec<Command>,
+    rounds: Vec<Vec<(usize, Range<usize>)>>,
 }
 
 fn depth_pass<'a>(
@@ -502,20 +510,20 @@ fn depth_pass<'a>(
     let program = match &mut programs[usize::from(skinned)] {
         Some(program) => program,
         none => {
-            let [vertex, fragment] = depth_texts(skinned, things.wind, things.burnt);
+            let [vertex, fragment] = depth_texts(skinned, things.wind, things.burnt.map(Burnt::text));
             let vertex = lamps.map_or_else(|| vertex.clone(), |own| own.caster(&vertex));
             let own = texts(things.table, [&vertex, &fragment], Use::Depth);
             none.insert(things.early.take(gl, own)?)
         }
     };
-    Ok(DepthPass { gl, program, things, bones, rounds, frame })
+    Ok(DepthPass { gl, program, things, bones, rounds, frame, given: None })
 }
 
 /// Those of the depth pass, vertex and fragment: what is begun early has to be what the first shadow asks for.
-fn depth_texts(skinned: bool, wind: Option<&WindText>, burnt: Option<&Burnt>) -> [String; 2] {
+fn depth_texts(skinned: bool, wind: Option<&WindText>, burnt: Option<&str>) -> [String; 2] {
     let vertex = winds(wind, if skinned { SKINNED_DEPTH_VERTEX } else { DEPTH_VERTEX });
     match burnt {
-        Some(own) => own.casts([&vertex, DEPTH_FRAGMENT]),
+        Some(own) => burnt::casting(own, [&vertex, DEPTH_FRAGMENT]),
         None => [vertex.into_owned(), DEPTH_FRAGMENT.to_owned()],
     }
 }
@@ -539,7 +547,7 @@ struct Own<'a> {
     lamps: Option<&'a lamp_shadows_117::Texts>,
     stone: Option<&'a String>,
     wind: Option<&'a WindText>,
-    burnt: Option<&'a Burnt>,
+    burnt: Option<&'a str>,
     water: Option<&'a WaterShader>,
     surface: Option<&'a SurfaceShader>,
 }
@@ -571,7 +579,7 @@ fn scene_texts(
     }
     let own = |text: &str| {
         let text = source(text, version).replacen(ROCKS, stone.map_or("", String::as_str), 1);
-        let text = text.replacen(burnt::PLACE, &burnt.map_or(String::new(), Burnt::seen), 1);
+        let text = text.replacen(burnt::PLACE, &burnt.map_or(String::new(), burnt::seen), 1);
         let covers = surface.map_or_else(|| SurfaceShader::default().text(), SurfaceShader::text);
         let text = text.replacen(SURFACE, &covers, 1);
         text.replacen(WATER, &WaterShader::text(water), 1)
@@ -798,7 +806,7 @@ impl DepthPass<'_> {
         faces_of_lamps: Option<(&[(Settings, Sees)], Option<&Reach>)>,
     ) {
         self.begin(into, light.as_ref(), faces);
-        let Self { gl, program, things, rounds, .. } = self;
+        let Self { gl, program, things, rounds, given, .. } = self;
         let Things { mesh, blocks, materials, alike, table, .. } = *things;
         let same = if faces { &alike.looks } else { &alike.shapes };
         let mut shown: Vec<usize> = Vec::new();
@@ -819,11 +827,56 @@ impl DepthPass<'_> {
         let nothing = [Settings::new()];
         let once = faces_of_lamps.is_none().then_some(&nothing).into_iter().flatten();
         let times_of = || once.clone().chain(times.iter().map(|own| &own.0));
-        for round in rounds::all(rounds) {
-            rounds::begin(gl, round, things.cuts);
-            shown.clear();
+        let shows = |round: Option<&Round>, shown: &mut Vec<usize>| {
             let draws = |at: &usize| round.is_none_or(|own| own.draws(&blocks[*at].corners));
+            shown.clear();
             shown.extend(order.iter().copied().filter(draws));
+        };
+        let known = given.take();
+        if let (Some(table), None) = (table, reach) {
+            // All rounds are given to the card at once: a show has up to 22, and the sun's map 4 parts.
+            let is_part = light.as_ref().is_some_and(|own| own.part.is_some());
+            let own = if let Some(own) = known.filter(|_| is_part) {
+                table.again(gl);
+                own
+            } else {
+                let mut own = Given { commands: Vec::new(), rounds: Vec::new() };
+                for round in rounds::all(rounds) {
+                    shows(round, &mut shown);
+                    let runs =
+                        || shown.chunk_by(|&a, &b| hides(a) == hides(b) && gone(a) == gone(b) && ripples(a) == ripples(b));
+                    let (commands, ends) = things.commands(runs(), light.is_some());
+                    let mut begins = own.commands.len();
+                    let ends = ends.iter().map(|end| own.commands.len() + end);
+                    let ranges = ends.map(|end| std::mem::replace(&mut begins, end)..end);
+                    own.rounds.push(runs().map(|run| run[0]).zip(ranges).collect());
+                    own.commands.extend(commands);
+                }
+                table.take(gl, &own.commands);
+                own
+            };
+            for (round, runs) in rounds::all(rounds).zip(&own.rounds) {
+                rounds::begin(gl, round, things.cuts);
+                for time in times_of() {
+                    program.set(gl, time);
+                    for (at, range) in runs {
+                        cull(gl, hides(*at));
+                        program.set_one(gl, "u_part_gone", &one(gone(*at)));
+                        let sheet = ripples(*at);
+                        if sheet != rippled_now {
+                            rippled::bind(gl, program, sheet.map(|own| &materials[own]));
+                            rippled_now = sheet;
+                        }
+                        table.draw(gl, mesh, &own.commands, range.clone(), &mut bound);
+                    }
+                }
+                cull(gl, false);
+            }
+            *given = Some(own).filter(|_| is_part);
+        }
+        for round in rounds::all(rounds).filter(|_| table.is_none() || reach.is_some()) {
+            rounds::begin(gl, round, things.cuts);
+            shows(round, &mut shown);
             if let (Some(table), Some(reach)) = (table, reach) {
                 let (mut commands, mut ends) = (Vec::new(), Vec::new());
                 let fading = || shown.chunk_by(|&a, &b| gone(a) == gone(b));
@@ -847,32 +900,6 @@ impl DepthPass<'_> {
                     }
                 }
                 program.set_one(gl, "u_part_gone", &one(0.0));
-                continue;
-            }
-            if let Some(table) = table {
-                let runs = || {
-                    shown.chunk_by(|&a, &b| {
-                        hides(a) == hides(b) && gone(a) == gone(b) && ripples(a) == ripples(b)
-                    })
-                };
-                let (commands, ends) = things.commands(runs(), light.is_some());
-                table.take(gl, &commands);
-                for time in times_of() {
-                    program.set(gl, time);
-                    let mut begins = 0;
-                    for (run, &end) in runs().zip(&ends) {
-                        cull(gl, hides(run[0]));
-                        program.set_one(gl, "u_part_gone", &one(gone(run[0])));
-                        let sheet = ripples(run[0]);
-                        if sheet != rippled_now {
-                            rippled::bind(gl, program, sheet.map(|own| &materials[own]));
-                            rippled_now = sheet;
-                        }
-                        table.draw(gl, mesh, &commands, begins..end, &mut bound);
-                        begins = end;
-                    }
-                }
-                cull(gl, false);
                 continue;
             }
             let same = |at: usize| same[blocks[at].material];
@@ -1270,20 +1297,12 @@ impl Renderer {
     fn begins_all(&self, writes: Writes) -> HashSet<Version> {
         let (skinned, table) = (self.mesh.skinned, self.table.as_ref());
         if writes == Writes::Light {
-            let [vertex, fragment] = depth_texts(skinned, self.wind_text.as_ref(), self.burnt.as_ref());
+            let [vertex, fragment] = depth_texts(skinned, self.wind_text.as_ref(), self.burnt.as_ref().map(Burnt::text));
             let depth = texts(table, [&vertex, &fragment], Use::Depth);
             self.early.begin(&self.gl, depth); // the first shadow takes it
         }
         let used: HashSet<_> = self.materials.iter().map(version_of).collect();
-        // The normals are waited for in `corners`.
-        let too = (self.shades == Some(Which::Anno117)).then_some(Writes::Normals);
-        let first = self.depth_first.then_some(Writes::Depth);
-        let moves = self.over_time.then_some(Writes::Movement);
-        let is_both = moves.is_some() && too.is_some() && self.moves_early;
-        let both = is_both.then_some(Writes::NormalsMoving);
-        let is_once = self.shades == Some(Which::Anno1800) && self.one_depth && self.depth_first;
-        let faces = is_once.then_some(Writes::Faces);
-        for writes in [Some(writes), too, first, moves, both, faces].into_iter().flatten() {
+        for writes in self.all_writes(writes) {
             for &own in &used {
                 if !self.programs.contains_key(&(own, skinned, writes)) {
                     self.early
@@ -1292,6 +1311,19 @@ impl Renderer {
             }
         }
         used
+    }
+
+    /// *writes* and what else is drawn of the same things.
+    fn all_writes(&self, writes: Writes) -> impl Iterator<Item = Writes> + use<> {
+        // The normals are waited for in `corners`.
+        let too = (self.shades == Some(Which::Anno117)).then_some(Writes::Normals);
+        let first = self.depth_first.then_some(Writes::Depth);
+        let moves = self.over_time.then_some(Writes::Movement);
+        let is_both = moves.is_some() && too.is_some() && self.moves_early;
+        let both = is_both.then_some(Writes::NormalsMoving);
+        let is_once = self.shades == Some(Which::Anno1800) && self.one_depth && self.depth_first;
+        let faces = is_once.then_some(Writes::Faces);
+        [Some(writes), too, first, moves, both, faces].into_iter().flatten()
     }
 
     /// The same, and wait for it.
@@ -1304,31 +1336,36 @@ impl Renderer {
         })
     }
 
-    /// Let the driver build in the meantime what the models of both games need: it keeps that for
-    /// the next renderer. Nothing waits for it.
-    pub fn prepares(&self) {
+    /// Let the driver build in the meantime what the objects of this game need, whose texts the renderer has: it keeps
+    /// that for the next renderer, also for that of another start of the program. The texts go by the game and not by the
+    /// object, but for the kinds of surfaces, joints, lamps that cast shadows (*lamps*) and holes that damage burns (*burnt*).
+    /// Nothing waits for it.
+    pub fn prepares(&self, lamps: Option<&lamp_shadows_117::Texts>, burnt: Option<&str>) {
         let Some(table) = &self.table else { return }; // without one the texts are short
-        for skinned in [false, true] {
-            let wind = self.wind_text.as_ref();
-            let [vertex, fragment] = depth_texts(skinned, wind, None);
-            let own = texts(Some(table), [&vertex, &fragment], Use::Depth);
-            self.early.begin(&self.gl, own);
-            for own in [Version::Surface, Version::Water] {
-                for writes in [Writes::Light, Writes::Normals, Writes::Depth] {
-                    if !self.programs.contains_key(&(own, skinned, writes)) {
-                        self.early.begin(
-                            &self.gl,
-                            scene_texts(Some(table), own, skinned, writes, Own { lamps: None, stone: None, burnt: None, ..self.own() }),
-                        );
-                    }
-                }
+        let begins = |own, skinned, writes, lamps| {
+            let what = Own { lamps, stone: None, burnt, ..self.own() };
+            self.early.later(scene_texts(Some(table), own, skinned, writes, what));
+        };
+        for skinned in [true, false] {
+            for burnt in [None, burnt] {
+                let [vertex, fragment] = depth_texts(skinned, self.wind_text.as_ref(), burnt);
+                let own = texts(Some(table), [&vertex, &fragment], Use::Depth);
+                self.early.later(own);
+            }
+            // An object with a single joint or somebody at it is drawn whole by the shaders with joints: nearly all are.
+            let rare = [Version::Water, Version::Ground].into_iter().filter(|_| skinned);
+            for own in [Version::Surface].into_iter().chain(burnt.map(|_| Version::Burnt)).chain(rare) {
+                self.all_writes(Writes::Light).for_each(|writes| begins(own, skinned, writes, None));
+            }
+            if lamps.is_some() {
+                begins(Version::Surface, skinned, Writes::Light, lamps);
             }
         }
     }
 
-    /// Let the driver end one of what `prepares` began; false: none is left. For a picture in which nothing moves.
+    /// Let the driver end one of what `prepares` began; false: none is left. For a thread on which nobody waits.
     pub fn finishes(&self) -> bool {
-        self.builds_beside && self.early.finishes(&self.gl)
+        self.early.finishes(&self.gl)
     }
 
     /// Damage burns holes into those *parts* (`Material::burnt` is their number), before `model`. Whether there are any.
@@ -1349,7 +1386,7 @@ impl Renderer {
             lamps: self.lamp_texts.as_ref(),
             stone: self.stone_text.as_ref(),
             wind: self.wind_text.as_ref(),
-            burnt: self.burnt.as_ref(),
+            burnt: self.burnt.as_ref().map(Burnt::text),
             water: self.water_shader.as_ref(),
             surface: self.surface_shader.as_ref(),
         }
@@ -1415,7 +1452,7 @@ impl Renderer {
         }
         for skinned in [false, true] {
             let [vertex, fragment] =
-                depth_texts(skinned, self.wind_text.as_ref(), self.burnt.as_ref());
+                depth_texts(skinned, self.wind_text.as_ref(), self.burnt.as_ref().map(Burnt::text));
             let lamps = self.lamp_texts.as_ref().map(|own| ("the lamps' maps", own.caster(&vertex)));
             for (what, vertex) in std::iter::once(("the sun's map", vertex)).chain(lamps) {
                 let own = texts(self.table.as_ref(), [&vertex, &fragment], Use::Depth);
@@ -1944,7 +1981,7 @@ impl Renderer {
         unsafe { (gl.glUseProgram)(program.id) };
         program.set_one(gl, "u_to_eye", &Value::Floats(4, eye));
         let (bones, rounds) = (&self.bones, &self.rounds[..]);
-        let mut pass = DepthPass { gl, program, things, bones, rounds, frame };
+        let mut pass = DepthPass { gl, program, things, bones, rounds, frame, given: None };
         pass.run(&order, &times(projection, view), None, true, None);
         Ok(())
     }

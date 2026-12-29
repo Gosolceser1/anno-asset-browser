@@ -528,6 +528,14 @@ impl Model {
         found.ends(name)
     }
 
+    /// The house that is there before the first model, as the *game* would draw it, in the light of that *day*.
+    pub fn house(game: &Game, day: Option<Day>) -> Self {
+        let which = Some(game.which);
+        let mut own = Self { which, day, ..crate::stand_in::model() };
+        own.read_pictures(game, Files::new());
+        own
+    }
+
     /// Nothing yet of that *name*.
     fn none(game: &Game, name: &str) -> Self {
         Self {

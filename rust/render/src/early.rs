@@ -38,9 +38,11 @@ fn threads(find: Loader) -> Option<*const c_void> {
     THREADS.into_iter().map(find).find(|there| !there.is_null())
 }
 
-/// The begun ones by their texts, vertex and fragment.
+/// The begun ones by their texts, vertex and fragment, and those that are begun when these are done.
 #[derive(Default)]
-pub struct Early(RefCell<HashMap<[String; 2], Begun>>);
+pub struct Early(RefCell<HashMap<[String; 2], Begun>>, RefCell<Vec<[String; 2]>>);
+
+const AT_ONCE: usize = 4; // of those that nobody waits for: the driver cannot be told to stop once they are begun
 
 impl Early {
     pub fn begin(&self, gl: &Gl, texts: [String; 2]) {
@@ -48,6 +50,14 @@ impl Early {
             .borrow_mut()
             .entry(texts)
             .or_insert_with_key(|[vertex, fragment]| Begun::new(gl, vertex, fragment));
+    }
+
+    /// Begin it when `finishes` comes to it.
+    pub fn later(&self, texts: [String; 2]) {
+        let mut waits = self.1.borrow_mut();
+        if !waits.contains(&texts) {
+            waits.push(texts);
+        }
     }
 
     /// The program of those texts, also when it was not begun.
@@ -61,11 +71,16 @@ impl Early {
         self.0.borrow().values().all(|own| own.is_built(gl))
     }
 
-    /// Ask for how one of them came out, if the driver says that all are built. It does a part of its work only then: up
+    /// Begin the next few, or ask for how one of them came out, if the driver says that all are built. It does a part of its work only then: up
     /// to 0.8 s for the shader of a scene that it does not know yet, in which every thread of the program waits for it
     /// (measured with NVIDIA 621.47, also from a context that shares nothing). So it is done while nothing moves; the
     /// driver keeps it for the next program with the same texts. False: none is left.
     pub fn finishes(&self, gl: &Gl) -> bool {
+        if self.0.borrow().is_empty() {
+            let mut waits = self.1.borrow_mut();
+            let next = waits.len().min(AT_ONCE);
+            waits.drain(..next).for_each(|own| self.begin(gl, own));
+        }
         let mut begun = self.0.borrow_mut();
         if !begun.is_empty() && !begun.values().all(|own| own.is_built(gl)) {
             return true;

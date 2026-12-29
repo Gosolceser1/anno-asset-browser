@@ -15,7 +15,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::catalogue::sources;
-use crate::field_looks_1800::Built;
+use crate::field_looks::Built;
 use crate::cfg::{Node, resolved};
 use crate::game::{Game, Which};
 use crate::inherited::{Assets, default, defaults, usual};
@@ -45,11 +45,13 @@ pub struct Module {
     pub lost: Vec<String>,
     /// Anno 117: its asset names a folder of pieces instead (`Polygon/Path`); `files` are those.
     pub folder: Option<String>,
+    /// Anno 117: those pieces lie along a direction (`Polygon/IsDirected`, 0x14276f3c0).
+    pub is_directed: bool,
     /// Anno 1800: what an item can make of it, by number: `Owners::filled`.
     pub becomes: Vec<i64>,
     /// It is not among those that are chosen to be built (`ConstructionOptions`): it is added once.
     pub is_added: bool,
-    /// Anno 1800: how it is built, for its looks and turns (`field_looks_1800`).
+    /// How it is built, for its looks and turns (`field_looks`).
     pub built: Built,
 }
 
@@ -88,6 +90,9 @@ pub struct Owners {
     pub all: Vec<Owner>,
     /// Anno 1800: the filled enclosures by their numbers.
     pub filled: HashMap<i64, Module>,
+    /// Anno 117: the pieces of the fence around a drawn field or around pastures (`Polygon/FencePath`,
+    /// 0x14276f3c0), by the number of what is drawn. Not there: it has none.
+    pub fences: HashMap<i64, Vec<String>>,
     by_file: HashMap<String, usize>,
 }
 
@@ -138,22 +143,24 @@ fn pieces(folder: &str, game: &Game) -> Vec<String> {
 /// What is asked of every module.
 struct Says {
     module: Part,
-    /// Anno 1800, with the lists of what a player goes through with the key for the next look.
-    building: Option<(Part, Vec<Vec<i64>>)>,
+    building: Part,
+    /// Anno 1800: the lists of what a player goes through with the key for the next look.
+    lists: Vec<Vec<i64>>,
 }
 
 impl Says {
     fn new(game: &Game, all: &Node, assets: &mut Assets) -> Result<Self, String> {
         let module = Part::new(MODULE, game, all)?;
+        let building = Part::new("building", game, all)?;
         if game.which != Which::Anno1800 {
-            return Ok(Self { module, building: None });
+            return Ok(Self { module, building, lists: Vec::new() });
         }
         let lists = assets.node(BUILD_MODE).and_then(|own| {
             let own = down(own, &["values", "buildmodefeature", "guidvariationlists"])?;
             Some(own.children.iter().map(|own| numbers(Some(own), "guid")).collect())
         });
         let lists = lists.ok_or("the lists of what is built instead are not readable")?;
-        Ok(Self { module, building: Some((Part::new("building", game, all)?, lists)) })
+        Ok(Self { module, building, lists })
     }
 }
 
@@ -161,10 +168,8 @@ fn module(assets: &mut Assets, guid: i64, says: &Says, game: &Game) -> Module {
     let line = assets.line(guid);
     let own = says.module.of(assets, &line);
     let kind = own.as_ref().map(|own| own.value(KIND).trim().to_lowercase());
-    let built = says.building.as_ref().map(|(building, lists)| {
-        Built::of(building.of(assets, &line).as_ref(), own.as_ref(), lists, guid)
-    });
-    let built = built.unwrap_or_default();
+    let building = says.building.of(assets, &line);
+    let built = Built::of(game.which, building.as_ref(), own.as_ref(), &says.lists, guid);
     let looks = assets.looks(&line).into_iter().next().unwrap_or_default();
     let named = looks.iter().filter(|own| !own.is_empty()).cloned();
     let (mut files, lost): (Vec<_>, Vec<_>) = named.partition(|own| game.has(own));
@@ -173,12 +178,35 @@ fn module(assets: &mut Assets, guid: i64, says: &Says, game: &Game) -> Module {
         own.filter(|own| !own.is_empty()).map(|own| resolved("", own)).into_iter().collect()
     };
     let folder = assets.first(&line, path).into_iter().next();
+    let directed = |own: &Node| {
+        let own = down(own, &["values", "polygon", "isdirected"]).map(|own| own.text.trim());
+        own.filter(|own| !own.is_empty()).map(|own| own.to_owned()).into_iter().collect()
+    };
+    let is_directed = assets.first(&line, directed).first().is_some_and(|own| own == "1");
     if let Some(folder) = &folder {
         files.extend(pieces(&format!("{}/", folder.trim_end_matches('/')), game));
     }
     let (name, kind) = (name(assets, guid), kind.unwrap_or_default());
-    let becomes = Vec::new();
-    Module { guid, name, kind, looks, files, lost, folder, becomes, is_added: false, built }
+    Module { guid, name, kind, looks, files, lost, folder, is_directed, built, ..Module::default() }
+}
+
+/// The fences of a *module*: its own, and that of the ground it stands on (`Blocking/GroundPolygonAsset`).
+fn fences(assets: &mut Assets, module: i64, game: &Game) -> Vec<(i64, Vec<String>)> {
+    let line = assets.line(module);
+    let ground = |own: &Node| numbers(own.child("values"), "groundpolygonasset");
+    let ground = assets.first(&line, ground).first().copied();
+    let path = |own: &Node| {
+        let own = down(own, &["values", "polygon", "fencepath"]).map(|own| own.text.trim());
+        own.filter(|own| !own.is_empty()).map(|own| resolved("", own)).into_iter().collect()
+    };
+    let mut found = Vec::new();
+    for own in [Some(module), ground].into_iter().flatten() {
+        let line = assets.line(own);
+        if let Some(folder) = assets.first(&line, path).into_iter().next() {
+            found.push((own, pieces(&format!("{}/", folder.trim_end_matches('/')), game)));
+        }
+    }
+    found
 }
 
 /// What items make of enclosures, in the order of the *text* of assets.xml, each once.
@@ -229,6 +257,9 @@ impl Owners {
                 if !known.contains_key(&guid) {
                     let mut own = module(&mut assets, guid, &own, game);
                     own.becomes = becomes.remove(&guid).unwrap_or_default();
+                    if game.which == Which::Anno117 {
+                        found.fences.extend(fences(&mut assets, guid, game));
+                    }
                     known.insert(guid, own);
                 }
                 modules.push(Module { is_added: !chosen.contains(&guid), ..known[&guid].clone() });

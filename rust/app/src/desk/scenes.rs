@@ -1,6 +1,6 @@
 //! Several objects side by side: "Compare with another…" and the menu "Scene" of the Python window
 //! (app/anno_asset_browser.py from `_scene_entries` to `open_scene`).
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -20,6 +20,8 @@ use crate::shelf::Shelf;
 const STEPS: usize = 50; // that can be undone
 const NAMED: usize = 12; // of those that are missing
 const KIND: &str = "Scene";
+/// How `chain_scene` begins what it says of something that is missing.
+const LACKS: &str = "NOT DRAWN: ";
 const EMPTY: &str = "The scene is empty. More > Compare with another… puts two objects in it";
 
 /// What a scene is changed by.
@@ -49,6 +51,33 @@ pub struct Scenes {
     before: RefCell<Vec<(String, Scene)>>,
     /// What the .ifo files say that were read for it: one of Anno 117 has 102 MB.
     read: RefCell<HashMap<(&'static str, String), Rc<Markers>>>,
+    /// The number of the last question where a chain stands.
+    asked: Cell<u32>,
+    /// The chain that it is, and what of that is not shown.
+    chain: RefCell<Option<Chain>>,
+}
+
+/// A chain of the build menu that is the scene, as long as nothing of it is changed.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Chain {
+    name: String,
+    lacks: Vec<String>,
+}
+
+impl Chain {
+    /// *said*: what `chain_scene` tells of it.
+    fn of(name: String, said: &[String]) -> Self {
+        // Before it may stand which building of the chain lacks it.
+        let lacks = said.iter().filter_map(|own| own.split_once(LACKS));
+        let lacks = lacks.map(|(whose, what)| format!("{}{what}", whose.trim_start()));
+        let mut all: Vec<String> = Vec::new();
+        for own in lacks {
+            if !all.contains(&own) {
+                all.push(own);
+            }
+        }
+        Self { name, lacks: all }
+    }
 }
 
 /// How a game is called in a file.
@@ -60,6 +89,10 @@ pub(super) fn short(which: Which) -> &'static str {
 }
 
 impl Scenes {
+    pub(super) fn chain(&self) -> Option<Chain> {
+        self.chain.borrow().clone()
+    }
+
     /// Those of that game.
     fn stands(&self, which: Which) -> Vec<Stand> {
         let now = self.now.borrow();
@@ -78,6 +111,7 @@ impl Scenes {
         let extra = before.len().saturating_sub(STEPS);
         before.drain(..extra);
         self.now.replace((!all.is_empty()).then_some((which, all)));
+        self.chain.take();
     }
 
     /// The change that would be undone in that game.
@@ -106,13 +140,36 @@ pub(super) fn objects(many: usize) -> String {
     format!("{many} object{}", if many == 1 { "" } else { "s" })
 }
 
+/// Each name once, with how many there are; a click opens the first of them.
+fn once(all: impl Iterator<Item = Link>) -> Vec<Link> {
+    let mut found: Vec<(Link, usize)> = Vec::new();
+    for own in all {
+        match found.iter_mut().find(|one| one.0.name == own.name) {
+            Some(one) => one.1 += 1,
+            None => found.push((own, 1)),
+        }
+    }
+    let told = |(own, many): (Link, usize)| match many {
+        1 => own,
+        _ => Link { name: format!("{} × {many}", own.name), ..own },
+    };
+    found.into_iter().map(told).collect()
+}
+
 /// What the panel Info says of a scene: its objects, each a click away.
-pub(super) fn about(shelf: &Shelf, stands: &[Stand]) -> Facts {
+pub(super) fn about(shelf: &Shelf, stands: &[Stand], chain: Option<&Chain>) -> Facts {
     let one = |own: &Stand| Link { name: leads::of(shelf, &own.cfg).name, cfg: own.cfg.clone() };
+    let mut lines = vec![facts::Line { label: "Holds", text: objects(stands.len()), copies: None }];
+    let lacks = chain.into_iter().flat_map(|own| &own.lacks);
+    lines.extend(lacks.map(|own| facts::Line {
+        label: "Not shown",
+        text: own.clone(),
+        copies: None,
+    }));
     Facts {
-        name: KIND.into(),
-        lines: vec![facts::Line { label: "Holds", text: objects(stands.len()), copies: None }],
-        links: vec![("Objects", stands.iter().map(one).collect())],
+        name: chain.map_or(KIND, |own| &own.name).into(),
+        lines,
+        links: vec![("Objects", once(stands.iter().map(one)))],
         ..Facts::default()
     }
 }
@@ -254,6 +311,7 @@ impl State {
 
     /// Show all of them together. *is_wider*: something came to it.
     fn shows_scene(&self, is_wider: bool) {
+        self.asks_no_more();
         let (Some(shelf), stands) = (self.shelf(), self.stands()) else { return };
         if stands.is_empty() {
             return self.say(EMPTY.into());
@@ -263,10 +321,11 @@ impl State {
         let is_same = is_shown && self.is_scene();
         self.has_text.set(None);
         self.has_thumbs.set(false);
-        let lead = Lead { name: KIND.into(), files: vec![SCENE.into()], ..Lead::default() };
+        let name = self.scenes.chain.borrow().as_ref().map_or(KIND.into(), |own| own.name.clone());
+        self.say(format!("Opening {name}: {}…", objects(stands.len())));
+        let lead = Lead { name, files: vec![SCENE.into()], ..Lead::default() };
         let (which, file, why) = (shelf.which(), SCENE.to_owned(), String::new());
         self.object.replace(Some(Object { which, lead, file: file.clone(), is_shown, why }));
-        self.say(format!("Opening Scene: {}…", objects(stands.len())));
         self.lay_out();
         journal::begins(&file);
         let picks = is_same.then(|| self.plays.borrow().picks);
@@ -286,12 +345,46 @@ impl State {
         });
     }
 
+    /// What was asked for before may not take the place of what is opened now. The number of the next
+    /// question.
+    pub(super) fn asks_no_more(&self) -> u32 {
+        let number = self.scenes.asked.get().wrapping_add(1);
+        self.scenes.asked.set(number);
+        number
+    }
+
+    /// The whole chain *guid* becomes the scene, with as many of each building as it needs.
+    pub(super) fn asks_for_chain(&self, guid: i64) {
+        let Some(shelf) = self.shelf() else { return };
+        let all = self.chains.borrow();
+        let known = all.iter().find(|own| own.0 == shelf.which()).and_then(|own| own.1.as_ref());
+        let Some(Ok(chains)) = known else { return };
+        let own = ((shelf, chains.clone()), (guid, self.added.get()));
+        self.say("Working out where the buildings of the chain stand…".into());
+        super::chain::stands(own.0, own.1, self.asks_no_more(), self.reporter.clone());
+    }
+
+    pub(super) fn hears_chain(&self, own: super::chain::Stands) {
+        let (number, shelf, name, read) = own;
+        if number != self.scenes.asked.get() || self.which.get() != Some(shelf.which()) {
+            return; // something else was opened meanwhile
+        }
+        let (all, said) = match read {
+            Ok(own) => own,
+            Err(why) => return self.say(format!("The chain cannot be shown: {why}")),
+        };
+        self.scenes.takes(shelf.which(), all, &format!("Show the chain {name}"));
+        self.scenes.chain.replace(Some(Chain::of(name, &said)));
+        self.shows_scene(true);
+    }
+
     /// The scene as it was before its last change.
     fn undoes_scene(&self) {
         let own = self.undoes().and_then(|_| self.scenes.before.borrow_mut().pop());
         let Some((what, (which, all))) = own else { return };
         let is_empty = all.is_empty();
         self.scenes.now.replace((!is_empty).then_some((which, all)));
+        self.scenes.chain.take();
         if !is_empty {
             self.shows_scene(false);
         } else {
@@ -382,6 +475,30 @@ mod tests {
         assert_eq!(own.last(game).as_deref(), Some("Add to scene"));
         assert_eq!(own.before.borrow().len(), 1);
         assert_eq!(own.last(Which::Anno1800), None);
+    }
+
+    #[test]
+    fn a_chain_has_its_name_until_the_scene_is_changed() {
+        let said = ["the chain Wool: 9 objects", "NOT DRAWN: Barn: no file", "2 x Sheep Farm"];
+        let said = [&said[..], &["  Sheep Farm: NOT DRAWN: Pasture", "NOT DRAWN: Barn: no file"]];
+        let own = Chain::of(
+            "Wool".into(),
+            &said.concat().iter().map(ToString::to_string).collect::<Vec<_>>(),
+        );
+        assert_eq!(own.lacks, ["Barn: no file", "Sheep Farm: Pasture"]);
+        let (all, game) = (Scenes::default(), Which::Anno1800);
+        all.chain.replace(Some(own));
+        all.takes(game, vec![Stand { cfg: "data/a.cfg".into(), ..Stand::default() }], "Move");
+        assert_eq!(all.chain(), None);
+    }
+
+    #[test]
+    fn what_stands_there_often_is_named_once() {
+        let of = |name: &str, cfg: &str| Link { name: name.into(), cfg: cfg.into() };
+        let all = [of("Farm", "a"), of("Mill", "b"), of("Farm", "c")];
+        let own = once(all.into_iter());
+        let own: Vec<_> = own.iter().map(|own| (own.name.as_str(), own.cfg.as_str())).collect();
+        assert_eq!(own, [("Farm × 2", "a"), ("Mill", "b")]);
     }
 
     #[test]

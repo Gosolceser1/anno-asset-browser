@@ -298,13 +298,14 @@ impl Kind {
     }
 
     /// The look that it begins with when the player picks it (0x140b29d40): the one that the data
-    /// says (`BuildModeStartVariation`), else any one. OURS: the dice.
-    fn starts(&self, dice: &Dice) -> usize {
+    /// says (`BuildModeStartVariation`), else any one, also of what lets nobody pick (0x140b29e4d).
+    /// OURS: the dice.
+    fn starts(&self, which: Which, dice: &Dice) -> usize {
         let any = || dice.roll() as usize % self.looks.len().max(1);
         let own = match self.built.starts.filter(|own| *own < self.looks.len()) {
             Some(own) => own,
-            None if self.built.changes => any(),
-            None => self.look,
+            None if which == Which::Anno1800 => any(),
+            None => self.look, // the rule of Anno 117 is not built yet
         };
         if self.looks.get(own) == Some(&true) { own } else { self.look }
     }
@@ -390,7 +391,7 @@ impl Plot {
     pub fn new(site: Arc<Site>, laid: Vec<Placed>, held: usize) -> Self {
         let dice = Dice::of("modules");
         let mut own = Self {
-            look: site.kinds.get(held).map_or(0, |own| own.starts(&dice)),
+            look: site.kinds.get(held).map_or(0, |own| own.starts(site.which, &dice)),
             dice,
             site,
             laid,
@@ -583,7 +584,7 @@ impl Plot {
             Plots::Shown(_) => {}
             Plots::Holds(own) => {
                 self.held = own;
-                self.look = self.held().map_or(0, |own| own.starts(&self.dice));
+                self.look = self.held().map_or(0, |own| own.starts(self.site.which, &self.dice));
                 (self.fresh, self.is_new) = (None, true);
                 self.turns(0);
             }
