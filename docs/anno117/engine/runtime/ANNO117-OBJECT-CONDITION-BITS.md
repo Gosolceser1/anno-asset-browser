@@ -28,6 +28,7 @@
 - [Job 138 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`properties-meta.xml`): which buildings have modules with rules of their own — PROVEN unless marked](#job-138-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesaboutrefscallers--shipped-assetsxmltemplatesxmlpropertiesxmlproperties-metaxml-which-buildings-have-modules-with-rules-of-their-own--proven-unless-marked)
 - [Job 141 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`refs`/`pattern` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`properties-meta.xml`; subagent 141A, parent raw-verified `0x1435088c0`, `0x1435031b8`, `0x143501ae6`, `0x143501b65`, `0x1434fce80`, bytes `0x1435089a2`, `0x1435089f8`, `0x143508a50`, `0x143508a9e`): how the game picks the look and turn of a pasture or field piece — PROVEN unless marked](#job-141-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesaboutcallersrefspattern--shipped-assetsxmltemplatesxmlpropertiesxmlproperties-metaxml-subagent-141a-parent-raw-verified-0x1435088c0-0x1435031b8-0x143501ae6-0x143501b65-0x1434fce80-bytes-0x1435089a2-0x1435089f8-0x143508a50-0x143508a9e-how-the-game-picks-the-look-and-turn-of-a-pasture-or-field-piece--proven-unless-marked)
 - [Job 142: which pieces a slantwise field takes, and who shares its fence (Anno 117, 2026-12-29)](#job-142-which-pieces-a-slantwise-field-takes-and-who-shares-its-fence-anno-117-2026-12-29)
+- [The looks of all modules (Anno 117, 2026-12-29, shipped assets, templates and `properties.xml`, read by `anno_files::modules`; job W31)](#the-looks-of-all-modules-anno-117-2026-12-29-shipped-assets-templates-and-propertiesxml-read-by-anno_filesmodules-job-w31)
 - [Job 145 (Anno 117, 2026-12-29, installed `Anno117.exe`, build 390,386,168 B: raw `short`/`code`/`bytes`/`callers`/`refs`/`about` + shipped 117 `.ifo`/`assets.xml`/`templates.xml`; subagent 145A, parent raw-verified `0x143270c80` head, `0x1509f03d0`/`0x1509f05cc`, bytes `0x1509f05cc`, `0x143296c2b`, `0x143270fa4`, `0x143271591`): where a cart's way ends at the building it delivers to — PROVEN unless marked](#job-145-anno-117-2026-12-29-installed-anno117exe-build-390386168-b-raw-shortcodebytescallersrefsabout--shipped-117-ifoassetsxmltemplatesxml-subagent-145a-parent-raw-verified-0x143270c80-head-0x1509f03d00x1509f05cc-bytes-0x1509f05cc-0x143296c2b-0x143270fa4-0x143271591-where-a-carts-way-ends-at-the-building-it-delivers-to--proven-unless-marked)
 - [Job 143 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers` + shipped `properties.xml`/`assets.xml`; subagent 143A, parent raw-verified bytes `0x143e4d232`, `0x1510fc748`, `0x143b3175f`, `0x1432721d4`, `0x143272209`, `0x143532b44`, `0x143532b91`, `0x142d10631`, `0x142d10f20`): who writes `handler+0xA8` and the whole formula of a cart's step — PROVEN unless marked](#job-143-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesaboutrefscallers--shipped-propertiesxmlassetsxml-subagent-143a-parent-raw-verified-bytes-0x143e4d232-0x1510fc748-0x143b3175f-0x1432721d4-0x143272209-0x143532b44-0x143532b91-0x142d10631-0x142d10f20-who-writes-handler0xa8-and-the-whole-formula-of-a-carts-step--proven-unless-marked)
 - [Job 147 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`refs` + shipped 117 `assets.xml`/`templates.xml`/`properties.xml`/`.cfg`/`.fc`; own work, scratch cleaned): how workers and animals come onto the fields of a farm in Anno 117 — PROVEN unless marked](#job-147-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesaboutcallersrefs--shipped-117-assetsxmltemplatesxmlpropertiesxmlcfgfc-own-work-scratch-cleaned-how-workers-and-animals-come-onto-the-fields-of-a-farm-in-anno-117--proven-unless-marked)
@@ -1737,6 +1738,37 @@ lavender and grapes laid slantwise run straight there).
 
 NOT checked: no picture, and no slantwise field of a shipped city was looked at.
 
+
+## The looks of all modules (Anno 117, 2026-12-29, shipped assets, templates and `properties.xml`, read by `anno_files::modules`; job W31)
+
+The buildings of Anno 117 have 59 modules: 43 fields with a drawn border, which name a folder of 13 to 28 pieces and no list of looks;
+12 pastures and 3 silos with several looks; and 1 module with one look. By the rule that picks the look when it is laid:
+
+- **by its tile / any: the 12 pastures** (`VariationControl` is `ByPlayer`). Laid many in one go, each gets the look of its tile
+  (0x1435088c0, asked at 0x1435031b8; whole formula and what finds it again: `rust/files/src/field_looks.rs`). One click keeps the
+  look in the hand, and the next one is drawn anew after it (0x143501ae6 asks 0x14f907c80; confirmed 2026-12-29).
+- **the 3 silos: NOT DECODED** which look the game takes. They are added once, and we show the first one.
+- **drawn fields**: which piece lies where is a rule of its own (`rust/app/src/fields`).
+
+What the game ships already laid says its looks itself (`Variation` in its cities): these we take as they stand.
+
+| Asset | Name | Looks (shipped) | Player may change it | Start look | Turns | Which look it gets |
+|---|---|---|---|---|---|---|
+| 77954 | Module Silo Roman | 2 | no such tag read | - | - | NOT DECODED, first look |
+| 77955 | Module Silo Roman Celtic | 2 | no such tag read | - | - | NOT DECODED, first look |
+| 152268 | Module Silo Greco Roman | 2 | no such tag read | - | - | NOT DECODED, first look |
+| 2787 | Module Pasture Roman Wool | 3 | no such tag read | - | half round | by its tile / any |
+| 2788 | Module Pasture Roman Pigs | 3 | no such tag read | - | half round | by its tile / any |
+| 2789 | Module Pasture Roman Horses | 3 | no such tag read | - | half round | by its tile / any |
+| 5861 | Module Marsh Pasture Celtic Aurochs | 3 | no such tag read | - | half round | by its tile / any |
+| 8168 | Module Pasture Celtic Wool | 3 | no such tag read | - | half round | by its tile / any |
+| 8426 | Module Pasture Roman Celtic Pigs | 3 | no such tag read | - | half round | by its tile / any |
+| 15515 | Module Pasture Roman Celtic Horses | 3 | no such tag read | - | half round | by its tile / any |
+| 152013 | Module Pasture Egyptian Camels | 3 | no such tag read | - | half round | by its tile / any |
+| 152108 | Module Pasture Egyptian Blue Lotus | 2 | no such tag read | - | half round | by its tile / any |
+| 152260 | Module Pasture Greco Roman Sheep | 3 | no such tag read | - | half round | by its tile / any |
+| 152261 | Module Pasture Greco Roman Sanga Cows | 3 | no such tag read | - | half round | by its tile / any |
+| 152262 | Module Pasture Greco Roman Horses | 3 | no such tag read | - | half round | by its tile / any |
 
 ## Job 145 (Anno 117, 2026-12-29, installed `Anno117.exe`, build 390,386,168 B: raw `short`/`code`/`bytes`/`callers`/`refs`/`about` + shipped 117 `.ifo`/`assets.xml`/`templates.xml`; subagent 145A, parent raw-verified `0x143270c80` head, `0x1509f03d0`/`0x1509f05cc`, bytes `0x1509f05cc`, `0x143296c2b`, `0x143270fa4`, `0x143271591`): where a cart's way ends at the building it delivers to — PROVEN unless marked
 

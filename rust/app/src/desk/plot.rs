@@ -13,13 +13,14 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use anno_files::build_grid::Around;
-use anno_files::field_looks_1800::{Built, FieldLooks};
+use anno_files::field_looks::{Built, FieldLooks};
 use anno_files::footprints::{Ground, Rules};
-use anno_files::game::Which;
+use anno_files::game::{Game, Which};
 use anno_files::layouts::Placed;
 use anno_files::modules::{Module, Owner, Owners};
 use anno_files::placement::{Placement, Reach};
 use anno_files::plot::{Plot as Allowed, Why, eighths};
+use anno_files::program::Program;
 use anno_files::scene::Stand;
 
 use super::bars::Line as Row;
@@ -93,7 +94,7 @@ struct Kind {
     look: usize,
     /// Of each of its looks, whether it is shipped.
     looks: Vec<bool>,
-    /// Anno 1800: how the game builds it.
+    /// How the game builds it.
     built: Built,
     /// All of a group count together.
     group: usize,
@@ -108,11 +109,15 @@ struct Kind {
 pub struct Site {
     pub which: Which,
     pub cfg: String,
+    /// The number of the building.
+    owner: i64,
     ground: Ground,
     kinds: Vec<Kind>,
     allowed: Allowed,
-    /// Which look a tile gives to a field. None in Anno 117, or NOT FOUND in the program.
+    /// Which look a tile gives to a field. None: NOT FOUND in the program.
     by_tile: Option<FieldLooks>,
+    /// Anno 1800: `touches`. None: NOT FOUND, or nothing here joins; then nothing does.
+    near: Option<f64>,
     /// Whether nothing may stand on the building.
     blocks: bool,
 }
@@ -130,6 +135,44 @@ fn text(why: Why) -> String {
     }
 }
 
+/// Anno 1800, in 0x140d1a110, which is asked for each building around a piece that joins: load the
+/// number that the squared distance between the middles of two facing sides has to be less than
+/// (0x140d1a281) for the two to go by each other. In square tiles. Read on 2026-12-29.
+const TOUCHES: (u64, &str) = (
+    0x1_40D1_A234,
+    "f3 0f 10 15 ?? ?? ?? ?? f3 0f 11 4c 24 34 f3 0f 11 4c 24 44 f3 0f 11 5c 24 30 \
+     f3 0f 11 64 24 38 f3 0f 11 64 24 48 f3 0f 11 44 24 4c",
+);
+/// Where the distance to that number stands in it, and where the instruction ends that uses it.
+const TOUCHES_AT: [usize; 2] = [4, 8];
+
+/// How near two sides are that go by each other, as `TOUCHES` has it. None: NOT FOUND.
+fn touches(game: &Game) -> Option<f64> {
+    let program = Program::open(&game.exe()).ok()?;
+    let (address, code) = program.located(TOUCHES.0, TOUCHES.1)?;
+    let away = i32::from_le_bytes(code.get(TOUCHES_AT[0]..TOUCHES_AT[1])?.try_into().ok()?);
+    let from = address + TOUCHES_AT[1] as u64;
+    let own = f32::from_le_bytes(program.exactly(from.checked_add_signed(away.into())?)?);
+    (own.is_finite() && own > 0.0).then_some(own.into())
+}
+
+fn ends_of(all: &[[f64; 2]]) -> Option<[[f64; 2]; 2]> {
+    let first = *all.first()?;
+    let ends = |own: [[f64; 2]; 2], at: &[f64; 2]| {
+        [
+            [0, 1].map(|axis| own[0][axis].min(at[axis])),
+            [0, 1].map(|axis| own[1][axis].max(at[axis])),
+        ]
+    };
+    Some(all.iter().fold([first; 2], ends))
+}
+
+/// The middles of the four sides: +X, +Z, -X, -Z.
+fn middles([[x0, z0], [x1, z1]]: [[f64; 2]; 2]) -> [[f64; 2]; 4] {
+    let (x, z) = ((x0 + x1) / 2.0, (z0 + z1) / 2.0);
+    [[x1, z], [x, z1], [x0, z], [x, z0]]
+}
+
 /// The tile that a place lies in.
 fn tile([x, z]: [f64; 2]) -> [i64; 2] {
     [x.floor() as i64, z.floor() as i64]
@@ -140,6 +183,7 @@ impl Site {
     pub fn read(shelf: &Shelf, cfg: &str) -> Result<Self, String> {
         let game = &shelf.game;
         let owner = shelf.modules()?.of(cfg).ok_or("it has no modules")?;
+        gives_looks(game, owner, cfg);
         let ground = Ground::read(cfg, game).ok_or("NOT FOUND: the ground that it takes")?;
         let (rules, placement) = (Rules::read(game)?, Placement::read(game)?);
         let allowed = Allowed::new(game, owner, cfg, &rules, &placement)?;
@@ -149,9 +193,17 @@ impl Site {
                 kinds.push(Kind::read(shelf, own, (group, limit), (&rules, &allowed)));
             }
         }
+        let joins = |own: &Kind| !own.built.influenced.is_empty();
+        let joins = game.which == Which::Anno1800 && kinds.iter().any(joins);
+        let near = if joins { touches(game) } else { None };
+        if joins && near.is_none() {
+            journal::tells("NOT FOUND: how near two modules join: each keeps its look and turn");
+        }
         Ok(Self {
+            near,
             which: game.which,
             cfg: cfg.into(),
+            owner: owner.guid,
             ground,
             kinds,
             blocks: rules.of(owner.guid).is_none_or(|own| own.blocks),
@@ -162,8 +214,12 @@ impl Site {
 
     /// What of its looks and turns goes by the tile while many are laid in one go: only what the
     /// game lays by whole areas (`PlazaSize`, 0x140b2b715), and not what is longer than wide and
-    /// turned to any quarter (0x140b2b815).
+    /// turned to any quarter (0x140b2b815). Anno 117 asks nothing of that: 0x1435031a1 looks only
+    /// whether more than one is laid.
     fn by_tile(&self, own: &Kind) -> Option<&FieldLooks> {
+        if self.which == Which::Anno117 {
+            return self.by_tile.as_ref().filter(|_| own.built.by_player);
+        }
         let by = self.by_tile.as_ref().filter(|_| own.built.plaza > 0)?;
         let border = self.allowed.border(own.piece(), [0.0; 2], 0);
         let long = |axis: usize| {
@@ -201,6 +257,42 @@ impl Site {
     fn many(&self, laid: &[Placed], group: usize) -> usize {
         let is = |own: &&Placed| self.kind(own.guid).is_some_and(|own| own.group == group);
         laid.iter().filter(is).count()
+    }
+
+    /// The least and the most x and z of what lies there, in tiles. None: it names no ground.
+    fn ends(&self, own: &Placed) -> Option<[[f64; 2]; 2]> {
+        ends_of(self.tiles(own).as_flattened())
+    }
+
+    /// On which sides of *own* something lies that its look and turn go by, in bits: +X, +Z, -X, -Z
+    /// of the map; and which of *laid* those are. Two count as beside each other when the middles of
+    /// their facing sides are nearer than `touches` says (Anno 1800 0x140d1a110).
+    fn sides(&self, laid: &[Placed], at: usize) -> (u8, Vec<usize>) {
+        let own = &laid[at];
+        let known = (self.kind(own.guid), self.ends(own), self.near);
+        let (Some(kind), Some(ends), Some(near)) = known else { return (0, Vec::new()) };
+        let house = self.ground.tiles.iter().flat_map(|own| {
+            let [x, z] = [0, 1].map(|axis| (own[axis] + self.allowed.stands[axis]).floor());
+            [[x, z], [x + 1.0, z + 1.0]]
+        });
+        let house = ends_of(&house.collect::<Vec<_>>()).map(|own| (None, self.owner, own));
+        let others = laid.iter().enumerate().filter(|own| own.0 != at);
+        let others = others.filter_map(|(at, own)| Some((Some(at), own.guid, self.ends(own)?)));
+        let (mut found, mut beside) = (0, Vec::new());
+        for (whose, guid, other) in house.into_iter().chain(others) {
+            if !kind.built.influenced.contains(&guid) {
+                continue;
+            }
+            let (own, other) = (middles(ends), middles(other));
+            let meets = |side: usize| {
+                let ([x, z], [a, b]) = (own[side], other[(side + 2) % 4]);
+                (x - a).powi(2) + (z - b).powi(2) < near
+            };
+            let sides = (0..4).filter(|side| meets(*side)).fold(0, |all, side| all | 1 << side);
+            found |= sides;
+            beside.extend(whose.filter(|_| sides != 0));
+        }
+        (found, beside)
     }
 
     /// What a piece takes that lies there, on the map.
@@ -298,14 +390,15 @@ impl Kind {
     }
 
     /// The look that it begins with when the player picks it (0x140b29d40): the one that the data
-    /// says (`BuildModeStartVariation`), else any one, also of what lets nobody pick (0x140b29e4d).
+    /// says (`BuildModeStartVariation`), else any one, also of what lets nobody pick (0x140b29e4d; Anno
+    /// 117 0x14f907d25).
     /// OURS: the dice.
     fn starts(&self, which: Which, dice: &Dice) -> usize {
         let any = || dice.roll() as usize % self.looks.len().max(1);
         let own = match self.built.starts.filter(|own| *own < self.looks.len()) {
             Some(own) => own,
-            None if which == Which::Anno1800 => any(),
-            None => self.look, // the rule of Anno 117 is not built yet
+            None if which == Which::Anno1800 || self.built.by_player => any(),
+            None => self.look, // Anno 117 has kinds with a rule of their own (0x14f907ce3)
         };
         if self.looks.get(own) == Some(&true) { own } else { self.look }
     }
@@ -549,8 +642,48 @@ impl Plot {
         if self.is_laying {
             self.goes_on();
         }
+        self.joins(self.laid.len() - 1, true);
+        if self.site.which == Which::Anno117 {
+            // The next one has another look (0x143501ae6 asks 0x14f907c80 again after each).
+            self.look = self.held().map_or(0, |own| own.starts(self.site.which, &self.dice));
+        }
         self.changed();
         true
+    }
+
+    /// The piece at that place takes the look and the turn of those beside it, and then each of
+    /// these once by its own table; those beside them are not asked (Anno 1800 0x140d198e0,
+    /// 0x140d19f31). *goes_on*: these too.
+    fn joins(&mut self, at: usize, goes_on: bool) {
+        let site = self.site.clone();
+        if site.near.is_none() {
+            return; // an end or a corner could be wrong: all stay as they are
+        }
+        let Some(kind) =
+            site.kind(self.laid[at].guid).filter(|own| !own.built.influenced.is_empty())
+        else {
+            return;
+        };
+        let (sides, beside) = site.sides(&self.laid, at);
+        let own = &self.laid[at];
+        // In whole tiles, as the game asks it (0x140d19fb9).
+        let is_square = site.ends(own).is_some_and(|[least, most]| {
+            let [wide, deep] = [0, 1].map(|axis| (most[axis] - least[axis]).round());
+            wide == deep
+        });
+        let quarters = (eighths(own.turn) / 2) as u8;
+        let draw = |many: u32| self.dice.roll() as u32 % many.max(1);
+        let to = kind.built.joins(sides, own.variation, quarters, is_square, draw);
+        if let Some((look, quarters)) = to.filter(|own| kind.looks.get(own.0) == Some(&true)) {
+            let own = &mut self.laid[at];
+            own.variation = look;
+            if i32::from(quarters) * 2 != eighths(own.turn) {
+                own.turn = f32::from(quarters) * FRAC_PI_2;
+            }
+        }
+        for own in beside.into_iter().filter(|_| goes_on) {
+            self.joins(own, false);
+        }
     }
 
     /// Another one was laid in this go: now the first one is of its tile too.
@@ -566,6 +699,7 @@ impl Plot {
         if let Some(lies) = lies {
             let own = &mut self.laid[first];
             (own.variation, own.turn) = (lies.look, lies.turn as f32 * FRAC_PI_4);
+            self.joins(first, false); // it lies beside the second one
         }
     }
 
@@ -624,7 +758,8 @@ impl Plot {
         is_new.then(|| Shown { laid: self.laid.clone(), says, held })
     }
 
-    pub fn lines(&self, side: f64) -> Vec<Colored> {
+    /// The borders of all that lies there and of the piece at the mouse, on ground so high.
+    pub fn lines(&self, side: f64, level: f64) -> Vec<Colored> {
         let site = &self.site;
         let mut frames = [Vec::new(), Vec::new()];
         for (at, own) in self.laid.iter().enumerate() {
@@ -652,6 +787,7 @@ impl Plot {
             all.push((color, lines));
         }
         all.retain(|own| !own.1.is_empty());
+        all.iter_mut().flat_map(|own| &mut own.1).for_each(|own| own[1] += level as f32);
         all
     }
 }
@@ -678,6 +814,10 @@ fn outline(border: &[Vec<[f64; 2]>], side: f64) -> Vec<[f32; 3]> {
 
 /// What the user laid, by game and building.
 type Farms = BTreeMap<(String, String), Vec<Placed>>;
+/// Those of them that were laid while each piece had the first of its looks (up to v0.0.17).
+type Plain = BTreeSet<(String, String)>;
+/// The line under the name of a farm that is none of those. An older version leaves it out.
+const LOOKS: &str = "looks";
 
 fn file() -> Option<PathBuf> {
     let folder = PathBuf::from(std::env::var_os("APPDATA")?).join("anno-rda-extract");
@@ -686,12 +826,17 @@ fn file() -> Option<PathBuf> {
 
 /// A line "[game] building", and under it one for each piece: number, look, x, z and quarters of
 /// a turn; a slanted one has half a quarter.
-fn parsed(text: &str) -> Farms {
-    let (mut all, mut whose) = (Farms::new(), None);
+fn parsed(text: &str) -> (Farms, Plain) {
+    let (mut all, mut plain, mut whose) = (Farms::new(), Plain::new(), None);
     for line in text.lines().map(str::trim) {
         if let Some((game, cfg)) = line.strip_prefix('[').and_then(|own| own.split_once("] ")) {
-            whose = Some((game.to_owned(), cfg.to_owned()));
+            let own = (game.to_owned(), cfg.to_owned());
+            plain.insert(own.clone());
+            whose = Some(own);
             continue;
+        }
+        if let Some(whose) = whose.as_ref().filter(|_| line == LOOKS) {
+            plain.remove(whose);
         }
         let words: Vec<&str> = line.split_whitespace().collect();
         let (Some(whose), [guid, look, x, z, turn]) = (&whose, &words[..]) else { continue };
@@ -705,13 +850,18 @@ fn parsed(text: &str) -> Farms {
         let own = Placed { guid, variation, place: [x, 0.0, z], turn };
         all.entry(whose.clone()).or_default().push(own);
     }
-    all
+    plain.retain(|own| all.contains_key(own));
+    (all, plain)
 }
 
-fn written(all: &Farms) -> String {
+fn written(all: &Farms, plain: &Plain) -> String {
     let mut text = String::new();
-    for ((game, cfg), laid) in all {
+    for (whose, laid) in all {
+        let (game, cfg) = whose;
         text += &format!("[{game}] {cfg}\n");
+        if !plain.contains(whose) {
+            text += &format!("{LOOKS}\n");
+        }
         for own in laid {
             let ([x, _, z], turn) = (own.place, f64::from(eighths(own.turn)) / 2.0);
             text += &format!("{} {} {x} {z} {turn}\n", own.guid, own.variation);
@@ -725,15 +875,16 @@ fn written(all: &Farms) -> String {
 #[derive(Default)]
 struct Kept {
     farms: Farms,
+    plain: Plain,
     why: Option<String>,
 }
 
 /// Nothing where there is no file yet. Err: there is one, and it cannot be read.
-fn read(file: Option<&Path>) -> Result<Farms, String> {
+fn read(file: Option<&Path>) -> Result<(Farms, Plain), String> {
     match file.map(fs::read_to_string) {
         Some(Ok(text)) => Ok(parsed(&text)),
         Some(Err(why)) if why.kind() != std::io::ErrorKind::NotFound => Err(why.to_string()),
-        _ => Ok(Farms::new()),
+        _ => Ok(Default::default()),
     }
 }
 
@@ -742,16 +893,12 @@ fn with_kept<T>(does: impl FnOnce(&mut Kept) -> T) -> T {
     static KNOWN: Mutex<Option<Kept>> = Mutex::new(None);
     let mut known = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
     does(known.get_or_insert_with(|| match read(file().as_deref()) {
-        Ok(farms) => Kept { farms, why: None },
+        Ok((farms, plain)) => Kept { farms, plain, why: None },
         Err(why) => {
             journal::tells(&format!("NOT READ: what was laid (layouts.txt): {why}"));
             Kept { why: Some(why), ..Kept::default() }
         }
     }))
-}
-
-fn with_farms<T>(does: impl FnOnce(&mut Farms) -> T) -> T {
-    with_kept(|own| does(&mut own.farms))
 }
 
 fn whose(which: Which, cfg: &str) -> (String, String) {
@@ -760,13 +907,55 @@ fn whose(which: Which, cfg: &str) -> (String, String) {
 
 /// What the user laid for that building.
 pub fn laid(which: Which, cfg: &str) -> Vec<Placed> {
-    with_farms(|all| all.get(&whose(which, cfg)).cloned().unwrap_or_default())
+    with_kept(|own| own.farms.get(&whose(which, cfg)).cloned().unwrap_or_default())
+}
+
+/// A farm that was laid while every piece had its first look gets those that the game gives to a
+/// row of pieces, each by its tile, as if it were laid today. It is turned as the user left it.
+fn gives_looks(game: &Game, owner: &Owner, cfg: &str) {
+    let whose = whose(game.which, cfg);
+    with_kept(|own| {
+        if !own.plain.contains(&whose) {
+            return;
+        }
+        let Some(by) = FieldLooks::read(game) else { return };
+        if let Some(laid) = own.farms.get_mut(&whose) {
+            let many = varied(&by, owner, laid);
+            journal::tells(&format!("{cfg}: {many} modules laid before have a look by their tile"));
+        }
+        own.plain.remove(&whose);
+    });
+}
+
+/// How many of the *laid* got another look than the first. What goes by its
+/// neighbours, or by a rule that is not known, stays as it is, and so does what has several looks of
+/// which one was taken. What the game gives any look (`Kind::starts`) gets that of its tile: OURS, as
+/// nobody knows any more which one it would have been.
+fn varied(by: &FieldLooks, owner: &Owner, laid: &mut [Placed]) -> usize {
+    let taken: BTreeSet<i64> =
+        laid.iter().filter(|own| own.variation > 0).map(|own| own.guid).collect();
+    let mut many = 0;
+    for own in laid.iter_mut().filter(|own| !taken.contains(&own.guid)) {
+        let Some(module) = owner.modules.iter().find(|one| one.guid == own.guid) else { continue };
+        let [x, _, z] = own.place.map(|own| own.floor() as i32);
+        let look = by.look(&module.built, (x, z), module.looks.len());
+        let is_shipped = |own: &usize| module.files.contains(&module.looks[*own]);
+        if let Some(look) = look.filter(is_shipped) {
+            own.variation = look;
+            many += usize::from(look > 0);
+        }
+    }
+    many
 }
 
 fn keeps(which: Which, cfg: &str, laid: &[Placed]) {
-    with_farms(|all| match laid {
-        [] => drop(all.remove(&whose(which, cfg))),
-        _ => drop(all.insert(whose(which, cfg), laid.to_vec())),
+    let whose = whose(which, cfg);
+    with_kept(|own| {
+        own.plain.remove(&whose);
+        match laid {
+            [] => drop(own.farms.remove(&whose)),
+            _ => drop(own.farms.insert(whose, laid.to_vec())),
+        }
     });
 }
 
@@ -778,14 +967,16 @@ fn writes() -> Result<(), String> {
 fn writes_to(file: &Path, own: &mut Kept) -> Result<(), String> {
     if own.why.is_some() {
         // Perhaps it can be read by now. What was laid meanwhile goes over what stood there.
-        let mut all = read(Some(file))
+        let (mut all, mut plain) = read(Some(file))
             .map_err(|why| format!("Not kept: layouts.txt is there but cannot be read: {why}"))?;
+        plain.retain(|whose| !own.farms.contains_key(whose));
+        plain.append(&mut own.plain);
         all.append(&mut own.farms);
-        (own.farms, own.why) = (all, None);
+        (own.farms, own.plain, own.why) = (all, plain, None);
     }
     let fresh = file.with_extension("tmp");
     let done = file.parent().map_or(Ok(()), fs::create_dir_all);
-    let done = done.and_then(|()| fs::write(&fresh, written(&own.farms)));
+    let done = done.and_then(|()| fs::write(&fresh, written(&own.farms, &own.plain)));
     let done = done.and_then(|()| fs::rename(&fresh, file));
     done.map_err(|why| format!("What was laid cannot be kept: {why}"))
 }
@@ -798,7 +989,11 @@ pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
 
 /// The building, and after it what the user laid.
 pub fn laid_for(shelf: &Shelf, owners: &Owners, cfg: &str) -> Vec<Stand> {
-    stands(owners.of(cfg), cfg, &laid(shelf.which(), cfg))
+    let owner = owners.of(cfg);
+    if let Some(owner) = owner {
+        gives_looks(&shelf.game, owner, cfg);
+    }
+    stands(owner, cfg, &laid(shelf.which(), cfg))
 }
 
 fn stands(owner: Option<&Owner>, cfg: &str, laid: &[Placed]) -> Vec<Stand> {
@@ -1030,19 +1225,20 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("anno_layouts_{}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();
         let file = folder.join("layouts.txt");
-        assert_eq!(read(Some(&file)), Ok(Farms::new())); // none yet
+        assert_eq!(read(Some(&file)), Ok(Default::default())); // none yet
         let strange = [b"[Anno 1800] a.cfg\n1 0 2 3 1\n".as_slice(), &[0xFF, 0xFE]].concat();
         fs::write(&file, &strange).unwrap();
         let why = read(Some(&file)).unwrap_err();
         let one = |guid| vec![Placed { guid, variation: 0, place: [0.0; 3], turn: 0.0 }];
         let farms = Farms::from([(("Anno 1800".into(), "b.cfg".into()), one(7))]);
-        let mut own = Kept { farms, why: Some(why) };
+        let mut own = Kept { farms, why: Some(why), ..Kept::default() };
         assert!(writes_to(&file, &mut own).is_err());
         assert_eq!(fs::read(&file).unwrap(), strange);
         // It can be read again: what stood there and what was laid meanwhile are both kept.
         fs::write(&file, &strange[..strange.len() - 2]).unwrap();
         writes_to(&file, &mut own).unwrap();
-        assert_eq!(read(Some(&file)).unwrap().len(), 2);
+        let (farms, plain) = read(Some(&file)).unwrap();
+        assert_eq!((farms.len(), plain.len()), (2, 1)); // what stood there is an old one
         fs::remove_dir_all(folder).unwrap();
     }
 
@@ -1053,8 +1249,49 @@ mod tests {
         let mut all = Farms::new();
         all.insert(whose(Which::Anno1800, "Data/A farm.cfg"), vec![own(7, 1.5), own(8, -3.0)]);
         all.insert(whose(Which::Anno117, "data/b.cfg"), vec![own(9, 0.0)]);
-        assert_eq!(parsed(&written(&all)), all);
-        assert_eq!(parsed("7 0 1 1 0\n[x] y\n7 0 a 1 0\nrubbish"), Farms::new());
+        let old = Plain::from([whose(Which::Anno117, "data/b.cfg")]);
+        for plain in [Plain::new(), old] {
+            assert_eq!(parsed(&written(&all, &plain)), (all.clone(), plain));
+        }
+        assert_eq!(parsed("7 0 1 1 0\n[x] y\n7 0 a 1 0\nrubbish"), Default::default());
+        // As v0.0.17 wrote it: no line says that its pieces have looks.
+        assert_eq!(parsed("[x] y\n7 0 1 1 0\n").1, Plain::from([("x".into(), "y".into())]));
+    }
+
+    /// Five pieces of each kind that has several looks, laid in a row by an older version.
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES"]
+    fn a_farm_laid_before_gets_the_looks_of_its_tiles() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            let by = FieldLooks::read(&game).unwrap();
+            let owners = Owners::read(&game).unwrap();
+            let (mut varies, mut stays) = (BTreeSet::new(), BTreeSet::new());
+            for owner in &owners.all {
+                for own in owner.modules.iter().filter(|own| own.looks.len() > 1) {
+                    let one = |at: i32| Placed {
+                        guid: own.guid,
+                        place: [(4 * at) as f32, 0.0, 5.0],
+                        ..Placed::default()
+                    };
+                    let mut laid: Vec<_> = (0..5).map(one).collect();
+                    let many = varied(&by, owner, &mut laid);
+                    let looks: BTreeSet<_> = laid.iter().map(|own| own.variation).collect();
+                    let other = own.built.starts.is_some() || !own.built.influenced.is_empty();
+                    let other = other || (game.which == Which::Anno117 && !own.built.by_player);
+                    assert_eq!(other, many == 0, "{} {looks:?}", own.name);
+                    assert_eq!(looks.len() > 1, !other, "{} {looks:?}", own.name);
+                    if other { &mut stays } else { &mut varies }.insert(own.name.clone());
+                    // What the user chose himself stays.
+                    laid[0].variation = 1;
+                    let before = laid.clone();
+                    varied(&by, owner, &mut laid);
+                    assert_eq!(laid, before);
+                }
+            }
+            println!("OLD {:?}: {} vary, {stays:?} stay", game.which, varies.len());
+            assert!(varies.len() > 5);
+        }
     }
 
     /// What was laid has the looks of its tiles, or the one in the hand; and the looks go round.
@@ -1063,14 +1300,15 @@ mod tests {
         let looks: BTreeSet<_> = plot.laid.iter().map(|own| own.variation).collect();
         assert!(looks.iter().all(|own| kind.looks[*own]), "{}: not shipped", kind.name);
         let by = site.by_tile(kind);
-        assert!(which == Which::Anno1800 || (by.is_none() && !site.is_picked(kind)));
+        assert!(which == Which::Anno1800 || !site.is_picked(kind));
         // One alone is as it is held, and as the user turned it.
         let mut one = Plot::new(site.clone(), Vec::new(), plot.held);
         let first = plot.laid[0].place;
         one.turn = plot.turn;
         one.goes(Some([first[0].into(), first[2].into()]));
-        if one.lays() {
-            assert_eq!((one.laid[0].variation, eighths(one.laid[0].turn)), (one.look, one.turn));
+        let look = one.look;
+        if one.lays() && kind.built.influenced.is_empty() {
+            assert_eq!((one.laid[0].variation, eighths(one.laid[0].turn)), (look, one.turn));
         }
         let of = |at: (i32, i32)| by?.look(&kind.built, at, kind.looks.len());
         if of((0, 0)).is_some() {
@@ -1083,7 +1321,7 @@ mod tests {
             }
             let is_mixed = looks.len() > 1 || plot.laid.len() < 8 || kind.looks.len() == 1;
             assert!(is_mixed, "{}: all look the same", kind.name);
-        } else {
+        } else if kind.built.influenced.is_empty() {
             assert_eq!(looks, BTreeSet::from([plot.look]), "{}", kind.name);
         }
         let mut hand = Plot::new(site.clone(), Vec::new(), plot.held);
@@ -1105,6 +1343,91 @@ mod tests {
         println!("  one back: {:?}", (hand.held, hand.look));
         let is_next = kind.built.instead.len() > 1 && site.next_of(kind).is_some();
         assert_eq!(hand.held != plot.held, is_next, "{}", kind.name);
+    }
+
+    /// Pathways of a hacienda (25224) laid as a cross: the one in the middle becomes a crossing and
+    /// the others ends, each turned by its side; the table says so in assets.xml. Then a pier of
+    /// the docklands at the wharf, and one at its side.
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES"]
+    fn pieces_of_anno_1800_join_those_beside_them() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(folder.as_ref()).unwrap();
+            if shelf.which() != Which::Anno1800 {
+                continue;
+            }
+            let owners = shelf.modules().unwrap();
+            let plot = |guid: i64| {
+                let has = |own: &&Owner| own.modules.iter().any(|own| own.guid == guid);
+                let owner = owners.all.iter().find(has).unwrap();
+                let site = Site::read(&shelf, owner.files.first().unwrap()).unwrap();
+                let held = site.kinds.iter().position(|own| own.guid == guid).unwrap();
+                assert_eq!(site.kinds[held].why_not, None);
+                Plot::new(Arc::new(site), Vec::new(), held)
+            };
+            let told = |own: &Plot| {
+                let one = |own: &Placed| {
+                    ([own.place[0], own.place[2]], own.variation, eighths(own.turn) / 2)
+                };
+                own.laid.iter().map(one).collect::<Vec<_>>()
+            };
+            // The first has to touch the house, so the cross is tried around it.
+            let cross = [[0.0, 0.0], [-1.0, 0.0], [0.0, -1.0], [1.0, 0.0], [0.0, 1.0]];
+            let laid = (0..41 * 41).find_map(|at| {
+                let middle = [at % 41 - 20, at / 41 - 20].map(|own| f64::from(own) + 0.25);
+                let (mut own, mut left) = (plot(25224), cross.to_vec());
+                while !left.is_empty() {
+                    let next = left.iter().position(|[a, b]| {
+                        own.goes(Some([middle[0] + a, middle[1] + b]));
+                        own.lays()
+                    });
+                    left.remove(next?);
+                }
+                Some((own, middle))
+            });
+            let (own, middle) = laid.expect("no room for a cross");
+            let found = told(&own);
+            println!("PATHWAY around {middle:?}: {found:?}");
+            let look = |[a, b]: [f64; 2]| {
+                let near = |own: &&([f32; 2], usize, i32)| {
+                    let [x, z] = own.0.map(f64::from);
+                    (x - middle[0] - a).abs() < 0.5 && (z - middle[1] - b).abs() < 0.5
+                };
+                found.iter().find(near).map(|own| (own.1, own.2)).unwrap()
+            };
+            let found = cross.map(look);
+            assert_eq!(found, [(3, 0), (4, 2), (4, 3), (4, 0), (4, 1)]);
+
+            // Pulled in one go, away from the house: an end, straight ones, an end.
+            let first = [0, 2].map(|axis| f64::from(own.laid[0].place[axis]) + 0.25);
+            let rows = [[1.0, 0.0], [0.0, 1.0], [-1.0, 0.0], [0.0, -1.0]].map(|[x, z]| {
+                let mut own = plot(25224);
+                own.is_laying = true;
+                for at in 0..5 {
+                    own.goes(Some([first[0] + x * f64::from(at), first[1] + z * f64::from(at)]));
+                }
+                told(&own).into_iter().map(|own| own.1).collect::<Vec<_>>()
+            });
+            println!("ROWS {rows:?}");
+            let whole: Vec<_> = rows.iter().filter(|own| own.len() == 5).collect();
+            assert!(!whole.is_empty() && whole.iter().all(|own| **own == [4, 0, 0, 0, 4]));
+
+            let mut own = plot(601460);
+            let kind = &own.site.kinds[own.held];
+            println!("WHARF {:?} {:?}", own.site.ground.tiles.len(), kind.built);
+            // One, then one at its side +X and one at its side -Z: the first becomes a corner.
+            let [x, z] = [-14.75, -14.75];
+            own.goes(Some([x, z]));
+            assert!(own.lays(), "{:?}", own.piece);
+            let [least, most] = own.site.ends(&own.laid[0]).unwrap();
+            for to in [[x + most[0] - least[0], z], [x, z - (most[1] - least[1])]] {
+                own.goes(Some(to));
+                assert!(own.lays(), "{:?}", own.piece);
+            }
+            println!("PIERS {:?} NEAR {:?}", told(&own), own.site.near);
+            let looks: Vec<_> = own.laid.iter().map(|own| own.variation).collect();
+            assert_eq!(looks, [1, 0, 0]);
+        }
     }
 
     #[test]

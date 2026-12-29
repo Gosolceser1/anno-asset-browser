@@ -159,7 +159,7 @@ impl Scene {
 
     fn ground_at(&self, at: [i32; 2]) -> Option<[f64; 2]> {
         let (projection, view) = self.camera.matrices();
-        ground_at((&projection, &view), self.camera.size, at, 0.0)
+        ground_at((&projection, &view), self.camera.size, at, self.level())
     }
 
     /// The user takes the part of the open model there, or the object of the scene; whether there
