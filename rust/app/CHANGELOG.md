@@ -17,6 +17,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - A button for one step of the animation, beside play and pause.
 - The card names a building's fields and modules once; a click shows all of them.
 
+- The asset list switches between "All assets" and "Build menu": the game's own menu with its regions, tiers, categories, buildings and production chains, in the game's order, with its names and icons. A click opens the building.
+
 ### Changed
 - The water of objects is lit as each game's own shader does it.
 - In the hologram shows lamps shine only where the building is real already.
