@@ -10,6 +10,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ## Not released yet
 
+## v0.0.17, 2026-12-29, about 03:00
+
 ### Added
 - Sounds of an object's effects play at their moments, also when they stand in a file that is mounted on it: the Annoversary Rocket's launches and bursts, fountains, and 42 more objects of Anno 1800.
 - The Animation box offers the sequences of mounted files too: 27 objects of Anno 1800 and 17 of Anno 117 have more to pick.
@@ -71,6 +73,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Very large buildings are ready sooner: the Hippodrome opens about 9 % sooner (one step of making it took about 0.9 s, now 0.05 s).
 
 ### Known problems
+- Anno 1800, a farm with its fields or modules: their pieces of fence or quay lie in the middle of the scene instead of at the field (a bit of white fence under the farm's stairs).
 - Laying out in Anno 117: 33 of its 45 buildings with modules have fields the game draws as a border, which cannot be laid yet.
 - When slow motion ends, a sail of an Anno 117 ship can hop by a hand's width in one picture.
 - A ship of Anno 117 takes its sails in at once when it stops: the game's own waiting time is not found yet.
