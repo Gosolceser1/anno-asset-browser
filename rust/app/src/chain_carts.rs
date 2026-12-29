@@ -55,7 +55,7 @@ fn fitting(numbers: [i64; 4], has: &[i64]) -> Plays {
 }
 
 /// One of the *looks* by how often each comes, for that *roll* of the dice.
-fn picked(looks: &[Look], roll: u32) -> Option<&Look> {
+pub fn picked(looks: &[Look], roll: u32) -> Option<&Look> {
     let all: f64 = looks.iter().map(|own| own.weight.max(0.0)).sum();
     let mut left = f64::from(roll) / (f64::from(u32::MAX) + 1.0) * all;
     let own = looks.iter().find(|own| {
@@ -123,7 +123,7 @@ fn begun(mut round: Vec<([f64; 3], Step)>, number: usize, many: usize) -> Option
 /// The carts of all these *trips* of the *chains* in the region with that `RegionID`.
 pub fn of(game: &Game, chains: &Chains, region: &str, trips: &[Trip]) -> Carts {
     let mut found = Carts::default();
-    let Some(numbers) = chains.carts.sequences() else {
+    let (Some(numbers), Some(size)) = (chains.carts.sequences(), chains.carts.size()) else {
         found.said.extend(chains.carts.lost.iter().map(|own| format!("NOT DRAWN: carts: {own}")));
         return found;
     };
@@ -151,7 +151,7 @@ pub fn of(game: &Game, chains: &Chains, region: &str, trips: &[Trip]) -> Carts {
         let goes = |cfg: &str| {
             let plays = plays(cfg, numbers, game);
             let round = round(&trip.ways, speed, waits.unwrap_or(STANDS), plays);
-            begun(round, number, trips.len())
+            begun(round, number, trips.len()).map(|own| own.sized(size))
         };
         let Some(timeline) = goes(&look.file) else {
             found.said.push(missing("it has no way"));
@@ -161,7 +161,7 @@ pub fn of(game: &Game, chains: &Chains, region: &str, trips: &[Trip]) -> Carts {
             let pulled = mounts.pulled(&look.file, game);
             found.said.extend(pulled.notes.iter().map(|own| format!("NOT DRAWN: {own}")));
             for own in pulled.all {
-                let [x, _, z] = own.place.position;
+                let [x, _, z] = own.place.position.map(|own| own * size);
                 let Some(timeline) = goes(&own.cfg) else { continue };
                 let behind = timeline.behind([x, z]);
                 found.goes.push((Actor::going(own.cfg, behind), Place::default()));

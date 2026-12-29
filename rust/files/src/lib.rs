@@ -193,6 +193,7 @@ mod trailers;
 mod quay_1800;
 mod troops_117;
 mod floors_1800;
+pub mod street_units;
 mod turrets_1800;
 pub mod unshipped;
 pub mod variants;
@@ -207,6 +208,7 @@ pub mod wind;
 pub mod wind_pictures;
 pub mod whole_building;
 pub mod whole_chain;
+pub mod woodcutters;
 pub mod work_area;
 pub mod zeros;
 

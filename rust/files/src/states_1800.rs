@@ -47,11 +47,20 @@ pub fn carts(game: &Game, listed: &[(String, i64)]) -> Result<[i64; 4], String> 
         Some([stands, goes, full, goes_full].map(u32::from_le_bytes))
     };
     let places = places().ok_or("NOT FOUND: which sequence a cart plays")?;
+    numbers(places, game, listed)
+}
+
+/// The numbers that the .cfg files have for the sequences at those *places*.
+pub(crate) fn numbers<const N: usize>(
+    places: [u32; N],
+    game: &Game,
+    listed: &[(String, i64)],
+) -> Result<[i64; N], String> {
     let names = types(&Node::read(&String::from_utf8_lossy(&game.bytes(DATASETS)?)));
-    let mut found = [0; 4];
+    let mut found = [0; N];
     for (own, place) in found.iter_mut().zip(places) {
         *own = numbered(place, &names, listed)
-            .ok_or_else(|| format!("NOT FOUND: the sequence {place} of a cart"))?;
+            .ok_or_else(|| format!("NOT FOUND: the sequence {place}"))?;
     }
     Ok(found)
 }

@@ -306,7 +306,12 @@ pub struct Whole {
 /// The whole chain with that number. *added*: what the player adds to work faster, which changes
 /// how many there are.
 /// Err: why it cannot be shown, in words.
-pub fn begins(shelf: &Shelf, chains: &Chains, guid: i64, added: Added) -> Result<Whole, String> {
+pub fn with_carts(
+    shelf: &Shelf,
+    chains: &Chains,
+    guid: i64,
+    added: Added,
+) -> Result<Whole, String> {
     let missing = || format!("NOT FOUND: a chain {guid} in the build menu");
     let chain = chains.whole_with(guid, added).ok_or_else(missing)?;
     let (kinds, mut said) = kinds(shelf, &chain)?;
@@ -327,9 +332,19 @@ pub fn begins(shelf: &Shelf, chains: &Chains, guid: i64, added: Added) -> Result
     Ok(Whole { stands, goes, said: std::iter::once(all).chain(said).collect() })
 }
 
+/// The same without what drives: its objects, and what is said about it.
+pub fn begins(
+    shelf: &Shelf,
+    chains: &Chains,
+    guid: i64,
+    added: Added,
+) -> Result<(Vec<Stand>, Vec<String>), String> {
+    with_carts(shelf, chains, guid, added).map(|own| (own.stands, own.said))
+}
+
 /// The chain with that number, for --chain.
 pub fn opened(shelf: &Shelf, guid: i64, picks: Picks) -> Result<Model, String> {
-    let own = begins(shelf, &Chains::read(&shelf.game)?, guid, Added::default())?;
+    let own = with_carts(shelf, &Chains::read(&shelf.game)?, guid, Added::default())?;
     own.said.iter().for_each(|own| crate::journal::tells(own));
     shelf.scene_with(&own.stands, &own.goes, picks)
 }

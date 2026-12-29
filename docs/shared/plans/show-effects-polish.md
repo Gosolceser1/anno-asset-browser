@@ -1235,7 +1235,7 @@ Seconds after the click, from `--check --ways` (60 pictures a second) on theatre
 - "First sign" is a number: the building trembles so hard. What the eye gets, in 4K stills of the first show on each of the three: at 1.0 s the dust only just begins, at 1.5 s it is plain.
 - Not done: people do not look up at the sign. On the water there is no dust, only the tremble. Shells and airship: what one sees between sign and first hit is the flight, as before.
 
-## The woodcutter at work (S19, 2026-12-29: what the files carry; nothing built yet)
+## The woodcutter at work (S19, 2026-12-29: what the files carry, and the walks for Anno 1800)
 
 The user: "lumberjack hut and other assest doesnt have real gameplay feedbacks. when trees growing and feedbacks cut trees etc.." Two kinds of people belong to such a hut. Those of its own
 file (`.fc`) work in its yard. Those who go out to the trees are no part of the building: the game sends them (`FeedbackSessionDescription/WoodcutterConfig/WoodcutterBuildings`: building, class; class: `UnitAssets`).
@@ -1249,15 +1249,17 @@ file (`.fc`) work in its yard. Those who go out to the trees are no part of the 
 | How many | `MaxWorkerAmount` 3, and 9 more while trees are too few (`AdditionalWorkerForForestation`) | NOT read |
 | Walks | 2000 | 100694785 |
 | Fells | 3000 (`muscular_work_03` with the axe of its own, `work_03_axe`); 3006 with the second axe only in the file of dlc06 | event `CitylifeWoodcutterCut`: action Work, tag Axe, 251735041 (`work_hack_stone`, shows the axe by condition 16384, chips of wood from 1.1 s on) |
-| Plants | NOT found by a name; jobs 149 | event `CitylifeWoodcutterPlant`: `LegacyWork` 2, else he stands |
+| Plants | nobody is seen for it: he goes home as soon as the tree falls, and the new one stands there 5 s later (job 149) | event `CitylifeWoodcutterPlant`: `LegacyWork` 2, else he stands |
 | Carries wood back | nothing: his file has no load and no sequence for one (carrying is only in the file of dlc06: planks) | the workers have loads (walk with it on back, shoulder, neck ...), whether the woodcutter uses one is NOT read |
 | Do we play them | **never: nobody sends them** | **never: nobody sends them** |
-| How long he is out | lead (job 100, not read again): radius / 0.3 + 2 s each way, 32 s for this hut; fells 5 s after he comes, plants 5 s later, rests 2 to 10 s | lead (jobs 103, 135): NOT the same rule |
+| How long he is out | way = walk's speed 0.6 of his `.cfg` * `UnitScaleFactor` 0.5 = 0.3 tiles a second (0x140c06510); he sets off so that he is there 5000 ms before the tree falls (0x14188786e), works until it falls (0x1418873f6) and goes home at once | jobs 103, 135: NOT the same rule; job 150 |
 
 - So what is missing is one thing in both games: the people who go out. The way there is built already for the carts of a chain (`Actor::going`, `Timeline::of_steps`, `parts::walkers`), and the trees
   of the work area stand (`app/src/areas.rs`).
-- The numbers of the sequences are read from the shipped `.cfg`, `.fc` and `assets.xml` of today. Which of them the game takes in which state is asked in jobs 149 (Anno 1800) and 150 (Anno 117).
-- That a `.cfg` of Anno 1800 has 3000 and 3006 for chopping is what the file shows; that the game takes 3000 for felling is INFERRED until job 149.
+- The numbers of the sequences are read from the shipped `.cfg`, `.fc` and `assets.xml` of today. Which of them the game takes in which state is answered for Anno 1800 (job 149, confirmed 2026-12-29 in today's exe at 0x14f7bdca6: kind 1, a tree that is cut, plays
+  place 55 = 3000; 0 plays 56 = 3001; 2 plays 57 = 3002) and asked for Anno 117 (job 150).
+- Built, not switched on yet: who goes out (`files/src/woodcutters.rs`: 19 buildings of Anno 1800, 9 of Anno 117) and their walks (`app/src/woodcutters.rs`). It waits for drawing's trees that fall
+  (D16), whose `Round` says when each falls. Ours: they go straight and only round their own hut; 0.3 s to appear and to be gone.
 
 ## A production chain as a scene and a show (S17, 2026-12-29: findings and plan; steps 1 to 3 built)
 
@@ -1312,6 +1314,8 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
      be loaded and 4 s to be unloaded (its files have no such time). Where it is unloaded is ours too, until jobs 144 and 145 are answered: beside the building that takes the good, at the side of the
      street, as near to its gate as there is room; each cart has a place of its own there, as at first two stood in one another at the biscuit factory.
    - Speed: `TransporterSpeed` with factor 1. No road lies there, so Anno 1800 has no `SpeedFactor` to take; in Anno 117 the factor is not decoded (job 143).
+   - Size: Anno 1800 draws all who go about between the buildings at `UnitScaleFactor` (0.5) of their models: the instruction at 0x140c0546d takes it when the drawn object is made, 0x140ee29eb
+     makes the way to what a cart pulls shorter with it (both read 2026-12-29; `files/src/street_units.rs`). The people of a building have the same 0.5 in its `.fc`. Anno 117 has no such word: size 1.
    - Seen in 4K: horses and oxen go in front, wheels on the ground, carts loaded on the way out and empty on the way back, in both games.
    - NOT done: carts do not see each other, so one that drives can go through one that stands or crosses; no sound of the carts was looked at.
 4. **The show "From the first to the last".** The camera begins at the first building, goes with a cart, waits while the next one works, goes on with its cart. It is one of ours; `film_ways.rs` can follow
