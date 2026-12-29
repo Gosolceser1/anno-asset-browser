@@ -1,8 +1,5 @@
 # Anno 1800 materials and shaders map (materials, shader sources, .fxo effects, defines, shader manager, PSO)
 
-**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
-What does that work today: `rust/files/src/material.rs`, `rust/files/src/shaders.rs`.
-
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 
@@ -27,6 +24,9 @@ What does that work today: `rust/files/src/material.rs`, `rust/files/src/shaders
 - [Job 112 (Anno 1800, 2026-12-28, installed exe raw `short`/`code`/`bytes`/`about` + shipped `misc.fx`): the build grid pass (BuildGrid/BuildGridInactive) and GridHighlight — PROVEN unless marked](#job-112-anno-1800-2026-12-28-installed-exe-raw-shortcodebytesabout--shipped-miscfx-the-build-grid-pass-buildgridbuildgridinactive-and-gridhighlight--proven-unless-marked)
 - [Job 116 (Anno 1800, 2026-12-29, installed exe raw `short`/`code`/`bytes`/`about` + shipped `misc.fx`/`properties.xml`/`assets.xml`): when the build grid is sent, and how tiles and GridHighlight are coloured — PROVEN unless marked](#job-116-anno-1800-2026-12-29-installed-exe-raw-shortcodebytesabout--shipped-miscfxpropertiesxmlassetsxml-when-the-build-grid-is-sent-and-how-tiles-and-gridhighlight-are-coloured--proven-unless-marked)
 <!-- contents: end -->
+
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/files/src/material.rs`, `rust/files/src/shaders.rs`.
 
 Anno 1800 only (Anno1800.exe). One map for the materials/shader subsystem (AGENTS.md section 9), organised along the engine data path: shipped sources -> .fxo container -> cache name -> defines -> shader manager -> load/PSO -> caches -> materials -> per-pass HLSL. Merged from the former ANNO1800-SHADER-MAP.md, ANNO1800-SHADERS-MAP.md, ANNO1800-SHADER-FXO-MAP.md, ANNO1800-SHADER-EFFECT-MAP.md and ANNO1800-SHADER-CACHE-MAP.md; every line keeps its evidence label and src citation. Subsection headings name the former file the lines came from. Lines that disagree with each other are both kept; conflicting statements are marked CONTRADICTION/Contradiction in the line itself. Old-doc findings are leads until confirmed in Anno1800.exe and the shipped files (AGENTS.md section 3); addresses are read at run time, never typed into the viewer.
 

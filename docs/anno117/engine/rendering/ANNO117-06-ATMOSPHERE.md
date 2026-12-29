@@ -1,8 +1,5 @@
 # Anno 117 — physical atmosphere, sky and aerial perspective
 
-**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
-What does that work today: `rust/files/src/daylight_117.rs`, `rust/files/src/sky_cube_117.rs`.
-
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 
@@ -18,6 +15,9 @@ What does that work today: `rust/files/src/daylight_117.rs`, `rust/files/src/sky
 - [10. MT_AMBIENT (id 23), the ambient document reader, AOIntensity and time of day (installed exe, 2026-12-27)](#10-mt_ambient-id-23-the-ambient-document-reader-aointensity-and-time-of-day-installed-exe-2026-12-27)
 - [The step of the day (job 93, Anno 117, 2026-12-28, installed exe raw `code`/`short`)](#the-step-of-the-day-job-93-anno-117-2026-12-28-installed-exe-raw-codeshort)
 <!-- contents: end -->
+
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/files/src/daylight_117.rs`, `rust/files/src/sky_cube_117.rs`.
 
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
 

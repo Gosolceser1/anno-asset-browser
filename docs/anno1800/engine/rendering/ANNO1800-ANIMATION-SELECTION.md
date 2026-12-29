@@ -1,8 +1,5 @@
 # Anno 1800 animation selection (which clip, when) — exe decode
 
-**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
-What does that work today: `rust/render/src/poses.rs`.
-
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 
@@ -14,6 +11,9 @@ What does that work today: `rust/render/src/poses.rs`.
 - [6. Viewer impact](#6-viewer-impact)
 - [7. Placement gates: condition mask and running sequence (from Old docs, batch-09)](#7-placement-gates-condition-mask-and-running-sequence-from-old-docs-batch-09)
 <!-- contents: end -->
+
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/render/src/poses.rs`.
 
 Anno 1800 only (`Anno1800.exe`, Steam build in `Bin\Win64`). Ghidra project `ghproj_anim`, decompiler + disassembly.
 Status labels: PROVEN (read in code at the cited address), INFERRED (layout/name match, consumer not read),

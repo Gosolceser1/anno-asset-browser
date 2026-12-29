@@ -1,8 +1,5 @@
 # Anno 1800 post-effects map
 
-**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
-What does that work today: `rust/render/src/bloom_1800.rs`, `rust/render/src/grade.rs`, `rust/render/src/eye.rs`.
-
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 
@@ -17,6 +14,9 @@ What does that work today: `rust/render/src/bloom_1800.rs`, `rust/render/src/gra
 - [9. Gamma](#9-gamma)
 - [10. Normal play and the five effects; godrays pass (job 2, 2026-12-26)](#10-normal-play-and-the-five-effects-godrays-pass-job-2-2026-12-26)
 <!-- contents: end -->
+
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/render/src/bloom_1800.rs`, `rust/render/src/grade.rs`, `rust/render/src/eye.rs`.
 
 Post-processing chain, settings, post-sequence DSL compiler, cbPostEffect/cbPerFrame post constants and their writers, and the individual post effects (AA, SSAO, bloom, eye adaptation, tone map/LUT, gamma), ordered along the engine data path (settings -> post sequence -> constants -> passes). Findings migrated from Old docs; labels kept as in the source (old-doc labels are leads until re-confirmed in Anno1800.exe per AGENTS.md 3). Resulting numbers must be read from the exe/data at run time (AGENTS.md 2). Consolidated from the former ANNO1800-POSTFX-MAP.md, ANNO1800-POSTEFFECT-MAP.md and the post sections of the lighting/atmosphere maps; where these sources disagree both statements are kept (treat as CONFLICTING until confirmed in the exe).
 

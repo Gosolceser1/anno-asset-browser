@@ -1,13 +1,5 @@
 # Anno 117 — lava river PbrLighting (E16)
 
-<!-- contents: written by doc_contents.py, follows the headings -->
-**Contents**
-
-- [Result](#result)
-- [In the viewer (2026-12-26)](#in-the-viewer-2026-12-26)
-- [Not proved here](#not-proved-here)
-<!-- contents: end -->
-
 Read on 2026-12-26 from the shipped 117 `shaders.rda`:
 `data/shaders/fx/water_inland_water.fx` (86,455 bytes) and
 `data/shaders/include/functions_lighting_base.fxh` (60,865 bytes), extracted with

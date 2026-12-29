@@ -37,6 +37,13 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - View > "Lay out its modules": the game's tiles round a farm; a click lays a field, Shift and pulling lays many, the right button takes one away, R turns it; green where the game allows it, red with the reason where not. What is laid is kept and there again after a new start.
 - Ships of Anno 117 set their sails under way and take them in when they stand, as Anno 1800's do.
 
+- The games' own build grid, in View > Grid: the lines, their width, the highlighted tiles and the fade towards the edge as each game draws them. A new user starts with it; the quiet grid is still there.
+- The light at any hour of the day: sun, sky, lamps and people follow the hour, in both games.
+- A work area of Anno 117 shows its trees, on whole tiles as the game sets them.
+- Laying out modules: slanted pieces of Anno 117 are tested as the game tests them, and where a building sets no radius a field has to touch the farm or another field, as in the game.
+- Details bar: "N shipped without a texture, in one plain colour" where the game ships a part so.
+- The maps of both games as XML for Blender's island import are written by the Rust program (all 447 maps).
+
 ### Changed
 - The water of objects is lit as each game's own shader does it.
 - In the hologram shows lamps shine only where the building is real already.
@@ -46,6 +53,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The golden glow of a building site: in Anno 117 it leaves the walls their colour, in Anno 1800 it darkens the wall beneath it, each as its game's shader does.
 
 ### Fixed
+- What you laid out is no longer lost when its file cannot be read.
 - A blueprint has no orange lamp light inside any more: a plan is dark in both games, and the red hologram of Anno 1800 has red lamps.
 - People and animals stay in one piece in the shows and lie on the ground when they fall, also those the game draws larger from afar (the elephant's handler, the slinger, the chariot's horses); the bales on the elephant burst.
 - Flags and canopies tear in the storm instead of shattering like glass; a flag goes with its pole.
@@ -54,6 +62,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - In "Blown up" the flames stay on their torches.
 
 ### Faster
+- A farm's layout is read once: the aurochs farm of Anno 117 opens in 0.5 s where it took 2.9.
 - Very large buildings are ready sooner: the Hippodrome opens about 9 % sooner (one step of making it took about 0.9 s, now 0.05 s).
 
 ### Known problems

@@ -1,8 +1,5 @@
 # ENGINE-117-RENDER-CORE — the Anno 117 render frame, pass registry, culling, streaming and submission
 
-**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
-What does that work today: `rust/render/src/renderer.rs`, `rust/render/src/mirror.rs`.
-
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 
@@ -22,6 +19,9 @@ What does that work today: `rust/render/src/renderer.rs`, `rust/render/src/mirro
 - [13. Hand-over of a finished picture to the screen (v-sync, job 58, 2026-12-27, installed exe)](#13-hand-over-of-a-finished-picture-to-the-screen-v-sync-job-58-2026-12-27-installed-exe)
 - [14. Job 59 (2026-12-27): the time of a frame and the FPS limit (Anno 117, PROVEN in installed exe)](#14-job-59-2026-12-27-the-time-of-a-frame-and-the-fps-limit-anno-117-proven-in-installed-exe)
 <!-- contents: end -->
+
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/render/src/renderer.rs`, `rust/render/src/mirror.rs`.
 
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
 

@@ -1,26 +1,5 @@
 # Anno 117 - ray tracing (MT_RAYTRACE and the ray-traced passes of MT_LIGHT)
 
-<!-- contents: written by doc_contents.py, follows the headings -->
-**Contents**
-
-- [1. MT_RAYTRACE manager and ray-traced passes (job 121, 2026-12-27, installed exe + shipped data)](#1-mt_raytrace-manager-and-ray-traced-passes-job-121-2026-12-27-installed-exe--shipped-data)
-  - [1.1 Short answer](#11-short-answer)
-  - [1.2 Manager object, constructor and vtables](#12-manager-object-constructor-and-vtables)
-  - [1.3 Activation gates: hardware feature, settings level, readiness](#13-activation-gates-hardware-feature-settings-level-readiness)
-  - [1.4 Create/refresh of RT resources: `0x1425c8200` (slot +0x18)](#14-createrefresh-of-rt-resources-0x1425c8200-slot-0x18)
-  - [1.5 Per-frame flow: `RT Prepare` (`0x1425c97b0`) and cleanup hooks](#15-per-frame-flow-rt-prepare-0x1425c97b0-and-cleanup-hooks)
-  - [1.6 Step registration, pass ids and callbacks (installed exe)](#16-step-registration-pass-ids-and-callbacks-installed-exe)
-  - [1.7 Acceleration structures: Build TLAS, BLAS and hit feedback](#17-acceleration-structures-build-tlas-blas-and-hit-feedback)
-  - [1.8 The MT_LIGHT ray-tracing objects, targets and binds](#18-the-mt_light-ray-tracing-objects-targets-and-binds)
-  - [1.9 Shipped ray-tracing shaders](#19-shipped-ray-tracing-shaders)
-  - [1.10 How ray-traced results replace SSR / ambient / reflections in lighting](#110-how-ray-traced-results-replace-ssr--ambient--reflections-in-lighting)
-  - [1.11 Path tracing (Raytracing level 4): MT_PATHTRACE (brief; different manager)](#111-path-tracing-raytracing-level-4-mt_pathtrace-brief-different-manager)
-  - [1.12 Hardware vs software; failure behaviour](#112-hardware-vs-software-failure-behaviour)
-  - [1.13 Viewer status and gaps (read-only check)](#113-viewer-status-and-gaps-read-only-check)
-  - [1.14 Residual UNKNOWNs and Protected targets (`>= 0x1478ed000`, not inspected)](#114-residual-unknowns-and-protected-targets--0x1478ed000-not-inspected)
-  - [1.15 Quick reproduction (tools in this repo)](#115-quick-reproduction-tools-in-this-repo)
-<!-- contents: end -->
-
 > **Scope and evidence.** Installed `Anno117.exe` (SHA-256 `4FCB96B3...`, the game's own file) and the
 > shipped 117 shaders (`data/shaders/fx/raytrace_*.fx`, `pathtrace.fx`, `data/shaders/include/*raytrace*.fxh`,
 > `functions_lighting_base.fxh`, `constants*.fxh`). Every address below is a run-time address of the
