@@ -604,4 +604,86 @@ mod tests {
         println!("MEMORY   in memory, promised, most of both: {before:?} before, {after:?} after");
         assert!(after[1] <= before[1] + 50, "it keeps more than 50 MB");
     }
+
+    /// All buildings of the maps against each other, turned as `Ground::turned` does and the other
+    /// way round: only those count that do not look the same after half a turn.
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES"]
+    fn buildings_that_are_lopsided_say_which_way_they_turn() {
+        use crate::footprints::{Ground, Rules};
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(Path::new(folder)).unwrap();
+            let from = crate::catalogue::sources(game.which);
+            let text = game.bytes(from.assets).unwrap();
+            let mut assets = crate::inherited::Assets::read(&text, b"<Building>").unwrap();
+            let rules = Rules::read(&game).unwrap();
+            let mut maps = Vec::new();
+            if game.which == Which::Anno1800 {
+                let own = |_: &str, map: &[u8]| standing(&member(map, MAP_DATA)?);
+                maps.extend(
+                    game.each(|own| own.ends_with(MAP), own)
+                        .into_iter()
+                        .filter_map(|own| own.1.ok()?),
+                );
+            } else {
+                for file in game.names().filter(|own| own.ends_with(CITY)) {
+                    let data = member(&game.bytes(file).unwrap(), CITY_DATA).unwrap();
+                    maps.push(standing(&inflate_all(&data).unwrap()).unwrap());
+                }
+            }
+            let mut grounds: HashMap<(i64, usize), Option<Ground>> = HashMap::new();
+            let (mut many, mut lopsided, mut over) = (0, 0, [0; 2]);
+            for map in &maps {
+                let mut own = Vec::new();
+                for one in map.objects.values() {
+                    if !rules.of(one.guid).is_some_and(|own| own.blocks) {
+                        continue;
+                    }
+                    let ground = grounds.entry((one.guid, one.variation)).or_insert_with(|| {
+                        let line = assets.line(one.guid);
+                        let looks = assets.looks(&line).into_iter().next()?;
+                        Ground::read(looks.get(one.variation)?, &game)
+                    });
+                    let quarters = one.turn / std::f32::consts::FRAC_PI_2;
+                    if let Some(ground) = ground
+                        && (quarters - quarters.round()).abs() < 1e-3
+                    {
+                        own.push((one, ground.clone(), quarters.round() as i32));
+                    }
+                }
+                many += own.len();
+                let tiles = |ground: &Ground, one: &Object, quarters: i32| -> HashSet<[i64; 2]> {
+                    let of = |own: f64, at: f32| (own + f64::from(at)).floor() as i64;
+                    let own = ground.turned(quarters).tiles;
+                    own.iter()
+                        .map(|own| [of(own[0], one.place[0]), of(own[1], one.place[2])])
+                        .collect()
+                };
+                let mut taken: HashMap<[i64; 2], usize> = HashMap::new();
+                for (one, ground, quarters) in &own {
+                    for tile in tiles(ground, one, *quarters) {
+                        *taken.entry(tile).or_default() += 1;
+                    }
+                }
+                for (one, ground, quarters) in &own {
+                    let right = tiles(ground, one, *quarters);
+                    let wrong = tiles(ground, one, -quarters);
+                    if right == wrong {
+                        continue;
+                    }
+                    lopsided += 1;
+                    over[0] += usize::from(right.iter().any(|own| taken[own] > 1));
+                    let is_free = |own: &[i64; 2]| right.contains(own) || !taken.contains_key(own);
+                    over[1] += usize::from(!wrong.iter().all(is_free));
+                }
+            }
+            println!(
+                "TURN {:?}: {} maps, {many} buildings, {lopsided} lopsided, on another: \
+                 {over:?} (as we turn them, the other way)",
+                game.which,
+                maps.len()
+            );
+            assert!(lopsided > 100 && 2 * over[0] < over[1]);
+        }
+    }
 }
