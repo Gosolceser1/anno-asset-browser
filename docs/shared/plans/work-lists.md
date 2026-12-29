@@ -360,6 +360,9 @@ open that our program needs, by owner; the place in brackets has the facts. The 
 - [ ] Rails of a mine and water channels (Anno 1800, `WorkAreaPath`), 11 bridges and floors on a flat street, a troop's leader and banner (Anno 117) (`assets-and-packages.md`, Open issues).
 - [ ] The games' own blueprints in the hologram shows: jobs 110, 111 with DeepSeek.
 
+**The game's own grid (user, 2026-12-28, 22:40: "can we have grid upgraded to the real grid from the games?")**
+- [w] D11 (drawing): the game's build grid under an object, in a work area and on the plot, each game by its own shader; waits for DeepSeek's jobs 112 (Anno 1800: technique BuildGrid, cbMiscBuildGrids) and 113 (Anno 117).
+
 **Drawing and light** (`rendering-and-materials.md`, `particles-and-effects.md`, `performance.md`)
 - [ ] The Annoversary Rocket's firework stands far above its platform; the lighthouse's glow has hard edges.
 - [ ] The first opening with a driver that has none of our shaders: 0.3 to 5.0 s (Anno 117's sheep farm 4.2 s for 56 programs).

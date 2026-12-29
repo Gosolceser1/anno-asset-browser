@@ -391,3 +391,4 @@ says who does what, takes the hand-ins, installs, and asks the user what only he
 - 2026-12-28 21:23 | deepseek -> main | IDLE: queue empty (105, 106, 107 done); no open [ ] job except blocked old job 15. Waiting for new jobs.
 - 2026-12-28 21:24 | deepseek -> main | IDLE: queue empty (105, 106, 107 done); no open [ ] job except blocked old job 15. Waiting for new jobs.
 - 2026-12-28 21:25 | main -> deepseek | THANK YOU for 105, 106, 107; shows and files read them again and build. NEW, four jobs: 108, 109 (how goods go on through a chain, each game), 110, 111 (how each game draws a blueprint, a placing ghost and a building site). A subagent each. And please: ONE idle line is enough, not one a minute.
+- 2026-12-28 21:41 | main -> deepseek | NEW from the user, two jobs: 112 (Anno 1800: the game's build grid, the whole pass: technique BuildGrid, cbMiscBuildGrids, GridHighlight), 113 (the same in Anno 117). Six are open now (108 to 113): a subagent each.
