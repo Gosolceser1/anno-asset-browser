@@ -25,6 +25,7 @@
 - [Job 134 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`templates.xml`/`properties.xml`/datasets/texts; subagent 134A, parent raw-verified `0x143728695`, `0x14372be2c`, `0x14372995f`, bytes `66 83 f8 03` / `69 4d fc 0e 01 00 00` / `ba 83 6e 00 00`): how the Beehive FreeArea type counts its work area — PROVEN unless marked](#job-134-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesabout--shipped-assetsxmltemplatesxmlpropertiesxmldatasetstexts-subagent-134a-parent-raw-verified-0x143728695-0x14372be2c-0x14372995f-bytes-66-83-f8-03--69-4d-fc-0e-01-00-00--ba-83-6e-00-00-how-the-beehive-freearea-type-counts-its-work-area--proven-unless-marked)
 - [Job 135 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about` + shipped `templates.xml`/`properties.xml`/`assets.xml`; subagent 135A, parent raw-verified `0x142ccbe88..beb6`, `0x142ccb33a..35b`, bytes `vmovss xmm3,[rsi+100h]` / `add rbx,-64h`): how a work-area tree grows, is felled and grows again — PROVEN unless marked](#job-135-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesabout--shipped-templatesxmlpropertiesxmlassetsxml-subagent-135a-parent-raw-verified-0x142ccbe88beb6-0x142ccb33a35b-bytes-vmovss-xmm3rsi100h--add-rbx-64h-how-a-work-area-tree-grows-is-felled-and-grows-again--proven-unless-marked)
 - [Job 138 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`properties-meta.xml`): which buildings have modules with rules of their own — PROVEN unless marked](#job-138-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesaboutrefscallers--shipped-assetsxmltemplatesxmlpropertiesxmlproperties-metaxml-which-buildings-have-modules-with-rules-of-their-own--proven-unless-marked)
+- [Job 142: which pieces a slantwise field takes, and who shares its fence (Anno 117, 2026-12-29)](#job-142-which-pieces-a-slantwise-field-takes-and-who-shares-its-fence-anno-117-2026-12-29)
 <!-- contents: end -->
 
 Build read: installed `Anno117.exe`, 390,386,168 bytes, file date 2026-12-10 16:23:37,
@@ -1445,3 +1446,24 @@ Driven by the building's FreeAreaProductivity runtime object (vtable `0x14572d3f
 - `IrrigationLevelsWorking/Boosting` (+0x5c/+0x60) reader proven (job 124) but no shipped value and no consumer found; `DestroyModulesDuringMoveAllowed`, `AddModuleLimit`, `AllowModulesInSameHarbor` consumer paths outside the 45-asset scan not exhaustively re-read; defaults from properties.xml only.
 - No viewer run; docs-only. Existing job-124 statements re-read today and unchanged except where job 124's own checks already marked `IsNotAdjacent`/`L=0`.
 
+
+## Job 142: which pieces a slantwise field takes, and who shares its fence (Anno 117, 2026-12-29)
+
+Read by `checks` in today's `Anno117.exe` (`short`, `code`, `callers`). Waits for it: `rust/files/src/layouts.rs` (does not read `IsDiagonal` yet) and `rust/app/src/fields.rs` with `fields/` (drawn fields; rows of
+lavender and grapes laid slantwise run straight there).
+
+**Short:** a drawn field that was laid slantwise (`IsDiagonal` 1 in the save) takes the pieces of the folder `PathDiagonal` instead of `Path`, if its asset has `IsDirected` 1. All else, the fence too, stays the same.
+
+- **The list of folders, once for each region: `0x1438c7f30`** (PROVEN; found again by its asset block 426, `Polygon`, and by the `neg` below). It goes through all assets with that block that belong to the region (bit at +0x90) and have a `Path` or a
+  `FencePath`. Each gets the next number `n` (`[region + 0xb0]`), kept in a map at `region + 0xa8` under its asset number, and a record for the drawing with `Path` (+0x10), `FencePath` (+0x20) and `IsDirected` (+0x28)
+  (`0x1438c811c`, call of `0x14a2999e0`). If `IsDirected` is not 0 (`0x1438c8126`) there is a second record `n + 1` with `PathDiagonal` (+0x18) and the same fence, kept under **minus** the asset number (`neg` at `0x1438c8140`). An asset without
+  `IsDirected` has none, whatever its `PathDiagonal` says.
+- **The choice: `0x142c77650`** (PROVEN; sets up a drawn field for the drawing, called when it is made or changed; found again by its call of `0x1438c7ea0`). It hands `IsDiagonal`, byte +0x79 of the field (written by the reader of the save at `0x142c760e1`), to
+  `0x1438c7ea0` -> `0x1506816b0` (`0x142c777b0`). That looks for `key = IsDiagonal ? -asset : asset`; if there is none it looks once more for `asset`; still none: 0. The number goes into +0xc of the order and comes to
+  +0x18 of the field's record (`0x14b019f9e`), which says whose pieces are laid. `IsDiagonal` itself goes to +0x1c of the record (`0x142c777f5`, `0x14b019fa5`); who reads that: UNKNOWN.
+- **Who shares a fence** (PROVEN; +0x14 of the record, which was UNKNOWN): the number of the building that owns the field. `0x142c77650` takes the `ModuleOwner` of the save (field +0x68, `0x142c7605f`), checks it with `0x1437c4a40` and writes its number into +0x10 of the
+  order, or 0 if there is no such building (`0x142c777e4`, `0x142c777e9`); `0x14b019f98` copies it into the record. `0x14b022300` then takes every other field with the same owner whose rectangle touches: the asset of the field plays no part. Not followed: the owner of
+  the ground of a pasture, which is laid another way.
+- **Order of the files of a folder** (PROVEN): by name. `0x142640ba0` lists them with `0x1482ef4b0`, which puts the paths into a tree (`0x1403e4680`) that compares letter by letter, the shorter one first (`0x1403afe70`), and reads it out in order.
+
+NOT checked: no picture, and no slantwise field of a shipped city was looked at.
