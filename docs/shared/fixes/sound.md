@@ -450,6 +450,8 @@ At value 30 HPF: 117 `b = (0.514477, -1.028954, 0.514477)`, `a = (-0.777402, 0.2
 
 ## Anno 117: sequence sound elements (TrackElement type 3) in the installed exe (job 128, 2026-12-27)
 
+**Confirmed 2026-12-28 (job 101, raw read again in today's exe):** sequence load `0x1424d8740` (duration `+0x4C = max EndTime`, type-3 set `+0x38`), clock `0x142476c10` (Looped `+0x58`, duration clamp/fmodf/loop index, RestartEffects), run tick `0x1424cec30`, type-3 reader defaults `0x1424d8428..449` and copy-out `0x142478c40` offsets all match this section.
+
 **Boundary and exe.** All addresses are of the installed `Anno117.exe` (SHA-256
 `4FCB96B3706A1126615B8BEC855A00610F8E66C89C4C323BEBAD2FB73B9D9F65`, byte-identical to `tools\Anno117.exe`).
 Only code below `0x1478ed000` (the start of the `.code` section, protected/scrambled) was inspected; every
