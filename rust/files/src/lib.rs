@@ -123,6 +123,7 @@ pub mod parts;
 pub mod people;
 pub mod phases;
 pub mod placed;
+pub mod placement;
 pub mod plain_pictures;
 pub mod planet_clouds;
 pub mod planet_water;

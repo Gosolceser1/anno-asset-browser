@@ -1010,6 +1010,13 @@ camera or the user's clock, 1 to the light, 0 does nothing.
 
 ## A ship's sails under way, Anno 117 (job 105, 2026-12-28, installed exe raw `code`/`bytes`/`run` verified)
 
+confirmed 2026-12-28 by `checks`, read again in today's exe: the furling 0x14231c680 (bit 0x400000 of the draw flags takes the sail in,
+damage above 200 lets it out, states 3 and 2 at 0x14231c83d and 0x14231c849, 2000 ms), bit 0x10000 handed on to bit 25 of the cloth's
++0x108 (0x14231c8e2 to 0x14231c905; damage above 220 takes it away again) and asked at 0x142533668 with `AllowLocalWind`; the reader of
+`ShortenSailsWhenIdleTime` into +0x38 (0x1428b5ea1 to 0x1428b5ebf). NOT read again: the formulas of (c) and (d), and the shipped counts.
+UNKNOWN stays, and decides what we may draw: who sets the two conditions of the shipped files while a ship moves, and who reads
+`ShortenSailsWhenIdleTime`.
+
 **(a) What sets and clears "under way" for a 117 ship's cloth and (b) the at-rest time/tag, from subagent 105A with key bytes re-read raw at 21:09-21:12 (installed `Anno117.exe`, only `anno_research 117`).**
 
 ### (a) "Under way" in Anno 117: draw-flag bits 16 and 22, their gates and the source of the flags

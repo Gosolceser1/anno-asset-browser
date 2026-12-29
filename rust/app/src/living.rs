@@ -80,6 +80,11 @@ pub struct Living {
     pub all_stay: bool,
 }
 
+fn part_of(own: &Walker, model: &Model) -> Option<u32> {
+    let is_in = |run: &&Run| run.triangles.contains(&(own.triangle as u32));
+    Some(model.runs.iter().find(is_in)?.part)
+}
+
 /// The box around those *corners* of the *model* when it begins.
 fn around(model: &Model, corners: Range<usize>) -> Space {
     let mut found = Space { low: [f64::INFINITY; 3], high: [f64::NEG_INFINITY; 3] };
@@ -466,9 +471,7 @@ impl Living {
             return Vec::new();
         }
         let figure = |own: &Walker| {
-            let runs = model.runs.iter();
-            let part =
-                runs.clone().find(|run| run.triangles.contains(&(own.triangle as u32)))?.part;
+            let part = part_of(own, model)?;
             let room = |own: Space| {
                 let [[a, b, c], [d, e, f]] = [own.low, own.high];
                 [a, b, c, d, e, f]
@@ -484,6 +487,11 @@ impl Living {
             Some(Figures { part, rooms })
         };
         self.walkers.iter().filter_map(figure).collect()
+    }
+
+    /// The parts of the *model* that are somebody.
+    pub fn parts(&self, model: &Model) -> Vec<u32> {
+        self.walkers.iter().filter_map(|own| part_of(own, model)).collect()
     }
 
     /// The boards with that *base* among the things, one beside the other and with their tops as
@@ -825,5 +833,48 @@ impl Living {
     /// `Figure::dither`.
     pub fn dither(&self) -> Option<[f32; 2]> {
         self.figure.dither
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Whoever lives is one piece or one thing, also one who is made of loose shells, and no show
+    /// cuts them into the stories of a house.
+    #[test]
+    #[ignore = "needs the installed games: ANNO_GAMES"]
+    fn nobody_is_cut_up() {
+        let games = std::env::var("ANNO_GAMES").unwrap();
+        let folders: Vec<&str> = games.split(';').collect();
+        for (at, file) in [
+            (0, "data/dlc06/graphics/vehicle/animal_handler/animal_handler_colony_02_03_back.cfg"),
+            (1, "data/dlc02/graphics/roman/units/vehicles/quadriga/quadriga_front_01.cfg"),
+            (1, "data/base/graphics/roman/units/army/slinger_lean_m_01/slinger_lean_m_01.cfg"),
+        ] {
+            let shelf = crate::shelf::Shelf::read(folders[at].as_ref()).unwrap();
+            let mut model = shelf.model(file, Default::default()).unwrap();
+            let pieces = crate::pieces::Pieces::new(&mut model).unwrap();
+            let living = model.living.as_ref().unwrap();
+            println!("WHO {file}: {} pieces, bodies {:?}", pieces.blocks.len(), pieces.bodies);
+            assert!(!pieces.bodies.is_empty(), "{file}");
+            let cut = pieces.split.stories.keys().filter(|own| pieces.bodies.contains(own));
+            assert_eq!(cut.count(), 0, "{file}");
+            for (own, number, root) in living.figure.runs() {
+                let first = (living.first_triangle + own.start) as usize;
+                let own = first..first + own.len();
+                let of = |all: &[u32]| all[own.clone()].iter().copied().collect::<BTreeSet<_>>();
+                let (piece, thing) = (of(&pieces.split.piece_of), of(&pieces.split.numbers));
+                let is_body = living.figure.is_body(number);
+                println!(
+                    "WHO   part {number} of {root}, {} triangles: body {is_body}, person {}, \
+                     walker {:?}, pieces {piece:?}, things {thing:?}",
+                    own.len(),
+                    living.figure.is_person(number),
+                    living.walker_of.get(&number),
+                );
+                assert!(!living.walker_of.contains_key(&number) || thing.len() == 1, "{file}");
+            }
+        }
     }
 }

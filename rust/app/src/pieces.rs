@@ -1,6 +1,6 @@
 //! The model in pieces: what the shows move (anno_crowd::cutting), and for the card the number of
 //! the piece of each corner.
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use anno_crowd::cutting::split::{self, Run, Split};
@@ -61,18 +61,38 @@ fn with(one: Block, other: &Block) -> Block {
     }
 }
 
-/// The pieces of which the most is cloth; *of*: the piece of each triangle, there are so *many*.
-fn soft(model: &Model, of: &[usize], many: usize) -> BTreeSet<usize> {
+/// The corners of each cloth of the *model*, from the first one of all.
+fn cloths(model: &Model) -> Vec<(u32, u32)> {
     let cloths = model.cloths.iter().flat_map(|own| &own.pieces);
     let mut ranges: Vec<(u32, u32)> =
         cloths.map(|own| (own.first, own.first + own.sheet.particle.len() as u32)).collect();
     ranges.sort_unstable();
+    ranges
+}
+
+fn is_in(ranges: &[(u32, u32)], corner: u32) -> bool {
+    let before = ranges.partition_point(|own| own.0 <= corner);
+    before > 0 && corner < ranges[before - 1].1
+}
+
+/// The parts of the *model* that are cloth and nothing else.
+fn of_cloth(model: &Model) -> Vec<u32> {
+    let ranges = cloths(model);
+    let mut found: BTreeMap<u32, bool> = BTreeMap::new();
+    for run in model.runs.iter().filter(|own| !own.triangles.is_empty()) {
+        let first = model.first_like[3 * run.triangles.start as usize];
+        *found.entry(run.part).or_insert(true) &= is_in(&ranges, first);
+    }
+    found.into_iter().filter_map(|(part, is_cloth)| is_cloth.then_some(part)).collect()
+}
+
+/// The pieces of which the most is cloth; *of*: the piece of each triangle, there are so *many*.
+fn soft(model: &Model, of: &[usize], many: usize) -> BTreeSet<usize> {
+    let ranges = cloths(model);
     let mut counts = vec![[0_usize; 2]; if ranges.is_empty() { 0 } else { many }];
     for (corners, &piece) in model.first_like.chunks_exact(3).zip(of) {
         let Some(count) = counts.get_mut(piece) else { continue };
-        let before = ranges.partition_point(|own| own.0 <= corners[0]);
-        let is_cloth = before > 0 && corners[0] < ranges[before - 1].1;
-        count[usize::from(is_cloth)] += 1;
+        count[usize::from(is_in(&ranges, corners[0]))] += 1;
     }
     (0..counts.len()).filter(|&piece| counts[piece][1] > counts[piece][0]).collect()
 }
@@ -136,6 +156,8 @@ impl Pieces {
             model.first_like[own].iter().map(high).fold([f64::INFINITY, -f64::INFINITY], ends)
         };
         let crowd = model.living.as_ref().map(|own| own.crowd(model)).unwrap_or_default();
+        let bodies = model.living.as_ref().map(|own| own.parts(model)).unwrap_or_default();
+        let wholes = [bodies, of_cloth(model)].concat();
         let runs = if model.runs.is_empty() { &all[..] } else { &model.runs };
         let (runs, laid) = on_quay(runs, |run| is_mounted_prop(model, run) && lies(heights(run)));
         let cut = split::Model {
@@ -146,7 +168,7 @@ impl Pieces {
             crowd: &crowd,
             cutouts: &model.holes,
         };
-        let mut split = split::split_on(&cut, laid)?;
+        let mut split = split::split_on(&cut, laid, &wholes)?;
         if let Some(living) = &mut model.living {
             living.on_ground(&mut split);
         }
@@ -362,6 +384,26 @@ fn corners(model: &mut Model, numbers: &[u32]) -> (Vec<f32>, Vec<(u32, u32)>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What is cloth is known as that, and no show cuts it into the stories of a house.
+    #[test]
+    #[ignore = "needs the installed games: ANNO_GAMES"]
+    fn cloth_is_known() {
+        let games = std::env::var("ANNO_GAMES").unwrap();
+        let shelf = crate::shelf::Shelf::read(games.split(';').next().unwrap().as_ref()).unwrap();
+        for file in [
+            "data/graphics/props/flags/flag_police.cfg",
+            "data/dlc06/graphics/quest/quest_storyislands/storyisland_02/market_canopies_01.cfg",
+            "data/graphics/campaign/vehicle/prologue_tourism_ship/prologue_tourism_ship.cfg",
+        ] {
+            let mut model = shelf.model(file, Default::default()).unwrap();
+            let pieces = Pieces::new(&mut model).unwrap();
+            println!("CLOTH {file}: soft {:?}, {:?}", pieces.soft, pieces.split.stories);
+            assert!(!pieces.soft.is_empty(), "{file}");
+            let cut = pieces.split.stories.keys().filter(|own| pieces.soft.contains(own));
+            assert_eq!(cut.count(), 0, "{file}");
+        }
+    }
 
     #[test]
     fn the_quay_lies_and_a_fence_stands() {

@@ -84,6 +84,8 @@ pub struct Layout {
     pub owner: i64,
     /// The file of the game it is from.
     pub from: String,
+    /// Where the building stands on its map; in a stamp, from the middle of the stamp.
+    pub stands: [f32; 3],
     /// The `Direction` of the building itself.
     pub turn: f32,
     pub placed: Vec<Placed>,
@@ -296,7 +298,8 @@ impl Standing {
             }
             if !placed.is_empty() || !drawn.is_empty() {
                 let (owner, from) = (own.guid, from.to_owned());
-                found.push((*id, Layout { owner, from, turn: own.turn, placed, drawn }));
+                let (stands, turn) = (own.place, own.turn);
+                found.push((*id, Layout { owner, from, stands, turn, placed, drawn }));
             }
         }
         found.sort_unstable_by_key(|own| own.0);
@@ -327,7 +330,8 @@ fn stamp(data: &[u8], from: &str, owners: &Owners) -> Option<Vec<Layout>> {
         let (turn, placed) = (turn(own, "Dir"), placed.collect::<Vec<_>>());
         if !placed.is_empty() {
             let (owner, from) = (*owner, from.to_owned());
-            found.push(Layout { owner, from, turn, placed, drawn: Vec::new() });
+            let stands = [*x, 0.0, *z];
+            found.push(Layout { owner, from, stands, turn, placed, drawn: Vec::new() });
         }
     }
     Some(found)

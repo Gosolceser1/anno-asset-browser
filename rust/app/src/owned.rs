@@ -89,7 +89,7 @@ pub fn lines(shelf: &Shelf, cfg: &str) -> Vec<String> {
     };
     let Some(own) = owners.of(cfg) else { return Vec::new() };
     let title = "Owns, by the data of the game (built beside it, not drawn here)";
-    let radius = own.radius.map(|own| format!("  ModuleBuildRadius {own}"));
+    let radius = own.radius.map(|own| format!("  ModuleBuildRadius {own} tiles"));
     let about = format!("{title}: {} kind(s)", own.modules.len());
     [String::new(), about].into_iter().chain(radius).chain(all(shelf, owners, own)).collect()
 }

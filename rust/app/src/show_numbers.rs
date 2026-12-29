@@ -895,3 +895,56 @@ fn who_is_wider_than_its_host() {
         }
     }
 }
+
+/// ANNO_GAMES: whoever a blast throws over lies on the ground at the end, not in it: what is under
+/// the ground is not drawn. Who stands on a piece goes with that: only the film knows where.
+#[test]
+#[ignore = "reads the installed games of ANNO_GAMES"]
+fn who_is_thrown_over_lies_on_the_ground() {
+    let games = std::env::var("ANNO_GAMES").unwrap();
+    let folders: Vec<&str> = games.split(';').collect();
+    let mut faults = Vec::new();
+    for (which, file) in [
+        (0, "data/dlc06/graphics/vehicle/animal_handler/animal_handler_colony_02_03_back.cfg"),
+        (1, "data/base/graphics/roman/units/army/slinger_lean_m_01/slinger_lean_m_01.cfg"),
+    ] {
+        let games = [Which::Anno1800, Which::Anno117];
+        let stage = Stage::read(folders[which].as_ref(), games[which]);
+        let mut model = stage.shelf.model(file, Picks::default()).unwrap();
+        let pieces = Pieces::new(&mut model).unwrap();
+        let (manner, stone) = (&stage.manner, &stage.stone);
+        let show = Show::new("Blown up", &pieces, [0.6, 0.8], manner, stone, stage.weapons);
+        let Some(mut show) = show else { panic!("{file}: no such show") };
+        let living = model.living.as_ref().unwrap();
+        let mut poses = Vec::new();
+        let last = show.calm() - 0.05;
+        for second in [0.5, 1.0, 1.3, 1.6, 2.0, 2.6, last] {
+            let standers = living.standers(second);
+            let cut = show.at(second, &standers, &mut poses);
+            for own in standers.iter().filter(|own| own.host.is_none()) {
+                let thrown = show.thrown.iter().find(|other| other.0 == own.number);
+                let base = poses[own.host.unwrap_or(own.number)];
+                let pose = thrown.map_or(base, |own| own.1);
+                let [low, high] = [own.block.low, own.block.high];
+                let corners = (0..8).map(|at| {
+                    let own =
+                        |axis: usize| if at >> axis & 1 == 0 { low[axis] } else { high[axis] };
+                    let point = [own(0), own(1), own(2)];
+                    let turned = pose.spin.map_or([0.0; 3], |own| own.shift(pose.angle, point));
+                    plus(plus(point, pose.way), turned)[1]
+                });
+                let ends = corners.fold([f64::MAX, f64::MIN], |[a, b], y| [a.min(y), b.max(y)]);
+                println!(
+                    "LIES {file} {second:.2}: number {} host {:?} feet {low:.2?} to {high:.2?} way \
+                     {:.2?} angle {:.2} faded {:.2} from {:.2?} cut {cut:?}",
+                    own.number, own.host, pose.way, pose.angle, pose.faded, ends
+                );
+                let share = cut.map_or(0.0, |cut| (cut - ends[0]) / (ends[1] - ends[0]));
+                if second == last && share > 0.1 {
+                    faults.push(format!("{file}: {} is {share:.2} in the ground", own.number));
+                }
+            }
+        }
+    }
+    assert!(faults.is_empty(), "{faults:#?}");
+}

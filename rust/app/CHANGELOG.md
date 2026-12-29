@@ -26,6 +26,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Sailing ships of Anno 1800 behave as in the game: under way every sail is full of its own wind, at rest the sails are taken in, and they roll up and let out when the sequence changes.
 - The heap of a building that fell smokes, as its ruin does in the game.
 
+- "Build menu" shows the game's icons: a row of tiers, what stands in the open one, and a production chain as its graph with arrows; a click on an icon shows that building. "List" has the same as rows.
+- The card and Info say what makes a building whole: "Stands on", "Comes with", "Modules on" and "Work area".
+
 ### Changed
 - The water of objects is lit as each game's own shader does it.
 - In the hologram shows lamps shine only where the building is real already.
@@ -33,6 +36,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - What is mounted on an object plays the object's own sequence and starts nothing where it has none, as both games do: 40 objects of Anno 1800 and 103 of Anno 117 change (the courthouse's crane, the coliseum's spectators).
 
 ### Fixed
+- People and animals stay in one piece in the shows and lie on the ground when they fall, also those the game draws larger from afar (the elephant's handler, the slinger, the chariot's horses); the bales on the elephant burst.
+- Flags and canopies tear in the storm instead of shattering like glass; a flag goes with its pole.
 - The player bar shows the true length of an object's animation, also where its mounted files run longer.
 - What broke into chunks falls instead of hanging in the air; people brace themselves in the whirlwind.
 - In "Blown up" the flames stay on their torches.
@@ -41,7 +46,6 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Very large buildings are ready sooner: the Hippodrome opens about 9 % sooner (one step of making it took about 0.9 s, now 0.05 s).
 
 ### Known problems
-- In "Blown up" a person can still lose parts or vanish (the elephant's handler); the mend is being checked.
 - Sails of Anno 117's ships are not done the game's way yet.
 - 14 crop farms of Anno 117 ship only the border of their fields: their switch is grey.
 - The trees in a work area of Anno 117 are not drawn yet.

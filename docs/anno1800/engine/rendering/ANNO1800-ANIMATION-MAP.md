@@ -1352,6 +1352,11 @@ is marked as over; one that loops counts its rounds as time / length. (a) and (b
 
 ## Job 106 (Anno 1800): which sequence a production building plays in which state (2026-12-28, installed `Anno1800.exe` raw `short`/`code` verified + subagent 106A, own checks 21:09-21:14)
 
+confirmed 2026-12-28 by `checks`, read again in today's exe: 'working' is +0x1F4 above 0 (0x140d57058 to 0x140d57066); the chooser
+0x140d57080 with its three numbers (+0xF7C at work, +0xEA4 else, +0xF84 for a shipyard with progress), `PauseMeshSequence` and
+`UpdateMeshSequence`; the modules 0x14108b430 (one that works by itself is left out, one with its own feedback chooses itself, another
+takes the owner's number). NOT read again: the start 0x140d57260, the path of the work area, and all of (b).
+
 **Short answer.** A production building has no per-state sequence table of its own: its mesh sequence is driven by the
 `FeedbackController` (`0x14B`) from one boolean **"working" = `f[Factory7+0x1F4] > 0`**. Working plays `work01` **3000**;
 everything else (idle, waiting for input, output full, no workers, paused, finished cycle waiting to start) gives

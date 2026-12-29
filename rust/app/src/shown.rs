@@ -1352,6 +1352,9 @@ impl Shown {
         if let Some(cloths) = &mut self.cloths {
             cloths.seen_from(place, angle);
         }
+        if let Some(living) = &self.living {
+            self.moves.grows(self.renderer.gl(), living.grown());
+        }
     }
 
     /// The bones as `live` has set them last.
