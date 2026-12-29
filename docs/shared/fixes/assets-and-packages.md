@@ -262,7 +262,7 @@ User: "every farm has farmfields and every building that have extensions to make
   list the same (`rust/app/src/owned.rs`). Data that cannot be read is said there as NOT FOUND; that line was not run on damaged data.
   Since 2026-12-28 that is the line "Modules" at the top of the card and in the panel "Info", instead of the shorter one that stood there; "Owns" under "Model"
   is gone. CHECKED with the lists of both games: 61 objects of Anno 1800 and 45 of Anno 117 say it once.
-- NOT DONE: which item fits into which zoo, museum or garden; the unit of `ModuleBuildRadius`, which is told as the number it is. **confirmed 2026-12-28 (job 104):** the unit is **tiles** in both games (1 unit = 1 tile = 1.0 world position). Anno 117: measured from the owner object position `(f[+0x9c],f[+0xa4])` to the centre of the candidate module's footprint tile rect +0.5, using `R_eff = ModuleBuildRadius + max(trunc(max(w,h)/2))`; Anno 1800: from owner Position `(f[+0x40],f[+0x48])` to candidate footprint tile centres `(x+0.5,z+0.5)`, allowed iff at least half the candidate rect cells are inside `R²`. Details: `docs/anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md` Job 104 (b) and `docs/anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md` Job 104 (c).
+- NOT DONE: which item fits into which zoo, museum or garden; ~~the unit of `ModuleBuildRadius`~~ (done, `placement.rs`). **confirmed 2026-12-28 (job 104):** the unit is **tiles** in both games (1 unit = 1 tile = 1.0 world position). Anno 117: measured from the owner object position `(f[+0x9c],f[+0xa4])` to the centre of the candidate module's footprint tile rect +0.5, using `R_eff = ModuleBuildRadius + max(trunc(max(w,h)/2))`; Anno 1800: from owner Position `(f[+0x40],f[+0x48])` to candidate footprint tile centres `(x+0.5,z+0.5)`, allowed iff at least half the candidate rect cells are inside `R²`. Details: `docs/anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md` Job 104 (b) and `docs/anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md` Job 104 (c).
 
 **Where the games themselves put them (F30b, 2026-12-28).** `rust/files/src/layouts.rs` reads whole farms as they are shipped:
 `Layouts::of(game, owners, cfg)` gives each with its modules, the `.cfg`, place and turn of each (`file`, `beside`), and the
@@ -341,11 +341,15 @@ what the assets say, and `Rules::piece(guid, files, spots, game)` all of it for 
   on another. Two fields of a corn farm of `scenario03_l_04` stand in the place of another one: the file has them twice. The modules look the same after half
   a turn, so which way round is checked with the lopsided buildings of all maps: on another building stand 5 of 238 in Anno 1800 and 57 of 689 in Anno 117; turned the other way it
   would be 14 and 470. Why those 5 and 57 do is not looked up.
-- INFERRED, Anno 117, not built: the slanted grid (`BuildModePlacement/AllowAQ00`, `AllowAQ10`; 11 assets, harbours, forbid both). 84 farms of the cities stand an eighth of a turn
-  to the map. Seen from them the lines are half the root of 2 apart, and a piece n tiles wide takes round(n x root of 2) steps: 2 tiles 3, 3 tiles 4, 4 tiles 6. So all their
-  176 modules lie on the lines and none on another. How the exe does it is not read.
-- Largest way from a tile of the building to the nearest of a module: 5 and 7 tiles with `ModuleBuildRadius` 7 and 8 in the cities of Anno 117, 5 and 2.2 with 7 and 9 in the
-  stamps of Anno 1800. That fits a radius in tiles, but proves neither the unit nor from where it counts.
+- **The slanted grid and the radius, built since 2026-12-28 (job 104)**: `rust/files/src/placement.rs`, both read in the exe of the game; the formulas stand at its head.
+  `Placement::slanted` tells what a piece of Anno 117 takes when it stands an eighth of a turn to the map, and on which of the two grids (`AllowAQ00`: its first corner on
+  a crossing of the tiles; `AllowAQ10`: in the middle of one). `Placement::reach` and `is_near` tell how far a module may be from its building, in tiles: Anno 1800 asks
+  for at least half of its tiles inside, Anno 117 adds half the longer side of the largest module and asks for the middle one.
+- CHECKED with the farms the games ship (`the_farms_of_the_games_stand_as_their_games_allow`): 1,974 modules of Anno 1800 and 1,170
+  straight ones of Anno 117 are all near enough; the 260 pieces of the slanted farms (145 on the one grid, 115 on the other) have their corner exactly on it, none
+  on another. Not told apart by any shipped asset: which grid is which (each allows both or neither), so that rests on the exe alone.
+- OPEN: how a slanted module of Anno 117 counts for the radius (its rectangle comes from 0x14a171ec0, not read again); the harbour of `AllowModulesInSameHarbor`, which
+  needs a map.
 
 ## Which ground a building works on, and its trees (F33, 2026-12-28)
 

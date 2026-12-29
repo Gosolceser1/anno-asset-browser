@@ -14,13 +14,11 @@
 //! What it may stand on (`Building`): in Anno 1800 one of the names of `TerrainType`, in Anno 117
 //! one or more in `TerrainType2`, and there also `CanBeBuildOnAreasWithState`. They are given as
 //! they stand there. The spot that some need is in `whole_building`, how far a module may be from
-//! its building in `modules` (`Owner::radius`).
+//! its building in `placement`.
 //!
-//! `BuildModePlacement` of Anno 117 names three grids: `AllowXZ`, `AllowAQ00`, `AllowAQ10`. NOT
-//! KNOWN: which of the last two is which. What the cities of the game show (INFERRED, nothing here
-//! uses it; the test looks): a farm that stands an eighth of a turn to the map has its modules on
-//! lines half the root of 2 apart, and a piece n tiles wide takes the nearest whole number of such
-//! steps, so 3 for 2 tiles, 4 for 3, 6 for 4. `Ground` is that of the straight grid alone.
+//! `BuildModePlacement` of Anno 117 names three grids: `AllowXZ`, the straight one, which `Ground`
+//! is, and two slanted ones, `AllowAQ00` and `AllowAQ10`. What a piece takes of those, and how the
+//! radius counts: `placement`.
 use std::collections::HashMap;
 
 use crate::catalogue::sources;
@@ -330,47 +328,6 @@ mod tests {
         told
     }
 
-    /// The steps that a piece takes of a slanted grid, by how many tiles it is wide.
-    fn slanted_steps(own: &Ground) -> [f64; 2] {
-        [0, 1].map(|axis| {
-            let all = || own.outlines.iter().flatten().map(|own| own[axis]);
-            let wide = all().fold(f64::MIN, f64::max) - all().fold(f64::MAX, f64::min);
-            (wide * 2.0_f64.sqrt()).round()
-        })
-    }
-
-    /// On the lines of the slanted grid, off them, and on another piece.
-    fn tell_slanted(all: &[Layout], owners: &Owners, game: &Game) -> [usize; 3] {
-        let mut told = [0; 3];
-        for layout in all {
-            let owner = owners.numbered(layout.owner).unwrap();
-            let own = slanted_steps(&Ground::read(&owner.files[0], game).unwrap());
-            let mut taken = vec![([0.0; 2], own)];
-            for one in &layout.placed {
-                let ([x, _, z], turn) = layout.beside(one);
-                if !is_quarter(turn) {
-                    continue;
-                }
-                let its = Ground::read(layout.file(owners, one).unwrap(), game).unwrap();
-                let quarters = (turn / std::f32::consts::FRAC_PI_2).round() as i32;
-                let steps = slanted_steps(&its.turned(quarters));
-                let at = [x, z].map(|own| f64::from(own) * 2.0_f64.sqrt());
-                // From the first line of the one to the first line of the other.
-                let is_on = |axis: usize| is_step(at[axis] - (steps[axis] - own[axis]) / 2.0, 1.0);
-                told[usize::from(!(is_on(0) && is_on(1)))] += 1;
-                let is_over = taken.iter().any(|(place, other)| {
-                    let near = |axis: usize| {
-                        (at[axis] - place[axis]).abs() + 0.05 < (steps[axis] + other[axis]) / 2.0
-                    };
-                    near(0) && near(1)
-                });
-                told[2] += usize::from(is_over);
-                taken.push((at, steps));
-            }
-        }
-        told
-    }
-
     #[test]
     #[ignore = "needs the games: ANNO_GAMES"]
     fn the_farms_of_the_games_stand_on_one_grid() {
@@ -378,17 +335,11 @@ mod tests {
             let game = Game::open(Path::new(folder)).unwrap();
             let owners = Owners::read(&game).unwrap();
             let all = [stamps, cities, islands].map(|read| read(&game, &owners)).concat();
-            let (straight, slanted): (Vec<_>, Vec<_>) =
-                all.into_iter().partition(|own| is_quarter(own.turn));
+            // The slanted ones are looked at in `placement`.
+            let straight: Vec<_> = all.into_iter().filter(|own| is_quarter(own.turn)).collect();
             let told = tell(&straight, &owners, &game);
             println!("GRID {:?} straight: {} farms, {told:?}", game.which, straight.len());
             assert_eq!((told.off_grid, told.overlaps, told.unread), (0, 0, 0));
-            let told = tell_slanted(&slanted, &owners, &game);
-            println!(
-                "GRID {:?} slanted: {} farms, on its lines, off them, on another: {told:?}",
-                game.which,
-                slanted.len()
-            );
         }
     }
 
