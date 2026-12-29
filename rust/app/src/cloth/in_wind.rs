@@ -330,3 +330,54 @@ fn a_ship_takes_its_sails_in_and_lets_them_out() {
     let same = turned(walks, walks);
     assert!(same.cloths.iter().flat_map(|own| &own.pieces).all(|own| own.says.furls.is_none()));
 }
+
+/// Ships of Anno 117 stop and go again: how much of their sails is out, half second by half second.
+#[test]
+#[ignore = "reads the installed Anno 117 (ANNO_117)"]
+fn ships_of_anno_117_take_their_sails_in_and_let_them_out() {
+    let shelf = Shelf::read(Path::new(&std::env::var("ANNO_117").unwrap())).unwrap();
+    // Neutral, Idle 1 and Walk 1, as the .cfg files number them.
+    let (stands, goes) = (Some(100_691_457), Some(100_694_785));
+    for file in [
+        "data/base/graphics/roman/units/ships/ship_02/ship_02.cfg",
+        "data/base/graphics/roman/units/ships/flagship_01/flagship_01.cfg",
+        "data/dlc03/graphics/egypt/units/ships/ship_01/ship_01.cfg",
+        "data/base/graphics/celtic/units/ships/voada_ship/voada_ship_02.cfg",
+    ] {
+        let turned = |sequence, before| {
+            let picks = crate::plays::Picks { sequence, before, ..Default::default() };
+            shelf.model(file, picks).unwrap()
+        };
+        let furls = |model: &Model| {
+            let pieces = model.cloths.iter().flat_map(|own| &own.pieces);
+            pieces.map(|own| own.says.furls.is_some()).collect::<Vec<_>>()
+        };
+        let [idle, under] = [stands, goes].map(|own| furls(&turned(own, None)));
+        assert!(!idle.contains(&true) && !under.contains(&true), "{file}");
+        let mut far = Vec::new();
+        for (now, before) in [(stands, goes), (goes, stands)] {
+            let mut model = turned(now, Some(before));
+            let turn = furls(&model);
+            // It is taken up to its yard, whose length stays: how high it hangs tells.
+            let tall = |own: &[[f64; 3]]| {
+                let share = 1.0 / own.len() as f64;
+                let middle = own.iter().map(|own| own[1]).sum::<f64>() * share;
+                own.iter().map(|own| (own[1] - middle).abs()).sum::<f64>() * share
+            };
+            let mut at = |seconds: f64| -> f64 {
+                let sails = blown_for((seconds * 60.0) as usize, &mut model, [1.0, 0.0], 0.2);
+                sails.iter().zip(&turn).filter(|own| *own.1).map(|own| tall(&own.0.0)).sum()
+            };
+            let all = [0.1, 0.5, 1.0, 1.5, 2.0, 4.0].map(&mut at);
+            println!("FURLS {file} {now:?}: {:?} of {}, {all:.2?}", turn, idle.len());
+            far.push((all, turn.contains(&true)));
+        }
+        let [(takes_in, one), (lets_out, other)] = far[..] else { panic!() };
+        if !(one && other) {
+            println!("FURLS {file}: NOTHING TURNS");
+            continue;
+        }
+        assert!(takes_in.windows(2).all(|own| own[0] > own[1]) && takes_in[5] < 1e-3, "{file}");
+        assert!(lets_out.windows(2).take(4).all(|own| own[0] < own[1]), "{file}");
+    }
+}

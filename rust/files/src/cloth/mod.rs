@@ -6,6 +6,8 @@ use crate::game::{Game, Which};
 use crate::program::Program;
 
 pub mod collisions;
+pub mod furling;
+pub mod furling_117;
 pub mod furling_1800;
 mod marks;
 pub mod ropes;
@@ -143,7 +145,7 @@ pub struct Sheet {
     /// It does (`sails_117`, `sails_1800`).
     pub blows_itself: bool,
     /// Anno 1800: it is being taken in or let out.
-    pub furls: Option<furling_1800::Furling>,
+    pub furls: Option<furling::Furling>,
     /// Its pieces share a few simulations (no <UniqueSimulation> 1), and none of them tears.
     pub shares: bool,
     /// Damage of its object tears it off. Anno 117 wants <DamageTearingEnabled> as well.

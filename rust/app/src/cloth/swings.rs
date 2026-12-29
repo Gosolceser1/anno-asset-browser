@@ -8,7 +8,7 @@ use anno_cloth::moving::{Felt, Moving, carry};
 use anno_cloth::solver::{Carry, Place};
 use anno_cloth::strips::{Look, strip};
 use anno_files::cloth::Rules;
-use anno_files::cloth::furling_1800::Furling;
+use anno_files::cloth::furling::Furling;
 use anno_files::cloth::ropes::Ropes;
 use anno_render::matrix::{Matrix, back, moved, times};
 use anno_render::renderer::Renderer;

@@ -5,8 +5,8 @@
 //! takes the sail in (0x14231b67d): in two seconds it shrinks to the line between its two marked corners (0x142319ba0,
 //! 0x14231aaf0), and then it is no longer drawn; a cloth without such a line stays as it is. The marks are the first
 //! two vertices with a bit up in the first byte of their colour (0x142309b5e). The other bit (0x14231b791) lets a cloth
-//! with AllowLocalWind blow along its LocalWindDirection. No shipped sequence changes the bits while it runs, so a sail
-//! is shown as it is after those two seconds.
+//! with AllowLocalWind blow along its LocalWindDirection. No shipped sequence changes the bits while it runs; another
+//! sequence does, and then one sees the two seconds (`furling_117`).
 use crate::program::Program;
 use crate::rdm;
 
