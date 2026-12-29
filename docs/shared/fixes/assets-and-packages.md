@@ -603,7 +603,9 @@ cycle, and takes its goods productivity times. The productivity is (B / 100 + E)
 The barn's 3 needs the fields that it allows on top: the modules count min(built, limit) / limit, and the barn raises the limit
 (0x140d4b67e to 0x140d4b6ce, confirmed 2026-12-29), so 144 of 216 fields give 2. Not counted: what the barn, the silos and the power
 plants burn, items, and where power reaches. `Helps.needs_power` marks what stands still without power; its number at 100 % is then only
-a number. Anno 117 has silos too (`FunctionalEffect`, `BuildingBuff` 77960: 100 points and one more every third cycle), but how its exe
+a number. Not counted either: a third term of the sum, M = min(boosted modules, limit) / limit * `MaxProductivityBoostForBoostedModules` / 100
+(0x140d524ef to 0x140d52538, confirmed 2026-12-29; found by `checks`). Only the Goat Farm (114456) and the Sanga Farm (114439) name it, with 100: at most
+1 more, and 0 until something boosts their pastures. Anno 117 has silos too (`FunctionalEffect`, `BuildingBuff` 77960: 100 points and one more every third cycle), but how its exe
 adds them up was not read again: `Helps` is empty there.
 
 **Which cart brings the goods (2026-12-29, both games, `rust/files/src/carts.rs`; for the scene of a chain, `chain_scene.rs`).**
