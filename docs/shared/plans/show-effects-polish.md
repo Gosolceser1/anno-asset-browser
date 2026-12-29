@@ -5,6 +5,75 @@ what is not getting affected", "think like an animation director". Seen on films
 1800 `heavy_06` and 117 `theatre_01`. All looks and times are the viewer's own choice, not values of the games.
 Speed is measured apart (`docs/shared/fixes/performance.md`). Tick a line off only after it was seen in a new film.
 
+Sections are in the order they were written; a later one can correct an earlier one and says so there.
+
+## Contents
+
+- [Open issues](#open-issues)
+- [The director's rules, for every effect](#the-directors-rules-for-every-effect)
+- [A. What does not take part (all effects, worst first)](#a-what-does-not-take-part-all-effects-worst-first)
+- [B. Holograms](#b-holograms)
+- [C. Take apart](#c-take-apart)
+- [D. Assemble](#d-assemble)
+- [E. Camera](#e-camera)
+  - [Rules for filming a destruction (researched 2026-12-25)](#rules-for-filming-a-destruction-researched-2026-12-25)
+  - [Into the building (user's wish, 2026-12-25: "these buildings have things inside to show too")](#into-the-building-users-wish-2026-12-25-these-buildings-have-things-inside-to-show-too)
+- [F. Time: where it slows down, where it speeds up (user's wish, 2026-12-25)](#f-time-where-it-slows-down-where-it-speeds-up-users-wish-2026-12-25)
+  - [What the films did (looked up 2026-12-25)](#what-the-films-did-looked-up-2026-12-25)
+- [G. What a destruction and an assembly need (user's wish, 2026-12-25)](#g-what-a-destruction-and-an-assembly-need-users-wish-2026-12-25)
+- [Order](#order)
+- [H. Seen on the pictures of all effects (2026-12-25, 75 stills, nine buildings)](#h-seen-on-the-pictures-of-all-effects-2026-12-25-75-stills-nine-buildings)
+- [I. Installed 2026-12-25, 17:33, and what the films of it still show](#i-installed-2026-12-25-1733-and-what-the-films-of-it-still-show)
+  - [The effects in Rust (rust/effects, anno_effects.dll, 2026-12-25, version 12)](#the-effects-in-rust-rusteffects-anno_effectsdll-2026-12-25-version-12)
+  - [The program without Python (rust/app, anno_asset_browser.exe)](#the-program-without-python-rustapp-anno_asset_browserexe)
+  - [The open model: facts, texture pictures, parts tree, dust of floors (2026-12-26, all in rust/app)](#the-open-model-facts-texture-pictures-parts-tree-dust-of-floors-2026-12-26-all-in-rustapp)
+  - [Broken pieces, cracks, swinging lamps, film to the front, and small rows (2026-12-26, all in rust/app)](#broken-pieces-cracks-swinging-lamps-film-to-the-front-and-small-rows-2026-12-26-all-in-rustapp)
+  - [Command line of the extraction, and an unknown game folder (2026-12-26)](#command-line-of-the-extraction-and-an-unknown-game-folder-2026-12-26)
+- [Out of an explosion, Blast after blast (in the project since 2026-12-26, 21:24)](#out-of-an-explosion-blast-after-blast-in-the-project-since-2026-12-26-2124)
+- [The black hole is seen (2026-12-27)](#the-black-hole-is-seen-2026-12-27)
+- [The whirlwind is seen (2026-12-27)](#the-whirlwind-is-seen-2026-12-27)
+- [Windows that burst, Anno 1800 (G5, 2026-12-27)](#windows-that-burst-anno-1800-g5-2026-12-27)
+- [Bits of the building itself (G2 for Anno 1800, 2026-12-27)](#bits-of-the-building-itself-g2-for-anno-1800-2026-12-27)
+- [What falls late falls to the end (2026-12-27)](#what-falls-late-falls-to-the-end-2026-12-27)
+- [What the games ship that no show uses (2026-12-27; the user chooses, nothing is built before)](#what-the-games-ship-that-no-show-uses-2026-12-27-the-user-chooses-nothing-is-built-before)
+  - [Anno 1800](#anno-1800)
+  - [Anno 117](#anno-117)
+- [Polish pass, 2026-12-27](#polish-pass-2026-12-27)
+  - [Mended](#mended)
+  - [Faults that are left](#faults-that-are-left)
+  - [Not looked at yet](#not-looked-at-yet)
+- [Nothing is a spectator: what answers in each show, by numbers (S4, 2026-12-27)](#nothing-is-a-spectator-what-answers-in-each-show-by-numbers-s4-2026-12-27)
+- [Heavy things feel heavy: the speed of the heaviest piece in Assemble (S5, 2026-12-27)](#heavy-things-feel-heavy-the-speed-of-the-heaviest-piece-in-assemble-s5-2026-12-27)
+- [The film camera where the numbers say it loses the building (S3, 2026-12-27)](#the-film-camera-where-the-numbers-say-it-loses-the-building-s3-2026-12-27)
+- [The quay is ground (S8, 2026-12-28; decided by the main chat)](#the-quay-is-ground-s8-2026-12-28-decided-by-the-main-chat)
+- [What is left of a building smokes (S7, 2026-12-28)](#what-is-left-of-a-building-smokes-s7-2026-12-28)
+- [Nothing is a spectator, the new parts (S8, 2026-12-28)](#nothing-is-a-spectator-the-new-parts-s8-2026-12-28)
+
+## Open issues
+
+Only what is open in the Rust program on 2026-12-28; the older remarks "OPEN" further down are of the day of their section.
+
+**Seen, not mended**
+
+- After "Blown up" small bits, mostly tiles and window panes, still hang over the heap; counted on eight objects (section "Nothing is a spectator, the new parts").
+- "Shelled from far away" on very small things (a person, a newspaper): the camera turns too fast 0.9 s after the shot.
+- "Floor by floor", "Raining down", "Clockwork", "Growing" on flat things (fields, plants): up to 1.9 s with an empty picture at the beginning.
+- "Lifted off", "Swallowed" on flat things: the place is empty for 1.0 to 1.8 s before they come back.
+- "Bombed from an airship" on flat things: the hull fills the picture for a moment.
+- All of Assemble on a house: at 0.12 and 0.25 s much of the picture changes at once (late pictures or shadow; a question for `drawing`).
+- The smoke over a heap (S7), people and animals that stay whole and flags that go with their pole (S8) are in the code since 2026-12-28; no picture of them was looked at yet.
+
+**Never looked at**
+
+- `object_movers_06`; the slowest picture of each show; the sounds of the shows by ear; the show that comes when an object opens.
+- Ways of people and dust in the wind while Anno 117 objects open.
+
+**Wanted, not begun**
+
+- What the games ship and no show uses: the list in "What the games ship that no show uses"; the user chooses.
+- Cloth in motion on more objects of Anno 1800 (job S10); the whirlwind under 3 ms a picture (job S9).
+- Sails of a ship of Anno 1800 that sails: all bellied toward the bow, none when it stands still, as in the game (job S13).
+
 ## The director's rules, for every effect
 
 1. **Five beats:** warning, action, hit, aftermath, rest. Something small moves before something big does: dust
@@ -19,6 +88,9 @@ Speed is measured apart (`docs/shared/fixes/performance.md`). Tick a line off on
 7. No confetti, no fireworks. The big pieces stay in the picture.
 
 ## A. What does not take part (all effects, worst first)
+
+State of 2026-12-25, Python program; the file names in the last columns are its own. What answers in the Rust program, by numbers:
+"Nothing is a spectator: what answers in each show".
 
 | # | Thing | Now | Should | Where | Who |
 |---|---|---|---|---|---|
@@ -147,7 +219,7 @@ camera should frame what stands over the ground. "Slowly closer", "Away from clo
 sideways" cut off the edge of the building or its ground. "Once around it": the far side is dark; the light should go along
 a little. Not checked: jumps at start and end.
 
-### Rules for filming a destruction (researched 25 December)
+### Rules for filming a destruction (researched 2026-12-25)
 
 1. Show the whole building first, then settle, then break it. The turn before it is calm: a pan
    needs about 7 seconds for a picture's width at 24 pictures a second
@@ -162,7 +234,7 @@ a little. Not checked: jumps at start and end.
 5. Leave room for what flies: the picture is wider than the building. No source gives a number.
 6. No source found says how to light dust.
 
-### Into the building (user's wish, 25 December: "these buildings have things inside to show too")
+### Into the building (user's wish, 2026-12-25: "these buildings have things inside to show too")
 
 - `app/open_middle.py` finds the room inside from the shape alone, for both games: seen from above the model is a map of
   heights, and where water poured on it would stand deep there is a room. It gives the middle, the long way, the free
@@ -175,9 +247,9 @@ a little. Not checked: jumps at start and end.
   `goes_inside` in `rust/effects/src/film_camera.rs`; the room comes from `rust/effects/src/open_middle.rs` through
   `rust/app/src/ways_in.rs`. Read in the code by the main chat on 2026-12-27; NOT seen in a picture of the Rust program by it yet.
 
-## F. Time: where it slows down, where it speeds up (user's wish, 25 December)
+## F. Time: where it slows down, where it speeds up (user's wish, 2026-12-25)
 
-**Built and filmed on 25 December** (`app/effect_pace.py` says when, `app/slow_motion.py` is the clock).
+**Built and filmed on 2026-12-25** (`app/effect_pace.py` says when, `app/slow_motion.py` is the clock).
 Before, 1 of 25 effects had slow motion and none ran faster. The tables hold what is built.
 All of this is a look of the viewer. Pace 1 = as always.
 
@@ -230,7 +302,7 @@ Rules:
 
 Holograms: none. Their scan line is a machine as well.
 
-### What the films did (looked up 25 December)
+### What the films did (looked up 2026-12-25)
 
 What the people who made them say; ramp times are given nowhere, so ours stay our own.
 
@@ -244,8 +316,8 @@ What the people who made them say; ramp times are given nowhere, so ours stay ou
 | San Andreas | ground floors give in first, as in the real city; dust is "its own character" | Earthquake: is so already |
 | 300 | shot at up to 100 a second, to linger on the blow | slow before the hit |
 | Game of Thrones titles | things of wood and metal rise as the camera comes by | Clockwork: the camera leads |
-| Models of houses | filmed faster by the square root of the scale, or they fall like toys | see below |
-| Games, hit stop | 2 to 3 pictures for light hits, up to 0.2 s for the last blow; the sound at its start | the stop above |
+| Models of houses | filmed faster by the square root of the scale, or they fall like toys | see the text after this table |
+| Games, hit stop | 2 to 3 pictures for light hits, up to 0.2 s for the last blow; the sound at its start | the stop at the hit |
 
 Nothing was found on how "Man of Steel" timed its beam that lifts and slams.
 
@@ -261,7 +333,7 @@ in step: 1 up to a diagonal of 6 units (a house), at most 1.5. Walkers and flags
   went on at full speed; `Shows._brake` now slows their clock by `flight.runs`. A sound that goes on
   all the time (wind, crowd) keeps its speed. (freezing session)
 
-## G. What a destruction and an assembly need (user's wish, 25 December)
+## G. What a destruction and an assembly need (user's wish, 2026-12-25)
 
 From two answers of Google AI (51 and 21 points, leads only), four films of real collapses looked at second by second,
 the app's code and the names of the files in both games. "Ships" = a file with that name is in the game; not opened yet.
@@ -285,7 +357,7 @@ Missing, most important first:
 | G9 | assembly: bits tremble on the ground, then fly back with their piece, the last ones late | bits in use | bits in use |
 | G10 | assembly: lamps go on one after another at the end, then the chimney smokes | the building's own | the building's own |
 
-Files opened on 25 December: the tiles (`roman_single_shingle`) have their material only in the Roman ruins, the
+Files opened on 2026-12-25: the tiles (`roman_single_shingle`) have their material only in the Roman ruins, the
 splinters only in the Celtic destroyed roofs, so both are picked out of those by the name of their texture
 (`rubble_117.py`). Both games ship `crack_decal_01` to `06`; craters only Anno 1800 (those of Anno 117 were not looked for
 beyond the name). Written, in a copy of the app, until the films are looked at: G1, G2 and G3 (Anno 117), G4, G7, G8,
@@ -296,12 +368,14 @@ houses), dirt on the lens.
 
 ## Order
 
+Replaced: the order of the first days (2026-12-25). What is next stands in `work-lists.md`, section "shows".
+
 1. A1, A2, A3 (they change nearly every film). 2. A11, A4, A5, A9. 3. C from the top. 4. D. 5. B with A8. 6. A6, A7, A10.
 After each: new film of both buildings, people on, before and after side by side; then the time per picture.
 Ready with the effects session, not seen yet: pieces lie on what is under them, poles go into the ground, heaviest ones
 are pressed in, black hole fades late.
 
-## H. Seen on the pictures of all effects (25 December, 75 stills, nine buildings)
+## H. Seen on the pictures of all effects (2026-12-25, 75 stills, nine buildings)
 
 One still at 2.8 s of each effect, one building per effect; what a still cannot show is not in here.
 
@@ -319,7 +393,7 @@ One still at 2.8 s of each effect, one building per effect; what a still cannot 
 | Roof halves lie under the edge of the ground plate | museum | land on the plate or beside it, not lower | effects |
 | Tower without ground: dust and rubble have nothing to lie on | palace tower | decide what stands for the ground there | open |
 
-## I. Installed 25 December, 17:33, and what the films of it still show
+## I. Installed 2026-12-25, 17:33, and what the films of it still show
 
 Seen on film in 117 `celtic_townhall` and 1800 `cultural_02_main`, "Shelled from far away"; no other building with
 this version.
@@ -336,7 +410,7 @@ this version.
 | 0.3 s stop at the first step of the collisions (`rigid_bodies._work_out`) | open |
 | Up to 85 ms for the pictures of the guns when they are first drawn (`gl_figures._waits`) | open |
 
-### The effects in Rust (`rust/effects`, `anno_effects.dll`, 25 December, version 12)
+### The effects in Rust (`rust/effects`, `anno_effects.dll`, 2026-12-25, version 12)
 
 Each part was compared once with the Python it replaces, without a window. None was watched on screen yet: that is for
 the tests after the move. Python stays as the twin that works without the library.
@@ -363,7 +437,7 @@ goes to the other one of two points that are equally near (1). In perfectly symm
 one of two equal walls that goes first. This comparison found a fault in `home.rs`, which the installed library of 25
 December still has: what stands a hair under the height 0 went home before what stands on it.
 
-Still Python: `floor_dust` (when dust comes, and how much), shells and targets, collisions, the blows of assemblies.
+Replaced 2026-12-26: all of these are in Rust now (`dust.rs`, `volley.rs`, `collisions.rs`, `together.rs`). Until then still Python: `floor_dust` (when dust comes, and how much), shells and targets, collisions, the blows of assemblies.
 
 ### The program without Python (`rust/app`, `anno_asset_browser.exe`)
 
@@ -372,7 +446,7 @@ One thread has the window and hands on what the user does (`window.rs`), a secon
 `mesh_viewer.py`; the key C plays the shots of the film camera one by one, the key E the shows, and `--show <name>`
 one of them at the start. `pieces.rs` cuts the model (`anno_crowd::cutting`), `show.rs` has the plan (`apart.rs`,
 `together.rs`), and `moves.rs` writes where the pieces are into the table that the shaders read. All 29 shows were played
-without a window, 13 pictures of each, on 25 December: `residence_tier05_01.cfg` (Anno 1800, 47 pieces: 0.5 ms to plan a
+without a window, 13 pictures of each, on 2026-12-25: `residence_tier05_01.cfg` (Anno 1800, 47 pieces: 0.5 ms to plan a
 show, 0.05 ms a picture to move it) and `theatre_01.cfg` (Anno 117, 22 pieces: 0.3 and 0.03 ms); all ended with every
 piece at home and without an OpenGL error. Two of those pictures were looked at, none was compared with Python. OPEN:
 no marks on the ground, no rings behind a shot; how a blast of each game throws and how floors give in one by one is not read from the files yet. `--model <folder of the
@@ -382,7 +456,7 @@ are drawn while it plays the sequence 0: models, cloth, props, decals and includ
 textures. Left out and counted in the log: decals and cloth on joints, what belongs to a time of the day, and what waits for a
 state that is not raised. OPEN: the bits of a placed object of Anno 1800 and those of its fates are typed in Python and
 have no source yet, so Rust raises none; which way round a decal's texture lies is not checked. Missing: people, crowds,
-the owner's colour, glow, water, shadows, sky and the game's own light. Looked at on 25 December, without a window, not
+the owner's colour, glow, water, shadows, sky and the game's own light. Looked at on 2026-12-25, without a window, not
 compared with the Python app: `residence_tier05_01.cfg` of the game and of cdlc16 (Anno 1800, 33 and 69 parts) and the
 roman `theatre_01.cfg` (Anno 117, 26 parts); no part was left out. When dust comes is `rust/effects/src/dust.rs`, with
 `marks.rs` and `small.rs`: compared with `floor_dust.py`
@@ -394,7 +468,7 @@ went.
 **Breaking and collisions in it.** `show.rs` has the plan of what breaks (`anno_effects::breaks`, `ruins.rs`),
 `collider.rs` has the card work out how things fall onto each other (`rigid_bodies.rs`, compute shader, OpenGL 4.3; without
 that they fall through each other and the log says so), four pictures of the film in each picture that is drawn; the building
-stands a moment longer when the film is not ready. `moves.rs` draws the chunks. Checked on 25 December without a window: all
+stands a moment longer when the film is not ready. `moves.rs` draws the chunks. Checked on 2026-12-25 without a window: all
 29 shows of `residence_tier05_01.cfg` (Anno 1800, 47 pieces) and `theatre_01.cfg` (Anno 117, 22 pieces), no OpenGL error, two
 pictures of each game looked at. The whole film of a show takes 0.5 s (1800) and 0.08 s (117) of the card when it is made at
 once. `--check` measures how deep the boxes are in each other (`overlaps.rs`, 14 points of each box, every sixth picture; what stood in
@@ -417,7 +491,7 @@ people too small to be a piece, are a crowd, and each goes with what is under th
 Compared with Python where every corner is at five times, without a window, two sequences each, played by both: six people of
 Anno 1800 (12 cases): 8 the same (0.0), the four others carry another prop, which the game leaves to chance (`dice.rs`,
 0x141cbc9f0). Anno 117: with x mirrored as in both games now (`model::is_mirrored`) 6 of 8 the same (0.0).
-Run on 25 December without a window, all 29 shows each, no OpenGL error: `food_01.cfg` (Anno 1800, 4 people) and `theatre_01.cfg`
+Run on 2026-12-25 without a window, all 29 shows each, no OpenGL error: `food_01.cfg` (Anno 1800, 4 people) and `theatre_01.cfg`
 (Anno 117, 73 people). In "Blown up" 51 of these 73 are thrown over on the ground and 21 fly with their stand. Both were
 followed in numbers and seen in single pictures, not in a window. Not compared with Python: where people of a building lie at
 the end of a show; the rule of the edge gives the same in four cases.
@@ -433,7 +507,7 @@ ones, and 119 of them give the same 4.27 million numbers as `particle_rdp.py`. `
 with the shaders of `gl_particles.py`, made for each game by `GAME_117`; the card works out where each particle is.
 `cloud.rs`, `dusty.rs` and `colors.rs` in `rust/app` are what `dust_cloud.py`, `floor_dust.py` and `dust_colour.py` do: the
 colour comes from the textures of what breaks. `rust/render/src/dust_shade.rs` gives all dust one light and one shade.
-Checked on 25 December without a window: all 29 shows of the two buildings above, up to 146 clouds a picture, no OpenGL
+Checked on 2026-12-25 without a window: all 29 shows of the two buildings, up to 146 clouds a picture, no OpenGL
 error; six pictures were looked at. The rules of the colour give the same numbers as Python; the mean colour of a whole
 picture differs by up to a seventh, because Rust reads the smaller size that is shipped and Python makes its own. OPEN: in the
 studio's light the dust of Anno 117 looks grey, to be looked at again with the game's light; the shade on the building
@@ -443,7 +517,7 @@ scene, and lamps on the smoke of Anno 117.
 The crates are used directly. The calls from Python are apart from the rest (`rust/effects/src/python.rs`), to be deleted
 when Python goes.
 
-**The window.** It is the Python one again, 1:1 (user, 25 December): start page, tabs, list, panels, bars and menus, with
+**The window.** It is the Python one again, 1:1 (user, 2026-12-25): start page, tabs, list, panels, bars and menus, with
 the sizes, colours and texts of `app/`. `rust/app/src/desk/` draws all of it itself into one window; only the fields to
 write in, the page of texts and the picture (`window.rs`) are windows of their own. `mod.rs` lays it out and answers mouse and keys, `look.rs`
 has the themes and letters, `part.rs` draws a button, a choice or a tile, `bars.rs` and `pages.rs` put them together,
@@ -479,7 +553,7 @@ same. OPEN: zoom to a part on joints uses where it stood at first; the list has 
 under More it lacks CFG, Source, the numbers of the materials and Cloth, and has the other textures instead.
 
 View > Inspect: Bones (`rust/render/src/lines.rs`), Front and back of surfaces, Walls seen from inside; without a window
-`--sees bones`, `sides`, `fronts`. Walls are seen from inside unless switched off, as in Python; until 25 December, 22:20,
+`--sees bones`, `sides`, `fronts`. Walls are seen from inside unless switched off, as in Python; until 2026-12-25, 22:20,
 the Rust program always hid them. Seen: theatre_01 (Anno 117) and heavy_06 (Anno 1800), one picture each. The line of a bone
 is not smoothed.
 Times over the picture (`rust/app/src/speed.rs`), Trace slow frames (`trace.rs`, report `slow_frames.txt` beside the logs: the
@@ -507,12 +581,12 @@ taken apart; no lamp lights a surface yet.
 Dummies, blockers and lights (`rust/files/src/markers.rs`, `ifo_lines.rs`; `--sees markers`), and the same boxes as "Gameplay
 markers" in the parts list: a chosen one is white. Seen: theatre_01 and heavy_06, one picture each. The lamps of the .cfg have a small star there.
 
-**How fast it is.** `--check <file> --times`, 25 December, Anno 117, 3840 x 2160, no window, standing still, quick build,
+**How fast it is.** `--check <file> --times`, 2026-12-25, Anno 117, 3840 x 2160, no window, standing still, quick build,
 other work running: Coliseum 8.5 ms a picture (slowest of 100: 10.6), 1.0 GB, ready in 2.6 s; Hippodrome 41.4 ms (59), 2.0 GB,
 3.6 s, and 8.3 ms more to move its pieces in a show. Since then its 26,152 joints are posed on 8 threads: 4 instead of 9 ms
 (350 pictures, no number differs from one thread); the animations and states to choose from are read in 0.1 instead of 0.3 s. OPEN: the Hippodrome is far too slow. 18 pieces of its water are not drawn.
 
-**The player bar and the exploded view in it** (25 December). Compared without a window with the Python program; NOT yet used by
+**The player bar and the exploded view in it** (2026-12-25). Compared without a window with the Python program; NOT yet used by
 hand in a window, so the Python ones stay.
 - Animations and states (`rust/app/src/plays.rs`): the lists for 395 files of Anno 1800 are the same (1,031 lines); of 400 of
   Anno 117 all but `whale_blue.cfg`, where Python takes the idle number of Anno 1800. The names and the numbers for work and idle
@@ -566,7 +640,7 @@ hand in a window, so the Python ones stay.
   key / (`Of::Alone`), taking out what flies (`Opening::lifts`), the parts tree (`desk/tree.rs`), hiding pieces (`Opening::is_hidden`),
   and what lamps and flames go with (`carried.rs`). Not looked for: cut lines at the edges of floors, dust when floors land.
 
-**The pages Extract, Output and Tools in it** (25 December, `rust/app/src/desk/extract*.rs`, `checks.rs`, `export.rs`,
+**The pages Extract, Output and Tools in it** (2026-12-25, `rust/app/src/desk/extract*.rs`, `checks.rs`, `export.rs`,
 `job.rs`, `report.rs`; the work is in `rust/files/src/extract`, `rust/files/src/inspect` and `rust/export`). Tried in a window
 with its own settings, compared with the Python program:
 - Files that an object needs: 60 random .cfg and 5 folders of each game, four picture sizes (260 lists per game): Python has no
@@ -663,7 +737,7 @@ way round and its soldiers held the shield on the right. OPEN: a decal of
 the harbour (`harbor_06.cfg`), shadows on the earth, the rings behind a shot (`rust/render/src/rings.rs` is written, but never ran:
 it needs a copy of the picture), crossfades between sequences.
 
-**The archers of Anno 117 who light the burning hole** (26 December, `rust/app/src/burn/`: `flight.rs`, `troop.rs`, `volley.rs`,
+**The archers of Anno 117 who light the burning hole** (2026-12-26, `rust/app/src/burn/`: `flight.rs`, `troop.rs`, `volley.rs`,
 `crew.rs`; Python: `volley.py`, `archers_117.py`, `troop_117.py`, `arrow_flight_117.py`). Shift+click while the hole is placed calls
 five; it is lit when the first arrow hits. Without a window: `--slice "Burning hole" archers 3.6s`. Seen once, on `theatre_01.cfg`:
 five archers on their earth, the wall beginning to char, no OpenGL error. Not tried: Shift+click in the window, the arrows in
@@ -795,7 +869,7 @@ Moved straight from the Python files named; read against them, not run beside th
   ends. Not seen in the window yet.
 - `Part` of a prop says its `container` and its `.prp`; the number of a FILE is now its own (it was always 0).
 
-## Out of an explosion, Blast after blast (in the project since 26 December, 21:24)
+## Out of an explosion, Blast after blast (in the project since 2026-12-26, 21:24)
 
 Two shows that put an object together, both games (`effects/src/coming/blasted.rs`, `app/src/explosions.rs`): the heap of its
 pieces is thrown up out of the game's own explosions, sorts itself in the air and slams together, the last large part last.
@@ -946,6 +1020,8 @@ from chosen sides, and `lies.txt`: where each body lies).
 
 ### Not looked at yet
 
+State of 2026-12-27. Since then looked at: the shows on `theatre_01`, `residence_tier05_01`, `heavy_06` (S2, S3), towers, harbours and a cruiser (S8).
+
 Pictures of the other seven objects; Holograms, Blueprints and the Camera group; the show that comes when an object opens; the slowest picture
 of each show; sounds by ear; the last picture beside the first.
 
@@ -1049,7 +1125,7 @@ line by line the same numbers as before S4 and S5.
 
 ## The quay is ground (S8, 2026-12-28; decided by the main chat)
 
-Anno 1800 lays a quay under its harbour buildings (`quay_1800.rs`), up to 78 props on the ones below. They were parts like all others and flew along. Now all its
+Anno 1800 lays a quay under its harbour buildings (`quay_1800.rs`), up to 78 props on a building. They were parts like all others and flew along. Now all its
 tiles are one piece that is always ground (`split_on` in `cutting/split.rs`, `on_quay` in `pieces.rs`), and the building is measured and cut as if the quay were not there.
 A tile is told from the fence of a field, which comes the same way, by its shape: it is flat or goes deeper than it is high (-3.50 to 0.35; the fence 0.00 to 0.25).
 The ground of a show is the height 0 there, not the top of the tiles' railings: else low crates stayed standing.
