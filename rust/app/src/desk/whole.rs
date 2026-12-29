@@ -5,9 +5,8 @@ use std::sync::Arc;
 
 use anno_files::facts::{Facts, Line};
 use anno_files::whole_building::{Piece, Spots, Stand, Whole};
-use anno_files::work_area::{Area, Areas, Needed};
+use anno_files::work_area::{Area, Needed};
 
-use super::farms;
 use crate::journal;
 use crate::shelf::Shelf;
 
@@ -85,9 +84,9 @@ pub fn told_in(shelf: &Arc<Shelf>, spots: &mut Read, facts: &mut Facts) {
         let fails = |why: &String| journal::tells(&format!("NOT FOUND: the spots: {why}"));
         Spots::read(&shelf.game).inspect_err(fails)
     });
-    let areas = farms::grounds(shelf);
-    let (Ok(spots), Ok(areas), Ok(owners)) = (&*spots, &*areas, shelf.modules()) else { return };
-    let areas: &Areas = areas;
+    let (Ok(spots), Ok(areas), Ok(owners)) = (&*spots, shelf.areas(), shelf.modules()) else {
+        return;
+    };
     let own = spots.whole(guid, owners, areas);
     facts.lines.extend(lines(&own));
 }
