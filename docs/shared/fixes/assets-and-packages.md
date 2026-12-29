@@ -322,6 +322,30 @@ is there, with name, time and size, the newest first. Without one of the names i
   it); time 5.2 and 1.9 s, 0.8 and 0.45 s. After the reading 2 MB more than before it are in use (Anno 1800: 10). The layouts are the same, by a number made
   of all that is in them: 761 of Anno 117, 18 of Anno 1800, 2 of that save.
 
+**The ground that a building and its modules take, and what they may stand on (F38, 2026-12-28).** `rust/files/src/footprints.rs`, both games, each by its own
+files; nothing is read in an exe. For the building plot: `Ground::read(cfg, game)` gives the tiles of one `.cfg`, `turned(quarters)` the four turns, `Rules::read(game)`
+what the assets say, and `Rules::piece(guid, files, spots, game)` all of it for a building or one of its modules. Nothing in the window calls it yet.
+
+- What was there already and is used: the outlines of the .ifo (`markers.rs`), whether the middle lies on a line (`work_area::is_whole`), the radius of the owner
+  (`modules.rs`), the spot (`whole_building.rs`). The quay (`quay_1800.rs`) has tiles of its own, for its pictures.
+- Shape: `BuildBlocker` of the .ifo, a tile is 1 x 1 and counts when its middle lies inside. All 54 + 45 buildings with modules and their 314 + 38 module files run
+  along the lines of the tiles, and all looks of one asset take the same number. Without ground: `harbor_main_01.cfg` of Anno 1800 alone.
+- Turned by `Direction` d: (x, z) to (x cos d - z sin d, x sin d + z cos d), in quarters.
+- What it may stand on: Anno 1800 `Building/TerrainType`, one of six (of 2,196 assets 1,889 Terrain, 185 Water_Including_Coast, 81 Coast, 16 Beach, 15
+  Terrain_Including_Beach, 10 Water_Excluding_Coast). Anno 117 `TerrainType2`, one or more (of 880: 745 NormalLand, 44 Water;Coast, 30 Coast, 21 Embankment, 20 Marsh, 11
+  Coast;NormalLand, 7 Water;Coast;NormalLand, 2 MarshStatic), and `CanBeBuildOnAreasWithState` (832 FullyClaimed).
+- `BuildingModule/PlazaSize`: above 0 many are laid in one go ("allows drag build of farmfields", says the game's own description in Anno 1800). What the number means is
+  not looked up. The fields of Anno 117 with a drawn border have no tiles of their own: their 609 pieces are put in by the game.
+- CHECKED with all farms that the games ship (`the_farms_of_the_games_stand_on_one_grid`): Anno 1800 1,972 modules and Anno 117 1,170 on one grid with their building, none
+  on another. Two fields of a corn farm of `scenario03_l_04` stand in the place of another one: the file has them twice. The modules look the same after half
+  a turn, so which way round is checked with the lopsided buildings of all maps: on another building stand 5 of 238 in Anno 1800 and 57 of 689 in Anno 117; turned the other way it
+  would be 14 and 470. Why those 5 and 57 do is not looked up.
+- INFERRED, Anno 117, not built: the slanted grid (`BuildModePlacement/AllowAQ00`, `AllowAQ10`; 11 assets, harbours, forbid both). 84 farms of the cities stand an eighth of a turn
+  to the map. Seen from them the lines are half the root of 2 apart, and a piece n tiles wide takes round(n x root of 2) steps: 2 tiles 3, 3 tiles 4, 4 tiles 6. So all their
+  176 modules lie on the lines and none on another. How the exe does it is not read.
+- Largest way from a tile of the building to the nearest of a module: 5 and 7 tiles with `ModuleBuildRadius` 7 and 8 in the cities of Anno 117, 5 and 2.2 with 7 and 9 in the
+  stamps of Anno 1800. That fits a radius in tiles, but proves neither the unit nor from where it counts.
+
 ## Which ground a building works on, and its trees (F33, 2026-12-28)
 
 A woodcutter needs trees around it, a beekeeper a meadow. `work_area.rs` in `rust/files` tells for each such

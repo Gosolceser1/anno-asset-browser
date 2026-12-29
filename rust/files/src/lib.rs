@@ -54,6 +54,7 @@ pub mod facts;
 pub mod fewer_sizes_117;
 pub mod finished_sky_117;
 pub mod filedb;
+pub mod footprints;
 mod followed;
 pub mod frames;
 pub mod game;
