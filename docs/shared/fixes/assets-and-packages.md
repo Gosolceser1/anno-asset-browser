@@ -270,9 +270,12 @@ borders of the drawn fields.
 
 | source | game | farms | kinds | modules | time |
 |---|---|---|---|---|---|
-| stamps every player starts with, `data/config/defaultstamp/` | 1800 | 9 | 4 | 1,361 | 0.01 s |
+| stamps every player starts with, `data/config/defaultstamp/` | 1800 | 5 | 4 | 215 | 0.01 s |
 | finished islands of scenario 3, `.a7m` | 1800 | 9 | 5 | 613 | 0.2 s |
 | three saved cities of the game's benchmark, `.a8s` | 117 | 761 | 21 | 1,353, and 418 drawn fields with 133 fences | 3 to 4 s |
+
+The stamps were counted WRONG until 2026-12-29 (9 farms, 1,361 modules): `ComplexOwnerID` 0 names nobody, and the stamp `schnaps` has it for its four potato farms and all 288 fields, so that each farm got all of
+them; and a field at the place 0, 0 was left out, because the format leaves out what is 0 (one each of the potato and the banana farm).
 
 - Anno 1800, 8 of 61 (one kind is in both sources): potato, banana, cattle (scenario), corn (scenario), alpaca, goose, sanga, airship platform. None for the Palace, a zoo, a museum
   or a garden. Anno 117, 21 of 45: Latium and Albion; none of the Egyptian and Greco-Roman ones.
@@ -341,6 +344,17 @@ what the assets say, and `Rules::piece(guid, files, spots, game)` all of it for 
   on another. Two fields of a corn farm of `scenario03_l_04` stand in the place of another one: the file has them twice. The modules look the same after half
   a turn, so which way round is checked with the lopsided buildings of all maps: on another building stand 5 of 238 in Anno 1800 and 57 of 689 in Anno 117; turned the other way it
   would be 14 and 470. Why those 5 and 57 do is not looked up.
+- **"May this module stand here, and if not, why" (2026-12-29, for the window's "Lay out", W20)**: `rust/files/src/plot.rs`. `Plot::new` once for a building (slow, reads the .ifo of each look), then
+  `snaps`, `refuses`, `at` and `border` with each move of the mouse (the longest of 2,179 calls 0.4 ms, with up to 127 pieces laid). The reasons: taken (by the building or by which piece), too far, no more
+  allowed, not on this grid, no ground of its own, unknown. Not told, because a map says it: the kind of ground, whose land, the same harbour.
+  - **A straight and a slanted piece in Anno 117, PROVEN:** both are counted in quarters of the same tiles. The check of a place (0x14352af20: it walks through all that forbids a place) hands what a piece takes
+    to one function (0x14226e6c0), which names a tile and one of its quarters each time: 0 at +x, 1 at +z, 2 at -x, 3 at -z (bytes at 0x14555fc30). Straight: all four of each tile (0x14226ea00). Slanted: row by
+    row, at the border only those inside (0x142271600). The step (a, b) of the slanted grid is the two quarters on both sides of the line between two tiles: a - b even: x = (a - b) / 2, z = (a + b) / 2, the quarter
+    0 of (x - 1, z) and 2 of (x, z); a - b odd: x = (a - b - 1) / 2, z = (a + b - 1) / 2, the quarter 1 of (x, z) and 3 of (x, z + 1). Found again by the four bytes 00 01 02 03 that both walks count through.
+  - **INFERRED:** that a shared quarter forbids the place. What the check asks for each quarter (0x143574620) goes on in code that was not read. **UNKNOWN:** the box of tiles around a slanted piece for the
+    radius; so its radius is told only where one tile more or less makes no difference.
+  - CHECKED: all farms that the games ship, laid piece by piece: 826 pieces in Anno 1800 and 1,345 in Anno 117 (173 of them slanted) may stand as they do, none is refused, 8 slanted ones at the edge are unknown.
+    All 397 files of owners and modules take whole rectangles. No shipped farm has straight and slanted pieces together: that is tested with made-up ones only.
 - **The slanted grid and the radius, built since 2026-12-28 (job 104)**: `rust/files/src/placement.rs`, both read in the exe of the game; the formulas stand at its head.
   `Placement::slanted` tells what a piece of Anno 117 takes when it stands an eighth of a turn to the map, and on which of the two grids (`AllowAQ00`: its first corner on
   a crossing of the tiles; `AllowAQ10`: in the middle of one). `Placement::reach` and `is_near` tell how far a module may be from its building, in tiles: Anno 1800 asks

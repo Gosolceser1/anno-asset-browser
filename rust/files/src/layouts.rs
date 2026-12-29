@@ -3,7 +3,7 @@
 //!
 //! Three sources, counted 2026-12-28:
 //! - Anno 1800, the stamps every player starts with (`data/config/defaultstamp`): `BuildingInfo`
-//!   has a building in each entry, those of one farm with the same `ComplexOwnerID`.
+//!   has a building in each entry, those of one farm with the same `ComplexOwnerID`; 0 names none.
 //! - Anno 117, the three saved cities of its own benchmark (`.a8s`).
 //! - Anno 1800, the finished islands of the scenarios (`gamedata.data` in a map).
 //!
@@ -311,10 +311,16 @@ impl Standing {
 fn stamp(data: &[u8], from: &str, owners: &Owners) -> Option<Vec<Layout>> {
     let data = inflate_all(data)?;
     let tree = read(&data)?;
+    // What lies at 0, 0 has no `Pos`: the format leaves out what is 0.
+    let place = |own: &[Entry]| match bytes(own, "Pos") {
+        Some(_) => floats::<2>(own, "Pos"),
+        None => Some([0.0; 2]),
+    };
     let all: Vec<_> = entries(child(&tree, "BuildingInfo")?)
-        .filter_map(|own| Some((own, guid(own, "GUID")?, floats::<2>(own, "Pos")?)))
+        .filter_map(|own| Some((own, guid(own, "GUID")?, place(own)?)))
         .collect();
-    let of = |own: &[Entry]| bytes(own, "ComplexOwnerID").and_then(number);
+    // 0: nobody. The stamp `schnaps` has four farms and 288 fields, all with 0.
+    let of = |own: &[Entry]| bytes(own, "ComplexOwnerID").and_then(number).filter(|own| *own != 0);
     let mut found = Vec::new();
     for (own, owner, [x, z]) in &all {
         let Some(known) = owners.numbered(*owner) else { continue };
