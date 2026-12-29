@@ -641,6 +641,14 @@ Test `fields_side_by_side_have_one_fence`: 25 fields in a square have 16 pieces 
 another way. All 359 objects with such a ground have the same tiles as before when they stand alone. Not known: the place on the map, by which the game picks
 among the variations of a picture.
 
+**Which look a field has and how it is turned (2026-12-29, Anno 1800 only, `rust/files/src/field_looks_1800.rs`; for "Lay out its modules").** While a player
+pulls an area of fields, 0x140b2d460 goes over its tiles and asks 0x140b33930 for each (call at 0x140b2d7a5), confirmed 2026-12-29:
+`look = hash(x + (z << 16) + 0xB0BF) % number of looks` (0x140b339aa, 0x140b33b01) and `angle = angle before + (hash(x + (z << 16) + 0x1617E) & 3) * 90 degrees *
+BuildModeRandomRotation / 90`, to the nearest quarter (0x140b33a13 to 0x140b33adf); `hash` is that of the tiles of a quay, all in 32 bits:
+`a = n + ~(n << 15); b = (a ^ (a >> 10)) * 9; c = b ^ (b >> 6); d = c + ~(c << 11); d ^ (d >> 16)`. The look goes by it only when `InfluencedByNeighbors` names
+nothing (0x140b3399d) and `BuildModeStartVariation` is -1 (0x140b339a6). The two numbers are read in the exe, found again by the instructions that take them.
+`Module::built` has the tags. Not built: the rule for what goes by its neighbours, and anything of Anno 117. Ours: x and z are those of the scene.
+
 (Before 2026-12-28:) **NOT in the data:** how many buildings of one step feed one of the next. A chain has no numbers. The amounts and the seconds of both sides are given; what else counts
 (how many modules stand, how much of the ground is free, electricity, items) the game works out, and that was not read. Also not told: where the
 buildings stand to each other, and what is locked by a tier or a DLC. **Update 2026-12-28 (job 108):** confirmed no count/ratio tag exists
