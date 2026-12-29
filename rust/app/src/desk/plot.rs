@@ -20,6 +20,7 @@ use anno_files::layouts::Placed;
 use anno_files::modules::{Module, Owner, Owners};
 use anno_files::placement::{Placement, Reach};
 use anno_files::plot::{Plot as Allowed, Why, eighths};
+use anno_files::program::Program;
 use anno_files::scene::Stand;
 
 use super::bars::Line as Row;
@@ -115,6 +116,8 @@ pub struct Site {
     allowed: Allowed,
     /// Which look a tile gives to a field. None: NOT FOUND in the program.
     by_tile: Option<FieldLooks>,
+    /// Anno 1800: `touches`. None: NOT FOUND, or nothing here joins; then nothing does.
+    near: Option<f64>,
     /// Whether nothing may stand on the building.
     blocks: bool,
 }
@@ -132,9 +135,26 @@ fn text(why: Why) -> String {
     }
 }
 
-/// In tiles: so near are the sides of two that go by each other (Anno 1800, 0.01 at 0x14550d4bc is
-/// the square of it).
-const NEAR: f64 = 0.1;
+/// Anno 1800, in 0x140d1a110, which is asked for each building around a piece that joins: load the
+/// number that the squared distance between the middles of two facing sides has to be less than
+/// (0x140d1a281) for the two to go by each other. In square tiles. Read on 2026-12-29.
+const TOUCHES: (u64, &str) = (
+    0x1_40D1_A234,
+    "f3 0f 10 15 ?? ?? ?? ?? f3 0f 11 4c 24 34 f3 0f 11 4c 24 44 f3 0f 11 5c 24 30 \
+     f3 0f 11 64 24 38 f3 0f 11 64 24 48 f3 0f 11 44 24 4c",
+);
+/// Where the distance to that number stands in it, and where the instruction ends that uses it.
+const TOUCHES_AT: [usize; 2] = [4, 8];
+
+/// How near two sides are that go by each other, as `TOUCHES` has it. None: NOT FOUND.
+fn touches(game: &Game) -> Option<f64> {
+    let program = Program::open(&game.exe()).ok()?;
+    let (address, code) = program.located(TOUCHES.0, TOUCHES.1)?;
+    let away = i32::from_le_bytes(code.get(TOUCHES_AT[0]..TOUCHES_AT[1])?.try_into().ok()?);
+    let from = address + TOUCHES_AT[1] as u64;
+    let own = f32::from_le_bytes(program.exactly(from.checked_add_signed(away.into())?)?);
+    (own.is_finite() && own > 0.0).then_some(own.into())
+}
 
 fn ends_of(all: &[[f64; 2]]) -> Option<[[f64; 2]; 2]> {
     let first = *all.first()?;
@@ -173,7 +193,14 @@ impl Site {
                 kinds.push(Kind::read(shelf, own, (group, limit), (&rules, &allowed)));
             }
         }
+        let joins = |own: &Kind| !own.built.influenced.is_empty();
+        let joins = game.which == Which::Anno1800 && kinds.iter().any(joins);
+        let near = if joins { touches(game) } else { None };
+        if joins && near.is_none() {
+            journal::tells("NOT FOUND: how near two modules join: each keeps its look and turn");
+        }
         Ok(Self {
+            near,
             which: game.which,
             cfg: cfg.into(),
             owner: owner.guid,
@@ -239,12 +266,11 @@ impl Site {
 
     /// On which sides of *own* something lies that its look and turn go by, in bits: +X, +Z, -X, -Z
     /// of the map; and which of *laid* those are. Two count as beside each other when the middles of
-    /// their facing sides are less than `NEAR` apart (Anno 1800 0x140d1a110).
+    /// their facing sides are nearer than `touches` says (Anno 1800 0x140d1a110).
     fn sides(&self, laid: &[Placed], at: usize) -> (u8, Vec<usize>) {
         let own = &laid[at];
-        let (Some(kind), Some(ends)) = (self.kind(own.guid), self.ends(own)) else {
-            return (0, Vec::new());
-        };
+        let known = (self.kind(own.guid), self.ends(own), self.near);
+        let (Some(kind), Some(ends), Some(near)) = known else { return (0, Vec::new()) };
         let house = self.ground.tiles.iter().flat_map(|own| {
             let [x, z] = [0, 1].map(|axis| (own[axis] + self.allowed.stands[axis]).floor());
             [[x, z], [x + 1.0, z + 1.0]]
@@ -260,7 +286,7 @@ impl Site {
             let (own, other) = (middles(ends), middles(other));
             let meets = |side: usize| {
                 let ([x, z], [a, b]) = (own[side], other[(side + 2) % 4]);
-                (x - a).powi(2) + (z - b).powi(2) < NEAR * NEAR
+                (x - a).powi(2) + (z - b).powi(2) < near
             };
             let sides = (0..4).filter(|side| meets(*side)).fold(0, |all, side| all | 1 << side);
             found |= sides;
@@ -630,6 +656,9 @@ impl Plot {
     /// 0x140d19f31). *goes_on*: these too.
     fn joins(&mut self, at: usize, goes_on: bool) {
         let site = self.site.clone();
+        if site.near.is_none() {
+            return; // an end or a corner could be wrong: all stay as they are
+        }
         let Some(kind) =
             site.kind(self.laid[at].guid).filter(|own| !own.built.influenced.is_empty())
         else {
@@ -637,9 +666,11 @@ impl Plot {
         };
         let (sides, beside) = site.sides(&self.laid, at);
         let own = &self.laid[at];
-        let is_square = site
-            .ends(own)
-            .is_some_and(|[least, most]| (most[0] - least[0] - (most[1] - least[1])).abs() < NEAR);
+        // In whole tiles, as the game asks it (0x140d19fb9).
+        let is_square = site.ends(own).is_some_and(|[least, most]| {
+            let [wide, deep] = [0, 1].map(|axis| (most[axis] - least[axis]).round());
+            wide == deep
+        });
         let quarters = (eighths(own.turn) / 2) as u8;
         let draw = |many: u32| self.dice.roll() as u32 % many.max(1);
         let to = kind.built.joins(sides, own.variation, quarters, is_square, draw);
@@ -896,8 +927,10 @@ fn gives_looks(game: &Game, owner: &Owner, cfg: &str) {
     });
 }
 
-/// How many of the *laid* got another look than the first. What the game varies by another rule
-/// than the tile stays as it is, and what has several looks of which one was taken.
+/// How many of the *laid* got another look than the first. What goes by its
+/// neighbours, or by a rule that is not known, stays as it is, and so does what has several looks of
+/// which one was taken. What the game gives any look (`Kind::starts`) gets that of its tile: OURS, as
+/// nobody knows any more which one it would have been.
 fn varied(by: &FieldLooks, owner: &Owner, laid: &mut [Placed]) -> usize {
     let taken: BTreeSet<i64> =
         laid.iter().filter(|own| own.variation > 0).map(|own| own.guid).collect();
@@ -1391,7 +1424,7 @@ mod tests {
                 own.goes(Some(to));
                 assert!(own.lays(), "{:?}", own.piece);
             }
-            println!("PIERS {:?}", told(&own));
+            println!("PIERS {:?} NEAR {:?}", told(&own), own.site.near);
             let looks: Vec<_> = own.laid.iter().map(|own| own.variation).collect();
             assert_eq!(looks, [1, 0, 0]);
         }
