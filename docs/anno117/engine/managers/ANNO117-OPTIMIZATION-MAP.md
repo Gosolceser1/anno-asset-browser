@@ -1032,6 +1032,258 @@ What follows for our files:
 - **Start reset beside it:** a new sequence start `0x1424ce3e0` zeros `i[L+0x40]` at `0x1424ce527` (`41 C7 46 40 00 00 00 00 mov dword ptr [r14+40h],0`) after starting own/child runs.
 - *Viewer:* for 117 layers: `effectClock += frameDeltaMs` only when no active started run in the layer has `DisableEffects`; with `RestartEffects` on a looped run and wrapped local time == `EffectRestartOffset`, set `effectClock = 0`; sequence time/events unaffected. *Finds it again:* tags `DisableEffects`/`RestartEffects`, `0x142476da2` (`cmp byte ptr [rsi+5Ah],0`), `0x142476dc7` (`mov [rbx+40h],eax`), `0x1424ced5c` (`cmp byte ptr [rax+59h]`), `0x1424ca410`/`0x1424ca894` (`test dword ptr [..+44h],400h`). *Left over:* consumer of the out byte at 0x1424ced6f beyond this layer tick; shader/effect use of `L+0x40` not traced.
 
+#### 3.4.3 Job 107 (Anno 117): which sequence a production building plays in which state (2026-12-28, installed `Anno117.exe` raw `short`/`code` verified + subagent 107A, own checks 21:09-21:15)
+
+**Short answer.** Chain in one line: component tick `0x1433c55b0` → FeedbackController update `0x143723bf0` → pending
+countdown `0x143726370` apply, or flag `+0x3a` / cooldown expiry `0x1437253f0` re-evaluate → working test `0x143724df0`
+(`working = 1` iff it returns 0) → chooser `0x143725930(ctrl, working)` plans a Mesh packed sequence + feedback type →
+apply `0x143726370` calls `0x14375e900` (Mesh component 403) and `0x143724ce0` (feedback `.fc` track) + ModuleOwner
+propagation. For a production building the decisive test is **`f[Factory7+0x1c8] > 0`** (`CurrentProductivity`).
+Working=1 plays Mesh event **69** `MeshFeedbackWork` (packed `0x0F008301` = **251691777** "Work Neutral 1", fallback
+Default **3000**) and feedback type **1 Work** (`FeedbackSequenceIDs[1]` = **1**); working=0 plays event **68**
+`MeshFeedbackIdle` (packed `0x06006E01` = **100691457** "Neutral Idle 1") and type = asset `DefaultFeedbackSequence`
+(default `0` Default; 5 assets override: Work ×4, Riot ×1). Exceptions: Recruitment progress → event 70; Monument →
+hardcoded `0x010F004F` = 251691777 type 1; Warehouse → hardcoded `0x0106004E` = 100696577 "Neutral Negative 1" type 5;
+`PauseMeshSequence` pauses the mesh sequence (`0x1422d3dd0`); `UpdateMeshSequence == 0` keeps the previous Mesh command.
+
+##### (a) The function that picks the sequence, and the table
+
+1. **Update `0x143723bf0` (663 B, vtable slot 4 of FeedbackController vtable `0x1457520b0`; only caller component tick
+   `0x1433c55b0` at `0x1433c5618` over manager controller vector `+0x28..+0x30`).** *What it does:* per-tick driver of
+   the feedback controller. (1) pending: if `b[ctrl+0x39]` then `i[ctrl+0x20] -= 1`; when `<= 0` → `0x143726370(ctrl)`
+   then `b[+0x39]=0` (`0x143723c0b..c1b`) — state change delayed by countdown returned from protected
+   `0x14ff35f00(ctrl)` (body UNKNOWN). (2) if `b[ctrl+0x3a]`: `0x1437253f0(ctrl)` then clear (`0x143723c1f..c2d`).
+   (3) cooldown: if `b[ctrl+0x58] != 0`, compare `q[ctrl+0x50]` with now (`thread+0x1c0` state 8 → `q[+0x618]`; else
+   `q[[0x1472e6600]+0x98]+0x64` ms); if `q[+0x50] < now` (or expiry) → `b[+0x58]=0` and `0x1437253f0(ctrl)`
+   (`0x143723c3b..cc1`). (4) track interaction (`track+0x59 != 0`, `b[ctrl+0x48]==0`, `0x143723360(ctrl,5)`,
+   `0x1437269a0(ctrl)`) clears `track+0x5a`, restarts sequence with random offset etc. (`0x143723cf3..e6e`, UI-hover
+   branch partly UNKNOWN). *Viewer:* not used. *Finds again:* vtable `0x1457520b0` slot 4; calls `0x1437253f0`,
+   `0x143726370`; constants `0x7fffffffffffffff`, `0x17ae9`/`0xd303`.
+2. **Re-evaluate `0x1437253f0` (293 B; 35 callers).** Gates `q[ctrl+8]` host, `q[ctrl+0x30]` track, `b[host+0xb4]&1`.
+   `r1 = 0x143724df0(ctrl, &byte)` at `0x143725452` (1 = feedback suppressed, 0 = ok; `byte` 0 when ok). If host has
+   no `MonumentEventBuilding` (348), `b[ctrl+0x38] == byte` and `r1 == 0`: call protected `0x14ff357a0(ctrl, byte==0)`;
+   when `byte == 0` and `i[ctrl+0x18] CurrentSequence == -1`: `seq = i16(w[0x1429f9d10(host+0x20)+0x10])` (asset
+   `DefaultFeedbackSequence`), set `i[ctrl+0x18]=seq`, `0x150c52cf0(track)`, `0x143724d80(ctrl, seq, time, 0)`
+   (`0x143725485..4ea`). Always ends `0x143725930(ctrl, u8(r1) ^ 1)` (`0x1437254fa`) → `working = 1` iff test returns 0.
+   *What it does:* recomputes "is this building working?" and feeds the flag to the chooser. *Viewer:* not used.
+   *Finds again:* 35 callers, call `0x143724df0` at `0x143725452`, call `0x143725930` at `0x1437254fa`.
+3. **Working test `0x143724df0(ctrl, &byte)` (1523 B; 3 callers `0x1437234f0`, `0x143724630`, `0x1437253f0`).** Starts
+   `b[arg2]=1` (`0x143724e0c C6 02 01`), clears to 0 at `0x143725212` (`41 C6 04 24 00`); checks in order
+   (`0x143724e1f..0x1437253d6`):
+   1. cooldown (`b[ctrl+0x58] != 0` and `q[ctrl+0x50] >= now`) → 1;
+   2. Residence7 (868) `i[+0x24] == 3` → 1; Health (386) ruin (`0x1429f8cd0` → `b[+0x39] != 0`) → 1;
+   3. IncidentInfectable (881) `b[cfg+0x18]==0 && q[comp+0x68]==0` → 1;
+   4. Pausable (410) / Recruitment (351) / Unit (385) / Threatable (365) / TileConnector (364) / AqueductDistributor
+      (359) / AqueductConsumer (358)+PublicService (867) (`0x143724f66..0x143725210`): Recruitment without Unit with
+      asset `b[0x14c4f8280(host+0x20)+0x60]==0` → 1; Pausable `b[+0x10]&0x10` with asset `b[v2+0x19]!=0` or
+      `b[v2+0x1a]` and `0x1432ecb60(0x14f1f0bf0(host))` → 1; AqueductDistributor with `(i[Pausable+0x10]&0x100)!=0` → 1;
+      AqueductConsumer `u16(0x142c911d0)==2` and protected `0x14d349b90 != 0` → 1; Unit flags `b[+0x1e8]`, `b[+0x5c]`,
+      Threatable `i[+0x10]`/`b[+0x18]`, asset `b[v2+0x1d]`/`b[v2+0x1e]` → 1; TileConnector `b[+0x88]&4` with Pausable
+      tests 12 indices against 12-bit mask `i[Pausable+0x10+(idx>>5)*4]` (`0x1437251e0..210`);
+   5. `b[arg2]=0` (`0x143725212`); RepairCrane (350) empty list `q[+0x10]==q[+0x18]` → 1;
+   6. **Factory7 (854) — production state check** (`0x14372524d..0x14372531e`): `r25 = host.vt2(854,1)`; if 0, look up
+      work-area object (`0x140a9c1b0`, `0x14f1eb3c0(host,&id)`, `0x143176430(...,1)`, compare id with `q[q[host+0x80]]`)
+      and take its Factory7. If found: `0x143725312 C5 F8 57 C0 vxorps xmm0,xmm0,xmm0`; `0x143725316 C5 F8 2F 80 C8 01
+      00 00 vcomiss xmm0,[rax+1C8h]`; `0x14372531e 0F 83 1E FC FF FF jae 0x143724f42` → return 1 if `f[factory7+0x1c8] <= 0`.
+      **Working for a production building requires `CurrentProductivity > 0`** (float at `CPropertyFactory7+0x1c8`).
+   7. RaceTrack (372): `q[+0x88]==0` or `i[q[+0x88]+0x10]` outside 2..6 → 1; object info `0x1429fb250(host+0x20)` word
+      `+0x10 == 25` plus global `[0x14746ed58]` check → 1 (`0x143725368..3d6`).
+   *What it does:* binary switch "feedback enabled + building works"; for factories equality with
+   `CurrentProductivity > 0`. *Viewer:* not used. *Finds again:* `0x14372531e` bytes `C5 F8 57 C0 ... 0F 83`, offset
+   `+0x1c8`, property ids 350/351/354/356/359/358/364/365/372/385/386/399/410/854/867/868/881; getter of property 854
+   `0x143715c90` `B8 56 03 00 00 C3`.
+4. **Choose planned state `0x143725930(ctrl, working)` (2198 B; 4 callers).** `r1 = 0x1429f9d10(host+0x20)` (asset config);
+   null → return. If `b[r1+0x12]` **PauseMeshSequence** != 0 → `0x1422d3dd0(...)` at `0x143725a7f` and return (pauses
+   mesh sequence; no plan; shipped never set). Default feedback type **`v3 = working ? 1 : w[r1+0x10]`**
+   (`0x143725a91..a98`; 1 = Work; `w[r1+0x10]` = `DefaultFeedbackSequence`, properties default `Default` = 0; 5 shipped
+   assets override: Work ×4, Riot ×1 — assets 3621 Colosseum, 37178 Celtic Theater, 182854 Egypt Canal Well). **Mesh
+   sequence:** `0x14497a740(&s_238, event = 0x44 + working, ...)` at `0x143725c93` — working=0 → event **68**
+   `MeshFeedbackIdle`; working=1 → event **69** `MeshFeedbackWork`; resolver reads GlobalConfig asset 2001270
+   `SequenceEvents` (232 records, choices filtered by whether the object's CFG contains the sequence via
+   `0x1438efb60`→`0x143395220`, then event Default). Event 68 → choice `{Neutral, Idle, v1}` packed `0x06006E01` =
+   100691457 "Neutral Idle 1" (no Default); event 69 → choice `{Work, Neutral, v1}` `0x0F008301` = 251691777 "Work
+   Neutral 1", Default `{LegacyWork, v1}` = 3000; event 70 `MeshFeedbackRectruitmentProgress` `{Work, Neutral}` =
+   251691777, Default `{Neutral, Idle}` = 100691457 (event data from job 101 notes, not re-read here). If
+   `b[r1+0x13]` **UpdateMeshSequence** == 0 (shipped default 1; 0 on RepairCrane/MilitaryTower templates) keep previous
+   command `i[ctrl+0x24]`, type `v3` (`0x143725db2..db8`). Else overrides (`0x143725dc1..0x14372610f`): Recruitment
+   (351) exists and (`working != 0` or progress `(f[max]-f[min])/f[max] > 0`) → `0x14497a740(..., 70, ...)` at
+   `0x143725f85`; MonumentEventBuilding (348) exists and its RaceTrack-check call returns 0 → hardcoded packed
+   **`0x010F004F` = 251691777** Work Neutral 1, type **1** (`0x143726099`/`0x1437260a9`); Warehouse (871) exists and
+   `0x143039950(...) != 0` → hardcoded **`0x0106004E` = 100696577** Neutral Negative 1, type **5** (`0x1437260f3`);
+   else event struct, type `v3`. Plans only on change: if `w[ctrl+0x28] != type` or `0x1547fdb80(ctrl+0x24) !=
+   0x1547fdb80(new)` or `b[ctrl+0x39]==0` → `b[+0x39]=1`, `i[+0x20]=0x14ff35f00(ctrl)` (protected delay), `w[+0x28]=type`,
+   `i[+0x24]=packed` (`0x14372613a..150`). *Viewer:* not used (`rust/app/src/plays.rs` `Names::preferred` picks its own
+   "Work action range else Neutral Idle 1"); *finds again:* `movzx edx,byte [rbp+188h]; add dx,44h` before call
+   `0x14497a740`, hardcoded `0x010F004F`/`0x0106004E`, tags `DefaultFeedbackSequence`, `UpdateMeshSequence`,
+   `PauseMeshSequence` (strings `0x142908396`/`0x1429083bc`).
+5. **Apply planned state `0x143726370` (1297 B; only caller `0x143723bf0`).** `plannedType = w[ctrl+0x28]`; `(v5,v6) =
+   (1, plannedType)` when asset config `0x1429f9d10(host+0x20)` has `b[+0x1b] != 0` else `(0, plannedType)`; feeds
+   `0x143724ce0(ctrl, type, flag=v5)`. **Mesh (403):** if `b[ctrl+0x26] != -1`, `w[ctrl+0x24] != 0xffff`,
+   `b[ctrl+0x27] != 0`, host Mesh present → `0x14375e900(mesh, i[ctrl+0x24], 1)` at `0x143726426` → `0x14375e970`
+   rejects action 0xFF/info 0xFFFF/variant 0, verifies CFG has sequence (`0x143395220`), writes `IdleSequenceID` via
+   `0x14375e7d0`, and if Current numeric id == old Idle (or speed changed) starts via `0x14375e230` → protected
+   `0x150085680` → `CurrentSequenceID` `0x14375e550` → Mesh sender `0x1437632c0` (message 0x8F) → receiver `0x1422e4080`
+   → `0x1424ce3e0(objectLayer, seqId, ...)` (job 101 sequence starter). **Feedback track:** `0x143724ce0` at
+   `0x143726435`. **ModuleOwner (346) propagation** at `0x143726449..58d` and work-area loop `0x1437265a4..7de`: see
+   (c). Then `b[ctrl+0x39]=0` and thread-local `[thread+0x1f0]`/`[+0x1c0]` bookkeeping (`0x143726808..86a`).
+6. **Type -> SequenceID table `0x143724ce0(ctrl, type, flag)` (157 B).** If `u16(arg2) > 8` or `q[ctrl+0x30]` (track)
+   null → return (`0x143724d1d..d26`). If `u8(arg3) != 0` → `0x150c52cf0(track)` (protected). `time =
+   (q[thread+0x1c0] != 0) ? q[[thread+0x1c0]+0x608] + 0x64 : 0` (`0x143724d46..d53`). **`seqId = i32[ q[0x14746f618] +
+   i16(arg2)*4 + 0xb8 ]`** (`0x143724d60`). `q[0x14746f618]` = GlobalBalancing object (asset **2001270**); field
+   `FeedbackSequenceIDs` read by GlobalConfig reader `0x14294bf00`: loop 9 entries, name table `0x14565a170` = `[0]
+   Default (0x145441810), [1] Work (0x145650128), [2] LowProductivity (0x145650108), [3] Cheer (0x14565038c), [4]
+   Boosted (0x145557d60), [5] Riot, [6] RiotSpecial01, [7] RiotSpecial02 (0x145650118), [8] RiotSpecial03
+   (0x1456501b8)`; stored at `+0xb8 + idx*4` (9 i32 = `+0xb8..+0xdc`; zeroed copy `0x14294c9d6..e0`, XML read
+   `0x14042afd0` → `+0xb8+idx*4` at `0x14294ca82`/`0x14294caf6`). Shipped properties.xml `DefaultValues/GlobalConfig/
+   FeedbackSequenceIDs` line 3383: `Work 1, LowProductivity 2, Cheer 3, Boosted 4, Riot 5, RiotSpecial01 6,
+   RiotSpecial02 7, RiotSpecial03 8` (no `Default` element; entry 0 stays 0 — INFERRED from zeroed copy; entries 1..8
+   equal enum values in shipped properties; no asset overrides it). `0x143724d80(ctrl, seqId, time, 0)` (31 B): if
+   `q[ctrl+0x30]` non-null, `b[ctrl+0x38]` `IsFeedbackEnabled != 0`, protected `0x150c4afd0(track, seqId)` accepts →
+   `track.vt16(track, seqId, time, flag)`, stores `i[ctrl+0x18] = seqId` (`CurrentSequence`), `q[ctrl+0x10] = time`
+   (`SequenceStartTime`). *Viewer:* not used today.
+
+**Complete state -> SequenceID table (Anno 117):**
+
+| state / source | value | SequenceID / result |
+|---|---|---|
+| Feedback type 0 Default (asset `DefaultFeedbackSequence` default, or not working with default) | 0 | `i32[GB+0xb8]` = 0 shipped (no sequence id 0; DEFAULT) |
+| type 1 Work (working=1) | 1 | `i32[GB+0xbc]` = **1** |
+| type 2 LowProductivity | 2 | `i32[GB+0xc0]` = **2** |
+| type 3 Cheer | 3 | `i32[GB+0xc4]` = **3** |
+| type 4 Boosted | 4 | `i32[GB+0xc8]` = **4** |
+| type 5 Riot (incl. Warehouse override) | 5 | `i32[GB+0xcc]` = **5** |
+| type 6 RiotSpecial01 | 6 | `i32[GB+0xd0]` = **6** |
+| type 7 RiotSpecial02 | 7 | `i32[GB+0xd4]` = **7** |
+| type 8 RiotSpecial03 | 8 | `i32[GB+0xd8]` = **8** |
+| Mesh working=1 (event 69) | packed `0x0F008301` | **251691777** Work Neutral 1 (fallback Default **3000**) |
+| Mesh working=0 (event 68) | packed `0x06006E01` | **100691457** Neutral Idle 1 |
+| Mesh Recruitment progress (event 70) | packed `0x0F008301` / `0x06006E01` | 251691777 / Default 100691457 |
+| Mesh Monument override | `0x010F004F` | **251691777**, feedback type 1 |
+| Mesh Warehouse override | `0x0106004E` | **100696577** Neutral Negative 1, feedback type 5 |
+
+*Finds again (whole job):* global `[0x14746f618]+0xb8+i*4`; string `"FeedbackSequenceIDs"` (`0x14567d9e8`);
+tags `DefaultFeedbackSequence`, `PauseMeshSequence`, `UpdateMeshSequence`; constants `0x010F004F`, `0x0106004E`;
+`0x44 + working` before call `0x14497a740`; working test `0x143725312..31e` with offset `+0x1c8`.
+
+##### (b) The states themselves, their storage, writers and switches
+
+1. **Feedback/sequence state = binary working** (0x143724df0 above): working=1 → Mesh event 69 (Work Neutral 1),
+   feedback type 1 Work; working=0 → Mesh event 68 (Neutral Idle 1), feedback type = asset `DefaultFeedbackSequence`
+   (default 0; 5 assets override). Switched by `0x1437253f0` (flag `+0x3a`, cooldown expiry, many gameplay callers),
+   applied after delay `0x14ff35f00` by `0x143726370`; switch conditions are the working-test list in (a)3; decisive for a
+   production building is `CPropertyFactory7+0x1c8` (`CurrentProductivity > 0`) together with Pausable pause bits / other
+   component checks.
+2. **Factory7 runtime state** (`CPropertyFactory7`, property 854, vtable `0x14572cec0`; asset config reader for asset
+   tags `0x1429049a0`: RawResourceType, NeededFertility, IsAgriculture, MinFarmfieldProductivity; tick slot 26 =
+   `0x143717df0`):
+   - **`+0x1c8` f32 `CurrentProductivity`** — the value read by the working test. Saved/loaded under tag
+     `CurrentProductivity` by serializer `0x14fee3a10` via `0x1403f8090(..., arg1+0x1c8, -1)` (`0x14fee3b92`; `about
+     CurrentProductivity` confirms `-> [arg1+0x1c8]`). Computed each tick by protected `0x14ff29fd0(arg1, 0)` called
+     from `0x143717df0` at `0x143717e25` — **body UNKNOWN** (obfuscated; 1933 instructions; reads `+0x138`, `+0x1bc`,
+     `+0x1c4`, `+0x1c8`, `+0x1d8`, `+0x1e0`, `+0x1f0`; writes `+0x1c8`).
+   - **`+0x1c4` f32 target/max productivity** — computed every tick in `0x14ff28e80` (449 B, called at `0x143717e1d`) at
+     `0x14ff28f6e`: **`f[+0x1c4] = max(0, (f[+0x1c0] + f[+0x1b0]) * f[+0x1b4] * f[+0x1b8])`**, where `f[+0x1b0] =
+     0x1437198d0(arg1)` (base productivity), `f[+0x1b4] = 0x1437197d0(arg1)` (factor), `f[+0x1b8]` = property 857
+     `f[+0x18]` if present (else 1, or -1 when host `b[+0xb4]&1` clear), `f[+0x1bc]` = property 860 `f[+0x68]` (else 1).
+     On change (`t1 != t4`) calls property 859 (`0x150030920`) and sets `i[+0x130] = ceil(max(1, f[+0x1c4]))`,
+     `b[+0x134] = 1`. Units INFERRED: dimensionless productivity factor; `CurrentProductivity` used as multiplier of
+     100 ms per 100 ms tick below.
+   - **`+0x138` bool production cycle active** — written **1** by OnProductionStart `0x14371fa40` at `0x14371fe2e`;
+     written **0** by OnProductionFinish `0x143720470` at `0x143720726`. Start gate `0x14371f990` (called each tick at
+     `0x143717ea0`): requires `b[+0x138]==0`, `b[+0x1da]==0`, `b[+0x1d8]==0`, `b[+0x1ed]==0`, `0x1437199c0(arg1,..)==0`,
+     and (`i[+0x2c] != 0` or no PublicService 867) → then calls `0x14371fa40`. Host gate: `b[host+0xb4]&1` and
+     `b[+0x1f0]==0` (`0x143717e04..e11`).
+   - **`+0x13c` f32 remaining cycle time (ms)** — set by OnProductionStart `0x14371fe42`: `f[+0x13c] =
+     float(q[+0x1d0])` (cycle length; relation to asset `FactoryBase/CycleTime` (reader `0x142905170` stores `CycleTime`
+     at asset block `+0x48`, properties default 30 = 30 s) is INFERRED, both in ms). Each tick `0x143717df0` at
+     `0x143717e47..e90`: if `b[+0x138]!=0` and `|f[+0x1c8]| > 1e-6` (`0x146323764`): **`f[+0x13c] -= f[+0x1c8] * 100`**
+     (100 from `0x146324498`; per 100 ms tick); if result `<= 0` → `0x143720470` OnProductionFinish. OnProductionStart
+     also sets `i[+0x1bc]=0`, sets bit 2 of `b[property857+0x1c]`, calls `0x14fb86330(property347)`, and before
+     starting subtracts `int(float(q[+0x1d0]) / max(1, f[+0x1c4]*f[+0x1bc]*f[+0x1e0]))` from a balance at `q[+0x20]`
+     (`0x14371fd09..fd4c`, correction `0x143b2c720`).
+   - **`+0x1e4/+0x1e5/+0x1e8` low-productivity warning timer** (slot 25 `0x143717ce0`, 265 B): `v1 = (b[+0x138]!=0 &&
+     f[+0x1c8]>0)`; if `b[+0x1e5]==0` and `v1==0`: `f[+0x1e8] += arg2 * 0.001` (arg2 ms, 0.001 at `0x1463237a4`) until
+     `>= 20` s (`0x146324384`) → `b[+0x1e4]=1` (calls property 339 → `0x143705ad0`; reset branch `0x143717d4c`).
+   - **Pausable (410) `+0x10` 12-bit pause-reason mask** (CPropertyPausable vtable `0x145729df0`) — setter
+     `0x143623c10(pausable, index 0..11, on)` at `0x143623c7c..d2b`: `i[+0x10] = on ? (i[+0x10] | (1<<idx)) : (i[+0x10]
+     & ~(1<<idx))`; index >= 12 returns; logs/propagates via `0x14366cae0`/`0x14366d000`. Used by working test bits
+     `0x10`/`0x100` and 12-index TileConnector mask; used by the named state function below (bit0 pause, bit1
+     workforce).
+   - **8 named states: status function `0x143607ab0(ctrl)` (1468 B; 13 callers, e.g. `0x143608200` CPropertyMonument
+     slot 13, `0x1436078a0` slot 25, `0x143606be0` "is waiting" = state 1/2/6, `0x1441374c0`, `0x1445548d0`,
+     `0x140b0dd60`, `0x140b99490`, `0x1410924b0/b90/f10`, `0x1441374c0`).** Returns i32 `-1` or state `0..7`; names
+     table `0x145657200` (8 string pointers, selected `i16(state)*8 + 0x145657200` at `0x14360842b`, key text
+     `"ConstructionState"` `0x145543e88`): **0 NotAffordable (`0x145653fa8`), 1 NotStarted (`0x1454bc2d0`), 2
+     Interrupted (`0x145653fb8`), 3 OutOfWorkforce (`0x145653f80`), 4 WaitingForResources (`0x145653f90`), 5 Processing
+     (`0x145653f58`), 6 WaitingForOrders (`0x145653f68`), 7 Completed (`0x1454ba758`)**. Decision tree
+     (`0x143607ae9..0x143608041`): `r1 = host.vt2(854,1)` Factory7 null → -1; `r2 = 0x14c4eed50(host asset)` (property
+     347 block; fields `+0x18`, `+0x20`; name UNKNOWN); `i[r2+0x18] == 0` → **7 Completed** (`0x143607b24..b2b`);
+     `i[ctrl+0x20] < i[r2+0x20]` → **6 WaitingForOrders** (`0x143607b30..b3e`); `r3 = host.vt2(410,1)` Pausable: if
+     `r3 == 0` or `(b[r3+0x10]&1)==0`: if `r3 != 0` and `(b[r3+0x10]&2)!=0` → **3 OutOfWorkforce**; else **`!(0 >=
+     f[factory+0x1c8]) + 4`**: `CurrentProductivity <= 0` → **4 WaitingForResources**, `> 0` → **5 Processing**
+     (`0x143607fff..0x143608041`); if `(b[r3+0x10]&1)!=0` (pause bit 0): `f4 = 0x14fb82080(ctrl)`; if `f4 > 0` → **2
+     Interrupted** (`0x143607b6c..b79`, `0x143607fed`); else if `q[factory+0x168] != q[factory+0x170]` → **1
+     NotStarted**; else if `b[ctrl+0x30] != 0` → **2 Interrupted**; else runs a production feasibility simulation over
+     asset 142880 (`0x22e20`) recipes (uses `100` at `0x146323498` to scale factor, reads recipe items;
+     `0x143607bad..0x143608016`) → **0 NotAffordable** or **1 NotStarted**. *What it does:* the game's named
+     production/construction status used by UI/conditions (the state vocabulary of a production building; not the
+     sequence picker itself, which uses the binary working test).
+   - *Viewer:* none of these factory fields/states is used in `rust/files` (`facts/mod.rs` parses asset `factorybase`
+     only, not runtime state).
+
+##### (c) What a module (a field, a pump) plays with its owner (own piece of job 107; raw `short` at 21:12-21:15)
+
+Apply `0x143726370` propagates the owner's planned state to two sets of children after its own Mesh/feedback start:
+**ModuleOwner (property 346) modules** at `0x143726449..58d` and a **work-area object loop** `0x1437265a4..7de`:
+
+1. **ModuleOwner (346) propagation `0x143726449..58d`.** `r3 = host.vt2(346, 1)`; if null or its vector `q[r3+0x10] ==
+   q[r3+0x18]` skip. For each module entry (`0x143726490..594`): resolve module object `0x143176430(..., 33)` at
+   `0x1437264e2`; if null skip (`0x1437264ed`); read asset config `0x14c4e5490(q[module+0x20])` at `0x1437264f7` (null
+   skip). Then:
+   - **Skip if it has Factory7 (854)** (`0x143726517: r8 = module.vt2(854,1); if r8 != 0 goto skip` at `0x14372651d`).
+     A module that is itself a production component keeps its own state/chooser.
+   - **Skip if no Mesh (403)** (`0x14372652d..536`).
+   - **Has FeedbackController (399)** (`0x14372654a` `r10 = module.vt2(399,1)`): recurse **`0x143725930(r10, v8 == 1)`**
+     at `0x143726561` — the module's FeedbackController runs the same chooser with `working = (owner's flag == 1)`,
+     so it picks its own DefaultFeedbackSequence/overrides/events using the owner's working bit.
+   - **No FeedbackController, Mesh present:** if `u8(ctrl+0x26) != -1` (`0x14372656c`), `u16(ctrl+0x24) != 0xffff`
+     (`0x143726572`), and `(u16(ctrl+0x26) & 0xff00) != 0` (`0x14372657d`), call **`0x14375e900(moduleMesh,
+     ctrl+0x24 packed sequence, 1)`** at `0x143726588` — the Mesh-only module plays the **owner's packed Mesh
+     sequence** (same `0x0F008301` Work Neutral 1 / `0x06006E01` Neutral Idle 1 etc. the owner got).
+   *Meaning for a field/pump:* in 117 a module without its own Factory7/FeedbackController simply mirrors the owner's
+   packed Mesh sequence; one with a FeedbackController re-runs the chooser on the owner's working flag; one with its own
+   Factory7 (an independent production component) is skipped and follows its own `0x143723bf0`/`0x143724df0` chain.
+   *Viewer:* not used. *Finds again:* calls at `0x143726561` (`0x143725930`) and `0x143726588` (`0x14375e900`); property
+   ids 346/854/403/399; `0x14c4e5490` at `0x1437264f7`.
+2. **Second work-area loop `0x1437265a4..7de` (partly UNKNOWN).** After the module loop: `0x140bc4a20()`,
+   `0x140a9c1b0()`, `q[q[v9+8]+0x80]` id, `0x140bdbb20(r11+0x48, &id)`, `0x14338cbe0(q[area+0x320], id)` produce objects
+   (`0x1437265a4..641`); per object `0x143176430(0x140a9c1b0(), q[obj+0x1c], 1)` (`0x14372667d`), compare instance id
+   `0x1437266df`, asset config `0x14c4fb490(q[obj+0x20])` (`0x1437266ee`), then per candidate it calls
+   `0x14375e970(mesh, packed, time, ..., 1.0f)` and `0x143724ce0(childCtrl, type, 0)` (calls at `0x1437267de` is the
+   second caller of `0x143724ce0`). *Exact object filter of this loop is partly UNKNOWN* (only calls/guards listed).
+3. **Summary for the viewer builder (Anno 117):** on a production building take `working = f[Factory7+0x1c8] > 0`
+   (`0x143724df0`); working plays Mesh event 69 packed `0x0F008301` = 251691777 ("Work Neutral 1", fallback 3000) and
+   feedback type 1 → `FeedbackSequenceIDs[1]` = 1; not working plays event 68 packed `0x06006E01` = 100691457
+   ("Neutral Idle 1") and type = asset `DefaultFeedbackSequence` (0). Shipyard/Recruitment/Monument/Warehouse
+   overrides and `PauseMeshSequence`/`UpdateMeshSequence` as in (a)4. A module with Factory7 is independent; a module
+   with FeedbackController re-runs the chooser; a Mesh-only module shows the owner's packed sequence; work-area
+   objects get the same via `0x14375e970`/`0x143724ce0`. *Not checked:* no game frame observed;
+   `rust/app/src/plays.rs` still picks its own "Work action range else Neutral Idle 1" today (viewer change not done
+   by DeepSeek); event-68/69/70 data and `CurrentProductivity` body (protected) remain UNKNOWN.
+
+##### UNKNOWN (job 107)
+
+- Protected/obfuscated bodies: `0x14ff29fd0` (actual `CurrentProductivity` computation combining workforce/inputs/
+  paused — key formula NOT readable), `0x14ff35f00` (state-change delay), `0x14ff357a0`, `0x150c4afd0`, `0x150c52cf0`,
+  `0x14863d240`, `0x1547fdb80` (packed→numeric SequenceID builder, from job 101 notes), `0x150085680` (mesh apply).
+- Name of property 347 block (`0x14c4eed50`) UNKNOWN; exact pause index meanings 2..11 of Pausable `+0x10` UNKNOWN
+  (only bits 0/1 proven through state names; 0x10/0x100 through working test).
+- `SequenceEvents` values 68/69/70 (100691457, 251691777, 3000, 100696577) and event table layout come from job 101
+  notes, not re-read in this job; `FeedbackSequenceIDs` values 1..8 re-read in properties.xml and reader `0x14294bf00`.
+- The second child-propagation loop `0x1437265a4..0x1437267de` is only partly followed (filter via `0x140bc4a20`/
+  `0x14338cbe0`/`0x143176430`).
+- 1800: `0x140d52cc0` reports work-area path; link from pump/field to work-area object in 117 not fully named.
+
 ### 3.5 Sun shadows (35)
 
 `model_culler.fx`, one job on the card for all shadow parts:
