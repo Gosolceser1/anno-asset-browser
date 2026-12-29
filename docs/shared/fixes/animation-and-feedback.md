@@ -1098,8 +1098,27 @@ confirmed 2026-12-29 by `checks`, read again in today's exe: the six tags and th
 most 20 (0x143728257 to 0x143728262) and at least 1 (0x143729257 to 0x14372925e); the circle x * x + z * z < R * R (0x142d01107); a
 higher Prio takes a quarter, else it counts 1 / (1 + n) (0x1437297d7 to 0x14372980d); usable = min(int(W) / 4, R * R * 270 / 100)
 (0x14372995f to 0x14372999b); 1 when usable >= needed, else Min + min((1 - Min) * usable / needed, 1) (0x143729ae4 to 0x143729b6e).
-NOT read again: the tests for a free quarter (0x143728410), which neighbours come into the list (0x14372b160), the use in the factory
-(0x14ff28e80), and the counts of the shipped files.
+Which neighbours come into the list: the same type or a higher Prio, active, and the circles touch (0x14377503f to 0x14377509c).
+Read whole 2026-12-29, what the answer left open: when a quarter is refused (0x143728410; 1 = refused, the caller skips it at
+0x14372963b). F, M, W are the building's `CanUseForest`, `CanUseMeadow`, `CanUseMarsh` (+0x7c, +0x7d, +0x7e), `bits` what 0x1432e4c90
+gives for the tile. In this order, the first that fits decides:
+  1. outside the island's grid, or on ground of another area id than the current one: refused (0x143728474 to 0x143728525);
+  2. bit 0 without F and M, bit 3 without W, bit 10 unless the type is Embankment (5), bit 11 always: refused (0x143728579 to
+     0x1437285a4); none of the bits 0, 3 and 10 set: refused too (0x1437285ac to 0x1437285b6);
+  3. type Beehive (3) on a tile whose flags have bit 8 goes its own way (0x1437286a4 to 0x1437289a7, not followed);
+  4. any other flag of an object on the tile: refused (0x143728764);
+  5. type Marsh (4) without F, or bit 3, or bit 10, or both F and M: free (0x143728772 to 0x14372879a);
+  6. a tile that is in neither of the two sets of tiles, the bit map +0xa8 and the list +0xb0 of the world's part it is given
+     (that they hold the forest's tiles is INFERRED): free with M, else refused (0x14372880a, 0x143728825, 0x143728b03);
+  7. a tile that is in one: when it lies in a listed outline or one of the eight neighbours that 0x1457521c0 names is taken (flags
+     & 0xfdff), free with M, else free with F (0x14372885e, 0x143728a05, 0x143728af7).
+The bits are the kinds of ground, set by 0x1432e50a0 in this order: 0x14318a0c0 finds the tile: bits 5 and 10, and nothing more but
+bit 11 (0x1432e50dc); else 0x14304d6e0 finds it: bits 3 and 5 (0x1432e50f0); else, when the ground lies higher than +0x98 of asset
+2001241 (0x1432e511e, 0x1432e5139) or 0x14304db80 finds it: bit 0 with 5, 6, 7, 9 and 12, but no bit 0 where 0x142cf2c20 finds it
+(0x1432e5166 to 0x1432e517d); else bit 1 (0x1432e514e). So bit 0 is ordinary dry land, bit 1 water, bit 3 marsh, bit 10 embankment: the
+names are INFERRED from step 2, where `CanUseMarsh` lifts bit 3 and the type Embankment lifts bit 10. Bit 11 comes from 0x14304d3a0
+alone (0x1432e50cc); what it means is UNKNOWN.
+NOT read again: the use in the factory (0x14ff28e80), and the counts of the shipped files.
 
 **Short answer.** Anno 117 **has** its own `FreeAreaProductivity`, with **different tags** than Anno 1800: `InfluenceRadius`, `NeededArea`, `MinProductivityFactor`, `FreeAreaType`, `CutTree`, `HideGrassInRange`. `NeededArea` is an **absolute tile count**, not a percentage: `usable` free-tile equivalents (quarter weights) are compared against `NeededArea`; the factor is `usable/needed` clamped by `MinProductivityFactor`. **NOT PRESENT in Anno 117** (settings files, all other text files, exe strings/readers): `NeededAreaPercent`, `WorkerPause`, `AdditionalWorkerForForestation`, `MaxWorkerAmount` (`anno_research both about ...` each: 117 has none). Anno 1800 rules (percent, radius cap 30, workers, PlantPercent hash) must not be carried over: 117 radius cap is **20**, productivity = `usable / needed` tiles, tree fill uses quarter bits (job 103), not PlantPercent.
 
