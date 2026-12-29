@@ -55,6 +55,8 @@ pub fn about(does: Does) -> &'static str {
         Does::Kinds => "Which kind of file to list.",
         Does::Builds(false) => "Everything that is in the game files.",
         Does::Builds(true) => "What a player can build, in the order of the game's own menu.",
+        Does::BuildsIcons(true) => "With the icons of the game's build menu.",
+        Does::BuildsIcons(false) => "As a list of names that open row by row.",
         Does::Regions => "The region whose build menu is shown.",
         Does::Choices(super::filters::FOLDER) => {
             "Choose a detected folder path (including descendants), or type a custom path prefix.\n\

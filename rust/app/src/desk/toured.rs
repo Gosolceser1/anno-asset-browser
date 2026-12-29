@@ -133,6 +133,8 @@ fn kind(own: Kind) -> &'static str {
         Kind::Radio(true) => "choice, on",
         Kind::Radio(false) => "choice, off",
         Kind::Link(..) => "link",
+        Kind::Pick(true) => "icon, open",
+        Kind::Pick(false) => "icon",
         Kind::Tile => "tile",
         Kind::Card => "card",
         Kind::Position(_) => "line",

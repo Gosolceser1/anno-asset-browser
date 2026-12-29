@@ -48,6 +48,19 @@ impl Branch {
         self.ends > at + 1
     }
 
+    /// What its icon says: its name, and what it is when that is no building that opens.
+    pub fn hint(&self, at: usize) -> String {
+        let more = match self.is {
+            What::Chain => "\nA chain: click to see who delivers to whom.",
+            What::Helper => "\nHelps the chain and delivers nothing.",
+            _ if self.file.is_none() && !self.has_rows(at) => {
+                "\nIt has no model: the game's data names no file for it."
+            }
+            _ => "",
+        };
+        format!("{}{more}", self.name)
+    }
+
     /// Who delivers is seen as soon as the chain is.
     pub fn is_open_first(&self) -> bool {
         matches!(self.is, What::Building | What::Helper)
