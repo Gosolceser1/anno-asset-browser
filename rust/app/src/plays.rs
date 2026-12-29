@@ -169,16 +169,18 @@ impl Plays {
     ) -> Self {
         let picks = opening.picks;
         let mut own = Self { picks, ..Self::default() };
-        let movers = files(cfg, found, moves);
+        let (movers, any) = files(cfg, found, moves);
+        let timed = with_mounted(movers, found, |_| true);
         let has_people = !found.people.is_empty();
-        if movers.1
+        if any
+            || timed[1..].iter().any(|own| reads.root(own).is_ok_and(|own| !own.1.all.is_empty()))
             || has_people
             || !found.effects.is_empty()
             || found.waiting > 0
             || picks.sequence.is_some()
         {
             (own.sequences, own.usual) =
-                sequences(&movers.0, opening.starts, &opening.names, reads);
+                sequences(&timed, opening.starts, &opening.names, reads);
         }
         if let Some(people) = &opening.people {
             let all = files(cfg, found, &mut |_| true).0;
@@ -189,7 +191,7 @@ impl Plays {
         own.signs = Arc::new(Signs::of(found));
         own.at_night = at_night(found);
         own.sounds =
-            Arc::new(vec![heard((cfg, opening), found, &movers.0, (&|_| true, &mut Vec::new()))]);
+            Arc::new(vec![heard((cfg, opening), found, &timed, (&|_| true, &mut Vec::new()))]);
         own
     }
 }
@@ -237,6 +239,10 @@ pub fn heard_in_scene(
             own.is_some_and(|own| own.0.cfg.eq_ignore_ascii_case(cfg))
         };
         let movers = files(cfg, found, &mut |part| is_of(part) && moves(part)).0;
+        let is_its = |object: usize| {
+            objects.get(object).is_some_and(|own| own.0.cfg.eq_ignore_ascii_case(cfg))
+        };
+        let movers = with_mounted(movers, found, is_its);
         let is_of_them = |who: &Range<usize>| is_of(who.start);
         let own = heard((cfg, opening), found, &movers, (&is_of_them, &mut people));
         all.push(Asked { place: [stand.x, 0.0, stand.z], ..own });
@@ -244,7 +250,7 @@ pub fn heard_in_scene(
     all
 }
 
-/// *movers*: the .cfg and the files of its own moving parts. *is_there*: whether somebody with these parts is on it.
+/// *movers*: the .cfg and the files that are mounted on it. *is_there*: whether somebody with these parts is on it.
 /// *known*: who is heard already.
 fn heard(
     (cfg, opening): (&str, &Opening),
@@ -658,6 +664,25 @@ fn files<'a>(
     (own, any)
 }
 
+/// *files*, and behind them all others that are mounted on the objects that *is_its* names: a
+/// firework has particles alone, and its timeline has the sounds. Which sequence of a mounted file
+/// the engine starts, and how it goes on, is job 98 of the decoding and not confirmed yet: until
+/// then each plays the one it is handed, as those with moving parts do.
+fn with_mounted<'a>(
+    mut files: Vec<&'a str>,
+    found: &'a Parts,
+    is_its: impl Fn(usize) -> bool,
+) -> Vec<&'a str> {
+    let mut known: HashSet<String> = files.iter().map(|own| own.to_lowercase()).collect();
+    for (_, cfg) in found.timed.iter().filter(|own| is_its(own.0)) {
+        // The object itself can have been loaded from shared/ (Anno 117).
+        if !is_of(files[0], cfg) && known.insert(cfg.to_lowercase()) {
+            files.push(cfg);
+        }
+    }
+    files
+}
+
 #[cfg(test)]
 mod tests {
     use anno_files::gate::Slice;
@@ -745,6 +770,85 @@ mod tests {
         let own = [0, 1, 2].map(|entry| plays_of(&root, &all, entry));
         assert_eq!(own[0].0, [["a/x.rdm", "", ""].map(String::from)]);
         assert!(own[0] == own[1] && own[1] != own[2]);
+    }
+
+    #[test]
+    fn what_is_mounted_is_asked_after_what_moves_and_once() {
+        let timed = [(0, "shared/a.cfg"), (0, "data/flag.cfg"), (0, "data/fire.cfg"), (1, "data/b.cfg")];
+        let timed = timed.map(|own| (own.0, own.1.to_owned())).to_vec();
+        let found = Parts { timed, ..Parts::default() };
+        let own = with_mounted(vec!["data/a.cfg", "data/Flag.cfg"], &found, |own| own == 0);
+        assert_eq!(own, ["data/a.cfg", "data/Flag.cfg", "data/fire.cfg"]);
+    }
+
+    /// F32: for every object that has something mounted with a timeline, whose sounds and which
+    /// sequences are new when all mounted files are asked. ANNO_OBJECT: its cues, one by one.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn mounted_files_are_heard_at_their_moments() {
+        use anno_files::parts::{Wish, parts};
+        use anno_files::rdm;
+        use anno_sound::around::Around;
+        use anno_sound::library::Library;
+
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            let library = Arc::new(Library::open(folder.as_ref()).unwrap());
+            let mut reads = Reads::new(&game).unwrap();
+            let mut skins: HashMap<String, bool> = HashMap::new();
+            let mut all: Vec<_> = game.names().filter(|own| own.ends_with(".cfg")).collect();
+            all.sort_unstable();
+            let (mut objects, mut heard_anew, mut listed_anew, mut changed) = (0, 0, 0, 0);
+            for cfg in all {
+                let wish = Wish { play: Play::default(), variant: 0, ground: 0.0, random: &|| 0 };
+                let found = parts(cfg, &wish, &game);
+                let is_timed = |own: &&(usize, String)| !is_of(cfg, &own.1);
+                let mut mounted = found.timed.iter().filter(is_timed);
+                if !mounted.any(|own| reads.root(&own.1).is_ok_and(|own| !own.1.all.is_empty())) {
+                    continue;
+                }
+                objects += 1;
+                let mut moves = |at: usize| {
+                    let part = &found.all[at];
+                    let mut skinned = || {
+                        *skins.entry(part.mesh.clone()).or_insert_with(|| {
+                            let bytes = game.bytes(&part.mesh).unwrap_or_default();
+                            rdm::read(&bytes, false).is_ok_and(|own| own.is_skinned)
+                        })
+                    };
+                    !(part.hung.is_empty() && part.places.is_empty() && part.turns.is_empty())
+                        || skinned()
+                };
+                let before = files(cfg, &found, &mut moves).0;
+                let now = with_mounted(before.clone(), &found, |_| true);
+                let names = Names::default();
+                let rows = [&before, &now].map(|own| sequences(own, None, &names, &mut reads).0);
+                listed_anew += usize::from(rows[0].len() < rows[1].len());
+                let is_there = |own: &Choice| rows[1].iter().any(|one| one.text == own.text);
+                changed += usize::from(!rows[0].iter().all(is_there));
+                let cues = [&before, &now].map(|own| {
+                    let files = own[1..].iter().map(|own| own.to_string()).collect();
+                    let asked = Asked { cfg: cfg.into(), files, ..Asked::default() };
+                    library.set(&asked, &Around::default()).cues
+                });
+                assert!(cues[0].len() <= cues[1].len(), "{cfg}");
+                if cues[0].len() < cues[1].len() {
+                    heard_anew += 1;
+                    println!("HEARD|{:?}|{cfg}|{}|{}", game.which, cues[0].len(), cues[1].len());
+                }
+                if std::env::var("ANNO_OBJECT").is_ok_and(|own| own == cfg) {
+                    rows[1].iter().for_each(|own| println!("ROW {}", own.text));
+                    for (cue, _) in &cues[1] {
+                        println!("CUE {} at {:.0} ms, {}", cue.guid, cue.start * 1000.0, cue.cfg);
+                    }
+                }
+            }
+            println!(
+                "SUM|{:?}: {objects} objects with a timeline mounted; {heard_anew} heard anew, \
+                 {listed_anew} with more to pick, {changed} lost a row",
+                game.which
+            );
+        }
     }
 
     #[test]

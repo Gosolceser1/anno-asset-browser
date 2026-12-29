@@ -8,6 +8,7 @@ Inside a section, entries are in the order they were written; a later one can co
 
 - [Open issues](#open-issues)
 - [Viewer: timeline, sequence picker and states](#viewer-timeline-sequence-picker-and-states)
+- [Timelines of mounted files: the list, the length and the sounds (F31, F32, 2026-12-28)](#timelines-of-mounted-files-the-list-the-length-and-the-sounds-f31-f32-2026-12-28)
 - [Clips, skinning and skeletons](#clips-skinning-and-skeletons)
 - [Sequence conditions](#sequence-conditions)
 - [Feedback actors: who stands where](#feedback-actors-who-stands-where)
@@ -31,6 +32,7 @@ Inside a section, entries are in the order they were written; a later one can co
 
 ## Open issues
 
+- OPEN, both games: the player bar's length is that of what moves on joints, not of the longest timeline (rocket: 0.7 s, its firework 24 s); see "Timelines of mounted files". Which sequence of a mounted file the engine starts and how it goes on is job 98 of the decoding, not confirmed.
 - OPEN, from "The engine's rule for joints a clip does not name (1800) (2026-12-20, fifteenth pass)": Anno 1800's baked pose table has one entry each 0.1 s and blends two; the viewer samples the keys at the exact moment instead. Solved since (2026-12-23 check): 117's rule, from its shipped animation.fx (`app/clip_pose.py`), and the Blender exports (sixteenth pass).
 - OPEN, from "Detached and carried objects, scrolling textures, parallax (2026-12-20, twenty-second pass)": nothing here was compared with a game screenshot.
 
@@ -48,6 +50,38 @@ Also open, inside an entry:
 - ADDED 2026-12-12 (viewer "State" picker, user request): the package's feedback actors can play any game state their .fc has loops for (FeedbackSequenceType: Default, Work, LowProductivity, Cheer, Boosted, Riot...). Default pick stays Work. The picker shows only when a package has 2+ states; the pick is part of the package cache key.
   - Data: 1800 598 of 1,643 .fc files have 2+ states (Default 1,526, Work 714, LowProductivity 11, Boosted 5, Cheer 5, Riot 1); 117 119 of 1,213 (Default 976, Work 349, Riot 6, Cheer 1). Tests: tests/test_feedback_state_picker.py.
   - CHECKED on 1800 coastal_01 (states Default, Work): Work 12 actors with 2.1-16 s loops; Default 11 actors (fish, seagulls) with no scripted steps (DefaultState sequence -1), a real idle state, not a bug. FIXED: a picked state the package lacks now shows as Default in the picker, since Default is what plays.
+
+## Timelines of mounted files: the list, the length and the sounds (F31, F32, 2026-12-28)
+
+User: the "Annoversary Rocket" (Anno 1800, asset 10293, `firework_platform_01.cfg`) offers "Idle 1, Walk 1, Work 1" of 0.7 s and shows no firework.
+
+- FOUND (a), our program: the list and the sounds asked the object and only those mounted files that have a part on joints (`files` in `rust/app/src/plays.rs`):
+  the rocket's flags, never `anno_fireworks.cfg`, which is particles alone. The length in the bar (`loops` in `figure.rs`) is the longest of what moves on
+  joints, flies, turns or of the people. It does not start the view over by itself: the line and stepping back use it.
+- COUNTED (b), over all `.cfg`, from the files alone, their conditions not looked at:
+
+| | Anno 1800 | Anno 117 |
+|---|---|---|
+| `.cfg` files | 7,927 | 19,444 |
+| with a timeline in a mounted file | 776 | 368 |
+| that one longer than their own | 537 | 272 |
+| with sequence numbers they do not have themselves | 627 | 231 |
+| with a timeline in a mounted file without clips | 178 | 141 |
+| with sounds in mounted timelines | 194 | 100 |
+| of these in files that were never asked | 53 | 0 |
+
+- FOUND (c): the names are the game's own: `idle01` 1000, `walk01` 2000, `work01` 3000 in `GlobalConfig/SequenceIDs` (asset 2001270, Anno 1800), one table for
+  people, buildings and ornaments. The rocket has none of these numbers itself; its flags have.
+- FIXED (d), F32: every mounted file is asked for its sequences and for the sounds of its timeline (`Parts::timed` in `rust/files/src/parts.rs`, `with_mounted` in
+  `plays.rs`). Each plays the sequence it is handed, as those with parts on joints did; no new rule about starting, looping or length.
+- CHECKED by the test `mounted_files_are_heard_at_their_moments`, every object that has a timeline mounted (also by way of containers and effect files):
+  Anno 1800, 856 objects: 44 heard anew, 27 with more to pick; Anno 117, 688: 0 and 17; none lost a row or a sound. The rocket's five sounds stand at
+  4,985, 8,691, 10,942, 17,560 and 20,560 ms.
+- SEEN (without a window, ten moments): the firework is drawn. The sparks rise at 6 s and at 21 s, after the sounds of 4,985 and 20,560 ms, and burst
+  at 24 s, far above the platform: in the usual view they are out of the picture, so one has to move back. The sky at 9, 11, 12 and 18 s was empty in that
+  view; whether those bursts go off higher up was not looked at.
+- The other 9 of the 53 are states of the dam (`dam_construction_state_00` to `_02` and their likes). Their camps are asked now, but nothing plays
+  by itself there, as before: the sounds belong to the work sequences 3000 to 3020, which are in the list now (looked at in `_00` alone).
 
 ## Clips, skinning and skeletons
 

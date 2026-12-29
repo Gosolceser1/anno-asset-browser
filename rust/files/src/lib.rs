@@ -28,6 +28,7 @@ mod color_table_1800;
 pub mod contact_shadow_117;
 mod cores;
 pub mod bound_sun;
+pub mod build_menu;
 pub mod burnt_1800;
 pub mod cycles;
 pub mod daylight;
@@ -188,6 +189,8 @@ pub mod whole_object_117;
 pub mod whole_object_1800;
 pub mod wind;
 pub mod wind_pictures;
+pub mod whole_building;
+pub mod work_area;
 pub mod zeros;
 
 use anno_bridge::{guarded, read, write};
