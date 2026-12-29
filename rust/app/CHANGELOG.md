@@ -14,6 +14,16 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Sounds of an object's effects play at their moments, also when they stand in a file that is mounted on it: the Annoversary Rocket's launches and bursts, fountains, and 42 more objects of Anno 1800.
 - The Animation box offers the sequences of mounted files too: 27 objects of Anno 1800 and 17 of Anno 117 have more to pick.
 
+### Changed
+- The water of objects is lit as each game's own shader does it.
+- In the hologram shows lamps shine only where the building is real already.
+
+### Fixed
+- In "Blown up" the flames stay on their torches.
+
+### Faster
+- Very large buildings are ready sooner: the Hippodrome opens about 9 % sooner (one step of making it took about 0.9 s, now 0.05 s).
+
 ### Known problems
 - The Annoversary Rocket's firework is drawn far above its platform: move the view back to see it.
 
