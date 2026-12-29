@@ -947,6 +947,12 @@ All PROVEN in the installed `Anno117.exe` and the shipped `ghost.fx`, unless a l
 - **Which kind**: 0x1424bbd80 without a running state (flags = record +0x38: bit 19 -> 0xF, the model itself is not drawn),
   0x1424bb7b0 with one (2 being built: a plan 0x10, else 1 in 0xFFFFFFFF; 3: a plan 0xF that fades; 7: 0xE).
 - **Colour of a placed plan**: 0xFFFFFFFF, written by 0x142f53861 and 0x142f53869; bit 19 by 0x142f5382f. BlueprintColor of
+  asset 140577 belongs to the mesh graphs (reader 0x142aa17c0). **Correction 2026-12-28 (job 111, raw `code`):** `0x142f5382f`
+  only loads the constant `80000h`; the actual bit-19 selector is `b[arg1+0x14] != 0` -> `0x142f5384a mov [rbp-48h],esi`
+  (record base `rbp-0x80`, flags at record `+0x38`), plus bit31 `0x80000000` ORed at `0x142f539bf` when `b[arg1+4]!=0`
+  (colour path BlueprintColor `0x142f5388d..0x142f539c9`); `0x142f53861` writes qword `-1` to record `+0x2C..+0x33` and
+  `0x142f53869` dword `-1` to record `+0x34`. **Old "bit 19 by 0x142f5382f" is WRONG in detail; confirmed with this
+  correction.**
   asset 140577 belongs to the mesh graphs (reader 0x142aa17c0).
 - **How long** (reader 0x1429afa90 of Mesh, milliseconds): state 2 gets ConstructionEffectDuration (+0x28, usual 600;
   read at 0x14375f4f4, sent at 0x14375f5d7), state 7, the upgrade, ChangeGUIDEffectDuration (+0x40, usual 850; read at
