@@ -17,6 +17,8 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Which ground a building works on, and its trees (F33, 2026-12-28)](#which-ground-a-building-works-on-and-its-trees-f33-2026-12-28)
 - [The build menus of both games, and what makes a building whole (F34, 2026-12-28)](#the-build-menus-of-both-games-and-what-makes-a-building-whole-f34-2026-12-28)
 - [A production chain with everything that stands in it (F40, 2026-12-28)](#a-production-chain-with-everything-that-stands-in-it-f40-2026-12-28)
+- [What the studio itself says a property is (2026-12-29)](#what-the-studio-itself-says-a-property-is-2026-12-29)
+- [The maps as XML for Blender (F46, 2026-12-29)](#the-maps-as-xml-for-blender-f46-2026-12-29)
 - [Whole-game audits](#whole-game-audits)
 - [Disk writes while viewing (AGENT_PRINCIPLES 2.7, 2026-12-14)](#disk-writes-while-viewing-agent_principles-27-2026-12-14)
 - [Big scenes, day and night parts, factories (2026-12-20, twenty-third pass)](#big-scenes-day-and-night-parts-factories-2026-12-20-twenty-third-pass)
@@ -270,9 +272,12 @@ borders of the drawn fields.
 
 | source | game | farms | kinds | modules | time |
 |---|---|---|---|---|---|
-| stamps every player starts with, `data/config/defaultstamp/` | 1800 | 9 | 4 | 1,361 | 0.01 s |
+| stamps every player starts with, `data/config/defaultstamp/` | 1800 | 5 | 4 | 215 | 0.01 s |
 | finished islands of scenario 3, `.a7m` | 1800 | 9 | 5 | 613 | 0.2 s |
 | three saved cities of the game's benchmark, `.a8s` | 117 | 761 | 21 | 1,353, and 418 drawn fields with 133 fences | 3 to 4 s |
+
+The stamps were counted WRONG until 2026-12-29 (9 farms, 1,361 modules): `ComplexOwnerID` 0 names nobody, and the stamp `schnaps` has it for its four potato farms and all 288 fields, so that each farm got all of
+them; and a field at the place 0, 0 was left out, because the format leaves out what is 0 (one each of the potato and the banana farm).
 
 - Anno 1800, 8 of 61 (one kind is in both sources): potato, banana, cattle (scenario), corn (scenario), alpaca, goose, sanga, airship platform. None for the Palace, a zoo, a museum
   or a garden. Anno 117, 21 of 45: Latium and Albion; none of the Egyptian and Greco-Roman ones.
@@ -341,14 +346,40 @@ what the assets say, and `Rules::piece(guid, files, spots, game)` all of it for 
   on another. Two fields of a corn farm of `scenario03_l_04` stand in the place of another one: the file has them twice. The modules look the same after half
   a turn, so which way round is checked with the lopsided buildings of all maps: on another building stand 5 of 238 in Anno 1800 and 57 of 689 in Anno 117; turned the other way it
   would be 14 and 470. Why those 5 and 57 do is not looked up.
+- **"May this module stand here, and if not, why" (2026-12-29, for the window's "Lay out", W20)**: `rust/files/src/plot.rs`. `Plot::new` once for a building (slow, reads the .ifo of each look), then
+  `snaps`, `refuses`, `at` and `border` with each move of the mouse (the longest call 1.5 ms, with up to 127 pieces laid). The reasons: taken (by the building or by which piece), too far, no more
+  allowed, touching nothing, not on this grid, no ground of its own, unknown. Not told, because a map says it: the kind of ground, whose land, the same harbour. `may_stand` tells whether a kind
+  may lie straight and slanted, `tiles` the tiles a piece lies on, for its outline.
+  - **A straight and a slanted piece in Anno 117, PROVEN:** both are counted in quarters of the same tiles. The check of a place (0x14352af20: it walks through all that forbids a place) hands what a piece takes
+    to one function (0x14226e6c0), which names a tile and one of its quarters each time: 0 at +x, 1 at +z, 2 at -x, 3 at -z (bytes at 0x14555fc30). Straight: all four of each tile (0x14226ea00). Slanted: row by
+    row, at the border only those inside (0x142271600). The step (a, b) of the slanted grid is the two quarters on both sides of the line between two tiles: a - b even: x = (a - b) / 2, z = (a + b) / 2, the quarter
+    0 of (x - 1, z) and 2 of (x, z); a - b odd: x = (a - b - 1) / 2, z = (a + b - 1) / 2, the quarter 1 of (x, z) and 3 of (x, z + 1). Found again by the four bytes 00 01 02 03 that both walks count through.
+  - **INFERRED:** that a shared quarter forbids the place. What the check asks for each quarter (0x143574620) goes on in code that was not read. **UNKNOWN:** the box of tiles around a slanted piece for the
+    radius; so its radius is told only where one tile more or less makes no difference.
+  - **Without a radius every module has to touch, PROVEN 2026-12-29 (each game in its own exe).** `ModuleBuildRadius` 0 means "modules have to be build adjacent" (the words of properties-toolone.xml). While one
+    builds, the game takes the modules of a building into a list and sorts it: Anno 1800 0x14108dcc0, Anno 117 0x143603540. It starts with the building, takes off the list what touches it, then what touches that,
+    until nothing more is found. What is left in the list loses its mark that it may stand (Anno 1800 0x140b467e0, Anno 117 0x14351cdb4: a 0 into byte +0x40 of its entry). With a radius, or in a harbour that is free
+    for them, nobody has to touch.
+    - Touching on one grid (Anno 1800 0x141faa980, Anno 117 0x1422a08d0): shared(axis) = min(ends) - max(beginnings) of both rectangles, in tiles; it is >= 0 along both axes and > 0 along one. So a side on a side;
+      a corner on a corner is not enough.
+    - A straight and a slanted piece (Anno 117, 0x1422a0ae0 to 0x1422a0c11): a corner of one lies on a side of the other, not at its end. With the straight one from (x0, z0) to (x1, z1) and the slanted one from
+      (a0, b0) to (a1, b1), a = x + z, b = z - x: x1 + z1 = a0 and b0 < z1 - x1 < b1, and so on for the eight corners (`touches` in plot.rs has all).
+    - Both games can also ask that a tractor barn or a fertilizer silo touches the building itself (`AdditionalModuleMustBeMainBuildingAdjacent`, `FertilizerModuleData/MustBeMainBuildingAdjacent`). No shipped file
+      of either game sets that, so it is not built.
+    - Used for: `refuses` says `Loose`, and `hanging` tells of each piece whether it still hangs on the building (after one between was taken away). Found again by who calls the reach of a module (117: 0x143604fb0) and
+      by the property 291 (1800) or 346 (117) asked beside it.
+    - CHECKED: in the farms that the games ship, all 791 modules of Anno 1800 whose building has no radius hang on it; in Anno 117 all shipped farms have a radius, so there the rule rests on the exe alone.
+  - **UNKNOWN: a limit of 0.** properties-toolone.xml says "set to 0 for unlimited modules" for `ModuleLimits`; the place in the exe that compares was not read. Then `refuses` says "not known", never "full".
+  - CHECKED: all farms that the games ship, laid piece by piece: 826 pieces in Anno 1800 and 1,345 in Anno 117 (173 of them slanted) may stand as they do, none is refused once its neighbours lie there, 8 slanted ones at the edge are unknown.
+    Every file of an owner or a module that names a ground takes a whole rectangle. No shipped farm has straight and slanted pieces together: that is tested with made-up ones only.
 - **The slanted grid and the radius, built since 2026-12-28 (job 104)**: `rust/files/src/placement.rs`, both read in the exe of the game; the formulas stand at its head.
   `Placement::slanted` tells what a piece of Anno 117 takes when it stands an eighth of a turn to the map, and on which of the two grids (`AllowAQ00`: its first corner on
   a crossing of the tiles; `AllowAQ10`: in the middle of one). `Placement::reach` and `is_near` tell how far a module may be from its building, in tiles: Anno 1800 asks
   for at least half of its tiles inside, Anno 117 adds half the longer side of the largest module and asks for the middle one.
-- CHECKED with the farms the games ship (`the_farms_of_the_games_stand_as_their_games_allow`): 1,974 modules of Anno 1800 and 1,170
+- CHECKED with the farms the games ship (`the_farms_of_the_games_stand_as_their_games_allow`): 828 modules of Anno 1800 (1,974 until 2026-12-29, with the fields of a stamp counted for each farm) and 1,170
   straight ones of Anno 117 are all near enough; the 260 pieces of the slanted farms (145 on the one grid, 115 on the other) have their corner exactly on it, none
   on another. Not told apart by any shipped asset: which grid is which (each allows both or neither), so that rests on the exe alone.
-- OPEN: how a slanted module of Anno 117 counts for the radius (its rectangle comes from 0x14a171ec0, not read again); the harbour of `AllowModulesInSameHarbor`, which
+- OPEN: how a slanted module of Anno 117 counts for the radius at its edge (its rectangle comes from 0x14a171ec0, not read again); the harbour of `AllowModulesInSameHarbor`, which
   needs a map.
 
 ## Which ground a building works on, and its trees (F33, 2026-12-28)
@@ -1033,6 +1064,58 @@ calculate the count.**
   consequence of being unsupplied (mandatory pause / optional buff; `0x142c911d0` + protected `0x14d349b90`) not
   decoded; internal capacity check `0x1437182c0` and consumer delivery `0x14371b090` not fully decoded; field name/meaning
   of Product block `+0x3e` gate UNKNOWN; warehouse connection creation linkage `+0xe0..+0xe8` not fully traced.
+
+## What the studio itself says a property is (2026-12-29)
+
+Both games ship the description that the studio's own editor uses for the tags of assets.xml. It says what a tag *is*, not what the program does with it: PROVEN for type, default, limits and names; a description is a
+lead, to be read in the exe before anything is built on it (the one on `ModuleBuildRadius` led to the rule that modules have to touch, which the exe then proved).
+
+| | Anno 1800 | Anno 117 |
+|---|---|---|
+| File | `data/config/export/main/asset/properties-toolone.xml` | `data/base/config/export/properties-meta.xml` |
+| Definitions (`ValueDefinition` with a type) | 9,534 | 12,018 |
+| With a `Description` | 3,069 | none |
+| With `Min` / `Max` | 407 / 255 | 140 / 292 |
+| `Choice` and `Flags`, each with its `DataSet` | 790 | 922 |
+| The names of a `DataSet` | `data/config/export/main/asset/datasets.xml` (472 sets) | `data/base/config/game/datasets.xml` (604 sets) |
+
+- **Where a tag stands:** `Group` > `Property` (its `Name` is the tag right under `Values`) > `ValueDefinition` (`Name`: the tag, `DataType`, `NeededProperty`: what an asset named here must have) > `Items` > the tags in it.
+- **Its default** stands in the same file, in the `DefaultValues` of that group, under the same path; for an entry of a list in `DefaultContainerValues`.
+- **There is no unit** as a field of its own; where the studio wrote one, it stands in the description.
+- **The two games are not the same:** 3,324 paths stand in both files, 92 of them with another type. A description of Anno 1800 says nothing about Anno 117.
+
+Shown on what we use:
+
+| Tag | Anno 1800 | Anno 117 |
+|---|---|---|
+| `FactoryBase/CycleTime` | Integer, default 30, "processing time in seconds" | Integer, default 30 |
+| `FreeAreaProductivity/NeededAreaPercent` | Float, default 60, "if availabe area reaches this threshold, there is no impact on productivity anymore" | not there (it has `NeededArea`) |
+| `Walking/ShortenSailsAfter` | Time, default 5000, "Sails are shortened when ship is idle for this time. 0:00:00 means "never"" | not there; `UnitFeature/Sequences/ShortenSailsWhenIdleTime`, Time |
+| `FactoryUpgrade/AdditionalOutput/AdditionalOutputCycle` | Integer, at least 1, "The Nth cycle will produce the specified good. Use "1" for every cycle, "2" for every second, etc." | Integer, at least 1 |
+| `ModuleOwner/ModuleLimits/<kind>/Limit` | Integer; the array: "Maximum allowed amount of building modules (set to 0 for unlimited modules)" | Integer |
+| `ModuleOwner/ModuleBuildRadius` | Integer, "set to 0 if modules have to be build adjacent" | Integer |
+
+The kinds of modules (`DataSet` `ModuleType`) by their numbers, Anno 117: Main 0, Connector 2, AdditionalModule 4, FertilizerModule 11, VillaModule 16; Anno 1800 begins with Main 0, Pavilion 1, Connector 2, Palace 3,
+AdditionalModule 4.
+
+`anno_research <game> about <tag>` shows this line first (`is:`) since 2026-12-29 (`rust/research/src/meant.rs`), each game from its own file.
+
+## The maps as XML for Blender (F46, 2026-12-29)
+
+The add-on for Blender (`tools/blender-addons/io_annocfg`) imports two XML files of a map: "Anno Island Files" takes `rd3d.xml` (the coarse ground and the props on it), "Anno Island Gamedata Files" takes `gamedata.xml` (every object with its place, turn, size, variation and paths). `extract::islands::islands_with_xml` writes both beside the unpacked files, `_a7m/<map>/rd3d.xml` and `gamedata.xml`; `islands` leaves them out as before. Python had them written by `FileDBReader.exe`, a program of others; the Rust program reads the file itself (`rust/files/src/extract/island_xml.rs`).
+
+What stands in the XML: every tag and value of the file in its order. The file itself does not say what kind a value is (text, whole number, decimal). `KINDS` names those that the add-on reads, by the tag around them; the kinds follow from what the add-on does with each value, and the test holds them against every shipped map. All other values stand as their bytes in hex. The area data (`AreaManagerData/None/Data`) is a file inside of the file and is opened too (`Content`). A tag with a space in its name (`Delayed Construction`) stands with `_` and its true name as the attribute `name`.
+
+Checked:
+
+- All 301 maps of Anno 1800 and all 146 of Anno 117: none fails; the ground has as many heights as it says, every prop names a file of the map's list and has a place, a turn and a size, every object has a number and a place. Anno 1800: 2,181,668 props, 57,757 objects; Anno 117: 1,435,404 props, 30,238 objects. The largest XML is 125 MB, two to three times the file it is made of.
+- In Blender 5.3 with the add-on, without a window: three maps of Anno 1800 (`moderate_dst_01`, `moderate_3rdparty06_01`, `colony02_3rdparty10_01`) and one of Anno 117 (`celtic_island_deco_01`), both files of each. All eight imports end with "Import completed!". 5,113 props, 7,340 objects and 691,204 heights of the ground stand in Blender where the bytes of the game's files put them, read by the old Python reader for the comparison: the largest difference is 0. A picture of `moderate_dst_01` with its models was looked at: `reports/screenshots/files/island_in_blender.png` (in the main folder).
+- Ground and props fit each other: the height of the ground under a prop, H / 256 with H the number of `CoarseHeightMap/map`, and the height of the prop differ by 0.02 to 0.06 in the middle of each of five maps (67,419 props). The place of a height in the map: row * width + column, row = z / size * (width - 1) and column = x / size * (width - 1), size = GridWidth * UnitScale (metres), rounded to the nearest.
+- The ground was made by a stand-in of a few lines, not by the real extension, which is not installed here. The order of its points is the one with which props and ground fit; that the real extension has the same is INFERRED.
+
+NOT CHECKED: "the same bytes as Python writes", as the job asked. FileDBReader and its two type files (`Island_Gamedata.xml`, `Island_RD3D.xml`) were not found (looked in `tools/bin` of the project and in the installed VS Code extension for Anno mods). Whatever another program expects of a value that stands as hex here is therefore not known.
+
+The add-on needs two things that are not the program's: the extension "A.N.T. Landscape" of Blender for the ground (it says so itself), and `assets.xml` of Anno 1800 in the folder of unpacked files for the objects. For Anno 117 it looks for the same Anno 1800 path, so the objects of an Anno 117 map come in only when that file stands there; which model belongs to an object it then cannot know. The ground and the props of Anno 117 come in as those of Anno 1800.
 
 ## Whole-game audits
 

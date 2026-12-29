@@ -134,6 +134,7 @@ pub mod planted;
 pub mod planted_117;
 pub mod planted_1800;
 pub mod plants;
+pub mod plot;
 pub mod png;
 pub mod png_read;
 pub mod probes;

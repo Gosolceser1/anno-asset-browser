@@ -222,10 +222,10 @@ fn numbers<'a>(node: &'a Node, into: &mut Vec<&'a str>) {
 /// The sheets of a .rdm on the finest level.
 fn sheets(game: &Game, file: &str, rules: &Rules) -> Result<Vec<Sheet>, String> {
     let model = rdm::read(&game.bytes(file)?, false).map_err(|why| format!("{why:?}"))?;
-    let most = rules.tears.most;
+    let marks = (&rules.marks, rules.tears.most);
     let of = |own: &rdm::Mesh| {
         let points: Vec<_> = own.positions.iter().map(|own| own.map(f64::from)).collect();
-        Sheet::of(&points, own.indices.as_chunks().0, &own.colors, &rules.limits(), most)
+        Sheet::of(&points, own.indices.as_chunks().0, &own.colors, &rules.limits(), marks)
     };
     let has_colors = |own: &&rdm::Mesh| own.colors.len() >= own.positions.len();
     let all = model.meshes.iter().filter(has_colors).map(of);

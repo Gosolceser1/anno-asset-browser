@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 
 use crate::exe::Exe;
+use crate::meant;
 use crate::said::{self, Line};
 use crate::settings::{self, Found, Place};
 use crate::shown;
@@ -205,11 +206,16 @@ fn of_game(game: &Asked, word: &Word, is_all: bool, most: usize) -> Result<Strin
     let mut told = format!("Anno {}\n", game.number);
     let read = |is_rest| settings::found(&game.folder, word, is_rest, most);
     let is_file = !matches!(word.is, Is::Address(_));
-    let (exe, found) = thread::scope(|scope| {
+    let (exe, meant, found) = thread::scope(|scope| {
         let exe = scope.spawn(|| Exe::open(&game.exe));
+        let is_name = word.is == Is::Name;
+        let meant = || meant::told(&game.folder, game.number == "117", word);
+        let meant = is_name.then(|| scope.spawn(meant));
         let found = if is_file { read(false) } else { Ok(Default::default()) };
-        (exe.join().expect("the exe"), found)
+        let meant = meant.map(|own| own.join().expect("the definitions"));
+        (exe.join().expect("the exe"), meant, found)
     });
+    told += &meant.transpose()?.unwrap_or_default();
     let (exe, (mut found, mut unread)) = (exe?, found?);
     // A word that the settings files hold only inside a text is no element there: the other
     // files (prop files, object files) are asked then too.
