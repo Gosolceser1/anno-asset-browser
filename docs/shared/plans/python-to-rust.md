@@ -94,7 +94,7 @@ Only what is open on 2026-12-28. What each is about stands in the section named.
 
 - "My own selection" with nothing in it starts the whole game (70 or 156 GB) without a question, in both programs ("Extract page, Tools and
   Output").
-- Anno 2070 and the switch `--filedb-reader` (maps as XML; needs two files that are not on this PC) ("Partly there", "Archives,
+- Anno 2070 ("Partly there", "Archives,
   extraction, names, sounds, export").
 - `studio_worlds_from_blender.py` and `tools/dev/film/encode.py` run inside Blender: whether they stay Python ("Missing", "What a user would
   notice").
@@ -114,6 +114,9 @@ Only what is open on 2026-12-28. What each is about stands in the section named.
 - A tour cannot show: what Ctrl+K lists, the wheel with Shift, the text on the card of a piece, how a hint looks, a real mouse that drags
   files ("Assets page (part 1)", "Info and the small windows (part 5)").
 - Read the manual, Quit, the boxes of a scene and of a log that cannot be written ("Bars, menus, keys ...").
+- Mended with a test and never looked at in the window: "near the limit" in the status line of a scene, "Package build status" in the Full
+  report ("The two reports line by line"), the text below Profile in a low window ("Extract page, control by control", 2), what is said when
+  the file of layouts cannot be read. And whether Blender really comes to the front.
 
 ## What a user would notice, the largest first
 
@@ -215,7 +218,7 @@ styles, keys (compared earlier) and lines that only go into a log.
 | Text pages, search in a text | 17 texts | the same, but "Not in the part shown" is "Not found" |
 | Sound | 31 texts | the same words, and the same eight steps of loudness (-12 to +48 dB) |
 | Scene, Arrange | 18 texts | the same; no line about the limits of parts and joints: those are limits of the Python viewer |
-| Extract page | 40 texts that are seen | the same; ".a7m" says "without XML", as the Rust program needs no FileDBReader for it |
+| Extract page | 40 texts that are seen | the same; ".a7m" without "(FileDBReader)", which the Rust program does not need, and one switch more: "Islands also as XML for Blender (large)" |
 | Tools page | all rows, buttons and tooltips of its four cards | the same; the add-on's five states have shorter words |
 | Info, asked questions, shortcuts, light settings, report box | 128 texts | the same |
 | Tooltips of the bars | 23 texts | the same, or said in fewer words (`desk/hint.rs`); none for "Group a CFG with its models ..." |
@@ -421,6 +424,8 @@ and 2026-12-28: no step wrong; what they wrote was laid beside the table "The As
 | Folder, Types and Archive with a value, typed and Enter (`f1_filters`, 51 steps; one wrong, the tour's own) | heavy_06: 1 asset; with dds 40 files, with data12.rda 6; "Filters (2)"; each emptied again: all 166,042 rows | SAME |
 
 | Copy archive name (`c1_card`) | "Copied: data22.rda" | SAME |
+
+| What was mended on 2026-12-27: "×8 (17)", the end of a long path, "Many matches: type more of the name, or select one.", the whole folder of a filter and name and folder of the game as hints, Space plays a sound (`w6_mended18`, `w6_mended117`, 48 steps each, 0 wrong, 2026-12-29) | each as written there; the sound of Anno 117 in `w7_glb117` (27 steps, 0 wrong) | SAME |
 
 NOT SEEN: what Ctrl+K lists (a tour only tells that the box would open: it asks for a hand on it); the wheel with Shift.
 
@@ -978,7 +983,7 @@ Read side by side, nothing clicked. File counts are those that the installed gam
 - Play and Pause, the line to click and drag in, position and length, from the start again after the end, "German · Mono · 48 kHz · Vorbis", "No sound output",
   full volume, no loop and no volume control: SAME.
 - Space: Python's page has the keyboard at the Play button, so Space plays. In Rust Space is `Does::Play`, the pause of the 3D view: the sound does not play, and
-  the next object can open standing still. DIFFERS, a fault. Mended 2026-12-27, in the main chat's copy, tested by 983 tests (eight parts of the program together), not seen in the window: Space plays the sound.
+  the next object can open standing still. DIFFERS, a fault. Mended 2026-12-27, in the main chat's copy, tested by 983 tests (eight parts of the program together), seen in the window on 2026-12-29 (`w6_mended18`): Space plays the sound.
 - One that cannot be read: Python offers its bytes; Rust says "It cannot be played:" and the reason. DIFFERS, Rust says more.
 
 **A text** (`text_preview.py`, `text_page.py`, `text_find.py`; `desk/readable.rs`, `texts.rs`, `rich.rs`)
@@ -1014,7 +1019,7 @@ By reading only; nothing was clicked, Python was not run. Python: `_build_extrac
 | Open the folder when done | the same | on | never | in neither line | SAME |
 | Trial run (only count, save nothing) | the same | off | never | P `--dry-run`; R `--trial` | SAME |
 | Verify extracted files | the same | off | trial run, or "Only what patches changed" | P `--verify-after`; R `--verify` | SAME; with "Only patch changes" neither compares, and both say so |
-| Unpack .a7m islands (FileDBReader) | Unpack .a7m islands (without XML) | off | never | P `--unpack-a7m --filedb-reader`; R `--islands` | DIFFERS on purpose: R needs no FileDBReader |
+| Unpack .a7m islands (FileDBReader) | Unpack .a7m islands; Islands also as XML for Blender (large) | off, off | never; the second while the first is off | P `--unpack-a7m --filedb-reader`; R `--islands`, `--islands-xml` | DIFFERS on purpose: R needs no FileDBReader and asks for the XML by itself, as it takes several times the room of the map (2026-12-29) |
 | Delete .dds after converting | the same | off | nothing is converted, or trial run | `--delete-dds` | SAME |
 | List every file in the log | the same | off | never | P none (`--progress-files` is taken out of the line); R `--list` | DIFFERS on purpose: R lists in a trial run too, P does not |
 | Profile | the same 14 and (none), the same notes | (none) | never | `--profile <name>` | SAME; folders, types and texts of all 14 compared by a script: no difference |
@@ -1195,7 +1200,7 @@ latter on purpose (`motions.rs`, first lines). Triangles and people are counted 
    "2 archive(s) failed the chain audit" (`budget` in `report.rs`).
 3. An extracted folder, Two extracted folders, Verify checksums: no line says whether all is well. Python ends with "clean: yes" or "clean: no".
    In Rust one has to see that no list follows, and the line at the foot says "Done" or "Ended with problems".
-   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: all three end with "clean: yes" or "clean: no" (right for clean and for changed folders from a terminal).
+   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, seen in the window (`e4_converting`, `t4_rest`, 2026-12-28): all three end with "clean: yes" or "clean: no" (right for clean and for changed folders from a terminal).
 4. An extracted folder: how many files the game has and how many are in the folder is not told; of a different file not its two sizes.
    Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: both numbers, both sizes, and "only the contents differ" where they are equal.
 5. Verify checksums: how many files the list names is not told.
@@ -1267,7 +1272,7 @@ mended is not told again.
 2. A thing that is found by its name brings all files in its folder and below, also those of other objects there; they stand under "Other files".
    Python adds only those whose name belongs to the thing (`asset_group_key`).
 3. The number behind a thing: Python "×3" (its .cfg files), Rust "(12)" (all files that open under it). Rust tells more; "×3" is gone.
-   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: both stand there.
+   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, seen in the window on 2026-12-29 (`w6_mended18`, `w6_mended117`) ("×8 (17)"): both stand there.
 4. A look that several things share does not say so: "variation 2 · also …".
    The looks and their order are data of each game: assets.xml, Values/Object/Variations/Item/Filename. Counted on 2026-12-27 with Python's
    index, shipped .cfg only (1800 / 117): assets with such a list 4830 / 2067, with several files 812 / 425; .cfg named by several assets
@@ -1278,12 +1283,12 @@ mended is not told again.
    numbers beside Python's: Anno 1800 3,438 the same, none other; Anno 117 1,875 the same, 48 only in Rust (12 assets; the 4 looked up have no list of their
    own but name another asset as their base).
 5. The button of a filter in force shortens a long folder, and nothing tells the whole of it; Python has it in the tooltip.
-   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: the hint has the whole value.
+   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, seen in the window on 2026-12-29 (`w6_mended18`, `w6_mended117`): the hint has the whole value.
 6. Python's tooltip of "Sections" is about the files under one row, Rust's about sections; Rust's fits the name better.
 7. With "File paths" on, a path that is too long shows its start and "…"; Python shows its end, where the name of the file is.
-   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: the end is shown.
+   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, seen in the window on 2026-12-29 (`w6_mended18`, `w6_mended117`): the end is shown.
 8. With more than 1,000 hits no word tells why nothing opens; Python said "type more of the name, or select one".
-   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: the same words.
+   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, seen in the window on 2026-12-29 (`w6_mended18`, `w6_mended117`): the same words.
 9. "Extract selected (N)" counts files, not rows. That is what is extracted: better so.
 10. **The same row many times** (the user, 2026-12-27: "multiple copys of assets"). Counted by the main chat on the whole list: two thirds of all
     rows read exactly like another row (Anno 117: 85,538 of 124,824; Anno 1800: 61,655 of 93,907). Nearly all were the map tiles of the islands:
@@ -1307,7 +1312,7 @@ against each other; "read" means side by side on 2026-12-26, and that is no proo
 | Area | Done and compared | Done, only read | Missing |
 |---|---|---|---|
 | Archives | `game_archive` (files of 430 `.cfg`), the pages of `anno_rda_extract` (both games whole) | `file_db`, `filedb_tree` | RDA of Anno 2070 (the user decides) |
-| Extraction | `anno_rda_extract extract --deps` (ten objects: "The extraction, compared (F17)") | the other switches of the command line, `extract_folders`, `extract_options`, `result_folder`; seen in the window by the W8 tours | maps as XML for the import of islands in Blender (`--filedb-reader`: needs FileDBReader and its two schemas, not on this PC; the user decides) |
+| Extraction | `anno_rda_extract extract --deps` (ten objects: "The extraction, compared (F17)") | the other switches of the command line, `extract_folders`, `extract_options`, `result_folder`; seen in the window by the W8 tours | nothing: the maps as XML for the import of islands in Blender (`--filedb-reader`) are `--islands-xml` since 2026-12-29 |
 | Names | `part_titles` (236,664 names), `exploded_names` | `near_names`, `people_names`, `sequence_names` | nothing |
 | Sounds | what plays, for ten objects of each game (F18) | all 18: `sounds_*`, `sound_*`, `emitter_*`, `wwise_*`, `actor_sounds`, `sequence_sounds`, `viewer_sound` | nothing |
 | Export | `package_glb` (six objects, places of 61,636 entries), `glb_animation` (1,173 clips), `material_params` (1,444 materials) | `rdm_glb`, `glb_materials`, `glb_accessors`, `dds_mips`, `dds_packed` | the colours of the corners (`C4b`), told in the file: no Blender script reads them |
@@ -1405,7 +1410,7 @@ own), the menu Sound (3D view).
 4. **A box after every GLB.** Rust always shows "The model is exported" with what is in it. Python does so only when something is missing or to be
    told; else the line at the bottom says "Model exported: … in …". The row "GLB is written" under "Questions and boxes" says SAME: true for
    the words, not for when it comes.
-   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: as in Python.
+   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, seen on 2026-12-29 (`w7_glb117`): the box names what a GLB cannot hold; the line at the bottom, for an object that loses nothing, was not seen.
 5. **MENDED 2026-12-27 (archives chat, comes with the package after v0.0.11), `flat` in `rust/export/src/any.rs`:** counted from the heads of all .dds of both games
    (117: 133,973, 1800: 186,637, older copies in it): cubes, volumes, arrays, halves, floats, BC6H and uneven sides become a picture of their first
    side or layer, as with texconv. 21 samples compared with it: 15 at most 1 of 255 apart; four on purpose (signed waves shown around grey, two; a
@@ -1415,7 +1420,7 @@ own), the menu Sound (3D view).
    texconv makes a flat picture of them. In Anno 1800 that is about 30 of 160,000 (table in `ANNO1800-MGR-TextureManager.md`); not counted
    for Anno 117. **Window chat, 2026-12-27: point 4 of the open list: taken by the archives chat (mail of 15:14, `rust/export/src/images.rs`).**
 6. A sound file: the button Play has the keyboard at once in Python, so Space plays. In Rust one presses Tab until the ring is on it.
-   Mended 2026-12-27, in the main chat's copy, tested by 983 tests (eight parts of the program together), not seen in the window: Space plays the sound that is open.
+   Mended 2026-12-27, in the main chat's copy, tested by 983 tests (eight parts of the program together), seen in the window on 2026-12-29 (`w6_mended18`, `w7_glb117`): Space plays the sound that is open.
 
 ### Extract
 
@@ -1551,7 +1556,7 @@ of the pictures; of the other four the look in Blender.
 | At the end | stops; Play begins again | the same | SAME |
 | No sound output | "No sound output" | the same | SAME |
 | It cannot be read | the page without a preview | "It cannot be played: …" | DIFFERS on purpose |
-| Space | plays | after Tab; mended, see 6 | SAME, not seen in the window |
+| Space | plays | after Tab; mended, see 6 | SAME, seen on 2026-12-29 |
 | Export | the .wem as it is, by Extract | the same; neither writes a WAV | SAME |
 
 ### What an extraction leaves on the disk
@@ -1563,7 +1568,7 @@ of the pictures; of the other four the look in Blender.
 | after Stop | cut off where the program was ended | whole | BETTER IN RUST |
 | a deleted file with "Only what patches changed" | archive "patches" | the archive that deletes it | MORE IN RUST |
 | `_extract.log` | goes on from run to run, with the time | the same; a line for each archive, see 3 | SAME but for the time each took |
-| `_a7m\<map>\` | the files inside; an .xml beside some with FileDBReader | the files inside; since 2026-12-29 the library also writes `rd3d.xml` and `gamedata.xml` (`islands_with_xml`), no switch or button calls it yet | see "The maps as XML for Blender" in `docs/shared/fixes/assets-and-packages.md` |
+| `_a7m\<map>\` | the files inside; an .xml beside some with FileDBReader | the files inside; since 2026-12-29 also `rd3d.xml` and `gamedata.xml` with the switch "Islands also as XML for Blender (large)" | see "The maps as XML for Blender" in `docs/shared/fixes/assets-and-packages.md` |
 | Pictures | beside the .dds, same name | the same | SAME |
 | `_checksums.sha1` | only by Write checksums | the same | SAME |
 | Half files after Stop | can stay (`….tmp`) | none | BETTER IN RUST |
@@ -1817,7 +1822,7 @@ Python: `gui.json`, written when it closes. Rust: `program.txt` in the same fold
 | `extract_more_options`, `show_expert_tools` | `more options`, `more tools` | no | 5 |
 | `card_sections` | `card sections` | no | 5 |
 | `extract`: mode, overwrite, profile, ext, skip_ext, verify, dry_run, open_after, changed_only, by_game | all kept | yes | SAME |
-| `extract`: convert, alpha, delete_dds, unpack_a7m | all kept | no | 5 |
+| `extract`: convert, alpha, delete_dds, unpack_a7m | all kept; besides them `maps as xml` | no | 5 |
 | `controls_hint_shown` | none: how to turn and move stands in the Details bar and in the list of keys; not over the first model | no | belongs to the 3D view |
 | `blender_addon` | none: it looks at the add-on itself (`addon` in `blender.rs`) | no | NOT NEEDED |
 | `fc_converter` | nothing in `app/` was found that reads it | no | left over |
@@ -1849,10 +1854,10 @@ By reading, and by a script that looked for each text of a Python tooltip in `ru
    Rust itself says went wrong, not Python's four kinds of lines.
 3. **The hint of a filter that is on** lacks its value: Python "{the whole folder or archive}" and below it "Click to show everything again.", Rust only the
    second line. The button itself shows only the last folders in both.
-   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: the value stands in the hint.
+   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, seen in the window on 2026-12-29 (`w6_mended18`, `w6_mended117`): the value stands in the hint.
 4. **The hint of the choice of the game:** Python tells the name and the folder of the game once one was chosen there, Rust always "Game shown. Another
    folder: ☰ > Games and programs". Two folders of one game have the folder's name in the list in Rust.
-   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: the hint has name and folder.
+   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, seen in the window on 2026-12-29 (`w6_mended18`, `w6_mended117`): the hint has name and folder.
 5. **A hint goes when the mouse moves onto it** in Rust (it lets the mouse through, `NOT_ACTIVE`); in Python it stays while the mouse is on it. **Written 2026-12-27 by the window chat (its hand-in one, 392 tests; not seen with a real mouse, a tour has none): the hint takes the mouse, stays while it is on it, goes 150 ms after it left both, and at a click.**
 6. **Words** ("Hints, word for word"): seven hints say it in other words.
 
@@ -1938,6 +1943,8 @@ full stop. Changed for that, and other than in Python:
 | The bar under the picture | Play or pause alone; one step only by the keys Left and Right | also a button for one step on, that holds there (W17) |
 | The asset list | one list of all assets | also "Build menu": the region, its tiers and categories, and the production chains, as `anno_files::build_menu` reads them (W16) |
 | Asset list | no build menu | "Build menu" shows it with the game's icons: tiers, what stands in them, and each chain as a graph with arrows; "List" has the same as rows, and a search too (W16) |
+| The graph of a chain | none | each icon says how many of it one last building needs; Anno 1800: switches for silo or tractor barn, silo for fertilizer and electricity change the numbers; Anno 117 offers none and says why (W22, `desk/chain.rs`) |
+| The card | nothing of the kind | "Materials": how many of them the game itself ships without a texture, in one colour (W23); "Productivity" under "Work area" (W21) |
 | Info, card | nothing about the ground of a building | "Stands on", "Comes with", "Modules on" and "Work area" (W16) |
 | View | nothing about what belongs to a building | also "Fields and modules" and "Work area and trees", grey with the reason where a building has none (W15, W18) |
 | View | - | "Lay out its modules": the user lays them on the build grid of the game (Anno 1800: over the walls), which its rules allow or refuse (`anno_files::plot`; without a radius a module has to touch the building or one that does); R turns by a quarter, in Anno 117 by an eighth, and the grid turns too; "As I laid it out" shows that again; kept in `layouts.txt` beside the settings (W20) |
@@ -2168,7 +2175,7 @@ blendercheck, blender-check: `named <folder>`, and `lost` for the whole game.
 | `--tombstones delete`; `ignore` | what it does without a word; `--keep-deleted`; `report`: missing 3 |
 | `--keep-empty` | the same |
 | `--preserve-mtime` | `--keep-times` |
-| `--unpack-a7m` | `--islands`, always into `_a7m`; another folder: missing 4 |
+| `--unpack-a7m` | `--islands` (with the XML: `--islands-xml`), always into `_a7m`; another folder: missing 4 |
 | `--convert-to` png, jpg, bmp, tga; `--convert-alpha`; `--delete-dds` | `--convert`; `--alpha`; the same (jpeg is jpg) |
 | `--deps`; `--deps-quality` high, medium, low, all | `--object`; `--textures` full, medium, small, every |
 | `--no-space-check`, `--force` | `--force` |
@@ -2197,7 +2204,7 @@ blendercheck, blender-check: `named <folder>`, and `lost` for the whole game.
 | 2 | `--profile` several times, also `a,b` | the files of all of them together. In Rust the last one wins **without a word**: `--profile ui --profile islands` gives only islands | being built: they are joined |
 | 3 | `--tombstones report` | names what a patch took away and leaves it in the folder; `--keep-deleted` leaves it and says nothing | not needed: `--trial` counts it |
 | 4 | `--unpack-a7m <folder>` | the insides of the maps into another folder | not needed: move `_a7m` |
-| 5 | `--filedb-reader` | gamedata.data and rd3d.data of the maps as XML for the import of islands in Blender | the user decides: see **Open** in the row |
+| 5 | `--filedb-reader` | gamedata.data and rd3d.data of the maps as XML for the import of islands in Blender | done 2026-12-29: `--islands-xml`, and a switch on the Extract page |
 | 6 | the words for files with blendercheck, check, hash, info, overwrites, diff | the question only about some files or archives; Rust says no to them, except for `folder`, `sizes`, `find` | not needed: `named` for one object is `object <cfg>`, the others are about the whole game |
 | 7 | `--list-installs` | all games of the series that it found | being built by the main chat |
 | 8 | `--with-sidecar` of hash | sums also for `_a7m`; Rust leaves that folder out and does not say so | not needed; being built: a line that says so |

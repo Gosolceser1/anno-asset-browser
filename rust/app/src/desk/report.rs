@@ -134,7 +134,8 @@ pub fn islands(own: &Islands, is_trial: bool) -> Vec<String> {
     let what = if is_trial { "would unpack" } else { "unpacked" };
     let [files, maps] = [own.files, own.maps].map(thousands);
     let told = format!("{what}  {files} files of {maps} maps, {}, into {FOLDER}", size(own.bytes));
-    [String::new(), told].into_iter().chain(problems(&own.failed)).collect()
+    let xml = (own.xml > 0).then(|| format!("and      {} of them as XML too", thousands(own.xml)));
+    [String::new(), told].into_iter().chain(xml).chain(problems(&own.failed)).collect()
 }
 
 /// What was written of one archive.

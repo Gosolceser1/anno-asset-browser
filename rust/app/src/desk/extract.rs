@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, Once};
 use std::time::Duration;
 
 use anno_export::images::Way;
-use anno_files::extract::islands::islands;
+use anno_files::extract::islands::{islands, islands_with_xml};
 use anno_files::extract::{
     Choice, Existing, Heard, Order, PROFILES, Pictures, Report, Whole, check, free_on, needs,
     run_told, sizes,
@@ -63,6 +63,7 @@ pub const VERIFIES: usize = 2;
 pub const ISLANDS: usize = 3;
 pub const DELETES: usize = 4;
 pub const LISTS: usize = 5;
+pub const MAPS_XML: usize = 6;
 /// The textures of an extraction stay as they are.
 pub const STAYS: &str = "keep .dds";
 pub(super) const DEPTH: usize = 2; // of the folders whose sizes are told
@@ -139,7 +140,7 @@ pub struct Extract {
     pub existing: Cell<usize>,
     /// 0: none, then the `PROFILES`.
     pub profile: Cell<usize>,
-    pub switches: [Cell<bool>; 6],
+    pub switches: [Cell<bool>; 7],
     pub only_changed: Cell<bool>,
     pub pictures: Cell<usize>,
     pub shows_files: Cell<bool>,
@@ -211,7 +212,8 @@ impl Extract {
             (converts, textures.as_str()),
             (converts && self.page_alpha.get() > 0, alpha.as_str()),
             (converts && self.is_on(DELETES), "deletes .dds"),
-            (self.is_on(ISLANDS), "unpacks .a7m islands"),
+            (self.is_on(ISLANDS) && !self.is_on(MAPS_XML), "unpacks .a7m islands"),
+            (self.is_on(ISLANDS) && self.is_on(MAPS_XML), "unpacks .a7m islands with XML"),
             (self.is_on(VERIFIES) && !self.is_on(TRIAL), "verifies files"),
         ];
         let names: Vec<_> = names.into_iter().filter(|own| own.0).map(|own| own.1).collect();
@@ -267,6 +269,17 @@ fn folder_of((to, files): &Made) -> PathBuf {
     files.iter().filter_map(place).reduce(common).unwrap_or_else(|| to.clone())
 }
 
+/// What of the maps is written besides the maps themselves.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Inside {
+    #[default]
+    Nothing,
+    /// The files inside.
+    Files,
+    /// And of two of them the .xml that Blender imports.
+    WithXml,
+}
+
 /// What is to be written, and what is to be told of it.
 #[derive(Debug)]
 pub(super) struct Wanted {
@@ -274,8 +287,7 @@ pub(super) struct Wanted {
     pub verifies: bool,
     pub lists: bool,
     pub way: Option<Way>,
-    /// The files inside the maps too.
-    pub islands: bool,
+    pub islands: Inside,
     /// Only what these objects or folders need, with these of their textures.
     pub object: Option<(Vec<String>, Pictures)>,
 }
@@ -462,8 +474,12 @@ fn after(
         has_problems |= !checked.is_clean() && !is_stopped;
     }
     let mut inside = 0;
-    if own.islands && !is_stopped {
-        let found = islands(game, order, &works.stop, |own| works.goes(own))?;
+    if own.islands != Inside::Nothing && !is_stopped {
+        let goes = |own| works.goes(own);
+        let found = match own.islands {
+            Inside::WithXml => islands_with_xml(game, order, &works.stop, goes)?,
+            _ => islands(game, order, &works.stop, goes)?,
+        };
         lines.extend(report::islands(&found, order.is_trial));
         inside = found.files;
         has_problems |= !found.failed.is_empty();
@@ -717,7 +733,11 @@ impl State {
             verifies: own.is_on(VERIFIES) && !is_trial && is_whole,
             lists: own.is_on(LISTS),
             way: own.way(),
-            islands: own.is_on(ISLANDS),
+            islands: match (own.is_on(ISLANDS), own.is_on(MAPS_XML)) {
+                (false, _) => Inside::Nothing,
+                (true, false) => Inside::Files,
+                (true, true) => Inside::WithXml,
+            },
             object: None,
             order: Order {
                 to,
@@ -835,7 +855,8 @@ impl State {
         let made = (to.clone(), roots.clone());
         let object = Some((roots, pictures));
         let order = Order { to, removes_deleted: true, ..Order::default() };
-        let wanted = Wanted { order, verifies: false, lists, way: None, islands: false, object };
+        let wanted =
+            Wanted { order, verifies: false, lists, way: None, islands: Inside::Nothing, object };
         let line = command::line(&shelf.game.folder, &wanted);
         self.starts(&format!("extract {}", own.lead.name), &line, Some(made), move |works| {
             extracts(&shelf, &wanted, works)
@@ -858,8 +879,14 @@ impl State {
         };
         let lists = self.extract.is_on(LISTS);
         self.extract.shows_files.set(lists);
-        let wanted =
-            Wanted { order, verifies: false, lists, way: None, islands: false, object: None };
+        let wanted = Wanted {
+            order,
+            verifies: false,
+            lists,
+            way: None,
+            islands: Inside::Nothing,
+            object: None,
+        };
         let line = command::line(&shelf.game.folder, &wanted);
         let made = Some((to, picked));
         let work = move |works: &Works| extracts(&shelf, &wanted, works);
@@ -1294,13 +1321,14 @@ const OF_GAME: [(Field, &str); 3] =
     [(Field::Folders, "folders"), (Field::LeaveOut, "left out"), (Field::Archives, "archives")];
 const OF_BOTH: [(Field, &str); 2] =
     [(Field::Types, "file types"), (Field::LeaveOutTypes, "file types left out")];
-const SWITCHES: [(usize, &str); 6] = [
+const SWITCHES: [(usize, &str); 7] = [
     (OPENS, "open the folder when done"),
     (TRIAL, "trial run"),
     (VERIFIES, "verify extracted files"),
     (ISLANDS, "unpack islands"),
     (DELETES, "delete .dds after converting"),
     (LISTS, "list every file"),
+    (MAPS_XML, "maps as xml"),
 ];
 
 #[cfg(test)]
@@ -1347,5 +1375,9 @@ mod tests {
         assert_eq!(own.changed(), told);
         own.switches[ISLANDS].set(true);
         assert!(own.changed().contains(" · unpacks .a7m islands · "));
+        own.switches[MAPS_XML].set(true);
+        assert!(own.changed().contains(" · unpacks .a7m islands with XML · "));
+        own.switches[ISLANDS].set(false);
+        assert_eq!(own.changed(), told);
     }
 }
