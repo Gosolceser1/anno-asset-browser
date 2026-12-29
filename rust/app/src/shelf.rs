@@ -7,6 +7,7 @@ use anno_files::catalogue::{Catalogue, Thing};
 use anno_files::clock::Clock;
 use anno_files::extract::{self, Named, named_by};
 use anno_files::game::{Game, Which};
+use anno_files::layouts::Layouts;
 use anno_files::modules::Owners as Modules;
 use anno_files::mounts::Mount;
 use anno_files::options_menu::Menu;
@@ -26,7 +27,6 @@ use crate::front::Told;
 use crate::graphics::Graphics;
 use crate::model::{Model, is_mirrored};
 use crate::opening_times;
-use crate::owned;
 use crate::planned;
 use crate::plays::Picks;
 use crate::project;
@@ -56,6 +56,8 @@ pub struct Shelf {
     thrown: OnceLock<Thrown>,
     /// Which buildings have modules, once an object was opened.
     modules: OnceLock<Result<Modules, String>>,
+    /// Where they stand beside their building, each source once it is asked for: `farms::layouts`.
+    pub layouts: Layouts,
     /// The graphics settings, as the game has them and as they were changed here.
     pub graphics: Mutex<Graphics>,
     /// The options menus of the game, once they have been read.
@@ -127,6 +129,7 @@ impl Shelf {
             sounds,
             thrown,
             modules,
+            layouts: Layouts::default(),
             graphics,
             menus,
             plans,
@@ -249,8 +252,7 @@ impl Shelf {
             }
             let ends = [model.low, model.high];
             let mirrored = is_mirrored(self.game.which);
-            let mut about = CardFacts::of(file, &model.plays.markers, ends, mirrored, &self.game);
-            about.shape.extend(owned::fact(self, file));
+            let about = CardFacts::of(file, &model.plays.markers, ends, mirrored, &self.game);
             model.plays.about = Arc::new(about);
             model.plays.region = self.region(file);
             opening_times::took("facts for the card");

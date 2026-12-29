@@ -7,6 +7,7 @@ mod ask;
 mod asked;
 mod bars;
 mod blender;
+mod build_menu;
 mod caches;
 mod card;
 mod census;
@@ -19,6 +20,7 @@ mod emblem;
 mod export;
 mod extract;
 mod extract_page;
+pub mod farms;
 mod fields;
 mod filters;
 mod find;
@@ -296,6 +298,10 @@ enum News {
     Shown(String, Result<(Plays, bool), String>),
     /// What the game says of that file.
     Facts(String, Box<about::Told>),
+    /// Whether the game ships it with its fields and modules.
+    Farm(String, farms::Known),
+    /// What the player of that game can build.
+    BuildMenu(Arc<Shelf>, Result<Arc<anno_files::build_menu::Menu>, String>),
     /// How large what is in the picture is, and its triangles.
     Measures([String; 2]),
     /// Which part was clicked, and whether some are hidden.
@@ -432,6 +438,13 @@ struct State {
     tell: Sender<Told>,
     wants: Sender<Wanted>,
     asks_facts: Sender<Asked>,
+    asks_farm: Sender<farms::Asked>,
+    /// The object that was asked about, and the answer.
+    farm: RefCell<(String, farms::Known)>,
+    /// The list shows the build menu of the game, and which region of each game.
+    is_built: Cell<bool>,
+    region: Cell<[usize; 2]>,
+    built: RefCell<Vec<(Which, build_menu::Read)>>,
     asks_piece: Sender<piece::Asked>,
     /// What the card says of a piece; None: it is about the whole object.
     piece: RefCell<Option<Box<piece::Shown>>>,
@@ -727,6 +740,9 @@ impl Desk {
         let (asks_facts, asked) = mpsc::channel();
         let by = reporter.clone();
         thread::spawn(move || about::reads(&asked, &by));
+        let (asks_farm, asked) = mpsc::channel();
+        let by = reporter.clone();
+        thread::spawn(move || farms::reads(&asked, &by));
         let (asks_piece, asked) = mpsc::channel();
         let by = reporter.clone();
         thread::spawn(move || piece::reads(&asked, &by));
@@ -773,6 +789,7 @@ impl Desk {
             is_favorite: false,
             trail: [false; 2],
             which: None,
+            farm: farms::Known::Nothing,
             wishes,
         };
         let dpi = unsafe { GetDpiForWindow(window) } as i32;
@@ -781,6 +798,11 @@ impl Desk {
             tell,
             wants,
             asks_facts,
+            asks_farm,
+            farm: RefCell::default(),
+            is_built: Cell::new(false),
+            region: Cell::default(),
+            built: RefCell::default(),
             asks_piece,
             smalls: strip::Smalls::default(),
             piece: RefCell::default(),
@@ -1227,6 +1249,9 @@ impl State {
         // An object that has only effects has one triangle for the camera, that counts as none.
         let has_mesh = is_shown && plays.parts.iter().any(|own| own.triangles() > 0);
         let has_time = is_shown && plays.loops.is_some();
+        let farm = self.farm.borrow();
+        let is_asked = object.as_ref().is_some_and(|own| own.file == farm.0);
+        let farm = if is_asked { farm.1 } else { farms::Known::Nothing };
         let may_have = |own: &Object| has_model(&own.file) && !own.is_shown && own.why.is_empty();
         let saves_model = has_mesh || object.as_ref().is_some_and(may_have);
         menus::Now {
@@ -1238,6 +1263,7 @@ impl State {
             is_favorite,
             trail,
             which,
+            farm,
             ..self.now.get()
         }
     }
@@ -1733,6 +1759,17 @@ impl State {
         }
     }
 
+    /// Whether the switch "Fields and modules" is of use for it.
+    fn asks_farm(&self, own: &Object) {
+        let shelf = self.shelf_of(own.which).filter(|_| own.file.ends_with(".cfg"));
+        let known = if shelf.is_some() { farms::Known::Asked } else { farms::Known::Nothing };
+        self.farm.replace((own.file.clone(), known));
+        if let Some(shelf) = shelf {
+            // Its thread is there as long as this window.
+            let _ = self.asks_farm.send((shelf, own.file.clone()));
+        }
+    }
+
     /// The card stands in the picture while the exploded view is on.
     fn lay_card(&self, picture: Rect) {
         let object = self.object.borrow();
@@ -2128,7 +2165,11 @@ impl State {
         let is_there =
             self.shelf().is_some_and(|own| own.whole.get().is_some() || self.is_empty.get());
         let is_unread = self.which.get().is_some_and(|own| self.unread.borrow().contains(&own));
-        let says = if is_there || !self.list.is_empty() {
+        let says = if self.is_built.get() && self.list.is_empty() {
+            let (built, which) = (self.built.borrow(), self.which.get());
+            let own = built.iter().find(|own| Some(own.0) == which);
+            build_menu::waits(which, own.map(|own| &own.1)).into()
+        } else if is_there || !self.list.is_empty() {
             self.list.counted()
         } else if is_unread {
             "the game's files could not be read".into()
@@ -2153,7 +2194,18 @@ impl State {
         places.search = Rect { left: left + 7, right: field.right - 7, top, bottom };
         line.top += high + 5;
         (line.left, line.right) = (left, right);
+        let is_built = self.is_built.get();
+        let ways = [("All assets", false), ("Build menu", true)];
+        let ways = ways.map(|(own, to)| (own, Does::Builds(to), is_built == to));
+        line.segments(&ways, theme.line);
+        line.top += high + 5;
+        (line.left, line.right) = (left, right);
         let choice = line.letters(16, 35);
+        if is_built {
+            line.put_wide(Kind::Choice, &self.region_named(), Some(Does::Regions), right - left);
+            line.top += high;
+            return self.lay_rows(line, places, whole);
+        }
         line.put_wide(
             Kind::Choice,
             self.filters.kind().map_or("Custom", |own| KINDS[own].0),
@@ -2212,6 +2264,13 @@ impl State {
                 line.top += high;
             }
         }
+        self.lay_rows(line, places, whole);
+    }
+
+    /// The rows of the list and what is under them, from the *line* on.
+    fn lay_rows(&self, mut line: bars::Line, places: &mut Places, whole: Rect) {
+        let letters = line.letters;
+        let (left, right, high) = (whole.left + 8, whole.right - 8, letters.high);
         let bar = letters.scaled(96) / 10 + 1;
         let foot = whole.bottom - 7 - high;
         let list = Rect { left, top: line.top + 6, right: right - bar, bottom: foot - 6 };
@@ -2340,6 +2399,7 @@ impl State {
             }
             drop(installs);
             self.shelves.borrow_mut().retain(|own| own.which() != which);
+            self.built.borrow_mut().retain(|own| own.0 != which);
             self.object.replace(None);
         }
         self.opens(which);
@@ -2405,6 +2465,7 @@ impl State {
         let Some(which) = self.which.get() else { return };
         if self.reads.borrow().is_empty() {
             self.shelves.borrow_mut().clear();
+            self.built.borrow_mut().clear();
             self.opens(which);
         }
     }
@@ -2422,8 +2483,53 @@ impl State {
         text_of(self.search.get())
     }
 
+    /// What the region is called whose build menu is listed.
+    fn region_named(&self) -> String {
+        let name = self.with_region(|_, own| own.name.clone());
+        name.unwrap_or_else(|| "Region".into())
+    }
+
+    /// The region that is chosen of the game that is open, once its menu is read, and its number.
+    fn with_region<T>(
+        &self,
+        does: impl FnOnce(&anno_files::build_menu::Menu, &anno_files::build_menu::Region) -> T,
+    ) -> Option<T> {
+        let which = self.which.get()?;
+        let built = self.built.borrow();
+        let own = built.iter().find(|own| own.0 == which)?.1.as_ref()?.as_ref().ok()?;
+        let at = self.region.get()[usize::from(which == Which::Anno117)];
+        Some(does(own, own.regions.get(at)?))
+    }
+
+    /// Fill the list with the build menu, or have it read.
+    fn lists_menu(&self) {
+        let (asked, begins) = (self.asked(), Instant::now());
+        self.is_empty.set(false);
+        self.meant.take();
+        if let Some(shelf) = self.shelf() {
+            let which = shelf.which();
+            let is_known = self.built.borrow().iter().any(|own| own.0 == which);
+            if !is_known {
+                self.built.borrow_mut().push((which, None));
+                build_menu::reads(shelf, self.reporter.clone());
+            }
+        }
+        let rows = self.with_region(|_, own| build_menu::answers(build_menu::rows(own), &asked));
+        let is_read = rows.is_some();
+        let rows = rows.unwrap_or_default();
+        if is_read {
+            journal::tells(&format!("build menu: {} rows in {:.0?}", rows.len(), begins.elapsed()));
+        }
+        self.is_empty.set(is_read && rows.is_empty());
+        self.list.takes_menu(rows, !asked.trim().is_empty());
+        self.lay_out();
+    }
+
     /// Fill the list with what answers to the search.
     fn lists(&self) {
+        if self.is_built.get() {
+            return self.lists_menu();
+        }
         let (asked, begins) = (self.asked(), Instant::now());
         let shelf = self.shelf();
         let example = shelf.as_ref().and_then(|own| filters::example(own.game.archive_names()));
@@ -2468,6 +2574,12 @@ impl State {
             own => format!("Nothing found for “{own}”"),
         };
         let meant = self.meant.borrow();
+        if self.is_built.get() {
+            let detail = format!("It is not in the build menu of {}.", self.region_named());
+            let button = (Kind::Accent, "Search all assets".into(), Does::Builds(false));
+            page.start(free, (&title, &detail), &[button], &[]);
+            return;
+        }
         let is_limited = !asked.is_empty() && !self.filters.value(TYPES).is_empty();
         let (detail, buttons) = if !meant.is_empty() {
             let own = meant.iter().enumerate();
@@ -2525,6 +2637,9 @@ impl State {
     /// Show that; it is read in another thread.
     fn shows(&self, own: Option<Chosen>) {
         if own.is_none() {
+            if let Some(why) = self.list.why_not() {
+                self.say(why);
+            }
             return self.lay_out(); // a title was chosen: the button says how many files that is
         }
         self.redraw();
@@ -2539,6 +2654,10 @@ impl State {
         let which = shelf.which();
         if lead.section == leads::OTHERS {
             lead.name = leads::called(&shelf, &file);
+        } else if lead.section.is_empty() {
+            // A row of the build menu knows its name and its picture, and not all of its files.
+            let Lead { name, icon, guid, .. } = lead;
+            lead = Lead { name, icon, guid, ..leads::of(&shelf, &file) };
         }
         self.trails.borrow_mut().opens(which, &file);
         unsafe { SetTimer(self.window.get(), VISITED, trail::COUNTS_AFTER_MS, null()) };
@@ -2611,6 +2730,13 @@ impl State {
                     self.about.hears(&file, *told);
                     self.lay_out();
                 }
+                News::Farm(file, own) => {
+                    let mut farm = self.farm.borrow_mut();
+                    if farm.0 == file {
+                        farm.1 = own;
+                    }
+                }
+                News::BuildMenu(shelf, own) => self.hears_menu(&shelf, own),
                 News::Images(file, found) => {
                     self.images.hears(&file, *found);
                     self.lay_out();
@@ -3055,6 +3181,7 @@ impl State {
             Ok(()) => {
                 if !self.plays.borrow().is_same {
                     self.rests.set(false);
+                    self.asks_farm(&own);
                 } else if self.rests.get() {
                     self.sounds.tell(Order::Rests(true)); // it holds their new ones too
                 }
@@ -3168,8 +3295,30 @@ impl State {
         self.say(format!("{} {how} a favorite", own.lead.name));
     }
 
+    fn hears_menu(
+        &self,
+        shelf: &Arc<Shelf>,
+        own: Result<Arc<anno_files::build_menu::Menu>, String>,
+    ) {
+        let which = shelf.which();
+        // The game was read anew meanwhile: another answer is on its way.
+        if !self.shelf_of(which).is_some_and(|own| Arc::ptr_eq(&own, shelf)) {
+            return;
+        }
+        if let Err(why) = &own {
+            self.say(format!("The build menu could not be read: {why}"));
+        }
+        if let Some(of) = self.built.borrow_mut().iter_mut().find(|own| own.0 == which) {
+            of.1 = Some(own);
+        }
+        if self.is_built.get() && self.which.get() == Some(which) {
+            self.lists();
+        }
+    }
+
     /// Open the list at that *file*, whatever was searched or left out before.
     fn finds_in_list(&self, file: &str) {
+        self.is_built.set(false);
         self.is_listed.set(true);
         self.filters.lets_in(file);
         self.show_filters();
@@ -3332,6 +3481,7 @@ impl State {
                     self.keeps(crate::language::name(which), &name.unwrap_or_default());
                     // Only this game is read anew, also while the other one is on its way.
                     self.shelves.borrow_mut().retain(|own| own.which() != which);
+                    self.built.borrow_mut().retain(|own| own.0 != which);
                     self.opens(which);
                 }
             }
@@ -3353,6 +3503,32 @@ impl State {
                 let all = KINDS.iter().enumerate().filter(|own| there.contains(&own.0));
                 self.asks(does, &all.map(line).collect::<Vec<_>>());
             }
+            Does::Builds(to) => {
+                self.is_built.set(to);
+                self.lists();
+            }
+            Does::Regions => {
+                let at = self.which.get().map(|own| usize::from(own == Which::Anno117));
+                let shown = at.map(|own| self.region.get()[own]);
+                let lines = self.with_region(|own, _| {
+                    let all = own.regions.iter().enumerate();
+                    let line = |(at, own): (usize, &anno_files::build_menu::Region)| {
+                        Line::choice(own.name.as_str(), Some(at) == shown, Does::Region(at))
+                    };
+                    all.map(line).collect::<Vec<_>>()
+                });
+                if let Some(lines) = lines {
+                    self.asks(does, &lines);
+                }
+            }
+            Does::Region(to) => {
+                if let Some(which) = self.which.get() {
+                    let mut own = self.region.get();
+                    own[usize::from(which == Which::Anno117)] = to;
+                    self.region.set(own);
+                }
+                self.lists();
+            }
             Does::OfKind(kind) => {
                 self.filters_by(TYPES, &KINDS[kind].1.join(","));
             }
@@ -3371,6 +3547,7 @@ impl State {
             }
             Does::ClearFilters => {
                 self.filters.clear();
+                self.is_built.set(false);
                 self.show_filters();
                 self.list.paths.set(false);
                 self.list.flat.set(false);
@@ -4444,6 +4621,9 @@ impl State {
             }
             let chosen = self.list.press(y, &place, line, is_twice);
             if chosen.is_none() {
+                if let Some(why) = self.list.why_not() {
+                    self.say(why);
+                }
                 // A title turned and other rows may be under the mouse now, or none is there: a
                 // pull from here would choose what nobody meant.
                 return self.lay_out();
@@ -4518,6 +4698,7 @@ impl State {
                 own @ (Does::Menu
                 | Does::Games
                 | Does::Kinds
+                | Does::Regions
                 | Does::Choices(_)
                 | Does::More
                 | Does::ImageKinds

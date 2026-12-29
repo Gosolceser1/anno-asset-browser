@@ -259,7 +259,9 @@ User: "every farm has farmfields and every building that have extensions to make
 - NOT SAID by the data, so told as "no limit in the data": the wings of the Palace, the oil pumps (101331, 1010561), the gas pump (112690).
 - ADDED: the card says "Owns: up to 72 Potato Field, ..." and a click copies every module with its GUID and files; the Debug report and `--ask object <game> <cfg>`
   list the same (`rust/app/src/owned.rs`). Data that cannot be read is said there as NOT FOUND; that line was not run on damaged data.
-- NOT DONE: which item fits into which zoo, museum or garden; the unit of `ModuleBuildRadius`, which is told as the number it is.
+  Since 2026-12-28 that is the line "Modules" at the top of the card and in the panel "Info", instead of the shorter one that stood there; "Owns" under "Model"
+  is gone. CHECKED with the lists of both games: 61 objects of Anno 1800 and 45 of Anno 117 say it once.
+- NOT DONE: which item fits into which zoo, museum or garden; the unit of `ModuleBuildRadius`, which is told as the number it is. **confirmed 2026-12-28 (job 104):** the unit is **tiles** in both games (1 unit = 1 tile = 1.0 world position). Anno 117: measured from the owner object position `(f[+0x9c],f[+0xa4])` to the centre of the candidate module's footprint tile rect +0.5, using `R_eff = ModuleBuildRadius + max(trunc(max(w,h)/2))`; Anno 1800: from owner Position `(f[+0x40],f[+0x48])` to candidate footprint tile centres `(x+0.5,z+0.5)`, allowed iff at least half the candidate rect cells are inside `R²`. Details: `docs/anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md` Job 104 (b) and `docs/anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md` Job 104 (c).
 
 **Where the games themselves put them (F30b, 2026-12-28).** `rust/files/src/layouts.rs` reads whole farms as they are shipped:
 `Layouts::of(game, owners, cfg)` gives each with its modules, the `.cfg`, place and turn of each (`file`, `beside`), and the
@@ -276,9 +278,73 @@ borders of the drawn fields.
 - FOUND IN THE DATA, not in the exe: a building tells its modules in `ModuleOwner/BinArray` as steps from one object number to the next (less 1;
   the last entry is none). All 612 modules of `scenario03_l_04` with the part `BuildingModule` and all 1,353 of the cities are named that way, none twice, and no number leads nowhere.
 - `Direction` against `Mesh/Orientation`: the same turn for all 22,920 upright objects of the maps of Anno 1800 and all 259,436 of Anno 117.
-- INFERRED: `Variation` is the place in the list of looks (none is larger than its list); `Dir` of a stamp turns as `Direction` does.
+- `Variation` is the place in the asset's list of looks, from 0. The function that gives an asset its look takes that entry; a number past the end
+  counts on from the start: place = `Variation` modulo the number of looks (unsigned). Anno 1800 0x140ca60e0 (at 0x140ca618e), Anno 117 0x143794ac0 (at
+  0x143794b51), jobs 96 (e) and 97 (e), confirmed 2026-12-28. `layouts.rs` uses it to say which `.cfg` stands there; it reads nothing of this in the exe.
+  Found again: Anno 1800 in the getter of `Object/Variations`, property 345; Anno 117 property 409. A skin has a list of its own, without the modulo.
+  CHECKED 2026-12-28: no module of a shipped layout or of 33 saved games has a number past the end, so nothing looks different today.
+- `Dir` of a stamp turns as `Direction` does, was INFERRED, PROVEN for Anno 1800 2026-12-28 (`checks`, and read again here). 0x140b45af0 to 0x140b45bc1 puts
+  down each thing that a stamp holds, with a = the turn that the stamp is laid with: place = (x cos a - z sin a, x sin a + z cos a) + the place of the stamp
+  + 0.5 of a tile on both axes; turn = a + `Dir`, brought to the next quarter: floor((turn + pi/4) / (pi/2)) x pi/2. `Layout::beside` leaves the rounding out,
+  because all modules of the shipped stamps stand by quarters already (the test looks). Not read for Anno 117, which ships no stamp.
 - NOT KNOWN: which quarter of a tile each of its four bits is, and which pieces the game puts into a drawn field (job 97). The 6 cattle modules of
   `scenario03_storyisland_04` name no building and no building names them, so they are left out.
+
+**From saved games (F35, 2026-12-28).** Yes: `layouts::saved(file, owners)` reads a player's own save (`.a7s`, `.a8s`) with the reader that
+was made for the cities of Anno 117, and gives the same `Layout`s. Nothing in the window calls it yet.
+
+- CHECKED with the 33 saves on this computer, read only (sizes and times of the files unchanged): all are read, 0.8 s each in Anno 1800
+  (40,000 objects) and 0.08 s in Anno 117. No object number stands twice, every module that is named is there, and every one has its file.
+- Anno 1800, 29 saves: up to 24 buildings of 5 kinds in one, 9 kinds in all: grain, hop, potato, sheep, pig, cotton, hibiscus and goat farm, and the
+  heavy industry of the New World. Except for the potato farm none of these is in a shipped layout.
+- Anno 117, 4 small saves: no building with modules in them. Only the shipped cities show that this works for Anno 117.
+- A save holds the buildings of all who play in it. Whose a building is, is not told; nobody has looked for it.
+- No palace, zoo or museum was in these saves: not seen yet, though they name modules in the same way (`ModuleOwner`).
+- Which saves the games ship: Anno 117 the three of its benchmark (`data/script/benchmark/*.a8s`, 5 to 8 MB, 761 buildings with modules, what `Layouts` has
+  today); Anno 1800 none, only the maps with finished islands.
+- NOT done: choosing among several layouts of one building.
+
+**Where the saves lie (F36a, 2026-12-28).** `Saves::read(game)` in `rust/files/src/saves.rs` takes the names from the exe of each game, and `all(documents)` lists what
+is there, with name, time and size, the newest first. Without one of the names it is None: NOT FOUND, and the window has to let the player choose a file.
+
+- Both games: `<documents>/<the game>/accounts/<account>/<profile>/<name>`, ending `.a7s` in Anno 1800 and `.a8s` in Anno 117. The file `accountdata`
+  beside the profiles has the same ending and is no save.
+- Anno 1800: 0x140a70e20 puts the folder of an account together (`accounts` at 0x140a70f64); 0x140a70cd0 names the account's own file (`accountdata` at
+  0x140a70d05, `.a7s` at 0x140a70d1a); the game's folder is the one of engine.ini (0x140a71800).
+- Anno 117: 0x143214560 names the game's folder, 0x143214830 puts `accounts` in; 0x1431143f0 makes the list of saves: it looks for the ending in that folder.
+- Found again by the texts `accounts` and `accountdata`. Our program reads all these names in the exe at run time and types none.
+- CHECKED on this computer: 29 and 4 saves found, as many as there are, in 1 ms. What a save holds takes 0.8 s to read in Anno 1800, so never in the thread
+  of the window, and one after the other.
+- Memory, the highest of the whole test process: the largest save of Anno 1800 here 724 MB, of which 615 MB are also needed without it (the lists of the game);
+  the three cities of Anno 117 1,127 MB instead of 241 MB, for each is about 100 MB unpacked.
+  Since F37 (2026-12-28) no longer: a map is read one object after the other (`filedb::visit`) and not as a tree of all its tags. Highest memory of the test
+  process, before and now: the three cities of Anno 117 1,124 and 334 MB (240 MB without them), the largest save of Anno 1800 723 and 616 MB (616 without
+  it); time 5.2 and 1.9 s, 0.8 and 0.45 s. After the reading 2 MB more than before it are in use (Anno 1800: 10). The layouts are the same, by a number made
+  of all that is in them: 761 of Anno 117, 18 of Anno 1800, 2 of that save.
+
+**The ground that a building and its modules take, and what they may stand on (F38, 2026-12-28).** `rust/files/src/footprints.rs`, both games, each by its own
+files; nothing is read in an exe. For the building plot: `Ground::read(cfg, game)` gives the tiles of one `.cfg`, `turned(quarters)` the four turns, `Rules::read(game)`
+what the assets say, and `Rules::piece(guid, files, spots, game)` all of it for a building or one of its modules. Nothing in the window calls it yet.
+
+- What was there already and is used: the outlines of the .ifo (`markers.rs`), whether the middle lies on a line (`work_area::is_whole`), the radius of the owner
+  (`modules.rs`), the spot (`whole_building.rs`). The quay (`quay_1800.rs`) has tiles of its own, for its pictures.
+- Shape: `BuildBlocker` of the .ifo, a tile is 1 x 1 and counts when its middle lies inside. All 54 + 45 buildings with modules and their 314 + 38 module files run
+  along the lines of the tiles, and all looks of one asset take the same number. Without ground: `harbor_main_01.cfg` of Anno 1800 alone.
+- Turned by `Direction` d: (x, z) to (x cos d - z sin d, x sin d + z cos d), in quarters.
+- What it may stand on: Anno 1800 `Building/TerrainType`, one of six (of 2,196 assets 1,889 Terrain, 185 Water_Including_Coast, 81 Coast, 16 Beach, 15
+  Terrain_Including_Beach, 10 Water_Excluding_Coast). Anno 117 `TerrainType2`, one or more (of 880: 745 NormalLand, 44 Water;Coast, 30 Coast, 21 Embankment, 20 Marsh, 11
+  Coast;NormalLand, 7 Water;Coast;NormalLand, 2 MarshStatic), and `CanBeBuildOnAreasWithState` (832 FullyClaimed).
+- `BuildingModule/PlazaSize`: above 0 many are laid in one go ("allows drag build of farmfields", says the game's own description in Anno 1800). What the number means is
+  not looked up. The fields of Anno 117 with a drawn border have no tiles of their own: their 609 pieces are put in by the game.
+- CHECKED with all farms that the games ship (`the_farms_of_the_games_stand_on_one_grid`): Anno 1800 1,972 modules and Anno 117 1,170 on one grid with their building, none
+  on another. Two fields of a corn farm of `scenario03_l_04` stand in the place of another one: the file has them twice. The modules look the same after half
+  a turn, so which way round is checked with the lopsided buildings of all maps: on another building stand 5 of 238 in Anno 1800 and 57 of 689 in Anno 117; turned the other way it
+  would be 14 and 470. Why those 5 and 57 do is not looked up.
+- INFERRED, Anno 117, not built: the slanted grid (`BuildModePlacement/AllowAQ00`, `AllowAQ10`; 11 assets, harbours, forbid both). 84 farms of the cities stand an eighth of a turn
+  to the map. Seen from them the lines are half the root of 2 apart, and a piece n tiles wide takes round(n x root of 2) steps: 2 tiles 3, 3 tiles 4, 4 tiles 6. So all their
+  176 modules lie on the lines and none on another. How the exe does it is not read.
+- Largest way from a tile of the building to the nearest of a module: 5 and 7 tiles with `ModuleBuildRadius` 7 and 8 in the cities of Anno 117, 5 and 2.2 with 7 and 9 in the
+  stamps of Anno 1800. That fits a radius in tiles, but proves neither the unit nor from where it counts.
 
 ## Which ground a building works on, and its trees (F33, 2026-12-28)
 
@@ -323,6 +389,16 @@ as `RegionID` calls them. The exe of Anno 1800 takes them from there too (0x140d
 - Anno 117: Roman 27743, Celtic 27744, Egyptian 149799, 80 % each, for `Forest`. NOT FOUND in the data: any plants for
   `Meadow`, `Beehive`, `Marsh` and `Embankment`; there the region says a percentage at most. What grows on such ground is
   what the island's own files put there.
+- **confirmed 2026-12-28 (job 103, Anno 117 raw `code`/`bytes`):** Region `Trees` has six enum-indexed entries
+  (`None, Forest, Meadow, Beehive, Marsh, Embankment`; reader `0x1427caa20`/`0x1427c9ea0`, tags `GUID`/`Prio`/
+  `PlantPercent`, config `+0xDC + i*12`, stride 12). The Anno 117 **work-area fill does not use `PlantPercent` or the
+  `0xB0BF` hash**: handler `0x14412d1b0` (event `0x1E678385:0x0F68E86E`) plants one tree on every whole tile whose four
+  quarter bits are all set in the free-area grid (`0x14372b0b0`), so density is 100 % of fully free whole tiles and rim
+  quarter tiles get none. Tree asset = `Trees[1]` (`Forest`) GUID (`0x142ccba20` reads config `+0xE8`). `PlantPercent` is
+  read only by the Tree Painter `0x142d3ae80` (hash `seed*0xB0BF + ((z<<16)+x)`, `% 100 < PlantPercent`) and preview
+  `0x143513790`. Formulas and bytes: `docs/shared/fixes/animation-and-feedback.md` "The woodcutter's trees, Anno 117
+  (job 103)". **WRONG, 2026-12-28 (job 103):** the sentence above can be read as if `PlantPercent` chose the density in
+  a 117 work area; it does not (in 1800 job 100 the free-area tick `0x140d5ca40` does use it).
 
 **The Tree Painter of Anno 1800** plants the same assets. Its lists are the `ConstructionCategory` assets 502338 (Moderate,
 seven kinds), 502339 (South America, five), 134880 (Arctic, one) and 134879 (Africa, two); the hut's asset does not point

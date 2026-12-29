@@ -53,6 +53,9 @@ pub fn about(does: Does) -> &'static str {
         }
         Does::ClearSearch => "Clear the search (Esc).",
         Does::Kinds => "Which kind of file to list.",
+        Does::Builds(false) => "Everything that is in the game files.",
+        Does::Builds(true) => "What a player can build, in the order of the game's own menu.",
+        Does::Regions => "The region whose build menu is shown.",
         Does::Choices(super::filters::FOLDER) => {
             "Choose a detected folder path (including descendants), or type a custom path prefix.\n\
              Type a part of the name, then press ↓ to choose or Enter to use it."
@@ -81,6 +84,7 @@ pub fn about(does: Does) -> &'static str {
         Does::Models => "The model of the object that is on show, or all of it.",
         Does::More => "Open in Blender, export, what Extract saves, show one model, inspect.",
         Does::Play => "Play or pause (Space).",
+        Does::Frame(_) => "One step on, and hold there (Right; back: Left).",
         Does::Goto => "Where the animation is; pull it to another moment.",
         Does::Sequences => "What the object plays.",
         Does::States => "What its people and animals do, or what is left of it as a ruin.",

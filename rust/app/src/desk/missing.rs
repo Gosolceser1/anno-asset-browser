@@ -168,7 +168,7 @@ fn taken_for(found: &Parts, all: &[(String, String)], before: &[(String, String)
     let mut lines = vec![
         String::new(),
         format!("Taken in place of a file that is not shipped: {}", own.len()),
-        "  (found by the rules of this program; not proven that the game takes the same)".into(),
+        "  (found by the rules of this app; not proven that the game takes the same)".into(),
     ];
     lines.extend(own.iter().take(LISTED).map(|own| format!("  {} -> {}", own.0, own.1)));
     if own.len() > LISTED {
@@ -343,12 +343,12 @@ fn told(
     let shown_elsewhere = "the game shows these in another state, look or sequence; no fault";
     let lists = [
         ("Missing", "named by the game's files and not in its archives", &missing),
-        ("Cannot be read", "they are in the archives; damaged, or new to this program", &unread),
+        ("Cannot be read", "they are in the archives; damaged, or new to this app", &unread),
         ("Without a valid place", "", &misplaced),
         ("Shaders without a name", "drawn with the usual one", &shaders),
-        ("Pictures that the game does not ship", about_them.as_str(), &pictures),
+        ("Images that the game does not ship", about_them.as_str(), &pictures),
         ("Not found for a material", "it is drawn without", &others),
-        ("Materials without a picture", "their files name none: drawn in one color", &bare),
+        ("Materials without an image", "their files name none: drawn in one color", &bare),
     ];
     let names = [
         ("Hidden while this plays, by name", shown_elsewhere, &hidden),

@@ -677,6 +677,12 @@ All addresses are the installed `Anno117.exe` below `0x1478ed000` unless marked 
 - **Which look, turn and size** (0x1408d4e50): each look of the asset as likely as another; turned about its height by 0 to 2 pi (0x1408d503d); 0.75 to 1 of its size for one that stands there already (0x1408d5113), 0 for one just planted.
 - Ours alone: the building stands on tile 200, 200, no tree on its own plot, no slopes. Anno 117: not decoded; there only the area is marked.
 
+confirmed 2026-12-28 by `checks`, read again in today's exe:
+- 0x1408d4e50 sets one tree down: a look by chance, scale 0 when it was just planted, else by chance from 0.75 to 1 (0x1408d5126).
+- 0x141e93420 lets a felled tree fall: angle = 90 degrees * min(1, 0.0000005 * ms^2), so it lies after 1,414 ms, toward a side by chance; after 2,000 ms this is over.
+- 0x140d5d194: a tile counts when x^2 + z^2 <= r^2, r at most 30 (read with F33). Ours: `rust/files/src/work_area.rs`; growing and falling are not used by us.
+- Not read again: productivity, the pattern of `PlantPercent`, growing (0x1408d5d10 only its head), the worker's states in (c) and (d).
+
 ### (a) Which tags give the radius and the shape of the area, and the percentage formula
 
 - **Asset property `FreeAreaProductivity` — time mask 1800 parser `0x1422474a0` (839 B, `BBGH::vfunc1`), layout PROVEN by tag offsets in today's exe:** `InfluenceRadius` f32 `+0x10` (`0x1422474d3 0x140090960` arg1+0x10, text `0x1452defc0`), `NeededAreaPercent` f32 `+0x14` (`0x1422474e6`, text `0x1452defa8`), `MinProductivityFactor` f32 `+0x18` (`0x1422474f9`, text `0x1452defe0`), `FreeAreaType` i16 `+0x1c` (`0x14224752d` string `0x1452b0cf0` → 20-name table `0x1452d1fb0`, `[NONE]` `0x1452bc58c` → −1; enum names None, Lumberjack, Hunter, Hunter2, Coconut, Camphor, Citrus, LeafTrees, FirTrees, CypressTrees, Mod1..10; `0x142247641 w[arg1+1ch]=v2`), `GrowingTime` i64 time `+0x20` (`0x142247654` `0x140090ab0`, text `0x1452defd0`), `MaxWorkerAmount` i32 `+0x28` (`0x142247667`, text `0x1452df018`), `AdditionalWorkerForForestation` i32 `+0x2c` (`0x14224767a`, text `0x1452deff8`), `WorkerPause` i64 `+0x30` (`0x14224768d`, text `0x1452def20`), `InitializeForestMinTreeAreaPercent` i32 `+0x38` (`0x1422476a0`, text `0x1452deef8`), `CutTree` u8 `+0x3c` (`0x1422476b6`, text `0x1452def40`), `CleanWrongTree` u8 `+0x3d` (`0x1422476cc`, text `0x1452def30`), `PlantTree` u8 `+0x3e` (`0x1422476e2`, text `0x1452def60`), `ShowCollectFeedback` u8 `+0x3f` (`0x1422476f8`, text `0x1452def48`), `WayTime` i64 `+0x40` (`0x14224770b`, text `0x1451e2268`), `AdditionalTreePropPercent` i32 `+0x48` (`0x14224771e`, text `0x1452def88`), `AdditionalTreeProp` wide string `+0x50` (`0x14224772d`, presence `0x14008cbc0` text `0x1452def70`), `HideGrassInRange` u8 `+0x58`. Defaults in `properties.xml` (properties-toolone): NeededAreaPercent 60, FreeAreaType Lumberjack, GrowingTime 480000 ms, InitializeForestMinTreeAreaPercent 20, CutTree/CleanWrongTree/PlantTree/HideGrassInRange 1. *What it does:* reads one building's free-area (work area) rules from its asset; *viewer:* job 100 reader (trees of lumberjack hut); *finds it again:* tag strings above, offsets in `0x1422474a0`.
@@ -747,3 +753,273 @@ All addresses are the installed `Anno117.exe` below `0x1478ed000` unless marked 
 - **Left over:** consumer of the 80-byte record was solved (above); sender of opcode 0x6e; relation between the two scale factors; sixth tree kind seen by user is not a `502339` entry (100722 is the sixth region tree asset); saved-tree variation/yaw reproduction.
 
 **Update to (d) — feedback request details (2026-12-28, raw `code`/`short` verified):** Worker's feedback starter `0x140d613f0` (called from `TickWorkerSimple 0x140d5f820` at `0x140d5fafc`/`0x140d6038e`): reads the building's `FreeAreaProductivity` `r1` via `0x14202a690` (`0x140d61452`); flags `arg4`/`arg5` (from worker/property bytes `b[+0x1d]` etc.) and `b[r1+0x3c]`, `b[r1+0x3f]` choose mode `v2` (1 or 2) and can return early. Mode 1 looks the target tile up in `RegrowManager` GrowingMap `0x1402371f0(r2+0x40,&node,{x,z})` at `0x140d614e5` and **skips feedback if the tile's tree is still growing** (`arg3 < start+duration`; `0x140d61500 jl 0x140d61564`). Otherwise `0x140d6150f call 0x1408f6e40` selects the building's feedback definition by `w[owner+0x2c]` → `r3`, `0x140d6152b call 0x140ed8b60(q[r3+0x98], i[q[r3+0x98]+0xbc])` resolves the feedback actor object from the session map (chosen unit id at `session+0xbc`), and `0x140d6155e call 0x140c03930(actor, owner, path, startTime = q[r1+0x30]/2 + arg3, param i[r1+0x10], mode v2)` queues a 64-byte record into actor vector `+0xe0/+0xe8` (`0x140c03ad1 movups [rdx],xmm0`, `0x140c03aef add qword [rdi+0E8h],40h`) after gate `0x140bf44f0` (`0x140c0394c`). *Viewer:* starts the farm worker animation only when a tile has a tree and (mode 1) its GrowingMap record is finished; route timing `startTime = CutTreeTime/2 + arg3`. *Finds again:* `0x140d61500`/`0x140d6150f`/`0x140d6152b`/`0x140d6155e`, `0x140c03ad1`/`0x140c03aef`. Exact feedback actor id/class produced by `0x1408f6e40`/session map is still UNKNOWN (it depends on building feedback data `w[owner+0x2c]`).
+
+## The woodcutter's trees, Anno 117 (job 103, 2026-12-28, installed exe raw `code`/`bytes` verified)
+
+**Answer in short.** **WRONG, 2026-12-28 (job 103):** the *Known* lead that Anno 117's work area uses Region
+`PlantPercent` (80) and the tile hash is not how the work area fills. In Anno 117 the trees of a work area
+(`CPropertyFreeAreaProductivity`, `FreeAreaType` 1 = `Forest`) are placed by world command `0x1E678385:0x0F68E86E`
+-> handler `0x14412d1b0`: **one tree on every whole tile whose four quarter bits are all set** in the
+component's free-area grid and which has no existing tree or planted record. Density is 100 % of the fully free
+whole tiles (no `PlantPercent`, no hash, no random skip, no count cap). A rim tile with only 1-3 quarters inside
+the circle fails the all-four-bit test `0x14372b0b0` and gets **no tree** (d). The tree asset is Region `Trees[1]`
+(`Forest`) GUID (`0x142ccba20` reads config `+0xE8`; shipped 27743 Roman, 27744 Celtic, 149799 Egyptian);
+position on the tile is deterministic jitter; variation `0..N-1` and yaw `0..2*pi` are uniform from the session
+RNG; scale starts at `minScale` (Tree property `+0x1C`, default 0.15) and grows to 1 over `GrowTime` (Tree
+`+0x10`; template `Tree` 1800000 ms). The `0xB0BF` hash + `PlantPercent` do exist in Anno 117, but only in the
+**Tree Painter** (`CWorldManager::BuildTrees 0x142d3ae80`) and its preview (`0x143513790`); see (a)-painter below.
+
+### (a) Which tiles get a tree - the work-area fill (no PlantPercent)
+
+- **Free-area grid source, `0x142d00f40(world, R, isWholeX, isWholeZ)` (2625 B, called at `0x1437293a0` in
+  `0x143728bc0`):** returns a cached map node for a radius; key at node `+0x20` is the integer tile `(x,z)`, the
+  vector at `+0x28..+0x38` holds **quarter indices** (`0x1457522c8` bytes `00 01 02 03` copied as dword
+  `0x03020100` at `0x142d01873`). A whole tile inside the circle is stored with all four quarters; a rim tile
+  outside has only the quarter indices whose triangle test passes (`0x142d01274`, `0x142d014d8`). Circle test:
+  `x*x + z*z < r*r` at `0x142d0110b` (`0F 87 F2 05 00 00` `ja` out of circle; float terms from tile center
+  with half-tile offset when the building center is not whole, `0x142d0109f..1107`; the 0.5 is
+  `0x146323af0`). Radius `R = min(trunc(f[asset+0x10] InfluenceRadius), 20)` in `0x143728200` (`0x14372826f`
+  cap 20) and at least 1 in `0x143729257` (`r2 > 1 ? r2 : 1`). *What it does:* computes and caches which
+  tiles/quarters lie in a circle. *Viewer:* the quarter geometry behind the area; `rust/files/src/work_area.rs`
+  already reads the constants; *finds it again:* `0x142d00f40` start bytes `48 8B C4 ...` or the circle compare
+  at `0x142d0110b`; `0x14372b0b0` uses the same quarter bytes.
+- **Free-area quarter mask, `0x143728bc0(comp, flag, outA, outB, outC, arg6)` (4578 B, called from
+  `0x14ff42a90` at `0x14ff42bd6` and `0x142d00b0f`):** resets/allocates the component grid at `comp+0x48`:
+  origin `(int(objX)-R, int(objZ)-R)` at `comp+0x48/+0x4c` (`0x14372929e`), width `(2R+1)*4` quarter bits
+  (`comp+0x58`, read as `i[comp+0x58]/4` tiles), height `comp+0x5c`, stride `comp+0x60` words/row, bits
+  `comp+0x68`, counter `comp+0x70` (`0x1437292d5` alloc; `0x1437298b0..b3`). For each tile entry from
+  `0x142d00f40` it loops the node's quarter bytes (low dword x, high dword z, quarter index packed into bits
+  29-31 at `0x1437294eb..4f6`: `movzx r14d,[r15]; shl r14d,1Dh; or r14d,ecx`) and:
+  1. tests occupancy/blockers via `0x142267b60` (point in polygon, `0x14372951a`) and `0x143728410` (returns
+     nonzero = skip; `0x143729634` call), then
+  2. loops overlapping free-area components (`s_200..s_1f8` list; each other FreeAreaType/Prio):
+     own `Prio = i[region + FreeAreaType*12 + 0xE0]` loaded at `0x1437296c6` (`44 8B BC 8A E0 00 00 00`).
+     If the quarter point lies inside another free area whose `Prio` is higher (`0x1437297d7 cmp r15d,[rbp-60h];
+     0x1437297db jg skip`; test `float(r_other*r_other) >= dist^2` at `0x1437297c8..7d7`), the quarter is
+     skipped (stolen). Otherwise the covering count grows (`xmm7` starts at 1.0 = self, `0x143729641`; adds 1.0
+     per non-higher neighbour, `0x1437297e1`) and the tile's weight adds `1/(1+n)` (`vdivss xmm0,xmm8,xmm7; vaddss
+     xmm13,xmm13,xmm0` at `0x14372980d`; `xmm8` = 1.0 loaded at `0x1437293b0`), which is later divided by 4 for
+     productivity (`0x14372997d`).
+  3. if not the skip flag (`r14b`), sets one bit per surviving quarter at bit index `4*(x-originX)+quarter`
+     (`lea r8d,[rcx+rax*4]` at `0x143729879`), word `(z-originZ)*stride + bit/32` (`imul edx,[r12+60h];
+     add edx,eax; ... or [rdx+rcx*4],eax` at `0x14372987d..8b0`) and increments `comp+0x70`
+     (`inc dword [r12+70h]` at `0x1437298b3`). *What it does:* builds the 4-quarter-per-tile free-area map;
+  *viewer:* the exact tile/quarter mask; *finds it again:* `0x1437298b0` bytes `09 04 8A` and `0x1437298b3`
+  `41 FF 44 24 70`, `0x1437296c6` `44 8B BC 8A E0 00 00 00`, or the quarter pack bytes `41 C1 E6 1D` / `44 0B
+  F1` at `0x1437294ef..4f3`.
+- **Forest-fill trigger, `0x14ff42a90(comp)` (400 B, called from `0x143728280` -> `0x143729db0`
+  `RecalcProductivityIfScheduled` at `0x143729dfc`):** before the grid update, when `(b[ownerObj+0xb4] & 1)` and
+  the owner object/asset exist, `b[comp+0x7d] != 0` (`0x14ff42afe 80 7E 7D 00; 0x14ff42b02 je skip` - note
+  `!= 0`, not `== 0`), `w[asset+0x1c] == 1` (`Forest`; `0x14ff42b08 66 83 78 1C 01`) and `0x142c9cc70()` is
+  non-null, it queues world event `0x1E678385` with inner id `0x0F68E86E` into the command stream
+  `q[0x142c9cc70()+0x860] + ((1-(i[+0x938]&1))*120)` via `0x143d1bff0` + `0x143d1be00` (`0x14ff42b56` `E8 95 94 DD
+  F3`, `0x14ff42b5e`), payload q[ownerObject+0x80] (`0x14ff42b8b` `0x148132bf0`). *What it does:* posts the
+  plant-all-trees command for a Forest work area on recalculation. *Viewer:* trigger condition; *finds it
+  again:* immediate bytes `80 7E 7D 00` / `66 83 78 1C 01` / `BA 85 83 67 1E` / `41 B8 6E E8 68 0F`. The writer
+  and meaning of `comp+0x7d` (and of `comp+0x7e`, below) were NOT found: UNKNOWN.
+- **Event dispatcher, `0x143d1ded0` (18517 B, command dispatcher):** matches `cmp eax,1E678385h`
+  (`0x143d1e538 3D 85 83 67 1E; 0x143d1e53d je 0x143d1e57d`), then checks inner `cmp dword [rcx+8],0F68E86Eh`
+  (`0x143d1e58d 81 79 08 6E E8 68 0F; 0x143d1e594 jne`), and calls `0x14412d1b0` (`0x143d1e59d E8 0E EC 40 00`).
+  *What it does:* routes the free-area forest-fill command to its handler. *Viewer:* caller chain; *finds it
+  again:* the two immediate dwords `85 83 67 1E` and `6E E8 68 0F`.
+- **Handler / planter, `0x14412d1b0(command)` (1142 B):** decodes object id from the command (field flags
+  `b[cmd+0x18..0x1b]`), resolves object `0x143176430(0x140a9c1b0(), id, 127)` (`0x14412d38f`) and its component
+  `r5.vt2(857,1)` (`0x14412d3b2`, the FreeAreaProductivity property), gets RegrowManager `0x142cc7bb0()`
+  (`0x14412d3c1`). If `b[comp+0x7e] != 0` it plants nothing (`0x14412d3d2 41 80 7D 7E 00; 0x14412d3d7 jne
+  0x14412d52d`). Otherwise radius `r = 0x143728200(comp)` (`0x14412d3fc`) and it scans the whole integer square
+  `x = int(objX)-r .. int(objX)+r` outer (`0x14412d41c`, `0x14412d501`), `z = int(objZ)-r .. int(objZ)+r`
+  inner (`0x14412d423`, `0x14412d4f5`), `(2r+1)^2` tiles:
+  1. tile accepted iff `0x14372b0b0(comp,x,z)` is true (`0x14412d42b E8 80 DC 5F FF`; see (d): all four quarter
+     bits set);
+  2. skip if RegrowManager `TreeMap` bitmap `+0xa8` already has bit `(x,z)` (`(x>>5)+z*stride`, `0x14412d438..482`)
+     or `PlantedTrees` map `+0xb0` contains `(x,z)` (`0x14412d4a7` call `0x142d6a980`);
+  3. otherwise `0x142ccba20(rm, x, z, 0)` spawns the tree (`0x14412d4bb E8 60 E5 B9 FE`), inserts the tile into
+     `PlantedTrees` `rm+0xb0` (`0x14412ca56c0` call `0x142ca56c0` at `0x14412d4dd`), and `0x142ccb050(rm, x, z,
+     1)` records growth start (`0x14412d4f0 E8 5B DB B9 FE`). *What it does:* fills every fully-free whole tile
+     of the Forest work area with a tree. *Viewer:* the work-area tree set and placement order; *finds it
+     again:* `E8 80 DC 5F FF` at `0x14412d42b`, `41 80 7D 7E 00` at `0x14412d3d2`, `E8 60 E5 B9 FE` at
+     `0x14412d4bb`. No `PlantPercent` or hash is read anywhere in this handler.
+- **Growth start record, `0x142ccb050(rm, x, z, mode)` (838 B):** accepts the tile only if it is already in
+  the forest bitmap `rm+0xa8` or in `PlantedTrees` `rm+0xb0` (else returns 0, `0x142ccb07a..0d4`); inserts a
+  `GrowingMap2` node in the map at `rm+0x50` (call `0x142d777f0` at `0x142ccb367`) and stores the start time at
+  node `+0x18` (`mov [rcx+0x18],rbx` at `0x142ccb373`). `now` comes from `0x142d0dd00`/`0x142c9cc10` (session
+  clock: `q[sessionThread+0x618]` when object kind is 8, else `q[0x1472e6600+0x98]+0x64`, ms). `D =
+  q[rm+0xF8]` (`GrowTime`, ms). Mode 0 (cut): `start = now`; mode 1 (fresh plant, this handler):
+  `start = now - D/5 - 100` (`0x142ccb33a..35b`: magic `/5` with `0x6666666666666667`, then `add rbx,-0x64`);
+  mode 2 (Tree Painter): `start = now - D/5` (`0x142ccb317..338`). *What it does:* timestamps the growth
+  record of a planted/cut tree. *Viewer:* growth age; *finds it again:* `0x142ccb367` call bytes, `0x142ccb373`
+  `48 89 59 18`, `0x142ccb35b 48 83 C3 9C` (the -100), magic `48 B8 67 66 66 66 66 66 66 66`.
+
+**What `PlantPercent` really does in Anno 117 (Tree Painter, not the work area).** The hash exists only in the
+interactive Tree Painter (`ConstructionMode Tree`, `0x143513790` at `0x143513aeb` and preview `0x143513e80`),
+its commit command `0x30432095:0x4BFD541` (sent at `0x143513c85`) -> `0x144159b30` -> `CWorldManager::BuildTrees
+0x142d3ae80` (1803 B), and in a third unrelated variation chooser `0x14337eab0`. In `0x142d3ae80`:
+- Region entry = `Trees[arg2]` (i16); `GUID = i[config + type*12 + 0xDC]` loaded at `0x142d3b099
+  (8B BC 88 DC 00 00 00)`, `PlantPercent = i[config + type*12 + 0xE4]` loaded at `0x142d3b0a4 (8B 94 88 E4 00
+  00 00)`.
+- Rect `{x0,z0,x1,z1}` at arg5: `cx=(x0+x1)/2`, `cz=(z0+z1)/2` integer; ellipse test
+  `(x-cx)^2/rx^2 + (z-cz)^2/rz^2 <= 1` (`rx^2=0.25*(x1-x0)^2`, `rz^2=0.25*(z1-z0)^2`; float divide/add and
+  `> 1` skip at `0x142d3b30a`), loops integer `x = x0..x1-1`, `z = z0..z1-1`.
+- Centre tile `(x==cx && z==cz)` bypasses the hash (`0x142d3b320 41 3B FD; 0x142d3b325 je place`). If
+  `PlantPercent >= 100` plant always (`0x142d3b32c 41 83 F9 64; 0x142d3b330 jae place`). Else 32-bit wrapping
+  mix, **x low, z high**:
+  `h0 = seed*0xB0BF + ((z<<16) + x)` (`0x142d3b332 8B C7 C1 E0 10; 0x142d3b337 41 69 D2 BF B0 00 00; add`);
+  `h1 = h0 + ~(h0<<15)` (`shl 0Fh; not; add`); `h2 = ((h1>>10) ^ h1) * 9` (`shr 0Ah; xor; lea [rax+rax*8]`);
+  `h3 = (h2>>6) ^ h2` (`shr 6; xor`); `h4 = h3 + ~(h3<<11)` (`shl 0Bh; not; add`); `h5 = (h4>>16) ^ h4`;
+  `r = h5 %u 100` (`0x142d3b370 B8 1F 85 EB 51; mul; shr edx,5; imul eax,edx,64h; sub`); plant iff
+  `r < PlantPercent` unsigned (`0x142d3b381 45 3B C1; 0x142d3b384 jae skip`). `seed =
+  i[q[q[0x14746ed10]-8 + 0x50] + 0x18]` read at `0x142d3b276..28a` (Tree Painter session seed, unknown name).
+- Then free check `0x142d3ab50(world, x, z, treeGUID, &ctx)` (`0x142d3b3a0 E8 AB F7 FF FF`) and if free and
+  count `< cap` calls `0x142ccb050(rm, x, z, 2)` (`0x142d3b3b2 41 B9 02 00 00 00; 0x142d3b3c2 E8 89 FC F8
+  FF`). Same hash/ellipse in the preview `0x143513790` (hash `0x143513aeb`, commit bytes `0x143513c85`); the
+  painter stores `PlantPercent` into `painter+0x50` (`0x1435134e2..4e6`). *What it does:* places trees where
+  the player paints with the Tree Painter, using the region's plant percent. *Viewer:* only if the viewer
+  draws/uses the Tree Painter; NOT used by the woodcutter work area. *Finds it again:* `41 69 D2 BF B0 00
+  00`, `B8 1F 85 EB 51`, `41 83 F9 64`, `0x142d3ae80` start bytes `48 8B C4 48 89 58 10 44 89 40 18 48 89 48
+  08 55`.
+
+### (b) Where on the tile
+
+- **Position jitter `0x142ccba20(rm, x, z, arg4)` (1438 B) at `0x142ccbb7a..0x142ccbbf4`:** `tile = [x,x+1) x
+  [z,z+1)` world units (1 tile = 1.0). `p = int32(x * z)` (`0x142ccbb7d 41 0F AF CF imul ecx,r15d`, single
+  signed 32-bit multiply, wrapping), `f = float(p)` (`0x142ccbb85 vcvtsi2ss`); `u = f * 0.1234f` (`0x142ccbb89
+  C5 FA 59 15 8F 7D 65 03`, const `0x146323920` bytes `24 b9 fc 3d` = 0.123400003); `floor_u = round_down(u)`
+  (`0x142ccbb9d vroundss xmm1,xmm1,xmm2,1`), `frac_u = u - floor_u` (`0x142ccbba3`); `add_x = float(x) + 0.1f`
+  (`0x142ccbbb8 C5 FA 58 05 34 7D 65 03`, const `0x1463238f4` bytes `cd cc cc 3d` = 0.1); `px = frac_u * 0.8f
+  + add_x` (`0x142ccbba7` const `0x146323be0` bytes `cd cc 4c 3f` = 0.8; `0x142ccbbc0 vaddss`; stored
+  `[rbp-70h]` at `0x142ccbbef`). Second axis the same with `0.4321f` (const `0x146323aa0` bytes `36 3c dd 3e` =
+  0.432099998; `0x142ccbb91`; floor/frac `0x142ccbbc8..bbd2`; `float(z)+0.1` `0x142ccbbde..bbe3`; `pz`
+  stored `[rbp-68h]` `0x142ccbbf4`). Values: `px = x + 0.1 + frac(int32(x*z) * 0.1234) * 0.8`, `pz = z + 0.1 +
+  frac(int32(x*z) * 0.4321) * 0.8`, range `[x+0.1, x+0.9) x [z+0.1, z+0.9)` (frac in `[0,1)`; never on tile
+  edge). *What it does:* computes the deterministic on-tile tree position from the integer tile only; no
+  per-tree randomness. *Viewer:* exact tree x,z on each tile; *finds it again:* constants `0.1234`/`0.4321`/
+  `0.8`/`0.1` (`117 number 0.1234`), instruction bytes `C5 FA 59 15 8F 7D 65 03` and `C5 FA 59 35 07 7F 65 03`.
+- **Terrain height `0x142d26880(world, out, &(px,pz), tag, layer)` (called at `0x142ccbc24 E8 57 AC 05 00`):**
+  writes `{float y at out, u8 valid at out+4}`; tag `0x1456d557c` ("Path", byte `&1` = 1) selects the bilinear
+  branch (`0x142d2691f 74 13` test; call `0x1438c4690` at `0x142d2692a E8 61 DD B9 00`), which samples `int16`
+  heightmap values times `0.0078125f` = 1/128 (const `0x1463237f4` bytes `00 00 00 3c`; `0x142d269e9`), then
+  applies ground filters `0x142d289d0` (`0x142d26a26`) and `0x142d29050` (`0x142d26a51`); writes float + valid
+  byte at `0x142d26a56 C5 FA 11 03`, `0x142d26a5a C6 43 04 01` (invalid 0 at `0x142d26a60`). `0x142ccba20`
+  keeps `y = valid ? height : 0.0` (`0x142ccbc2e movzx eax,[rsp+5Ch]; vpcmpeqd; vblendvps` at
+  `0x142ccbc37..45`; stored `[rbp-6Ch]` `0x142ccbc4b`). *What it does:* picks terrain height at the jittered
+  position (bilinear, invalid -> 0). *Viewer:* tree y; *finds it again:* `0x142d26880` start bytes `48 89 5C
+  24 08 48 89 6C 24 10 ...`; constant load at `0x142d269e9`; call at `0x142ccbc24`.
+- The same jitter formula is inlined in the pure helper `0x142ccca10` (start bytes `48 83 EC 18 C5 F8 57 C0 C5
+  F0 57 C9 41 8B C0 41 0F AF C1`; used by worker action `0x14372aa20` type 2 at `0x14372ac73`), in the brush
+  preview `0x143513e80` (`0x1435140f0..0x143514182`), in stump spawn `0x142ccbfc0`, and in override
+  `0x142cccab0`. For a felled/overridden tile `0x142cccab0(rm, x, z, &out)` can use a stored pair in map
+  `rm+0x190`: if tile bit is set and record `+0x20 != 0`, copies its `+0x18` two floats (`0x142cccc55 C5 FB 10
+  41 18`) and returns 1; if flag 0 returns 0 (caller falls back to formula); if no record it inserts one with
+  `+0x20=0` and returns 0 (`0x142cccd52`). Writer `0x142ccce10` sets `+0x18..0x20 = (pos x, pos z, flag 1)`
+  (`0x142ccce73 C6 41 20 01`). *What it does:* override only for cut/stump records; work-area fill always uses
+  the deterministic formula. *Viewer:* use the formula; override only for stumps/cut bookkeeping. *Finds it
+  again:* `0x142cccab0` start bytes `40 53 48 83 EC 70 44 8B D2 48 8B D9 48 8B 91 A8`; `C5 FB 10 41 18`;
+  `C6 41 20 01`.
+
+### (c) How tree, turn and size are chosen
+
+- **Tree asset `0x142ccba20` lines `0x142ccbaaf..0x142ccbae6`:** `rcx = q[rm+0x40]` region object; call
+  `0x142eb2230` -> region GUID -> asset manager `[0x14746f648].vt3` -> `0x142a17310` (wrapper to `0x14c702240`)
+  gives Region config; loads **`edx = i[config + 0xE8]`** (`0x142ccbae0 8B 90 E8 00 00 00`), which is
+  `Trees[1].GUID` = **Forest** tree asset; looks up that asset and calls `0x1429fa990` (Object property 409
+  getter) for its variation vector at `+0x18..+0x20` (8-byte entries, wide-string paths; count `N =
+  (end-start)>>3` at `0x142ccbb5e..6a`). Region reader `0x1427caa20`/`0x1427c9ea0`: tag `"Trees"`
+  (`0x14565b4f8`), six entries in a fixed enum order from table `0x145659198` (`None` 0x14543cc3c, `Forest`
+  0x14564fcb4, `Meadow` 0x14564fc9c, `Beehive` 0x145651c68, `Marsh` 0x14555a964, `Embankment` 0x14564f9e0),
+  loop `cmp di,5` (0..5), stride 12: at config `0xDC + i*12` copies `+0` GUID, `+4` Prio, `+8` PlantPercent
+  (`0x1427cbb32 89 86 DC 00 00 00`, `0x1427cbb3c 89 86 E0 00 00 00`, `0x1427cbb46 89 86 E4 00 00 00`), tags
+  `"GUID"` `0x145448250`, `"Prio"` `0x14565b568`, `"PlantPercent"` `0x14565b530` (`0x1427c9ea0` loads at
+  `0x1427c9eb9/ed8/f01`). So Forest = index 1 -> GUID at config `+0xE8`, Prio `+0xEC`, PlantPercent `+0xF0`.
+  Shipped: Region Roman 3225 Forest GUID 27743, Celtic 6626 -> 27744, Egyptian 149678 -> 149799, PlantPercent
+  80 each (assets.xml; `about 27743`); tree assets 27743 "Lumberjack Trees Roman" (4 variations), 27744
+  "Lumberjack Trees Celtic" (4), 149799 "Lumberjack Trees Egyptian" (9), all Template `Tree` (assets.xml lines
+  311473 etc.). *What it does:* selects the region's Forest tree asset and its variation list. *Viewer:*
+  tree `.cfg` list per region; *finds it again:* `0x142ccbae0 8B 90 E8 00 00 00`, tag strings `"Forest"`/
+  `"PlantPercent"`, `0x1427cbb32/3c/46`, `0x1427c9ea0`. (The building's own `FreeAreaType` is NOT used to index
+  Trees here; the spawner hard-reads index 1.)
+- **Variation:** uniform inclusive integer `0..N-1` from RNG stream state `q[0x142d09730()+0x50]` (`mov
+  rbx,[rax+50h]` at `0x142ccbb28`; `0x142d09730` returns `q[q[q:thread[0x88]+0x1c0]+0x4e0]` guarded); call
+  `0x1404589b0` (`0x142ccbb72 E8 39 CE 78 FD`) -> `0x1482f3710(state, 0, N-1)` advancing RNG `0x1482fa620`;
+  formula `idx = ((s * ((N-1)-0+1)) >> 32) + 0` (32x32->64 multiply, high dword; `s` = generator word after
+  advance; `0x1482f3798`), result `[0,N-1]`; entry `q[base + idx*8]` (`0x142ccbee9 48 8B 04 CA`), null entry
+  falls back to empty string `0x14543b140` (`0x142ccbeed..f7`). *What it does:* chooses which model file of the
+  Forest tree asset stands on the tile. *Viewer:* variation pick; *finds it again:* `0x142ccbb72` bytes `E8 39
+  CE 78 FD`, `0x142ccbb28 48 8B 58 50`, `0x1482f3798`.
+- **Yaw / quaternion:** `a = 0x140458ad0(rng, 0.0f, 6.28318548f)` called at `0x142ccbc5f E8 6C CE 78 FD` with
+  `xmm2` loaded from `0x1463242b8` bytes `db 0f c9 40` (6.28318548f = 2*pi) and `xmm1=0` (`0x142ccbc58 vxorps`);
+  `0x140458ad0` advances RNG and returns `float((s * 1000001) >> 32) / 1000000 * (max-min) + min` (`0x140458b93`,
+  `1000001 = 0xF4241`, `1000000` at `0x1463246ec`), range `[0, 2*pi]` rad in steps `2*pi/1e6`. `h = a * 0.5f`
+  (`0x142ccbc64 C5 FA 59 35 84 7E 65 03`, const `0x146323af0` bytes `00 00 00 3f` = 0.5); `sin_h` via
+  `0x14076e2d0` (`0x142ccbc70`), `cos_h` via `0x14076e070` (`0x142ccbc7d`), pitch=roll=0; quaternion stored
+  `(0, -sin(h), 0, cos(h))` at transform `+0x0C..+0x18` (`0x142ccbcd6 C5 FA 11 5D 9C` qx=0; `0x142ccbcf5`
+  qy=-sin; `0x142ccbd15` qz=0; `0x142ccbd2d` qw=cos). *What it does:* chooses a uniform random turn about Y.
+  *Viewer:* tree rotation; *finds it again:* constant address `0x1463242b8`, call bytes `E8 6C CE 78 FD`,
+  stores at `0x142ccbcd6..bd2d`.
+- **Size (scale):** `0x142ccba20` has no RNG scale. `D = q[rm+0xF8]` (`GrowTime` ms) and `m = f[rm+0x100]`
+  (`minScale`, 0.15 default) are filled when an area loads: asset of `Trees[1].GUID` -> Tree property getter
+  `0x1429fb9d0`/`0x14c54bc50` -> `rm+0xF8 = q[treeAsset+0x10]` (`0x142ccaf59 48 8B 48 10; 0x142ccaf5d 48 89 8E
+  F8 00 00 00`), `m = f[treeAsset+0x1C]` (`0x142ccaf64 C5 FA 10 40 1C`); if asset missing `m = 0.15f` (const
+  `0x146323964` bytes `9a 99 19 3e`; `0x142ccaf6b`) and `D = 10000` (`0x142ccaf73 48 C7 86 F8 00 00 00 10 27
+  00 00` = 0x2710). Ctor defaults: `rm+0xF8 = 0`, `rm+0x100 = 0.15f` (`0x142cc7743 C7 83 00 01 00 00 9A 99 19
+  3E`). Shipped template `Tree` sets `GrowTime 1800000` ms (templates.xml L23766; `117 about GrowTime`).
+  At spawn `0x142ccba20` calls `0x142ccc8f0(rm,x,z)` (`0x142ccbdac`, `0x142ccbdd9`) = GrowingMap2 node exists
+  and `now < start + D` (`0x142ccc963..9f2`). Then:
+  - if still growing: `S = m + (now - start) * (1 - m) / D` (`0x142ccbe88 vmovss xmm3,[rsi+100h]; 0x142ccbe90
+    sub rbx,[r14+18h]; 0x142ccbe98 vcvtsi2ss; 0x142ccbe9d vsubss xmm0,xmm6,xmm3 (xmm6=1.0); 0x142ccbea1
+    vmulss; 0x142ccbea9 vcvtsi2ss [rsi+0F8h]; 0x142ccbeb2 vdivss; 0x142ccbeb6 vaddss xmm6,xmm2,xmm3`), range
+    `[m, 1)`, time in ms; `now` from `q[obj+0x618]` if time object kind 8 else `q[0x1472e6600+0x98]+0x64`
+    (`0x142ccbde6..be26`);
+  - else if `arg4 != 0` (restore callback `0x142ccce90` calls with arg4=1): `S = 1.0` (`0x142ccbdc8 vmovss
+    xmm6,[0x146323cb0]` bytes `00 00 80 3f`; `0x142ccbf48..4f` keeps it);
+  - else (fresh plant, `0x14412d1b0` calls with arg4=0, before `0x142ccb050` writes the record): `S = m` (`0x142ccbf55
+    vmovss xmm6,[rsi+100h]`).
+  Scale is written equal on all axes at transform `+0x1C/+0x20/+0x24` (`0x142ccbebf vunpcklps; 0x142ccbec3/4c8
+  stores`). *What it does:* chooses the tree's initial/current display size from the Tree asset's GrowTime and
+  min scale and the growth record; no random size. *Viewer:* tree scale at a given age; *finds it again:*
+  `0x142ccaf59/64/6b/73`, `0x142cc7743`, `0x142ccbe88..beb6`, `0x142ccbf55`, constants `0x146323964`/`0x146323cb0`.
+  *UNKNOWN:* the per-frame function that advances the scale of every growing tree (only restore chunk
+  `0x142ccce90` and its `0x142ccba20` call with arg4=1 were found; job 103(c) subagent notes `0x14d4cbaa0` /
+  `0x142d6e050` handle GrowingMap2 nodes but this was not decoded to the end).
+- **Spawn order `0x142ccba20` end (`0x142ccbefb..0x142ccbf44`):** `flag = stillGrowing || arg4==0` stored at
+  `[rsp+50h]` (`0x142ccbdb1..c3`: still-growing sets 1; not growing and arg4!=0 leaves 0; arg4==0 sets 1);
+  `flags = (flag << 5) | 0x341` (`0x142ccbf01 41 C1 E0 05; 0x142ccbf05 41 81 C8 41 03 00 00` = `0x341` or
+  `0x361`); `propId = 0x148221270(world+0x50)`; `owner` = 0 or session thread `+0x1c0+0x10`; calls
+  `0x1422d1a50(world=q[0x14746f878], id, flags, owner, path, &transform, layer=0, 21)` (`0x142ccbf3f E8 0C 5B 60
+  FF`). `0x1422d1a50` appends **command `0x53` (83)** with a 0x58-byte payload: transform (pos xyz,
+  quaternion xyzw, scale xyz, trailing defaults), `(0, flags, propId, owner)`, `dword -1`, byte `0`, byte `0x15`
+  (21), wide variation path (`BA 53 00 00 00; FF 50 30`; fallback direct `0x1422e0bc0`). Transform layout:
+  `+0` x, `+4` y, `+8` z, `+0xC..+0x18` quaternion, `+0x1C..+0x24` scale. *What it does:* posts the tree
+  model (variation `.cfg`) with transform and flags. *Viewer:* spawn order/flags; *finds it again:*
+  `0x142ccbf01` bytes `41 C1 E0 05 41 81 C8 41 03 00 00`, `0x142ccbf3f E8 0C 5B 60 FF`, `BA 53 00 00 00`.
+
+### (d) Quarter tiles at the rim get no trees
+
+**No.** Three proofs in the exe, each with its bytes:
+1. `0x142d00f40` gives a whole tile all four quarter indices (`0x03020100` at `0x142d01873`) only when its
+   center passes `x*x + z*z < r*r` (`0x142d0110b 0F 87 F2 05 00 00`); a rim tile outside has only the
+   quarter indices whose triangle/neighbour test passes (`0x142d01274`, `0x142d014d8`) - 1 to 3 of 4. *Find:
+   * `0x142d0110b`, `0x142d01274`, `0x142d014d8`, dword `0x03020100` at `0x142d01873`.
+2. `0x143728bc0` marks the component grid `comp+0x68` one bit per quarter entry (bit `4*(x-originX)+q`,
+   `0x143729879/8b0`); a rim tile gets bits only for its listed quarters. *Find:* `09 04 8A` at `0x1437298b0`,
+   quarter list `00 01 02 03` at `0x1457522c8`.
+3. `0x14372b0b0(comp, x, z)` (161 B, called by the planter at `0x14412d42b`) requires **all four** quarter
+   bits: it starts at `0x1457522c8` (`lea r8,[0x1457522c8]` at `0x14372b0ec`), ends at `0x1457522cc` (`lea
+   rbx,[0x1457522cc]` at `0x14372b100`), and loops `q = 0..3`: bit index `4*(x-originX)+q` in word
+   `(z-originZ)*stride` (`0x14372b110..130`), `bt edx,eax; jae fail` (`0x14372b134 0F A3 C2; 0x14372b137 73
+   10`), returns 1 only after all four (`0x14372b141 B0 01`). A rim tile with 1-3 bits returns 0, so
+   `0x14412d1b0` never calls `0x142ccba20` for it. The Tree Painter `0x142d3ae80` also loops integer tiles of
+   an ellipse (`x = x0..x1-1`, `z = z0..z1-1`) and has no quarter input. Thus no tree is placed on a rim tile
+   whose only in-circle part is quarter(s). *Find:* `0x14372b0ec/100/134/137/141`, `0x1457522c8` bytes `00 01
+   02 03`.
+
+### Not asked here, recorded for the next job (worker cut)
+
+A 117 woodcutter worker cuts a tree via `0x14372aa20` type 3: if asset `b[asset+0x1e]` (`CutTree`) is nonzero
+(`0x14372af...`/`0x14372ab01`) it calls `0x142ccbfc0(rm, tileX, tileZ)` (`0x14372ab0a E8 B1 14 5A FF`), which
+places the `cut_tree_stump` asset 99373 (`0x142ccc2b9` asset lookup, `0x1842D`) through `0x142ccc280` with a
+tile hash (variation/yaw deterministic), records it in `rm+0x1d0` TreeStumps (`0x142d77100` node +0x18
+propId/+0x1C/+0x20 pos), and calls `0x142ccb050(rm,x,z,0)` (start = now). Type 2 target position uses
+`0x142cccab0` override or `0x142ccca10` jitter (`0x14372ac55`/`0x14372ac73`). `0x14372aa20` type 1 picks a
+random whole tile inside the radius via RNG `0x142d09730()` + `0x1482f3710` and tests `0x14372b0b0`
+(`0x14372ad9a`). *Viewer:* only needed when drawing felling/stumps; *finds it again:* `99373` asset id bytes
+`B9 90 01 00 00` at `0x142ccc2b9`, `0x14372ab0a`, `0x14372ac55`, `0x14372ac73`.

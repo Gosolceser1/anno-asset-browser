@@ -281,7 +281,7 @@ pub(super) fn chosen(words: Vec<String>) -> Result<(Vec<String>, Choice), String
         } else if own.starts_with("--") {
             let value = words.next().ok_or_else(|| format!("{own}: nothing follows it"))?;
             if !chooses(&mut choice, &own, &value)? {
-                return Err(format!("{own}: this program does not know it"));
+                return Err(format!("{own}: this app does not know it"));
             }
         } else {
             alone.push(own);
@@ -363,7 +363,7 @@ fn read(words: impl IntoIterator<Item = String>) -> Result<Read, String> {
                         let found = PAGE_ALPHAS.iter().find(|own| own.0 == value);
                         alpha = found.ok_or_else(unknown)?.1;
                     }
-                    _ => return Err(format!("{name}: this program does not know it")),
+                    _ => return Err(format!("{name}: this app does not know it")),
                 }
             }
         }

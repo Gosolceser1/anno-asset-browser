@@ -3,6 +3,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
+use super::build_menu::{self, Branch, What};
 use super::icons::Icons;
 use super::leads::{self, Lead, OTHERS};
 use super::look::Font;
@@ -19,11 +20,14 @@ enum Row {
     Section(usize),
     Lead(usize),
     File(usize, usize),
+    /// Of the build menu.
+    Branch(usize),
 }
 
 /// Rows; a search with more answers opens none by itself.
 const MANY: usize = 1_000;
-/// Before the name of a section among the files that are chosen: no path begins so.
+/// Before the name of a section among the files that are chosen, or the key of a row of the build
+/// menu without a file: no path begins so.
 const TITLE: char = '\t';
 
 /// What the user chose.
@@ -36,9 +40,12 @@ pub struct Chosen {
 #[derive(Default)]
 pub struct List {
     leads: RefCell<Arc<Vec<Lead>>>,
+    /// The build menu, in place of the leads.
+    tree: RefCell<Option<Vec<Branch>>>,
     rows: RefCell<Vec<Row>>,
     /// The sections that are shut, and the first files of things that show all of theirs.
     shut: RefCell<HashSet<String>>,
+    /// Those, and the rows of the build menu that show what is under them.
     open: RefCell<HashSet<String>>,
     pub paths: Cell<bool>,
     pub flat: Cell<bool>,
@@ -67,6 +74,22 @@ impl List {
             _ => HashSet::from([OTHERS.into()]),
         };
         *self.leads.borrow_mut() = leads;
+        self.tree.take();
+        self.begins();
+    }
+
+    /// The build menu is listed from now on; *asked*: these answer to a search.
+    pub fn takes_menu(&self, tree: Vec<Branch>, asked: bool) {
+        // One way to look at the region is open, and of a chain who delivers. A search opens all.
+        let is_open = |own: &(usize, &Branch)| asked || own.0 == 0 || own.1.is_open_first();
+        let open = tree.iter().enumerate().filter(is_open).map(|own| own.1.key.clone());
+        *self.open.borrow_mut() = open.collect();
+        *self.leads.borrow_mut() = Arc::default();
+        *self.tree.borrow_mut() = Some(tree);
+        self.begins();
+    }
+
+    fn begins(&self) {
         self.first.set(0);
         self.across.set(0);
         self.chosen.set(None);
@@ -78,6 +101,19 @@ impl List {
     pub fn lay(&self) {
         let (leads, shut, open) = (self.leads.borrow(), self.shut.borrow(), self.open.borrow());
         let before = self.chosen.get().and_then(|at| self.rows.borrow().get(at).copied());
+        let tree = self.tree.borrow();
+        if let Some(tree) = tree.as_deref() {
+            let (mut rows, mut at) = (Vec::new(), 0);
+            while let Some(own) = tree.get(at) {
+                rows.push(Row::Branch(at));
+                at = if open.contains(&own.key) { at + 1 } else { own.ends };
+            }
+            // Of what is folded away the last row before it is what it stands in.
+            let of = |own: &Row| matches!((own, before), (Row::Branch(own), Some(Row::Branch(at))) if *own <= at);
+            self.chosen.set(rows.iter().rposition(of));
+            *self.rows.borrow_mut() = rows;
+            return;
+        }
         let (mut rows, mut now) = (Vec::with_capacity(leads.len()), None);
         for (at, lead) in leads.iter().enumerate() {
             if self.flat.get() {
@@ -105,6 +141,7 @@ impl List {
                 Row::Section(_) => None,
                 Row::Lead(lead) => row_of(Row::File(lead, 0)),
                 Row::File(lead, _) => row_of(Row::Lead(lead)),
+                Row::Branch(_) => None,
             })
         }));
         *self.rows.borrow_mut() = rows;
@@ -113,16 +150,53 @@ impl List {
     /// All that it holds, each once, also what is folded away.
     pub fn files(&self) -> Vec<String> {
         let (leads, mut seen) = (self.leads.borrow(), HashSet::new());
-        let all = leads.iter().flat_map(|own| &own.files);
+        let tree = self.tree.borrow();
+        let built = tree.iter().flatten().filter_map(|own| own.file.as_ref());
+        let all = leads.iter().flat_map(|own| &own.files).chain(built);
         all.filter(|own| seen.insert(own.as_str())).cloned().collect()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.leads.borrow().is_empty()
+        self.leads.borrow().is_empty() && self.tree.borrow().as_ref().is_none_or(Vec::is_empty)
+    }
+
+    /// Whether the build menu is listed.
+    pub fn is_menu(&self) -> bool {
+        self.tree.borrow().is_some()
+    }
+
+    /// Why nothing opens for the chosen row of the build menu; None: something does, or it is a title.
+    pub fn why_not(&self) -> Option<String> {
+        let (tree, rows) = (self.tree.borrow(), self.rows.borrow());
+        let Some(&Row::Branch(at)) = rows.get(self.chosen.get()?) else { return None };
+        let own = tree.as_ref()?.get(at)?;
+        let is_empty = own.file.is_none() && !own.has_rows(at);
+        is_empty.then(|| format!("{} has no model: the game's data names no file for it", own.name))
+    }
+
+    /// The rows that are seen, as they are written.
+    pub fn told(&self, place: &Rect, line: i32) -> Vec<String> {
+        let (tree, leads) = (self.tree.borrow(), self.leads.borrow());
+        let (rows, open) = (self.rows.borrow(), self.open.borrow());
+        let of = |row: &Row| match (*row, tree.as_ref()) {
+            (Row::Branch(at), Some(tree)) => {
+                let own = &tree[at];
+                let text = written(own, tree, at, open.contains(&own.key));
+                format!("{}{text}", "  ".repeat(own.depth))
+            }
+            (Row::Section(at), _) => leads[at].section.clone(),
+            (Row::Lead(at), _) => format!("  {}", leads[at].name),
+            (Row::File(at, file), _) => format!("    {}", leads[at].files[file]),
+            (Row::Branch(_), None) => String::new(),
+        };
+        rows.iter().skip(self.first.get()).take(self.fits(place, line)).map(of).collect()
     }
 
     /// "6,444 assets · 9,120 files"
     pub fn counted(&self) -> String {
+        if let Some(tree) = self.tree.borrow().as_deref().filter(|own| !own.is_empty()) {
+            return build_menu::counted(tree);
+        }
         let leads = self.leads.borrow();
         if leads.is_empty() {
             return "No matches".into();
@@ -180,6 +254,19 @@ impl List {
             Row::Section(_) => return None,
             Row::Lead(lead) => (&leads[lead], 0),
             Row::File(lead, file) => (&leads[lead], file),
+            Row::Branch(at) => {
+                let tree = self.tree.borrow();
+                let own = tree.as_ref()?.get(at)?;
+                let file = own.file.clone()?;
+                let lead = Lead {
+                    name: own.name.clone(),
+                    files: vec![file.clone()],
+                    icon: own.icon.clone(),
+                    guid: Some(own.guid),
+                    ..Lead::default()
+                };
+                return Some(Chosen { lead, file });
+            }
         };
         Some(Chosen { lead: lead.clone(), file: lead.files[file].clone() })
     }
@@ -241,7 +328,12 @@ impl List {
         let first = {
             let rows = self.rows.borrow();
             let is_meant = rows.len() <= MANY && self.chosen.get().is_none();
-            rows.iter().position(|own| !matches!(own, Row::Section(_))).filter(|_| is_meant)
+            let is_thing = |at: &usize| match rows[*at] {
+                Row::Section(_) => false,
+                Row::Branch(_) => self.file_of(*at).is_some(),
+                _ => true,
+            };
+            (0..rows.len()).find(is_thing).filter(|_| is_meant)
         };
         self.chooses(first?)
     }
@@ -250,8 +342,15 @@ impl List {
     fn turns(&self, at: usize, to: Option<bool>) -> bool {
         let row = self.rows.borrow().get(at).copied();
         {
-            let leads = self.leads.borrow();
+            let (leads, tree) = (self.leads.borrow(), self.tree.borrow());
             let (name, mut own, is_open) = match row {
+                Some(Row::Branch(at)) => {
+                    let of = tree.as_ref().map(|own| &own[at]).filter(|own| own.has_rows(at));
+                    let Some(of) = of else { return false };
+                    let own = self.open.borrow_mut();
+                    let is_open = own.contains(&of.key);
+                    (&of.key, own, is_open)
+                }
                 Some(Row::Section(lead)) => {
                     let own = self.shut.borrow_mut();
                     let is_open = !own.contains(&leads[lead].section);
@@ -282,6 +381,7 @@ impl List {
             Row::Section(_) => None,
             Row::Lead(lead) => Some(leads[lead].files[0].clone()),
             Row::File(lead, file) => Some(leads[lead].files[file].clone()),
+            Row::Branch(at) => self.tree.borrow().as_ref()?.get(at)?.file.clone(),
         }
     }
 
@@ -289,6 +389,11 @@ impl List {
     fn key_of(&self, at: usize) -> Option<String> {
         match self.rows.borrow().get(at)? {
             Row::Section(lead) => Some(format!("{TITLE}{}", self.leads.borrow()[*lead].section)),
+            Row::Branch(at) => {
+                let tree = self.tree.borrow();
+                let own = tree.as_ref()?.get(*at)?;
+                Some(own.file.clone().unwrap_or_else(|| format!("{TITLE}{}", own.key)))
+            }
             _ => self.file_of(at),
         }
     }
@@ -331,7 +436,7 @@ impl List {
     /// The row there, while the others stay chosen too; of a title the first thing under it. None: the
     /// section of that title is shut.
     pub fn goes_to(&self, y: i32, place: &Rect, line: i32) -> Option<Chosen> {
-        let is_title = |at| matches!(self.rows.borrow().get(at), Some(Row::Section(_)));
+        let is_title = |at| self.is_title(at);
         let at = self.row_at(y, place, line);
         let at = if is_title(at) { at + 1 } else { at };
         if is_title(at) || at >= self.rows.borrow().len() { None } else { self.chooses(at) }
@@ -340,12 +445,24 @@ impl List {
     /// A press on the sign before a thing of several files, as wide as *sign*: opens or shuts it,
     /// and nothing else is chosen for that. Whether there was one.
     pub fn turns_at(&self, at: Point, place: &Rect, line: i32, sign: i32, is_twice: bool) -> bool {
-        let left = place.left + ICONS - self.across.get();
         let row = self.row_at(at.y, place, line);
-        let is_sign = !self.flat.get()
+        let depth = match self.rows.borrow().get(row) {
+            Some(&Row::Branch(own)) => self.tree.borrow().as_ref().map_or(0, |all| all[own].depth),
+            _ => 0,
+        };
+        let left = place.left + ICONS + depth as i32 * sign - self.across.get();
+        let is_sign = (self.is_menu() || !self.flat.get())
             && (left.max(place.left + ICONS)..left + sign).contains(&at.x)
-            && matches!(self.rows.borrow().get(row), Some(&Row::Lead(own))
-                if self.leads.borrow()[own].files.len() > 1);
+            && match self.rows.borrow().get(row) {
+                Some(&Row::Lead(own)) => self.leads.borrow()[own].files.len() > 1,
+                // Of one without a file the whole row does that.
+                Some(&Row::Branch(own)) => self
+                    .tree
+                    .borrow()
+                    .as_ref()
+                    .is_some_and(|all| all[own].file.is_some() && all[own].has_rows(own)),
+                _ => false,
+            };
         is_sign && (is_twice || self.turns(row, None))
     }
 
@@ -392,10 +509,36 @@ impl List {
     /// Choose the section whose title is there; whether it is shut. None: something else is there.
     pub fn section_at(&self, y: i32, place: &Rect, line: i32) -> Option<bool> {
         let at = self.row_at(y, place, line);
-        let Row::Section(lead) = self.rows.borrow().get(at).copied()? else { return None };
+        let is_shut = match self.rows.borrow().get(at).copied()? {
+            Row::Section(lead) => self.shut.borrow().contains(&self.leads.borrow()[lead].section),
+            Row::Branch(own) if self.is_title(at) => {
+                let tree = self.tree.borrow();
+                let of = tree.as_ref()?.get(own).filter(|of| of.has_rows(own))?;
+                !self.open.borrow().contains(&of.key)
+            }
+            _ => return None,
+        };
         self.several.take();
         self.chosen.set(Some(at));
-        Some(self.shut.borrow().contains(&self.leads.borrow()[lead].section))
+        Some(is_shut)
+    }
+
+    /// Whether nothing opens for the row *at*: it holds others, or it is a building without a file.
+    fn is_title(&self, at: usize) -> bool {
+        match self.rows.borrow().get(at) {
+            Some(Row::Section(_)) => true,
+            Some(Row::Branch(_)) => self.file_of(at).is_none(),
+            _ => false,
+        }
+    }
+
+    /// The files of that row of the build menu and of all that is under it.
+    fn under(&self, key: &str) -> Vec<String> {
+        let tree = self.tree.borrow();
+        let all = tree.as_deref().unwrap_or_default();
+        let at = all.iter().position(|own| own.key == key);
+        let own = at.map_or(&[][..], |at| &all[at..all[at].ends]);
+        own.iter().filter_map(|own| own.file.clone()).collect()
     }
 
     /// Open or shut the chosen section.
@@ -411,6 +554,7 @@ impl List {
         let (leads, several) = (self.leads.borrow(), self.several.borrow());
         let of = |own: &String| match own.strip_prefix(TITLE) {
             None => vec![own.clone()],
+            Some(key) if self.is_menu() => self.under(key),
             Some(title) => {
                 let all = leads.iter().filter(|own| own.section == title);
                 all.map(|own| own.files[0].clone()).collect()
@@ -430,6 +574,11 @@ impl List {
         let several = self.several.borrow();
         if !several.is_empty() {
             let of = |own: &String| {
+                if self.is_menu() {
+                    return own
+                        .strip_prefix(TITLE)
+                        .map_or(vec![own.clone()], |own| self.under(own));
+                }
                 if let Some(title) = own.strip_prefix(TITLE) {
                     let all = leads.iter().filter(|own| own.section == title);
                     return all.flat_map(|own| own.files.iter().cloned()).collect();
@@ -455,6 +604,15 @@ impl List {
             }
             Some(&Row::Lead(own)) => of_lead(&leads[own]),
             Some(&Row::File(own, file)) => vec![leads[own].files[file].clone()],
+            Some(&Row::Branch(own)) => {
+                let tree = self.tree.borrow();
+                let Some(own) = tree.as_ref().and_then(|all| all.get(own)) else {
+                    return Vec::new();
+                };
+                let mut seen = HashSet::new();
+                let all = own.file.clone().map_or_else(|| self.under(&own.key), |own| vec![own]);
+                all.into_iter().filter(|own| seen.insert(own.clone())).collect()
+            }
         }
     }
 
@@ -464,10 +622,11 @@ impl List {
         self.several.take();
         let row = self.rows.borrow().get(at).copied()?;
         // The first press turned a title already, and with it another row can be there now.
-        if is_twice && (matches!(row, Row::Section(_)) || self.chosen.get() != Some(at)) {
+        let is_title = matches!(row, Row::Section(_)) || self.is_title(at);
+        if is_twice && (is_title || self.chosen.get() != Some(at)) {
             return None;
         }
-        if matches!(row, Row::Section(_)) || is_twice {
+        if is_title || is_twice {
             self.chosen.set(Some(at));
             self.turns(at, None);
             return None;
@@ -481,6 +640,10 @@ impl List {
         let holds = |own: &Row| match (rows[at], own) {
             (Row::File(of, _), Row::Lead(own)) => *own == of,
             (Row::Lead(_), Row::Section(_)) => true,
+            (Row::Branch(of), &Row::Branch(own)) => {
+                let tree = self.tree.borrow();
+                tree.as_ref().is_some_and(|all| (own + 1..all[own].ends).contains(&of))
+            }
             _ => false,
         };
         if !into {
@@ -489,6 +652,10 @@ impl List {
         let within = match (rows.get(at)?, rows.get(at + 1)?) {
             (Row::Section(_), Row::Lead(_)) => true,
             (Row::Lead(of), Row::File(own, _)) => of == own,
+            (&Row::Branch(of), &Row::Branch(own)) => {
+                let tree = self.tree.borrow();
+                tree.as_ref().is_some_and(|all| (of + 1..all[of].ends).contains(&own))
+            }
             _ => false,
         };
         within.then_some(at + 1)
@@ -542,6 +709,7 @@ impl List {
         on.frame(whole, theme.line, theme.field);
         let place = inner(whole, 1);
         let (leads, rows) = (self.leads.borrow(), self.rows.borrow());
+        let (tree, step) = (self.tree.borrow(), letters.wide("▸ ", Font::Usual));
         let high = letters.line + 1;
         unsafe {
             SaveDC(on.device);
@@ -558,7 +726,11 @@ impl List {
                 Row::Section(_) => self.key_of(at).is_some_and(|own| is_one(&own)),
                 Row::Lead(lead) => is_one(&leads[lead].files[0]),
                 Row::File(lead, file) => is_one(&leads[lead].files[file]),
+                Row::Branch(_) => self.key_of(at).is_some_and(|own| is_one(&own)),
             };
+            // The sign of a row of the build menu has a column of its own, so that the names stand
+            // alike: an arrow is drawn wider than Windows measures it.
+            let (mut aside, mut sign) = (0, None);
             let (text, color) = match *row {
                 Row::Section(lead) => {
                     let title = &leads[lead].section;
@@ -610,29 +782,77 @@ impl List {
                     };
                     (format!("   ↳ {name}"), theme.member)
                 }
+                Row::Branch(number) => {
+                    let Some(tree) = tree.as_deref() else { continue };
+                    let own = &tree[number];
+                    aside = own.depth as i32 * step;
+                    let text = written(own, tree, number, self.open.borrow().contains(&own.key));
+                    let (mark, text) = text.split_once(' ').unwrap_or(("", &text));
+                    sign = Some((aside, mark.to_owned()));
+                    let text = text.to_owned();
+                    aside += step * 3 / 2;
+                    if let Some(shelf) = shelf
+                        && let Some(icon) = icons.give(shelf, &own.icon, ICON)
+                    {
+                        let own = Rect { left: place.left, right: place.left + ICONS, ..row_place };
+                        icon.draw(on.device, own);
+                    }
+                    let color = match own.is {
+                        What::Title => {
+                            on.fill(row_place, theme.section[1]);
+                            theme.section[0]
+                        }
+                        What::Category | What::Chain => theme.text,
+                        _ if own.file.is_none() => theme.soft,
+                        _ => theme.named,
+                    };
+                    (text, color)
+                }
             };
             if is_chosen {
                 on.fill(row_place, theme.chosen);
             }
             let color = if is_chosen { theme.text } else { color };
-            let wide = letters.wide(&text, Font::Usual);
+            let wide = letters.wide(&text, Font::Usual) + aside;
             let room = row_place.right - row_place.left;
             beyond = beyond.max(wide - room + 6);
             // Of a long path the end is worth more; whoever moves the list sees all of it.
-            let is_cut = self.paths.get() && self.across.get() == 0 && wide > room;
+            let is_cut =
+                self.paths.get() && !self.is_menu() && self.across.get() == 0 && wide > room;
             let measures = |own: &str| letters.wide(own, Font::Usual);
             let text = if is_cut { ending(&text, room, measures) } else { text };
             // Not over the pictures of the things.
-            let slid = Rect { left: row_place.left - self.across.get(), ..row_place };
+            let slid = Rect { left: row_place.left + aside - self.across.get(), ..row_place };
             unsafe {
                 SaveDC(on.device);
                 IntersectClipRect(on.device, row_place.left, top, place.right, row_place.bottom);
             }
             on.text(&text, slid, Font::Usual, color, Side::Left);
+            if let Some((aside, sign)) = sign {
+                let own = Rect { left: row_place.left + aside - self.across.get(), ..row_place };
+                on.text(&sign, own, Font::Usual, color, Side::Left);
+            }
             unsafe { RestoreDC(on.device, -1) };
         }
         self.beyond.set(beyond.max(self.across.get()));
         unsafe { RestoreDC(on.device, -1) };
+    }
+}
+
+/// The row number *at* of the build menu, without its distance from the edge.
+fn written(own: &Branch, all: &[Branch], at: usize, is_open: bool) -> String {
+    let sign = match own.has_rows(at) {
+        true if is_open => "▾",
+        true => "▸",
+        false => "·",
+    };
+    let within = all[at + 1..own.ends].iter().filter(|under| under.depth == own.depth + 1).count();
+    match own.is {
+        What::Title | What::Category => format!("{sign} {}  · {within}", own.name),
+        What::Chain => format!("{sign} {}  · chain", own.name),
+        What::Helper => format!("{sign} {}  · helps", own.name),
+        What::Building if own.file.is_none() => format!("{sign} {}  · no model", own.name),
+        What::Building => format!("{sign} {}", own.name),
     }
 }
 
@@ -885,6 +1105,77 @@ mod tests {
         assert_eq!(own.chosen.get(), Some(2));
         assert!(own.marks("barn_0.cfg")); // not in the list: then nothing is chosen
         assert!(own.picked().is_empty());
+    }
+
+    /// "By tier" is open: Farmers in it is not.
+    fn menu(asked: bool) -> List {
+        let own = List::default();
+        own.takes_menu(build_menu::tests::small(), asked);
+        own
+    }
+
+    #[test]
+    fn the_build_menu_opens_row_by_row() {
+        let own = menu(false);
+        let at = |row: i32| row * 26 + 3;
+        assert_eq!(own.told(&PLACE, 25), ["▾ By tier  · 1", "  ▸ Farmers  · 3"]);
+        assert_eq!(own.press(at(1), &PLACE, 25, false), None);
+        assert_eq!(own.press(at(3), &PLACE, 25, false), None); // the chain
+        let all = [
+            "▾ By tier  · 1",
+            "  ▾ Farmers  · 3",
+            "    · Road  · no model",
+            "    ▾ Bread  · chain",
+            "      ▾ Bakery",
+            "        ▾ Mill",
+            "          · Farm",
+            "      · Silo  · helps",
+            "    ▸ Harbour  · 1",
+        ];
+        assert_eq!(own.told(&PLACE, 25), all);
+        assert_eq!(own.picked().len(), 4); // the chain stands for all of it
+        let mill = own.press(at(5), &PLACE, 25, false).unwrap();
+        assert_eq!((mill.lead.name.as_str(), mill.file.as_str()), ("Mill", "data/Mill.cfg"));
+        assert_eq!((own.picked(), own.why_not()), (vec!["data/Mill.cfg".into()], None));
+        // One without a file says so and opens nothing.
+        assert_eq!(own.press(at(2), &PLACE, 25, false), None);
+        assert!(own.why_not().unwrap().starts_with("Road has no model"));
+        assert!(own.picked().is_empty() && own.section_at(at(2), &PLACE, 25).is_none());
+        assert_eq!(own.counted(), "6 buildings · 1 chain");
+    }
+
+    #[test]
+    fn the_build_menu_goes_by_its_signs_and_keys() {
+        let own = menu(true);
+        assert_eq!(own.rows.borrow().len(), 10); // a search opens all
+        assert_eq!(own.chooses_first().unwrap().file, "data/Bakery.cfg");
+        let key = |key| own.key(key, &PLACE, 25);
+        assert_eq!(key(0x27).1.unwrap().lead.name, "Mill"); // Right: it is open, so into it
+        assert_eq!(key(0x25), (true, None)); // Left shuts it
+        assert_eq!(own.rows.borrow().len(), 9);
+        assert_eq!(key(0x25).1.unwrap().lead.name, "Bakery"); // and again: what it stands in
+        // The sign of the bakery, three steps from the edge; the mill was chosen and goes away.
+        let on_sign = Point { x: ICONS + 3 * 14 + 4, y: 4 * 26 + 3 };
+        assert!(!own.turns_at(Point { x: ICONS + 4, ..on_sign }, &PLACE, 25, 14, false));
+        own.press(5 * 26 + 3, &PLACE, 25, false).unwrap();
+        assert!(own.turns_at(on_sign, &PLACE, 25, 14, false));
+        assert_eq!(own.picked(), ["data/Bakery.cfg"]);
+        assert_eq!(own.section_at(3 * 26 + 3, &PLACE, 25), Some(false));
+        own.turns_section();
+        assert_eq!(own.rows.borrow().len(), 6);
+    }
+
+    #[test]
+    fn several_of_the_build_menu_are_chosen_each_once() {
+        let own = menu(true);
+        own.press(5 * 26 + 3, &PLACE, 25, false).unwrap(); // the mill
+        own.adds(3 * 26 + 3, &PLACE, 25, false); // and the chain that it is in
+        assert_eq!(own.picked().len(), 4);
+        assert_eq!(own.several().len(), 4);
+        // The list of all assets again: nothing of the menu is left.
+        own.takes(Arc::new(vec![lead("mill", "Food", 1)]), true);
+        assert!(!own.is_menu() && own.picked().is_empty());
+        assert_eq!(own.counted(), "1 asset · 1 file");
     }
 
     #[test]

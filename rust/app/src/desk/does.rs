@@ -50,6 +50,11 @@ pub enum Does {
     ClearSearch,
     Kinds,
     OfKind(usize),
+    /// The list shows the build menu of the game, or all assets again.
+    Builds(bool),
+    /// The regions of the build menu, and one of them.
+    Regions,
+    Region(usize),
     Filters,
     /// Rows of the list with their files' paths, and in sections.
     Paths,
