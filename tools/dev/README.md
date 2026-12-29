@@ -1,11 +1,10 @@
 # Developer tools
 
 None of these is part of the program for the user. Run them from the project root. The `.exe` files
-are built from `rust/`; the Python ones test the old Python window and go together with it.
+are built from `rust/`; of Python only `film/encode.py` and `anno1800_radius_uncap.py` are left.
 
 | Script | Purpose |
 |---|---|
-| `verify_static_render.py` | Render sample packages through Blender and validate the PNG output. |
 | `anno_research.exe` | Search a whole Anno exe (117 or 1800) or all archives of a game, built from `rust/research`. **First of all `both about <name, asset number or address>`** (about a second): first (`is:`) what the studio's own property file of each game says the tag is (type, default, limits, names; in Anno 1800 a sentence: a lead for what the code does), then what the settings files of both games say, with the defaults, who reads it in the exes, and what our notes and code say. `short <address>`: a whole function as short formulas, in half a second and about a tenth as long as `code` (`--bare`: without the lines on what it calls); read it first, and prove what you claim of a function with `code`. `formula <hex bytes>`: the same for instruction bytes that you type. `run <address> <values>`: a function of the game calculates with your numbers, to check a formula and never as a source of values. `twin`: the likely twin of a function in the other game, or in a newer build (`--other <exe>`); `pattern`: code by its bytes; `number`: where a constant stands and who takes it; `class`, `differ`: tables of functions, their family and where they differ; hits of `field`, `writers`, `global` and `refs` show their instruction. Then: strings and their users, references, who reads and writes fields, from a tag to its reader, whole readers with the classes inside, constants, tables of functions; every archive entry, the files the game sees, all tags; `addresses`: whether the decoded addresses in the Rust sources still fit both exes; `crosscheck`: our Rust code beside the shipped files and the exe (paths and names that are not there, tags that we never read, all readers); `where`: one tag in files, exe and our code. `<game> short <address>`: a whole function as short formulas, the map of it (what one cites comes from `code`); `<game> callers <address>`: who calls it, each call as a formula with what it hands over; `<game> field <offset>`: who reads or writes that place of a structure (all since 2026-12-27). Start it without words for help. Use it before a bridge scan. |
 | `anno_research.exe 117 database` | Reads a saved Binary Ninja database as a file, without Binary Ninja running (since 2026-12-27): `tools/Anno117.exe.bndb`, or the file named behind it. Two seconds for 11 GB. Writes `tools/Anno117.exe.known`: where the functions begin in the newest saved state and the names that Binary Ninja did not make up (library functions, imports). `short` and `code` then show a function's name in their head and the names of what it calls. Run it again after the database was saved anew. Not in it: cross references and decompiled code. The source (`database.rs`, `known.rs` in `rust/research/src`) comes into the project with the main chat's next set of files. Since 14:35 it also writes `tools/Anno117.exe.carried`: 143,224 uses of 60,402 addresses outside a function that no instruction of that function names; `refs <address>` lists them as `carried` lines and `about` counts them (leads: confirm with `code`). `database weight [file]` tells what makes a database heavy. Both files in 7 seconds. Sources: `rust/research/src/database.rs`, `known.rs`, `states.rs`, `carried.rs`; the layout of the file: `tools/dev/binja/README.md`, "A saved database read as a file". |
 | `anno_research.exe both sweep meshes`, `materials`, `cloth` `<game folder> <out.tsv>` | Our readers and the cloth with everything that a game ships: every .rdm read; every ShaderID with its effect, and entries that nobody draws; two seconds of wind on every cloth. Half a minute each. Replaces the three `audit_*` scripts above that count for the Python program. (In `rust/research` since 2026-12-26; in this folder with the next build.) |
@@ -19,33 +18,7 @@ For the games and for Blender:
 | `../blender-scripts/studio_worlds_from_blender.py` | Writes `app/studio_worlds.py` and `app/studio_pictures/`; run by Blender. |
 | `anno_radius.exe` (Rust; before: `anno1800_radius_uncap.py`, kept until the Rust one was tried in the running game) | Changes the free-area radius in the running game Anno 1800 (docs/anno1800/gameplay/free-area.md); no part of the app. |
 
-Examples:
-
-```powershell
-python tools\dev\verify_static_render.py
-```
-
 Generated files go to `reports/` and `logs/` (both ignored by git).
-
-## `verify_static_render.py` fixtures
-
-The script exits 1 when a render FAILED, a corrupt input rendered, a bad PNG
-passed the validator, or a GLB fixture is missing; it exits 0 only when every
-check passed. It needs Blender and these four GLBs in `reports/`, which git
-ignores, so a fresh clone has none of them:
-
-| Fixture | Source |
-|---|---|
-| `scene-marker-e2e.glb` | Anno 117 `fire_basket_01_burning.cfg` package |
-| `institution-01-package.glb` | Anno 117 `institution_01.cfg` package |
-| `marsh-aurochs-package.glb` | Anno 117 marsh aurochs package; source CFG not recorded, most likely `data/base/graphics/celtic/buildings/production/marsh/aurochs/marsh_aurochs.cfg` |
-| `anno1800-3rd-party-06-package.glb` | an Anno 1800 package from `data/graphics/buildings/3rd_party/3rd_party_06/`; which CFG there was used is not recorded |
-
-All four are complete-package GLBs from the Asset Browser's package builder.
-To regenerate one, open the CFG in the Asset Browser, press **Export GLB**
-(complete package) and save it under the name above in `reports/`.
-
-`tracing/`: plays effects of the Show menu in the real program and writes down every picture. `python -m tools.dev.tracing 117 celtic_townhall "Shelled"`; `--speed` for times alone, `--sheet 2` for a sheet of pictures 2 seconds apart, `--app <folder>` for another copy of `app/`. Marks: FREEZE (with the Python stack), JUMP in brightness (with the pictures before and after), CHANGE of the light, ERROR, DRIVER (what the graphics driver itself reports). Results in `reports/tracing/`. In a script of your own one call brings all of it, strip, panel and recording: `record = recorder.watch(app, viewer, "117", model, what, folder)`, at the end `record.stop()`.
 
 The Rust program tests itself (`tools/bin/anno_asset_browser.exe`), with `--model "<game folder>" <cfg>` first:
 
@@ -91,7 +64,7 @@ Which tool for which question:
 | Did a change alter a picture? | `anno_bench.exe compare` |
 | Does the program keep memory, the card's memory, handles or threads, or open slower and slower? | `quietly.exe unseen anno_bench.exe leaks <exe> <new folder> --rounds 4`: the same objects round after round, a table (`told.txt`), exit code 1 over a limit. The program has to lie outside the project, else it writes into its logs. The run ends itself after `--minutes 14`, as a turn ends after 15, and tells what it has: some 80 openings with `--stay 3`, 100 with `--stay 1.1`. `samples.csv` grows while it runs |
 | Which show leaves something behind in memory? | `quietly.exe unseen anno_bench.exe shows <exe> <new folder> <list>`: one object plays each show of the list three times (`<show> @ <menu>`, a line each), another object is opened after each time, and what is held there is compared with the time before. Memory goes up and down by some 60 MB from one time to the next, so the row `all` counts: after the last time against before the first. In a window that nobody sees a wait lasts about 2.6 times as long as it says: with `--stay 10` six shows are the most for one run |
-| Do the pictures reach the screen evenly? | `anno_screen.exe` (`rust/screen`), by itself in every `tracing/` test (all pictures in `screen.csv`); for any window: `python tools/dev/tracing/screen_times.py <window handle> <seconds>`. Needs no administrator rights: Windows tells it each change of the screen (desktop duplication); the sums are those of PresentMon |
+| Do the pictures reach the screen evenly? | `anno_screen.exe` (`rust/screen`): `anno_screen.exe <window handle> <seconds>`, for any window. Needs no administrator rights: Windows tells it each change of the screen (desktop duplication); the sums are those of PresentMon |
 | Where does compiled Rust spend its time? | the counters of `rust/bridge/src/spent.rs`; Tracy (not installed) for more |
 
-`film/`: recorder of the showcase video (`film.py` takes the pictures in the real app, `encode.py` joins them into a video with Blender's Python).
+`film/encode.py`: joins numbered pictures into a video with Blender's Python; the pictures come from `--check --record <folder> --show ... --sheet` of the Rust program.
