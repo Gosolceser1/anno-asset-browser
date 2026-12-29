@@ -1187,8 +1187,12 @@ tags `DefaultFeedbackSequence`, `PauseMeshSequence`, `UpdateMeshSequence`; const
      `CurrentProductivity` by serializer `0x14fee3a10` via `0x1403f8090(..., arg1+0x1c8, -1)` (`0x14fee3b92`; `about
      CurrentProductivity` confirms `-> [arg1+0x1c8]`). Computed each tick by protected `0x14ff29fd0(arg1, 0)` called
      from `0x143717df0` at `0x143717e25` — **body UNKNOWN** (obfuscated; 1933 instructions; reads `+0x138`, `+0x1bc`,
+  **WRONG, 2026-12-28 (job 109):** the call site is not `0x143717e25`; `0x143717e25` calls wrapper `0x143720210`, and
+  `0x14ff29fd0` is reached through `0x1437203d0` at `0x143717e2f` (`0x143717e1d` calls `0x14371fea0`). reads `+0x138`, `+0x1bc`,
      `+0x1c4`, `+0x1c8`, `+0x1d8`, `+0x1e0`, `+0x1f0`; writes `+0x1c8`).
    - **`+0x1c4` f32 target/max productivity** — computed every tick in `0x14ff28e80` (449 B, called at `0x143717e1d`) at
+  (**WRONG, 2026-12-28 (job 109):** `0x143717e1d` calls `0x14371fea0`; `0x14ff28e80` is called through wrapper
+  `0x143720210` from `0x143717e25`.) at
      `0x14ff28f6e`: **`f[+0x1c4] = max(0, (f[+0x1c0] + f[+0x1b0]) * f[+0x1b4] * f[+0x1b8])`**, where `f[+0x1b0] =
      0x1437198d0(arg1)` (base productivity), `f[+0x1b4] = 0x1437197d0(arg1)` (factor), `f[+0x1b8]` = property 857
      `f[+0x18]` if present (else 1, or -1 when host `b[+0xb4]&1` clear), `f[+0x1bc]` = property 860 `f[+0x68]` (else 1).
