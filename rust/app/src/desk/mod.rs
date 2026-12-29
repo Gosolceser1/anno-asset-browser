@@ -315,6 +315,7 @@ enum News {
     /// What the player of that game can build.
     BuildMenu(Arc<Shelf>, Result<Arc<anno_files::build_menu::Menu>, String>),
     Chains(Arc<Shelf>, Result<Arc<anno_files::whole_chain::Chains>, String>),
+    ChainStands(chain::Stands),
     /// How large what is in the picture is, and its triangles.
     Measures([String; 2]),
     /// Which part was clicked, and whether some are hidden.
@@ -1808,7 +1809,7 @@ impl State {
             // It is known here, and another one with each change of the scene.
             if let Some(shelf) = self.shelf_of(own.which) {
                 self.about.follows(SCENE);
-                let told = scenes::about(&shelf, &self.stands());
+                let told = scenes::about(&shelf, &self.stands(), self.scenes.chain().as_ref());
                 self.about.hears(SCENE, Ok(Some(told)));
             }
             return;
@@ -2428,6 +2429,13 @@ impl State {
                     let kind = Kind::Label(Font::Usual, theme.text, Side::Middle);
                     Part::new(place, kind, text, None)
                 }
+                build_bar::Is::Shows => {
+                    let does = counted.shows.map(Does::ShowsChain);
+                    let hint = "As many of each building as the numbers say, with their fields and \
+                                modules, in the order of the goods. It becomes the scene; Ctrl+Z \
+                                brings back the one before. A long chain takes some seconds.";
+                    Part::new(place, Kind::Button, build_bar::SHOWS, does).hinted(hint)
+                }
                 build_bar::Is::Line => continue,
             });
         }
@@ -2618,6 +2626,7 @@ impl State {
             let told = move |done: usize, all: usize| hears.tell(News::Reads(which, done, all));
             let shelf = Shelf::read_told(&folder, &told).map(Arc::new);
             let own = shelf.as_ref().ok().cloned();
+            let opened = crate::opening_times::many();
             reporter.tell(News::Shelf(which, shelf));
             if let Some(own) = own {
                 own.whole.get_or_init(|| {
@@ -2625,6 +2634,7 @@ impl State {
                     (limits, Arc::new(all))
                 });
                 reporter.tell(News::Listed(which));
+                crate::ahead::begins(&own, caches::folder(), opened);
                 // Nobody waits for this one.
                 own.owners.get_or_init(|| owner::Owners::kept(&own.game));
                 speeds::reads(&own);
@@ -2841,6 +2851,7 @@ impl State {
     /// Show that; it is read in another thread.
     fn shows(&self, own: Option<Chosen>) {
         self.is_owed.set(false); // what a search still owes may not take the place of this
+        self.asks_no_more(); // nor a chain
         if own.is_none() {
             if let Some(why) = self.list.why_not() {
                 self.say(why);
@@ -2946,6 +2957,7 @@ impl State {
                 News::Timed(Timed::Plot(own)) => self.hears_plot(own),
                 News::BuildMenu(shelf, own) => self.hears_menu(&shelf, own),
                 News::Chains(shelf, own) => self.hears_chains(&shelf, own),
+                News::ChainStands(own) => self.hears_chain(own),
                 News::Images(file, found) => {
                     self.images.hears(&file, *found);
                     self.lay_out();
@@ -3782,6 +3794,7 @@ impl State {
                 self.added.set(own.turns(self.added.get()));
                 self.lay_out();
             }
+            Does::ShowsChain(own) => self.asks_for_chain(own),
             Does::Regions => {
                 let at = self.which.get().map(|own| usize::from(own == Which::Anno117));
                 let shown = at.map(|own| self.region.get()[own]);

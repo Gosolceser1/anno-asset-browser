@@ -344,15 +344,15 @@ Area: `rust/render`, its shaders, and light, sky, shadow and finish of `rust/app
 (`bloom_1800.rs` `Pictures`, from default.pfx); the sway of 117's lamps (`Rules::ahead`); the floor of 117's fade (`fades.rs`, the code itself says 0); `ACROSS` (`rules.across`); `BENDS` (`plants.rs`, `deflection`); the list of effects with two sides (`sides.rs`).
 **Struck, no value of a game:** formats, 65536 and 4 of `corner_shade.rs`, `lamps.rs`, `split.rs` (room of ours, the 4 is compared with the game's); `DECAL_PULL`, which is used only where the game says nothing (`Material::nearer`).
 
-**Left (6 on 2026-12-27; gone through again 2026-12-28: 3, each row says it):**
+**Left (6 on 2026-12-27; gone through again 2026-12-28 and 29: none, each row says it):**
 
 | Place | Typed | Where the game has it |
 |---|---|---|
 | `color.glsl` | the matrices of Rec.2020 and the curve PQ, 25 numbers | both: `include/functions.fxh`, the functions named in its row below; whole functions, to be inserted as text. DONE since v0.0.11: `color.glsl` is gone |
-| `scene.frag` `env_brdf` | Karis' curve, 9 numbers | the studio light is ours and may keep it. In the light of a game it is reached only when no sky was read (table and cubes come together, `sky_cubes.rs`): there the reflection has to go, not a curve to stand in. Open 2026-12-28: `scene.frag` is being changed by `shows`, after that |
+| `scene.frag` `env_brdf` | Karis' curve, 9 numbers | the studio light is ours and may keep it. In the light of a game it is reached only when no sky was read (table and cubes come together, `sky_cubes.rs`): there the reflection has to go, not a curve to stand in. DONE 2026-12-29: in the light of a game `game_brdf` gives the shipped table or nothing (the journal says what of the sky was not read); the curve is left for the light of a studio, which is ours |
 | `scene.frag` :2359 | (0.30, 0.37, 0.40) | 1800 `functions_pbr_lighting.fxh:360`; also only without a sky. DONE: read as `SURFACE_PLAIN_R`, `_G`, `_B` |
 | `looks.rs` `PLAIN` | 0.5 | 1800 `model_common.fxh:361`, 117 `:554`. DONE: the constant is gone from `looks.rs` |
-| `small.rs`, `colors.rs` `GAMMA` and the 2.2 in `scene.frag`, `finish.frag`, `scars.frag`, `earth.frag` | 2.2 | `functions.fxh` GammaToLinear, read already: `Shaders::gamma`; only to be handed on. Open 2026-12-28; the number is the same, so nothing looks different |
+| `small.rs`, `colors.rs` `GAMMA` and the 2.2 in `scene.frag`, `finish.frag`, `scars.frag`, `earth.frag` | 2.2 | `functions.fxh` GammaToLinear, read already: `Shaders::gamma`; only to be handed on. DONE 2026-12-29 where a texture of a game is read: the sea of the world map and the film materials take `SURFACE_STORED`, read from GammaToLinear of `functions.fxh`. OURS, and stay: `small.rs`, `colors.rs` (the colour of our dust), `scars.frag`, `bits.frag`, `earth.frag`, `plan_lines.frag` and `finish.frag` (our own marks, earth and background, given in the colours of a screen) |
 | `shown.rs:1221` | rounds the share of a fading object, the 1800 exe cuts (0x141cbf96f) | that address is of 1800, the line is for 117. NO FAULT, 2026-12-28: 117 cuts the share to eight bits too (`vcvttss2si` at 0x1423509f3 by distance, 0x142350a58 by size), and so does `WholeObject::seen`; `shown.rs` only makes the whole number out of its share of 255 again, for which rounding is right |
 
 **Added (4), formulas typed off the shipped shaders.** Compared line by line on 2026-12-27 and equal, but a game update would not reach us:
@@ -595,10 +595,10 @@ and `bends.frag`, `particles.vert`.** Each place opened in the shipped shader or
 | `app/src/model.rs` ACROSS | 0.2 | 117 `decal_pbr.fx:290`, `functions_grass.fxh:214` | renderer, written |
 | `render/src/swaying.rs` BENDS | 0.25, 0.06, 3.2, 0.05 | 1800 `prop_plant.fx:37`, `prop_terrain_object.fxh:34` (0.4 x 8 at :361) | renderer, written |
 | `render/src/tiny.rs` FIRST | 2.0 | the first MODEL of a file counts twice as large when the game leaves out what is too small on the screen. 1800 0x141cb172a, 117 0x14ab4f9da (both confirmed 2026-12-28) | DONE: `files/src/part_size.rs` reads it from the instruction |
-| `scene.frag` env_brdf | a curve in place of the table | cPrefilteredBRDF; paths in `files/src/environment.rs:56` | open, renderer |
-| `scene.frag` | (0.30, 0.37, 0.40) | EnvIrradiance of 1800, `functions_pbr_lighting.fxh:360` | open, renderer |
+| `scene.frag` env_brdf | a curve in place of the table | cPrefilteredBRDF; paths in `files/src/environment.rs` | done 2026-12-29: `game_brdf`, the shipped table or nothing; the curve only in the light of a studio (ours) |
+| `scene.frag` | (0.30, 0.37, 0.40) | EnvIrradiance of 1800, `functions_pbr_lighting.fxh:360` | done: `SURFACE_PLAIN_R`, `_G`, `_B` |
 | `render/src/renderer.rs` DECAL_PULL | -1, -2 | ours, only where the game says nothing (`Material::nearer`), closed 2026-12-28. 1800 `model_decal.fx:87`, `:57`, `decal_pbr.fx:226`; 117 `model_decal.fx:273`, `decal_pbr.fx:405` | done, renderer |
-| `render/src/corner_shade.rs`, `lamps.rs`, `split.rs` | formats, 65536, 4 | `constants_ssao.fxh`, `gbuffer.fxh` (117), 1800 0x141eb0410, 0x141e868ff; `constants_light.fxh`; SHADOW_MAP_CASCADE_COUNT | open, renderer |
+| `render/src/corner_shade.rs`, `lamps.rs`, `split.rs` | formats, 65536, 4 | `constants_ssao.fxh`, `gbuffer.fxh` (117), 1800 0x141eb0410, 0x141e868ff; `constants_light.fxh`; SHADOW_MAP_CASCADE_COUNT | struck: room of ours; the 4 is compared with the game's |
 | `app/src/fades.rs`, `cast.rs` | 0.0 (117) | fades.rs: `vxorps xmm5, xmm5, xmm5` at 0x142527372, written as "from" of a new clip up to 0x1425273f6; read there, in the project since v0.0.10 | `cast.rs`: open, its owner |
 | `render/src/looks.rs` has_two_sides | a list of names | read per effect (`files/src/sides.rs`) | done 2026-12-27, renderer |
 

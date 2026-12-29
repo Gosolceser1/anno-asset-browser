@@ -1,5 +1,5 @@
 //! One picture, pass after pass.
-
+use anno_files::game::Which;
 use anno_render::behind::Behind;
 use anno_render::build_grid::{Seen, Tiles};
 use anno_render::depth_blur::{self, DepthBlur};
@@ -9,6 +9,7 @@ use anno_render::gl::FRAMEBUFFER_BINDING;
 use anno_render::gl::Gl;
 use anno_render::ground::{Area, Floor, Ground, Look};
 use anno_render::hole::Hole;
+use anno_render::lamp_shadows_117;
 use anno_render::particles::Stands;
 use anno_render::rings::{Flies, Rings};
 use anno_render::shimmer_117;
@@ -57,6 +58,17 @@ impl Scene {
         let size = self.camera.size.map(|own| own as i32);
         let own = self.finish.over_time.as_ref().filter(|_| self.is_over_time());
         own.is_some_and(|own| !size.contains(&0) && !own.is_prepared(size))
+    }
+
+    /// Begin what other objects of this game need of the card, or end one of it; false: none is left (`ahead`).
+    pub fn builds_ahead(
+        &self,
+        begins: Option<(Which, Option<&lamp_shadows_117::Texts>, Option<&str>)>,
+    ) -> bool {
+        if let Some((which, lamps, burnt)) = begins {
+            self.model.prepares(which, lamps, burnt);
+        }
+        self.model.finishes()
     }
 
     /// Draw a picture that stands still, with as many before it as it takes.

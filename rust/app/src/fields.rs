@@ -2,13 +2,19 @@
 //! (`anno_files::layouts`): the fields around a farm, the wings of the Palace, the enclosures of a
 //! zoo. It becomes a scene of objects, the building first and unturned in the middle.
 use anno_files::game::Game;
-use anno_files::layouts::{Layout, Layouts};
+use anno_files::layouts::{Drawn, Layout, Layouts, Placed};
 use anno_files::modules::Owners;
+use anno_files::program::Program;
 use anno_files::scene::Stand;
 
 use crate::model::Model;
 use crate::plays::Picks;
 use crate::shelf::Shelf;
+use fences::{Fences, Grid};
+use pieces::{Folder, Piece, Rules};
+
+mod fences;
+mod pieces;
 
 pub struct Farm {
     pub stands: Vec<Stand>,
@@ -26,10 +32,18 @@ impl Farm {
         let many = |own: &&Layout| own.placed.len() + own.drawn.len();
         let most = all.iter().map(many).max()?;
         let own = all.into_iter().find(|own| many(own) == most)?;
-        Some(Self::made(own, owners, cfg))
+        let rules =
+            own.drawn.first().map(|_| Program::open(&game.exe()).and_then(|exe| Rules::read(&exe)));
+        Some(Self::made(own, owners, cfg, rules))
     }
 
-    fn made(own: &Layout, owners: &Owners, cfg: &str) -> Self {
+    /// *rules*: how the pieces of a drawn field are laid. None: there is no such field or fence.
+    fn made(
+        own: &Layout,
+        owners: &Owners,
+        cfg: &str,
+        rules: Option<Result<Rules, String>>,
+    ) -> Self {
         let mut stands = vec![Stand { cfg: cfg.into(), ..Stand::default() }];
         let (mut unshipped, mut heights) = (0, 0);
         for one in &own.placed {
@@ -40,25 +54,85 @@ impl Farm {
             let ([x, y, z], turn) = own.beside(one);
             // Whoever stands on a slope of the island: a scene is flat.
             heights += usize::from(y != 0.0);
-            stands.push(Stand {
-                cfg: file.into(),
-                x: -f64::from(x), // the picture is mirrored (`Stand::place`)
-                z: f64::from(z),
-                turn: f64::from(turn).to_degrees(),
-            });
+            stands.push(stand(file, [x, z], turn));
         }
-        let fences = own.drawn.iter().filter(|own| own.is_fence).count();
-        let fields = own.drawn.len() - fences;
+        let (mut bare, mut directed) = (0, 0);
+        for field in own.drawn.iter().filter(|own| !own.is_fence) {
+            let module = owners.numbered(own.owner);
+            let module =
+                module.and_then(|own| own.modules.iter().find(|own| own.guid == field.guid));
+            let (Some(module), Some(Ok(rules))) = (module, &rules) else {
+                bare += field.covers.chunks(4).filter(|own| own.contains(&true)).count();
+                continue;
+            };
+            directed += usize::from(module.is_directed);
+            let folder = Folder::new(rules, module.is_directed, &module.files);
+            let (found, left) = folder.laid(&field.covers, field.size[0], corner(own, field));
+            bare += left;
+            stands.extend(found.iter().map(|piece| {
+                let ([x, _, z], turn) = own.beside(&placed(field, piece));
+                stand(&module.files[piece.file], [x, z], turn)
+            }));
+        }
+        let (mut bald, mut corners, mut open) = (0, 0, 0);
+        for (at, one) in own.drawn.iter().enumerate() {
+            let files = owners.fences.get(&one.guid);
+            let (Some(files), Some(Ok(rules))) = (files, &rules) else {
+                bald += usize::from(one.is_fence);
+                continue;
+            };
+            let same = own.drawn.iter().enumerate();
+            // The game asks only for the building (0x14b022300, +0x14); that ground and fields are apart is INFERRED.
+            let same = same.filter(|(other, own)| *other != at && own.is_fence == one.is_fence);
+            let same: Vec<_> = same.map(|(_, one)| grid(own, one)).collect();
+            let fences = Fences::new(rules, files);
+            corners += fences.others;
+            let (found, left) = fences.around(&grid(own, one), &same);
+            open += left;
+            stands.extend(found.iter().map(|piece| {
+                let ([x, _, z], turn) = own.beside(&placed(one, piece));
+                stand(&files[piece.file], [x, z], turn)
+            }));
+        }
         let lacks = [
             (unshipped, "modules without a file of their own"),
-            (fields, "fields with a drawn border: what the game puts on them is not in the file"),
-            (fences, "fences around pastures"),
+            (bare, "tiles of drawn fields that no piece fits on"),
+            (directed, "fields whose rows may run slantwise: here they never do"),
+            (bald, "fences around pastures whose pieces nobody names"),
+            (corners, "files of fences that are for corners or have other names"),
+            (open, "stretches of a fence that no piece is short enough for"),
             (heights, "differences in height: here all stand on the building's level"),
         ];
         let lacks = lacks.into_iter().filter(|own| own.0 > 0);
-        let lacks = lacks.map(|(many, what)| format!("{many} {what}")).collect();
+        let mut lacks: Vec<_> = lacks.map(|(many, what)| format!("{many} {what}")).collect();
+        lacks.extend(rules.and_then(Result::err));
         Self { stands, from: own.from.clone(), lacks }
     }
+}
+
+fn stand(cfg: &str, [x, z]: [f32; 2], turn: f32) -> Stand {
+    Stand {
+        cfg: cfg.into(),
+        x: -f64::from(x), // the picture is mirrored (`Stand::place`)
+        z: f64::from(z),
+        turn: f64::from(turn).to_degrees(),
+    }
+}
+
+/// The tile of the island that the grid of the *field* begins with.
+fn corner(own: &Layout, field: &Drawn) -> [i32; 2] {
+    [own.stands[0] + field.corner[0], own.stands[2] + field.corner[1]].map(|own| own.round() as i32)
+}
+
+fn grid<'a>(own: &Layout, field: &'a Drawn) -> Grid<'a> {
+    Grid { covers: &field.covers, wide: field.size[0], corner: corner(own, field) }
+}
+
+/// A piece of the *field* as a module that somebody put there.
+fn placed(field: &Drawn, piece: &Piece) -> Placed {
+    let ([x, z], [right, down]) = (field.corner, piece.place);
+    let turn = f32::from(piece.eighths) * std::f32::consts::FRAC_PI_4;
+    Placed { guid: field.guid, place: [x + right, 0.0, z + down], turn, ..Placed::default() }
 }
 
 /// That building with it, for --fields and for a test.
@@ -75,7 +149,6 @@ pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use anno_files::layouts::Placed;
     use anno_files::modules::{Module, Owner};
 
     /// How long one waits for a building with its modules and one with its ground, the first time and again.
@@ -103,6 +176,21 @@ mod tests {
         }
     }
 
+    /// All farms with drawn fields that Anno 117 ships.
+    #[test]
+    #[ignore = "needs the installed game: ANNO_117"]
+    fn every_tile_of_the_drawn_fields_has_a_piece() {
+        let shelf = Shelf::read(std::env::var("ANNO_117").unwrap().as_ref()).unwrap();
+        let owners = shelf.modules().unwrap();
+        for cfg in owners.all.iter().filter_map(|own| own.files.first()) {
+            let own = Farm::of(&shelf.game, owners, &shelf.layouts, cfg);
+            if let Some(own) = own {
+                println!("{cfg}: {} objects, {:?}", own.stands.len(), own.lacks);
+                assert!(!own.lacks.iter().any(|own| own.contains("no piece")), "{cfg}");
+            }
+        }
+    }
+
     #[test]
     fn a_field_stands_where_the_farm_sees_it() {
         let looks = vec!["field.cfg".to_owned()];
@@ -117,7 +205,7 @@ mod tests {
             placed: vec![field(7, [0.0, 0.0, 3.0]), field(8, [1.0, 2.0, 0.0])],
             ..Layout::default()
         };
-        let farm = Farm::made(&own, &owners, "farm.cfg");
+        let farm = Farm::made(&own, &owners, "farm.cfg", None);
         let [house, field] = &farm.stands[..] else { panic!("{:?}", farm.stands) };
         assert_eq!((house.cfg.as_str(), house.x, house.z, house.turn), ("farm.cfg", 0.0, 0.0, 0.0));
         assert!((field.x + 3.0).abs() < 1e-5 && field.z.abs() < 1e-5);

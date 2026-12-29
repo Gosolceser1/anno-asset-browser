@@ -7,6 +7,7 @@
 - [19. FeedbackController: state selection, fields and night actors, Anno 1800, 2026-12-27 — PROVEN / INFERRED / UNKNOWN](#19-feedbackcontroller-state-selection-fields-and-night-actors-anno-1800-2026-12-27--proven--inferred--unknown)
 - [20. FeedbackManager (RTTI `RES`, job 25, 2026-12-27): class, the global feedback asset and where its numbers are used — PROVEN / INFERRED / UNKNOWN](#20-feedbackmanager-rtti-res-job-25-2026-12-27-class-the-global-feedback-asset-and-where-its-numbers-are-used--proven--inferred--unknown)
 - [Job 76: where a trailer stands behind its vehicle (Anno 1800, 2026-12-27, installed exe raw `code` + shipped files)](#job-76-where-a-trailer-stands-behind-its-vehicle-anno-1800-2026-12-27-installed-exe-raw-code--shipped-files)
+- [Job 146 (Anno 1800, 2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`templates`/`properties`/`datasets`/`.fc`/`.cfg`; own work; parent raw-verified bytes `0x142112c21`, `0x140eff81d`, `0x140f0067c`, `0x140beee52`, `0x1418699ba`, `0x14186d112`, `short 0x1418699d0`): how workers and animals come onto the fields of a farm — PROVEN unless marked](#job-146-anno-1800-2026-12-29-installed-anno1800exe-raw-shortcodebytesabout--shipped-assetsxmltemplatespropertiesdatasetsfccfg-own-work-parent-raw-verified-bytes-0x142112c21-0x140eff81d-0x140f0067c-0x140beee52-0x1418699ba-0x14186d112-short-0x1418699d0-how-workers-and-animals-come-onto-the-fields-of-a-farm--proven-unless-marked)
 <!-- contents: end -->
 
 Feedback objects (ThirdpartyFeedback) in Anno 1800: file path rule, .fc reader, config/loop/state layout, runner and element types. Entries migrated from Old docs are leads until confirmed in Anno1800.exe (AGENTS.md 3).
@@ -702,6 +703,13 @@ sets door/ship flags and returns the entry index / parsed ms. Other readers: `0x
 
 
 ## Job 146 (Anno 1800, 2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`templates`/`properties`/`datasets`/`.fc`/`.cfg`; own work; parent raw-verified bytes `0x142112c21`, `0x140eff81d`, `0x140f0067c`, `0x140beee52`, `0x1418699ba`, `0x14186d112`, `short 0x1418699d0`): how workers and animals come onto the fields of a farm — PROVEN unless marked
+
+> **Read again by `checks` in today's `Anno1800.exe` and files, 2026-12-29: confirmed in what was read.** Read: the number of hands `0x140beec00` (its formula F3 by `code`, `0x140beee17`..`0x140beee78`), the tags `0x142233a00`,
+> the round of a hand `0x1418699d0`, `0x141869a80`, `0x141869dc0`, the walking `0x140c06510`, the way from the farm to its modules `0x14108b430`, the making `0x140bef4e0`; in `agriculture_02_field_01.fc` the 8, 7 and 8 dummies.
+> - **For who builds it:** a hand comes into being at the farm, walks to a random module of it, works 30 to 60 s there with one of its work sequences, then walks to the next random module (it can be the same one), and so on; it
+>   never goes home. The point is random in the rectangle around the module's outline (`0x141869ba6`..`0x141869bd1`). With a farm at full work and all fields laid 8 hands, 12 in South America; 0 at rest.
+> - The formula in words: `round(amount * min(1, P) * max(min(2, fields / limit), P kept between 1 and 2))`, `P` the productivity. Fewer fields than the limit therefore do **not** mean fewer hands.
+> - Not read again: `Factory7+0x13C` as the place of `P`, the bits for tractor and silo, the choice of a field's look, the loops inside the `.fc` files (number of animals per config), the factor by quality setting.
 
 ### Short answer — the four Wanted points
 

@@ -11,6 +11,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- Anno 117: farms show their drawn fields, with fences and walls, for all 21 farms and pastures with a shipped arrangement. Fields of one building share their fence, as in the game.
+- A button shows a whole production chain on the ground, each building with its fields, in the order of its goods.
 - Anno 1800, "Lay out its modules": the key V takes the next look of the piece in your hand, Shift+V the one before ("Look 1 of 4"); past the last look of a palace wing comes the next kind of wing.
 - Anno 1800: fields laid in one go with Shift differ and turn from tile to tile, as in the game.
 - The card's line "Work area" tells the game's numbers: free tiles, all tiles, how many are needed, and the productivity, each game its own way.
@@ -30,10 +32,16 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ### Changed
 - Where the game ships no layout, the grey line "Fields and modules" names the way that works: "Lay out its modules".
 
+### Faster
+- The first object after the start opens in about 5 seconds, not 11: its shaders are built behind the start page.
+- Assemble shows take about 1 ms less a picture in 4K ("Whirlwind" 6.9 to 5.7 ms), with the same looks.
+
 ### Known problems
+- Anno 117: rows laid slantwise (lavender, grapes) run straight; barley has no shipped arrangement. Not compared with a picture of the game.
+- The largest chain (Cigars, 776 objects) is not measured in the window. A Blender project opened while a chain is worked out is replaced by the chain.
 - The trees of a work area are not in a GLB. "World's Fair: Glazing" is now called "Ornamental World's Fair".
 - The beekeeper of Anno 117 shows no number for its work area: its own way of counting is not read yet.
-- A chain on the ground has no button in the window yet, and no carts.
+- A chain on the ground has no carts yet.
 
 ## v0.0.17, 2026-12-29, about 03:10
 
