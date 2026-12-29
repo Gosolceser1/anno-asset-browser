@@ -1112,7 +1112,12 @@ gives for the tile. In this order, the first that fits decides:
      (that they hold the forest's tiles is INFERRED): free with M, else refused (0x14372880a, 0x143728825, 0x143728b03);
   7. a tile that is in one: when it lies in a listed outline or one of the eight neighbours that 0x1457521c0 names is taken (flags
      & 0xfdff), free with M, else free with F (0x14372885e, 0x143728a05, 0x143728af7).
-What the bits 0, 3, 10 and 11 stand for is UNKNOWN (0x1432e4c90 read only at its head).
+The bits are the kinds of ground, set by 0x1432e50a0 in this order: 0x14318a0c0 finds the tile: bits 5 and 10, and nothing more but
+bit 11 (0x1432e50dc); else 0x14304d6e0 finds it: bits 3 and 5 (0x1432e50f0); else, when the ground lies higher than +0x98 of asset
+2001241 (0x1432e511e, 0x1432e5139) or 0x14304db80 finds it: bit 0 with 5, 6, 7, 9 and 12, but no bit 0 where 0x142cf2c20 finds it
+(0x1432e5166 to 0x1432e517d); else bit 1 (0x1432e514e). So bit 0 is ordinary dry land, bit 1 water, bit 3 marsh, bit 10 embankment: the
+names are INFERRED from step 2, where `CanUseMarsh` lifts bit 3 and the type Embankment lifts bit 10. Bit 11 comes from 0x14304d3a0
+alone (0x1432e50cc); what it means is UNKNOWN.
 NOT read again: the use in the factory (0x14ff28e80), and the counts of the shipped files.
 
 **Short answer.** Anno 117 **has** its own `FreeAreaProductivity`, with **different tags** than Anno 1800: `InfluenceRadius`, `NeededArea`, `MinProductivityFactor`, `FreeAreaType`, `CutTree`, `HideGrassInRange`. `NeededArea` is an **absolute tile count**, not a percentage: `usable` free-tile equivalents (quarter weights) are compared against `NeededArea`; the factor is `usable/needed` clamped by `MinProductivityFactor`. **NOT PRESENT in Anno 117** (settings files, all other text files, exe strings/readers): `NeededAreaPercent`, `WorkerPause`, `AdditionalWorkerForForestation`, `MaxWorkerAmount` (`anno_research both about ...` each: 117 has none). Anno 1800 rules (percent, radius cap 30, workers, PlantPercent hash) must not be carried over: 117 radius cap is **20**, productivity = `usable / needed` tiles, tree fill uses quarter bits (job 103), not PlantPercent.
