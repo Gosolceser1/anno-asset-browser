@@ -363,7 +363,7 @@ open that our program needs, by owner; the place in brackets has the facts. The 
 **The game's own grid (user, 2026-12-28, 22:40: "can we have grid upgraded to the real grid from the games?")**
 - [w] D11 (drawing): the game's build grid under an object, in a work area and on the plot, each game by its own shader; waits for DeepSeek's jobs 112 (Anno 1800: technique BuildGrid, cbMiscBuildGrids) and 113 (Anno 117).
 
-- [w] D12 (drawing; user, 2026-12-28: "the buildings which have a clock usually show local time"): the hands of a building's clock turn as the game turns them; waits for DeepSeek's job 115.
+- [x] (nothing to build: the hands follow the PC's clock already, read again in the exe; the pictured wall has painted hands; drawing, 2026-12-28) D12 (drawing; user, 2026-12-28: "the buildings which have a clock usually show local time"): the hands of a building's clock turn as the game turns them; waits for DeepSeek's job 115.
 
 **The last two Python-only parts (user, 2026-12-28, 23:05: "Move them to Rust")**
 - [ ] F45 (files): Anno 2070's archives read by the Rust program as the Python one reads them, compared file by file.
