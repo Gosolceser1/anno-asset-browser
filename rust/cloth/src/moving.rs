@@ -381,6 +381,7 @@ impl Moving {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mesh::tests::MARKS;
 
     /// Numbers of the test, not of a game.
     fn rules() -> Rules {
@@ -409,6 +410,7 @@ mod tests {
             clear: 0.0,
             shared: 0,
             tears: anno_files::cloth::Tears { grows: 1.01, adds: 0.001, most: 257 },
+            marks: MARKS,
             own_until: 220,
         }
     }
@@ -431,7 +433,7 @@ mod tests {
         let positions = [[0.0, 1.0, 0.0], [1.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0; 3]];
         let (pin, free) = ([255; 4], [0; 4]);
         let faces = [[0, 1, 2], [0, 2, 3]];
-        let sheet = Sheet::of(&positions, &faces, &[pin, pin, free, free], &rules().limits(), 257);
+        let sheet = Sheet::of(&positions, &faces, &[pin, pin, free, free], &rules().limits(), (&MARKS, 257));
         let at = [0.5, 0.4, -2.0];
         let shape = Shape { kind: Kind::Sphere, at, turn: [0.0, 0.0, 0.0, 1.0], scale: 0.2 };
         let says = Says { gravity: 9.0, wind: 1.0, shapes: vec![shape], ..Says::default() };
@@ -459,7 +461,7 @@ mod tests {
         let positions = [[0.0, 1.0, 0.0], [1.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0; 3]];
         let faces = [[0, 1, 2], [0, 2, 3]];
         let colors = [[255; 4], [255; 4], [0; 4], [0; 4]];
-        let sheet = Sheet::of(&positions, &faces, &colors, &rules().limits(), 257);
+        let sheet = Sheet::of(&positions, &faces, &colors, &rules().limits(), (&MARKS, 257));
         let kind = Kind::Cylinder { length: 3.0, radius: 0.1 };
         let shape = Shape { kind, at: [0.5, 0.5, 3.0], turn: [0.0, 0.0, 0.0, 1.0], scale: 1.0 };
         let says = Says { gravity: 9.0, wind: 1.0, tears: true, shapes: vec![shape], ..Says::default() };
@@ -481,7 +483,7 @@ mod tests {
     fn hanging() -> Sheet {
         let positions = [[0.0, 1.0, 0.0], [1.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0; 3]];
         let (pin, free) = ([255; 4], [0; 4]);
-        Sheet::of(&positions, &[[0, 1, 2], [0, 2, 3]], &[pin, pin, free, free], &rules().limits(), 257)
+        Sheet::of(&positions, &[[0, 1, 2], [0, 2, 3]], &[pin, pin, free, free], &rules().limits(), (&MARKS, 257))
     }
 
     /// How far its particles are off its plane now, in the middle.
@@ -581,7 +583,7 @@ mod tests {
         let positions = [[0.0, 1.0, 0.0], [1.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0; 3]];
         let (pin, free) = ([255; 4], [0; 4]);
         let faces = [[0, 1, 2], [0, 2, 3]];
-        let sheet = Sheet::of(&positions, &faces, &[pin, pin, free, free], &rules().limits(), 257);
+        let sheet = Sheet::of(&positions, &faces, &[pin, pin, free, free], &rules().limits(), (&MARKS, 257));
         let says = Says { gravity: 9.0, wind: 1.0, ..Says::default() };
         let mut own = Moving::of(&sheet, &says, &carry(&Stands::default()), &rules(), false).unwrap();
         let blows = |own: &mut Moving| (0..20).for_each(|_| own.step(0.016, [0.5, 3.0], None));
