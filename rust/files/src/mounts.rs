@@ -345,6 +345,12 @@ impl Mounts {
         found
     }
 
+    /// Lays the quays and fences under objects of one scene together (`Quays::together`). *all*: the .cfg of each,
+    /// where it stands, and what `on` gave for it. What there is to tell, and what is not drawn.
+    pub fn side_by_side(&self, all: &mut [(&str, Place, &mut Vec<Mount>)], game: &Game) -> [Vec<String>; 2] {
+        self.quays.together(all, game)
+    }
+
     /// Anno 117: the soldiers and weapons on a building. Those that the game hides in peace are shown too, and
     /// told (user, 2026-12-27: "Yes, show them").
     fn manned(&self, cfg: &str, crew: &Crew, game: &Game, found: &mut Mounted) {
