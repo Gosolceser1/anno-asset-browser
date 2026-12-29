@@ -11,6 +11,7 @@ use crate::logo_1800;
 use crate::lone::Users;
 use crate::mark_colors::{self, MarkColors};
 use crate::mesh_levels;
+use crate::mods::{self, Mod};
 use crate::owner_color;
 use crate::phases::Phases;
 use crate::placed::{self, Placed};
@@ -39,6 +40,9 @@ pub struct Game {
     pub folder: PathBuf,
     archives: Vec<Archive>,
     unread: Vec<Unread>,
+    /// What is laid over it, and what was asked for: `mods::wants`.
+    mods: Vec<Mod>,
+    wanted: Vec<PathBuf>,
     /// For each file, in lower case, the archive and the entry that the game sees.
     files: HashMap<String, (usize, usize)>,
     shaders: OnceLock<Shaders>,
@@ -94,7 +98,9 @@ impl Game {
     pub fn shared(folder: &Path) -> Result<Arc<Self>, String> {
         // Whoever comes while it is opened waits for it.
         let mut open = OPEN.lock().unwrap_or_else(PoisonError::into_inner);
-        let known = open.iter().filter_map(Weak::upgrade).find(|own| own.folder == folder);
+        let wanted = mods::wanted(folder);
+        let is_it = |own: &Arc<Self>| own.folder == folder && own.wanted == wanted;
+        let known = open.iter().filter_map(Weak::upgrade).find(is_it);
         known.map_or_else(|| Self::for_all(&mut open, folder, &|_, _| ()), Ok)
     }
 
@@ -110,28 +116,38 @@ impl Game {
     }
 
     fn for_all(open: &mut Open, folder: &Path, told: &Told) -> Result<Arc<Self>, String> {
-        let own = Arc::new(Self::opens(folder, told)?);
+        let own = Arc::new(Self::opens(folder, told, mods::wanted(folder))?);
         open.retain(|known| known.upgrade().is_some_and(|known| known.folder != folder));
         open.push(Arc::downgrade(&own));
         Ok(own)
     }
 
-    /// Open the game that is installed in *folder*.
+    /// Open the game that is installed in *folder*, as it is.
     pub fn open(folder: &Path) -> Result<Self, String> {
-        Self::opens(folder, &|_, _| ())
+        Self::opens(folder, &|_, _| (), Vec::new())
     }
 
-    fn opens(folder: &Path, told: &Told) -> Result<Self, String> {
+    /// The same with these mods over it, the last on top: folders, or single .cfg files.
+    pub fn open_with(folder: &Path, mods: &[PathBuf]) -> Result<Self, String> {
+        Self::opens(folder, &|_, _| (), mods.into())
+    }
+
+    fn opens(folder: &Path, told: &Told, wanted: Vec<PathBuf>) -> Result<Self, String> {
         let data = folder.join("maindata");
         let which = crate::which::which(folder)
             .ok_or_else(|| format!("{}: neither Anno 117 nor Anno 1800", folder.display()))?;
-        let (archives, unread) = archive::opens(&data, told)?;
+        // First, as a wrong path is told at once.
+        let mods = mods::read(&wanted)?;
+        let (mut archives, unread) = archive::opens(&data, told)?;
+        archives.extend(mods.iter().map(Mod::archive));
         let files = archive::table(&archives);
         Ok(Self {
             which,
             folder: folder.into(),
             archives,
             unread,
+            mods,
+            wanted,
             files,
             shaders: OnceLock::new(),
             unsaid: OnceLock::new(),
@@ -174,6 +190,16 @@ impl Game {
     /// The names of the archives, as they lie in the folder of the game.
     pub fn archive_names(&self) -> impl Iterator<Item = &str> {
         self.archives.iter().map(|own| own.name.as_str())
+    }
+
+    /// The mods that lie over the game, in their order.
+    pub fn mods(&self) -> &[Mod] {
+        &self.mods
+    }
+
+    /// Whether a mod brings a file, in lower case, and not the game.
+    pub fn is_modded(&self, name: &str) -> bool {
+        self.live(name).is_some_and(|own| !own.archive.loose.is_empty())
     }
 
     /// The archives that are damaged: the game goes without them.
@@ -408,11 +434,13 @@ impl Game {
             .flatten()
     }
 
-    /// Anno 117 loads the copy of a .cfg under shared/ in place of that under data/.
+    /// Anno 117 loads the copy of a .cfg under shared/ in place of that under data/. INFERRED: not where a mod
+    /// brings the one under data/, which nobody would see then (none of the mods here does; job 154).
     pub fn loaded_cfg(&self, name: &str) -> String {
         let shared = name.strip_prefix("data/").map(|rest| format!("shared/{rest}"));
         shared
             .filter(|path| self.which == Which::Anno117 && self.has(path))
+            .filter(|path| !self.is_modded(name) || self.is_modded(path))
             .unwrap_or_else(|| name.into())
     }
 }
