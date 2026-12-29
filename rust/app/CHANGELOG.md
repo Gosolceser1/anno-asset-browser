@@ -10,7 +10,18 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ## Not released yet
 
-## v0.0.17, 2026-12-29, about 03:00
+### Added
+- The card's line "Work area" tells the game's numbers: free tiles, all tiles, how many are needed, and the productivity, each game its own way.
+- The chain graph has a number on each building, and in Anno 1800 three switches: with silo, with tractor barn, with power.
+- The card says where the game ships a part plain: "Materials: 13 shipped without a texture, in one plain colour".
+- Extract page: "Islands also as XML for Blender (large)".
+- From a terminal, `--chain <number>` sets a whole production chain on the ground in the game's count, each building with its fields.
+
+### Known problems
+- The beekeeper of Anno 117 shows no number for its work area: its own way of counting is not read yet.
+- A chain on the ground has no order and no ground under it yet, and no button in the window.
+
+## v0.0.17, 2026-12-29, about 03:10
 
 ### Added
 - Sounds of an object's effects play at their moments, also when they stand in a file that is mounted on it: the Annoversary Rocket's launches and bursts, fountains, and 42 more objects of Anno 1800.

@@ -33,6 +33,7 @@ mod card_facts;
 mod card_test;
 mod carried;
 mod cast;
+mod chain_scene;
 mod check;
 mod choice;
 mod clock;
@@ -298,6 +299,10 @@ fn chosen(known: &mut Option<shelf::Shelf>) -> Result<model::Model, String> {
             let ground = told("--ground").next().and_then(|own| own.parse().ok()).unwrap_or(0);
             let sequence = told("--sequence").next().and_then(|own| own.parse().ok());
             let picks = plays::Picks { ground, sequence, ..Default::default() };
+            // The whole production chain with that number, instead of the object.
+            if let Some(chain) = told("--chain").next().and_then(|own| own.parse().ok()) {
+                return chain_scene::opened(shelf, chain, picks);
+            }
             // With what was built for it.
             if std::env::args().any(|own| own == "--fields") {
                 return fields::opened(shelf, &name, picks);
