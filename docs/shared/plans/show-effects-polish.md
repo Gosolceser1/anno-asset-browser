@@ -1082,3 +1082,8 @@ high pieces were. Smoke of a ruin is no fire of ours: "Burning down" keeps its o
   Two earlier explanations of mine were wrong: the boxes of the audience, and chunks that hit each other.
 - **The list `people` of `pieces.rs` holds only somebody who is a whole piece**, not a small thing on one, like the audience of `theatre_01` (117). `crowd` has those. One mesh of an
   audience is up to 0.37 of the building wide: its box fell like a floor that nobody sees (`one_person` in `outlying.rs`).
+- **People and animals were cut to pieces**: the elephant and its handler of `animal_handler_colony_02_03_back` (1800), the driver and the horses of `quadriga_front_01` (117). Whoever is alone or
+  one of a few is a piece of his own, and large pieces were cut into storeys and chunks. A part on joints whose object file, mesh or one of whose animations lies in `/inhabitants/` or `/wildlife/`,
+  in Anno 117 also in `/library/animations/` or `/library/animation/`, is a body now and stays whole (`is_alive` in `app/src/figure.rs`; the folders are those of the shipped files, listed for each game).
+- **A flag stayed in the air when its pole flew off** (`stadium_03_world_championship`, 1800, "Torn away by a storm" at 2.5 s): it went with the building whose box was around it. What touches a slim
+  upright thing that reaches lower than it does goes with that now (`pole_of` in `crowd/src/cutting/things.rs`; the numbers are ours).

@@ -26,7 +26,9 @@ pub struct Pieces {
     whole: Block,
     together: Vec<Vec<usize>>,
     ground: BTreeSet<usize>,
-    /// Those that are somebody.
+    /// Those that are somebody or an animal: they do not break.
+    pub bodies: BTreeSet<usize>,
+    /// The same, but none when there is nothing else: then they are what a show is about.
     pub people: BTreeSet<usize>,
     /// The small things that are somebody, a row of the audience as one of them.
     pub crowd: BTreeSet<usize>,
@@ -183,13 +185,15 @@ impl Pieces {
         let of_each = targets::on_each(many, &numbers, &triangle);
         let some = (0..split.piece_of.len()).step_by(through::each(split.piece_of.len()));
         let hanging = some.map(|number| (triangle(number), split.piece_of[number])).unzip();
-        let people =
+        let bodies =
             model.living.as_mut().map(|own| own.cut(&split.piece_of, &split.numbers, blocks.len()));
         if let Some(living) = &mut model.living {
             let numbers = living.numbers(&model.runs, (&split.numbers, &split.copies));
             let thing = |number: usize| split.things.get(number.checked_sub(blocks.len())?);
             living.copied(&numbers, |number| thing(number).map_or(number, |own| own.piece));
         }
+        let bodies = bodies.unwrap_or_default();
+        let people = if bodies.len() == blocks.len() { BTreeSet::new() } else { bodies.clone() };
         let soft = soft(model, &of, blocks.len());
         let (corners, again) = corners(model, &split.numbers);
         let shares = model.blocks.iter().map(|own| {
@@ -205,7 +209,8 @@ impl Pieces {
         });
         Some(Self {
             shares: shares.collect(),
-            people: people.unwrap_or_default(),
+            bodies,
+            people,
             crowd: somebody,
             soft,
             points,

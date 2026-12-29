@@ -321,7 +321,7 @@ impl Show {
             blocks: &pieces.blocks,
             triangles: pieces.split.piece_of.len(),
             storeys: pieces.split.stories.values().map(|own| own.pieces.len()).max().unwrap_or(1),
-            people: &pieces.people,
+            people: &pieces.bodies,
             size: site.scene.size,
         };
         let (breaks, falls) = match &mut plan {

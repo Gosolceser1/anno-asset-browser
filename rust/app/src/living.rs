@@ -542,16 +542,14 @@ impl Living {
         }
     }
 
-    /// The model was cut: *piece_of* each triangle. The pieces that are somebody, none when
-    /// there is nothing else.
+    /// The model was cut: *piece_of* each triangle. The pieces that are somebody or an animal.
     pub fn cut(&mut self, piece_of: &[u32], numbers: &[u32], pieces: usize) -> BTreeSet<usize> {
         for own in &mut self.walkers {
             own.piece = piece_of[own.triangle] as usize;
             own.number = numbers[own.triangle] as usize;
         }
         let own = self.walkers.iter().map(|own| own.number);
-        let found: BTreeSet<usize> = own.filter(|&own| own < pieces).collect();
-        if found.len() == pieces { BTreeSet::new() } else { found }
+        own.filter(|&own| own < pieces).collect()
     }
 
     /// Who is a piece, and how far each has walked by the second *now* since the model was cut.
