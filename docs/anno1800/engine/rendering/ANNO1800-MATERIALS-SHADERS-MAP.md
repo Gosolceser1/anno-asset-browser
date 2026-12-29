@@ -651,6 +651,14 @@ shipped `ghost.fx`, `functions.fxh` and `functions_lighting_base.fxh`).**
 - **What our program uses it for:** Show > "Blueprints of the game" > "Planned, then built": it is held in red for four seconds, stands
   there as it is, and then becomes a plan. `rust/files/src/plans.rs` reads the red at `0x140b340e8` (found again by those bytes),
   `render/shaders/scene.frag` (`planned`, `planned_effect`) and `plan_lines.vert/.frag` have the formulas. How long it is held is ours.
+- *Its lamps* (PROVEN, 2026-12-29). `0x141ca1e40` is the update of a LIGHT entry of a `.cfg` (slot +0x58 of its table `0x1451ee7b8`), called for
+  each picture with the state of the object. It lets no lamp shine when state +0x38 lacks bit 14, or when state +0x30 has one of the bits
+  `0xc00a0` (`0x141ca1e6e`, `F7 C2 A0 00 0C 00`, which finds it again). A plan has bit 19, so **its lamps are off**. What one holds has bit 31
+  alone, so they shine, and `0x141ca22c0` (lamps with a `ColorGraph`) and `0x141ca24b4` (the others) colour them:
+  `rgb = diffuse.rgb * graph.rgb * (colour.rgb / 255) * (colour.a / 255)`; without bit 31 and bit 30 the colour is made white first
+  (`0x141ca1ef8`). A lamp is left out when `r + g + b` is not above 0.01 (`0x141ca2526`). Our program: `Plans::tint` in `rust/app/src/planned.rs`,
+  used by `lamplight.rs`; one sees red light in the hologram and a dark plan. The same bits keep the particles of a plan away (`0x141cb49f1`).
+  UNKNOWN: whether what one holds has bit 14 (we take it that it has), and whether its smoke rises (we show none).
 - LEFT OUT, by name: the haze (`ApplyScattering`) on body and lines, because our scene has none at all; the pulsing kinds 1, 2, 3 and the
   green kind 5, because the meaning of the bits 0x8, 0x40, 0x41 and 0x800 that choose them (`0x140b2dfc2`) is UNKNOWN. APPROXIMATE: which
   number the corners of a line have; the number of the line stands for it, so other lines sparkle than in the game.

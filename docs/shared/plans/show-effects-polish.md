@@ -1181,3 +1181,11 @@ high pieces were. Smoke of a ruin is no fire of ours: "Burning down" keeps its o
 - **Cloth broke like a wall** (job S10): the canopies of `market_canopies_01` and the banner of `flag_police` (both 1800) tore into plates with stone in their edges. A piece that is cloth stays
   whole now and comes down as it is (`spared` in `effects/src/breaks.rs`). Looked at in "Torn away by a storm": these two, `prologue_tourism_ship`, `stadium_03_world_championship`,
   `3rd_party_03_kontor` (1800) and `mini_institution_03_skin_02` (117). Two tests that need the games watch it: `nobody_is_cut_up` and `cloth_is_known`.
+- **Lamps of what is planned** (found by `checks`, 2026-12-29): orange light shone inside the red hologram of `heavy_01`. In both games a plan's lamps are off, and in Anno 1800 those of what one
+  holds shine in its red ("Its lamps" in `ANNO1800-MATERIALS-SHADERS-MAP.md`, "Lamps of a plan" in `ANNO117-06-SHADERS.md`); `Plans::tint` in `app/src/planned.rs`.
+- **Why Assemble shows cost more shadow** (measured by `checks` on `heavy_06`: 2.31 and 2.48 ms on the card, "Lifted off" 1.27; counted here, 2026-12-29): the model is drawn once more for each chunk of
+  the piece that lies in most of them (`Moves::rounds`), and each time with ALL corners of every block that holds such a piece. "Lifted off": 4 rounds, 5 blocks beside the first round. "Raining down":
+  up to 22 rounds, 51 blocks; "Whirlwind" the same. The shadow does this in each part of its map, because nobody sorts what a show moves (`knows` in `render/src/renderer.rs`).
+  Open, not built: hand each round only the triangles of the pieces that it draws. No look changes by that; the owner is `drawing`.
+- **The first plan after a new version stutters**: 0.9 s (Anno 1800) and 3.3 s (Anno 117) for one picture, once; the graphics driver makes a shader ready and keeps it. The next start had at
+  most 16 ms in Anno 1800, 101 ms in Anno 117. Open: make these shaders ready early, as `early_pictures.rs` does for others (`drawing`).
