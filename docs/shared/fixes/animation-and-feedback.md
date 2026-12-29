@@ -32,6 +32,8 @@ Inside a section, entries are in the order they were written; a later one can co
 
 ## Open issues
 
+- OPEN: what somebody of Anno 117 does whose .fc orders a sequence that the .cfg lacks (`hippodrome.cfg`: 155961 and 156054 without 100691457, 52033 without 2000; `roman_baths_01.cfg`: 106578 without
+  33588485; found by `files`). Here such a person plays the first looped sequence of the file; the exe was not read.
 - OPEN: which sequence the game starts on `giant_dromedary_01` (Anno 117) while it is on show: its files say 0, and with that the animal is not there. How an object that an asset puts on another one is started, both games. See "Timelines of mounted files".
 - OPEN, from "The engine's rule for joints a clip does not name (1800) (2026-12-20, fifteenth pass)": Anno 1800's baked pose table has one entry each 0.1 s and blends two; the viewer samples the keys at the exact moment instead. Solved since (2026-12-23 check): 117's rule, from its shipped animation.fx (`app/clip_pose.py`), and the Blender exports (sixteenth pass).
 - OPEN, from "Detached and carried objects, scrolling textures, parallax (2026-12-20, twenty-second pass)": nothing here was compared with a game screenshot.
