@@ -465,7 +465,7 @@ is in `docs/anno117/engine/managers/ANNO117-OPTIMIZATION-MAP.md` ("Held models a
   start, speed=block[+8], -1, blend=block[+0x18])` (`0x143763421..459`); command `0x8F` "object-start-sequence"
   writes: object index, SequenceID, 8-byte start time, speed, -1, blend. Then clears Dirty (`0x143763490
   b[block+0x20]=0`). The seqId goes through `0x144979840` → protected jump `0x1547fdb80` (not read).
-- **Receiver/direct `0x1422e4080(manager, objectIndex, sequenceId, startTime, speed, ...)`:** looks up the render object
+- **Receiver/direct `0x1422e4080(manager, objectIndex, sequenceId, startTime, speed, ...)` (confirmed 2026-12-28, job 101: `0x1424ce3e0` recursion `0x1424ce47e`, `0x1424cf340` reverse scan `0x1424cf35d..3a1`, `0x1424ceed0` start `0x1424ce50b` read again in today's exe):** looks up the render object
   `[manager+0x1c0] + objectIndex*8` if flags `[manager+0x1d8][index]` pass (bit 0x20, 0x1F clear); if
   `[object+0x44]` bit 9 set calls `0x1424ce3e0(object, sequenceId, startTime − clockBase, speed, 1)` directly
   (`0x1422e40de..10d`), else queues `0x142333dc0`. `0x1424ce3e0` recurses layer children (type 1 nodes with child
