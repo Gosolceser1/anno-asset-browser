@@ -17,6 +17,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Which ground a building works on, and its trees (F33, 2026-12-28)](#which-ground-a-building-works-on-and-its-trees-f33-2026-12-28)
 - [The build menus of both games, and what makes a building whole (F34, 2026-12-28)](#the-build-menus-of-both-games-and-what-makes-a-building-whole-f34-2026-12-28)
 - [A production chain with everything that stands in it (F40, 2026-12-28)](#a-production-chain-with-everything-that-stands-in-it-f40-2026-12-28)
+- [What the studio itself says a property is (2026-12-29)](#what-the-studio-itself-says-a-property-is-2026-12-29)
 - [Whole-game audits](#whole-game-audits)
 - [Disk writes while viewing (AGENT_PRINCIPLES 2.7, 2026-12-14)](#disk-writes-while-viewing-agent_principles-27-2026-12-14)
 - [Big scenes, day and night parts, factories (2026-12-20, twenty-third pass)](#big-scenes-day-and-night-parts-factories-2026-12-20-twenty-third-pass)
@@ -986,6 +987,41 @@ calculate the count.**
   consequence of being unsupplied (mandatory pause / optional buff; `0x142c911d0` + protected `0x14d349b90`) not
   decoded; internal capacity check `0x1437182c0` and consumer delivery `0x14371b090` not fully decoded; field name/meaning
   of Product block `+0x3e` gate UNKNOWN; warehouse connection creation linkage `+0xe0..+0xe8` not fully traced.
+
+## What the studio itself says a property is (2026-12-29)
+
+Both games ship the description that the studio's own editor uses for the tags of assets.xml. It says what a tag *is*, not what the program does with it: PROVEN for type, default, limits and names; a description is a
+lead, to be read in the exe before anything is built on it (the one on `ModuleBuildRadius` led to the rule that modules have to touch, which the exe then proved).
+
+| | Anno 1800 | Anno 117 |
+|---|---|---|
+| File | `data/config/export/main/asset/properties-toolone.xml` | `data/base/config/export/properties-meta.xml` |
+| Definitions (`ValueDefinition` with a type) | 9,534 | 12,018 |
+| With a `Description` | 3,069 | none |
+| With `Min` / `Max` | 407 / 255 | 140 / 292 |
+| `Choice` and `Flags`, each with its `DataSet` | 790 | 922 |
+| The names of a `DataSet` | `data/config/export/main/asset/datasets.xml` (472 sets) | `data/base/config/game/datasets.xml` (604 sets) |
+
+- **Where a tag stands:** `Group` > `Property` (its `Name` is the tag right under `Values`) > `ValueDefinition` (`Name`: the tag, `DataType`, `NeededProperty`: what an asset named here must have) > `Items` > the tags in it.
+- **Its default** stands in the same file, in the `DefaultValues` of that group, under the same path; for an entry of a list in `DefaultContainerValues`.
+- **There is no unit** as a field of its own; where the studio wrote one, it stands in the description.
+- **The two games are not the same:** 3,324 paths stand in both files, 92 of them with another type. A description of Anno 1800 says nothing about Anno 117.
+
+Shown on what we use:
+
+| Tag | Anno 1800 | Anno 117 |
+|---|---|---|
+| `FactoryBase/CycleTime` | Integer, default 30, "processing time in seconds" | Integer, default 30 |
+| `FreeAreaProductivity/NeededAreaPercent` | Float, default 60, "if availabe area reaches this threshold, there is no impact on productivity anymore" | not there (it has `NeededArea`) |
+| `Walking/ShortenSailsAfter` | Time, default 5000, "Sails are shortened when ship is idle for this time. 0:00:00 means "never"" | not there; `UnitFeature/Sequences/ShortenSailsWhenIdleTime`, Time |
+| `FactoryUpgrade/AdditionalOutput/AdditionalOutputCycle` | Integer, at least 1, "The Nth cycle will produce the specified good. Use "1" for every cycle, "2" for every second, etc." | Integer, at least 1 |
+| `ModuleOwner/ModuleLimits/<kind>/Limit` | Integer; the array: "Maximum allowed amount of building modules (set to 0 for unlimited modules)" | Integer |
+| `ModuleOwner/ModuleBuildRadius` | Integer, "set to 0 if modules have to be build adjacent" | Integer |
+
+The kinds of modules (`DataSet` `ModuleType`) by their numbers, Anno 117: Main 0, Connector 2, AdditionalModule 4, FertilizerModule 11, VillaModule 16; Anno 1800 begins with Main 0, Pavilion 1, Connector 2, Palace 3,
+AdditionalModule 4.
+
+`anno_research <game> about <tag>` shows this line first (`is:`) since 2026-12-29 (`rust/research/src/meant.rs`), each game from its own file.
 
 ## Whole-game audits
 
