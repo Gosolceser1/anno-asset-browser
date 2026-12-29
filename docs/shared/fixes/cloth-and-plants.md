@@ -175,7 +175,7 @@ Built in `rust/files/src/cloth/sails_1800.rs`; `Catalogue::walks` has what an as
   - f < 1 (0x141c91c4e): 0x141c92530 makes the matrix R^-1 * diag(1, sqrt f, sqrt f) * R, R the shortest turn (0x141fb03b0) of the way
     between the two marked corners (`+0x88` to `+0x90` of its mesh) to the x axis. It stands before the place of the cloth: along
     that way each point stays, across it its distance from the line through the ORIGIN of the mesh shrinks by sqrt f.
-  - Our program: `files/src/cloth/furling_1800.rs` reads the numbers and steps f, `app/src/cloth/swings.rs` puts the matrix before the
+  - Our program: `files/src/cloth/furling_1800.rs` reads the numbers, `furling.rs` beside it steps f (both games), `app/src/cloth/swings.rs` puts the matrix before the
     place of the cloth. One sees it when another sequence is picked for a ship: 15 sails of the clipper of skinpack_ships_01, the
     middle distance of their corners from the middle of each, summed: at 4.5 s 9.18, 6 s 8.67, 7 s 7.54, 8 s 6.68 (the spars' length), 9 s
     0; let out at 0.02 s 6.67, 0.8 s 7.74, 1.6 s 9.30. LEFT OUT: `+0xd4`, and that an object damaged beyond 200 of 255 keeps its sails. Found again by
@@ -253,7 +253,7 @@ RENDERFLAG_TRANSFORM, the step that ship sails carry. `app/sail_steps_117.py`; t
   - `AllowLocalWind`, read again on 2026-12-27 in the installed exe of 117: the rule and the formula confirmed, both addresses WRONG by now (a list is worked on at 0x14231b791). The wind function is 0x142533410: bit 25 of the simulation (+0x108, `shr eax,19h` 0x142533663) and `AllowLocalWind` (`cmp byte [r14+0F1h],0` 0x14253366e), then 0.8, 16, 5 and 2 (0x14253369a to 0x1425336cd), times the direction +0xd0, +0xd4, +0xd8. The same in 1800, confirmed: bit 0 of +0xb0 (0x141d86b9b) and `AllowLocalWind` +0xba (0x141d86ba8), 0.8, 16, 5 and 2 (0x141d86bc9 to 0x141d86bf6). Where today the state bit 0x10000 is copied to these two was not read again. **confirmed 2026-12-28 (job 105, raw `code`):** all addresses in this sentence re-read today and stand: `0x142533663`, `0x14253366e`, constants `0x146323be0` (0.8), `0x14632435c` (16), `0x146324270` (5), `0x146324018` (2), `0x1463239a4` (0.2), direction vector built at `0x14231d4a8..d1`; own wind does not read ship speed or heading. See Job 105 (c) below.
 - PROVEN: models look at neither bit (0x1424ba660 asks for 0x80000 only). The cloths' loop (0x14231b550) also hides one with 0x80020, which no shipped step sets.
 - COUNTED: 68 CFGs have the step on 111 entries, 2 of them FILEs (the quest's blockade ships). No shipped sequence changes these bits while it runs, so the viewer decides once per sequence.
-- VIEWER LIMIT: the two seconds of folding are not shown; a scene is built for one sequence, with the sail already in or out.
+- VIEWER LIMIT, until 2026-12-28: the two seconds of folding were not shown. Now they are, when another sequence is picked: "Built (job S14)" below.
 - NOT FOUND: a place in the people's code (0x143b00000 to 0x143d40000) that raises bit 0x10000, except two debug check boxes. Whether a unit that sails raises it by code was not followed; the viewer's ships do not move.
 - CHECKED: `tests/test_sail_steps_117.py` (14, one with the installed exe). Comparison before and after: the 86 files above; of the 80 usual objects of each game none changed. A click on such a cloth says "Wind: its own".
 
@@ -1018,6 +1018,26 @@ UNKNOWN stays, and decides what we may draw: who sets the two conditions of the 
 `ShortenSailsWhenIdleTime`.
 
 **(a) What sets and clears "under way" for a 117 ship's cloth and (b) the at-rest time/tag, from subagent 105A with key bytes re-read raw at 21:09-21:12 (installed `Anno117.exe`, only `anno_research 117`).**
+
+### Built (job S14, 2026-12-28): the sails go in and out when a ship of Anno 117 stops or sets off
+
+- confirmed 2026-12-28 by `shows`, read again in today's exe: the formulas of (d), 0x14231b28b to 0x14231b373, as written there; the switch
+  0x14231c7ad to 0x14231c86e, which begins at once when the wanted state is another one, and when it turns round on its way
+  goes on from the mirrored time. The matrix 0x14231bc20 was calculated by the game's own function (`run`, d = (0.6, 0.8, 0), k = 0.5): 0.68, 0.24,
+  0.82 and 0.5, the same as ours.
+- Who raises the conditions: the sequences in the shipped files, by the `Condition` of their `TrackElement`; nothing else is needed for what we
+  show. COUNTED over all 68 files with the step: in 100691457 (Neutral, Idle 1) 47 files have a sail in; in 100694785 (Walk 1) only the two hulls
+  of the Egyptian and Greek blockade. 31 sail files have no Walk 1: then nothing raises their bit 0x80, and the sail is out.
+- *We:* `Turns::From` (`files/src/sequence.rs`) says which sequence played before; `parts.rs` works out the draw flags of each sail for both, and
+  where bit 0x400000 differs the sail moves; `furling_117.rs` reads the numbers, `furling.rs` has the movement, the same for both games.
+  One sees it when another sequence is picked for a ship: its sails shrink to their yards in 2 s, or open in 2 s.
+- Found again after an update: by the constants 12.566371 and 2000 beside each other (`C5 FA 5E 0D` ... `83 FA 03`), or `8B 56 38 C1 EA 16 80 E2 01`.
+- LEFT OUT: the fading below f = 0.05 (+0x100); that a ship damaged above 200 of 255 lets its sails out; the turn round halfway: with us each
+  choice begins with a sail that is all out or all in. NOT FOUND, 2026-12-28: who uses
+  `ShortenSailsWhenIdleTime` (2500 ms), so there is no wait before. Read again in today's exe by `shows`: the one reader of the tag, 0x1428b5d50, gets
+  +0x708 of the unit's settings (0x1428ba58e) and keeps the time at +0x38 of that, so at +0x740; three functions copy it (0x1428b9a00, 0x142988070,
+  0x14bbebe70). That nobody else reads it is job 114's search, not repeated. Waits for it:
+  `rust/app/src/moving.rs`; one would see the sails of a ship that has stopped go in only after the game's own time.
 
 ### (a) "Under way" in Anno 117: draw-flag bits 16 and 22, their gates and the source of the flags
 

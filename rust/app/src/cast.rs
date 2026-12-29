@@ -12,7 +12,7 @@ use anno_files::game::{Game, Which};
 use anno_files::mounts::{Mount, Mounts};
 use anno_files::people::People;
 use anno_files::program::Program;
-use anno_files::sequence::{Play, Sequences};
+use anno_files::sequence::{Play, Sequences, Turns};
 
 use crate::plays::{Choice, Names, Picks};
 use crate::window::say;
@@ -108,7 +108,7 @@ pub struct Opening {
     /// Anno 1800: its draw flags in that sequence, or in the one that was picked (`sails_1800`).
     pub flags: u32,
     /// `Play::turns`.
-    pub turns: Option<f64>,
+    pub turns: Option<Turns>,
     /// None: it has no .fc.
     pub people: Option<Rc<People>>,
     /// What its asset puts on it.
@@ -171,8 +171,15 @@ pub fn picked(file: &str, game: &Game, catalogue: &Catalogue, picks: Picks) -> O
     let before = picks.before.map(flags);
     let flags = flags(picks.sequence);
     // It is another sequence that asks for other sails than the one before.
-    let turns = walks.filter(|_| before.is_some_and(|own| own != flags));
-    let turns = turns.map(|own| own.shortens as f64 / 1000.0);
+    let turns = match game.which {
+        Which::Anno1800 => walks
+            .filter(|_| before.is_some_and(|own| own != flags))
+            .map(|own| Turns::After(own.shortens as f64 / 1000.0)),
+        Which::Anno117 => {
+            let before = picks.before.map(|own| own.or(starts));
+            before.filter(|own| *own != picks.sequence.or(starts)).map(Turns::From)
+        }
+    };
     Opening {
         assets,
         starts,
