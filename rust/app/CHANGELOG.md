@@ -44,6 +44,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Details bar: "N shipped without a texture, in one plain colour" where the game ships a part so.
 - The maps of both games as XML for Blender's island import are written by the Rust program (all 447 maps).
 
+- Light settings has a clock: set any hour of the day, or switch on "The day goes on by itself"; the Speed menu has the games' own speeds for it.
+- While you lay out modules the game's own build grid shows, R turns a slanted piece of Anno 117 by an eighth, and a loose field gets a red frame with the reason.
+
 ### Changed
 - The water of objects is lit as each game's own shader does it.
 - In the hologram shows lamps shine only where the building is real already.
@@ -53,6 +56,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The golden glow of a building site: in Anno 117 it leaves the walls their colour, in Anno 1800 it darkens the wall beneath it, each as its game's shader does.
 
 ### Fixed
+- Sails keep their belly in slow motion; before, slow motion let them hang flat.
 - Blender's island import no longer breaks off on a map with fewer than 100 props.
 - What you laid out is no longer lost when its file cannot be read.
 - A blueprint has no orange lamp light inside any more: a plan is dark in both games, and the red hologram of Anno 1800 has red lamps.
@@ -67,7 +71,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Very large buildings are ready sooner: the Hippodrome opens about 9 % sooner (one step of making it took about 0.9 s, now 0.05 s).
 
 ### Known problems
-- Laying out in Anno 117: 33 of its 45 buildings with modules have fields the game draws as a border, which cannot be laid yet; slanted pieces lie straight.
+- Laying out in Anno 117: 33 of its 45 buildings with modules have fields the game draws as a border, which cannot be laid yet.
+- When slow motion ends, a sail of an Anno 117 ship can hop by a hand's width in one picture.
 - A ship of Anno 117 takes its sails in at once when it stops: the game's own waiting time is not found yet.
 - "Whirlwind" under Assemble needs about 5.5 ms a picture in 4K and can fall below 160 pictures a second on a large building.
 - Sails of Anno 117's ships are not done the game's way yet.
