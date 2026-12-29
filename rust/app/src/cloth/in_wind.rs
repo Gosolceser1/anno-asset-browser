@@ -436,6 +436,8 @@ fn slowly(shelf: &Shelf, file: &str, sequence: Option<i64>) {
                 }
             }
         }
+        // Paused in slow motion: nothing new for the card.
+        assert!(pace == 1.0 || !swings.fetch(&mut drawn));
         (belly / (pictures - pictures / 2) as f32 / file.len() as f32, leap)
     };
     let (full, _) = plays(1.0, 600);
