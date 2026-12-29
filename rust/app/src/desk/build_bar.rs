@@ -2,6 +2,7 @@
 //! the one that is open, and of a chain its small graph, the raw goods at the left and the last
 //! building at the right. The rows of `build_menu` are the source; where each thing goes is ours.
 use super::build_menu::{Branch, What};
+use super::chain::Counted;
 use crate::system::Rect;
 
 /// What the layout has to know of the window, in its pixels.
@@ -24,6 +25,12 @@ pub enum Is {
     Icon(usize, bool),
     /// The name of what is under it.
     Name(String),
+    /// What is said of the chain, with less weight.
+    Note,
+    /// That one of its switches.
+    Switch(usize),
+    /// On the icon of that row: which one of `Counted::many` it has.
+    Many(usize),
     /// A piece of a line of the graph.
     Line,
 }
@@ -51,6 +58,14 @@ fn path(all: &[Branch], stands: Option<usize>) -> Vec<usize> {
         own.extend(first.filter(|own| all[*own].is == What::Category));
     }
     own
+}
+
+/// The chain whose graph is seen.
+pub fn chain(all: &[Branch], stands: Option<usize>) -> Option<usize> {
+    if all.is_empty() {
+        return None;
+    }
+    path(all, stands).into_iter().find(|own| all[*own].is == What::Chain)
 }
 
 struct Laid<'a> {
@@ -89,6 +104,47 @@ impl Laid<'_> {
             left += own + gap;
         }
         self.top += button + gap;
+    }
+
+    /// What is said of the chain, and its switches beside and below each other.
+    fn says(&mut self, own: &Counted, measures: impl Fn(&str) -> i32) {
+        let Sizes { wide, line, gap, .. } = self.sizes;
+        if own.note.is_empty() {
+            return;
+        }
+        let (top, bottom) = (self.top, self.top + line);
+        self.puts(Rect { left: 0, top, right: wide, bottom }, Is::Note);
+        self.top = bottom + gap;
+        let (mut left, high) = (0, line + 6);
+        for (number, one) in own.switches.iter().enumerate() {
+            // The box stands before the text.
+            let own = (measures(one.name) + high).min(wide);
+            if left > 0 && left + own > wide {
+                left = 0;
+                self.top += high + gap;
+            }
+            let (top, bottom) = (self.top, self.top + high);
+            self.puts(Rect { left, top, right: left + own, bottom }, Is::Switch(number));
+            left += own + 3 * gap;
+        }
+        if !own.switches.is_empty() {
+            self.top += high + gap;
+        }
+    }
+
+    /// How many of each, in the lower right corner of its icon.
+    fn counts(&mut self, own: &Counted, measures: impl Fn(&str) -> i32) {
+        for number in 0..self.pieces.len() {
+            let Is::Icon(at, _) = self.pieces[number].is else { continue };
+            let place = self.pieces[number].place;
+            if let Some(one) = own.many.iter().position(|own| own.0 == at) {
+                let room = (place.right - place.left - 2, place.bottom - place.top - 2);
+                let wide = (measures(&own.many[one].1) + 4).min(room.0);
+                let (right, bottom) = (place.right - 1, place.bottom - 1);
+                let top = bottom - self.sizes.line.min(room.1);
+                self.puts(Rect { left: right - wide, top, right, bottom }, Is::Many(one));
+            }
+        }
     }
 
     /// The icons of what stands under that row, beside and below each other.
@@ -172,12 +228,14 @@ impl Laid<'_> {
 }
 
 /// All pieces from the left upper corner on, and how high they are together. *stands*: the row that
-/// was chosen last; *measures*: how wide a button with that text is.
+/// was chosen last; *counted*: what is said of the open chain; *measures*: how wide a button with
+/// that text is, and a text alone.
 pub fn lay(
     all: &[Branch],
     stands: Option<usize>,
     sizes: Sizes,
-    measures: impl Fn(&str) -> i32,
+    counted: &Counted,
+    [measures, letters]: [&dyn Fn(&str) -> i32; 2],
 ) -> (Vec<Piece>, i32) {
     let mut laid = Laid { all, sizes, top: 0, pieces: Vec::new() };
     if all.is_empty() {
@@ -195,11 +253,13 @@ pub fn lay(
             }
             What::Chain => {
                 laid.name(&all[at].name);
+                laid.says(counted, letters);
                 let open = path.last().copied().filter(|own| *own != at);
                 let steps: Vec<usize> = under(all, at).collect();
                 let (last, help): (Vec<_>, Vec<_>) =
                     steps.into_iter().partition(|own| all[*own].is != What::Helper);
                 last.into_iter().for_each(|own| laid.graph(own, open));
+                laid.counts(counted, letters);
                 if !help.is_empty() {
                     laid.name("Helps the chain");
                     help.into_iter().for_each(|own| laid.graph(own, open));
@@ -216,18 +276,20 @@ pub fn lay(
 #[cfg(test)]
 mod tests {
     use super::super::build_menu::tests::small;
+    use super::super::chain::{Adds, Switch};
     use super::*;
 
     const SIZES: Sizes = Sizes { wide: 200, tile: 40, gap: 4, line: 15, button: 24 };
 
     fn told(all: &[Branch], stands: Option<usize>) -> Vec<String> {
-        let (pieces, _) = lay(all, stands, SIZES, |own| own.len() as i32 * 8);
+        let wide = |own: &str| own.len() as i32 * 8;
+        let (pieces, _) = lay(all, stands, SIZES, &Counted::default(), [&wide; 2]);
         let of = |own: &Piece| match &own.is {
             Is::Way(at, is_open) | Is::Icon(at, is_open) => {
                 Some(format!("{}{}", if *is_open { "*" } else { "" }, all[*at].name))
             }
             Is::Name(own) => Some(format!("[{own}]")),
-            Is::Line => None,
+            Is::Line | Is::Note | Is::Switch(_) | Is::Many(_) => None,
         };
         pieces.iter().filter_map(of).collect()
     }
@@ -262,13 +324,30 @@ mod tests {
         let all = small();
         for wide in [200, 90, 700] {
             let sizes = Sizes { wide, ..SIZES };
-            let (pieces, high) = lay(&all, Some(at(&all, "Bread")), sizes, |_| 50);
+            let adds = |adds, name| Switch { adds, name, is_on: false, hint: String::new() };
+            let counted = Counted {
+                note: "How many".into(),
+                switches: vec![adds(Adds::Module, "Barn"), adds(Adds::Power, "Power")],
+                many: vec![(at(&all, "Mill"), "0.5".into(), String::new())],
+                ..Counted::default()
+            };
+            assert_eq!(chain(&all, Some(at(&all, "Mill"))), Some(at(&all, "Bread")));
+            let stands = Some(at(&all, "Bread"));
+            let (pieces, high) = lay(&all, stands, sizes, &counted, [&|_| 50; 2]);
+            let of = |is: Is| pieces.iter().find(|own| own.is == is).unwrap().place;
+            let (note, first, second) = (of(Is::Note), of(Is::Switch(0)), of(Is::Switch(1)));
+            assert!(note.bottom <= first.top);
+            assert!(first.right <= second.left || first.bottom <= second.top);
             let place = |name: &str| {
                 let is_it =
                     |own: &&Piece| matches!(own.is, Is::Icon(at, _) if all[at].name == name);
                 pieces.iter().find(is_it).unwrap().place
             };
             let [farm, mill, bakery] = ["Farm", "Mill", "Bakery"].map(place);
+            let many = of(Is::Many(0));
+            assert!(many.left >= mill.left && many.right <= mill.right);
+            assert!(many.top >= mill.top && many.bottom <= mill.bottom);
+            assert!(second.bottom <= farm.top);
             assert!(farm.right < mill.left && mill.right < bakery.left);
             assert!(farm.top == mill.top && mill.top == bakery.top);
             assert!(place("Silo").top > bakery.bottom);
@@ -295,7 +374,7 @@ mod tests {
             of(3, 4, "Sheep", What::Building),
             of(3, 5, "Hemp", What::Building),
         ];
-        let (pieces, _) = lay(&all, Some(1), SIZES, |_| 50);
+        let (pieces, _) = lay(&all, Some(1), SIZES, &Counted::default(), [&|_| 50; 2]);
         let place =
             |own: usize| pieces.iter().rfind(|of| of.is == Is::Icon(own, false)).unwrap().place;
         let [last, sheep, hemp] = [2, 3, 4].map(place);

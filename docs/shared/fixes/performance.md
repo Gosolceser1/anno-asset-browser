@@ -1322,7 +1322,7 @@ It makes no opening shorter. The same tour as for D2, on no screen; a compiler r
   **How to measure it:** the store lies in `AppData/Local/NVIDIA` below USERPROFILE. Where that folder is missing the driver has none at all, and EACH object pays anew: that is no first start (I took it for one again
   for some hours). It is also kept per name of the program file.
   **TRIED, no gain, left out:** keeping the built programs ourselves (`glGetProgramBinary`) and handing them to the next context: 4,666, 1,518 and 2,755 ms with it, 5,495, 1,717 and 2,428 without. It helps only where there is no store.
-- **OPEN, 2026-12-28: with D3 the program keeps memory with each opening** (`checks` and `drawing`; `anno_bench leaks`, seven farm buildings of Anno 1800, 14 rounds, 2 s each, a random show with each, on no screen).
+- **SOLVED in v0.0.16 (it was OPEN on 2026-12-28; the mend stands below, "The threads of this mend"): with D3 the program kept memory with each opening** (`checks` and `drawing`; `anno_bench leaks`, seven farm buildings of Anno 1800, 14 rounds, 2 s each, a random show with each, on no screen).
   Private memory, MB, means of a round; card, handles and threads stay level in all:
 
   | Program | One opening adds | Round 2 | Round 8 | Round 14 |
@@ -1351,6 +1351,10 @@ It makes no opening shorter. The same tour as for D2, on no screen; a compiler r
   Shows are picked at random, which moves a round by some 40 MB; that alone makes the growth uncertain by about 0.4 MB an opening, so whether 1.23 is really more than the 0.54 from before D3 is UNKNOWN. The level says nothing:
   the same v0.0.16 stood at 2,378 MB in round 2 in one run and at 2,845 in another (why is UNKNOWN). That the driver keeps the memory for each thread is INFERRED: our own code keeps nothing for a thread that ends (scene and
   context go, no store of a thread is filled there), and with lasting threads most of the growth is gone. Card, handles and threads are level in all three.
+
+  **Before v0.0.17 nothing grows** (`checks`, 2026-12-29; `main` 50fedc3 with window to 992c77d and shows to 5b66e6d, a quick build; the same seven objects, 14 rounds, 98 openings, builds and a hidden run of others beside it).
+  One opening adds, from round 2 on: memory -0.03 MB, card -0.10 MB, handles -0.06, threads -0.02. **A run of four rounds cannot tell:** any three rounds in a row of this table give between -9.6 and +9.2 MB an opening, so the
+  +5.01 of such a short run was noise. The gate needs `anno_bench leaks <exe> <folder> --rounds 14 --stay 2 --minutes 14`. NOT measured: whether v0.0.17 holds more than v0.0.16 in all (its level), and an hour with shows.
 
 **Second mend (D3, 2026-12-28): which corners each block of a model has is found by all cores.** `Reach::new` (`rust/render/src/reach.rs`) sorted the corners of every block; now a list of who was seen last does it
 without sorting, and the blocks are shared out among the cores (`rust/render/src/cores.rs`, from 100,000 corners on; below that one core does it). `Alike::new` (`gather.rs`) goes the same way, without a gain that shows.

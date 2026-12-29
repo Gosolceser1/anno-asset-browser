@@ -165,7 +165,8 @@ impl Site {
         all
     }
 
-    /// Tiles of the map where nothing can be built. One that a slanted piece takes in part is none.
+    /// Tiles of the map where nothing can be built. One that a slanted piece takes in part is none:
+    /// OURS; what the grid of Anno 117 shows of such a tile was not read.
     fn taken(&self, laid: &[Placed]) -> BTreeSet<[i64; 2]> {
         let stands = self.allowed.stands;
         let own = |own: &[f64; 2]| tile([own[0] + stands[0], own[1] + stands[1]]);
@@ -883,6 +884,25 @@ mod tests {
                     }
                 };
                 let took = begun.elapsed().as_secs_f64();
+                for own in &site.kinds {
+                    let looks = owner.modules.iter().find(|one| one.guid == own.guid);
+                    let looks = looks.map_or(0, |own| own.looks.len());
+                    let (name, limit) = (&own.name, own.limit);
+                    let mut plot = Plot::new(site.clone(), Vec::new(), 0);
+                    plot.held = site.kinds.iter().position(|one| one.guid == own.guid).unwrap();
+                    plot.turns(0);
+                    for at in 0..if own.why_not.is_none() { 1681 } else { 0 } {
+                        let [x, z] = [at % 41 - 20, at / 41 - 20].map(|own| f64::from(own) + 0.25);
+                        plot.goes(Some([x, z]));
+                        plot.lays();
+                    }
+                    let laid = plot.laid.len();
+                    let why = own.why_not.unwrap_or("can");
+                    println!(
+                        "  KIND {} {name}: {limit:?}, {looks} looks, {laid} laid, {why}",
+                        own.guid
+                    );
+                }
                 let Some(held) = site.kinds.iter().position(|own| own.why_not.is_none()) else {
                     let why = site.kinds.first().and_then(|own| own.why_not).unwrap_or("none");
                     *cannot.entry(why.into()).or_default() += 1;

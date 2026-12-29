@@ -30,7 +30,8 @@
 use std::collections::HashMap;
 
 use crate::assets::{self, Reading, Wanted};
-use crate::build_menu::{Entries, Kind, Menu, Named, Step};
+use crate::build_menu::{Entries, Kind, Menu, Named, Region, Step};
+use crate::carts::Carts;
 use crate::catalogue::sources;
 use crate::facts::entry::{Entry, Reader};
 use crate::game::Game;
@@ -139,6 +140,8 @@ pub struct Chains {
     pub helps: HashMap<i64, Helps>,
     /// What a DLC puts in place of something else.
     pub instead: Vec<Instead>,
+    /// The carts that bring the goods, by the number of the building.
+    pub carts: Carts,
     owners: Owners,
     areas: Areas,
     spots: Spots,
@@ -220,8 +223,12 @@ fn instead(all: &[assets::Entry], raw: &[u8], reader: &Reader) -> Vec<Instead> {
 /// By the number of a building or a module: what it does, and what makes it faster.
 type Does = HashMap<i64, (Works, Helps)>;
 
-/// What the buildings of all chains do, and their modules; and `Instead`.
-fn all_works(game: &Game, menu: &Menu, owners: &Owners) -> Result<(Does, Vec<Instead>), String> {
+/// What the buildings of all chains do, and their modules; `Instead`, and the carts.
+fn all_works(
+    game: &Game,
+    menu: &Menu,
+    owners: &Owners,
+) -> Result<(Does, Vec<Instead>, Carts), String> {
     let from = sources(game.which);
     let raw = game.bytes(from.assets)?;
     let wanted = Wanted::new(b"", b"<FactoryBase>").ok_or("no tags")?;
@@ -244,7 +251,8 @@ fn all_works(game: &Game, menu: &Menu, owners: &Owners) -> Result<(Does, Vec<Ins
             found.insert(guid, own);
         }
     }
-    Ok((found, instead))
+    let carts = Carts::read(game, &raw, &all, &reader, found.keys().copied());
+    Ok((found, instead, carts))
 }
 
 impl Chains {
@@ -257,12 +265,13 @@ impl Chains {
             let menu = Menu::read(game)?;
             let failed = |_| "reading what belongs to the buildings broke off".to_owned();
             let owners = owners.join().map_err(failed)??;
-            let (works, instead) = all_works(game, &menu, &owners)?;
+            let (works, instead, carts) = all_works(game, &menu, &owners)?;
             Ok(Self {
                 menu,
                 helps: works.iter().map(|(guid, own)| (*guid, own.1)).collect(),
                 works: works.into_iter().map(|(guid, own)| (guid, own.0)).collect(),
                 instead,
+                carts,
                 owners,
                 areas: areas.join().map_err(failed)??,
                 spots: spots.join().map_err(failed)??,
@@ -273,6 +282,16 @@ impl Chains {
     /// The numbers and names of all chains, in the order of the menu.
     pub fn all(&self) -> Vec<&Named> {
         chains(&self.menu).into_iter().map(|own| own.0).collect()
+    }
+
+    /// The regions whose menu has the chain with that number, in the order of the menu.
+    pub fn regions(&self, guid: i64) -> Vec<&Region> {
+        let has = |own: &&Region| {
+            let mut found = Vec::new();
+            own.lists.iter().for_each(|own| below(&own.entries, &mut found));
+            found.iter().any(|own| own.0.guid == guid)
+        };
+        self.menu.regions.iter().filter(has).collect()
     }
 
     /// Everything that stands in the chain with that number, all at 100 %. None: the menu has no
@@ -422,7 +441,10 @@ impl Chains {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::*;
+    use crate::carts::To;
     use crate::game::Which;
     use crate::modules::{Module, Owner};
 
@@ -461,6 +483,7 @@ mod tests {
                 comes: Named { guid: 61, ..Named::default() },
                 ..Instead::default()
             }],
+            carts: Carts::default(),
             owners,
             areas: Areas::empty(Which::Anno1800),
             spots: Spots::default(),
@@ -566,6 +589,8 @@ mod tests {
             println!("== {:?} read in {:.2} s", game.which, clock.elapsed().as_secs_f64());
             println!("instead {:?}", chains.instead);
             let (mut stages, mut mute, mut lacking, mut counted) = (0, 0, 0, 0);
+            let mut in_regions = [0; 3];
+            let mut carts: BTreeMap<(String, String, bool, String), usize> = BTreeMap::new();
             // Of several outputs the game would count the last one alone (0x140d50e42).
             let several = chains.works.values().filter(|own| own.makes.len() > 1).count();
             assert_eq!(several, 0);
@@ -599,6 +624,34 @@ mod tests {
                     println!("  fertilizer  {}", alone(Added { fertilizer: true, ..none }));
                     println!("  power       {}", alone(Added { power: true, ..none }));
                 }
+                let regions = chains.regions(own.guid);
+                assert!(!regions.is_empty());
+                in_regions[regions.len().min(3) - 1] += 1;
+                for own in chain.stages.iter().filter(|own| !own.hands.is_empty()) {
+                    let guid = own.building.guid;
+                    for (region, to, has_power) in regions.iter().flat_map(|own| {
+                        let all =
+                            [(To::Consumer, false), (To::Consumer, true), (To::Warehouse, false)];
+                        all.map(|(to, has_power)| (&own.id, to, has_power))
+                    }) {
+                        let cart = chains.carts.of(guid, region, to, has_power);
+                        let what = cart.map(|own| {
+                            assert!(!own.looks.is_empty(), "{guid} {region} {own:?}");
+                            let looks = own.looks.iter().map(|own| {
+                                let name = own.file.rsplit('/').next().unwrap_or("");
+                                format!("{name} {}", own.weight)
+                            });
+                            let looks = looks.collect::<Vec<_>>().join(" or ");
+                            let (kind, most) = (own.kind, own.most);
+                            let does = (own.capacity, own.speed, own.waits);
+                            format!("{most} {kind} {does:?} {looks}")
+                        });
+                        let what = what.unwrap_or_else(|| format!("none {guid}"));
+                        *carts
+                            .entry((region.clone(), format!("{to:?}"), has_power, what))
+                            .or_default() += 1;
+                    }
+                }
                 let is_plain = |own: &Stage| own.speed == Speed::default();
                 assert!(chain.stages.iter().all(is_plain));
                 for (place, own) in chain.stages.iter().enumerate() {
@@ -606,6 +659,13 @@ mod tests {
                 }
             }
             let many = chains.all().len();
+            println!(
+                "REGIONS one {}, two {}, more {}",
+                in_regions[0], in_regions[1], in_regions[2]
+            );
+            for ((region, to, has_power, what), many) in &carts {
+                println!("CART {many} {region} {to} power {has_power}: {what}");
+            }
             println!(
                 "SUM {many} chains, {stages} stages, {mute} mute, {lacking} lack something, {counted} counted"
             );

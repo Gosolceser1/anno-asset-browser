@@ -203,6 +203,7 @@ impl Card {
         picture: Rect,
         (called, file): (&str, &str),
         (facts, measures, about): (Option<&Facts>, Option<&[String; 2]>, &CardFacts),
+        plain: Option<&str>,
         icon: &dyn Fn(&str, i32) -> Option<Rc<Icon>>,
     ) {
         let name = facts.map(|own| own.name.as_str()).filter(|own| !own.is_empty());
@@ -231,6 +232,7 @@ impl Card {
             let at_once = |own: &Row| matches!(own.0, "Size" | "Build area");
             (told, shape) = shape.into_iter().partition(at_once);
         }
+        told.extend(plain.map(|own| -> Row { ("Materials", own, own, &[]) }));
         let base = file.rsplit('/').next().unwrap_or(file);
         let mut files: Vec<Row> = vec![("CFG", base, file, &[])];
         files.extend(about.files.iter().map(row_of));
@@ -327,6 +329,13 @@ impl Card {
             self.rests.shows(window, &own.hint, (theme, letters.again()), own.place);
         }
     }
+}
+
+/// What the *summary* of an object says of materials that the game itself draws in one colour
+/// (`Model::sums_up`): nobody is to take white walls for a fault.
+pub fn plain(summary: &str) -> Option<&str> {
+    let own = summary.split("  |  ").next()?;
+    own.split(" · ").find(|own| own.contains("shipped without a texture"))
 }
 
 /// What stands there, and how far it goes across and down.
@@ -663,6 +672,14 @@ mod tests {
         assert_eq!(in_brief("a\nb", "a\nb\nc").unwrap(), "a and 2 more");
         assert_eq!(in_brief("a\nb", "").unwrap(), "a and 1 more");
         assert_eq!(in_brief("a", "a"), None);
+    }
+
+    #[test]
+    fn what_the_game_ships_plain_is_taken_from_the_summary() {
+        let own = "2 shipped without a texture, in one plain colour";
+        let all = format!("9 triangles · 4 textured materials · {own}  |  3 placed");
+        assert_eq!(plain(&all), Some(own));
+        assert_eq!(plain("9 triangles · 4 textured materials  |  3 placed"), None);
     }
 
     #[test]

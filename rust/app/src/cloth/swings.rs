@@ -403,6 +403,8 @@ struct Glides {
     to: Ready,
     /// How long that step was; 0: time runs as always, and the last one is seen as it is.
     long: f64,
+    /// The share of the way that is seen.
+    share: f64,
 }
 
 /// Those numbers of a corner are mixed: its place and its normal. Others can be packed.
@@ -499,10 +501,16 @@ impl Swings {
         }
         self.works &= ready.is_none();
         if is_slow {
+            let is_new = ready.is_some();
             self.glides.to = ready.unwrap_or(std::mem::take(&mut self.glides.to));
             // While the next step is on its way, the last one is over.
             let share = if self.works { 1.0 } else { self.waits / self.glides.long };
-            self.glides.at(share.min(1.0), drawn);
+            let share = share.min(1.0);
+            // A show that is paused brings nothing to the card.
+            if std::mem::replace(&mut self.glides.share, share) == share && !is_new {
+                return false;
+            }
+            self.glides.at(share, drawn);
             return true;
         }
         let Some(ready) = ready else { return false };

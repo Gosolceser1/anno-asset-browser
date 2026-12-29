@@ -1,62 +1,450 @@
 # Anno Asset Browser: the manual
 
-<!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 
-- [Quick start](#quick-start)
-- [Commands](#commands)
-- [The load order](#the-load-order)
-- [Profiles](#profiles)
-- [Extract options](#extract-options)
-- [Recipes](#recipes)
-- [Seeing what patches overwrite](#seeing-what-patches-overwrite)
-- [What is big](#what-is-big)
-- [Verifying an extraction](#verifying-an-extraction)
-- [Anno 1800 specifics](#anno-1800-specifics)
-- [Anno 2070 / RDA v2.0](#anno-2070--rda-v20)
-- [Manifest, log and exit codes](#manifest-log-and-exit-codes)
-- [Troubleshooting](#troubleshooting)
-- [Evidence](#evidence)
-- [Graphical UI](#graphical-ui)
-- [Linux / macOS](#linux--macos)
-- [The move to Rust](#the-move-to-rust)
-- [Layout](#layout)
-<!-- contents: end -->
+- [Get it and start](#get-it-and-start)
+- [Find something](#find-something)
+- [Look at it](#look-at-it)
+- [Extract, convert, export](#extract-convert-export)
+- [Blender](#blender)
+- [Tools and messages](#tools-and-messages)
+- [Keyboard](#keyboard)
+- [Every menu](#every-menu)
+- [Settings and folders](#settings-and-folders)
+- [From a terminal](#from-a-terminal)
+- [If something goes wrong](#if-something-goes-wrong)
+- [The older Python program](#the-older-python-program)
+- [For developers](#for-developers)
 
-Every command, option and recipe. The short front page is `README.md` at the top of the project.
+Every page, menu and key of the program, and its commands for a terminal. The short front page is `README.md` at the top of the
+project; what each version brought is in the [change log](../../rust/app/CHANGELOG.md).
 
-*Unofficial fan tool. Not affiliated with or endorsed by Ubisoft; Anno is a trademark of Ubisoft.*
+Unofficial fan tool. Not affiliated with or endorsed by Ubisoft; Anno is a trademark of Ubisoft.
 
-Browse, preview, search and export the assets of **Anno 117: Pax Romana** and **Anno 1800** (and
-extract **Anno 2070**), in a desktop GUI with 3D package previews, GUID/name search, GLB export and a
-Blender round trip. It started as an RDA extractor, and the command-line extractor is still here
-(`app/anno_rda_extract.py`, the folder keeps its `anno-rda-extract` name).
+The program shows the buildings, ships, people and props of **Anno 1800** and **Anno 117: Pax Romana** straight from the game's
+own files, plays them, takes them apart, and saves them as files, as GLB or into Blender. It only reads the game: nothing under
+the game's folder is ever written.
 
-Command-line extractor for **Anno 117: Pax Romana**, **Anno 1800** and **Anno 2070** `.rda`
-archives that follows the game's **own load order** instead of guessing from file names.
-
-This is the tool the "I didn't extract patchfiles last" problem needs: it reads
-`maindata\file_h.db` (117) or `maindata\file.db` (1800), takes the `ArchiveFiles` list from it,
-extracts every archive in exactly that sequence, lets a later copy overwrite an earlier one, and
-applies the tombstone entries that delete files a patch removed.
-
-Nothing under the game install is ever written to. Python 3.10+; the command-line extractor needs only the standard
-library, the 3D preview needs Pillow (see Requirements).
-
-**The app is being moved to Rust.** What you start today is still the Python app; on Windows its slow parts already run
-as compiled libraries (`tools\bin\anno_*.dll`). The new program without Python (`tools\bin\anno_asset_browser.exe`, made
-from `rust\app`) can be started already. Its window is laid out like the one of the Python app: list with search and
-filters, favorites and recent objects, the Info panel, `Ctrl+K`, menus and hints. It shows the objects of both games and
-plays the shows. It extracts, converts textures, exports GLB files and hands objects to Blender. Every command of the
-Python window has its place there; not each of them was clicked through yet. See [The move to Rust](#the-move-to-rust).
-
-Dimensions on the two installs here: 117 is 43 archives / 190 GiB on disk / 472,664 entries,
-merging to 430,926 paths (155.9 GiB). 1800 is 38 archives / 93 GiB / 540,433 entries, merging to
-441,372 paths.
+Names of the program stand in *italics* here, as you see them in its window. This is the manual of the Rust program,
+`anno_asset_browser.exe`. An older program in Python lies in the project too; what belongs only to it stands at the end, under
+[The older Python program](#the-older-python-program).
 
 ---
 
-## Quick start
+## Get it and start
+
+You need Windows 10 or 11, a graphics card with current drivers, and an installed Anno 1800 or Anno 117.
+
+1. Download the newest version from the [releases](https://github.com/Gosolceser1/anno-asset-browser/releases/latest) and unpack
+   the whole zip anywhere. Do not start it from inside the zip: Blender's add-on lies beside the program.
+2. Start `anno_asset_browser.exe`. Windows may warn about an unknown program, because it is not signed.
+3. It finds installed games by itself. If it finds none, *☰* → *Games and programs* → *Choose game folder…* (`Ctrl+O`) takes the
+   folder with `maindata` in it. *Find installed games again* looks once more.
+4. The box at the top right switches between the games.
+
+---
+
+## Find something
+
+*Browse assets* on the start screen, *Asset list* in the bar, or `Ctrl+B` shows the list. *All assets* has every object of the
+game, in the game's own groups and with its in-game names.
+
+- **Search**: a name ("Stage Theater"), a GUID ("118239"), a file name or a path, in any word order. British and American
+  spellings match each other, and a misspelled name gets a "Did you mean". The first answer opens by itself.
+- **Open and shut a group**: a click on its title or on the small arrow before it, or `→` and `←`.
+- **Choose several**: `Shift` or `Ctrl` with a click, `Shift` with the arrows, or drag. *Extract selected* saves them.
+- **Long names**: `Shift` with the mouse wheel moves the list sideways.
+- *Filters* narrows the list by folder, file type and archive. There too: *Hide low-detail copies*, *Sections* (the groups of
+  the game), *File paths* (paths instead of names), *Thumbnails* (small
+  pictures of the first 24 images in the list) and *Clear filters*. The box *All asset files* chooses one kind of file.
+- `Ctrl+K`, or *☰* → *Find anything…*, finds any object or command from anywhere.
+- Favorites (`Ctrl+D`) and the objects you looked at last are on the start screen, each with a picture, and at the top of `Ctrl+K`.
+
+**The game's own build menu.** *Build menu* above the list shows it as the game has it: pick the region, then *By tier* or
+*By category*, and a building or a production chain. *Infrastructure*, *Ornaments* and *Ornaments by source* are there where the
+game has them. *Icons* shows it with the game's pictures, *List* as rows. A click on a building opens it.
+
+A production chain is a graph with arrows. The number on each building says how many of it keep one of the last building busy
+(Bread: 1 Grain Farm, 0.5 Flour Mill, 1 Bakery). It counts with all modules built, all ground free and no items; point at an icon
+for the details, also for why one has a `?` instead. In Anno 1800 the switches above the graph add *Silo or tractor barn*,
+*Silo for fertilizer* or *Electricity*, and the numbers follow; only those are there that help a building of that chain.
+
+---
+
+## Look at it
+
+An object opens as a 3D view, seen from its front, and plays what the game plays. Drag turns it, the right button moves it, the
+wheel zooms, *Reset camera* (`F`) brings it back.
+
+| In the bar | What it does |
+|---|---|
+| *3D*, *Images* | the model, or its textures: all of them, or one kind (only the colors, the normal maps and so on) |
+| *Info* (`I`) | what the game says about it: cost, upkeep, goods, region, and the buildings its goods come from and go to; a click opens one |
+| *More ▾* | what is under *This object* in the *☰* menu |
+| *Extract* | saves the object with its models and textures |
+| ⏸, ⏭, the timeline | play or pause (`Space`), one step (`→`, back `←`), or pull to any moment |
+| *Game default* | the *Animation* box: every sequence the object has, those *at work* and *at rest* first |
+| *Work* | the *State* box: what its people and animals do, *Intact* or *As a ruin* |
+| *Sound ▾* | *Play sounds* (off at first) and the volume, one switch for each sound of the object |
+| *Show ▾*, *Light ▾*, *View ▾* | see [Every menu](#every-menu) |
+| ⛶ (`F11`), ? | full screen; mouse and keyboard |
+
+Pictures, sounds, texts and the XML of a file open in views of their own.
+
+**The ground.** *View* → *Ground grid* (`G`): *As in the game* is the grid of the game's own build mode; a new user starts with it.
+*As in Anno 117, slanted* is that game's second grid. *Quiet* and *Clear* are ours: a cell is one tile, each fifth line a
+little stronger. *Building plot* marks the ground that the building takes. *Ground height* moves ships and quays against the water.
+
+**The card in the corner and *Info*** say what a building needs around it:
+
+| Line | What it says |
+|---|---|
+| *Stands on* | the spot of the island that it needs, for example an ore deposit |
+| *Comes with* | a second part that stands apart from it |
+| *Modules on* | the ground that its modules need |
+| *Work area* | the ground that a woodcutter, hunter or planter works on |
+| *Productivity* | what it makes of that ground when it stands alone: free tiles, all tiles, tiles needed, and the percentage. A beekeeper of Anno 117 has no number |
+| *Materials* | how many parts the game itself ships without a texture; they are plain in the game's files, not a fault of the app (on the card only) |
+
+A click on a line copies it, for a file the whole path.
+
+**Fields, modules and work areas.** *View* → *Fields and modules* stands a farm with its fields as the game ships them or as they
+are in your own saved games. *View* → *Work area and trees* shows the ground of a woodcutter, hunter or planter, with the
+trees. A grey line says why it is not there for this object.
+
+**Lay out a farm, palace or zoo yourself.** *View* → *Lay out its modules* shows the game's tiles around a building that has
+fields, wings or enclosures.
+
+1. Choose the piece at the left of the bar below the picture. The number beside it says how many you have and how many the game
+   allows.
+2. Click to lay one, or hold `Shift` and drag to lay many. `R` turns the piece, in Anno 117 by an eighth, so it can stand slanted.
+3. A green piece may stand there. At a red one the bar says why not. A right-click takes a piece away, *Take all away* takes all.
+4. *Done* hides the tiles. What you laid is kept, also after a restart: *View* → *As I laid it out* shows it again.
+
+Most crop farms of Anno 117 cannot be laid out yet, because the game draws the border of their fields freely. Every piece has
+the first look that the game ships.
+
+**Set the time of day.** *Light* → *Time of day* or *Light settings…*: type a time such as `13:05` or pull the slider, and
+sun, sky and lamps are those of the game at that hour. A double-click on the slider goes back to the game's day.
+*The day goes on by itself* lets dusk, night, dawn and day follow one another; a whole day takes 24 minutes. *View* → *Speed*
+makes it faster and has the games' own speeds. Pause holds the day, and so does picking an hour.
+
+**Studio light.** *Light* → *Studio light* has eight skies. *Light settings…* then sets *Direction*, *Strength*, *Background* and
+*Background blur*, and switches *The object's own lamps*, *The game's own light* and
+*Light stays in place when the view turns*. *Reset* puts them back.
+
+**Graphics settings.** *Light* → *Graphics settings…* is laid out like the game's own menu and starts with what the game's
+`engine.ini` says; that file is only read. A change is seen at once. A grey option says why our pictures do not use it.
+
+**Take it apart.** *View* → *Exploded view* (`E`): a building goes up by its floors, ships and carts open outward. The slider
+sets how far, the box *Layers* the direction. Click a piece for its files: model, material, shader, textures. Double-click a part
+or floor to open it alone, `Esc` goes back; `Shift`+drag moves one by hand; `Ctrl`+`PgDn` takes the top floor off, `Ctrl`+`PgUp`
+puts it back; the percent button puts all together. *Parts* lists the building, its floors and pieces beside the picture. *Turn* (`T`)
+turns it slowly. An orange edge shows where the app itself cut a wall that is one mesh in the game. *Slicing plane and round
+hole* (`C`) cuts the model open.
+
+**Play a show.** *Show ▾* lets the model appear as a hologram, come together or be taken apart, in about 50 ways, with a film camera,
+dust and sound, and all is back a moment later. The pieces are as heavy as they look. `Esc` skips a show; move the view and it
+is yours again at once. *A random show for each object I open* is on at first: switch it off in *Show ▾* or in *☰* → *Appearance*.
+
+**Several objects.** *Compare with another…* asks for a second object and shows both side by side. A right-click on an object in
+the list has *Add to scene* and the menu *Scene*: *Arrange…* moves, turns and removes the objects and adds more, *Save…* and
+*Load…* keep a scene, and `Ctrl+Z` undoes the last change.
+
+---
+
+## Extract, convert, export
+
+**One object.** *Extract* in the bar saves the object with all models and textures it needs. *This object* → *What Extract saves*
+chooses *Only its images* and how large the textures are. The line at the bottom tells how far it is; *Stop* or `Esc` ends it, and
+*Open folder* opens the object's own folder.
+
+**Many.** The page *Extract*:
+
+| Choice | What it saves |
+|---|---|
+| *Everything* (`F5`) | the whole game with all patches applied, 156 GiB for Anno 117 and 70 GiB for Anno 1800 |
+| *Only what patches changed* | files that patches added or replaced |
+| *Everything for Blender* | all that the add-on reads |
+| *My own selection* | folders, file types and archives of your choice, or a ready-made *Profile*; *+ graphics*, *+ config*, *+ interface* and, in Anno 117, *+ shared* add those folders, *Only patch changes* leaves the rest out, *Clear* empties the fields. With nothing filled in it is the whole game |
+
+*Save to* is the folder; *Browse…* chooses another. *More options* (and *Fewer options* to shut it) has: what happens to *Existing files*, *Convert textures* (PNG, TGA, JPG or BMP) with *Alpha* and
+*Delete .dds after converting*, *Trial run (only count, save nothing)* (`F6`), *Verify extracted files*, *Unpack .a7m islands*,
+*Islands also as XML for Blender (large)* (for Blender's island import; switch on *Unpack .a7m islands* first),
+*List every file in the log*, *Open the folder when done*, *Folder sizes* and *Profile sizes*. *Copy command* copies the line that does
+the same in a terminal; *Start extraction* begins.
+
+**GLB.** *This object* → *Export GLB…* writes the object as it is picked in the view: what it plays, its state, the detail level,
+the ship and the height of the ground.
+
+---
+
+## Blender
+
+*This object* → *Open in Blender* hands the object over as the game has it, with the add-on ready. It uses the Blender you have
+(4.2 or newer); the program never downloads or changes a Blender. If it does not find yours: *☰* → *Games and programs* → *Locate
+Blender…*. If you have none, it opens Blender's download page.
+
+- *Still picture (Blender)* lets Blender draw one picture of the object.
+- *☰* → *Open Blender project…* opens a `.blend` file.
+- *Tools* → *Set up add-on* copies the add-on into your own Blender, after asking; *Launch Blender* starts it.
+- *Locate rdm4…*, *Locate texconv…* and *Locate FileDBReader…* tell the add-on where these converters are. The
+  program itself needs none of them.
+- *Check the object in Blender* tests the hand-over.
+
+---
+
+## Tools and messages
+
+| On the page *Tools* | What it does |
+|---|---|
+| *Look again*, *Locate…* | looks for Blender and the converters once more; you say where one is |
+| *The game's own files*: *Check* (`F7`) | are all archives complete and readable? Nothing is extracted. *Also read sample files when checking the game files* makes it thorough |
+| *Files that patches replaced*: *Report…* (`F8`) | a page with images of before and after |
+| *An extracted folder*: *Check…* | is it the same as the installed game? |
+| *Two extracted folders*: *Compare…* | what is new, changed or gone between them |
+| *Test the app* | its programs, the game's files, 3D view and sound |
+| *Write a report* | saves what is needed to find a fault |
+
+Under *More tools* (*Fewer tools* shuts it): *Check for missing Blender files…*, *Audit descriptor chains*, *Write checksums…*, *Verify checksums…*,
+*Open debug log*, *Open last object trace*, *Open reports folder*, *Open cache folder*, *Clear caches*; *Look inside the archives*
+with *Load order*, *Profile sizes*, *Folder sizes* (`F9`) and *Compare with index*; *Find a file*, which lists every archive with that file, or
+takes the search over with *Show in Assets*; and *Show layers of*, which says which archive has which version of one file
+(*assets.xml*, *templates.xml* and *texts_english.xml* are ready to click).
+
+**Messages.** What a job says is on the page *Messages*, its files on *Files*: *☰* → *Logs* → *Extractions and checks*. The page has its own
+tab once something was said.
+
+---
+
+## Keyboard
+
+`?`, or *Help* → *Keyboard shortcuts*, shows this list in the program, with a search.
+
+| App | What it does |
+|---|---|
+| `Ctrl+K` | Find any object or command |
+| `?` | This list |
+| `Ctrl+O` | Choose the game folder |
+| `Alt+F` | Menu |
+| `Alt+R` `V` `H` | Menus: jobs, appearance, help |
+| `F1` | Read the manual |
+| `F3` `Shift+F3` | Next or previous find |
+| `Tab` | To the next control |
+| `Ctrl+Q` | Quit |
+
+| Extract and check | What it does |
+|---|---|
+| `F5` | Extract everything |
+| `F6` | Trial run (saves nothing) |
+| `F7` | Check the game files |
+| `F8` | Patched files |
+| `F9` | Folder sizes |
+| `Esc` | Stop the running job |
+| `Esc` | Skip the show that plays |
+
+| 3D view | What it does |
+|---|---|
+| `Drag` | Turn |
+| `Right-drag` | Move |
+| `Right-click` | Menu for a part |
+| `Wheel` | Zoom |
+| `Home` `F` | Reset camera |
+| `F11` | Full screen |
+| `Space` | Play or pause |
+| `←` `→` | One frame back or on |
+| `F12` | Save a picture |
+| `Ctrl+C` | Copy the picture |
+
+| 3D view: more | What it does |
+|---|---|
+| `1` `3` `7` | Front, right, top (Ctrl: opposite side) |
+| `2` `4` `6` `8` | Turn a little |
+| `+` `−` | Closer or further away |
+| `5` | Perspective on or off |
+| `.` | Zoom to the selected part |
+| `H` | Hide the selected part |
+| `Alt+H` | Show all parts |
+| `/` | Show only the selected part |
+| `N` | Parts and materials |
+| `E` | Exploded view |
+| `Double-click` | Exploded view: open one part or floor alone |
+| `PgUp` `PgDn` | Exploded view: next or previous part |
+| `Ctrl+PgDn` `Ctrl+PgUp` | Exploded view: take a floor off, or put it back |
+| `Shift+drag` | Exploded view: move a part |
+| `T` | Exploded view: turn by itself |
+| `C` | Slicing plane |
+| `G` | Ground grid on or off |
+| `W` | Wireframe |
+| `R` | In-game look or plain materials |
+| `L` | Next light |
+| `O` | Light and particle markers |
+
+| Objects | What it does |
+|---|---|
+| `Ctrl+F` | Search the asset list |
+| `Enter` | In the search: open the first one |
+| `Ctrl+B` | Show or hide the asset list |
+| `→` `←` | In the list: open or close a group |
+| `Ctrl/Shift+click` | In the list: choose several |
+| `←` `→` `Backspace` | In images: before, after, back to all |
+| `Ctrl+D` | Add to favorites, or remove |
+| `I` | Info about the object, or close it |
+| `Alt+←` `Alt+→` | Previous or next object |
+| `Ctrl+Z` | Undo the last change to a scene |
+
+`Tab` and `Shift+Tab` reach every control, the timeline too.
+
+---
+
+## Every menu
+
+A grey line has nothing to do for the open object; often it says why. *(1800)* or *(117)*: only in that game.
+
+**☰**
+
+| Under | Lines |
+|---|---|
+| the menu itself | *Find anything…*, *Open output folder*, *Choose output folder…*, *Open Blender project…*, *Quit* |
+| *Extract and check* | *Extract everything*, *Extract what patches changed*, *Extract everything for Blender*, *My own selection…*, *Trial run*, *Check the game files*, *Check an extraction…*, *Patched files…*, *Check the object in Blender*, *Folder sizes*, *Load order*, *Profile sizes*, *Audit descriptor chains* |
+| *Games and programs* | *Choose game folder…*, *Find installed games again*, *Locate Blender…*, *Locate rdm4…*, *Locate texconv…*, *Locate FileDBReader…* |
+| *Appearance* | *Larger text*, *A random show for each object I open*, *Reset window position*; *Theme*: *Dark*, *Light*, *High contrast* |
+| *Logs* | *Extractions and checks*, *Copy last command*, *Warnings and errors*, *Everything (debug log)*, *The last opened object*, *Folder of all objects opened* |
+| *Help* | *Read the manual*, *Keyboard shortcuts*, *Test the app*, *Write a report*, *Report a problem*, *What's new*, *Download the newest version*, *About* |
+
+**Show**
+
+| Under | Lines |
+|---|---|
+| the menu itself | *Film camera in the effects*, *A random show for each object I open* |
+| *Blueprints of the game* | *Planned, then built*, *Upgraded* |
+| *Holograms* | *Hologram build-up*, *Blueprint from side to side*, *Glass cubes*, *Energy shield from the middle*, *Falling code from the top down*, *Faulty signal*, *Forged from glowing metal*, *Beamed in as golden dust* |
+| *Assemble* | *From the middle outwards*, *From the outside in*, *Floor by floor from the sky*, *Raining down, tumbling*, *Growing out of the ground*, *Wave from one end to the other*, *Whirlwind*, *Orbit, docking one by one*, *Magnet, floating pieces snap in*, *Rebuilt from its ruin*, *Folding up like a pop-up card*, *Clockwork, screwed out of the ground*, *Explosion running backwards*, *Out of an explosion*, *Blast after blast* |
+| *Take apart* | *Blown up*, *Blown up in slow motion*, *Shaken down by an earthquake*, *Lifted and slammed by gravity*, *Collapsing into a heap*, *Felled like a tree*, *Torn away by a storm*, *Carried off by a whirlwind*, *Losing its weight, then crashing down*, *Into a black hole*, *Swallowed by the ground*, *Lifted off piece by piece*, *Blown up, bullet time: once around it*, *Blown up, bullet time: flown through*, *Blown up, bullet time: under fire*, *Shelled from far away*, *Bombed from an airship* (1800), *Under an erupting volcano* (117) |
+| *Camera* | *Into it and through it*, *Once around it, low*, *Up from the street to the roof*, *Slowly closer, from below*, *From high above down to the street*, *Away from close by*, *Straight from the front*, *Past it, sideways* |
+
+**Light**
+
+| Under | Lines |
+|---|---|
+| the menu itself | *In-game look*, *Plain materials*, *Game day*, *Game dawn*, *Game dusk*, *Game night*, *Time of day…*, *The day goes on by itself*, *Night: N more fires and lamps*, *Fix Sun Position*, *With electricity (Anno 1800)*, *Edge smoothing*, *V-sync*, *Depth blur and contact shadows*, *Light settings…*, *Graphics settings…* |
+| *Studio light* | *City*, *Courtyard*, *Forest*, *Interior*, *Night*, *Studio*, *Sunrise*, *Sunset* |
+
+**View**
+
+| Under | Lines |
+|---|---|
+| the menu itself | *Reset camera*, *Perspective*, *One frame back*, *One frame on*, *Ground height*, *Fields and modules*, *Lay out its modules*, *As I laid it out*, *Work area and trees*, *Exploded view*, *Slicing plane and round hole*, *Zoom to the selected part*, *Hide the selected part*, *Show only the selected part*, *Show all parts*, *Save picture (PNG)*, *Copy picture* |
+| *Detail level* | *Best*, *LOD 0*, *LOD 1*, *LOD 2*, *LOD 3*, *LOD 4* |
+| *Speed* | *0.1x*, *0.25x*, *0.5x*, *1x*, *2x*, *5x* |
+| *Ground grid* | *Off*, *As in the game*, *As in Anno 117, slanted*, *Quiet*, *Clear*, *Building plot* |
+| *Exploded view shows* | *Names and lines*, *Facts*, *Dust and weight*, *Film camera*, *Parts tree* |
+| *Inspect* | *Parts and materials*, *Wireframe*, *Light and particle markers*, *Bones*, *Dummies, blockers and lights*, *Front and back of surfaces*, *Walls seen from inside*, *Times over the picture*, *Trace slow frames*, *Find what slows it down* |
+
+**This object**
+
+| Under | Lines |
+|---|---|
+| the menu itself | *Add to favorites*, *Previous object*, *Next object*, *Compare with another…*, *Open in Blender*, *Export GLB…*, *Still picture (Blender)*, *Show one model* |
+| *What Extract saves* | *Object with models and textures*, *Only its images*, *Textures: full size*, *Textures: medium*, *Textures: small*, *Textures: every size* |
+| *Inspect* | *Dependencies*, *Source XML*, *Debug report*, *List props inside props too*, *Details bar* |
+
+---
+
+## Settings and folders
+
+- **Settings** are kept in `%APPDATA%\anno-rda-extract\program.txt`, the logs in `logs` beside it. The window opens where it was, unless
+  that place is no longer on a monitor; *Reset window position* helps.
+- **What can be made again** (lists, pictures of the start screen) is in `%LOCALAPPDATA%\anno-rda-extract`; *Clear caches* empties it.
+- **Extracted files** go to `AnnoRDA\1800` or `AnnoRDA\117` in your user folder until you choose another; *Open output folder* and
+  *Choose output folder…* are in the *☰* menu.
+- **Online**: there is no telemetry. *Read the manual*, *Report a problem*, *Download the newest version* and Blender's download
+  page open in your browser, when you ask for them.
+
+---
+
+## From a terminal
+
+The same program works without a window. `--help` lists the words, `--version` says which build it is, `--list-installs` names the games
+it finds, and `--model <game folder> <file>` opens the window with that object.
+
+**Extract.** The page *Extract* shows the line for what is chosen there. First the folder of the game, then where the files go:
+
+```powershell
+anno_asset_browser.exe --extract "D:\Games\Anno 1800" D:\Anno1800 --object data/graphics/buildings/production/heavy_06/heavy_06.cfg --convert png
+```
+
+| Words | What they do |
+|---|---|
+| `--object <file>`, `--textures full\|medium\|small\|every` | one object with all it needs, and how large its textures are |
+| `--profile`, `--file`, `--folder`, `--type`, `--archive` | choose by profile, file, folder, file type or archive |
+| `--without`, `--without-type`, `--without-archive` | leave these out |
+| `--min-size`, `--max-size`, `--newer-than`, `--older-than` | choose by size or date |
+| `--files-from`, `--folders-from` | a text file with one name in each line |
+| `--changed` | only what patches added or replaced |
+| `--convert png\|tga\|jpg\|bmp`, `--alpha`, `--delete-dds` | convert the textures |
+| `--keep`, `--force`, `--keep-empty` | keep files that are there; write also when the drive seems too full; empty folders stay |
+| `--drop <folder>` | leave these first folders out of the names |
+| `--trial`, `--verify`, `--list` | only count; check afterwards; name every file |
+| `--islands`, `--islands-xml` | the files inside the maps too; two of them of each map also as XML for Blender's island import (large) |
+
+An unknown word stops it before anything is written.
+
+**Ask.** `--ask <question> <game folder>` writes the answer:
+
+| Question | What it answers |
+|---|---|
+| `info`, `order`, `check` | the game, the order of its archives, whether they can be read |
+| `find <text> [how many]` | files with that in their name, and the archives that have them |
+| `layers <file>`, `versions <file>` | every archive that has the file; what changed from one to the next |
+| `sizes [depth] [how many]`, `profiles` | which folders are large; what each selection takes |
+| `folder <extracted folder>` | whether it is the same as the game. `--quick`: names and sizes only. `--report <file>`: every difference |
+| `folders <newer> <older>` | what is new, changed or gone between two extracted folders; the newer one first |
+| `overwrites <page.html>` | the page about what later archives replace |
+| `lost` | files that are named and not shipped |
+| `glb <cfg or scene> <to>` | saves that object, or a kept scene, as a GLB file |
+
+There are more questions than these: `--ask` with a word that it does not know lists them all.
+
+`find`, `sizes` and `folder` take the same words for a choice of files as `--extract`:
+
+```powershell
+anno_asset_browser.exe --ask find "D:\Games\Anno 1800" hospital 20 --type cfg
+```
+
+---
+
+## If something goes wrong
+
+- **No game is found**: choose the folder with `maindata` in it (`Ctrl+O`), or set `ANNO1800_DIR` or `ANNO117_DIR` to it.
+- **Many matches**: the list opens nothing by itself then. Type more of the name, or click a row.
+- **A click on the list opens nothing you expect**: several things have the same name (a farm and an ornament with a piece of its
+  field, for example). The group above it says what it is; the farm is under "Production".
+- **The disk is too small**: a trial run (`F6`) counts first; the job stops before the drive is full.
+- **It is slow**: *View* → *Inspect* → *Find what slows it down* names the slow part.
+- **Something else**: *Test the app*, then *Write a report*, then *Report a problem* opens the page for it.
+  *☰* → *Logs* has *Warnings and errors*, *Everything (debug log)* and *The last opened object*.
+
+---
+
+## The older Python program
+
+The program began as a command-line extractor in Python for **Anno 117**, **Anno 1800** and **Anno 2070**
+(`app/anno_rda_extract.py`), and later got a window (`launcher.cmd`). It stays in the project until everything in its window has been
+checked twice against the new one: [what is done and what is open](plans/python-to-rust.md). Only the Python program reads Anno 2070,
+and only it runs on Linux and macOS. **All that follows, to the end of [Linux and macOS](#linux--macos), is about its commands.** Its
+window has the same pages, menus and keys as the one described above, without what came later: the build menu, laying out
+modules, the clock, work areas, the games' own grids and graphics settings. It keeps its settings in `%APPDATA%\anno-rda-extract\gui.json`.
+
+It follows the game's **own load order** instead of guessing from file names: it reads `maindata\file_h.db` (117) or
+`maindata\file.db` (1800), extracts every archive in that sequence, lets a later copy overwrite an earlier one, and applies the
+entries that delete files a patch removed. (The Rust program does the same.) The command line needs only Python 3.10 or newer; the 3D
+preview needs Pillow, and its converters lie in `tools\bin`.
+
+The two installs measured here: 117 is 43 archives / 190 GiB on disk / 472,664 entries, merging to 430,926 paths (155.9 GiB). 1800 is
+38 archives / 93 GiB / 540,433 entries, merging to 441,372 paths.
+
+### Quick start
 
 ```bat
 scripts\windows\rda-extract.cmd order --game 117 --counts
@@ -103,9 +491,7 @@ With no `--out`, the target is `out\<game>` in the current folder, and a console
 install anywhere. If its index is missing, v2.2 archives alone cannot distinguish 117 from 1800, so
 specify `--game` explicitly.
 
----
-
-## Commands
+### Commands
 
 | Command | What it does |
 |---|---|
@@ -129,9 +515,7 @@ Exit codes: `0` success/clean, `1` file I/O error (read/write),
 `2` verify/diff/check/hash found differences or unreadable inputs,
 `3` unsupported input (XOR-encrypted v2.2 block).
 
----
-
-## The load order
+### The load order
 
 `order` reads the list the engine uses:
 
@@ -153,9 +537,7 @@ Exit codes: `0` success/clean, `1` file I/O error (read/write),
   `zz_patchfiles_*` last; `--order name` is plain alphabetical. Both fallbacks work without an index.
 * `--from-archive NAME` / `--to-archive NAME` cut a range out of the load order (e.g. one patch).
 
----
-
-## Profiles
+### Profiles
 
 `--profile NAME` replaces hand-written filters with a curated set. Repeat it to take the union;
 `--include`/`--ext` still narrow the result.
@@ -184,9 +566,7 @@ Anno 1800 measures 441,372 files / 69.7 GiB for `all`, 108,112 / 27.2 GiB for `b
 The `patches` preset is 117-only (1800 has no `zz_patchfiles` archives; use `--changed-only`
 or `--profile new` there).
 
----
-
-## Extract options
+### Extract options
 
 | Option | Meaning |
 |---|---|
@@ -223,7 +603,7 @@ or `--profile new` there).
 | `--list-profiles` | Print the profiles and exit. |
 | `--verify-after` | Run `verify` on the result. |
 
-### Selection filters
+#### Selection filters
 
 | Option | Meaning |
 |---|---|
@@ -241,9 +621,7 @@ or `--profile new` there).
 | `--skip-archives GLOB` | Skip these archives. |
 | `--no-cache` | Shorthand for `--exclude filebrowsercache`. |
 
----
-
-## Recipes
+### Recipes
 
 Everything (156 GiB / 430k files for 117, 75 GiB for 1800):
 
@@ -255,160 +633,7 @@ scripts\windows\rda-extract.cmd --game 1800 --out D:\Anno1800
 Blender add-on (buildings, props, models, decals, particles). Do **not** start by extracting the
 whole game: pick the object you want and extract only its dependency closure.
 
-In the GUI, open the **Asset Browser** tab (or press **Ctrl+B**). It reads the
-archives directly. Select a building's `.cfg` (or any file in its folder), preview its 3D models
-and textures, choose the texture quality, then press **Extract**.
-
-The preview covers:
-
-- **textures** `.dds/.png/.tga/.bmp/.jpg` — Pillow first, bundled `tools/bin/texconv.exe` for BC6H, float,
-  cube/array DDS; small or `lod4` sources are shown from the best available LOD, and the source
-  resolution is printed;
-- **models** `.rdm` — **Live 3D** (the default) converts them in memory and draws them in the app's own
-  3D viewer with full textures and alpha cutouts. **Still picture** (in *More*) converts them with
-  `tools/bin/rdm4-bin.exe` and shows a still picture rendered by Blender EEVEE; **More → Open
-  in Blender** opens the object in Blender. Every Blender preview PNG is re-read before display
-  and rejected if it is truncated, blank, fully transparent or the wrong size;
-- **animation clips** `.rdm` — about 18% of the installed `.rdm` files (all of `anims/`, plus
-  scattered per-asset clips) hold animation records and **no mesh**; rdm4 refuses those with
-  *"the input file is not a rdm mesh"*. The app reads the RDM root first, resolves the mesh the clip
-  belongs to (per-model CFG `<Animations>` list → sequence `AnimationID`/`ModelID`, then the clip's
-  own record name, then skeleton-joint matching against candidate meshes) and previews that mesh
-  **with the clip playing**: the RDM skeleton is read from the file, the clip's tracks are matched to
-  the joint nodes by name, and the GL viewer skins the mesh on the GPU, with
-  every bone the file gives a vertex (up to 16). The
-  play button (Space) pauses it and the summary keeps the `animation clip x.rdm → showing y.rdm
-  (…, playing N tracks)` note. Character rigs open (and **Reset** returns) framed from the **front**:
-  the default orbit camera sits behind them, which made every animated character look like it was
-  turning its back to you. Shared clips that belong to no single asset
-  (`shared_animations/`) resolve to a rig-compatible mesh when one exists, and otherwise show an
-  **Animation clip** panel with duration/tracks instead of an error;
-- **terrain decals** — CFG `<Decals>` terrain/ground planes are generated as textured
-  quads in the package, so the viewer shows the same ground patch Blender's add-on imports;
-  IFO helper boxes, particle/light markers, and Blender's preview camera/lights stay out of
-  the visible model geometry;
-- **shader IDs** — CFG materials are mapped to the same `ShaderID` names as io_annocfg
-  (cloth, decal, glass, mine-cutout, cutout, destruct, liquid, default, mockup, plant).
-  Game `.fxo/.fxb` files are compiled DirectX binaries and are not portable shader sources;
-  the package carries the add-on's Python shader definitions, not those binaries;
-- **More → Inspect → Debug report** — writes `logs/package-debug-<cfg>-<time>.txt` and `.json`
-  with unresolved refs, shader IDs, raw PRP fields, unbound normal/metallic textures,
-  C4b-preservation warnings and world placement rows;
-- **project-wide shader audit** — `tools\dev\anno_research.exe both sweep materials
-  "<game folder>" <out.tsv>` lists every ShaderID with the effect that draws it (2026-12-26: none without one);
-- **cfg lights and particles** — follows the CFG tree (for Anno 117 through the baked `shared/`
-  copy the engine loads) and collects its `<Lights>`/`<Particles>` placements into the package
-  GLB's `annoRdaScene` extras. Orbit draws marker gizmos for them and lights the model
-  with the authored point-light colors and ranges;
-- **studio worlds** — the world menu uses Blender 5.3's eight LookDev studio lights; the selected
-  world lights the asset with its sky and one shadowed sun, and **Game** is the game's own light.
-  **Lighting…** has Blender's viewport controls: Scene Lights, Scene World, World Space Lighting,
-  Rotation, Strength, World Opacity and Blur;
-- **material maps** — the normal and metallic textures the GLB carries are sampled with the engine's
-  own channel layout: normal XY in RG with Z rebuilt and **glossiness in the normal alpha**, metallic
-  **luma** with **ambient occlusion in the metallic alpha** (the layout documented by the bundled
-  io_annocfg add-on and `helpstrings.py`). Tangent frames come from the UV derivatives, so no
-  tangent attribute is needed; a fully black/placeholder normal map is ignored instead of bending
-  every normal;
-- **Edge smoothing and v-sync** — both in the viewer's **Light** menu; v-sync shows every picture equally long, without
-  tearing. In the Rust program, Anno 117 with Anti-Aliasing at its lowest level gets the game's own smoothing over several
-  pictures;
-- **Depth blur and contact shadows** — in the viewer's **Light** menu (off by default), renders the scene into a colour+depth
-  target and composites it with a depth-of-field gather (auto-focused on the model) and screen-space
-  ambient occlusion. It is a depth cue, not a blur filter: the focus band keeps the model sharp and
-  the effect appears on silhouettes, contacts and the far background. It is applied to the shaded
-  scene only; wireframe (`W`) bypasses it;
-- **Info** — `I`, or **Info** beside **More**, says what the game's files tell about the object:
-  build cost, upkeep, goods, region, and the buildings its goods come from and go to. Click one
-  to open it.
-- **Compare** — **More** → **Compare with another…** asks for a second object and shows both
-  side by side, as a scene;
-- **Ground grid** — `G`, or **Ground grid** in the viewer's **View** menu (Off, Quiet or Clear), shows
-  the floor the model stands on. A cell is one tile of the game and lines up with the building's own plot,
-  each fifth line is a little stronger, and all of it stays behind the model. **Building plot** in the same
-  menu marks the corners of the ground that the building takes, with a soft shade;
-- **Exploded view** — `E`, or **Exploded view** in the viewer's **View** menu, takes the model apart:
-  a building goes straight up by its floors, the roof first, while its yard stays; ships, carts and
-  other things open outward. A slider sets how far; the list beside it
-  has other directions (outward, upward, sideways) that show every larger piece. A card in
-  the corner says what the game's files know about the object (build cost, upkeep, what it needs and
-  makes, residents, reach) and where to find it (GUID, template, CFG). Click anything to see its own
-  files instead: model, the CFG that places it, material, shader, textures. A click on a line of the
-  card copies it, for a file the whole path; a click on a texture shows it large, where the wheel zooms,
-  the arrow keys go to the material's other textures and `Esc` goes back. Groups like **Files** open
-  with a click on their title and stay open, also the next time you start the app. Double-click a part
-  or floor to open it alone and press `Esc` to go back, `Shift`+drag to move one by hand; the
-  percent button puts everything back. `Ctrl`+`PgDn` takes the top floor off, `Ctrl`+`PgUp` puts it
-  back. Another LOD keeps the piece you clicked, or opened alone, and its card. **Parts** lists the
-  building, its floors, pieces and small things beside the picture: a click
-  finds one, a double-click opens it alone, the dot hides it. **Show** plays an effect: the model appears as a hologram, a
-  blueprint, glass cubes, an energy shield, falling code, a faulty signal, glowing metal or golden dust and
-  becomes real, or stands there as the game itself draws a planned, growing or upgraded building, or its pieces come together in one of 13 ways: from the middle, from outside, floor by floor
-  from the sky, as tumbling rain, out of the ground, in a wave, a whirlwind or an orbit, from a floating cloud,
-  out of its own ruin, folded up like a pop-up card, screwed out of the ground like clockwork, or as an
-  explosion that runs backwards; or it is taken apart in one of 16: blown up, also in slow motion, or in bullet
-  time while the camera goes once around it, flies through it, or shots come in; shelled from guns far away, with
-  the camera behind the shell; bombed from an airship; shaken down by an earthquake, lifted and slammed by gravity, collapsing, felled like a tree, torn away by a storm or
-  a whirlwind, losing its weight and crashing down, into a black hole, into the ground or up into the sky, and
-  is back a moment later. The pieces are as heavy as they look: nothing comes before what carries it stands,
-  large ones get going slowly, slam down and shake what is there, only small ones hop. A film camera goes
-  along, low and slowly, and at the end it is back at your view; move the view and it is yours again at once.
-  **Show** → **Camera** has eight shots of the model without an effect, and there the film camera can be
-  switched off for the effects. Each object that you open begins with a random one of these shows, another one each
-  time; `Esc` skips the one that plays, and **Show** or **☰** → **Appearance** → **A random show for each object I open**
-  switches them off. What
-  breaks loose or lands raises dust in the colour of its own walls, the game's own bits of
-  brick, wood and stone or debris fly off, and the picture bumps when something
-  heavy hits, the harder the heavier it is (**View** → **Exploded view shows** → **Dust and weight**). An orange edge shows where the app itself cut a wall that is
-  one mesh in the game. Names and lines, and the card, can be switched off in the **View** menu, where **Slicing plane
-  and round hole** (`C`) cuts the model open;
-- **What slows it down** — **View** → **Inspect** shows the times over the picture, traces slow frames, and **Find what
-  slows it down** names the slow part. Wireframe, bones, markers and the sides of surfaces are there too;
-- **cfg** — follows nested cfg subfiles and shows textures, 3D models, and raw XML;
-- **text/config** `.cfg/.fc/.ifo/.xml/.json/.txt`;
-- **props** `.prp` — decoded to XML with FileDBReader when available.
-
-A Blender **complete package** is staged under the game's virtual paths before launch, because
-io_annocfg resolves every dependency relative to its RDA folder. The bundle carries the engine CFG
-(Anno 117: the baked `shared/` copy) plus every recursive `Files` CFG, `.ifo`/`.fc`/`.cf7` (and SAFE
-`.xml`) sidecars, every model and animation `.rdm`/`.fbx`, every shipped texture LOD and map
-(diff/norm/metal/height/mask), `.prp` props with their decoded textures, and `.rdp` particle
-definitions. Relocated legacy references are mirrored at the exact path the CFG names, and
-`_staging_missing.txt` is written if anything cannot be resolved. Blender is forced to High texture
-quality and skips its SubFile cache so the staged bundle is what actually loads. Island
-`gamedata.xml` import additionally needs `assets.xml`; that is separate from a CFG package.
-
-CFG `<Animations>` clips are imported into Blender as armature actions. rdm4 is tried first
-because it is fast when it accepts the file; for Anno 117 animation RDMs that rdm4 rejects, the app
-reads the animation container itself and merges its joint tracks onto rdm4's skinned GLB, then lets
-Blender's glTF importer create the action. A model path stored as `.fbx` is resolved to its shipped
-`.rdm` companion. The app's own viewer plays these clips too, together with the CFG's
-`<Sequences>` (the **Sequence** list) and `.rdp` particles.
-
-File → **Locate texconv / Blender / rdm4 / FileDBReader** overrides auto-detection. Binary geometry
-(`.bfg`) and terrain pages (`.tmc`, `.ctt`) are listed but not rendered.
-
-The Asset Browser's **Dependencies** view (*More* > *Inspect*) lists every file an object uses, those
-missing from the game first; a double-click opens one. Its **Full report** preserves component outcomes, source CFGs, winning
-archives, and recorded placement transforms. Package results with failed parts remain visible as
-**PARTIAL**. GUID/name/variation links come only from the selected game's `assets.xml`; unrelated
-IDs such as LineID and PickingAsset are labeled separately, and path fallbacks remain marked
-unverified.
-
-The app **never downloads, installs, upgrades, or modifies Blender automatically**. It uses the
-Blender you already have, wherever you installed it; **☰ → Games and programs → Locate Blender…** can point at any
-version. The bundled add-on requires Blender **4.2 or newer**; an older Blender is left completely
-untouched rather than upgraded. If no Blender is found, the app offers to locate your existing
-`blender.exe` or opens the Blender download page for you — it never starts a download itself.
-
-**Open in Blender** runs the preview with a throwaway Blender config and its own copy of the add-on,
-so your Blender preferences, startup file, installed add-ons, and profile are not changed. Only the
-explicit **Install / Repair Add-on** button copies the add-on into the selected Blender profile, and
-it asks first.
-
-DDS previews use Pillow first and fall back to the bundled **`tools/bin/texconv.exe`** for formats
-Pillow cannot decode (BC6H, float, cube/array), the same utility the Blender add-on uses. Use
-**☰ → Games and programs → Locate texconv…** to point at another copy; `TEXCONV` and `PATH` are also detected.
+Pick the object you want and extract only what it needs:
 
 ```bat
 scripts\windows\rda-extract.cmd --game 1800 --out D:\Anno1800-Blender --deps "data/graphics/buildings/3rd_party/3rd_party_01/3rd_party_01.cfg"
@@ -424,8 +649,7 @@ scripts\windows\rda-extract.cmd --game 1800 --out D:\Anno1800-Blender --deps "da
 
 `--deps-quality` is `high` (`_0.dds`), `medium` (`_1.dds`), `low` (`_2.dds`) or `all`.
 Use `--profile blender` only when you deliberately want the complete object asset set; it is
-**129,718 files / 82.1 GiB** for 117 and **108,112 / 27.2 GiB** for 1800. In the **Extract** tab,
-choose **Everything for Blender**.
+**129,718 files / 82.1 GiB** for 117 and **108,112 / 27.2 GiB** for 1800.
 
 The full profile includes the object dependency chain:
 
@@ -446,9 +670,7 @@ In Blender, set the add-on's **rda path** to the extracted folder and point it a
 `FileDBReader`. Feedback (`.fc`) files are read and written by the add-on itself;
 `AnnoFCConverter` is no longer needed.
 
-The browser also has a **Folder** dropdown built from the archive's real folders;
-type a part of a name and press ↓ to see only what fits. Choosing
-`data/.../maps`, picking **More > What Extract saves > Only its images** and pressing **Export images** writes only that DDS tree and converts it:
+Only the images of one folder, converted:
 
 ```bat
 scripts\windows\rda-extract.cmd --game 117 --out D:\Anno117-Textures --include "data/base/graphics/celtic/buildings/ornaments/fields/celtic_garden_01/maps/" --ext dds --convert-to png --delete-dds
@@ -456,7 +678,7 @@ scripts\windows\rda-extract.cmd --game 117 --out D:\Anno117-Textures --include "
 
 Image export options are PNG/JPG/BMP, alpha `none`/`separate`/`premultiply`, and optional
 `.dds` deletion. Conversion uses `tools/bin/texconv.exe` with `--ignore-mips`, so it reads only the
-top mip. This mode does not carry Blender dependencies; use **Extract dependencies** for that.
+top mip. This mode does not carry Blender dependencies; `--deps` does.
 
 Before importing, run the preflight so a broken reference doesn't stop Blender halfway:
 
@@ -524,9 +746,7 @@ scripts\windows\rda-extract.cmd info --game 117 --profile blender --estimate
 scripts\windows\rda-extract.cmd --game 117 --out D:\Anno117 --profile blender --dry-run
 ```
 
----
-
-## Seeing what patches overwrite
+### Seeing what patches overwrite
 
 `overwrites` replays the load order and measures each archive's effect: how much it adds, how much
 it replaces, and what it deletes. It prints a table and writes an HTML report (no JavaScript, no
@@ -583,7 +803,7 @@ On the installs here, 117 has 36,469 overwritten files (39,343 replacement event
 `assets.xml`. `--json` prints the same numbers without the report, `--no-html` skips the file,
 `--top N` sets list lengths.
 
-## What is big
+### What is big
 
 `sizes` (alias `du`) groups the merged view by folder, so you can see where the bytes are before
 extracting anything:
@@ -601,7 +821,7 @@ data/shaders 13.3); 1800 is 69.7 GiB at `data/`.
 Options: `--depth N` (default 2), `--top N` (0 = every folder), `--strip-prefix PATH`, the usual
 filters, and `--json`.
 
-## Verifying an extraction
+### Verifying an extraction
 
 `verify` compares a folder with the game's own view (index by default, or replayed archives with
 `--compare layered`).
@@ -656,7 +876,7 @@ scripts\windows\rda-extract.cmd hash D:\Anno117 --algo sha256 --with-sidecar
 engine index, and now compares the size each side records. On both installs here it reports the
 same path count, `only in layered 0`, `only in index 0`, `size differs 0`.
 
-### Descriptor-chain audit
+#### Descriptor-chain audit
 
 `check --chain` walks the 32-byte descriptors from the header's first offset and proves the byte
 budget closes: `header + member data + padding + directories + 32 × blocks == file size`, with every
@@ -674,9 +894,7 @@ scripts\windows\rda-extract.cmd check --game 117 --chain
 1800: **38/38** chains close, 612,148 blocks, 1,147,414 entries, delta 0 on every archive. This
 independently reproduces the public descriptor-chain budget method against the current installs.
 
----
-
-## Anno 1800 specifics
+### Anno 1800 specifics
 
 * Archives are `data0.rda` … `data33.rda` plus the language archives; `file.db` lists them in
   numeric order, so `data10` never sorts before `data2`.
@@ -686,7 +904,7 @@ independently reproduces the public descriptor-chain budget method against the c
 * 695 records name a member inside a `.a7m` (`<container>|gamedata.data`); they are skipped unless
   `--unpack-a7m` is given.
 
-## Anno 2070 / RDA v2.0
+### Anno 2070 / RDA v2.0
 
 The reader handles both container versions, because the format is the same shape with different
 field widths:
@@ -710,9 +928,7 @@ The one thing neither this tool nor the project's reader decodes is a **v2.2 XOR
 (no key scheme known). None ship; the tool refuses with exit code 3 rather than writing bytes it
 could not decode.
 
----
-
-## Manifest, log and exit codes
+### Manifest, log and exit codes
 
 `_manifest.tsv` has one row per action:
 
@@ -731,9 +947,7 @@ skip    ui.rda                   data/ui/.../000...               11084  0
 A failed write does not stop the run unless `--fail-fast` or `--max-errors` says so; failures are
 counted, logged, and the process exits `1`.
 
----
-
-## Troubleshooting
+### Troubleshooting
 
 **`error: could not find an Anno install`** — pass
 `--game-dir "C:\...\Anno 117 - Pax Romana"` (the folder containing `maindata`), or set
@@ -753,9 +967,7 @@ checks free space per archive and stops before filling the disk.
 **`--changed-only` on a fresh folder** — it writes only changed files, so the result is not a
 complete install; point it at an existing extraction.
 
----
-
-## Evidence
+### Evidence
 
 The format work was checked against two independent sources, not just the shipped bytes:
 
@@ -780,70 +992,7 @@ The format work was checked against two independent sources, not just the shippe
 Measured throughput on NVMe: about 1 GB/s on large files, ~2,000 files/s on many small ones
 (108,804 files / 19.3 GiB in 57 s with 8 jobs).
 
-## Graphical UI
-
-- **Windows**: double-click `anno-rda-gui.cmd` (or menu **0**).
-- **Linux/macOS**: `./scripts/linux/anno-rda-gui.sh` (or menu **0**).
-
-**First start.** The app finds installed games by itself and opens on the start screen. If none is
-found, it asks for the game folder (the one with `maindata` in it). The first start reads the game's
-file list, which takes some seconds; after that it is kept. The box at the top right switches between
-the installed games.
-
-**Find something.** *Asset list* (`Ctrl+B`) shows every object of the game, in the game's own groups
-and with its in-game names. The search box takes a name ("Stage Theater"), a GUID ("118239"), a file
-name or a path, in any word order; British and American spellings match each other, and a misspelled
-name gets a "Did you mean". *Filters* narrows the list by folder, archive or file type.
-`Shift` or `Ctrl` with a click, `Shift` with the arrows, or dragging chooses several rows; dragged past
-its edge the list goes on. A click on a title, a double-click on a name with a number behind it, or in the
-Rust program a click on the small arrow before it, opens and shuts it. There
-`Shift` with the mouse wheel moves long names sideways. `Ctrl+K` finds
-any object or menu command from anywhere. Favorites and the objects looked at last are on the start
-screen, each with a picture of its 3D view, and at the top of `Ctrl+K`.
-
-**Look at it.** An object opens as a turnable 3D view with its animations, and *Images* shows its
-textures, all of them or one kind (only the colors, the normal maps and so on). *Sound* plays the object's own game sounds (off by default), *Light* has the game's own light,
-studio light, drawing styles and effects, *View* holds the rest. *More* opens the object in Blender, exports a GLB, and under
-*Inspect* lists every file the object needs or shows its source XML. Pictures, sounds and text files
-open in their own views. `Ctrl+C` copies the
-picture on show, `F12` saves the 3D view. Right-click an object to add it to a scene of several objects;
-*Arrange…* moves, turns and removes them and adds more;
-`Ctrl+Z` undoes the last change to the scene.
-
-**Extract it.** *Extract* saves the object on show with all models and textures it needs. The line at
-the bottom tells how far it is; *Stop* or `Esc` ends it, and *Open folder* opens the object's own folder.
-
-The other tabs:
-
-- **Extract** — *Everything*, *Only what patches changed*, *Everything for Blender*, or *My own
-  selection*; the trial run (counts, saves nothing), texture conversion and the rest are under
-  *More options*;
-- **Tools** — Blender and converters, file checks and app tests; load order, folder sizes, *Find a file*,
-  *Show layers of*, checksums, the descriptor-chain audit and the caches are under *More tools*;
-- **Log** — the **Messages** and **Files** of the last job. It is in the ☰ menu and gets its own tab
-  once it was used. With *List every file in the log* the Files page shows the newest 3,000 lines.
-
-**Keyboard**: `Ctrl+K` find anything, `Ctrl+F` search the asset list, `Ctrl+B` show or hide it,
-`Ctrl+D` make the object a favorite, `Alt+Left` and `Alt+Right` previous and next object,
-`F5` extract everything, `F6` trial run, `F7` check the game files, `F8` patched files,
-`F9` folder sizes, `F1` the manual on GitHub, `Ctrl+O` choose the game folder, `Alt+F` menu (`Alt+R/V/H` its extract,
-appearance and help parts), `Ctrl+Q` quit.
-`Tab` and `Shift+Tab` reach every control, the timeline too. `?`, or *Help → Keyboard shortcuts* in the ☰ menu,
-lists all keys, those of the 3D view included.
-
-**Appearance**: ☰ → *Appearance* has the themes (dark, light, high contrast), *Larger text*, and
-*Reset window position*. The window opens where it was, unless that place is no longer on a monitor.
-
-**Settings** are kept in a local file (`%APPDATA%\anno-rda-extract\gui.json` on Windows,
-`~/.config/anno-rda-extract/gui.json` elsewhere). There is no telemetry. The app goes
-online only to open Blender's download page in your browser, when you ask it to.
-*Logs → Copy last command* copies the command line of the last job for your own scripts.
-
-Tkinter ships with the Windows and macOS Python installers. On Debian/Ubuntu:
-`sudo apt install python3-tk`. The 3D preview, the thumbnails and the visual diff pages need Pillow; the Windows launcher
-offers to install it.
-
-## Linux / macOS
+### Linux / macOS
 
 The reader itself is platform-neutral. Every Windows `.cmd` preset has a `.sh` twin in
 `presets/linux/` that does the same thing (`Extract this game.cmd` = `extract-this-game.sh`,
@@ -862,153 +1011,44 @@ normal `steamapps/common/Anno ...` folder. If the game lives elsewhere, pass
 `--game-dir "/path/to/Anno 1800"` — nothing is hardcoded to a user or drive.
 
 Requirements: Python 3.10+. `python3 -m pip install pillow` enables the 3D preview, thumbnails and visual diff pages;
-Tkinter enables the GUI. The compiled libraries are for Windows only; elsewhere Python does their work, more slowly. macOS uses `open`, Linux uses `xdg-open`, for the `--open` actions.
+Tkinter (`sudo apt install python3-tk` on Debian and Ubuntu) enables the window. The compiled libraries are for Windows only; elsewhere Python does their work, more slowly. macOS uses `open`, Linux uses `xdg-open`, for the `--open` actions.
 
 ---
 
-## The move to Rust
+## For developers
 
-One Rust program is to take the place of the Python app. Part by part is written in Rust, compared with the Python it
-replaces, and only then used; until the new program does all of it, the Python app stays. The Blender add-on stays in
-Python, because Blender runs nothing else, and so do the scripts that run inside Blender.
-
-**Extracting from a terminal with the Rust program.** The Extract page shows the line for what is chosen there, and *Copy
-command* copies it. It opens no window, needs no Python, and converts textures itself (without texconv):
-
-```powershell
-tools\bin\anno_asset_browser.exe --extract "D:\Games\Anno 1800" D:\Anno1800 --object data/graphics/buildings/production/heavy_06/heavy_06.cfg --convert png
-```
-
-First the folder of the game, then where the files go, then any of: `--object` with `--textures full|medium|small|every`,
-`--profile`, `--file`, `--folder`, `--without`, `--type`, `--without-type`, `--archive`, `--convert png|tga|jpg|bmp`, `--alpha`,
-`--delete-dds`, `--changed`, `--keep`, `--trial`, `--verify`, `--list`,
-`--without-archive`, `--min-size`, `--max-size`, `--newer-than`, `--older-than`, `--files-from`, `--folders-from`, `--drop <folder>`
-(leave these first folders out of the names), `--keep-empty` (folders that became empty stay), `--force` (also when the drive seems
-too full), `--islands` (the files inside the maps too). An unknown word stops it before anything is written.
-
-**Asking from a terminal.** `--ask <question> <game folder>` writes the answer and opens no window:
-
-| Question | What it answers |
-|---|---|
-| `info`, `order`, `check` | the game, the order of its archives, whether they can be read |
-| `find <text> [how many]` | files with that in their name, and the archives that have them |
-| `layers <file>`, `versions <file>` | every archive that has the file; what changed from one to the next |
-| `sizes [depth] [how many]`, `profiles` | which folders are large; what each selection takes |
-| `folder <extracted folder>` | whether it is the same as the game. `--quick`: names and sizes only. `--report <file>`: every difference |
-| `folders <old> <new>` | what differs between two extracted folders |
-| `overwrites <page.html>` | the page about what later archives replace |
-| `lost` | files that are named and not shipped |
-
-`find`, `sizes` and `folder` take the same words for a choice of files as `--extract`:
-
-```powershell
-tools\bin\anno_asset_browser.exe --ask find "D:\Games\Anno 1800" hospital 20 --type cfg
-```
-
-**Graphics settings (Rust program only).** The menu behind the three lines has "Graphics settings", one for each game,
-laid out like the game's own. It starts with what the game's `engine.ini` says; that file is only read, never written.
-What is changed here is kept with the settings of this program and is seen at once in the open object. An option that
-our pictures do not use yet is grey and says why.
-
-**From which side an object opens (Rust program, from version nine).** An object opens from its front, not from one fixed
-angle: a ship or cart from before its bow, a building of either game
-from the view that shows the most, with its doors and where its carts leave (Anno 1800: from v0.0.10; v0.0.9 shows many from the back). The journal says the angle and the reason.
-
-**Export GLB (Rust program).** The file shows the object as it is picked in the view: what it plays, its state, the detail
-level, the ship and the height of the ground. "Open in Blender" always hands over the object as the game has it.
+The Blender add-on stays in Python, because Blender runs nothing else, and so do the scripts that run inside Blender. Everything
+else moves to Rust, part by part; each part is compared with the Python it replaces.
 
 | Folder in `rust\` | What it is for |
 |---|---|
-| `app` | the program without Python: window, main loop, drawing, camera |
+| `app` | the program: window, main loop, drawing, camera |
 | `render` | draws a model with OpenGL: shaders, materials, order |
 | `files` | archives, models, textures, assets and names |
 | `effects` | film camera, assembling, breaking, falling, dust |
 | `crowd` | people, holograms, layers, the pieces of a model |
 | `cloth` | sails, banners and flags of both games |
-| `picture` | what the Python viewer needs for each picture |
-| `bridge` | guards the calls from Python: an error there cannot close the app |
+| `picture`, `bridge` | what the Python viewer needs of the rest, and a guard for its calls |
 | `screen`, `research`, `binja`, `binja-host` | tools for developers, not part of the app |
 
-To build and look at a model with the new program (Rust 1.101; nothing is downloaded). The build folder stays outside
-the project:
+To build it (Rust 1.101; nothing is downloaded). The build folder stays outside the project:
 
 ```powershell
 cd rust
 $env:CARGO_TARGET_DIR = "$env:TEMP\anno-rust"
 cargo build --release --offline -p anno_app
-& "$env:TEMP\anno-rust\release\anno_asset_browser.exe" --model "C:\Program Files (x86)\Steam\steamapps\common\Anno 1800" data/graphics/buildings/residence/residence_tier05_01/residence_tier05_01.cfg
+& "$env:TEMP\anno-rust\release\anno_asset_browser.exe"
 ```
 
-Setting `ANNO_NO_RUST=1` makes the Python app do without the libraries, to compare. What is done and what is open:
-`docs\shared\plans\show-effects-polish.md`.
+`ANNO_NO_RUST=1` makes the Python program do without its compiled libraries, to compare. What the shows can do and what is open:
+[show-effects-polish.md](plans/show-effects-polish.md).
 
----
-
-## Layout
-
-```
-anno-rda-extract\
-  launcher.cmd               launcher choice: GUI or console (Windows)
-  launcher.sh                launcher choice: GUI or console (Linux/macOS)
-  anno-rda-gui.cmd             double-click GUI (Windows)
-  README.md                    this manual
-  AGENTS.md                    rules for everybody (and every AI agent) who changes the code
-  .gitignore
-  app\
-    anno_rda_extract.py        the reader/extractor (stdlib only)
-    anno_rda_gui.py            Tkinter front-end
-    anno_asset_browser.py      archive-backed preview/dependency browser
-    mesh_viewer.py / gl_viewer.py interactive GPU preview + fallback
-    rdm_animation.py           animation-only RDM reader
-    glb_animation.py           animation merge into skinned GLB
-    debug_tools.py             structured log and diagnostics report
-    rust_*.py                  calls to the compiled libraries
-  rust\                        the Rust side, one folder per area (see The move to Rust)
-  scripts\
-    windows\rda-extract.cmd    CLI passthrough (Windows)
-    windows\console-menu.cmd   numbered console actions (Windows)
-    linux\rda-extract.sh       CLI passthrough (Linux/macOS)
-    linux\anno-rda-gui.sh      GUI (Linux/macOS)
-    linux\console-menu.sh      numbered console actions (Linux/macOS)
-  presets\
-    windows\                   one .cmd per action
-    linux\                     the same actions as .sh files (one per Windows preset)
-  tools\
-    bin\texconv.exe            DDS converter for preview fallback (MIT, Microsoft DirectXTex)
-    bin\rdm4-bin.exe           RDM-to-GLB converter
-    bin\anno_*.dll             the compiled parts of the app, built from rust\
-    bin\README.txt
-    dev\                       tools for whoever works on the project: its README.md says which for what
-    blender-addons\io_annocfg\ bundled Blender add-on
-    blender-scripts\           what the Rust program runs inside Blender
-  tests\                       regression suite
-  docs\
-    README.md                  index: what is where, and where to write
-    shared\rules\              rules for agents and the code standard
-    shared\plans\              engine work plan
-    shared\fixes\              fixes and open issues, one file per topic
-    shared\engine\             engine and game-data findings, both games
-    shared\audits\             how the Python app is built
-    anno1800\  anno117\        findings for one game only
-  logs\
-    debug.log                  rotated application diagnostics
-  reports\                     generated output only
-    overwrites-<game>.html     generated report
-    overwrites-<game>-diffs.html
-    overwrites-<game>-images.html
-  out\<game>\                  default extraction folder (created on demand)
-```
-
-Nothing is installed and nothing writes to the game folder. The only generated files are under
-`out\`, `reports\` and `logs\`.
-
-The app's settings are the one thing kept elsewhere, see Settings above.
-
-Whether a game names files that it does not ship, asked from the project root:
-
-```bat
-tools\bin\anno_asset_browser.exe --ask lost "<game folder>"
-```
-
-
-
+| Folder of the project | What is in it |
+|---|---|
+| `rust\` | the program |
+| `docs\` | findings and plans; `docs\README.md` says what is where |
+| `tools\bin\` | the built program and the converters of the Python program |
+| `tools\blender-addons\`, `tools\blender-scripts\` | the Blender add-on, and what the program runs inside Blender |
+| `tools\dev\` | tools for whoever works on the project; its `README.md` says which for what |
+| `app\`, `scripts\`, `presets\`, `tests\`, `launcher.cmd`, `launcher.sh` | the older Python program |
+| `AGENTS.md` | rules for everybody, and every AI agent, who changes the code |

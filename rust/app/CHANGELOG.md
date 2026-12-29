@@ -11,6 +11,19 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- The card's line "Work area" tells the game's numbers: free tiles, all tiles, how many are needed, and the productivity, each game its own way.
+- The chain graph has a number on each building, and in Anno 1800 three switches: with silo, with tractor barn, with power.
+- The card says where the game ships a part plain: "Materials: 13 shipped without a texture, in one plain colour".
+- Extract page: "Islands also as XML for Blender (large)".
+- From a terminal, `--chain <number>` sets a whole production chain on the ground in the game's count, each building with its fields.
+
+### Known problems
+- The beekeeper of Anno 117 shows no number for its work area: its own way of counting is not read yet.
+- A chain on the ground has no order and no ground under it yet, and no button in the window.
+
+## v0.0.17, 2026-12-29, about 03:10
+
+### Added
 - Sounds of an object's effects play at their moments, also when they stand in a file that is mounted on it: the Annoversary Rocket's launches and bursts, fountains, and 42 more objects of Anno 1800.
 - The Animation box offers the sequences of mounted files too: 27 objects of Anno 1800 and 17 of Anno 117 have more to pick.
 
@@ -71,6 +84,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Very large buildings are ready sooner: the Hippodrome opens about 9 % sooner (one step of making it took about 0.9 s, now 0.05 s).
 
 ### Known problems
+- Anno 1800, a farm with its fields or modules: their pieces of fence or quay lie in the middle of the scene instead of at the field (a bit of white fence under the farm's stairs).
 - Laying out in Anno 117: 33 of its 45 buildings with modules have fields the game draws as a border, which cannot be laid yet.
 - When slow motion ends, a sail of an Anno 117 ship can hop by a hand's width in one picture.
 - A ship of Anno 117 takes its sails in at once when it stops: the game's own waiting time is not found yet.

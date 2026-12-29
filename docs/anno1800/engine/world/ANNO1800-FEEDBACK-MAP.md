@@ -575,6 +575,7 @@ unitManager `+0x624b8` (float, ctor default 1.0 at `0x140ee04c4`). Field `+0x624
    `f[+0x24]` (`OverwriteSpeed`) raw; ==0 (person) takes the CFG sequence value `f[seq+8]` from `0x140ca8820` (else
    0.25) and multiplies it by `+0x624b8` (`0x140c06639..0x140c0663d F3 0F 59 B0 B8 24 06 00`); called from 5 street-life
    functions (`0x14186b364`, `0x141870f67`, `0x1418838e4`, `0x14188ef7a`, `0x14189029a`).
+   **[Incomplete/WRONG as complete, 2026-12-29 (job 127, read again):** it omits the third branch and default: outSpeed starts `0.25` (`0x140C06536`); for any SpeedSource value other than 1 and 0 (including shipped carts `Managed=2`) it stores the passed `baseSpeed` unchanged (`jne 0x140C06645`; `0x140C06645 movss [rsi],xmm6`). Shipped 1800 carts 140887/140889/141481/141473 are `SpeedSource Managed`; their visual speed = `TransporterSpeed` (tiles/s, default 0.7) × road `avgSF` (harmonic mean of Street `SpeedFactor` along leg). See ANNO1800-OBJECT-STATE-MAP.md Job 127.]**
 3. **Animation/sequence pick by distance.** `0x140c09240` reads `+0x624b8` (`0x140c0969a`/`0x140c096ab`) and passes
    it as arg9 (11-arg call) to `0x1408f97a0`; there `f[def+8] * arg9` is compared with / divided into arg6
    (`0x1408f9883`, `0x1408f98d4`, `0x1408f9914`, `0x1408f994a`) and the function emits sequence ids from the global

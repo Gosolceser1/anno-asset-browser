@@ -4,8 +4,10 @@
 use std::sync::Arc;
 
 use anno_files::facts::{Facts, Line};
+use anno_files::footprints::Ground;
+use anno_files::game::{Game, Which};
 use anno_files::whole_building::{Piece, Spots, Stand, Whole};
-use anno_files::work_area::{Area, Needed};
+use anno_files::work_area::{Area, Areas, Counted, Needed};
 
 use crate::journal;
 use crate::shelf::Shelf;
@@ -43,6 +45,27 @@ fn ground(own: &Area) -> String {
     format!("radius {} tiles{needed}{kind}", own.radius)
 }
 
+/// What the building makes of its ground when it stands there alone. None: the asset does not say how
+/// much it needs, or its own ground is not known.
+fn alone(area: &Area, areas: &Areas, game: &Game) -> Option<Counted> {
+    let own = Ground::read(area.files.first()?, game)?;
+    let is_own = |at: [f64; 2]| {
+        own.tiles.iter().any(|one| (0..2).all(|axis| (one[axis] - at[axis]).abs() < 0.5))
+    };
+    areas.counted(area, own.is_on_line, is_own, &[])
+}
+
+/// "alone: 240 of 256 tiles free, 205 needed, 100 %".
+fn productive(own: &Counted, kind: &str, which: Which) -> String {
+    // A beekeeper of Anno 117 also uses some tiles with things on them (`Areas::counted`).
+    if which == Which::Anno117 && kind == "Beehive" {
+        return "not counted: which tiles its bees use besides the free ones is not known".into();
+    }
+    let percent = (own.productivity * 100.0).round();
+    let [free, all, needed] = [own.free.floor(), own.all, own.needed.ceil()];
+    format!("alone: {free} of {all} tiles free, {needed} needed, {percent} %")
+}
+
 /// What stands apart from the building: its name is one of the makers' own, and only copied.
 fn second(label: &'static str, own: &Piece) -> Line {
     let mut copies = vec![own.name.clone(), format!("GUID {}", own.guid)];
@@ -51,7 +74,7 @@ fn second(label: &'static str, own: &Piece) -> Line {
     Line { label, text, copies: Some(copies.join("\n")) }
 }
 
-fn lines(own: &Whole) -> Vec<Line> {
+fn lines(own: &Whole, productivity: Option<String>) -> Vec<Line> {
     let mut found = Vec::new();
     let says = |label, text| Line { label, text, copies: None };
     if let Some(stand) = own.stands_on {
@@ -70,6 +93,7 @@ fn lines(own: &Whole) -> Vec<Line> {
     }
     if let Some(area) = own.area {
         found.push(says("Work area", ground(area)));
+        found.extend(productivity.map(|own| says("Productivity", own)));
     }
     found
 }
@@ -88,7 +112,11 @@ pub fn told_in(shelf: &Arc<Shelf>, spots: &mut Read, facts: &mut Facts) {
         return;
     };
     let own = spots.whole(guid, owners, areas);
-    facts.lines.extend(lines(&own));
+    let productivity = own.area.and_then(|area| {
+        let counted = alone(area, areas, &shelf.game)?;
+        Some(productive(&counted, &area.kind, shelf.which()))
+    });
+    facts.lines.extend(lines(&own, productivity));
 }
 
 #[cfg(test)]
@@ -100,7 +128,7 @@ mod tests {
         let gallery = Piece { guid: 7, name: "Gallery".into(), ..Piece::default() };
         let stand = Stand { kind: "GoldOre".into(), second: Some(gallery), ..Stand::default() };
         let own = Whole { stands_on: Some(&stand), ..Whole::default() };
-        let all_told = lines(&own);
+        let all_told = lines(&own, None);
         let told: Vec<_> = all_told.iter().map(|own| (own.label, own.text.as_str())).collect();
         let all = [
             ("Stands on", "a spot of the island: Gold ore"),
@@ -108,8 +136,17 @@ mod tests {
         ];
         assert_eq!(told, all);
         assert_eq!(all_told[1].copies.as_deref(), Some("Gallery\nGUID 7"));
-        assert!(lines(&Whole::default()).is_empty());
+        assert!(lines(&Whole::default(), None).is_empty());
         assert_eq!(["Oil", "NPCTown", "RiverSmall"].map(apart), ["Oil", "NPCTown", "River small"]);
+    }
+
+    #[test]
+    fn what_a_building_makes_of_its_ground_is_told() {
+        let own = Counted { free: 180.5, all: 256.0, needed: 204.8, productivity: 0.881 };
+        let told = "alone: 180 of 256 tiles free, 205 needed, 88 %";
+        assert_eq!(productive(&own, "Lumberjack", Which::Anno117), told);
+        assert!(productive(&own, "Beehive", Which::Anno117).starts_with("not counted: "));
+        assert_eq!(productive(&own, "Beehive", Which::Anno1800), told);
     }
 
     /// Every building with a spot or an area says so, and nothing is said twice.
@@ -143,6 +180,7 @@ mod tests {
             }
             println!("{:?} in {:.1?}: {kinds:#?}", shelf.which(), clock.elapsed());
             assert!(kinds.contains_key("Stands on") && kinds.contains_key("Work area"));
+            println!("productivity: {} of {}", kinds["Productivity"].0, kinds["Work area"].0);
         }
     }
 }

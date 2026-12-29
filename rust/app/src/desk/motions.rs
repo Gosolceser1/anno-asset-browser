@@ -366,8 +366,11 @@ fn more(lines: &mut Vec<String>, all: usize) {
 fn sequence(own: &Sequence, names: &Names) -> String {
     let bits: Vec<String> = own.raised.iter().map(|own| own.bits.to_string()).collect();
     let bits = if bits.is_empty() { "none".into() } else { bits.join(" ") };
+    // Its length is that of its own timeline, which runs at its speed.
+    let lasts = own.length / own.speed;
+    let lasts = if own.speed == 1.0 { String::new() } else { format!(" (takes {lasts:.2} s)") };
     format!(
-        "{}: {} x{}, {:.2} s, clips {}, effects {}, sounds {}, condition bits {bits}",
+        "{}: {} x{}, {:.2} s{lasts}, clips {}, effects {}, sounds {}, condition bits {bits}",
         names.of(own.id, ""),
         if own.is_looped { "loop" } else { "once" },
         own.speed,
@@ -431,9 +434,36 @@ mod tests {
             sequence(&own.all[0], &Names::default()),
             "Sequence 1000: loop x1, 0.00 s, clips 0, effects 0, sounds 0, condition bits none"
         );
+        let slow = Sequence { length: 7.25, speed: 0.2, ..own.all[0].clone() };
+        let told = sequence(&slow, &Names::default());
+        assert!(told.contains("loop x0.2, 7.25 s (takes 36.25 s), clips 0"));
         let told = |plays| sequences(&own.all, plays, "played", &Names::default());
         assert!(told(Some(1000))[0].ends_with("none <- played"));
         assert!(told(Some(7))[0].ends_with("none"));
+    }
+
+    /// How many files have a sequence whose timeline does not run at the speed of the clock.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn each_sequence_takes_as_long_as_its_speed_says() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            let (mut files, mut other, mut choices) = (0, 0, 0);
+            for cfg in game.names().filter(|own| own.ends_with(".cfg")) {
+                let Ok(bytes) = game.bytes(cfg) else { continue };
+                let all = Sequences::read(&Node::read(&String::from_utf8_lossy(&bytes))).all;
+                files += usize::from(!all.is_empty());
+                let differs = |own: &&Sequence| own.length > 0.0 && own.speed != 1.0;
+                let slow: Vec<_> = all.iter().filter(differs).collect();
+                other += usize::from(!slow.is_empty());
+                choices += usize::from(!slow.is_empty() && all.len() > 1);
+                for own in slow {
+                    println!("SPEED {cfg}|{}", sequence(own, &Names::default()));
+                }
+            }
+            println!("{:?}: {files} files, {other} at a speed, {choices} to pick", game.which);
+            assert!(files > 0);
+        }
     }
 
     #[test]
