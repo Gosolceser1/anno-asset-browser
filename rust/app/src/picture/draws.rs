@@ -399,6 +399,7 @@ impl Scene {
             radius,
             level: self.level(),
             plot: self.plot.clone(),
+            area: self.area.clone(),
             marked: self.wishes.plot,
             opened: self.opening.how_open(),
             there: (1.0 - gone) * f64::from(self.model.there()),

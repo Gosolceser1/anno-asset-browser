@@ -33,7 +33,7 @@ use anno_render::behind::Behind;
 use anno_render::depth_blur::DepthBlur;
 use anno_render::dust_shade::DustShade;
 use anno_render::finish::{self, Finish};
-use anno_render::ground::Outline;
+use anno_render::ground::{Area, Outline};
 use anno_render::hole::Hole;
 use anno_render::over_time::OverTime;
 use anno_render::particles::{Particles, Stands};
@@ -169,6 +169,8 @@ pub struct Scene {
     rests: bool,
     /// The ground that the building takes.
     plot: Vec<Outline>,
+    /// The ground that it works on.
+    area: Area,
     /// The height of the ground that the user moved.
     ground: f64,
     /// The lines of its .ifo, when they are wanted.
@@ -338,6 +340,7 @@ impl Scene {
         let debris = Debris::new(folder.clone(), model.which, broken, pieces.whole().diagonal());
         let mut stuff = model.dust.take();
         let plot = std::mem::take(&mut model.plot);
+        let area = std::mem::take(&mut model.area);
         let ground = model.plays.picks.height();
         let side = if model.which.is_some_and(is_mirrored) { -1.0 } else { 1.0 };
         let ifo = Arc::clone(&model.plays.markers);
@@ -424,6 +427,7 @@ impl Scene {
             last: None,
             rests: false,
             plot,
+            area,
             ground,
             markers,
             pulling: None,

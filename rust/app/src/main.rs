@@ -17,6 +17,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod airship;
+mod areas;
 mod artillery;
 mod as_ruin;
 mod before;
@@ -294,6 +295,10 @@ fn chosen(known: &mut Option<shelf::Shelf>) -> Result<model::Model, String> {
             // With what was built for it.
             if std::env::args().any(|own| own == "--fields") {
                 return fields::opened(shelf, &name, picks);
+            }
+            // With the ground that it works on.
+            if std::env::args().any(|own| own == "--area") {
+                return areas::opened(shelf, &name, picks);
             }
             if !name.ends_with(scene::SUFFIX) {
                 return shelf.model(&name, picks);

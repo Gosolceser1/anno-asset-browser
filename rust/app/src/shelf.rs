@@ -8,6 +8,7 @@ use anno_files::clock::Clock;
 use anno_files::extract::{self, Named, named_by};
 use anno_files::game::{Game, Which};
 use anno_files::modules::Owners as Modules;
+use anno_files::mounts::Mount;
 use anno_files::options_menu::Menu;
 use anno_files::plans::Rules;
 use anno_files::quality;
@@ -208,6 +209,16 @@ impl Shelf {
     /// The .rdm or .cfg *file*, in the light of the region that it belongs to.
     /// *picks*: what the user picked for it in the player bar.
     pub fn model(&self, file: &str, picks: Picks) -> Result<Model, String> {
+        self.model_with(file, picks, Vec::new())
+    }
+
+    /// The same with *more* on it than its asset puts there.
+    pub fn model_with(
+        &self,
+        file: &str,
+        picks: Picks,
+        more: Vec<Mount>,
+    ) -> Result<Model, String> {
         if project::is_saved(file) {
             let mut model = project::model(self, file)?;
             let source = project::Project::of(Path::new(file)).source;
@@ -228,7 +239,8 @@ impl Shelf {
             let destroyed = destroyed.map(|own| (file.to_owned(), own.clone()));
             let object = destroyed.clone();
             let explosion = own.spawn(move || Files::next(&self.game, object.as_ref()));
-            let opening = cast::picked(file, &self.game, &self.catalogue, picks);
+            let mut opening = cast::picked(file, &self.game, &self.catalogue, picks);
+            opening.mounts.extend(more);
             opening_times::took("choosing what it plays");
             let model = Model::of(&self.game, file, &opening)?;
             let mut model = self.in_its_moment(file, picks, model);
