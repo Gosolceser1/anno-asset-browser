@@ -801,6 +801,13 @@ Rust program a click on the small arrow before it, opens and shuts it. There
 any object or menu command from anywhere. Favorites and the objects looked at last are on the start
 screen, each with a picture of its 3D view, and at the top of `Ctrl+K`.
 
+**Browse as in the game (Rust program).** *Build menu* above the asset list shows the game's own build menu: pick the region
+or tier, then a building or a production chain. *Icons* shows a chain as a graph with arrows, *List* as rows; a click on a
+building opens it. In the graph each building has a number: how many of it keep one of the last building busy (Bread: 1 Grain
+Farm, 0.5 Flour Mill, 1 Bakery). It counts with all modules built, all ground free and no items; point at an icon for the
+details, also for why one has a `?` instead. In Anno 1800 the switches above the graph add *Silo or tractor
+barn*, *Silo for fertilizer* or *Electricity*, and the numbers follow; only those are there that help a building of that chain.
+
 **Look at it.** An object opens as a turnable 3D view with its animations, and *Images* shows its
 textures, all of them or one kind (only the colors, the normal maps and so on). *Sound* plays the object's own game sounds (off by default), *Light* has the game's own light,
 studio light, drawing styles and effects, *View* holds the rest. *More* opens the object in Blender, exports a GLB, and under
@@ -810,6 +817,34 @@ picture on show, `F12` saves the 3D view. Right-click an object to add it to a s
 *Arrange…* moves, turns and removes them and adds more;
 `Ctrl+Z` undoes the last change to the scene.
 
+**What a building needs around it (Rust program).** The card in the corner and *Info* have these lines where they apply:
+
+| Line | What it says |
+|---|---|
+| *Stands on* | the spot of the island that it needs, for example an ore deposit |
+| *Comes with* | a second part that stands apart from it |
+| *Modules on* | the ground that its modules need |
+| *Work area* | the ground that a woodcutter, hunter or planter works on |
+| *Productivity* | what it makes of that ground when it stands alone: free tiles, all tiles, tiles needed, and the percentage. A beekeeper of Anno 117 has no number |
+| *Materials* | how many parts the game itself ships without a texture; they are plain in the game's files, not a fault of the app (on the card only) |
+
+**Lay out a farm, palace or zoo (Rust program).** *View* → *Lay out its modules* shows the game's tiles around a building that
+has fields, wings or enclosures.
+
+1. Choose the piece at the left of the bar below the picture. The number beside it says how many you have and how many the game
+   allows.
+2. Click to lay one, or hold `Shift` and drag to lay many. `R` turns the piece, in Anno 117 by an eighth, so it can stand slanted.
+3. A green piece may stand there. At a red one the bar says why not. A right-click takes a piece away, *Take all away* takes all.
+4. *Done* hides the tiles. What you laid is kept, also after a restart: *View* → *As I laid it out* shows it again.
+
+Most crop farms of Anno 117 cannot be laid out yet, because the game draws the border of their fields freely. Every piece has
+the first look that the game ships.
+
+**Set the time of day (Rust program).** *Light* → *Light settings…* has *Time of day*: type a time such as `13:05` or pull the
+slider, and sun, sky and lamps are those of the game at that hour. A double-click on the slider goes back to the game's day.
+*The day goes on by itself*, there and in the *Light* menu, lets dusk, night, dawn and day follow one another; a whole day
+takes 24 minutes. *View* → *Speed* makes it faster and has the games' own speeds. Pause holds the day, and so does picking an hour.
+
 **Extract it.** *Extract* saves the object on show with all models and textures it needs. The line at
 the bottom tells how far it is; *Stop* or `Esc` ends it, and *Open folder* opens the object's own folder.
 
@@ -817,7 +852,8 @@ The other tabs:
 
 - **Extract** — *Everything*, *Only what patches changed*, *Everything for Blender*, or *My own
   selection*; the trial run (counts, saves nothing), texture conversion and the rest are under
-  *More options*;
+  *More options*. In the Rust program *Islands also as XML for Blender (large)* is there too: it writes the maps so that
+  Blender's island import can read them. Switch on *Unpack .a7m islands* first;
 - **Tools** — Blender and converters, file checks and app tests; load order, folder sizes, *Find a file*,
   *Show layers of*, checksums, the descriptor-chain audit and the caches are under *More tools*;
 - **Log** — the **Messages** and **Files** of the last job. It is in the ☰ menu and gets its own tab
@@ -884,7 +920,8 @@ First the folder of the game, then where the files go, then any of: `--object` w
 `--delete-dds`, `--changed`, `--keep`, `--trial`, `--verify`, `--list`,
 `--without-archive`, `--min-size`, `--max-size`, `--newer-than`, `--older-than`, `--files-from`, `--folders-from`, `--drop <folder>`
 (leave these first folders out of the names), `--keep-empty` (folders that became empty stay), `--force` (also when the drive seems
-too full), `--islands` (the files inside the maps too). An unknown word stops it before anything is written.
+too full), `--islands` (the files inside the maps too), `--islands-xml` (the same, and two of them
+of each map also as XML for Blender's island import; large). An unknown word stops it before anything is written.
 
 **Asking from a terminal.** `--ask <question> <game folder>` writes the answer and opens no window:
 
