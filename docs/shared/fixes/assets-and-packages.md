@@ -519,7 +519,14 @@ non-menu `ProductionChain` assets** contain 6 aqueduct buildings without `Factor
 Roman Celtic Cistern` (Basin `19691/29524` -> Connector `19723/29525` -> Distributor `19753/29526`), which carry water
 through the aqueduct network (see "Job 109 (Anno 117)" below).
 
-**NOT in the data:** how many buildings of one step feed one of the next. A chain has no numbers. The amounts and the seconds of both sides are given; what else counts
+**How many buildings feed one of the next (F44, 2026-12-28, `Handed.needs` and `Stage.many` in `rust/files/src/whole_chain.rs`).** No file says it; it follows from how both games
+count the goods of a building in a minute (jobs 108 and 109, read again by `checks`): 60000 / (`CycleTime` * 1000) * `Amount` * productivity, for what it takes and what it makes.
+At the same productivity: makers for one taker = (amount taken / seconds of the taker) / (amount made / seconds of the maker). The oil: (1 / 5) / (1 / 15) = 3 refineries for a
+power plant. `many` goes on so from the last building, which counts as 1, to the first. It holds with everything at 100 %: all modules, the ground free, no items, no electricity;
+no asset of either game says a `BaseProductivity` of its own (all 100). No building of a chain makes two goods, so that the game counts the last output alone changes nothing.
+CHECKED with all chains: Anno 1800 518 of 546 buildings have a number, Anno 117 452 of 458; the others are those whose goods say nothing, or a module makes or takes the good.
+
+(Before 2026-12-28:) **NOT in the data:** how many buildings of one step feed one of the next. A chain has no numbers. The amounts and the seconds of both sides are given; what else counts
 (how many modules stand, how much of the ground is free, electricity, items) the game works out, and that was not read. Also not told: where the
 buildings stand to each other, and what is locked by a tier or a DLC. **Update 2026-12-28 (job 108):** confirmed no count/ratio tag exists
 (ProductionChain reader `0x14233ae70` holds only Building/Tier1-3/ForceIcon/InfoTipHeight); the ratio is worked out from the engine's goods/min

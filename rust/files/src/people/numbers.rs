@@ -47,6 +47,10 @@ pub(super) struct Own117 {
     pub monument_event: String,
     pub movement_feedback: String,
     pub music_hall: String,
+    /// The property of what produces: its productivity tells whether it works.
+    pub factory: String,
+    /// The event of an object that does not work; the next one is that of one that does.
+    pub idle: i64,
     /// The numbers that old sequences have, by the place of their info in its dataset: variant and number.
     pub legacy: Vec<Vec<(u8, i64)>>,
 }
@@ -249,10 +253,13 @@ pub(super) fn legacy(game: &Game) -> Result<Vec<Vec<(u8, i64)>>, String> {
     Reader { program: Program::open(&game.exe())? }.legacy()
 }
 
+/// Where the FeedbackController of Anno 117 has the number of its event.
+const IDLE: (u64, &str) = (0x1_4372_5C5A, "6683c2");
+
 /// Anno 117: the number of the event that shows an object that does not work, by its place in datasets.xml; the next one
 /// shows one that does. `movzx edx, is_working; add dx, number` in the FeedbackController.
 pub fn idle_event(game: &Game) -> Result<i64, String> {
-    Reader { program: Program::open(&game.exe())? }.whole(0x143725C5A, "6683c2", 1)
+    Reader { program: Program::open(&game.exe())? }.whole(IDLE.0, IDLE.1, 1)
 }
 
 impl Numbers {
@@ -395,6 +402,8 @@ impl Numbers {
                 monument_event: property(own.whole(0x143725D99, "ba", 4)?)?,
                 movement_feedback: property(own.whole(0x1429F90A3, "b8", 4)?)?,
                 music_hall: own.name(0x1428DC92B, "4c8d35", own.whole(0x143725399, "66837810", 1)?)?,
+                factory: property(own.whole(0x143725241, "ba", 4)?)?,
+                idle: own.whole(IDLE.0, IDLE.1, 1)?,
                 legacy: own.legacy()?,
             }),
             seed_shift: own.bits(0x14456C2B2, "c1e9", 1)?,

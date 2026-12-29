@@ -185,8 +185,8 @@ impl Plays {
             || picks.sequence.is_some()
         {
             (own.sequences, own.usual) = sequences(&timed, opening.starts, &opening.names, reads);
-            if opening.people.as_ref().is_some_and(|own| own.changes_at_work(cfg)) {
-                opening.names.tells_when(&mut own.sequences);
+            if let Some(when) = opening.people.as_ref().and_then(|own| at_work(own, opening, cfg)) {
+                tells_when(&when, &mut own.sequences);
             }
         }
         if let Some(people) = &opening.people {
@@ -209,6 +209,27 @@ impl Plays {
         let is_longer = |own: &Loop| self.longest > own.length;
         let timeline = Loop { length: self.longest, lead: 0.0 };
         moves.map(|own| if is_longer(&own) { timeline } else { own })
+    }
+}
+
+/// The sequences that the game has a building play at work and at rest; None: it does not change.
+/// Anno 1800: `states_1800`. Anno 117: `People::at_work_117`.
+fn at_work(people: &People, opening: &Opening, cfg: &str) -> Option<[Vec<i64>; 2]> {
+    if let Some(own) = people.at_work_117(cfg) {
+        return Some(own);
+    }
+    let &[works, rests] = &opening.names.opens[..] else { return None };
+    people.changes_at_work(cfg).then(|| [vec![works], vec![rests]])
+}
+
+/// Say behind the sequences of a building when the game plays them.
+fn tells_when([works, rests]: &[Vec<i64>; 2], all: &mut [Choice]) {
+    for own in all {
+        if works.contains(&own.id) {
+            own.text.push_str(" · at work");
+        } else if rests.contains(&own.id) {
+            own.text.push_str(" · at rest");
+        }
     }
 }
 
@@ -483,18 +504,6 @@ impl Names {
     /// building is shown at work is the viewer's rule; which ones they are is the game's.
     pub fn preferred(&self) -> Vec<RangeInclusive<i64>> {
         self.opens.iter().map(|own| *own..=*own).collect()
-    }
-
-    /// Anno 1800: say behind the sequences of a building when the game plays them (`states_1800`).
-    fn tells_when(&self, all: &mut [Choice]) {
-        let [works, rests] = self.opens[..] else { return };
-        for own in all {
-            if own.id == works {
-                own.text.push_str(" · at work");
-            } else if own.id == rests {
-                own.text.push_str(" · at rest");
-            }
-        }
     }
 
     /// *clip*: what it plays, for one that has no name.
@@ -996,9 +1005,7 @@ mod tests {
         assert_eq!(own.preferred(), vec![1000..=1000]);
         let choice = |id| Choice { id, text: "x".into() };
         let mut all = [3000, 1000, 7].map(choice);
-        own.tells_when(&mut all);
-        assert_eq!(all.each_ref().map(|own| &own.text[..]), ["x"; 3]);
-        Names { opens: vec![3000, 1000], ..Names::default() }.tells_when(&mut all);
+        tells_when(&[vec![3000], vec![1000]], &mut all);
         assert_eq!(all.map(|own| own.text), ["x · at work", "x · at rest", "x"]);
         assert_eq!(own.of(1000, "x"), "Idle 1 · 1000");
         assert_eq!(own.of(7, "work_saw_01"), "Sequence 7 · work_saw_01");
