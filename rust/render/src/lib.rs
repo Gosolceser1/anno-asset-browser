@@ -2,6 +2,7 @@
 pub mod behind;
 pub mod bits;
 pub mod bloom;
+pub mod build_grid;
 pub mod burnt;
 mod bloom_117;
 mod bloom_1800;

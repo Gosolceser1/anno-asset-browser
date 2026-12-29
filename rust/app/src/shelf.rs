@@ -3,6 +3,7 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
+use anno_files::build_grid;
 use anno_files::catalogue::{Catalogue, Thing};
 use anno_files::clock::Clock;
 use anno_files::extract::{self, Named, named_by};
@@ -26,6 +27,7 @@ use crate::desk::owner::Owners;
 use crate::explosions::Files;
 use crate::front::Told;
 use crate::graphics::Graphics;
+use crate::laid_grid;
 use crate::model::{Model, is_mirrored};
 use crate::opening_times;
 use crate::planned;
@@ -67,6 +69,8 @@ pub struct Shelf {
     pub menus: OnceLock<Result<Vec<Menu>, String>>,
     /// How the game draws what is planned.
     plans: OnceLock<Result<Arc<Rules>, String>>,
+    /// The grid that it lays while one builds.
+    grids: OnceLock<Result<Arc<build_grid::Rules>, String>>,
     /// The light of the object that was opened last: mostly that of the next one too.
     light: Mutex<Option<(Asked, Day)>>,
 }
@@ -137,6 +141,7 @@ impl Shelf {
             graphics,
             menus,
             plans,
+            grids: OnceLock::new(),
             light,
         })
     }
@@ -279,6 +284,7 @@ impl Shelf {
                 destroyed,
                 explosion,
                 planned,
+                grid: self.grid(file),
                 faces: Told::of(file, &self.catalogue, &self.game),
                 ..model
             })
@@ -314,6 +320,16 @@ impl Shelf {
         own.map_err(|why| say(&format!("no blueprint, NOT FOUND: {why}"))).ok()
     }
 
+    /// The grid that the game lays around the object with that *file* while one builds.
+    fn grid(&self, file: &str) -> Option<laid_grid::Own> {
+        let read = || build_grid::Rules::read(&self.game).map(Arc::new);
+        let rules = self.grids.get_or_init(read).clone();
+        let missing = |why| say(&format!("no grid of the game, NOT FOUND: {why}"));
+        let rules = rules.map_err(missing).ok()?;
+        let (which, said) = (self.game.which, self.catalogue.grid.clone());
+        Some(laid_grid::Own { which, rules, said, region: self.region(file) })
+    }
+
     /// Which buildings have modules, and which ones; or why that is not known.
     pub fn modules(&self) -> Result<&Modules, &str> {
         let read = || {
@@ -345,6 +361,7 @@ impl Shelf {
         model.shakes = self.catalogue.shakes;
         model.thrown = self.thrown().clone();
         model.planned = stands.first().and_then(|own| self.planned(&own.cfg));
+        model.grid = stands.first().and_then(|own| self.grid(&own.cfg));
         model.day = stands.first().and_then(|own| self.light(&own.cfg, None));
         model.plays.region = stands.first().and_then(|own| self.region(&own.cfg));
         if let Some(day) = &mut model.day {

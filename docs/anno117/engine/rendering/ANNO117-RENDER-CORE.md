@@ -2466,7 +2466,7 @@ says roughness is "later remapped from [0,0.5)->[0,1)", but no such remap exists
    not know the way of moving things").
    Read again (renderer chat, 2026-12-27): `validVelocity` needs `isGbuf` (`ssr.fx:1101`), so only a moving solid surface that mirrors
    is concerned; the mirror of water uses the camera only, in the game too. And only above a roughness of 0.25 (`resolve_temporal` line 230):
-   a smoother one follows what it mirrors. Written so in `mirror_117_time.frag` (`u_went`), waits for `handin34`.
+   a smoother one follows what it mirrors. Written so in `mirror_117_time.frag` (`u_went`); in use, confirmed 2026-12-29 in our code (`mirror.rs`).
 5. **No `cNormalRoughHistory` pass / package layout.** Engine runs `csPackNormalRoughness` every frame
    and ping-pongs `SSRTarget0 -> SSRReflectionHistory`; viewer keeps its own before-mask/before-result
    targets (`mirror.rs` `mask_before`/`before`) with equivalent roles.

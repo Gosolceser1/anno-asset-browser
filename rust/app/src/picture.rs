@@ -30,6 +30,7 @@ use anno_effects::thud::Thud;
 use anno_files::game::Which;
 use anno_files::markers::Markers;
 use anno_render::behind::Behind;
+use anno_render::build_grid::{BuildGrid, Laid};
 use anno_render::depth_blur::DepthBlur;
 use anno_render::dust_shade::DustShade;
 use anno_render::finish::{self, Finish};
@@ -70,6 +71,7 @@ use crate::hanging::Hanging;
 use crate::heard;
 use crate::hover::Hover;
 use crate::ifo_lines::{self, Colored};
+use crate::laid_grid;
 use crate::limit::{Finder, Without};
 use crate::model::{Model, is_mirrored};
 use crate::naming::beside::{self, Beside};
@@ -173,6 +175,12 @@ pub struct Scene {
     plot: Vec<Outline>,
     /// The ground that it works on.
     area: Area,
+    /// The grid that its game lays while one builds, and what draws it.
+    grid: Option<Laid>,
+    grids: BuildGrid,
+    /// What the games' grids are made of, and the one that lies there while one builds here.
+    of_grid: Option<laid_grid::Own>,
+    site: Option<Laid>,
     /// The height of the ground that the user moved.
     ground: f64,
     /// The lines of its .ifo, when they are wanted.
@@ -347,6 +355,8 @@ impl Scene {
         stuff.iter_mut().for_each(|own| own.heap_of(&pieces));
         let plot = std::mem::take(&mut model.plot);
         let area = std::mem::take(&mut model.area);
+        let of_grid = model.grid.take();
+        let grid = of_grid.as_ref().and_then(|own| laid_grid::laid(own, &plot, model.reach));
         let ground = model.plays.picks.height();
         let side = if model.which.is_some_and(is_mirrored) { -1.0 } else { 1.0 };
         let ifo = Arc::clone(&model.plays.markers);
@@ -435,6 +445,10 @@ impl Scene {
             rests: false,
             plot,
             area,
+            grid,
+            grids: BuildGrid::default(),
+            of_grid,
+            site: None,
             ground,
             markers,
             pulling: None,

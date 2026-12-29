@@ -60,6 +60,7 @@ use crate::fading::Closing;
 use crate::figure::hook::Hook;
 use crate::figure::{Figure, Reads};
 use crate::holes;
+use crate::laid_grid;
 use crate::lamplight::Lamplight;
 use crate::living::Living;
 use crate::nothing::{self, ONLY_MOVES};
@@ -131,6 +132,10 @@ pub struct Model {
     pub plot: Vec<Outline>,
     /// The ground that it works on, for the grid; empty: none, or nobody asked for it (`areas`).
     pub area: ground::Area,
+    /// Its radius in tiles, as the asset says it.
+    pub reach: Option<f64>,
+    /// The grid that its game lays on the ground while one builds.
+    pub grid: Option<laid_grid::Own>,
     /// The light that it stands in; None: that of a studio.
     pub day: Option<Day>,
     /// Its lamps; None: it has none.
@@ -536,6 +541,8 @@ impl Model {
             folder: Some(game.folder.clone()),
             plot: Vec::new(),
             area: ground::Area::default(),
+            reach: None,
+            grid: None,
             day: None,
             lamps: None,
             tiny: None,

@@ -87,6 +87,7 @@ pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
         let ([x, z], [right, up, left, down]) = (own.middle, own.quarters);
         if mirrored { ([-x, z], [left, up, right, down]) } else { ([x, z], own.quarters) }
     };
+    model.reach = Some(area.radius);
     model.area = ground::Area::of(&tiles.iter().map(seen).collect::<Vec<_>>());
     Ok(model)
 }

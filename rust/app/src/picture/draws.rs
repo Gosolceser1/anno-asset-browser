@@ -1,18 +1,20 @@
 //! One picture, pass after pass.
 
 use anno_render::behind::Behind;
+use anno_render::build_grid::{Seen, Tiles};
 use anno_render::depth_blur::{self, DepthBlur};
 use anno_render::dust_shade::Falls;
 use anno_render::gl::FRAMEBUFFER;
 use anno_render::gl::FRAMEBUFFER_BINDING;
 use anno_render::gl::Gl;
-use anno_render::ground::{Floor, Ground};
+use anno_render::ground::{Area, Floor, Ground, Look};
 use anno_render::hole::Hole;
 use anno_render::particles::Stands;
 use anno_render::rings::{Flies, Rings};
 use anno_render::shimmer_117;
 
 use crate::camera::Matrix;
+use crate::laid_grid::{Site, of_site};
 use crate::limit::Without;
 use crate::trace::mark;
 
@@ -138,8 +140,10 @@ impl Scene {
             };
             behind.draw(gl, &studio, &projection, &view, floor.as_ref())?;
         }
+        self.lays_grid(&projection, &view, false)?;
         // As in the games: first all that is solid, then what one looks through, then the smoke.
         let rest = self.model.draw(&projection, &view)?;
+        self.lays_grid(&projection, &view, true)?;
         mark(&mut self.trace, "guns");
         if let Some(guns) = self.battery.now() {
             let lit = self.model.lit(&projection, &view);
@@ -382,16 +386,65 @@ impl Scene {
         if self.ground == 0.0 { self.block.low[1].max(0.0) } else { self.ground }
     }
 
-    /// The ground grid as the camera sees it.
-    fn floor(&self, projection: &Matrix, view: &Matrix, size: [i32; 2]) -> Option<Floor> {
-        let look = self.wishes.grid?;
-        // It steps back while the building is taken apart, and goes with what a show takes away or
-        // with what is too far away.
+    /// How much of the ground is there: it goes with what a show takes away or with what is too far
+    /// away.
+    fn ground_there(&self) -> f64 {
         let faded: f64 = self.poses.iter().map(|own| own.faded).sum();
         let gone = match self.show {
             Some(_) => faded / self.poses.len().max(1) as f64,
             None => 0.0,
         };
+        (1.0 - gone) * f64::from(self.model.there())
+    }
+
+    /// The grid that the game lays while one builds; false: another one is wanted, or it is not
+    /// known.
+    fn has_game_grid(&self) -> bool {
+        let is_wanted = self.wishes.grid.is_some_and(Look::is_of_game);
+        is_wanted && self.grid.is_some() && !self.wishes.is_plain()
+    }
+
+    /// While one builds here: the grid of the game around that *site*, drawn where the game draws
+    /// it, over the walls in Anno 1800. None: one builds no more.
+    #[cfg_attr(not(test), expect(dead_code, reason = "for the window's building plot, W20"))]
+    pub fn builds_on(&mut self, site: Option<Site>) {
+        self.site = self.of_grid.as_ref().zip(site).and_then(|(own, site)| of_site(own, site));
+    }
+
+    /// Draw it into the scene: before the model, or after its solid parts (*over*) while one
+    /// builds.
+    fn lays_grid(&mut self, projection: &Matrix, view: &Matrix, over: bool) -> Result<(), String> {
+        let is_due = if over { self.site.is_some() } else { self.has_game_grid() };
+        if !is_due || self.site.is_some() != over {
+            return Ok(());
+        }
+        let seen = Seen {
+            projection,
+            view,
+            level: self.level(),
+            unshaded: self.model.unshaded(),
+            there: self.ground_there() * (1.0 - self.opening.how_open()),
+            over,
+        };
+        if let Some(laid) = &self.site {
+            return self.grids.draw(self.model.gl(), laid, &seen);
+        }
+        let Some(laid) = &mut self.grid else { return Ok(()) };
+        if let Tiles::Quarters { slanted } = &mut laid.tiles {
+            *slanted = self.wishes.grid == Some(Look::Slanted);
+        }
+        self.grids.draw(self.model.gl(), laid, &seen)
+    }
+
+    /// The ground grid as the camera sees it.
+    fn floor(&self, projection: &Matrix, view: &Matrix, size: [i32; 2]) -> Option<Floor> {
+        let of_game = self.has_game_grid();
+        let look = self.wishes.grid?;
+        let look = if look.is_of_game() && !of_game { Look::Quiet } else { look };
+        // Anno 1800 shows the ground that a building works on by the edge of its grid.
+        let is_1800 = self.grid.as_ref().is_some_and(|own| own.tiles == Tiles::Squares);
+        let area = if of_game && is_1800 { Area::default() } else { self.area.clone() };
+        // It steps back while the building is taken apart.
         let (middle, radius) = self.opening.laid_out(&self.block);
         let ground = Ground {
             look,
@@ -399,10 +452,10 @@ impl Scene {
             radius,
             level: self.level(),
             plot: self.plot.clone(),
-            area: self.area.clone(),
+            area,
             marked: self.wishes.plot,
             opened: self.opening.how_open(),
-            there: (1.0 - gone) * f64::from(self.model.there()),
+            there: self.ground_there(),
             width: 1.0,
             axes: self.wishes.signs,
         };

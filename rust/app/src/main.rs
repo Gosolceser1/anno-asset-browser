@@ -78,6 +78,7 @@ mod installs;
 mod joined;
 mod journal;
 mod kept;
+mod laid_grid;
 mod lamplight;
 mod language;
 mod limit;

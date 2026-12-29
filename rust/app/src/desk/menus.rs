@@ -370,8 +370,13 @@ pub fn view(
 ) -> Vec<Line> {
     let is = !picked.says.is_empty();
     let own = now.wishes;
-    let grids =
-        [("Off", "G", None), ("Quiet", "", Some(Look::Quiet)), ("Clear", "", Some(Look::Clear))];
+    let grids = [
+        ("Off", "G", None),
+        ("As in the game", "", Some(Look::Game)),
+        ("As in Anno 117, slanted", "", Some(Look::Slanted)),
+        ("Quiet", "", Some(Look::Quiet)),
+        ("Clear", "", Some(Look::Clear)),
+    ];
     let speeds = [("0.1x", 10), ("0.25x", 25), ("0.5x", 50), ("1x", 100), ("2x", 200)];
     let speeds = speeds.map(|(text, pace)| sees(text, "", own.pace == pace, Sees::Pace(pace)));
     let grids = grids.map(|(text, key, look)| sees(text, key, own.grid == look, Sees::Grid(look)));
