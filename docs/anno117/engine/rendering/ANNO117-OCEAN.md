@@ -660,7 +660,7 @@ Counted in the installed game's files and read in today's exe; nothing here was 
 
 Read whole: `model_water.fx` and what it includes, beside `rust/render/shaders/scene.frag` (v0.0.14; line numbers of that version), and all
 **1,240 compiled variants** in `shaders.rda` (`data/shaders/cache/windx12/…_fad4fb276d59a16e_….fxo`, FileDB v3 with DXIL inside), taken apart with the
-game's own `Bin/Win64/dxcompiler.dll` (`dxil.py` in the tools of the renderer chat). Mended on the branch of `drawing` (D4), not in `main` on 2026-12-28.
+game's own `Bin/Win64/dxcompiler.dll` (`dxil.py` in the tools of the renderer chat). Mended 2026-12-28 (D4).
 
 | Field or step | shipped line | our line | |
 |---|---|---|---|
@@ -681,7 +681,14 @@ game's own `Bin/Win64/dxcompiler.dll` (`dxil.py` in the tools of the renderer ch
 | depth is not written | :784 `ZWriteEnable = FALSE` | `mixed_depth.rs`, `renderer.rs` `draw_mixed` | same |
 | numbers that a material leaves out | defaults of the `.fxm` | `templates.rs` `Fields::value` | the shader's own default, by reading; a count over all 851 is still to be made (`looks.rs` `water()` would hand on 0.0 for a None) |
 
-**Different (to be mended):**
+**Different, mended on 2026-12-28 (`drawing`, D4); shipped lines and the exe read again that day, confirmed 2026-12-28:**
+1: `daylight_117.rs` `at()` gives `uncapped_sun` and `water_sun`, the 0.5 is read from `functions_water.fxh`; shine and caustics take `u_water_sun`.
+2: `water_shadow` in `scene.frag`, 8 and 10 read by `water_shader.rs`. 3: `shaders.rs`, `brdfInput.Flags` with `BRDF_FLAG_DISABLE_AO` (water, glass, ghost).
+4: `solid_mirror`; CLOSE: also for foam behind another water, where the game asks for `cReflectTransparentDepth`. 5: shadow 1.0 for the solid parts.
+6: `nudged` in `scene.vert` and `scene_skinned.vert`: the game adds 0.000001 to a number that is n / distance, with n = 0.5 m (`0x14ae9695f`), so the water lies nearer by at
+most 0.000002 of its distance.
+
+**What was different:**
 
 1. **The sun's direction on water.** Shine (:586) and caustics (:147, :156, :176) take `GetWaterSunDirectionWS()` (functions_water.fxh:1251):
    `-normalize(cLgtDirectionUncapped + cLgtDirection * 0.5)`; with a bound light the fixed direction (1, 0, 1.8) of the view, 1.4 raised. Ours takes the capped
