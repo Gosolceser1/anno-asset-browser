@@ -1136,6 +1136,36 @@ the same with one triangle of each draw, so what is left is the draws themselves
 - So corners cost most (1.5 to 3.4 ms), then the draws (1.4 to 2.1), painting least (0.4 to 0.9). In 512 x 512 the same order, less even.
 - What follows from it: fewer or cheaper corners come first. All parts of the shadow in one pass spares draws at most, not corners.
 
+**MEASURED 2026-12-28, small and in 4K: every step of a Hippodrome picture (D5).** `card_test::what_leaving_out_saves`, by day, the camera turning, alone on the PC, one run; ms of the program /
+of the card. The test's last line, "bones and the chosen part", is no work: the test waits there for the card.
+
+| Step | close by, 512 x 512 | 3840 x 2160 | halfway, 512 | 4K | all in view, 512 | 4K |
+| --- | --- | --- | --- | --- | --- | --- |
+| people and moving parts | 4.0 / 0.2 | 3.7 / 0.2 | 4.0 / 0.2 | 4.0 / 0.2 | 3.9 / 0.2 | 4.1 / 0.2 |
+| shade in corners (with the one depth) | 2.1 / 2.7 | 1.8 / 3.7 | 2.3 / 3.8 | 2.1 / 9.4 | 2.1 / 3.8 | 2.2 / 7.5 |
+| shadow of the sun | 1.7 / 6.8 | 1.3 / 6.0 | 1.8 / 9.1 | 1.4 / 9.1 | 1.7 / 9.3 | 1.5 / 10.0 |
+| shadows of the lamps | 1.0 / 0 | 0.8 / 0 | 3.0 / 1.2 | 4.0 / 2.4 | 4.5 / 2.5 | 4.1 / 2.6 |
+| model | 0.7 / 3.0 | 0.6 / 3.5 | 1.3 / 6.3 | 0.8 / 8.8 | 1.1 / 6.2 | 0.9 / 7.6 |
+| glass, water, shots | 0.7 / 0.3 | 0.6 / 0.7 | 0.9 / 0.2 | 0.7 / 0.9 | 0.9 / 0.2 | 0.7 / 0.8 |
+| bloom, colours, edges | 1.0 / 0.2 | 0.8 / 2.3 | 1.1 / 0.2 | 1.0 / 2.9 | 0.9 / 0.2 | 1.1 / 2.5 |
+| until the card is done, as it is | 14.8 | 19.3 | 22.8 | 36.6 | 23.9 | 33.8 |
+
+- Three steps go over nearly the same corners and take most of the card's time: sun, corners, model. From 512 x 512 to 4K, 66 times as many dots, they grow by nothing (sun) to 2.5 times: so it is the
+  corners, and in 4K finer meshes are taken too (`simpler.rs` goes by the size on the screen).
+- What the sun's shadow and the picture leave out (parts that nobody sees, and parts too small to be seen) counts in 4K too. Until the card is done, 4K, with everything drawn and as it is now: close
+  by 19.3 and 18.3 ms, halfway 36.6 and 34.5, all in view 33.8 and 22.5 (a second run on 2026-12-28: 19.7 and 19.7, 37.5 and 38.9, 34.6 and 26.2). So it saves a quarter to a third with all of it in
+  view, and nothing one can measure close by and halfway.
+
+**What "shade in corners" is made of, 4K, the same test with the card waited for after each part (2026-12-28), close by / halfway / all in view:** drawing all solid parts once for their depth and
+normals 3.9 / 6.9 / 4.1 ms, the shade itself 0.4 / 2.8 / 2.7, the mirrors on walls 0.8 / 1.6 / 0.8, the short shadows 0.2 / 0.3 / 0.2. In 512 x 512 the first is 3.1 / 4.1 / 3.2. So most of this step
+is corners again. The model needs that depth: without it every covered dot would be lit as well.
+
+**TRIED 2026-12-28, no gain, left out (D5): the bones of a corner read once in the sun's shadow** and not three times (`depth_skinned.vert`). The sun's shadow, whole step on the card, mean of four:
+close by 5.7 and 5.7 ms, halfway 7.0 and 6.4, all in view 3.6 and 3.6 (once, three times): the driver does it itself already, and the rest is chance. With no bones at all it would be 4.3 / 4.6 / 3.7.
+
+**What stays after D5.** No single part stands out any more: the sun, the corner shade and the model go over the same corners, about 6 to 10 ms each. Less time only comes from fewer corners (coarser
+meshes sooner, which one can see) or a coarser shadow of the sun (a setting of the game).
+
 ## Opening, told by the program itself (2026-12-27, D2)
 
 Every opening writes one line into the journal, `OPENED <file> in N ms`, with its parts in ms: they do not overlap and add up to N, from the click until the first
