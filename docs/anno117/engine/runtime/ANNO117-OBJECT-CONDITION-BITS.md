@@ -1361,6 +1361,16 @@ Driven by the building's FreeAreaProductivity runtime object (vtable `0x14572d3f
 
 ## Job 138 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`properties-meta.xml`): which buildings have modules with rules of their own — PROVEN unless marked
 
+**Read again by `checks` in today's `Anno117.exe`: confirmed 2026-12-29 in what a building's plot needs.** Whole: how many more may come
+`0x143603c60`, the limit of each kind `0x1436042a0`, the boost `0x1437198d0`; in the shipped `assets.xml` the counts: 45 buildings with
+`ModuleOwner` (two more places name it and are no buildings), 15 with an `AdditionalModule`, 4 with the boost of 50, 10 and 10 fields for
+wet and dry ground, 16 with the number for the missing-water sign.
+
+- `0x143603c60` counts in quarters of a module: 4 * limit less those that work, those without water and those only planned. A limit of 0
+  means as many as one likes, for every kind.
+
+Not read again: everything about water (c), the sign, (e) beyond the limit, (f) and (g), and that the limit of the silo is 1 by default.
+
 **Short answer.** Exactly **45 buildings** carry `<ModuleOwner>` in shipped 117 `assets.xml` (30 `Production Field` = 20 PlantFarm + 10 AnimalFarm; 13 `ProductionEmbankmentModuleOwner` all PlantFarm; 2 `Production Marsh Pasture` = 1 PlantFarm + 1 AnimalFarm). Besides job 124's general placement gates, only these rules are special:
 
 1. **Irrigation / dry replacement / missing-irrigation infolayer — 17 PlantFarm buildings (all on Egyptian soil):** 13 `ProductionEmbankmentModuleOwner` (151993, 152142, 151994, 151997, 155404, 155405, 155406, 152143, 152144, 152151, 155407, 155408, 155409) and 4 Greco-Roman `Production Field` (152141, 152152, 152153, 152145). Their modules use the `ModuleIrrigation` property (property 861 / 0x35D): `IrrigationRequirement` enum `None` (0, default), `Farmland` (1), `Dry` (2), `BoostedByFarmland` (3), and `DryReplacement` asset id. 10 buildings list a normal Farmland module + a Dry module (reverse pair); **16** set `AmountNonIrrigatedModulesRequiredForInfolayer` + `MissingIrrigationInfolayerIcon 166656` and show/remove that icon by the formula in (c); the 7 Riverbank buildings have `TerrainType2 Embankment` modules with no ModuleIrrigation block.
@@ -1463,6 +1473,21 @@ Driven by the building's FreeAreaProductivity runtime object (vtable `0x14572d3f
 
 
 ## Job 141 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`refs`/`pattern` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`properties-meta.xml`; subagent 141A, parent raw-verified `0x1435088c0`, `0x1435031b8`, `0x143501ae6`, `0x143501b65`, `0x1434fce80`, bytes `0x1435089a2`, `0x1435089f8`, `0x143508a50`, `0x143508a9e`): how the game picks the look and turn of a pasture or field piece — PROVEN unless marked
+
+**Read again by `checks` in today's `Anno117.exe`, 2026-12-29: the formula is confirmed, but WHEN it is used is WRONG.** Whole: `0x1435088c0`
+(all numbers and shifts by `code`), `0x14f907c80`, `0x1434fce80`; the place of the call in `0x143502da0`; `0x14f9314a0`.
+
+- **WRONG, 2026-12-29:** "called once per footprint cell/tile", and "Random fallback is NOT the placed pasture look". The loop in
+  `0x143502da0` goes over the **pieces of a pulled area**, one call for each piece, with the whole-number part of that piece's own place.
+  `0x14f9314a0` works out how many steps the mouse was pulled along each side (0 and 0 for a plain click), and `0x1435031a1` to
+  `0x1435031ab` (`cmp [rbp+70h],0; jg`, `cmp [rbp+74h],0; jle`) **skip the call when both are 0**.
+- So: **several pieces pulled in one go** get look and turn from their tile by the formula below. **One piece laid by a click** keeps the look
+  that was drawn for it: `0x14f907c80` draws one of the N looks, each as likely, when the building mode begins (`0x1434fcf4f`) and after
+  each laying (`0x143501ae6`). Its turn is the player's; after each laying it goes on by the formula of the turn, with the tile of the piece just laid
+  (`0x143501b1e` to `0x143501b6a`), unless the test at `0x143501adb` skips both (what `0x1431509f0` asks: not read).
+- Ours to know: the viewer has no place on a map, so x and z are those of the scene, as in `field_looks_1800.rs`.
+
+Not read again: the marsh branch, the fields drawn as polygons, the count of looks behind `0x150198a90`, the start direction `0x1434fd070`.
 
 **Short answer.** For the single-tile pasture/marsh modules of Anno 117 (`ModuleField`, `ModuleIrrigatedPasture`, `ModuleMarshField`, 12 assets with `Object/Variations`), **look and turn are a deterministic function of the tile alone**, using the same 32-bit hash as Anno 1800 (`mix32`) with the same two constants `0xB0BF` (look) and `0x1617E` (turn). **No neighbour is read and no random number is used for the look of a placed pasture piece.**
 

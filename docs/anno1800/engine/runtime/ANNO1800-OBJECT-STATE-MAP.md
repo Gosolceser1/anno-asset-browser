@@ -1274,6 +1274,17 @@ Let module/object fields: `P = (f[obj+0x40], f[obj+0x48])` = world position in t
 
 ## Job 137 (Anno 1800, 2026-12-29, installed `Anno1800.exe` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`properties-toolone.xml`/`datasets.xml`/`texts_english.xml`; subagent 137A, parent raw-verified `0x14109c520`, `0x14109c5d6`, `0x14109c63b`, `0x14108e269`, `0x14108e4d8`, `0x140d04780`, `0x14108dd86`, bytes `8b 79 58 ba 5b d0 03 00` / `f3 0f 59 40 10 f3 0f 2c c0 03 d8` / `49 83 44 24 08 f8`): placing rules of chained modules (Palace, zoo, museum, botanical garden) — PROVEN unless marked
 
+**Read again by `checks` in today's `Anno1800.exe`: confirmed 2026-12-29.** Whole: the Palace's limit `0x14109c520`, the choice of the limit
+`0x14108eaa0`, how many more may come `0x14108e400`, the share of the Main limit `0x14108e6d0`, touching `0x140d04780`, the level's
+threshold `0x140e54930`; in the shipped `assets.xml` the Palace's 6 and 4, the 2 for each level above, and the 200 of the second part. For who builds it:
+
+- Palace: 6 pieces up to company level 34, 10 at 35, then 2 more for each level. The level comes from the player's whole population; our
+  scene has none, so whoever builds it has to say which level the viewer takes, or let the user choose;
+- a limit of 0 means "none is said, as many as one likes", but for the Palace's kind (3) it means none at all;
+- the threshold is rounded to tens: T = round((offset + factor * L ^ exponent) / 10) * 10 (the line in (c) puts one bracket wrongly).
+
+Not read again: the touch chain `0x14108dcc0` and the refusals (both were read for job 123), who writes the level, and the texts.
+
 **Short answer.** These four add two things to job 123's tests: **(1) the touch chain matters**, because all four have `ModuleBuildRadius` 0 and `AllowModulesInSameHarbor` 0: every module piece (Palace wing/gate, zoo/museum/garden enclosure/exhibit/plot, connector/gate/paving, pavilion) must touch the main building or a module already connected to it, edge on edge, transitively; loose pieces do not count as bridges. No piece has a special "gate must touch street / gate must touch enclosure" test. **(2) The limit is per module category**: Palace's six wings/gate are category `Palace` (3), limit computed at run time from the Palace asset property plus the player's **company/profile level, which grows with global population** (not island population, not attractiveness): `6` up to level 34, `10` at 35, `10 + 2*(level-35)` above 35 for shipped Palace 249947. Zoo/Museum/Botanical Garden have fixed limits inherited from `CultureBuilding`: `Main 100` (Empty Compound/Exhibit/Plot), `Pavilion 1` (Music Pavilion), `Connector 500` (16 connectors; template 100 overridden to 500), no population/attractiveness term; Main can gain `+min(AddModuleLimit=100, MaxCosmeticModuleCount=100)` when cosmetic-module flag is on. **Refusals:** disconnected module → cell code 4 → mask bit 2 (`0x4`) → text asset **163107** (`Name "Not Adjacent"`, ID `OnScreenNotAdjacent`; English **"Requires Adjacent Building"**); preview state 0. Limit reached → `0x14108e400` returns 0 → record `+0x28` → mask bit 11 (`0x800`) → **no refusal text** (`0x140b362e0` has no mapping for bits 10/11), preview state 3, `0x140b30390` cancels build. Text **163106** ("Module Limit reached"/"Limit reached") is wired only to mask bit 1 with slotFlag 0 (slot-snap failure), which these modules cannot reach.
 
 ### (a) Which pieces belong to which category (shipped data)
