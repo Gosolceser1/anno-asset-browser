@@ -696,6 +696,13 @@ inspected; its targets are recorded UNKNOWN below.
 
 ## Modules of a building (job 97, Anno 117, 2026-12-28)
 
+confirmed 2026-12-28 by `checks`, read again in today's exe:
+- (e) 0x143794ac0 picks the look of a placed object: look = list[v mod N] for the default skin, v taken without a sign (0x143794b42 to 0x143794b4a). Ours: `rust/files/src/layouts.rs`, which leaves
+  a number past the end out where the game wraps it. Found again by `F7 F1` after `C1 F9 03`.
+- 0x143603d90 gives the limit of the main modules: limit + bonus * limit / 100, whole numbers (0x14360401c); each bonus is cut to a whole number after its weight. Not used by us.
+- 0x143604fb0 gives how far a module may stand from its building: `ModuleBuildRadius` + half the longer side of the largest module; 0 where the radius is 0. Not used by us.
+- Not read again: the circle test after 0x143604e47, the reader's other fields, that no fields are laid by themselves, the turn of a stamp.
+
 ### Shipped data read today (2026-12-28, `data/base/config/export/assets.xml`, 46,557,274 B from `config.rda`)
 
 - **45 assets carry a `<ModuleOwner>` property block** (a 46th `<ModuleOwner>` occurrence is only a UI category label inside asset ItemBalancing: `<Text>-6905356399352062233</Text><Icon>78034</Icon>` at line 208410, not a property):
