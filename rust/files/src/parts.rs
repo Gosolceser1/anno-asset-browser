@@ -254,7 +254,17 @@ pub struct Parts {
     /// The .cfg files it is made of, without its people: `probes`.
     pub standing: Vec<Standing>,
     /// The same, each once and with those of effects alone, by `Part::object`: whose timelines there are.
-    pub timed: Vec<(usize, String)>,
+    pub timed: Vec<Timed>,
+}
+
+/// A file that belongs to an object, with what runs in it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Timed {
+    /// `Part::object`.
+    pub object: usize,
+    pub cfg: String,
+    /// The sequence that it plays; None: none of its own.
+    pub plays: Option<i64>,
 }
 
 /// The parts of the file *cfg*.
@@ -292,6 +302,7 @@ pub fn whole(cfg: &str, around: &Around, wish: &Wish, game: &Game) -> Parts {
         fallback: 0,
         shows_all: false,
         handed: None,
+        is_guess: false,
         needs: Vec::new(),
         sails: None,
         found: Parts::default(),
@@ -352,7 +363,7 @@ pub fn together(all: Vec<Parts>) -> Parts {
         found.lamps.append(&mut own.lamps);
         found.unread_lamps += own.unread_lamps;
         found.standing.append(&mut own.standing);
-        found.timed.extend(own.timed.drain(..).map(|own| (object, own.1)));
+        found.timed.extend(own.timed.drain(..).map(|own| Timed { object, ..own }));
         found.missing.append(&mut own.missing);
         found.not_drawn.append(&mut own.not_drawn);
         found.quiet += own.quiet;
@@ -493,8 +504,11 @@ struct Walk<'a> {
     /// The bits that are raised everywhere, because nothing would be there without them.
     fallback: u32,
     shows_all: bool,
-    /// Anno 1800: the sequence that the object hands to its files.
+    /// The sequence that the object hands to its files.
     handed: Option<i64>,
+    /// Nobody said that the game starts this one, it is our choice. A file without it then plays what it opens with, so
+    /// that nothing is missing for a guess of ours.
+    is_guess: bool,
     /// What the hidden entries wait for.
     needs: Vec<u32>,
     /// Asked for once.
@@ -656,12 +670,7 @@ impl Walk<'_> {
         self.placed.clear();
         self.walked.clear();
         let cfg = self.game.loaded_cfg(cfg);
-        self.handed = match self.game.which {
-            Which::Anno1800 => {
-                self.file(&cfg).and_then(|file| file.sequences.hands(&self.wish.play))
-            }
-            Which::Anno117 => None,
-        };
+        self.hands(&cfg);
         let ground = Ground { height: self.wish.ground, ..Ground::default() };
         let (main, place) = (self.whole, self.around.place);
         let whole = |cfg: &str| Arc::new(Whole { cfg: cfg.into(), measured: (main.into(), place) });
@@ -702,11 +711,48 @@ impl Walk<'_> {
                 self.found.all[first..].iter_mut().for_each(|own| own.prop.clone_from(&file));
                 continue;
             }
-            self.walk(&self.game.loaded_cfg(&file), &above, 1);
+            let file = self.game.loaded_cfg(&file);
+            let handed = (self.handed, self.is_guess);
+            (self.handed, self.is_guess) = (self.begun(&file), false);
+            self.walk(&file, &above, 1);
+            (self.handed, self.is_guess) = handed;
         }
         if let Some(people) = self.around.people {
             self.people(people);
         }
+    }
+
+    /// What the object with the file *cfg* hands to its files: what it plays. A crowd of Anno 1800 often shows nothing
+    /// itself, but its first looped sequence tells its people what to do (a wedding, a quarrel).
+    ///
+    /// Known is the number that was asked for, by the game's files or in the player bar, and in Anno 117 that which the
+    /// files say an object opens with (`Play::preferred`). In Anno 1800 it is ours to show a building at work.
+    fn hands(&mut self, cfg: &str) {
+        let is_117 = self.is_117();
+        let Some(file) = self.file(cfg) else {
+            (self.handed, self.is_guess) = (None, false);
+            return;
+        };
+        let plays = file.sequences.playing(&self.wish.play).and_then(|own| own.sequence);
+        let play = &self.wish.play;
+        let is_said = |id: i64| {
+            play.sequence == Some(id) || is_117 && play.preferred.iter().any(|own| own.contains(&id))
+        };
+        self.is_guess = !plays.is_some_and(is_said);
+        self.handed = plays.or_else(|| file.sequences.hands(&self.wish.play).filter(|_| !is_117));
+    }
+
+    /// What an object that an asset puts on this one plays, and hands to its own files: in Anno 1800 the same if it has
+    /// it, else, and in Anno 117, what it opens with. It is no file of the object, so the rule of those
+    /// (`Sequences::handed`) is not its. How the games start it is not read.
+    fn begun(&mut self, cfg: &str) -> Option<i64> {
+        let file = self.file(cfg)?;
+        let sequences = &file.sequences;
+        let is_there = |id: &i64| sequences.all.iter().any(|own| own.id == *id);
+        let is_117 = self.is_117();
+        let sequence = self.wish.play.sequence.filter(|_| is_117);
+        let play = Play { sequence, ..self.wish.play.clone() };
+        self.handed.filter(|own| !is_117 && is_there(own)).or_else(|| sequences.playing(&play)?.sequence)
     }
 
     /// Put the people of every file that was walked on it.
@@ -893,7 +939,11 @@ impl Walk<'_> {
                 .acting
                 .as_ref()
                 .and_then(|who| file.sequences.scripted(who.main, &who.script, play)),
-            Some(handed) => file.sequences.handed(handed, play),
+            Some(handed) => {
+                let own = file.sequences.handed(handed, play);
+                let opens = || file.sequences.playing(&Play { sequence: None, ..play.clone() });
+                if self.is_guess && own.as_ref().is_some_and(|own| own.is_idle) { opens() } else { own }
+            }
             None => file.sequences.playing(play),
         };
         let own = match (own, above) {
@@ -949,9 +999,6 @@ impl Walk<'_> {
         };
         self.found.missing.extend(file.missing.iter().cloned());
         self.found.tinted += file.crowd.tinted;
-        if self.acting.is_none() && self.walked.insert(cfg.into()) {
-            self.found.timed.push((0, cfg.into()));
-        }
         if self.acting.is_none() && !above.is_effect {
             self.placed.push((cfg.into(), above.place, above.ground.height));
             let (place, ground) = (above.place, above.ground.height);
@@ -962,6 +1009,10 @@ impl Walk<'_> {
             (!lets && !above.casts_none).then(|| Above { casts_none: true, ..above.clone() });
         let above = dark.as_ref().unwrap_or(above);
         let state = self.state(cfg, &file, above.state.as_ref(), depth);
+        if self.acting.is_none() && self.walked.insert(cfg.into()) {
+            let plays = state.as_ref().and_then(|own| own.sequence);
+            self.found.timed.push(Timed { object: 0, cfg: cfg.into(), plays });
+        }
         let mut here =
             Here { cfg, above, depth, state, undrawn: HashSet::new(), hosts: HashMap::new() };
         if !above.is_effect {

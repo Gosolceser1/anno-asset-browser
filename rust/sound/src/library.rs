@@ -89,8 +89,8 @@ pub struct Asked {
     pub cfg: String,
     /// Where it stands in the picture.
     pub place: [f64; 3],
-    /// The files of its own moving parts, without those of people.
-    pub files: Vec<String>,
+    /// The files of its own moving parts, without those of people, and the sequence that each plays (`Timed::plays`).
+    pub files: Vec<(String, Option<i64>)>,
     /// What the object plays.
     pub play: Play,
     pub people: Vec<Somebody>,
@@ -483,14 +483,12 @@ impl Library {
         set.ambient = loops.iter().map(|own| self.makes(&own.1, cfg, place)(0.0)).collect();
         let which = self.game.which;
         let mut cues = sequence.as_ref().map_or(vec![], |own| cues::of_sequence(cfg, own, which));
-        for file in &asked.files {
+        for (file, plays) in &asked.files {
+            if plays.is_none() {
+                continue;
+            }
             let Some(own) = self.sequences(file) else { continue };
-            let plays = match shows.sequence {
-                Some(handed) => own.handed(handed, &asked.play),
-                None => own.playing(&Play { sequence: None, ..asked.play.clone() }),
-            };
-            let plays = plays.and_then(|own| own.sequence);
-            let plays = own.all.iter().find(|own| Some(own.id) == plays);
+            let plays = own.all.iter().find(|own| Some(own.id) == *plays);
             cues.extend(plays.into_iter().flat_map(|own| cues::of_sequence(file, own, which)));
         }
         cues.extend(asked.people.iter().flat_map(|own| cues::of_script(&self.acting(own), which)));
@@ -667,7 +665,9 @@ mod tests {
             for line in asked.lines().filter_map(|own| own.strip_prefix("OBJECT ")) {
                 let [cfg, sequence, files] = line.splitn(3, " | ").collect::<Vec<_>>()[..] else { panic!("{line}") };
                 let play = Play { sequence: sequence.parse().ok(), ..Play::default() };
-                let files = files.split(';').filter(|own| !own.is_empty()).map(str::to_owned).collect();
+                let handed = own.shows(cfg, &play).0.sequence;
+                let files = files.split(';').filter(|own| !own.is_empty());
+                let files = files.map(|own| (own.to_owned(), handed)).collect();
                 let object = Asked { cfg: cfg.into(), files, play, ..Asked::default() };
                 let set = own.set(&object, &around);
                 lines.push(format!("OBJECT {line}"));
