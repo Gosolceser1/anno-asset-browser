@@ -26,6 +26,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Sailing ships of Anno 1800 behave as in the game: under way every sail is full of its own wind, at rest the sails are taken in, and they roll up and let out when the sequence changes.
 - The heap of a building that fell smokes, as its ruin does in the game.
 
+- "Build menu" shows the game's icons: a row of tiers, what stands in the open one, and a production chain as its graph with arrows; a click on an icon shows that building. "List" has the same as rows.
+- The card and Info say what makes a building whole: "Stands on", "Comes with", "Modules on" and "Work area".
+
 ### Changed
 - The water of objects is lit as each game's own shader does it.
 - In the hologram shows lamps shine only where the building is real already.
