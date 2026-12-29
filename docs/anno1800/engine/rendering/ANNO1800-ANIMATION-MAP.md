@@ -1352,6 +1352,8 @@ is marked as over; one that loops counts its rounds as time / length. (a) and (b
 
 ## Job 106 (Anno 1800): which sequence a production building plays in which state (2026-12-28, installed `Anno1800.exe` raw `short`/`code` verified + subagent 106A, own checks 21:09-21:14)
 
+confirmed 2026-12-28 by `files`, read again in today's exe: the question whether it works (0x140d56f70 to 0x140d5706e, +0x1F4 above 0), the pick (0x140d57080: the pause 0x140d570d2, the type 0x140d5716f, the places 0x140d57191 and 0x140d57196, `UpdateMeshSequence` 0x140d571ab, the shipyard 0x140d571be to 0x140d571e7) and the table (0x141069d5d). Used in `rust/files/src/states_1800.rs` (`States::read`) and `rust/app/src/plays.rs`: which animation a building is shown with, and "at work" or "at rest" behind its name in the Animation box. NOT read again: how the pick is applied (0x140d57260), the `.fc` part, the production fields of (b) and the modules of (c).
+
 **Short answer.** A production building has no per-state sequence table of its own: its mesh sequence is driven by the
 `FeedbackController` (`0x14B`) from one boolean **"working" = `f[Factory7+0x1F4] > 0`**. Working plays `work01` **3000**;
 everything else (idle, waiting for input, output full, no workers, paused, finished cycle waiting to start) gives
