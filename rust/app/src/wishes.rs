@@ -78,6 +78,8 @@ pub enum Sees {
     Sides(bool),
     /// "Fix Sun Position" of both games; off: their sun goes with the camera.
     FixedSun(bool),
+    /// The building stands with its fields and modules, as the game ships it.
+    Modules(bool),
     /// Anno 1800: the windows shine as those of a building that has electricity.
     Electric(bool),
     /// Walls are seen from behind too, as the games do not show them.
@@ -122,6 +124,8 @@ impl Sees {
             "sides" => Self::Sides(true),
             "bound-sun" => Self::FixedSun(false),
             "electric" => Self::Electric(true),
+            "modules" => Self::Modules(true),
+            "no-modules" => Self::Modules(false),
             "fronts" => Self::Inside(false),
             "bones" => Self::Bones(true),
             "markers" => Self::Markers(true),
@@ -160,6 +164,8 @@ pub struct Wishes {
     /// "Fix Sun Position" of both games. Off: the sun goes with the camera.
     pub fixed_sun: bool,
     pub electric: bool,
+    /// Where the game ships a layout (`desk::farms::layouts`).
+    pub modules: bool,
     pub inside: bool,
     pub bones: bool,
     pub markers: bool,
@@ -191,6 +197,7 @@ impl Default for Wishes {
             sides: false,
             fixed_sun: true,
             electric: false,
+            modules: false,
             inside: true,
             bones: false,
             markers: false,
@@ -244,6 +251,7 @@ impl Wishes {
             Sees::Sides(own) => self.sides = own,
             Sees::FixedSun(own) => self.fixed_sun = own,
             Sees::Electric(own) => self.electric = own,
+            Sees::Modules(own) => self.modules = own,
             Sees::Inside(own) => self.inside = own,
             Sees::Bones(own) => self.bones = own,
             Sees::Markers(own) => self.markers = own,

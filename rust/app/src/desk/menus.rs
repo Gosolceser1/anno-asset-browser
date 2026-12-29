@@ -11,6 +11,7 @@ use super::blender::What as Gives;
 use super::checks::Task;
 use super::does::{Does, Page};
 use super::extract::Act;
+use super::farms::Known;
 use super::look::THEMES;
 use super::popup::Line;
 use super::scenes;
@@ -59,6 +60,8 @@ pub struct Now {
     pub trail: [bool; 2],
     /// The game whose objects are open: some effects need what only one has.
     pub which: Option<Which>,
+    /// Whether the game ships it with its fields and modules.
+    pub farm: Known,
     pub wishes: Wishes,
 }
 
@@ -99,10 +102,18 @@ fn star(now: Now) -> Line {
     Line::new(text, "Ctrl+D", Does::Star)
 }
 
+const MODULES: &str = "Fields and modules";
+
 fn surprise(now: Now) -> Line {
     let is_on = now.wishes.surprises;
     turns("A random show for each object I open", "", is_on, Sees::Surprise)
 }
+
+/// The pages of the project that Help opens in the browser.
+pub const MANUAL: &str =
+    "https://github.com/Gosolceser1/anno-asset-browser/blob/main/docs/shared/manual.md";
+const PROBLEM: &str = "https://github.com/Gosolceser1/anno-asset-browser/issues/new/choose";
+const VERSIONS: &str = "https://github.com/Gosolceser1/anno-asset-browser/releases";
 
 /// The one behind the three lines.
 pub fn main(now: Now) -> Vec<Line> {
@@ -132,7 +143,7 @@ pub fn main(now: Now) -> Vec<Line> {
                 Line::Rule,
                 act("Folder sizes", "F9", Act::FolderSizes),
                 act("Load order", "", Act::Looks(Task::Order)),
-                act("Profiles", "", Act::ProfileSizes),
+                act("Profile sizes", "", Act::ProfileSizes),
                 act("Audit descriptor chains", "", Act::Looks(Task::Budget)),
             ],
         ),
@@ -174,13 +185,15 @@ pub fn main(now: Now) -> Vec<Line> {
         inside(
             "Help",
             vec![
-                Line::new("Read the manual", "F1", Does::Manual),
+                Line::new("Read the manual", "F1", Does::Web(MANUAL)),
                 Line::new("Keyboard shortcuts", "?", Does::Keys),
                 Line::Rule,
                 act("Test the app", "", Act::Looks(Task::Program)),
                 act("Write a report", "", Act::Looks(Task::Report)),
+                Line::new("Report a problem", "", Does::Web(PROBLEM)),
                 Line::Rule,
                 Line::new("What's new", "", Does::Changes),
+                Line::new("Download the newest version", "", Does::Web(VERSIONS)),
                 Line::new("About", "", Does::About),
             ],
         ),
@@ -367,6 +380,10 @@ pub fn view(
         } else {
             Line::new("Ground height", "", Does::NotNow)
         },
+        match now.farm.why_not() {
+            None => turns(MODULES, "", own.modules, Sees::Modules),
+            Some(why) => Line::new(MODULES, why, Does::NotNow),
+        },
         // What is on can be switched off, also where nothing can be opened.
         only(
             now.has_mesh || now.has_object && now.is_exploded,
@@ -450,7 +467,7 @@ pub fn object(
     lines.extend([
         Line::Rule,
         Line::new("Show only this folder", "", Does::OnlyFolder),
-        Line::new("Use this folder in the Extract tab", "", Does::TakesFolder),
+        Line::new("Use this folder on the Extract page", "", Does::TakesFolder),
         Line::new("Copy name", "", Does::CopyName),
         Line::new("Copy path", "", Does::CopyPath),
     ]);
@@ -507,6 +524,16 @@ mod tests {
         let of = |which| light(Now { which: Some(which), ..Now::default() }, 0);
         assert_eq!(grey(&of(Which::Anno117)), ["With electricity (Anno 1800)"]);
         assert!(grey(&of(Which::Anno1800)).is_empty());
+    }
+
+    #[test]
+    fn a_farm_of_the_game_has_its_switch() {
+        let of =
+            |farm| view(Now { farm, ..Now::default() }, vec![], &Picked::default(), [false; 4]);
+        assert!(!grey(&of(Known::Shipped)).contains(&MODULES));
+        for own in [Known::Nothing, Known::Asked, Known::NoLayout, Known::NoModules] {
+            assert!(grey(&of(own)).contains(&MODULES));
+        }
     }
 
     #[test]

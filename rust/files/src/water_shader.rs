@@ -10,9 +10,14 @@ const NOISE_117: &str = "cWaterTexScale ) * # + cTimer . x * # ) . g * # )";
 const SHINE: &str = "sunOrMoonColor = float3 ( # , # , # )";
 const ROUGH: &str = "minRough = RemapClamp ( viewDist , # , # , # , # )";
 const SUM: &str = "incomingLight = # * cLightBuffer [ 0 ] . LgtDiffuse * shadow + # * GetAmbientLightDiffuse";
+/// How many texels wide the edge of the sun's shadow on water is, and how often it is asked.
+const EDGE: &str = "psShadow2Obj ( # , # ,";
+const DICE: &str = "rand = frac ( output . PositionWS . x * # + output . PositionWS . z * # )";
+/// How much further away the water is drawn at most, as a share of the way to it.
+const NUDGE: &str = "NUDGE";
 
 /// What both have, each in its own words.
-const BOTH: [Wanted; 10] = [
+const BOTH: [Wanted; 15] = [
     ("SPEED", 0, "BASE_WATER_SPEED #", 0),
     ("NO_FLOW", 0, "flowVectorTS - = ToFloat2 ( # / # )", 0),
     ("NO_FLOW_OF", 0, "flowVectorTS - = ToFloat2 ( # / # )", 1),
@@ -23,6 +28,11 @@ const BOTH: [Wanted; 10] = [
     ("BESIDES", 0, "coverage / # )", 0),
     ("FOAM_MANY", 0, "foamIntensity * # )", 0),
     ("GLOSS_MOST", 0, "min ( gloss , # )", 0),
+    ("SHADOW_WIDE", 0, EDGE, 0),
+    ("SHADOW_MANY", 0, EDGE, 1),
+    (NUDGE, 0, "output . Position . z + = # * rand", 0),
+    ("NUDGE_X", 0, DICE, 0),
+    ("NUDGE_Z", 0, DICE, 1),
 ];
 const ONLY_1800: [Wanted; 20] = [
     ("FLOW_TIMES", 0, "FRAC_INTERVAL = #", 0),
@@ -89,7 +99,14 @@ impl WaterShader {
             let found = find(&texts[shader], pattern).map(|own| (name, own[number]));
             found.ok_or_else(|| format!("{name} in {}", SHADERS[shader]))
         };
-        Ok(Self { numbers: BOTH.iter().chain(own).map(one).collect::<Result<_, _>>()? })
+        let mut numbers = BOTH.iter().chain(own).map(one).collect::<Result<Vec<_>, _>>()?;
+        // The shaders add it to the place before that is divided by the distance. Anno 1800 makes the depth there as
+        // f / (f - n) * (distance - n), Anno 117 (GREATER_EQUAL) as n: with n, the nearest that its camera sees, the same
+        // depth lies further away, or nearer, by that share of the distance.
+        let nearest = crate::occlusion::read(game)?.nearest;
+        let away = if game.which == Which::Anno1800 { 1.0 } else { -1.0 };
+        numbers.iter_mut().filter(|own| own.0 == NUDGE).for_each(|own| own.1 *= away / nearest);
+        Ok(Self { numbers })
     }
 
     pub fn number(&self, name: &str) -> Option<f64> {
@@ -138,6 +155,8 @@ mod tests {
             };
             is(&[("SPEED", 0.1), ("NO_FLOW_OF", 255.0), ("DEEPEST", 10.0), ("BENDS", 0.9), ("BENT", 0.25)]);
             is(&[("BESIDE", 5.5), ("BESIDES", 8.0), ("FOAM_MANY", 3.0), ("GLOSS_MOST", 0.85)]);
+            is(&[("SHADOW_WIDE", 8.0), ("SHADOW_MANY", 10.0), ("NUDGE_X", 10.0), ("NUDGE_Z", 10.0)]);
+            is(&[("NUDGE", if game.which == Which::Anno1800 { 0.001 } else { -0.000002 })]);
             is(&[("FLOW_TIMES", 10.0), ("FLOW_LATER", 0.5), ("FLOW_SHARE", 2.0), ("FOAM_RUNS", 0.01)]);
             match game.which {
                 Which::Anno1800 => is(&[("SHARP", 65536.0), ("WIDE_STRONG", 0.3), ("FRESNEL_POWER", 2.0)]),

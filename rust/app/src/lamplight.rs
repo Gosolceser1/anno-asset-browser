@@ -23,7 +23,6 @@ use anno_render::volumes::{Glow, Texts, Volumes};
 use crate::carried::{Carried, Moved, Now as Gone};
 use crate::figure::hook::{Hook, Where};
 use crate::model::is_mirrored;
-use crate::slicing::Shape;
 use crate::unit_scale;
 use anno_crowd::cutting::split::Split;
 use anno_effects::chunks;
@@ -262,13 +261,14 @@ impl Lamplight {
         self.shown = Some(lights);
     }
 
-    /// Let those shine that do at the second *now* of an *hour*. *place_of*: `Living::where_is`.
+    /// Let those shine that do at the second *now* of an *hour*. *place_of*: `Living::where_is`; *is_there*: whether
+    /// there is anything of the model at that place, or it is cut off or not built yet.
     pub fn take(
         &mut self,
         gl: &Gl,
         now: f64,
         hour: &Hour,
-        cut: Option<&Shape>,
+        is_there: impl Fn([f64; 3]) -> bool,
         place_of: impl Fn(&Hook) -> Option<Where>,
     ) {
         let mut lit = std::mem::take(&mut self.lit);
@@ -314,8 +314,7 @@ impl Lamplight {
                 (aim, share) = (chunks::turned(aim, gone.turn), gone.share * seen);
             }
             share *= self.shown.map_or(1.0, |own| own.of(self.kind, number as u32));
-            // What is cut off shines no more.
-            if share <= 0.0 || cut.is_some_and(|own| own.left(place) < 0.0) {
+            if share <= 0.0 || !is_there(place) {
                 continue;
             }
             let now = Now {

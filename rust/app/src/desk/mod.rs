@@ -19,6 +19,7 @@ mod emblem;
 mod export;
 mod extract;
 mod extract_page;
+pub mod farms;
 mod fields;
 mod filters;
 mod find;
@@ -81,7 +82,7 @@ mod zoom;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -296,6 +297,8 @@ enum News {
     Shown(String, Result<(Plays, bool), String>),
     /// What the game says of that file.
     Facts(String, Box<about::Told>),
+    /// Whether the game ships it with its fields and modules.
+    Farm(String, farms::Known),
     /// How large what is in the picture is, and its triangles.
     Measures([String; 2]),
     /// Which part was clicked, and whether some are hidden.
@@ -432,6 +435,9 @@ struct State {
     tell: Sender<Told>,
     wants: Sender<Wanted>,
     asks_facts: Sender<Asked>,
+    asks_farm: Sender<farms::Asked>,
+    /// The object that was asked about, and the answer.
+    farm: RefCell<(String, farms::Known)>,
     asks_piece: Sender<piece::Asked>,
     /// What the card says of a piece; None: it is about the whole object.
     piece: RefCell<Option<Box<piece::Shown>>>,
@@ -583,15 +589,17 @@ pub struct Desk {
     state: Box<State>,
 }
 
-/// For a test: the program starts as on a computer without the games.
+/// For a test: the program starts as on a computer where no launcher knows a game. A folder that the
+/// settings name counts all the same.
 const NO_GAMES: &str = "--no-games";
 
 /// Where the games are: first what the user chose, then what the launchers say. The first one of
 /// each game is the one that is read.
 fn installed(kept: &Kept) -> Vec<(Which, PathBuf)> {
-    if std::env::args().any(|own| own == NO_GAMES) {
-        return Vec::new();
-    }
+    let launchers = match std::env::args().any(|own| own == NO_GAMES) {
+        true => Vec::new(),
+        false => installs::all(),
+    };
     let own = [Which::Anno1800, Which::Anno117].into_iter().filter_map(|which| {
         let folder = PathBuf::from(kept.get(&format!("{FOLDER_OF}{}", is(which)))?);
         // One that is not recognised was named by the user when it was chosen.
@@ -601,7 +609,7 @@ fn installed(kept: &Kept) -> Vec<(Which, PathBuf)> {
         (installs::which(&folder) == Some(which)).then_some((which, folder))
     });
     let mut found: Vec<(Which, PathBuf)> = Vec::new();
-    for own in own.chain(installs::all()) {
+    for own in own.chain(launchers) {
         if !found.iter().any(|one| installs::is_same(&one.1, &own.1)) {
             found.push(own);
         }
@@ -627,7 +635,7 @@ fn called(installs: &[(Which, PathBuf)]) -> Vec<String> {
 fn scene_told(objects: usize, triangles: usize) -> String {
     let end = if objects == 1 { "" } else { "s" };
     let (objects, triangles) = (thousands(objects), thousands(triangles));
-    format!("{objects} asset{end} · {triangles} triangles · Shift+drag an asset to move it")
+    format!("{objects} object{end} · {triangles} triangles · Shift+drag an object to move it")
 }
 
 /// It can be seen in 3D.
@@ -725,6 +733,9 @@ impl Desk {
         let (asks_facts, asked) = mpsc::channel();
         let by = reporter.clone();
         thread::spawn(move || about::reads(&asked, &by));
+        let (asks_farm, asked) = mpsc::channel();
+        let by = reporter.clone();
+        thread::spawn(move || farms::reads(&asked, &by));
         let (asks_piece, asked) = mpsc::channel();
         let by = reporter.clone();
         thread::spawn(move || piece::reads(&asked, &by));
@@ -771,6 +782,7 @@ impl Desk {
             is_favorite: false,
             trail: [false; 2],
             which: None,
+            farm: farms::Known::Nothing,
             wishes,
         };
         let dpi = unsafe { GetDpiForWindow(window) } as i32;
@@ -779,6 +791,8 @@ impl Desk {
             tell,
             wants,
             asks_facts,
+            asks_farm,
+            farm: RefCell::default(),
             asks_piece,
             smalls: strip::Smalls::default(),
             piece: RefCell::default(),
@@ -1062,7 +1076,7 @@ impl Desk {
         match key {
             // While something is written no key begins a job.
             F1 | F5 | F6 | F7 | F8 | F9 | F11 if writes || field.is_some() => return false,
-            F1 => state.does(Does::Manual),
+            F1 => state.does(Does::Web(menus::MANUAL)),
             F3 if state.page.get() == Page::Output => state.does(Does::Extract(Act::FindsNext)),
             F3 if state.places.get().text.right > 0 => state.does(Does::Finds(!is_held(SHIFT))),
             F5 => state.does(Does::Extract(Act::Everything)),
@@ -1225,6 +1239,9 @@ impl State {
         // An object that has only effects has one triangle for the camera, that counts as none.
         let has_mesh = is_shown && plays.parts.iter().any(|own| own.triangles() > 0);
         let has_time = is_shown && plays.loops.is_some();
+        let farm = self.farm.borrow();
+        let is_asked = object.as_ref().is_some_and(|own| own.file == farm.0);
+        let farm = if is_asked { farm.1 } else { farms::Known::Nothing };
         let may_have = |own: &Object| has_model(&own.file) && !own.is_shown && own.why.is_empty();
         let saves_model = has_mesh || object.as_ref().is_some_and(may_have);
         menus::Now {
@@ -1236,6 +1253,7 @@ impl State {
             is_favorite,
             trail,
             which,
+            farm,
             ..self.now.get()
         }
     }
@@ -1530,7 +1548,7 @@ impl State {
         let which = self.object.borrow().as_ref().map(|own| (own.which, own.file.clone()));
         let (Some((_, picture)), Some((which, file))) = (known, which) else { return };
         if !self.images.shows_still(which, &file, &picture) {
-            return self.say(format!("The picture cannot be read: {}", picture.display()));
+            return self.say(format!("The image cannot be read: {}", picture.display()));
         }
         self.has_text.set(None);
         self.has_thumbs.set(false);
@@ -1731,6 +1749,17 @@ impl State {
         }
     }
 
+    /// Whether the switch "Fields and modules" is of use for it.
+    fn asks_farm(&self, own: &Object) {
+        let shelf = self.shelf_of(own.which).filter(|_| own.file.ends_with(".cfg"));
+        let known = if shelf.is_some() { farms::Known::Asked } else { farms::Known::Nothing };
+        self.farm.replace((own.file.clone(), known));
+        if let Some(shelf) = shelf {
+            // Its thread is there as long as this window.
+            let _ = self.asks_farm.send((shelf, own.file.clone()));
+        }
+    }
+
     /// The card stands in the picture while the exploded view is on.
     fn lay_card(&self, picture: Rect) {
         let object = self.object.borrow();
@@ -1904,7 +1933,7 @@ impl State {
                 Some(_) if self.texts.is_table() => "Double-click a file to see it",
                 Some(_) => "Every file this object needs, and the archive it comes from",
                 None if picture.is_some() => "",
-                None if self.sees_images() => "Click a picture to see it in full size",
+                None if self.sees_images() => "Click an image to see it in full size",
                 None if is_seen && !picked.says.is_empty() => picked.says.as_str(),
                 None if is_seen && self.is_scene() => of_scene.as_str(),
                 None if is_seen => {
@@ -2058,9 +2087,10 @@ impl State {
             return Vec::new();
         }
         if self.installs.borrow().is_empty() {
-            let detail =
-                "Choose the folder of Anno 117 or Anno 1800 (the one with \"maindata\" in it).";
-            let choose = (Kind::Accent, "Choose the game folder…".into(), Does::GameFolder);
+            let detail = "Choose the folder of Anno 117 or Anno 1800: the one with \"maindata\" \
+                          in it.\nIn Steam: right-click the game, Manage, Browse local files.\n\
+                          In Ubisoft Connect: the game, Properties, Open folder.";
+            let choose = (Kind::Accent, "Choose game folder…".into(), Does::GameFolder);
             page.start(free, ("No game found", detail), &[choose], &[]);
             return Vec::new();
         }
@@ -2555,7 +2585,7 @@ impl State {
         if images::is_picture(&file) {
             self.has_thumbs.set(true);
             self.has_text.set(None);
-            is_no_model(&file, "It is a picture");
+            is_no_model(&file, "It is an image");
             let asks = &self.asks_images;
             self.images.lists(shelf.clone(), std::slice::from_ref(&file), asks);
             self.images.opens_only(shelf, file, asks);
@@ -2607,6 +2637,12 @@ impl State {
                 News::Facts(file, told) => {
                     self.about.hears(&file, *told);
                     self.lay_out();
+                }
+                News::Farm(file, own) => {
+                    let mut farm = self.farm.borrow_mut();
+                    if farm.0 == file {
+                        farm.1 = own;
+                    }
                 }
                 News::Images(file, found) => {
                     self.images.hears(&file, *found);
@@ -3052,6 +3088,7 @@ impl State {
             Ok(()) => {
                 if !self.plays.borrow().is_same {
                     self.rests.set(false);
+                    self.asks_farm(&own);
                 } else if self.rests.get() {
                     self.sounds.tell(Order::Rests(true)); // it holds their new ones too
                 }
@@ -3861,7 +3898,8 @@ impl State {
                     "Version ",
                     env!("CARGO_PKG_VERSION"),
                     "\n\nAn unofficial fan tool. It reads the archives of Anno 117 and 1800 in the \
-                     order the game loads them.\n\nWhat each version brought: Help > What's new."
+                     order the game loads them and never writes to them.\n\nWhat each version \
+                     brought: Help > What's new."
                 ),
             ),
             Does::Changes => {
@@ -3870,7 +3908,7 @@ impl State {
                     paper::show(self.window.get(), look, (WHATS_NEW, &changes()), (None, false));
                 shown.err().into_iter().for_each(|why| self.say(why));
             }
-            Does::Manual => self.reads_manual(),
+            Does::Web(page) => self.opens_folder(Path::new(page)),
             Does::Quit => self.closes(),
             Does::ExtractWhat(number) => {
                 self.extract.what.set(number);
@@ -3899,20 +3937,6 @@ impl State {
         }
         // The program's own box, in its colours, not the light one of Windows.
         self.chooses(title, text, &["Close"]);
-    }
-
-    /// The README.md beside the program, or in a folder above it.
-    fn reads_manual(&self) {
-        let own = std::env::current_exe().unwrap_or_default();
-        let found = own.ancestors().map(|own| own.join("README.md")).find(|own| own.is_file());
-        let Some(file) = found else { return self.say("NOT FOUND: README.md".into()) };
-        let file = file.display().to_string();
-        if tour::instead("opens", &file) {
-            return;
-        }
-        let (how, file) = (wide("open"), wide(&file));
-        let (window, how, file) = (self.window.get(), how.as_ptr(), file.as_ptr());
-        unsafe { ShellExecuteW(window, how, file, null(), null(), SHOWN) };
     }
 
     fn copies(&self, text: &str) {

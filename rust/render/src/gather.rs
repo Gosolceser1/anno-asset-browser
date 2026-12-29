@@ -2,6 +2,7 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::cores::each_of;
 use crate::scene::{Alpha, Block, Corners, Kind, Material, THIN, Turn};
 use crate::usual;
 use crate::versions::{DEPTH_FRAGMENT, SKINNED_DEPTH_VERTEX, version_of};
@@ -32,7 +33,8 @@ pub struct Alike {
 
 impl Alike {
     pub fn new(materials: &[Material], blocks: &[Block], corners: &Corners) -> Self {
-        let reaches = blocks.iter().map(|own| Reach::of(own, corners)).collect();
+        let of = || |at: usize| Reach::of(&blocks[at], corners);
+        let reaches = each_of(blocks.len(), corners.first_like.len(), of);
         let looks = firsts(materials, |own, other| own == other);
         let walls: Vec<bool> = materials.iter().map(Material::is_wall).collect();
         let holes: Vec<Vec<_>> = materials.iter().map(textures).collect();

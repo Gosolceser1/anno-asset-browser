@@ -1121,6 +1121,19 @@ How much each gives is UNKNOWN until it is measured; 6.25 ms needs all three and
   longest picture was 87 to 161 ms. The first start had a new program, for which the driver had nothing stored (INFERRED as the reason).
 - Dearest on the card now: sun 6.0, corners 4.4, model 3.5, bloom and edges 2.2, lamps 1.3. The next step stays point 1: all parts of the sun's shadow in one pass.
 
+**MEASURED 2026-12-28: where the time of the sun's shadow goes (D5).** `card_test::what_the_suns_map_costs`, Hippodrome, by day, 3840 x 2160, the camera
+turning, 40 pictures a row and each way twice; ms of the card for that step. "Nothing painted": the card works out the corners and stops there. "One triangle":
+the same with one triangle of each draw, so what is left is the draws themselves and sorting them.
+
+| View | as it is | nothing painted | one triangle of each draw |
+| --- | --- | --- | --- |
+| close by | 5.40 / 5.39 | 5.11 / 4.88 | 2.13 / 2.09 |
+| halfway | 6.19 / 6.11 | 5.31 / 5.28 | 1.86 / 1.87 |
+| all of it in view | 3.44 / 3.37 | 2.91 / 2.91 | 1.42 / 1.40 |
+
+- So corners cost most (1.5 to 3.4 ms), then the draws (1.4 to 2.1), painting least (0.4 to 0.9). In 512 x 512 the same order, less even.
+- What follows from it: fewer or cheaper corners come first. All parts of the shadow in one pass spares draws at most, not corners.
+
 ## Opening, told by the program itself (2026-12-27, D2)
 
 Every opening writes one line into the journal, `OPENED <file> in N ms`, with its parts in ms: they do not overlap and add up to N, from the click until the first
@@ -1282,6 +1295,35 @@ It makes no opening shorter. The same tour as for D2, on no screen; a compiler r
   the same v0.0.16 stood at 2,378 MB in round 2 in one run and at 2,845 in another (why is UNKNOWN). That the driver keeps the memory for each thread is INFERRED: our own code keeps nothing for a thread that ends (scene and
   context go, no store of a thread is filled there), and with lasting threads most of the growth is gone. Card, handles and threads are level in all three.
 
+**Second mend (D3, 2026-12-28): which corners each block of a model has is found by all cores.** `Reach::new` (`rust/render/src/reach.rs`) sorted the corners of every block; now a list of who was seen last does it
+without sorting, and the blocks are shared out among the cores (`rust/render/src/cores.rs`, from 100,000 corners on; below that one core does it). `Alike::new` (`gather.rs`) goes the same way, without a gain that shows.
+
+| Object | Corners used by its blocks | Before, ms | After, ms |
+| --- | --- | --- | --- |
+| `hippodrome` (117), two runs | 7,136,563 | 890 and 1,129 | 52 and 58 |
+| `theatre_01` (117) | 512,140 | 60.6 | 5.4 |
+| coal | 41,474 | 4.6 | 1.1 |
+| estate | 8,812 | 1.2 | 0.4 |
+| fountain | 313 | 0.21 | 0.06 |
+
+- Old and new ran one after the other in the same program and gave the same answer in all six runs. Other runs of the old way alone took 720 to 734 ms for the Hippodrome.
+- `Alike::new`, Hippodrome: 137 to 141 ms before, 175 to 219 after, in different runs with other work beside: no gain is claimed. NOT CHECKED: a whole opening in the window, before and after.
+
+**TRIED 2026-12-28, no gain, left out (D5): the copies of a block as one draw in the sun's shadow, as both games do it** (`InstanceCount` in `model_culler.fx`; ours has one draw for each copy).
+Hippodrome, 3840x2160, alone on the card, old and new by turns, six measurements each, the middle one in ms of the card:
+
+| View | whole step, a draw for each copy | copies joined | the draws alone (one triangle each) | joined |
+| --- | --- | --- | --- | --- |
+| close | 5.52 | 5.42 | 2.16 | 1.42 |
+| halfway | 6.26 | 6.24 | 1.90 | 1.36 |
+| all in view | 3.49 | 3.65 | 1.46 | 1.33 |
+
+The draws get cheaper by themselves, but the card does them while it is still busy with the corners, so the step does not get shorter. The pictures were the same in 72 views of both games.
+So the "draws" of the D5 table are no part that can be saved: only fewer or cheaper corners help. A pixel stage without holes would save 0.3 to 0.7 ms (measured, not built).
+
+**TRIED 2026-12-28, no gain, left out (D3): all meshes of an object read ahead by all cores.** Three openings each way by turns, `--check`, the same picture:
+the step "still parts and their simpler meshes" of the Hippodrome took 784, 961 and 935 ms with it and 783, 922 and 941 without, and the reading itself 43 to 46 ms more.
+Reading the finest meshes is not what that step waits for. `theatre_01` and `heavy_06`: no difference either.
 ## From the start to a list one can use (F21, F23, 2026-12-28)
 
 From the start of the program until the asset list is filled, told by its journal; window on no screen, 1900 x 1000. "cold": the archives thrown out of Windows' memory

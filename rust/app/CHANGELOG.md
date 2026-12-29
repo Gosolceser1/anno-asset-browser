@@ -8,9 +8,35 @@ program, so a line here is seen by the user: plain words, what one sees, hears o
 the same step. The helpers write their lines into the entries they hand in, and the main chat puts them under "Not released yet" when it takes the work in. At the installation that part gets the
 number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, **Faster**, **Known problems**, **Checked**.
 
+## For v0.0.17 (merged after v0.0.16 was built)
+
+### Added
+- Sounds of an object's effects play at their moments, also when they stand in a file that is mounted on it: the Annoversary Rocket's launches and bursts, fountains, and 42 more objects of Anno 1800.
+- The Animation box offers the sequences of mounted files too: 27 objects of Anno 1800 and 17 of Anno 117 have more to pick.
+
+- A button for one step of the animation, beside play and pause.
+- The card names a building's fields and modules once; a click shows all of them.
+
+### Changed
+- The water of objects is lit as each game's own shader does it.
+- In the hologram shows lamps shine only where the building is real already.
+
+### Fixed
+- In "Blown up" the flames stay on their torches.
+
+### Faster
+- Very large buildings are ready sooner: the Hippodrome opens about 9 % sooner (one step of making it took about 0.9 s, now 0.05 s).
+
+### Known problems
+- The Annoversary Rocket's firework is drawn far above its platform: move the view back to see it.
+
 ## Not released yet
 
 ### Changed
+- "No game found" says how to find the folder, also in Steam and in Ubisoft Connect.
+- Without Blender the app says what needs it and offers to locate it or to open its download page. Blender, rdm4, texconv and FileDBReader stand under Tools as "Optional", no longer in red as "Missing".
+- "Read the manual" (F1) opens the manual on GitHub. "About" says that the app never writes to the archives of the games.
+- One name for each thing in the whole window: the program is "the app", what is open is an "object", texture files are "images". Some buttons are named anew: "More tools", "More options", "Profile sizes", "Only its images", "Open last object trace", "Write a report".
 - A soldier of Anno 117 has a box "Troop" in the view; it said "Ship".
 - Arrange scene takes "7,5" like "7.5"; a number with a comma was passed over before.
 - The Debug report of towers and gates of Anno 117 says "Shown here, by the game's data hidden out of a fight"; it claimed more
@@ -18,6 +44,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Choosing the folder above the game, or one inside it, is enough. When no game is found, the program says which folder is meant.
 
 ### Fixed
+- "Open in Blender" without rdm4 or texconv hands over the finished model and says so.
+- With larger letters of Windows the sentences on the empty page break where they should.
 - Opening one object after another no longer takes more memory each time (v0.0.16 as first built took about 3 MB more for each; now under 1 MB, as before).
 - A GLB of an object that cuts a hole into ground or water (docks, ships with an inside, pumps) is no longer called incomplete
   when nothing failed; and one whose hole could not be read is no longer called complete.
@@ -34,6 +62,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - At the cut corners of some quays a triangle of ground picture still hangs past the wall.
 
 ### Added
+- Help > Report a problem opens the form for it on GitHub; Help > Download the newest version opens the page of the releases.
 - The card and the Debug report say which fields, wings and enclosures a building owns. They are not drawn yet.
 
 - The games are found on more computers: by the key each game's installer writes, by Windows' list of installed apps, beside a Ubisoft launcher installed elsewhere and, when nothing names a game, in the usual folders of all built-in disks.

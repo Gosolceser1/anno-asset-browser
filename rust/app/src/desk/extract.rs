@@ -144,7 +144,7 @@ pub struct Extract {
     pub pictures: Cell<usize>,
     pub shows_files: Cell<bool>,
     pub wraps_lines: Cell<bool>,
-    /// "Only its pictures": whether, and numbers among `KINDS` and `ALPHAS`.
+    /// "Only its images": whether, and numbers among `KINDS` and `ALPHAS`.
     pub only_images: Cell<bool>,
     pub format: Cell<usize>,
     pub alpha: Cell<usize>,
@@ -1055,7 +1055,7 @@ impl State {
         let act = |act| Does::Extract(act);
         let mut lines = vec![
             Line::choice("Object with models and textures", !only, act(Act::OnlyImages(false))),
-            Line::choice("Only its pictures", only, act(Act::OnlyImages(true))),
+            Line::choice("Only its images", only, act(Act::OnlyImages(true))),
             Line::Rule,
         ];
         if !only {

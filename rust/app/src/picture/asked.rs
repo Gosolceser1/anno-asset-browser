@@ -111,4 +111,10 @@ impl Scene {
     pub fn draws_all(&mut self, are: [bool; 2]) {
         self.model.draws_all(are);
     }
+
+    /// For a measurement: as `Shown::sun_costs`.
+    #[cfg(test)]
+    pub fn sun_costs(&mut self, own: anno_render::sun_sort::Costs) {
+        self.model.sun_costs(own);
+    }
 }

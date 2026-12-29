@@ -128,7 +128,7 @@ uniform vec3 u_sun_col;
 uniform int u_game_light;     // 0 studio world, 1 Anno 117 ambient, 2 Anno 1800 ambient
 uniform vec3 u_spec_col;      // game sun radiance for highlights
 uniform vec3 u_scatter_sun;   // 1800 cScatteringSunColor (water sun highlight)
-uniform vec3 u_water_sun;     // 1800 GetWaterSunDirectionWS
+uniform vec3 u_water_sun;     // GetWaterSunDirectionWS
 uniform float u_sun_ao;       // <SunAO>: how much material AO shades the sun
 uniform float u_spec_occ;     // <SpecOcclusionIntensity>
 uniform float u_ao_intensity; // <AOIntensity>
@@ -817,7 +817,7 @@ bool sun_place(vec3 world, out vec3 proj) {
 // functions_shadow.fxh SampleShadowmap: the centre and N - 1 table samples.
 // Studio shading uses a rotated disc, which is ours: a game whose table was not read has no shadow.
 // A non-positive radius means the shadow target is unavailable: fully lit.
-float shadow_pcf(vec3 world, float radius_texels) {
+float shadow_asked(vec3 world, float radius_texels, int samples) {
     vec3 proj;
     if (radius_texels <= 0.0 || !sun_place(world, proj)) {
         return 1.0;
@@ -825,7 +825,7 @@ float shadow_pcf(vec3 world, float radius_texels) {
     vec2 texel = 1.0 / vec2(textureSize(u_shadow_map, 0));
     if (u_shadow_poisson_count > 0) {
         float sum = texture(u_shadow_map, proj);
-        int rows = min(u_shadow_samples - 1, u_shadow_poisson_count);
+        int rows = min(samples - 1, u_shadow_poisson_count);
         for (int i = 0; i < rows; ++i) {
             sum += texture(u_shadow_map, vec3(
                 proj.xy + u_shadow_poisson[i] * radius_texels * texel, proj.z));
@@ -834,7 +834,7 @@ float shadow_pcf(vec3 world, float radius_texels) {
     }
     float angle = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453)
                 * 6.2831853;
-    int taps = clamp(u_shadow_samples, 1, 12);
+    int taps = clamp(samples, 1, 12);
     float lit = 0.0;
     for (int i = 0; i < 12; ++i) {
         if (i >= taps) break;
@@ -845,6 +845,17 @@ float shadow_pcf(vec3 world, float radius_texels) {
     }
     return lit / float(taps);
 }
+float shadow_pcf(vec3 world, float radius_texels) {
+    return shadow_asked(world, radius_texels, u_shadow_samples);
+}
+#ifdef WATER
+// model_water.fx of both games, psShadow2Obj(8, 10, ...): a much wider edge than on solid things. A studio has no such rule.
+float water_shadow(vec3 world) {
+    bool is_game = u_game_light > 0 && u_shadow_poisson_count > 0 && u_shadow_radius > 0.0;
+    return is_game ? shadow_asked(world, WATER_SHADOW_WIDE, int(WATER_SHADOW_MANY))
+                   : shadow_pcf(world, u_shadow_radius);
+}
+#endif
 
 
 // GetSkinTranslucency. CLOSE: with as many samples as the sun's shadow has; the game takes a number of its own.
@@ -2748,6 +2759,14 @@ void drawn() {
             shadow = min(shadow, mix(1.0, clamp(
                 texelFetch(u_sss, ivec2(gl_FragCoord.xy), 0).r, 0.0, 1.0), u_sss_factor));
         }
+#ifdef WATER
+        // 117 model_water.fx includes functions_lighting_base.fxh before it defines BRDF_SHADOW: its foam and leaves
+        // never lie in the shadow of the sun.
+        if (is_117 && u_kind == 1) {
+            shadow = 1.0;
+            clouds = vec2(1.0);
+        }
+#endif
         float sun_ao = mix(1.0, ao, u_sun_ao);
         if (u_bends_light == 1) {
             // CLOSE: the game lights what lies below once, with this normal. Here it is lit already, so its
@@ -2770,6 +2789,9 @@ void drawn() {
         float spec_occ = mix(1.0, combined_occlusion(
             probe_reflections(v_world - v_apart, wn, view_world), 0.5 + 0.5 * ao), u_spec_occ);
         vec3 reflections;
+#ifdef WATER
+        vec4 solid_mirror = u_kind == 1 ? water_mirror(wn, geometric) : vec4(0.0);   // foam and leaves mirror too
+#endif
         // model_glass.fx defines USER_DEFINED_ENV_BRDF_FUNCTION: the glass
         // reflection is the specular cube times lerp(ambient, 0, roughness)
         // (117: GetAmbientLightDiffuse(N); 1800: cLgtAmbient), without the
@@ -2798,6 +2820,10 @@ void drawn() {
                     vec4 own = texture(u_wall_mirror, gl_FragCoord.xy / size);
                     mirrored = mix(mirrored, own.rgb, own.a);
                 }
+#ifdef WATER
+                // SampleSpecular. CLOSE: also of what lies behind another water, where the game asks for the depth.
+                if (u_kind == 1) mirrored = mix(mirrored, solid_mirror.rgb, solid_mirror.a);
+#endif
                 reflections = mirrored * (fres * brdf_lut.x + brdf_lut.y);
             } else {
                 // 1800: cube x (F0 x cLgtAmbient x SO x A + B).
@@ -2830,6 +2856,10 @@ void drawn() {
         if (u_kind != 2) {
             reflections *= env_scale;
         }
+#ifdef WATER
+        // functions_pbr_lighting.fxh:214-242: the mirrored scene takes the place of the finished light of the sky.
+        if (!is_117) reflections = mix(reflections, solid_mirror.rgb, solid_mirror.a);
+#endif
         // model_glass.fx and 1800's model_water.fx:20 set
         // DISABLE_CLUSTERED_SHADING: no local lights.
         bool unlit = u_kind == 2 || (u_kind == 1 && !is_117);
@@ -2935,8 +2965,9 @@ void drawn() {
         // model_water.fx psDefault / 117 psModelWater: the water reflection
         // and sun highlight, then the water/non-water composite. Viewer
         // refraction resolves against the framebuffer through alpha.
-        vec3 sun = normalize(u_sun_dir);
-        float sun_shadow = shadow_pcf(v_world, u_shadow_radius);
+        // GetWaterSunDirectionWS of both games.
+        vec3 sun = normalize(u_game_light != 0 ? u_water_sun : u_sun_dir);
+        float sun_shadow = water_shadow(v_world);
         // 1800 model_water.fx: shadowFinal, bright patches light no more than all of it.
         vec2 water_clouds = cloud_shadow(v_world - v_apart);
         sun_shadow = min(min(sun_shadow, water_clouds.x) * water_clouds.y, 1.0);
@@ -2951,7 +2982,7 @@ void drawn() {
             float ground_depth = texture(u_water_depth, seen).r;
             if (ground_depth < 1.0) {
                 vec4 ground = u_inv_view_proj * vec4(vec3(seen, ground_depth) * 2.0 - 1.0, 1.0);
-                ground_lit = shadow_pcf(ground.xyz / ground.w, u_shadow_radius);
+                ground_lit = water_shadow(ground.xyz / ground.w);
             }
             vec3 game = vec3(-1.0, 1.0, 1.0);   // the package root mirrors X
             behind_water.rgb *= mix(1.0, water_caustic(v_world * game, water_ground.xyz * game,
@@ -3037,7 +3068,7 @@ void drawn() {
                     * water_fresnel;
                 reflected = mix(reflected, mirror_scene.rgb, mirror_scene.a);
             }
-            vec3 half_vec = normalize((u_game_light != 0 ? u_water_sun : sun) + view_world);
+            vec3 half_vec = normalize(sun + view_world);
             float ndh = clamp(dot(normalize(vec3(wn.x, wn.y * WATER_FLATTER, wn.z)), half_vec), 0.0, 1.0);
             float exp_mix = pow(water_gloss, WATER_SHARP_POWER);
             float int_mix = pow(water_gloss, WATER_STRONG_POWER);

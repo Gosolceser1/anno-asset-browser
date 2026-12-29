@@ -18,6 +18,7 @@ uniform bool u_has_cells;           // Anno 117 alone
 uniform int u_cells;                // across, and down
 uniform vec4 u_pieces[4];           // left, top, width and height of each part in the map
 uniform int u_count, u_parts, u_runs;
+uniform int u_most;                 // corners of a draw: all, but for the measurement of `sun_sort::Costs`
 uniform vec4 u_ahead;               // how far a point is before the camera
 uniform float u_lowest;             // how much of the way to the ground the light goes down
 uniform float u_overlap;
@@ -61,6 +62,7 @@ void draws_in(int part, int at) {
     int run = int(things[at].high.w);
     uint to = uint(part * u_count) + counts[u_parts * u_runs + run] + atomicAdd(counts[part * u_runs + run], 1u);
     for (int word = 0; word < 5; word++) draws[5u * to + uint(word)] = given[5 * at + word];
+    draws[5u * to] = min(given[5 * at], uint(u_most));
 }
 void main() {
     int at = int(gl_GlobalInvocationID.x);

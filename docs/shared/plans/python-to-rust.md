@@ -69,6 +69,7 @@ is done.
   - [Scenes](#scenes)
   - [Favourites and recent](#favourites-and-recent)
   - [Drag and drop](#drag-and-drop)
+- [One voice: words that differ from Python on purpose (W14, 2026-12-28)](#one-voice-words-that-differ-from-python-on-purpose-w14-2026-12-28)
 - [The list of keys and the settings (2026-12-27)](#the-list-of-keys-and-the-settings-2026-12-27)
   - [The differences, the largest first](#the-differences-the-largest-first)
   - [A. The rows of the list against what the keys do](#a-the-rows-of-the-list-against-what-the-keys-do)
@@ -537,9 +538,9 @@ of the 208. Python: `format_report` in `package_debug.py`; the numbers behind a 
 | Unresolved/missing entries (20) | Missing (20) | trireme 1, wreck 15 with "×34" behind one that is asked for more often | SAME, other name |
 | Placement anomalies (8) | Without a valid place (20) | never filled | not seen; a unit test has the text of a line |
 | Unmapped shader IDs | Shaders without a name (20) | never filled | not seen |
-| Unresolved normal/metallic/rough/height refs (8) | Pictures that the game does not ship (20) | tunnel 1: the file, the mesh and its material | SAME; Rust names every kind of picture, not four |
+| Unresolved normal/metallic/rough/height refs (8) | Images that the game does not ship (20) | tunnel 1: the file, the mesh and its material | SAME; Rust names every kind of picture, not four |
 | – | Not found for a material (20) | never filled | ONLY IN RUST, not seen |
-| – | Materials without a picture (20) | burial mount 1 | ONLY IN RUST |
+| – | Materials without an image (20) | burial mount 1 | ONLY IN RUST |
 | Hidden by the playing sequence (12) | Hidden while this plays, by name (12) | gunboat 3 (one of them ×6), trireme 8, each with its reason | SAME, other name |
 | Skipped/limited entries (12): effects | Effects that are off, by name (12) | gunboat 14: twelve lines and "… 2 more" | SAME for effects that are off |
 | Skipped/limited entries: ground pictures that draw nothing (`cOpacity 0`) | Known and not drawn yet (12) | birdscat 1, with the reason | MENDED: the picture's own log told it, the report did not |
@@ -1906,6 +1907,28 @@ than 0.25 m is no move; it ends on whole metres) and a part of a model that is t
 suggests itself: a scene file or a .blend dropped on the window could open.
 
 Not checked: how the hints look, where they stand at the edge of a screen, and the hints of the window "Graphics".
+
+## One voice: words that differ from Python on purpose (W14, 2026-12-28)
+
+All texts of the window were read once in one list. "Object" is what is on show, "image" a file of the game on the page Images, "picture" what the view shows
+or saves, "app" this program, "page" one of Assets, Extract and Tools. Three dots stand only where something is asked first. Hints are commands and end with a
+full stop. Changed for that, and other than in Python:
+
+| Where | Python | Rust |
+|---|---|---|
+| Start without a game | "Choose the game folder…" | "Choose game folder…", as in the menu |
+| Extract page, Tools page | "More options…", "More tools…" | without the dots: they open on the same page and ask nothing |
+| Menu, Tools page | "Profiles" | "Profile sizes", as on the Extract page |
+| Tools page | "Report for a bug" | "Write a report", as in the menu |
+| Tools page | "Open last asset trace" | "Open last object trace" |
+| Extract, its menu | "Only its pictures" | "Only its images" (the kept setting has its old name) |
+| Scene, bottom line | "2 assets · … · Shift+drag an asset to move it" | "2 objects · … · Shift+drag an object to move it" |
+| Menu of a row | "Use this folder in the Extract tab" | "Use this folder on the Extract page" |
+| Test the app | "health check: …" | "Test of the app: …" |
+| Tools page, a converter that is not found | "Missing", in red | "Optional", in grey: the app itself works without any of the four (W12) |
+| Open in Blender without rdm4 or texconv | refuses, sends to the Tools tab | opens the finished model and says what is missing (W12); also when only texconv is missing, as the add-on would then import the parts without textures |
+| Help | the manual is the README beside the app | the manual's page on GitHub, "Report a problem", "Download the newest version" (W13) |
+| The bar under the picture | Play or pause alone; one step only by the keys Left and Right | also a button for one step on, that holds there (W17) |
 
 ## The list of keys and the settings (2026-12-27)
 

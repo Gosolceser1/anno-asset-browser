@@ -274,6 +274,13 @@ impl Shown {
         self.renderer.moved(); // the maps are made anew
     }
 
+    /// What of the sun's map is drawn, to see where its time goes.
+    #[cfg(test)]
+    pub fn sun_costs(&mut self, own: anno_render::sun_sort::Costs) {
+        self.renderer.sun_costs = own;
+        self.renderer.moved();
+    }
+
     #[cfg(test)]
     pub fn told_of_wind(&self) -> Vec<String> {
         let gl = self.renderer.gl();
@@ -1494,7 +1501,13 @@ impl Shown {
         if let Some(lamps) = &mut self.lamps {
             let (living, now) = (self.living.as_ref(), self.lived);
             let place_of = |own: &_| living?.where_is(own, now, bones);
-            lamps.take(self.renderer.gl(), now, &self.hour, self.cut.as_ref(), place_of);
+            // A hologram has its lamps where it is real already.
+            let (cut, scan) = (self.cut.as_ref(), self.scan.as_ref());
+            let is_there = |place| {
+                cut.is_none_or(|own| own.left(place) >= 0.0)
+                    && scan.is_none_or(|own| own.left(place) >= 0.0)
+            };
+            lamps.take(self.renderer.gl(), now, &self.hour, is_there, place_of);
         }
     }
 

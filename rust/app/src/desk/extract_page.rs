@@ -168,7 +168,7 @@ impl Page<'_> {
         let text = if own.is_on(TRIAL) { "Start trial run" } else { "Start extraction" };
         line.put(Kind::Accent, text, unless_busy(Act::Start));
         line.left += 6;
-        let text = if now.has_more { "Fewer options" } else { "More options…" };
+        let text = if now.has_more { "Fewer options" } else { "More options" };
         line.put(Kind::Button, text, Some(Does::MoreOptions));
         if now.has_more {
             line.end(Kind::Button, "Folder sizes", unless_busy(Act::FolderSizes));
