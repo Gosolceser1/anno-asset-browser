@@ -7,7 +7,7 @@ use anno_cloth::mesh::Sheet;
 use anno_cloth::strips::ORDER;
 use anno_files::cfg::Place;
 use anno_files::cloth::ropes::Ropes;
-use anno_files::cloth::{Rules, Sheet as Says};
+use anno_files::cloth::{Marks, Rules, Sheet as Says};
 use anno_files::game::Game;
 use anno_files::hurt::Hurt;
 use anno_files::parts::{Kind, Part, Parts};
@@ -77,14 +77,14 @@ fn leaders(all: &[Part], rules: &Rules) -> Vec<usize> {
 }
 
 /// The sheet of each mesh of *model*, split so often; None: it has no colours, or nothing of it is free.
-fn sheets(model: &rdm::Model, limits: &[f64], most: u32) -> Vec<Option<Arc<Sheet>>> {
+fn sheets(model: &rdm::Model, limits: &[f64], own: (&Marks, u32)) -> Vec<Option<Arc<Sheet>>> {
     let each = model.meshes.iter().map(|mesh| {
         if mesh.colors.len() < mesh.positions.len() {
             return None;
         }
         let positions: Vec<_> = mesh.positions.iter().map(|own| own.map(f64::from)).collect();
         let triangles: Vec<[u32; 3]> = mesh.indices.as_chunks().0.to_vec();
-        let own = Sheet::of(&positions, &triangles, &mesh.colors, limits, most);
+        let own = Sheet::of(&positions, &triangles, &mesh.colors, limits, own);
         (own.pinned.len() < own.rest.len()).then(|| Arc::new(own))
     });
     each.collect()
@@ -113,7 +113,7 @@ impl Loom {
             found.all.iter().filter(is_cloth).map(|own| &own.mesh[..]).collect();
         let models: Vec<_> = names.into_iter().filter_map(|own| Some((own, mesh(own)?))).collect();
         let limits = rules.limits();
-        let most = rules.tears.most;
+        let own = (&rules.marks, rules.tears.most);
         // Each as fine as it may be when it is the only one near (0x141d8859d). What all together may
         // cost, and which of the coarser ones is stepped, `swings` minds in each step (0x141d865a5,
         // 0x14acd6350).
@@ -124,7 +124,7 @@ impl Loom {
         };
         let (mut fine, mut left) = (HashMap::new(), models.clone());
         for level in (0..=limits.len()).rev() {
-            let now = Self::cut(&left, &limits[..level], most);
+            let now = Self::cut(&left, &limits[..level], own);
             fine.extend(now.into_iter().filter(|own| !is_dear(&own.1, level)));
             left.retain(|own| !fine.contains_key(own.0));
             if left.is_empty() {
@@ -159,13 +159,13 @@ impl Loom {
     fn cut<'a>(
         models: &[(&'a str, Rc<rdm::Model>)],
         limits: &[f64],
-        most: u32,
+        held: (&Marks, u32),
     ) -> HashMap<&'a str, Vec<Option<Arc<Sheet>>>> {
         let cores = std::thread::available_parallelism().map_or(1, |own| own.get().div_ceil(2));
         let all: Vec<(&str, &rdm::Model)> = models.iter().map(|own| (own.0, &*own.1)).collect();
         std::thread::scope(|scope| {
             let share = |own: &[(&'a str, &rdm::Model)]| -> Vec<_> {
-                own.iter().map(|own| (own.0, sheets(own.1, limits, most))).collect()
+                own.iter().map(|own| (own.0, sheets(own.1, limits, held))).collect()
             };
             let shares = all.chunks(all.len().div_ceil(cores).max(1));
             let works: Vec<_> = shares.map(|own| scope.spawn(move || share(own))).collect();

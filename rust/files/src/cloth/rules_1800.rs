@@ -2,7 +2,7 @@
 //! its forces 0x141d86930, its passes 0x141cf0d80 and 0x141c83590, the frame 0x141d863b0, the levels 0x141d88420 and
 //! 0x141c7fe80, the shapes 0x141c85842 and 0x141c89181, the simulations that pieces share 0x141e506c5.
 //! Docs: ANNO1800-04-RDM-MESH-SKELETON.md, section 8.
-use super::{Blowing, Gust, Rules, Tears};
+use super::{Blowing, Gust, Marks, Rules, Tears};
 use crate::game::Which;
 use crate::operands::{loads, place, written};
 use crate::program::Program;
@@ -75,6 +75,7 @@ pub(super) fn read(program: &Program) -> Option<Rules> {
         // mov dword ptr [rsi+48h], shared
         shared: whole(0x1_41E5_06C5, "c74648????????488bc64883c450", 3)? as usize,
         tears: tears(program)?,
+        marks: Marks::read_1800(program)?,
         own_until: own_until(program)?,
     })
 }
