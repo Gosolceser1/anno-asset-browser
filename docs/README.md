@@ -310,7 +310,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 
 | File | Title | Lines |
 |---|---|---|
-| [`manual.md`](shared/manual.md) | Anno Asset Browser: the manual | 1,015 |
+| [`manual.md`](shared/manual.md) | Anno Asset Browser: the manual | 1,052 |
 
 ### `shared/audits/`
 
