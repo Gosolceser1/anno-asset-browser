@@ -606,6 +606,22 @@ plants burn, items, and where power reaches. `Helps.needs_power` marks what stan
 a number. Anno 117 has silos too (`FunctionalEffect`, `BuildingBuff` 77960: 100 points and one more every third cycle), but how its exe
 adds them up was not read again: `Helps` is empty there.
 
+**Which cart brings the goods (2026-12-29, both games, `rust/files/src/carts.rs`; for the scene of a chain, `chain_scene.rs`).**
+`Chains.carts.of(building, region, To::Consumer, has_power)` gives the vehicles with their weights, how many carts, the load, the speed, and in Anno 1800
+the seconds of loading and unloading. `Chains::regions(chain)` gives the regions whose menu has a chain.
+- The way: `LogisticNode/TransporterAsset` -> `Transporter7/FeedbackType` -> the region's `FeedbackDescription` -> `TransporterClasses` -> `UnitAssets` -> `CfgPath`.
+  No asset names 2001096, the description of Moderate and of Roman: the template `Region` does, in both games.
+- A vehicle without a `RelativeProbability` has 100 (`DefaultContainerValues` of `TrafficFeedbackClass`). So a warehouse of Anno 117 has the ox cart 30 to 100.
+- **Anno 1800 has several carts for one building** (0x1410eebf0, the asset number for a kind of cart; called where a cart is made, 0x1410f3a41; found again by the text
+  "Create new transporter type {}"; read 2026-12-29): kind 0, `TransporterAsset`, goes to a consumer (0x140d4d4fb), `TransporterCountMax` of them (0x1410ef959); kind 1,
+  `FactoryBase/WarehouseTransporterAsset`, always one (0x1410ef917), goes to a warehouse, but only from a building that has consumers assigned (0x140d4dea9), else kind 0 goes there, too
+  (0x140d4dfce); kind 2 is `TrainAsset`. With power and `BoostedByIndustrialization` kinds 0 and 1 are `TransporterIndustrializationFactory` and
+  `TransporterIndustrializationWarehouse` (0x1410eecca, 0x1410eec49): cars and scooters, loaded in 2 seconds and not in 20.
+- Anno 117 has none of these tags but `TransporterAsset`; how it sends its carts was not read.
+- CHECKED: all 115 and 129 chains. Every building that hands goods on has a cart with a file that is there, in each region of its chain, but the oil refineries
+  (`TransporterCountMax` 0: by rail) and the obsidian of Anno 117 (145102, a good and no building). 110 chains of Anno 1800 stand in one region, 4 in two, 1 in more; those of Anno 117 in one.
+- NOT read: how one of several vehicles is drawn, the unit of `TransporterSpeed`, and `LoadingTimeModifier` (0 for one module, 8027; else 1).
+
 (Before 2026-12-28:) **NOT in the data:** how many buildings of one step feed one of the next. A chain has no numbers. The amounts and the seconds of both sides are given; what else counts
 (how many modules stand, how much of the ground is free, electricity, items) the game works out, and that was not read. Also not told: where the
 buildings stand to each other, and what is locked by a tier or a DLC. **Update 2026-12-28 (job 108):** confirmed no count/ratio tag exists
