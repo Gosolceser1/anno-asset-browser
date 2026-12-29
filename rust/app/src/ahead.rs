@@ -137,16 +137,13 @@ fn all(shelf: &Shelf, place: Place, opened: u32) -> Result<(u32, bool), String> 
     let burnt = is_1800.then(|| anno_render::burnt::text(&shelf.game).ok()).flatten();
     let mut is_all = true;
     let mut begins = Some((shelf.which(), lamps.as_ref(), burnt.as_deref()));
-    while scene.builds_ahead(begins.take()) {
+    // The user's object goes first.
+    let goes_on = || opening_times::many() == opened && is_chosen(shelf.which());
+    while is_all && scene.builds_ahead(begins.take()) {
         thread::sleep(LOOKS);
-        if opening_times::many() != opened || !is_chosen(shelf.which()) {
-            is_all = false; // the user's object goes first
-            break;
-        }
+        is_all = goes_on();
     }
-    if is_all {
-        scene.draw_plans()?;
-    }
+    let is_all = is_all && scene.draw_plans(goes_on)?;
     Ok((anno_render::program::spent().programs - before, is_all))
 }
 
