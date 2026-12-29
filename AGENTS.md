@@ -286,6 +286,8 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
   one small PNG in `reports/screenshots/<mail name>/`; `reports/README.md` says what lies where. In `docs/` every file stands in the
   list "Every file" of `docs/README.md` (the main chat writes that list anew when a file comes or goes), and a link that leads
   nowhere is mended or says so.
+  **All chats together never over 100 GB in Temp** (user, 2026-12-28: "if you hit 100GB then clear up space and keep what you need to
+  continues"): the main chat measures; at that line every chat clears at once and keeps only what its work in hand needs.
   No second copy of a source tree, an exe or game data. Nothing of a chat in the main folder besides its worktree (`reports/` is for what the user reads), in
   `AppData/Local` or on the Desktop. Measure before each build (`du -sm`); the main chat measures all every half hour and names who is
   over. Lost anyway: your chat's own record (`<chat id>.jsonl` in that `projects` folder) holds every file you wrote.
