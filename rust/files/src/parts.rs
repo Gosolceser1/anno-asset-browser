@@ -14,8 +14,8 @@ use std::sync::Arc;
 
 use crate::audience::{self, Audience, Row};
 use crate::cfg::{Joint, Node, Place, product, resolved};
-use crate::cloth::furling_1800::Furling;
-use crate::cloth::{Sheet, sails_117, sails_1800};
+use crate::cloth::furling::Furling;
+use crate::cloth::{Sheet, furling_117, furling_1800, sails_117, sails_1800};
 use crate::emitter::{self, Emitter, Growth};
 use crate::game::{Game, Which};
 use crate::gate::{Gate, shaded};
@@ -31,7 +31,7 @@ use crate::phases;
 use crate::probes::Standing;
 use crate::program::Program;
 use crate::rdm;
-use crate::sequence::{Play, Run, Script, Sequences, State};
+use crate::sequence::{Play, Run, Script, Sequences, State, Turns};
 use crate::shaders::Class;
 use crate::turning::{Turn, Whole};
 
@@ -305,6 +305,7 @@ pub fn whole(cfg: &str, around: &Around, wish: &Wish, game: &Game) -> Parts {
         shows_all: false,
         handed: None,
         is_guess: false,
+        was: (None, false),
         needs: Vec::new(),
         sails: None,
         found: Parts::default(),
@@ -468,12 +469,21 @@ struct Above {
     is_held: bool,
     /// The draw flags that a FILE hands on (`sails_117`, `sails_1800`).
     flags: u32,
+    /// None: it did not play anything else just now.
+    before: Option<Before>,
     /// A file above it, or its own, lets nothing throw a shadow.
     casts_none: bool,
     /// By whose distance from the camera its parts grow.
     whole: Arc<Whole>,
     /// Anno 1800: the object is a ruin, and what a FILE names with it: 0x141ca0e41 to 0x141ca0e5d.
     is_ruin: bool,
+}
+
+/// What an entry had in the sequence before (`Turns::From`).
+#[derive(Clone, Default)]
+struct Before {
+    state: Option<State>,
+    flags: u32,
 }
 
 /// Somebody whose files are walked.
@@ -511,6 +521,8 @@ struct Walk<'a> {
     /// Nobody said that the game starts this one, it is our choice. A file without it then plays what it opens with, so
     /// that nothing is missing for a guess of ours.
     is_guess: bool,
+    /// Both of these in the sequence before (`Turns::From`).
+    was: (Option<i64>, bool),
     /// What the hidden entries wait for.
     needs: Vec<u32>,
     /// Asked for once.
@@ -525,6 +537,7 @@ struct Here<'a> {
     /// In how many other files it is.
     depth: usize,
     state: Option<State>,
+    before: Option<Before>,
     /// The MODEL entries that are not drawn, and where the others are in the list.
     undrawn: HashSet<u32>,
     hosts: HashMap<u32, usize>,
@@ -579,6 +592,11 @@ impl Here<'_> {
         own.gates.extend(Gate::of(entry, self.state.as_ref(), own.shade.is_some()));
         own.shade = shaded(own.shade, entry, self.state.as_ref(), parent.shows_all);
         own.flags |= entry.flags(sails_117::STEP, self.raised(entry));
+        own.before = self.before.clone().map(|before| {
+            let raised = before.state.as_ref().map_or(0, |state| state.first(entry.need()));
+            let above = parent.before.as_ref().map_or(0, |own| own.flags);
+            Before { flags: above | entry.flags(sails_117::STEP, raised), ..before }
+        });
         own
     }
 }
@@ -723,10 +741,12 @@ impl Walk<'_> {
                 continue;
             }
             let file = self.game.loaded_cfg(&file);
-            let handed = (self.handed, self.is_guess);
-            (self.handed, self.is_guess) = (self.begun(&file), false);
+            let handed = (self.handed, self.is_guess, self.was);
+            let before = self.play_before().and_then(|own| self.begun(&file, self.was.0, &own));
+            let now = self.begun(&file, self.handed, &self.wish.play);
+            (self.handed, self.is_guess, self.was) = (now, false, (before, false));
             self.walk(&file, &above, 1);
-            (self.handed, self.is_guess) = handed;
+            (self.handed, self.is_guess, self.was) = handed;
         }
         if let Some(people) = self.around.people {
             self.people(people);
@@ -739,31 +759,44 @@ impl Walk<'_> {
     /// Known is the number that was asked for, by the game's files or in the player bar, and in Anno 117 that which the
     /// files say an object opens with (`Play::preferred`). In Anno 1800 it is ours to show a building at work.
     fn hands(&mut self, cfg: &str) {
-        let is_117 = self.is_117();
-        let Some(file) = self.file(cfg) else {
-            (self.handed, self.is_guess) = (None, false);
-            return;
+        let file = self.file(cfg);
+        let handed = |play: &Play| {
+            file.as_ref().map_or((None, false), |file| self.handing(file, play))
         };
-        let plays = file.sequences.playing(&self.wish.play).and_then(|own| own.sequence);
-        let play = &self.wish.play;
+        let was = self.play_before().map_or((None, false), |own| handed(&own));
+        ((self.handed, self.is_guess), self.was) = (handed(&self.wish.play), was);
+    }
+
+    /// The same for that *play*, and whether it is a guess.
+    fn handing(&self, file: &File, play: &Play) -> (Option<i64>, bool) {
+        let is_117 = self.is_117();
+        let plays = file.sequences.playing(play).and_then(|own| own.sequence);
         let is_said = |id: i64| {
             play.sequence == Some(id) || is_117 && play.preferred.iter().any(|own| own.contains(&id))
         };
-        self.is_guess = !plays.is_some_and(is_said);
-        self.handed = plays.or_else(|| file.sequences.hands(&self.wish.play).filter(|_| !is_117));
+        let is_guess = !plays.is_some_and(is_said);
+        (plays.or_else(|| file.sequences.hands(play).filter(|_| !is_117)), is_guess)
+    }
+
+    /// What the object was asked to play before (`Turns::From`).
+    fn play_before(&self) -> Option<Play> {
+        match self.wish.play.turns? {
+            Turns::From(sequence) => Some(Play { sequence, ..self.wish.play.clone() }),
+            Turns::After(_) => None,
+        }
     }
 
     /// What an object that an asset puts on this one plays, and hands to its own files: in Anno 1800 the same if it has
     /// it, else, and in Anno 117, what it opens with. It is no file of the object, so the rule of those
     /// (`Sequences::handed`) is not its. How the games start it is not read.
-    fn begun(&mut self, cfg: &str) -> Option<i64> {
+    fn begun(&mut self, cfg: &str, handed: Option<i64>, play: &Play) -> Option<i64> {
         let file = self.file(cfg)?;
         let sequences = &file.sequences;
         let is_there = |id: &i64| sequences.all.iter().any(|own| own.id == *id);
         let is_117 = self.is_117();
-        let sequence = self.wish.play.sequence.filter(|_| is_117);
-        let play = Play { sequence, ..self.wish.play.clone() };
-        self.handed.filter(|own| !is_117 && is_there(own)).or_else(|| sequences.playing(&play)?.sequence)
+        let sequence = play.sequence.filter(|_| is_117);
+        let play = Play { sequence, ..play.clone() };
+        handed.filter(|own| !is_117 && is_there(own)).or_else(|| sequences.playing(&play)?.sequence)
     }
 
     /// Put the people of every file that was walked on it.
@@ -943,9 +976,15 @@ impl Walk<'_> {
     }
 
     /// The state in which the entries of a file are shown.
-    fn state(&self, cfg: &str, file: &File, above: Option<&State>, depth: usize) -> Option<State> {
-        let play = &self.wish.play;
-        let own = match self.handed.filter(|_| depth > 0) {
+    fn state(
+        &self,
+        (cfg, file): (&str, &File),
+        above: Option<&State>,
+        depth: usize,
+        play: &Play,
+        (handed, is_guess): (Option<i64>, bool),
+    ) -> Option<State> {
+        let own = match handed.filter(|_| depth > 0) {
             _ if self.acting.is_some() => self
                 .acting
                 .as_ref()
@@ -953,7 +992,7 @@ impl Walk<'_> {
             Some(handed) => {
                 let own = file.sequences.handed(handed, play);
                 let opens = || file.sequences.playing(&Play { sequence: None, ..play.clone() });
-                if self.is_guess && own.as_ref().is_some_and(|own| own.is_idle) { opens() } else { own }
+                if is_guess && own.as_ref().is_some_and(|own| own.is_idle) { opens() } else { own }
             }
             None => file.sequences.playing(play),
         };
@@ -1019,13 +1058,20 @@ impl Walk<'_> {
         let dark =
             (!lets && !above.casts_none).then(|| Above { casts_none: true, ..above.clone() });
         let above = dark.as_ref().unwrap_or(above);
-        let state = self.state(cfg, &file, above.state.as_ref(), depth);
+        let play = &self.wish.play;
+        let state = self.state((cfg, &file), above.state.as_ref(), depth, play, (self.handed, self.is_guess));
         if self.acting.is_none() && self.walked.insert(cfg.into()) {
             let plays = state.as_ref().and_then(|own| own.sequence);
             self.found.timed.push(Timed { object: 0, cfg: cfg.into(), plays });
         }
-        let mut here =
-            Here { cfg, above, depth, state, undrawn: HashSet::new(), hosts: HashMap::new() };
+        let play = self.play_before().filter(|_| self.acting.is_none());
+        let before = play.map(|play| {
+            let own = above.before.clone().unwrap_or_default();
+            let state = self.state((cfg, &file), own.state.as_ref(), depth, &play, self.was);
+            Before { state, ..own }
+        });
+        let (undrawn, hosts) = (HashSet::new(), HashMap::new());
+        let mut here = Here { cfg, above, depth, state, before, undrawn, hosts };
         if !above.is_effect {
             self.models(&file, &mut here);
             self.decals(&file, &here);
@@ -1181,9 +1227,7 @@ impl Walk<'_> {
             let mut below = here.below(entry, here.above, place);
             below.ground.carries |= follows;
             let sail = self.sail(below.flags);
-            let is_sail = is_cloth && self.game.which == Which::Anno1800;
-            let turns = self.wish.play.turns.filter(|_| is_sail);
-            let furls = turns.and_then(|after| self.furls(sail?, &mesh.0, after));
+            let furls = is_cloth.then(|| self.furls(sail, &below, &mesh.0)).flatten();
             if furls.is_none() && is_cloth && self.is_taken_in(sail, &mesh.0) {
                 self.found.hidden += 1;
                 self.tells((number, entry), here, Unseen::TakenIn);
@@ -1291,17 +1335,30 @@ impl Walk<'_> {
     /// FOUND.
     fn furls(
         &mut self,
-        (flags, bits): (u32, sails_117::Bits),
+        sail: Option<(u32, sails_117::Bits)>,
+        below: &Above,
         mesh: &str,
-        after: f64,
     ) -> Option<Furling> {
-        let after = (flags & bits.taken_in != 0).then_some(after);
-        if after.is_none() && flags & bits.own_wind == 0 {
-            return None;
-        }
+        let (after, bits) = match self.wish.play.turns? {
+            Turns::After(after) => {
+                let (flags, bits) = sail?;
+                let after = (flags & bits.taken_in != 0).then_some(after);
+                (after.is_some() || flags & bits.own_wind != 0).then_some((after, bits))?
+            }
+            Turns::From(_) => {
+                let before = below.before.as_ref()?.flags;
+                let (_, bits) = self.sail(before | below.flags)?;
+                let [before, now] = [before, below.flags].map(|own| own & bits.taken_in != 0);
+                (before != now).then_some((now.then_some(0.0), bits))?
+            }
+        };
         let ends = bits.line(&rdm::read(&self.game.bytes(mesh).ok()?, false).ok()?)?;
         let read = Program::open(&self.game.exe()).ok();
-        let own = read.and_then(|exe| Furling::new(ends, after, &exe));
+        let numbers = match self.game.which {
+            Which::Anno1800 => furling_1800::numbers,
+            Which::Anno117 => furling_117::numbers,
+        };
+        let own = read.and_then(|exe| Furling::new(ends, after, numbers(&exe)?));
         if own.is_none() && !self.found.missing.iter().any(|own| own == NO_FURLING) {
             self.found.missing.push(NO_FURLING.into());
         }

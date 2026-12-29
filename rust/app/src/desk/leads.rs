@@ -672,6 +672,45 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn no_two_rows_read_the_same_whatever_is_listed() {
+        let mut alike = 0;
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(folder.as_ref()).unwrap();
+            for ((name, endings), hides_low) in
+                KINDS.iter().flat_map(|own| [(own, true), (own, false)])
+            {
+                let endings = endings.iter().map(|own| own.to_string()).collect();
+                let limits =
+                    Limits { endings, folder: String::new(), archive: String::new(), hides_low };
+                let leads = all(&shelf, "", &limits);
+                let mut rows = HashMap::<(&str, String), Vec<&Lead>>::new();
+                for own in &leads {
+                    let shown = if own.section == OTHERS {
+                        row(&shelf, &own.files[0], &own.label)
+                    } else {
+                        own.name.clone()
+                    };
+                    rows.entry((&own.section, shown)).or_default().push(own);
+                }
+                let twice: Vec<_> = rows.iter().filter(|own| own.1.len() > 1).collect();
+                let many: usize = twice.iter().map(|own| own.1.len()).sum();
+                println!(
+                    "{:?}, {name}, simpler copies {}: {} rows, {many} read like another",
+                    shelf.which(),
+                    if hides_low { "hidden" } else { "shown" },
+                    leads.len()
+                );
+                for ((section, shown), own) in twice.iter().take(3) {
+                    println!("  {section}: {shown}: {} and {}", own[0].files[0], own[1].files[0]);
+                }
+                alike += many;
+            }
+        }
+        assert_eq!(alike, 0);
+    }
+
+    #[test]
     fn a_loose_file_is_found_by_what_its_row_shows() {
         let file = "data/dlc01/graphics/roman/institution_01/maps/institution_01_lod2_diff_0.dds";
         let has = |asked: &str| Query::of(asked).unwrap().has(file);
