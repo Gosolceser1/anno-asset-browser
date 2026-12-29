@@ -216,7 +216,9 @@ impl Plans {
             let look = look.unwrap_or(Look::Plan);
             let [high, longest] = self.size;
             let foot = 0.0;
-            self.now = Some(Planned { look, time, color, foot, high, longest, clock, unshaded });
+            let is_117 = self.is_117;
+            self.now =
+                Some(Planned { look, time, color, foot, high, longest, clock, unshaded, is_117 });
         }
         (self.plays.is_some(), before != self.now)
     }

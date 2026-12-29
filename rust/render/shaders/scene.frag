@@ -1528,7 +1528,7 @@ vec4 hologram(vec3 at, vec3 wall, vec3 normal, vec3 to_eye) {
 }
 
 uniform vec4 u_plan;            // a building as the games plan it (planned.rs): look, time, foot, half its height
-uniform vec4 u_plan_more;       // half its longest side, clock, how bright what has no light is
+uniform vec4 u_plan_more;       // half its longest side, clock, how bright what has no light is, 1 in Anno 117
 uniform vec4 u_plan_color;
 uniform sampler2D u_wind_noise; // cNoiseTex2 (noise01)
 // Anno 117, functions_pbr.fxh DAMAGE_DIRT: brown and dull by the hit points that are gone.
@@ -1570,7 +1570,9 @@ vec4 planned(vec3 lit, vec4 tex, vec3 wall) {
     } else {
         bool is_built = u_plan.x < 3.5;
         vec2 place = vec2(-v_world.x, v_world.z);       // the package root mirrors the game's x
-        float light = 0.2 + dot(tex.rgb, vec3(0.33)) * 0.8;
+        // Anno 117 samples the picture as sRGB for it (.._SRGB), Anno 1800 takes it as it is stored.
+        vec3 shown = u_plan_more.w > 0.5 ? pow(max(tex.rgb, vec3(0.0)), vec3(SURFACE_STORED)) : tex.rgb;
+        float light = 0.2 + dot(shown, vec3(0.33)) * 0.8;
         float up = clamp((v_world.y - u_plan.z) / (u_plan.w * 1.8), 0.0, 1.0);
         float high = pow(up, is_built ? 0.7 : 0.6);
         float noise = texture(u_wind_noise, place * (is_built ? 1.2 : 1.3)

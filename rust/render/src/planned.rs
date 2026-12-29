@@ -42,6 +42,8 @@ pub struct Planned {
     pub clock: f64,
     /// By what a colour without light is multiplied (GetUnshadedExposureFactor of Anno 117).
     pub unshaded: f64,
+    /// Which ghost.fx draws it: that of Anno 117, or that of Anno 1800.
+    pub is_117: bool,
 }
 
 impl Planned {
@@ -50,7 +52,8 @@ impl Planned {
         let Some(own) = own else { return vec![four("u_plan", [0.0; 4])] };
         let look = 1 + own.look as i32;
         let parts = [f64::from(look), own.time, own.foot, own.high].map(|own| own as f32);
-        let more = [own.longest, own.clock, own.unshaded, 0.0].map(|own| own as f32);
+        let more =
+            [own.longest, own.clock, own.unshaded, f64::from(own.is_117)].map(|own| own as f32);
         vec![four("u_plan", parts), four("u_plan_more", more), four("u_plan_color", own.color)]
     }
 }
@@ -157,7 +160,14 @@ mod tests {
             longest: 3.0,
             clock: 7.0,
             unshaded: 1.0,
+            is_117: true,
         };
+        let more = |own: Planned| Planned::settings(Some(&own))[1].1.clone();
+        assert_eq!(more(own), Value::Floats(4, vec![3.0, 7.0, 1.0, 1.0]));
+        assert_eq!(
+            more(Planned { is_117: false, ..own }),
+            Value::Floats(4, vec![3.0, 7.0, 1.0, 0.0])
+        );
         assert_eq!(Planned::settings(Some(&own))[0].1, Value::Floats(4, vec![4.0, 0.5, 0.0, 2.0]));
         assert_eq!(Planned::settings(None).len(), 1);
         let held = Planned { look: Look::Held, ..own };
