@@ -85,26 +85,6 @@ impl Scene {
         done
     }
 
-    /// Some pictures of each look that its game has for what is planned: the driver builds for these too (`ahead`).
-    /// Whether it came to its end: it stops where *goes_on* says no.
-    pub fn draw_plans(&mut self, goes_on: impl Fn() -> bool) -> Result<bool, String> {
-        const PICTURES: u32 = 40; // of each show: none of its looks lasts so short that it is missed
-        let whole = self.pieces.whole();
-        for name in crate::planned::NAMES {
-            let Some(seconds) = self.model.plans(name, 0.0, [whole.low, whole.high]) else { continue };
-            self.model.waits_for_plan();
-            for at in 0..PICTURES {
-                if !goes_on() {
-                    return Ok(false);
-                }
-                self.model.goes_on_planned(seconds * f64::from(at) / f64::from(PICTURES));
-                self.draw()?;
-            }
-            self.model.ends_plan();
-        }
-        Ok(true)
-    }
-
     fn draws(&mut self) -> Result<(), String> {
         let size = self.camera.size.map(|own| own as i32);
         if size.contains(&0) {
