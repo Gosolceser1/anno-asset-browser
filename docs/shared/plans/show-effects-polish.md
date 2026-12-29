@@ -1234,6 +1234,8 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
    fences and fields with a drawn border. Open, `files`: everything that is mounted on or under a building or a field without a joint (the quay of the coast, fences) lies in the middle of any scene: `parts.rs`, `Walk::start` takes `mount.place` without
    `around.place`.) `rust/app/src/chain_scene.rs` (new, `shows`): takes `Chains::whole` and lays out the buildings by stages, those who deliver behind those who take, by the size of their boxes with room for a
    road. Each building with its fields. Seen with `--chain <number>` in a picture. Test for both games: nothing stands in something else, the count is that of `Stage.many`.
+   Later (main, 2026-12-29): the grid ends a few tiles round the scene with the fade of the game (`picture.rs` `under_all`: `PAST` is too far); the first view comes from the side on which
+   the tallest building stands behind the others.
 2. **It is alive.** (Done with it: workers walk and smoke rises; looked at in one chain of Anno 1800, in Anno 117 only counted that the picture changes within a second.) All work, as each already does in its own model.
 3. **The good goes.** One cart for each hand-over: loaded where it is made, along the road, unloaded, back empty. Its file, load and speed by the way in the table.
    What it stands on (jobs 126 to 133, read again in both exes by `checks`, 226df01, 2026-12-29; the addresses are there):
