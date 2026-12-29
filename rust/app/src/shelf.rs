@@ -15,6 +15,7 @@ use anno_files::plans::Rules;
 use anno_files::quality;
 use anno_files::regions::{Regions, Why};
 use anno_files::scene::Stand;
+use anno_files::work_area::Areas;
 use anno_sound::names::Names;
 
 use crate::card_facts::CardFacts;
@@ -58,6 +59,8 @@ pub struct Shelf {
     modules: OnceLock<Result<Modules, String>>,
     /// Where they stand beside their building, each source once it is asked for: `farms::layouts`.
     pub layouts: Layouts,
+    /// The ground that buildings work on, once one of them is asked for.
+    areas: OnceLock<Result<Areas, String>>,
     /// The graphics settings, as the game has them and as they were changed here.
     pub graphics: Mutex<Graphics>,
     /// The options menus of the game, once they have been read.
@@ -130,6 +133,7 @@ impl Shelf {
             thrown,
             modules,
             layouts: Layouts::default(),
+            areas: OnceLock::new(),
             graphics,
             menus,
             plans,
@@ -317,6 +321,11 @@ impl Shelf {
                 .inspect_err(|why| say(&format!("NOT FOUND: the modules of buildings: {why}")))
         };
         self.modules.get_or_init(read).as_ref().map_err(String::as_str)
+    }
+
+    /// The ground that buildings of this game work on; read once.
+    pub fn areas(&self) -> Result<&Areas, &str> {
+        self.areas.get_or_init(|| Areas::read(&self.game)).as_ref().map_err(String::as_str)
     }
 
     /// How buildings of this game break; read once.

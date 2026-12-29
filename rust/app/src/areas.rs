@@ -3,7 +3,7 @@
 use anno_files::markers::{BUILDS, Markers};
 use anno_files::mounts::Mount;
 use anno_files::planted::Planted;
-use anno_files::work_area::{Areas, Tile, Trees, is_whole};
+use anno_files::work_area::{Tile, Trees, is_whole};
 use anno_render::ground;
 
 use crate::dice::Dice;
@@ -50,7 +50,7 @@ fn wood(planted: &Planted, trees: &Trees, tiles: &[Tile], dice: &Dice) -> Vec<Mo
 /// That building with its area, for --area and for a test.
 pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
     let game = &shelf.game;
-    let areas = Areas::read(game)?;
+    let areas = shelf.areas()?;
     let area = areas.of(cfg).ok_or_else(|| format!("NOT FOUND: a work area of {cfg}"))?;
     let markers = Markers::read(cfg, game);
     let whole = is_whole(&markers).ok_or_else(|| format!("NOT FOUND: the tiles of {cfg}"))?;
