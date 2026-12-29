@@ -73,7 +73,7 @@ Property instance (CPropertyFreeAreaProductivity):
 ```
 workers = ceil(MaxWorkerAmount(+mods) * productivity)
 if target trees > trees: workers += AdditionalWorkerForForestation
-if no free tiles are queued: workers *= 2? (the list at +0x70 == +0x78 doubles the count; INFERRED)
+if no free tiles are queued: workers *= 2? (the list at +0x70 == +0x78 doubles the count; INFERRED) — **WRONG, 2026-12-29 (job 121): doubles when the free-tile list is NON-empty (`0x140d5f498`); see cloth-and-plants.md Job 121.**
 worker i starts at now + 2000 ms * i + random(0..WorkerPause)
 ```
 
@@ -113,12 +113,12 @@ Getter callers:
 - Built in `sub_140d61db0` and in the productivity tick: a bitmask of side 2R+1, one bit per tile inside the circle `dx² + dz² <= R²` (with a half-tile offset when the building centre is not on a whole tile).
 - Fields on the property: +0x48 grid, +0x50 width, +0x54 height, +0x58 row stride (32-bit words), +0x60 bits.
 - It is sized from R, so there is no fixed grid limit; the work per tick grows with R².
-- A tile is left out when it lies within a neighbouring free-area building's circle (`r_other² >= distance²`) and that building was placed first.
+- A tile is left out when it lies within a neighbouring free-area building's circle (`r_other² >= distance²`) and that building was placed first. — **WRONG, 2026-12-29 (job 119): same-type overlapping areas share a tile as `1/(1+cover)`; a higher-Prio different FreeAreaType takes the tile (lower area skips it); equal/lower-Prio different types do not interact; "placed first" is not the rule (`q[obj+0x28]` compare is stored but not read for the count); see ANNO1800-OBJECT-STATE-MAP.md Job 119.**
 
 ## Productivity (`sub_140d5ca40`, end of the function)
 
 ```
-area%   = good tiles * 100 / tiles in circle
+area%   = S * 100 / tiles in circle   # S = sum 1/(1+cover) over free land cells, added before tree tests; WRONG old line was "good tiles * 100 / tiles in circle" if good meant tree count +0x1c (job 119, 2026-12-29)
 needed% = NeededAreaPercent (+0x14) + additive modifiers (sub_1422471d0, item effect 0x338) + arg15
 if area% >= needed%: productivity = 1.0
 elif area% > 0:      productivity = Min + (1 - Min) * area% / needed%     (Min = +0x18)
