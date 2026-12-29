@@ -2618,6 +2618,7 @@ impl State {
             let told = move |done: usize, all: usize| hears.tell(News::Reads(which, done, all));
             let shelf = Shelf::read_told(&folder, &told).map(Arc::new);
             let own = shelf.as_ref().ok().cloned();
+            let opened = crate::opening_times::many();
             reporter.tell(News::Shelf(which, shelf));
             if let Some(own) = own {
                 own.whole.get_or_init(|| {
@@ -2625,7 +2626,7 @@ impl State {
                     (limits, Arc::new(all))
                 });
                 reporter.tell(News::Listed(which));
-                crate::ahead::begins(&own, caches::folder());
+                crate::ahead::begins(&own, caches::folder(), opened);
                 // Nobody waits for this one.
                 own.owners.get_or_init(|| owner::Owners::kept(&own.game));
                 speeds::reads(&own);

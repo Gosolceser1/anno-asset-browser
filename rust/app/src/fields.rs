@@ -82,7 +82,8 @@ impl Farm {
                 continue;
             };
             let same = own.drawn.iter().enumerate();
-            let same = same.filter(|(other, own)| *other != at && own.guid == one.guid);
+            // The game asks only for the building (0x14b022300, +0x14); that ground and fields are apart is INFERRED.
+            let same = same.filter(|(other, own)| *other != at && own.is_fence == one.is_fence);
             let same: Vec<_> = same.map(|(_, one)| grid(own, one)).collect();
             let fences = Fences::new(rules, files);
             corners += fences.others;

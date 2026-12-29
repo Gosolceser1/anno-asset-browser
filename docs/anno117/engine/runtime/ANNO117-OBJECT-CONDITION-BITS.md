@@ -922,14 +922,17 @@ pastures (`Blocking/GroundPolygonAsset`, 8 `PolygonObject`). It works on the gri
   (byte +0x4b of the folder's record says whether there is one; the corners `0x14263d850` are not read further).
 - **Where:** the four parts of a tile are the triangles towards +x (part 0), +z (1), -x (2), -z (3). A stretch of fence stands where the one part is covered and the one that touches it is not: part 1 of the tile above and part 3 of the one below
   (`0x142639540`, row by row), part 0 of the left and 2 of the right (`0x14263a5a0`), and in a tile on its slants 3 | 0 and 2 | 1 (`0x14263b5e0`), 1 | 0 and 2 | 3 (`0x14263c710`). Other fields of the same group that lie beside it count as covered too
-  (`0x14b022300`: +0x14 of the field's record is the same and not 0, its number +0x10 is another): no fence between two of them. What +0x14 is: UNKNOWN; ours takes those of the same building with the same asset (INFERRED).
+  (`0x14b022300`: +0x14 of the field's record is the same and not 0, its number +0x10 is another): no fence between two of them. +0x14 is the number of the building that owns the field, whatever asset the field is ("Job 142", `0x14b02237b`; confirmed 2026-12-29). Until then ours asked for the same asset too: WRONG. That a pasture's ground and drawn fields do not count for each other is INFERRED.
 - **Runs:** stretches in a row with the same side covered are one run, along +x, along +z, and on the slants towards -x. From its beginning the longest piece that has room is taken, again and again (`0x1426422e0`); among equally long ones the k-th for which `1 / k >= h`,
   `h = (hash & 0xffff) / 65535` of the tile of the island at which the run ended: all pieces of a run have the same `h`. Middle of a piece: beginning + (what is laid already + half its length) x way of one stretch (1 tile; 0.5 and 0.5 on a slant).
 - **Turn** (the quaternion `(0, -sin h, 0, cos h)`, h half the angle: 1.5708, 3.1416, 0.7854, 2.3562, 1.1781, 2.7489, 0.3927, 1.9635 in the instructions' constants): covered above 180, below 0; left 90, right 270; slant from top right: parts 3, 2 covered 135, 0, 1 covered 315;
   slant from bottom right: 1, 2 covered 45, 0, 3 covered 225 degrees.
 
-**OPEN:** when `PathDiagonal` is taken instead of `Path`. Lead: a saved field has `IsDiagonal` beside `SubTilesGrid` (reader of the save `0x142c75be0`, found again by both texts), which `rust/files/src/layouts.rs` does not read: byte +0x79 of the field of the simulation (`0x142c760e1`), byte +0x38 of the order that builds one (`0x14357b3cd`). Who reads +0x79 and picks the folder was not found with `refs`, `callers` and `pattern`. The folders `modules_diagonal` belong to 7 assets with `IsDirected`; the order in which the game lists the files of a folder
-(INFERRED: by name; it decides which variant a number means, not which shape). Bytes +0x4b, +0x59 of the folder's record: UNKNOWN (+0x59 fills a second list at +0x98 with tile, turn and variant).
+**The order of the files in a folder** (it decides which variant a number means): by name, letter by letter, the shorter one first. `0x142640ba0` lists them with `0x1482ef4b0`, which sorts by `0x1403afe70` (read by `checks`, the comparison confirmed 2026-12-29).
+
+**`PathDiagonal`:** answered under "Job 142". Not built yet: `rust/files/src/layouts.rs` has to read `IsDiagonal` first. 7 assets with `IsDirected` have such a folder (`modules_diagonal`).
+
+**OPEN:** Bytes +0x4b, +0x59 of the folder's record: UNKNOWN (+0x59 fills a second list at +0x98 with tile, turn and variant).
 
 ## Job 124 (Anno 117, 2026-12-29, installed exe raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`texts_english.xml`/Lua bindings): what else decides whether a module may stand, beyond the radius — PROVEN unless marked
 

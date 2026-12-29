@@ -1313,7 +1313,8 @@ It makes no opening shorter. The same tour as for D2, on no screen; a compiler r
   time only once for each new version, and only when the user waits 6 s before the first object.
 - **Shaders ahead, 2026-12-29** (`rust/app/src/ahead.rs`): once a game's list is read, a thread with a context of its own draws the small house of the start page as that game would, on 256 x 256 dots that nobody sees, and lets the driver
   build what other objects ask for (`Renderer::prepares`): the texts go by the game, not by the object. It ends when an object is opened, another game is chosen or the program is closed; the journal says `AHEAD <game>: N shader programs in S s`. A file
-  (`browser-cache/shaders-<game>.list`) tells for which driver and which build of the program it came to its end: then it is left out.
+  (`browser-cache/shaders-<game>.list`) tells for which driver and which build of the program it came to its end: then it is left out. It says so for good: when the driver throws our shaders out again (its store is full), the first object is as slow as before.
+  It ends with the first object that is opened after the game was read, also when that click came before the list was complete (`begins`, *opened*).
   Cause of the old wait: the house of the start page had begun shaders for the next object before, but without the texts that are read from the games' files since; no object ever asked for those.
   Tour `ahead` on no screen, one run each, each with an EMPTY store of the driver (NVIDIA 621.47); ms from the click to the first picture, of which shaders. Other chats' jobs ran beside.
 

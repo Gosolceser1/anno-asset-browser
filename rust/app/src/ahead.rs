@@ -26,8 +26,8 @@ const ROOM: usize = 8 << 20; // bytes of the stack: a scene is made in one piece
 
 /// The window that pictures are drawn in with the driver that draws there, and the game that waits for there being one.
 static WINDOW: Mutex<(Option<(Place, String)>, Option<Waits>)> = Mutex::new((None, None));
-/// The game, and the folder of the file that tells what is done.
-type Waits = (Arc<Shelf>, Option<PathBuf>);
+/// The game, the folder of the file that tells what is done, and how many objects were opened when the game was read.
+type Waits = (Arc<Shelf>, Option<PathBuf>, u32);
 /// The game that is chosen; None: the program is closed.
 static CHOSEN: Mutex<Option<Which>> = Mutex::new(None);
 /// The games whose shaders are built.
@@ -40,7 +40,7 @@ pub fn draws_in(place: Place, card: &Card) {
         own.0.get_or_insert_with(|| (place, card.names().1));
         own.1.take()
     };
-    waits.into_iter().for_each(|(shelf, folder)| begins(&shelf, folder));
+    waits.into_iter().for_each(|(shelf, folder, opened)| begins(&shelf, folder, opened));
 }
 
 /// The program is closed: it must not end while the driver works for it.
@@ -54,15 +54,16 @@ fn is_chosen(own: Which) -> bool {
 }
 
 /// Begin with those of the game of that *shelf*, which is chosen now, once in a run of the program. Nobody waits for
-/// them. *folder*: of what is kept between two starts.
-pub fn begins(shelf: &Arc<Shelf>, folder: Option<PathBuf>) {
+/// them. *folder*: of what is kept between two starts. *opened*: how many objects were opened before one of this game
+/// could be: with the first one after it nothing is built any more, also when it came before this.
+pub fn begins(shelf: &Arc<Shelf>, folder: Option<PathBuf>, opened: u32) {
     *CHOSEN.lock().unwrap_or_else(PoisonError::into_inner) = Some(shelf.which());
     let shelf = shelf.clone();
     let (place, driver) = {
         let mut own = WINDOW.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(drawn) = own.0.clone() else {
             // The list of the first game can be there before the first picture.
-            own.1 = Some((shelf, folder));
+            own.1 = Some((shelf, folder, opened));
             return;
         };
         drawn
@@ -70,7 +71,7 @@ pub fn begins(shelf: &Arc<Shelf>, folder: Option<PathBuf>) {
     let works = move || {
         // Held until the end: one game after the other.
         let mut done = DONE.lock().unwrap_or_else(PoisonError::into_inner);
-        if done.contains(&shelf.which()) || !is_chosen(shelf.which()) {
+        if done.contains(&shelf.which()) || !is_chosen(shelf.which()) || opening_times::many() != opened {
             return;
         }
         let file = folder.map(|own| own.join(format!("shaders-{:?}.list", shelf.which())));
@@ -80,7 +81,7 @@ pub fn begins(shelf: &Arc<Shelf>, folder: Option<PathBuf>) {
             return;
         }
         let begins = Instant::now();
-        let said = all(&shelf, place);
+        let said = all(&shelf, place, opened);
         let took = begins.elapsed().as_secs_f64();
         crate::journal::notes(&match said {
             Ok((many, is_all)) => {
@@ -109,9 +110,8 @@ fn builds(driver: &str) -> Option<String> {
 }
 
 /// How many programs it were, and whether it were all.
-fn all(shelf: &Shelf, place: Place) -> Result<(u32, bool), String> {
+fn all(shelf: &Shelf, place: Place, opened: u32) -> Result<(u32, bool), String> {
     let before = anno_render::program::spent().programs;
-    let opened = opening_times::many();
     let card = Card::new(place)?;
     let mut scene = Box::new(Scene::new(&card, shelf.house(), None)?);
     scene.camera.takes(Event::Size { wide: SIDE, high: SIDE });
@@ -161,7 +161,7 @@ mod tests {
         let (tell, _told) = std::sync::mpsc::channel();
         let window = Window::open(tell, None).unwrap();
         let begins = Instant::now();
-        let (many, is_all) = all(&shelf, window.place()).unwrap();
+        let (many, is_all) = all(&shelf, window.place(), opening_times::many()).unwrap();
         println!("{:?}: {many} programs in {:.2} s", shelf.which(), begins.elapsed().as_secs_f64());
         assert!(many > 30 && is_all);
     }
