@@ -188,6 +188,9 @@ pub struct Way {
     /// The hour that it goes to, and which way around the day.
     end: (f64, f64),
     is_over: bool,
+    /// `Day::bring` was called for it: the eye goes over from the light before. Without that it would begin anew with
+    /// each step of a day that runs.
+    pub brings: bool,
 }
 
 /// Its skies.
@@ -466,7 +469,7 @@ impl Day {
         };
         let (goes, even) = (between(part, glide.light(clock, f64::INFINITY)), Some(even));
         let (is_at, end) = ((start, part), (end, goes));
-        Some(Way { glide, to, skies, even, is_at, end, is_over: false })
+        Some(Way { glide, to, skies, even, is_at, end, is_over: false, brings: false })
     }
 
     /// The light so many *seconds* after its begin. None: it is over, and `at` has it.
@@ -605,7 +608,9 @@ impl Day {
 
     /// The same for *finish*, which has had `bring`. *way*: that it is on, so many seconds.
     pub fn grades(&self, gl: &Gl, finish: &mut Finish, timed: &Timed, way: Option<(&Way, f64)>) {
-        let share = way.map_or(1.0, |(own, gone)| (gone / own.glide.seconds()).clamp(0.0, 1.0));
+        let share = way
+            .filter(|own| own.0.brings)
+            .map_or(1.0, |(own, gone)| (gone / own.glide.seconds()).clamp(0.0, 1.0));
         finish.goes(gl, share, timed.table.as_ref());
     }
 
@@ -679,6 +684,8 @@ mod tests {
                 }
                 before = now;
             }
+            let [then, now] = [most[0].1 - 100, most[0].1].map(|at| light(&day, at));
+            println!("{game}: before and after that step: {then:?}, {now:?}");
             println!(
                 "{game}: most in a step: towards the sun {:?}, its colour {:?}",
                 most[0], most[1]

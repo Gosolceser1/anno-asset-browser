@@ -638,6 +638,19 @@ bool/byte `0x140400350`; colour/float3 `0x1404fbe60`; float `0x14042e8e0`; wide 
 
 ## The step of the day (job 93, Anno 117, 2026-12-28, installed exe raw `code`/`short`)
 
+**Built so (D10, 2026-12-28): the light at any hour, `Time::At(ms)` of `rust/app/src/wishes.rs`,** thousandths of a second since
+midnight on the game's clock. `rust/app/src/daylight.rs`: hour = ms / 1000 / `Clock::day` * 24; part of the day = `Clock::light(hour)`; the light of that
+part is worked out as for the named times (`Kept::at`).
+
+- The named times on that clock: Night 0, Dawn 360,000 (6 h), Day 720,000 (12 h), Dusk 1,080,000 (18 h). At Dawn, Dusk and Night the
+  light is the same as that of the named time in every number; the picture of 0 against Night: 0.19 % of the pixels differ, by 1 of 255.
+- Over the whole day of `amb_roman_01` in steps of 100 ms the sun's colour moves by at most 0.022 a step. The way to the light jumps
+  twice a day, first at 225,700 ms (3.76 h): there the light that shines changes from the moon to the sun, as in the game
+  (`cLgtDirection`, the byte +0x3C84, `0x142475089`).
+  Nobody sees it: the moon's light is 0.0001 then and the sun's 0.01 (noon is above 1).
+- **Ours, CLOSE:** the sky of a running day. Working one out takes about a tenth of a second, so a helper works out the sky half an hour of
+  the clock ahead, and the card goes over to it (`rust/app/src/sky_ahead.rs`, `RunningSky`). A clock that stands gets its own exact sky.
+
 - **Answer:** a step of the day is **100 milliseconds (0.1 s)** — PROVEN in today's Anno 117 exe. The "INFERRED: milliseconds" of `ANNO117-ENGINE-MAP.md` §8.7 is now PROVEN, and the end token is `0x14348cb27 lea rsi,[rbx+64h]` (not `0x14348cb17`, which is `vmovaps xmm1,xmm2`).
 - confirmed 2026-12-28 (`checks`), read again in the installed exe. What settles the unit is `0x142fb5017 vmulsd xmm0,xmm1,[0x146324250]` (1000) in `0x142fb4fd0`, which tells the time of the game's clock: it takes the seconds that have gone by since a reading of the computer's counter, times 1000, and adds them to the clock (`0x142fb5039..51`), so the clock counts thousandths of a second. Read too: the comparison in `0x1422dfae0` (gives the renderer its hour between two steps: `0x1422dfb4d..7c`), the job of the window that writes the time it compares (`0x14046e2bb..e6`), the 100 to the end of a step (`0x14348cb27`), the length of the day by 100 (`0x14f6002cc..f9`), the number of steps (`0x14348bf04..30`). Our program uses it in `rust/files/src/hours_117.rs`: how fast the light of the day goes on. Not read again: which state of a session takes which start (`0x14348cb03..13`).
 - **(a) Where the time compared with those 100 comes from, and its unit.**

@@ -533,7 +533,7 @@ impl Scene {
             let on = self.way.take().map(|own| own.0);
             let rested = self.running_sky.take();
             let day = self.day.as_ref().filter(|_| glides && !self.holds_sun());
-            let way = day.and_then(|day| day.way([self.time, time], on, rested));
+            let mut way = day.and_then(|day| day.way([self.time, time], on, rested));
             let night = |day: Option<&Day>, time| Some(day?.at(time)?.hour.is_night);
             let before = night(self.day.as_ref(), self.time);
             if way.is_none() {
@@ -549,6 +549,7 @@ impl Scene {
             if !is_step || night(self.day.as_ref(), time) != before {
                 let (gl, finish) = (self.model.gl(), &mut self.finish);
                 self.day.iter().for_each(|day| day.bring(gl, finish, time));
+                way.iter_mut().for_each(|own| own.brings = true);
             }
             self.way = way.map(|own| (own, None));
             self.time = time;

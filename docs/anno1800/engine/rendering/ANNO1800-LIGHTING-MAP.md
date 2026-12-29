@@ -1029,6 +1029,16 @@ All addresses were re-found and their bytes checked in the installed `Anno 1800\
 
 ## The step of the day (job 94, Anno 1800, 2026-12-28, installed exe raw `code`/`short`)
 
+**Built so (D10, 2026-12-28): the light at any hour, `Time::At(ms)` of `rust/app/src/wishes.rs`,** thousandths of a second since
+midnight on the game's clock. `rust/app/src/daylight.rs`: hour = ms / 1000 / `Clock::day` * 24; part of the day = `Clock::light(hour)`; the light of that
+part is worked out as for the named times (`Kept::at`).
+
+- The named times on that clock: Night 0, Dawn 340,800 (5.68 h), Day 780,000 (13 h), Dusk 1,260,000 (21 h). At Dawn, Dusk and Night the
+  light is the same as that of the named time in every number, and the picture of 0 and of Night in every pixel. `Time::Day` keeps the
+  hour that the light document has, which can be another than the clock's Day.
+- A day that runs, told each 100 ms, goes from step to step in one glide of 0.1 s: N is 1 there by the game's own rule below. Over
+  the whole day of `moderate_01_day_night` in steps of 100 ms: the way to the sun moves by at most 0.0026 (of length 1), its colour by 0.0095.
+
 - **Answer:** a step of the day in Anno 1800 is **100 milliseconds (0.1 s) = one fixed 10 Hz game tick**, PROVEN in today's Anno 1800 exe. `rust/files/src/hours_1800.rs`'s "INFERRED: thousandths of a second" is now PROVEN (`Rule.step` in seconds, 0.1 s, is right).
 - confirmed 2026-12-28 (`checks`), read again in the installed exe. What settles the unit is `0x1407240be mulsd xmm0,[0x14550dbf8]` (1000) in `0x140724080`, which tells the time of the game's clock: it takes the seconds that have gone by since a reading of the computer's counter, times 1000, and adds them to the clock (`0x1407240e5..fd`), so the clock counts thousandths of a second. Read too: the comparison in `0x141c5e580` (gives the renderer its hour between two steps: `0x141c5e5f5..61e`), the job of the window that writes the time it compares (`0x1400e847b..ba`), the step of the game itself (`0x140724435`, `0x14072470a`: 100), the length of the day by 100 (`0x14f4661ac..ec`), the number of steps (`0x14f464a01..24`). Our program uses it in `rust/files/src/hours_1800.rs`: how fast the light of the day goes on.
 - **(a) Where the time compared with the 100 comes from, and its unit.**
