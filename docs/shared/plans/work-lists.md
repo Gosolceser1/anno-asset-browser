@@ -365,6 +365,10 @@ open that our program needs, by owner; the place in brackets has the facts. The 
 
 - [w] D12 (drawing; user, 2026-12-28: "the buildings which have a clock usually show local time"): the hands of a building's clock turn as the game turns them; waits for DeepSeek's job 115.
 
+**The last two Python-only parts (user, 2026-12-28, 23:05: "Move them to Rust")**
+- [ ] F45 (files): Anno 2070's archives read by the Rust program as the Python one reads them, compared file by file.
+- [ ] F46 (files): the maps as XML for Blender's island import, written by Rust, the same bytes as Python writes for three maps of each game.
+
 **Drawing and light** (`rendering-and-materials.md`, `particles-and-effects.md`, `performance.md`)
 - [ ] The Annoversary Rocket's firework stands far above its platform; the lighthouse's glow has hard edges.
 - [ ] The first opening with a driver that has none of our shaders: 0.3 to 5.0 s (Anno 117's sheep farm 4.2 s for 56 programs).
