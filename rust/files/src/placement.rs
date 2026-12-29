@@ -265,7 +265,7 @@ mod tests {
     fn ground(wide: f64, high: f64) -> Ground {
         let [x, z] = [wide / 2.0, high / 2.0];
         let outlines = vec![(BUILDS, vec![[-x, -z], [x, -z], [x, z], [-x, z]])];
-        Ground::of(&Markers { outlines, ..Markers::default() }).unwrap()
+        Ground::of(&Markers { outlines, ..Markers::default() }, Which::Anno117).unwrap()
     }
 
     #[test]

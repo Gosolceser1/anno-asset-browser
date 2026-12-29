@@ -335,7 +335,16 @@ what the assets say, and `Rules::piece(guid, files, spots, game)` all of it for 
 - What was there already and is used: the outlines of the .ifo (`markers.rs`), whether the middle lies on a line (`work_area::is_whole`), the radius of the owner
   (`modules.rs`), the spot (`whole_building.rs`). The quay (`quay_1800.rs`) has tiles of its own, for its pictures.
 - Shape: `BuildBlocker` of the .ifo, a tile is 1 x 1 and counts when its middle lies inside. All 54 + 45 buildings with modules and their 314 + 38 module files run
-  along the lines of the tiles, and all looks of one asset take the same number. Without ground: `harbor_main_01.cfg` of Anno 1800 alone.
+  along the lines of the tiles, and all looks of one asset take the same number. Without ground: `harbor_main_01.cfg` of Anno 1800 alone
+  (WRONG since 2026-12-29: it has 7 x 6 tiles, see the next line).
+- **Ground on no grid, Anno 1800 (2026-12-29, job 140; 0x141fbdd40 read again whole, confirmed 2026-12-29).** The function makes the tiles of an object out of
+  the `BuildBlocker` outlines of its .ifo while that is loaded (called at 0x140caabdd; found again by the text "BuildBlocker" in the caller 0x140ca9660). The corners
+  are not rounded. Along x and z each: beginning = floor(least corner * 2) / 2 (0x141fbde5d, 0x141fbde73), number of tiles = ceil(highest corner - beginning)
+  (0x141fbde8e, 0x141fbdea8), the middle of tile i = beginning + i + 0.5; it is taken when it lies inside one of the outlines (even-odd, 0x141fbdf73 to 0x141fbdff9: a side
+  is crossed when (az >= z) != (bz >= z) and its x there is >= x). An outline without any extent is left out. Ours: `work_area::grid_1800` and `on_lines`,
+  `footprints::Ground::of`; the building plot lays such a piece then. CHECKED on all .cfg files with ground: 2,950 have the same tiles as before, 74 had none and
+  have some now (the harbour of the docklands 42), and one gets none in the game either: `boardwalk_end_1x1.cfg`, 0.4 of a tile deep, with no middle
+  in it. Not built: an outline of fewer than three corners is 1 x 1 in the game (no shipped file was looked for). Anno 117 is not read: ground on no grid stays NOT FOUND there.
 - Turned by `Direction` d: (x, z) to (x cos d - z sin d, x sin d + z cos d), in quarters.
 - What it may stand on: Anno 1800 `Building/TerrainType`, one of six (of 2,196 assets 1,889 Terrain, 185 Water_Including_Coast, 81 Coast, 16 Beach, 15
   Terrain_Including_Beach, 10 Water_Excluding_Coast). Anno 117 `TerrainType2`, one or more (of 880: 745 NormalLand, 44 Water;Coast, 30 Coast, 21 Embankment, 20 Marsh, 11
@@ -345,7 +354,8 @@ what the assets say, and `Rules::piece(guid, files, spots, game)` all of it for 
 - CHECKED with all farms that the games ship (`the_farms_of_the_games_stand_on_one_grid`): Anno 1800 826 modules (1,972 until 2026-12-29, with the fields of a stamp counted
   for each farm) and Anno 117 1,170 on one grid with their building, none on another. Two fields of a corn farm of `scenario03_l_04` stand in the place of another one: the file has them twice. The modules look the same after half
   a turn, so which way round is checked with the lopsided buildings of all maps: on another building stand 5 of 238 in Anno 1800 and 57 of 689 in Anno 117; turned the other way it
-  would be 14 and 470. Why those 5 and 57 do is not looked up.
+  would be 14 and 470. Why those 5 and 57 do is not looked up. **Update 2026-12-29:** of the 5 four are two pairs that the map has in one place, which says nothing of the
+  turn; without such pairs it is 1 of 234 against 14 in Anno 1800, and the same as before in Anno 117.
 - **"May this module stand here, and if not, why" (2026-12-29, for the window's "Lay out", W20)**: `rust/files/src/plot.rs`. `Plot::new` once for a building (slow, reads the .ifo of each look), then
   `snaps`, `refuses`, `at` and `border` with each move of the mouse (the longest call 1.5 ms, with up to 127 pieces laid). The reasons: taken (by the building or by which piece), too far, no more
   allowed, touching nothing, not on this grid, no ground of its own, unknown. Not told, because a map says it: the kind of ground, whose land, the same harbour. `may_stand` tells whether a kind
@@ -429,9 +439,15 @@ read from the exe at run time.
 CHECKED: every area of both games, the building alone on free ground: the lumberjack's hut of Anno 1800 (radius 9, 80 %) has 256
 tiles, 240 free and needs 204.8; the players' wiki says 205 of 240. All reach 100 % but the two of the mission "Uncle's island"
 (radius 3): 16 of 32 tiles, 83 %. Not looked at in a running game.
-Not counted by us: what only a map can say (water, another island, the wrong kind of ground, streets); items; and the beekeeper's own way
-in Anno 117 (`Beehive`, 0x1437286a4 to 0x1437289a7, not read), which may use tiles with certain things on them. For it those count
-as taken, so its number can be too low.
+Not counted by us: what only a map can say (water, another island, the wrong kind of ground, streets); items; and for the beekeeper of
+Anno 117 forest on the ground, which it uses only beside a building.
+
+**Fields that are a meadow for the bees (Anno 117, 2026-12-29, job 134).** On a tile of a `Beehive` area (type 3, 0x143728695) that a laid field covers (bit 8,
+0x14372869f) the game asks the field's asset for `Polygon/CountsAsMeadowForBeehives` (byte +0x2c, 0x143728710, `sete`: taken only if it is 0; the tag is read at
+0x14276f580 to 0x14276f5a1, found again by its text). So flax, sesame, lavender, pomegranates, herbs and dye plants leave their tiles free for a beekeeper; every
+other field and every building takes them. These instructions were read again, confirmed 2026-12-29; that the kind of field at 0x14d2bb250 lets all of them
+through was read by `checks` only. Ours: `Areas::leaves_free(area, guid)`; who calls `Areas::counted` says "not taken" for such a field. 11 assets say it
+themselves, and four take it from those (the dry ones of flax, sesame, lavender and pomegranates): 15. The building alone counts as before.
 
 The middle comes from the `BuildBlocker` of the .ifo: a building covers whole tiles, so the lines between tiles are where
 its corners are a whole number away. All 46 buildings give a clear answer. That the game sets them down like this is
