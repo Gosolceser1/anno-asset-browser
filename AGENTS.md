@@ -315,7 +315,8 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
 
 - While the move to Rust goes on, only what section 1 allows is run. The rest of this section is for the time after it.
 - Verify a change with one viewer run and read its log (`logs/debug.log`) and, for effects, the recording of
-  `python -m tools.dev.tracing` (`reports/tracing/`; how-to: `tools/dev/README.md`). Measure numbers (pixels read back,
+  the program's own tours and measurements (`--tour`, `--check`, `anno_bench`; how-to: `tools/dev/README.md`; the Python
+  tracing scripts went on 2026-12-29). Measure numbers (pixels read back,
   times), not looks. A good-looking frame is not proof the engine path ran.
 - Say what was compared and with what, how many cases, and the largest difference; and name what was not checked.
 - Proof screenshots at 3840x2400 PNG; crops cut from the 4K frame.
