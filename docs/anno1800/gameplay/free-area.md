@@ -110,10 +110,10 @@ Getter callers:
 
 ## Area grid
 
-- Built in `sub_140d61db0` and in the productivity tick: a bitmask of side 2R+1, one bit per tile inside the circle `dx² + dz² <= R²` (with a half-tile offset when the building centre is not on a whole tile).
+- Built in `sub_140d61db0` and in the productivity tick: a bitmask of side 2R+1, one bit per tile inside the circle `dx² + dz² <= R²` (with a half-tile offset when the building centre is not on a whole tile). **WRONG, 2026-12-29: the other way round, the half is added when the coordinate IS whole, x and z each on its own; see job 119 in ANNO1800-OBJECT-STATE-MAP.md.**
 - Fields on the property: +0x48 grid, +0x50 width, +0x54 height, +0x58 row stride (32-bit words), +0x60 bits.
 - It is sized from R, so there is no fixed grid limit; the work per tick grows with R².
-- A tile is left out when it lies within a neighbouring free-area building's circle (`r_other² >= distance²`) and that building was placed first. — **WRONG, 2026-12-29 (job 119): same-type overlapping areas share a tile as `1/(1+cover)`; a higher-Prio different FreeAreaType takes the tile (lower area skips it); equal/lower-Prio different types do not interact; "placed first" is not the rule (`q[obj+0x28]` compare is stored but not read for the count); see ANNO1800-OBJECT-STATE-MAP.md Job 119.**
+- A tile is left out when it lies within a neighbouring free-area building's circle (`r_other² >= distance²`) and that building was placed first. — **WRONG, 2026-12-29 (job 119): same-type overlapping areas share a tile as `1/(1+cover)`; a higher-Prio different FreeAreaType takes the tile (lower area skips it); equal/lower-Prio different types do not interact; "placed first" is not the rule (`q[obj+0x28]` compare is stored but not read for the count); see ANNO1800-OBJECT-STATE-MAP.md Job 119.** It decides one thing, read 2026-12-29: on a shared tile only the building with the lowest id lays the `AdditionalTreeProp` (0x140d5d7da, 0x140d5da93).
 
 ## Productivity (`sub_140d5ca40`, end of the function)
 

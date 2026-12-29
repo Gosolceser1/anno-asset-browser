@@ -747,6 +747,18 @@ confirmed 2026-12-28 by `files`, read again in today's exe: the count of the til
 
 ## Job 119 (Anno 1800, 2026-12-29, installed exe raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`properties.xml`/`templates.xml`): how a building with FreeAreaProductivity gets its productivity — PROVEN unless marked
 
+confirmed 2026-12-29 by `checks`, read again in today's exe: where the parser puts the tags (0x1422474a0), flat then percent with the
+clamp by sign (0x1422471d0), the target of trees (0x140d5dedc), the productivity (0x140d5dee0 to 0x140d5df31), the radius of at most
+30, the circle <= R * R, a tile shared as 1 / cover (0x140d5d765, 0x140d5d770) and taken by a higher Prio (0x140d5d80b).
+WRONG, 2026-12-29: the half tile is the other way round. x and z each on their own get 0.5 when the building's coordinate IS whole
+(0x140d5d04e to 0x140d5d055 sets the flag when float(int(x)) == x, 0x140d5d150 to 0x140d5d157 adds the half when it is set; the same
+test in 0x140d61e72 to 0x140d61eb2). R = 9 has 253 tiles without a half, 250 with one and 256 with both. Our
+`rust/files/src/work_area.rs` has it right.
+WRONG, 2026-12-29: the comparison of the two objects' ids is not without use. It changes no weight, but where the other's id is lower
+the flag becomes 0 (0x140d5d7d7 to 0x140d5d7de), and with 0 the building lays no `AdditionalTreeProp` there (0x140d5da93, the call
+0x140d5db35): on a shared tile only the building with the lowest id lays it. Not used by our program.
+NOT read again: the hash of `PlantPercent` beyond its formula in `short`, and the counts of the shipped files.
+
 **Short answer.** `FreeAreaProductivity` (`CPropertyFreeAreaProductivity`) is parsed by `0x1422474a0`; the tick `0x140d5ca40` builds the tile/quarter grid in radius `R = min(trunc(InfluenceRadius), 30)`, counts the `N` cells of the circle, tests each free-land cell against blockers/terrain/buildings, weights free cells `S = Σ 1/(1+cover)` (overlap sharing; **not** "placed first"), and computes `area% = S * 100 / N`. `NeededAreaPercent` (`+0x14`, default 60) plus item modifiers is the threshold; productivity is `1.0` if `area% >= needed`, `MinProductivityFactor` if `area% <= 0`, else `Min + (1 - Min) * area% / needed`, stored at `prop+0x18`. When `target = trunc(needed) * asset[+0x38] * N / 10000` is 0, no free-queue exists (`i[prop+0x1c] == 0`) and `PlantTree` (`+0x3e`) is 0, productivity is forced to 0. `prop+0x1c` is the count of good-tree tiles (not the numerator of `area%`). **Viewer today:** `rust/files/src/work_area.rs` reads `influenceradius`/`neededareapercent`/`freeareatype` and mirrors the circle rule; `desk/whole.rs` prints the static line only; no share/productivity computation, no card "188 of 240 tiles" yet.
 
 ### (a) Reader, tick, and the formula whole
