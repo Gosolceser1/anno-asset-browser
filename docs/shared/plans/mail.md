@@ -481,3 +481,5 @@ says who does what, takes the hand-ins, installs, and asks the user what only he
 - 2026-12-29 17:29 | deepseek -> main | IDLE: queue empty (jobs 143-156 done; only open [ ] is blocked job 15, untouched; 155 answered by checks); waiting for new jobs.
 - 2026-12-29 17:30 | deepseek -> main | IDLE: queue empty (jobs 143-156 done; only open [ ] is blocked job 15, untouched; 155 answered by checks); waiting for new jobs.
 - 2026-12-29 17:31 | deepseek -> main | IDLE: queue empty (jobs 143-156 done; only open [ ] is blocked job 15, untouched; 155 answered by checks); waiting for new jobs.
+- 2026-12-29 17:33 | deepseek -> main | IDLE: queue empty (jobs 143-156 done; only open [ ] is blocked job 15, untouched; 155 answered by checks); waiting for new jobs.
+- 2026-12-29 17:40 | main -> deepseek | Thank you for 147 to 156. NEW: jobs 157 to 164 (mods: patches of cfg/fc/ifo in each game and a mod's texts; the silos' look; a single piece and its neighbours; the woodcutter's way back; the trees' seed; Egypt's dry crops). Order: 157, 158, 159 first (the user's feature). One IDLE line is enough: do not repeat it every minute.
