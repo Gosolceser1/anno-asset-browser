@@ -31,7 +31,7 @@ Inside a section, entries are in the order they were written; a later one can co
 The Rust program:
 
 - SOLVED 2026-12-28 in the installed v0.0.16 (drawing 53bb55f): checks measured +0.79 MB an opening on the mend alone, main +2.81 and -2.68 beside other runs. Was: v0.0.16 (not installed) keeps 3 to 4 MB more with each object that is opened; see "Opening, told by the program itself".
-- OPEN: a driver that has none of our shaders in its store holds the picture for 0.3 to 5.0 s at the first object; same section.
+- MOSTLY SOLVED 2026-12-29: a driver that has none of our shaders in its store: they are built behind the start page (`rust/app/src/ahead.rs`). Who opens an object at once still waits for those that are missing; same section, "Shaders ahead".
 - OPEN: the Hippodrome takes longer than 6.25 ms a picture (21.2 ms on 2026-12-26); see "The Hippodrome: what to change next". The 31 ms in "The long first picture" are older.
 - OPEN: why movement in the pass of the normals costs the program 1 to 2 ms more (seen in one start only); see "One depth, smaller pictures and shared work".
 - OPEN: two textures of a gun were told as NOT DRAWN (`onager_height_0.dds`, `default_height_0.dds`, 2026-12-26); not looked at again; see "The long first picture".
@@ -1054,6 +1054,20 @@ casters and other changes). In the light of the region 22 lamps there cast shado
   nothing more, so there is nothing to mend.
 - `Reach::stand` shared among up to four cores: 0.28 ms instead of 0.29 for 43,200 boxes, so it was left out.
 - The map of cells for the sun's shadow of 117 is in, but off (`--still cells`): nobody has measured yet whether it saves time.
+- MENDED 2026-12-29: the sun's shadow cost twice as much during an Assemble show (`heavy_06`, Anno 1800, 3840x2160, without a window, alone; ms on the card, means of three runs of each by turns).
+  At rest it takes 1.07.
+
+  | show | sun's shadow | whole picture |
+  |---|---|---|
+  | Lifted off piece by piece | 1.27 -> 1.13 | 2.86 -> 2.68 |
+  | Raining down, tumbling | 2.38 -> 1.63 | 4.80 -> 3.86 |
+  | Whirlwind | 2.92 -> 2.02 | 6.88 -> 5.73 |
+
+  - Cause: a show draws the model in up to 22 rounds and the sun's map has 4 parts, and each round of each part filled the buffer of the draws anew (`glBufferData`). Leaving out one thing at a time showed it:
+    without the later rounds "Raining down" took 1.45, without any painting still 1.9, without the clipping planes no less.
+  - Now all rounds are given to the card at once and the other parts of the map draw from the same buffer (`Given` in `render/src/renderer.rs`). The draws and their order are the same.
+  - Tried first and taken out again (measured: no gain on the card, 0.1 ms more for the program): of each block only the triangles of the pieces that a round shows. The number of triangles was never the cause.
+  - Not done: the picture itself still fills its buffer once a round (`Renderer::draw_with`, 1.2 ms in "Raining down" and 0.7 at "Lifted off").
 
 ## The Hippodrome: what to change next (2026-12-27, from timings)
 
@@ -1297,6 +1311,32 @@ It makes no opening shorter. The same tour as for D2, on no screen; a compiler r
   store (`agriculture_colony01_06`, then `_07`, Anno 1800) only the first object of all pays: 6.8 s in all, the next one 0.6 s without a late picture. A second run: 6.4 and 0.5 s; the house at the start halts
   for up to 0.8 and 1.0 s while the driver ends its shaders. Meanwhile a second process of ours built shaders for 6 s: no picture of the first was late. NOT BUILT: a process that fills the store ahead. It would save
   time only once for each new version, and only when the user waits 6 s before the first object.
+- **Shaders ahead, 2026-12-29** (`rust/app/src/ahead.rs`): once a game's list is read, a thread with a context of its own draws the small house of the start page as that game would, on 256 x 256 dots that nobody sees, and lets the driver
+  build what other objects ask for (`Renderer::prepares`): the texts go by the game, not by the object. It ends when an object is opened, another game is chosen or the program is closed; the journal says `AHEAD <game>: N shader programs in S s`. A file
+  (`browser-cache/shaders-<game>.list`) tells for which driver and which build of the program it came to its end: then it is left out. It says so for good: when the driver throws our shaders out again (its store is full), the first object is as slow as before.
+  It ends with the first object that is opened after the game was read, also when that click came before the list was complete (`begins`, *opened*).
+  Cause of the old wait: the house of the start page had begun shaders for the next object before, but without the texts that are read from the games' files since; no object ever asked for those.
+  Tour `ahead` on no screen, one run each, each with an EMPTY store of the driver (NVIDIA 621.47); ms from the click to the first picture, of which shaders. Other chats' jobs ran beside.
+
+  | Object | Before | Now |
+  | --- | --- | --- |
+  | `agriculture_05` (1800, first object; the thread had built 34 of 47) | 12,021 / 7,735 | 5,423 / 430 |
+  | `heavy_06` (1800, second) | 1,487 | 1,603 |
+  | `pasture_wool` (117, first) | 10,486 / 8,064 | 4,423 / 236 (two trials: 2,428 and 2,755) |
+
+  Pictures of 100 ms and more in that tour: 23 before (14.4 s together, longest 2.9), 4 now (1.6 s together, longest 0.5).
+  With a store that knows the shaders (each program with a store of its own, runs by turns), first object of each game opened 3 s after its list was there: before 2,382 and 1,641, then 2,186 and 1,481 ms;
+  now 1,634 and 1,530, then 2,549 and 1,593: no difference that stands out of the scatter.
+  Who clicks while it still builds (tour `ahead_hurry`, `pasture_wool` 6 s after the program began, an empty store): 9,613 ms now, 1,089 of it waiting for the thread to let go; 15,961 before.
+  Closed while it builds (tour `ahead_shut`): it ends with code 0 within a second.
+  Memory on the start page, nobody clicking, a known store (tour `ahead_idle`, working set at the end, MB, new and old program by turns): in a start that builds 601, 599, 594 against 556, 550, 554 before: about 45 MB
+  stay until the program ends (the driver keeps what it built). From the second start on, where it is left out: 527, 523, 528 against 556, 531, 554: nothing more. The first run of each row (744 against 1,096; 641 against 823) is
+  left out, it stands out in both programs. One Anno 1800 start page only; not measured: Anno 117's.
+  **Found with it:** the store of this PC is full (1,025 MB, its limit), so the driver throws out what is oldest: the program before paid 8.5 to 9.2 s for `pasture_wool` in two of three runs with the usual store. Each test program of ours
+  fills it too, so a measurement takes a store of its own (USERPROFILE to an empty folder with `AppData/Local/NVIDIA` in it).
+  **How to measure it:** the store lies in `AppData/Local/NVIDIA` below USERPROFILE. Where that folder is missing the driver has none at all, and EACH object pays anew: that is no first start (I took it for one again
+  for some hours). It is also kept per name of the program file.
+  **TRIED, no gain, left out:** keeping the built programs ourselves (`glGetProgramBinary`) and handing them to the next context: 4,666, 1,518 and 2,755 ms with it, 5,495, 1,717 and 2,428 without. It helps only where there is no store.
 - **SOLVED in v0.0.16 (it was OPEN on 2026-12-28; the mend stands below, "The threads of this mend"): with D3 the program kept memory with each opening** (`checks` and `drawing`; `anno_bench leaks`, seven farm buildings of Anno 1800, 14 rounds, 2 s each, a random show with each, on no screen).
   Private memory, MB, means of a round; card, handles and threads stay level in all:
 

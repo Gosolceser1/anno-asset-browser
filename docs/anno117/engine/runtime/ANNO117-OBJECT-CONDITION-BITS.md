@@ -17,6 +17,7 @@
 - [A model of a sequence before, between and after its clips (job 46, 2026-12-27, installed exe + shipped cfg)](#a-model-of-a-sequence-before-between-and-after-its-clips-job-46-2026-12-27-installed-exe--shipped-cfg)
 - [Job 79: where `MeshGraphStyle/AdditionalConfigs` puts its file (Anno 117, 2026-12-27, installed exe raw `code` + shipped files)](#job-79-where-meshgraphstyleadditionalconfigs-puts-its-file-anno-117-2026-12-27-installed-exe-raw-code--shipped-files)
 - [Modules of a building (job 97, Anno 117, 2026-12-28)](#modules-of-a-building-job-97-anno-117-2026-12-28)
+- [What the game lays on a drawn field (D13, Anno 117, 2026-12-29)](#what-the-game-lays-on-a-drawn-field-d13-anno-117-read-2026-12-29-in-todays-exe-with-short-code-bytes-run)
 - [Job 124 (Anno 117, 2026-12-29, installed exe raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`texts_english.xml`/Lua bindings): what else decides whether a module may stand, beyond the radius — PROVEN unless marked](#job-124-anno-117-2026-12-29-installed-exe-raw-shortcodebytesabout--shipped-assetsxmltemplatesxmlpropertiesxmltexts_englishxmllua-bindings-what-else-decides-whether-a-module-may-stand-beyond-the-radius--proven-unless-marked)
 - [Job 130 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers`/`files` + shipped `assets.xml`/`datasets.xml`/`properties.xml`/`.cfg`; subagent 130A, parent raw-verified `0x14294bf00`, `0x143d5ea10`, `0x143d3ac60`, `0x1438c3db0`, `0x14497a740`, `0x151093d70`, `0x143e2c810`, bytes `0x143d5ec32`, `0x143d5ec3d`, `0x143d3ac78`, `0x143d3ac82`, about `CitylifeLogisticWalkFull`): when a building's cart counts as loaded — PROVEN in shipped data; exe paths below](#job-130-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesaboutrefscallersfiles--shipped-assetsxmldatasetsxmlpropertiesxmlcfg-subagent-130a-parent-raw-verified-0x14294bf00-0x143d5ea10-0x143d3ac60-0x1438c3db0-0x14497a740-0x151093d70-0x143e2c810-bytes-0x143d5ec32-0x143d5ec3d-0x143d3ac78-0x143d3ac82-about-citylifelogisticwalkfull-when-a-buildings-cart-counts-as-loaded--proven-in-shipped-data-exe-paths-below)
 - [Job 132 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers`/`files` + shipped data; subagent 132A, parent raw-verified `0x143721430`, `0x143b24580`, `0x143b23e00`, `0x14371bfb0`, `0x143719e00`, `0x143754e30`, `0x1509957e0`, `0x14376fc20`, bytes `0x143721568`, `0x143b2491d`, `0x14371c04f`, `0x14371a068`, `0x14371a3a7`): who assigns consumers to a producing building — PROVEN unless marked](#job-132-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesaboutrefscallersfiles--shipped-data-subagent-132a-parent-raw-verified-0x143721430-0x143b24580-0x143b23e00-0x14371bfb0-0x143719e00-0x143754e30-0x1509957e0-0x14376fc20-bytes-0x143721568-0x143b2491d-0x14371c04f-0x14371a068-0x14371a3a7-who-assigns-consumers-to-a-producing-building--proven-unless-marked)
@@ -874,6 +875,64 @@ confirmed 2026-12-28 by `files`, read again in today's exe: the radius with half
 - **Shipped data:** `assets.xml` 25×: `0` (14), `7` (6), `8` (5): 13 `ProductionEmbankmentModuleOwner` all override to 0; 11 `Production Field` pastures 7/8 (asset 2786 Roman Sheep 8, 2793 Pigs 7, 2794 Horses 7; `about ModuleBuildRadius`); 1 `Production Marsh Pasture` (5849) 0. `templates.xml`: `RecipeFarm` 10 (line 5032), `Production Marsh Pasture` 8 (6027), `ProductionEmbankmentModuleOwner` 8 (6745); the 30 `Production Field` assets inherit template `Production Field` with no radius (0). `properties-meta.xml` line 10202 defines Integer `ModuleBuildRadius`; default 0 when absent. *Viewer:* data in `modules.rs` raw; *finds it again:* tag `ModuleBuildRadius` `0x1456401e0`, templates/assets lines above.
 
 **UNKNOWN (b):** internals of harbour-id lookup `0x1436e3560`; downstream use of the 12-byte record from `0x143ee6390`; ghost flags written by `0x1434f48e0` beyond the radius compare; no game frame checked. — **Confirmed 2026-12-29 (job 124): `0x143604fb0` R_eff formula, `0x143604d90` harbour/circle (`0x143604eac`/`0x143604f11`), `0x14f934120` owner pos `+0x9C/+0xA4`, calls `0x143604fb0`/`0x143604d90`, `0x143603c60` quota, `0x143603d90` limit, `0x1436042a0` slot limits; old "owner tile-rect centre" WRONG from job 104 stands; see Job 124 below.**
+
+## What the game lays on a drawn field (D13, Anno 117, read 2026-12-29 in today's exe with `short`, `code`, `bytes`, `run`)
+
+**Short:** a field that the player draws (`ModulePolygonField`, 33 of the 45 buildings with modules have one) is a grid of tiles, four parts each. Its asset names a folder
+(`Polygon/Path`); the names of the files in it say which shape each piece has. The exe has a table that says which shape a tile needs and how it is turned. Nothing of it is saved with a city: the same
+grid gives the same field again. Our program: `rust/app/src/fields/pieces.rs` (a farm with its fields, as the game ships it), from the grids that `rust/files/src/layouts.rs` reads out of the shipped cities.
+
+**The asset** (reader `0x14276f3c0`, slot of the table at `0x14564aea0`; found again by the text `PathDiagonal`): `Path` +0x10, `PathDiagonal` +0x18, `FencePath` +0x20, `IsDirected` +0x28 (byte), `Category` +0x2a,
+`CountsAsMeadowForBeehives` +0x2c, `IsFeedbackWalkable` +0x2d, `AutoFillEnabled` +0x2e, `AutoFillMaxArea` +0x30, `CreateBorderRect` +0x34 (bits). `IsDirected` is 1 at 7 assets, 5 of them fields. Used: `Path`, `IsDirected`, `FencePath`.
+
+**The names of the files** (`0x142640ba0`, once for each folder, called at the end of a picture by `0x1422cb8d9`; it lists `{}*.cfg`; found again by that text): the five letters before `_v<n>.cfg`, or before `.cfg`:
+- `_` and four of `0`, `x`, `X`: which of the four parts are there, the first letter being part 3, the last part 0. The number `8 a + 4 b + 2 c + d` is the row of the table.
+- `<wide>x<deep>` in two digits each (`04x04`, `02x02`, `01x01`; `05x02` exists too): a rectangle of whole tiles, row 15. Its worth is `(2 wide - 1) deep - wide`.
+- `tr`, any letter, two digits (`tri02`, `tri04`): a triangle so many tiles long, row 16; with `V` as the third letter row 17.
+
+**The table**, 18 rows of 32 bytes: list of pieces (+0), name (+8), letters (+0x10), turn in degrees (+0x18). `0x1455969c0` without a direction, `0x145596c00` with one (`IsDirected`). It is taken at `0x142637acd` and `0x142637b0a`
+(`lea`), found again by the instructions behind the first (`8b 57 18 41 f7 df`) and by the names in it. Without a direction, list and turn:
+
+| `0000` | `000x` | `00x0` | `00xx` | `0x00` | `0x0x` | `0xx0` | `0xxx` | `x000` | `x00x` | `x0x0` | `x0xx` | `xx00` | `xx0x` | `xxx0` | `xxxx` | `triX` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 11, 0 | 0, 90 | 0, 180 | 2, 270 | 0, 270 | 1, 0 | 2, 0 | 3, 0 | 0, 0 | 2, 180 | 1, 90 | 3, 270 | 2, 90 | 3, 180 | 3, 90 | 4, 0 | 5, 0 |
+
+So a folder needs one file of each list: `x000` (one part), `x0x0` (two opposite), `x00x` (two beside each other), `x0xx` (three). With a direction there are lists 6 to 10 besides, and files for more patterns.
+
+**The way through a field** (`0x142637630`, for each field that changed, called by `0x142640740`). It works on a copy of the grid and takes out what has a piece:
+
+1. **Slanted borders**, row by row (`0x1426389d0`). A tile whose parts are two beside each other is half of a tile: value 3, 6, 9 or 12 (`0x142639240`, part n counts 2^n). From it the slant goes one down and `n` across, and whole
+   tiles lie behind it in the direction `d`; the turn is `q` quarters: 12: n -1, d (0,-1), q 0; 9: n +1, d (0,-1), q 1; 3: n -1, d (+1,0), q 2; 6: n +1, d (-1,0), q 3. The room is the largest `s` for which the first `s` tiles of the slant have
+   the same value and tile `i` has `i` whole ones behind it. The largest triangle not above `s` is taken (list 5; list 10 with a direction and an odd `q`). Its place: `x + (size - 1) n + size d.x + (q & 1)`, `z + size d.z + size`.
+2. **Tile by tile**, column by column (`0x142637820`). Value 0: nothing. Value 15, a whole tile: step 3. Else the row of its value: piece `list[hash(x, z) % count]`, turn `(turn of the row - turn of the file's own row) mod 360`, in the middle of the tile.
+3. **Whole tiles** (`0x142637e40`): for each column from here on, how many whole tiles lie one after the other along z, never more than in the column before. A rectangle `wide x deep` has room if column `wide - 1` has at least `deep`; without a direction
+   also turned. The one of the greatest worth is taken, the first of equals. Its turn: a square without a direction `int(4 h)` quarters, else `2 int(2 h)`, one more if it lies turned; `h = (hash(x + 1, z) % 1000) / 1000`. It lies in the middle of its tiles.
+
+**Which of several alike** (`0x142641f70`; triangles `0x14b019130`): of a list of lists 0 to 3 `hash % count`. Of rectangles and triangles the last one, counted k = 1, 2, 3 ..., for which `1 / k >= h`; `h` is the same number for all, so of four the first comes in half of all cases,
+the fourth in a quarter. Rectangles take `h = (hash % 1000) / 1000` of the tile of the ISLAND, triangles `h = (hash & 0xffff) / 65535` of the tile of the grid; steps 1 and 2 too use the tile of the grid.
+
+**The hash** (all in 32 bits, the numbers stand in the instructions from `0x142641ffe` on and are read there): `a = x, b = z`; four times `a += (16 b + 0xa341316c) ^ (b + 0x9e3779b9) ^ (b / 32 + 0xc8013ea4)`, then
+`b += (16 a + 0xad90777d) ^ (a + 0x9e3779b9) ^ (a / 32 + 0x7e95761e)`; the result is `b`. Checked with the function itself (`anno_research 117 run`): x 5, 0, 513, -3 with z 7, of four: 3, 0, 1, 1, ours the same.
+
+**Height:** with bit 1 of +9 each piece stands on the ground at its middle (`0x1423d9fa0`). Our picture is flat.
+
+**The fence** (`0x14b000250`, after the pieces; found again by its call of the reader of names `0x142641700`, which asks for the folder `FencePath`). Used: `rust/app/src/fields/fences.rs`, for the 9 fields with a `FencePath` and for the ground of
+pastures (`Blocking/GroundPolygonAsset`, 8 `PolygonObject`). It works on the grid as it was, not on the copy.
+- **Names:** the letter eight places from the end (eleven with `_v<n>`), then three digits: `s004` straight, 4 tiles long; `d002` slantwise, 2 halves of a tile (0.71 each); `c...` a corner or post. No folder of a field has a `c`, so no post stands there
+  (byte +0x4b of the folder's record says whether there is one; the corners `0x14263d850` are not read further).
+- **Where:** the four parts of a tile are the triangles towards +x (part 0), +z (1), -x (2), -z (3). A stretch of fence stands where the one part is covered and the one that touches it is not: part 1 of the tile above and part 3 of the one below
+  (`0x142639540`, row by row), part 0 of the left and 2 of the right (`0x14263a5a0`), and in a tile on its slants 3 | 0 and 2 | 1 (`0x14263b5e0`), 1 | 0 and 2 | 3 (`0x14263c710`). Other fields of the same group that lie beside it count as covered too
+  (`0x14b022300`: +0x14 of the field's record is the same and not 0, its number +0x10 is another): no fence between two of them. +0x14 is the number of the building that owns the field, whatever asset the field is ("Job 142", `0x14b02237b`; confirmed 2026-12-29). Until then ours asked for the same asset too: WRONG. That a pasture's ground and drawn fields do not count for each other is INFERRED.
+- **Runs:** stretches in a row with the same side covered are one run, along +x, along +z, and on the slants towards -x. From its beginning the longest piece that has room is taken, again and again (`0x1426422e0`); among equally long ones the k-th for which `1 / k >= h`,
+  `h = (hash & 0xffff) / 65535` of the tile of the island at which the run ended: all pieces of a run have the same `h`. Middle of a piece: beginning + (what is laid already + half its length) x way of one stretch (1 tile; 0.5 and 0.5 on a slant).
+- **Turn** (the quaternion `(0, -sin h, 0, cos h)`, h half the angle: 1.5708, 3.1416, 0.7854, 2.3562, 1.1781, 2.7489, 0.3927, 1.9635 in the instructions' constants): covered above 180, below 0; left 90, right 270; slant from top right: parts 3, 2 covered 135, 0, 1 covered 315;
+  slant from bottom right: 1, 2 covered 45, 0, 3 covered 225 degrees.
+
+**The order of the files in a folder** (it decides which variant a number means): by name, letter by letter, the shorter one first. `0x142640ba0` lists them with `0x1482ef4b0`, which sorts by `0x1403afe70` (read by `checks`, the comparison confirmed 2026-12-29).
+
+**`PathDiagonal`:** answered under "Job 142". Not built yet: `rust/files/src/layouts.rs` has to read `IsDiagonal` first. 7 assets with `IsDirected` have such a folder (`modules_diagonal`).
+
+**OPEN:** Bytes +0x4b, +0x59 of the folder's record: UNKNOWN (+0x59 fills a second list at +0x98 with tile, turn and variant).
 
 ## Job 124 (Anno 117, 2026-12-29, installed exe raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`texts_english.xml`/Lua bindings): what else decides whether a module may stand, beyond the radius — PROVEN unless marked
 

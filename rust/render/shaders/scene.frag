@@ -899,7 +899,7 @@ vec3 probe_bounced(vec3 p, vec3 n, vec3 to_sun, vec3 sun_color, vec3 diffuse) {
     return light * away * color * probe_shadow(p, n) * u_probe_bounce.x * fade;
 }
 
-// Split-sum environment BRDF, Karis' analytic fit (UE4 mobile): the share
+// OURS, for the light of a studio alone: split-sum environment BRDF, Karis' analytic fit (UE4 mobile): the share
 // of the environment a surface reflects for its f0, roughness and view angle.
 vec3 env_brdf(vec3 f0, float roughness, float ndv) {
     const vec4 c0 = vec4(-1.0, -0.0275, -0.572, 0.022);
@@ -908,6 +908,12 @@ vec3 env_brdf(vec3 f0, float roughness, float ndv) {
     float a004 = min(r.x * r.x, exp2(-9.28 * ndv)) * r.x + r.y;
     vec2 ab = vec2(-1.04, 1.04) * a004 + r.zw;
     return f0 * ab.x + ab.y;
+}
+
+// What a surface gives back of the sky of a game: the game's own table (cPrefilteredBRDF). Without it nothing, and the
+// journal says what of the sky was not read: no curve of ours stands in for it.
+vec2 game_brdf(float ndv, float gloss) {
+    return u_has_brdf_lut == 1 ? texture(u_brdf_map, vec2(ndv, gloss)).rg : vec2(0.0);
 }
 
 vec3 ggx_specular(vec3 n, vec3 l, vec3 v, float roughness, vec3 f0) {
@@ -1648,7 +1654,7 @@ vec4 planet(vec3 point, vec3 way_up, vec3 to_eye, vec3 to_sun, vec2 laid) {
     mat3 turned = mat3(frame[0], frame[2], frame[1]);
 
     vec3 ground = vec3(u_sea_GROUND);
-    if (u_sea_has.x == 1) ground = pow(max(texture(u_tex, laid).rgb, vec3(0.0)), vec3(2.2));
+    if (u_sea_has.x == 1) ground = pow(max(texture(u_tex, laid).rgb, vec3(0.0)), vec3(SURFACE_STORED));
     ground *= u_sea_diffuse;
     vec3 ground_way = vec3(0.0, 1.0, 0.0);
     float gloss = 1.0;
@@ -1951,7 +1957,7 @@ void drawn() {
     vec3 film_glow;
     vec4 film = film_seen(v_uv, film_glow);
     if (film.a < u_film_use.x) discard;
-    vec4 tex = vec4(pow(film.rgb, vec3(1.0 / 2.2)), u_film_use.y > 0.0 ? film.a : 1.0);
+    vec4 tex = vec4(pow(film.rgb, vec3(1.0 / SURFACE_STORED)), u_film_use.y > 0.0 ? film.a : 1.0);
 #else
     vec4 tex = u_color_detail == 1.0 && u_world_tiled.y == 0 ? texture(u_tex, uv)
         : textureGrad(u_tex, uv, dFdx(grown) * u_color_detail, dFdy(grown) * u_color_detail);
@@ -2847,16 +2853,9 @@ void drawn() {
                             * (f0 * u_lgt_ambient * spec_occ * brdf_lut.x + brdf_lut.y);
             }
         } else {
-            vec3 env_a;
-            vec3 env_b;
-            if (u_has_brdf_lut == 1) {
-                vec2 brdf_lut = texture(u_brdf_map, vec2(ndv, 1.0 - roughness)).rg;
-                env_a = vec3(brdf_lut.x);
-                env_b = vec3(brdf_lut.y);
-            } else {
-                env_b = env_brdf(vec3(0.0), roughness, ndv);
-                env_a = env_brdf(vec3(1.0), roughness, ndv) - env_b;
-            }
+            vec2 brdf_lut = game_brdf(ndv, 1.0 - roughness);
+            vec3 env_a = vec3(brdf_lut.x);
+            vec3 env_b = vec3(brdf_lut.y);
             vec3 sky_r = game_env(refl_world);
             if (u_kind == 2) {
                 reflections = sky_r * glass_env_factor;
@@ -3030,14 +3029,7 @@ void drawn() {
                 env_117 = game_env(refl_pure);
             }
             env_117 = mix(env_117, mirror_scene.rgb, mirror_scene.a);   // SampleReflection
-            vec2 lut;
-            if (u_has_brdf_lut == 1) {
-                lut = texture(u_brdf_map, vec2(ndv_water, 1.0 - water_r117)).rg;
-            } else {
-                vec3 env_b = env_brdf(vec3(0.0), water_r117, ndv_water);
-                vec3 env_a = env_brdf(vec3(1.0), water_r117, ndv_water) - env_b;
-                lut = vec2(env_a.x, env_b.x);
-            }
+            vec2 lut = game_brdf(ndv_water, 1.0 - water_r117);
             vec3 factored = spec_color * lut.x + lut.y;
             vec3 water_lit = sun_l + env_117 * factored;
             vec3 incoming = WATER_SUN_IN * u_sun_col * sun_shadow + WATER_SKY_IN * world_irradiance(wn);
@@ -3062,15 +3054,7 @@ void drawn() {
                     reflected = spec_cube
                               * (vec3(water_fresnel) * u_lgt_ambient * lut.x + lut.y);
                 } else {
-                    vec2 lut;
-                    if (u_has_brdf_lut == 1) {
-                        lut = texture(u_brdf_map,
-                                      vec2(ndv_water, 1.0 - water_r)).rg;
-                    } else {
-                        vec3 env_b = env_brdf(vec3(0.0), water_r, ndv_water);
-                        vec3 env_a = env_brdf(vec3(1.0), water_r, ndv_water) - env_b;
-                        lut = vec2(env_a.x, env_b.x);
-                    }
+                    vec2 lut = game_brdf(ndv_water, 1.0 - water_r);
                     reflected = game_env(refl_pure)
                               * (vec3(water_fresnel) * u_lgt_ambient * lut.x + lut.y);
                 }

@@ -27,6 +27,7 @@ use anno_render::corner_shade::CornerShade;
 use anno_render::cutouts::{NUMBERS, Openings};
 use anno_render::finish::Finish;
 use anno_render::gl::{Gl, TEXTURE_2D, TEXTURE0};
+use anno_render::lamp_shadows_117;
 use anno_render::lava::Rivers;
 use anno_render::light::{Light, settings, side_of};
 use anno_render::lines::Lines;
@@ -293,9 +294,16 @@ impl Shown {
         all.map(|(name, own)| format!("{name} {own:?}")).collect()
     }
 
-    /// Let the card get ready for the models of the games, while there is none.
-    pub fn prepares(&self) {
-        self.renderer.prepares();
+    /// Let the card get ready for the objects of this game, while none is shown (`ahead`).
+    pub fn prepares(
+        &self,
+        which: anno_files::game::Which,
+        lamps: Option<&lamp_shadows_117::Texts>,
+        burnt: Option<&str>,
+    ) {
+        self.renderer.prepares(lamps, burnt);
+        // Smoke and fire: who needs them tells why there are none.
+        let _ = Particles::new(self.renderer.gl(), which);
     }
 
     #[cfg(test)]

@@ -225,21 +225,21 @@ fn after(text: &str, line: &str, more: &str) -> String {
 }
 
 /// The shaders of the sun's map, vertex and fragment, for a model with holes of that *text*.
-fn casting(text: &str, [vertex, fragment]: [&str; 2]) -> [String; 2] {
+pub fn casting(text: &str, [vertex, fragment]: [&str; 2]) -> [String; 2] {
     let fragment = fragment.replace("\r\n", "\n");
     let fragment = fragment.replacen("void main() {", &format!("{CAST}{text}\nvoid main() {{"), 1);
     [resting(vertex, TO_LIGHT), after(&fragment, "    float seen = u_mode == 1", CASTS)]
 }
 
-impl Burnt {
-    /// What belongs at `PLACE` of the scene shader.
-    pub fn seen(&self) -> String {
-        format!("{SEEN}{}", self.text)
-    }
+/// What belongs at `PLACE` of the scene shader, of that *text*.
+pub fn seen(text: &str) -> String {
+    format!("{SEEN}{text}")
+}
 
-    /// Those shaders of the sun's map, with the holes.
-    pub fn casts(&self, texts: [&str; 2]) -> [String; 2] {
-        casting(&self.text, texts)
+impl Burnt {
+    /// The functions of the shipped shader.
+    pub fn text(&self) -> &str {
+        &self.text
     }
 
     /// Of the *parts* that the materials number from 1 (`u_burnt`). None: there is none.
