@@ -382,7 +382,7 @@ impl Scene {
     }
 
     /// How high the ground is.
-    fn level(&self) -> f64 {
+    pub(super) fn level(&self) -> f64 {
         if self.ground == 0.0 { self.block.low[1].max(0.0) } else { self.ground }
     }
 

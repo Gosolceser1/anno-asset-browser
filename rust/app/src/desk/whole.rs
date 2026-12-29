@@ -57,13 +57,12 @@ fn alone(area: &Area, areas: &Areas, game: &Game) -> Option<Counted> {
 
 /// "alone: 240 of 256 tiles free, 205 needed, 100 %".
 fn productive(own: &Counted, kind: &str, which: Which) -> String {
-    // A beekeeper of Anno 117 also uses some tiles with things on them (`Areas::counted`).
-    if which == Which::Anno117 && kind == "Beehive" {
-        return "not counted: which tiles its bees use besides the free ones is not known".into();
-    }
     let percent = (own.productivity * 100.0).round();
     let [free, all, needed] = [own.free.floor(), own.all, own.needed.ceil()];
-    format!("alone: {free} of {all} tiles free, {needed} needed, {percent} %")
+    // Under these a tile stays free for a beekeeper of Anno 117 (`Areas::leaves_free`).
+    let has_meadows = which == Which::Anno117 && kind.eq_ignore_ascii_case("beehive");
+    let more = if has_meadows { "; fields with flowers for the bees take none away" } else { "" };
+    format!("alone: {free} of {all} tiles free, {needed} needed, {percent} %{more}")
 }
 
 /// What stands apart from the building: its name is one of the makers' own, and only copied.
@@ -145,7 +144,8 @@ mod tests {
         let own = Counted { free: 180.5, all: 256.0, needed: 204.8, productivity: 0.881 };
         let told = "alone: 180 of 256 tiles free, 205 needed, 88 %";
         assert_eq!(productive(&own, "Lumberjack", Which::Anno117), told);
-        assert!(productive(&own, "Beehive", Which::Anno117).starts_with("not counted: "));
+        let bees = productive(&own, "Beehive", Which::Anno117);
+        assert!(bees.starts_with(told) && bees.contains("flowers"));
         assert_eq!(productive(&own, "Beehive", Which::Anno1800), told);
     }
 

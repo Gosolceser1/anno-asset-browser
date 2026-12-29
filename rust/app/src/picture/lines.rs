@@ -49,7 +49,7 @@ impl Scene {
     ) -> Result<(), String> {
         mark(&mut self.trace, "bones and the chosen part");
         if let Some(own) = &self.laying {
-            self.model.lines((projection, view), &own.lines(self.side))?;
+            self.model.lines((projection, view), &own.lines(self.side, self.level()))?;
         }
         if let Some(own) = &self.pulling {
             self.model.lines((projection, view), &[own.lines()])?;
