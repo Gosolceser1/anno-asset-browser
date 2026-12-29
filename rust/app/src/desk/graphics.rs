@@ -37,7 +37,7 @@ const READS: &str = "Reading the options of the game …";
 const NO_GAME: &str = "Choose a game first.";
 const RESET: &str = "As in the game";
 const START: &str = "The levels start as they are in the game. Its own file is never changed. \
-                     Grey: does nothing in this program yet.";
+                     Grey: does nothing in this app yet.";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Act {
@@ -76,17 +76,17 @@ fn why_off(option: &str, which: Which) -> Option<&'static str> {
     }
     Some(
         if is_one(&["dlss", "xess", "fsr", "upscaling", "framegen", "reflex", "xell", "antilag"]) {
-            "This program draws every picture itself and at full size: it has no upscaling and makes \
+            "This app draws every picture itself and at full size: it has no upscaling and makes \
          no pictures between two others."
         } else if is_one(&["raytracing"]) {
-            "This program has no ray tracing."
+            "This app has no ray tracing."
         } else if own == "posteffects" && which == Which::Anno1800 {
             "In normal play the game switches only its light shafts with this. They come from the sky \
-         around the sun, and this program shows no sky behind an object."
+         around the sun, and this app shows no sky behind an object."
         } else if is_one(&["windowmode"]) {
             "Not connected here. F11 fills the screen."
         } else if is_one(&["resolution", "adapter", "gamma", "fps", "hdr", "colorblind", "sun"]) {
-            "Not built in this program."
+            "Not built in this app."
         } else {
             "Does nothing here yet: what its levels change in the engine of this game is not proven \
          yet."
@@ -104,7 +104,7 @@ fn remark(option: &str, which: Which) -> Option<&'static str> {
         ),
         ("Shader", Which::Anno1800) => Some(
             "Changes here how calm small highlights are, how the parts of the sun's shadow meet and \
-             the noise against bands of colour. Rain, drifting snow and the smoke over industry, \
+             the noise against bands of color. Rain, drifting snow and the smoke over industry, \
              which it changes too, are not drawn.",
         ),
         _ => None,

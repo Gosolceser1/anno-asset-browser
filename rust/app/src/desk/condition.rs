@@ -265,7 +265,7 @@ pub fn lines(
         ("Clips that do not fit", "the joints or the mesh do not go with what plays", moved),
         ("Pictures that are almost black", "shipped so; what has them looks black", dark),
         ("Very small pictures", "shipped so; what has them looks blurred", small),
-        ("In the colour of the owner", "the colour that is chosen for the player", dyed),
+        ("In the color of the owner", "the color that is chosen for the player", dyed),
     ] {
         if own.is_empty() {
             continue;
