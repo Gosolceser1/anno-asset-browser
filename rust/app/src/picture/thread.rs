@@ -112,7 +112,10 @@ pub fn run(
             (&says, &measured, &picked, &opened, &timed),
         ) {
             Ok(Some(own)) => next = own,
-            Ok(None) => return Ok(String::new()),
+            Ok(None) => {
+                crate::ahead::ends();
+                return Ok(String::new());
+            }
             // One that cannot be drawn is no reason to go; when not even the stand-in can, it is.
             Err(why) if !is_own => next = instead(why, &says),
             Err(why) => return Err(why),
@@ -159,9 +162,7 @@ fn shows(
     // Not when it is only drawn anew, and not when the user builds a scene of several.
     let is_new = !(is_own || is_same || is_wider);
     measured(scene.pieces.measures());
-    if is_own {
-        scene.model.prepares();
-    }
+    crate::ahead::draws_in(place, &card);
     let (mut turned, mut day) = (None::<f64>, clock::Running::default());
     let mut paced = Paced::new(place);
     paced.takes(*waits);
@@ -220,8 +221,6 @@ fn shows(
             own.tells();
         }
         changed |= scene.model.glides();
-        // Behind the first house nothing moves: there the driver may end what it builds for the next object.
-        changed |= is_own && scene.model.finishes();
         let mut wanted = changed;
         changed |= settling > 0 && scene.joins();
         let worked = works.elapsed().as_secs_f64();

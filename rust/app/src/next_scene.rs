@@ -185,6 +185,7 @@ impl Lasting {
             for own in told {
                 // Whoever waits for it hears that it ended; the next one is done all the same.
                 let _ = catch_unwind(AssertUnwindSafe(own));
+                opening_times::leaves();
             }
         };
         let begun = thread::Builder::new().name(self.name.into()).stack_size(ROOM).spawn(works);

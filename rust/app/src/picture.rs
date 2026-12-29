@@ -426,7 +426,7 @@ impl Scene {
         let thud = (model.which == Some(Which::Anno1800)).then(Thud::new);
         let opening = Opening::new(&pieces.split, &camera, &model.path);
         let (which, chosen) = (model.which, model.samples.clone());
-        let over_time = model.over_time.take();
+        let over_time = model.over_time.clone(); // the renderer begins its shaders by it
         opening_times::took("who follows whom, opening shots");
         let mut model = Shown::new(model, &pieces, day.as_mut())?;
         opening_times::took("cloth, joints, rest of the card");
