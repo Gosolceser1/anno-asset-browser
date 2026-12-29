@@ -46,18 +46,22 @@ impl Asset for Named {
     }
 }
 
-/// What the asset of *file* puts on it, and what it can be: the ships that are built on that hull,
-/// or a soldier and his troops. *ship*: which of them it is.
-fn mounted(file: &str, ship: Option<i64>, game: &Game) -> (Vec<Mount>, Vec<Named>) {
+/// What the assets of the game put on objects, read once. None: not readable, and told.
+pub fn mounts(game: &Game) -> Option<Rc<Mounts>> {
     let known = MOUNTS.with_borrow(|read| read.get(&game.folder).cloned());
-    let own = known.unwrap_or_else(|| {
+    known.unwrap_or_else(|| {
         let own = Mounts::read(game);
         let tells = |why| say(&format!("NOT FOUND: what is mounted on objects: {why}"));
         let own = own.map_err(tells).ok().map(Rc::new);
         MOUNTS.with_borrow_mut(|read| read.insert(game.folder.clone(), own.clone()));
         own
-    });
-    let Some(mounts) = own else { return Default::default() };
+    })
+}
+
+/// What the asset of *file* puts on it, and what it can be: the ships that are built on that hull,
+/// or a soldier and his troops. *ship*: which of them it is.
+fn mounted(file: &str, ship: Option<i64>, game: &Game) -> (Vec<Mount>, Vec<Named>) {
+    let Some(mounts) = mounts(game) else { return Default::default() };
     let ships = mounts.choices(file);
     let own = mounts.on(file, ship.filter(|own| ships.contains(own)), game);
     own.notes.iter().for_each(|note| say(&format!("NOT DRAWN: {note}")));

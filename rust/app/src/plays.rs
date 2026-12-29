@@ -618,7 +618,8 @@ fn sounds(node: &Node) -> bool {
 }
 
 /// The sequences of the files *cfgs*, the first of which is the object, and the one that this
-/// plays of itself. *starts*: what it is told to play; None: what its file has.
+/// plays of itself. *starts*: what it is told to play; None: what its file has. Each with how long
+/// one waits until all files have been through it (`longest`).
 fn sequences(
     cfgs: &[&str],
     starts: Option<i64>,
@@ -627,6 +628,7 @@ fn sequences(
 ) -> (Vec<Choice>, Option<i64>) {
     let mut found = BTreeMap::new();
     let (mut usual, mut raised) = (None, 0);
+    let mut lasts = HashMap::<i64, f64>::new();
     for (number, &cfg) in cfgs.iter().enumerate() {
         let Ok(own) = reads.root(cfg) else { continue };
         let (root, all) = &*own;
@@ -637,6 +639,10 @@ fn sequences(
             usual = starts.or_else(|| all.playing(&play)?.sequence);
             raised = all.all.iter().find(|own| Some(own.id) == usual).map_or(0, raises);
         }
+        for own in &all.all {
+            let lasts = lasts.entry(own.id).or_default();
+            *lasts = lasts.max(own.length / own.speed);
+        }
         for (at, own) in all.all.iter().enumerate() {
             let is_usual = number == 0 && usual == Some(own.id);
             // At rest a bakery moves nothing, but what waits for its work goes out.
@@ -646,21 +652,21 @@ fn sequences(
             }
             let once = if own.is_looped { "" } else { ", once" };
             let (name, is_still) = (names.of(own.id, file.name(own)), file.is_still(own, reads));
-            found.insert(own.id, (name, is_still, format!("{:.1} s{once}", own.length)));
+            found.insert(own.id, (name, is_still, once));
         }
     }
     // One alone is a choice when nothing plays without it.
     if found.len() < 2 && (found.is_empty() || usual.is_some()) {
         return (Vec::new(), usual);
     }
-    let choice = |(id, (name, is_still, long)): (i64, (String, bool, String))| {
+    let choice = |(id, (name, is_still, once)): (i64, (String, bool, &str))| {
         let marks = match (usual == Some(id), is_still) {
             (true, true) => " (default, no motion)",
             (true, false) => " (default)",
             (false, true) => " (no motion)",
             (false, false) => "",
         };
-        Choice { id, text: format!("{name}{marks} · {long}") }
+        Choice { id, text: format!("{name}{marks} · {:.1} s{once}", lasts[&id]) }
     };
     (found.into_iter().map(choice).collect(), usual)
 }
@@ -937,6 +943,57 @@ mod tests {
                  {without} with a file that lacks the sequence",
                 game.which
             );
+        }
+    }
+
+    /// The time beside a sequence is how long one waits: a slow one takes longer than its timeline,
+    /// and a mounted file can take longer than the object.
+    #[test]
+    #[ignore = "needs the installed games: ANNO_GAMES"]
+    fn a_sequence_says_how_long_it_takes() {
+        for game in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(game.as_ref()).unwrap();
+            let mut reads = Reads::new(&game).unwrap();
+            let (mut slow, mut fast) = (None, None);
+            let mut files: Vec<_> = game.names().filter(|own| own.ends_with(".cfg")).collect();
+            files.sort_unstable();
+            let mut count = 0;
+            for cfg in files {
+                let Ok(own) = reads.root(cfg) else { continue };
+                let all = own.1.all.clone();
+                count += usize::from(all.iter().any(|own| own.speed != 1.0));
+                let mut ids: Vec<_> = all.iter().map(|own| own.id).collect();
+                ids.sort_unstable();
+                ids.dedup();
+                if ids.len() < all.len() {
+                    continue; // two of one number: which of them plays is asked elsewhere
+                }
+                let rows = sequences(&[cfg], None, &Names::default(), &mut reads).0;
+                for row in rows {
+                    let own = all.iter().find(|own| own.id == row.id).unwrap();
+                    let takes = own.length / own.speed;
+                    assert!(row.text.contains(&format!(" · {takes:.1} s")), "{cfg}: {}", row.text);
+                    let told = || (cfg.to_owned(), row.id, takes, own.speed);
+                    if own.speed < 1.0 && slow.is_none() {
+                        slow = Some(told());
+                    } else if own.speed > 1.0 && fast.is_none() {
+                        fast = Some(told());
+                    }
+                }
+            }
+            println!("{:?}: {count} files at another speed; {slow:?} {fast:?}", game.which);
+            // Two files with one number: the longer counts, whichever comes first.
+            let (one, id, takes, _) = slow.unwrap();
+            let shorter = |own: &Sequence| own.id == id && own.length / own.speed < takes;
+            let mut names: Vec<_> = game.names().filter(|own| own.ends_with(".cfg")).collect();
+            names.sort_unstable();
+            let has = |own: &&&str| reads.root(own).is_ok_and(|own| own.1.all.iter().any(shorter));
+            let other = names.iter().find(has).copied().unwrap();
+            for files in [[one.as_str(), other], [other, one.as_str()]] {
+                let rows = sequences(&files, None, &Names::default(), &mut reads).0;
+                let row = rows.iter().find(|own| own.id == id).unwrap();
+                assert!(row.text.contains(&format!(" · {takes:.1} s")), "{files:?}: {}", row.text);
+            }
         }
     }
 

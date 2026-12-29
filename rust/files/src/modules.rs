@@ -15,6 +15,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::catalogue::sources;
+use crate::field_looks_1800::Built;
 use crate::cfg::{Node, resolved};
 use crate::game::{Game, Which};
 use crate::inherited::{Assets, default, defaults, usual};
@@ -24,6 +25,8 @@ use crate::ships::{down, merged};
 const OWNER: &str = "moduleowner";
 const MODULE: &str = "buildingmodule";
 const KIND: &str = "moduletype";
+/// Anno 1800, "BuildmodeFeature": its `GuidVariationLists`.
+const BUILD_MODE: i64 = 142_880;
 const CHANGES: &str = "<ChangeModule>";
 
 /// Something that is built for another building.
@@ -46,6 +49,8 @@ pub struct Module {
     pub becomes: Vec<i64>,
     /// It is not among those that are chosen to be built (`ConstructionOptions`): it is added once.
     pub is_added: bool,
+    /// Anno 1800: how it is built, for its looks and turns (`field_looks_1800`).
+    pub built: Built,
 }
 
 /// A building that has modules.
@@ -87,7 +92,7 @@ pub struct Owners {
 }
 
 /// The numbers that stand under *name* in *node*, however deep, without 0.
-fn numbers(node: Option<&Node>, name: &str) -> Vec<i64> {
+pub(crate) fn numbers(node: Option<&Node>, name: &str) -> Vec<i64> {
     let mut found = Vec::new();
     if let Some(node) = node {
         crate::parts::gather(node, name, &mut found);
@@ -130,9 +135,36 @@ fn pieces(folder: &str, game: &Game) -> Vec<String> {
     found
 }
 
-fn module(assets: &mut Assets, guid: i64, part: &Part, game: &Game) -> Module {
+/// What is asked of every module.
+struct Says {
+    module: Part,
+    /// Anno 1800, with the lists of what a player goes through with the key for the next look.
+    building: Option<(Part, Vec<Vec<i64>>)>,
+}
+
+impl Says {
+    fn new(game: &Game, all: &Node, assets: &mut Assets) -> Result<Self, String> {
+        let module = Part::new(MODULE, game, all)?;
+        if game.which != Which::Anno1800 {
+            return Ok(Self { module, building: None });
+        }
+        let lists = assets.node(BUILD_MODE).and_then(|own| {
+            let own = down(own, &["values", "buildmodefeature", "guidvariationlists"])?;
+            Some(own.children.iter().map(|own| numbers(Some(own), "guid")).collect())
+        });
+        let lists = lists.ok_or("the lists of what is built instead are not readable")?;
+        Ok(Self { module, building: Some((Part::new("building", game, all)?, lists)) })
+    }
+}
+
+fn module(assets: &mut Assets, guid: i64, says: &Says, game: &Game) -> Module {
     let line = assets.line(guid);
-    let kind = part.of(assets, &line).map(|own| own.value(KIND).trim().to_lowercase());
+    let own = says.module.of(assets, &line);
+    let kind = own.as_ref().map(|own| own.value(KIND).trim().to_lowercase());
+    let built = says.building.as_ref().map(|(building, lists)| {
+        Built::of(building.of(assets, &line).as_ref(), own.as_ref(), lists, guid)
+    });
+    let built = built.unwrap_or_default();
     let looks = assets.looks(&line).into_iter().next().unwrap_or_default();
     let named = looks.iter().filter(|own| !own.is_empty()).cloned();
     let (mut files, lost): (Vec<_>, Vec<_>) = named.partition(|own| game.has(own));
@@ -145,7 +177,8 @@ fn module(assets: &mut Assets, guid: i64, part: &Part, game: &Game) -> Module {
         files.extend(pieces(&format!("{}/", folder.trim_end_matches('/')), game));
     }
     let (name, kind) = (name(assets, guid), kind.unwrap_or_default());
-    Module { guid, name, kind, looks, files, lost, folder, becomes: Vec::new(), is_added: false }
+    let becomes = Vec::new();
+    Module { guid, name, kind, looks, files, lost, folder, becomes, is_added: false, built }
 }
 
 /// What items make of enclosures, in the order of the *text* of assets.xml, each once.
@@ -167,7 +200,7 @@ impl Owners {
         let fails = || format!("{}: not readable", from.assets);
         let mut assets = Assets::read(&text, b"<ModuleOwner>\n<ModuleOwner />").ok_or_else(fails)?;
         let all = defaults(game).ok_or_else(|| format!("{}: not readable", from.properties))?;
-        let (owner, own) = (Part::new(OWNER, game, &all)?, Part::new(MODULE, game, &all)?);
+        let (owner, own) = (Part::new(OWNER, game, &all)?, Says::new(game, &all, &mut assets)?);
         let mut known: HashMap<i64, Module> = HashMap::new();
         let mut found = Self::default();
         let mut becomes: HashMap<i64, Vec<i64>> = HashMap::new();

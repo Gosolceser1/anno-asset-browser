@@ -17,7 +17,12 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Extract page: "Islands also as XML for Blender (large)".
 - From a terminal, `--chain <number>` sets a whole production chain on the ground in the game's count, each building with its fields.
 
+### Fixed
+- Anno 1800: the fence and quay pieces of a field stand at the field, and fields that touch share one fence round the block, as in the game.
+- The Animation box shows a sequence's true length.
+
 ### Known problems
+- A scene saved as GLB still has a fence round each single field.
 - The beekeeper of Anno 117 shows no number for its work area: its own way of counting is not read yet.
 - A chain on the ground has no order and no ground under it yet, and no button in the window.
 

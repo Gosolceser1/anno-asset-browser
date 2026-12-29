@@ -22,13 +22,19 @@
 //! (0x140c68210, stored at 0x140c688e0), and no two streets of the shipped assets have the same,
 //! so the order in which the game fills that table does not matter.
 //!
+//! Whose tile a neighbour is does not matter: 0x140c68f00 asks the raster of the map (its
+//! `arg1 + 8`: wide, deep, one byte for each tile), so fields side by side have one fence around
+//! all of them (`Quays::together`). Only a street with `CheckComplexID` (read at 0x1420eb914, bit 0
+//! of +0x36, asked at 0x140c68fa7) also wants the same farm: that is 101064 alone, which lies
+//! under nothing that is shown, so it is not built. Read 2026-12-29; found by `checks`.
+//!
 //! Ours, and told: the place on the map is not known, so the variations are those of a building
 //! at its corner; and with `OverwriteGroundDecalWithRegionQuay`, where the game takes both streets
 //! from the region of the island (0x140d06900, 0x140d06980), it is the first region that
 //! `AssociatedRegions` of the asset names.
 use std::collections::{HashMap, HashSet};
 
-use crate::cfg::{Node, Place, resolved};
+use crate::cfg::{Node, Place, multiplied, resolved, rotated};
 use crate::game::Game;
 use crate::inherited::{self, Assets};
 use crate::markers::Markers;
@@ -78,6 +84,11 @@ const PICTURES: [[(u64, &str); 2]; 3] = [
 ];
 
 type Tile = (i32, i32);
+
+/// How the label of a mount begins that is a tile.
+const LABEL: &str = "quay on";
+/// How far off the raster of the others an object may stand, in tiles, and turned off a quarter.
+const NEAR: f64 = 0.01;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Street {
@@ -216,8 +227,8 @@ struct Laid {
     is_large: bool,
 }
 
-/// The number of a tile, with one of `Numbers::starts`.
-fn number((x, z): Tile, start: u32) -> u32 {
+/// The number of a tile, with one of `Numbers::starts`; for the looks of fields too (`field_looks_1800`).
+pub(crate) fn mixed((x, z): Tile, start: u32) -> u32 {
     let own = (x as u32).wrapping_add((z as u32) << 16).wrapping_add(start);
     let own = own.wrapping_add(!(own << 15));
     let own = (own ^ (own >> 10)).wrapping_mul(9);
@@ -261,10 +272,10 @@ impl Variations {
     fn spread(&self, starts: [u32; 2], tile: Tile, laid: &mut HashMap<Tile, Laid>) {
         let own = laid[&tile];
         let Some(list) = self.large.get(&own.picture).filter(|own| !own.is_empty()) else { return };
-        let large = &list[number(tile, starts[0]) as usize % list.len()];
+        let large = &list[mixed(tile, starts[0]) as usize % list.len()];
         let (wide, deep) =
             if own.turn & 1 == 0 { (large.wide, large.deep) } else { (large.deep, large.wide) };
-        let turn = (number(tile, starts[1]) & 3).wrapping_mul(large.turns).wrapping_add(own.turn) & 3;
+        let turn = (mixed(tile, starts[1]) & 3).wrapping_mul(large.turns).wrapping_add(own.turn) & 3;
         let tiles = || (0..deep).flat_map(move |z| (0..wide).map(move |x| (x, z)));
         let at = |(x, z): Tile| (tile.0 + x, tile.1 + z);
         let is_same = |one: &Laid| (one.street, one.picture, one.turn) == (own.street, own.picture, own.turn);
@@ -287,8 +298,8 @@ impl Variations {
         let Some(list) = self.single.get(&own.picture).filter(|list| !own.is_large && !list.is_empty()) else {
             return;
         };
-        let (new, turns) = list[number(tile, starts[0]) as usize % list.len()];
-        own.turn = number(tile, starts[1]).wrapping_mul(turns).wrapping_add(own.turn) & 3;
+        let (new, turns) = list[mixed(tile, starts[0]) as usize % list.len()];
+        own.turn = mixed(tile, starts[1]).wrapping_mul(turns).wrapping_add(own.turn) & 3;
         own.picture = new.unwrap_or(own.picture);
     }
 }
@@ -317,7 +328,7 @@ fn middles(outlines: &[&Vec<[f64; 2]>]) -> Vec<[f64; 2]> {
 }
 
 /// For each street the middles of its tiles.
-fn areas(ground: &Ground, own: &Markers) -> Vec<(i64, Vec<[f64; 2]>)> {
+fn areas(ground: &Ground, own: &Markers) -> Areas {
     let first = ground.streets[0];
     if let Some(base) = own.boxes.iter().find(|own| own.kind == "Dummy" && own.name.eq_ignore_ascii_case(BASE)) {
         let ([x, _, z], [wide, _, deep]) = (base.place, base.half);
@@ -403,24 +414,31 @@ impl Quays {
         Some(found)
     }
 
-    /// Which tiles lie under *cfg*: the middle of each and what it shows. What is not readable goes into *notes*.
-    fn laid(&self, ground: &Ground, cfg: &str, game: &Game, notes: &mut Vec<String>) -> Vec<([f64; 2], Laid)> {
+    /// Which tiles lie under objects that share a raster: whose each is, its middle and what it shows. What is not
+    /// readable goes into *notes*.
+    fn laid(&self, all: &[Stood], notes: &mut Vec<String>, game: &Game) -> Vec<(usize, [f64; 2], Laid)> {
         let Some(Numbers { around, starts, beside }) = self.numbers else {
             notes.push("the quay under it: how its tiles are picked is NOT FOUND in the program".into());
             return Vec::new();
         };
-        let areas = areas(ground, &Markers::read(cfg, game));
-        let Some(first) = areas.iter().find_map(|own| own.1.first()) else { return Vec::new() };
+        let areas = || all.iter().flat_map(|own| &own.areas);
+        let Some(first) = areas().find_map(|own| own.1.first()) else { return Vec::new() };
         // The object stands so that its tiles are those of the map.
         let shift = first.map(|own| (own - 0.5).rem_euclid(1.0));
         let tile = |own: &[f64; 2]| {
+            // The middle of a tile is half a tile from its edges, so what a turn rounds changes nothing.
             let own = [0, 1].map(|way| (own[way] - shift[way]).floor() as i32);
             (own[0], own[1])
         };
+        let owners: HashMap<Tile, usize> = all.iter().enumerate()
+            .flat_map(|(at, own)| own.areas.iter().flat_map(|own| &own.1).map(move |own| (own, at)))
+            .map(|(own, at)| (tile(own), at)).collect();
+        let mut guids = Vec::new();
+        areas().map(|own| own.0).for_each(|own| if !guids.contains(&own) { guids.push(own) });
         let streets: HashMap<Tile, i64> =
-            areas.iter().flat_map(|(street, all)| all.iter().map(|own| (tile(own), *street))).collect();
+            areas().flat_map(|(street, all)| all.iter().map(|own| (tile(own), *street))).collect();
         let (mut laid, mut varied) = (HashMap::new(), HashMap::new());
-        for (guid, _) in &areas {
+        for guid in &guids {
             let Some(street) = self.streets.get(guid) else {
                 notes.push(format!("the street {guid} under it is not in assets.xml"));
                 continue;
@@ -456,19 +474,79 @@ impl Quays {
         let last = |own: &Tile| {
             let mut one = laid[own];
             varied[&one.street].change(starts, *own, &mut one);
-            (middle(*own), one)
+            (owners[own], middle(*own), one)
         };
         order.iter().map(last).collect()
     }
 
-    /// Lays what is under *cfg*.
+    /// Lays what is under *cfg*, as if nothing stood beside it.
     pub fn lay(&self, cfg: &str, game: &Game, found: &mut Mounted) {
-        let Some(ground) = self.under.get(cfg) else { return };
-        let laid = self.laid(ground, cfg, game, &mut found.notes);
+        let Some(own) = self.stood(cfg, Place::default(), &mut HashMap::new(), game) else { return };
+        let before = found.all.len();
+        let mut tiles = self.put(std::slice::from_ref(&own), game);
+        found.all.append(&mut tiles.all[0]);
+        found.notes.append(&mut tiles.notes);
+        if found.all.len() > before {
+            let count = found.all.len() - before;
+            let own = if own.ground.is_of_region { ", that of one region; the game takes that of its island" } else { "" };
+            found.told.push(format!("{count} tiles of the quay under it{own}; which variation goes by the place on the map"));
+        }
+    }
+
+    /// Lays the tiles under objects of one scene anew, so that those side by side have one edge around them all. *all*:
+    /// the .cfg of each, where it stands, and what is on it. An object off the raster of the others keeps its own
+    /// edge. Back comes what there is to tell, and what is not drawn.
+    pub fn together(&self, all: &mut [(&str, Place, &mut Vec<Mount>)], game: &Game) -> [Vec<String>; 2] {
+        let (mut read, mut groups) = (HashMap::new(), Vec::<(Vec<usize>, Vec<Stood>)>::new());
+        for (at, (cfg, place, _)) in all.iter().enumerate() {
+            let Some(own) = self.stood(&cfg.to_lowercase(), *place, &mut read, game) else { continue };
+            match groups.iter_mut().find(|other| other.1[0].fits(&own)) {
+                Some(group) => {
+                    group.0.push(at);
+                    group.1.push(own);
+                }
+                None => groups.push((vec![at], vec![own])),
+            }
+        }
+        let (mut told, mut notes) = (Vec::new(), Vec::new());
+        for (whose, stood) in groups.into_iter().filter(|own| own.0.len() > 1) {
+            let mut tiles = self.put(&stood, game);
+            let is_tile = |own: &Mount| own.label.starts_with(LABEL);
+            let mut was = 0;
+            for (at, new) in whose.iter().zip(&mut tiles.all) {
+                let mounts = &mut *all[*at].2;
+                was += mounts.iter().filter(|own| is_tile(own)).count();
+                mounts.retain(|own| !is_tile(own));
+                mounts.append(new);
+            }
+            let now = tiles.count;
+            told.push(format!("{} objects on one ground: {now} tiles with a prop in place of {was}", stood.len()));
+            notes.append(&mut tiles.notes);
+        }
+        [told, notes]
+    }
+
+    /// The object *cfg* with the tiles under it, where it stands. None: nothing lies under it. *read*: what the
+    /// objects before it had.
+    fn stood(&self, cfg: &str, place: Place, read: &mut HashMap<String, Areas>, game: &Game) -> Option<Stood> {
+        let ground = *self.under.get(cfg)?;
+        let own = read.entry(cfg.into()).or_insert_with(|| areas(&ground, &Markers::read(cfg, game)));
+        let there = |[x, z]: &[f64; 2]| {
+            let mut own = place;
+            own.then(Place { position: [*x, 0.0, *z], ..Place::default() });
+            [own.position[0], own.position[2]]
+        };
+        let areas: Areas = own.iter().map(|own| (own.0, own.1.iter().map(there).collect())).collect();
+        areas.iter().any(|own| !own.1.is_empty()).then_some(Stood { ground, place, areas })
+    }
+
+    /// The tiles under objects that share a raster, as mounts of each.
+    fn put(&self, all: &[Stood], game: &Game) -> Tiles {
+        let mut found = Tiles { all: all.iter().map(|_| Vec::new()).collect(), ..Tiles::default() };
+        let laid = self.laid(all, &mut found.notes, game);
         let mut props = HashMap::new();
         let mut flat = HashMap::<i64, usize>::new();
-        let before = found.all.len();
-        for ([x, z], own) in laid {
+        for (whose, [x, z], own) in laid {
             let street = &self.streets[&own.street];
             // Without a .cfg it has no style, and the game leaves its tiles out (0x140c68202, 0x141dcae10).
             if street.cfg.is_empty() {
@@ -482,10 +560,11 @@ impl Quays {
             // A quarter against the clock, x to the right and z up: (x, z) becomes (-z, x) (0x141dc7523).
             let half = -f64::from(own.turn) * std::f64::consts::FRAC_PI_4;
             let rotation = [0.0, half.sin(), 0.0, half.cos()];
-            let mut place = Place { position: [x, 0.0, z], rotation, ..Place::default() };
+            let mut place = all[whose].within(Place { position: [x, 0.0, z], rotation, ..Place::default() });
+            let label = format!("{LABEL} {} {}", place.position[0], place.position[2]);
             place.then(*inner);
-            let label = format!("quay on {x} {z}");
-            found.all.push(Mount { cfg: file.clone(), place, joint: None, label });
+            found.all[whose].push(Mount { cfg: file.clone(), place, joint: None, label });
+            found.count += 1;
         }
         let mut flat: Vec<_> = flat.into_iter().collect();
         flat.sort_unstable();
@@ -493,11 +572,52 @@ impl Quays {
             let file = &self.streets[&street].cfg;
             found.notes.push(format!("{count} tiles of the street {street} under it, which have no prop in {file}"));
         }
-        if found.all.len() > before {
-            let count = found.all.len() - before;
-            let own = if ground.is_of_region { ", that of one region; the game takes that of its island" } else { "" };
-            found.told.push(format!("{count} tiles of the quay under it{own}; which variation goes by the place on the map"));
-        }
+        found
+    }
+}
+
+/// For each street the middles of its tiles.
+type Areas = Vec<(i64, Vec<[f64; 2]>)>;
+
+/// An object with what lies under it, in the scene.
+struct Stood {
+    ground: Ground,
+    place: Place,
+    areas: Areas,
+}
+
+/// Laid tiles: those of each object, how many, and what is not drawn.
+#[derive(Default)]
+struct Tiles {
+    all: Vec<Vec<Mount>>,
+    count: usize,
+    notes: Vec<String>,
+}
+
+impl Stood {
+    /// Whether the tiles of both lie on one raster, at one height.
+    fn fits(&self, other: &Self) -> bool {
+        let is_whole = |own: f64| (own - own.round()).abs() < NEAR;
+        let first = |own: &Self| own.areas.iter().find_map(|own| own.1.first().copied());
+        let quarters = |own: &Self| {
+            let [_, y, _, w] = own.place.rotation;
+            2.0 * y.atan2(w) / std::f64::consts::FRAC_PI_2
+        };
+        let (Some(a), Some(b)) = (first(self), first(other)) else { return false };
+        is_whole(a[0] - b[0])
+            && is_whole(a[1] - b[1])
+            && is_whole(quarters(self) - quarters(other))
+            && is_whole(quarters(self))
+            && (self.place.position[1] - other.place.position[1]).abs() < NEAR
+    }
+
+    /// What stands at *there* in the scene, on the ground, as the object has it on itself.
+    fn within(&self, there: Place) -> Place {
+        let [x, y, z, w] = self.place.rotation;
+        let back = [-x, -y, -z, w];
+        let from = self.place.position;
+        let far = [there.position[0] - from[0], 0.0, there.position[2] - from[2]];
+        Place { position: rotated(back, far), rotation: multiplied(back, there.rotation), ..there }
     }
 }
 
@@ -644,16 +764,80 @@ mod tests {
             let begun = std::time::Instant::now();
             own.lay(file, &game, &mut found);
             let took = begun.elapsed().as_millis();
-            let laid = own.laid(ground, file, &game, &mut Vec::new());
-            let was = without.laid(ground, file, &game, &mut Vec::new());
-            let new: Vec<_> = laid.iter().zip(&was).filter(|own| own.0.1.picture != own.1.1.picture).collect();
+            let stood = own.stood(file, Place::default(), &mut HashMap::new(), &game);
+            let of = |quays: &Quays| match &stood {
+                Some(own) => quays.laid(std::slice::from_ref(own), &mut Vec::new(), &game),
+                None => Vec::new(),
+            };
+            let (laid, was) = (of(&own), of(&without));
+            let new: Vec<_> = laid.iter().zip(&was).filter(|own| own.0.2.picture != own.1.2.picture).collect();
             changed += usize::from(!new.is_empty());
             println!("QUAY {file}: {} tiles in {took} ms, {} changed beside another street", found.all.len(), new.len());
-            new.iter().for_each(|(own, was)| println!("    CHANGED {:?} at {:?}, was {}", own.1.picture, own.0, was.1.picture));
+            new.iter().for_each(|(own, was)| println!("    CHANGED {:?} at {:?}, was {}", own.2.picture, own.1, was.2.picture));
             println!("    {ground:?} {:?}", found.notes);
             shown += usize::from(!found.all.is_empty());
         }
         println!("QUAYS {}, {shown} shown, {changed} with a tile that another street changes", own.under.len());
         assert!(shown > 0);
+    }
+
+    /// Fields side by side have one fence around them all, as in the game, however each is turned; one that
+    /// stands apart or off the raster keeps its own.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn fields_side_by_side_have_one_fence() {
+        let games = std::env::var("ANNO_GAMES").unwrap();
+        let mut games = games.split(';').map(|own| Game::open(own.as_ref()).unwrap());
+        let game = games.find(|own| own.which == Which::Anno1800).unwrap();
+        let text = game.bytes(catalogue::sources(game.which).assets).unwrap();
+        let own = Quays::read(&text, &game).unwrap();
+        let is_field = |file: &&String| {
+            let tiles = own.stood(file, Place::default(), &mut HashMap::new(), &game);
+            own.under[*file].streets[0] == 101200
+                && tiles.is_some_and(|own| own.areas.iter().map(|own| own.1.len()).sum::<usize>() == 1)
+        };
+        let mut files: Vec<_> = own.under.keys().filter(is_field).collect();
+        files.sort_unstable();
+        println!("FIELDS {files:?}");
+        let field = files[0];
+        let alone = |found: &mut Mounted| own.lay(field, &game, found);
+        let mut one = Mounted::default();
+        alone(&mut one);
+        // Where each prop stands in the scene.
+        let shows = |stands: &[Place]| {
+            let mut mounts: Vec<Vec<Mount>> = stands.iter().map(|_| one.all.clone()).collect();
+            let mut all: Vec<_> =
+                stands.iter().zip(&mut mounts).map(|(at, own)| (field.as_str(), *at, own)).collect();
+            let [told, _] = own.together(&mut all, &game);
+            let mut found = Vec::new();
+            for (at, own) in stands.iter().zip(&mounts) {
+                for mount in own {
+                    let mut place = *at;
+                    place.then(mount.place);
+                    found.push((mount.cfg.clone(), place.matrix().map(|own| (own * 1000.0).round() as i64)));
+                }
+            }
+            found.sort_unstable();
+            (found, told)
+        };
+        let at = |x: f64, z: f64, quarters: f64| {
+            let half = quarters * std::f64::consts::FRAC_PI_4;
+            Place { position: [x, 0.0, z], rotation: [0.0, half.sin(), 0.0, half.cos()], ..Place::default() }
+        };
+        let square: Vec<_> = (0..25).map(|own| at(f64::from(own % 5), f64::from(own / 5), 0.0)).collect();
+        let (whole, told) = shows(&square);
+        println!("WHOLE {} props of 25 fields, {} of one, {told:?}", whole.len(), one.all.len());
+        // Nothing of the nine in the middle: those have a neighbour on every side.
+        let inside = |own: &[i64; 16]| [12, 14].iter().all(|way| (600..3400).contains(&own[*way]));
+        assert_eq!(whole.iter().filter(|own| inside(&own.1)).count(), 0);
+        assert!(!whole.is_empty() && told.len() == 1);
+        // How a field is turned does not matter for the fence.
+        let turned: Vec<_> =
+            square.iter().zip(0..).map(|(own, way)| at(own.position[0], own.position[2], f64::from(way % 4))).collect();
+        assert_eq!(shows(&turned).0, whole);
+        // Apart, off the raster or turned by less than a quarter: as each alone.
+        for other in [at(9.0, 0.0, 0.0), at(1.4, 0.0, 0.0), at(1.0, 0.0, 0.5)] {
+            assert_eq!(shows(&[at(0.0, 0.0, 0.0), other]).0.len(), 2 * one.all.len());
+        }
     }
 }
