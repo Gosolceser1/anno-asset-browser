@@ -1584,6 +1584,18 @@ Inputs: `shape` (`info+0x90`), `P=(obj[+0x40],obj[+0x48])`, `D=obj[+0x4c]` (radi
 
 ## Job 144 (Anno 1800, 2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers`/`slots` + shipped `.ifo`/`assets.xml`/`properties.xml`; subagent 144A, parent raw-verified `0x141fad710` head, bytes `0x141fad860`, `0x141fad874`, `0x141fae12a`, `0x1410fe32a`, `0x1410fdae0`, `0x1410fdae9`): where a cart's way ends at the building it delivers to — PROVEN unless marked
 
+> **Read again by `checks` in today's `Anno1800.exe`, 2026-12-29: confirmed.** Read: the ring of tiles `0x141fad710` in both its cases (the outer tiles are handed over, corners are not among them:
+> `0x141fadda0`..`0x141fade6a`, `0x141fae12a`..`0x141fae178`), its caller `0x140c6f500` with the single tile of a building without `Blocking`, the map from tile to building `0x140c90b70`, the search `0x140c85580`,
+> the points in the middle of the tiles `0x140c70370`, the jump of more than the square root of 5 tiles (`0x1410fe331`), the stop at the last point (`0x1410fdae9`), the wait `0x1410fe940` and the time-out `0x1411015f0`.
+> **For who builds it:** the cart ends in the middle of the tile beside the wall that costs least to reach, and stands there. Not read again: railways (kind 3), the second object of a `Slot`, the merging of
+> the straight pieces.
+> - **How long a way takes, and so the speed one sees (`checks`, read in this exe, 2026-12-29):** `D = trunc((C + 2) / speed * 1000) + 1000` in ms of the game, 0 when `C + 2` is not above 0.000001 (`0x140d4e9a9`..`0x140d4e9ed`, where a
+>   factory makes its connection to a consumer; the same as a function of its own `0x14025fc20`..`5b`). `speed` = the cart's, `TransporterSpeed` with what raises it (slot 18 of the `LogisticNode`, asked at `0x140d4e9a9`); `C` = what the way
+>   costs / 12 (`leg+0x24`, `0x140c70611`, handed over at `0x140c70b10`). Each tile costs `int(12 / LogicisticSpeedFactor)` (from the answer below, its writer not read again).
+>   On leaving, arrival = now + D (`0x1410fe8f6`..`fe`), departure = arrival - D (`0x1410fe498`), and the cart is at `int(path_ms * share of that time)` (`0x14188e550`, job 127, not read again). So the time of the whole way sets the
+>   speed one sees, not `TransporterSpeed` alone. Example: 20 tiles on a road of 1.5, speed 0.7: each tile 8/12, `C = 13.33`, `D = 22904` ms, on average 0.87 tiles in a second; with a factor of 1: 32428 ms, 0.62.
+>   Finds it again: `F3 48 0F 2C C0 48 05 E8 03 00 00`. Our program does not use it yet; `rust/app/src/chain_scene.rs` waits for it.
+
 **Short answer.** The game does **not** drive the cart to the destination's `transporter_spawn`, to a gate/door dummy, or to the nearest point of the outline. The last point of a cart's path is the **centre of an empty tile orthogonally adjacent to the destination building's footprint** (`Blocking`, component/property 274 = `.ifo` `BuildBlocker`) — a 4-neighbour ring cell. Concretely:
 
 1. The road path of a building pair is computed in the **path cache** search (`0x14020f910` → `0x14020f770` → `0x140c6e740` → `0x140c6ea10`). For every building ref, **`0x140c6f500`** calls **`0x141fad710`** with the building's `Blocking` shape (`obj_info+0x90`, rasterised by `0x141fbdd40`, Job 140). `0x141fad710` enumerates the **ring of empty tiles 4-adjacent to the footprint** (or, when the shape is marked all-full `+0x2c==1`, the 1-tile ring around the floor/ceil rotated bounding rectangle, corners excluded). Each tile is put into a map **tile → set of building ref ids** by callback `0x140c90b70`.
