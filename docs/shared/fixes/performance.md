@@ -1323,6 +1323,12 @@ Hippodrome, 3840x2160, alone on the card, old and new by turns, six measurements
 The draws get cheaper by themselves, but the card does them while it is still busy with the corners, so the step does not get shorter. The pictures were the same in 72 views of both games.
 So the "draws" of the D5 table are no part that can be saved: only fewer or cheaper corners help. A pixel stage without holes would save 0.3 to 0.7 ms (measured, not built).
 
+**TRIED 2026-12-28, never used, left out (D5): a pixel stage that asks nothing, for what casts a shadow and has no holes.** Built, and by its settings
+nothing of the Hippodrome is without holes: all 24,450 draws of a part have a limit above 0. Anno 117 tests every caster against the alpha of its texture, walls too
+(`rust/files/src/casters.rs`, `limits`: its own limit or the usual one). So old and new took the same time (3840x2160, by turns: 5.8 and 5.9 ms close, 6.3 and 6.6 halfway, 3.8 and 3.7
+with all in view), which says nothing about the shader itself. To know which textures really have no hole, the alpha of each would have to be read while the object opens; the
+most that can come of it are the 0.3 to 0.7 ms above, measured with no holes at all. Not worth it while the corners cost 5 ms.
+
 **TRIED 2026-12-28, no gain, left out (D3): all meshes of an object read ahead by all cores.** Three openings each way by turns, `--check`, the same picture:
 the step "still parts and their simpler meshes" of the Hippodrome took 784, 961 and 935 ms with it and 783, 922 and 941 without, and the reading itself 43 to 46 ms more.
 Reading the finest meshes is not what that step waits for. `theatre_01` and `heavy_06`: no difference either.
