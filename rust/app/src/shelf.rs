@@ -7,6 +7,7 @@ use anno_files::catalogue::{Catalogue, Thing};
 use anno_files::clock::Clock;
 use anno_files::extract::{self, Named, named_by};
 use anno_files::game::{Game, Which};
+use anno_files::layouts::Layouts;
 use anno_files::modules::Owners as Modules;
 use anno_files::options_menu::Menu;
 use anno_files::plans::Rules;
@@ -55,6 +56,8 @@ pub struct Shelf {
     thrown: OnceLock<Thrown>,
     /// Which buildings have modules, once an object was opened.
     modules: OnceLock<Result<Modules, String>>,
+    /// Where they stand beside their building, each source once it is asked for: `farms::layouts`.
+    pub layouts: Layouts,
     /// The graphics settings, as the game has them and as they were changed here.
     pub graphics: Mutex<Graphics>,
     /// The options menus of the game, once they have been read.
@@ -126,6 +129,7 @@ impl Shelf {
             sounds,
             thrown,
             modules,
+            layouts: Layouts::default(),
             graphics,
             menus,
             plans,

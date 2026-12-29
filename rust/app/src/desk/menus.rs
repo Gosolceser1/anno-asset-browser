@@ -11,6 +11,7 @@ use super::blender::What as Gives;
 use super::checks::Task;
 use super::does::{Does, Page};
 use super::extract::Act;
+use super::farms::Known;
 use super::look::THEMES;
 use super::popup::Line;
 use super::scenes;
@@ -59,6 +60,8 @@ pub struct Now {
     pub trail: [bool; 2],
     /// The game whose objects are open: some effects need what only one has.
     pub which: Option<Which>,
+    /// Whether the game ships it with its fields and modules.
+    pub farm: Known,
     pub wishes: Wishes,
 }
 
@@ -98,6 +101,8 @@ fn star(now: Now) -> Line {
     let text = if now.is_favorite { "Remove from favorites" } else { "Add to favorites" };
     Line::new(text, "Ctrl+D", Does::Star)
 }
+
+const MODULES: &str = "Fields and modules";
 
 fn surprise(now: Now) -> Line {
     let is_on = now.wishes.surprises;
@@ -375,6 +380,10 @@ pub fn view(
         } else {
             Line::new("Ground height", "", Does::NotNow)
         },
+        match now.farm.why_not() {
+            None => turns(MODULES, "", own.modules, Sees::Modules),
+            Some(why) => Line::new(MODULES, why, Does::NotNow),
+        },
         // What is on can be switched off, also where nothing can be opened.
         only(
             now.has_mesh || now.has_object && now.is_exploded,
@@ -515,6 +524,16 @@ mod tests {
         let of = |which| light(Now { which: Some(which), ..Now::default() }, 0);
         assert_eq!(grey(&of(Which::Anno117)), ["With electricity (Anno 1800)"]);
         assert!(grey(&of(Which::Anno1800)).is_empty());
+    }
+
+    #[test]
+    fn a_farm_of_the_game_has_its_switch() {
+        let of =
+            |farm| view(Now { farm, ..Now::default() }, vec![], &Picked::default(), [false; 4]);
+        assert!(!grey(&of(Known::Shipped)).contains(&MODULES));
+        for own in [Known::Nothing, Known::Asked, Known::NoLayout, Known::NoModules] {
+            assert!(grey(&of(own)).contains(&MODULES));
+        }
     }
 
     #[test]
