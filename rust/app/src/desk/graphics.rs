@@ -240,6 +240,20 @@ impl State {
         }
     }
 
+    /// For a tour: the rows with choices that do something, each with its number, its levels and
+    /// the one that is taken.
+    pub(super) fn levels_of_graphics(&self) -> Vec<(usize, Row, Vec<String>, Option<usize>)> {
+        let Some(shelf) = self.shelf() else { return Vec::new() };
+        let of = |own: &(usize, Rect)| {
+            let row = self.row_of(own.0)?;
+            let Shape::Choice(names) = &row.kind else { return None };
+            why_off(&row.option, shelf.which()).is_none().then_some(())?;
+            let taken = with(&shelf, |all| all.number(&row.option)).map(|own| own as usize);
+            Some((own.0, row.clone(), names.iter().map(ToString::to_string).collect(), taken))
+        };
+        self.graphics.rows.borrow().iter().filter_map(of).collect()
+    }
+
     /// Row *number* of the menu that is shown.
     fn row_of(&self, number: usize) -> Option<Row> {
         let shelf = self.shelf()?;

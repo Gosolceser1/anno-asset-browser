@@ -113,7 +113,7 @@ Only what is open on 2026-12-28. What each is about stands in the section named.
 - A tour cannot show: what Ctrl+K lists, the wheel with Shift, the text on the card of a piece, how a hint looks, a real mouse that drags
   files ("Assets page (part 1)", "Info and the small windows (part 5)").
 - Read the manual, Quit, the page "No game found", the boxes of a scene and of a log that cannot be written ("Bars, menus, keys ...").
-- Trace slow frames and Find what slows it down ("The menu View and its keys (W4)"); each level of Graphics settings.
+- The end of Find what slows it down: a tour is over before it ("Bars, menus, keys ...").
 
 ## What a user would notice, the largest first
 
@@ -496,6 +496,10 @@ menu) and `h1_frame` (57, 0 wrong), Anno 1800, 2026-12-28. Seen:
 | A scene that cannot be read or written | the box named no file ("The file was not found."); Python names it | WAS DIFFERENT, mended 2026-12-28 |
 | Every entry of Show, 50 of them (part 12; `m1_shows`, 82 steps, 0 wrong) | each begins in place of the one before; no way in: "This building is not open from above: there is no way in." How they look belongs to `shows` | SAME |
 | Graphics settings (part 11; `m1_shows`) | opens with the game's own levels; what does nothing yet is grey. Not one of its levels was changed | SAME as far as seen |
+| Graphics settings, every level of every row that does something (`q1_levels18`, `q1_levels117`), 2026-12-28 | Anno 1800: 8 rows, 41 changes, each level and back; Anno 117: its first page has no row that works here, the second one is done (33 changes), the third only in part (23; the tour ran out of time). Each was taken, the settings line follows, "Graphics Quality" goes to "Custom" when one of the others is changed; no message of a fault. How a level looks was not compared | ONLY IN RUST |
+| Trace slow frames (`q1_levels18`) | "Watching every frame. Switch it off again for the report", then "1775 pictures, 2 of them slow. MEASURE AGAIN: other programs took 59% of the processor …" and the path of the report | SAME |
+| Find what slows it down (`q1_levels18`) | each step with its per cent, "without: sun shadow", "without: drawing the people" …; seen up to 26 %, not its end | SAME as far as seen |
+| Build menu with icons: the right button on an icon (`q2_icons_mouse`, Anno 1800) | the menu of a row: Extract, Export GLB…, favorites, Add to scene, Copy path …; the Bakery opens | ONLY IN RUST |
 | On the disk (part 4; `d1_disk`): `_manifest.tsv`, `_extract.log`, a second run, Stop | 94 files, new manifest, the log goes on; stopped after 632 files: each of the 632 is there with the size that the manifest says, no half file | SAME, Stop BETTER IN RUST |
 | The pages of Report… (part 4), looked at in a browser, Anno 1800 | six numbers, 38 archives, 11 texts, 1 picture with its two circles; an archive opens over the page with its filter and "download CSV"; no broken picture. The bar of the newest archive leads nowhere (`#a33`: it stands under `#focus`), in Python too | SAME |
 | The same pages of Anno 117 (`d3_pages117`), looked at in a browser, 2026-12-28 | six numbers, 44 archives, 32 texts, 24 pictures with their circles, none broken; "content diffs" and "visual diffs" open; the bar of the newest archive (`#a42`) leads nowhere here too | SAME |
@@ -646,7 +650,7 @@ menu told, its marks and what is grey; then each used by its key, or by the menu
 | Save picture (PNG), F12 | "Saved …\heavy_06_20261227_204101.png", a file of 7.4 MB | SAME: folder, name (3699). A tour now writes below Temp, not into the pictures of the user |
 | Copy picture, Ctrl+C | "Picture copied (3840 × 1914)" | SAME words (4468); a tour does not touch the clipboard |
 
-Not seen in these three: Trace slow frames and Find what slows it down (they measure for a while), the right click in the picture, and what each
+Not seen in these three: the right click in the picture, and what each
 light does to the picture (the renderer's own comparisons have that).
 
 ## Light and graphics panels, control by control (2026-12-27, 03:45)
