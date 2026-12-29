@@ -581,6 +581,29 @@ power plant. `many` goes on so from the last building, which counts as 1, to the
 no asset of either game says a `BaseProductivity` of its own (all 100). No building of a chain makes two goods, so that the game counts the last output alone changes nothing.
 CHECKED with all chains: Anno 1800 518 of 546 buildings have a number, Anno 117 452 of 458; the others are those whose goods say nothing, or a module makes or takes the good.
 
+**With a silo, a tractor barn or power (F48, 2026-12-29, Anno 1800; `Chains::whole_with(chain, Added { module, fertilizer, power })`,
+`rust/files/src/helps.rs`).** The numbers at 100 % stay the usual ones; each of the three is added by name, to every building of the
+chain that has a use for it. A building then makes (own amount + sum of Amount / `AdditionalOutputCycle`) * productivity in the time of a
+cycle, and takes its goods productivity times. The productivity is (B / 100 + E) with all modules and the ground free:
+- B = (base + points) + percent * (base + points) / 100 in whole numbers, never below 0 (0x14220e270; confirmed 2026-12-29). Points and
+  percent are the sums of `ProductivityUpgrade` of all buffs. The buffs of a module are those that its `BuffFactory` names, with the scope
+  `ModuleOwner`.
+- E = `ElectricityBoost` (1 unless said otherwise), if the building has `Electrifiable` and one of `BoostedByIndustrialization` and
+  `MandatoryIndustrialization` (0x140d469a0, 0x140d46a00, the sum in 0x140d523b0; confirmed 2026-12-29).
+
+| Added | What its buff says | Productivity | Goods for one at 100 % |
+|---|---|---|---|
+| silo of an animal farm (269978), silo for fertilizer (25713) | +100 %, one more every third cycle | 2 | 2 * (1 + 1/3) = 2.67 |
+| tractor barn (269979; 269980 allows half as many fields again) | +200 %, one more every third cycle | 3 with all fields | 3 * (1 + 1/3) = 4 |
+| barn and silo for fertilizer | the percents are one sum | 4 | 4 * (1 + 2/3) = 6.67 |
+| power | +1 | 2 | 2 |
+
+The barn's 3 needs the fields that it allows on top: the modules count min(built, limit) / limit, and the barn raises the limit
+(0x140d4b67e to 0x140d4b6ce, confirmed 2026-12-29), so 144 of 216 fields give 2. Not counted: what the barn, the silos and the power
+plants burn, items, and where power reaches. `Helps.needs_power` marks what stands still without power; its number at 100 % is then only
+a number. Anno 117 has silos too (`FunctionalEffect`, `BuildingBuff` 77960: 100 points and one more every third cycle), but how its exe
+adds them up was not read again: `Helps` is empty there.
+
 (Before 2026-12-28:) **NOT in the data:** how many buildings of one step feed one of the next. A chain has no numbers. The amounts and the seconds of both sides are given; what else counts
 (how many modules stand, how much of the ground is free, electricity, items) the game works out, and that was not read. Also not told: where the
 buildings stand to each other, and what is locked by a tier or a DLC. **Update 2026-12-28 (job 108):** confirmed no count/ratio tag exists
@@ -821,6 +844,10 @@ building's (0x141049b08). NOT read again: how the power plant finds the building
 (0x141049fa3), and the counts of the shipped files.
 
 **Short answer.** (a) `FactoryUpgrade` (`824`, reader `0x14220fa10`) carries an `AdditionalOutput` vector (16-byte items `{Product +0, ForceProductSameAsFactoryOutput +4, AdditionalOutputCycle +8, Amount +0xc}`); `OnProductionFinish 0x140d527a0` calls `0x140d51070` at `0x140d52a44`, which advances the per-building cycle counter `i[host+0x140] mod 100000`, computes `idx = low32(ownerId + c)`, fires item `i` iff `(idx + product_i) mod AdditionalOutputCycle_i == 0`, adds `{product, amount}` to storage via LogisticNode `vt18(...,18,...)` and to the produced vector. Extras cost **no inputs**. Average: `output/min = (60000/T_ms) * P * (A_out + Σ Amount_i/AdditionalOutputCycle_i)`. (b) Electricity enters as **flat additive term `f[+0x1D8] = E`** in the F0 sum: `E = effective ElectricityBoost` (`Electrifiable` property `768`, default **1** = +100 points) when the building is *powered* and is `Industrializable` (`775`) with `BoostedByIndustrialization` (`+0x11`, default 1) or `MandatoryIndustrialization` (`+0x10`, default 0); else `E = 0`. Powered = `b[comp768+0x21]` (IsPowered, set from provider list/`ProvideIndustrialization`) or global cheat bit `0x1000`. For `MandatoryIndustrialization 1` without electricity, Pausable bit 9 (`0x1410a5bc0(comp347,9,1)`) sets pause `+0x200` → `P = 0` (no production). For boosted-only without electricity `E=0` → 100 %. With electricity default F0 = 1 (base) + 1 (E) = **2.0 = 200 %**. (c) Percent bonuses: flat points are added to the base; percent entries are summed and multiplied once onto `(base+flat)` (`0x14220e270`: `B_eff = clamp_sign((pct*(base+flat)/100)+(base+flat))`); then electricity, area, session, main-module terms are added as points into F0 and module/FreeArea factors multiply the whole sum.
+
+**WRONG, 2026-12-29 (F48):** a farm with a silo does not work at P = 1 with a third more. `SiloBuff` and `Fertilizer_Buff` also say
+`ProductivityUpgrade` 100 percent, `TractorBuff_Normal` 200: P = 2 and 3, and the goods 2.67 and 4 times. See "With a silo, a tractor barn or
+power" under "How many buildings feed one of the next".
 
 #### (a) Extra goods: `FactoryUpgrade` / `AdditionalOutput`
 

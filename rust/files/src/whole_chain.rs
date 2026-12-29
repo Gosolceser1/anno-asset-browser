@@ -26,6 +26,7 @@
 //! For two buildings at the same productivity all but the amounts and seconds cancels out. So the
 //! numbers here hold with everything at 100 %: all modules, the ground free, no items, no
 //! electricity. No asset of either game has a `BaseProductivity` of its own; all have 100.
+//! With a silo, a tractor barn or power (Anno 1800): `Chains::whole_with` and `helps`.
 use std::collections::HashMap;
 
 use crate::assets::{self, Reading, Wanted};
@@ -33,6 +34,7 @@ use crate::build_menu::{Entries, Kind, Menu, Named, Step};
 use crate::catalogue::sources;
 use crate::facts::entry::{Entry, Reader};
 use crate::game::Game;
+use crate::helps::{Added, Helps, Speed};
 use crate::modules::Owners;
 use crate::whole_building::{Spots, Whole};
 use crate::work_area::Areas;
@@ -81,7 +83,7 @@ pub struct Handed {
     pub taken: Option<f64>,
     /// By what the one makes it, and by what the other takes it.
     pub by: [By; 2],
-    /// How many that make it keep one busy that takes it, all at 100 %: `needs`.
+    /// How many that make it keep one busy that takes it, each at its `Stage::speed`: `needs`.
     pub needs: Option<f64>,
 }
 
@@ -103,8 +105,8 @@ pub struct Stage<'a> {
     pub steps: usize,
     /// Its customer, a place in the list of stages. None: the last building, and those who help.
     pub next: Option<usize>,
-    /// How many of it stand for one last building, all at 100 %. None: the goods do not say it, or
-    /// a module makes or takes them, of which a building can have many.
+    /// How many of it stand for one last building, each at its speed. None: the goods do not say
+    /// it, or a module makes or takes them, of which a building can have many.
     pub many: Option<f64>,
     /// What goes on from it. Empty with a customer: the goods of the two say nothing of it.
     pub hands: Vec<Handed>,
@@ -112,6 +114,9 @@ pub struct Stage<'a> {
     /// good that is carried: the deposit of a mine, the ground of an orchard.
     pub lacks: Vec<Ware>,
     pub works: &'a Works,
+    /// What can make it faster than 100 %, and how fast it is here.
+    pub helps: Helps,
+    pub speed: Speed,
     pub whole: Whole<'a>,
 }
 
@@ -130,6 +135,8 @@ pub struct Chains {
     pub menu: Menu,
     /// By the number of the building or of a module.
     pub works: HashMap<i64, Works>,
+    /// What makes them faster, by the same number.
+    pub helps: HashMap<i64, Helps>,
     /// What a DLC puts in place of something else.
     pub instead: Vec<Instead>,
     owners: Owners,
@@ -210,12 +217,11 @@ fn instead(all: &[assets::Entry], raw: &[u8], reader: &Reader) -> Vec<Instead> {
     instead.collect()
 }
 
+/// By the number of a building or a module: what it does, and what makes it faster.
+type Does = HashMap<i64, (Works, Helps)>;
+
 /// What the buildings of all chains do, and their modules; and `Instead`.
-fn all_works(
-    game: &Game,
-    menu: &Menu,
-    owners: &Owners,
-) -> Result<(HashMap<i64, Works>, Vec<Instead>), String> {
+fn all_works(game: &Game, menu: &Menu, owners: &Owners) -> Result<(Does, Vec<Instead>), String> {
     let from = sources(game.which);
     let raw = game.bytes(from.assets)?;
     let wanted = Wanted::new(b"", b"<FactoryBase>").ok_or("no tags")?;
@@ -232,7 +238,7 @@ fn all_works(
         if !found.contains_key(&guid)
             && let Some(entry) = reader.entry(guid)
         {
-            let own = works(&entry, &reader);
+            let own = (works(&entry, &reader), Helps::read(&entry, &reader));
             let modules = owners.numbered(guid).into_iter().flat_map(|own| &own.modules);
             waiting.extend(modules.map(|own| own.guid));
             found.insert(guid, own);
@@ -254,7 +260,8 @@ impl Chains {
             let (works, instead) = all_works(game, &menu, &owners)?;
             Ok(Self {
                 menu,
-                works,
+                helps: works.iter().map(|(guid, own)| (*guid, own.1)).collect(),
+                works: works.into_iter().map(|(guid, own)| (guid, own.0)).collect(),
                 instead,
                 owners,
                 areas: areas.join().map_err(failed)??,
@@ -268,15 +275,21 @@ impl Chains {
         chains(&self.menu).into_iter().map(|own| own.0).collect()
     }
 
-    /// Everything that stands in the chain with that number. None: the menu has no such chain.
+    /// Everything that stands in the chain with that number, all at 100 %. None: the menu has no
+    /// such chain.
     pub fn whole(&self, guid: i64) -> Option<Chain<'_>> {
+        self.whole_with(guid, Added::default())
+    }
+
+    /// The same with what the player *added* to each building that has a use for it.
+    pub fn whole_with(&self, guid: i64, added: Added) -> Option<Chain<'_>> {
         let (own, last, help) = chains(&self.menu).into_iter().find(|own| own.0.guid == guid)?;
         let mut stages = Vec::new();
-        self.add(last, 0, &mut stages);
+        self.add(last, 0, added, &mut stages);
         self.flow(&mut stages);
         let mut helps = Vec::new();
         for own in help {
-            self.add(own, 0, &mut helps);
+            self.add(own, 0, added, &mut helps);
         }
         self.flow(&mut helps);
         Some(Chain { own, stages, help: helps })
@@ -300,8 +313,11 @@ impl Chains {
     }
 
     /// What *one* makes, or is, and *other*, the stage *to*, takes: each product once, by the first
-    /// way.
-    fn handed(&self, one: i64, other: i64, to: usize) -> Vec<Handed> {
+    /// way. The speed is that of the building; a module works at 100 %.
+    fn handed(&self, [one, other]: [&Stage; 2], to: usize) -> Vec<Handed> {
+        let speeds = [one.speed, other.speed];
+        let [one, other] = [one, other].map(|own| own.building.guid);
+        let speed = |by: By, own: Speed| if by == By::Itself { own } else { Speed::default() };
         let mut found: Vec<Handed> = Vec::new();
         for (by, makes) in self.ways(one) {
             for (of, takes) in self.ways(other) {
@@ -317,8 +333,14 @@ impl Chains {
                             taken: taken.amount,
                             by: [by, of],
                             needs: needs(
-                                (made.amount, makes.seconds),
-                                (taken.amount, takes.seconds),
+                                (
+                                    made.amount.map(|own| speed(by, speeds[0]).makes(own)),
+                                    makes.seconds,
+                                ),
+                                (
+                                    taken.amount.map(|own| speed(of, speeds[1]).takes(own)),
+                                    takes.seconds,
+                                ),
                             ),
                         });
                     }
@@ -343,8 +365,7 @@ impl Chains {
             while let Some(to) = next
                 && stages[place].hands.is_empty()
             {
-                let [one, other] = [place, to].map(|own| stages[own].building.guid);
-                stages[place].hands = self.handed(one, other, to);
+                stages[place].hands = self.handed([&stages[place], &stages[to]], to);
                 next = stages[to].next;
             }
         }
@@ -369,11 +390,18 @@ impl Chains {
     }
 
     /// Adds those who deliver to a *step*, then the building of the step. Gives back its place.
-    fn add<'a>(&'a self, step: &'a Step, steps: usize, found: &mut Vec<Stage<'a>>) -> usize {
+    fn add<'a>(
+        &'a self,
+        step: &'a Step,
+        steps: usize,
+        added: Added,
+        found: &mut Vec<Stage<'a>>,
+    ) -> usize {
         static NOTHING: Works = Works { takes: Vec::new(), makes: Vec::new(), seconds: None };
-        let from = step.from.iter().map(|own| self.add(own, steps + 1, found));
+        let from = step.from.iter().map(|own| self.add(own, steps + 1, added, found));
         let from: Vec<usize> = from.collect();
         let (own, place) = (step.building.guid, found.len());
+        let helps = self.helps.get(&own).copied().unwrap_or_default();
         from.into_iter().for_each(|one| found[one].next = Some(place));
         found.push(Stage {
             building: &step.building,
@@ -384,6 +412,8 @@ impl Chains {
             hands: Vec::new(),
             lacks: Vec::new(),
             works: self.works.get(&own).unwrap_or(&NOTHING),
+            helps,
+            speed: helps.speed(added),
             whole: self.spots.whole(own, &self.owners, &self.areas),
         });
         place
@@ -425,6 +455,7 @@ mod tests {
                 (7, works(&[], &[ware(40, 1.0)])),
                 (61, works(&[], &[ware(21, 5.0)])),
             ]),
+            helps: HashMap::new(),
             instead: vec![Instead {
                 of: 60,
                 comes: Named { guid: 61, ..Named::default() },
@@ -437,7 +468,7 @@ mod tests {
         let carried = step(5, vec![step(7, Vec::new())]);
         let last = step(1, vec![step(2, vec![step(3, Vec::new())]), carried]);
         let mut found = Vec::new();
-        assert_eq!(chains.add(&last, 0, &mut found), 4);
+        assert_eq!(chains.add(&last, 0, Added::default(), &mut found), 4);
         chains.flow(&mut found);
         let order = found.iter().map(|own| (own.building.guid, own.steps, own.next));
         let expected =
@@ -461,7 +492,7 @@ mod tests {
         // The good itself stands at the beginning of a chain.
         let good = step(1, vec![step(20, Vec::new())]);
         let mut its = Vec::new();
-        chains.add(&good, 0, &mut its);
+        chains.add(&good, 0, Added::default(), &mut its);
         chains.flow(&mut its);
         let own = &its[0].hands[0];
         assert_eq!(
@@ -471,7 +502,7 @@ mod tests {
         assert_eq!(its[1].lacks, [ware(21, 1.0)]);
         chains.instead.clear();
         let mut found = Vec::new();
-        chains.add(&last, 0, &mut found);
+        chains.add(&last, 0, Added::default(), &mut found);
         chains.flow(&mut found);
         assert_eq!(found[4].lacks, [ware(21, 1.0)]);
     }
@@ -491,6 +522,9 @@ mod tests {
             own.works.seconds
         );
         text += &own.many.map_or(String::new(), |own| format!("; MANY {own:.3}"));
+        if own.helps.is_any() || own.helps.needs_power {
+            text += &format!("; HELPS {:?}", own.helps);
+        }
         for own in &own.hands {
             text += &format!(
                 "; hands {:?} of {} to {} {:?}",
@@ -551,6 +585,22 @@ mod tests {
                         if is_mute { "; MUTE" } else { "" }
                     );
                 }
+                let alone = |added| {
+                    let with = chains.whole_with(own.guid, added).unwrap();
+                    let many = with.stages.iter().map(|own| {
+                        format!("{:.3} at {:.2}", own.many.unwrap_or(-1.0), own.speed.productivity)
+                    });
+                    many.collect::<Vec<_>>().join(", ")
+                };
+                if chain.stages.iter().any(|own| own.helps.is_any()) {
+                    let none = Added::default();
+                    println!("  usual       {}", alone(none));
+                    println!("  module      {}", alone(Added { module: true, ..none }));
+                    println!("  fertilizer  {}", alone(Added { fertilizer: true, ..none }));
+                    println!("  power       {}", alone(Added { power: true, ..none }));
+                }
+                let is_plain = |own: &Stage| own.speed == Speed::default();
+                assert!(chain.stages.iter().all(is_plain));
                 for (place, own) in chain.stages.iter().enumerate() {
                     assert!(own.next.map_or(own.steps == 0, |next| next > place));
                 }
