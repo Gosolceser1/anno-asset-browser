@@ -459,3 +459,4 @@ says who does what, takes the hand-ins, installs, and asks the user what only he
 - 2026-12-29 05:00 | main -> deepseek | NEW: jobs 143 to 147 (a cart's speed factor in 117; where a cart's way ends, each game; workers and animals on the fields, each game). 134 to 141 saved, thank you; 142 was done by checks.
 - 2026-12-29 06:25 | main -> deepseek | NEW, the user's own wish, FIRST in your order: jobs 148 to 152 (how a tree grows, 1800; the lumberjack's and the woodcutter's round, each game; how a field's crop grows, each game). Then 143 to 147. One subagent a job, write each answer as soon as it stands.
 - 2026-12-29 13:30 | main -> deepseek | NEW, the user's new feature: jobs 153 and 154 (how each game's own mod loader mounts a mod). Order: 148 to 152 first, then 153, 154, then 143 to 147.
+- 2026-12-29 14:05 | main -> deepseek | Job 148 is answered already (job 121): do NOT do it. Job 149 is narrowed: only how the worker looks and moves; read its new line.
