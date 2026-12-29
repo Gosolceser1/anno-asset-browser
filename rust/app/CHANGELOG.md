@@ -11,6 +11,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- Anno 1800, "Lay out its modules": the key V takes the next look of the piece in your hand, Shift+V the one before ("Look 1 of 4"); past the last look of a palace wing comes the next kind of wing.
+- Anno 1800: fields laid in one go with Shift differ and turn from tile to tile, as in the game.
 - The card's line "Work area" tells the game's numbers: free tiles, all tiles, how many are needed, and the productivity, each game its own way.
 - The chain graph has a number on each building, and in Anno 1800 three switches: with silo, with tractor barn, with power.
 - The card says where the game ships a part plain: "Materials: 13 shipped without a texture, in one plain colour".
@@ -18,11 +20,18 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - From a terminal, `--chain <number>` sets a whole production chain on the ground in the game's count: each building with its fields, in the order of the goods, a street between them, on the game's build grid.
 
 ### Fixed
+- A search opens what a player builds: "Grain Farm" opens the farm, not an ornament with one piece of field.
+- "Export GLB…" and "Still picture (Blender)" of a farm or palace have its fields and wings; before, only the house was in the file.
+- A file that several things of the game share is named after the one a player builds: the Grain Farm no longer says "Simple Well".
+- Laying a piece no longer says "Something stands there" right after a good click.
 - Anno 1800: the fence and quay pieces of a field stand at the field, and fields that touch share one fence round the block, as in the game.
 - The Animation box shows a sequence's true length.
 
+### Changed
+- Where the game ships no layout, the grey line "Fields and modules" names the way that works: "Lay out its modules".
+
 ### Known problems
-- A scene saved as GLB still has a fence round each single field.
+- The trees of a work area are not in a GLB. "World's Fair: Glazing" is now called "Ornamental World's Fair".
 - The beekeeper of Anno 117 shows no number for its work area: its own way of counting is not read yet.
 - A chain on the ground has no button in the window yet, and no carts.
 
