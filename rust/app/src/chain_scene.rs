@@ -337,7 +337,8 @@ mod tests {
                 let all = game.bytes(anno_files::catalogue::sources(game.which).assets).unwrap();
                 let all = String::from_utf8_lossy(&all);
                 let tag = format!("<FilePath{STREET}x{STREET}Preview>");
-                let file = all.split(&tag).nth(1).and_then(|own| own.split('<').next()).unwrap();
+                let files = all.split(&tag).skip(1).filter_map(|own| own.split('<').next());
+                let file = files.into_iter().find(|own| own.contains("/street_")).unwrap();
                 println!("STREET 117: {tag} {file}");
                 assert!(game.has(file));
             }
