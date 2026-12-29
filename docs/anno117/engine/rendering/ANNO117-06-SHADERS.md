@@ -20,6 +20,7 @@
 - [Which sides of a material are drawn (Claude, 2026-12-27, PROVEN)](#which-sides-of-a-material-are-drawn-claude-2026-12-27-proven)
 - [12. MT_SHADER / CShaderManager (installed exe, 2026-12-27, job 115)](#12-mt_shader--cshadermanager-installed-exe-2026-12-27-job-115)
 - [13. MT_DECAL / terrain: terrain-baked decals (ShaderID 2, decal_terrain.fx), installed exe + shipped data (job 94, 2026-12-27)](#13-mt_decal--terrain-terrain-baked-decals-shaderid-2-decal_terrainfx-installed-exe--shipped-data-job-94-2026-12-27)
+- [Job 113 (Anno 117, 2026-12-28, installed exe raw `short`/`code`/`bytes`/`about` + shipped `misc.fx`): the build grid pass (BuildGrid/BuildGridInactive) and GridHighlight — PROVEN unless marked](#job-113-anno-117-2026-12-28-installed-exe-raw-shortcodebytesabout--shipped-miscfx-the-build-grid-pass-buildgridbuildgridinactive-and-gridhighlight--proven-unless-marked)
 <!-- contents: end -->
 
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/06-SHADERS.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
