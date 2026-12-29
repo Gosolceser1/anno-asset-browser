@@ -1052,7 +1052,7 @@ impl Model {
             let takes = own.flies();
             own.flies_again(self.smoke.as_mut().map_or(takes, |smoke| smoke.repeats(takes)));
         }
-        self.plays.loops = figure.as_ref().and_then(Figure::loops);
+        self.plays.loops = self.plays.whole(figure.as_ref().and_then(Figure::loops));
         let sequence = self.plays.picks.sequence.or(self.plays.usual);
         let timing = figure.as_ref().and_then(Figure::timing);
         self.plays.timing =
