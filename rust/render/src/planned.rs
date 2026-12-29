@@ -18,11 +18,13 @@ pub enum Look {
     Built,
     /// GhostUpgrade and GhostUpgradeShadow.
     Upgraded,
+    /// GhostSolid and GhostLines of Anno 1800: held over a place where it may not stand.
+    Held,
 }
 
 impl Look {
     pub fn has_lines(self) -> bool {
-        matches!(self, Self::Plan | Self::PlanComes)
+        matches!(self, Self::Plan | Self::PlanComes | Self::Held)
     }
 }
 
@@ -40,6 +42,8 @@ pub struct Planned {
     pub clock: f64,
     /// By what a colour without light is multiplied (GetUnshadedExposureFactor of Anno 117).
     pub unshaded: f64,
+    /// Which ghost.fx draws it: that of Anno 117, or that of Anno 1800.
+    pub is_117: bool,
 }
 
 impl Planned {
@@ -48,7 +52,8 @@ impl Planned {
         let Some(own) = own else { return vec![four("u_plan", [0.0; 4])] };
         let look = 1 + own.look as i32;
         let parts = [f64::from(look), own.time, own.foot, own.high].map(|own| own as f32);
-        let more = [own.longest, own.clock, own.unshaded, 0.0].map(|own| own as f32);
+        let more =
+            [own.longest, own.clock, own.unshaded, f64::from(own.is_117)].map(|own| own as f32);
         vec![four("u_plan", parts), four("u_plan_more", more), four("u_plan_color", own.color)]
     }
 }
@@ -94,8 +99,9 @@ impl PlanLines {
         self.count == 0
     }
 
-    /// sbGhostLines2: nearer ones alone, and they leave their depth.
-    pub fn draw(&mut self, gl: &Gl, settings: &Settings) {
+    /// sbGhostLines2: nearer ones alone, and they leave their depth. What is held has
+    /// sbGhostLines: as near ones too, and they leave none.
+    pub fn draw(&mut self, gl: &Gl, settings: &Settings, look: Look) {
         let Some((program, array, _)) = self.made.as_mut().filter(|_| self.count > 0) else {
             return;
         };
@@ -105,11 +111,13 @@ impl PlanLines {
             (gl.glUseProgram)(program.id);
             program.set(gl, settings);
             program.set_one(gl, "u_tall", &Value::Floats(1, vec![spot[3] as f32]));
-            begin(gl, LESS, true);
+            let is_held = look == Look::Held;
+            begin(gl, if is_held { LEQUAL as u32 } else { LESS }, !is_held);
             (gl.glDisable)(CULL_FACE);
             (gl.glBindVertexArray)(*array);
             (gl.glDrawArraysInstanced)(TRIANGLE_STRIP, 0, 4, self.count);
             (gl.glBindVertexArray)(0);
+            (gl.glDepthMask)(1);
             (gl.glDepthFunc)(LESS);
             (gl.glDisable)(BLEND);
         }
@@ -152,8 +160,18 @@ mod tests {
             longest: 3.0,
             clock: 7.0,
             unshaded: 1.0,
+            is_117: true,
         };
+        let more = |own: Planned| Planned::settings(Some(&own))[1].1.clone();
+        assert_eq!(more(own), Value::Floats(4, vec![3.0, 7.0, 1.0, 1.0]));
+        assert_eq!(
+            more(Planned { is_117: false, ..own }),
+            Value::Floats(4, vec![3.0, 7.0, 1.0, 0.0])
+        );
         assert_eq!(Planned::settings(Some(&own))[0].1, Value::Floats(4, vec![4.0, 0.5, 0.0, 2.0]));
         assert_eq!(Planned::settings(None).len(), 1);
+        let held = Planned { look: Look::Held, ..own };
+        assert_eq!(Planned::settings(Some(&held))[0].1, Value::Floats(4, vec![5.0, 0.5, 0.0, 2.0]));
+        assert!(Look::Held.has_lines());
     }
 }

@@ -315,6 +315,14 @@ PROVEN in this game's exe, `0x1424d2030`, entered with the new state and the pla
 - Size: the scale of the object is multiplied with `MeshRadius` when that is over 0 (`0x1424d2815` reads +0x78, which the reader of the tag
   writes at `0x1424d500f`).
 - Files that are part of the object start no dust of their own (`0x1424d229a`, `0x1424d22d3`).
+- State 2 confirmed 2026-12-28. As a formula, x and z being the object's size (MeshExtent of the first part of its .cfg; Extent when one of
+  its three is missing, `0x1424d4fec`; MeshRadius missing: the length of that size, `0x1424d506a`), all in the units of the file:
+  `long = x >= 1.3 * z or z >= 1.3 * x` (`0x1424d23bc`); `file = long ? construct_dust_rect.cfg : construct_dust.cfg`;
+  `turn = long and x > z ? -90 degrees about the upright : 0` (a quaternion with sin(-0.785398), `0x1424d2581`, and cos(0.785398),
+  `0x1424d256d`: it holds half the angle); `scale = scale of the object * (MeshRadius > 0 ? MeshRadius : 1)` (`0x1424d2385`).
+- **What our program uses it for:** `rust/app/src/site_dust.rs`, Show > "Blueprints of the game": the dust that rises as the plan is put
+  down and as the building begins. The 1.3, the angle and both paths are read from the exe at these places at run time. **Found again
+  after an update** by the texts of the two paths, which are used in this function alone.
 
 ## Walls and watered fields (2026-12-26) — partial, PROVEN parts in installed exe
 
