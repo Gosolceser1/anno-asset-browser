@@ -1,6 +1,6 @@
 [package]
 name = "anno_app"
-version = "0.0.17"
+version = "0.0.18"
 edition = "2024"
 description = "The program itself: its window, its main loop and its clock"
 

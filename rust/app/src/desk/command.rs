@@ -11,7 +11,7 @@ use anno_files::extract::{Choice, Existing, Order, PROFILES, Report};
 use anno_files::game::{Game, Which};
 use anno_files::inspect;
 
-use super::extract::{PICTURES, Wanted, extracts, shows_folder};
+use super::extract::{Inside, PICTURES, Wanted, extracts, shows_folder};
 use super::job::{Works, stays_awake};
 use super::pictures::{FORMATS, PAGE_ALPHAS};
 use super::when::{day, moment, size};
@@ -109,7 +109,8 @@ pub(super) fn line(game: &Path, own: &Wanted) -> String {
         (order.is_trial, "--trial"),
         (own.verifies, "--verify"),
         (own.way.is_some_and(|own| own.deletes_source), "--delete-dds"),
-        (own.islands, "--islands"),
+        (own.islands == Inside::Files, "--islands"),
+        (own.islands == Inside::WithXml, "--islands-xml"),
         (own.lists, "--list"),
         (order.is_by_archive, "--per-archive"),
         (!order.removes_deleted, "--keep-deleted"),
@@ -306,8 +307,14 @@ fn read(words: impl IntoIterator<Item = String>) -> Result<Read, String> {
     let game = folder("the folder of the game")?;
     let to = folder("the folder to extract into")?;
     let order = Order { to, removes_deleted: true, ..Order::default() };
-    let mut own =
-        Wanted { order, verifies: false, lists: false, way: None, islands: false, object: None };
+    let mut own = Wanted {
+        order,
+        verifies: false,
+        lists: false,
+        way: None,
+        islands: Inside::Nothing,
+        object: None,
+    };
     let (mut kind, mut alpha, mut deletes) = (None, Alpha::Kept, false);
     let mut pictures = PICTURES[0].1;
     let mut between = Between::default();
@@ -321,7 +328,8 @@ fn read(words: impl IntoIterator<Item = String>) -> Result<Read, String> {
             "--trial" => own.order.is_trial = true,
             "--verify" => own.verifies = true,
             "--delete-dds" => deletes = true,
-            "--islands" => own.islands = true,
+            "--islands" => own.islands = Inside::Files,
+            "--islands-xml" => own.islands = Inside::WithXml,
             "--list" => own.lists = true,
             "--per-archive" => own.order.is_by_archive = true,
             "--keep-deleted" => own.order.removes_deleted = false,
@@ -461,7 +469,8 @@ mod tests {
         let kind = FORMATS[1].1;
         let way = Some(Way { kind, alpha: Alpha::Apart, deletes_source: true });
         let object = Some((vec!["data/e f.cfg".into(), "data/g.cfg".into()], PICTURES[2].1));
-        let own = Wanted { order, verifies: true, lists: true, way, islands: true, object };
+        let own =
+            Wanted { order, verifies: true, lists: true, way, islands: Inside::WithXml, object };
         let line = line(Path::new(r"C:\Anno 1800"), &own);
         let words = parted(&line).into_iter().skip_while(|own| own != NAME).skip(1);
         let (game, back, ..) = read(words).unwrap();

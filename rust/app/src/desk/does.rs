@@ -7,6 +7,7 @@ use crate::slice_tool::With;
 use crate::wishes::Sees;
 
 use super::arrange;
+use super::chain;
 use super::extract::Act;
 use super::graphics;
 use super::lighting;
@@ -58,6 +59,8 @@ pub enum Does {
     /// It has the icons of the game's bar, or rows; and that one of its rows.
     BuildsIcons(bool),
     Built(usize),
+    /// What the player can add to a chain of it.
+    Adds(chain::Adds),
     /// The regions of the build menu, and one of them.
     Regions,
     Region(usize),

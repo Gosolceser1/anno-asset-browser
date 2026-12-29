@@ -13,7 +13,10 @@
 //! - 0x140d469a0 asks whether power counts: the building has some, and `BoostedByIndustrialization`
 //!   or `MandatoryIndustrialization` is set; then 0x140d46a00 gives E = `ElectricityBoost`.
 //! - 0x140d523b0 puts it together, each time that the building is counted anew:
-//!   productivity = (B / 100 + E) * modules * free area, never below 0.
+//!   productivity = (B / 100 + E + M) * modules * free area, never below 0. Not counted here is
+//!   M = min(boosted modules, limit) / limit * `MaxProductivityBoostForBoostedModules` / 100
+//!   (0x140d524ef to 0x140d52538): only the Goat Farm (114456) and the Sanga Farm (114439) name it,
+//!   with 100, and it is 0 until something boosts their pastures.
 //! - 0x140d51070 runs when a cycle ends: each `AdditionalOutput` gives `Amount` more, of the
 //!   building's own product with `ForceProductSameAsFactoryOutput`, in one of
 //!   `AdditionalOutputCycle` cycles, and takes nothing for it.

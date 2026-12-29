@@ -5,7 +5,7 @@ use anno_files::game::Which;
 
 use super::does::Does;
 use super::extract::{
-    Act, Asked, DELETES, EXISTING, Extract, OWN, STAYS, TRIAL, VERIFIES, folders,
+    Act, Asked, DELETES, EXISTING, Extract, ISLANDS, MAPS_XML, OWN, STAYS, TRIAL, VERIFIES, folders,
 };
 use super::fields::Field;
 use super::look::Font;
@@ -23,13 +23,14 @@ const EXTRACTS: [(&str, &str); 4] = [
     ),
     ("My own selection", "Choose folders, file types or a ready-made profile."),
 ];
-const SWITCHES: [&str; 6] = [
+const SWITCHES: [&str; 7] = [
     "Open the folder when done",
     "Trial run (only count, save nothing)",
     "Verify extracted files",
-    "Unpack .a7m islands (without XML)",
+    "Unpack .a7m islands",
     "Delete .dds after converting",
     "List every file in the log",
+    "Islands also as XML for Blender (large)",
 ];
 const SELECTION: &str =
     "Pick a ready-made profile, or name folders (one per line) and file types below.";
@@ -215,6 +216,7 @@ impl Page<'_> {
             let place = Rect { left, top, right: left + half - 8, bottom: top + letters.line + 6 };
             let does = match number {
                 VERIFIES if !own.can_verify() => None,
+                MAPS_XML if !own.is_on(ISLANDS) => None,
                 DELETES if converts.is_none() || own.is_on(TRIAL) => None,
                 _ => act(Act::Switch(number)),
             };
