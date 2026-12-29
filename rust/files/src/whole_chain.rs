@@ -4,18 +4,19 @@
 //!
 //! Which buildings are in a chain and who delivers to whom says the chain of the build menu
 //! (`build_menu`). What a building takes and makes says its asset in `FactoryBase`
-//! (`FactoryInputs`, `FactoryOutputs`: `Product` and `Amount`; `CycleTime`: seconds). What one
-//! hands to the next is not said: here it is every product that the one makes and the other takes,
-//! by itself or in one of these ways:
+//! (`FactoryInputs`, `FactoryOutputs`: `Product` and `Amount`; `CycleTime`: seconds). Who takes the
+//! goods of a building is not said by name: here it is the first one after it in its line of the
+//! chain that takes a product which it makes, and all such products go there. Who stands between
+//! the two (the railway, the store and the harbour of the oil) makes and takes nothing by its
+//! asset; nothing is claimed of what it does with the goods. Made and taken is by itself, or:
 //! - a module works by itself: the pasture of the nandus makes the feathers, a silo takes corn;
 //! - while a DLC is active the game builds another asset in place of one (`DlcController`,
 //!   `ReplaceBuildingsWhenDLCisActive`): with New World Rising the pasture that makes milk.
 //!
 //! A building of Anno 1800 that is set to a recipe is an asset of its own; the chains name that one.
 //!
-//! A building that takes and makes nothing passes on what comes to it: the railway, the store and
-//! the harbour between an oil refinery and the power plant. That is OUR rule, to tell a chain in
-//! one line: the games have none. Theirs carry goods from store to store (jobs 108 and 109).
+//! Six chains of Anno 117 begin with no building but with a good, the obsidian (145102, template
+//! `Product`), which the next one takes: it is handed over as what it is, and nobody makes it.
 //!
 //! How many buildings feed one of the next: no file says it, both games leave it to the player. It
 //! follows from how they count the goods of a building in a minute, taken and made alike:
@@ -73,9 +74,9 @@ pub struct Instead {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Handed {
     pub product: Named,
-    /// Who takes it, a place in the list of stages: the next that does something with goods.
+    /// Who takes it, a place in the list of stages.
     pub to: usize,
-    /// How much the one makes at once, and the other takes.
+    /// How much the one makes at once, and the other takes. Made None: the one is the good itself.
     pub made: Option<f64>,
     pub taken: Option<f64>,
     /// By what the one makes it, and by what the other takes it.
@@ -298,7 +299,8 @@ impl Chains {
         ways.filter(|own| own.1.seconds.is_some()).collect()
     }
 
-    /// What *one* makes and *other*, the stage *to*, takes: each product once, by the first way.
+    /// What *one* makes, or is, and *other*, the stage *to*, takes: each product once, by the first
+    /// way.
     fn handed(&self, one: i64, other: i64, to: usize) -> Vec<Handed> {
         let mut found: Vec<Handed> = Vec::new();
         for (by, makes) in self.ways(one) {
@@ -323,6 +325,14 @@ impl Chains {
                 }
             }
         }
+        for (of, takes) in self.ways(other) {
+            let own = takes.takes.iter().find(|own| own.product.guid == one);
+            if let Some(own) = own.filter(|_| found.is_empty()) {
+                let (product, taken) = (own.product.clone(), own.amount);
+                let by = [By::Itself, of];
+                found.push(Handed { product, to, made: None, taken, by, needs: None });
+            }
+        }
         found
     }
 
@@ -330,14 +340,12 @@ impl Chains {
     fn flow(&self, stages: &mut [Stage]) {
         for place in 0..stages.len() {
             let mut next = stages[place].next;
-            while let Some(own) = next
-                && self.ways(stages[own].building.guid).is_empty()
+            while let Some(to) = next
+                && stages[place].hands.is_empty()
             {
-                next = stages[own].next;
-            }
-            if let Some(to) = next {
                 let [one, other] = [place, to].map(|own| stages[own].building.guid);
                 stages[place].hands = self.handed(one, other, to);
+                next = stages[to].next;
             }
         }
         for place in 0..stages.len() {
@@ -450,6 +458,17 @@ mod tests {
         assert_eq!(needs(one(15.0), one(5.0)), Some(3.0));
         assert_eq!([needs(one(0.0), one(5.0)), needs((None, None), one(5.0))], [None; 2]);
         assert!(hands(3).is_empty() && found.iter().all(|own| own.lacks.is_empty()));
+        // The good itself stands at the beginning of a chain.
+        let good = step(1, vec![step(20, Vec::new())]);
+        let mut its = Vec::new();
+        chains.add(&good, 0, &mut its);
+        chains.flow(&mut its);
+        let own = &its[0].hands[0];
+        assert_eq!(
+            (own.product.guid, own.made, own.taken, its[0].many),
+            (20, None, Some(2.0), None)
+        );
+        assert_eq!(its[1].lacks, [ware(21, 1.0)]);
         chains.instead.clear();
         let mut found = Vec::new();
         chains.add(&last, 0, &mut found);

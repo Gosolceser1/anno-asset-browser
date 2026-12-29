@@ -502,6 +502,9 @@ it whole (spot with the piece apart, fertility, modules with their limit and the
   which makes saltpetre. With Empire of the Skies 112684 becomes the Post Office 4260. Anno 117 has the setting and no entry. The way in which the exe does it was not read.
 - INFERRED from the order of the steps: a building that takes and makes nothing passes on what comes to it. Between the oil refinery and the power plant stand
   Railway, Oil Store and Small Oil Harbour; the oil is told as handed to the power plant. **Update 2026-12-28 (job 108c):** this is a **viewer rule only** — confirmed: the engine has no pass-through function. Goods go into each building's `LogisticNode` storage (`0x1410e4fa0`) and are moved by LogisticNode transporters; Oil Harbor/Oil Storage are storage nodes (`StorageBase`/`ProductStorageList`, `WarehouseStorage/StorageMax`) and Rails is a `Street` path layer (`IsRailway 1`), none has `FactoryBase`. See "Job 108 (Anno 1800)" below.
+  **Replaced 2026-12-29:** the rule is out. `whole_chain.rs` now looks for the first building down the line that takes what a building makes, and says nothing of those between
+  (the same 518 buildings with a number, no other difference in Anno 1800). In Anno 117 the obsidian, a good that stands in the chain itself, is handed to the next building as what it is:
+  no building without a customer for its goods and none that lacks a good is left there (6 each before). How it gets into the store (land with obsidian, barter at the volcano) no chain says.
 
 | | Anno 1800 | Anno 117 |
 |---|---|---|
