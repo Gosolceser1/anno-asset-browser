@@ -35,6 +35,14 @@ Inside a section, entries are in the order they were written; a later one can co
 - OPEN (particles, approximations): (shadows, soft edges and wind since 2026-12-24, 1800 night darkening since 2026-12-22), over-sky translucent sprites blend in display space, wave / churn materials skipped (they draw into the game's water surface); refractive ones are drawn since 2026-12-21.
 - SOLVED in the Rust program (2026-12-26, version nine), from "Oil and other refractive particles": ground decals come before them in both games, 117 bends before glass, 1800 after it. See "Hot air in the Rust program" below.
 - OPEN, from "Effects on people and vehicles (2026-12-21)": lights on actors are still not collected. Held effects of figures placed without a feedback script (the naumachia rowers) stay at their old place. The dust of residence_colony_02_tier01_normal_m_02 hangs on a broom the person does not hold and is left out.
+- People's effects and lamps in the Rust program (`shows`, 2026-12-28): the two lines around this one describe the Python program. In Rust each
+  begins with that part of the person's script whose sequence shows it (`rust/files/src/parts.rs` `person`, `rust/app/src/smoke.rs` `now`,
+  `rust/app/src/lamplight.rs` `of`). COUNTED over all 3,309 scenes of both games, seen within the first minute
+  (`what_joints_and_people_carry`): Anno 1800 172 of 189 effects on people, among them all 24 of `riot_torch`; Anno 117 294 of 317. Lamps on
+  people are read in the code only, NOT counted. OPEN: why 40 do not come in that minute. Anno 1800, 17 in eleven files: cultural_01_module_01 (6),
+  heavy_10_module_01 (2), and one each in institution_colony02_03, stadium_03_local_var01, stadium_03_regional,
+  stadium_03_world_championship_var01, beach_house_01, factory_01, heavy_01, heavy_02, processing_01; Anno 117: 23 in hippodrome.cfg of dlc02.
+  Also 6 torches on joints in camseq04_crowd_01_procession (117).
 - OPEN, from "Missing fire and lamps (2026-12-22)": A person's effect that plays once starts on the package clock, so 30 (1800, mostly riot_torch) end before the person appears; when the game creates it is INFERRED only. Seven 1800 cannon flash lamps fade in too briefly to pass the viewer's half-alpha gate.
 
 ## How effects are drawn
