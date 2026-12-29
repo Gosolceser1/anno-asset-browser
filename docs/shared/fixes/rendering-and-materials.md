@@ -67,6 +67,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [The ragged edge of the glass plates is the game's (Anno 1800, 2026-12-27)](#the-ragged-edge-of-the-glass-plates-is-the-games-anno-1800-2026-12-27)
 - [The shining ice floe is shipped so (Anno 1800, 2026-12-27)](#the-shining-ice-floe-is-shipped-so-anno-1800-2026-12-27)
 - [The Coal Harbour and the Coal Storage of Anno 1800 are shipped white (2026-12-28)](#the-coal-harbour-and-the-coal-storage-of-anno-1800-are-shipped-white-2026-12-28)
+- [The hard edge of a beam of light: the shipped shader's (Anno 117, 2026-12-28)](#the-hard-edge-of-a-beam-of-light-the-shipped-shaders-anno-117-2026-12-28)
 
 ## Open issues
 
@@ -1126,3 +1127,16 @@ Storage. PROVEN from the shipped files and shader sources, read 2026-12-28; the 
 - INFERRED: unfinished stand-ins of the studio. No file says so.
 - Not checked: a picture of v0.0.15 beside one of v0.0.16; how the two look in the running game; that the exe hands `DIFFUSE_ENABLED` of
   these two to the shader; how many other objects have such materials.
+
+## The hard edge of a beam of light: the shipped shader's (Anno 117, 2026-12-28)
+
+- Question from a picture: one of the four beams of `lighthouse_egypt_01.cfg` (Type 2, Range 1.15, Phi 0.351 radians) ends in a many-sided hard edge at night.
+- The edge is the end cap of the beam's mesh, a cone with 10 sides that the engine builds (`rust/files/src/volume_rules.rs` `cone`; 0x142587918 has
+  its number of corners). Anno 117's `light.fx` (`SpotVolumeIntensity`, line 284) takes no real volume there: it takes the light where the line
+  of sight cuts an endless flat fan through the beam's axis, times `(1 - d^2 / Range^2)^Falloff`, d the shortest distance of that line to the
+  lamp. A line that runs partly along the beam passes near the lamp also at the beam's end, so the fan is still bright where the mesh ends.
+- Worked out with that formula, before colour and Volume, brightest on the cap by the angle between the beam and the way to the camera: 90 degrees (from the
+  side) 0.002, 120: 0.22, 140: 0.52, 150: 0.62 (near the lamp 0.9). So beams seen from the side end softly, one that goes away from the camera at
+  an angle is cut. Our picture shows just that: three soft, one cut.
+- Left as shipped. INFERRED: that the running game shows it too (nobody looked). Not read again in the exe: the numbers that the engine hands over for a
+  beam (sorter 0x142584ec0), so a beam a little longer or wider in the game would move the edge.
