@@ -15,7 +15,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The chain graph has a number on each building, and in Anno 1800 three switches: with silo, with tractor barn, with power.
 - The card says where the game ships a part plain: "Materials: 13 shipped without a texture, in one plain colour".
 - Extract page: "Islands also as XML for Blender (large)".
-- From a terminal, `--chain <number>` sets a whole production chain on the ground in the game's count, each building with its fields.
+- From a terminal, `--chain <number>` sets a whole production chain on the ground in the game's count: each building with its fields, in the order of the goods, a street between them, on the game's build grid.
 
 ### Fixed
 - Anno 1800: the fence and quay pieces of a field stand at the field, and fields that touch share one fence round the block, as in the game.
@@ -24,7 +24,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ### Known problems
 - A scene saved as GLB still has a fence round each single field.
 - The beekeeper of Anno 117 shows no number for its work area: its own way of counting is not read yet.
-- A chain on the ground has no order and no ground under it yet, and no button in the window.
+- A chain on the ground has no button in the window yet, and no carts.
 
 ## v0.0.17, 2026-12-29, about 03:10
 
