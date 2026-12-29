@@ -831,6 +831,9 @@ NOT read again: the hash of `PlantPercent` beyond its formula in `short`, and th
 
 **Short answer.** A module placement is tested by one chained build-mode validator that fills a **32-bit refusal mask (bits 0..11)**, not by one function alone: `0x140b2c650` (ghost tick) runs `0x140b34a90` (slot snap), `0x140b2c190` (single-item checks), then either `0x140b2d460` (drag-area = fields/streets) or `0x140b2e770` (single module, which calls `0x140b2c410`, `0x140b34ef0`, `0x140b30390`). The mask is turned into a preview colour by `0x140b33f20` and into a refusal text by `0x140b362e0` (highest set bit wins). The module count against `ModuleLimit` is `0x14108e400` (called from `0x140b30390` at `0x140b304a1` and pre-checked in `0x140b2c650` at `0x140b2c8d7`, where its zero result becomes placement-record `+0x28` = "limit reached"). Radius is only one test and is skipped entirely when `ModuleBuildRadius` (`+0x80`) and `AllowModulesInSameHarbor` (`+0x84`) are 0. **There is no test that Main modules (fields) touch the farm or each other**; touching is only checked for `AdditionalModule`/`FertilizerModuleData.Module` when the adjacency flags `+0x74`/`+0x7C` are set, and no shipped asset sets them. **Viewer today:** `rust/files/src/placement.rs` implements only the radius predicate (`Reach`/`is_near`); all other tests (free tiles, region, unique building, optimization, irrigation, slot, module count, adjacency, refusal texts) are NOT used; `rust/files/src/modules.rs` reads raw `ModuleLimits`/`ModuleBuildRadius`/`AllowModulesInSameHarbor`.
 
+> **WRONG in the paragraph above, 2026-12-29 (checks): "no test that Main modules (fields) touch the farm or each other".** There is
+> one, and it is what bit 2 "Not Adjacent" tells; see the mark under "Web lead" below.
+
 ### (a) Refusal mask bits and their game texts (mapped by `0x140b362e0(mask, slotFlag, guid)`)
 
 `0x140b362e0` (492 B; called at `0x140b2e212` in `0x140b2d460` and `0x140b2f05b` in `0x140b2e770`) scans bits 11..0 (`bt r8d,eax` at `0x140b362f5 41 0F A3 C0`), takes the first (highest) set bit through jump table `0x140b364a4`, returns `{textId, found}` at `[rdi]`/`[rdi+4]`. Bits 3, 8, 10, 11 return `found=0` (no text, still refused/coloured).
@@ -883,12 +886,32 @@ NOT read again: the hash of `PlantPercent` beyond its formula in `short`, and th
 
 **Web lead ("fields must touch the farm or each other"): WRONG for Anno 1800 player placement.** No code in the player path tests adjacency for Main modules: `0x14108e400` only checks GUID membership + counts, `0x14108dcc0` only handles +0x70/+0x78 Additional/Fertilizer with +0x74/+0x7C, `0x140b2d460` checks radius only when +0x80/+0x84 nonzero (plant farms 0 → none), and `0x14108f3b0` returns 1 immediately when R=0 and flag=0. Fields are refused only by free tiles/ground (`0x140b357c0`), overlap/duplicate/radius codes (`0x140b31da0`), module count (`0x14108e400`), region/unique/optimization/irrigation on the single-module path.
 
+> **WRONG, 2026-12-29 (checks, read again in today's exe): the web lead is right, fields do have to touch.** With
+> `ModuleBuildRadius` 0 and `AllowModulesInSameHarbor` 0 (all plant farms) a module has to hang on the farm: it touches it, or a
+> module that hangs on it. How the code does it:
+> 1. `0x140b32f00` lists the modules the farm has and the ones in the player's hand, and gives the list to `0x14108dcc0`
+>    (`0x140b33192`), whose second half (`0x14108e0a5` to `0x14108e2d2`) was not described above. It starts a queue with the farm
+>    (`0x14108dd86`), takes the first of the queue, tests every module left on the list against it (`0x14108e1e2 call 0x140d04780`,
+>    the touch test), and what touches goes into the queue and **off the list** (`0x14108e264`, `0x14108e269 add qword [r12+8],-8`),
+>    until the queue is empty. So the list that comes back holds the modules that hang on nothing.
+> 2. `0x140b31da0` (called for each place, `0x140b31bb3`) compares the place with that list: `x == f[module+0x40]` and
+>    `z == f[module+0x48]` (`0x140b3259d` to `0x140b325a9`). On it: code 4 (`0x140b325bb`), bit 2, text 163107 "Not Adjacent".
+>    The name fits: it is no test for the same place twice.
+> 3. With a radius (`+0x80` not 0, `+0x84` 0) `0x14108e07b` empties the list, so touching is not asked there.
+>
+> A module that is only planned (bit 5 of `i[object+0x58]`; that this bit means planned is INFERRED) does not carry a built one
+> (`0x14108e1cd` to `0x14108e1d4`). **Our program:** `rust/files/src/plot.rs` (`Why::Loose`) does it this way.
+> **Finds it again:** the callers of `0x140d04780`; text 163107.
+
 ### (b) Formulas, bytes
 
 - **Radius predicate `0x14108f3b0(center*, rect{minX,minZ,maxX,maxZ}, R:int32, sameHarbor:u8)`:** flag==0: `R2 = float32(int32(R*R))` (`0x14108f564 imul eax,esi; cvtdq2ps`); for each tile `x=minX..maxX-1`, `z=minZ..maxZ-1`: `dx = center.x - (x+0.5)`, `dz = center.y - (z+0.5)`; count `inside` if `dx*dx + dz*dz <= R2`, else `outside`; return `inside >= outside` (`0x14108f931 41 3B C8 0F 9D C0`). flag!=0: `tileOwner = islandTile(trunc(center.x), trunc(center.y))`, `mid = ((minX+maxX)/2, (minZ+maxZ)/2)` int trunc, return `tileOwner == islandTile(mid.x, mid.y)`. Range: R shipped 0,7,9,10,12, 10 on Special_Fuel_GGJ; rect from rotated footprint `0x140caea10`/`0x140c11c60` (floor/ceil); 0.5 at `0x14550d700`.
 - **`0x140b36080(manager, rect*, ownerObj)`:** returns 1 if ownerObj==0 / no ModuleOwner block (property 291) / (`+0x80==0 && +0x84==0`); else centre = `f[ownerObj+0x40], f[ownerObj+0x48]` and calls `0x14108f3b0(centre, rect, i[block+0x80], b[block+0x84])` (`0x140b360c2..e9`).
 - **Free tiles `0x140b357c0(manager, ghostObj)`:** returns 1 if `0x140b2a5d0` fails or Building block `0x14200b490` (property 274 Blocking) missing; else builds blocker rect (`0x140c1c8c0`), unions with manager+0x340..+0x348 blocked rects, calls island-grid query `0x141432f90(session+0x58, rect, params, list, set)`; returns `result == 0` (`0x140b3601f`); result!=0 appends rect to blocked list and returns 0. `0x141432f90` checks terrain flag bit 3 in terrain-type table +0x34 and existing objects (`0x140d04680` test), returns 0 when clear.
 - **Module count `0x14108e400`:** see (a)7; bytes `0x14108e478 41 39 7E 70 74 0F 41 39 7E 78`, `0x14108e4cb call 0x14108ec20`, `0x14108e4d8 call 0x14108eaa0`, `0x14108e678 66 41 83 7F 14 03 74 15 B8`, `0x14108e680 B8 FF FF FF 7F`, `0x14108e695 44 3B E7 7D 15`, `0x14108e69a 41 2B FC 8B C7`.
+  - confirmed 2026-12-29 (checks), as a formula: `left = max(0, limit - count)`; a limit that comes out as 0 lets any number stand
+    (`0x14108e674 test edi,edi` to `0x14108e680 mov eax,7FFFFFFFh`), but not for modules of category 3
+    (`0x14108e678 cmp word [r15+14h],3`), for which 0 means none.
 - **Touch test `0x140d04780(a,b)`:** both footprints round(width)==1 and round(height)==1 (`+0.5` int) → `|z1-z2| + |x1-x2| == 1` (`0x140d04863`); else oriented-rect `0x141faa980` (`0x140d048b2`).
 
 ### Address / byte table (what · viewer today · finds again)
