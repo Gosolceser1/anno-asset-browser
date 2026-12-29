@@ -262,7 +262,7 @@ User: "every farm has farmfields and every building that have extensions to make
   list the same (`rust/app/src/owned.rs`). Data that cannot be read is said there as NOT FOUND; that line was not run on damaged data.
   Since 2026-12-28 that is the line "Modules" at the top of the card and in the panel "Info", instead of the shorter one that stood there; "Owns" under "Model"
   is gone. CHECKED with the lists of both games: 61 objects of Anno 1800 and 45 of Anno 117 say it once.
-- NOT DONE: which item fits into which zoo, museum or garden; the unit of `ModuleBuildRadius`, which is told as the number it is. **confirmed 2026-12-28 (job 104):** the unit is **tiles** in both games (1 unit = 1 tile = 1.0 world position). Anno 117: measured from the owner object position `(f[+0x9c],f[+0xa4])` to the centre of the candidate module's footprint tile rect +0.5, using `R_eff = ModuleBuildRadius + max(trunc(max(w,h)/2))`; Anno 1800: from owner Position `(f[+0x40],f[+0x48])` to candidate footprint tile centres `(x+0.5,z+0.5)`, allowed iff at least half the candidate rect cells are inside `R²`. Details: `docs/anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md` Job 104 (b) and `docs/anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md` Job 104 (c).
+- NOT DONE: which item fits into which zoo, museum or garden; ~~the unit of `ModuleBuildRadius`~~ (done, `placement.rs`). **confirmed 2026-12-28 (job 104):** the unit is **tiles** in both games (1 unit = 1 tile = 1.0 world position). Anno 117: measured from the owner object position `(f[+0x9c],f[+0xa4])` to the centre of the candidate module's footprint tile rect +0.5, using `R_eff = ModuleBuildRadius + max(trunc(max(w,h)/2))`; Anno 1800: from owner Position `(f[+0x40],f[+0x48])` to candidate footprint tile centres `(x+0.5,z+0.5)`, allowed iff at least half the candidate rect cells are inside `R²`. Details: `docs/anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md` Job 104 (b) and `docs/anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md` Job 104 (c).
 
 **Where the games themselves put them (F30b, 2026-12-28).** `rust/files/src/layouts.rs` reads whole farms as they are shipped:
 `Layouts::of(game, owners, cfg)` gives each with its modules, the `.cfg`, place and turn of each (`file`, `beside`), and the
@@ -341,11 +341,15 @@ what the assets say, and `Rules::piece(guid, files, spots, game)` all of it for 
   on another. Two fields of a corn farm of `scenario03_l_04` stand in the place of another one: the file has them twice. The modules look the same after half
   a turn, so which way round is checked with the lopsided buildings of all maps: on another building stand 5 of 238 in Anno 1800 and 57 of 689 in Anno 117; turned the other way it
   would be 14 and 470. Why those 5 and 57 do is not looked up.
-- INFERRED, Anno 117, not built: the slanted grid (`BuildModePlacement/AllowAQ00`, `AllowAQ10`; 11 assets, harbours, forbid both). 84 farms of the cities stand an eighth of a turn
-  to the map. Seen from them the lines are half the root of 2 apart, and a piece n tiles wide takes round(n x root of 2) steps: 2 tiles 3, 3 tiles 4, 4 tiles 6. So all their
-  176 modules lie on the lines and none on another. How the exe does it is not read.
-- Largest way from a tile of the building to the nearest of a module: 5 and 7 tiles with `ModuleBuildRadius` 7 and 8 in the cities of Anno 117, 5 and 2.2 with 7 and 9 in the
-  stamps of Anno 1800. That fits a radius in tiles, but proves neither the unit nor from where it counts.
+- **The slanted grid and the radius, built since 2026-12-28 (job 104)**: `rust/files/src/placement.rs`, both read in the exe of the game; the formulas stand at its head.
+  `Placement::slanted` tells what a piece of Anno 117 takes when it stands an eighth of a turn to the map, and on which of the two grids (`AllowAQ00`: its first corner on
+  a crossing of the tiles; `AllowAQ10`: in the middle of one). `Placement::reach` and `is_near` tell how far a module may be from its building, in tiles: Anno 1800 asks
+  for at least half of its tiles inside, Anno 117 adds half the longer side of the largest module and asks for the middle one.
+- CHECKED with the farms the games ship (`the_farms_of_the_games_stand_as_their_games_allow`): 1,974 modules of Anno 1800 and 1,170
+  straight ones of Anno 117 are all near enough; the 260 pieces of the slanted farms (145 on the one grid, 115 on the other) have their corner exactly on it, none
+  on another. Not told apart by any shipped asset: which grid is which (each allows both or neither), so that rests on the exe alone.
+- OPEN: how a slanted module of Anno 117 counts for the radius (its rectangle comes from 0x14a171ec0, not read again); the harbour of `AllowModulesInSameHarbor`, which
+  needs a map.
 
 ## Which ground a building works on, and its trees (F33, 2026-12-28)
 
@@ -497,7 +501,7 @@ it whole (spot with the piece apart, fertility, modules with their limit and the
   description in properties-toolone.xml says so). With New World Rising the pasture 101281 becomes 8002, which makes milk for the Ice Cream Factory, and 101283 becomes 8027,
   which makes saltpetre. With Empire of the Skies 112684 becomes the Post Office 4260. Anno 117 has the setting and no entry. The way in which the exe does it was not read.
 - INFERRED from the order of the steps: a building that takes and makes nothing passes on what comes to it. Between the oil refinery and the power plant stand
-  Railway, Oil Store and Small Oil Harbour; the oil is told as handed to the power plant.
+  Railway, Oil Store and Small Oil Harbour; the oil is told as handed to the power plant. **Update 2026-12-28 (job 108c):** this is a **viewer rule only** — confirmed: the engine has no pass-through function. Goods go into each building's `LogisticNode` storage (`0x1410e4fa0`) and are moved by LogisticNode transporters; Oil Harbor/Oil Storage are storage nodes (`StorageBase`/`ProductStorageList`, `WarehouseStorage/StorageMax`) and Rails is a `Street` path layer (`IsRailway 1`), none has `FactoryBase`. See "Job 108 (Anno 1800)" below.
 
 | | Anno 1800 | Anno 117 |
 |---|---|---|
@@ -508,9 +512,441 @@ it whole (spot with the piece apart, fertility, modules with their limit and the
 
 Mines and orchards of Anno 1800 also take "Mineral Resource" and "Cultivation Area", without an amount: the ground that they stand on, no good that is carried.
 
+**Update 2026-12-28 (job 109, Anno 117):** the 6 menu-chain nodes without `FactoryBase` are confirmed: all 6 are
+`145102 "Good Obsidian"`, which is a **Product** asset (`Template Product`, `ID PRODUCT_OBSIDIAN`, region Roman, DLC
+67902), not a building — a raw good node, so the 1800 pass-through rule does not apply to them. Additionally **2
+non-menu `ProductionChain` assets** contain 6 aqueduct buildings without `FactoryBase`: `18534 Roman Cistern` and `29529
+Roman Celtic Cistern` (Basin `19691/29524` -> Connector `19723/29525` -> Distributor `19753/29526`), which carry water
+through the aqueduct network (see "Job 109 (Anno 117)" below).
+
 **NOT in the data:** how many buildings of one step feed one of the next. A chain has no numbers. The amounts and the seconds of both sides are given; what else counts
 (how many modules stand, how much of the ground is free, electricity, items) the game works out, and that was not read. Also not told: where the
-buildings stand to each other, and what is locked by a tier or a DLC.
+buildings stand to each other, and what is locked by a tier or a DLC. **Update 2026-12-28 (job 108):** confirmed no count/ratio tag exists
+(ProductionChain reader `0x14233ae70` holds only Building/Tier1-3/ForceIcon/InfoTipHeight); the ratio is worked out from the engine's goods/min
+formula `rate = 60000 / T_ms * Amount * productivityFactor`. Shipped oil example: 101331 Oil Heavy Industry, CycleTime 15 s, Amount 1 → 4/min
+nominal; 100780 Oil Power Plant, CycleTime 5 s, Amount 1 → 12/min nominal; ratio 12/4 = 3 refineries per power plant (productivity equal). See
+"Job 108 (Anno 1800)" below.
+
+### Job 108 (Anno 1800): how goods go on through a production chain (2026-12-28, installed `Anno1800.exe` raw `short`/`code`/`about`/`tag` + shipped `assets.xml`, own checks)
+
+confirmed 2026-12-28 by `checks`, read again in today's exe: (a) the length of a cycle (0x140d50b36 to 0x140d50b62, `CycleTime` in
+seconds times 1000), the goods in a minute 60000 / length * amount * +0x1F0 (0x140d5347d for what it takes, 0x140d53591 for what it
+makes), +0x1F0 = max(0, sum * +0x1DC * +0x1E4) (0x140d5267b), the present productivity 0x140d4e790 with its three ways to 0; that the
+last product of `FactoryOutputs` counts alone (0x140d50e40 to 0x140d50e58); the `CycleTime` of 101331 (15) and 100780 (5). So the
+example of three refineries for a power plant holds, with everything at 100 % and without modules' or items' extras. NOT read again:
+where the parts of the sum come from, all of (c), and the reader of `ProductionChain` in (b).
+
+#### (a) Output in a minute: CycleTime, Amount, productivity
+
+**Tags and where they go (all PROVEN today):**
+
+- `FactoryBase/CycleTime` (int seconds; templates/properties default 30) -> FactoryBase asset `+0x40`, read by FactoryBase
+  reader `0x14220e360` at `0x14220ed9c` (`0x140090840(arg2,"CycleTime",+0x40)`). `0x140d50ad0` converts it to ms:
+  `T_ms = trunc_i64(float32(i32[A+0x40]) * 1000.0f)` (`0x140d50b38 66 0F 6E 40 40`, `0F 5B C0`; constant 1000 at
+  `0x14550df10`) and stores i64 at `Factory7+0x1F8` (`0x140d50b62`); with no FactoryBase it stores `0x7FFFFFFFFFFFFFFF`
+  (`0x140d50b4f`). *Meaning:* cycle length in ms. *Viewer:* `rust/files` reads the same tag from XML (`facts/mod.rs`,
+  `whole_chain.rs`), not this address. *Finds again:* `tag CycleTime`, string `0x1451632e8`, store `0x140d50b62`.
+- `FactoryBase/FactoryOutputs/Item/{Product,Amount,StorageAmount}` and `FactoryInputs/Item/...` -> FactoryBase asset
+  vectors `+0x28..+0x30` (outputs) and `+0x10..+0x18` (inputs), 12-byte records `{Product +0, Amount +4, StorageAmount
+  +8}` (reader `0x14220e360`, around `0x14220e7d9..7ff`). `0x140d50e00` copies output items to `Factory7+0x168`
+  (last Product) and `+0x16C` (last Amount) (`0x140d50e42`/`0x140d50e4f`, loop step 0xC — the last output vector entry
+  wins in this build). `0x140d50cd0` sorts inputs by Product and copies 8-byte `{Product, Amount}` pairs into
+  `Factory7+0x148..+0x150` (`0x140d50d59`; copies 2 floats at a time from each 12-byte record). `StorageAmount` is storage
+  buffer size, not a rate term. *Viewer:* reads `factorybase/factoryinputs|factoryoutputs` from XML. *Finds again:*
+  strings `Amount`@0x14507029c, `StorageAmount`@0x1452d99e0.
+- `FactoryBase/BaseProductivity` (int, default 100) -> asset `+0x44` (`0x14220edaf`).
+  `FactoryBase/ProductivityTimeMultiplier` (float, default 5) -> `+0x48` (`0x14220edc2`), read only by the separate
+  timer `0x140d50e70` (called from reset `0x140d48d02`), which computes `t4=max(1,+0x48)`, `t5=max(1,
+  float(i[+0x4c])*t4)`, `t6=int(float(CycleTime)*t4*1000/t5)` and registers at `Factory7+0x138` via `0x140980e00`; it is
+  **not** in the goods/min or cycle formula. `ProductivityPoints` (int, default 30) -> `+0x4C`
+  (`0x14220edd5`), same timer only (5 assets set 30/1 or 20). `WarehouseTransporterAsset` -> `+0x50` (`0x14220ede8`).
+  `OutputAmountFactor` (int, default 100) -> `+0x54` (`0x14220edfb`; only 8026 Alpaca and 8027 Nandu electric modules
+  set 0): **no reader found** in 60 callers of FactoryBase getter `0x14202a490` nor in Factory7 tick/transport/UI paths
+  inspected — where it is read is UNKNOWN, not in the formula. `IsMainFactory` -> `+0x64` (`0x14220ee4d`).
+  `FactoryUpgrade/ProductivityUpgrade` (`Value`, `Percental`): reader `0x14220fa10`, tags `0x14507044c` /
+  `0x1452ac508`, entry `Value i16 +0x10`, `Percental byte +0x12` (`0x1420a2898`/`0x1420a28aa`).
+- **Running totals (`Factory7` fields):** `T_ms` at `+0x1F8`; `F0` master factor at `+0x1F0`; `P` current productivity
+  at `+0x1F4`; `RemainingTime` ms at `+0x134`; `InProgress` at `+0x130`.
+
+**Formulas on paper:**
+
+1. **Cycle length:** `T_ms = trunc_i64(float32(i32[FactoryBase+0x40]) * 1000.0f)` (tag `FactoryBase/CycleTime`,
+   seconds -> ms; positive int, default 30 s -> 30000 ms; fallback `0x7FFFFFFFFFFFFFFF`).
+2. **Effective base productivity (percent), `0x14220e270(FactoryBase, upgradeList)` (called from `0x140d50b82`):**
+   `base = i32[A+0x44]` (`BaseProductivity`); `flat = Σ Value` over host `UpgradeList` (property `0x34E`=846) entries
+   whose `ProductivityUpgrade` has `Percental == 0`; `pct = Σ Value` over entries with `Percental != 0`;
+   **`B_eff = max(0, trunc((base + flat) * pct / 100) + (base + flat))`** (integer arithmetic, magic `0x51EB851F`
+   `/100` at `0x14220e305`; `v1=percent`, `v2=base+flat`, `v1*v2/100 + v2`). Stored as factor
+   `f[Factory7+0x1EC] = float(B_eff) / 100.0f` at `0x140d50ba2`.
+3. **Per-tick factors, recomputed every tick by `0x140d523b0` (call at `0x140d49ad7`):**
+   - `f[+0x1D4] = 0x140d50550(host,0,arg3)` — island/area factor from component `778` (`0x30A`) +`0x10`.vt2() ->
+     vt40(..., i[host+8], ...): returns `f[r+0]` if byte[r+4] != 0 else 0; 0 if absent. Text alone: island factor.
+   - `f[+0x1D0] = f[+0x1C8] + f[+0x1CC]`, written by `0x140d496c0` (`0x140d49850`): event/session bonus from
+     `0x1409b5e10(...,15/13,...)/100`; 0 if none.
+   - `f[+0x1D8]`: component `768` bonus: if host has component 768 and `0x140d469a0(comp768)!=0`, `f4 =
+     0x140d46a00(host)` (asset `0x14202a290` × upgrade list `0x1421f8cc0`, default 1), else 0.
+   - `f[+0x1E0]`: main-module bonus: if `ModuleOwner` (291) has `L = 0x14108e6d0(ModuleOwner) != 0`:
+     `f[+0x1E0] = min(i[ModuleOwner+0x50], L) * ( f[ModuleOwnerAsset + 0xA4] / float(L) ) / 100`, asset `+0xA4` =
+     `MaxProductivityBoostForBoostedModules` (reader `0x1422c8fb0` at `0x1422c9c5e/0x1422c9c68`, text `0x1452e8110`);
+     `i[+0x50]` = main-module count clamped to full-productivity limit; else 0.
+   - `f[+0x1DC] = 0x140d4b620(host)`: module/factory multiplier (default 1; if ModuleOwner exists uses limit
+     `0x14108e6d0`, counter `0x14108ec20(comp,0,1)`, implicit modules `i[ModuleOwner+0x88]`; exact divisor register
+     not resolved by `short` -> UNKNOWN detail), stored `0x140d52476`.
+   - `f[+0x1E4]`: condition factor from component `772` (property numeric 772): 1 if absent; 0 if
+     `i[comp+0x20] > i[comp+0x1C]`; -1 if `(b[host+0x58]&1)==0`; else `f[comp+0x18]`, stored `0x140d525a2`.
+   - `f[+0x1E8] = 0x1410632c0(comp 779) * 0x14202b790(FactoryBase asset)` (asset factor +0x14, default 1; property
+     789), stored `0x140d52636`.
+   - **Master factor `F0 = f[Factory7+0x1F0]` (`0x140d5267b F3 0F 11 83 F0 01 00 00`):**
+     `F0 = max(0, ((f[+0x1D4] + f[+0x1EC] + f[+0x1D0]) + f[+0x1D8] + f[+0x1E0]) * f[+0x1DC] * f[+0x1E4])`.
+     Range: `F0 >= 0`, unitless, `1.0` = 100 %.
+4. **Current productivity `P = f[Factory7+0x1F4]` from `0x140d4e790` (called from `0x140d52710` at `0x140d5272f`,
+   and `0x140d48fd0` case 1):**
+   ```
+   if b[+0x21F] != 0: P = 1.0                      // per-terrain auto-productivity bit
+   else if (b[+0x130]==0 and arg2==0) or (b[+0x200]!=0 and arg2==0) or b[+0x208]==0:
+       P = 0.0                                     // idle / paused / no workers-conditions
+   else:
+       P = F0 * f[+0x1E8]
+       if sessionByte==0 and b[+0x203]==0 and host.vt3(773)!=0:
+           P *= f[0x14202a790(asset)+0x14] or 1.0
+       if q[+0x228]!=0:
+           r4 = 0x14022e6e0(q[+0x228]); if (r4!=0 or u8(r4)==b[+0x130]): P *= float(r4)
+       if q[+0x230]!=0: P *= f[q[+0x230]+4]
+   ```
+   Fields: `+0x130 InProgress`, `+0x200 paused`, `+0x208 workers/conditions`, `+0x21F` per-terrain bit
+   (`0x140d50cbc`). Range `P >= 0`; 0 when idle/paused/no workers/no condition/gated; can exceed 1 from bonuses.
+   `0x140d4e790` never reads `+0x202` (input wait).
+5. **Cycle progress and real output rate:** start `0x140d521e0` sets `b[+0x130]=1` (`0x140d52377 C6 86 30 01 00 00 01`)
+   and `f[+0x134]=float(T_ms)` (`0x140d5238a`). Every 100 ms tick (`0x140d49a10` step 4, `0x140d49b13..2c`):
+   `if b[+0x130]!=0 and |P| >= 1e-6 (9.99999997e-07 at 0x14550d424): f[+0x134] -= P * 100` (constant 100 at
+   `0x14550dde8`), `<= 0` -> OnProductionFinish `0x140d527a0` (slot 44) which clears InProgress (`0x140d527c2`) and adds
+   the produced goods to storage via `0x1410e4fa0` at `0x140d529e6` (output product `+0x168`, amount `+0x16C`;
+   `FactoryUpgrade/AdditionalOutput` may add extras via `0x140d51070` with `AdditionalOutputCycle`, `Amount`,
+   `Product`/`ForceProductSameAsFactoryOutput`). Therefore with constant working `P > 0`:
+   **`actual cycle time = T_ms / P`; `actual output/min = (60000 / T_ms) * Amount_out * P = (60 / CycleTime_s) *
+   Amount_out * P`** (check: P=1, CycleTime 60 s, Amount 1 -> 1/min).
+6. **The engine's own "goods per minute" formula, transport scheduler `0x140d533d0` (called every tick from
+   `0x140d49c49`; constant `60000` at `0x14550dfc4`):**
+   **`rate_per_min = 60000 / float(T_ms) * float(Amount) * F0`** — input items (`Factory7+0x148`, stride 8,
+   `Amount` at `+4`) at `0x140d5347d`; output (`i[+0x16C]`) at `0x140d53591` (`F3 0F 59 BF F0 01 00 00`), calls
+   `0x140d53690` to (`re)book` or `0x140d538e0` to cancel; skipped when the goods asset's `+0x2a` word == 5. Uses
+   **`F0 = +0x1F0`**, not `P = +0x1F4` (so without `f[+0x1E8]` and optional multipliers); actual production while running
+   uses `P`.
+
+**Other addresses used (each: what it does, viewer, finds again):** FactoryBase reader `0x14220e360` (3955 B; table
+`0x1452da308`; viewer reads same tags from XML, not this address; find `tag CycleTime`/`BaseProductivity`); effective
+base productivity `0x14220e270` (not used; call `E8 E9 D6 4B 01` at `0x140d50b82`, `Value` read `0x14220e2db 0F BF
+48 10`); setup `0x140d50ad0` (not used; call `0x140d48ce2`); factor recompute `0x140d523b0` (not used; store `F0` at
+`0x140d5267b`, call `0x140d50550` at `0x140d523e3`); island factor `0x140d50550` (not used; `0x140d5056e` vt3(778));
+event bonus `0x140d496c0`/`0x140d49850` (not used; `movss [rdi+1D0h],xmm6`); module multiplier `0x140d4b620` (not
+used; `0x140d4b679` call `0x14108e6d0`); productivity `0x140d4e790` (not used; gates `0x140d4e7a0`, product
+`0x140d4e818`); tick `0x140d49a10` (not used; callers `0x140ccd7d3`, `0x140d152df`, `0x1410aaa3b`; bytes at
+`0x140d49b1d`/`0x140d49b2c`); cycle start `0x140d521e0` (not used); finish `0x140d527a0` (not used); timer
+`0x140d50e70` (separate `ProductivityTimeMultiplier`/`Points` timer, not in formula; reads `+0x48/+0x4c/+0x40` at
+`0x140d50f8b`).
+
+#### (b) What the chain view uses for "how many of A feed one B"
+
+**No count/ratio tag exists in `ProductionChain`; PROVEN by its exe reader schema today.** Reader **`0x14233ae70`**
+(1395 B, table `0x1452f0bf8`; strings `Building`@0x14511c218, `Tier1`@0x1452f63c4, `InfoTipHeight`@0x1452f63d8):
+`Building` -> `+0x10` (last building GUID); `Tier1` -> vector `+0x18`, entry size 0x20; `InfoTipHeight` -> `+0x30`
+(`0x140090960` at `0x14233b3b5`). Tier1/Tier2 class `0x14233a510` (`ForceIcon`@0x1452f5ef0, `Tier2`@0x1452f63cc):
+`Building +0`, `ForceIcon +4`, `Tier2` vector `+8`. Tier3 class `0x142339f40` (`Tier3`@0x1452f5f18): `Building`,
+`ForceIcon`, nested `Tier3`. Default-container reader `0x14233aa70`. Total 3 classes, 35 tags below `0x14233ae70`; **no
+Amount, Count, Ratio, PerMinute, CycleTime or productivity tag anywhere**. `SupportBuildings` appears only in
+properties/templatespc defaults (Dirt Street, Stone Street, Warehouse I) and `tag SupportBuildings` says string not in
+the exe, not in the reader schema (data-only, UNKNOWN use). Shipped data counts (own parse): 128 ProductionChain assets,
+keys only Building 604, Item 476, Tier1 128, Tier2 109, Tier3 40, ForceIcon 5, InfoTipHeight 36.
+
+**Rule:** the ratio is worked out from (a) if the viewer wants to show how many A feed one B:
+`n_A / n_B = rate_B(needed goods/min) / rate_A(goods/min of that product)`,
+`rate = 60000 / T_ms * Amount * productivityFactor` (`F0` nominal engine transport rate or `P` actual working rate; 60000
+cancels when comparing two buildings); with whole buildings `ceil(rate_B / rate_A)` of A per B.
+
+**Shipped example — chain 500506 `electricity oil chain`** (assets.xml tree): `Building 100780` Oil Power Plant; `Tier1`
+-> 100783 Oil Harbor I -> `Tier2`: 1010136 Rails -> `Tier3` 101331 Oil Heavy Industry; sibling `Tier2` 100784 Oil
+Storage; `InfoTipHeight 600`. 101331: FactoryOutputs Product 1010566 Amount 1 StorageAmount 200, `CycleTime 15` ->
+nominal `60000/15000*1*1 = 4.0/min`; 100780: FactoryInputs Product 1010566 Amount 1 StorageAmount 100, `CycleTime 5`,
+`WarehouseTransporterAsset 120025` -> nominal need `60000/5000*1*1 = 12.0/min`; ratio **12/4 = 3 Oil Refineries per Oil
+Power Plant** (at equal productivity `F0 = 1`); none of these numbers is in `ProductionChain`.
+
+**UI types checked:** Halo `CProductionChainBehaviourObject`, `CProductionChainButtonBehaviourObject`,
+`ProductionChainButtonsData`, `ProductionChainData` (string `0x145369260`, JSON `0x1453690d8`), infotips
+`ProductionChainButtonInfotip`@0x1452d51d8, `RadialProductionChainInfoTip`@0x1452d5298; no arithmetic producing
+building counts was found there (and the asset carries none); the only goods/min computation in Factory7 UI/runtime
+callers verified is `0x140d533d0`. **UNKNOWN:** whether the game UI computes counts elsewhere client-side; no such
+function found.
+
+#### (c) Buildings that only carry or store (railway, oil harbour/store, canal, water pump, warehouse)
+
+**Result: the engine has no chain "pass-through" function.** The `whole_chain.rs` rule "a building that takes and makes
+nothing passes on what comes to it" is **INFERRED / a viewer rule only** (confirmed 2026-12-28): the chain asset is
+UI-only; goods are not forwarded by a building without a FactoryBase. Production output goes into the producer's own
+`LogisticNode` storage (**`0x1410e4fa0`**: resolves `host.vt3(778,1)` at `0x1410e4fcc` `FF 50 18`, calls
+`(LogisticNode+0x18).vt18(..., product, amount, 18, 0, 0)` at `0x1410e5029`; called from OnProductionFinish `0x140d527a0`
+at `0x140d529e6`); a Factory7 input check queries its own storage (`vt11(...,48)` in `0x140d49a10`), output-full check
+`vt15(...,47)` in `0x140d4c2c0`; delivery/transport rates are booked by `0x140d4c5d0`/`0x140d533d0`, connections and
+consumer assignments by `0x140d4e940` and `0x140d52f00`.
+
+- **`0x140d4c5d0` TryStartDelivery** (3563 B, called from tick `0x140d49a10` at `0x140d49b45`; log string `0x14511fac0`
+  "TryStartDelivery product {} storage amount {}"@0x14511faf0): skips when output product `+0x168`==0 or asset
+  `b[r1+0x8c]!=0`; queries own storage `(LogisticNode+0x18).vt11(...,44)` at `0x140d4c64b..663`; loops the building's
+  warehouse connection list `Factory7+0x20..0x28` (stride 0x38) and calls TryStartWarehouseDelivery `0x140d4d730`;
+  rate work `0x140d53690`/`0x140d538e0`. *Viewer:* not used. *Finds again:* `text "TryStartDelivery"`, call `0x140d49b45`.
+- **`0x140d4d730` TryStartWarehouseDelivery** (string `0x14511fea8`): reads component 778 -> `(+0x10).vt2()` -> target
+  warehouse storage `(+0x18).vt13/vt15(...,44)` (`0x140d4da88`/`0x140d4db3b`), computes transfer amount/time with
+  `0x140d4abe0` (`0x140d4dacf`/`0x140d4de36`), uses target free storage and `arg2+0x28`. *Viewer:* not used. *Finds
+  again:* text `TryStartWarehouseDelivery`.
+- **`0x140d4e940` CreateOrUpdateOutgoingConnection** (string `0x145120080`, log `0x14511fee0`): gets
+  `f3 = (host.vt3(778,1)+0x10).vt18(arg2)` (`0x140d4e99c..9a9`); if `2 + f[arg3] > 1e-6`, `duration_ms =
+  int((2 + f[arg3]) / f3 * 1000) + 1000` (`0x140d4e9d5`); checks target components 769/774/765 and updates connection.
+  *Viewer:* not used. *Finds again:* text `CreateOrUpdateOutgoingConnection`.
+- **`0x140d52f00` AddConsumerAssignment** (string `0x1451200f0`): maintains `Factory7+0xD0` vector of 0x30-byte
+  consumer assignment records (target ptr, rate/size +0x18/+0x1c, arg3 +0x20); called from `0x1410e3a3d` in
+  `0x1410e3780`. *Viewer:* not used. *Finds again:* text `AddConsumerAssignment`.
+- **`rdgs::CLogisticNode` methods** (source path string `0x14514d3e0`; vtables `0x145149380`/`0x14514bdb0`):
+  `ReserveStorageSpace` `0x1410e8fe0`, `AddStorageAmount` `0x1410e9900` (goods into node storage, hash map keyed by
+  product hash at +0x20/+0x38), `RemoveStorageAmount` `0x1410ea5a0`, `ReserveStorageAmount` `0x1410eaef0`,
+  `RemoveReservedSpace` `0x1410ed8a0`, `CreateTransporterImpl` `0x1410f3790`, `OnPrepareSendTransporter` `0x1410efaa0`
+  (slot 15 of `0x1450f4048`), `OnSendTransporter` `0x1410f01d0` (string `0x14514d3e0` log), `OnReceiveTransporter`
+  `0x1410f04c0`; asset reader for LogisticNode `0x1422a8190` (`PathLayers`@0x1452e5970, `TransporterCountMax`,
+  `TransporterAsset`, `TrainAsset`, `QueueConfiguration`). *Viewer:* not used. *Finds again:* `text
+  "LogisticNode.cpp"` / method names, `about <address>`.
+
+**What the 10 no-goods chain assets actually are** (scan of 128 ProductionChain assets, 224 building GUIDs; 10 distinct
+assets have no FactoryInputs/FactoryOutputs anywhere; 8 BaseAssetGUID variants inherit their recipe from base:
+1010561<-101331, 101260<-1010266, 101261<-100451, 101267<-100416, 101268<-1010283, 101296<-1010320, 101303<-1010310,
+6264):
+
+| Asset | Kind/template | Data | Runtime role |
+|---|---|---|---|
+| `100783` Oil Harbor I (also 101329 colony, 119031 Africa) | `HarborWarehouseStrategic` | `WarehouseStorage/StorageMax 500`; `StorageBase/ProductStorageList 120056`; LogisticNode (template `HarborWarehouseStrategic` `PathLayers Railway`, templates.xml line 37270); `TrainStation/MaxTrainCount 3` | oil storage node (500) + train station; no FactoryBase |
+| `100784` Oil Storage (also 101330, 119034) | `HarborDepot` | `StorageMax 200`; `ProductStorageList 120056`; `LogisticNode/TransporterCountMax 0` | oil storage node (200); no FactoryBase |
+| `1010136` Rails; `119035` AF Rails | `Street` | `IsRailway 1` (`0x1420eb540` reads tag into `+0x5d`; tag @0x1452b87c8), `IsLogicRoad 0`, `ConstructionMode Railway` | path layer for railway layer (trains, `TrainAsset 120025`); no storage/no goods |
+| `112842` Canal | `Street` | `IsLogicRoad 0`; irrigation cfg files `irrigation_channel_*`; GroundDecalAsset of WaterFurrow 114545; `IrrigationPipe 112842` in AI | irrigation channel path; no goods |
+| `114544` Water Pump | `IrrigationPropagationSource` | irrigation source | irrigation only; no goods |
+
+Chain evidence: `electricity oil chain` 500506 = 100780 Oil Power Plant <- 100783 Oil Harbor <- 1010136 Rails <-
+101331 Oil Refinery, + 100784 Oil Storage. `africa irrigation chain` 117782 = Building 112842 Canal, Tier1 Item 114544
+Water Pump. Oil Refinery 101331: FactoryOutputs oil 1010566 Amount 1 StorageAmount 200 CycleTime 15, LogisticNode
+TransporterCountMax 0 PathLayers Railway, ModuleOwner ModuleGUID 101332 (Oil Pump); Oil Power Plant 100780: FactoryInputs
+oil 1010566 Amount 1 StorageAmount 100 CycleTime 5, template PowerplantBuilding LogisticNode PathLayers Street;Railway
+(templates.xml line 38491), WarehouseTransporterAsset 120025. **Viewer:** a building without FactoryBase inputs/outputs is
+neither producer nor consumer; matching goods across it by product GUID stays a viewer rule (there is no engine
+pass-through). For later storage/carrier reading: `WarehouseStorage/StorageMax` reader `0x142127c80` (`StorageMax`
+`0x1452bbb78`, `WarehouseStorage` `0x1452bbc18`), `ProductStorageList` reader `0x1420ea1d0` (tag `0x1452af738`), Street
+`IsRailway` `0x1420eb540`; `whole_chain.rs` reads none of these yet.
+
+**UNKNOWN (108):** where `OutputAmountFactor` (+0x54) is read; names of components 768/772/773/779/778(+0x10) and session
+effects behind terms +0x1D4/+0x1D8/+0x1D0/+0x1E8/+0x1E4 (addresses proven, property names not mapped here); exact
+internal formula of `0x140d4b620` (+0x1DC, unresolved registers); purpose/consumer of the `ProductivityTimeMultiplier`/
+`ProductivityPoints` timer `0x140d50e70` (`Factory7+0x138`); whether game UI computes counts client-side (none found);
+`CLogisticNode+0x10` subobject methods vt2/v6/v9/v13/v15/v18/v40 beyond call sites; `SupportBuildings` data-only use.
+**Confirmations:** job 106 formulas (`0x14220e360`, `0x140d50ad0`, `0x140d523b0`, `0x140d4e790`, `0x140d49a10`,
+`0x140d533d0`) confirmed 2026-12-28; component 778/0x30A used as LogisticNode storage/logistics confirmed by code;
+`whole_chain.rs` pass-through INFERRED only, no engine function.
+
+### Job 109 (Anno 117): how goods go on through a production chain (2026-12-28, installed `Anno117.exe` raw `short`/`code`/`about`/`run` + shipped `assets.xml`/`properties.xml`/`templates.xml`/`texts_english.xml`; subagent 109A + own checks)
+
+confirmed 2026-12-28 by `checks`, read again in today's exe: the length of a cycle (0x14ff08f6b to 0x14ff08f8f), the goods in a minute
+60000 / length * amount * +0x1C4 (0x1437219b2 takes, 0x143721bac makes), +0x1C4 = max(0, (+0x1C0 + +0x1B0) * +0x1B4 * +0x1B8)
+(0x14ff28f6e), the countdown by productivity * 100 for each 100 ms (0x143717e83). NOT read again: the Lua side of (b), the water of (c)
+beyond its first step (0x142ec0244 to 0x142ec02db), and the counts of the shipped files.
+
+**Confirmed today:** Factory7 working test `0x143725312 C5 F8 57 C0`, `0x143725316 C5 F8 2F 80 C8 01 00 00`,
+`0x14372531e 0F 83` (job 107); cycle subtract `0x143717e73 vmulss xmm1,xmm2,[0x146324498]=100`; `0x143717e7b vsubss`;
+`0x143717e83 C5 FA 11 96 3C 01 00 00`; target formula `0x14ff28f3e..6e`; remaining set from `q[+0x1d0]` at
+`0x14371fe39/42`. **WRONG in job 107 (2026-12-28, job 109):** `0x14ff28e80` is not called directly at `0x143717e1d`;
+`0x143717e1d` calls `0x14371fea0`; `0x143717e25` calls wrapper `0x143720210` -> `0x14ff28e80`; `0x14ff29fd0` is reached
+through `0x1437203d0` at `0x143717e2f`, not `0x143717e25`.
+
+#### (a) Output of a building in a minute — every term, tag, unit
+
+- **`FactoryBase` (property 855) reader `0x142905170`** (table `0x1456771e8`; tags `"FactoryInputs"@0x145679ae8`,
+  `"FactoryOutputs"@0x145679af8`, `"CycleTime"@0x145679b30`, `"BaseProductivity"`, `"OutputAmountFactor"`; find again:
+  those strings + `0x140402180/0x14042c1b0/0x14042b7a0`; viewer `facts` reads only inputs/outputs/cycletime):
+  - `FactoryInputs`: vector asset `+0x10`, entries **12 B**, reader `0x142904b60`: `Product +0`, `Amount +4`,
+    `StorageAmount +8`.
+  - `FactoryOutputs`: vector asset `+0x28`, entries **16 B**, reader `0x142904c70` (`0x142904c93 "Product"`,
+    `0x142904ccc "Amount"`, `0x142904cf5 "StorageAmount"`, `0x142904d1e "OverrideTransporterRange"`): `Product +0`,
+    `Amount +4`, `StorageAmount +8`, `OverrideTransporterRange +0xc`. Shipped: all 233 `FactoryOutputs/Item` have
+    Amount=1; 264 FactoryBase assets have at most 1 output item.
+  - `CycleTime` -> int `+0x48` seconds (`0x142905b27`; properties.xml line 8866 default **30**; shipped values
+    {45,60,90,120,150,180,240,300,20}); `BaseProductivity` -> `+0x4c` int default 100; `OutputAmountFactor` -> `+0x50`
+    int default 100; `NeedsFuelInput +0x40`, `FuelStorageAmount +0x44`, `MissingConnectionInfolayer +0x54`,
+    `IsMainFactory +0x58`, `ProductionOutputInfotip +0x5c`, `TeleportProducedGoodsIntoAreaStorage +0x60`,
+    `FetchesInputGoodsDirectlyFromAreaStorage +0x61`, `OverrideMaxTransporterRange +0x62`, `MaxTransporterRange +0x64`,
+    `TransporterRangeEffectivePercentage +0x68`.
+- **Runtime `Factory7` (854, vtable `0x14572cec0`):** output product/amount `i[+0x160]` / `i[+0x164]` loaded from the
+  single FactoryOutputs entry by `0x14ff28c00` (`0x14ff28c40 mov eax,[rcx]` -> `+0x160` at `0x14ff28c42`; `0x14ff28c48
+  mov eax,[rcx+4]` -> `0x14ff28c4f 89 83 64 01 00 00 mov [rbx+164h],eax`, stride 0x10 at `0x14ff28c4b`); called from
+  `0x14371dce0` on config reload. *Viewer:* not used. *Finds again:* `89 83 64 01 00 00`.
+- **Cycle length `L_ms = q[Factory7+0x1d0] = trunc_i64(float32(i[FactoryBase block+0x48]) * 1000.0f)`:**
+  `0x14ff08f50` (`0x14ff08f60 vt3(asset)` -> `0x142a1d710` FactoryBase block; `0x14ff08f79 C5 FA 2A 40 48
+  vcvtsi2ss xmm0,[rax+48h]`; `0x14ff08f7e C5 FA 59 05 36 B6 41 F6 vmulss xmm0,[0x1463245bc]=1000`; trunc; missing
+  asset/block -> `0x7fffffffffffffff`); stored by `0x14ff24300` at `0x14ff24354 q[arg1+0x1d0]=r2`; called via `0x14371d740`
+  from Factory7 event handler `0x14fef2070` cases 2/3/5/6/7 and `0x14c3df97b`. Range shipped 20 s..300 s -> 20 000..300 000
+  ms. *Viewer:* not used. *Finds again:* tag `CycleTime` + `0x142a1d710`, bytes `c5 fa 2a 40 48`, `c5 fa 59 05 36 b6 41
+  f6`.
+- **Target productivity `P_target = f[Factory7+0x1c4]` (0x14ff28e80, called via `0x143720210` at `0x143717e25`):**
+  **`P_target = max(0, (f[+0x1c0] + f[+0x1b0]) * f[+0x1b4] * f[+0x1b8])`** (`0x14ff28f3e vaddss xmm0,xmm8,[+0x1b0]`;
+  `0x14ff28f46 vmulss`; `0x14ff28f4e vmulss`; `0x14ff28f60 vmaxss`; `0x14ff28f6e vmovss [rbx+1c4h],xmm0`; bytes
+  `C5 BA 58 83 B0 01 00 00`). On change sets `i[+0x130]=ceil(max(1,P_target))`, `b[+0x134]=1`. Terms:
+  - `f[+0x1c0]` = Buffable-modified `BaseProductivity/100`: `0x14ff24381` calls `0x14bd7b310(FactoryBase block,
+    Buffable 905+0x10)`, `0x14ff24396 f[+0x1c0]=float(r4)/100`; `0x14bd7b310` starts `v2=i[block+0x4c]`, adds each
+    Buffable item value `i16[itemdef+0x10]*weight` (item def `0x142a20550`, branch byte `b[itemdef+0x12]` selects
+    accumulator) and returns `clamp>=0(v1*v2/100 + v2)`; no list -> `i[+0x4c]` (no buffs: 100/100 = 1.0).
+  - `f[+0x1b0]` = `0x1437198d0`: no host area block `0x14c4ec090` or no ModuleOwner (346) -> 0; else
+    `float(min(i[ModuleOwner+0x50], Lm)) * (f[areaBlock+0x68] / float(Lm)) / 100`, `Lm = 0x143603d90(ModuleOwner,0)`.
+  - `f[+0x1b4]` = `0x1437197d0`: no ModuleOwner -> 1; else with area block `0x14c4ec090` and `i[+0x10] > 0`:
+    `t4 = float(min(i[ModuleOwner+0x70]/4, Lm)) / float(i[areaBlock+0x10])`; if `t4 >= 1` -> `t4`; if `t4 < 1` and
+    Fertility (856) block `0x142a1d5d0` has `f[+0x18] > t4` -> 0, else `t4`; missing block -> 0.
+  - `f[+0x1b8]` = property 857 (`FreeAreaProductivity`) `f[+0x18]` if present and `b[host+0xb4]&1`; if present but host
+    bit0 clear -> -1; absent -> 1 (`0x14ff28ed7..f15`).
+  - `f[+0x1bc]` = property 860 (`Maintenance`) `f[+0x68]`, else 1 (`0x14ff28f23..f36`).
+  - `f[+0x1e0]` = farmfield/area factor `0x14371cee0`: if `b[+0x1ec]` or `b[+0x1ed]` or no Fertility (856) block
+    `0x142a1d5d0` -> 1; else `t=i[Fertility+0x10]`, `base = 0x1432ed900(world area map by host tile w[host+0x84],
+    t)/100.0f`; if `base < 1`, adds `float(i[item+0x18])/100` for entries of `arg2` with `i[item+0x14]==t`; clamp
+    `max(...,0)` (`0x14371cfc4..d03c`).
+- **Current productivity `P_cur = f[+0x1c8]`:** computed each tick by protected `0x14ff29fd0` (via `0x1437203d0` at
+  `0x143717e2f`; reads `+0x138,+0x1bc,+0x1c4,+0x1c8,+0x1d8,+0x1e0,+0x1f0`; body UNKNOWN). Event-1 fast path
+  `0x14fef2070` at `0x14fef20d2..212b`: `P_cur = 1` if `b[+0x1f0]!=0`; `0` if `b[+0x138]==0` or `b[+0x1d8]!=0`; else
+  `P_target*f[+0x1bc]*f[+0x1e0]` (`0x14fef210f c5 fa 10 83 c4 01 00 00`, `0x14fef211b/2121 vmulss`, `0x14fef212b vmovss
+  [arg1+1c8h]`).
+- **Per-tick cycle (100 ms game tick, tick `0x143717df0` vtable slot 26):** `0x143717e04` gates host `b[+0xb4]&1` and
+  `b[+0x1f0]==0`; calls `0x14371fea0` (input availability over `+0x148`, sets waiting `b[+0x1da]`), target, current,
+  `0x143717b20` display `+0x140`; `0x143717e3c..e90`: if `b[+0x138]!=0` and `|f[+0x1c8]| > 1e-6` (`0x146323764`):
+  **`R (+0x13c) -= P_cur * 100.0f`** (`0x143717e73` constant `100` at `0x146324498`, `0x143717e7b vsubss`,
+  `0x143717e83 vmovss [rsi+13ch]`); if `R <= 0` -> OnProductionFinish `0x143720470` (`0x143717e90 E8 DB 85 00 00`); then
+  start gate `0x14371f990`, TryStartDelivery `0x143719e00`.
+- **OnProductionStart `0x14371fa40`** (from `0x14371f990` at `0x14371fa2b`; string
+  `"rdgs::CPropertyFactory7::OnProductionStart"@0x1457536b0`): consumes inputs at cycle start: for each `+0x148` 8-byte
+  entry (`product +0`, `amount +4`), `r3=host.vt2(859,1)` LogisticNode, calls `0x143b2c720(r3+0x18, &home_8, &entry,
+  product, amount, 19, 0)` at `0x14371fcca` (`0x14371fc40 mov ebx,[r14+4]`, `0x14371fc44 mov edi,[r14]`, `0x14371fcb0 mov
+  dword [rsp+28],0x13`); insufficient stock `0x14371fea0` sets `b[+0x1da]=1`; `0x14371fe2e C6 86 38 01 00 00 01
+  b[+0x138]=1`; `0x14371fe39` + `0x14371fe42 C5 FA 11 86 3C 01 00 00 f[+0x13c]=float(L_ms)`; `i[+0x1bc]=0`; sets bit2 of
+  property 857 `b[+0x1c]`; charges balance `q[+0x20]` at `0x14371fd09..fd4c` by
+  `int(float(L_ms) / max(1, P_target*f[+0x1bc]*f[+0x1e0]))`.
+- **OnProductionFinish `0x143720470`** (called from `0x143717e90`, `0x1436081ae`, `0x1436087df`; string
+  `"rdgs::CPropertyFactory7::OnProductionFinish"@0x145753710`): `0x143720726 41 C6 86 38 01 00 00 00 b[+0x138]=0`;
+  product `i[+0x160]`, amount `i[+0x164]`: if `FactoryBase.b[+0x60]` (`TeleportProducedGoodsIntoAreaStorage`) != 0
+  (`0x1437207b6 80 78 60 00`) -> `r5=0x143b24f20(arg1+0x18)`, `r5.vt18(... product, amount, 19, 0)` at `0x143720b21`
+  (area storage); else local storage via `0x143252c0 -> 0x1509b0fd0(arg1+0x18, ..., product, amount, 19, 0)` at
+  `0x143720f58`; calls `0x14371f990` for next cycle.
+- **Per-minute formulas (60000.0f at `0x1463246ac`, loaded `0x143721946 C5 7A 10 05 5E 2D C0 02`):** actual at constant
+  `P_cur`: `actual cycle = L_ms / P_cur`; **`output/min = O * 60 / CycleTime_s * P_cur`**, **`input_j/min = I_j * 60 /
+  CycleTime_s * P_cur`** (`O = FactoryOutputs/Item/Amount`, shipped 1). Engine's nominal rate in **`0x143721920`**
+  (called each tick at `0x143717ff8`, and from `0x14fef265e`), using **`P_target`**: output `0x143721b87..ba4`:
+  **`rate_out = (60000 / L_ms) * O * P_target`**; input `0x14372198d..9aa`:
+  **`rate_in_j = I_j * (60000 / L_ms) * P_target`**; stores via `0x143721e10 E9 EB F8 80 0C` (jmp `0x14ff31700`) or
+  clears `0x1437220b0`: `0x1500b99e0((arg4?176:200)+factory, &(product,amount))` -> maps **`factory+0xb0` = input rates
+  per product**, **`factory+0xc8` = output rates per product** (key i32 product, float value +4; printed by `0x143715f00`
+  as `]: -` / `]: +`); also session economy map `[thread+0x1f0]+0x70` via `0x143026160`. *Viewer:* not used;
+  `facts/mod.rs:95` only prints "every N s".
+- **UNKNOWN (a):** body of `0x14ff29fd0` (CurrentProductivity) protected; consumer of `OutputAmountFactor +0x50` not
+  found in 48 callers of FactoryBase getter `0x142a1d710` nor factory path (output amount is `+0x164` directly).
+
+#### (b) What the game's own chain view uses for "how many of A feed one B"
+
+**Answer: nothing in `ProductionChain`; no quantity tag exists. The game shows processing time and tells the player to
+calculate the count.**
+
+- `ProductionChain` (property id **709**, registrar `0x143adf436` uses string `"ProductionChain"@0x145557950`, getter
+  **`0x14c6c8b00`** bytes `B8 C5 02 00 00 4D 8D 43 08 48 89 D9 66 41 89 43 08`; wrapper `0x142a12090`; reader
+  `0x14277c210` 1559 B table `0x14564ab30`; entry reader `0x14277b630`): `ConstructionMenuAdditionalUnlock` (int) `+0x10`
+  (`0x14277c278`), `Building` root `+0x14` (`0x14277c2a2`), `Tier1` vector `+0x18..+0x20` of **32-byte entries**
+  (`0x14277c2c4/2fc`), entry `Building +0`, `ForceIcon +4` (`0x14277b6ae`, properties-meta requires Product), recursive
+  `Tier2` vector `+8..+0x10` (up to Tier3 per properties-meta.xml:42679+), `InfoTipHeight` float `+0x30` (`0x14277c7a7`,
+  template default 400 at templates.xml:22632). **No Amount/count/ratio field anywhere.** Shipped count own parse: 138
+  ProductionChain assets, keys only Building 475, Item 337, Tier1 131, Tier2 90, Tier3 6, ConstructionMenuAdditionalUnlock
+  4.
+- **Generated Lua UI** (`script.rda`, `data/script/types/generated/rdui/gameobjects/...`): `CProductionChainEntryBtnData`
+  fields BtnData, AdditionalElements, IsCurrentAvailable, IsChainFinalGood, PaginationData, ArrowLength, FocusPriority,
+  SuccessorGUID, AdditionalEntry; `CProductionChainBtnPaginationData`: ChainGuid, BuildingGuid, TotalItemsCount,
+  SelectedIndex, IsFocused, Context; `CConstructionMenuRadialProductionChainData`: BuildingsEntry (2-D array),
+  HeighestInfoTip — **no quantity**.
+- **Game text proves what the chain view tells the player** (`texts_english.xml`): LineId `-6908401270850116182`:
+  "Every Production Building has a **processing time** per 1t of output. Compare processing times between buildings in
+  a Production Chain in order to **calculate how many** you need! E.g. A building with a processing time of 01:00 will
+  need twice as many buildings to match the production of one with 00:30."; LineId `-6905204880792576381`: "When
+  Productivity falls off, processing time increases."; further lines: "Review processing times in the building's panel…
+  if a building produces 1t / 30s and the next building requiring it produces 1t / 60s, placing two… allows for full
+  efficiency" (processing time labels `-6906184289080758243`, `-6905994733872603190`, `-6900433335126630356`).
+- **Building "Processing Time" exposed to UI:** Lua bindings in `0x144503c00` (7381 B; called from `0x1440ab4bc` in
+  `0x1440a5ee0`): **`CycleTime`** registered `0x144504443` / string `0x145679b30`, callback `0x144547370` ->
+  `0x15212bb80` -> raw `q[+0x1d0]` ms; **`RelativeCycleTime`** registered `0x144504575` / string
+  `"RelativeCycleTime"@0x1457c3950`, callback `0x1445474f0` -> `0x15212d680` -> `0x14ff0a090(r3)` at `0x15212d70d`
+  (body obfuscated region `0x14ff08fa0`; reads `+0x1d0,+0x1c4,+0x1bc,+0x1e0,+0x1f0`). Verified by `run 0x14ff0a090`:
+  **`RelativeCycleTime_ms = L_ms` if `b[+0x1f0]!=0`; else `den = P_target*f[+0x1bc]*f[+0x1e0]`;
+  `den > 0 ? trunc_i32(L_ms / den) : 0`** (samples: 60000/1->60000; /2->30000; /(1.5*1.2*0.8)->41666; f1f0=1->60000;
+  P=0->0). *Viewer:* not used (`facts` only shows `CycleTime` seconds). *Finds again:* strings `"RelativeCycleTime"`,
+  `"CycleTime"`, registrations in `0x144503c00`, fields read in `0x14ff0a090`.
+- **Rule:** the chain view shows only the building tree and processing time; count is worked out from (a):
+  **`N_A/B = (I_B / O_A) * (L_A / L_B) * (P_B / P_A)`** (with shipped `O=I=1, P=1`: `CycleTime_A / CycleTime_B`).
+  *UNKNOWN:* exact native UI print path ("Processing Time" via Lua methods proven; native widget not found).
+
+#### (c) Buildings that only carry or store — the function and the rule
+
+- **117 data:** in 129 menu chains (458 building nodes), the only nodes without FactoryBase are 6 occurrences of
+  `145102 "Good Obsidian"` (Template Product, not a building) in chains `145231` Roman Idols (root `145229`), `145232`
+  Roman Boardgames (root `145230`), `154952`, `154953`, `157117`, `157125`; roots have `FactoryInputs Product 145102
+  Amount 1`. Not a carrier; it already is the product, next stage consumes Product 145102 directly. The 1800 inferred
+  pass-through rule is **not applicable in 117 and wrong for these nodes**. **2 extra non-menu ProductionChain assets:**
+  `18534 Roman Cistern`, `29529 Roman Celtic Cistern`, each `Distribution (19753/29526 AqueductDistributor) <- Main
+  (19723/29525 AqueductConnector) <- Basin (19691/29524 AqueductProducer)`, 6 building nodes with no FactoryBase — they
+  carry **water**.
+- **Water pass rule (117's "pipeline", PROVEN):** asset blocks/tags:
+  - `AqueductProducer` (prop **357**) reader `0x142a62080`: `WaterVolumeSupply` (`0x14568c5a0`) -> `+0x10` int, shipped
+    100; getter `0x1429f6890`.
+  - `AqueductDistributor` (prop **359**) reader `0x14ca06740` (via `0x142a61ef0`): `WaterConsumption` -> `+0x10` int,
+    template default 10 (templates.xml:9435); getter `0x14c4ff420`.
+  - `AqueductConsumer` (prop **358**) reader `0x142a615c0`: `AqueductConsumptionType` -> `+0x10` word
+    (Optional/Mandatory/None), `AqueductConsumedWaterSupply` (`0x14568c570`) -> `+0x14` int (shipped 5/10/15/25/50…),
+    buff list -> `+0x18`; getter `0x1429f69d0`.
+  - `AqueductSegment` (prop **360**) getter `0x14c502bc0`; `IrrigationSource` (prop **858**) reader `0x14c0a16a0`:
+    `RequiredAqueductWater` (`0x1456803a8`) -> `+0x2c`; getter `0x14c759210`.
+  - **Rule function `0x142ec01d0`** (2215 B, called from `0x14301fdf0` at `0x14302030b`; chain `0x14301ed70` ->
+    `0x14301fdf0`):
+    1. producer block `r1 = host.vt2(357,1)` (`0x142ec0244`); effective supply `S = 0x142c92870(r1)` at `0x142ec02db`:
+       **`S = max(0, (base + Σ_direct int(float(i16[itemdef+0x14])*weight)) * (1 + (Σ_pct
+       int(float(i16[itemdef+0x14])*weight))/100))`**, base `i[r1+0x10]`, Buffable (905) list, item def `0x14c7acaf0`,
+       flag `b[itemdef+0x16]` selects direct vs percentage branch, integer `/100`.
+    2. for each connected target entry in `arg1+0x18..+0x20` (16-byte entries; map at target `+0x30`): target property
+       359 (`0x142ec0561`); demand `D_d = 0x142a61e10(block359, Buffable905+0x10)` at `0x142ec0577`: base `i[+0x10]`,
+       item def `0x14c7acaf0` value `i16[+0x18]`, flag `b[+0x1a]`, same formula. If `S - used >= D_d` (`0x142ec0589
+       jl`) mark link supplied and `used += D_d` (`0x142ec0593`); also add `IrrigationSource` (858) block `i[+0x2c]`
+       `RequiredAqueductWater` if it fits (`0x142ec05cf/5d4`, getter `0x14c759210`).
+    3. supplied link targets with `AqueductConsumer` (358): list via `0x142f7f770`; for each consumer demand
+       `D_c = 0x142c91150(consumer)` at `0x142ec094c` = `0x14c9fc9b0(block358, Buffable905+0x10)`: base `i[+0x14]`
+       `AqueductConsumedWaterSupply` (or `i[+0x10]` for block 359; here consumer base `i[+0x14]`), item def
+       `0x14c7acaf0` value `i16[+0x10]`, flag `b[+0x12]`, same formula; if `S - used >= D_c` (`0x142ec0959`) add to
+       supplied vector `arg1+0x20`, `used += D_c`.
+    4. **`i[producer block+0x2c] = used`** (`0x142ec0a32 44 89 60 2C`); serialized as `TotalUsedWaterSupply`
+       (`0x142c925e0`, string `0x1456c5ea8`; `ConnectedAqueductDistributors +0x10`, `MeshGraphNetworkId +0x28`).
+       Range: integer volumes; shipped Basin 100, Distribution 10, consumer buildings 5..50; sequential in vector
+       order, later entries unsupplied when supply runs out. *Viewer:* only `facts/rules_117.rs:26` reads consumer
+       `AqueductConsumedWaterSupply`; no supply/network calculation.
+- **Goods, warehouses/stores (no pass-through building; stock + delivery):** no warehouse/transporter is a
+  ProductionChain node in 117; Warehouse/StorageBase (`StorageBase` 869, `Warehouse` 871, `LogisticNode` 859) add storage
+  capacity/targets. **Inputs** are consumed at cycle start from the building's `LogisticNode (859)+0x18` stock via
+  `0x143b2c720` at `0x14371fcca` (stock take only, no conversion). **Outputs** go to local storage or directly to area
+  storage in `0x143720470`: if `FactoryBase.b[+0x60]` == 1 (`0x1437207b6 80 78 60 00`) -> `r5=0x143b24f20(arg1+0x18)`,
+  `r5.vt18(... product i[+0x160], amount i[+0x164], 19, 0)` at `0x143720b21`; else local storage via `0x1509b0fd0` at
+  `0x143720f58`. **Delivery `0x143719e00` TryStartDelivery** (3631 B; called every tick at `0x143717e98`; string
+  `"rdgs::CPropertyFactory7::TryStartDelivery"@0x145753b08`, logs `0x145753cd0/3c00/3c60`): returns if output product
+  `i[+0x160]==0` (`0x143719e40`) or `FactoryBase.b[+0x60]!=0` (`0x143719e58`, test `0x143719e66 0F 85`); checks LogisticNode
+  (859)+0x18 stock type 45 for product (`0x143719ebd call 0x1509ded50`), requires Product block `0x14277a5d0(v2)` word
+  `+0x3e == 1` (`0x143719f1b: 66 83 78 3E 01 0F 85`); tries warehouse connections `factory+0xe0..+0xe8` (48-byte entries)
+  via `0x14371ac30` (`0x14371a1be`), or assigned consumers `factory+0x38..+0x40` (56-byte entries) via `0x14371b090`
+  (`0x14371a446`). *Meaning:* goods leave via LogisticNode transporter/delivery to warehouse/consumer; warehouses never
+  pass goods through an input->output conversion. *Viewer today:* `whole_chain.rs:162-167` reads FactoryBase
+  inputs/outputs/CycleTime, treats empty as idle; `flow()` line 311 skips empty `ways()` as pass-through; on 117 it
+  therefore mis-treats Obsidian 145102 as idle pass-through and lists it `lacks` for Idols/Boardgames; aqueduct chains
+  not in menu and not read; no rate/productivity/water supply used.
+- **UNKNOWN (c):** builder of aqueduct network topology/order in `arg1+0x18` and `+0x30` maps not decoded; consumer
+  consequence of being unsupplied (mandatory pause / optional buff; `0x142c911d0` + protected `0x14d349b90`) not
+  decoded; internal capacity check `0x1437182c0` and consumer delivery `0x14371b090` not fully decoded; field name/meaning
+  of Product block `+0x3e` gate UNKNOWN; warehouse connection creation linkage `+0xe0..+0xe8` not fully traced.
 
 ## Whole-game audits
 

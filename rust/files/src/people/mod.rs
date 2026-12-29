@@ -192,6 +192,12 @@ impl People {
         states
     }
 
+    /// Anno 1800: whether the object *cfg* plays another sequence at work than at rest.
+    pub fn changes_at_work(&self, cfg: &str) -> bool {
+        self.which == Which::Anno1800
+            && self.assets.changes_at_work(self.assets.of(&cfg.to_lowercase()))
+    }
+
     /// What the game calls it.
     pub fn state_name(&self, state: i64) -> String {
         let own = usize::try_from(state).ok().and_then(|own| self.assets.states.get(own));

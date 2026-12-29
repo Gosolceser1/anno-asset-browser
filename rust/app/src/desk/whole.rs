@@ -1,0 +1,149 @@
+//! What makes a building whole, as lines of the facts: the spot of the island that it stands on,
+//! what stands apart from it there, the spots of its modules, and the ground that it works on. All
+//! of it from `anno_files::whole_building`; the fertility and the modules have lines already.
+use std::sync::Arc;
+
+use anno_files::facts::{Facts, Line};
+use anno_files::whole_building::{Piece, Spots, Stand, Whole};
+use anno_files::work_area::{Area, Areas, Needed};
+
+use super::farms;
+use crate::journal;
+use crate::shelf::Shelf;
+
+/// Read once for each game. Err: said in the log.
+pub type Read = Option<Result<Spots, String>>;
+
+/// The words of the game's data are written together: "GoldOre", "RiverSmall".
+fn apart(kind: &str) -> String {
+    let mut found = String::new();
+    for letter in kind.chars() {
+        if letter.is_uppercase() && found.ends_with(char::is_lowercase) {
+            found.push(' ');
+            found.extend(letter.to_lowercase());
+        } else {
+            found.push(letter);
+        }
+    }
+    found
+}
+
+fn spot(own: &Stand) -> String {
+    format!("a spot of the island: {}", apart(&own.kind))
+}
+
+fn ground(own: &Area) -> String {
+    let needed = match own.needed {
+        None => String::new(),
+        Some(Needed::Percent(many)) => format!(", {many} % of it free"),
+        Some(Needed::Tiles(many)) => format!(", {many} tiles of it free"),
+    };
+    // The orchard that is planted with nothing yet has the word None there.
+    let kind = Some(apart(&own.kind)).filter(|own| own != "None" && !own.is_empty());
+    let kind = kind.map_or_else(String::new, |own| format!(" ({own})"));
+    format!("radius {} tiles{needed}{kind}", own.radius)
+}
+
+/// What stands apart from the building: its name is one of the makers' own, and only copied.
+fn second(label: &'static str, own: &Piece) -> Line {
+    let mut copies = vec![own.name.clone(), format!("GUID {}", own.guid)];
+    copies.extend(own.files.iter().cloned());
+    let text = "a second part that stands apart from it".into();
+    Line { label, text, copies: Some(copies.join("\n")) }
+}
+
+fn lines(own: &Whole) -> Vec<Line> {
+    let mut found = Vec::new();
+    let says = |label, text| Line { label, text, copies: None };
+    if let Some(stand) = own.stands_on {
+        found.push(says("Stands on", spot(stand)));
+        found.extend(stand.second.as_ref().map(|own| second("Comes with", own)));
+        found.extend(stand.on_volcano.as_ref().map(|own| second("On a volcano", own)));
+    }
+    let mut spots: Vec<String> = Vec::new();
+    for own in own.modules.iter().filter_map(|own| own.1).map(spot) {
+        if !spots.contains(&own) {
+            spots.push(own);
+        }
+    }
+    if !spots.is_empty() {
+        found.push(says("Modules on", spots.join(", ")));
+    }
+    if let Some(area) = own.area {
+        found.push(says("Work area", ground(area)));
+    }
+    found
+}
+
+/// Tell it behind the other lines of these *facts*. One that only other objects place has no
+/// number of its own and stays as it is.
+pub fn told_in(shelf: &Arc<Shelf>, spots: &mut Read, facts: &mut Facts) {
+    let number = facts.entry.iter().find(|own| own.label == "GUID");
+    let number = number.filter(|_| !facts.name.is_empty()).and_then(|own| own.text.parse().ok());
+    let Some(guid) = number else { return };
+    let spots = spots.get_or_insert_with(|| {
+        let fails = |why: &String| journal::tells(&format!("NOT FOUND: the spots: {why}"));
+        Spots::read(&shelf.game).inspect_err(fails)
+    });
+    let areas = farms::grounds(shelf);
+    let (Ok(spots), Ok(areas), Ok(owners)) = (&*spots, &*areas, shelf.modules()) else { return };
+    let areas: &Areas = areas;
+    let own = spots.whole(guid, owners, areas);
+    facts.lines.extend(lines(&own));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_mine_tells_its_spot_and_what_comes_with_it() {
+        let gallery = Piece { guid: 7, name: "Gallery".into(), ..Piece::default() };
+        let stand = Stand { kind: "GoldOre".into(), second: Some(gallery), ..Stand::default() };
+        let own = Whole { stands_on: Some(&stand), ..Whole::default() };
+        let all_told = lines(&own);
+        let told: Vec<_> = all_told.iter().map(|own| (own.label, own.text.as_str())).collect();
+        let all = [
+            ("Stands on", "a spot of the island: Gold ore"),
+            ("Comes with", "a second part that stands apart from it"),
+        ];
+        assert_eq!(told, all);
+        assert_eq!(all_told[1].copies.as_deref(), Some("Gallery\nGUID 7"));
+        assert!(lines(&Whole::default()).is_empty());
+        assert_eq!(["Oil", "NPCTown", "RiverSmall"].map(apart), ["Oil", "NPCTown", "River small"]);
+    }
+
+    /// Every building with a spot or an area says so, and nothing is said twice.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn each_game_tells_what_makes_its_buildings_whole() {
+        use anno_files::facts::{Book, Hosts};
+
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Arc::new(Shelf::read(folder.as_ref()).unwrap());
+            let book = Book::read(&shelf.game).unwrap();
+            shelf.modules().unwrap();
+            let mut spots = None;
+            let clock = std::time::Instant::now();
+            told_in(&shelf, &mut spots, &mut Facts::default());
+            assert!(spots.is_none());
+            let mut kinds = std::collections::BTreeMap::new();
+            for thing in &shelf.catalogue.things {
+                let Some(file) = thing.files.first() else { continue };
+                let facts = book.of(file, &shelf.catalogue, Hosts::default);
+                let Some(mut facts) = facts else { continue };
+                let before = facts.lines.len();
+                told_in(&shelf, &mut spots, &mut facts);
+                for own in &facts.lines[before..] {
+                    assert!(!facts.lines[..before].iter().any(|one| one.label == own.label));
+                    let of = kinds.entry(own.label).or_insert_with(|| (0, Vec::new()));
+                    of.0 += 1;
+                    let text = format!("{} ({file}): {}", facts.name, own.text);
+                    of.1.extend((of.1.len() < 6).then_some(text));
+                }
+            }
+            println!("{:?} in {:.1?}: {kinds:#?}", shelf.which(), clock.elapsed());
+            assert!(kinds.contains_key("Stands on") && kinds.contains_key("Work area"));
+        }
+    }
+}

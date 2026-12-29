@@ -1040,6 +1040,7 @@ confirmed 2026-12-28 by `checks`, read again in today's exe: a factory does not 
 0x14372531e); the chooser 0x143725930 asks for event 0x44 + working (0x143725c5a) and keeps or pauses as the asset says; the modules
 (0x14372644c to 0x143726561: one that works by itself is left out, one with its own feedback chooses itself). NOT read again: which
 sequence an event stands for (0x14497a740), the second loop, and all of (b).
+confirmed 2026-12-28 by `files`, read again in today's exe: the test whether it works (0x143724df0, the productivity 0x143725312 to 0x14372531e), the pick (0x143725930: the pause 0x1437259a2, the event 68 + working 0x143725c53, `UpdateMeshSequence` 0x143725db2, what is in hand 0x143725dca to 0x143725f85). For the table: 0x010F004F and 0x0106004E (0x143726099, 0x1437260f3) have the parts of a sequence in another order; that they mean 251691777 and 100696577 comes from 0x1547fdb80, which was not read again. NOT read again: how the pick is applied (0x143726370), the `.fc` part, 0x14ff35f00 and all else of the protected area. Used in `rust/files/src/opens_117.rs` (what an object opens with) and `rust/files/src/people/` (`People::at_work`).
 
 **Short answer.** Chain in one line: component tick `0x1433c55b0` → FeedbackController update `0x143723bf0` → pending
 countdown `0x143726370` apply, or flag `+0x3a` / cooldown expiry `0x1437253f0` re-evaluate → working test `0x143724df0`
@@ -1187,8 +1188,12 @@ tags `DefaultFeedbackSequence`, `PauseMeshSequence`, `UpdateMeshSequence`; const
      `CurrentProductivity` by serializer `0x14fee3a10` via `0x1403f8090(..., arg1+0x1c8, -1)` (`0x14fee3b92`; `about
      CurrentProductivity` confirms `-> [arg1+0x1c8]`). Computed each tick by protected `0x14ff29fd0(arg1, 0)` called
      from `0x143717df0` at `0x143717e25` — **body UNKNOWN** (obfuscated; 1933 instructions; reads `+0x138`, `+0x1bc`,
+  **WRONG, 2026-12-28 (job 109):** the call site is not `0x143717e25`; `0x143717e25` calls wrapper `0x143720210`, and
+  `0x14ff29fd0` is reached through `0x1437203d0` at `0x143717e2f` (`0x143717e1d` calls `0x14371fea0`). reads `+0x138`, `+0x1bc`,
      `+0x1c4`, `+0x1c8`, `+0x1d8`, `+0x1e0`, `+0x1f0`; writes `+0x1c8`).
    - **`+0x1c4` f32 target/max productivity** — computed every tick in `0x14ff28e80` (449 B, called at `0x143717e1d`) at
+  (**WRONG, 2026-12-28 (job 109):** `0x143717e1d` calls `0x14371fea0`; `0x14ff28e80` is called through wrapper
+  `0x143720210` from `0x143717e25`.) at
      `0x14ff28f6e`: **`f[+0x1c4] = max(0, (f[+0x1c0] + f[+0x1b0]) * f[+0x1b4] * f[+0x1b8])`**, where `f[+0x1b0] =
      0x1437198d0(arg1)` (base productivity), `f[+0x1b4] = 0x1437197d0(arg1)` (factor), `f[+0x1b8]` = property 857
      `f[+0x18]` if present (else 1, or -1 when host `b[+0xb4]&1` clear), `f[+0x1bc]` = property 860 `f[+0x68]` (else 1).

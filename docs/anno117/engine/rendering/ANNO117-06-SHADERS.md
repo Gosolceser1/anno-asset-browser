@@ -947,6 +947,12 @@ All PROVEN in the installed `Anno117.exe` and the shipped `ghost.fx`, unless a l
 - **Which kind**: 0x1424bbd80 without a running state (flags = record +0x38: bit 19 -> 0xF, the model itself is not drawn),
   0x1424bb7b0 with one (2 being built: a plan 0x10, else 1 in 0xFFFFFFFF; 3: a plan 0xF that fades; 7: 0xE).
 - **Colour of a placed plan**: 0xFFFFFFFF, written by 0x142f53861 and 0x142f53869; bit 19 by 0x142f5382f. BlueprintColor of
+  asset 140577 belongs to the mesh graphs (reader 0x142aa17c0). **Correction 2026-12-28 (job 111, raw `code`):** `0x142f5382f`
+  only loads the constant `80000h`; the actual bit-19 selector is `b[arg1+0x14] != 0` -> `0x142f5384a mov [rbp-48h],esi`
+  (record base `rbp-0x80`, flags at record `+0x38`), plus bit31 `0x80000000` ORed at `0x142f539bf` when `b[arg1+4]!=0`
+  (colour path BlueprintColor `0x142f5388d..0x142f539c9`); `0x142f53861` writes qword `-1` to record `+0x2C..+0x33` and
+  `0x142f53869` dword `-1` to record `+0x34`. **Old "bit 19 by 0x142f5382f" is WRONG in detail; confirmed with this
+  correction.**
   asset 140577 belongs to the mesh graphs (reader 0x142aa17c0).
 - **How long** (reader 0x1429afa90 of Mesh, milliseconds): state 2 gets ConstructionEffectDuration (+0x28, usual 600;
   read at 0x14375f4f4, sent at 0x14375f5d7), state 7, the upgrade, ChangeGUIDEffectDuration (+0x40, usual 850; read at
@@ -975,6 +981,11 @@ All PROVEN in the installed `Anno117.exe` and the shipped `ghost.fx`, unless a l
 - Viewer: the same files as in ANNO1800-MATERIALS-SHADERS-MAP.md, and the same is missing.
 
 ### Job 111 (Anno 117), own piece (b): shader path, constants, writers and formulas of blueprint and ghost looks (re-read 2026-12-28, installed exe raw `short`/`code` + shipped shaders extracted today)
+
+confirmed 2026-12-28 by `checks`, read again in the shipped `ghost.fx` and `functions.fxh` of Anno 117: `psDiffuse`, `psGhostLines` with
+(true, false, 6.0, 0.0, 0.25), `GhostFlash`, `ConstructionDeform`, the two state blocks (the body writes no depth here, in Anno 1800 it
+does); in the exe the white colour and bit 19 (0x142f5382f to 0x142f53869). NOT read again: the writer 0x14257aff0, `psGhostSolid`.
+WRONG, 2026-12-28: `rust/files/src/plans.rs` does not read the tags of Anno 1800 for Anno 117; it reads the white from 0x142f53869.
 
 **Re-read of the 2026-12-26 section above:** the technique list 0..24 (`ghost.fx`), kind->techniques `0x14257adb0`, the
 kind rules of `0x1424bbd80`/`0x1424bb7b0`, the 0xFFFFFFFF plan colour, the durations, the line thresholds and the
@@ -1061,6 +1072,15 @@ kind rules of `0x1424bbd80`/`0x1424bb7b0`, the 0xFFFFFFFF plan colour, the durat
   157-163). `blueprintfill.png`/`blueprinthatching.png`: loaded in generic shader-resource loader `0x1425634e0`
   (2910 B, loads `constants.fxh`, `noise_tex_3_16.png`, etc.; raw `short` checked); no string of `ghost.fx` or its
   includes uses them (old note line 974 confirmed; their consumer remains UNKNOWN).
+- **Building-site deform in `vsGhost` (`VS_GHOST_CONSTRUCT_DEFORM`, used by `GhostConstructionSolid` and
+  `BluePrintConstruction`; PROVEN shipped source 117 `ghost.fx` `ConstructionDeform` + `TriangleWave` in
+  `functions.fxh` today):** if `flags & 1` after world transform:
+  - `extents = GhostParam1.xyz`; `rawGradient = saturate((positionWS.y - GhostParam2.w) / (extents.y * 1.8))`;
+  - if `positionWS.y > GhostParam2.w`: `time = saturate(GetCurrGhostTime(i) * 2.0)`;
+    `strength = 0.25 + max(max(extents.x, extents.z), extents.y) * 0.25`;
+    `TriangleWave(x) = abs(frac(x - 0.5) * 2 - 1)` (verified in 117 `functions.fxh` line 1096);
+    `positionWS.y -= Pow2(TriangleWave(time)) * 0.4 * strength * rawGradient` (same as `AbsPow(...,2.0)` in 1800).
+  - Dip maximum `0.4 * strength * rawGradient` at `t = 0.25`, zero at `t >= 0.5`; no XZ wobble (commented out).
 - **Technique order and kinds (confirmed raw):** technique list order in `0x14250a960` (297 B, only caller
   `0x1422aeb90`): calls `0x14250aa90` for ids 6,0,1,7,5,8,9,10,12,11,14,15,16,18,20,19,21,22,2,23,24 (Ghost
   Transparent; 18 BluePrintBody, 20 BluePrintLines, 19 BluePrintConstruction, 21 BluePrintLinesConstruction).
@@ -1070,6 +1090,163 @@ kind rules of `0x1424bbd80`/`0x1424bb7b0`, the 0xFFFFFFFF plan colour, the durat
 - **UNKNOWN (b):** consumer of `blueprintfill`/`blueprinthatching`; exact meaning of each GhostParam3.y high bit
   beyond the shader getters; whether the `.fxo` of BluePrintBody differs from source; the small remainder of the
   2745-byte writer's box rotation not written out term by term (own `short` only partially read).
+
+### Job 111 (Anno 117), letters (a) and (c): state flags, placing ghost, building site (2026-12-28, installed `Anno117.exe` raw `code`/`short`/`about` + shipped `assets.xml`/`ghost.fx`; subagent 111A + own raw checks)
+
+confirmed 2026-12-28 by `checks`, read again in today's exe: the usual state 0x47 (0x14337a0aa), 0x66 for a blueprint (0x1431516ff to
+0x14315170d), bit 5 to bit 19 of the draw record (0x14375b2e2 to 0x14375b347), bit 3 to bit 17 (0x14375b28f to 0x14375b2a1), the kinds 15
+(0x1424bbda2 to 0x1424bbdb0) and 16 (0x1424bb871 to 0x1424bb87b), the usual 600 ms.
+To be read rightly: "skipped for blueprints" (0x14375f5e3) is only what follows it, the effect of a .cfg and the light of the grid. The
+wobble of the model is sent before it (0x14375f5d7), so a blueprint that is placed wobbles too, as in Anno 1800.
+NOT read again: the monuments, the preview's own look (UNKNOWN in the text as well).
+
+#### (a) Which flag/state marks a blueprint and a placing ghost, who sets it
+
+- **State word `CGameObject +0xB4` ("StateBits"), 32-bit bitmask (PROVEN raw):** `CGameObject::Create 0x14337a010` sets
+  default `0x14337a0aa C7 81 B4 00 00 00 47 00 00 00 mov dword [rcx+0B4h],47h` = **0x47** (GameLogic 1 | Visible 2 |
+  BuildBlockPrediction 4 | AllowSelectable 64); `0x14337a1c0 41 89 85 B4 00 00 00` stores arg10 initial StateBits
+  passed from factory `0x14e35edf0` (thunk `0x14306c600`) -> `0x14e35e1d0` -> `0x14e92ad90`. `CGameObject::ChangeState
+  0x14337f830` reads old `[rsi+0B4h]` at `0x14337f8b9 44 8B BE B4 00 00 00` and stores new at `0x14337f8c0 89 9E B4 00 00
+  00`; if old had bit 5 (`0x20`) and new has not (`0x14337fa48 test r15b,20h`), it fires
+  `BlueprintStateChangedEvent` (`0x14572f768`); `Obj::Destruct 0x143380230` fires the same for destroyed objects with bit5
+  set and bit0 clear. Bit meanings registered for scripts in `0x144064d00` (`STATE_*` names via `0x1415e8ec0`):
+  GameLogic=1, Visible=2, BuildBlockPrediction=4, **BuildMode=8**, Transit=16, **Blueprint=32 (0x20)**,
+  AllowSelectable=64, TemporaryDisabled=128; composites `STATE_DEFAULT=71` (0x47, `0x14406558f`),
+  `STATE_DEFAULT_BLUEPRINT=102` (0x66, `0x14406550c/522`), `STATE_ALL=127` (`0x14406560d`); saved as string
+  `"StateBits"` by serializer `0x14337c220` (`0x1403f78e0` at `0x14337cb44`, 9 bytes; both save/load).
+  *Viewer:* not used (no Rust code reads `+0xB4`). *Finds again:* `"StateBits"` `0x145730170`, `"STATE_BLUEPRINT"`
+  `0x1457b18c8`, `"STATE_BUILDMODE"` `0x1457b1950`, bytes `C7 81 B4 00 00 00 47 00 00 00`, `89 9E B4 00 00 00`.
+- **Blueprint (`+0xB4` bit 5 = 0x20):** `CBuildModeManager::BuildGameObject 0x143150c30` sets state **0x66** for a blueprint
+  else **0x47**: `0x1431516ff B9 66 00 00 00 mov ecx,66h`; `0x143151704 41 B8 47 00 00 00 mov r8d,47h`; `0x14315170a 40 84
+  FF test dil,dil`; `0x14315170d 44 0F 45 C1 cmovne r8d,ecx` (our raw `code` read at `0x1431516f7..718`); flag source
+  `0x14314ad40` builds arg8 = `((arg4^1)+1)<<5 | arg5 | 0x80` (`0x14314ae97..ed2`, call `0x14314aeff`), so arg4=1 ->
+  **0x20** (blueprint), arg4=0 -> 0x40 (bit6 blocks blueprint); "auto blueprint" may set the local flag when arg8 bit6 is
+  clear after cost check (`0x1431514ce..157f`, log string `"auto blueprint"` `0x14570bcc8`). Blueprint creation fires
+  `BlueprintBuiltEvent` (`0x14570bcf8`) at `0x143151948`. *Meaning:* a placed blueprint object is created with
+  `Visible|BuildBlockPrediction|Blueprint|AllowSelectable` (0x66) instead of 0x47. *Viewer:* not used. *Finds again:*
+  bytes `B9 66 00 00 00 41 B8 47 00 00 00 40 84 FF 44 0F 45 C1`.
+- **Render-record flag for blueprint:** `0x14375b1c0(hostNode, *flags, *colour1, *colour2)` (called from record builder
+  `0x15006e7c0` at `0x15006e8db`): `0x14375b2e2 8B 88 B4 00 00 00 mov ecx,[rax+0B4h]`; `0x14375b2e8 C1 E9 05 shr ecx,5`;
+  `0x14375b2eb F6 C1 01 test cl,1`; `0x14375b2ee 75 53 jne 0x14375b343`; `0x14375b343 0F BA EA 13 bts edx,13h`; `0x14375b347
+  89 17 mov [rdi],edx` -> **draw record `+0x38` bit 19 = 0x80000**. Scene-node record copied at `0x1424abe00` (conditions
+  `+0x3C`, flags `+0x38`). What it does: `0x1424b4110` passes the record to `0x1424bbd80` (no running visual state) /
+  `0x1424bb7b0` (with a visual state):
+  - no visual state: test bit19 at `0x1424bbda6 jae 0x1424bbdba`; `0x1424bbdb0 41 C6 41 6C 0F mov byte [r9+6Ch],0Fh` ->
+    ghost **kind 15** (BluePrintBody 18 + BluePrintLines 20 from `0x14257adb0`);
+  - visual state 2: `0x1424bb871 41 F7 40 38 00 00 08 00 test dword [r8+38h],80000h`; `0x1424bb87b b[arg1+0x6C]=16`
+    (BluePrintConstruction 19 + BluePrintLinesConstruction 21);
+  - visual state 3: `0x1424bb8af test [r8+38h],80000h` -> `0x1424bb8cf C6 43 6C 0F mov byte [rbx+6Ch],0Fh` + alpha of
+    both colours times `(1 - t)` (`0x1424bb904/0x1424bb932`). *Viewer:* not used in Rust today. *Finds again:* bytes above
+    and kinds `41 C6 41 6C 0F` / `C6 43 6C 0E` (kind 14 on state 7).
+- **Placing ghost (`+0xB4` bit 3 = 0x08, `STATE_BUILDMODE`):** preview object `0x143505b00` (called from ghost validation
+  `0x143502da0`/`0x143505080`, `0x14351b640`) creates with StateBits **8** (`0x143505e39 C7 44 24 38 08 00 00 00 mov
+  dword [rsp+38h],8`; `0x143505e68 call 0x14306c600`), show/hide via state 8 or 10 (`0x143506168 8D 14 55 08 00 00 00 lea
+  edx,[rdx*2+8h]`, `0x143506175 call 0x14337f830`; 10 = Visible+BuildMode); placement finalization / pipette `0x14351b640`
+  creates objects with **0x0A** (`0x14351becd C7 44 24 38 0A 00 00 00`; `0x14351befd call 0x14306c600`). The placing object is
+  `rdgs::CBuildModeObject` (vtable `0x145740910`, building id `+8`, direction `+0x28/+0x29` set by `0x1434fd070`, job 42 not
+  re-read here). *Render-record flag:* `0x14375b28f 8B 88 B4 00 00 00 mov ecx,[rax+0B4h]`; `0x14375b295 C1 E9 03 shr
+  ecx,3`; `0x14375b298 F6 C1 01 test cl,1`; `0x14375b29b 74 06 je`; `0x14375b29d 0F BA EA 11 bts edx,11h`; `0x14375b2a1 89
+  17 mov [rdi],edx` -> **draw record `+0x38` bit 17 = 0x20000**.
+- **What record flag 0x20000 does:** `0x1424b4418..0x1424b4451` tests `record+0x38 & 0x221A7FA0` (bits
+  {5,7,8,9,10,11,12,13,14,17,19,20,25,29}) and ORs **`[node+0x118] |= 0x40`** (`0x1424b4451 83 8F 18 01 00 00 40 or
+  dword [rdi+118h],40h`; same at `0x1424b448a` during a visual-state change) -> the object is drawn through the dynamic
+  "drawn anew" path (`0x14a4b0493 -> 0x1424adcf0 -> 0x1424b45f0`). Note `0x1424bbd80` has **no branch on 0x20000**; kind 0
+  (`GhostSolid` + `GhostLines`) is selected only when record bit 7 (`0x80`) is set (`0x1424bbd8e` tests sign of byte
+  `+0x38`; `0x1424bbd90/98` sets kind 0), and record bit 7 is emitted at `0x14375b275..b2b9` from scene/config byte
+  `+0x2D & 2`. **UNKNOWN (a):** exact ghost.fx look a BuildMode preview object gets (StateBits bit3 -> record flag 0x20000
+  is proven, but kind/record-bit-7 path for it and ghost-manager `0x142579b80`/`0x14257aff0` constant path not traced);
+  exact instruction upgrading a finished monument phase to `UpgradeTarget`.
+- **Old leads marked:** `0x1424bbd80` bit19->0xF and `0x1424bb7b0` running-state kinds 2/3/7 -> 0x10/0xF/0xE confirmed raw
+  at `0x1424bbda6/bb0`, `0x1424bb871/87b`, `0x1424bb8af/8cf`, `0x1424bb898/89e`, `0x1424bbd12/d14`; `0x1424c13b0
+  SPLAT_MAP_ENABLED` rule not re-read (lead); old `0x142f5382f` wording corrected above.
+
+#### (c) What a building site shows while it is built (models, sequence, order)
+
+- **Ordinary buildings have no separate site asset/model:** the building's own `.cfg` model is drawn; no scaffold asset
+  is spawned. `DelayedConstruction` exists only on 3 RepairCrane assets (38383, 41581, 179571; templates.xml line 6945,
+  default `ConstructionDelay 60000`, reader `0x14cdfdae0` -> block `+0x10`), runtime not traced (UNKNOWN).
+- **Construction effect start:** Mesh component (403) `0x14375f470` (via `0x14375f350(mesh,0)`, called from `0x143387d90` at
+  `0x143387ddc`, `0x143655a00` at `0x143655b6d`, `0x14e936b90` at `0x14e936d57`, `0x142d16300` with arg2=0):
+  - duration from Mesh `+0x28` **ConstructionEffectDuration** (`0x14375f4e9 je 0x14375f4f4` -> `0x14375f4f4 48 83 C0 28 add
+    rax,28h`; properties.xml line 2376 default **600 ms**; reader `0x1429afa90`; 131 assets set 0 — PositionMarkers and 2
+    quest objects); scale from Mesh `+0x50` **ConstructionEffectScale** (properties.xml line 2380 default 1);
+  - `0x14375f5d7 E8 C4 4D B7 FE call 0x1422d43a0` -> thunk to protected `0x14a27b610(world, thread, objectId, lowbits 2,
+    transform, duration, arg4, 0xFFFFFFFF)` sends the model construction effect (body protected; old note calls it visual
+    state 2);
+  - **skipped for blueprints:** `0x14375f5e3 8B 87 B4 00 00 00 mov eax,[rdi+0B4h]; C1 E8 05 shr eax,5; A8 01 test al,1;
+    0x14375f5ee 0F 85 ... jne 0x14375f914` (our raw `short` at `0x14375f5ee`);
+  - optional `ConstructionEffectCfg` (Mesh `+0x48`) spawn `0x14375f743 call 0x1422d1c80` -> protected `0x14a259670` is
+    reached only if Mesh `+0x48` present and non-empty (`0x14375f604`: `q[v2+0x48]` non-null, `w[...] != 0`); **0 shipped
+    assets set `ConstructionEffectCfg`** (0 in assets/templates/properties; definition only), so shipped buildings take only
+    the state effect; that block would resolve a sequence ID via `0x1547fdb80(0x146c657b4)` (`0x14375f6d3`; bytes at
+    `0x146c657b4`: `00 00 00 01 1c 00 00 01 01 00 00 01 00 00 80 3f`; protected builder). Grid highlight `0x14375f74c`
+    needs Mesh `+0x56` `GridHighlightEffect`; only 1 shipped asset sets it (113762 FishShoal Kraken; no building).
+- **What is drawn while building** (running-state record `state`: id `+0x18`, start `+0x1C`, length `+0x2C`; reader
+  `0x1424bb7b0`): `t = clamp((float(i[0x14746f0c8]+0x320) - float(i[state+0x1C])) / float(u32(i[state+0x2C])), 0, 1)`
+  (`0x1424bb82f..843`; range 0..1). State **2 (being built):** if not blueprint (bit19 clear) and `b[hostcfg+0x193] & 1`
+  (`0x1424bb898`), ghost **kind 1** (`0x1424bb89e C6 43 6C 01`), colour2 = 0xFFFFFFFF (`0x1424bb8a2 i[arg3+34h] = -1`),
+  techniques {2 `ConstructionSolid`, 3 `ConstructionShadow`} from `0x14257adb0`; if blueprint bit19 -> kind 16
+  {19 BluePrintConstruction, 21 BluePrintLinesConstruction}. If `+0x193` bit0 clear -> no ghost effect (kind stays 21);
+  old note says `0x1424c13b0` clears it for materials with `SPLAT_MAP_ENABLED 1` (INFERRED, not re-read today). State **7
+  (upgrade/ChangeGUID):** `0x1424bbd12` tests `+0x193 & 1` -> `0x1424bbd14 C6 43 6C 0E mov byte [rbx+6Ch],0Eh` = **kind
+  14** {16 Upgrade, 17 UpgradeShadow}; duration Mesh `+0x40` **ChangeGUIDEffectDuration** (`0x14375f950` reads
+  `q[r1+0x40]` at `0x14375f977`; properties.xml line 2379 default **850 ms**; send at `0x14375fa4d` from old note, not
+  re-read). Other state looks: state 3 kind 15 alpha fade `(1-t)`; state 4 kind 10 {7}; states 5/6 collapse kind 11/12
+  (`b[arg1+0x88]&0x7f00` selects; `0x1424bba0b`); state 10 kind 18 moving highlight (`0x1424bbd1f`). Kind->techniques
+  pairs from `0x14257adb0`: 0->{0,1}, 1->{2,3}, 2->none, 3->{5}, 4->{8}, 5->{9}, 6->{10}, 7->{11}, 8->{12}, 9->{6},
+  10->{7}, 11/12->{13}, 13->{14,15}, 14->{16,17}, 15->{18,20}, 16->{19,21}, 17->{22}, 18->{23}, 19->{24}, >19 none. The
+  vertex shader wobble for the being-built look is `ConstructionDeform` in own (b) above.
+- **Sequence while building:** no special construction animation sequence shipped. Mesh/DefaultSequence is applied by
+  protected `0x150091830` (INFERRED; default Neutral Idle 1 = **100691457** from properties.xml DefaultValues Mesh/
+  DefaultSequence); FeedbackController 399 picks event 68 (working=0 -> 100691457 "Neutral Idle 1") or 69 (working=1 ->
+  251691777 "Work Neutral 1") with working test `Factory7+0x1C8 > 0` (job 107); an under-construction production building
+  therefore plays Neutral Idle 1 (or its `DefaultFeedbackSequence` override) until it works.
+- **Order:** object created with StateBits (blueprint 0x66 or normal 0x47; placement finalization 0x0A) -> if not blueprint
+  and it becomes GameLogic, construction effect starts (state 2 / kind 1 for 600 ms default, model wobbles by
+  `ConstructionDeform` in `ghost.fx`) -> normal draw; upgrade uses state 7 / kind 14 for 850 ms default.
+- **Monument "building sites" (the real shipped construction sites):** 11 Monument assets, all with
+  `Object/Variations/Filename` -> stage `.cfg`; stage cfgs contain hundreds of FILE entries (props/scaffolding/decor stage
+  models) and exactly two SEQUENCE blocks: **100691457 "Neutral Idle 1"** and **251691777 "Work Neutral 1"** (Speed 1,
+  Looped 1, EffectRestartOffset 0, one TrackElement Type 2, Start 0, End 600, Condition 32 for Idle / 64 for Work):
+  - Colosseum: `36908` "Monument Colosseum Phase 0" (PhaseNumber 2, MicrophaseCount 30, UpgradeTarget `36911`,
+    `coliseum_stage_0.cfg`, 3 MODEL/471 FILE/2 SEQ) -> `36911` Phase 1 (30, ->`36912`, `coliseum_stage_1.cfg`, 2/283/2) ->
+    `36912` Phase 2 (30, ->`3621`, `coliseum_stage_2.cfg`, 3/180/2) -> `3621` "Wonder Roman Colosseum"
+    (`MonumentEventBuilding`, `coliseum_*.cfg`, `HasMeshFeedback=1`, `DefaultFeedbackSequence=Work`).
+  - Campaign Colosseum: `97847` Phase 0 (30, ->97848) -> `97848` Phase 1 (30, ->97849) -> `97849` Phase 2 (30, ->3621);
+    `97850` "Phase 1.5 Collapsed" (PhaseNumber 3, MicrophaseCount 5, UpgradeTarget 97849, `coliseum_ruins_02.cfg`).
+  - Hippodrome: `153790` Phase 0 (30, ->153791, `hippodrome_stage_0.cfg`, 2/344/2) -> `153791` (40, ->153792) -> `153792`
+    (50, ->153793) -> `153793` (60, ->152714) -> `152714` "Wonder Roman Hippodrome" (`HippodromeBuilding`,
+    `hippodrome.cfg`, `HasMeshFeedback=1`).
+  - `CPropertyMonument` reader `0x14270c910` stores PhaseNumber `+0x10`, UpgradeTarget `+0x18`, MicrophaseCount `+0x20`
+    (block via property 347 getter `0x14c4eed50` / `0x1429f5c10`); each phase asset is a Factory (e.g. 36908 `FactoryBase`:
+    inputs 5x2174 / 10x2178 / 5x2171 per cycle, storage 150/300/150, `CycleTime 60`) ticked by Factory7 `0x143717df0`.
+    On production finish `CPropertyMonument::OnProductionFinish 0x1436072e0` (called from `0x143720470` at
+    `0x1437210c0`): `0x143607309 FF 43 20 inc dword [rbx+20h]` (`FinishedMicrophases`); `0x14360732e call 0x1429f5c10 ->
+    0x14c4eed50` gets property 347 block; `0x14360733f mov ecx,[rax+20h]`; `0x143607342 39 4B 20 cmp [rbx+20h],ecx`;
+    `0x143607345 7C 53 jl 0x14360739a`; at completion sets InfoLayer icon **2001768 "MonumentFinalizable"** (`0x14ff9df30`
+    call at `0x14360736d`, assets.xml line 1451272) and calls `0x143608d90` (`0x143607395`); at count == MicrophaseCount
+    builds/fires `MonumentConstructionUpdateEvent` (`0x1457465c8`) at `0x1436074da`. When the phase asset changes, handler
+    `0x1436062b0` (state 4) resets `FinishedMicrophases = 0` (`0x143606395`/`0x14360668b`), clears the InfoLayer icon
+    (`0x14fcb5050`), fires the same event. Order: stage 0 cfg -> (30/40/... production cycles + player finalizes completed
+    phase) -> stage 1 -> stage 2 -> (stage 3) -> finished asset; each newly placed/upgraded object also runs the ordinary
+    600 ms construction effect and the next-phase change runs the 850 ms upgrade effect; sequence plays idle 100691457 or
+    work 251691777 by FeedbackController.
+- **Old leads checked:** `ConstructionEffectDuration +0x28 read 0x14375f4f4, sent 0x14375f5d7` confirmed raw; `+0x40 read
+  in 0x14375f950 at 0x14375f977` confirmed, send at `0x14375fa4d` not re-read (INFERRED); `+0x193 & 1` tests confirmed at
+  `0x1424bb898`/`0x1424bbd12`; `0x1424c13b0 SPLAT_MAP_ENABLED` and shader-number `0x14257aff0` not re-read here (b
+  above).
+- **UNKNOWN (c):** protected bodies `0x14a27b610`, `0x14a259670`, `0x1547fdb80`, `0x150091830` (sequence on show,
+  INFERRED); which look BuildMode preview gets (see (a)); exact instruction upgrading a finished monument phase to
+  `UpgradeTarget`; `DelayedConstruction` runtime; whether stage cfg FILE entries contain scaffolding models beyond counts;
+  type-2 TrackElement Condition 32/64 semantics (job 101 notes).
+- **Viewer use today (a)/(c):** none of StateBits `+0xB4`, record flags bits 17/19, ghost kinds `+0x6C`, Monument stage
+  chains/microphases are read in Rust; `rust/files/src/plans.rs` reads plan colour/edge constants/durations and
+  `rust/render/src/planned.rs` has own `u_plan` looks Plan/PlanComes/Built/Upgraded shaders (`ConstructionDeform` in
+  `scene.vert`); `rust/app/src/planned.rs:177` logs NOT DRAWN blueprint noise. **Finds again:** strings `StateBits`,
+  `STATE_BLUEPRINT`, `STATE_BUILDMODE`, `BlueprintStateChangedEvent`, `BlueprintBuiltEvent`, `auto blueprint`,
+  `MonumentConstructionUpdateEvent`; bytes listed above; property names `ConstructionEffectDuration`,
+  `ConstructionEffectScale`, `ChangeGUIDEffectDuration`, `ConstructionEffectCfg`, `GridHighlightEffect`,
+  `MicrophaseCount`/`PhaseNumber`/`UpgradeTarget`.
 
 ## Which sides of a material are drawn (Claude, 2026-12-27, PROVEN)
 

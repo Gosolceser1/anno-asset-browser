@@ -1,2 +1,10 @@
 # Every file stays byte for byte as it is: no change of line ends.
 * -text
+
+# The language bar on GitHub: the old Python program (app/, tests/) is kept only until its double
+# check against the Rust program is through, and is not counted. The Blender add-on stays Python
+# and is counted. The docs are no code.
+app/** linguist-vendored
+tests/** linguist-vendored
+presets/** linguist-vendored
+docs/** linguist-documentation

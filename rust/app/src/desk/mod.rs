@@ -7,6 +7,7 @@ mod ask;
 mod asked;
 mod bars;
 mod blender;
+mod build_bar;
 mod build_menu;
 mod caches;
 mod card;
@@ -78,6 +79,7 @@ mod versions;
 pub mod views;
 mod wheel;
 mod when;
+mod whole;
 mod windows;
 mod zoom;
 
@@ -420,6 +422,8 @@ struct Object {
 /// Where the parts are that are no `Part`.
 #[derive(Clone, Copy, Default)]
 struct Places {
+    /// The icons of the build menu.
+    icons: Rect,
     list: Rect,
     bar: Rect,
     search: Rect,
@@ -446,6 +450,9 @@ struct State {
     /// The list shows the build menu of the game, and which region of each game.
     is_built: Cell<bool>,
     region: Cell<[usize; 2]>,
+    /// It is shown as rows, and how far its icons are scrolled down.
+    built_rows: Cell<bool>,
+    built_down: Cell<i32>,
     built: RefCell<Vec<(Which, build_menu::Read)>>,
     asks_piece: Sender<piece::Asked>,
     /// What the card says of a piece; None: it is about the whole object.
@@ -806,6 +813,8 @@ impl Desk {
             asks_farm,
             farm: RefCell::default(),
             is_built: Cell::new(false),
+            built_rows: Cell::new(false),
+            built_down: Cell::new(0),
             region: Cell::default(),
             built: RefCell::default(),
             asks_piece,
@@ -1228,6 +1237,9 @@ impl Drop for Desk {
         unsafe { SetWindowLongPtrW(self.window, USER_DATA, 0) };
     }
 }
+
+/// An icon of the build menu with its frame, at 96 points an inch.
+const ICON_TILE: i32 = 44;
 
 /// How wide the list of assets is in a window so *wide*.
 fn list_width(wide: i32) -> i32 {
@@ -2211,9 +2223,20 @@ impl State {
         (line.left, line.right) = (left, right);
         let choice = line.letters(16, 35);
         if is_built {
-            line.put_wide(Kind::Choice, &self.region_named(), Some(Does::Regions), right - left);
+            let is_rows = self.built_rows.get();
+            let looks = [("Icons", false), ("List", true)];
+            let wide = looks.map(|own| line.width(Kind::Segment(false), own.0) + 1);
+            let choice = right - left - wide.iter().sum::<i32>() - 7;
+            line.put_wide(Kind::Choice, &self.region_named(), Some(Does::Regions), choice);
+            line.left += 6;
+            let looks = looks.map(|(own, to)| (own, Does::BuildsIcons(!to), is_rows == to));
+            line.segments(&looks, theme.line);
             line.top += high;
-            return self.lay_rows(line, places, whole);
+            // What answers to a search is a list: its rows say why each of them is there.
+            if is_rows || !self.asked().trim().is_empty() {
+                return self.lay_rows(line, places, whole);
+            }
+            return self.lay_icons(line, places, whole);
         }
         line.put_wide(
             Kind::Choice,
@@ -2276,6 +2299,78 @@ impl State {
         self.lay_rows(line, places, whole);
     }
 
+    /// The build menu as icons, from the *line* on.
+    fn lay_icons(&self, mut line: bars::Line, places: &mut Places, whole: Rect) {
+        let (letters, theme, shelf) = (line.letters, self.theme(), self.shelf());
+        let (left, right, high) = (whole.left + 8, whole.right - 8, letters.high);
+        let foot = whole.bottom - 7 - high;
+        let room = Rect { left, top: line.top + 8, right, bottom: foot - 6 };
+        places.icons = room;
+        let sizes = build_bar::Sizes {
+            wide: right - left - letters.scaled(6),
+            tile: letters.scaled(ICON_TILE),
+            gap: letters.scaled(4),
+            line: letters.line,
+            button: high,
+        };
+        let menu = self.list.menu();
+        let all = menu.as_deref().unwrap_or_default();
+        let measures = |own: &str| line.width(Kind::Segment(false), own);
+        let (pieces, long) = build_bar::lay(all, self.list.stands(), sizes, measures);
+        let seen = room.bottom - room.top;
+        let down = self.built_down.get().clamp(0, (long - seen).max(0));
+        self.built_down.set(down);
+        for own in pieces {
+            let Rect { left: x, top, right: to, bottom } = own.place;
+            let up = room.top - down;
+            let mut place =
+                Rect { left: left + x, top: top + up, right: left + to, bottom: bottom + up };
+            if own.is == build_bar::Is::Line {
+                // Of a long line that part which is seen.
+                (place.top, place.bottom) =
+                    (place.top.max(room.top), place.bottom.min(room.bottom));
+                if place.top < place.bottom {
+                    line.parts.push(Part::new(place, Kind::Fill(theme.soft), "", None));
+                }
+                continue;
+            }
+            if place.top < room.top || place.bottom > room.bottom {
+                continue;
+            }
+            line.parts.push(match own.is {
+                build_bar::Is::Way(at, is_open) => {
+                    let name = all[at].name.as_str();
+                    Part::new(place, Kind::Segment(is_open), name, Some(Does::Built(at)))
+                }
+                build_bar::Is::Icon(at, is_open) => {
+                    let own = &all[at];
+                    let size = place.right - place.left - letters.scaled(6);
+                    let does = Some(Does::Built(at));
+                    let icon = shelf.as_ref().and_then(|of| self.icons.give(of, &own.icon, size));
+                    let part = Part::new(place, Kind::Pick(is_open), own.name.as_str(), does);
+                    Part { icon, ..part.hinted(own.hint(at)) }
+                }
+                build_bar::Is::Name(own) => {
+                    let kind = Kind::Label(Font::Usual, theme.text, Side::Left);
+                    let mut part = Part::new(place, kind, own, None);
+                    part.fits(letters);
+                    part
+                }
+                build_bar::Is::Line => continue,
+            });
+        }
+        if long > seen {
+            let thumb = (seen * seen / long).max(30).min(seen);
+            let top = room.top + (seen - thumb) * down / (long - seen);
+            let place = Rect { left: right - 3, top, right, bottom: top + thumb };
+            line.parts.push(Part::new(place, Kind::Fill(theme.line), "", None));
+        }
+        drop(menu);
+        line.top = foot;
+        line.left = left;
+        self.lay_extract(&mut line);
+    }
+
     /// The rows of the list and what is under them, from the *line* on.
     fn lay_rows(&self, mut line: bars::Line, places: &mut Places, whole: Rect) {
         let letters = line.letters;
@@ -2289,6 +2384,10 @@ impl State {
         self.list.scroll(0, &inner(list, 1), letters.line);
         line.top = foot;
         line.left = left;
+        self.lay_extract(&mut line);
+    }
+
+    fn lay_extract(&self, line: &mut bars::Line) {
         let many = self.list.picked().len();
         let title = match many {
             0 | 1 => "Extract selected".into(),
@@ -2513,6 +2612,7 @@ impl State {
     /// Fill the list with the build menu, or have it read.
     fn lists_menu(&self) {
         let (asked, begins) = (self.asked(), Instant::now());
+        self.built_down.set(0);
         self.is_empty.set(false);
         self.meant.take();
         if let Some(shelf) = self.shelf() {
@@ -3523,6 +3623,24 @@ impl State {
                 self.is_built.set(to);
                 self.lists();
             }
+            Does::BuildsIcons(to) => {
+                self.built_rows.set(!to);
+                let place = inner(self.places.get().list, 1);
+                self.list.sees_chosen(&place, self.letters.borrow().line);
+                self.lay_out();
+            }
+            Does::Built(at) => {
+                let chosen = self.list.goes_in(at);
+                if chosen.is_none()
+                    && let Some(why) = self.list.why_not()
+                {
+                    self.say(why);
+                }
+                if chosen.is_none() || self.is_on_show(chosen.as_ref()) {
+                    return self.lay_out();
+                }
+                self.shows(chosen);
+            }
             Does::Regions => {
                 let at = self.which.get().map(|own| usize::from(own == Which::Anno117));
                 let shown = at.map(|own| self.region.get()[own]);
@@ -4526,7 +4644,7 @@ impl State {
         }
         let parts = self.parts.borrow();
         let own = parts.get(self.part_at(x, y)?)?;
-        let is_link = matches!(own.kind, Kind::Link(..) | Kind::Card | Kind::Tile)
+        let is_link = matches!(own.kind, Kind::Link(..) | Kind::Card | Kind::Tile | Kind::Pick(_))
             || own.does == Some(Does::Goto)
             || matches!((own.kind, own.does), (Kind::Label(..), Some(Does::Text(_))));
         is_link.then_some(HAND)
@@ -4788,15 +4906,26 @@ impl State {
     /// The right button: what can be done with the object under it in the list.
     fn asks_object(&self, x: i32, y: i32) {
         let places = self.places.get();
-        if !holds(&places.list, x, y) {
-            return;
-        }
+        let near = self.part_at(x, y).and_then(|own| self.parts.borrow().get(own)?.does);
+        let icon = match near {
+            Some(Does::Built(own)) => Some(own),
+            _ if holds(&places.list, x, y) => None,
+            _ => return,
+        };
         let line = self.letters.borrow().line;
         let mut at = Point { x, y };
         unsafe { ClientToScreen(self.window.get(), &mut at) };
         let under = Under { x: at.x, y: at.y, above: at.y, least: 0 };
         // A click on one of several leaves them chosen, on a title too (`_show_list_menu`).
-        if !self.list.has_several_at(y, &inner(places.list, 1), line) {
+        if let Some(icon) = icon {
+            let chosen = self.list.goes_in(icon);
+            if chosen.is_none() {
+                return self.lay_out();
+            }
+            if !self.is_on_show(chosen.as_ref()) {
+                self.shows(chosen);
+            }
+        } else if !self.list.has_several_at(y, &inner(places.list, 1), line) {
             if let Some(is_shut) = self.list.section_at(y, &inner(places.list, 1), line) {
                 self.lay_out();
                 return self.asks_at(&menus::section(is_shut), under);
@@ -5002,6 +5131,9 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
                 state.lay_out();
             } else if holds(&places.images, at.x, at.y) {
                 state.images.scroll(-notches as i32 * line);
+                state.lay_out();
+            } else if holds(&places.icons, at.x, at.y) {
+                state.built_down.set(state.built_down.get() - notches as i32 * 3 * line);
                 state.lay_out();
             } else if is_across && holds(&places.list, at.x, at.y) {
                 state.list.scroll_across(-notches as i32 * line);

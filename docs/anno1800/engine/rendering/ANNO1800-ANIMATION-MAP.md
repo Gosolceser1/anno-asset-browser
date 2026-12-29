@@ -1356,6 +1356,7 @@ confirmed 2026-12-28 by `checks`, read again in today's exe: 'working' is +0x1F4
 0x140d57080 with its three numbers (+0xF7C at work, +0xEA4 else, +0xF84 for a shipyard with progress), `PauseMeshSequence` and
 `UpdateMeshSequence`; the modules 0x14108b430 (one that works by itself is left out, one with its own feedback chooses itself, another
 takes the owner's number). NOT read again: the start 0x140d57260, the path of the work area, and all of (b).
+confirmed 2026-12-28 by `files`, read again in today's exe: the question whether it works (0x140d56f70 to 0x140d5706e, +0x1F4 above 0), the pick (0x140d57080: the pause 0x140d570d2, the type 0x140d5716f, the places 0x140d57191 and 0x140d57196, `UpdateMeshSequence` 0x140d571ab, the shipyard 0x140d571be to 0x140d571e7) and the table (0x141069d5d). Used in `rust/files/src/states_1800.rs` (`States::read`) and `rust/app/src/plays.rs`: which animation a building is shown with, and "at work" or "at rest" behind its name in the Animation box. NOT read again: how the pick is applied (0x140d57260), the `.fc` part, the production fields of (b) and the modules of (c).
 
 **Short answer.** A production building has no per-state sequence table of its own: its mesh sequence is driven by the
 `FeedbackController` (`0x14B`) from one boolean **"working" = `f[Factory7+0x1F4] > 0`**. Working plays `work01` **3000**;

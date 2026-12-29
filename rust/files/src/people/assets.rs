@@ -62,6 +62,8 @@ struct Said {
     work_area: i64,
     /// Who hides at a building at night, and whether this asset does.
     hides: String,
+    /// Anno 1800: `UpdateMeshSequence`; 0: it keeps its sequence, whether it works or not.
+    changes: String,
     own_night: String,
     /// By which distances it is seen: LocalFeedbackObjectSizeCategory.
     size: String,
@@ -233,6 +235,7 @@ impl Said {
         found.size = first(node, "localfeedbackobjectsizecategory");
         match which {
             Which::Anno1800 => {
+                found.changes = first(controller, "updatemeshsequence");
                 found.moves[8] = own("curvesegmentdensity");
                 found.moves[9] = own("forceprimitivemovement");
                 found.forced = first(controller, "defaultactorvariation").parse().unwrap_or(0);
@@ -447,6 +450,13 @@ impl Assets {
 
     fn works_itself(&self, guid: i64) -> bool {
         self.working.contains(self.template(guid))
+    }
+
+    /// Anno 1800: whether one of the assets *guids* plays another sequence at work than at rest: it
+    /// can work or belongs to what does, and does not keep its sequence (`UpdateMeshSequence` 0).
+    pub fn changes_at_work(&self, guids: &[i64]) -> bool {
+        let works = |&guid: &i64| self.works_itself(guid) || self.owned.contains(&guid);
+        guids.iter().any(|guid| works(guid) && self.text(*guid, |own| &own.changes) != "0")
     }
 
     /// Anno 1800: the modules and work areas of all owners that show Work.
