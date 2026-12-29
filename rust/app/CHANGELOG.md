@@ -29,7 +29,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - "Build menu" shows the game's icons: a row of tiers, what stands in the open one, and a production chain as its graph with arrows; a click on an icon shows that building. "List" has the same as rows.
 - The card and Info say what makes a building whole: "Stands on", "Comes with", "Modules on" and "Work area".
 
-- A production building of Anno 1800 has "at work" and "at rest" in the Animation box, chosen as the game chooses them.
+- A production building has "at work" and "at rest" in the Animation box, chosen as each game chooses them.
 
 ### Changed
 - The water of objects is lit as each game's own shader does it.

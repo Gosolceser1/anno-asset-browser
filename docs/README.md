@@ -147,7 +147,7 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 | File | Title | Lines |
 |---|---|---|
 | [`ANNO117-MANAGER-MAP.md`](anno117/engine/managers/ANNO117-MANAGER-MAP.md) | ANNO 117 — manager corpus and recovery plan (Anno117.exe) | 553 |
-| [`ANNO117-OPTIMIZATION-MAP.md`](anno117/engine/managers/ANNO117-OPTIMIZATION-MAP.md) | Anno 117: optimization map (what makes the engine fast) | 2,112 |
+| [`ANNO117-OPTIMIZATION-MAP.md`](anno117/engine/managers/ANNO117-OPTIMIZATION-MAP.md) | Anno 117: optimization map (what makes the engine fast) | 2,104 |
 
 ### `anno117/engine/names/`
 
@@ -330,12 +330,13 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 | [`hand-written-values.md`](shared/engine/hand-written-values.md) | Hand-written values still in the code (AGENT_PRINCIPLES 2.6 list) | 1,051 |
 | [`light-colorgraph-defaults.md`](shared/engine/light-colorgraph-defaults.md) | LIGHT ColorGraph key defaults — Anno 1800 and Anno 117 | 42 |
 | [`shaders-117-1800.md`](shared/engine/shaders-117-1800.md) | Anno engine shaders — Anno 117 and Anno 1800 | 287 |
+| [`wiki-leads.md`](shared/engine/wiki-leads.md) | Leads from the community wikis (Anno 1800 and Anno 117): not proven, words and formulas to look for in the exes | 163 |
 
 ### `shared/fixes/`
 
 | File | Title | Lines |
 |---|---|---|
-| [`animation-and-feedback.md`](shared/fixes/animation-and-feedback.md) | Animation and feedback actors (Anno 1800 + Anno 117) | 1,085 |
+| [`animation-and-feedback.md`](shared/fixes/animation-and-feedback.md) | Animation and feedback actors (Anno 1800 + Anno 117) | 1,091 |
 | [`app-and-tools.md`](shared/fixes/app-and-tools.md) | App, UI and tools (Anno 1800 + Anno 117) | 1,723 |
 | [`assets-and-packages.md`](shared/fixes/assets-and-packages.md) | Assets, files and packages (Anno 1800 + Anno 117) | 1,252 |
 | [`blender-and-export.md`](shared/fixes/blender-and-export.md) | Blender and export (Anno 1800 + Anno 117) | 171 |
@@ -352,11 +353,11 @@ Each document with its own title, by folder. Lines say how long it is: over 1,50
 |---|---|---|
 | [`cut-of-picture.md`](shared/plans/cut-of-picture.md) | S6: the cut of `picture.rs` (3,017 lines, read whole on 2026-12-27, commit 68c746e) | 60 |
 | [`engine-work-plan.md`](shared/plans/engine-work-plan.md) | Engine work plan (Anno 1800 + Anno 117) | 1,438 |
-| [`mail.md`](shared/plans/mail.md) | Mail between the chats (both games) | 402 |
+| [`mail.md`](shared/plans/mail.md) | Mail between the chats (both games) | 403 |
 | [`python-to-rust.md`](shared/plans/python-to-rust.md) | What the Rust program still lacks: every Python file, one by one | 2,767 |
 | [`show-effects-polish.md`](shared/plans/show-effects-polish.md) | Polishing the Show menu of the exploded view (Anno 117 and Anno 1800) | 1,175 |
 | [`showcase-video.md`](shared/plans/showcase-video.md) | Showcase video of the exploded view (Anno 117 and Anno 1800) | 174 |
-| [`work-lists.md`](shared/plans/work-lists.md) | The team's plan (both games) | 407 |
+| [`work-lists.md`](shared/plans/work-lists.md) | The team's plan (both games) | 411 |
 
 ### `shared/rules/`
 
