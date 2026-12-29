@@ -12,6 +12,7 @@ mod build_menu;
 mod caches;
 mod card;
 mod census;
+mod chain;
 mod checks;
 mod colored;
 mod command;
@@ -313,6 +314,7 @@ enum News {
     Site(String, Result<Arc<plot::Site>, String>),
     /// What the player of that game can build.
     BuildMenu(Arc<Shelf>, Result<Arc<anno_files::build_menu::Menu>, String>),
+    Chains(Arc<Shelf>, Result<Arc<anno_files::whole_chain::Chains>, String>),
     /// How large what is in the picture is, and its triangles.
     Measures([String; 2]),
     /// Which part was clicked, and whether some are hidden.
@@ -463,6 +465,9 @@ struct State {
     built_rows: Cell<bool>,
     built_down: Cell<i32>,
     built: RefCell<Vec<(Which, build_menu::Read)>>,
+    /// The chains of each game, read when the first graph is seen, and what is added to them.
+    chains: RefCell<Vec<(Which, chain::Read)>>,
+    added: Cell<anno_files::helps::Added>,
     asks_piece: Sender<piece::Asked>,
     /// What the card says of a piece; None: it is about the whole object.
     piece: RefCell<Option<Box<piece::Shown>>>,
@@ -830,6 +835,8 @@ impl Desk {
             built_down: Cell::new(0),
             region: Cell::default(),
             built: RefCell::default(),
+            chains: RefCell::default(),
+            added: Cell::default(),
             asks_piece,
             smalls: strip::Smalls::default(),
             piece: RefCell::default(),
@@ -2347,7 +2354,10 @@ impl State {
         let menu = self.list.menu();
         let all = menu.as_deref().unwrap_or_default();
         let measures = |own: &str| line.width(Kind::Segment(false), own);
-        let (pieces, long) = build_bar::lay(all, self.list.stands(), sizes, measures);
+        let text = |own: &str| letters.wide(own, Font::Usual);
+        let counted = self.counted(all);
+        let (pieces, long) =
+            build_bar::lay(all, self.list.stands(), sizes, &counted, [&measures, &text]);
         let seen = room.bottom - room.top;
         let down = self.built_down.get().clamp(0, (long - seen).max(0));
         self.built_down.set(down);
@@ -2368,6 +2378,9 @@ impl State {
             if place.top < room.top || place.bottom > room.bottom {
                 continue;
             }
+            if matches!(own.is, build_bar::Is::Many(_)) {
+                line.parts.push(Part::new(place, Kind::Fill(theme.panel), "", None));
+            }
             line.parts.push(match own.is {
                 build_bar::Is::Way(at, is_open) => {
                     let name = all[at].name.as_str();
@@ -2379,13 +2392,32 @@ impl State {
                     let does = Some(Does::Built(at));
                     let icon = shelf.as_ref().and_then(|of| self.icons.give(of, &own.icon, size));
                     let part = Part::new(place, Kind::Pick(is_open), own.name.as_str(), does);
-                    Part { icon, ..part.hinted(own.hint(at)) }
+                    let more = counted.many.iter().find(|own| own.0 == at);
+                    let more = more.map_or("", |own| own.2.as_str());
+                    Part { icon, ..part.hinted(own.hint(at) + more) }
                 }
                 build_bar::Is::Name(own) => {
                     let kind = Kind::Label(Font::Usual, theme.text, Side::Left);
                     let mut part = Part::new(place, kind, own, None);
                     part.fits(letters);
                     part
+                }
+                build_bar::Is::Note => {
+                    let kind = Kind::Label(Font::Usual, theme.soft, Side::Left);
+                    let mut part = Part::new(place, kind, counted.note.as_str(), None);
+                    part.fits(letters);
+                    if counted.hint.is_empty() { part } else { part.hinted(counted.hint.as_str()) }
+                }
+                build_bar::Is::Switch(number) => {
+                    let own = &counted.switches[number];
+                    let does = Some(Does::Adds(own.adds));
+                    let part = Part::new(place, Kind::Check(own.is_on), own.name, does);
+                    part.hinted(own.hint.as_str())
+                }
+                build_bar::Is::Many(number) => {
+                    let text = counted.many[number].1.as_str();
+                    let kind = Kind::Label(Font::Usual, theme.text, Side::Middle);
+                    Part::new(place, kind, text, None)
                 }
                 build_bar::Is::Line => continue,
             });
@@ -2539,6 +2571,7 @@ impl State {
             drop(installs);
             self.shelves.borrow_mut().retain(|own| own.which() != which);
             self.built.borrow_mut().retain(|own| own.0 != which);
+            self.chains.borrow_mut().retain(|own| own.0 != which);
             self.object.replace(None);
         }
         self.opens(which);
@@ -2606,6 +2639,7 @@ impl State {
         if self.reads.borrow().is_empty() {
             self.shelves.borrow_mut().clear();
             self.built.borrow_mut().clear();
+            self.chains.borrow_mut().clear();
             self.opens(which);
         }
     }
@@ -2881,6 +2915,7 @@ impl State {
                 News::Site(file, own) => self.hears_site(&file, own),
                 News::Timed(Timed::Plot(own)) => self.hears_plot(own),
                 News::BuildMenu(shelf, own) => self.hears_menu(&shelf, own),
+                News::Chains(shelf, own) => self.hears_chains(&shelf, own),
                 News::Images(file, found) => {
                     self.images.hears(&file, *found);
                     self.lay_out();
@@ -3467,6 +3502,39 @@ impl State {
         }
     }
 
+    fn hears_chains(
+        &self,
+        shelf: &Arc<Shelf>,
+        own: Result<Arc<anno_files::whole_chain::Chains>, String>,
+    ) {
+        let which = shelf.which();
+        if !self.shelf_of(which).is_some_and(|own| Arc::ptr_eq(&own, shelf)) {
+            return;
+        }
+        if let Some(of) = self.chains.borrow_mut().iter_mut().find(|own| own.0 == which) {
+            of.1 = Some(own);
+        }
+        if self.is_built.get() && self.which.get() == Some(which) {
+            self.lay_out();
+        }
+    }
+
+    /// What is said of the chain whose graph is seen; the first one has them read.
+    fn counted(&self, all: &[build_menu::Branch]) -> chain::Counted {
+        let row = build_bar::chain(all, self.list.stands());
+        let (Some(row), Some(shelf)) = (row, self.shelf()) else {
+            return chain::Counted::default();
+        };
+        let which = shelf.which();
+        if !self.chains.borrow().iter().any(|own| own.0 == which) {
+            self.chains.borrow_mut().push((which, None));
+            chain::reads(shelf, self.reporter.clone());
+        }
+        let chains = self.chains.borrow();
+        let known = chains.iter().find(|own| own.0 == which).and_then(|own| own.1.as_ref());
+        chain::counted((all, row), which, known, self.added.get())
+    }
+
     /// Open the list at that *file*, whatever was searched or left out before.
     fn finds_in_list(&self, file: &str) {
         self.is_built.set(false);
@@ -3633,6 +3701,7 @@ impl State {
                     // Only this game is read anew, also while the other one is on its way.
                     self.shelves.borrow_mut().retain(|own| own.which() != which);
                     self.built.borrow_mut().retain(|own| own.0 != which);
+                    self.chains.borrow_mut().retain(|own| own.0 != which);
                     self.opens(which);
                 }
             }
@@ -3675,6 +3744,10 @@ impl State {
                     return self.lay_out();
                 }
                 self.shows(chosen);
+            }
+            Does::Adds(own) => {
+                self.added.set(own.turns(self.added.get()));
+                self.lay_out();
             }
             Does::Regions => {
                 let at = self.which.get().map(|own| usize::from(own == Which::Anno117));
