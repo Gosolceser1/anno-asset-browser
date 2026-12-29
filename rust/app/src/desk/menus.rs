@@ -92,16 +92,10 @@ fn turns(text: &str, key: &'static str, is_on: bool, own: fn(bool) -> Sees) -> L
 
 /// A switch for what stands beside a building; grey, with the reason, where it has none. What is on
 /// can be switched off there too.
-fn beside(
-    text: &str,
-    why_not: Option<&'static str>,
-    lacks: &'static str,
-    is_on: bool,
-    own: fn(bool) -> Sees,
-) -> Line {
+fn beside(text: &str, why_not: Option<&'static str>, is_on: bool, own: fn(bool) -> Sees) -> Line {
     match why_not {
         Some(why) if !is_on => Line::new(text, why, Does::NotNow),
-        why => turns(text, why.unwrap_or(lacks), is_on, own),
+        why => turns(text, why.unwrap_or_default(), is_on, own),
     }
 }
 
@@ -442,10 +436,10 @@ pub fn view(
         } else {
             Line::new("Ground height", "", Does::NotNow)
         },
-        beside(MODULES, now.farm.why_not(), "", own.modules, Sees::Modules),
+        beside(MODULES, now.farm.why_not(), own.modules, Sees::Modules),
         lay_out(now),
         only(now.is_laid || own.laid, turns(LAID, "", own.laid, Sees::Laid)),
-        beside(AREA, now.ground.why_not(), now.ground.lacks(), own.area, Sees::Area),
+        beside(AREA, now.ground.why_not(), own.area, Sees::Area),
         // What is on can be switched off, also where nothing can be opened.
         only(
             now.has_mesh || now.has_object && now.is_exploded,
@@ -619,7 +613,7 @@ mod tests {
             assert!(grey(&of(own, false)).contains(&AREA));
             assert!(!grey(&of(own, true)).contains(&AREA)); // it can be switched off
         }
-        assert!(!grey(&of(Ground::Bare, false)).contains(&AREA));
+        assert!(!grey(&of(Ground::There, false)).contains(&AREA));
     }
 
     #[test]
