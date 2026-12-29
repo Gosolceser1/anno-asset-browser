@@ -244,6 +244,8 @@ The Python program, and what is still to be traced:
   - `screen_pace.py`: all pictures stay as many refreshes as the slower ones need, and each is handed over while Windows waits for it. `screen_refresh.py`: when that is, from the line the screen draws at the moment (D3DKMTGetScanLine, right within 11 us) and the exact rates of all screens (QueryDisplayConfig). Windows' own figure (DwmGetCompositionTimingInfo) was 3.35 instead of 6.25 ms at times.
   - `screen_beat.py`: Windows dozes when no picture comes for a refresh, and then takes the next one now at once and now a refresh later. A window of one pixel gets a new picture for every refresh from a thread of its own while something moves (Direct3D 11, 0.2 s once per start). Handing over at fixed moments without it: 0 % uneven in a small window, 30 % at 3700x1980.
   - The switch: Light > "V-sync, every picture equally long", on by default. Off, or without Direct3D, the driver shows them as they come.
+    Seen in a window on no screen (D6, 2026-12-28, `food_bakery` of Anno 117 turning, 3840 x 2008, screen of 160 Hz), the switch pressed twice, seconds without other events: on 160.0 pictures a second, each refresh one
+    picture (1x320 in 2 s); off 180 to 182, longest 6 to 23 ms; on again 160.0. The switch is called "V-sync" now and there is one of it. NOT seen: the change on a real screen, one of another rate.
   - MEASURED in the real viewer at 3776x1836, turning, share of pictures that stay longer or shorter than most:
 
     | screen, model | before | now | pictures a second |
