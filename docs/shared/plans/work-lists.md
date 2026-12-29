@@ -210,6 +210,7 @@ Chat: c1588313-3f7a-40af-82a7-b195e072e416
   2. *Where the pieces stand*, from three true sources before any of our own: (a) the layouts the game ships (files, done; drawing D8); (b) the player's own savegames, which hold every farm, palace and zoo as he built it (files F35, findings first); (c) the building plot, where the user lays them on the game's grid by the game's rule (after DeepSeek's jobs 96, 97).
   3. *A scene around it* (ours, and says so): a piece of the region's ground, the deposit or spring under it, the trees of the Tree Painter's set in the work area (drawing D9, DeepSeek's job 100).
   4. *Its life* as a show (shows, after S13): a ship idle, setting sail, sailing, furling; a mine from deposit to works; a farm from house to full fields; a chain as a row of its buildings handing goods on.
+- [x] v0.0.17: built from `main` 273b884, gate passed whole (465 tests; camera 121 shows, 0 leaps; leaks +2.21 MB an opening in the gate's short run and -0.03 over checks' 98 openings; nine pictures looked at), **INSTALLED and released 2026-12-29, about 03:10 (tag v0.0.17).** The gate's leak run has 14 rounds from now on.
 
 ## Done
 
