@@ -21,6 +21,7 @@ use anno_files::cfg::Place;
 use anno_files::game::{Game, Which};
 use anno_files::markers::{Marker, Markers};
 use anno_files::mounts::Mount;
+use anno_files::program::Program;
 use anno_files::ruins::Ruin;
 
 use crate::plays::Picks;
@@ -28,8 +29,28 @@ use crate::plays::Picks;
 /// What `SequenceIDs` of Anno 1800 calls the sequence of number 0 in its table, `+0xea0` of the
 /// settings.
 const DEFAULT: &str = "default";
-/// Below this a volume is none and two numbers are the same: 0x140caa9e3, 0x143397321.
-const NOTHING: f64 = 1e-6;
+/// Takes the number below which a volume is none and two numbers are the same, and compares with
+/// it. Read again 2026-12-29 in both games.
+fn nothing(which: Which) -> (u64, &'static str) {
+    match which {
+        Which::Anno1800 => {
+            (0x1_40CA_A9D8, "f3 0f 10 1d ?? ?? ?? ?? 0f 2f d8 76 ?? 41 0f 10 87 58 03 00 00")
+        }
+        Which::Anno117 => {
+            (0x1_4339_7315, "c5 fa 10 25 ?? ?? ?? ?? c5 f8 2f e0 76 ?? c4 c1 7c 10 85 b8 0b 00 00")
+        }
+    }
+}
+
+/// None: NOT FOUND in the program.
+fn least(game: &Game) -> Option<f64> {
+    let program = Program::open(&game.exe()).ok()?;
+    let (at, pattern) = nothing(game.which);
+    let (at, code) = program.located(at, pattern)?;
+    let way = i32::from_le_bytes(code.get(4..8)?.try_into().ok()?);
+    let own = program.exactly((at + 8).checked_add_signed(way.into())?)?;
+    Some(f32::from_le_bytes(own).into())
+}
 
 /// What the game shows of a ruin.
 #[derive(Debug, PartialEq)]
@@ -96,7 +117,11 @@ pub fn of(file: &str, picks: Picks, game: &Game, roll: &dyn Fn() -> u32) -> Opti
 pub fn smokes(file: &str, game: &Game, roll: &dyn Fn() -> u32) -> Vec<Mount> {
     let ruin = game.ruins().ok().and_then(|all| all.get(&file.to_lowercase()));
     let Some(ruin) = ruin.filter(|own| !own.smokes.is_empty()) else { return Vec::new() };
-    let Some(size) = size(&Markers::read(file, game).boxes) else {
+    let Some(least) = least(game) else {
+        crate::journal::tells("NOT FOUND: when a box counts as none: no ruin has smoke");
+        return Vec::new();
+    };
+    let Some(size) = size(&Markers::read(file, game).boxes, least) else {
         crate::journal::tells(&format!("NOT FOUND: how large {file} is: its ruin has no smoke"));
         return Vec::new();
     };
@@ -106,11 +131,12 @@ pub fn smokes(file: &str, game: &Game, roll: &dyn Fn() -> u32) -> Vec<Mount> {
 /// From the middle to the sides, in X and Z: the MeshBoundingBox of the .ifo, and the BoundingBox
 /// where that is none or was left as it is made. 0x140caa9e3 to 0x140caab0c of Anno 1800,
 /// 0x143397321 to 0x143397424 of Anno 117.
-fn size(boxes: &[Marker]) -> Option<[f64; 2]> {
+/// *least*: see `nothing`.
+fn size(boxes: &[Marker], least: f64) -> Option<[f64; 2]> {
     let of = |kind: &str| boxes.iter().rfind(|own| own.kind == kind);
-    let is = |all: [f64; 3], one: f64| all.iter().all(|own| (own - one).abs() < NOTHING);
+    let is = |all: [f64; 3], one: f64| all.iter().all(|own| (own - one).abs() < least);
     let is_none = |own: &&Marker| {
-        own.half.iter().product::<f64>().abs() < NOTHING || is(own.half, 1.0) && is(own.place, 0.0)
+        own.half.iter().product::<f64>().abs() < least || is(own.half, 1.0) && is(own.place, 0.0)
     };
     let own = of("MeshBoundingBox").filter(|own| !is_none(own)).or_else(|| of("BoundingBox"));
     own.map(|own| [own.half[0], own.half[2]])
@@ -157,12 +183,12 @@ mod tests {
     #[test]
     fn the_box_of_the_mesh_counts_unless_it_is_none() {
         let whole = marker("BoundingBox", [4.0, 5.0, 6.0]);
-        let of = |half| size(&[whole.clone(), marker("MeshBoundingBox", half)]);
+        let of = |half| size(&[whole.clone(), marker("MeshBoundingBox", half)], 1e-6);
         assert_eq!(of([1.0, 2.0, 3.0]), Some([1.0, 3.0]));
         assert_eq!(of([0.0, 2.0, 3.0]), Some([4.0, 6.0]));
         assert_eq!(of([1.0; 3]), Some([4.0, 6.0])); // as the game makes it
-        assert_eq!(size(&[whole.clone()]), Some([4.0, 6.0]));
-        assert_eq!(size(&[]), None);
+        assert_eq!(size(&[whole.clone()], 1e-6), Some([4.0, 6.0]));
+        assert_eq!(size(&[], 1e-6), None);
     }
 
     #[test]

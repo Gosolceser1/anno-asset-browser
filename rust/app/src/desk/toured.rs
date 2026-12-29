@@ -245,6 +245,11 @@ impl Toured {
     }
 }
 
+/// "Palace Wing*" is each that begins so: a number that changes can stand behind it.
+fn is_called(own: &str, asked: &str) -> bool {
+    asked.strip_suffix('*').map_or(own == asked, |begins| own.starts_with(begins))
+}
+
 impl State {
     pub(super) fn begins_tour(&self) {
         if tour::is_on() {
@@ -481,7 +486,7 @@ impl State {
                     None => (rest, 1_usize),
                 };
                 let all = self.parts.borrow().clone();
-                let mut own = all.iter().filter(|own| own.is_used() && own.text == name);
+                let mut own = all.iter().filter(|own| own.is_used() && is_called(&own.text, name));
                 match own.nth(number.max(1) - 1).and_then(|own| own.does) {
                     Some(own) => {
                         unsafe { SetFocus(window) }; // as a click does (`presses`)
@@ -615,7 +620,8 @@ impl State {
                 own.iter().for_each(|own| tells(&format!("  | {own}")));
             }
             "choose" => {
-                let own = self.toured.menu.borrow().iter().find(|own| own.0 == rest).cloned();
+                let own =
+                    self.toured.menu.borrow().iter().find(|own| is_called(&own.0, rest)).cloned();
                 own.map_or_else(|| fails("the menu has no such line"), |own| self.does(own.1));
             }
             "each" => self.takes_each(rest),

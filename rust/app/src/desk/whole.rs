@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use anno_files::facts::{Facts, Line};
 use anno_files::footprints::Ground;
-use anno_files::game::Game;
+use anno_files::game::{Game, Which};
 use anno_files::whole_building::{Piece, Spots, Stand, Whole};
 use anno_files::work_area::{Area, Areas, Counted, Needed};
 
@@ -56,9 +56,9 @@ fn alone(area: &Area, areas: &Areas, game: &Game) -> Option<Counted> {
 }
 
 /// "alone: 240 of 256 tiles free, 205 needed, 100 %".
-fn productive(own: &Counted, kind: &str) -> String {
+fn productive(own: &Counted, kind: &str, which: Which) -> String {
     // A beekeeper of Anno 117 also uses some tiles with things on them (`Areas::counted`).
-    if kind == "Beehive" {
+    if which == Which::Anno117 && kind == "Beehive" {
         return "not counted: which tiles its bees use besides the free ones is not known".into();
     }
     let percent = (own.productivity * 100.0).round();
@@ -74,7 +74,7 @@ fn second(label: &'static str, own: &Piece) -> Line {
     Line { label, text, copies: Some(copies.join("\n")) }
 }
 
-fn lines(own: &Whole, counted: Option<Counted>) -> Vec<Line> {
+fn lines(own: &Whole, productivity: Option<String>) -> Vec<Line> {
     let mut found = Vec::new();
     let says = |label, text| Line { label, text, copies: None };
     if let Some(stand) = own.stands_on {
@@ -93,8 +93,7 @@ fn lines(own: &Whole, counted: Option<Counted>) -> Vec<Line> {
     }
     if let Some(area) = own.area {
         found.push(says("Work area", ground(area)));
-        let counted = counted.map(|own| productive(&own, &area.kind));
-        found.extend(counted.map(|own| says("Productivity", own)));
+        found.extend(productivity.map(|own| says("Productivity", own)));
     }
     found
 }
@@ -113,8 +112,11 @@ pub fn told_in(shelf: &Arc<Shelf>, spots: &mut Read, facts: &mut Facts) {
         return;
     };
     let own = spots.whole(guid, owners, areas);
-    let counted = own.area.and_then(|own| alone(own, areas, &shelf.game));
-    facts.lines.extend(lines(&own, counted));
+    let productivity = own.area.and_then(|area| {
+        let counted = alone(area, areas, &shelf.game)?;
+        Some(productive(&counted, &area.kind, shelf.which()))
+    });
+    facts.lines.extend(lines(&own, productivity));
 }
 
 #[cfg(test)]
@@ -142,8 +144,9 @@ mod tests {
     fn what_a_building_makes_of_its_ground_is_told() {
         let own = Counted { free: 180.5, all: 256.0, needed: 204.8, productivity: 0.881 };
         let told = "alone: 180 of 256 tiles free, 205 needed, 88 %";
-        assert_eq!(productive(&own, "Lumberjack"), told);
-        assert!(productive(&own, "Beehive").starts_with("not counted: "));
+        assert_eq!(productive(&own, "Lumberjack", Which::Anno117), told);
+        assert!(productive(&own, "Beehive", Which::Anno117).starts_with("not counted: "));
+        assert_eq!(productive(&own, "Beehive", Which::Anno1800), told);
     }
 
     /// Every building with a spot or an area says so, and nothing is said twice.

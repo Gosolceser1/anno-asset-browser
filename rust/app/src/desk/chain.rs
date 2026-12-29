@@ -190,13 +190,14 @@ fn of(chain: &Chain, (rows, row): (&[Branch], usize), which: Which, added: Added
         (row, own.many.map_or_else(|| "?".into(), short), more(own, &called))
     });
     let switches = ALL.into_iter().filter_map(|(adds, name)| {
-        let helped: Vec<String> =
-            stages.iter().filter(|own| adds.helps(own)).map(self::name).collect();
-        let hint = format!("Beside every building here that has a use for it: {}.", {
-            let mut own = helped.clone();
-            own.dedup();
-            own.join(", ")
-        });
+        let mut helped: Vec<String> = Vec::new();
+        for own in stages.iter().filter(|own| adds.helps(own)).map(self::name) {
+            if !helped.contains(&own) {
+                helped.push(own);
+            }
+        }
+        let helps = helped.join(", ");
+        let hint = format!("Beside every building here that has a use for it: {helps}.");
         (!helped.is_empty()).then(|| Switch { adds, name, is_on: adds.is_in(added), hint })
     });
     let usual = "All modules are built, all of the ground is free, and no items are used. ";
