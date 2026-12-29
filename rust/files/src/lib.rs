@@ -54,6 +54,7 @@ pub mod eye_117;
 pub mod facing;
 pub mod facts;
 pub mod fewer_sizes_117;
+pub mod field_looks_1800;
 pub mod finished_sky_117;
 pub mod filedb;
 pub mod footprints;

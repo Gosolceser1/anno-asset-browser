@@ -132,6 +132,9 @@ productivity of the building above 0? Why it is not (no goods, a full store, nob
 - NOT KNOWN in Anno 117: the other reasons for which a building does not work (0x143724df0, before its productivity) change nothing here, as the box only says when each is played.
 - The box also has a sequence that moves nothing itself but lowers the states that the shown one raises: the bakery of Anno 117 (`food_bread.cfg`: at work bits 32, at rest none) had
   no box at all, now it has both. SEEN in the window on no screen: "Neutral Idle 1 · 13.3 s · at rest", "Work Neutral 1 (default) · 13.3 s · at work".
+- **How long a sequence takes (2026-12-29, both games).** The box said the length of the timeline of the object's own file. It says now how long one waits: length / speed, and
+  the longest of all files that have that sequence, mounted ones too. The Bicycle Factory of Anno 1800 at speed 0.2 takes 36.2 s, not 7.2. At another speed than 1 are 953 files of
+  Anno 1800 and 823 of Anno 117. CHECKED for every .cfg of both games on its own (`a_sequence_says_how_long_it_takes`), and with two files that have one number.
 - That a building is shown at work when it is opened stays our choice: it has no workers and no goods to count.
 - NOT DONE: "a ship is begun" is not said in the box; the delay of 0 to 20 steps before the change; the mill standing still.
 

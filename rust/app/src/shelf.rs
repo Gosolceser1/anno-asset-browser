@@ -356,7 +356,8 @@ impl Shelf {
             let opening = cast::opening(&own.cfg, &self.game, &self.catalogue);
             (own.clone(), opening)
         };
-        let all: Vec<_> = stands.iter().map(one).collect();
+        let mut all: Vec<_> = stands.iter().map(one).collect();
+        self.lays_the_ground(&mut all);
         let mut model = Model::of_scene(&self.game, &all, picks)?;
         model.shakes = self.catalogue.shakes;
         model.thrown = self.thrown().clone();
@@ -368,6 +369,21 @@ impl Shelf {
             day.falls_on(&model.looks, &self.game);
         }
         Ok(model)
+    }
+
+    /// The quays and fences under objects side by side have one edge around them all.
+    fn lays_the_ground(&self, all: &mut [(Stand, cast::Opening)]) {
+        if all.len() < 2 {
+            return;
+        }
+        let Some(mounts) = cast::mounts(&self.game) else { return };
+        let mut there = Vec::new();
+        for (at, own) in all.iter_mut() {
+            there.push((at.cfg.as_str(), at.place(), &mut own.mounts));
+        }
+        let [told, notes] = mounts.side_by_side(&mut there, &self.game);
+        told.iter().for_each(|own| say(own));
+        notes.iter().for_each(|own| say(&format!("NOT DRAWN: {own}")));
     }
 
     /// The region that *file* is shown in, and why there.

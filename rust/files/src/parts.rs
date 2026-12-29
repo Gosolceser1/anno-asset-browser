@@ -712,7 +712,10 @@ impl Walk<'_> {
         let own = self.found.all.len();
         for mount in self.around.mounts {
             let mut hung = mount.joint.as_ref().and_then(|name| self.joint_named(name, own));
-            hung.iter_mut().for_each(|hung| hung.steps.push(mount.place));
+            if let Some(hung) = &mut hung {
+                (hung.parent, hung.scale) = (self.around.place, self.around.place.scale);
+                hung.steps.push(mount.place);
+            }
             if mount.joint.is_some() && hung.is_none() {
                 self.found.missing.push(format!(
                     "{}: joint {}",
@@ -724,10 +727,13 @@ impl Walk<'_> {
                 self.found.missing.push(mount.cfg.clone());
                 continue;
             };
+            // It goes with the object that it is put on, wherever that stands.
+            let mut place = self.around.place;
+            place.then(mount.place);
             // It is an object of its own, and stands on the ground at its own height.
-            let ground = Ground { height: mount.place.position[1], ..Ground::default() };
+            let ground = Ground { height: place.position[1], ..Ground::default() };
             let above = Above {
-                place: mount.place,
+                place,
                 ground,
                 hung: hung.into_iter().collect(),
                 whole: whole(&file),
@@ -1837,6 +1843,79 @@ const RELIEF: &str = "no colour, only relief that the game paints into the groun
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every object of both games that has something put on it: when it stands somewhere else, turned,
+    /// all of it goes along, and what hangs on a joint keeps its place there. `Place::then` stretches after it
+    /// turned, so what is stretched along one axis alone can only be near; those are counted.
+    #[test]
+    #[ignore = "needs the installed games"]
+    fn what_is_put_on_an_object_goes_with_it() {
+        let turn = [0.0, 0.6, 0.0, 0.8];
+        let at = Place { position: [40.0, 0.0, -25.0], rotation: turn, ..Place::default() };
+        for game in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(game.as_ref()).unwrap();
+            let mounts = crate::mounts::Mounts::read(&game).unwrap();
+            let mut files: Vec<_> = game.names().filter(|own| own.ends_with(".cfg")).collect();
+            files.sort_unstable();
+            let (mut objects, mut put_on, mut on_joints, mut stretched) = (0, 0, 0, 0);
+            let mut largest = [0.0_f64; 2];
+            for cfg in files {
+                let mounted = mounts.on(cfg, None, &game).all;
+                if mounted.is_empty() {
+                    continue;
+                }
+                let stands = |place| {
+                    let wish =
+                        Wish { play: Play::default(), variant: 0, ground: 0.0, random: &|| 0 };
+                    whole(
+                        cfg,
+                        &Around { mounts: &mounted, place, ..Around::default() },
+                        &wish,
+                        &game,
+                    )
+                };
+                let (alone, moved) = (stands(Place::default()), stands(at));
+                let all = |own: &Parts| -> Vec<(Place, Vec<Hung>)> {
+                    let parts = own.all.iter().map(|own| (own.place, own.hung.clone()));
+                    let effects = own.effects.iter().map(|own| (own.place, own.hung.clone()));
+                    let lamps = own.lamps.iter().map(|own| (own.place, own.hung.clone()));
+                    parts.chain(effects).chain(lamps).collect()
+                };
+                let (alone, moved) = (all(&alone), all(&moved));
+                assert_eq!(alone.len(), moved.len(), "{cfg}");
+                let mut same = |was: Place, is: Place, is_stretched: bool| {
+                    let mut wanted = at;
+                    wanted.then(was);
+                    let pairs = wanted.matrix().into_iter().zip(is.matrix());
+                    let off = pairs.map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+                    assert!(is_stretched || off < 1e-9, "{cfg}: {off}, {was:?} became {is:?}");
+                    largest[usize::from(is_stretched)] =
+                        largest[usize::from(is_stretched)].max(off);
+                };
+                for ((was, hung_was), (is, hung_is)) in alone.iter().zip(&moved) {
+                    let uneven = |own: [f64; 3]| own.iter().any(|one| (one - own[0]).abs() > 1e-9);
+                    let mut steps = hung_was.iter().flat_map(|own| &own.steps);
+                    let is_stretched = uneven(was.scale) || steps.any(|own| uneven(own.scale));
+                    stretched += usize::from(is_stretched);
+                    same(*was, *is, is_stretched);
+                    assert_eq!(hung_was.len(), hung_is.len(), "{cfg}");
+                    hung_was
+                        .iter()
+                        .zip(hung_is)
+                        .for_each(|(a, b)| same(a.parent, b.parent, is_stretched));
+                }
+                objects += 1;
+                put_on += mounted.len();
+                on_joints += mounted.iter().filter(|own| own.joint.is_some()).count();
+            }
+            println!(
+                "{:?}: {objects} objects, {put_on} put on, {on_joints} on joints, {stretched} parts \
+                 stretched, off by {largest:?} at most",
+                game.which
+            );
+            assert!(objects > 0);
+        }
+    }
 
     /// Reads the installed Anno 1800: ground pictures that are not drawn are told, one line for each.
     #[test]
