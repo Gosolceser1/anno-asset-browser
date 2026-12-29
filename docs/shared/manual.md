@@ -448,7 +448,7 @@ In Blender, set the add-on's **rda path** to the extracted folder and point it a
 
 The browser also has a **Folder** dropdown built from the archive's real folders;
 type a part of a name and press ↓ to see only what fits. Choosing
-`data/.../maps`, picking **More > What Extract saves > Only its pictures** and pressing **Export images** writes only that DDS tree and converts it:
+`data/.../maps`, picking **More > What Extract saves > Only its images** and pressing **Export images** writes only that DDS tree and converts it:
 
 ```bat
 scripts\windows\rda-extract.cmd --game 117 --out D:\Anno117-Textures --include "data/base/graphics/celtic/buildings/ornaments/fields/celtic_garden_01/maps/" --ext dds --convert-to png --delete-dds
@@ -826,7 +826,7 @@ The other tabs:
 **Keyboard**: `Ctrl+K` find anything, `Ctrl+F` search the asset list, `Ctrl+B` show or hide it,
 `Ctrl+D` make the object a favorite, `Alt+Left` and `Alt+Right` previous and next object,
 `F5` extract everything, `F6` trial run, `F7` check the game files, `F8` patched files,
-`F9` folder sizes, `F1` this README, `Ctrl+O` choose the game folder, `Alt+F` menu (`Alt+R/V/H` its extract,
+`F9` folder sizes, `F1` the manual on GitHub, `Ctrl+O` choose the game folder, `Alt+F` menu (`Alt+R/V/H` its extract,
 appearance and help parts), `Ctrl+Q` quit.
 `Tab` and `Shift+Tab` reach every control, the timeline too. `?`, or *Help → Keyboard shortcuts* in the ☰ menu,
 lists all keys, those of the 3D view included.
