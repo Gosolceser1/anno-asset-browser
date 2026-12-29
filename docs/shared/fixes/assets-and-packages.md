@@ -342,8 +342,8 @@ what the assets say, and `Rules::piece(guid, files, spots, game)` all of it for 
   Coast;NormalLand, 7 Water;Coast;NormalLand, 2 MarshStatic), and `CanBeBuildOnAreasWithState` (832 FullyClaimed).
 - `BuildingModule/PlazaSize`: above 0 many are laid in one go ("allows drag build of farmfields", says the game's own description in Anno 1800). What the number means is
   not looked up. The fields of Anno 117 with a drawn border have no tiles of their own: their 609 pieces are put in by the game.
-- CHECKED with all farms that the games ship (`the_farms_of_the_games_stand_on_one_grid`): Anno 1800 1,972 modules and Anno 117 1,170 on one grid with their building, none
-  on another. Two fields of a corn farm of `scenario03_l_04` stand in the place of another one: the file has them twice. The modules look the same after half
+- CHECKED with all farms that the games ship (`the_farms_of_the_games_stand_on_one_grid`): Anno 1800 826 modules (1,972 until 2026-12-29, with the fields of a stamp counted
+  for each farm) and Anno 117 1,170 on one grid with their building, none on another. Two fields of a corn farm of `scenario03_l_04` stand in the place of another one: the file has them twice. The modules look the same after half
   a turn, so which way round is checked with the lopsided buildings of all maps: on another building stand 5 of 238 in Anno 1800 and 57 of 689 in Anno 117; turned the other way it
   would be 14 and 470. Why those 5 and 57 do is not looked up.
 - **"May this module stand here, and if not, why" (2026-12-29, for the window's "Lay out", W20)**: `rust/files/src/plot.rs`. `Plot::new` once for a building (slow, reads the .ifo of each look), then
@@ -371,13 +371,15 @@ what the assets say, and `Rules::piece(guid, files, spots, game)` all of it for 
     - CHECKED: in the farms that the games ship, all 791 modules of Anno 1800 whose building has no radius hang on it; in Anno 117 all shipped farms have a radius, so there the rule rests on the exe alone.
   - **UNKNOWN: a limit of 0.** properties-toolone.xml says "set to 0 for unlimited modules" for `ModuleLimits`; the place in the exe that compares was not read. Then `refuses` says "not known", never "full".
   - CHECKED: all farms that the games ship, laid piece by piece: 826 pieces in Anno 1800 and 1,345 in Anno 117 (173 of them slanted) may stand as they do, none is refused once its neighbours lie there, 8 slanted ones at the edge are unknown.
-    Every file of an owner or a module that names a ground takes a whole rectangle. No shipped farm has straight and slanted pieces together: that is tested with made-up ones only.
+    Every file of an owner or a module that names a ground takes a whole rectangle. Of 828 modules of Anno 1800 two are in the file twice, so 826 are laid; of 1,353 in Anno 117 1,172 are straight on the map and 181 slanted (173 and the 8).
+    WRONG, 2026-12-29: "no shipped farm has straight and slanted pieces together". Four of Anno 117 have: two marsh farms for aurochs (8 straight and 2 slanted modules),
+    one for sheep (3 slanted ones at a straight building) and one for pigs (2 straight ones at a slanted building). None of their pieces is refused.
 - **The slanted grid and the radius, built since 2026-12-28 (job 104)**: `rust/files/src/placement.rs`, both read in the exe of the game; the formulas stand at its head.
   `Placement::slanted` tells what a piece of Anno 117 takes when it stands an eighth of a turn to the map, and on which of the two grids (`AllowAQ00`: its first corner on
   a crossing of the tiles; `AllowAQ10`: in the middle of one). `Placement::reach` and `is_near` tell how far a module may be from its building, in tiles: Anno 1800 asks
   for at least half of its tiles inside, Anno 117 adds half the longer side of the largest module and asks for the middle one.
 - CHECKED with the farms the games ship (`the_farms_of_the_games_stand_as_their_games_allow`): 828 modules of Anno 1800 (1,974 until 2026-12-29, with the fields of a stamp counted for each farm) and 1,170
-  straight ones of Anno 117 are all near enough; the 260 pieces of the slanted farms (145 on the one grid, 115 on the other) have their corner exactly on it, none
+  straight ones at the straight farms of Anno 117 are all near enough; the 260 slanted pieces of the slanted farms (84 buildings and 176 modules; 145 on the one grid, 115 on the other) have their corner exactly on it, none
   on another. Not told apart by any shipped asset: which grid is which (each allows both or neither), so that rests on the exe alone.
 - OPEN: how a slanted module of Anno 117 counts for the radius at its edge (its rectangle comes from 0x14a171ec0, not read again); the harbour of `AllowModulesInSameHarbor`, which
   needs a map.
