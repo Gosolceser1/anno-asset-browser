@@ -280,6 +280,19 @@ borders of the drawn fields.
 - NOT KNOWN: which quarter of a tile each of its four bits is, and which pieces the game puts into a drawn field (job 97). The 6 cattle modules of
   `scenario03_storyisland_04` name no building and no building names them, so they are left out.
 
+**From saved games (F35, 2026-12-28).** Yes: `layouts::saved(file, owners)` reads a player's own save (`.a7s`, `.a8s`) with the reader that
+was made for the cities of Anno 117, and gives the same `Layout`s. Nothing in the window calls it yet.
+
+- CHECKED with the 33 saves on this computer, read only (sizes and times of the files unchanged): all are read, 0.8 s each in Anno 1800
+  (40,000 objects) and 0.08 s in Anno 117. No object number stands twice, every module that is named is there, and every one has its file.
+- Anno 1800, 29 saves: up to 24 buildings of 5 kinds in one, 9 kinds in all: grain, hop, potato, sheep, pig, cotton, hibiscus and goat farm, and the
+  heavy industry of the New World. Except for the potato farm none of these is in a shipped layout.
+- Anno 117, 4 small saves: no building with modules in them. Only the shipped cities show that this works for Anno 117.
+- A save holds the buildings of all who play in it. Whose a building is, is not told; nobody has looked for it.
+- No palace, zoo or museum was in these saves: not seen yet, though they name modules in the same way (`ModuleOwner`).
+- NOT done: finding the saves by itself (they lie below `accounts` in the folder that each game has in the user's documents), and choosing among
+  several layouts of one building.
+
 ## Which ground a building works on, and its trees (F33, 2026-12-28)
 
 A woodcutter needs trees around it, a beekeeper a meadow. `work_area.rs` in `rust/files` tells for each such

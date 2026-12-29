@@ -21,6 +21,7 @@
 //! `Variation` is taken as the place in the list of looks of the asset (INFERRED: no number in any
 //! layout is larger than its list).
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::OnceLock;
 
 use crate::archive::inside;
@@ -359,6 +360,18 @@ pub fn cities(game: &Game, owners: &Owners) -> Vec<Layout> {
     files.iter().filter_map(own).flatten().collect()
 }
 
+/// The buildings with their modules in a saved game (`.a7s`, `.a8s`), whoever laid them. *owners*
+/// are those of the game that wrote it. The file is only read, never changed.
+pub fn saved(file: &Path, owners: &Owners) -> Result<Vec<Layout>, String> {
+    let from = file.display().to_string();
+    let told = |problem: &str| format!("{from}: {problem}");
+    let packed = std::fs::read(file).map_err(|problem| told(&problem.to_string()))?;
+    let data = member(&packed, CITY_DATA).ok_or_else(|| told("no saved game in it"))?;
+    let data = inflate_all(&data).ok_or_else(|| told("does not unpack"))?;
+    let own = standing(&data).ok_or_else(|| told("not in the form of a saved game"))?;
+    Ok(own.layouts(&from, owners))
+}
+
 /// Anno 1800: the farms of the finished islands. No map of Anno 117 has one.
 pub fn islands(game: &Game, owners: &Owners) -> Vec<Layout> {
     if game.which != Which::Anno1800 {
@@ -455,6 +468,40 @@ mod tests {
             without.iter().for_each(|own| println!("    without: {} {}", own.guid, own.name));
             let expected = if game.which == Which::Anno1800 { 8 } else { 21 };
             assert_eq!(kinds.len(), expected);
+        }
+    }
+
+    /// Told are numbers and kinds, never where the files lie or what they are called.
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES, and saved games of the same order: ANNO_SAVES"]
+    fn saved_games_have_what_their_player_laid() {
+        let games = std::env::var("ANNO_GAMES").unwrap();
+        let saves = std::env::var("ANNO_SAVES").unwrap();
+        for (folder, saves) in games.split(';').zip(saves.split(';')) {
+            let game = Game::open(Path::new(folder)).unwrap();
+            let owners = Owners::read(&game).unwrap();
+            println!("{:?}", game.which);
+            let mut kinds = HashSet::new();
+            for (at, file) in saves.split('|').enumerate() {
+                let clock = Instant::now();
+                match saved(Path::new(file), &owners) {
+                    Ok(own) => kinds.extend(check(&owners, &own, &format!("save {at}"), clock)),
+                    Err(_) => println!("  save {at}: not read"),
+                }
+                let packed = std::fs::read(file).unwrap();
+                let data = inflate_all(&member(&packed, CITY_DATA).unwrap()).unwrap();
+                let own = standing(&data).unwrap();
+                let named = || own.objects.values().flat_map(|own| &own.modules);
+                let lost = named().filter(|one| !own.objects.contains_key(one)).count();
+                println!(
+                    "    {} objects, {} numbers twice, {} modules named, {lost} of them lost",
+                    own.objects.len(),
+                    own.double,
+                    named().count()
+                );
+            }
+            let name = |own: &&Owner| kinds.contains(&own.guid);
+            owners.all.iter().filter(name).for_each(|own| println!("  {} {}", own.guid, own.name));
         }
     }
 
