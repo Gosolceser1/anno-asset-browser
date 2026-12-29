@@ -249,7 +249,7 @@ pub fn reads(asked: &Receiver<Asked>, reporter: &Reporter) {
             What::Needs { deep } => Ok(needs(&shelf, &file, deep)),
             What::Changes => changes(&shelf, &file),
         }));
-        let broke = |_| Err("the program met something in it that it did not expect".to_string());
+        let broke = |_| Err("the app met something in it that it did not expect".to_string());
         let read = read.unwrap_or_else(broke).unwrap_or_else(|why| Read {
             about: String::new(),
             text: format!("{UNREAD}: {why}"),
