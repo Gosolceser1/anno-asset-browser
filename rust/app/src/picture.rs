@@ -588,6 +588,7 @@ impl Scene {
         // In slow motion all that moves by itself is as slow as the pieces.
         let pace = self.show.as_ref().map_or(1.0, |own| own.runs(own.gone(now)));
         let pace = if self.rests { 0.0 } else { pace * f64::from(self.wishes.pace) / 100.0 };
+        self.model.pace = pace;
         if self.clouds.is_empty() {
             self.takes_wind();
         }

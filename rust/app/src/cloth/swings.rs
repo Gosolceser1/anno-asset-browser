@@ -1,6 +1,12 @@
 //! Steps the cloth in a thread of its own. The picture asks for the next step and takes the one
 //! before it: a picture late, which nobody sees, and no picture waits. While a step takes longer
 //! than a picture, the next one covers the time of both, as the games do with a slow picture.
+//!
+//! In slow motion, which is ours, it still goes on by the time of whole pictures, and what is seen
+//! glides from one step to the next (`Glides`): the games push a particle once in a step but
+//! straighten its edges as often in a short step as in a long one, so that sails in many tiny steps
+//! hang flat. The time of a step in Anno 1800: that of the picture, whole milliseconds, at most 66
+//! (0x141d864af).
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 
@@ -390,9 +396,47 @@ impl Drawn {
     }
 }
 
+/// From what was seen to the last step, in slow motion.
+#[derive(Default)]
+struct Glides {
+    from: Ready,
+    to: Ready,
+    /// How long that step was; 0: time runs as always, and the last one is seen as it is.
+    long: f64,
+}
+
+/// Those numbers of a corner are mixed: its place and its normal. Others can be packed.
+const MIXED: [std::ops::Range<usize>; 2] = [0..3, 5..8];
+
+impl Glides {
+    /// What is seen at that *share* of the way, 0 to 1.
+    fn at(&self, share: f64, drawn: &mut [Drawn]) {
+        let mix = |a: f64, b: f64| a + (b - a) * share;
+        let ways = self.from.iter().zip(&self.to);
+        for (own, ((from, starts), (to, ends))) in drawn.iter_mut().zip(ways) {
+            let each = own.each;
+            let corners = own.now.chunks_exact_mut(each);
+            let ways = from.chunks_exact(each).zip(to.chunks_exact(each));
+            for (now, (from, to)) in corners.zip(ways) {
+                now.copy_from_slice(to);
+                for at in MIXED.into_iter().flatten().filter(|&at| at < each) {
+                    now[at] = mix(from[at].into(), to[at].into()) as f32;
+                }
+            }
+            own.points.clone_from(ends);
+            for (now, from) in own.points.iter_mut().zip(starts) {
+                for (now, from) in now.iter_mut().flatten().zip(from.iter().flatten()) {
+                    *now = mix(*from, *now);
+                }
+            }
+        }
+    }
+}
+
 pub struct Swings {
     asks: Sender<Wanted>,
     ready: Receiver<Ready>,
+    glides: Glides,
     /// It has not answered yet, and so many seconds wait since.
     works: bool,
     waits: f64,
@@ -418,12 +462,13 @@ impl Swings {
         // But not one of the times: that has to be as in the window.
         let has = |word: &str| std::env::args().any(|own| own == word);
         let is_check = has("--check") && !has("--times");
-        Self { asks, ready, works: false, waits: 0.0, is_check, is_folded }
+        let glides = Glides::default();
+        Self { asks, ready, glides, works: false, waits: 0.0, is_check, is_folded }
     }
 
     pub fn go(
         &mut self,
-        seconds: f64,
+        [seconds, whole]: [f64; 2],
         wind: [f64; 2],
         seen: Option<([f64; 3], f64)>,
         (stands, felt): (Vec<Option<Carry>>, Vec<Option<Felt>>),
@@ -431,8 +476,10 @@ impl Swings {
         damage: u8,
     ) {
         self.waits += seconds;
-        if !self.works {
+        let is_slow = seconds < whole;
+        if !self.works && (!is_slow || self.waits >= whole) {
             let seconds = std::mem::take(&mut self.waits);
+            self.glides.long = if is_slow { seconds } else { 0.0 };
             let wanted = Wanted { seconds, wind, seen, felt, stands, carries, damage };
             self.works = self.asks.send(wanted).is_ok();
         }
@@ -443,8 +490,23 @@ impl Swings {
         let waits = self.is_check || std::mem::take(&mut self.is_folded);
         let ready =
             if waits && self.works { self.ready.recv().ok() } else { self.ready.try_recv().ok() };
+        let is_slow = self.glides.long > 0.0;
+        if let (true, Some(to)) = (is_slow, &ready) {
+            let seen = |(own, (now, _)): (&Drawn, &(Vec<f32>, _))| {
+                (own.now[..now.len()].to_vec(), own.points.clone())
+            };
+            self.glides.from = drawn.iter().zip(to).map(seen).collect();
+        }
+        self.works &= ready.is_none();
+        if is_slow {
+            self.glides.to = ready.unwrap_or(std::mem::take(&mut self.glides.to));
+            // While the next step is on its way, the last one is over.
+            let share = if self.works { 1.0 } else { self.waits / self.glides.long };
+            self.glides.at(share.min(1.0), drawn);
+            return true;
+        }
         let Some(ready) = ready else { return false };
-        self.works = false;
+        self.glides = Glides::default();
         for (own, (now, points)) in drawn.iter_mut().zip(ready) {
             own.now[..now.len()].copy_from_slice(&now);
             own.points = points;

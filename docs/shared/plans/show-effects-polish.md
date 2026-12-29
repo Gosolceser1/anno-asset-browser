@@ -1189,3 +1189,11 @@ high pieces were. Smoke of a ruin is no fire of ours: "Burning down" keeps its o
   Open, not built: hand each round only the triangles of the pieces that it draws. No look changes by that; the owner is `drawing`.
 - **The first plan after a new version stutters**: 0.9 s (Anno 1800) and 3.3 s (Anno 117) for one picture, once; the graphics driver makes a shader ready and keeps it. The next start had at
   most 16 ms in Anno 1800, 101 ms in Anno 117. Open: make these shaders ready early, as `early_pictures.rs` does for others (`drawing`).
+- **Sails went flat in slow motion** (job S16, 2026-12-29; found by the main chat in the still of the clipper). Not the show and not the distance of the camera: in slow motion, which is ours, the cloth was
+  stepped by the sliver of time of each picture. A particle is pushed by `way * seconds` in a step, but its edges are straightened as many times in a short step as in a long one
+  (each pass by `ease ^ (ease_rate * seconds)`), so many tiny steps pull a sail flat. The clipper's 15 sails, how far they belly at 60 pictures a second: 0.38 m; at a tenth of the speed about half of it,
+  at a fiftieth about a third. The slider for the speed did the same. The game gives its cloth whole pictures: whole milliseconds, at most 66 (Anno 1800, `0x141d864af`, `min(frame ms, 66)`, read
+  2026-12-29; found again by its bytes, `b8????????488bcf443bf8` at `0x141d864a0` in `rules_1800.rs`, where our program reads the 66). Now a slow show steps it by whole pictures too and glides from one step to
+  the next (`Glides` in `app/src/cloth/swings.rs`): 0.38 to 0.40 m at 0.3, 0.1 and 0.02 of the speed, and no leap. Tests for each game: `sails_of_anno_1800_stay_full_in_slow_motion` and
+  `sails_of_anno_117_stay_full_in_slow_motion`. `ship_02` of Anno 117: 1.16 to 1.30 m, 1.32 at full speed.
+  At 34 s of "Shelled from far away", in the blast, the sails are slacker than at 30 s: probably the air that the blast pushes at them (`air.rs`), NOT proven. At 160 pictures a second the steps are short too, in the games as here: left as it is.

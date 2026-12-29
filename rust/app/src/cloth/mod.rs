@@ -26,6 +26,8 @@ const SMOOTH: f64 = 0.06;
 const MOST: f64 = 18.0;
 /// Metres a second: a torn cloth that goes no faster along any axis has landed.
 const SLOW: f64 = 0.3;
+/// Slower than that share of its pace no time runs, but when it stands still.
+const LEAST: f64 = 1e-3;
 const AXES: [[f64; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
 
 /// The blasts of a show, and the second that it is in.
@@ -56,6 +58,8 @@ pub struct Cloths {
     seen: Option<([f64; 3], f64)>,
     /// How much of its hit points the object lost, 0 to 1: that makes cloth dark and full of holes, and tears it off.
     pub wear: f64,
+    /// How fast time runs, 1 for as always.
+    pub pace: f64,
     hurt: Option<Hurt>,
 }
 
@@ -129,6 +133,7 @@ impl Cloths {
             camera,
             seen: None,
             wear: 0.0,
+            pace: 1.0,
             hurt,
         })
     }
@@ -177,6 +182,7 @@ impl Cloths {
             let felt = self.feels(gone, air);
             let damage = self.hurt.map_or(0, |own| own.byte(self.wear));
             let feels = (self.stands.clone(), felt);
+            let gone = [gone, gone / self.pace.clamp(LEAST, 1.0)];
             self.swings.go(gone, wind, self.seen, feels, self.carries(), damage);
         }
         if self.swings.fetch(&mut self.drawn) {
