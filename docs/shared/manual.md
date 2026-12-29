@@ -399,9 +399,12 @@ An unknown word stops it before anything is written.
 | `layers <file>`, `versions <file>` | every archive that has the file; what changed from one to the next |
 | `sizes [depth] [how many]`, `profiles` | which folders are large; what each selection takes |
 | `folder <extracted folder>` | whether it is the same as the game. `--quick`: names and sizes only. `--report <file>`: every difference |
-| `folders <old> <new>` | what differs between two extracted folders |
+| `folders <newer> <older>` | what is new, changed or gone between two extracted folders; the newer one first |
 | `overwrites <page.html>` | the page about what later archives replace |
 | `lost` | files that are named and not shipped |
+| `glb <cfg or scene> <to>` | saves that object, or a kept scene, as a GLB file |
+
+There are more questions than these: `--ask` with a word that it does not know lists them all.
 
 `find`, `sizes` and `folder` take the same words for a choice of files as `--extract`:
 
