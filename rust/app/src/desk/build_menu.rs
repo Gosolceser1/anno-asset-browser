@@ -115,7 +115,10 @@ pub fn places(menu: &Menu) -> HashMap<i64, usize> {
 /// Read it beside the window.
 pub fn reads(shelf: Arc<Shelf>, reporter: Reporter) {
     std::thread::spawn(move || {
+        let begun = std::time::Instant::now();
         let own = Menu::read(&shelf.game).map(Arc::new);
+        let took = begun.elapsed();
+        crate::journal::tells(&format!("build menu of {:?} read in {took:.0?}", shelf.which()));
         reporter.tell(News::BuildMenu(shelf, own));
     });
 }
@@ -339,7 +342,12 @@ pub mod tests {
     fn every_building_of_both_menus_can_be_opened() {
         for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
             let shelf = Shelf::read(std::path::Path::new(folder)).unwrap();
+            let clock = std::time::Instant::now();
             let menu = Menu::read(&shelf.game).unwrap();
+            println!("{:?}: read in {:.0?}", shelf.which(), clock.elapsed());
+            let clock = std::time::Instant::now();
+            let menu = Menu::read(&shelf.game).map(|_| menu).unwrap();
+            println!("  again in {:.0?}", clock.elapsed());
             for region in &menu.regions {
                 let clock = std::time::Instant::now();
                 let all = rows(region);

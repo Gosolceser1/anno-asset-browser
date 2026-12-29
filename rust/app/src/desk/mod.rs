@@ -1226,6 +1226,10 @@ impl Desk {
             _ if key == usize::from(b'R') && state.laying.is_on() => {
                 state.does(Does::Plot(plot::Act::Turns));
             }
+            _ if key == usize::from(b'V') && state.laying.is_on() => {
+                let by = if is_held(SHIFT) { -1 } else { 1 };
+                state.does(Does::Plot(plot::Act::Looks(by)));
+            }
             _ if key == usize::from(b'T') && state.now.get().is_exploded => {
                 state.does(Does::Turntable);
             }
@@ -2836,6 +2840,7 @@ impl State {
 
     /// Show that; it is read in another thread.
     fn shows(&self, own: Option<Chosen>) {
+        self.is_owed.set(false); // what a search still owes may not take the place of this
         if own.is_none() {
             if let Some(why) = self.list.why_not() {
                 self.say(why);
