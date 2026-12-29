@@ -47,16 +47,16 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 
 ## drawing
 
-- [ ] **D3 Mend the largest part that D2 found**, one mend a commit. The half-done "window stays alive" of the optimizations chat is
+- [x] **D3 Mend the largest part that D2 found**, one mend a commit. The half-done "window stays alive" of the optimizations chat is **Done 2026-12-28: merged e1f980d (one step of the Hippodrome 0.9 s to 0.05 s, opens about 9 % sooner); a third mend (simpler meshes on all cores) waits for checks.**
   a lead (its base was v0.0.12), not code to lay on. Check: D2's table before and after; `checks`'s leak run shows no growth.
-- [ ] **D4 The water of an object as the game's shader draws it** (user: is it one water reused everywhere?). The differences are
+- [x] **D4 The water of an object as the game's shader draws it** (user: is it one water reused everywhere?). The differences are **Done 2026-12-28: merged e1f980d.**
   listed at the end of `ANNO117-OCEAN.md` (6) and of `ANNO1800-WATER-ENGINE-MAP.md` (4) under `docs/`. Mend them one by one, each game
   from its own shipped shader. Check: 4K pictures without a window of three waters a game, two sides each, with numbers read back
   from the picture. NOT part of it: the open sea under ships (the user has not decided).
 - [ ] **D5 The Hippodrome turns at 38 to 47 pictures a second** on the 160 Hz screen (renderer chat, 18:43, `performance.md`). Where
   the time of one picture goes (program and card, pass by pass), with `--turns`, no window on a screen; mend the largest part. Check:
   the numbers before and after, and `what_leaving_out_saves` in 4K too (never measured there).
-- [ ] **D6 V-sync is one switch now and was never seen in a window.** A tour on no screen that flips it and reads the line of the
+- [x] **D6 V-sync is one switch now and was never seen in a window.** A tour on no screen that flips it and reads the line of the **Done 2026-12-28: merged ea2ce4d (on 160.0, off about 181 pictures a second, on no screen; a real screen not checked).**
   pace. The tour is yours; the menu (`desk/`) is `window`'s.
 - [ ] **D7 Your docs and notes, sorted (user, 2026-12-28: "make sure every notes and all docs are polished and orginized").**
   Goal: a reader finds in each of your docs what holds today without reading it whole. In each file of `docs/` that your jobs wrote
@@ -65,7 +65,7 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   No decoded fact is reworded, no file moved or renamed (others point at the paths). Your `notes` folder as section 7 of AGENTS.md
   says: text only, named by subject, a `README.md`, the answered ones gone, pictures out. Beside your other jobs, a file a commit;
   needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
-- [ ] D8 (2026-12-28): draw a building with its fields and modules where the game ships the layout (files' `Layouts::of`), both games. D9, after files' F33: the work area of a building as the game's grid, then the trees the data names in it.
+- [x] D8 (2026-12-28): draw a building with its fields and modules where the game ships the layout (files' `Layouts::of`), both games. D9, after files' F33: the work area of a building as the game's grid, then the trees the data names in it. **Done 2026-12-28: D8 and D9 merged ea2ce4d. Open: the trees of Anno 117 (job 103 confirmed by checks), fields.rs:67 reads the layouts anew at each opening.**
 
 ## shows
 
@@ -76,7 +76,7 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   No decoded fact is reworded, no file moved or renamed (others point at the paths). Your `notes` folder as section 7 of AGENTS.md
   says: text only, named by subject, a `README.md`, the answered ones gone, pictures out. Beside your other jobs, a file a commit;
   needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
-- [ ] S13 (2026-12-28): sails that the wind pushes: why the clipper's lower sails and stern sail stay flat; the mend after DeepSeek's job 99.
+- [w] S13 (2026-12-28): sails that the wind pushes: why the clipper's lower sails and stern sail stay flat; the mend after DeepSeek's job 99. **Ready 2026-12-28: 601b13d, OK by checks, tests alone pass; merged when checks has tested all branches together. Picture: reports/screenshots/shows/clipper_sails_full_and_taken_in_1800.png.**
 
 ## files
 
@@ -109,11 +109,11 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   says: text only, named by subject, a `README.md`, the answered ones gone, pictures out. Beside your other jobs, a file a commit;
   needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
 - [ ] F27 finding the games, also from the folder above or inside (`def6575`, waits for `checks`); F29 find by the name on screen (`51cc48a`, waits for `checks`); F28 the showpieces of the front page read whole (done by `--ask object`, pictures open).
-- [ ] **F30 Buildings with what belongs to them (user, 2026-12-28: "everyfarm has farmfields and every building that have extensions ... are missing").** (a) what each `ModuleOwner` owns, both games apart; (b) layouts the game ships; (c) the rule of laying them only after DeepSeek's jobs 96 and 97 are confirmed.
-- [ ] **F31 An object's animation is the timelines of all its files (user, 2026-12-28, the Anniversary Rocket: the box offers "Idle, Walk, Work" of 0.7 s, no firework).** (a) where `plays.rs` takes the list and the length from, and what the view does with a mounted file whose timeline is longer; (b) how many objects of each game get them from a mounted file; (c) the names for 1000, 2000, 3000 on what is no person. The rule itself: DeepSeek's job 98, built only when confirmed.
-- [ ] F32 (2026-12-28): every mounted file is asked for the list and the sounds of its timeline. F33: a building's work area (tiles in its radius) and the trees its data names, both games.
-- [ ] F34 (2026-12-28): the game's build menu as a tree from the game data (region, tier, category, buildings, icons), each game apart.
-- [ ] F35 (2026-12-28): findings first: can the placed buildings and modules be read from a savegame of each game (the shipped ones first, then the player's own, read only, never changed), as `Layouts` gives them from stamps.
+- [x] **F30 Buildings with what belongs to them (user, 2026-12-28: "everyfarm has farmfields and every building that have extensions ... are missing").** (a) what each `ModuleOwner` owns, both games apart; (b) layouts the game ships; (c) the rule of laying them only after DeepSeek's jobs 96 and 97 are confirmed. **Done 2026-12-28: readers merged (owners, layouts, saved games d4ad570, footprints bf271b4); drawn by D8.**
+- [w] **F31 An object's animation is the timelines of all its files (user, 2026-12-28, the Anniversary Rocket: the box offers "Idle, Walk, Work" of 0.7 s, no firework).** (a) where `plays.rs` takes the list and the length from, and what the view does with a mounted file whose timeline is longer; (b) how many objects of each game get them from a mounted file; (c) the names for 1000, 2000, 3000 on what is no person. The rule itself: DeepSeek's job 98, built only when confirmed. **2026-12-28: mounted files play the object's sequence, both games (merged ea2ce4d); the bar's true length waits for checks (one line in model.rs, decided by main).**
+- [x] F32 (2026-12-28): every mounted file is asked for the list and the sounds of its timeline. F33: a building's work area (tiles in its radius) and the trees its data names, both games. **Done 2026-12-28: F32, F33 merged df24e17.**
+- [x] F34 (2026-12-28): the game's build menu as a tree from the game data (region, tier, category, buildings, icons), each game apart. **Done 2026-12-28: merged df24e17.**
+- [x] F35 (2026-12-28): findings first: can the placed buildings and modules be read from a savegame of each game (the shipped ones first, then the player's own, read only, never changed), as `Layouts` gives them from stamps. **Done 2026-12-28: merged d4ad570 (33 saves read, none changed).**
 
 ## window
 
@@ -126,13 +126,13 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   No decoded fact is reworded, no file moved or renamed (others point at the paths). Your `notes` folder as section 7 of AGENTS.md
   says: text only, named by subject, a `README.md`, the answered ones gone, pictures out. Beside your other jobs, a file a commit;
   needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
-- [ ] W12 (2026-12-28): the first start of a stranger who unpacked the release zip: no game, one game, no Blender, no rdm4/texconv, old settings; what the window says in each case, and the mend.
-- [ ] W13: Help has the manual, "Report a problem" (the issue form) and the releases page.
-- [ ] W14: one voice in every menu, dialog, hint and message; a list first, then one commit.
+- [x] W12 (2026-12-28): the first start of a stranger who unpacked the release zip: no game, one game, no Blender, no rdm4/texconv, old settings; what the window says in each case, and the mend. **Done: in v0.0.16.**
+- [x] W13: Help has the manual, "Report a problem" (the issue form) and the releases page. **Done: in v0.0.16.**
+- [x] W14: one voice in every menu, dialog, hint and message; a list first, then one commit. **Done: in v0.0.16; leftover texts merged b32ff35.**
 - [w] After F31 and job 98: the Animation box offers what the object itself has, with its true length (the main chat writes the job then).
-- [ ] W15 (2026-12-28): a switch "with its fields and modules", greyed with a hint where no layout is shipped; never waits on the window's thread.
-- [w] W16 (2026-12-28): the game's build menu as a second way to browse; waits for files' F34.
-- [ ] W17 (2026-12-28): the game's time bar: a one-step button, the time of day as a clock one can set, and a day that runs by itself at the game's pace.
+- [x] W15 (2026-12-28): a switch "with its fields and modules", greyed with a hint where no layout is shipped; never waits on the window's thread. **Done 2026-12-28: merged b32ff35, connected by W18 (ea2ce4d).**
+- [x] W16 (2026-12-28): the game's build menu as a second way to browse; waits for files' F34. **Done 2026-12-28: merged d3f0960; the icon bar with the chain graph is being built.**
+- [>] W17 (2026-12-28): the game's time bar: a one-step button, the time of day as a clock one can set, and a day that runs by itself at the game's pace. **2026-12-28: the one-step button merged b32ff35; the clock and the running day wait for drawing's D10; the speeds for files' reader b603d1e.**
 
 ## checks
 
@@ -167,7 +167,7 @@ Chat: c1588313-3f7a-40af-82a7-b195e072e416
   4. Release page: v0.0.15 is out and its zip tested unpacked. Open, the user's: a licence; rdm4 and texconv in the zip.
   5. Docs: one entry page (`docs/README.md`), contents lists in 49 long docs, 0 dead links; each helper sorts its own (D7, W11, C11 in, S11, F26 open).
   6. A real window screenshot: needs a visible window, which the user closed until he says.
-- [w] v0.0.16: built from `main` 002ed93 (2026-12-28, 03:09; copy in my scratch `data/v16`). Gate on that file: camera 121 shows and shots,
+- [x] v0.0.16: built from `main` 002ed93 (2026-12-28, 03:09; copy in my scratch `data/v16`). Gate on that file: camera 121 shows and shots, **INSTALLED and released 2026-12-28, about 21:15 (tag v0.0.16 on b0e56c6; leak runs +2.81 and -2.68 MB an opening beside other runs, checks +0.79 on the mend).**
   0 leaps (passed); pictures of six objects, looked at (passed); window's 40 tours, no fault of the program (passed); leaks FAILED: +5.75 MB
   an opening over 28, +3.9 over 98. Cause found by `drawing`: D3 starts new threads with a card context for each opening (+3.31 against
   +0.26 with lasting threads). Waits for that mend as one commit, read by `checks`; then rebuild, the whole gate again, install.
@@ -183,8 +183,8 @@ Chat: c1588313-3f7a-40af-82a7-b195e072e416
 - [?] The ice floe: mend it, or as shipped (default: as shipped; F4 brings the facts).
 - [?] Which of the new shows found in the game files to build.
 - [?] Test windows on a screen again (the user closed them on 2026-12-27, 18:48).
-- [w] The lumberjack's trees (user, 2026-12-28: yes, queue them): F33 and D9 given; felling and growing back wait for DeepSeek's job 100.
-- [w] The build menu (user, 2026-12-28: yes, queue the menu): F34 given, W16 after it. The building plot on the grid is the step after: not a job yet; it needs the module rules of DeepSeek's jobs 96 and 97.
+- [x] The lumberjack's trees (user, 2026-12-28: yes, queue them): F33 and D9 given; felling and growing back wait for DeepSeek's job 100. **Done for Anno 1800 (merged ea2ce4d); Anno 117's trees: drawing, on job 103.**
+- [x] The build menu (user, 2026-12-28: yes, queue the menu): F34 given, W16 after it. The building plot on the grid is the step after: not a job yet; it needs the module rules of DeepSeek's jobs 96 and 97. **Done 2026-12-28: merged d3f0960.**
 - [w] **The whole building (user, 2026-12-28: "just think hard its on you ok. be creative").** The plan, in the order it is built:
   1. *What belongs to it*, read from the data (files F33, F34): the spot it stands on, the pieces in its area, its modules, its work area, its place in a production chain.
   2. *Where the pieces stand*, from three true sources before any of our own: (a) the layouts the game ships (files, done; drawing D8); (b) the player's own savegames, which hold every farm, palace and zoo as he built it (files F35, findings first); (c) the building plot, where the user lays them on the game's grid by the game's rule (after DeepSeek's jobs 96, 97).
@@ -339,3 +339,63 @@ Finished jobs, each with its proof, moved here so that the lists above show only
 - [x] The cut of `picture.rs`: merged (c65059a; checks: whole functions moved only, 425 tests, 0 of 45 camera lines differ, mouse and keys the same).
 - [x] The Blender add-on stays as it is, in Python (user, 2026-12-27, about 21:45: "yeah blender adon stays"). Nobody moves its work
   into Rust or changes it for that reason.
+
+## Open work, from a scan of every doc (main, 2026-12-28, 22:00)
+
+129 Markdown files, 28 MB; no dead link, every file in the list of `docs/README.md`. What follows is everything the docs still name as
+open that our program needs, by owner; the place in brackets has the facts. The main chat makes jobs of them in this order.
+
+**Next version (v0.0.17), in work**
+- [w] Sails of Anno 1800 (shows 601b13d), the bar's true length (files), the chains reader `Chains::whole` (files 7307007): wait for checks.
+- [>] drawing: D10 the light at any hour (window's clock waits), `fields.rs:67`, the trees of Anno 117.
+- [>] shows: people stay whole in "Blown up" (two causes found; waits for pictures of other enlarged units), a police flag and canopies shatter like glass in the storm, the whirlwind's dust (5.4 to 6.8 ms, goal 3).
+- [>] files: F42 the slanted grid of Anno 117, F43 which sequence a production building plays in which state (jobs 106, 107).
+- [>] window: the build menu's icon bar with the chain graph, the card's lines from `Spots::whole`.
+
+**The whole building and the whole chain (user, 2026-12-28)**
+- [ ] The building plot: lay fields and modules on the game's grid (footprints and radius are read; the window and the drawing are not begun).
+- [ ] A production chain as one scene: `Chains::whole` gives who stands in it; where they stand to each other is ours and says so. Jobs 108, 109 (how many of each, how goods pass) with DeepSeek.
+- [ ] Palace, zoos, museums: no layout is shipped and none is in the saves here.
+- [ ] 14 crop farms of Anno 117 ship only the border of their fields; pasture fences and drawn borders of Anno 117; differences in height.
+- [ ] Rails of a mine and water channels (Anno 1800, `WorkAreaPath`), 11 bridges and floors on a flat street, a troop's leader and banner (Anno 117) (`assets-and-packages.md`, Open issues).
+- [ ] The games' own blueprints in the hologram shows: jobs 110, 111 with DeepSeek.
+
+**Drawing and light** (`rendering-and-materials.md`, `particles-and-effects.md`, `performance.md`)
+- [ ] The Annoversary Rocket's firework stands far above its platform; the lighthouse's glow has hard edges.
+- [ ] The first opening with a driver that has none of our shaders: 0.3 to 5.0 s (Anno 117's sheep farm 4.2 s for 56 programs).
+- [ ] The Hippodrome: 21 ms a picture against 6.25 (D5, corners in the sun's shadow).
+- [ ] Particles that draw waves and foam into water (126 emitters skipped); lights on people; a person's one-shot effect ends too early (30 in Anno 1800).
+- [ ] Anno 117: SMAA, the second colour table, the texture shift of DLSS (`cUpscaleMipBias`).
+- [ ] `heavy_04` orange at night in 3 of 12 runs: cause UNKNOWN. Two gun textures told NOT DRAWN.
+- [ ] Never run on an AMD or Intel card, and never for an hour.
+
+**Sound** (`sound.md`, Open issues)
+- [?] Anno 117: what an event sets before it plays (actions 0x1901): a small and a large building sound like a medium one. The code lies where the user has not said that it may be read.
+- [ ] Both games: voice limits (33 pairs in Anno 1800), echo sends, more than two loudspeakers, the actions that play nothing.
+- [ ] Nothing was compared by ear beside the running game.
+
+**Animation** (`animation-and-feedback.md`)
+- [ ] The giant dromedary of Anno 117 opens without its animal (its files say sequence 0).
+- [ ] Anno 1800's baked poses: one entry each 0.1 s, how the game blends between two.
+
+**Blender and export** (`blender-and-export.md`)
+- [ ] Bumps upside down in Blender (the green of the normal maps counts down; INFERRED, 24 of 26 maps): not looked at in a Blender picture.
+- [ ] Parallax depth not drawn in Blender; the glow strength x10 is an invented value; corner colours (C4b) missing in a GLB.
+- [ ] The round-trip check says OK when props are missing.
+
+**From Python to Rust** (`python-to-rust.md`: 648 files; 484 done, 10 partly, 1 missing, 83 not needed, 70 stay in Blender)
+- [ ] The second check of the window in a running window: what a tour cannot show (Ctrl+K, the wheel with Shift, a mouse that drags files), "No game found", Trace slow frames, each level of Graphics settings (W4).
+- [ ] The banner of the fixed onager, a water ray over the island's heights, the spring of one portrait light (all Anno 117); each person's walk speed in the Debug report.
+- [?] Anno 2070's archives and maps as XML; "My own selection" with nothing in it extracts the whole game.
+- [ ] Two thirds of the list's rows read exactly like another row of their section (`app-and-tools.md`).
+
+**Typed game values** (`docs/shared/engine/hand-written-values.md`, section 2 of AGENTS.md)
+- [ ] The list has two audits of the Rust code (2026-12-26 and 27); each helper takes its own rows (F24 for files; the same for drawing, shows, window is not given yet).
+
+**The rules of section 3 on old notes**
+- [ ] An address never stands alone, formulas written out: the maps with the most open marks are ANNO1800-RENDERER-CORE-MAP (1,854), WATER-ENGINE-MAP (616), TERRAIN-MAP (475), 07-ISLAND-DOCUMENTS (469). They get their notes when their part is next used, not before (rule: decode only what we need).
+
+**Order of the house**
+- [?] `reports/screenshots` holds 585 MB; 429 MB are 40 pictures of the old chat `people-breaking`, and four old chats' folders stand there (`renderer`, `archives-9028`, `optimizations`): delete, or keep one small PNG of each that proves something?
+- [ ] `performance.md` still says v0.0.16 keeps 3 to 4 MB with each opening: mended in the installed v0.0.16 (the line is corrected today).
+- [?] Licence; rdm4 and texconv in the release zip; a real screenshot of the window for the front page.

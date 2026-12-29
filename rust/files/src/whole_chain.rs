@@ -1,0 +1,497 @@
+//! A production chain with everything that stands in it, from the first building to the last: each
+//! with what makes it whole (`whole_building`: its spot, second piece, modules, ground, fertility),
+//! what it takes and makes, and what it hands to the next. Both games, each by its own assets.xml.
+//!
+//! Which buildings are in a chain and who delivers to whom says the chain of the build menu
+//! (`build_menu`). What a building takes and makes says its asset in `FactoryBase`
+//! (`FactoryInputs`, `FactoryOutputs`: `Product` and `Amount`; `CycleTime`: seconds). What one
+//! hands to the next is not said: here it is every product that the one makes and the other takes,
+//! by itself or in one of these ways:
+//! - a module works by itself: the pasture of the nandus makes the feathers, a silo takes corn;
+//! - while a DLC is active the game builds another asset in place of one (`DlcController`,
+//!   `ReplaceBuildingsWhenDLCisActive`): with New World Rising the pasture that makes milk.
+//!
+//! A building of Anno 1800 that is set to a recipe is an asset of its own; the chains name that one.
+//!
+//! A building that takes and makes nothing passes on what comes to it: the railway, the store and
+//! the harbour between an oil refinery and the power plant.
+//!
+//! Not in the data, so told as such: how many buildings of a step feed one of the next. A chain has
+//! no numbers. Amount and seconds of both are here; what else counts (how many modules stand, how
+//! much of the ground is free, electricity, items) the game works out, and that is not read.
+use std::collections::HashMap;
+
+use crate::assets::{self, Reading, Wanted};
+use crate::build_menu::{Entries, Kind, Menu, Named, Step};
+use crate::catalogue::sources;
+use crate::facts::entry::{Entry, Reader};
+use crate::game::Game;
+use crate::modules::Owners;
+use crate::whole_building::{Spots, Whole};
+use crate::work_area::Areas;
+
+/// A product, and how much of it at once.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Ware {
+    pub product: Named,
+    /// None: the data names none.
+    pub amount: Option<f64>,
+}
+
+/// What a building does with goods.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Works {
+    pub takes: Vec<Ware>,
+    pub makes: Vec<Ware>,
+    /// `CycleTime`: how long it works on that, in seconds. None: it makes and takes nothing.
+    pub seconds: Option<f64>,
+}
+
+/// By what a building takes or makes something.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum By {
+    Itself,
+    /// A module of it, or what the game builds in its place (`Chains::instead`).
+    Module(i64),
+}
+
+/// What the game builds in place of something while a DLC is active.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Instead {
+    pub dlc: Named,
+    pub of: i64,
+    pub comes: Named,
+}
+
+/// One product that goes from a building to another.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Handed {
+    pub product: Named,
+    /// Who takes it, a place in the list of stages: the next that does something with goods.
+    pub to: usize,
+    /// How much the one makes at once, and the other takes.
+    pub made: Option<f64>,
+    pub taken: Option<f64>,
+    /// By what the one makes it, and by what the other takes it.
+    pub by: [By; 2],
+}
+
+/// A building of the chain.
+#[derive(Debug)]
+pub struct Stage<'a> {
+    pub building: &'a Named,
+    /// The file of its first look. None: its asset names none.
+    pub look: Option<&'a str>,
+    /// How many steps are between it and the end: 0 for the last building.
+    pub steps: usize,
+    /// Its customer, a place in the list of stages. None: the last building, and those who help.
+    pub next: Option<usize>,
+    /// What goes on from it. Empty with a customer: the goods of the two say nothing of it.
+    pub hands: Vec<Handed>,
+    /// What it takes itself and nobody in the chain makes for it. A ware without an amount is no
+    /// good that is carried: the deposit of a mine, the ground of an orchard.
+    pub lacks: Vec<Ware>,
+    pub works: &'a Works,
+    pub whole: Whole<'a>,
+}
+
+/// A chain in the order in which the goods go: who delivers stands before who takes.
+#[derive(Debug)]
+pub struct Chain<'a> {
+    pub own: &'a Named,
+    pub stages: Vec<Stage<'a>>,
+    /// Those who help and deliver nothing (`SupportBuildings`), with who delivers to them.
+    pub help: Vec<Stage<'a>>,
+}
+
+/// All chains of the build menu, and what is known of their buildings.
+#[derive(Debug)]
+pub struct Chains {
+    pub menu: Menu,
+    /// By the number of the building or of a module.
+    pub works: HashMap<i64, Works>,
+    /// What a DLC puts in place of something else.
+    pub instead: Vec<Instead>,
+    owners: Owners,
+    areas: Areas,
+    spots: Spots,
+}
+
+/// The chains below *entries*, each with its last step and those who help.
+fn below<'a>(entries: &'a [Entries], found: &mut Vec<(&'a Named, &'a Step, &'a [Step])>) {
+    for own in entries {
+        match &own.kind {
+            Kind::Category(inside) => below(inside, found),
+            Kind::Chain(last, help) if found.iter().all(|known| known.0.guid != own.own.guid) => {
+                found.push((&own.own, last, help));
+            }
+            Kind::Chain(..) | Kind::Building(_) => {}
+        }
+    }
+}
+
+/// All chains of the *menu*, each once.
+fn chains(menu: &Menu) -> Vec<(&Named, &Step, &[Step])> {
+    let mut found = Vec::new();
+    menu.regions.iter().flat_map(|own| &own.lists).for_each(|own| below(&own.entries, &mut found));
+    found
+}
+
+fn guid(text: Option<&String>) -> Option<i64> {
+    text?.trim().parse().ok().filter(|own| *own != 0)
+}
+
+/// The asset with that number, by what the game shows of it.
+fn named(guid: i64, reader: &Reader) -> Named {
+    let own = reader.entry(guid);
+    own.map_or(Named { guid, ..Named::default() }, |own| Named {
+        guid,
+        name: own.name(),
+        icon: own.icon(),
+    })
+}
+
+fn works(entry: &Entry, reader: &Reader) -> Works {
+    let wares = |list: &str| {
+        let items = entry.items(list);
+        let ware = items.iter().filter_map(|own| {
+            let product = named(guid(own.get("product"))?, reader);
+            let amount = own.get("amount").and_then(|own| own.trim().parse().ok());
+            Some(Ware { product, amount })
+        });
+        ware.collect::<Vec<_>>()
+    };
+    let (takes, makes) = (wares("factorybase/factoryinputs"), wares("factorybase/factoryoutputs"));
+    let seconds = entry.value("factorybase/cycletime").trim().parse().ok();
+    let is_idle = takes.is_empty() && makes.is_empty();
+    Works { takes, makes, seconds: seconds.filter(|_| !is_idle) }
+}
+
+/// The buildings of a step and of all that deliver to it.
+fn numbers(step: &Step, found: &mut Vec<i64>) {
+    found.push(step.building.guid);
+    step.from.iter().for_each(|own| numbers(own, found));
+}
+
+/// What a DLC puts in place of something else.
+fn instead(all: &[assets::Entry], raw: &[u8], reader: &Reader) -> Vec<Instead> {
+    let is_own = |own: &&assets::Entry| {
+        raw[own.template_start as usize..own.template_end as usize] == *b"DlcController"
+    };
+    let lists = all.iter().filter(is_own).filter_map(|own| reader.entry(own.guid));
+    let items = lists.flat_map(|own| own.items("dlccontroller/replacebuildingswhendlcisactive"));
+    let instead = items.filter_map(|own| {
+        Some(Instead {
+            dlc: named(guid(own.get("activedlc"))?, reader),
+            of: guid(own.get("normalbuilding"))?,
+            comes: named(guid(own.get("replacementbuilding"))?, reader),
+        })
+    });
+    instead.collect()
+}
+
+/// What the buildings of all chains do, and their modules; and `Instead`.
+fn all_works(
+    game: &Game,
+    menu: &Menu,
+    owners: &Owners,
+) -> Result<(HashMap<i64, Works>, Vec<Instead>), String> {
+    let from = sources(game.which);
+    let raw = game.bytes(from.assets)?;
+    let wanted = Wanted::new(b"", b"<FactoryBase>").ok_or("no tags")?;
+    let all = assets::entries(&raw, &wanted, Reading::Bytes);
+    let all = all.ok_or_else(|| format!("{}: not readable", from.assets))?;
+    let reader = Reader::new(game, &raw, &all)?;
+    let instead = instead(&all, &raw, &reader);
+    let mut waiting: Vec<i64> = instead.iter().map(|own| own.comes.guid).collect();
+    for (_, last, help) in chains(menu) {
+        std::iter::once(last).chain(help).for_each(|own| numbers(own, &mut waiting));
+    }
+    let mut found = HashMap::new();
+    while let Some(guid) = waiting.pop() {
+        if !found.contains_key(&guid)
+            && let Some(entry) = reader.entry(guid)
+        {
+            let own = works(&entry, &reader);
+            let modules = owners.numbered(guid).into_iter().flat_map(|own| &own.modules);
+            waiting.extend(modules.map(|own| own.guid));
+            found.insert(guid, own);
+        }
+    }
+    Ok((found, instead))
+}
+
+impl Chains {
+    /// Err: what of the game was not readable.
+    pub fn read(game: &Game) -> Result<Self, String> {
+        std::thread::scope(|threads| {
+            let owners = threads.spawn(|| Owners::read(game));
+            let areas = threads.spawn(|| Areas::read(game));
+            let spots = threads.spawn(|| Spots::read(game));
+            let menu = Menu::read(game)?;
+            let failed = |_| "reading what belongs to the buildings broke off".to_owned();
+            let owners = owners.join().map_err(failed)??;
+            let (works, instead) = all_works(game, &menu, &owners)?;
+            Ok(Self {
+                menu,
+                works,
+                instead,
+                owners,
+                areas: areas.join().map_err(failed)??,
+                spots: spots.join().map_err(failed)??,
+            })
+        })
+    }
+
+    /// The numbers and names of all chains, in the order of the menu.
+    pub fn all(&self) -> Vec<&Named> {
+        chains(&self.menu).into_iter().map(|own| own.0).collect()
+    }
+
+    /// Everything that stands in the chain with that number. None: the menu has no such chain.
+    pub fn whole(&self, guid: i64) -> Option<Chain<'_>> {
+        let (own, last, help) = chains(&self.menu).into_iter().find(|own| own.0.guid == guid)?;
+        let mut stages = Vec::new();
+        self.add(last, 0, &mut stages);
+        self.flow(&mut stages);
+        let mut helps = Vec::new();
+        for own in help {
+            self.add(own, 0, &mut helps);
+        }
+        self.flow(&mut helps);
+        Some(Chain { own, stages, help: helps })
+    }
+
+    /// All ways in which a building takes and makes something, itself first.
+    fn ways(&self, guid: i64) -> Vec<(By, &Works)> {
+        let own = self.works.get(&guid);
+        let modules = self.owners.numbered(guid).into_iter().flat_map(|own| &own.modules);
+        let modules = modules.flat_map(|module| {
+            let instead = self.instead.iter().filter(|own| own.of == module.guid);
+            std::iter::once(module.guid).chain(instead.map(|own| own.comes.guid))
+        });
+        let ways = std::iter::once(By::Itself).chain(modules.map(By::Module));
+        let works = |way: By| match way {
+            By::Itself => own,
+            By::Module(guid) => self.works.get(&guid),
+        };
+        let ways = ways.filter_map(|own| Some((own, works(own)?)));
+        ways.filter(|own| own.1.seconds.is_some()).collect()
+    }
+
+    /// What *one* makes and *other*, the stage *to*, takes: each product once, by the first way.
+    fn handed(&self, one: i64, other: i64, to: usize) -> Vec<Handed> {
+        let mut found: Vec<Handed> = Vec::new();
+        for (by, makes) in self.ways(one) {
+            for (of, takes) in self.ways(other) {
+                for made in &makes.makes {
+                    let is_it = |own: i64| own == made.product.guid;
+                    let taken = takes.takes.iter().find(|own| is_it(own.product.guid));
+                    let is_new = found.iter().all(|own| !is_it(own.product.guid));
+                    if let Some(taken) = taken.filter(|_| is_new) {
+                        found.push(Handed {
+                            product: made.product.clone(),
+                            to,
+                            made: made.amount,
+                            taken: taken.amount,
+                            by: [by, of],
+                        });
+                    }
+                }
+            }
+        }
+        found
+    }
+
+    /// What goes from one of the *stages* to another, and what is not made in the chain.
+    fn flow(&self, stages: &mut [Stage]) {
+        for place in 0..stages.len() {
+            let mut next = stages[place].next;
+            while let Some(own) = next
+                && self.ways(stages[own].building.guid).is_empty()
+            {
+                next = stages[own].next;
+            }
+            if let Some(to) = next {
+                let [one, other] = [place, to].map(|own| stages[own].building.guid);
+                stages[place].hands = self.handed(one, other, to);
+            }
+        }
+        for place in 0..stages.len() {
+            let comes = stages.iter().flat_map(|own| &own.hands).filter(|own| own.to == place);
+            let comes: Vec<i64> = comes.map(|own| own.product.guid).collect();
+            let takes = stages[place].works.takes.iter();
+            let lacks = takes.filter(|own| !comes.contains(&own.product.guid)).cloned();
+            stages[place].lacks = lacks.collect();
+        }
+    }
+
+    /// Adds those who deliver to a *step*, then the building of the step. Gives back its place.
+    fn add<'a>(&'a self, step: &'a Step, steps: usize, found: &mut Vec<Stage<'a>>) -> usize {
+        static NOTHING: Works = Works { takes: Vec::new(), makes: Vec::new(), seconds: None };
+        let from = step.from.iter().map(|own| self.add(own, steps + 1, found));
+        let from: Vec<usize> = from.collect();
+        let (own, place) = (step.building.guid, found.len());
+        from.into_iter().for_each(|one| found[one].next = Some(place));
+        found.push(Stage {
+            building: &step.building,
+            look: step.look.as_deref(),
+            steps,
+            next: None,
+            hands: Vec::new(),
+            lacks: Vec::new(),
+            works: self.works.get(&own).unwrap_or(&NOTHING),
+            whole: self.spots.whole(own, &self.owners, &self.areas),
+        });
+        place
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::Which;
+    use crate::modules::{Module, Owner};
+
+    fn ware(guid: i64, amount: f64) -> Ware {
+        Ware { product: Named { guid, ..Named::default() }, amount: Some(amount) }
+    }
+
+    fn step(guid: i64, from: Vec<Step>) -> Step {
+        Step { building: Named { guid, ..Named::default() }, look: None, from }
+    }
+
+    /// 1 takes 20 and 21; 2 makes 20 out of 30, which 3 makes. 5 carries what 7
+    /// has, whose module 60 makes 21 where a DLC puts 61 in its place.
+    #[test]
+    fn who_delivers_stands_before_who_takes() {
+        let works = |takes: &[Ware], makes: &[Ware]| Works {
+            takes: takes.to_vec(),
+            makes: makes.to_vec(),
+            seconds: Some(30.0),
+        };
+        let modules = vec![Module { guid: 60, ..Module::default() }];
+        let mut owners = Owners::default();
+        owners.all.push(Owner { guid: 7, modules, ..Owner::default() });
+        let mut chains = Chains {
+            menu: Menu::default(),
+            works: HashMap::from([
+                (1, works(&[ware(20, 2.0), ware(21, 1.0)], &[ware(10, 1.0)])),
+                (2, works(&[ware(30, 1.0)], &[ware(20, 1.0)])),
+                (3, works(&[], &[ware(30, 3.0)])),
+                (7, works(&[], &[ware(40, 1.0)])),
+                (61, works(&[], &[ware(21, 5.0)])),
+            ]),
+            instead: vec![Instead {
+                of: 60,
+                comes: Named { guid: 61, ..Named::default() },
+                ..Instead::default()
+            }],
+            owners,
+            areas: Areas::empty(Which::Anno1800),
+            spots: Spots::default(),
+        };
+        let carried = step(5, vec![step(7, Vec::new())]);
+        let last = step(1, vec![step(2, vec![step(3, Vec::new())]), carried]);
+        let mut found = Vec::new();
+        assert_eq!(chains.add(&last, 0, &mut found), 4);
+        chains.flow(&mut found);
+        let order = found.iter().map(|own| (own.building.guid, own.steps, own.next));
+        let expected =
+            [(3, 2, Some(1)), (2, 1, Some(4)), (7, 2, Some(3)), (5, 1, Some(4)), (1, 0, None)];
+        assert_eq!(order.collect::<Vec<_>>(), expected);
+        let hands = |place: usize| {
+            let own = found[place].hands.iter();
+            own.map(|own| (own.product.guid, own.to, own.made, own.by)).collect::<Vec<_>>()
+        };
+        assert_eq!(hands(0), [(30, 1, Some(3.0), [By::Itself; 2])]);
+        assert_eq!(hands(1), [(20, 4, Some(1.0), [By::Itself; 2])]);
+        assert_eq!(hands(2), [(21, 4, Some(5.0), [By::Module(61), By::Itself])]);
+        assert!(hands(3).is_empty() && found.iter().all(|own| own.lacks.is_empty()));
+        chains.instead.clear();
+        let mut found = Vec::new();
+        chains.add(&last, 0, &mut found);
+        chains.flow(&mut found);
+        assert_eq!(found[4].lacks, [ware(21, 1.0)]);
+    }
+
+    fn told(own: &Stage, chains: &Chains) -> String {
+        let wares = |own: &[Ware]| {
+            let own = own.iter().map(|own| format!("{:?} {}", own.amount, own.product.name));
+            own.collect::<Vec<_>>().join(" + ")
+        };
+        let mut text = format!(
+            "{}{} {} [{}] -> [{}] in {:?} s",
+            "  ".repeat(own.steps + 1),
+            own.building.guid,
+            own.building.name,
+            wares(&own.works.takes),
+            wares(&own.works.makes),
+            own.works.seconds
+        );
+        for own in &own.hands {
+            text += &format!(
+                "; hands {:?} of {} to {} {:?}",
+                own.made, own.product.name, own.to, own.by
+            );
+        }
+        if !own.lacks.is_empty() {
+            text += &format!("; LACKS {}", wares(&own.lacks));
+        }
+        if let Some(stand) = own.whole.stands_on {
+            text += &format!("; on {} ({} spots)", stand.kind, stand.spots.len());
+            text += &stand.second.as_ref().map_or(String::new(), |own| format!(" + {}", own.name));
+        }
+        if let Some(own) = own.whole.fertility {
+            text += &format!("; fertility {}", own.name);
+        }
+        for (module, stand) in &own.whole.modules {
+            let most = own.whole.owner.and_then(|own| own.limits.get(&module.kind));
+            text += &format!("; module {} up to {most:?}", module.name);
+            text += &stand.map_or(String::new(), |own| format!(" on {}", own.kind));
+            if let Some(own) = chains.works.get(&module.guid).filter(|own| own.seconds.is_some()) {
+                let (takes, makes) = (wares(&own.takes), wares(&own.makes));
+                text += &format!(" [{takes}] -> [{makes}] in {:?} s", own.seconds);
+            }
+        }
+        if let Some(own) = own.whole.area {
+            text += &format!("; ground {} within {}", own.kind, own.radius);
+        }
+        text
+    }
+
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES"]
+    fn both_games_tell_whole_chains() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(std::path::Path::new(folder)).unwrap();
+            let clock = std::time::Instant::now();
+            let chains = Chains::read(&game).unwrap();
+            println!("== {:?} read in {:.2} s", game.which, clock.elapsed().as_secs_f64());
+            println!("instead {:?}", chains.instead);
+            let (mut stages, mut mute, mut lacking) = (0, 0, 0);
+            for own in chains.all() {
+                let chain = chains.whole(own.guid).unwrap();
+                println!("CHAIN {} {}", own.guid, own.name);
+                for own in chain.stages.iter().chain(&chain.help) {
+                    stages += 1;
+                    let is_mute = own.next.is_some() && own.hands.is_empty();
+                    mute += usize::from(is_mute);
+                    lacking += usize::from(!own.lacks.is_empty());
+                    let to = own.next.map(|own| chain.stages[own].building.guid);
+                    println!(
+                        "{} to {to:?}{}",
+                        told(own, &chains),
+                        if is_mute { "; MUTE" } else { "" }
+                    );
+                }
+                for (place, own) in chain.stages.iter().enumerate() {
+                    assert!(own.next.map_or(own.steps == 0, |next| next > place));
+                }
+            }
+            let many = chains.all().len();
+            println!("SUM {many} chains, {stages} stages, {mute} mute, {lacking} lack something");
+            assert!(many > 0);
+        }
+    }
+}

@@ -14,7 +14,8 @@ use std::sync::Arc;
 
 use crate::audience::{self, Audience, Row};
 use crate::cfg::{Joint, Node, Place, product, resolved};
-use crate::cloth::{Sheet, sails_117};
+use crate::cloth::furling_1800::Furling;
+use crate::cloth::{Sheet, sails_117, sails_1800};
 use crate::emitter::{self, Emitter, Growth};
 use crate::game::{Game, Which};
 use crate::gate::{Gate, shaded};
@@ -39,6 +40,7 @@ const DEEPEST: usize = 8;
 /// Bit 0 of the flags of a prop (functions_prop.fxh UnpackAdaptTerrainHeight) and of UNEVENTERRAIN_TRANSFORM.
 const ON_GROUND: u32 = 1;
 const NO_SAILS: &str = "the bits that take in a sail, in the exe";
+const NO_FURLING: &str = "how long a sail takes to go in or out, in the exe";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -199,7 +201,7 @@ pub enum Unseen {
     PutAway,
     /// It hangs on a model that is not drawn.
     Hangs,
-    /// Anno 117: a sail that is taken in.
+    /// A sail that is taken in.
     TakenIn,
     /// An effect that is off now, or whose model is not drawn.
     Off,
@@ -254,7 +256,17 @@ pub struct Parts {
     /// The .cfg files it is made of, without its people: `probes`.
     pub standing: Vec<Standing>,
     /// The same, each once and with those of effects alone, by `Part::object`: whose timelines there are.
-    pub timed: Vec<(usize, String)>,
+    pub timed: Vec<Timed>,
+}
+
+/// A file that belongs to an object, with what runs in it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Timed {
+    /// `Part::object`.
+    pub object: usize,
+    pub cfg: String,
+    /// The sequence that it plays; None: none of its own.
+    pub plays: Option<i64>,
 }
 
 /// The parts of the file *cfg*.
@@ -292,6 +304,7 @@ pub fn whole(cfg: &str, around: &Around, wish: &Wish, game: &Game) -> Parts {
         fallback: 0,
         shows_all: false,
         handed: None,
+        is_guess: false,
         needs: Vec::new(),
         sails: None,
         found: Parts::default(),
@@ -352,7 +365,7 @@ pub fn together(all: Vec<Parts>) -> Parts {
         found.lamps.append(&mut own.lamps);
         found.unread_lamps += own.unread_lamps;
         found.standing.append(&mut own.standing);
-        found.timed.extend(own.timed.drain(..).map(|own| (object, own.1)));
+        found.timed.extend(own.timed.drain(..).map(|own| Timed { object, ..own }));
         found.missing.append(&mut own.missing);
         found.not_drawn.append(&mut own.not_drawn);
         found.quiet += own.quiet;
@@ -453,7 +466,7 @@ struct Above {
     is_effect: bool,
     /// Another file of the same object holds the file.
     is_held: bool,
-    /// Anno 117: the draw flags that a FILE hands on (`sails_117`).
+    /// The draw flags that a FILE hands on (`sails_117`, `sails_1800`).
     flags: u32,
     /// A file above it, or its own, lets nothing throw a shadow.
     casts_none: bool,
@@ -493,8 +506,11 @@ struct Walk<'a> {
     /// The bits that are raised everywhere, because nothing would be there without them.
     fallback: u32,
     shows_all: bool,
-    /// Anno 1800: the sequence that the object hands to its files.
+    /// The sequence that the object hands to its files.
     handed: Option<i64>,
+    /// Nobody said that the game starts this one, it is our choice. A file without it then plays what it opens with, so
+    /// that nothing is missing for a guess of ours.
+    is_guess: bool,
     /// What the hidden entries wait for.
     needs: Vec<u32>,
     /// Asked for once.
@@ -656,12 +672,7 @@ impl Walk<'_> {
         self.placed.clear();
         self.walked.clear();
         let cfg = self.game.loaded_cfg(cfg);
-        self.handed = match self.game.which {
-            Which::Anno1800 => {
-                self.file(&cfg).and_then(|file| file.sequences.hands(&self.wish.play))
-            }
-            Which::Anno117 => None,
-        };
+        self.hands(&cfg);
         let ground = Ground { height: self.wish.ground, ..Ground::default() };
         let (main, place) = (self.whole, self.around.place);
         let whole = |cfg: &str| Arc::new(Whole { cfg: cfg.into(), measured: (main.into(), place) });
@@ -669,7 +680,16 @@ impl Walk<'_> {
         // Only who asks for a ruin raises that bit. What is mounted on it has draw flags of its own (0x141ca65fe).
         let ruin = self.game.placed().map_or(0, |own| own.ruin);
         let is_ruin = self.wish_raised & ruin != 0;
-        let above = Above { place, ground, whole: whole(main), shows_all, is_ruin, ..Above::default() };
+        let flags = self.wish.play.flags;
+        let above = Above {
+            place,
+            ground,
+            whole: whole(main),
+            shows_all,
+            is_ruin,
+            flags,
+            ..Above::default()
+        };
         self.walk(&cfg, &above, 0);
         let own = self.found.all.len();
         for mount in self.around.mounts {
@@ -702,11 +722,48 @@ impl Walk<'_> {
                 self.found.all[first..].iter_mut().for_each(|own| own.prop.clone_from(&file));
                 continue;
             }
-            self.walk(&self.game.loaded_cfg(&file), &above, 1);
+            let file = self.game.loaded_cfg(&file);
+            let handed = (self.handed, self.is_guess);
+            (self.handed, self.is_guess) = (self.begun(&file), false);
+            self.walk(&file, &above, 1);
+            (self.handed, self.is_guess) = handed;
         }
         if let Some(people) = self.around.people {
             self.people(people);
         }
+    }
+
+    /// What the object with the file *cfg* hands to its files: what it plays. A crowd of Anno 1800 often shows nothing
+    /// itself, but its first looped sequence tells its people what to do (a wedding, a quarrel).
+    ///
+    /// Known is the number that was asked for, by the game's files or in the player bar, and in Anno 117 that which the
+    /// files say an object opens with (`Play::preferred`). In Anno 1800 it is ours to show a building at work.
+    fn hands(&mut self, cfg: &str) {
+        let is_117 = self.is_117();
+        let Some(file) = self.file(cfg) else {
+            (self.handed, self.is_guess) = (None, false);
+            return;
+        };
+        let plays = file.sequences.playing(&self.wish.play).and_then(|own| own.sequence);
+        let play = &self.wish.play;
+        let is_said = |id: i64| {
+            play.sequence == Some(id) || is_117 && play.preferred.iter().any(|own| own.contains(&id))
+        };
+        self.is_guess = !plays.is_some_and(is_said);
+        self.handed = plays.or_else(|| file.sequences.hands(&self.wish.play).filter(|_| !is_117));
+    }
+
+    /// What an object that an asset puts on this one plays, and hands to its own files: in Anno 1800 the same if it has
+    /// it, else, and in Anno 117, what it opens with. It is no file of the object, so the rule of those
+    /// (`Sequences::handed`) is not its. How the games start it is not read.
+    fn begun(&mut self, cfg: &str) -> Option<i64> {
+        let file = self.file(cfg)?;
+        let sequences = &file.sequences;
+        let is_there = |id: &i64| sequences.all.iter().any(|own| own.id == *id);
+        let is_117 = self.is_117();
+        let sequence = self.wish.play.sequence.filter(|_| is_117);
+        let play = Play { sequence, ..self.wish.play.clone() };
+        self.handed.filter(|own| !is_117 && is_there(own)).or_else(|| sequences.playing(&play)?.sequence)
     }
 
     /// Put the people of every file that was walked on it.
@@ -893,7 +950,11 @@ impl Walk<'_> {
                 .acting
                 .as_ref()
                 .and_then(|who| file.sequences.scripted(who.main, &who.script, play)),
-            Some(handed) => file.sequences.handed(handed, play),
+            Some(handed) => {
+                let own = file.sequences.handed(handed, play);
+                let opens = || file.sequences.playing(&Play { sequence: None, ..play.clone() });
+                if self.is_guess && own.as_ref().is_some_and(|own| own.is_idle) { opens() } else { own }
+            }
             None => file.sequences.playing(play),
         };
         let own = match (own, above) {
@@ -949,9 +1010,6 @@ impl Walk<'_> {
         };
         self.found.missing.extend(file.missing.iter().cloned());
         self.found.tinted += file.crowd.tinted;
-        if self.acting.is_none() && self.walked.insert(cfg.into()) {
-            self.found.timed.push((0, cfg.into()));
-        }
         if self.acting.is_none() && !above.is_effect {
             self.placed.push((cfg.into(), above.place, above.ground.height));
             let (place, ground) = (above.place, above.ground.height);
@@ -962,6 +1020,10 @@ impl Walk<'_> {
             (!lets && !above.casts_none).then(|| Above { casts_none: true, ..above.clone() });
         let above = dark.as_ref().unwrap_or(above);
         let state = self.state(cfg, &file, above.state.as_ref(), depth);
+        if self.acting.is_none() && self.walked.insert(cfg.into()) {
+            let plays = state.as_ref().and_then(|own| own.sequence);
+            self.found.timed.push(Timed { object: 0, cfg: cfg.into(), plays });
+        }
         let mut here =
             Here { cfg, above, depth, state, undrawn: HashSet::new(), hosts: HashMap::new() };
         if !above.is_effect {
@@ -1119,7 +1181,10 @@ impl Walk<'_> {
             let mut below = here.below(entry, here.above, place);
             below.ground.carries |= follows;
             let sail = self.sail(below.flags);
-            if is_cloth && self.is_taken_in(sail, &mesh.0) {
+            let is_sail = is_cloth && self.game.which == Which::Anno1800;
+            let turns = self.wish.play.turns.filter(|_| is_sail);
+            let furls = turns.and_then(|after| self.furls(sail?, &mesh.0, after));
+            if furls.is_none() && is_cloth && self.is_taken_in(sail, &mesh.0) {
                 self.found.hidden += 1;
                 self.tells((number, entry), here, Unseen::TakenIn);
                 continue;
@@ -1130,7 +1195,7 @@ impl Walk<'_> {
                 let own = Sheet::of(&file.root, entry, &stands, raised, self.game.which);
                 let blows_itself =
                     own.is_let && sail.is_some_and(|(flags, bits)| flags & bits.own_wind != 0);
-                Rc::new(Sheet { blows_itself, ..own })
+                Rc::new(Sheet { blows_itself, furls, ..own })
             });
             let (materials, covers) =
                 match here.state.as_ref().is_some_and(|own| own.dims) && !is_cloth {
@@ -1199,10 +1264,14 @@ impl Walk<'_> {
 
     /// Those draw *flags* and what their bits mean; None: they say nothing of a sail.
     fn sail(&mut self, flags: u32) -> Option<(u32, sails_117::Bits)> {
-        if flags == 0 || !self.is_117() {
+        if flags == 0 {
             return None;
         }
-        let read = || sails_117::Bits::read(&Program::open(&self.game.exe()).ok()?);
+        let of_game = match self.game.which {
+            Which::Anno1800 => sails_1800::bits,
+            Which::Anno117 => sails_117::Bits::read,
+        };
+        let read = || of_game(&Program::open(&self.game.exe()).ok()?);
         let bits = *self.sails.get_or_insert_with(read);
         if bits.is_none() && !self.found.missing.iter().any(|own| own == NO_SAILS) {
             self.found.missing.push(NO_SAILS.into());
@@ -1216,6 +1285,27 @@ impl Walk<'_> {
         sail.is_some_and(|(flags, bits)| {
             flags & bits.taken_in != 0 && read().is_some_and(|own| bits.has_line(&own))
         })
+    }
+
+    /// How that cloth is let out now, or taken in *after* so many seconds; None: neither, or NOT
+    /// FOUND.
+    fn furls(
+        &mut self,
+        (flags, bits): (u32, sails_117::Bits),
+        mesh: &str,
+        after: f64,
+    ) -> Option<Furling> {
+        let after = (flags & bits.taken_in != 0).then_some(after);
+        if after.is_none() && flags & bits.own_wind == 0 {
+            return None;
+        }
+        let ends = bits.line(&rdm::read(&self.game.bytes(mesh).ok()?, false).ok()?)?;
+        let read = Program::open(&self.game.exe()).ok();
+        let own = read.and_then(|exe| Furling::new(ends, after, &exe));
+        if own.is_none() && !self.found.missing.iter().any(|own| own == NO_FURLING) {
+            self.found.missing.push(NO_FURLING.into());
+        }
+        own
     }
 
     /// The place of a MODEL, CLOTH or FILE entry (Kind::Prop stands for a FILE), and whether the ground decides its

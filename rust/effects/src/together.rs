@@ -258,7 +258,10 @@ impl Together {
         let blasts = coming::blasts(style.kind, &scene.scene);
         let pieces = site.pieces(model, &groups);
         let (calm, seconds) = (clock.shown(still), clock.shown(ends));
-        let rise = Rise::new(scene, ways, &held, pieces, ground);
+        let mut rise = Rise::new(scene, ways, &held, pieces, ground);
+        if matches!(style.kind, Kind::Whirl) {
+            rise.whirls(still);
+        }
         let own =
             Self { style, site, groups, rise, clock, air, blasts, grounded, rises, calm, seconds };
         Some(own)

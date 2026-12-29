@@ -225,7 +225,7 @@ pub struct Placed {
     pub entry: usize,
     /// The PROPCONTAINER that a prop stands in; None: a FILE names it.
     pub container: Option<usize>,
-    /// Anno 117: a sail that makes its own wind (`Sheet::blows_itself`).
+    /// A sail that makes its own wind (`Sheet::blows_itself`).
     pub blows_itself: bool,
 }
 
@@ -245,6 +245,8 @@ fn gathered(name: &str, opening: &Opening, place: Place, game: &Game) -> Parts {
         sequence: opening.picks.sequence.or(opening.starts),
         preferred: opening.names.preferred(),
         placed: ruin.as_ref().map_or(0, |own| own.raised),
+        flags: opening.flags,
+        turns: opening.turns,
         ..Play::default()
     };
     let wish = Wish { play, variant: 0, ground: opening.picks.height(), random };
@@ -1055,7 +1057,7 @@ impl Model {
             let takes = own.flies();
             own.flies_again(self.smoke.as_mut().map_or(takes, |smoke| smoke.repeats(takes)));
         }
-        self.plays.loops = figure.as_ref().and_then(Figure::loops);
+        self.plays.loops = self.plays.whole(figure.as_ref().and_then(Figure::loops));
         let sequence = self.plays.picks.sequence.or(self.plays.usual);
         let timing = figure.as_ref().and_then(Figure::timing);
         self.plays.timing =

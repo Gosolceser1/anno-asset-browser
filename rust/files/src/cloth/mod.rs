@@ -6,10 +6,12 @@ use crate::game::{Game, Which};
 use crate::program::Program;
 
 pub mod collisions;
+pub mod furling_1800;
 pub mod ropes;
 mod rules_117;
 mod rules_1800;
 pub mod sails_117;
+pub mod sails_1800;
 
 pub use collisions::{Kind, Shape};
 
@@ -134,8 +136,10 @@ pub struct Sheet {
     /// Radians around its own y, and whether it can blow that way by itself.
     pub direction: f64,
     pub is_let: bool,
-    /// Anno 117: it does (`sails_117`).
+    /// It does (`sails_117`, `sails_1800`).
     pub blows_itself: bool,
+    /// Anno 1800: it is being taken in or let out.
+    pub furls: Option<furling_1800::Furling>,
     /// Its pieces share a few simulations (no <UniqueSimulation> 1), and none of them tears.
     pub shares: bool,
     /// Damage of its object tears it off. Anno 117 wants <DamageTearingEnabled> as well.
@@ -161,6 +165,7 @@ impl Sheet {
             direction: number("localwinddirection", 0.0),
             is_let: number("allowlocalwind", 0.0) == 1.0,
             blows_itself: false,
+            furls: None,
             shares: !is_alone,
             tears: is_alone && tears,
             shapes,

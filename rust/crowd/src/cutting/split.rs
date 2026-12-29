@@ -10,7 +10,7 @@ use super::parts::{Bit, Making, Part};
 use super::people::{Cutout, Figures, on_each, under};
 use super::room::{Ends, around, diagonal, first_most, gap, height, middle, sort_by_size};
 use super::strips;
-use super::things::{Thing, is_room, numbered, settle};
+use super::things::{Thing, is_room, numbered, pole_of, poles, settle};
 use crate::boxes;
 use crate::faces::Faces;
 use crate::joined::{self, Mesh};
@@ -153,15 +153,17 @@ pub fn split_on(model: &Model, laid: Option<u32>) -> Option<Split> {
     }
     let spots = making.spots.clone();
     let mut crowd = Crowd::look_down(people, model.cutouts, &making, &carry)?;
+    let mut hung = Vec::new();
     for (part, is_large) in parts.iter().zip(&large) {
         if let Some(own) = figures(part) {
             crowd.stand(&mut making, part, own)?;
         } else if !is_large {
             let piece = making.beside(&spots, &part.room)?;
             let own = making.ride(&part.runs, part.room, piece);
-            making.small.push(own);
+            hung.push(own);
         }
     }
+    hang(&mut making, hung, size);
     take_off_the_ground(&mut making);
     let mut found = numbered_all(making, plants, lies);
     crowd.number(&mut found);
@@ -300,7 +302,13 @@ impl Crowd {
                 } else if host.is_some() && is_room(next) {
                     its = next;
                     let triangles = Vec::new();
-                    split.things.push(Thing { room, triangles, piece, like: Some(number), base: room });
+                    split.things.push(Thing {
+                        room,
+                        triangles,
+                        piece,
+                        like: Some(number),
+                        base: room,
+                    });
                 }
                 own.insert(piece, its);
             }
@@ -458,6 +466,23 @@ impl Whole {
             bits.push(Bit { room, triangles: start..triangles.len() });
         }
         Some((bits, triangles))
+    }
+}
+
+/// Put the small parts *hung* with the rest: a flag goes with the piece of its pole, not with the
+/// building behind it.
+fn hang(making: &mut Making, hung: Vec<Thing>, size: f64) {
+    let first = making.small.len();
+    making.small.extend(hung);
+    let poles = poles(&making.small);
+    for number in first..making.small.len() {
+        let Some(pole) = pole_of(number, &making.small, &poles, size) else { continue };
+        let piece = making.small[pole].piece;
+        let own = &mut making.small[number];
+        own.piece = piece;
+        for &triangle in &own.triangles {
+            making.piece_of[triangle as usize] = piece as u32;
+        }
     }
 }
 

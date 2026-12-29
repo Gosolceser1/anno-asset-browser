@@ -245,6 +245,8 @@ pub struct State {
     pub effects: Vec<Window>,
     /// `Sequence::dims` of what plays.
     pub dims: bool,
+    /// The file has sequences and is told to play one that it does not have (`Sequences::handed`).
+    pub is_idle: bool,
 }
 
 fn distinct(masks: impl IntoIterator<Item = u32>) -> Vec<u32> {
@@ -271,6 +273,7 @@ impl State {
             own: None,
             effects: Vec::new(),
             dims: false,
+            is_idle: false,
         }
     }
 
@@ -288,6 +291,7 @@ impl State {
             own: Some(clock),
             effects: sequence.effects.clone(),
             dims: sequence.dims,
+            is_idle: false,
         }
     }
 
@@ -353,6 +357,11 @@ pub struct Play {
     /// The bits that say what became of an object. An entry that waits for one of them is not shown by default, even in
     /// a file that plays nothing.
     pub fates: u32,
+    /// Anno 1800: the draw flags of the object itself (`cloth::sails_1800`).
+    pub flags: u32,
+    /// Anno 1800: it has just begun to go or has just come to its place, and its sails are let out,
+    /// or taken in when it has stood for so many seconds. None: that is long past.
+    pub turns: Option<f64>,
 }
 
 /// The sequences of one .cfg, and which models they move.
@@ -364,6 +373,16 @@ pub struct Sequences {
     conditions: Vec<u32>,
     /// The models that some sequence moves.
     named: HashSet<usize>,
+    /// The effects that some sequence starts.
+    started: HashSet<usize>,
+}
+
+/// The last of each number, in the order of the file.
+fn kept(all: Vec<Sequence>) -> Vec<Sequence> {
+    let mut known = HashSet::new();
+    let mut all: Vec<_> = all.into_iter().rev().filter(|one| known.insert(one.id)).collect();
+    all.reverse();
+    all
 }
 
 impl Sequences {
@@ -385,7 +404,9 @@ impl Sequences {
         let mut conditions = Vec::new();
         gather(root, &mut conditions);
         let named = all.iter().flat_map(|one| &one.clips).map(|clip| clip.model).collect();
-        Self { all, clips, conditions, named }
+        let started = all.iter().flat_map(|one| &one.effects).map(|one| one.effect).collect();
+        // Of several with one number the games start the last (`handed`), so the others never play.
+        Self { all: kept(all), clips, conditions, named, started }
     }
 
     /// Whether an entry of the file waits for one of these *bits*.
@@ -446,11 +467,16 @@ impl Sequences {
             .then(|| State::steady(play.placed))
     }
 
-    /// That of a child file of an object that plays the sequence *handed* (Anno 1800): the same one if it has it.
+    /// That of a file mounted on an object that plays the sequence *handed*.
+    ///
+    /// Who starts a sequence by its number (Anno 1800 0x141cc1370, Anno 117 0x1424ce3e0) calls itself for each file
+    /// mounted on the object, with the same number, and starts the last sequence with that number in each. A file
+    /// without it starts none, and takes no other. One that has no sequence at all is as it was asked to be.
     pub fn handed(&self, handed: i64, play: &Play) -> Option<State> {
         match self.all.iter().find(|one| one.id == handed) {
             Some(own) => Some(State::of(own, play.placed)),
-            None => self.playing(&Play { sequence: None, ..play.clone() }),
+            None if self.all.is_empty() => self.playing(&Play { sequence: None, ..play.clone() }),
+            None => Some(State { is_idle: true, ..State::steady(play.placed) }),
         }
     }
 
@@ -496,7 +522,7 @@ impl Sequences {
             && !runs().flat_map(|one| &one.clips).any(|clip| clip.model == model)
     }
 
-    /// The sequence that an object hands to its child files (Anno 1800).
+    /// The sequence that an object hands to the files mounted on it.
     pub fn hands(&self, play: &Play) -> Option<i64> {
         let own = self.playing(play).and_then(|state| state.sequence);
         own.or_else(|| self.all.iter().find(|one| one.is_looped).map(|one| one.id))
@@ -504,15 +530,15 @@ impl Sequences {
 
     /// Whether some sequence starts the effect with this number.
     pub fn starts(&self, effect: usize) -> bool {
-        self.all.iter().any(|one| one.effects.iter().any(|window| window.effect == effect))
+        self.started.contains(&effect)
     }
 
     /// Whether other sequences move the model, and the one that plays does not: the games then do not draw it, also
     /// when that one has no clips at all. The player starts what it is told and looks at nothing in it (Anno 1800
     /// 0x141cc1370, Anno 117 0x1424cf340), and a model that a sequence names begins with the count 0 (0x141cc7980,
-    /// 0x1424ce130).
+    /// 0x1424ce130). So a file that plays nothing because it has not what it was told shows none that it names.
     pub fn puts_away(&self, model: usize, state: Option<&State>) -> bool {
-        let playing = state.filter(|own| own.sequence.is_some());
+        let playing = state.filter(|own| own.sequence.is_some() || own.is_idle);
         playing.is_some_and(|own| self.named.contains(&model) && !own.clips.contains(&model))
     }
 }
@@ -548,6 +574,16 @@ mod tests {
         let under = state.under(&State::steady(2));
         assert_eq!((under.bits, under.changing(), under.first(8)), (10, 8, 10));
         assert_eq!(own.handed(9, &Play::default()).unwrap().sequence, Some(9));
+        // Without the one that it is told to play it starts none, and what one of them moves is not there.
+        let idle = own.handed(6, &Play::default()).unwrap().under(&State::steady(2));
+        assert_eq!((idle.sequence, idle.bits, idle.is_idle), (None, 2, true));
+        assert!(own.puts_away(0, Some(&idle)) && !own.puts_away(2, Some(&idle)));
+        // Of two with one number the last plays.
+        let twice = Sequences::read(&Node::read(&TEXT.replace("ID>9<", "ID>5<")));
+        assert_eq!(twice.all.iter().map(|own| (own.id, own.clips[0].model)).collect::<Vec<_>>(), [(5, 1)]);
+        assert!(twice.puts_away(0, twice.handed(5, &Play::default()).as_ref()));
+        let still = Sequences::read(&Node::read("<Config></Config>"));
+        assert_eq!(still.handed(6, &Play::default()), None);
     }
 
     #[test]

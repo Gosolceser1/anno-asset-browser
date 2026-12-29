@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use anno_crowd::cutting::split::{self, Run, Split};
 use anno_effects::groups;
-use anno_effects::outlying::Thing;
+use anno_effects::outlying::{Outlying, Thing};
 use anno_effects::shape::{Block, Way};
 use anno_effects::targets;
 use anno_effects::through;
@@ -26,12 +26,18 @@ pub struct Pieces {
     whole: Block,
     together: Vec<Vec<usize>>,
     ground: BTreeSet<usize>,
-    /// Those that are somebody.
+    /// Those that are somebody or an animal: they do not break.
+    pub bodies: BTreeSet<usize>,
+    /// The same, but none when there is nothing else: then they are what a show is about.
     pub people: BTreeSet<usize>,
+    /// The small things that are somebody, a row of the audience as one of them.
+    pub crowd: BTreeSet<usize>,
     /// Those that are cloth, like a sail.
     pub soft: BTreeSet<usize>,
     /// What a shot can meet: points on the walls of each.
     pub points: Vec<Vec<Way>>,
+    /// The same of each piece without its small things, and after the pieces of each small thing.
+    of_each: Vec<Vec<Way>>,
     /// Some of the triangles as they rest, at most `through::MOST`, and the piece of each: what
     /// the film camera looks at for its way between the pieces.
     pub hanging: Arc<(Vec<[Way; 3]>, Vec<u32>)>,
@@ -155,10 +161,14 @@ impl Pieces {
         // Who is there is left to chance: the walls must not have other points for that.
         let is_somebody = |run: &&Run| crowd.iter().any(|own| own.part == run.part);
         let mut walls = of.clone();
+        let mut somebody = BTreeSet::new();
         for run in model.runs.iter().filter(is_somebody) {
             let own = run.triangles.start as usize..run.triangles.end as usize;
+            let numbers = split.numbers.get(own.clone()).into_iter().flatten();
+            somebody.extend(numbers.map(|&number| number as usize));
             walls.get_mut(own).into_iter().flatten().for_each(|piece| *piece = usize::MAX);
         }
+        somebody.retain(|&number| number >= blocks.len());
         let triangle = |number: usize| -> [Way; 3] {
             [0, 1, 2].map(|corner| {
                 let at = model.first_like[3 * number + corner] as usize * each;
@@ -166,15 +176,24 @@ impl Pieces {
             })
         };
         let points = targets::on_walls(blocks.len(), &walls, &triangle);
+        // Somebody of the crowd is on no wall here either.
+        let numbers = walls.iter().zip(&split.numbers);
+        let numbers: Vec<usize> = numbers
+            .map(|(&piece, &own)| if piece == usize::MAX { piece } else { own as usize })
+            .collect();
+        let many = blocks.len() + split.things.len();
+        let of_each = targets::on_each(many, &numbers, &triangle);
         let some = (0..split.piece_of.len()).step_by(through::each(split.piece_of.len()));
         let hanging = some.map(|number| (triangle(number), split.piece_of[number])).unzip();
-        let people =
+        let bodies =
             model.living.as_mut().map(|own| own.cut(&split.piece_of, &split.numbers, blocks.len()));
         if let Some(living) = &mut model.living {
             let numbers = living.numbers(&model.runs, (&split.numbers, &split.copies));
             let thing = |number: usize| split.things.get(number.checked_sub(blocks.len())?);
             living.copied(&numbers, |number| thing(number).map_or(number, |own| own.piece));
         }
+        let bodies = bodies.unwrap_or_default();
+        let people = if bodies.len() == blocks.len() { BTreeSet::new() } else { bodies.clone() };
         let soft = soft(model, &of, blocks.len());
         let (corners, again) = corners(model, &split.numbers);
         let shares = model.blocks.iter().map(|own| {
@@ -190,9 +209,12 @@ impl Pieces {
         });
         Some(Self {
             shares: shares.collect(),
-            people: people.unwrap_or_default(),
+            bodies,
+            people,
+            crowd: somebody,
             soft,
             points,
+            of_each,
             hanging: Arc::new(hanging),
             together: (0..blocks.len()).map(|piece| vec![piece]).collect(),
             blocks,
@@ -229,6 +251,14 @@ impl Pieces {
         self.whole
     }
 
+    /// The boxes of the pieces that make a heap when all falls: not the ground, and what is lower
+    /// than the *share* of the highest.
+    pub fn high(&self, share: f64) -> Vec<Block> {
+        let all = || self.blocks.iter().enumerate().filter(|own| !self.ground.contains(&own.0));
+        let highest = all().map(|own| own.1.high[1]).fold(0.0, f64::max);
+        all().map(|own| *own.1).filter(|own| own.high[1] >= share * highest).collect()
+    }
+
     /// The box around all of it, with the small things.
     pub fn reach(&self) -> Block {
         self.reaches.iter().fold(self.whole, |one, other| with(one, other))
@@ -250,6 +280,28 @@ impl Pieces {
             size: None,
             toward,
         }
+    }
+
+    /// Points on the walls of the *piece* itself, without its small things.
+    fn bare_points(&self, piece: usize) -> &[Way] {
+        self.of_each.get(piece).map_or(&[], Vec::as_slice)
+    }
+
+    /// The points of each piece when the small things of *gone* have left it.
+    pub fn points_without(&self, gone: &[Outlying]) -> Vec<Vec<Way>> {
+        let mut found = self.points.clone();
+        for piece in gone.iter().map(|own| own.host).collect::<BTreeSet<_>>() {
+            let left = |thing: &Thing| {
+                thing.host == piece && !gone.iter().any(|own| own.things.contains(&thing.number))
+            };
+            let things = self.things().filter(left);
+            let things = things.filter_map(|own| self.of_each.get(own.number)).flatten();
+            let own = self.bare_points(piece).iter().chain(things).copied().collect();
+            if let Some(points) = found.get_mut(piece) {
+                *points = own;
+            }
+        }
+        found
     }
 
     /// The small things, people too, with the piece that each goes with.

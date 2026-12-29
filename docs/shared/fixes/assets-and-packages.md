@@ -16,6 +16,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Which modules a building owns: fields, wings, enclosures (F30, 2026-12-28)](#which-modules-a-building-owns-fields-wings-enclosures-f30-2026-12-28)
 - [Which ground a building works on, and its trees (F33, 2026-12-28)](#which-ground-a-building-works-on-and-its-trees-f33-2026-12-28)
 - [The build menus of both games, and what makes a building whole (F34, 2026-12-28)](#the-build-menus-of-both-games-and-what-makes-a-building-whole-f34-2026-12-28)
+- [A production chain with everything that stands in it (F40, 2026-12-28)](#a-production-chain-with-everything-that-stands-in-it-f40-2026-12-28)
 - [Whole-game audits](#whole-game-audits)
 - [Disk writes while viewing (AGENT_PRINCIPLES 2.7, 2026-12-14)](#disk-writes-while-viewing-agent_principles-27-2026-12-14)
 - [Big scenes, day and night parts, factories (2026-12-20, twenty-third pass)](#big-scenes-day-and-night-parts-factories-2026-12-20-twenty-third-pass)
@@ -261,7 +262,7 @@ User: "every farm has farmfields and every building that have extensions to make
   list the same (`rust/app/src/owned.rs`). Data that cannot be read is said there as NOT FOUND; that line was not run on damaged data.
   Since 2026-12-28 that is the line "Modules" at the top of the card and in the panel "Info", instead of the shorter one that stood there; "Owns" under "Model"
   is gone. CHECKED with the lists of both games: 61 objects of Anno 1800 and 45 of Anno 117 say it once.
-- NOT DONE: which item fits into which zoo, museum or garden; the unit of `ModuleBuildRadius`, which is told as the number it is.
+- NOT DONE: which item fits into which zoo, museum or garden; the unit of `ModuleBuildRadius`, which is told as the number it is. **confirmed 2026-12-28 (job 104):** the unit is **tiles** in both games (1 unit = 1 tile = 1.0 world position). Anno 117: measured from the owner object position `(f[+0x9c],f[+0xa4])` to the centre of the candidate module's footprint tile rect +0.5, using `R_eff = ModuleBuildRadius + max(trunc(max(w,h)/2))`; Anno 1800: from owner Position `(f[+0x40],f[+0x48])` to candidate footprint tile centres `(x+0.5,z+0.5)`, allowed iff at least half the candidate rect cells are inside `R²`. Details: `docs/anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md` Job 104 (b) and `docs/anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md` Job 104 (c).
 
 **Where the games themselves put them (F30b, 2026-12-28).** `rust/files/src/layouts.rs` reads whole farms as they are shipped:
 `Layouts::of(game, owners, cfg)` gives each with its modules, the `.cfg`, place and turn of each (`file`, `beside`), and the
@@ -321,6 +322,30 @@ is there, with name, time and size, the newest first. Without one of the names i
   process, before and now: the three cities of Anno 117 1,124 and 334 MB (240 MB without them), the largest save of Anno 1800 723 and 616 MB (616 without
   it); time 5.2 and 1.9 s, 0.8 and 0.45 s. After the reading 2 MB more than before it are in use (Anno 1800: 10). The layouts are the same, by a number made
   of all that is in them: 761 of Anno 117, 18 of Anno 1800, 2 of that save.
+
+**The ground that a building and its modules take, and what they may stand on (F38, 2026-12-28).** `rust/files/src/footprints.rs`, both games, each by its own
+files; nothing is read in an exe. For the building plot: `Ground::read(cfg, game)` gives the tiles of one `.cfg`, `turned(quarters)` the four turns, `Rules::read(game)`
+what the assets say, and `Rules::piece(guid, files, spots, game)` all of it for a building or one of its modules. Nothing in the window calls it yet.
+
+- What was there already and is used: the outlines of the .ifo (`markers.rs`), whether the middle lies on a line (`work_area::is_whole`), the radius of the owner
+  (`modules.rs`), the spot (`whole_building.rs`). The quay (`quay_1800.rs`) has tiles of its own, for its pictures.
+- Shape: `BuildBlocker` of the .ifo, a tile is 1 x 1 and counts when its middle lies inside. All 54 + 45 buildings with modules and their 314 + 38 module files run
+  along the lines of the tiles, and all looks of one asset take the same number. Without ground: `harbor_main_01.cfg` of Anno 1800 alone.
+- Turned by `Direction` d: (x, z) to (x cos d - z sin d, x sin d + z cos d), in quarters.
+- What it may stand on: Anno 1800 `Building/TerrainType`, one of six (of 2,196 assets 1,889 Terrain, 185 Water_Including_Coast, 81 Coast, 16 Beach, 15
+  Terrain_Including_Beach, 10 Water_Excluding_Coast). Anno 117 `TerrainType2`, one or more (of 880: 745 NormalLand, 44 Water;Coast, 30 Coast, 21 Embankment, 20 Marsh, 11
+  Coast;NormalLand, 7 Water;Coast;NormalLand, 2 MarshStatic), and `CanBeBuildOnAreasWithState` (832 FullyClaimed).
+- `BuildingModule/PlazaSize`: above 0 many are laid in one go ("allows drag build of farmfields", says the game's own description in Anno 1800). What the number means is
+  not looked up. The fields of Anno 117 with a drawn border have no tiles of their own: their 609 pieces are put in by the game.
+- CHECKED with all farms that the games ship (`the_farms_of_the_games_stand_on_one_grid`): Anno 1800 1,972 modules and Anno 117 1,170 on one grid with their building, none
+  on another. Two fields of a corn farm of `scenario03_l_04` stand in the place of another one: the file has them twice. The modules look the same after half
+  a turn, so which way round is checked with the lopsided buildings of all maps: on another building stand 5 of 238 in Anno 1800 and 57 of 689 in Anno 117; turned the other way it
+  would be 14 and 470. Why those 5 and 57 do is not looked up.
+- INFERRED, Anno 117, not built: the slanted grid (`BuildModePlacement/AllowAQ00`, `AllowAQ10`; 11 assets, harbours, forbid both). 84 farms of the cities stand an eighth of a turn
+  to the map. Seen from them the lines are half the root of 2 apart, and a piece n tiles wide takes round(n x root of 2) steps: 2 tiles 3, 3 tiles 4, 4 tiles 6. So all their
+  176 modules lie on the lines and none on another. How the exe does it is not read.
+- Largest way from a tile of the building to the nearest of a module: 5 and 7 tiles with `ModuleBuildRadius` 7 and 8 in the cities of Anno 117, 5 and 2.2 with 7 and 9 in the
+  stamps of Anno 1800. That fits a radius in tiles, but proves neither the unit nor from where it counts.
 
 ## Which ground a building works on, and its trees (F33, 2026-12-28)
 
@@ -454,6 +479,38 @@ each with the spot that it needs itself, the ground it works on, and the fertili
 - The oil refinery of Anno 1800 (101331): its module is the oil pump 101332, which stands on the springs 102498 and
   101062, within `ModuleBuildRadius` 12. A limit for the number of pumps: NOT FOUND in the asset, its template or the
   defaults; the "3" in the user's picture is therefore no limit of the data.
+
+## A production chain with everything that stands in it (F40, 2026-12-28)
+
+`whole_chain.rs` in `rust/files`: `Chains::read` reads the build menu, the spots, modules and work areas once (1.1 s in Anno 1800,
+0.8 s in Anno 117), `Chains::whole` gives one chain by its number. Everything comes from assets.xml with its templates, defaults and texts at run
+time, only the rule for a work area also from the exe. No window shows it yet.
+
+A chain is a list in the order in which the goods go: who delivers stands before who takes. Each building in it has its look, its customer, what makes
+it whole (spot with the piece apart, fertility, modules with their limit and their own spot, work area), what it takes and makes (`FactoryBase`: `FactoryInputs`,
+`FactoryOutputs`, `CycleTime`), what it hands on and to whom, and what it takes that nobody in the chain makes.
+
+- Who delivers to whom: said by the chain. Which good goes there: NOT said. The reader tells each product that the one makes and the other takes.
+- A module makes and takes goods of its own: the pasture of the nandus (8026) makes the feathers for the Costume Shop, a silo takes corn or grain, a
+  tractor fuel, the fertilizer module fertilizer.
+- Anno 1800: while a DLC is active, the game builds another asset in place of one (`DlcController/ReplaceBuildingsWhenDLCisActive`, asset 410027; its
+  description in properties-toolone.xml says so). With New World Rising the pasture 101281 becomes 8002, which makes milk for the Ice Cream Factory, and 101283 becomes 8027,
+  which makes saltpetre. With Empire of the Skies 112684 becomes the Post Office 4260. Anno 117 has the setting and no entry. The way in which the exe does it was not read.
+- INFERRED from the order of the steps: a building that takes and makes nothing passes on what comes to it. Between the oil refinery and the power plant stand
+  Railway, Oil Store and Small Oil Harbour; the oil is told as handed to the power plant.
+
+| | Anno 1800 | Anno 117 |
+|---|---|---|
+| chains | 115 | 129 |
+| buildings in them, each time counted | 546 | 458 |
+| have a customer, and their goods say nothing of what goes there | 23: 18 that only carry (oil), Power Station 4 times (electricity is no good), Water Pump | 6: Obsidian (145102), whose asset makes nothing |
+| take a good that nobody in the chain makes | 7: Power Station 4 times (oil), Chemical Plant: Ethanol 3 times (wood, corn) | 6: the obsidian |
+
+Mines and orchards of Anno 1800 also take "Mineral Resource" and "Cultivation Area", without an amount: the ground that they stand on, no good that is carried.
+
+**NOT in the data:** how many buildings of one step feed one of the next. A chain has no numbers. The amounts and the seconds of both sides are given; what else counts
+(how many modules stand, how much of the ground is free, electricity, items) the game works out, and that was not read. Also not told: where the
+buildings stand to each other, and what is locked by a tier or a DLC.
 
 ## Whole-game audits
 

@@ -28,6 +28,7 @@ use crate::model::is_mirrored;
 use crate::pieces::Pieces;
 use crate::shipped::{Shipped, placed};
 use crate::show::Show;
+use crate::smolders::Smolders;
 use crate::splashes::Splashes;
 
 /// Which effects of a game the dust is made of, each a cfg and the effect in it: the viewer's
@@ -108,6 +109,8 @@ pub struct Stuff {
     rules: ParticleRules,
     /// Of what the game puts on the water: they come up in a show instead of all dust.
     pub splashes: Option<Splashes>,
+    /// The game's smoke over what is left of the object, where it has one.
+    smolders: Option<Smolders>,
 }
 
 impl Stuff {
@@ -146,7 +149,18 @@ impl Stuff {
             radius: radius(game, cfg),
             rules: ParticleRules::read(game, &mut Vec::new()),
             splashes: None,
+            smolders: Smolders::read(game, cfg),
         })
+    }
+
+    /// Which *pieces* make the heap that smokes.
+    pub fn heap_of(&mut self, pieces: &Pieces) {
+        self.smolders.iter_mut().for_each(|own| own.rises_from(pieces));
+    }
+
+    /// It is shown as a ruin: that smokes already.
+    pub fn smokes_already(&mut self) {
+        self.smolders = None;
     }
 
     pub fn likes(&self) -> [Like; 2] {
@@ -167,9 +181,13 @@ impl Stuff {
             own.add(gl, &mut found)?;
         }
         self.splashes.iter_mut().for_each(|own| own.add(gl, (&mut found, flights)));
+        self.smolders.iter_mut().for_each(|own| own.add(gl, (&mut found, flights)));
         Ok(found)
     }
 }
+
+/// Seconds before the last landing at which the heap begins to smoke: that takes a while to grow.
+const EARLY: f64 = 1.5;
 
 const CLOUDS: usize = 0;
 const BURST: usize = 1;
@@ -233,6 +251,10 @@ pub struct Raises {
     flown: f64,
     /// When the first hit came, by the clock of the dust: the game's burst starts with it.
     burst: Option<f64>,
+    /// When nearly all of them had come, by the same clock: from then on the heap smokes.
+    lies: Option<f64>,
+    /// The share of the way home that is over.
+    home: f64,
     chance: u64,
     /// What was thrown off since the last picture.
     pub throws: Vec<Throw>,
@@ -276,6 +298,8 @@ impl Raises {
             groups,
             flown: 0.0,
             burst: None,
+            lies: None,
+            home: 0.0,
             chance,
             throws,
             wet,
@@ -300,7 +324,14 @@ impl Raises {
         if self.scenery.apart && falls && !hits.is_empty() && self.wet.is_none() {
             self.burst.get_or_insert(self.dust.clock());
         }
-        let now = Moment { ways: &ways, faded: &faded, hits: &hits, home: show.gone_home(flown) };
+        self.home = show.gone_home(flown);
+        if self.burst.is_some() && self.lies.is_none() {
+            let comes = |&own: &usize| !show.landings(own, flown + EARLY, show.calm()).is_empty();
+            if !self.groups.iter().any(comes) {
+                self.lies = Some(self.dust.clock());
+            }
+        }
+        let now = Moment { ways: &ways, faded: &faded, hits: &hits, home: self.home };
         let has = |kind| kind == marks::Kind::Crack || stuff.which == Which::Anno1800;
         let own = &mut self.chance;
         let mut chance = || {
@@ -435,6 +466,9 @@ impl Raises {
             return own.now(&wet.live, self.dust.clock());
         }
         let mut found: Vec<Stands> = self.burst(stuff).into_iter().collect();
+        if let Some((own, lies)) = stuff.smolders.as_mut().zip(self.lies) {
+            found.extend(own.now(self.dust.clock() - lies, self.home));
+        }
         let Some(own) = &stuff.thrown else { return found };
         let clock = self.dust.clock();
         let one = |stone: &Thrown| {
