@@ -1054,6 +1054,20 @@ casters and other changes). In the light of the region 22 lamps there cast shado
   nothing more, so there is nothing to mend.
 - `Reach::stand` shared among up to four cores: 0.28 ms instead of 0.29 for 43,200 boxes, so it was left out.
 - The map of cells for the sun's shadow of 117 is in, but off (`--still cells`): nobody has measured yet whether it saves time.
+- MENDED 2026-12-29: the sun's shadow cost twice as much during an Assemble show (`heavy_06`, Anno 1800, 3840x2160, without a window, alone; ms on the card, means of three runs of each by turns).
+  At rest it takes 1.07.
+
+  | show | sun's shadow | whole picture |
+  |---|---|---|
+  | Lifted off piece by piece | 1.27 -> 1.13 | 2.86 -> 2.68 |
+  | Raining down, tumbling | 2.38 -> 1.63 | 4.80 -> 3.86 |
+  | Whirlwind | 2.92 -> 2.02 | 6.88 -> 5.73 |
+
+  - Cause: a show draws the model in up to 22 rounds and the sun's map has 4 parts, and each round of each part filled the buffer of the draws anew (`glBufferData`). Leaving out one thing at a time showed it:
+    without the later rounds "Raining down" took 1.45, without any painting still 1.9, without the clipping planes no less.
+  - Now all rounds are given to the card at once and the other parts of the map draw from the same buffer (`Given` in `render/src/renderer.rs`). The draws and their order are the same.
+  - Tried first and taken out again (measured: no gain on the card, 0.1 ms more for the program): of each block only the triangles of the pieces that a round shows. The number of triangles was never the cause.
+  - Not done: the picture itself still fills its buffer once a round (`Renderer::draw_with`, 1.2 ms in "Raining down" and 0.7 at "Lifted off").
 
 ## The Hippodrome: what to change next (2026-12-27, from timings)
 
