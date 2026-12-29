@@ -1,7 +1,6 @@
 //! What is in pieces is drawn in rounds. Each round has a table of where the pieces are; a piece
 //! that is cut into stories or broken into chunks shows another one of them in each.
 use std::ops::Range;
-use std::sync::Arc;
 
 use crate::gl::*;
 use crate::usual;
@@ -18,33 +17,17 @@ pub struct Round {
     pub table: u32,
     /// The same of the picture before, or this one when it fits no longer.
     pub before: u32,
-    /// The blocks that show something in it, in the order of their corners. None: all do.
-    pub blocks: Option<Arc<[Shows]>>,
-}
-
-/// What of one block shows something in a round.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Shows {
-    /// Its first corner.
-    pub first: u32,
-    /// The corners that are drawn, counted from there; empty: all.
-    pub parts: Vec<Range<u32>>,
+    /// The first corners of the blocks that show something in it, in order. None: all do.
+    pub blocks: Option<Vec<u32>>,
 }
 
 impl Round {
     /// Whether something of those *corners* is shown, of one block or of several in a row.
     pub fn draws(&self, corners: &Range<u32>) -> bool {
         self.blocks.as_ref().is_none_or(|own| {
-            let next = own.partition_point(|own| own.first < corners.start);
-            own.get(next).is_some_and(|own| own.first < corners.end)
+            let next = own.partition_point(|&first| first < corners.start);
+            own.get(next).is_some_and(|&first| first < corners.end)
         })
-    }
-
-    /// Which of those *corners* of one block are to be drawn, counted from its first; empty: all.
-    pub fn parts(&self, corners: &Range<u32>) -> &[Range<u32>] {
-        let own = self.blocks.as_deref().unwrap_or_default();
-        let at = own.binary_search_by_key(&corners.start, |own| own.first);
-        at.map_or(&[], |at| &own[at].parts)
     }
 }
 
@@ -81,16 +64,12 @@ mod tests {
 
     #[test]
     fn a_round_draws_what_has_a_block_in_it() {
-        let shows = |first, parts| Shows { first, parts };
-        let blocks: Arc<[Shows]> = [shows(3, vec![0..3]), shows(12, Vec::new())].into();
-        let own = Round { table: 1, before: 1, blocks: Some(blocks) };
-        assert_eq!(own.parts(&(3..9)), std::slice::from_ref(&(0..3)));
-        assert!(own.parts(&(12..18)).is_empty() && own.parts(&(6..9)).is_empty());
+        let own = Round { table: 1, before: 1, blocks: Some(vec![3, 12]) };
         assert_eq!(
             [0..3, 3..6, 0..6, 6..12, 6..15].map(|at| own.draws(&at)),
             [false, true, true, false, true]
         );
         assert!(Round { table: 1, before: 1, blocks: None }.draws(&(0..3)));
-        assert!(!Round { table: 1, before: 1, blocks: Some([].into()) }.draws(&(0..3)));
+        assert!(!Round { table: 1, before: 1, blocks: Some(Vec::new()) }.draws(&(0..3)));
     }
 }
