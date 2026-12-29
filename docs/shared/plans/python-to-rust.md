@@ -693,6 +693,7 @@ a ninth that neither window has.
 | Edge smoothing | the same | on | samples of the picture | SAME |
 | V-sync, every picture equally long | the same | on | the swap of the pictures | DIFFERS: Rust keeps the choice for the next start, Python only until it is closed |
 | Depth blur and contact shadows | the same | off | `post_fx` / `Wishes.blurred` | SAME |
+| - | Time of day: 13:00…; The day goes on by itself | | the clock in Light settings (typed, pulled or with the arrows); a whole day takes 24 minutes, as in both games, and follows the speed; Pause and a show stop it | ONLY IN RUST |
 | Light settings... | the same | | opens the panel | SAME |
 | - | Graphics settings... | | opens the panel | ONLY IN RUST |
 
@@ -726,7 +727,7 @@ these menus (pictures of the start page, small textures, the large picture, colo
 | Reset camera, F | | always there | `reset`; `ResetCamera` | SAME |
 | Perspective, 5 | on | always there | `perspective`; `Sees::Perspective` | SAME |
 | Detail level: Best, LOD 0.. | Best | hidden with fewer than two levels; grey | `on_lod`; `Level` | SAME |
-| Speed: 0.1x 0.25x 0.5x 1x 2x | 1x | hidden without a skeleton that plays; always there | `anim_speed`; `Sees::Pace` | DIFFERS: also for water, smoke and cloth alone **Window chat, 2026-12-27: left as it is by the main chat's decision of today: in Rust the speed also slows water, smoke and cloth, so it is never without use.** |
+| Speed: 0.1x 0.25x 0.5x 1x 2x | 1x | hidden without a skeleton that plays; always there | `anim_speed`; `Sees::Pace` | DIFFERS: also for water, smoke and cloth alone **Window chat, 2026-12-27: left as it is by the main chat's decision of today: in Rust the speed also slows water, smoke and cloth, so it is never without use.** **2026-12-28: the speeds of each game stand among them with their names, read from its files (`desk/speeds.rs`): 0.5, 1, 2, 5 in Anno 1800 and 1, 2, 5 in Anno 117.** |
 | One frame back, on; Left, Right | | hidden; there, does nothing without a time line | `step_frames`; `Frame` | DIFFERS: not grey |
 | Ground grid: Off (G), Quiet, Clear | Quiet, kept for the next start | always there | `ground_grid`; `Sees::Grid` | SAME |
 | Building plot, in Ground grid | on, kept | left out without a plot in both | `show_plot`; `Sees::Plot` | SAME |

@@ -12,12 +12,15 @@ use super::checks::Task;
 use super::does::{Does, Page};
 use super::extract::Act;
 use super::farms::{Ground, Known};
+use super::lighting::RUNS;
 use super::look::THEMES;
 use super::plot;
 use super::popup::Line;
 use super::scenes;
+use super::speeds;
 use super::texts::What;
 use crate::choice::{Part, Picked};
+use crate::clock;
 use crate::journal::Log;
 use crate::pace::VSync;
 use crate::planned;
@@ -61,6 +64,8 @@ pub struct Now {
     pub trail: [bool; 2],
     /// The game whose objects are open: some effects need what only one has.
     pub which: Option<Which>,
+    /// The game of what is on show, which can be another one than that of the list.
+    pub on_show: Option<Which>,
     /// Whether the game ships it with its fields and modules.
     pub farm: Known,
     /// Whether it has ground that it works on.
@@ -300,7 +305,7 @@ pub fn shows(now: Now) -> Vec<Line> {
 pub fn light(now: Now, at_night: usize) -> Vec<Line> {
     let own = now.wishes;
     let world = own.world();
-    let hour = |text, time| sees(text, "", own.time() == Some(time), Sees::Game(time));
+    let hour = |text, time| sees(text, "", own.time() == Some(time) && !own.runs, Sees::Game(time));
     // Its mark is inside: so the one in use is named outside too.
     let title = world.map_or("Studio light".into(), |own| format!("Studio light: {own}"));
     let worlds = WORLDS
@@ -314,6 +319,17 @@ pub fn light(now: Now, at_night: usize) -> Vec<Line> {
         hour("Game dawn", Time::Dawn),
         hour("Game dusk", Time::Dusk),
         hour("Game night", Time::Night),
+        match clock::minute(now.on_show, &own) {
+            Some(minute) => {
+                let text = format!("Time of day: {}…", clock::of_day(minute));
+                Line::new(&text, "", Does::LightSettings)
+            }
+            None => Line::new("Time of day…", "", Does::NotNow),
+        },
+        only(
+            clock::minute(now.on_show, &own).is_some(),
+            turns(RUNS, "", own.runs && own.time().is_some(), Sees::Runs),
+        ),
         inside(&title, worlds.collect()),
         Line::Rule,
     ];
@@ -394,8 +410,9 @@ pub fn view(
         ("Quiet", "", Some(Look::Quiet)),
         ("Clear", "", Some(Look::Clear)),
     ];
-    let speeds = [("0.1x", 10), ("0.25x", 25), ("0.5x", 50), ("1x", 100), ("2x", 200)];
-    let speeds = speeds.map(|(text, pace)| sees(text, "", own.pace == pace, Sees::Pace(pace)));
+    let speeds = speeds::all(now.on_show).into_iter();
+    let speeds =
+        speeds.map(|(text, pace)| sees(&text, "", own.pace == pace, Sees::Pace(pace))).collect();
     let grids = grids.map(|(text, key, look)| sees(text, key, own.grid == look, Sees::Grid(look)));
     let mut grids = Vec::from(grids);
     if has_plot {
@@ -410,7 +427,7 @@ pub fn view(
             inside("Detail level", levels)
         },
         Line::Rule,
-        inside("Speed", speeds.into()),
+        inside("Speed", speeds),
         only(now.has_time, Line::new("One frame back", "Left", Does::Frame(false))),
         only(now.has_time, Line::new("One frame on", "Right", Does::Frame(true))),
         Line::Rule,
@@ -562,8 +579,11 @@ mod tests {
     #[test]
     fn electricity_is_of_anno_1800_alone() {
         let of = |which| light(Now { which: Some(which), ..Now::default() }, 0);
-        assert_eq!(grey(&of(Which::Anno117)), ["With electricity (Anno 1800)"]);
-        assert!(grey(&of(Which::Anno1800)).is_empty());
+        // Of a game whose clock is not known there is none to set, and no day goes on.
+        let clock = ["Time of day…", RUNS];
+        let both = [clock[0], clock[1], "With electricity (Anno 1800)"];
+        assert_eq!(grey(&of(Which::Anno117)), both);
+        assert_eq!(grey(&of(Which::Anno1800)), clock);
     }
 
     #[test]
