@@ -1,5 +1,7 @@
 # Anno 1800: free-area productivity (lumberjacks, hunters, tree planters)
 
+> **confirmed 2026-12-28 (job 100, installed exe raw `code`/`bytes`):** parser `0x1422474a0` and all field offsets/defaults; radius cap `min(int(InfluenceRadius),30)` and circular grid `dx²+dz²<=R²`, side `2R+1`, half-tile offset (`0x140ef9e40`); productivity tick `0x140d5ca40`: `area% = good*100/tiles`, `productivity = Min + (1-Min)*area%/needed%` (1 if area%≥needed%), target trees at `+0x20 = int(needed%)*InitializeForestMinTreeAreaPercent*tiles/10000` (`0x140d5dedc`); tile-change handler `0x140d5e180` and Prio checks; PlantPercent hash loop `0x140d5dc72..dd48`. New detail and `(c)/(d)` (CutTree/PlantTree, feedback, growth store) in `docs/shared/fixes/animation-and-feedback.md` "The lumberjack's trees, Anno 1800".
+
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 
