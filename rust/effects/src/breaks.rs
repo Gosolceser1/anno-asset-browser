@@ -21,8 +21,8 @@ pub struct Whole<'a> {
     pub triangles: usize,
     /// Into how many storeys the tallest of its pieces is cut, 1 without any.
     pub storeys: usize,
-    /// Those that are somebody.
-    pub people: &'a BTreeSet<usize>,
+    /// Those that stay whole: somebody, and cloth.
+    pub spared: &'a BTreeSet<usize>,
     /// How large the motions of the show are.
     pub size: f64,
 }
@@ -67,7 +67,7 @@ impl Breaks {
         if let Some(all) = around(blocks).filter(|_| most >= LEAST_CHUNKS) {
             let least = LARGE * all.diagonal();
             let breaks = |&piece: &usize| {
-                blocks[piece].diagonal() > least && !whole.people.contains(&piece) && !stays(piece)
+                blocks[piece].diagonal() > least && !whole.spared.contains(&piece) && !stays(piece)
             };
             for piece in largest_first(blocks, (0..blocks.len()).filter(breaks).collect()) {
                 if pieces.len() == MOST_PIECES {
@@ -125,9 +125,9 @@ mod tests {
             block([0.0; 3], [0.1; 3]),
             block([0.0; 3], [8.0, 5.0, 0.2]),
         ];
-        let people = BTreeSet::new();
+        let spared = BTreeSet::new();
         let whole =
-            Whole { blocks: &blocks, triangles: 100, storeys: 1, people: &people, size: 10.0 };
+            Whole { blocks: &blocks, triangles: 100, storeys: 1, spared: &spared, size: 10.0 };
         let when = |_| Some(When::closes(1.0));
         let found = Breaks::new(&whole, &crate::stone::PLAIN, |piece| piece == 0, when);
         assert_eq!(found.pieces.iter().map(|own| own.piece).collect::<Vec<_>>(), [3, 1]);

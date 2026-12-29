@@ -317,11 +317,13 @@ impl Show {
             None => Plan::Apart(Apart::new(name, &model, manner, weapons, Some(&pieces.points))?),
         };
         let site = site_of(&plan);
+        // Cloth comes down as it is: it has no stone inside.
+        let spared = &pieces.bodies | &pieces.soft;
         let whole = Whole {
             blocks: &pieces.blocks,
             triangles: pieces.split.piece_of.len(),
             storeys: pieces.split.stories.values().map(|own| own.pieces.len()).max().unwrap_or(1),
-            people: &pieces.bodies,
+            spared: &spared,
             size: site.scene.size,
         };
         let (breaks, falls) = match &mut plan {

@@ -53,12 +53,20 @@ pub struct Moves {
     base: Option<Base>,
     /// The texture of its table, kept for the next time.
     base_texture: u32,
+    /// So many times as large as its model the object is drawn (`Figure::whole_size`), as the
+    /// textures have it. All else here goes by the model as it was cut.
+    size: f64,
+    /// How many rows of a table are for numbers, and which are for the cells of chunks.
+    rows: (usize, Range<usize>),
+    /// The table on its way to the card.
+    grown: Vec<f32>,
 }
 
 /// The part of the pieces that is under the ground, like the stone base of a house on a slope: it
 /// stays there while what stood on it goes. It is drawn once more, at its place, up to that height.
 struct Base {
     high: f64,
+    table: Vec<f32>,
     /// The first corners of the blocks that show something of it.
     blocks: Vec<u32>,
 }
@@ -72,6 +80,27 @@ fn standing(stay: &BTreeSet<u32>, high: f64, rows: usize) -> Vec<f32> {
         if is_there { own(-FAR, high) } else { own(FAR, -FAR) }
     };
     (0..rows).flat_map(row).map(|own| own as f32).collect()
+}
+
+/// The *table* for an object that is drawn so many times larger about its middle: each piece goes
+/// so much further, about a place so much further out. *rows*: `Moves::rows`.
+fn grown(table: &[f32], size: f64, rows: &(usize, Range<usize>), into: &mut Vec<f32>) {
+    into.clear();
+    into.extend_from_slice(table);
+    if size == 1.0 {
+        return;
+    }
+    for (number, row) in into.chunks_exact_mut(NUMBERS).enumerate() {
+        // The way and the heights; the way of turning and the place; the low end and the steps.
+        let lengths: &[usize] = match number {
+            _ if number < rows.0 => &[0, 1, 2, 4, 5],
+            _ if rows.1.contains(&number) => &[0, 1, 2, 4, 5, 6],
+            _ => &[4, 5, 6],
+        };
+        for &at in lengths {
+            row[at] *= size as f32;
+        }
+    }
 }
 
 impl Moves {
@@ -115,6 +144,32 @@ impl Moves {
             floor: None,
             base: None,
             base_texture: 0,
+            size: 1.0,
+            rows: (0, 0..0),
+            grown: Vec::new(),
+        }
+    }
+
+    /// The object is drawn so many times larger in this picture.
+    pub fn grows(&mut self, gl: &Gl, size: f64) {
+        if self.on && size != self.size {
+            self.size = size;
+            self.to_card(gl);
+            self.base_to_card(gl);
+        }
+    }
+
+    fn to_card(&mut self, gl: &Gl) {
+        for (texture, table) in self.textures.iter_mut().zip(&self.tables) {
+            grown(table, self.size, &self.rows, &mut self.grown);
+            brings(gl, texture, &self.grown);
+        }
+    }
+
+    fn base_to_card(&mut self, gl: &Gl) {
+        if let Some(own) = self.base.as_ref().filter(|own| !own.blocks.is_empty()) {
+            grown(&own.table, self.size, &(usize::MAX, 0..0), &mut self.grown);
+            brings(gl, &mut self.base_texture, &self.grown);
         }
     }
 
@@ -198,9 +253,8 @@ impl Moves {
             }
         }
         std::mem::swap(&mut self.textures, &mut self.before);
-        for (texture, table) in self.textures.iter_mut().zip(&self.tables) {
-            brings(gl, texture, table);
-        }
+        self.rows = (poses.len() + self.hosts.len() + 1, rows - grids.len()..rows);
+        self.to_card(gl);
         self.stands(gl, split, floor);
         // So deep under it is the foundation of what stands.
         let deep = around(&split.boxes).as_ref().map_or(0.0, |own| DEEP * diagonal(own));
@@ -226,12 +280,10 @@ impl Moves {
             let within = self.within.iter().filter(|(_, within)| !within.is_disjoint(&stay));
             let mut blocks: Vec<u32> = within.map(|own| own.0).collect();
             blocks.sort_unstable();
-            if !blocks.is_empty() {
-                let rows = (split.boxes.len() + self.hosts.len() + 1).next_multiple_of(IN_ROW);
-                brings(gl, &mut self.base_texture, &standing(&stay, high, rows));
-            }
-            Base { high, blocks }
+            let rows = (split.boxes.len() + self.hosts.len() + 1).next_multiple_of(IN_ROW);
+            Base { high, table: standing(&stay, high, rows), blocks }
         });
+        self.base_to_card(gl);
     }
 
     /// Find out what has to be drawn, when it is not the same as in the last picture; whether it is not.
@@ -284,8 +336,8 @@ impl Moves {
 
     /// What the shaders have to know.
     pub fn settings(&self) -> Settings {
-        let floor =
-            self.floor.map_or([0.0; 4], |[high, deep]| [high as f32, 1.0, deep as f32, 0.0]);
+        let floor = self.floor.map(|own| own.map(|own| (own * self.size) as f32));
+        let floor = floor.map_or([0.0; 4], |[high, deep]| [high, 1.0, deep, 0.0]);
         vec![
             ("u_pieces_apart".into(), Value::Ints(1, vec![i32::from(self.on)])),
             ("u_floor".into(), Value::Floats(4, floor.to_vec())),
@@ -337,6 +389,20 @@ mod tests {
         assert_eq!(rows[2], [0.0, 0.0, 0.0, 0.0, -far, 0.5, 2.0, -0.25]);
         let hidden = rows.iter().enumerate().filter(|own| own.0 != 2);
         assert!(hidden.into_iter().all(|(_, row)| row[4] == far && row[5] == -far));
+    }
+
+    #[test]
+    fn what_is_drawn_larger_turns_about_where_it_is_then() {
+        let row = [1.0, 2.0, 3.0, 0.5, -FAR as f32, 4.0, 7.0, 9.0];
+        let table: Vec<f32> = [row; 4].concat();
+        let mut into = Vec::new();
+        grown(&table, 2.0, &(1, 2..3), &mut into);
+        let rows: Vec<&[f32]> = into.chunks(NUMBERS).collect();
+        assert_eq!(rows[0], [2.0, 4.0, 6.0, 0.5, -2.0 * FAR as f32, 8.0, 7.0, 9.0], "a piece");
+        assert_eq!(rows[1], [1.0, 2.0, 3.0, 0.5, -2.0 * FAR as f32, 8.0, 14.0, 9.0], "a turn");
+        assert_eq!(rows[2], [2.0, 4.0, 6.0, 0.5, -2.0 * FAR as f32, 8.0, 14.0, 9.0], "cells");
+        grown(&table, 1.0, &(1, 2..3), &mut into);
+        assert_eq!(into, table);
     }
 
     #[test]
