@@ -15,6 +15,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [What the games themselves leave out, on the showpieces (F28, 2026-12-28)](#what-the-games-themselves-leave-out-on-the-showpieces-f28-2026-12-28)
 - [Which modules a building owns: fields, wings, enclosures (F30, 2026-12-28)](#which-modules-a-building-owns-fields-wings-enclosures-f30-2026-12-28)
 - [Which ground a building works on, and its trees (F33, 2026-12-28)](#which-ground-a-building-works-on-and-its-trees-f33-2026-12-28)
+- [The build menus of both games, and what makes a building whole (F34, 2026-12-28)](#the-build-menus-of-both-games-and-what-makes-a-building-whole-f34-2026-12-28)
 - [Whole-game audits](#whole-game-audits)
 - [Disk writes while viewing (AGENT_PRINCIPLES 2.7, 2026-12-14)](#disk-writes-while-viewing-agent_principles-27-2026-12-14)
 - [Big scenes, day and night parts, factories (2026-12-20, twenty-third pass)](#big-scenes-day-and-night-parts-factories-2026-12-20-twenty-third-pass)
@@ -342,6 +343,65 @@ Anno 117 19, in 0.09 s. The tiles include those under the building itself.
 | 117 Celtic eels 5299 | 9 | 140 tiles | 257 |
 
 Not read: of which number the 80 % of Anno 1800 are; how trees are planted, grow and are felled (job 100).
+
+## The build menus of both games, and what makes a building whole (F34, 2026-12-28)
+
+`build_menu.rs` in `rust/files` reads the menu in which a player picks what to build; `whole_building.rs` tells what a
+building needs besides itself. Both read only assets.xml with its templates, defaults and texts, at run time; nothing is
+typed. The window does not show them yet.
+
+**The menu.** Each game has one asset `ConstructionMenu`: 25000035 in Anno 1800, 41248 in Anno 117. For each region it
+names lists of categories; a `ConstructionCategory` has a `BuildingList` of buildings, production chains and further
+categories, in the order in which they are shown. A `ProductionChain` names its last building and in `Tier1` who
+delivers to it, each with its own `Tier2`, then `Tier3`.
+
+| | Anno 1800 | Anno 117 |
+|---|---|---|
+| regions | The Old World, The New World, The Arctic, Enbesa | Latium, Albion, Aegyptus |
+| tiers | 7, 3, 3, 3 | 4, 5, 5 |
+| lists | `CategoryMode/Tier` and `BuildingCategory` (materials, city, harbour, ...); `OrnamentsMode/OrnamentsSource` and `OrnamentsCategory`, not for the Arctic and Enbesa | `LinearBuildingsMenu` with `NeedCategories` (the tiers), `InfrastructureCategory`, `MaterialCategory`; `OrnamentsMenu` |
+| categories, each counted once | 189 | 88 |
+| chains | 115 | 129 |
+| buildings and the like that stand in a list themselves | 1,143 | 359 |
+| of these without a file of their own | 17, all streets | 64: painted grounds (`PolygonObject`), streets, canals, stamps, the tools for moving, copying and tearing down |
+| numbers without an asset | 0 | 0 |
+| a first look that is not shipped | 0 | 0 |
+| time | 0.6 s | 0.25 s |
+
+- The lowest tier of the New World (Jornalero, 25000193), in order: Dirt Road, Marketplace, Jornalero Residence, Small
+  Warehouse, chain Sawmill from Lumberjack's Hut, chain Fried Plantain Kitchen from Fish Oil Factory and Plantain
+  Plantation, Trade Union, chain Rum Distillery, chain Fur Dealer, chain Sailmakers, Small Harbour (8 inside), chain Poncho
+  Darner, Caoutchouc Plantation, Orchard (4 inside), Fire Station, Police Station, Chapel.
+- The Tree Painter is the first category of the parks: "Temperate Forest" (7 kinds of trees), "Tropical Forest" (5); see
+  "Which ground a building works on, and its trees".
+- Walls, hedges and aqueducts of Anno 117 are laid of pieces: their look is an empty file or none. For these the reader gives
+  the file that they name to show one tile (`MeshGraphStyle/PerSkinConfig/FilePath1x1Preview`), 24 in the menu.
+- Beside the menu Anno 117 has buttons (`AccessButtons`): Buildings, Ships, Units, Favourites, Building Slots, Ornaments,
+  each with its icon. NOT FOUND in the data: what stands under ships, units and building slots. Anno 1800 has no ships in its
+  build menu.
+- Left out: the round menu for a gamepad (`RadialBuildingsMenu`, the same tiers), the buttons a player pins
+  (`PinButtonRegions`, `PinButtons`), and what is locked by a tier or a DLC. All that the data lists is told.
+
+**What makes a building whole** (`Spots::whole`): the spot it stands on, the piece that stands apart from it, its modules,
+each with the spot that it needs itself, the ground it works on, and the fertility. Empty where the data has nothing.
+
+- The spot: `Slot/SlotType` names a kind (Oil, GoldOre, Clay, River, Mountain, ...). An asset with `SnapsToSlot` has to stand
+  on one, an asset without is one. PROVEN for that: 0x1440ae370 in Anno 117, the function behind `GetNeededSlotType` of the
+  game's own scripts, gives the kind (+0x12) only if `SnapsToSlot` (+0x10) is set, else 0; the part is read by 0x14282d9f0
+  there and by 0x1420d13f0 in Anno 1800, into the same places. Found again by the text `GetNeededSlotType`. Our program does
+  not read the exe for it. The place where the game compares the kind of a building with that of the ground was not read.
+- The spots told are all of the same kind, each with the regions that it names. The region is no rule: spot 1010507 (GoldOre)
+  says Moderate, and the sets of spots of the New World name it (`MineSlotSet` 141561, 141557, 141559), where the gold mine
+  101311 stands. In Anno 117 the spots name no region. Spots of the kind `Random` are left out: what they become is not in the asset.
+- The piece apart (`Slot/WorkArea`): the gallery of a mine, the wheel in a river; Anno 117 has another one for a volcano
+  (`WorkAreaVulcan`).
+- Counted: Anno 1800 40 assets that stand on a spot (the pieces apart are among them, they snap too), 35 that need a
+  fertility (`Factory7/NeededFertility`), read in 0.31 s; Anno 117 76 and 50, in 0.10 s.
+- The gold mine of Anno 1800 (1010311): spot 1010507, piece apart 1010549. That of Anno 117 (50280): any mountain, piece
+  apart 50279, on a volcano 151867.
+- The oil refinery of Anno 1800 (101331): its module is the oil pump 101332, which stands on the springs 102498 and
+  101062, within `ModuleBuildRadius` 12. A limit for the number of pumps: NOT FOUND in the asset, its template or the
+  defaults; the "3" in the user's picture is therefore no limit of the data.
 
 ## Whole-game audits
 
