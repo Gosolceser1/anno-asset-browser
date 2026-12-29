@@ -114,11 +114,18 @@ impl Scene {
     fn plans(&mut self, name: &str, now: f64) -> bool {
         let Block { low, high } = self.pieces.whole();
         let Some(seconds) = self.model.plans(name, now, [low, high]) else { return false };
+        self.dusts_site(now);
         heard::needs(self.model.plans_need().into_iter().map(|own| (None, own.1)).collect());
         if self.wishes.filmed {
             self.film_alone(planned::shot(name, seconds), now);
         }
         true
+    }
+
+    /// The dust of building waits for the show that begins *now*, and none is in the air.
+    fn dusts_site(&mut self, now: f64) {
+        let site = self.stuff.as_mut().and_then(|own| own.site.as_mut());
+        site.into_iter().for_each(|own| own.begins(now));
     }
 
     /// Begin the show with that *name*, one with shots as soon as the gun is there: the picture
@@ -211,6 +218,7 @@ impl Scene {
         }
         self.ends();
         self.model.ends_plan();
+        self.dusts_site(0.0);
         self.build_up = None;
         self.film.go_home();
         true

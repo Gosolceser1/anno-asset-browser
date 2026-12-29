@@ -8,6 +8,8 @@ uniform vec4 u_plan;        // as in scene.vert
 uniform vec4 u_plan_more;
 uniform float u_tall;       // the height of the picture in pixels
 out vec3 v_world;
+flat out float v_sparkles;  // gsGhostLines (Anno 1800): how strong, and where on the line
+out float v_phase;
 
 const float WIDTH = 3.5, PULL = 0.0004;     // gsGhostLines2(3.5), vsGhost(0.0004, ...)
 
@@ -31,7 +33,19 @@ void main() {
     float far = u_proj[3][3] > 0.5 ? 0.0 : 6.0 + pow(length(from - eye), 0.7);
     float pixel = 1.0 / (u_proj[1][1] * u_tall);            // tan(half the angle) / height
     float thick = WIDTH * (u_proj[3][3] > 0.5 ? pixel : far * pixel);
-    v_world = own + (aside + (is_end ? 0.5 : -0.5) * way) * thick;
+    float longer = is_end ? 0.5 : -0.5;
+    v_sparkles = v_phase = 0.0;
+    if (u_plan.x > 4.5) {
+        // What is held has the card's own lines, one pixel wide whatever the distance.
+        thick = pixel * (u_proj[3][3] > 0.5 ? 1.0 : dot(eye - own, transpose(mat3(u_view))[2]));
+        longer = 0.0;
+        // The numbers of its corners are not known here: that of the line stands for them.
+        float strong = pow(sin(u_plan_more.y + float(gl_InstanceID)) * 0.5 + 0.5, 16.0);
+        v_sparkles = clamp(strong * pow(length(along) * 0.5, 8.0), 0.0, 1.0);
+        float begins = float(gl_InstanceID % 2);
+        v_phase = is_end ? 1.0 - begins : begins;
+    }
+    v_world = own + (aside + longer * way) * thick;
     gl_Position = u_proj * u_view * vec4(v_world, 1.0);
     gl_Position.z -= 2.0 * PULL;                            // depth from -1 to 1 here, 0 to 1 there
 }

@@ -177,6 +177,16 @@ PROVEN, `0x141cc4080` (called from `0x141c60f0f`), entered with the new state an
 - Size: the scale of the object is multiplied with `MeshRadius` of its file when that is over 0 (`0x141cc45f5` reads +0x74, `0x141cc4608`
   mulss; +0x74 is written by the reader of the tag at `0x141cc6017`).
 - Files that are part of the object get the state too but start no dust of their own (`0x141cc432a` hands 1 on, `0x141cc4365` leaves).
+- State 2 confirmed 2026-12-28, with one correction. WRONG, 2026-12-28: "turned by 45 degrees more". The engine multiplies the object's
+  quaternion with (0, sin(-0.785398), 0, cos(0.785398)) (`0x141cc444b` the sine, `0x141cc4469` the cosine), and a quaternion holds half
+  the angle: the dust of a long building is turned by **90 degrees** about the upright, so that its long side (z in the file) lies along x.
+- The rule as a formula, x and z being the object's size (MeshExtent of the first part of its .cfg; Extent when one of its three is
+  missing, `0x141cc5fed`; MeshRadius missing: the length of that size, `0x141cc6059`), all in the units of the file:
+  `long = x >= 1.3 * z or z >= 1.3 * x`; `file = long ? construct_dust_rect.cfg : construct_dust.cfg`; `turn = long and x > z ? -90 degrees : 0`;
+  `scale = scale of the object * (MeshRadius > 0 ? MeshRadius : 1)` (`0x141cc43a2` to `0x141cc43b9`).
+- **What our program uses it for:** `rust/app/src/site_dust.rs`, Show > "Blueprints of the game": the dust that rises as the plan is put
+  down and as the building begins. The 1.3, the angle and both paths are read from the exe at these places at run time. **Found again
+  after an update** by the texts of the two paths, which are used in this function alone.
 
 ## Which turret stands on which ship dummy (E45 `mounts.rs`, PROVEN, installed exe, 2026-12-26)
 

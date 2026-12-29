@@ -14,11 +14,17 @@
 //! A building of Anno 1800 that is set to a recipe is an asset of its own; the chains name that one.
 //!
 //! A building that takes and makes nothing passes on what comes to it: the railway, the store and
-//! the harbour between an oil refinery and the power plant.
+//! the harbour between an oil refinery and the power plant. That is OUR rule, to tell a chain in
+//! one line: the games have none. Theirs carry goods from store to store (jobs 108 and 109).
 //!
-//! Not in the data, so told as such: how many buildings of a step feed one of the next. A chain has
-//! no numbers. Amount and seconds of both are here; what else counts (how many modules stand, how
-//! much of the ground is free, electricity, items) the game works out, and that is not read.
+//! How many buildings feed one of the next: no file says it, both games leave it to the player. It
+//! follows from how they count the goods of a building in a minute, taken and made alike:
+//!     60000 / (CycleTime * 1000) * Amount * productivity
+//! (Anno 1800: 0x140d5347d taken, 0x140d53591 made; Anno 117: 0x1437219b2 and 0x143721bac; both
+//! found again by the tag `CycleTime`; docs/shared/fixes/assets-and-packages.md, jobs 108 and 109.)
+//! For two buildings at the same productivity all but the amounts and seconds cancels out. So the
+//! numbers here hold with everything at 100 %: all modules, the ground free, no items, no
+//! electricity. No asset of either game has a `BaseProductivity` of its own; all have 100.
 use std::collections::HashMap;
 
 use crate::assets::{self, Reading, Wanted};
@@ -74,6 +80,16 @@ pub struct Handed {
     pub taken: Option<f64>,
     /// By what the one makes it, and by what the other takes it.
     pub by: [By; 2],
+    /// How many that make it keep one busy that takes it, all at 100 %: `needs`.
+    pub needs: Option<f64>,
+}
+
+/// How many that make *made* in some seconds one keeps busy that takes *taken* in its seconds.
+fn needs(made: (Option<f64>, Option<f64>), taken: (Option<f64>, Option<f64>)) -> Option<f64> {
+    let in_a_second = |(amount, seconds): (Option<f64>, Option<f64>)| {
+        Some(amount? / seconds?).filter(|own| own.is_finite() && *own > 0.0)
+    };
+    Some(in_a_second(taken)? / in_a_second(made)?)
 }
 
 /// A building of the chain.
@@ -86,6 +102,9 @@ pub struct Stage<'a> {
     pub steps: usize,
     /// Its customer, a place in the list of stages. None: the last building, and those who help.
     pub next: Option<usize>,
+    /// How many of it stand for one last building, all at 100 %. None: the goods do not say it, or
+    /// a module makes or takes them, of which a building can have many.
+    pub many: Option<f64>,
     /// What goes on from it. Empty with a customer: the goods of the two say nothing of it.
     pub hands: Vec<Handed>,
     /// What it takes itself and nobody in the chain makes for it. A ware without an amount is no
@@ -295,6 +314,10 @@ impl Chains {
                             made: made.amount,
                             taken: taken.amount,
                             by: [by, of],
+                            needs: needs(
+                                (made.amount, makes.seconds),
+                                (taken.amount, takes.seconds),
+                            ),
                         });
                     }
                 }
@@ -324,6 +347,17 @@ impl Chains {
             let lacks = takes.filter(|own| !comes.contains(&own.product.guid)).cloned();
             stages[place].lacks = lacks.collect();
         }
+        // A customer stands behind those who deliver to it.
+        for place in (0..stages.len()).rev() {
+            let own = &stages[place];
+            let of = |own: &Handed| {
+                let is_whole = own.by == [By::Itself; 2];
+                Some(own.needs.filter(|_| is_whole)? * stages[own.to].many?)
+            };
+            let all: Option<Vec<f64>> = own.hands.iter().map(of).collect();
+            let most = all.and_then(|own| own.into_iter().reduce(f64::max));
+            stages[place].many = if own.next.is_none() { Some(1.0) } else { most };
+        }
     }
 
     /// Adds those who deliver to a *step*, then the building of the step. Gives back its place.
@@ -338,6 +372,7 @@ impl Chains {
             look: step.look.as_deref(),
             steps,
             next: None,
+            many: None,
             hands: Vec::new(),
             lacks: Vec::new(),
             works: self.works.get(&own).unwrap_or(&NOTHING),
@@ -407,6 +442,13 @@ mod tests {
         assert_eq!(hands(0), [(30, 1, Some(3.0), [By::Itself; 2])]);
         assert_eq!(hands(1), [(20, 4, Some(1.0), [By::Itself; 2])]);
         assert_eq!(hands(2), [(21, 4, Some(5.0), [By::Module(61), By::Itself])]);
+        // 1 takes two of what 2 makes one of; 3 makes three of what 2 takes one of.
+        let many: Vec<_> = found.iter().map(|own| own.many).collect();
+        assert_eq!(many, [Some(2.0 / 3.0), Some(2.0), None, None, Some(1.0)]);
+        // The oil of Anno 1800: one in 15 s made, one in 5 s taken.
+        let one = |seconds| (Some(1.0), Some(seconds));
+        assert_eq!(needs(one(15.0), one(5.0)), Some(3.0));
+        assert_eq!([needs(one(0.0), one(5.0)), needs((None, None), one(5.0))], [None; 2]);
         assert!(hands(3).is_empty() && found.iter().all(|own| own.lacks.is_empty()));
         chains.instead.clear();
         let mut found = Vec::new();
@@ -429,6 +471,7 @@ mod tests {
             wares(&own.works.makes),
             own.works.seconds
         );
+        text += &own.many.map_or(String::new(), |own| format!("; MANY {own:.3}"));
         for own in &own.hands {
             text += &format!(
                 "; hands {:?} of {} to {} {:?}",
@@ -469,7 +512,10 @@ mod tests {
             let chains = Chains::read(&game).unwrap();
             println!("== {:?} read in {:.2} s", game.which, clock.elapsed().as_secs_f64());
             println!("instead {:?}", chains.instead);
-            let (mut stages, mut mute, mut lacking) = (0, 0, 0);
+            let (mut stages, mut mute, mut lacking, mut counted) = (0, 0, 0, 0);
+            // Of several outputs the game would count the last one alone (0x140d50e42).
+            let several = chains.works.values().filter(|own| own.makes.len() > 1).count();
+            assert_eq!(several, 0);
             for own in chains.all() {
                 let chain = chains.whole(own.guid).unwrap();
                 println!("CHAIN {} {}", own.guid, own.name);
@@ -477,6 +523,7 @@ mod tests {
                     stages += 1;
                     let is_mute = own.next.is_some() && own.hands.is_empty();
                     mute += usize::from(is_mute);
+                    counted += usize::from(own.many.is_some());
                     lacking += usize::from(!own.lacks.is_empty());
                     let to = own.next.map(|own| chain.stages[own].building.guid);
                     println!(
@@ -490,7 +537,9 @@ mod tests {
                 }
             }
             let many = chains.all().len();
-            println!("SUM {many} chains, {stages} stages, {mute} mute, {lacking} lack something");
+            println!(
+                "SUM {many} chains, {stages} stages, {mute} mute, {lacking} lack something, {counted} counted"
+            );
             assert!(many > 0);
         }
     }

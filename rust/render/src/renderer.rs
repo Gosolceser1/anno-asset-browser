@@ -2348,7 +2348,7 @@ impl Renderer {
         let is_body = |at: &usize| {
             matches!(self.materials[self.blocks[*at].material].kind, Kind::Model | Kind::Glass)
         };
-        let is_plan = look.has_lines();
+        let (is_plan, is_held) = (look.has_lines(), look == Look::Held);
         let all = 0..self.blocks.len();
         let is_seen = |at: &usize| !self.hidden[self.blocks[*at].material] && is_body(at);
         let order: Vec<usize> = all.filter(is_seen).collect();
@@ -2358,7 +2358,18 @@ impl Renderer {
         self.shows_inside |= !is_plan;
         let shade = std::mem::take(&mut self.shade);
         let contact = std::mem::take(&mut self.contact.1);
-        let done = self.draw(&order, frame, Writes::Light);
+        // sbGhostDepth: the depth first, so that one looks through its nearest side alone.
+        let colors = |gl: &Gl, on: u8| {
+            (0..3).for_each(|own| unsafe { (gl.glColorMaski)(own, on, on, on, on) });
+        };
+        if is_held {
+            colors(&self.gl, 0);
+        }
+        let laid = if is_held { self.draw(&order, frame, Writes::Depth) } else { Ok(0) };
+        if is_held {
+            colors(&self.gl, 1);
+        }
+        let done = laid.and_then(|_| self.draw(&order, frame, Writes::Light));
         (self.shows_inside, self.shade, self.contact.1) = (sides, shade, contact);
         unsafe {
             (self.gl.glDepthFunc)(LESS);
