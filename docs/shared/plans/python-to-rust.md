@@ -94,7 +94,7 @@ Only what is open on 2026-12-28. What each is about stands in the section named.
 
 - "My own selection" with nothing in it starts the whole game (70 or 156 GB) without a question, in both programs ("Extract page, Tools and
   Output").
-- Anno 2070 and the switch `--filedb-reader` (maps as XML; needs two files that are not on this PC) ("Partly there", "Archives,
+- Anno 2070 ("Partly there", "Archives,
   extraction, names, sounds, export").
 - `studio_worlds_from_blender.py` and `tools/dev/film/encode.py` run inside Blender: whether they stay Python ("Missing", "What a user would
   notice").
@@ -114,6 +114,9 @@ Only what is open on 2026-12-28. What each is about stands in the section named.
 - A tour cannot show: what Ctrl+K lists, the wheel with Shift, the text on the card of a piece, how a hint looks, a real mouse that drags
   files ("Assets page (part 1)", "Info and the small windows (part 5)").
 - Read the manual, Quit, the boxes of a scene and of a log that cannot be written ("Bars, menus, keys ...").
+- Mended with a test and never looked at in the window: "near the limit" in the status line of a scene, "Package build status" in the Full
+  report ("The two reports line by line"), the text below Profile in a low window ("Extract page, control by control", 2), what is said when
+  the file of layouts cannot be read. And whether Blender really comes to the front.
 
 ## What a user would notice, the largest first
 
@@ -215,7 +218,7 @@ styles, keys (compared earlier) and lines that only go into a log.
 | Text pages, search in a text | 17 texts | the same, but "Not in the part shown" is "Not found" |
 | Sound | 31 texts | the same words, and the same eight steps of loudness (-12 to +48 dB) |
 | Scene, Arrange | 18 texts | the same; no line about the limits of parts and joints: those are limits of the Python viewer |
-| Extract page | 40 texts that are seen | the same; ".a7m" says "without XML", as the Rust program needs no FileDBReader for it |
+| Extract page | 40 texts that are seen | the same; ".a7m" without "(FileDBReader)", which the Rust program does not need, and one switch more: "Islands also as XML for Blender (large)" |
 | Tools page | all rows, buttons and tooltips of its four cards | the same; the add-on's five states have shorter words |
 | Info, asked questions, shortcuts, light settings, report box | 128 texts | the same |
 | Tooltips of the bars | 23 texts | the same, or said in fewer words (`desk/hint.rs`); none for "Group a CFG with its models ..." |
@@ -1016,7 +1019,7 @@ By reading only; nothing was clicked, Python was not run. Python: `_build_extrac
 | Open the folder when done | the same | on | never | in neither line | SAME |
 | Trial run (only count, save nothing) | the same | off | never | P `--dry-run`; R `--trial` | SAME |
 | Verify extracted files | the same | off | trial run, or "Only what patches changed" | P `--verify-after`; R `--verify` | SAME; with "Only patch changes" neither compares, and both say so |
-| Unpack .a7m islands (FileDBReader) | Unpack .a7m islands (without XML) | off | never | P `--unpack-a7m --filedb-reader`; R `--islands` | DIFFERS on purpose: R needs no FileDBReader |
+| Unpack .a7m islands (FileDBReader) | Unpack .a7m islands; Islands also as XML for Blender (large) | off, off | never; the second while the first is off | P `--unpack-a7m --filedb-reader`; R `--islands`, `--islands-xml` | DIFFERS on purpose: R needs no FileDBReader and asks for the XML by itself, as it takes several times the room of the map (2026-12-29) |
 | Delete .dds after converting | the same | off | nothing is converted, or trial run | `--delete-dds` | SAME |
 | List every file in the log | the same | off | never | P none (`--progress-files` is taken out of the line); R `--list` | DIFFERS on purpose: R lists in a trial run too, P does not |
 | Profile | the same 14 and (none), the same notes | (none) | never | `--profile <name>` | SAME; folders, types and texts of all 14 compared by a script: no difference |
@@ -1309,7 +1312,7 @@ against each other; "read" means side by side on 2026-12-26, and that is no proo
 | Area | Done and compared | Done, only read | Missing |
 |---|---|---|---|
 | Archives | `game_archive` (files of 430 `.cfg`), the pages of `anno_rda_extract` (both games whole) | `file_db`, `filedb_tree` | RDA of Anno 2070 (the user decides) |
-| Extraction | `anno_rda_extract extract --deps` (ten objects: "The extraction, compared (F17)") | the other switches of the command line, `extract_folders`, `extract_options`, `result_folder`; seen in the window by the W8 tours | maps as XML for the import of islands in Blender (`--filedb-reader`: needs FileDBReader and its two schemas, not on this PC; the user decides) |
+| Extraction | `anno_rda_extract extract --deps` (ten objects: "The extraction, compared (F17)") | the other switches of the command line, `extract_folders`, `extract_options`, `result_folder`; seen in the window by the W8 tours | nothing: the maps as XML for the import of islands in Blender (`--filedb-reader`) are `--islands-xml` since 2026-12-29 |
 | Names | `part_titles` (236,664 names), `exploded_names` | `near_names`, `people_names`, `sequence_names` | nothing |
 | Sounds | what plays, for ten objects of each game (F18) | all 18: `sounds_*`, `sound_*`, `emitter_*`, `wwise_*`, `actor_sounds`, `sequence_sounds`, `viewer_sound` | nothing |
 | Export | `package_glb` (six objects, places of 61,636 entries), `glb_animation` (1,173 clips), `material_params` (1,444 materials) | `rdm_glb`, `glb_materials`, `glb_accessors`, `dds_mips`, `dds_packed` | the colours of the corners (`C4b`), told in the file: no Blender script reads them |
@@ -1565,7 +1568,7 @@ of the pictures; of the other four the look in Blender.
 | after Stop | cut off where the program was ended | whole | BETTER IN RUST |
 | a deleted file with "Only what patches changed" | archive "patches" | the archive that deletes it | MORE IN RUST |
 | `_extract.log` | goes on from run to run, with the time | the same; a line for each archive, see 3 | SAME but for the time each took |
-| `_a7m\<map>\` | the files inside; an .xml beside some with FileDBReader | the files inside; since 2026-12-29 the library also writes `rd3d.xml` and `gamedata.xml` (`islands_with_xml`), no switch or button calls it yet | see "The maps as XML for Blender" in `docs/shared/fixes/assets-and-packages.md` |
+| `_a7m\<map>\` | the files inside; an .xml beside some with FileDBReader | the files inside; since 2026-12-29 also `rd3d.xml` and `gamedata.xml` with the switch "Islands also as XML for Blender (large)" | see "The maps as XML for Blender" in `docs/shared/fixes/assets-and-packages.md` |
 | Pictures | beside the .dds, same name | the same | SAME |
 | `_checksums.sha1` | only by Write checksums | the same | SAME |
 | Half files after Stop | can stay (`….tmp`) | none | BETTER IN RUST |
@@ -1819,7 +1822,7 @@ Python: `gui.json`, written when it closes. Rust: `program.txt` in the same fold
 | `extract_more_options`, `show_expert_tools` | `more options`, `more tools` | no | 5 |
 | `card_sections` | `card sections` | no | 5 |
 | `extract`: mode, overwrite, profile, ext, skip_ext, verify, dry_run, open_after, changed_only, by_game | all kept | yes | SAME |
-| `extract`: convert, alpha, delete_dds, unpack_a7m | all kept | no | 5 |
+| `extract`: convert, alpha, delete_dds, unpack_a7m | all kept; besides them `maps as xml` | no | 5 |
 | `controls_hint_shown` | none: how to turn and move stands in the Details bar and in the list of keys; not over the first model | no | belongs to the 3D view |
 | `blender_addon` | none: it looks at the add-on itself (`addon` in `blender.rs`) | no | NOT NEEDED |
 | `fc_converter` | nothing in `app/` was found that reads it | no | left over |
@@ -2170,7 +2173,7 @@ blendercheck, blender-check: `named <folder>`, and `lost` for the whole game.
 | `--tombstones delete`; `ignore` | what it does without a word; `--keep-deleted`; `report`: missing 3 |
 | `--keep-empty` | the same |
 | `--preserve-mtime` | `--keep-times` |
-| `--unpack-a7m` | `--islands`, always into `_a7m`; another folder: missing 4 |
+| `--unpack-a7m` | `--islands` (with the XML: `--islands-xml`), always into `_a7m`; another folder: missing 4 |
 | `--convert-to` png, jpg, bmp, tga; `--convert-alpha`; `--delete-dds` | `--convert`; `--alpha`; the same (jpeg is jpg) |
 | `--deps`; `--deps-quality` high, medium, low, all | `--object`; `--textures` full, medium, small, every |
 | `--no-space-check`, `--force` | `--force` |
@@ -2199,7 +2202,7 @@ blendercheck, blender-check: `named <folder>`, and `lost` for the whole game.
 | 2 | `--profile` several times, also `a,b` | the files of all of them together. In Rust the last one wins **without a word**: `--profile ui --profile islands` gives only islands | being built: they are joined |
 | 3 | `--tombstones report` | names what a patch took away and leaves it in the folder; `--keep-deleted` leaves it and says nothing | not needed: `--trial` counts it |
 | 4 | `--unpack-a7m <folder>` | the insides of the maps into another folder | not needed: move `_a7m` |
-| 5 | `--filedb-reader` | gamedata.data and rd3d.data of the maps as XML for the import of islands in Blender | the user decides: see **Open** in the row |
+| 5 | `--filedb-reader` | gamedata.data and rd3d.data of the maps as XML for the import of islands in Blender | done 2026-12-29: `--islands-xml`, and a switch on the Extract page |
 | 6 | the words for files with blendercheck, check, hash, info, overwrites, diff | the question only about some files or archives; Rust says no to them, except for `folder`, `sizes`, `find` | not needed: `named` for one object is `object <cfg>`, the others are about the whole game |
 | 7 | `--list-installs` | all games of the series that it found | being built by the main chat |
 | 8 | `--with-sidecar` of hash | sums also for `_a7m`; Rust leaves that folder out and does not say so | not needed; being built: a line that says so |
