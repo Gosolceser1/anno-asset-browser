@@ -165,7 +165,8 @@ impl Site {
         all
     }
 
-    /// Tiles of the map where nothing can be built. One that a slanted piece takes in part is none.
+    /// Tiles of the map where nothing can be built. One that a slanted piece takes in part is none:
+    /// OURS; what the grid of Anno 117 shows of such a tile was not read.
     fn taken(&self, laid: &[Placed]) -> BTreeSet<[i64; 2]> {
         let stands = self.allowed.stands;
         let own = |own: &[f64; 2]| tile([own[0] + stands[0], own[1] + stands[1]]);
