@@ -642,7 +642,7 @@ mod tests {
                 }
             }
             let mut grounds: HashMap<(i64, usize), Option<Ground>> = HashMap::new();
-            let (mut many, mut lopsided, mut over) = (0, 0, [0; 2]);
+            let (mut many, mut lopsided, mut over, mut doubled) = (0, 0, [0; 2], 0);
             for map in &maps {
                 let mut own = Vec::new();
                 for one in map.objects.values() {
@@ -662,6 +662,12 @@ mod tests {
                     }
                 }
                 many += own.len();
+                // Some maps have two buildings in one place: those stand on each other either way.
+                let mut places: HashMap<[i64; 2], usize> = HashMap::new();
+                let at = |one: &Object| [0, 2].map(|axis| (one.place[axis] * 100.0).round() as i64);
+                own.iter().for_each(|own| *places.entry(at(own.0)).or_default() += 1);
+                own.retain(|own| places[&at(own.0)] == 1);
+                doubled += places.values().filter(|own| **own > 1).sum::<usize>();
                 let tiles = |ground: &Ground, one: &Object, quarters: i32| -> HashSet<[i64; 2]> {
                     let of = |own: f64, at: f32| (own + f64::from(at)).floor() as i64;
                     let own = ground.turned(quarters).tiles;
@@ -688,8 +694,8 @@ mod tests {
                 }
             }
             println!(
-                "TURN {:?}: {} maps, {many} buildings, {lopsided} lopsided, on another: \
-                 {over:?} (as we turn them, the other way)",
+                "TURN {:?}: {} maps, {many} buildings ({doubled} in one place with another), \
+                 {lopsided} lopsided, on another: {over:?} (as we turn them, the other way)",
                 game.which,
                 maps.len()
             );

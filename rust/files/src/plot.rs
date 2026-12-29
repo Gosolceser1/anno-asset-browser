@@ -487,7 +487,7 @@ mod tests {
     fn piece(wide: f64, high: f64) -> Piece {
         let [x, z] = [wide / 2.0, high / 2.0];
         let outlines = vec![(BUILDS, vec![[-x, -z], [x, -z], [x, z], [-x, z]])];
-        let ground = Ground::of(&Markers { outlines, ..Markers::default() });
+        let ground = Ground::of(&Markers { outlines, ..Markers::default() }, Which::Anno117);
         Piece { kind: "main".into(), ground, blocks: true, grids: Some([true; 3]) }
     }
 
