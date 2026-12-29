@@ -80,6 +80,8 @@ pub enum Sees {
     FixedSun(bool),
     /// The building stands with its fields and modules, as the game ships it.
     Modules(bool),
+    /// The building stands with the ground that it works on; one of the two at a time.
+    Area(bool),
     /// Anno 1800: the windows shine as those of a building that has electricity.
     Electric(bool),
     /// Walls are seen from behind too, as the games do not show them.
@@ -126,6 +128,8 @@ impl Sees {
             "electric" => Self::Electric(true),
             "modules" => Self::Modules(true),
             "no-modules" => Self::Modules(false),
+            "area" => Self::Area(true),
+            "no-area" => Self::Area(false),
             "fronts" => Self::Inside(false),
             "bones" => Self::Bones(true),
             "markers" => Self::Markers(true),
@@ -166,6 +170,8 @@ pub struct Wishes {
     pub electric: bool,
     /// Where the game ships a layout (`desk::farms::layouts`).
     pub modules: bool,
+    /// Where the building has a work area (`desk::farms::Ground`).
+    pub area: bool,
     pub inside: bool,
     pub bones: bool,
     pub markers: bool,
@@ -198,6 +204,7 @@ impl Default for Wishes {
             fixed_sun: true,
             electric: false,
             modules: false,
+            area: false,
             inside: true,
             bones: false,
             markers: false,
@@ -251,7 +258,8 @@ impl Wishes {
             Sees::Sides(own) => self.sides = own,
             Sees::FixedSun(own) => self.fixed_sun = own,
             Sees::Electric(own) => self.electric = own,
-            Sees::Modules(own) => self.modules = own,
+            Sees::Modules(own) => (self.modules, self.area) = (own, self.area && !own),
+            Sees::Area(own) => (self.modules, self.area) = (self.modules && !own, own),
             Sees::Inside(own) => self.inside = own,
             Sees::Bones(own) => self.bones = own,
             Sees::Markers(own) => self.markers = own,

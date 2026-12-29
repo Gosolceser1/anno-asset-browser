@@ -697,6 +697,14 @@ All addresses are the installed `Anno117.exe` below `0x1478ed000` unless marked 
 
 ## The lumberjack's trees, Anno 1800 (job 100, 2026-12-28, installed exe raw `code`/`bytes` verified)
 
+**confirmed 2026-12-28 by drawing (D9), read again with `code` in the installed exe**, and used by `rust/files/src/planted_1800.rs` (numbers read at run time) and `rust/app/src/areas.rs`
+(`--area`: one sees the building in its wood). Found again by the instruction bytes in that file. A tile is its corner (x, z), whole numbers; the hash is of 32 bits and overflows, all shifts to the right without sign:
+- **Which tiles** (0x140d5dc4b to 0x140d5dca5, in the function that counts the ground of the building): `h = seed * 45247 + (x << 16) + z; h += ~(h << 15); h ^= h >> 10; h *= 9; h ^= h >> 6; h += ~(h << 11); h ^= h >> 16`;
+  a tree if `h % 100 < PlantPercent`. The seed is read at +0x94 of an object of the session; which file gives it: UNKNOWN, ours is 0.
+- **Where on the tile** (0x1408d642b): `X = x + 0.1 + 0.8 * frac(x * z * 0.1234)`, `Z = z + 0.1 + 0.8 * frac(x * z * 0.4321)`; so 0.1 to 0.9 of the tile.
+- **Which look, turn and size** (0x1408d4e50): each look of the asset as likely as another; turned about its height by 0 to 2 pi (0x1408d503d); 0.75 to 1 of its size for one that stands there already (0x1408d5113), 0 for one just planted.
+- Ours alone: the building stands on tile 200, 200, no tree on its own plot, no slopes. Anno 117: not decoded; there only the area is marked.
+
 confirmed 2026-12-28 by `checks`, read again in today's exe:
 - 0x1408d4e50 sets one tree down: a look by chance, scale 0 when it was just planted, else by chance from 0.75 to 1 (0x1408d5126).
 - 0x141e93420 lets a felled tree fall: angle = 90 degrees * min(1, 0.0000005 * ms^2), so it lies after 1,414 ms, toward a side by chance; after 2,000 ms this is over.

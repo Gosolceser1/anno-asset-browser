@@ -65,7 +65,8 @@ fn the_card_builds_every_shader_with_the_texts_of_the_games() {
 
 /// Not a check: pictures of one object from chosen sides, for whoever looks for a fault while the window of the user is
 /// open. ANNO_PHOTO: the .cfg, then `yaw,pitch,zoom` for each picture and words of `--sees`; ANNO_PHOTO_TO: the
-/// beginning of the names of the files. By itself.
+/// beginning of the names of the files. ANNO_FIELDS: with what was built for it, where the game ships that;
+/// ANNO_AREA: with the ground that it works on. By itself.
 #[test]
 #[ignore = "needs an object: ANNO_PHOTO"]
 fn photographs() {
@@ -85,7 +86,13 @@ fn photographs() {
         if !shelf.game.has(name) {
             continue;
         }
-        let model = shelf.model(name, Picks::default()).unwrap();
+        let model = if std::env::var("ANNO_FIELDS").is_ok() {
+            crate::fields::opened(&shelf, name, Picks::default()).unwrap()
+        } else if std::env::var("ANNO_AREA").is_ok() {
+            crate::areas::opened(&shelf, name, Picks::default()).unwrap()
+        } else {
+            shelf.model(name, Picks::default()).unwrap()
+        };
         let mut scene = picture::Scene::new(&card, model, None).unwrap();
         scene.camera.takes(Event::Size { wide: WIDE, high: HIGH });
         let mut wishes = Wishes::default();

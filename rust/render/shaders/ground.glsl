@@ -8,6 +8,9 @@ uniform vec4 u_ground_box;      // around the plot: low x and z, high x and z
 uniform vec3 u_ground_corners[64];     // of the plot: x, z, 1 where an outline begins
 uniform int u_ground_corner_count;
 uniform float u_ground_axes;    // 1: the model's own axes are shown
+uniform vec3 u_ground_area;     // the ground that it works on: low x and z, how strong it is
+uniform ivec2 u_ground_area_size;      // its tiles along x and z; 0: none
+uniform int u_ground_area_tiles[512];  // four bits a tile, its quarters at +x, +z, -x and -z
 
 struct Ground {
     float line;                 // how strong the line here is
@@ -66,6 +69,32 @@ vec2 ground_plot(vec2 at, mat2 change) {
     return vec2(strongest, outside);
 }
 
+// 1: that place, in tiles from the low corner of the area, lies in it.
+float ground_in_area(vec2 at) {
+    ivec2 tile = ivec2(floor(at));
+    if (any(lessThan(tile, ivec2(0))) || any(greaterThanEqual(tile, u_ground_area_size)))
+        return 0.0;
+    int number = tile.y * u_ground_area_size.x + tile.x;
+    vec2 past = at - vec2(tile) - 0.5;
+    int quarter = abs(past.x) > abs(past.y) ? (past.x > 0.0 ? 0 : 2) : (past.y > 0.0 ? 1 : 3);
+    return float((u_ground_area_tiles[number / 8] >> (4 * (number % 8) + quarter)) & 1);
+}
+
+// How strong the area is *at* a place: its rim twice as strong as what lies in it.
+float ground_area(vec2 at, mat2 change) {
+    if (u_ground_area_size.x == 0) return 0.0;
+    vec2 low = at - u_ground_area.xy;
+    if (any(lessThan(low, vec2(-2.0))) || any(greaterThan(low, vec2(u_ground_area_size) + 2.0)))
+        return 0.0;
+    float inside = 0.0;         // of eight places around the pixel, as far away as a line is wide
+    for (int i = 0; i < 8; ++i) {
+        float turn = 0.7853982 * (float(i) + 0.5);
+        inside += ground_in_area(low + change * vec2(cos(turn), sin(turn)) * u_ground_color.a);
+    }
+    inside /= 8.0;
+    return u_ground_area.z * (inside + 4.0 * inside * (1.0 - inside));
+}
+
 // What a pixel shows of the ground. All samples of a pixel get the same: it is smooth already.
 Ground ground_here() {
     Ground found = Ground(0.0, 0.0, vec4(0.0));
@@ -86,6 +115,8 @@ Ground ground_here() {
         found.line = max(found.line, u_ground_look.z * plot.x);
         found.shade = u_ground_look.w * (1.0 - smoothstep(-0.9, 1.1, plot.y));
     }
+    float area = min(ground_area(at, change), 1.0);
+    found.line = area + found.line * (1.0 - area);
     if (u_ground_axes > 0.0) {      // the X axis is where z is 0
         float x_axis = ground_cover(u_ground_color.a, abs(at.y) / per.y) * fade;
         float z_axis = ground_cover(u_ground_color.a, abs(at.x) / per.x) * fade;

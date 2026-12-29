@@ -128,6 +128,7 @@ pub mod planet_clouds;
 pub mod planet_water;
 pub mod plans;
 pub mod plant_shadows_117;
+pub mod planted_1800;
 pub mod plants;
 pub mod png;
 pub mod png_read;

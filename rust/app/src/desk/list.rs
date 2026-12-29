@@ -109,8 +109,14 @@ impl List {
                 at = if open.contains(&own.key) { at + 1 } else { own.ends };
             }
             // Of what is folded away the last row before it is what it stands in.
-            let of = |own: &Row| matches!((own, before), (Row::Branch(own), Some(Row::Branch(at))) if *own <= at);
-            self.chosen.set(rows.iter().rposition(of));
+            let last = match before {
+                Some(Row::Branch(at)) => {
+                    let is_before = |own: &Row| matches!(*own, Row::Branch(own) if own <= at);
+                    rows.iter().rposition(is_before)
+                }
+                _ => None,
+            };
+            self.chosen.set(last);
             *self.rows.borrow_mut() = rows;
             return;
         }
@@ -165,7 +171,8 @@ impl List {
         self.tree.borrow().is_some()
     }
 
-    /// Why nothing opens for the chosen row of the build menu; None: something does, or it is a title.
+    /// Why nothing opens for the chosen row of the build menu; None: something does, or it is
+    /// a title.
     pub fn why_not(&self) -> Option<String> {
         let (tree, rows) = (self.tree.borrow(), self.rows.borrow());
         let Some(&Row::Branch(at)) = rows.get(self.chosen.get()?) else { return None };
