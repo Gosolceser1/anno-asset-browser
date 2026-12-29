@@ -1064,6 +1064,14 @@ The ground of a show is the height 0 there, not the top of the tiles' railings: 
 The railings that are part of a tile stay with it. Rubble that falls over the edge of the quay lies at the height 0 beside its wall (seen from close by on `kontor_02`, 7 s): the grid is the
 ground of every show, also for buildings whose foundation goes deeper, like `theatre_01` of Anno 117. To let it fall to the foot of the quay would take the bodies, the bits and the dust.
 
+## What is left of a building smokes (S7, 2026-12-28)
+
+After a show that lets a building fall, the game's own ruin smoke rises over the heap: from 1.5 s before the last landing on (it takes a while to grow), and it is gone
+after 0.35 of the way home (`app/src/smolders.rs`; both numbers are ours). Which files, how many and where says the asset (`as_ruin::smokes`, both games). An object whose asset names no
+such smoke has none; nor has one on the water, one that a black hole swallows, and one that is shown "As a ruin", which smokes already.
+The game puts it anywhere on the ground plan, on `kontor_02` at first on the empty corner of the quay: in a show the dice are thrown again until it stands where
+high pieces were. Smoke of a ruin is no fire of ours: "Burning down" keeps its own.
+
 ## Nothing is a spectator, the new parts (S8, 2026-12-28)
 
 - **People in the whirlwind that builds** just stood there (three on the platform of `harbor_05`): in a show that builds nothing moved who stands on the ground but blows.

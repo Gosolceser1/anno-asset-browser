@@ -123,6 +123,7 @@ mod slicing;
 mod slow_sounds;
 mod small;
 mod smoke;
+mod smolders;
 mod sounding;
 mod speed;
 mod splashes;

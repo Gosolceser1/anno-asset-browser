@@ -246,6 +246,14 @@ impl Pieces {
         self.whole
     }
 
+    /// The boxes of the pieces that make a heap when all falls: not the ground, and what is lower
+    /// than the *share* of the highest.
+    pub fn high(&self, share: f64) -> Vec<Block> {
+        let all = || self.blocks.iter().enumerate().filter(|own| !self.ground.contains(&own.0));
+        let highest = all().map(|own| own.1.high[1]).fold(0.0, f64::max);
+        all().map(|own| *own.1).filter(|own| own.high[1] >= share * highest).collect()
+    }
+
     /// The box around all of it, with the small things.
     pub fn reach(&self) -> Block {
         self.reaches.iter().fold(self.whole, |one, other| with(one, other))

@@ -337,6 +337,10 @@ impl Scene {
         let hanging = crate::views::hunts_for().then(|| Hanging::new(&model, &pieces));
         let debris = Debris::new(folder.clone(), model.which, broken, pieces.whole().diagonal());
         let mut stuff = model.dust.take();
+        if model.plays.picks.is_ruin {
+            stuff.iter_mut().for_each(Stuff::smokes_already);
+        }
+        stuff.iter_mut().for_each(|own| own.heap_of(&pieces));
         let plot = std::mem::take(&mut model.plot);
         let ground = model.plays.picks.height();
         let side = if model.which.is_some_and(is_mirrored) { -1.0 } else { 1.0 };
