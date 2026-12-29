@@ -2584,7 +2584,7 @@ class IslandFile:
             instance_nodes = list(instances_node)
             print(len(instance_nodes), " Objects.")
             for i, instance_node in enumerate(instance_nodes):
-                if i % int(len(instance_nodes)/100) == 0: 
+                if i % max(1, len(instance_nodes) // 100) == 0:
                     print(str(float(i) / len(instance_nodes) * 100.0) + "%")
                 PropGridInstance.xml_to_blender(instance_node, prop_objects)
         else:

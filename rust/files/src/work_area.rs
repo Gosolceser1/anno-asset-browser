@@ -20,8 +20,9 @@
 //! The middle of a building lies on a corner of four tiles, on the middle of a side or on that of a
 //! tile, by how many tiles it covers; so x and z are whole or whole and a half.
 //!
-//! Left to the game, because the ground says it: a tile counts only if it is free and on the same
-//! island. How trees are planted: `planted`; how they grow and are felled is not read here.
+//! Left to the game, because the ground says it: a tile counts only if it is on the same island
+//! and of the right kind of ground. How trees are planted: `planted`; how they grow and are felled
+//! is not read here. What the free tiles are worth: `Areas::counted`.
 use std::collections::HashMap;
 
 use crate::catalogue::sources;
@@ -59,6 +60,8 @@ pub struct Trees {
     pub name: String,
     /// `PlantPercent`: None if the region does not say it.
     pub percent: Option<f64>,
+    /// `Prio`: of two areas of different kinds that share a tile, the higher one takes it.
+    pub prio: f64,
     /// The objects of that asset, in its order; some stand there more than once.
     pub objects: Vec<String>,
 }
@@ -74,6 +77,9 @@ pub struct Area {
     pub kind: String,
     /// None: not said.
     pub needed: Option<Needed>,
+    /// `MinProductivityFactor`: what is left without any free tile. No asset of the games names it;
+    /// both exes then have 0 (0x142247187, 0x14292f189).
+    pub least: f64,
     pub cuts: bool,
     /// Anno 1800: whether it plants anew. None: the game has no such word.
     pub plants: Option<bool>,
@@ -90,6 +96,28 @@ pub struct Tile {
     pub quarters: [bool; 4],
 }
 
+/// Another building that works on the ground beside it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Near {
+    /// Its middle from that of the building that is asked for: x and z.
+    pub middle: [f64; 2],
+    /// Its number in `Areas::all`.
+    pub area: usize,
+}
+
+/// How much of an area is free, and what the building makes of it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Counted {
+    /// In tiles; one that others use too counts in part.
+    pub free: f64,
+    /// All tiles of the area, also those that the building itself stands on.
+    pub all: f64,
+    /// So many tiles make it work at 1.
+    pub needed: f64,
+    /// 1: 100 %.
+    pub productivity: f64,
+}
+
 /// The numbers of the exe.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Rule {
@@ -97,6 +125,8 @@ struct Rule {
     most: i32,
     least: i32,
     half: f64,
+    /// Anno 117: more free tiles than so many hundredths of the radius times itself do not count.
+    cap: Option<i32>,
 }
 
 impl Rule {
@@ -122,12 +152,49 @@ impl Rule {
             Some(i32::from_le_bytes(own)).filter(|own| *own > 0)
         };
         let [half] = loads(&program, half.0, half.1, [half.2])?;
-        Some(Self { which: game.which, most: whole(most)?, least: whole(least)?, half })
+        let cap = match game.which {
+            Which::Anno1800 => None,
+            Which::Anno117 => {
+                Some(whole((0x1_4372_995F, "694dfc????????b81f85eb51f7e9448bfa41c1ff05", 3))?)
+            }
+        };
+        Some(Self { which: game.which, most: whole(most)?, least: whole(least)?, half, cap })
+    }
+
+    /// The radius in tiles, as the game cuts it: towards 0.
+    fn radius(&self, own: f64) -> i32 {
+        (own as i32).min(self.most).max(self.least)
+    }
+
+    /// Anno 1800 (0x140d5de48 to 0x140d5df31): with S the free tiles, each worth 1 / (1 + others of
+    /// its kind that use it), N all tiles of the circle and needed% the `NeededAreaPercent`:
+    /// area% = S * 100 / N; 1 if area% >= needed%, else least + (1 - least) * area% / needed%.
+    ///
+    /// Anno 117 (0x14372995f to 0x143729b6e): with W the same sum over the quarters,
+    /// usable = the smaller of int(W) / 4 and radius * radius * cap / 100, both cut to whole tiles;
+    /// 1 if usable >= needed, else least + (1 - least) * usable / needed.
+    ///
+    /// *worth*: of each quarter that is free, in Anno 1800 of each tile.
+    fn counted(&self, area: &Area, tiles: &[Tile], worth: f64) -> Option<Counted> {
+        let (free, all, needed) = match area.needed? {
+            Needed::Percent(percent) => {
+                let all = tiles.len() as f64;
+                (worth, all, percent * all / 100.0)
+            }
+            Needed::Tiles(needed) => {
+                let quarters = tiles.iter().flat_map(|own| own.quarters).filter(|own| *own);
+                let radius = self.radius(area.radius);
+                let most = f64::from(radius * radius * self.cap? / 100);
+                ((worth / 4.0).trunc().min(most), quarters.count() as f64 / 4.0, needed)
+            }
+        };
+        let part = if free >= needed { 1.0 } else { free / needed };
+        let productivity = area.least + (1.0 - area.least) * part;
+        Some(Counted { free, all, needed, productivity })
     }
 
     fn tiles(&self, radius: f64, is_whole: [bool; 2]) -> Vec<Tile> {
-        // As the game cuts it: towards 0.
-        let radius = (radius as i32).min(self.most).max(self.least);
+        let radius = self.radius(radius);
         let past = is_whole.map(|own| if own { self.half } else { 0.0 });
         let middle = |x: i32, z: i32| [f64::from(x) + past[0], f64::from(z) + past[1]];
         let square = f64::from(radius * radius);
@@ -202,6 +269,7 @@ fn regions(assets: &mut Assets, lines: &[Vec<i64>], part: &Part) -> Regions {
                 guid,
                 name: guid.map(|own| name(assets, own)).unwrap_or_default(),
                 percent: kind.number("plantpercent"),
+                prio: kind.number("prio").unwrap_or(0.0),
                 objects: assets.first(&trees, objects),
             };
             kinds.insert(kind.name.clone(), trees);
@@ -215,7 +283,7 @@ impl Areas {
     /// None at all, for tests of others.
     #[cfg(test)]
     pub(crate) fn empty(which: Which) -> Self {
-        let rule = Rule { which, most: 1, least: 1, half: 0.5 };
+        let rule = Rule { which, most: 1, least: 1, half: 0.5, cap: None };
         Self { all: Vec::new(), rule, by_file: HashMap::new() }
     }
 
@@ -264,6 +332,7 @@ impl Areas {
                 files,
                 radius,
                 needed,
+                least: own.number("minproductivityfactor").unwrap_or(0.0),
                 cuts: is("cuttree").unwrap_or(false),
                 plants: is("planttree"),
                 trees: trees.cloned().collect(),
@@ -284,6 +353,77 @@ impl Areas {
     pub fn tiles(&self, area: &Area, is_whole: [bool; 2]) -> Vec<Tile> {
         self.rule.tiles(area.radius, is_whole)
     }
+
+    /// The number in `all` of the area that the file *cfg* works on.
+    pub fn number(&self, cfg: &str) -> Option<usize> {
+        let own = self.of(cfg)?;
+        self.all.iter().position(|one| std::ptr::eq(one, own))
+    }
+
+    /// How much of the *area* is free and what the building makes of it, on ground that is all of
+    /// the right kind. *is_taken*: whether something stands at that place, from the middle of the
+    /// building, which itself stands there too. *near*: other buildings of the same player.
+    /// None: the asset does not say how much is needed.
+    ///
+    /// Not here: a beekeeper of Anno 117 (`Beehive`) may also use tiles with certain things on them
+    /// (0x1437286a4 to 0x1437289a7, not read); for it those count as taken.
+    pub fn counted(
+        &self,
+        area: &Area,
+        is_whole: [bool; 2],
+        is_taken: impl Fn([f64; 2]) -> bool,
+        near: &[Near],
+    ) -> Option<Counted> {
+        let prio = |own: &Area| {
+            // Of the region that the building is for: that is where both stand.
+            let region = area.trees.first().map(|own| &own.region);
+            own.trees.iter().find(|own| Some(&own.region) == region).map_or(0.0, |own| own.prio)
+        };
+        let radius = |own: &Area| f64::from(self.rule.radius(own.radius));
+        let near = near.iter().filter_map(|own| Some((own.middle, self.all.get(own.area)?)));
+        // Of the same kind they share, a higher one takes; the others are not looked at.
+        let near = near.filter(|(at, own)| {
+            let is_touching = at[0].hypot(at[1]) <= radius(area) + radius(own);
+            is_touching && (own.kind == area.kind || prio(own) > prio(area))
+        });
+        // Its circle is measured from the middle of a tile, too, if its own middle is on a line.
+        let near: Vec<_> = near
+            .map(|(at, own)| {
+                let middle = [0, 1].map(|axis| {
+                    let from_line = at[axis] + if is_whole[axis] { 0.0 } else { self.rule.half };
+                    at[axis] + if from_line.fract() == 0.0 { self.rule.half } else { 0.0 }
+                });
+                (middle, radius(own), prio(own) > prio(area))
+            })
+            .collect();
+        let tiles = self.tiles(area, is_whole);
+        let worth = tiles.iter().map(|own| {
+            let covers = near.iter().filter(|(at, radius, _)| {
+                let [x, z] = [0, 1].map(|axis| at[axis] - own.middle[axis]);
+                x * x + z * z <= radius * radius
+            });
+            let mut users = 1.0;
+            for (.., takes) in covers {
+                if *takes {
+                    return 0.0;
+                }
+                users += 1.0;
+            }
+            let free = match self.rule.which {
+                Which::Anno1800 => usize::from(!is_taken(own.middle)),
+                Which::Anno117 => {
+                    let quarters = SIDES.iter().zip(own.quarters).filter(|own| own.1);
+                    // A point inside of that quarter.
+                    let at = |side: &[i32; 2]| {
+                        [0, 1].map(|axis| own.middle[axis] + f64::from(side[axis]) / 3.0)
+                    };
+                    quarters.filter(|(side, _)| !is_taken(at(side))).count()
+                }
+            };
+            free as f64 / users
+        });
+        self.rule.counted(area, &tiles, worth.sum())
+    }
 }
 
 #[cfg(test)]
@@ -291,7 +431,8 @@ mod tests {
     use super::*;
 
     fn rule(which: Which) -> Rule {
-        Rule { which, most: 4, least: 1, half: 0.5 }
+        let cap = (which == Which::Anno117).then_some(270);
+        Rule { which, most: 9, least: 1, half: 0.5, cap }
     }
 
     fn quarters(tiles: &[Tile]) -> usize {
@@ -308,7 +449,7 @@ mod tests {
         assert_eq!(own.tiles(1.0, [true; 2]).len(), 4);
         assert_eq!(own.tiles(2.0, [true; 2]).len(), 12);
         // None is larger than the largest.
-        assert_eq!(own.tiles(9.0, [false; 2]), own.tiles(4.0, [false; 2]));
+        assert_eq!(own.tiles(12.0, [false; 2]), own.tiles(9.0, [false; 2]));
         assert!(own.tiles(4.0, [false; 2]).iter().all(|own| own.quarters == [true; 4]));
     }
 
@@ -324,6 +465,77 @@ mod tests {
         assert_eq!((tiles.len(), quarters(&tiles)), (12 + 4, 48 + 8));
         let corner = tiles.iter().find(|own| own.middle == [1.5, 1.5]).unwrap();
         assert_eq!(corner.quarters, [false, false, true, true]);
+    }
+
+    fn areas(which: Which, all: Vec<Area>) -> Areas {
+        Areas { all, rule: rule(which), by_file: HashMap::new() }
+    }
+
+    fn area(radius: f64, needed: Needed, kind: &str, prio: f64) -> Area {
+        let trees = vec![Trees { region: "Moderate".into(), prio, ..Trees::default() }];
+        let (name, files) = (String::new(), Vec::new());
+        let (kind, needed) = (kind.to_owned(), Some(needed));
+        let (guid, least, cuts, plants) = (1, 0.0, true, None);
+        Area { guid, name, files, radius, kind, needed, least, cuts, plants, trees }
+    }
+
+    /// A building of 4 x 4 tiles.
+    fn stands([x, z]: [f64; 2]) -> bool {
+        x.abs() < 2.0 && z.abs() < 2.0
+    }
+
+    /// The hut of a lumberjack: "205 of 240 tiles" in the wiki of the players.
+    #[test]
+    fn its_own_ground_is_in_the_circle_but_never_free() {
+        let one = |free: f64| Counted {
+            free,
+            all: 256.0,
+            needed: 204.8,
+            productivity: (free / 204.8).min(1.0),
+        };
+        let own = areas(Which::Anno1800, vec![area(9.0, Needed::Percent(80.0), "Lumberjack", 0.0)]);
+        let hut = &own.all[0];
+        let counted = |taken: &dyn Fn([f64; 2]) -> bool, near: &[Near]| {
+            own.counted(hut, [true; 2], taken, near).unwrap()
+        };
+        assert_eq!(counted(&stands, &[]), one(240.0));
+        // Something long stands beside it, too.
+        let beside = |at: [f64; 2]| stands(at) || (at[0] > 2.0 && at[0] < 5.0);
+        let free = counted(&beside, &[]);
+        assert!(free.free < 204.8 && free.productivity < 1.0);
+        assert_eq!(free, one(free.free));
+        // Another one on the same place would have half of each tile, but for some on the rim: its
+        // circle is measured half a tile further.
+        let both = counted(&stands, &[Near { middle: [0.0; 2], area: 0 }]);
+        assert!((120.0..130.0).contains(&both.free));
+        // Too far away.
+        assert_eq!(counted(&stands, &[Near { middle: [19.0, 0.0], area: 0 }]), one(240.0));
+    }
+
+    #[test]
+    fn of_two_kinds_the_higher_one_takes_the_tile() {
+        let of = |kind, prio| area(9.0, Needed::Percent(80.0), kind, prio);
+        let own = areas(Which::Anno1800, vec![of("Coconut", 1.0), of("Camphor", 2.0)]);
+        let free = |of: usize, by: usize| {
+            let near = [Near { middle: [0.0; 2], area: by }];
+            own.counted(&own.all[of], [true; 2], stands, &near).unwrap().free
+        };
+        // Its circle around the same middle is measured half a tile further: most is gone.
+        assert!(free(0, 1) < 30.0);
+        assert_eq!(free(1, 0), 240.0);
+    }
+
+    #[test]
+    fn anno_117_counts_whole_tiles_up_to_a_limit() {
+        let own = areas(Which::Anno117, vec![area(7.0, Needed::Tiles(80.0), "Forest", 0.0)]);
+        let counted = |taken: &dyn Fn([f64; 2]) -> bool| {
+            own.counted(&own.all[0], [true; 2], taken, &[]).unwrap()
+        };
+        let all = counted(&|_| false);
+        assert_eq!((all.free, all.needed, all.productivity), (132.0, 80.0, 1.0)); // 49 * 270 / 100
+        let half = counted(&|[x, _]| x > -3.5);
+        assert!(half.free < 80.0 && half.free.fract() == 0.0);
+        assert_eq!(half.productivity, half.free / 80.0);
     }
 
     #[test]
@@ -357,6 +569,21 @@ mod tests {
                     (&own.region, own.guid, own.percent, own.objects.len(), has)
                 });
                 let trees = trees.collect::<Vec<_>>();
+                let outlines = Markers::read(&area.files[0], &game);
+                let ground: Vec<_> = outlines.of_kind(BUILDS).collect();
+                let edge = |axis: usize| {
+                    let all = ground.iter().flat_map(|own| own.iter()).map(|own| own[axis]);
+                    all.fold([f64::MAX, f64::MIN], |[a, b], own| [a.min(own), b.max(own)])
+                };
+                let edges = [edge(0), edge(1)];
+                let is_on =
+                    |at: [f64; 2]| (0..2).all(|i| edges[i][0] < at[i] && at[i] < edges[i][1]);
+                let alone = middle.and_then(|middle| own.counted(area, middle, is_on, &[]));
+                println!("  alone {alone:?}, least {}, {:?}", area.least, area.plants);
+                // The two of a mission (Uncle's island) stand on half of their circle of 3 tiles.
+                let is_small = area.radius < 4.0;
+                let is_full = |own: Counted| (own.productivity == 1.0) != is_small;
+                assert!(alone.is_none_or(|own| is_full(own) && own.free < own.all));
                 let says = (area.guid, &area.name, area.radius, &area.kind);
                 println!("{says:?} {:?} {middle:?} {count:?} {trees:?}", area.needed);
                 assert!(own.of(&area.files[0]).is_some());
@@ -365,6 +592,7 @@ mod tests {
             let is_1800 = game.which == Which::Anno1800;
             assert_eq!(own.rule.most, if is_1800 { 30 } else { 20 });
             assert_eq!((own.rule.least, own.rule.half), (1, 0.5));
+            assert_eq!(own.rule.cap, (!is_1800).then_some(270));
             let hut = own.all.iter().find(|own| own.guid == if is_1800 { 1010266 } else { 2878 });
             let trees = &hut.unwrap().trees;
             assert_eq!(trees[0].guid, Some(if is_1800 { 100721 } else { 27743 }));

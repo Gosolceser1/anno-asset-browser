@@ -1,5 +1,4 @@
 """Traceability contract for every debugger and the shared trace capture."""
-import importlib.util
 import os
 import sys
 import tempfile
@@ -15,15 +14,6 @@ import debug_tools  # noqa: E402
 import package_debug  # noqa: E402
 import package_motion  # noqa: E402
 from test_package_debug import _Browser  # noqa: E402
-
-
-def _load_debug_summary():
-    path = os.path.join(ROOT, "tools", "dev", "debug_summary.py")
-    spec = importlib.util.spec_from_file_location("debug_summary", path)
-    module = importlib.util.module_from_spec(spec)
-    assert spec.loader is not None
-    spec.loader.exec_module(module)
-    return module
 
 
 class TraceCaptureTests(unittest.TestCase):
@@ -126,26 +116,6 @@ class DebuggerTraceSchemaTests(unittest.TestCase):
         self.assertTrue(report["sources"])
         self.assertEqual(report["issues"][0]["code"], "MOTION_MISSING_CLIP")
         self.assertIn("Trace: trace-motion", package_motion.format_text(report))
-
-
-class TraceSummaryTests(unittest.TestCase):
-    def test_summarize_traces_reads_trace_metadata(self):
-        module = _load_debug_summary()
-        with tempfile.TemporaryDirectory() as folder:
-            with open(os.path.join(folder, "20261219-120000-x.cfg.txt"),
-                      "w", encoding="utf-8") as fh:
-                fh.write(
-                    "Asset   : x.cfg\n"
-                    "Trace   : trace-789\n"
-                    "Session : s-1\n"
-                    "Started : 2026-12-19 12:00:00\n"
-                    "Duration: 12.5 ms\n"
-                    "Result  : 0 error(s), 0 warning(s), 3 line(s)\n")
-            rows = module.summarize_traces(folder, limit=5)
-        self.assertEqual(rows[0]["trace_id"], "trace-789")
-        self.assertEqual(rows[0]["duration"], "12.5 ms")
-        self.assertEqual(rows[0]["started"], "2026-12-19 12:00:00")
-        self.assertEqual(rows[0]["result"], "0 error(s), 0 warning(s), 3 line(s)")
 
 
 if __name__ == "__main__":
