@@ -1555,6 +1555,14 @@ float planned_ramp(float from, float top, float gone, float t) {
 // ghost.fx, the same in both games: psDiffuse (1, 2), psDiffuseHighlight (3), psUpgrade (4) over the light.
 // Its colour is mixed with what is behind it, as premultiplied alpha.
 vec4 planned(vec3 lit, vec4 tex, vec3 wall) {
+    if (u_plan.x > 4.5) {       // psGhostSolid(color, 0.2, true, false, 0.0, 0.0, false), Anno 1800 alone
+        vec3 to_eye = normalize(transpose(mat3(u_view)) * normalize(v_view_dir));
+        float rim = pow(abs(1.0 - dot(to_eye, normalize(wall))), 4.0) * (1.0 - 0.2) + 0.2;
+        vec2 at = vec2(-v_world.x, v_world.y);          // the package root mirrors the game's x
+        float cloud = (sin(u_plan_more.y + at.x * 2.0) * 0.5 + 0.5) * (sin(u_plan_more.y + at.y * 1.17) * 0.5 + 0.5);
+        rim *= cloud * 0.05 + 0.03;
+        return vec4(u_plan_color.rgb * 2.0 * u_plan_more.z, u_plan_color.a * rim * u_plan_color.a);
+    }
     float alpha = tex.a, t = u_plan.y, brighter = 1.0;
     vec3 glow = vec3(0.0);
     if (u_plan.x < 2.5) {

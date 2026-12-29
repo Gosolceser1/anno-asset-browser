@@ -18,11 +18,13 @@ pub enum Look {
     Built,
     /// GhostUpgrade and GhostUpgradeShadow.
     Upgraded,
+    /// GhostSolid and GhostLines of Anno 1800: held over a place where it may not stand.
+    Held,
 }
 
 impl Look {
     pub fn has_lines(self) -> bool {
-        matches!(self, Self::Plan | Self::PlanComes)
+        matches!(self, Self::Plan | Self::PlanComes | Self::Held)
     }
 }
 
@@ -94,8 +96,9 @@ impl PlanLines {
         self.count == 0
     }
 
-    /// sbGhostLines2: nearer ones alone, and they leave their depth.
-    pub fn draw(&mut self, gl: &Gl, settings: &Settings) {
+    /// sbGhostLines2: nearer ones alone, and they leave their depth. What is held has
+    /// sbGhostLines: as near ones too, and they leave none.
+    pub fn draw(&mut self, gl: &Gl, settings: &Settings, look: Look) {
         let Some((program, array, _)) = self.made.as_mut().filter(|_| self.count > 0) else {
             return;
         };
@@ -105,11 +108,13 @@ impl PlanLines {
             (gl.glUseProgram)(program.id);
             program.set(gl, settings);
             program.set_one(gl, "u_tall", &Value::Floats(1, vec![spot[3] as f32]));
-            begin(gl, LESS, true);
+            let is_held = look == Look::Held;
+            begin(gl, if is_held { LEQUAL as u32 } else { LESS }, !is_held);
             (gl.glDisable)(CULL_FACE);
             (gl.glBindVertexArray)(*array);
             (gl.glDrawArraysInstanced)(TRIANGLE_STRIP, 0, 4, self.count);
             (gl.glBindVertexArray)(0);
+            (gl.glDepthMask)(1);
             (gl.glDepthFunc)(LESS);
             (gl.glDisable)(BLEND);
         }
@@ -155,5 +160,8 @@ mod tests {
         };
         assert_eq!(Planned::settings(Some(&own))[0].1, Value::Floats(4, vec![4.0, 0.5, 0.0, 2.0]));
         assert_eq!(Planned::settings(None).len(), 1);
+        let held = Planned { look: Look::Held, ..own };
+        assert_eq!(Planned::settings(Some(&held))[0].1, Value::Floats(4, vec![5.0, 0.5, 0.0, 2.0]));
+        assert!(Look::Held.has_lines());
     }
 }

@@ -616,7 +616,7 @@ All PROVEN in the installed `Anno1800.exe` and the shipped `ghost.fx`, unless a 
 - Viewer: `rust/files/src/plans.rs` (values), `rust/effects/src/plan_lines.rs` (edges), `rust/render/src/planned.rs` and
   `u_plan` in the scene shaders, `rust/app/src/planned.rs` (Show > "Blueprints of the game"). CLOSE: own GLSL after the
   shipped source; lines from the mesh of the detail level that is drawn. Not there: GhostHolographic and its lines (their
-  colour comes from the quest), the preview under the cursor (GhostSolid), the outlines. INFERRED: props are shown like the
+  colour comes from the quest), the outlines. The preview under the cursor (GhostSolid) is there since 2026-12-28 ("What one holds" in the next part). INFERRED: props are shown like the
   walls of the plan.
 
 ### Job 110 (Anno 1800), own piece (b): shader path, constants, writers and formulas of blueprint and ghost looks (re-read 2026-12-28, installed exe raw `short`/`code` + shipped shaders extracted today)
@@ -626,6 +626,33 @@ is commented out), `psGhostLines` with (true, false, 6.0, 0.0, 0.25), `GhostFlas
 blocks; in the exe the colour with bit 19 (0x14106676b to 0x141066782), the way of the colour word (0x141caa8cb to 0x141caa8d7) and the
 time (0x141e3bc12). Missing in the formula of the lines: before the colour is multiplied by its alpha come `ApplyUndiscovered` and
 `ApplyScattering` (the haze); Anno 117 has only the first. NOT read again: `psGhostSolid`, its grid, and the outlines.
+
+**What one holds, and the golden glow, as our program draws them (S15, 2026-12-28; read again that day in today's exe and in the
+shipped `ghost.fx`, `functions.fxh` and `functions_lighting_base.fxh`).**
+
+- *Which colour.* `0x140b33f90` colours the object in the hand by what may be done with it: a jump table at `0x140b34254` leads kind 0
+  (forbidden) to `0x140b340e8`, which loads (1, 0.25, 0.25, 1) from `0x14550f460`; `0x141067530` keeps it as 0xAARRGGBB, each number
+  times 255 with what is behind the point cut off (0.25 becomes 63). Kind 4 (allowed) takes the colour away: the object is drawn as it
+  always is. The colour raises bit 31 of the draw flags, and `0x141caa610` (`0x141caaf09`) then draws `GhostSolid` and `GhostLines`
+  **in the place of** the model: the red hologram.
+- *Its body* (`GhostSolid`): first the depth of all of it, without colour; then, where a point is as near,
+  `edge = 1 - dot(way to the camera, normal)`; `rim = (edge^4 * 0.8 + 0.2) * (cloud * 0.05 + 0.03)`; `rgb = colour * 2`;
+  `a = colour.a * rim * colour.a`; laid over with premultiplied alpha. `cloud = (sin(t + 2 x) / 2 + 1/2) * (sin(t + 1.17 y) / 2 + 1/2)`,
+  t the clock in seconds, x and y in the object's own space.
+  `edge` has no upper limit: a face that is seen while its normal looks away glows up to 13 times as strongly. In
+  `residence_tier05_01_lod0.rdm` these are 22 of 5,927 triangles (counted 2026-12-28), the back of the railing on the roof: a bright strip, kept.
+- *Its lines* (`GhostLines`): one pixel wide at every distance; `rgb = colour * 2 * (1 + 128 * sparkle) * (cloud / 2 + 1/2)`, cloud by the
+  place in the world; `sparkle = |2 frac(0.1 t + phase) - 1|^32 * strong`; phase goes from 0 to 1 along a line or back, by whether the number
+  of its second corner is even; `strong = clamp((sin(t + number) / 2 + 1/2)^16 * (length / 2)^8, 0, 1)`: a line shorter than 2 has next to none.
+- *The golden glow* of what is built or upgraded: `texLumi = 0.2 + 0.8 * dot(picture, 0.33)` takes the picture **as it is stored** (the
+  plain sampler), and the light then adds `Glow.rgb * Glow.a * cGlowBrightness` and takes as much from the surface first:
+  `baseColor *= 1 - clamp(Glow.a, 0, 1)` (`functions_lighting_base.fxh:178`).
+- **What our program uses it for:** Show > "Blueprints of the game" > "Planned, then built": it is held in red for four seconds, stands
+  there as it is, and then becomes a plan. `rust/files/src/plans.rs` reads the red at `0x140b340e8` (found again by those bytes),
+  `render/shaders/scene.frag` (`planned`, `planned_effect`) and `plan_lines.vert/.frag` have the formulas. How long it is held is ours.
+- LEFT OUT, by name: the haze (`ApplyScattering`) on body and lines, because our scene has none at all; the pulsing kinds 1, 2, 3 and the
+  green kind 5, because the meaning of the bits 0x8, 0x40, 0x41 and 0x800 that choose them (`0x140b2dfc2`) is UNKNOWN. APPROXIMATE: which
+  number the corners of a line have; the number of the line stands for it, so other lines sparkle than in the game.
 
 **Re-read of the 2026-12-26 section above:** the technique order 0..24 (`ghost.fx`), the kind->techniques map
 `0x141d8c5e0`, the pass order `0x141e3b140`, the plan colour reader `0x1410664a0`, the kind rules of `0x141caa610`,

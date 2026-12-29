@@ -24,6 +24,9 @@ pub const NAMES: [&str; 2] = [BUILT, UPGRADED];
 
 /// Nothing is there yet, a plan stands, and what is real is looked at. Seconds.
 const EMPTY: f64 = 0.8;
+/// Anno 1800: it is held where it may not stand, and then where it may: there it is as it always is.
+const HELD: f64 = 4.0;
+const MAY: f64 = 1.2;
 const STANDS: f64 = 6.0;
 const REAL: f64 = 2.5;
 
@@ -37,18 +40,28 @@ pub struct Own {
 /// None in the list: the model as it always is. No look: nothing.
 type Stage = (Option<Option<Look>>, f64);
 
-/// *is_bare*: the game goes from the plan to what is real at once, and has no upgrade.
-fn stages(name: &str, [built, upgraded]: [f64; 2], is_bare: bool) -> Option<Vec<Stage>> {
+/// *is_bare*: the game goes from the plan to what is real at once, and has no upgrade. *is_held*:
+/// one knows how it shows what is held.
+fn stages(
+    name: &str,
+    [built, upgraded]: [f64; 2],
+    [is_bare, is_held]: [bool; 2],
+) -> Option<Vec<Stage>> {
     let look = |own: Look| Some(Some(own));
     let is_built = if is_bare { 0.0 } else { built };
     Some(match name {
-        BUILT => vec![
-            (Some(None), EMPTY),
-            (look(Look::PlanComes), built),
-            (look(Look::Plan), STANDS),
-            (look(Look::Built), is_built),
-            (None, REAL),
-        ],
+        BUILT => {
+            let held = [(look(Look::Held), HELD), (None, MAY)];
+            let mut all = vec![(Some(None), EMPTY)];
+            all.extend(held.into_iter().filter(|_| is_held));
+            all.extend([
+                (look(Look::PlanComes), built),
+                (look(Look::Plan), STANDS),
+                (look(Look::Built), is_built),
+                (None, REAL),
+            ]);
+            all
+        }
         UPGRADED if !is_bare => {
             vec![(Some(None), EMPTY), (look(Look::Upgraded), upgraded), (None, REAL)]
         }
@@ -132,7 +145,8 @@ impl Plans {
         without: Vec<bool>,
     ) -> Option<f64> {
         let own = self.own.as_ref()?;
-        let stages = stages(name, own.plan.lasts, self.is_bare)?;
+        let is_held = own.rules.held.is_some();
+        let stages = stages(name, own.plan.lasts, [self.is_bare, is_held])?;
         let half = [0, 1, 2].map(|axis| (high[axis] - low[axis]) / 2.0);
         let middle = [0, 1, 2].map(|axis| low[axis] + half[axis]);
         self.moments = Moments::new(moments(&stages, self.is_117, middle));
@@ -194,7 +208,11 @@ impl Plans {
         }
         if let (Some((Some(look), time)), Some(own)) = (found, &self.own) {
             // Nothing is a plan that covers nothing.
-            let color = look.map_or([0.0; 4], |_| own.plan.color);
+            let color = match look {
+                None => [0.0; 4],
+                Some(Look::Held) => own.rules.held.unwrap_or_default(),
+                Some(_) => own.plan.color,
+            };
             let look = look.unwrap_or(Look::Plan);
             let [high, longest] = self.size;
             let foot = 0.0;
@@ -231,8 +249,8 @@ impl Plans {
     }
 
     pub fn draw_lines(&mut self, gl: &Gl, settings: &anno_render::scene::Settings) {
-        if self.now.is_some_and(|own| own.look.has_lines()) {
-            self.lines.draw(gl, settings);
+        if let Some(own) = self.now.filter(|own| own.look.has_lines()) {
+            self.lines.draw(gl, settings, own.look);
         }
     }
 }
@@ -248,18 +266,29 @@ mod tests {
 
     #[test]
     fn a_plan_comes_stands_and_is_built() {
-        let own = stages(BUILT, [0.5, 1.0], false).unwrap();
+        let own = stages(BUILT, [0.5, 1.0], [false, false]).unwrap();
         assert_eq!(at(&own, 0.0), Some((Some(None), 0.0)));
         assert_eq!(at(&own, EMPTY + 0.25), Some((Some(Some(Look::PlanComes)), 0.5)));
         assert_eq!(at(&own, EMPTY + 0.5 + STANDS + 0.25), Some((Some(Some(Look::Built)), 0.5)));
         assert_eq!(at(&own, EMPTY + 1.0 + STANDS + 0.1).unwrap().0, None);
         assert_eq!(at(&own, 100.0), None);
-        assert!(stages("Lifted off piece by piece", [0.5, 1.0], false).is_none());
+        assert!(stages("Lifted off piece by piece", [0.5, 1.0], [false, false]).is_none());
+    }
+
+    #[test]
+    fn it_is_held_first_where_the_game_says_how_that_looks() {
+        let own = |is_held| stages(BUILT, [0.5, 1.0], [false, is_held]).unwrap();
+        assert_eq!(at(&own(true), EMPTY + 1.0).unwrap().0, Some(Some(Look::Held)));
+        assert_eq!(at(&own(true), EMPTY + HELD + 0.1).unwrap().0, None);
+        // Without it nothing is another than before, and the sounds come at the same steps.
+        assert_eq!(own(false).len(), 5);
+        assert_eq!(own(true)[3..], own(false)[1..]);
+        assert_eq!(moments(&own(true), false, [0.0; 3]).len(), 3);
     }
 
     #[test]
     fn it_sounds_when_the_plan_comes_and_when_it_is_real() {
-        let own = stages(BUILT, [0.5, 1.0], false).unwrap();
+        let own = stages(BUILT, [0.5, 1.0], [false, false]).unwrap();
         let told = |is_117| -> Vec<_> {
             let own = moments(&own, is_117, [0.0; 3]);
             own.iter().map(|own| (own.at, own.what)).collect()
@@ -272,10 +301,10 @@ mod tests {
 
     #[test]
     fn an_object_without_an_effect_goes_on_to_the_next_stage() {
-        let own = stages(BUILT, [0.0, 0.0], false).unwrap();
+        let own = stages(BUILT, [0.0, 0.0], [false, false]).unwrap();
         assert_eq!(at(&own, EMPTY).unwrap().0, Some(Some(Look::Plan)));
-        let own = stages(BUILT, [0.5, 1.0], true).unwrap();
+        let own = stages(BUILT, [0.5, 1.0], [true, false]).unwrap();
         assert_eq!(at(&own, EMPTY + 0.5 + STANDS + 0.1).unwrap().0, None);
-        assert!(stages(UPGRADED, [0.5, 1.0], true).is_none());
+        assert!(stages(UPGRADED, [0.5, 1.0], [true, false]).is_none());
     }
 }
