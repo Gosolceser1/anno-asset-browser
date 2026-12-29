@@ -118,7 +118,7 @@ The evaluator is the sequence-player node tick, not a separate "clip picker":
    dispatch). The node length +0x1c is the finalize value from `sub_141cc9800` (max EndTime).
 3. `sub_141dbc1d0(node, …)` walks the element map at node+0x48 in StartTime order. A type-0 element at or
    before the node's local time is started by `sub_141dbc620`; a type-1 element goes to
-   `sub_141cb48b0`, type-2 to `sub_141dbc3a0`, type-3 to `sub_141dbc3a0` (0x141dbc1d0-0x141dbc393).
+   `sub_141cb48b0`, type-2 to `sub_141dbc3a0`, type-3 to `sub_141dbc3a0` (0x141dbc1d0-0x141dbc393). **WRONG, 2026-12-28 (job 98): type 3 is not sent to `0x141dbc3a0`; the event loop does nothing for type 3 at start (`0x141dbc24d`), only type 2 goes to `0x141dbc3a0` at `0x141dbc25d`; type 1 has its own branch `0x141dbc26b`, type 0 `0x141dbc620`. See `ANNO1800-ANIMATION-MAP.md` Job 98 (c).**
 4. `sub_141dbc620(node, element)` resolves the element's ModelID through `sub_141cbfb90(modelList, 2,
    ModelID)`, indexes the model's ANIMATION list at `model+0xb8` with the element's AnimationID
    (`*(element+0x14)`), reads the ANIMATION `LoopCount` +0x38 and `Scale` +0x3c, and calls
@@ -144,7 +144,7 @@ key unchanged and the fishing boat stood still between its 0 s and 3.4 s keys.
   `Condition` is OR-ed into the object's condition mask;
 - type 3 is the attached-object path.
 
-The stop handler `sub_141dbc550` returns immediately for type 2 (`0x141dbc5a2`): it does **not** clear the
+The stop handler `sub_141dbc550` returns immediately for type 2 (`0x141dbc5a2`): it does **not** clear the (confirmed 2026-12-28, job 98; see `ANNO1800-ANIMATION-MAP.md` Job 98 (c))
 bit. A condition, once set, stays set for the object's lifetime. For the shipped sequences the relevant
 type-2 elements start at 0, so `SequenceConditions.AtStart` ORs those conditions into the placement's
 `Mesh/Conditions` before the particle/visibility gates are evaluated. On the fishing boat
@@ -190,7 +190,7 @@ command target. A click-move test needs a real `TradeShip`/`WarShip` asset with 
 
 - **Type-1 particle events**: `sub_141cb48b0` starts the particle system, but the viewer’s sequence
   player still dispatches only type-0 clips and the load-time condition mask.
-- **Type-3 events are Wwise-audio, not attached-object visual actions (run `cbfa324b`):** the three type-3 elements in selected sequences carry GUIDs `239298` and `239301`, which resolve in `assets.xml` to `wwe_sfx_fbd_ani_hammer_os` and `wwe_sfx_fbd_ani_axe_os` (Template Audio). The engine's event switch `sub_141dbc3a0` reaches case 3 at `0x141dbc530`, restores the frame and returns true without touching a model or bone (the earlier `{ModelID, SkeletonID, BoneID}` reading was an inference). The viewer therefore counts them as audio events in the sequence audit, not as an unimplemented visual rule; no pixels are omitted.
+- **Type-3 events are Wwise-audio, not attached-object visual actions (run `cbfa324b`):** the three type-3 elements in selected sequences carry GUIDs `239298` and `239301`, which resolve in `assets.xml` to `wwe_sfx_fbd_ani_hammer_os` and `wwe_sfx_fbd_ani_axe_os` (Template Audio). The engine's event switch `sub_141dbc3a0` reaches case 3 at `0x141dbc530`, restores the frame and returns true without touching a model or bone (the earlier `{ModelID, SkeletonID, BoneID}` reading was an inference). **confirmed 2026-12-28 (job 98): type 3 is Wwise-audio, but the `{ModelID +0x18, SkeletonID +0x1c, BoneID +0x20}` fields ARE real and read: `0x141dbcb70` builds 24-byte sound source records from them and `0x141dbce60` positions them at the bone/model; one-shots are posted by `0x141dbca00` during the builder probe `0x141dbc040`, not by the event loop; see `ANNO1800-ANIMATION-MAP.md` Job 98 (c).** The viewer therefore counts them as audio events in the sequence audit, not as an unimplemented visual rule; no pixels are omitted.
 - **Clip blend window**: element+0x18 is passed to `sub_142398460`; the viewer starts the clip at the
   element's StartTime and does not blend the preceding clip.
 - **Looped phase**: 0x141069cf0 starts a looped sequence at `now + 100 - rand(0, duration)` through

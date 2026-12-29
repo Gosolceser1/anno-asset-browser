@@ -248,9 +248,9 @@ pub struct Images {
 /// What stands over *shown* pictures of the *many* in the list.
 fn title(shown: usize, many: usize) -> String {
     match many {
-        1 => "1 picture".into(),
-        _ if many > shown => format!("First {shown} of {} pictures", thousands(many)),
-        _ => format!("{many} pictures"),
+        1 => "1 image".into(),
+        _ if many > shown => format!("First {shown} of {} images", thousands(many)),
+        _ => format!("{many} images"),
     }
 }
 
@@ -591,7 +591,7 @@ impl Images {
             let words = if self.title.borrow().is_empty() {
                 ["This object has no images", "Its .cfg names none that the game holds."]
             } else {
-                ["No images", "The list holds no pictures."]
+                ["No images", "The list holds no images."]
             };
             return middle(parts, words);
         }
@@ -668,7 +668,7 @@ impl Images {
         if !title.is_empty() {
             let place = Rect { left, top, bottom: top + letters.high, ..room };
             let kind = Kind::Label(Font::Usual, theme.soft, Side::Left);
-            let text = format!("{title}   ·   Click a picture to see it in full size.");
+            let text = format!("{title}   ·   Click an image to see it in full size.");
             parts.push(Part::new(place, kind, text, None));
         }
     }
@@ -728,7 +728,7 @@ impl Images {
             });
             if facts.is_none() {
                 let name = card.file.rsplit('/').next().unwrap_or_default();
-                let text = format!("No picture of {name} could be read: {}", own.why);
+                let text = format!("No image of {name} could be read: {}", own.why);
                 let kind = Kind::Label(Font::Usual, theme.soft, Side::Middle);
                 parts.push(Part::new(place, kind, text, None));
             }
@@ -870,9 +870,9 @@ mod tests {
     }
 
     #[test]
-    fn the_list_says_how_many_pictures_it_has() {
+    fn the_list_says_how_many_images_it_has() {
         let all = [title(1, 1), title(3, 3), title(24, 1234)];
-        assert_eq!(all, ["1 picture", "3 pictures", "First 24 of 1,234 pictures"]);
+        assert_eq!(all, ["1 image", "3 images", "First 24 of 1,234 images"]);
     }
 
     #[test]

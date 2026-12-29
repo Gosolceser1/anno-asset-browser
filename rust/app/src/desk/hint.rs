@@ -45,13 +45,13 @@ pub const TYPES: &str =
 /// What it says about what a click there does; "": nothing.
 pub fn about(does: Does) -> &'static str {
     match does {
-        Does::Menu => "Menu: output folder, extraction, programs, appearance, help (Alt+F)",
+        Does::Menu => "Menu: output folder, extraction, programs, appearance, help (Alt+F).",
         Does::Open(Page::Assets) => "",
-        Does::Games => "Game shown. Another folder: ☰ > Games and programs",
+        Does::Games => "Game shown. Another folder: ☰ > Games and programs.",
         Does::List => {
             "Show or hide the asset list (Ctrl+B). Closing returns full width to the preview."
         }
-        Does::ClearSearch => "Clear search query (Esc).",
+        Does::ClearSearch => "Clear the search (Esc).",
         Does::Kinds => "Which kind of file to list.",
         Does::Choices(super::filters::FOLDER) => {
             "Choose a detected folder path (including descendants), or type a custom path prefix.\n\
@@ -68,7 +68,7 @@ pub fn about(does: Does) -> &'static str {
         Does::Filters => "Narrow large result sets by file extension and archive.",
         Does::Thumbnails => "Show a thumbnail grid of the first 24 images in the current list.",
         Does::Still => "Still picture rendered by Blender.",
-        Does::ImageKinds => "Which pictures to show: only the colors, the normal maps and so on.",
+        Does::ImageKinds => "Which images to show: only the colors, the normal maps and so on.",
         Does::HideLow => {
             "Models ship in up to 5 detail levels: _lod0 is full detail, _lod1–_lod4 are simpler \
              copies the game uses when zoomed out. Hiding them keeps one row per model; previews \
@@ -76,50 +76,50 @@ pub fn about(does: Does) -> &'static str {
         }
         Does::Info => {
             "What the game says about this object: cost, production, region, and where its goods \
-             come from (I)"
+             come from (I)."
         }
         Does::Models => "The model of the object that is on show, or all of it.",
         Does::More => "Open in Blender, export, what Extract saves, show one model, inspect.",
-        Does::Play => "Play or pause (Space)",
-        Does::Goto => "Where the animation is; pull it to another moment",
-        Does::Sequences => "What the object plays",
-        Does::States => "What its people and animals do, or what is left of it as a ruin",
+        Does::Play => "Play or pause (Space).",
+        Does::Goto => "Where the animation is; pull it to another moment.",
+        Does::Sequences => "What the object plays.",
+        Does::States => "What its people and animals do, or what is left of it as a ruin.",
         Does::Ships => {
-            "What it can be: a ship or skin built on this hull, or a troop of this soldier"
+            "What it can be: a ship or skin built on this hull, or a troop of this soldier."
         }
         Does::Ground => {
             "How high the ground under the object lies. It keeps its own height; its foundation and \
              outer stairs are built for lower ground."
         }
-        Does::LevelGround => "The ground at the height of the object again",
+        Does::LevelGround => "The ground at the height of the object again.",
         Does::Explode => {
-            "Takes the model apart. Where it has several parts, they move apart first, then each \
+            "Take the model apart. Where it has several parts, they move apart first, then each \
              opens into its floors or pieces. E opens and closes it."
         }
         Does::Directions => DIRECTIONS,
-        Does::Together => "Put the model together again",
+        Does::Together => "Put the model together again.",
         Does::Turntable => "Turn the model slowly by itself (T). It waits while you drag.",
         Does::Slice => slice_tool::TIP,
         Does::FlipSlice => slice_tool::FLIP_TIP,
         Does::SlicesWith => slice_tool::DIRECTION_TIP,
         Does::Shows => {
-            "Plays an effect: the model appears as a hologram, is put together piece by piece, or \
+            "Play an effect: the model appears as a hologram, is put together piece by piece, or \
              is taken apart. A film camera goes along. Esc skips it."
         }
         Does::Tree(super::tree::Act::Shows) => {
-            "Lists the building, its floors, pieces and small things. Click a row to find it in \
+            "List the building, its floors, pieces and small things. Click a row to find it in \
              the picture, double-click to open it alone."
         }
-        Does::LightMenu => "How the asset is lit",
-        Does::Compares => "The scene saved in Blender, or the object that it was made of",
-        Does::Text(What::Changes) => "What was changed in Blender",
-        Does::SoundMenu => "The sounds that the object makes in the game",
-        Does::LookMenu => "Camera, detail, parts and inspection, with their keys",
-        Does::FullScreen => "Full screen (F11, Esc to leave)",
-        Does::Keys => "Mouse and keyboard: turn, move, zoom and the rest (?)",
+        Does::LightMenu => "How the object is lit.",
+        Does::Compares => "The scene saved in Blender, or the object that it was made of.",
+        Does::Text(What::Changes) => "What was changed in Blender.",
+        Does::SoundMenu => "The sounds that the object makes in the game.",
+        Does::LookMenu => "Camera, detail, parts and inspection, with their keys.",
+        Does::FullScreen => "Full screen (F11, Esc to leave).",
+        Does::Keys => "Mouse and keyboard: turn, move, zoom and the rest (?).",
         Does::Extract(act) => of_extract(act),
         Does::Arrange(super::arrange::Act::LineUp) => {
-            "Put all objects in one row, from left to right"
+            "Put all objects in one row, from left to right."
         }
         _ => "",
     }
@@ -128,12 +128,12 @@ pub fn about(does: Does) -> &'static str {
 fn of_extract(act: Act) -> &'static str {
     match act {
         Act::Object => {
-            "Save this object with its models and textures in the folder of the Extract page"
+            "Save this object with its models and textures in the folder of the Extract page."
         }
-        Act::Images => "Saves the pictures of the selected object or folder.",
-        Act::Selected => "Extract only the exact files highlighted in the list.",
-        Act::ProfileSizes => "Show named selection profiles with estimated file counts and sizes.",
-        Act::FolderSizes => "Show largest folders and files in the merged archive view.",
+        Act::Images => "Save the images of the selected object or folder.",
+        Act::Selected => "Extract only the files selected in the list.",
+        Act::ProfileSizes => "Show the ready-made profiles with their file counts and sizes.",
+        Act::FolderSizes => "Show the largest folders and files in the merged archive view.",
         Act::Looks(task) => of_task(task),
         _ => "",
     }
@@ -143,14 +143,14 @@ fn of_task(task: Task) -> &'static str {
     match task {
         Task::Order => "Show archive load order and live/deleted counts from the game index.",
         Task::Index => "Compare layered load order against the game index path by path.",
-        Task::InAssets => "Open this search query in the visual Asset Browser.",
+        Task::InAssets => "Search for this on the Assets page.",
         Task::Named => "Has every .cfg of an extracted folder the files it names?",
         Task::Budget => "Audit the 32-byte descriptor chain and byte budget across archives.",
         Task::WritesSums => "Create _checksums.sha1 in an extracted folder.",
         Task::VerifiesSums => "Verify an extracted folder against its _checksums.sha1 file.",
         Task::Opens(Log::Everything) => "Open logs/debug.log.",
         Task::Opens(Log::LastObject) => {
-            "The last opened asset's trace: problems first, then every step."
+            "The last opened object's trace: problems first, then every step."
         }
         Task::ReportsFolder => "Saved reports.",
         Task::CacheFolder => "The local index and preview cache.",

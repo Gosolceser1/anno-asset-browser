@@ -35,7 +35,7 @@ const NAMED: usize = 12;
 /// Why an entry is left out, in the words of the report.
 fn why(own: Unseen) -> &'static str {
     match own {
-        Unseen::Waits => "waits for a state that does not play, or its colour hides it",
+        Unseen::Waits => "waits for a state that does not play, or its color hides it",
         Unseen::Other => "belongs to another look of the object",
         Unseen::PutAway => "other sequences move it, and none that plays does",
         Unseen::Hangs => "hangs on a model that is not drawn",
@@ -177,7 +177,7 @@ fn taken_for(found: &Parts, all: &[(String, String)], before: &[(String, String)
     lines
 }
 
-/// It is drawn in one colour because no file names a picture for it. Water and glass have none by
+/// It is drawn in one color because no file names a picture for it. Water and glass have none by
 /// design (`_NO_DIFFUSE_SHADERS` of app/debug_tools.py), and some switch theirs off.
 fn is_bare(own: &Material) -> bool {
     let has_none = own.diffuse.is_none() && own.missing.is_empty();
@@ -348,7 +348,7 @@ fn told(
         ("Shaders without a name", "drawn with the usual one", &shaders),
         ("Pictures that the game does not ship", about_them.as_str(), &pictures),
         ("Not found for a material", "it is drawn without", &others),
-        ("Materials without a picture", "their files name none: drawn in one colour", &bare),
+        ("Materials without a picture", "their files name none: drawn in one color", &bare),
     ];
     let names = [
         ("Hidden while this plays, by name", shown_elsewhere, &hidden),
@@ -417,7 +417,7 @@ mod tests {
         assert!(lines[at.unwrap() + 2].starts_with("  PROP data/a/sack.prp (house.cfg, entry 3)"));
         assert!(lines.contains(&"Hidden while this plays, by name: 1".to_owned()));
         let hidden = named(&all, |own| own == Unseen::Waits);
-        let waits = "waits for a state that does not play, or its colour hides it";
+        let waits = "waits for a state that does not play, or its color hides it";
         assert_eq!(hidden, [format!("MODEL data/a/flag.rdm (house.cfg, entry 3): {waits} ×2")]);
         let off = named(&all, |own| own == Unseen::Off);
         assert_eq!(off.len(), 1);

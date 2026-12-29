@@ -326,7 +326,7 @@ impl State {
         let which = shelf.which();
         let from = super::extract::usual_folder(which);
         let window = self.window.get();
-        let Some(file) = dialog::open(window, "Load Scene", &from, KIND, &SUFFIX[1..]) else {
+        let Some(file) = dialog::open(window, "Load scene", &from, KIND, &SUFFIX[1..]) else {
             return;
         };
         let read = std::fs::read_to_string(&file);

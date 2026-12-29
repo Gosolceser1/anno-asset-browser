@@ -671,7 +671,7 @@ pinned indices; `+0x180` cost multiplier; `+0x1e0`/`+0x1e8` refinement triples `
 
 Inside a zone (distance < `radius * k`): `dir * (1 - d/(radius*k)) * strength`, clamped by global strength; else the
 global wind modulated by sin/cos of time (`FUN_14499aa00`/`FUN_1443fe4c0`). Written to `obj+0xf0` / `obj+0xfc`, scaled by
-`(frameTime - k) / k2` and `*(float*)(obj+0xc0)`.
+`(frameTime - k) / k2` and `*(float*)(obj+0xc0)`. **WRONG, 2026-12-28 (job 99): actual zone weight `w = max(0.05, (1 - d/(2*radius)) * strength)` for `d < 2*radius`, sum of unit dirs * w, second vector `accum/dt`, wind vector 0; frame-delta stability factor `k2 = k + (1-k)*0.2`, `k = clamp((0.1 - dt)/0.0666666627, 0, 1)` with `dt` from `+0x3c`; see `docs/shared/fixes/cloth-and-plants.md` Job 99 (a).**
 
 ### 8.6 GPU buffers and dispatch
 

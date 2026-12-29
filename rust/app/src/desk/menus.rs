@@ -104,6 +104,12 @@ fn surprise(now: Now) -> Line {
     turns("A random show for each object I open", "", is_on, Sees::Surprise)
 }
 
+/// The pages of the project that Help opens in the browser.
+pub const MANUAL: &str =
+    "https://github.com/Gosolceser1/anno-asset-browser/blob/main/docs/shared/manual.md";
+const PROBLEM: &str = "https://github.com/Gosolceser1/anno-asset-browser/issues/new/choose";
+const VERSIONS: &str = "https://github.com/Gosolceser1/anno-asset-browser/releases";
+
 /// The one behind the three lines.
 pub fn main(now: Now) -> Vec<Line> {
     let themes = THEMES.iter().enumerate();
@@ -132,7 +138,7 @@ pub fn main(now: Now) -> Vec<Line> {
                 Line::Rule,
                 act("Folder sizes", "F9", Act::FolderSizes),
                 act("Load order", "", Act::Looks(Task::Order)),
-                act("Profiles", "", Act::ProfileSizes),
+                act("Profile sizes", "", Act::ProfileSizes),
                 act("Audit descriptor chains", "", Act::Looks(Task::Budget)),
             ],
         ),
@@ -174,13 +180,15 @@ pub fn main(now: Now) -> Vec<Line> {
         inside(
             "Help",
             vec![
-                Line::new("Read the manual", "F1", Does::Manual),
+                Line::new("Read the manual", "F1", Does::Web(MANUAL)),
                 Line::new("Keyboard shortcuts", "?", Does::Keys),
                 Line::Rule,
                 act("Test the app", "", Act::Looks(Task::Program)),
                 act("Write a report", "", Act::Looks(Task::Report)),
+                Line::new("Report a problem", "", Does::Web(PROBLEM)),
                 Line::Rule,
                 Line::new("What's new", "", Does::Changes),
+                Line::new("Download the newest version", "", Does::Web(VERSIONS)),
                 Line::new("About", "", Does::About),
             ],
         ),
@@ -450,7 +458,7 @@ pub fn object(
     lines.extend([
         Line::Rule,
         Line::new("Show only this folder", "", Does::OnlyFolder),
-        Line::new("Use this folder in the Extract tab", "", Does::TakesFolder),
+        Line::new("Use this folder on the Extract page", "", Does::TakesFolder),
         Line::new("Copy name", "", Does::CopyName),
         Line::new("Copy path", "", Does::CopyPath),
     ]);
