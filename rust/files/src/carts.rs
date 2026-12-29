@@ -35,7 +35,7 @@ use crate::build_menu::Named;
 use crate::cfg::resolved;
 use crate::facts::entry::{Entry, Reader};
 use crate::game::{Game, Which};
-use crate::inherited;
+use crate::{catalogue, inherited, opens_117, states_1800};
 
 /// Where a cart goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,6 +102,9 @@ pub struct Carts {
     kinds: HashMap<i64, Kind>,
     /// By the `RegionID` in small letters and the `FeedbackType`.
     looks: HashMap<(String, String), Vec<Look>>,
+    plays: Option<[i64; 4]>,
+    /// What of the game was not found.
+    pub lost: Vec<String>,
 }
 
 fn number(own: &Entry, path: &str) -> Option<f64> {
@@ -158,6 +161,16 @@ fn looks(class: &Entry, usual: Option<f64>, reader: &Reader, game: &Game) -> Vec
     look.collect()
 }
 
+fn plays(game: &Game, assets: &[u8]) -> Result<[i64; 4], String> {
+    match game.which {
+        Which::Anno1800 => states_1800::carts(game, &catalogue::sequence_ids(assets)),
+        Which::Anno117 => {
+            let properties = game.bytes(catalogue::sources(game.which).properties)?;
+            opens_117::carts(game, assets, &String::from_utf8_lossy(&properties))
+        }
+    }
+}
+
 impl Carts {
     /// Those of the *buildings*. *all*: the entries of assets.xml, the text *raw*.
     pub(crate) fn read(
@@ -195,7 +208,15 @@ impl Carts {
                 }
             }
         }
-        Self { sends, kinds, looks: found }
+        let plays = plays(game, raw);
+        let lost = plays.as_ref().err().cloned().into_iter().collect();
+        Self { sends, kinds, looks: found, plays: plays.ok(), lost }
+    }
+
+    /// The numbers of the sequences of a cart: standing empty, going empty, standing with a load,
+    /// going with one. Not every model has all four. None: NOT FOUND, `lost` says what.
+    pub fn sequences(&self) -> Option<[i64; 4]> {
+        self.plays
     }
 
     /// The cart that takes goods from the *building* in the region with that `RegionID`.
@@ -244,6 +265,7 @@ mod tests {
                 (13, kind("D")),
             ]),
             looks: HashMap::from([(at("A"), look(20)), (at("B"), look(21)), (at("C"), look(22))]),
+            ..Carts::default()
         };
         let of = |guid, to, has_power| {
             let own = carts.of(guid, "Moderate", to, has_power)?;
@@ -256,5 +278,43 @@ mod tests {
         assert_eq!(of(1, To::Warehouse, true), Some(("D".into(), 1, None)));
         assert_eq!((of(2, To::Consumer, false), of(3, To::Consumer, false)), (None, None));
         assert_eq!(of(4, To::Consumer, false), None);
+    }
+
+    /// Which of the four sequences the models of all carts have, and of what they pull.
+    #[test]
+    #[ignore = "needs the installed games: ANNO_GAMES"]
+    fn the_carts_have_their_sequences() {
+        use crate::{cfg::Node, mounts::Mounts, sequence::Sequences, whole_chain::Chains};
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            let carts = Chains::read(&game).unwrap().carts;
+            let plays = carts.sequences();
+            println!("PLAYS {:?}: {plays:?} {:?}", game.which, carts.lost);
+            let plays = plays.unwrap();
+            assert_eq!(
+                plays,
+                match game.which {
+                    Which::Anno1800 => [1000, 2000, 6000, 6001],
+                    Which::Anno117 => [218137345, 234914561, 218137346, 234914562],
+                }
+            );
+            let mounts = Mounts::read(&game).unwrap();
+            let has = |file: &str| {
+                let text = game.bytes(&game.loaded_cfg(file)).unwrap();
+                let all = Sequences::read(&Node::read(&String::from_utf8_lossy(&text))).all;
+                plays.map(|id| all.iter().any(|own| own.id == id))
+            };
+            let looks = carts.looks.values().flatten();
+            let files: BTreeSet<&str> = looks.map(|own| own.file.as_str()).collect();
+            assert!(!files.is_empty());
+            for file in files {
+                println!("HAS {:?} {file}", has(file));
+                for own in mounts.pulled(file, &game).all {
+                    println!("  PULLS {:?} {}", has(&own.cfg), own.cfg);
+                }
+                // Each can stand and go empty.
+                assert!(has(file)[..2].iter().all(|own| *own), "{file}");
+            }
+        }
     }
 }
