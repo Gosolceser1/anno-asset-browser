@@ -11,6 +11,7 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
+use crate::cores::each_of;
 use crate::scene::{Block, Corners, Simpler};
 
 const NO_BONE: usize = usize::MAX;
@@ -258,16 +259,23 @@ impl Reach {
     pub fn new(corners: &Corners, blocks: &[Block], simpler: &Simpler) -> Self {
         let mut own = Self::default();
         let levels: BTreeMap<usize, &[Range<u32>; 4]> = simpler.levels.iter().map(|own| (own.0, &own.1)).collect();
-        let count = (corners.numbers.len() / corners.each()) as u32;
-        for (at, block) in blocks.iter().enumerate() {
-            let list = &corners.first_like[block.corners.start as usize..block.corners.end as usize];
-            let span = list.iter().fold(u32::MAX..0, |span, &own| span.start.min(own)..span.end.max(own + 1));
-            let behind = levels.get(&at).into_iter().flat_map(|own| own.iter());
-            let behind = behind.flat_map(|own| &simpler.first_like[own.start as usize..own.end as usize]);
-            let mut used: Vec<u32> = list.iter().copied().chain(behind.map(|own| own + count)).collect();
-            used.sort_unstable();
-            used.dedup();
-            let (rests, sways) = rests(corners, simpler, &used);
+        let streams = Streams::new(corners, simpler);
+        let found = each_of(blocks.len(), corners.first_like.len() + simpler.first_like.len(), || {
+            let mut seen = vec![0; streams.count + streams.simpler]; // the last block, from 1 on, that had the corner
+            let (streams, levels) = (&streams, &levels);
+            move |at| {
+                let block = &blocks[at];
+                let list = &corners.first_like[block.corners.start as usize..block.corners.end as usize];
+                let span = list.iter().fold(u32::MAX..0, |span, &own| span.start.min(own)..span.end.max(own + 1));
+                let behind = levels.get(&at).into_iter().flat_map(|own| own.iter());
+                let behind = behind.flat_map(|own| &simpler.first_like[own.start as usize..own.end as usize]);
+                let used = list.iter().map(|&own| own as usize);
+                let used = used.chain(behind.map(|&own| own as usize + streams.count));
+                let first = |own: &usize| seen.get_mut(*own).is_none_or(|own| std::mem::replace(own, at + 1) != at + 1);
+                (rests(streams, used.filter(first)), span)
+            }
+        });
+        for (block, ((rests, sways), span)) in blocks.iter().zip(found) {
             own.sways.push(sways);
             own.hung.push(rests.iter().flatten().map(Hung::of).collect());
             own.rests.push(rests);
@@ -446,52 +454,96 @@ impl Reach {
     }
 }
 
-/// The rooms of the corners *used*, by bone. Those from the number of `Corners` on are the simpler ones.
-/// Where the *used* corners are in rest, and whether the wind moves one of them.
-fn rests(corners: &Corners, simpler: &Simpler, used: &[u32]) -> (Rests, bool) {
-    let each = corners.each();
-    let count = corners.numbers.len() / each;
-    // The numbers that an attribute has at a corner.
-    let of = |corner: usize, wanted: u32| -> Option<&[f32]> {
-        corners.more.iter().enumerate().find_map(|(at, stream)| {
-            let mut from = 0;
-            for &(number, parts) in stream.attributes {
-                if number == wanted {
-                    let (numbers, corner) = match corner.checked_sub(count) {
-                        None => (stream.numbers, corner),
-                        Some(corner) => (simpler.more.get(at)?.as_slice(), corner),
-                    };
-                    let first = corner * stream.each() + from;
-                    return numbers.get(first..first + usize::from(parts));
-                }
-                from += usize::from(parts);
-            }
-            None
-        })
-    };
-    let mut found: BTreeMap<usize, Room> = BTreeMap::new();
-    let mut sways = false;
+/// Where one attribute of the corners is.
+struct Kept<'a> {
+    numbers: &'a [f32],
+    /// Of the simpler ones; None: they do not have it.
+    simpler: Option<&'a [f32]>,
+    each: usize,
+    from: usize,
+    parts: usize,
+}
+
+/// The attributes that tell where a corner is.
+struct Streams<'a> {
+    corners: &'a Corners<'a>,
+    /// The simpler ones; their numbers follow those of `Corners`.
+    behind: &'a [f32],
+    count: usize,
+    simpler: usize,
+    sways: Option<Kept<'a>>,
+    shifts: Option<Kept<'a>>,
+    more: Vec<[Kept<'a>; 2]>,
+}
+
+impl<'a> Streams<'a> {
+    fn new(corners: &'a Corners<'a>, simpler: &'a Simpler) -> Self {
+        let find = |wanted: u32| {
+            corners.more.iter().enumerate().find_map(|(at, stream)| {
+                let place = stream.attributes.iter().position(|own| own.0 == wanted)?;
+                Some(Kept {
+                    numbers: stream.numbers,
+                    simpler: simpler.more.get(at).map(Vec::as_slice),
+                    each: stream.each(),
+                    from: stream.attributes[..place].iter().map(|own| usize::from(own.1)).sum(),
+                    parts: usize::from(stream.attributes[place].1),
+                })
+            })
+        };
+        let pair = |at: u32| Some([find(at)?, find(at + 1)?]);
+        Self {
+            corners,
+            behind: &simpler.numbers,
+            count: corners.numbers.len() / corners.each(),
+            simpler: simpler.numbers.len() / corners.each(),
+            sways: find(SWAYS),
+            shifts: find(SHIFTS),
+            more: MORE_JOINTS.into_iter().filter(|_| corners.skinned).filter_map(pair).collect(),
+        }
+    }
+
+    /// The numbers that an attribute has at a corner.
+    fn at(&self, own: &Kept<'a>, corner: usize) -> Option<&'a [f32]> {
+        let (numbers, corner) = match corner.checked_sub(self.count) {
+            None => (own.numbers, corner),
+            Some(corner) => (own.simpler?, corner),
+        };
+        let first = corner * own.each + own.from;
+        numbers.get(first..first + own.parts)
+    }
+}
+
+/// Where the *used* corners are in rest, by bone, and whether the wind moves one of them. Those from the number of
+/// `Corners` on are the simpler ones.
+fn rests(streams: &Streams, used: impl Iterator<Item = usize>) -> (Rests, bool) {
     const UNKNOWN: (Rests, bool) = (None, false);
-    for &corner in used {
-        let corner = corner as usize;
-        let own = match corner.checked_sub(count) {
-            None => corners.numbers.get(corner * each..(corner + 1) * each),
-            Some(corner) => simpler.numbers.get(corner * each..(corner + 1) * each),
+    let (each, skinned) = (streams.corners.each(), streams.corners.skinned);
+    let mut found: BTreeMap<usize, Room> = BTreeMap::new();
+    let mut still = Room::NONE; // what hangs on no bone
+    let mut sways = false;
+    for corner in used {
+        let own = match corner.checked_sub(streams.count) {
+            None => streams.corners.numbers.get(corner * each..(corner + 1) * each),
+            Some(corner) => streams.behind.get(corner * each..(corner + 1) * each),
         };
         let Some(own) = own else { return UNKNOWN };
-        match of(corner, SWAYS).and_then(|own| own.get(1)) {
-            Some(&FLIES) => return UNKNOWN,
-            kind => sways |= kind.is_some_and(|kind| !STANDS.contains(kind)),
+        let of = |kept: &Option<Kept>, number: usize| {
+            kept.as_ref().and_then(|kept| streams.at(kept, corner)?.get(number).copied())
+        };
+        match of(&streams.sways, 1) {
+            Some(FLIES) => return UNKNOWN,
+            kind => sways |= kind.is_some_and(|kind| !STANDS.contains(&kind)),
         }
-        let shifts = of(corner, SHIFTS).unwrap_or_default();
-        if shifts.get(3).is_some_and(|&place| place >= 1.5) {
+        if of(&streams.shifts, 3).is_some_and(|place| place >= 1.5) {
             return UNKNOWN;
         }
-        let shift = shifts.first().copied().unwrap_or(0.0);
         let place = [own[0], own[1], own[2]].map(f64::from);
         let mut hangs = false;
-        if corners.skinned {
-            let more = MORE_JOINTS.iter().filter_map(|&at| of(corner, at).zip(of(corner, at + 1)));
+        if skinned {
+            let shift = of(&streams.shifts, 0).unwrap_or(0.0);
+            let more = streams.more.iter();
+            let more =
+                more.filter_map(|[joints, weights]| streams.at(joints, corner).zip(streams.at(weights, corner)));
             for (joints, weights) in std::iter::once((&own[8..12], &own[12..16])).chain(more) {
                 for (&joint, _) in joints.iter().zip(weights).filter(|own| *own.1 > 0.0) {
                     if joint + shift < 0.0 {
@@ -503,8 +555,11 @@ fn rests(corners: &Corners, simpler: &Simpler, used: &[u32]) -> (Rests, bool) {
             }
         }
         if !hangs {
-            found.entry(NO_BONE).or_insert(Room::NONE).takes(place);
+            still.takes(place);
         }
+    }
+    if still != Room::NONE {
+        found.insert(NO_BONE, still);
     }
     (Some(found.into_iter().collect()), sways)
 }

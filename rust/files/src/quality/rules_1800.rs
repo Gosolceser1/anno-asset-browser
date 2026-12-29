@@ -90,13 +90,19 @@ pub(super) fn preset_names(program: &Program) -> Option<Vec<String>> {
     names(program, target(at, &code, 7)?, usize::from(last[6]))
 }
 
+/// The folder of the game below the documents, as the exe names it for engine.ini (0x140a71800).
+pub(super) fn folder(program: &Program) -> Option<String> {
+    let (at, code) = program.located(0x1_40a7_182f, "48 8d 15 ?? ?? ?? ?? 48 8d 4c 24 68")?;
+    program.wide_text(target(at, &code, 7)?)
+}
+
 /// `Anno 1800/config/engine.ini`, put together from the names in the exe (0x140a71800).
 pub(super) fn file(program: &Program) -> Option<PathBuf> {
     let name = |at, code: &str, end| {
         let (at, code) = program.located(at, code)?;
         program.wide_text(target(at, &code, end)?)
     };
-    let folder = name(0x1_40a7_182f, "48 8d 15 ?? ?? ?? ?? 48 8d 4c 24 68", 7)?;
+    let folder = folder(program)?;
     let config = name(0x1_40a7_181d, "48 8d 15 ?? ?? ?? ?? 48 8d 4c 24 48", 7)?;
     let file = name(0x1_40a7_18dd, "41 b8 0a 00 00 00 48 8d 15 ?? ?? ?? ?? 48 8b cf", 13)?;
     Some([folder, config, file].iter().collect())

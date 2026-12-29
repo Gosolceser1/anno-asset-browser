@@ -96,6 +96,7 @@ vec2 wave_drift(vec2 place, float age) {
     return moved;
 }
 uniform float u_frame_seconds;  // of one frame of a particle's life
+uniform float u_blown_for;      // so many seconds of the wind of a blast it feels at most
 #ifdef GAME_117
 // particle_bindless.fx 758-803: ten steps from near to far, each with fewer and smaller particles.
 uniform vec4 u_afar;  // near, far, share that is left, size there; far 0: none
@@ -251,7 +252,7 @@ void main() {
     // particle_scene.wind_share; the game darkens by self-occlusion before.
     world.xz += u_wind * ((alive / span) * (alive / span) * span);
     if (u_wave_count > 0)       // all corners by the same way: it is moved, not bent
-        world.xz += wave_drift((g_model * vec4(pos, 1.0)).xz, alive * u_frame_seconds);
+        world.xz += wave_drift((g_model * vec4(pos, 1.0)).xz, min(alive * u_frame_seconds, u_blown_for));
     v_world = world;
     v_width = scale.x * g_size;
     vec4 seen = u_view * vec4(world, 1.0);

@@ -25,6 +25,17 @@ const GIVEN: u32 = 7;
 const COUNTS: u32 = 3;
 const GROUP: u32 = 64;
 
+/// What of the sun's map is drawn. All but the first is for a measurement alone: where its time goes.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Costs {
+    #[default]
+    All,
+    /// Its corners are worked out and nothing is painted.
+    Corners,
+    /// The same with one triangle of each draw.
+    Orders,
+}
+
 pub struct SunSort {
     program: Program,
     things: u32,
@@ -34,6 +45,7 @@ pub struct SunSort {
     /// What `given` holds.
     last: Vec<Command>,
     cells: Option<Cells>,
+    pub costs: Costs,
     /// The lists of the picture before, for the room that they have: the Hippodrome has 24,000 things.
     pub spare: (Vec<Command>, Vec<Boxed>),
 }
@@ -58,7 +70,7 @@ impl SunSort {
         let mut made = [0; 3];
         unsafe { (gl.glGenBuffers)(3, made.as_mut_ptr()) };
         let [things, given, counts] = made;
-        Ok(Self { program, things, given, counts, last: Vec::new(), cells: None, spare: Default::default() })
+        Ok(Self { program, things, given, counts, last: Vec::new(), cells: None, costs: Costs::All, spare: Default::default() })
     }
 
     /// Of the *commands*, one for each of the *things*, put what each part needs into *draws*, which has room for all of
@@ -93,6 +105,7 @@ impl SunSort {
             ("u_runs", whole(begins.len())),
             ("u_ahead", floats(4, &own.ahead)),
             ("u_lowest", floats(1, &[own.way[1].abs().max(f64::from(f32::MIN_POSITIVE))])),
+            ("u_most", Value::Ints(1, vec![if self.costs == Costs::Orders { 3 } else { i32::MAX }])),
             ("u_overlap", floats(1, &[own.overlap])),
             ("u_rise", floats(2, &own.rise)),
             ("u_last_holds_all", whole(usize::from(own.last_holds_all))),

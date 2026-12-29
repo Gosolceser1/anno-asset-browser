@@ -36,7 +36,7 @@ use crate::sun::{Shining, SunMap};
 use crate::sun_fit;
 use crate::sun_parts::{Camera, Cut, Draws, Laid, SunParts};
 use crate::sun_shadow::SunShadow;
-use crate::sun_sort::{Asked, SunSort};
+use crate::sun_sort::{Asked, Costs, SunSort};
 use crate::table::{Command, More, Rows, Table, Use};
 use crate::targets::{Bound, Target};
 use crate::usual;
@@ -150,6 +150,8 @@ pub struct Renderer {
     pub casts_backs: bool,
     /// Anno 117: the parts of the sun's shadow ask its cells too. Not measured yet, so off.
     pub marks_cells: bool,
+    /// What of the sun's map is drawn; all, but for a measurement.
+    pub sun_costs: Costs,
     materials: Vec<Material>,
     /// Of each material whether it is left out.
     hidden: Vec<bool>,
@@ -560,12 +562,13 @@ fn scene_texts(
     let vertex = winds(wind, if skinned { SKINNED_VERTEX } else { VERTEX });
     let vertex = &*vertex;
     let burns = (version == Version::Burnt).then(|| burnt::seen_from(vertex));
-    let vertex = burns.as_deref().unwrap_or(vertex);
+    let vertex = source(burns.as_deref().unwrap_or(vertex), version);
+    let moves = matches!(writes, Writes::Movement | Writes::NormalsMoving);
+    let vertex = if moves { movement::vertex(&vertex) } else { vertex };
+    let vertex = vertex.replacen(WATER, &WaterShader::text(water), 1);
     if writes == Writes::Movement {
-        return texts(table, [&movement::vertex(vertex), movement::FRAGMENT], Use::Scene);
+        return texts(table, [&vertex, movement::FRAGMENT], Use::Scene);
     }
-    let twice = (writes == Writes::NormalsMoving).then(|| movement::vertex(vertex));
-    let vertex = twice.as_deref().unwrap_or(vertex);
     let own = |text: &str| {
         let text = source(text, version).replacen(ROCKS, stone.map_or("", String::as_str), 1);
         let text = text.replacen(burnt::PLACE, &burnt.map_or(String::new(), Burnt::seen), 1);
@@ -583,7 +586,7 @@ fn scene_texts(
         Writes::Depth => own(&depth_source()),
         Writes::Faces => own(&corner_shade::first_faces_source()),
     };
-    texts(table, [&source(vertex, version), &text], Use::Scene)
+    texts(table, [&vertex, &text], Use::Scene)
 }
 
 /// Whether faces that look away are left out.
@@ -965,6 +968,7 @@ impl Renderer {
             in_picture: None,
             casts_backs: false,
             marks_cells: false,
+            sun_costs: Costs::All,
             alike: Alike::default(),
             materials: Vec::new(),
             hidden: Vec::new(),
@@ -1468,6 +1472,7 @@ impl Renderer {
             none => none.insert(SunParts::new(&self.gl, cut.clone(), self.found)?),
         };
         parts.marks_cells = self.marks_cells;
+        let costs = self.sun_costs;
         let (gl, depth) = (&self.gl, &mut self.depth);
         let (things, bones, rounds) = (things!(self), &self.bones, &self.rounds);
         let is_known = knows(things, rounds, frame)
@@ -1502,6 +1507,7 @@ impl Renderer {
             Draws::Seen(into, through) => pass.draw(&self.seen[usize::from(through)], into, None),
             Draws::Sorts(own) => {
                 if let Some((sorter, reach)) = sorter.as_mut().zip(reach) {
+                    sorter.costs = costs;
                     sorted = pass.sorted(&self.casters, sorter, reach, own, casts_backs);
                 }
             }
@@ -1514,9 +1520,16 @@ impl Renderer {
                     front_only: !casts_backs,
                     is_lamp: false,
                 };
+                let is_painted = costs == Costs::All;
+                if !is_painted {
+                    unsafe { (gl.glEnable)(RASTERIZER_DISCARD) };
+                }
                 match &sorted {
                     Some(own) => pass.draw_sorted(own, light(), part),
                     None => pass.draw(&self.casters, &[0.0; 16], Some(light())),
+                }
+                if !is_painted {
+                    unsafe { (gl.glDisable)(RASTERIZER_DISCARD) };
                 }
                 for beside in beside.iter_mut() {
                     if let Err(why) = beside.casts_too(light()) {
@@ -2833,6 +2846,25 @@ mod tests {
         assert!(!is_laid_once(&own));
     }
     use crate::scene::Stream;
+
+    /// A place that nobody filled ends the whole program, like the movement, and with it what smooths the edges.
+    #[test]
+    fn no_shader_of_the_scene_keeps_a_place_for_numbers() {
+        use Version::{Burnt, Film, Ground, Planet, Stone, Surface, Water};
+        use Writes::{Depth, Faces, Light, Movement, Normals, NormalsMoving};
+        for version in [Surface, Ground, Water, Stone, Film, Planet, Burnt] {
+            for writes in [Light, Normals, Depth, Movement, NormalsMoving, Faces] {
+                for skinned in [false, true] {
+                    let own =
+                        Own { lamps: None, stone: None, wind: None, burnt: None, water: None, surface: None };
+                    for text in scene_texts(None, version, skinned, writes, own) {
+                        let left = text.lines().find(|own| own.trim_start().starts_with('@'));
+                        assert_eq!(left, None, "{writes:?} {skinned}");
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn a_model_that_reads_past_an_end_is_refused() {

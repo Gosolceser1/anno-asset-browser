@@ -570,6 +570,16 @@ changes this forward axis or adds a quarter; the `Walking` property only supplie
 
 ## Modules of a building (job 96, Anno 1800, 2026-12-28)
 
+confirmed 2026-12-28 by `checks`, read again in today's exe:
+- (e) 0x140ca60e0 picks the look of a placed object: look = list[v mod N] for the skin 0, v taken without a sign, N the number of `Object/Variations` (0x140ca617f to 0x140ca6187); an empty list
+  gives none. Our program: `rust/files/src/layouts.rs` takes the same place in the list, but leaves a number past the end out where the game wraps it. Found again by `F7 F1` after `C1 F9 03`.
+- (f) 0x140b453e0 sets down what a stamp holds. t = Direction of the base - turn of the stamp (radians); x = sx cos t - sz sin t + bx + 0.5; z = sz cos t + sx sin t + bz + 0.5 (tiles);
+  turn = floor((wrap(t + Dir) + pi/4) / (pi/2)) * pi/2, kept in 0 to 2 pi. Ours: `Layout::beside` for the fields of a farm. Found again by the two numbers at 0x140b45ad6.
+- (g) 0x140b33930 chooses the look of a field that a player lays: h = mix32(x + z * 65536 + 0xB0BF), look = h mod N; the turn from mix32(x + z * 65536 + 0x1617E) in quarters. Not used by us: our layouts come from shipped files.
+- (h) 0x14108e6d0 gives the limit of the main modules: limit + sum of the bonuses * limit / 100, whole numbers (144 + 50 % = 216). 0x140beec00 says how many tractors and people drive and walk
+  on the fields: both formulas stand below as in the exe, with 20 fields as the least for a vehicle. Not used by us yet.
+- (a) only `HardFarmsConfig` at +0x90 (0x1422c973f). Not read again: the rest of (a), (b) to (d), the fence, the spawners of (h).
+
 - **Shipped data read today (2026-12-28, `data/config/export/main/asset/assets.xml`, 289,292,488 B, `data33.rda`):** 61 assets carry `<ModuleOwner>`: templates FarmBuilding 31, RecipeFarm 9, CultureBuilding 4, CultureBuildingColony 3, FarmBuilding_Arctic 3, Actions 2, AirshipPlatform 2, no template 2, DocklandMain 1, FarmBuilding_BuildPermit 1, FarmBuilding_Electrifiable 1, Hacienda 1, Palace 1.
   - **`<HardFarmsConfig>` appears 12 times:** value 1 on 7 assets — Grain Farm 1010262 (limit 144, module 1010270), Bell Pepper Farm 100654 (108, 100656), Sugar Cane Farm 1010329 (128, 1010334), Tobacco Farm 1010330 (192, 1010335), Banana Farm 101263 (128, 101280), and Grain Farm variants 269850/269851 (limit 144, module 1010270; AdditionalModule 270041 / 269839); value 2 on 5 assets — Hop Farm 1010264 (96, 1010272), Vineyard 100655 (128, 100657), Cocoa Farm 1010332 (128, 1010337), Caoutchouc Farm 1010333 (144, 1010338), Coffee Beans Farm 101251 (168, 101253); all HardFarmsConfig assets are PlantFarm with ModuleBuildRadius 0 and `Main/Limit` 96..192.
   - **Plant farms without HardFarmsConfig:** e.g. Potato Farm 1010265 (limit 72, module 1010273, AdjustModuleOrientationOnceSpecialModuleWasPlaced 1), Corn 101270 (168, 101282), Flax 114448 (96, 114490), Hibiscus 114447 (144, 114488), Teff 114450 (168, 114492), Indigo 114451 (144, 114494), Spice Grower 114452 (128, 114495), Beekeeper 114453 (192, 114496), Herb 5463 (128, 5464), Orchid 5814 (128, 5815); the nine Hacienda RecipeFarm assets 24794..25128 have limit 64, ModuleBuildRadius 0, FarmType PlantFarm, no HardFarmsConfig.

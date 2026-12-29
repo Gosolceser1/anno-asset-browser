@@ -527,6 +527,17 @@ out vec3 v_view_dir;
 out float v_wind_boost;
 out float v_opacity;
 out vec3 v_colored;             // the colour that a state gives a part
+#ifdef WATER
+@WATER_NUMBERS@
+// vsBase of model_water.fx, against flicker where two waters lie on each other. The games add a little to the number that
+// the depth is made of: Anno 1800 puts the water that much further away, Anno 117, whose depth runs the other way, nearer.
+vec4 nudged(vec4 clip, vec3 at, vec3 seen) {
+    float dice = fract(-at.x * WATER_NUDGE_X + at.z * WATER_NUDGE_Z);
+    vec4 there = u_proj * vec4(seen * (1.0 + WATER_NUDGE * dice), 1.0);
+    clip.z = there.z / there.w * clip.w;
+    return clip;
+}
+#endif
 void main() {
     vec3 rest = a_pos, rest_normal = a_normal;
     fly(rest, rest_normal);
@@ -575,5 +586,9 @@ void main() {
     to_place(a_shifts.w, stands, none);
     v_sky_middle = sky_middle(stands + u_sky_box.xyz);
     v_uv = a_uv + vec2(u_uv_scroll, 0.0);
-    gl_Position = pulled(set_back(u_proj * view_pos, mat3(u_view) * v_normal, v_view_dir), v_pos);
+    vec4 clip = u_proj * view_pos;
+#ifdef WATER
+    if (u_proj[3][3] < 0.5) clip = nudged(clip, position, v_pos);
+#endif
+    gl_Position = pulled(set_back(clip, mat3(u_view) * v_normal, v_view_dir), v_pos);
 }

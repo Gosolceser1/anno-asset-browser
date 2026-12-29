@@ -26,7 +26,6 @@ use crate::front::Told;
 use crate::graphics::Graphics;
 use crate::model::{Model, is_mirrored};
 use crate::opening_times;
-use crate::owned;
 use crate::planned;
 use crate::plays::Picks;
 use crate::project;
@@ -241,8 +240,7 @@ impl Shelf {
             }
             let ends = [model.low, model.high];
             let mirrored = is_mirrored(self.game.which);
-            let mut about = CardFacts::of(file, &model.plays.markers, ends, mirrored, &self.game);
-            about.shape.extend(owned::fact(self, file));
+            let about = CardFacts::of(file, &model.plays.markers, ends, mirrored, &self.game);
             model.plays.about = Arc::new(about);
             model.plays.region = self.region(file);
             opening_times::took("facts for the card");
