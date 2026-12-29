@@ -198,6 +198,12 @@ impl People {
             && self.assets.changes_at_work(self.assets.of(&cfg.to_lowercase()))
     }
 
+    /// Anno 117: the sequences that the object *cfg* plays at work and at rest, the usual one last;
+    /// None: it does not change between the two. The .cfg may not have them all.
+    pub fn at_work_117(&self, cfg: &str) -> Option<[Vec<i64>; 2]> {
+        self.assets.at_work_117(self.assets.of(&cfg.to_lowercase()), &self.numbers)
+    }
+
     /// What the game calls it.
     pub fn state_name(&self, state: i64) -> String {
         let own = usize::try_from(state).ok().and_then(|own| self.assets.states.get(own));
@@ -367,6 +373,31 @@ mod counted {
     use crate::cfg::Node;
     use crate::inherited;
     use crate::ships::down;
+
+    /// Anno 117: which files belong to what produces, and what they play at work and at rest.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn what_changes_at_work() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(folder.as_ref()).unwrap();
+            let people = People::read(&game, 1).unwrap();
+            let (mut many, mut both, mut when) = (0, 0, None);
+            for cfg in game.names().filter(|own| own.ends_with(".cfg")) {
+                let Some(own) = people.at_work_117(cfg) else { continue };
+                many += 1;
+                let Ok(text) = game.bytes(cfg) else { continue };
+                let root = Node::read(&String::from_utf8_lossy(&text));
+                let all = crate::sequence::Sequences::read(&root).all;
+                let has = |ids: &[i64]| all.iter().any(|one| ids.contains(&one.id));
+                both += usize::from(has(&own[0]) && has(&own[1]));
+                when = Some(own);
+            }
+            println!("CHANGE {:?}: {many} files, {both} have both, {when:?}", game.which);
+            assert_eq!(both > 50, game.which == Which::Anno117);
+            let [works, rests] = when.unwrap_or_default();
+            assert!(works.iter().all(|own| !rests.contains(own)));
+        }
+    }
 
     /// How many objects that should have people show nobody, and why: those with a .fc, and those whose asset says
     /// something about people (`FeedbackController`).

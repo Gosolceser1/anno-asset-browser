@@ -124,6 +124,12 @@ productivity of the building above 0? Why it is not (no goods, a full store, nob
   `plays.rs` are gone. It holds for what can work and for the modules and work areas of such a building; not for those whose asset has `UpdateMeshSequence` 0
   (the flour mill and the steelworks): they keep their sequence, and the mill stops its time instead (`PauseMeshSequence`).
 - CHECKED with all .cfg files (`a_building_that_works_plays_another_one`): 635 belong to something that can work, 345 of them have both sequences.
+- **Anno 117** (job 107, `People::at_work_117` in `rust/files/src/people/`): the event MeshFeedbackWork (Work Neutral 1, 251691777; for a .cfg without it Legacy Work 1, 3000) or
+  MeshFeedbackIdle (Neutral Idle 1, 100691457; else Legacy Idle 1, 1000). The exe counts these events by their place in datasets.xml (68 + works, 0x143725c5a), the .fc files by the
+  number there: whoever takes one for the other gets the event of something else. It holds for assets with the component of what produces (its number at 0x143725241), without
+  `UpdateMeshSequence` 0 and without `PauseMeshSequence` 1.
+- CHECKED with all .cfg files (`what_changes_at_work`): 490 belong to something that produces, 451 of them have a sequence for both.
+- NOT KNOWN in Anno 117: the other reasons for which a building does not work (0x143724df0, before its productivity) change nothing here, as the box only says when each is played.
 - That a building is shown at work when it is opened stays our choice: it has no workers and no goods to count.
 - NOT DONE: "a ship is begun" is not said in the box; the delay of 0 to 20 steps before the change; the mill standing still.
 
