@@ -667,9 +667,10 @@ impl State {
             "wheel" => {
                 let (place, notches) = rest.split_once(' ').unwrap_or((rest, "1"));
                 let notches = notches.parse::<i16>().unwrap_or(1);
-                let is_list = place == "list";
+                let is_list = place == "list" || place == "icons";
                 let to = if is_list { window } else { self.picture.get() };
-                let mut own = self.places.get().list;
+                let places = self.places.get();
+                let mut own = if place == "icons" { places.icons } else { places.list };
                 unsafe {
                     if !is_list {
                         GetClientRect(to, &mut own);
@@ -682,6 +683,46 @@ impl State {
                     let long = (at.y as u16 as isize) << 16 | at.x as u16 as isize;
                     SendMessageW(to, WHEEL, word, long);
                     tells(&format!("  first row of the list: {before} -> {}", self.list.first()));
+                }
+            }
+            // Every level of every row on that page of Graphics settings that does something, and
+            // back.
+            "levels" => {
+                let page = rest.parse::<usize>().unwrap_or(1).max(1) - 1;
+                self.does(Does::Graphics(super::graphics::Act::Menu(page)));
+                let mut steps = Vec::new();
+                for (number, _, names, taken) in self.levels_of_graphics() {
+                    for level in (0..names.len()).chain(taken) {
+                        steps.push(format!("level {number} {level}"));
+                        steps.push("wait 2".into());
+                    }
+                }
+                if steps.is_empty() {
+                    tells("  no row of that page does something here, or it is not open");
+                }
+                tour::comes_first(steps);
+            }
+            "level" => {
+                let mut own = rest.split(' ').filter_map(|own| own.parse::<usize>().ok());
+                if let (Some(number), Some(level)) = (own.next(), own.next()) {
+                    self.does(Does::Graphics(super::graphics::Act::Take(number, level)));
+                    let all = self.levels_of_graphics();
+                    let now = all.into_iter().find(|own| own.0 == number);
+                    match now {
+                        Some((_, row, names, Some(taken))) if taken == level => {
+                            tells(&format!("  {}: {}", row.title, names[level]));
+                        }
+                        _ => fails("that level was not taken"),
+                    }
+                }
+            }
+            // The right button on an icon of the build menu.
+            "icon" => {
+                let is_it = |own: &&Part| matches!(own.kind, Kind::Pick(_)) && own.text == rest;
+                let place = self.parts.borrow().iter().find(is_it).map(|own| own.place);
+                match place {
+                    Some(own) => self.asks_object(own.left + 3, own.top + 3),
+                    None => fails("there is no such icon"),
                 }
             }
             "size" => {
