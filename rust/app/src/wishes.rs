@@ -61,6 +61,8 @@ pub enum Sees {
     InGame(bool),
     /// The light of the game at that time of its day, for the look of now.
     Game(Time),
+    /// The day of the game goes on by itself from the hour that it is, at the speed that was chosen.
+    Runs(bool),
     /// The studio world of that name, for the look of now.
     Studio(&'static str),
     /// The light of the game, or the studio that was chosen last, for the look of now.
@@ -165,6 +167,8 @@ pub struct Wishes {
     of_game: [bool; 2],
     /// That of the game's day which was chosen last.
     pub time: Time,
+    /// Its day goes on by itself; whoever picks an hour holds it there, as in the games.
+    pub runs: bool,
     studio: &'static str,
     pub controls: Controls,
     /// Whether its lamps shine, with each look.
@@ -203,6 +207,7 @@ impl Default for Wishes {
             in_game: true,
             of_game: [false, true],
             time: Time::Day,
+            runs: false,
             studio: FIRST_WORLD,
             controls: Controls::default(),
             lamps: [false, true],
@@ -257,7 +262,8 @@ impl Wishes {
         let of_game = &mut self.of_game[usize::from(self.in_game)];
         match sees {
             Sees::InGame(own) => self.in_game = own,
-            Sees::Game(time) => (*of_game, self.time) = (true, time),
+            Sees::Game(time) => (*of_game, self.time, self.runs) = (true, time, false),
+            Sees::Runs(own) => (*of_game, self.runs) = (*of_game || own, own),
             Sees::Studio(name) => (*of_game, self.studio) = (false, name),
             Sees::GameLight(own) => *of_game = own,
             Sees::Controls(own) => self.controls = own,

@@ -113,8 +113,7 @@ Only what is open on 2026-12-28. What each is about stands in the section named.
   Blender, the add-on being added ("Blender").
 - A tour cannot show: what Ctrl+K lists, the wheel with Shift, the text on the card of a piece, how a hint looks, a real mouse that drags
   files ("Assets page (part 1)", "Info and the small windows (part 5)").
-- Read the manual, Quit, the page "No game found", the boxes of a scene and of a log that cannot be written ("Bars, menus, keys ...").
-- The end of Find what slows it down: a tour is over before it ("Bars, menus, keys ...").
+- Read the manual, Quit, the boxes of a scene and of a log that cannot be written ("Bars, menus, keys ...").
 
 ## What a user would notice, the largest first
 
@@ -501,7 +500,7 @@ menu) and `h1_frame` (57, 0 wrong), Anno 1800, 2026-12-28. Seen:
 | Graphics settings, every level of every row that does something (`q1_levels18`, `q1_levels117`), 2026-12-28 | Anno 1800: 8 rows, 41 changes, each level and back; Anno 117: its first page has no row that works here, the other two are done. Each was taken, the settings line follows, "Graphics Quality" goes to "Custom" when one of the others is changed; no message of a fault. How a level looks was not compared | ONLY IN RUST |
 | Trace slow frames (`q1_levels18`, `q1_levels117`) | "Watching every frame. Switch it off again for the report", then "1775 pictures, 2 of them slow. MEASURE AGAIN: other programs took 59% of the processor …" and the path of the report | SAME |
 | Build menu with icons: the wheel over them (`q2_icons_mouse`, Anno 1800) | Ornaments, Vegetation: four turns down show the rest of it, up again as before | ONLY IN RUST |
-| Find what slows it down (`q1_levels18`) | each step with its per cent, "without: sun shadow", "without: drawing the people" …; seen up to 26 %, not its end | SAME as far as seen |
+| Find what slows it down (`q1_levels18`) | each step with its per cent, "without: sun shadow", "without: drawing the people" …; and at its end the window "What slows it down" (`q3_slow18`, `q3_slow117`, 2026-12-28) | SAME |
 | Build menu with icons: the right button on an icon (`q2_icons_mouse`, Anno 1800) | the menu of a row: Extract, Export GLB…, favorites, Add to scene, Copy path …; the Bakery opens | ONLY IN RUST |
 | On the disk (part 4; `d1_disk`): `_manifest.tsv`, `_extract.log`, a second run, Stop | 94 files, new manifest, the log goes on; stopped after 632 files: each of the 632 is there with the size that the manifest says, no half file | SAME, Stop BETTER IN RUST |
 | The pages of Report… (part 4), looked at in a browser, Anno 1800 | six numbers, 38 archives, 11 texts, 1 picture with its two circles; an archive opens over the page with its filter and "download CSV"; no broken picture. The bar of the newest archive leads nowhere (`#a33`: it stands under `#focus`), in Python too | SAME |
@@ -509,7 +508,7 @@ menu) and `h1_frame` (57, 0 wrong), Anno 1800, 2026-12-28. Seen:
 | What is kept (part 9; `d2_settings`) | theme, larger text, details bar, folders, Save to and the choices of Extract stand in program.txt at once | SAME, table D |
 | Hints of a filter and of the game, notes of the details bar | "Folder: data/… Click to show everything again."; name and folder of the game; "ⓘ 5 notes" with all of them | SAME now: the four that the first check mended are seen, but for the cut message |
 
-NOT SEEN: Read the manual (the copy that a tour runs has no README.md beside it: "NOT FOUND: README.md"), Quit, the page "No game found", the boxes
+NOT SEEN: Read the manual (the copy that a tour runs has no README.md beside it: "NOT FOUND: README.md"), Quit, the boxes
 of a scene and of a log that cannot be written.
 
 **The main chat's tours that these replace** (their steps compared by a script, 2026-12-28): `d`, `g`, `j`, `n` wholly; `e`, `s`, `u`, `v`, `w` with
@@ -695,6 +694,7 @@ a ninth that neither window has.
 | Edge smoothing | the same | on | samples of the picture | SAME |
 | V-sync, every picture equally long | the same | on | the swap of the pictures | DIFFERS: Rust keeps the choice for the next start, Python only until it is closed |
 | Depth blur and contact shadows | the same | off | `post_fx` / `Wishes.blurred` | SAME |
+| - | Time of day: 13:00…; The day goes on by itself | | the clock in Light settings (typed, pulled or with the arrows); a whole day takes 24 minutes, as in both games, and follows the speed; Pause and a show stop it | ONLY IN RUST |
 | Light settings... | the same | | opens the panel | SAME |
 | - | Graphics settings... | | opens the panel | ONLY IN RUST |
 
@@ -728,7 +728,7 @@ these menus (pictures of the start page, small textures, the large picture, colo
 | Reset camera, F | | always there | `reset`; `ResetCamera` | SAME |
 | Perspective, 5 | on | always there | `perspective`; `Sees::Perspective` | SAME |
 | Detail level: Best, LOD 0.. | Best | hidden with fewer than two levels; grey | `on_lod`; `Level` | SAME |
-| Speed: 0.1x 0.25x 0.5x 1x 2x | 1x | hidden without a skeleton that plays; always there | `anim_speed`; `Sees::Pace` | DIFFERS: also for water, smoke and cloth alone **Window chat, 2026-12-27: left as it is by the main chat's decision of today: in Rust the speed also slows water, smoke and cloth, so it is never without use.** |
+| Speed: 0.1x 0.25x 0.5x 1x 2x | 1x | hidden without a skeleton that plays; always there | `anim_speed`; `Sees::Pace` | DIFFERS: also for water, smoke and cloth alone **Window chat, 2026-12-27: left as it is by the main chat's decision of today: in Rust the speed also slows water, smoke and cloth, so it is never without use.** **2026-12-28: the speeds of each game stand among them with their names, read from its files (`desk/speeds.rs`): 0.5, 1, 2, 5 in Anno 1800 and 1, 2, 5 in Anno 117.** |
 | One frame back, on; Left, Right | | hidden; there, does nothing without a time line | `step_frames`; `Frame` | DIFFERS: not grey |
 | Ground grid: Off (G), Quiet, Clear | Quiet, kept for the next start | always there | `ground_grid`; `Sees::Grid` | SAME |
 | Building plot, in Ground grid | on, kept | left out without a plot in both | `show_plot`; `Sees::Plot` | SAME |
@@ -1940,7 +1940,7 @@ full stop. Changed for that, and other than in Python:
 | Asset list | no build menu | "Build menu" shows it with the game's icons: tiers, what stands in them, and each chain as a graph with arrows; "List" has the same as rows, and a search too (W16) |
 | Info, card | nothing about the ground of a building | "Stands on", "Comes with", "Modules on" and "Work area" (W16) |
 | View | nothing about what belongs to a building | also "Fields and modules" and "Work area and trees", grey with the reason where a building has none (W15, W18) |
-| View | - | "Lay out its modules": the user lays them on the tiles of the game, which its files allow or refuse; "As I laid it out" shows that again; kept in `layouts.txt` beside the settings (W20) |
+| View | - | "Lay out its modules": the user lays them on the build grid of the game (Anno 1800: over the walls), which its rules allow or refuse (`anno_files::plot`; without a radius a module has to touch the building or one that does); R turns by a quarter, in Anno 117 by an eighth, and the grid turns too; "As I laid it out" shows that again; kept in `layouts.txt` beside the settings (W20) |
 | Info | only the lines of the entry (GUID, Template, ...) are copied by a click | also the facts above them, as on the card (W19) |
 
 ## The list of keys and the settings (2026-12-27)

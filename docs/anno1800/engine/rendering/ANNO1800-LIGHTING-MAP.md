@@ -1061,6 +1061,14 @@ part is worked out as for the named times (`Kept::at`).
 
 confirmed 2026-12-28 by `files`, read again in today's exe: the formula 0x1400e4cb5 to 0x1400e4ccf, the step of 100 ms 0x14072470a, the speeds and their limits in 0x1407579b0 (0x140757a20 to 0x140757b02), `SlowdownSpeed` put into 0x145e64ed8 at 0x140723f74. Used in `rust/files/src/speeds.rs` (`Speeds::read`), for the time bar of the window. Not read again: the buttons, the path of the scripts, the gate, and all of (b).
 
+confirmed 2026-12-28 by `window`, read again in today's exe: the formula 0x1400e4c91 to 0x1400e4ccf, as `files` has it.
+
+**A day that runs by itself** (confirmed 2026-12-28 by `window`): in each step of 100 ms 0x14099ae10 looks at the mode at +0x30; when it is 1 (Auto_Advance) and no glide is
+open it sets hour = hour + f[+0x3c], around 24 (0x14099af13 to 0x14099af2e), with 0x14f464830 and a glide of one step (0x14f464a16). That glide is closed at the
+beginning of the next step (0x14099aeb6, and 0x14099c202 to 0x14099c20c), before the hour goes on: so no step is lost, and a day lasts `DayCycleDuration`, 1,440 s at the
+normal speed. f[+0x3c] = 24 / (DayCycleDuration / 100) (0x14f4661ec). *Used in* `rust/app/src/clock.rs` (`Running`): "The day goes on by itself" in the
+Light menu. *Finds it again:* the text `DayCycleDuration`, whose field 0x14f466170 divides by 100.
+
 - **Clock object:** `rdgs::CGameClock` at `q[0x1462bc248]` (ctor `0x140723de0` called `0x1400e150e`; reset `0x140724940`). Fields: **`f[clock+0x88]` float32 = game-speed factor** (dimensionless, game ms per real ms); `f[clock+0x8c]` second factor default `1.0f` (ctor `0x140723eba`, no other writer found → stays 1.0, UNKNOWN); `i[clock+0x90]` fixed-step rate (nonzero → loop uses `1000/i[+0x90]` ms and skips both factors).
 - **Where it scales time (formula, units):** main loop `0x1400e4940`:
   1. `raw_ms = q[clock+0x58] = trunc((now_s − d[clock+8]) * 1000.0) − q[clock+0x40]`; `q[+0x40] = trunc((now_s−d[+8])*1000.0)` (`0x1400e4c91..cae`; QPC seconds `0x141f7a6e0(clock+8)`, `1000.0` double at `0x14550dbf8`). If `i[clock+0x90] != 0`: `q[+0x48] = 1000 / i[+0x90]` (integer division, factors ignored).

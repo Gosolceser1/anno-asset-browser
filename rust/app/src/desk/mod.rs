@@ -67,6 +67,7 @@ mod script;
 mod seen;
 mod shortcuts;
 mod sounds;
+mod speeds;
 mod status;
 mod strip;
 mod tagged;
@@ -809,6 +810,7 @@ impl Desk {
             is_favorite: false,
             trail: [false; 2],
             which: None,
+            on_show: None,
             farm: farms::Known::Nothing,
             ground: farms::Ground::Nothing,
             is_laid: false,
@@ -1266,6 +1268,11 @@ impl State {
         &THEMES[self.now.get().theme]
     }
 
+    /// The game of what is on show, or of the list.
+    fn game_shown(&self) -> Option<Which> {
+        self.object.borrow().as_ref().map(|own| own.which).or(self.which.get())
+    }
+
     /// How it stands for a menu that opens now.
     fn now(&self) -> menus::Now {
         let object = self.object.borrow();
@@ -1297,6 +1304,7 @@ impl State {
             is_favorite,
             trail,
             which,
+            on_show: object.as_ref().map(|own| own.which).or(which),
             farm,
             ground,
             is_laid,
@@ -1312,7 +1320,9 @@ impl State {
             b'L' => {
                 // The next one: the times of the game's day, the studios, and the game again.
                 let next = match (own.time(), own.world()) {
-                    (Some(time), _) => 1 + Time::ALL.iter().position(|&own| own == time)?,
+                    (Some(time), _) => {
+                        Time::ALL.iter().position(|&own| own == time).map_or(0, |own| own + 1)
+                    }
                     (None, name) => {
                         let at = WORLDS.iter().position(|own| Some(own.name) == name);
                         Time::ALL.len() + 1 + at.unwrap_or(0)
@@ -2575,6 +2585,7 @@ impl State {
                 reporter.tell(News::Listed(which));
                 // Nobody waits for this one.
                 own.owners.get_or_init(|| owner::Owners::kept(&own.game));
+                speeds::reads(&own);
                 own.sound_name(""); // so that the first search does not wait for their list
             }
         });
@@ -4063,7 +4074,16 @@ impl State {
             }
             Does::ClearParts => self.entries.set(Field::Parts, ""),
             Does::ResetCamera => tells(Told::Does(Event::Key(crate::picture::HOME))),
+            // The day stops at the hour that it has come to.
+            Does::Sees(Sees::Runs(false))
+                if let Some(time) = clock::time(self.game_shown(), &now.wishes) =>
+            {
+                return self.does(Does::Sees(Sees::Game(time)));
+            }
             Does::Sees(own) => {
+                if own == Sees::Runs(true) {
+                    clock::begins(self.game_shown(), &now.wishes);
+                }
                 now.wishes.take(own);
                 self.now.set(now);
                 self.last_grid.set(now.wishes.grid.or(self.last_grid.get()));
