@@ -21,12 +21,13 @@
 //! tile, by how many tiles it covers; so x and z are whole or whole and a half.
 //!
 //! Left to the game, because the ground says it: a tile counts only if it is on the same island
-//! and of the right kind of ground. How trees are planted: `planted`; how they grow and are felled
-//! is not read here. What the free tiles are worth: `Areas::counted`.
+//! and of the right kind of ground. How trees are planted: `planted`; how they grow and are felled:
+//! `felling_1800`, `felling_117`. What the free tiles are worth: `Areas::counted`.
 use std::collections::HashMap;
 
 use crate::catalogue::sources;
 use crate::cfg::{Node, resolved};
+use crate::felling_117::Felling;
 use crate::game::{Game, Which};
 use crate::inherited::{Assets, defaults};
 use crate::markers::{BUILDS, Markers};
@@ -64,6 +65,10 @@ pub struct Trees {
     pub prio: f64,
     /// The objects of that asset, in its order; some stand there more than once.
     pub objects: Vec<String>,
+    /// Anno 117: `Tree/GrowTime` of that asset, in thousandths of a second, and `Tree/StartScale`.
+    pub grows: Option<[f64; 2]>,
+    /// Anno 117: the looks of what is left when one of them is felled.
+    pub stumps: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -83,8 +88,23 @@ pub struct Area {
     pub cuts: bool,
     /// Anno 1800: whether it plants anew. None: the game has no such word.
     pub plants: Option<bool>,
+    /// Anno 1800: who works there. None: nobody does, or the asset does not say it.
+    pub works: Option<Works>,
+    /// Anno 117: how long one production takes (`FactoryBase/CycleTime`), in thousandths of a second.
+    pub cycle: Option<f64>,
     /// One for each region the building is for, as far as that has something for this kind.
     pub trees: Vec<Trees>,
+}
+
+/// Who fells the trees of an area and plants new ones, as the asset says it. Times in thousandths of a second.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Works {
+    /// `GrowingTime`.
+    pub growing: f64,
+    /// `WorkerPause`.
+    pub pause: f64,
+    /// `MaxWorkerAmount`: so many are at work at 100 % (0x140d5f3c0).
+    pub workers: usize,
 }
 
 /// A tile, or a part of it, in the area.
@@ -243,7 +263,21 @@ pub struct Areas {
 /// The regions by their names, each with what it has for every kind of area.
 type Regions = HashMap<String, HashMap<String, Trees>>;
 
-fn regions(assets: &mut Assets, lines: &[Vec<i64>], part: &Part) -> Regions {
+/// *of_117*: how its trees grow, and the asset of a stump.
+fn regions(
+    assets: &mut Assets,
+    lines: &[Vec<i64>],
+    part: &Part,
+    of_117: Option<(Part, i64)>,
+) -> Regions {
+    let objects = |own: &Node| {
+        let list = down(own, &["values", "object", "variations"]);
+        let files = list.into_iter().flat_map(|own| &own.children);
+        let files = files.map(|own| own.value("filename").trim());
+        files.filter(|own| !own.is_empty()).map(|own| resolved("", own)).collect()
+    };
+    let stumps = of_117.as_ref().map(|own| assets.line(own.1)).unwrap_or_default();
+    let stumps: Vec<String> = assets.first(&stumps, objects);
     let mut found = Regions::new();
     for line in lines {
         if assets.node(line[0]).is_none_or(|own| own.value("template") != "Region") {
@@ -258,12 +292,8 @@ fn regions(assets: &mut Assets, lines: &[Vec<i64>], part: &Part) -> Regions {
                 continue;
             }
             let trees = guid.map(|own| assets.line(own)).unwrap_or_default();
-            let objects = |own: &Node| {
-                let list = down(own, &["values", "object", "variations"]);
-                let files = list.into_iter().flat_map(|own| &own.children);
-                let files = files.map(|own| own.value("filename").trim());
-                files.filter(|own| !own.is_empty()).map(|own| resolved("", own)).collect()
-            };
+            let own = of_117.as_ref().and_then(|own| own.0.of(assets, &trees));
+            let grows = own.and_then(|own| Some([own.number("growtime")?, own.number("startscale")?]));
             let trees = Trees {
                 region: region.clone(),
                 guid,
@@ -271,6 +301,8 @@ fn regions(assets: &mut Assets, lines: &[Vec<i64>], part: &Part) -> Regions {
                 percent: kind.number("plantpercent"),
                 prio: kind.number("prio").unwrap_or(0.0),
                 objects: assets.first(&trees, objects),
+                grows,
+                stumps: stumps.clone(),
             };
             kinds.insert(kind.name.clone(), trees);
         }
@@ -299,7 +331,10 @@ impl Areas {
         let (area, building, region) = (part(AREA)?, part("building")?, part(REGION)?);
         assets.with_templates(&area.usual, |_| true);
         let lines = assets.with_tag();
-        let regions = regions(&mut assets, &lines, &region);
+        let of_117 = Felling::read(game).map(|own| own.stump);
+        let of_117 = of_117.map(|own| Ok::<_, String>((part("tree")?, own))).transpose()?;
+        let makes = of_117.is_some().then(|| part("factorybase")).transpose()?;
+        let regions = regions(&mut assets, &lines, &region, of_117);
         let mut found = Self { all: Vec::new(), rule, by_file: HashMap::new() };
         for line in lines {
             if assets.whole(&line, &[AREA], &area.usual).is_none() {
@@ -319,6 +354,13 @@ impl Areas {
                 Which::Anno1800 => own.number("neededareapercent").map(Needed::Percent),
                 Which::Anno117 => own.number("neededarea").map(Needed::Tiles),
             };
+            let works = || {
+                let [growing, pause, workers] = ["growingtime", "workerpause", "maxworkeramount"].map(|name| own.number(name));
+                Some(Works { growing: growing?, pause: pause?, workers: workers? as usize })
+            };
+            let works = works().filter(|_| game.which == Which::Anno1800);
+            let cycle = makes.as_ref().and_then(|own| own.of(&mut assets, &line));
+            let cycle = cycle.and_then(|own| own.number("cycletime")).filter(|own| *own > 0.0);
             let of = building.of(&mut assets, &line);
             let of = of.map(|own| own.value("associatedregions").to_lowercase());
             let (of, key) = (of.unwrap_or_default(), kind.to_lowercase());
@@ -335,6 +377,8 @@ impl Areas {
                 least: own.number("minproductivityfactor").unwrap_or(0.0),
                 cuts: is("cuttree").unwrap_or(false),
                 plants: is("planttree"),
+                works: works.filter(|own| own.workers > 0 && own.growing > 0.0),
+                cycle: cycle.map(|own| own * 1000.0),
                 trees: trees.cloned().collect(),
                 kind,
             });
@@ -476,7 +520,7 @@ mod tests {
         let (name, files) = (String::new(), Vec::new());
         let (kind, needed) = (kind.to_owned(), Some(needed));
         let (guid, least, cuts, plants) = (1, 0.0, true, None);
-        Area { guid, name, files, radius, kind, needed, least, cuts, plants, trees }
+        Area { guid, name, files, radius, kind, needed, least, cuts, plants, works: None, cycle: None, trees }
     }
 
     /// A building of 4 x 4 tiles.

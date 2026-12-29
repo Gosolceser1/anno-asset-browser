@@ -14,6 +14,7 @@ use anno_files::people::People;
 use anno_files::program::Program;
 use anno_files::sequence::{Play, Sequences, Turns};
 
+use crate::grove::Life;
 use crate::plays::{Choice, Names, Picks};
 use crate::window::say;
 
@@ -117,6 +118,8 @@ pub struct Opening {
     pub people: Option<Rc<People>>,
     /// What its asset puts on it.
     pub mounts: Vec<Mount>,
+    /// Which of these are trees that fall and grow, by their numbers.
+    pub lives: HashMap<usize, Life>,
     /// The ships that share this hull, to choose from.
     pub ships: Vec<Choice>,
     /// They are troops of a soldier (Anno 117), and no ships.
@@ -191,6 +194,7 @@ pub fn picked(file: &str, game: &Game, catalogue: &Catalogue, picks: Picks) -> O
         turns,
         people,
         mounts,
+        lives: HashMap::new(),
         ships,
         are_troops,
         limits,
