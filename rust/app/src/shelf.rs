@@ -370,6 +370,13 @@ impl Shelf {
         Ok(model)
     }
 
+    /// The house of the start page as this game would draw it, in the light of its first building: that is known then.
+    pub fn house(&self) -> Model {
+        let mut files = self.catalogue.things.iter().flat_map(|own| &own.files);
+        let first = files.find(|own| own.contains("/buildings/"));
+        Model::house(&self.game, first.and_then(|own| self.light(own, None)))
+    }
+
     /// The region that *file* is shown in, and why there.
     fn placed(&self, file: &str) -> Option<(&str, Why)> {
         self.regions.as_ref()?.choose(&self.guids(file), file)

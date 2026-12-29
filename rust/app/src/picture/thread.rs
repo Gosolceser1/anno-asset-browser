@@ -146,9 +146,7 @@ fn shows(
     // Not when it is only drawn anew, and not when the user builds a scene of several.
     let is_new = !(is_own || is_same || is_wider);
     measured(scene.pieces.measures());
-    if is_own {
-        scene.model.prepares();
-    }
+    crate::ahead::draws_in(place);
     let mut turned: Option<f64> = None;
     let mut paced = Paced::new(place);
     paced.takes(*waits);
@@ -198,8 +196,6 @@ fn shows(
             own.tells();
         }
         changed |= scene.model.glides();
-        // Behind the first house nothing moves: there the driver may end what it builds for the next object.
-        changed |= is_own && scene.model.finishes();
         let mut wanted = changed;
         changed |= settling > 0 && scene.joins();
         let worked = works.elapsed().as_secs_f64();

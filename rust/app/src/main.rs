@@ -16,6 +16,7 @@
 //! the window answers while a picture takes long.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ahead;
 mod airship;
 mod areas;
 mod artillery;

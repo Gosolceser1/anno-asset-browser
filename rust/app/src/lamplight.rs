@@ -120,6 +120,12 @@ pub struct Lamplight {
     shadows: Option<(lamp_shadows_117::Texts, Shadows)>,
 }
 
+/// What the scene shader of that *game* gets where lamps cast shadows; None: they do not there, or it was not found.
+pub fn shadow_texts(game: &Game) -> Option<lamp_shadows_117::Texts> {
+    let casts = game.which == Which::Anno117 && lamp_shadow_117::are_on(game) != Some(false);
+    casts.then(|| ShadowRules::read(game).ok())?.map(|own| lamp_shadows_117::Texts::new(&own))
+}
+
 impl Lamplight {
     /// Where each of them was first, in the space of the view.
     pub fn places(&self) -> Vec<[f64; 3]> {

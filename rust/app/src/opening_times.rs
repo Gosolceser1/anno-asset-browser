@@ -1,7 +1,7 @@
 //! How long each step of opening an object took, from the thread that reads it to its first picture on the screen: one
 //! line in the journal for each object, and `--check --steps` tells every step, to see what the next saving is.
 use std::cell::RefCell;
-use std::sync::atomic::{AtomicIsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, ThreadId};
 use std::time::{Duration, Instant};
@@ -162,6 +162,7 @@ pub fn starts() {
 
 /// The steps of the object with that *path*, for its model.
 pub fn of(path: &str) -> Times {
+    OPENED.fetch_add(1, Relaxed);
     let is_mine = |own: &Times| own.own().by == thread::current().id();
     if !NOW.with_borrow(|own| own.as_ref().is_some_and(is_mine)) {
         starts(); // who opens it did not say so, or the last one is with the thread that draws
@@ -193,6 +194,12 @@ pub fn took(name: &'static str) {
     });
 }
 
+/// This thread has done its part, whatever came of it: only the model knows the times now. A thread that stays would keep
+/// them until its next object, and `watches` could not see that an object was given up.
+pub fn leaves() {
+    NOW.set(None);
+}
+
 /// Its first picture is on the screen: the line for the journal. None: that was told, or it is no object of a game.
 pub fn opened() -> Option<String> {
     let own = NOW.take()?;
@@ -205,6 +212,13 @@ pub fn opened() -> Option<String> {
 pub fn told() -> String {
     let steps = NOW.take().map_or_else(|| "STEPS none".into(), |own| own.own().told());
     format!("{steps}\nMEMORY {} MB at most", most_memory())
+}
+
+/// How many objects were opened, for work that is only done until the next one is.
+static OPENED: AtomicU32 = AtomicU32::new(0);
+
+pub fn many() -> u32 {
+    OPENED.load(Relaxed)
 }
 
 /// The window whose thread is asked whether it answers while an object opens; 0: none.
@@ -298,6 +312,15 @@ fn most_memory() -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_thread_that_leaves_keeps_no_times() {
+        let times = Times::default();
+        goes_on(&times);
+        assert_eq!(Arc::strong_count(&times.0), 2);
+        leaves();
+        assert_eq!(Arc::strong_count(&times.0), 1);
+    }
 
     #[test]
     fn a_step_that_comes_again_is_added_to_itself() {

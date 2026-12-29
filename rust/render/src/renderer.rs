@@ -502,7 +502,7 @@ fn depth_pass<'a>(
     let program = match &mut programs[usize::from(skinned)] {
         Some(program) => program,
         none => {
-            let [vertex, fragment] = depth_texts(skinned, things.wind, things.burnt);
+            let [vertex, fragment] = depth_texts(skinned, things.wind, things.burnt.map(Burnt::text));
             let vertex = lamps.map_or_else(|| vertex.clone(), |own| own.caster(&vertex));
             let own = texts(things.table, [&vertex, &fragment], Use::Depth);
             none.insert(things.early.take(gl, own)?)
@@ -512,10 +512,10 @@ fn depth_pass<'a>(
 }
 
 /// Those of the depth pass, vertex and fragment: what is begun early has to be what the first shadow asks for.
-fn depth_texts(skinned: bool, wind: Option<&WindText>, burnt: Option<&Burnt>) -> [String; 2] {
+fn depth_texts(skinned: bool, wind: Option<&WindText>, burnt: Option<&str>) -> [String; 2] {
     let vertex = winds(wind, if skinned { SKINNED_DEPTH_VERTEX } else { DEPTH_VERTEX });
     match burnt {
-        Some(own) => own.casts([&vertex, DEPTH_FRAGMENT]),
+        Some(own) => burnt::casting(own, [&vertex, DEPTH_FRAGMENT]),
         None => [vertex.into_owned(), DEPTH_FRAGMENT.to_owned()],
     }
 }
@@ -539,7 +539,7 @@ struct Own<'a> {
     lamps: Option<&'a lamp_shadows_117::Texts>,
     stone: Option<&'a String>,
     wind: Option<&'a WindText>,
-    burnt: Option<&'a Burnt>,
+    burnt: Option<&'a str>,
     water: Option<&'a WaterShader>,
     surface: Option<&'a SurfaceShader>,
 }
@@ -571,7 +571,7 @@ fn scene_texts(
     }
     let own = |text: &str| {
         let text = source(text, version).replacen(ROCKS, stone.map_or("", String::as_str), 1);
-        let text = text.replacen(burnt::PLACE, &burnt.map_or(String::new(), Burnt::seen), 1);
+        let text = text.replacen(burnt::PLACE, &burnt.map_or(String::new(), burnt::seen), 1);
         let covers = surface.map_or_else(|| SurfaceShader::default().text(), SurfaceShader::text);
         let text = text.replacen(SURFACE, &covers, 1);
         text.replacen(WATER, &WaterShader::text(water), 1)
@@ -1270,20 +1270,12 @@ impl Renderer {
     fn begins_all(&self, writes: Writes) -> HashSet<Version> {
         let (skinned, table) = (self.mesh.skinned, self.table.as_ref());
         if writes == Writes::Light {
-            let [vertex, fragment] = depth_texts(skinned, self.wind_text.as_ref(), self.burnt.as_ref());
+            let [vertex, fragment] = depth_texts(skinned, self.wind_text.as_ref(), self.burnt.as_ref().map(Burnt::text));
             let depth = texts(table, [&vertex, &fragment], Use::Depth);
             self.early.begin(&self.gl, depth); // the first shadow takes it
         }
         let used: HashSet<_> = self.materials.iter().map(version_of).collect();
-        // The normals are waited for in `corners`.
-        let too = (self.shades == Some(Which::Anno117)).then_some(Writes::Normals);
-        let first = self.depth_first.then_some(Writes::Depth);
-        let moves = self.over_time.then_some(Writes::Movement);
-        let is_both = moves.is_some() && too.is_some() && self.moves_early;
-        let both = is_both.then_some(Writes::NormalsMoving);
-        let is_once = self.shades == Some(Which::Anno1800) && self.one_depth && self.depth_first;
-        let faces = is_once.then_some(Writes::Faces);
-        for writes in [Some(writes), too, first, moves, both, faces].into_iter().flatten() {
+        for writes in self.all_writes(writes) {
             for &own in &used {
                 if !self.programs.contains_key(&(own, skinned, writes)) {
                     self.early
@@ -1292,6 +1284,19 @@ impl Renderer {
             }
         }
         used
+    }
+
+    /// *writes* and what else is drawn of the same things.
+    fn all_writes(&self, writes: Writes) -> impl Iterator<Item = Writes> + use<> {
+        // The normals are waited for in `corners`.
+        let too = (self.shades == Some(Which::Anno117)).then_some(Writes::Normals);
+        let first = self.depth_first.then_some(Writes::Depth);
+        let moves = self.over_time.then_some(Writes::Movement);
+        let is_both = moves.is_some() && too.is_some() && self.moves_early;
+        let both = is_both.then_some(Writes::NormalsMoving);
+        let is_once = self.shades == Some(Which::Anno1800) && self.one_depth && self.depth_first;
+        let faces = is_once.then_some(Writes::Faces);
+        [Some(writes), too, first, moves, both, faces].into_iter().flatten()
     }
 
     /// The same, and wait for it.
@@ -1304,31 +1309,36 @@ impl Renderer {
         })
     }
 
-    /// Let the driver build in the meantime what the models of both games need: it keeps that for
-    /// the next renderer. Nothing waits for it.
-    pub fn prepares(&self) {
+    /// Let the driver build in the meantime what the objects of this game need, whose texts the renderer has: it keeps
+    /// that for the next renderer, also for that of another start of the program. The texts go by the game and not by the
+    /// object, but for the kinds of surfaces, joints, lamps that cast shadows (*lamps*) and holes that damage burns (*burnt*).
+    /// Nothing waits for it.
+    pub fn prepares(&self, lamps: Option<&lamp_shadows_117::Texts>, burnt: Option<&str>) {
         let Some(table) = &self.table else { return }; // without one the texts are short
-        for skinned in [false, true] {
-            let wind = self.wind_text.as_ref();
-            let [vertex, fragment] = depth_texts(skinned, wind, None);
-            let own = texts(Some(table), [&vertex, &fragment], Use::Depth);
-            self.early.begin(&self.gl, own);
-            for own in [Version::Surface, Version::Water] {
-                for writes in [Writes::Light, Writes::Normals, Writes::Depth] {
-                    if !self.programs.contains_key(&(own, skinned, writes)) {
-                        self.early.begin(
-                            &self.gl,
-                            scene_texts(Some(table), own, skinned, writes, Own { lamps: None, stone: None, burnt: None, ..self.own() }),
-                        );
-                    }
-                }
+        let begins = |own, skinned, writes, lamps| {
+            let what = Own { lamps, stone: None, burnt, ..self.own() };
+            self.early.later(scene_texts(Some(table), own, skinned, writes, what));
+        };
+        for skinned in [true, false] {
+            for burnt in [None, burnt] {
+                let [vertex, fragment] = depth_texts(skinned, self.wind_text.as_ref(), burnt);
+                let own = texts(Some(table), [&vertex, &fragment], Use::Depth);
+                self.early.later(own);
+            }
+            // An object with a single joint or somebody at it is drawn whole by the shaders with joints: nearly all are.
+            let rare = [Version::Water, Version::Ground].into_iter().filter(|_| skinned);
+            for own in [Version::Surface].into_iter().chain(burnt.map(|_| Version::Burnt)).chain(rare) {
+                self.all_writes(Writes::Light).for_each(|writes| begins(own, skinned, writes, None));
+            }
+            if lamps.is_some() {
+                begins(Version::Surface, skinned, Writes::Light, lamps);
             }
         }
     }
 
-    /// Let the driver end one of what `prepares` began; false: none is left. For a picture in which nothing moves.
+    /// Let the driver end one of what `prepares` began; false: none is left. For a thread on which nobody waits.
     pub fn finishes(&self) -> bool {
-        self.builds_beside && self.early.finishes(&self.gl)
+        self.early.finishes(&self.gl)
     }
 
     /// Damage burns holes into those *parts* (`Material::burnt` is their number), before `model`. Whether there are any.
@@ -1349,7 +1359,7 @@ impl Renderer {
             lamps: self.lamp_texts.as_ref(),
             stone: self.stone_text.as_ref(),
             wind: self.wind_text.as_ref(),
-            burnt: self.burnt.as_ref(),
+            burnt: self.burnt.as_ref().map(Burnt::text),
             water: self.water_shader.as_ref(),
             surface: self.surface_shader.as_ref(),
         }
@@ -1415,7 +1425,7 @@ impl Renderer {
         }
         for skinned in [false, true] {
             let [vertex, fragment] =
-                depth_texts(skinned, self.wind_text.as_ref(), self.burnt.as_ref());
+                depth_texts(skinned, self.wind_text.as_ref(), self.burnt.as_ref().map(Burnt::text));
             let lamps = self.lamp_texts.as_ref().map(|own| ("the lamps' maps", own.caster(&vertex)));
             for (what, vertex) in std::iter::once(("the sun's map", vertex)).chain(lamps) {
                 let own = texts(self.table.as_ref(), [&vertex, &fragment], Use::Depth);

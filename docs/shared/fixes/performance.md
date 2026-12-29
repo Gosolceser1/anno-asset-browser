@@ -31,7 +31,7 @@ Inside a section, entries are in the order they were written; a later one can co
 The Rust program:
 
 - SOLVED 2026-12-28 in the installed v0.0.16 (drawing 53bb55f): checks measured +0.79 MB an opening on the mend alone, main +2.81 and -2.68 beside other runs. Was: v0.0.16 (not installed) keeps 3 to 4 MB more with each object that is opened; see "Opening, told by the program itself".
-- OPEN: a driver that has none of our shaders in its store holds the picture for 0.3 to 5.0 s at the first object; same section.
+- MOSTLY SOLVED 2026-12-29: a driver that has none of our shaders in its store: they are built behind the start page (`rust/app/src/ahead.rs`). Who opens an object at once still waits for those that are missing; same section, "Shaders ahead".
 - OPEN: the Hippodrome takes longer than 6.25 ms a picture (21.2 ms on 2026-12-26); see "The Hippodrome: what to change next". The 31 ms in "The long first picture" are older.
 - OPEN: why movement in the pass of the normals costs the program 1 to 2 ms more (seen in one start only); see "One depth, smaller pictures and shared work".
 - OPEN: two textures of a gun were told as NOT DRAWN (`onager_height_0.dds`, `default_height_0.dds`, 2026-12-26); not looked at again; see "The long first picture".
@@ -1297,6 +1297,22 @@ It makes no opening shorter. The same tour as for D2, on no screen; a compiler r
   store (`agriculture_colony01_06`, then `_07`, Anno 1800) only the first object of all pays: 6.8 s in all, the next one 0.6 s without a late picture. A second run: 6.4 and 0.5 s; the house at the start halts
   for up to 0.8 and 1.0 s while the driver ends its shaders. Meanwhile a second process of ours built shaders for 6 s: no picture of the first was late. NOT BUILT: a process that fills the store ahead. It would save
   time only once for each new version, and only when the user waits 6 s before the first object.
+- **Shaders ahead, 2026-12-29** (`rust/app/src/ahead.rs`): once a game's list is read, a thread with a context of its own draws the small house of the start page as that game would, on 256 x 256 dots that nobody sees, and lets the driver
+  build what other objects ask for (`Renderer::prepares`): the texts go by the game, not by the object. It ends when an object is opened; the journal says `AHEAD <game>: N shader programs in S s`.
+  Cause of the old wait: the house of the start page had begun shaders for the next object before, but without the texts that are read from the games' files since; no object ever asked for those.
+  Tour `ahead` on no screen, one run each, each with an EMPTY store of the driver (NVIDIA 621.47); ms from the click to the first picture, of which shaders. Other chats' jobs ran beside.
+  The new column is from a trial build that had `built.rs` in it, switched off; it is told anew for the final program where that differs:
+
+  | Object | Before | Now |
+  | --- | --- | --- |
+  | `agriculture_05` (1800, first object; the thread had built 34 of 47) | 12,021 / 7,735 | 5,495 / 352 |
+  | `heavy_06` (1800, second) | 1,487 | 1,717 |
+  | `pasture_wool` (117, first) | 10,486 / 8,064 | 2,428 / 143 |
+
+  Pictures of 100 ms and more in that tour: 23 before (14.4 s together, longest 2.9), 5 now (1.5 s together, longest 0.5).
+  **How to measure it:** the store lies in `AppData/Local/NVIDIA` below USERPROFILE. Where that folder is missing the driver has none at all, and EACH object pays anew: that is no first start (I took it for one again
+  for some hours). It is also kept per name of the program file.
+  **TRIED, no gain, left out:** keeping the built programs ourselves (`glGetProgramBinary`) and handing them to the next context: 4,666, 1,518 and 2,755 ms with it, 5,495, 1,717 and 2,428 without. It helps only where there is no store.
 - **OPEN, 2026-12-28: with D3 the program keeps memory with each opening** (`checks` and `drawing`; `anno_bench leaks`, seven farm buildings of Anno 1800, 14 rounds, 2 s each, a random show with each, on no screen).
   Private memory, MB, means of a round; card, handles and threads stay level in all:
 

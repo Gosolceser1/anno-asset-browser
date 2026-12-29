@@ -2557,6 +2557,7 @@ impl State {
                     (limits, Arc::new(all))
                 });
                 reporter.tell(News::Listed(which));
+                crate::ahead::begins(&own);
                 // Nobody waits for this one.
                 own.owners.get_or_init(|| owner::Owners::kept(&own.game));
                 own.sound_name(""); // so that the first search does not wait for their list
