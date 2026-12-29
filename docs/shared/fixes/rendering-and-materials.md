@@ -52,6 +52,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Smoke in front of glows, lamps of people and vehicles (2026-12-23)](#smoke-in-front-of-glows-lamps-of-people-and-vehicles-2026-12-23)
 - [Lamp shadows of Anno 117 (2026-12-23)](#lamp-shadows-of-anno-117-2026-12-23)
 - [Lamps and fires fade in at night (2026-12-23)](#lamps-and-fires-fade-in-at-night-2026-12-23)
+- [The Coal Harbour and the Coal Storage of Anno 1800 are shipped white (2026-12-28)](#the-coal-harbour-and-the-coal-storage-of-anno-1800-are-shipped-white-2026-12-28)
 
 ## Open issues
 
@@ -1093,3 +1094,21 @@ User, with a picture of v0.0.13: "why ice flow is not properly rendering". Asset
   prop and 0 for the two small ones; the Arctic's prop takes the same two pictures over a mesh of its own. `model_materials.fxh:74` and `functions_lighting_base.fxh:178`, `:283` stand as told. Its number stands once in `assets.xml`.
   Not read again: the dates of the archives, the search through the map files, the count of glowing maps and the shares of white in our pictures.
 - To show it as it was meant, the program would have to take the two pictures from `data8.rda` for this one prop. That is a correction of the game's files and waits for the user's word (his rule of 2026-12-21: faults stay as shipped).
+
+## The Coal Harbour and the Coal Storage of Anno 1800 are shipped white (2026-12-28)
+
+The user saw flat white, blue-grey and cream walls on the Coal Harbour (asset 100781) and a white rectangle under the heaps of the Coal
+Storage. PROVEN from the shipped files and shader sources, read 2026-12-28; the program draws what stands there.
+
+- `harbor_12.cfg`, model 0 (`harbor_12_lod0.rdm`): all 13 materials have `DIFFUSE_ENABLED` 0, so no texture, only `cDiffuseColor`:
+  `03_wall_white` 0.827 0.808 0.780, `07_concrete` 0.706 0.757 0.812, `06_coal` 0.643 0.618 0.524. The tanks (`harbor_15_01`, `_02`) have it 1.
+- `harbor_13.cfg`: its `DECAL` (`ShaderID` 1) has `DIFFUSE_ENABLED` 0 and the colour 1 1 1. It also names `harbor_15_ground_diff`, which is
+  shipped (2,796,372 bytes) and is not used because of the switch.
+- `harbor_12_diff_0.dds`, `harbor_13_diff_0.dds` and both `_ground_diff_0.dds`: 128 x 128, all 1,024 blocks the same, white.
+- What the shader calculates without the switch: `Albedo = Diffuse * cDiffuseColor` with `Diffuse` = 0.5 0.5 0.5
+  (`model_common.fxh:361`, "No texture -> untinted and solid", and `:385`), in linear light. `decal_pbr.fx` comes there through
+  `psPbrDefault` (`functions_pbr.fxh:160`). Ours: `rust/render/src/looks.rs`, `material()`; the 0.5 is read from that source.
+- The files of ours that decide it (`material.rs`, `surface_rules.rs`, `layers.rs`, `shaders.rs`, `looks.rs`) are the same in v0.0.15 and v0.0.16.
+- INFERRED: unfinished stand-ins of the studio. No file says so.
+- Not checked: a picture of v0.0.15 beside one of v0.0.16; how the two look in the running game; that the exe hands `DIFFUSE_ENABLED` of
+  these two to the shader; how many other objects have such materials.
