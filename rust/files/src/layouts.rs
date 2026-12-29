@@ -16,11 +16,17 @@
 //!
 //! `Direction` turns against the quaternion beside it: `Mesh/Orientation` is (0, -sin(d/2), 0,
 //! cos(d/2)). That holds for every upright object of the maps that has both, in each game on its
-//! own (the test counts them); the stamps have `Dir` alone, taken as the same (INFERRED).
+//! own (the test counts them). The stamps have `Dir` alone, which turns the same way: Anno 1800
+//! 0x140b45af0 to 0x140b45bc1 (read 2026-12-28) puts down what a stamp holds, with a = the turn it
+//! is laid with: place (x cos a - z sin a, x sin a + z cos a) + the stamp's own + 0.5 of a tile,
+//! turn a + `Dir`, brought to the next quarter: floor((turn + pi/4) / (pi/2)) pi/2. All that a
+//! farm of the stamps has stands by quarters already (the test looks), so we round nothing.
+//! Found again by the tag `Dir`.
 //!
 //! `Variation` is the place in the list of looks of the asset, from 0. Who asks an asset for its
 //! look takes that entry, and with a number past the end the rest of dividing by their count: Anno
-//! 1800 0x140ca60e0, Anno 117 0x143794ac0 (read 2026-12-28). No layout has a number past the end.
+//! 1800 0x140ca60e0, Anno 117 0x143794ac0 (read 2026-12-28), without a sign. A
+//! skin has a list of its own; there we do not know it.
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::OnceLock;
@@ -82,11 +88,11 @@ pub struct Layout {
 }
 
 impl Layout {
-    /// The .cfg of a module. None: it has no such look.
+    /// The .cfg of a module. None: that look is not shipped.
     pub fn file<'a>(&self, owners: &'a Owners, own: &Placed) -> Option<&'a str> {
         let known = owners.numbered(self.owner)?.modules.iter().find(|one| one.guid == own.guid);
         let known = known.or_else(|| owners.filled.get(&own.guid))?;
-        let look = known.looks.get(own.variation)?;
+        let look = known.looks.get(own.variation.checked_rem(known.looks.len())?)?;
         known.files.contains(look).then_some(look)
     }
 
@@ -424,7 +430,9 @@ mod tests {
             let own = Placed { guid: 7, variation, ..Placed::default() };
             layout.file(&owners, &own).map(String::from)
         };
-        assert_eq!([0, 1, 2, 3].map(file), [Some("a".into()), None, Some("c".into()), None]);
+        assert_eq!([0, 1, 2].map(file), [Some("a".into()), None, Some("c".into())]);
+        // Past the end it begins anew.
+        assert_eq!([3, 4, 5].map(file), [0, 1, 2].map(file));
     }
 
     /// What the layouts lean on, for one source.
@@ -439,6 +447,18 @@ mod tests {
         println!("  {what}: {} buildings of {} kinds in {took:.2} s", all.len(), kinds.len());
         println!("    {} modules, the farthest {far:.1} away", placed.len());
         println!("    {} drawn fields and {fences} fences", drawn.len() - fences);
+        let past = placed.iter().filter(|(one, own)| {
+            let modules = &owners.numbered(one.owner).unwrap().modules;
+            let known = modules.iter().find(|one| one.guid == own.guid);
+            known.or_else(|| owners.filled.get(&own.guid)).unwrap().looks.len() <= own.variation
+        });
+        let quarters = placed.iter().filter(|(one, own)| {
+            let turned = one.beside(own).1 / std::f32::consts::FRAC_PI_2;
+            (turned - turned.round()).abs() < 1e-3
+        });
+        let quarters = quarters.count();
+        println!("    {} looks past the end, {quarters} turned by quarters", past.count());
+        assert!(what != "stamps" || quarters == placed.len());
         assert!(placed.iter().all(|(one, own)| one.file(owners, own).is_some()));
         assert!(drawn.iter().all(|own| own.covers.contains(&true)));
         kinds

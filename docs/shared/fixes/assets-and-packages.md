@@ -282,7 +282,11 @@ borders of the drawn fields.
   counts on from the start: place = `Variation` modulo the number of looks (unsigned). Anno 1800 0x140ca60e0 (at 0x140ca618e), Anno 117 0x143794ac0 (at
   0x143794b51), jobs 96 (e) and 97 (e), confirmed 2026-12-28. `layouts.rs` uses it to say which `.cfg` stands there; it reads nothing of this in the exe.
   Found again: Anno 1800 in the getter of `Object/Variations`, property 345; Anno 117 property 409. A skin has a list of its own, without the modulo.
-- INFERRED: `Dir` of a stamp turns as `Direction` does. Job 96 (f) says so (0x140b453e0); that function was not read again.
+  CHECKED 2026-12-28: no module of a shipped layout or of 33 saved games has a number past the end, so nothing looks different today.
+- `Dir` of a stamp turns as `Direction` does, was INFERRED, PROVEN for Anno 1800 2026-12-28 (`checks`, and read again here). 0x140b45af0 to 0x140b45bc1 puts
+  down each thing that a stamp holds, with a = the turn that the stamp is laid with: place = (x cos a - z sin a, x sin a + z cos a) + the place of the stamp
+  + 0.5 of a tile on both axes; turn = a + `Dir`, brought to the next quarter: floor((turn + pi/4) / (pi/2)) x pi/2. `Layout::beside` leaves the rounding out,
+  because all modules of the shipped stamps stand by quarters already (the test looks). Not read for Anno 117, which ships no stamp.
 - NOT KNOWN: which quarter of a tile each of its four bits is, and which pieces the game puts into a drawn field (job 97). The 6 cattle modules of
   `scenario03_storyisland_04` name no building and no building names them, so they are left out.
 
@@ -311,6 +315,8 @@ is there, with name, time and size, the newest first. Without one of the names i
 - Found again by the texts `accounts` and `accountdata`. Our program reads all these names in the exe at run time and types none.
 - CHECKED on this computer: 29 and 4 saves found, as many as there are, in 1 ms. What a save holds takes 0.8 s to read in Anno 1800, so never in the thread
   of the window, and one after the other.
+- Memory, the highest of the whole test process: the largest save of Anno 1800 here 724 MB, of which 615 MB are also needed without it (the lists of the game);
+  the three cities of Anno 117 1,127 MB instead of 241 MB, for each is about 100 MB unpacked.
 
 ## Which ground a building works on, and its trees (F33, 2026-12-28)
 
