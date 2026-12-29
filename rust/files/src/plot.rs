@@ -17,10 +17,19 @@
 //!
 //! In Anno 1800 no piece is slanted, and all four quarters of a tile go together.
 //!
+//! **Without a radius** (`ModuleBuildRadius` 0, "if modules have to be build adjacent" in the words
+//! of the studio's properties-toolone.xml) every module has to hang on the building: it shares a
+//! border with it, or with a module that hangs on it. PROVEN 2026-12-29 (Anno 1800 0x14108dcc0,
+//! Anno 117 0x143603540): starting from the building, what touches is taken off a list, then what
+//! touches that; while one builds, all that is left loses its mark that it may stand (0x140b467e0
+//! and 0x14351cdb4 write 0). A corner on a corner is not enough. What two pieces need to touch:
+//! `touches`.
+//!
 //! Not told here, because a map says it: the kind of ground, whose land it is, and the harbour of a
 //! building whose modules may stand anywhere in it (`Plot::reach`).
 use std::collections::{HashMap, HashSet};
 use std::f32::consts::FRAC_PI_4;
+use std::f64::consts::FRAC_1_SQRT_2;
 
 use crate::footprints::{Ground, Rules};
 use crate::game::{Game, Which};
@@ -37,6 +46,8 @@ pub enum Why {
     /// By the building itself, or by the piece with that place in the list.
     Taken(Option<usize>),
     TooFar,
+    /// No radius is set, and it touches neither the building nor a piece that hangs on it.
+    Loose,
     /// So many of its kind may stand, and do.
     Full(u32),
     /// It may not be turned so (`BuildModePlacement`), or the game has no slanted grid.
@@ -48,7 +59,44 @@ pub enum Why {
 }
 
 const NO_RADIUS: &str = "whether the slanted piece is near enough";
+/// The studio's properties-toolone.xml says "set to 0 for unlimited modules"; not read in the exe.
+const NO_LIMIT: &str = "whether a limit of 0 lets any number stand";
+const NO_NEIGHBOUR: &str = "whether it touches a piece that names no ground";
 const NO_SHAPE: &str = "what a slanted piece takes that is no rectangle";
+
+/// How a piece lies: its ends in tiles, or on the slanted grid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Lies {
+    Straight([i64; 2], [i64; 2]),
+    Slanted([i64; 2], [i64; 2]),
+}
+
+/// Whether two pieces share a piece of their border. On one grid (Anno 1800 0x141faa980, Anno 117
+/// 0x1422a08d0): along one axis they meet or cover each other, along the other they cover each
+/// other. A straight and a slanted one (Anno 117) meet in a point: a corner of one lies on a side
+/// of the other, not at its end (0x1422a0ae0 to 0x1422a0c11).
+fn touches(one: Lies, other: Lies) -> bool {
+    let (from, to, least, most) = match (one, other) {
+        (Lies::Straight(from, to), Lies::Slanted(least, most))
+        | (Lies::Slanted(least, most), Lies::Straight(from, to)) => (from, to, least, most),
+        (Lies::Straight(from, to), Lies::Straight(least, most))
+        | (Lies::Slanted(from, to), Lies::Slanted(least, most)) => {
+            let shared = [0, 1].map(|axis| to[axis].min(most[axis]) - from[axis].max(least[axis]));
+            return shared.iter().all(|own| *own >= 0) && shared != [0, 0];
+        }
+    };
+    let ([x0, z0], [x1, z1], [a0, b0], [a1, b1]) = (from, to, least, most);
+    let is_in = |own: i64, from: i64, to: i64| from < own && own < to;
+    let (x0_2, z0_2, x1_2, z1_2) = (2 * x0, 2 * z0, 2 * x1, 2 * z1);
+    x1 + z1 == a0 && is_in(z1 - x1, b0, b1)
+        || x0 + z0 == a1 && is_in(z0 - x0, b0, b1)
+        || z1 - x0 == b0 && is_in(z1 + x0, a0, a1)
+        || z0 - x1 == b1 && is_in(z0 + x1, a0, a1)
+        || a1 - b0 == x0_2 && is_in(a1 + b0, z0_2, z1_2)
+        || a0 - b1 == x1_2 && is_in(a0 + b1, z0_2, z1_2)
+        || a1 + b1 == z0_2 && is_in(a1 - b1, x0_2, x1_2)
+        || a0 + b0 == z1_2 && is_in(a0 - b0, x0_2, x1_2)
+}
 
 /// What is known of a building or a module, by its look.
 #[derive(Clone, Debug)]
@@ -93,6 +141,14 @@ fn halves([along, up]: [i64; 2]) -> [Quarter; 2] {
     }
 }
 
+/// A place of a piece that is turned by its quarters already: by the eighth that is left, and put
+/// down.
+fn turned([x, z]: [f64; 2], place: [f64; 2], eighths: i32) -> [f64; 2] {
+    // Straight without a rounded sine.
+    let [sin, cos] = if eighths % 2 == 0 { [0.0, 1.0] } else { [FRAC_1_SQRT_2; 2] };
+    [x * cos - z * sin + place[0], x * sin + z * cos + place[1]]
+}
+
 fn of_slanted(own: &Slanted) -> Vec<Quarter> {
     let rows = own.from[1]..own.to[1];
     rows.flat_map(|up| (own.from[0]..own.to[0]).flat_map(move |along| halves([along, up])))
@@ -121,6 +177,20 @@ impl Piece {
         let tiles = ground.tiles.iter();
         let tiles = tiles.map(|own| [0, 1].map(|axis| (own[axis] + place[axis]).floor() as i64));
         Ok(tiles.flat_map(|tile| [0, 1, 2, 3].map(|own| (tile, own))).collect())
+    }
+
+    /// None: it names no ground, or the game does not turn it so.
+    fn lies(&self, by: &Placement, place: [f64; 2], eighths: i32) -> Option<Lies> {
+        let ground = self.ground.as_ref()?;
+        if eighths % 2 != 0 {
+            let own = by.slanted(ground, place, eighths)?;
+            return Some(Lies::Slanted(own.from, own.to));
+        }
+        let ground = ground.turned(eighths / 2);
+        let tile = |own: &[f64; 2]| [0, 1].map(|axis| (own[axis] + place[axis]).floor() as i64);
+        let each = |axis: usize| ground.tiles.iter().map(move |own| tile(own)[axis]);
+        let from = [each(0).min()?, each(1).min()?];
+        Some(Lies::Straight(from, [each(0).max()? + 1, each(1).max()? + 1]))
     }
 
     fn may_be(&self, by: &Placement, place: [f64; 2], eighths: i32) -> bool {
@@ -253,13 +323,63 @@ impl Plot {
             Some(false) => return Some(Why::TooFar),
             None => unknown = unknown.or(Some(Why::Unknown(NO_RADIUS))),
         }
-        let limit = self.limits.get(&own.kind);
+        if self.reach == Reach::Free
+            && let Some(lies) = own.lies(&self.placement, at, eighths)
+        {
+            let hang = self.hanging(laid);
+            if !self.is_beside(lies, laid, &hang) {
+                if !hang.contains(&None) {
+                    return Some(Why::Loose);
+                }
+                unknown = unknown.or(Some(Why::Unknown(NO_NEIGHBOUR)));
+            }
+        }
+        let limit = self.limits.get(&own.kind).copied();
+        if limit == Some(0) {
+            unknown = unknown.or(Some(Why::Unknown(NO_LIMIT)));
+        }
         let known = laid.iter().filter_map(|own| self.laid(own));
         let many = known.filter(|one| one.0.kind == own.kind).count();
-        if let Some(most) = limit.filter(|most| many >= **most as usize) {
-            return Some(Why::Full(*most));
+        if let Some(most) = limit.filter(|most| *most > 0 && many >= *most as usize) {
+            return Some(Why::Full(most));
         }
         unknown
+    }
+
+    fn lies(&self, own: &Placed) -> Option<Lies> {
+        let (own, place, eighths) = self.laid(own)?;
+        own.lies(&self.placement, place, eighths)
+    }
+
+    /// Whether what lies so touches the building or one of *laid* that hangs on it.
+    fn is_beside(&self, lies: Lies, laid: &[Placed], hang: &[Option<bool>]) -> bool {
+        let house = self.own.lies(&self.placement, self.stands, self.eighths);
+        let known = laid.iter().zip(hang).filter(|own| *own.1 == Some(true));
+        house
+            .into_iter()
+            .chain(known.filter_map(|own| self.lies(own.0)))
+            .any(|own| touches(own, lies))
+    }
+
+    /// Of each of *laid*, whether it hangs on the building; the game keeps no others where no
+    /// radius is set. Where one is, all do. None: not known, because of a piece without a ground.
+    pub fn hanging(&self, laid: &[Placed]) -> Vec<Option<bool>> {
+        if self.reach != Reach::Free {
+            return vec![Some(true); laid.len()];
+        }
+        let lies: Vec<Option<Lies>> = laid.iter().map(|own| self.lies(own)).collect();
+        let mut found = vec![false; laid.len()];
+        let mut from = Vec::from_iter(self.own.lies(&self.placement, self.stands, self.eighths));
+        while let Some(one) = from.pop() {
+            for (at, own) in lies.iter().enumerate() {
+                if let Some(own) = own.filter(|own| !found[at] && touches(one, *own)) {
+                    found[at] = true;
+                    from.push(own);
+                }
+            }
+        }
+        let is_known = lies.iter().all(Option::is_some);
+        found.into_iter().map(|own| (own || is_known).then_some(own)).collect()
     }
 
     /// Whether the radius lets it stand. None: not known. A building whose modules may stand
@@ -311,18 +431,43 @@ impl Plot {
         laid.iter().rposition(|own| takes(own).is_some_and(|own| own.contains(&there)))
     }
 
+    /// Whether the game lets it stand straight, and an eighth of a turn from that.
+    pub fn may_stand(&self, piece: (i64, usize)) -> [bool; 2] {
+        let grids = self.piece(piece).filter(|own| own.ground.is_some()).map(|own| own.grids);
+        grids.map_or([false; 2], |own| own.map_or([true, false], |[a, b, c]| [a, b || c]))
+    }
+
     /// The border of a piece as it lies there, seen from the building. Empty: it names none.
     pub fn border(&self, piece: (i64, usize), place: [f64; 2], eighths: i32) -> Vec<Vec<[f64; 2]>> {
-        let ground = self.piece(piece).and_then(|own| own.ground.as_ref());
-        let eighths = eighths.rem_euclid(8);
-        // By quarters without a rounded sine.
-        let turned = ground.map(|own| own.turned(eighths / 2).outlines).unwrap_or_default();
-        let half = if eighths % 2 == 0 { [0.0, 1.0] } else { [std::f64::consts::FRAC_1_SQRT_2; 2] };
-        let turn = |[x, z]: [f64; 2]| {
-            let [sin, cos] = half;
-            [x * cos - z * sin + place[0], x * sin + z * cos + place[1]]
+        let ground = self.ground(piece, eighths).map(|own| own.outlines);
+        let all = ground.unwrap_or_default().into_iter();
+        all.map(|own| own.into_iter().map(|at| turned(at, place, eighths)).collect()).collect()
+    }
+
+    /// What a piece takes as it lies there, seen from the building: its tiles, or the steps of the
+    /// slanted grid, each by its four corners. Empty: it names no ground, or may not be turned so.
+    pub fn tiles(&self, piece: (i64, usize), place: [f64; 2], eighths: i32) -> Vec<[[f64; 2]; 4]> {
+        let (at, eighths) = (self.on_map(place), eighths.rem_euclid(8));
+        let lies = self.piece(piece).and_then(|own| own.lies(&self.placement, at, eighths));
+        let (from, to, is_slanted) = match lies {
+            Some(Lies::Straight(from, to)) => (from, to, false),
+            Some(Lies::Slanted(from, to)) => (from, to, true),
+            None => return Vec::new(),
         };
-        turned.into_iter().map(|own| own.into_iter().map(turn).collect()).collect()
+        let corner = |a: i64, b: i64| {
+            let (a, b) = (a as f64, b as f64);
+            let [x, z] = if is_slanted { [(a - b) / 2.0, (a + b) / 2.0] } else { [a, b] };
+            [x - self.stands[0], z - self.stands[1]]
+        };
+        let square =
+            |a, b| [corner(a, b), corner(a + 1, b), corner(a + 1, b + 1), corner(a, b + 1)];
+        let rows = from[1]..to[1];
+        rows.flat_map(|b| (from[0]..to[0]).map(move |a| square(a, b))).collect()
+    }
+
+    /// Turned by the quarters in *eighths*.
+    fn ground(&self, piece: (i64, usize), eighths: i32) -> Option<Ground> {
+        Some(self.piece(piece)?.ground.as_ref()?.turned(eighths.rem_euclid(8) / 2))
     }
 
     pub fn has_slanted_grid(&self) -> bool {
@@ -410,6 +555,26 @@ mod tests {
     }
 
     #[test]
+    fn a_piece_is_drawn_where_it_takes_its_quarters() {
+        let mut own = plot();
+        assert_eq!(own.may_stand((7, 0)), [true, true]);
+        assert_eq!(own.may_stand((8, 0)), [false, false]);
+        let straight = own.tiles((7, 0), [2.0, 0.0], 0);
+        assert_eq!(straight.len(), 4);
+        assert!(straight.contains(&[[1.0, -1.0], [2.0, -1.0], [2.0, 0.0], [1.0, 0.0]]));
+        // The slanted one takes 3 by 3 steps of 0.707: its border, 2 long, lies within them.
+        let far = |all: Vec<[f64; 2]>| {
+            all.iter().map(|[x, z]| (x - 2.5).abs() + z.abs()).fold(0.0, f64::max)
+        };
+        let slanted = own.tiles((7, 0), [2.5, 0.0], 1);
+        assert_eq!((slanted.len(), far(slanted.concat())), (9, 1.5));
+        let border = far(own.border((7, 0), [2.5, 0.0], 1).concat());
+        assert!((border - 2.0_f64.sqrt()).abs() < 1e-9);
+        own.pieces.get_mut(&7).unwrap()[0].grids = None;
+        assert_eq!(own.may_stand((7, 0)), [true, false]);
+    }
+
+    #[test]
     fn it_says_why() {
         let mut own = plot();
         assert_eq!(own.refuses(&[], (7, 0), [9.0, 0.0], 0), Some(Why::TooFar));
@@ -420,11 +585,55 @@ mod tests {
         let laid = [field(2.0, 0.0, 0), field(-2.0, 0.0, 0), field(0.0, 2.0, 0)];
         assert_eq!(own.refuses(&laid, (7, 0), [0.0, -2.0], 0), Some(Why::Full(3)));
         assert_eq!(own.refuses(&laid[..2], (7, 0), [0.0, -2.0], 0), None);
+        own.limits.insert("main".into(), 0);
+        let why = own.refuses(&laid, (7, 0), [0.0, -2.0], 0);
+        assert_eq!(why, Some(Why::Unknown(NO_LIMIT)));
         assert_eq!(own.refuses(&[], (8, 0), [2.0, 0.0], 0), Some(Why::NoGround));
         own.pieces.get_mut(&7).unwrap()[0].grids = Some([false, true, true]);
         assert_eq!(own.refuses(&[], (7, 0), [2.0, 0.0], 0), Some(Why::NotOnThisGrid));
         own.pieces.get_mut(&7).unwrap()[0].grids = None;
         assert_eq!(own.refuses(&[], (7, 0), [3.0, 0.0], 1), Some(Why::NotOnThisGrid));
+    }
+
+    #[test]
+    fn without_a_radius_it_has_to_hang_on_the_building() {
+        let own = Plot { reach: Reach::Free, ..plot() };
+        assert_eq!(own.refuses(&[], (7, 0), [2.0, 1.0], 0), None);
+        // Corner on corner, and away.
+        assert_eq!(own.refuses(&[], (7, 0), [2.0, 2.0], 0), Some(Why::Loose));
+        assert_eq!(own.refuses(&[], (7, 0), [4.0, 0.0], 0), Some(Why::Loose));
+        // Over another, but not over one that hangs on nothing.
+        let laid = [field(4.0, 0.0, 0), field(2.0, 0.0, 0), field(0.0, 9.0, 0)];
+        assert_eq!(own.hanging(&laid), [Some(true), Some(true), Some(false)]);
+        assert_eq!(own.refuses(&laid[..2], (7, 0), [6.0, 0.0], 0), None);
+        assert_eq!(own.refuses(&laid[2..], (7, 0), [2.0, 9.0], 0), Some(Why::Loose));
+        // A corner of the slanted one on the side of the building; and past the side.
+        assert_eq!(own.refuses(&[], (7, 0), [2.5, 0.0], 1), None);
+        let past = own.snaps((7, 0), [2.5, 1.0], 1).unwrap();
+        assert_eq!((past, own.refuses(&[], (7, 0), past, 1)), ([2.5, 1.0], Some(Why::Loose)));
+        // What names no ground may be the one between.
+        let laid = [Placed { guid: 8, ..field(3.0, 0.0, 0) }];
+        assert_eq!(own.hanging(&laid), [None]);
+        let why = own.refuses(&laid, (7, 0), [6.0, 0.0], 0);
+        assert_eq!(why, Some(Why::Unknown(NO_NEIGHBOUR)));
+        assert_eq!(plot().hanging(&laid), [Some(true)]);
+    }
+
+    /// The corner of one on a side of the other, for each of the four corners of both.
+    #[test]
+    fn a_straight_and_a_slanted_piece_touch_in_a_point() {
+        let straight = Lies::Straight([-1, -1], [1, 1]);
+        let at = |a: i64, b: i64| Lies::Slanted([a - 1, b - 1], [a + 1, b + 1]);
+        for (a, b) in [(3, 0), (-3, 0), (0, 3), (0, -3)] {
+            assert!(touches(straight, at(a, b)) && touches(at(a, b), straight));
+        }
+        // Its corners are 1 from its middle: that lies at 2 on an axis.
+        for (a, b) in [(2, -2), (2, 2), (-2, 2), (-2, -2)] {
+            assert!(touches(straight, at(a, b)));
+        }
+        for (a, b) in [(4, 0), (3, 3), (3, -3), (0, 4), (4, 4)] {
+            assert!(!touches(straight, at(a, b)));
+        }
     }
 
     /// Lays each farm that the games ship piece by piece.
@@ -433,6 +642,7 @@ mod tests {
         let by = Placement::read(game).unwrap();
         let mut plots: HashMap<i64, Plot> = HashMap::new();
         let mut told: HashMap<String, usize> = HashMap::new();
+        let mut hung: HashMap<String, usize> = HashMap::new();
         let (mut longest, mut moved) = (0.0_f64, 0.0_f64);
         for own in all {
             let owner = owners.numbered(own.owner).unwrap();
@@ -470,14 +680,20 @@ mod tests {
                 *told.entry(format!("{} {why:?}", is_straight(turn))).or_default() += 1;
                 laid.push(one);
             }
+            let is_free = if plot.reach == Reach::Free { "touching" } else { "radius" };
+            for hangs in plot.hanging(&laid) {
+                *hung.entry(format!("{is_free} {hangs:?}")).or_default() += 1;
+            }
         }
         println!("LAID {:?}: {told:?}", game.which);
+        println!("  hang on their building: {hung:?}");
         println!("  longest {:.3} ms, moved {moved:.4} at most", longest * 1000.0);
         let refused = |own: &&String| {
             ["Taken", "TooFar", "Full", "NoGround", "NotOn"].iter().any(|why| own.contains(why))
         };
         assert_eq!(told.keys().filter(refused).count(), 0);
         assert!(moved < 0.02);
+        assert_eq!(hung.keys().filter(|own| !own.ends_with("Some(true)")).count(), 0);
     }
 
     #[test]
