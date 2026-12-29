@@ -94,6 +94,7 @@ mod opening_shot;
 mod opening_times;
 mod others;
 mod own_bits;
+mod owned;
 mod pace;
 mod panes;
 mod picture;

@@ -1269,6 +1269,19 @@ It makes no opening shorter. The same tour as for D2, on no screen; a compiler r
   stood still for about 5.2 and 4.2 s), `theatre_01` 111 and 118 ms (0.9 s). In all, before and after: Hippodrome 7.9 / 6.6 and 7.4 / 7.4 s, `theatre_01` 1.31 / 1.28 and 1.26 / 1.24 s: no slower. The 5.0 s above stand only
   for a driver without its store.
 
+- **The threads of this mend made the memory grow (found by the lead in v0.0.16, mended 2026-12-28).** Each opening began two new threads that had a context of the card for a moment. Now two threads stay as long as the program
+  (`Lasting` in `next_scene.rs`). `anno_bench leaks`, seven small objects of Anno 1800 with shows, 98 openings, 14 rounds, a window on no screen; only the threads differ between the last two:
+
+| Program | One opening adds, MB | Memory in round 2, MB | in round 8 | in round 14 |
+| --- | --- | --- | --- | --- |
+| before D3 (`75b45e9`, measured by `checks`) | 0.54 | 2,759 | 2,795 | 2,834 |
+| new threads each time (`8a7114a`) | 3.31 | 2,478 | 2,644 | 2,828 |
+| two threads that stay | 1.23 | 2,463 | 2,529 | 2,617 |
+
+  Shows are picked at random, which moves a round by some 40 MB; that alone makes the growth uncertain by about 0.4 MB an opening, so whether 1.23 is really more than the 0.54 from before D3 is UNKNOWN. The level says nothing:
+  the same v0.0.16 stood at 2,378 MB in round 2 in one run and at 2,845 in another (why is UNKNOWN). That the driver keeps the memory for each thread is INFERRED: our own code keeps nothing for a thread that ends (scene and
+  context go, no store of a thread is filled there), and with lasting threads most of the growth is gone. Card, handles and threads are level in all three.
+
 ## From the start to a list one can use (F21, F23, 2026-12-28)
 
 From the start of the program until the asset list is filled, told by its journal; window on no screen, 1900 x 1000. "cold": the archives thrown out of Windows' memory

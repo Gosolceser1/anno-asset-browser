@@ -11,16 +11,25 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Changed
+- "No game found" says how to find the folder, also in Steam and in Ubisoft Connect.
+- Without Blender the app says what needs it and offers to locate it or to open its download page. Blender, rdm4, texconv and FileDBReader stand under Tools as "Optional", no longer in red as "Missing".
+- "Read the manual" (F1) opens the manual on GitHub. "About" says that the app never writes to the archives of the games.
+- One name for each thing in the whole window: the program is "the app", what is open is an "object", texture files are "images". Some buttons are named anew: "More tools", "More options", "Profile sizes", "Only its images", "Open last object trace", "Write a report".
 - A soldier of Anno 117 has a box "Troop" in the view; it said "Ship".
 - Arrange scene takes "7,5" like "7.5"; a number with a comma was passed over before.
 - The Debug report of towers and gates of Anno 117 says "Shown here, by the game's data hidden out of a fight"; it claimed more
   than is known.
+- Choosing the folder above the game, or one inside it, is enough. When no game is found, the program says which folder is meant.
 
 ### Fixed
+- "Open in Blender" without rdm4 or texconv hands over the finished model and says so.
+- With larger letters of Windows the sentences on the empty page break where they should.
+- Opening one object after another no longer takes more memory each time (v0.0.16 as first built took about 3 MB more for each; now under 1 MB, as before).
 - A GLB of an object that cuts a hole into ground or water (docks, ships with an inside, pumps) is no longer called incomplete
   when nothing failed; and one whose hole could not be read is no longer called complete.
 - When a folder for Blender is missing, the message names only the one that is missing.
 - The program no longer says that some quay tiles may carry another picture: the rule for them is read from the game.
+- Libraries and lists of launchers with letters that are not English are read.
 
 ### Faster
 - The asset list is there sooner after the start: Anno 1800 in 1.95 s instead of 2.55, Anno 117 in 1.82 s instead of 2.98.
@@ -29,6 +38,13 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ### Known problems
 - While the list fills, Anno 1800 needs about 25 MB more memory than before (1,107 MB instead of 1,081); Anno 117 needs less.
 - At the cut corners of some quays a triangle of ground picture still hangs past the wall.
+
+### Added
+- Help > Report a problem opens the form for it on GitHub; Help > Download the newest version opens the page of the releases.
+- The card and the Debug report say which fields, wings and enclosures a building owns. They are not drawn yet.
+
+- The games are found on more computers: by the key each game's installer writes, by Windows' list of installed apps, beside a Ubisoft launcher installed elsewhere and, when nothing names a game, in the usual folders of all built-in disks.
+- "Find" on the page Tools gives the objects with that name first (name, group, GUIDs, files), then the files: "World's Fair" finds the World's Fair.
 
 ## v0.0.16, not installed yet (built 2026-12-28; waits for the mend of the growing memory)
 

@@ -5,7 +5,8 @@ use crate::hours::Rule;
 use crate::operands::loads;
 use crate::program::Program;
 
-/// PROVEN: 100 from the begin of a step to its end (0x14348cb13, 0x14348cb17). INFERRED: thousandths of a second.
+/// PROVEN: 100 from the begin of a step to its end (0x14348cb13, 0x14348cb27), in thousandths of a second: the clock it is
+/// compared with is the seconds of the computer's counter times 1000 (0x142fb5017 in 0x142fb4fd0, confirmed 2026-12-28).
 const THOUSANDTHS: f64 = 1000.0;
 
 /// Err: what was not found in the exe or in the asset of the *clock*.

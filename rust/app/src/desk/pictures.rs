@@ -1,4 +1,4 @@
-//! "Only its pictures": the textures of the object on show as PNG, JPG or BMP files in the folder
+//! "Only its images": the textures of the object on show as PNG, JPG or BMP files in the folder
 //! of the Extract page (export_images in app/anno_asset_browser.py).
 use std::cmp::Reverse;
 use std::collections::BTreeSet;
@@ -165,7 +165,7 @@ fn exports(
     };
     files.retain(|own| own.ends_with(".dds"));
     if files.is_empty() {
-        return Err("no picture of the game belongs to it".into());
+        return Err("no image of the game belongs to it".into());
     }
     let choice = Choice { files: Some(files.iter().cloned().collect()), ..Choice::default() };
     let order = Order { to: to.into(), choice, ..Order::default() };
@@ -179,10 +179,9 @@ fn exports(
     }
     let sources: Vec<PathBuf> = files.iter().filter_map(|own| placed(to, own)).collect();
     let all = sources.len();
-    let made = convert_all(&sources, way, &works.stop, |done| works.counts(done, all, "pictures"));
+    let made = convert_all(&sources, way, &works.stop, |done| works.counts(done, all, "images"));
     says(&mut end, &made, files.len(), way);
-    end.details =
-        format!(" · {} pictures · {}", thousands(made.pictures), report::size(made.bytes));
+    end.details = format!(" · {} images · {}", thousands(made.pictures), report::size(made.bytes));
     Ok(end)
 }
 
@@ -194,7 +193,7 @@ pub(super) fn converts(end: &mut End, files: &[&str], to: &Path, way: Way, works
         return;
     }
     let all = sources.len();
-    let made = convert_all(&sources, way, &works.stop, |done| works.counts(done, all, "pictures"));
+    let made = convert_all(&sources, way, &works.stop, |done| works.counts(done, all, "images"));
     says(end, &made, all, way);
 }
 
@@ -203,7 +202,7 @@ fn says(end: &mut End, made: &Made, all: usize, way: Way) {
     let name = FORMATS.iter().find(|own| own.1 == way.kind).map_or("", |own| own.0);
     end.lines.push(String::new());
     end.lines.push(format!(
-        "{} of {} pictures converted to {}, {}",
+        "{} of {} images converted to {}, {}",
         thousands(made.pictures),
         thousands(all),
         name.to_uppercase(),

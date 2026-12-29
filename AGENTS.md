@@ -344,6 +344,9 @@ The repository is public (`github.com/Gosolceser1/anno-asset-browser`): what is 
   points, where it stands, links. Everything longer goes to `docs/shared/manual.md` or a doc, with a link.
 - **Pictures of the front page** lie in `docs/pictures/`, taken by the program itself without a window in 4K and cut down
   (`chats/main/tools/shoot.sh`): moments of shows and the game's own light, no check sheets, no labels, no screenshots of a desktop.
+  How they are shot (user, 2026-12-28: "its better when sun towars building"): close and low (`--views`, zoom above 1 is nearer), across a corner, with
+  the sun about 45 degrees off the camera so the face one sees is lit; where the sun stands is measured first from eight sides, never
+  guessed; `--live` 8 or more so cloth and smoke move; tall objects upright; twilight for what has lamps of its own.
   A new version whose looks changed gets new ones.
 - **A release** for every installed version, in the step of the install: the tag, its part of the change log as notes, the program
   zip (tested once unpacked in an empty folder) and the docs zip (`chats/main/tools/release.sh`).
