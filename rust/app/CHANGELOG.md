@@ -33,6 +33,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - What is mounted on an object plays the object's own sequence and starts nothing where it has none, as both games do: 40 objects of Anno 1800 and 103 of Anno 117 change (the courthouse's crane, the coliseum's spectators).
 
 ### Fixed
+- People and animals stay in one piece in the shows and lie on the ground when they fall, also those the game draws larger from afar (the elephant's handler, the slinger, the chariot's horses); the bales on the elephant burst.
+- Flags and canopies tear in the storm instead of shattering like glass; a flag goes with its pole.
 - The player bar shows the true length of an object's animation, also where its mounted files run longer.
 - What broke into chunks falls instead of hanging in the air; people brace themselves in the whirlwind.
 - In "Blown up" the flames stay on their torches.
@@ -41,7 +43,6 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Very large buildings are ready sooner: the Hippodrome opens about 9 % sooner (one step of making it took about 0.9 s, now 0.05 s).
 
 ### Known problems
-- In "Blown up" a person can still lose parts or vanish (the elephant's handler); the mend is being checked.
 - Sails of Anno 117's ships are not done the game's way yet.
 - 14 crop farms of Anno 117 ship only the border of their fields: their switch is grey.
 - The trees in a work area of Anno 117 are not drawn yet.
