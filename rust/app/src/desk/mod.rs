@@ -4473,7 +4473,8 @@ impl State {
     /// Whether that names the ground which it takes; and whether its ground can move.
     fn has_lines(&self) -> [bool; 4] {
         let plays = self.plays.borrow();
-        let has_plot = plays.markers.outlines.iter().any(|own| own.0 == "BuildBlocker");
+        let builds = anno_files::markers::BUILDS;
+        let has_plot = plays.markers.outlines.iter().any(|own| own.0 == builds);
         let has_markers = !plays.markers.counts().is_empty();
         [plays.joints > 0, has_markers, has_plot, plays.ground.is_some()]
     }

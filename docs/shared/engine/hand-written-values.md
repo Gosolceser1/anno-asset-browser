@@ -998,6 +998,31 @@ Audited 2026-12-27 by helper agent; read-only; tests noted separately. CHECKED**
 8. `small.rs:14,59` types `GAMMA = 2.2`, matching both games' `functions.fxh` GammaToLinear/LinearToGamma exponent (1800 `:107,115`, 117 `:143,147`) and duplicating `anno_files::Shaders::gamma` (already read at run time; `material.rs:365` stores linear colour). Not a game leak but a typed duplicate; the same 2.2 sits in `colors.rs:19`. Used for the viewer's flat gamma tint only.
 9. `front.rs:145` retypes marker tags `"MeshBoundingBox"`/`"BoundingBox"` instead of `anno_files::markers::BOXES` (`rust/files/src/markers.rs:9`); `"transporter"` :147 is an INFERRED name prefix (shipped `.ifo` `Dummy` names `transporter_spawn` in 358 1800 + 350 117 files, not an exe constant). **[WRONG for Anno 1800, 2026-12-29 (job 129): exam constant exists at `0x14514e538`; `0x1410fd4c0` reads `transporter_spawn` via `0x140c1c8c0` at `0x1410fd537`; see ANNO1800-OBJECT-STATE-MAP.md Job 129.]** `BoundingBox` is used only for 117 (117 `.ifo` tag; not found as an 1800 `.ifo` tag). No game paths typed.
 
+### rust/app/src/desk (the window; searched 2026-12-29, all 72 files)
+
+Searched: every constant, every number of four or more digits, every number with two or more decimals, every quoted
+path, ending and name. No asset number, no value of an exe and no formula of a game is typed there.
+
+| File | Typed | Where the game has it | State |
+|---|---|---|---|
+| checks.rs `usual` | paths of assets.xml, templates.xml, texts_english.xml, twice | `anno_files::catalogue::sources` | REPLACED 2026-12-29: asks `sources` |
+| mod.rs `has_lines` | `BuildBlocker` | `.ifo`; `anno_files::markers::BUILDS` | REPLACED 2026-12-29 |
+| graphics.rs `DOES`, `DOES_1800`, `V_SYNC`, `PRESET`, `why_off`, `remark` | names of options, as the files of the game write them | the options themselves, their levels and texts are read | OWN: they say which options this program obeys; an option the game renames turns grey |
+| whole.rs, chain.rs | `Beehive`, `None` | `WorkAreaType` in assets.xml | names of the data; what is counted is read (files) |
+| build_menu.rs | six kinds of lists of the building menu | element names of the menu's assets | names of the data; the words beside them are ours |
+| missing.rs `SECTIONS`, inventory, outline, census | names of the parts of a .cfg | the .cfg | FORMAT |
+| extract.rs `folders`, leads.rs `OF_ISLAND` | `data/graphics/`, `data/config/`, `data/ui/`, `/_gamedata/` | the archives | OWN: shortcuts of a button and the order of the list; what is not there is not found and said |
+| title.rs, leads.rs `PARTS`, `ENDINGS`, images.rs `ROLES`, `is_stand_in` | words of file names (regions, `_diff`, `_norm`, `default_`) | none: no file of the games says what its name means | OWN: a readable title for a file that no asset names, and the kind of a picture; no drawing depends on them |
+| speeds.rs `OURS` | 10, 25, 50, 100, 200 % | the game's own stand beside them, read by `anno_files::speeds` | OWN |
+| condition.rs, census.rs | dark, small, stretched, flat | none | OWN: when the debug report names something as odd |
+| lighting.rs `SLIDERS`, look.rs, emblem.rs, colored.rs, card.rs, hint.rs | ends of sliders, colours, sizes, times | none | OWN: the window |
+| the rest | messages, keys and styles of Windows | Windows | FORMAT |
+
+Read again the same day, besides `desk/`: `before`, `choice`, `clock`, `hover`, `ifo_lines`, `kept`, `pulling`, `saved`,
+`signs`, `slice_tool`, `steps`, `window`, `wishes`, `picture/{thread,mouse,opened}`: as their rows above say. `as_ruin.rs`:
+`DEFAULT` is the name of the sequence with number 0 in `SequenceIDs`, whose number is read; the limit 1e-6 below which a box counts as none is
+read from the exe since 2026-12-29 (`least`: the instruction before 0x140caa9e3 in 1800, before 0x143397321 in 117).
+
 ### Detail levels, sizes and distances (`rust/app/src` and `rust/files/src`; searched 2026-12-27 by the chat for loading and detail levels)
 
 Searched for numbers in constants and formulas: `tiny`, `stills`, `simpler`, `joined`, `shown`, `fading`, `models_117`, `unit_scale`, `in_turn`, `early_pictures`, `figure`, `living`, `swaying` in the app; `quality/`, `cloth_afar_117`,

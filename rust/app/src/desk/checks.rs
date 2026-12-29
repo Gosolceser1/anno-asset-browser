@@ -2,6 +2,7 @@
 //! "Check files" and "Look inside the archives" of app/anno_rda_gui.py).
 use std::path::PathBuf;
 
+use anno_files::catalogue::sources;
 use anno_files::extract::is_in_game;
 use anno_files::game::Which;
 use anno_files::inspect::SUMS;
@@ -79,18 +80,8 @@ impl Task {
 
 /// Files that many want to look at: their names and paths. The first one stands in the field.
 pub fn usual(which: Option<Which>) -> [(&'static str, &'static str); 3] {
-    match which {
-        Some(Which::Anno1800) => [
-            ("assets.xml", "data/config/export/main/asset/assets.xml"),
-            ("templates.xml", "data/config/export/main/asset/templates.xml"),
-            ("texts_english.xml", "data/config/gui/texts_english.xml"),
-        ],
-        _ => [
-            ("assets.xml", "data/base/config/export/assets.xml"),
-            ("templates.xml", "data/base/config/export/templates.xml"),
-            ("texts_english.xml", "data/base/config/gui/texts_english.xml"),
-        ],
-    }
+    let own = sources(which.unwrap_or(Which::Anno117));
+    [("assets.xml", own.assets), ("templates.xml", own.templates), ("texts_english.xml", own.texts)]
 }
 
 impl State {
