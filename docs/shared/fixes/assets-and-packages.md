@@ -1117,6 +1117,11 @@ NOT CHECKED: "the same bytes as Python writes", as the job asked. FileDBReader a
 
 The add-on needs two things that are not the program's: the extension "A.N.T. Landscape" of Blender for the ground (it says so itself), and `assets.xml` of Anno 1800 in the folder of unpacked files for the objects. For Anno 117 it looks for the same Anno 1800 path, so the objects of an Anno 117 map come in only when that file stands there; which model belongs to an object it then cannot know. The ground and the props of Anno 117 come in as those of Anno 1800.
 
+**A map with few props (F49, 2026-12-29).** The add-on told how far it was after each hundredth of the props and divided by that number:
+with 1 to 99 props it was 0, and the import of the ground broke off with `ZeroDivisionError`. It now tells it after each prop at least
+(`anno_objects.py`, `IslandFile.xml_to_blender`). CHECKED in Blender 5.3 without a window, with made-up islands of 0, 5, 99, 100 and 250 props:
+before, 5 and 99 broke off with nothing imported; now all five end with every prop in its place, 100 and 250 as before.
+
 ## Whole-game audits
 
 - CHECKED, not bugs: eoy21 FishPond white bridge (unshipped dev texture), Simplelife tractor holes (engine alpha test 0.3), Heavy 06 idle.
