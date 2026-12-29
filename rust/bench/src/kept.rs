@@ -44,6 +44,8 @@ fn tour(on: [&str; 2], names: &[&str], times: usize, stay: f64) -> Result<String
     for name in names.iter().flat_map(|own| std::iter::repeat_n(own, times)) {
         _ = write!(found, "open {own}\nwait 1\ndo {name}\nwait {stay}\nopen {other}\nwait {RESTS}\n");
     }
+    // Once more, so that the last level too is looked at just before the next object is asked for.
+    _ = write!(found, "open {own}\nwait 1\n");
     Ok(found + "shut\n")
 }
 
@@ -96,8 +98,7 @@ fn told(opened: &[f64], samples: &[Sample], names: &[&str], times: usize) -> (St
          show                                     time | most MB | memory MB | card MB | handles | threads\n",
     );
     let end = |at: usize| opened.get(at).copied();
-    // After the last one the program gives everything back and ends.
-    let rest = |at: usize| level(samples, end(at)?, end(at + 1).unwrap_or(end(at)? + RESTS));
+    let rest = |at: usize| level(samples, end(at)?, end(at + 1)?);
     let (mut before, mut is_whole) = (rest(2 * BEFORE - 1), true);
     let mut first = before;
     let played = names.iter().flat_map(|own| (1..=times).map(move |time| (own, time)));
@@ -145,7 +146,7 @@ pub fn run(asked: &Asked) -> Result<bool, String> {
         watch(exe, folder, &tour(on, &names, times, stay)?, longest)?;
     let opened = opened(&journal);
     let (mut text, mut is_whole) = told(&opened, &samples, &names, times);
-    let wanted = 2 * (BEFORE + names.len() * times);
+    let wanted = 2 * (BEFORE + names.len() * times) + 1;
     if opened.len() != wanted || !code.is_some_and(|own| own.success()) {
         _ = writeln!(text, "NOT WHOLE: {} of {wanted} objects, ended with {code:?}", opened.len());
         is_whole = false;
@@ -162,7 +163,7 @@ mod tests {
     #[test]
     fn each_show_comes_so_often_with_the_other_object_after_it() {
         let own = tour(["117 a.cfg", "117 b.cfg"], &["Fold @ Assemble"], 2, 9.0).unwrap();
-        assert_eq!(own.matches("open a.cfg").count(), BEFORE + 2);
+        assert_eq!(own.matches("open a.cfg").count(), BEFORE + 2 + 1);
         assert!(own.contains("open a.cfg\nwait 1\ndo Fold @ Assemble\nwait 9\nopen b.cfg\n"));
         assert!(tour(["117 a.cfg", "1800 b.cfg"], &[], 1, 1.0).is_err());
     }
@@ -181,7 +182,7 @@ mod tests {
     #[test]
     fn what_stays_after_the_show_is_told_and_not_what_it_takes_meanwhile() {
         // Ten seconds each; the show takes 500 MB, and 20 stay the first time.
-        let opened: Vec<f64> = (0..10).map(|own| 10.0 * f64::from(own)).collect();
+        let opened: Vec<f64> = (0..11).map(|own| 10.0 * f64::from(own)).collect();
         let stays = |second: f64| match second {
             ..60.0 => 1000.0,
             60.0..70.0 | 80.0..90.0 => 1500.0,
