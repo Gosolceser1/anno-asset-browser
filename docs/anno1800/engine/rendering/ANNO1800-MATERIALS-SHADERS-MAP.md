@@ -21,6 +21,7 @@
 - [CShaderManager / CShaderManager12: class, API split, effect cache, loading, variants and ShaderID selection (job 13, 2026-12-27, 1800)](#cshadermanager--cshadermanager12-class-api-split-effect-cache-loading-variants-and-shaderid-selection-job-13-2026-12-27-1800)
 - [CMaterialManager (type id 5; RTTI ZHO, per-API ZHR DX11 / ZFU DX12), material declarations in `.fx`, material instances and parameter packing (job 14, 2026-12-27, 1800)](#cmaterialmanager-type-id-5-rtti-zho-per-api-zhr-dx11--zfu-dx12-material-declarations-in-fx-material-instances-and-parameter-packing-job-14-2026-12-27-1800)
 - [Burnt holes in damaged models: mask, hit places and voxel picture (job 53, 2026-12-27, installed exe + shipped shader)](#burnt-holes-in-damaged-models-mask-hit-places-and-voxel-picture-job-53-2026-12-27-installed-exe--shipped-shader)
+- [Job 112 (Anno 1800, 2026-12-28, installed exe raw `short`/`code`/`bytes`/`about` + shipped `misc.fx`): the build grid pass (BuildGrid/BuildGridInactive) and GridHighlight — PROVEN unless marked](#job-112-anno-1800-2026-12-28-installed-exe-raw-shortcodebytesabout--shipped-miscfx-the-build-grid-pass-buildgridbuildgridinactive-and-gridhighlight--proven-unless-marked)
 <!-- contents: end -->
 
 Anno 1800 only (Anno1800.exe). One map for the materials/shader subsystem (AGENTS.md section 9), organised along the engine data path: shipped sources -> .fxo container -> cache name -> defines -> shader manager -> load/PSO -> caches -> materials -> per-pass HLSL. Merged from the former ANNO1800-SHADER-MAP.md, ANNO1800-SHADERS-MAP.md, ANNO1800-SHADER-FXO-MAP.md, ANNO1800-SHADER-EFFECT-MAP.md and ANNO1800-SHADER-CACHE-MAP.md; every line keeps its evidence label and src citation. Subsection headings name the former file the lines came from. Lines that disagree with each other are both kept; conflicting statements are marked CONTRADICTION/Contradiction in the line itself. Old-doc findings are leads until confirmed in Anno1800.exe and the shipped files (AGENTS.md section 3); addresses are read at run time, never typed into the viewer.
@@ -616,7 +617,7 @@ All PROVEN in the installed `Anno1800.exe` and the shipped `ghost.fx`, unless a 
 - Viewer: `rust/files/src/plans.rs` (values), `rust/effects/src/plan_lines.rs` (edges), `rust/render/src/planned.rs` and
   `u_plan` in the scene shaders, `rust/app/src/planned.rs` (Show > "Blueprints of the game"). CLOSE: own GLSL after the
   shipped source; lines from the mesh of the detail level that is drawn. Not there: GhostHolographic and its lines (their
-  colour comes from the quest), the preview under the cursor (GhostSolid), the outlines. INFERRED: props are shown like the
+  colour comes from the quest), the outlines. The preview under the cursor (GhostSolid) is there since 2026-12-28 ("What one holds" in the next part). INFERRED: props are shown like the
   walls of the plan.
 
 ### Job 110 (Anno 1800), own piece (b): shader path, constants, writers and formulas of blueprint and ghost looks (re-read 2026-12-28, installed exe raw `short`/`code` + shipped shaders extracted today)
@@ -626,6 +627,33 @@ is commented out), `psGhostLines` with (true, false, 6.0, 0.0, 0.25), `GhostFlas
 blocks; in the exe the colour with bit 19 (0x14106676b to 0x141066782), the way of the colour word (0x141caa8cb to 0x141caa8d7) and the
 time (0x141e3bc12). Missing in the formula of the lines: before the colour is multiplied by its alpha come `ApplyUndiscovered` and
 `ApplyScattering` (the haze); Anno 117 has only the first. NOT read again: `psGhostSolid`, its grid, and the outlines.
+
+**What one holds, and the golden glow, as our program draws them (S15, 2026-12-28; read again that day in today's exe and in the
+shipped `ghost.fx`, `functions.fxh` and `functions_lighting_base.fxh`).**
+
+- *Which colour.* `0x140b33f90` colours the object in the hand by what may be done with it: a jump table at `0x140b34254` leads kind 0
+  (forbidden) to `0x140b340e8`, which loads (1, 0.25, 0.25, 1) from `0x14550f460`; `0x141067530` keeps it as 0xAARRGGBB, each number
+  times 255 with what is behind the point cut off (0.25 becomes 63). Kind 4 (allowed) takes the colour away: the object is drawn as it
+  always is. The colour raises bit 31 of the draw flags, and `0x141caa610` (`0x141caaf09`) then draws `GhostSolid` and `GhostLines`
+  **in the place of** the model: the red hologram.
+- *Its body* (`GhostSolid`): first the depth of all of it, without colour; then, where a point is as near,
+  `edge = 1 - dot(way to the camera, normal)`; `rim = (edge^4 * 0.8 + 0.2) * (cloud * 0.05 + 0.03)`; `rgb = colour * 2`;
+  `a = colour.a * rim * colour.a`; laid over with premultiplied alpha. `cloud = (sin(t + 2 x) / 2 + 1/2) * (sin(t + 1.17 y) / 2 + 1/2)`,
+  t the clock in seconds, x and y in the object's own space.
+  `edge` has no upper limit: a face that is seen while its normal looks away glows up to 13 times as strongly. In
+  `residence_tier05_01_lod0.rdm` these are 22 of 5,927 triangles (counted 2026-12-28), the back of the railing on the roof: a bright strip, kept.
+- *Its lines* (`GhostLines`): one pixel wide at every distance; `rgb = colour * 2 * (1 + 128 * sparkle) * (cloud / 2 + 1/2)`, cloud by the
+  place in the world; `sparkle = |2 frac(0.1 t + phase) - 1|^32 * strong`; phase goes from 0 to 1 along a line or back, by whether the number
+  of its second corner is even; `strong = clamp((sin(t + number) / 2 + 1/2)^16 * (length / 2)^8, 0, 1)`: a line shorter than 2 has next to none.
+- *The golden glow* of what is built or upgraded: `texLumi = 0.2 + 0.8 * dot(picture, 0.33)` takes the picture **as it is stored** (the
+  plain sampler), and the light then adds `Glow.rgb * Glow.a * cGlowBrightness` and takes as much from the surface first:
+  `baseColor *= 1 - clamp(Glow.a, 0, 1)` (`functions_lighting_base.fxh:178`).
+- **What our program uses it for:** Show > "Blueprints of the game" > "Planned, then built": it is held in red for four seconds, stands
+  there as it is, and then becomes a plan. `rust/files/src/plans.rs` reads the red at `0x140b340e8` (found again by those bytes),
+  `render/shaders/scene.frag` (`planned`, `planned_effect`) and `plan_lines.vert/.frag` have the formulas. How long it is held is ours.
+- LEFT OUT, by name: the haze (`ApplyScattering`) on body and lines, because our scene has none at all; the pulsing kinds 1, 2, 3 and the
+  green kind 5, because the meaning of the bits 0x8, 0x40, 0x41 and 0x800 that choose them (`0x140b2dfc2`) is UNKNOWN. APPROXIMATE: which
+  number the corners of a line have; the number of the line stands for it, so other lines sparkle than in the game.
 
 **Re-read of the 2026-12-26 section above:** the technique order 0..24 (`ghost.fx`), the kind->techniques map
 `0x141d8c5e0`, the pass order `0x141e3b140`, the plan colour reader `0x1410664a0`, the kind rules of `0x141caa610`,
@@ -1738,6 +1766,16 @@ CLOSE until it is compared with the game. The rest of this section is the state 
 - No picture was rendered or compared for this job; no viewer run.
 
 ## Job 112 (Anno 1800, 2026-12-28, installed exe raw `short`/`code`/`bytes`/`about` + shipped `misc.fx`): the build grid pass (BuildGrid/BuildGridInactive) and GridHighlight — PROVEN unless marked
+
+confirmed 2026-12-28 by `checks`, read again in today's exe: the two float4 of a grid with side = 1 - int(r * -2) (0x141ece8a4 to
+0x141ece8fd), the new record's border colour (0.1, 0.6, 0.1, 1), 3 and 1 (0x141c6aaca to 0x141c6aad4), both divided by 1080
+(0x141ed2dd4, 0x141ed2de8), gamma 2.2 for the colours of the styles and of the border (0x141ed2b7f to 0x141ed2c0c, 0x141ed2d70 to
+0x141ed2d92), the colours of the styles from asset 140577 (0x140b238e6, 0x140b239d5, 0x140b23a42), the setting (0x140b26516); in the
+shipped `misc.fx`: `vsBuildGrid`, the borders and the fill of `gsBuildGrid`, both state blocks. What to know when it is built: the
+thickness counts in clip space, not in pixels. An outer line goes f / 1080 to both sides, so 3.0 is 3 pixels of a picture 1080 high
+where the line lies level; an inner line goes to one side alone, so 1.0 is half a pixel. Along x the same number is wider by the
+picture's width / height. The direction comes from `pos.xy` before the division by w. NOT read again: when the grid is sent
+(0x140b264b0, 0x140b273c0), the order of the passes, the darkening of the screen, and all of GridHighlight.
 
 **Leads checked (2026-12-28, at old lines 74/88 and plan *Known*).** Line 74 confirmed (BuildGrid has two geometry-shader variants) with one correction: `VSOutTerrainLine`/`GSOutTerrainLine` belong to technique `TerrainLine`, not BuildGrid; the two variants are the two techniques `BuildGrid` (gsBuildGrid(true), `misc.fx:1265-1279`) and `BuildGridInactive` (gsBuildGrid(false), `misc.fx:1281-1295`) with `VSOutBuildGrid`/`GSOutBuildGrid` (`misc.fx:705-947`). Line 88 confirmed: `cbMiscBuildGrids` copied as 0xB20 = 2,848 bytes (`41 B8 20 0B 00 00` copies in `0x141ed29d0`, e.g. `0x141ed2ecf`). Plan *Known* "setting BuildGrid read at 0x140226670 into [r15+0x3e]" confirmed with exact store: `0x140226820-0x140226831` inside AccountSettings loader `0x140226670` registers key `BuildGrid` (string 0x145070670) into `[r15+0x3E]`, default 1 (`r9b=1` at `0x140226824`); the build-mode grid controller `0x140b264b0` tests it at `0x140b26512-0x140b2651a` (`mov rax,[rax+0x50]; cmp byte [rax+3Eh],r13b; je 0x140b2738b`) and sends no grid when false. **Viewer use for every address of this job: not used today** (no reference to `misc.fx`, `BuildGrid`, `cbMiscBuildGrids` or `GridHighlight` in `rust/`); the viewer's plain grid is its own.
 

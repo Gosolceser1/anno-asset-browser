@@ -1081,6 +1081,14 @@ UNKNOWN stays, and decides what we may draw: who sets the two conditions of the 
 
 ### Job 114 (Anno 117, 2026-12-28, installed exe raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`properties.xml`/`properties-meta.xml`): who uses `ShortenSailsWhenIdleTime` — PROVEN (no consumer found)
 
+confirmed 2026-12-28 by `checks`, read again in today's exe: the tag goes to +0x38 (0x1428b5eb1, 0x1428b5ebf), the three copies of
++0x740 (0x1428b9c5f, 0x142988c1e, 0x14bbec0c9), the sails' bit 22 and the damage over 200 (0x14231c7ad to 0x14231c7bc), the states 3 and
+2 (0x14231c83d, 0x14231c849), the 2000 of 0x14231c86e, and that the speed sets the ship's wave alone (0x1437fcaaf). Of the 102 reads
+at +0x740 that the search finds in the whole exe, I looked at each one from 0x142c00000 on: the two in the units' code (0x1437e3605,
+0x1437e678f) are the end of a list that begins at +0x738 of another object, most others are places on the stack. One stands in
+protected code (0x1559f707f) and says nothing. NOT looked at: the reads below 0x142c00000, and a read through a pointer to the part
+at +0x708. So "nobody compares it with a time" is INFERRED, not proven.
+
 **Short answer.** `ShortenSailsWhenIdleTime` is parsed into the `UnitFeature > Sequences` sub-record that starts at **`UnitFeature+0x708`**, field **`+0x38` = `UnitFeature+0x740`** (signed 64-bit ms; shipped asset 28044 gives 2500; default 0). No instruction in the readable exe reads that field as a number and no function compares it with a time: the only reads of `+0x740` are three whole-object copies. The other fields of the same sub-record are consumed (`+0x728/+0x730/+0x738` corpse-fade times; `+0x748/+0x74c` `ShipWaveConfig` speed condition), which proves the layout but not a consumer for `ShortenSailsWhenIdleTime`. **Viewer:** `rust/app/src/moving.rs` cannot yet use the game's idle time from this tag; do not hard-code 2500 ms or tie it to the fixed 2000 ms fold as an engine rule until a consumer is proven.
 
 **(a) Object, field, every instruction that reads it.** The UnitFeature value (asset 28044 "Feature Unit") is a 0x8A0-byte (2208 B) property value: factory `0x1429c8720` case at `0x1429d083d` (`B9 A0 08 00 00 mov ecx,8A0h`, `0x1429d0842 call 0x144f1cbf0` allocate, `0x1429d0851 call 0x1428b9670`, ctor `0x14bbe8340`); constructor `0x14bbe8340` (609 B) sets class table `0x14565a8a8` (slot 0 dtor `0x1428b98d0`, slot 1 reader `0x1428b9e80`, slot 3 copy `0x1428b9a00`, slot 8 clone `0x1428bac50`) and zeroes field `+0x740` at `0x14bbe8482` (`48 89 B7 40 07 00 00`). The `Sequences` sub-record at `+0x708` (0x48 B):

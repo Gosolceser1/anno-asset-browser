@@ -627,9 +627,18 @@ impl Scene {
         }
         self.model.scan = scan;
         let is_planned = self.model.goes_on_planned(now);
-        noises::tells(self.model.sounds_planned(now), |_| None);
+        let heard = self.model.sounds_planned(now);
+        let site = self.stuff.as_mut().and_then(|own| own.site.as_mut());
+        let is_dusty = site.is_some_and(|own| {
+            own.comes_with(&heard);
+            own.is_seen(now)
+        });
+        noises::tells(heard, |_| None);
         self.films = self.film.plays();
-        let moves = self.film.step(&mut eye, flight, now) || self.build_up.is_some() || is_planned;
+        let moves = self.film.step(&mut eye, flight, now)
+            || self.build_up.is_some()
+            || is_planned
+            || is_dusty;
         let moves = moves || self.awaits.is_some();
         self.camera.follows(&eye);
         self.looks_for_way();

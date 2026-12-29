@@ -31,11 +31,16 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 - A production building has "at work" and "at rest" in the Animation box, chosen as each game chooses them.
 
+- The shows under "Blueprints of the game" raise the game's own dust when a building site starts, in both games.
+- Anno 1800: what may not stand where it is put shows as the game's red hologram, a body of light with lines and sparkles.
+
 ### Changed
 - The water of objects is lit as each game's own shader does it.
 - In the hologram shows lamps shine only where the building is real already.
 
 - What is mounted on an object plays the object's own sequence and starts nothing where it has none, as both games do: 40 objects of Anno 1800 and 103 of Anno 117 change (the courthouse's crane, the coliseum's spectators).
+
+- The golden glow of a building site: in Anno 117 it leaves the walls their colour, in Anno 1800 it darkens the wall beneath it, each as its game's shader does.
 
 ### Fixed
 - People and animals stay in one piece in the shows and lie on the ground when they fall, also those the game draws larger from afar (the elephant's handler, the slinger, the chariot's horses); the bales on the elephant burst.
@@ -48,6 +53,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Very large buildings are ready sooner: the Hippodrome opens about 9 % sooner (one step of making it took about 0.9 s, now 0.05 s).
 
 ### Known problems
+- "Whirlwind" under Assemble needs about 5.5 ms a picture in 4K and can fall below 160 pictures a second on a large building.
+- Inside the red hologram of one factory of Anno 1800 some orange light is still seen.
 - Sails of Anno 117's ships are not done the game's way yet.
 - 14 crop farms of Anno 117 ship only the border of their fields: their switch is grey.
 - The trees in a work area of Anno 117 are not drawn yet.

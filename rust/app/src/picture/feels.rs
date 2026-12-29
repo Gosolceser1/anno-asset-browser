@@ -180,6 +180,11 @@ impl Scene {
         let wind = self.day.as_mut().and_then(|own| own.wind.as_mut());
         let (lived, hour, wind) = self.model.burns_in(wind);
         found.extend(self.explosions.smoke(lived, hour, wind));
+        if self.wishes.dust
+            && let Some(site) = self.stuff.as_mut().and_then(|own| own.site.as_mut())
+        {
+            found.extend(site.now(self.last.unwrap_or(0.0), (hour, wind)));
+        }
         if let Some((seconds, clock)) = self.slice.burning() {
             found.extend(self.fire.stands(seconds, clock));
         }

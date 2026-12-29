@@ -20,6 +20,7 @@
 - [Which sides of a material are drawn (Claude, 2026-12-27, PROVEN)](#which-sides-of-a-material-are-drawn-claude-2026-12-27-proven)
 - [12. MT_SHADER / CShaderManager (installed exe, 2026-12-27, job 115)](#12-mt_shader--cshadermanager-installed-exe-2026-12-27-job-115)
 - [13. MT_DECAL / terrain: terrain-baked decals (ShaderID 2, decal_terrain.fx), installed exe + shipped data (job 94, 2026-12-27)](#13-mt_decal--terrain-terrain-baked-decals-shaderid-2-decal_terrainfx-installed-exe--shipped-data-job-94-2026-12-27)
+- [Job 113 (Anno 117, 2026-12-28, installed exe raw `short`/`code`/`bytes`/`about` + shipped `misc.fx`): the build grid pass (BuildGrid/BuildGridInactive) and GridHighlight — PROVEN unless marked](#job-113-anno-117-2026-12-28-installed-exe-raw-shortcodebytesabout--shipped-miscfx-the-build-grid-pass-buildgridbuildgridinactive-and-gridhighlight--proven-unless-marked)
 <!-- contents: end -->
 
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/06-SHADERS.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
@@ -987,6 +988,14 @@ confirmed 2026-12-28 by `checks`, read again in the shipped `ghost.fx` and `func
 does); in the exe the white colour and bit 19 (0x142f5382f to 0x142f53869). NOT read again: the writer 0x14257aff0, `psGhostSolid`.
 WRONG, 2026-12-28: `rust/files/src/plans.rs` does not read the tags of Anno 1800 for Anno 117; it reads the white from 0x142f53869.
 
+**The golden glow of what is built or upgraded, as our program draws it (S15, 2026-12-28; read again that day in the shipped `ghost.fx`
+and `functions_lighting_base.fxh` of Anno 117).** `texLumi = 0.2 + 0.8 * dot(picture, 0.33)` takes the picture **in linear light**
+(`SAMPLE_BINDLESS_TEXTURE2D_UPSCALED_SRGB` in `psDiffuseHighlight` and `psUpgrade`), and the light only adds
+`Glow.rgb * Glow.a * cGlowBrightness` (`functions_lighting_base.fxh:308`): nothing is taken from the surface. Anno 1800 does both the
+other way. Our program: `render/shaders/scene.frag` (`planned_effect`), Show > "Blueprints of the game"; until 2026-12-28 it took the stored
+picture here too, and the glow was too strong on all but white walls. How Anno 117 shows an object in the hand while one places it is
+UNKNOWN: our show has none of it there, and nothing stands in for it.
+
 **Re-read of the 2026-12-26 section above:** the technique list 0..24 (`ghost.fx`), kind->techniques `0x14257adb0`, the
 kind rules of `0x1424bbd80`/`0x1424bb7b0`, the 0xFFFFFFFF plan colour, the durations, the line thresholds and the
 "Ghost Transparent only" rule are confirmed today; additions and exact shader formulas follow.
@@ -1520,6 +1529,15 @@ Examples (all `<Common [TerrainDecal]>`, ShaderID 2):
 - **Not cross-checked:** Anno 1800 terrain baking was not touched (separate game/exe; no rule reused).
 
 ## Job 113 (Anno 117, 2026-12-28, installed exe raw `short`/`code`/`bytes`/`about` + shipped `misc.fx`): the build grid pass (BuildGrid/BuildGridInactive) and GridHighlight — PROVEN unless marked
+
+confirmed 2026-12-28 by `checks`, read again in today's exe: the two float4 of a grid (0x14261c12c to 0x14261c175), gamma 2.2
+(0x1426202c6 to 0x142620354, 0x14262050c to 0x142620532), both thicknesses / 1080 and `cIsDiagonal` (0x14262055d to 0x142620583), 2864
+bytes (0x142620673), side * side * 4 points (0x142620778), the colours of the styles from asset 140577 (0x1434f31e3, 0x1434f3334,
+0x1434f33a1), the darkening 0.4 (0x14ae666be) while a grid is there and else 1 (0x1425bb0a3 to 0x1425bb0dc); in the shipped `misc.fx`
+of Anno 117: `vsBuildGrid` with its neighbours, which edges are drawn, `psBuildGrid`, the state block `sbBuildGrid`. A border stands here
+also between two tiles of different style, in Anno 1800 only at the edge of the circle. The thickness counts in clip space here too:
+what 3.0 and 1.0 mean in pixels stands at job 112, but for Anno 117 no default of the record is known. NOT read again: when the grid
+is sent (0x1434f70d0), the picture of each style (0x1422f0230), the format of the tile texture, and all of GridHighlight.
 
 **Lead checked (2026-12-28).** Plan *Known* "account setting BuildGrid (asset 21334) read at 0x143abc180" → **WRONG, 2026-12-28**: in Anno 117 `0x143abc180` (4850 B; called at `0x143ace419` inside the startup VM/Lua registration `0x143acd230`) is a VM binding/registration function; there is no `[r15+0x3e]` store and the renderer never reads the setting. It binds the name `BuildGrid` (string 0x1455838f8) to script/VM index 14 (`mov ecx,0Eh; mov [rbp+38h],cx; lea r8,[rbp+38h]; lea rdx,[0x1455838f8 "BuildGrid"]; call 0x143ae8a90` at `0x143abca15..`); same class: `BuildGridDisplay` 0x1439eb4a0, `BuildGridEnabled` 0x144430420, `DefaultBuildGridEnabled` 0x144402140. Shipped: `assets.xml` line 1483421 asset 21334 "AccountSettings" > Settings > `BuildGrid` (template AccountSettingInt); `datasets.xml` line 23888. Whether game scripts suppress grid render objects when the setting is off is script-side → **UNKNOWN** (no C++ literal read; only `0x143abc180` takes the string). **Job 104 lead "straight and slanted grid"** confirmed in this pass: grid record byte `+0x18` = `cIsDiagonal` (cb +0xB20) selects the drawn border edges (`misc.fx:840`: `!cIsDiagonal` draws edge i=1, `cIsDiagonal` draws i=0 and i=2); which of the build-mode object's two grids (+0x448/+0x44c) is straight or slanted is still **UNKNOWN**. **Viewer use: not used today** (no reference to `misc.fx`, `BuildGrid`, `cbMiscBuildGrids`, `GridHighlight` in `rust/`).
 
