@@ -487,6 +487,14 @@ struct DepthPass<'a> {
     bones: &'a Bones,
     rounds: &'a [Round],
     frame: &'a Frame<'a>,
+    /// What one part of the sun's map has drawn: the others draw the same.
+    given: Option<Given>,
+}
+
+/// The commands of all rounds, which the table has taken, and the runs of each round among them: a block and where.
+struct Given {
+    commands: Vec<Command>,
+    rounds: Vec<Vec<(usize, Range<usize>)>>,
 }
 
 fn depth_pass<'a>(
@@ -508,7 +516,7 @@ fn depth_pass<'a>(
             none.insert(things.early.take(gl, own)?)
         }
     };
-    Ok(DepthPass { gl, program, things, bones, rounds, frame })
+    Ok(DepthPass { gl, program, things, bones, rounds, frame, given: None })
 }
 
 /// Those of the depth pass, vertex and fragment: what is begun early has to be what the first shadow asks for.
@@ -798,7 +806,7 @@ impl DepthPass<'_> {
         faces_of_lamps: Option<(&[(Settings, Sees)], Option<&Reach>)>,
     ) {
         self.begin(into, light.as_ref(), faces);
-        let Self { gl, program, things, rounds, .. } = self;
+        let Self { gl, program, things, rounds, given, .. } = self;
         let Things { mesh, blocks, materials, alike, table, .. } = *things;
         let same = if faces { &alike.looks } else { &alike.shapes };
         let mut shown: Vec<usize> = Vec::new();
@@ -819,11 +827,56 @@ impl DepthPass<'_> {
         let nothing = [Settings::new()];
         let once = faces_of_lamps.is_none().then_some(&nothing).into_iter().flatten();
         let times_of = || once.clone().chain(times.iter().map(|own| &own.0));
-        for round in rounds::all(rounds) {
-            rounds::begin(gl, round, things.cuts);
-            shown.clear();
+        let shows = |round: Option<&Round>, shown: &mut Vec<usize>| {
             let draws = |at: &usize| round.is_none_or(|own| own.draws(&blocks[*at].corners));
+            shown.clear();
             shown.extend(order.iter().copied().filter(draws));
+        };
+        let known = given.take();
+        if let (Some(table), None) = (table, reach) {
+            // All rounds are given to the card at once: a show has up to 22, and the sun's map 4 parts.
+            let is_part = light.as_ref().is_some_and(|own| own.part.is_some());
+            let own = if let Some(own) = known.filter(|_| is_part) {
+                table.again(gl);
+                own
+            } else {
+                let mut own = Given { commands: Vec::new(), rounds: Vec::new() };
+                for round in rounds::all(rounds) {
+                    shows(round, &mut shown);
+                    let runs =
+                        || shown.chunk_by(|&a, &b| hides(a) == hides(b) && gone(a) == gone(b) && ripples(a) == ripples(b));
+                    let (commands, ends) = things.commands(runs(), light.is_some());
+                    let mut begins = own.commands.len();
+                    let ends = ends.iter().map(|end| own.commands.len() + end);
+                    let ranges = ends.map(|end| std::mem::replace(&mut begins, end)..end);
+                    own.rounds.push(runs().map(|run| run[0]).zip(ranges).collect());
+                    own.commands.extend(commands);
+                }
+                table.take(gl, &own.commands);
+                own
+            };
+            for (round, runs) in rounds::all(rounds).zip(&own.rounds) {
+                rounds::begin(gl, round, things.cuts);
+                for time in times_of() {
+                    program.set(gl, time);
+                    for (at, range) in runs {
+                        cull(gl, hides(*at));
+                        program.set_one(gl, "u_part_gone", &one(gone(*at)));
+                        let sheet = ripples(*at);
+                        if sheet != rippled_now {
+                            rippled::bind(gl, program, sheet.map(|own| &materials[own]));
+                            rippled_now = sheet;
+                        }
+                        table.draw(gl, mesh, &own.commands, range.clone(), &mut bound);
+                    }
+                }
+                cull(gl, false);
+            }
+            *given = Some(own).filter(|_| is_part);
+        }
+        for round in rounds::all(rounds).filter(|_| table.is_none() || reach.is_some()) {
+            rounds::begin(gl, round, things.cuts);
+            shows(round, &mut shown);
             if let (Some(table), Some(reach)) = (table, reach) {
                 let (mut commands, mut ends) = (Vec::new(), Vec::new());
                 let fading = || shown.chunk_by(|&a, &b| gone(a) == gone(b));
@@ -847,32 +900,6 @@ impl DepthPass<'_> {
                     }
                 }
                 program.set_one(gl, "u_part_gone", &one(0.0));
-                continue;
-            }
-            if let Some(table) = table {
-                let runs = || {
-                    shown.chunk_by(|&a, &b| {
-                        hides(a) == hides(b) && gone(a) == gone(b) && ripples(a) == ripples(b)
-                    })
-                };
-                let (commands, ends) = things.commands(runs(), light.is_some());
-                table.take(gl, &commands);
-                for time in times_of() {
-                    program.set(gl, time);
-                    let mut begins = 0;
-                    for (run, &end) in runs().zip(&ends) {
-                        cull(gl, hides(run[0]));
-                        program.set_one(gl, "u_part_gone", &one(gone(run[0])));
-                        let sheet = ripples(run[0]);
-                        if sheet != rippled_now {
-                            rippled::bind(gl, program, sheet.map(|own| &materials[own]));
-                            rippled_now = sheet;
-                        }
-                        table.draw(gl, mesh, &commands, begins..end, &mut bound);
-                        begins = end;
-                    }
-                }
-                cull(gl, false);
                 continue;
             }
             let same = |at: usize| same[blocks[at].material];
@@ -1954,7 +1981,7 @@ impl Renderer {
         unsafe { (gl.glUseProgram)(program.id) };
         program.set_one(gl, "u_to_eye", &Value::Floats(4, eye));
         let (bones, rounds) = (&self.bones, &self.rounds[..]);
-        let mut pass = DepthPass { gl, program, things, bones, rounds, frame };
+        let mut pass = DepthPass { gl, program, things, bones, rounds, frame, given: None };
         pass.run(&order, &times(projection, view), None, true, None);
         Ok(())
     }
