@@ -1,10 +1,11 @@
 //! The ground that a building or a module takes on the grid of the game, and what its asset says of
-//! where it may stand. Both games, each by its own files; nothing here is read in an exe.
+//! where it may stand. Both games, each by its own files. From an exe there is only how Anno 1800
+//! lays its grid (`work_area::grid_1800`), also under corners that lie on no grid.
 //!
 //! The shape is `BuildBlocker` of the .ifo beside the .cfg (`markers`): one or more outlines around
 //! the middle of the piece, a tile being 1 x 1. A tile is taken when its middle lies inside. The
 //! middle of a piece lies on a line between tiles or on the middle of one, for x and z apart
-//! (`work_area::is_whole`), and so its tiles are told by their middles, from that of the piece.
+//! (`work_area::on_lines`), and so its tiles are told by their middles, from that of the piece.
 //!
 //! Turned by `Direction` d, a point (x, z) comes to (x cos d - z sin d, x sin d + z cos d): so
 //! `layouts` has it for both games. That it holds for the tiles too is tested with every farm that
@@ -28,7 +29,7 @@ use crate::inherited::{Assets, defaults};
 use crate::markers::{BUILDS, Markers};
 use crate::modules::Part;
 use crate::whole_building::{Spots, Stand};
-use crate::work_area::is_whole;
+use crate::work_area::{grid_1800, on_lines};
 
 const TAGS: &[u8] = b"<Building>\n<Building />\n<Blocking>\n<Blocking />";
 
@@ -53,32 +54,53 @@ fn is_in(outline: &[[f64; 2]], [x, z]: [f64; 2]) -> bool {
     past.count() % 2 == 1
 }
 
+/// The same as Anno 1800 asks it (0x141fbdf73 to 0x141fbdff9, read 2026-12-29): a middle that lies
+/// on the outline itself is inside at the higher x and z, and outside at the lower ones. That
+/// happens only with corners on no grid and with slanted sides.
+fn is_in_1800(outline: &[[f64; 2]], [x, z]: [f64; 2]) -> bool {
+    let ends = outline.iter().zip(outline.iter().cycle().skip(1));
+    let past = ends.filter(|&(&[ax, az], &[bx, bz])| {
+        (az >= z) != (bz >= z) && ax + (z - az) / (bz - az) * (bx - ax) >= x
+    });
+    past.count() % 2 == 1
+}
+
 fn area(outline: &[[f64; 2]]) -> f64 {
     let ends = outline.iter().zip(outline.iter().cycle().skip(1));
     ends.map(|([ax, az], [bx, bz])| ax * bz - bx * az).sum::<f64>().abs() / 2.0
 }
 
 impl Ground {
-    /// None: the .ifo beside the *cfg* names no ground, or one that lies on no grid.
+    /// None: the .ifo beside the *cfg* names no ground, or in Anno 117 one that lies on no grid.
     pub fn read(cfg: &str, game: &Game) -> Option<Self> {
-        Self::of(&Markers::read(cfg, game))
+        Self::of(&Markers::read(cfg, game), game.which)
     }
 
-    pub fn of(markers: &Markers) -> Option<Self> {
-        let is_on_line = is_whole(markers)?;
+    pub fn of(markers: &Markers, which: Which) -> Option<Self> {
+        let is_on_line = on_lines(markers, which)?;
+        let grid = if which == Which::Anno1800 { Some(grid_1800(markers)?) } else { None };
         let outlines: Vec<Vec<[f64; 2]>> =
             markers.of_kind(BUILDS).filter(|own| area(own) > 0.0).cloned().collect();
         let (mut tiles, mut is_exact) = (Vec::<[f64; 2]>::new(), true);
         for own in &outlines {
             let ends = |axis: usize| {
+                if let Some(grid) = grid {
+                    let (from, count) = grid[axis];
+                    return (0..count).map(|own| own as f64 + from + 0.5).collect::<Vec<_>>();
+                }
                 let all = own.iter().map(|own| own[axis]);
                 let least = all.clone().fold(f64::INFINITY, f64::min);
                 let first = if is_on_line[axis] { 0.5 } else { 0.0 };
                 let most = all.fold(f64::NEG_INFINITY, f64::max);
                 let from = (least - first).ceil() as i64;
-                (from..).map(move |own| own as f64 + first).take_while(move |own| *own < most)
+                (from..)
+                    .map(move |own| own as f64 + first)
+                    .take_while(move |own| *own < most)
+                    .collect()
             };
-            let all = ends(0).flat_map(|x| ends(1).map(move |z| [x, z]));
+            let (along, up) = (ends(0), ends(1));
+            let all = along.iter().flat_map(|x| up.iter().map(move |z| [*x, *z]));
+            let is_in = if grid.is_some() { is_in_1800 } else { is_in };
             let its: Vec<[f64; 2]> = all.filter(|place| is_in(own, *place)).collect();
             let straight = own.iter().zip(own.iter().cycle().skip(1));
             is_exact &= straight.into_iter().all(|(a, b)| a[0] == b[0] || a[1] == b[1])
@@ -233,7 +255,28 @@ mod tests {
 
     fn ground(outlines: &[&[[f64; 2]]]) -> Option<Ground> {
         let outlines = outlines.iter().map(|own| (BUILDS, own.to_vec())).collect();
-        Ground::of(&Markers { outlines, ..Markers::default() })
+        let markers = Markers { outlines, ..Markers::default() };
+        let all = [Which::Anno1800, Which::Anno117].map(|own| Ground::of(&markers, own));
+        assert_eq!(all[0], all[1]);
+        all[0].clone()
+    }
+
+    #[test]
+    fn anno_1800_takes_ground_on_no_grid() {
+        let of = |outline: &[[f64; 2]], which| {
+            let outlines = vec![(BUILDS, outline.to_vec())];
+            Ground::of(&Markers { outlines, ..Markers::default() }, which)
+        };
+        let wharf = [[-3.5, 3.0], [3.5, 3.0], [3.5, -2.911098], [-3.5, -3.0]];
+        let own = of(&wharf, Which::Anno1800).unwrap();
+        assert_eq!((own.tiles.len(), own.is_on_line, own.is_exact), (42, [false, true], false));
+        assert_eq!((own.tiles[0], own.tiles[41]), ([-3.0, -2.5], [3.0, 2.5]));
+        assert_eq!(of(&wharf, Which::Anno117), None);
+        // The middle of the last tile lies on the line: inside at the higher end, not at the lower.
+        let half = [[-2.0, -1.0], [1.5, -1.0], [1.5, 1.5], [-2.0, 1.5]];
+        let own = of(&half, Which::Anno1800).unwrap();
+        assert_eq!((own.tiles.len(), own.tiles[11]), (12, [1.5, 1.5]));
+        assert!(is_in_1800(&half, [1.5, 0.0]) && !is_in_1800(&half, [-2.0, 0.0]));
     }
 
     #[test]
@@ -247,9 +290,60 @@ mod tests {
             &[[0.0, 0.0], [2.0, 0.0], [2.0, 1.0], [1.0, 1.0], [1.0, 2.0], [0.0, 2.0]];
         let own = ground(&[angle, &[[0.0, 0.0], [2.0, 0.0], [2.0, 2.0], [0.0, 2.0]]]).unwrap();
         assert_eq!((own.tiles.len(), own.is_exact), (4, true));
-        let slanted = ground(&[&[[0.0, 0.0], [2.0, 0.0], [0.0, 2.0]]]).unwrap();
-        assert!(!slanted.is_exact);
-        assert_eq!((ground(&[]), ground(&[&[[0.0, 0.0], [0.3, 0.0], [0.3, 1.0]]])), (None, None));
+        // Its slanted side goes through the middle of two tiles: they are in it in Anno 1800 alone.
+        let outlines = vec![(BUILDS, vec![[0.0, 0.0], [2.0, 0.0], [0.0, 2.0]])];
+        let slanted = Markers { outlines, ..Markers::default() };
+        let of = |which| Ground::of(&slanted, which).map(|own| (own.tiles.len(), own.is_exact));
+        assert_eq!([of(Which::Anno1800), of(Which::Anno117)], [Some((3, false)), Some((1, false))]);
+        assert_eq!(ground(&[]), None);
+    }
+
+    /// What had tiles keeps them, and what lies on no grid has some now.
+    #[test]
+    #[ignore = "needs the installed games: ANNO_GAMES"]
+    fn all_ground_of_anno_1800_has_tiles() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(Path::new(folder)).unwrap();
+            if game.which != Which::Anno1800 {
+                continue;
+            }
+            let (mut same, mut other, mut new, mut none) = (0, Vec::new(), Vec::new(), Vec::new());
+            for cfg in game.names().filter(|own| own.ends_with(".cfg")) {
+                let markers = Markers::read(cfg, &game);
+                if markers.of_kind(BUILDS).next().is_none() {
+                    continue;
+                }
+                let sorted = |which| {
+                    let own = Ground::of(&markers, which)?;
+                    let mut tiles = own.tiles;
+                    tiles.sort_by(|one, other| {
+                        one[0].total_cmp(&other[0]).then(one[1].total_cmp(&other[1]))
+                    });
+                    Some((tiles, own.is_on_line))
+                };
+                match (sorted(Which::Anno117), sorted(Which::Anno1800)) {
+                    (Some(old), Some(own)) if old == own => same += 1,
+                    (Some(old), own) => other.push((cfg, old.0.len(), own.map(|own| own.0.len()))),
+                    (None, Some(own)) => new.push((cfg, own.0.len())),
+                    (None, None) => none.push(cfg),
+                }
+            }
+            println!(
+                "GROUND {same} as before, {} other, {} new, {} none",
+                other.len(),
+                new.len(),
+                none.len()
+            );
+            other.iter().for_each(|own| println!("OTHER {own:?}"));
+            new.iter().for_each(|own| println!("NEW {own:?}"));
+            none.iter()
+                .for_each(|own| println!("NONE {own} {:?}", Markers::read(own, &game).outlines));
+            assert!(
+                other.is_empty()
+                    && same > 1000
+                    && new.iter().any(|own| own.0.ends_with("/harbor_main_01.cfg"))
+            );
+        }
     }
 
     #[test]

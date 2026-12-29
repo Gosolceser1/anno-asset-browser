@@ -1125,7 +1125,7 @@ gives for the tile. In this order, the first that fits decides:
   1. outside the island's grid, or on ground of another area id than the current one: refused (0x143728474 to 0x143728525);
   2. bit 0 without F and M, bit 3 without W, bit 10 unless the type is Embankment (5), bit 11 always: refused (0x143728579 to
      0x1437285a4); none of the bits 0, 3 and 10 set: refused too (0x1437285ac to 0x1437285b6);
-  3. type Beehive (3) on a tile whose flags have bit 8 goes its own way (0x1437286a4 to 0x1437289a7, not followed);
+  3. type Beehive (3) on a tile whose flags have bit 8 goes its own way (0x1437286a4 to 0x1437289a7; followed 2026-12-29: `assets-and-packages.md`, "Fields that are a meadow for the bees");
   4. any other flag of an object on the tile: refused (0x143728764);
   5. type Marsh (4) without F, or bit 3, or bit 10, or both F and M: free (0x143728772 to 0x14372879a);
   6. a tile that is in neither of the two sets of tiles, the bit map +0xa8 and the list +0xb0 of the world's part it is given

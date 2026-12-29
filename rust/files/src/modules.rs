@@ -15,7 +15,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::catalogue::sources;
-use crate::field_looks_1800::Built;
+use crate::field_looks::Built;
 use crate::cfg::{Node, resolved};
 use crate::game::{Game, Which};
 use crate::inherited::{Assets, default, defaults, usual};
@@ -49,7 +49,7 @@ pub struct Module {
     pub becomes: Vec<i64>,
     /// It is not among those that are chosen to be built (`ConstructionOptions`): it is added once.
     pub is_added: bool,
-    /// Anno 1800: how it is built, for its looks and turns (`field_looks_1800`).
+    /// How it is built, for its looks and turns (`field_looks`).
     pub built: Built,
 }
 
@@ -138,22 +138,24 @@ fn pieces(folder: &str, game: &Game) -> Vec<String> {
 /// What is asked of every module.
 struct Says {
     module: Part,
-    /// Anno 1800, with the lists of what a player goes through with the key for the next look.
-    building: Option<(Part, Vec<Vec<i64>>)>,
+    building: Part,
+    /// Anno 1800: the lists of what a player goes through with the key for the next look.
+    lists: Vec<Vec<i64>>,
 }
 
 impl Says {
     fn new(game: &Game, all: &Node, assets: &mut Assets) -> Result<Self, String> {
         let module = Part::new(MODULE, game, all)?;
+        let building = Part::new("building", game, all)?;
         if game.which != Which::Anno1800 {
-            return Ok(Self { module, building: None });
+            return Ok(Self { module, building, lists: Vec::new() });
         }
         let lists = assets.node(BUILD_MODE).and_then(|own| {
             let own = down(own, &["values", "buildmodefeature", "guidvariationlists"])?;
             Some(own.children.iter().map(|own| numbers(Some(own), "guid")).collect())
         });
         let lists = lists.ok_or("the lists of what is built instead are not readable")?;
-        Ok(Self { module, building: Some((Part::new("building", game, all)?, lists)) })
+        Ok(Self { module, building, lists })
     }
 }
 
@@ -161,10 +163,8 @@ fn module(assets: &mut Assets, guid: i64, says: &Says, game: &Game) -> Module {
     let line = assets.line(guid);
     let own = says.module.of(assets, &line);
     let kind = own.as_ref().map(|own| own.value(KIND).trim().to_lowercase());
-    let built = says.building.as_ref().map(|(building, lists)| {
-        Built::of(building.of(assets, &line).as_ref(), own.as_ref(), lists, guid)
-    });
-    let built = built.unwrap_or_default();
+    let building = says.building.of(assets, &line);
+    let built = Built::of(game.which, building.as_ref(), own.as_ref(), &says.lists, guid);
     let looks = assets.looks(&line).into_iter().next().unwrap_or_default();
     let named = looks.iter().filter(|own| !own.is_empty()).cloned();
     let (mut files, lost): (Vec<_>, Vec<_>) = named.partition(|own| game.has(own));
