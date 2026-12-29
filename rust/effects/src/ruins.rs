@@ -358,7 +358,7 @@ mod tests {
             blocks: &blocks,
             triangles: 100,
             storeys: 1,
-            people: &BTreeSet::new(),
+            spared: &BTreeSet::new(),
             size: 10.0,
         };
         let when = When { opens: Some(3.0), ..When::default() };

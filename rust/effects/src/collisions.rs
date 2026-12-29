@@ -754,7 +754,7 @@ mod tests {
             blocks: &blocks,
             triangles: 100,
             storeys: 1,
-            people: &none,
+            spared: &none,
             size: whole.diagonal(),
         };
         let breaks = Breaks::of_apart(&show, &all, &stone);
