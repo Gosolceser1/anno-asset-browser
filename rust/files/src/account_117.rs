@@ -104,6 +104,11 @@ impl Account {
         self.numbers.len()
     }
 
+    /// Where the accounts are below the documents, and how the file of each is called.
+    pub(crate) fn names(&self) -> (&Path, &str) {
+        (&self.folder, &self.file)
+    }
+
     /// Where the accounts are below the *documents*.
     pub fn place(&self, documents: &Path) -> PathBuf {
         documents.join(&self.folder)

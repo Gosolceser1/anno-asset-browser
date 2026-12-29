@@ -276,7 +276,11 @@ borders of the drawn fields.
 - FOUND IN THE DATA, not in the exe: a building tells its modules in `ModuleOwner/BinArray` as steps from one object number to the next (less 1;
   the last entry is none). All 612 modules of `scenario03_l_04` with the part `BuildingModule` and all 1,353 of the cities are named that way, none twice, and no number leads nowhere.
 - `Direction` against `Mesh/Orientation`: the same turn for all 22,920 upright objects of the maps of Anno 1800 and all 259,436 of Anno 117.
-- INFERRED: `Variation` is the place in the list of looks (none is larger than its list); `Dir` of a stamp turns as `Direction` does.
+- `Variation` is the place in the asset's list of looks, from 0. The function that gives an asset its look takes that entry; a number past the end
+  counts on from the start: place = `Variation` modulo the number of looks (unsigned). Anno 1800 0x140ca60e0 (at 0x140ca618e), Anno 117 0x143794ac0 (at
+  0x143794b51), jobs 96 (e) and 97 (e), confirmed 2026-12-28. `layouts.rs` uses it to say which `.cfg` stands there; it reads nothing of this in the exe.
+  Found again: Anno 1800 in the getter of `Object/Variations`, property 345; Anno 117 property 409. A skin has a list of its own, without the modulo.
+- INFERRED: `Dir` of a stamp turns as `Direction` does. Job 96 (f) says so (0x140b453e0); that function was not read again.
 - NOT KNOWN: which quarter of a tile each of its four bits is, and which pieces the game puts into a drawn field (job 97). The 6 cattle modules of
   `scenario03_storyisland_04` name no building and no building names them, so they are left out.
 
@@ -290,8 +294,21 @@ was made for the cities of Anno 117, and gives the same `Layout`s. Nothing in th
 - Anno 117, 4 small saves: no building with modules in them. Only the shipped cities show that this works for Anno 117.
 - A save holds the buildings of all who play in it. Whose a building is, is not told; nobody has looked for it.
 - No palace, zoo or museum was in these saves: not seen yet, though they name modules in the same way (`ModuleOwner`).
-- NOT done: finding the saves by itself (they lie below `accounts` in the folder that each game has in the user's documents), and choosing among
-  several layouts of one building.
+- Which saves the games ship: Anno 117 the three of its benchmark (`data/script/benchmark/*.a8s`, 5 to 8 MB, 761 buildings with modules, what `Layouts` has
+  today); Anno 1800 none, only the maps with finished islands.
+- NOT done: choosing among several layouts of one building.
+
+**Where the saves lie (F36a, 2026-12-28).** `Saves::read(game)` in `rust/files/src/saves.rs` takes the names from the exe of each game, and `all(documents)` lists what
+is there, with name, time and size, the newest first. Without one of the names it is None: NOT FOUND, and the window has to let the player choose a file.
+
+- Both games: `<documents>/<the game>/accounts/<account>/<profile>/<name>`, ending `.a7s` in Anno 1800 and `.a8s` in Anno 117. The file `accountdata`
+  beside the profiles has the same ending and is no save.
+- Anno 1800: 0x140a70e20 puts the folder of an account together (`accounts` at 0x140a70f64); 0x140a70cd0 names the account's own file (`accountdata` at
+  0x140a70d05, `.a7s` at 0x140a70d1a); the game's folder is the one of engine.ini (0x140a71800).
+- Anno 117: 0x143214560 names the game's folder, 0x143214830 puts `accounts` in; 0x1431143f0 makes the list of saves: it looks for the ending in that folder.
+- Found again by the texts `accounts` and `accountdata`. Our program reads all these names in the exe at run time and types none.
+- CHECKED on this computer: 29 and 4 saves found, as many as there are, in 1 ms. What a save holds takes 0.8 s to read in Anno 1800, so never in the thread
+  of the window, and one after the other.
 
 ## Which ground a building works on, and its trees (F33, 2026-12-28)
 

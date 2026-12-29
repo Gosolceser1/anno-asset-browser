@@ -141,6 +141,7 @@ pub mod regions;
 pub mod ripples_117;
 pub mod ruins;
 pub mod samples;
+pub mod saves;
 pub mod scenarios_1800;
 pub mod scene;
 pub mod sequence;

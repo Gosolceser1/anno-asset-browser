@@ -18,8 +18,9 @@
 //! cos(d/2)). That holds for every upright object of the maps that has both, in each game on its
 //! own (the test counts them); the stamps have `Dir` alone, taken as the same (INFERRED).
 //!
-//! `Variation` is taken as the place in the list of looks of the asset (INFERRED: no number in any
-//! layout is larger than its list).
+//! `Variation` is the place in the list of looks of the asset, from 0. Who asks an asset for its
+//! look takes that entry, and with a number past the end the rest of dividing by their count: Anno
+//! 1800 0x140ca60e0, Anno 117 0x143794ac0 (read 2026-12-28). No layout has a number past the end.
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::OnceLock;
