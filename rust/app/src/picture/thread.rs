@@ -7,6 +7,7 @@ use std::time::Instant;
 
 use anno_effects::film_camera::Eye;
 
+use crate::desk::plot::Plot;
 use crate::card::CARD;
 use crate::choice::{Held, Picked};
 use crate::clock;
@@ -67,6 +68,8 @@ pub enum Timed {
     Gone(bool),
     /// That object of the scene was pulled so far, in x and z.
     Pulled(usize, [f64; 2]),
+    /// What is laid around the building, and what is said of the piece at the mouse.
+    Plot(crate::desk::plot::Shown),
 }
 
 /// Draws until the window is to be closed, one model after the other.
@@ -88,7 +91,7 @@ pub fn run(
     let mut wanted = crate::told("--show").next();
     let (mut seen, mut kept, mut speed) = (None, Kept::NOTHING, None);
     let mut slice = SliceTool::default();
-    let mut surprises = Surprises::default();
+    let (mut surprises, mut plot) = (Surprises::default(), None);
     loop {
         let is_own = next.is_own();
         match shows(
@@ -96,7 +99,7 @@ pub fn run(
             (told, &mut later),
             next,
             wanted.take(),
-            (&mut waits, &mut wishes, &mut seen, &mut kept, &mut speed, &mut slice, &mut surprises),
+            (&mut waits, &mut wishes, &mut seen, &mut kept, &mut speed, &mut slice, &mut surprises, &mut plot),
             (&says, &measured, &picked, &opened, &timed),
         ) {
             Ok(Some(own)) => next = own,
@@ -116,7 +119,7 @@ fn shows(
     (told, later): (&Receiver<Told>, &mut Vec<Told>),
     next: Wanted,
     show: Option<String>,
-    (waits, wishes, seen, kept, speed, slice, surprises): (
+    (waits, wishes, seen, kept, speed, slice, surprises, plot): (
         &mut VSync,
         &mut Wishes,
         &mut Option<Before>,
@@ -124,6 +127,7 @@ fn shows(
         &mut Option<Speed>,
         &mut SliceTool,
         &mut Surprises,
+        &mut Option<Plot>,
     ),
     (says, measured, picked, opened, timed): (
         &impl Fn(String),
@@ -162,6 +166,7 @@ fn shows(
     }
     scene.holds_again(*kept, before.map(|own| own.marks).unwrap_or_default());
     scene.slice = *slice;
+    scene.laying = plot.take();
     opened(scene.opening.now);
     let begins = Instant::now();
     if show.is_none() && is_new && wishes.surprises {
@@ -256,6 +261,7 @@ fn shows(
                 });
                 *kept = scene.opening.keeps(is_same);
                 *slice = if is_same { scene.slice } else { SliceTool::default() };
+                *plot = scene.laying.take().filter(|_| is_same);
                 if matches!(next, Wanted::Made(_)) {
                     Ready { card, scene, about }.goes();
                 }
@@ -316,6 +322,10 @@ fn shows(
                     Told::Skips => scene.skips(),
                     Told::Slices(own) => {
                         scene.slices(own);
+                        true
+                    }
+                    Told::Plots(own) => {
+                        scene.plots(own);
                         true
                     }
                     Told::Part(own) => {
@@ -432,6 +442,8 @@ fn shows(
                 scene.markers = ifo_lines::lines(&scene.ifo, scene.side, None); // one at a time
             }
             scene.told.take().into_iter().for_each(picked);
+            let laid = scene.laying.as_mut().and_then(Plot::news);
+            laid.into_iter().for_each(|own| timed(Timed::Plot(own)));
             scene.piece.take().into_iter().for_each(|own| timed(Timed::About(own)));
             let is_gone = scene.model.is_gone();
             if gone.replace(is_gone) != Some(is_gone) {

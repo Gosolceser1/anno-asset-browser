@@ -82,6 +82,8 @@ pub enum Sees {
     Modules(bool),
     /// The building stands with the ground that it works on; one of the two at a time.
     Area(bool),
+    /// A building with the modules that the user laid.
+    Laid(bool),
     /// Anno 1800: the windows shine as those of a building that has electricity.
     Electric(bool),
     /// Walls are seen from behind too, as the games do not show them.
@@ -172,6 +174,7 @@ pub struct Wishes {
     pub modules: bool,
     /// Where the building has a work area (`desk::farms::Ground`).
     pub area: bool,
+    pub laid: bool,
     pub inside: bool,
     pub bones: bool,
     pub markers: bool,
@@ -205,6 +208,7 @@ impl Default for Wishes {
             electric: false,
             modules: false,
             area: false,
+            laid: false,
             inside: true,
             bones: false,
             markers: false,
@@ -240,9 +244,9 @@ impl Wishes {
         self.lamps[usize::from(self.in_game)]
     }
 
-    pub fn take(&mut self, own: Sees) {
+    pub fn take(&mut self, sees: Sees) {
         let of_game = &mut self.of_game[usize::from(self.in_game)];
-        match own {
+        match sees {
             Sees::InGame(own) => self.in_game = own,
             Sees::Game(time) => (*of_game, self.time) = (true, time),
             Sees::Studio(name) => (*of_game, self.studio) = (false, name),
@@ -258,8 +262,17 @@ impl Wishes {
             Sees::Sides(own) => self.sides = own,
             Sees::FixedSun(own) => self.fixed_sun = own,
             Sees::Electric(own) => self.electric = own,
-            Sees::Modules(own) => (self.modules, self.area) = (own, self.area && !own),
-            Sees::Area(own) => (self.modules, self.area) = (self.modules && !own, own),
+            // One of the three at a time.
+            Sees::Modules(own) | Sees::Area(own) | Sees::Laid(own) => {
+                let was = [self.modules, self.area, self.laid];
+                let at = match sees {
+                    Sees::Modules(_) => 0,
+                    Sees::Area(_) => 1,
+                    _ => 2,
+                };
+                let now = |one| if one == at { own } else { was[one] && !own };
+                [self.modules, self.area, self.laid] = [0, 1, 2].map(now);
+            }
             Sees::Inside(own) => self.inside = own,
             Sees::Bones(own) => self.bones = own,
             Sees::Markers(own) => self.markers = own,

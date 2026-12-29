@@ -225,6 +225,8 @@ pub enum Told {
     Goes(f64),
     /// It stands still, so many pictures of 1/30 second further on, or back.
     Frames(i32),
+    /// The tiles on which the user lays the modules of a building.
+    Plots(desk::plot::Plots),
     /// What the user does with parts of the model.
     Part(choice::Part),
     /// That one is chosen, in the list of parts.

@@ -9,7 +9,7 @@ use anno_files::game::Which;
 use anno_files::layouts::Layout;
 use anno_files::work_area::Areas;
 
-use super::{News, Reporter};
+use super::{News, Reporter, plot};
 use crate::fields::Farm;
 use crate::model::Model;
 use crate::plays::Picks;
@@ -145,13 +145,16 @@ pub enum With {
     Nothing,
     Modules,
     Area,
+    /// The modules that the user laid.
+    Laid,
 }
 
 impl With {
     pub fn of(wishes: &Wishes) -> Self {
-        match (wishes.modules, wishes.area) {
-            (true, _) => Self::Modules,
-            (_, true) => Self::Area,
+        match (wishes.modules, wishes.area, wishes.laid) {
+            (true, ..) => Self::Modules,
+            (_, true, _) => Self::Area,
+            (.., true) => Self::Laid,
             _ => Self::Nothing,
         }
     }
@@ -161,11 +164,13 @@ impl With {
 pub fn opened(shelf: &Arc<Shelf>, cfg: &str, picks: Picks, with: With) -> Result<Model, String> {
     let is_there = match with {
         With::Nothing => false,
+        With::Laid => true,
         With::Modules => Known::of(shelf, cfg) == Known::Shipped,
         With::Area => Ground::of(shelf, cfg).why_not().is_none(),
     };
     let own = match with {
         With::Modules if is_there => fields::opened(shelf, cfg, picks),
+        With::Laid => plot::opened(shelf, cfg, picks),
         With::Area if is_there => areas::opened(shelf, cfg, picks),
         _ => return shelf.model(cfg, picks),
     };
@@ -203,6 +208,10 @@ mod tests {
             (Sees::Modules(true), With::Modules),
             (Sees::Area(false), With::Modules),
             (Sees::Modules(false), With::Nothing),
+            (Sees::Laid(true), With::Laid),
+            (Sees::Area(true), With::Area),
+            (Sees::Laid(true), With::Laid),
+            (Sees::Laid(false), With::Nothing),
         ];
         for (step, with) in steps {
             own.take(step);
