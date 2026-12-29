@@ -9,6 +9,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Open issues](#open-issues)
 - [Viewer: timeline, sequence picker and states](#viewer-timeline-sequence-picker-and-states)
 - [Timelines of mounted files: the list, the length and the sounds (F31, F32, 2026-12-28)](#timelines-of-mounted-files-the-list-the-length-and-the-sounds-f31-f32-2026-12-28)
+- [When a building plays which animation (F43, 2026-12-28)](#when-a-building-plays-which-animation-f43-2026-12-28)
 - [Clips, skinning and skeletons](#clips-skinning-and-skeletons)
 - [Sequence conditions](#sequence-conditions)
 - [Feedback actors: who stands where](#feedback-actors-who-stands-where)
@@ -110,6 +111,19 @@ User: the "Annoversary Rocket" (Anno 1800, asset 10293, `firework_platform_01.cf
   crane of `hippodrome_stage_1`, five people of `peregrini_ship`, the animal of `giant_dromedary_01`; two more effects on each of three festive carts.
 - CHECKED: the rocket lasts 24.111 s, its moving parts 0.674 s. With a timeline mounted, 88 of 856 objects of Anno 1800 last longer than their moving parts, 1 of 688 in Anno 117.
 - NOT KNOWN: how the games start an object that an asset puts on another (a gun on a ship); it plays as before.
+
+## When a building plays which animation (F43, 2026-12-28)
+
+The Animation box says behind the name of a sequence "at work" or "at rest", where the game itself changes between the two. Both games ask one thing: is the present
+productivity of the building above 0? Why it is not (no goods, a full store, nobody to work, paused) makes no difference to what it plays.
+
+- **Anno 1800** (job 106, `rust/files/src/states_1800.rs`): `work01` 3000 or `idle01` 1000, a shipyard with a ship that is begun `work03` 3002. Which three of the list
+  `SequenceIDs` they are is read in the exe (0x140d57191, 0x140d571e7), their names in datasets.xml, their numbers in assets.xml. So the two names that were typed in
+  `plays.rs` are gone. It holds for what can work and for the modules and work areas of such a building; not for those whose asset has `UpdateMeshSequence` 0
+  (the flour mill and the steelworks): they keep their sequence, and the mill stops its time instead (`PauseMeshSequence`).
+- CHECKED with all .cfg files (`a_building_that_works_plays_another_one`): 635 belong to something that can work, 345 of them have both sequences.
+- That a building is shown at work when it is opened stays our choice: it has no workers and no goods to count.
+- NOT DONE: "a ship is begun" is not said in the box; the delay of 0 to 20 steps before the change; the mill standing still.
 
 ## Clips, skinning and skeletons
 

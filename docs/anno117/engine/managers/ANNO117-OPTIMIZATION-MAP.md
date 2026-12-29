@@ -1040,6 +1040,7 @@ confirmed 2026-12-28 by `checks`, read again in today's exe: a factory does not 
 0x14372531e); the chooser 0x143725930 asks for event 0x44 + working (0x143725c5a) and keeps or pauses as the asset says; the modules
 (0x14372644c to 0x143726561: one that works by itself is left out, one with its own feedback chooses itself). NOT read again: which
 sequence an event stands for (0x14497a740), the second loop, and all of (b).
+confirmed 2026-12-28 by `files`, read again in today's exe: the test whether it works (0x143724df0, the productivity 0x143725312 to 0x14372531e), the pick (0x143725930: the pause 0x1437259a2, the event 68 + working 0x143725c53, `UpdateMeshSequence` 0x143725db2, what is in hand 0x143725dca to 0x143725f85). For the table: 0x010F004F and 0x0106004E (0x143726099, 0x1437260f3) have the parts of a sequence in another order; that they mean 251691777 and 100696577 comes from 0x1547fdb80, which was not read again. NOT read again: how the pick is applied (0x143726370), the `.fc` part, 0x14ff35f00 and all else of the protected area. Used in `rust/files/src/opens_117.rs` (what an object opens with) and `rust/files/src/people/` (`People::at_work`).
 
 **Short answer.** Chain in one line: component tick `0x1433c55b0` → FeedbackController update `0x143723bf0` → pending
 countdown `0x143726370` apply, or flag `+0x3a` / cooldown expiry `0x1437253f0` re-evaluate → working test `0x143724df0`

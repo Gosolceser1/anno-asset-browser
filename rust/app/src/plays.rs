@@ -185,6 +185,9 @@ impl Plays {
             || picks.sequence.is_some()
         {
             (own.sequences, own.usual) = sequences(&timed, opening.starts, &opening.names, reads);
+            if opening.people.as_ref().is_some_and(|own| own.changes_at_work(cfg)) {
+                opening.names.tells_when(&mut own.sequences);
+            }
         }
         if let Some(people) = &opening.people {
             let all = files(cfg, found, &mut |_| true).0;
@@ -458,7 +461,7 @@ pub fn only(name: &str, cfg: &str, found: &mut Parts) {
 #[derive(Default)]
 pub struct Names {
     listed: Vec<(String, i64)>,
-    /// Anno 117: what the object opens with, the best first (`Catalogue::opens`).
+    /// What the object opens with, the best first (`Catalogue::opens`).
     opens: Vec<i64>,
     own_117: SequenceNames,
 }
@@ -476,12 +479,22 @@ impl Names {
         Self { listed: listed.to_vec(), opens: opens.to_vec(), own_117 }
     }
 
-    /// The sequences that an object plays of itself, the best first: at work, else idle. That a
-    /// building is shown at work is the viewer's rule; the numbers are those of the game's files.
+    /// The sequences that an object plays of itself, the best first: at work, else at rest. That a
+    /// building is shown at work is the viewer's rule; which ones they are is the game's.
     pub fn preferred(&self) -> Vec<RangeInclusive<i64>> {
-        let listed = |name: &str| self.listed.iter().find(|own| own.0 == name).map(|own| own.1);
-        let of_1800 = ["work01", "idle01"].into_iter().filter_map(listed);
-        self.opens.iter().copied().chain(of_1800).map(|own| own..=own).collect()
+        self.opens.iter().map(|own| *own..=*own).collect()
+    }
+
+    /// Anno 1800: say behind the sequences of a building when the game plays them (`states_1800`).
+    fn tells_when(&self, all: &mut [Choice]) {
+        let [works, rests] = self.opens[..] else { return };
+        for own in all {
+            if own.id == works {
+                own.text.push_str(" · at work");
+            } else if own.id == rests {
+                own.text.push_str(" · at rest");
+            }
+        }
     }
 
     /// *clip*: what it plays, for one that has no name.
@@ -978,8 +991,15 @@ mod tests {
 
     #[test]
     fn sequences_have_the_names_of_their_game() {
-        let own = Names { listed: vec![("idle01".into(), 1000)], ..Names::default() };
+        let listed = vec![("idle01".into(), 1000)];
+        let own = Names { listed, opens: vec![1000], ..Names::default() };
         assert_eq!(own.preferred(), vec![1000..=1000]);
+        let choice = |id| Choice { id, text: "x".into() };
+        let mut all = [3000, 1000, 7].map(choice);
+        own.tells_when(&mut all);
+        assert_eq!(all.each_ref().map(|own| &own.text[..]), ["x"; 3]);
+        Names { opens: vec![3000, 1000], ..Names::default() }.tells_when(&mut all);
+        assert_eq!(all.map(|own| own.text), ["x · at work", "x · at rest", "x"]);
         assert_eq!(own.of(1000, "x"), "Idle 1 · 1000");
         assert_eq!(own.of(7, "work_saw_01"), "Sequence 7 · work_saw_01");
         assert_eq!(own.of(0, ""), "Sequence 0");
