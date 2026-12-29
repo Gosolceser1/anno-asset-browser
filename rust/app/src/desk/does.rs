@@ -61,6 +61,8 @@ pub enum Does {
     Built(usize),
     /// What the player can add to a chain of it.
     Adds(chain::Adds),
+    /// All buildings of that chain in the picture, as many as it needs.
+    ShowsChain(i64),
     /// The regions of the build menu, and one of them.
     Regions,
     Region(usize),
