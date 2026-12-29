@@ -131,6 +131,7 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 - [w] After F31 and job 98: the Animation box offers what the object itself has, with its true length (the main chat writes the job then).
 - [ ] W15 (2026-12-28): a switch "with its fields and modules", greyed with a hint where no layout is shipped; never waits on the window's thread.
 - [w] W16 (2026-12-28): the game's build menu as a second way to browse; waits for files' F34.
+- [ ] W17 (2026-12-28): the game's time bar: a one-step button, the time of day as a clock one can set, and a day that runs by itself at the game's pace.
 
 ## checks
 
