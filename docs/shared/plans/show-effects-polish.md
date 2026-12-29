@@ -1235,7 +1235,31 @@ Seconds after the click, from `--check --ways` (60 pictures a second) on theatre
 - "First sign" is a number: the building trembles so hard. What the eye gets, in 4K stills of the first show on each of the three: at 1.0 s the dust only just begins, at 1.5 s it is plain.
 - Not done: people do not look up at the sign. On the water there is no dust, only the tremble. Shells and airship: what one sees between sign and first hit is the flight, as before.
 
-## A production chain as a scene and a show (S17, 2026-12-29: findings and plan; steps 1 and 2 built)
+## The woodcutter at work (S19, 2026-12-29: what the files carry; nothing built yet)
+
+The user: "lumberjack hut and other assest doesnt have real gameplay feedbacks. when trees growing and feedbacks cut trees etc.." Two kinds of people belong to such a hut. Those of its own
+file (`.fc`) work in its yard. Those who go out to the trees are no part of the building: the game sends them (`FeedbackSessionDescription/WoodcutterConfig/WoodcutterBuildings`: building, class; class: `UnitAssets`).
+
+| | Anno 1800 | Anno 117 |
+|---|---|---|
+| The hut | 1010266 `production/agriculture_05` | 2878 `roman/.../forest/wood/forest_wood` (celtic 5976, egyptian 152270) |
+| In its yard (its `.fc`) | people who walk (2000), run (2100), chop (3000, 3006), work (3002, 3003, 3004), sit and talk | saw (251738113, 251738114), chop (251735041), walk (100694785) |
+| Do we play them | yes | yes |
+| Who goes out | class 142769, one look: `special/lumberjack/lumberjack.cfg` (South America 142770: `colony_01_lumberjack.cfg`) | class 93866, four looks: `worker_lean_m_01` and `_02` (60 each), `resident_tier01_muscular_m_01` and `_lean_f_01` (100 each); celtic 93897, egyptian 185832 |
+| How many | `MaxWorkerAmount` 3, and 9 more while trees are too few (`AdditionalWorkerForForestation`) | NOT read |
+| Walks | 2000 | 100694785 |
+| Fells | 3000 (`muscular_work_03` with the axe of its own, `work_03_axe`); 3006 with the second axe only in the file of dlc06 | event `CitylifeWoodcutterCut`: action Work, tag Axe, 251735041 (`work_hack_stone`, shows the axe by condition 16384, chips of wood from 1.1 s on) |
+| Plants | NOT found by a name; jobs 149 | event `CitylifeWoodcutterPlant`: `LegacyWork` 2, else he stands |
+| Carries wood back | nothing: his file has no load and no sequence for one (carrying is only in the file of dlc06: planks) | the workers have loads (walk with it on back, shoulder, neck ...), whether the woodcutter uses one is NOT read |
+| Do we play them | **never: nobody sends them** | **never: nobody sends them** |
+| How long he is out | lead (job 100, not read again): radius / 0.3 + 2 s each way, 32 s for this hut; fells 5 s after he comes, plants 5 s later, rests 2 to 10 s | lead (jobs 103, 135): NOT the same rule |
+
+- So what is missing is one thing in both games: the people who go out. The way there is built already for the carts of a chain (`Actor::going`, `Timeline::of_steps`, `parts::walkers`), and the trees
+  of the work area stand (`app/src/areas.rs`).
+- The numbers of the sequences are read from the shipped `.cfg`, `.fc` and `assets.xml` of today. Which of them the game takes in which state is asked in jobs 149 (Anno 1800) and 150 (Anno 117).
+- That a `.cfg` of Anno 1800 has 3000 and 3006 for chopping is what the file shows; that the game takes 3000 for felling is INFERRED until job 149.
+
+## A production chain as a scene and a show (S17, 2026-12-29: findings and plan; steps 1 to 3 built)
 
 **What one will see.** One chooses a chain. Its buildings stand on the ground, each whole with its fields, as many of each as feed the next. The first ones work, a cart is loaded, drives to the next
 building and is unloaded, and the camera rides with it, from good to good, to the last building.
@@ -1245,12 +1269,12 @@ building and is unloaded, and the camera rides with it, from good to good, to th
 | Question | Anno 1800 | Anno 117 | Read by our program |
 |---|---|---|---|
 | Who stands in it, how many | `Chains::whole`: `Stage.many`, `Handed.needs`, all at 100 % | the same | yes (`files/src/whole_chain.rs`) |
-| Which cart a building has | `LogisticNode/TransporterAsset`, default 1010104 "FactoryTransporter"; a warehouse has 1010105 | the same two numbers | no |
-| How many carts | `LogisticNode/TransporterCountMax`, default 1 (0 for the oil refinery: it goes by rail) | default 1 | no |
-| Its load, speed, waiting | `Transporter7`, defaults: `TransporterCapacity` 10, `TransporterSpeed` 0.7, `LoadingTime` 20, `UnloadingTime` 20 | capacity 10, speed 0.7; no loading time in its reader `0x14bae30a0` | no |
-| How it looks | `Transporter7/FeedbackType`, then the region's `FeedbackSessionDescription/LogisticConfig/TransporterClasses` (2001096: moderate), then the class's `UnitAssets` (with `RelativeProbability`), then `CfgPath` | the same way (2001096: Roman) | no |
-| So a factory's cart is | 140890: `economy_market_horse_carriage_01.cfg` | 2001289: `economy_market_cart_02.cfg` or `roman_oxen_cart_front_01.cfg`, 50 to 50 | no |
-| And a warehouse's | 2001289: `economy_market_cart_02.cfg` | 140890: `economy_market_cart_02.cfg` (no number of its own: 100, the default) and the ox cart (30) | no |
+| Which cart a building has | `LogisticNode/TransporterAsset`, default 1010104 "FactoryTransporter"; a warehouse has 1010105 | the same two numbers | yes (`files/src/carts.rs`) |
+| How many carts | `LogisticNode/TransporterCountMax`, default 1 (0 for the oil refinery: it goes by rail) | default 1 | yes; the scene sends one for each maker |
+| Its load, speed, waiting | `Transporter7`, defaults: `TransporterCapacity` 10, `TransporterSpeed` 0.7, `LoadingTime` 20, `UnloadingTime` 20 | capacity 10, speed 0.7; no loading time in its reader `0x14bae30a0` | yes |
+| How it looks | `Transporter7/FeedbackType`, then the region's `FeedbackSessionDescription/LogisticConfig/TransporterClasses` (2001096: moderate), then the class's `UnitAssets` (with `RelativeProbability`), then `CfgPath` | the same way (2001096: Roman) | yes |
+| So a factory's cart is | 140890: `economy_market_horse_carriage_01.cfg` | 2001289: `economy_market_cart_02.cfg` or `roman_oxen_cart_front_01.cfg`, 50 to 50 | yes |
+| And a warehouse's | 2001289: `economy_market_cart_02.cfg` | 140890: `economy_market_cart_02.cfg` (no number of its own: 100, the default) and the ox cart (30) | read, not used: the chain has no warehouse |
 
 - The names of the two classes in Anno 1800 are the wrong way round ("Logistic Transporters Warehouse" is the factory's): the numbers count, not the names. Colonies have descriptions of their own.
 - **A cart from one building straight to the next is the games' own way.** `TryStartDelivery` (1800 `0x140d4c5d0`, called from the tick of a factory at `0x140d49b45`; found again by its own name as a
@@ -1259,7 +1283,7 @@ building and is unloaded, and the camera rides with it, from good to good, to th
   in `0x143719e00`); its order was NOT read. We use none of these addresses: they say that the scene is no invention.
 - The older line that goods only go into a building's own store and are then booked (job 108 c) is right, but it left out this first branch.
 - The carts' .cfg files have the sequences 1000 (stands), 2000 (goes), and 6000 and 6001; goods lie on them behind conditions (`goods`, the values 32, 64, 128, 160, 192). Which one means
-  loaded is NOT decoded.
+  loaded: jobs 126 and 130, below at step 3.
 
 **What is ours and says so in the program.** Where the buildings stand to each other (no file has such a place), the road between them, that a chain stands alone on flat ground, the time in which the show
 shows what takes minutes in the game, and the camera. Numbers like 1.5 of a building: one last building and the next whole number of the others; the card says the exact share.
@@ -1274,7 +1298,7 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
    Later (main, 2026-12-29): the grid ends a few tiles round the scene with the fade of the game (`picture.rs` `under_all`: `PAST` is too far); the first view comes from the side on which
    the tallest building stands behind the others.
 2. **It is alive.** (Done with it: workers walk and smoke rises; looked at in one chain of Anno 1800, in Anno 117 only counted that the picture changes within a second.) All work, as each already does in its own model.
-3. **The good goes.** One cart for each hand-over: loaded where it is made, along the road, unloaded, back empty. Its file, load and speed by the way in the table.
+3. **The good goes.** (Done, 2026-12-29: `chain_carts.rs`, `chain_ways.rs`.) One cart for each hand-over: loaded where it is made, along the road, unloaded, back empty. Its file, load and speed by the way in the table.
    What it stands on (jobs 126 to 133, read again in both exes by `checks`, 226df01, 2026-12-29; the addresses are there):
    - Which sequence. Anno 1800: empty stands 1000, goes 2000; loaded (the sum of all amounts is above 0) stands 6000, goes 6001; a model without 6000 or 6001 plays 1000 or 2000. Anno 117: the events
      `CitylifeLogisticIdleEmpty`, `WalkEmpty`, `IdleFull`, `WalkFull`, whose numbers are in the table of job 130. What lies on the cart comes from the conditions of the sequence.
@@ -1283,12 +1307,19 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
    - It starts at `transporter_spawn` of the .ifo of its own building, turned with it, x and z only. Where it stops at the other building is UNKNOWN in both games (the last point of its path).
    - Consumers get goods before the warehouse (Anno 1800; in Anno 117 answered so, not read again).
    - Not read again: the 14 cart files of Anno 117, the carts of the colonies, the electric ones.
+   What is built, all chains of both games run by the tests: every delivery finds a way that crosses nothing built (538 in Anno 1800, 400 in Anno 117). 505 of 517 makers of Anno 1800 send a cart; the other 12 send none in the game either. Anno 117: all 384 (which of the two carts comes is thrown anew in each run, as their weights say; the ox cart pulls a wagon). 22 and 11 stops have no room and lie within 2 tiles of another.
+   - Ours: the way along the streets (the shortest with few corners, on the right-hand lane, 0.35 of a tile from the middle, so that two that meet pass each other), one cart for each maker, that no two begin at the same moment, and that a cart of Anno 117 stands 4 s to
+     be loaded and 4 s to be unloaded (its files have no such time). Where it is unloaded is ours too, until jobs 144 and 145 are answered: beside the building that takes the good, at the side of the
+     street, as near to its gate as there is room; each cart has a place of its own there, as at first two stood in one another at the biscuit factory.
+   - Speed: `TransporterSpeed` with factor 1. No road lies there, so Anno 1800 has no `SpeedFactor` to take; in Anno 117 the factor is not decoded (job 143).
+   - Seen in 4K: horses and oxen go in front, wheels on the ground, carts loaded on the way out and empty on the way back, in both games.
+   - NOT done: carts do not see each other, so one that drives can go through one that stands or crosses; no sound of the carts was looked at.
 4. **The show "From the first to the last".** The camera begins at the first building, goes with a cart, waits while the next one works, goes on with its cart. It is one of ours; `film_ways.rs` can follow
    something that moves already.
 
 **Needed from others:**
 
-- `files`: the reader for the table above. Done, not merged yet (cb82132, `files/src/carts.rs`, 2026-12-29): `chains.carts.of(building, region, To::Consumer, has_power)` and `chains.regions(chain)`; what a
+- `files`: the reader for the table above. Done and used (cb82132, `files/src/carts.rs`, 2026-12-29): `chains.carts.of(building, region, To::Consumer, has_power)` and `chains.regions(chain)`; what a
   vehicle pulls is in `trailers.rs`. With power many buildings of Anno 1800 send a car or a scooter, which loads in 2 s. None for the oil refineries (by rail).
 - `drawing`: `fields::opened` gives a model; the scene needs the list of what stands there (`Farm::of(...).stands` is enough), so that several farms go into one scene, turned and moved. And a word on
   the price: a chain can be 20 buildings with 100 fields; is the same field drawn many times cheap in `Shelf::scene`?
