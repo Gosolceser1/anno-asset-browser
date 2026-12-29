@@ -232,7 +232,9 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
   - **Handing in is a commit on your own branch**, one for each finished job (`git add -A`, then `git commit`). Its message says: what
     the user sees, hears or can do then (the lines for the change log); the proof (what ran, how many cases, the numbers); what is NOT
     checked; and "Lines in others' files" where there are any (a call of your new function, a switch, a module line: nobody but the
-    owner moves or reformats code there). Then one message to `main` and the same to `checks`: the job and the commit. You never merge into `main`, never
+    owner moves or reformats code there). Who changed a library crate runs `cargo check --workspace --all-targets --offline` first: it
+    compiles every crate with its tests, also those the change only reaches (2026-12-29: one file of `rust/research` did not compile on
+    `main` for a day, unseen). Then one message to `main` and the same to `checks`: the job and the commit. You never merge into `main`, never
     rebase and never push; when `main` has moved, the main chat says so and you take it in with `git merge main`.
   - **The user asks you something outside your files:** answer in a few lines what you know, say whose it is, and pass his words on to
     the owner. The owner does the work, also when you could.
