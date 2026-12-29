@@ -892,6 +892,27 @@ getters, env substate checks `+0x410/+0x288/+0x2c8`, render passes) touch none o
 
 ## Animated transform alignment modes, both games (job 64, 2026-12-27, installed exes)
 
+### Which clocks of buildings show the time (D12, 2026-12-28; user: "the buildings which have a clock usually show local time")
+
+- **Anno 1800, the rule, confirmed 2026-12-28 in today's exe.** `0x141c8d3bd` (Alignment 4, the hour hand), `0x141c8d546` (5, the
+  minute hand) and `0x141c8d650` (6, the second hand) lie in `0x141c8ce80`, which turns a part each picture towards what its step
+  `ANIMATION_TRANSFORM` names. All three ask for the time of the PC (`0x1443f3c94`, then `0x1443f4048`, which fills the
+  seconds, minutes and hours at rsp+50h, +54h and +58h):
+  `h = hour > 12 ? hour - 12 : hour`; `hour hand = (h * 30 + minute * 0.5) * 0.0174532924` radians about z (30: `0x14550dd38`,
+  0.5: `0x14550d700`, a degree: `0x14550d4dc`); `minute hand = minute * 6 * 0.0174532924` (6: `0x14550dc2c`). The game's own hour of the
+  day has no part in it. Found again by `83 F8 0C 7E 03 83 E8 0C` (the hour without its 12). Not read again: the second hand's end.
+- **Ours does the same** (`rust/files/src/turning.rs` `aligned`, with the PC's time from `saved::hands`). Looked at without a window at
+  23:08: `lamppost_clock_01`, `clock_02`, `3rd_party_02_kontor`, `workshop_06` all show 11:08; `service_02` and `monument_02_03` have
+  hands too, too small in the picture to read.
+- **The picture of the report, GUID 101730 `3rd_party_02_admin_front.cfg`, stands at 8 as shipped:** one mesh, one material, no step that
+  moves anything. Its hands are painted into `3rd_party_02_kontor_diff`; the wall's other side shows them mirrored, at 4. No
+  other .cfg of the game mounts this file. The whole building, `3rd_party_02_kontor.cfg`, has the same painted face and mounts
+  `props/decoration/clock_pointers.cfg` on it three times: a mesh for the hour (Alignment 4), one for the minute (5).
+- **Counted in the shipped files:** 50 .cfg of Anno 1800 have a step with Alignment 4, 5 or 6 (residences of tier 5, harbour offices,
+  `service_02`, `service_07`, clocks for the street). In the 19,444 .cfg of Anno 117 none has one (5, 6 or 7 there): no clock hands.
+- Not checked: the running game beside it.
+
+
 Each game's own exe; addresses below `0x1478ed000` (all plain code). Reads re-read today with raw `code`;
 old places marked without deleting them.
 

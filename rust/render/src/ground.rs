@@ -5,7 +5,8 @@
 //! games a tile is one unit, and a plot of an odd size begins at a half. Without a plot they begin
 //! at the origin of the model.
 //!
-//! The looks are this program's own: no game shows such a grid.
+//! The looks are this program's own, but for `Look::Game` and `Look::Slanted`: those lines are drawn by build_grid.rs, and
+//! here is only what the games do not show, the plot and the shade at the foot of the model.
 use crate::matrix::Matrix;
 use crate::scene::{Settings, Value};
 
@@ -96,13 +97,23 @@ impl Area {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Look {
+    /// The grid that the game lays while one builds, and in Anno 117 the slanted one.
+    Game,
+    Slanted,
     Quiet,
     Clear,
 }
 
 impl Look {
+    /// Whether the lines are those of the game.
+    pub fn is_of_game(self) -> bool {
+        matches!(self, Self::Game | Self::Slanted)
+    }
+
     fn steps(self) -> Steps {
         match self {
+            // The shader draws nothing of the ground when a fifth line has no strength at all.
+            Self::Game | Self::Slanted => Steps { tile: 0.0, fifth: 1e-4, plot: 20.0, area: 9.0 },
             Self::Quiet => Steps { tile: 6.0, fifth: 12.5, plot: 20.0, area: 9.0 },
             Self::Clear => Steps { tile: 11.0, fifth: 21.0, plot: 32.0, area: 14.0 },
         }

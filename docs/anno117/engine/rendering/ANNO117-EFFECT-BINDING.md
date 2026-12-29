@@ -1,5 +1,8 @@
 # Anno 117 - effect binding (.fxo root signatures, bindings, DXIL)
 
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/render/src/bloom_117.rs`, `rust/render/src/grade.rs`, `rust/render/src/eye.rs` (section 5 is wholly of the old one).
+
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 

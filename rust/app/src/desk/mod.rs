@@ -278,8 +278,13 @@ const MORE_TOOLS: &str = "more tools";
 const CARD_SECTIONS: &str = "card sections";
 const DETAILS: &str = "details bar";
 const GRID: &str = "ground grid";
-const LOOKS: [(&str, Option<Look>); 3] =
-    [("off", None), ("quiet", Some(Look::Quiet)), ("clear", Some(Look::Clear))];
+const LOOKS: [(&str, Option<Look>); 5] = [
+    ("off", None),
+    ("game", Some(Look::Game)),
+    ("slanted", Some(Look::Slanted)),
+    ("quiet", Some(Look::Quiet)),
+    ("clear", Some(Look::Clear)),
+];
 const PLOT: &str = "building plot";
 const SURPRISE: &str = "show at opening";
 const NOT_ZOOMED: &str = "smaller window";
@@ -865,7 +870,7 @@ impl Desk {
             search: Cell::new(null_mut()),
             fields: Cell::new([null_mut(); 3]),
             filters: Filters::default(),
-            last_grid: Cell::new(now.wishes.grid.or(Some(Look::Quiet))),
+            last_grid: Cell::new(now.wishes.grid.or(Some(Look::Game))),
             picture: Cell::new(null_mut()),
             letters: RefCell::new(Letters::new(dpi, now.is_larger)),
             field: Cell::new(null_mut()),

@@ -1,5 +1,18 @@
 # ANNO 117 — cloth (Anno117.exe + the 117 archive)
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. The effect — PROVEN (shipped `data/shaders/fx/cloth.fx`, 39,220 B)](#1-the-effect--proven-shipped-datashadersfxclothfx-39220-b)
+- [2. The cloth inputs — PROVEN from the shader](#2-the-cloth-inputs--proven-from-the-shader)
+- [3. What Anno117.exe says — PROVEN strings, references UNKNOWN](#3-what-anno117exe-says--proven-strings-references-unknown)
+- [4. Viewer status (2026-12-26)](#4-viewer-status-2026-12-26)
+- [6. UNKNOWN (tried)](#6-unknown-tried)
+- [7. Next steps](#7-next-steps)
+- [Logo of the owner (2026-12-26)](#logo-of-the-owner-2026-12-26)
+- [Cloth half gone by distance (job 48, 2026-12-27, installed exe + shipped cloth.fx)](#cloth-half-gone-by-distance-job-48-2026-12-27-installed-exe--shipped-clothfx)
+<!-- contents: end -->
+
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
 
 > **Evidence-base correction (2026-12-05; supersedes the 2026-11-30 "packed exe" note).** `Anno117.exe` is **not**

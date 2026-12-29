@@ -1,5 +1,8 @@
 # Anno 1800 frame and pass map (CRenderEngine frame, passes, job system, D3D12 submission, render targets)
 
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/render/src/renderer.rs`.
+
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 

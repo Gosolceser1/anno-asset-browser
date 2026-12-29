@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::thread;
 
 use crate::assets::{self, Reading, Wanted};
+use crate::build_grid;
 use crate::cfg::{Node, resolved};
 use crate::cloth::sails_1800::{self, Walks};
 use crate::destroyed_1800::{self, Destroyed, Said};
@@ -101,6 +102,8 @@ pub struct Catalogue {
     falls: HashMap<String, f64>,
     /// What the settings say of the plans of buildings.
     pub plans: plans::Said,
+    /// What they say of the grid that one builds on.
+    pub grid: build_grid::Said,
     /// To which side its objects look.
     pub facing: Facing,
     /// How long `plans::LASTS` are at an object, in seconds, by the .cfg.
@@ -843,6 +846,7 @@ impl Catalogue {
         };
         let plans = plans::Said::read(game.which, &raw, &templates, &text(from.properties)?);
         let own = assets.iter().map(|one| (one.guid, one.template.as_str(), one.files.as_slice()));
+        let grid = build_grid::Said::read(game.which, &raw, &text(from.properties)?);
         let facing = Facing::read(game.which, &nodes, &raw, own);
         let on_water = on_water(&assets, &nodes);
         let mut lasts = HashMap::new();
@@ -869,7 +873,7 @@ impl Catalogue {
             None => {}
         }
         let looks = all_looks(&things, &assets[..of_main]);
-        Ok(Self { names_told, scenarios_told, looks, plans, facing, on_water, walks, lasts, things, others, owner: owner(game.which, &raw), sequences, shakes, falls, destroyed, struck, starts, opens, opens_usual, named: files, places })
+        Ok(Self { names_told, scenarios_told, looks, plans, grid, facing, on_water, walks, lasts, things, others, owner: owner(game.which, &raw), sequences, shakes, falls, destroyed, struck, starts, opens, opens_usual, named: files, places })
     }
 
     /// The assets that show the file *cfg*, in the order of assets.xml.

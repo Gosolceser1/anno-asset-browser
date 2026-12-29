@@ -1,5 +1,8 @@
 # Anno 1800 materials and shaders map (materials, shader sources, .fxo effects, defines, shader manager, PSO)
 
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/files/src/material.rs`, `rust/files/src/shaders.rs`.
+
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 
@@ -664,7 +667,7 @@ shipped `ghost.fx`, `functions.fxh` and `functions_lighting_base.fxh`).**
   green kind 5, because the meaning of the bits 0x8, 0x40, 0x41 and 0x800 that choose them (`0x140b2dfc2`) is UNKNOWN. APPROXIMATE: which
   number the corners of a line have; the number of the line stands for it, so other lines sparkle than in the game.
 
-**Re-read of the 2026-12-26 section above:** the technique order 0..24 (`ghost.fx`), the kind->techniques map
+**Re-read of the section "The ghost effect" (2026-12-26):** the technique order 0..24 (`ghost.fx`), the kind->techniques map
 `0x141d8c5e0`, the pass order `0x141e3b140`, the plan colour reader `0x1410664a0`, the kind rules of `0x141caa610`,
 the durations and the shader constants are all confirmed in today's exe/shipped files. Details and additions:
 
@@ -1839,6 +1842,32 @@ picture's width / height. The direction comes from `pos.xy` before the division 
   - `vsGridHighlight` (`misc.fx:162-188`): `posWS = (posXZ.x, 4.9, posXZ.y)`; `p = saturate(progress * 1.3)`; `scale = scale * (p * 1.4 + 0.001)`; `posWS.xz += input.Position.xy * scale`; `PositionPS = MUL(float4(posWS,1), cMtxViewProj); PositionPS.z -= 0.001`; outputs `Scale`, `Progress = saturate(p)`.
   - `psGridHighlight` (`misc.fx:192-242`; called with `inColor = float3(0.45, 0.65, 1.0)`): `texCoordsWS = PositionWS.xz * 0.25`; `pattern = tex(cGridPatternTex, texCoordsWS).xy`; `pattern2 = tex(cGridPatternTex, texCoordsWS * 0.5).xy`; `dir = PositionWS.xz - CenterWS.xz`; `alpha = 1 - saturate(length(dir) / Scale)`; `fadeOut = saturate((Progress - 0.1) * 1.12 + 0.001)`; `fadeOut2 = 1 - saturate((Progress - 0.7) * 3.4)`; `vanishAlpha = saturate(AbsPow(1 - alpha, fadeOut * 8.0)) * fadeOut2`; `dir = sign(dir) * 1`; `noise1 = AbsPow(tex(cNoiseTex, PositionWS.xz * 0.05 - dir * cTimer.x * 0.1).b, 10)`; `noise2 = AbsPow(tex(cNoiseTex, PositionWS.xz * 0.02 - dir * cTimer.x * 0.01).g, 10)`; `noise3 = AbsPow(saturate(tex(cNoiseTex, VertexPos * 0.5).g * 1.25), 5)`; `gridPattern = AbsPow(saturate(pattern.x + pattern.y), 3)`; `gridPattern2 = AbsPow(saturate(pattern2.x + pattern2.y), 3)`; `color = saturate(gridPattern * noise1 * 250.0 + gridPattern2 * noise2 * 150.0) * noise3 * 30.0`; `color *= alpha * vanishAlpha`; `output.rgb = color * inColor * (0.25 + cDayNight.x * 0.75)`; `output.a = 1`; `CompressLDR`.
   - `sbGridHighlight`: `ZEnable = TRUE`, `ZWriteEnable = FALSE`, `ADDITIVE_ALPHA_BLEND_STATES`. *Finds again:* technique/function names in `misc.fx`, `cGridHighlightConstants`, `cGridPatternTex`, constants `(0.4,0.6,1.0)`/`(0.45,0.65,1.0)` in `misc.fx`.
+
+### (e) Which style and which mode is which, and how large the grid is — confirmed 2026-12-29 (drawing, today's exe and files)
+
+Our program: `rust/files/src/build_grid.rs` reads all of it, `rust/render/src/build_grid.rs` draws it; one sees it under every object (View > Ground grid > As in the game).
+
+- **The number of a style and of a mode is its place in the list**, not the `<Id>` of datasets.xml (it answers "meaning of style 0..11" in (d)). The reader 0x14208db60 takes the names from two tables
+  of pointers, 0x1452beb80 (12 styles) and 0x1452beb10 (8 modes). Styles (`BuildModeGridTileCategory`): 0 Blocked_Invisible, 1 Default, 2 Irrigated_Land, 3 Irrigated_Land_Prediction,
+  4 Irrigated_Land_Future, 5 Irrigated_Pipe, 6 Irrigated_Pipe_Prediction, 7 Irrigated_Pipe_Future, 8 IrrigationMissing, 9 FreeAreaUsed, 10 FreeAreaUsed_Irrigated, 11 FreeAreaUsed_IrrigationMissing.
+  Modes: 0 FreeAreaProductivity, 1 Default, 2 Module_Radius, 3 Module_IrrigationNeeder, 4 ModuleOwner_Radius, 5 ModuleOwner_IrrigationNeeder, 6 Canal, 7 SelectedBuilding. Found again by the text
+  `GridDiplayModes` (sic).
+- **Colours** are 0xAARRGGBB in ColorConfig (asset 140577) > BuildColors: a usual tile has no fill (16777215, alpha 0) and an opaque grey line (-8355712 = 128, 128, 128); FreeAreaUsed fills with
+  -2134917185. The second pair (`SecondaryFillColor`, `SecondaryLineColor`) is for a gamepad (`i[0x140401a70()+0x10] == 1`). Into the buffer: `light = (part / 255) ^ 2.2` for red, green, blue.
+- **A mode** (24 bytes at ColorConfig + mode * 24 + 0x124: +0 BuildingRadiusLinesColor, +4 BuildingRadiusLinesThickness, +8 BuildingRadiusSizeModifier, +0xc FadeOutBorder, +0x10
+  BrightnessOutsideOfRadius, +0x14 GridlineThickness); what the asset leaves out is in properties.xml (-8553091, 3, -1, 1, 1, 1). 0x140b24320 copies colour and widths into the record of the grid.
+- **Which mode**, 0x140b24a20: a building with a free area 0, with the radius of its area; a module 2, around its owner; an owner with a radius for modules 4; what needs irrigation 3 or 5; a canal 6; everything else 1.
+- **The radius around a building** (modes 1 and 5), 0x140b251c0, in tiles: `min(20, max(int(width), int(depth)) + int(BuildingRadiusSizeModifier))`; the 20 is `mov eax` at 0x140b25233. Below 0: 10
+  (0x140b2525b). No building: the modifier itself. So a house of 3 x 3 has 11 tiles.
+- **The fade**, 0x140b27179: with FadeOutBorder `start = 0.5 * radius`, `end = radius - 1`, else both 0; the shader multiplies the alpha by `LinearStep(end, start, distance)`. So the edge of mode 1 is never
+  seen (its width is 0 too), and that of a work area (mode 0, no fade) is a grey line of 3.
+- **A tile's style**, 0x140b25600: 0 where one cannot build (such tiles are not sent), 9 where another building's area lies, 2 to 8, 10 and 11 with irrigation, else 1.
+
+**Two places in the picture.** While one lays modules (`Scene::builds_on`, for the window's building plot) the lines come after the solid things and ask for no depth, so that they go over the walls: that is
+the game's way (`ZEnable = FALSE`). The grid that is always there (View > Ground grid) lies behind the model: the game has no such view, this one is ours. A tile where one cannot build is empty there (style 0).
+
+What our program does not do as the game: the ground is flat; the
+picture outside the radius is not darkened (BrightnessOutsideOfRadius is 1 in modes 0 and 1); styles other than 1 are not drawn. Still not read: who raises GridHighlight and with which place (job 116).
 
 ## Job 116 (Anno 1800, 2026-12-29, installed exe raw `short`/`code`/`bytes`/`about` + shipped `misc.fx`/`properties.xml`/`assets.xml`): when the build grid is sent, and how tiles and GridHighlight are coloured — PROVEN unless marked
 

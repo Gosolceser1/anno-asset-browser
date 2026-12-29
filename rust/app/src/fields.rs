@@ -64,7 +64,7 @@ impl Farm {
 /// That building with it, for --fields and for a test.
 pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
     let owners = shelf.modules()?;
-    let farm = Farm::of(&shelf.game, owners, &Layouts::default(), cfg);
+    let farm = Farm::of(&shelf.game, owners, &shelf.layouts, cfg);
     let missing = || format!("NOT FOUND: an arrangement that the game ships for {cfg}");
     let farm = farm.ok_or_else(missing)?;
     crate::journal::tells(&format!("{} objects, arranged as in {}", farm.stands.len(), farm.from));
@@ -77,6 +77,31 @@ mod tests {
     use super::*;
     use anno_files::layouts::Placed;
     use anno_files::modules::{Module, Owner};
+
+    /// How long one waits for a building with its modules and one with its ground, the first time and again.
+    #[test]
+    #[ignore = "needs the installed games: ANNO_GAMES"]
+    fn what_belongs_to_a_building_is_read_once() {
+        let shelf = |game: &str| Shelf::read(std::env::var(game).unwrap().as_ref()).unwrap();
+        let farm = "data/graphics/buildings/production/agriculture_04/agriculture_04.cfg";
+        let yard = "data/graphics/buildings/production/agriculture_05/agriculture_05.cfg";
+        let wool = "data/base/graphics/celtic/buildings/production/marsh/aurochs/marsh_aurochs.cfg";
+        let wood =
+            "data/base/graphics/roman_celtic/buildings/production/forest/wood/forest_wood.cfg";
+        for (game, with, ground) in [("ANNO_1800", farm, yard), ("ANNO_117", wool, wood)] {
+            let shelf = shelf(game);
+            for time in 1..4 {
+                for (what, opens) in
+                    [(with, opened as fn(&_, &_, _) -> _), (ground, crate::areas::opened)]
+                {
+                    let clock = std::time::Instant::now();
+                    let own = opens(&shelf, what, Picks::default());
+                    println!("{game} {time}: {:.2} s, {what}", clock.elapsed().as_secs_f64());
+                    assert!(own.is_ok(), "{what}: {:?}", own.err());
+                }
+            }
+        }
+    }
 
     #[test]
     fn a_field_stands_where_the_farm_sees_it() {

@@ -1,6 +1,6 @@
 //! How Anno 1800 plants the trees of a work area (`work_area`): which tiles get one, where on its
 //! tile it stands, and what chance decides. Read in its exe on 2026-12-28; found again by the
-//! bytes below. Anno 117 is not read: it may do it otherwise.
+//! bytes below. Anno 117 does it otherwise (`planted_117`).
 //!
 //! A tile is counted by its corner (x, z), whole numbers over the whole session. All of the hash
 //! is whole numbers of 32 bits that overflow:
@@ -15,6 +15,7 @@
 use crate::cfg::Place;
 use crate::game::{Game, Which};
 use crate::operands::{loads, written};
+use crate::planted::Strewn;
 use crate::program::Program;
 
 const HASH: (u64, &str) = (
@@ -34,10 +35,7 @@ const SIZES: (u64, &str) = (0x1_408D_5113, "f30f1015????????f30f100d????????498b
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Planted {
     seed_by: u32,
-    /// What x * z is multiplied with, for x and for z.
-    strewn: [f32; 2],
-    wide: f32,
-    rim: f32,
+    strewn: Strewn,
     turns: f64,
     sizes: [f64; 2],
 }
@@ -55,9 +53,7 @@ impl Planted {
         let [most, least] = loads(&program, SIZES.0, SIZES.1, [8, 16])?;
         Some(Self {
             seed_by: u32::from_le_bytes(seed_by),
-            strewn: [along_x as f32, along_z as f32],
-            wide: wide as f32,
-            rim: rim as f32,
+            strewn: Strewn::new([along_x, along_z], wide, rim),
             turns,
             sizes: [least, most],
         })
@@ -77,11 +73,7 @@ impl Planted {
 
     /// Where on the ground the tree of that *tile* stands: x and z.
     pub fn stands(&self, tile: [i32; 2]) -> [f64; 2] {
-        let both = tile[0].wrapping_mul(tile[1]) as f32;
-        std::array::from_fn(|axis| {
-            let own = both * self.strewn[axis];
-            f64::from((own - own.floor()) * self.wide + (tile[axis] as f32 + self.rim))
-        })
+        self.strewn.stands(tile)
     }
 
     /// How a tree is turned and how large it is, for two numbers from 0 to 1 that chance gives.
