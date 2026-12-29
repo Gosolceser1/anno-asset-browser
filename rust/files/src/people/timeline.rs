@@ -7,7 +7,7 @@ use super::movement::Piece;
 use crate::cfg::Place;
 use crate::sequence::{Run, Script};
 
-const SECOND: f64 = 1000.0;
+pub(super) const SECOND: f64 = 1000.0;
 
 /// From when on a sequence plays, and when it began.
 #[derive(Clone, Copy, Debug, PartialEq)]
