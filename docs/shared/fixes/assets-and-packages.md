@@ -529,6 +529,13 @@ nominal; 100780 Oil Power Plant, CycleTime 5 s, Amount 1 → 12/min nominal; rat
 
 ### Job 108 (Anno 1800): how goods go on through a production chain (2026-12-28, installed `Anno1800.exe` raw `short`/`code`/`about`/`tag` + shipped `assets.xml`, own checks)
 
+confirmed 2026-12-28 by `checks`, read again in today's exe: (a) the length of a cycle (0x140d50b36 to 0x140d50b62, `CycleTime` in
+seconds times 1000), the goods in a minute 60000 / length * amount * +0x1F0 (0x140d5347d for what it takes, 0x140d53591 for what it
+makes), +0x1F0 = max(0, sum * +0x1DC * +0x1E4) (0x140d5267b), the present productivity 0x140d4e790 with its three ways to 0; that the
+last product of `FactoryOutputs` counts alone (0x140d50e40 to 0x140d50e58); the `CycleTime` of 101331 (15) and 100780 (5). So the
+example of three refineries for a power plant holds, with everything at 100 % and without modules' or items' extras. NOT read again:
+where the parts of the sum come from, all of (c), and the reader of `ProductionChain` in (b).
+
 #### (a) Output in a minute: CycleTime, Amount, productivity
 
 **Tags and where they go (all PROVEN today):**
@@ -740,6 +747,11 @@ internal formula of `0x140d4b620` (+0x1DC, unresolved registers); purpose/consum
 `whole_chain.rs` pass-through INFERRED only, no engine function.
 
 ### Job 109 (Anno 117): how goods go on through a production chain (2026-12-28, installed `Anno117.exe` raw `short`/`code`/`about`/`run` + shipped `assets.xml`/`properties.xml`/`templates.xml`/`texts_english.xml`; subagent 109A + own checks)
+
+confirmed 2026-12-28 by `checks`, read again in today's exe: the length of a cycle (0x14ff08f6b to 0x14ff08f8f), the goods in a minute
+60000 / length * amount * +0x1C4 (0x1437219b2 takes, 0x143721bac makes), +0x1C4 = max(0, (+0x1C0 + +0x1B0) * +0x1B4 * +0x1B8)
+(0x14ff28f6e), the countdown by productivity * 100 for each 100 ms (0x143717e83). NOT read again: the Lua side of (b), the water of (c)
+beyond its first step (0x142ec0244 to 0x142ec02db), and the counts of the shipped files.
 
 **Confirmed today:** Factory7 working test `0x143725312 C5 F8 57 C0`, `0x143725316 C5 F8 2F 80 C8 01 00 00`,
 `0x14372531e 0F 83` (job 107); cycle subtract `0x143717e73 vmulss xmm1,xmm2,[0x146324498]=100`; `0x143717e7b vsubss`;

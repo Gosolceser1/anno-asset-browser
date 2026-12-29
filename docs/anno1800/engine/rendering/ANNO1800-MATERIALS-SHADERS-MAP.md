@@ -621,6 +621,12 @@ All PROVEN in the installed `Anno1800.exe` and the shipped `ghost.fx`, unless a 
 
 ### Job 110 (Anno 1800), own piece (b): shader path, constants, writers and formulas of blueprint and ghost looks (re-read 2026-12-28, installed exe raw `short`/`code` + shipped shaders extracted today)
 
+confirmed 2026-12-28 by `checks`, read again in the shipped `ghost.fx` and `functions.fxh`: `psDiffuse` (no tint by the colour, the line
+is commented out), `psGhostLines` with (true, false, 6.0, 0.0, 0.25), `GhostFlash`, `GetCloudNoise`, `ConstructionDeform`, the state
+blocks; in the exe the colour with bit 19 (0x14106676b to 0x141066782), the way of the colour word (0x141caa8cb to 0x141caa8d7) and the
+time (0x141e3bc12). Missing in the formula of the lines: before the colour is multiplied by its alpha come `ApplyUndiscovered` and
+`ApplyScattering` (the haze); Anno 117 has only the first. NOT read again: `psGhostSolid`, its grid, and the outlines.
+
 **Re-read of the 2026-12-26 section above:** the technique order 0..24 (`ghost.fx`), the kind->techniques map
 `0x141d8c5e0`, the pass order `0x141e3b140`, the plan colour reader `0x1410664a0`, the kind rules of `0x141caa610`,
 the durations and the shader constants are all confirmed in today's exe/shipped files. Details and additions:
@@ -738,6 +744,16 @@ the durations and the shader constants are all confirmed in today's exe/shipped 
   meaning of `1/lineWidth` exponent form in `psGhostSolid`'s `grid` is copied as written.
 
 #### Job 110 (Anno 1800), own pieces (a) and (c): flags/state of blueprint and placing ghost, and the building site (2026-12-28; subagent 110A + own raw checks)
+
+confirmed 2026-12-28 by `checks`, read again in today's exe: the usual state 0x47 (0x140c0d073); blueprint = (bit 5 or automatic) and
+not bit 6 (0x1408c4b22), then 0x66 in place of 0x47 (0x1408c4b33); the state 66 of 0x14026faf0; bit 1 of +0x29 (0x140c1d106); the
+effect of a site: 600 ms usual, the delay (0x14106a894), the dust, the long one when a side is at least 1.3 times the other
+(0x141cc43e1 to 0x141cc4598); the pulse of 750 ms while one places (0x140b34059).
+WRONG, 2026-12-28: `b[comp+0x28]&0x80` is no third way to the blueprint's look. 0x1410665ff sets the bits 0x80040000 there, not bit 19,
+and leaves by 0x14106663e or 0x141066648 to 0x1410667c3, past 0x141066782: the colours are those of the component's own block. Only
+state bit 5 and bit 1 of +0x29 lead to 0x14106672b.
+WRONG, 2026-12-28: the delay is not `obj+0x44` but +0x44 of the Mesh property itself (arg1 of 0x14106a7b0), times 45.
+NOT read again: the monuments, the sequences while building, the modules' build command.
 
 ##### (a) What marks a blueprint and a placing ghost, and who sets it
 

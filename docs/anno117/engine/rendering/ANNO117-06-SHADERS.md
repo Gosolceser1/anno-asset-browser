@@ -982,6 +982,11 @@ All PROVEN in the installed `Anno117.exe` and the shipped `ghost.fx`, unless a l
 
 ### Job 111 (Anno 117), own piece (b): shader path, constants, writers and formulas of blueprint and ghost looks (re-read 2026-12-28, installed exe raw `short`/`code` + shipped shaders extracted today)
 
+confirmed 2026-12-28 by `checks`, read again in the shipped `ghost.fx` and `functions.fxh` of Anno 117: `psDiffuse`, `psGhostLines` with
+(true, false, 6.0, 0.0, 0.25), `GhostFlash`, `ConstructionDeform`, the two state blocks (the body writes no depth here, in Anno 1800 it
+does); in the exe the white colour and bit 19 (0x142f5382f to 0x142f53869). NOT read again: the writer 0x14257aff0, `psGhostSolid`.
+WRONG, 2026-12-28: `rust/files/src/plans.rs` does not read the tags of Anno 1800 for Anno 117; it reads the white from 0x142f53869.
+
 **Re-read of the 2026-12-26 section above:** the technique list 0..24 (`ghost.fx`), kind->techniques `0x14257adb0`, the
 kind rules of `0x1424bbd80`/`0x1424bb7b0`, the 0xFFFFFFFF plan colour, the durations, the line thresholds and the
 "Ghost Transparent only" rule are confirmed today; additions and exact shader formulas follow.
@@ -1087,6 +1092,13 @@ kind rules of `0x1424bbd80`/`0x1424bb7b0`, the 0xFFFFFFFF plan colour, the durat
   2745-byte writer's box rotation not written out term by term (own `short` only partially read).
 
 ### Job 111 (Anno 117), letters (a) and (c): state flags, placing ghost, building site (2026-12-28, installed `Anno117.exe` raw `code`/`short`/`about` + shipped `assets.xml`/`ghost.fx`; subagent 111A + own raw checks)
+
+confirmed 2026-12-28 by `checks`, read again in today's exe: the usual state 0x47 (0x14337a0aa), 0x66 for a blueprint (0x1431516ff to
+0x14315170d), bit 5 to bit 19 of the draw record (0x14375b2e2 to 0x14375b347), bit 3 to bit 17 (0x14375b28f to 0x14375b2a1), the kinds 15
+(0x1424bbda2 to 0x1424bbdb0) and 16 (0x1424bb871 to 0x1424bb87b), the usual 600 ms.
+To be read rightly: "skipped for blueprints" (0x14375f5e3) is only what follows it, the effect of a .cfg and the light of the grid. The
+wobble of the model is sent before it (0x14375f5d7), so a blueprint that is placed wobbles too, as in Anno 1800.
+NOT read again: the monuments, the preview's own look (UNKNOWN in the text as well).
 
 #### (a) Which flag/state marks a blueprint and a placing ghost, who sets it
 
