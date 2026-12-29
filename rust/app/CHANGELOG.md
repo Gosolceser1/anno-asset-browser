@@ -46,6 +46,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The golden glow of a building site: in Anno 117 it leaves the walls their colour, in Anno 1800 it darkens the wall beneath it, each as its game's shader does.
 
 ### Fixed
+- A blueprint has no orange lamp light inside any more: a plan is dark in both games, and the red hologram of Anno 1800 has red lamps.
 - People and animals stay in one piece in the shows and lie on the ground when they fall, also those the game draws larger from afar (the elephant's handler, the slinger, the chariot's horses); the bales on the elephant burst.
 - Flags and canopies tear in the storm instead of shattering like glass; a flag goes with its pole.
 - The player bar shows the true length of an object's animation, also where its mounted files run longer.
@@ -59,7 +60,6 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Laying out in Anno 117: 33 of its 45 buildings with modules have fields the game draws as a border, which cannot be laid yet; slanted pieces lie straight.
 - A ship of Anno 117 takes its sails in at once when it stops: the game's own waiting time is not found yet.
 - "Whirlwind" under Assemble needs about 5.5 ms a picture in 4K and can fall below 160 pictures a second on a large building.
-- Inside the red hologram of one factory of Anno 1800 some orange light is still seen.
 - Sails of Anno 117's ships are not done the game's way yet.
 - 14 crop farms of Anno 117 ship only the border of their fields: their switch is grey.
 - The trees in a work area of Anno 117 are not drawn yet.
