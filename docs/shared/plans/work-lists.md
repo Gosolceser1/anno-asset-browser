@@ -112,6 +112,8 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 - [ ] **F30 Buildings with what belongs to them (user, 2026-12-28: "everyfarm has farmfields and every building that have extensions ... are missing").** (a) what each `ModuleOwner` owns, both games apart; (b) layouts the game ships; (c) the rule of laying them only after DeepSeek's jobs 96 and 97 are confirmed.
 - [ ] **F31 An object's animation is the timelines of all its files (user, 2026-12-28, the Anniversary Rocket: the box offers "Idle, Walk, Work" of 0.7 s, no firework).** (a) where `plays.rs` takes the list and the length from, and what the view does with a mounted file whose timeline is longer; (b) how many objects of each game get them from a mounted file; (c) the names for 1000, 2000, 3000 on what is no person. The rule itself: DeepSeek's job 98, built only when confirmed.
 - [ ] F32 (2026-12-28): every mounted file is asked for the list and the sounds of its timeline. F33: a building's work area (tiles in its radius) and the trees its data names, both games.
+- [ ] F34 (2026-12-28): the game's build menu as a tree from the game data (region, tier, category, buildings, icons), each game apart.
+- [ ] F35 (2026-12-28): findings first: can the placed buildings and modules be read from a savegame of each game (the shipped ones first, then the player's own, read only, never changed), as `Layouts` gives them from stamps.
 
 ## window
 
@@ -129,6 +131,8 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 - [ ] W14: one voice in every menu, dialog, hint and message; a list first, then one commit.
 - [w] After F31 and job 98: the Animation box offers what the object itself has, with its true length (the main chat writes the job then).
 - [ ] W15 (2026-12-28): a switch "with its fields and modules", greyed with a hint where no layout is shipped; never waits on the window's thread.
+- [w] W16 (2026-12-28): the game's build menu as a second way to browse; waits for files' F34.
+- [ ] W17 (2026-12-28): the game's time bar: a one-step button, the time of day as a clock one can set, and a day that runs by itself at the game's pace.
 
 ## checks
 
@@ -180,6 +184,12 @@ Chat: c1588313-3f7a-40af-82a7-b195e072e416
 - [?] Which of the new shows found in the game files to build.
 - [?] Test windows on a screen again (the user closed them on 2026-12-27, 18:48).
 - [w] The lumberjack's trees (user, 2026-12-28: yes, queue them): F33 and D9 given; felling and growing back wait for DeepSeek's job 100.
+- [w] The build menu (user, 2026-12-28: yes, queue the menu): F34 given, W16 after it. The building plot on the grid is the step after: not a job yet; it needs the module rules of DeepSeek's jobs 96 and 97.
+- [w] **The whole building (user, 2026-12-28: "just think hard its on you ok. be creative").** The plan, in the order it is built:
+  1. *What belongs to it*, read from the data (files F33, F34): the spot it stands on, the pieces in its area, its modules, its work area, its place in a production chain.
+  2. *Where the pieces stand*, from three true sources before any of our own: (a) the layouts the game ships (files, done; drawing D8); (b) the player's own savegames, which hold every farm, palace and zoo as he built it (files F35, findings first); (c) the building plot, where the user lays them on the game's grid by the game's rule (after DeepSeek's jobs 96, 97).
+  3. *A scene around it* (ours, and says so): a piece of the region's ground, the deposit or spring under it, the trees of the Tree Painter's set in the work area (drawing D9, DeepSeek's job 100).
+  4. *Its life* as a show (shows, after S13): a ship idle, setting sail, sailing, furling; a mine from deposit to works; a farm from house to full fields; a chain as a row of its buildings handing goods on.
 
 ## Done
 

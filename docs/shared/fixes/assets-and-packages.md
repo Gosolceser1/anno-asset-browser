@@ -14,6 +14,8 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Everything the game puts on an object: the list (F0b, begun 2026-12-27)](#everything-the-game-puts-on-an-object-the-list-f0b-begun-2026-12-27)
 - [What the games themselves leave out, on the showpieces (F28, 2026-12-28)](#what-the-games-themselves-leave-out-on-the-showpieces-f28-2026-12-28)
 - [Which modules a building owns: fields, wings, enclosures (F30, 2026-12-28)](#which-modules-a-building-owns-fields-wings-enclosures-f30-2026-12-28)
+- [Which ground a building works on, and its trees (F33, 2026-12-28)](#which-ground-a-building-works-on-and-its-trees-f33-2026-12-28)
+- [The build menus of both games, and what makes a building whole (F34, 2026-12-28)](#the-build-menus-of-both-games-and-what-makes-a-building-whole-f34-2026-12-28)
 - [Whole-game audits](#whole-game-audits)
 - [Disk writes while viewing (AGENT_PRINCIPLES 2.7, 2026-12-14)](#disk-writes-while-viewing-agent_principles-27-2026-12-14)
 - [Big scenes, day and night parts, factories (2026-12-20, twenty-third pass)](#big-scenes-day-and-night-parts-factories-2026-12-20-twenty-third-pass)
@@ -230,6 +232,8 @@ is there; whether the game has another source for these: looked up since, it has
 - STAYS AS SHIPPED (the lead's word, 2026-12-28): `coliseum_large.cfg` of Anno 117 has two ships of the sea battle that nobody can show. Its
   figures 28673 and 28674 name `events/naumachia/ships/ship_01.cfg` and `ship_02.cfg`, and no archive has either. They are told as NOT
   FOUND; no other ship stands in for them.
+  What Anno 117 does ship: `events/naumachia/ship/roman_ship_01.cfg`, `roman_ship_02.cfg` and `celtic_voada_ship.cfg` (folder `ship`). That these
+  are the ones meant is a guess, so nothing takes their place.
 - CHECKED: 13 showpieces, each with `--ask object` and one picture without a window (`--check --short`), looked at one by one. Anno 117: the
   coliseum, the hippodrome, the Roman baths, the Egyptian lighthouse. Anno 1800: the Palace, the World's Fair, the last looks of monuments 02,
   04 and 05, the airship hangar, the clipper, the battle cruiser, the skyscraper. All are whole and lit, and nothing is missing that is shipped. Also gaps
@@ -275,6 +279,129 @@ borders of the drawn fields.
 - INFERRED: `Variation` is the place in the list of looks (none is larger than its list); `Dir` of a stamp turns as `Direction` does.
 - NOT KNOWN: which quarter of a tile each of its four bits is, and which pieces the game puts into a drawn field (job 97). The 6 cattle modules of
   `scenario03_storyisland_04` name no building and no building names them, so they are left out.
+
+## Which ground a building works on, and its trees (F33, 2026-12-28)
+
+A woodcutter needs trees around it, a beekeeper a meadow. `work_area.rs` in `rust/files` tells for each such
+building which tiles belong to that ground, how much must be free, and which tree objects the game's data names.
+It draws nothing; the window and the picture take it from there.
+
+**What the asset says** (`FreeAreaProductivity`; what is missing stands in the template, then in properties.xml):
+`InfluenceRadius` in tiles, `FreeAreaType`, `CutTree`, and how much is needed. Anno 1800 says a share
+(`NeededAreaPercent`), Anno 117 a number of tiles (`NeededArea`).
+
+**Which tiles** (both read in the exe with `code`, confirmed 2026-12-28). r = the whole part of `InfluenceRadius`, not
+above the largest, not below 1. x and z are the middle of a tile seen from the middle of the building, in tiles. Where
+the middle of the building lies on a line between tiles, x (or z) is a whole number + 0.5, else a whole number.
+
+| | Anno 1800 | Anno 117 |
+|---|---|---|
+| largest r | 30: 0x140d5ca25 in 0x140d5ca00, which gives everybody the radius | 20: 0x14372825b in 0x143728200, the same |
+| least r | 1: 0x140d5d00f | 1: 0x143729257 |
+| the 0.5 | loaded at 0x140d5d11a | loaded at 0x142d01085 |
+| a whole tile is in it | x² + z² <= r² (0x140d5d150 to 0x140d5d198, in 0x140d5ca40, which counts the free ground) | x² + z² < r² (0x142d0110b in 0x142d00f40, which makes the list of tiles for a radius once and keeps it) |
+| parts of tiles | none | a tile outside has four quarters, the triangles at its sides; one is in if the tile past its side is inside and also a tile past a side beside that one (0x142d01274, 0x142d014d8). It takes the steps off the rim |
+| found again by | the bytes in `Rule::read` | the bytes in `Rule::read` |
+
+Our program uses it for `Areas::tiles`; the three numbers are read from the exe at run time. If the bytes are not there,
+the reader says NOT FOUND and gives no areas. In both games a tile then counts only if it is free and on the same island,
+which only the ground can say. Anno 117 also counts at most r * r * 270 / 100 tiles, in whole numbers (0x143729963 on); not
+used by us.
+
+The middle comes from the `BuildBlocker` of the .ifo: a building covers whole tiles, so the lines between tiles are where
+its corners are a whole number away. All 46 buildings give a clear answer. That the game sets them down like this is
+taken from the corners, not read in the exe.
+
+**The trees** do not stand with the building but with the region: `Region/Trees/<FreeAreaType>` has the asset (`GUID`), how
+densely (`PlantPercent`) and which kind goes first (`Prio`). A building names its regions in `Building/AssociatedRegions`,
+as `RegionID` calls them. The exe of Anno 1800 takes them from there too (0x140d5e180 and 0x140d60cc0 read entry number
+`FreeAreaType` of the region's list). The asset lists its objects in `Object/Variations`: .prp files in Anno 1800,
+.cfg files in Anno 117. All that are named are shipped.
+
+- Anno 1800: Moderate 100721 (80 %), South America 100722 (80 %), Arctic 112784 (50 %), Africa 122967 (40 %) for
+  woodcutters; coconut, camphor and citrus trees of the planters have their own.
+- Anno 117: Roman 27743, Celtic 27744, Egyptian 149799, 80 % each, for `Forest`. NOT FOUND in the data: any plants for
+  `Meadow`, `Beehive`, `Marsh` and `Embankment`; there the region says a percentage at most. What grows on such ground is
+  what the island's own files put there.
+
+**The Tree Painter of Anno 1800** plants the same assets. Its lists are the `ConstructionCategory` assets 502338 (Moderate,
+seven kinds), 502339 (South America, five), 134880 (Arctic, one) and 134879 (Africa, two); the hut's asset does not point
+at them, both point at the same trees. So the woodcutter of the Old World has the mixed forest 100721, which the painter
+offers as well; those of the Arctic and of Africa have trees of their own, which the painter does not offer. How densely the
+painter plants: NOT FOUND in the assets (`PlantPercent` belongs to the buildings).
+
+**Counted** (test `both_games_say_which_ground_a_building_works_on`, 2026-12-28): Anno 1800 27 buildings, read in 0.30 s;
+Anno 117 19, in 0.09 s. The tiles include those under the building itself.
+
+| building | r | needed | tiles |
+|---|---|---|---|
+| 1800 Timber Yard 1010266 | 9 | 80 % | 256, 18 across |
+| 1800 Hunter's Cabin 1010558 | 11 | 60 % | 377, 23 across |
+| 1800 Bear Hunter 112673 | 13 | 60 % | 529, 27 across |
+| 117 Roman woodcutter 2878 | 8 | 80 tiles | 216 with the quarters, 16 across |
+| 117 Roman charcoal burner 2880 | 9 | 80 tiles | 258 |
+| 117 Celtic eels 5299 | 9 | 140 tiles | 257 |
+
+Not read: of which number the 80 % of Anno 1800 are; how trees are planted, grow and are felled (job 100).
+
+## The build menus of both games, and what makes a building whole (F34, 2026-12-28)
+
+`build_menu.rs` in `rust/files` reads the menu in which a player picks what to build; `whole_building.rs` tells what a
+building needs besides itself. Both read only assets.xml with its templates, defaults and texts, at run time; nothing is
+typed. The window does not show them yet.
+
+**The menu.** Each game has one asset `ConstructionMenu`: 25000035 in Anno 1800, 41248 in Anno 117. For each region it
+names lists of categories; a `ConstructionCategory` has a `BuildingList` of buildings, production chains and further
+categories, in the order in which they are shown. A `ProductionChain` names its last building and in `Tier1` who
+delivers to it, each with its own `Tier2`, then `Tier3`.
+
+| | Anno 1800 | Anno 117 |
+|---|---|---|
+| regions | The Old World, The New World, The Arctic, Enbesa | Latium, Albion, Aegyptus |
+| tiers | 7, 3, 3, 3 | 4, 5, 5 |
+| lists | `CategoryMode/Tier` and `BuildingCategory` (materials, city, harbour, ...); `OrnamentsMode/OrnamentsSource` and `OrnamentsCategory`, not for the Arctic and Enbesa | `LinearBuildingsMenu` with `NeedCategories` (the tiers), `InfrastructureCategory`, `MaterialCategory`; `OrnamentsMenu` |
+| categories, each counted once | 189 | 88 |
+| chains | 115 | 129 |
+| buildings and the like that stand in a list themselves | 1,143 | 359 |
+| of these without a file of their own | 17, all streets | 64: painted grounds (`PolygonObject`), streets, canals, stamps, the tools for moving, copying and tearing down |
+| numbers without an asset | 0 | 0 |
+| a first look that is not shipped | 0 | 0 |
+| time | 0.6 s | 0.25 s |
+
+- The lowest tier of the New World (Jornalero, 25000193), in order: Dirt Road, Marketplace, Jornalero Residence, Small
+  Warehouse, chain Sawmill from Lumberjack's Hut, chain Fried Plantain Kitchen from Fish Oil Factory and Plantain
+  Plantation, Trade Union, chain Rum Distillery, chain Fur Dealer, chain Sailmakers, Small Harbour (8 inside), chain Poncho
+  Darner, Caoutchouc Plantation, Orchard (4 inside), Fire Station, Police Station, Chapel.
+- The Tree Painter is the first category of the parks: "Temperate Forest" (7 kinds of trees), "Tropical Forest" (5); see
+  "Which ground a building works on, and its trees".
+- Walls, hedges and aqueducts of Anno 117 are laid of pieces: their look is an empty file or none. For these the reader gives
+  the file that they name to show one tile (`MeshGraphStyle/PerSkinConfig/FilePath1x1Preview`), 24 in the menu.
+- Beside the menu Anno 117 has buttons (`AccessButtons`): Buildings, Ships, Units, Favourites, Building Slots, Ornaments,
+  each with its icon. NOT FOUND in the data: what stands under ships, units and building slots. Anno 1800 has no ships in its
+  build menu.
+- Left out: the round menu for a gamepad (`RadialBuildingsMenu`, the same tiers), the buttons a player pins
+  (`PinButtonRegions`, `PinButtons`), and what is locked by a tier or a DLC. All that the data lists is told.
+
+**What makes a building whole** (`Spots::whole`): the spot it stands on, the piece that stands apart from it, its modules,
+each with the spot that it needs itself, the ground it works on, and the fertility. Empty where the data has nothing.
+
+- The spot: `Slot/SlotType` names a kind (Oil, GoldOre, Clay, River, Mountain, ...). An asset with `SnapsToSlot` has to stand
+  on one, an asset without is one. PROVEN for that: 0x1440ae370 in Anno 117, the function behind `GetNeededSlotType` of the
+  game's own scripts, gives the kind (+0x12) only if `SnapsToSlot` (+0x10) is set, else 0; the part is read by 0x14282d9f0
+  there and by 0x1420d13f0 in Anno 1800, into the same places. Found again by the text `GetNeededSlotType`. Our program does
+  not read the exe for it. The place where the game compares the kind of a building with that of the ground was not read.
+- The spots told are all of the same kind, each with the regions that it names. The region is no rule: spot 1010507 (GoldOre)
+  says Moderate, and the sets of spots of the New World name it (`MineSlotSet` 141561, 141557, 141559), where the gold mine
+  101311 stands. In Anno 117 the spots name no region. Spots of the kind `Random` are left out: what they become is not in the asset.
+- The piece apart (`Slot/WorkArea`): the gallery of a mine, the wheel in a river; Anno 117 has another one for a volcano
+  (`WorkAreaVulcan`).
+- Counted: Anno 1800 40 assets that stand on a spot (the pieces apart are among them, they snap too), 35 that need a
+  fertility (`Factory7/NeededFertility`), read in 0.31 s; Anno 117 76 and 50, in 0.10 s.
+- The gold mine of Anno 1800 (1010311): spot 1010507, piece apart 1010549. That of Anno 117 (50280): any mountain, piece
+  apart 50279, on a volcano 151867.
+- The oil refinery of Anno 1800 (101331): its module is the oil pump 101332, which stands on the springs 102498 and
+  101062, within `ModuleBuildRadius` 12. A limit for the number of pumps: NOT FOUND in the asset, its template or the
+  defaults; the "3" in the user's picture is therefore no limit of the data.
 
 ## Whole-game audits
 
@@ -565,3 +692,15 @@ DeepSeek's own text for this place is not in the repository; its short form stan
   2. else if `b[CPropertyUnit+0x60] != 0` (`0x143801acd 80 7B 60 00 cmp byte [rbx+60h],0`), loads 16 bytes at `CPropertyUnit+0xf8` (`0x143801ad7 vmovups xmm0,[rbx+0F8h]`), tests byte `+0x100` (`0x143801adf vpextrb eax,xmm0,8`, `0x143801ae5 test al,al`), then returns signed `now - q[CPropertyUnit+0xf8] < q[t2+0x128]` (`0x143801b12..b76`: `sub rax,[rbx+0F8h]` at `0x143801b5b`, `cmp rax,[r8+128h]` at `0x143801b62`, `setl al` at `0x143801b69`), where `t2 = q[q[(q[0x1472e6668]-8)+0xD0]+0xA8]` = the `Feature Unit` (asset 28044) `UnitFeature` record (`0x143597090` stores it at owner+0xA8: `0x1435971cf mov edx,6D8Ch`, `0x1435971e9 mov [rsi+0A8h],rax`), and **`q[t2+0x128]` = `UnitFeature.Combat.UnderAttackDuration`** (reader `0x1428ad455` text `0x145666760`, field `lea r8,[r13+118h]` at `0x1428ad464`, call `0x14042ead0`; shipped 20000 ms in asset 28044 line 222310); now is the thread clock object: state 5/6 → `q[0x1472e6600]+0x98+0x64`, else `q[obj+0x618]`. *What it does:* says the unit was recently in combat (health damaged recently or its own under-attack timer still running). **PROVEN meaning — in combat/under attack:** `0x1437fc9e0` (called from per-frame movement tick `0x1437f9d30`) calls `0x143801a80` at `0x1437fcab7` and picks the event pair `UnitRegular*` (139 `UnitRegularIdle`, 140 `UnitRegularMovePositive`, 141 `UnitRegularMoveNegative`, 142 `UnitRegularTurnClockwise`, 143 `UnitRegularTurnCounterClockwise`; strings `0x14566d3f8/408/420/438/458`) vs `UnitCombat*` (144 `UnitCombatIdle` `0x14566d478`, 145, 146, 147, 148; strings `0x14566d478/488/4a0/608/620`) via `with_low(139, u8(r5)!=0 ? 144 : 139)` etc. at `0x1437fcb42..b9c`; `0x1432cff90` `CNavalSquad::RequestAttackWithAllUnits` skips a unit when true (`0x1432d01fe`), `CNavalSquad::TickRouteTask/TickExploreTask/TickSupportLandTask/TickTransferTask` (`0x1432d3570/4280/5a60/72e0`) and `CallNavalForHelp` (`0x14331bc80/0x14331ecb0`) use the same predicate; `0x143802a30` returns status code 3 when true (`0x143802b37`), `0x1438014a0` gates the unit's HUD/bar state (`0x143801911`), `0x14405d270` is a wrapper predicate (`0x14405d2b6 call 0x143801a80`). So true = **in combat / recently damaged or under attack**, false = out of combat. *Viewer use:* to compute `CPropertyUnit+0x1e8` for `HidesElementsWhenOutOfCombat`; not used yet; *finds it again:* property `182h` (`Health`), text `BlockBuildActionsAfterAttackDuration` `0x14567ede8`, text `UnderAttackDuration` `0x145666760`, `0x14372e450` (`OnDamageTaken`, byte `+0x100`), strings `UnitRegularIdle`..`UnitCombatTurnCounterClockwise`, `0x143801b69 setl al`.
   - **CPropertyUnit `+0x60`, `+0x61`, `+0xF8`, `+0x100`:** constructor `0x14f33e430` (vtable `0x145728a58` at `0x14f33e451`) zeroes word `+0x60/+0x61` (`0x14f33e48d 66 89 69 60 mov word ptr [rcx+60h],bp`) and byte `+0x100` (`0x14f33e517 40 88 AF 00 01 00 00 mov [rdi+100h],bpl`); `+0xF8` is not written in the constructor. `+0x60` is the master gate for live/HUD unit paths (reads: `0x1437f8fab` per-frame tick 25/26 periodic append, `0x1437fcfe9`, `0x1437fe6f7` near-camera test, `0x14380163e` HUD state, `0x143801acd`, `0x143802a69` status code, `0x15026ea86` element timing). `+0x61` halves two periodic update periods: 50 → 25 ticks (`0x1437f8fb5 mov eax,19h` / `0x1437f8fba mov r9d,32h` / `0x1437f8fc0 cmp byte [rbp+61h],0` / `cmovne r9d,eax` / `div`) and 10 → 5 ticks (`0x1437fcff3 mov eax,5` / `0x1437fcff8 mov r9d,0Ah` / `0x1437fcffe cmp byte [rcx+61h],0` / `cmovne` / `div`). `+0xF8` is a qword ms timestamp, `+0x100` its valid byte; only read in `0x143801a80` (`0x143801ad7 vmovups xmm0,[rbx+0F8h]`, `0x143801adf vpextrb eax,xmm0,8`, and if `+0x60` and `+0x100` are set, `now - q[+0xF8] < UnderAttackDuration`). **No plain readable writer of CPropertyUnit `+0x60/+0x61/+0xF8/+0x100` was found (UNKNOWN)**; probable protected/obfuscated CPropertyUnit vtable slots 23/24 (`0x14d31b720`/`0x14d31c290` via wrappers `0x142c8ee80`/`0x142c8eea0`) were not decoded. Warning: `0x1437fef65 vmovups [rdi+0F8h],xmm1` is not CPropertyUnit+0xF8 but the 0x148-byte element-visual record (`rdi = q[CPropertyUnit+0x28] + index*0x148`, `0x1437fef3a imul rdi,r9,148h`). *Viewer use:* the `+0x60/+0x100/+0xF8` timer branch cannot be reached from constructor state (all zero); in the shipped game the recent-combat part that is proven is the Health `BlockBuildActionsAfterAttackDuration` timestamp unless protected code sets `+0x60/+0x100/+0xF8`.
 - **(c) The second switch, `AlwaysHide` — same hidden event, always, not the opposite.** `AlwaysHide` is read into item `+0x10` by `0x14282a790` (`0x14282a846`/`856`), copied by `0x1435b1820` into `elem+0x89` at `0x1435b1ddc/1de3` (and ANDed into `actor+0x50` at `0x1435b189d`). The selector `0x1435c4f80` checks it **first**: if `b[elem+0x89] != 0` → returns **98 `MilitaryHiddenIdle`** immediately (`0x1435c4f86..90`, `0x1435c511e..5128`), before the dead check (`+0x88` → 122) and before the `HidesElementsWhenOutOfCombat`/`CPropertyUnit+0x1e8` branch. So `AlwaysHide=1` is hidden in every state (also in combat); `HidesElementsWhenOutOfCombat=1` is hidden only while out of combat; they are not opposites, both use the same hidden event 98 (whose sequence in the shipped `.cfg` raises the parts' visibility gate so nothing is drawn). **Shipped-data confirmation (2026-12-28, job 95):** in today's `data/base/graphics/roman/units/army/archer_stationary_01/archer_stationary_01.cfg` (`graphics_roman.rda`) the four `VISIBILITY_TRANSFORM` parts gate on `Conditions` 1024, 32, 256 and 16384 (lines 23, 56, 89, 109), while `SequenceID 16810497` (= 1<<24 | 130<<8 | 1, event 98) has a single `TrackElement` of `Type 2` with `Condition 0` (lines 849-863): under event 98 it raises no condition bit, so none of the four parts passes its gate (the default sequence 100691457 instead has model/animation tracks and raises condition 17408 in another track). This confirms the old job 74 sentence for archer_stationary_01 (old job 74's serialization lead for `+0x89`, `0x1435ea760`/`0x14fae0360`, `0x1435ee110`, was not re-read this turn). `AlwaysHide` is also copied by `0x1435b1820`; and its secondary AND with `actor+0x50` (`0x1435b189d`) is only stored when `actor+0x50` was already 1 (`0x1435b0e4e` in `InitializeElements`), not read by the selector.
+
+- **`confirmed 2026-12-28` by `checks`, read again in today's exe:** the reader of the switch (`0x14282b557`, into `+0x40`) and its copy (`0x1435981a6`, into `+0xac`); `AlwaysHide` (`0x14282a842`, into
+  `+0x10`; `0x1435b1de3`, into `+0x89`); the choice of the event (`0x1435c4f80`, whole); both writers of `+0x1e8` (`0x1437f9150` whole, `0x1433cb6c5` to `0x1433cb6e5`); `0x143801a80` and `0x143732350` whole; the
+  end of `0x1432ee920`; the shipped numbers. The rule on paper:
+  - hidden = `AlwaysHide` or (not dead and `HidesElementsWhenOutOfCombat` and out of combat), asked anew in each tick of the unit;
+  - out of combat = not (now - last damage < `Health/BlockBuildActionsAfterAttackDuration`) and not (its own timer runs and now - its begin < `UnderAttackDuration`) and `InvasionState` of its area = 0;
+    times in ms, 15,000 (properties.xml; the template UnitCamp has 0) and 20,000 (asset 28044);
+  - `InvasionState` = 0 when the list of enemy land units in the area is empty, else 1, or 2 when one of them is at war and it is no feud.
+  - `UnderAttackDuration` is stored at `+0x118` and read at `+0x128`: the same place, its reader gets the record from `+0x10` on (`0x1428b9f06`).
+  - *What our program uses of it:* the note on the card and in the Debug report, "shown that the game hides out of combat" (`mounts.rs`, `elements_117.rs`), which is right. They stay shown (the user's choice, 2026-12-27).
+  - *Finds it again:* the two tag texts, then the byte they are stored in; `0x1435c4f80` ends in `mov eax,62h` (event 98).
+  - NOT read again: who fills the list of enemy units and what makes a 2 of the 1 (`0x1432ee920`, middle; as job 95 says it), the writers of the unit's own timer (UNKNOWN there too), the other readers of `InvasionState`.
