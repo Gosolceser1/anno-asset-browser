@@ -873,6 +873,7 @@ impl Shown {
         let (plays, differs) = self.plans.step(self.renderer.gl(), now, self.lived, unshaded);
         if differs {
             self.renderer.moved(); // its shadow is another
+            self.tints();
         }
         plays
     }
@@ -891,6 +892,17 @@ impl Shown {
             self.renderer.moved();
         }
         self.plans.ends();
+        self.tints();
+    }
+
+    /// The lamps are as its game has them on what is planned.
+    fn tints(&mut self) {
+        let tint = self.plans.tint();
+        if self.lamps.as_mut().is_some_and(|own| own.tinted(tint)) {
+            let now = self.lived;
+            let bones = self.living.as_ref().map(|own| own.bones(now)).unwrap_or_default();
+            self.lights(&bones);
+        }
     }
 
     fn burns(&self) -> bool {
