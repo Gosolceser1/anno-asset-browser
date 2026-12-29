@@ -10,6 +10,7 @@ use super::arrange;
 use super::extract::Act;
 use super::graphics;
 use super::lighting;
+use super::plot;
 use super::scenes;
 use super::texts::What;
 use super::tree;
@@ -37,6 +38,8 @@ pub enum Does {
     /// Several objects side by side.
     Scene(scenes::Act),
     Arrange(arrange::Act),
+    /// Lay the modules of a building on the tiles.
+    Plot(plot::Act),
     /// The panel of the light, and something in it.
     LightSettings,
     Lighting(lighting::Act),

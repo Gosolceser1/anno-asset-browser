@@ -24,6 +24,7 @@ mod lacks;
 mod leads;
 mod lift;
 mod matching;
+mod meant;
 mod named;
 mod notes;
 mod numbers;
@@ -57,7 +58,8 @@ const HELP: &str = "\
 Search a whole Anno exe or all archives of a game in moments, without Binary Ninja.
 
 First of all, one question for everything (one to three seconds):
-    anno_research both about NightTimespans      what the settings files of both games say of a name, with
+    anno_research both about NightTimespans      first (`is:`) what the studio's own file of each game says the
+                                                 name is; what the settings files of both say of it, with
                                                  the defaults; which functions of the exes read it and what
                                                  is inside of it, and into which fields; what our notes and
                                                  our code say of it. Also 117 or 1800 alone

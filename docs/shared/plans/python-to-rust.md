@@ -496,8 +496,9 @@ menu) and `h1_frame` (57, 0 wrong), Anno 1800, 2026-12-28. Seen:
 | A scene that cannot be read or written | the box named no file ("The file was not found."); Python names it | WAS DIFFERENT, mended 2026-12-28 |
 | Every entry of Show, 50 of them (part 12; `m1_shows`, 82 steps, 0 wrong) | each begins in place of the one before; no way in: "This building is not open from above: there is no way in." How they look belongs to `shows` | SAME |
 | Graphics settings (part 11; `m1_shows`) | opens with the game's own levels; what does nothing yet is grey. Not one of its levels was changed | SAME as far as seen |
-| Graphics settings, every level of every row that does something (`q1_levels18`, `q1_levels117`), 2026-12-28 | Anno 1800: 8 rows, 41 changes, each level and back; Anno 117: its first page has no row that works here, the second one is done (33 changes), the third only in part (23; the tour ran out of time). Each was taken, the settings line follows, "Graphics Quality" goes to "Custom" when one of the others is changed; no message of a fault. How a level looks was not compared | ONLY IN RUST |
-| Trace slow frames (`q1_levels18`) | "Watching every frame. Switch it off again for the report", then "1775 pictures, 2 of them slow. MEASURE AGAIN: other programs took 59% of the processor …" and the path of the report | SAME |
+| Graphics settings, every level of every row that does something (`q1_levels18`, `q1_levels117`), 2026-12-28 | Anno 1800: 8 rows, 41 changes, each level and back; Anno 117: its first page has no row that works here, the other two are done. Each was taken, the settings line follows, "Graphics Quality" goes to "Custom" when one of the others is changed; no message of a fault. How a level looks was not compared | ONLY IN RUST |
+| Trace slow frames (`q1_levels18`, `q1_levels117`) | "Watching every frame. Switch it off again for the report", then "1775 pictures, 2 of them slow. MEASURE AGAIN: other programs took 59% of the processor …" and the path of the report | SAME |
+| Build menu with icons: the wheel over them (`q2_icons_mouse`, Anno 1800) | Ornaments, Vegetation: four turns down show the rest of it, up again as before | ONLY IN RUST |
 | Find what slows it down (`q1_levels18`) | each step with its per cent, "without: sun shadow", "without: drawing the people" …; seen up to 26 %, not its end | SAME as far as seen |
 | Build menu with icons: the right button on an icon (`q2_icons_mouse`, Anno 1800) | the menu of a row: Extract, Export GLB…, favorites, Add to scene, Copy path …; the Bakery opens | ONLY IN RUST |
 | On the disk (part 4; `d1_disk`): `_manifest.tsv`, `_extract.log`, a second run, Stop | 94 files, new manifest, the log goes on; stopped after 632 files: each of the 632 is there with the size that the manifest says, no half file | SAME, Stop BETTER IN RUST |
@@ -1560,7 +1561,7 @@ of the pictures; of the other four the look in Blender.
 | after Stop | cut off where the program was ended | whole | BETTER IN RUST |
 | a deleted file with "Only what patches changed" | archive "patches" | the archive that deletes it | MORE IN RUST |
 | `_extract.log` | goes on from run to run, with the time | the same; a line for each archive, see 3 | SAME but for the time each took |
-| `_a7m\<map>\` | the files inside; an .xml beside some with FileDBReader | the files inside | DIFFERS on purpose |
+| `_a7m\<map>\` | the files inside; an .xml beside some with FileDBReader | the files inside; since 2026-12-29 the library also writes `rd3d.xml` and `gamedata.xml` (`islands_with_xml`), no switch or button calls it yet | see "The maps as XML for Blender" in `docs/shared/fixes/assets-and-packages.md` |
 | Pictures | beside the .dds, same name | the same | SAME |
 | `_checksums.sha1` | only by Write checksums | the same | SAME |
 | Half files after Stop | can stay (`….tmp`) | none | BETTER IN RUST |
@@ -1937,6 +1938,7 @@ full stop. Changed for that, and other than in Python:
 | Asset list | no build menu | "Build menu" shows it with the game's icons: tiers, what stands in them, and each chain as a graph with arrows; "List" has the same as rows, and a search too (W16) |
 | Info, card | nothing about the ground of a building | "Stands on", "Comes with", "Modules on" and "Work area" (W16) |
 | View | nothing about what belongs to a building | also "Fields and modules" and "Work area and trees", grey with the reason where a building has none (W15, W18) |
+| View | - | "Lay out its modules": the user lays them on the tiles of the game, which its files allow or refuse; "As I laid it out" shows that again; kept in `layouts.txt` beside the settings (W20) |
 | Info | only the lines of the entry (GUID, Template, ...) are copied by a click | also the facts above them, as on the card (W19) |
 
 ## The list of keys and the settings (2026-12-27)

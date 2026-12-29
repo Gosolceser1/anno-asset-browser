@@ -870,9 +870,14 @@ impl Shown {
         self.plans.sounds(now)
     }
 
+    /// By what a colour without light is multiplied: GetUnshadedExposureFactor of Anno 117.
+    pub fn unshaded(&self) -> f64 {
+        if self.is_117 { 1.0 / self.bright.max(f64::MIN_POSITIVE) } else { 1.0 }
+    }
+
     /// Go on with it; whether it plays.
     pub fn goes_on_planned(&mut self, now: f64) -> bool {
-        let unshaded = if self.is_117 { 1.0 / self.bright.max(f64::MIN_POSITIVE) } else { 1.0 };
+        let unshaded = self.unshaded();
         let (plays, differs) = self.plans.step(self.renderer.gl(), now, self.lived, unshaded);
         if differs {
             self.renderer.moved(); // its shadow is another

@@ -16,8 +16,12 @@
 - [10. MT_MATERIAL: CMaterialManager / CMaterialManagerFS, the 23 `.fxm` blueprints and how components/options reach shaders (job 114, 2026-12-27, installed exe + shipped files)](#10-mt_material-cmaterialmanager--cmaterialmanagerfs-the-23-fxm-blueprints-and-how-componentsoptions-reach-shaders-job-114-2026-12-27-installed-exe--shipped-files)
 - [11. MT_DECAL: CDecalManager, the DECAL config and render objects (job 93, 2026-12-27, installed exe + shipped data)](#11-mt_decal-cdecalmanager-the-decal-config-and-render-objects-job-93-2026-12-27-installed-exe--shipped-data)
 - [12. MT_LIGHT screen-space reflections (job 120, 2026-12-27, installed exe + shipped shader)](#12-mt_light-screen-space-reflections-job-120-2026-12-27-installed-exe--shipped-shader)
+- [13. Hand-over of a finished picture to the screen (v-sync, job 58, 2026-12-27, installed exe)](#13-hand-over-of-a-finished-picture-to-the-screen-v-sync-job-58-2026-12-27-installed-exe)
 - [14. Job 59 (2026-12-27): the time of a frame and the FPS limit (Anno 117, PROVEN in installed exe)](#14-job-59-2026-12-27-the-time-of-a-frame-and-the-fps-limit-anno-117-proven-in-installed-exe)
 <!-- contents: end -->
+
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/render/src/renderer.rs`, `rust/render/src/mirror.rs`.
 
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
 
@@ -2465,7 +2469,7 @@ says roughness is "later remapped from [0,0.5)->[0,1)", but no such remap exists
    not know the way of moving things").
    Read again (renderer chat, 2026-12-27): `validVelocity` needs `isGbuf` (`ssr.fx:1101`), so only a moving solid surface that mirrors
    is concerned; the mirror of water uses the camera only, in the game too. And only above a roughness of 0.25 (`resolve_temporal` line 230):
-   a smoother one follows what it mirrors. Written so in `mirror_117_time.frag` (`u_went`), waits for `handin34`.
+   a smoother one follows what it mirrors. Written so in `mirror_117_time.frag` (`u_went`); in use, confirmed 2026-12-29 in our code (`mirror.rs`).
 5. **No `cNormalRoughHistory` pass / package layout.** Engine runs `csPackNormalRoughness` every frame
    and ping-pongs `SSRTarget0 -> SSRReflectionHistory`; viewer keeps its own before-mask/before-result
    targets (`mirror.rs` `mask_before`/`before`) with equivalent roles.

@@ -15,6 +15,8 @@ pub enum Time {
     Dawn,
     Dusk,
     Night,
+    /// Any hour: thousandths of a second since midnight on the game's clock, whose day has `Clock::day` seconds.
+    At(u32),
 }
 
 impl Time {
@@ -28,6 +30,7 @@ impl Time {
             Self::Dawn => "Dawn",
             Self::Dusk => "Dusk",
             Self::Night => "Night",
+            Self::At(_) => "At",
         }
     }
 }
@@ -82,6 +85,8 @@ pub enum Sees {
     Modules(bool),
     /// The building stands with the ground that it works on; one of the two at a time.
     Area(bool),
+    /// A building with the modules that the user laid.
+    Laid(bool),
     /// Anno 1800: the windows shine as those of a building that has electricity.
     Electric(bool),
     /// Walls are seen from behind too, as the games do not show them.
@@ -110,6 +115,9 @@ pub enum Sees {
 impl Sees {
     /// What a word after --sees means, for a look without a window.
     pub fn named(word: &str) -> Option<Self> {
+        if let Some(at) = word.strip_prefix("game-at-") {
+            return at.parse().ok().map(|own| Self::Game(Time::At(own)));
+        }
         Some(match word {
             "plain" => Self::InGame(false),
             "game" => Self::Game(Time::Day),
@@ -120,6 +128,9 @@ impl Sees {
             "blurred" => Self::Blurred(true),
             "no-grid" => Self::Grid(None),
             "no-plot" => Self::Plot(false),
+            "game-grid" => Self::Grid(Some(Look::Game)),
+            "slanted-grid" => Self::Grid(Some(Look::Slanted)),
+            "quiet" => Self::Grid(Some(Look::Quiet)),
             "clear" => Self::Grid(Some(Look::Clear)),
             "parallel" => Self::Perspective(false),
             "wires" => Self::Wireframe(true),
@@ -172,6 +183,7 @@ pub struct Wishes {
     pub modules: bool,
     /// Where the building has a work area (`desk::farms::Ground`).
     pub area: bool,
+    pub laid: bool,
     pub inside: bool,
     pub bones: bool,
     pub markers: bool,
@@ -196,7 +208,7 @@ impl Default for Wishes {
             lamps: [false, true],
             smooth: true,
             blurred: false,
-            grid: Some(Look::Quiet),
+            grid: Some(Look::Game),
             plot: true,
             perspective: true,
             wireframe: false,
@@ -205,6 +217,7 @@ impl Default for Wishes {
             electric: false,
             modules: false,
             area: false,
+            laid: false,
             inside: true,
             bones: false,
             markers: false,
@@ -240,9 +253,9 @@ impl Wishes {
         self.lamps[usize::from(self.in_game)]
     }
 
-    pub fn take(&mut self, own: Sees) {
+    pub fn take(&mut self, sees: Sees) {
         let of_game = &mut self.of_game[usize::from(self.in_game)];
-        match own {
+        match sees {
             Sees::InGame(own) => self.in_game = own,
             Sees::Game(time) => (*of_game, self.time) = (true, time),
             Sees::Studio(name) => (*of_game, self.studio) = (false, name),
@@ -258,8 +271,17 @@ impl Wishes {
             Sees::Sides(own) => self.sides = own,
             Sees::FixedSun(own) => self.fixed_sun = own,
             Sees::Electric(own) => self.electric = own,
-            Sees::Modules(own) => (self.modules, self.area) = (own, self.area && !own),
-            Sees::Area(own) => (self.modules, self.area) = (self.modules && !own, own),
+            // One of the three at a time.
+            Sees::Modules(own) | Sees::Area(own) | Sees::Laid(own) => {
+                let was = [self.modules, self.area, self.laid];
+                let at = match sees {
+                    Sees::Modules(_) => 0,
+                    Sees::Area(_) => 1,
+                    _ => 2,
+                };
+                let now = |one| if one == at { own } else { was[one] && !own };
+                [self.modules, self.area, self.laid] = [0, 1, 2].map(now);
+            }
             Sees::Inside(own) => self.inside = own,
             Sees::Bones(own) => self.bones = own,
             Sees::Markers(own) => self.markers = own,

@@ -360,6 +360,9 @@
 - [cbPerFrame post tail (PackPerFrameConstants 0x141e678a0)](#cbperframe-post-tail-packperframeconstants-0x141e678a0)
 <!-- contents: end -->
 
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/render/src/renderer.rs`.
+
 Anno 1800 only. Merged from Old docs (migration batches 13 and 37). Labels and src citations are as migrated; old-doc PROVEN/CONFIRMED items are leads to re-verify in Anno1800.exe (AGENTS.md section 3).
 
 

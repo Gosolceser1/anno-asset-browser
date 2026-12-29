@@ -66,7 +66,8 @@ fn the_card_builds_every_shader_with_the_texts_of_the_games() {
 /// Not a check: pictures of one object from chosen sides, for whoever looks for a fault while the window of the user is
 /// open. ANNO_PHOTO: the .cfg, then `yaw,pitch,zoom` for each picture and words of `--sees`; ANNO_PHOTO_TO: the
 /// beginning of the names of the files. ANNO_FIELDS: with what was built for it, where the game ships that;
-/// ANNO_AREA: with the ground that it works on. By itself.
+/// ANNO_AREA: with the ground that it works on; ANNO_SITE: as while one builds there, with so many tiles around for its
+/// modules, and its own tiles taken. By itself.
 #[test]
 #[ignore = "needs an object: ANNO_PHOTO"]
 fn photographs() {
@@ -99,6 +100,14 @@ fn photographs() {
         wishes.take(Sees::Game(Time::Day));
         sees.iter().for_each(|own| wishes.take(Sees::named(own).unwrap()));
         scene.sees(wishes).unwrap();
+        if let Some(reach) = std::env::var("ANNO_SITE").ok().and_then(|own| own.parse().ok()) {
+            let taken = (-1..=1).flat_map(|x| (-1..=1).map(move |z| [x, z])).collect();
+            let around = anno_files::build_grid::Around::Owner(reach);
+            let (middle, size, start) = ([0.0; 2], [3.0; 2], [-0.5; 2]);
+            let slanted = sees.contains(&"slanted-grid");
+            let site = crate::laid_grid::Site { middle, size, start, around, taken, slanted };
+            scene.builds_on(Some(site));
+        }
         for (at, view) in views.iter().enumerate() {
             let view: Vec<f64> = view.split(',').map(|own| own.parse().unwrap()).collect();
             [scene.camera.yaw, scene.camera.pitch] = [0, 1].map(|at| view[at].to_radians());

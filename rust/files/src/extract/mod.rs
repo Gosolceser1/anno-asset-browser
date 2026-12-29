@@ -6,6 +6,7 @@ mod apart;
 mod check;
 mod choice;
 mod heard;
+pub mod island_xml;
 pub mod islands;
 mod named;
 mod needs;

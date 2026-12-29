@@ -8,20 +8,25 @@
 //! as their object.
 use std::ops::Range;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use anno_files::cfg::Node;
 use anno_files::game::{Game, Which};
+use anno_files::ground::Stands;
 use anno_files::level_materials::Covers;
+use anno_files::material::Material;
 use anno_files::parts::{Kind, Part};
 use anno_files::plant_shadows_117::PlantShadows;
 use anno_files::prop_distance_1800::PropDistance;
 use anno_files::rdm;
 use anno_files::sequence::Sequences;
+use anno_render::cores::each_of;
 use anno_render::matrix::{Matrix, Point};
 use anno_render::scene::{Block, Simpler, Stream};
 
 use crate::joined::{Joined, Room, repeats, row};
 use crate::model::{COLORED, EACH};
+use crate::putting::Putting;
 use crate::simpler::{LEVELS, Meshes, Rules, length};
 use crate::swaying::{self, Swaying};
 use crate::unit_scale::{Size, Table};
@@ -105,10 +110,22 @@ fn of(own: &Block) -> Range<usize> {
 pub type Tinted = (usize, Vec<(usize, [f64; 2])>);
 
 /// Which simpler meshes the file of a mesh has, and those by their level.
-pub type Read = Rc<(Meshes, Vec<(usize, rdm::Model)>)>;
+pub type Read = Arc<(Meshes, Vec<(usize, rdm::Model)>)>;
+
+/// What the simpler meshes of a part are made of, until all are made at once.
+pub struct Waits {
+    pub read: Read,
+    /// Its looks.
+    pub worn: Range<usize>,
+    pub stands: Stands,
+}
 
 struct Kept {
+    /// None: they are made.
+    waits: Option<(Waits, Matrix)>,
     blocks: Range<usize>,
+    /// How many of them the finest mesh has: they come first.
+    finest: usize,
     meshes: Meshes,
     /// The ball around it, in the picture's space.
     middle: Point,
@@ -169,7 +186,7 @@ impl Stills {
     /// them for the next part.
     pub fn of(&self, game: &Game, part: &Part, finest: &rdm::Model) -> Option<Read> {
         let first = part.level.filter(|_| part.kind != Kind::Cloth && !finest.is_skinned)?;
-        Some(Rc::new(Meshes::still(game, (&part.mesh, first, finest), covers(part), &self.rules)))
+        Some(Arc::new(Meshes::still(game, (&part.mesh, first, finest), covers(part), &self.rules)))
     }
 
     /// The colours of the map on all of them: *puts* gets a look, its corners and what takes the
@@ -187,39 +204,86 @@ impl Stills {
         self.plants.as_ref().map_or(0, |plants| plants.step(own))
     }
 
-    /// Those *blocks* are that *part*; *cuts*: its simpler meshes by their level; *meshes*: what
-    /// `of` gave.
+    /// Those *blocks* are that *part*, the first of them, so many, of its *finest* mesh; its
+    /// simpler ones wait for `makes`.
     pub fn add(
         &mut self,
         blocks: Range<usize>,
+        finest: usize,
         (game, part, side): (&Game, &Part, f64),
-        meshes: &Meshes,
-        cuts: Vec<(usize, Cut)>,
+        waits: Waits,
     ) {
-        if cuts.is_empty() || blocks.is_empty() {
+        if waits.read.1.is_empty() || blocks.is_empty() {
             return;
         }
+        let meshes = waits.read.0.clone();
         let matrix = part.place.matrix();
         let size = |axis: usize| length(std::array::from_fn(|row| matrix[4 * axis + row]));
         let radius = length(std::array::from_fn(|axis| meshes.half[axis] * size(axis)));
         let middle = [side * matrix[12], matrix[13], matrix[14]];
-        let mut levels: [Option<Cut>; LEVELS] = Default::default();
-        cuts.into_iter().for_each(|(level, own)| levels[level - 1] = Some(own));
         let step = self.step(part);
         let farther =
             self.props.as_ref().and_then(|own| own.of(game, part)).map_or(1.0, |own| own.by);
-        let (object, meshes) = (part.object, meshes.clone());
+        let object = part.object;
         self.all.push(Kept {
+            waits: Some((waits, matrix)),
             blocks,
+            finest,
             meshes,
             middle,
             radius,
-            levels,
+            levels: Default::default(),
             level: None,
             step,
             object,
             farther,
         });
+    }
+
+    /// Make all that wait, by all cores: each reads the *looks* and nothing of another.
+    pub fn makes(&mut self, looks: &[Material], which: Which, blocks: &mut [Block]) {
+        let jobs: Vec<_> = (self.all.iter().enumerate())
+            .filter_map(|(at, own)| Some((at, own.waits.as_ref()?)))
+            .flat_map(|(at, (own, matrix))| {
+                let stands = (own.stands, which);
+                let all = own.read.1.iter();
+                all.map(move |(level, mesh)| (at, *level, mesh, &own.worn, matrix, stands))
+            })
+            .collect();
+        let meshes = jobs.iter().flat_map(|own| &own.2.meshes);
+        let corners = meshes.map(|own| own.positions.len()).sum();
+        let made = each_of(jobs.len(), corners, || {
+            |at| {
+                let (_, _, mesh, worn, matrix, stands) = jobs[at];
+                let mut own = Putting::of(looks);
+                own.puts((mesh, worn), matrix, stands, false);
+                let cut = Cut {
+                    numbers: own.numbers,
+                    first_like: own.first_like,
+                    blocks: own.blocks,
+                    colors: own.colors,
+                    sways: own.swaying,
+                    tinted: own.tinted,
+                };
+                (cut, own.told)
+            }
+        });
+        let places: Vec<_> = jobs.iter().map(|own| (own.0, own.1)).collect();
+        for ((at, level), (cut, told)) in places.into_iter().zip(made) {
+            told.iter().for_each(|own| crate::journal::tells(own));
+            self.all[at].levels[level - 1] = Some(cut);
+        }
+        for own in &mut self.all {
+            if own.waits.take().is_none() {
+                continue;
+            }
+            // What only a simpler mesh has is where the first of them has it.
+            for block in &mut blocks[own.blocks.clone()][own.finest..] {
+                let mut all = own.levels.iter().flatten().flat_map(|own| &own.blocks);
+                let first = all.find(|own| own.material == block.material);
+                block.middle = first.map_or(block.middle, |own| own.middle);
+            }
+        }
     }
 
     /// Put them behind those that *into* has. *more*: the further streams of the model, the first says to which piece a

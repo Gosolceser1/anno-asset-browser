@@ -55,6 +55,11 @@ impl Glide {
         f64::from(self.steps) * self.step
     }
 
+    /// How many steps it has, at least one.
+    pub fn steps(&self) -> f64 {
+        f64::from(self.steps)
+    }
+
     /// The part of the day that the light is drawn for then, also at its end.
     pub fn light(&self, clock: &Clock, seconds: f64) -> f64 {
         self.at(clock, seconds).map_or(self.lights[1], |own| own.1)

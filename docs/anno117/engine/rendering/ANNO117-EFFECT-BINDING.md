@@ -11,6 +11,9 @@
 - [6. Post-effect values (Anno117.exe)](#6-post-effect-values-anno117exe)
 <!-- contents: end -->
 
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/render/src/bloom_117.rs`, `rust/render/src/grade.rs`, `rust/render/src/eye.rs` (section 5 is wholly of the old one).
+
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
 
 How Anno117.exe turns a shipped `.fxo` (DX12 node schema, DXIL blobs) into a D3D12 root signature, and how

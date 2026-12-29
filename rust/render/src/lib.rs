@@ -2,10 +2,11 @@
 pub mod behind;
 pub mod bits;
 pub mod bloom;
+pub mod build_grid;
 pub mod burnt;
 mod bloom_117;
 mod bloom_1800;
-mod cores;
+pub mod cores;
 pub mod bones;
 pub mod contact_shade;
 pub mod corner_shade;

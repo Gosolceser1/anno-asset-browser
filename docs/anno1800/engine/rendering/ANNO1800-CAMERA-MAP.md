@@ -15,6 +15,9 @@
 - [Camera object BADV (engine type id 10) and SessionCameraManager RFP (job 50, installed exe, 2026-12-27)](#camera-object-badv-engine-type-id-10-and-sessioncameramanager-rfp-job-50-installed-exe-2026-12-27)
 <!-- contents: end -->
 
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/app/src/camera.rs`.
+
 Camera view, projection, presets (camera.xml), camera sequences, engine.ini reader/defaults and shipped enginesettings XML in Anno1800.exe. Findings migrated from Old docs;
 labels are as recorded there. Old-doc labels are leads until re-confirmed in the exe (AGENTS.md 3).
 Source keys: A18 = Old docs/anno1800/ANNO1800-18-CAMERA-WINDOW-INPUT.md, A17 = Old docs/anno1800/ANNO1800-17-GRAPHICS-SETTINGS.md,
