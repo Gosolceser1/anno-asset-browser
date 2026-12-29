@@ -404,6 +404,12 @@ impl Shelf {
         self.lit(&name, None)
     }
 
+    /// The light of a *file* and the clock of its game, for a test.
+    #[cfg(test)]
+    pub fn day_and_clock(&self, file: &str) -> Option<(Day, Clock)> {
+        Some((self.light_alone(file, None)?, self.clock.clone()?))
+    }
+
     /// The light document *name* at that part of the day; read anew only when it is another one
     /// than for the object before.
     fn lit(&self, name: &str, hour: Option<f64>) -> Option<Day> {

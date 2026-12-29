@@ -39,7 +39,7 @@ use anno_render::sun_flare::Flare;
 use anno_render::sun_parts::Cut;
 
 use crate::cloudy;
-use crate::sky_ahead::{Ahead, Even};
+use crate::sky_ahead::{Ahead, Even, RunningSky, between};
 use crate::swaying::Fades;
 use crate::window::say;
 use crate::wishes::Time;
@@ -131,6 +131,8 @@ pub struct Timed {
     pub skies: Option<Skies>,
     /// A sky on the way to another hour, for that place on the card.
     pub comes: Option<(usize, Cube)>,
+    /// Before that, what is seen now goes into the first place.
+    pub begins: bool,
     wind: Option<f64>,
     table: Option<ColorTable>,
     /// By day the land around decides, which is not there: only for an hour of the day.
@@ -162,6 +164,7 @@ impl Timed {
             environment: day.environment.take(),
             skies: kept.skies(part),
             comes: None,
+            begins: false,
             time,
             hour,
             light: Light::of(game.which, &day),
@@ -177,16 +180,68 @@ impl Timed {
 pub struct Way {
     glide: Glide,
     to: Time,
-    /// The skies on it, where the game makes them as it goes (Anno 117).
-    ahead: Option<Ahead>,
+    skies: OnWay,
     /// The light of the sky that was seen last.
     even: Option<Even>,
+    /// Where it is now: the hour, and the part of the day of its light.
+    is_at: (f64, f64),
+    /// The hour that it goes to, and which way around the day.
+    end: (f64, f64),
+    is_over: bool,
+}
+
+/// Its skies.
+enum OnWay {
+    /// Three pictures are blended (Anno 1800).
+    Blended,
+    /// They are made as it goes (Anno 117): to a known end, or behind a day that runs.
+    Ahead(Ahead),
+    Runs(RunningSky),
+}
+
+impl Way {
+    /// Whether the card has to keep the sky that is seen now, for the first sky of the way to come out of it.
+    pub fn begins_anew(&self) -> bool {
+        matches!(self.skies, OnWay::Ahead(_))
+    }
+
+    /// Whether it has come to an hour that has no light of its own beforehand.
+    pub fn is_over(&self) -> bool {
+        self.is_over
+    }
+
+    /// What goes on when the next way is a small one.
+    pub fn follows(self) -> Option<RunningSky> {
+        if let OnWay::Runs(own) = self.skies { Some(own) } else { None }
+    }
+}
+
+const HOURS: f64 = 24.0;
+/// So many steps without another hour, and the clock stands. OURS.
+const RESTS: f64 = 3.0;
+
+/// The hour of a *clock* so many thousandths of a second after midnight.
+fn hour_after(clock: &Clock, thousandths: u32) -> Option<f64> {
+    Some((f64::from(thousandths) / 1000.0 / clock.day? * HOURS).rem_euclid(HOURS))
+}
+
+/// The times that a game has names for, in thousandths of a second after midnight (`Time::At`). Empty: nothing says how
+/// long its day is. Its Day is that of the clock; `Time::Day` keeps the hour that the document of the light has.
+#[cfg_attr(not(test), expect(dead_code, reason = "for the window's bar, which is to come"))]
+pub fn named_times(clock: &Clock) -> Vec<(Time, u32)> {
+    let of = |time: Time| {
+        let (_, hour) = clock.times.iter().find(|own| own.0 == time.name())?;
+        Some((time, (hour / HOURS * clock.day? * 1000.0).round() as u32))
+    };
+    [Time::Dawn, Time::Day, Time::Dusk, Time::Night].into_iter().filter_map(of).collect()
 }
 
 #[derive(Clone)]
 pub struct Day {
     /// The first is that of the day itself.
     hours: Vec<Timed>,
+    /// The one of any other hour that was wanted last.
+    held: Option<Timed>,
     /// Its document, the clock, and how an hour glides; of Anno 1800 also its three pictures of the sky.
     glides: Option<(Kept, Clock, HourRule)>,
     /// Of Anno 117, where day and night have a table each: the path of the first, and both.
@@ -324,6 +379,7 @@ impl Day {
             shadow: told("the shadow of the sun", shadow()),
             corners: told("the shade in corners", InCorners::read(game)),
             hours,
+            held: None,
             model: if is_117 { Model::Anno117 } else { Model::Anno1800 },
             bloom,
             dirt: is_117.then(|| told("the lens dirt", game.bytes(bloom_117::LENS_DIRT))).flatten(),
@@ -365,67 +421,186 @@ impl Day {
         own.iter().any(Option::is_some).then_some(own)
     }
 
-    /// The way from one time to another; None: it jumps. *on*: the way that it is on, and at which hour.
-    pub fn way(&self, [from, to]: [Time; 2], on: Option<(&Way, f64)>) -> Option<Way> {
+    /// The way from one time to another; None: it jumps. *on*: the way that it is on. *rested*: what followed the last
+    /// small way.
+    pub fn way(
+        &self,
+        [from, to]: [Time; 2],
+        on: Option<Way>,
+        rested: Option<RunningSky>,
+    ) -> Option<Way> {
         let (kept, clock, rule) = self.glides.as_ref()?;
-        let hour = |time: Time| Some(clock.times.iter().find(|own| own.0 == time.name())?.1);
+        let hour = |time: Time| match time {
+            Time::At(own) => hour_after(clock, own),
+            _ => Some(clock.times.iter().find(|own| own.0 == time.name())?.1),
+        };
         // The day of this program is the hour of the document.
         let light = |time| if time == Time::Day { kept.day() } else { None };
-        let start = on.map_or_else(|| hour(from), |own| Some(own.1))?;
-        let lights = [light(from).filter(|_| on.is_none()), light(to)];
-        let glide = rule.way(clock, [start, hour(to)?], lights);
-        let even = || Some(self.at(from)?.light.sky.map(|own| own.map(f64::from)));
-        let even = on.and_then(|own| own.0.even).or_else(even);
-        let ahead = match kept {
-            Kept::Anno1800(_) => None,
-            Kept::Anno117(own, _) => Some(Ahead::new(own.clone(), clock.clone(), glide, even?)),
+        let (start, first) = match &on {
+            Some(own) => (own.is_at.0, Some(own.is_at.1)),
+            None => (hour(from)?, light(from)),
         };
-        Some(Way { glide, to, ahead, even })
+        let end = hour(to)?;
+        let glide = rule.way(clock, [start, end], [first, light(to)]);
+        let part = glide.light(clock, 0.0);
+        let even = match on.as_ref().and_then(|own| own.even) {
+            Some(own) => own,
+            None => self.at(from)?.light.sky.map(|own| own.map(f64::from)),
+        };
+        // As long as from an hour to the same.
+        let is_step = glide.seconds() <= rule.way(clock, [end, end], [None; 2]).seconds();
+        let is_small = is_step && [from, to].iter().all(|own| matches!(own, Time::At(_)));
+        let skies = match kept {
+            Kept::Anno1800(_) => OnWay::Blended,
+            Kept::Anno117(own, _) => {
+                let is_first = on.is_none();
+                let follows = on.and_then(Way::follows).or(rested).filter(|_| is_small);
+                let begins = || {
+                    let skies = self.at(from)?.skies.filter(|_| is_small && is_first)?;
+                    Some(RunningSky::new(own.clone(), part, even, skies))
+                };
+                let ahead = || Ahead::new(own.clone(), clock.clone(), glide, even);
+                let follows = follows.or_else(begins);
+                follows.map_or_else(|| OnWay::Ahead(ahead()), OnWay::Runs)
+            }
+        };
+        let (goes, even) = (between(part, glide.light(clock, f64::INFINITY)), Some(even));
+        let (is_at, end) = ((start, part), (end, goes));
+        Some(Way { glide, to, skies, even, is_at, end, is_over: false })
     }
 
-    /// The light so many *seconds* after its begin, and the hour. None: it is over.
-    pub fn on(&self, way: &mut Way, seconds: f64) -> Option<(Timed, f64)> {
+    /// The light so many *seconds* after its begin. None: it is over, and `at` has it.
+    pub fn on(&self, way: &mut Way, seconds: f64) -> Option<Timed> {
         let (kept, clock, _) = self.glides.as_ref()?;
-        let (hour, part) = way.glide.at(clock, seconds)?;
-        let (which, day, skies, comes) = match (kept, &mut way.ahead) {
+        let glides = way.glide.at(clock, seconds);
+        // Another hour than the named ones was not read before: its light stays as it is at the end.
+        if glides.is_none() && (way.is_over || !matches!(way.to, Time::At(_))) {
+            return None;
+        }
+        let (hour, part) = glides.unwrap_or_else(|| (way.end.0, way.glide.light(clock, seconds)));
+        way.is_at = (hour, part);
+        let step = way.glide.seconds() / way.glide.steps();
+        let rests = seconds > way.glide.seconds() + RESTS * step;
+        let (which, mut day, skies, comes, begins, is_there) = match (kept, &mut way.skies) {
             (Kept::Anno1800(own), _) => {
                 let day = own.at(Some(part)).ok()?;
-                (Which::Anno1800, day, own.skies(Some(part)), None)
+                (Which::Anno1800, day, own.skies(Some(part)), None, false, true)
             }
-            (Kept::Anno117(own, _), Some(ahead)) => {
-                let (mut day, now) = (own.at(Some(part)), ahead.at(seconds));
+            (Kept::Anno117(own, _), OnWay::Ahead(ahead)) => {
+                let now = ahead.at(seconds);
                 way.even = Some(now.even);
-                daylight_117::lit(&mut day, now.even);
-                (Which::Anno117, day, now.skies, now.new)
+                let has_ended = ahead.has_ended(seconds);
+                (Which::Anno117, own.at(Some(part)), now.skies, now.new, false, has_ended)
+            }
+            (Kept::Anno117(own, _), OnWay::Runs(follows)) => {
+                let now = follows.at(part, way.end.1, rests);
+                way.even = Some(now.even);
+                let begins = now.new.is_some();
+                let is_there = rests && follows.is_at(part);
+                let new = now.new.map(|own| (1, own));
+                (Which::Anno117, own.at(Some(part)), now.skies, new, begins, is_there)
             }
             _ => return None,
         };
-        let table = self.tables.as_ref().map(|(first, own)| {
-            let share =
-                day.color_tables.iter().find(|own| own.0 == *first).map_or(0.0, |own| own.1);
-            own.mixed(share)
-        });
+        way.is_over = glides.is_none() && is_there;
+        if let Some(even) = way.even.filter(|_| which == Which::Anno117) {
+            daylight_117::lit(&mut day, even);
+        }
         let end = self.at(way.to)?;
         let moment = day.moment;
         let is_night = moment.is_some_and(|own| !own.is_day);
-        let timed = Timed {
+        Some(Timed {
             time: way.to,
             // People and sounds have the hour that is wanted at once (0x14f464830 sets it first).
             hour: Hour { moment, is_night, period: end.hour.period },
             light: Light::of(which, &day),
             skies: Some(skies),
             comes,
+            begins,
             environment: None,
             wind: end.wind,
-            table,
+            table: self.mixes(&day),
             eye: None,
-        };
-        Some((timed, hour))
+        })
     }
 
-    /// The light at that time; None: it was not read.
+    /// Its two colour tables, as that *day* mixes them. None: it has the same one all day.
+    fn mixes(&self, day: &Daylight) -> Option<ColorTable> {
+        let (first, own) = self.tables.as_ref()?;
+        let share = day.color_tables.iter().find(|own| own.0 == *first).map_or(0.0, |own| own.1);
+        Some(own.mixed(share))
+    }
+
+    /// The light at that time; None: it was not read, or not made (`makes`).
     pub fn at(&self, time: Time) -> Option<&Timed> {
-        self.hours.iter().find(|own| own.time == time)
+        let held = self.held.as_ref().filter(|own| own.time == time);
+        held.or_else(|| self.hours.iter().find(|own| own.time == time))
+    }
+
+    /// Whether there is a light for that time.
+    pub fn knows(&self, time: Time) -> bool {
+        let has_clock = || self.glides.as_ref().is_some_and(|own| own.1.day.is_some());
+        self.at(time).is_some() || matches!(time, Time::At(_)) && has_clock()
+    }
+
+    /// Make the light of an hour without a name for `at`. *is_whole*: with its sky, which takes a tenth of a second in
+    /// Anno 117; else a way there brings it.
+    pub fn makes(&mut self, time: Time, is_whole: bool) {
+        let made = self.made(time, is_whole);
+        if made.is_some() {
+            self.held = made;
+        }
+    }
+
+    fn made(&self, time: Time, is_whole: bool) -> Option<Timed> {
+        let Time::At(own) = time else { return None };
+        let (kept, clock, _) = self.glides.as_ref()?;
+        let hour = hour_after(clock, own)?;
+        let part = clock.light(hour);
+        let (which, day, skies, comes) = match kept {
+            Kept::Anno1800(own) => {
+                let day = told("the light of an hour", own.at(Some(part)))?;
+                (Which::Anno1800, day, own.skies(Some(part)), None)
+            }
+            Kept::Anno117(own, _) => {
+                let mut day = own.at(Some(part));
+                let sky = is_whole.then(|| own.sky(Some(part)));
+                sky.iter().for_each(|own| daylight_117::lit(&mut day, own.even));
+                let skies = Skies { first: 0, second: 1, share: 0.0 };
+                (Which::Anno117, day, skies, sky.map(|own| (0, own.shining)))
+            }
+        };
+        let moment = day.moment;
+        let is_night = moment.is_some_and(|own| !own.is_day);
+        Some(self.dressed(Timed {
+            time,
+            hour: Hour { moment, is_night, period: clock.period(hour) },
+            light: Light::of(which, &day),
+            skies: Some(skies),
+            comes,
+            begins: false,
+            environment: None,
+            wind: day.wind_strength,
+            table: self.mixes(&day),
+            eye: None,
+        }))
+    }
+
+    /// The sky of `makes`, once, for that place on the card.
+    pub fn brings_sky(&mut self) -> Option<(usize, Cube)> {
+        self.held.as_mut()?.comes.take()
+    }
+
+    /// The end of a way to an hour without a name, for `at`.
+    pub fn holds(&mut self, own: Timed) {
+        self.held = Some(self.dressed(own));
+    }
+
+    /// With what is the same at all hours of the clock.
+    fn dressed(&self, own: Timed) -> Timed {
+        let table = own.table.or_else(|| self.hours.first()?.table.clone());
+        let eye = own.eye.or_else(|| self.hours.iter().find_map(|own| own.eye));
+        Timed { table, eye, ..own }
     }
 
     /// The same for *finish*, which has had `bring`. *way*: that it is on, so many seconds.
@@ -451,6 +626,63 @@ impl Day {
         finish.take(gl, Some(extras));
         if let Some((noise, strength)) = &self.noise {
             finish.take_noise(gl, noise, *strength, self.model);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shelf::Shelf;
+
+    /// All that the light of an hour says, apart from its name and its sky's place on the card.
+    fn said(own: &Timed) -> String {
+        format!("{:?} {:?} {:?}", own.hour, own.light, own.wind)
+    }
+
+    #[test]
+    #[ignore = "needs the installed games: ANNO_1800, ANNO_117"]
+    fn any_hour_has_the_light_of_the_named_ones() {
+        for game in ["ANNO_1800", "ANNO_117"] {
+            let shelf = Shelf::read(std::env::var(game).unwrap().as_ref()).unwrap();
+            let file = shelf
+                .game
+                .names()
+                .find(|own| own.contains("/residence_tier01") && own.ends_with(".cfg"));
+            let file = file.unwrap_or_default().to_owned();
+            let (mut day, clock) = shelf.day_and_clock(&file).unwrap();
+            let named = named_times(&clock);
+            println!("{game}: {named:?}, {file}");
+            assert_eq!(named.len(), 4);
+            for (time, at) in named.iter().filter(|own| own.0 != Time::Day) {
+                day.makes(Time::At(*at), true);
+                let same = said(day.at(Time::At(*at)).unwrap()) == said(day.at(*time).unwrap());
+                assert!(same, "{game} {time:?}");
+            }
+            // A whole day in steps of the game: how far the light moves at most in one of them.
+            let whole = (clock.day.unwrap() * 1000.0) as u32;
+            let light = |day: &Day, at| {
+                let own = day.made(Time::At(at), false).unwrap();
+                [own.light.sun, own.light.sun_color].map(|own| own.map(f64::from))
+            };
+            let far = |one: [f64; 3], two: [f64; 3]| {
+                one.iter().zip(two).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max)
+            };
+            let (mut before, mut most) = (light(&day, 0), [(0.0, 0); 2]);
+            for at in (100..=whole).step_by(100) {
+                let now = light(&day, at);
+                for kind in 0..2 {
+                    let own = far(before[kind], now[kind]);
+                    if own > most[kind].0 {
+                        most[kind] = (own, at);
+                    }
+                }
+                before = now;
+            }
+            println!(
+                "{game}: most in a step: towards the sun {:?}, its colour {:?}",
+                most[0], most[1]
+            );
         }
     }
 }

@@ -160,8 +160,10 @@ pub struct Scene {
     /// The light of its game, and the time of that which *finish* has.
     day: Option<Day>,
     time: Time,
-    /// The way of Anno 1800 to that hour, the second it began, and the hour that it has come to.
-    way: Option<(Way, Option<f64>, Option<f64>)>,
+    /// The way to that hour, and the second it began.
+    way: Option<(Way, Option<f64>)>,
+    /// The skies of a day that runs, between two of its steps (Anno 117).
+    running_sky: Option<crate::sky_ahead::RunningSky>,
     /// The clock of what moves for itself, and the second of the last picture.
     lived: f64,
     last: Option<f64>,
@@ -427,6 +429,7 @@ impl Scene {
             day,
             time: Time::Day,
             way: None,
+            running_sky: None,
             lived,
             last: None,
             rests: false,
@@ -522,27 +525,36 @@ impl Scene {
         self.camera.is_parallel = !wishes.perspective;
         let time = wishes.time().unwrap_or(self.time);
         let jumps = time != self.time || had.is_some() != wishes.time().is_some();
-        let timed = self.day.as_ref().and_then(|own| own.at(time));
-        if time != self.time
-            && timed.is_some()
-            && let Some(day) = &self.day
-        {
-            day.bring(self.model.gl(), &mut self.finish, time);
+        if time != self.time && self.day.as_ref().is_some_and(|own| own.knows(time)) {
             // A check, a show and a film have the hour at once, and so has a light of the user's.
             let is_checked =
                 crate::told("--check").next().is_some() && crate::told("--glide").next().is_none();
             let glides = !is_checked && wishes.time().is_some() && had.is_some();
-            let on = self.way.as_ref().and_then(|own| Some((&own.0, own.2?)));
-            let way = Some(()).filter(|_| glides && !self.holds_sun());
-            let way = way.and_then(|()| day.way([self.time, time], on));
-            let on = on.map(|own| own.1);
-            if way.is_some() {
+            let on = self.way.take().map(|own| own.0);
+            let rested = self.running_sky.take();
+            let day = self.day.as_ref().filter(|_| glides && !self.holds_sun());
+            let way = day.and_then(|day| day.way([self.time, time], on, rested));
+            let night = |day: Option<&Day>, time| Some(day?.at(time)?.hour.is_night);
+            let before = night(self.day.as_ref(), self.time);
+            if way.is_none() {
+                self.makes_hour(time);
+            } else if let Some(day) = &mut self.day {
+                day.makes(time, false);
+            }
+            if way.as_ref().is_some_and(Way::begins_anew) {
                 self.model.sky_begins();
             }
-            self.way = way.map(|own| (own, None, on));
+            // A day that runs has the same tables and noise in each step; only its night is another.
+            let is_step = [self.time, time].iter().all(|own| matches!(own, Time::At(_)));
+            if !is_step || night(self.day.as_ref(), time) != before {
+                let (gl, finish) = (self.model.gl(), &mut self.finish);
+                self.day.iter().for_each(|day| day.bring(gl, finish, time));
+            }
+            self.way = way.map(|own| (own, None));
             self.time = time;
         }
         if wishes.time().is_none() && self.way.take().is_some() {
+            self.makes_hour(self.time);
             if let Some((day, own)) =
                 self.day.as_ref().and_then(|day| Some((day, day.at(self.time)?)))
             {
@@ -552,6 +564,7 @@ impl Scene {
         if self.way.is_some() {
             return Ok(()); // `goes_to_hour` shows it with the next picture
         }
+        let timed = self.day.as_ref().and_then(|own| own.at(time));
         // Only an hour that is there at once is another picture; under a slider that is being pulled
         // each picture would stand by its own shift (see `goes_to_hour`).
         if jumps && let Some(own) = &mut self.finish.over_time {

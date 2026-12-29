@@ -15,6 +15,8 @@ pub enum Time {
     Dawn,
     Dusk,
     Night,
+    /// Any hour: thousandths of a second since midnight on the game's clock, whose day has `Clock::day` seconds.
+    At(u32),
 }
 
 impl Time {
@@ -28,6 +30,7 @@ impl Time {
             Self::Dawn => "Dawn",
             Self::Dusk => "Dusk",
             Self::Night => "Night",
+            Self::At(_) => "At",
         }
     }
 }
@@ -110,6 +113,9 @@ pub enum Sees {
 impl Sees {
     /// What a word after --sees means, for a look without a window.
     pub fn named(word: &str) -> Option<Self> {
+        if let Some(at) = word.strip_prefix("game-at-") {
+            return at.parse().ok().map(|own| Self::Game(Time::At(own)));
+        }
         Some(match word {
             "plain" => Self::InGame(false),
             "game" => Self::Game(Time::Day),
