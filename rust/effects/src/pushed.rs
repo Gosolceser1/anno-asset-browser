@@ -134,13 +134,20 @@ fn floor(pieces: &[Piece], own: &Stander, feet: Way, [near, ground]: [f64; 2]) -
         })
 }
 
+/// How far what turns about the middle of its foot has to come up, so that it lies on the ground
+/// and not half in it: half of how thick it is that way.
+pub fn lies_on(block: &Block, pose: &Pose) -> f64 {
+    let [wide, _, deep] = std::array::from_fn(|axis| block.high[axis] - block.low[axis]);
+    let [x, _, z] = pose.spin.map_or([0.0; 3], |own| own.axis);
+    let out = 0.5 * (wide * z.abs() + deep * x.abs());
+    x.hypot(z) * out * pose.angle.sin().abs()
+}
+
 /// The way of a crate: over on its side it lies on the ground, not half in it.
 fn on_its_side(block: &Block, way: Way, pose: &Pose) -> Way {
-    let [wide, high, deep] = std::array::from_fn(|axis| block.high[axis] - block.low[axis]);
+    let high = block.high[1] - block.low[1];
     let [x, _, z] = pose.spin.map_or([0.0; 3], |own| own.axis);
-    let level = x.hypot(z);
-    let out = 0.5 * (wide * z.abs() + deep * x.abs());
-    let up = level * out * pose.angle.sin().abs() + level * high * (-pose.angle.cos()).max(0.0);
+    let up = lies_on(block, pose) + x.hypot(z) * high * (-pose.angle.cos()).max(0.0);
     let [x, y, z] = way.map(|own| own * HEAVY);
     [x, y + up, z]
 }
@@ -273,6 +280,8 @@ pub fn push(
         }
         if own.is_solid {
             way = on_its_side(&own.block, way, &pushed);
+        } else {
+            way[1] += lies_on(&own.block, &pushed);
         }
         let under = poses[own.host.unwrap_or(own.number)];
         if pushed.angle != 0.0 {
@@ -313,6 +322,20 @@ mod tests {
         assert!(high == 0.0 && 1.0 + 1.6 * share - 1.0 >= 2.0, "slid on until it is clear");
         assert_eq!(lies(1.0, 1.6, -1.0, false), (1.0, 0.5), "no ground beside it");
         assert_eq!(lies(4.0, -3.0, 0.0, true), (1.0, 0.5), "thrown onto it from outside");
+    }
+
+    #[test]
+    fn who_is_flat_lies_on_the_ground_and_not_in_it() {
+        let body = Block { low: [-0.3, 0.0, -0.2], high: [0.3, 1.8, 0.2] };
+        let up = |axis: Way, angle: f64| {
+            let spin = Some(crate::shape::Spin { axis, pivot: [0.0; 3] });
+            lies_on(&body, &Pose { angle, spin, ..HOME })
+        };
+        let flat = std::f64::consts::FRAC_PI_2;
+        assert_eq!(up([1.0, 0.0, 0.0], 0.0), 0.0, "who stands stays where they are");
+        assert!((up([1.0, 0.0, 0.0], flat) - 0.2).abs() < 1e-12, "on their back");
+        assert!((up([0.0, 0.0, 1.0], -flat) - 0.3).abs() < 1e-12, "on their side");
+        assert_eq!(up([0.0, 1.0, 0.0], flat), 0.0, "who only turns round stays on their feet");
     }
 
     #[test]

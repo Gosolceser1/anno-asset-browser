@@ -30,7 +30,7 @@ Inside a section, entries are in the order they were written; a later one can co
 
 The Rust program:
 
-- OPEN, 2026-12-28: v0.0.16 (not installed) keeps 3 to 4 MB more with each object that is opened; see "Opening, told by the program itself".
+- SOLVED 2026-12-28 in the installed v0.0.16 (drawing 53bb55f): checks measured +0.79 MB an opening on the mend alone, main +2.81 and -2.68 beside other runs. Was: v0.0.16 (not installed) keeps 3 to 4 MB more with each object that is opened; see "Opening, told by the program itself".
 - OPEN: a driver that has none of our shaders in its store holds the picture for 0.3 to 5.0 s at the first object; same section.
 - OPEN: the Hippodrome takes longer than 6.25 ms a picture (21.2 ms on 2026-12-26); see "The Hippodrome: what to change next". The 31 ms in "The long first picture" are older.
 - OPEN: why movement in the pass of the normals costs the program 1 to 2 ms more (seen in one start only); see "One depth, smaller pictures and shared work".

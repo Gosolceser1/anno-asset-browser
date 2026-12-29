@@ -212,6 +212,13 @@ fn regions(assets: &mut Assets, lines: &[Vec<i64>], part: &Part) -> Regions {
 }
 
 impl Areas {
+    /// None at all, for tests of others.
+    #[cfg(test)]
+    pub(crate) fn empty(which: Which) -> Self {
+        let rule = Rule { which, most: 1, least: 1, half: 0.5 };
+        Self { all: Vec::new(), rule, by_file: HashMap::new() }
+    }
+
     /// Err: what of the game was not readable.
     pub fn read(game: &Game) -> Result<Self, String> {
         let rule = Rule::read(game).ok_or("how the game lays a work area: not found in the exe")?;

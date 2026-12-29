@@ -619,6 +619,108 @@ All PROVEN in the installed `Anno1800.exe` and the shipped `ghost.fx`, unless a 
   colour comes from the quest), the preview under the cursor (GhostSolid), the outlines. INFERRED: props are shown like the
   walls of the plan.
 
+### Job 110 (Anno 1800), own piece (b): shader path, constants, writers and formulas of blueprint and ghost looks (re-read 2026-12-28, installed exe raw `short`/`code` + shipped shaders extracted today)
+
+**Re-read of the 2026-12-26 section above:** the technique order 0..24 (`ghost.fx`), the kind->techniques map
+`0x141d8c5e0`, the pass order `0x141e3b140`, the plan colour reader `0x1410664a0`, the kind rules of `0x141caa610`,
+the durations and the shader constants are all confirmed in today's exe/shipped files. Details and additions:
+
+- **Shipped files (extracted today from `maindata`):** `data/shaders/fx/ghost.fx` (98,284 B, `data1.rda`),
+  `data/shaders/include/constants_ghost.fxh` (2,080 B, `data1.rda`); `GhostFlash` is defined in
+  `data/shaders/include/functions.fxh` (40,539 B, `data1.rda`).
+- **Constants (`constants_ghost.fxh`, PROVEN shipped source):** `#define MAX_GHOST_INSTANCES 4`; root descriptor
+  `cbGhost` holds four arrays of 4 `float4`: `cGhostParam0[i]` xyz = mesh AABB centre, w = time in (0,1);
+  `cGhostParam1[i]` xyz = mesh AABB extents, w = index into the world/bone matrix constant textures;
+  `cGhostParam2[i]` xyz = direction of ghost effects, w = object Y position (terrain height adaption);
+  `cGhostParam3[i]` x = colour (R8G8B8A8 packed), y = NoTerrainAdapt flag, zw unused; plus `Texture2D cGhostDiffuseTex`.
+  Getters in `ghost.fx` lines 35-42: `GetGhostColor = UintToColor(asuint(cGhostParam3[i].x))`, etc.
+- **Writer of the numbers for the shader `0x141e3bad0` (2335 B, only caller `0x141e3b5c0` at `0x141e3b9ba`; raw
+  `short` checked):** fills the 4 x 16-byte arrays of each ghost instance at staging base `arg1` (param0 at
+  `+0x28`, param1 at `+0x68`, param2 at `+0xa8`, param3 at `+0xe8`, stride 16 B per instance; stores at
+  `0x141e3c0d0`, `0x141e3c0df`, `0x141e3c0fa`/`0x141e3c108`, `0x141e3c131`/`0x141e3c143`/`0x141e3c14f`). Values:
+  box centre/extends from the mesh AABB (`mesh+0x5c` centre, `mesh+0x68` half size) times the object scale
+  (`obj+0x7c..0x8c`); param2.w = object height (`obj+0x74`); time = `clamp((clock - i[record+0x10]) / i[record+0x14], 0,
+  1)` with clock `i[q[q[0x1462bc7d0]+0x4d60]+0x34]` (`0x141e3bc12`); if `arg5 == 2` time becomes `1 - t`; if `arg5` is
+  `0xB` or `0xC` time becomes `1.5 * t` (`0x141e3bc2d..4f`); the box/centre/direction calculation for the outline kinds
+  fills `0x141e3bca1..0x141e3bfb9` (object transform scale 0.6 at `0x141e3be3d`/`0x141e3beb5`, matrix helper
+  `0x141f37000` at `0x141e3bf5d`). NoTerrainAdapt flag param3.y = `(i[obj+0x94] & 0x1000000) != 0` (`0x141e3c11b..131`).
+  param3.x is stored from `s_104` read at `0x141e3bb3b` from `i[q[arg3]+0xac]` (`0x141e3c0fa` `f[t28+0xe8] = s_104`).
+  *Meaning:* packs every ghost instance's box, time, direction, height, colour word and terrain flag for `cbGhost`.
+  *Viewer:* not used (viewer's `rust/render/src/planned.rs` uses its own GLSL, see old note line 616). *Finds again:*
+  stores at `0x141e3c0d0/df/fa/108/131/143`, clock chain `0x1462bc7d0 -> +0x4d60 -> +0x34`, kind tests
+  `arg5 == 2`, `arg5 == 0xB/0xC`.
+- **Colour and plan bit, writer `0x1410664a0` (1901 B; raw `short`/`code` checked):** reads ColorConfig asset **140577**
+  (`0x1410664d7`), sub-object `0x142019b90(r1)` (`0x1410664e6`), region index `i16(w[regionObj+0x18])` (`0x141066756`),
+  picks `i[r2 + t4*4 + 0x2E4]` for normal regions or `+0x2E8` for consoles (`i[0x140401a70()+0x10] == 1`), stores the
+  0xAARRGGBB word into `arg4` (`0x141066773 41 89 07`) and sets bit 19 of the flags `[r14]`
+  (`0x141066782 41 81 0E 00 00 08 00 or dword ptr [r14], 80000h`). *Shipped values (`about BlueprintColorPerRegion`,
+  today):* `templates.xml` line 9540, template `ColorConfig` > `BlueprintColorPerRegion` > `Meta` > `BlueprintColor`
+  **1713274088 = 0x661E7CE8** (A `0x66` = 102/255 = 0.400, RGB `0x1E7CE8`); `assets.xml` line 743276, asset 140577
+  `ColorConfig` > region `Arctic` > `BlueprintColor` **-937526040 = 0xC81E7CE8** (A `0xC8` = 200/255 = 0.784, same
+  RGB); other region entries carry only `ConsoleBlueprintColor`/`ConsoleDecalColor`. *Meaning:* plan colour+opacity of
+  a blueprint; bit 19 marks it as a plan (kind 15/16). *Viewer:* `rust/files/src/plans.rs` reads the same tags.
+  *Finds again:* asset id `0x22521`, offsets `+0x2E4/+0x2E8`, bytes `41 81 0E 00 00 08 00`.
+- **Blueprint shader path (`ghost.fx`, raw source):**
+  - `BluePrintBody`: `vsGhost(0.0, 0.0, VS_GHOST_NONE)` + `psDiffuse()`, state `sbGhostSolid` (ZFunc LESS_EQUAL,
+    ZWriteEnable TRUE, premultiplied blend, NO_SSR stencil). `psDiffuse`: `diffuse =
+    SAMPLETEXTURE2D_UPSCALED(cGhostDiffuseTex, TexCoord)`; **alpha = `diffuse.a * ghostColor.a`**, `clip(alpha - 0.01)`;
+    `PbrLighting` with Albedo `GammaToLinear(diffuse.rgb)`, Gloss 0.1, Metallic 0; **the line tinting RGB by
+    `ghostColor.rgb` is commented out in the shipped source** (`//diffuse.rgb *= LinearToGamma(ghostColor.rgb)`), so the
+    body shows the building's own diffuse lighting with the plan's alpha; RGB of the colour word is used by the lines
+    (below), not by the body. Premultiply `rgb *= a`, `CompressLDR`. `BluePrintConstruction` is the same with
+    `VS_GHOST_CONSTRUCT_DEFORM` (vertex deform while the site is being built).
+  - `BluePrintLines` / `BluePrintLinesConstruction`: topology LineList, `vsGhost(0.0004, 0.0, VS_GHOST_NONE)` (or
+    `VS_GHOST_CONSTRUCT_DEFORM`), `gsGhostLines2(3.5)`, `psGhostLines(true, false, 6.0, 0.0, 0.25)`; state
+    `sbGhostLines2` (ZFunc LESS, ZWriteEnable TRUE, premultiplied, NO_SSR stencil).
+  - **Line formula (`psGhostLines` + `gsGhostLines2` + `GhostFlash`):** colour = `GetGhostColor(instanceID)` (RGB+A
+    from `param3.x`); `a = ghostColor.a * 0.25`; `clip(a - 0.01)`; `rgb = ghostColor.rgb * 6.0`; add moving flash
+    `GhostFlash(PositionWS) = AbsPow(sin((x+y+z)*0.1 + cTimer.x*0.8)*0.5 + 0.5, 200.0)` (verified today in
+    `functions.fxh`), `rgb += flash * ghostColor.rgb * 8.0`; multiply by cloud noise
+    `((sin(t+x*2.0)*0.5+0.5)*(sin(t+y*1.17)*0.5+0.5))*0.5+0.5`; sparkle term is `rgb *= 1 + sparkle * 0.0 * 128`
+    (discrete intensity parameter is 0.0 for the BluePrint techniques, so no sparkle); no construction fade
+    (`constructionFading = false`); premultiply `rgb *= a`; `CompressLDR`. Line width:
+    `camDistanceWS = 6.0 + AbsPow(|pos0 - camPos|, 0.7)`;
+    `sizeFactor = camDistanceWS * tanFOV / (REFERENCE_VIEWPORT_HEIGHT * cUpscaleFactor)`;
+    `thickness = lineWidth(3.5) * sizeFactor`; quad corners `pos0 ± orthogonalStart*thickness ± 0.5*lineDir*thickness`
+    (same at the end point; `gsGhostLines2` lines 548-625; sparkle amplitude
+    `saturate(AbsPow(sin(cTimer.x+VertexID)*0.5+0.5, 16) * AbsPow(|len(pos1-pos0)*0.5|, 8))` is computed but unused
+    with intensity 0).
+- **Placing/selection ghost shader (`GhostSolid` etc.):** `GhostSolid` p0 `vsGhost(0,0,NONE)` + `psGhostDepth(false)`
+  (state `sbGhostDepth`: ZWrite true, colour write 0), p1 `vsGhost(0.000005,0,NONE)` +
+  `psGhostSolid(GetGhostColor(input.InstanceID), 0.2, true, false, 0.0, 0.0, false)` (state `sbGhostSolid`).
+  Formula of `psGhostSolid`: `color = GetGhostColor`; `rgb = color.rgb*2`; `edge = 1 - dot(normalize(camPos-posWS),
+  normalize(normalWS))`; `rim = AbsPow(edge,4)`; `rim = rim*(1-minAlpha) + minAlpha` (minAlpha 0.2 here);
+  if `addNoiseToRim` (true here): `rim *= GetCloudNoise(PositionScaledOS)*0.05 + 0.03`; `ghostColor = GetGhostColor`;
+  `a *= rim * ghostColor.a`; if `addGrid` (false for GhostSolid): see pattern below; premultiply `rgb *= a`;
+  `CompressLDR`. Other kinds use the same shader with other constants (e.g. `GhostHolographic` uses
+  `psGhostSolid(color, 0.75, true, true, 3.0, 1.0, false)` = addNoiseToRim true, addGrid true, frequency 3.0,
+  brightness 1.0; `GhostLocked`/`GhostUnlock` add grid with 16.0/0.1*n.y). **Outline techniques:** `GhostOutline`
+  uses stencil passes (`sbOutlineMarkStencil` depth-only `psGhostDepth(true)` then `gsGhostOutline(0.0004,2.5)` with
+  `psGhostOutline(color.rgb, 0.9, 2.0, OUTLINE_ADD_FLASH|OUTLINE_ALPHA_TEST)` and second pass width 5.0 alpha 0.1;
+  outline pixel colour and flash are in `ghost.fx` lines 630-715; `GhostSimpleOutline`/`GhostQuestOutline`/... vary
+  the flags; the BluePrint kinds do not use an outline technique, only body+lines).
+- **Pattern (grid/sparkle) formula in `psGhostSolid` when `addGrid = true` (PROVEN shipped source):**
+  `lineWidth = fwidth(dot(PositionScaledOS, (1,1,1)))`;
+  `grid = AbsPow(|frac(PositionScaledOS*2)*2 - 1|, (1/lineWidth,1/lineWidth,1/lineWidth))`;
+  `rgb += dot(grid, (1,1,1)) * 5 * ghostColor.rgb`;
+  `gridIntensity = saturate(sin(dot(PositionScaledOS.yz,1) , dot(PositionScaledOS.xy,1)) + cTimer.x)`;
+  `sparkleGrid = AbsPow(|frac(PositionScaledOS.xz*2.0/gridSparkleFrequency)*2 - 1|, (3*gridSparkleFrequency)^2)`;
+  `sparkle = sparkleGrid * grid.xz * AbsPow(gridIntensity, 10)`;
+  `rgb += ghostColor.rgb * 500 * gridSparkleBrightness * dot(sparkle, (1,1))`.
+  `GetCloudNoise(p) = (sin(cTimer.x + p.x*2.00)*0.5+0.5) * (sin(cTimer.x + p.y*1.17)*0.5+0.5)`
+  (`ghost.fx` lines 106-112). The BluePrint techniques use neither the grid nor the cloud rim noise; they use
+  `psDiffuse` + `psGhostLines` (cloud noise on lines only). *Viewer:* `rust/app/src/planned.rs` show exists; grid and
+  outlines are not drawn there (old note line 616-620 stands). *Finds again:* `ghost.fx` technique blocks
+  `BluePrintBody`/`BluePrintLines`, `psGhostSolid` `addGrid`, `GetCloudNoise`, `GhostFlash` in `functions.fxh`.
+- **Tests in the exe that pick these techniques (confirmed):** kind->technique list `0x141d8c5e0` (480 B) switch on
+  `arg4` 0..17 (raw `short` shows branches 0,1,3..17; 2 no techniques; branch 15/16 = BluePrint pairs per old note);
+  pass order `0x141e3b140` calls `0x141e3b250` for technique ids 15,6,0,1,7,5,8,9,10,12,11,16,17,18,20,22,21,23,24
+  (raw, 19 calls, confirmed old list). *What:* the exe fills per-pass sorted lists of ghost instances by technique.
+- **UNKNOWN (b):** exact source of the colour word fed into param3.x (`s_104` at `0x141e3bb3b` from `i[q[arg3]+0xac]`;
+  the old lead `record+0x2C` was not traced to this read in this pass); whether the compiled `.fxo` of BluePrintBody
+  differs from the shipped source (source has no RGB tint); meaning of `1/lineWidth` exponent form in `psGhostSolid`'s
+  `grid` is copied as written.
+
 ## Which state block a model material draws with: water and the frame-cycle easel (job 34, 2026-12-26, PROVEN)
 
 The pass object carries the render-state index at `+0x1280` (`dword`). The opaque Models pass sets 0, the transparent

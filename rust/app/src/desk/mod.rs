@@ -299,7 +299,7 @@ enum News {
     /// What the game says of that file.
     Facts(String, Box<about::Told>),
     /// Whether the game ships it with its fields and modules.
-    Farm(String, farms::Known),
+    Farm(String, farms::Known, farms::Ground),
     /// What the player of that game can build.
     BuildMenu(Arc<Shelf>, Result<Arc<anno_files::build_menu::Menu>, String>),
     /// How large what is in the picture is, and its triangles.
@@ -401,6 +401,8 @@ struct Wanted {
     stands: Vec<Stand>,
     /// Something came to that scene.
     is_wider: bool,
+    /// What a building stands with.
+    with: farms::With,
 }
 
 /// What is open.
@@ -440,7 +442,7 @@ struct State {
     asks_facts: Sender<Asked>,
     asks_farm: Sender<farms::Asked>,
     /// The object that was asked about, and the answer.
-    farm: RefCell<(String, farms::Known)>,
+    farm: RefCell<(String, farms::Known, farms::Ground)>,
     /// The list shows the build menu of the game, and which region of each game.
     is_built: Cell<bool>,
     region: Cell<[usize; 2]>,
@@ -674,7 +676,7 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
             is_same &= next.picks.is_some(); // not when one between them is left out
             own = next;
         }
-        let Wanted { shelf, file, picks, before, starts, stands, is_wider } = own;
+        let Wanted { shelf, file, picks, before, starts, stands, is_wider, with } = own;
         let picks = picks.unwrap_or_else(|| {
             let before = before.unwrap_or_default();
             Picks { sequence: starts.or(before.sequence), ..before }
@@ -682,8 +684,10 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
         turn += 1;
         let says = reporter.clone();
         steps::begins(turn, Box::new(move |own, share| says.tell(News::Step(own, share))));
-        let read =
-            if file == SCENE { shelf.scene(&stands, picks) } else { shelf.model(&file, picks) };
+        let read = match file == SCENE {
+            true => shelf.scene(&stands, picks),
+            false => farms::opened(&shelf, &file, picks, with),
+        };
         steps::ends();
         let read = read.map(|mut model| {
             (model.plays.is_same, model.plays.is_wider) = (is_same, is_wider);
@@ -790,6 +794,7 @@ impl Desk {
             trail: [false; 2],
             which: None,
             farm: farms::Known::Nothing,
+            ground: farms::Ground::Nothing,
             wishes,
         };
         let dpi = unsafe { GetDpiForWindow(window) } as i32;
@@ -1251,7 +1256,7 @@ impl State {
         let has_time = is_shown && plays.loops.is_some();
         let farm = self.farm.borrow();
         let is_asked = object.as_ref().is_some_and(|own| own.file == farm.0);
-        let farm = if is_asked { farm.1 } else { farms::Known::Nothing };
+        let (farm, ground) = if is_asked { (farm.1, farm.2) } else { Default::default() };
         let may_have = |own: &Object| has_model(&own.file) && !own.is_shown && own.why.is_empty();
         let saves_model = has_mesh || object.as_ref().is_some_and(may_have);
         menus::Now {
@@ -1264,6 +1269,7 @@ impl State {
             trail,
             which,
             farm,
+            ground,
             ..self.now.get()
         }
     }
@@ -1759,11 +1765,14 @@ impl State {
         }
     }
 
-    /// Whether the switch "Fields and modules" is of use for it.
+    /// Whether the switches "Fields and modules" and "Work area and trees" are of use for it.
     fn asks_farm(&self, own: &Object) {
         let shelf = self.shelf_of(own.which).filter(|_| own.file.ends_with(".cfg"));
-        let known = if shelf.is_some() { farms::Known::Asked } else { farms::Known::Nothing };
-        self.farm.replace((own.file.clone(), known));
+        let known = match shelf.is_some() {
+            true => (farms::Known::Asked, farms::Ground::Asked),
+            false => Default::default(),
+        };
+        self.farm.replace((own.file.clone(), known.0, known.1));
         if let Some(shelf) = shelf {
             // Its thread is there as long as this window.
             let _ = self.asks_farm.send((shelf, own.file.clone()));
@@ -2715,6 +2724,7 @@ impl State {
             starts: self.starts.take(),
             stands: Vec::new(),
             is_wider: false,
+            with: farms::With::of(&self.now.get().wishes),
         });
         self.plays.take(); // those of the one before
     }
@@ -2730,10 +2740,10 @@ impl State {
                     self.about.hears(&file, *told);
                     self.lay_out();
                 }
-                News::Farm(file, own) => {
+                News::Farm(file, own, ground) => {
                     let mut farm = self.farm.borrow_mut();
                     if farm.0 == file {
-                        farm.1 = own;
+                        (farm.1, farm.2) = (own, ground);
                     }
                 }
                 News::BuildMenu(shelf, own) => self.hears_menu(&shelf, own),
@@ -3138,12 +3148,17 @@ impl State {
 
     /// Let the object on show play what the user picked.
     fn picks(&self, picks: Picks) {
+        self.reads_as(picks, false);
+    }
+
+    /// The object on show is read again, to play that; *is_wider*: other things stand beside it now.
+    fn reads_as(&self, picks: Picks, is_wider: bool) {
         let object = self.object.borrow().clone();
         let Some(own) = object.filter(|own| own.is_shown) else { return };
         if let Some(shelf) = self.shelf_of(own.which) {
             // The thread that reads them is there as long as this window.
             // One model is for this look at it alone.
-            let kept = Picks { model: None, ..picks };
+            let kept = Picks { model: None, before: None, ..picks };
             let whose = (is(own.which), own.file.to_lowercase());
             self.picked_for.borrow_mut().insert(whose, kept);
             let (file, picks) = (own.file, Some(picks));
@@ -3155,7 +3170,8 @@ impl State {
                 before: None,
                 starts: None,
                 stands,
-                is_wider: false,
+                is_wider,
+                with: farms::With::of(&self.now.get().wishes),
             });
         }
     }
@@ -3820,7 +3836,7 @@ impl State {
             Does::Goto | Does::Time => {}
             Does::Sequence(sequence) => {
                 let picks = self.plays.borrow().picks;
-                self.picks(Picks { sequence, ..picks });
+                self.picks(Picks { sequence, before: Some(picks.sequence), ..picks });
             }
             Does::Level(level) => {
                 let picks = self.plays.borrow().picks;
@@ -3915,6 +3931,7 @@ impl State {
                         name.into_iter().for_each(|own| self.keeps(GRID, own.0));
                     }
                     Sees::Plot(own) => self.keeps(PLOT, if own { "on" } else { "off" }),
+                    Sees::Modules(_) | Sees::Area(_) => self.stands_anew(),
                     Sees::Surprise(own) => self.keeps(SURPRISE, if own { "on" } else { "off" }),
                     _ => {}
                 }
@@ -4224,6 +4241,15 @@ impl State {
     }
 
     /// Some switches change little that is seen at once: say what to look for (viewer_menu.py).
+    /// The building on show gets what stands beside it, or stands alone again.
+    fn stands_anew(&self) {
+        let (now, picks) = (self.now(), self.plays.borrow().picks);
+        let is_of_use = now.farm.why_not().is_none() || now.ground.why_not().is_none();
+        if is_of_use {
+            self.reads_as(picks, true);
+        }
+    }
+
     fn explains(&self, own: Sees) {
         let joints = self.plays.borrow().joints;
         match own {

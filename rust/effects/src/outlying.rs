@@ -16,6 +16,7 @@ const LONGER: f64 = 2.0; // it is on, and so many times as long, does not hang o
 const PLACE: f64 = 0.05; // of that size: so wide is one place
 const WIDER: f64 = 1.5; // times, until there are no more of them
 const MOST: usize = 128; // than that
+const COMPACT: f64 = 1.3; // times the longest of them: so long the box around things may be
 
 /// A small thing: its *number*, the piece it goes with, and its box.
 #[derive(Clone, Copy, Debug)]
@@ -94,6 +95,15 @@ fn roofs(broad: Vec<Thing>, things: &[Thing]) -> Vec<Outlying> {
     found
 }
 
+/// The box of somebody, as wide as high: that of one mesh with all the places where they can be is
+/// mostly air, and what falls would come to lie on it.
+pub fn one_person(own: &Block) -> Block {
+    let sides = [0, 1, 2].map(|axis| own.high[axis] - own.low[axis]);
+    let half = 0.5 * sides.into_iter().fold(f64::INFINITY, f64::min);
+    let middle = own.middle();
+    Block { low: middle.map(|at| at - half), high: middle.map(|at| at + half) }
+}
+
 /// The *blocks* of the pieces as they lie on the ground: a beam that falls with *things* across it
 /// is as broad as those, but not thicker. By itself it would roll onto its side, and they would
 /// stand up like a fence. *beside*: what falls on its own; *is_beam*: what falls in one piece.
@@ -150,10 +160,17 @@ pub fn outlying(
     let things: Vec<Thing> = all.into_iter().filter(|own| !is_taken(own) && is_far(own)).collect();
     let mut wide = PLACE * size;
     loop {
-        let mut places: BTreeMap<(usize, [i64; 3]), Outlying> = BTreeMap::new();
+        let mut places: BTreeMap<(usize, [i64; 3], usize), Outlying> = BTreeMap::new();
         for own in &things {
             let at = own.base.middle().map(|own| (own / wide).floor() as i64);
-            let place = places.entry((own.host, at)).or_insert_with(|| Outlying {
+            // A long pole does not make a box with what is beside it that is mostly air.
+            let fits = |place: &Outlying| {
+                let longest = place.block.diagonal().max(own.block.diagonal());
+                around(&place.block, &own.block).diagonal() <= (COMPACT * longest).max(wide)
+            };
+            let is_free = |&number: &usize| places.get(&(own.host, at, number)).is_none_or(fits);
+            let number = (0..).find(is_free).unwrap_or(0);
+            let place = places.entry((own.host, at, number)).or_insert_with(|| Outlying {
                 host: own.host,
                 block: own.block,
                 things: Vec::new(),
@@ -222,6 +239,35 @@ mod tests {
         assert_eq!(found.iter().map(|own| &own.things).collect::<Vec<_>>(), [&vec![1]]);
         let all = |_: &Thing| Ok(Some(whole(block)));
         assert!(outlying([rim, bit].into_iter(), all, 1.0).is_empty(), "on the whole of it");
+    }
+
+    #[test]
+    fn somebody_is_no_wider_than_high() {
+        // A row of the audience of `theatre_01` of Anno 117: one mesh, 0.2 of the building wide.
+        let row = Block { low: [-0.1, 0.1, 0.0], high: [0.1, 0.14, 0.1] };
+        let own = one_person(&row);
+        let sides = [0, 1, 2].map(|axis| own.high[axis] - own.low[axis]);
+        assert!(sides.iter().all(|own| (own - 0.04).abs() < 1e-9), "{sides:?}");
+        assert_eq!(own.middle(), row.middle());
+    }
+
+    #[test]
+    fn a_long_pole_makes_no_box_of_air_with_what_is_beside_it() {
+        let part = |number: usize, low: Way, high: Way| {
+            let block = Block { low, high };
+            Thing { number, host: 0, block, base: block }
+        };
+        // Two poles that cross in one place, and a pot at the first one.
+        let things = [
+            part(1, [0.0, 0.0, 0.01], [0.4, 0.01, 0.02]),
+            part(2, [0.2, 0.0, -0.2], [0.21, 0.01, 0.22]),
+            part(3, [0.21, 0.0, 0.01], [0.23, 0.02, 0.03]),
+        ];
+        let found = outlying(things.into_iter(), |_| Ok(None), 1.0);
+        assert_eq!(
+            found.iter().map(|own| &own.things).collect::<Vec<_>>(),
+            [&vec![1, 3], &vec![2]]
+        );
     }
 
     #[test]

@@ -171,8 +171,9 @@ impl Cloths {
     /// Go on to that second in that *wind* (x and z of the game, as long as it is strong), and
     /// bring the card what is ready. A picture never waits for a step: it shows the last one.
     pub fn step(&mut self, card: &mut Renderer, now: f64, wind: [f64; 2], air: Option<Blasts>) {
+        let is_first = self.clock.is_none() && self.swings.is_folded;
         let gone = self.clock.replace(now).map_or(0.0, |own| now - own);
-        if gone > 0.0 {
+        if gone > 0.0 || is_first {
             let felt = self.feels(gone, air);
             let damage = self.hurt.map_or(0, |own| own.byte(self.wear));
             let feels = (self.stands.clone(), felt);

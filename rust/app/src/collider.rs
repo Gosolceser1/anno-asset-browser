@@ -194,3 +194,61 @@ impl Collider {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use anno_effects::rigid_bodies::{Body, EACH, KEYS};
+
+    use super::*;
+    use crate::window::{Closes, Window};
+
+    /// How high each of the *bodies* is after so many *seconds*, half its sides 0.03, from height 2.
+    fn falls(card: &Card, places: &[[f64; 3]], bodies: Vec<Body>, seconds: f64) -> Vec<f32> {
+        let one = |[x, y, z]: &[f64; 3]| [*x as f32, *y as f32, *z as f32, 0.0, 0.0, 0.0, 0.0, 1.0];
+        let key: Vec<f32> = places.iter().flat_map(one).collect();
+        assert_eq!(key.len(), EACH * bodies.len());
+        let keys = key.repeat((seconds * KEYS as f64) as usize + 2);
+        let many = bodies.len();
+        let holds = [0.045, 0.1, 0.3, 0.5];
+        let job = Job { bodies, keys, ground: 0.0, pull: 0.95, seconds: seconds + 3.0, holds };
+        let mut own = Collider::new(card).unwrap();
+        own.begin(job);
+        let film = own.finish().unwrap();
+        let picture = (seconds * anno_effects::rigid_bodies::FRAMES as f64) as usize;
+        (0..many).map(|body| film[EACH * (picture * many + body) + 1]).collect()
+    }
+
+    /// Needs a graphics card. The gable of `theatre_01` of Anno 117 stayed in the air: its four
+    /// chunks turned a little, and the limit of their speed took that from the fall.
+    #[test]
+    #[ignore = "needs a graphics card"]
+    fn chunks_that_hold_together_fall_as_fast_as_one() {
+        let (tell, _told) = std::sync::mpsc::channel();
+        let window = Window::open(tell, None).unwrap();
+        let _closes = Closes(window.place());
+        let card = Card::new(window.place()).unwrap();
+        let first = Job::first_use().bodies.remove(0);
+        let body = |beside, bonds| Body {
+            half: [0.031, 0.032, 0.026],
+            cell: [0.031, 0.032, 0.026],
+            spin: [0.05, 0.02, 0.03],
+            beside,
+            bonds,
+            ..first.clone()
+        };
+        let at = |x: f64, z: f64| [0.031 * x, 2.0, 0.026 * z];
+        let places = [at(-1.0, -1.0), at(1.0, -1.0), at(-1.0, 1.0), at(1.0, 1.0)];
+        // The sides: -x, -y, -z, +x, +y, +z.
+        let four = vec![
+            body([-1, -1, -1, 1, -1, 2], 0b101000),
+            body([0, -1, -1, -1, -1, 3], 0b100001),
+            body([-1, -1, 0, 3, -1, -1], 0b001100),
+            body([2, -1, 1, -1, -1, -1], 0b000101),
+        ];
+        let alone = falls(&card, &places[..1], vec![body([-1; 6], 0)], 1.5)[0];
+        let held = falls(&card, &places, four, 1.5);
+        println!("ALONE {alone}, HELD {held:?}");
+        assert!((alone - (2.0 - 0.95 * 1.125)).abs() < 0.03, "{alone}");
+        assert!(held.iter().all(|own| (own - alone).abs() < 0.03), "{held:?}, alone {alone}");
+    }
+}

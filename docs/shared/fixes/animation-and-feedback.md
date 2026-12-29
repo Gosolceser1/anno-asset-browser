@@ -32,7 +32,7 @@ Inside a section, entries are in the order they were written; a later one can co
 
 ## Open issues
 
-- OPEN, both games: the player bar's length is that of what moves on joints, not of the longest timeline (rocket: 0.7 s, its firework 24 s); see "Timelines of mounted files". Which sequence of a mounted file the engine starts and how it goes on is job 98 of the decoding, not confirmed.
+- OPEN: which sequence the game starts on `giant_dromedary_01` (Anno 117) while it is on show: its files say 0, and with that the animal is not there. How an object that an asset puts on another one is started, both games. See "Timelines of mounted files".
 - OPEN, from "The engine's rule for joints a clip does not name (1800) (2026-12-20, fifteenth pass)": Anno 1800's baked pose table has one entry each 0.1 s and blends two; the viewer samples the keys at the exact moment instead. Solved since (2026-12-23 check): 117's rule, from its shipped animation.fx (`app/clip_pose.py`), and the Blender exports (sixteenth pass).
 - OPEN, from "Detached and carried objects, scrolling textures, parallax (2026-12-20, twenty-second pass)": nothing here was compared with a game screenshot.
 
@@ -83,6 +83,34 @@ User: the "Annoversary Rocket" (Anno 1800, asset 10293, `firework_platform_01.cf
 - The other 9 of the 53 are states of the dam (`dam_construction_state_00` to `_02` and their likes). Their camps are asked now, but nothing plays
   by itself there, as before: the sounds belong to the work sequences 3000 to 3020, which are in the list now (looked at in `_00` alone).
 
+**The length and what a mounted file plays (F31, F36b, 2026-12-28).** Jobs 98 (`docs/anno1800/engine/rendering/ANNO1800-ANIMATION-MAP.md`) and
+101 (`docs/anno117/engine/managers/ANNO117-OPTIMIZATION-MAP.md`) say how a sequence runs through mounted files. Read again in today's exes, confirmed
+2026-12-28, these parts only; each game by its own exe, and both do the same:
+
+| What the code does | Anno 1800 | Anno 117 |
+|---|---|---|
+| Starts a sequence by its number: first calls itself for each file mounted on the object, with the same number, then starts the last one with that number in the file itself; none there: starts none | 0x141cc1370 (0x141cc13d6, 0x141cc1403, 0x141cc147a) | 0x1424ce3e0, the search 0x1424cf340 |
+| Length of a sequence = the largest `EndTime` of its track elements, in ms | 0x141cc9922 to 0x141cc9931 | 0x1424d8879 to 0x1424d8884 |
+| Moves one on in each picture: time = time + (now - last moment) x speed, ms; `Looped`: the place is time modulo length; else time stops at length - 0.001 | 0x141dbb960 | 0x142476c10 |
+| When a file is set up: each model and effect that any of its sequences names begins with the count 0; a model with 0 is not drawn, and only a clip that starts counts it up | 0x141cc7980 | 0x1424ce130, the draw test 0x1424b41db |
+| Restarts what already runs when a part of the object is changed, picks nothing itself | 0x141cc0860, 0x141cc2f40 | 0x1424d0df0 |
+
+- Found again by the tag `RestartEffects`: its reader (0x141cc8330, 0x14abb9400) stands beside the length. Our program types none of these numbers and reads
+  none of them in the exe.
+- OURS: `Sequences::handed` and `State::is_idle` (`sequence.rs`), `Walk::hands` (`parts.rs`): a mounted file without the number starts nothing and does not show
+  what its sequences name. What each file plays stands in `Parts::timed`; sounds and the length go by it. Of several sequences with one number in a file only the
+  last is kept (Anno 1800 110 times with another content, Anno 117 5 times).
+- The rule needs the number to be known: asked for by the game's files or in the player bar, in Anno 117 also what the files say an object opens with. Where
+  it is our own choice (Anno 1800 shows buildings at work), a file without it plays what it opens with, as before.
+- The bar: the games know no length of the whole object, it shows the longest: length / speed of each file's sequence, the largest of them (`longest` and
+  `Plays::whole` in `plays.rs`). An object that has no time in the bar, since nothing of it moves, still has none.
+- CHECKED with all objects of assets, before and after (`what_every_object_shows`): 40 of 5,579 change in Anno 1800 and 103 of 2,806 in Anno 117, most only in what
+  a mounted file plays. Parts come or go in 8 and 5, effects alone in none and 3: the cranes of `courthouse_02` and `_03` (they have only 0, the asset says 1000), the two wagons
+  of `institution_colony03_01`, one more part on five states of the dam (the last of two sequences); the spectators of `coliseum_no_event`, an archer of `coliseum_naumachia`, a
+  crane of `hippodrome_stage_1`, five people of `peregrini_ship`, the animal of `giant_dromedary_01`; two more effects on each of three festive carts.
+- CHECKED: the rocket lasts 24.111 s, its moving parts 0.674 s. With a timeline mounted, 88 of 856 objects of Anno 1800 last longer than their moving parts, 1 of 688 in Anno 117.
+- NOT KNOWN: how the games start an object that an asset puts on another (a gun on a ship); it plays as before.
+
 ## Clips, skinning and skeletons
 
 - ANIM_STRETCH on ship-hull construction rigs (ship_hull_slots_03/04/05, voada_ship_hull_slots_02): checked frame-by-frame with the Bones overlay at the flagged times (17.78 s, 8.89 s). The stretching faces are the 3-bone (bone_01..03) construction-dirt ground plane spreading as building progresses; RDM tracks are rotation+translation only, deformation is smooth, no spikes/tearing. Intended animation; the health check stays as is (not silenced).
@@ -115,6 +143,10 @@ User: the "Annoversary Rocket" (Anno 1800, asset 10293, `firework_platform_01.cf
   - Rules: count = the dummies of the DummyRoot group named MultiplyActorByDummyCount, else ActorCount. Place at StartDummyGroup_<index>, else DummyName, else the object origin; T(position) * Ry(-RotationY). The actor plays its DefaultState SequenceID; where that is none (-1, or 0 in 117) it plays the first sequence its loop's elements start.
   - Viewer choices where the engine rolls dice: every config spawns, the lower count is used, and the actor is list[index % n]. The object plays its Work loop when it has one.
   - INFERRED: element 9 m_Min/MaxScaleFactor is the actor's scale.
+  - CHECKED 2026-12-28, the six people of Anno 1800's `firework_platform_01.cfg`, which look large beside its barrels: the .fc
+    scales them by 0.5 and all six have it in our view (`people_are_as_large_as_their_order_says`), 0.22 to 0.32 high then. The
+    game's own table (`unit_scales.xml`, Inhabitants) makes people 1.3 times as large from near (15) and 2 times from far (60):
+    0.4 beside a platform that is 0.9 high with its flags. It stays as the game says; not compared with a picture of the game.
   - Actors resolve GUID -> CFG through the asset index. They are walked like child CFGs with their own sequence (walk(sequence=...), node extra annoSequence, part "sequence" -> _model_animation_clip).
   - Census: 1800 has 15,228 actors in 1,260 of 2,017 .fc files, 14,646 at a dummy; 117 has 16,482 in 775 of 1,292, 16,369 at a dummy. 1800 dam_construction_state_01.fc is malformed XML.
   - Then not done, decoded in the entries below: walks and the timed elements (now ported), the ".ifo dummy fallback" (the second resolver is a spline; 0 .ifo names in shipped data), and asset-group actors (they do not exist in shipped data: both AssetGroups lists are empty and 1800's 423 configs without GuidVariationList are all MainObject=1).
@@ -762,6 +794,17 @@ of the table that the region's reader goes by (0x1427cbb5d) is `Forest`; each ti
 share and no hash; the place (0x142ccbb7d: `x + 0.1 + frac(x*z*0.1234)*0.8`, `z + 0.1 + frac(x*z*0.4321)*0.8`); the region's asset at +E8h (0x142ccbae0), the object by chance
 0 to N-1 (0x142ccbb72), the turn by chance 0 to 2 pi (0x142ccbc5f); the size `m + (now - start) * (1 - m) / GrowTime` while it grows, 1 after that (0x142ccbdc8 to 0x142ccbeb6).
 Not read again: the painter's rule, the height of the ground, how a quarter is found free (0x143728bc0), what sets the flags +7Dh and +7Eh. The viewer shows grown trees only.
+
+**confirmed 2026-12-28 by `checks`**, read again in today's exe: which tiles get a tree (0x14412d3d2 to 0x14412d4f5, with the test of
+all four quarters 0x14372b0b0), what posts the filling (0x14ff42afe to 0x14ff42b5e) and its way to the planter (0x143d1e538 to
+0x143d1e59d); the place on the tile (0x142ccbb7a to 0x142ccbbf4); the Forest asset (0x142ccbae0) and its place in the table
+(0x1427cbb32 to 0x1427cbb46); the turn (0x142ccbc50); the size with its growing (0x142ccbe88 to 0x142ccbeb6, 0x142ccbf55,
+0x142ccaf59 to 0x142ccaf7e); the start of the growing (0x142ccb309 to 0x142ccb373); the painter's hash (0x142d3b320 to 0x142d3b384).
+**WRONG, 2026-12-28, in (a):** the jump at 0x142d0110b (`ja`) is taken when r*r is LARGER than x*x + z*z, so for a tile inside the
+circle: it goes to 0x142d01703, which writes all four quarters. Tiles whose middle lies outside go on to the test of each quarter.
+NOT read again: the test of each quarter, what blocks a quarter and the share with neighbours (0x143728bc0), the height of the
+ground, the choice of the variation (0x1482f3710) and the spawn command. For us: a full-grown tree has size 1, no random size as in
+Anno 1800.
 
 **Answer in short.** **WRONG, 2026-12-28 (job 103):** the *Known* lead that Anno 117's work area uses Region
 `PlantPercent` (80) and the tile hash is not how the work area fills. In Anno 117 the trees of a work area

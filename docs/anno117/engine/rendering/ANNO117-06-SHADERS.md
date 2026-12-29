@@ -974,6 +974,103 @@ All PROVEN in the installed `Anno117.exe` and the shipped `ghost.fx`, unless a l
 - `blueprintfill` and `blueprinthatching` are loaded in 0x1425634e0; no text of `ghost.fx` or its includes uses them.
 - Viewer: the same files as in ANNO1800-MATERIALS-SHADERS-MAP.md, and the same is missing.
 
+### Job 111 (Anno 117), own piece (b): shader path, constants, writers and formulas of blueprint and ghost looks (re-read 2026-12-28, installed exe raw `short`/`code` + shipped shaders extracted today)
+
+**Re-read of the 2026-12-26 section above:** the technique list 0..24 (`ghost.fx`), kind->techniques `0x14257adb0`, the
+kind rules of `0x1424bbd80`/`0x1424bb7b0`, the 0xFFFFFFFF plan colour, the durations, the line thresholds and the
+"Ghost Transparent only" rule are confirmed today; additions and exact shader formulas follow.
+
+- **Shipped files (extracted today):** `data/shaders/fx/ghost.fx` (94,971 B, `shaders.rda`),
+  `data/shaders/include/constants_ghost.fxh` (1,063 B, `shaders.rda`); `GhostFlash` is defined in
+  `data/shaders/include/functions.fxh` (95,829 B, `shaders.rda`).
+- **Constants (`constants_ghost.fxh`, PROVEN shipped source, 117's own layout):** `shared root_constant cbuffer
+  cbGhostIndexData { uint cParamBaseOffset; uint cDiffuseTexIndex; }` (NOT 1800's fixed 4-instance `cbGhost`) plus
+  `bindless StructuredBuffer<GhostParams> cGhostShaderParams`; `struct GhostParams { float4 GhostParam0..3; }`. Getters
+  in `ghost.fx` lines 26-38: `GhostParam0.xyz` box centre, `.w` current time; `GhostParam1.xyz` box extents, `.w` last
+  time; `GhostParam2.xyz` effect direction, `.w` object Y position (terrain height adaption); `GhostParam3.x` colour
+  (R8G8B8A8 via `UintToColor`), `.y` = bits: `0x3FFFFF` instance data key, bit 22 `GetGhostNoTerrainAdapt`, bit 23
+  `GetDeformToTerrainHeight`, bit 24 `GetGhostIsSkinned`; `.z` = uint constant index; `.w` = last-index flag (bit 31
+  ignored, `GetGhostLastIndex`). `GetGhostColor = UintToColor(asuint(GhostParam3.x))`.
+- **Writer of the numbers for the shader `0x14257aff0` (2745 B, 5 parts, only caller `0x142579b80` at `0x142579eb7`;
+  raw `short` checked):** fills the 4 `float4` per instance. Time formula (`0x14257b0dc..0x14257b1a4`):
+  `t = (i[renderClock+0x320] - i[renderClock+0x324] - r10) / float(r11)` where `renderClock =
+  q[0x14746f0c8]`; clamp to `[0,1]`; if technique `arg5 == 18` skip the clamp; if `arg5 == 2` → `1 - t`; if
+  `arg5 == 11` or `12` → `1.5 * t` (`0x14257b154..188`; constants `1.5` at `0x146323dcc`); the box/rotation part
+  `0x14257b8b0..0x14257ba93` uses object transform scale `0.6` (`0x146323b40`; `mesh+0x5c` centre, `+0x60/+0x64/+0x68`
+  half extents), matrix helper `0x1426bacd0`, object height `i[obj+0x74]` into GhostParam2.w (`0x14257ba35`), masked
+  index `0x1463246e4` = `0x7FFFF`. *Meaning:* packs every ghost instance's box, time, direction, height, colour and
+  flags for the bindless `GhostParams` buffer. *Viewer:* not used (viewer `rust/render/src/planned.rs` uses its own
+  GLSL). *Finds again:* calls at `0x142579eb7`, time block `0x14257b0dc..1a4`, store block `0x14257b648..ba93` (see
+  `short`), constants `1.5`/`0.6`/`0.5`/`-1`/`524287`.
+- **Colour and plan bit, writer `0x142f53780` (1160 B; raw `code` checked at `0x142f53822..870`):** for a placed plan
+  the request is built with `s_cc/s_c4 = -1` (`0x142f53861 48 C7 45 AC FF FF FF FF`, `0x142f53869 C7 45 B4 FF FF FF
+  FF` = colour **0xFFFFFFFF**, alpha 1.0), flag bit 19 set by `0x142f5382f B8 00 00 08 00 mov eax,80000h` +
+  `cmovne esi,eax` (`0x142f53834`), stored at `0x142f5384a`. *Shipped 117:* `about BlueprintColor` shows only
+  ColorConfig asset 140577 > `MeshGraphColors > EdgeOutlineColors > BlueprintColor` = -1 (White; all vision modes),
+  read by `0x142aa17c0` into `arg1+8` (for the mesh-graph edge outline colour, not the plan ghost); 117's ColorConfig
+  has no `BlueprintColorPerRegion` (`about` confirms NO BlueprintColor in 117 properties beyond that item) — the plan
+  ghost colour is the constant 0xFFFFFFFF above. *Meaning:* placed blueprint white, alpha 1; bit 19 marks a plan.
+  *Viewer:* not used for the ghost; `rust/files/src/plans.rs` is shared code reading 1800 tags. *Finds again:* bytes
+  `B8 00 00 08 00 ... 0F 45 F0`, `48 C7 45 AC FF..`, `C7 45 B4 FF..`, `about BlueprintColor`.
+- **Blueprint shader path (`ghost.fx`, raw source):**
+  - `BluePrintBody`: `vsGhost(0.0,0.0,0.0,VS_GHOST_NONE)` + `psDiffuse()`, state `sbGhostSolid` (117: `ZFunc
+    GREATER_EQUAL`, `ZWriteEnable FALSE`, `ColorWriteEnable 0xf`, premultiplied blend; old note confirmed). `psDiffuse`
+    (117): `diffuse = SAMPLE_BINDLESS_TEXTURE2D_UPSCALED_SRGB(cDiffuseTexIndex, TexCoord)`; `alpha = diffuse.a *
+    ghostColor.a`; `clip(alpha - 0.01)`; `PbrLighting` with `BRDF_FLAG_DISABLE_GI | BRDF_FLAG_DISABLE_AO |
+    BRDF_FLAG_DISABLE_REFLECTIONS`, Albedo `diffuse.rgb`, Gloss 0.1, Metallic 0; again the `ghostColor.rgb` tint line
+    is commented out in the shipped source, so body RGB = the building's own diffuse lighting and only alpha comes
+    from the ghost colour; `output.a = alpha`; premultiply `rgb *= GetUnshadedExposureFactor() * output.a`;
+    `PackRTTDefault`. `BluePrintConstruction`: same with `VS_GHOST_CONSTRUCT_DEFORM`.
+  - `BluePrintLines` / `BluePrintLinesConstruction`: topology LineList, `PassthroughDefines = DISABLE_TEXTURE_FEEDBACK`,
+    `vsGhost(0.0004,0.0,0.0,VS_GHOST_NONE)` or `VS_GHOST_CONSTRUCT_DEFORM`, `gsGhostLines2(3.5)`,
+    `psGhostLines(true,false,6.0,0.0,0.25)`; state `sbGhostLines2` (117: `ZFunc GREATER`, `ZWriteEnable TRUE`, premult).
+  - **Line formula (same `psGhostLines`/`gsGhostLines2`/`GhostFlash` as 1800, checked in 117 source):** colour =
+    ghost colour; `a = ghostColor.a * 0.25`; `clip(a - 0.01)`; `rgb = ghostColor.rgb * 6.0`; moving flash
+    `GhostFlash(PositionWS) = AbsPow(sin((x+y+z)*0.1 + cTimer.x*0.8)*0.5 + 0.5, 200.0)` (verified today in 117
+    `functions.fxh`); `rgb += flash * ghostColor.rgb * 8.0`; cloud noise `GetCloudNoise = (sin(t+x*2.0)*0.5+0.5) *
+    (sin(t+y*1.17)*0.5+0.5)`, `rgb *= cloudNoise*0.5+0.5`; sparkle intensity 0.0 for BluePrint (sparkle off);
+    `constructionFading = false`; premultiply `rgb *= GetUnshadedExposureFactor() * a`; `PackRTTDefault`. Line width:
+    `camDistanceWS = 6.0 + AbsPow(|pos0-camPos|, 0.7)`;
+    `sizeFactor = camDistanceWS * tanFOV / (REFERENCE_VIEWPORT_HEIGHT * cUpscaleFactor)`;
+    `thickness = 3.5 * sizeFactor`; quad corners ±orthogonal*thickness ±0.5*lineDir*thickness.
+- **Placing/selection ghost shader (`GhostSolid` etc.):** `GhostSolid` p0 `vsGhost(0,0,0,NONE)` + `psGhostDepth(false)`
+  (state `sbGhostDepth`: ZWrite true, colour write 0), p1 `vsGhost(0.000005,0,0,NONE)` +
+  `psGhostSolid(GetGhostColor(input.InstanceID), 0.2, false, true, false, 0.0, 0.0, false)` (117 arg order: minAlpha
+  0.2, applyRimFactorToColorInsteadOfAlpha false, addNoiseToRim true, addGrid false, freq 0.0, brightness 0.0,
+  alphaTest false); state `sbGhostSolid`. Formula of 117 `psGhostSolid`: `output = color`; `rgb *= 2`; `edge = 1 -
+  dot(normalize(cam-pos), normalize(normal))`; `rim = Pow4(edge)`; `rim = rim*(1-minAlpha)+minAlpha`; if
+  `addNoiseToRim`: `rim *= GetCloudNoise(PositionScaledOS)*0.05+0.03`; `ghostColor = GetGhostColor`; if
+  `applyRimFactorToColorInsteadOfAlpha`: `a *= ghostColor.a; rgb *= rim` else `a *= ghostColor.a * rim`; if `addGrid`:
+  grid formula (same as 1800, below); `rgb = ApplyUndiscovered(rgb, posWS)`; premultiply `rgb *=
+  GetUnshadedExposureFactor() * a`; `PackRTTDefault`. `GhostHolographic` uses
+  `psGhostSolid(color, 0.75, false, true, true, 3.0, 1.0, false)` (cloud noise + grid); `GhostLocked`/`GhostUnlock`
+  add grid 16.0/0.1*n.y. **Outline techniques:** `GhostOutline` (and `GhostSimpleOutline`/`GhostQuestOutline`/...):
+  depth-only `psGhostDepth(true)` with `sbOutlineMarkStencil`, then stencil outline passes `gsGhostOutline(0.0004,
+  2.5)` with `psGhostOutline(float4(color.rgb, 0.9), 2.0, OUTLINE_ADD_FLASH|OUTLINE_ALPHA_TEST)` and width 5.0 alpha
+  0.1; `GhostLocked`/`GhostUnlock` add a construction pass `psGhostConstruct(float4(0.3,0.4,0.5,1.0), 4.0, true,
+  (0,1,0))`; `BluePrint` kinds use body+lines only.
+- **Pattern (grid/sparkle) formula in 117 `psGhostSolid` when `addGrid = true` (PROVEN shipped source, same as 1800):**
+  `lineWidth = fwidth(dot(PositionScaledOS, (1,1,1)))`;
+  `grid = AbsPow(|frac(PositionScaledOS*2)*2 - 1|, (1/lineWidth,1/lineWidth,1/lineWidth))`;
+  `rgb += dot(grid, (1,1,1)) * 5 * ghostColor.rgb`;
+  `gridIntensity = saturate(sin(dot(PositionScaledOS.yz,1) , dot(PositionScaledOS.xy,1)) + cTimer.x)`;
+  `sparkleGrid = AbsPow(|frac(PositionScaledOS.xz*2.0/gridSparkleFrequency)*2 - 1|, (3*gridSparkleFrequency)^2)`;
+  `sparkle = sparkleGrid * grid.xz * AbsPow(gridIntensity, 10)`;
+  `rgb += ghostColor.rgb * 500 * gridSparkleBrightness * dot(sparkle, (1,1))`.
+  `GetCloudNoise = (sin(cTimer.x + p.x*2.00)*0.5+0.5) * (sin(cTimer.x + p.y*1.17)*0.5+0.5)` (`ghost.fx` lines
+  157-163). `blueprintfill.png`/`blueprinthatching.png`: loaded in generic shader-resource loader `0x1425634e0`
+  (2910 B, loads `constants.fxh`, `noise_tex_3_16.png`, etc.; raw `short` checked); no string of `ghost.fx` or its
+  includes uses them (old note line 974 confirmed; their consumer remains UNKNOWN).
+- **Technique order and kinds (confirmed raw):** technique list order in `0x14250a960` (297 B, only caller
+  `0x1422aeb90`): calls `0x14250aa90` for ids 6,0,1,7,5,8,9,10,12,11,14,15,16,18,20,19,21,22,2,23,24 (Ghost
+  Transparent; 18 BluePrintBody, 20 BluePrintLines, 19 BluePrintConstruction, 21 BluePrintLinesConstruction).
+  Kind->techniques `0x14257adb0` (456 B) branches 0,1,3..19, 2 none. Kind writer `0x1424bbd80` (625 B): record
+  `+0x38` bit 19 (`>> 19 & 1`) → `b[obj+0x6c] = 15` (`0x1424bbdb0`), bit 25 → 19, bit 29 → 19 with `+0x50 |= 0x200000`,
+  exact tests at `0x1424bbda2..bbf0`. `GhostHolographic` kind 0xD still NOT FOUND as written (old note confirmed).
+- **UNKNOWN (b):** consumer of `blueprintfill`/`blueprinthatching`; exact meaning of each GhostParam3.y high bit
+  beyond the shader getters; whether the `.fxo` of BluePrintBody differs from source; the small remainder of the
+  2745-byte writer's box rotation not written out term by term (own `short` only partially read).
+
 ## Which sides of a material are drawn (Claude, 2026-12-27, PROVEN)
 
 - **A state that names no `CullMode` hides the back.** `0x142384390` (called at `0x14237f308`) begins with the default at `0x146bf6684`, `0x1F` (loaded at

@@ -282,6 +282,7 @@ impl State {
             starts: None,
             stands,
             is_wider,
+            with: super::farms::With::of(&self.now.get().wishes),
         });
     }
 

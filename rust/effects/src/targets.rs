@@ -7,6 +7,7 @@ use crate::shape::{Block, Way, length, minus};
 use crate::weights::in_turn;
 
 const MOST: usize = 6000; // points on a model, at the most
+const CLOSER: usize = 4; // times as many where each small thing has its own
 const SIDE: [usize; 2] = [3, 16]; // so many to a side of a box: with many boxes, and with few
 const CLOSE: f64 = 0.03; // of the model's size: what is so near to a shot is in its way
 /// Where on a triangle the first are.
@@ -28,8 +29,27 @@ pub fn on_walls(
     piece_of: &[usize],
     triangle: impl Fn(usize) -> [Way; 3],
 ) -> Vec<Vec<Way>> {
+    spread(MOST, pieces, piece_of, triangle)
+}
+
+/// The same with the points of each small thing apart from those of its piece: *number_of* is of
+/// each triangle the piece, or the thing after all pieces, of so *many* together.
+pub fn on_each(
+    many: usize,
+    number_of: &[usize],
+    triangle: impl Fn(usize) -> [Way; 3],
+) -> Vec<Vec<Way>> {
+    spread(CLOSER * MOST, many, number_of, triangle)
+}
+
+fn spread(
+    most: usize,
+    pieces: usize,
+    piece_of: &[usize],
+    triangle: impl Fn(usize) -> [Way; 3],
+) -> Vec<Vec<Way>> {
     let known = || (0..piece_of.len()).filter(|&number| piece_of[number] < pieces);
-    let step = (known().count() / (8 * MOST)).max(1);
+    let step = (known().count() / (8 * most)).max(1);
     let own = known().step_by(step);
     let sizes: Vec<(f64, usize, [Way; 3])> = own
         .map(|number| {
@@ -44,7 +64,7 @@ pub fn on_walls(
     let whole = if whole == 0.0 { 1.0 } else { whole };
     let (mut found, mut wanted) = (vec![Vec::new(); pieces], 0.0_f64);
     for (area, piece, [a, u, v]) in sizes {
-        wanted += MOST as f64 * area / whole;
+        wanted += most as f64 * area / whole;
         for [s, t] in (0..wanted as usize).map(spot) {
             found[piece].push(std::array::from_fn(|axis| a[axis] + s * u[axis] + t * v[axis]));
         }
@@ -153,4 +173,27 @@ impl Sight {
 /// The unit way of what comes from *toward* (x, z) and falls at that *angle*.
 pub fn way_down(toward: [f64; 2], angle: f64) -> Way {
     [-toward[0] * angle.cos(), -angle.sin(), -toward[1] * angle.cos()]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A wall with a long rope at it: with the rope's points among its own it would seem to be as
+    /// long as that.
+    #[test]
+    fn a_small_thing_has_its_own_points() {
+        let wall = |at: f64| [[at, 0.0, 0.0], [at + 1.0, 0.0, 0.0], [at, 1.0, 0.0]];
+        let rope = [[0.0, 1.0, 0.0], [9.0, 1.0, 0.0], [9.0, 1.1, 0.0]];
+        let all = [wall(0.0), wall(0.5), rope];
+        let long = |own: &[Way]| own.iter().map(|own| own[0]).fold(0.0, f64::max);
+        let together = on_walls(1, &[0, 0, 0], |at| all[at]);
+        assert!(long(&together[0]) > 8.0);
+        let each = on_each(2, &[0, 0, 1], |at| all[at]);
+        assert!(long(&each[0]) <= 1.5 && long(&each[1]) > 8.0);
+        let many = |own: &[Vec<Way>]| own.iter().map(Vec::len).sum::<usize>();
+        assert!(many(&each) > 3 * many(&together), "{} {}", many(&each), many(&together));
+        // Whoever belongs to no piece has none.
+        assert_eq!(on_each(1, &[0, 0, usize::MAX], |at| all[at]).len(), 1);
+    }
 }

@@ -44,6 +44,9 @@ pub struct Picks {
     pub ground: i32,
     /// As the ruin that is left of it (`as_ruin`).
     pub is_ruin: bool,
+    /// What it played until this sequence was picked: a ship lets its sails out or takes them in
+    /// from there. None: nothing else was picked just now.
+    pub before: Option<Option<i64>>,
 }
 
 impl Picks {
@@ -111,6 +114,8 @@ pub struct Plays {
     pub picks: Picks,
     /// What of it repeats; None: nothing of it moves on joints.
     pub loops: Option<Loop>,
+    /// Seconds of the longest timeline that runs in it or in a file mounted on it; 0: none does.
+    pub longest: f64,
     /// How it runs; None: no clip plays.
     pub timing: Option<Timing>,
     /// The .rdm files that the .cfg itself names, each once.
@@ -167,7 +172,7 @@ impl Plays {
         moves: &mut impl FnMut(usize) -> bool,
         reads: &mut Reads,
     ) -> Self {
-        let picks = opening.picks;
+        let picks = Picks { before: None, ..opening.picks }; // the next choice begins anew
         let mut own = Self { picks, ..Self::default() };
         let (movers, any) = files(cfg, found, moves);
         let timed = with_mounted(movers, found, |_| true);
@@ -179,13 +184,13 @@ impl Plays {
             || found.waiting > 0
             || picks.sequence.is_some()
         {
-            (own.sequences, own.usual) =
-                sequences(&timed, opening.starts, &opening.names, reads);
+            (own.sequences, own.usual) = sequences(&timed, opening.starts, &opening.names, reads);
         }
         if let Some(people) = &opening.people {
             let all = files(cfg, found, &mut |_| true).0;
             (own.states, own.state) = states(&all, people, picks.state, reads.game);
         }
+        own.longest = longest(&timed, found, reads);
         own.has_ruin = has_ruin(cfg, reads);
         (own.models, own.differ) = models(cfg, found, reads).into_iter().unzip();
         own.signs = Arc::new(Signs::of(found));
@@ -193,6 +198,14 @@ impl Plays {
         own.sounds =
             Arc::new(vec![heard((cfg, opening), found, &timed, (&|_| true, &mut Vec::new()))]);
         own
+    }
+
+    /// *moves*, what repeats of its joints, flights and people, or its longest timeline if that
+    /// takes longer. None if nothing moves: then it has no time to show, as before.
+    pub fn whole(&self, moves: Option<Loop>) -> Option<Loop> {
+        let is_longer = |own: &Loop| self.longest > own.length;
+        let timeline = Loop { length: self.longest, lead: 0.0 };
+        moves.map(|own| if is_longer(&own) { timeline } else { own })
     }
 }
 
@@ -273,8 +286,8 @@ fn heard(
     let people = &known[first..];
     // What somebody has too plays with them.
     let is_theirs = |own: &str| people.iter().any(|one| one.0.cfg.eq_ignore_ascii_case(own));
-    let files: Vec<String> =
-        movers.iter().skip(1).filter(|own| !is_theirs(own)).map(|own| own.to_string()).collect();
+    let files = movers.iter().skip(1).filter(|own| !is_theirs(own));
+    let files = files.map(|own| (own.to_string(), plays(found, own))).collect();
     Asked {
         cfg: cfg.into(),
         files,
@@ -664,17 +677,39 @@ fn files<'a>(
     (own, any)
 }
 
+/// How long the longest sequence takes that runs in one of *cfgs*, in seconds.
+///
+/// Who starts a sequence starts the one of the same number in every file mounted on the object, and
+/// each repeats by itself after its own length: the largest `EndTime` of its tracks, run through at
+/// `Speed`. Anno 1800: 0x141cc1370, 0x141cc9922, 0x141dbb960; found again by the tag
+/// `RestartEffects`, whose reader 0x141cc8330 stands beside them. Anno 117: 0x1424ce3e0,
+/// 0x1424d8879, 0x142476c10; the same tag, read by 0x14abb9400. The games know no length of the
+/// whole object; that the line in the bar shows the longest is ours.
+fn longest(cfgs: &[&str], found: &Parts, reads: &mut Reads) -> f64 {
+    let lasts = |cfg: &&str| {
+        let plays = plays(found, cfg)?;
+        let own = reads.root(cfg).ok()?;
+        let own = own.1.all.iter().find(|own| own.id == plays)?;
+        Some(own.length / own.speed)
+    };
+    cfgs.iter().filter_map(lasts).filter(|own| own.is_finite()).fold(0.0, f64::max)
+}
+
+/// The sequence that the file *cfg* of an object plays.
+fn plays(found: &Parts, cfg: &str) -> Option<i64> {
+    found.timed.iter().find(|own| is_of(cfg, &own.cfg))?.plays
+}
+
 /// *files*, and behind them all others that are mounted on the objects that *is_its* names: a
-/// firework has particles alone, and its timeline has the sounds. Which sequence of a mounted file
-/// the engine starts, and how it goes on, is job 98 of the decoding and not confirmed yet: until
-/// then each plays the one it is handed, as those with moving parts do.
+/// firework has particles alone, and its timeline has the sounds. What each plays: `plays`.
 fn with_mounted<'a>(
     mut files: Vec<&'a str>,
     found: &'a Parts,
     is_its: impl Fn(usize) -> bool,
 ) -> Vec<&'a str> {
     let mut known: HashSet<String> = files.iter().map(|own| own.to_lowercase()).collect();
-    for (_, cfg) in found.timed.iter().filter(|own| is_its(own.0)) {
+    for own in found.timed.iter().filter(|own| is_its(own.object)) {
+        let cfg = &own.cfg;
         // The object itself can have been loaded from shared/ (Anno 117).
         if !is_of(files[0], cfg) && known.insert(cfg.to_lowercase()) {
             files.push(cfg);
@@ -686,6 +721,7 @@ fn with_mounted<'a>(
 #[cfg(test)]
 mod tests {
     use anno_files::gate::Slice;
+    use anno_files::parts::Timed;
 
     use super::*;
 
@@ -774,8 +810,10 @@ mod tests {
 
     #[test]
     fn what_is_mounted_is_asked_after_what_moves_and_once() {
-        let timed = [(0, "shared/a.cfg"), (0, "data/flag.cfg"), (0, "data/fire.cfg"), (1, "data/b.cfg")];
-        let timed = timed.map(|own| (own.0, own.1.to_owned())).to_vec();
+        let timed =
+            [(0, "shared/a.cfg"), (0, "data/flag.cfg"), (0, "data/fire.cfg"), (1, "data/b.cfg")];
+        let timed = timed.map(|own| Timed { object: own.0, cfg: own.1.into(), plays: None });
+        let timed = timed.to_vec();
         let found = Parts { timed, ..Parts::default() };
         let own = with_mounted(vec!["data/a.cfg", "data/Flag.cfg"], &found, |own| own == 0);
         assert_eq!(own, ["data/a.cfg", "data/Flag.cfg", "data/fire.cfg"]);
@@ -799,12 +837,13 @@ mod tests {
             let mut all: Vec<_> = game.names().filter(|own| own.ends_with(".cfg")).collect();
             all.sort_unstable();
             let (mut objects, mut heard_anew, mut listed_anew, mut changed) = (0, 0, 0, 0);
+            let (mut longer, mut without) = (0, 0);
             for cfg in all {
                 let wish = Wish { play: Play::default(), variant: 0, ground: 0.0, random: &|| 0 };
                 let found = parts(cfg, &wish, &game);
-                let is_timed = |own: &&(usize, String)| !is_of(cfg, &own.1);
+                let is_timed = |own: &&Timed| !is_of(cfg, &own.cfg);
                 let mut mounted = found.timed.iter().filter(is_timed);
-                if !mounted.any(|own| reads.root(&own.1).is_ok_and(|own| !own.1.all.is_empty())) {
+                if !mounted.any(|own| reads.root(&own.cfg).is_ok_and(|own| !own.1.all.is_empty())) {
                     continue;
                 }
                 objects += 1;
@@ -822,12 +861,31 @@ mod tests {
                 let before = files(cfg, &found, &mut moves).0;
                 let now = with_mounted(before.clone(), &found, |_| true);
                 let names = Names::default();
+                let lengths = [&before, &now].map(|own| longest(own, &found, &mut reads));
+                longer += usize::from(lengths[0] < lengths[1]);
+                if std::env::var("ANNO_OBJECT").is_ok_and(|own| own == cfg) {
+                    println!("LASTS {:.3} s, of moving parts {:.3} s", lengths[1], lengths[0]);
+                }
+                // F36b: a mounted file that does not have the sequence which the object plays.
+                let main = reads.root(cfg).ok().and_then(|own| own.1.playing(&Play::default()));
+                if let Some(main) = main.and_then(|own| own.sequence) {
+                    let lacks = |own: &&&str| {
+                        let own = reads.root(own).map(|own| own.1.all.clone()).unwrap_or_default();
+                        !own.is_empty() && own.iter().all(|own| own.id != main)
+                    };
+                    let lack: Vec<_> = now[1..].iter().filter(lacks).collect();
+                    without += usize::from(!lack.is_empty());
+                    if !lack.is_empty() {
+                        println!("LACKS|{:?}|{cfg}|{main}|{lack:?}", game.which);
+                    }
+                }
                 let rows = [&before, &now].map(|own| sequences(own, None, &names, &mut reads).0);
                 listed_anew += usize::from(rows[0].len() < rows[1].len());
                 let is_there = |own: &Choice| rows[1].iter().any(|one| one.text == own.text);
                 changed += usize::from(!rows[0].iter().all(is_there));
                 let cues = [&before, &now].map(|own| {
-                    let files = own[1..].iter().map(|own| own.to_string()).collect();
+                    let files = own[1..].iter().map(|own| (own.to_string(), plays(&found, own)));
+                    let files = files.collect();
                     let asked = Asked { cfg: cfg.into(), files, ..Asked::default() };
                     library.set(&asked, &Around::default()).cues
                 });
@@ -845,10 +903,77 @@ mod tests {
             }
             println!(
                 "SUM|{:?}: {objects} objects with a timeline mounted; {heard_anew} heard anew, \
-                 {listed_anew} with more to pick, {changed} lost a row",
+                 {listed_anew} with more to pick, {changed} lost a row, {longer} last longer, \
+                 {without} with a file that lacks the sequence",
                 game.which
             );
         }
+    }
+
+    /// What every object of an asset shows, a line for each: two of these files side by side say
+    /// what a change of the rules does. ANNO_OUT: the folder for them.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn what_every_object_shows() {
+        use std::fmt::Write;
+
+        use anno_files::parts::{Around, Wish, whole};
+
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = crate::shelf::Shelf::read(folder.as_ref()).unwrap();
+            let game = &shelf.game;
+            let mut all: Vec<_> = game.names().filter(|own| own.ends_with(".cfg")).collect();
+            all.retain(|own| !shelf.catalogue.assets_of(own).is_empty());
+            all.sort_unstable();
+            let mut told = String::new();
+            for cfg in game.names().filter(|own| own.ends_with(".cfg")) {
+                let bytes = game.bytes(cfg).unwrap_or_default();
+                let own = Sequences::read(&Node::read(&String::from_utf8_lossy(&bytes))).all;
+                let mut ids: Vec<_> = own.iter().map(|own| own.id).collect();
+                ids.sort_unstable();
+                ids.windows(2).filter(|own| own[0] == own[1]).for_each(|id| {
+                    let twice: Vec<_> = own.iter().filter(|own| own.id == id[0]).collect();
+                    let differ = format!("{:?}", twice[0]) != format!("{:?}", twice[1]);
+                    println!("TWICE|{:?}|{cfg}|{}|{differ}", game.which, id[0]);
+                });
+            }
+            for cfg in all {
+                let own = crate::cast::opening(cfg, game, &shelf.catalogue);
+                let play = Play {
+                    sequence: own.starts,
+                    preferred: own.names.preferred(),
+                    ..Play::default()
+                };
+                let wish = Wish { play, variant: 0, ground: 0.0, random: &|| 0 };
+                let around = Around { mounts: &own.mounts, ..Around::default() };
+                let found = whole(cfg, &around, &wish, game);
+                let main = found.timed.first().and_then(|own| own.plays);
+                writeln!(told, "CFG {cfg} {main:?}").unwrap();
+                for own in &found.timed {
+                    writeln!(told, " file {} {:?}", own.cfg, own.plays).unwrap();
+                }
+                for own in &found.all {
+                    writeln!(told, " part {} {} {:?}", own.cfg, own.mesh, own.sequence).unwrap();
+                }
+                for own in &found.effects {
+                    writeln!(told, " effect {} {} {:?}", own.cfg, own.file, own.run).unwrap();
+                }
+                for own in &found.lamps {
+                    writeln!(told, " lamp {} {}", own.cfg, own.entry).unwrap();
+                }
+            }
+            let to = std::env::var("ANNO_OUT").unwrap();
+            std::fs::write(format!("{to}/{:?}.txt", game.which), told).unwrap();
+        }
+    }
+
+    #[test]
+    fn the_longest_timeline_is_the_whole() {
+        let of = |longest| Plays { longest, ..Plays::default() };
+        let flag = Some(Loop { length: 0.7, lead: 0.0 });
+        assert_eq!(of(24.111).whole(flag), Some(Loop { length: 24.111, lead: 0.0 }));
+        assert_eq!([of(0.0).whole(flag), of(0.5).whole(flag)], [flag; 2]);
+        assert_eq!(of(24.111).whole(None), None);
     }
 
     #[test]

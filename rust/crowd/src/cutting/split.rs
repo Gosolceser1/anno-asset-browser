@@ -10,7 +10,7 @@ use super::parts::{Bit, Making, Part};
 use super::people::{Cutout, Figures, on_each, under};
 use super::room::{Ends, around, diagonal, first_most, gap, height, middle, sort_by_size};
 use super::strips;
-use super::things::{Thing, is_room, numbered, settle};
+use super::things::{Thing, is_room, numbered, pole_of, poles, settle};
 use crate::boxes;
 use crate::faces::Faces;
 use crate::joined::{self, Mesh};
@@ -106,12 +106,13 @@ impl Split {
 
 /// The pieces of *model*; None when it has no triangles or its numbers do not fit together.
 pub fn split(model: &Model) -> Option<Split> {
-    split_on(model, None)
+    split_on(model, None, &[])
 }
 
 /// The same, on the ground that its game lays under it, the part *laid*: that is one piece, and
-/// all else is measured and cut as if it were not there.
-pub fn split_on(model: &Model, laid: Option<u32>) -> Option<Split> {
+/// all else is measured and cut as if it were not there. The parts *wholes* are people, animals and
+/// cloth: however tall they are among small things, they have no stories.
+pub fn split_on(model: &Model, laid: Option<u32>, wholes: &[u32]) -> Option<Split> {
     let mut parts: Vec<Whole> = groups(model)
         .into_iter()
         .map(|runs| Gathered::of(model, &runs)?.measured(runs))
@@ -141,7 +142,8 @@ pub fn split_on(model: &Model, laid: Option<u32>) -> Option<Split> {
         }
         // A bush among others is one thing; its leaves would only be a cloud.
         let apart = !(many > 1 && plant) && diagonal(&part.room) >= SPLIT_SHARE * size;
-        part.cut_into(&mut making, size, apart)?;
+        let is_house = !wholes.contains(&part.runs[0].part);
+        part.cut_into(&mut making, size, [apart, is_house])?;
     }
     let mut lies = None;
     if let Some(own) = &laid {
@@ -153,15 +155,17 @@ pub fn split_on(model: &Model, laid: Option<u32>) -> Option<Split> {
     }
     let spots = making.spots.clone();
     let mut crowd = Crowd::look_down(people, model.cutouts, &making, &carry)?;
+    let mut hung = Vec::new();
     for (part, is_large) in parts.iter().zip(&large) {
         if let Some(own) = figures(part) {
             crowd.stand(&mut making, part, own)?;
         } else if !is_large {
             let piece = making.beside(&spots, &part.room)?;
             let own = making.ride(&part.runs, part.room, piece);
-            making.small.push(own);
+            hung.push(own);
         }
     }
+    hang(&mut making, hung, size);
     take_off_the_ground(&mut making);
     let mut found = numbered_all(making, plants, lies);
     crowd.number(&mut found);
@@ -300,7 +304,13 @@ impl Crowd {
                 } else if host.is_some() && is_room(next) {
                     its = next;
                     let triangles = Vec::new();
-                    split.things.push(Thing { room, triangles, piece, like: Some(number), base: room });
+                    split.things.push(Thing {
+                        room,
+                        triangles,
+                        piece,
+                        like: Some(number),
+                        base: room,
+                    });
                 }
                 own.insert(piece, its);
             }
@@ -403,7 +413,8 @@ impl Whole {
 
     /// Number its pieces; *whole*: the size of the model; *apart*: whether it may be taken into
     /// some.
-    fn cut_into(&self, making: &mut Making, whole: f64, apart: bool) -> Option<()> {
+    /// *apart*: into what is joined, *cuts*: and into stories.
+    fn cut_into(&self, making: &mut Making, whole: f64, [apart, cuts]: [bool; 2]) -> Option<()> {
         let size = diagonal(&self.room);
         let (mut bits, triangles) = if apart { self.bits()? } else { Default::default() };
         sort_by_size(&mut bits, |bit| diagonal(&bit.room));
@@ -425,7 +436,7 @@ impl Whole {
             triangles,
             meshes,
         };
-        let large = !part.bits.is_empty() && size >= STORIES_SHARE * whole;
+        let large = cuts && !part.bits.is_empty() && size >= STORIES_SHARE * whole;
         let cuts = if large { cuts_of(&faces, &part) } else { Vec::new() };
         making.add_part(&self.runs, &part, &cuts)
     }
@@ -458,6 +469,23 @@ impl Whole {
             bits.push(Bit { room, triangles: start..triangles.len() });
         }
         Some((bits, triangles))
+    }
+}
+
+/// Put the small parts *hung* with the rest: a flag goes with the piece of its pole, not with the
+/// building behind it.
+fn hang(making: &mut Making, hung: Vec<Thing>, size: f64) {
+    let first = making.small.len();
+    making.small.extend(hung);
+    let poles = poles(&making.small);
+    for number in first..making.small.len() {
+        let Some(pole) = pole_of(number, &making.small, &poles, size) else { continue };
+        let piece = making.small[pole].piece;
+        let own = &mut making.small[number];
+        own.piece = piece;
+        for &triangle in &own.triangles {
+            making.piece_of[triangle as usize] = piece as u32;
+        }
     }
 }
 
@@ -552,7 +580,7 @@ mod tests {
         let (numbers, corners) = (&numbers[..], &corners[..]);
         let model = Model { numbers, each: 3, corners, runs: &runs, crowd: &[], cutouts: &[] };
         let on = |found: &Split, run: usize| found.piece_of[12 * run] as usize;
-        let found = split_on(&model, Some(2)).unwrap();
+        let found = split_on(&model, Some(2), &[]).unwrap();
         let quay = on(&found, 2);
         assert_eq!([on(&found, 3), on(&found, 4), on(&found, 5)], [quay; 3]); // with the bollard
         assert!(found.ground[quay] && !found.ground[on(&found, 0)]);
@@ -561,8 +589,31 @@ mod tests {
         let bare = split(&Model { runs: &runs[..2], ..model }).unwrap();
         assert_eq!(found.boxes[..quay], bare.boxes);
         assert_eq!(found.piece_of[..24], bare.piece_of[..24]);
-        let alone = split_on(&Model { runs: &runs[2..5], ..model }, Some(2)).unwrap();
+        let alone = split_on(&Model { runs: &runs[2..5], ..model }, Some(2), &[]).unwrap();
         assert!(!alone.boxes.is_empty());
+    }
+
+    #[test]
+    fn a_house_has_stories_and_somebody_as_tall_has_none() {
+        let (mut numbers, mut corners) = (Vec::new(), Vec::new());
+        // Walls through all of it, and a ledge round them under each upper floor.
+        for x in [0.0, 6.0] {
+            add(&mut numbers, &mut corners, [x, 0.0, 0.0], [x + 4.0, 9.0, 4.0]);
+            for y in [3.0, 6.0] {
+                let ends = [[x - 0.4, y - 0.2, -0.4], [x + 4.4, y, 4.4]];
+                add(&mut numbers, &mut corners, ends[0], ends[1]);
+            }
+        }
+        let runs = [run(0, 0), run(1, 0), run(2, 0), run(3, 1), run(4, 1), run(5, 1)];
+        let (numbers, corners) = (&numbers[..], &corners[..]);
+        let model = Model { numbers, each: 3, corners, runs: &runs, crowd: &[], cutouts: &[] };
+        let cut = |bodies: &[u32]| -> Vec<bool> {
+            let found = split_on(&model, None, bodies).unwrap();
+            let is_cut = |own: &Vec<usize>| own.iter().any(|at| found.stories.contains_key(at));
+            found.parts.iter().map(is_cut).collect()
+        };
+        assert_eq!(cut(&[]), [true, true]);
+        assert_eq!(cut(&[1]), [true, false]);
     }
 
     #[test]

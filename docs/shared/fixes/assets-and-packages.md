@@ -16,6 +16,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Which modules a building owns: fields, wings, enclosures (F30, 2026-12-28)](#which-modules-a-building-owns-fields-wings-enclosures-f30-2026-12-28)
 - [Which ground a building works on, and its trees (F33, 2026-12-28)](#which-ground-a-building-works-on-and-its-trees-f33-2026-12-28)
 - [The build menus of both games, and what makes a building whole (F34, 2026-12-28)](#the-build-menus-of-both-games-and-what-makes-a-building-whole-f34-2026-12-28)
+- [A production chain with everything that stands in it (F40, 2026-12-28)](#a-production-chain-with-everything-that-stands-in-it-f40-2026-12-28)
 - [Whole-game audits](#whole-game-audits)
 - [Disk writes while viewing (AGENT_PRINCIPLES 2.7, 2026-12-14)](#disk-writes-while-viewing-agent_principles-27-2026-12-14)
 - [Big scenes, day and night parts, factories (2026-12-20, twenty-third pass)](#big-scenes-day-and-night-parts-factories-2026-12-20-twenty-third-pass)
@@ -478,6 +479,38 @@ each with the spot that it needs itself, the ground it works on, and the fertili
 - The oil refinery of Anno 1800 (101331): its module is the oil pump 101332, which stands on the springs 102498 and
   101062, within `ModuleBuildRadius` 12. A limit for the number of pumps: NOT FOUND in the asset, its template or the
   defaults; the "3" in the user's picture is therefore no limit of the data.
+
+## A production chain with everything that stands in it (F40, 2026-12-28)
+
+`whole_chain.rs` in `rust/files`: `Chains::read` reads the build menu, the spots, modules and work areas once (1.1 s in Anno 1800,
+0.8 s in Anno 117), `Chains::whole` gives one chain by its number. Everything comes from assets.xml with its templates, defaults and texts at run
+time, only the rule for a work area also from the exe. No window shows it yet.
+
+A chain is a list in the order in which the goods go: who delivers stands before who takes. Each building in it has its look, its customer, what makes
+it whole (spot with the piece apart, fertility, modules with their limit and their own spot, work area), what it takes and makes (`FactoryBase`: `FactoryInputs`,
+`FactoryOutputs`, `CycleTime`), what it hands on and to whom, and what it takes that nobody in the chain makes.
+
+- Who delivers to whom: said by the chain. Which good goes there: NOT said. The reader tells each product that the one makes and the other takes.
+- A module makes and takes goods of its own: the pasture of the nandus (8026) makes the feathers for the Costume Shop, a silo takes corn or grain, a
+  tractor fuel, the fertilizer module fertilizer.
+- Anno 1800: while a DLC is active, the game builds another asset in place of one (`DlcController/ReplaceBuildingsWhenDLCisActive`, asset 410027; its
+  description in properties-toolone.xml says so). With New World Rising the pasture 101281 becomes 8002, which makes milk for the Ice Cream Factory, and 101283 becomes 8027,
+  which makes saltpetre. With Empire of the Skies 112684 becomes the Post Office 4260. Anno 117 has the setting and no entry. The way in which the exe does it was not read.
+- INFERRED from the order of the steps: a building that takes and makes nothing passes on what comes to it. Between the oil refinery and the power plant stand
+  Railway, Oil Store and Small Oil Harbour; the oil is told as handed to the power plant.
+
+| | Anno 1800 | Anno 117 |
+|---|---|---|
+| chains | 115 | 129 |
+| buildings in them, each time counted | 546 | 458 |
+| have a customer, and their goods say nothing of what goes there | 23: 18 that only carry (oil), Power Station 4 times (electricity is no good), Water Pump | 6: Obsidian (145102), whose asset makes nothing |
+| take a good that nobody in the chain makes | 7: Power Station 4 times (oil), Chemical Plant: Ethanol 3 times (wood, corn) | 6: the obsidian |
+
+Mines and orchards of Anno 1800 also take "Mineral Resource" and "Cultivation Area", without an amount: the ground that they stand on, no good that is carried.
+
+**NOT in the data:** how many buildings of one step feed one of the next. A chain has no numbers. The amounts and the seconds of both sides are given; what else counts
+(how many modules stand, how much of the ground is free, electricity, items) the game works out, and that was not read. Also not told: where the
+buildings stand to each other, and what is locked by a tier or a DLC.
 
 ## Whole-game audits
 

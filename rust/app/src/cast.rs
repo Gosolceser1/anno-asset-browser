@@ -11,7 +11,8 @@ use anno_files::cfg::Node;
 use anno_files::game::{Game, Which};
 use anno_files::mounts::{Mount, Mounts};
 use anno_files::people::People;
-use anno_files::sequence::Sequences;
+use anno_files::program::Program;
+use anno_files::sequence::{Play, Sequences};
 
 use crate::plays::{Choice, Names, Picks};
 use crate::window::say;
@@ -104,6 +105,10 @@ pub struct Opening {
     /// The sequence that it plays: what its .fc orders the object itself, or what its asset names
     /// (Anno 1800). None: the .cfg's own.
     pub starts: Option<i64>,
+    /// Anno 1800: its draw flags in that sequence, or in the one that was picked (`sails_1800`).
+    pub flags: u32,
+    /// `Play::turns`.
+    pub turns: Option<f64>,
     /// None: it has no .fc.
     pub people: Option<Rc<People>>,
     /// What its asset puts on it.
@@ -151,7 +156,36 @@ pub fn picked(file: &str, game: &Game, catalogue: &Catalogue, picks: Picks) -> O
     };
     let names = Names::read(game, &catalogue.sequences, catalogue.opens(&file));
     let assets = catalogue.assets_of(&file).to_vec();
-    Opening { assets, starts, people, mounts, ships, are_troops, limits, picks, names }
+    let walks = catalogue.walks(&file).filter(|_| !picks.is_ruin);
+    let flags = |picked: Option<i64>| {
+        let Some(own) = walks else { return 0 };
+        let sequence = picked.or(starts);
+        let play = Play { sequence, preferred: names.preferred(), ..Play::default() };
+        let plays = sequences.playing(&play).and_then(|own| own.sequence);
+        let read = Program::open(&game.exe()).ok().and_then(|exe| own.flags(plays, &exe));
+        read.unwrap_or_else(|| {
+            say("NOT FOUND: when a sail blows by itself or is taken in, in the exe");
+            0
+        })
+    };
+    let before = picks.before.map(flags);
+    let flags = flags(picks.sequence);
+    // It is another sequence that asks for other sails than the one before.
+    let turns = walks.filter(|_| before.is_some_and(|own| own != flags));
+    let turns = turns.map(|own| own.shortens as f64 / 1000.0);
+    Opening {
+        assets,
+        starts,
+        flags,
+        turns,
+        people,
+        mounts,
+        ships,
+        are_troops,
+        limits,
+        picks,
+        names,
+    }
 }
 
 #[cfg(test)]
@@ -202,6 +236,32 @@ mod tests {
                 let picks = Picks { ship: Some(troop.id), ..Picks::default() };
                 assert!(picked(file, &game, &all, picks).mounts.len() > alone.mounts.len());
             }
+        }
+    }
+
+    /// The .fc of Anno 1800's firework platform scales its people by 0.5; how much the game's table
+    /// of sizes makes that near and far is `unit_scale`.
+    #[test]
+    #[ignore = "needs the installed Anno 1800: ANNO_1800"]
+    fn people_are_as_large_as_their_order_says() {
+        use anno_files::parts::{Around, Wish, whole};
+        let game = Game::open(std::env::var("ANNO_1800").unwrap().as_ref()).unwrap();
+        let all = Catalogue::read(&game).unwrap();
+        let cfg =
+            "data/jp/graphics/buildings/ornamental/firework_platforms/firework_platform_01.cfg";
+        let own = opening(cfg, &game, &all);
+        let wish = Wish { play: Play::default(), variant: 0, ground: 0.0, random: &|| 0 };
+        let around = Around { people: own.people.as_deref(), ..Around::default() };
+        let found = whole(cfg, &around, &wish, &game);
+        assert!(!found.people.is_empty());
+        for one in &found.people {
+            let scale = one.actor.timeline.place(5.0).scale;
+            let part = &found.all[one.parts.start];
+            let mesh = anno_files::rdm::read(&game.bytes(&part.mesh).unwrap(), false).unwrap();
+            let heights = mesh.meshes.iter().flat_map(|own| &own.positions).map(|own| own[1]);
+            let high = heights.fold(f32::MIN, f32::max);
+            println!("PEOPLE {:?} {scale:?}, {high:.3} high in {}", one.actor.cfg, part.mesh);
+            assert_eq!(scale, [0.5; 3]);
         }
     }
 }

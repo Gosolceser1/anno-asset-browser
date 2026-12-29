@@ -790,6 +790,11 @@ confirmed 2026-12-28 by `checks`, read again in today's exe:
 
 ### Job 104 (a) Slanted grid: BuildModePlacement flags and the AQ snap (Anno 117, 2026-12-28, raw `code`/`bytes`/`run` verified)
 
+confirmed 2026-12-28 by `checks`, read again in today's exe: the size in steps of 0.707106769, each side rounded to the nearest whole
+number (0x14229e170); the choice between the two alignments by the smaller squared distance to a whole step (0x1422a0c30); the
+rectangle in steps, and that of a straight piece (0x14229fee0). NOT read again: the flags of `BuildModePlacement` with their states,
+and the test of the two classes (0x14352af20 seen only at its start).
+
 **Answer in short.** `BuildModePlacement` has three booleans: `AllowXZ` -> Building block `+0x174`, `AllowAQ00` -> `+0x175`, `AllowAQ10` -> `+0x176` (defaults 1; 11 harbor assets set `AllowAQ00 0` and `AllowAQ10 0`). `AllowXZ=0` forbids straight XZ directions 0,2,4,6 (ghost turns even -> odd, -45 deg); `AllowAQ00` and `AllowAQ10` control the two parity classes of the **slanted (AQ) grid**: both 1 permits every 45-deg direction and skips the parity test, only `AllowAQ00` permits the class where the chosen AQ corner has opposite-parity coordinates, only `AllowAQ10` the other class, both 0 forbids slanted directions (ghost turns odd -> even) and skips parity. The slanted grid has step `0.707106769` = 1/sqrt(2) world units (1 tile = 1.0), origin 0, and whole steps rounded half away from zero; a piece's footprint extent and anchor offset are snapped by that same step/rounding and rotated by quarter `q=(dir-1)/2`, then converted to the AQ integer rectangle `{a0,b0,a1,b1}`. Straight directions use the ordinary tile floor/ceil rectangle, then convert it to the same AQ coordinates. *Our code:* not used yet (`rust/files/src/footprints.rs` not written; grep finds no AllowAQ/0.707 in placement code); `docs/anno117/engine/ANNO117-ENGINE-MAP.md` lines 773-778 **confirmed 2026-12-28 (job 104)** for the reader and ghost-direction behaviour.
 
 **Flags: reader and what they switch.**
@@ -822,6 +827,10 @@ confirmed 2026-12-28 by `checks`, read again in today's exe:
 **UNKNOWN (a):** what fills `asset+0x80` (`i0,i4,f8,fc`); origin of states 3/4 of `0x143530240`/`0x14352af20`; whether the `0x14229e310` selector branch for other q values changes the `(m,n)` choice per table; no game frame checked.
 
 ### Job 104 (b) `ModuleBuildRadius` in Anno 117: unit and points measured (2026-12-28, raw `code`/`bytes` verified)
+
+confirmed 2026-12-28 by `checks`, read again in today's exe: the radius with half the longer side of the largest module (0x143604fb0)
+and the test of the distance (0x143604e47 to 0x143604f2e: middle of the module's tiles + 0.5, R*R >= distance squared). NOT read
+again: that arg1 is the owner's own position, and where the tile sizes are stored (0x14229e5f0).
 
 **Answer in short.** In Anno 117 `ModuleBuildRadius` counts **tiles** (1 unit = 1 island tile = 1.0 in the world-position coordinates), stored as signed int32 at `ModuleOwner` block **`+0x50`** (reader `0x14270b2bb`, text `ModuleBuildRadius` `0x1456401e0`; absent = 0/inherited). The effective radius is `R_eff = ModuleBuildRadius + max over ModuleGUID models of trunc(max(model_extent_x, model_extent_z)/2)` (`0x143604fb0`; model extents are int32 tile counts from the model's footprint shape at `model+0x80`). The radius is tested **from the owner object's own position `(f[ownerObj+0x9c], f[ownerObj+0xa4])`** (its world position / footprint origin, the middle for symmetric footprints - not its rim/corner, not a module anchor) to the **centre of the candidate module's footprint tile rectangle**: candidate pose `(pos at +0/+4, orientation byte +8, model shape = candidateModel+0x80 at +0x10)` -> `0x14229f7f0` gives tile rect `[minX,minZ,maxX,maxZ]`; candidate point `cx = float(trunc_i32((maxX+minX)/2)) + 0.5`, `cz = float(trunc_i32((maxZ+minZ)/2)) + 0.5`; accept iff `float(int32(R_eff*R_eff)) >= (ownerX-cx)^2 + (ownerZ-cz)^2` (`0x143604d90`). The older wording in job 97 line 746 ("around owner tile-rect centre") was **WRONG, 2026-12-28 (job 104)**: the rect centre is the **candidate's**; the owner contributes its fixed position. If `AllowModulesInSameHarbor` (`block+0x54`) is nonzero the circle is skipped and only the harbour tile ids of raw owner position and raw candidate position `(int(x),int(z))` are compared equal (`0x1436e3560`).
 
