@@ -317,6 +317,10 @@ is there, with name, time and size, the newest first. Without one of the names i
   of the window, and one after the other.
 - Memory, the highest of the whole test process: the largest save of Anno 1800 here 724 MB, of which 615 MB are also needed without it (the lists of the game);
   the three cities of Anno 117 1,127 MB instead of 241 MB, for each is about 100 MB unpacked.
+  Since F37 (2026-12-28) no longer: a map is read one object after the other (`filedb::visit`) and not as a tree of all its tags. Highest memory of the test
+  process, before and now: the three cities of Anno 117 1,124 and 334 MB (240 MB without them), the largest save of Anno 1800 723 and 616 MB (616 without
+  it); time 5.2 and 1.9 s, 0.8 and 0.45 s. After the reading 2 MB more than before it are in use (Anno 1800: 10). The layouts are the same, by a number made
+  of all that is in them: 761 of Anno 117, 18 of Anno 1800, 2 of that save.
 
 ## Which ground a building works on, and its trees (F33, 2026-12-28)
 

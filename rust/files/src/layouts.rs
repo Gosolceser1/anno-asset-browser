@@ -32,7 +32,7 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 use crate::archive::inside;
-use crate::filedb::{Entry, Held, bytes, child, read};
+use crate::filedb::{Entry, Held, Met, bytes, child, read, visit};
 use crate::game::{Game, Which};
 use crate::inflate::inflate_all;
 use crate::modules::{Owner, Owners};
@@ -45,6 +45,9 @@ const CITY_DATA: &str = "data.a7s";
 /// So many bits of the grid of a drawn field are one tile, side by side: a tile has four parts.
 /// Each field says its own border too, and is only taken if that fits.
 const PARTS: f32 = 4.0;
+/// The lists of what stands on a map.
+const OBJECTS: &str = "objects";
+const POLYGONS: &str = "Polygons";
 /// How a document ends that lies in the bytes of another.
 const DOCUMENT: [u8; 8] = [8, 0, 0, 0, 0xfd, 0xff, 0xff, 0xff];
 
@@ -117,7 +120,7 @@ pub struct Layouts {
 
 impl Layouts {
     /// The layouts of the buildings that show the file *cfg*, from the first source that has any.
-    /// Takes up to 3 seconds the first time: the cities are 100 MB each.
+    /// Takes up to 2 seconds the first time: the cities are 100 MB each.
     pub fn of(&self, game: &Game, owners: &Owners, cfg: &str) -> Vec<&Layout> {
         let Some(first) = owners.of(cfg) else { return Vec::new() };
         // A scenario has buildings of its own that look like those of the game.
@@ -208,22 +211,14 @@ struct Standing {
 }
 
 impl Standing {
-    fn visit(&mut self, tree: &[Entry]) {
-        for own in tree {
-            match &own.held {
-                Held::Nodes(all) => match own.name.as_str() {
-                    "objects" => entries(all).for_each(|own| self.object(own)),
-                    "Polygons" => entries(all).for_each(|own| self.polygon(own)),
-                    _ => self.visit(all),
-                },
-                Held::Bytes(own) if own.len() > 16 && own.ends_with(&DOCUMENT) => {
-                    if let Some(own) = read(own) {
-                        self.visit(&own);
-                    }
-                }
-                Held::Bytes(_) => {}
-            }
-        }
+    /// None: *data* is no such document.
+    fn visit(&mut self, data: &[u8]) -> Option<()> {
+        visit(data, &[OBJECTS, POLYGONS], |met| match met {
+            Met::One(OBJECTS, own) => self.object(own),
+            Met::One(_, own) => self.polygon(own),
+            Met::Bytes(own) if own.len() > 16 && own.ends_with(&DOCUMENT) => _ = self.visit(own),
+            Met::Bytes(_) => {}
+        })
     }
 
     fn object(&mut self, node: &[Entry]) {
@@ -348,7 +343,7 @@ pub fn stamps(game: &Game, owners: &Owners) -> Vec<Layout> {
 
 fn standing(data: &[u8]) -> Option<Standing> {
     let mut found = Standing::default();
-    found.visit(&read(data)?);
+    found.visit(data)?;
     Some(found)
 }
 
@@ -559,5 +554,54 @@ mod tests {
             println!("{:?}: {named} modules named, {upright} objects upright", game.which);
             assert_eq!(others, 0);
         }
+    }
+
+    /// MB of this process: now in memory, now promised to it, and the most of each so far.
+    #[cfg(windows)]
+    fn memory() -> [usize; 4] {
+        #[repr(C)]
+        struct Counters {
+            size: u32,
+            faults: u32,
+            numbers: [usize; 8],
+        }
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetCurrentProcess() -> *mut std::ffi::c_void;
+            fn K32GetProcessMemoryInfo(
+                process: *mut std::ffi::c_void,
+                counters: *mut Counters,
+                size: u32,
+            ) -> i32;
+        }
+        let size = size_of::<Counters>() as u32;
+        let mut own = Counters { size, faults: 0, numbers: [0; 8] };
+        assert!(unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut own, size) } != 0);
+        [1, 6, 0, 7].map(|at| own.numbers[at] >> 20)
+    }
+
+    /// Run it alone: other tests of the same process need memory too.
+    #[test]
+    #[cfg(windows)]
+    #[ignore = "needs a game: ANNO_GAMES, the first; a saved game of it instead: ANNO_SAVE"]
+    fn reading_layouts_leaves_no_memory_behind() {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let games = std::env::var("ANNO_GAMES").unwrap();
+        let game = Game::open(Path::new(games.split(';').next().unwrap())).unwrap();
+        let owners = Owners::read(&game).unwrap();
+        let before = memory();
+        let clock = Instant::now();
+        let all = match std::env::var("ANNO_SAVE") {
+            Ok(own) => vec![saved(Path::new(&own), &owners).unwrap()],
+            Err(_) => [stamps, cities, islands].map(|read| read(&game, &owners)).to_vec(),
+        };
+        let took = clock.elapsed().as_secs_f64();
+        let after = memory();
+        let mut print = DefaultHasher::new();
+        all.iter().flatten().for_each(|own| format!("{own:?}").hash(&mut print));
+        let (many, print) = (all.iter().flatten().count(), print.finish());
+        println!("MEMORY {:?}: {many} buildings, print {print:016x}, {took:.2} s", game.which);
+        println!("MEMORY   in memory, promised, most of both: {before:?} before, {after:?} after");
+        assert!(after[1] <= before[1] + 50, "it keeps more than 50 MB");
     }
 }
