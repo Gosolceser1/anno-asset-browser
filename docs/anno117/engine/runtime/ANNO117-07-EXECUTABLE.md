@@ -569,7 +569,7 @@ Three facts fall out of this block with no inference:
 1. **The mod.io game slug is `anno-117-pax-romana`** (88,738,184).
 2. The profile is a **text file** `<game>\profiles\<name>.txt` selected by a line `ActiveProfile <name>`
    in `active-profile.txt`, and mod options live in `active-options.jsonc` — 117's loader is the 1800
-   loader plus `active-options.jsonc`.
+   loader plus `active-options.jsonc`. **(corrected 2026-12-29 — Job 154:** profile selection is `<Documents>/Anno 117 - Pax Romana/mods/profile.txt` (`ActiveProfile <name>` line) → `profiles/<name>.txt`; old `active-profile.txt` is migrated to `profiles/default.txt` by `0x14040e2d0`; the loader also has Options + `active-options.jsonc`, localized ModName/Category, Difficulty/GameSetup, Scripts, short ModOps, `.zip` scan code; see Job 154 above.)**
 3. `Expected "Anno": 8 in modinfo.json` (88,747,760) — the `modinfo.json` game key is still **8**,
    which matches `InternalName = Anno8.exe`. A 117 mod declares `"Anno": 8`.
 
@@ -963,7 +963,7 @@ other document were left untouched.
    string. The mod loader is also the 1800 loader: `modinfo.json`, `mods/mod-loader.log`,
    `active-profile.txt`, `profiles/<name>.txt`, `ActiveProfile <name>`, `EnableNewMods`, and the
    game key is still **`"Anno": 8`**. 117's difference from 1800 is the index **schema**, not the
-   code that opens it.
+   code that opens it. **(clarified 2026-12-29 — Job 154:** same loader family (rdsdk::CModArchive, same string vocabulary) but 117 has its own features: profile.txt+profiles, Options/active-options.jsonc, Difficulty/GameSetup, localized ModName/Category, Scripts, short ModOps; see Job 154 above.)**
 
 4. **The renderer changed shape, not just names.** 117 adds a deferred G-buffer
    (`RT_GBUFFER_0_NORMALS … RT_GBUFFER_3_VELOCITY`), a 10-target SMAA chain, a volumetric set and an
@@ -1032,3 +1032,445 @@ other document were left untouched.
     the copyright year pinned at project start?
 17. The PE stamp (15:17:26 UTC) is 26 minutes after the build string (16:50:52 local) — repack, or
     two different clocks? §5.2 marks the repack explanation INFERRED.
+
+
+## Job 154 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`refs` + shipped 117 `assets.xml`/`properties.xml`/`templates.xml`; own work (a,b,c,e) + subagent 154A (d), parent raw-verified `0x14046573b`, `0x14040e5cc`, `0x14040a78d`, `0x14045d426`, `0x14045d5c4`, `0x140729887`, `0x140465621`, `0x140465504`): how Anno 117's own mod loader mounts a mod — folders, `modinfo.json` fields, activation, order, ModOps, log
+
+**Short answer.** 117's loader is the same family as 1800's (`rdsdk::CModArchive`, strings at the same relative places) but it is its own code and has features 1800 lacks: `profile.txt` + `profiles/<name>.txt` activation files, localized `ModName`/`Category`/`Description`, `Difficulty` and `GameSetup`, per-mod `Options` + `active-options.jsonc`, `Scripts/{Modules,Init,Tick,Load,Unload}`, and short ModOps. The loader mounts mods from the Documents folder `<Documents>/Anno 117 - Pax Romana/mods` (that folder holds `mod-loader.log`, `profile.txt`, `profiles/`, `active-options.jsonc`), the game folder's `mods`, and `data/dev/mods`; it accepts directories and `.zip` archives in the scan code. A mod needs `modinfo.json` (or `modinfo.jsonc`) with `"Anno": 8`; missing/invalid file or wrong game number disables the mod, a bad `ModID` is reported. `modinfo.json` fields read: `Anno`, `CreatorName`, `Version`, `ModID`, `Dependencies/{Deprecate,LoadAfter,Require,Incompatible}`, `Difficulty`, `GameSetup/{RequiresNewGame,SafeToRemove,Multiplayer,Campaign}`, `ModName/English`, `Category/English`, `Description/English`, `ModName/{lang}`/`Category/{lang}` for 11 languages, `Options` (key→`default`), `Scripts/Modules`, `Scripts/{Init,Tick,Load,Unload}`. Activation is a profile file: `profile.txt` contains `ActiveProfile <name>` (and comments), `profiles/<name>.txt` lists mod IDs, one per line, prefix `#` disables one; `EnableNewMods` / `# EnableNewMods` controls whether newly found mods start on; a legacy `active-profile.txt` is renamed to `profiles/default.txt`. Loading order is two phases: normal mods with no `LoadAfter` entry `"*"`, then late-phase mods whose `LoadAfter` contains `"*"`; within the list `LoadAfter` orders dependencies, then patches/files are mounted in that order. Where two mods or a mod and the game have the same path, the later mod in load order overwrites the file entry (and XML patch files are applied in order to the current document). Every log line goes to `mods/mod-loader.log` (and a copy `ModArchive Log: ...` to the main log) through `0x14040a3a0`, using the strings listed in (e).
+
+### (a) Folders searched, order, zip, game-folder modinfo
+
+1. **Init call (`0x1404655b0`, from `init 0x140464290` at `0x1404645a7`).** It works on `q[0x1472e6558]+0x218` (the client archive object) and builds the Documents mods directory:
+   - `0x14ecd43a0` (via `0x143214f00`, `0x143214f00` at `0x140465621`) joins the user's Documents `Anno 117 - Pax Romana` folder (string `0x1456f7e98`, length 21) with `"mods"` (`0x145442f0c`): result `<Documents>/Anno 117 - Pax Romana/mods`.
+   - Conditionally at `0x140465638`: if `b[q[arg1+0x18]+0x66] != 0`, call `0x142242d10()`; if it returns value `v != -1`, format `"mods{}"` (`0x145442f2c`, `0x140445150` with `v` at `0x140465678`), join with `Anno 117 - Pax Romana` and **replace** the Documents mods path with `<Documents>/Anno 117 - Pax Romana/mods<v>` (move-assign `0x14038fff0` at `0x1404656c0`). Meaning of the flag byte and of `v` (the function parses a process command-line/environment string for token `"-upply_session"` and returns an index) is UNKNOWN; the alternate folder is PROVEN code.
+   - Calls `rdsdk::CModArchive::Init 0x1404023a0(archive+0x218, &documents_mods_path, &documents_mods_path)`: copies the path into archive+8, opens `mod-loader.log` in it (`0x148213a60` joins the path with `"mod-loader.log"` `0x14543fbb8` at `0x14040251a`; open via `0x140727c90` at `0x140402533`), writes the main-log line `"Init modloader (see mods/mod-loader.log for mod related logs)"` (`0x14543faf8`, `0x14040243a..471`), then calls `0x14040e540` (profile selection) and `0x14040e2d0` (legacy `active-profile.txt` migration).
+2. **Directories registered with the archive/VFS (`0x1481f55b0`, called through `0x140402590`) in this order:**
+   - `"mods/.ubi"`, type `2` (`0x145442f18`, call at `0x140465759`);
+   - `"mods"`, type `1` (`0x145442f58`, call at `0x1404657d4`) — relative to the game folder;
+   - the Documents mods path (`Anno 117 - Pax Romana/mods` or `mods<v>`), type `1` (call at `0x140465827`);
+   - `"data/dev/mods"`, type `3` (`0x145442f38`, call at `0x140465861`).
+   The type numbers are stored with each path at entry `+0x20` (`0x1481f55f4`); their priority semantics are UNKNOWN. Then `0x140403800` runs profile selection (`0x14040e7e0`) and `LoadMods` (`0x140403920`).
+3. **Scan `0x140405270`** enumerates each registered directory (`q[arg1+0x28]` vector) with `directory_iterator`: logs `"Search mods..."` (`0x14543fdb0`); ignores entries whose name begins with `'-'` (`0x2d`) or `'.'` (`0x2e`) (`0x140405d09`, bytes `u16(name[0]-0x2d) <= 1`), i.e. `-mod` folders and `mods/.ubi`; logs `Path: "{}{}"{}` (`0x14543fe48`) with `<game dir>/` prefix for game-folder entries and ` (enabled by default)` suffix where applicable; for each accepted entry calls `0x14044bc30` (constructs mod record path/name and detects directory vs `.zip`), then `0x14044bf80` (read `modinfo.json`/`.jsonc`), then stores the mod record.
+4. **Zip:** code for zip archives is present in 117: suffix test `0x14044b990(str, ".zip")` (`0x145442148`) at `0x14044becc` (mod entry detection) and at `0x14044dfe8` (inside the archive/file enumerator `0x14044d720`, which uses `"data"` `0x145442138` at `0x14044db78` and sets flags bits 0x80/0x400 for `.zip` children). So the exe contains archive-mod handling like 1800; whether a top-level `.zip` in 117 `mods/` loads end-to-end is not runtime-tested here (INFERRED from the same code being called by the scan). Directories are definitely accepted.
+5. **Game-folder `modinfo.json` at the top of the game folder:** the installed game folder does contain `modinfo.json` (213 bytes, read today): `{ "Anno": 7, "ModID": "anno-117-pax-romana", "Version": "1.0.0", "ModName": {"English": "anno-117-pax-romana"}, "Category": {"English": "Misc"}, "Description": {"English": ""} }` — note it declares `"Anno": 7`, not 8, and its ModID is the game's product id. `0x1404023a0` only joins the Documents mods path with `mod-loader.log`; the readable loader strings `"{}: modinfo.json: {}"` / `"modinfo.json"` belong to `0x14044ba70`/`0x14044ce80`/`0x14045eba0` (per-mod file under `mods/<mod>/modinfo.json`); the `"modinfo.json"` text at `0x14544259a` is the tail of the error message `... Expected "Anno": 8 in modinfo.json` (`0x145442560`), referenced by the 86 KB function `0x147fc16f6` (protected/not understood). No readable loader code reads `<game>/modinfo.json`; its purpose is UNKNOWN / NOT FOUND in readable exe (likely packaging/mod-manager metadata; an old schema `Anno 7` gameplay mod cannot be the loader's own root since the loader requires 8).
+
+### (b) `modinfo.json` every field read (`0x14045d2e0`; called from `0x14044ce80` on each mod record)
+
+`0x14044ce80` first checks `modinfo.json` (`0x1454420f8`) and `modinfo.jsonc` (`0x145442118`) via `0x14044d490`; missing both logs `"{}: is disabled. It is missing a modinfo.json file"` (`0x145442160`), calls `0x14075a5c0()+0x1d8` level 4 and disables the mod. Parsed JSON is passed to `0x14045d2e0(modinfo_struct, json)`. Fields read, in order:
+
+| Key / path | Read at | Stored / what it decides |
+|---|---|---|
+| `Anno` (number) | `"Anno"` built inline `6F6E6E41` at `0x14045d3f9`; read `0x140454d80` at `0x14045d416`; compare 8 at `0x14045d426` | must equal **8**; otherwise logs `"{}: is not the correct game version. Expected \"Anno\": 8 in modinfo.json"` (`0x145442560`) at `0x14045d42f..468` and disables the mod |
+| `CreatorName` (string, optional r9d=0) | `0x1454425b8`, read `0x140454720` at `0x14045d4cb` | stored at modinfo+0 (`r15`); author name only |
+| `Version` (string, required r9d=1) | `0x14543f970`, read `0x14045d53d` | stored modinfo+0x20; logged as version (e.g. `{}@{}`); `"unversioned"` if empty (`0x1404026e6`) |
+| `ModID` (string, required r9d=1) | `0x1454425b0`, read `0x14045d5a1` | stored modinfo+0x40 (= record+0xd0, used as the mod's ID everywhere); checked by `0x14045e600` at `0x14045d5c4` — valid only lowercase letters, digits, dashes (runs/upper/other chars rejected, trailing dash rejected), otherwise logs `"{}: Invalid ModID format. Please use only lowercase letters, numbers and dashes, e.g. \"fancy-mod-creatorname\""` (`0x1454425e0`) at `0x14045d5cd` |
+| `Dependencies/Deprecate` (string array) | `0x1454425c8`, read `0x140454950` at `0x14045d66e` | stored modinfo+0xc8 (array) |
+| `Dependencies/LoadAfter` (string array) | `0x145442668`, read at `0x14045d6f3` | stored modinfo+0xe0; used in ordering; entry `"*"` marks late phase |
+| `Dependencies/Require` (string array) | `0x145442650`, read at `0x14045d76d` | stored modinfo+0xf8; checked at load via enabled-map `0x140410690`; missing logs `"{}: is missing a dependency {}"` (`0x14543fc20`, `0x1404029e4`) |
+| `Dependencies/Incompatible` (string array) | `0x145442690`, read at `0x14045d7f5` | stored modinfo+0x110; any present ID in enabled map logs `"{}: is incompatible with {}"` (`0x14543fc00`, `0x140402ad3`); names display `@` in log via `0x14040e9e0` |
+| `Difficulty` (string, required r9d=1) | `0x145442680`, read `0x140454720` at `0x14045d873` | mapped by loop over 5 pointer slots (`0x145442810..0x145442838` → `0x145442488` Unknown, `0x145442480` Cheat, `0x14544249c` Easier, `0x145442490` Unchanged, `0x1454424a4` Harder = indices 0..4) using collate compare `0x14045ec80` at `0x14045d8fa`; index stored modinfo+0xa0 (`0` = Unknown if missing/not matched) |
+| `GameSetup/RequiresNewGame` (bool) | `0x1454426c8`, read `0x140454c40` at `0x14045d980` | stored byte modinfo+0xa4 |
+| `GameSetup/SafeToRemove` (bool) | `0x1454426b0`, read at `0x14045da05` | stored byte modinfo+0xa5 |
+| `GameSetup/Multiplayer` (bool) | `0x145442700`, read at `0x14045da45` | stored byte modinfo+0xa6 |
+| `GameSetup/Campaign` (bool) | `0x1454426e8`, read at `0x14045da74` | stored byte modinfo+0xa7 |
+| `ModName/English` (string) | `0x145442730`, read at `0x14045daea` | stored +0x60; displayed profile/mod name and logs as `[Category/English] ModName/English` (`[{}] {}` `0x145442158`) |
+| `Category/English` (string) | `0x145442718`, read at `0x14045db5e` | stored +0x80; shown in log prefix |
+| `Description/English` (string) | `0x145442750`, read at `0x14045dbe7` | stored +0xa8; description text |
+| `ModName/{lang}` and `Category/{lang}` for 11 languages | loop `0x14045dc40..0x14045dfa8`; language table pointers `0x145442840..0x145442898` (11 languages in table order: English `0x1454424d0`, French `0x1454424c8`, Polish `0x1454424e0`, Russian `0x1454424d8`, Spanish `0x1454424f0`, German `0x1454424e8`, Chinese `0x145442508`, Taiwanese `0x1454424f8`, Japanese `0x145442518`, Korean `0x145442510`, Italian `0x145442558`); formats `"ModName/{}"` (`0x145442740`) and `"Category/{}"` (`0x145442770`) via `0x14045ea50` | localized name/category maps inserted at modinfo+0x128 via `0x14040ecd0`; missing entries skipped/logged with `[{}] {}` |
+| `Options` (object) | `0x145442768`, lookup `0x140455170` at `0x14045dfc2`; each option entry's `"default"` (`0x145442790`) read by `0x140454f70` at `0x14045e05b`/`0x14045e21c` (`true`/`false` or string/number) | defaults stored map modinfo+0x138; used by ModOps `$modid.option`; user overrides read from `active-options.jsonc` at mods root (`0x14040d410`) |
+| `Scripts/Modules` (string array) | `0x145442780`, read `0x140454950` at `0x14045e30b` | stored vector modinfo+0x148 (module names for Lua scripts; used by `ModProfileHandler.cpp` area) |
+| `Scripts/Init` (string) | `0x1454427a8`, read `0x140454720` at `0x14045e397` | stored +0x160 |
+| `Scripts/Tick` (string) | `0x145442798`, read at `0x14045e3f7` | stored +0x180 |
+| `Scripts/Load` (string) | `0x1454427c8`, read at `0x14045e47e` | stored +0x1c0 |
+| `Scripts/Unload` (string) | `0x1454427b8`, read at `0x14045e4f2` | stored +0x1e0 |
+
+JSON validation helper messages (`0x140454720`/`0x140454950`/`0x140454c40`/`0x140454d80`, strings at `0x1454421f8..278`): `'{}' is missing`, `'{}' must be a string/number/boolean/array`, `'{}' can only contain simple values`. `{}: modinfo.json: {}` (`0x1454424b0`, `0x14045eba0`) formats parse/validation errors into the mod log; `0x14040ecd0` builds the localized strings.
+
+**What turns a mod off / where the active list is kept:**
+- **`<Documents>/Anno 117 - Pax Romana/mods/profile.txt`** (`0x14040a750` builds its path with `"profile.txt"` `0x14543fa80`; `0x14040c5c0` reads it at `0x14040c5f9`). It is a text file; its lines are scanned for the prefix `"ActiveProfile "` (`0x14543fa60`, length 14; compare at `0x14040c8c5..8f1`); the rest of the line is the profile name (trimmed of spaces/CR; path separators normalised by `0x1403af590(..., 92, 47)` at `0x14040cc60`) and is turned into `<mods>/profiles/<name>.txt` via `0x14040a810` (`0x148213a60` appends `.txt` `0x14543ffdc`). `0x14040cf50` writes/replaces the `ActiveProfile ` line and the explanatory `## ...` comments (strings at `0x145440200..310`); if the file/name is missing or empty the default profile `"default"` (`0x14543fa98`) is used (`0x14040e540`/`0x14040e7e0`; `profiles/default.txt`).
+- **Legacy migration:** `0x14040e2d0` checks for `<mods>/active-profile.txt` (`0x14543fad0`, path at `0x14040e30e`); when present as a file it renames it to `<mods>/profiles/default.txt` (`0x14040a810(arg1,&s_28,"default")` at `0x14040e427`; `0x144f24d1c` at `0x14040e49a`; wrapper `0x1403edf00("rename",...)` at `0x14040e4e2`), otherwise leaves nothing. Thus old `active-profile.txt` is one-time migrated; new format is `profile.txt` + `profiles/`.
+- **`profiles/<name>.txt`** is parsed by `0x14040a990` (called from `0x14040e7e0` at `0x14040e82c`; in `0x14040e7e0`, `0x14040c5c0` picks the path, `0x14040a990` reads it, `0x140404ef0` installs active map; empty/missing profile is handled by `0x14040c540`/`0x14040c470` = "Mod Profile"/"Empty"). Format: header/comment lines beginning `#` ignored (byte check `0x23` at `0x14040aeb8`); `DisplayName <profile name>` (`0x14543fa70`, length 12) stored name; line `EnableNewMods` (`0x145440038`, 13 chars) sets `EnableNewMods` true when not commented, `# EnableNewMods` sets false (stored bool; used when scanning new mods at `0x140404ef0`/LoadMods); every other line is a **ModID**; a leading `# ` disables it (writer writes `# ` prefix when disabled, `"# "` at `0x1454401a4`), and a suffix `" # not installed"` (`0x1454401a8`) marks a missing mod (status `2` in writer at `0x14040ba61`). Each parsed entry is keyed by ModID with `b[+0x40]` = enabled and `i[+0x44]` = status (used at `0x140403920` `0x140404283`).
+- **Writer `0x14040b320`** (called from `0x140403920` at `0x140404429` after scan if profile needs saving): writes the full profile file: explanatory `##` header lines (download hint `https://mod.io/g/anno-117-pax-romana` `0x14543fff8`, how to disable, `## Disable mods not listed: ## - Add '#' before 'EnableNewMods' to automatically disable new mods.` `0x145440080`, etc.), `"DisplayName "` + name (`0x14543fa70`), `"EnableNewMods"` or `"# EnableNewMods"` (`0x145440120` / `0x145440190`), then one line per mod: `"{}{}{}\n"` format at `0x1454401d0` (actually bytes `7b 7d 7b 7d 7b 7d 0a` at `0x1454401d0`), prefix `"# "` if disabled (`b[+0x40]==0`), ModID, suffix `" # not installed"` if status 2.
+- **Mod disable:** mods can also be disabled by missing `modinfo.json`/`.jsonc`, wrong `Anno` (not 8), invalid `ModID` format, missing `Dependencies/Require` entry, or `Dependencies/Incompatible` match (logged; whether the load loop skips the mod or only warns is determined by `0x140406410`/`0x140402660`; logs listed in (e)). A folder/file whose name starts `-` is skipped by the scan (`0x140405d09`).
+- **Options file:** `0x14040d410` builds `<mods>/active-options.jsonc` (`0x14543fb38` at `0x14040d868`), tries to read it (JSON with comments, `0x140454410`-style parser at `0x14040dc21`/`0x140455170`), falls back to `<mods>/active-options.json` (`0x14543faa8` at `0x14040da7c`) if missing/failed; for each mod/option entry compares to modinfo `Options` defaults (`"{}.{}"` format `0x145440378`), logs `active-options.jsonc: {}` (`0x1454402e8`), `Option: {}: {}` (`0x14543fd10`), `{} mod options found` (`0x14543fd60`), and stores effective values map on archive. User values override defaults.
+
+### (c) Loading order, dependencies, who wins on the same path
+
+1. **Resolution `0x140406410`** (called from `0x140403920` at `0x140403b6e` with scan list `&s_4a0`, profile map, outputs `s_308`, `s_3e8`, `s_320`, `s_338`): for each mod record (`v6 = q[v1+0x40]`), it reads its `Dependencies/LoadAfter` vector at record+0x170..178 (modinfo+0xe0) and `Dependencies/Deprecate` at record+0x158..160, resolves each entry against the set (map keyed by ModID), calls `0x1407297c0` to register the mod's node (version parsed into three ints +0xa8/+0xac/+0xb0; localized maps; node flags) and calls `0x14044cb50` to test whether a mod is active in the profile / replaced. `0x1407297c0` detects the late marker: it scans the `LoadAfter` strings passed in `arg7`; if a string has length 1 and first byte `'*'` (`0x2a`; `0x140729878..0x140729892`) it sets bool `s_90` and stores **`b[node+0xe8] = 1`** at `0x1407299ce`.
+2. **Two-phase emission `0x140729c70`** (called for the output vectors at `0x1404070ff/10f/11f`): it walks the ordered node map/tree (records keyed by the mod string, in map key order) and emits first all nodes with `b[node+0xe8] == 0` (normal phase) (`if b[v31+0xe8] != 0 skip` at `0x14072a036`) and then all nodes with `b[node+0xe8] != 0` (late phase) (`if b[v48+0xe8] == 0 skip` at `0x14072a126`). Result list `s_3e8` (arg5/arg6) is therefore **normal phase before late phase**; within a phase the order is the resolution map/tree order (LoadAfter dependencies drive placement through `0x140406410`/`0x1407297c0`; independent mods follow the key order — alphabetical, community's documented behaviour INFERRED for exact key field). `0x140403920` then iterates `s_3e8` in that order: `0x140403cbf..e52` logs each `Enabled mod: ...`, and `0x14040470a..aa` loops `s_3e8` and calls `0x140402660` for each mod to mount its files/patches; `s_320` list is marked disabled in the status map (`0x140404110..138` sets `b[r10]=0, i[r10+4]=1`); `s_338` is inserted into archive list `v4+0x40` (`0x140404009..03a`).
+3. **Mount one mod `0x140402660(mod, &map, ...)`:** logs `-- Load {}@{} (from {})` (`0x14543fbe8`) for nested mods (`q[mod+0x2b8]` parent chain) or `Load "{}" {}@{} (from "{}")` (`0x14543fbc8`) for top-level; checks `Dependencies/Require` list (`mod+0x188..190`) against enabled map (`0x140410690` lookup at `0x1404029d9`): missing logs `{}: is missing a dependency {}` via `0x14040a5b0` at `0x140402a2f`; checks `Dependencies/Incompatible` list (`mod+0x1a0..1a8`): present logs `{}: is incompatible with {}` via `0x14040a5b0` at `0x140402b1f`; scans mod files with `0x14044e260` (records changed files); for each file entry:
+   - `.xml` suffix (compare `0x14543fc50` at `0x140402d7a..db1`) → `0x140408480(archive, path, ...)` applies it as **ModOps XML patch** to the target document;
+   - `.lnk` suffix (`0x14543fc40`, `0x140402dd0..e27`) → `0x14044cd20` (link/reference handling; semantics UNKNOWN);
+   - `export.bin` suffix (`0x14543fc78`, `0x140403267..2a8`) → `0x1403feb60` special archive/asset handling;
+   - other files → inserted into file map at `archive+0x68` with `0x1403d8dd0` (`0x1404030e2`), entry fields `+0x40` (source/original), `+0x48` (path), `+0x70/+0x78` (bytes/refs), `+0x88` (priority/flags) overwritten for the same path (later mod replaces earlier entry). XML patch files accumulate: `0x140408480` applies the ModOps onto the current document at that point in load order.
+   - log `{}: is replaced by {}@{}` (`0x14543fd40`, `0x14040495f..a09`) for a replaced mod (`q[mod+0x90..98]` list) with `0x14040e9e0`; after all mods `FilesChanged: {}` (`0x14543fd98`) and `Patching completed in {:.0f}s` (`0x14543fd78`, timer `0x140454280`/`0x140454280(QPC)`), logging `Activated mods: 0` / `Activated mods: {} (plus {} nested)` (or `Enabled mods`).
+4. **Winner rule:** later mod in the `s_3e8` load order wins when the same file path is provided twice or over a game file, because `0x140402660` writes/overwrites the file-map entry for that path and the VFS lookup uses the mod entry; XML ModOps files do not replace a document directly — each is executed in order on the current document, so earlier patches are visible to later ones and conflicting edits apply in load order (last edit wins). Mod vs game: the mod's file map entry sits over the base archive path (lookup checks mod map first, as in 1800's loader; exact lookup order `0x1403d8dd0` map before base archive is INFERRED from the 1800 twin, not re-read in 117 here).
+5. **Formulas/order written out:**
+   - `phase(mod) = late if ("*" ∈ Dependencies.LoadAfter) else normal` (string length 1, byte 0x2A).
+   - `load_order = [normal mods in resolved dependency map order] ++ [late mods in resolved dependency map order]`.
+   - `Require`: ∀id∈Dependencies.Require: id∈enabled_set else log missing; `Incompatible`: ∀id∈Dependencies.Incompatible: id∈enabled_set → log incompatible.
+   - `profile enabled`: line mod id present and first non-space char ≠ '#'; when absent and `EnableNewMods == true`, newly found mod becomes enabled and profile is rewritten; when `EnableNewMods == false`, newly found mod starts disabled (writer writes `# <id>`).
+   - `active_profile = trim(line after "ActiveProfile " in profile.txt)` else `"default"`; active file = `<mods>/profiles/<active_profile>.txt`; legacy `active-options.json` gives way to `active-options.jsonc` when present.
+
+### (e) What is logged to `mod-loader.log`
+
+Log file: opened in `0x1404023a0` `rdsdk::CModArchive::Init` under the Documents mods directory as `<mods>/mod-loader.log` (`0x14543fbb8`, `0x148213a60` at `0x14040251a`, opened `0x140727c90` at `0x140402533`; `0x1451ea4f0` logs `Failed to create log file: {}` `0x14543fb88` if open fails). Main-log announcement: `Init modloader (see mods/mod-loader.log for mod related logs)` (`0x14543faf8`, emitted through `0x14056a730`/`0x1403d5d50` at `0x14040243a..471`). The common writer **`rdsdk::CModArchive::Log 0x14040a3a0(line, level)`**: forwards the line to the mod-log sink `q[0x1472e7d18].vt2(&line)` (`0x14040a3c7..3d9`), then sends it to the main logger via `0x140728620(q[0x14075a5c0()+0x1d8], 2, line)` (`0x14040a3f9..414`) and adds a main-log record `ModArchive Log: {}` (`0x14543ffc8`) through `0x14056a730`/`0x1403d5d50` (`0x14040a49e..515`). Other messages use `0x140728620(..., 4, ...)` (level 4 warnings) or `0x140728160` (error). Exact message templates and their emitters:
+
+| Message string (address) | Emitted by / when |
+|---|---|
+| `Init modloader (see mods/mod-loader.log for mod related logs)` `0x14543faf8` | `0x1404023a0` `CModArchive::Init`, once at startup to main log |
+| `Failed to create log file: {}` `0x14543fb88` | `0x1451ea4f0` when `mod-loader.log` cannot be created |
+| `Search mods...` `0x14543fdb0` | `0x140405270` scan start |
+| `Path: "{}{}"{}` `0x14543fe48` | `0x140405270`: each candidate path, with `<game dir>/` if game folder and ` (enabled by default)` if new mods default on |
+| `{}: is disabled. It is missing a modinfo.json file` `0x145442160` | `0x14044ce80` at `0x14044d1ac..d1f3` (mod has neither `modinfo.json` nor `modinfo.jsonc`) |
+| `{}: is disabled because of missing modinfo.json` `0x145442528` | `0x14045d2e0` when JSON file missing/unparseable (level 4) |
+| `{}: is not the correct game version. Expected "Anno": 8 in modinfo.json` `0x145442560` | `0x14045d2e0` `Anno != 8` |
+| `{}: Invalid ModID format. Please use only lowercase letters, numbers and dashes, e.g. "fancy-mod-creatorname"` `0x1454425e0` | `0x14045d2e0` `0x14045e600` fails |
+| `{}: modinfo.json: {}` `0x1454424b0` | `0x14045eba0` formats parse/validation error detail (plus `'{}' is missing`, `'{}' must be ...` from `0x140454720..d80`) |
+| `ModArchive Log: {}` `0x14543ffc8` | `0x14040a3a0` copies each mod-log line to main log |
+| `Enabled mod: {} {} ({}@{})` `0x14543fcf0` | `0x140403920` `0x140403cbf..e52` per enabled mod (`[SubMod]` prefix for nested mods `0x14543fc90`) |
+| `Enabled mods: {} (plus {} nested)` `0x14543fcc8` / `Activated mods: {} (plus {} nested)` `0x14543fca0` / `Activated mods: 0` `0x14543fc60` | `0x140403920` summary lines (`0x140403f17`, `0x140404510`) |
+| `Unload all mods` `0x14543fdc0` | `0x140403920` start-of-reload at `0x140403a6b` |
+| `-- Load {}@{} (from {})` `0x14543fbe8` | `0x140402660` nested mod load (parent in `from`) |
+| `Load "{}" {}@{} (from "{}")` `0x14543fbc8` | `0x140402660` top-level mod load |
+| `{}: is missing a dependency {}` `0x14543fc20` | `0x140402660` `0x1404029e4` (`Dependencies/Require`) via `0x14040a5b0` |
+| `{}: is incompatible with {}` `0x14543fc00` | `0x140402660` `0x140402ad3` (`Dependencies/Incompatible`) via `0x14040a5b0` |
+| `{}: is replaced by {}@{}` `0x14543fd40` | `0x140403920` `0x14040495f..a09` for mod replaced/overridden |
+| `Option: {}: {}` `0x14543fd10` / `{} mod options found` `0x14543fd60` / `active-options.jsonc: {}` `0x1454402e8` | `0x140403920` `0x1404045d3..4c2` and `0x14040d410`/`0x1404117b0` options load |
+| `FilesChanged: {}` `0x14543fd98` / `Patching completed in {:.0f}s` `0x14543fd78` | `0x140403920` `0x140404ae7..bd5` after mounting |
+| `{}: Can't find file to patch: {}` `0x14543ff88` / `.fxs` `0x14543ff30` | `0x140407750` / `0x140407560` patch-file lookup (cfg/fc patch helper; not further decoded) |
+| `ModOp`/ModOps messages | emitted by `0x140742670` (parse error `{}: Failed to parse: {} ({}:{})` `0x14547b4f8`), `0x140748ee0` (`Looking up {}` `0x14547b938`, `Time: {}ms {} ({}:{})` `0x14547b948`, `No matching node for Path "{}"` `0x14547b7d8`), `0x14074a4c0` (`Doesn't contain ModOps root node` `0x14547b3e0`, `Failed to get root element` `0x14547b518`, `Include file missing or empty:` `0x14547b718`, `You can use only one of 'GUID', 'Property' or 'Template'` `0x14547b758`), `0x14074f330` (`Condition {} ({}) doesn't match in {} ({}:{})` `0x14547bbf8`) — see (d) |
+
+### (d) ModOps XML patches (assets, texts, templates) — subagent 154A report follows
+
+
+*(subagent 154A report, raw code in today's `Anno117.exe`; parent raw-verified `0x14074a5cd`, `0x140746c37`, `0x140746e65`, `0x14074962c`, `0x140749f8c`, `0x14074ea73`, `0x140747798`, literal `0x14547b8c0`, and callers `0x14074a4c0`/`0x140748ee0`/`0x14074c870`; scratch `job154A` deleted)*
+
+## Job 154(d) — ModOps XML patch engine (raw-code report)
+
+Date: 2026-12-29. All findings below were read in today's installed Anno 117 exe through `tools\dev\anno_research.exe 117` (`short`, `code`, `bytes`, `about`, `callers`).
+
+### 1. Entry point, files, texts/templates
+
+#### 1.1 Same ModOps engine for assets, templates, texts and other XML (PROVEN)
+- `0x140402660` loads a game data file into an XML document (`{+0x40}`), then iterates the mod XML files that patch that same relative path. It compares the last 4 wide chars of the mod file path against `".xml"` (`0x14543fc50`, code `0x140402d7a..0x140402dc6`), and calls **`0x140408480(loader, modRelativePath, docWrapper)`** for each.
+- `0x140408480`:
+  - calls `0x140407750` to resolve/load the mod XML file (`0x1404084c8`);
+  - if the parsed document exists (`s_178 != 0`), compiles it with `0x14074a4c0` (`0x14040875e`);
+  - then applies each compiled op in order with `0x140748ee0(op, ctx, 1, 1)` (`0x1404087fa`).
+- Therefore the **same ModOps compiler/applier** runs for `assets.xml`, `templates.xml`, `texts_*.xml`, `export.bin.xml`, `.cfg.xml`, `.fc.xml` — anything loaded through this XML resource hook whose mod patch file is XML. There is **no separate text or template patch engine** in the 117 exe.
+  - `assets.xml`: root `<AssetList><Groups><Group><Assets><Asset>` (PROVEN by fixed XPath at `0x14547b8c0`: `/AssetList/Groups[Group/Assets][last()]/Group[Assets][last()]/Assets[last()] | (/Group//Assets)[last()]`).
+  - `templates.xml`: root `<Templates>`, entries `<Template><Name>…` (PROVEN by lookup strings `"Templates"` `0x14547b980`, `"Template"` `0x14547b870`, `"Name"` `0x14543f9a8`, code `0x1407486e0`, `0x140748950`).
+  - `texts_english.xml`: root `<TextExport><Texts><Text><LineId>…<Text>` (PROVEN by shipped file; 117 uses LineId, not GUID). Texts are patched with ordinary XPath into the target document (`<ModOp Add="/TextExport/Texts[1]">…` from community docs is consistent). No text-specific lookup helper exists in the ModOps code; `GUID=`/`@` helpers generate Asset-shape XPaths and do not resolve `<Text>` nodes.
+  - `export.bin.xml`, `*.cfg.xml`, `*.fc.xml`: filename mapping proven in `0x140407750` (see table §9); InfoTips branch string `//InfoTipData[Guid='...']` exists at `0x140744ff2` but its caller condition (`arg7 == 2`) is not reached by the normal `0x140408480` call, which passes `1` — **UNKNOWN/unused for assets/texts/templates**.
+
+#### 1.2 Mod file suffix mapping in `0x140407750` (PROVEN)
+Wide-string suffix comparisons (table §9):
+- `".include.xml"` (`0x14543ff10`): returns null — include-only file, not applied on its own (`0x140407755..0x1404077e0`).
+- `"export.bin.xml"` (`0x14543ff58`): strips `.xml` → targets `export.bin` (`0x140407819..0x1404078f7`).
+- `".cfg.xml"` (`0x14543ff40`): strips `.xml` → targets `.cfg` (`0x140407917..0x1404079e8`).
+- `".fc.xml"` (`0x14543ff78`): strips `.xml` → targets `.fc` (`0x140407a24..0x140407abf`).
+- otherwise: same relative path (`assets.xml`, `templates.xml`, `texts_english.xml`, …).
+- If no matching game resource exists, logs `"{}: Can't find file to patch: {}"` (`0x14543ff88`, call `0x140407faa`).
+
+The patch file itself is XML; its root must be `<ModOps>`. Parse errors of the loaded patch XML go through `0x140742670` with `"{}: Failed to parse: {} ({}:{})"` (`0x14547b4f8`).
+
+### 2. ModOps file compilation (`0x14074a4c0`, PROVEN)
+
+#### 2.1 Root
+- No root element → logs `"Failed to get root element"` (`0x14547b518`, `0x14074aa23`).
+- Root element name must be exactly `"ModOps"` (`0x14547b3d8`, `0x14074a5cd`); otherwise logs `"Doesn't contain ModOps root node"` (`0x14547b3e0`, `0x14074aa12`).
+- `include` files are parsed by the same recursive `0x14074a4c0`.
+
+#### 2.2 Child processing — document order
+`0x14074a4c0` walks the root/Group children in XML document order (element-node check `(i[node]&0xf)==2` at `0x14074a69e`, next sibling `+0x30`):
+1. **`Skip`**: any child element carrying an attribute literally named `Skip` (`0x14547b7b4`) is ignored completely, **regardless of its value** (comparison is attribute-name bytes only, `0x14074a6cc`; presence test `0x14074a6db`). `Skip` therefore works on `ModOp`, `Group`, `Include`, `Asset` — anything that is a child of `ModOps`/`Group` (PROVEN).
+2. **`<ModOp>`** (`0x14547b960`): read attributes `GUID`, `Template`, `Property` (constructed on stack as stack qwords, not from the static `"Property"` string; see §10 WRONG note). If more than one of the three is non-empty → error `"You can use only one of \`GUID\`, \`Property\` or \`Template\`"` (`0x14547b758`, check `0x14074a93f..0x14074a960`). Each is stored on the compiled ModOp at `+0x4f8` (GUID), `+0x518` (Property), `+0x538` (Template) via `0x1407468e0`.
+   - `GUID="a,b,c"` is split on `,` (`0x14076d9e0` delimiter 44, `0x14074a9c0..0x14074ab6e`); **one ModOp copy per GUID token**, appended in token order (`s_d90 += 0x570` per token; slot size `0x570` = 1392 bytes).
+   - Compiled with `0x1407468e0` + `0x140746bd0`, appended to the output vector (stride `0x570`).
+3. **`<Group>`** (`0x14547b688`): compiled as type 9 (`0x140746c92` / `0x14074adce..0x14074af5d`); its children are recursively compiled by `0x14074a4c0` into the Group's child vector; Conditions/Skip/MaxRepeat apply to the Group as a whole.
+4. **`<Include File="…">`** (`0x14547b6b8`): compiled as a Group-like type-9 node with its attributes (Condition/MaxRepeat/Skip); then:
+   - attribute `File` read by `0x1407425b0` (`0x14074b062`);
+   - if path starts with `/` (`0x145442420` = `"/"`): leading `/` stripped and resolved from the mod root (`0x14074b0bc..0x14074b12d`);
+   - otherwise resolved relative to the directory of the including file: parent-path `0x14820ee70`, join `0x148213a60`, normalize `0x140451410` (`0x14074b151..0x14074b1f8`);
+   - file loaded through the virtual loader `q[context+0xc8].vt2(path, &doc)` (`0x14074b30a`), parsed/compiled recursively by `0x14074a4c0` (`0x14074b3c6`), and the resulting children inserted into the Include group at the Include's document position (`0x140751c80` / `0x140750830`);
+   - missing/empty included document → logs `"Include file missing or empty: <resolved path>"` (`0x14547b718`, `0x14074b4a6..0x14074b50c`).
+   - Includes are read at **compile time**; Condition on the Include controls execution of the already-expanded children.
+5. **`<Asset>`** (`0x14547b690`) / **`<Assets>`** (`0x14547b584`): appended as operation type 1 / type 2 (`0x14074ad49..0x14074ad81`, constructors `0x140751a30` / `0x140750680`).
+6. Any other child element name is **silently ignored** (no error log found).
+
+#### 2.3 Operation parse and type encoding (`0x140746bd0`, PROVEN)
+`i[ModOp+0x0]` type enum:
+- Element names: `Include`/`Group` → **9**, `Asset` → **1**, `Assets` → **2** (`0x140746c37..0x140746d32`).
+- Legacy attribute `Type="…"`: compared **exact lowercase**:
+  - `add` → **3**
+  - `assets` → **2**
+  - `addAfter` or `addNextSibling` → **4**
+  - `addBefore` or `addPrevSibling` → **5**
+  - `remove` → **6**
+  - `replace` → **7**
+  - `merge` → **8**
+  - anything else/absent → type 0; at execution type 0 logs `"Unknown ModOp <Type value>"` (`0x14547b5c8` `"Unknown ModOp "` + value, `0x14074708e..0x140747147` via `0x140742f00`).
+- Short-form attributes (attribute **name**, exact capitalisation, value = Path):
+  - `Add` → **3** (`0x14547b5b8`)
+  - `Append` → **4** (`0x14547b5a0`)
+  - `Prepend` → **5** (`0x14547b5a8`)
+  - `Remove` → **6** (`0x14547b590`)
+  - `Replace` → **7** (`0x14547b598`)
+  - `Merge` → **8** (`0x14547b8b8`)
+  - Set by `0x140747620`: stores Path string at `+0x8`, sets `b[ModOp+4]=1` (short-form flag). Legacy `Type` leaves `b[+4]=0`.
+- `Path` (`0x14547b5b0`) stores string at `+0x8` (`0x140747271`).
+- Duplicate errors: `"Cannot specify \"Type\" twice."` (`0x14547b698`) and `"Cannot specify \"Path\" twice."` (`0x14547b6d8`), checked at `0x140746df5`, `0x140747230`, and inside `0x140747620`.
+- Special rule: short `Add` with **empty Path** and no GUID/Property/Template is re-encoded type **3 → 2** (`0x1407475b3`), i.e. uses the fixed `<Assets>` container XPath (see §3.3).
+
+### 3. Target resolution — how a target node is found (PROVEN)
+
+#### 3.1 Compiled expression (`0x140743070`) and Path semantics
+`0x1407476f0` compiles Path (or the fixed Assets XPath for types 1/2) once per ModOp into a 0xd8-byte expression at `ModOp+0x28` (`0x140747805`, `0x140747a01` → `0x140748190`). `0x140743070`:
+- strips a leading `!` and sets negation flag (`+0x21`); sets empty-expression flag (`+0x20`) when the expression string is empty;
+- runs option/ModID substitution `0x140743aa0` (§5.9);
+- handles a leading `~` (legacy explicit-relative prefix: strips `~` and keeps the helper strings; `0x1407436fc..0x140743817`);
+- if expression starts with `//` or `@`, it clears the inherited lookup helpers (`0x140743875..0x1407438cc`);
+- calls `0x140744a10`, which rewrites the expression and stores:
+  - final main XPath in expression string #1 (`+0x28`), and
+  - when a direct lookup helper (GUID or Template attr) is used, the **residual path** in expression string #4 (`+0xb0`). `0x140748c50` evaluates the residual relative to the node found by the helper; without a contextual helper it evaluates string #1 (`+0x28`).
+
+Short vs legacy helper context (PROVEN by generated literals, `0x140744a10`):
+- **Legacy** (`Type` + `Path`, `b[ModOp+4]==0`):
+  - `GUID="N"` + `Path="/Values/X"` → `//Asset[Values/Standard/GUID='N']` + `/Values/X` (literal `//Asset[Values/Standard/GUID='` at `0x14547b618`; doc kind `1`) — target starts at the `<Asset>` node.
+  - `Path="/Templates/Template[Name='…']"` uses normal absolute XPath.
+- **Short** (`Merge=`, `Replace=`, etc., `b[ModOp+4]==1`):
+  - `GUID="N"` + `Merge="Building/X"` → `//Values[Standard/GUID='N']` + `/Building/X` (literal `//Values[Standard/GUID='` at `0x14547b4d0`; doc kind `2`) — **short paths skip `/Values/`**.
+  - leading `/` inside short Path keeps the helper context for the residual (code `0x140745dcd`, `0x140746222`, strips leading `/` when evaluating residual relative to helper node).
+- **`Property="X"`** helper → literal `"//"` (`0x1454444c4`) + `X` + `"[../../Values]"` (`0x14547b638`), doc kind `2` (e.g. `Property="ModuleOwner" Merge=".[FarmType='PlantFarm']"` → `//ModuleOwner[../../Values]/self::node()[FarmType='PlantFarm']`). This selects only properties directly present in `assets.xml` under an Asset's `Values`.
+- **`Template="X"`** helper → literal `//Template[Name='` (`0x14547b600`) + `X` + `']` (format string `//Template[Name='%s']` at `0x14547b5e8`), doc kind `4`; lookup scan `0x1407486e0`. In `templates.xml` doc kind `5` returns the ancestor `<Templates>` node (`0x140748b2e..0x140748bd0`).
+- **`@GUID` shorthand** at start of an expression: `0x140744a10` tries the patterns
+  - `@%d` (`0x14547b4ec`)
+  - `//Assets[Asset/Values/Standard/GUID='%d']` (`0x14547b488`, doc kind `3`)
+  - `//Asset/Values[Standard/GUID='%d']` (`0x14547b430`)
+  - `//Values[Standard/GUID='%d']` (`0x14547b668`)
+  and rewrites the `@123/…` prefix; failure logs `"Failed to construct speculative path lookup: \"<expr>\""` (`0x14547b458`, `0x14074512b`). Net effect: `@123/X` = `//Values[Standard/GUID='123']/X`.
+- **`.[` prefix** (community docs): code replaces `.` + `[…]` with `/self::node()[…]` (`"/self::node()"` `0x14547b5d8`, `"self::node()"` `0x14547b6f8`; `0x140745ddc..0x140745ee8`).
+- Trailing `/` removed; lone `/` becomes `/*` (root element) (`0x140745f9c..0x140746016`, word `0x2A2F`).
+- XML entities `&gt;`/`&lt;` are unescaped before XPath compilation (`0x145440c34`/`0x145440c1c`, `0x140744af2`, `0x140744cae`).
+- **InfoTips** branch: `//InfoTipData[Guid='<value>']` (`0x14547b4b8`, `0x140744ff2`) when expression context `arg7 == 2`; not reached by the normal `0x140408480` apply path (`arg3 = 1`).
+
+#### 3.2 Lookup execution (`0x1407463a0` → `0x140748c50` → `0x1407482a0`/`0x140748950`)
+- `0x140748c50` decision (`0x140748c8f..0x140748dd9`):
+  - if compiled expr has GUID helper string (`q[expr+0x58] != 0`): resolves target document node with `0x1407482a0(expr, &out, expr+0x48, currentContextNode, 2)`; return node rules for doc kind (`i[expr+0xd0]`):
+    - `2` → returns the `<Values>` child of the matching `<Asset>`
+    - `3` → returns the ancestor `<Assets>` node of the matching `<Asset>`
+    - otherwise → returns the `<Asset>` node
+  - else if Template helper string (`q[expr+0x98] != 0`): `0x140748950`, which scans `<Template>` with child `<Name>` equal to the template name; doc kind `5` → ancestor `<Templates>`, else the `<Template>` node;
+  - then evaluates the residual/main XPath with `0x140739cc0` in that context node.
+- `0x1407482a0` scans the actual target XML DOM for `<Asset>` having child chain `Values` (`0x145440b3c`) → `Standard` (`0x14547b860`) → `GUID` (`0x145448250`) text equal to the GUID string (`0x140391c40` string compare); last found node cached at globals `0x14746eb80`/`0x14746eb88`.
+- `0x1407463a0` is the XPath evaluator wrapper: calls `0x140748c50`; returns node-set, boolean, or scalar; non-node results create an internal synthetic node named **`ModOpEval`** (`0x14547b708`, only creation reference at `0x14074664c`; not a user element).
+- All path/condition/content expressions use pugixml XPath; scalar functions work (evaluator supports scalar results as `ModOpEval`).
+
+#### 3.3 Fixed XPath for `<Asset>` / `<Assets>` / short `Add=""` (PROVEN)
+`0x1407476f0` type 1/2 branch (`0x1407478c0..0x140747a01`) compiles the literal 97-char string at `0x14547b8c0`:
+```
+/AssetList/Groups[Group/Assets][last()]/Group[Assets][last()]/Assets[last()] | (/Group//Assets)[last()]
+```
+`|` union selects the last `<Assets>` node in the last `<Group>` that has `<Assets>` under `/AssetList/Groups`, fallback last `<Assets>` under any `<Group>`. New assets are appended there (or after their base asset if `BaseAssetGUID`, §4.9).
+
+#### 3.4 No-match behaviour (PROVEN)
+- No target nodes:
+  - `AllowNoMatch` **absent** (`b[ModOp+0x100]==0`): builds `No matching node for Path "<compiled path>"` and logs via `0x140742e30` (location-aware error logger) at `0x14074964f..0x1407497de`.
+  - `AllowNoMatch` **present** (presence only; value ignored, `0x140747dca`): logs the template `"No matching node for Path \"{}\""` (`0x14547b7d8`) through the lighter logger `0x14074f6d0 → 0x140752620` (`0x140749623..0x140749642`).
+  - Both paths produce a log line; the difference in exe is which logger (`0x140742e30` location error vs `0x140752620` plain log).
+
+### 4. Every operation type and its exact effect (PROVEN unless marked)
+
+Dispatch in `0x140748ee0`; each target in the evaluated node-set is mutated in turn.
+
+| Type | Forms | Exact effect on each target node |
+|---|---|---|
+| **1 `Asset`** | `<Asset>…</Asset>` child of ModOps/Group | Target = fixed Assets XPath result (§3.3). `0x14074df80`: if content `<Asset>` has a direct child `<BaseAssetGUID>` → finds base Asset and inserts a clone **immediately after the base Asset node**; otherwise appends clone of `<Asset>` as child of target container. `ModValue` inside clone processed (`0x14074bcf0`). |
+| **2 `assets`/`Assets`** | `<Assets>…</Assets>` element; legacy `Type="assets"`; short `Add=""` (empty Path, no helper) | Same dispatch branch as Add: `0x14074df80` appends clones of content children to each target node; for the standalone form target is the fixed Assets XPath (type 1/2 compiler). |
+| **3 `add`/`Add`** | legacy `Type="add"`; short `Add="Path"` | For each target node, in order, append a clone of each content child as child of target (`0x1407304e0` = create node in target's doc + link as last child + deep copy), then run `ModValue` processing on each clone (`0x14074bcf0`). Does not check duplicates. |
+| **4 `addAfter`/`addNextSibling`/`Append`** | legacy `Type="addAfter"`/`Type="addNextSibling"`; short `Append="Path"` | For each target node, for each content node in vector order: clone node and insert **right after** current anchor (`0x14076d6c0` → `0x14072c040` links after); anchor becomes the new clone (so multiple nodes keep order); `ModValue` processed in each clone. |
+| **5 `addBefore`/`addPrevSibling`/`Prepend`** | legacy `Type="addBefore"`/`Type="addPrevSibling"`; short `Prepend="Path"` | For each target node, for each content node in order: clone and insert **before** target (`0x14076d7a0` → `0x14072c080` links before); `ModValue` processed in each clone. |
+| **6 `remove`/`Remove`** | legacy `Type="remove"`; short `Remove="Path"` | Detaches target from parent (`0x14072c0c0`) and frees it (`0x14072beb0`) (`0x140749fe1..0x14074a014`). Nodes without parent skipped. Content expansion skipped for Remove (`0x140747ef1`). |
+| **7 `replace`/`Replace`** | legacy `Type="replace"`; short `Replace="Path"` | For each target node: clone each content node after the target (`0x14076d6c0`, `0x14074a040..0x14074a0b1`), process ModValue, then detach/free target. **Empty content = Remove.** Quirk PROVEN: loop keeps the same anchor `v62 = target`, so multiple top-level content nodes are inserted immediately after target in **reverse sibling order**. |
+| **8 `merge`/`Merge`** | legacy `Type="merge"`; short `Merge="Path"` | Merges content into target via recursive `0x14074c870` (see §6.3): existing children matched by name/occurrence and merged recursively, missing children appended, `ModItem` handles list matching; existing non-mentioned children are preserved; target node itself is kept. If content empty, no-op. |
+| **9 `Group`/`Include`** | `<Group>`; `<Include File="…">` | Runs children (stride `0x570`) in order. Condition evaluated before first pass (empty condition returns true, `0xFF`); `MaxRepeat` (default 1, clamped 1..1000) re-evaluates Condition after each pass and repeats while true, up to MaxRepeat total passes. On a failed repeat/initial check logs `"Condition {} ({}) doesn't match in {} ({}:{})"` (`0x14547bbf8`) and stops. |
+
+Content vector (`s_358`): when no `Content` attribute, it is the children of the ModOp element (raw nodes); when `Content` is present, expanded by `0x14074ea30` (§6.1). For type 6 it is skipped.
+
+### 5. Attributes, defaults, semantics
+
+| Attribute | Where read | Semantics / default |
+|---|---|---|
+| `Type` (legacy) | `0x140746bd0` (attr name `0x1454488d0`) | Exact lowercase values listed §2.3; mutually exclusive with any short type attribute (duplicate error). |
+| Short `Add`/`Append`/`Prepend`/`Remove`/`Replace`/`Merge` | `0x140746bd0` → `0x140747620` | Exact capitalised attr names; value is Path; sets short-mode flag `b[+4]=1`. |
+| `Path` | `0x140746bd0` | Legacy path string at `+0x8`; duplicate error. |
+| `GUID` | `0x14074a4c0` | Comma-separated; one ModOp copy per token; helper value at `+0x4f8`. Exclusive with Property/Template. |
+| `Property` | `0x14074a4c0` (stack-built `"Property"` qword `0x79747265706f7250`) | Helper at `+0x518`; XPath `//<prop>[../../Values]`. Exclusive. |
+| `Template` | `0x14074a4c0` (stack-built `"Template"` qword `0x6574616c706d6554`) | Helper at `+0x538`; XPath `//Template[Name='<value>']`. Exclusive. |
+| `Condition` | `0x1407476f0` (`0x14547b898`) → compiled at `+0x108` | XPath expression; `!` prefix negates (`+0x21`); empty condition is always true (`0x14074f330`: flag `[+0x128] != 0` returns `0xFF`). Evaluated before target lookup; supports `@GUID`, GUID/Property/Template helpers, `#modid` and `$option` substitution. False → log message, op skipped. |
+| `Skip` | `0x14074a4c0` (`0x14547b7b4`) | Presence only, any value; skips the whole node (ModOp/Group/Include/Asset), no log. |
+| `AllowNoMatch` | `0x1407476f0` (`0x14547b8a8`) | Presence only (`b[+0x100]`); switches no-match log from location-aware `0x140742e30` to plain `0x14074f6d0/0x140752620`; op still does nothing. |
+| `MaxRepeat` | `0x1407476f0` (`0x14547b880`) | Group/Include loop count; parsed unsigned (`0x140438e70`), clamped `[1,1000]`, default `1` (constants 1000/1 at `0x140747e60..0x140747eb8`, store `0x140747ee6`). |
+| `Content` | `0x1407476f0` (`0x14547b890`) → compiled at `+0x1e0` | XPath/scalar expression whose result becomes the operation content, with `<ModOpContent/>` placeholders replaced (§6.1). Remove type ignores it (`0x140747ef1`). Body must be empty or contain `<ModOpContent/>`; otherwise logs `"ModOps with 'Content' attribute must be empty or contain '<ModOpContent />'"` (`0x14547bc40`, `0x14074f019..0x14074f048`). |
+| `File` on `Include` | `0x1407425b0` (`0x14547b6b8` name Include, `"File"` stack qword) | Path resolution as §2.2(4). `Skip` on Include skips before File is read. |
+| `SkipParent` | `0x14074ea30` (`0x14547bbe8`) | Presence on `<ModOpContent/>` / `<ModValueContent/>`; switches cloning path (`0x14074ef23..0x14074efa8` calls `0x14076d600` instead of `0x14076d6c0`). Per docs the effect is to exclude the top-level parent wrapper so multi-element items can be inserted (code branch PROVEN; exact wrapper node effect INFERRED from docs + branch). Works for both ModValueContent and ModOpContent. |
+| `ModValue Merge` / `Remove` | `0x14074bcf0` (`0x14547b8b8`, `0x14547b590`) | Semicolon-separated flag list; modify parent element's text flag list in place (`0x14074b6b0`), create text node type 3 if missing; then delete `<ModValue>`. |
+| `ModValue Insert` | `0x14074bcf0` (`0x14547b840`) | XPath/scalar expression; result fills `<ModValueContent/>` or replaces the `<ModValue>` itself when it has no children; scalar arithmetic like `self::node() + 10` supported (short flag =1 passed to compiler). |
+| `ModItem Merge` | `0x14074c870` (`0x14547b8b8`, name `ModItem` `0x14547b838`) | Required; `Merge="Attr"` (value from `<Attr>` child) or `Merge="Attr='Value'"` (split on `=` `0x1454779d8`); builds selector `Item[Attr='Value']` (`"Item["` `0x14547b818`, `"='"` `0x14547b814`, `"']"` `0x14543cf50`); first matching `<Item>` is merged into; mismatch without append/prepend appends at end. |
+| `ModItem Append` / `Prepend` | `0x14074c870` (`0x14547b5a0`, `0x14547b5a8`) | Selects anchor `Item[<expr>]`; missing item inserted as clone after (`Append`) or before (`Prepend`) anchor and renamed `Item`; anchor not found logs `ModItem Append="<expr>" not found` (`0x14547bbc8`, reused for both). Default append = end (`Append='last()'` per docs; code renames ModItem to `Item` in place when no Append/Prepend found). |
+| `SkipParent` on ModValueContent/ModOpContent | `0x14074ea30` | See above. |
+
+#### 5.9 Options and ModID variables (`0x140743aa0`, PROVEN)
+- Regex at `0x14547b3c0`: `[\$#][a-zA-Z_][\w\-\.]*`.
+- Token starting `#`: active-mod check, replaced by `"true()"` (`0x14547b38c`) or `"false()"` (`0x14547b398`), so expressions like `#mod-a and not(#mod-b)` work as XPath booleans.
+- Token starting `$`: option value lookup (qualified `modid.option` or unqualified current mod option); numeric/boolean values substituted as text (`true`/`false` → `true()`/`false()` constants/strings); unknown token logs `"Variable '<name>' not found …"` (`0x14547b380`, `0x14547b3a0`, via `0x140743aa0` → `0x140750f20`).
+- **`$auto`**: pattern `"$auto"` (`24 61 75 74 6f`) has **0 occurrences** in the 117 exe; no auto-ID counter or special-casing exists in ModOps. Only generic `$option` substitution exists. If a mod declared an option literally named `auto`, its value would substitute generically; the 1800 `$auto` ID-assignment feature is **NOT PRESENT** in 117 ModOps. (CFG/FC suffix handling exists at `0x140407750`, but auto-ID assignment was not found in 117 ModOps; mark UNKNOWN whether 117 FC tooling elsewhere assigns IDs.)
+
+### 6. Deep semantics / formulas
+
+#### 6.1 Content, `<ModOpContent/>`, `<ModValueContent/>`, `ModOpTemp` (`0x14074ea30`, PROVEN mechanics)
+- Name selectors used by callers: `".//ModOpContent"` (`0x14547b928`, call `0x1407493be`) and `".//ModValueContent"` (`0x14547b848`, call `0x14074c1c8`).
+- Requires a non-empty compiled expression (`b[expr+0x20] == 0`); evaluates via `0x1407463a0`.
+- Empty result logs `"<expr>\" not found"` (fragment `" not found"` `0x14547bb98`; `0x14074eb22..0x14074ec2b` via `0x140742e30`).
+- If result nodes exist and a current target context is present: creates a temporary element node named **`ModOpTemp`** (`0x14547bc28`, `0x14073ac40(r3+8, r3, 32, "ModOpTemp", 9)` at `0x14074ee73`), attaches it under the document, copies/evaluates result nodes into it (`0x1407304e0`), finds placeholders `.//<placeholder>` (`0x140739cc0` at `0x14074ee93`), and either:
+  - placeholder present: clones template nodes around placeholder, replacing placeholder with result (or with result's nodes), honouring `SkipParent`; or
+  - no placeholder and body non-empty: logs `"ModOps with 'Content' attribute must be empty or contain '<ModOpContent />'"` (`0x14547bc40`).
+- After the operation, `ModOpTemp` is detached/freed by `0x1407306e0(doc, &tempHolder)` (calls at `0x140749955`, `0x140749cd8`). **`ModOpTemp` is internal only**; static string has 1 reference (creation at `0x14074ee63`), no parser accepts it as a user element.
+- **`ModOpEval`** (`0x14547b708`) is likewise internal: created at `0x14074664c` as a synthetic carrier node for non-node XPath results; no user-facing syntax/reader.
+- Inline `Content` on an empty/self-closing ModOp uses the result directly as content; with a wrapper body like `<ResidentMax><ModOpContent/></ResidentMax>`, the wrapper is copied and the placeholder replaced.
+
+#### 6.2 `ModValue` (`0x14074bcf0`, PROVEN)
+1. Recursively walks children of the supplied node (clones/targets).
+2. On `<ModValue>` element (`0x14547b738`), scans its attributes in order for `Merge` / `Remove` / `Insert`:
+   - **Merge/Remove** (`0x14074b6b0`):
+     - `L = split(attrValue, ';')` (delim 59; `0x14076d9e0`).
+     - `E = split(parentText, ';')` (if parent has no text child, E empty; create pcdata node type 3 as first child, `0x14072bd70(doc,3)` at `0x14074b83a`).
+     - For each `x ∈ L`:
+       - Merge: if `x ∉ E` then append `x` to `E` (order preserved; duplicates in L handled).
+       - Remove: erase every element of `E` equal to `x` (order preserved).
+     - Join `E` with `';'` (`0x14074b916` appends char 59 `0x1403ac7e0`), replace parent text, then detach/free the `<ModValue>` node.
+   - **Insert**:
+     - Compiles attr value as expression (short flag = 1, doc context from current node; `0x140743070` at `0x14074bffa`), evaluates, then calls `0x14074ea30(..., ".//ModValueContent")` (`0x14074c1c8`).
+     - If result empty: error string `"Content \""` (`0x14547bb58`) + expression + `"\" not found"` (`0x14547bb98`) logged via `0x140742e30` (`0x14074c4c3..0x14074c559`).
+     - If result non-empty:
+       - if `<ModValue>` has element children (template wrapper, e.g. `<ModValue Insert="..."><ModItem Merge="GUID"><ModValueContent/></ModItem></ModValue>`): merges result template into the target/previous sibling context via `0x14074c870` (`0x14074c40b`), then removes the `<ModValue>`;
+       - if `<ModValue>` is empty/self-closing: inserts clones of result after `<ModValue>` via `0x14076d600` (`0x14074c3b0`) and removes `<ModValue>` — so `<Workforce><ModValue Insert="…"/></Workforce>` becomes the inserted value in place.
+     - Evaluates with context = current target element (`self::node()` / relative paths resolve there).
+3. Non-`ModValue` element: recursively applies `0x14074bcf0` to each child (`0x14074c722..0x14074c7a2`).
+
+#### 6.3 Merge / `ModItem` (`0x14074c870`, PROVEN core; details labelled)
+- Called for type 8 Merge with target node and each source content node; also called recursively for ModItem and for ModValue-with-wrapper.
+- General merge: builds a lookup of target children (name/order); for each source child:
+  - non-`ModItem` element: merges recursively into matching target child (updates existing values/text, recurses children, adds missing children; does not remove unmentioned target nodes). Matching by element name and occurrence order (example in community docs; code builds map/tree and recurses; exact matching tree data structure not fully line-traced → **INFERRED order/name matching**).
+  - `<ModItem>` (`ModItem` string `0x14547b838` at `0x14074ceed`):
+    - requires `Merge` attr else logs `"ModItem needs attribute 'Merge'"` (`0x14547bba8`, `0x14074dab3`);
+    - if `Merge` value contains `=`: uses it literally to build `Item[<value>]` (`0x14074d15e` branch, `=` byte at `0x1454779d8`);
+    - else reads child element named by Merge value from ModItem (`0x14076d880`), selects `<Merge>=<value>` and builds `Item[<attr>='<value>']` (`0x14074cfd0..0x14074d200`);
+    - evaluates selector against target Item list via `0x14073a600` (`0x14074d227`);
+    - match found (`home_18 != 0`): merges ModItem's children recursively into matched Item and drops ModItem wrapper (`0x14074dd63..0x14074dddc`);
+    - no match:
+      - `Append` attr (`0x14547b5a0`): builds `Item[<Append expr>]`, evaluates; if found inserts clone of ModItem after that item and renames clone to `"Item"` (`0x14074d4f9`, rename `0x14073ac40` "Item" `0x14547bbdc`); if not found logs `ModItem Append="<expr>" not found` (`0x14547bbc8`, `0x14074d541..0x14074d643`);
+      - `Prepend` attr (`0x14547b5a8`): same with before (`0x14076d7a0`), same not-found message;
+      - neither: renames the `<ModItem>` element to `Item` in place (`0x14074da87`), which is then appended at the end by normal merge (default append last).
+    - A source child that is not a ModItem after a ModItem triggers message `"<name> is not allowed after ModItem"` (`0x14547bb68`, `0x14074db65`/`0x14074dbe8`) — exact guard condition not fully decoded (**message and site PROVEN, trigger INFERRED**).
+
+#### 6.4 Asset / `BaseAssetGUID` (`0x14074df80`, PROVEN)
+For each node in source vector (each `<Asset>` / content node):
+1. Scan its direct children for element `BaseAssetGUID` (`0x14547bb88`; child loop `0x14074e011..0x14074e06f`).
+2. If found, take its text value `G`; compile expression with `0x140743070` (empty path + GUID helper, legacy flag 0) → `//Asset[Values/Standard/GUID='<G>']` (doc kind 1); log `"Looking up {}"` (`0x14547b938`, `0x14074e2d1..0x14074e32d`); evaluate `0x1407463a0` against target document.
+   - If base found: for each found node, **clone source node and insert after the found base node** (`0x14076d6c0` with `0x14072c040` insert-after; `0x14074e69b..0x14074e737`), then run `0x14074bcf0` (ModValue) on the clone.
+   - If not found: logs `BaseAssetGUID not found "<G>"` (`0x14547bb38` = `"BaseAssetGUID not found \""`, `0x14074e45b..0x14074e5e3`); node is not appended.
+3. If no `BaseAssetGUID`: append a clone of the source node as child of the target node (`0x1407304e0` at `0x14074e8bd`; creates node in target doc, links as child, deep copies `0x14072fb10`), then run `0x14074bcf0`.
+
+**Ordering formula**: when many assets are added, each `BaseAssetGUID` asset is placed directly behind the current position of its base asset in the DOM (not at the end of `<Assets>`), so the base precedes the derived in document order even if the base itself was added by an earlier op; inheritance later reads the base first.
+
+### 7. Order of operations when many mods/ops apply
+1. Per mod XML file matched to a resource (loading order of mods is parent's part (c)), `0x140408480` compiles the file fully:
+   - root must be `ModOps`;
+   - children visited in XML document order; `Skip` nodes dropped;
+   - `Include` contents expanded at the Include's position (recursively, compile time);
+   - `Group` children kept nested and compiled in order;
+   - `GUID="a,b"` expands to one ModOp per GUID in left-to-right order;
+   - resulting top-level op vector order = document order.
+2. `0x140408480` then calls `0x140748ee0` once per top-level op in that vector order; each op executes completely before the next:
+   - Condition check (empty=true);
+   - content expansion (`Content`/`ModOpContent` or child nodes);
+   - target XPath evaluation once → node-set in the XPath result order (pugixml node-set order; loop visits entries in returned order, PROVEN; doc-order assumption INFERRED);
+   - for each target node in that order, mutation applied to the live DOM;
+   - Group/Include executes its children in order, repeating while Condition holds up to MaxRepeat (≤1000).
+3. Multiple mods' XML patches for the same resource run sequentially on the same live document in mod loading order (0x140402660 loops the matched mod-file list and calls `0x140408480` for each); later mods see all DOM changes of earlier mods/ops.
+4. `Include` is loaded/expanded at compile time regardless of runtime `Condition`; a missing include is logged at compile time.
+5. `Replaces` inserts multiple top-level nodes in reverse order (quirk §4 type 7); `Append`/`Prepend` keep order.
+
+### 8. Messages emitted by ModOps code (for parent’s (e) cross-check)
+
+| Message string (address) | Emitter |
+|---|---|
+| `{}: Failed to parse: {} ({}:{})` `0x14547b4f8` | `0x140742670` (patch XML parse) |
+| `Failed to get root element` `0x14547b518` | `0x14074a4c0` |
+| `Doesn't contain ModOps root node` `0x14547b3e0` | `0x14074a4c0` |
+| `Include file missing or empty: ` `0x14547b718` | `0x14074a4c0` |
+| `You can use only one of \`GUID\`, \`Property\` or \`Template\`` `0x14547b758` | `0x14074a4c0` |
+| `Cannot specify "Type" twice.` `0x14547b698` | `0x140746bd0` / `0x140747620` |
+| `Cannot specify "Path" twice.` `0x14547b6d8` | `0x140746bd0` / `0x140747620` |
+| `Unknown ModOp ` + value (`0x14547b5c8` + attr value) | `0x140746bd0` via `0x140742f00` |
+| `Condition {} ({}) doesn't match in {} ({}:{})` `0x14547bbf8` | `0x14074f330` via `0x140752890` |
+| `ModOps with 'Content' attribute must be empty or contain '<ModOpContent />'` `0x14547bc40` | `0x14074ea30` |
+| `No matching node for Path "{}"` `0x14547b7d8`; default path builds `No matching node for Path "<path>"` | `0x140748ee0` (`0x14074f6d0 → 0x140752620` vs `0x140742e30`) |
+| `Looking up {}` `0x14547b938` | `0x140748ee0`, `0x14074df80` |
+| `BaseAssetGUID not found "` `0x14547bb38` (+ value + `"`) | `0x14074df80` via `0x140742e30` |
+| `Content "` `0x14547bb58` + expr + `" not found` `0x14547bb98` | `0x14074bcf0` via `0x140742e30`; `0x14074ea30` uses `" not found` fragment |
+| `ModItem needs attribute 'Merge'` `0x14547bba8` | `0x14074c870` |
+| `ModItem Append="` `0x14547bbc8` + expr + `" not found` `0x14547bb98` | `0x14074c870` (Append and Prepend misses) |
+| `<name> is not allowed after ModItem` `0x14547bb68` | `0x14074c870` |
+| `Failed to construct speculative path lookup: "` `0x14547b458` | `0x140744a10` |
+| `Variable '` `0x14547b380` + name + `' not found ` `0x14547b3a0` | `0x140743aa0` |
+| `Time: {}ms {} ({}:{})` `0x14547b948` | `0x140748ee0` / `0x14074a2d0` (timing log, only when log category enabled) |
+| `{}: Can't find file to patch: {}` `0x14543ff88` | `0x140407750` (file mapping) |
+
+Log sinks: `0x140742e30`/`0x140742f00` → `0x140750f20` (location-aware error/warning with `{}: {} ({}:{})`, severity 4); `0x14074f6d0`/`0x140748ee0` → `0x140752620` (plain log); `0x140752890` (condition); `0x140751fb0` (timing via `0x14075a5c0()` logger context).
+
+### 9. Address / byte proof table (what it does; viewer use; find it again)
+
+| Address / bytes | What it does in engine | Viewer use (rust/files/src/mods.rs) | Find again after game update |
+|---|---|---|---|
+| `0x14074a4c0` (4584 B) | Compiles ModOps file: root check, doc-order children, Skip, Group, Include(+path/load), Asset/Assets, GUID comma split. | Core mod XML compiler. | Strings `0x14547b3d8`, `0x14547b518`, `0x14547b3e0`, `0x14547b718`, `0x14547b758`; caller `0x14040875e`. |
+| `0x140746bd0` (2625 B) | Parses element/Type/short attrs into type 1..9 + Path; duplicate errors; unknown type log. | Op + type parser. | Strings `0x14547b58c/570/578/550/560/538/590/598/8b8/5b8/5a0/5a8/5a0/840/5b0/960/690/688/6b8/6d8/698`. |
+| `0x140747620` (208 B) | Sets short-form type/path and short flag; duplicate check. | Short attribute parser. | Strings `0x14547b6d8`, `0x14547b698`; called from `0x140746bd0` six sites. |
+| `0x1407468e0` (746 B) | Initialises compiled ModOp slot: XML node/doc, GUID/Property/Template strings at `+0x4f8/+0x518/+0x538`, zero state, calls `0x140746bd0`. | Op struct init. | Callers `0x14074ae3a/b2a8/7515d4/7517cc/75195c/751b13`; field init sequence at `0x14074690d`. |
+| `0x1407476f0` (2706 B) | Compiles Path/Condition/Content, reads AllowNoMatch/MaxRepeat; fixed Assets XPath for type 1/2. | Attribute handling. | Strings `0x14547b898/890/8a8/880`; fixed XPath bytes `0x14547b8c0` (`/AssetList/Groups[...]`). |
+| `0x140743070` (2601 B) | Expression compiler/preprocessor: `!`, empty, `~`, `//`/`@`, calls `0x140743aa0` and `0x140744a10`. | XPath compiler wrapper. | Calls `0x140747805/747a01/747cb8/74803b/74bffa/74e194`; regex/`$` strings. |
+| `0x140743aa0` (3948 B) | `$option`/`#modid` substitution using regex `[\$#][a-zA-Z_][\w\-\.]*`; true()/false(); not-found log. | Option/ModID variables. | Regex `0x14547b3c0`, `"true()"` `0x14547b38c`, `"false()"` `0x14547b398`, `"Variable '"` `0x14547b380`. |
+| `0x140744a10` (6539 B) | Lookup-helper translator: GUID short/legacy, Property `//X[../../Values]`, Template `//Template[Name='…']`, `@GUID` patterns, `.[` → `self::node()[`, slash rules, InfoTipData branch, entity unescape. | Target XPath generation. | Literals `0x14547b618/4d0/638/600/5e8/488/430/668/4b8/458/4ec/5d8/6f8`; `&gt;` `0x145440c34`. |
+| `0x1407482a0` (1086 B) | Scans XML for `<Asset>/Values/Standard/GUID = value`; returns Values / ancestor Assets / Asset by doc kind; caches last match globals `0x14746eb80/88`. | GUID lookup helper. | Strings `0x145448250`, `0x14547b860`, `0x145440b3c`, `0x14547b690/584`; called `0x140748cbe/d24`. |
+| `0x1407486e0` (613 B) | Finds `<Template>` with `<Name>` matching value; doc kind 5 climbs to `<Templates>`. | Template lookup helper. | Strings `0x14547b870`, `0x14543f9a8`, `0x14547b980`. |
+| `0x140748950` (756 B) | Executes Template helper lookup (same rules) and returns context node. | Template helper runtime. | Strings `0x14547b870/980`; called `0x140748d8a`. |
+| `0x140748c50` (642 B) | Expression lookup dispatch: GUID helper → `0x1407482a0`, Template helper → `0x140748950`, else main node; then residual eval. | Target resolution. | Loads `q[arg1+0x58]`, `q[arg1+0x98]`; calls `0x1407463a0`; called `0x140746433`. |
+| `0x1407463a0` (1307 B) | XPath evaluator wrapper; result variants; creates internal `ModOpEval` (`0x14547b708`) node for scalar results. | XPath evaluation / scalar Content/Insert. | String `0x14547b708` (only ref `0x14074664c`); calls `0x140748c50`. |
+| `0x14074f330` (557 B) | Evaluates compiled Condition; empty condition flag `[+0x128] !=0` returns `0xFF` true (`0x14074f34d..0x14074f397`); mismatch logs and returns 0. | Condition evaluation. | String `0x14547bbf8`; callers `0x140748fa6/7490a0`; bytes `80 B9 28 01 00 00 00 74 53`. |
+| `0x140748ee0` (5101 B) | Core apply: condition, Group/MaxRepeat, Content expansion, lookup, no-match logging, type dispatch (Asset/Add/Append/Prepend/Remove/Replace/Merge), ModValue/ModItem calls, clean-up, timing log. | Main patcher. | Strings `0x14547b938/7d8/690/960/688/948`; callers `0x1404087fa`, recursive `0x140749043`. |
+| `0x14074ea30` (2303 B) | Content/Insert expansion + placeholder replacement (`ModOpContent`/`ModValueContent`), temp `ModOpTemp` create/remove, `SkipParent`, content-must-be-empty error. | Content/placeholder substitution. | Selectors `0x14547b928/848`, `"ModOpTemp"` `0x14547bc28` (only ref `0x14074ee63`), `"SkipParent"` `0x14547bbe8`, error `0x14547bc40`. |
+| `0x14074bcf0` (2943 B) | Applies all `<ModValue>` Merge/Remove/Insert recursively; deletes ModValue; handles ModValueContent via `0x14074ea30`; errors. | ModValue implementation. | Strings `0x14547b738/8b8/590/840/848/bb58/bb98`; callers `0x140749c93/749ed5/74a0a5/74c797/74de75/74e72b/74e92d`. |
+| `0x14074c870` (5894 B) | Recursive Merge; ModItem selector construction/evaluation, Append/Prepend/insert/rename Item, recursive merge; errors. | Merge + ModItem implementation. | Strings `0x14547b838/8b8/5a0/5a8/bbdc/b818/b814/cf50/bba8/bbc8/bb68`; callers `0x140749bbe/74c40b/74de75/74dddc`. |
+| `0x14074df80` (2723 B) | Appends content clones to target; detects `BaseAssetGUID`, looks up base by legacy GUID XPath and inserts clone after base; errors. | Asset add/BaseAssetGUID ordering. | Strings `0x14547bb88/bb38/938`; callers `0x140749f8c/74a138`. |
+| `0x14074b6b0` (914 B) | Implements `ModValue Merge/Remove` flag list split/merge/join on `';'`; creates text node type 3. | Flag merge/remove. | Delim 59 at `0x14074b75c/775`; join char 59 at `0x14074b916`; node type 3 at `0x14074b83a`. |
+| `0x140751a30` / `0x140750680` / `0x1407514e0` / `0x140751710` / `0x1407518a0` / `0x140750150/0300/04c0` / `0x140751c80` | Create/append compiled op slots (stride `0x570`), pass GUID/Property/Template strings, deep-copy op tree. | Op vector building. | Calls to `0x1407468e0`; vector arithmetic `/ 1392` (`0x570`). |
+| `0x14076d6c0` / `0x14076d7a0` / `0x1407304e0` / `0x14076d600` / `0x14072c040` / `0x14072c080` / `0x14072c0c0` / `0x14072beb0` | DOM primitives: clone+insert after/before, append child clone, insert sibling run, link after/before, detach, free. | XML DOM mutations. | Called from apply paths above; link offsets `+0x18` parent, `+0x20` first child, `+0x28` last child, `+0x30` next sibling. |
+| `0x140402660` (partial) | Loads a game resource XML; for each matching mod XML path ending `.xml` calls `0x140408480`. | Ties patch engine to each resource file. | `".xml"` wide string `0x14543fc50`; call `0x140402dc6`. |
+| `0x140408480` (1177 B) | Loads one mod XML file (`0x140407750`), compiles (`0x14074a4c0`), applies ops in order (`0x140748ee0`). | Per-file entry. | Caller `0x140402dc6`; calls `0x140407750`, `0x14074a4c0`, `0x140748ee0`. |
+| `0x140407750` (3368 B) | Mod filename mapping: ignore `.include.xml`, map `export.bin.xml`→`export.bin`, `.cfg.xml`→`.cfg`, `.fc.xml`→`.fc`; loads XML; logs missing target. | File mapping. | Wide strings `0x14543ff10/ff40/ff58/ff78`, error `0x14543ff88`. |
+| `0x14547b8c0` (97 bytes) | Fixed XPath selecting the `<Assets>` container for `<Asset>`/`<Assets>`/empty short Add. | Asset insertion target. | Literal `/AssetList/Groups[Group/Assets][last()]...`; referenced in `0x1407478c0` block. |
+| `0x14547bb88` `"BaseAssetGUID"` | Child element name handled by `0x14074df80` (also game inheritance 0x142a2d5f0). | BaseAssetGUID detection. | String xref `0x14074e025`. |
+| `0x14547b7b4` `"Skip"` | Attr presence test in `0x14074a4c0`. | Skip support. | Bytes `53 6b 69 70 00`; loop `0x14074a6cc`. |
+| `0x14547bbe8` `"SkipParent"` | Attr presence test on placeholder in `0x14074ea30`. | SkipParent support. | Compare at `0x14074ef5c`. |
+| `0x14547b708` `"ModOpEval"` / `0x14547bc28` `"ModOpTemp"` | Internal synthetic node names only; one xref each (creation). | Not user syntax; no viewer input needed. | Single xrefs `0x14074664c`, `0x14074ee63`. |
+
+### 10. Lead confirmations / WRONG notes
+
+- **Confirmed 2026-12-29**: all static strings and readers in the job lead: `ModOps` `0x14547b3d8`→`0x14074a4c0`; `ModOp` `0x14547b960`→`0x140748ee0`, `0x14074a4c0` (and log helper `0x1451fa430`); `ModOpTemp` `0x14547bc28`→`0x14074ea30`; `ModOpEval` `0x14547b708`→`0x1407463a0`; `ModOpContent`/`.//ModValueContent` `0x14547b928`/`0x14547b848`; `ModValue` `0x14547b738`→`0x14074bcf0`; `ModItem` `0x14547b838`→`0x14074c870`; `BaseAssetGUID` `0x14547bb88`→`0x14074df80`; type/attr strings `0x14547b538..0x14547b8b8` → `0x140746bd0` (+ ModValue/ModItem uses); `AllowNoMatch/MaxRepeat/Condition/Content`→`0x1407476f0`; `Skip`→`0x14074a4c0`; `SkipParent`→`0x14074ea30`; `Template/Templates`→`0x1407486e0`/`0x140748950`; `Standard`→`0x1407482a0`; `Item`→`0x14074c870`; `Append/Prepend`→`0x14074c870`; `Insert/Remove/Merge` on ModValue→`0x14074bcf0`.
+- **WRONG (old lead assumption, 2026-12-29)**: `Property` static string `0x14547b748` is **not** the ModOps Property attribute reader — its only xrefs are game asset readers `0x142861f90`/`0x1428698e0`. `0x14074a4c0` builds the attribute name `"Property"` on the stack at `0x14074a87a` (`s_b78 = 0x79747265706f7250`). Likewise `GUID` static `0x145448250` is used as a child-node lookup name in `0x1407482a0`, while the ModOp attribute name `GUID` is stack-built at `0x14074a724`.
+- **Clarified 2026-12-29**: `ModOpTemp` and `ModOpEval` are **internal synthetic node names**, not accepted user XML elements (single reference each, creation only). `ModOpContent`/`ModValueContent` are matched through `".//ModOpContent"` / `".//ModValueContent"` selectors passed to `0x14074ea30`.
+- **NOT PRESENT in 117 ModOps (2026-12-29)**: literal `"$auto"` / auto-ID assignment; only generic `$option`/`#modid` substitution (`0x140743aa0`). `$auto` appears only in the 1800 `changes-117`/cfg-fc docs as an FC concept; no 117 ModOps code found for it (117 `.fc.xml` suffix mapping exists in `0x140407750`, but auto-ID logic was not found there).
+- **UNKNOWN / not decoded further**: exact internal matching tree of normal Merge in `0x14074c870` (name/order semantics taken from flow + docs, marked INFERRED); exact trigger of `<name> is not allowed after ModItem`; exact node direction of `SkipParent` beyond the proven separate branch (`0x14076d600`) + docs semantics; InfoTips branch arg7==2 caller; non-XML file replacement rule and mod order (parent job 154 parts a/b/c/e).
+
