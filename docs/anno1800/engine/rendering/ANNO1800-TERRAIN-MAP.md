@@ -1,5 +1,8 @@
 # Anno 1800 terrain engine map
 
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: nothing: our program draws objects, no island.
+
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 

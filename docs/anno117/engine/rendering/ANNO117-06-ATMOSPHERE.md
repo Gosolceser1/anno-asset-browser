@@ -1,5 +1,8 @@
 # Anno 117 — physical atmosphere, sky and aerial perspective
 
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/files/src/daylight_117.rs`, `rust/files/src/sky_cube_117.rs`.
+
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 
@@ -122,7 +125,7 @@ PROVEN in the installed exe, 2026-12-26):**
 
 ### The fill of cbAtmosphere (installed Anno117.exe, 2026-12-25)
 
-PROVEN, and it settles what is INFERRED or NOT APPLIED above: `0x1425efb83` to `0x1425efd93` write `cbAtmosphere`
+PROVEN, and it settles what is INFERRED or NOT APPLIED in section 2: `0x1425efb83` to `0x1425efd93` write `cbAtmosphere`
 (at `rsi+0x150`) from the block of a document (at `rbp+0x1bc`).
 
 * Every length is divided by `Scale` (`+0x64`, `[rbp+0x220]`): both radii, all scale heights, the ozone's and the custom

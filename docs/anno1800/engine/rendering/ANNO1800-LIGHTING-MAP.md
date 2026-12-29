@@ -1,5 +1,8 @@
 # Anno 1800 lighting map (sun, ambient, cbPerFrame, sky, shadows, IBL, AO, post)
 
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/app/src/daylight.rs`, `rust/render/src/light.rs`.
+
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 

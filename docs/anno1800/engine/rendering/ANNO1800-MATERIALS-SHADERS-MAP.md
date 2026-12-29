@@ -1,5 +1,8 @@
 # Anno 1800 materials and shaders map (materials, shader sources, .fxo effects, defines, shader manager, PSO)
 
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/files/src/material.rs`, `rust/files/src/shaders.rs`.
+
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 
@@ -655,7 +658,7 @@ shipped `ghost.fx`, `functions.fxh` and `functions_lighting_base.fxh`).**
   green kind 5, because the meaning of the bits 0x8, 0x40, 0x41 and 0x800 that choose them (`0x140b2dfc2`) is UNKNOWN. APPROXIMATE: which
   number the corners of a line have; the number of the line stands for it, so other lines sparkle than in the game.
 
-**Re-read of the 2026-12-26 section above:** the technique order 0..24 (`ghost.fx`), the kind->techniques map
+**Re-read of the section "The ghost effect" (2026-12-26):** the technique order 0..24 (`ghost.fx`), the kind->techniques map
 `0x141d8c5e0`, the pass order `0x141e3b140`, the plan colour reader `0x1410664a0`, the kind rules of `0x141caa610`,
 the durations and the shader constants are all confirmed in today's exe/shipped files. Details and additions:
 

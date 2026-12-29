@@ -144,6 +144,9 @@ writers.
 
 ## 5. Viewer status
 
+**WRONG since, 2026-12-29 (read in our code):** the points here are about the old viewer. Today the sky of Anno 117 and the cube
+that its surfaces mirror are worked out by `rust/files/src/daylight_117.rs`, `sky_cube_117.rs` and `finished_sky_117.rs`; what still differs: 10.8.
+
 *(2026-12-27: §10 has the MT_SKY manager lifecycle, update triggers and the two reflection paths; see §10.8
 for what the game does versus this viewer status.)*
 

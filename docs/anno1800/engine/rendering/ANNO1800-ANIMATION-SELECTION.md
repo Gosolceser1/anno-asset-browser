@@ -1,5 +1,8 @@
 # Anno 1800 animation selection (which clip, when) — exe decode
 
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/render/src/poses.rs`.
+
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 

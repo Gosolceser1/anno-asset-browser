@@ -1,5 +1,8 @@
 # Anno 1800 post-effects map
 
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/render/src/bloom_1800.rs`, `rust/render/src/grade.rs`, `rust/render/src/eye.rs`.
+
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 
