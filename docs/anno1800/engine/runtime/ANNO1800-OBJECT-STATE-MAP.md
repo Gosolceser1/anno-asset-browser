@@ -15,6 +15,7 @@
 - [From which side a moving object goes forward (job 43, 2026-12-27, installed Anno1800.exe, PROVEN)](#from-which-side-a-moving-object-goes-forward-job-43-2026-12-27-installed-anno1800exe-proven)
 - [Modules of a building (job 96, Anno 1800, 2026-12-28)](#modules-of-a-building-job-96-anno-1800-2026-12-28)
 - [Job 119 (Anno 1800, 2026-12-29, installed exe raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`properties.xml`/`templates.xml`): how a building with FreeAreaProductivity gets its productivity — PROVEN unless marked](#job-119-anno-1800-2026-12-29-installed-exe-raw-shortcodebytesabout--shipped-assetsxmlpropertiesxmltemplatesxml-how-a-building-with-freeareaproductivity-gets-its-productivity--proven-unless-marked)
+- [Job 123 (Anno 1800, 2026-12-29, installed exe raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`properties.xml`/`templates.xml`/texts): what else decides whether a module may stand, beyond the radius — PROVEN unless marked](#job-123-anno-1800-2026-12-29-installed-exe-raw-shortcodebytesabout--shipped-assetsxmlpropertiesxmltemplatesxmltexts-what-else-decides-whether-a-module-may-stand-beyond-the-radius--proven-unless-marked)
 <!-- contents: end -->
 
 Anno 1800 per-object runtime state: condition mask, running sequence, transformer gates. Entries migrated from Old docs are leads until confirmed in Anno1800.exe (AGENTS.md 3).
