@@ -712,6 +712,20 @@ the durations and the shader constants are all confirmed in today's exe/shipped 
   `psDiffuse` + `psGhostLines` (cloud noise on lines only). *Viewer:* `rust/app/src/planned.rs` show exists; grid and
   outlines are not drawn there (old note line 616-620 stands). *Finds again:* `ghost.fx` technique blocks
   `BluePrintBody`/`BluePrintLines`, `psGhostSolid` `addGrid`, `GetCloudNoise`, `GhostFlash` in `functions.fxh`.
+- **Building-site deform in `vsGhost` (`VS_GHOST_CONSTRUCT_DEFORM`, used by `GhostConstructionSolid` and
+  `BluePrintConstruction`; PROVEN shipped source `ghost.fx` `ConstructionDeform` + `TriangleWave` in
+  `functions.fxh` today):** after transforming the vertex to world space, if `flags & 1`:
+  - `extents = cGhostParam1[i].xyz`; `rawGradient = saturate((positionWS.y - cGhostParam2[i].w) /
+    (extents.y * 1.8))` (0 at the base, 1 near the top);
+  - only if `positionWS.y > cGhostParam2[i].w` (above object Y):
+    `time = saturate(GetGhostTime(i) * 2.0)`, `strength = 0.25 + max(max(extents.x, extents.z), extents.y) * 0.25`,
+    `TriangleWave(x) = abs(frac(x - 0.5) * 2 - 1)` (in `functions.fxh`, both games),
+    `positionWS.y -= AbsPow(TriangleWave(time), 2.0) * 0.4 * strength * rawGradient`.
+  - So the building being built wobbles downward in Y (only the part above the object base, less at the base): depth of
+    the dip = `TriangleWave(saturate(2*t))^2 * 0.4 * strength * rawGradient`; `TriangleWave` is 0 at `time=0` and
+    `time=1`, 1 at `time=0.5`, hence the dip is largest (`0.4 * strength * rawGradient`) at `t = 0.25` and zero for
+    `t >= 0.5` (the vertex returns smoothly). No XZ wobble (commented out in source). This is the "sinking" look of a
+    site/plan construction; `ghostTime` is 0..1.
 - **Tests in the exe that pick these techniques (confirmed):** kind->technique list `0x141d8c5e0` (480 B) switch on
   `arg4` 0..17 (raw `short` shows branches 0,1,3..17; 2 no techniques; branch 15/16 = BluePrint pairs per old note);
   pass order `0x141e3b140` calls `0x141e3b250` for technique ids 15,6,0,1,7,5,8,9,10,12,11,16,17,18,20,22,21,23,24

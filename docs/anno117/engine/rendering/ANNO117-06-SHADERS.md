@@ -1061,6 +1061,15 @@ kind rules of `0x1424bbd80`/`0x1424bb7b0`, the 0xFFFFFFFF plan colour, the durat
   157-163). `blueprintfill.png`/`blueprinthatching.png`: loaded in generic shader-resource loader `0x1425634e0`
   (2910 B, loads `constants.fxh`, `noise_tex_3_16.png`, etc.; raw `short` checked); no string of `ghost.fx` or its
   includes uses them (old note line 974 confirmed; their consumer remains UNKNOWN).
+- **Building-site deform in `vsGhost` (`VS_GHOST_CONSTRUCT_DEFORM`, used by `GhostConstructionSolid` and
+  `BluePrintConstruction`; PROVEN shipped source 117 `ghost.fx` `ConstructionDeform` + `TriangleWave` in
+  `functions.fxh` today):** if `flags & 1` after world transform:
+  - `extents = GhostParam1.xyz`; `rawGradient = saturate((positionWS.y - GhostParam2.w) / (extents.y * 1.8))`;
+  - if `positionWS.y > GhostParam2.w`: `time = saturate(GetCurrGhostTime(i) * 2.0)`;
+    `strength = 0.25 + max(max(extents.x, extents.z), extents.y) * 0.25`;
+    `TriangleWave(x) = abs(frac(x - 0.5) * 2 - 1)` (verified in 117 `functions.fxh` line 1096);
+    `positionWS.y -= Pow2(TriangleWave(time)) * 0.4 * strength * rawGradient` (same as `AbsPow(...,2.0)` in 1800).
+  - Dip maximum `0.4 * strength * rawGradient` at `t = 0.25`, zero at `t >= 0.5`; no XZ wobble (commented out).
 - **Technique order and kinds (confirmed raw):** technique list order in `0x14250a960` (297 B, only caller
   `0x1422aeb90`): calls `0x14250aa90` for ids 6,0,1,7,5,8,9,10,12,11,14,15,16,18,20,19,21,22,2,23,24 (Ghost
   Transparent; 18 BluePrintBody, 20 BluePrintLines, 19 BluePrintConstruction, 21 BluePrintLinesConstruction).
