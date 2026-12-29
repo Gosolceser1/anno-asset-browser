@@ -131,7 +131,8 @@ Beats: a point of light, the lines run, one pulse from the middle through all of
 building as its own game draws it planned, being built and being upgraded. Each game has only its own looks; colours, lines and
 how long the effects last are read from the exe, the settings and the Mesh of the asset (`files/src/plans.rs`), the looks from ghost.fx
 (`render/src/planned.rs`). Ours: which comes after which, how long a plan stands, the camera. Not there, by name: `GhostHolographic`
-with its lines, the `GhostSolid` preview under the cursor, the outlines. INFERRED: props are drawn with the body.
+with its lines, the outlines. Since 2026-12-28 there: the red hologram of Anno 1800 (`GhostSolid`, held where it may not stand) and the
+dust of each game at the start of a site. How Anno 117 shows what one holds is UNKNOWN and not shown. INFERRED: props are drawn with the body.
 
 **An airship drops bombs (2026-12-26, user's wish):** `effects/src/raid.rs`, `raid_ride.rs`, `app/src/airship.rs`: it flies over the building,
 its shadow goes over the house, each bomb ends at the roof that it breaks, the last one brings down the rest. How it flies is ours. Its nose
@@ -901,6 +902,14 @@ It opens half a second before the first piece goes, grows from 0.044 to 0.12 of 
 in 2.4 seconds, narrow on the ground and wide above, and come again below; `rust/app/src/dusty.rs` (`whirls`) draws them as the dust of the open game. It comes 0.7 s before the first piece
 goes and is gone after 0.4 of the way back. Not on the water. Anno 117 ships a whirlwind of its own (`data/dlc03/graphics/library/effects/sand/dust_devil_big_01.cfg`, assets 184622 and
 184623, Egypt): 6 units high, as faint as 0.15, made for small ones in the sand, so not used for houses. In Anno 1800 no file is called tornado, twister, whirl, funnel, vortex or dust devil.
+
+What it costs (S9, 2026-12-28; goal of the user: under 3 ms a picture, program and card together; NOT REACHED): 5.5 ms on `theatre_01` at 3840x2160,
+2.9 of the program and 2.6 of the card, measured twice. The program's half is not the particles but the calls: about 360 a picture for 13,455 particles.
+Tried, measured and taken out again: not drawing clouds that nobody sees (no gain); fewer and larger clouds (lumpy); joining clouds of one effect that
+stand behind each other into one call (2.9 and 2.6 as before: in 11,574 of 11,574 cases looked at, what comes next is another part of the effect with another
+material, so nothing joined; the pictures were the same). In the storm (0.6 and 1.2) and the black hole (0.5 and 0.3) it gained nothing either.
+What could still help, not tried: parts with different materials in one call, their settings in a table and their pictures in one array
+(`rust/render/src/particles.rs`, `drawing`'s). The card's 2.6 stay then, so for the goal the clouds must also cover less of the picture.
 
 ## Windows that burst, Anno 1800 (G5, 2026-12-27)
 

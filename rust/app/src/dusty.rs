@@ -28,6 +28,7 @@ use crate::model::is_mirrored;
 use crate::pieces::Pieces;
 use crate::shipped::{Shipped, placed};
 use crate::show::Show;
+use crate::site_dust::{SiteDust, larger, measures};
 use crate::smolders::Smolders;
 use crate::splashes::Splashes;
 
@@ -111,6 +112,8 @@ pub struct Stuff {
     pub splashes: Option<Splashes>,
     /// The game's smoke over what is left of the object, where it has one.
     smolders: Option<Smolders>,
+    /// What the game itself starts at its foot when it is planned and built.
+    pub site: Option<SiteDust>,
 }
 
 impl Stuff {
@@ -150,6 +153,11 @@ impl Stuff {
             rules: ParticleRules::read(game, &mut Vec::new()),
             splashes: None,
             smolders: Smolders::read(game, cfg),
+            site: SiteDust::read(game, cfg)
+                .map_err(|why| {
+                    crate::window::say(&format!("NOT DRAWN: the dust of building: {why}"))
+                })
+                .ok(),
         })
     }
 
@@ -182,6 +190,7 @@ impl Stuff {
         }
         self.splashes.iter_mut().for_each(|own| own.add(gl, (&mut found, flights)));
         self.smolders.iter_mut().for_each(|own| own.add(gl, (&mut found, flights)));
+        self.site.iter_mut().for_each(|own| own.add(gl, (&mut found, flights)));
         Ok(found)
     }
 }
@@ -194,13 +203,13 @@ const BURST: usize = 1;
 const STONES: usize = 2;
 
 /// By how much the engine makes the burst of that object larger (1800 0x141cc45f5, 117
-/// 0x1424d2815): its MeshRadius when that is over 0, else not at all.
+/// 0x1424d2815): its radius when that is over 0, else not at all.
 fn radius(game: &Game, cfg: &str) -> f64 {
     let read = || {
         let text = String::from_utf8_lossy(&game.bytes(cfg).ok()?).into_owned();
-        Node::read(&text).find("meshradius")?.text.parse().ok()
+        Some(larger(measures(&Node::read(&text)).1))
     };
-    let own = read().filter(|&own: &f64| own > 0.0).unwrap_or(1.0);
+    let own = read().unwrap_or(1.0);
     crate::journal::tells(&format!("the game's dust of a collapse is {own} times as large"));
     own
 }

@@ -19,6 +19,7 @@
 - [Mixing joint rotations when one clip has no track (job 47, 2026-12-27, installed Anno 1800 exe, PROVEN)](#mixing-joint-rotations-when-one-clip-has-no-track-job-47-2026-12-27-installed-anno-1800-exe-proven)
 - [Job 98 (Anno 1800): how a sequence runs through the files mounted on an object (2026-12-28, installed exe raw `code`, PROVEN unless marked)](#job-98-anno-1800-how-a-sequence-runs-through-the-files-mounted-on-an-object-2026-12-28-installed-exe-raw-code-proven-unless-marked)
 - [Job 106 (Anno 1800): which sequence a production building plays in which state (2026-12-28, installed `Anno1800.exe` raw `short`/`code` verified + subagent 106A, own checks 21:09-21:14)](#job-106-anno-1800-which-sequence-a-production-building-plays-in-which-state-2026-12-28-installed-anno1800exe-raw-shortcode-verified--subagent-106a-own-checks-2109-2114)
+- [Job 115 (Anno 1800, 2026-12-28, installed exe raw `short`/`code`/`bytes`/`about` + shipped cfg census): what turns the hands of a clock on a building — PROVEN](#job-115-anno-1800-2026-12-28-installed-exe-raw-shortcodebytesabout--shipped-cfg-census-what-turns-the-hands-of-a-clock-on-a-building--proven)
 <!-- contents: end -->
 
 Every kind of motion in the shipped data, the exe code that reads it, and what the viewer does with it. Sources: the

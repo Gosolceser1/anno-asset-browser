@@ -1528,7 +1528,7 @@ vec4 hologram(vec3 at, vec3 wall, vec3 normal, vec3 to_eye) {
 }
 
 uniform vec4 u_plan;            // a building as the games plan it (planned.rs): look, time, foot, half its height
-uniform vec4 u_plan_more;       // half its longest side, clock, how bright what has no light is
+uniform vec4 u_plan_more;       // half its longest side, clock, how bright what has no light is, 1 in Anno 117
 uniform vec4 u_plan_color;
 uniform sampler2D u_wind_noise; // cNoiseTex2 (noise01)
 // Anno 117, functions_pbr.fxh DAMAGE_DIRT: brown and dull by the hit points that are gone.
@@ -1552,38 +1552,49 @@ float damage_dirt(vec3 at, vec3 normal) {
 float planned_ramp(float from, float top, float gone, float t) {
     return t < from ? 0.0 : t <= top ? (t - from) / (top - from) : 1.0 - clamp((t - top) / gone, 0.0, 1.0);
 }
+// psDiffuseHighlight (3) and psUpgrade (4) of ghost.fx: how strong the golden light is that wanders over the walls
+// (Glow.a), how much brighter all is, and how much of it is there.
+vec3 planned_effect(vec4 tex, vec3 wall) {
+    if (u_plan.x < 2.5) return vec3(0.0, 1.0, u_plan_color.a);
+    float t = u_plan.y;
+    bool is_built = u_plan.x < 3.5;
+    vec2 place = vec2(-v_world.x, v_world.z);       // the package root mirrors the game's x
+    // Anno 117 samples the picture as sRGB for it (.._SRGB), Anno 1800 takes it as it is stored.
+    vec3 shown = u_plan_more.w > 0.5 ? pow(max(tex.rgb, vec3(0.0)), vec3(SURFACE_STORED)) : tex.rgb;
+    float light = 0.2 + dot(shown, vec3(0.33)) * 0.8;
+    float up = clamp((v_world.y - u_plan.z) / (u_plan.w * 1.8), 0.0, 1.0);
+    float high = pow(up, is_built ? 0.7 : 0.6);
+    float noise = texture(u_wind_noise, place * (is_built ? 1.2 : 1.3)
+                          + u_plan_more.y * (is_built ? 0.1 : 0.15)).a;
+    if (is_built) {
+        float progress = clamp(1.0 - t + noise * 0.05, 0.0, 1.0);
+        float near = 1.0 - smoothstep(0.0, 0.5 * (1.5 - t), abs(progress - high));
+        near *= pow(noise, 1.2);
+        return vec3(progress * near * near * light * light * high * 3.0 * (1.0 - clamp(wall.y, 0.0, 1.0)),
+                    1.0 + planned_ramp(0.5, 0.7, 0.3, t) * high * 12.0, 1.0);
+    }
+    float progress = t + noise * 0.05, off = abs(progress - high);
+    float covers = progress < high ? 1.0 - smoothstep(0.0, 0.2, off) : 1.0;
+    float near = (1.0 - smoothstep(0.0, 0.3, off)) * pow(noise, 1.4);
+    return vec3(progress * near * near * light * light * 1.5,
+                1.0 + planned_ramp(0.8, 0.85, 0.1, t) * up * 15.0, covers);
+}
 // ghost.fx, the same in both games: psDiffuse (1, 2), psDiffuseHighlight (3), psUpgrade (4) over the light.
 // Its colour is mixed with what is behind it, as premultiplied alpha.
 vec4 planned(vec3 lit, vec4 tex, vec3 wall) {
-    float alpha = tex.a, t = u_plan.y, brighter = 1.0;
-    vec3 glow = vec3(0.0);
-    if (u_plan.x < 2.5) {
-        alpha *= u_plan_color.a;
-    } else {
-        bool is_built = u_plan.x < 3.5;
-        vec2 place = vec2(-v_world.x, v_world.z);       // the package root mirrors the game's x
-        float light = 0.2 + dot(tex.rgb, vec3(0.33)) * 0.8;
-        float up = clamp((v_world.y - u_plan.z) / (u_plan.w * 1.8), 0.0, 1.0);
-        float high = pow(up, is_built ? 0.7 : 0.6);
-        float noise = texture(u_wind_noise, place * (is_built ? 1.2 : 1.3)
-                              + u_plan_more.y * (is_built ? 0.1 : 0.15)).a;
-        if (is_built) {
-            float progress = clamp(1.0 - t + noise * 0.05, 0.0, 1.0);
-            float near = 1.0 - smoothstep(0.0, 0.5 * (1.5 - t), abs(progress - high));
-            near *= pow(noise, 1.2);
-            brighter += planned_ramp(0.5, 0.7, 0.3, t) * high * 12.0;
-            glow = vec3(1.0, 0.6, 0.1) * (progress * near * near * light * light * high * 3.0
-                                          * (1.0 - clamp(wall.y, 0.0, 1.0)));
-        } else {
-            float progress = t + noise * 0.05, off = abs(progress - high);
-            if (progress < high) alpha *= 1.0 - smoothstep(0.0, 0.2, off);
-            float near = (1.0 - smoothstep(0.0, 0.3, off)) * pow(noise, 1.4);
-            brighter += planned_ramp(0.8, 0.85, 0.1, t) * up * 15.0;
-            glow = vec3(1.0, 0.6, 0.1) * (progress * near * near * light * light * 1.5);
-        }
+    if (u_plan.x > 4.5) {       // psGhostSolid(color, 0.2, true, false, 0.0, 0.0, false), Anno 1800 alone
+        vec3 to_eye = normalize(transpose(mat3(u_view)) * normalize(v_view_dir));
+        float rim = pow(abs(1.0 - dot(to_eye, normalize(wall))), 4.0) * (1.0 - 0.2) + 0.2;
+        vec2 at = vec2(-v_world.x, v_world.y);          // the package root mirrors the game's x
+        float cloud = (sin(u_plan_more.y + at.x * 2.0) * 0.5 + 0.5) * (sin(u_plan_more.y + at.y * 1.17) * 0.5 + 0.5);
+        rim *= cloud * 0.05 + 0.03;
+        return vec4(u_plan_color.rgb * 2.0 * u_plan_more.z, u_plan_color.a * rim * u_plan_color.a);
     }
+    vec3 effect = planned_effect(tex, wall);
+    float alpha = tex.a * effect.z;
     if (alpha < 0.01) discard;
-    vec3 color = (lit + glow * u_glow_brightness) * brighter * u_plan_more.z;
+    vec3 glow = vec3(1.0, 0.6, 0.1) * effect.x;
+    vec3 color = (lit + glow * u_glow_brightness) * effect.y * u_plan_more.z;
     return vec4(color, alpha);
 }
 
@@ -2657,6 +2668,11 @@ void drawn() {
         metallic = 0.0;
         texture_ao = 1.0;
         wn = geometric;
+        // Anno 1800 takes from the surface what the golden light is to add (functions_lighting_base.fxh: baseColor *=
+        // 1 - Glow.a). Anno 117 only adds it.
+        if (u_plan_more.w < 0.5 && u_plan.x < 4.5) {
+            albedo *= 1.0 - clamp(planned_effect(tex, wn).x, 0.0, 1.0);
+        }
     }
     if (g_crack > 0.0 || g_rim > 0.0) {     // the light takes the picture's own colour, not c
         albedo = pow(broken(pow(max(albedo, vec3(0.0)), vec3(1.0 / SURFACE_STORED))), vec3(SURFACE_STORED));

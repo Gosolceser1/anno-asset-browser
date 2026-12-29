@@ -988,6 +988,14 @@ confirmed 2026-12-28 by `checks`, read again in the shipped `ghost.fx` and `func
 does); in the exe the white colour and bit 19 (0x142f5382f to 0x142f53869). NOT read again: the writer 0x14257aff0, `psGhostSolid`.
 WRONG, 2026-12-28: `rust/files/src/plans.rs` does not read the tags of Anno 1800 for Anno 117; it reads the white from 0x142f53869.
 
+**The golden glow of what is built or upgraded, as our program draws it (S15, 2026-12-28; read again that day in the shipped `ghost.fx`
+and `functions_lighting_base.fxh` of Anno 117).** `texLumi = 0.2 + 0.8 * dot(picture, 0.33)` takes the picture **in linear light**
+(`SAMPLE_BINDLESS_TEXTURE2D_UPSCALED_SRGB` in `psDiffuseHighlight` and `psUpgrade`), and the light only adds
+`Glow.rgb * Glow.a * cGlowBrightness` (`functions_lighting_base.fxh:308`): nothing is taken from the surface. Anno 1800 does both the
+other way. Our program: `render/shaders/scene.frag` (`planned_effect`), Show > "Blueprints of the game"; until 2026-12-28 it took the stored
+picture here too, and the glow was too strong on all but white walls. How Anno 117 shows an object in the hand while one places it is
+UNKNOWN: our show has none of it there, and nothing stands in for it.
+
 **Re-read of the 2026-12-26 section above:** the technique list 0..24 (`ghost.fx`), kind->techniques `0x14257adb0`, the
 kind rules of `0x1424bbd80`/`0x1424bb7b0`, the 0xFFFFFFFF plan colour, the durations, the line thresholds and the
 "Ghost Transparent only" rule are confirmed today; additions and exact shader formulas follow.
