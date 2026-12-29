@@ -16,6 +16,7 @@ use anno_files::sequence::Play;
 
 use super::State;
 use super::extract::usual_folder;
+use super::farms::{self, With};
 use super::job::{End, Works};
 use super::report;
 use crate::as_ruin;
@@ -53,8 +54,8 @@ impl Of {
         shelf: &Shelf,
         lines: &RefCell<Vec<String>>,
     ) -> Option<Parts> {
-        let one = |cfg: &str, place| {
-            let (opening, mounts) = opened(shelf, cfg, picks, &mut lines.borrow_mut());
+        let begins = |cfg: &str| opened(shelf, cfg, picks, &mut lines.borrow_mut());
+        let one = |cfg: &str, place, (opening, mounts): (Opening, Vec<Mount>)| {
             let dice = Dice::fixed(cfg);
             let ruin = as_ruin::of(cfg, picks, &shelf.game, &|| dice.roll());
             let mounts =
@@ -79,9 +80,9 @@ impl Of {
         };
         match self {
             Self::Whole if picks == Picks::default() => None,
-            Self::Whole => Some(one(file, Place::default())),
+            Self::Whole => Some(one(file, Place::default(), begins(file))),
             Self::Model(name) => {
-                let mut found = one(file, Place::default());
+                let mut found = one(file, Place::default(), begins(file));
                 let (name, entry) = model_named(name);
                 // The .cfg can name it in another folder (data/ or shared/) and as the .fbx that it
                 // was made from.
@@ -110,10 +111,29 @@ impl Of {
                 Some(found)
             }
             Self::Scene(all) => {
-                Some(together(all.iter().map(|own| one(&own.cfg, own.place())).collect()))
+                let mut own: Vec<_> = all.iter().map(|own| begins(&own.cfg)).collect();
+                lays_the_ground(shelf, all, &mut own, &mut lines.borrow_mut());
+                let each = all.iter().zip(own);
+                Some(together(each.map(|(at, own)| one(&at.cfg, at.place(), own)).collect()))
             }
         }
     }
+}
+
+/// The quays and fences under objects side by side have one edge around them all, as in the
+/// picture (`Shelf::scene`).
+fn lays_the_ground(
+    shelf: &Shelf,
+    all: &[Stand],
+    own: &mut [(Opening, Vec<Mount>)],
+    lines: &mut Vec<String>,
+) {
+    let Some(mounts) = cast::mounts(&shelf.game).filter(|_| all.len() > 1) else { return };
+    let each = all.iter().zip(own);
+    let mut there: Vec<_> =
+        each.map(|(at, own)| (at.cfg.as_str(), at.place(), &mut own.1)).collect();
+    let [_, lost] = mounts.side_by_side(&mut there, &shelf.game);
+    lines.extend(lost.iter().map(|own| format!("NOT DRAWN: {own}")));
 }
 
 /// How *file* appears at first, and what is mounted on it.
@@ -234,6 +254,19 @@ impl State {
         own.map_or(Of::Whole, |own| Of::Model(own.clone()))
     }
 
+    /// The same for a file of what the picture shows: with its fields and wings, when they are seen.
+    pub(super) fn on_picture(&self) -> Of {
+        let of = self.on_show();
+        if of != Of::Whole {
+            return of;
+        }
+        let own = self.object.borrow().clone();
+        let own = own.and_then(|own| Some((self.shelf_of(own.which)?, own.file)));
+        let with = With::of(&self.now.get().wishes);
+        let all = own.and_then(|(shelf, file)| farms::stands(&shelf, &file, with));
+        all.map_or(of, Of::Scene)
+    }
+
     /// What the user picked for it in the view: state, sequence, ship, detail level and ground.
     pub(super) fn picks_on_show(&self) -> Picks {
         Picks { model: None, ..self.plays.borrow().picks } // that is `on_show`
@@ -251,7 +284,7 @@ impl State {
             return;
         }
         let Some(shelf): Option<Arc<Shelf>> = self.shelf_of(own.which) else { return };
-        let (of, picks) = (self.on_show(), self.picks_on_show());
+        let (of, picks) = (self.on_picture(), self.picks_on_show());
         let to = home(own.which).join(proposed(of.name(&own.file)));
         let window = self.window.get();
         // In the folder of the last time, as the Python window; "Save to" only the first time.
@@ -284,4 +317,39 @@ fn home(which: Which) -> std::path::PathBuf {
     let usual = usual_folder(which);
     let own = usual.ancestors().find(|own| own.is_dir()).map(Path::to_path_buf);
     own.unwrap_or(usual)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two fields of Anno 1800 side by side have no fence between them in the file; far from each
+    /// other each has its own all round. Nothing of that is in Anno 117.
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES"]
+    fn a_scene_has_one_fence_around_its_fields() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(folder.as_ref()).unwrap();
+            let owners = shelf.modules().unwrap();
+            let (mut fewer, mut known) = (0, HashSet::new());
+            for own in owners.all.iter().flat_map(|own| &own.modules) {
+                let Some(cfg) = own.files.first().filter(|_| own.built.plaza > 0) else { continue };
+                if !known.insert(cfg.clone()) {
+                    continue;
+                }
+                let lines = RefCell::new(Vec::new());
+                let many = |x: f64| {
+                    let at = |x| Stand { cfg: cfg.clone(), x, ..Stand::default() };
+                    let of = Of::Scene(vec![at(0.0), at(x)]);
+                    of.parts("", Picks::default(), &shelf, &lines).unwrap().all.len()
+                };
+                let (beside, apart) = (many(1.0), many(50.0));
+                println!("  {cfg}: {beside} parts side by side, {apart} apart");
+                assert!(beside <= apart, "{cfg}");
+                fewer += usize::from(beside < apart);
+            }
+            println!("{:?}: {fewer} of {} fields share a fence", shelf.which(), known.len());
+            assert_eq!(fewer > 0, shelf.which() == Which::Anno1800);
+        }
+    }
 }

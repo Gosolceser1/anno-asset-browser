@@ -1329,7 +1329,10 @@ It makes no opening shorter. The same tour as for D2, on no screen; a compiler r
 
   **Before v0.0.17 nothing grows** (`checks`, 2026-12-29; `main` 50fedc3 with window to 992c77d and shows to 5b66e6d, a quick build; the same seven objects, 14 rounds, 98 openings, builds and a hidden run of others beside it).
   One opening adds, from round 2 on: memory -0.03 MB, card -0.10 MB, handles -0.06, threads -0.02. **A run of four rounds cannot tell:** any three rounds in a row of this table give between -9.6 and +9.2 MB an opening, so the
-  +5.01 of such a short run was noise. The gate needs `anno_bench leaks <exe> <folder> --rounds 14 --stay 2 --minutes 14`. NOT measured: whether v0.0.17 holds more than v0.0.16 in all (its level).
+  +5.01 of such a short run was noise. The gate needs `anno_bench leaks <exe> <folder> --rounds 14 --stay 2 --minutes 14`.
+  **The level of v0.0.17 against v0.0.16** (`checks`, 2026-12-29, 04:59 to 05:21; both programs as installed, one after the other through `quietly unseen`, 14 rounds each, each with an empty shader store of its own).
+  Mean of rounds 2 to 14: memory 2,804 MB and 2,906 MB, card 1,140 and 1,146 MB, handles 578 and 594, threads 28.6 and 31.2, middle opening 83 and 87 ms. One opening adds +0.79 and +1.21 MB (5 allowed): nothing grows in either.
+  So v0.0.17 showed about 100 MB (4 %) more, but that is NOT proven to be the program: other chats drew beside almost the whole second run and only the last third of the first, and drawing beside can move the level by 130 to 200 MB.
 - **An hour with shows: nothing grows** (`checks`, 2026-12-29, 03:29 to 04:29; the program of the lines above; `anno_bench leaks <exe> <folder> --rounds 60 --stay 8 --minutes 60`, the same seven small farm buildings of Anno 1800, a random show with each
   opening, on no screen; other chats built and drew beside it). 155 objects, 22 whole rounds. One opening adds, from round 2 on: memory -0.11 MB (5 allowed), card memory +0.07 MB (5), handles -0.00 (1), threads -0.00 (0.3). Means of round 2 and
   22: memory 2,767 and 2,883 MB (highest 2,964 in round 8), card 1,132 and 1,127 MB, handles 594 and 592, threads 30.6 and 29.9. Memory rises until about round 8 and stays there. The middle opening took 77 to 105 ms, the last round 83.
