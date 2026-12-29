@@ -930,7 +930,7 @@ pastures (`Blocking/GroundPolygonAsset`, 8 `PolygonObject`). It works on the gri
 
 **The order of the files in a folder** (it decides which variant a number means): by name, letter by letter, the shorter one first. `0x142640ba0` lists them with `0x1482ef4b0`, which sorts by `0x1403afe70` (read by `checks`, the comparison confirmed 2026-12-29).
 
-**`PathDiagonal`:** answered under "Job 142". Not built yet: `rust/files/src/layouts.rs` has to read `IsDiagonal` first. 7 assets with `IsDirected` have such a folder (`modules_diagonal`).
+**`PathDiagonal`:** answered under "Job 142" and built there. 7 assets with `IsDirected` have such a folder (`modules_diagonal`).
 
 **OPEN:** Bytes +0x4b, +0x59 of the folder's record: UNKNOWN (+0x59 fills a second list at +0x98 with tile, turn and variant).
 
@@ -1713,8 +1713,8 @@ For laying Anno 117 pasture/module kinds in plot: read `Building` fields `Variat
 
 ## Job 142: which pieces a slantwise field takes, and who shares its fence (Anno 117, 2026-12-29)
 
-Read by `checks` in today's `Anno117.exe` (`short`, `code`, `callers`). Waits for it: `rust/files/src/layouts.rs` (does not read `IsDiagonal` yet) and `rust/app/src/fields.rs` with `fields/` (drawn fields; rows of
-lavender and grapes laid slantwise run straight there).
+Read by `checks` in today's `Anno117.exe` (`short`, `code`, `callers`). Built from it on 2026-12-29 by `drawing`, who read the named instructions again (confirmed 2026-12-29): `rust/files/src/layouts.rs` (`Drawn::is_diagonal`),
+`rust/files/src/modules.rs` (`Module::diagonal`) and `rust/app/src/fields.rs`; rows of lavender and grapes laid slantwise run slantwise. 41 of the 418 drawn fields of the shipped cities are laid so.
 
 **Short:** a drawn field that was laid slantwise (`IsDiagonal` 1 in the save) takes the pieces of the folder `PathDiagonal` instead of `Path`, if its asset has `IsDirected` 1. All else, the fence too, stays the same.
 

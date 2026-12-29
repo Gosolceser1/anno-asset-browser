@@ -76,6 +76,8 @@ pub struct Drawn {
     /// The fence around the pastures of a building (`Blocking/GroundPolygonAsset` of its modules),
     /// and no module itself.
     pub is_fence: bool,
+    /// Anno 117: its rows were laid slantwise (`IsDiagonal`, read into +0x79 at 0x142c760e1).
+    pub is_diagonal: bool,
 }
 
 /// One building with what was built for it.
@@ -263,7 +265,8 @@ impl Standing {
             let count = covers.iter().filter(|own| **own).count();
             let fits = tiles(node, "BoundingRectWS")? == [x, z, ends[0], ends[1]]
                 && count == small(node, "SubTileCount");
-            let own = Drawn { guid, corner: [x, z], size, covers, is_fence: false };
+            let is_diagonal = bytes(node, "IsDiagonal").is_some_and(|own| own.first().is_some_and(|own| *own != 0));
+            let own = Drawn { guid, corner: [x, z], size, covers, is_fence: false, is_diagonal };
             fits.then_some(own)
         };
         if let Some(owner) = owner()
@@ -481,7 +484,11 @@ mod tests {
                 [("stamps", stamps), ("cities", cities), ("islands", islands)];
             for (what, read) in sources {
                 let clock = Instant::now();
-                kinds.extend(check(&owners, &read(&game, &owners), what, clock));
+                let own = read(&game, &owners);
+                let drawn: Vec<_> = own.iter().flat_map(|own| &own.drawn).filter(|own| !own.is_fence).collect();
+                let slant: Vec<_> = drawn.iter().filter(|own| own.is_diagonal).map(|own| own.guid).collect();
+                println!("  {what}: {} drawn fields, laid slantwise {}: {slant:?}", drawn.len(), slant.len());
+                kinds.extend(check(&owners, &own, what, clock));
             }
             println!("  {} of {} owners have a layout of their own", kinds.len(), owners.all.len());
             let layouts = Layouts::default();
