@@ -1061,4 +1061,16 @@ The ground of a show is the height 0 there, not the top of the tiles' railings: 
 | Hologram build-up | | is built up with the rest | |
 | Into a black hole | | is swallowed at the end, as paving always was | |
 
-The railings that are part of a tile stay with it. OPEN: rubble that falls over the edge of the quay stops in the air at the height 0, beside its wall (seen from close by on `kontor_02`, 7 s). The fence of `agriculture_01_field_06` flies.
+The railings that are part of a tile stay with it. Rubble that falls over the edge of the quay lies at the height 0 beside its wall (seen from close by on `kontor_02`, 7 s): the grid is the
+ground of every show, also for buildings whose foundation goes deeper, like `theatre_01` of Anno 117. To let it fall to the foot of the quay would take the bodies, the bits and the dust.
+
+## Nothing is a spectator, the new parts (S8, 2026-12-28)
+
+- **People in the whirlwind that builds** just stood there (three on the platform of `harbor_05`): in a show that builds nothing moved who stands on the ground but blows.
+  Now they brace themselves against the wind as long as it blows (`Gale` in `effects/src/staggers.rs`; all numbers are ours).
+- **What broke into chunks hung in the air for seconds**, like the gable of `theatre_01` (117) after "Blown up": it sank by 0.012 of the building's size a second. Cause, in our own
+  shader (`rigid_bodies.glsl`): "nobody gets faster than what pushes it" cut the whole speed, the fall too. Chunks that hold together and turn a little pull at each other sideways, and in each step the
+  limit took that from the fall. A test with four chunks 2 sizes up shows it: 1.98 high after 1.5 s, one alone 0.93. The limits now hold only for what lies on something or is pushed.
+  Two earlier explanations of mine were wrong: the boxes of the audience, and chunks that hit each other.
+- **The list `people` of `pieces.rs` holds only somebody who is a whole piece**, not a small thing on one, like the audience of `theatre_01` (117). `crowd` has those. One mesh of an
+  audience is up to 0.37 of the building wide: its box fell like a floor that nobody sees (`one_person` in `outlying.rs`).

@@ -356,9 +356,10 @@ void main() {
             spin *= ends;
         }
         // All at the same time they push too much now and then: nobody gets faster than what
-        // pushes it, or a heap would throw its stones into the air.
-        speed.y = min(speed.y, g_up);
-        float fast = length(speed), most = min(FASTEST, g_fast);
+        // pushes it, or a heap would throw its stones into the air. Not in free flight: chunks
+        // that turn pull at each other sideways, and a limit there takes that from their fall.
+        if (lies) speed.y = min(speed.y, g_up);
+        float fast = length(speed), most = lies ? min(FASTEST, g_fast) : FASTEST;
         if (fast > most) speed *= most / fast;
         // A wall is hollow, its box is not: what falls into it must not shoot it far away.
         float aside = length(speed.xz);

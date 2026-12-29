@@ -36,6 +36,12 @@ impl Rise {
         Self { site, ways, pieces, ground, gives, staggers, light: held.len() }
     }
 
+    /// A whirlwind brings the pieces, until the second *ends* of the show.
+    pub fn whirls(&mut self, ends: f64) {
+        let [x, _, z] = self.site.scene.whole.middle();
+        self.staggers = std::mem::take(&mut self.staggers).in_gale([x, z], ends);
+    }
+
     pub fn scene(&self) -> &Scene {
         &self.site.scene
     }

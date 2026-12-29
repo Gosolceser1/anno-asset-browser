@@ -17,7 +17,7 @@ use anno_effects::groups::{Group, Site};
 use anno_effects::inside::Room;
 use anno_effects::manner::Manner;
 use anno_effects::nearing::Nearing;
-use anno_effects::outlying::{On, Stays, Thing, carried, outlying};
+use anno_effects::outlying::{On, Stays, Thing, carried, one_person, outlying};
 use anno_effects::pace;
 use anno_effects::pushed::{self, Floors, Stander};
 use anno_effects::raid_ride;
@@ -328,7 +328,7 @@ impl Show {
             Plan::Together(own) => (Breaks::of_together(own, &whole, stone), None),
             Plan::Apart(own) => {
                 let breaks = Breaks::of_apart(own, &whole, stone);
-                let (blocks, points) = (pieces.blocks.as_slice(), pieces.points.as_slice());
+                let blocks = pieces.blocks.as_slice();
                 let flight = &own.flight;
                 let falls = |piece: usize| {
                     let way = flight.pieces.get(piece).and_then(|own| own.way);
@@ -336,7 +336,7 @@ impl Show {
                 };
                 let mut chunks = std::collections::BTreeMap::new();
                 for own in &breaks.pieces {
-                    let on = points.get(own.piece).map_or(&[][..], Vec::as_slice);
+                    let on = pieces.points.get(own.piece).map_or(&[][..], Vec::as_slice);
                     if let Some(cells) = breaks.cells(own.piece) {
                         let boxes = filled(cells, on).into_iter().zip(bare(cells, on));
                         chunks.insert(own.piece, boxes.collect::<Vec<_>>());
@@ -352,13 +352,20 @@ impl Show {
                     };
                     Ok(chunk.map_or(Some(whole), of))
                 };
-                let beside = outlying(pieces.things(), on, whole.size);
+                let is_somebody = |own: &Thing| pieces.crowd.contains(&own.number);
+                let things = pieces.things().map(|own| {
+                    let block = if is_somebody(&own) { one_person(&own.block) } else { own.block };
+                    Thing { block, ..own }
+                });
+                let beside = outlying(things, on, whole.size);
                 let is_beam = |piece: usize| falls(piece) && breaks.cells(piece).is_none();
-                let things = pieces.things().filter(|own| !pieces.people.contains(&own.number));
+                let things = pieces.things().filter(|own| !is_somebody(own));
                 let broad = carried(blocks, things, &beside, is_beam);
+                // A rope or a rail that falls on its own would make its chunk as large as itself.
+                let points = pieces.points_without(&beside);
                 let falls = Collisions::new(
                     own,
-                    (&broad, points, &pieces.soft),
+                    (&broad, &points, &pieces.soft),
                     &beside,
                     &pieces.people,
                     &breaks,
