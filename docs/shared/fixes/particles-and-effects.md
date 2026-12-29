@@ -39,10 +39,12 @@ Inside a section, entries are in the order they were written; a later one can co
   begins with that part of the person's script whose sequence shows it (`rust/files/src/parts.rs` `person`, `rust/app/src/smoke.rs` `now`,
   `rust/app/src/lamplight.rs` `of`). COUNTED over all 3,309 scenes of both games, seen within the first minute
   (`what_joints_and_people_carry`): Anno 1800 172 of 189 effects on people, among them all 24 of `riot_torch`; Anno 117 294 of 317. Lamps on
-  people are read in the code only, NOT counted. OPEN: why 40 do not come in that minute. Anno 1800, 17 in eleven files: cultural_01_module_01 (6),
-  heavy_10_module_01 (2), and one each in institution_colony02_03, stadium_03_local_var01, stadium_03_regional,
-  stadium_03_world_championship_var01, beach_house_01, factory_01, heavy_01, heavy_02, processing_01; Anno 117: 23 in hippodrome.cfg of dlc02.
-  Also 6 torches on joints in camseq04_crowd_01_procession (117).
+  people are read in the code only, NOT counted. Why the others do
+  not come in that minute: their person comes later. The 13 files concerned were opened a second time (12 with effects on people): each opening
+  deals the people anew, so other ones were late: 27, in hippodrome.cfg of dlc02 (23, Anno 117), institution_colony02_03 (2),
+  stadium_03_world_championship_var01 and beach_house_01 (1 each, Anno 1800). The first run of each one's script begins after 65 to 315
+  seconds, and 25 of the 27 people are there within 15 minutes. OPEN: two torch bearers of the hippodrome have a script from second 194 on and are
+  not there in 15 minutes; and 6 torches on joints in camseq04_crowd_01_procession (117), not looked into.
 - OPEN, from "Missing fire and lamps (2026-12-22)": A person's effect that plays once starts on the package clock, so 30 (1800, mostly riot_torch) end before the person appears; when the game creates it is INFERRED only. Seven 1800 cannon flash lamps fade in too briefly to pass the viewer's half-alpha gate.
 
 ## How effects are drawn
