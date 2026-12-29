@@ -129,6 +129,8 @@ pub struct Model {
     pub folder: Option<PathBuf>,
     /// The ground that it takes, for the grid.
     pub plot: Vec<Outline>,
+    /// The ground that it works on, for the grid; empty: none, or nobody asked for it (`areas`).
+    pub area: ground::Area,
     /// The light that it stands in; None: that of a studio.
     pub day: Option<Day>,
     /// Its lamps; None: it has none.
@@ -531,6 +533,7 @@ impl Model {
             which: Some(game.which),
             folder: Some(game.folder.clone()),
             plot: Vec::new(),
+            area: ground::Area::default(),
             day: None,
             lamps: None,
             tiny: None,

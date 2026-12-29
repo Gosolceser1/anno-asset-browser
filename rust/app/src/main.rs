@@ -17,6 +17,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod airship;
+mod areas;
 mod artillery;
 mod as_ruin;
 mod before;
@@ -53,6 +54,7 @@ mod early_pictures;
 mod explosions;
 mod fades;
 mod fading;
+mod fields;
 mod figure;
 mod film_sounds;
 mod film_ways;
@@ -290,6 +292,14 @@ fn chosen(known: &mut Option<shelf::Shelf>) -> Result<model::Model, String> {
             let ground = told("--ground").next().and_then(|own| own.parse().ok()).unwrap_or(0);
             let sequence = told("--sequence").next().and_then(|own| own.parse().ok());
             let picks = plays::Picks { ground, sequence, ..Default::default() };
+            // With what was built for it.
+            if std::env::args().any(|own| own == "--fields") {
+                return fields::opened(shelf, &name, picks);
+            }
+            // With the ground that it works on.
+            if std::env::args().any(|own| own == "--area") {
+                return areas::opened(shelf, &name, picks);
+            }
             if !name.ends_with(scene::SUFFIX) {
                 return shelf.model(&name, picks);
             }

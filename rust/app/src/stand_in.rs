@@ -82,6 +82,7 @@ pub fn model() -> Model {
         which: None,
         folder: None,
         plot: Vec::new(),
+        area: Default::default(),
         flown: Vec::new(),
         dust: None,
         day: None,

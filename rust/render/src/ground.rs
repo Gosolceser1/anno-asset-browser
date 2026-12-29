@@ -17,6 +17,8 @@ struct Steps {
     fifth: f64,
     /// The corners of the plot.
     plot: f64,
+    /// The ground that the building works on.
+    area: f64,
 }
 
 /// How much darker the ground is at the foot of the model.
@@ -42,6 +44,56 @@ const MOST_CORNERS: usize = 64;
 
 pub type Outline = Vec<[f64; 2]>;
 
+/// The most tiles along one side of a work area that the shader takes: Anno 1800 lays them up to
+/// 30 to each side of the middle, and there is an empty row around.
+const MOST_TILES: usize = 64;
+/// Four bits for each tile, a quarter of it each.
+const IN_ONE: usize = 8;
+
+/// The ground that a building works on (`anno_files::work_area`), for the shader.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Area {
+    /// Where its lowest tile begins, x and z.
+    low: [f64; 2],
+    /// How many there are along x and z; 0: no area.
+    size: [usize; 2],
+    /// Tile by tile, x first.
+    bits: Vec<i32>,
+}
+
+impl Area {
+    /// That of the *tiles*: the middle of each, and its quarters at +x, +z, -x and -z. An empty one
+    /// if they are too many for the shader.
+    pub fn of(tiles: &[([f64; 2], [bool; 4])]) -> Self {
+        let end = |axis: usize, pick: fn(f64, f64) -> f64| {
+            tiles.iter().map(|own| own.0[axis]).reduce(pick).unwrap_or(0.0)
+        };
+        let low = [0, 1].map(|axis| end(axis, f64::min) - 0.5);
+        let size = [0, 1].map(|axis| (end(axis, f64::max) + 0.5 - low[axis]).round() as usize);
+        if tiles.is_empty() || size.iter().any(|&own| own > MOST_TILES) {
+            return Self::default();
+        }
+        let mut bits = vec![0; (size[0] * size[1]).div_ceil(IN_ONE)];
+        for (middle, quarters) in tiles {
+            let [x, z] = [0, 1].map(|axis| (middle[axis] - low[axis]) as usize);
+            let at = z * size[0] + x;
+            let own = (0..4).filter(|&own| quarters[own]).fold(0, |all, own| all | 1 << own);
+            bits[at / IN_ONE] |= own << (4 * (at % IN_ONE));
+        }
+        Self { low, size, bits }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.bits.is_empty()
+    }
+
+    fn corners(&self) -> [[f64; 2]; 4] {
+        let [x, z] = self.low;
+        let [wide, deep] = self.size.map(|own| own as f64);
+        [[x, z], [x + wide, z], [x, z + deep], [x + wide, z + deep]]
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Look {
     Quiet,
@@ -51,8 +103,8 @@ pub enum Look {
 impl Look {
     fn steps(self) -> Steps {
         match self {
-            Self::Quiet => Steps { tile: 6.0, fifth: 12.5, plot: 20.0 },
-            Self::Clear => Steps { tile: 11.0, fifth: 21.0, plot: 32.0 },
+            Self::Quiet => Steps { tile: 6.0, fifth: 12.5, plot: 20.0, area: 9.0 },
+            Self::Clear => Steps { tile: 11.0, fifth: 21.0, plot: 32.0, area: 14.0 },
         }
     }
 }
@@ -68,6 +120,7 @@ pub struct Ground {
     pub level: f64,
     /// `plot`.
     pub plot: Vec<Outline>,
+    pub area: Area,
     /// Whether the plot is marked.
     pub marked: bool,
     /// How far the model is taken apart, 0 to 1, and how much of it is there while its pieces fly
@@ -99,6 +152,8 @@ pub struct Floor {
     /// Where a tile begins.
     start: [f64; 2],
     outlines: Vec<Outline>,
+    area: Area,
+    marks_area: f64,
     axes: bool,
 }
 
@@ -233,10 +288,12 @@ impl Ground {
         let middle = [self.middle[0], self.middle[2]];
         let away = |own: &[f64; 2]| PAST_PLOT * (own[0] - middle[0]).hypot(own[1] - middle[1]);
         let low = |axis: usize| corners().map(|own| own[axis]).reduce(f64::min).unwrap_or(0.0);
+        let area = if self.area.is_empty() { Vec::new() } else { self.area.corners().to_vec() };
+        let area = area.iter().map(away);
         Some(Floor {
             from_pixel,
             middle,
-            reach: corners().map(away).fold(LEAST_REACH.max(REACH * self.radius), f64::max),
+            reach: corners().map(away).chain(area).fold(LEAST_REACH.max(REACH * self.radius), f64::max),
             width: self.width,
             color,
             tile: mixed(steps.tile) * lines,
@@ -245,6 +302,8 @@ impl Ground {
             shade: shade(grey) * marks * self.there,
             start: [low(0), low(1)],
             outlines: if marks > 0.0 { self.plot.clone() } else { Vec::new() },
+            marks_area: mixed(steps.area) * seen * (1.0 - self.opened) * self.there,
+            area: self.area.clone(),
             axes: self.axes,
         })
     }
@@ -270,6 +329,12 @@ pub fn settings(floor: Option<&Floor>) -> Settings {
     tell("color", floats(4, &[red, green, blue, own.width]));
     tell("start", floats(2, &own.start));
     tell("axes", floats(1, &[f64::from(u8::from(own.axes))]));
+    let area = if own.marks_area > 0.0 { own.area.size.map(|own| own as i32) } else { [0; 2] };
+    tell("area_size", Value::Ints(2, area.to_vec()));
+    if area[0] > 0 {
+        tell("area", floats(3, &[own.area.low[0], own.area.low[1], own.marks_area]));
+        tell("area_tiles", Value::Ints(1, own.area.bits.clone()));
+    }
     let corners = closed(&own.outlines);
     tell("corner_count", Value::Ints(1, vec![corners.len() as i32]));
     if !corners.is_empty() {
@@ -321,7 +386,19 @@ mod tests {
     }
 
     #[test]
+    fn an_area_has_the_bits_of_its_quarters() {
+        let all = [([0.5, 0.5], [true; 4]), ([-0.5, 0.5], [true, false, false, true])];
+        let own = Area::of(&all);
+        assert_eq!((own.low, own.size), ([-1.0, 0.0], [2, 1]));
+        assert_eq!(own.bits, [0b1111_1001]);
+        assert!(Area::of(&[]).is_empty());
+        assert!(Area::of(&[([0.5, 0.5], [true; 4]), ([99.5, 0.5], [true; 4])]).is_empty());
+    }
+
+    #[test]
     fn the_shader_takes_as_many_corners() {
+        let most = MOST_TILES * MOST_TILES / IN_ONE;
+        assert!(into("@GROUND@").contains(&format!("u_ground_area_tiles[{most}]")));
         assert!(into("@GROUND@").contains(&format!("u_ground_corners[{MOST_CORNERS}]")));
     }
 }
