@@ -407,8 +407,29 @@ the middle of the building lies on a line between tiles, x (or z) is a whole num
 
 Our program uses it for `Areas::tiles`; the three numbers are read from the exe at run time. If the bytes are not there,
 the reader says NOT FOUND and gives no areas. In both games a tile then counts only if it is free and on the same island,
-which only the ground can say. Anno 117 also counts at most r * r * 270 / 100 tiles, in whole numbers (0x143729963 on); not
-used by us.
+which only the ground can say.
+
+**What the free tiles are worth (F47, 2026-12-29, `Areas::counted`).** It gives the free tiles, all tiles, how many are needed and
+the productivity, from the outline of the building, whatever else stands there, and other such buildings near by. Both games count
+in another way (jobs 119 and 120; the instructions named here read again today, confirmed 2026-12-29):
+
+| | Anno 1800 (0x140d5ca40) | Anno 117 (0x143728bc0) |
+|---|---|---|
+| all tiles N | every tile of the circle, counted before it is looked at (0x140d5d198, then `inc edx` 0x140d5d19e): also those that the building stands on | not used by the game; told are the tiles of the circle |
+| a tile, or in Anno 117 a quarter, is not free | anything stands in the box of 1 x 1 around it. The building itself is not left out there: a hit ends the tile (0x140d5d45b) | something stands on it (0x143728410) |
+| other areas near by, measured from their middle, half a tile further if it lies on a line (0x140d5d726 to 0x140d5d75f, 0x1437297ad) | of the same kind: the tile counts 1 / (1 + n). Of another kind with a higher `Prio`: it is gone (0x140d5d76a) | the same for each quarter (0x14372980d, 0x1437297db) |
+| free | S = the sum over the tiles | the smaller of int(W) / 4 and r * r * 270 / 100, both whole; W = the sum over the quarters (0x14372995f to 0x14372999b) |
+| needed | `NeededAreaPercent` of N | `NeededArea` tiles |
+| productivity | S * 100 / N >= percent: 1; else least + (1 - least) * (S * 100 / N) / percent (0x140d5df04 to 0x140d5df31) | free >= needed: 1; else least + min((1 - least) * free / needed, 1) (0x143729ae4 to 0x143729b6e) |
+
+`least` is `MinProductivityFactor`; no asset of either game names it, and both exes then have 0 (0x142247187, 0x14292f189). The 270 is
+read from the exe at run time.
+CHECKED: every area of both games, the building alone on free ground: the lumberjack's hut of Anno 1800 (radius 9, 80 %) has 256
+tiles, 240 free and needs 204.8; the players' wiki says 205 of 240. All reach 100 % but the two of the mission "Uncle's island"
+(radius 3): 16 of 32 tiles, 83 %. Not looked at in a running game.
+Not counted by us: what only a map can say (water, another island, the wrong kind of ground, streets); items; and the beekeeper's own way
+in Anno 117 (`Beehive`, 0x1437286a4 to 0x1437289a7, not read), which may use tiles with certain things on them. For it those count
+as taken, so its number can be too low.
 
 The middle comes from the `BuildBlocker` of the .ifo: a building covers whole tiles, so the lines between tiles are where
 its corners are a whole number away. All 46 buildings give a clear answer. That the game sets them down like this is
