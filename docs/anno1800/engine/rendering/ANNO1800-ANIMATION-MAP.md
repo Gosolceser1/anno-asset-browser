@@ -17,6 +17,7 @@
 - [Held models and running clips (jobs 3 and 13, solved, 2026-12-26)](#held-models-and-running-clips-jobs-3-and-13-solved-2026-12-26)
 - [Several clips at once on one model (job 25, 2026-12-26, PROVEN in installed Anno 1800 exe)](#several-clips-at-once-on-one-model-job-25-2026-12-26-proven-in-installed-anno-1800-exe)
 - [Mixing joint rotations when one clip has no track (job 47, 2026-12-27, installed Anno 1800 exe, PROVEN)](#mixing-joint-rotations-when-one-clip-has-no-track-job-47-2026-12-27-installed-anno-1800-exe-proven)
+- [Job 106 (Anno 1800): which sequence a production building plays in which state (2026-12-28, installed `Anno1800.exe` raw `short`/`code` verified + subagent 106A, own checks 21:09-21:14)](#job-106-anno-1800-which-sequence-a-production-building-plays-in-which-state-2026-12-28-installed-anno1800exe-raw-shortcode-verified--subagent-106a-own-checks-2109-2114)
 <!-- contents: end -->
 
 Every kind of motion in the shipped data, the exe code that reads it, and what the viewer does with it. Sources: the
@@ -110,12 +111,16 @@ object {GUID, Looped, ModelID, SkeletonID, BoneID} 5,342; Type 2 condition windo
   when the player is not ready) is reached through `sub_141c59440` from 27 gameplay functions (buildings, units, quests).
   Object rebuild `sub_141e5f470` re-plays the previously active sequence from saved {id, time, speed} records (-1 = none).
   So a freshly created object plays **no sequence** until gameplay sets one (PROVEN for the paths above; the gameplay
-  state -> SequenceID mapping is NOT FOUND yet).
+  state -> SequenceID mapping is NOT FOUND yet). **Update 2026-12-28 (job 106):** for production buildings the state → SequenceID
+  mapping is now proven: `FeedbackController` chooser `0x140d57080` picks `work01` 3000 when `f[Factory7+0x1F4] > 0`
+  else `idle01` 1000 (Shipyard progress: `work03` 3002); see "Job 106" below. Other gameplay callers of `0x141c59440` remain leads.
 
 ## 3. Next
 
 0. Sequence player in the viewer: tick, event loop and the type 0/1 handlers are decoded; types 2 and 3
    (`sub_141dbc3a0`) and the gameplay state -> SequenceID mapping (the 27 callers of `sub_141c59440`) are next.
+   **Update 2026-12-28 (job 106):** production-building part done — `FeedbackController` `0x140d57080` + working flag
+   `Factory7+0x1F4 > 0`; the other 27 callers of `0x141c59440` are still open (leads).
 
 1. Field offsets of the ANIMATION_TRANSFORM config record (serializer `0x141c8da50`), then the reader of those
    offsets = the evaluator (rotation per second, oscillation, spring).
@@ -1344,3 +1349,264 @@ is marked as over; one that loops counts its rounds as time / length. (a) and (b
 - **`DisableEffects` (`cfg+0x28`):** one runtime read only in `0x141cbf5d0` at `0x141cbf6d3` (`80 79 28 00 cmp byte [rcx+28h],0`), after a node stays alive and only if `S.start < now`: sets layer flag `b[Z+0x48] |= 2` (`0x141cbf6d9 80 4E 48 02`), cleared each call entry (`0x141cbf5dc 80 61 48 FD`). Post-loop: if bit1 set skip adding frame delta to `Z+0x40`; else `Z+0x40 += i[A+0x3c]` (`0x141cbf6ea F6 46 48 02`, `0x141cbf70d 8B 41 3C`, `0x141cbf710 01 46 40`). So it **freezes the layer's effect clock `Z+0x40`** while any started active node has it set (per layer). The clock/flag reaches the shader as `EffectsEnabled = ~((b[Z+0x48]>>1)) & 1` at `0x141caade8..df3` in `0x141caa610` (day glow multiplies by it; `0x141caa610` also reads `byte[Z+0x40] != 0` as arg4 to `0x141c9b1e0`). It does **not** stop particles, conditions or type-3 sound records; the `b[Z+0x48] & 4` test at `0x141dbb9ea` that calls `0x141dbcb70` is bit2 (`4`) “effects initialised”, set by `0x141cc1b00` (`0x141cc1b37 80 4F 48 04`), cleared by `0x141cc1b90` (`0x141cc1bc7 80 67 48 FB`), not DisableEffects. *What it does:* pauses the layer effect clock and clears shader EffectsEnabled; *viewer:* day glow gate/config layer clock; *finds it again:* `80 79 28 00 74 04 80 4E 48 02` at `0x141cbf6d3..d9`, `8B 41 3C`/`01 46 40` at `0x141cbf70d..710`, `shr/shr/not/and` at `0x141caade8..df3`.
   - **Old text checked: `docs/shared/fixes/rendering-and-materials.md` L152-156 confirmed 2026-12-28 (one read `0x141cbf6d3`, freezes `Z+0x40`, EffectsEnabled bit16; no particle suppression); added distinction: bit 4 (`0x141dbb9ea`) is separate “effects initialised” flag `0x141cc1b00`, not DisableEffects.**
 - **Node speed/weight change helpers:** `0x141cc1810` sets node speed = arg3 × cfg.Speed and node flag bit2 (`0x141cc1852/1857`), recursing FILE layers; `0x141cc18d0` sets weight `+0x30` and flag bit3 (`0x141cc18ff/1903`). `0x141cc1a60` reports finished (bit1 of node flags) for a SequenceID on layer and mounted FILE children (`0x141cc1a87 F6 40 1C 02`); called from property getter `0x141cc7c70`.
+
+## Job 106 (Anno 1800): which sequence a production building plays in which state (2026-12-28, installed `Anno1800.exe` raw `short`/`code` verified + subagent 106A, own checks 21:09-21:14)
+
+**Short answer.** A production building has no per-state sequence table of its own: its mesh sequence is driven by the
+`FeedbackController` (`0x14B`) from one boolean **"working" = `f[Factory7+0x1F4] > 0`**. Working plays `work01` **3000**;
+everything else (idle, waiting for input, output full, no workers, paused, finished cycle waiting to start) gives
+`idle01` **1000**; a Shipyard with progress has one extra id `work03` **3002**. The `.fc` feedback track plays
+`FeedbackSequenceIDs[type]` with type Work `1` when working, else the asset's `DefaultFeedbackSequence` (usually Default
+`0`). Overrides (Riot, Cheer, LowProductivity, …) come from incidents/quests, not from production. `PauseMeshSequence`
+keeps the current sequence and only freezes it (speed 1.0 working / 0.0 not working).
+
+### (a) The function that picks the sequence, and the table
+
+- **Driver `0x140d56f70` (265 B) — "Is it working?".** *What it does:* gates host object `q[ctrl+8]`, track
+  `q[ctrl+0x30]`, `b[host+0x58]&1`, override `i[ctrl+0x28] == -2`; resolves the working property through `0x140c0fe70`
+  (tries component ids `0x301` Factory7, `0x315` Powerplant, `0x124` Monument, `0x306` HeatProvider, `0x2FD` BuffFactory,
+  with work-area fallback `0x140c1dce0`/`0x140885340`/`0x14088a570`), sets `i[ctrl+0x18] = -1` and calls
+  **`0x140d57080(ctrl, working)`** with `working = f[prop+0x1F4] > 0` (`0x140d5704e C7 47 18 FF FF FF FF`;
+  `0x140d57058 F3 0F 10 88 F4 01 00 00 movss xmm1,[rax+1F4h]`; `0x140d57063 0F 2F C8 comiss`; `0x140d57066 0F 97 C2 seta dl`;
+  `0x140d5706e` jumps to `0x140d57080`). Called from `0x140d55c10`, `0x140d569a0` (10 building ticks), `0x140d52cc0`,
+  `0x14088c330`, `0x140c16d20`. *Viewer:* not used (today `rust/app/src/plays.rs` `Names::preferred` picks its own
+  `["work01","idle01"]`, labelled INFERRED). *Finds again:* bytes `C7 47 18 FF FF FF FF` + `F3 0F 10 88 F4 01 00 00`
+  + `0F 2F C8 0F 97 C2` in one function.
+- **State chooser `0x140d57080(ctrl, working)` (469 B).** *What it does:* picks the planned feedback type and mesh
+  SequenceID and queues the change. Raw verified at `0x140d570d2..0x140d57237`; *viewer:* this rule replaces
+  `Names::preferred`; *finds again:* bytes `B9 A4 0E 00 00` / `BA 7C 0F 00 00` / `0F 45 CA` / `8B 2C 11` / `80 78 1B 00`,
+  calls `0x141c59670`, `0x141069650`, `0x140d567f0`, `0x14108b430`; constants `0xEA4`, `0xF7C`, `0xF84`, `0x4E4`,
+  `0x14550d868` (1.0f). Steps:
+  1. Asset settings = `0x14200ed90(host.asset)` (FeedbackController data `+0x12 PauseMeshSequence`, `+0x13
+     UpdateMeshSequence`, `+0x10 DefaultFeedbackSequence`, `+0x1B StopOldSequenceWhenStartingNewOne`).
+  2. **`PauseMeshSequence` (`+0x12`) != 0** (`0x140d570d2 80 78 12 00`): Mesh component `338` (`0x152`) must exist and
+     `i[Mesh+0x10] != -1`; calls `0x141c59670([0x1462d6d58], u16(player), i[Mesh+0x10], i[q[Mesh+0x18]], working ? 1.0 :
+     0.0)` (`0x140d57165`). **No sequence change, only its speed: 1.0 working, 0.0 not working.**
+  3. **Planned `FeedbackSequenceType`** = `working ? 1 : w[assetFC+0x10]` (`0x140d5716f..17f`).
+  4. **Mesh SequenceID** (`UpdateMeshSequence` `+0x13`, default 1): if 0 keep `i[ctrl+0x24]`; else `ecx = working ?
+     0xF7C : 0xEA4` (`0x140d57191 B9 A4 0E 00 00`, `0x140d57196 BA 7C 0F 00 00`, `0x140d5719E 0F 45 CA cmovne`), then
+     `seqId = i[[0x1462da328] + ecx]` (GlobalConfig object, asset 2001270 GlobalBalancing). **Shipyard exception**
+     (`host.vt3(0x128)`): if exists, not working, `q[Shipyard+0x28] != 0`, and
+     `(f[q[q[Shipyard+0x20]]+0x18] - f[q[q[Shipyard+0x20]]+0x14]) / f[q[q[Shipyard+0x20]]+0x18] > 0` →
+     `seqId = i[[0x1462da328] + 0xF84]` (`0x140d571e7 8B AA 84 0F 00 00`).
+  5. If `w[ctrl+0x2c] == plannedType && i[ctrl+0x24] == seqId && b[ctrl+0x39] != 0` do nothing; else lock thread byte
+     `+0x1570`, set `b[+0x39] = 1`, `i[+0x20] = 0x140d57620()` (random delay `0..20`, `((rng word * 21) >> 32)`),
+     `w[+0x2c] = plannedType`, `i[+0x24] = seqId` (`0x140d571ed..237`). *Note:* the random delay is 0..20 holder ticks;
+     the holder tick `0x140ccd830` decrements `+0x20` and calls apply `0x140d57260` when `<= 0` (`0x140ccd8b6..8c2`);
+     tick period UNKNOWN (100 ms INFERRED from the game's 100 ms tick, not a game value).
+- **Apply `0x140d57260(ctrl)` (955 B, only caller `0x140ccd830` at `0x140ccd8c2`; raw `short` verified `0x140d57260..57637`).** *What it does:* applies the planned state when the
+  countdown reaches 0; only caller `0x140ccd830`. Steps (raw `short` verified):
+  - If override `i[+0x28] != -2`: stores `i[+0x28] = i16(w[+0x2c])` and returns without visible change (`0x140d572ac..bf`).
+  - `stopOld = b[assetFC+0x1B]` (`0x140d572e9 80 78 1B 00`); if `i[+0x24] != 0` and Mesh: `0x141069650(Mesh, i[+0x24],
+    1.0)` (`0x140d57319`) sets Mesh `IdleSequenceID` and, if `CurrentSequenceID` was the old idle, switches current to it
+    (`0x1410696c0` → `0x141069150(player, id, now+100, 0, speed)`); looped start uses `now + 100 - rand(0, duration)` in
+    `0x141069cf0`, job 20. `now+100` = session clock `q[[thread+0x88]+0x1580]+0x508 + 0x64`.
+  - Feedback track: `0x140d567f0(ctrl, plannedType, stopOld)` (`0x140d57329`). If `stopOld` reset track via
+    `0x14f66e120` (`0x140d56837`); **`seq = i[[0x1462da328] + 0x4E4 + plannedType*4]`** (`0x140d56867`); time =
+    `q[session+0x508] + 0x64` if session clock else 0 (`0x140d56850..5d`); `0x140d56890(ctrl, seq, time)` starts it on
+    the `.fc` track (`track.vt+0x80`), stores `i[+0x18] = seq`, `i[+0x10] = time` (validated: ids 0..7 bitmask `0x91` or
+    in the track's `ValidSequenceIDs`).
+  - Modules and work-area objects: see (c).
+- **Work-area path / rail / channel object `WorkAreaPath` (`0x183`, render-object id at `+0x50`) — second sequence
+  rule:** `0x140d52710(prop, arg2, arg3)` (132 B) recomputes `f[+0x1F4] = 0x140d4e790(...)` and on a change
+  (threshold `1e-6` at `0x14550d424`) calls `arg1.vt45(arg1, v2, |t1 - f1|)` = slot 45 `+0x168` = `0x140d52c10`
+  (`0x140d5277e`), where `v2 = 1` iff the sign of `> 0` flipped. `0x140d52c10` → `0x140d52cc0` (566 B): finds the work
+  area's `WorkAreaPath` (`0x14200cb90`, work-area lookup, component `387`); if found, `i[+0x50] != -1`, `b[+0xa4] == 0`
+  (RuinState): if `f[Factory7+0x1F4] <= 0` (`comiss 0,xmm6; cmovae` at `0x140d52db6..b9`) choose `[0x1462da328]+0xEA4`
+  (idle01 1000) else `+0xF7C` (work01 3000) (`0x140d52da9..c3`), and start it on object index `i[WorkAreaPath+0x50]`:
+  `0x141c59440([0x1462d6d58], u16(playerId), i[+0x50], seqId, now+100, 1.0f, -1, 0xA6)` (`0x140d52e40`). *Viewer:* not
+  used. *Finds again:* `B9 7C 0F 00 00`, `B8 A4 0E 00 00`, `0F 57 C0`, `0F 2F C6`, `0F 43 C8`,
+  `mov rax,[1462DA328h]`, call `0x141c59440`.
+
+**State -> SequenceID table (all numbers from the exe/GlobalBalancing asset 2001270):**
+
+| state / condition | what is played | number and source |
+|---|---|---|
+| working: `f[Factory7+0x1F4] > 0` | mesh seq **work01**; `.fc` type **Work (1)** | **3000** = `i[[0x1462da328]+0xF7C]`; `SequenceIDs work01 3000` asset 2001270 GlobalBalancing (`about work01` confirmed 2026-12-28), SequenceType dataset Id 55 `work01` |
+| not working (any reason below) | mesh seq **idle01**; `.fc` asset `DefaultFeedbackSequence` (default 0 Default, 19 assets Work) | **1000** = `i[[0x1462da328]+0xEA4]`; `SequenceIDs idle01 1000`, SequenceType Id 1 |
+| Shipyard (0x128) present, not working, `[+0x28]!=0`, progress `(f[+0x18]-f[+0x14])/f[+0x18] > 0` | **work03** | **3002** = `i[[0x1462da328]+0xF84]`; `SequenceIDs work03 3002` (`about work03` confirmed), SequenceType Id 57 |
+| `PauseMeshSequence` (`+0x12`) nonzero | keep current Mesh seq id `Mesh+0x10`; speed `working ? 1.0 : 0.0` | `0x141c59670`; tag `PauseMeshSequence` |
+| `UpdateMeshSequence` (`+0x13`) = 0 | keep previous `ctrl+0x24` | tag, default 1; 4 assets set 0 |
+| `.fc` feedback loops | `FeedbackSequenceIDs[type]` | `i[[0x1462da328]+0x4E4+type*4]`; properties.xml defaults Work 1, LowProductivity 2, Cheer 3, Boosted 4, Riot 5, RiotSpecial01 6, RiotSpecial02 7, RiotSpecial03 8 (Default entry 0 stays 0; names table `0x145123a00`) |
+
+Note: global `0x1462da328` is the GlobalConfig runtime struct; its `+0xEA0` table is indexed by SequenceType enum
+(`i[GC+0xEA0+id*4]` at `0x141069d74`); `+0x4E4` is FeedbackSequenceIDs (index 0..8). Assets: asset 2001270
+GlobalBalancing, properties.xml lines 3553 and 3697, templates.xml GlobalConfig, datasets.xml DataSet 282 SequenceType.
+
+### (b) The production states, their fields and switches (runtime `Factory7`, property id `0x301`)
+
+Runtime object = component **Factory7** (property id `0x301`, name string `0x14511f8e8`, vtables `0x145122638`/
+`0x1451180d8`; ctor/init `0x140d47490`; asset data = **FactoryBase** component reader `0x14220e360`: `CycleTime`→`+0x40`,
+`IsMainFactory`, `FactoryInputs`, `FactoryOutputs`, `BaseProductivity`, `ProductivityTimeMultiplier`, `ProductivityPoints`,
+`OutputAmountFactor`, `WarehouseTransporterAsset`, `MissingConnectionInfolayer`; defaults properties.xml: CycleTime 30,
+BaseProductivity 100, ProductivityTimeMultiplier 5, ProductivityPoints 30, OutputAmountFactor 100). Offsets below are
+Factory7 instance fields (all PROVEN, raw `short` at `0x140d475..`):
+
+- `+0x130` u8 **InProgress** (save tag `InProgress`, default 0, `0x140d475c2`).
+- `+0x134` f32 **RemainingTime** ms (tag `RemainingTime`, default 0, `0x140d475c9`).
+- `+0x13C` f32 Productivity save block (tag `Productivity`, `0x140d4e8c0`), default 0.
+- `+0x1F4` f32 **CurrentProductivity** (tag `CurrentProductivity`), init `-1.0f` (`0x140d47677`), written only by
+  `0x140d52710` (`0x140d52756`) and `0x140d48fd0` case 1 (`0x140d49024` from `0x140d4e790`). **This is the value the
+  sequence picker tests `> 0`.**
+- `+0x1F8` i64 **cycle time ms** (`0x140d50ad0` at `0x140d50b62`): `int(float(i[CycleTime]+0x40) * 1000)`, else
+  `0x7FFFFFFFFFFFFFFF` if asset absent. Debug text `0x140d48170` prints `Production State:` → `Idle` when `+0x130==0`,
+  else `floor((q[+0x1F8]-f[+0x134])/q[+0x1F8]*100)%`.
+- `+0x148..+0x150` vector of 8-byte **inputs** `{productId, amount}` (copied from FactoryBase inputs by `0x140d50cd0`);
+  `+0x168` i32 **output product**, `+0x16C` i32 **output amount** (`0x140d50e00` from FactoryBase outputs).
+- `+0x200` u8 **paused/blocked**; `+0x201` u8 (bit probe of Pausable flags); `+0x203` u8 `(Pausable+0x10 >> 10) & 1`;
+  writer `0x140d49560`. `+0x202` u8 **waiting for inputs / incident-blocked**; written each tick `0x140d49a10`
+  (`0x140d49ac4`=1, `0x140d49acd`=0). `+0x204` i32 workforce/condition id (`0x140d50280`); `+0x208` u8 **working
+  conditions satisfied** (writer `0x140d50280`: `0x140d50338/373/3f0/407`).
+- `+0x218` has Monument(0x124), `+0x219` has Powerplant(0x315), `+0x21A` = `0x140c208e0(host)`, `+0x21B` has
+  HeatProvider(0x306), `+0x21C` has BuffFactory(0x2FD), `+0x21D` has prop 762, `+0x21E` asset bool
+  (`0x142029c90+0x14`), `+0x21F` per-terrain-type flag from table `[0x1462da320]+0x11bb+type` — all set in
+  `0x140d50ad0` (`0x140d50bc2..0x140d50cbc`).
+- Factors `+0x1D0..+0x1F0` computed each tick by `0x140d523b0` (called at `0x140d49ad7`): base `+0x1EC =
+  float(0x14220e270(FactoryBase))/100` (`0x140d50ba2`), `+0x1D4` island factor `0x140d50550`, `+0x1D8` component 768
+  bonus, `+0x1DC` `0x140d4b620`, `+0x1E0` main-module bonus `float(min(i[+0x50], 0x14108e6d0(prop291))) * f[asset+0xa4]/
+  limit/100` (`0x140d52506`), `+0x1E4` condition factor from comp 772 (`1` if null; `0` if `i[+0x20]>i[+0x1c]`; `-1` if
+  `host+0x58&1 == 0`; else `f[+0x18]`), `+0x1E8` = `0x1410632c0(comp 779)` × asset factor `0x14202b790` (default 1), and
+  **`f[+0x1F0] = max(0, ((f[+0x1D4] + f[+0x1EC] + f[+0x1D0]) + f[+0x1D8] + f[+0x1E0]) * f[+0x1DC] * f[+0x1E4])`**
+  (`0x140d5267b`).
+- **Productivity formula `0x140d4e790(arg1, arg2, arg3)` (297 B)** (raw `short` confirmed; called from `0x140d52710`,
+  `0x140d48fd0` case 1, `0x141b2b470`):
+  ```
+  if b[+0x21F] != 0: return 1.0                       // 0x140d4e7a0
+  s = ([[0x1462d5b88]+0x28]+0x93 byte) if 0x1462d5b88 not 0/8 else 0
+  v1 = s
+  if (b[+0x130] == 0 && arg2 == 0): return 0.0        // not InProgress (tick passes arg2=0)
+  if (b[+0x200] != 0 && arg2 == 0): return 0.0        // paused
+  if b[+0x208] == 0: return 0.0                       // workforce/conditions missing
+  p = f[+0x1F0] * f[+0x1E8]                           // 0x140d4e818
+  if s == 0:
+      if b[+0x203] == 0 and host.vt3(773) != 0:       // 0x140d4e820..6e
+          p *= (f[0x14202a790(asset)+0x14] or 1.0)
+  if q[+0x228] != 0:                                  // incident/production effect
+      r4 = 0x14022e6e0(q[+0x228]); if r4 != 0 or u8(r4)==b[+0x130]: p *= float(r4)
+  if q[+0x230] != 0: p *= f[q[+0x230]+4]
+  return p
+  ```
+  Range: `p >= 0` (`+0x1F0` clamped to `max(0, ·)` before returning; `+0x1E8`, `+0x1DC`, `+0x1E4` can drive it to 0);
+  all factors are unitless productivity factors, `1.0` = 100 %.
+- **Tick `0x140d49a10` (646 B; called from `0x140ccd750`, `0x140d152c0`, `0x1410aa9e0`).** *What it does:* Factory7
+  per-tick production update (`0x140d49a26` host gate `host+0x58 & 1`, skip if `0x140c1d550(host)==8`). Steps:
+  1. **Input check → `+0x202`**: loops inputs `+0x148..+0x150`; per entry queries
+     `(LogisticNode(0x30A)+0x18).vt11(&home_8, productId, 48)`; if `home_8 < amount` → `+0x202 = 1`
+     (`0x140d49ac4`); also `+0x202 = 1` if `q[+0x228]` and `0x14022e6d0(q[+0x228]) > 0`; else 0 (`0x140d49acd`).
+  2. `0x140d523b0(arg1)` recomputes factors `+0x1D0..+0x1F0`.
+  3. `0x140d52710(arg1, 0)` recomputes `+0x1F4` via `0x140d4e790`; if changed (or sign flipped) calls `vt45` →
+     `0x140d52c10` → rail sequence update (see (a)).
+  4. **Cycle countdown**: if `+0x130 != 0` and `|f[+0x1F4]| >= 1e-6` (`0x140d49b13`, constant `9.99999997e-07` at
+     `0x14550d424`): `t3 = f[+0x1F4] * 100` (ms per tick; constant 100 at `0x14550dde8`); `f[+0x134] -= t3`
+     (`0x140d49b2c`); if `f[+0x134] <= 0` → call `arg1.vt44(arg1, ...)` (`0x140d49b3c`) = slot 44 `+0x160` =
+     **`0x140d527a0` (OnProductionFinish)**.
+  5. `0x140d4c5d0` (TryStartDelivery), `arg1.vt42` (slot 42 `+0x150` = `0x140d54560`), pending-rate list `+0x110..+0x118`
+     update, `0x140d4e2c0` if `+0x202`, `vt47` (`0x140d4e500`), `0x140d533d0` (transport scheduling: goods/min =
+     `60000 / f[+0x1F8] * i[output amount] * f[+0x1F0]` at `0x140d5347d`/`0x140d53591`, constant 60000 at
+     `0x14550dfc4`), `vt48` (`0x140d505c0`), `0x140d54560`, `0x14022db60`/`0x140d55110` for `+0x228`/`+0x230`.
+- **Start of cycle `0x140d521e0` (454 B, vtable slot 43 `+0x158`)**: calls `vt19` for each scheduled job in
+  `+0x148..+0x150`, then **`b[+0x130] = 1`** (`0x140d52377`) and **`f[+0x134] = float(q[+0x1F8])`** (`0x140d5238a`).
+  Called directly from `0x141091620` (Monument phase check `i[+0x238] < i[asset+0x18]`) and via `vt43` from
+  **`0x140d52130` (TryStartNextCycle, slot 42 `+0x150`)**: returns if `+0x130 != 0`; if (`+0x202 != 0` and session byte
+  `+0x93 == 0`) return; if `+0x200 != 0` return; if `+0x21A != 0` return; if `i[+0x168] != 0` (output product):
+  `r1 = 0x140d4c2c0(arg1,...)`; if `r1 != 0 && session byte +0x93 == 0` return (output full); else `vt43` starts.
+  `0x140d4c2c0` (217 B): with `+0x168==0` returns 0; queries output storage via `(LogisticNode+0x18).vt15(..., i[+0x168],
+  47)` (or through `vt8` sub-object when asset component `+0x8c != 0`) and returns `value <= 0` (no room / full). Else (no
+  output id): requires one of `+0x218/+0x219/+0x21B/+0x21C`, then checks `0x140d4c2c0` and session byte, then starts.
+- **Finish of cycle `0x140d527a0` (1133 B, slot 44 `+0x160`)**: clears `b[+0x130] = 0` (`0x140d527c2`), builds event list
+  from `i[+0x168]/i[+0x16c]`, calls `vt42` (`0x140d52130`), `0x140d51070`/`0x140d53ba0`, incident sync (`+0x228`), then
+  `host.vt3(772)` flag `+0x24=1` if `i[+0x20]==0`.
+- **Remaining writers:** `0x140d49560` (350 B; called from `0x140d48cb0`, `0x140d48fd0` cases 2/4/5/7, `0x140d49160`,
+  `0x14108fdf0`): reads Pausable `0x15B` (`347`) and session byte `+0x93`, writes `+0x200/+0x201/+0x203`
+  (`0x140d49602/60c/631/63f`); normal session (`+0x93==0`): `+0x200 = 1` unless `+0x21E != 0` or
+  `0x1410a6870(Pausable) != 0`; `+0x203 = (i[Pausable+0x10] >> 10) & 1`; special session (`+0x93 != 0`): `+0x200` =
+  bit-test of a 2-dword list against `Pausable+0x10`, `+0x203 = 0`, `+0x201` = another bit-test. `0x140d50280` (404 B):
+  writes `+0x204` (asset property `0x14202a390` `i[+0x10]`, default 0) and `+0x208` = 1 if `+0x218..+0x21C` or `+0x93 != 0`
+  or `+0x204 == 0` or `0x140b0eec0(playerArea, +0x204) != 0` or an UpgradeList `0x34E` (`846`) entry has `i[+0x14] ==
+  +0x204`, else 0. `0x140d48cb0(arg1, arg2)` reset/rebuild (arg2==0 clears `+0x130/+0x134/+0x13C` at `0x140d48cce..dbb`,
+  then `0x140d50ad0`, `0x140d50280`, `0x140d50cd0`, `0x140d50e00`, `0x140d50e70`, `0x140d49560`, `+0x209=1`);
+  `0x140d48fd0(arg1, op, ...)` slot 2 dispatch ops 1..8 (1 recompute productivity; 2/4/5 full rebuild; 7 `0x140d49560`).
+
+**The states in plain terms:**
+
+1. **Working** — `InProgress` (`+0x130`)=1, not paused (`+0x200`=0), conditions ok (`+0x208`=1) and `max(0, f[+0x1F0] *
+   f[+0x1E8] * …) > 0` → `+0x1F4 > 0` → `work01` 3000; feedback type Work 1. Time progresses `RemainingTime -=
+   100 * CurrentProductivity` ms per tick.
+2. **Idle / not in a cycle** — `+0x130 == 0` → `0x140d4e790` returns 0 → `idle01` 1000.
+3. **Waiting for input** — `+0x202 = 1` (input stock query type 48 < required amount, or `q[+0x228]` incident factor > 0):
+   blocks start (`0x140d52130`); once a cycle ended the building stays `idle01`. Mid-cycle it does not zero `+0x1F4`
+   (`0x140d4e790` never reads `+0x202`).
+4. **Output full** — `0x140d4c2c0` true (output storage room/query type 47 <= 0): blocks start; building stays `idle01`.
+5. **No workers / working conditions missing** — `+0x208 == 0` (from `0x140d50280`): `0x140d4e790` returns 0 → `idle01`.
+6. **Paused** — `+0x200 != 0` (from Pausable `0x15B` via `0x140d49560`): productivity 0 → `idle01`; start blocked.
+7. **Special/non-worker types** — `+0x218..+0x21C` (Monument, Powerplant, `0x140c208e0`, HeatProvider, BuffFactory) skip
+   workforce/delivery gates; `+0x21F != 0` forces productivity 1.0 (`0x140d4e790` first test; table
+   `[0x1462da320]+0x11bb+type`).
+8. **Override / event states** — `FeedbackController +0x28 != -2` (set by `IIncident::AddBuilding` `0x140aba110`,
+   scripted state machine `0x140de6d50` → LowProductivity 2, quest action `0x141543cd0`/`0x14154ba60`, item socket
+   `0x1402edd00`, console `0x141600d90`; cleared by `0x140d56920`): `0x140d57260` only records the planned type and does
+   not switch the visible sequence; `.fc` track plays NonDefault types only when set as override or by incident.
+9. **Shipyard progress** — `Shipyard` property `0x128` present, not working, `[+0x28]!=0`, progress fraction > 0 →
+   `work03` 3002.
+10. **`PauseMeshSequence`** — sequence unchanged, speed 1.0 working / 0.0 stopped (`0x141c59670`).
+
+**UNKNOWN (b):** semantics of session byte `[q[0x1462d5b88]+0x28]+0x93` (uses proven: bypasses pause/input/output/worker
+gates and picks the `+0x200` test branch); exact names of numeric properties 762 (0x2FA), `0x14202a390` (workforce?),
+773 (0x305), 768, 779, 772, 778, 846 (UpgradeList); exact semantics of LogisticNode `vt15(...,47)` / `vt13` (full when
+value <= 0 INFERRED); holder tick period for the random 0..20 delay (100 ms INFERRED); meaning/writer of `+0x210` retry
+timer (300000 ms set in `0x140d546f0`, decremented in `0x140d54560` calling `0x140d54780`).
+
+### (c) What a module (a field, a pump) plays with its owner (own piece of job 106; raw `short` at 21:12-21:14)
+
+The owner's FeedbackController apply `0x140d57260` propagates the owner's new sequence/working state to two sets of
+child objects: **modules** (`ModuleOwner`, property `0x123` = 291) and **work-area objects** (fields and the objects
+standing in the work area). All three rules are proven in the installed exe:
+
+1. **Modules of `ModuleOwner` (0x123): `0x14108b430(owner, seqId, plannedType, slot)` (424 B).** Called from apply at
+   `0x140d57362` (flag `b[ctrl+0x3a] != 0`: loop slots `v7 = 1..15`, `0x140d57350..36c`) or `0x140d57380` (one call with
+   `slot = 0xffffffff` = all slots). *What it does:* walks the owner's module vector `q[owner+0x10]..q[owner+0x18]`,
+   resolves each module object with `0x14088a570(area, modulePtr, 33)` (`0x14108b50a`), reads the module asset
+   `0x14200b790(moduleObj+0x18)` (`0x14108b51f`): if `slot != 0xffff` the module's asset word `+0x14` must equal `slot`
+   (`0x14108b533`). Then:
+   - **Skip if it has its own working property** `0x140c0fe70(moduleObj) != 0` (`0x14108b538..540`). Such a module (one
+     of the working-component ids tested by `0x140c0fe70`) chooses its own state through `0x140d56f70`; the owner does
+     not overwrite it.
+   - **Skip if it has no Mesh** `component 338` (`0x14108b550..559`).
+   - **Has its own FeedbackController `331`** (`0x14108b56d`): recurse **`0x140d57080(childCtrl, plannedType == 1)`**
+     (`0x14108b584`), i.e. the module's controller runs the same working/idle chooser with `working = (owner's planned
+     type == 1)`: the module's own `DefaultFeedbackSequence`, `PauseMeshSequence`, `UpdateMeshSequence`,
+     `StopOldSequenceWhenStartingNewOne` and its own `.fc` track are used, with the owner's working flag.
+   - **Has no FeedbackController**: `0x14108b599 0x141069650(childMesh, ownerSeqId, 1.0)` — the module's own Mesh gets
+     the **owner's Mesh SequenceID** (`i[ctrl+0x24]`: `3000 work01`, `1000 idle01` or `3002 work03`), i.e. a module
+     without its own controller plays exactly the owner's sequence (and `0x141069650` sets the module Mesh's
+     `IdleSequenceID` and switches its current sequence if it was the old idle).
+   *Meaning for a field/pump:* a module with a Mesh only mirrors the owner's `work01`/`idle01`; a module with its own
+   FeedbackController (and no working property of its own) runs its own feedback logic on the owner's working flag; a
+   module that is itself a working component (has its own Factory7/…, e.g. an independent producer like a pump-line
+   working property) is left to its own driver. *Viewer:* not used (no module play in `rust/files` or `rust/app` today).
+   *Finds again:* `0x14108b430` called at `0x140d57362`/`0x140d57380`; bytes around `0x14108b584` (`E8 ...` call
+   `0x140d57080`) and `0x14108b599` (`E8 ...` call `0x141069650`); `0x14200b790` asset read at `0x14108b51f`.
+2. **Work-area objects (fields etc.) in the apply `0x140d57385..0x140d57595`.** *What it does:* after modules, `0x140d57260`
+   gets `0x140231d10()` → `0x140232620()`, `0x14026b970(r6, &home_10, q[q[owner]+0x28])`, object list through
+   `0x140c21ee0(q[thread+0x558], home_10)` (`0x140d57385..3f8`); for each placed object `0x14088a570(r7, q[v+0x1c], 1)`
+   (`0x140d5742d`) it checks the owner association (instance id compare `0x140d5748c`), resolves its work-area path
+   `0x14200cb90` (`0x140d5749b`) and matches `s_78`. For each matching object:
+   - if it has Mesh `338` and owner seqId `i[ctrl+0x24] != 0`: **`0x141069650(objMesh, ownerSeqId, 1.0)`**
+     (`0x140d574f8`) — the field object plays the owner's Mesh sequence (`work01`/`idle01`/`work03`);
+   - if it has FeedbackController `331`: lock thread `+0x1570`, **`0x140d56890(objCtrl, i[[0x1462da328] + plannedType*4 +
+     0x4e4], time)`** (`0x140d57564`) — the field's controller plays **`FeedbackSequenceIDs[plannedType]`** (type 1 = 1
+     Work when owner works, or the owner's planned type such as 2/3/… overrides) at session time `q[session+0x508]+
+     0x64` or 0. *Viewer:* not used. *Finds again:* calls at `0x140d574f8` (`0x141069650`) and `0x140d57564`
+     (`0x140d56890` with global `0x1462da328` + `0x4e4`).
+3. **`WorkAreaPath` object (mine rail / channel, property `0x183`):** the separate `0x140d52710`/`0x140d52cc0` path in (a)
+   drives the object at index `i[WorkAreaPath+0x50]` directly from `f[Factory7+0x1F4] > 0` (idle01 1000 / work01 3000) via
+   `0x141c59440`, independent of the ModuleOwner list. *Viewer:* not used. *Finds again:* as in (a) "Work-area path".
+4. **No second work-area loop was found in 1800's apply** (the 117 apply `0x143726370` has a second loop `0x1437265a4..`
+   in its own exe, job 107; do not carry it into 1800). The 1800 propagation is the two paths above plus `0x14108b430`.
+
+**Summary for the viewer builder:** on a production building, take `working = f[Factory7+0x1F4] > 0`; play
+`work01` 3000 / `idle01` 1000 (shipyard `work03` 3002 when progress > 0); a Mesh-only module shows the same sequence
+number as the owner; a module with its own FeedbackController runs the chooser (same working flag); a module with its own
+working property is independent; fields in the work area get the same owner sequence number through `0x141069650` and
+`FeedbackSequenceIDs[type]` on their controllers. *Not checked:* no game frame was observed; `rust/app/src/plays.rs`
+still plays `work01` then `idle01` unconditionally today (viewer change not done by DeepSeek).

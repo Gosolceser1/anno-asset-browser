@@ -213,8 +213,8 @@ pub mod tests {
         Step { building: named(guid, name), look: Some(format!("data/{name}.cfg")), from }
     }
 
-    /// By tier: Farmers (Road, which has no file; Bread: Bakery <- Mill <- Farm, helped by a Silo; Harbour
-    /// (Pier)). Ornaments: nothing.
+    /// By tier: Farmers (Road, which has no file; Bread: Bakery <- Mill <- Farm, helped by a
+    /// Silo; Harbour (Pier)). Ornaments: nothing.
     pub fn small() -> Vec<Branch> {
         let of = |own: Named, kind| Entries { own, kind };
         let farm = step(5, "Farm", Vec::new());

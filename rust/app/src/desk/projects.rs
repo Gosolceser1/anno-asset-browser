@@ -68,6 +68,7 @@ impl State {
             starts: None,
             stands: Vec::new(),
             is_wider: false,
+            with: super::farms::With::of(&self.now.get().wishes),
         });
     }
 

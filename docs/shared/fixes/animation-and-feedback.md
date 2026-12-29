@@ -697,6 +697,14 @@ All addresses are the installed `Anno117.exe` below `0x1478ed000` unless marked 
 
 ## The lumberjack's trees, Anno 1800 (job 100, 2026-12-28, installed exe raw `code`/`bytes` verified)
 
+**confirmed 2026-12-28 by drawing (D9), read again with `code` in the installed exe**, and used by `rust/files/src/planted_1800.rs` (numbers read at run time) and `rust/app/src/areas.rs`
+(`--area`: one sees the building in its wood). Found again by the instruction bytes in that file. A tile is its corner (x, z), whole numbers; the hash is of 32 bits and overflows, all shifts to the right without sign:
+- **Which tiles** (0x140d5dc4b to 0x140d5dca5, in the function that counts the ground of the building): `h = seed * 45247 + (x << 16) + z; h += ~(h << 15); h ^= h >> 10; h *= 9; h ^= h >> 6; h += ~(h << 11); h ^= h >> 16`;
+  a tree if `h % 100 < PlantPercent`. The seed is read at +0x94 of an object of the session; which file gives it: UNKNOWN, ours is 0.
+- **Where on the tile** (0x1408d642b): `X = x + 0.1 + 0.8 * frac(x * z * 0.1234)`, `Z = z + 0.1 + 0.8 * frac(x * z * 0.4321)`; so 0.1 to 0.9 of the tile.
+- **Which look, turn and size** (0x1408d4e50): each look of the asset as likely as another; turned about its height by 0 to 2 pi (0x1408d503d); 0.75 to 1 of its size for one that stands there already (0x1408d5113), 0 for one just planted.
+- Ours alone: the building stands on tile 200, 200, no tree on its own plot, no slopes. Anno 117: not decoded; there only the area is marked.
+
 confirmed 2026-12-28 by `checks`, read again in today's exe:
 - 0x1408d4e50 sets one tree down: a look by chance, scale 0 when it was just planted, else by chance from 0.75 to 1 (0x1408d5126).
 - 0x141e93420 lets a felled tree fall: angle = 90 degrees * min(1, 0.0000005 * ms^2), so it lies after 1,414 ms, toward a side by chance; after 2,000 ms this is over.
@@ -775,6 +783,17 @@ confirmed 2026-12-28 by `checks`, read again in today's exe:
 **Update to (d) — feedback request details (2026-12-28, raw `code`/`short` verified):** Worker's feedback starter `0x140d613f0` (called from `TickWorkerSimple 0x140d5f820` at `0x140d5fafc`/`0x140d6038e`): reads the building's `FreeAreaProductivity` `r1` via `0x14202a690` (`0x140d61452`); flags `arg4`/`arg5` (from worker/property bytes `b[+0x1d]` etc.) and `b[r1+0x3c]`, `b[r1+0x3f]` choose mode `v2` (1 or 2) and can return early. Mode 1 looks the target tile up in `RegrowManager` GrowingMap `0x1402371f0(r2+0x40,&node,{x,z})` at `0x140d614e5` and **skips feedback if the tile's tree is still growing** (`arg3 < start+duration`; `0x140d61500 jl 0x140d61564`). Otherwise `0x140d6150f call 0x1408f6e40` selects the building's feedback definition by `w[owner+0x2c]` → `r3`, `0x140d6152b call 0x140ed8b60(q[r3+0x98], i[q[r3+0x98]+0xbc])` resolves the feedback actor object from the session map (chosen unit id at `session+0xbc`), and `0x140d6155e call 0x140c03930(actor, owner, path, startTime = q[r1+0x30]/2 + arg3, param i[r1+0x10], mode v2)` queues a 64-byte record into actor vector `+0xe0/+0xe8` (`0x140c03ad1 movups [rdx],xmm0`, `0x140c03aef add qword [rdi+0E8h],40h`) after gate `0x140bf44f0` (`0x140c0394c`). *Viewer:* starts the farm worker animation only when a tile has a tree and (mode 1) its GrowingMap record is finished; route timing `startTime = CutTreeTime/2 + arg3`. *Finds again:* `0x140d61500`/`0x140d6150f`/`0x140d6152b`/`0x140d6155e`, `0x140c03ad1`/`0x140c03aef`. Exact feedback actor id/class produced by `0x1408f6e40`/session map is still UNKNOWN (it depends on building feedback data `w[owner+0x2c]`).
 
 ## The woodcutter's trees, Anno 117 (job 103, 2026-12-28, installed exe raw `code`/`bytes` verified)
+
+**confirmed 2026-12-28 by `checks`**, read again in today's exe: which tiles get a tree (0x14412d3d2 to 0x14412d4f5, with the test of
+all four quarters 0x14372b0b0), what posts the filling (0x14ff42afe to 0x14ff42b5e) and its way to the planter (0x143d1e538 to
+0x143d1e59d); the place on the tile (0x142ccbb7a to 0x142ccbbf4); the Forest asset (0x142ccbae0) and its place in the table
+(0x1427cbb32 to 0x1427cbb46); the turn (0x142ccbc50); the size with its growing (0x142ccbe88 to 0x142ccbeb6, 0x142ccbf55,
+0x142ccaf59 to 0x142ccaf7e); the start of the growing (0x142ccb309 to 0x142ccb373); the painter's hash (0x142d3b320 to 0x142d3b384).
+**WRONG, 2026-12-28, in (a):** the jump at 0x142d0110b (`ja`) is taken when r*r is LARGER than x*x + z*z, so for a tile inside the
+circle: it goes to 0x142d01703, which writes all four quarters. Tiles whose middle lies outside go on to the test of each quarter.
+NOT read again: the test of each quarter, what blocks a quarter and the share with neighbours (0x143728bc0), the height of the
+ground, the choice of the variation (0x1482f3710) and the spawn command. For us: a full-grown tree has size 1, no random size as in
+Anno 1800.
 
 **Answer in short.** **WRONG, 2026-12-28 (job 103):** the *Known* lead that Anno 117's work area uses Region
 `PlantPercent` (80) and the tile hash is not how the work area fills. In Anno 117 the trees of a work area

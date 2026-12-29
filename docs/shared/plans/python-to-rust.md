@@ -1930,6 +1930,8 @@ full stop. Changed for that, and other than in Python:
 | Help | the manual is the README beside the app | the manual's page on GitHub, "Report a problem", "Download the newest version" (W13) |
 | The bar under the picture | Play or pause alone; one step only by the keys Left and Right | also a button for one step on, that holds there (W17) |
 | The asset list | one list of all assets | also "Build menu": the region, its tiers and categories, and the production chains, as `anno_files::build_menu` reads them (W16) |
+| View | nothing about what belongs to a building | also "Fields and modules" and "Work area and trees", grey with the reason where a building has none (W15, W18) |
+| Info | only the lines of the entry (GUID, Template, ...) are copied by a click | also the facts above them, as on the card (W19) |
 
 ## The list of keys and the settings (2026-12-27)
 

@@ -11,7 +11,7 @@ use super::blender::What as Gives;
 use super::checks::Task;
 use super::does::{Does, Page};
 use super::extract::Act;
-use super::farms::Known;
+use super::farms::{Ground, Known};
 use super::look::THEMES;
 use super::popup::Line;
 use super::scenes;
@@ -62,6 +62,8 @@ pub struct Now {
     pub which: Option<Which>,
     /// Whether the game ships it with its fields and modules.
     pub farm: Known,
+    /// Whether it has ground that it works on.
+    pub ground: Ground,
     pub wishes: Wishes,
 }
 
@@ -77,6 +79,21 @@ fn sees(text: &str, key: &'static str, is_on: bool, own: Sees) -> Line {
 
 fn turns(text: &str, key: &'static str, is_on: bool, own: fn(bool) -> Sees) -> Line {
     Line::switch(text, key, is_on, Does::Sees(own(!is_on)))
+}
+
+/// A switch for what stands beside a building; grey, with the reason, where it has none. What is on
+/// can be switched off there too.
+fn beside(
+    text: &str,
+    why_not: Option<&'static str>,
+    lacks: &'static str,
+    is_on: bool,
+    own: fn(bool) -> Sees,
+) -> Line {
+    match why_not {
+        Some(why) if !is_on => Line::new(text, why, Does::NotNow),
+        why => turns(text, why.unwrap_or(lacks), is_on, own),
+    }
 }
 
 fn through(text: &str, key: &'static str, is: bool, is_next: bool) -> Line {
@@ -103,6 +120,7 @@ fn star(now: Now) -> Line {
 }
 
 const MODULES: &str = "Fields and modules";
+const AREA: &str = "Work area and trees";
 
 fn surprise(now: Now) -> Line {
     let is_on = now.wishes.surprises;
@@ -380,10 +398,8 @@ pub fn view(
         } else {
             Line::new("Ground height", "", Does::NotNow)
         },
-        match now.farm.why_not() {
-            None => turns(MODULES, "", own.modules, Sees::Modules),
-            Some(why) => Line::new(MODULES, why, Does::NotNow),
-        },
+        beside(MODULES, now.farm.why_not(), "", own.modules, Sees::Modules),
+        beside(AREA, now.ground.why_not(), now.ground.lacks(), own.area, Sees::Area),
         // What is on can be switched off, also where nothing can be opened.
         only(
             now.has_mesh || now.has_object && now.is_exploded,
@@ -531,9 +547,20 @@ mod tests {
         let of =
             |farm| view(Now { farm, ..Now::default() }, vec![], &Picked::default(), [false; 4]);
         assert!(!grey(&of(Known::Shipped)).contains(&MODULES));
-        for own in [Known::Nothing, Known::Asked, Known::NoLayout, Known::NoModules] {
+        for own in [Known::Nothing, Known::Asked, Known::NoLayout, Known::OnlyBorders] {
             assert!(grey(&of(own)).contains(&MODULES));
         }
+        let of = |ground, area| {
+            let mut wishes = Wishes::default();
+            wishes.take(Sees::Area(area));
+            let now = Now { ground, wishes, ..Now::default() };
+            view(now, vec![], &Picked::default(), [false; 4])
+        };
+        for own in [Ground::Nothing, Ground::Asked, Ground::HasNone, Ground::Unread] {
+            assert!(grey(&of(own, false)).contains(&AREA));
+            assert!(!grey(&of(own, true)).contains(&AREA)); // it can be switched off
+        }
+        assert!(!grey(&of(Ground::Bare, false)).contains(&AREA));
     }
 
     #[test]
