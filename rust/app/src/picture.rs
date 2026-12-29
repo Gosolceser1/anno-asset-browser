@@ -28,7 +28,7 @@ use anno_effects::shape::{Block, Pose};
 use anno_effects::stone::{self, Stone};
 use anno_effects::thud::Thud;
 use anno_files::game::Which;
-use anno_files::markers::Markers;
+use anno_files::markers::{BUILDS, Markers};
 use anno_render::behind::Behind;
 use anno_render::build_grid::{BuildGrid, Laid};
 use anno_render::depth_blur::DepthBlur;
@@ -122,6 +122,29 @@ fn framed(block: &Block, flown: &[[f64; 3]]) -> Block {
         found.high[axis] = found.high[axis].max(high);
     }
     found
+}
+
+/// OURS: tiles past a scene of several objects until its grid is gone.
+const PAST: f64 = 6.0;
+
+/// Let the *grid* lie under all of a scene. Its colours and lines are the game's; how far it goes
+/// is ours, since no game builds so many at once. The plots of so many have too many corners to be
+/// known (`ground::plot`), so it goes by the *block* of all, and its tiles begin at a *corner* of
+/// what stands on them: the edges of a building of 5 by 5 lie half a tile beside its middle.
+fn under_all(grid: &mut Laid, block: &Block, corner: Option<[f64; 2]>) {
+    grid.start = corner.unwrap_or(grid.start);
+    let [x, _, z] = block.middle();
+    grid.middle = [x, z];
+    let reach = (0.5 * (block.high[0] - block.low[0])).hypot(0.5 * (block.high[2] - block.low[2]));
+    (grid.grid.radius, grid.grid.fade) = (reach + PAST, [reach, reach + PAST]);
+}
+
+/// The lowest x and z of the first of the *outlines*, on that *side* of the mirror: they come in the
+/// order of the objects, and the first building stands square. Not of all: a module of Anno 117 can
+/// be turned by an eighth, and then its corner is on no line. None: without any.
+fn corner_of<'a>(mut outlines: impl Iterator<Item = &'a Outline>, side: f64) -> Option<[f64; 2]> {
+    let points = outlines.next()?.iter().map(|&[x, z]| [side * x, z]);
+    points.reduce(|own, [x, z]| [own[0].min(x), own[1].min(z)])
 }
 
 /// The camera with that *yaw* before the model, as it is seen when it opens.
@@ -359,11 +382,15 @@ impl Scene {
         let plot = std::mem::take(&mut model.plot);
         let area = std::mem::take(&mut model.area);
         let of_grid = model.grid.take();
-        let grid = of_grid.as_ref().and_then(|own| laid_grid::laid(own, &plot, model.reach));
+        let mut grid = of_grid.as_ref().and_then(|own| laid_grid::laid(own, &plot, model.reach));
         let ground = model.plays.picks.height();
         let side = if model.which.is_some_and(is_mirrored) { -1.0 } else { 1.0 };
         let ifo = Arc::clone(&model.plays.markers);
         let signs = Arc::clone(&model.plays.signs);
+        if model.plays.stands.len() > 1 {
+            let corner = corner_of(ifo.of_kind(BUILDS), side);
+            grid.iter_mut().for_each(|own| under_all(own, &block, corner));
+        }
         let markers = ifo_lines::lines(&ifo, side, None);
         opening_times::took("explosions, walls");
         // Both look at every triangle.
@@ -620,6 +647,7 @@ impl Scene {
         // In slow motion all that moves by itself is as slow as the pieces.
         let pace = self.show.as_ref().map_or(1.0, |own| own.runs(own.gone(now)));
         let pace = if self.rests { 0.0 } else { pace * f64::from(self.wishes.pace) / 100.0 };
+        self.model.pace = pace;
         if self.clouds.is_empty() {
             self.takes_wind();
         }
@@ -801,5 +829,21 @@ impl Scene {
         let room = |own: usize| Some((own, self.follows.room(own, self.model.stood())?));
         let rooms = wanted.into_iter().flatten().filter_map(room).collect();
         self.opening.follows(&self.pieces.split, rooms, &mut self.camera);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::corner_of;
+
+    #[test]
+    fn the_tiles_of_a_scene_begin_at_a_corner_of_what_is_built() {
+        let odd = vec![[-2.5, -2.5], [2.5, -2.5], [2.5, 2.5], [-2.5, 2.5]];
+        let slanted = vec![[-4.0, 0.0], [0.0, -4.0], [4.0, 0.0], [0.0, 4.0]];
+        let all = [odd, slanted];
+        assert_eq!(corner_of(all.iter(), 1.0), Some([-2.5, -2.5]));
+        let beside = [vec![[4.5, 0.5], [7.5, 0.5], [7.5, 3.5], [4.5, 3.5]]];
+        assert_eq!(corner_of(beside.iter(), -1.0), Some([-7.5, 0.5]));
+        assert_eq!(corner_of(std::iter::empty(), 1.0), None);
     }
 }

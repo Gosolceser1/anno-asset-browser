@@ -2,12 +2,11 @@
 //! works on, for the two switches in the View menu; and that building with them (`crate::fields`,
 //! `crate::areas`). The first answer for Anno 117 takes seconds (its cities are read), so all of it
 //! is asked for in threads.
+use std::sync::Arc;
 use std::sync::mpsc::Receiver;
-use std::sync::{Arc, Mutex, PoisonError, Weak};
 
-use anno_files::game::Which;
 use anno_files::layouts::Layout;
-use anno_files::work_area::Areas;
+use anno_files::scene::Stand;
 
 use super::{News, Reporter, plot};
 use crate::fields::Farm;
@@ -37,6 +36,8 @@ pub enum Known {
     Shipped,
     /// It has modules, but stands with them in no file of the game.
     NoLayout,
+    /// The same, and none of them can be laid by hand either: the game draws their borders.
+    NoTiles,
     NoModules,
     /// All that its layouts have are borders of fields, and nothing that stands in them.
     OnlyBorders,
@@ -51,7 +52,8 @@ impl Known {
             Self::Shipped => return None,
             Self::Nothing => "",
             Self::Asked => "reading…",
-            Self::NoLayout => "the game ships no layout",
+            Self::NoLayout => "the game ships no layout: use Lay out its modules below",
+            Self::NoTiles => "the game ships no layout",
             Self::NoModules => "it has none",
             Self::OnlyBorders => "the game ships only its border",
             Self::Unread => "cannot be read, see the log",
@@ -61,12 +63,12 @@ impl Known {
     fn of(shelf: &Shelf, cfg: &str) -> Self {
         // What cannot be read is told there, once.
         let Ok(owners) = shelf.modules() else { return Self::Unread };
-        if owners.of(cfg).is_none() {
-            return Self::NoModules;
-        }
+        let Some(owner) = owners.of(cfg) else { return Self::NoModules };
+        let has_tiles = owner.modules.iter().any(|own| !own.is_added && !own.looks.is_empty());
         match layouts(shelf, cfg) {
             Err(_) => Self::Unread,
-            Ok(own) if own.is_empty() => Self::NoLayout,
+            Ok(own) if own.is_empty() && has_tiles => Self::NoLayout,
+            Ok(own) if own.is_empty() => Self::NoTiles,
             // The first one that stands there is the building itself.
             Ok(_) => match Farm::of(&shelf.game, owners, &shelf.layouts, cfg) {
                 Some(own) if own.stands.len() > 1 => Self::Shipped,
@@ -82,10 +84,8 @@ pub enum Ground {
     #[default]
     Nothing,
     Asked,
-    /// It has some, and what grows there can be drawn, or nothing does.
+    /// It has some.
     There,
-    /// The tiles can be marked; how this game plants its trees is not decoded.
-    Bare,
     HasNone,
     Unread,
 }
@@ -93,7 +93,7 @@ pub enum Ground {
 impl Ground {
     pub fn why_not(self) -> Option<&'static str> {
         Some(match self {
-            Self::There | Self::Bare => return None,
+            Self::There => return None,
             Self::Nothing => "",
             Self::Asked => "reading…",
             Self::HasNone => "it has none",
@@ -101,41 +101,16 @@ impl Ground {
         })
     }
 
-    /// What the menu says beside the switch while it can be used.
-    pub fn lacks(self) -> &'static str {
-        if self == Self::Bare { "its trees are not decoded yet" } else { "" }
-    }
-
     fn of(shelf: &Arc<Shelf>, cfg: &str) -> Self {
-        let own = grounds(shelf);
-        let Ok(own) = own.as_ref() else { return Self::Unread };
-        let Some(area) = own.of(cfg) else { return Self::HasNone };
-        let grows = area.trees.iter().any(|own| !own.objects.is_empty());
-        match shelf.which() {
-            Which::Anno117 if grows => Self::Bare,
-            _ => Self::There,
+        match shelf.areas() {
+            Ok(own) if own.of(cfg).is_some() => Self::There,
+            Ok(_) => Self::HasNone,
+            Err(why) => {
+                journal::tells(&format!("the work areas cannot be read: {why}"));
+                Self::Unread
+            }
         }
     }
-}
-
-/// The work areas of one game, as long as it is not read anew.
-type OfGame = (Weak<Shelf>, Arc<Result<Areas, String>>);
-
-/// The work areas of that game; they are read once. Never on the thread of the window.
-pub(super) fn grounds(shelf: &Arc<Shelf>) -> Arc<Result<Areas, String>> {
-    static KNOWN: Mutex<Vec<OfGame>> = Mutex::new(Vec::new());
-    let mut known = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
-    known.retain(|own| own.0.strong_count() > 0);
-    if let Some(own) = known.iter().find(|own| own.0.as_ptr() == Arc::as_ptr(shelf)) {
-        return own.1.clone();
-    }
-    let read = Areas::read(&shelf.game);
-    if let Err(why) = &read {
-        journal::tells(&format!("the work areas cannot be read: {why}"));
-    }
-    let own = Arc::new(read);
-    known.push((Arc::downgrade(shelf), own.clone()));
-    own
 }
 
 /// What a building stands with.
@@ -179,6 +154,20 @@ pub fn opened(shelf: &Arc<Shelf>, cfg: &str, picks: Picks, with: With) -> Result
         journal::tells(&format!("NOT DRAWN: what belongs to {cfg}: {why}"));
         shelf.model(cfg, picks)
     })
+}
+
+/// What stands there then, for a file of it. None: nothing beside the object that is one itself;
+/// the trees of a work area are none.
+pub fn stands(shelf: &Shelf, cfg: &str, with: With) -> Option<Vec<Stand>> {
+    let owners = shelf.modules().ok()?;
+    let all = match with {
+        With::Laid => plot::laid_for(shelf, owners, cfg),
+        With::Modules if Known::of(shelf, cfg) == Known::Shipped => {
+            Farm::of(&shelf.game, owners, &shelf.layouts, cfg)?.stands
+        }
+        _ => return None,
+    };
+    (all.len() > 1).then_some(all)
 }
 
 /// Answers one after the other. Of all that were asked for meanwhile only the last one counts.
@@ -225,14 +214,12 @@ mod tests {
         for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
             let shelf = Arc::new(Shelf::read(std::path::Path::new(folder)).unwrap());
             let clock = std::time::Instant::now();
-            let all = grounds(&shelf);
+            let all = &shelf.areas().unwrap().all;
             println!("{:?}: read in {:.2} s", shelf.which(), clock.elapsed().as_secs_f64());
-            let all = &all.as_ref().as_ref().unwrap().all;
-            let bare = all.iter().filter(|own| Ground::of(&shelf, &own.files[0]) == Ground::Bare);
-            let bare = bare.count();
-            println!("  {} areas, {bare} of them without their trees", all.len());
+            println!("  {} areas", all.len());
             all.iter().for_each(|own| println!("  {} {}", own.name, own.files[0]));
-            assert!(!all.is_empty() && (bare > 0) == (shelf.which() == Which::Anno117));
+            assert!(!all.is_empty());
+            assert!(all.iter().all(|own| Ground::of(&shelf, &own.files[0]) == Ground::There));
             let other = shelf.catalogue.things.iter().flat_map(|own| &own.files);
             let has_none = |own: &&String| Ground::of(&shelf, own) == Ground::HasNone;
             assert!(other.into_iter().any(|own| has_none(&own)));
@@ -251,10 +238,12 @@ mod tests {
             let many = |what| told.iter().filter(|own| own.0 == what).count();
             let (shipped, without) = (many(Known::Shipped), many(Known::NoLayout));
             let bare = many(Known::OnlyBorders);
+            let drawn = many(Known::NoTiles);
+            println!("  {drawn} of them can not be laid by hand either");
             println!("{:?}: {shipped}, {bare} only borders, {without} without", shelf.which());
             println!("  {:.1} s", clock.elapsed().as_secs_f64());
             told.iter().for_each(|own| println!("  {own:?}"));
-            assert!(shipped > 0 && without > 0 && shipped + bare + without == told.len());
+            assert!(shipped > 0 && without > 0 && shipped + bare + without + drawn == told.len());
             let resident = shelf.catalogue.things.iter().flat_map(|own| &own.files);
             let other = resident.into_iter().find(|own| shelf.modules().unwrap().of(own).is_none());
             assert_eq!(Known::of(&shelf, other.unwrap()), Known::NoModules);

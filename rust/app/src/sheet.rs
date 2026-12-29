@@ -1,5 +1,5 @@
-//! Pictures of a show so many seconds apart: `--sheet <seconds>` with `--record`
-//! (tools/dev/tracing/__main__.py). Small ones stand beside each other on one sheet; each large
+//! Pictures of a show so many seconds apart: `--sheet <seconds>` with `--record`.
+//! Small ones stand beside each other on one sheet; each large
 //! one, with `--dots 3840`, is a file of its own that has its second in its name.
 use std::path::{Path, PathBuf};
 use std::thread::{self, JoinHandle};

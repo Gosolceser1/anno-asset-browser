@@ -11,6 +11,33 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- Anno 1800, "Lay out its modules": the key V takes the next look of the piece in your hand, Shift+V the one before ("Look 1 of 4"); past the last look of a palace wing comes the next kind of wing.
+- Anno 1800: fields laid in one go with Shift differ and turn from tile to tile, as in the game.
+- The card's line "Work area" tells the game's numbers: free tiles, all tiles, how many are needed, and the productivity, each game its own way.
+- The chain graph has a number on each building, and in Anno 1800 three switches: with silo, with tractor barn, with power.
+- The card says where the game ships a part plain: "Materials: 13 shipped without a texture, in one plain colour".
+- Extract page: "Islands also as XML for Blender (large)".
+- From a terminal, `--chain <number>` sets a whole production chain on the ground in the game's count: each building with its fields, in the order of the goods, a street between them, on the game's build grid.
+
+### Fixed
+- A search opens what a player builds: "Grain Farm" opens the farm, not an ornament with one piece of field.
+- "Export GLB…" and "Still picture (Blender)" of a farm or palace have its fields and wings; before, only the house was in the file.
+- A file that several things of the game share is named after the one a player builds: the Grain Farm no longer says "Simple Well".
+- Laying a piece no longer says "Something stands there" right after a good click.
+- Anno 1800: the fence and quay pieces of a field stand at the field, and fields that touch share one fence round the block, as in the game.
+- The Animation box shows a sequence's true length.
+
+### Changed
+- Where the game ships no layout, the grey line "Fields and modules" names the way that works: "Lay out its modules".
+
+### Known problems
+- The trees of a work area are not in a GLB. "World's Fair: Glazing" is now called "Ornamental World's Fair".
+- The beekeeper of Anno 117 shows no number for its work area: its own way of counting is not read yet.
+- A chain on the ground has no button in the window yet, and no carts.
+
+## v0.0.17, 2026-12-29, about 03:10
+
+### Added
 - Sounds of an object's effects play at their moments, also when they stand in a file that is mounted on it: the Annoversary Rocket's launches and bursts, fountains, and 42 more objects of Anno 1800.
 - The Animation box offers the sequences of mounted files too: 27 objects of Anno 1800 and 17 of Anno 117 have more to pick.
 
@@ -44,6 +71,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Details bar: "N shipped without a texture, in one plain colour" where the game ships a part so.
 - The maps of both games as XML for Blender's island import are written by the Rust program (all 447 maps).
 
+- Light settings has a clock: set any hour of the day, or switch on "The day goes on by itself"; the Speed menu has the games' own speeds for it.
+- While you lay out modules the game's own build grid shows, R turns a slanted piece of Anno 117 by an eighth, and a loose field gets a red frame with the reason.
+
 ### Changed
 - The water of objects is lit as each game's own shader does it.
 - In the hologram shows lamps shine only where the building is real already.
@@ -53,6 +83,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The golden glow of a building site: in Anno 117 it leaves the walls their colour, in Anno 1800 it darkens the wall beneath it, each as its game's shader does.
 
 ### Fixed
+- Sails keep their belly in slow motion; before, slow motion let them hang flat.
 - Blender's island import no longer breaks off on a map with fewer than 100 props.
 - What you laid out is no longer lost when its file cannot be read.
 - A blueprint has no orange lamp light inside any more: a plan is dark in both games, and the red hologram of Anno 1800 has red lamps.
@@ -67,7 +98,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Very large buildings are ready sooner: the Hippodrome opens about 9 % sooner (one step of making it took about 0.9 s, now 0.05 s).
 
 ### Known problems
-- Laying out in Anno 117: 33 of its 45 buildings with modules have fields the game draws as a border, which cannot be laid yet; slanted pieces lie straight.
+- Anno 1800, a farm with its fields or modules: their pieces of fence or quay lie in the middle of the scene instead of at the field (a bit of white fence under the farm's stairs).
+- Laying out in Anno 117: 33 of its 45 buildings with modules have fields the game draws as a border, which cannot be laid yet.
+- When slow motion ends, a sail of an Anno 117 ship can hop by a hand's width in one picture.
 - A ship of Anno 117 takes its sails in at once when it stops: the game's own waiting time is not found yet.
 - "Whirlwind" under Assemble needs about 5.5 ms a picture in 4K and can fall below 160 pictures a second on a large building.
 - Sails of Anno 117's ships are not done the game's way yet.

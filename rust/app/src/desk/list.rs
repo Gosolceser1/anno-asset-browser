@@ -1,6 +1,6 @@
 //! The list of all that is in a game: sections, in them the things, and under each its files.
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use super::build_menu::{self, Branch, What};
@@ -359,8 +359,10 @@ impl List {
         self.rows.borrow().len() > MANY && self.chosen.get().is_none()
     }
 
-    /// The first answer to a search, for as long as they are not too many to mean one of them.
-    pub fn chooses_first(&self) -> Option<Chosen> {
+    /// The answer to a search for *asked* that is meant, for as long as they are not too many to
+    /// mean one of them: a thing of just that name before one that has it in its name, of those
+    /// what a player builds first (*places*), else the first of the list.
+    pub fn chooses_first(&self, asked: &str, places: &HashMap<i64, usize>) -> Option<Chosen> {
         let first = {
             let rows = self.rows.borrow();
             let is_meant = rows.len() <= MANY && self.chosen.get().is_none();
@@ -369,7 +371,16 @@ impl List {
                 Row::Branch(_) => self.file_of(*at).is_some(),
                 _ => true,
             };
-            (0..rows.len()).find(is_thing).filter(|_| is_meant)
+            let (leads, asked) = (self.leads.borrow(), asked.trim().to_lowercase());
+            let nearness = |at: &usize| {
+                let Row::Lead(own) = rows[*at] else { return (0, 0) };
+                let name = leads[own].name.to_lowercase();
+                let far = if name == asked { 0 } else { 2 - usize::from(name.contains(&asked)) };
+                let place = leads[own].guid.and_then(|own| places.get(&own));
+                (far, place.copied().unwrap_or(usize::MAX))
+            };
+            // Of several that are equally near the first one.
+            (0..rows.len()).filter(is_thing).min_by_key(nearness).filter(|_| is_meant)
         };
         self.chooses(first?)
     }
@@ -972,6 +983,20 @@ mod tests {
     }
 
     #[test]
+    fn a_search_opens_what_the_player_builds() {
+        let all = [("Farm", "Creative", 7), ("Farm", "Production", 5), ("Farm Field", "Area", 6)];
+        let all = all.map(|own| Lead { guid: Some(own.2), ..lead(own.0, own.1, 1) });
+        let first = |asked: &str, places: &[(i64, usize)]| {
+            let own = List::default();
+            own.takes(Arc::new(all.clone().into()), true);
+            own.chooses_first(asked, &places.iter().copied().collect()).unwrap().lead.guid
+        };
+        assert_eq!(first("farm", &[]), Some(7)); // the menu is not known: the first
+        assert_eq!(first("farm ", &[(7, 9), (5, 3), (6, 1)]), Some(5));
+        assert_eq!(first("farm f", &[(5, 3)]), Some(6)); // only that has it in its name
+    }
+
+    #[test]
     fn files_of_a_thing_open_under_it() {
         let own = list(true);
         let chosen = own.press(2 * 26 + 3, &PLACE, 25, false).unwrap();
@@ -1199,7 +1224,7 @@ mod tests {
     fn the_build_menu_goes_by_its_signs_and_keys() {
         let own = menu(true);
         assert_eq!(own.rows.borrow().len(), 10); // a search opens all
-        assert_eq!(own.chooses_first().unwrap().file, "data/Bakery.cfg");
+        assert_eq!(own.chooses_first("", &HashMap::new()).unwrap().file, "data/Bakery.cfg");
         let key = |key| own.key(key, &PLACE, 25);
         assert_eq!(key(0x27).1.unwrap().lead.name, "Mill"); // Right: it is open, so into it
         assert_eq!(key(0x25), (true, None)); // Left shuts it

@@ -381,3 +381,72 @@ fn ships_of_anno_117_take_their_sails_in_and_let_them_out() {
         assert!(lets_out.windows(2).take(4).all(|own| own[0] < own[1]), "{file}");
     }
 }
+
+/// Slow motion is slow, not calm: the sails of the clipper belly in it as they do else, and go on
+/// without a leap.
+#[test]
+#[ignore = "reads the installed Anno 1800 (ANNO_1800)"]
+fn sails_of_anno_1800_stay_full_in_slow_motion() {
+    let shelf = Shelf::read(Path::new(&std::env::var("ANNO_1800").unwrap())).unwrap();
+    let file = "data/cdlc04/graphics/vehicles/skinpack_ships_01/clipper/clipper.cfg";
+    let sequence = Some(shelf.catalogue.walks(file).unwrap().sequence);
+    slowly(&shelf, file, sequence);
+}
+
+/// The same with a ship of Anno 117, in its Walk 1.
+#[test]
+#[ignore = "reads the installed Anno 117 (ANNO_117)"]
+fn sails_of_anno_117_stay_full_in_slow_motion() {
+    let shelf = Shelf::read(Path::new(&std::env::var("ANNO_117").unwrap())).unwrap();
+    let file = "data/base/graphics/roman/units/ships/ship_02/ship_02.cfg";
+    slowly(&shelf, file, Some(100_694_785));
+}
+
+/// The cloth of that *file* at full speed and slower and slower.
+fn slowly(shelf: &Shelf, file: &str, sequence: Option<i64>) {
+    const PICTURE: f64 = 1.0 / 60.0;
+    let picks = crate::plays::Picks { sequence, ..Default::default() };
+    let mut model = shelf.model(file, picks).unwrap();
+    let woven = model.cloths.clone().unwrap();
+    let laid_so = Laid { each: model.each, numbers: &model.numbers, still: STILL, again: &[] };
+    let (mut drawn, stepped) = laid(woven, &laid_so, SIDE).unwrap();
+    let bones = bones(&mut model, [1.0, 0.0], 4.0);
+    let stands = |own: &Drawn| on_bone(&bones.get(own.bone?)?.map(|own| own as f32), SIDE);
+    let stands: Vec<_> = drawn.iter().map(stands).collect();
+    let mut swings = Swings::new(stepped);
+    swings.is_check = true;
+    let far = |a: &[f32], b: &[f32], each: usize| {
+        let corners = a.chunks_exact(each).zip(b.chunks_exact(each));
+        let ways = corners.map(|(a, b)| (0..3).map(|at| (a[at] - b[at]).powi(2)).sum::<f32>());
+        ways.fold(0.0, f32::max).sqrt()
+    };
+    let of = |all: &[Drawn]| all.iter().map(|own| own.now.clone()).collect::<Vec<_>>();
+    let file = of(&drawn);
+    let mut plays = |pace: f64, pictures: usize| {
+        let (mut belly, mut leap) = (0.0, 0f32);
+        for number in 0..pictures {
+            let before = of(&drawn);
+            let felt = (stands.clone(), Vec::new());
+            swings.go([pace * PICTURE, PICTURE], [1.0, 0.0], None, felt, Vec::new(), 0);
+            swings.fetch(&mut drawn);
+            for (own, (before, file)) in drawn.iter().zip(before.iter().zip(&file)) {
+                leap = leap.max(far(&own.now, before, own.each));
+                if number >= pictures / 2 {
+                    belly += far(&own.now, file, own.each);
+                }
+            }
+        }
+        // Paused in slow motion: nothing new for the card.
+        assert!(pace == 1.0 || !swings.fetch(&mut drawn));
+        (belly / (pictures - pictures / 2) as f32 / file.len() as f32, leap)
+    };
+    let (full, _) = plays(1.0, 600);
+    let (_, leap) = plays(1.0, 200);
+    for (pace, pictures) in [(0.3, 1000), (0.1, 3000), (0.02, 10000)] {
+        let (belly, slow) = plays(pace, pictures);
+        println!("SLOW {pace}: {belly:.3} of {full:.3} m, leaps {slow:.4} of {leap:.4} m");
+        assert!((belly / full - 1.0).abs() < 0.15 && slow < 2.0 * pace as f32 * leap);
+    }
+    let (belly, slow) = plays(1.0, 600);
+    println!("SLOW no more: {belly:.3} of {full:.3} m, leaps {slow:.4} of {leap:.4} m");
+}

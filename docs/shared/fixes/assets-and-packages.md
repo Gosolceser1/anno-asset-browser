@@ -868,9 +868,11 @@ consumer assignments by `0x140d4e940` and `0x140d52f00`.
   `f3 = (host.vt3(778,1)+0x10).vt18(arg2)` (`0x140d4e99c..9a9`); if `2 + f[arg3] > 1e-6`, `duration_ms =
   int((2 + f[arg3]) / f3 * 1000) + 1000` (`0x140d4e9d5`); checks target components 769/774/765 and updates connection.
   *Viewer:* not used. *Finds again:* text `CreateOrUpdateOutgoingConnection`.
+  **Confirmed 2026-12-29 (job 128, read again):** formula bytes `0x140d4e9b7..9e6` (`addss xmm2,[rdi]`, `divss`, `cvttss2si`, `add rdi,3E8h` at `0x140d4e9e6`), speed `vt18` of property 0x30A; target components re-read as 0x301/0x306/0x2FD (`BA 01 03..` at `0x140d4ec8f`, `0x140d4ecc1`, `0x140d4ece7`) plus warehouse 0x31D (`0x140d4f0d2`); consumer list `Factory7+0x38..+0x48`, warehouse list `+0x20..+0x28`, entry stride 0x28 via `0x1410e54d0`; connection duration stored `+0x20`. See ANNO1800-OBJECT-STATE-MAP.md Job 128 (area manager `0x1410e3100`/`0x1410e3780`).
 - **`0x140d52f00` AddConsumerAssignment** (string `0x1451200f0`): maintains `Factory7+0xD0` vector of 0x30-byte
   consumer assignment records (target ptr, rate/size +0x18/+0x1c, arg3 +0x20); called from `0x1410e3a3d` in
   `0x1410e3780`. *Viewer:* not used. *Finds again:* text `AddConsumerAssignment`.
+  **Confirmed + expanded 2026-12-29 (job 128, read again):** record layout all fields: `+0` target component ptr, `+8` target host id (`q[host+0x28]`), `+0x10` host ptr, `+0x18` rate, `+0x1C` remaining=rate (`0x140d530A2/AC`), `+0x20` product id (`0x140d530B5`), `+0x24` share, `+0x28` remove-flag; sets `Factory7+0xE8=1` (`0x140d53328`); called only from `0x1410e3a3d` in `0x1410e3780` (bytes `e8 be f4 c6 ff`); all consumers chosen by `AreaEconomyDependencyManager` `0x1410e3100`/`0x1410e3780` (see ANNO1800-OBJECT-STATE-MAP.md Job 128).
 - **`rdgs::CLogisticNode` methods** (source path string `0x14514d3e0`; vtables `0x145149380`/`0x14514bdb0`):
   `ReserveStorageSpace` `0x1410e8fe0`, `AddStorageAmount` `0x1410e9900` (goods into node storage, hash map keyed by
   product hash at +0x20/+0x38), `RemoveStorageAmount` `0x1410ea5a0`, `ReserveStorageAmount` `0x1410eaef0`,
@@ -1185,7 +1187,7 @@ calculate the count.**
   (859)+0x18 stock type 45 for product (`0x143719ebd call 0x1509ded50`), requires Product block `0x14277a5d0(v2)` word
   `+0x3e == 1` (`0x143719f1b: 66 83 78 3E 01 0F 85`); tries warehouse connections `factory+0xe0..+0xe8` (48-byte entries)
   via `0x14371ac30` (`0x14371a1be`), or assigned consumers `factory+0x38..+0x40` (56-byte entries) via `0x14371b090`
-  (`0x14371a446`). *Meaning:* goods leave via LogisticNode transporter/delivery to warehouse/consumer; warehouses never
+  (`0x14371a446`). **[WRONG, 2026-12-29 (job 132, read again in today's exe): reversed.** `factory+0xe0` 48-byte entries = **assigned consumers** (`AddConsumerAssignment 0x143721430`, delivery `0x14371ac30` at `0x14371a1be`); `factory+0x38` 56-byte entries = **warehouse connections** (`0x1502a3de0`, `TryStartWarehouseDelivery 0x14371b090` at `0x14371a446`). Assigned consumers tried first; warehouse only if no consumer order can be made and (no assignments or own storage full). See ANNO117-OBJECT-CONDITION-BITS.md Job 132.]** *Meaning:* goods leave via LogisticNode transporter/delivery to warehouse/consumer; warehouses never
   pass goods through an input->output conversion. *Viewer today:* `whole_chain.rs:162-167` reads FactoryBase
   inputs/outputs/CycleTime, treats empty as idle; `flow()` line 311 skips empty `ways()` as pass-through; on 117 it
   therefore mis-treats Obsidian 145102 as idle pass-through and lists it `lacks` for Idols/Boardgames; aqueduct chains
@@ -1194,6 +1196,7 @@ calculate the count.**
   consequence of being unsupplied (mandatory pause / optional buff; `0x142c911d0` + protected `0x14d349b90`) not
   decoded; internal capacity check `0x1437182c0` and consumer delivery `0x14371b090` not fully decoded; field name/meaning
   of Product block `+0x3e` gate UNKNOWN; warehouse connection creation linkage `+0xe0..+0xe8` not fully traced.
+  **[Partly answered/corrected 2026-12-29 (job 132):** `0x14371b090` is **TryStartWarehouseDelivery** (not consumer delivery); consumer delivery is `0x14371ac30` (with `0x1437182c0` output cap: `T=L/P`, cycles in travel duration D, `available+n*amount` capped at capacity). `factory+0xe0` written by `AddConsumerAssignment 0x143721430`; `factory+0x38` by `0x1502a3de0` from `CreateOrUpdateOutgoingConnection 0x14371bfb0`; outgoing connections `factory+0x58`. See ANNO117-OBJECT-CONDITION-BITS.md Job 132.]**
 
 ## What the studio itself says a property is (2026-12-29)
 

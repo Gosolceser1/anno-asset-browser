@@ -1,5 +1,5 @@
 //! Which part of the main screen a test has (`--test`), so that no two tests of any chat lie on
-//! each other: tools/dev/tracing/places.py, with the same locks.
+//! each other.
 //!
 //! A test that is by itself has the whole screen. As soon as another one starts it goes to its own
 //! quarter, and the other one takes a free quarter; a fifth waits. `--test alone` is for measuring

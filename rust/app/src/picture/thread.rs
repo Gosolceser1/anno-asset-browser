@@ -7,10 +7,10 @@ use std::time::Instant;
 
 use anno_effects::film_camera::Eye;
 
-use crate::desk::plot::Plot;
 use crate::card::CARD;
 use crate::choice::{Held, Picked};
 use crate::clock;
+use crate::desk::plot::Plot;
 use crate::desk::tree::Listed;
 use crate::driver_log::DriverLog;
 use crate::ifo_lines::{self};
@@ -99,7 +99,16 @@ pub fn run(
             (told, &mut later),
             next,
             wanted.take(),
-            (&mut waits, &mut wishes, &mut seen, &mut kept, &mut speed, &mut slice, &mut surprises, &mut plot),
+            (
+                &mut waits,
+                &mut wishes,
+                &mut seen,
+                &mut kept,
+                &mut speed,
+                &mut slice,
+                &mut surprises,
+                &mut plot,
+            ),
             (&says, &measured, &picked, &opened, &timed),
         ) {
             Ok(Some(own)) => next = own,
@@ -153,7 +162,7 @@ fn shows(
     if is_own {
         scene.model.prepares();
     }
-    let mut turned: Option<f64> = None;
+    let (mut turned, mut day) = (None::<f64>, clock::Running::default());
     let mut paced = Paced::new(place);
     paced.takes(*waits);
     scene.sees(*wishes)?;
@@ -167,6 +176,7 @@ fn shows(
     scene.holds_again(*kept, before.map(|own| own.marks).unwrap_or_default());
     scene.slice = *slice;
     scene.laying = plot.take();
+    scene.laying.iter_mut().for_each(Plot::stands_anew);
     opened(scene.opening.now);
     let begins = Instant::now();
     if show.is_none() && is_new && wishes.surprises {
@@ -190,7 +200,14 @@ fn shows(
         }
         mark(&mut scene.trace, "movement, dust and collisions");
         let now = begins.elapsed().as_secs_f64();
+        // A pause holds the day; a show keeps the light in which it began.
+        let stands = scene.rests || scene.holds_sun();
+        if let Some(time) = day.goes((scene.which, wishes), now, stands) {
+            wishes.time = time; // the next object goes on from there
+            scene.sees(*wishes)?;
+        }
         let mut changed = scene.step(now)? | scene.names(now) | scene.lives();
+        changed |= wishes.runs && wishes.time().is_some() && !stands;
         if let Some(turns) = crate::pace::turns() {
             let last = turned.replace(now).unwrap_or(now);
             scene.camera.yaw += turns * (now - last);
@@ -442,6 +459,7 @@ fn shows(
                 scene.markers = ifo_lines::lines(&scene.ifo, scene.side, None); // one at a time
             }
             scene.told.take().into_iter().for_each(picked);
+            scene.lays_tiles();
             let laid = scene.laying.as_mut().and_then(Plot::news);
             laid.into_iter().for_each(|own| timed(Timed::Plot(own)));
             scene.piece.take().into_iter().for_each(|own| timed(Timed::About(own)));

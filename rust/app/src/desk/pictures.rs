@@ -12,7 +12,7 @@ use anno_files::material::materials;
 use anno_files::rdm;
 use anno_files::shaders::Class;
 
-use super::extract::{Wanted, extracts};
+use super::extract::{Inside, Wanted, extracts};
 use super::job::{End, Works};
 use super::list::thousands;
 use super::{State, images, report};
@@ -171,7 +171,14 @@ fn exports(
     let order = Order { to: to.into(), choice, ..Order::default() };
     let mut end = extracts(
         shelf,
-        &Wanted { order, verifies: false, lists, way: None, islands: false, object: None },
+        &Wanted {
+            order,
+            verifies: false,
+            lists,
+            way: None,
+            islands: Inside::Nothing,
+            object: None,
+        },
         works,
     )?;
     if end.is_stopped {
