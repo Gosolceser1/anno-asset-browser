@@ -23,6 +23,7 @@ use anno_crowd::motion::alone::Place as Alone;
 use anno_crowd::motion::named::Key;
 use anno_effects::air::Air;
 use anno_effects::film_camera::{FilmCamera, Plays};
+use anno_effects::first_sign;
 use anno_effects::manner::{Manner, PLAIN};
 use anno_effects::shape::{Block, Pose};
 use anno_effects::stone::{self, Stone};
@@ -787,7 +788,12 @@ impl Scene {
             drop(wind);
             show.thrown = thrown;
             heard::works(show.works(gone));
-            self.model.in_show(show.lights(gone));
+            self.model.in_show(show.lights(now));
+            let sign = show.sign(now);
+            if let Some((since, hard)) = sign {
+                let whole = self.pieces.whole();
+                first_sign::sways(&mut self.poses, &self.pieces.blocks, &whole, since, hard);
+            }
             self.model.take(&self.pieces, &self.poses, Some(&show.ruins), &show.thrown, floor)?;
             let (poses, thrown) = (&self.poses[..], &show.thrown[..]);
             let moved = Moved { poses, thrown, ruins: Some(&show.ruins), floor };
@@ -796,6 +802,9 @@ impl Scene {
             self.model.hold(self.lived, &self.poses, &show.thrown, Some(&show.ruins), stops);
             if let (Some(raises), Some(stuff)) = (&mut self.raises, &mut self.stuff) {
                 let seconds = raises.step(show, stuff, show.gone(now), &self.poses);
+                if let Some((since, hard)) = sign {
+                    raises.signs(since, hard);
+                }
                 self.debris.step(seconds, &raises.throws, show.gone_home(show.gone(now)));
                 self.debris.bursts(&show.shatters(show.gone(now)), &self.poses);
                 self.crumbled = Some(now);

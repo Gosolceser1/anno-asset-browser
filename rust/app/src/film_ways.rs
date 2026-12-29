@@ -13,7 +13,8 @@
 use std::collections::HashMap;
 
 use anno_effects::film_camera::Eye;
-use anno_effects::shape::{Block, Way};
+use anno_effects::first_sign::DUSTY;
+use anno_effects::shape::{Block, Pose, Way};
 use anno_effects::shots::ALONE;
 
 use crate::camera::{Camera, Matrix, times};
@@ -26,8 +27,11 @@ const LONGEST: u32 = 60 * 240;
 /// From one picture to the next: so many sizes of the object, or so many degrees, are a leap.
 const LEAP: f64 = 0.25;
 const TURN: f64 = 20.0;
+/// A piece that is so many sizes of the object from where it was, or so much less there, has moved.
+const MOVED: f64 = 0.002;
+const PALER: f64 = 0.05;
 const NAMED: usize = 4; // seconds of leaps that a line names
-const HOME: f64 = 1e-6;
+const AT_HOME: f64 = 1e-6;
 const CELLS: f64 = 24.0; // boxes of the grid of walls along the size of the object
 const MANY: f64 = 4096.0; // boxes: a way through more of them looks at every wall
 
@@ -51,6 +55,11 @@ struct Ways {
     /// Whether a show plays, and the second at which it began; None: it never did.
     shown: bool,
     began: Option<f64>,
+    /// Where the pieces were in the first picture, and the second at which one was elsewhere.
+    rest: Vec<Pose>,
+    moved: Option<f64>,
+    /// The second at which its first sign shook the building.
+    sign: Option<f64>,
     /// What still went on when the check gave up.
     left: String,
     /// Pictures in which it stands in the box of a part, and the first second of them.
@@ -169,6 +178,17 @@ impl Walls {
     }
 }
 
+/// Whether a piece is elsewhere *now* than *before*, for an object of that *size*: off its place,
+/// turned, or less to be seen.
+fn has_moved(before: &[Pose], now: &[Pose], size: f64) -> bool {
+    before.iter().zip(now).any(|(old, own)| {
+        let far = (0..3).map(|k| (own.way[k] - old.way[k]).powi(2)).sum::<f64>().sqrt();
+        far > MOVED * size
+            || (own.angle - old.angle).abs() > MOVED
+            || (own.faded - old.faded).abs() > PALER
+    })
+}
+
 /// Whether the model stands there whole at that second: no show, or one that has not begun.
 fn is_whole(scene: &Scene, now: f64) -> bool {
     scene.show.as_ref().is_none_or(|show| show.gone(now) <= 0.0)
@@ -233,6 +253,18 @@ impl Ways {
         if self.began.is_none() && scene.show.as_ref().is_some_and(|show| show.gone(now) > 0.0) {
             self.began = Some(now);
         }
+        let sign = scene.show.as_ref().and_then(|show| show.sign(now)).map_or(0.0, |own| own.1);
+        if self.sign.is_none() && sign >= DUSTY {
+            self.sign = Some(now);
+        }
+        if self.moved.is_none() && self.shown && sign <= 0.0 {
+            let poses = scene.poses();
+            if self.rest.len() != poses.len() {
+                self.rest = poses.to_vec();
+            } else if has_moved(&self.rest, poses, object.size) {
+                self.moved = Some(now);
+            }
+        }
         self.pictures += 1;
     }
 
@@ -270,8 +302,14 @@ impl Ways {
             (true, None) => ", its show never began".to_string(),
             (true, Some(at)) => format!(", its show began at {at:.2} s"),
         };
+        let sign = self.sign.map_or(String::new(), |at| format!(", its first sign at {at:.2} s"));
+        let moved = match (self.shown, self.moved) {
+            (false, _) => String::new(),
+            (true, None) => ", no piece moved".to_string(),
+            (true, Some(at)) => format!(", the first piece moved at {at:.2} s"),
+        };
         format!(
-            "{name}: {} pictures{began}{ended}; largest step {:.3} sizes at {:.2} s, largest \
+            "{name}: {} pictures{sign}{began}{moved}{ended}; largest step {:.3} sizes at {:.2} s, largest \
              turn {:.1} degrees at {:.2} s, {leaps}; through a wall of the whole model: {}; middle \
              outside the picture: {}; fewest parts in it: {} of {parts} at {:.2} s; in the box of \
              a part: {}{way}{settles}; {}",
@@ -325,7 +363,7 @@ impl Stray {
     }
 
     fn told(&self) -> String {
-        let is_off = |own: &&(&str, f64)| own.1.is_nan() || own.1 >= HOME;
+        let is_off = |own: &&(&str, f64)| own.1.is_nan() || own.1 >= AT_HOME;
         let off: Vec<_> =
             self.0.iter().filter(is_off).map(|(name, by)| format!("{name} {by:.4}")).collect();
         match off.is_empty() {
@@ -424,6 +462,8 @@ pub fn told(scene: &mut Scene, walls: Vec<[Way; 3]>) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    use anno_effects::shape::HOME;
+
     use super::*;
 
     #[test]
@@ -447,6 +487,17 @@ mod tests {
         let own = corners(&blocks);
         assert_eq!((own.len(), own[0], own[7]), (8, [-1.0, 0.0, 0.0], [1.0, 2.0, 4.0]));
         assert!(corners(&[]).is_empty());
+    }
+
+    #[test]
+    fn a_piece_has_moved_when_one_sees_it() {
+        let home = [HOME; 2];
+        let with = |own: Pose| [HOME, own];
+        assert!(!has_moved(&home, &home, 10.0));
+        assert!(!has_moved(&home, &with(Pose::new([0.0, 0.01, 0.0], 0.0, 0.0)), 10.0));
+        assert!(has_moved(&home, &with(Pose::new([0.0, 0.1, 0.0], 0.0, 0.0)), 10.0));
+        assert!(has_moved(&home, &with(Pose::new([0.0; 3], 0.1, 0.0)), 10.0));
+        assert!(has_moved(&home, &with(Pose::new([0.0; 3], 0.0, 0.5)), 10.0));
     }
 
     #[test]

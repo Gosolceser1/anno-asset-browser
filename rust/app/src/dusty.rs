@@ -5,8 +5,10 @@ use std::f64::consts::TAU;
 use anno_effects::billows::{self, Course};
 use anno_effects::chips::COMES;
 use anno_effects::drawn::{Drawn, Draws};
-use anno_effects::dust::{Body, Dust, Moment, Scenery, around, bodies, clear_view};
+use anno_effects::dust::{Body, Dust, Falls, Floor, Moment, Scenery};
+use anno_effects::dust::{around, bodies, clear_view};
 use anno_effects::film_camera::Plays;
+use anno_effects::first_sign;
 use anno_effects::marks;
 use anno_effects::raised::Like;
 use anno_effects::shape::{Pose, Way, minus};
@@ -249,6 +251,16 @@ const FLAT: f64 = 0.85;
 /// Times half the thickness of a burning rock: so far to each side the ground is burnt.
 const BURNT: f64 = 5.0;
 
+/// Numbers from 0 to 1 in the order of that *state*, the same in every run.
+fn dice(state: &mut u64) -> impl FnMut() -> f64 + '_ {
+    || {
+        *state ^= *state << 13;
+        *state ^= *state >> 7;
+        *state ^= *state << 17;
+        (*state >> 11) as f64 / (1_u64 << 53) as f64
+    }
+}
+
 /// The dust of one show.
 pub struct Raises {
     /// The tint of the dust of each body.
@@ -265,6 +277,10 @@ pub struct Raises {
     /// The share of the way home that is over.
     home: f64,
     chance: u64,
+    /// The seconds of its first sign that are over, and how hard that shook the building then.
+    signed: (f64, f64),
+    /// Where dust comes out then, with the number of the body.
+    cracks: Vec<(usize, Way)>,
     /// What was thrown off since the last picture.
     pub throws: Vec<Throw>,
     /// What comes up out of the water; None: it stands on the ground.
@@ -300,6 +316,13 @@ impl Raises {
         let (dust, throws) = (Dust::default(), Vec::new());
         let wet = stuff.splashes.as_ref().map(|_| Wet::default());
         let (twister, drawn) = (Vec::new(), show.draws());
+        let on = |own: &Body| -> Vec<Way> {
+            own.pieces.iter().filter_map(|&at| pieces.points.get(at)).flatten().copied().collect()
+        };
+        let points: Vec<Vec<Way>> = scenery.bodies.iter().map(on).collect();
+        let boxes = scenery.bodies.iter().map(|own| &own.block);
+        let boxes = boxes.zip(points.iter().map(Vec::as_slice));
+        let cracks = first_sign::cracks(boxes, &scenery.whole, scenery.ground);
         Some(Self {
             tints,
             dust,
@@ -310,6 +333,8 @@ impl Raises {
             lies: None,
             home: 0.0,
             chance,
+            signed: (0.0, 0.0),
+            cracks,
             throws,
             wet,
             twister,
@@ -342,13 +367,7 @@ impl Raises {
         }
         let now = Moment { ways: &ways, faded: &faded, hits: &hits, home: self.home };
         let has = |kind| kind == marks::Kind::Crack || stuff.which == Which::Anno1800;
-        let own = &mut self.chance;
-        let mut chance = || {
-            *own ^= *own << 13;
-            *own ^= *own >> 7;
-            *own ^= *own << 17;
-            (*own >> 11) as f64 / (1_u64 << 53) as f64
-        };
+        let mut chance = dice(&mut self.chance);
         let lasts = stuff.thrown.as_ref().map_or(0.0, Shipped::lasts);
         // In slow motion, and in a large building, it is slow too.
         let seconds = seconds * show.runs(flown);
@@ -357,6 +376,7 @@ impl Raises {
         for ([x, _, z], thick) in show.burnt(before, flown) {
             self.dust.marks.burns([x, z], BURNT * thick, clock, &mut chance);
         }
+        drop(chance);
         if let Some((wet, own)) = self.wet.as_mut().zip(stuff.splashes.as_ref()) {
             // On the water nothing raises dust.
             self.dust.puffs.clear();
@@ -374,6 +394,29 @@ impl Raises {
         // On the water there is no dust to carry up.
         self.twister = if self.wet.is_none() { show.twister(flown) } else { Vec::new() };
         seconds
+    }
+
+    /// The dust of the show's first sign, *since* seconds after the click, which shakes the
+    /// building so *hard*: out of its doors, windows and cracks, once.
+    pub fn signs(&mut self, since: f64, hard: f64) {
+        let (before, was) = std::mem::replace(&mut self.signed, (since, hard));
+        if self.wet.is_some() {
+            return; // on the water nothing raises dust
+        }
+        let still = vec![[0.0; 3]; self.scenery.blocks.len()];
+        let faded = vec![0.0; still.len()];
+        let now = Moment { ways: &still, faded: &faded, hits: &[], home: 0.0 };
+        let shakes = was < first_sign::DUSTY && hard >= first_sign::DUSTY;
+        let of = |&(body, point): &(usize, Way)| {
+            let block = &self.scenery.bodies[body].block;
+            let [x, _, z] = block.middle();
+            let under = minus(point, [x, block.low[1], z]);
+            Floor { body, falls: Falls::Trembles, under }
+        };
+        let cracks = self.cracks.iter().filter(|_| shakes);
+        let floors: Vec<Floor> = cracks.map(of).collect();
+        let seconds = (since - before).max(0.0);
+        self.dust.opens(&self.scenery, &now, &floors, seconds, &mut dice(&mut self.chance));
     }
 
     /// What breaks off where something lands, and before it does while a building is put together.

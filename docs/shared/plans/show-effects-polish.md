@@ -1198,6 +1198,43 @@ high pieces were. Smoke of a ruin is no fire of ours: "Burning down" keeps its o
   `sails_of_anno_117_stay_full_in_slow_motion`. `ship_02` of Anno 117: 1.16 to 1.30 m, 1.32 at full speed.
   At 34 s of "Shelled from far away", in the blast, the sails are slacker than at 30 s: probably the air that the blast pushes at them (`air.rs`), NOT proven. At 160 pictures a second the steps are short too, in the games as here: left as it is.
 
+## Every show gives a sign soon after the click (S18, 2026-12-29)
+
+With the film camera on, a show that takes the object apart waits until the camera stands right, and the FIRST show on an object waits for the whole calm round ("Show 360 first").
+So for seconds nothing happened at the building, and a new user thought the click was lost. Now, while a show waits, the building gives a sign: it trembles once (the top the
+furthest), the picture and the sound tremble with it, its lamps flicker (take-apart shows only), and dust comes out of the walls all around. Then it is calm again. The round, the second at which a
+show begins and the second of its first break are as before. **All of it, with every number, is ours; no game does this** (`effects/src/first_sign.rs`; the dust: `Falls::Trembles` in `dust.rs`).
+
+Seconds after the click, from `--check --ways` (60 pictures a second) on theatre_01 (Anno 117), heavy_06 and residence_tier05_01 (Anno 1800):
+
+| Show | First sign | It begins | The first piece moves |
+|---|---|---|---|
+| The first show on an object, with the round | 0.83 | 32.5 / 14.0 / 14.0 | at once then |
+| All others that put it together (14) | none, needs none | 0.03 | 0.07 |
+| Blown up | 0.33 | 1.68 / 1.43 / 1.43 | 2.20 / 1.93 / 1.78 |
+| Blown up in slow motion | 0.33 | 1.70 / 1.47 / 1.57 | 2.22 / 1.97 / 1.92 |
+| Shaken down by an earthquake | 0.33 | 1.70 / 1.43 / 1.43 | 2.82 / 2.42 / 2.08 |
+| Lifted and slammed by gravity | 0.33 | 1.68 / 1.43 / 1.43 | 2.10 / 1.85 / 1.72 |
+| Collapsing into a heap | 0.33 | 1.68 / 1.43 / 1.43 | 2.42 / 2.17 / 1.95 |
+| Felled like a tree | 0.33 | 1.68 / 1.43 / 1.43 | 2.40 / 2.15 / 1.92 |
+| Torn away by a storm | 0.33 | 1.68 / 1.43 / 1.43 | 3.03 / 2.62 / 1.93 |
+| Carried off by a whirlwind | 0.33 | 1.68 / 1.43 / 1.43 | 2.70 / 2.45 / 2.08 |
+| Losing its weight, then crashing down | 0.33 | 1.70 / 1.43 / 1.43 | 2.48 / 2.22 / 1.95 |
+| Into a black hole | 0.33 | 1.70 / 1.43 / 1.43 | 2.50 / 2.23 / 1.95 |
+| Swallowed by the ground | 0.33 | 1.68 / 1.00 / 0.83 | 2.50 / 1.72 / 1.67 |
+| Lifted off piece by piece | 0.33 | 1.68 / 1.43 / 1.43 | 2.42 / 2.18 / 1.95 |
+| Bullet time: once around it, flown through | 0.33 | 1.68 / 1.43 / 1.43 | 2.20 / 1.93 / 1.78 |
+| Bullet time: under fire | 0.33 | 1.57 / 1.43 / 1.43 | 2.32 / 2.17 / 1.93 |
+| Shelled from far away | 0.33 | 1.83 / 1.83 / 3.08 | 18.17 / 17.98 / 14.10 |
+| Bombed from an airship | 0.33 | - / 1.77 / 1.95 | - / 17.08 / 12.33 |
+| Under an erupting volcano | 0.33 | 1.23 / - / - | 16.15 / - / - |
+
+- The row "first show" was measured with "From the middle outwards"; a take-apart show that comes first waits for the same round. Camera rides move the camera only and have no sign.
+- With the film camera off a show begins at once, and there is no sign (read in the code, `Show::waits_for`; not measured).
+- 118 rows compared with the program before: second of the begin, second of the first piece and length are the same in all.
+- "First sign" is a number: the building trembles so hard. What the eye gets, in 4K stills of the first show on each of the three: at 1.0 s the dust only just begins, at 1.5 s it is plain.
+- Not done: people do not look up at the sign. On the water there is no dust, only the tremble. Shells and airship: what one sees between sign and first hit is the flight, as before.
+
 ## A production chain as a scene and a show (S17, 2026-12-29: findings and plan; steps 1 and 2 built)
 
 **What one will see.** One chooses a chain. Its buildings stand on the ground, each whole with its fields, as many of each as feed the next. The first ones work, a cart is loaded, drives to the next
