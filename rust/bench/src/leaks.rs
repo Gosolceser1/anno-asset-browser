@@ -244,8 +244,8 @@ pub fn watch(exe: &str, folder: &Path, steps: &str, longest: Duration) -> Result
     let mut child = Command::new(&exe)
         .arg("--tour")
         .arg(&file)
-        // Not USERPROFILE: without the driver's store of built shaders there an opening takes some
-        // 5 s more (measured by the drawing helper, 2026-12-27).
+        // USERPROFILE is quietly's or the caller's: the driver's store of built shaders lies there, and
+        // without one an opening takes some 5 s more (measured by the drawing helper, 2026-12-27).
         .env("APPDATA", &settings)
         .stdin(Stdio::null())
         .stderr(says.try_clone().map_err(|why| why.to_string())?)
