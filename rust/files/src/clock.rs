@@ -33,7 +33,8 @@ pub struct Clock {
     pub(crate) often: Option<f64>,
     /// Seconds that a whole day takes at the plain speed of the game: `DayCycleDuration`, in thousandths. Anno 1800
     /// moves the hour on by 24 / (duration / 100) in each step (0x14f466170), and a step is 100 of its thousandths
-    /// (0x14072470a). Anno 117 has the same formula at 0x14f600290 by our notes; not read again. None: NOT FOUND.
+    /// (0x14072470a). Anno 117 has the same formula at 0x14f600290 (confirmed 2026-12-28 by `window`); INFERRED there:
+    /// that a step is 100 thousandths too, for nobody has found what calls it. None: NOT FOUND.
     pub day: Option<f64>,
 }
 
