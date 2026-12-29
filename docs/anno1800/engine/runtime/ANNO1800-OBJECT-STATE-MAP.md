@@ -1213,6 +1213,12 @@ Viewer today for every row: **not used**; `about` reports “Our code (rust): no
 
 ## Job 136 (Anno 1800, 2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`properties.xml`/`.cfg`/`.ifo`; subagent 136A, parent raw-verified `0x140c68f00`, `0x140c69150`, `0x141dc7350`, `0x141dc7428`, `0x141dc7468`, `0x141dc795d`, bytes `42 0f b6 0c 02` / `c1 e8 19 83 e0 03` / `e8 2e 56 00 00`): where the border pieces of a field or module are put — PROVEN unless marked
 
+**Read against our code by `checks`, 2026-12-29: no contradiction to commit acf53a5** (`rust/files/src/quay_1800.rs`, one fence around fields
+side by side). Both have: the tiles are those of the map, the object's own turn moves only its outline, and picture and turn of a piece come
+from the eight neighbours. In today's `Anno1800.exe` the start of `0x141dc7350` was read again: middle of the tile + 0.5, quarter turns from
+bits 25 and 26, the piece's own place turned with them. **The last point, "Viewer impact", is overtaken:** since acf53a5 `Stood::within` turns the
+pieces back onto the scene's axes. Not read again: the rest of the answer.
+
 **Short answer.** The fence/quay pieces are **not** mounts from the module's own `.cfg` and no `Mount`, `BuildingPart` or dummy in the module's `.ifo` names them. They are **ground-decal props of the `Street` asset named by the module asset's `Blocking/GroundDecalAsset`**. Chain:
 
 1. `0x140c102a0` reads the placed object's `Position` into `+0x40/+0x48` and `Direction` into `+0x4c` (f32 radians).

@@ -1288,6 +1288,18 @@ From `0x143728bc0` (4578 B; real call `0x14ff42a90` at `0x14ff42bd6`: `0x143728b
 
 ## Job 135 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about` + shipped `templates.xml`/`properties.xml`/`assets.xml`; subagent 135A, parent raw-verified `0x142ccbe88..beb6`, `0x142ccb33a..35b`, bytes `vmovss xmm3,[rsi+100h]` / `add rbx,-64h`): how a work-area tree grows, is felled and grows again — PROVEN unless marked
 
+**Read again by `checks` in today's `Anno117.exe`: confirmed 2026-12-29 in the whole course of a tree.** Read: the size
+(`0x142ccbe88` to `0x142ccbeb6`, by `code`), where the clock starts (`0x142ccb30b` to `0x142ccb35b`), "still growing" `0x142ccc8f0`, what is done
+with a felled one `0x142d6e050`, the felling `0x142ccbfc0`, the choice of the tree `0x14372aa20` and the arrival `0x14372af10`; in the shipped
+files `GrowTime` 1800000 and `StartScale` 0.15. For who builds it:
+
+- felled: a stump at once, for GrowTime / 5 (6 minutes); then the small tree at size 0.15; it can be felled again after GrowTime (30 minutes);
+- the size that is worked out, S = m + (now - start) * (1 - m) / GrowTime, is worked out only when a growing tree is put there. That a tree
+  is seen to grow little by little in between is **not** proven: a film that shows it is INFERRED;
+- the way to the tree is not walked by this code: the feller has R / 0.3 seconds and 15 more, whatever tree it is.
+
+Not read again: the look and turn of the stump, the messages to the drawing (173, 177), restoring from a save, and who starts the first feller.
+
 **Short answer.** Anno 117 has no `PlantTree`/`GrowingTime` tags: tree growth is the per-building FreeAreaProductivity object's own regrow machinery. A tree's visual size is a continuous scale, not a stage/model switch: **`S(t) = m + ((t - start) * (1 - m)) / D`** (unitless scale; times ms), `m = StartScale` (Tree property `+0x1c`, default **0.15**), `D = GrowTime` (Tree property `+0x10`, shipped Template Tree **1,800,000 ms = 30 min**, missing asset fallback **10,000 ms**). A **fresh work-area tree** is spawned at scale `m` with start backdated `now - D/5 - 100` ms, so its record ends `4/5 D - 100 ms` after planting. **Felled** = the worker's FreeAreaProductivity task picks a random fully-free whole tile in the radius (`R = 0.3 tiles/s` trip time `int(R/0.3*1000)+15000 ms`), checks on arrival that the tree exists and is not still growing, then cuts instantly: tree prop removed, **`cut_tree_stump` asset 99373** placed, regrow record started at `now`. Then stump stands for `D/5` (= 360,000 ms = **6 min**); at `cut + D/5` (+100 ms window) stump is removed and young tree placed at scale `m`; at `cut + D` (= 1,800,000 ms = **30 min**) growth record dropped and tree grown/cuttable again. Total cut→cuttable = `D`. Live scaling between `m` and 1 in the renderer is partly UNKNOWN.
 
 ### (a) Stages, clock, whole formula
