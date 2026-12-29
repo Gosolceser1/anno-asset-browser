@@ -662,7 +662,9 @@ mod tests {
                     }
                 }
                 many += own.len();
-                // Some maps have two buildings in one place: those stand on each other either way.
+                // Some maps have two buildings in one place. Left out: as we turn them each stands on
+                // the other, but turned the other way their own tiles are excused (`is_free`), so only
+                // one of the two numbers would count them.
                 let mut places: HashMap<[i64; 2], usize> = HashMap::new();
                 let at = |one: &Object| [0, 2].map(|axis| (one.place[axis] * 100.0).round() as i64);
                 own.iter().for_each(|own| *places.entry(at(own.0)).or_default() += 1);
