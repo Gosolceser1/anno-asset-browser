@@ -34,13 +34,18 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Random choices are the games' own (2026-12-22)](#random-choices-are-the-games-own-2026-12-22)
 - [Every asset in the light of its own region (2026-12-22)](#every-asset-in-the-light-of-its-own-region-2026-12-22)
 - [Colour table of Anno 1800 (2026-12-23)](#colour-table-of-anno-1800-2026-12-23)
+- [Anno 117 materials without a colour texture (2026-12-23)](#anno-117-materials-without-a-colour-texture-2026-12-23)
+- [Anno 117 pictures that are named but not shipped (2026-12-24)](#anno-117-pictures-that-are-named-but-not-shipped-2026-12-24)
+- [Anno 1800 materials whose colour texture is not shipped (2026-12-24)](#anno-1800-materials-whose-colour-texture-is-not-shipped-2026-12-24)
 - [Material colours in the viewer (2026-12-23)](#material-colours-in-the-viewer-2026-12-23)
 - [Shine colour removed (2026-12-23)](#shine-colour-removed-2026-12-23)
 - [Glow strength of both games (2026-12-23)](#glow-strength-of-both-games-2026-12-23)
 - [Bloom of both games (2026-12-23)](#bloom-of-both-games-2026-12-23)
-- [Rooms behind windows, Anno 117 (2026-12-24)](#rooms-behind-windows-anno-117-2026-12-24)
 - [Stone, ice and snow on rocks, Anno 1800 (2026-12-24)](#stone-ice-and-snow-on-rocks-anno-1800-2026-12-24)
 - [Light beams, lamp glow and lens flares of both games (2026-12-23)](#light-beams-lamp-glow-and-lens-flares-of-both-games-2026-12-23)
+- [Smoke in front of glows, lamps of people and vehicles (2026-12-23)](#smoke-in-front-of-glows-lamps-of-people-and-vehicles-2026-12-23)
+- [Lamp shadows of Anno 117 (2026-12-23)](#lamp-shadows-of-anno-117-2026-12-23)
+- [Lamps and fires fade in at night (2026-12-23)](#lamps-and-fires-fade-in-at-night-2026-12-23)
 - [Soft darkening around buildings (2026-12-23)](#soft-darkening-around-buildings-2026-12-23)
 - [Fine darkening in corners of Anno 117 (2026-12-23)](#fine-darkening-in-corners-of-anno-117-2026-12-23)
 - [Sun shadow map of Anno 1800 in parts (2026-12-23)](#sun-shadow-map-of-anno-1800-in-parts-2026-12-23)
@@ -49,9 +54,20 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Alpha limits of props, and darkening in the parallel view, Anno 1800 (2026-12-23)](#alpha-limits-of-props-and-darkening-in-the-parallel-view-anno-1800-2026-12-23)
 - [Cloud shadows, Anno 1800 (2026-12-23)](#cloud-shadows-anno-1800-2026-12-23)
 - [Texture slots and the graphics card's limits (2026-12-23)](#texture-slots-and-the-graphics-cards-limits-2026-12-23)
-- [Smoke in front of glows, lamps of people and vehicles (2026-12-23)](#smoke-in-front-of-glows-lamps-of-people-and-vehicles-2026-12-23)
-- [Lamp shadows of Anno 117 (2026-12-23)](#lamp-shadows-of-anno-117-2026-12-23)
-- [Lamps and fires fade in at night (2026-12-23)](#lamps-and-fires-fade-in-at-night-2026-12-23)
+- [Rooms behind windows, Anno 117 (2026-12-24)](#rooms-behind-windows-anno-117-2026-12-24)
+- [Flickering wall of the Hippodrome, Anno 117 (2026-12-25)](#flickering-wall-of-the-hippodrome-anno-117-2026-12-25)
+- [Dawn, dusk and night in the Rust program, both games (2026-12-25)](#dawn-dusk-and-night-in-the-rust-program-both-games-2026-12-25)
+- [Lit windows at night in the Rust program, both games (2026-12-25)](#lit-windows-at-night-in-the-rust-program-both-games-2026-12-25)
+- [Lamps light walls and ground in the Rust program (2026-12-25)](#lamps-light-walls-and-ground-in-the-rust-program-2026-12-25)
+- [Light settings and depth blur in the Rust program (2026-12-26)](#light-settings-and-depth-blur-in-the-rust-program-2026-12-26)
+- [Water, surfaces, lamps' glow, lava and sky in the Rust program (2026-12-26)](#water-surfaces-lamps-glow-lava-and-sky-in-the-rust-program-2026-12-26)
+- [Decode list E24 and E27, and rippling sheets (2026-12-26, read by Claude in the shipped shader sources)](#decode-list-e24-and-e27-and-rippling-sheets-2026-12-26-read-by-claude-in-the-shipped-shader-sources)
+- [See-through models of Anno 1800 leave their depth (2026-12-26)](#see-through-models-of-anno-1800-leave-their-depth-2026-12-26)
+- [The blue and yellow of a waterfall are the game's (Anno 1800, 2026-12-27)](#the-blue-and-yellow-of-a-waterfall-are-the-games-anno-1800-2026-12-27)
+- [The ragged edge of the glass plates is the game's (Anno 1800, 2026-12-27)](#the-ragged-edge-of-the-glass-plates-is-the-games-anno-1800-2026-12-27)
+- [The shining ice floe is shipped so (Anno 1800, 2026-12-27)](#the-shining-ice-floe-is-shipped-so-anno-1800-2026-12-27)
+- [The Coal Harbour and the Coal Storage of Anno 1800 are shipped white (2026-12-28)](#the-coal-harbour-and-the-coal-storage-of-anno-1800-are-shipped-white-2026-12-28)
+- [The hard edge of a beam of light: the shipped shader's (Anno 117, 2026-12-28)](#the-hard-edge-of-a-beam-of-light-the-shipped-shaders-anno-117-2026-12-28)
 
 ## Open issues
 
@@ -1093,3 +1109,34 @@ User, with a picture of v0.0.13: "why ice flow is not properly rendering". Asset
   prop and 0 for the two small ones; the Arctic's prop takes the same two pictures over a mesh of its own. `model_materials.fxh:74` and `functions_lighting_base.fxh:178`, `:283` stand as told. Its number stands once in `assets.xml`.
   Not read again: the dates of the archives, the search through the map files, the count of glowing maps and the shares of white in our pictures.
 - To show it as it was meant, the program would have to take the two pictures from `data8.rda` for this one prop. That is a correction of the game's files and waits for the user's word (his rule of 2026-12-21: faults stay as shipped).
+
+## The Coal Harbour and the Coal Storage of Anno 1800 are shipped white (2026-12-28)
+
+The user saw flat white, blue-grey and cream walls on the Coal Harbour (asset 100781) and a white rectangle under the heaps of the Coal
+Storage. PROVEN from the shipped files and shader sources, read 2026-12-28; the program draws what stands there.
+
+- `harbor_12.cfg`, model 0 (`harbor_12_lod0.rdm`): all 13 materials have `DIFFUSE_ENABLED` 0, so no texture, only `cDiffuseColor`:
+  `03_wall_white` 0.827 0.808 0.780, `07_concrete` 0.706 0.757 0.812, `06_coal` 0.643 0.618 0.524. The tanks (`harbor_15_01`, `_02`) have it 1.
+- `harbor_13.cfg`: its `DECAL` (`ShaderID` 1) has `DIFFUSE_ENABLED` 0 and the colour 1 1 1. It also names `harbor_15_ground_diff`, which is
+  shipped (2,796,372 bytes) and is not used because of the switch.
+- `harbor_12_diff_0.dds`, `harbor_13_diff_0.dds` and both `_ground_diff_0.dds`: 128 x 128, all 1,024 blocks the same, white.
+- What the shader calculates without the switch: `Albedo = Diffuse * cDiffuseColor` with `Diffuse` = 0.5 0.5 0.5
+  (`model_common.fxh:361`, "No texture -> untinted and solid", and `:385`), in linear light. `decal_pbr.fx` comes there through
+  `psPbrDefault` (`functions_pbr.fxh:160`). Ours: `rust/render/src/looks.rs`, `material()`; the 0.5 is read from that source.
+- The files of ours that decide it (`material.rs`, `surface_rules.rs`, `layers.rs`, `shaders.rs`, `looks.rs`) are the same in v0.0.15 and v0.0.16.
+- INFERRED: unfinished stand-ins of the studio. No file says so.
+- Not checked: a picture of v0.0.15 beside one of v0.0.16; how the two look in the running game; that the exe hands `DIFFUSE_ENABLED` of
+  these two to the shader; how many other objects have such materials.
+
+## The hard edge of a beam of light: the shipped shader's (Anno 117, 2026-12-28)
+
+- Question from a picture: one of the four beams of `lighthouse_egypt_01.cfg` (Type 2, Range 1.15, Phi 0.351 radians) ends in a many-sided hard edge at night.
+- The edge is the end cap of the beam's mesh, a cone with 10 sides that the engine builds (`rust/files/src/volume_rules.rs` `cone`; 0x142587918 has
+  its number of corners). Anno 117's `light.fx` (`SpotVolumeIntensity`, line 284) takes no real volume there: it takes the light where the line
+  of sight cuts an endless flat fan through the beam's axis, times `(1 - d^2 / Range^2)^Falloff`, d the shortest distance of that line to the
+  lamp. A line that runs partly along the beam passes near the lamp also at the beam's end, so the fan is still bright where the mesh ends.
+- Worked out with that formula, before colour and Volume, brightest on the cap by the angle between the beam and the way to the camera: 90 degrees (from the
+  side) 0.002, 120: 0.22, 140: 0.52, 150: 0.62 (near the lamp 0.9). So beams seen from the side end softly, one that goes away from the camera at
+  an angle is cut. Our picture shows just that: three soft, one cut.
+- Left as shipped. INFERRED: that the running game shows it too (nobody looked). Not read again in the exe: the numbers that the engine hands over for a
+  beam (sorter 0x142584ec0), so a beam a little longer or wider in the game would move the edge.

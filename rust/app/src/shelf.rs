@@ -3,6 +3,7 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
+use anno_files::build_grid;
 use anno_files::catalogue::{Catalogue, Thing};
 use anno_files::clock::Clock;
 use anno_files::extract::{self, Named, named_by};
@@ -15,6 +16,7 @@ use anno_files::plans::Rules;
 use anno_files::quality;
 use anno_files::regions::{Regions, Why};
 use anno_files::scene::Stand;
+use anno_files::work_area::Areas;
 use anno_sound::names::Names;
 
 use crate::card_facts::CardFacts;
@@ -25,6 +27,7 @@ use crate::desk::owner::Owners;
 use crate::explosions::Files;
 use crate::front::Told;
 use crate::graphics::Graphics;
+use crate::laid_grid;
 use crate::model::{Model, is_mirrored};
 use crate::opening_times;
 use crate::planned;
@@ -58,12 +61,16 @@ pub struct Shelf {
     modules: OnceLock<Result<Modules, String>>,
     /// Where they stand beside their building, each source once it is asked for: `farms::layouts`.
     pub layouts: Layouts,
+    /// The ground that buildings work on, once one of them is asked for.
+    areas: OnceLock<Result<Areas, String>>,
     /// The graphics settings, as the game has them and as they were changed here.
     pub graphics: Mutex<Graphics>,
     /// The options menus of the game, once they have been read.
     pub menus: OnceLock<Result<Vec<Menu>, String>>,
     /// How the game draws what is planned.
     plans: OnceLock<Result<Arc<Rules>, String>>,
+    /// The grid that it lays while one builds.
+    grids: OnceLock<Result<Arc<build_grid::Rules>, String>>,
     /// The light of the object that was opened last: mostly that of the next one too.
     light: Mutex<Option<(Asked, Day)>>,
 }
@@ -130,9 +137,11 @@ impl Shelf {
             thrown,
             modules,
             layouts: Layouts::default(),
+            areas: OnceLock::new(),
             graphics,
             menus,
             plans,
+            grids: OnceLock::new(),
             light,
         })
     }
@@ -275,6 +284,7 @@ impl Shelf {
                 destroyed,
                 explosion,
                 planned,
+                grid: self.grid(file),
                 faces: Told::of(file, &self.catalogue, &self.game),
                 ..model
             })
@@ -310,6 +320,16 @@ impl Shelf {
         own.map_err(|why| say(&format!("no blueprint, NOT FOUND: {why}"))).ok()
     }
 
+    /// The grid that the game lays around the object with that *file* while one builds.
+    fn grid(&self, file: &str) -> Option<laid_grid::Own> {
+        let read = || build_grid::Rules::read(&self.game).map(Arc::new);
+        let rules = self.grids.get_or_init(read).clone();
+        let missing = |why| say(&format!("no grid of the game, NOT FOUND: {why}"));
+        let rules = rules.map_err(missing).ok()?;
+        let (which, said) = (self.game.which, self.catalogue.grid.clone());
+        Some(laid_grid::Own { which, rules, said, region: self.region(file) })
+    }
+
     /// Which buildings have modules, and which ones; or why that is not known.
     pub fn modules(&self) -> Result<&Modules, &str> {
         let read = || {
@@ -317,6 +337,11 @@ impl Shelf {
                 .inspect_err(|why| say(&format!("NOT FOUND: the modules of buildings: {why}")))
         };
         self.modules.get_or_init(read).as_ref().map_err(String::as_str)
+    }
+
+    /// The ground that buildings of this game work on; read once.
+    pub fn areas(&self) -> Result<&Areas, &str> {
+        self.areas.get_or_init(|| Areas::read(&self.game)).as_ref().map_err(String::as_str)
     }
 
     /// How buildings of this game break; read once.
@@ -336,6 +361,7 @@ impl Shelf {
         model.shakes = self.catalogue.shakes;
         model.thrown = self.thrown().clone();
         model.planned = stands.first().and_then(|own| self.planned(&own.cfg));
+        model.grid = stands.first().and_then(|own| self.grid(&own.cfg));
         model.day = stands.first().and_then(|own| self.light(&own.cfg, None));
         model.plays.region = stands.first().and_then(|own| self.region(&own.cfg));
         if let Some(day) = &mut model.day {
@@ -393,6 +419,12 @@ impl Shelf {
         };
         say(&format!("the light {name} of the region {region} ({why:?})"));
         self.lit(&name, None)
+    }
+
+    /// The light of a *file* and the clock of its game, for a test.
+    #[cfg(test)]
+    pub fn day_and_clock(&self, file: &str) -> Option<(Day, Clock)> {
+        Some((self.light_alone(file, None)?, self.clock.clone()?))
     }
 
     /// The light document *name* at that part of the day; read anew only when it is another one

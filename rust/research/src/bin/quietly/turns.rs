@@ -210,17 +210,34 @@ mod tests {
 
     use super::*;
 
-    const LONG: u32 = 10_000;
+    const LONG: u32 = 60_000;
 
+    /// So long a thread has to take its place in the line.
     fn soon() -> Duration {
-        Duration::from_millis(150)
+        Duration::from_millis(300)
+    }
+
+    /// The next one that tells something. It may take long: the queue holds a whole job back while
+    /// memory is short, and these tests with it.
+    fn hears<T>(told: &Receiver<T>) -> T {
+        told.recv_timeout(Duration::from_millis(LONG.into())).unwrap()
+    }
+
+    /// Whether nobody tells anything for a while.
+    fn is_quiet<T>(told: &Receiver<T>) -> bool {
+        told.recv_timeout(soon()).is_err()
+    }
+
+    /// The names of the locks hold for the whole PC: other chats run these tests at the same time.
+    fn ours(name: &str) -> Turns {
+        Turns::new(&format!("{name}.{}", std::process::id()))
     }
 
     /// Somebody who tells when it has its turn, and keeps it until the other end of the second one is gone.
     fn comes(name: &'static str, looks: bool, tell: Sender<&'static str>) -> Sender<()> {
         let (ends, waits): (Sender<()>, Receiver<()>) = channel();
         spawn(move || {
-            let turns = Turns::new("anno_test_turns");
+            let turns = ours("anno_test_turns");
             turns.next(LONG).unwrap();
             if looks {
                 turns.look(LONG)
@@ -245,17 +262,15 @@ mod tests {
         let second = comes("second build", false, tell.clone());
         let look = comes("look", true, tell.clone());
         let third = comes("third build", false, tell);
-        let now = || told.recv_timeout(soon()).ok();
-        assert_eq!(
-            [now(), now(), now()],
-            [Some("first build"), Some("second build"), None]
-        );
+        assert_eq!([hears(&told), hears(&told)], ["first build", "second build"]);
+        assert!(is_quiet(&told));
         drop(first);
-        assert_eq!(now(), None, "one still builds");
+        assert!(is_quiet(&told), "one still builds");
         drop(second);
-        assert_eq!([now(), now()], [Some("look"), None]);
+        assert_eq!(hears(&told), "look");
+        assert!(is_quiet(&told));
         drop(look);
-        assert_eq!(now(), Some("third build"));
+        assert_eq!(hears(&told), "third build");
         drop(third);
     }
 
@@ -265,7 +280,7 @@ mod tests {
         let picture = |name: &'static str| {
             let (tell, (ends, waits)) = (tell.clone(), channel::<()>());
             spawn(move || {
-                let turns = Turns::new("anno_test_pictures");
+                let turns = ours("anno_test_pictures");
                 turns.picture(Places::First, LONG).unwrap();
                 turns.next(LONG).unwrap();
                 turns.build(LONG).unwrap();
@@ -276,19 +291,19 @@ mod tests {
             sleep(soon());
             ends
         };
-        assert_eq!(Turns::new("anno_test_pictures").taken(Places::First), []);
+        assert_eq!(ours("anno_test_pictures").taken(Places::First), []);
         let first = picture("first picture");
-        assert_eq!(Turns::new("anno_test_pictures").taken(Places::First), [0]);
-        assert_eq!(Turns::new("anno_test_pictures").taken(Places::Both), [], "the second is free");
+        assert_eq!(ours("anno_test_pictures").taken(Places::First), [0]);
+        assert_eq!(ours("anno_test_pictures").taken(Places::Both), [], "the second is free");
         let _second = picture("second picture");
-        let builds = Turns::new("anno_test_pictures");
-        builds.next(50).unwrap();
-        builds.build(50).unwrap();
+        let builds = ours("anno_test_pictures");
+        builds.next(LONG).unwrap();
+        builds.build(LONG).unwrap();
         builds.steps_aside();
-        let now = || told.recv_timeout(soon()).ok();
-        assert_eq!([now(), now()], [Some("first picture"), None]);
+        assert_eq!(hears(&told), "first picture");
+        assert!(is_quiet(&told));
         drop(first);
-        assert_eq!(now(), Some("second picture"));
+        assert_eq!(hears(&told), "second picture");
     }
 
     #[test]
@@ -297,7 +312,7 @@ mod tests {
         let draws = |places: Places| {
             let (tell, (ends, waits)) = (tell.clone(), channel::<()>());
             spawn(move || {
-                let turns = Turns::new("anno_test_beside");
+                let turns = ours("anno_test_beside");
                 let place = turns.picture(places, LONG).unwrap();
                 let is_beside = turns.is_beside(place);
                 turns.begins(place).unwrap();
@@ -307,27 +322,27 @@ mod tests {
             sleep(soon());
             ends
         };
-        let now = || told.recv_timeout(soon()).ok();
-        let looks = Turns::new("anno_test_beside");
+        let looks = ours("anno_test_beside");
         let first = draws(Places::Both);
-        assert_eq!(now(), Some((1, false)), "it leaves the first place to pictures");
+        assert_eq!(hears(&told), (1, false), "it leaves the first place to pictures");
         assert!(looks.has_picture() && looks.is_beside(0) && !looks.is_beside(1));
         let picture = draws(Places::First);
-        assert_eq!(now(), Some((0, true)));
+        assert_eq!(hears(&told), (0, true));
         let _second = draws(Places::First);
-        assert_eq!(now(), None, "pictures are made one at a time");
+        assert!(is_quiet(&told), "pictures are made one at a time");
         let _third = draws(Places::Both);
-        assert_eq!((now(), looks.taken(Places::Both)), (None, vec![1, 0]));
+        assert!(is_quiet(&told));
+        assert_eq!(looks.taken(Places::Both), [1, 0]);
         drop(first);
-        assert_eq!(now(), Some((1, true)));
+        assert_eq!(hears(&told), (1, true));
         drop(picture);
-        assert_eq!(now(), Some((0, true)));
+        assert_eq!(hears(&told), (0, true));
     }
 
     #[test]
     fn a_picture_comes_after_the_builds_that_the_last_one_held() {
         let (tell, told) = channel();
-        let turns = || Turns::new("anno_test_held");
+        let turns = || ours("anno_test_held");
         let own = turns();
         own.picture(Places::First, LONG).unwrap();
         // The build comes while a picture is made, the second picture after it.
@@ -348,25 +363,21 @@ mod tests {
             tell.send("the next picture").unwrap();
         });
         sleep(soon());
-        let now = || told.recv_timeout(soon()).ok();
-        assert_eq!(now(), None);
+        assert!(is_quiet(&told));
         gives(own.drawn[0]);
         gives(own.pictures[0]);
-        assert_eq!(now(), None, "a build waits yet");
+        assert!(is_quiet(&told), "a build waits yet");
         assert!(!own.has_picture(), "so it need not step back");
         begins.send(()).unwrap();
-        assert_eq!(
-            [now(), now()],
-            [Some("the build begins"), Some("the next picture")]
-        );
+        assert_eq!([hears(&told), hears(&told)], ["the build begins", "the next picture"]);
     }
 
     #[test]
     fn who_steps_aside_lets_the_next_one_in() {
-        let own = Turns::new("anno_test_aside");
+        let own = ours("anno_test_aside");
         own.next(LONG).unwrap();
         let next = || {
-            spawn(|| Turns::new("anno_test_aside").next(50).is_ok())
+            spawn(|| ours("anno_test_aside").next(50).is_ok())
                 .join()
                 .unwrap()
         };
@@ -377,12 +388,12 @@ mod tests {
 
     #[test]
     fn who_works_is_seen_and_who_looks_for_it_takes_no_place() {
-        let turns = Turns::new("anno_quietly.test.work");
+        let turns = ours("anno_quietly.test.work");
         assert!(!turns.has_work());
         let is_working = Barrier::new(2);
         std::thread::scope(|all| {
             let other = all.spawn(|| {
-                let other = Turns::new("anno_quietly.test.work");
+                let other = ours("anno_quietly.test.work");
                 other.next(0).unwrap();
                 other.build(0).unwrap();
                 other.steps_aside();
@@ -399,9 +410,9 @@ mod tests {
 
     #[test]
     fn who_waits_too_long_hears_it() {
-        let turns = Turns::new("anno_test_late");
+        let turns = ours("anno_test_late");
         turns.next(LONG).unwrap();
-        let late = spawn(|| Turns::new("anno_test_late").next(50))
+        let late = spawn(|| ours("anno_test_late").next(50))
             .join()
             .unwrap();
         assert_eq!(late.unwrap_err().kind(), io::ErrorKind::TimedOut);

@@ -1,5 +1,20 @@
 # Anno 1800 animation selection (which clip, when) — exe decode
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. String anchors (file offset -> VA via section table)](#1-string-anchors-file-offset---va-via-section-table)
+- [2. Config readers (.cfg nodes)](#2-config-readers-cfg-nodes)
+- [3. Runtime: per-object sequence state](#3-runtime-per-object-sequence-state)
+- [4. Feedback (.fc) idle actor](#4-feedback-fc-idle-actor)
+- [5. Desync](#5-desync)
+- [6. Viewer impact](#6-viewer-impact)
+- [7. Placement gates: condition mask and running sequence (from Old docs, batch-09)](#7-placement-gates-condition-mask-and-running-sequence-from-old-docs-batch-09)
+<!-- contents: end -->
+
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/render/src/poses.rs`.
+
 Anno 1800 only (`Anno1800.exe`, Steam build in `Bin\Win64`). Ghidra project `ghproj_anim`, decompiler + disassembly.
 Status labels: PROVEN (read in code at the cited address), INFERRED (layout/name match, consumer not read),
 UNKNOWN (not traced yet), NOT PRESENT (looked for, absent).

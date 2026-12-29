@@ -1,5 +1,16 @@
 # Anno 117 exe — splat order, material-set default, header gate
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. Splat order — proven](#1-splat-order--proven)
+- [2. Default material set — proven](#2-default-material-set--proven)
+- [3. Header gate — proven](#3-header-gate--proven)
+- [4. Install detection evidence — proven](#4-install-detection-evidence--proven)
+- [5. Field-name hash — proven](#5-field-name-hash--proven)
+- [What was not established](#what-was-not-established)
+<!-- contents: end -->
+
 > **Older build.** Addresses here are those of the Anno 117 exe with SHA-256 `12C74B5C...`, unless marked *installed*; `tools/Anno117.exe` and its database in this text mean that one too. Since 2026-12-25 `tools/Anno117.exe` in this project is the installed game (`4FCB96B3...`): look the code up again there before you use an address (AGENTS.md, section 7).
 
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/22-SPLAT-ORDER-117.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.

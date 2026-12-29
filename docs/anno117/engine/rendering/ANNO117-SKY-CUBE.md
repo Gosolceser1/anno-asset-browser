@@ -144,6 +144,9 @@ writers.
 
 ## 5. Viewer status
 
+**WRONG since, 2026-12-29 (read in our code):** the points here are about the old viewer. Today the sky of Anno 117 and the cube
+that its surfaces mirror are worked out by `rust/files/src/daylight_117.rs`, `sky_cube_117.rs` and `finished_sky_117.rs`; what still differs: 10.8.
+
 *(2026-12-27: §10 has the MT_SKY manager lifecycle, update triggers and the two reflection paths; see §10.8
 for what the game does versus this viewer status.)*
 
@@ -1123,8 +1126,8 @@ byte **`[[0x1472e72e8]+0x410] != 0`** (`cmp byte [rax+410h],0` at `0x1425f0cd1`)
 
 ### 10.8 Viewer impact and what remains UNKNOWN
 
-- **Finished skies (`UseAtmosphere` 0), checked in the exe and written 2026-12-27** (`rust/files/src/finished_sky_117.rs`; not in the
-  project yet):
+- **Finished skies (`UseAtmosphere` 0), checked in the exe and written 2026-12-27** (`rust/files/src/finished_sky_117.rs`; in use since,
+  confirmed 2026-12-29 in our code: `daylight_117.rs` reads it):
   - PROVEN: with the table of the six sides (`0x145587c30`: direction, x and y of each) the flip `pos.yz = -pos.yz` only puts the upper
     and lower side right. For all six sides the picture is read at `u = frac(atan2(z,x) * 0.1591 + 0.5 + rotation)`,
     `v = asin(-y) * 0.3183 + 0.5`: the top of the picture is the zenith. The numbers are read from `sky.fx` at run time.
@@ -1149,7 +1152,7 @@ byte **`[[0x1472e72e8]+0x410] != 0`** (`cmp byte [rax+410h],0` at `0x1425f0cd1`)
     AmbientRadianceClearSH, no dirty-flag reuse, no lightning scheduler, no aurora strength computation
     (`manager+0x2c4` from Q+0xd6==3 / V+0x3c84) and no single pass dispatching sky.fx Moon/CMoon/SkyBoxStars/
     NorthernLights as 0x142485d40 does, and no `UseAtmosphere==0` EnvironmentMapPath -> TmpHDRITarget ->
-    GenCubeMap/HDRILightBuffer path (47/101 shipped ambient documents); `StaticLightDir` handling is also
+    GenCubeMap/HDRILightBuffer path (47/101 shipped ambient documents) (WRONG, 2026-12-29: that path is there, `finished_sky_117.rs`); `StaticLightDir` handling is also
     absent (ATMOSPHERE §10.6).
   - To follow the game: keep V+0x3c80 (renderer day) from the shipped DayNightFeature/0x14f5fcc60 mapping
     or a scene-time command; recompute sun/moon and rebuild SkyCube + SH on V+0x3cdd; rebuild LUTs + all on

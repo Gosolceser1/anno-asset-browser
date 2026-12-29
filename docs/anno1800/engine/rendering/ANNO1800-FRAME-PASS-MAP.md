@@ -13,6 +13,9 @@
 - [8. Movement between two pictures, and the depth that is drawn once (2026-12-27)](#8-movement-between-two-pictures-and-the-depth-that-is-drawn-once-2026-12-27)
 <!-- contents: end -->
 
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/render/src/renderer.rs`.
+
 Scope: Anno 1800 (Anno1800.exe). Merged from Old docs (testings/AGENT-ENDFRAME, AGENT-JOB, AGENT-PASS0, AGENT-SUBMIT, CRENDERENGINE, FXO-RENDER-TARGETS). All entries are leads to re-confirm in the exe per AGENTS.md 3; labels as given by the old docs. Lines marked Contradiction are conflicting leads (from Old docs) recorded side by side.
 
 Also merged: former ANNO1800-RENDER-PASS-MAP.md (deleted) (render pass registration, order and per-pass behaviour; batches 25/26/34/36). Anno 1800 render pass registration, order and per-pass behaviour. Facts migrated from Old docs keep their evidence labels and src citations; [LEAD (old doc, unconfirmed)] entries are leads to confirm in Anno1800.exe (AGENTS.md 3).

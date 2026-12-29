@@ -21,8 +21,8 @@
 //! tile, by how many tiles it covers; so x and z are whole or whole and a half.
 //!
 //! Left to the game, because the ground says it: a tile counts only if it is on the same island
-//! and of the right kind of ground. How trees are planted, grow and are felled is not read here.
-//! What the free tiles are worth: `Areas::counted`.
+//! and of the right kind of ground. How trees are planted: `planted`; how they grow and are felled
+//! is not read here. What the free tiles are worth: `Areas::counted`.
 use std::collections::HashMap;
 
 use crate::catalogue::sources;

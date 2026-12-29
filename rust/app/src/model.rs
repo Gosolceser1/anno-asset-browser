@@ -11,7 +11,7 @@ use anno_files::cfg::Place;
 use anno_files::destroyed_1800::Destroyed;
 use anno_files::game::{Game, Which};
 use anno_files::gate::Gate;
-use anno_files::ground::{Follow, Stands};
+use anno_files::ground::Stands;
 use anno_files::hurt::Stains;
 use anno_files::lava_117::Lava;
 use anno_files::layers::{RippleKind, Ripples, Rooms};
@@ -38,12 +38,12 @@ use anno_files::unshipped;
 use anno_files::water::Waters;
 use anno_files::water_shader::WaterShader;
 use anno_render::ground::{self, Outline};
-use anno_render::matrix::{back, cross, dot, moved, times, unit};
+use anno_render::matrix::{back, cross, dot, moved, times};
 use anno_render::over_time;
 use anno_render::scene::Block;
 use anno_render::unpacked::Pixels;
 use anno_render::wind_text::WindText;
-use anno_render::{layered, looks};
+use anno_render::looks;
 
 use crate::burns::{Burning, Burns};
 use crate::cast::Opening;
@@ -59,18 +59,19 @@ use crate::explosions::Files as Explosion;
 use crate::fading::Closing;
 use crate::figure::hook::Hook;
 use crate::figure::{Figure, Reads};
-use crate::hanging_sheets::sheets;
 use crate::holes;
+use crate::laid_grid;
 use crate::lamplight::Lamplight;
 use crate::living::Living;
 use crate::nothing::{self, ONLY_MOVES};
 use crate::opening_times::{self, Times};
 use crate::plays::{Picks, Plays, Reach, Timing, heard_in_scene};
+use crate::putting::Putting;
 use crate::smoke::Smoke;
 use crate::steps::{self, Step};
-use crate::stills::{self, Cut, Stills, Tinted};
+use crate::stills::{self, Stills, Tinted, Waits};
 use crate::surround::Surround;
-use crate::swaying::{Planted, Swaying};
+use crate::swaying::Swaying;
 use crate::thrown::Thrown;
 use crate::tiny::{Goes, Tiny};
 use crate::titles;
@@ -131,6 +132,10 @@ pub struct Model {
     pub plot: Vec<Outline>,
     /// The ground that it works on, for the grid; empty: none, or nobody asked for it (`areas`).
     pub area: ground::Area,
+    /// Its radius in tiles, as the asset says it.
+    pub reach: Option<f64>,
+    /// The grid that its game lays on the ground while one builds.
+    pub grid: Option<laid_grid::Own>,
     /// The light that it stands in; None: that of a studio.
     pub day: Option<Day>,
     /// Its lamps; None: it has none.
@@ -536,6 +541,8 @@ impl Model {
             folder: Some(game.folder.clone()),
             plot: Vec::new(),
             area: ground::Area::default(),
+            reach: None,
+            grid: None,
             day: None,
             lamps: None,
             tiny: None,
@@ -701,7 +708,7 @@ impl Model {
         };
         let material = self.looks.len();
         self.looks.push(plain([0.0; 3]));
-        self.add_mesh((&mesh, &[]), &UNMOVED, false, |_| Some(material));
+        self.putting(|own| own.add_mesh((&mesh, &[]), &UNMOVED, false, |_| Some(material)));
         if self.each != EACH {
             // What hangs on bones is there without a corner: these stand still beside it.
             Living::widens(self);
@@ -750,7 +757,15 @@ impl Model {
             self.looks.iter().enumerate().filter(|own| !self.only_simpler.contains_key(&own.0));
         let textured = looks.filter(|own| has_picture(own.1)).count();
         let triangles = thousands(self.first_like.len() / 3);
-        let own = format!("{triangles} triangles · {textured} textured materials");
+        // Its materials that switch the texture off (DIFFUSE_ENABLED 0): the games draw those in one colour (`surface_rules`).
+        let is_bare = |own: &&Material| own.is_plain && own.layers.water.is_none();
+        let bare = self.looks.iter().enumerate();
+        let bare = bare.filter(|own| !self.only_simpler.contains_key(&own.0)).map(|own| own.1);
+        let bare = match bare.filter(is_bare).count() {
+            0 => String::new(),
+            bare => format!(" · {bare} shipped without a texture, in one plain colour"),
+        };
+        let own = format!("{triangles} triangles · {textured} textured materials{bare}");
         let placed = std::mem::take(&mut self.plays.summary);
         self.plays.summary = if placed.is_empty() { own } else { format!("{own}  |  {placed}") };
     }
@@ -1031,6 +1046,9 @@ impl Model {
                 shown.whole += drawn - before;
             }
         }
+        if let Some(stills) = &mut self.stills {
+            stills.makes(&self.looks, game.which, &mut self.blocks);
+        }
         self.burning = std::mem::take(&mut making.burns).done(game);
         opening_times::took("still parts and their simpler meshes");
         if scene.is_empty() {
@@ -1077,7 +1095,7 @@ impl Model {
         opening_times::took("joining what moves");
         let has_figure = self.living.is_some();
         for (at, places) in logos.iter().filter(|_| has_figure) {
-            self.shows_logos((first + at) as usize, places);
+            self.putting(|own| own.shows_logos((first + at) as usize, places));
         }
         for (number, at, look) in plants.into_iter().filter(|_| has_figure) {
             self.plants_that_move(
@@ -1336,7 +1354,8 @@ impl Model {
         self.slices.resize(self.looks.len(), making.slices.clone());
         let worn = first..first + all().count().max(slots);
         let (begins, before) = (self.first_like.len() as u32 / 3, self.blocks.len());
-        self.puts((own, &worn), matrix, making, true);
+        let stands = (making.stands, making.game.which);
+        self.putting(|into| into.puts((own, &worn), matrix, stands, true));
         let (part, ends) = (self.runs.len() as u32, self.first_like.len() as u32 / 3);
         if ends > begins {
             let own = &self.blocks[before..];
@@ -1357,33 +1376,30 @@ impl Model {
         worn
     }
 
-    /// Put the meshes of *own* there, whose groups have the looks *worn* by their numbers. *deep*:
-    /// how deep they reach is noted; else only what follows the ground is asked where it stands.
-    fn puts(
-        &mut self,
-        (own, worn): (&rdm::Model, &Range<usize>),
-        matrix: &[f64; 16],
-        making: &Making,
-        deep: bool,
-    ) {
-        let mirrored = is_mirrored(making.game.which);
-        let mine = &self.looks[worn.clone()];
-        let follows: Vec<_> = mine.iter().map(|own| own.follow).collect();
-        let drawn: Vec<_> = mine.iter().map(looks::is_seen).collect();
-        let look =
-            |slot: usize| drawn.get(slot).is_some_and(|own| *own).then_some(worn.start + slot);
-        let goes =
-            |own: &rdm::Group| follows.get(own.material as usize).is_some_and(Option::is_some);
-        for mesh in &own.meshes {
-            let corner = self.numbers.len() / EACH;
-            let asks = deep || mesh.groups.iter().any(goes);
-            let stood = if asks { self.stood(mesh, &follows, matrix, making) } else { Vec::new() };
-            self.add_mesh((mesh, &stood), matrix, mirrored, look);
-            self.sways(mesh, matrix, (worn, corner), mirrored);
-        }
+    /// Put more meshes to what is there.
+    fn putting<T>(&mut self, puts: impl FnOnce(&mut Putting) -> T) -> T {
+        let mut own = Putting {
+            looks: &self.looks,
+            numbers: std::mem::take(&mut self.numbers),
+            first_like: std::mem::take(&mut self.first_like),
+            blocks: std::mem::take(&mut self.blocks),
+            colors: std::mem::take(&mut self.colors),
+            swaying: std::mem::take(&mut self.swaying),
+            tinted: std::mem::take(&mut self.tinted),
+            low: self.low,
+            high: self.high,
+            depth: self.depth,
+            told: Vec::new(),
+        };
+        let found = puts(&mut own);
+        (self.numbers, self.first_like, self.blocks) = (own.numbers, own.first_like, own.blocks);
+        (self.colors, self.swaying, self.tinted) = (own.colors, own.swaying, own.tinted);
+        (self.low, self.high, self.depth) = (own.low, own.high, own.depth);
+        own.told.iter().for_each(|own| crate::journal::tells(own));
+        found
     }
 
-    /// Make the simpler meshes of a *part* that stands still, which has those *blocks*, the last
+    /// Note the simpler meshes of a *part* that stands still, which has those *blocks*, the last
     /// ones, and the looks *worn*.
     fn has_simpler(
         &mut self,
@@ -1403,47 +1419,20 @@ impl Model {
             self.stills = Some(stills);
             return;
         };
-        let matrix = part.place.matrix();
-        let cuts =
-            read.1.iter().map(|(level, own)| (*level, self.cut(own, &worn, &matrix, making)));
-        let cuts: Vec<_> = cuts.collect();
         // What only a simpler mesh is covered with is a block without a corner in the finest one.
-        for own in cuts.iter().flat_map(|own| &own.1.blocks) {
-            if self.blocks[blocks.start..].iter().all(|other| other.material != own.material) {
-                self.blocks.push(Block { corners: first..first, ..own.clone() });
+        // Where its middle is, is known when that mesh is made (`Stills::makes`).
+        let groups = read.1.iter().flat_map(|own| &own.1.meshes).flat_map(|own| &own.groups);
+        for material in groups.filter_map(|own| worn.clone().nth(own.material as usize)) {
+            let is_new = self.blocks[blocks.start..].iter().all(|own| own.material != material);
+            if is_new && looks::is_seen(&self.looks[material]) {
+                let corners = first..first;
+                self.blocks.push(Block { material, corners, copies: None, middle: [0.0; 3] });
             }
         }
         let side = if is_mirrored(making.game.which) { -1.0 } else { 1.0 };
-        stills.add(blocks.start..self.blocks.len(), (game, part, side), &read.0, cuts);
+        let all = blocks.start..self.blocks.len();
+        stills.add(all, blocks.len(), (game, part, side), Waits { read, worn, stands: making.stands });
         self.stills = Some(stills);
-    }
-
-    /// A simpler mesh of what `add` has put there, made in the same way. *worn*: its looks.
-    fn cut(
-        &mut self,
-        own: &rdm::Model,
-        worn: &Range<usize>,
-        matrix: &[f64; 16],
-        making: &Making,
-    ) -> Cut {
-        let numbers = std::mem::take(&mut self.numbers);
-        let first_like = std::mem::take(&mut self.first_like);
-        let blocks = std::mem::take(&mut self.blocks);
-        let colors = std::mem::take(&mut self.colors);
-        let sways = std::mem::take(&mut self.swaying);
-        let tinted = std::mem::take(&mut self.tinted);
-        // How large it is and how deep it reaches are those of the finest.
-        let (low, high, depth) = (self.low, self.high, self.depth);
-        self.puts((own, worn), matrix, making, false);
-        (self.low, self.high, self.depth) = (low, high, depth);
-        Cut {
-            numbers: std::mem::replace(&mut self.numbers, numbers),
-            first_like: std::mem::replace(&mut self.first_like, first_like),
-            blocks: std::mem::replace(&mut self.blocks, blocks),
-            colors: std::mem::replace(&mut self.colors, colors),
-            sways: std::mem::replace(&mut self.swaying, sways),
-            tinted: std::mem::replace(&mut self.tinted, tinted),
-        }
     }
 
     /// The same for a *part* that is in the figure, such as a prop that grows with the distance: the
@@ -1467,7 +1456,8 @@ impl Model {
         let mirrored = is_mirrored(making.game.which);
         let mut corner = first.1 as usize;
         for mesh in &own.meshes {
-            self.sways(mesh, &part.place.matrix(), (&worn, corner), mirrored);
+            let matrix = part.place.matrix();
+            self.putting(|own| own.sways(mesh, &matrix, (&worn, corner), mirrored));
             corner += mesh.positions.len();
         }
     }
@@ -1502,62 +1492,6 @@ impl Model {
         }
     }
 
-    /// Note which corners of *mesh* are of a plant, or have ripples of the wind. *worn*: its looks;
-    /// *first*: its first corner.
-    fn sways(
-        &mut self,
-        mesh: &Mesh,
-        matrix: &[f64; 16],
-        (worn, first): (&Range<usize>, usize),
-        mirrored: bool,
-    ) {
-        let side = if mirrored { -1.0 } else { 1.0 };
-        let stands = Planted { mesh, matrix, side, first };
-        for group in &mesh.groups {
-            let Some(at) = worn.clone().nth(group.material as usize) else { continue };
-            let look = &self.looks[at];
-            let own = mesh.indices.iter().skip(group.first as usize).take(group.count as usize);
-            let Some(sway) = &look.sway else {
-                if let Some(ripples) = &look.layers.ripples {
-                    let sheets = match ripples.kind {
-                        RippleKind::Model { mesh_intensity, .. } if mesh_intensity != 0.0 => {
-                            let corners: Vec<u32> = own.clone().copied().collect();
-                            let rows = upright(matrix).0;
-                            let normal = |at: u32| {
-                                let own = mesh.normals.get(at as usize).copied();
-                                let own = own.unwrap_or_default().map(f64::from);
-                                unit(rows.map(|row| dot(row, own)))
-                            };
-                            sheets(&corners, |at| stands.place(at as usize), normal)
-                        }
-                        _ => HashMap::new(),
-                    };
-                    self.swaying.add_ripples(ripples.kind, &stands, own.copied(), &sheets);
-                }
-                continue;
-            };
-            self.swaying.add(sway, &stands, own.clone().copied());
-            // prop_decal_detail.fx: the colours of its corners, which are stored blue first.
-            if let Some(share) = look.object_color {
-                for &corner in own.clone() {
-                    let Some(&[blue, green, red, _]) = mesh.colors.get(corner as usize) else {
-                        continue;
-                    };
-                    let color = [red, green, blue].map(|own| f32::from(own) / 255.0 * share as f32);
-                    self.swaying.colors(first + corner as usize, color, true);
-                }
-            }
-            if look.tint.is_some() && look.effect.ends_with("prop_plant.fx") {
-                let places = own.map(|&corner| {
-                    let place = mesh.positions[corner as usize].map(f64::from);
-                    let [x, _, z, _] = moved(matrix, place);
-                    (first + corner as usize, [x, z])
-                });
-                self.tinted.push((at, places.collect()));
-            }
-        }
-    }
-
     /// The parts of the *figure* that only turn, grow or come and go lie on the ground like those
     /// that stand still.
     fn puts_on_ground(&mut self, figure: &mut Figure, found: &Parts, making: &mut Making) {
@@ -1573,7 +1507,8 @@ impl Model {
             let (Ok(mesh), Some(out)) = (mesh, back(&matrix)) else { continue };
             let mut first = first as usize;
             for mesh in &mesh.meshes {
-                let lowered = self.stood(mesh, &follows, &matrix, making);
+                let stands = (making.stands, making.game.which);
+                let lowered = self.putting(|own| own.stood(mesh, &follows, &matrix, stands));
                 for (at, drop) in lowered.into_iter().enumerate().filter(|own| own.1 != 0.0) {
                     // Straight down, in the space of its mesh.
                     let corner = &mut figure.numbers[(first + at) * EACH..][..3];
@@ -1585,151 +1520,6 @@ impl Model {
         }
     }
 
-    /// How much lower the ground has each corner of a *mesh*; empty: none of them. Notes how deep
-    /// it reaches with what keeps its height. *follows*: how each of its materials follows the
-    /// ground.
-    fn stood(
-        &mut self,
-        mesh: &Mesh,
-        follows: &[Option<Follow>],
-        matrix: &[f64; 16],
-        making: &Making,
-    ) -> Vec<f64> {
-        let (own, which) = (making.stands, making.game.which);
-        let height = |at: usize| moved(matrix, mesh.positions[at].map(f64::from))[1];
-        let mut lowered = Vec::new();
-        for group in &mesh.groups {
-            let first = group.first as usize;
-            let corners = mesh.indices.get(first..first + group.count as usize);
-            let corners = corners.unwrap_or_default().iter().map(|&at| at as usize);
-            let follow = follows.get(group.material as usize).copied().flatten();
-            // Without colors nothing says how much a corner follows: it keeps its height.
-            let follow =
-                follow.filter(|own| !mesh.colors.is_empty() || !own.is_weighted && !own.has_pivots);
-            let (mut keeps, mut lowest) = (follow.is_none(), 0.0_f64);
-            for at in corners {
-                let y = height(at);
-                lowest = lowest.min(y);
-                let Some(follow) = follow else { continue };
-                let color = mesh.colors.get(at).copied().unwrap_or([0; 4]);
-                let [drop, weight] = own.lowers(follow, color, which, y, matrix[13]);
-                keeps |= weight < 1.0;
-                if drop != 0.0 {
-                    lowered.resize(mesh.positions.len(), 0.0);
-                    lowered[at] = drop;
-                }
-            }
-            if keeps && !own.goes_along {
-                self.depth = self.depth.max(-lowest);
-            }
-        }
-        lowered
-    }
-
-    /// Turn, tile and move the texture places of *mesh*, whose corners begin with *before*, as its
-    /// materials say (ApplyUVTransform).
-    fn map_places(&mut self, mesh: &Mesh, before: u32, material: impl Fn(usize) -> Option<usize>) {
-        let of = |group: &rdm::Group| {
-            self.looks.get(material(group.material as usize)?)?.surface.mapping
-        };
-        let maps: Vec<Option<Mapping>> = mesh.groups.iter().map(of).collect();
-        if maps.iter().all(Option::is_none) {
-            return;
-        }
-        let shared = mapped(mesh, &maps, |corner, [u, v]| {
-            let own = (before + corner) as usize * EACH + 3;
-            self.numbers[own..own + 2].copy_from_slice(&[u, v]);
-        });
-        if shared > 0 {
-            crate::journal::tells(&format!(
-                "NOT DRAWN: {shared} corners have two materials that place their textures differently"
-            ));
-        }
-    }
-
-    /// The corners from *first* on have these *places* on the logo of an owner.
-    fn shows_logos(&mut self, first: usize, places: &[[f32; 2]]) {
-        let end = (first + places.len()) * COLORED_EACH;
-        if self.colors.len() < end {
-            self.colors.resize(end, 0.0);
-        }
-        let rows = self.colors[first * COLORED_EACH..].as_chunks_mut::<COLORED_EACH>().0;
-        for (row, place) in rows.iter_mut().zip(places) {
-            if row[1] == 0.0 {
-                *row = colored([u8::MAX; 4]);
-            }
-            row[2..4].copy_from_slice(place);
-        }
-    }
-
-    /// *mirrored*: x is turned round, and with it the way in which the corners of a triangle
-    /// follow each other. *material*: the number of a slot's look, None: it is not drawn.
-    fn add_mesh(
-        &mut self,
-        (mesh, lowered): (&Mesh, &[f64]),
-        matrix: &[f64; 16],
-        mirrored: bool,
-        material: impl Fn(usize) -> Option<usize>,
-    ) {
-        let side = if mirrored { -1.0 } else { 1.0 };
-        let (normals, turned) = upright(matrix);
-        let turns = mirrored != turned;
-        let before = (self.numbers.len() / EACH) as u32;
-        let asks = |own: usize| self.looks.get(own).is_some_and(layered::asks_for_colors);
-        let groups = mesh.groups.iter().filter_map(|own| material(own.material as usize));
-        if !mesh.colors.is_empty() && groups.into_iter().any(asks) {
-            self.colors.resize(before as usize * COLORED_EACH, 0.0);
-            self.colors.extend(mesh.colors.iter().flat_map(|&own| colored(own)));
-        }
-        let shows = |own: usize| self.looks.get(own).is_some_and(|own| own.logo.is_some());
-        let mut groups = mesh.groups.iter().filter_map(|own| material(own.material as usize));
-        if groups.any(shows) {
-            self.shows_logos(before as usize, &mesh.second_uvs);
-        }
-        let (mut low, mut high) = (self.low, self.high);
-        self.numbers.extend(mesh.positions.iter().enumerate().flat_map(|(at, &corner)| {
-            let [x, y, z, _] = moved(matrix, corner.map(f64::from));
-            let y = y - lowered.get(at).copied().unwrap_or(0.0);
-            let place = [side * x as f32, y as f32, z as f32];
-            let normal = mesh.normals.get(at).copied().unwrap_or([0.0; 3]).map(f64::from);
-            let [across, up, out] = unit(normals.map(|row| dot(row, normal))).map(|own| own as f32);
-            for axis in 0..3 {
-                low[axis] = low[axis].min(f64::from(place[axis]));
-                high[axis] = high[axis].max(f64::from(place[axis]));
-            }
-            let [x, y, z] = place;
-            let [u, v] = mesh.uvs.get(at).copied().unwrap_or([0.0; 2]);
-            [x, y, z, u, v, side * across, up, out]
-        }));
-        (self.low, self.high) = (low, high);
-        self.map_places(mesh, before, &material);
-        for group in &mesh.groups {
-            let Some(material) = material(group.material as usize) else { continue };
-            let begins = self.first_like.len() as u32;
-            let (mut low, mut high) = ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]);
-            let own = mesh.indices.iter().skip(group.first as usize).take(group.count as usize);
-            self.first_like.extend(own.map(|&number| before + number));
-            for corners in self.first_like[begins as usize..].chunks_exact_mut(3) {
-                if turns {
-                    corners.swap(1, 2);
-                }
-            }
-            for &number in &self.first_like[begins as usize..] {
-                let place = &self.numbers[number as usize * EACH..][..3];
-                for axis in 0..3 {
-                    low[axis] = low[axis].min(place[axis]);
-                    high[axis] = high[axis].max(place[axis]);
-                }
-            }
-            let (low, high) = (low.map(f64::from), high.map(f64::from));
-            self.blocks.push(Block {
-                material,
-                corners: begins..self.first_like.len() as u32,
-                copies: None,
-                middle: std::array::from_fn(|axis| 0.5 * (low[axis] + high[axis])),
-            });
-        }
-    }
 }
 
 /// How the space of its own, in which the cloth of a *part* that stands still is stepped, comes into the view.
@@ -1783,7 +1573,7 @@ fn length(own: &[f64]) -> f64 {
 
 /// How a matrix turns the normals: the rows of what they are multiplied by (its cofactors, so
 /// that uneven sizes are right too), and whether it turns things inside out.
-fn upright(matrix: &[f64; 16]) -> ([[f64; 3]; 3], bool) {
+pub fn upright(matrix: &[f64; 16]) -> ([[f64; 3]; 3], bool) {
     let [a, b, c] = [0, 1, 2].map(|column| [0, 1, 2].map(|row| matrix[4 * column + row]));
     let columns = [cross(b, c), cross(c, a), cross(a, b)];
     let inside_out = dot(a, columns[0]) < 0.0;

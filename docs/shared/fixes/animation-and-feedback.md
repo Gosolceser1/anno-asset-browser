@@ -813,6 +813,13 @@ confirmed 2026-12-28 by `checks`, read again in today's exe:
 
 ## The woodcutter's trees, Anno 117 (job 103, 2026-12-28, installed exe raw `code`/`bytes` verified)
 
+**confirmed 2026-12-28 by drawing (D9), read again with `code`/`short` in the installed exe**, and used by `rust/files/src/planted_117.rs` (all numbers read
+at run time; one then sees the woodcutters of Anno 117 among their trees, `--area`): only an area whose kind has the number 1 orders trees (0x14ff42b08), and number 1
+of the table that the region's reader goes by (0x1427cbb5d) is `Forest`; each tile with four free quarters gets one (0x14412d3b8 to 0x14412d4f0, 0x14372b0b0), with no
+share and no hash; the place (0x142ccbb7d: `x + 0.1 + frac(x*z*0.1234)*0.8`, `z + 0.1 + frac(x*z*0.4321)*0.8`); the region's asset at +E8h (0x142ccbae0), the object by chance
+0 to N-1 (0x142ccbb72), the turn by chance 0 to 2 pi (0x142ccbc5f); the size `m + (now - start) * (1 - m) / GrowTime` while it grows, 1 after that (0x142ccbdc8 to 0x142ccbeb6).
+Not read again: the painter's rule, the height of the ground, how a quarter is found free (0x143728bc0), what sets the flags +7Dh and +7Eh. The viewer shows grown trees only.
+
 **confirmed 2026-12-28 by `checks`**, read again in today's exe: which tiles get a tree (0x14412d3d2 to 0x14412d4f5, with the test of
 all four quarters 0x14372b0b0), what posts the filling (0x14ff42afe to 0x14ff42b5e) and its way to the planter (0x143d1e538 to
 0x143d1e59d); the place on the tile (0x142ccbb7a to 0x142ccbbf4); the Forest asset (0x142ccbae0) and its place in the table
