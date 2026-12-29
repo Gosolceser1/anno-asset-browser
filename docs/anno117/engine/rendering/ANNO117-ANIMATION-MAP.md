@@ -132,7 +132,7 @@ runs only on Anno 1800 data, not on 117 data. *Not checked by DeepSeek:* no view
 | `0x1463243f0`=30.0, `0x146324298`=6.0, `0x146323af0`=0.5, `0x146323838`=0.0174532924 | angle constants | `Rules::read` reads them from the 117 exe | values via `floats`/`bytes` |
 | `0x14a471360`, stub `0x142317f70` (vtable `0x14556d770` slot 29 at `0x14556d858`, ref `0x14a46b3ce`) | runtime ANIMATION_TRANSFORM evaluator: alignment, spring, offset, rotation | `turning.rs` motion math | vtable slot and `b[t3+0x58]` test at `0x14a47140a` |
 | `0x14a477830` (`0x14a477ab0` string 0x14543f9b8, `0x14a477abb` → `0x1404fcdb0(arg2,&s_18,arg1+58)`) | reads `<Alignment>` into step/config byte `+0x58` | `cfg.rs`/`turning.rs` reads `<alignment>` | string `0x14543f9b8`, reader `0x14a477830` |
-| `0x14543f9b8` `Alignment`; `0x1455838f8`? (clock names) | tag string; no clock/Alignment-5..7 data in 117 | — | shipped cfg search |
+| `0x14543f9b8` `Alignment` | tag string read by `0x14a477830`; no clock/Alignment-5..7 data in 117 | `turning.rs` reads `<alignment>` | string search; shipped cfg census (0 uses of 5/6/7) |
 
 **Shipped files (117):** `data/base/graphics/ui/infolayer3d/infolayer_icon_{marsh,mountain,river}_slot.cfg` and
 `.../library/simple_marker_01.cfg` (Alignment 4 only); sun sails `data/dlc03/graphics/library/modular_level_kits/heron/heron_sun_sial_0{1,2,3,4}.cfg`

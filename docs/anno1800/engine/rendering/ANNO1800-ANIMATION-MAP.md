@@ -52,7 +52,7 @@ Labels: PROVEN / INFERRED / NOT FOUND.
   product), 0x12c multiply scale. Anything that animates an orientation does it through these ops.
 - ANIMATION_TRANSFORM: config class vtable `0x1451f0408` (serializer slot 7 = `0x141c8da50`, a jump thunk to the
   `.text1` serializer `0x14f9141c0`, so EngineConfigSchema's address is right), runtime class vtable `0x1451efeb0` (slot 10
-  `0x141c8c0d0` = state reset: zeroes +0x8..+0x30). The per-frame evaluator is NOT FOUND yet.
+  `0x141c8c0d0` = state reset: zeroes +0x8..+0x30). The per-frame evaluator is NOT FOUND yet. — **Updated 2026-12-28 (job 115): the per-frame evaluator is `0x141c8c110` (runtime vtable `0x1451efeb0` slot 26, called from model-node update `0x141c9b1e0` ← `0x141caa610`); see §2b and Job 115 below.**
 - Same pairs: DAYNIGHT config `0x1451eeda0` / runtime `0x1451eeee0`; BONELINK config `0x1451efca0` / runtime
   `0x1451efbb8`; DAMAGE config `0x1451eefc8` / runtime `0x1451ef030`.
 - Static search for builders of the 0x127..0x12c messages found none: the senders are not plain immediates.
@@ -72,7 +72,7 @@ Labels: PROVEN / INFERRED / NOT FOUND.
 
 - Per-frame update = runtime vtable `0x1451efeb0` slot 26 `sub_141c8c110`: config record = runtime +0x10; active when
   the Conditions gate `sub_141cca420` passes and not (object flags & 0x20 or object state 5). Then SpringEnabled (+0x34)
-  -> `sub_141c8c6d0`, Alignment (+0x44) -> `sub_141c8ce80`, and a non-zero Rotation.x/y/z -> `sub_141c8c220`. (confirmed 2026-12-27, job 64: switch `0x141c8ce80` on step+0x44, table `0x141c8d824`: mode 2 = weather wind `0x141c8cfef`, mode 1 = light `0x141c8cf0c`, 0 none, 3 camera, 4/5/6 clock)
+  -> `sub_141c8c6d0`, Alignment (+0x44) -> `sub_141c8ce80`, and a non-zero Rotation.x/y/z -> `sub_141c8c220`. (confirmed 2026-12-27, job 64: switch `0x141c8ce80` on step+0x44, table `0x141c8d824`: mode 2 = weather wind `0x141c8cfef`, mode 1 = light `0x141c8cf0c`, 0 none, 3 camera, 4/5/6 clock) — **confirmed 2026-12-28 (job 115): switch bytes `41 0F B6 40 44 … FF C8 83 F8 05 0F 87`, table `0x141c8d824` entries `0C CF C8 01 … 50 D6 C8 01` → `0x141c8cf0c/0x141c8cfef/0x141c8d054/0x141c8d3bd/0x141c8d546/0x141c8d650`; clock formulas whole in Job 115 below.**
   (Runtime slot 10 `sub_141c8c0d0` resets the state; slot 21 `sub_141c8d860` forwards to the child and clears the phase
   on property ids 0x107/0x108.)
 - Rotation step `sub_141c8c220`: q0 from the half angles of Rotation.y/.x/.z ([0x14550d700]) with the sign pattern at
@@ -1616,3 +1616,200 @@ number as the owner; a module with its own FeedbackController runs the chooser (
 working property is independent; fields in the work area get the same owner sequence number through `0x141069650` and
 `FeedbackSequenceIDs[type]` on their controllers. *Not checked:* no game frame was observed; `rust/app/src/plays.rs`
 still plays `work01` then `idle01` unconditionally today (viewer change not done by DeepSeek).
+
+## Job 115 (Anno 1800, 2026-12-28, installed exe raw `short`/`code`/`bytes`/`about` + shipped cfg census): what turns the hands of a clock on a building — PROVEN
+
+**Short answer.** Anno 1800 shows the **PC's local wall-clock time** (Windows timezone and DST included) on building
+clocks. The hands are ordinary separate `MODEL` meshes (no skeleton, no SEQUENCE/keyframes): each hand is its own
+`MODEL` inside the building's `.cfg` with a `<Transformer>` holding an `ORIENTATION_TRANSFORM` (static Position/
+Rotation/Scale) and an `ANIMATION_TRANSFORM` whose `<Alignment>` is **4 (hour hand, hour+minute), 5 (minute hand) or
+6 (second hand)** (`<Rotation.x/y/z>` all 0). The per-frame model-node update `0x141caa610` → `0x141c9b1e0` runs each
+transformer's vtable slot 26; for `ANIMATION_TRANSFORM` that is `0x141c8c110`, which calls alignment `0x141c8ce80`;
+its jump table `0x141c8d824` routes Alignment 4/5/6 to `0x141c8d3bd`/`0x141c8d546`/`0x141c8d650`. Each clock branch
+calls `0x1443f3c94` (`_time64`: `GetSystemTimeAsFileTime` → Unix seconds UTC) and `0x1443f3d04` (`_localtime64_s`:
+PC local `struct tm` with timezone/DST), builds `a `(hour+minute: `(h*30 + m*0.5)°`, with `h>12 → h-12`; minute:
+`m*6°`; second: `s*6°`) and right-multiplies the local **+Z** rotation `q_new = q_old ⊗ (0, 0, sin(−a/2), cos(a/2))`
+(rotation by `−a` about local +Z = clockwise seen from local +Z). Time is re-read on every evaluation (nothing cached;
+integer seconds; second hand steps once per second); shipped clock hands have Rotation 0 so the rotation step
+`0x141c8c220` is skipped. **Data:** 48 `.cfg` use value 4 (83 times), 47 use value 5 (81), 2 use value 6 (2); total 50
+distinct clock `.cfg` (38 have both 4 and 5, etc.). **Viewer today:** `rust/files/src/turning.rs::aligned` already
+implements alignment 4/5/6 with `about_z(angle) = unit(multiplied(own, [0, 0, -sin(angle/2), cos(angle/2)]))` and
+reads the constants from the exe (`Rules::read`); `rust/app/src/shown.rs::aims` passes `clock: Some(saved::hands())`
+from Win32 `GetLocalTime` (`rust/app/src/saved.rs::hands`); the model draw path that misses `aims`/`sees` was **not**
+investigated (no code change allowed; no viewer/window/test run by DeepSeek).
+
+**Lead checked — `3rd_party_02_admin_front.cfg` (GUID 101730, VisualObject):** this file itself has **no clock**: one
+`MODEL` `3rd_party_02_admin_front_lod0.rdm`, no `Transformer` and no `<Alignment>`. The clock of that building set is
+attached elsewhere: `data/graphics/buildings/3rd_party/3rd_party_02_kontor/3rd_party_02_kontor.cfg` includes
+`data\graphics\props\decoration\clock_pointers.cfg` three times (lines 33, 50, 67), and that file has the hour hand
+(`data\graphics\buildings\production\workshop_06\rdm\hours_lod0.rdm`, Alignment 4, line 31/80) and minute hand
+(`...\minutes_lod0.rdm`, Alignment 5, line 95/144) plus a decal model with no alignment. No cfg tag contains `clock`,
+`Clock`, `Zeiger` or `Hand` as an element (all 7,927 `.cfg` scanned); `about clock` reports the exe string `clock` at
+`0x1454abd04` is not taken by code; no shader-constant clock mechanism found (shaders not exhaustively scanned →
+UNKNOWN for any GPU-side time).
+
+### (a) Which data marks a clock and its hands
+
+- **Only marker: `<Alignment>` inside `ANIMATION_TRANSFORM`.** Serializer `0x14f9141c0` (276 B; per `about Alignment`,
+  called via jump thunk `0x141c8da50`) reads tag `Alignment` (string `0x1451ea380`) and stores the byte to step
+  `+0x44` (`0x14f9142a7 4C 8D 47 44 lea r8,[rdi+44h]`, `0x14f9142ad lea rdx,[0x1451ea380]`, call `0x141c24310` at
+  `0x14f9142b5`). Region: `MODEL > Transformer > Config(ANIMATION_TRANSFORM) > Alignment 4|5|6`; every one of the 166
+  occurrences of 4/5/6 is in an `ANIMATION_TRANSFORM` inside `Models` (the other config siblings are
+  `ORIENTATION_TRANSFORM` with Position/Rotation/Scale and sometimes `UNEVENTERRAIN_TRANSFORM`). *What it does:* reads
+  the alignment choice of an animated transform. *Viewer:* `rust/files/src/turning.rs::Motion::of` reads the
+  `Alignment` element; `turning.rs::aligned` dispatches it. *Finds again:* string `0x1451ea380` in
+  `0x14f9141c0`, `about Alignment` lists the reader; step byte `+0x44` tested at `0x141c8ce9d`.
+- **Census of `<Alignment>` in the installed 1800 maindata (24,433 text files, `anno_research 1800 census` + all 7,927
+  `.cfg` extracted and searched):** 631 `.cfg` / 1,429 occurrences: 0 = 1,159 (497 files), 1 = 2 (1 file, light), 2 = 56
+  (46 files, wind), 3 = 46 (46 files, camera), **4 = 83 (48 files, clock hour+minute), 5 = 81 (47 files, clock minute),
+  6 = 2 (2 files, clock second)**. **50 distinct files** carry 4/5/6 (38 have both 4 and 5; 8 have 0,4,5; 1 has 4,6; 1
+  only 4; 1 only 5; 1 only 6).
+- **Hand mesh families (own `.rdm`, Alignment 4 = hour+minute / 5 = minute / 6 = second):**
+  - `clock_02_hand_hour_lod0.rdm` / `clock_02_hand_minute_lod0.rdm` (4/5): Investor residences `residence_tier05_*`
+    (data/graphics + cdlc06/cdlc09/cdlc14/cdlc16 skins; e.g. `data/graphics/buildings/residence/residence_tier05_03/
+    residence_tier05_03.cfg`, `..._04.cfg`, `..._05.cfg`; cdlc15 `kontor_01_01.cfg`), decoration
+    `data/graphics/props/decoration/clock_02.cfg` (4 pairs of hands in one file).
+  - `clock_01_hand_hour_lod0.rdm` / `clock_01_hand_minute_lod0.rdm` (4/5): `3rd_party_05_kontor_v2.cfg`,
+    `3rd_party_06_tower_02.cfg`, `dlc01/.../3rd_party_06_clock_tower_01.cfg`, `dlc01/.../3rd_party_06_kontor_02.cfg`
+    (4 copies each of hour+minute = 8 per file), `visitor_pier_upgrade.cfg`, `harbor_09_03.cfg`,
+    `harbor_09_colony01_01.cfg`, decoration `clock_01.cfg` (2 pairs).
+  - `zeiger_hours_lod0.rdm` / `zeiger_minutes_lod0.rdm` (4/5; German "Zeiger" = hand): `logistic_04.cfg`,
+    `logistic_05.cfg`, `logistics_colony01_03.cfg`, `kontor_03.cfg`, `kontor_04.cfg`, `cdlc15/.../kontor_01_01/02/03/04.cfg`,
+    `cdlc03/.../kontor_colony03_03.cfg`.
+  - `hour_hand.rdm` / `minute_hand.rdm` (4/5): `data/graphics/buildings/public/service_02/service_02.cfg` and
+    `data/cdlc09/graphics/buildings/public/service_02/service_02.cfg` (asset 1010360 "service_02 (School)" and skin).
+  - `service_07_zeiger_hours_lod0.rdm` / `service_07_zeiger_minutes_lod0.rdm` (4/5):
+    `data/graphics/buildings/public/service_07/service_07.cfg` (asset 1010362 "service_07 (University)").
+  - `hours_lod0.rdm` / `minutes_lod0.rdm` (4/5): `clock_pointers.cfg` (used by `3rd_party_02_kontor.cfg`, etc.).
+  - `hour_pointer.rdm` / `minute_pointer.rdm` (4/5): `cdlc14/.../mechanic_ad_pillar/ad_pillar_pointers.cfg`.
+  - `cdlc14/.../steam_oclock/`: `clock_wheel_a.cfg` `minutes_wheel_lod0.rdm` **Alignment 6**; `clock_wheel_b.cfg`
+    `hours_wheel_lod0.rdm` Alignment 4; `clock_wheel_c.cfg` `month_wheel_lod0.rdm` Alignment 5; `clock_wheels.cfg`
+    has 6=`minutes_wheel_lod0.rdm`, 4=`hours_wheel_lod0.rdm`, 4=`month_wheel_lod0.rdm` (the only two files with 6).
+  - Other ornamental clocks include hands by `<Files>` FILE references: `data/graphics/buildings/ornamental/cdlc03/clocks/clock_01.cfg`,
+    `clock_02.cfg`, `cdlc05/.../lamppost/lamppost_clock_01.cfg`. `airport_clock.cfg` has one static model with no hand
+    alignment. Building types with hands: Investor residences (tier 5/estates), kontors/warehouses, harbors/pier,
+    school (`service_02`), university (`service_07`), logistics, clock tower/tower, steam clock ornamental, mechanic
+    ad pillar, decoration clocks.
+
+### (b) The function that sets the hands, the whole formula
+
+- **Update chain and frequency.** Every render frame's model-node update **`0x141caa610`** (3299 B; model draw object
+  slot 11, table entry `0x1451ee688`) calls MODEL node update **`0x141c9b1e0`** (283 B) at `0x141caa649` (`E8 92 0B FF
+  FF`). `0x141c9b1e0` iterates the node's transformer vector in file order and calls each transformer's vtable slot 26
+  (`+0xD0`) with the 0x40-byte transform state `arg2` (`0x141c9b24e r1 = t1.vt26(t1, arg2)`). For `ANIMATION_TRANSFORM`
+  slot 26 = **`0x141c8c110`** (vtable **`0x1451efeb0`** slot 26 at `0x1451eff80`). `0x141c8c110` tests Conditions/
+  visibility (`0x141cca420`; skip if config conditions fail or object flags & 0x20 or state 5), runs spring
+  `0x141c8c6d0` if `+0x34`, runs alignment **`0x141c8ce80`** at `0x141c8c1a9` (`E8 D2 0C 00 00`) when step byte `+0x44`
+  is non-zero (`0x141c8c19a 80 7B 44 00`), then runs rotation step `0x141c8c220` only when `Rotation.x/y/z` are not all
+  zero. Clock hands have Rotation 0 (`0x141c8c1b3..` checks), so `0x141c8c220` is skipped. This is not an animation/clip
+  tick and not tied to the game clock: each model update per frame calls `_time64`/`_localtime64_s` again; nothing is
+  cached between calls, so the hands follow PC time every frame, read as integer seconds (second hand steps once per
+  second, no sub-second sweep). *What it does:* runs the model's transforms on the state quaternion `+0x0C`, including
+  the clock alignment. *Viewer:* `rust/files/src/turning.rs` mirrors the transform pipeline; turning happens per frame
+  in the viewer's own update. *Finds again:* `0x141caa610` in table `0x1451ee688`, call `0x141caa649` to `0x141c9b1e0`,
+  `t1.vt26(t1,arg2)` at `0x141c9b24e`, vtable `0x1451efeb0` slot 26 = `0x141c8c110`.
+- **Dispatch in `0x141c8ce80`** (2492 B): `0x141c8ce9d 41 0F B6 40 44 movzx eax,byte ptr [rax+44h]` (`arg3+0x44`),
+  `48 8B DA`, `FF C8 dec eax`, `83 F8 05 cmp eax,5`, `0F 87 68 09 00 00 ja 0x141c8d818`; jump table **`0x141c8d824`**
+  (6 relative dwords: `0C CF C8 01`, `EF CF C8 01`, `54 D0 C8 01`, `BD D3 C8 01`, `46 D5 C8 01`, `50 D6 C8 01`) via
+  `0x141c8cf00 8B 8C 82 24 D8 C8 01 mov ecx,[rdx+rax*4+1C8D824h]; 0x141c8cf07 48 03 CA add rcx,rdx; 0x141c8cf0a FF
+  E1 jmp rcx` (`rdx = 0x140000000` at `0x141c8ceb4`): Alignment 1 → `0x141c8cf0c` (light), 2 → `0x141c8cfef` (weather
+  wind), 3 → `0x141c8d054` (camera), **4 → `0x141c8d3bd` (hour+minute)**, **5 → `0x141c8d546` (minute)**, **6 →
+  `0x141c8d650` (second)**. *What it does:* chooses which alignment target the transformed model looks at. *Viewer:*
+  `turning.rs::aligned` dispatches the same modes (`Which::Anno1800` clock base 4). *Finds again:* bytes
+  `41 0F B6 40 44 48 8B DA FF C8 83 F8 05 0F 87`, table `0x141c8d824`.
+- **Time source (`0x1443f3c94` + `0x1443f3d04`):** every clock branch calls `0x1443f3c94(&[rbp+40h])` (at
+  `0x141c8d3c1 E8 CE 68 76 02` etc.) and then thunk **`0x1443f4048`** (`E9 B7 FC FF FF` = jmp `0x1443f3d04`) — `short`
+  resolves it directly to `0x1443f3d04(&tm at [rsp+50h], &time_t at [rbp+40h])`. **`0x1443f3c94`** (109 B) = UCRT
+  `_time64`: `call qword ptr [0x144ec9778]` (IAT slot bytes `28 1B E5 05 00 00 00 00` → RVA `0x5e51b28`, hint/name
+  `GetSystemTimeAsFileTime` at `0x145e51b28`: bytes `F3 02 47 65 74 53 79 73 74 65 6D 54 69 6D 65 41 73 46 69 6C 65
+  54 69 6D 65 00`), subtracts `0xFE624E212AC18000` (= −116,444,736,000,000,000, the 1601→1970 100 ns offset), divides
+  by 10,000,000 with magic `0xD6BF94D5E57A42BD` (`imul`, `sar rdx,0x17`), range-checks `home_8 + offset >=
+  0x483F078DD478000` (out of range → −1), giving **integer Unix seconds UTC** (stored at arg1 if non-null). No
+  timezone logic here, no caching. **`0x1443f3d04`** (763 B) = UCRT `_localtime64_s(struct tm* arg1, const __time64_t*
+  arg2)`: prologue `40 55 53 57 48 8B EC`; rejects `*arg2 < 0` or `> 0x793582AFF` with errno 22 (`0x16`), calls
+  `0x144406b28` (CRT tzset), reads timezone/daylight/bias via `0x144405c00/0x144405c30/0x144405c60` (CRT globals
+  `0x1462960ec/0x1462960f0/0x1462960e8`), converts with `0x144405fac → 0x144405c90` (408 B seconds→calendar), tests DST
+  with `0x144406b68` and when active subtracts the DST bias and sets `tm_isdst`, fills **`struct tm` at arg1:
+  `tm_sec` +0x00, `tm_min` +0x04, `tm_hour` +0x08 (0..23)**, `tm_mday` +0x0C, `tm_mon` +0x10 (0..11), `tm_year` +0x14,
+  `tm_wday` +0x18, `tm_yday` +0x1C, `tm_isdst` +0x20; returns 0 or errno. So the time is **the PC's local time
+  (Windows timezone + DST via the CRT)**, not UTC and not the game's time of day. *What it does:* obtains PC wall clock
+  seconds then local calendar fields for the clock angles. *Viewer:* `saved.rs::now()` uses Win32 `GetLocalTime`
+  directly (same local PC clock; equivalent result). *Finds again:* IAT hint `GetSystemTimeAsFileTime` / slot
+  `0x144ec9778`; constants `-116444736000000000`, `0xD6BF94D5E57A42BD`, `0x793582AFF`; prologue `40 55 53 57 48 8B EC`;
+  thunk `0x1443f4048`.
+- **Formulas (whole):** constants loaded by the branches: `0.5` at `0x14550d700`, `1.0` at `0x14550d868`, `30.0` at
+  `0x14550dd38`, `6.0` at `0x14550dc2c`, `0.0174532924` (= π/180 f32) at `0x14550d4dc`, `-0` sign mask at
+  `0x14550f8c0`; `sinf` `0x14499aa00`, `cosf` `0x144999cf0`.
+  1. **Hour hand — Alignment 4, `0x141c8d3bd`:** `h = tm_hour` (`[rsp+58h]`), `m = tm_min` (`[rsp+54h]`); `if h > 12
+     then h = h - 12` (`0x141c8d3d4..dd` `83 F8 0C 7E 03 83 E8 0C`; h=12 stays 12 → 360° on the hour term, and q=−q
+     makes it the same rotation as 0°). `a_h = (h * 30.0 + m * 0.5) * 0.0174532924` rad (order: hour `*30`
+     `0x141c8d40c`, minute `*0.5` `0x141c8d401`, each `*deg2rad` `0x141c8d414/0x141c8d41c`, `addss` `0x141c8d424`);
+     range h 0..12, m 0..59 → 0..389.5° (0..6.798 rad). `a = a_h`; `S = sinf(-a * 0.5)` (`xorps` −0 at `0x141c8d45d`,
+     `*0.5` at `0x141c8d467`, `call 0x14499aa00` at `0x141c8d46b`), `C = cosf(a * 0.5)` (`0x141c8d481 call 0x144999cf0`).
+     New quaternion `q' = q ⊗ (0, 0, S, C)` = `q ⊗ (0, 0, sin(-a/2), cos(a/2))` (proven by scalar algebra
+     `0x141c8d486..0x141c8d541` and `0x141c8d4e5..0x141c8d7bc`): `x' = x*C - y*sin(a/2)`, `y' = x*sin(a/2) + y*C`,
+     `z' = z*C - w*sin(a/2)`, `w' = w*C + z*sin(a/2)`. Minutes move the hour hand; seconds do not.
+  2. **Minute hand — Alignment 5, `0x141c8d546`:** `a_m = tm_min * 6.0 * 0.0174532924` rad (`0x141c8d576` ×6,
+     `0x141c8d566` loads tm_min `[rsp+54h]`, `0x141c8d57e` ×deg2rad); range 0..354°, step 6°. Same delta quaternion
+     `q' = q ⊗ (0, 0, sin(-a_m/2), cos(a_m/2))` (sinf `0x141c8d5cd`, cosf `0x141c8d5e7`, jumps into shared code
+     `0x141c8d5ec..0x141c8d64b` → `0x141c8d4e5`). Seconds do not affect it.
+  3. **Second hand — Alignment 6, `0x141c8d650`:** `a_s = tm_sec * 6.0 * 0.0174532924` rad (`0x141c8d680` ×6,
+     `0x141c8d670` loads tm_sec `[rsp+50h]`, `0x141c8d688` ×deg2rad); range 0..354°, step 6° (integer seconds). Same
+     delta quaternion `q' = q ⊗ (0, 0, sin(-a_s/2), cos(a_s/2))` (sinf `0x141c8d6d7`, cosf `0x141c8d6f1`, assembled
+     `0x141c8d6f6..0x141c8d7a8`).
+  4. **Write-back:** all three converge at `0x141c8d7ad`, store 16 bytes to `[arg2+0x0C]` at `0x141c8d7bc 44 0F 11 43
+     0C`; no renormalisation in this path; modes 4–6 skip the common tail `0x141c8d0a3` of modes 1–3.
+  5. **Axis/direction:** `(0, 0, -sin(a/2), cos(a/2))` is a rotation about the hand model's **local +Z by −a**
+     (the rotation is right-multiplied, so in the hand's own frame). With the standard right-handed convention (+Z
+     toward the observer) increasing time `a` turns **clockwise seen from local +Z**; which way local +Z faces on the
+     wall is set by the `ORIENTATION_TRANSFORM` (and the hand mesh, not opened → UNKNOWN whether a hand's long axis is
+     +X or −X).
+- **To the GPU:** `0x141caa610` copies the 0x40-byte state quaternion (`state+0x0C`) into the model draw node at
+  `node+0x7C` (`0x141caa8ef 0F 11 47 7C`); `node+0x70/+0x74/+0x78/+0x8C/+0x9C..+0xA8` receive position/scale/colour/model
+  constant words. Shipped model shaders read the world matrix from `cModelMatrixBuffer[GetWorldMtxIndex(modelConstant)]`
+  (`constants_model.fxh:47-53`, `StructuredBuffer<float4x3> cModelMatrixBuffer : register(t1, space3)`; functions
+  `GetWorldMatrixRigid`/`GetWorldMatrix` in `model_base.fxh:401/307`). The exact per-frame function converting
+  `node+0x7C` to the 0x30-byte float4x3 and uploading the `ModelMatrixBuffer` CPU vector was **not traced today**
+  (UNKNOWN; prior notes name upload `0x141d944d0`, not re-read today). *Viewer:* `rust/app` builds the model transform
+  from the state quaternion; no code change here.
+
+### (c) Shipped buildings with clocks, viewer, UNKNOWN
+
+- **Buildings/configs with clock-hand MODELs (50 cfg files; all use values 4/5 except the two value-6 steam wheels):**
+  Investor residences `residence_tier05_*` (data/graphics + cdlc06/cdlc09/cdlc14/cdlc16 skins; `clock_02_hand_*`),
+  `3rd_party_02_kontor.cfg` via `clock_pointers.cfg` (`hours_lod0`/`minutes_lod0`; 3rd_party_02 set),
+  `3rd_party_05_kontor_v2.cfg`, `3rd_party_06_tower_02.cfg`, `3rd_party_06_clock_tower_01.cfg`,
+  `3rd_party_06_kontor_02.cfg`, `visitor_pier_upgrade.cfg`, `harbor_09_03.cfg`, `harbor_09_colony01_01.cfg`,
+  `service_02` (School, `hour_hand`/`minute_hand`), `service_07` (University, `service_07_zeiger_*`),
+  `logistic_04/05.cfg`, `logistics_colony01_03.cfg`, `kontor_03/04.cfg` (+ cdlc15 `kontor_01_01/02/03/04`, cdlc03
+  `kontor_colony03_03`), `cdlc14/.../mechanic_ad_pillar/ad_pillar_pointers.cfg`, `cdlc14/.../steam_oclock/clock_wheel_a/b/c.cfg`
+  + `clock_wheels.cfg` (value 6 = `minutes_wheel_lod0.rdm`), decoration `clock_01.cfg`, `clock_02.cfg`,
+  `clock_pointers.cfg`.
+- **Viewer status (read-only, 2026-12-28):** `rust/files/src/turning.rs::aligned` has the clock modes for
+  `Which::Anno1800` (base 4): `about_z(angle)` = `unit(multiplied(own, [0, 0, -sin(angle/2), cos(angle/2)]))`; hour
+  `((hour % 12.0)*30 + minute*0.5)`, minute `minute*6`, second `second*6`, all × `degree = π/180`; `Rules::read`
+  reads constants 30, 6, 0.5, π/180 from the exe instructions; `rust/app/src/shown.rs::aims` calls
+  `living.sees(View { wind, light, camera: None, clock: Some(crate::saved::hands()) })`; `rust/app/src/saved.rs::hands`
+  reads `GetLocalTime` (Win32 local time, hour/minute/second). So the viewer already applies the proven rule to 1800
+  clock hands; the draw path that could still miss `aims`/`sees` (why the user may still see standing hands) is **not
+  investigated here** (no viewer/window/test run by DeepSeek; code change is not DeepSeek's part).
+- **UNKNOWN / not checked:** exact function converting `node+0x7C` to the float4x3 and uploading
+  `ModelMatrixBuffer`; local-Z sign vs the hand mesh / ORIENTATION_TRANSFORM (axis proven = model local +Z, delta −a;
+  hand mesh axis not opened); other `Alignment` string readers `0x144207940`, `0x1442095e0` (not traced); any GPU/
+  shader time mechanism (none found in cfg/exe; shaders not exhaustively scanned); why the viewer may still draw
+  standing hands despite the existing `turning.rs`/`saved.rs`/`shown.rs` path; no game frame observed.
+
+### Address / byte table (Anno 1800, 2026-12-28; what · viewer · find again)
+
+| Address / raw bytes | What the engine code does | Viewer use today | Find again after an update |
+|---|---|---|---|
+| `0x14f9141c0`; `0x14f9142a7 4C 8D 47 44` (`lea r8,[rdi+44h]`), `0x14f9142ad 48 8D 15 CB 60 8D F5` (`lea rdx,[0x1451ea380]`), call `E8 56 00 31 F2` | ANIMATION_TRANSFORM config reader: reads `<Alignment>` into step byte `+0x44` (string `0x1451ea380`) | `rust/files/src/turning.rs::Motion::of` reads `Alignment` | string `Alignment`, `about Alignment` lists the reader; pattern `48 8D 47 44` + `48 8D 15 ?? ?? ?? ??` |
+| `0x141c8ce80`; `0x141c8ce9d 41 0F B6 40 44 48 8B DA FF C8 83 F8 05 0F 87`; `0x141c8cf00 8B 8C 82 24 D8 C8 01`; `0x141c8cf07 48 03 CA`; `0x141c8cf0a FF E1`; table `0x141c8d824` (6 dwords `0C CF C8 01 … 50 D6 C8 01`) | alignment evaluator: `t=b[arg3+0x44]−1`, if t>5 return; jump table `0x141c8d824` → light `0x141c8cf0c`, wind `0x141c8cfef`, camera `0x141c8d054`, clock h+m `0x141c8d3bd`, minute `0x141c8d546`, second `0x141c8d650` | `turning.rs::aligned` dispatches same modes | byte pattern and table `0x141c8d824` |
+| `0x141c8d3bd` / `0x141c8d546` / `0x141c8d650` | the three clock branches: local time → angle → rotation; `0x141c8d3c1 E8 CE 68 76 02` call `_time64`, `0x141c8d3cf E8 74 6C 76 02` call localtime thunk; tm_hour `[rsp+58h]`, tm_min `[rsp+54h]`, tm_sec `[rsp+50h]`; hour `>12` `sub 0Ch`; ×30/0.5/6 and deg2rad; sin(−a/2)/cos; quaternion store `0x141c8d7bc 44 0F 11 43 0C` | `turning.rs::aligned` modes 4/5/6; clock from `saved.rs::hands()` via `shown.rs::aims` | branch patterns `E8 ?? ?? ?? ??` ×2 then `mov` from `[rsp+58h]/[rsp+54h]/[rsp+50h]`, constants 30/0.5/6/deg2rad, final `44 0F 11 43 0C` |
+| `0x14550d700`=0.5, `0x14550d868`=1.0, `0x14550dd38`=30.0, `0x14550dc2c`=6.0, `0x14550d4dc`=0.0174532924, `0x14550f8c0`=−0 mask | numbers used by the clock formulas | `turning.rs::Rules::read` reads them from the instructions (`0x141c8d40c`, `0x141c8d576`, `0x141c8d414` etc.) | locate via loading instructions (`F3 0F 59 35 …` at 30, `F3 0F 59 3D …` at 6, `F3 0F 59 0D …` at deg2rad) |
+| `0x1443f3c94`; `FF 15 CA 5A AD 00` (call `[0x144ec9778]` → RVA `0x5e51b28`, `F3 02 GetSystemTimeAsFileTime` at `0x145e51b28`); `48 B9 00 80 C1 2A 21 4E 62 FE`; `48 B8 BD 42 7A E5 D5 94 BF D6`; compare `0x483F078DD478000` | UCRT `_time64`: GetSystemTimeAsFileTime (100 ns since 1601) → subtract 1601→1970 offset → divide 1e7 → Unix seconds UTC (out of range −1), optional store at arg1 | `saved.rs::now()` uses Win32 `GetLocalTime` instead (same local PC time) | IAT slot/hint string, constants `-116444736000000000`, `0xD6BF94D5E57A42BD`, prologue `40 53 48 83 EC 20 48 83 64 24 30 00` |
+| `0x1443f3d04` (thunk `0x1443f4048 E9 B7 FC FF FF`); prologue `40 55 53 57 48 8B EC`; range `0x793582AFF` | UCRT `_localtime64_s`: validates time_t, CRT tzset `0x144406b28`, timezone/DST bias (`0x144405c00/30/60`), converter `0x144405c90`, fills `struct tm` (sec +0, min +4, hour +8 at +0x0C..+0x20) | not used (viewer uses Win32 local time) | prologue, range constant, calls `0x144406b28`, `tm` field stores |
+| `0x141c8c110`; `0x141c8c1a9 E8 D2 0C 00 00` (call alignment); `0x141c8c19a 80 7B 44 00` (test +0x44); vtable `0x1451efeb0` slot 26 (`0x1451eff80`) | per-frame ANIMATION_TRANSFORM evaluator: conditions `0x141cca420`, spring `+0x34`, alignment `+0x44`, rotation `0x141c8c220` only when Rotation ≠ 0 | `turning.rs` implements same pipeline | vtable `0x1451efeb0` slot 26, call pattern guarded by `80 7B 44 00` |
+| `0x141c8c220` (called only from `0x141c8c1e7`; guarded by three `ucomiss` against 0 at `0x141c8c1b3`) | rotation step on game clock (`[0x1462bc7d0]`); **skipped for shipped clock hands (Rotation = 0,0,0)** | `turning.rs::Turn::turn` | call site guarded by three compares to 0 |
+| `0x141c9b1e0`; `0x141c9b24e r1 = t1.vt26(t1, arg2)`; caller `0x141caa610` at `0x141caa649 E8 92 0B FF FF`; `0x141caa8ef 0F 11 47 7C` (`movups [rdi+0x7C],xmm0`); `0x141caa610` in table `0x1451ee688` | MODEL node update: runs every transformer of the model in order with the 0x40-byte state, then copies state quaternion `state+0x0C` to node `+0x7C` and packs model constant words | `rust/app` model update corresponds to this path | `call 0x141c9b1e0` in `0x141caa610`, `vt26` loop at `0x141c9b24e`, `movups [rdi+7Ch],xmm0` |
+| `0x1454abd04` (exe string `clock`) | exe string `clock`; `about clock`: no code takes it by itself | none | string search `clock`; not a clock mechanism |
