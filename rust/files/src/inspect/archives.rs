@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use super::Progress;
-use crate::archive::{self, Archive, DELETED, FIRST_BLOCK, HEADER, Live, ONE_PIECE, SIZES, long, read, short};
+use crate::archive::{self, Archive, DELETED, Live, ONE_PIECE, Shape, read};
 use crate::extract::is_like;
 use crate::game::Game;
 
@@ -15,6 +15,8 @@ pub struct Audit {
     pub name: String,
     pub size: u64,
     pub blocks: usize,
+    /// Bytes of the head of the archive and of all blocks.
+    pub heads: u64,
     pub entries: usize,
     /// Files that it takes away from the archives before it.
     pub deleted: usize,
@@ -31,7 +33,7 @@ pub struct Audit {
 impl Audit {
     /// The bytes that belong to nothing: none, when it is whole.
     pub fn unexplained(&self) -> i64 {
-        let known = FIRST_BLOCK + 8 + self.files + self.lists + (self.blocks * HEADER) as u64;
+        let known = self.heads + self.files + self.lists;
         self.size as i64 - known as i64
     }
 
@@ -44,23 +46,25 @@ impl Audit {
 fn walk(path: &Path, own: &mut Audit) -> Result<(), String> {
     let mut file = File::open(path).map_err(|why| why.to_string())?;
     own.size = file.metadata().map_err(|why| why.to_string())?.len();
-    let mut at = long(&read(&mut file, FIRST_BLOCK, 8)?, 0);
-    let mut free = FIRST_BLOCK + 8;
+    let shape = Shape::of(&mut file)?;
+    let mut at = shape.first_block(&mut file)?;
+    let mut free = shape.begins();
+    own.heads = free;
     while at < own.size {
-        let header = read(&mut file, at, HEADER as u64)?;
-        let (flags, count) = (short(&header, 0), short(&header, 4) as usize);
-        let (stored, next) = (long(&header, 8), long(&header, 24));
+        let header = read(&mut file, at, shape.header as u64)?;
+        let (flags, count, [stored, _, next]) = shape.block(&header);
         if next <= at {
             return Err(format!("the blocks do not go on at {at:#x}"));
         }
-        let end = at - if flags & ONE_PIECE != 0 { SIZES } else { 0 };
+        let end = at - if flags & ONE_PIECE != 0 { shape.sizes() } else { 0 };
         let start = end.checked_sub(stored).filter(|&start| start >= free);
         let start = start.ok_or(format!("the list of the block at {at:#x} begins in the block before"))?;
         own.files += start - free;
         own.lists += at - start;
         own.blocks += 1;
+        own.heads += shape.header as u64;
         *(if flags & DELETED != 0 { &mut own.deleted } else { &mut own.entries }) += count;
-        free = at + HEADER as u64;
+        free = at + shape.header as u64;
         at = next;
     }
     if at != own.size || free != own.size {
@@ -154,7 +158,7 @@ mod tests {
 
     #[test]
     fn every_byte_of_a_whole_archive_is_known() {
-        let own = Audit { size: FIRST_BLOCK + 8 + 100 + 16 + 32, blocks: 1, files: 100, lists: 16, ..Audit::default() };
+        let own = Audit { size: 824 + 100 + 16, blocks: 1, heads: 824, files: 100, lists: 16, ..Audit::default() };
         assert!(own.is_good());
         assert_eq!(Audit { size: own.size + 5, ..own }.unexplained(), 5);
     }

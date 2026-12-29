@@ -1,4 +1,4 @@
-//! The games' RDA archives (V2.2): which files are in them, and their bytes.
+//! The games' RDA archives (V2.2, and V2.0 of Anno 2070): which files are in them, and their bytes.
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -11,12 +11,88 @@ use std::thread;
 
 use crate::inflate::inflate;
 
-const MAGIC: &[u8] = b"Resource File V2.2";
-pub(crate) const FIRST_BLOCK: u64 = 0x310;
-pub(crate) const HEADER: usize = 0x20;
-const ENTRY: usize = 0x230;
+/// The numbers of an archive's format. They are in no file of a game: V2.2 was checked with every
+/// archive of Anno 1800 and Anno 117. V2.0, of Anno 2070, is as app/anno_rda_extract.py has it,
+/// after the wiki of RDAExplorer ("RDA File Format"); that game is not here to check it with.
+pub(crate) struct Shape {
+    /// Where the place of the first block stands; the files begin behind it.
+    pub first: u64,
+    /// Bytes of a number.
+    word: usize,
+    /// Bytes of the header of a block, and of a file's entry in its list.
+    pub header: usize,
+    entry: usize,
+    /// Whether its lists and files can be encrypted, and its names have the strokes of Windows.
+    is_old: bool,
+}
+
+const V22: Shape = Shape { first: 0x310, word: 8, header: 0x20, entry: 0x230, is_old: false };
+const V20: Shape = Shape { first: 0x414, word: 4, header: 0x14, entry: 0x21c, is_old: true };
+
+/// In V2.0 with two bytes for each letter.
+const MAGIC: &str = "Resource File V2.";
+/// Enough of an archive to tell its version.
+pub(crate) const MAGIC_SIZE: u64 = 36;
+
+impl Shape {
+    pub fn of(file: &mut (impl Read + Seek)) -> Result<&'static Self, String> {
+        let head = read(file, 0, MAGIC_SIZE)?;
+        Self::told(&head).ok_or_else(|| "not an RDA archive V2.2 or V2.0".into())
+    }
+
+    /// By the first bytes of an archive.
+    pub fn told(head: &[u8]) -> Option<&'static Self> {
+        let old: Vec<u8> = MAGIC.bytes().chain(*b"0").flat_map(|own| [own, 0]).collect();
+        let is_new = head.strip_prefix(MAGIC.as_bytes()).is_some_and(|own| own.starts_with(b"2"));
+        is_new.then_some(&V22).or_else(|| head.starts_with(&old).then_some(&V20))
+    }
+
+    pub fn is_old(&self) -> bool {
+        self.is_old
+    }
+
+    /// Where the files begin.
+    pub fn begins(&self) -> u64 {
+        self.first + self.word as u64
+    }
+
+    /// Bytes before the header of a block that is one piece: how large that is, stored and not.
+    pub fn sizes(&self) -> u64 {
+        2 * self.word as u64
+    }
+
+    /// The *number*th of the numbers that begin *at* that byte.
+    fn number(&self, bytes: &[u8], at: usize, number: usize) -> u64 {
+        let at = at + number * self.word;
+        if self.word == 8 { long(bytes, at) } else { short(bytes, at).into() }
+    }
+
+    /// The place of the first block.
+    pub fn first_block(&self, file: &mut (impl Read + Seek)) -> Result<u64, String> {
+        Ok(self.number(&read(file, self.first, self.word as u64)?, 0, 0))
+    }
+
+    /// What the header of a block says: its flags, how many files, how large its list is, stored
+    /// and not, and where the next block is.
+    pub fn block(&self, header: &[u8]) -> (u32, usize, [u64; 3]) {
+        let sizes = [0, 1, 2].map(|own| self.number(header, 8, own));
+        (short(header, 0), short(header, 4) as usize, sizes)
+    }
+}
+
+/// The encrypted *bytes* of V2.0 as they were, or the other way round: each two of them with the
+/// next number of the `rand` of Microsoft's C library, begun with 666666. A last one stays.
+fn decrypt(bytes: &mut [u8]) {
+    let mut state: u32 = 666_666;
+    for two in bytes.chunks_exact_mut(2) {
+        state = state.wrapping_mul(214_013).wrapping_add(2_531_011);
+        let key = ((state >> 16) as u16 & 0x7fff).to_le_bytes();
+        two[0] ^= key[0];
+        two[1] ^= key[1];
+    }
+}
+
 const NAME: usize = 0x208; // bytes of the name in an entry; the numbers follow
-pub(crate) const SIZES: u64 = 16; // before the header of a block that is one packed piece
 /// Blocks whose headers are nearer to each other than this are read together. Half of the
 /// entries of Anno 1800 are blocks of their own, with nothing but the name of a deleted file.
 const NEAR: u64 = 4096;
@@ -130,20 +206,17 @@ impl Archive {
     }
 
     fn lists(file: &mut (impl Read + Seek), size: u64) -> Result<Vec<Entry>, String> {
-        let head = read(file, 0, FIRST_BLOCK + 8)?;
-        if !head.starts_with(MAGIC) {
-            return Err("not an RDA archive V2.2".into());
-        }
+        let shape = Shape::of(file)?;
         let mut entries = Vec::new();
-        let mut at = long(&head, FIRST_BLOCK as usize);
+        let mut at = shape.first_block(file)?;
         let file = &mut Ahead { file, size, begins: 0, bytes: Vec::new() };
         while at < size {
-            let header = file.read(at, HEADER as u64)?;
-            let next = long(&header, 24);
+            let header = file.read(at, shape.header as u64)?;
+            let next = shape.block(&header).2[2];
             if next <= at {
                 return Err(format!("the blocks do not go on at {at:#x}"));
             }
-            Self::block(file, at, &header, &mut entries)
+            Self::block(file, shape, at, &header, &mut entries)
                 .map_err(|problem| format!("block at {at:#x}: {problem}"))?;
             if next - at < NEAR {
                 file.look(at)?;
@@ -158,54 +231,67 @@ impl Archive {
 
     fn block(
         file: &mut Ahead<impl Read + Seek>,
+        shape: &Shape,
         at: u64,
         header: &[u8],
         entries: &mut Vec<Entry>,
     ) -> Result<(), String> {
-        let (flags, count) = (short(header, 0), short(header, 4) as usize);
-        let (stored, size) = (long(header, 8), long(header, 16));
+        let (flags, count, [stored, size, _]) = shape.block(header);
         if count == 0 {
             return Ok(());
         }
-        if flags & ENCRYPTED != 0 {
+        let is_encrypted = flags & ENCRYPTED != 0;
+        if is_encrypted && !shape.is_old {
             return Err("encrypted, which no file of this version was known to be".into());
         }
         let is_piece = flags & ONE_PIECE != 0;
-        let end = at - if is_piece { SIZES } else { 0 };
+        let end = at - if is_piece { shape.sizes() } else { 0 };
         let start = end.checked_sub(stored).ok_or("its list begins before the file")?;
         let mut list = file.read(start, stored)?;
+        if is_encrypted {
+            decrypt(&mut list);
+        }
         if flags & PACKED != 0 {
             list = inflate(&list, size as usize).ok_or("its list does not unpack")?;
         }
-        if list.len() != count * ENTRY {
+        if list.len() != count * shape.entry {
             return Err(format!("{count} files, but a list of {} bytes", list.len()));
         }
         let (mut piece, mut begins) = (None, 0);
         if is_piece {
-            let sizes = file.read(end, SIZES)?;
-            let (stored, size) = (long(&sizes, 0), long(&sizes, 8));
+            let sizes = file.read(end, shape.sizes())?;
+            let [stored, size] = [0, 1].map(|own| shape.number(&sizes, 0, own));
             let at = start.checked_sub(stored).ok_or("its files begin before the file")?;
-            if flags & PACKED != 0 {
+            // An encrypted one can only be read from its beginning.
+            if flags & (PACKED | ENCRYPTED) != 0 {
                 piece = Some((at, stored, size));
             } else {
                 begins = at;
             }
         }
-        entries.extend(list.chunks_exact(ENTRY).map(|entry| {
+        entries.extend(list.chunks_exact(shape.entry).filter_map(|entry| {
             let letters: Vec<u16> = entry[..NAME]
                 .chunks_exact(2)
                 .map(|two| u16::from_le_bytes([two[0], two[1]]))
                 .take_while(|&one| one != 0)
                 .collect();
-            Entry {
-                flags,
-                name: String::from_utf16_lossy(&letters),
-                offset: begins.saturating_add(long(entry, NAME)),
-                stored: long(entry, NAME + 8),
-                size: long(entry, NAME + 16),
-                time: long(entry, NAME + 24),
-                piece,
+            let mut name = String::from_utf16_lossy(&letters);
+            if shape.is_old {
+                name = name.replace('\\', "/");
+                if name.is_empty() {
+                    return None;
+                }
             }
+            let [offset, stored, size, time] = [0, 1, 2, 3].map(|own| shape.number(entry, NAME, own));
+            Some(Entry {
+                flags,
+                name,
+                offset: begins.saturating_add(offset),
+                stored,
+                size,
+                time,
+                piece,
+            })
         }));
         Ok(())
     }
@@ -493,7 +579,10 @@ fn taken(file: &mut Cursor<&[u8]>, own: &Entry) -> Result<Vec<u8>, String> {
     Ok(found.to_vec())
 }
 
-fn unpack(entry: &Entry, bytes: Vec<u8>, size: u64) -> Result<Vec<u8>, String> {
+fn unpack(entry: &Entry, mut bytes: Vec<u8>, size: u64) -> Result<Vec<u8>, String> {
+    if entry.flags & ENCRYPTED != 0 {
+        decrypt(&mut bytes);
+    }
     if entry.flags & PACKED != 0 {
         return inflate(&bytes, size as usize).ok_or("does not unpack".into());
     }
@@ -510,16 +599,16 @@ mod tests {
 
     /// An archive without files: the first block would begin where the file ends.
     fn empty() -> Vec<u8> {
-        let mut own = MAGIC.to_vec();
-        own.resize(FIRST_BLOCK as usize, 0);
-        own.extend((FIRST_BLOCK + 8).to_le_bytes());
+        let mut own = b"Resource File V2.2".to_vec();
+        own.resize(V22.first as usize, 0);
+        own.extend(V22.begins().to_le_bytes());
         own
     }
 
     /// An archive with one block that is one piece: two files, "ab" and "cde".
     fn of_one_piece(flags: u32, stored: &[u8]) -> Vec<u8> {
-        let mut own = MAGIC.to_vec();
-        own.resize(FIRST_BLOCK as usize + 8, 0);
+        let mut own = b"Resource File V2.2".to_vec();
+        own.resize(V22.begins() as usize, 0);
         own.extend(stored);
         for (name, at, size) in [("a.cfg", 0_u64, 2_u64), ("b.cfg", 2, 3)] {
             let mut entry: Vec<u8> = name.encode_utf16().flat_map(u16::to_le_bytes).collect();
@@ -530,9 +619,9 @@ mod tests {
         [stored.len() as u64, 5].iter().for_each(|size| own.extend(size.to_le_bytes()));
         let at = own.len() as u64;
         own.extend([flags, 2].iter().flat_map(|one| one.to_le_bytes()));
-        let list = 2 * ENTRY as u64;
-        [list, list, at + HEADER as u64].iter().for_each(|one| own.extend(one.to_le_bytes()));
-        own[FIRST_BLOCK as usize..][..8].copy_from_slice(&at.to_le_bytes());
+        let list = 2 * V22.entry as u64;
+        [list, list, at + V22.header as u64].iter().for_each(|one| own.extend(one.to_le_bytes()));
+        own[V22.first as usize..][..8].copy_from_slice(&at.to_le_bytes());
         own
     }
 
@@ -541,11 +630,71 @@ mod tests {
         let own = of_one_piece(ONE_PIECE, b"abcde");
         let entries = Archive::lists(&mut Cursor::new(&own), own.len() as u64).unwrap();
         assert!(entries.iter().all(|own| own.piece.is_none()));
-        let begins = FIRST_BLOCK + 8;
+        let begins = V22.begins();
         assert_eq!(entries.iter().map(|own| own.offset).collect::<Vec<_>>(), [begins, begins + 2]);
         let all = members(&own).unwrap();
         let all: Vec<_> = all.into_iter().map(|(name, own)| (name, own.unwrap())).collect();
         assert_eq!(all, [("a.cfg".into(), b"ab".to_vec()), ("b.cfg".into(), b"cde".to_vec())]);
+    }
+
+    #[test]
+    fn what_was_encrypted_twice_is_as_before() {
+        let own: Vec<u8> = (0..33).collect();
+        let mut now = own.clone();
+        decrypt(&mut now);
+        assert!(now[..32] != own[..32] && now[32] == own[32]);
+        decrypt(&mut now);
+        assert_eq!(now, own);
+    }
+
+    #[test]
+    fn the_version_stands_in_the_first_bytes() {
+        let is_old = |own: &[u8]| Shape::told(own).map(Shape::is_old);
+        let wide: Vec<u8> = "Resource File V2.0".bytes().flat_map(|own| [own, 0]).collect();
+        assert_eq!([is_old(b"Resource File V2.2"), is_old(&wide)], [Some(false), Some(true)]);
+        assert_eq!([is_old(b"Resource File V2.0"), is_old(&wide[..35]), is_old(b"")], [None; 3]);
+    }
+
+    /// Archives of V2.0 that a script built, and beside each what app/anno_rda_extract.py reads in
+    /// it: a line for each file with its name, place, bytes stored and unpacked, time and bytes.
+    #[test]
+    #[ignore = "needs the archives of ANNO_OLD"]
+    fn an_old_archive_is_read_as_python_reads_it() {
+        let (mut files, mut archives, mut broken) = (0, 0, 0);
+        for own in std::fs::read_dir(std::env::var("ANNO_OLD").unwrap()).unwrap().flatten() {
+            let path = own.path();
+            if path.extension().is_none_or(|own| own != "rda") {
+                continue;
+            }
+            let told = std::fs::read_to_string(path.with_extension("txt")).unwrap();
+            if told.starts_with("ERROR") {
+                let bytes = std::fs::read(&path).unwrap();
+                let is_bad = members(&bytes).map_or(true, |own| own.iter().any(|own| own.1.is_err()));
+                assert!(is_bad, "{}: {told}", path.display());
+                broken += 1;
+                continue;
+            }
+            let own = Archive::open(&path).unwrap();
+            let line = |entry: &Entry| {
+                if entry.is_deleted() {
+                    return format!("DELETED\t{}", entry.name);
+                }
+                let bytes = bytes(&Live { archive: &own, entry }).unwrap();
+                let hex: String = bytes.iter().map(|own| format!("{own:02x}")).collect();
+                let Entry { name, stored, size, time, .. } = entry;
+                // Python counts from the beginning of a piece, also where it is not packed.
+                let is_piece = entry.flags & ONE_PIECE != 0;
+                let place = if is_piece { "in a piece".into() } else { entry.offset.to_string() };
+                format!("{name}\t{place}\t{stored}\t{size}\t{time}\t{hex}")
+            };
+            let mut found: Vec<String> = own.entries.iter().map(line).collect();
+            found.sort();
+            assert_eq!(found, told.lines().collect::<Vec<_>>(), "{}", path.display());
+            files += found.len();
+            archives += 1;
+        }
+        println!("OLD {archives} archives with {files} files the same, {broken} broken for both");
+        assert!(archives > 0 && broken > 0);
     }
 
     #[test]
