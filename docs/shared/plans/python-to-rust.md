@@ -1928,6 +1928,7 @@ full stop. Changed for that, and other than in Python:
 | Tools page, a converter that is not found | "Missing", in red | "Optional", in grey: the app itself works without any of the four (W12) |
 | Open in Blender without rdm4 or texconv | refuses, sends to the Tools tab | opens the finished model and says what is missing (W12); also when only texconv is missing, as the add-on would then import the parts without textures |
 | Help | the manual is the README beside the app | the manual's page on GitHub, "Report a problem", "Download the newest version" (W13) |
+| The bar under the picture | Play or pause alone; one step only by the keys Left and Right | also a button for one step on, that holds there (W17) |
 
 ## The list of keys and the settings (2026-12-27)
 
