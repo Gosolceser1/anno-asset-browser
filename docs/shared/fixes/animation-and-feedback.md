@@ -1126,6 +1126,8 @@ bit 11 (0x1432e50dc); else 0x14304d6e0 finds it: bits 3 and 5 (0x1432e50f0); els
 names are INFERRED from step 2, where `CanUseMarsh` lifts bit 3 and the type Embankment lifts bit 10. Bit 11 comes from 0x14304d3a0
 alone (0x1432e50cc); what it means is UNKNOWN.
 NOT read again: the use in the factory (0x14ff28e80), and the counts of the shipped files.
+confirmed 2026-12-29 by `files` (F47), and used by `Areas::counted` in `rust/files/src/work_area.rs`: the smaller of int(W) / 4 and r * r *
+270 / 100 (0x14372995f to 0x14372999b), the productivity (0x143729ae4 to 0x143729b6e), the sharing of a quarter (0x1437297ad to 0x14372980d).
 
 **Short answer.** Anno 117 **has** its own `FreeAreaProductivity`, with **different tags** than Anno 1800: `InfluenceRadius`, `NeededArea`, `MinProductivityFactor`, `FreeAreaType`, `CutTree`, `HideGrassInRange`. `NeededArea` is an **absolute tile count**, not a percentage: `usable` free-tile equivalents (quarter weights) are compared against `NeededArea`; the factor is `usable/needed` clamped by `MinProductivityFactor`. **NOT PRESENT in Anno 117** (settings files, all other text files, exe strings/readers): `NeededAreaPercent`, `WorkerPause`, `AdditionalWorkerForForestation`, `MaxWorkerAmount` (`anno_research both about ...` each: 117 has none). Anno 1800 rules (percent, radius cap 30, workers, PlantPercent hash) must not be carried over: 117 radius cap is **20**, productivity = `usable / needed` tiles, tree fill uses quarter bits (job 103), not PlantPercent.
 

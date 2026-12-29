@@ -53,6 +53,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The golden glow of a building site: in Anno 117 it leaves the walls their colour, in Anno 1800 it darkens the wall beneath it, each as its game's shader does.
 
 ### Fixed
+- Blender's island import no longer breaks off on a map with fewer than 100 props.
 - What you laid out is no longer lost when its file cannot be read.
 - A blueprint has no orange lamp light inside any more: a plan is dark in both games, and the red hologram of Anno 1800 has red lamps.
 - People and animals stay in one piece in the shows and lie on the ground when they fall, also those the game draws larger from afar (the elephant's handler, the slinger, the chariot's horses); the bales on the elephant burst.
