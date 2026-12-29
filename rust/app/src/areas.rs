@@ -1,9 +1,8 @@
 //! A building with the ground that it works on (`anno_files::work_area`): its tiles are marked on
-//! the ground grid, and in Anno 1800 the trees stand there that the game plants for its region.
-use anno_files::game::Which;
+//! the ground grid, and the trees stand there that the game plants for its region.
 use anno_files::markers::{BUILDS, Markers};
 use anno_files::mounts::Mount;
-use anno_files::planted_1800::Planted;
+use anno_files::planted::Planted;
 use anno_files::work_area::{Areas, Tile, Trees, is_whole};
 use anno_render::ground;
 
@@ -31,13 +30,12 @@ fn is_built(outlines: &[&Vec<[f64; 2]>], [x, z]: [f64; 2]) -> bool {
 
 /// The trees on these *tiles*, as mounts of the building.
 fn wood(planted: &Planted, trees: &Trees, tiles: &[Tile], dice: &Dice) -> Vec<Mount> {
-    let percent = trees.percent.unwrap_or(0.0);
     let chance = || f64::from(dice.roll()) / (f64::from(u32::MAX) + 1.0);
     let one = |own: &Tile| {
         // The corner of the tile in the session, and how far the building is from the start of it.
         let tile = own.middle.map(|own| (own - 0.5).ceil() as i32 + STANDS_ON);
         let past = [0, 1].map(|axis| f64::from(tile[axis]) + 0.5 - own.middle[axis]);
-        if !planted.is_planted(tile, percent, SEED) {
+        if !planted.is_planted(own, tile, trees.percent, SEED) {
             return None;
         }
         let object = trees.objects.get((chance() * trees.objects.len() as f64) as usize)?;
@@ -68,16 +66,17 @@ pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
             tells("NOT FOUND: trees that the game names for this ground");
             Vec::new()
         }
+        (Some(own), Some(planted)) if !planted.plants(&area.kind) => {
+            tells(&format!("{}: the game plants none on such ground", own.name));
+            Vec::new()
+        }
         (Some(own), Some(planted)) => {
             let found = wood(&planted, own, &free, &Dice::of(cfg));
             tells(&format!("{} trees on {} free tiles: {}", found.len(), free.len(), own.name));
             found
         }
         (Some(own), None) => {
-            let why = match game.which {
-                Which::Anno1800 => "how the game plants them was NOT FOUND in the exe",
-                Which::Anno117 => "how this game plants them is not decoded",
-            };
+            let why = "how the game plants them was NOT FOUND in the exe";
             tells(&format!("NOT DRAWN: {}: {why}", own.name));
             Vec::new()
         }
