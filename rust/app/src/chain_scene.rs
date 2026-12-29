@@ -240,18 +240,28 @@ fn kinds(shelf: &Shelf, chain: &Chain) -> Result<(Vec<Kind>, Vec<String>), Strin
     Ok((found, said))
 }
 
-/// The chain with that number, for --chain.
-pub fn opened(shelf: &Shelf, guid: i64, picks: Picks) -> Result<Model, String> {
-    let chains = Chains::read(&shelf.game)?;
+/// Where everything of a chain stands, and what is to be said of it: how many of each are needed and
+/// what is not drawn. Err: why it cannot be shown, in words.
+pub fn begins(
+    shelf: &Shelf,
+    chains: &Chains,
+    guid: i64,
+) -> Result<(Vec<Stand>, Vec<String>), String> {
     let missing = || format!("NOT FOUND: a chain {guid} in the build menu");
     let chain = chains.whole(guid).ok_or_else(missing)?;
     let (kinds, said) = kinds(shelf, &chain)?;
     let stands: Vec<Stand> = rows(&kinds).into_iter().flatten().flatten().collect();
-    crate::journal::tells(&format!("the chain {}: {} objects", chain.own.name, stands.len()));
-    said.iter().for_each(|own| crate::journal::tells(own));
     if stands.is_empty() {
         return Err(format!("nothing of the chain {} can be drawn", chain.own.name));
     }
+    let all = format!("the chain {}: {} objects", chain.own.name, stands.len());
+    Ok((stands, std::iter::once(all).chain(said).collect()))
+}
+
+/// The chain with that number, for --chain.
+pub fn opened(shelf: &Shelf, guid: i64, picks: Picks) -> Result<Model, String> {
+    let (stands, said) = begins(shelf, &Chains::read(&shelf.game)?, guid)?;
+    said.iter().for_each(|own| crate::journal::tells(own));
     shelf.scene(&stands, picks)
 }
 
