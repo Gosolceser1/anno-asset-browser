@@ -750,7 +750,15 @@ impl Model {
             self.looks.iter().enumerate().filter(|own| !self.only_simpler.contains_key(&own.0));
         let textured = looks.filter(|own| has_picture(own.1)).count();
         let triangles = thousands(self.first_like.len() / 3);
-        let own = format!("{triangles} triangles · {textured} textured materials");
+        // Its materials that switch the texture off (DIFFUSE_ENABLED 0): the games draw those in one colour (`surface_rules`).
+        let is_bare = |own: &&Material| own.is_plain && own.layers.water.is_none();
+        let bare = self.looks.iter().enumerate();
+        let bare = bare.filter(|own| !self.only_simpler.contains_key(&own.0)).map(|own| own.1);
+        let bare = match bare.filter(is_bare).count() {
+            0 => String::new(),
+            bare => format!(" · {bare} shipped without a texture, in one plain colour"),
+        };
+        let own = format!("{triangles} triangles · {textured} textured materials{bare}");
         let placed = std::mem::take(&mut self.plays.summary);
         self.plays.summary = if placed.is_empty() { own } else { format!("{own}  |  {placed}") };
     }
