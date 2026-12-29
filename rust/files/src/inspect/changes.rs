@@ -214,7 +214,7 @@ mod tests {
         let mut entries: Vec<Entry> =
             files.iter().map(|own| Entry::plain(own.0, own.1, false)).collect();
         entries.extend(gone.iter().map(|own| Entry::plain(own, 0, true)));
-        Archive { name: name.into(), path: name.into(), entries }
+        Archive { name: name.into(), path: name.into(), entries, loose: Vec::new() }
     }
 
     #[test]

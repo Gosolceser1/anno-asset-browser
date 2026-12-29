@@ -19,6 +19,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [A production chain with everything that stands in it (F40, 2026-12-28)](#a-production-chain-with-everything-that-stands-in-it-f40-2026-12-28)
 - [What the studio itself says a property is (2026-12-29)](#what-the-studio-itself-says-a-property-is-2026-12-29)
 - [The maps as XML for Blender (F46, 2026-12-29)](#the-maps-as-xml-for-blender-f46-2026-12-29)
+- [The mods that are installed here, and mods in the viewer (F51, 2026-12-29)](#the-mods-that-are-installed-here-and-mods-in-the-viewer-f51-2026-12-29)
 - [Whole-game audits](#whole-game-audits)
 - [Disk writes while viewing (AGENT_PRINCIPLES 2.7, 2026-12-14)](#disk-writes-while-viewing-agent_principles-27-2026-12-14)
 - [Big scenes, day and night parts, factories (2026-12-20, twenty-third pass)](#big-scenes-day-and-night-parts-factories-2026-12-20-twenty-third-pass)
@@ -32,6 +33,7 @@ Inside a section, entries are in the order they were written; a later one can co
 
 ## Open issues
 
+- OPEN, both games: a mod's list of changes is not applied, so its buildings have no name and no place in the list; see "The mods that are installed here, and mods in the viewer", jobs 153 and 154.
 - OPEN, both games: the modules of a building (fields, wings, enclosures) are named on the card and in the Debug report, not drawn beside it; see "Which modules a building owns: fields, wings, enclosures". Layouts from the games' own files can be read for 8 of 61 buildings of Anno 1800 and 21 of 45 of Anno 117. How the game lays them by itself waits for jobs 96 and 97.
 - OPEN, Anno 1800: 11 bridges and floors on a street that is only a flat picture show nothing of it (told as NOT DRAWN); see "Everything the game puts on an object: the list", row `GroundDecalAsset`.
 - OPEN, Anno 117: a troop has no leader, no banner and the chariot no wagon (told); same section, row `CompositeUnitActor`.
@@ -1254,6 +1256,137 @@ The add-on needs two things that are not the program's: the extension "A.N.T. La
 with 1 to 99 props it was 0, and the import of the ground broke off with `ZeroDivisionError`. It now tells it after each prop at least
 (`anno_objects.py`, `IslandFile.xml_to_blender`). CHECKED in Blender 5.3 without a window, with made-up islands of 0, 5, 99, 100 and 250 props:
 before, 5 and 99 broke off with nothing imported; now all five end with every prop in its place, 100 and 250 as before.
+
+## The mods that are installed here, and mods in the viewer (F51, 2026-12-29)
+
+What modders make opens in the viewer: a mod lies over the game's files by path, as one more archive behind the last
+(`rust/files/src/mods.rs`), off unless it is asked for. How to ask:
+
+- `--model <game> <C:/any/where/x.cfg>`: a file on the disk. How the viewer finds what belongs to it, in this order; all but
+  the first is the viewer's own help and no rule of a game:
+  1. A folder around it is called `data`, and beside that lies a `modinfo.json`: the whole mod comes with it.
+  2. What the files say, as a modder sends a folder without the rest of its path: a file in it names
+     `data/me/graphics/inn/maps/x.psd`, the folder is called `inn`, and `maps/x_0.dds` is in it, so it is laid at
+     `data/me/graphics/inn`. The path for which the most files speak counts, and of folders in each other the outer one; it is
+     said in the log. Two paths with as many: it is not opened, and both are named.
+  3. What lies beside it of the files that it names: in its folder, or in a folder there called as in the path (`maps`, `rdm`).
+     It is called `data/mods/x.cfg` while it is open.
+  4. A folder around it that is only called `data`. Last, because any folder of a disk can be called so (one was, in the first
+     trial: the winery of a modder stood there without its walls).
+- `--mods <all, a ModID, a name or a folder>...` beside `--model`: these mods lie over the game, the last on top.
+- `Game::open_with` and `mods::wants` for the rest of the program.
+- `--ask mods <game>` lists the installed ones. With a mod open the program says how many files the mod names, how many of
+  them it brings itself, how many the game has, and by name those that are nowhere.
+
+NOT DONE, and told where it shows:
+
+- A list of changes (`<ModOps>`) is not applied, so a mod's building has no GUID, no name and no place in the list yet; its .cfg
+  opens by its path. Waits for jobs 153 and 154.
+- The order of several mods, and which of them the player switched off, is UNKNOWN until those jobs are read again. No two
+  mods here bring the same file, so no picture depends on it yet.
+- INFERRED, Anno 117: where a mod brings a .cfg under `data/`, that one is shown and not the game's copy under `shared/`
+  (`Game::loaded_cfg`). No mod here brings such a file.
+- Lua scripts, pictures for the menus and the native libraries that one mod has are not used.
+
+### The first folder of a modder: a large winery for Anno 117
+
+A loose folder `large_winery` without a `modinfo.json`, opened by its `food_wine.cfg` and its three variants (`_albion`, `_dark`,
+`_egypt`). SEEN on 2026-12-29 in 4K, all four whole, with their walls, roofs, vines, people, water and smoke:
+`reports/screenshots/files/mod_winery_four_variants.png`.
+
+- Laid at `data/<modder>/graphics/aqueductindustry/large_winery`: 48 of the files that `food_wine.cfg` names there are in the folder
+  (47 for `_egypt`).
+- Of what its files name, 109 lie in the folder, 139 in the game, 7 nowhere.
+- Six of the 7 lie in a folder beside it that was not sent, `large_shared/props`: `aq_std_wheel`, `aq_std_tailcap`, `aq_std_falls`,
+  `aq_conn_win_l`, `aq_conn_win_r`, `fire_basket_04_daynight_nosmoke`. So the water wheel is missing. The seventh is a path that
+  Anno 117 does not have: `data/graphics/props/terrain_props/vegetation/grass/decal_grass_single_01.cfg`.
+
+Installed mods SEEN the same day: Anno 1800's cinnamon farm with a mod's tree, the shop signs of the department store, the bar with and without its mended flag;
+Anno 117's quay with a mod's mosaic.
+
+### What the files say (survey, 2026-12-29)
+
+Read only, nothing was changed. All files of the folder `mods` beside `maindata` were read and compared with the lists of all
+archives of the game. "Lists of changes" are .xml files with `<ModOps>` in them: all 219 .xml files of both games' mods are such
+lists, none replaces a file whole. The other six columns count without them.
+
+- PROVEN (files): a mod is a folder with a `modinfo.json` (four that come with Anno 117: `modinfo.jsonc`, with remarks in it, which
+  plain JSON does not allow) and a `data` folder, which has the paths of the game. No mod here is a zip.
+- PROVEN (files): mods lie in mods. The `Community_Patch` holds 35 others, two of them one level deeper; so a mod is found by its
+  `modinfo.json` and not by its place directly below `mods`.
+- Anno 117 has its own four examples in `mods/.ubi`. `how-to.txt`, which lies in the same folder, says that they are off unless
+  the player takes a `#` away in `active-profile.txt` in the documents, that other mods are on when they are placed, and that
+  mods can lie in the documents too. A lead for job 154; the viewer does not read that file yet.
+- Fields of `modinfo.json`, Anno 1800 (of 37): ModID, Version, ModName, Category 37; Description 36; CreatorName 35;
+  IncompatibleIds, ModDependencies, CreatorContact 34; DLCDependencies 32; KnownIssues 26; LoadAfterIds 25; DeprecateIds,
+  ModioResourceId 15; Image 13; changelog 8; GuidRanges 1. `LoadAfterIds` can hold a `*`.
+- The same, Anno 117 (of 8): Anno (always 8), ModID, Version, Difficulty, Category, ModName, Description 8; GameSetup 7; Scripts 3;
+  Dependencies 2 (with Require, Optional, LoadAfter, Deprecate, Incompatible); Author, Options, Development and four fields of
+  the older form 1. The `modinfo.json` in the top folder of the game says `"Anno": 7` and no more than a name.
+- What a ModOp looks like. Anno 1800, 1,415 of them: `Type` always, beside it `GUID`, `Path`, `Content`, `Condition`, `Template`,
+  `AllowNoMatch`. Anno 117, 686: 557 in a shorter form that has the kind as the attribute (`Add="..."`, `Merge="..."`, with `GUID` or
+  `Property`), the others as Anno 1800. Beside them `Group` (with or without `Condition`) and, in Anno 1800, `Include File`.
+  The kinds are written with large and small letters (`AddNextSibling`, `addNextSibling`); counted here as one.
+- What they change: Anno 1800: texts 121 files, assets.xml 26, included files 29, `infotips/export.bin.xml` 11, templates.xml 2,
+  properties.xml 1. Anno 117: texts 24, assets.xml 5.
+- Mods with models: Anno 1800 five (`Taludas_FixedBarFlag`, `Taludas_CampherCinnamonTrees` with meshes and pictures of its own,
+  `Taludas_FixedFanFactory`, `Taludas_DLCTextureFixes`, `Taludas_DrugstoreFurnitureStoreIcons`), Anno 117 one
+  (`roman-quay-ground-patterns`: 333 .cfg that use the game's pictures).
+
+Anno 1800, 37 mods:
+
+| ModID, version | Files of its own | Over a file of the game | New | Lists of changes | ModOps by kind | What it says of other mods |
+|---|---|---|---|---|---|---|
+| `Community_Patch` 1.0263 | 1 lua | 0 | 1 | 3 | add 123, merge 35, remove 20, replace 12, addnextsibling 5 | LoadAfterIds \*, 1_TextBugfixes, CycleShipSkins; DeprecateIds Community_Patch_small, Community_Patch_big |
+| `1_TextBugfixes` 1.012 | - | 0 | 0 | 11 | replace 175, add 55 | - |
+| `Taludas_FixedBarFlag` 1.0.0 | 3 dds, 2 cfg, 2 ifo, 1 fc | 6 | 2 | 0 | - | - |
+| `Taludas_CampherCinnamonTrees` 1.21 | 5 rdm, 3 dds, 2 ifo, 2 prp, 1 png, 1 cfg, 1 fc | 1 | 14 | 12 | add 12, replace 6, remove 4, addnextsibling 3 | - |
+| `Taludas_ConsumerPriorityforMultifactories` 1.0.0 | - | 0 | 0 | 1 | add 1 | - |
+| `Taludas_DepartmentStoreIconSwap` 1.0.0 | - | 0 | 0 | 1 | replace 2 | - |
+| `Taludas_FixedFanFactory` 1.0.0 | 1 cfg, 1 fc, 1 ifo | 0 | 3 | 1 | replace 1 | - |
+| `Taludas_FixedFertiliserSiloUnlock` 1.0.1 | - | 0 | 0 | 1 | merge 1, add 1 | - |
+| `Taludas_HaciendaArtistaNeedRepositioning` 1.0.1 | - | 0 | 0 | 1 | addprevsibling 2, merge 2, remove 2 | LoadAfterIds \* |
+| `ToolTip_OtherResidences` 1 | - | 0 | 0 | 12 | add 11, replace 2 | - |
+| `Taludas_DLCTextureFixes` 1.0.0 | 8 bfg, 8 cfg, 8 ifo | 24 | 0 | 0 | - | - |
+| `Taludas_TransporterRange` 1.0.1 | - | 0 | 0 | 1 | merge 1 | - |
+| `Taludas_UnhideArtistaOilChain` 1.0.0 | - | 0 | 0 | 1 | add 1 | - |
+| `shared-pools-and-definitions` 10.16 | - | 0 | 0 | 20 | merge 150, addnextsibling 122, replace 87, remove 23, add 20, addprevsibling 3 | DeprecateIds jakob_shared_base |
+| `Taludas_DrugstoreFurnitureStoreIcons` 1.0.1 | 6 bfg, 6 cfg, 6 ifo, 3 fc, 2 png | 0 | 23 | 1 | replace 6 | - |
+| `Settle1stIslandDelay_Serp` 1.001 | - | 0 | 0 | 1 | merge 3 | - |
+| `CycleShipSkins` 0.0.1 | - | 0 | 0 | 12 | add 12 | - |
+| `Better_Pipette_and_Stamp_Tool_Serp` 1.011 | - | 0 | 0 | 1 | replace 2, merge 1 | - |
+| `MP_LaFortune_Peace_Serp` 1.0 | - | 0 | 0 | 1 | replace 1 | - |
+| `Harder_WinConditions_Serp` 1.011 | - | 0 | 0 | 1 | merge 1 | - |
+| `shared_IncompatibleModsPopUp` 1.023 | 2 lua | 0 | 2 | 12 | add 23, replace 1, addnextsibling 1 | ModDependencies shared_EventOnGameLoaded_Serp; LoadAfterIds shared_EventOnGameLoaded_Serp, shared_LuaTools_Medium_Serp |
+| `shared_EventOnGameLoaded_Serp` 1.02 | 1 lua | 0 | 1 | 1 | addnextsibling 1 | - |
+| `infotip-jakob` 1.0.2 | - | 0 | 0 | 1 | addprevsibling 1 | - |
+| `MoreInfoTooltipsNew_Serp` 1.0054 | - | 0 | 0 | 9 | addnextsibling 21, remove 15, replace 11, merge 8, add 6, addprevsibling 1 | ModDependencies TooltipBugFixes_Serp; LoadAfterIds TooltipBugFixes_Serp, ShipyardForBuffsTooltip_Serp, jakob-modular-factories |
+| `TooltipBugFixes_Serp` 1.0421 | - | 0 | 0 | 27 | add 88, replace 42, addnextsibling 35, remove 18, merge 11, addprevsibling 2 | LoadAfterIds lion053_Enbesa_Tourism; DeprecateIds FixPopTooltip_Serp, FixTooltipGodlikePermitBuildCosts_Serp |
+| `NumericSuccessChange_Serp` 1.031 | - | 0 | 0 | 11 | replace 132 | - |
+| `Repair_All_Ruins_Key_Serp` 1.003 | - | 0 | 0 | 1 | add 1 | - |
+| `shared_Downgrade_Keyind_Serp` 1.0 | - | 0 | 0 | 1 | add 1 | - |
+| `shared_ItemsetTooltip_Serp` 1.0 | - | 0 | 0 | 13 | add 25, merge 6, addnextsibling 2 | LoadAfterIds \*, mod_adjustments_production_works_kurila |
+| `Shorter_Notifications_Serp` 1.001 | - | 0 | 0 | 2 | merge 4 | LoadAfterIds \*, Community_Patch, NewHorizons, new_horizons_languages |
+| `ShowBuffTargetsTooltip_Serp` 1.0 | - | 0 | 0 | 1 | replace 1 | - |
+| `TradeRouteMinAmount0_Serp` 1.001 | - | 0 | 0 | 1 | replace 1 | - |
+| `shared-infotip-fix-tourist-buildings-lion053` 1.0 | - | 0 | 0 | 1 | replace 12 | - |
+| `shared_TT_MenuInputOutputAmounts_Serp` 1.12 | - | 0 | 0 | 12 | add 11, addprevsibling 2, remove 2 | - |
+| `TooltipSupportModPalaceMinistryHacienda_Serp` 1.0 | - | 0 | 0 | 1 | replace 4 | - |
+| `TT_MultipleInputAmountUpgrade` 1.02 | - | 0 | 0 | 13 | add 11, remove 3, addnextsibling 2, addprevsibling 1 | - |
+| `AnnoFixes_Test_LoadNewWorld` 0.1 | - | 0 | 0 | 1 | addnextsibling 1 | - |
+
+Anno 117, 8 mods:
+
+| ModID, version | Files of its own | Over a file of the game | New | Lists of changes | ModOps by kind | What it says of other mods |
+|---|---|---|---|---|---|---|
+| `free-farmfields-ubi` 1.0.1 | - | 0 | 0 | 1 | merge 1 | - |
+| `hot-reload-ubi` 1.0.1 | - | 0 | 0 | 1 | add 1 | - |
+| `infinite-material-ubi` 1.0 | - | 0 | 0 | 0 | - | - |
+| `infinite-money-ubi` 1.0.2 | - | 0 | 0 | 0 | - | - |
+| `roman-quay-ground-patterns` 1.3.0 | 333 bfg, 333 cfg | 0 | 666 | 13 | add 482, remove 2, merge 1, addprevsibling 1 | - |
+| `imperium-tools-taller-needs-list` 1.2.0 | 1 no ending | 1 | 0 | 0 | - | - |
+| `anno117-islands` 0.1 | - | 0 | 0 | 1 | - | - |
+| `cheat-keybinds-serp` 1.15.0 | 15 png, 1 lua | 0 | 16 | 13 | addnextsibling 94, add 73, replace 28, merge 3 | Dependencies/Optional console-ubi; Dependencies/LoadAfter hot-reload-ubi, console-ubi |
 
 ## Whole-game audits
 
