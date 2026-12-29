@@ -422,7 +422,7 @@ and 2026-12-28: no step wrong; what they wrote was laid beside the table "The As
 
 | Copy archive name (`c1_card`) | "Copied: data22.rda" | SAME |
 
-| What was mended on 2026-12-27: "×8 (17)", the end of a long path, "Many matches: type more of the name, or select one.", the whole folder of a filter and name and folder of the game as hints, Space plays a sound (`w6_mended18`, `w6_mended117`, 48 steps each, 0 wrong, 2026-12-29) | each as written there; the sound in Anno 1800 only | SAME |
+| What was mended on 2026-12-27: "×8 (17)", the end of a long path, "Many matches: type more of the name, or select one.", the whole folder of a filter and name and folder of the game as hints, Space plays a sound (`w6_mended18`, `w6_mended117`, 48 steps each, 0 wrong, 2026-12-29) | each as written there; the sound of Anno 117 in `w7_glb117` (27 steps, 0 wrong) | SAME |
 
 NOT SEEN: what Ctrl+K lists (a tour only tells that the box would open: it asks for a hand on it); the wheel with Shift.
 
@@ -1407,7 +1407,7 @@ own), the menu Sound (3D view).
 4. **A box after every GLB.** Rust always shows "The model is exported" with what is in it. Python does so only when something is missing or to be
    told; else the line at the bottom says "Model exported: … in …". The row "GLB is written" under "Questions and boxes" says SAME: true for
    the words, not for when it comes.
-   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: as in Python.
+   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, seen on 2026-12-29 (`w7_glb117`): the box names what a GLB cannot hold; the line at the bottom, for an object that loses nothing, was not seen.
 5. **MENDED 2026-12-27 (archives chat, comes with the package after v0.0.11), `flat` in `rust/export/src/any.rs`:** counted from the heads of all .dds of both games
    (117: 133,973, 1800: 186,637, older copies in it): cubes, volumes, arrays, halves, floats, BC6H and uneven sides become a picture of their first
    side or layer, as with texconv. 21 samples compared with it: 15 at most 1 of 255 apart; four on purpose (signed waves shown around grey, two; a
@@ -1417,7 +1417,7 @@ own), the menu Sound (3D view).
    texconv makes a flat picture of them. In Anno 1800 that is about 30 of 160,000 (table in `ANNO1800-MGR-TextureManager.md`); not counted
    for Anno 117. **Window chat, 2026-12-27: point 4 of the open list: taken by the archives chat (mail of 15:14, `rust/export/src/images.rs`).**
 6. A sound file: the button Play has the keyboard at once in Python, so Space plays. In Rust one presses Tab until the ring is on it.
-   Mended 2026-12-27, in the main chat's copy, tested by 983 tests (eight parts of the program together), seen in the window on 2026-12-29 (`w6_mended18`, Anno 1800): Space plays the sound that is open.
+   Mended 2026-12-27, in the main chat's copy, tested by 983 tests (eight parts of the program together), seen in the window on 2026-12-29 (`w6_mended18`, `w7_glb117`): Space plays the sound that is open.
 
 ### Extract
 
