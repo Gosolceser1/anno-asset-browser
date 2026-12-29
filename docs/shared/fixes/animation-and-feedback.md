@@ -130,6 +130,8 @@ productivity of the building above 0? Why it is not (no goods, a full store, nob
   `UpdateMeshSequence` 0 and without `PauseMeshSequence` 1.
 - CHECKED with all .cfg files (`what_changes_at_work`): 490 belong to something that produces, 451 of them have a sequence for both.
 - NOT KNOWN in Anno 117: the other reasons for which a building does not work (0x143724df0, before its productivity) change nothing here, as the box only says when each is played.
+- The box also has a sequence that moves nothing itself but lowers the states that the shown one raises: the bakery of Anno 117 (`food_bread.cfg`: at work bits 32, at rest none) had
+  no box at all, now it has both. SEEN in the window on no screen: "Neutral Idle 1 · 13.3 s · at rest", "Work Neutral 1 (default) · 13.3 s · at work".
 - That a building is shown at work when it is opened stays our choice: it has no workers and no goods to count.
 - NOT DONE: "a ship is begun" is not said in the box; the delay of 0 to 20 steps before the change; the mill standing still.
 
