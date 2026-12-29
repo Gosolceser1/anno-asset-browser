@@ -8,6 +8,15 @@ program, so a line here is seen by the user: plain words, what one sees, hears o
 the same step. The helpers write their lines into the entries they hand in, and the main chat puts them under "Not released yet" when it takes the work in. At the installation that part gets the
 number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, **Faster**, **Known problems**, **Checked**.
 
+## For v0.0.17 (merged after v0.0.16 was built)
+
+### Added
+- Sounds of an object's effects play at their moments, also when they stand in a file that is mounted on it: the Annoversary Rocket's launches and bursts, fountains, and 42 more objects of Anno 1800.
+- The Animation box offers the sequences of mounted files too: 27 objects of Anno 1800 and 17 of Anno 117 have more to pick.
+
+### Known problems
+- The Annoversary Rocket's firework is drawn far above its platform: move the view back to see it.
+
 ## Not released yet
 
 ### Changed
