@@ -365,6 +365,16 @@ as `RegionID` calls them. The exe of Anno 1800 takes them from there too (0x140d
 - Anno 117: Roman 27743, Celtic 27744, Egyptian 149799, 80 % each, for `Forest`. NOT FOUND in the data: any plants for
   `Meadow`, `Beehive`, `Marsh` and `Embankment`; there the region says a percentage at most. What grows on such ground is
   what the island's own files put there.
+- **confirmed 2026-12-28 (job 103, Anno 117 raw `code`/`bytes`):** Region `Trees` has six enum-indexed entries
+  (`None, Forest, Meadow, Beehive, Marsh, Embankment`; reader `0x1427caa20`/`0x1427c9ea0`, tags `GUID`/`Prio`/
+  `PlantPercent`, config `+0xDC + i*12`, stride 12). The Anno 117 **work-area fill does not use `PlantPercent` or the
+  `0xB0BF` hash**: handler `0x14412d1b0` (event `0x1E678385:0x0F68E86E`) plants one tree on every whole tile whose four
+  quarter bits are all set in the free-area grid (`0x14372b0b0`), so density is 100 % of fully free whole tiles and rim
+  quarter tiles get none. Tree asset = `Trees[1]` (`Forest`) GUID (`0x142ccba20` reads config `+0xE8`). `PlantPercent` is
+  read only by the Tree Painter `0x142d3ae80` (hash `seed*0xB0BF + ((z<<16)+x)`, `% 100 < PlantPercent`) and preview
+  `0x143513790`. Formulas and bytes: `docs/shared/fixes/animation-and-feedback.md` "The woodcutter's trees, Anno 117
+  (job 103)". **WRONG, 2026-12-28 (job 103):** the sentence above can be read as if `PlantPercent` chose the density in
+  a 117 work area; it does not (in 1800 job 100 the free-area tick `0x140d5ca40` does use it).
 
 **The Tree Painter of Anno 1800** plants the same assets. Its lists are the `ConstructionCategory` assets 502338 (Moderate,
 seven kinds), 502339 (South America, five), 134880 (Arctic, one) and 134879 (Africa, two); the hut's asset does not point
