@@ -1045,6 +1045,8 @@ All addresses were re-found and their bytes checked in the installed `Anno 1800\
 
 ### Job 102 (Anno 1800): the game's speeds — (a) factor, writer and numbers (2026-12-28, installed exe raw `code`/`short`, independent subagent, key bytes re-read)
 
+confirmed 2026-12-28 by `files`, read again in today's exe: the formula 0x1400e4cb5 to 0x1400e4ccf, the step of 100 ms 0x14072470a, the speeds and their limits in 0x1407579b0 (0x140757a20 to 0x140757b02), `SlowdownSpeed` put into 0x145e64ed8 at 0x140723f74. Used in `rust/files/src/speeds.rs` (`Speeds::read`), for the time bar of the window. Not read again: the buttons, the path of the scripts, the gate, and all of (b).
+
 - **Clock object:** `rdgs::CGameClock` at `q[0x1462bc248]` (ctor `0x140723de0` called `0x1400e150e`; reset `0x140724940`). Fields: **`f[clock+0x88]` float32 = game-speed factor** (dimensionless, game ms per real ms); `f[clock+0x8c]` second factor default `1.0f` (ctor `0x140723eba`, no other writer found → stays 1.0, UNKNOWN); `i[clock+0x90]` fixed-step rate (nonzero → loop uses `1000/i[+0x90]` ms and skips both factors).
 - **Where it scales time (formula, units):** main loop `0x1400e4940`:
   1. `raw_ms = q[clock+0x58] = trunc((now_s − d[clock+8]) * 1000.0) − q[clock+0x40]`; `q[+0x40] = trunc((now_s−d[+8])*1000.0)` (`0x1400e4c91..cae`; QPC seconds `0x141f7a6e0(clock+8)`, `1000.0` double at `0x14550dbf8`). If `i[clock+0x90] != 0`: `q[+0x48] = 1000 / i[+0x90]` (integer division, factors ignored).

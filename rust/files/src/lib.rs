@@ -162,6 +162,7 @@ mod sky_box;
 pub mod sky_cube_117;
 pub mod slots;
 pub mod smooth_shine;
+pub mod speeds;
 pub mod stone_text;
 pub mod stream_rules;
 pub mod struck_117;
