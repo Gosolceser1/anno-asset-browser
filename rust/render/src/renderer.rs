@@ -442,16 +442,26 @@ impl Things<'_> {
 
     /// The *shown* blocks as commands of the table, and the ends of the *runs* among them, which
     /// are parts of *shown* one after the other. *casts*: for a shadow. Neighbours of the same look are one command.
+    /// *round*: only what shows something in it, as far as a block is there in one copy and with all its corners.
     fn commands<'a>(
         &self,
         runs: impl Iterator<Item = &'a [usize]>,
         casts: bool,
+        round: Option<&Round>,
     ) -> (Vec<Command>, Vec<usize>) {
+        let adds = |found: &mut Vec<Command>, begins: usize, look: u32, first: u32, count: u32| {
+            match found[begins..].last_mut() {
+                Some(last) if last.look == look && last.copies == 1 && last.first + last.count == first => {
+                    last.count += count;
+                }
+                _ => found.push(Command { count, copies: 1, first, vertex: 0, look }),
+            }
+        };
         let (mut found, mut ends) = (Vec::<Command>::new(), Vec::new());
         for run in runs {
             let begins = found.len();
             for &at in run {
-                let Block { material, copies, .. } = &self.blocks[at];
+                let Block { material, copies, corners, .. } = &self.blocks[at];
                 let (first, count) = self.corners_of(at, casts);
                 if count == 0 {
                     continue; // a simpler mesh does without it
@@ -462,15 +472,13 @@ impl Things<'_> {
                     found.push(Command { count, copies, first, vertex: 0, look });
                     continue;
                 }
-                match found[begins..].last_mut() {
-                    Some(last)
-                        if last.look == look
-                            && last.copies == 1
-                            && last.first + last.count == first =>
-                    {
-                        last.count += count;
-                    }
-                    _ => found.push(Command { count, copies: 1, first, vertex: 0, look }),
+                // A simpler mesh has other corners, for the shadow alone or for the picture too.
+                let is_whole = (first, count) == (self.mesh.place(&self.blocks[at]), corners.end - corners.start);
+                match round.filter(|_| is_whole).map_or(&[][..], |own| own.parts(corners)) {
+                    [] => adds(&mut found, begins, look, first, count),
+                    parts => parts.iter().for_each(|own| {
+                        adds(&mut found, begins, look, first + own.start, own.end - own.start);
+                    }),
                 }
             }
             ends.push(found.len());
@@ -855,7 +863,7 @@ impl DepthPass<'_> {
                         hides(a) == hides(b) && gone(a) == gone(b) && ripples(a) == ripples(b)
                     })
                 };
-                let (commands, ends) = things.commands(runs(), light.is_some());
+                let (commands, ends) = things.commands(runs(), light.is_some(), round);
                 table.take(gl, &commands);
                 for time in times_of() {
                     program.set(gl, time);
@@ -2545,7 +2553,7 @@ impl Renderer {
             let runs: Vec<_> = runs.collect();
             let (mut commands, mut ends) = (Vec::new(), Vec::new());
             if let Some(table) = &self.table {
-                (commands, ends) = things!(self).commands(runs.iter().copied(), false);
+                (commands, ends) = things!(self).commands(runs.iter().copied(), false, round);
                 table.take(&self.gl, &commands);
             }
             let mut ends = ends.into_iter().scan(0, |begins, end| {

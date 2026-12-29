@@ -42,6 +42,8 @@ pub struct Module {
     pub lost: Vec<String>,
     /// Anno 117: its asset names a folder of pieces instead (`Polygon/Path`); `files` are those.
     pub folder: Option<String>,
+    /// Anno 117: those pieces lie along a direction (`Polygon/IsDirected`, 0x14276f3c0).
+    pub is_directed: bool,
     /// Anno 1800: what an item can make of it, by number: `Owners::filled`.
     pub becomes: Vec<i64>,
     /// It is not among those that are chosen to be built (`ConstructionOptions`): it is added once.
@@ -141,11 +143,16 @@ fn module(assets: &mut Assets, guid: i64, part: &Part, game: &Game) -> Module {
         own.filter(|own| !own.is_empty()).map(|own| resolved("", own)).into_iter().collect()
     };
     let folder = assets.first(&line, path).into_iter().next();
+    let directed = |own: &Node| {
+        let own = down(own, &["values", "polygon", "isdirected"]).map(|own| own.text.trim());
+        own.filter(|own| !own.is_empty()).map(|own| own.to_owned()).into_iter().collect()
+    };
+    let is_directed = assets.first(&line, directed).first().is_some_and(|own| own == "1");
     if let Some(folder) = &folder {
         files.extend(pieces(&format!("{}/", folder.trim_end_matches('/')), game));
     }
     let (name, kind) = (name(assets, guid), kind.unwrap_or_default());
-    Module { guid, name, kind, looks, files, lost, folder, becomes: Vec::new(), is_added: false }
+    Module { guid, name, kind, looks, files, lost, folder, is_directed, ..Module::default() }
 }
 
 /// What items make of enclosures, in the order of the *text* of assets.xml, each once.

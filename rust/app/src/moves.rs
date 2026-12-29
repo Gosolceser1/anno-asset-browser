@@ -3,6 +3,7 @@
 //! for each, and each time there is another table: app/gl_exploded.py.
 use std::collections::BTreeSet;
 use std::ops::Range;
+use std::sync::Arc;
 
 use anno_crowd::cutting::room::{Ends, around, diagonal};
 use anno_crowd::cutting::split::Split;
@@ -14,7 +15,7 @@ use anno_effects::ruins::Ruins;
 use anno_effects::scene::DEEP;
 use anno_effects::shape::Pose;
 use anno_render::gl::*;
-use anno_render::rounds::Round;
+use anno_render::rounds::{Round, Shows};
 use anno_render::scene::{Settings, Value};
 use anno_render::usual;
 
@@ -41,10 +42,10 @@ pub struct Moves {
     /// Those of the picture before, and whether they mean the same rows.
     before: Vec<u32>,
     fits: bool,
-    /// The first corner of each block that is drawn, and the numbers of what is in it.
-    within: Vec<(u32, BTreeSet<u32>)>,
-    /// Of each table the first corners of the blocks that show something with it.
-    shows: Vec<Option<Vec<u32>>>,
+    /// The blocks that are drawn.
+    within: Vec<Within>,
+    /// Of each table the blocks that show something with it.
+    shows: Vec<Option<Arc<[Shows]>>>,
     /// Whether anything is away from its place.
     on: bool,
     /// Under that height nothing is drawn that has moved.
@@ -62,13 +63,45 @@ pub struct Moves {
     grown: Vec<f32>,
 }
 
+/// What is in one block.
+struct Within {
+    corners: Range<u32>,
+    /// The numbers of its pieces and small things.
+    numbers: BTreeSet<u32>,
+    /// Its triangles are drawn at several places, each with a number of its own.
+    is_copied: bool,
+}
+
+/// OURS: so many triangles that show nothing are drawn with those around them, not to have a draw more.
+const GAP: u32 = 32;
+
+impl Within {
+    /// What of it shows something when only the *pieces* do. *numbers*: of all triangles.
+    fn shows(&self, pieces: &BTreeSet<u32>, numbers: &[u32]) -> Option<Shows> {
+        if self.numbers.is_disjoint(pieces) {
+            return None;
+        }
+        let first = self.corners.start;
+        let mut parts: Vec<Range<u32>> = Vec::new();
+        let own = numbers.get(first as usize / 3..self.corners.end as usize / 3);
+        let own = own.filter(|_| !self.is_copied).unwrap_or_default();
+        for (at, _) in (0..).zip(own).filter(|own| pieces.contains(own.1)) {
+            match parts.last_mut() {
+                Some(last) if 3 * at <= last.end + 3 * GAP => last.end = 3 * at + 3,
+                _ => parts.push(3 * at..3 * at + 3),
+            }
+        }
+        Some(Shows { first, parts })
+    }
+}
+
 /// The part of the pieces that is under the ground, like the stone base of a house on a slope: it
 /// stays there while what stood on it goes. It is drawn once more, at its place, up to that height.
 struct Base {
     high: f64,
     table: Vec<f32>,
-    /// The first corners of the blocks that show something of it.
-    blocks: Vec<u32>,
+    /// The blocks that show something of it.
+    blocks: Arc<[Shows]>,
 }
 
 /// The rows of a table in which only the numbers *stay*, at their places, and only up to *high*.
@@ -136,7 +169,8 @@ impl Moves {
             within: blocks
                 .map(|(own, copies)| {
                     let within = split.numbers[numbers(&own)].iter().copied();
-                    (own.start, within.chain(copies.iter().map(|&own| own as u32)).collect())
+                    let within = within.chain(copies.iter().map(|&own| own as u32)).collect();
+                    Within { corners: own, numbers: within, is_copied: !copies.is_empty() }
                 })
                 .collect(),
             shows: Vec::new(),
@@ -277,9 +311,7 @@ impl Moves {
             };
             let under = rooms.filter(|(own, room)| room[1] < high && !is_whole(*own));
             let stay: BTreeSet<u32> = under.map(|own| own.0).collect();
-            let within = self.within.iter().filter(|(_, within)| !within.is_disjoint(&stay));
-            let mut blocks: Vec<u32> = within.map(|own| own.0).collect();
-            blocks.sort_unstable();
+            let blocks = self.showing(&stay, &split.numbers);
             let rows = (split.boxes.len() + self.hosts.len() + 1).next_multiple_of(IN_ROW);
             Base { high, table: standing(&stay, high, rows), blocks }
         });
@@ -302,32 +334,37 @@ impl Moves {
             for own in [&mut self.textures, &mut self.before] {
                 own.resize(own.len().max(self.tables.len()), 0);
             }
-            self.shows = (0..self.tables.len()).map(|story| self.shown(story as u32)).collect();
+            let shown = |story| self.shown(story as u32, &split.numbers);
+            self.shows = (0..self.tables.len()).map(shown).collect();
         }
         others
     }
 
     /// Which blocks show something with the table *story*: with the first one all that is not cut
     /// or broken, with the others only the pieces that go on there (anno_crowd::rows).
-    fn shown(&self, story: u32) -> Option<Vec<u32>> {
+    fn shown(&self, story: u32, numbers: &[u32]) -> Option<Arc<[Shows]>> {
         if story == 0 {
             return None;
         }
         let own = self.drawings.iter().filter(|own| own.story == story);
         let pieces: BTreeSet<u32> = own.map(|own| own.piece).collect();
-        let shown = self.within.iter().filter(|(_, within)| !within.is_disjoint(&pieces));
-        let mut found: Vec<u32> = shown.map(|&(first, _)| first).collect();
-        found.sort_unstable();
-        Some(found)
+        Some(self.showing(&pieces, numbers))
+    }
+
+    /// The blocks that show something of those *pieces*.
+    fn showing(&self, pieces: &BTreeSet<u32>, numbers: &[u32]) -> Arc<[Shows]> {
+        let shown = self.within.iter().filter_map(|own| own.shows(pieces, numbers));
+        let mut found: Vec<_> = shown.collect();
+        found.sort_unstable_by_key(|own| own.first);
+        found.into()
     }
 
     /// What has to be drawn with which table; empty: all is at its place.
     pub fn rounds(&self) -> Vec<Round> {
         let before = if self.fits { &self.before } else { &self.textures };
         let own = self.textures.iter().zip(before).zip(&self.shows).filter(|_| self.on);
-        let own = own.map(|((&table, &before), blocks)| {
-            Round { table, before, blocks: blocks.clone() }
-        });
+        let own =
+            own.map(|((&table, &before), blocks)| Round { table, before, blocks: blocks.clone() });
         let base = self.base.iter().filter(|own| self.on && !own.blocks.is_empty());
         let table = self.base_texture;
         own.chain(base.map(|own| Round { table, before: table, blocks: Some(own.blocks.clone()) }))
@@ -378,6 +415,17 @@ unsafe fn bind(gl: &Gl, texture: u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn of_a_block_only_the_triangles_of_what_shows_are_drawn() {
+        let numbers: Vec<u32> = [[1; 100], [2; 100], [1; 100]].concat();
+        let own = |is_copied| Within { corners: 0..900, numbers: [1, 2].into(), is_copied };
+        let shows = |own: Within, piece| own.shows(&[piece].into(), &numbers).map(|own| own.parts);
+        assert_eq!(shows(own(false), 2), Some(vec![300..600]));
+        assert_eq!(shows(own(false), 1), Some(vec![0..300, 600..900]));
+        assert_eq!(shows(own(true), 1), Some(Vec::new())); // all of it
+        assert_eq!(shows(own(false), 3), None);
+    }
 
     #[test]
     fn what_stands_in_the_ground_stays_at_its_place_up_to_the_ground() {
