@@ -12341,7 +12341,7 @@ Counted in the installed game's files and read in today's exe; nothing here was 
 ### Model water: the shipped shader beside ours, line by line (renderer chat, 2026-12-27)
 
 Read whole: `model_water.fx` of Anno 1800 and what it includes, beside `rust/render/shaders/scene.frag` (v0.0.14; line numbers of that version). Differences 1 to 3 are
-mended on the branch of `drawing` (D4), not in `main` on 2026-12-28.
+mended 2026-12-28 (D4).
 
 | Field or step | shipped line | our line | |
 |---|---|---|---|

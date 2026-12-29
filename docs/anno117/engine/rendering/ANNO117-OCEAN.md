@@ -660,7 +660,7 @@ Counted in the installed game's files and read in today's exe; nothing here was 
 
 Read whole: `model_water.fx` and what it includes, beside `rust/render/shaders/scene.frag` (v0.0.14; line numbers of that version), and all
 **1,240 compiled variants** in `shaders.rda` (`data/shaders/cache/windx12/…_fad4fb276d59a16e_….fxo`, FileDB v3 with DXIL inside), taken apart with the
-game's own `Bin/Win64/dxcompiler.dll` (`dxil.py` in the tools of the renderer chat). Mended on the branch of `drawing` (D4), not in `main` on 2026-12-28.
+game's own `Bin/Win64/dxcompiler.dll` (`dxil.py` in the tools of the renderer chat). Mended 2026-12-28 (D4).
 
 | Field or step | shipped line | our line | |
 |---|---|---|---|
