@@ -630,6 +630,17 @@ object's place, then their own, and what hangs on a joint has the object's place
 Test `what_is_put_on_an_object_goes_with_it`: 383 objects of Anno 1800 with 4,251 things on them and 47 of Anno 117 with 259 (40 on joints), moved and
 turned: no difference. Parts stretched along one axis alone are off by 2 mm at most (an axe on a ship of Anno 117), since `Place::then` stretches after it turned.
 
+**Fields side by side have one fence (2026-12-29, Anno 1800 only, `Quays::together` in `rust/files/src/quay_1800.rs`; found by `checks`).** FIXED: in a scene
+each field had the closed fence of a field that stands alone, and each quay its own edge. The game picks the picture of a tile by its eight neighbours in the
+raster of the map, whatever object they belong to: 0x140c68f00 (called at 0x140c68d36 for each tile that is laid) takes `cell = raster[wide * z + x]` from its
+`arg1 + 8` and sets `mask |= 1 << n` for neighbour n when it has the same street, or one whose groups are among those the street adapts to; `mask` is the
+number of the entry in `DecalMapping`. `Shelf::scene` now lays the tiles of all its objects together by that rule. One that stands off the raster of the
+others (more than 0.01 of a tile, or turned by less than a quarter) keeps its own edge. A street with `CheckComplexID` (read at 0x1420eb914 into +0x67, bit 0
+of +0x36, asked at 0x140c68fa7) also wants the neighbour to be of the same farm: only 101064 has it, which lies under nothing that is shown; not built.
+Test `fields_side_by_side_have_one_fence`: 25 fields in a square have 16 pieces of fence, all at the edge, before it were 25; the same when each is turned
+another way. All 359 objects with such a ground have the same tiles as before when they stand alone. Not known: the place on the map, by which the game picks
+among the variations of a picture.
+
 (Before 2026-12-28:) **NOT in the data:** how many buildings of one step feed one of the next. A chain has no numbers. The amounts and the seconds of both sides are given; what else counts
 (how many modules stand, how much of the ground is free, electricity, items) the game works out, and that was not read. Also not told: where the
 buildings stand to each other, and what is locked by a tier or a DLC. **Update 2026-12-28 (job 108):** confirmed no count/ratio tag exists
