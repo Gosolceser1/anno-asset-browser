@@ -23,7 +23,7 @@
 //! Left to the game, because the ground says it: a tile counts only if it is on the same island
 //! and of the right kind of ground. How trees are planted: `planted`; how they grow and are felled:
 //! `felling_1800`, `felling_117`. What the free tiles are worth: `Areas::counted`.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::catalogue::sources;
 use crate::cfg::{Node, resolved};
@@ -38,7 +38,8 @@ use crate::ships::down;
 
 const AREA: &str = "freeareaproductivity";
 const REGION: &str = "region";
-const TAGS: &[u8] = b"<FreeAreaProductivity>\n<FreeAreaProductivity />\n<Trees>";
+const TAGS: &[u8] = b"<FreeAreaProductivity>\n<FreeAreaProductivity />\n<Trees>\n\
+    <CountsAsMeadowForBeehives>";
 /// The sides of a tile in the order of its quarters (0x142d01170 in Anno 117): x and z.
 const SIDES: [[i32; 2]; 4] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
@@ -252,12 +253,49 @@ pub fn is_whole(markers: &Markers) -> Option<[bool; 2]> {
     Some([along(0)?, along(1)?])
 }
 
+/// Anno 1800: where its grid of tiles begins for the ground of a piece, x and z, and how many tiles
+/// it asks for along each. The corners stay as they are; only the beginning goes down to the next
+/// half of a tile: floor(least * 2) / 2, and the number is ceil(most - beginning) (0x141fbde5d to
+/// 0x141fbdeb1, called for the `BuildBlocker` of each .ifo at 0x140caabdd; read 2026-12-29). Found
+/// again by the text "BuildBlocker" in its caller. None: no ground.
+pub(crate) fn grid_1800(markers: &Markers) -> Option<[(f64, i64); 2]> {
+    let mut ends = [[f64::INFINITY, f64::NEG_INFINITY]; 2];
+    for own in markers.of_kind(BUILDS) {
+        let its = [0, 1].map(|axis| {
+            let all = own.iter().map(|own| own[axis]);
+            [all.clone().fold(f64::INFINITY, f64::min), all.fold(f64::NEG_INFINITY, f64::max)]
+        });
+        // One without any extent is left out.
+        if its.iter().all(|[least, most]| least < most) {
+            for (all, own) in ends.iter_mut().zip(its) {
+                *all = [all[0].min(own[0]), all[1].max(own[1])];
+            }
+        }
+    }
+    let begun = ends.map(|[least, most]| {
+        let from = (least * 2.0).floor() / 2.0;
+        (from, (most - from).ceil() as i64)
+    });
+    ends.iter().all(|[least, most]| least < most).then_some(begun)
+}
+
+/// `is_whole` as each game has it: Anno 1800 takes ground on no grid, too (`grid_1800`). How Anno
+/// 117 does is not read: there it is None.
+pub fn on_lines(markers: &Markers, which: Which) -> Option<[bool; 2]> {
+    match which {
+        Which::Anno1800 => Some(grid_1800(markers)?.map(|own| own.0.fract() == 0.0)),
+        Which::Anno117 => is_whole(markers),
+    }
+}
+
 /// All buildings of a game that have such an area.
 #[derive(Clone, Debug)]
 pub struct Areas {
     pub all: Vec<Area>,
     rule: Rule,
     by_file: HashMap<String, usize>,
+    /// Anno 117: the fields that count as a meadow for the bees.
+    meadows: HashSet<i64>,
 }
 
 /// The regions by their names, each with what it has for every kind of area.
@@ -316,7 +354,7 @@ impl Areas {
     #[cfg(test)]
     pub(crate) fn empty(which: Which) -> Self {
         let rule = Rule { which, most: 1, least: 1, half: 0.5, cap: None };
-        Self { all: Vec::new(), rule, by_file: HashMap::new() }
+        Self { all: Vec::new(), rule, by_file: HashMap::new(), meadows: HashSet::new() }
     }
 
     /// Err: what of the game was not readable.
@@ -335,7 +373,16 @@ impl Areas {
         let of_117 = of_117.map(|own| Ok::<_, String>((part("tree")?, own))).transpose()?;
         let makes = of_117.is_some().then(|| part("factorybase")).transpose()?;
         let regions = regions(&mut assets, &lines, &region, of_117);
-        let mut found = Self { all: Vec::new(), rule, by_file: HashMap::new() };
+        let mut meadows = HashSet::new();
+        if game.which == Which::Anno117 {
+            let polygon = part("polygon")?;
+            let mut is_meadow = |own: &&Vec<i64>| {
+                let own = polygon.of(&mut assets, own);
+                own.is_some_and(|own| own.value("countsasmeadowforbeehives").trim() == "1")
+            };
+            meadows.extend(lines.iter().filter(&mut is_meadow).map(|own| own[0]));
+        }
+        let mut found = Self { all: Vec::new(), rule, by_file: HashMap::new(), meadows };
         for line in lines {
             if assets.whole(&line, &[AREA], &area.usual).is_none() {
                 continue;
@@ -398,6 +445,13 @@ impl Areas {
         self.rule.tiles(area.radius, is_whole)
     }
 
+    /// Whether the asset *guid*, laid in that *area*, leaves its tiles free for it. Anno 117: a
+    /// field with `CountsAsMeadowForBeehives` 1 does for a `Beehive`, all else takes its tiles
+    /// (0x143728695 to 0x143728710, the tag at 0x14276f580; read by `checks`, 2026-12-29).
+    pub fn leaves_free(&self, area: &Area, guid: i64) -> bool {
+        area.kind.eq_ignore_ascii_case("beehive") && self.meadows.contains(&guid)
+    }
+
     /// The number in `all` of the area that the file *cfg* works on.
     pub fn number(&self, cfg: &str) -> Option<usize> {
         let own = self.of(cfg)?;
@@ -409,8 +463,8 @@ impl Areas {
     /// building, which itself stands there too. *near*: other buildings of the same player.
     /// None: the asset does not say how much is needed.
     ///
-    /// Not here: a beekeeper of Anno 117 (`Beehive`) may also use tiles with certain things on them
-    /// (0x1437286a4 to 0x1437289a7, not read); for it those count as taken.
+    /// What `leaves_free` stands there without taking the tile: *is_taken* has to say no for it.
+    /// Not here: forest on the ground, which a beekeeper of Anno 117 uses only beside a building.
     pub fn counted(
         &self,
         area: &Area,
@@ -512,7 +566,7 @@ mod tests {
     }
 
     fn areas(which: Which, all: Vec<Area>) -> Areas {
-        Areas { all, rule: rule(which), by_file: HashMap::new() }
+        Areas { all, rule: rule(which), by_file: HashMap::new(), meadows: HashSet::from([7]) }
     }
 
     fn area(radius: f64, needed: Needed, kind: &str, prio: f64) -> Area {
@@ -570,6 +624,14 @@ mod tests {
     }
 
     #[test]
+    fn some_fields_are_a_meadow_for_bees_alone() {
+        let of = |kind| area(7.0, Needed::Tiles(80.0), kind, 0.0);
+        let own = areas(Which::Anno117, vec![of("Beehive"), of("Meadow")]);
+        let is = |of: usize, guid| own.leaves_free(&own.all[of], guid);
+        assert_eq!([is(0, 7), is(0, 8), is(1, 7)], [true, false, false]);
+    }
+
+    #[test]
     fn anno_117_counts_whole_tiles_up_to_a_limit() {
         let own = areas(Which::Anno117, vec![area(7.0, Needed::Tiles(80.0), "Forest", 0.0)]);
         let counted = |taken: &dyn Fn([f64; 2]) -> bool| {
@@ -592,6 +654,14 @@ mod tests {
         assert_eq!(of(&[[-2.0, -1.5], [1.5, 1.5]]), None);
         assert_eq!(of(&[[-1.9, 0.0], [2.0, 0.0]]), None);
         assert_eq!(of(&[]), None);
+        // The wharf of Anno 1800, one of whose corners is off the grid.
+        let wharf = vec![[-3.5, 3.0], [3.5, 3.0], [3.5, -2.911098], [-3.5, -3.0]];
+        let markers = |outlines| Markers { outlines, ..Markers::default() };
+        let own = markers(vec![(BUILDS, wharf)]);
+        assert_eq!(grid_1800(&own), Some([(-3.5, 7), (-3.0, 6)]));
+        assert_eq!(on_lines(&own, Which::Anno1800), Some([false, true]));
+        assert_eq!(on_lines(&own, Which::Anno117), None);
+        assert_eq!(on_lines(&markers(Vec::new()), Which::Anno1800), None);
     }
 
     #[test]
@@ -602,9 +672,15 @@ mod tests {
             let clock = std::time::Instant::now();
             let own = Areas::read(&game).unwrap();
             println!("read in {:.2} s: {:?}", clock.elapsed().as_secs_f64(), own.rule);
+            let is_117 = game.which == Which::Anno117;
+            // 11 fields say it, and four take it from those: the dry ones of sesame, flax,
+            // lavender and pomegranates.
+            assert_eq!(own.meadows.len(), if is_117 { 15 } else { 0 });
+            let dry = [154069, 154070, 154040, 154041];
+            assert!(!is_117 || dry.iter().all(|own_guid| own.meadows.contains(own_guid)));
             let mut unclear = 0;
             for area in &own.all {
-                let middle = is_whole(&Markers::read(&area.files[0], &game));
+                let middle = on_lines(&Markers::read(&area.files[0], &game), game.which);
                 unclear += usize::from(middle.is_none());
                 let tiles = middle.map(|middle| own.tiles(area, middle));
                 let count = tiles.as_ref().map(|own| quarters(own) as f64 / 4.0);

@@ -5,14 +5,20 @@ use std::sync::Arc;
 
 use anno_files::game::Which;
 use anno_files::helps::Added;
+use anno_files::scene::Stand;
 use anno_files::whole_chain::{Chain, Chains, Stage};
 
 use super::build_menu::{Branch, What};
 use super::{News, Reporter};
+use crate::chain_scene;
 use crate::shelf::Shelf;
 
 /// What is known of the chains of a game. None: they are being read.
 pub type Read = Option<Result<Arc<Chains>, String>>;
+
+/// Where all of a chain stands: the number of the question, of which game, the name of the chain, and
+/// what `chain_scene` answers.
+pub type Stands = (u32, Arc<Shelf>, String, Result<(Vec<Stand>, Vec<String>), String>);
 
 /// Something the player can add, in the order of the switches.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,6 +82,8 @@ pub struct Counted {
     pub switches: Vec<Switch>,
     /// By the row of the build menu: how many, as it stands on the icon, and more for its hint.
     pub many: Vec<(usize, String, String)>,
+    /// The chain whose buildings can be shown together.
+    pub shows: Option<i64>,
 }
 
 /// Read them beside the window.
@@ -88,6 +96,27 @@ pub fn reads(shelf: Arc<Shelf>, reporter: Reporter) {
             Err(why) => crate::journal::tells(&format!("NOT FOUND: the chains: {why}")),
         }
         reporter.tell(News::Chains(shelf, own));
+    });
+}
+
+/// Work out beside the window where all of the chain *guid* stands: a large one takes seconds.
+/// *number*: which question that is.
+pub fn stands(
+    (shelf, chains): (Arc<Shelf>, Arc<Chains>),
+    (guid, added): (i64, Added),
+    number: u32,
+    reporter: Reporter,
+) {
+    std::thread::spawn(move || {
+        let begins = std::time::Instant::now();
+        let own = chain_scene::begins(&shelf, &chains, guid, added);
+        crate::journal::tells(&format!("chain {guid}: laid out in {:.0?}", begins.elapsed()));
+        match &own {
+            Ok((_, said)) => said.iter().for_each(|own| crate::journal::tells(own)),
+            Err(why) => crate::journal::tells(why),
+        }
+        let name = chains.whole(guid).map_or_else(String::new, |own| own.own.name.clone());
+        reporter.tell(News::ChainStands((number, shelf, name, own)));
     });
 }
 
@@ -169,7 +198,11 @@ pub fn counted(
         Some(Ok(own)) => own,
     };
     let own = chains.whole_with(rows[row].guid, added);
-    own.map_or_else(Counted::default, |own| of(&own, (rows, row), which, added))
+    let shows = Some(rows[row].guid);
+    own.map_or_else(Counted::default, |own| Counted {
+        shows,
+        ..of(&own, (rows, row), which, added)
+    })
 }
 
 fn of(chain: &Chain, (rows, row): (&[Branch], usize), which: Which, added: Added) -> Counted {
@@ -216,6 +249,7 @@ fn of(chain: &Chain, (rows, row): (&[Branch], usize), which: Which, added: Added
         hint: format!("{usual}{hint}"),
         switches: switches.collect(),
         many: many.collect(),
+        shows: None,
     }
 }
 

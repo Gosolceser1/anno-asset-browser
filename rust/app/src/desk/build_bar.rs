@@ -25,6 +25,8 @@ pub enum Is {
     Icon(usize, bool),
     /// The name of what is under it.
     Name(String),
+    /// The button that shows all of the open chain in the picture.
+    Shows,
     /// What is said of the chain, with less weight.
     Note,
     /// That one of its switches.
@@ -68,6 +70,9 @@ pub fn chain(all: &[Branch], stands: Option<usize>) -> Option<usize> {
     path(all, stands).into_iter().find(|own| all[*own].is == What::Chain)
 }
 
+/// What the button says that shows the open chain.
+pub const SHOWS: &str = "Show this chain on the ground";
+
 struct Laid<'a> {
     all: &'a [Branch],
     sizes: Sizes,
@@ -107,8 +112,8 @@ impl Laid<'_> {
     }
 
     /// What is said of the chain, and its switches beside and below each other.
-    fn says(&mut self, own: &Counted, measures: impl Fn(&str) -> i32) {
-        let Sizes { wide, line, gap, .. } = self.sizes;
+    fn says(&mut self, own: &Counted, [buttons, measures]: [&dyn Fn(&str) -> i32; 2]) {
+        let Sizes { wide, line, gap, button, .. } = self.sizes;
         if own.note.is_empty() {
             return;
         }
@@ -129,6 +134,12 @@ impl Laid<'_> {
         }
         if !own.switches.is_empty() {
             self.top += high + gap;
+        }
+        if own.shows.is_some() {
+            let (top, bottom) = (self.top, self.top + button);
+            let right = buttons(SHOWS).min(wide);
+            self.puts(Rect { left: 0, top, right, bottom }, Is::Shows);
+            self.top = bottom + gap;
         }
     }
 
@@ -253,7 +264,7 @@ pub fn lay(
             }
             What::Chain => {
                 laid.name(&all[at].name);
-                laid.says(counted, letters);
+                laid.says(counted, [measures, letters]);
                 let open = path.last().copied().filter(|own| *own != at);
                 let steps: Vec<usize> = under(all, at).collect();
                 let (last, help): (Vec<_>, Vec<_>) =
@@ -289,7 +300,7 @@ mod tests {
                 Some(format!("{}{}", if *is_open { "*" } else { "" }, all[*at].name))
             }
             Is::Name(own) => Some(format!("[{own}]")),
-            Is::Line | Is::Note | Is::Switch(_) | Is::Many(_) => None,
+            Is::Line | Is::Note | Is::Shows | Is::Switch(_) | Is::Many(_) => None,
         };
         pieces.iter().filter_map(of).collect()
     }
@@ -329,6 +340,7 @@ mod tests {
                 note: "How many".into(),
                 switches: vec![adds(Adds::Module, "Barn"), adds(Adds::Power, "Power")],
                 many: vec![(at(&all, "Mill"), "0.5".into(), String::new())],
+                shows: Some(1),
                 ..Counted::default()
             };
             assert_eq!(chain(&all, Some(at(&all, "Mill"))), Some(at(&all, "Bread")));
@@ -347,7 +359,8 @@ mod tests {
             let many = of(Is::Many(0));
             assert!(many.left >= mill.left && many.right <= mill.right);
             assert!(many.top >= mill.top && many.bottom <= mill.bottom);
-            assert!(second.bottom <= farm.top);
+            let shows = of(Is::Shows);
+            assert!(second.bottom <= shows.top && shows.bottom <= farm.top);
             assert!(farm.right < mill.left && mill.right < bakery.left);
             assert!(farm.top == mill.top && mill.top == bakery.top);
             assert!(place("Silo").top > bakery.bottom);

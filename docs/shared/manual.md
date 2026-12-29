@@ -69,6 +69,11 @@ A production chain is a graph with arrows. The number on each building says how 
 for the details, also for why one has a `?` instead. In Anno 1800 the switches above the graph add *Silo or tractor barn*,
 *Silo for fertilizer* or *Electricity*, and the numbers follow; only those are there that help a building of that chain.
 
+*Show this chain on the ground* puts the whole chain into the picture: as many of each building as the numbers say, with their
+fields and modules, one after the other in the order of the goods. The number of each building is the game's; where
+they stand is ours. It becomes the scene (see *Several objects*), so you can move, save and change it, and `Ctrl+Z` brings back the
+scene before. *Info* names what the game's files do not let us show. The longest chains take some seconds.
+
 ---
 
 ## Look at it
