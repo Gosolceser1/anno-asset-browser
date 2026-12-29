@@ -1229,13 +1229,23 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
 
 **Steps, each with something to see:**
 
-1. **It stands.** (Done, 2026-12-29: `--model <game> x.cfg --chain <number>`. All 244 chains, 115 of Anno 1800 and 129 of Anno 117, find room and none stands in another. Fields: the game's own
+1. **It stands.** (Done, 2026-12-29: `--model <game> x.cfg --chain <number>`; since step 2b the first good stands at the left and the last building at the right, a street of one tile between all, the game's grid under the whole scene. All 244 chains, 115 of Anno 1800 and 129 of Anno 117, find room and none stands in another. Fields: the game's own
    arrangement where it ships one, else in Anno 1800 as many as `ModuleLimit` allows, laid behind the farm by us. Not drawn and said so: railway, canal, obsidian, oil and gas pumps, and in Anno 117
-   fences and fields with a drawn border. Open, `files`: what is mounted on an object, as the quay under a coastal building, lies in the middle of a scene: `parts.rs`, `Walk::start` takes `mount.place` without
+   fences and fields with a drawn border. Open, `files`: everything that is mounted on or under a building or a field without a joint (the quay of the coast, fences) lies in the middle of any scene: `parts.rs`, `Walk::start` takes `mount.place` without
    `around.place`.) `rust/app/src/chain_scene.rs` (new, `shows`): takes `Chains::whole` and lays out the buildings by stages, those who deliver behind those who take, by the size of their boxes with room for a
    road. Each building with its fields. Seen with `--chain <number>` in a picture. Test for both games: nothing stands in something else, the count is that of `Stage.many`.
+   Later (main, 2026-12-29): the grid ends a few tiles round the scene with the fade of the game (`picture.rs` `under_all`: `PAST` is too far); the first view comes from the side on which
+   the tallest building stands behind the others.
 2. **It is alive.** (Done with it: workers walk and smoke rises; looked at in one chain of Anno 1800, in Anno 117 only counted that the picture changes within a second.) All work, as each already does in its own model.
 3. **The good goes.** One cart for each hand-over: loaded where it is made, along the road, unloaded, back empty. Its file, load and speed by the way in the table.
+   What it stands on (jobs 126 to 133, read again in both exes by `checks`, 226df01, 2026-12-29; the addresses are there):
+   - Which sequence. Anno 1800: empty stands 1000, goes 2000; loaded (the sum of all amounts is above 0) stands 6000, goes 6001; a model without 6000 or 6001 plays 1000 or 2000. Anno 117: the events
+     `CitylifeLogisticIdleEmpty`, `WalkEmpty`, `IdleFull`, `WalkFull`, whose numbers are in the table of job 130. What lies on the cart comes from the conditions of the sequence.
+   - way in a second [tiles] = `TransporterSpeed` (0.25 if missing) * factor. Anno 1800: factor = `SpeedFactor` of the road, on mixed roads steps / sum(1 / SpeedFactor). Anno 117: the factor is UNKNOWN; not
+     that of the road by analogy.
+   - It starts at `transporter_spawn` of the .ifo of its own building, turned with it, x and z only. Where it stops at the other building is UNKNOWN in both games (the last point of its path).
+   - Consumers get goods before the warehouse (Anno 1800; in Anno 117 answered so, not read again).
+   - Not read again: the 14 cart files of Anno 117, the carts of the colonies, the electric ones.
 4. **The show "From the first to the last".** The camera begins at the first building, goes with a cart, waits while the next one works, goes on with its cart. It is one of ours; `film_ways.rs` can follow
    something that moves already.
 

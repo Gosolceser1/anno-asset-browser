@@ -309,6 +309,12 @@ impl Scene {
         moves
     }
 
+    /// All of the model fills the picture from where the camera looks now.
+    pub fn fills_anew(&mut self) {
+        self.whole = self.choice.whole(&self.camera);
+        self.frames();
+    }
+
     /// Let the camera see all of the model.
     pub(super) fn frames(&mut self) {
         if self.whole.as_ref().is_some_and(|own| own.fills(&mut self.camera)) {

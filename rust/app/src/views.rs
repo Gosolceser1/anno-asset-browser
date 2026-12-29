@@ -1,6 +1,7 @@
 //! `--views <view> ...` with `--record` or `--check <picture>`: the last picture once more from each of these
 //! views, for whoever looks for something in it. A view is "yaw,pitch,zoom", in degrees and as
-//! the wheel zooms (1 has the whole model) or, as "105m", from so far away, and behind it ",x,y,z"
+//! the wheel zooms (1 has the whole model), as "105m" from so far away, or "fill": all of it fills
+//! the picture, as when it is opened in the window. Behind the first two can stand ",x,y,z"
 //! if it looks at a place: in sizes of the model from the middle of its ground, as `lies.txt`
 //! gives the places. The view "hunt" goes by itself to what hangs in the air (hanging.rs) and what
 //! ends upright or high up: from low outside, and from above. "gun" goes to the first gun of a
@@ -28,11 +29,12 @@ const PEOPLE: usize = 3; // so many of them "people" goes to,
 const FROM_NEAR: f64 = 6.0; // times as far away as they are tall,
 const OVER_THEM: f64 = 22.0; // and from so many degrees up
 
-/// As the wheel zooms, or from so far away.
+/// As the wheel zooms, from so far away, or so that all of it fills the picture as in the window.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Near {
     Zoom(f64),
     Away(f64),
+    Fills,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -48,6 +50,9 @@ impl View {
     fn read(word: &str) -> Result<Self, String> {
         let is_away = word.split(',').nth(2).is_some_and(|own| own.ends_with('m'));
         let number = |own: &str| own.trim().trim_end_matches('m').parse().ok();
+        if let Some(own) = word.strip_suffix(",fill") {
+            return Ok(Self { near: Near::Fills, ..Self::read(&format!("{own},1"))? });
+        }
         let numbers: Vec<f64> = word.split(',').filter_map(number).collect();
         let (own, at) = match numbers[..] {
             [yaw, pitch, zoom] => ([yaw, pitch, zoom], None),
@@ -169,6 +174,7 @@ pub fn draws(
         (camera.yaw, camera.pitch, camera.zoom) = (view.yaw, view.pitch, 1.0);
         camera.zoom = match view.near {
             Near::Zoom(zoom) => zoom,
+            Near::Fills => 1.0,
             Near::Away(away) => camera.eye().away / away,
         };
         (camera.pan, camera.turned) = ([0.0; 2], [0.0; 2]);
@@ -176,6 +182,9 @@ pub fn draws(
             // The places of the user are those of lies.txt, the others are in the scene.
             let place = if view.name.is_empty() { scene.place_of(at) } else { Some(at) };
             scene.camera.center = place.ok_or("--views: the show is over, end it with --limit")?;
+        }
+        if view.near == Near::Fills {
+            scene.fills_anew();
         }
         scene.looks_again();
         scene.draw_settled()?;
@@ -206,6 +215,7 @@ mod tests {
         assert!((own.yaw - std::f64::consts::FRAC_PI_2).abs() < 1e-12 && own.pitch < 0.0);
         assert_eq!((own.near, own.at), (Near::Zoom(4.0), None));
         assert_eq!(View::read("90,-10,105m").unwrap().near, Near::Away(105.0));
+        assert_eq!(View::read("30,20,fill").unwrap().near, Near::Fills);
         assert_eq!(View::read("0,5,2,0.1,0,-0.2").unwrap().at, Some([0.1, 0.0, -0.2]));
         assert!(View::read("0,5").is_err() && View::read("a,b,c").is_err());
     }
