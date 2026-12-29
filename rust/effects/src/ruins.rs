@@ -9,10 +9,10 @@ use crate::collisions::{Collisions, Suspect};
 use crate::film::Film;
 use crate::flight::Piece;
 use crate::home::left;
-use crate::pushed::Stander;
+use crate::pushed::{Stander, lies_on};
 use crate::scene::smooth;
+use crate::shape::{Block, HOME, Pose, STILL, Spin, UNTURNED, Way, about, minus, plus, then};
 use crate::sweep::by_chance;
-use crate::shape::{HOME, Pose, STILL, Spin, UNTURNED, Way, about, minus, plus, then};
 use crate::together::Together;
 
 const FALLEN: f64 = FRAC_PI_2; // who has fallen lies flat on their floor
@@ -93,8 +93,8 @@ fn fallen(since: f64, home: f64) -> f64 {
 }
 
 /// Somebody with that *pose*, who tips over so far about their *feet*, *toward* that place of
-/// their floor: they lie on it, however it has turned.
-fn tipped(pose: &Pose, feet: Way, toward: Way, angle: f64) -> Pose {
+/// their floor: they lie on it, however it has turned. *block*: theirs at home.
+fn tipped(pose: &Pose, block: &Block, feet: Way, toward: Way, angle: f64) -> Pose {
     let [x, _, z] = minus(toward, feet);
     let far = x.hypot(z);
     let (x, z) = if far > 1e-6 { (x / far, z / far) } else { (1.0, 0.0) };
@@ -102,8 +102,15 @@ fn tipped(pose: &Pose, feet: Way, toward: Way, angle: f64) -> Pose {
         Some(spin) => (about(spin.axis, pose.angle), spin.shift(pose.angle, feet)),
         None => (UNTURNED, STILL),
     };
-    let turn = then(about([z, 0.0, -x], angle), turn);
-    Pose { faded: pose.faded, ..Pose::turned(plus(pose.way, shift), turn, feet) }
+    let spin = Spin { axis: [z, 0.0, -x], pivot: feet };
+    let up = [0.0, lies_on(block, &Pose { angle, spin: Some(spin), ..HOME }), 0.0];
+    let up = match pose.spin.filter(|_| pose.angle != 0.0) {
+        Some(own) => plus(up, own.shift(pose.angle, plus(own.pivot, up))),
+        None => up,
+    };
+    let turn = then(about(spin.axis, angle), turn);
+    let way = plus(plus(pose.way, shift), up);
+    Pose { faded: pose.faded, ..Pose::turned(way, turn, feet) }
 }
 
 impl Ruins {
@@ -244,13 +251,7 @@ impl Ruins {
     /// Whose floor was let go does not stand on it as if nothing had happened: they fall over,
     /// towards its middle, and get up again on the way home. After `at_apart`, which has put the
     /// floors into *poses*; *standers*: all who are there, pieces alone or small things on one.
-    pub fn topple(
-        &mut self,
-        show: &Apart,
-        seconds: f64,
-        standers: &[Stander],
-        poses: &mut [Pose],
-    ) {
+    pub fn topple(&mut self, show: &Apart, seconds: f64, standers: &[Stander], poses: &mut [Pose]) {
         let (Some(hits), Some((now, gone))) = (&self.hits, show.times.at(seconds)) else { return };
         let pieces = &show.flight.pieces;
         for own in standers.iter().filter(|own| !own.is_solid) {
@@ -275,13 +276,13 @@ impl Ruins {
             let under = cells.map_or(pieces[floor].block, |(chunk, cells)| cells.block(chunk));
             let toward = under.middle();
             if own.host.is_none() {
-                poses[own.number] = tipped(&poses[own.number], feet, toward, angle);
+                poses[own.number] = tipped(&poses[own.number], &own.block, feet, toward, angle);
                 continue;
             }
             let there = self.now.iter().find(|own| own.piece == floor);
             let there = there.zip(chunk).and_then(|(own, chunk)| own.chunks.get(chunk));
             let pose = there.map_or(poses[floor], |own| on_it(own, feet, poses[floor].faded));
-            let mut pose = tipped(&pose, feet, toward, angle);
+            let mut pose = tipped(&pose, &own.block, feet, toward, angle);
             pose.way = minus(pose.way, poses[floor].way);
             // Without a turn of its own it would have that of its piece.
             pose.spin = pose.spin.or(Some(Spin { axis: [0.0, 1.0, 0.0], pivot: STILL }));
@@ -347,7 +348,6 @@ mod tests {
     use super::*;
     use crate::breaks::Whole;
     use crate::chunks::When;
-    use crate::shape::Block;
     use std::collections::BTreeSet;
 
     #[test]
@@ -383,6 +383,8 @@ mod tests {
     #[test]
     fn who_loses_their_floor_lies_on_it_however_it_has_turned() {
         let (feet, head) = ([3.0, 1.0, 0.0], [3.0, 2.8, 0.0]);
+        // 0.4 from front to back: with their back on the floor, their middle is 0.2 over it.
+        let body = Block { low: [2.8, 1.0, -0.3], high: [3.2, 2.8, 0.3] };
         let there = |pose: &Pose, point: Way| {
             let shift = pose.spin.map_or(STILL, |own| own.shift(pose.angle, point));
             plus(plus(point, pose.way), shift)
@@ -390,17 +392,17 @@ mod tests {
         let is_near = |a: Way, b: Way| minus(a, b).iter().all(|own| own.abs() < 1e-9);
         // The floor has only come down: they lie with the head towards its middle.
         let level = Pose { way: [0.0, -1.0, 0.0], faded: 0.25, ..HOME };
-        let lies = tipped(&level, feet, [0.0, 1.0, 0.0], FALLEN);
-        assert!(is_near(there(&lies, feet), [3.0, 0.0, 0.0]) && lies.faded == 0.25);
-        assert!(is_near(there(&lies, head), [1.2, 0.0, 0.0]));
+        let lies = tipped(&level, &body, feet, [0.0, 1.0, 0.0], FALLEN);
+        assert!(is_near(there(&lies, feet), [3.0, 0.2, 0.0]) && lies.faded == 0.25);
+        assert!(is_near(there(&lies, head), [1.2, 0.2, 0.0]));
         // It has turned too: they are where that place of the floor is now.
         let turn = about([0.0, 0.0, 1.0], 0.7);
         let steep = Pose::turned([0.5, 2.0, 0.0], turn, [0.0, 1.0, 0.0]);
-        let lies = tipped(&steep, feet, [0.0, 1.0, 0.0], FALLEN);
-        assert!(is_near(there(&lies, feet), there(&steep, feet)));
-        assert!(is_near(there(&lies, head), there(&steep, [1.2, 1.0, 0.0])));
+        let lies = tipped(&steep, &body, feet, [0.0, 1.0, 0.0], FALLEN);
+        assert!(is_near(there(&lies, feet), there(&steep, [3.0, 1.2, 0.0])));
+        assert!(is_near(there(&lies, head), there(&steep, [1.2, 1.2, 0.0])));
         // Not yet begun: as they stood.
-        let stands = tipped(&steep, feet, [0.0, 1.0, 0.0], 0.0);
+        let stands = tipped(&steep, &body, feet, [0.0, 1.0, 0.0], 0.0);
         assert!(is_near(there(&stands, head), there(&steep, head)));
     }
 

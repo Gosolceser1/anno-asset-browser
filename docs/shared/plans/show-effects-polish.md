@@ -1162,6 +1162,13 @@ high pieces were. Smoke of a ruin is no fire of ours: "Burning down" keeps its o
   upright thing that reaches lower than it does goes with that now (`pole_of` in `crowd/src/cutting/things.rs`; the numbers are ours).
 - **The elephant's handler still flew apart in "Blown up"** (found in pictures by `checks` and here, 2026-12-28): the handler was one piece, but a piece that is tall beside small things got the
   storeys of a house, and the shows take storeys apart. Parts that are people, animals or cloth get none now (`split_on` in `crowd/src/cutting/split.rs`, told by `app/src/pieces.rs`).
+- **Then the handler sank into the ground** (found by `checks`, 2026-12-28: no shins at 1.6 s, nobody at 2.0 s). Nothing under the ground is drawn of what has moved. Two causes:
+  - Who falls over turns about the middle of their feet, so half of them lay in the ground: by numbers 48 % of the handler, 50 % of the elephant and of `slinger_lean_m_01` (117). They come up by
+    half their thickness now: `up = |axis across| * 0.5 * (wide * |axis z| + deep * |axis x|) * |sin(angle)|` (`lies_on` in `effects/src/pushed.rs`, also for who tips over on a piece, `ruins.rs`;
+    our own rule). Test with the games: `who_is_thrown_over_lies_on_the_ground`; it knows nobody who stands on a piece, whose fall the card works out.
+  - A unit seen from afar is drawn larger about its middle, as in the games (`Figure::whole_size`), but the show turned its pieces about where they stand without that, and looked for the cracks of
+    chunks there: the bales on the elephant came down almost whole. The table for the card is enlarged as the unit is (`Moves::grows` in `app/src/moves.rs`). Buildings have the size 1.
+    NOT CHECKED: lamps, smoke and the cloth's own movement on a unit drawn larger, during a show.
 - **Cloth broke like a wall** (job S10): the canopies of `market_canopies_01` and the banner of `flag_police` (both 1800) tore into plates with stone in their edges. A piece that is cloth stays
   whole now and comes down as it is (`spared` in `effects/src/breaks.rs`). Looked at in "Torn away by a storm": these two, `prologue_tourism_ship`, `stadium_03_world_championship`,
   `3rd_party_03_kontor` (1800) and `mini_institution_03_skin_02` (117). Two tests that need the games watch it: `nobody_is_cut_up` and `cloth_is_known`.
