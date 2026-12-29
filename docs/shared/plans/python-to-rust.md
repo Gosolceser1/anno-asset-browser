@@ -1560,7 +1560,7 @@ of the pictures; of the other four the look in Blender.
 | after Stop | cut off where the program was ended | whole | BETTER IN RUST |
 | a deleted file with "Only what patches changed" | archive "patches" | the archive that deletes it | MORE IN RUST |
 | `_extract.log` | goes on from run to run, with the time | the same; a line for each archive, see 3 | SAME but for the time each took |
-| `_a7m\<map>\` | the files inside; an .xml beside some with FileDBReader | the files inside | DIFFERS on purpose |
+| `_a7m\<map>\` | the files inside; an .xml beside some with FileDBReader | the files inside; since 2026-12-29 the library also writes `rd3d.xml` and `gamedata.xml` (`islands_with_xml`), no switch or button calls it yet | see "The maps as XML for Blender" in `docs/shared/fixes/assets-and-packages.md` |
 | Pictures | beside the .dds, same name | the same | SAME |
 | `_checksums.sha1` | only by Write checksums | the same | SAME |
 | Half files after Stop | can stay (`….tmp`) | none | BETTER IN RUST |

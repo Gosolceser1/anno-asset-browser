@@ -18,6 +18,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [The build menus of both games, and what makes a building whole (F34, 2026-12-28)](#the-build-menus-of-both-games-and-what-makes-a-building-whole-f34-2026-12-28)
 - [A production chain with everything that stands in it (F40, 2026-12-28)](#a-production-chain-with-everything-that-stands-in-it-f40-2026-12-28)
 - [What the studio itself says a property is (2026-12-29)](#what-the-studio-itself-says-a-property-is-2026-12-29)
+- [The maps as XML for Blender (F46, 2026-12-29)](#the-maps-as-xml-for-blender-f46-2026-12-29)
 - [Whole-game audits](#whole-game-audits)
 - [Disk writes while viewing (AGENT_PRINCIPLES 2.7, 2026-12-14)](#disk-writes-while-viewing-agent_principles-27-2026-12-14)
 - [Big scenes, day and night parts, factories (2026-12-20, twenty-third pass)](#big-scenes-day-and-night-parts-factories-2026-12-20-twenty-third-pass)
@@ -1022,6 +1023,23 @@ The kinds of modules (`DataSet` `ModuleType`) by their numbers, Anno 117: Main 0
 AdditionalModule 4.
 
 `anno_research <game> about <tag>` shows this line first (`is:`) since 2026-12-29 (`rust/research/src/meant.rs`), each game from its own file.
+
+## The maps as XML for Blender (F46, 2026-12-29)
+
+The add-on for Blender (`tools/blender-addons/io_annocfg`) imports two XML files of a map: "Anno Island Files" takes `rd3d.xml` (the coarse ground and the props on it), "Anno Island Gamedata Files" takes `gamedata.xml` (every object with its place, turn, size, variation and paths). `extract::islands::islands_with_xml` writes both beside the unpacked files, `_a7m/<map>/rd3d.xml` and `gamedata.xml`; `islands` leaves them out as before. Python had them written by `FileDBReader.exe`, a program of others; the Rust program reads the file itself (`rust/files/src/extract/island_xml.rs`).
+
+What stands in the XML: every tag and value of the file in its order. The file itself does not say what kind a value is (text, whole number, decimal). `KINDS` names those that the add-on reads, by the tag around them; the kinds follow from what the add-on does with each value, and the test holds them against every shipped map. All other values stand as their bytes in hex. The area data (`AreaManagerData/None/Data`) is a file inside of the file and is opened too (`Content`). A tag with a space in its name (`Delayed Construction`) stands with `_` and its true name as the attribute `name`.
+
+Checked:
+
+- All 301 maps of Anno 1800 and all 146 of Anno 117: none fails; the ground has as many heights as it says, every prop names a file of the map's list and has a place, a turn and a size, every object has a number and a place. Anno 1800: 2,181,668 props, 57,757 objects; Anno 117: 1,435,404 props, 30,238 objects. The largest XML is 125 MB, two to three times the file it is made of.
+- In Blender 5.3 with the add-on, without a window: three maps of Anno 1800 (`moderate_dst_01`, `moderate_3rdparty06_01`, `colony02_3rdparty10_01`) and one of Anno 117 (`celtic_island_deco_01`), both files of each. All eight imports end with "Import completed!". 5,113 props, 7,340 objects and 691,204 heights of the ground stand in Blender where the bytes of the game's files put them, read by the old Python reader for the comparison: the largest difference is 0. A picture of `moderate_dst_01` with its models was looked at: `reports/screenshots/files/island_in_blender.png` (in the main folder).
+- Ground and props fit each other: the height of the ground under a prop, H / 256 with H the number of `CoarseHeightMap/map`, and the height of the prop differ by 0.02 to 0.06 in the middle of each of five maps (67,419 props). The place of a height in the map: row * width + column, row = z / size * (width - 1) and column = x / size * (width - 1), size = GridWidth * UnitScale (metres), rounded to the nearest.
+- The ground was made by a stand-in of a few lines, not by the real extension, which is not installed here. The order of its points is the one with which props and ground fit; that the real extension has the same is INFERRED.
+
+NOT CHECKED: "the same bytes as Python writes", as the job asked. FileDBReader and its two type files (`Island_Gamedata.xml`, `Island_RD3D.xml`) were not found (looked in `tools/bin` of the project and in the installed VS Code extension for Anno mods). Whatever another program expects of a value that stands as hex here is therefore not known.
+
+The add-on needs two things that are not the program's: the extension "A.N.T. Landscape" of Blender for the ground (it says so itself), and `assets.xml` of Anno 1800 in the folder of unpacked files for the objects. For Anno 117 it looks for the same Anno 1800 path, so the objects of an Anno 117 map come in only when that file stands there; which model belongs to an object it then cannot know. The ground and the props of Anno 117 come in as those of Anno 1800.
 
 ## Whole-game audits
 

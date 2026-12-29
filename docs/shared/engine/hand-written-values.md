@@ -215,6 +215,7 @@ files, 136. *number*: bits, sizes and places in what the exe or a file has, and 
 | files/hurt.rs (both games) | places of the instructions, each with its bytes: LOST, MOST, PACKS of 117; LOST, PACKS of 1800 |
 | files/inflate.rs | format: LENGTHS 3, DISTANCES 34, ORDER 66 |
 | files/inspect/index.rs | number: FIRST_ATTRIBUTE 16, ENTRY 17, AT_ONCE 18 |
+| files/extract/island_xml.rs | word: FILES 13, UNNAMED 14, INNER 17; number: DEEPEST 15; table: KINDS, the tags of a map that the Blender add-on reads and what each is (the file does not say it) |
 | files/inspect/named.rs | word: KINDS 14, SIZES 18 |
 | files/inspect/sums.rs | word: SUMS 14; number: PART 15 |
 | files/inspect/trees.rs | word: OURS 14, OUR_FOLDER 15 |
