@@ -1739,6 +1739,16 @@ CLOSE until it is compared with the game. The rest of this section is the state 
 
 ## Job 112 (Anno 1800, 2026-12-28, installed exe raw `short`/`code`/`bytes`/`about` + shipped `misc.fx`): the build grid pass (BuildGrid/BuildGridInactive) and GridHighlight — PROVEN unless marked
 
+confirmed 2026-12-28 by `checks`, read again in today's exe: the two float4 of a grid with side = 1 - int(r * -2) (0x141ece8a4 to
+0x141ece8fd), the new record's border colour (0.1, 0.6, 0.1, 1), 3 and 1 (0x141c6aaca to 0x141c6aad4), both divided by 1080
+(0x141ed2dd4, 0x141ed2de8), gamma 2.2 for the colours of the styles and of the border (0x141ed2b7f to 0x141ed2c0c, 0x141ed2d70 to
+0x141ed2d92), the colours of the styles from asset 140577 (0x140b238e6, 0x140b239d5, 0x140b23a42), the setting (0x140b26516); in the
+shipped `misc.fx`: `vsBuildGrid`, the borders and the fill of `gsBuildGrid`, both state blocks. What to know when it is built: the
+thickness counts in clip space, not in pixels. An outer line goes f / 1080 to both sides, so 3.0 is 3 pixels of a picture 1080 high
+where the line lies level; an inner line goes to one side alone, so 1.0 is half a pixel. Along x the same number is wider by the
+picture's width / height. The direction comes from `pos.xy` before the division by w. NOT read again: when the grid is sent
+(0x140b264b0, 0x140b273c0), the order of the passes, the darkening of the screen, and all of GridHighlight.
+
 **Leads checked (2026-12-28, at old lines 74/88 and plan *Known*).** Line 74 confirmed (BuildGrid has two geometry-shader variants) with one correction: `VSOutTerrainLine`/`GSOutTerrainLine` belong to technique `TerrainLine`, not BuildGrid; the two variants are the two techniques `BuildGrid` (gsBuildGrid(true), `misc.fx:1265-1279`) and `BuildGridInactive` (gsBuildGrid(false), `misc.fx:1281-1295`) with `VSOutBuildGrid`/`GSOutBuildGrid` (`misc.fx:705-947`). Line 88 confirmed: `cbMiscBuildGrids` copied as 0xB20 = 2,848 bytes (`41 B8 20 0B 00 00` copies in `0x141ed29d0`, e.g. `0x141ed2ecf`). Plan *Known* "setting BuildGrid read at 0x140226670 into [r15+0x3e]" confirmed with exact store: `0x140226820-0x140226831` inside AccountSettings loader `0x140226670` registers key `BuildGrid` (string 0x145070670) into `[r15+0x3E]`, default 1 (`r9b=1` at `0x140226824`); the build-mode grid controller `0x140b264b0` tests it at `0x140b26512-0x140b2651a` (`mov rax,[rax+0x50]; cmp byte [rax+3Eh],r13b; je 0x140b2738b`) and sends no grid when false. **Viewer use for every address of this job: not used today** (no reference to `misc.fx`, `BuildGrid`, `cbMiscBuildGrids` or `GridHighlight` in `rust/`); the viewer's plain grid is its own.
 
 ### (a) Entry, passes, when it runs, place among the passes
