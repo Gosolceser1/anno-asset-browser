@@ -976,6 +976,8 @@ What follows for our files:
 
 #### 3.4.2 Job 101 (Anno 117): how a sequence runs through the files mounted on an object (2026-12-28, installed `Anno117.exe` raw `code`/`short`/`bytes` + shipped files)
 
+confirmed 2026-12-28 by `files`, read again in today's exe: in (a) 0x1424ce3e0 and 0x1424cf340 (a mounted file without the number starts nothing), in (b) the length at 0x1424d877b to 0x1424d8884 and the clock 0x142476c10; beside them the setup 0x1424ce130 and the draw test 0x1424b41db. Used in `rust/files/src/sequence.rs` (`Sequences::handed`), `parts.rs` (`Walk::hands`) and `rust/app/src/plays.rs` (`longest`). Not read again: (c), (d), the fade of what is cut.
+
 **Boundary:** installed `Anno117.exe` (390,386,168 B); code at `>= 0x1478ed000` (protected `.code`) was not read; anything behind a jump there is UNKNOWN (named below). The same four letters as Anno 1800 job 98, proven independently in 117.
 
 ### (a) `0x1424ce3e0` and the FILE children (PROVEN, raw `code`/`short` verified)
