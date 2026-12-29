@@ -49,7 +49,7 @@ const LAID: [f32; 3] = [0.35, 0.75, 1.0];
 const MAY: [f32; 3] = [0.3, 1.0, 0.4];
 const MAY_NOT: [f32; 3] = [1.0, 0.25, 0.2];
 
-const HOW: &str = "Left lays · Shift+drag lays many · Right takes away · R turns";
+const HOW: &str = "Click lays · Shift+drag lays many · Right-click takes away · R turns";
 const BORDER: &str = "the game draws its border: it has no tiles";
 const ADDED: &str = "the game adds it itself";
 const NEVER: &str = "the game lets it stand neither straight nor slanted";
@@ -297,6 +297,8 @@ pub struct Plot {
     over: Option<[f64; 2]>,
     /// Where the piece at the mouse would lie, and why it may not. Kept: to ask takes a moment.
     piece: Option<([f64; 2], Option<Why>)>,
+    /// Where a piece was laid just now: until the mouse goes on, nothing is said against that place.
+    fresh: Option<[f64; 2]>,
     /// Shift and the left button are down: all on the way is laid.
     pub is_laying: bool,
     is_new: bool,
@@ -315,6 +317,7 @@ impl Plot {
             turn: 0,
             over: None,
             piece: None,
+            fresh: None,
             is_laying: false,
             is_new: true,
             is_grid_new: true,
@@ -354,7 +357,13 @@ impl Plot {
             (place, site.allowed.refuses(&self.laid, kind.piece(), place, self.turn))
         };
         self.piece = place.map(refuses);
+        self.fresh = self.fresh.filter(|own| self.piece.is_some_and(|now| now.0 == *own));
         true
+    }
+
+    /// The piece at the mouse, unless it is the one that was laid just now.
+    fn waiting(&self) -> Option<([f64; 2], Option<Why>)> {
+        self.piece.filter(|_| self.fresh.is_none())
     }
 
     /// Something was laid or taken away.
@@ -375,6 +384,7 @@ impl Plot {
             self.is_grid_new |= (turn - self.turn) % 2 != 0;
             self.turn = turn;
         }
+        self.fresh = None;
         self.looks(false);
     }
 
@@ -387,6 +397,7 @@ impl Plot {
 
     /// Lay the piece where the mouse is; whether the game would.
     pub fn lays(&mut self) -> bool {
+        self.fresh = None; // a second click there says why not
         let (Some(kind), Some(([x, z], None))) = (self.held(), self.piece) else { return false };
         let own = Placed {
             guid: kind.guid,
@@ -395,6 +406,7 @@ impl Plot {
             turn: self.turn as f32 * FRAC_PI_4,
         };
         self.laid.push(own);
+        self.fresh = Some([x, z]);
         self.changed();
         true
     }
@@ -404,6 +416,7 @@ impl Plot {
         let own = self.over.and_then(|own| self.site.allowed.at(&self.laid, own));
         if let Some(own) = own {
             self.laid.remove(own);
+            self.fresh = None;
             self.changed();
         }
     }
@@ -419,6 +432,7 @@ impl Plot {
             Plots::Clears => {
                 if !self.laid.is_empty() {
                     self.laid.clear();
+                    self.fresh = None;
                     self.changed();
                 }
             }
@@ -438,7 +452,7 @@ impl Plot {
 
     /// What the window has to know, if that is something else than before.
     pub fn news(&mut self) -> Option<Shown> {
-        let says = match self.piece.and_then(|own| own.1) {
+        let says = match self.waiting().and_then(|own| own.1) {
             Some(why) => text(why),
             None if !self.loose.is_empty() => format!("Red: {LOOSE}"),
             None => String::new(),
@@ -459,7 +473,7 @@ impl Plot {
         let [laid, loose] = frames;
         let house = outline(&site.ground.outlines, side);
         let mut all = vec![site.rim(side), (HOUSE, house), (LAID, laid), (MAY_NOT, raised(&loose))];
-        if let (Some(kind), Some((place, why))) = (self.held(), self.piece) {
+        if let (Some(kind), Some((place, why))) = (self.held(), self.waiting()) {
             let color = if why.is_none() { MAY } else { MAY_NOT };
             let flat = outline(&site.allowed.border(kind.piece(), place, self.turn), side);
             let mut lines = raised(&flat);
@@ -950,6 +964,17 @@ mod tests {
                 assert_eq!(is_other, site.allowed.may_stand(site.kinds[held].piece()) == [true; 2]);
                 let kind = &site.kinds[held];
                 assert!(!plot.laid.is_empty(), "{cfg}: none can be laid");
+                // What was laid just now is nothing to complain about, until one clicks again.
+                let first = plot.laid[0].place;
+                let mut own = Plot::new(site.clone(), Vec::new(), held);
+                own.turn = plot.turn;
+                own.goes(Some([first[0].into(), first[2].into()]));
+                if own.lays() {
+                    let is_quiet = own.news().unwrap().says.is_empty();
+                    assert!(is_quiet || !own.loose.is_empty(), "{cfg}");
+                    assert!(!own.lays() || !kind.blocks, "{cfg}: twice on one place");
+                    assert!(own.fresh.is_none() || !kind.blocks, "{cfg}");
+                }
                 assert!(kind.limit.is_none_or(|most| plot.laid.len() <= most as usize));
                 println!(
                     "{cfg}: {} {} of {:?}, {:?}, read in {took:.2} s, {each:.3} ms each",

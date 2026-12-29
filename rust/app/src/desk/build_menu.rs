@@ -1,7 +1,7 @@
 //! The menu in which a player picks what to build, as rows of the list: the ways to look at a
 //! region, in them its tiers and categories, buildings and chains, and under the last building of a
 //! chain who delivers to it. What stands in it is read by `anno_files::build_menu`.
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use anno_files::build_menu::{Entries, Kind, List, Menu, Named, Region, Step};
@@ -78,6 +78,38 @@ fn title(kind: &str) -> &str {
         "ornamentscategory" => "Ornaments",
         other => other,
     }
+}
+
+/// Where each building stands in the menu, all regions together: the lists of ornaments come after
+/// the others. This is how the window finds what is meant by a name, no rule of an engine.
+pub fn places(menu: &Menu) -> HashMap<i64, usize> {
+    fn walks(own: &Step, found: &mut Vec<i64>) {
+        found.push(own.building.guid);
+        own.from.iter().for_each(|own| walks(own, found));
+    }
+    fn enters(all: &[Entries], found: &mut Vec<i64>) {
+        for own in all {
+            match &own.kind {
+                Kind::Building(_) => found.push(own.own.guid),
+                Kind::Category(all) => enters(all, found),
+                Kind::Chain(last, helpers) => {
+                    walks(last, found);
+                    helpers.iter().for_each(|own| walks(own, found));
+                }
+            }
+        }
+    }
+    let mut found = Vec::new();
+    for is_ornament in [false, true] {
+        let lists = menu.regions.iter().flat_map(|own| &own.lists);
+        let lists = lists.filter(|own| own.kind.starts_with("ornaments") == is_ornament);
+        lists.for_each(|own| enters(&own.entries, &mut found));
+    }
+    let mut places = HashMap::new();
+    for (at, guid) in found.into_iter().enumerate() {
+        places.entry(guid).or_insert(at);
+    }
+    places
 }
 
 /// Read it beside the window.
@@ -244,6 +276,19 @@ pub mod tests {
             List { kind: "ornamentscategory", entries: Vec::new() },
         ];
         rows(&Region { id: "Moderate".into(), name: "The Old World".into(), lists })
+    }
+
+    #[test]
+    fn what_a_player_builds_comes_before_ornaments() {
+        let of = |guid| Entries { own: named(guid, "x"), kind: Kind::Building(None) };
+        let chain = Kind::Chain(step(3, "Bakery", vec![step(4, "Mill", Vec::new())]), Vec::new());
+        let tiers = vec![Entries { own: named(2, "Bread"), kind: chain }, of(4)];
+        let lists = |own, all| vec![List { kind: "ornamentscategory", entries: own }, all];
+        let lists = lists(vec![of(9), of(3)], List { kind: "tier", entries: tiers });
+        let region = Region { id: "a".into(), name: "a".into(), lists };
+        let own = places(&Menu { regions: vec![region], ..Menu::default() });
+        assert_eq!([3, 4, 9].map(|guid| own[&guid]), [0, 1, 3]);
+        assert_eq!(own.len(), 3); // the chain itself is no building
     }
 
     fn told(all: &[Branch]) -> Vec<(usize, &str, usize)> {
