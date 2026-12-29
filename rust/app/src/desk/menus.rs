@@ -12,12 +12,15 @@ use super::checks::Task;
 use super::does::{Does, Page};
 use super::extract::Act;
 use super::farms::{Ground, Known};
+use super::lighting::RUNS;
 use super::look::THEMES;
 use super::plot;
 use super::popup::Line;
 use super::scenes;
+use super::speeds;
 use super::texts::What;
 use crate::choice::{Part, Picked};
+use crate::clock;
 use crate::journal::Log;
 use crate::pace::VSync;
 use crate::planned;
@@ -61,6 +64,8 @@ pub struct Now {
     pub trail: [bool; 2],
     /// The game whose objects are open: some effects need what only one has.
     pub which: Option<Which>,
+    /// The game of what is on show, which can be another one than that of the list.
+    pub on_show: Option<Which>,
     /// Whether the game ships it with its fields and modules.
     pub farm: Known,
     /// Whether it has ground that it works on.
@@ -87,16 +92,10 @@ fn turns(text: &str, key: &'static str, is_on: bool, own: fn(bool) -> Sees) -> L
 
 /// A switch for what stands beside a building; grey, with the reason, where it has none. What is on
 /// can be switched off there too.
-fn beside(
-    text: &str,
-    why_not: Option<&'static str>,
-    lacks: &'static str,
-    is_on: bool,
-    own: fn(bool) -> Sees,
-) -> Line {
+fn beside(text: &str, why_not: Option<&'static str>, is_on: bool, own: fn(bool) -> Sees) -> Line {
     match why_not {
         Some(why) if !is_on => Line::new(text, why, Does::NotNow),
-        why => turns(text, why.unwrap_or(lacks), is_on, own),
+        why => turns(text, why.unwrap_or_default(), is_on, own),
     }
 }
 
@@ -300,7 +299,7 @@ pub fn shows(now: Now) -> Vec<Line> {
 pub fn light(now: Now, at_night: usize) -> Vec<Line> {
     let own = now.wishes;
     let world = own.world();
-    let hour = |text, time| sees(text, "", own.time() == Some(time), Sees::Game(time));
+    let hour = |text, time| sees(text, "", own.time() == Some(time) && !own.runs, Sees::Game(time));
     // Its mark is inside: so the one in use is named outside too.
     let title = world.map_or("Studio light".into(), |own| format!("Studio light: {own}"));
     let worlds = WORLDS
@@ -314,6 +313,17 @@ pub fn light(now: Now, at_night: usize) -> Vec<Line> {
         hour("Game dawn", Time::Dawn),
         hour("Game dusk", Time::Dusk),
         hour("Game night", Time::Night),
+        match clock::minute(now.on_show, &own) {
+            Some(minute) => {
+                let text = format!("Time of day: {}…", clock::of_day(minute));
+                Line::new(&text, "", Does::LightSettings)
+            }
+            None => Line::new("Time of day…", "", Does::NotNow),
+        },
+        only(
+            clock::minute(now.on_show, &own).is_some(),
+            turns(RUNS, "", own.runs && own.time().is_some(), Sees::Runs),
+        ),
         inside(&title, worlds.collect()),
         Line::Rule,
     ];
@@ -387,6 +397,7 @@ pub fn view(
 ) -> Vec<Line> {
     let is = !picked.says.is_empty();
     let own = now.wishes;
+    let is_117 = now.on_show == Some(Which::Anno117);
     let grids = [
         ("Off", "G", None),
         ("As in the game", "", Some(Look::Game)),
@@ -394,9 +405,14 @@ pub fn view(
         ("Quiet", "", Some(Look::Quiet)),
         ("Clear", "", Some(Look::Clear)),
     ];
-    let speeds = [("0.1x", 10), ("0.25x", 25), ("0.5x", 50), ("1x", 100), ("2x", 200)];
-    let speeds = speeds.map(|(text, pace)| sees(text, "", own.pace == pace, Sees::Pace(pace)));
-    let grids = grids.map(|(text, key, look)| sees(text, key, own.grid == look, Sees::Grid(look)));
+    let speeds = speeds::all(now.on_show).into_iter();
+    let speeds =
+        speeds.map(|(text, pace)| sees(&text, "", own.pace == pace, Sees::Pace(pace))).collect();
+    // Anno 1800 has no slanted grid. What is on can still be seen to be.
+    let has = |look| look != Some(Look::Slanted) || is_117 || own.grid == look;
+    let grids = grids.map(|(text, key, look)| {
+        only(has(look), sees(text, key, own.grid == look, Sees::Grid(look)))
+    });
     let mut grids = Vec::from(grids);
     if has_plot {
         grids.extend([Line::Rule, turns("Building plot", "", own.plot, Sees::Plot)]);
@@ -410,7 +426,7 @@ pub fn view(
             inside("Detail level", levels)
         },
         Line::Rule,
-        inside("Speed", speeds.into()),
+        inside("Speed", speeds),
         only(now.has_time, Line::new("One frame back", "Left", Does::Frame(false))),
         only(now.has_time, Line::new("One frame on", "Right", Does::Frame(true))),
         Line::Rule,
@@ -420,10 +436,10 @@ pub fn view(
         } else {
             Line::new("Ground height", "", Does::NotNow)
         },
-        beside(MODULES, now.farm.why_not(), "", own.modules, Sees::Modules),
+        beside(MODULES, now.farm.why_not(), own.modules, Sees::Modules),
         lay_out(now),
         only(now.is_laid || own.laid, turns(LAID, "", own.laid, Sees::Laid)),
-        beside(AREA, now.ground.why_not(), now.ground.lacks(), own.area, Sees::Area),
+        beside(AREA, now.ground.why_not(), own.area, Sees::Area),
         // What is on can be switched off, also where nothing can be opened.
         only(
             now.has_mesh || now.has_object && now.is_exploded,
@@ -562,8 +578,11 @@ mod tests {
     #[test]
     fn electricity_is_of_anno_1800_alone() {
         let of = |which| light(Now { which: Some(which), ..Now::default() }, 0);
-        assert_eq!(grey(&of(Which::Anno117)), ["With electricity (Anno 1800)"]);
-        assert!(grey(&of(Which::Anno1800)).is_empty());
+        // Of a game whose clock is not known there is none to set, and no day goes on.
+        let clock = ["Time of day…", RUNS];
+        let both = [clock[0], clock[1], "With electricity (Anno 1800)"];
+        assert_eq!(grey(&of(Which::Anno117)), both);
+        assert_eq!(grey(&of(Which::Anno1800)), clock);
     }
 
     #[test]
@@ -594,7 +613,7 @@ mod tests {
             assert!(grey(&of(own, false)).contains(&AREA));
             assert!(!grey(&of(own, true)).contains(&AREA)); // it can be switched off
         }
-        assert!(!grey(&of(Ground::Bare, false)).contains(&AREA));
+        assert!(!grey(&of(Ground::There, false)).contains(&AREA));
     }
 
     #[test]

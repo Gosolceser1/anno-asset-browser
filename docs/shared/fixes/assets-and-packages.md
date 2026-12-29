@@ -342,8 +342,8 @@ what the assets say, and `Rules::piece(guid, files, spots, game)` all of it for 
   Coast;NormalLand, 7 Water;Coast;NormalLand, 2 MarshStatic), and `CanBeBuildOnAreasWithState` (832 FullyClaimed).
 - `BuildingModule/PlazaSize`: above 0 many are laid in one go ("allows drag build of farmfields", says the game's own description in Anno 1800). What the number means is
   not looked up. The fields of Anno 117 with a drawn border have no tiles of their own: their 609 pieces are put in by the game.
-- CHECKED with all farms that the games ship (`the_farms_of_the_games_stand_on_one_grid`): Anno 1800 1,972 modules and Anno 117 1,170 on one grid with their building, none
-  on another. Two fields of a corn farm of `scenario03_l_04` stand in the place of another one: the file has them twice. The modules look the same after half
+- CHECKED with all farms that the games ship (`the_farms_of_the_games_stand_on_one_grid`): Anno 1800 826 modules (1,972 until 2026-12-29, with the fields of a stamp counted
+  for each farm) and Anno 117 1,170 on one grid with their building, none on another. Two fields of a corn farm of `scenario03_l_04` stand in the place of another one: the file has them twice. The modules look the same after half
   a turn, so which way round is checked with the lopsided buildings of all maps: on another building stand 5 of 238 in Anno 1800 and 57 of 689 in Anno 117; turned the other way it
   would be 14 and 470. Why those 5 and 57 do is not looked up.
 - **"May this module stand here, and if not, why" (2026-12-29, for the window's "Lay out", W20)**: `rust/files/src/plot.rs`. `Plot::new` once for a building (slow, reads the .ifo of each look), then
@@ -371,13 +371,15 @@ what the assets say, and `Rules::piece(guid, files, spots, game)` all of it for 
     - CHECKED: in the farms that the games ship, all 791 modules of Anno 1800 whose building has no radius hang on it; in Anno 117 all shipped farms have a radius, so there the rule rests on the exe alone.
   - **UNKNOWN: a limit of 0.** properties-toolone.xml says "set to 0 for unlimited modules" for `ModuleLimits`; the place in the exe that compares was not read. Then `refuses` says "not known", never "full".
   - CHECKED: all farms that the games ship, laid piece by piece: 826 pieces in Anno 1800 and 1,345 in Anno 117 (173 of them slanted) may stand as they do, none is refused once its neighbours lie there, 8 slanted ones at the edge are unknown.
-    Every file of an owner or a module that names a ground takes a whole rectangle. No shipped farm has straight and slanted pieces together: that is tested with made-up ones only.
+    Every file of an owner or a module that names a ground takes a whole rectangle. Of 828 modules of Anno 1800 two are in the file twice, so 826 are laid; of 1,353 in Anno 117 1,172 are straight on the map and 181 slanted (173 and the 8).
+    WRONG, 2026-12-29: "no shipped farm has straight and slanted pieces together". Four of Anno 117 have: two marsh farms for aurochs (8 straight and 2 slanted modules),
+    one for sheep (3 slanted ones at a straight building) and one for pigs (2 straight ones at a slanted building). None of their pieces is refused.
 - **The slanted grid and the radius, built since 2026-12-28 (job 104)**: `rust/files/src/placement.rs`, both read in the exe of the game; the formulas stand at its head.
   `Placement::slanted` tells what a piece of Anno 117 takes when it stands an eighth of a turn to the map, and on which of the two grids (`AllowAQ00`: its first corner on
   a crossing of the tiles; `AllowAQ10`: in the middle of one). `Placement::reach` and `is_near` tell how far a module may be from its building, in tiles: Anno 1800 asks
   for at least half of its tiles inside, Anno 117 adds half the longer side of the largest module and asks for the middle one.
 - CHECKED with the farms the games ship (`the_farms_of_the_games_stand_as_their_games_allow`): 828 modules of Anno 1800 (1,974 until 2026-12-29, with the fields of a stamp counted for each farm) and 1,170
-  straight ones of Anno 117 are all near enough; the 260 pieces of the slanted farms (145 on the one grid, 115 on the other) have their corner exactly on it, none
+  straight ones at the straight farms of Anno 117 are all near enough; the 260 slanted pieces of the slanted farms (84 buildings and 176 modules; 145 on the one grid, 115 on the other) have their corner exactly on it, none
   on another. Not told apart by any shipped asset: which grid is which (each allows both or neither), so that rests on the exe alone.
 - OPEN: how a slanted module of Anno 117 counts for the radius at its edge (its rectangle comes from 0x14a171ec0, not read again); the harbour of `AllowModulesInSameHarbor`, which
   needs a map.
@@ -407,8 +409,29 @@ the middle of the building lies on a line between tiles, x (or z) is a whole num
 
 Our program uses it for `Areas::tiles`; the three numbers are read from the exe at run time. If the bytes are not there,
 the reader says NOT FOUND and gives no areas. In both games a tile then counts only if it is free and on the same island,
-which only the ground can say. Anno 117 also counts at most r * r * 270 / 100 tiles, in whole numbers (0x143729963 on); not
-used by us.
+which only the ground can say.
+
+**What the free tiles are worth (F47, 2026-12-29, `Areas::counted`).** It gives the free tiles, all tiles, how many are needed and
+the productivity, from the outline of the building, whatever else stands there, and other such buildings near by. Both games count
+in another way (jobs 119 and 120; the instructions named here read again today, confirmed 2026-12-29):
+
+| | Anno 1800 (0x140d5ca40) | Anno 117 (0x143728bc0) |
+|---|---|---|
+| all tiles N | every tile of the circle, counted before it is looked at (0x140d5d198, then `inc edx` 0x140d5d19e): also those that the building stands on | not used by the game; told are the tiles of the circle |
+| a tile, or in Anno 117 a quarter, is not free | anything stands in the box of 1 x 1 around it. The building itself is not left out there: a hit ends the tile (0x140d5d45b) | something stands on it (0x143728410) |
+| other areas near by, measured from their middle, half a tile further if it lies on a line (0x140d5d726 to 0x140d5d75f, 0x1437297ad) | of the same kind: the tile counts 1 / (1 + n). Of another kind with a higher `Prio`: it is gone (0x140d5d76a) | the same for each quarter (0x14372980d, 0x1437297db) |
+| free | S = the sum over the tiles | the smaller of int(W) / 4 and r * r * 270 / 100, both whole; W = the sum over the quarters (0x14372995f to 0x14372999b) |
+| needed | `NeededAreaPercent` of N | `NeededArea` tiles |
+| productivity | S * 100 / N >= percent: 1; else least + (1 - least) * (S * 100 / N) / percent (0x140d5df04 to 0x140d5df31) | free >= needed: 1; else least + min((1 - least) * free / needed, 1) (0x143729ae4 to 0x143729b6e) |
+
+`least` is `MinProductivityFactor`; no asset of either game names it, and both exes then have 0 (0x142247187, 0x14292f189). The 270 is
+read from the exe at run time.
+CHECKED: every area of both games, the building alone on free ground: the lumberjack's hut of Anno 1800 (radius 9, 80 %) has 256
+tiles, 240 free and needs 204.8; the players' wiki says 205 of 240. All reach 100 % but the two of the mission "Uncle's island"
+(radius 3): 16 of 32 tiles, 83 %. Not looked at in a running game.
+Not counted by us: what only a map can say (water, another island, the wrong kind of ground, streets); items; and the beekeeper's own way
+in Anno 117 (`Beehive`, 0x1437286a4 to 0x1437289a7, not read), which may use tiles with certain things on them. For it those count
+as taken, so its number can be too low.
 
 The middle comes from the `BuildBlocker` of the .ifo: a building covers whole tiles, so the lines between tiles are where
 its corners are a whole number away. All 46 buildings give a clear answer. That the game sets them down like this is
@@ -559,6 +582,29 @@ At the same productivity: makers for one taker = (amount taken / seconds of the 
 power plant. `many` goes on so from the last building, which counts as 1, to the first. It holds with everything at 100 %: all modules, the ground free, no items, no electricity;
 no asset of either game says a `BaseProductivity` of its own (all 100). No building of a chain makes two goods, so that the game counts the last output alone changes nothing.
 CHECKED with all chains: Anno 1800 518 of 546 buildings have a number, Anno 117 452 of 458; the others are those whose goods say nothing, or a module makes or takes the good.
+
+**With a silo, a tractor barn or power (F48, 2026-12-29, Anno 1800; `Chains::whole_with(chain, Added { module, fertilizer, power })`,
+`rust/files/src/helps.rs`).** The numbers at 100 % stay the usual ones; each of the three is added by name, to every building of the
+chain that has a use for it. A building then makes (own amount + sum of Amount / `AdditionalOutputCycle`) * productivity in the time of a
+cycle, and takes its goods productivity times. The productivity is (B / 100 + E) with all modules and the ground free:
+- B = (base + points) + percent * (base + points) / 100 in whole numbers, never below 0 (0x14220e270; confirmed 2026-12-29). Points and
+  percent are the sums of `ProductivityUpgrade` of all buffs. The buffs of a module are those that its `BuffFactory` names, with the scope
+  `ModuleOwner`.
+- E = `ElectricityBoost` (1 unless said otherwise), if the building has `Electrifiable` and one of `BoostedByIndustrialization` and
+  `MandatoryIndustrialization` (0x140d469a0, 0x140d46a00, the sum in 0x140d523b0; confirmed 2026-12-29).
+
+| Added | What its buff says | Productivity | Goods for one at 100 % |
+|---|---|---|---|
+| silo of an animal farm (269978), silo for fertilizer (25713) | +100 %, one more every third cycle | 2 | 2 * (1 + 1/3) = 2.67 |
+| tractor barn (269979; 269980 allows half as many fields again) | +200 %, one more every third cycle | 3 with all fields | 3 * (1 + 1/3) = 4 |
+| barn and silo for fertilizer | the percents are one sum | 4 | 4 * (1 + 2/3) = 6.67 |
+| power | +1 | 2 | 2 |
+
+The barn's 3 needs the fields that it allows on top: the modules count min(built, limit) / limit, and the barn raises the limit
+(0x140d4b67e to 0x140d4b6ce, confirmed 2026-12-29), so 144 of 216 fields give 2. Not counted: what the barn, the silos and the power
+plants burn, items, and where power reaches. `Helps.needs_power` marks what stands still without power; its number at 100 % is then only
+a number. Anno 117 has silos too (`FunctionalEffect`, `BuildingBuff` 77960: 100 points and one more every third cycle), but how its exe
+adds them up was not read again: `Helps` is empty there.
 
 (Before 2026-12-28:) **NOT in the data:** how many buildings of one step feed one of the next. A chain has no numbers. The amounts and the seconds of both sides are given; what else counts
 (how many modules stand, how much of the ground is free, electricity, items) the game works out, and that was not read. Also not told: where the
@@ -742,9 +788,11 @@ consumer assignments by `0x140d4e940` and `0x140d52f00`.
   `f3 = (host.vt3(778,1)+0x10).vt18(arg2)` (`0x140d4e99c..9a9`); if `2 + f[arg3] > 1e-6`, `duration_ms =
   int((2 + f[arg3]) / f3 * 1000) + 1000` (`0x140d4e9d5`); checks target components 769/774/765 and updates connection.
   *Viewer:* not used. *Finds again:* text `CreateOrUpdateOutgoingConnection`.
+  **Confirmed 2026-12-29 (job 128, read again):** formula bytes `0x140d4e9b7..9e6` (`addss xmm2,[rdi]`, `divss`, `cvttss2si`, `add rdi,3E8h` at `0x140d4e9e6`), speed `vt18` of property 0x30A; target components re-read as 0x301/0x306/0x2FD (`BA 01 03..` at `0x140d4ec8f`, `0x140d4ecc1`, `0x140d4ece7`) plus warehouse 0x31D (`0x140d4f0d2`); consumer list `Factory7+0x38..+0x48`, warehouse list `+0x20..+0x28`, entry stride 0x28 via `0x1410e54d0`; connection duration stored `+0x20`. See ANNO1800-OBJECT-STATE-MAP.md Job 128 (area manager `0x1410e3100`/`0x1410e3780`).
 - **`0x140d52f00` AddConsumerAssignment** (string `0x1451200f0`): maintains `Factory7+0xD0` vector of 0x30-byte
   consumer assignment records (target ptr, rate/size +0x18/+0x1c, arg3 +0x20); called from `0x1410e3a3d` in
   `0x1410e3780`. *Viewer:* not used. *Finds again:* text `AddConsumerAssignment`.
+  **Confirmed + expanded 2026-12-29 (job 128, read again):** record layout all fields: `+0` target component ptr, `+8` target host id (`q[host+0x28]`), `+0x10` host ptr, `+0x18` rate, `+0x1C` remaining=rate (`0x140d530A2/AC`), `+0x20` product id (`0x140d530B5`), `+0x24` share, `+0x28` remove-flag; sets `Factory7+0xE8=1` (`0x140d53328`); called only from `0x1410e3a3d` in `0x1410e3780` (bytes `e8 be f4 c6 ff`); all consumers chosen by `AreaEconomyDependencyManager` `0x1410e3100`/`0x1410e3780` (see ANNO1800-OBJECT-STATE-MAP.md Job 128).
 - **`rdgs::CLogisticNode` methods** (source path string `0x14514d3e0`; vtables `0x145149380`/`0x14514bdb0`):
   `ReserveStorageSpace` `0x1410e8fe0`, `AddStorageAmount` `0x1410e9900` (goods into node storage, hash map keyed by
   product hash at +0x20/+0x38), `RemoveStorageAmount` `0x1410ea5a0`, `ReserveStorageAmount` `0x1410eaef0`,
@@ -800,6 +848,10 @@ building's (0x141049b08). NOT read again: how the power plant finds the building
 (0x141049fa3), and the counts of the shipped files.
 
 **Short answer.** (a) `FactoryUpgrade` (`824`, reader `0x14220fa10`) carries an `AdditionalOutput` vector (16-byte items `{Product +0, ForceProductSameAsFactoryOutput +4, AdditionalOutputCycle +8, Amount +0xc}`); `OnProductionFinish 0x140d527a0` calls `0x140d51070` at `0x140d52a44`, which advances the per-building cycle counter `i[host+0x140] mod 100000`, computes `idx = low32(ownerId + c)`, fires item `i` iff `(idx + product_i) mod AdditionalOutputCycle_i == 0`, adds `{product, amount}` to storage via LogisticNode `vt18(...,18,...)` and to the produced vector. Extras cost **no inputs**. Average: `output/min = (60000/T_ms) * P * (A_out + Σ Amount_i/AdditionalOutputCycle_i)`. (b) Electricity enters as **flat additive term `f[+0x1D8] = E`** in the F0 sum: `E = effective ElectricityBoost` (`Electrifiable` property `768`, default **1** = +100 points) when the building is *powered* and is `Industrializable` (`775`) with `BoostedByIndustrialization` (`+0x11`, default 1) or `MandatoryIndustrialization` (`+0x10`, default 0); else `E = 0`. Powered = `b[comp768+0x21]` (IsPowered, set from provider list/`ProvideIndustrialization`) or global cheat bit `0x1000`. For `MandatoryIndustrialization 1` without electricity, Pausable bit 9 (`0x1410a5bc0(comp347,9,1)`) sets pause `+0x200` → `P = 0` (no production). For boosted-only without electricity `E=0` → 100 %. With electricity default F0 = 1 (base) + 1 (E) = **2.0 = 200 %**. (c) Percent bonuses: flat points are added to the base; percent entries are summed and multiplied once onto `(base+flat)` (`0x14220e270`: `B_eff = clamp_sign((pct*(base+flat)/100)+(base+flat))`); then electricity, area, session, main-module terms are added as points into F0 and module/FreeArea factors multiply the whole sum.
+
+**WRONG, 2026-12-29 (F48):** a farm with a silo does not work at P = 1 with a third more. `SiloBuff` and `Fertilizer_Buff` also say
+`ProductivityUpgrade` 100 percent, `TractorBuff_Normal` 200: P = 2 and 3, and the goods 2.67 and 4 times. See "With a silo, a tractor barn or
+power" under "How many buildings feed one of the next".
 
 #### (a) Extra goods: `FactoryUpgrade` / `AdditionalOutput`
 
@@ -1116,6 +1168,11 @@ Checked:
 NOT CHECKED: "the same bytes as Python writes", as the job asked. FileDBReader and its two type files (`Island_Gamedata.xml`, `Island_RD3D.xml`) were not found (looked in `tools/bin` of the project and in the installed VS Code extension for Anno mods). Whatever another program expects of a value that stands as hex here is therefore not known.
 
 The add-on needs two things that are not the program's: the extension "A.N.T. Landscape" of Blender for the ground (it says so itself), and `assets.xml` of Anno 1800 in the folder of unpacked files for the objects. For Anno 117 it looks for the same Anno 1800 path, so the objects of an Anno 117 map come in only when that file stands there; which model belongs to an object it then cannot know. The ground and the props of Anno 117 come in as those of Anno 1800.
+
+**A map with few props (F49, 2026-12-29).** The add-on told how far it was after each hundredth of the props and divided by that number:
+with 1 to 99 props it was 0, and the import of the ground broke off with `ZeroDivisionError`. It now tells it after each prop at least
+(`anno_objects.py`, `IslandFile.xml_to_blender`). CHECKED in Blender 5.3 without a window, with made-up islands of 0, 5, 99, 100 and 250 props:
+before, 5 and 99 broke off with nothing imported; now all five end with every prop in its place, 100 and 250 as before.
 
 ## Whole-game audits
 

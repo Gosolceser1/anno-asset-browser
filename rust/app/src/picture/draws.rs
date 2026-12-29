@@ -406,7 +406,6 @@ impl Scene {
 
     /// While one builds here: the grid of the game around that *site*, drawn where the game draws
     /// it, over the walls in Anno 1800. None: one builds no more.
-    #[cfg_attr(not(test), expect(dead_code, reason = "for the window's building plot, W20"))]
     pub fn builds_on(&mut self, site: Option<Site>) {
         self.site = self.of_grid.as_ref().zip(site).and_then(|(own, site)| of_site(own, site));
     }

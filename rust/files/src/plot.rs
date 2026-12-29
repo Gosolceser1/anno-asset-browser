@@ -643,6 +643,7 @@ mod tests {
         let mut plots: HashMap<i64, Plot> = HashMap::new();
         let mut told: HashMap<String, usize> = HashMap::new();
         let mut hung: HashMap<String, usize> = HashMap::new();
+        let mut mixed: HashMap<String, [usize; 3]> = HashMap::new();
         let (mut longest, mut moved) = (0.0_f64, 0.0_f64);
         for own in all {
             let owner = owners.numbered(own.owner).unwrap();
@@ -681,12 +682,22 @@ mod tests {
                 laid.push(one);
             }
             let is_free = if plot.reach == Reach::Free { "touching" } else { "radius" };
+            // The building's own way to lie, then how many pieces lie straight and slanted.
+            let slanted = laid.iter().filter(|own| eighths(own.turn) % 2 != 0).count();
+            let straight = laid.len() - slanted;
+            if (straight + usize::from(turn % 2 == 0)).min(slanted + usize::from(turn % 2 != 0)) > 0
+            {
+                let what = format!("{} {}", is_straight(turn), owner.name);
+                let of = mixed.entry(what).or_default();
+                *of = [of[0] + 1, of[1] + straight, of[2] + slanted];
+            }
             for hangs in plot.hanging(&laid) {
                 *hung.entry(format!("{is_free} {hangs:?}")).or_default() += 1;
             }
         }
         println!("LAID {:?}: {told:?}", game.which);
         println!("  hang on their building: {hung:?}");
+        println!("  both ways in one farm (farms, straight, slanted): {mixed:?}");
         println!("  longest {:.3} ms, moved {moved:.4} at most", longest * 1000.0);
         let refused = |own: &&String| {
             ["Taken", "TooFar", "Full", "NoGround", "NotOn"].iter().any(|why| own.contains(why))
