@@ -624,6 +624,12 @@ the seconds of loading and unloading. `Chains::regions(chain)` gives the regions
   (`TransporterCountMax` 0: by rail) and the obsidian of Anno 117 (145102, a good and no building). 110 chains of Anno 1800 stand in one region, 4 in two, 1 in more; those of Anno 117 in one.
 - NOT read: how one of several vehicles is drawn, the unit of `TransporterSpeed`, and `LoadingTimeModifier` (0 for one module, 8027; else 1).
 
+**What is put on an object goes with it (2026-12-29, both games, `Walk::start` in `rust/files/src/parts.rs`; found by `shows`).** FIXED: turrets, crews, gates,
+the quay under a coastal building and all else of `mounts.rs` stood at the middle of the scene when the object stood somewhere else; now their place is the
+object's place, then their own, and what hangs on a joint has the object's place as its parent. An object opened alone stands at zero, where nothing changes.
+Test `what_is_put_on_an_object_goes_with_it`: 383 objects of Anno 1800 with 4,251 things on them and 47 of Anno 117 with 259 (40 on joints), moved and
+turned: no difference. Parts stretched along one axis alone are off by 2 mm at most (an axe on a ship of Anno 117), since `Place::then` stretches after it turned.
+
 (Before 2026-12-28:) **NOT in the data:** how many buildings of one step feed one of the next. A chain has no numbers. The amounts and the seconds of both sides are given; what else counts
 (how many modules stand, how much of the ground is free, electricity, items) the game works out, and that was not read. Also not told: where the
 buildings stand to each other, and what is locked by a tier or a DLC. **Update 2026-12-28 (job 108):** confirmed no count/ratio tag exists
