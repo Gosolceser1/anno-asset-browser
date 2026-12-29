@@ -1199,7 +1199,7 @@ checks session interface `[0x1472E6618]-8` + `+0x270` vtable slot 1 called with 
 `0x14f5f193a C5 FA 58 47 44`, `0x14f5f193f`), call setter with transition=1, flag5=0
 (`0x14f5f1964 E8 97 A3 E9 F3`), then call `0x14348c290` again (`0x14f5f197a`). With shipped rate 0.0016667 h and
 factor 4, `trunc(0.0016667*4)=0 -> N=1`: each tick queues one step and needs the next frame-update to close the
-transition (clear `+0x6c`). **Tick period is not proven**: the formula's `/100` and `DayCycleDuration` ms imply a
+transition (clear `+0x6c`). **Tick period is not proven**: the formula's `/100` and `DayCycleDuration` ms imply a **WRONG, 2026-12-28: the period is proven.** `0x142fb59c3` (`49 83 86 98 00 00 00 64`) adds 100 to the game clock at +0x98 on each tick, and `0x14f6002c4` to `0x14f6002f9` stores 24 / (DayCycleDuration / 100) into +0x48: a step of the day is 100 thousandths of a second, a day of 1,440,000 lasts 24 minutes. Job 93 in `rendering/ANNO117-06-ATMOSPHERE.md`, "The step of the day"; read again by checks and by window, confirmed 2026-12-28.
 100 ms tick for a 24 min day (INFERRED; the caller loop of slot `+0x58` was not found).
 **Mode 2 Real_Sync** — vtable slot 12 `0x14348b880` (per-frame update):
 - TLS byte guard `0x14348b8a5..0x14348b8ba`;
