@@ -41,7 +41,7 @@ pub const PAUSE: usize = 93; // the timer
 const PAUSE_MS: u32 = 700; // clicking on: the farm is built once for all of it
 const LIFT: f32 = 0.04; // metres over the ground, that the lines are seen on it
 const ABOVE: f32 = 0.08; // those of the pieces are over those of the tiles
-const HIGH: [f32; 3] = [ABOVE, 0.7, 1.4]; // the frame of the piece at the mouse: over the corn
+const HIGH: [f32; 3] = [ABOVE, 0.7, 1.4]; // a frame that has to be seen: over the corn
 /// Our own colours: how far one may go, the building, what is laid, and the piece at the mouse.
 const RIM: [f32; 3] = [0.45, 0.48, 0.52];
 const HOUSE: [f32; 3] = [1.0, 0.85, 0.2];
@@ -457,16 +457,11 @@ impl Plot {
         }
         let [laid, loose] = frames;
         let house = outline(&site.ground.outlines, side);
-        let mut all = vec![site.rim(side), (HOUSE, house), (LAID, laid), (MAY_NOT, loose)];
+        let mut all = vec![site.rim(side), (HOUSE, house), (LAID, laid), (MAY_NOT, raised(&loose))];
         if let (Some(kind), Some((place, why))) = (self.held(), self.piece) {
             let color = if why.is_none() { MAY } else { MAY_NOT };
             let flat = outline(&site.allowed.border(kind.piece(), place, self.turn), side);
-            let raised = |high| flat.iter().map(move |&[x, _, z]| [x, high, z]);
-            let mut lines: Vec<_> = HIGH.into_iter().flat_map(raised).collect();
-            // And a post at each corner.
-            for &[x, _, z] in flat.iter().step_by(2) {
-                lines.extend([[x, HIGH[0], z], [x, HIGH[2], z]]);
-            }
+            let mut lines = raised(&flat);
             // A cross in each tile: a thin line alone is hard to see on the ground.
             for corners in site.allowed.tiles(kind.piece(), place, self.turn) {
                 let at = |own: usize| {
@@ -481,6 +476,16 @@ impl Plot {
         all.retain(|own| !own.1.is_empty());
         all
     }
+}
+
+/// That border as a frame that stands out of the corn, with a post at each corner.
+fn raised(flat: &[[f32; 3]]) -> Vec<[f32; 3]> {
+    let at = |high| flat.iter().map(move |&[x, _, z]| [x, high, z]);
+    let mut lines: Vec<_> = HIGH.into_iter().flat_map(at).collect();
+    for &[x, _, z] in flat.iter().step_by(2) {
+        lines.extend([[x, HIGH[0], z], [x, HIGH[2], z]]);
+    }
+    lines
 }
 
 /// The sides of a border as lines over the ground.
