@@ -450,6 +450,8 @@ At value 30 HPF: 117 `b = (0.514477, -1.028954, 0.514477)`, `a = (-0.777402, 0.2
 
 ## Anno 117: sequence sound elements (TrackElement type 3) in the installed exe (job 128, 2026-12-27)
 
+**Confirmed 2026-12-28 (job 101, raw read again in today's exe):** sequence load `0x1424d8740` (duration `+0x4C = max EndTime`, type-3 set `+0x38`), clock `0x142476c10` (Looped `+0x58`, duration clamp/fmodf/loop index, RestartEffects), run tick `0x1424cec30`, type-3 reader defaults `0x1424d8428..449` and copy-out `0x142478c40` offsets all match this section.
+
 **Boundary and exe.** All addresses are of the installed `Anno117.exe` (SHA-256
 `4FCB96B3706A1126615B8BEC855A00610F8E66C89C4C323BEBAD2FB73B9D9F65`, byte-identical to `tools\Anno117.exe`).
 Only code below `0x1478ed000` (the start of the `.code` section, protected/scrambled) was inspected; every
@@ -673,6 +675,8 @@ ModelID=693 SkeletonID=3107782656 BoneID=192` (the rare fully attached case).
   drops when missing/hidden is UNKNOWN.
 
 ### 8. UNKNOWN (protected `.code` >= 0x1478ed000; old lead not verified in installed exe)
+
+**Resolved / corrected 2026-12-28 (job 101, raw `code`/`short` in today's exe):** the boundary assumption "code >= 0x1478ed000 is protected/scrambled" is wrong for these functions in this build — `0x14aa34c70` (event acceptance), `0x14aa393d0` (end/stop), `0x14aa2f540`, `0x14aa429a0`, `0x14aa2d250` (run end/removal), `0x14aa3afb0` (sound start), `0x14aa3e430` (source records), `0x14aa43510` (source lookup), `0x14ab80ab0` (particle start) are readable today. Job 101's answer is in `docs/anno117/engine/managers/ANNO117-OPTIMIZATION-MAP.md` §3.4.2 (c): type 0/1/2/3 handling, type-3 source records `run+0x60` and `CSoundInterfaceImpl` queue `[0x14746f0c8]+0x88` vtable `0x14571d4d0`, non-looped late drop >100 ms at `0x14aa3b005`, looped started once at activation / non-looped per loop, model `+0x6E` decrement at `0x14aa39409`; consumer of the sound interface command types remains UNKNOWN (obfuscated).
 
 - Type-3 field reader body `0x14aa4bef0` (behind `0x142478b50`): tags/default application beyond the
   defaults proven in the factory/pool getter; **body not inspected**.

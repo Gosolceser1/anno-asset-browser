@@ -16,15 +16,23 @@
 //!
 //! `Direction` turns against the quaternion beside it: `Mesh/Orientation` is (0, -sin(d/2), 0,
 //! cos(d/2)). That holds for every upright object of the maps that has both, in each game on its
-//! own (the test counts them); the stamps have `Dir` alone, taken as the same (INFERRED).
+//! own (the test counts them). The stamps have `Dir` alone, which turns the same way: Anno 1800
+//! 0x140b45af0 to 0x140b45bc1 (read 2026-12-28) puts down what a stamp holds, with a = the turn it
+//! is laid with: place (x cos a - z sin a, x sin a + z cos a) + the stamp's own + 0.5 of a tile,
+//! turn a + `Dir`, brought to the next quarter: floor((turn + pi/4) / (pi/2)) pi/2. All that a
+//! farm of the stamps has stands by quarters already (the test looks), so we round nothing.
+//! Found again by the tag `Dir`.
 //!
-//! `Variation` is taken as the place in the list of looks of the asset (INFERRED: no number in any
-//! layout is larger than its list).
+//! `Variation` is the place in the list of looks of the asset, from 0. Who asks an asset for its
+//! look takes that entry, and with a number past the end the rest of dividing by their count: Anno
+//! 1800 0x140ca60e0, Anno 117 0x143794ac0 (read 2026-12-28), without a sign. A
+//! skin has a list of its own; there we do not know it.
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::OnceLock;
 
 use crate::archive::inside;
-use crate::filedb::{Entry, Held, bytes, child, read};
+use crate::filedb::{Entry, Held, Met, bytes, child, read, visit};
 use crate::game::{Game, Which};
 use crate::inflate::inflate_all;
 use crate::modules::{Owner, Owners};
@@ -37,6 +45,9 @@ const CITY_DATA: &str = "data.a7s";
 /// So many bits of the grid of a drawn field are one tile, side by side: a tile has four parts.
 /// Each field says its own border too, and is only taken if that fits.
 const PARTS: f32 = 4.0;
+/// The lists of what stands on a map.
+const OBJECTS: &str = "objects";
+const POLYGONS: &str = "Polygons";
 /// How a document ends that lies in the bytes of another.
 const DOCUMENT: [u8; 8] = [8, 0, 0, 0, 0xfd, 0xff, 0xff, 0xff];
 
@@ -80,11 +91,11 @@ pub struct Layout {
 }
 
 impl Layout {
-    /// The .cfg of a module. None: it has no such look.
+    /// The .cfg of a module. None: that look is not shipped.
     pub fn file<'a>(&self, owners: &'a Owners, own: &Placed) -> Option<&'a str> {
         let known = owners.numbered(self.owner)?.modules.iter().find(|one| one.guid == own.guid);
         let known = known.or_else(|| owners.filled.get(&own.guid))?;
-        let look = known.looks.get(own.variation)?;
+        let look = known.looks.get(own.variation.checked_rem(known.looks.len())?)?;
         known.files.contains(look).then_some(look)
     }
 
@@ -109,7 +120,7 @@ pub struct Layouts {
 
 impl Layouts {
     /// The layouts of the buildings that show the file *cfg*, from the first source that has any.
-    /// Takes up to 3 seconds the first time: the cities are 100 MB each.
+    /// Takes up to 2 seconds the first time: the cities are 100 MB each.
     pub fn of(&self, game: &Game, owners: &Owners, cfg: &str) -> Vec<&Layout> {
         let Some(first) = owners.of(cfg) else { return Vec::new() };
         // A scenario has buildings of its own that look like those of the game.
@@ -200,22 +211,14 @@ struct Standing {
 }
 
 impl Standing {
-    fn visit(&mut self, tree: &[Entry]) {
-        for own in tree {
-            match &own.held {
-                Held::Nodes(all) => match own.name.as_str() {
-                    "objects" => entries(all).for_each(|own| self.object(own)),
-                    "Polygons" => entries(all).for_each(|own| self.polygon(own)),
-                    _ => self.visit(all),
-                },
-                Held::Bytes(own) if own.len() > 16 && own.ends_with(&DOCUMENT) => {
-                    if let Some(own) = read(own) {
-                        self.visit(&own);
-                    }
-                }
-                Held::Bytes(_) => {}
-            }
-        }
+    /// None: *data* is no such document.
+    fn visit(&mut self, data: &[u8]) -> Option<()> {
+        visit(data, &[OBJECTS, POLYGONS], |met| match met {
+            Met::One(OBJECTS, own) => self.object(own),
+            Met::One(_, own) => self.polygon(own),
+            Met::Bytes(own) if own.len() > 16 && own.ends_with(&DOCUMENT) => _ = self.visit(own),
+            Met::Bytes(_) => {}
+        })
     }
 
     fn object(&mut self, node: &[Entry]) {
@@ -340,7 +343,7 @@ pub fn stamps(game: &Game, owners: &Owners) -> Vec<Layout> {
 
 fn standing(data: &[u8]) -> Option<Standing> {
     let mut found = Standing::default();
-    found.visit(&read(data)?);
+    found.visit(data)?;
     Some(found)
 }
 
@@ -357,6 +360,18 @@ pub fn cities(game: &Game, owners: &Owners) -> Vec<Layout> {
         Some(standing(&data)?.layouts(file, owners))
     };
     files.iter().filter_map(own).flatten().collect()
+}
+
+/// The buildings with their modules in a saved game (`.a7s`, `.a8s`), whoever laid them. *owners*
+/// are those of the game that wrote it. The file is only read, never changed.
+pub fn saved(file: &Path, owners: &Owners) -> Result<Vec<Layout>, String> {
+    let from = file.display().to_string();
+    let told = |problem: &str| format!("{from}: {problem}");
+    let packed = std::fs::read(file).map_err(|problem| told(&problem.to_string()))?;
+    let data = member(&packed, CITY_DATA).ok_or_else(|| told("no saved game in it"))?;
+    let data = inflate_all(&data).ok_or_else(|| told("does not unpack"))?;
+    let own = standing(&data).ok_or_else(|| told("not in the form of a saved game"))?;
+    Ok(own.layouts(&from, owners))
 }
 
 /// Anno 1800: the farms of the finished islands. No map of Anno 117 has one.
@@ -410,7 +425,9 @@ mod tests {
             let own = Placed { guid: 7, variation, ..Placed::default() };
             layout.file(&owners, &own).map(String::from)
         };
-        assert_eq!([0, 1, 2, 3].map(file), [Some("a".into()), None, Some("c".into()), None]);
+        assert_eq!([0, 1, 2].map(file), [Some("a".into()), None, Some("c".into())]);
+        // Past the end it begins anew.
+        assert_eq!([3, 4, 5].map(file), [0, 1, 2].map(file));
     }
 
     /// What the layouts lean on, for one source.
@@ -425,6 +442,18 @@ mod tests {
         println!("  {what}: {} buildings of {} kinds in {took:.2} s", all.len(), kinds.len());
         println!("    {} modules, the farthest {far:.1} away", placed.len());
         println!("    {} drawn fields and {fences} fences", drawn.len() - fences);
+        let past = placed.iter().filter(|(one, own)| {
+            let modules = &owners.numbered(one.owner).unwrap().modules;
+            let known = modules.iter().find(|one| one.guid == own.guid);
+            known.or_else(|| owners.filled.get(&own.guid)).unwrap().looks.len() <= own.variation
+        });
+        let quarters = placed.iter().filter(|(one, own)| {
+            let turned = one.beside(own).1 / std::f32::consts::FRAC_PI_2;
+            (turned - turned.round()).abs() < 1e-3
+        });
+        let quarters = quarters.count();
+        println!("    {} looks past the end, {quarters} turned by quarters", past.count());
+        assert!(what != "stamps" || quarters == placed.len());
         assert!(placed.iter().all(|(one, own)| one.file(owners, own).is_some()));
         assert!(drawn.iter().all(|own| own.covers.contains(&true)));
         kinds
@@ -455,6 +484,40 @@ mod tests {
             without.iter().for_each(|own| println!("    without: {} {}", own.guid, own.name));
             let expected = if game.which == Which::Anno1800 { 8 } else { 21 };
             assert_eq!(kinds.len(), expected);
+        }
+    }
+
+    /// Told are numbers and kinds, never where the files lie or what they are called.
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES, and saved games of the same order: ANNO_SAVES"]
+    fn saved_games_have_what_their_player_laid() {
+        let games = std::env::var("ANNO_GAMES").unwrap();
+        let saves = std::env::var("ANNO_SAVES").unwrap();
+        for (folder, saves) in games.split(';').zip(saves.split(';')) {
+            let game = Game::open(Path::new(folder)).unwrap();
+            let owners = Owners::read(&game).unwrap();
+            println!("{:?}", game.which);
+            let mut kinds = HashSet::new();
+            for (at, file) in saves.split('|').enumerate() {
+                let clock = Instant::now();
+                match saved(Path::new(file), &owners) {
+                    Ok(own) => kinds.extend(check(&owners, &own, &format!("save {at}"), clock)),
+                    Err(_) => println!("  save {at}: not read"),
+                }
+                let packed = std::fs::read(file).unwrap();
+                let data = inflate_all(&member(&packed, CITY_DATA).unwrap()).unwrap();
+                let own = standing(&data).unwrap();
+                let named = || own.objects.values().flat_map(|own| &own.modules);
+                let lost = named().filter(|one| !own.objects.contains_key(one)).count();
+                println!(
+                    "    {} objects, {} numbers twice, {} modules named, {lost} of them lost",
+                    own.objects.len(),
+                    own.double,
+                    named().count()
+                );
+            }
+            let name = |own: &&Owner| kinds.contains(&own.guid);
+            owners.all.iter().filter(name).for_each(|own| println!("  {} {}", own.guid, own.name));
         }
     }
 
@@ -491,5 +554,54 @@ mod tests {
             println!("{:?}: {named} modules named, {upright} objects upright", game.which);
             assert_eq!(others, 0);
         }
+    }
+
+    /// MB of this process: now in memory, now promised to it, and the most of each so far.
+    #[cfg(windows)]
+    fn memory() -> [usize; 4] {
+        #[repr(C)]
+        struct Counters {
+            size: u32,
+            faults: u32,
+            numbers: [usize; 8],
+        }
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetCurrentProcess() -> *mut std::ffi::c_void;
+            fn K32GetProcessMemoryInfo(
+                process: *mut std::ffi::c_void,
+                counters: *mut Counters,
+                size: u32,
+            ) -> i32;
+        }
+        let size = size_of::<Counters>() as u32;
+        let mut own = Counters { size, faults: 0, numbers: [0; 8] };
+        assert!(unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut own, size) } != 0);
+        [1, 6, 0, 7].map(|at| own.numbers[at] >> 20)
+    }
+
+    /// Run it alone: other tests of the same process need memory too.
+    #[test]
+    #[cfg(windows)]
+    #[ignore = "needs a game: ANNO_GAMES, the first; a saved game of it instead: ANNO_SAVE"]
+    fn reading_layouts_leaves_no_memory_behind() {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let games = std::env::var("ANNO_GAMES").unwrap();
+        let game = Game::open(Path::new(games.split(';').next().unwrap())).unwrap();
+        let owners = Owners::read(&game).unwrap();
+        let before = memory();
+        let clock = Instant::now();
+        let all = match std::env::var("ANNO_SAVE") {
+            Ok(own) => vec![saved(Path::new(&own), &owners).unwrap()],
+            Err(_) => [stamps, cities, islands].map(|read| read(&game, &owners)).to_vec(),
+        };
+        let took = clock.elapsed().as_secs_f64();
+        let after = memory();
+        let mut print = DefaultHasher::new();
+        all.iter().flatten().for_each(|own| format!("{own:?}").hash(&mut print));
+        let (many, print) = (all.iter().flatten().count(), print.finish());
+        println!("MEMORY {:?}: {many} buildings, print {print:016x}, {took:.2} s", game.which);
+        println!("MEMORY   in memory, promised, most of both: {before:?} before, {after:?} after");
+        assert!(after[1] <= before[1] + 50, "it keeps more than 50 MB");
     }
 }

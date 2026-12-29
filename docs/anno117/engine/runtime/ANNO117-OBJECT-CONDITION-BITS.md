@@ -465,7 +465,7 @@ is in `docs/anno117/engine/managers/ANNO117-OPTIMIZATION-MAP.md` ("Held models a
   start, speed=block[+8], -1, blend=block[+0x18])` (`0x143763421..459`); command `0x8F` "object-start-sequence"
   writes: object index, SequenceID, 8-byte start time, speed, -1, blend. Then clears Dirty (`0x143763490
   b[block+0x20]=0`). The seqId goes through `0x144979840` → protected jump `0x1547fdb80` (not read).
-- **Receiver/direct `0x1422e4080(manager, objectIndex, sequenceId, startTime, speed, ...)`:** looks up the render object
+- **Receiver/direct `0x1422e4080(manager, objectIndex, sequenceId, startTime, speed, ...)` (confirmed 2026-12-28, job 101: `0x1424ce3e0` recursion `0x1424ce47e`, `0x1424cf340` reverse scan `0x1424cf35d..3a1`, `0x1424ceed0` start `0x1424ce50b` read again in today's exe):** looks up the render object
   `[manager+0x1c0] + objectIndex*8` if flags `[manager+0x1d8][index]` pass (bit 0x20, 0x1F clear); if
   `[object+0x44]` bit 9 set calls `0x1424ce3e0(object, sequenceId, startTime − clockBase, speed, 1)` directly
   (`0x1422e40de..10d`), else queues `0x142333dc0`. `0x1424ce3e0` recurses layer children (type 1 nodes with child
@@ -492,6 +492,8 @@ is in `docs/anno117/engine/managers/ANNO117-OPTIMIZATION-MAP.md` ("Held models a
   SequenceData block is absent has Current=Idle=0x00FFFFFF and Dirty=0 → nothing is sent → no sequence plays.
 
 ## A model of a sequence before, between and after its clips (job 46, 2026-12-27, installed exe + shipped cfg)
+
+**Confirmed 2026-12-28 (job 101, raw read again in today's exe):** TrackElement factory `0x1424d8120` vtables (type 0 `0x1455880b8` at `0x1424d858e`, type 1 `0x145588128` at `0x1424d8524`, type 2 `0x1455880f0` at `0x1424d84b7`, type 3 `0x145587d48` at `0x1424d8430`), outer/inner kind dispatch `0x1424777d0`/`0x1424779f0`, particle counter helpers `0x142478a80`/`0x142478ad0`, and record layout below match.
 
 Installed `Anno117.exe` (390,386,168 B; SHA-256 `4FCB96B3706A1126615B8BEC855A00610F8E66C89C4C323BEBAD2FB73B9D9F65`), read with
 `anno_research 117 bytes/code/short/callers/refs`. Addresses and instruction bytes below are from this build. The counter
@@ -580,6 +582,7 @@ inspected; its targets are recorded UNKNOWN below.
   If the protected dispatcher does lower it there, the model is hidden in every gap and after the last clip (INFERRED
   from that likely purpose, the helper's kind-2 branch existing, and the user-visible behaviour that tools/goods must
   vanish between movements). A protected non-decrement is also consistent with everything readable.
+  **Corrected 2026-12-28 (job 101, raw `code` in today's exe):** `0x14aa393d0` is readable today and DOES decrement: at `0x14aa393e4` it reads context kind `[rdx+0x18]`; for kind 2 (MODEL) `0x14aa39401..0b` loads `byte[node+0x6E]`, decrements if nonzero and stores it (`0x14aa39409 FE C8; 0x14aa3940b 88 41 6E`); for kind 1 (particle) `0x14aa39410..23` decrements `node+0xC8` and calls `0x1424c6470`; then type switch type 0 calls fade-out `0x142478080` at `0x14aa394bc`. So the model `+0x6E` counter is raised on each clip start (`0x142478a80`) and lowered at each event end by `0x14aa393d0`; a model between two clip windows has no clip counter contribution (whether another clip of another track keeps it >0 follows from the counter sum).
 
 ### 4. Before first, between, after, overlapping — exact readable status
 
@@ -692,6 +695,13 @@ inspected; its targets are recorded UNKNOWN below.
 - **UNKNOWN:** literal default Position/Length of `0x14b1b2c50`; implementation of virtual predicate `arg1.vt41` and why it refuses a type; direct-cache path details beyond cited bytes.
 
 ## Modules of a building (job 97, Anno 117, 2026-12-28)
+
+confirmed 2026-12-28 by `checks`, read again in today's exe:
+- (e) 0x143794ac0 picks the look of a placed object: look = list[v mod N] for the default skin, v taken without a sign (0x143794b42 to 0x143794b4a). Ours: `rust/files/src/layouts.rs`, which leaves
+  a number past the end out where the game wraps it. Found again by `F7 F1` after `C1 F9 03`.
+- 0x143603d90 gives the limit of the main modules: limit + bonus * limit / 100, whole numbers (0x14360401c); each bonus is cut to a whole number after its weight. Not used by us.
+- 0x143604fb0 gives how far a module may stand from its building: `ModuleBuildRadius` + half the longer side of the largest module; 0 where the radius is 0. Not used by us.
+- Not read again: the circle test after 0x143604e47, the reader's other fields, that no fields are laid by themselves, the turn of a stamp.
 
 ### Shipped data read today (2026-12-28, `data/base/config/export/assets.xml`, 46,557,274 B from `config.rda`)
 

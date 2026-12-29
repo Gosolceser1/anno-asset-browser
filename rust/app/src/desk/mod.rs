@@ -19,6 +19,7 @@ mod emblem;
 mod export;
 mod extract;
 mod extract_page;
+pub mod farms;
 mod fields;
 mod filters;
 mod find;
@@ -296,6 +297,8 @@ enum News {
     Shown(String, Result<(Plays, bool), String>),
     /// What the game says of that file.
     Facts(String, Box<about::Told>),
+    /// Whether the game ships it with its fields and modules.
+    Farm(String, farms::Known),
     /// How large what is in the picture is, and its triangles.
     Measures([String; 2]),
     /// Which part was clicked, and whether some are hidden.
@@ -432,6 +435,9 @@ struct State {
     tell: Sender<Told>,
     wants: Sender<Wanted>,
     asks_facts: Sender<Asked>,
+    asks_farm: Sender<farms::Asked>,
+    /// The object that was asked about, and the answer.
+    farm: RefCell<(String, farms::Known)>,
     asks_piece: Sender<piece::Asked>,
     /// What the card says of a piece; None: it is about the whole object.
     piece: RefCell<Option<Box<piece::Shown>>>,
@@ -727,6 +733,9 @@ impl Desk {
         let (asks_facts, asked) = mpsc::channel();
         let by = reporter.clone();
         thread::spawn(move || about::reads(&asked, &by));
+        let (asks_farm, asked) = mpsc::channel();
+        let by = reporter.clone();
+        thread::spawn(move || farms::reads(&asked, &by));
         let (asks_piece, asked) = mpsc::channel();
         let by = reporter.clone();
         thread::spawn(move || piece::reads(&asked, &by));
@@ -773,6 +782,7 @@ impl Desk {
             is_favorite: false,
             trail: [false; 2],
             which: None,
+            farm: farms::Known::Nothing,
             wishes,
         };
         let dpi = unsafe { GetDpiForWindow(window) } as i32;
@@ -781,6 +791,8 @@ impl Desk {
             tell,
             wants,
             asks_facts,
+            asks_farm,
+            farm: RefCell::default(),
             asks_piece,
             smalls: strip::Smalls::default(),
             piece: RefCell::default(),
@@ -1227,6 +1239,9 @@ impl State {
         // An object that has only effects has one triangle for the camera, that counts as none.
         let has_mesh = is_shown && plays.parts.iter().any(|own| own.triangles() > 0);
         let has_time = is_shown && plays.loops.is_some();
+        let farm = self.farm.borrow();
+        let is_asked = object.as_ref().is_some_and(|own| own.file == farm.0);
+        let farm = if is_asked { farm.1 } else { farms::Known::Nothing };
         let may_have = |own: &Object| has_model(&own.file) && !own.is_shown && own.why.is_empty();
         let saves_model = has_mesh || object.as_ref().is_some_and(may_have);
         menus::Now {
@@ -1238,6 +1253,7 @@ impl State {
             is_favorite,
             trail,
             which,
+            farm,
             ..self.now.get()
         }
     }
@@ -1730,6 +1746,17 @@ impl State {
         {
             // Its thread is there as long as this window.
             let _ = self.asks_facts.send((shelf, own.file.clone()));
+        }
+    }
+
+    /// Whether the switch "Fields and modules" is of use for it.
+    fn asks_farm(&self, own: &Object) {
+        let shelf = self.shelf_of(own.which).filter(|_| own.file.ends_with(".cfg"));
+        let known = if shelf.is_some() { farms::Known::Asked } else { farms::Known::Nothing };
+        self.farm.replace((own.file.clone(), known));
+        if let Some(shelf) = shelf {
+            // Its thread is there as long as this window.
+            let _ = self.asks_farm.send((shelf, own.file.clone()));
         }
     }
 
@@ -2611,6 +2638,12 @@ impl State {
                     self.about.hears(&file, *told);
                     self.lay_out();
                 }
+                News::Farm(file, own) => {
+                    let mut farm = self.farm.borrow_mut();
+                    if farm.0 == file {
+                        farm.1 = own;
+                    }
+                }
                 News::Images(file, found) => {
                     self.images.hears(&file, *found);
                     self.lay_out();
@@ -3055,6 +3088,7 @@ impl State {
             Ok(()) => {
                 if !self.plays.borrow().is_same {
                     self.rests.set(false);
+                    self.asks_farm(&own);
                 } else if self.rests.get() {
                     self.sounds.tell(Order::Rests(true)); // it holds their new ones too
                 }

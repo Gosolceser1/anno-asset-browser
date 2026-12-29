@@ -1299,6 +1299,9 @@ instructions.
 
 ## Job 98 (Anno 1800): how a sequence runs through the files mounted on an object (2026-12-28, installed exe raw `code`, PROVEN unless marked)
 
+confirmed 2026-12-28 by `checks`, read again in today's exe: 0x141dbb960 moves a running sequence on: time += (now - last) * speed, both in ms; one that does not loop stops at its length - 0.001 ms and
+is marked as over; one that loops counts its rounds as time / length. (a) and (b) were read by `files` too. Ours: the length and the looping of the timeline in `rust/app/src/plays.rs`. Not read again: (c), (d).
+
 ### (a) `0x141cc1370` and the FILE children
 
 - **Function `0x141cc1370(node, sequenceId, startSceneTime, speed, flag, phaseId, fadeArg)`** (374 B, called directly from command `0x141c555f0` at `0x141c55694`, rebuild `0x141cc0860` at `0x141cc09a1`, itself `0x141cc1403`, `0x141cc2f40` at `0x141cc30e2/0x141cc320f`, `0x141e56680`/`0x141e56d40`/`0x141e5f470`/`0x141e81a90`): starts the SEQUENCE children matching one id on a config node (a live instance tree node with children vector `+0x18` begin / `+0x20` count and its own active-sequence ring `+0x28`). *What it does:* returns OR of whether any sequence was started; *viewer use:* sequence start/play for mounted files (`rust/app/src/plays.rs`); *finds it again:* prologue `48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 48 89 4C 24 08 57 41 54 41 55 41 56 41 57 48 83 EC 50`, `call [rax+8]` compare `eax,1` at `0x141cc13d3..d6`, compare `eax,0Ah` at `0x141cc146e..71`.

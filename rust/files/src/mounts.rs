@@ -52,8 +52,9 @@ pub struct Mounted {
 pub enum Until {
     /// Anno 1800, the flag of war: while the owner of the island is at war (0x140cebae1; job 88).
     War,
-    /// Anno 117, who stands on a tower or a gate: while there is a fight. INFERRED from the name of the switch,
-    /// `HidesElementsWhenOutOfCombat` (elements_117.rs).
+    /// Anno 117, who stands on a tower or a gate: while the building is in a fight. The switch
+    /// `HidesElementsWhenOutOfCombat` (elements_117.rs) lets them play the hidden idle otherwise: 0x1435c4f80, in
+    /// docs/shared/fixes/assets-and-packages.md, "Job 95 (Anno 117)", confirmed 2026-12-28.
     Fight,
 }
 

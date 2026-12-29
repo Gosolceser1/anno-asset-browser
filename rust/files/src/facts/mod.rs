@@ -3,7 +3,7 @@
 //!
 //! The twin of app/asset_facts.py, asset_variations.py, product_links.py and cfg_hosts.py. Each game has its rules in a
 //! file of its own.
-mod entry;
+pub(crate) mod entry;
 mod homes;
 mod hosts;
 mod links;

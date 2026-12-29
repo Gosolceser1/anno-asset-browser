@@ -21,9 +21,9 @@ pub struct Good {
     pub icon: String,
 }
 
-pub(super) type Item = HashMap<String, String>;
+pub(crate) type Item = HashMap<String, String>;
 
-pub(super) struct Entry<'a> {
+pub(crate) struct Entry<'a> {
     pub guid: i64,
     pub template: String,
     /// The `<Values>` of the asset and of those above it, then the `<Properties>` of the template.
@@ -31,7 +31,7 @@ pub(super) struct Entry<'a> {
     reader: &'a Reader<'a>,
 }
 
-pub(super) struct Reader<'a> {
+pub(crate) struct Reader<'a> {
     which: Which,
     raw: &'a [u8],
     /// By guid: where it is in the file, and its base.
@@ -118,6 +118,12 @@ impl<'a> Reader<'a> {
         Some((template, values.map(|at| Rc::new(node.children.swap_remove(at))), base))
     }
 
+    /// The `RegionID` that is *id* but for its capitals, and what the game shows for that region.
+    pub fn region(&self, id: &str) -> Option<(&str, &str)> {
+        let own = self.regions.iter().find(|own| own.0.eq_ignore_ascii_case(id))?;
+        Some((own.0, own.1))
+    }
+
     pub fn entry(&self, guid: i64) -> Option<Entry<'_>> {
         let (mut template, values, mut base) = self.own(guid)?;
         let mut levels: Vec<Rc<Node>> = values.into_iter().collect();
@@ -199,6 +205,15 @@ impl Entry<'_> {
         let owner = path.split('/').next().unwrap_or("");
         let has = self.levels.iter().any(|level| level.child(owner).is_some());
         self.levels.iter().map(Rc::as_ref).chain(&self.reader.usual).filter(move |_| has)
+    }
+
+    /// What the nearest that has something at *path* has there, with all that is in it.
+    pub fn node(&self, path: &str) -> Option<&Node> {
+        self.levels.iter().filter_map(|level| down(level, path)).find(|own| !own.children.is_empty())
+    }
+
+    pub fn icon(&self) -> String {
+        self.value(ICON)
     }
 
     /// What the entry itself has at *path*.

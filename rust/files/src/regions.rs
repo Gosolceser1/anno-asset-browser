@@ -444,6 +444,8 @@ mod tests {
             let parts = [2.3, 2.5, 7.3, 19.9, 22.9].map(|hour| clock.period(hour).part);
             use clock::Part::{Day, Night, Sunrise, Sunset};
             assert_eq!(parts, [Night, Sunrise, Day, Sunset, Night], "{:?}", game.which);
+            println!("{:?}: a day takes {:?} s", game.which, clock.day);
+            assert!(clock.day.is_some());
             for (name, hour) in &clock.times {
                 println!("{:?} {name} {hour:.2}: {:?}", game.which, clock.period(*hour));
             }

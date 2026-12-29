@@ -794,7 +794,13 @@ impl Shaders {
             self.lights.insert(path.clone(), rules);
             let name = path.rsplit('/').next().unwrap_or(path);
             let way = if which == Which::Anno117 { gbuffer_117::way(name, &by_name) } else { None };
-            let takes = !set.contains("DISABLE_SSAO_SAMPLING");
+            // model_water.fx and model_glass.fx of Anno 117 say so for all that they light.
+            let is_without = which == Which::Anno117
+                && code.split("brdfInput.Flags").skip(1).any(|own| {
+                    let own = own.trim_start().strip_prefix('=').and_then(|own| own.split(';').next());
+                    own.is_some_and(|own| own.contains("BRDF_FLAG_DISABLE_AO"))
+                });
+            let takes = !set.contains("DISABLE_SSAO_SAMPLING") && !is_without;
             let is_lit_alone = which == Which::Anno117 && is_lit_alone(code);
             self.corners.insert(path.clone(), InCorners { takes, way, is_lit_alone });
         }
@@ -1165,6 +1171,23 @@ mod tests {
             let is_117 = game.which == Which::Anno117;
             assert_eq!(["model_pbr", "model_decal", "decal_pbr"].map(has_dirt), [is_117; 3]);
             assert!(!has_dirt("cloth") && !has_dirt("model_lowpoly"));
+        }
+    }
+
+    #[test]
+    #[ignore = "reads the installed games"]
+    fn water_and_glass_of_anno_117_take_no_shade_of_corners() {
+        // The glass of Anno 1800 says so by DISABLE_SSAO_SAMPLING.
+        for (name, wanted) in [("Anno 1800", [true, false]), ("Anno 117 - Pax Romana", [false; 2])] {
+            let folder = format!("C:/Program Files (x86)/Steam/steamapps/common/{name}");
+            let game = Game::open(folder.as_ref()).unwrap();
+            let own = game.shaders();
+            let takes = |own_name: &str| own.corners(&format!("{EFFECTS}{own_name}.fx")).takes;
+            assert_eq!(["model_water", "model_glass"].map(takes), wanted, "{name}");
+            assert!(takes("model_pbr"), "{name}");
+            let mut without: Vec<_> = own.corners.iter().filter(|own| !own.1.takes).map(|own| own.0).collect();
+            without.sort();
+            println!("{name}: {} of {} take none: {without:?}", without.len(), own.corners.len());
         }
     }
 

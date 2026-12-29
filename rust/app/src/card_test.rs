@@ -406,7 +406,8 @@ fn moved_by(pairs: &[[&[f64]; 2]]) -> [f64; 2] {
 }
 
 /// What it saves on the Hippodrome while the camera goes round, by turns, so that other work on the PC meets each way
-/// alike: ms of the program, and until the card is done. A small picture: it is about the draws, not the dots.
+/// alike: ms of the program, and until the card is done. A small picture: it is about the draws, not the dots; ANNO_PICTURE,
+/// as 3840x2160, makes it larger.
 #[test]
 #[ignore = "needs the installed game: ANNO_117"]
 fn what_leaving_out_saves() {
@@ -424,8 +425,11 @@ fn what_leaving_out_saves() {
     let _closes = Closes(window.place());
     let card = Card::new(window.place()).unwrap();
     let mut scene = picture::Scene::new(&card, model, None).unwrap();
-    let _place = Place::new(&card.gl);
-    scene.camera.takes(Event::Size { wide: SIZE, high: SIZE });
+    let asked = std::env::var("ANNO_PICTURE").ok();
+    let asked = asked.map(|own| own.split('x').map(|own| own.parse().unwrap()).collect::<Vec<i32>>());
+    let size = asked.map_or([SIZE; 2], |own| own.try_into().unwrap());
+    let _place = Place::sized(&card.gl, size);
+    scene.camera.takes(Event::Size { wide: size[0], high: size[1] });
     let mut now = 0.0;
     for view in VIEWS {
         [scene.camera.yaw, scene.camera.pitch, scene.camera.zoom] = view;
@@ -473,6 +477,49 @@ fn what_leaving_out_saves() {
         for ((name, _), (program, all)) in WAYS.iter().zip(took) {
             let [program, all] = [program, all].map(crate::trace::middle);
             println!("times {view:?} {name}: program {program:.2} ms, with the card {all:.2}");
+        }
+    }
+}
+
+/// Where the time of the sun's map goes on the Hippodrome while the camera goes round: painting it, working out its
+/// corners, or its orders. The three by turns; ms of the program and of the card for that step. ANNO_PICTURE as above.
+#[test]
+#[ignore = "needs the installed game: ANNO_117"]
+fn what_the_suns_map_costs() {
+    use anno_render::sun_sort::Costs;
+    const VIEWS: [[f64; 3]; 3] = [[0.8, 0.35, 1.0], [3.5, 0.26, 4.0], [0.8, 0.14, 12.0]];
+    const WAYS: [Costs; 3] = [Costs::All, Costs::Corners, Costs::Orders];
+    let shelf = Shelf::read(std::env::var("ANNO_117").unwrap().as_ref()).unwrap();
+    let model = shelf.model(LARGE[0], Picks::default()).unwrap();
+    let (tell, _told) = mpsc::channel();
+    let window = Window::open(tell, None).unwrap();
+    let _closes = Closes(window.place());
+    let card = Card::new(window.place()).unwrap();
+    let mut scene = picture::Scene::new(&card, model, None).unwrap();
+    let asked = std::env::var("ANNO_PICTURE").ok();
+    let asked = asked.map(|own| own.split('x').map(|own| own.parse().unwrap()).collect::<Vec<i32>>());
+    let size = asked.map_or([SIZE; 2], |own| own.try_into().unwrap());
+    let _place = Place::sized(&card.gl, size);
+    scene.camera.takes(Event::Size { wide: size[0], high: size[1] });
+    let mut now = 0.0;
+    for view in VIEWS {
+        for way in [0, 1, 2, 2, 1, 0] {
+            [scene.camera.yaw, scene.camera.pitch, scene.camera.zoom] = view;
+            scene.sun_costs(WAYS[way]);
+            for picture in 0..44 {
+                if picture == 4 {
+                    scene.trace = Some(crate::trace::Trace::new(16.0).unwrap());
+                }
+                now += 0.02;
+                scene.camera.yaw += 0.003;
+                scene.step(now).unwrap();
+                scene.draw().unwrap();
+                unsafe { (card.gl.glFinish)() };
+                scene.trace.iter_mut().for_each(crate::trace::Trace::ends);
+            }
+            let told = scene.trace.take().unwrap().steps_and_late();
+            let sun = told.lines().find(|own| own.contains("shadow of the sun"));
+            println!("times {view:?} {:?}: {}", WAYS[way], sun.expect("no shadow of the sun"));
         }
     }
 }

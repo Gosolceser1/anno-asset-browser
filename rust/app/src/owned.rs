@@ -1,11 +1,12 @@
 //! The modules of a building in words, for the card and the "Debug report": the fields of a farm,
 //! the wings of the Palace, the enclosures of a zoo (`anno_files::modules`).
+use anno_files::facts::{Facts, Line};
 use anno_files::modules::{Module, Owner, Owners};
 
-use crate::naming::clicked::Fact;
 use crate::shelf::Shelf;
 
-const LABEL: &str = "Owns";
+/// The line of the card that `anno_files::facts` has for them.
+const LABEL: &str = "Modules";
 /// So many different modules are named on the card; a click copies them all.
 const NAMED: usize = 2;
 
@@ -34,13 +35,22 @@ fn short(shelf: &Shelf, own: &Owner) -> String {
     own.by_limit().into_iter().map(group).collect::<Vec<_>>().join(", ")
 }
 
-/// The line of the card for the object *cfg*. None: it has no modules, or the report says why that
-/// is not known.
-pub fn fact(shelf: &Shelf, cfg: &str) -> Option<Fact> {
-    let owners = shelf.modules().ok()?;
-    let own = owners.of(cfg)?;
-    let copies = all(shelf, owners, own).join("\n");
-    Some(Fact { label: LABEL, text: short(shelf, own), copies })
+/// Tells the modules of the object *cfg* in full in its *facts*, in the line that names them. It
+/// stays as it is for an object without modules of its own, or if nobody can say what they are;
+/// then the report says why.
+pub fn told_in(shelf: &Shelf, cfg: &str, facts: &mut Facts) {
+    let Ok(owners) = shelf.modules() else { return };
+    let Some(own) = owners.of(cfg) else { return };
+    let copies = Some(all(shelf, owners, own).join("\n"));
+    says(&mut facts.lines, Line { label: LABEL, text: short(shelf, own), copies });
+}
+
+/// *own* instead of the line with that label, or behind all if there is none.
+fn says(lines: &mut Vec<Line>, own: Line) {
+    match lines.iter_mut().find(|one| one.label == own.label) {
+        Some(one) => *one = own,
+        None => lines.push(own),
+    }
 }
 
 fn all(shelf: &Shelf, owners: &Owners, own: &Owner) -> Vec<String> {
@@ -82,4 +92,52 @@ pub fn lines(shelf: &Shelf, cfg: &str) -> Vec<String> {
     let radius = own.radius.map(|own| format!("  ModuleBuildRadius {own}"));
     let about = format!("{title}: {} kind(s)", own.modules.len());
     [String::new(), about].into_iter().chain(radius).chain(all(shelf, owners, own)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_modules_are_told_once() {
+        let line = |label, text: &str| Line { label, text: text.into(), copies: None };
+        let mut lines = vec![line(LABEL, "up to 72: Potato Field"), line("Reach", "3")];
+        says(&mut lines, line(LABEL, "up to 72 Potato Field"));
+        assert_eq!(lines, [line(LABEL, "up to 72 Potato Field"), line("Reach", "3")]);
+        lines.remove(0);
+        says(&mut lines, line(LABEL, "1 Tractor"));
+        assert_eq!(lines, [line("Reach", "3"), line(LABEL, "1 Tractor")]);
+    }
+
+    /// Every object with modules says them once, with what a click copies; the others as before.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn each_game_tells_its_modules_once() {
+        use anno_files::facts::{Book, Hosts};
+
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(folder.as_ref()).unwrap();
+            let book = Book::read(&shelf.game).unwrap();
+            let owners = shelf.modules().unwrap();
+            let (mut many, mut anew, mut shown) = (0, 0, None);
+            for cfg in owners.all.iter().filter_map(|own| own.files.first()) {
+                let facts = book.of(cfg, &shelf.catalogue, Hosts::default);
+                let Some(mut facts) = facts else { continue };
+                let is_one = |own: &&Line| own.label == LABEL;
+                anew += usize::from(!facts.lines.iter().any(|own| is_one(&own)));
+                told_in(&shelf, cfg, &mut facts);
+                let own: Vec<_> = facts.lines.iter().filter(is_one).collect();
+                assert_eq!(own.len(), 1, "{cfg}");
+                assert!(own[0].copies.as_ref().is_some_and(|own| own.contains("GUID")), "{cfg}");
+                many += 1;
+                shown.get_or_insert_with(|| format!("{cfg}: {}", own[0].text));
+            }
+            let none = "data/no_such_object.cfg";
+            let mut facts = Facts::default();
+            told_in(&shelf, none, &mut facts);
+            assert!(facts.lines.is_empty());
+            println!("MODULES {:?}: {many} objects, {anew} had no line; {shown:?}", shelf.which());
+            assert!(many > 0);
+        }
+    }
 }

@@ -24,7 +24,6 @@ pub struct Entry<'a> {
 }
 
 pub(crate) type Names = HashMap<u16, String>;
-type Nodes<'a> = Vec<(u16, &'a [u8])>;
 
 /// The first tag of that name among *nodes*.
 pub fn child<'t, 'a>(nodes: &'t [Entry<'a>], name: &str) -> Option<&'t [Entry<'a>]> {
@@ -44,21 +43,10 @@ pub fn bytes<'a>(nodes: &[Entry<'a>], name: &str) -> Option<&'a [u8]> {
 
 /// None: these are no FileDB bytes.
 pub fn read(data: &[u8]) -> Option<Vec<Entry<'_>>> {
-    let last = data.len().checked_sub(8)?;
-    let (nodes, names) = if MARKS.iter().any(|mark| data[last..] == mark[..]) {
-        let at = data.len().checked_sub(16)?;
-        let (tags, attributes) = (four(data, at)?, four(data, at + 4)?);
-        let mut names = table(data, tags)?;
-        names.extend(table(data, attributes)?);
-        (wide_nodes(data.get(..tags)?)?, names)
-    } else {
-        let tags = four(data, data.len() - 4)?;
-        let (mut names, after) = short_table(data, tags)?;
-        names.extend(short_table(data, after)?.0);
-        (short_nodes(data.get(..tags)?)?, names)
-    };
+    let (nodes, names) = parts(data)?;
     let mut open: Vec<Entry> = vec![Entry { name: String::new(), held: Held::Nodes(Vec::new()) }];
-    for (number, content) in nodes {
+    for node in nodes {
+        let (number, content) = node?;
         if number == 0 {
             if open.len() == 1 {
                 break;
@@ -82,6 +70,84 @@ pub fn read(data: &[u8]) -> Option<Vec<Entry<'_>>> {
     }
 }
 
+/// What `visit` comes by.
+pub enum Met<'t, 'a> {
+    /// What a tag holds that lies in a list of that name.
+    One(&'t str, &'t [Entry<'a>]),
+    /// An attribute that lies in none of the lists.
+    Bytes(&'a [u8]),
+}
+
+/// Goes through a large file without the tree of it all, which takes ten times the memory of the
+/// file: only what lies in one of the *lists*, at any depth, becomes a tree, one tag after the
+/// other. A list in another list is a part of that. None: these are no FileDB bytes; then nothing
+/// was told.
+pub fn visit<'a>(
+    data: &'a [u8],
+    lists: &[&str],
+    mut tells: impl FnMut(Met<'_, 'a>),
+) -> Option<()> {
+    let (nodes, names) = parts(data)?;
+    if nodes.clone().any(|own| own.is_none()) {
+        return None;
+    }
+    // How many tags are open outside of the lists, in which list this is, and what is open there.
+    let (mut depth, mut list, mut open) = (0_usize, None, Vec::<Entry>::new());
+    for (number, content) in nodes.flatten() {
+        let name = || names.get(&number).map_or("", String::as_str);
+        match (number, list) {
+            (0, None) if depth == 0 => break,
+            (0, None) => depth -= 1,
+            (0, Some(_)) if open.is_empty() => list = None,
+            (0, Some(own)) => ends(&mut open, own, &mut tells),
+            (1..FIRST_ATTRIBUTE, None) => match lists.iter().find(|own| **own == name()) {
+                Some(own) => list = Some(*own),
+                None => depth += 1,
+            },
+            (1..FIRST_ATTRIBUTE, Some(_)) => {
+                open.push(Entry { name: name().into(), held: Held::Nodes(Vec::new()) });
+            }
+            (_, None) => tells(Met::Bytes(content)),
+            (_, Some(_)) => {
+                if let Some(Entry { held: Held::Nodes(own), .. }) = open.last_mut() {
+                    own.push(Entry { name: name().into(), held: Held::Bytes(content) });
+                }
+            }
+        }
+    }
+    while let (Some(own), false) = (list, open.is_empty()) {
+        ends(&mut open, own, &mut tells);
+    }
+    Some(())
+}
+
+/// The tag that was opened last is closed: a part of the one before it, or one of the *list*.
+fn ends<'a>(open: &mut Vec<Entry<'a>>, list: &str, tells: &mut impl FnMut(Met<'_, 'a>)) {
+    if open.len() > 1 {
+        close(open);
+    } else if let Some(Entry { held: Held::Nodes(own), .. }) = open.pop() {
+        tells(Met::One(list, &own));
+    }
+}
+
+fn parts(data: &[u8]) -> Option<(Nodes<'_>, Names)> {
+    let last = data.len().checked_sub(8)?;
+    let is_wide = MARKS.iter().any(|mark| data[last..] == mark[..]);
+    let (tags, names) = if is_wide {
+        let at = data.len().checked_sub(16)?;
+        let (tags, attributes) = (four(data, at)?, four(data, at + 4)?);
+        let mut names = table(data, tags)?;
+        names.extend(table(data, attributes)?);
+        (tags, names)
+    } else {
+        let tags = four(data, data.len() - 4)?;
+        let (mut names, after) = short_table(data, tags)?;
+        names.extend(short_table(data, after)?.0);
+        (tags, names)
+    };
+    Some((Nodes { data: data.get(..tags)?, at: 0, is_wide }, names))
+}
+
 fn close(open: &mut Vec<Entry>) {
     let done = open.pop();
     if let (Some(done), Some(Entry { held: Held::Nodes(own), .. })) = (done, open.last_mut()) {
@@ -98,15 +164,48 @@ fn two(data: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_le_bytes(data.get(at..at.checked_add(2)?)?.try_into().ok()?))
 }
 
-fn wide_nodes(data: &[u8]) -> Option<Nodes<'_>> {
-    let (mut found, mut at) = (Vec::new(), 0);
-    while at + 8 <= data.len() {
-        let (size, number) = (four(data, at)?, four(data, at + 4)?);
-        at += 8;
-        found.push((number as u16, data.get(at..at.checked_add(size)?)?));
-        at += size.next_multiple_of(PADDING);
+/// The nodes one after the other: the number and what it holds. None: it is cut off there.
+#[derive(Clone)]
+struct Nodes<'a> {
+    data: &'a [u8],
+    at: usize,
+    is_wide: bool,
+}
+
+impl<'a> Nodes<'a> {
+    fn wide(&mut self) -> Option<(u16, &'a [u8])> {
+        let (size, number) = (four(self.data, self.at)?, four(self.data, self.at + 4)?);
+        let from = self.at + 8;
+        let content = self.data.get(from..from.checked_add(size)?)?;
+        self.at = from + size.next_multiple_of(PADDING);
+        Some((number as u16, content))
     }
-    Some(found)
+
+    fn short(&mut self) -> Option<(u16, &'a [u8])> {
+        let number = two(self.data, self.at)?;
+        let (mut size, mut from) = (0, self.at + 2);
+        if number >= FIRST_ATTRIBUTE {
+            (size, from) = length(self.data, from)?;
+        }
+        self.at = from.checked_add(size)?;
+        Some((number, self.data.get(from..self.at)?))
+    }
+}
+
+impl<'a> Iterator for Nodes<'a> {
+    type Item = Option<(u16, &'a [u8])>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let least = if self.is_wide { 8 } else { 2 };
+        if self.at + least > self.data.len() {
+            return None;
+        }
+        let own = if self.is_wide { self.wide() } else { self.short() };
+        if own.is_none() {
+            self.at = self.data.len();
+        }
+        Some(own)
+    }
 }
 
 /// A count, that many numbers, then the names.
@@ -122,22 +221,6 @@ fn text(raw: &[u8]) -> String {
         name if name == "None" => String::new(),
         name => name.into_owned(),
     }
-}
-
-fn short_nodes(data: &[u8]) -> Option<Nodes<'_>> {
-    let (mut found, mut at) = (Vec::new(), 0);
-    while at + 2 <= data.len() {
-        let number = two(data, at)?;
-        at += 2;
-        let mut size = 0;
-        if number >= FIRST_ATTRIBUTE {
-            (size, at) = length(data, at)?;
-        }
-        let end = at.checked_add(size)?;
-        found.push((number, data.get(at..end)?));
-        at = end;
-    }
-    Some(found)
 }
 
 /// A count, then each name with its number; and where it ends.
@@ -194,5 +277,40 @@ mod tests {
         data.extend(MARKS[0]);
         let found = read(&data).unwrap();
         assert_eq!(bytes(child(&found, "Box").unwrap(), "Size"), Some(&[5][..]));
+    }
+
+    /// Tags 2 to 4 are Box, List and One; the attribute 0x8001 has one byte.
+    fn older(nodes: &[u8]) -> Vec<u8> {
+        let tags = nodes.len() as u32;
+        let mut data = nodes.to_vec();
+        data.extend(b"\x03Box\0\x02\0List\0\x03\0One\0\x04\0\x01Size\0\x01\x80");
+        data.extend(tags.to_le_bytes());
+        data
+    }
+
+    #[test]
+    fn a_visit_tells_the_lists_alone() {
+        let own = |own: u8| [1, 0x80, 1, own];
+        let one = |held: &[u8]| [&[4, 0], held, &[0, 0]].concat();
+        // <Box> 1 <List> <One> 2 <List><One/></List> </One> <One> 3 </One> </List> 4 </Box> 5
+        let inner = [&[3, 0][..], &one(&[]), &[0, 0]].concat();
+        let list = [&[3, 0][..], &one(&[&own(2)[..], &inner].concat()), &one(&own(3)), &[0, 0]];
+        let nodes = [&[2, 0][..], &own(1), &list.concat(), &own(4), &[0, 0], &own(5)].concat();
+        let told = |data: &[u8]| {
+            let mut told = Vec::new();
+            let whole = visit(data, &["List"], |met| match met {
+                Met::One(list, own) => told.push((list.to_owned(), bytes(own, "Size").unwrap()[0])),
+                Met::Bytes(own) => told.push((String::new(), own[0])),
+            });
+            (whole, told)
+        };
+        let data = older(&nodes);
+        let is = [("", 1), ("List", 2), ("List", 3), ("", 4), ("", 5)];
+        assert_eq!(told(&data), (Some(()), is.map(|own| (own.0.to_owned(), own.1)).to_vec()));
+        // The tree says the same, and what is cut off is told by neither.
+        let tree = read(&data).unwrap();
+        assert_eq!(bytes(child(&tree, "Box").unwrap(), "Size"), Some(&[4][..]));
+        let cut = older(&nodes[..nodes.len() - 1]);
+        assert_eq!((told(&cut), read(&cut)), ((None, Vec::new()), None));
     }
 }

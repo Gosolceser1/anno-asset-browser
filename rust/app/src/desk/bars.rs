@@ -325,6 +325,7 @@ impl Playing<'_> {
 
 const LINE_ROOM: i32 = 220; // pixels that the time line needs to stay in the one row
 const GAP: i32 = 10;
+const STEP: &str = "⏭";
 const SLIDER: i32 = 110;
 
 /// The bar under the picture: what plays, and the menus. Where it begins. In two rows when one is
@@ -368,7 +369,8 @@ pub fn player(
     let boxes = boxes(&line, own.plays);
     let end = line.right;
     let picks: i32 = boxes.iter().map(|own| own.wide(&line)).sum();
-    let timed = time.map_or(0, |(_, wide)| wide + LINE_ROOM);
+    // With the button for one step.
+    let timed = time.map_or(0, |(_, wide)| small + wide + LINE_ROOM);
     let (mut top, mut has_own_row) = (above, false);
     let mut first =
         Line { left: line.left, right: line.right, top: line.top, letters, parts: line.parts };
@@ -386,6 +388,9 @@ pub fn player(
     if own.moves {
         let sign = if own.rests { "▶" } else { "⏸" };
         first.put_wide(Kind::Flat(Font::Sign), sign, Some(Does::Play), small);
+    }
+    if time.is_some() {
+        first.put_wide(Kind::Flat(Font::Sign), STEP, Some(Does::Frame(true)), small);
     }
     if top == above {
         first.right -= picks + if picks > 0 { GAP } else { 0 };
@@ -806,6 +811,8 @@ mod tests {
                     parts.iter().any(|own| own.does == Some(Does::Goto)),
                     plays.loops.is_some()
                 );
+                let steps = parts.iter().filter(|own| own.does == Some(Does::Frame(true)));
+                assert_eq!(steps.count(), usize::from(plays.loops.is_some()));
             }
         }
     }
@@ -835,6 +842,8 @@ mod tests {
             };
             let mut parts = Vec::new();
             player(&mut parts, (&letters, &THEMES[0]), (1600, 1000), &own);
+            // Nothing of it has a length here, so there is no step either.
+            assert!(!parts.iter().any(|own| own.does == Some(Does::Frame(true))));
             parts.iter().filter(|own| matches!(own.does, Some(Does::Play))).count()
         };
         assert_eq!((buttons(true), buttons(false)), (1, 0));

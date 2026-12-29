@@ -93,25 +93,25 @@ fn numbers(node: Option<&Node>, name: &str) -> Vec<i64> {
 }
 
 /// What the assets say in one part of them, with what templates and properties.xml add.
-struct Part {
+pub(crate) struct Part {
     path: &'static str,
-    usual: HashMap<String, Node>,
+    pub usual: HashMap<String, Node>,
     default: Option<Node>,
 }
 
 impl Part {
-    fn new(path: &'static str, game: &Game, all: &Node) -> Result<Self, String> {
+    pub fn new(path: &'static str, game: &Game, all: &Node) -> Result<Self, String> {
         let usual = usual(game, &[path]).ok_or("the templates are not readable")?;
         Ok(Self { path, usual, default: default(all, "defaultvalues", path).cloned() })
     }
 
-    fn of(&self, assets: &mut Assets, line: &[i64]) -> Option<Node> {
+    pub fn of(&self, assets: &mut Assets, line: &[i64]) -> Option<Node> {
         let own = assets.whole(line, &[self.path], &self.usual);
         merged(self.default.as_ref(), own.as_ref())
     }
 }
 
-fn name(assets: &mut Assets, guid: i64) -> String {
+pub(crate) fn name(assets: &mut Assets, guid: i64) -> String {
     let own = assets.node(guid).and_then(|own| down(own, &["values", "standard", "name"]));
     own.map(|own| own.text.trim().to_owned()).unwrap_or_default()
 }

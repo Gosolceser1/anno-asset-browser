@@ -253,6 +253,8 @@ pub struct Parts {
     pub left_out: Vec<LeftOut>,
     /// The .cfg files it is made of, without its people: `probes`.
     pub standing: Vec<Standing>,
+    /// The same, each once and with those of effects alone, by `Part::object`: whose timelines there are.
+    pub timed: Vec<(usize, String)>,
 }
 
 /// The parts of the file *cfg*.
@@ -283,6 +285,7 @@ pub fn whole(cfg: &str, around: &Around, wish: &Wish, game: &Game) -> Parts {
         wish_raised,
         around,
         placed: Vec::new(),
+        walked: HashSet::new(),
         acting: None,
         files: HashMap::new(),
         props: HashMap::new(),
@@ -349,6 +352,7 @@ pub fn together(all: Vec<Parts>) -> Parts {
         found.lamps.append(&mut own.lamps);
         found.unread_lamps += own.unread_lamps;
         found.standing.append(&mut own.standing);
+        found.timed.extend(own.timed.drain(..).map(|own| (object, own.1)));
         found.missing.append(&mut own.missing);
         found.not_drawn.append(&mut own.not_drawn);
         found.quiet += own.quiet;
@@ -476,6 +480,8 @@ struct Walk<'a> {
     whole: &'a str,
     /// Every file that was walked, where it stands, and how high the ground is there.
     placed: Vec<(String, Place, f64)>,
+    /// Those of `Parts::timed`.
+    walked: HashSet<String>,
     acting: Option<Acting>,
     game: &'a Game,
     wish: &'a Wish<'a>,
@@ -648,6 +654,7 @@ impl Walk<'_> {
     fn start(&mut self, cfg: &str) {
         (self.needs, self.found) = (Vec::new(), Parts::default());
         self.placed.clear();
+        self.walked.clear();
         let cfg = self.game.loaded_cfg(cfg);
         self.handed = match self.game.which {
             Which::Anno1800 => {
@@ -942,6 +949,9 @@ impl Walk<'_> {
         };
         self.found.missing.extend(file.missing.iter().cloned());
         self.found.tinted += file.crowd.tinted;
+        if self.acting.is_none() && self.walked.insert(cfg.into()) {
+            self.found.timed.push((0, cfg.into()));
+        }
         if self.acting.is_none() && !above.is_effect {
             self.placed.push((cfg.into(), above.place, above.ground.height));
             let (place, ground) = (above.place, above.ground.height);

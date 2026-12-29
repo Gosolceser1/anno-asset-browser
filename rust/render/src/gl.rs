@@ -45,6 +45,7 @@ pub const CULL_FACE: u32 = 0xB44;
 pub const CLOCKWISE: u32 = 0x900; // GL_CW
 pub const COUNTER_CLOCKWISE: u32 = 0x901;
 pub const DEPTH_TEST: u32 = 0xB71;
+pub const RASTERIZER_DISCARD: u32 = 0x8C89;
 pub const BLEND: u32 = 0xBE2;
 pub const TEXTURE_2D: u32 = 0xDE1;
 pub const TEXTURE_2D_SAMPLES: u32 = 0x9100;
