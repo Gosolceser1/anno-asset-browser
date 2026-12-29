@@ -44,6 +44,8 @@ pub struct Module {
     pub folder: Option<String>,
     /// Anno 1800: what an item can make of it, by number: `Owners::filled`.
     pub becomes: Vec<i64>,
+    /// It is not among those that are chosen to be built (`ConstructionOptions`): it is added once.
+    pub is_added: bool,
 }
 
 /// A building that has modules.
@@ -56,7 +58,8 @@ pub struct Owner {
     pub limits: HashMap<String, u32>,
     /// In the order of assets.xml: what is built for it, then what is added once.
     pub modules: Vec<Module>,
-    /// `ModuleBuildRadius`, as it stands there; its unit is not looked up. None: not said.
+    /// `ModuleBuildRadius`, in tiles, as it stands there; 0 sets none. How each game counts it:
+    /// `placement`. None: not said.
     pub radius: Option<f64>,
 }
 
@@ -142,7 +145,7 @@ fn module(assets: &mut Assets, guid: i64, part: &Part, game: &Game) -> Module {
         files.extend(pieces(&format!("{}/", folder.trim_end_matches('/')), game));
     }
     let (name, kind) = (name(assets, guid), kind.unwrap_or_default());
-    Module { guid, name, kind, looks, files, lost, folder, becomes: Vec::new() }
+    Module { guid, name, kind, looks, files, lost, folder, becomes: Vec::new(), is_added: false }
 }
 
 /// What items make of enclosures, in the order of the *text* of assets.xml, each once.
@@ -181,6 +184,7 @@ impl Owners {
             let Some(says) = owner.of(&mut assets, &line) else { continue };
             let mut seen = HashSet::new();
             let mut guids = numbers(says.child("constructionoptions"), "moduleguid");
+            let chosen: HashSet<i64> = guids.iter().copied().collect();
             let once = says.children.iter().filter(|own| own.name == "additionalmodule");
             guids.extend(once.filter_map(|own| own.text.trim().parse::<i64>().ok()));
             guids.extend(numbers(says.child("fertilizermoduledata"), "module"));
@@ -194,7 +198,7 @@ impl Owners {
                     own.becomes = becomes.remove(&guid).unwrap_or_default();
                     known.insert(guid, own);
                 }
-                modules.push(known[&guid].clone());
+                modules.push(Module { is_added: !chosen.contains(&guid), ..known[&guid].clone() });
             }
             if modules.is_empty() {
                 continue; // settings of the game that only have such a part

@@ -11,7 +11,7 @@ use anno_files::game::{Game, Which};
 use super::does::Does;
 use super::look::{Font, Letters, Theme};
 use super::part::{Kind, Part, Side};
-use super::{News, Reporter};
+use super::{News, Reporter, whole};
 use crate::naming;
 use crate::owned;
 use crate::shelf::Shelf;
@@ -34,26 +34,29 @@ pub type Told = Result<Option<Facts>, String>;
 /// Answers one after the other. Of all that were asked for meanwhile only the last one counts.
 /// The book of a game is read when it is needed first, and again when the game was read anew.
 pub fn reads(asked: &Receiver<Asked>, reporter: &Reporter) {
-    let mut books: HashMap<bool, (Arc<Shelf>, Result<Book, String>, Option<Hosts>)> =
-        HashMap::new();
+    type Own = (Arc<Shelf>, Result<Book, String>, Option<Hosts>, whole::Read);
+    let mut books: HashMap<bool, Own> = HashMap::new();
     while let Ok(first) = asked.recv() {
         let (shelf, file) = asked.try_iter().last().unwrap_or(first);
         let is_117 = shelf.which() == Which::Anno117;
         if books.get(&is_117).is_some_and(|own| !Arc::ptr_eq(&own.0, &shelf)) {
             books.remove(&is_117);
         }
-        let (_, book, hosts) = books.entry(is_117).or_insert_with(|| {
+        let (_, book, hosts, spots) = books.entry(is_117).or_insert_with(|| {
             let book = Book::read(&shelf.game);
             if let Ok(book) = &book {
                 naming::tells_homes(shelf.which(), book.homes());
             }
-            (shelf.clone(), book, None)
+            (shelf.clone(), book, None, None)
         });
         let told = book.as_ref().map_err(Clone::clone).map(|book| {
             let read = || Hosts::read(&shelf.catalogue, &shelf.game);
             let hosts = || hosts.get_or_insert_with(read).clone();
             let mut told = book.of(&file, &shelf.catalogue, hosts);
-            told.iter_mut().for_each(|own| owned::told_in(&shelf, &file, own));
+            told.iter_mut().for_each(|own| {
+                owned::told_in(&shelf, &file, own);
+                whole::told_in(&shelf, spots, own);
+            });
             told
         });
         reporter.tell(News::Facts(file, Box::new(told)));

@@ -7,6 +7,7 @@ use crate::program::Program;
 
 pub mod collisions;
 pub mod furling_1800;
+mod marks;
 pub mod ropes;
 mod rules_117;
 mod rules_1800;
@@ -14,6 +15,7 @@ pub mod sails_117;
 pub mod sails_1800;
 
 pub use collisions::{Kind, Shape};
+pub use marks::Marks;
 
 /// The wind of the session on one cloth: a wave that runs over the object, and gusts.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -78,6 +80,8 @@ pub struct Rules {
     /// The most simulations of one entry without <UniqueSimulation> 1.
     pub shared: usize,
     pub tears: Tears,
+    /// What the colours of its mesh say.
+    pub marks: Marks,
     /// A cloth that blows by itself does so only up to that damage of its object; above it, it blows in the weather.
     pub own_until: u8,
 }

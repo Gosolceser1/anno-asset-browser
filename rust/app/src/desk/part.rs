@@ -30,6 +30,9 @@ pub enum Kind {
     Radio(bool),
     /// Text that does something, in its colour; underlined always, or only under the mouse.
     Link(u32, bool),
+    /// A picture alone, one of several, and whether it is the open one; its name where there is no
+    /// picture.
+    Pick(bool),
     /// A picture with a name under it.
     Tile,
     /// A picture with its name and one more line under it.
@@ -248,6 +251,19 @@ impl Brush<'_> {
             Kind::Link(color, is_always) => {
                 let font = if is_always || is_near { Font::Link } else { Font::Usual };
                 return self.text(&part.text, place, font, color, Side::Left);
+            }
+            Kind::Pick(is_open) => {
+                let line = if is_open || is_near { theme.accent } else { theme.line };
+                self.frame(place, line, if is_open { theme.chosen } else { theme.panel });
+                if is_open {
+                    self.edge(inner(place, 1), line);
+                }
+                let Some(icon) = &part.icon else {
+                    let text =
+                        self.letters.cut_in(&part.text, place.right - place.left - 6, Font::Usual);
+                    return self.text(&text, place, Font::Usual, theme.soft, Side::Middle);
+                };
+                return icon.draw(self.device, place);
             }
             Kind::Tile => return self.tile(part, is_near),
             Kind::Card => {

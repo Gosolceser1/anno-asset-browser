@@ -9,6 +9,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Open issues](#open-issues)
 - [Viewer: timeline, sequence picker and states](#viewer-timeline-sequence-picker-and-states)
 - [Timelines of mounted files: the list, the length and the sounds (F31, F32, 2026-12-28)](#timelines-of-mounted-files-the-list-the-length-and-the-sounds-f31-f32-2026-12-28)
+- [When a building plays which animation (F43, 2026-12-28)](#when-a-building-plays-which-animation-f43-2026-12-28)
 - [Clips, skinning and skeletons](#clips-skinning-and-skeletons)
 - [Sequence conditions](#sequence-conditions)
 - [Feedback actors: who stands where](#feedback-actors-who-stands-where)
@@ -32,6 +33,8 @@ Inside a section, entries are in the order they were written; a later one can co
 
 ## Open issues
 
+- OPEN: what somebody of Anno 117 does whose .fc orders a sequence that the .cfg lacks (`hippodrome.cfg`: 155961 and 156054 without 100691457, 52033 without 2000; `roman_baths_01.cfg`: 106578 without
+  33588485; found by `files`). Here such a person plays the first looped sequence of the file; the exe was not read.
 - OPEN: which sequence the game starts on `giant_dromedary_01` (Anno 117) while it is on show: its files say 0, and with that the animal is not there. How an object that an asset puts on another one is started, both games. See "Timelines of mounted files".
 - OPEN, from "The engine's rule for joints a clip does not name (1800) (2026-12-20, fifteenth pass)": Anno 1800's baked pose table has one entry each 0.1 s and blends two; the viewer samples the keys at the exact moment instead. Solved since (2026-12-23 check): 117's rule, from its shipped animation.fx (`app/clip_pose.py`), and the Blender exports (sixteenth pass).
 - OPEN, from "Detached and carried objects, scrolling textures, parallax (2026-12-20, twenty-second pass)": nothing here was compared with a game screenshot.
@@ -110,6 +113,25 @@ User: the "Annoversary Rocket" (Anno 1800, asset 10293, `firework_platform_01.cf
   crane of `hippodrome_stage_1`, five people of `peregrini_ship`, the animal of `giant_dromedary_01`; two more effects on each of three festive carts.
 - CHECKED: the rocket lasts 24.111 s, its moving parts 0.674 s. With a timeline mounted, 88 of 856 objects of Anno 1800 last longer than their moving parts, 1 of 688 in Anno 117.
 - NOT KNOWN: how the games start an object that an asset puts on another (a gun on a ship); it plays as before.
+
+## When a building plays which animation (F43, 2026-12-28)
+
+The Animation box says behind the name of a sequence "at work" or "at rest", where the game itself changes between the two. Both games ask one thing: is the present
+productivity of the building above 0? Why it is not (no goods, a full store, nobody to work, paused) makes no difference to what it plays.
+
+- **Anno 1800** (job 106, `rust/files/src/states_1800.rs`): `work01` 3000 or `idle01` 1000, a shipyard with a ship that is begun `work03` 3002. Which three of the list
+  `SequenceIDs` they are is read in the exe (0x140d57191, 0x140d571e7), their names in datasets.xml, their numbers in assets.xml. So the two names that were typed in
+  `plays.rs` are gone. It holds for what can work and for the modules and work areas of such a building; not for those whose asset has `UpdateMeshSequence` 0
+  (the flour mill and the steelworks): they keep their sequence, and the mill stops its time instead (`PauseMeshSequence`).
+- CHECKED with all .cfg files (`a_building_that_works_plays_another_one`): 635 belong to something that can work, 345 of them have both sequences.
+- **Anno 117** (job 107, `People::at_work_117` in `rust/files/src/people/`): the event MeshFeedbackWork (Work Neutral 1, 251691777; for a .cfg without it Legacy Work 1, 3000) or
+  MeshFeedbackIdle (Neutral Idle 1, 100691457; else Legacy Idle 1, 1000). The exe counts these events by their place in datasets.xml (68 + works, 0x143725c5a), the .fc files by the
+  number there: whoever takes one for the other gets the event of something else. It holds for assets with the component of what produces (its number at 0x143725241), without
+  `UpdateMeshSequence` 0 and without `PauseMeshSequence` 1.
+- CHECKED with all .cfg files (`what_changes_at_work`): 490 belong to something that produces, 451 of them have a sequence for both.
+- NOT KNOWN in Anno 117: the other reasons for which a building does not work (0x143724df0, before its productivity) change nothing here, as the box only says when each is played.
+- That a building is shown at work when it is opened stays our choice: it has no workers and no goods to count.
+- NOT DONE: "a ship is begun" is not said in the box; the delay of 0 to 20 steps before the change; the mill standing still.
 
 ## Clips, skinning and skeletons
 
@@ -257,6 +279,7 @@ User: the "Annoversary Rocket" (Anno 1800, asset 10293, `firework_platform_01.cf
 - FIXED (rotation step constants in both games): `_turn` now reads `AcosScale = -2.0` from the installed exe (1800 `0x14550e200`, 117 `0x14632491c`) instead of the typed `2.0`, fixing rotation direction; `_rotation_step_quat` now reads `OscillationScale` from the exe (1800 `0x14550d4ac`, 117 `0x146323804` = `π/360`), rather than `π/180` (2x too large). `motion_delta` applies 117's position offset as a world translation on the target pose (engine target transform is world-space) while keeping 1800 (no PositionOffset tags) unchanged.
 - VERIFIED (ninth pass follow-up): installed 117 position offset `0x1423180d0` phase `+0x20`, speed `+0x2c`, PositionRotate `+0x30`; its Euler triple composition matches `rdm_skin._motion_offset` (SSE emulator at phases 0.3/pi/2/1.1/-0.4); spring `0x1423188f0` fields `+0x4c/50/54`, runtime prev position `+0x28..30`, phase `+0x34`; alignment mode 2 shortest-arc `0x142278020 -> 0x14a1979e0 -> 0x1422781a0` non-opposite q=(cross(B,c), B·c) with B=(1,0,0) matches `_align_quaternion_from_plus_x`, and the opposite-dot fallback axis (0,Bx,-By) gives `(0,1,0,0)` (both players; 1800 `0x141fb05df` same), replacing the wrong `(0,0,1,0)`.
 - Smoke: `rdm_skin._motion_constants()` reads all constants for both 1800 and 117; Python alignment/clock/rotation/spring checks pass; edited modules compile and import.
+- **confirmed 2026-12-28 (job 115, installed 117 exe raw `short`/`code`/`bytes`):** 117 `ANIMATION_TRANSFORM` runtime evaluator `0x14a471360` (stub `0x142317f70`, vtable `0x14556d770` slot 29) calls alignment `0x142318f60`; switch on config byte `+0x58` at `0x142318f7d`, table `0x142319ad8`: tags 5/6/7 = clock hour+minute/min/sec at `0x1423196da`/`0x14231981e`/`0x14231992f`, reading PC local time via `_time64` `0x144f4c2b4` + `_localtime64_s` `0x144f4cda8` (thunk `0x144f4d0f0`), angles `(h*30+m*0.5)°`, `m*6°`, `s*6°`, quaternion about +Z right-multiplied `q_own ⊗ (0,0,sin(-a/2),cos(a/2))`. Shipped 117 `.cfg` uses Alignment 5/6/7 **0** times (census 0/9000, 2/42, 3/81, 4/4); see `docs/anno117/engine/rendering/ANNO117-ANIMATION-MAP.md` Job 115. Anno 1800 clock rule proven separately in `docs/anno1800/engine/rendering/ANNO1800-ANIMATION-MAP.md` Job 115 (alignment 4/5/6, 48/47/2 files).
 
 ## Installed 117 feedback runtime and element readers; WaitForFading/FadingMode + SequenceEventID (2026-12-19/20, tenth pass)
 

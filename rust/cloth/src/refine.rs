@@ -12,9 +12,6 @@ use std::collections::{BTreeMap, BinaryHeap, HashMap};
 
 use crate::solver::Point;
 
-/// `TessellateEdges` ends there.
-const MOST: usize = 0xffff;
-
 pub type Edge = [u32; 2];
 
 /// Where something was before it was split: the number of a triangle, or of a rope.
@@ -35,6 +32,8 @@ pub struct Fine {
     /// The damage that each stands as a pin, and the most that the middle of an edge gets (`Tears`).
     pub tears: Vec<u8>,
     pub most: u32,
+    /// With so many vertices it ends (`Marks`).
+    pub room: usize,
     /// The vertex whose particle each one is.
     pub weld: Vec<u32>,
     pub anchors: Vec<u32>,
@@ -94,7 +93,7 @@ impl Fine {
             }
         }
         let mut halves: BTreeMap<Edge, u32> = BTreeMap::new();
-        while self.positions.len() < MOST {
+        while self.positions.len() < self.room {
             let Some(Waits { edge: own, about, .. }) = waiting.pop() else { break };
             let new = self.halfway(own, about.0);
             halves.insert(own, new);

@@ -20,6 +20,7 @@
 - [Which sides of a material are drawn (Claude, 2026-12-27, PROVEN)](#which-sides-of-a-material-are-drawn-claude-2026-12-27-proven)
 - [12. MT_SHADER / CShaderManager (installed exe, 2026-12-27, job 115)](#12-mt_shader--cshadermanager-installed-exe-2026-12-27-job-115)
 - [13. MT_DECAL / terrain: terrain-baked decals (ShaderID 2, decal_terrain.fx), installed exe + shipped data (job 94, 2026-12-27)](#13-mt_decal--terrain-terrain-baked-decals-shaderid-2-decal_terrainfx-installed-exe--shipped-data-job-94-2026-12-27)
+- [Job 113 (Anno 117, 2026-12-28, installed exe raw `short`/`code`/`bytes`/`about` + shipped `misc.fx`): the build grid pass (BuildGrid/BuildGridInactive) and GridHighlight — PROVEN unless marked](#job-113-anno-117-2026-12-28-installed-exe-raw-shortcodebytesabout--shipped-miscfx-the-build-grid-pass-buildgridbuildgridinactive-and-gridhighlight--proven-unless-marked)
 <!-- contents: end -->
 
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/06-SHADERS.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
@@ -947,6 +948,12 @@ All PROVEN in the installed `Anno117.exe` and the shipped `ghost.fx`, unless a l
 - **Which kind**: 0x1424bbd80 without a running state (flags = record +0x38: bit 19 -> 0xF, the model itself is not drawn),
   0x1424bb7b0 with one (2 being built: a plan 0x10, else 1 in 0xFFFFFFFF; 3: a plan 0xF that fades; 7: 0xE).
 - **Colour of a placed plan**: 0xFFFFFFFF, written by 0x142f53861 and 0x142f53869; bit 19 by 0x142f5382f. BlueprintColor of
+  asset 140577 belongs to the mesh graphs (reader 0x142aa17c0). **Correction 2026-12-28 (job 111, raw `code`):** `0x142f5382f`
+  only loads the constant `80000h`; the actual bit-19 selector is `b[arg1+0x14] != 0` -> `0x142f5384a mov [rbp-48h],esi`
+  (record base `rbp-0x80`, flags at record `+0x38`), plus bit31 `0x80000000` ORed at `0x142f539bf` when `b[arg1+4]!=0`
+  (colour path BlueprintColor `0x142f5388d..0x142f539c9`); `0x142f53861` writes qword `-1` to record `+0x2C..+0x33` and
+  `0x142f53869` dword `-1` to record `+0x34`. **Old "bit 19 by 0x142f5382f" is WRONG in detail; confirmed with this
+  correction.**
   asset 140577 belongs to the mesh graphs (reader 0x142aa17c0).
 - **How long** (reader 0x1429afa90 of Mesh, milliseconds): state 2 gets ConstructionEffectDuration (+0x28, usual 600;
   read at 0x14375f4f4, sent at 0x14375f5d7), state 7, the upgrade, ChangeGUIDEffectDuration (+0x40, usual 850; read at
@@ -975,6 +982,11 @@ All PROVEN in the installed `Anno117.exe` and the shipped `ghost.fx`, unless a l
 - Viewer: the same files as in ANNO1800-MATERIALS-SHADERS-MAP.md, and the same is missing.
 
 ### Job 111 (Anno 117), own piece (b): shader path, constants, writers and formulas of blueprint and ghost looks (re-read 2026-12-28, installed exe raw `short`/`code` + shipped shaders extracted today)
+
+confirmed 2026-12-28 by `checks`, read again in the shipped `ghost.fx` and `functions.fxh` of Anno 117: `psDiffuse`, `psGhostLines` with
+(true, false, 6.0, 0.0, 0.25), `GhostFlash`, `ConstructionDeform`, the two state blocks (the body writes no depth here, in Anno 1800 it
+does); in the exe the white colour and bit 19 (0x142f5382f to 0x142f53869). NOT read again: the writer 0x14257aff0, `psGhostSolid`.
+WRONG, 2026-12-28: `rust/files/src/plans.rs` does not read the tags of Anno 1800 for Anno 117; it reads the white from 0x142f53869.
 
 **Re-read of the 2026-12-26 section above:** the technique list 0..24 (`ghost.fx`), kind->techniques `0x14257adb0`, the
 kind rules of `0x1424bbd80`/`0x1424bb7b0`, the 0xFFFFFFFF plan colour, the durations, the line thresholds and the
@@ -1061,6 +1073,15 @@ kind rules of `0x1424bbd80`/`0x1424bb7b0`, the 0xFFFFFFFF plan colour, the durat
   157-163). `blueprintfill.png`/`blueprinthatching.png`: loaded in generic shader-resource loader `0x1425634e0`
   (2910 B, loads `constants.fxh`, `noise_tex_3_16.png`, etc.; raw `short` checked); no string of `ghost.fx` or its
   includes uses them (old note line 974 confirmed; their consumer remains UNKNOWN).
+- **Building-site deform in `vsGhost` (`VS_GHOST_CONSTRUCT_DEFORM`, used by `GhostConstructionSolid` and
+  `BluePrintConstruction`; PROVEN shipped source 117 `ghost.fx` `ConstructionDeform` + `TriangleWave` in
+  `functions.fxh` today):** if `flags & 1` after world transform:
+  - `extents = GhostParam1.xyz`; `rawGradient = saturate((positionWS.y - GhostParam2.w) / (extents.y * 1.8))`;
+  - if `positionWS.y > GhostParam2.w`: `time = saturate(GetCurrGhostTime(i) * 2.0)`;
+    `strength = 0.25 + max(max(extents.x, extents.z), extents.y) * 0.25`;
+    `TriangleWave(x) = abs(frac(x - 0.5) * 2 - 1)` (verified in 117 `functions.fxh` line 1096);
+    `positionWS.y -= Pow2(TriangleWave(time)) * 0.4 * strength * rawGradient` (same as `AbsPow(...,2.0)` in 1800).
+  - Dip maximum `0.4 * strength * rawGradient` at `t = 0.25`, zero at `t >= 0.5`; no XZ wobble (commented out).
 - **Technique order and kinds (confirmed raw):** technique list order in `0x14250a960` (297 B, only caller
   `0x1422aeb90`): calls `0x14250aa90` for ids 6,0,1,7,5,8,9,10,12,11,14,15,16,18,20,19,21,22,2,23,24 (Ghost
   Transparent; 18 BluePrintBody, 20 BluePrintLines, 19 BluePrintConstruction, 21 BluePrintLinesConstruction).
@@ -1070,6 +1091,163 @@ kind rules of `0x1424bbd80`/`0x1424bb7b0`, the 0xFFFFFFFF plan colour, the durat
 - **UNKNOWN (b):** consumer of `blueprintfill`/`blueprinthatching`; exact meaning of each GhostParam3.y high bit
   beyond the shader getters; whether the `.fxo` of BluePrintBody differs from source; the small remainder of the
   2745-byte writer's box rotation not written out term by term (own `short` only partially read).
+
+### Job 111 (Anno 117), letters (a) and (c): state flags, placing ghost, building site (2026-12-28, installed `Anno117.exe` raw `code`/`short`/`about` + shipped `assets.xml`/`ghost.fx`; subagent 111A + own raw checks)
+
+confirmed 2026-12-28 by `checks`, read again in today's exe: the usual state 0x47 (0x14337a0aa), 0x66 for a blueprint (0x1431516ff to
+0x14315170d), bit 5 to bit 19 of the draw record (0x14375b2e2 to 0x14375b347), bit 3 to bit 17 (0x14375b28f to 0x14375b2a1), the kinds 15
+(0x1424bbda2 to 0x1424bbdb0) and 16 (0x1424bb871 to 0x1424bb87b), the usual 600 ms.
+To be read rightly: "skipped for blueprints" (0x14375f5e3) is only what follows it, the effect of a .cfg and the light of the grid. The
+wobble of the model is sent before it (0x14375f5d7), so a blueprint that is placed wobbles too, as in Anno 1800.
+NOT read again: the monuments, the preview's own look (UNKNOWN in the text as well).
+
+#### (a) Which flag/state marks a blueprint and a placing ghost, who sets it
+
+- **State word `CGameObject +0xB4` ("StateBits"), 32-bit bitmask (PROVEN raw):** `CGameObject::Create 0x14337a010` sets
+  default `0x14337a0aa C7 81 B4 00 00 00 47 00 00 00 mov dword [rcx+0B4h],47h` = **0x47** (GameLogic 1 | Visible 2 |
+  BuildBlockPrediction 4 | AllowSelectable 64); `0x14337a1c0 41 89 85 B4 00 00 00` stores arg10 initial StateBits
+  passed from factory `0x14e35edf0` (thunk `0x14306c600`) -> `0x14e35e1d0` -> `0x14e92ad90`. `CGameObject::ChangeState
+  0x14337f830` reads old `[rsi+0B4h]` at `0x14337f8b9 44 8B BE B4 00 00 00` and stores new at `0x14337f8c0 89 9E B4 00 00
+  00`; if old had bit 5 (`0x20`) and new has not (`0x14337fa48 test r15b,20h`), it fires
+  `BlueprintStateChangedEvent` (`0x14572f768`); `Obj::Destruct 0x143380230` fires the same for destroyed objects with bit5
+  set and bit0 clear. Bit meanings registered for scripts in `0x144064d00` (`STATE_*` names via `0x1415e8ec0`):
+  GameLogic=1, Visible=2, BuildBlockPrediction=4, **BuildMode=8**, Transit=16, **Blueprint=32 (0x20)**,
+  AllowSelectable=64, TemporaryDisabled=128; composites `STATE_DEFAULT=71` (0x47, `0x14406558f`),
+  `STATE_DEFAULT_BLUEPRINT=102` (0x66, `0x14406550c/522`), `STATE_ALL=127` (`0x14406560d`); saved as string
+  `"StateBits"` by serializer `0x14337c220` (`0x1403f78e0` at `0x14337cb44`, 9 bytes; both save/load).
+  *Viewer:* not used (no Rust code reads `+0xB4`). *Finds again:* `"StateBits"` `0x145730170`, `"STATE_BLUEPRINT"`
+  `0x1457b18c8`, `"STATE_BUILDMODE"` `0x1457b1950`, bytes `C7 81 B4 00 00 00 47 00 00 00`, `89 9E B4 00 00 00`.
+- **Blueprint (`+0xB4` bit 5 = 0x20):** `CBuildModeManager::BuildGameObject 0x143150c30` sets state **0x66** for a blueprint
+  else **0x47**: `0x1431516ff B9 66 00 00 00 mov ecx,66h`; `0x143151704 41 B8 47 00 00 00 mov r8d,47h`; `0x14315170a 40 84
+  FF test dil,dil`; `0x14315170d 44 0F 45 C1 cmovne r8d,ecx` (our raw `code` read at `0x1431516f7..718`); flag source
+  `0x14314ad40` builds arg8 = `((arg4^1)+1)<<5 | arg5 | 0x80` (`0x14314ae97..ed2`, call `0x14314aeff`), so arg4=1 ->
+  **0x20** (blueprint), arg4=0 -> 0x40 (bit6 blocks blueprint); "auto blueprint" may set the local flag when arg8 bit6 is
+  clear after cost check (`0x1431514ce..157f`, log string `"auto blueprint"` `0x14570bcc8`). Blueprint creation fires
+  `BlueprintBuiltEvent` (`0x14570bcf8`) at `0x143151948`. *Meaning:* a placed blueprint object is created with
+  `Visible|BuildBlockPrediction|Blueprint|AllowSelectable` (0x66) instead of 0x47. *Viewer:* not used. *Finds again:*
+  bytes `B9 66 00 00 00 41 B8 47 00 00 00 40 84 FF 44 0F 45 C1`.
+- **Render-record flag for blueprint:** `0x14375b1c0(hostNode, *flags, *colour1, *colour2)` (called from record builder
+  `0x15006e7c0` at `0x15006e8db`): `0x14375b2e2 8B 88 B4 00 00 00 mov ecx,[rax+0B4h]`; `0x14375b2e8 C1 E9 05 shr ecx,5`;
+  `0x14375b2eb F6 C1 01 test cl,1`; `0x14375b2ee 75 53 jne 0x14375b343`; `0x14375b343 0F BA EA 13 bts edx,13h`; `0x14375b347
+  89 17 mov [rdi],edx` -> **draw record `+0x38` bit 19 = 0x80000**. Scene-node record copied at `0x1424abe00` (conditions
+  `+0x3C`, flags `+0x38`). What it does: `0x1424b4110` passes the record to `0x1424bbd80` (no running visual state) /
+  `0x1424bb7b0` (with a visual state):
+  - no visual state: test bit19 at `0x1424bbda6 jae 0x1424bbdba`; `0x1424bbdb0 41 C6 41 6C 0F mov byte [r9+6Ch],0Fh` ->
+    ghost **kind 15** (BluePrintBody 18 + BluePrintLines 20 from `0x14257adb0`);
+  - visual state 2: `0x1424bb871 41 F7 40 38 00 00 08 00 test dword [r8+38h],80000h`; `0x1424bb87b b[arg1+0x6C]=16`
+    (BluePrintConstruction 19 + BluePrintLinesConstruction 21);
+  - visual state 3: `0x1424bb8af test [r8+38h],80000h` -> `0x1424bb8cf C6 43 6C 0F mov byte [rbx+6Ch],0Fh` + alpha of
+    both colours times `(1 - t)` (`0x1424bb904/0x1424bb932`). *Viewer:* not used in Rust today. *Finds again:* bytes above
+    and kinds `41 C6 41 6C 0F` / `C6 43 6C 0E` (kind 14 on state 7).
+- **Placing ghost (`+0xB4` bit 3 = 0x08, `STATE_BUILDMODE`):** preview object `0x143505b00` (called from ghost validation
+  `0x143502da0`/`0x143505080`, `0x14351b640`) creates with StateBits **8** (`0x143505e39 C7 44 24 38 08 00 00 00 mov
+  dword [rsp+38h],8`; `0x143505e68 call 0x14306c600`), show/hide via state 8 or 10 (`0x143506168 8D 14 55 08 00 00 00 lea
+  edx,[rdx*2+8h]`, `0x143506175 call 0x14337f830`; 10 = Visible+BuildMode); placement finalization / pipette `0x14351b640`
+  creates objects with **0x0A** (`0x14351becd C7 44 24 38 0A 00 00 00`; `0x14351befd call 0x14306c600`). The placing object is
+  `rdgs::CBuildModeObject` (vtable `0x145740910`, building id `+8`, direction `+0x28/+0x29` set by `0x1434fd070`, job 42 not
+  re-read here). *Render-record flag:* `0x14375b28f 8B 88 B4 00 00 00 mov ecx,[rax+0B4h]`; `0x14375b295 C1 E9 03 shr
+  ecx,3`; `0x14375b298 F6 C1 01 test cl,1`; `0x14375b29b 74 06 je`; `0x14375b29d 0F BA EA 11 bts edx,11h`; `0x14375b2a1 89
+  17 mov [rdi],edx` -> **draw record `+0x38` bit 17 = 0x20000**.
+- **What record flag 0x20000 does:** `0x1424b4418..0x1424b4451` tests `record+0x38 & 0x221A7FA0` (bits
+  {5,7,8,9,10,11,12,13,14,17,19,20,25,29}) and ORs **`[node+0x118] |= 0x40`** (`0x1424b4451 83 8F 18 01 00 00 40 or
+  dword [rdi+118h],40h`; same at `0x1424b448a` during a visual-state change) -> the object is drawn through the dynamic
+  "drawn anew" path (`0x14a4b0493 -> 0x1424adcf0 -> 0x1424b45f0`). Note `0x1424bbd80` has **no branch on 0x20000**; kind 0
+  (`GhostSolid` + `GhostLines`) is selected only when record bit 7 (`0x80`) is set (`0x1424bbd8e` tests sign of byte
+  `+0x38`; `0x1424bbd90/98` sets kind 0), and record bit 7 is emitted at `0x14375b275..b2b9` from scene/config byte
+  `+0x2D & 2`. **UNKNOWN (a):** exact ghost.fx look a BuildMode preview object gets (StateBits bit3 -> record flag 0x20000
+  is proven, but kind/record-bit-7 path for it and ghost-manager `0x142579b80`/`0x14257aff0` constant path not traced);
+  exact instruction upgrading a finished monument phase to `UpgradeTarget`.
+- **Old leads marked:** `0x1424bbd80` bit19->0xF and `0x1424bb7b0` running-state kinds 2/3/7 -> 0x10/0xF/0xE confirmed raw
+  at `0x1424bbda6/bb0`, `0x1424bb871/87b`, `0x1424bb8af/8cf`, `0x1424bb898/89e`, `0x1424bbd12/d14`; `0x1424c13b0
+  SPLAT_MAP_ENABLED` rule not re-read (lead); old `0x142f5382f` wording corrected above.
+
+#### (c) What a building site shows while it is built (models, sequence, order)
+
+- **Ordinary buildings have no separate site asset/model:** the building's own `.cfg` model is drawn; no scaffold asset
+  is spawned. `DelayedConstruction` exists only on 3 RepairCrane assets (38383, 41581, 179571; templates.xml line 6945,
+  default `ConstructionDelay 60000`, reader `0x14cdfdae0` -> block `+0x10`), runtime not traced (UNKNOWN).
+- **Construction effect start:** Mesh component (403) `0x14375f470` (via `0x14375f350(mesh,0)`, called from `0x143387d90` at
+  `0x143387ddc`, `0x143655a00` at `0x143655b6d`, `0x14e936b90` at `0x14e936d57`, `0x142d16300` with arg2=0):
+  - duration from Mesh `+0x28` **ConstructionEffectDuration** (`0x14375f4e9 je 0x14375f4f4` -> `0x14375f4f4 48 83 C0 28 add
+    rax,28h`; properties.xml line 2376 default **600 ms**; reader `0x1429afa90`; 131 assets set 0 — PositionMarkers and 2
+    quest objects); scale from Mesh `+0x50` **ConstructionEffectScale** (properties.xml line 2380 default 1);
+  - `0x14375f5d7 E8 C4 4D B7 FE call 0x1422d43a0` -> thunk to protected `0x14a27b610(world, thread, objectId, lowbits 2,
+    transform, duration, arg4, 0xFFFFFFFF)` sends the model construction effect (body protected; old note calls it visual
+    state 2);
+  - **skipped for blueprints:** `0x14375f5e3 8B 87 B4 00 00 00 mov eax,[rdi+0B4h]; C1 E8 05 shr eax,5; A8 01 test al,1;
+    0x14375f5ee 0F 85 ... jne 0x14375f914` (our raw `short` at `0x14375f5ee`);
+  - optional `ConstructionEffectCfg` (Mesh `+0x48`) spawn `0x14375f743 call 0x1422d1c80` -> protected `0x14a259670` is
+    reached only if Mesh `+0x48` present and non-empty (`0x14375f604`: `q[v2+0x48]` non-null, `w[...] != 0`); **0 shipped
+    assets set `ConstructionEffectCfg`** (0 in assets/templates/properties; definition only), so shipped buildings take only
+    the state effect; that block would resolve a sequence ID via `0x1547fdb80(0x146c657b4)` (`0x14375f6d3`; bytes at
+    `0x146c657b4`: `00 00 00 01 1c 00 00 01 01 00 00 01 00 00 80 3f`; protected builder). Grid highlight `0x14375f74c`
+    needs Mesh `+0x56` `GridHighlightEffect`; only 1 shipped asset sets it (113762 FishShoal Kraken; no building).
+- **What is drawn while building** (running-state record `state`: id `+0x18`, start `+0x1C`, length `+0x2C`; reader
+  `0x1424bb7b0`): `t = clamp((float(i[0x14746f0c8]+0x320) - float(i[state+0x1C])) / float(u32(i[state+0x2C])), 0, 1)`
+  (`0x1424bb82f..843`; range 0..1). State **2 (being built):** if not blueprint (bit19 clear) and `b[hostcfg+0x193] & 1`
+  (`0x1424bb898`), ghost **kind 1** (`0x1424bb89e C6 43 6C 01`), colour2 = 0xFFFFFFFF (`0x1424bb8a2 i[arg3+34h] = -1`),
+  techniques {2 `ConstructionSolid`, 3 `ConstructionShadow`} from `0x14257adb0`; if blueprint bit19 -> kind 16
+  {19 BluePrintConstruction, 21 BluePrintLinesConstruction}. If `+0x193` bit0 clear -> no ghost effect (kind stays 21);
+  old note says `0x1424c13b0` clears it for materials with `SPLAT_MAP_ENABLED 1` (INFERRED, not re-read today). State **7
+  (upgrade/ChangeGUID):** `0x1424bbd12` tests `+0x193 & 1` -> `0x1424bbd14 C6 43 6C 0E mov byte [rbx+6Ch],0Eh` = **kind
+  14** {16 Upgrade, 17 UpgradeShadow}; duration Mesh `+0x40` **ChangeGUIDEffectDuration** (`0x14375f950` reads
+  `q[r1+0x40]` at `0x14375f977`; properties.xml line 2379 default **850 ms**; send at `0x14375fa4d` from old note, not
+  re-read). Other state looks: state 3 kind 15 alpha fade `(1-t)`; state 4 kind 10 {7}; states 5/6 collapse kind 11/12
+  (`b[arg1+0x88]&0x7f00` selects; `0x1424bba0b`); state 10 kind 18 moving highlight (`0x1424bbd1f`). Kind->techniques
+  pairs from `0x14257adb0`: 0->{0,1}, 1->{2,3}, 2->none, 3->{5}, 4->{8}, 5->{9}, 6->{10}, 7->{11}, 8->{12}, 9->{6},
+  10->{7}, 11/12->{13}, 13->{14,15}, 14->{16,17}, 15->{18,20}, 16->{19,21}, 17->{22}, 18->{23}, 19->{24}, >19 none. The
+  vertex shader wobble for the being-built look is `ConstructionDeform` in own (b) above.
+- **Sequence while building:** no special construction animation sequence shipped. Mesh/DefaultSequence is applied by
+  protected `0x150091830` (INFERRED; default Neutral Idle 1 = **100691457** from properties.xml DefaultValues Mesh/
+  DefaultSequence); FeedbackController 399 picks event 68 (working=0 -> 100691457 "Neutral Idle 1") or 69 (working=1 ->
+  251691777 "Work Neutral 1") with working test `Factory7+0x1C8 > 0` (job 107); an under-construction production building
+  therefore plays Neutral Idle 1 (or its `DefaultFeedbackSequence` override) until it works.
+- **Order:** object created with StateBits (blueprint 0x66 or normal 0x47; placement finalization 0x0A) -> if not blueprint
+  and it becomes GameLogic, construction effect starts (state 2 / kind 1 for 600 ms default, model wobbles by
+  `ConstructionDeform` in `ghost.fx`) -> normal draw; upgrade uses state 7 / kind 14 for 850 ms default.
+- **Monument "building sites" (the real shipped construction sites):** 11 Monument assets, all with
+  `Object/Variations/Filename` -> stage `.cfg`; stage cfgs contain hundreds of FILE entries (props/scaffolding/decor stage
+  models) and exactly two SEQUENCE blocks: **100691457 "Neutral Idle 1"** and **251691777 "Work Neutral 1"** (Speed 1,
+  Looped 1, EffectRestartOffset 0, one TrackElement Type 2, Start 0, End 600, Condition 32 for Idle / 64 for Work):
+  - Colosseum: `36908` "Monument Colosseum Phase 0" (PhaseNumber 2, MicrophaseCount 30, UpgradeTarget `36911`,
+    `coliseum_stage_0.cfg`, 3 MODEL/471 FILE/2 SEQ) -> `36911` Phase 1 (30, ->`36912`, `coliseum_stage_1.cfg`, 2/283/2) ->
+    `36912` Phase 2 (30, ->`3621`, `coliseum_stage_2.cfg`, 3/180/2) -> `3621` "Wonder Roman Colosseum"
+    (`MonumentEventBuilding`, `coliseum_*.cfg`, `HasMeshFeedback=1`, `DefaultFeedbackSequence=Work`).
+  - Campaign Colosseum: `97847` Phase 0 (30, ->97848) -> `97848` Phase 1 (30, ->97849) -> `97849` Phase 2 (30, ->3621);
+    `97850` "Phase 1.5 Collapsed" (PhaseNumber 3, MicrophaseCount 5, UpgradeTarget 97849, `coliseum_ruins_02.cfg`).
+  - Hippodrome: `153790` Phase 0 (30, ->153791, `hippodrome_stage_0.cfg`, 2/344/2) -> `153791` (40, ->153792) -> `153792`
+    (50, ->153793) -> `153793` (60, ->152714) -> `152714` "Wonder Roman Hippodrome" (`HippodromeBuilding`,
+    `hippodrome.cfg`, `HasMeshFeedback=1`).
+  - `CPropertyMonument` reader `0x14270c910` stores PhaseNumber `+0x10`, UpgradeTarget `+0x18`, MicrophaseCount `+0x20`
+    (block via property 347 getter `0x14c4eed50` / `0x1429f5c10`); each phase asset is a Factory (e.g. 36908 `FactoryBase`:
+    inputs 5x2174 / 10x2178 / 5x2171 per cycle, storage 150/300/150, `CycleTime 60`) ticked by Factory7 `0x143717df0`.
+    On production finish `CPropertyMonument::OnProductionFinish 0x1436072e0` (called from `0x143720470` at
+    `0x1437210c0`): `0x143607309 FF 43 20 inc dword [rbx+20h]` (`FinishedMicrophases`); `0x14360732e call 0x1429f5c10 ->
+    0x14c4eed50` gets property 347 block; `0x14360733f mov ecx,[rax+20h]`; `0x143607342 39 4B 20 cmp [rbx+20h],ecx`;
+    `0x143607345 7C 53 jl 0x14360739a`; at completion sets InfoLayer icon **2001768 "MonumentFinalizable"** (`0x14ff9df30`
+    call at `0x14360736d`, assets.xml line 1451272) and calls `0x143608d90` (`0x143607395`); at count == MicrophaseCount
+    builds/fires `MonumentConstructionUpdateEvent` (`0x1457465c8`) at `0x1436074da`. When the phase asset changes, handler
+    `0x1436062b0` (state 4) resets `FinishedMicrophases = 0` (`0x143606395`/`0x14360668b`), clears the InfoLayer icon
+    (`0x14fcb5050`), fires the same event. Order: stage 0 cfg -> (30/40/... production cycles + player finalizes completed
+    phase) -> stage 1 -> stage 2 -> (stage 3) -> finished asset; each newly placed/upgraded object also runs the ordinary
+    600 ms construction effect and the next-phase change runs the 850 ms upgrade effect; sequence plays idle 100691457 or
+    work 251691777 by FeedbackController.
+- **Old leads checked:** `ConstructionEffectDuration +0x28 read 0x14375f4f4, sent 0x14375f5d7` confirmed raw; `+0x40 read
+  in 0x14375f950 at 0x14375f977` confirmed, send at `0x14375fa4d` not re-read (INFERRED); `+0x193 & 1` tests confirmed at
+  `0x1424bb898`/`0x1424bbd12`; `0x1424c13b0 SPLAT_MAP_ENABLED` and shader-number `0x14257aff0` not re-read here (b
+  above).
+- **UNKNOWN (c):** protected bodies `0x14a27b610`, `0x14a259670`, `0x1547fdb80`, `0x150091830` (sequence on show,
+  INFERRED); which look BuildMode preview gets (see (a)); exact instruction upgrading a finished monument phase to
+  `UpgradeTarget`; `DelayedConstruction` runtime; whether stage cfg FILE entries contain scaffolding models beyond counts;
+  type-2 TrackElement Condition 32/64 semantics (job 101 notes).
+- **Viewer use today (a)/(c):** none of StateBits `+0xB4`, record flags bits 17/19, ghost kinds `+0x6C`, Monument stage
+  chains/microphases are read in Rust; `rust/files/src/plans.rs` reads plan colour/edge constants/durations and
+  `rust/render/src/planned.rs` has own `u_plan` looks Plan/PlanComes/Built/Upgraded shaders (`ConstructionDeform` in
+  `scene.vert`); `rust/app/src/planned.rs:177` logs NOT DRAWN blueprint noise. **Finds again:** strings `StateBits`,
+  `STATE_BLUEPRINT`, `STATE_BUILDMODE`, `BlueprintStateChangedEvent`, `BlueprintBuiltEvent`, `auto blueprint`,
+  `MonumentConstructionUpdateEvent`; bytes listed above; property names `ConstructionEffectDuration`,
+  `ConstructionEffectScale`, `ChangeGUIDEffectDuration`, `ConstructionEffectCfg`, `GridHighlightEffect`,
+  `MicrophaseCount`/`PhaseNumber`/`UpgradeTarget`.
 
 ## Which sides of a material are drawn (Claude, 2026-12-27, PROVEN)
 
@@ -1343,3 +1521,48 @@ Examples (all `<Common [TerrainDecal]>`, ShaderID 2):
 - **Not traced below threshold:** how each `TerrainBaking*` RTT target is copied/compressed into the `cBaked*TexArray` slices (`0x1423f73e0` calls context slots 11/12 and `vt47`; final copy/compress scheduling UNKNOWN), exact DXGI format enums in `0x1423f8470` (`s_334..`, shader comments call `Color1` signed/SNORM and `cNormalFromHeightDstTex` rgba8), why two grid slots `+0x48/+0x50` are queried (`arg2` 1 and 0), what `item+0x54` means in the sort, how `baker+0x298` key index is assigned beyond the plain code read, and whether `CDecalManager` also submits live render objects for the 146 ShaderID 2 decals (its only material is `decal_pbr.fx`; config placement 0x14a4d3050 is protected).
 - **Count not computed:** number of the 146 materials with `HEIGHT_MAP_ENABLED=1` (global census includes all model materials); `.cfg` value distributions above are complete for the 146 per `anno_research both about`. `TDB_BAKE_ICE_SNOW` (4) has no writer in the reader read here.
 - **Not cross-checked:** Anno 1800 terrain baking was not touched (separate game/exe; no rule reused).
+
+## Job 113 (Anno 117, 2026-12-28, installed exe raw `short`/`code`/`bytes`/`about` + shipped `misc.fx`): the build grid pass (BuildGrid/BuildGridInactive) and GridHighlight — PROVEN unless marked
+
+confirmed 2026-12-28 by `checks`, read again in today's exe: the two float4 of a grid (0x14261c12c to 0x14261c175), gamma 2.2
+(0x1426202c6 to 0x142620354, 0x14262050c to 0x142620532), both thicknesses / 1080 and `cIsDiagonal` (0x14262055d to 0x142620583), 2864
+bytes (0x142620673), side * side * 4 points (0x142620778), the colours of the styles from asset 140577 (0x1434f31e3, 0x1434f3334,
+0x1434f33a1), the darkening 0.4 (0x14ae666be) while a grid is there and else 1 (0x1425bb0a3 to 0x1425bb0dc); in the shipped `misc.fx`
+of Anno 117: `vsBuildGrid` with its neighbours, which edges are drawn, `psBuildGrid`, the state block `sbBuildGrid`. A border stands here
+also between two tiles of different style, in Anno 1800 only at the edge of the circle. The thickness counts in clip space here too:
+what 3.0 and 1.0 mean in pixels stands at job 112, but for Anno 117 no default of the record is known. NOT read again: when the grid
+is sent (0x1434f70d0), the picture of each style (0x1422f0230), the format of the tile texture, and all of GridHighlight.
+
+**Lead checked (2026-12-28).** Plan *Known* "account setting BuildGrid (asset 21334) read at 0x143abc180" → **WRONG, 2026-12-28**: in Anno 117 `0x143abc180` (4850 B; called at `0x143ace419` inside the startup VM/Lua registration `0x143acd230`) is a VM binding/registration function; there is no `[r15+0x3e]` store and the renderer never reads the setting. It binds the name `BuildGrid` (string 0x1455838f8) to script/VM index 14 (`mov ecx,0Eh; mov [rbp+38h],cx; lea r8,[rbp+38h]; lea rdx,[0x1455838f8 "BuildGrid"]; call 0x143ae8a90` at `0x143abca15..`); same class: `BuildGridDisplay` 0x1439eb4a0, `BuildGridEnabled` 0x144430420, `DefaultBuildGridEnabled` 0x144402140. Shipped: `assets.xml` line 1483421 asset 21334 "AccountSettings" > Settings > `BuildGrid` (template AccountSettingInt); `datasets.xml` line 23888. Whether game scripts suppress grid render objects when the setting is off is script-side → **UNKNOWN** (no C++ literal read; only `0x143abc180` takes the string). **Job 104 lead "straight and slanted grid"** confirmed in this pass: grid record byte `+0x18` = `cIsDiagonal` (cb +0xB20) selects the drawn border edges (`misc.fx:840`: `!cIsDiagonal` draws edge i=1, `cIsDiagonal` draws i=0 and i=2); which of the build-mode object's two grids (+0x448/+0x44c) is straight or slanted is still **UNKNOWN**. **Viewer use: not used today** (no reference to `misc.fx`, `BuildGrid`, `cbMiscBuildGrids`, `GridHighlight` in `rust/`).
+
+### (a) Entry, passes, when it runs, place among passes
+
+- **Manager.** `MT_MISC` (manager id 34 of the 49-entry manager array at `engine+0x90`, engine global `0x14746f0c8`): global pointer **`0x1472e72c0`**, class vtable **`0x1455984e8`** (29 slots), factory `0x142590e70` → ctor `0x14ae665a0` (sets `q[0x1472e72c0]` at `0x14ae6677e`). Init slot +0x18 = `0x142591200` (4732 B; creates effects/buffers); per-frame update slot +0x60 (index 12) = `0x142592640`; slot 27 (+0xd8) = `0x142593620` (creates the 7520-byte per-pass shader-binding object, vtable `0x145595a38`). *What it does:* owns the misc effects (`misc_fx` at +0xe8, `misc_arrow.fx` at +0xc0), `BuildGridVB` (+0x1b8), `BuildGridStagingTex` (+0x1c0), `ScreenDarkeningFactor` float (+0x1b0, default 0.4f at `0x14ae666be`, bytes `c7 81 b0 01 00 00 cd cc cc 3e`), lists `+0x200` styles, `+0x218` active grids, `+0x230` inactive grids, `+0xf0` GridHighlight records. *Viewer:* not used. *Finds again:* string `"MT_MISC"` 0x145567458 / label table 0x1455cf9b0, vtable 0x1455984e8, global 0x1472e72c0.
+- **Pass registration:** `0x1422aca10` (called from `0x1422b6310` at `0x1422b6d81`) registers at `0x1422ade0d` (call `0x1422b5170`): **pass id 5**, MT slot 0x22 = 34, name **"Misc (Arrows etc.)"** (string 0x1455660f0), thunk **`0x1422aec50`** (bytes `e9 bb df 36 00` = jmp `0x14261cc10`), flags 0. Companion pass 4 "Opaque Arrows (e.g. under-water)" (name 0x145565d38, registered `0x1422ada24` call `0x1422ada44`) thunk `0x1422aea90` has the same bit-24 guard and calls `0x14261ead0`, `0x14261e240`, tail `0x14261e710` (GridHighlight technique 0). *Finds again:* name strings, bytes `41 B0 22 B2 05 48 8B CB E8`, thunk `e9 bb df 36 00`.
+- **Pass body `0x14261cc10`** (263 B): guard bytes `48 8B 05 AB 24 E5 04` … `8B 90 1C 02 00 00; F7 D2; 23 90 18 02 00 00; 0F BA E2 18; 0F 83 …` = runs only when **bit 24 of `engine[0x218] & ~engine[0x21c]`** is set (same gate as pass 4; writer of the bit UNKNOWN). Order: `0x14261cc4c call 0x14261f5f0` (misc.fx technique 9 DecalOutline); then if any of `misc+0x150/+0x168/+0x180/+0x198` non-empty: `0x14261cc9c 0x14261f7b0` and `0x14261ccad/ccbe/cccf/cce0 0x14261f1b0(..., ways 3/4/5/6)` (TerrainLine variants); then **`0x14261cce8 call 0x1426200f0`** = BuildGrid/BuildGridInactive; then `0x14261ccf0 0x14261d710` (arrows/wirelines group), `0x14261ccf8 0x14261edc0` (Route technique 2). *Finds again:* guard bytes `0F BA E2 18 0F 83` + `enter`, call sequence to `0x1426200f0`.
+- **BuildGrid entry `0x1426200f0`** (3798 B; prologue `48 89 4C 24 08 55 56 41 55 48 8D AC 24 A0 F4 FF FF 48 81 EC 60 0C 00 00 48 8B 35 B1 71 CC 04` = `mov rsi,[0x1472e72c0]` at `0x142620108`): guards (1) active list `misc+0x218..0x220` or inactive `misc+0x230..0x238` non-empty, (2) `misc+0xe8` (misc.fx) non-null and ready byte `b[+0x155]!=0`, (3) binding `b[arg1+0x1200]!=0` (cbMiscBuildGrids and cBuildGridTileTex resolved), (4) `misc+0x1b8` BuildGridVB non-null. **Technique 7 BuildGrid** for the active list (`0x14262047f 0x1424e9790(effect,7)`; pass start `0x1426204d2 0x1424e9870`): per grid fills the cbuffer, uploads 2864 B, binds its tile texture and draws `ctx.vtable[0xb8](P²·4, 0, 1, 0)` (`FF 90 B8 00 00 00`, `r9d=1` at `0x142620778..0x142620797`). **Technique 8 BuildGridInactive** for the inactive list (`0x1426208a0 0x1424e9790(effect,8)`; pass start `0x1426208e2`): batches of ≤64 records (`0x142620906 cmp eax,40h`), upload 2864 B, draw `ctx.vtable[0xb8](maxSide²·4, 0, batchCount, 0)` at `0x142620eda`/`0x142620e00`. Technique numbers are source order in 117 `misc.fx` (0 GridHighlight, 1 WireLine, 2 Route, 3–6 TerrainLine variants, **7 BuildGrid**, **8 BuildGridInactive**, 9 DecalOutline; `misc.fx:1256, 1279, 1295, 1311, 1326, 1341, 1356, 1371, 1387, 1403`). *Finds again:* bytes `48 8B 35 B1 71 CC 04`, `edx=7/8` calls to `0x1424e9790`, `FF 90 B8 00 00 00`, `B9 01 00 00 00`.
+- **When grids exist — build mode only.** `0x1434f70d0` (called from `0x14314bda0` at `0x14314bf9f`; vtable `0x145716230`) sends both grids every update: grid B `obj+0x44c` from tile list `obj+0x430..+0x438` via `0x1422dbf00(world,7,i[obj+0x44c], obj+0x91c, i[obj+0x924], f[obj+0x924]*0.5, f[obj+0x924]-1)` → `0x1422dc330` clear → `0x1422dc1c0(obj+0x430, count)` 12-byte style entries → `0x1422dc0d0(world,7,i[obj+0x44c])` register unconditionally; grid A `obj+0x448` from tile list `obj+0x418..+0x420` (`0x1434f8731..87bf`, centre/radius `obj+0x48c` etc.), registered only if `b[stack]==0 && i[obj+0x410] <= 10000 (0x2710) && 0x1431524d0(v)==0` (meaning of the three conditions UNKNOWN). Senders use lane 7 of world `0x14746f878` (handlers `0x1422f06a0`, `0x1422f09b0`, `0x1422f0850`, `0x1422f07d0`; command 354 = 0x162 queued when no queue). **`0x1422f07d0`** (124 B, called at `0x1422dc187` and `0x1422c8be1`): looks up render object index `arg2` in registry `q[arg1+0x1c0]`, type byte `q[arg1+0x1d8]` must have bit 0x20 clear and low 5 bits **17** (`if (t2 & 0x20) != 0 skip; if (t2 & 0x1f) != 17 skip`), object non-null; if `b[obj+0x30] != 0` pushes to `misc+0x218` (`0x1422f0831 call 0x1403f38e0`), else `misc+0x230` (`0x1422f0842`). *What it does:* turns the build-mode grid objects into drawn grids (active technique 7, inactive technique 8). *Viewer:* not used. *Finds again:* calls `0x1422dbf00`/`0x1422dc330`/`0x1422dc1c0`/`0x1422dc0d0` in `0x1434f70d0`, offsets `+0x448/+0x44c/+0x418/+0x430/+0x410`, type test `(t2 & 0x1f) != 17` in `0x1422f07d0`.
+- **Screen darkening** (post): `0x1425bafe0` at `0x1425bb0a3..0x1425bb0dc` sets `f[postRenderer+0xe80] = ScreenDarkeningFactor`: `misc+0x1b0` if active list `misc+0x218..+0x220` or inactive list `misc+0x230..+0x238` is non-empty, else `1.0`; default `misc+0x1b0 = 0.4f` at `0x14ae666be` (`cd cc cc 3e`). Consumed via stencil bit `CIRCLE_INTERSECTION_AREA_REF = 0x40` (`defines.fxh:91`); the shader comment `misc.fx:1202-1203` names `posteffect_aa_bloom.fx`, but a file with that name was not found in the 117 maindata search (0 files for `posteffect_aa`), so the 117 post shader that reads `f[postRenderer+0xe80]` was not traced → **UNKNOWN** (setter proven). *Finds again:* `0x1425bafe0`, `+0xe80` store, constant 0.4f at `0x14ae666be`.
+
+### (b) Every field of `cbMiscBuildGrids` (117): writer, numbers, formulas
+
+- **Layout** (shipped 117 `misc.fx:70-84`; **2,864 B = 0xB30**, uploaded by `0x1426200f0` via `vt9(..., arg1+0x1218, 2864)` at `0x142620673` and `0x142620e00`): `+0x000 cBuildGridInstanceData[128]` (2048 B), `+0x800 cBuildGridStyles[48]` (768 B, 3 float4 per style, 16 styles max), `+0xB00 cBuildGridBorderColor`, `+0xB10 cBuildGridBorderThickness`, `+0xB14 cBuildGridLineThickness`, `+0xB18 cBuildGridTexOffset` uint2, **`+0xB20 cIsDiagonal` uint**, `+0xB24 uint3 _Padding0` (16 B more than 1800). Staging starts at binding+0x1218 (border colour +0x1D18 = 0x1218+0xB00, thickness +0x1D28/+0x1D2C, texOffset +0x1D30, diagonal +0x1D38, scratch vector +0x1D48). `0x14261cd20` sets valid byte `+0x1200`, cbMiscBuildGrids binding `+0x1208`, cBuildGridTileTex binding `+0x1210`. *Finds again:* `cbMiscBuildGrids` name built from two immediates at `0x14261d3a4` `"cbMiscBu"` + `0x14261d3b5` `"ildGrids"`, size `2864` copies, binding offsets.
+- **Instance data** (writer helper `0x14261c0d0` at `0x142620593`, active copied to +0x1218; inactive branch `0x142620940..0x142620d91` batched and copied `0x1451e6510(v60+0x1218, q[arg1+0x1d48], count*2*16)` at `0x142620d91`): same encoding as 1800 from record fields centre `cx=obj+0x1c`, `cy=obj+0x20`, radius `r=obj+0x24`, fadeStart `obj+0x28`, fadeEnd `obj+0x2c`: `[0] = ( float(int(cx-r)), float(int(cy-r)), cx-float(int(cx-r)), cy-float(int(cy-r)) )`; `[1] = ( r, P, fadeStart, fadeEnd )`, **`P = -int(r * -2) + 1 = int(2r)+1`** (radius clamped `min(256, r)` at `0x1422f07aa`, constant 256 at `0x146324548`). `cBuildGridTexOffset` (`0x1426205b0..60f`): `(mod(int(cx-r), P), mod(int(cy-r), P))` with positive correction for negative remainders (`(P + (int(cx-r) % P)) % P`), stored +0x1D30. *What it does:* packs origin/relative centre/radius/tile side/fade and the tile-texture wrap offset. *Finds again:* helper `0x14261c0d0`, call at `0x142620593`, `idiv` bytes at `0x1426205b0..60f`.
+- **Style table** (from `misc+0x200` vector of **64-byte** records; count `(q[+0x208]-q[+0x200]) >> 6` at `0x14262028b`; max 16, `0x1422f03fa..0411` rejects more): for style `i`: `cBuildGridStyles[3i+0] = (pow(r,2.2), pow(g,2.2), pow(b,2.2), a)` from rec+0/+4/+8/+0xc (fill, `0x1426202c6..37d`); `[3i+1]` same from rec+0x10..+0x1c (border); `[3i+2] = ( (byte rec+0x20 != 0) ? 1 : 0, as_float(bindlessId1), as_float(bindlessId2), rec+0x24 uvScale )` (`0x142620387..418`), bindless ids from `q[rec+0x30]+0x194` / `q[rec+0x38]+0x194` or `-1` (`INVALID_BINDLESS_TEX_INDEX`). Gamma = `0x1451db860(c, 2.2)` (2.2 at `0x146324080`). **Style list builder `0x1422f0230`** (777 B; callers command handler `0x1422c0ae0` at `0x1422c8a1a` and `0x1434f3100` at `0x1434f3594`): allocates `arg3` × 64 B records (`0x140391590(arg3*64)` at `0x1422f0276`), fills each via `0x142338730`, resolves two texture render indices per style: render object index at record fields `-0x18`/`-0x14`, type byte `[objlist+0x1d8]` bit 0x20 clear and low5 == **5**, object ptr stored at `-0x10`/`-8`, bindless id created `0x142402e10([0x1472e7300]+0x60, tex, 16, 0)` (`0x1422f03b0`). **Where the style values come from:** `0x1434f3100` (1357 B; callers `0x14314c150`, `0x14314ede0`, `0x1434f9e00`, `0x14f8f9eb0`) reads **ColorConfig asset 140577** (`q[0x14746f648].vt3(..., 140577, 0)` at `0x1434f31e3`) and builds the style records, then calls `0x1422f0230` at `0x1434f3594`; exact mapping of its intermediate 720-byte buffer and the meaning of each style index (valid/invalid/range etc.) is UNKNOWN. *Viewer:* not used. *Finds again:* `0x1422f0230`, `140577` immediate in `0x1434f3100`, count `/64` at `0x14262028b`, gamma 2.2 constant.
+- **Border colour / thicknesses / diagonal** (active branch in `0x1426200f0`, record `t13`): `cBuildGridBorderColor` at +0x1D18 = `(pow(f[+0],2.2), pow(f[+4],2.2), pow(f[+8],2.2), f[+0xc])` (`0x14262050c..54a`, gamma 2.2); `cBuildGridBorderThickness` +0x1D28 = `f[+0x10] / 1080` (`0x14262055d`, constant 1080 at `0x1463245cc`); `cBuildGridLineThickness` +0x1D2C = `f[+0x14] / 1080`; `cIsDiagonal` +0x1D38 = zero-extended `b[+0x18]` (`0x142620583`). Grid record fields: `+0..+0xc` border colour RGBA, `+0x10` border thickness (px at 1080), `+0x14` line thickness, `+0x18` isDiagonal, `+0x1c/+0x20` centre XZ (tiles), `+0x24` radius (tiles), `+0x28/+0x2c` fadeStart/fadeEnd, `+0x30` active byte, `+0x38` per-grid tile texture (stored by `0x14afd98e0`: `d[+0x1c]=d[arg2]`, `f[+0x24]=r`, `f[+0x28]=fadeStart`, `f[+0x2c]=fadeEnd`, `b[+0x30]=active`, `q[+0x38]=tex`). Defaults of the 117 grid record were not decoded → **UNKNOWN**. *Finds again:* offsets read at `0x14262050c..583`; stores in `0x14afd98e0`.
+- **Fade by distance** (117 PS `misc.fx:919-969`): after texture composite and colour multiply: if `FadeEnd > 0`: `d = length(CenterToPos)`; if `FadeStart - FadeEnd == 0`: `Color.a *= (d > FadeStart ? 0 : 1)`; else `Color.a *= LinearStep(FadeEnd, FadeStart, d) = saturate((d - FadeEnd)/(FadeStart - FadeEnd))`. GS zeros FadeStart/FadeEnd unless `cBuildGridStyles[3s+2].x > 0` (style fade flag). *Finds again:* `misc.fx:950-964`.
+
+### (c) Geometry, textures, blend, shaders (117; differences from Anno 1800 marked)
+
+- **One point per (tile, subtile), 4 subtiles per tile:** `#define BUILD_GRID_NUM_SUB_TILES 4` (`misc.fx:20`), `Topology = PointList`, `VertexLayout = BuildGridVertex` (string 0x145567978, data 0x146bf63c0; VS input `float2 Position` + `float SubtileId`, stride 12 B). *What it does:* each point is one triangular subtile of a tile; every subtile has its own style byte and borders. *Finds again:* structs/layout in 117 `misc.fx`, `BUILD_GRID_NUM_SUB_TILES`, layout strings.
+- **`BuildGridVB`** (`misc+0x1b8`, created in init `0x142591200` at `0x142591e46..0x1425920e8`): alloc `0xC0C057` B (`B9 57 C0 C0 00` at `0x142591e46`), used `0xC0C030` B = 12,632,112 B (end pointer `0x142591ee5`), stride **12** at `0x142592050` (`C7 44 24 74 0C 00 00 00`), descriptor flags `0x0E020004` at `0x142592087`, name `BuildGridVB` 0x14559d090, device create call `0x1425920e5`, stored misc+0x1b8 (`0x1425920e8`). Content loop `0x142591f00..0x142592043`: for `r = 0..512`, for `subtile = 0..3`: emit `(j, r, subtile)` for `j = 0..r-1` (`0x142591f30`), then `(r, j, subtile)` for `j = r down to 0` (`0x142591fd0`) — 12 B each (float x, float y, float subtileId); total `4 × 513² = 1,052,676` vertices. The first `(2R+1)² × 4` vertices contain the square `[0..2R]²` for all 4 subtiles; the draw uses prefix `vertexCount = P²·4`, `P = int(2r)+1`, radius clamped `min(256, r)` at `0x1422f07aa` (256 at `0x146324548`). *Finds again:* allocation `B9 57 C0 C0 00`, loop calls `0x142591f30`/`0x142591fd0`, stride 12, name string.
+- **VS `vsBuildGrid`** (`misc.fx:716-772`): same instance fields (`index = instanceID*2`, origin/center/radius/fsize/fadeStart/fadeEnd) and `size = uint(fsize)`; `TestSubtile(uint2 position, uint subtileId, center, radius)` (circle tested on the **tile**: `length(float2(position.xy) + float2(0.5,0.5) - center) <= radius`; the subtile-corner variant is `#if false`, `misc.fx:662-676`); `CalcTexCoords(position, subtile, size) = ((position + cBuildGridTexOffset) % size) * uint2(4,1) + uint2(subtile,0)` (`misc.fx:680-683`); `style = int(TEXELFETCH2D(cBuildGridTileTex, CalcTexCoords(...), 0))`; `GET_TEXTURE2D_SIZE(cBuildGridTileTex, gridSize)`; 3 neighbours per subtile from `tileNeighbours[subtile*3 + 0..2]` (12 `uint3` entries, `misc.fx:696-712`); neighbour texel coordinate out of gridSize skipped (`any >= gridSize`); `neighborStyle = TEXELFETCH2D(...)`; `borders |= 1<<i` if `neighborStyle != style` **or** `!TestSubtile(neighborTile, neighborSubtile, center, radius)`. Outputs `SubtileId`.
+- **GS `gsBuildGrid(drawBorders)`** (`misc.fx:776-915`; `MaxOutputVertices(18)`): discard when `Style < 0`; styleIndex = Style*3; fillColor/borderColor/fadeOut as in 1800 plus `uvScale = cBuildGridStyles[3s+2].w`; `subtileCornerOffsets[5] = (1,0,0),(1,0,1),(0,0,1),(0,0,0),(1,0,0)` (`misc.fx:654-660`); corners of the subtile triangle: `(0.5,0,0.5)`, `subtileCornerOffsets[SubtileId]`, `subtileCornerOffsets[SubtileId+1]`; `position.y = max(0, SampleTerrainHeightMap(position, true))`; world→clip via `cCameraBuffer[CAMERA_JITTERED].MtxView` then `.MtxProj` (1800: `cMtxViewProj`); **zBias `PositionPS.z += 0.02`** on every border and fill vertex (1800 has no explicit zBias in GS). If `drawBorders`: for i = 0..2: `isOuterBorder = (Borders & (1<<i)) && (cBuildGridBorderColor.a != 0)`; **edge selection** `if (!isOuterBorder && ((!cIsDiagonal && (i == 0 || i == 2)) || (cIsDiagonal && (i == 1)))) continue;` → straight grid (`cIsDiagonal = 0`) draws only edge i=1, diagonal grid (`cIsDiagonal = 1`) draws edges i=0 and i=2; colour = `isOuterBorder ? cBuildGridBorderColor : borderColor`; skip alpha 0; `thickness = (isOuterBorder ? cBuildGridBorderThickness : cBuildGridLineThickness) / cUpscaleFactor`; edge corners `j=(i+1)%3`; `dir = normalize(pos1.xy - pos0.xy)`, `normal = float2(dir.y, -dir.x)`, `offset = normal * pos.w * thickness`; outer quad `pos1 - offset1, pos1 + offset1, pos0 - offset0, pos0 + offset0` (centred), inner line `pos1, pos1 + offset1, pos0, pos0 + offset0` (one-sided); 4 border vertices appended, then a **NaN separator vertex** `float4(FLT_NAN, FLT_NAN, FLT_NAN, FLT_NAN)` (`misc.fx:887-889`) splits the triangle strip. Fill: 3 triangle vertices with `Color = fillColor`, `IsBorder = 0`, `StyleIndex = styleIndex`, `UV = cornerPositionsWS[i] * uvScale`; border vertices have `IsBorder = 1`. `RestartStrip()`.
+- **PS `psBuildGrid`** (`misc.fx:919-969`): `Color = (0,0,0,0)`; `UV = UnjitterTexCoords(UV)`; `tex1Id = asuint(cBuildGridStyles[StyleIndex+2].y)`, `tex2Id = ...z`; for each texture id in order if `IsBorder == 0 && id != INVALID_BINDLESS_TEX_INDEX`: `s = SAMPLE_BINDLESS_TEXTURE2D_UPSCALED_NONUNIFORM(id, cLinearWrapSampler, UV)`; `Color.rgb = Color.rgb*(1-s.a) + s.rgb*s.a`; `Color.a = s.a + Color.a*(1-s.a)`; if `IsBorder == 1 || (both ids invalid)` `Color = (1,1,1,1)`; `Color *= input.Color`; fade (above); `Color.rgb *= GetUnshadedExposureFactor()` (`functions_eye_adaptation.fxh:10`: `1.0` unless global `GCF_EYE_ADAPT`, else `1/cExposureBuffer[6]`); `PackRTTDefault(output)`. `UnjitterTexCoords` (`functions_reprojection.fxh:195`): if deferred && !upscaling, `uv - ddx(uv)*jitterX + ddy(uv)*jitterY`, jitter = `cCameraBuffer[CAMERA_JITTERED].MtxJitterInv[3][0..1] * renderSize/2`. **1800 has no per-style textures and no subtiles**: 1800 `BuildGridTileTex` is D×D (one style per tile) and the PS samples no fill texture.
+- **Textures:** (1) **`cBuildGridTileTex`** per-grid, created by `0x14afd98e0` (424 B, called from `0x14261b920`; string `BuildGridTileTex` 0x1455a2a08 at `0x14afd999f`): desc dims **width `D*4`**, **height `D`** (`t3 = -int(farg3 * -2) + 1 = int(2r)+1`, `s_58 = t3*4`, `s_56 = t3` at `0x14afd99ab..b0`), descriptor `s_54 = 0x10001`, `s_50 = 0x2FFFF`, `s_4c = 0x1000D0F`, bytes `s_48=0, s_47=(0xde)|0x5e, s_46=30, s_45=0xf0`, created `0x14afd99fa call 0x14af8edb0(q[0x1472e7300], &s_58, &s_38, 0, 0)`, stored record+0x38 (`0x14afd99ff`); fields stored by `0x14afd98e0`: `d[+0x1c]=d[arg2]` (centre), `f[+0x24]=r`, `f[+0x28]=fadeStart`, `f[+0x2c]=fadeEnd`, `b[+0x30]=active`, `q[+0x40]=0`, `b[+0x48]=0`; if active (`arg6 != 0`) creates the texture else `q[+0x38]=0`; one `uint` per (tile, subtile) = style index. Exact DXGI format **UNKNOWN** (descriptor fields `0x2FFFF`/`0x1000D0F` not mapped; `Texture2D<uint>` implies single-channel uint, R32_UINT inferred). (2) **`BuildGridStagingTex`** (`misc+0x1c0`, created init `0x142591200` at `0x1425921bb..2f6`): dims **2052 × 513** (`dword 0x2010804` = width 0x804 = 4×513, height 0x201), same descriptor fields, name 0x14559d0a0 (`0x140391720`), texture creation `0x142592202..20b`, stored `misc+0x1c0` at `0x1425922f6`, added to manager list `0x142592284`; CPU staging mapped by `0x14261bac0` (called per grid from update `0x142592640` at `0x142592773`): maps staging (`vt21` at `0x14261bdb1`/unmap `vt22` `0x14261be3f`) and the grid's tile tex (`vt21` `0x14261bf41`/`vt22` `0x14261bf78`), scrolls/duplicates rects with `0x14afdc3c0`, fills 4 subtile style bytes per tile from the object's 8×8-tile hash-map pages (`+0x90`, 256 B pages via `0x14261c2d0`, lookup `0x14261c190`); 12-byte style records `{int x, int y, byte subtile, byte style}` arrive via handler `0x1422f0850`; `0x14261c2d0` writes `b[row*arg5 + col*4 + subtile + arg4] = style`. (3) Per-style fill textures: up to 2 bindless textures per style (`cBuildGridStyles[3i+2].y/.z`), sampled only for fill with `cLinearWrapSampler`, `SAMPLE_BINDLESS_TEXTURE2D_UPSCALED_NONUNIFORM` (= bindless `Texture2D` + `cUpscaleMipBias`), UV = `cornerPositionsWS * uvScale` through `UnjitterTexCoords`. *Viewer:* not used. *Finds again:* strings `BuildGridTileTex` 0x1455a2a08, `BuildGridStagingTex` 0x14559d0a0, `0x14afd98e0`, `0x14261bac0`, `0x1425921bb`, descriptor `0x2010804`.
+- **Blend / depth / stencil states** (`misc.fx:1194-1228`):
+  - `sbBuildGrid` (technique BuildGrid): **`CullMode = NONE`**, **`ZEnable = TRUE`**, `ZWriteEnable = FALSE` (1800 has no CullMode line and `ZEnable = FALSE`); `RTT_DEFAULT_STANDARD_ALPHA_BLEND_STATES` (`defines.fxh:599`: `IndependentBlendEnable=TRUE; AlphaBlendEnable[0]=TRUE; SrcBlend[0]=SRC_ALPHA; DstBlend[0]=INV_SRC_ALPHA; SrcBlendAlpha[0]=INV_DST_ALPHA; DstBlendAlpha[0]=ONE; AlphaBlendEnable[1]=TRUE; SrcBlend[1]=INV_DST_COLOR; DstBlend[1]=ONE;`); `StencilEnable=TRUE; StencilFail=KEEP; StencilZFail=KEEP; StencilPass=REPLACE; StencilFunc=ALWAYS; StencilRef=StencilMask=StencilWriteMask = CIRCLE_INTERSECTION_AREA_REF = 0x40` (`defines.fxh:91`; 1800 = 0x20).
+  - `sbBuildGridInactive`: `ZEnable=FALSE`, `ZWriteEnable=FALSE`, `ColorWriteEnable=FALSE`; no blend state; `StencilEnable=TRUE`, fail/zfail KEEP, pass REPLACE, `StencilFunc=NOT_EQUAL`, ref/mask/writemask 0x40; GS `gsBuildGrid(false)`.
+  - Unlisted fields (depth func etc.) = engine default → UNKNOWN. Screen darkening: same stencil mechanism as 1800 (`posteffect_aa_bloom.fx` comment); 117 setter `0x1425bafe0` above (post shader read not traced).
+- **GridHighlight (117; technique 0, `misc.fx:1256-1277`, 2 passes pGridFlash/pGridHighlight):** same 80 B `cbMisc` = 5 float4 `cGridHighlightConstants[5]`, same hardcoded colours (flash `float3(0.4, 0.6, 1.0)` width 1.0, highlight `float3(0.45, 0.65, 1.0)`), **drawn in pass 4 "Opaque Arrows (e.g. under-water)"** by `0x14261e710` (947 B, called at `0x1422aeac9` in thunk `0x1422aea90`): list `misc+0xf0` of 16-byte entries `{posXZ.x, posXZ.z, scale, progress}`, batches of ≤5 copied to arg1+0x28 via `0x1451e6510` (`0x14261e8c4`), technique 0 (`0x14261e82d 0x1424e9790(effect,0)`), 4-vertex quad per instance; progress update in `0x142592640` at `0x1425926e7`: `progress += float(u32(i[engine+0x324])) / 2500` (engine global `0x14746f0c8`, constant 2500 at `0x146324604`), entries > 1 removed (`0x142592708..717`); writer `0x1422f0a20` (111 B, called only from command handler `0x1422c0ae0` at `0x1422c8d0c`) appends `{f[arg2], f[arg2+8], farg3, 0}` to `misc+0xf0` (vector grow `0x140391cb0`). Shader differences from 1800: VS projects with `cCameraBuffer[CAMERA_JITTERED].MtxView` then `.MtxProj`; `psGridFlash` and `psGridHighlight` output `rgb = ... * inColor` (no `0.25 + cDayNight.x * 0.75` factor), then `rgb *= GetUnshadedExposureFactor()`, `PackRTTDefault(output)`; `Pow2`/`Pow3`/`Pow5` helpers replace `AbsPow` on saturate values. `sbGridHighlight` 117 = `ZEnable TRUE, ZWriteEnable FALSE`, `RTT_DEFAULT_ADDITIVE_ALPHA_BLEND_STATES` plus stencil replace `NO_POST_COLORIZATION_STENCIL_REF | NO_TEMPORAL_RESOLUTION_STENCIL_REF` (comment: prevent post-effect colour adjustment; 1800 has the stencil lines commented out). All other formulas of `vsGridFlash`, `psGridFlash`, `vsGridHighlight`, `psGridHighlight` are identical to Job 112 (d) with those substitutions. *Viewer:* not used. *Finds again:* 117 `misc.fx` techniques/functions, `0x14261e710`, `0x1425926e7`, `0x1422f0a20` and its call site, `0x146324604`.
+- **Other misc sub-passes in 117 pass 5** (not BuildGrid, for orientation): `0x14261f5f0` (444 B, called at `0x14261cc4c`) technique 9 DecalOutline (when `misc+0x268` count non-zero, `misc+0xe8` ready, `misc+0x260` VB non-null, dispatches `0x1424e9790(obj,9)` and draws `vt22`); `0x14261f1b0` (1088 B) line/TerrainLine handlers for lists `misc+0x150/+0x168/+0x180/+0x198` (stride 0x48) ways 3..6: clips segments via `0x14afde3f0` (599 B; direction/len/`0x14227d6b0` edge tests against table `0x145595920`, parameter range 0..1) and projects highlight rect corners in `0x14261f7b0` (1767 B, 5088-byte records at `[0x1472e7218]`), wrapper `0x14261fea0` (351 B); colours gamma 2.2 (`0x1451db860`), uploads 68 B to cbMisc at `0x14261f47c`; `0x14261d710` arrows/wirelines; `0x14261edc0` Route technique 2 (`0x14261ee69 0x1424e9790(v3,2)`). *Viewer:* not used.

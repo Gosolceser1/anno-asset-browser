@@ -56,6 +56,8 @@ pub struct List {
     /// The row at the other end of those, while they are chosen with Shift and an arrow.
     end: Cell<Option<usize>>,
     first: Cell<usize>,
+    /// The row of the build menu that was chosen last; its icons show what stands around it.
+    stands: Cell<Option<usize>>,
     /// How far the names are scrolled to the left, and how far that can go: the widest name that
     /// was seen.
     across: Cell<i32>,
@@ -89,7 +91,33 @@ impl List {
         self.begins();
     }
 
+    /// The build menu as it is listed.
+    pub fn menu(&self) -> std::cell::Ref<'_, Option<Vec<Branch>>> {
+        self.tree.borrow()
+    }
+
+    pub fn stands(&self) -> Option<usize> {
+        self.stands.get()
+    }
+
+    /// Choose that row of the build menu, with all that it stands in opened.
+    pub fn goes_in(&self, to: usize) -> Option<Chosen> {
+        {
+            let tree = self.tree.borrow();
+            let mut open = self.open.borrow_mut();
+            let all = tree.as_deref()?.iter().enumerate().take(to);
+            let above = all.filter(|own| own.1.ends > to);
+            open.extend(above.map(|own| own.1.key.clone()));
+        }
+        self.several.take();
+        self.lay();
+        let is_it = |own: &Row| *own == Row::Branch(to);
+        let at = self.rows.borrow().iter().position(is_it)?;
+        self.chooses(at)
+    }
+
     fn begins(&self) {
+        self.stands.set(None);
         self.first.set(0);
         self.across.set(0);
         self.chosen.set(None);
@@ -262,6 +290,7 @@ impl List {
             Row::Lead(lead) => (&leads[lead], 0),
             Row::File(lead, file) => (&leads[lead], file),
             Row::Branch(at) => {
+                self.stands.set(Some(at));
                 let tree = self.tree.borrow();
                 let own = tree.as_ref()?.get(at)?;
                 let file = own.file.clone()?;
@@ -1149,6 +1178,21 @@ mod tests {
         assert!(own.why_not().unwrap().starts_with("Road has no model"));
         assert!(own.picked().is_empty() && own.section_at(at(2), &PLACE, 25).is_none());
         assert_eq!(own.counted(), "6 buildings · 1 chain");
+    }
+
+    #[test]
+    fn an_icon_opens_all_that_its_row_stands_in() {
+        let own = menu(false);
+        let all = own.menu().clone().unwrap();
+        let mill = all.iter().position(|own| own.name == "Mill").unwrap();
+        assert_eq!(own.stands(), None);
+        assert_eq!(own.goes_in(mill).unwrap().file, "data/Mill.cfg");
+        assert_eq!((own.stands(), own.file().as_deref()), (Some(mill), Some("data/Mill.cfg")));
+        // One without a file is chosen as well, and says why nothing opens.
+        let road = all.iter().position(|own| own.name == "Road").unwrap();
+        assert_eq!(own.goes_in(road), None);
+        assert!(own.stands() == Some(road) && own.why_not().is_some());
+        assert_eq!(own.goes_in(99), None);
     }
 
     #[test]

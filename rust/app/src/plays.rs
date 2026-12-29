@@ -185,6 +185,9 @@ impl Plays {
             || picks.sequence.is_some()
         {
             (own.sequences, own.usual) = sequences(&timed, opening.starts, &opening.names, reads);
+            if let Some(when) = opening.people.as_ref().and_then(|own| at_work(own, opening, cfg)) {
+                tells_when(&when, &mut own.sequences);
+            }
         }
         if let Some(people) = &opening.people {
             let all = files(cfg, found, &mut |_| true).0;
@@ -206,6 +209,27 @@ impl Plays {
         let is_longer = |own: &Loop| self.longest > own.length;
         let timeline = Loop { length: self.longest, lead: 0.0 };
         moves.map(|own| if is_longer(&own) { timeline } else { own })
+    }
+}
+
+/// The sequences that the game has a building play at work and at rest; None: it does not change.
+/// Anno 1800: `states_1800`. Anno 117: `People::at_work_117`.
+fn at_work(people: &People, opening: &Opening, cfg: &str) -> Option<[Vec<i64>; 2]> {
+    if let Some(own) = people.at_work_117(cfg) {
+        return Some(own);
+    }
+    let &[works, rests] = &opening.names.opens[..] else { return None };
+    people.changes_at_work(cfg).then(|| [vec![works], vec![rests]])
+}
+
+/// Say behind the sequences of a building when the game plays them.
+fn tells_when([works, rests]: &[Vec<i64>; 2], all: &mut [Choice]) {
+    for own in all {
+        if works.contains(&own.id) {
+            own.text.push_str(" · at work");
+        } else if rests.contains(&own.id) {
+            own.text.push_str(" · at rest");
+        }
     }
 }
 
@@ -458,7 +482,7 @@ pub fn only(name: &str, cfg: &str, found: &mut Parts) {
 #[derive(Default)]
 pub struct Names {
     listed: Vec<(String, i64)>,
-    /// Anno 117: what the object opens with, the best first (`Catalogue::opens`).
+    /// What the object opens with, the best first (`Catalogue::opens`).
     opens: Vec<i64>,
     own_117: SequenceNames,
 }
@@ -476,12 +500,10 @@ impl Names {
         Self { listed: listed.to_vec(), opens: opens.to_vec(), own_117 }
     }
 
-    /// The sequences that an object plays of itself, the best first: at work, else idle. That a
-    /// building is shown at work is the viewer's rule; the numbers are those of the game's files.
+    /// The sequences that an object plays of itself, the best first: at work, else at rest. That a
+    /// building is shown at work is the viewer's rule; which ones they are is the game's.
     pub fn preferred(&self) -> Vec<RangeInclusive<i64>> {
-        let listed = |name: &str| self.listed.iter().find(|own| own.0 == name).map(|own| own.1);
-        let of_1800 = ["work01", "idle01"].into_iter().filter_map(listed);
-        self.opens.iter().copied().chain(of_1800).map(|own| own..=own).collect()
+        self.opens.iter().map(|own| *own..=*own).collect()
     }
 
     /// *clip*: what it plays, for one that has no name.
@@ -978,8 +1000,13 @@ mod tests {
 
     #[test]
     fn sequences_have_the_names_of_their_game() {
-        let own = Names { listed: vec![("idle01".into(), 1000)], ..Names::default() };
+        let listed = vec![("idle01".into(), 1000)];
+        let own = Names { listed, opens: vec![1000], ..Names::default() };
         assert_eq!(own.preferred(), vec![1000..=1000]);
+        let choice = |id| Choice { id, text: "x".into() };
+        let mut all = [3000, 1000, 7].map(choice);
+        tells_when(&[vec![3000], vec![1000]], &mut all);
+        assert_eq!(all.map(|own| own.text), ["x · at work", "x · at rest", "x"]);
         assert_eq!(own.of(1000, "x"), "Idle 1 · 1000");
         assert_eq!(own.of(7, "work_saw_01"), "Sequence 7 · work_saw_01");
         assert_eq!(own.of(0, ""), "Sequence 0");

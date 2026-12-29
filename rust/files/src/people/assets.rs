@@ -62,6 +62,8 @@ struct Said {
     work_area: i64,
     /// Who hides at a building at night, and whether this asset does.
     hides: String,
+    /// `UpdateMeshSequence`; 0: it keeps its sequence, whether it works or not.
+    changes: String,
     own_night: String,
     /// By which distances it is seen: LocalFeedbackObjectSizeCategory.
     size: String,
@@ -189,6 +191,8 @@ pub(super) struct Assets {
     working: HashSet<String>,
     owned: HashSet<i64>,
     pub events: HashMap<i64, Event>,
+    /// Anno 117: the sequences of what works and of what does not, the usual one of each last.
+    at_work: Option<[Vec<i64>; 2]>,
     /// How far each kind is seen.
     pub clips: Clips,
 }
@@ -229,6 +233,7 @@ impl Said {
         }
         let mut found = Self { moves, ..Self::default() };
         found.state = first(controller, "defaultfeedbacksequence");
+        found.changes = first(controller, "updatemeshsequence");
         (found.hides, found.own_night) = (first(controller, "nightbehavior"), first(node, "unitnightbehavior"));
         found.size = first(node, "localfeedbackobjectsizecategory");
         match which {
@@ -290,7 +295,7 @@ impl Assets {
         let from = catalogue::sources(which);
         let own_117 = numbers.own_117.as_ref();
         let properties: Vec<&str> = own_117.map_or(Vec::new(), |own| {
-            vec![&own.race_track, &own.monument_event, &own.movement_feedback]
+            vec![&own.race_track, &own.monument_event, &own.movement_feedback, &own.factory]
         });
         let mut tags: Vec<String> = ["Cfg>", "Filename>", "FileName>", "FeedbackController>", "UnitNightBehavior>"]
             .map(|tag| format!("<{tag}"))
@@ -366,6 +371,13 @@ impl Assets {
         if let (Some(own_117), Some(config)) = (own_117, config) {
             let names = Datasets::read(&small(DATASETS)?);
             own.events = names.events(&config, &usual, &own_117.legacy);
+            // The exe counts the events by their place, the files by their number.
+            let of = |place: i64| {
+                let id = names.all("SequenceEvent").get(usize::try_from(place).ok()?)?.1;
+                let event = own.events.get(&id)?;
+                Some(event.choices.iter().map(|own| own.0).chain(event.usual).collect())
+            };
+            own.at_work = of(own_117.idle + 1).zip(of(own_117.idle)).map(|(works, rests)| [works, rests]);
         }
         Ok(own)
     }
@@ -447,6 +459,26 @@ impl Assets {
 
     fn works_itself(&self, guid: i64) -> bool {
         self.working.contains(self.template(guid))
+    }
+
+    /// Anno 1800: whether one of the assets *guids* plays another sequence at work than at rest: it
+    /// can work or belongs to what does, and does not keep its sequence (`UpdateMeshSequence` 0).
+    pub fn changes_at_work(&self, guids: &[i64]) -> bool {
+        let works = |&guid: &i64| self.works_itself(guid) || self.owned.contains(&guid);
+        guids.iter().any(|guid| works(guid) && self.text(*guid, |own| &own.changes) != "0")
+    }
+
+    /// Anno 117: the sequences that one of the assets *guids* plays at work and at rest. None: it
+    /// produces nothing, keeps its sequence (`UpdateMeshSequence` 0) or only stops it
+    /// (`PauseMeshSequence`). The exe asks for the pause first: 0x1437259a2, then 0x143725db2.
+    pub fn at_work_117(&self, guids: &[i64], numbers: &Numbers) -> Option<[Vec<i64>; 2]> {
+        let own = numbers.own_117.as_ref()?;
+        let changes = |&guid: &i64| {
+            self.has(guid, &own.factory)
+                && self.text(guid, |own| &own.changes) != "0"
+                && self.text(guid, |own| &own.pauses) != "1"
+        };
+        guids.iter().any(changes).then(|| self.at_work.clone())?
     }
 
     /// Anno 1800: the modules and work areas of all owners that show Work.

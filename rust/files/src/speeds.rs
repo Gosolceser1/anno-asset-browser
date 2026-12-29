@@ -3,8 +3,8 @@
 //!
 //! Both main loops work out in each pass, in ms (0x1400e4cb5 in Anno 1800, 0x14046a05f in 117):
 //!   game time = whole part of (real time since the last pass * factor * second factor),
-//! the second one being 1 from the start in Anno 1800 (0x140723eba); what else writes it, and that of
-//! Anno 117, was not read. A step of the game is 100 ms of that time (0x14072470a, 0x142fb59c3).
+//! the second one being 1 from the start in Anno 1800 (0x140723eba); what else writes it, and that
+//! of Anno 117, was not read. A step of the game is 100 ms of that time (0x14072470a, 0x142fb59c3).
 //!
 //! - Anno 1800: 0x1407579b0 sets the factor when a speed is picked. It loads normal, fast and
 //!   fastest from the exe, and slow from a place that the clock fills at its start (0x140723f74)

@@ -21,6 +21,7 @@ use crate::parts::gather;
 use crate::plans;
 use crate::program::Program;
 use crate::scenarios_1800;
+use crate::states_1800::States;
 use crate::struck_117::{self, Struck};
 use crate::shakes_117::{self, Shakes};
 
@@ -793,6 +794,12 @@ impl Catalogue {
         };
         let starts = starts(&assets, &sequences);
         let (mut opens, mut opens_usual): (HashMap<String, Vec<i64>>, _) = Default::default();
+        if game.which == Which::Anno1800 {
+            match States::read(game, &sequences) {
+                Ok(own) => opens_usual = vec![own.works, own.rests],
+                Err(problem) => eprintln!("which sequence a building plays: {problem}"),
+            }
+        }
         if game.which == Which::Anno117 {
             match Opens::read(game, &raw, &text(from.properties)?) {
                 Ok(all) => {
@@ -911,8 +918,8 @@ impl Catalogue {
         self.starts.get(&cfg.to_lowercase()).copied()
     }
 
-    /// Anno 117: the numbers of the sequences that the object with this .cfg opens with, the best first; it plays the
-    /// first that it has. Empty for Anno 1800.
+    /// The numbers of the sequences that the object with this .cfg opens with, the best first; it plays the first that
+    /// it has. Anno 1800: what its buildings play at work, then what they play at rest (`states_1800`).
     pub fn opens(&self, cfg: &str) -> &[i64] {
         let cfg = cfg.to_lowercase();
         // A copy is what the file is that it was made from.
