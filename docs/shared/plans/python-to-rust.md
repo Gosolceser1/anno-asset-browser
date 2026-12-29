@@ -2082,7 +2082,8 @@ program is for Windows). `find-python.cmd` is not needed any more.
 
 ## The Python scripts under `tools/dev` (F50, 2026-12-29)
 
-Findings only: nothing was deleted. "Starts it": looked for in the sources of Rust and Python, the start files, the tests and `.claude/`.
+**Taken out on 2026-12-29:** the 13 of the advice below. `film/encode.py` and `anno1800_radius_uncap.py` are left. Of the tests, `test_test_places.py`
+went whole; `test_debug_summary.py` and `test_debug_traceability.py` keep what they test of `app/`. "Starts it": looked for in the sources of Rust and Python, the start files, the tests and `.claude/`.
 No program, start file or hook starts any of them; the README of `tools/dev` and `AGENTS.md` (section 8, `python -m tools.dev.tracing`)
 name them. All but the first, `anno1800_radius_uncap.py` and `debug_summary.py` drive the Python program and mean nothing without it.
 

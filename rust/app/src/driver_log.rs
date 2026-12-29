@@ -1,5 +1,5 @@
 //! The graphics driver's own messages (OpenGL debug output): faults, and what it finds slow, such
-//! as a shader that it builds again while drawing: tools/dev/tracing/driver_log.py. In a check, and
+//! as a shader that it builds again while drawing. In a check, and
 //! in the window with `--driver`.
 //!
 //! They are fetched after a picture, not called back in the middle of another call.

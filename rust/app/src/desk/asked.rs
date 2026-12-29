@@ -278,7 +278,7 @@ fn ships(shelf: &Shelf) -> Answer {
     ended(lines, true, false)
 }
 
-/// The problems of a log, each kind once: tools/dev/debug_summary.py. Without a file the program's
+/// The problems of a log, each kind once. Without a file the program's
 /// own; "last": only since it was started last.
 fn problems(rest: &[String]) -> Answer {
     let own = rest
