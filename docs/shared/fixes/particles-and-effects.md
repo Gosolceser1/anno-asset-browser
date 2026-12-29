@@ -28,6 +28,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Smoke, steam and fire of objects in the Rust program](#smoke-steam-and-fire-of-objects-in-the-rust-program-2026-12-26)
 - [Explosions, impacts and fireworks: which one plays](#explosions-impacts-and-fireworks-which-one-plays-2026-12-26)
 - [Destruction explosions, both games (2026-12-26)](#destruction-explosions-both-games-2026-12-26)
+- [The Anniversary Rocket's firework stands high above its platform: shipped so (Anno 1800, 2026-12-28)](#the-anniversary-rockets-firework-stands-high-above-its-platform-shipped-so-anno-1800-2026-12-28)
 
 ## Open issues
 
@@ -2851,3 +2852,12 @@ are present in `rust/files` and `rust/render`; this section records the proofs a
   existing `ANNO117-OPTIMIZATION-MAP.md` §7.5 record.
 - No new card/screenshot comparison was run for these three items in this job; earlier notes
   (`work-lists.md:173`, `particles-and-effects.md:434..436`) record the volcano smoke look.
+
+## The Anniversary Rocket's firework stands high above its platform: shipped so (Anno 1800, 2026-12-28)
+
+- Question from a picture: `firework_platform_01.cfg` (asset 10293) is a small box, and its firework bursts far above it. The game's height or ours?
+- **The game's.** The platform mounts `anno_fireworks.cfg` at (0, 0, 0) without a scale. That file has its heights in itself (`Position.y` of
+  each effect): the four trails 0.56, the letters of ANNO 10.0 (`fireworks_anno_a`, `_n1`, `_n2`, `_o`, scale 0.5), the four last bursts 18.05
+  (scale 2), the lamps that flash 0.27, 5.86, 8.38 and 17.73. The platform itself is 0.65 units high and 1.2 wide (MeshExtent of
+  `firework_platform_01_no_effects.cfg`), so the letters stand about 15 times as high as it does. Nothing of ours is in between.
+- Not checked: the running game beside it.
