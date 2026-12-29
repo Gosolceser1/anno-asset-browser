@@ -1584,6 +1584,12 @@ Inputs: `shape` (`info+0x90`), `P=(obj[+0x40],obj[+0x48])`, `D=obj[+0x4c]` (radi
 
 ## Job 144 (Anno 1800, 2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers`/`slots` + shipped `.ifo`/`assets.xml`/`properties.xml`; subagent 144A, parent raw-verified `0x141fad710` head, bytes `0x141fad860`, `0x141fad874`, `0x141fae12a`, `0x1410fe32a`, `0x1410fdae0`, `0x1410fdae9`): where a cart's way ends at the building it delivers to — PROVEN unless marked
 
+> **Read again by `checks` in today's `Anno1800.exe`, 2026-12-29: confirmed.** Read: the ring of tiles `0x141fad710` in both its cases (the outer tiles are handed over, corners are not among them:
+> `0x141fadda0`..`0x141fade6a`, `0x141fae12a`..`0x141fae178`), its caller `0x140c6f500` with the single tile of a building without `Blocking`, the map from tile to building `0x140c90b70`, the search `0x140c85580`,
+> the points in the middle of the tiles `0x140c70370`, the jump of more than the square root of 5 tiles (`0x1410fe331`), the stop at the last point (`0x1410fdae9`), the wait `0x1410fe940` and the time-out `0x1411015f0`.
+> **For who builds it:** the cart ends in the middle of the tile beside the wall that costs least to reach, and stands there. Not read again: railways (kind 3), the second object of a `Slot`, the merging of
+> the straight pieces, and how long a way takes: job 143 shows for Anno 117 that the time of the whole way sets the speed one sees; for Anno 1800 that is a question of its own and not answered here.
+
 **Short answer.** The game does **not** drive the cart to the destination's `transporter_spawn`, to a gate/door dummy, or to the nearest point of the outline. The last point of a cart's path is the **centre of an empty tile orthogonally adjacent to the destination building's footprint** (`Blocking`, component/property 274 = `.ifo` `BuildBlocker`) — a 4-neighbour ring cell. Concretely:
 
 1. The road path of a building pair is computed in the **path cache** search (`0x14020f910` → `0x14020f770` → `0x140c6e740` → `0x140c6ea10`). For every building ref, **`0x140c6f500`** calls **`0x141fad710`** with the building's `Blocking` shape (`obj_info+0x90`, rasterised by `0x141fbdd40`, Job 140). `0x141fad710` enumerates the **ring of empty tiles 4-adjacent to the footprint** (or, when the shape is marked all-full `+0x2c==1`, the 1-tile ring around the floor/ceil rotated bounding rectangle, corners excluded). Each tile is put into a map **tile → set of building ref ids** by callback `0x140c90b70`.
