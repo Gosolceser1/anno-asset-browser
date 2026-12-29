@@ -282,6 +282,11 @@ activation conditions, CPU/GPU placement, evidence, viewer impact.
     `data` (code dumps, unpacked game files, the program's own cache for runs without a window; gone when the question is answered);
   - `C:/Users/vadim/.claude/projects/C--Users-vadim-Desktop-anno-rda-extract/chats/<mail name>/` for what must not be lost and is no
     source: `tools` (scripts), `tours`, `notes`. The main chat, which installs, has `backups` there too (the programs installed before).
+  **Our tests keep out of the user's store of built shaders** (found 2026-12-29: the graphics driver's store was full, and every
+  picture of ours pushed the user's shaders out, so his program built them anew at the next opening). What draws through `quietly`
+  (`picture`, `unseen`, `look`) gets a store of its own, `%TEMP%/anno-shader-store`, one for all chats (about 1 GB, not counted to a
+  chat; made anew when Temp was cleared); nothing that draws is started without `quietly`. Set `USERPROFILE` yourself only to
+  measure opening times.
   **Notes are sorted (user rule, 2026-12-28: "dont keep docs files md files txt etc disorginized. orginize it all and whats inside
   notes too").** A chat's `notes` holds text only (`.md`, `.txt`, `.tsv`), each file named after its subject, and a `README.md` with
   one line for each file; a note that is answered or went into `docs/` is deleted the same day. A picture that proves something is

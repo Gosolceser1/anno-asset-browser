@@ -38,10 +38,14 @@
 //! place in the line of pictures for 90, as who asks again stands at the end of it. It tells who
 //! has the turn and since when (holder.rs).
 //!
+//! What draws (`picture`, `unseen`, `look`, and a `build` that waits as a picture does) gets a store of
+//! built shaders apart from the user's (store.rs).
+//!
 //! Each job leaves a line in `logs/quietly.log` of the project (told.rs).
 mod card;
 mod holder;
 mod job;
+mod store;
 mod tested;
 mod told;
 mod turns;
@@ -538,6 +542,9 @@ fn main() -> ExitCode {
     // Named here, PATH is searched first: "bash" is else the one of Windows and not Git's.
     if let Some(own) = std::env::var_os("PATH") {
         command.env("PATH", own);
+    }
+    if turn.is_some_and(|own| own != Turn::Build) {
+        store::gives(&mut command);
     }
     let ended = match (turn, &turns) {
         (Some(own), Some(turns)) if own.steps_back() => builds(command, turns),

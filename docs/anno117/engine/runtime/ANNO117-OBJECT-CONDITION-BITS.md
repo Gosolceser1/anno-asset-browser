@@ -25,6 +25,7 @@
 - [Job 134 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`templates.xml`/`properties.xml`/datasets/texts; subagent 134A, parent raw-verified `0x143728695`, `0x14372be2c`, `0x14372995f`, bytes `66 83 f8 03` / `69 4d fc 0e 01 00 00` / `ba 83 6e 00 00`): how the Beehive FreeArea type counts its work area — PROVEN unless marked](#job-134-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesabout--shipped-assetsxmltemplatesxmlpropertiesxmldatasetstexts-subagent-134a-parent-raw-verified-0x143728695-0x14372be2c-0x14372995f-bytes-66-83-f8-03--69-4d-fc-0e-01-00-00--ba-83-6e-00-00-how-the-beehive-freearea-type-counts-its-work-area--proven-unless-marked)
 - [Job 135 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about` + shipped `templates.xml`/`properties.xml`/`assets.xml`; subagent 135A, parent raw-verified `0x142ccbe88..beb6`, `0x142ccb33a..35b`, bytes `vmovss xmm3,[rsi+100h]` / `add rbx,-64h`): how a work-area tree grows, is felled and grows again — PROVEN unless marked](#job-135-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesabout--shipped-templatesxmlpropertiesxmlassetsxml-subagent-135a-parent-raw-verified-0x142ccbe88beb6-0x142ccb33a35b-bytes-vmovss-xmm3rsi100h--add-rbx-64h-how-a-work-area-tree-grows-is-felled-and-grows-again--proven-unless-marked)
 - [Job 138 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`properties-meta.xml`): which buildings have modules with rules of their own — PROVEN unless marked](#job-138-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesaboutrefscallers--shipped-assetsxmltemplatesxmlpropertiesxmlproperties-metaxml-which-buildings-have-modules-with-rules-of-their-own--proven-unless-marked)
+- [Job 142: which pieces a slantwise field takes, and who shares its fence (Anno 117, 2026-12-29)](#job-142-which-pieces-a-slantwise-field-takes-and-who-shares-its-fence-anno-117-2026-12-29)
 <!-- contents: end -->
 
 Build read: installed `Anno117.exe`, 390,386,168 bytes, file date 2026-12-10 16:23:37,
@@ -1445,3 +1446,176 @@ Driven by the building's FreeAreaProductivity runtime object (vtable `0x14572d3f
 - `IrrigationLevelsWorking/Boosting` (+0x5c/+0x60) reader proven (job 124) but no shipped value and no consumer found; `DestroyModulesDuringMoveAllowed`, `AddModuleLimit`, `AllowModulesInSameHarbor` consumer paths outside the 45-asset scan not exhaustively re-read; defaults from properties.xml only.
 - No viewer run; docs-only. Existing job-124 statements re-read today and unchanged except where job 124's own checks already marked `IsNotAdjacent`/`L=0`.
 
+
+## Job 141 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`refs`/`pattern` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`properties-meta.xml`; subagent 141A, parent raw-verified `0x1435088c0`, `0x1435031b8`, `0x143501ae6`, `0x143501b65`, `0x1434fce80`, bytes `0x1435089a2`, `0x1435089f8`, `0x143508a50`, `0x143508a9e`): how the game picks the look and turn of a pasture or field piece — PROVEN unless marked
+
+**Short answer.** For the single-tile pasture/marsh modules of Anno 117 (`ModuleField`, `ModuleIrrigatedPasture`, `ModuleMarshField`, 12 assets with `Object/Variations`), **look and turn are a deterministic function of the tile alone**, using the same 32-bit hash as Anno 1800 (`mix32`) with the same two constants `0xB0BF` (look) and `0x1617E` (turn). **No neighbour is read and no random number is used for the look of a placed pasture piece.**
+
+- **Who picks:** the ghost-validation function `0x143502da0` calls **`0x1435088c0`** once per footprint cell/tile (`0x1435031b8 e8 03 57 00 00`). `0x1435088c0` writes the look index into `CBuildModeObject+0x8C` (placement key `+0x88`: `+0` skin slot, `+4`s Variation = `+0x8C`) and rotates the direction byte `+0x28`. The preview object `0x143505b00` then gets that Variation (`SetVariation 0x143383a80` at `0x143505ffc`) and that yaw; on left-click (`0x143509800` slot 21 → `PlaceObjects 0x143501570` with arg3=0) this preview object is handed to the manager (`0x14e869820`), so the placed piece keeps the hash look and yaw.
+- **Gate (`0x1435088c0`, checked in this order after the dormant map lookup):**
+  1. asset cfg exists; Building block (property 339, getter `0x1429f5210`) exists;
+  2. `Building+0x144` **`BuildModeStartVariation` == -1** (default -1 from `properties.xml:2598`; no 117 asset sets it);
+  3. `Building+0x190` **`VariationControl` == 1 `ByPlayer`** (enum table below; default `Static` = 0).
+  If any fails, `0x1435088c0` returns without touching Variation or direction.
+- **Look:** `look = H(x, z, 0xB0BF) % N`, `N` = number of `Object/Variations/Item` of the asset for the current skin slot (`0x1437948d0` → `0x150198a90`; skin slot 0 = default list: 3 for 11 of the 12 modules, 2 for Blue Lotus 152108). If `N = 0` → Variation 0.
+- **Turn:** `q = 0`; if `BuildModeRandomRotation` (`Building+0x8C`) == 90 → `q = H(x, z, 0x1617E) & 3`;
+  if == 180 → `q = (H(x, z, 0x1617E) & 1) * 2`;
+  else 0. Each unit of `q` subtracts **2 octants = 90°** from the direction byte (table `[6,7,0,1,2,3,4,5,8]`, i.e. `dir → (dir−2) mod 8`):
+  **`dir_final = (dir_base − 2*q) mod 8`, `yaw = base_yaw − 90°*q (mod 360°)`**; `dir_base` is the build-mode/player direction in `+0x29` (restored to `+0x28` at `0x14350314e` before the hash call). Final placement quantizes to the 45° octant table `(0, π/4, π/2, 3π/4, π, 5π/4, 3π/2, 7π/4)` and recomputes `floor((yaw+π/8)/(π/4))*π/4 mod 2π` (`0x14351bd75..0x14351bdca`).
+- **Neighbours:** not read for any field/pasture module. `InfluencedByNeighbors` exists only on 8 residence assets in 117 (3087, 3141, 3142, 3145, 150586, 150587, 6475, 6514), none field/pasture; the neighbour chooser `0x143706710` is only called for such buildings (not decoded here).
+- **Random fallback (`0x14f907c80`, LCG `rand15 % N`) is NOT the placed pasture look:** it only sets the build-mode object's initial look on entering build mode (`0x1434fce80`, force=1) and the *next* ghost's starting look after a commit (`0x143501570` commit block, force=0, only when arg3=0). While hovering a tile for a `ByPlayer` field, `0x143502da0` → `0x1435088c0` overwrites `+0x8C` with the tile hash before the preview is created/updated; the placed object keeps that preview. It matters for `VariationControl` 0/5/6 buildings (and is skipped for 2 Religion, 3 MonumentEvent, 4 AqueductConsumer) and for the initial look of assets whose `VariationControl` is not `ByPlayer`.
+- **Plant fields (`ModulePolygonField`, 33 assets, e.g. Roman Oats 2200/module 2220):** these carry **no `Object/Variations`** (0 looks; their appearance is the `Polygon/Path` polygon mesh built by the polygon field manager `0x143070960`, subtiles counted by `AddPolygonSubtiles 0x1436050d0`). They do carry `VariationControl ByPlayer` and `BuildModeRandomRotation` (template 180; 21 of 33 assets override 90), but the per-tile Variation picker has nothing to index; no per-tile CGameObject look/turn picker was found on the polygon path.
+- **MarshBuilding override (`0x14f930a70`):** when a placed asset carries property **356** (block fields `+0x10` bool, `+0x14/+0x18` assets; matches `MarshBuilding` `CanBePlacedOnNonMarsh`/`AllowLandPlacement`/`AllowMarshPlacement`, INFERRED name) with `+0x10 != 0`, record Variation is overwritten with 0/1 from the world water/marsh grid test `0x14304d580`. 9 shipped assets set `CanBePlacedOnNonMarsh 1` (4 Production Marsh, 3 CityInstitutionBuilding_Marsh, MeshlessConstructable, Slot_Marsh; templates `IrrigationPropagationSource_Marsh`, `Warehouse_Marsh`). **None of the 12 pasture/marsh modules is affected**: `ModuleField`/`ModuleIrrigatedPasture`/`ModulePolygonField` have no MarshBuilding block; `ModuleMarshField` 5861 inherits an empty `<MarshBuilding />` (default `CanBePlacedOnNonMarsh` false).
+
+### Whole formulas (order, units, ranges; all arithmetic uint32 wrapping)
+
+Let tile coordinates be the integer/floored world tile `(x, z)` (the engine passes `int(x)`, `int(z)` by `cvttss2si`; map tiles are non-negative, so int = floor).
+
+```
+H(x, z, c):                       # 117 0x1435088c0; identical sequence to 1800 0x140b33930 / quay_1800::mixed
+    n = uint32(x) + (uint32(z) << 16) + c
+    n = n + ~(n << 15)          # bytes: lea ecx,[r8+C]; mov eax,ecx; shl eax,15; not eax; add ecx,eax
+    n = (n ^ (n >> 10)) * 9
+    n = n ^ (n >> 6)
+    n = n + ~(n << 11)
+    return n ^ (n >> 16)
+
+look_raw = H(x, z, 0xB0BF)        # 0xB0BF at 0x1435089aa
+look     = (N == 0) ? 0 : (look_raw %u N)      # unsigned div at 0x143508a9e; N from 0x1437948d0/0x150198a90
+
+turn_raw = H(x, z, 0x1617E)       # 0x1617E at 0x1435089f8
+R = Building+0x8C (BuildModeRandomRotation, integer degrees)
+q = 0
+if R == 90 : q = turn_raw & 3
+elif R == 180: q = (turn_raw & 1) * 2
+dir_final_octant = (dir_base_octant - 2*q) mod 8     # table [6,7,0,1,2,3,4,5,8], 0=0°,1=45°,...,7=315°
+yaw_final = wrap(base_yaw - 90° * q, 360°)            # final placement rounds to nearest 45° (same value here)
+```
+
+`0x1435088c0` exact control flow:
+1. Resolve asset cfg `vt3(assetId)`; `Object = 0x1429fa990(cfg)` (r15); `Building = 0x1429f5210(cfg)` (rsi).
+2. Look up `(x,z)` in **dormant vector** `CBuildModeObject+0x2B0` (binary search `0x143572190`; 16-byte entries `{i32 x, i32 z, i32 Variation, u8 dir}`). If found: `+0x8C = entry+8`, `+0x28 = entry+0xC`, return (no hash). No writer of this vector was found (ctor `0x1434fb090` sets begin/end/cap null at `0x1434fb42f/436/43d`; dtor `0x1434fba00` frees it at `0x1434fbcdf`; only readers `0x1435088c0` and `0x143505b00`) → dormant/UNKNOWN, never hits in shipped code.
+3. If `Building == 0` return; if `i[Building+0x144] != -1` return; if `w[Building+0x190] != 1` return.
+4. Compute `look_raw` from `(x,z,0xB0BF)` and store to `+0x8C` (`0x1435089db`).
+5. If `Object == 0` → store `+0x8C = 0`, return (no turn hash).
+6. `R = i[Building+0x8C]`; if `R != 0`: compute `turn_raw`; `R-90 == 0` → `q = turn_raw & 3`; else `R-90 == 90` → `q = (turn_raw & 1)*2`; else q=0; apply `dir −= 2` q times to `b[obj+0x28]` (table at `[rsp+0x20] = 06 07 00 01 02 03 04 05 08`).
+7. `N = 0x1437948d0(assetId, i[obj+0x88])` → `0x150198a90(asset, skinSlot)`: if asset has property 384 `MeshGraphStyle` → returns 1 (forces skin 0); else skinSlot 0 → `(Object_prop409.Variations.end − begin)/8`; skinSlot >0 → count of that skin's look list (property 418). If `N == 0` → `+0x8C = 0`; else unsigned `look_raw % N` → `+0x8C`.
+
+Random fallback (`0x14f907c80`, called via thunk `0x1434fde00`):
+```
+if !force and BuildModeStartVariation != -1: return
+if Building exists and VariationControl in {2 Religion, 3 MonumentEvent, 4 AqueductConsumer}: return
+Variation = 0; N = skinLookCount(asset,skinSlot); if N == 0: return
+if force && BuildModeStartVariation != -1 && (u32)BuildModeStartVariation < N:
+    Variation = BuildModeStartVariation
+else:
+    Variation = RNG15() %u N
+b[obj+0x94] = 0
+RNG15 (0x155c6eeb0 via 0x144f4c270):
+    state = dword [threadRandomBlock(0x144f5dc60) + 0x28]
+    state = state * 0x343FD + 0x269EC3          # 214013, 0x269ec3
+    [block+0x28] = state
+    return (state >> 16) & 0x7FFF
+```
+Seed/initialisation of `[block+0x28]`: block is TLS (`0x144f5dc60`; first-time init `0x144f5da10` → `0x155d59760`); the actual seed value/source was not traced → **UNKNOWN** (does not affect placed pastures). Its call sites: `0x1434fce80` at `0x1434fcf4f` (`force=1`, build-mode entry) and `0x143501570` at `0x143501ae6` (`force=0`, click commit, after the preview object was handed to the manager, to set the next ghost's start variation).
+
+Base direction (`0x1434fd070`, 689 B): called at ghost create `0x1434fce80` (`0x1434fcfe1`) and click commit end `0x143501570` (`0x143501efa`, only arg3=0 path): takes remembered per-area direction (`0x14e8695a0` keyed by u16 handle/tile, map at manager `+0xF0` also written by `0x1431508a0`→`0x14e867920` with `b[q[r1]+0x14]=dir`) or an existing clicked object's yaw octant; if neither resolves uses default `R = 90`; then if `R` is 90/180 rotates `b[+0x28]` by RNG `0x1482fa620(q[0x142d09730()+0x50])` quarter-turns (`>>30` for 90, `(>>31)*2` for 180) with the same `[6,7,0,1,2,3,4,5,8]` table; stores `+0x28` and copies `+0x29 = +0x28`. For the viewer the equivalent base is the user's `R` turn; the game's extra base randomness is a separate per-placement-sequence orientation (area-cached direction still gets a random turn by `BuildModeRandomRotation`).
+
+### Shipped data examples
+
+`properties.xml`: `Building/BuildModeStartVariation -1` (line 2598); `Building/VariationControl Static` (line 2606). `assets.xml` has 235 `VariationControl` elements: `ByPlayer` 219, `Marsh` 10, `Religion` 6; **no 117 asset sets `BuildModeStartVariation`**. `BuildModeRandomRotation`: 386 asset elements (180 ×266, 90 ×120) + 5 template entries ×180.
+
+All 12 single-tile pasture/marsh modules (all effective `VariationControl ByPlayer`, all effective `BuildModeRandomRotation 180`, all `BuildModeStartVariation -1`):
+
+| GUID | Name | Template | VC source | Looks N (`Object/Variations`) |
+|---|---|---|---|---|
+| 2787 | Module Pasture Roman Wool | ModuleField | asset `ByPlayer` | 3 (`pasture_wool_module_01..03.cfg`) |
+| 2788 | Module Pasture Roman Pigs | ModuleField | asset `ByPlayer` | 3 |
+| 2789 | Module Pasture Roman Horses | ModuleField | asset `ByPlayer` | 3 |
+| 8168 | Module Pasture Celtic Wool | ModuleField | asset `ByPlayer` | 3 |
+| 8426 | Module Pasture Roman Celtic Pigs | ModuleField | asset `ByPlayer` | 3 |
+| 15515 | Module Pasture Roman Celtic Horses | ModuleField | asset `ByPlayer` | 3 |
+| 152108 | Module Pasture Egyptian Blue Lotus | ModuleField | asset `ByPlayer` | **2** (`blue_lotus_module_01..02.cfg`) |
+| 152013 | Module Pasture Egyptian Camels | ModuleIrrigatedPasture | template `ByPlayer` | 3 |
+| 152260 | Module Pasture Greco Roman Sheep | ModuleIrrigatedPasture | template `ByPlayer` | 3 |
+| 152261 | Module Pasture Greco Roman Sanga Cows | ModuleIrrigatedPasture | template `ByPlayer` | 3 |
+| 152262 | Module Pasture Greco Roman Horses | ModuleIrrigatedPasture | template `ByPlayer` | 3 |
+| 5861 | Module Marsh Pasture Celtic Aurochs | ModuleMarshField | asset `ByPlayer` | 3 (`marsh_aurochs_module_01..03.cfg`) |
+
+Templates: `ModuleField` (`BuildModeRandomRotation 180`), `ModuleMarshField` (`...180`, `<MarshBuilding />`), `ModuleIrrigatedPasture` (`...180`, `<VariationControl>ByPlayer</VariationControl>`), `ModulePolygonField` (`...180`; assets set `ByPlayer`; 21 override 90; **no `Object/Variations`**, instead `Polygon/Path`).
+
+Computed examples (same hash verified against the 1800 `field_looks_1800` test vector for N=7: tiles (0,0),(1,0),(0,1),(12,18) → looks 1,6,0,2):
+
+| tile (x,z) | `H(x,z,0xB0BF)` | look3 (2787 etc) | look2 (152108) | `H(x,z,0x1617E)` | q for 180 | q for 90 |
+|---|---|---|---|---|---|---|
+| (0,0) | 3679471279 | 1 | 1 | 152567071 | 2 (−180°) | 3 (−270° = +90°) |
+| (1,0) | 99635374 | 1 | 0 | 2835680980 | 0 | 0 |
+| (2,0) | 544038178 | 1 | 0 | 1308206924 | 0 | 0 |
+| (3,0) | 22412675 | 2 | 1 | 1918801882 | 0 | 2 (−180°) |
+| (4,0) | 623772780 | 0 | 0 | 318908821 | 2 (−180°) | 1 (−90°) |
+| (0,1) | 1862395045 | 1 | 1 | 1554803353 | 2 (−180°) | 1 (−90°) |
+| (12,18) | 3076091454 | 0 | 0 | 3051709047 | 2 (−180°) | 3 (−270° = +90°) |
+
+### Address / byte table (what it does · viewer use · what finds it again)
+
+| Address / bytes | What it does in the engine | Viewer use today | Finds again after an update |
+|---|---|---|---|
+| `0x1435088c0` (518 B) | Tile look/turn picker for `VariationControl ByPlayer`, `BuildModeStartVariation -1`; sets `CBuildModeObject+0x8C` look and `+0x28` direction; only caller `0x143502da0` at `0x1435031b8`. | Not used; `rust/app/src/desk/plot.rs` today takes first shipped look (`Kind::read`, line 258). | Hash bytes `41 c1 e6 10 45 8d 04 2e 41 8d 88 bf b0 00 00` at `0x1435089a2`; `41 8d 88 7e 61 01 00` at `0x1435089f8`; rotation table `c7 44 24 20 06 07 00 01 c7 44 24 24 02 03 04 05 c6 44 24 28 08` at `0x143508a50`; call `0x1437948d0` at `0x143508a8a`, `div eax,ecx` at `0x143508a9e`; call site `0x1435031b8`. |
+| `0x143502da0` (8578 B) | Ghost validation/preview; restores `+0x28=+0x29` (`0x14350314e`); per footprint cell calls `0x1435088c0` (`0x1435031b8`, guarded by footprint span counts `s+0x70/+0x74`); calls preview `0x143505b00` (`0x14350330f/0x1435035c8`). Only caller `PlaceObjects 0x143501570` (`0x143501a12`), gated by `b[obj+0xD1]!=0 && errorMask==0`. | Not used. | Call `0x1435088c0` at `0x1435031b8`; call `0x143505b00` at `0x14350330f`; single caller `0x143501a12`. |
+| `0x143501570` PlaceObjects (2720 B, 659 insns; log text `rdgs::CBuildModeObject::PlaceObjects` `0x145741c98`) | Builds local record `0x143509c80`; preview update; when arg3 flag == 0 (slot 21 left-click `0x143509800` at `0x143509904`; slot 11 `0x1434fc110` calls with arg3=1 at `0x1434fc3fe`): commit block `0x143501a8b..0x143501b7b` hands preview objects to manager (`0x14e869820`), clears preview pool (`0x149e052a0`), calls `0x14f907c80(obj,0)` at `0x143501ae6`, re-rotates direction by hash2 via `0x142fb3a60(b[+0x28],2,q)` at `0x143501b65`, writes manager map dir `0x1431508a0` at `0x143501b7b`. | Not used. | String `rdgs::CBuildModeObject::PlaceObjects` `0x145741c98`; callers `0x1434fc3fe`, `0x143509904`, `0x14350bedb`; hash2 bytes `81 c2 7e 61 01 00` at `0x143501b08`. |
+| `0x1434fce80` (485 B) | Build-mode object init: calls `0x14f907c80(obj,1)` (`0x1434fcf4f`, initial random/start Variation) then `0x1434fd070` (`0x1434fcfe1`, base direction). | Not used. | Calls at `0x1434fcf4f` / `0x1434fcfe1`, bytes `B2 01` before call and `e8 ...` at those addresses; factory `0x14314e9c0` at `0x14314ea4f`. |
+| `0x14f907c80` (216 B; thunk `0x1434fde00`) | Random/start Variation chooser: skips when `BuildModeStartVariation != -1` (unless force); skips `VariationControl` 2/3/4; N = look count; uses startVariation if force & valid, else `RNG15 % N`; stores `+0x8C`, `+0x94=0`. | Not used for fields (hash wins); fallback only for non-ByPlayer ghost initial look. | Thunk `0x1434fde00`; `sub ecx,2 / je / sub ecx,1 / je / cmp ecx,1 / je` gate at `0x14f907ce0..ed`; call `0x1437948d0` `0x14f907d0b`; call `0x144f4c270` `0x14f907d25`; store `89 9F 8C 00 00 00` `0x14f907d36`. |
+| `0x155c6eeb0` / `0x144f4c270` / `0x144f5dc60` | Thread-local LCG random: `state = state*214013 + 0x269EC3; return (state>>16)&0x7FFF`; state at block `+0x28`; block from TLS helper `0x144f5dc60`. Seed init UNKNOWN. | Not used. | `69 48 28 FD 43 03 00` at `0x155c6eeb9`, `81 C1 C3 9E 26 00` at `0x155c6eec0`, `shr 16; and 7FFF` at `0x155c6eec9..cc`; thunk `0x144f4c270 E9 3B 2C D2 10`. |
+| `0x143505b00` (1882 B) | Creates/updates real preview CGameObject (StateBits 8) via factory `0x14e35edf0` at `0x143505e68`; reads placement key arg6 (`+4` Variation) and sets Variation via `SetVariation 0x143383a80` at `0x143505ffc`; applies yaw passed as `farg4` (angle table indexed by `b[obj+0x28]` in caller). Dormant map `+0x2B0` check at `0x143505ba2`. | Not used. | Call `0x143383a80` at `0x143505ffc`; factory call `0x14e35edf0` at `0x143505e68`; callers `0x14350330f`, `0x1435035c8`, `0x14350513b`, `0x143505245`, `0x14351c32c`. |
+| `0x14351b640` (9946 B) | Placement finalization (records at manager+0x170, vector `+0x20` at manager+0x190): computes octant yaw (`0x14351bd75..bdca`), calls `0x14f930a70` (`0x14351bdde`), creates objects (StateBits `0x0A`, `0x14351becd`; factory `0x14351befd`) with placement key `{skin=record+0x10, Variation=record+0x14}` (`0x14351bea4/beae`), updates existing via `SetVariation` (`0x14351be83`), Move (`0x14351be6f`). | Not used. | Callers `0x1434fc463`, `0x14351ea2a`; bytes `C7 44 24 38 0A 00 00 00` at `0x14351becd`; call `0x14f930a70` at `0x14351bdde`. |
+| `0x14f930a70` (256 B; thunk `0x14350a110`) | MarshBuilding property 356 override: requires block `+0x10` (`CanBePlacedOnNonMarsh`) nonzero and source asset Building/Object blocks, tests `0x14304d580(islandGrid, {tileX,tileZ}, 0)` and writes 0/1 as Variation; called at `0x14350a03b` (record builder `0x143509c80`) and `0x14351bdde`. | Not used; does not affect the 12 pasture modules. | Getter `0x14c4fe100` (`home_8=356` at `0x14c4fe12a`); block offsets `+0x10/+0x14/+0x18`; call `0x14304d580` at `0x14f930b38`; 9 assets with `CanBePlacedOnNonMarsh 1` (`about CanBePlacedOnNonMarsh`). |
+| `0x1434fb090` ctor constants / map `+0x2B0` | Ctor zeroes `CBuildModeObject+0x2B0/+0x2B8/+0x2C0` (`0x1434fb42f/436/43d`), `+0x2C8=0`, etc.; dtor `0x1434fba00` frees `q[+0x2B0]` (`0x1434fbcdf`); binary search `0x143572190` used only by `0x1435088c0`/`0x143505b00`. No writer found → dormant. | Not used. | Bytes `48 C7 87 B0 02 00 00 00 00 00 00` at `0x1434fb42f`; `call 0x143572190` at `0x14350893e` / `0x143505ba2`. |
+| `0x1434fd070` (689 B) | Base direction: area-remembered/cached direction (`0x14e8695a0` per u16 key), else clicked object yaw octant, else default 90; random quarter turn from protected RNG `0x1482fa620(q[0x142d09730()+0x50])` for `BuildModeRandomRotation` 90/180 via table `[6,7,0,1,2,3,4,5,8]`; stores `+0x28/+0x29`. | Not used (viewer uses user turn as base). | Callers `0x1434fcf...`/`0x1434fcfe1` and `0x143501efa`; table bytes `c7 45 e0 06 07 00 01 c7 45 e4 02 03 04 05 c6 45 e8 08` at `0x1434fd1fc`; calls `0x1482fa620` at `0x1434fd1c9/1e4`. |
+| `0x1437948d0` / `0x150198a90` (220 B) | Look count N per asset+skin: `MeshGraphStyle` (prop 384) → 1; skin 0 → `Object/Variations` count; skin k>0 → skin property 418 list count. | `rust/files` builds look lists itself; count should match. | Getters `0x14c52fc60` (384), `0x1429fa990` (409), `0x14282c8e0` (418); `(end-begin)>>3` at `0x150198b17`. |
+| `0x143794ac0` (410 B) | Resolves look string from Variation: skin 0 list, `v %u N` when v >= N (`0x143794b44..51`); negative/empty → fallback handled in `0x143383f40`. | Already mirrored by `rust/files/src/layouts.rs` (Job 97(e)); confirmed today via `short` 2026-12-29. | Calls from `0x143394410`/`0x143391670`; `div`/`%u t1` at `0x143794b51`; call `0x143794ac0` at `0x1435019ac`, `0x14350a0b5`. |
+| `0x142a78c40` Building reader | Reads `BuildModeRandomRotation` (`0x14568eb48` → `+0x8C` at `0x142a799e8/f6`), `VariationControl` (`0x14568a008` → string read `0x142a7aa44`, enum mapper `0x1428e55b0` at `0x142a7aa94`, store word `+0x190` at `0x142a7aa99`), `BuildModeStartVariation` (`0x14568ebd8` → `+0x144` at `0x142a79e03/18`). | Not used yet; `rust/files` should read these three fields for 117. | Strings `VariationControl` `0x14568a008`, `BuildModeRandomRotation` `0x14568eb48`, `BuildModeStartVariation` `0x14568ebd8`; call sites above. |
+| `0x1428e55b0` + table `0x145670520` | Maps `VariationControl` string to enum word: table of 7 qword string pointers at `0x145670520` = **0 Static, 1 ByPlayer, 2 Religion, 3 MonumentEvent, 4 AqueductConsumer, 5 Marsh, 6 Slot** (`0x1456543c0`, `0x145670490`, `0x1454cacc8`, `0x14550aca0`, `0x14563bd28`, `0x14555a964`, `0x14553f370`); `[NONE]`/`invalid` → -1; unknown keeps prior. | Not used; matches `VariationControl==1` numeric gate in `0x1435088c0`. | String `VariationControl` `0x14568a008`; table address `0x145670520`; loop bound `v6+1 <u 7` at `0x1428e5695`. |
+| `0x14337eab0` (387 B) | Mesh visible-flag chooser for `UseRandomVariationVisibleFlags` (5 117 residence assets, e.g. 149684); hash `t1 = int(f[pos+4])*65536 + assetId*0xB0BF + int(f[pos])`; picks bit `1 << flags[((h>>16)^h) % count]`; NOT the look/Variation. | Not used for fields. | Callers `0x14337a16c` (CGameObject::Create) and `0x143505e05` (preview); constants `0xB0BF` (`45247`) and `0x10000`; `about UseRandomVariationVisibleFlags` 5 assets. |
+| `0x143706710` (2600 B) | Neighbour-influenced Variation chooser; only buildings with `InfluencedByNeighbors` (8 117 residence assets, none field/pasture); **not decoded in this job**. | Not used for fields. | `about InfluencedByNeighbors`; callers in `0x143385370`, `0x14f1c8910`, `0x14f93c2a0`. |
+| `0x1434fe20`/`0x1434ffe20`? / `0x143509800` slot 21 | Input handler on CBuildModeObject vtable `0x145740910` slot 21 (`+0xa8` = `0x1457409b8`): on mouse-click event calls `PlaceObjects 0x143501570(arg1, arg2, 0)` at `0x143509904`; the commit path above. (Entry actually `0x143509800`; slot table value `0x143509800`.) | Not used. | Vtable `0x145740910` slot 21; call `0x143501570` at `0x143509904`; preceding test `cmp edx,2` etc. |
+
+### Leads confirmed / WRONG / UNKNOWN
+
+- **Confirmed 2026-12-29 (read again in today's `Anno117.exe`):** `0x1435088c0` hash sequence/constants and rotation table (raw `bytes` and `code`); `0x143502da0` call site and restore; `0x143501570` commit block and callers; `0x14f907c80`/`0x155c6eeb0`; `0x143794ac0` modulo look pick (`short`); `0x1434fd070` RNG-base rotation table and callers (`short`); Building reader tags and `VariationControl` enum table; `0x14351b640` finalization yaw quantization, `0x14f930a70` call and StateBits 0x0A creation; `0x14e869820` hands preview object into manager map at `+0x150` and stamps `+0x168`.
+- **Not carried from 1800:** 117's picker is at `0x1435088c0`, not `0x140b33930`; its gate is `VariationControl == 1 (ByPlayer)` (not `InfluencedByNeighbors` empty); its rotation is explicitly only 90 (`&3` quarters) and 180 (`(&1)*2`), applied as −90° steps, not 1800's general `(hash&3)*R/90`; and 117 has the separate random fallback `0x14f907c80` plus the dormant map `+0x2B0` and MarshBuilding override.
+- **Job 97(e) claim** (`Variation` is 0-based index into `Object/Variations`; default skin; modulo for out-of-range; negative/0 fallbacks) **confirmed 2026-12-29 via `short 0x143794ac0`**; no change.
+- **UNKNOWN / not found:**
+  1. No writer found for `CBuildModeObject+0x2B0` vector (16-byte entries `{x,z,Variation,dir}`); ctor nulls it, dtor frees it, only binary-search reads exist → dormant/unused in this build; why it exists is UNKNOWN.
+  2. Initial seed and time/state of the thread-local LCG block returned by `0x144f5dc60` (`+0x28`) — not traced; not used by placed fields.
+  3. The exact semantic name of property 356 is INFERRED `MarshBuilding` from field layout (`+0x10` bool, `+0x14/+0x18` asset) and matching `properties-meta.xml` fields; the 12 pasture modules do not activate it in shipped data.
+  4. Polygon-field (`ModulePolygonField`) per-subtile mesh turn/look (if any) is inside the polygon mesh path (`Polygon/Path`, `0x143070960`), not a `Variation`/`Object/Variations` pick; not decoded in this job.
+  5. `0x143706710` neighbour rule not re-read (only 8 residence assets; not fields).
+  6. Exact return value of area-direction cache `0x14e8695a0` and why base direction still gets RNG rotation per `BuildModeRandomRotation`: candidate map doc lines 825-830 already mark old "protected/UNKNOWN" note WRONG and say area-cached direction is still randomly turned; we re-read the rotation part in `0x1434fd070` today but not the cache function's body.
+
+### Viewer consequence (`rust/app/src/desk/plot.rs`)
+
+For laying Anno 117 pasture/module kinds in plot: read `Building` fields `VariationControl` (default 0 Static), `BuildModeStartVariation` (default -1), `BuildModeRandomRotation` (0/90/180) from asset + template inheritance. For a piece at tile `(x,z)` with `N` looks (`Object/Variations` count, default skin) and `VariationControl == 1` (`ByPlayer`), `BuildModeStartVariation == None` (`-1`):
+- `look = H(x,z,0xB0BF) % N`;
+- `turn_octants = (self.turn - 2*q).rem_euclid(8)` where `q = (rot == 180) ? (H(x,z,0x1617E) & 1)*2 : (rot == 90) ? (H(x,z,0x1617E) & 3) : 0` (and `Placed.turn = turn_octants * 45°`); or keep `self.turn` when not ByPlayer/start variation set. No neighbour and no RNG enters this formula. For `ModulePolygonField` plant fields there are no `Object/Variations` (polygon path), so unchanged until polygon rendering is handled separately.
+
+
+## Job 142: which pieces a slantwise field takes, and who shares its fence (Anno 117, 2026-12-29)
+
+Read by `checks` in today's `Anno117.exe` (`short`, `code`, `callers`). Waits for it: `rust/files/src/layouts.rs` (does not read `IsDiagonal` yet) and `rust/app/src/fields.rs` with `fields/` (drawn fields; rows of
+lavender and grapes laid slantwise run straight there).
+
+**Short:** a drawn field that was laid slantwise (`IsDiagonal` 1 in the save) takes the pieces of the folder `PathDiagonal` instead of `Path`, if its asset has `IsDirected` 1. All else, the fence too, stays the same.
+
+- **The list of folders, once for each region: `0x1438c7f30`** (PROVEN; found again by its asset block 426, `Polygon`, and by the `neg` below). It goes through all assets with that block that belong to the region (bit at +0x90) and have a `Path` or a
+  `FencePath`. Each gets the next number `n` (`[region + 0xb0]`), kept in a map at `region + 0xa8` under its asset number, and a record for the drawing with `Path` (+0x10), `FencePath` (+0x20) and `IsDirected` (+0x28)
+  (`0x1438c811c`, call of `0x14a2999e0`). If `IsDirected` is not 0 (`0x1438c8126`) there is a second record `n + 1` with `PathDiagonal` (+0x18) and the same fence, kept under **minus** the asset number (`neg` at `0x1438c8140`). An asset without
+  `IsDirected` has none, whatever its `PathDiagonal` says.
+- **The choice: `0x142c77650`** (PROVEN; sets up a drawn field for the drawing, called when it is made or changed; found again by its call of `0x1438c7ea0`). It hands `IsDiagonal`, byte +0x79 of the field (written by the reader of the save at `0x142c760e1`), to
+  `0x1438c7ea0` -> `0x1506816b0` (`0x142c777b0`). That looks for `key = IsDiagonal ? -asset : asset`; if there is none it looks once more for `asset`; still none: 0. The number goes into +0xc of the order and comes to
+  +0x18 of the field's record (`0x14b019f9e`), which says whose pieces are laid. `IsDiagonal` itself goes to +0x1c of the record (`0x142c777f5`, `0x14b019fa5`); who reads that: UNKNOWN.
+- **Who shares a fence** (PROVEN; +0x14 of the record, which was UNKNOWN): the number of the building that owns the field. `0x142c77650` takes the `ModuleOwner` of the save (field +0x68, `0x142c7605f`), checks it with `0x1437c4a40` and writes its number into +0x10 of the
+  order, or 0 if there is no such building (`0x142c777e4`, `0x142c777e9`); `0x14b019f98` copies it into the record. `0x14b022300` then takes every other field with the same owner whose rectangle touches: the asset of the field plays no part. Not followed: the owner of
+  the ground of a pasture, which is laid another way.
+- **Order of the files of a folder** (PROVEN): by name. `0x142640ba0` lists them with `0x1482ef4b0`, which puts the paths into a tree (`0x1403e4680`) that compares letter by letter, the shorter one first (`0x1403afe70`), and reads it out in order.
+
+NOT checked: no picture, and no slantwise field of a shipped city was looked at.
