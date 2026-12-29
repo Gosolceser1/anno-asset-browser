@@ -52,6 +52,9 @@ pub enum Does {
     OfKind(usize),
     /// The list shows the build menu of the game, or all assets again.
     Builds(bool),
+    /// It has the icons of the game's bar, or rows; and that one of its rows.
+    BuildsIcons(bool),
+    Built(usize),
     /// The regions of the build menu, and one of them.
     Regions,
     Region(usize),

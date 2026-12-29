@@ -122,7 +122,7 @@ impl Ground {
 type OfGame = (Weak<Shelf>, Arc<Result<Areas, String>>);
 
 /// The work areas of that game; they are read once. Never on the thread of the window.
-fn grounds(shelf: &Arc<Shelf>) -> Arc<Result<Areas, String>> {
+pub(super) fn grounds(shelf: &Arc<Shelf>) -> Arc<Result<Areas, String>> {
     static KNOWN: Mutex<Vec<OfGame>> = Mutex::new(Vec::new());
     let mut known = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
     known.retain(|own| own.0.strong_count() > 0);
