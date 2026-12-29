@@ -290,26 +290,7 @@ pub fn whole(cfg: &str, around: &Around, wish: &Wish, game: &Game) -> Parts {
         ..wish.play.clone()
     };
     let wish = &Wish { play, ..*wish };
-    let mut walk = Walk {
-        whole: cfg,
-        game,
-        wish,
-        wish_raised,
-        around,
-        placed: Vec::new(),
-        walked: HashSet::new(),
-        acting: None,
-        files: HashMap::new(),
-        props: HashMap::new(),
-        fallback: 0,
-        shows_all: false,
-        handed: None,
-        is_guess: false,
-        was: (None, false),
-        needs: Vec::new(),
-        sails: None,
-        found: Parts::default(),
-    };
+    let mut walk = Walk::new(cfg, around, wish, wish_raised, game);
     walk.start(cfg);
     // A shot that hits is only its explosion: the sequence that was asked for starts it and hides
     // the ball.
@@ -339,6 +320,27 @@ pub fn whole(cfg: &str, around: &Around, wish: &Wish, game: &Game) -> Parts {
         walk.found.missing.push(why.into());
     }
     phases::add(cfg, around, wish, game, &mut walk.found);
+    walk.found
+}
+
+/// Only those who go somewhere, each on its way beside its owner: what a caller sends along
+/// (`Actor::going`), to be joined with a scene by `together`. Always out, seen from everywhere.
+pub fn walkers(all: &[(Actor, Place)], wish: &Wish, game: &Game) -> Parts {
+    let bits = game.placed();
+    let own = bits.unwrap_or_default();
+    let (placed, fates) = (wish.play.placed | own.placed, wish.play.fates | own.fates);
+    let play = Play { placed, fates, ..wish.play.clone() };
+    let (raised, wish, around) = (wish.play.placed, Wish { play, ..*wish }, Around::default());
+    let mut walk = Walk::new("", &around, &wish, raised, game);
+    for (actor, owner) in all {
+        walk.person(actor.clone(), *owner, (None, None));
+    }
+    if let Err(why) = bits {
+        walk.found.missing.push(format!("{why}: the bits of an object that stands on an island"));
+    }
+    if let Err(why) = game.healthy() {
+        walk.found.missing.push(why.into());
+    }
     walk.found
 }
 
@@ -678,6 +680,37 @@ fn placed(parent: &Place, entry: &Node, raised: u32) -> Place {
     let mut place = *parent;
     place.then(entry.place(raised).0);
     place
+}
+
+impl<'a> Walk<'a> {
+    fn new(
+        cfg: &'a str,
+        around: &'a Around<'a>,
+        wish: &'a Wish<'a>,
+        wish_raised: u32,
+        game: &'a Game,
+    ) -> Self {
+        Self {
+            whole: cfg,
+            game,
+            wish,
+            wish_raised,
+            around,
+            placed: Vec::new(),
+            walked: HashSet::new(),
+            acting: None,
+            files: HashMap::new(),
+            props: HashMap::new(),
+            fallback: 0,
+            shows_all: false,
+            handed: None,
+            is_guess: false,
+            was: (None, false),
+            needs: Vec::new(),
+            sails: None,
+            found: Parts::default(),
+        }
+    }
 }
 
 impl Walk<'_> {
@@ -2057,6 +2090,73 @@ mod tests {
                 );
             }
             println!("{name}: {contained} props in containers, {others} of files");
+        }
+    }
+
+    /// A cart of each game goes from one point to another and back, with what it pulls behind it.
+    #[test]
+    #[ignore = "needs the installed games: ANNO_GAMES"]
+    fn a_cart_goes_where_it_is_sent() {
+        use crate::mounts::Mounts;
+        use crate::people::{Step, Timeline};
+        for game in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(game.as_ref()).unwrap();
+            let name = match game.which {
+                Which::Anno1800 => "/economy_market_horse_carriage_01.cfg",
+                Which::Anno117 => "/roman_oxen_cart_front_01.cfg",
+            };
+            let cfg = game.names().find(|own| own.ends_with(name)).unwrap().to_owned();
+            let text = game.bytes(&cfg).unwrap();
+            let sequences = Sequences::read(&Node::read(&String::from_utf8_lossy(&text)));
+            let ids: Vec<i64> = sequences.all.iter().map(|own| own.id).collect();
+            println!("{:?}: {cfg} plays {ids:?}", game.which);
+            let (full, empty) = (ids[0], *ids.last().unwrap());
+            let there = [12.0, 0.0, 5.0];
+            let goes = |to, sequence| Step::Goes { to, speed: 2.0, sequence: Some(sequence) };
+            let steps = [
+                goes(there, full),
+                Step::Stands { seconds: 3.0, sequence: Some(empty) },
+                goes([0.0; 3], empty),
+            ];
+            let way = Timeline::of_steps([0.0; 3], 0.0, &steps).unwrap();
+            let pulled = Mounts::read(&game).unwrap().pulled(&cfg, &game);
+            println!("  pulls {:?} {:?}", pulled.all, pulled.notes);
+            let mut all = vec![(Actor::going(cfg.clone(), way.clone()), Place::default())];
+            for own in &pulled.all {
+                let [x, _, z] = own.place.position;
+                let actor = Actor::going(own.cfg.clone(), way.clone().behind([x, z]));
+                all.push((actor, Place::default()));
+            }
+            let wish = Wish { play: Play::default(), variant: 0, ground: 0.0, random: &|| 0 };
+            let found = walkers(&all, &wish, &game);
+            assert!(found.missing.is_empty(), "{:?}", found.missing);
+            assert_eq!(found.people.len(), all.len());
+            for (own, (_, _)) in found.people.iter().zip(&all) {
+                let models = own.parts.clone().filter(|at| found.all[*at].kind == Kind::Model);
+                let (models, runs) = (models.count(), &own.script.runs);
+                println!(
+                    "  {:?}: {models} models, {} effects, {} lamps, {runs:?}",
+                    own.actor.cfg,
+                    own.effects.len(),
+                    own.lamps.len()
+                );
+                assert!(models > 0);
+            }
+            // 13 m at 2 m a second.
+            let cart = &found.people[0].actor.timeline;
+            let near = |seconds: f64, at: [f64; 3]| {
+                let own = cart.place(seconds).position;
+                (0..3).all(|axis| (own[axis] - at[axis]).abs() < 3e-3)
+            };
+            assert!(near(0.0, [0.0; 3]) && near(6.5, there) && near(9.0, there));
+            assert!(near(15.999, [0.0; 3]) && near(22.5, there));
+            let plays = [3.0, 8.0, 12.0].map(|own| cart.clip(own).0);
+            assert_eq!(plays, [full, empty, empty].map(Some));
+            // Joined with something else its parts are found where they went.
+            let base = parts(&cfg, &wish, &game);
+            let (before, own) = (base.all.len(), found.people[0].parts.clone());
+            let both = together(vec![base, found]);
+            assert_eq!(both.people[0].parts, own.start + before..own.end + before);
         }
     }
 }

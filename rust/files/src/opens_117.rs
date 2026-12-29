@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use crate::cfg::Node;
 use crate::game::Game;
 use crate::parts::gather;
-use crate::people::{Event, SequenceNames, events, idle_event};
+use crate::people::{Event, SequenceNames, events, events_called, idle_event};
 
 /// The parts of a sequence as the settings name them.
 const PARTS: [&str; 3] = ["sequenceaction", "sequenceinfo", "sequencevariant"];
@@ -70,6 +70,40 @@ pub fn of_templates(node: &Node, found: &mut HashMap<String, Own>) {
     }
 }
 
+/// What assets.xml says of the sequence events.
+fn told(assets: &[u8]) -> Result<Node, String> {
+    let (from, until) = (&b"<SequenceEvents>"[..], &b"</SequenceEvents>"[..]);
+    let find = |own: &[u8], what: &[u8]| own.windows(what.len()).position(|part| part == what);
+    let config = find(assets, from).and_then(|at| {
+        let end = at + find(&assets[at..], until)? + until.len();
+        Some(Node::read(&String::from_utf8_lossy(&assets[at..end])))
+    });
+    config.ok_or_else(|| "NOT FOUND: SequenceEvents in assets.xml".into())
+}
+
+/// The events of a building's cart: standing empty, going empty, standing with a load, going with
+/// one. The game reads them by these names (0x143989c90); the empty ones are 30 and 28 of the list
+/// for the code (0x143d5ec17, 0x143d5ec3e, read 2026-12-29), those with a load follow each.
+const CARTS: [&str; 4] = [
+    "CitylifeLogisticIdleEmpty",
+    "CitylifeLogisticWalkEmpty",
+    "CitylifeLogisticIdleFull",
+    "CitylifeLogisticWalkFull",
+];
+
+/// What a cart plays, in the order of `CARTS`. *assets*, *properties*: those files.
+pub(crate) fn carts(game: &Game, assets: &[u8], properties: &str) -> Result<[i64; 4], String> {
+    let config = told(assets)?;
+    let config = config.find("sequenceevents").unwrap_or(&config);
+    let all = events_called(game, config, &Node::read(properties), CARTS)?;
+    let mut found = [0; 4];
+    for ((own, event), name) in found.iter_mut().zip(all).zip(CARTS) {
+        let first = event.choices.first().map(|own| own.0).or(event.usual);
+        *own = first.ok_or_else(|| format!("NOT FOUND: a sequence of {name}"))?;
+    }
+    Ok(found)
+}
+
 /// What all objects of the game have in common.
 #[derive(Debug, Default)]
 pub struct Opens {
@@ -83,14 +117,7 @@ pub struct Opens {
 impl Opens {
     /// *assets*, *properties*: assets.xml and properties.xml.
     pub fn read(game: &Game, assets: &[u8], properties: &str) -> Result<Self, String> {
-        let (from, until) = (&b"<SequenceEvents>"[..], &b"</SequenceEvents>"[..]);
-        let find =
-            |own: &[u8], what: &[u8]| own.windows(what.len()).position(|part| part == what);
-        let config = find(assets, from).and_then(|at| {
-            let end = at + find(&assets[at..], until)? + until.len();
-            Some(Node::read(&String::from_utf8_lossy(&assets[at..end])))
-        });
-        let config = config.ok_or("NOT FOUND: SequenceEvents in assets.xml")?;
+        let config = told(assets)?;
         let config = config.find("sequenceevents").unwrap_or(&config);
         let properties = Node::read(properties);
         let (mut all, number) = (events(game, config, &properties)?, idle_event(game)?);

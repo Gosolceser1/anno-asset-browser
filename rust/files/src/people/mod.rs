@@ -13,6 +13,7 @@ mod night;
 mod numbers;
 mod reach;
 mod script;
+mod steps;
 mod timeline;
 mod together;
 mod track;
@@ -23,7 +24,7 @@ use std::collections::HashMap;
 
 pub use assets::{Event, SequenceNames, events};
 pub use numbers::idle_event;
-pub(crate) use assets::sequence_117;
+pub(crate) use assets::{events_called, sequence_117};
 use assets::Assets;
 use cast::{Cast, Table};
 use dice::{Dice, Twister};
@@ -35,6 +36,7 @@ pub use night::Night;
 use numbers::Numbers;
 pub use reach::Reach;
 use script::{Compiler, Player};
+pub use steps::Step;
 pub use timeline::{Clip, Timeline};
 use track::Track;
 
