@@ -1,8 +1,10 @@
 //! Whoever stands near something that hits is shaken by it: they give way to it, away from where it
-//! hit, and find their feet again. A look of the viewer.
+//! hit, and find their feet again. In a whirlwind that brings a building they brace themselves
+//! against it. A look of the viewer.
 use crate::falling::Landing;
 use crate::scene::smooth;
 use crate::shape::{Pose, Spin, Way};
+use crate::sweep::by_chance;
 
 const FELT: f64 = 0.3; // what hits less hard shakes nobody
 const REACH: f64 = 0.9; // sizes: so far away nothing is felt any more
@@ -11,6 +13,9 @@ const GIVES: f64 = 0.1; // seconds until they lean the most,
 const CATCHES: f64 = 0.9; // and until they stand again
 const LEANS: f64 = 0.24; // how far the hardest one leans them over,
 const MOST: f64 = 0.34; // and many at once at the most
+const BRACES: f64 = 0.2; // how far they lean against a whirlwind,
+const GUSTS: f64 = 0.35; // by up to such a share less and more
+const BLOWS: f64 = 0.6; // seconds in which it comes, and goes
 const STEPS: f64 = 0.004; // sizes: how far they are pushed aside for that
 
 #[derive(Clone, Copy, Debug)]
@@ -20,9 +25,37 @@ struct Jolt {
     hard: f64,
 }
 
+/// The wind round the *middle*, the way of one that brings a building (`twister::clouds`), until
+/// the second at which it *ends*.
+#[derive(Clone, Copy, Debug)]
+struct Gale {
+    middle: [f64; 2],
+    ends: f64,
+}
+
+impl Gale {
+    /// How far (x, z) it makes somebody lean against it who has their *feet* there.
+    fn leans(&self, seconds: f64, feet: Way) -> [f64; 2] {
+        let blows = smooth(seconds / BLOWS).min(smooth((self.ends - seconds) / BLOWS));
+        let (x, z) = (feet[0] - self.middle[0], feet[2] - self.middle[1]);
+        let far = x.hypot(z);
+        if blows <= 0.0 || far < 1e-6 {
+            return [0.0; 2];
+        }
+        // Each of them feels the gusts at another moment.
+        let felt = 7.0 * by_chance(feet);
+        let gusts = 0.5 * ((3.1 * seconds + felt).sin() + (5.3 * seconds + 2.0 * felt).sin());
+        let leans = BRACES * blows * (1.0 + GUSTS * gusts) / far;
+        [-z * leans, x * leans]
+    }
+}
+
 /// All that shakes them in a show, the first one first.
 #[derive(Clone, Debug, Default)]
-pub struct Staggers(Vec<Jolt>);
+pub struct Staggers {
+    jolts: Vec<Jolt>,
+    gale: Option<Gale>,
+}
 
 impl Staggers {
     pub fn new<'a>(strikes: impl IntoIterator<Item = &'a Landing>) -> Self {
@@ -34,15 +67,20 @@ impl Staggers {
         };
         let mut all: Vec<Jolt> = felt.map(jolt).collect();
         all.sort_by(|a, b| a.at.total_cmp(&b.at));
-        Self(all)
+        Self { jolts: all, gale: None }
+    }
+
+    /// The same in a whirlwind round the *middle* that is over at the second *ends*.
+    pub fn in_gale(self, middle: [f64; 2], ends: f64) -> Self {
+        Self { gale: Some(Gale { middle, ends }), ..self }
     }
 
     /// How far (x, z) somebody with their *feet* there leans then, in a building of that *size*.
     fn leans(&self, size: f64, seconds: f64, feet: Way) -> [f64; 2] {
-        let mut found = [0.0; 2];
+        let mut found = self.gale.map_or([0.0; 2], |own| own.leans(seconds, feet));
         let late = REACH / FAST + GIVES + CATCHES;
-        let first = self.0.partition_point(|own| own.at < seconds - late);
-        for own in self.0[first..].iter().take_while(|own| own.at < seconds) {
+        let first = self.jolts.partition_point(|own| own.at < seconds - late);
+        for own in self.jolts[first..].iter().take_while(|own| own.at < seconds) {
             let (x, z) = (feet[0] - own.place[0], feet[2] - own.place[1]);
             let far = x.hypot(z);
             let gone = seconds - own.at - far / (FAST * size);
@@ -115,7 +153,21 @@ mod tests {
         assert!(leans.angle > 0.1 && leans.way[0] > 0.0, "{leans:?}");
         assert!(leans.spin.unwrap().axis[2] < 0.0, "with the head away from it");
         assert!(at(2.5, 2.0).is_none() && at(1.5, 9.5).is_none(), "over, and too far away");
-        assert!(Staggers::new(&[hit(1.0, 0.0, 0.2)]).0.is_empty(), "too soft");
+        assert!(Staggers::new(&[hit(1.0, 0.0, 0.2)]).jolts.is_empty(), "too soft");
+    }
+
+    #[test]
+    fn who_stands_in_a_whirlwind_braces_against_it() {
+        let own = Staggers::default().in_gale([0.0; 2], 4.0);
+        let at = |seconds: f64, x: f64| own.leans(10.0, seconds, [x, 0.0, 0.0]);
+        assert_eq!((at(0.0, 2.0), at(4.0, 2.0), at(2.0, 0.0)), ([0.0; 2], [0.0; 2], [0.0; 2]));
+        let leans: Vec<[f64; 2]> = (10..34).map(|own| at(f64::from(own) / 10.0, 2.0)).collect();
+        // It blows to -z there, they lean to +z.
+        assert!(leans.iter().all(|own| own[0].abs() < 1e-9 && own[1] > 0.08), "{leans:?}");
+        assert!(at(2.0, -2.0)[1] < -0.08, "on the other side the other way");
+        let steps = (0..400).map(|own| f64::from(own) / 100.0);
+        let far = |now: f64| (at(now + 0.01, 2.0)[1] - at(now, 2.0)[1]).abs();
+        assert!(steps.map(far).fold(0.0, f64::max) < 0.012, "nobody jumps");
     }
 
     #[test]

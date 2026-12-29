@@ -60,6 +60,9 @@ const MIRROR: Matrix =
     [-1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0];
 /// The folders of the people in both games: app/people_names.py.
 const PEOPLE: &str = "/inhabitants/";
+/// The folders of animals, and in Anno 117 those of the animations that its people share.
+const ANIMALS: &str = "/wildlife/";
+const SHARED_117: [&str; 2] = ["/library/animations/", "/library/animation/"];
 /// Nothing of it can be seen.
 pub const GONE: Matrix = [0.0; 16];
 const PLAIN: [f64; 3] = [0.75, 0.73, 0.70]; // of what has no material
@@ -302,6 +305,8 @@ struct Member {
     root: usize,
     /// Its object file or its mesh is in the folders of the people, the mesh of an audience.
     is_person: bool,
+    /// Somebody or an animal, on joints.
+    is_alive: bool,
     /// Which of the triangles are its own.
     triangles: Range<u32>,
     /// Which of `Figure::places` are its own; empty: it is there once.
@@ -541,6 +546,25 @@ impl<'a> Reads<'a> {
         let own = makes();
         self.bound.entry(mesh.into()).or_default().insert(file.into(), own.clone());
         own
+    }
+
+    /// Whether the *part* is somebody or an animal: its mesh, its object file or one of its
+    /// animations is in the folders of those. The horses of a chariot have their mesh beside it.
+    fn is_alive(&mut self, part: &Part) -> bool {
+        let shared: &[&str] = match self.game.which {
+            Which::Anno1800 => &[],
+            Which::Anno117 => &SHARED_117,
+        };
+        let is_theirs = |file: &str| {
+            let file = file.to_lowercase().replace('\\', "/");
+            [PEOPLE, ANIMALS].iter().chain(shared).any(|own| file.contains(own))
+        };
+        if is_theirs(&part.cfg) || is_theirs(&part.mesh) {
+            return true;
+        }
+        let Ok(own) = self.root(&part.cfg) else { return false };
+        let known = self.list(&part.cfg, &own.0, part.entry);
+        known.iter().flatten().any(|own| is_theirs(&own.file))
     }
 
     /// How the *part* with that *skeleton* moves, and what of it cannot be read.
@@ -1197,10 +1221,11 @@ impl Figure {
         own.map(|(number, own)| (own.triangles.clone(), number, own.root))
     }
 
-    /// Whether the part with that *number* is somebody's body: it never comes apart.
+    /// Whether the part with that *number* is the body of somebody or of an animal: it never comes
+    /// apart.
     pub fn is_body(&self, number: usize) -> bool {
         let own = &self.members[number];
-        own.is_person && own.skeleton.is_some()
+        own.is_alive || own.is_person && own.skeleton.is_some()
     }
 
     /// How far the part with that *number* has gone between two moments, if it is somebody who
@@ -1285,9 +1310,10 @@ impl Figure {
         self.members[number].flight.is_some()
     }
 
-    /// Whether the part with that *number* is somebody.
+    /// Whether the part with that *number* is somebody or an animal.
     pub fn is_person(&self, number: usize) -> bool {
-        self.members[number].is_person || self.members[number].role.is_some()
+        let own = &self.members[number];
+        own.is_person || own.is_alive || own.role.is_some()
     }
 
     fn add(&mut self, part: &Part, role: Option<usize>, mesh: &rdm::Model, reads: &mut Reads) {
@@ -1298,6 +1324,7 @@ impl Figure {
         let (flight, again) = flies.unzip();
         let mesh = again.as_ref().unwrap_or(mesh);
         let skeleton = Skeleton::of(mesh).filter(|_| mesh.is_skinned && flight.is_none());
+        let is_alive = skeleton.is_some() && reads.is_alive(part);
         let (moves, rule, problems) = match &skeleton {
             Some(own) => reads.moves(part, part.sequence, own),
             None => (None, Rule::LIVE_117, Vec::new()),
@@ -1408,6 +1435,7 @@ impl Figure {
             rests,
             root: self.members.len(),
             is_person,
+            is_alive,
             triangles,
             copies,
             first,
@@ -1983,6 +2011,7 @@ mod tests {
             rests: Vec::new(),
             root: 0,
             is_person: false,
+            is_alive: false,
             triangles: 0..0,
             copies: 0..0,
             first: number,

@@ -1,10 +1,28 @@
 # S6: the cut of `picture.rs` (3,017 lines, read whole on 2026-12-27, commit 68c746e)
 
+## Contents
+
+- [Open issues](#open-issues)
+- [What was done](#what-was-done)
+- [The plan as it was](#the-plan-as-it-was)
+- [Agreed with the main chat](#agreed-with-the-main-chat)
+
+## Open issues
+
+- `Scene` still has about 100 fields; grouping them would change code. Nobody has that job.
+- The show's half of `step` can go to `plays.rs`.
+
+## What was done
+
 **DONE, 2026-12-28:** the cut is merged (c65059a; read by `checks`: whole functions moved only, 425 tests, the camera lines the same). This file stays as the record of who owns which file under `rust/app/src/picture/`.
 
-**Done, 2026-12-28.** As in the table below, by whole functions (3,059 lines became `picture.rs` with about 750 and eleven files in `picture/`). Two things are not as
+**Done, 2026-12-28.** As in the table of the plan, by whole functions (3,059 lines became `picture.rs` with about 750 and eleven files in `picture/`). Two things are not as
 planned: `step` and `sees` were not cut in themselves, so that nothing but whole functions moved; the show's half of `step` can go to `plays.rs` later.
-`thread.rs` took no line of others along, `Same` and `Holds` are in `opened.rs`. What stands below is the plan as it was.
+`thread.rs` took no line of others along, `Same` and `Holds` are in `opened.rs`.
+
+## The plan as it was
+
+Replaced 2026-12-28 by what was done; the line numbers are those of commit 68c746e.
 
 **How it can be cut without changing what it does.** `picture.rs` stays as the head of a folder `picture/`. A module inside it sees the
 private fields of `Scene`, so each part becomes an `impl Scene` block in a file of its own and nothing has to be made public for the fields.
@@ -33,7 +51,9 @@ only function that is cut in itself (the show's half goes to `plays`), all other
 **Found on the way** (nothing done): doc comments that lost their function: line 122 (`TIMELINE_FPS`), 1573 area, and "Go on to that second" etc. to be put back
 when the parts move.
 
-**Agreed with the main chat, 2026-12-27.** Owners as in the table (`thread.rs`, `mouse.rs`, `opened.rs`: `window`; `draws.rs`, `lines.rs`, `hour.rs`, `limit.rs`: `drawing`; the rest: `shows`).
+## Agreed with the main chat
+
+2026-12-27; all of it has happened. Owners as in the table (`thread.rs`, `mouse.rs`, `opened.rs`: `window`; `draws.rs`, `lines.rs`, `hour.rs`, `limit.rs`: `drawing`; the rest: `shows`).
 Not before v0.0.15 is installed. Every helper with open lines in `picture.rs` hands them in and has them merged first (D2 and D3 of `drawing`, F2 of `files`); then the
 main chat says "picture.rs is closed", `shows` cuts it in one commit that changes no behaviour (tests and `--ways` on three objects before and after, equal),
 `checks` reads it, the main chat merges it, and everybody takes `main` in before touching the new files.

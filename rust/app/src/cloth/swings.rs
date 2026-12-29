@@ -8,6 +8,7 @@ use anno_cloth::moving::{Felt, Moving, carry};
 use anno_cloth::solver::{Carry, Place};
 use anno_cloth::strips::{Look, strip};
 use anno_files::cloth::Rules;
+use anno_files::cloth::furling_1800::Furling;
 use anno_files::cloth::ropes::Ropes;
 use anno_render::matrix::{Matrix, back, moved, times};
 use anno_render::renderer::Renderer;
@@ -58,6 +59,8 @@ struct Shown {
     /// How much lower the ground has each corner, and each end of its ropes; empty: none.
     lowered: Vec<f32>,
     ends_lowered: Vec<[f32; 2]>,
+    /// It is a sail that is being taken in or let out.
+    furls: Option<Furling>,
 }
 
 /// What goes into the thread.
@@ -117,8 +120,15 @@ type Ready = Vec<(Vec<f32>, Vec<[[f64; 3]; 2]>)>;
 pub(super) fn laid(woven: Woven, laid: &Laid, side: f64) -> Option<(Vec<Drawn>, Stepped)> {
     let Woven { rules, ropes, pieces, .. } = woven;
     let each = laid.each;
-    let mut own =
-        Stepped { cloths: Vec::new(), of: Vec::new(), shown: Vec::new(), rules, side, count: 0, damage: 0 };
+    let mut own = Stepped {
+        cloths: Vec::new(),
+        of: Vec::new(),
+        shown: Vec::new(),
+        rules,
+        side,
+        count: 0,
+        damage: 0,
+    };
     let mut simulations = std::collections::HashMap::new();
     let mut drawn = Vec::new();
     for (number, piece) in pieces.iter().enumerate() {
@@ -203,6 +213,7 @@ pub(super) fn laid(woven: Woven, laid: &Laid, side: f64) -> Option<(Vec<Drawn>, 
             ends,
             lowered,
             ends_lowered,
+            furls: piece.says.furls,
         });
     }
     (!drawn.is_empty()).then_some((drawn, own))
@@ -217,9 +228,17 @@ fn middle(now: &[f32], each: usize) -> [f64; 3] {
 }
 
 impl Shown {
-    fn ends(&self, cloth: &Moving) -> Vec<[[f64; 3]; 2]> {
+    /// What brings its corners into the view: a sail that is not all out is folded before.
+    fn view(&self) -> Option<Matrix> {
+        let [a, b, c] = self.furls.as_ref()?.folds()?;
+        let row = |[x, y, z]: [f64; 3]| [x, y, z, 0.0];
+        let all = [row(a), row(b), row(c), [0.0, 0.0, 0.0, 1.0]];
+        Some(times(&self.view, &std::array::from_fn(|at| all[at / 4][at % 4])))
+    }
+
+    fn ends(&self, cloth: &Moving, view: &Matrix) -> Vec<[[f64; 3]; 2]> {
         let at = |own: u32| {
-            let [x, y, z, _] = moved(&self.view, cloth.particles()[own as usize]);
+            let [x, y, z, _] = moved(view, cloth.particles()[own as usize]);
             [x, y, z]
         };
         let lowered = |(own, low): (&[u32; 2], &[f32; 2])| {
@@ -304,8 +323,8 @@ impl Stepped {
         }
         // Only a show mends it, on the way home: by that share of what was left.
         let before = f64::from(std::mem::replace(&mut self.damage, wanted.damage));
-        let mended = (f64::from(wanted.damage) < before)
-            .then(|| 1.0 - f64::from(wanted.damage) / before);
+        let mended =
+            (f64::from(wanted.damage) < before).then(|| 1.0 - f64::from(wanted.damage) / before);
         for (cloth, &[of, last]) in self.cloths.iter_mut().zip(&self.of) {
             let felt = wanted.felt.get(of).and_then(Option::as_ref);
             // What lies there goes flat again.
@@ -316,16 +335,26 @@ impl Stepped {
             cloth.carries(&carries.collect::<Vec<_>>());
             cloth.stands(&self.shown[last].stands);
             mended.into_iter().for_each(|share| cloth.mends(share));
-            cloth.step(wanted.seconds, wanted.wind, felt);
+            if wanted.seconds > 0.0 {
+                cloth.step(wanted.seconds, wanted.wind, felt);
+            }
         }
         let cloths = &mut self.cloths;
         let shown = self.shown.iter_mut().map(|own| {
+            own.furls.iter_mut().for_each(|own| own.step(wanted.seconds));
+            let folded = own.view();
+            let place = folded.as_ref().map(Place::new);
             // What does not fit was refused when it was laid.
-            let _ = cloths[own.shows].show(&own.place, &own.corners, own.each, &mut own.now);
+            let _ = cloths[own.shows].show(
+                place.as_ref().unwrap_or(&own.place),
+                &own.corners,
+                own.each,
+                &mut own.now,
+            );
             for (corner, low) in own.now.chunks_exact_mut(own.each).zip(&own.lowered) {
                 corner[1] -= low;
             }
-            (own.now.clone(), own.ends(&cloths[own.shows]))
+            (own.now.clone(), own.ends(&cloths[own.shows], &folded.unwrap_or(own.view)))
         });
         shown.collect()
     }
@@ -369,10 +398,13 @@ pub struct Swings {
     waits: f64,
     /// A check waits for every step, so that it is the same each time.
     is_check: bool,
+    /// A sail begins folded: in its file it is all out, so the first picture waits for a step.
+    pub is_folded: bool,
 }
 
 impl Swings {
     pub fn new(mut stepped: Stepped) -> Self {
+        let is_folded = stepped.shown.iter().any(|own| own.view().is_some());
         let (asks, asked) = channel::<Wanted>();
         let (gives, ready) = channel();
         // It ends when the model that asks is gone.
@@ -386,7 +418,7 @@ impl Swings {
         // But not one of the times: that has to be as in the window.
         let has = |word: &str| std::env::args().any(|own| own == word);
         let is_check = has("--check") && !has("--times");
-        Self { asks, ready, works: false, waits: 0.0, is_check }
+        Self { asks, ready, works: false, waits: 0.0, is_check, is_folded }
     }
 
     pub fn go(
@@ -408,11 +440,9 @@ impl Swings {
 
     /// Whether *drawn* have a new step now.
     pub fn fetch(&mut self, drawn: &mut [Drawn]) -> bool {
-        let ready = if self.is_check && self.works {
-            self.ready.recv().ok()
-        } else {
-            self.ready.try_recv().ok()
-        };
+        let waits = self.is_check || std::mem::take(&mut self.is_folded);
+        let ready =
+            if waits && self.works { self.ready.recv().ok() } else { self.ready.try_recv().ok() };
         let Some(ready) = ready else { return false };
         self.works = false;
         for (own, (now, points)) in drawn.iter_mut().zip(ready) {

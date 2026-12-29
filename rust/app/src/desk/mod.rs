@@ -3158,7 +3158,7 @@ impl State {
         if let Some(shelf) = self.shelf_of(own.which) {
             // The thread that reads them is there as long as this window.
             // One model is for this look at it alone.
-            let kept = Picks { model: None, ..picks };
+            let kept = Picks { model: None, before: None, ..picks };
             let whose = (is(own.which), own.file.to_lowercase());
             self.picked_for.borrow_mut().insert(whose, kept);
             let (file, picks) = (own.file, Some(picks));
@@ -3836,7 +3836,7 @@ impl State {
             Does::Goto | Does::Time => {}
             Does::Sequence(sequence) => {
                 let picks = self.plays.borrow().picks;
-                self.picks(Picks { sequence, ..picks });
+                self.picks(Picks { sequence, before: Some(picks.sequence), ..picks });
             }
             Does::Level(level) => {
                 let picks = self.plays.borrow().picks;

@@ -2,7 +2,7 @@
 //! (app/small_things.py).
 use std::collections::HashMap;
 
-use super::room::{Ends, around, diagonal, middle, sort_by_size};
+use super::room::{Ends, around, between_middles, diagonal, gap, middle, sort_by_size};
 use crate::woven::{self, Alike};
 
 /// Of the part's diagonal: a smaller bit stays with its piece.
@@ -21,6 +21,8 @@ const ALIKE: Alike = Alike { size: 0.4, shared: 0.5, thick: 0.01 };
 const NEAR: f64 = 0.002;
 /// So many times as large at the most is what something lies in, not under.
 const BOWL: f64 = 8.0;
+/// Of its height: no pole is wider, with the knob at its foot.
+const SLIM: f64 = 0.35;
 
 pub struct Thing {
     pub room: Ends,
@@ -31,6 +33,29 @@ pub struct Thing {
     pub like: Option<usize>,
     /// The room of what it stands on, a table say, or its own: where that goes, it goes.
     pub base: Ends,
+}
+
+/// Which of the *things* are poles: slim and upright.
+pub fn poles(things: &[Thing]) -> Vec<usize> {
+    let is_slim = |own: &Thing| {
+        let [left, low, back, right, high, front] = own.room;
+        (right - left).max(front - back) <= SLIM * (high - low)
+    };
+    (0..things.len()).filter(|&own| is_slim(&things[own])).collect()
+}
+
+/// Which of the *poles* the thing with that *number* hangs on, like a flag: the nearest that it
+/// touches; *size*: of the model.
+pub fn pole_of(number: usize, things: &[Thing], poles: &[usize], size: f64) -> Option<usize> {
+    let own = &things[number].room;
+    let near = NEAR * size;
+    let holds = |&&pole: &&usize| {
+        let it = &things[pole].room;
+        let is_up = it[1] < own[1] && it[4] + near >= middle(own)[1];
+        is_up && diagonal(it) > diagonal(own) && gap(own, it) <= near
+    };
+    let far = |&&pole: &&usize| between_middles(own, &things[pole].room);
+    poles.iter().filter(holds).min_by(|one, two| far(one).total_cmp(&far(two))).copied()
 }
 
 /// *bits* on one *piece*, with those in one that share their room.
@@ -95,7 +120,13 @@ pub fn settle(things: &mut [Thing], tiny: Vec<Thing>, people: usize, size: f64) 
         let all = order.get(first..last.max(first))?.iter().filter_map(step);
         all.min_by(|one, two| one.0.total_cmp(&two.0)).map(|own| own.1)
     };
-    let on: Vec<Option<usize>> = things.iter().map(|own| carrier(own, things)).collect();
+    let poles: Vec<usize> = poles(things).into_iter().filter(|&own| own >= people).collect();
+    let on = |number: usize| {
+        let held = || pole_of(number, things, &poles, size).filter(|_| number >= people);
+        let held = || held().filter(|&pole| things[pole].piece == things[number].piece);
+        carrier(&things[number], things).or_else(held)
+    };
+    let on: Vec<Option<usize>> = (0..things.len()).map(on).collect();
     for own in 0..things.len() {
         // Each stands on a larger one: that ends.
         let mut last = own;
@@ -144,5 +175,23 @@ mod tests {
         assert_eq!((all[3].base, all[4].base), (all[3].room, all[4].room));
         assert_eq!(all[2].triangles, [2, 5]);
         assert!(all.iter().all(|own| !own.triangles.contains(&6)));
+    }
+
+    #[test]
+    fn a_flag_hangs_on_its_pole_and_a_board_on_the_wall_does_not() {
+        let thing =
+            |room: Ends| Thing { room, triangles: vec![], piece: 0, like: None, base: room };
+        let pole = [0.0, 5.0, 0.0, 0.3, 7.0, 0.3];
+        let mut all = vec![
+            thing(pole),
+            thing([0.3, 6.0, 0.1, 1.3, 6.6, 0.2]),
+            thing([3.0, 6.0, 0.1, 4.0, 6.6, 0.2]),
+        ];
+        let found = poles(&all);
+        assert_eq!(found, [0]);
+        let on = |number| pole_of(number, &all, &found, 10.0);
+        assert_eq!([on(0), on(1), on(2)], [None, Some(0), None]);
+        settle(&mut all, vec![], 0, 10.0);
+        assert_eq!([all[1].base, all[2].base], [pole, all[2].room]);
     }
 }

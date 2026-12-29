@@ -357,6 +357,11 @@ pub struct Play {
     /// The bits that say what became of an object. An entry that waits for one of them is not shown by default, even in
     /// a file that plays nothing.
     pub fates: u32,
+    /// Anno 1800: the draw flags of the object itself (`cloth::sails_1800`).
+    pub flags: u32,
+    /// Anno 1800: it has just begun to go or has just come to its place, and its sails are let out,
+    /// or taken in when it has stood for so many seconds. None: that is long past.
+    pub turns: Option<f64>,
 }
 
 /// The sequences of one .cfg, and which models they move.
