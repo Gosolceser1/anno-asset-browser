@@ -225,6 +225,8 @@ pub struct Shown {
     pub wear: f64,
     /// What a show adds to the wind.
     pub gale: Option<Gale>,
+    /// How fast its time runs, 1 for as always: slow motion, or what the user chose.
+    pub pace: f64,
     /// The blasts of a show that are on their way, in the space of the view (`Show::blasts`),
     /// the size of the model, and -1 where the game's x is the other way round.
     pub blasts: (Vec<[f64; 4]>, f64, f64),
@@ -650,6 +652,7 @@ impl Shown {
             eye: 1.0,
             probes,
             gale: None,
+            pace: 1.0,
             blasts: (Vec::new(), 1.0, 1.0),
             sways: Vec::new(),
             wear: 0.0,
@@ -1446,7 +1449,7 @@ impl Shown {
             let ([x, z], strong) = gale.map_or(blows, |gale| gale.over(blows));
             [x * strong, z * strong]
         });
-        cloths.wear = self.wear;
+        (cloths.wear, cloths.pace) = (self.wear, self.pace);
         if !crate::stays("torn") && !crate::stays("half-torn") {
             self.cloth_damage = cloths.looks_torn();
         }

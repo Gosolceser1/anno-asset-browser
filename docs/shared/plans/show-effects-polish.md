@@ -1189,3 +1189,65 @@ high pieces were. Smoke of a ruin is no fire of ours: "Burning down" keeps its o
   Open, not built: hand each round only the triangles of the pieces that it draws. No look changes by that; the owner is `drawing`.
 - **The first plan after a new version stutters**: 0.9 s (Anno 1800) and 3.3 s (Anno 117) for one picture, once; the graphics driver makes a shader ready and keeps it. The next start had at
   most 16 ms in Anno 1800, 101 ms in Anno 117. Open: make these shaders ready early, as `early_pictures.rs` does for others (`drawing`).
+- **Sails went flat in slow motion** (job S16, 2026-12-29; found by the main chat in the still of the clipper). Not the show and not the distance of the camera: in slow motion, which is ours, the cloth was
+  stepped by the sliver of time of each picture. A particle is pushed by `way * seconds` in a step, but its edges are straightened as many times in a short step as in a long one
+  (each pass by `ease ^ (ease_rate * seconds)`), so many tiny steps pull a sail flat. The clipper's 15 sails, how far they belly at 60 pictures a second: 0.38 m; at a tenth of the speed about half of it,
+  at a fiftieth about a third. The slider for the speed did the same. The game gives its cloth whole pictures: whole milliseconds, at most 66 (Anno 1800, `0x141d864af`, `min(frame ms, 66)`, read
+  2026-12-29; found again by its bytes, `b8????????488bcf443bf8` at `0x141d864a0` in `rules_1800.rs`, where our program reads the 66). Now a slow show steps it by whole pictures too and glides from one step to
+  the next (`Glides` in `app/src/cloth/swings.rs`): 0.38 to 0.40 m at 0.3, 0.1 and 0.02 of the speed, and no leap. Tests for each game: `sails_of_anno_1800_stay_full_in_slow_motion` and
+  `sails_of_anno_117_stay_full_in_slow_motion`. `ship_02` of Anno 117: 1.16 to 1.30 m, 1.32 at full speed.
+  At 34 s of "Shelled from far away", in the blast, the sails are slacker than at 30 s: probably the air that the blast pushes at them (`air.rs`), NOT proven. At 160 pictures a second the steps are short too, in the games as here: left as it is.
+
+## A production chain as a scene and a show (S17, 2026-12-29: findings and plan, nothing built)
+
+**What one will see.** One chooses a chain. Its buildings stand on the ground, each whole with its fields, as many of each as feed the next. The first ones work, a cart is loaded, drives to the next
+building and is unloaded, and the camera rides with it, from good to good, to the last building.
+
+**What the games say** (settings files of both games, and the exes, read 2026-12-29):
+
+| Question | Anno 1800 | Anno 117 | Read by our program |
+|---|---|---|---|
+| Who stands in it, how many | `Chains::whole`: `Stage.many`, `Handed.needs`, all at 100 % | the same | yes (`files/src/whole_chain.rs`) |
+| Which cart a building has | `LogisticNode/TransporterAsset`, default 1010104 "FactoryTransporter"; a warehouse has 1010105 | the same two numbers | no |
+| How many carts | `LogisticNode/TransporterCountMax`, default 1 (0 for the oil refinery: it goes by rail) | default 1 | no |
+| Its load, speed, waiting | `Transporter7`, defaults: `TransporterCapacity` 10, `TransporterSpeed` 0.7, `LoadingTime` 20, `UnloadingTime` 20 | capacity 10, speed 0.7; no loading time in its reader `0x14bae30a0` | no |
+| How it looks | `Transporter7/FeedbackType`, then the region's `FeedbackSessionDescription/LogisticConfig/TransporterClasses` (2001096: moderate), then the class's `UnitAssets` (with `RelativeProbability`), then `CfgPath` | the same way (2001096: Roman) | no |
+| So a factory's cart is | 140890: `economy_market_horse_carriage_01.cfg` | 2001289: `economy_market_cart_02.cfg` or `roman_oxen_cart_front_01.cfg`, 50 to 50 | no |
+| And a warehouse's | 2001289: `economy_market_cart_02.cfg` | 140890: the ox cart first (30), the other without a number of its own | no |
+
+- The names of the two classes in Anno 1800 are the wrong way round ("Logistic Transporters Warehouse" is the factory's): the numbers count, not the names. Colonies have descriptions of their own.
+- **A cart from one building straight to the next is the games' own way.** `TryStartDelivery` (1800 `0x140d4c5d0`, called from the tick of a factory at `0x140d49b45`; found again by its own name as a
+  text) goes first through the consumers that are assigned to the building (list at `Factory7+0xD0`, 48 bytes each: who, and at `+0x1C` how much they still get), and starts a cart to one that has a
+  connection; what is sent goes off `+0x1C`. Only then it tries the warehouse (`0x140d4d730`). Anno 117 has the same two texts ("TryStartDelivery to consumer" used in `0x143764f80`, `TryStartDelivery`
+  in `0x143719e00`); its order was NOT read. We use none of these addresses: they say that the scene is no invention.
+- The older line that goods only go into a building's own store and are then booked (job 108 c) is right, but it left out this first branch.
+- The carts' .cfg files have the sequences 1000 (stands), 2000 (goes), and 6000 and 6001; goods lie on them behind conditions (`goods`, the values 32, 64, 128, 160, 192). Which one means
+  loaded is NOT decoded.
+
+**What is ours and says so in the program.** Where the buildings stand to each other (no file has such a place), the road between them, that a chain stands alone on flat ground, the time in which the show
+shows what takes minutes in the game, and the camera. Numbers like 1.5 of a building: one last building and the next whole number of the others; the card says the exact share.
+
+**Steps, each with something to see:**
+
+1. **It stands.** `rust/app/src/chain_scene.rs` (new, `shows`): takes `Chains::whole` and lays out the buildings by stages, those who deliver behind those who take, by the size of their boxes with room for a
+   road. Each building with its fields. Seen with `--chain <number>` in a picture. Test for both games: nothing stands in something else, the count is that of `Stage.many`.
+2. **It is alive.** All work, as each already does in its own model.
+3. **The good goes.** One cart for each hand-over: loaded where it is made, along the road, unloaded, back empty. Its file, load and speed by the way in the table.
+4. **The show "From the first to the last".** The camera begins at the first building, goes with a cart, waits while the next one works, goes on with its cart. It is one of ours; `film_ways.rs` can follow
+   something that moves already.
+
+**Needed from others:**
+
+- `files`: the reader for the table above: for a building and a region its cart (files with their share), load, speed, waiting, how many. And whether a chain's region is known.
+- `drawing`: `fields::opened` gives a model; the scene needs the list of what stands there (`Farm::of(...).stands` is enough), so that several farms go into one scene, turned and moved. And a word on
+  the price: a chain can be 20 buildings with 100 fields; is the same field drawn many times cheap in `Shelf::scene`?
+- `window`: a way in: a line "Show the whole chain" on the chain graph of the icon bar, and the name of what the camera looks at.
+
+**Not decoded, to be asked of DeepSeek when step 3 begins** (each game in its own exe; waiting file: `chain_scene.rs`):
+
+1. Which condition or sequence of a cart means loaded, and if the good chooses what lies on it. *Seen:* full carts there, empty ones back.
+2. The unit of `TransporterSpeed` and what a road's kind does to it. *Seen:* the cart's speed, its wheels and legs not sliding.
+3. Who assigns consumers to a building (`AddConsumerAssignment`, 1800 `0x140d52f00`): by what distance, and how it shares out. *Seen:* which of two mills a farm delivers to.
+4. Where a cart starts and stops at a building. *Seen:* it comes to the gate and not to the wall.
+
+**Order:** step 1 needs only `Farm`'s list and can begin at once, without waiting for DeepSeek; 2 comes with it; 3 waits for `files`; 4 for 3.
