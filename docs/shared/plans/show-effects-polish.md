@@ -1231,7 +1231,7 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
 
 1. **It stands.** (Done, 2026-12-29: `--model <game> x.cfg --chain <number>`. All 244 chains, 115 of Anno 1800 and 129 of Anno 117, find room and none stands in another. Fields: the game's own
    arrangement where it ships one, else in Anno 1800 as many as `ModuleLimit` allows, laid behind the farm by us. Not drawn and said so: railway, canal, obsidian, oil and gas pumps, and in Anno 117
-   fences and fields with a drawn border. Open, `files`: what is mounted on an object, as the quay under a coastal building, lies in the middle of a scene: `parts.rs`, `Walk::start` takes `mount.place` without
+   fences and fields with a drawn border. Open, `files`: everything that is mounted on or under a building or a field without a joint (the quay of the coast, fences) lies in the middle of any scene: `parts.rs`, `Walk::start` takes `mount.place` without
    `around.place`.) `rust/app/src/chain_scene.rs` (new, `shows`): takes `Chains::whole` and lays out the buildings by stages, those who deliver behind those who take, by the size of their boxes with room for a
    road. Each building with its fields. Seen with `--chain <number>` in a picture. Test for both games: nothing stands in something else, the count is that of `Stage.many`.
 2. **It is alive.** (Done with it: workers walk and smoke rises; looked at in one chain of Anno 1800, in Anno 117 only counted that the picture changes within a second.) All work, as each already does in its own model.

@@ -124,6 +124,19 @@ fn framed(block: &Block, flown: &[[f64; 3]]) -> Block {
     found
 }
 
+/// OURS: tiles past a scene of several objects until its grid is gone.
+const PAST: f64 = 6.0;
+
+/// Let the *grid* lie under all of a scene. Its colours and lines are the game's; how far it goes
+/// is ours, since no game builds so many at once. The plots of so many have too many corners to be
+/// known (`ground::plot`), so it goes by the *block* of all.
+fn under_all(grid: &mut Laid, block: &Block) {
+    let [x, _, z] = block.middle();
+    grid.middle = [x, z];
+    let reach = (0.5 * (block.high[0] - block.low[0])).hypot(0.5 * (block.high[2] - block.low[2]));
+    (grid.grid.radius, grid.grid.fade) = (reach + PAST, [reach, reach + PAST]);
+}
+
 /// The camera with that *yaw* before the model, as it is seen when it opens.
 pub fn first_look(block: &Block, yaw: f64) -> Camera {
     let mut camera = Camera::new(block.middle(), 0.5 * block.diagonal());
@@ -359,7 +372,10 @@ impl Scene {
         let plot = std::mem::take(&mut model.plot);
         let area = std::mem::take(&mut model.area);
         let of_grid = model.grid.take();
-        let grid = of_grid.as_ref().and_then(|own| laid_grid::laid(own, &plot, model.reach));
+        let mut grid = of_grid.as_ref().and_then(|own| laid_grid::laid(own, &plot, model.reach));
+        if model.plays.stands.len() > 1 {
+            grid.iter_mut().for_each(|own| under_all(own, &block));
+        }
         let ground = model.plays.picks.height();
         let side = if model.which.is_some_and(is_mirrored) { -1.0 } else { 1.0 };
         let ifo = Arc::clone(&model.plays.markers);

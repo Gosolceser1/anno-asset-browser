@@ -1,10 +1,11 @@
 //! A whole production chain on the ground: as many of each building as feed the next, by the goods
 //! in a minute (`anno_files::whole_chain`), and each with what is built for it: as the game itself
 //! ships that arrangement (`fields`), else as many as the game lets a player build. Who delivers
-//! stands behind who takes it, the last building in front.
+//! stands at the left of who takes it, the last building at the right end.
 //!
 //! Where they stand to each other is ours: no file of the games has such a place. The count is that
 //! of the game with everything at 100 %; of a share of a building a whole one stands here.
+use anno_files::helps::Added;
 use anno_files::markers::{BUILDS, Markers};
 use anno_files::scene::Stand;
 use anno_files::whole_chain::{Chain, Chains, Stage};
@@ -14,13 +15,15 @@ use crate::model::Model;
 use crate::plays::Picks;
 use crate::shelf::Shelf;
 
-/// Metres between two buildings of a kind, and the road between two kinds. A tile has one.
-const BETWEEN: f64 = 1.0;
-const ROAD: f64 = 3.0;
+/// OURS: between two buildings one street, which is one tile wide in both games: see the test
+/// `a_street_is_one_tile_wide`.
+const STREET: f64 = 1.0;
 /// Half of what an object takes that says no ground of its own.
 const HALF: f64 = 2.0;
 /// A share smaller than that is only rounding.
 const LITTLE: f64 = 1e-6;
+/// And so is that part of a tile.
+const LITTLE_WAY: f64 = 0.01;
 
 /// The lowest and highest x and z of what stands there.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -65,7 +68,7 @@ impl Ground {
     }
 
     fn size(&self) -> [f64; 2] {
-        [self.x[1] - self.x[0], self.z[1] - self.z[0]]
+        [self.x, self.z].map(|own| own[1] - own[0])
     }
 }
 
@@ -80,31 +83,34 @@ fn columns(many: usize, [wide, deep]: [f64; 2]) -> usize {
     columns.clamp(1, many.max(1))
 }
 
-/// All of one kind: what one consists of, how many steps before the end, how many there are, and
-/// the place of the kind that takes what they make.
+/// All of one kind: what one consists of, how many steps before the end, and how many there are.
 struct Kind {
     one: Vec<Stand>,
     ground: Ground,
     steps: usize,
     many: usize,
-    next: Option<usize>,
 }
 
 impl Kind {
+    /// Of one, in whole tiles.
+    fn tiles(&self) -> [f64; 2] {
+        self.ground.size().map(|own| (own - LITTLE_WAY).ceil())
+    }
+
     fn columns(&self) -> usize {
-        columns(self.many, self.ground.size().map(|own| own + BETWEEN))
+        columns(self.many, self.tiles().map(|own| own + STREET))
     }
 
     fn size(&self) -> [f64; 2] {
         let columns = self.columns();
-        let [wide, deep] = self.ground.size();
-        let long = |one: f64, many: usize| (one + BETWEEN) * many as f64 - BETWEEN;
+        let [wide, deep] = self.tiles();
+        let long = |one: f64, many: usize| (one + STREET) * many as f64 - STREET;
         [long(wide, columns), long(deep, self.many.div_ceil(columns))]
     }
 
     /// Those that stand from *x* and *z* on.
     fn put(&self, [x, z]: [f64; 2]) -> Vec<Vec<Stand>> {
-        let ([wide, deep], columns) = (self.ground.size().map(|own| own + BETWEEN), self.columns());
+        let ([wide, deep], columns) = (self.tiles().map(|own| own + STREET), self.columns());
         let each = (0..self.many).map(|number| {
             let left = x - self.ground.x[0] + wide * (number % columns) as f64;
             let back = z - self.ground.z[0] + deep * (number / columns) as f64;
@@ -115,61 +121,45 @@ impl Kind {
     }
 }
 
-/// Where each building of all *kinds* stands, in their order, who delivers before who takes: a row
-/// for each step, the last building in front, everyone straight behind the customer.
-fn rows(kinds: &[Kind]) -> Vec<Vec<Vec<Stand>>> {
-    // So wide is each with all who deliver to it.
-    let mut behind = vec![0.0_f64; kinds.len()];
-    let mut wide = vec![0.0_f64; kinds.len()];
-    for (place, own) in kinds.iter().enumerate() {
-        wide[place] = own.size()[0].max(behind[place] - ROAD);
-        if let Some(next) = own.next {
-            behind[next] += wide[place] + ROAD;
-        }
-    }
-    let ends = || (0..kinds.len()).filter(|own| kinds[*own].next.is_none());
-    let all: f64 = ends().map(|own| wide[own] + ROAD).sum::<f64>() - ROAD;
-    let mut middle = vec![0.0; kinds.len()];
-    let mut left = -all / 2.0;
-    for own in ends() {
-        middle[own] = left + wide[own] / 2.0;
-        left += wide[own] + ROAD;
-    }
-    for to in (0..kinds.len()).rev() {
-        let mut left = middle[to] - (behind[to] - ROAD) / 2.0;
-        for own in (0..to).filter(|own| kinds[*own].next == Some(to)) {
-            middle[own] = left + wide[own] / 2.0;
-            left += wide[own] + ROAD;
-        }
-    }
-    let deep = |steps: usize| {
-        let row = kinds.iter().filter(|own| own.steps == steps);
-        row.map(|own| own.size()[1]).fold(0.0, f64::max)
-    };
+/// Where each building of all *kinds* stands, in their order, who delivers before who takes: a
+/// column for each step, the first good at the left and the last building at the right, everyone at
+/// the street to the customer.
+fn columns_of(kinds: &[Kind]) -> Vec<Vec<Vec<Stand>>> {
     let most = kinds.iter().map(|own| own.steps).max().unwrap_or(0);
-    let all: f64 = (0..=most).map(|steps| deep(steps) + ROAD).sum::<f64>() - ROAD;
-    let put = |(own, middle): (&Kind, f64)| {
-        // Each stands at the road to its customer.
-        let front = all / 2.0 - (0..own.steps).map(|steps| deep(steps) + ROAD).sum::<f64>();
-        let [wide, deep] = own.size();
-        own.put([middle - wide / 2.0, front - deep])
+    let long = |steps: usize, way: usize| {
+        let sizes = kinds.iter().filter(|own| own.steps == steps).map(|own| own.size()[way]);
+        (sizes.clone().fold(0.0, f64::max), sizes.map(|own| own + STREET).sum::<f64>() - STREET)
     };
-    kinds.iter().zip(middle).map(put).collect()
+    let all: f64 = (0..=most).map(|steps| long(steps, 0).0 + STREET).sum::<f64>() - STREET;
+    // On whole tiles, so that all stand in the grid of the game.
+    let (mut found, mut right) = (vec![Vec::new(); kinds.len()], (-all / 2.0).floor());
+    for steps in (0..=most).rev() {
+        right += long(steps, 0).0;
+        let mut z = (-long(steps, 1).1 / 2.0).floor();
+        for (place, own) in kinds.iter().enumerate().filter(|own| own.1.steps == steps) {
+            let [wide, deep] = own.size();
+            found[place] = own.put([right - wide, z]);
+            z += deep + STREET;
+        }
+        right += STREET;
+    }
+    found
 }
 
-/// So many of a module behind the building that takes that *ground*, side by side. *files*: its
-/// looks, by turns.
+/// So many of a module at the left of the building that takes that *ground*, side by side: the
+/// building stays at its street. *files*: its looks, by turns.
 fn block(ground: &mut Ground, module: &Ground, files: &[String], many: usize) -> Vec<Stand> {
     let [wide, deep] = module.size();
     let columns = columns(many, [wide, deep]);
     let rows = many.div_ceil(columns);
-    let left = (ground.x[0] + ground.x[1] - wide * columns as f64) / 2.0;
-    let back = ground.z[0] - deep * rows as f64;
-    *ground = ground.with([left, back]).with([left + wide * columns as f64, ground.z[1]]);
+    let left = ground.x[0] - wide * columns as f64;
+    let back = ((ground.z[0] + ground.z[1] - deep * rows as f64) / 2.0 - ground.z[0]).round();
+    let back = back + ground.z[0];
+    *ground = ground.with([left, back]).with([left, back + deep * rows as f64]);
     let one = |number: usize| Stand {
         cfg: files[number % files.len()].clone(),
-        x: left - module.x[0] + wide * (number % columns) as f64,
-        z: back - module.z[0] + deep * (rows - 1 - number / columns) as f64,
+        x: left - module.x[0] + wide * (columns - 1 - number % columns) as f64,
+        z: back - module.z[0] + deep * (number / columns) as f64,
         turn: 0.0,
     };
     (0..many).map(one).collect()
@@ -208,49 +198,36 @@ fn furnished(shelf: &Shelf, guid: i64, look: &str) -> Result<(Vec<Stand>, Vec<St
 /// The buildings of the *chain* that have a file, and what is to be said of all.
 fn kinds(shelf: &Shelf, chain: &Chain) -> Result<(Vec<Kind>, Vec<String>), String> {
     let (mut found, mut said) = (Vec::new(), Vec::new());
-    for stages in [&chain.stages, &chain.help] {
-        let mut places: Vec<Option<usize>> = vec![None; stages.len()];
-        for (at, own) in stages.iter().enumerate() {
-            let Stage { building, look, steps, many, .. } = own;
-            let name = &building.name;
-            let Some(look) = look.filter(|own| shelf.game.has(own)) else {
-                said.push(format!("NOT DRAWN: {name}: its asset names no file that is shipped"));
-                continue;
-            };
-            let (one, about) = furnished(shelf, building.guid, look)?;
-            let needed =
-                many.map_or("how many is not known".into(), |own| format!("{own:.2} needed"));
-            said.push(format!("{} x {name} ({needed})", whole(*many)));
-            said.extend(about.iter().map(|own| format!("  {name}: {own}")));
-            places[at] = Some(found.len());
-            let ground = Ground::of_all(&one, shelf);
-            found.push(Kind { one, ground, steps: *steps, many: whole(*many), next: None });
-        }
-        for (at, place) in places.iter().enumerate() {
-            let mut next = stages[at].next;
-            // Who delivers to something without a file stands behind the one after it.
-            while let Some(to) = next.filter(|own| places[*own].is_none()) {
-                next = stages[to].next;
-            }
-            if let Some(place) = place {
-                found[*place].next = next.and_then(|own| places[own]);
-            }
-        }
+    for own in chain.stages.iter().chain(&chain.help) {
+        let Stage { building, look, steps, many, .. } = own;
+        let name = &building.name;
+        let Some(look) = look.filter(|own| shelf.game.has(own)) else {
+            said.push(format!("NOT DRAWN: {name}: its asset names no file that is shipped"));
+            continue;
+        };
+        let (one, about) = furnished(shelf, building.guid, look)?;
+        let needed = many.map_or("how many is not known".into(), |own| format!("{own:.2} needed"));
+        said.push(format!("{} x {name} ({needed})", whole(*many)));
+        said.extend(about.iter().map(|own| format!("  {name}: {own}")));
+        let ground = Ground::of_all(&one, shelf);
+        found.push(Kind { one, ground, steps: *steps, many: whole(*many) });
     }
     Ok((found, said))
 }
 
 /// Where everything of a chain stands, and what is to be said of it: how many of each are needed and
-/// what is not drawn. Err: why it cannot be shown, in words.
+/// what is not drawn. *added*: what the player adds to work faster, which changes how many there are.
+/// Err: why it cannot be shown, in words.
 pub fn begins(
     shelf: &Shelf,
     chains: &Chains,
     guid: i64,
+    added: Added,
 ) -> Result<(Vec<Stand>, Vec<String>), String> {
     let missing = || format!("NOT FOUND: a chain {guid} in the build menu");
-    let chain = chains.whole(guid).ok_or_else(missing)?;
+    let chain = chains.whole_with(guid, added).ok_or_else(missing)?;
     let (kinds, said) = kinds(shelf, &chain)?;
-    let stands: Vec<Stand> = rows(&kinds).into_iter().flatten().flatten().collect();
+    let stands: Vec<Stand> = columns_of(&kinds).into_iter().flatten().flatten().collect();
     if stands.is_empty() {
         return Err(format!("nothing of the chain {} can be drawn", chain.own.name));
     }
@@ -260,7 +237,7 @@ pub fn begins(
 
 /// The chain with that number, for --chain.
 pub fn opened(shelf: &Shelf, guid: i64, picks: Picks) -> Result<Model, String> {
-    let (stands, said) = begins(shelf, &Chains::read(&shelf.game)?, guid)?;
+    let (stands, said) = begins(shelf, &Chains::read(&shelf.game)?, guid, Added::default())?;
     said.iter().for_each(|own| crate::journal::tells(own));
     shelf.scene(&stands, picks)
 }
@@ -273,9 +250,9 @@ mod tests {
 
     const TILE: Ground = Ground { x: [-1.0, 3.0], z: [-2.0, 2.0] };
 
-    fn kind(steps: usize, many: usize, next: Option<usize>) -> Kind {
+    fn kind(steps: usize, many: usize) -> Kind {
         let one = vec![Stand { cfg: format!("{steps}.cfg"), ..Stand::default() }];
-        Kind { one, ground: TILE, steps, many, next }
+        Kind { one, ground: TILE, steps, many }
     }
 
     fn moved(own: &Ground, to: &Stand) -> Ground {
@@ -301,37 +278,70 @@ mod tests {
     }
 
     #[test]
-    fn who_delivers_stands_behind_the_customer_and_nobody_in_another() {
-        let all = [
-            kind(2, 5, Some(1)),
-            kind(1, 2, Some(3)),
-            kind(1, 1, Some(3)),
-            kind(0, 1, None),
-            kind(0, 1, None),
-        ];
-        let found = rows(&all);
+    fn the_good_goes_from_left_to_right_and_nobody_stands_in_another() {
+        let all = [kind(2, 5), kind(1, 2), kind(1, 1), kind(0, 1), kind(0, 1)];
+        let found = columns_of(&all);
         assert_eq!(found.iter().map(Vec::len).collect::<Vec<_>>(), [5, 2, 1, 1, 1]);
-        let far = |own: &[Vec<Stand>]| own.iter().map(|own| own[0].z).fold(f64::MIN, f64::max);
-        let near = |own: &[Vec<Stand>]| own.iter().map(|own| own[0].z).fold(f64::MAX, f64::min);
-        assert!(far(&found[0]) < near(&found[1]) && far(&found[1]) < near(&found[3]));
-        let middle = |own: &[Vec<Stand>]| {
-            let all = own.iter().map(|own| own[0].x);
-            (all.clone().fold(f64::MAX, f64::min) + all.fold(f64::MIN, f64::max)) / 2.0
-        };
-        assert!((middle(&found[0]) - middle(&found[1])).abs() < 1e-9);
+        let last = |own: &[Vec<Stand>]| own.iter().map(|own| own[0].x).fold(f64::MIN, f64::max);
+        let first = |own: &[Vec<Stand>]| own.iter().map(|own| own[0].x).fold(f64::MAX, f64::min);
+        // A street lies between two steps, and all of a step end at it.
+        for (one, next) in [(0, 1), (1, 3)] {
+            assert_eq!(first(&found[next]) - last(&found[one]), TILE.size()[0] + STREET);
+        }
+        assert_eq!(last(&found[1]), last(&found[2]));
         let all: Vec<Ground> = found.iter().flatten().map(|own| moved(&TILE, &own[0])).collect();
         all_are_apart(&all, "made up");
+        assert!(all.iter().all(|own| own.x[0].fract() == 0.0 && own.z[0].fract() == 0.0));
     }
 
     #[test]
-    fn fields_lie_behind_their_farm() {
+    fn fields_lie_beside_their_farm() {
         let module = Ground { x: [-0.5, 0.5], z: [-1.0, 1.0] };
         let mut ground = TILE;
         let own = block(&mut ground, &module, &["a.cfg".into(), "b.cfg".into()], 7);
         assert_eq!((own.len(), own[0].cfg.as_str(), own[1].cfg.as_str()), (7, "a.cfg", "b.cfg"));
         let all: Vec<Ground> = own.iter().map(|own| moved(&module, own)).chain([TILE]).collect();
         all_are_apart(&all, "fields");
-        assert!(all.iter().all(|own| own.z[0] >= ground.z[0] && own.x[1] <= ground.x[1] + 1e-9));
+        assert!(all.iter().all(|own| own.x[0] >= ground.x[0] && own.x[1] <= TILE.x[1]));
+    }
+
+    /// Anno 1800 cuts the picture of a street into so many tiles beside each other; Anno 117 ships
+    /// a piece of 1 x 1 for each street that one is about to build.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn a_street_is_one_tile_wide() {
+        use anno_files::cfg::Node;
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = anno_files::game::Game::open(Path::new(folder)).unwrap();
+            let text =
+                |name: &str| String::from_utf8_lossy(&game.bytes(name).unwrap()).into_owned();
+            if game.which == anno_files::game::Which::Anno1800 {
+                let own = "data/graphics/effects/street/earth/earth_street_01/earth_street_01.cfg";
+                let own = Node::read(&text(own));
+                let half = own.entries("decals", "DECAL").next().unwrap();
+                let half =
+                    ['x', 'y', 'z'].map(|axis| half.number(&format!("extents.{axis}")).unwrap());
+                println!("STREET 1800: half of the picture {half:?}");
+                // `StyleRows` and `StyleCols` of the default values.
+                let all = text("data/config/export/main/asset/properties.xml");
+                let street = &all[all.find("<StyleRows>").unwrap()..];
+                let number = |tag: &str| -> f64 {
+                    let from = street.find(tag).unwrap() + tag.len();
+                    street[from..].split('<').next().unwrap().parse().unwrap()
+                };
+                let [rows, columns] = ["<StyleRows>", "<StyleCols>"].map(number);
+                println!("STREET 1800: {rows} rows, {columns} columns");
+                assert_eq!([2.0 * half[0] / columns, 2.0 * half[2] / rows], [STREET; 2]);
+            } else {
+                // The piece has no outline that could be measured; its tag says the size.
+                let all = game.bytes(anno_files::catalogue::sources(game.which).assets).unwrap();
+                let all = String::from_utf8_lossy(&all);
+                let tag = format!("<FilePath{STREET}x{STREET}Preview>");
+                let file = all.split(&tag).nth(1).and_then(|own| own.split('<').next()).unwrap();
+                println!("STREET 117: {tag} {file}");
+                assert!(game.has(file));
+            }
+        }
     }
 
     /// Every chain of both games: nothing stands in something else, and the count is the game's.
@@ -351,7 +361,7 @@ mod tests {
                 let drawn = |own: &&Stage| own.look.is_some_and(|own| shelf.game.has(own));
                 let stages = chain.stages.iter().chain(&chain.help).filter(drawn);
                 assert!(stages.map(|own| whole(own.many)).eq(kinds.iter().map(|own| own.many)));
-                let found = rows(&kinds);
+                let found = columns_of(&kinds);
                 let mut all = Vec::new();
                 for (kind, own) in kinds.iter().zip(&found) {
                     assert_eq!(own.len(), kind.many);
