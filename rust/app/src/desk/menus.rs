@@ -131,7 +131,7 @@ const AREA: &str = "Work area and trees";
 fn lay_out(now: Now) -> Line {
     let does = Does::Plot(plot::Act::Shown);
     match now.farm {
-        Known::Shipped | Known::NoLayout | Known::OnlyBorders => {
+        Known::Shipped | Known::NoLayout | Known::NoTiles | Known::OnlyBorders => {
             Line::switch(LAY_OUT, "", now.is_laying, does)
         }
         other => Line::new(LAY_OUT, other.why_not().unwrap_or(""), Does::NotNow),

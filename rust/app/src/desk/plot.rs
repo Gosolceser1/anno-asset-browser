@@ -13,10 +13,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use anno_files::build_grid::Around;
+use anno_files::field_looks_1800::{Built, FieldLooks};
 use anno_files::footprints::{Ground, Rules};
 use anno_files::game::Which;
 use anno_files::layouts::Placed;
-use anno_files::modules::{Module, Owner};
+use anno_files::modules::{Module, Owner, Owners};
 use anno_files::placement::{Placement, Reach};
 use anno_files::plot::{Plot as Allowed, Why, eighths};
 use anno_files::scene::Stand;
@@ -28,6 +29,7 @@ use super::look::{Font, Letters, Theme};
 use super::part::{Kind as Shape, Part, Side};
 use super::popup::Line;
 use super::{News, State, is};
+use crate::dice::Dice;
 use crate::ifo_lines::Colored;
 use crate::laid_grid;
 use crate::model::Model;
@@ -49,7 +51,10 @@ const LAID: [f32; 3] = [0.35, 0.75, 1.0];
 const MAY: [f32; 3] = [0.3, 1.0, 0.4];
 const MAY_NOT: [f32; 3] = [1.0, 0.25, 0.2];
 
-const HOW: &str = "Left lays · Shift+drag lays many · Right takes away · R turns";
+/// `BuildModeRandomRotation` of what may lie in any quarter.
+const QUARTER: i32 = 90;
+
+const HOW: &str = "Click lays · Shift+drag lays many · Right-click takes away · R turns";
 const BORDER: &str = "the game draws its border: it has no tiles";
 const ADDED: &str = "the game adds it itself";
 const NEVER: &str = "the game lets it stand neither straight nor slanted";
@@ -65,6 +70,8 @@ pub enum Act {
     /// The modules, and one of them.
     Kinds,
     Hold(usize),
+    /// The next look of it, or with -1 the one before.
+    Looks(i32),
     Turns,
     Clears,
 }
@@ -73,6 +80,7 @@ pub enum Act {
 pub enum Plots {
     Shown(Option<Box<Plot>>),
     Holds(usize),
+    Looks(i32),
     Turns,
     Clears,
 }
@@ -81,8 +89,12 @@ pub enum Plots {
 struct Kind {
     guid: i64,
     name: String,
-    /// The look that is laid: the place in `Module::looks`.
+    /// The first of its looks that is shipped: the place in `Module::looks`.
     look: usize,
+    /// Of each of its looks, whether it is shipped.
+    looks: Vec<bool>,
+    /// Anno 1800: how the game builds it.
+    built: Built,
     /// All of a group count together.
     group: usize,
     limit: Option<u32>,
@@ -99,6 +111,8 @@ pub struct Site {
     ground: Ground,
     kinds: Vec<Kind>,
     allowed: Allowed,
+    /// Which look a tile gives to a field. None in Anno 117, or NOT FOUND in the program.
+    by_tile: Option<FieldLooks>,
     /// Whether nothing may stand on the building.
     blocks: bool,
 }
@@ -142,7 +156,41 @@ impl Site {
             kinds,
             blocks: rules.of(owner.guid).is_none_or(|own| own.blocks),
             allowed,
+            by_tile: FieldLooks::read(game),
         })
+    }
+
+    /// What of its looks and turns goes by the tile while many are laid in one go: only what the
+    /// game lays by whole areas (`PlazaSize`, 0x140b2b715), and not what is longer than wide and
+    /// turned to any quarter (0x140b2b815).
+    fn by_tile(&self, own: &Kind) -> Option<&FieldLooks> {
+        let by = self.by_tile.as_ref().filter(|_| own.built.plaza > 0)?;
+        let border = self.allowed.border(own.piece(), [0.0; 2], 0);
+        let long = |axis: usize| {
+            let all = border.iter().flatten().map(|own| own[axis]);
+            let ends = all
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |own, at| (own.0.min(at), own.1.max(at)));
+            (ends.1 - ends.0).round()
+        };
+        (own.built.turns != QUARTER || long(0) == long(1)).then_some(by)
+    }
+
+    /// Whether the user picks its look himself, as in the game (`AllowChangeVariation`).
+    fn is_picked(&self, own: &Kind) -> bool {
+        let has_more = own.looks.iter().filter(|own| **own).count() > 1;
+        own.built.changes && (has_more || own.built.instead.len() > 1)
+    }
+
+    /// The next piece after *own* in the list of the game that has it; one that cannot be laid here
+    /// is gone over. None: it is in no list.
+    fn next_of(&self, own: &Kind) -> Option<usize> {
+        let all = &own.built.instead;
+        let at = all.iter().position(|guid| *guid == own.guid)?;
+        let after = all[at + 1..].iter().chain(&all[..at]);
+        let place = |guid: &i64| {
+            self.kinds.iter().position(|own| own.guid == *guid && own.why_not.is_none())
+        };
+        after.into_iter().find_map(place)
     }
 
     fn kind(&self, guid: i64) -> Option<&Kind> {
@@ -249,14 +297,26 @@ impl Kind {
         (self.guid, self.look)
     }
 
+    /// The look that it begins with when the player picks it (0x140b29d40): the one that the data
+    /// says (`BuildModeStartVariation`), else any one. OURS: the dice.
+    fn starts(&self, dice: &Dice) -> usize {
+        let any = || dice.roll() as usize % self.looks.len().max(1);
+        let own = match self.built.starts.filter(|own| *own < self.looks.len()) {
+            Some(own) => own,
+            None if self.built.changes => any(),
+            None => self.look,
+        };
+        if self.looks.get(own) == Some(&true) { own } else { self.look }
+    }
+
     fn read(
         shelf: &Shelf,
         own: &Module,
         (group, limit): (usize, Option<u32>),
         (rules, allowed): (&Rules, &Allowed),
     ) -> Self {
-        // The first look that is shipped. How the game picks one of several is not looked up.
-        let look = own.looks.iter().position(|look| own.files.contains(look));
+        let looks: Vec<_> = own.looks.iter().map(|look| own.files.contains(look)).collect();
+        let look = looks.iter().position(|own| *own);
         let piece = (own.guid, look.unwrap_or(0));
         let rule = rules.of(own.guid);
         let why_not = if own.is_added {
@@ -274,7 +334,8 @@ impl Kind {
         let thing = shelf.catalogue.things.iter().find(|one| one.guids.contains(&own.guid));
         let name = thing.map_or(&own.name, |own| &own.name).clone();
         let blocks = rule.is_none_or(|own| own.blocks);
-        Self { guid: own.guid, name, look: piece.1, group, limit, blocks, why_not }
+        let (look, built) = (piece.1, own.built.clone());
+        Self { guid: own.guid, name, look, looks, built, group, limit, blocks, why_not }
     }
 }
 
@@ -283,6 +344,19 @@ impl Kind {
 pub struct Shown {
     pub laid: Vec<Placed>,
     pub says: String,
+    /// The piece in the hand, and its look.
+    pub held: (usize, usize),
+}
+
+/// The piece at the mouse, as it would lie.
+#[derive(Clone, Copy, Debug)]
+struct Piece {
+    place: [f64; 2],
+    look: usize,
+    /// In eighths.
+    turn: i32,
+    /// Why it may not.
+    why: Option<Why>,
 }
 
 /// What is laid, and the piece at the mouse: lives with the picture.
@@ -292,13 +366,20 @@ pub struct Plot {
     /// Of those the game would not keep: they hang on nothing.
     loose: Vec<usize>,
     held: usize,
+    /// The look of what is held, where the tile does not say it.
+    look: usize,
+    dice: Dice,
     /// In eighths.
     turn: i32,
     over: Option<[f64; 2]>,
-    /// Where the piece at the mouse would lie, and why it may not. Kept: to ask takes a moment.
-    piece: Option<([f64; 2], Option<Why>)>,
+    /// Kept: to ask takes a moment.
+    piece: Option<Piece>,
+    /// Where a piece was laid just now: until the mouse goes on, nothing is said against that place.
+    fresh: Option<[f64; 2]>,
     /// Shift and the left button are down: all on the way is laid.
     pub is_laying: bool,
+    /// The first one that was laid in this go.
+    row: Option<usize>,
     is_new: bool,
     /// The grid of the game has to be laid anew.
     is_grid_new: bool,
@@ -307,7 +388,10 @@ pub struct Plot {
 
 impl Plot {
     pub fn new(site: Arc<Site>, laid: Vec<Placed>, held: usize) -> Self {
+        let dice = Dice::of("modules");
         let mut own = Self {
+            look: site.kinds.get(held).map_or(0, |own| own.starts(&dice)),
+            dice,
             site,
             laid,
             loose: Vec::new(),
@@ -315,7 +399,9 @@ impl Plot {
             turn: 0,
             over: None,
             piece: None,
+            fresh: None,
             is_laying: false,
+            row: None,
             is_new: true,
             is_grid_new: true,
             said: String::new(),
@@ -344,17 +430,73 @@ impl Plot {
     /// Look again what the piece at the mouse is; whether that is another place than before.
     fn looks(&mut self, is_same_else: bool) -> bool {
         let site = &self.site;
-        let place = self.held().zip(self.over).and_then(|(kind, over)| {
-            Some((kind, site.allowed.snaps(kind.piece(), over, self.turn)?))
-        });
-        if is_same_else && place.as_ref().map(|own| own.1) == self.piece.map(|own| own.0) {
+        let own = self.held().zip(self.over);
+        let own = own.and_then(|(kind, over)| Some((kind.guid, self.lies(kind, over)?)));
+        if is_same_else && own.map(|own| own.1.place) == self.piece.map(|own| own.place) {
             return false;
         }
-        let refuses = |(kind, place): (&Kind, _)| {
-            (place, site.allowed.refuses(&self.laid, kind.piece(), place, self.turn))
-        };
-        self.piece = place.map(refuses);
+        self.piece = own.map(|(guid, own)| {
+            let why = site.allowed.refuses(&self.laid, (guid, own.look), own.place, own.turn);
+            Piece { why, ..own }
+        });
+        self.fresh = self.fresh.filter(|own| self.piece.is_some_and(|now| now.place == *own));
         true
+    }
+
+    /// How a piece of that *kind* would lie that is held at *over*. One alone is as the player
+    /// holds it; of several that are laid in one go each has the look and the turn of its tile
+    /// (0x140b2d790 to 0x140b2d7a5: only where the area is more than one).
+    fn lies(&self, kind: &Kind, over: [f64; 2]) -> Option<Piece> {
+        let site = &self.site;
+        let snaps = |look, turn| site.allowed.snaps((kind.guid, look), over, turn);
+        let own = Piece {
+            place: snaps(self.look, self.turn)?,
+            look: self.look,
+            turn: self.turn,
+            why: None,
+        };
+        let by = site.by_tile(kind).filter(|_| self.row.is_some());
+        let Some(by) = by else { return Some(own) };
+        let [x, z] = [0, 1].map(|at| (own.place[at] + site.allowed.stands[at]).floor() as i32);
+        let look = by.look(&kind.built, (x, z), kind.looks.len());
+        let look = look.filter(|own| kind.looks[*own]).unwrap_or(self.look);
+        let turn = (self.turn + 2 * i32::from(by.quarters(&kind.built, (x, z)))).rem_euclid(8);
+        Some(Piece { place: snaps(look, turn)?, look, turn, why: None })
+    }
+
+    /// The player takes the next look of what he holds, or with -1 the one before
+    /// (0x140b2b050). The number has no sign: before the first one it is past the last too. Past
+    /// the last comes the first look of the next piece in the list of the game (0x140873aa0), else
+    /// the number is wrapped.
+    fn takes_look(&mut self, by: i32) {
+        let site = self.site.clone();
+        let Some(kind) = site.kinds.get(self.held).filter(|own| site.is_picked(own)) else {
+            return;
+        };
+        let many = kind.looks.len() as u32;
+        let to = (self.look as u32).wrapping_add_signed(by);
+        if to >= many
+            && let Some(own) = site.next_of(kind)
+        {
+            self.held = own;
+            self.look = site.kinds[own].look;
+            self.turns(0);
+        } else {
+            // One that is not shipped is gone over; the game would show nothing.
+            let goes = (0..many).scan(to, |to, _| {
+                let own = *to % many;
+                *to = own.wrapping_add_signed(by);
+                Some(own as usize)
+            });
+            self.look = goes.into_iter().find(|own| kind.looks[*own]).unwrap_or(kind.look);
+            self.looks(false);
+        }
+        (self.fresh, self.is_new) = (None, true);
+    }
+
+    /// The piece at the mouse, unless it is the one that was laid just now.
+    fn waiting(&self) -> Option<Piece> {
+        self.piece.filter(|_| self.fresh.is_none())
     }
 
     /// Something was laid or taken away.
@@ -375,28 +517,55 @@ impl Plot {
             self.is_grid_new |= (turn - self.turn) % 2 != 0;
             self.turn = turn;
         }
+        self.fresh = None;
         self.looks(false);
     }
 
     /// The mouse is over that place, seen from the building; whether the picture changes.
     pub fn goes(&mut self, to: Option<[f64; 2]>) -> bool {
         self.over = to;
+        self.row = self.row.filter(|_| self.is_laying);
         let is_new = self.looks(true);
         self.is_laying && self.lays() || is_new
     }
 
     /// Lay the piece where the mouse is; whether the game would.
     pub fn lays(&mut self) -> bool {
-        let (Some(kind), Some(([x, z], None))) = (self.held(), self.piece) else { return false };
+        self.fresh = None; // a second click there says why not
+        let Some((kind, piece)) = self.held().zip(self.piece.filter(|own| own.why.is_none()))
+        else {
+            return false;
+        };
+        let [x, z] = piece.place;
         let own = Placed {
             guid: kind.guid,
-            variation: kind.look,
+            variation: piece.look,
             place: [x as f32, 0.0, z as f32],
-            turn: self.turn as f32 * FRAC_PI_4,
+            turn: piece.turn as f32 * FRAC_PI_4,
         };
         self.laid.push(own);
+        self.fresh = Some([x, z]);
+        if self.is_laying {
+            self.goes_on();
+        }
         self.changed();
         true
+    }
+
+    /// Another one was laid in this go: now the first one is of its tile too.
+    fn goes_on(&mut self) {
+        let Some(first) = self.row else {
+            self.row = Some(self.laid.len() - 1);
+            return;
+        };
+        let Some(own) = self.laid.get(first) else { return };
+        let place = [own.place[0].into(), own.place[2].into()];
+        let lies = self.held().filter(|kind| kind.guid == own.guid);
+        let lies = lies.and_then(|kind| self.lies(kind, place)).filter(|own| own.place == place);
+        if let Some(lies) = lies {
+            let own = &mut self.laid[first];
+            (own.variation, own.turn) = (lies.look, lies.turn as f32 * FRAC_PI_4);
+        }
     }
 
     /// Take away what lies under the mouse.
@@ -404,6 +573,7 @@ impl Plot {
         let own = self.over.and_then(|own| self.site.allowed.at(&self.laid, own));
         if let Some(own) = own {
             self.laid.remove(own);
+            self.fresh = None;
             self.changed();
         }
     }
@@ -413,12 +583,16 @@ impl Plot {
             Plots::Shown(_) => {}
             Plots::Holds(own) => {
                 self.held = own;
+                self.look = self.held().map_or(0, |own| own.starts(&self.dice));
+                (self.fresh, self.is_new) = (None, true);
                 self.turns(0);
             }
+            Plots::Looks(by) => self.takes_look(by),
             Plots::Turns => self.turns(1),
             Plots::Clears => {
                 if !self.laid.is_empty() {
                     self.laid.clear();
+                    self.fresh = None;
                     self.changed();
                 }
             }
@@ -438,14 +612,15 @@ impl Plot {
 
     /// What the window has to know, if that is something else than before.
     pub fn news(&mut self) -> Option<Shown> {
-        let says = match self.piece.and_then(|own| own.1) {
+        let says = match self.waiting().and_then(|own| own.why) {
             Some(why) => text(why),
             None if !self.loose.is_empty() => format!("Red: {LOOSE}"),
             None => String::new(),
         };
         let is_new = std::mem::take(&mut self.is_new) || says != self.said;
         self.said.clone_from(&says);
-        is_new.then(|| Shown { laid: self.laid.clone(), says })
+        let held = (self.held, self.look);
+        is_new.then(|| Shown { laid: self.laid.clone(), says, held })
     }
 
     pub fn lines(&self, side: f64) -> Vec<Colored> {
@@ -459,12 +634,13 @@ impl Plot {
         let [laid, loose] = frames;
         let house = outline(&site.ground.outlines, side);
         let mut all = vec![site.rim(side), (HOUSE, house), (LAID, laid), (MAY_NOT, raised(&loose))];
-        if let (Some(kind), Some((place, why))) = (self.held(), self.piece) {
+        if let Some((kind, own)) = self.held().zip(self.waiting()) {
+            let (Piece { place, turn, why, .. }, piece) = (own, (kind.guid, own.look));
             let color = if why.is_none() { MAY } else { MAY_NOT };
-            let flat = outline(&site.allowed.border(kind.piece(), place, self.turn), side);
+            let flat = outline(&site.allowed.border(piece, place, turn), side);
             let mut lines = raised(&flat);
             // A cross in each tile: a thin line alone is hard to see on the ground.
-            for corners in site.allowed.tiles(kind.piece(), place, self.turn) {
+            for corners in site.allowed.tiles(piece, place, turn) {
                 let at = |own: usize| {
                     let (own, other) = (corners[own], corners[(own + 2) % 4]);
                     let [x, z] = [0, 1].map(|axis| 0.9 * own[axis] + 0.1 * other[axis]);
@@ -615,10 +791,13 @@ fn writes_to(file: &Path, own: &mut Kept) -> Result<(), String> {
 
 /// The building with what the user laid for it; alone where that is nothing.
 pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
-    let laid = laid(shelf.which(), cfg);
-    let owner = shelf.modules()?.of(cfg);
-    let stands = stands(owner, cfg, &laid);
+    let stands = laid_for(shelf, shelf.modules()?, cfg);
     if stands.len() < 2 { shelf.model(cfg, picks) } else { shelf.scene(&stands, picks) }
+}
+
+/// The building, and after it what the user laid.
+pub fn laid_for(shelf: &Shelf, owners: &Owners, cfg: &str) -> Vec<Stand> {
+    stands(owners.of(cfg), cfg, &laid(shelf.which(), cfg))
 }
 
 fn stands(owner: Option<&Owner>, cfg: &str, laid: &[Placed]) -> Vec<Stand> {
@@ -649,6 +828,7 @@ pub struct Laying {
     laid: RefCell<Vec<Placed>>,
     says: RefCell<String>,
     held: Cell<usize>,
+    look: Cell<usize>,
 }
 
 impl Laying {
@@ -684,6 +864,13 @@ impl Laying {
         line.end(Shape::Button, "Done", does(Act::Done));
         line.end(Shape::Button, "Take all away", does(Act::Clears));
         line.end(Shape::Button, "Turn (R)", does(Act::Turns));
+        if let Some(own) = site.kinds.get(self.held.get()).filter(|own| site.is_picked(own)) {
+            let text = match own.looks.len() {
+                1 => "Next piece (V)".into(), // the one after it in the list of the game
+                many => format!("Look {} of {many} (V)", self.look.get() + 1),
+            };
+            line.end(Shape::Button, &text, does(Act::Looks(1)));
+        }
         let text = self.line(site, self.held.get());
         let choice = letters.wide(&text, Font::Usual) + 40;
         line.put_wide(Shape::Choice, &text, does(Act::Kinds), choice);
@@ -725,6 +912,7 @@ impl State {
                 self.tells_plot(Plots::Holds(own));
                 self.lay_out();
             }
+            Act::Looks(by) => self.tells_plot(Plots::Looks(by)),
             Act::Turns => self.tells_plot(Plots::Turns),
             Act::Clears => self.tells_plot(Plots::Clears),
         }
@@ -807,6 +995,8 @@ impl State {
         let Some(site) = site else { return };
         let is_new = *self.laying.laid.borrow() != own.laid;
         self.laying.says.replace(own.says);
+        self.laying.held.set(own.held.0);
+        self.laying.look.set(own.held.1);
         if is_new {
             keeps(site.which, &site.cfg, &own.laid);
             self.laying.laid.replace(own.laid);
@@ -866,6 +1056,56 @@ mod tests {
         assert_eq!(parsed("7 0 1 1 0\n[x] y\n7 0 a 1 0\nrubbish"), Farms::new());
     }
 
+    /// What was laid has the looks of its tiles, or the one in the hand; and the looks go round.
+    fn looks_as_in_the_game(site: &Arc<Site>, plot: &Plot, which: Which) {
+        let kind = &site.kinds[plot.held];
+        let looks: BTreeSet<_> = plot.laid.iter().map(|own| own.variation).collect();
+        assert!(looks.iter().all(|own| kind.looks[*own]), "{}: not shipped", kind.name);
+        let by = site.by_tile(kind);
+        assert!(which == Which::Anno1800 || (by.is_none() && !site.is_picked(kind)));
+        // One alone is as it is held, and as the user turned it.
+        let mut one = Plot::new(site.clone(), Vec::new(), plot.held);
+        let first = plot.laid[0].place;
+        one.turn = plot.turn;
+        one.goes(Some([first[0].into(), first[2].into()]));
+        if one.lays() {
+            assert_eq!((one.laid[0].variation, eighths(one.laid[0].turn)), (one.look, one.turn));
+        }
+        let of = |at: (i32, i32)| by?.look(&kind.built, at, kind.looks.len());
+        if of((0, 0)).is_some() {
+            for own in &plot.laid {
+                let [x, z] = [0, 1].map(|at| {
+                    (f64::from(own.place[2 * at]) + site.allowed.stands[at]).floor() as i32
+                });
+                let look = of((x, z)).filter(|own| kind.looks[*own]).unwrap_or(plot.look);
+                assert_eq!(own.variation, look, "{} on {x}, {z}", kind.name);
+            }
+            let is_mixed = looks.len() > 1 || plot.laid.len() < 8 || kind.looks.len() == 1;
+            assert!(is_mixed, "{}: all look the same", kind.name);
+        } else {
+            assert_eq!(looks, BTreeSet::from([plot.look]), "{}", kind.name);
+        }
+        let mut hand = Plot::new(site.clone(), Vec::new(), plot.held);
+        (hand.look, hand.is_new) = (0, false);
+        hand.takes_look(1);
+        if !site.is_picked(kind) {
+            assert_eq!((hand.held, hand.look, hand.is_new), (plot.held, 0, false));
+            return;
+        }
+        // As many steps as all pieces of the list have looks lead back to the first.
+        let mut seen = vec![(plot.held, 0)];
+        while !seen.contains(&(hand.held, hand.look)) {
+            seen.push((hand.held, hand.look));
+            hand.takes_look(1);
+        }
+        println!("  LOOKS of {}: {looks:?} laid, by hand {seen:?}", kind.name);
+        assert_eq!(seen[0], (hand.held, hand.look), "{}", kind.name);
+        hand.takes_look(-1);
+        println!("  one back: {:?}", (hand.held, hand.look));
+        let is_next = kind.built.instead.len() > 1 && site.next_of(kind).is_some();
+        assert_eq!(hand.held != plot.held, is_next, "{}", kind.name);
+    }
+
     #[test]
     #[ignore = "needs the games: ANNO_GAMES"]
     fn each_game_lays_and_refuses_by_its_own_rules() {
@@ -913,10 +1153,10 @@ mod tests {
                 // On the building itself nothing may stand; a thousand tiles away nothing at all.
                 plot.goes(Some([0.1, 0.1]));
                 if site.blocks {
-                    assert_eq!(plot.piece.unwrap().1, Some(Why::Taken(None)), "{cfg}");
+                    assert_eq!(plot.piece.unwrap().why, Some(Why::Taken(None)), "{cfg}");
                 }
                 plot.goes(Some([1000.2, 0.3]));
-                let why = plot.piece.unwrap().1;
+                let why = plot.piece.unwrap().why;
                 let is_known = match site.allowed.reach {
                     Reach::Tiles(_) => why == Some(Why::TooFar),
                     Reach::Free => matches!(why, Some(Why::Loose | Why::Unknown(_))),
@@ -933,6 +1173,7 @@ mod tests {
                         plot.lays();
                     }
                 };
+                plot.is_laying = true;
                 goes(&mut plot);
                 let each = clock.elapsed().as_secs_f64() * 1e3 / 2401.0;
                 assert!(plot.loose.is_empty(), "{cfg}");
@@ -950,6 +1191,18 @@ mod tests {
                 assert_eq!(is_other, site.allowed.may_stand(site.kinds[held].piece()) == [true; 2]);
                 let kind = &site.kinds[held];
                 assert!(!plot.laid.is_empty(), "{cfg}: none can be laid");
+                looks_as_in_the_game(&site, &plot, shelf.which());
+                // What was laid just now is nothing to complain about, until one clicks again.
+                let first = plot.laid[0].place;
+                let mut own = Plot::new(site.clone(), Vec::new(), held);
+                own.turn = plot.turn;
+                own.goes(Some([first[0].into(), first[2].into()]));
+                if own.lays() {
+                    let is_quiet = own.news().unwrap().says.is_empty();
+                    assert!(is_quiet || !own.loose.is_empty(), "{cfg}");
+                    assert!(!own.lays() || !kind.blocks, "{cfg}: twice on one place");
+                    assert!(own.fresh.is_none() || !kind.blocks, "{cfg}");
+                }
                 assert!(kind.limit.is_none_or(|most| plot.laid.len() <= most as usize));
                 println!(
                     "{cfg}: {} {} of {:?}, {:?}, read in {took:.2} s, {each:.3} ms each",

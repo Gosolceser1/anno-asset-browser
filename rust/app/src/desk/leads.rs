@@ -455,10 +455,11 @@ pub fn named(shelf: &Shelf) -> Vec<Entry> {
     own.collect()
 }
 
-/// The thing or the file that this one is.
+/// The thing or the file that this one is. Of several that have it, the one that a player has most
+/// to do with: "Simple Well" borrows the model of the Grain Farm and stands before it.
 pub fn of(shelf: &Shelf, file: &str) -> Lead {
-    let mut all = shelf.catalogue.things.iter();
-    let own = all.find(|own| own.files.iter().any(|own| own == file));
+    let all = shelf.catalogue.things.iter();
+    let own = all.filter(|own| own.files.iter().any(|own| own == file)).min_by_key(|own| own.rank);
     own.and_then(of_thing).unwrap_or_else(|| {
         let name = called(shelf, file);
         Lead { name, ..of_file(file) }
@@ -470,6 +471,33 @@ mod tests {
     use super::*;
 
     const NOBODY: Whose<'static> = &|_| None;
+
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES"]
+    fn a_file_is_called_as_what_a_player_builds() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(folder.as_ref()).unwrap();
+            let things = &shelf.catalogue.things;
+            let mut first = std::collections::HashMap::new();
+            for (own, file) in things.iter().flat_map(|own| own.files.iter().map(move |f| (own, f)))
+            {
+                first.entry(file).or_insert(&own.name);
+            }
+            let mut others = 0;
+            for (file, before) in &first {
+                let name = of(&shelf, file).name;
+                if name != **before {
+                    others += 1;
+                    println!("  {file}: {name}, before {before}");
+                }
+            }
+            println!("{:?}: {others} of {} have another name", shelf.which(), first.len());
+            if shelf.which() == anno_files::game::Which::Anno1800 {
+                let farm = "data/graphics/buildings/production/agriculture_01/agriculture_01.cfg";
+                assert_eq!(of(&shelf, farm).name, "Grain Farm");
+            }
+        }
+    }
 
     #[test]
     fn in_a_folder_of_several_a_file_is_under_the_one_that_names_it() {

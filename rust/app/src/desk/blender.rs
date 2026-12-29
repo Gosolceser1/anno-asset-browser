@@ -415,7 +415,9 @@ impl State {
             return;
         }
         let Some(shelf) = self.shelf_of(which) else { return };
-        let (programs, to, of) = (self.programs(), self.saves_to(which), self.on_show());
+        // A picture is drawn of what is seen; what is opened to be changed is the object itself.
+        let of = if what == What::Draws { self.on_picture() } else { self.on_show() };
+        let (programs, to) = (self.programs(), self.saves_to(which));
         let lacks = programs.lacks().filter(|_| what == What::Opens);
         // What is saved in Blender is compared with the object as the game has it
         // (project::compared).

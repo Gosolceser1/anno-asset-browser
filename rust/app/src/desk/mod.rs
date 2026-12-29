@@ -465,6 +465,8 @@ struct State {
     built_rows: Cell<bool>,
     built_down: Cell<i32>,
     built: RefCell<Vec<(Which, build_menu::Read)>>,
+    /// The answer to a search opens as soon as the build menu is read.
+    is_owed: Cell<bool>,
     /// The chains of each game, read when the first graph is seen, and what is added to them.
     chains: RefCell<Vec<(Which, chain::Read)>>,
     added: Cell<anno_files::helps::Added>,
@@ -835,6 +837,7 @@ impl Desk {
             built_down: Cell::new(0),
             region: Cell::default(),
             built: RefCell::default(),
+            is_owed: Cell::new(false),
             chains: RefCell::default(),
             added: Cell::default(),
             asks_piece,
@@ -1222,6 +1225,10 @@ impl Desk {
             }
             _ if key == usize::from(b'R') && state.laying.is_on() => {
                 state.does(Does::Plot(plot::Act::Turns));
+            }
+            _ if key == usize::from(b'V') && state.laying.is_on() => {
+                let by = if is_held(SHIFT) { -1 } else { 1 };
+                state.does(Does::Plot(plot::Act::Looks(by)));
             }
             _ if key == usize::from(b'T') && state.now.get().is_exploded => {
                 state.does(Does::Turntable);
@@ -2677,20 +2684,34 @@ impl State {
         Some(does(own, own.regions.get(at)?))
     }
 
+    /// Have the build menu of the open game read, once.
+    fn reads_menu(&self) {
+        let Some(shelf) = self.shelf() else { return };
+        let which = shelf.which();
+        let is_known = self.built.borrow().iter().any(|own| own.0 == which);
+        if !is_known {
+            self.built.borrow_mut().push((which, None));
+            build_menu::reads(shelf, self.reporter.clone());
+        }
+    }
+
+    /// Where what a player builds stands in the build menu. None: it is being read.
+    fn menu_places(&self) -> Option<HashMap<i64, usize>> {
+        self.reads_menu();
+        let built = self.built.borrow();
+        let own = built.iter().find(|own| Some(own.0) == self.which.get());
+        let Some(own) = own else { return Some(HashMap::new()) };
+        let read = own.1.as_ref()?.as_ref();
+        Some(read.map(|own| build_menu::places(own)).unwrap_or_default())
+    }
+
     /// Fill the list with the build menu, or have it read.
     fn lists_menu(&self) {
         let (asked, begins) = (self.asked(), Instant::now());
         self.built_down.set(0);
         self.is_empty.set(false);
         self.meant.take();
-        if let Some(shelf) = self.shelf() {
-            let which = shelf.which();
-            let is_known = self.built.borrow().iter().any(|own| own.0 == which);
-            if !is_known {
-                self.built.borrow_mut().push((which, None));
-                build_menu::reads(shelf, self.reporter.clone());
-            }
-        }
+        self.reads_menu();
         let rows = self.with_region(|_, own| build_menu::answers(build_menu::rows(own), &asked));
         let is_read = rows.is_some();
         let rows = rows.unwrap_or_default();
@@ -2776,6 +2797,7 @@ impl State {
     fn looks_for(&self) {
         self.page.set(Page::Assets);
         self.is_listed.set(true);
+        self.reads_menu(); // the search opens what stands in it first
         self.lay_out();
         unsafe {
             SetFocus(self.search.get());
@@ -2802,7 +2824,12 @@ impl State {
             return self.say("Many matches: type more of the name, or select one.".into());
         }
         // Closed sections answer with none.
-        let Some(own) = self.list.chooses_first() else { return };
+        let Some(places) = self.menu_places() else {
+            return self.is_owed.set(true); // it opens when the menu is read (`hears_menu`)
+        };
+        self.is_owed.set(false);
+        let Some(own) = self.list.chooses_first(&self.asked(), &places) else { return };
+        self.list.sees_chosen(&inner(self.places.get().list, 1), self.letters.borrow().line);
         let which = self.shelf().map(|own| own.which());
         let is_it = |seen: &Object| seen.file == own.file && Some(seen.which) == which;
         if self.object.borrow().as_ref().is_some_and(is_it) {
@@ -2813,6 +2840,7 @@ impl State {
 
     /// Show that; it is read in another thread.
     fn shows(&self, own: Option<Chosen>) {
+        self.is_owed.set(false); // what a search still owes may not take the place of this
         if own.is_none() {
             if let Some(why) = self.list.why_not() {
                 self.say(why);
@@ -3501,6 +3529,9 @@ impl State {
         }
         if self.is_built.get() && self.which.get() == Some(which) {
             self.lists();
+        }
+        if self.is_owed.replace(false) {
+            self.opens_first();
         }
     }
 
