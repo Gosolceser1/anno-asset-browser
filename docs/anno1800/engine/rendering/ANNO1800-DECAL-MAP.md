@@ -1,8 +1,5 @@
 # Anno 1800 decal map
 
-**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
-What does that work today: `rust/render/src/earth.rs`, `rust/render/src/renderer.rs` (section 6 is wholly of the old one).
-
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 
@@ -17,6 +14,9 @@ What does that work today: `rust/render/src/earth.rs`, `rust/render/src/renderer
 - [9. Projected decals and `TexCoords` (job 40, 2026-12-27, installed exe + shipped shader)](#9-projected-decals-and-texcoords-job-40-2026-12-27-installed-exe--shipped-shader)
 - [10. Terrain-Baked decals: bake into the terrain node (job 32, 2026-12-27, installed exe + shipped data)](#10-terrain-baked-decals-bake-into-the-terrain-node-job-32-2026-12-27-installed-exe--shipped-data)
 <!-- contents: end -->
+
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/render/src/earth.rs`, `rust/render/src/renderer.rs` (section 6 is wholly of the old one).
 
 Decals in Anno 1800: shipped `.cfg` DECAL nodes, the material shaders that draw them, the render passes, and the
 decal mesh generator. Migrated from Old docs; every line keeps its evidence label and source. Old-doc leads still

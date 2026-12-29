@@ -1,8 +1,5 @@
 # Anno 1800 shadows map
 
-**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
-What does that work today: `rust/render/src/sun_shadow.rs`, `rust/render/src/contact_shade.rs`.
-
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 
@@ -23,6 +20,9 @@ What does that work today: `rust/render/src/sun_shadow.rs`, `rust/render/src/con
 - [Merged from ANNO1800-SHADOWS-MAP.md (organised by data path; verbatim, leads per AGENTS.md 3)](#merged-from-anno1800-shadows-mapmd-organised-by-data-path-verbatim-leads-per-agentsmd-3)
 - [cbShadowPartition register discovery (2026-12-17)](#cbshadowpartition-register-discovery-2026-12-17)
 <!-- contents: end -->
+
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/render/src/sun_shadow.rs`, `rust/render/src/contact_shade.rs`.
 
 Subsystem map for the Anno 1800 shadow pipeline (CShadowManager, SDSM renderer, CPU TSM builder, caster passes,
 sampling, constants). Facts migrated from the old docs are leads per AGENTS.md section 3: each line keeps its old

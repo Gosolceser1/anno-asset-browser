@@ -1,8 +1,5 @@
 # Anno 1800 frame and pass map (CRenderEngine frame, passes, job system, D3D12 submission, render targets)
 
-**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
-What does that work today: `rust/render/src/renderer.rs`.
-
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 
@@ -15,6 +12,9 @@ What does that work today: `rust/render/src/renderer.rs`.
 - [7. Public-source cross-check](#7-public-source-cross-check)
 - [8. Movement between two pictures, and the depth that is drawn once (2026-12-27)](#8-movement-between-two-pictures-and-the-depth-that-is-drawn-once-2026-12-27)
 <!-- contents: end -->
+
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/render/src/renderer.rs`.
 
 Scope: Anno 1800 (Anno1800.exe). Merged from Old docs (testings/AGENT-ENDFRAME, AGENT-JOB, AGENT-PASS0, AGENT-SUBMIT, CRENDERENGINE, FXO-RENDER-TARGETS). All entries are leads to re-confirm in the exe per AGENTS.md 3; labels as given by the old docs. Lines marked Contradiction are conflicting leads (from Old docs) recorded side by side.
 

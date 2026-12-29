@@ -24,7 +24,8 @@
 //! - Anno 117 (0x143604fb0, 0x143604d90): the radius grows by half the longer side of the largest
 //!   of its modules, cut to whole tiles; the middle of the tile (least + most) / 2 of the module,
 //!   cut to a whole one, has to be within it. For a slanted module the box of tiles comes from a
-//!   function that was not read (0x14a171ec0): NOT KNOWN, and told so.
+//!   function that was not read (0x14a171ec0): NOT KNOWN, and told so (`plot`: told only where one
+//!   tile more or less makes no difference).
 use crate::footprints::{Ground, Rule};
 use crate::game::{Game, Which};
 use crate::modules::Owner;
@@ -66,10 +67,15 @@ impl Slanted {
 
     /// Whether an asset with that *rule* may stand so. False also for one that names no grids.
     pub fn may_be(&self, rule: &Rule) -> bool {
-        rule.grids.is_some_and(|[_, crossing, middle]| match self.grid {
+        rule.grids.is_some_and(|own| self.is_allowed(own))
+    }
+
+    /// The same by the three grids of `Rule::grids`.
+    pub(crate) fn is_allowed(&self, [_, crossing, middle]: [bool; 3]) -> bool {
+        match self.grid {
             Slant::Crossing => crossing,
             Slant::Middle => middle,
-        })
+        }
     }
 }
 
@@ -103,6 +109,12 @@ fn span(ground: &Ground) -> Option<([f64; 2], [f64; 2])> {
 }
 
 impl Placement {
+    /// The numbers of Anno 117 as its exe has them, for tests without the game.
+    #[cfg(test)]
+    pub(crate) fn of_117() -> Self {
+        tests::OF_117
+    }
+
     /// Err: what of the exe was not found.
     pub fn read(game: &Game) -> Result<Self, String> {
         let program = Program::open(&game.exe())?;
@@ -121,13 +133,13 @@ impl Placement {
         Ok(Self { which: game.which, slant, half })
     }
 
-    /// The corner to which a slanted piece goes, how far that is, and how many steps it takes.
+    /// The corner to which a slanted piece goes, the way there, and how many steps it takes.
     fn corner(
         &self,
         ground: &Ground,
         place: [f64; 2],
         quarters: i32,
-    ) -> Option<([f64; 2], f64, [f64; 2])> {
+    ) -> Option<([f64; 2], [f64; 2], [f64; 2])> {
         let [step, middle] = self.slant?;
         let (least, wide) = span(&ground.turned(quarters))?;
         let steps = wide.map(|own| (own / step).round());
@@ -138,8 +150,15 @@ impl Placement {
             (to, (corner[0] - to[0]).hypot(corner[1] - to[1]))
         };
         let (crossing, middle) = (near(0.0), near(middle));
-        let (to, off) = if middle.1 <= crossing.1 { middle } else { crossing };
-        Some((to, off, steps))
+        let to = if middle.1 <= crossing.1 { middle.0 } else { crossing.0 };
+        Some((to, [0, 1].map(|axis| to[axis] - corner[axis]), steps))
+    }
+
+    /// Where a slanted piece comes to stand that is held at *place*. None: as for `slanted`.
+    pub fn snapped(&self, ground: &Ground, place: [f64; 2], eighths: i32) -> Option<[f64; 2]> {
+        let eighths = eighths.rem_euclid(8);
+        let (_, way, _) = self.corner(ground, place, eighths / 2).filter(|_| eighths % 2 != 0)?;
+        Some([0, 1].map(|axis| place[axis] + way[axis]))
     }
 
     /// What a piece takes that is put down at *place* and turned by *eighths* of `Direction`. None:
@@ -185,6 +204,22 @@ impl Placement {
         Reach::Tiles(radius + half.max().unwrap_or_default())
     }
 
+    /// Whether the middle of a tile is within the radius around *owner*. None: as for `is_near`.
+    pub(crate) fn is_tile_near(
+        &self,
+        reach: Reach,
+        owner: [f64; 2],
+        tile: [i64; 2],
+    ) -> Option<bool> {
+        let radius = match reach {
+            Reach::Free => return Some(true),
+            Reach::SameHarbour => return None,
+            Reach::Tiles(own) => own,
+        };
+        let far = [0, 1].map(|axis| owner[axis] - (tile[axis] as f64 + self.half));
+        Some(far[0] * far[0] + far[1] * far[1] <= (radius * radius) as f64)
+    }
+
     /// Whether a module, turned already, may be put down at *place* for a building at *owner*, both
     /// on the map. None: *reach* asks for the harbour, which a map alone tells.
     pub fn is_near(
@@ -194,18 +229,13 @@ impl Placement {
         module: &Ground,
         place: [f64; 2],
     ) -> Option<bool> {
-        let radius = match reach {
-            Reach::Free => return Some(true),
-            Reach::SameHarbour => return None,
-            Reach::Tiles(own) => own,
-        };
+        if !matches!(reach, Reach::Tiles(_)) {
+            return (reach == Reach::Free).then_some(true);
+        }
         let (least, wide) = span(module)?;
         let from = [0, 1].map(|axis| (place[axis] + least[axis]).floor() as i64);
         let to = [0, 1].map(|axis| (place[axis] + least[axis] + wide[axis]).ceil() as i64);
-        let is_in = |tile: [i64; 2]| {
-            let far = [0, 1].map(|axis| owner[axis] - (tile[axis] as f64 + self.half));
-            far[0] * far[0] + far[1] * far[1] <= (radius * radius) as f64
-        };
+        let is_in = |tile| self.is_tile_near(reach, owner, tile) == Some(true);
         if self.which == Which::Anno117 {
             return Some(is_in([0, 1].map(|axis| (from[axis] + to[axis]).div_euclid(2))));
         }
@@ -226,7 +256,7 @@ mod tests {
     use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
     use std::path::Path;
 
-    const OF_117: Placement = Placement {
+    pub(super) const OF_117: Placement = Placement {
         which: Which::Anno117,
         slant: Some([std::f64::consts::FRAC_1_SQRT_2, 0.5]),
         half: 0.5,
@@ -286,7 +316,8 @@ mod tests {
         });
         let all = std::iter::once(first).chain(rest);
         let laid = |(guid, its, place, turn): (i64, Ground, [f64; 2], f32)| {
-            let off = by.corner(&its, place, eighths(turn) / 2)?.1;
+            let [x, z] = by.corner(&its, place, eighths(turn) / 2)?.1;
+            let off = x.hypot(z);
             Some((guid, by.slanted(&its, place, eighths(turn))?, off))
         };
         all.filter_map(laid).collect()

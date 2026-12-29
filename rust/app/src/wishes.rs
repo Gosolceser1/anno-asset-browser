@@ -61,6 +61,8 @@ pub enum Sees {
     InGame(bool),
     /// The light of the game at that time of its day, for the look of now.
     Game(Time),
+    /// The day of the game goes on by itself from the hour that it is, at the speed that was chosen.
+    Runs(bool),
     /// The studio world of that name, for the look of now.
     Studio(&'static str),
     /// The light of the game, or the studio that was chosen last, for the look of now.
@@ -85,6 +87,8 @@ pub enum Sees {
     Modules(bool),
     /// The building stands with the ground that it works on; one of the two at a time.
     Area(bool),
+    /// A building with the modules that the user laid.
+    Laid(bool),
     /// Anno 1800: the windows shine as those of a building that has electricity.
     Electric(bool),
     /// Walls are seen from behind too, as the games do not show them.
@@ -163,6 +167,8 @@ pub struct Wishes {
     of_game: [bool; 2],
     /// That of the game's day which was chosen last.
     pub time: Time,
+    /// Its day goes on by itself; whoever picks an hour holds it there, as in the games.
+    pub runs: bool,
     studio: &'static str,
     pub controls: Controls,
     /// Whether its lamps shine, with each look.
@@ -181,6 +187,7 @@ pub struct Wishes {
     pub modules: bool,
     /// Where the building has a work area (`desk::farms::Ground`).
     pub area: bool,
+    pub laid: bool,
     pub inside: bool,
     pub bones: bool,
     pub markers: bool,
@@ -200,6 +207,7 @@ impl Default for Wishes {
             in_game: true,
             of_game: [false, true],
             time: Time::Day,
+            runs: false,
             studio: FIRST_WORLD,
             controls: Controls::default(),
             lamps: [false, true],
@@ -214,6 +222,7 @@ impl Default for Wishes {
             electric: false,
             modules: false,
             area: false,
+            laid: false,
             inside: true,
             bones: false,
             markers: false,
@@ -249,11 +258,12 @@ impl Wishes {
         self.lamps[usize::from(self.in_game)]
     }
 
-    pub fn take(&mut self, own: Sees) {
+    pub fn take(&mut self, sees: Sees) {
         let of_game = &mut self.of_game[usize::from(self.in_game)];
-        match own {
+        match sees {
             Sees::InGame(own) => self.in_game = own,
-            Sees::Game(time) => (*of_game, self.time) = (true, time),
+            Sees::Game(time) => (*of_game, self.time, self.runs) = (true, time, false),
+            Sees::Runs(own) => (*of_game, self.runs) = (*of_game || own, own),
             Sees::Studio(name) => (*of_game, self.studio) = (false, name),
             Sees::GameLight(own) => *of_game = own,
             Sees::Controls(own) => self.controls = own,
@@ -267,8 +277,17 @@ impl Wishes {
             Sees::Sides(own) => self.sides = own,
             Sees::FixedSun(own) => self.fixed_sun = own,
             Sees::Electric(own) => self.electric = own,
-            Sees::Modules(own) => (self.modules, self.area) = (own, self.area && !own),
-            Sees::Area(own) => (self.modules, self.area) = (self.modules && !own, own),
+            // One of the three at a time.
+            Sees::Modules(own) | Sees::Area(own) | Sees::Laid(own) => {
+                let was = [self.modules, self.area, self.laid];
+                let at = match sees {
+                    Sees::Modules(_) => 0,
+                    Sees::Area(_) => 1,
+                    _ => 2,
+                };
+                let now = |one| if one == at { own } else { was[one] && !own };
+                [self.modules, self.area, self.laid] = [0, 1, 2].map(now);
+            }
             Sees::Inside(own) => self.inside = own,
             Sees::Bones(own) => self.bones = own,
             Sees::Markers(own) => self.markers = own,

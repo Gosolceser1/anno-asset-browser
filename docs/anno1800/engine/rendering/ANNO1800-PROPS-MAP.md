@@ -1,8 +1,5 @@
 # Anno 1800 props rendering map
 
-**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
-What does that work today: `rust/render/src/renderer.rs`, `rust/render/src/particles.rs`.
-
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 
@@ -29,6 +26,9 @@ What does that work today: `rust/render/src/renderer.rs`, `rust/render/src/parti
 - [Viewer delivery (dated leads)](#viewer-delivery-dated-leads)
 - [CPropManager, `.prp` documents, material parsing, PROPCONTAINER variation and prop instances (job 23, 2026-12-27, installed exe + shipped data)](#cpropmanager-prp-documents-material-parsing-propcontainer-variation-and-prop-instances-job-23-2026-12-27-installed-exe--shipped-data)
 <!-- contents: end -->
+
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/render/src/renderer.rs`, `rust/render/src/particles.rs`.
 
 Prop render path in Anno 1800: effect selection, vertex contract, per-effect pixel shaders, wind, terrain integration, techniques, .prp keys, meshes, LOD, scatter and viewer delivery. Facts migrated from Old docs; labels and src citations kept. Old-doc labels are leads until reconfirmed in Anno1800.exe and the shipped files (AGENTS.md 3).
 - Merged 2026-12-12 from ANNO1800-PROP-MAP, ANNO1800-PROP-MATERIAL-MAP, ANNO1800-MODEL-PROP-RENDER-MAP, ANNO1800-MODEL-RENDERER-MAP and the prop parts of ANNO1800-PROPS-VEGETATION-MAP (vegetation/scatter parts moved to ANNO1800-VEGETATION-MAP.md). Bullets identical to an existing bullet were dropped once; no contradictions resolved (conflicting lines are kept side by side).

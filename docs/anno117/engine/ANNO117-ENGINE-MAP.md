@@ -1205,6 +1205,8 @@ checks session interface `[0x1472E6618]-8` + `+0x270` vtable slot 1 called with 
 factor 4, `trunc(0.0016667*4)=0 -> N=1`: each tick queues one step and needs the next frame-update to close the
 transition (clear `+0x6c`). **Tick period is not proven**: the formula's `/100` and `DayCycleDuration` ms imply a **WRONG, 2026-12-28: the period is proven.** `0x142fb59c3` (`49 83 86 98 00 00 00 64`) adds 100 to the game clock at +0x98 on each tick, and `0x14f6002c4` to `0x14f6002f9` stores 24 / (DayCycleDuration / 100) into +0x48: a step of the day is 100 thousandths of a second, a day of 1,440,000 lasts 24 minutes. Job 93 in `rendering/ANNO117-06-ATMOSPHERE.md`, "The step of the day"; read again by checks and by window, confirmed 2026-12-28.
 100 ms tick for a 24 min day (INFERRED; the caller loop of slot `+0x58` was not found).
+confirmed 2026-12-28 by `window`, read again in today's exe: 0x14f5f18e0 to 0x14f5f1964 (mode 1, hour + f[+0x48] around 24, a glide of one step), 0x14f6002f9 (the rate), and that
+0x14348b880 closes that glide (0x14348cb6b). *Used in* `rust/app/src/clock.rs` (`Running`): "The day goes on by itself" in the Light menu.
 **Mode 2 Real_Sync** — vtable slot 12 `0x14348b880` (per-frame update):
 - TLS byte guard `0x14348b8a5..0x14348b8ba`;
 - session state check `[0x1472E6618]-8 +0x270` slot 1 -> if **`0x910F`** (`0x14348b8e7 3D 0F 91 00 00`,

@@ -230,7 +230,6 @@ fn hour_after(clock: &Clock, thousandths: u32) -> Option<f64> {
 
 /// The times that a game has names for, in thousandths of a second after midnight (`Time::At`). Empty: nothing says how
 /// long its day is. Its Day is that of the clock; `Time::Day` keeps the hour that the document of the light has.
-#[cfg_attr(not(test), expect(dead_code, reason = "for the window's bar, which is to come"))]
 pub fn named_times(clock: &Clock) -> Vec<(Time, u32)> {
     let of = |time: Time| {
         let (_, hour) = clock.times.iter().find(|own| own.0 == time.name())?;

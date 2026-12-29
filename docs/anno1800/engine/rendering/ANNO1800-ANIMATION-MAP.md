@@ -1,8 +1,5 @@
 # Anno 1800: animation map (started 2026-12-02)
 
-**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
-What does that work today: `rust/render/src/bones.rs`, `rust/render/src/poses.rs`.
-
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 
@@ -24,6 +21,9 @@ What does that work today: `rust/render/src/bones.rs`, `rust/render/src/poses.rs
 - [Job 106 (Anno 1800): which sequence a production building plays in which state (2026-12-28, installed `Anno1800.exe` raw `short`/`code` verified + subagent 106A, own checks 21:09-21:14)](#job-106-anno-1800-which-sequence-a-production-building-plays-in-which-state-2026-12-28-installed-anno1800exe-raw-shortcode-verified--subagent-106a-own-checks-2109-2114)
 - [Job 115 (Anno 1800, 2026-12-28, installed exe raw `short`/`code`/`bytes`/`about` + shipped cfg census): what turns the hands of a clock on a building — PROVEN](#job-115-anno-1800-2026-12-28-installed-exe-raw-shortcodebytesabout--shipped-cfg-census-what-turns-the-hands-of-a-clock-on-a-building--proven)
 <!-- contents: end -->
+
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/render/src/bones.rs`, `rust/render/src/poses.rs`.
 
 Every kind of motion in the shipped data, the exe code that reads it, and what the viewer does with it. Sources: the
 full archive census (`tools/re-scan/rda/rda_files.py`, 20,153 live `.cfg/.fc/.ifo`), Binary Ninja on Anno1800.exe.

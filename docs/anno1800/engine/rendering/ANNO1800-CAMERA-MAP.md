@@ -1,8 +1,5 @@
 # Anno 1800 camera map
 
-**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
-What does that work today: `rust/app/src/camera.rs`.
-
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 
@@ -17,6 +14,9 @@ What does that work today: `rust/app/src/camera.rs`.
 - [Window, input and options leads (from old camera/window/input doc)](#window-input-and-options-leads-from-old-camerawindowinput-doc)
 - [Camera object BADV (engine type id 10) and SessionCameraManager RFP (job 50, installed exe, 2026-12-27)](#camera-object-badv-engine-type-id-10-and-sessioncameramanager-rfp-job-50-installed-exe-2026-12-27)
 <!-- contents: end -->
+
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: `rust/app/src/camera.rs`.
 
 Camera view, projection, presets (camera.xml), camera sequences, engine.ini reader/defaults and shipped enginesettings XML in Anno1800.exe. Findings migrated from Old docs;
 labels are as recorded there. Old-doc labels are leads until re-confirmed in the exe (AGENTS.md 3).

@@ -30,12 +30,12 @@ Inside a section, entries are in the order they were written; a later one can co
 - ["Export GLB" against the Python program (F22, 2026-12-28)](#export-glb-against-the-python-program-f22-2026-12-28)
 - [Finding the games on another computer (F27, 2026-12-28)](#finding-the-games-on-another-computer-f27-2026-12-28)
 - [Find by the name on the screen (F29, 2026-12-28)](#find-by-the-name-on-the-screen-f29-2026-12-28)
+- [Archives of Anno 2070 (F45, 2026-12-28)](#archives-of-anno-2070-f45-2026-12-28)
 
 ## Open issues
 
 The Rust program:
 
-- OPEN, from "Asset list, search and previews": two thirds of the rows of the list are written exactly like another row of their section (counted 2026-12-27, not counted again since).
 - NOT CHECKED, from "Blender from the Rust program (F14, 2026-12-28)": the add-on's panels by hand, other versions of Blender than 5.3, a computer without Blender.
 - NOT TRIED, from "Finding the games on another computer (F27, 2026-12-28)": a real installation of Ubisoft Connect or of Epic, a library on a second disk.
 - NOT COMPARED, from ""Export GLB" against the Python program (F22, 2026-12-28)": the colours in the pictures one by one, normals and places on the pictures, how another program shows the files.
@@ -110,9 +110,12 @@ Solved since:
   - Minimized, the program kept the tiny size as its own and laid itself out for nothing (`mod.rs` `closes`, `SIZE`).
   - "Light settings", "Arrange" and "Graphics settings" kept the old text size on a screen with another scale (`scales_*`). Not seen on a second screen yet.
   - Checked: compiled, 304 tests. The clicks by `--tour` are in `../plans/work-lists.md` until they have run.
-- OPEN (Rust, counted 2026-12-27 on the whole list of both games as the window builds it; user: "we have multiple copys of assets";
+- FIXED, counted again 2026-12-29 (was: counted 2026-12-27 on the whole list of both games as the window builds it; user: "we have multiple copys of assets";
   `rust/app/src/desk/leads.rs`, `title.rs`, `list.rs`; the job is with the window chat, mail of 16:06):
-  - Two thirds of the rows are written exactly like another row of their section: Anno 117 85,538 of 124,824 (6,990 groups), Anno 1800
+  - **2026-12-29: none.** Each of the seven filters, with and without the simpler copies, in both games (at most 166,054 rows in Anno 1800
+    and 150,886 in Anno 117, under "Everything"; the names as the rows show them, sounds under their makers' names): 0 rows read like another
+    of their section. `leads.rs` `tells_apart`; test `no_two_rows_read_the_same_whatever_is_listed` (needs the games). What it was:
+  - Two thirds of the rows were written exactly like another row of their section: Anno 117 85,538 of 124,824 (6,990 groups), Anno 1800
     61,655 of 93,907 (3,422 groups), nearly all under "Other files". They are different files of one name (every island has its own
     `matalpha.dds` and `0x0.dds`, every ship skin its own `back_m_01.cfg`); the label names one folder for all files of that name
     (`title::labels`), which is "Base" for 83 islands.
@@ -1720,3 +1723,15 @@ By it: the World's Fair of Anno 1800 is `data/graphics/buildings/public/monument
 are in `monument_01_05`. The skyscrapers are `data/dlc09/graphics/buildings/residence/residence_tier04_*` (engineers, 3 levels) and
 `residence_tier05_*` (investors, 5 levels): all levels name the same `..._01.cfg`, which the viewer opens with the most floors.
 The Skyline Tower is `data/dlc09/graphics/buildings/public/monument_05/monument_05_04.cfg`.
+
+## Archives of Anno 2070 (F45, 2026-12-28)
+
+`rust/files/src/archive.rs` reads both versions of the archives: V2.2 (Anno 1800, Anno 117) and V2.0 (Anno 2070). The two differ in the bytes of a number, of a block's
+header and of a file's entry (`Shape`), and in V2.0 lists and files can be encrypted (`decrypt`). The numbers are those of `app/anno_rda_extract.py`; no game says them.
+
+- CHECKED: 28 archives of V2.0 that a script built (all kinds of blocks and their mixtures, empty files, odd sizes, names with an umlaut): all 591 files and deletions as the
+  Python program reads them, with place, sizes, time and bytes; 3 damaged ones are refused by both (test `an_old_archive_is_read_as_python_reads_it`).
+- CHECKED: Anno 1800 (38 archives) and Anno 117 (44): `--ask check` says the same, letter for letter, as the program before.
+- NOT CHECKED with archives of the game itself: Anno 2070 is not on this computer; the Python program was never checked with them either.
+- NOT DONE: the program does not open the folder of Anno 2070 yet. What it asks of a game (`Which`) knows two games.
+- NOT THE SAME: of a file that one archive both has and deletes Python keeps nothing, ours keeps the file, as proven for the other two games. What Anno 2070 does is not known.

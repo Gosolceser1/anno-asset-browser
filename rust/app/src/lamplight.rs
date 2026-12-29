@@ -101,6 +101,8 @@ pub struct Lamplight {
     /// What a show does with them.
     shown: Option<Lights>,
     kind: small::Lamps,
+    /// What its game colours the lamps with while it is planned; None: none shines (`Plans::tint`).
+    tint: Option<[f64; 4]>,
     /// 1, or -1 where the view shows the x of the game mirrored.
     side: f64,
     card: Option<Lamps>,
@@ -201,6 +203,7 @@ impl Lamplight {
                 Which::Anno1800 => small::Lamps::Electric,
                 Which::Anno117 => small::Lamps::Flames,
             },
+            tint: Some([1.0; 4]),
             card: None,
             air,
             glows,
@@ -267,6 +270,11 @@ impl Lamplight {
         self.shown = Some(lights);
     }
 
+    /// They have that *tint* from the next `take` on (`Plans::tint`); whether it is another.
+    pub fn tinted(&mut self, tint: Option<[f64; 4]>) -> bool {
+        std::mem::replace(&mut self.tint, tint) != tint
+    }
+
     /// Let those shine that do at the second *now* of an *hour*. *place_of*: `Living::where_is`; *is_there*: whether
     /// there is anything of the model at that place, or it is cut off or not built yet.
     pub fn take(
@@ -281,7 +289,9 @@ impl Lamplight {
         lit.clear();
         self.glows.clear();
         self.casting.clear();
-        for (number, own) in self.lamps.iter_mut().enumerate() {
+        let tint = self.tint.unwrap_or_default();
+        let shining = if self.tint.is_some() { &mut self.lamps[..] } else { &mut [] };
+        for (number, own) in shining.iter_mut().enumerate() {
             let One { lamp, gates, hook, with, rest, .. } = own;
             let (matrix, own_second, seen) = match hook {
                 // Whoever has it is not seen now.
@@ -327,7 +337,7 @@ impl Lamplight {
                 seconds: time,
                 place,
                 aim,
-                color: shown.color,
+                color: std::array::from_fn(|axis| shown.color[axis] * tint[axis]),
                 scale: shown.scale * scale * share,
             };
             if let Some(air) = self.air.as_ref().filter(|_| leaves_light(lamp))

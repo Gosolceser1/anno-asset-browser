@@ -7,6 +7,7 @@ use anno_crowd::motion::alone::Place as Alone;
 use anno_crowd::motion::named::Key;
 use anno_render::renderer::Spot;
 
+use crate::desk::plot::Plots;
 use crate::desk::{CONTROL, SHIFT};
 use crate::hand::Hand;
 use crate::naming::clicked::Click;
@@ -46,6 +47,9 @@ impl Scene {
             && button != Button::Middle
         {
             let at = [x, y];
+            if self.lays(button, at) {
+                return true;
+            }
             if button == Button::Right || !self.is_taken(at) {
                 self.clicks(button, at);
             }
@@ -103,6 +107,56 @@ impl Scene {
         true
     }
 
+    /// Whether that click lays a module of the building, or takes one away.
+    fn lays(&mut self, button: Button, at: [i32; 2]) -> bool {
+        self.goes_over_plot(at);
+        let Some(plot) = &mut self.laying else { return false };
+        if button == Button::Right {
+            plot.takes();
+        } else {
+            plot.lays();
+        }
+        true
+    }
+
+    /// The mouse is there, over the tiles; whether the picture changes.
+    fn goes_over_plot(&mut self, at: [i32; 2]) -> bool {
+        let to = self.ground_at(at).map(|[x, z]| [self.side * x, z]);
+        self.laying.as_mut().is_some_and(|own| own.goes(to))
+    }
+
+    /// The grid of the game for what is laid now.
+    pub(super) fn lays_tiles(&mut self) {
+        if let Some(own) = self.laying.as_mut().and_then(|own| own.grid(self.side)) {
+            self.builds_on(Some(own));
+        }
+    }
+
+    /// What the window wants of the tiles.
+    pub(super) fn plots(&mut self, own: Plots) {
+        match own {
+            Plots::Shown(own) => {
+                self.laying = own.map(|own| *own);
+                self.builds_on(None); // `lays_tiles` goes on
+                if let Some(plot) = &self.laying {
+                    let most = self.camera.radius / plot.room();
+                    // As with the wheel: else it is framed anew when the row under it comes.
+                    let [x, y] = self.camera.size.map(|own| own as i32 / 2);
+                    for _ in 0..60 {
+                        if self.camera.zoom > most {
+                            self.camera.takes(Event::Wheel { notches: -1.0, x, y });
+                        }
+                    }
+                }
+            }
+            own => {
+                if let Some(plot) = &mut self.laying {
+                    plot.does(own);
+                }
+            }
+        }
+    }
+
     fn ground_at(&self, at: [i32; 2]) -> Option<[f64; 2]> {
         let (projection, view) = self.camera.matrices();
         ground_at((&projection, &view), self.camera.size, at)
@@ -111,6 +165,12 @@ impl Scene {
     /// The user takes the part of the open model there, or the object of the scene; whether there
     /// is one.
     pub(super) fn pulls(&mut self, at: [i32; 2]) -> bool {
+        self.goes_over_plot(at);
+        if let Some(plot) = &mut self.laying {
+            plot.is_laying = true;
+            plot.lays();
+            return true;
+        }
         if self.grabs(at) {
             return true;
         }
@@ -186,6 +246,14 @@ impl Scene {
         if self.is_held(event) {
             return (true, None);
         }
+        if let Some(plot) = self.laying.as_mut().filter(|own| own.is_laying) {
+            match event {
+                Event::Release(Button::Left) => plot.is_laying = false,
+                Event::Move { x, y } => return (self.goes_over_plot([x, y]), None),
+                _ => return (false, None),
+            }
+            return (true, None);
+        }
         match event {
             Event::Move { x, y } if self.pulling.is_some() => {
                 let to = self.ground_at([x, y]);
@@ -259,6 +327,9 @@ impl Scene {
     /// What is under the mouse in the open model, if anything there can be pointed at: the name of
     /// a part; Some(None): what is drawn there is not looked up yet.
     pub(super) fn hovers(&mut self, event: Event) -> bool {
+        if self.laying.is_some() {
+            return matches!(event, Event::Move { x, y } if self.goes_over_plot([x, y]));
+        }
         let is_open = self.points_at_things();
         let names = &self.names;
         let named = |at| {

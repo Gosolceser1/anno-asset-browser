@@ -1,6 +1,6 @@
 //! Plays a show without a window and writes down every picture of it (`--check --record <folder>`
-//! with `--show "<name>"` or `--show all`), and marks what goes wrong: tools/dev/tracing/
-//! recorder.py. A line of trace.jsonl for each picture: when, how long it took, how bright it is
+//! with `--show "<name>"` or `--show all`), and marks what goes wrong.
+//! A line of trace.jsonl for each picture: when, how long it took, how bright it is
 //! and where the camera is. Marks: SLOW, a JUMP in brightness (with the pictures before and after
 //! it), an ERROR of OpenGL. What the driver says goes into the log (driver_log.rs). With
 //! `--sheet <seconds>` also its pictures so many seconds apart (sheet.rs), and with `--short` it

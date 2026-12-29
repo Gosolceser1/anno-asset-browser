@@ -1,4 +1,4 @@
-//! The problems of a log, each kind once with how often it came: tools/dev/debug_summary.py.
+//! The problems of a log, each kind once with how often it came.
 const MOST: usize = 20; // kinds that are listed
 const NAMED: usize = 3; // objects of each kind
 

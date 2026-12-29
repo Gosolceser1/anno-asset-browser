@@ -17,6 +17,8 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Which ground a building works on, and its trees (F33, 2026-12-28)](#which-ground-a-building-works-on-and-its-trees-f33-2026-12-28)
 - [The build menus of both games, and what makes a building whole (F34, 2026-12-28)](#the-build-menus-of-both-games-and-what-makes-a-building-whole-f34-2026-12-28)
 - [A production chain with everything that stands in it (F40, 2026-12-28)](#a-production-chain-with-everything-that-stands-in-it-f40-2026-12-28)
+- [What the studio itself says a property is (2026-12-29)](#what-the-studio-itself-says-a-property-is-2026-12-29)
+- [The maps as XML for Blender (F46, 2026-12-29)](#the-maps-as-xml-for-blender-f46-2026-12-29)
 - [Whole-game audits](#whole-game-audits)
 - [Disk writes while viewing (AGENT_PRINCIPLES 2.7, 2026-12-14)](#disk-writes-while-viewing-agent_principles-27-2026-12-14)
 - [Big scenes, day and night parts, factories (2026-12-20, twenty-third pass)](#big-scenes-day-and-night-parts-factories-2026-12-20-twenty-third-pass)
@@ -270,9 +272,12 @@ borders of the drawn fields.
 
 | source | game | farms | kinds | modules | time |
 |---|---|---|---|---|---|
-| stamps every player starts with, `data/config/defaultstamp/` | 1800 | 9 | 4 | 1,361 | 0.01 s |
+| stamps every player starts with, `data/config/defaultstamp/` | 1800 | 5 | 4 | 215 | 0.01 s |
 | finished islands of scenario 3, `.a7m` | 1800 | 9 | 5 | 613 | 0.2 s |
 | three saved cities of the game's benchmark, `.a8s` | 117 | 761 | 21 | 1,353, and 418 drawn fields with 133 fences | 3 to 4 s |
+
+The stamps were counted WRONG until 2026-12-29 (9 farms, 1,361 modules): `ComplexOwnerID` 0 names nobody, and the stamp `schnaps` has it for its four potato farms and all 288 fields, so that each farm got all of
+them; and a field at the place 0, 0 was left out, because the format leaves out what is 0 (one each of the potato and the banana farm).
 
 - Anno 1800, 8 of 61 (one kind is in both sources): potato, banana, cattle (scenario), corn (scenario), alpaca, goose, sanga, airship platform. None for the Palace, a zoo, a museum
   or a garden. Anno 117, 21 of 45: Latium and Albion; none of the Egyptian and Greco-Roman ones.
@@ -337,18 +342,46 @@ what the assets say, and `Rules::piece(guid, files, spots, game)` all of it for 
   Coast;NormalLand, 7 Water;Coast;NormalLand, 2 MarshStatic), and `CanBeBuildOnAreasWithState` (832 FullyClaimed).
 - `BuildingModule/PlazaSize`: above 0 many are laid in one go ("allows drag build of farmfields", says the game's own description in Anno 1800). What the number means is
   not looked up. The fields of Anno 117 with a drawn border have no tiles of their own: their 609 pieces are put in by the game.
-- CHECKED with all farms that the games ship (`the_farms_of_the_games_stand_on_one_grid`): Anno 1800 1,972 modules and Anno 117 1,170 on one grid with their building, none
-  on another. Two fields of a corn farm of `scenario03_l_04` stand in the place of another one: the file has them twice. The modules look the same after half
+- CHECKED with all farms that the games ship (`the_farms_of_the_games_stand_on_one_grid`): Anno 1800 826 modules (1,972 until 2026-12-29, with the fields of a stamp counted
+  for each farm) and Anno 117 1,170 on one grid with their building, none on another. Two fields of a corn farm of `scenario03_l_04` stand in the place of another one: the file has them twice. The modules look the same after half
   a turn, so which way round is checked with the lopsided buildings of all maps: on another building stand 5 of 238 in Anno 1800 and 57 of 689 in Anno 117; turned the other way it
   would be 14 and 470. Why those 5 and 57 do is not looked up.
+- **"May this module stand here, and if not, why" (2026-12-29, for the window's "Lay out", W20)**: `rust/files/src/plot.rs`. `Plot::new` once for a building (slow, reads the .ifo of each look), then
+  `snaps`, `refuses`, `at` and `border` with each move of the mouse (the longest call 1.5 ms, with up to 127 pieces laid). The reasons: taken (by the building or by which piece), too far, no more
+  allowed, touching nothing, not on this grid, no ground of its own, unknown. Not told, because a map says it: the kind of ground, whose land, the same harbour. `may_stand` tells whether a kind
+  may lie straight and slanted, `tiles` the tiles a piece lies on, for its outline.
+  - **A straight and a slanted piece in Anno 117, PROVEN:** both are counted in quarters of the same tiles. The check of a place (0x14352af20: it walks through all that forbids a place) hands what a piece takes
+    to one function (0x14226e6c0), which names a tile and one of its quarters each time: 0 at +x, 1 at +z, 2 at -x, 3 at -z (bytes at 0x14555fc30). Straight: all four of each tile (0x14226ea00). Slanted: row by
+    row, at the border only those inside (0x142271600). The step (a, b) of the slanted grid is the two quarters on both sides of the line between two tiles: a - b even: x = (a - b) / 2, z = (a + b) / 2, the quarter
+    0 of (x - 1, z) and 2 of (x, z); a - b odd: x = (a - b - 1) / 2, z = (a + b - 1) / 2, the quarter 1 of (x, z) and 3 of (x, z + 1). Found again by the four bytes 00 01 02 03 that both walks count through.
+  - **INFERRED:** that a shared quarter forbids the place. What the check asks for each quarter (0x143574620) goes on in code that was not read. **UNKNOWN:** the box of tiles around a slanted piece for the
+    radius; so its radius is told only where one tile more or less makes no difference.
+  - **Without a radius every module has to touch, PROVEN 2026-12-29 (each game in its own exe).** `ModuleBuildRadius` 0 means "modules have to be build adjacent" (the words of properties-toolone.xml). While one
+    builds, the game takes the modules of a building into a list and sorts it: Anno 1800 0x14108dcc0, Anno 117 0x143603540. It starts with the building, takes off the list what touches it, then what touches that,
+    until nothing more is found. What is left in the list loses its mark that it may stand (Anno 1800 0x140b467e0, Anno 117 0x14351cdb4: a 0 into byte +0x40 of its entry). With a radius, or in a harbour that is free
+    for them, nobody has to touch.
+    - Touching on one grid (Anno 1800 0x141faa980, Anno 117 0x1422a08d0): shared(axis) = min(ends) - max(beginnings) of both rectangles, in tiles; it is >= 0 along both axes and > 0 along one. So a side on a side;
+      a corner on a corner is not enough.
+    - A straight and a slanted piece (Anno 117, 0x1422a0ae0 to 0x1422a0c11): a corner of one lies on a side of the other, not at its end. With the straight one from (x0, z0) to (x1, z1) and the slanted one from
+      (a0, b0) to (a1, b1), a = x + z, b = z - x: x1 + z1 = a0 and b0 < z1 - x1 < b1, and so on for the eight corners (`touches` in plot.rs has all).
+    - Both games can also ask that a tractor barn or a fertilizer silo touches the building itself (`AdditionalModuleMustBeMainBuildingAdjacent`, `FertilizerModuleData/MustBeMainBuildingAdjacent`). No shipped file
+      of either game sets that, so it is not built.
+    - Used for: `refuses` says `Loose`, and `hanging` tells of each piece whether it still hangs on the building (after one between was taken away). Found again by who calls the reach of a module (117: 0x143604fb0) and
+      by the property 291 (1800) or 346 (117) asked beside it.
+    - CHECKED: in the farms that the games ship, all 791 modules of Anno 1800 whose building has no radius hang on it; in Anno 117 all shipped farms have a radius, so there the rule rests on the exe alone.
+  - **UNKNOWN: a limit of 0.** properties-toolone.xml says "set to 0 for unlimited modules" for `ModuleLimits`; the place in the exe that compares was not read. Then `refuses` says "not known", never "full".
+  - CHECKED: all farms that the games ship, laid piece by piece: 826 pieces in Anno 1800 and 1,345 in Anno 117 (173 of them slanted) may stand as they do, none is refused once its neighbours lie there, 8 slanted ones at the edge are unknown.
+    Every file of an owner or a module that names a ground takes a whole rectangle. Of 828 modules of Anno 1800 two are in the file twice, so 826 are laid; of 1,353 in Anno 117 1,172 are straight on the map and 181 slanted (173 and the 8).
+    WRONG, 2026-12-29: "no shipped farm has straight and slanted pieces together". Four of Anno 117 have: two marsh farms for aurochs (8 straight and 2 slanted modules),
+    one for sheep (3 slanted ones at a straight building) and one for pigs (2 straight ones at a slanted building). None of their pieces is refused.
 - **The slanted grid and the radius, built since 2026-12-28 (job 104)**: `rust/files/src/placement.rs`, both read in the exe of the game; the formulas stand at its head.
   `Placement::slanted` tells what a piece of Anno 117 takes when it stands an eighth of a turn to the map, and on which of the two grids (`AllowAQ00`: its first corner on
   a crossing of the tiles; `AllowAQ10`: in the middle of one). `Placement::reach` and `is_near` tell how far a module may be from its building, in tiles: Anno 1800 asks
   for at least half of its tiles inside, Anno 117 adds half the longer side of the largest module and asks for the middle one.
-- CHECKED with the farms the games ship (`the_farms_of_the_games_stand_as_their_games_allow`): 1,974 modules of Anno 1800 and 1,170
-  straight ones of Anno 117 are all near enough; the 260 pieces of the slanted farms (145 on the one grid, 115 on the other) have their corner exactly on it, none
+- CHECKED with the farms the games ship (`the_farms_of_the_games_stand_as_their_games_allow`): 828 modules of Anno 1800 (1,974 until 2026-12-29, with the fields of a stamp counted for each farm) and 1,170
+  straight ones at the straight farms of Anno 117 are all near enough; the 260 slanted pieces of the slanted farms (84 buildings and 176 modules; 145 on the one grid, 115 on the other) have their corner exactly on it, none
   on another. Not told apart by any shipped asset: which grid is which (each allows both or neither), so that rests on the exe alone.
-- OPEN: how a slanted module of Anno 117 counts for the radius (its rectangle comes from 0x14a171ec0, not read again); the harbour of `AllowModulesInSameHarbor`, which
+- OPEN: how a slanted module of Anno 117 counts for the radius at its edge (its rectangle comes from 0x14a171ec0, not read again); the harbour of `AllowModulesInSameHarbor`, which
   needs a map.
 
 ## Which ground a building works on, and its trees (F33, 2026-12-28)
@@ -376,8 +409,29 @@ the middle of the building lies on a line between tiles, x (or z) is a whole num
 
 Our program uses it for `Areas::tiles`; the three numbers are read from the exe at run time. If the bytes are not there,
 the reader says NOT FOUND and gives no areas. In both games a tile then counts only if it is free and on the same island,
-which only the ground can say. Anno 117 also counts at most r * r * 270 / 100 tiles, in whole numbers (0x143729963 on); not
-used by us.
+which only the ground can say.
+
+**What the free tiles are worth (F47, 2026-12-29, `Areas::counted`).** It gives the free tiles, all tiles, how many are needed and
+the productivity, from the outline of the building, whatever else stands there, and other such buildings near by. Both games count
+in another way (jobs 119 and 120; the instructions named here read again today, confirmed 2026-12-29):
+
+| | Anno 1800 (0x140d5ca40) | Anno 117 (0x143728bc0) |
+|---|---|---|
+| all tiles N | every tile of the circle, counted before it is looked at (0x140d5d198, then `inc edx` 0x140d5d19e): also those that the building stands on | not used by the game; told are the tiles of the circle |
+| a tile, or in Anno 117 a quarter, is not free | anything stands in the box of 1 x 1 around it. The building itself is not left out there: a hit ends the tile (0x140d5d45b) | something stands on it (0x143728410) |
+| other areas near by, measured from their middle, half a tile further if it lies on a line (0x140d5d726 to 0x140d5d75f, 0x1437297ad) | of the same kind: the tile counts 1 / (1 + n). Of another kind with a higher `Prio`: it is gone (0x140d5d76a) | the same for each quarter (0x14372980d, 0x1437297db) |
+| free | S = the sum over the tiles | the smaller of int(W) / 4 and r * r * 270 / 100, both whole; W = the sum over the quarters (0x14372995f to 0x14372999b) |
+| needed | `NeededAreaPercent` of N | `NeededArea` tiles |
+| productivity | S * 100 / N >= percent: 1; else least + (1 - least) * (S * 100 / N) / percent (0x140d5df04 to 0x140d5df31) | free >= needed: 1; else least + min((1 - least) * free / needed, 1) (0x143729ae4 to 0x143729b6e) |
+
+`least` is `MinProductivityFactor`; no asset of either game names it, and both exes then have 0 (0x142247187, 0x14292f189). The 270 is
+read from the exe at run time.
+CHECKED: every area of both games, the building alone on free ground: the lumberjack's hut of Anno 1800 (radius 9, 80 %) has 256
+tiles, 240 free and needs 204.8; the players' wiki says 205 of 240. All reach 100 % but the two of the mission "Uncle's island"
+(radius 3): 16 of 32 tiles, 83 %. Not looked at in a running game.
+Not counted by us: what only a map can say (water, another island, the wrong kind of ground, streets); items; and the beekeeper's own way
+in Anno 117 (`Beehive`, 0x1437286a4 to 0x1437289a7, not read), which may use tiles with certain things on them. For it those count
+as taken, so its number can be too low.
 
 The middle comes from the `BuildBlocker` of the .ifo: a building covers whole tiles, so the lines between tiles are where
 its corners are a whole number away. All 46 buildings give a clear answer. That the game sets them down like this is
@@ -502,6 +556,9 @@ it whole (spot with the piece apart, fertility, modules with their limit and the
   which makes saltpetre. With Empire of the Skies 112684 becomes the Post Office 4260. Anno 117 has the setting and no entry. The way in which the exe does it was not read.
 - INFERRED from the order of the steps: a building that takes and makes nothing passes on what comes to it. Between the oil refinery and the power plant stand
   Railway, Oil Store and Small Oil Harbour; the oil is told as handed to the power plant. **Update 2026-12-28 (job 108c):** this is a **viewer rule only** — confirmed: the engine has no pass-through function. Goods go into each building's `LogisticNode` storage (`0x1410e4fa0`) and are moved by LogisticNode transporters; Oil Harbor/Oil Storage are storage nodes (`StorageBase`/`ProductStorageList`, `WarehouseStorage/StorageMax`) and Rails is a `Street` path layer (`IsRailway 1`), none has `FactoryBase`. See "Job 108 (Anno 1800)" below.
+  **Replaced 2026-12-29:** the rule is out. `whole_chain.rs` now looks for the first building down the line that takes what a building makes, and says nothing of those between
+  (the same 518 buildings with a number, no other difference in Anno 1800). In Anno 117 the obsidian, a good that stands in the chain itself, is handed to the next building as what it is:
+  no building without a customer for its goods and none that lacks a good is left there (6 each before). How it gets into the store (land with obsidian, barter at the volcano) no chain says.
 
 | | Anno 1800 | Anno 117 |
 |---|---|---|
@@ -525,6 +582,29 @@ At the same productivity: makers for one taker = (amount taken / seconds of the 
 power plant. `many` goes on so from the last building, which counts as 1, to the first. It holds with everything at 100 %: all modules, the ground free, no items, no electricity;
 no asset of either game says a `BaseProductivity` of its own (all 100). No building of a chain makes two goods, so that the game counts the last output alone changes nothing.
 CHECKED with all chains: Anno 1800 518 of 546 buildings have a number, Anno 117 452 of 458; the others are those whose goods say nothing, or a module makes or takes the good.
+
+**With a silo, a tractor barn or power (F48, 2026-12-29, Anno 1800; `Chains::whole_with(chain, Added { module, fertilizer, power })`,
+`rust/files/src/helps.rs`).** The numbers at 100 % stay the usual ones; each of the three is added by name, to every building of the
+chain that has a use for it. A building then makes (own amount + sum of Amount / `AdditionalOutputCycle`) * productivity in the time of a
+cycle, and takes its goods productivity times. The productivity is (B / 100 + E) with all modules and the ground free:
+- B = (base + points) + percent * (base + points) / 100 in whole numbers, never below 0 (0x14220e270; confirmed 2026-12-29). Points and
+  percent are the sums of `ProductivityUpgrade` of all buffs. The buffs of a module are those that its `BuffFactory` names, with the scope
+  `ModuleOwner`.
+- E = `ElectricityBoost` (1 unless said otherwise), if the building has `Electrifiable` and one of `BoostedByIndustrialization` and
+  `MandatoryIndustrialization` (0x140d469a0, 0x140d46a00, the sum in 0x140d523b0; confirmed 2026-12-29).
+
+| Added | What its buff says | Productivity | Goods for one at 100 % |
+|---|---|---|---|
+| silo of an animal farm (269978), silo for fertilizer (25713) | +100 %, one more every third cycle | 2 | 2 * (1 + 1/3) = 2.67 |
+| tractor barn (269979; 269980 allows half as many fields again) | +200 %, one more every third cycle | 3 with all fields | 3 * (1 + 1/3) = 4 |
+| barn and silo for fertilizer | the percents are one sum | 4 | 4 * (1 + 2/3) = 6.67 |
+| power | +1 | 2 | 2 |
+
+The barn's 3 needs the fields that it allows on top: the modules count min(built, limit) / limit, and the barn raises the limit
+(0x140d4b67e to 0x140d4b6ce, confirmed 2026-12-29), so 144 of 216 fields give 2. Not counted: what the barn, the silos and the power
+plants burn, items, and where power reaches. `Helps.needs_power` marks what stands still without power; its number at 100 % is then only
+a number. Anno 117 has silos too (`FunctionalEffect`, `BuildingBuff` 77960: 100 points and one more every third cycle), but how its exe
+adds them up was not read again: `Helps` is empty there.
 
 (Before 2026-12-28:) **NOT in the data:** how many buildings of one step feed one of the next. A chain has no numbers. The amounts and the seconds of both sides are given; what else counts
 (how many modules stand, how much of the ground is free, electricity, items) the game works out, and that was not read. Also not told: where the
@@ -708,9 +788,11 @@ consumer assignments by `0x140d4e940` and `0x140d52f00`.
   `f3 = (host.vt3(778,1)+0x10).vt18(arg2)` (`0x140d4e99c..9a9`); if `2 + f[arg3] > 1e-6`, `duration_ms =
   int((2 + f[arg3]) / f3 * 1000) + 1000` (`0x140d4e9d5`); checks target components 769/774/765 and updates connection.
   *Viewer:* not used. *Finds again:* text `CreateOrUpdateOutgoingConnection`.
+  **Confirmed 2026-12-29 (job 128, read again):** formula bytes `0x140d4e9b7..9e6` (`addss xmm2,[rdi]`, `divss`, `cvttss2si`, `add rdi,3E8h` at `0x140d4e9e6`), speed `vt18` of property 0x30A; target components re-read as 0x301/0x306/0x2FD (`BA 01 03..` at `0x140d4ec8f`, `0x140d4ecc1`, `0x140d4ece7`) plus warehouse 0x31D (`0x140d4f0d2`); consumer list `Factory7+0x38..+0x48`, warehouse list `+0x20..+0x28`, entry stride 0x28 via `0x1410e54d0`; connection duration stored `+0x20`. See ANNO1800-OBJECT-STATE-MAP.md Job 128 (area manager `0x1410e3100`/`0x1410e3780`).
 - **`0x140d52f00` AddConsumerAssignment** (string `0x1451200f0`): maintains `Factory7+0xD0` vector of 0x30-byte
   consumer assignment records (target ptr, rate/size +0x18/+0x1c, arg3 +0x20); called from `0x1410e3a3d` in
   `0x1410e3780`. *Viewer:* not used. *Finds again:* text `AddConsumerAssignment`.
+  **Confirmed + expanded 2026-12-29 (job 128, read again):** record layout all fields: `+0` target component ptr, `+8` target host id (`q[host+0x28]`), `+0x10` host ptr, `+0x18` rate, `+0x1C` remaining=rate (`0x140d530A2/AC`), `+0x20` product id (`0x140d530B5`), `+0x24` share, `+0x28` remove-flag; sets `Factory7+0xE8=1` (`0x140d53328`); called only from `0x1410e3a3d` in `0x1410e3780` (bytes `e8 be f4 c6 ff`); all consumers chosen by `AreaEconomyDependencyManager` `0x1410e3100`/`0x1410e3780` (see ANNO1800-OBJECT-STATE-MAP.md Job 128).
 - **`rdgs::CLogisticNode` methods** (source path string `0x14514d3e0`; vtables `0x145149380`/`0x14514bdb0`):
   `ReserveStorageSpace` `0x1410e8fe0`, `AddStorageAmount` `0x1410e9900` (goods into node storage, hash map keyed by
   product hash at +0x20/+0x38), `RemoveStorageAmount` `0x1410ea5a0`, `ReserveStorageAmount` `0x1410eaef0`,
@@ -751,7 +833,87 @@ internal formula of `0x140d4b620` (+0x1DC, unresolved registers); purpose/consum
 `CLogisticNode+0x10` subobject methods vt2/v6/v9/v13/v15/v18/v40 beyond call sites; `SupportBuildings` data-only use.
 **Confirmations:** job 106 formulas (`0x14220e360`, `0x140d50ad0`, `0x140d523b0`, `0x140d4e790`, `0x140d49a10`,
 `0x140d533d0`) confirmed 2026-12-28; component 778/0x30A used as LogisticNode storage/logistics confirmed by code;
-`whole_chain.rs` pass-through INFERRED only, no engine function.
+`whole_chain.rs` pass-through INFERRED only, no engine function. — **Updated 2026-12-29 (job 122): component/property names now PROVEN from property-name table base `0x145f0a110` (entry = base + 8·id): 768 Electrifiable, 775 Industrializable, 824 FactoryUpgrade, 828 IndustrializableUpgrade, 846 UpgradeList, 789 Powerplant, 778 LogisticNode, 779 Maintenance, 773 Heated, 772 FreeAreaProductivity, 347 Pausable; term `+0x1D8` is the electricity/industrialization factor (ElectricityBoost effective) and `+0x1E4` is FreeAreaProductivity (see Job 122 below). `0x140d4b620` (+0x1DC) still UNKNOWN detail; `+0x1D4` source subobject in LogisticNode still UNKNOWN.**
+
+### Job 122 (Anno 1800, 2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`assetspc.xml`/`properties*.xml`): extra goods and electricity in the rate — PROVEN unless marked
+
+confirmed 2026-12-29 by `checks`, read again in today's exe: the extra good, counter up to 100000 and (index + product) % cycle == 0
+(0x140d510ba, 0x140d510cb, 0x140d51194 to 0x140d5119d); electricity counts when Boosted or Mandatory is set and the building has power
+or the bit 0x1000 is set (0x140d469b7 to 0x140d469ed); E = (boost + flat) * (1 + percent / 100) with the clamp by sign (0x1421f8e4e);
+the sum with +0x1D0, +0x1D8 and +0x1E0, then two factors, stored in +0x1F0 (0x140d523fc to 0x140d5267b); the base productivity
+(0x14220e270 whole). To add: 0x140d4e790 begins with `b[+0x21f]`, and when that is set the productivity is 1 whatever else holds
+(0x140d4e7a0). Also read: a building has power when it is forced, when a power plant in its list works (+0x238), or when an upgrade
+brings the kind it takes (0x141049b63, 0x141049c1a, 0x141049cb9 to 0x141049ccb); a plant comes into the list only when its kind is the
+building's (0x141049b08). NOT read again: how the power plant finds the buildings, the pause of a mandatory building beyond its test
+(0x141049fa3), and the counts of the shipped files.
+
+**Short answer.** (a) `FactoryUpgrade` (`824`, reader `0x14220fa10`) carries an `AdditionalOutput` vector (16-byte items `{Product +0, ForceProductSameAsFactoryOutput +4, AdditionalOutputCycle +8, Amount +0xc}`); `OnProductionFinish 0x140d527a0` calls `0x140d51070` at `0x140d52a44`, which advances the per-building cycle counter `i[host+0x140] mod 100000`, computes `idx = low32(ownerId + c)`, fires item `i` iff `(idx + product_i) mod AdditionalOutputCycle_i == 0`, adds `{product, amount}` to storage via LogisticNode `vt18(...,18,...)` and to the produced vector. Extras cost **no inputs**. Average: `output/min = (60000/T_ms) * P * (A_out + Σ Amount_i/AdditionalOutputCycle_i)`. (b) Electricity enters as **flat additive term `f[+0x1D8] = E`** in the F0 sum: `E = effective ElectricityBoost` (`Electrifiable` property `768`, default **1** = +100 points) when the building is *powered* and is `Industrializable` (`775`) with `BoostedByIndustrialization` (`+0x11`, default 1) or `MandatoryIndustrialization` (`+0x10`, default 0); else `E = 0`. Powered = `b[comp768+0x21]` (IsPowered, set from provider list/`ProvideIndustrialization`) or global cheat bit `0x1000`. For `MandatoryIndustrialization 1` without electricity, Pausable bit 9 (`0x1410a5bc0(comp347,9,1)`) sets pause `+0x200` → `P = 0` (no production). For boosted-only without electricity `E=0` → 100 %. With electricity default F0 = 1 (base) + 1 (E) = **2.0 = 200 %**. (c) Percent bonuses: flat points are added to the base; percent entries are summed and multiplied once onto `(base+flat)` (`0x14220e270`: `B_eff = clamp_sign((pct*(base+flat)/100)+(base+flat))`); then electricity, area, session, main-module terms are added as points into F0 and module/FreeArea factors multiply the whole sum.
+
+**WRONG, 2026-12-29 (F48):** a farm with a silo does not work at P = 1 with a third more. `SiloBuff` and `Fertilizer_Buff` also say
+`ProductivityUpgrade` 100 percent, `TractorBuff_Normal` 200: P = 2 and 3, and the goods 2.67 and 4 times. See "With a silo, a tractor barn or
+power" under "How many buildings feed one of the next".
+
+#### (a) Extra goods: `FactoryUpgrade` / `AdditionalOutput`
+
+- **Data path.** `UpgradeList` (property **846/0x34E**) gives active entries (`host.vt3(846,1)`, pointers `+0x10..+0x18`); each entry's asset has property **824/0x338 `FactoryUpgrade`**, getter **`0x14202da90`** (`mov eax,338h` → `0x14209ef50(asset+8,…,824)`), layout from XML reader **`0x14220fa10`** (3765 B): `+0x10` `ProductivityUpgrade` {`Value i16 +0`, `Percental u8 +2`}; `+0x14` `AddedFertility`; `+0x18` `OutputAmountFactorUpgrade`; `+0x20..+0x30` **`AdditionalOutput` vector, stride 0x10**: `{Product i32 +0, ForceProductSameAsFactoryOutput u8 +4, AdditionalOutputCycle i32 +8, Amount i32 +0xc}` (push `0x14220fe6f..0x14220fe93`; tags `AdditionalOutput`@0x1452da018, `AdditionalOutputCycle`@0x1452d9ea0, `ForceProductSameAsFactoryOutput`@0x1452d9e80, `Amount`@0x14507029c, `Product`@0x1450f59a0); `+0x38..+0x48` `InputAmountUpgrade`; `+0x50..+0x60` `ReplaceInputs`; `+0x68` `NeededAreaPercentUpgrade`; `+0x6c` `MaxWorkerAmountUpgrade`. Second parser `0x1582d2d40` (calling `0x14220f4e0`, 104 B, same 16-byte item layout) reads the same tags into another property class (`0x14220f6b0`→`0x141ff4d70`, property id UNKNOWN, not factory path).
+- **When/how.** `OnProductionFinish 0x140d527a0` (1133 B) clears `+0x130`, adds main output `{+0x168,+0x16c}` to storage (`0x1410e4fa0` fallback at `0x140d529e6`) and vector (`0x140d52a0e..2c`), then calls `0x140d51070(host, producedVector)` at `0x140d52a44` (and `0x140d53ba0` feedback pass at `0x140d52a50`). `0x140d51070` (1070 B): gets UpgradeList; increments `i[host+0x140]` (`0x140d510ba 41 FF 86 40 01 00 00`); wraps at 100000 (`0x140d510cb 41 81 F8 A0 86 01 00`; sequence 1..99999,0); `idx = u32(low32(qword[owner+0x28]) + c)` (owner id low dword; `0x140d5110c add ebx,r8d`); per item: skip if `Product==0 && Force==0`; skip if `Amount<=0 && Cycle<=0`; `product = Force ? i[host+0x168] : i[item+0]`; `amount = i[item+0xc]`; test `eax = idx + product` (`0x140d51194 42 8D 04 03`), `div dword[item+8]` (`0x140d5119a F7 76 08`), fire iff remainder `edx==0`; if fired binary-search product in sorted inputs `q[host+0x148]..+0x150` only to pick one of two storage paths, gets LogisticNode `host.vt3(778,1)`, calls `(storage+0x18).vt18(..., product, amount, 18, ...)` at `0x140d512f6` or `0x140d51408`, pushes `{product, amount}` to vector (`0x140d5142c..58`). Extras never call `0x1410e4fa0` (main-output fallback only) and never remove inputs; input consumption is in cycle start `0x140d521e0` at `0x140d52332` (`vt19(...,18,0,0)` per input entry).
+- **Formula whole.** `T_ms = trunc(float32(CycleTime_s)*1000)`; `P` = current productivity (below); `A_out = i[host+0x16c]` (last FactoryOutputs entry, `0x140d50e00`). Per finished cycle `k` (counter `c = k mod 100000`), item `i` fires iff `(u32(low32(ObjectId)+c) + product_i) mod AdditionalOutputCycle_i == 0`. Average per cycle `A_out + Σ_i Amount_i/AdditionalOutputCycle_i` (exactly 1/cycle for cycles dividing 100000; ≤1 hit/100000 drift otherwise); average output/min `= (60000/T_ms) * P * (A_out + Σ_i Amount_i/AdditionalOutputCycle_i)`. Transport scheduler `0x140d533d0` books only `60000/T_ms * i[+0x16c] * F0` (extras not in booking rate). Note when `Amount>0 && Cycle<=0` would divide by zero; no shipped data has it.
+- **Shipped check:** 178 `AdditionalOutput` places (112 GuildhouseItem, 63 GuildhouseBuff, 3 FestivalBuff); `269978 SiloBuff`, `269979 TractorBuff_Normal`, `25713 Fertilizer_Buff` = Force 1, Cycle 3, Amount 1 → farm at P=1 averages ×(1+1/3); `190619 Veteran Whaler` Product 1010234, Cycle 5, Amount 1; `142430 HarvestFestivalProductionBuff` 4 items (products 1010257/120016/1010259/1010258 @ cycles 8/9/10/11, Amount 1); Force 1 appears 14 times in assets.xml (plus 2 blank).
+
+#### (b) Electricity / industrialization in productivity
+
+- **Property/component ids (PROVEN via property-name table base `0x145f0a110`, entry = base + 8·id):** 768/0x300 **Electrifiable**, 775/0x307 **Industrializable**, 824/0x338 **FactoryUpgrade**, 828/0x33C **IndustrializableUpgrade**, 846/0x34E **UpgradeList**, 789/0x315 **Powerplant**, 778/0x30A **LogisticNode**, 779/0x30B **Maintenance**, 773/0x305 **Heated**, 772/0x304 **FreeAreaProductivity**, 347/0x15B **Pausable**.
+- **Readers (PROVEN):** `0x1421f8ea0` Electrifiable (table `0x1452da8f8`): `+0x10` `ElectricityBoost` f32 (`0x1421f8ec4`; default **1** in properties.xml), `+0x14` `ElectrifiedEffect` int (`0x1421f8ed7`), `+0x18` `ShowPowerInObjectMenu` bool (`0x1421f8eed`). `0x142285b90` Industrializable (table `0x1452ecc88`): `+0x10` `MandatoryIndustrialization` bool (default 0), `+0x11` `BoostedByIndustrialization` bool (default **1**), `+0x14` `TransporterIndustrializationFactory`, `+0x18` `TransporterIndustrializationWarehouse`, `+0x1c` `ReceivingIndustrializationType` enum word (default Powerplant; enum table `0x1452d1028`). `0x142285f60` IndustrializableUpgrade (table `0x1452ecc38`): `+0x10` `ProvideIndustrialization` bool, `+0x12` `ProvidedIndustrializationType` enum word (default −1), `+0x14` `ElectricityBoostUpgrade` {`Value i16 +0`, `Percental u8 +2`} (`0x1420a2820` at `0x1422860f7`). `0x142336490` Powerplant (table `0x1452f1008`): `+0x10` `IndustrializationDistance` f32 (default 25; Oil 100780=35, Gas 117547=42, Fuel 7399=42, Colony Oil 5164=35, DLC12Dam 6006=50, one 500), `+0x14` `IndustrializationType` enum (default Powerplant). `0x14229ef60` IndustrializableUpgrade keys (`ProvideIndustrializationKey +0x78` etc.) is ItemKeywords UI only.
+- **Powered (IsPowered) chain:** Electrifiable component 768 runtime block (`host.vt3(768,1)`), vtable `0x1451176a8` (39 slots): slot 30 `0x141049a10` remove provider, slot 31 `0x141049aa0` add provider, slot 36 `0x141049f50` update, slot 37 `0x1403f7470` returns `b[+0x20]`, slot 20 `0x141049d20` `IsPowered` reads `+0x21`. `0x141049aa0` (when provider in range): requires Powerplant (789) `w[PowerplantBlock+0x14] == w[IndustrializableBlock+0x1c]`; inserts provider into list `comp+0x28` (sorted, `0x140c26950`), calls `0x141049b40(comp,0,0)` if empty; `0x141049a10` removes (`0x140c319c0`). `0x141049b40` (455 B) sets `b[comp+0x20]`: true if `force!=0`; else any provider building != arg2 whose Powerplant block `b[comp789+0x238] != 0`; else any UpgradeList entry via `0x14202de90` (property 828) with `b[+0x10]!=0` ProvideIndustrialization and `w[+0x12]==w[Ind+0x1c]`; else false. `0x141049f50` (129 B): `old=b[comp+0x21]`; `new=comp.vt37(comp)=b[comp+0x20]`; `b[comp+0x21]=new`, if changed calls vt38 stub; then reads Pausable 347, `r3=0x141049d40(comp)` (asset's Industrializable block, property 775 via `0x14202a990`); if `b[r3+0x10]!=0` (**MandatoryIndustrialization**) and `0x140d469a0(comp)==0` → `0x1410a5bc0(comp347, 9, 1)` (`rdgs::CPropertyPausable::SetPaused`, bit **9**; `0x141049fc1`), else 0.
+- **`0x140d469a0(comp768)` = electricity available** (debug text `"   Electricity available: "`@0x14511f950 in `0x140d48170` at `0x140d483ec`): true iff (`b[Industrializable+0x11]` Boosted !=0 OR `b[Industrializable+0x10]` Mandatory !=0) AND (`b[comp768+0x21]` IsPowered !=0 OR global bit `(i[q[globalObj 0x1462d5c60 -8 +0x50]+8] & 0x1000) != 0` — override/cheat bit, INFERRED from Lua `GetIsElectricityCheated` 0x14515baf8). Both flags 0 → always false.
+- **Pausable → paused:** `0x140d49560` writes Factory7 `+0x200` (and `+0x203` = Pausable bit 10): `paused = b[+0x21E]!=0 || 0x1410a6870(Pausable)==0`; `0x1410a6870` returns 1 only if no pause bit 0..18 except {3,10,13} is set (bit 9 included), so missing mandatory electricity sets `+0x200`=1; `0x140d4e790` returns `P=0` when `b[+0x200]!=0` (arg2=0 from `0x140d52710` at `0x140d5272f`).
+- **Electricity in F0:** `0x140d523b0` factor recompute (every tick from `0x140d49a10` at `0x140d49ad7`): `f[+0x1D4]=0x140d50550(host,0)` (component 778 LogisticNode +0x10 lookup; meaning UNKNOWN); `r2=host.vt3(768,1)` (`0x140d523f7 mov edx,300h`); if `r2!=0 && 0x140d469a0(r2)!=0`: `f[+0x1D8]=0x140d46a00(r2)` (`0x140d52420/0x140d5242c`), else 0 (`0x140d5243a`); added to running sum at `0x140d52431 addss xmm7,xmm0`. `0x140d46a00` (137 B): `asset = q[0x1462da330].vt3(i[q[comp+8]+8])`; `block=0x14202a290(asset)` (getter property 768 Electrifiable; immediate 768 at `0x14202a2b2`); if null 0; `r3=host.vt3(846,1)`; return `0x1421f8cc0(block, r3? r3+0x10 : 0)`. `0x1421f8cc0` (475 B): `base=f[block+0x10]` (ElectricityBoost, default 1); `flat=0,pct=0`; per UpgradeList entry `rec=0x14202de90(entry)` (property 828 IndustrializableUpgrade): if `b[rec+0x16]!=0` `pct+=i16[rec+0x14]` else `flat+=i16[rec+0x14]` (ElectricityBoostUpgrade); result `E = (base+flat) + pct*(base+flat)/100` sign-clamped by base sign (`max(0,·)` if base>0, `min(·,0)` if base<0; constant 100 @0x14550dde8). Default boosted building `E=1.0` = +100 points; `269201 "Productivity - Decree 4 Buff"` Value 50 Percental 1 → `E=1.5`.
+- **F0 whole:** sum `f[+0x1D4]+f[+0x1EC]+f[+0x1D0]+f[+0x1D8]+f[+0x1E0]`, multiplied by `f[+0x1DC]` (`mulss xmm7,[rdi]` at `0x140d52645`) and `f[+0x1E4]` (`mulss xmm7,[r14]` at `0x140d5264e`), clamp ≥0 (`0x140d52658..0x140d52674`), stored `f[+0x1F0]` (`0x140d5267b`): **`F0 = max(0, (fArea + B_eff/100 + fSession + E + fMainModule) * fModule * fFreeArea)`**. `P = F0 * f[+0x1E8]` plus optional Heated/incident factors in `0x140d4e790`; `f[+0x1E8]=0x1410632c0(comp779 Maintenance)` unless asset has Powerplant block (`0x14202b790` property 789 non-null → 1.0) or no Maintenance component → 1.0. Consequences: powered Electrifiable+Boosted/Mandatory with default boost → `1+1=2.0` (200 %); unpowered boosted-only → `E=0` → 100 %; unpowered Mandatory → pause `+0x200` → P=0; ElectricityBoost 0 on 10 shipped assets (1010521 Steam Shipyard, 101269 colony Cattle Farm, 101272, 101262, 270044, 5457, 7319, electric modules 8027/8002/8026) → E=0 even powered, mandatory pause still applies.
+- **Shipped counts:** Electrifiable 292 (274 empty defaults; ElectricityBoost 0 on 10); Industrializable 334 (BoostedByIndustrialization 0 on 69; MandatoryIndustrialization 1 on 51 e.g. 1010301/02/03 heavy_06/07/08, 1010323/24/26 workshops, 1010491/92 monuments, 1010521 shipyard, 118735 Telephones; Mandatory 1 + Boosted 0 on 3; default Boosted 1, Receiving Powerplant); ElectricityBoostUpgrade only 269201; ProvideIndustrialization 1 on 18 places (items incl. Nikola Tesla 191355, Dynamo 190827, Steam Turbine 190828, Parsons Turbo Generator 190829, 3 buffs); Powerplant distances as above.
+
+#### (c) How bonuses join (whole formulas)
+
+1. **Base productivity `0x14220e270(FactoryBase, upgradeList)`** (239 B; called `0x140d50b82` in `0x140d50ad0`, stored `f[+0x1EC]=float(B_eff)/100` at `0x140d50ba2`): `base=i32[FactoryBase+0x44]` (BaseProductivity, default 100); per host UpgradeList entry's `ProductivityUpgrade` (`Value i16 +0x10`, `Percental u8 +0x12` via `0x14202da90`→FactoryUpgrade block? actually entries' FactoryUpgrade `+0x10`): `Percental==0` adds `Value` to `flat`, `Percental!=0` adds to `pct`; **`B_eff = clamp_by_sign(base) of (pct*(base+flat)/100 + (base+flat))`** (integer i16 sums, `/100` trunc toward zero; `0x14220e328..0x14220e354`; initial `v2=base+flat`, `v1=pct`; result `v1*v2/100+v2`; base>0 clamp max 0, base<0 clamp min 0). Flat adds points; percent sums multiply once on `(base+flat)`, not compounded.
+2. **Electricity boost `0x1421f8cc0`: `E = (ElectricityBoost + Σ flat ElectricityBoostUpgrade) * (1 + Σ pct/100)`**, sign-clamped (float; 100 @0x14550dde8).
+3. **Join in F0 `0x140d523b0`:** base `B_eff/100`, E, area/session/main-module terms added as points; module multiplier `f[+0x1DC]` and FreeArea `f[+0x1E4]` multiply whole sum; maintenance `+0x1E8` and optional factors multiply P. Electricity is not a multiplier on base: default 1+1=2.0. Extra goods are not part of P/F0: added to output amount per cycle; `output/min=(60000/T_ms)*P*(A_out+Σ Amount/Cycle)`, while booking `0x140d533d0` uses `F0` only without extras.
+
+### Address / byte table (what · viewer today · finds again)
+
+| Address · bytes | What code does | Viewer today | Finds again |
+|---|---|---|---|
+| `0x14220fa10` (3765 B; table `0x1452da178`) | XML reader property 824 FactoryUpgrade: fills `+0x10` ProductivityUpgrade, `+0x14/+0x18`, `+0x20..+0x30` AdditionalOutput vector stride 0x10 (Product+0/Force+4/Cycle+8/Amount+0xc), `+0x38..+0x60` Input/Replace, `+0x68/+0x6c` | not used | `tag FactoryUpgrade`; getter `0x14202da90` immediate `0x338` |
+| `0x14202da90` | getter property 824 FactoryUpgrade block on an upgrade entry (`0x14209ef50(asset+8,…,824)`) | not used | immediate 0x338 |
+| `0x14220f4e0` (104 B) / `0x1582d2d40` (432 B) | second AdditionalOutput item parser / parser into another property class (not factory path) | not used | strings `AdditionalOutputCycle`/`ForceProductSameAsFactoryOutput`/`Amount`, `AdditionalOutput`@0x1452da018 |
+| `0x140d51070` (1070 B) | OnProductionFinish extras: `inc dword [host+0x140]` (`0x140d510ba 41 FF 86 40 01 00 00`), wrap 100000 (`0x140d510cb 41 81 F8 A0 86 01 00`), `idx=low32(ownerId+0x28)+c` (`0x140d510de..110c`), test `(idx+product)%cycle==0` (`0x140d51194 42 8D 04 03`, `0x140d5119a F7 76 08`), AddGoods vt18 type 18 to LogisticNode storage (`0x140d512f6`/`0x140d51408`), vector push `0x140d5142c..53` | not used | call at `0x140d52a44`; bytes above |
+| `0x140d527a0` (1133 B) | OnProductionFinish: clears `+0x130`, adds main output (`0x140d529e6` `0x1410e4fa0` fallback), pushes main (`0x140d52a0e..2c`), calls `0x140d51070` at `0x140d52a44` (`e8 27 e6 ff ff` bytes `0x140d52a44`), feedback pass `0x140d53ba0` at `0x140d52a50` | not used | call `0x140d51070` |
+| `0x140d521e0` (454 B) | cycle start: consumes each input `vt19(...,product,amount,18,0,0)` at `0x140d52332`, sets `+0x130=1`/`+0x134=T_ms` (`0x140d52377/8a`) | not used | `vt19` call |
+| `0x140d46a00` (137 B) | electricity factor: owner asset → getter 768 Electrifiable (`0x14202a290`, immediate 768 at `0x14202a2b2`), UpgradeList vt3(846,1), `0x1421f8cc0` (`0x140d46a62/76`) | not used | calls `0x14202a290`/`0x1421f8cc0` |
+| `0x1421f8cc0` (475 B) | Electricity boost: base `f[block+0x10]`; per UpgradeList entry property 828 flat/pct `i16[+0x14]`/`b[+0x16]`; `(base+flat)*(1+pct/100)` sign-clamped (100 @0x14550dde8) | not used | reads `i16[+0x14]`/`b[+0x16]`; const 100 |
+| `0x140d469a0` (85 B) | electricity available: Industrializable (getter 775 via `0x141049d40`) Boosted +0x11 or Mandatory +0x10, AND `b[comp768+0x21]` or global bit 0x1000 (`[0x1462d5c60]->+0x50+8`); debug text `"Electricity available: "`@0x14511f950 in `0x140d48170` at `0x140d483ec` | not used | bytes `80 78 11 00`, `80 78 10 00`, `80 7B 21 00` |
+| `0x140d523b0` (854 B) | recomputes f[+0x1D0..1F0]; electricity `r2=vt3(768,1)` (`0x140d523f7 ba 00 03 00 00`), `0x140d469a0` (`0x140d52420`), `0x140d46a00` (`0x140d5242c`), store `+0x1D8` (`0x140d5243a`), add `0x140d52431`; multiply `f[+0x1DC]` (`0x140d52645 f3 0f 59 3f`), `f[+0x1E4]` (`0x140d5264e f3 41 0f 59 3e`), clamp/store `+0x1F0` (`0x140d5267b`) | not used | call `0x140d49ad7`; bytes above |
+| `0x1421f8ea0` (95 B) | reader Electrifiable (768): `ElectricityBoost` float +0x10 (`0x1421f8ec4`), `ElectrifiedEffect` +0x14 (`0x1421f8ed7`), `ShowPowerInObjectMenu` +0x18 (`0x1421f8eed`) | not used | `tag ElectricityBoost`; table `0x1452da8f8` |
+| `0x14202a290` (253 B; `home_8=768` at `0x14202a2b2`) | getter property 768 Electrifiable block on asset | not used | immediate 768 |
+| `0x142285b90` (546 B) | reader Industrializable (775): Mandatory +0x10 (`0x142285bc9`), Boosted +0x11 (`0x142285bdf`), TransporterFactory/Warehouse +0x14/+0x18, ReceivingIndustrializationType enum +0x1c (`0x142285c38`, enum table `0x1452d1028`) | not used | `tag MandatoryIndustrialization`; table `0x1452ecc88` |
+| `0x142285f60` (530 B) | reader IndustrializableUpgrade (828): ProvideIndustrialization +0x10 (`0x142285f96`), ProvidedIndustrializationType +0x12 (`0x142285fc8`), ElectricityBoostUpgrade +0x14 (`0x1422860f7`) | not used | `tag ElectricityBoostUpgrade`; table `0x1452ecc38` |
+| `0x14202a990` (`mov eax,307h`) / `0x14202de90` (`mov eax,33Ch`) | getters property 775 Industrializable / 828 IndustrializableUpgrade blocks | not used | immediates 307h / 33Ch |
+| `0x142336490` (489 B) | reader Powerplant (789): IndustrializationDistance float +0x10 (`0x1423364c6`), IndustrializationType enum +0x14 (`0x1423364f9`) | not used | `tag IndustrializationDistance`; table `0x1452f1008` |
+| `0x14202b790` (`mov eax,315h`) | getter property 789 Powerplant block; in `0x140d523b0` presence test → power plants `f[+0x1E8]=1.0` | not used | immediate 315h |
+| `0x141049d40` (169 B) | returns owner asset's Industrializable block (getter 775), default global block `0x14641c148` | not used | call `0x14202a990`; calls `0x140d469a9/b7` |
+| `0x1403f7470` (5 B) | Electrifiable slot 37: returns `b[arg1+0x20]` | not used | class `0x1451176a8` slot 37 |
+| `0x141049f50` (129 B) | Electrifiable update: `b[+0x21]=vt37`; if Mandatory (`b[Ind+0x10]`) and `0x140d469a0==0` → `0x1410a5bc0(comp347, 9, 1)` (`0x141049fc1`) | not used | call `0x140d469a0` at `0x141049fa8`; `0x1410a5bc0` |
+| `0x141049b40` (455 B) | recomputes `b[+0x20]`: active provider in list `+0x28` (Powerplant block `b[+0x238]!=0`) or UpgradeList entry with ProvideIndustrialization + matching ProvidedType/ReceivingType (`0x141049ca8..ccb`) | not used | reads `0x14202de90(entry)` at `0x141049ca8` |
+| `0x141049aa0` / `0x141049a10` | Electrifiable slots 31/30: add/remove provider building in `comp+0x28` (type match; sorted list `0x140c26950`/remove `0x140c319c0`) | not used | class `0x1451176a8` slots 31/30 |
+| `0x1410a5bc0` (2146 B) | Pausable `SetPaused(bit, bool)`: bit mask at `comp+0x10`, logs `rdgs::CPropertyPausable::SetPaused`@0x145146490 | not used | string `rdgs::CPropertyPausable::SetPaused` |
+| `0x140d49560` (350 B) | syncs Pausable 347 to Factory7 `+0x200` paused (skips bits {3,10,13} via `0x1410a6870`; `+0x203`=bit10) | not used | calls `0x1410a6870`; store `+0x200` |
+| `0x1410a6870` (203 B) | returns 1 iff no Pausable bit 0..18 except {3,10,13} set (bit 9 included) | not used | constants 3,0xA,0xD |
+| `0x140d4e790` (297 B) | current P: `+0x200` paused → 0; else `F0*f[+0x1E8]` (Heated property 773 factor at `0x140d4e855` via `0x14202a790`) | not used | call `0x140d5272f`; gate `+0x200` |
+| `0x14220e270` (239 B) | base productivity B_eff: `flat` (Percental==0), `pct` (Percental!=0), `(pct*(base+flat)/100)+(base+flat)` sign-clamped (`0x14220e328..0x14220e354`) | not used | call `0x140d50b82`; `0x14220e2db 0F BF 48 10` |
+
+**Shipped files checked:** `assets.xml`/`assetspc.xml`: `AdditionalOutput` 178; SiloBuff 269978 / TractorBuff_Normal 269979 / Fertilizer_Buff 25713 = Force 1, Cycle 3, Amount 1; Veteran Whaler 190619 Product 1010234 Cycle 5 Amount 1; HarvestFestivalProductionBuff 142430 4 products cycles 8/9/10/11; `properties.xml:13292` Electrifiable default ElectricityBoost 1; `properties.xml:13329` Industrializable defaults (BoostedByIndustrialization 1, Mandatory 0, Receiving Powerplant); Industrializable 334 (Mandatory 1 on 51, Boosted 0 on 69, Mandatory 1+Boosted 0 on 3); Electrifiable 292 (ElectricityBoost 0 on 10); ElectricityBoostUpgrade only 269201 (Value 50, Percental 1); ProvideIndustrialization 1 on 18 places; Powerplant distances Oil 100780=35, Gas 117547=42, Fuel 7399=42, Colony Oil 5164=35, DLC12Dam 6006=50, one 500, default 25.
+
+**UNKNOWN:** identity/meaning of Factory7 `+0x1D4` source subobject in LogisticNode 778 `+0x10` (`0x140d50550`), internals of Maintenance factor `0x1410632c0`; event/feedback payload of `0x140d53ba0`; difference of the two AddGoods storage branches in `0x140d51070` (both call slot 18 type 18); who issues the power-plant range query calling Electrifiable slots 30/31 and exact meaning of Powerplant runtime byte `+0x238` ("active", INFERRED); global override bit `0x1000` (cheat, INFERRED from Lua string `GetIsElectricityCheated`); property class/id parsed by `0x1582d2d40`/`0x14220f4e0`; initial value of Factory7 `+0x140` counter (assumed 0); Frequency drift ≤1 hit/100000 cycles for cycles not dividing 100000; `0x141049d20` script getter `IsPowered` read path beyond name.
+
+**Leads confirmed / WRONG (2026-12-29):** confirmed `0x14220fa10` FactoryUpgrade reader; `AdditionalOutputCycle`@0x1452d9ea0; item fields Product+0/Force+4/Cycle+8/Amount+0xc; `0x140d51070` call `0x140d52a44`, counter +0x140 wrap 100000, `(idx+product)%cycle`; readers `0x1421f8ea0`/`0x142285b90`/`0x142285f60`/`0x142336490` offsets; `0x140d469a0`+`0x140d46a00`; ElectricityBoostUpgrade tag; wiki lead "Silo/Tractor P += bonus, extra every 3rd cycle" matches formula (force=1 extra output; productivity bonuses join by flat+percent sums; `P=1+...`). **WRONG/corrected:** lead "adds extra goods via `0x1410e4fa0` after binary search" — `0x140d51070` calls LogisticNode `(storage+0x18).vt18(...,18,...)` directly; `0x1410e4fa0` is only the main-output fallback in `0x140d527a0`; lead "`0x1410aa7c0` Powerplant reader" — it is only a class namer (`0x14004f950(arg2,"Powerplant")`); tag reader is `0x142336490`, getter `0x14202b790` (789), runtime component `0x1410aab20`/`b[+0x238]`; lead "`0x140d46a00` factor is asset 0x14202a290 × upgrade list default 1" — asset lookup is the owner building's Electrifiable (768) block via asset registry + `0x14202a290`, factor from `0x1421f8cc0` = ElectricityBoost + IndustrializableUpgrade flat/pct; job 108 labels `+0x1D8` = electricity/industrialization (not generic asset factor), `0x14202b790` in `0x140d523b0` is a Powerplant presence test (power plants `f[+0x1E8]=1`), Heated factor in `0x140d4e790` is property 773 (+0x14).
 
 ### Job 109 (Anno 117): how goods go on through a production chain (2026-12-28, installed `Anno117.exe` raw `short`/`code`/`about`/`run` + shipped `assets.xml`/`properties.xml`/`templates.xml`/`texts_english.xml`; subagent 109A + own checks)
 
@@ -954,6 +1116,63 @@ calculate the count.**
   consequence of being unsupplied (mandatory pause / optional buff; `0x142c911d0` + protected `0x14d349b90`) not
   decoded; internal capacity check `0x1437182c0` and consumer delivery `0x14371b090` not fully decoded; field name/meaning
   of Product block `+0x3e` gate UNKNOWN; warehouse connection creation linkage `+0xe0..+0xe8` not fully traced.
+
+## What the studio itself says a property is (2026-12-29)
+
+Both games ship the description that the studio's own editor uses for the tags of assets.xml. It says what a tag *is*, not what the program does with it: PROVEN for type, default, limits and names; a description is a
+lead, to be read in the exe before anything is built on it (the one on `ModuleBuildRadius` led to the rule that modules have to touch, which the exe then proved).
+
+| | Anno 1800 | Anno 117 |
+|---|---|---|
+| File | `data/config/export/main/asset/properties-toolone.xml` | `data/base/config/export/properties-meta.xml` |
+| Definitions (`ValueDefinition` with a type) | 9,534 | 12,018 |
+| With a `Description` | 3,069 | none |
+| With `Min` / `Max` | 407 / 255 | 140 / 292 |
+| `Choice` and `Flags`, each with its `DataSet` | 790 | 922 |
+| The names of a `DataSet` | `data/config/export/main/asset/datasets.xml` (472 sets) | `data/base/config/game/datasets.xml` (604 sets) |
+
+- **Where a tag stands:** `Group` > `Property` (its `Name` is the tag right under `Values`) > `ValueDefinition` (`Name`: the tag, `DataType`, `NeededProperty`: what an asset named here must have) > `Items` > the tags in it.
+- **Its default** stands in the same file, in the `DefaultValues` of that group, under the same path; for an entry of a list in `DefaultContainerValues`.
+- **There is no unit** as a field of its own; where the studio wrote one, it stands in the description.
+- **The two games are not the same:** 3,324 paths stand in both files, 92 of them with another type. A description of Anno 1800 says nothing about Anno 117.
+
+Shown on what we use:
+
+| Tag | Anno 1800 | Anno 117 |
+|---|---|---|
+| `FactoryBase/CycleTime` | Integer, default 30, "processing time in seconds" | Integer, default 30 |
+| `FreeAreaProductivity/NeededAreaPercent` | Float, default 60, "if availabe area reaches this threshold, there is no impact on productivity anymore" | not there (it has `NeededArea`) |
+| `Walking/ShortenSailsAfter` | Time, default 5000, "Sails are shortened when ship is idle for this time. 0:00:00 means "never"" | not there; `UnitFeature/Sequences/ShortenSailsWhenIdleTime`, Time |
+| `FactoryUpgrade/AdditionalOutput/AdditionalOutputCycle` | Integer, at least 1, "The Nth cycle will produce the specified good. Use "1" for every cycle, "2" for every second, etc." | Integer, at least 1 |
+| `ModuleOwner/ModuleLimits/<kind>/Limit` | Integer; the array: "Maximum allowed amount of building modules (set to 0 for unlimited modules)" | Integer |
+| `ModuleOwner/ModuleBuildRadius` | Integer, "set to 0 if modules have to be build adjacent" | Integer |
+
+The kinds of modules (`DataSet` `ModuleType`) by their numbers, Anno 117: Main 0, Connector 2, AdditionalModule 4, FertilizerModule 11, VillaModule 16; Anno 1800 begins with Main 0, Pavilion 1, Connector 2, Palace 3,
+AdditionalModule 4.
+
+`anno_research <game> about <tag>` shows this line first (`is:`) since 2026-12-29 (`rust/research/src/meant.rs`), each game from its own file.
+
+## The maps as XML for Blender (F46, 2026-12-29)
+
+The add-on for Blender (`tools/blender-addons/io_annocfg`) imports two XML files of a map: "Anno Island Files" takes `rd3d.xml` (the coarse ground and the props on it), "Anno Island Gamedata Files" takes `gamedata.xml` (every object with its place, turn, size, variation and paths). `extract::islands::islands_with_xml` writes both beside the unpacked files, `_a7m/<map>/rd3d.xml` and `gamedata.xml`; `islands` leaves them out as before. Python had them written by `FileDBReader.exe`, a program of others; the Rust program reads the file itself (`rust/files/src/extract/island_xml.rs`).
+
+What stands in the XML: every tag and value of the file in its order. The file itself does not say what kind a value is (text, whole number, decimal). `KINDS` names those that the add-on reads, by the tag around them; the kinds follow from what the add-on does with each value, and the test holds them against every shipped map. All other values stand as their bytes in hex. The area data (`AreaManagerData/None/Data`) is a file inside of the file and is opened too (`Content`). A tag with a space in its name (`Delayed Construction`) stands with `_` and its true name as the attribute `name`.
+
+Checked:
+
+- All 301 maps of Anno 1800 and all 146 of Anno 117: none fails; the ground has as many heights as it says, every prop names a file of the map's list and has a place, a turn and a size, every object has a number and a place. Anno 1800: 2,181,668 props, 57,757 objects; Anno 117: 1,435,404 props, 30,238 objects. The largest XML is 125 MB, two to three times the file it is made of.
+- In Blender 5.3 with the add-on, without a window: three maps of Anno 1800 (`moderate_dst_01`, `moderate_3rdparty06_01`, `colony02_3rdparty10_01`) and one of Anno 117 (`celtic_island_deco_01`), both files of each. All eight imports end with "Import completed!". 5,113 props, 7,340 objects and 691,204 heights of the ground stand in Blender where the bytes of the game's files put them, read by the old Python reader for the comparison: the largest difference is 0. A picture of `moderate_dst_01` with its models was looked at: `reports/screenshots/files/island_in_blender.png` (in the main folder).
+- Ground and props fit each other: the height of the ground under a prop, H / 256 with H the number of `CoarseHeightMap/map`, and the height of the prop differ by 0.02 to 0.06 in the middle of each of five maps (67,419 props). The place of a height in the map: row * width + column, row = z / size * (width - 1) and column = x / size * (width - 1), size = GridWidth * UnitScale (metres), rounded to the nearest.
+- The ground was made by a stand-in of a few lines, not by the real extension, which is not installed here. The order of its points is the one with which props and ground fit; that the real extension has the same is INFERRED.
+
+NOT CHECKED: "the same bytes as Python writes", as the job asked. FileDBReader and its two type files (`Island_Gamedata.xml`, `Island_RD3D.xml`) were not found (looked in `tools/bin` of the project and in the installed VS Code extension for Anno mods). Whatever another program expects of a value that stands as hex here is therefore not known.
+
+The add-on needs two things that are not the program's: the extension "A.N.T. Landscape" of Blender for the ground (it says so itself), and `assets.xml` of Anno 1800 in the folder of unpacked files for the objects. For Anno 117 it looks for the same Anno 1800 path, so the objects of an Anno 117 map come in only when that file stands there; which model belongs to an object it then cannot know. The ground and the props of Anno 117 come in as those of Anno 1800.
+
+**A map with few props (F49, 2026-12-29).** The add-on told how far it was after each hundredth of the props and divided by that number:
+with 1 to 99 props it was 0, and the import of the ground broke off with `ZeroDivisionError`. It now tells it after each prop at least
+(`anno_objects.py`, `IslandFile.xml_to_blender`). CHECKED in Blender 5.3 without a window, with made-up islands of 0, 5, 99, 100 and 250 props:
+before, 5 and 99 broke off with nothing imported; now all five end with every prop in its place, 100 and 250 as before.
 
 ## Whole-game audits
 

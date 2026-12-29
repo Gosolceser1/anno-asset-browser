@@ -1,6 +1,13 @@
 //! The time line of the player bar: where the loop is that the object plays, and how it is
 //! written. The twin of app/scrub_bar.py.
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::{Mutex, PoisonError};
+
+use anno_files::clock::Clock;
+use anno_files::game::Which;
+
+use crate::daylight;
+use crate::wishes::{Time, Wishes};
 
 const LAST: f64 = 0.999; // of the whole: at its very end a loop is at its start again
 const SHORT: f64 = 10.0; // seconds: a loop up to this long is read in tenths
@@ -16,6 +23,150 @@ pub fn shows(seconds: f64) {
 
 pub fn shown() -> f64 {
     f64::from_bits(SHOWN.load(Ordering::Relaxed))
+}
+
+/// The day of a game, in thousandths of a second: how long it is, and when its named times are.
+#[derive(Clone)]
+struct DayOf {
+    which: Which,
+    long: u32,
+    named: Vec<(Time, u32)>,
+}
+
+/// Of each game that was opened and whose clock was found.
+static DAYS: Mutex<Vec<DayOf>> = Mutex::new(Vec::new());
+/// Where the day is that goes on by itself.
+static COME_TO: AtomicU32 = AtomicU32::new(0);
+
+/// A step of both games takes this long, in thousandths of a second (`Clock::day` names the places
+/// in the exes): so often the light is asked for while the day goes on.
+const STEP: f64 = 100.0;
+const MINUTES: u16 = 1440;
+
+pub fn knows(which: Which, clock: &Clock) {
+    let Some(long) = clock.day.map(|own| (own * 1000.0) as u32).filter(|own| *own > 0) else {
+        return;
+    };
+    let mut days = DAYS.lock().unwrap_or_else(PoisonError::into_inner);
+    if !days.iter().any(|own| own.which == which) {
+        days.push(DayOf { which, long, named: daylight::named_times(clock) });
+    }
+}
+
+fn day_of(which: Option<Which>) -> Option<DayOf> {
+    let days = DAYS.lock().unwrap_or_else(PoisonError::into_inner);
+    days.iter().find(|own| Some(own.which) == which).cloned()
+}
+
+impl DayOf {
+    /// So long after midnight that *time* is.
+    fn at(&self, time: Time) -> Option<u32> {
+        match time {
+            Time::At(own) => Some(own % self.long),
+            _ => self.named.iter().find(|own| own.0 == time).map(|own| own.1),
+        }
+    }
+
+    fn minute(&self, at: u32) -> u16 {
+        (u64::from(at) * u64::from(MINUTES) / u64::from(self.long)) as u16
+    }
+
+    /// The first moment of that minute.
+    fn moment(&self, minute: u16) -> u32 {
+        (u64::from(minute) * u64::from(self.long)).div_ceil(u64::from(MINUTES)) as u32
+    }
+}
+
+/// The time that the light of the game is drawn for. None: a studio lights the object, or the
+/// clock of the game was not found.
+pub fn time(which: Option<Which>, wishes: &Wishes) -> Option<Time> {
+    let (day, time) = (day_of(which)?, wishes.time()?);
+    let at = if wishes.runs { COME_TO.load(Ordering::Relaxed) } else { day.at(time)? };
+    Some(Time::At(at))
+}
+
+/// The day will go on from the time of *wishes*.
+pub fn begins(which: Option<Which>, wishes: &Wishes) {
+    let mut stands = *wishes;
+    stands.runs = false;
+    if let Some(Time::At(own)) = time(which, &stands) {
+        COME_TO.store(own, Ordering::Relaxed);
+    }
+}
+
+/// The same as the minute of a day of 24 hours.
+pub fn minute(which: Option<Which>, wishes: &Wishes) -> Option<u16> {
+    let day = day_of(which)?;
+    Some(day.minute(day.at(time(which, wishes)?)?))
+}
+
+/// The time at which that minute begins.
+pub fn at_minute(which: Option<Which>, minute: u16) -> Option<Time> {
+    Some(Time::At(day_of(which)?.moment(minute)))
+}
+
+/// A day that goes on by itself.
+#[derive(Default)]
+pub struct Running {
+    /// The second at which it was asked last, and thousandths of ours that no step has taken yet.
+    last: Option<f64>,
+    left: f64,
+}
+
+impl Running {
+    /// The time that it has come to at the second *now*, when that is another one: each step moves
+    /// it on by a step at the speed of *wishes*, as both games do. *stands*: it does not go on now.
+    pub fn goes(
+        &mut self,
+        (which, wishes): (Option<Which>, &Wishes),
+        now: f64,
+        stands: bool,
+    ) -> Option<Time> {
+        self.goes_in(day_of(which), wishes, now, stands)
+    }
+
+    fn goes_in(
+        &mut self,
+        day: Option<DayOf>,
+        wishes: &Wishes,
+        now: f64,
+        stands: bool,
+    ) -> Option<Time> {
+        let gone = (now - self.last.replace(now).unwrap_or(now)).max(0.0);
+        let time = wishes.time().filter(|_| wishes.runs);
+        let Some((day, time)) = day.zip(time) else {
+            *self = Self::default();
+            return None;
+        };
+        let at = day.at(time)?;
+        COME_TO.store(at, Ordering::Relaxed);
+        if stands {
+            return None;
+        }
+        self.left += gone * 1000.0;
+        let steps = (self.left / STEP).floor();
+        if steps < 1.0 {
+            return None;
+        }
+        self.left -= steps * STEP;
+        let on = steps * STEP * f64::from(wishes.pace) / 100.0;
+        let at = (u64::from(at) + on.round() as u64) % u64::from(day.long);
+        COME_TO.store(at as u32, Ordering::Relaxed);
+        Some(Time::At(at as u32))
+    }
+}
+
+/// A minute of the day as clocks show it.
+pub fn of_day(minute: u16) -> String {
+    format!("{}:{:02}", minute / 60, minute % 60)
+}
+
+/// The minute of the day that was typed: "13:05", "13.05" or the hour alone. None: it is none.
+pub fn typed(text: &str) -> Option<u16> {
+    let (hour, minute) = text.trim().split_once([':', '.', ',']).unwrap_or((text.trim(), "0"));
+    let (hour, minute) = (hour.trim().parse::<u16>().ok()?, minute.trim().parse::<u16>().ok()?);
+    (hour <= 24 && minute < 60 && hour * 60 + minute <= MINUTES)
+        .then_some((hour * 60 + minute) % MINUTES)
 }
 
 /// What repeats after *length* seconds, but the first *lead* of them.
@@ -99,6 +250,44 @@ mod tests {
         let work = told(&own, 5.5, 35, "Work · 4.0 s");
         assert_eq!(work, "Frame 45 of 120\nClip Work · 4.0 s · 35 tracks");
         assert_eq!(told(&own, 0.0, 1, ""), "Frame 0 of 120\nClip 4.0 s · 1 track");
+    }
+
+    /// Made up: a day of ten minutes.
+    fn day() -> DayOf {
+        DayOf { which: Which::Anno1800, long: 600_000, named: vec![(Time::Dawn, 150_000)] }
+    }
+
+    #[test]
+    fn each_minute_of_the_clock_comes_back_from_its_moment() {
+        let own = day();
+        assert!((0..MINUTES).all(|minute| own.minute(own.moment(minute)) == minute));
+        assert_eq!((own.at(Time::Dawn), own.at(Time::Dusk)), (Some(150_000), None));
+        assert_eq!((own.minute(150_000), own.at(Time::At(600_001))), (360, Some(1)));
+    }
+
+    #[test]
+    fn a_day_goes_on_in_steps_at_the_speed_that_was_chosen() {
+        let mut wishes = Wishes::default();
+        wishes.time = Time::Dawn;
+        let mut own = Running::default();
+        assert_eq!(own.goes_in(Some(day()), &wishes, 1.0, false), None); // it does not go on
+        wishes.runs = true;
+        assert_eq!(own.goes_in(Some(day()), &wishes, 2.0, false), None);
+        assert_eq!(own.goes_in(Some(day()), &wishes, 2.05, false), None);
+        assert_eq!(own.goes_in(Some(day()), &wishes, 2.125, false), Some(Time::At(150_100)));
+        // A pause and a show hold it, and nothing is made up for after them.
+        assert_eq!(own.goes_in(Some(day()), &wishes, 9.0, true), None);
+        (wishes.time, wishes.pace) = (Time::At(599_900), 500);
+        assert_eq!(own.goes_in(Some(day()), &wishes, 9.1, false), Some(Time::At(400)));
+        // Of a game whose clock was not found.
+        assert_eq!(own.goes((None, &wishes), 10.0, false), None);
+    }
+
+    #[test]
+    fn a_time_is_typed_as_people_write_it() {
+        let all = ["13:05", " 7.30 ", "7", "24", "24:01", "12:60", "noon"].map(typed);
+        assert_eq!(all, [Some(785), Some(450), Some(420), Some(0), None, None, None]);
+        assert_eq!((of_day(785), of_day(5)), ("13:05".into(), "0:05".into()));
     }
 
     #[test]

@@ -235,6 +235,25 @@ impl Plans {
         self.now.as_ref()
     }
 
+    /// What the lamps of the object are coloured with now; None: none of them shines.
+    ///
+    /// Both games ask the state of the object before they let a LIGHT of its `.cfg` shine: Anno 1800
+    /// at 0x141ca1e6e (`test edx, 0C00A0h`), Anno 117 at 0x14232f8a3 (0x800a0). A plan has bit 19,
+    /// so its lamps are off. What one holds in Anno 1800 has bit 31 alone: 0x141ca22c0 and
+    /// 0x141ca24b4 give each lamp `diffuse * colour / 255 * alpha / 255` of that red. What is built or
+    /// upgraded is no plan and keeps them.
+    pub fn tint(&self) -> Option<[f64; 4]> {
+        let Some(now) = &self.now else { return Some([1.0; 4]) };
+        match now.look {
+            Look::Plan | Look::PlanComes => None, // also where nothing is there yet
+            Look::Held => {
+                let [red, green, blue, alpha] = now.color.map(f64::from);
+                Some([red * alpha, green * alpha, blue * alpha, 1.0])
+            }
+            Look::Built | Look::Upgraded => Some([1.0; 4]),
+        }
+    }
+
     pub fn keeps_depth(&self) -> bool {
         !self.is_117
     }
@@ -286,6 +305,29 @@ mod tests {
         assert_eq!(own(false).len(), 5);
         assert_eq!(own(true)[3..], own(false)[1..]);
         assert_eq!(moments(&own(true), false, [0.0; 3]).len(), 3);
+    }
+
+    #[test]
+    fn a_plan_has_no_lamps_and_what_is_held_has_red_ones() {
+        let mut plans = Plans::new(None, false, false);
+        assert_eq!(plans.tint(), Some([1.0; 4]));
+        let mut tint = |look| {
+            plans.now = Some(Planned {
+                look,
+                time: 0.0,
+                color: [1.0, 0.25, 0.5, 0.5],
+                foot: 0.0,
+                high: 1.0,
+                longest: 1.0,
+                clock: 0.0,
+                unshaded: 1.0,
+                is_117: false,
+            });
+            plans.tint()
+        };
+        assert_eq!([tint(Look::Plan), tint(Look::PlanComes)], [None, None]);
+        assert_eq!(tint(Look::Held), Some([0.5, 0.125, 0.25, 1.0]));
+        assert_eq!([tint(Look::Built), tint(Look::Upgraded)], [Some([1.0; 4]); 2]);
     }
 
     #[test]

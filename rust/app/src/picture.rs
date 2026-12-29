@@ -83,6 +83,7 @@ use crate::opening_times;
 use crate::own_bits::OwnBits;
 use crate::panes::Panes;
 use crate::pieces::Pieces;
+use crate::desk::plot::Plot;
 use crate::pulling::Pulling;
 use crate::same_piece::{Mark, Origins};
 use crate::settles::Settles;
@@ -187,6 +188,8 @@ pub struct Scene {
     markers: Vec<Colored>,
     /// The object of a scene that the user pulls.
     pulling: Option<Pulling>,
+    /// The user lays the modules of the building.
+    pub(crate) laying: Option<Plot>,
     /// The hand on a part of the open model.
     hand: Option<Hand>,
     ifo: Arc<Markers>,
@@ -452,6 +455,7 @@ impl Scene {
             ground,
             markers,
             pulling: None,
+            laying: None,
             hand: None,
             ifo,
             hanging,
@@ -616,6 +620,7 @@ impl Scene {
         // In slow motion all that moves by itself is as slow as the pieces.
         let pace = self.show.as_ref().map_or(1.0, |own| own.runs(own.gone(now)));
         let pace = if self.rests { 0.0 } else { pace * f64::from(self.wishes.pace) / 100.0 };
+        self.model.pace = pace;
         if self.clouds.is_empty() {
             self.takes_wind();
         }

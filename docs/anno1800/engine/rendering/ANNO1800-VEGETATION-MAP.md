@@ -1,38 +1,5 @@
 # Anno 1800 vegetation map (prop sets, ground-cover scatter, plant shading)
 
-<!-- contents: written by doc_contents.py, follows the headings -->
-**Contents**
-
-  - [Prop sets reader chain (from batch 11)](#prop-sets-reader-chain-from-batch-11)
-  - [Instance containers (from batch 11)](#instance-containers-from-batch-11)
-  - [Ground-cover scatter (prop_generate.fx / cbPropGenerate) (from batch 11)](#ground-cover-scatter-prop_generatefx--cbpropgenerate-from-batch-11)
-  - [Per-instance data and colour (from batch 11)](#per-instance-data-and-colour-from-batch-11)
-  - [Fade, LOD, cull (from batch 11)](#fade-lod-cull-from-batch-11)
-  - [Vegetation shading (shader side) (from batch 11)](#vegetation-shading-shader-side-from-batch-11)
-  - [Cloud-shadow term on shipped-effect props (prop_plant.fx) (from batch 21)](#cloud-shadow-term-on-shipped-effect-props-prop_plantfx-from-batch-21)
-  - [Wind (from batch 21)](#wind-from-batch-21)
-  - [Emissive / glow (from batch 21)](#emissive--glow-from-batch-21)
-  - [Plant/Grass effect selection and gaps (from batch 21)](#plantgrass-effect-selection-and-gaps-from-batch-21)
-  - [Population inventory (viewer readers over shipped data) (from batch 21)](#population-inventory-viewer-readers-over-shipped-data-from-batch-21)
-  - [Anno 1800 plant shader (src ENGINE-VEGETATION-CROSSGAME.md, 1800 side; 117 side goes to research/anno117) (from batch 28)](#anno-1800-plant-shader-src-engine-vegetation-crossgamemd-1800-side-117-side-goes-to-researchanno117-from-batch-28)
-  - [Prop sets, placement, fade (src ENGINE-VEGETATION.md; Ghidra ghproj_session 272,473 functions) (from batch 28)](#prop-sets-placement-fade-src-engine-vegetationmd-ghidra-ghproj_session-272473-functions-from-batch-28)
-  - [cbPropGenerate layout (CPropManager+0x310, 0x48 bytes) (from batch 37)](#cbpropgenerate-layout-cpropmanager0x310-0x48-bytes-from-batch-37)
-  - [Call chain (per chunk, per section) (from batch 37)](#call-chain-per-chunk-per-section-from-batch-37)
-  - [Dispatch and defines (from batch 37)](#dispatch-and-defines-from-batch-37)
-  - [cMatIDBlockSize source (from batch 37)](#cmatidblocksize-source-from-batch-37)
-  - [Density MRT and pass order (from batch 37)](#density-mrt-and-pass-order-from-batch-37)
-  - [Open items (from batch 37)](#open-items-from-batch-37)
-  - [prop_sets.xml and CPropSet reader (from batch 37)](#prop_setsxml-and-cpropset-reader-from-batch-37)
-  - [Set assignment to island (from batch 37)](#set-assignment-to-island-from-batch-37)
-  - [prop_generate.fx scatter algorithm (shipped shader source) (from batch 37)](#prop_generatefx-scatter-algorithm-shipped-shader-source-from-batch-37)
-  - [Per-instance prop data (cbProp) (from batch 37)](#per-instance-prop-data-cbprop-from-batch-37)
-  - [Vegetation status (gap ledger) (from batch 37)](#vegetation-status-gap-ledger-from-batch-37)
-- [Generated props and prop sets (merged 2026-12-12 from ANNO1800-PROPS-VEGETATION-MAP)](#generated-props-and-prop-sets-merged-2026-12-12-from-anno1800-props-vegetation-map)
-  - [Overview](#overview)
-  - [Generated-prop placement (CPU after prop_generate.fx)](#generated-prop-placement-cpu-after-prop_generatefx)
-  - [Prop sets and scatter](#prop-sets-and-scatter)
-<!-- contents: end -->
-
 One map for the Anno 1800 vegetation subsystem. Facts merged from the Old docs migration (extract batches 11, 21, 28, 37); evidence labels and `src:` citations are kept as found. Old docs are leads; confirm in Anno1800.exe and the shipped files (AGENTS.md 3).
 
 

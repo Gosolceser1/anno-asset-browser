@@ -428,6 +428,11 @@ impl Shelf {
         self.lit(&name, None)
     }
 
+    /// None: its clock was not found, and told.
+    pub fn clock(&self) -> Option<&Clock> {
+        self.clock.as_ref()
+    }
+
     /// The light of a *file* and the clock of its game, for a test.
     #[cfg(test)]
     pub fn day_and_clock(&self, file: &str) -> Option<(Day, Clock)> {

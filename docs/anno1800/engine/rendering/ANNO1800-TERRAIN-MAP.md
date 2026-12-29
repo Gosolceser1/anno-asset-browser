@@ -1,8 +1,5 @@
 # Anno 1800 terrain engine map
 
-**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
-What does that work today: nothing: our program draws objects, no island.
-
 <!-- contents: written by doc_contents.py, follows the headings -->
 **Contents**
 
@@ -17,6 +14,9 @@ What does that work today: nothing: our program draws objects, no island.
 - [9. Height query and terrain adaption of placed objects (Anno 1800, job 38, 2026-12-27)](#9-height-query-and-terrain-adaption-of-placed-objects-anno-1800-job-38-2026-12-27)
 - [Ground decals: `Blocking/GroundDecalAsset` and `Street` `DecalMapping`/`DecalVariation` (job 80, 2026-12-27, installed Anno 1800 exe `short` + shipped files; PARTLY — exe runtime consumers still open)](#ground-decals-blockinggrounddecalasset-and-street-decalmappingdecalvariation-job-80-2026-12-27-installed-anno-1800-exe-short--shipped-files-partly--exe-runtime-consumers-still-open)
 <!-- contents: end -->
+
+**Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
+What does that work today: nothing: our program draws objects, no island.
 
 Terrain system end to end: `rd3d.data` `Terrain` document → `rd3d::CTerrainIsland` → node tree and LOD → page resources
 (`.ctt` height pages, `.tmc` mesh pages, material map, tint pages, grit/slush) → material set → bake → passes → GPU.

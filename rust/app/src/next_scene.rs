@@ -282,6 +282,7 @@ pub fn is_for_the_one_before(order: &Told) -> bool {
         Told::Does(_) | Told::Pulls(_) | Told::Under(_) => true,
         // These stay with the window, whatever it shows.
         Told::Sees(_) | Told::Waits(_) | Told::Counts(_) | Told::Names => true,
+        Told::Plots(_) => true,
         _ => false,
     }
 }
