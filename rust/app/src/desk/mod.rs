@@ -54,6 +54,7 @@ mod patched;
 mod pictures;
 pub(crate) mod piece;
 mod placed;
+pub mod plot;
 mod popup;
 mod projects;
 mod readable;
@@ -302,6 +303,8 @@ enum News {
     Facts(String, Box<about::Told>),
     /// Whether the game ships it with its fields and modules.
     Farm(String, farms::Known, farms::Ground),
+    /// The rules by which the modules of that building lie.
+    Site(String, Result<Arc<plot::Site>, String>),
     /// What the player of that game can build.
     BuildMenu(Arc<Shelf>, Result<Arc<anno_files::build_menu::Menu>, String>),
     /// How large what is in the picture is, and its triangles.
@@ -587,6 +590,7 @@ struct State {
     kept: RefCell<Kept>,
     scenes: Scenes,
     arrange: Arrange,
+    laying: plot::Laying,
     /// The scene that was opened last of those saved in Blender.
     project: RefCell<Option<Project>>,
     lighting: Lighting,
@@ -802,6 +806,8 @@ impl Desk {
             which: None,
             farm: farms::Known::Nothing,
             ground: farms::Ground::Nothing,
+            is_laid: false,
+            is_laying: false,
             wishes,
         };
         let dpi = unsafe { GetDpiForWindow(window) } as i32;
@@ -910,6 +916,7 @@ impl Desk {
             kept: RefCell::new(kept),
             scenes: Scenes::default(),
             arrange: Arrange::default(),
+            laying: plot::Laying::default(),
             project: RefCell::new(None),
             lighting: Lighting::default(),
             graphics: GraphicsPanel::default(),
@@ -1199,6 +1206,9 @@ impl Desk {
                 let by = if key == PAGE_UP { 1 } else { -1 };
                 let _ = state.tell.send(Told::Opens(Opens::Beside(by)));
             }
+            _ if key == usize::from(b'R') && state.laying.is_on() => {
+                state.does(Does::Plot(plot::Act::Turns));
+            }
             _ if key == usize::from(b'T') && state.now.get().is_exploded => {
                 state.does(Does::Turntable);
             }
@@ -1266,6 +1276,8 @@ impl State {
         // An object that has only effects has one triangle for the camera, that counts as none.
         let has_mesh = is_shown && plays.parts.iter().any(|own| own.triangles() > 0);
         let has_time = is_shown && plays.loops.is_some();
+        let laid = |own: &Object| !plot::laid(own.which, &own.file).is_empty();
+        let is_laid = object.as_ref().is_some_and(laid);
         let farm = self.farm.borrow();
         let is_asked = object.as_ref().is_some_and(|own| own.file == farm.0);
         let (farm, ground) = if is_asked { (farm.1, farm.2) } else { Default::default() };
@@ -1282,6 +1294,8 @@ impl State {
             which,
             farm,
             ground,
+            is_laid,
+            is_laying: self.laying.is_on(),
             ..self.now.get()
         }
     }
@@ -1532,7 +1546,8 @@ impl State {
         let (letters, plays) = (self.letters.borrow(), self.plays.borrow());
         let (wide, high) = (inside.right, inside.bottom);
         let look = (&*letters, self.theme());
-        high - bars::player(parts, look, (wide, high), &self.playing(&plays))
+        let top = bars::player(parts, look, (wide, high), &self.playing(&plays));
+        high - self.laying.lay(parts, look, (wide, top))
     }
 
     /// The picture leaves its lowest *bar* rows of pixels to what is under it.
@@ -2020,6 +2035,7 @@ impl State {
             if own.is_shown && !self.sees_images() {
                 let plays = self.plays.borrow();
                 bottom = bars::player(parts, look, (wide, high), &self.playing(&plays));
+                bottom = self.laying.lay(parts, look, (wide, bottom));
             }
         }
         let mut free = Rect { left: 0, top, right: wide, bottom };
@@ -2846,6 +2862,8 @@ impl State {
                         (farm.1, farm.2) = (own, ground);
                     }
                 }
+                News::Site(file, own) => self.hears_site(&file, own),
+                News::Timed(Timed::Plot(own)) => self.hears_plot(own),
                 News::BuildMenu(shelf, own) => self.hears_menu(&shelf, own),
                 News::Images(file, found) => {
                     self.images.hears(&file, *found);
@@ -3296,6 +3314,7 @@ impl State {
         match read {
             Ok(()) => {
                 if !self.plays.borrow().is_same {
+                    self.leaves_plot();
                     self.rests.set(false);
                     self.asks_farm(&own);
                 } else if self.rests.get() {
@@ -3717,6 +3736,7 @@ impl State {
             Does::Star => self.stars(),
             Does::Scene(own) => self.does_scene(own),
             Does::Arrange(own) => self.does_arrange(own),
+            Does::Plot(own) => self.does_plot(own),
             Does::LightSettings => self.sets_light(),
             Does::Lighting(own) => self.does_light(own),
             Does::GraphicsSettings => self.sets_graphics(),
@@ -4049,7 +4069,7 @@ impl State {
                         name.into_iter().for_each(|own| self.keeps(GRID, own.0));
                     }
                     Sees::Plot(own) => self.keeps(PLOT, if own { "on" } else { "off" }),
-                    Sees::Modules(_) | Sees::Area(_) => self.stands_anew(),
+                    Sees::Modules(_) | Sees::Area(_) | Sees::Laid(_) => self.stands_anew(),
                     Sees::Surprise(own) => self.keeps(SURPRISE, if own { "on" } else { "off" }),
                     _ => {}
                 }
@@ -4363,8 +4383,8 @@ impl State {
     fn stands_anew(&self) {
         let (now, picks) = (self.now(), self.plays.borrow().picks);
         let is_of_use = now.farm.why_not().is_none() || now.ground.why_not().is_none();
-        if is_of_use {
-            self.reads_as(picks, true);
+        if is_of_use || now.is_laid || self.laying.is_on() {
+            self.reads_as(picks, !self.laying.is_on());
         }
     }
 
@@ -5171,6 +5191,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
             unsafe { KillTimer(window, VISITED) };
             state.trails.borrow_mut().counts();
         }
+        TIMER if word == plot::PAUSE => state.pauses_plot(true),
         TIMER if word == LOOKED => {
             unsafe { KillTimer(window, LOOKED) };
             state.keeps_view();

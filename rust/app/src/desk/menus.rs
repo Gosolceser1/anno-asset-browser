@@ -13,6 +13,7 @@ use super::does::{Does, Page};
 use super::extract::Act;
 use super::farms::{Ground, Known};
 use super::look::THEMES;
+use super::plot;
 use super::popup::Line;
 use super::scenes;
 use super::texts::What;
@@ -64,6 +65,9 @@ pub struct Now {
     pub farm: Known,
     /// Whether it has ground that it works on.
     pub ground: Ground,
+    /// The user has laid modules of it, and does so now.
+    pub is_laid: bool,
+    pub is_laying: bool,
     pub wishes: Wishes,
 }
 
@@ -120,7 +124,20 @@ fn star(now: Now) -> Line {
 }
 
 const MODULES: &str = "Fields and modules";
+const LAY_OUT: &str = "Lay out its modules";
+const LAID: &str = "As I laid it out";
 const AREA: &str = "Work area and trees";
+
+/// Whether the user can lay its modules: what the game ships with it does not matter for that.
+fn lay_out(now: Now) -> Line {
+    let does = Does::Plot(plot::Act::Shown);
+    match now.farm {
+        Known::Shipped | Known::NoLayout | Known::OnlyBorders => {
+            Line::switch(LAY_OUT, "", now.is_laying, does)
+        }
+        other => Line::new(LAY_OUT, other.why_not().unwrap_or(""), Does::NotNow),
+    }
+}
 
 fn surprise(now: Now) -> Line {
     let is_on = now.wishes.surprises;
@@ -399,6 +416,8 @@ pub fn view(
             Line::new("Ground height", "", Does::NotNow)
         },
         beside(MODULES, now.farm.why_not(), "", own.modules, Sees::Modules),
+        lay_out(now),
+        only(now.is_laid || own.laid, turns(LAID, "", own.laid, Sees::Laid)),
         beside(AREA, now.ground.why_not(), now.ground.lacks(), own.area, Sees::Area),
         // What is on can be switched off, also where nothing can be opened.
         only(
@@ -549,6 +568,16 @@ mod tests {
         assert!(!grey(&of(Known::Shipped)).contains(&MODULES));
         for own in [Known::Nothing, Known::Asked, Known::NoLayout, Known::OnlyBorders] {
             assert!(grey(&of(own)).contains(&MODULES));
+        }
+        // One lays them oneself where the game ships none.
+        for (own, is_grey) in [
+            (Known::Shipped, false),
+            (Known::NoLayout, false),
+            (Known::OnlyBorders, false),
+            (Known::NoModules, true),
+            (Known::Asked, true),
+        ] {
+            assert_eq!(grey(&of(own)).contains(&LAY_OUT), is_grey, "{own:?}");
         }
         let of = |ground, area| {
             let mut wishes = Wishes::default();
