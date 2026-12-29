@@ -31,6 +31,11 @@ pub struct Clock {
     spans: [f64; 4],
     /// TimeInterpolationFactor, which only Anno 117 has: steps for each hour that the day glides.
     pub(crate) often: Option<f64>,
+    /// Seconds that a whole day takes at the plain speed of the game: `DayCycleDuration`, in thousandths. Anno 1800
+    /// moves the hour on by 24 / (duration / 100) in each step (0x14f466170), and a step is 100 of its thousandths
+    /// (0x14072470a). Anno 117 does the same on its own: 0x14f600290, and a step of 100 thousandths at 0x142fb59c3
+    /// (confirmed 2026-12-28). None: NOT FOUND.
+    pub day: Option<f64>,
 }
 
 /// Which part of the day it is.
@@ -90,6 +95,7 @@ impl Clock {
             map: hours.map(Option::unwrap_or_default),
             spans: [rise, risen, set, gone],
             often: node.find("timeinterpolationfactor").and_then(|one| one.text.parse().ok()),
+            day: day(&node),
         })
     }
 
@@ -143,6 +149,11 @@ impl Clock {
     }
 }
 
+fn day(asset: &Node) -> Option<f64> {
+    let own: f64 = asset.find("daycycleduration")?.text.trim().parse().ok()?;
+    (own > 0.0).then_some(own / 1000.0)
+}
+
 /// What every asset of this kind says that says nothing else.
 fn usual(properties: &str) -> Option<Node> {
     let mut parts = properties.split("<DayNightFeature>").skip(1);
@@ -184,6 +195,9 @@ pub(crate) mod tests {
     fn hours_of_the_clock_become_hours_of_the_light() {
         let clock = Clock::read(&asset(""), USUAL).unwrap();
         assert_eq!(clock.times, [("Dawn", 6.0), ("Night", 0.0)]);
+        assert_eq!(clock.day, None);
+        let says = "<A><DayCycleDuration>1500</DayCycleDuration></A>";
+        assert_eq!(day(&Node::read(says)), Some(1.5));
         for (hour, light) in [(0.0, 0.0), (6.0, 6.0), (8.0, 8.0), (13.0, 11.5), (18.0, 15.0), (21.0, 18.0), (22.5, 21.0)] {
             assert!((clock.light(hour) * HOURS - light).abs() < 1e-12, "{hour}");
         }

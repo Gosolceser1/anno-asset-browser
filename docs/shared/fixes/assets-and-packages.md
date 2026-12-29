@@ -259,6 +259,8 @@ User: "every farm has farmfields and every building that have extensions to make
 - NOT SAID by the data, so told as "no limit in the data": the wings of the Palace, the oil pumps (101331, 1010561), the gas pump (112690).
 - ADDED: the card says "Owns: up to 72 Potato Field, ..." and a click copies every module with its GUID and files; the Debug report and `--ask object <game> <cfg>`
   list the same (`rust/app/src/owned.rs`). Data that cannot be read is said there as NOT FOUND; that line was not run on damaged data.
+  Since 2026-12-28 that is the line "Modules" at the top of the card and in the panel "Info", instead of the shorter one that stood there; "Owns" under "Model"
+  is gone. CHECKED with the lists of both games: 61 objects of Anno 1800 and 45 of Anno 117 say it once.
 - NOT DONE: which item fits into which zoo, museum or garden; the unit of `ModuleBuildRadius`, which is told as the number it is.
 
 **Where the games themselves put them (F30b, 2026-12-28).** `rust/files/src/layouts.rs` reads whole farms as they are shipped:
@@ -276,9 +278,49 @@ borders of the drawn fields.
 - FOUND IN THE DATA, not in the exe: a building tells its modules in `ModuleOwner/BinArray` as steps from one object number to the next (less 1;
   the last entry is none). All 612 modules of `scenario03_l_04` with the part `BuildingModule` and all 1,353 of the cities are named that way, none twice, and no number leads nowhere.
 - `Direction` against `Mesh/Orientation`: the same turn for all 22,920 upright objects of the maps of Anno 1800 and all 259,436 of Anno 117.
-- INFERRED: `Variation` is the place in the list of looks (none is larger than its list); `Dir` of a stamp turns as `Direction` does.
+- `Variation` is the place in the asset's list of looks, from 0. The function that gives an asset its look takes that entry; a number past the end
+  counts on from the start: place = `Variation` modulo the number of looks (unsigned). Anno 1800 0x140ca60e0 (at 0x140ca618e), Anno 117 0x143794ac0 (at
+  0x143794b51), jobs 96 (e) and 97 (e), confirmed 2026-12-28. `layouts.rs` uses it to say which `.cfg` stands there; it reads nothing of this in the exe.
+  Found again: Anno 1800 in the getter of `Object/Variations`, property 345; Anno 117 property 409. A skin has a list of its own, without the modulo.
+  CHECKED 2026-12-28: no module of a shipped layout or of 33 saved games has a number past the end, so nothing looks different today.
+- `Dir` of a stamp turns as `Direction` does, was INFERRED, PROVEN for Anno 1800 2026-12-28 (`checks`, and read again here). 0x140b45af0 to 0x140b45bc1 puts
+  down each thing that a stamp holds, with a = the turn that the stamp is laid with: place = (x cos a - z sin a, x sin a + z cos a) + the place of the stamp
+  + 0.5 of a tile on both axes; turn = a + `Dir`, brought to the next quarter: floor((turn + pi/4) / (pi/2)) x pi/2. `Layout::beside` leaves the rounding out,
+  because all modules of the shipped stamps stand by quarters already (the test looks). Not read for Anno 117, which ships no stamp.
 - NOT KNOWN: which quarter of a tile each of its four bits is, and which pieces the game puts into a drawn field (job 97). The 6 cattle modules of
   `scenario03_storyisland_04` name no building and no building names them, so they are left out.
+
+**From saved games (F35, 2026-12-28).** Yes: `layouts::saved(file, owners)` reads a player's own save (`.a7s`, `.a8s`) with the reader that
+was made for the cities of Anno 117, and gives the same `Layout`s. Nothing in the window calls it yet.
+
+- CHECKED with the 33 saves on this computer, read only (sizes and times of the files unchanged): all are read, 0.8 s each in Anno 1800
+  (40,000 objects) and 0.08 s in Anno 117. No object number stands twice, every module that is named is there, and every one has its file.
+- Anno 1800, 29 saves: up to 24 buildings of 5 kinds in one, 9 kinds in all: grain, hop, potato, sheep, pig, cotton, hibiscus and goat farm, and the
+  heavy industry of the New World. Except for the potato farm none of these is in a shipped layout.
+- Anno 117, 4 small saves: no building with modules in them. Only the shipped cities show that this works for Anno 117.
+- A save holds the buildings of all who play in it. Whose a building is, is not told; nobody has looked for it.
+- No palace, zoo or museum was in these saves: not seen yet, though they name modules in the same way (`ModuleOwner`).
+- Which saves the games ship: Anno 117 the three of its benchmark (`data/script/benchmark/*.a8s`, 5 to 8 MB, 761 buildings with modules, what `Layouts` has
+  today); Anno 1800 none, only the maps with finished islands.
+- NOT done: choosing among several layouts of one building.
+
+**Where the saves lie (F36a, 2026-12-28).** `Saves::read(game)` in `rust/files/src/saves.rs` takes the names from the exe of each game, and `all(documents)` lists what
+is there, with name, time and size, the newest first. Without one of the names it is None: NOT FOUND, and the window has to let the player choose a file.
+
+- Both games: `<documents>/<the game>/accounts/<account>/<profile>/<name>`, ending `.a7s` in Anno 1800 and `.a8s` in Anno 117. The file `accountdata`
+  beside the profiles has the same ending and is no save.
+- Anno 1800: 0x140a70e20 puts the folder of an account together (`accounts` at 0x140a70f64); 0x140a70cd0 names the account's own file (`accountdata` at
+  0x140a70d05, `.a7s` at 0x140a70d1a); the game's folder is the one of engine.ini (0x140a71800).
+- Anno 117: 0x143214560 names the game's folder, 0x143214830 puts `accounts` in; 0x1431143f0 makes the list of saves: it looks for the ending in that folder.
+- Found again by the texts `accounts` and `accountdata`. Our program reads all these names in the exe at run time and types none.
+- CHECKED on this computer: 29 and 4 saves found, as many as there are, in 1 ms. What a save holds takes 0.8 s to read in Anno 1800, so never in the thread
+  of the window, and one after the other.
+- Memory, the highest of the whole test process: the largest save of Anno 1800 here 724 MB, of which 615 MB are also needed without it (the lists of the game);
+  the three cities of Anno 117 1,127 MB instead of 241 MB, for each is about 100 MB unpacked.
+  Since F37 (2026-12-28) no longer: a map is read one object after the other (`filedb::visit`) and not as a tree of all its tags. Highest memory of the test
+  process, before and now: the three cities of Anno 117 1,124 and 334 MB (240 MB without them), the largest save of Anno 1800 723 and 616 MB (616 without
+  it); time 5.2 and 1.9 s, 0.8 and 0.45 s. After the reading 2 MB more than before it are in use (Anno 1800: 10). The layouts are the same, by a number made
+  of all that is in them: 761 of Anno 117, 18 of Anno 1800, 2 of that save.
 
 ## Which ground a building works on, and its trees (F33, 2026-12-28)
 

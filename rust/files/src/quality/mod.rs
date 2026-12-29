@@ -121,6 +121,11 @@ pub struct Choice {
 }
 
 /// What the address of *code* [end - 4 .. end] leads to, where the next instruction is at *end*.
+/// Anno 1800: its folder below the documents.
+pub(crate) fn folder_1800(program: &Program) -> Option<String> {
+    rules_1800::folder(program)
+}
+
 fn target(at: u64, code: &[u8], end: usize) -> Option<u64> {
     let away = i32::from_le_bytes(code.get(end.checked_sub(4)?..end)?.try_into().ok()?);
     (at + end as u64).checked_add_signed(away.into())

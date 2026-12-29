@@ -13,6 +13,7 @@ use super::look::{Font, Letters, Theme};
 use super::part::{Kind, Part, Side};
 use super::{News, Reporter};
 use crate::naming;
+use crate::owned;
 use crate::shelf::Shelf;
 use crate::system::Rect;
 
@@ -50,7 +51,10 @@ pub fn reads(asked: &Receiver<Asked>, reporter: &Reporter) {
         });
         let told = book.as_ref().map_err(Clone::clone).map(|book| {
             let read = || Hosts::read(&shelf.catalogue, &shelf.game);
-            book.of(&file, &shelf.catalogue, || hosts.get_or_insert_with(read).clone())
+            let hosts = || hosts.get_or_insert_with(read).clone();
+            let mut told = book.of(&file, &shelf.catalogue, hosts);
+            told.iter_mut().for_each(|own| owned::told_in(&shelf, &file, own));
+            told
         });
         reporter.tell(News::Facts(file, Box::new(told)));
     }
