@@ -784,6 +784,17 @@ confirmed 2026-12-28 by `checks`, read again in today's exe:
 
 ## The woodcutter's trees, Anno 117 (job 103, 2026-12-28, installed exe raw `code`/`bytes` verified)
 
+**confirmed 2026-12-28 by `checks`**, read again in today's exe: which tiles get a tree (0x14412d3d2 to 0x14412d4f5, with the test of
+all four quarters 0x14372b0b0), what posts the filling (0x14ff42afe to 0x14ff42b5e) and its way to the planter (0x143d1e538 to
+0x143d1e59d); the place on the tile (0x142ccbb7a to 0x142ccbbf4); the Forest asset (0x142ccbae0) and its place in the table
+(0x1427cbb32 to 0x1427cbb46); the turn (0x142ccbc50); the size with its growing (0x142ccbe88 to 0x142ccbeb6, 0x142ccbf55,
+0x142ccaf59 to 0x142ccaf7e); the start of the growing (0x142ccb309 to 0x142ccb373); the painter's hash (0x142d3b320 to 0x142d3b384).
+**WRONG, 2026-12-28, in (a):** the jump at 0x142d0110b (`ja`) is taken when r*r is LARGER than x*x + z*z, so for a tile inside the
+circle: it goes to 0x142d01703, which writes all four quarters. Tiles whose middle lies outside go on to the test of each quarter.
+NOT read again: the test of each quarter, what blocks a quarter and the share with neighbours (0x143728bc0), the height of the
+ground, the choice of the variation (0x1482f3710) and the spawn command. For us: a full-grown tree has size 1, no random size as in
+Anno 1800.
+
 **Answer in short.** **WRONG, 2026-12-28 (job 103):** the *Known* lead that Anno 117's work area uses Region
 `PlantPercent` (80) and the tile hash is not how the work area fills. In Anno 117 the trees of a work area
 (`CPropertyFreeAreaProductivity`, `FreeAreaType` 1 = `Forest`) are placed by world command `0x1E678385:0x0F68E86E`
