@@ -167,7 +167,7 @@ files, 136. *number*: bits, sizes and places in what the exe or a file has, and 
 | export/pictures.rs | path: FUNCTIONS 16; word: GLOW_RULE 17; number: FULL 18, KEPT 83 |
 | export/rounds.rs | number: STEPS 13, MOST 14 |
 | files/animation.rs | place: IN_1800 31, IN_117 33, LIVE_BIT 36, KEPT_BITS 37, STEP 39, DOUBLINGS 40 |
-| files/archive.rs | format: MAGIC 12, FIRST_BLOCK 13, HEADER 14, ENTRY 15, NAME 16, SIZES 17, NEAR 20, TOGETHER 21, PACKED 23, ENCRYPTED 24, ONE_PIECE 25, DELETED 26 |
+| files/archive.rs | format: V22 and V20 (`Shape`: the numbers of the two versions; V20, of Anno 2070, after app/anno_rda_extract.py, no game here to check it), MAGIC, MAGIC_SIZE, NAME, the three numbers in `decrypt` (V2.0 only), NEAR 20, TOGETHER 21, PACKED 23, ENCRYPTED 24, ONE_PIECE 25, DELETED 26 |
 | files/assets.rs | number: HEAD 13, PART 15, OPEN 16, CLOSE 17, STANDARD 18, SECTION 19, FIRST_TAG 20, MOST_TAGS 21 |
 | files/atmosphere_117.rs | number: PLACES 146, NEW 265 |
 | files/audience.rs | number: PLACE_BYTES 10, NEUTRAL 12 |
