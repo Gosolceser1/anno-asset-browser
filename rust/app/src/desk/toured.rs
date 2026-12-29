@@ -39,7 +39,7 @@ use std::time::{Duration, Instant};
 
 use super::does::Does;
 use super::fields::Field;
-use super::part::{Kind, Part};
+use super::part::{Kind, Part, inner};
 use super::popup::Line;
 use super::seen;
 use super::{ALT, CONTROL, SHIFT, State, has_model, hint, is};
@@ -571,6 +571,12 @@ impl State {
                     self.presses(x, y, false);
                     self.releases(x, y);
                 }
+            }
+            // The rows of the list that are to be seen.
+            "rows" => {
+                let (list, line) = (self.places.get().list, self.letters.borrow().line);
+                let own = self.list.told(&inner(list, 1), line);
+                own.iter().for_each(|own| tells(&format!("  | {own}")));
             }
             "choose" => {
                 let own = self.toured.menu.borrow().iter().find(|own| own.0 == rest).cloned();
