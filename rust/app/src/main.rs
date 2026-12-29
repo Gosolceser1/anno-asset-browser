@@ -106,6 +106,7 @@ mod planned;
 mod plays;
 mod project;
 mod pulling;
+mod putting;
 mod recorder;
 mod rubble;
 mod same_piece;

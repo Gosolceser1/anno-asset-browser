@@ -1326,6 +1326,13 @@ So the "draws" of the D5 table are no part that can be saved: only fewer or chea
 **TRIED 2026-12-28, no gain, left out (D3): all meshes of an object read ahead by all cores.** Three openings each way by turns, `--check`, the same picture:
 the step "still parts and their simpler meshes" of the Hippodrome took 784, 961 and 935 ms with it and 783, 922 and 941 without, and the reading itself 43 to 46 ms more.
 Reading the finest meshes is not what that step waits for. `theatre_01` and `heavy_06`: no difference either.
+
+**Third mend (D3, 2026-12-28): the simpler meshes of what stands still are made by all cores.** `Stills::add` only notes what a part needs;
+`Stills::makes` (`rust/app/src/stills.rs`) makes all of them at once when the object is whole. What puts a mesh into its place moved from `model.rs`
+to `rust/app/src/putting.rs`: it reads the looks and writes only its own lists, so two cores never touch the same thing. Hippodrome, `--check --steps`, five
+openings each way by turns, profile `quick`, the step "still parts and their simpler meshes" in ms: before 824, 738, 734, 772, 782 (middle 772),
+after 564, 521, 590, 770, 532 (middle 564). The whole opening varies by 3 s from run to run, so no gain can be told from it.
+**TRIED the same day, no gain, left out:** writing the corners into room that is made before (772 to 949 ms against 787 to 1,105).
 ## From the start to a list one can use (F21, F23, 2026-12-28)
 
 From the start of the program until the asset list is filled, told by its journal; window on no screen, 1900 x 1000. "cold": the archives thrown out of Windows' memory

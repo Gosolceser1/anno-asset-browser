@@ -5,7 +5,7 @@ pub mod bloom;
 pub mod burnt;
 mod bloom_117;
 mod bloom_1800;
-mod cores;
+pub mod cores;
 pub mod bones;
 pub mod contact_shade;
 pub mod corner_shade;
