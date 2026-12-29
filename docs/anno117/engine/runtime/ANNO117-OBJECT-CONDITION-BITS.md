@@ -1230,7 +1230,8 @@ Both read it through generic dummy lookup **`0x143387850`**, transforming local 
 
 > **Read again by `checks`, 2026-12-29.** Confirmed: `TransporterSpeed`, 0.25 without it (`0x143b32fac`, `0x143b32fb3`); `Managed` hands it on unchanged (`0x143d61a34`..`69`);
 > it is multiplied by the handler's `+0xA8` (`0x143e4d232`) and becomes the speed of the path (`0x143d3cf14`, `0x143d3d000`); a road piece weighs
-> `1 / max(least speed, its speed)` (`0x142d10f20`). What `+0xA8` holds stays UNKNOWN: that it is the road's factor, as in Anno 1800, is INFERRED and not to be
+> `1 / max(least speed, its speed)` (`0x142d10f20`). What `+0xA8` holds was open here and is answered since 2026-12-29: it is 1, and the road counts through the time of the
+> whole way (the mark under "Job 143"). As first written: UNKNOWN; that it is the road's factor, as in Anno 1800, is INFERRED and not to be
 > built before it is read. Not read again: the planner itself (job 112).
 
 > **Read again by `checks`, 2026-12-29.** Confirmed: the text and both uses (`0x143b30dc1`, `0x143b3342c`), x and z are kept (`0x143b30f3c`..`48`), the 0.66 of the way to
@@ -1357,7 +1358,8 @@ files `GrowTime` 1800000 and `StartScale` 0.15. For who builds it:
 
 - felled: a stump at once, for GrowTime / 5 (6 minutes); then the small tree at size 0.15; it can be felled again after GrowTime (30 minutes);
 - the size that is worked out, S = m + (now - start) * (1 - m) / GrowTime, is worked out only when a growing tree is put there. That a tree
-  is seen to grow little by little in between is **not** proven: a film that shows it is INFERRED;
+  is seen to grow little by little in between is **not** proven: a film that shows it is INFERRED; **answered 2026-12-29: it is seen to grow,
+  `s(t) = min(1, 0.15 + t / GrowTime)`** (command 172 hands `GrowTime` to the drawing; the mark under "Job 150" in `docs/shared/fixes/animation-and-feedback.md`);
 - the way to the tree is not walked by this code: the feller has R / 0.3 seconds and 15 more, whatever tree it is. **(corrected 2026-12-29 — Job 150:** the FreeAreaProductivity worker is timer-only (`T=int(R/0.3*1000)+15000`; no walk), but a separate `INTERNAL_Woodcutter` feedback behaviour (`0x143d40780`/`0x143d40350`/`0x143d40ba0`, walk orders `0x143d3c2f0`) DOES walk the visible worker to the tile and back; no carried prop.)**
 
 Not read again: the look and turn of the stump, the messages to the drawing (173, 177), restoring from a save, and who starts the first feller.
@@ -1737,7 +1739,15 @@ NOT checked: no picture, and no slantwise field of a shipped city was looked at.
 
 ## Job 145 (Anno 117, 2026-12-29, installed `Anno117.exe`, build 390,386,168 B: raw `short`/`code`/`bytes`/`callers`/`refs`/`about` + shipped 117 `.ifo`/`assets.xml`/`templates.xml`; subagent 145A, parent raw-verified `0x143270c80` head, `0x1509f03d0`/`0x1509f05cc`, bytes `0x1509f05cc`, `0x143296c2b`, `0x143270fa4`, `0x143271591`): where a cart's way ends at the building it delivers to — PROVEN unless marked
 
-**Short answer.** In Anno 117 the end point of a cart's path search at the destination building is **neither the destination's `transporter_spawn` dummy nor a fixed street tile**: it is the **centre of the first tile of the destination building's own cell set that the tile-grid path search reaches** (`0x143296ac0` / `0x143296d80`, cell centre `(x+0.5, z+0.5)` in `0x143271880`). That cell set is built per building by `0x14ee62530` from two functions:
+> **Read again by `checks` in today's `Anno117.exe`, 2026-12-29: that the cart stops at the last point of its path, the middle of a tile, and goes no further is confirmed. WRONG: that this tile belongs to the building.**
+> Read: `0x14ee62530`, `0x143270c80`, `0x14226fca0`, `0x142270670`, `0x14229f7f0`, `0x14eed2f20`, `0x14ee62a50`, `0x143296270`, `0x1509f03d0`.
+> - **WRONG, 2026-12-29: "first tile of the destination building's own cell set / blocked footprint".** It is the tile **outside, beside the wall**, as in Anno 1800 (proven here in this exe). `0x142270670` goes along the four
+>   sides of the building's rectangle and hands over two places for each: the tile outside (`(x, z0 - 1)` and `(x, z1)`, `(x0 - 1, z)` and `(x1, z)`) and the one inside beside it. The function that takes them, `0x14eed2f20`
+>   (plain code: five instructions, then `0x14ee62a50`), keeps the first, the outer one. Corners are not among them. Then places where one cannot drive are thrown out (`0x142cc6904`).
+> - So the cart comes to the tile beside the wall that costs least on the way there, and stands in its middle, `(x + 0.5, z + 0.5)`. A building with a road piece of its own (`TileConnector`, bit 0) takes those tiles instead.
+> - A building turned by 45 degrees goes another way (`0x14226fdf0`): not read to its end. Not read again: `0x143271440`, the choice among equal tiles, `0x143271880`.
+
+**Short answer.** In Anno 117 the end point of a cart's path search at the destination building is **neither the destination's `transporter_spawn` dummy nor a fixed street tile**: it is the **centre of the first tile of the destination building's own cell set (WRONG, 2026-12-29: of the ring of tiles outside its wall, see the mark above) that the tile-grid path search reaches** (`0x143296ac0` / `0x143296d80`, cell centre `(x+0.5, z+0.5)` in `0x143271880`). That cell set is built per building by `0x14ee62530` from two functions:
 
 - **`0x143271440`** — if the building has **TileConnector (component 364)** with type bit 0 set (`b[comp+0x88] & 1`, Street): its connector tiles from `marsh_street_connector`-type entries (`0x1436674d0(comp,0)`), kept only where `0x14308fd50` reports the street-connector network at all four sub-cell samples.
 - **`0x143270c80`** — otherwise its **blocked/footprint tiles**: the object's **BuildBlocker** tile rectangle enumerated by `0x14226fca0` (rect via `0x14229f7f0` / `0x14229fee0`, enumerated by `0x14226fdf0` / `0x142270670`, callbacks `0x1432a5bc0` / `0x1432a5c00`); if the object has no component 338, just the single tile `(int(x), int(z))` of its world position.
@@ -1844,6 +1854,20 @@ The cart stops on the **last point of its route** = the target cell centre: `Arr
 
 ## Job 143 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers` + shipped `properties.xml`/`assets.xml`; subagent 143A, parent raw-verified bytes `0x143e4d232`, `0x1510fc748`, `0x143b3175f`, `0x1432721d4`, `0x143272209`, `0x143532b44`, `0x143532b91`, `0x142d10631`, `0x142d10f20`): who writes `handler+0xA8` and the whole formula of a cart's step — PROVEN unless marked
 
+> **Read again by `checks` in today's `Anno117.exe`, 2026-12-29: how `+0xA8` is filled and that it is 1 are confirmed. WRONG: that a cart drives 0.7 tiles in a second, and that the road does not matter.**
+> Read: `0x143e4cf10`, `0x143e4c830`, `0x14e36c860`, `0x143532b00` (all twelve kinds of ground hold -1), `0x143b31520`, `0x1509eefc0`, `0x143b31840`, `0x1509fb140`, `0x14371bfb0`, `0x14d2adfe0`, `0x150a1d5c0`,
+> `0x1509f0260`, `0x143296270`, `0x142d10e90`.
+> - **What one sees goes by the time of the whole way.** `0.7 * 1` is only the speed for which the path is laid out (its corners and its slow start and end). Where the cart is follows from
+>   `cursor = trunc(path_ms * clamp((now - departure) / (arrival - departure), 0, 1))` (`0x143e4c901`..`94f`). As he sets off, `arrival = now + D` (`0x143b3197d`); `departure = arrival - D`, because `0x1509fb140`
+>   gives back `q[waypoint+0x18]`, which is `D` (it is **not** obfuscated: twenty plain instructions).
+> - **D, whole (`0x14d2adfe0`, plain code too, `0x14d2adfe0`..`0x14d2ae01e`):** `D = trunc((C + 2) / speed * 1000) + 1000` in ms of the game; 0 when `C + 2` is not above 0.000001. `speed` = `TransporterSpeed` of the
+>   data (0.7; without a block 0.25, `0x143754e30`), 2 is handed over at `0x14371c054`, 1000 stands at `0x1463245bc`. `C` = what the way costs / 64 (`pathResult+0x10`).
+> - **C knows the road:** each step adds `trunc(f * 64)`, slanted `trunc(f * 1.41421354 * 64)` (`0x1432964e9`..`0x143296578`), `f = 1 / max(0.1, LogicisticSpeedFactor)` of the ground the step leaves (`0x142d10f37`;
+>   the four classes at `+0xa0`..`+0xac`). A road of 1.5 costs 42/64 for one tile, a factor of 1 costs 1.
+> - **For who builds it:** 20 tiles straight on a road of 1.5: `C = 13.125`, `D = 22607` ms, on average 0.88 tiles in a second; the same with a factor of 1: 32428 ms, 0.62. The way back takes the same `D` (`0x150a1d5c0`).
+>   Wheels and legs have to follow this speed, not 0.7.
+> - Not read again: the laying out of the path (`0x143d3cec0`), how the classes are merged when two differ by less than 0.05 (`0x142d1110f`), when the cart sets off.
+
 ### Short answer
 
 **Who writes `handler+0xA8`:** it is not written per frame. It arrives with the move-order command by the handler's slot 36 copy (`0x143e4c760` → `0x1514f3430` → `0x143d72870` → `0x1510fc6e0`), which copies `command+0x60` into `handler+0xA8` (`dest = handler+0x48`; `dest+0x60 = handler+0xA8`, bytes `41 8b 43 60 89 43 60` at `0x1510fc748`).
@@ -1852,7 +1876,7 @@ The cart stops on the **last point of its route** = the target cell centre: `Arr
 **What the factor is:** `pathOut+0x14` is copied verbatim (`0x14d284540`: `i[arg1+0x10]=i[arg2+0x10]; i[arg1+0x14]=i[arg2+0x14]`) from the path-cache entry, which got it from the path result built in `0x143271ee0` (`0x1432721d4`–`0x143272209`): when the path request layer byte is `2` (Street layer), **result+0x14 = harmonic mean of per-cell blocking-profile factors over the path polyline**, computed by `0x14e36c860` (thunk `0x14306edb0`):
 `F = 1 / ((Σ_cells (1 / f_cell)) / N) = N / Σ(1/f_cell)` with `f_cell = max(1, max over 4 sub-tile blocking-profile records f[rec+0x20])` (`0x14306ebd0`, records from `0x14308fbd0`). **Every blocking-profile record built by `0x143532b00` stores `f[+0x20] = -1.0f`** (constant `-1` @ `0x14632489c`, store `c5 fa 11 43 20` at `0x143532b91` and repeats), and no other writer of that field was found; clamped `≤0 → 1`, so **in shipped Anno 117 `F = 1.0` for every path**. Result+0x10 is `f[leg+0x24] = (cost & 0xFFFFFF)/64` (path cost/64, debug duration `int(0x10*1000)+1000`), not the speed multiplier.
 
-**What the road kind (`Street.LogicisticSpeedFactor`) does:** it reaches the 64-byte per-street-asset type table at `+0x18` through getter `0x14c54cd10` (property **424 = Street**, `B8 A8 01 00 00`) called from callback `0x142d10600` (`8b 48 10 ... 89 4f 18`) while `0x142f0ed80` builds the street type table. It feeds the street graph edge weight `1 / max(0.1, f[cell+0x18])` (`0x142d10f20` `vmaxss xmm0,xmm8,[rbx+0x18]`, `0x142d10f25` `vdivss xmm6,xmm9,xmm0`) and the debug print `"Street [{}] (Speed: {})"` + `int(1/speed*64)` (`0x142d107e0`). It is **not** read in the cart feedback speed path: the cart's `+0xA8` factor is the blocking-profile factor `F`, which is `1.0` in shipped data, so the road kind does **not** change a cart's visual speed in 117 (unlike Anno 1800; not carried).
+**What the road kind (`Street.LogicisticSpeedFactor`) does:** it reaches the 64-byte per-street-asset type table at `+0x18` through getter `0x14c54cd10` (property **424 = Street**, `B8 A8 01 00 00`) called from callback `0x142d10600` (`8b 48 10 ... 89 4f 18`) while `0x142f0ed80` builds the street type table. It feeds the street graph edge weight `1 / max(0.1, f[cell+0x18])` (`0x142d10f20` `vmaxss xmm0,xmm8,[rbx+0x18]`, `0x142d10f25` `vdivss xmm6,xmm9,xmm0`) and the debug print `"Street [{}] (Speed: {})"` + `int(1/speed*64)` (`0x142d107e0`). It is **not** read in the cart feedback speed path: the cart's `+0xA8` factor is the blocking-profile factor `F`, which is `1.0` in shipped data, so the road kind does **not** change a cart's visual speed in 117 (WRONG, 2026-12-29: it does, through the time of the way, see the mark above) (unlike Anno 1800; not carried).
 
 **Cart speed and step (shipped carts):** `v = speedFactor × F`; shipped cart assets 140887/140889/41672 are `SpeedSource Managed` → `speedFactor = f[handler+0x48] = Transporter7.TransporterSpeed` (default **0.7 tiles/s**, fallback 0.25), `F = 1.0` → **`v = 0.7 tiles/s`** (1 tile in 1428.57 ms). Planner pieces: `ms = max(1, trunc(dist_tiles / v * 1000))` (constant piece; ramp uses mean of `v0,v1`; total `path_ms = Σ piece_ms`). Per tick, with game time `now` in ms, `frac = clamp((now − departure_ms) / (arrival_ms − departure_ms), 0, 1)` once `now − departure_ms > 100 ms`, and the cart's path cursor is `handler+0x40 = trunc(path_ms × frac)` ms; position/yaw at that cursor is evaluated from the path pieces in `0x143d3e5e0`. `departure_ms = q[waypoint+0x20] − r3` (`r3 = 0x1509fb140(CTransporter)`, obfuscated), `arrival_ms = q[waypoint+0x20]`, passed as `arg4/arg5` into `0x143b32e90` and copied to `handler+0x50/+0x58`.
 
