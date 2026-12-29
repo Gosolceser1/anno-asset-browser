@@ -1312,6 +1312,11 @@ It makes no opening shorter. The same tour as for D2, on no screen; a compiler r
   Pictures of 100 ms and more in that tour: 23 before (14.4 s together, longest 2.9), 4 now (1.6 s together, longest 0.5).
   With a store that knows the shaders (each program with a store of its own, runs by turns), first object of each game opened 3 s after its list was there: before 2,382 and 1,641, then 2,186 and 1,481 ms;
   now 1,634 and 1,530, then 2,549 and 1,593: no difference that stands out of the scatter.
+  Who clicks while it still builds (tour `ahead_hurry`, `pasture_wool` 6 s after the program began, an empty store): 9,613 ms now, 1,089 of it waiting for the thread to let go; 15,961 before.
+  Closed while it builds (tour `ahead_shut`): it ends with code 0 within a second.
+  Memory on the start page, nobody clicking, a known store (tour `ahead_idle`, working set at the end, MB, new and old program by turns): in a start that builds 601, 599, 594 against 556, 550, 554 before: about 45 MB
+  stay until the program ends (the driver keeps what it built). From the second start on, where it is left out: 527, 523, 528 against 556, 531, 554: nothing more. The first run of each row (744 against 1,096; 641 against 823) is
+  left out, it stands out in both programs. One Anno 1800 start page only; not measured: Anno 117's.
   **Found with it:** the store of this PC is full (1,025 MB, its limit), so the driver throws out what is oldest: the program before paid 8.5 to 9.2 s for `pasture_wool` in two of three runs with the usual store. Each test program of ours
   fills it too, so a measurement takes a store of its own (USERPROFILE to an empty folder with `AppData/Local/NVIDIA` in it).
   **How to measure it:** the store lies in `AppData/Local/NVIDIA` below USERPROFILE. Where that folder is missing the driver has none at all, and EACH object pays anew: that is no first start (I took it for one again
