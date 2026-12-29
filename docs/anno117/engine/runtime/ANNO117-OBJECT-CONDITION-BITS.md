@@ -25,6 +25,7 @@
 - [Job 134 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`templates.xml`/`properties.xml`/datasets/texts; subagent 134A, parent raw-verified `0x143728695`, `0x14372be2c`, `0x14372995f`, bytes `66 83 f8 03` / `69 4d fc 0e 01 00 00` / `ba 83 6e 00 00`): how the Beehive FreeArea type counts its work area — PROVEN unless marked](#job-134-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesabout--shipped-assetsxmltemplatesxmlpropertiesxmldatasetstexts-subagent-134a-parent-raw-verified-0x143728695-0x14372be2c-0x14372995f-bytes-66-83-f8-03--69-4d-fc-0e-01-00-00--ba-83-6e-00-00-how-the-beehive-freearea-type-counts-its-work-area--proven-unless-marked)
 - [Job 135 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about` + shipped `templates.xml`/`properties.xml`/`assets.xml`; subagent 135A, parent raw-verified `0x142ccbe88..beb6`, `0x142ccb33a..35b`, bytes `vmovss xmm3,[rsi+100h]` / `add rbx,-64h`): how a work-area tree grows, is felled and grows again — PROVEN unless marked](#job-135-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesabout--shipped-templatesxmlpropertiesxmlassetsxml-subagent-135a-parent-raw-verified-0x142ccbe88beb6-0x142ccb33a35b-bytes-vmovss-xmm3rsi100h--add-rbx-64h-how-a-work-area-tree-grows-is-felled-and-grows-again--proven-unless-marked)
 - [Job 138 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`properties-meta.xml`): which buildings have modules with rules of their own — PROVEN unless marked](#job-138-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesaboutrefscallers--shipped-assetsxmltemplatesxmlpropertiesxmlproperties-metaxml-which-buildings-have-modules-with-rules-of-their-own--proven-unless-marked)
+- [Job 141 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`refs`/`pattern` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`properties-meta.xml`; subagent 141A, parent raw-verified `0x1435088c0`, `0x1435031b8`, `0x143501ae6`, `0x143501b65`, `0x1434fce80`, bytes `0x1435089a2`, `0x1435089f8`, `0x143508a50`, `0x143508a9e`): how the game picks the look and turn of a pasture or field piece — PROVEN unless marked](#job-141-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesaboutcallersrefspattern--shipped-assetsxmltemplatesxmlpropertiesxmlproperties-metaxml-subagent-141a-parent-raw-verified-0x1435088c0-0x1435031b8-0x143501ae6-0x143501b65-0x1434fce80-bytes-0x1435089a2-0x1435089f8-0x143508a50-0x143508a9e-how-the-game-picks-the-look-and-turn-of-a-pasture-or-field-piece--proven-unless-marked)
 - [Job 142: which pieces a slantwise field takes, and who shares its fence (Anno 117, 2026-12-29)](#job-142-which-pieces-a-slantwise-field-takes-and-who-shares-its-fence-anno-117-2026-12-29)
 <!-- contents: end -->
 
@@ -1195,6 +1196,21 @@ Both read it through generic dummy lookup **`0x143387850`**, transforming local 
 
 
 ## Job 134 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`templates.xml`/`properties.xml`/datasets/texts; subagent 134A, parent raw-verified `0x143728695`, `0x14372be2c`, `0x14372995f`, bytes `66 83 f8 03` / `69 4d fc 0e 01 00 00` / `ba 83 6e 00 00`): how the Beehive FreeArea type counts its work area — PROVEN unless marked
+
+**Read again by `checks` in today's `Anno117.exe`: confirmed 2026-12-29, with one line WRONG.** Whole: `0x14372bd80`, `0x143728410`,
+`0x14d2bb250`; of `0x143728bc0` the preview grid (`0x1437290f2`), the test of a quarter (`0x143729501` to `0x1437295f0`) and the end from
+`0x14372995f`; the tag at `0x14276f580`. The 11 assets with `CountsAsMeadowForBeehives` 1 were counted in the shipped `assets.xml`.
+
+- **WRONG, 2026-12-29:** (a) 2. "neighbour inside owner footprint counts as blocked". `0x143728a76` jumps over the `or di,ax` at
+  `0x143728acb`: a neighbour under the building itself is **skipped** and adds nothing to the mask. Of the other neighbours each bit counts
+  but bit 9 (`0xfdff`).
+- In short, for the beekeeper on open ground (`rust/files/src/work_area.rs`, the card's line "Work area"): a tile under a laid field counts as
+  free when the field's asset has `CountsAsMeadowForBeehives` 1, and as taken when that is 0 or not said; every other thing takes its tile. The
+  rest is the formula of all work areas: usable = min(whole tiles, R * R * 270 / 100), productivity = min(usable / needed, 1).
+- A tile with forest on it counts for a beekeeper without the tech 28291 only when something stands on one of its eight neighbours.
+
+Not read again: the terrain bits' names, the buffs, the radius (`0x14292f1b0`), and the enum of `FreeAreaType` (that 3 is Beehive follows
+from the branch, which is the only one that reads the field for beehives).
 
 **Short answer.** `FreeAreaType Beehive` (3) adds two own rules to the common 117 work-area formula. (1) `0x14372bd80` gives every Beehive building **`CanUseMeadow` (+0x7d) = 1** and **`CanUseForest` (+0x7c) = TechFeatureUnlock 28291 `Tech Unlock ForestBees`** (or honey terrain buff `CanUseForest 1`); `CanUseMarsh` (+0x7e) stays 0. (2) In `0x143728410`, on a tile whose blocking profile has the **Polygon** mask bit 8 (0x100), a Beehive accepts the tile when the placed polygon there is type 0/1 and the polygon asset's `Polygon/CountsAsMeadowForBeehives` byte (+0x2c of property 426) is nonzero, or the Polygon property is missing. In real recalc only those tiles/polygons count; other blocked tiles, marsh/embankment/water, and (without F) forest-set tiles not next to a blocker are refused.
 
