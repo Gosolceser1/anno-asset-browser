@@ -1746,7 +1746,7 @@ NOT checked: no picture, and no slantwise field of a shipped city was looked at.
 >   sides of the building's rectangle and hands over two places for each: the tile outside (`(x, z0 - 1)` and `(x, z1)`, `(x0 - 1, z)` and `(x1, z)`) and the one inside beside it. The function that takes them, `0x14eed2f20`
 >   (plain code: five instructions, then `0x14ee62a50`), keeps the first, the outer one. Corners are not among them. Then places where one cannot drive are thrown out (`0x142cc6904`).
 > - So the cart comes to the tile beside the wall that costs least on the way there, and stands in its middle, `(x + 0.5, z + 0.5)`. A building with a road piece of its own (`TileConnector`, bit 0) takes those tiles instead.
-> - A building turned by 45 degrees goes another way (`0x14226fdf0`): not read to its end. Not read again: `0x143271440`, the choice among equal tiles, `0x143271880`.
+> - A building turned by 45 degrees goes another way (`0x14226fdf0`): not read to its end. Not read again: `0x143271440`, the choice among equal tiles, `0x143271880`. **(answered 2026-12-29 — Job 156:** the whole `0x14226fdf0` is read; see heading "Job 156" below.)**
 
 **Short answer.** In Anno 117 the end point of a cart's path search at the destination building is **neither the destination's `transporter_spawn` dummy nor a fixed street tile**: it is the **centre of the first tile of the destination building's own cell set (WRONG, 2026-12-29: of the ring of tiles outside its wall, see the mark above) that the tile-grid path search reaches** (`0x143296ac0` / `0x143296d80`, cell centre `(x+0.5, z+0.5)` in `0x143271880`). That cell set is built per building by `0x14ee62530` from two functions:
 
@@ -1813,7 +1813,7 @@ The cart stops on the **last point of its route** = the target cell centre: `Arr
 
 - **End point (path target cell centre).** Let `S(B)` be destination building B's cell set:
   - if B has component 364 with `b[+0x88] & 1`: `S = { (x,y) ∈ 0x1436674d0(comp,0) | (word[0]&1) & (word[1]&1) & (word[2]&1) & (word[3]&1) = 1 }` where `word[0..3]` are the four `0x14308fd50(obj,·,entry)` samples of the connector network;
-  - else if B has component 338: `S = tiles of B's BuildBlocker rectangle` (tile-aligned `0x14229f7f0`, or direction-slanted via `0x14229fee0`, enumerated `0x14226fdf0`/`0x142270670`);
+  - else if B has component 338: `S = tiles of B's BuildBlocker rectangle` (tile-aligned `0x14229f7f0`, or direction-slanted via `0x14229fee0`, enumerated `0x14226fdf0`/`0x142270670`); **(45° case answered in Job 156 below.)**
   - else `S = { (trunc(f[B+0x9C]), trunc(f[B+0xA4])) }` (world tiles).
   Keep only cells with `(layerQuery(cell) & 3) != 1` and region number `r = (layerQuery(cell)>>2)&0xffffff` present in both start and target sets. Let `c* = argmin_{c ∈ S} pathCost(startCells → c)` under the A* (8-dir, step `64·g(layer)` tiles, diagonal `·1.41421354`, heuristic `42·(|Δx|+|Δz|)`); A* records the first reached `c*` as the target cell. Then **`x_end = cell_x + 0.5`**, **`z_end = cell_z + 0.5`** (world tiles; `0.5` @`0x146323af0`). Range: integer cell coordinates + 0.5.
 - **Arrival.** `CTransporter+0x98.x = x_end`, `+0x98.z = z_end` (copy of last point of `+0x48`; `0x1509f05cc`). Units: world tiles.
@@ -2103,4 +2103,77 @@ Definitions:
 - Meaning of the `0x14318a020` / `0x142cd7d50` early-return gates in `0x143d4a5d0` (their object/region flags; likely infolayer/irrigation) and of `0x143e1a060`/`0x143e1a3a0` terrain/walkable test internals.
 - Writer of `i[area+0x94]` WoodworkerType for woodcutters not part of this job; for FarmWorker `DefaultBehaviour` place 5 confirmed via table by place.
 - No game frame observed; proof is exe code + shipped data only. Scratch `job147` deleted after answer.
+
+
+
+## Job 156 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `code`/`short`/`bytes`/`about`; own work): where a cart stops at a building turned by 45 degrees — the whole of `0x14226fdf0`
+
+**Short answer.** For a building whose blocker is axis-aligned (even direction), `0x14229f7f0` returns the tile rectangle `{x0,z0,x1,z1}` and `0x142270670` enumerates the four sides: for every side step it hands over a **pair** of cells, first the outer side tile, second the inner tile beside it (`(x, z0−1)`/`(x, z0)` along the two z sides, `(x0−1, z)`/`(x0, z)` and `(x1, z)`/`(x1−1, z)` along the x sides), corners excluded. For a building **turned 45°** (odd direction; flag byte at `obj+8` in `0x14229fee0`), `0x14229fee0` returns the blocker rectangle in **rotated lattice coordinates** `(u,v)` (built from `0x14229e4d0`/`0x14229e310` and rounded with `0x1451dae3c`: `t7=(int(f3)+int(f4))/2`, `t8=(int(f3)−int(f4))/2`, `x0=t7,z0=t8,x1=t7+home_20,z1=t8+home_24`; `f3=round(2*t6)`, `f4=round(2*t5)`), and **`0x14226fdf0`** walks that rotated rectangle's four sides in `(u,v)`. For each step it converts `(u,v)` back to a tile cell by the half-sum/difference transform (integer division truncating toward zero) and emits a **pair of same-position cells carrying different 3-bit direction codes** (`0x20000000`, `0x40000000`, `0x60000000`); the callback chain `0x1422762d0 → 0x14226fc20` collects a 56-byte record `{main cell, vector{alternate cell}}`, and `0x14eed2f20 → 0x14ee62a50 → 0x143090870` tests the main cell in the path-layer grid; if it is not drivable it adds a direction offset from table `0x1463294a0` (`(1,0)`, `(0,1)`, `(−1,0)`, `(0,−1)`, `(−1,1)`) selected by the cell's high 3 bits, then tries the alternate direction from the vector, keeping the first valid cell (the outer side tile). The result is the **staircase ring of drivable tiles outside the 45° blocker**, instead of the four straight side rows; the cart then comes to the first reached target cell and stops in its centre `(cell_x+0.5, cell_z+0.5)` exactly as in the straight case (Job 145).
+
+### The whole function `0x14226fdf0` (2171 B, `short`/`code` verified today)
+
+Input: `arg1` = rotated rect `{int x0=u0 at +0, int z0=v0 at +4, int x1=u1 at +8, int z1=v1 at +0xc}`; `arg2` = callback object (first qword vtable fn = `0x1422762d0`, context at `+0x10`). Output: repeated calls `fn(rcx=&cellMain (8 B), rdx=&vectorHeader (cell alt in vector), r8=callbackObj)`; function stops early and returns 0/1 if a callback returns false.
+
+1. **First loop — the two `v` edges (`v=v0` and `v=v1`), `u = u0 … u1−1`:**
+   - Running `r15 = u`; `r14 = u + v0 − 1`; constant `edx = −2·(v0−1)`.
+   - **Cell for edge `v=v0`:** `A = u − v0 + 1`, `B = u + v0 − 1`:
+     - if `A,B` both even (`u−v0` odd): `cellMain = (A/2 − 1, B/2)`; else (both odd, `u−v0` even): `cellMain = (A/2, B/2 + 1) | 0x60000000` on z (all divisions truncate toward zero). This is the tile cell `(floor((u−v0)/2), floor((u+v0)/2))` for non-negative coords.
+     - Alternate cell (same coords): `t = u−v0`, `s = u+v0`: if `t,s` even → `(t/2, s/2 | 0x40000000)`; if odd → `(t/2, s/2 | 0x20000000)`. Both are written into the record `{main, vector{alt}}` by the callback.
+   - **Cell for edge `v=v1`:** calls `0x1422674c0({u, v1}, mode 0)`; if invalid (odd parity) computes fallback `(t/2, s/2 | 0x20000000)` with `t=u−v1, s=u+v1`; alternate cell built via `0x1422674c0({u, v1−1}, mode 2)` and, if invalid, mode 1. Both give the same transformed tile `(floor((u−v1)/2), floor((u+v1)/2))` with complementary direction flags (codes 2/1/0/3).
+2. **Second loop — the two `u` edges (`u=u0` and `u=u1`), `v = v0 … v1−1`:** symmetric walk over `v`; cells built from `(u0, v)` and `(u1, v)` through the same transform helper (mode 0/2/1/3) and emitted as main + vector alternate with direction codes; left/right staircase tiles around the rotated rectangle.
+3. **Transform helper `0x1422674c0(x, z, mode)` (323 B):**
+   ```
+   t = x − z;  s = x + z              // truncated division toward zero
+   if (t & 1)==0 and (s & 1)==0:
+       mode 0 → ( t/2,  s/2 | 0x40000000 )
+       mode 2 → ( t/2 − 1, s/2 )
+   else if (t | 1) odd and s odd:
+       mode 1 → ( t/2,  s/2 + 1 | 0x60000000 )
+       mode 3 → ( t/2,  s/2 | 0x20000000 )
+   else invalid (invalid also for unknown mode)
+   ```
+   `0x14226fdf0` inlines the same transform for the `v`-edge pairs and calls the helper for `u`-edge / `v1` pairs.
+4. **Direction encoding and consumer (`0x14226fc20`, `0x14eed2f20`, `0x14ee62a50`, `0x143090870`):**
+   - High 3 bits of the packed cell's `z` dword (`>>29`) are the direction code; the offset table loaded at `0x1463294a0` gives:
+     `code 0 → (+1,0)`, `code 1 (0x20000000) → (0,+1)`, `code 2 (0x40000000) → (−1,0)`, `code 3 (0x60000000) → (0,−1)`, `code 4 → (−1,+1)`.
+   - `0x143090870` first samples the path-layer grid (`0x14308fd50`) at the main cell's coordinates `((cell<<3)>>3, ((cell>>32)<<3)>>3)`: all four quarter flags present and no bit 9/11 → accepts the main cell unchanged. If not, it adds the offset of the main direction code and samples again; if still not, and the vector has exactly one cell and same coordinate, it uses the alternate direction code from the vector (`i[q[vector+0x10]+4] >> 29`) and samples the offset-difference cell; only then rejects (returns byte 0). So for a 45° blocker the outer tile is picked among the staircase cell and its direction neighbours; the first accepted cell enters the target cell set.
+   - The later filters (`0x142cc6830`/`0x1432701df`, job 145) and A* (`0x143296ac0`/`0x143296d80`) then choose the first reached target cell; `ArriveAtNextWaypoint 0x1509f03d0` stores its centre (`x+0.5,z+0.5`).
+
+**What differs from the straight case (job 145, checks mark 2026-12-29):**
+
+| | Straight building (even direction) | Building turned 45° (odd direction) |
+|---|---|---|
+| Rect source | `0x14229f7f0` → axis-aligned tile rect `{x0,z0,x1,z1}` | `0x14229fee0` → rotated rect in `(u,v)` coords `{u0,v0,u1,v1}`, built via `0x14229e4d0`/`0x14229e310` + rounding |
+| Enumerator | `0x142270670` (976 B) | `0x14226fdf0` (2171 B) |
+| Side loop | `x=x0..x1−1` and `z=z0..z1−1` | `u=u0..u1−1` (edges `v=v0,v1`) and `v=v0..v1−1` (edges `u=u0,u1`) — 4 loops in `(u,v)` |
+| Emitted pair | main outer tile `(x, z0−1)` / `(x, z1)` / `(x0−1, z)` / `(x1, z)`, vector inner tile `(x, z0)` / `(x, z1−1)` / `(x0, z)` / `(x1−1, z)`; codes 1/3/2/.. | main + vector alternate **same tile** `transform(u,v,mode)` with parity-dependent direction codes 0..3 (half-sum/half-difference, integer trunc) |
+| Shape of candidate set | four straight side rows (corners excluded) | staircase ring around the diamond; each side step is one tile along the diagonal line `v=const` or `u=const`, offset to the outside by the direction table when the boundary tile is blocked |
+| Filter | `0x143090870` tests main, then direction offset; keeps first outer tile | same consumer, but uses the alternate cell's direction code from the callback vector for the second shift (`0x14eed2f20` keeps first valid) |
+| Stop point | centre `(x+0.5,z+0.5)` of first reached target tile | same: centre `(x+0.5,z+0.5)` of first reached target tile (no separate door leg) |
+
+### Address / byte table (what · viewer today · finds again)
+
+| Address / bytes | What the code does in the engine | Viewer today | Finds again |
+|---|---|---|---|
+| `0x14226fdf0` (`0x14226fe0d` inputs; loops `0x14226fe80`, `0x1422702c1`; callback `0x142270031`/`0x14227004c`, `0x1422701f2`) | Rotated-rectangle side enumerator: 4 loops in `(u,v)`, emits main + vector alternate tile pairs with direction codes | needed for slantwise cart stop in 117 (`chain_scene`); not used yet | start bytes `48 89 54 24 10 55 53 56 57 41`; callers `0x14226f87c` (`0x14226f790`) and `0x14226fd0e` (`0x14226fca0`) |
+| `0x14229fee0` (`0x1422a0065` store `t7`, `0x1422a0072` `t8`, `0x1422a007b/81` x1/z1) | Rotated blocker rect in `(u,v)` coordinate frame for odd directions: `t7=(int(round(2*t6))+int(round(2*t5)))/2`, `t8=(int(round(2*t6))−int(round(2*t5)))/2`, `u1=t7+home_20`, `v1=t8+home_24` | needed for 45° building | callers `0x14226f826`, `0x14226fcf7`; constants `0x14229e4d0`/`0x14229e310`/`0x1451dae3c`; bytes `0x1422a0065 44 89 0f ...` |
+| `0x14229f7f0` (897 B) | Axis-aligned blocker tile rectangle for even directions | needed | callers `0x14226f8a3`, `0x14226fd1a` |
+| `0x14226fca0` (333 B; `0x14226fcf7`/`0x14226fd0e` vs `0x14226fd1a`/`0x14226fd31`) | Chooses slanted vs straight enumerator: `b[obj+0x10+0x10] != 0` and direction table byte at `obj+8` → `0x14229fee0` + `0x14226fdf0`; else `0x14229f7f0` + `0x142270670` | dispatcher | callers `0x143270fa4`, `0x143271093` (`0x143270c80`) |
+| `0x142270670` (976 B) | Straight rect side enumerator: loops x0..x1−1 / z0..z1−1, emits outer+inner cell pairs | straight case | caller `0x14226fd31`; start bytes `48 89 5C ...` |
+| `0x1422674c0` (323 B) | Transform helper `(x,z,mode)` → `(t/2, s/2)` with parity modes 0/2/1/3 and flags 0x20000000/0x40000000/0x60000000 | needed for 45° cell formula | called at `0x142270093/110/12c`; start bytes `8b 02 4c 8b d1 8b 52 04 44 8d` |
+| `0x1422762d0` → `0x14226fc20` (104 B) | Callback: appends 56-byte record `{main cell, vector alternate cell}` to the collector (`0x142275c00`, `0x142273ae0`) | record shape | callers `0x1422762dd`; record copy `0x142275fe0` |
+| `0x14eed2f20` (5 instructions + jmp `0x14ee62a50`; bytes `4c 89 c0 49 89 d0 48 89 ca 48 8b 48 10 e9 ...`) | Callback wrapper that forwards context + main cell + vector to `0x14ee62a50`; plain code (not obfuscated) | needed | caller `0x1432a5c00` |
+| `0x14ee62a50` (235 B) → `0x143090870` (690 B) | Direction-aware validity filter: tests main cell in path grid (`0x14308fd50`), else shifts by direction table offset, else uses alternate vector direction; accepts first valid outer cell | needed for slantwise side tile choice | offset table `0x1463294a0` loaded at `0x14309097f`; table bytes `(1,0),(0,1),(−1,0),(0,−1),(−1,1)` |
+| `0x143270c80` (`0x143270fa4`, `0x143271093`; `0x143270f33` fn `0x1432a5c00`; `0x143270f2f` fn `0x1432a5bc0`) | Footprint/blocker cell collector for destination building; calls `0x14226fca0` for each ref/source with callback | not used | call bytes `0x143270fa4`, `0x143271093` |
+
+### Shipped data / checks
+
+- No shipped data changes here: geometry comes from `.ifo` `BuildBlocker` and object direction `f[obj+0xa8]` quantised by `0x142266620` (pi/8, pi/4 constants). Rust viewer: for slantwise buildings use the `(u,v)` transform above; for straight use the side-row rectangle; both end at the centre of the first reachable outer target tile (Job 145).
+- **Checks mark on job 145 (2026-12-29)** is confirmed/answered: `0x142270670` hands over outer+inner (`0x14eed2f20` keeps first outer), straight case keeps outer ring; this job reads `0x14226fdf0` to its end for the 45° case.
+
+### UNKNOWN / not checked
+
+- Exact mapping of the 8-bit direction table index in `0x14229fee0` (the `b[&s_5f + b[obj+8] - 0x29]` table) to the four cardinal/45° directions; only odd directions enter `0x14226fdf0`, even enter `0x142270670`.
+- Exact formulas of `0x14229e4d0`/`0x14229e310` alignment offset helpers beyond their use as `home_8/home_18`; and internal reason for the `0x143090870` second fallback direction subtraction (`t5 − offset[altDir]`) verified only as code path.
+- No game frame observed; proof is exe code + shipped data only. Scratch files `job156_*` deleted after answer.
 
