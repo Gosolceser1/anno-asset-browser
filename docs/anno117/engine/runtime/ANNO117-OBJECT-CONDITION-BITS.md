@@ -493,6 +493,8 @@ is in `docs/anno117/engine/managers/ANNO117-OPTIMIZATION-MAP.md` ("Held models a
 
 ## A model of a sequence before, between and after its clips (job 46, 2026-12-27, installed exe + shipped cfg)
 
+**Confirmed 2026-12-28 (job 101, raw read again in today's exe):** TrackElement factory `0x1424d8120` vtables (type 0 `0x1455880b8` at `0x1424d858e`, type 1 `0x145588128` at `0x1424d8524`, type 2 `0x1455880f0` at `0x1424d84b7`, type 3 `0x145587d48` at `0x1424d8430`), outer/inner kind dispatch `0x1424777d0`/`0x1424779f0`, particle counter helpers `0x142478a80`/`0x142478ad0`, and record layout below match.
+
 Installed `Anno117.exe` (390,386,168 B; SHA-256 `4FCB96B3706A1126615B8BEC855A00610F8E66C89C4C323BEBAD2FB73B9D9F65`), read with
 `anno_research 117 bytes/code/short/callers/refs`. Addresses and instruction bytes below are from this build. The counter
 question is the MODEL node byte `+0x6E` read by the draw test `0x1424b4110`; the particle node byte `+0xC8` uses the same
@@ -580,6 +582,7 @@ inspected; its targets are recorded UNKNOWN below.
   If the protected dispatcher does lower it there, the model is hidden in every gap and after the last clip (INFERRED
   from that likely purpose, the helper's kind-2 branch existing, and the user-visible behaviour that tools/goods must
   vanish between movements). A protected non-decrement is also consistent with everything readable.
+  **Corrected 2026-12-28 (job 101, raw `code` in today's exe):** `0x14aa393d0` is readable today and DOES decrement: at `0x14aa393e4` it reads context kind `[rdx+0x18]`; for kind 2 (MODEL) `0x14aa39401..0b` loads `byte[node+0x6E]`, decrements if nonzero and stores it (`0x14aa39409 FE C8; 0x14aa3940b 88 41 6E`); for kind 1 (particle) `0x14aa39410..23` decrements `node+0xC8` and calls `0x1424c6470`; then type switch type 0 calls fade-out `0x142478080` at `0x14aa394bc`. So the model `+0x6E` counter is raised on each clip start (`0x142478a80`) and lowered at each event end by `0x14aa393d0`; a model between two clip windows has no clip counter contribution (whether another clip of another track keeps it >0 follows from the counter sum).
 
 ### 4. Before first, between, after, overlapping — exact readable status
 
