@@ -22,9 +22,9 @@ to the owner of its crate or folder.
 | `main` (the lead: plans, merges, builds, installs; no feature code) | `bridge` | `check`, `main`, `usage`; `build.rs` of `rust/app` | `rust/Cargo.toml`, `Cargo.lock`, `rustfmt.toml`, `rust/app/Cargo.toml`, `rust/app/CHANGELOG.md`; `AGENTS.md`, `README.md`, `docs/README.md`, this file; `tools/bin` |
 | `drawing` (what is drawn, the light, the water, the speed of the pictures and of opening) | `render` with its shaders, `picture`, `screen` | `bringing`, `camera`, `card`, `card_test`, `cloudy`, `daylight`, `dice`, `driver_log`, `dyes`, `early_pictures`, `framing`, `front`, `glide_film`, `graphics`, `grid`, `holes`, `joined`, `lamplight`, `limit`, `model`, `models_117`, `opening_times`, `others`, `places`, `shaders_test`, `shown`, `simpler`, `sky_ahead`, `slicing`, `small`, `smoke`, `speed`, `stand_in`, `stills`, `sun_goes`, `sun_sides_test`, `surround`, `swaying`, `swept`, `tiny`, `trace`, `unit_scale`; `pace/` | lent from `files`: `water.rs`, `water_shader.rs`, `on_water.rs`, `planet_water.rs`, `ripples_117.rs`, `looks.rs`, `cloth_sheen.rs`, `torn_cloth.rs`, `cloth_afar_117.rs` of `files/src`; `docs/<game>/engine/rendering/`; `docs/shared/fixes/performance.md` |
 | `shows` (the Show menu, the film camera, what moves: people, cloth, pieces) | `effects`, `crowd`, `cloth` | `airship`, `artillery`, `burns`, `camera_shake`, `carried`, `cast`, `cloud`, `collider`, `colors`, `cuts`, `debris`, `dusty`, `explosions`, `fades`, `fading`, `figure`, `film_ways`, `flung`, `flying`, `follows`, `guns`, `hand`, `hanging`, `hanging_sheets`, `in_turn`, `living`, `moves`, `noises`, `opened_frame`, `opening`, `opening_shot`, `own_bits`, `panes`, `picture`, `pieces`, `planned`, `recorder`, `rubble`, `same_piece`, `settles`, `sheet`, `shipped`, `show`, `show_numbers`, `splashes`, `strips`, `surprise`, `swings`, `thrown`, `together`, `views`, `volcano`, `ways_in`; `burn/`, `cloth/`, `figure/` | lent from `files`: `files/src/cloth/`; `docs/shared/plans/show-effects-polish.md` |
-| `files` (reads the games: archives, models, names, languages; sounds; export; Blender) | `files`, `sound`, `export` | `blender`, `card_facts`, `film_sounds`, `heard`, `installs`, `language`, `named`, `nothing`, `plays`, `shelf`, `slow_sounds`, `sounding`, `titles`; `naming/`, `project/`; `blender_sets_up.py` | `tools/blender-addons`, `tools/blender-scripts` (not changed before the user decides); `docs/shared/fixes/sound.md` |
+| `files` (reads the games: archives, models, names, languages; sounds; export; Blender) | `files`, `sound`, `export`, `research` (since 2026-12-28, by main) | `blender`, `card_facts`, `film_sounds`, `heard`, `installs`, `language`, `named`, `nothing`, `plays`, `shelf`, `slow_sounds`, `sounding`, `titles`; `naming/`, `project/`; `blender_sets_up.py` | `tools/blender-addons`, `tools/blender-scripts` (not changed before the user decides); `docs/shared/fixes/sound.md` |
 | `window` (the window, 1:1 with the Python one, and its double check) | none | `before`, `choice`, `clock`, `dialog`, `hover`, `ifo_lines`, `journal`, `kept`, `pulling`, `saved`, `signs`, `slice_tool`, `steps`, `system`, `taskbar`, `test_place`, `tour`, `window`, `wishes`; `desk/` | `docs/shared/plans/python-to-rust.md` |
-| `checks` (reads every branch before it is merged, measures leaks and speed, keeps our tools; changes no file of the others) | `research`, `binja`, `binja-host`, `bench` | none | the sources of `tools/dev` and its `README.md`; the marks `confirmed <date>` and `WRONG` under an answer of DeepSeek that the main chat asks it to check |
+| `checks` (reads every branch before it is merged, measures leaks and speed, keeps our tools; changes no file of the others) | `binja`, `binja-host`, `bench` | none | the sources of `tools/dev` and its `README.md`; the marks `confirmed <date>` and `WRONG` under an answer of DeepSeek that the main chat asks it to check |
 | `deepseek` (OpenCode, in the main folder, not a session of the app; decodes in the two exes, writes only `.md`) | none | none | its answers in `docs/<game>/engine/` and `docs/shared/fixes/`, by its queue in `docs/shared/plans/engine-work-plan.md`; `docs/shared/plans/mail.md` |
 
 **Hub files.** `picture.rs` (about 2,900 lines, used by all) belongs to `shows` until it is cut by what it does (job S6). `main.rs`,
@@ -53,12 +53,12 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   listed at the end of `ANNO117-OCEAN.md` (6) and of `ANNO1800-WATER-ENGINE-MAP.md` (4) under `docs/`. Mend them one by one, each game
   from its own shipped shader. Check: 4K pictures without a window of three waters a game, two sides each, with numbers read back
   from the picture. NOT part of it: the open sea under ships (the user has not decided).
-- [ ] **D5 The Hippodrome turns at 38 to 47 pictures a second** on the 160 Hz screen (renderer chat, 18:43, `performance.md`). Where
+- [x] **D5 The Hippodrome turns at 38 to 47 pictures a second** on the 160 Hz screen (renderer chat, 18:43, `performance.md`). Where
   the time of one picture goes (program and card, pass by pass), with `--turns`, no window on a screen; mend the largest part. Check:
   the numbers before and after, and `what_leaving_out_saves` in 4K too (never measured there).
 - [x] **D6 V-sync is one switch now and was never seen in a window.** A tour on no screen that flips it and reads the line of the **Done 2026-12-28: merged ea2ce4d (on 160.0, off about 181 pictures a second, on no screen; a real screen not checked).**
   pace. The tour is yours; the menu (`desk/`) is `window`'s.
-- [ ] **D7 Your docs and notes, sorted (user, 2026-12-28: "make sure every notes and all docs are polished and orginized").**
+- [x] **D7 Your docs and notes, sorted (user, 2026-12-28: "make sure every notes and all docs are polished and orginized").**
   Goal: a reader finds in each of your docs what holds today without reading it whole. In each file of `docs/` that your jobs wrote
   into: a contents list at the top that matches the headings; "Open issues" first and only what is open; one date form
   (2026-12-28); what a later entry replaced says so at its place (never deleted, section 3); no "above", "below", "next entry".
@@ -66,6 +66,12 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   says: text only, named by subject, a `README.md`, the answered ones gone, pictures out. Beside your other jobs, a file a commit;
   needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
 - [x] D8 (2026-12-28): draw a building with its fields and modules where the game ships the layout (files' `Layouts::of`), both games. D9, after files' F33: the work area of a building as the game's grid, then the trees the data names in it. **Done 2026-12-28: D8 and D9 merged ea2ce4d. Open: the trees of Anno 117 (job 103 confirmed by checks), fields.rs:67 reads the layouts anew at each opening.**
+- [x] D10 (2026-12-28): the light at any hour of the day, both games. **Done 2026-12-29: merged 83ffdfa (3cd0fcc); the running day's sky of Anno 117 is CLOSE.** D11: the games' own build grid (jobs 112, 113). **Done 2026-12-29: merged 83ffdfa (93f1241).** D12, the trees of Anno 117's work areas: **merged 83ffdfa.** D5 and D7: **merged 83ffdfa (b9933de, d8e49f8).**
+- [>] `ahead.rs`: the shaders of each game built behind the start page (117's sheep farm 8.1 s to 1.0 s at the first opening); main's yes for `mod ahead;` given 2026-12-29, with three conditions (no slower first click, no memory that stays, said in the doc).
+- [ ] D13 (2026-12-29): the fields of Anno 117 that are drawn as a border (33 of 45 buildings with modules): findings first, then what is read from the game.
+- [ ] D14 (2026-12-29): your rows of `docs/shared/engine/hand-written-values.md`.
+- [ ] Assemble shows draw the model up to 22 times a picture ("Lifted off": 4), which doubles the sun shadow's time (shows' count, checks' measurement on heavy_06): mend in `renderer.rs` without a change of looks.
+
 
 ## shows
 
@@ -77,6 +83,11 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   says: text only, named by subject, a `README.md`, the answered ones gone, pictures out. Beside your other jobs, a file a commit;
   needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
 - [w] S13 (2026-12-28): sails that the wind pushes: why the clipper's lower sails and stern sail stay flat; the mend after DeepSeek's job 99. **Ready 2026-12-28: 601b13d, OK by checks, tests alone pass; merged when checks has tested all branches together. Picture: reports/screenshots/shows/clipper_sails_full_and_taken_in_1800.png.**
+- [x] S14 (2026-12-29): ships of Anno 117 set and take in their sails. **Merged f3ded6d (a80c77c); the game's waiting time is NOT FOUND (jobs 114, 118).** S15, the games' blueprints in the shows (dust, red hologram, glow, lamps): **merged 3ce4bf8 and cda2b7e.**
+- [ ] S16 (2026-12-29): a show flattens the clipper's sails (full under way without a show): why, and the mend.
+- [ ] S17 (2026-12-29): a production chain as a scene (user: "you just have to folow chains"), findings and plan first: files' `whole_chain`, drawing's fields, the film camera following the good.
+- [ ] 40 effects on people that do not come in the first minute (1800: 17 of 189; 117: 23 of 317, all in the dlc02 hippodrome).
+
 
 ## files
 
@@ -86,22 +97,22 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   `main`. NO mend: the user decides whether it stays as shipped. Handed in 2026-12-27, 20:20 (commit 1e32163: shipped so, no
   change of the program); waits for `checks` and the merge.
 
-- [ ] **F22 A GLB as Python writes it.** Goal: "Export GLB" writes the same model as the Python program; the window's tours only
+- [x] **F22 A GLB as Python writes it.** Goal: "Export GLB" writes the same model as the Python program; the window's tours only
   cancel that dialog, so nobody has proven a written file. Ten objects of each game (the ten of F17), without a window: meshes,
   materials, textures, animation tracks and node names compared part by part; what ours writes more or less on purpose is listed
   with its reason. Files: `rust/export`, yours. Not part of it: Blender's import. Check: the table in `app-and-tools.md`. To `checks`, `main`.
-- [ ] **F23 The list fills without the higher peak.** F21 made the list faster and the peak of memory in Anno 1800 higher (1,075 ->
+- [x] **F23 The list fills without the higher peak.** F21 made the list faster and the peak of memory in Anno 1800 higher (1,075 ->
   1,130 to 1,180 MB). Goal: the F21 times with the old peak, or the reason why not, in numbers. Then the next large part of the 1.5 s
   after the settings in Anno 117, if it lies in your files. Check: old and new in turns, three rounds, time and peak. To `checks`, `main`.
-- [ ] **F24 Typed game values in your files.** `docs/shared/engine/hand-written-values.md` lists them (section 2 of AGENTS.md). Goal:
+- [x] **F24 Typed game values in your files.** `docs/shared/engine/hand-written-values.md` lists them (section 2 of AGENTS.md). Goal:
   each one in `rust/files`, `rust/sound`, `rust/export` is read from the game's files or exe at run time, or reports NOT FOUND; the
   list gets shorter by them. One game at a time, with `apart save` and `compare` before and after. Not part of it: values of the
   shows. Check: the list before and after, tests of both games. To `checks`, `main`.
-- [ ] **F25 The quay of Anno 1800, the two rests.** The triangle of ground at cut corners, and the tiles beside certain streets that
+- [x] **F25 The quay of Anno 1800, the two rests.** The triangle of ground at cut corners, and the tiles beside certain streets that
   should carry other pictures (job 85, confirmed with the turn against the clock). Read what is missing yourself in today's exe;
   hand a read over to the main chat only when it is more than a few minutes. Needs pictures: collect them into one queued job. To
   `checks`, `shows` (the quay in shows), `main`.
-- [ ] **F26 Your docs and notes, sorted (user, 2026-12-28: "make sure every notes and all docs are polished and orginized").**
+- [x] **F26 Your docs and notes, sorted (user, 2026-12-28: "make sure every notes and all docs are polished and orginized").**
   Goal: a reader finds in each of your docs what holds today without reading it whole. In each file of `docs/` that your jobs wrote
   into: a contents list at the top that matches the headings; "Open issues" first and only what is open; one date form
   (2026-12-28); what a later entry replaced says so at its place (never deleted, section 3); no "above", "below", "next entry".
@@ -114,6 +125,10 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 - [x] F32 (2026-12-28): every mounted file is asked for the list and the sounds of its timeline. F33: a building's work area (tiles in its radius) and the trees its data names, both games. **Done 2026-12-28: F32, F33 merged df24e17.**
 - [x] F34 (2026-12-28): the game's build menu as a tree from the game data (region, tier, category, buildings, icons), each game apart. **Done 2026-12-28: merged df24e17.**
 - [x] F35 (2026-12-28): findings first: can the placed buildings and modules be read from a savegame of each game (the shipped ones first, then the player's own, read only, never changed), as `Layouts` gives them from stamps. **Done 2026-12-28: merged d4ad570 (33 saves read, none changed).**
+- [x] F42, F43 (slanted grid; at work and at rest, both games), F44 (chain counts, `whole_chain`), F45 first part (Anno 2070's archives in Rust; **second part waits for the user's Anno 2070**), F46 (maps as XML for Blender, all 447), the "may this module stand here" call, `about` with the studio's definitions: **merged 2026-12-29, up to 26e5987.** F22 to F26: done and merged earlier (files, 2026-12-29).
+- [w] F47 (work area's productivity, bbb8808), F48 (extra goods and power in the chains, 1800, 1c787c1), F49 (the add-on's division by zero, 9b2314d), F50 (the 15 Python scripts under `tools/dev`, c0d0626): handed in 2026-12-29, with `checks`.
+- [?] Anno 117's silos in a chain need a read above `0x1478ed000` of the Anno 117 exe (how a BuildingBuff's ProductivityUpgrade and AdditionalOutput reach the farm): the user decides whether that part may be read.
+
 
 ## window
 
@@ -133,6 +148,8 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 - [x] W15 (2026-12-28): a switch "with its fields and modules", greyed with a hint where no layout is shipped; never waits on the window's thread. **Done 2026-12-28: merged b32ff35, connected by W18 (ea2ce4d).**
 - [x] W16 (2026-12-28): the game's build menu as a second way to browse; waits for files' F34. **Done 2026-12-28: merged d3f0960; the icon bar with the chain graph is being built.**
 - [>] W17 (2026-12-28): the game's time bar: a one-step button, the time of day as a clock one can set, and a day that runs by itself at the game's pace. **2026-12-28: the one-step button merged b32ff35; the clock and the running day wait for drawing's D10; the speeds for files' reader b603d1e.**
+- [x] W20 (2026-12-29): View > "Lay out its modules". **Merged f077f0e (97360c6) and 1f5ac17 (68e039b).** Second part (slanted pieces of 117, the games' grid while laying, touching) and W17's clock: on main's state as one hand-in, asked 2026-12-29, 01:30.
+
 
 ## checks
 
@@ -149,6 +166,9 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   No decoded fact is reworded, no file moved or renamed (others point at the paths). Your `notes` folder as section 7 of AGENTS.md
   says: text only, named by subject, a `README.md`, the answered ones gone, pictures out. Beside your other jobs, a file a commit;
   needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
+- [x] C7 (2026-12-29): no show leaves memory behind (every show three times, the volcano twelve; a loss under about 10 MB a show would not be seen). C8: the speed table of the shows at 4K. **Merged with 1f950d3.**
+- [ ] C10: the hour-long run, on the merged build that becomes v0.0.17.
+
 
 ## Main (the lead)
 
