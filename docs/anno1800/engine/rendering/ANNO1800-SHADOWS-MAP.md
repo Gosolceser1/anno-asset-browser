@@ -1,5 +1,26 @@
 # Anno 1800 shadows map
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [Summary](#summary)
+- [Globals](#globals)
+- [Renderer 0x18 (SDSM)](#renderer-0x18-sdsm)
+- [CShadowManager functions](#cshadowmanager-functions)
+- [Partition count](#partition-count)
+- [CPU builder 141ea1380 (default path)](#cpu-builder-141ea1380-default-path)
+- [GPU SDSM path](#gpu-sdsm-path)
+- [Light view, atlas, viewport](#light-view-atlas-viewport)
+- [Render target](#render-target)
+- [Caster passes](#caster-passes)
+- [Sampling (functions_shadow.fxh:36-123)](#sampling-functions_shadowfxh36-123)
+- [Constants](#constants)
+- [Pipeline order](#pipeline-order)
+- [Corrections and open](#corrections-and-open)
+- [Merged from ANNO1800-SHADOWS-MAP.md (organised by data path; verbatim, leads per AGENTS.md 3)](#merged-from-anno1800-shadows-mapmd-organised-by-data-path-verbatim-leads-per-agentsmd-3)
+- [cbShadowPartition register discovery (2026-12-17)](#cbshadowpartition-register-discovery-2026-12-17)
+<!-- contents: end -->
+
 Subsystem map for the Anno 1800 shadow pipeline (CShadowManager, SDSM renderer, CPU TSM builder, caster passes,
 sampling, constants). Facts migrated from the old docs are leads per AGENTS.md section 3: each line keeps its old
 evidence label and source; confirm in Anno1800.exe and the shipped files before implementing. Contradictions between

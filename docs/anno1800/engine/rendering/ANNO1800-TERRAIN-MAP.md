@@ -12,6 +12,7 @@
 - [7. Open items (work order)](#7-open-items-work-order)
 - [8. Migrated leads from Old docs (Anno 1800, unconfirmed)](#8-migrated-leads-from-old-docs-anno-1800-unconfirmed)
 - [9. Height query and terrain adaption of placed objects (Anno 1800, job 38, 2026-12-27)](#9-height-query-and-terrain-adaption-of-placed-objects-anno-1800-job-38-2026-12-27)
+- [Ground decals: `Blocking/GroundDecalAsset` and `Street` `DecalMapping`/`DecalVariation` (job 80, 2026-12-27, installed Anno 1800 exe `short` + shipped files; PARTLY — exe runtime consumers still open)](#ground-decals-blockinggrounddecalasset-and-street-decalmappingdecalvariation-job-80-2026-12-27-installed-anno-1800-exe-short--shipped-files-partly--exe-runtime-consumers-still-open)
 <!-- contents: end -->
 
 Terrain system end to end: `rd3d.data` `Terrain` document → `rd3d::CTerrainIsland` → node tree and LOD → page resources

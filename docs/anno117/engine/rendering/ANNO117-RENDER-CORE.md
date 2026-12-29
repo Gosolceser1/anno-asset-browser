@@ -16,6 +16,7 @@
 - [10. MT_MATERIAL: CMaterialManager / CMaterialManagerFS, the 23 `.fxm` blueprints and how components/options reach shaders (job 114, 2026-12-27, installed exe + shipped files)](#10-mt_material-cmaterialmanager--cmaterialmanagerfs-the-23-fxm-blueprints-and-how-componentsoptions-reach-shaders-job-114-2026-12-27-installed-exe--shipped-files)
 - [11. MT_DECAL: CDecalManager, the DECAL config and render objects (job 93, 2026-12-27, installed exe + shipped data)](#11-mt_decal-cdecalmanager-the-decal-config-and-render-objects-job-93-2026-12-27-installed-exe--shipped-data)
 - [12. MT_LIGHT screen-space reflections (job 120, 2026-12-27, installed exe + shipped shader)](#12-mt_light-screen-space-reflections-job-120-2026-12-27-installed-exe--shipped-shader)
+- [13. Hand-over of a finished picture to the screen (v-sync, job 58, 2026-12-27, installed exe)](#13-hand-over-of-a-finished-picture-to-the-screen-v-sync-job-58-2026-12-27-installed-exe)
 - [14. Job 59 (2026-12-27): the time of a frame and the FPS limit (Anno 117, PROVEN in installed exe)](#14-job-59-2026-12-27-the-time-of-a-frame-and-the-fps-limit-anno-117-proven-in-installed-exe)
 <!-- contents: end -->
 

@@ -1,5 +1,18 @@
 # Anno 1800 ocean water: exe address index
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [1. Effect files (UTF-16 path strings in `.xtext`)](#1-effect-files-utf-16-path-strings-in-xtext)
+- [2. Render passes and phases](#2-render-passes-and-phases)
+- [3. Water manager, objects and globals](#3-water-manager-objects-and-globals)
+- [4. Functions](#4-functions)
+- [5. Constants the viewer reads live (`EngineConstant`)](#5-constants-the-viewer-reads-live-engineconstant)
+- [6. Shader constant blocks (by name in the shipped bytecode)](#6-shader-constant-blocks-by-name-in-the-shipped-bytecode)
+- [7. Open (no address yet)](#7-open-no-address-yet)
+- [8. Migrated findings (from Old docs)](#8-migrated-findings-from-old-docs)
+<!-- contents: end -->
+
 A one-page lookup for the ocean in `Anno1800.exe` (image base `0x140000000`; Binary Ninja may show
 `0x140001000+off` after its rebase display change — the value is the same). Use it when you already know what you are
 looking for; the evidence, the rules and the viewer status are in the companion map

@@ -35,6 +35,7 @@
 - [I. Which side of a building the sun lights (installed exe, 2026-12-27)](#i-which-side-of-a-building-the-sun-lights-installed-exe-2026-12-27)
 - [J. Scene settings object BACQ (type id 9), the active ambient document, and what the running game changes in it (installed Anno 1800 exe, 2026-12-27)](#j-scene-settings-object-bacq-type-id-9-the-active-ambient-document-and-what-the-running-game-changes-in-it-installed-anno-1800-exe-2026-12-27)
 - [K. 1800 Light singleton (factory id 8): sun, ambient, exposure, glow, environment cubes, cMtxEnvironmentRotation (job 17, 2026-12-27, installed exe + shipped data)](#k-1800-light-singleton-factory-id-8-sun-ambient-exposure-glow-environment-cubes-cmtxenvironmentrotation-job-17-2026-12-27-installed-exe--shipped-data)
+- [The step of the day (job 94, Anno 1800, 2026-12-28, installed exe raw `code`/`short`)](#the-step-of-the-day-job-94-anno-1800-2026-12-28-installed-exe-raw-codeshort)
 <!-- contents: end -->
 
 Map of the Anno 1800 lighting subsystem. Facts below were migrated from the Old docs (via work/engine/docs-migration/extract batches); each keeps its evidence label and src citation. Old-doc labels are leads until re-confirmed in Anno1800.exe and the shipped files (AGENTS.md 3). Sections are grouped by topic as extracted; overlapping facts from different source docs are kept side by side.
