@@ -79,7 +79,8 @@ impl States {
         let text = game.bytes(DATASETS)?;
         let names = types(&Node::read(&String::from_utf8_lossy(&text)));
         let number = |at: usize| {
-            numbered(places[at], &names, listed).ok_or_else(|| format!("NOT FOUND: the sequence {}", places[at]))
+            numbered(places[at], &names, listed)
+                .ok_or_else(|| format!("NOT FOUND: the sequence {}", places[at]))
         };
         Ok(Self { rests: number(0)?, works: number(1)?, builds: number(2)? })
     }
@@ -95,7 +96,8 @@ fn places(program: &Program) -> Option<[u32; 3]> {
     Some([all[0]?, all[1]?, all[2]?])
 }
 
-/// The names of `SequenceType` in their order: the exe counts them by their place, not by their `Id`.
+/// The names of `SequenceType` in their order: the exe counts them by their place, not by their
+/// `Id`.
 fn types(root: &Node) -> Vec<String> {
     let mut sets = Vec::new();
     crate::parts::gather(root, "dataset", &mut sets);
