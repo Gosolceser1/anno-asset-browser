@@ -176,6 +176,7 @@ fn shows(
     scene.holds_again(*kept, before.map(|own| own.marks).unwrap_or_default());
     scene.slice = *slice;
     scene.laying = plot.take();
+    scene.laying.iter_mut().for_each(Plot::stands_anew);
     opened(scene.opening.now);
     let begins = Instant::now();
     if show.is_none() && is_new && wishes.surprises {
@@ -458,6 +459,7 @@ fn shows(
                 scene.markers = ifo_lines::lines(&scene.ifo, scene.side, None); // one at a time
             }
             scene.told.take().into_iter().for_each(picked);
+            scene.lays_tiles();
             let laid = scene.laying.as_mut().and_then(Plot::news);
             laid.into_iter().for_each(|own| timed(Timed::Plot(own)));
             scene.piece.take().into_iter().for_each(|own| timed(Timed::About(own)));

@@ -403,6 +403,7 @@ pub fn view(
 ) -> Vec<Line> {
     let is = !picked.says.is_empty();
     let own = now.wishes;
+    let is_117 = now.on_show == Some(Which::Anno117);
     let grids = [
         ("Off", "G", None),
         ("As in the game", "", Some(Look::Game)),
@@ -413,7 +414,11 @@ pub fn view(
     let speeds = speeds::all(now.on_show).into_iter();
     let speeds =
         speeds.map(|(text, pace)| sees(&text, "", own.pace == pace, Sees::Pace(pace))).collect();
-    let grids = grids.map(|(text, key, look)| sees(text, key, own.grid == look, Sees::Grid(look)));
+    // Anno 1800 has no slanted grid. What is on can still be seen to be.
+    let has = |look| look != Some(Look::Slanted) || is_117 || own.grid == look;
+    let grids = grids.map(|(text, key, look)| {
+        only(has(look), sees(text, key, own.grid == look, Sees::Grid(look)))
+    });
     let mut grids = Vec::from(grids);
     if has_plot {
         grids.extend([Line::Rule, turns("Building plot", "", own.plot, Sees::Plot)]);

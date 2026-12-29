@@ -1,18 +1,24 @@
 //! The building plot: the user lays the modules of a building himself, on the tiles of the game,
 //! and sees the farm whole. What is laid is kept in a file of its own beside the settings; nothing
-//! goes into the game. The rules are those of `anno_files` (`footprints`, `placement`): the ground
-//! of each piece, how far it may be, and how many of a kind there may be.
-use std::cell::{Cell, OnceCell, RefCell};
+//! goes into the game. Whether a piece may stand somewhere says `anno_files::plot`, by the files and
+//! the numbers of each game. The tiles are the game's own build grid (`laid_grid`). OURS: the
+//! frames of what is laid and of the piece at the mouse with their colours (which ones the games
+//! give to a refused piece was not read), and in Anno 117 the line around what is near enough, for
+//! the grid of that game is as large around every building.
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use anno_files::build_grid::Around;
 use anno_files::footprints::{Ground, Rules};
 use anno_files::game::Which;
 use anno_files::layouts::Placed;
 use anno_files::modules::{Module, Owner};
 use anno_files::placement::{Placement, Reach};
+use anno_files::plot::{Plot as Allowed, Why, eighths};
 use anno_files::scene::Stand;
 
 use super::bars::Line as Row;
@@ -23,6 +29,7 @@ use super::part::{Kind as Shape, Part, Side};
 use super::popup::Line;
 use super::{News, State, is};
 use crate::ifo_lines::Colored;
+use crate::laid_grid;
 use crate::model::Model;
 use crate::plays::Picks;
 use crate::shelf::Shelf;
@@ -35,9 +42,8 @@ const PAUSE_MS: u32 = 700; // clicking on: the farm is built once for all of it
 const LIFT: f32 = 0.04; // metres over the ground, that the lines are seen on it
 const ABOVE: f32 = 0.08; // those of the pieces are over those of the tiles
 const HIGH: [f32; 3] = [ABOVE, 0.7, 1.4]; // the frame of the piece at the mouse: over the corn
-const AROUND: i64 = 12; // tiles that are shown where the game sets no radius
-/// Our own colours: the tiles, the building, what is laid, and the piece at the mouse.
-const TILES: [f32; 3] = [0.45, 0.48, 0.52];
+/// Our own colours: how far one may go, the building, what is laid, and the piece at the mouse.
+const RIM: [f32; 3] = [0.45, 0.48, 0.52];
 const HOUSE: [f32; 3] = [1.0, 0.85, 0.2];
 const LAID: [f32; 3] = [0.35, 0.75, 1.0];
 const MAY: [f32; 3] = [0.3, 1.0, 0.4];
@@ -46,8 +52,9 @@ const MAY_NOT: [f32; 3] = [1.0, 0.25, 0.2];
 const HOW: &str = "Left lays · Shift+drag lays many · Right takes away · R turns";
 const BORDER: &str = "the game draws its border: it has no tiles";
 const ADDED: &str = "the game adds it itself";
-const SLANTED: &str = "stands only on the slanted grid";
+const NEVER: &str = "the game lets it stand neither straight nor slanted";
 const UNSHIPPED: &str = "its model is not shipped";
+const LOOSE: &str = "touches neither the building nor a module that does; the game would refuse it";
 
 /// What the user does with it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -79,8 +86,6 @@ struct Kind {
     /// All of a group count together.
     group: usize,
     limit: Option<u32>,
-    /// None: it names no ground.
-    ground: Option<Ground>,
     /// Nothing else may stand where it does.
     blocks: bool,
     /// Why it cannot be laid here.
@@ -92,42 +97,28 @@ pub struct Site {
     pub which: Which,
     pub cfg: String,
     ground: Ground,
-    /// From the middle of the building to the crossings of the tiles, as the map has them.
-    off: [f64; 2],
     kinds: Vec<Kind>,
-    placement: Placement,
-    reach: Reach,
+    allowed: Allowed,
+    /// Whether nothing may stand on the building.
     blocks: bool,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Why {
-    TooFar,
-    Taken,
-    Full(u32),
-    /// It cannot be laid at all.
-    Never(&'static str),
-}
-
-impl Why {
-    fn text(self) -> String {
-        match self {
-            Self::TooFar => "Too far from the building".into(),
-            Self::Taken => "Something stands there".into(),
-            Self::Full(most) => format!("The game allows {most}"),
-            Self::Never(why) => format!("Cannot be laid: {why}"),
-        }
+fn text(why: Why) -> String {
+    match why {
+        Why::Taken(None) => "The building stands there".into(),
+        Why::Taken(Some(_)) => "Something stands there".into(),
+        Why::TooFar => "Too far from the building".into(),
+        Why::Loose => "It has to touch the building, or a module that does".into(),
+        Why::Full(most) => format!("The game allows {most}"),
+        Why::NotOnThisGrid => "The game does not let it stand turned so".into(),
+        Why::NoGround => "It names no ground of its own".into(),
+        Why::Unknown(what) => format!("Not known whether the game allows it: {what}"),
     }
 }
 
 /// The tile that a place lies in.
 fn tile([x, z]: [f64; 2]) -> [i64; 2] {
     [x.floor() as i64, z.floor() as i64]
-}
-
-/// Quarters of a turn, from radians.
-fn quarters(turn: f32) -> i32 {
-    ((turn / std::f32::consts::FRAC_PI_2).round() as i32).rem_euclid(4)
 }
 
 impl Site {
@@ -137,77 +128,25 @@ impl Site {
         let owner = shelf.modules()?.of(cfg).ok_or("it has no modules")?;
         let ground = Ground::read(cfg, game).ok_or("NOT FOUND: the ground that it takes")?;
         let (rules, placement) = (Rules::read(game)?, Placement::read(game)?);
-        let rule = rules.of(owner.guid);
+        let allowed = Allowed::new(game, owner, cfg, &rules, &placement)?;
         let mut kinds = Vec::new();
         for (group, (limit, all)) in owner.by_limit().into_iter().enumerate() {
             for own in all {
-                kinds.push(Kind::read(shelf, own, (group, limit), &rules));
+                kinds.push(Kind::read(shelf, own, (group, limit), (&rules, &allowed)));
             }
         }
         Ok(Self {
             which: game.which,
             cfg: cfg.into(),
-            off: ground.is_on_line.map(|own| if own { 0.0 } else { 0.5 }),
             ground,
-            reach: placement.reach(owner, rule, game),
-            blocks: rule.is_none_or(|own| own.blocks),
-            placement,
             kinds,
+            blocks: rules.of(owner.guid).is_none_or(|own| own.blocks),
+            allowed,
         })
     }
 
     fn kind(&self, guid: i64) -> Option<&Kind> {
         self.kinds.iter().find(|own| own.guid == guid)
-    }
-
-    fn on_map(&self, [x, z]: [f64; 2]) -> [f64; 2] {
-        [x + self.off[0], z + self.off[1]]
-    }
-
-    /// The tiles that a piece takes, on the map.
-    fn tiles(&self, ground: &Ground, place: [f64; 2]) -> Vec<[i64; 2]> {
-        let [x, z] = self.on_map(place);
-        ground.tiles.iter().map(|own| tile([own[0] + x, own[1] + z])).collect()
-    }
-
-    fn of_laid(&self, own: &Placed) -> Option<Vec<[i64; 2]>> {
-        let ground = self.kind(own.guid)?.ground.as_ref()?.turned(quarters(own.turn));
-        Some(self.tiles(&ground, [own.place[0].into(), own.place[2].into()]))
-    }
-
-    /// The nearest place where that ground lies on the tiles, seen from the building.
-    fn snaps(&self, ground: &Ground, at: [f64; 2]) -> [f64; 2] {
-        let at = self.on_map(at);
-        std::array::from_fn(|axis| {
-            let to =
-                if ground.is_on_line[axis] { at[axis].round() } else { at[axis].floor() + 0.5 };
-            to - self.off[axis]
-        })
-    }
-
-    /// Why the game would refuse that piece there beside what is *laid*.
-    fn refuses(&self, laid: &[Placed], kind: &Kind, place: [f64; 2], turn: i32) -> Option<Why> {
-        let ground = match (&kind.ground, kind.why_not) {
-            (Some(own), None) => own.turned(turn),
-            (_, why) => return Some(Why::Never(why.unwrap_or(BORDER))),
-        };
-        let own: BTreeSet<_> = self.tiles(&ground, place).into_iter().collect();
-        let is_on = |all: &[[i64; 2]]| all.iter().any(|one| own.contains(one));
-        let on_house = self.blocks && is_on(&self.tiles(&self.ground, [0.0; 2]));
-        let on_other = laid.iter().any(|one| {
-            let blocks = self.kind(one.guid).is_some_and(|own| own.blocks);
-            blocks && self.of_laid(one).is_some_and(|own| is_on(&own))
-        });
-        if on_house || on_other {
-            return Some(Why::Taken);
-        }
-        // None: the game asks for the harbour, and here is none; the bar says so.
-        if self.placement.is_near(self.reach, self.off, &ground, self.on_map(place)) == Some(false)
-        {
-            return Some(Why::TooFar);
-        }
-        let most = kind.limit?;
-        (self.many(laid, kind.group) >= most as usize).then_some(Why::Full(most))
     }
 
     /// How many of that group are laid.
@@ -216,69 +155,125 @@ impl Site {
         laid.iter().filter(is).count()
     }
 
-    /// The sides of all tiles as far as the radius goes, each once.
-    fn grid(&self, side: f64) -> Colored {
-        let (far, is_round) = match self.reach {
-            Reach::Tiles(own) => (own, true),
-            Reach::Free | Reach::SameHarbour => (AROUND, false),
-        };
-        let from = tile(self.off);
-        let mut sides = BTreeSet::new();
-        for x in from[0] - far - 1..=from[0] + far {
-            for z in from[1] - far - 1..=from[1] + far {
-                let away = (x as f64 + 0.5 - self.off[0]).hypot(z as f64 + 0.5 - self.off[1]);
-                if !is_round || away <= far as f64 {
-                    let [a, b, c, d] = [[x, z], [x + 1, z], [x, z + 1], [x + 1, z + 1]];
-                    sides.extend([(a, b), (a, c), (b, d), (c, d)]);
+    /// What a piece takes that lies there, on the map.
+    fn tiles(&self, own: &Placed) -> Vec<[[f64; 2]; 4]> {
+        let place = [own.place[0].into(), own.place[2].into()];
+        let mut all = self.allowed.tiles((own.guid, own.variation), place, eighths(own.turn));
+        for own in all.as_flattened_mut() {
+            *own = [0, 1].map(|axis| own[axis] + self.allowed.stands[axis]);
+        }
+        all
+    }
+
+    /// Tiles of the map where nothing can be built. One that a slanted piece takes in part is none.
+    fn taken(&self, laid: &[Placed]) -> BTreeSet<[i64; 2]> {
+        let stands = self.allowed.stands;
+        let own = |own: &[f64; 2]| tile([own[0] + stands[0], own[1] + stands[1]]);
+        let mut taken: BTreeSet<_> =
+            self.ground.tiles.iter().filter(|_| self.blocks).map(own).collect();
+        let mut quarters = BTreeMap::<[i64; 2], u8>::new();
+        for own in laid.iter().filter(|own| self.kind(own.guid).is_some_and(|own| own.blocks)) {
+            let is_slanted = eighths(own.turn) % 2 != 0;
+            for corners in self.tiles(own) {
+                let middle = [0, 1].map(|axis| (corners[0][axis] + corners[2][axis]) / 2.0);
+                if !is_slanted {
+                    taken.insert(tile(middle));
+                    continue;
+                }
+                // A step of the slanted grid lies half in each of two tiles, over their border.
+                let is_beside = (middle[0] - middle[0].round()).abs() < 0.25;
+                for by in [-0.25, 0.25] {
+                    let [x, z] = middle;
+                    let half = if is_beside { [x + by, z] } else { [x, z + by] };
+                    *quarters.entry(tile(half)).or_default() += 1;
                 }
             }
         }
-        let at = |own: [i64; 2]| {
-            let x = side * (own[0] as f64 - self.off[0]);
-            [x as f32, LIFT, (own[1] as f64 - self.off[1]) as f32]
+        taken.extend(quarters.into_iter().filter(|own| own.1 >= 4).map(|own| own.0));
+        taken
+    }
+
+    /// The game's grid around the building, in the picture, whose x is *side* times that of the map.
+    fn grid(&self, laid: &[Placed], side: f64, slanted: bool) -> laid_grid::Site {
+        let end = |axis: usize, pick: fn(f64, f64) -> f64| {
+            self.ground.outlines.iter().flatten().map(|own| own[axis]).reduce(pick).unwrap_or(0.0)
         };
-        (TILES, sides.into_iter().flat_map(|(a, b)| [at(a), at(b)]).collect())
+        let ends = [0, 1].map(|axis| [end(axis, f64::min), end(axis, f64::max)]);
+        let [x, z] = ends.map(|own| (own[0] + own[1]) / 2.0);
+        let is_turned = side < 0.0;
+        let column = |own: i64| if is_turned { -own - 1 } else { own };
+        let taken = self.taken(laid).into_iter().map(|[x, z]| [column(x) as i32, z as i32]);
+        let stands = self.allowed.stands;
+        laid_grid::Site {
+            middle: [side * x, z],
+            size: ends.map(|own| own[1] - own[0]),
+            start: [-side * stands[0], -stands[1]],
+            around: Around::Owner(match self.allowed.reach {
+                Reach::Tiles(own) => own as f64,
+                Reach::Free | Reach::SameHarbour => 0.0, // as the asset has it
+            }),
+            taken: taken.collect(),
+            slanted,
+        }
+    }
+
+    /// The line around all tiles that are near enough, where the game's grid does not show it.
+    fn rim(&self, side: f64) -> Colored {
+        let Reach::Tiles(far) = self.allowed.reach else { return (RIM, Vec::new()) };
+        if self.which != Which::Anno117 {
+            return (RIM, Vec::new());
+        }
+        let off = self.allowed.stands;
+        let is_in = |[x, z]: [i64; 2]| {
+            (x as f64 + 0.5 - off[0]).hypot(z as f64 + 0.5 - off[1]) <= far as f64
+        };
+        let at = |x: i64, z: i64| {
+            [(side * (x as f64 - off[0])) as f32, LIFT, (z as f64 - off[1]) as f32]
+        };
+        let mut lines = Vec::new();
+        for (x, z) in (-far - 2..far + 2).flat_map(|x| (-far - 2..far + 2).map(move |z| (x, z))) {
+            if is_in([x, z]) != is_in([x + 1, z]) {
+                lines.extend([at(x + 1, z), at(x + 1, z + 1)]);
+            }
+            if is_in([x, z]) != is_in([x, z + 1]) {
+                lines.extend([at(x, z + 1), at(x + 1, z + 1)]);
+            }
+        }
+        (RIM, lines)
     }
 }
 
 impl Kind {
+    fn piece(&self) -> (i64, usize) {
+        (self.guid, self.look)
+    }
+
     fn read(
         shelf: &Shelf,
         own: &Module,
         (group, limit): (usize, Option<u32>),
-        rules: &Rules,
+        (rules, allowed): (&Rules, &Allowed),
     ) -> Self {
         // The first look that is shipped. How the game picks one of several is not looked up.
         let look = own.looks.iter().position(|look| own.files.contains(look));
-        let file = look.map(|at| own.looks[at].clone()).unwrap_or_default();
-        let ground = own.folder.is_none().then(|| Ground::read(&file, &shelf.game)).flatten();
+        let piece = (own.guid, look.unwrap_or(0));
         let rule = rules.of(own.guid);
-        let is_slanted = rule.and_then(|own| own.grids).is_some_and(|own| !own[0]);
         let why_not = if own.is_added {
             Some(ADDED)
         } else if own.folder.is_some() {
             Some(BORDER)
         } else if look.is_none() {
             Some(UNSHIPPED)
-        } else if ground.is_none() {
+        } else if allowed.border(piece, [0.0; 2], 0).is_empty() {
             Some("its file names no ground")
         } else {
-            is_slanted.then_some(SLANTED)
+            (allowed.may_stand(piece) == [false; 2]).then_some(NEVER)
         };
         // What the list calls it; else what assets.xml does.
         let thing = shelf.catalogue.things.iter().find(|one| one.guids.contains(&own.guid));
         let name = thing.map_or(&own.name, |own| &own.name).clone();
         let blocks = rule.is_none_or(|own| own.blocks);
-        Self {
-            guid: own.guid,
-            name,
-            look: look.unwrap_or(0),
-            group,
-            limit,
-            ground,
-            blocks,
-            why_not,
-        }
+        Self { guid: own.guid, name, look: piece.1, group, limit, blocks, why_not }
     }
 }
 
@@ -293,152 +288,209 @@ pub struct Shown {
 pub struct Plot {
     site: Arc<Site>,
     laid: Vec<Placed>,
+    /// Of those the game would not keep: they hang on nothing.
+    loose: Vec<usize>,
     held: usize,
+    /// In eighths.
     turn: i32,
     over: Option<[f64; 2]>,
+    /// Where the piece at the mouse would lie, and why it may not. Kept: to ask takes a moment.
+    piece: Option<([f64; 2], Option<Why>)>,
     /// Shift and the left button are down: all on the way is laid.
     pub is_laying: bool,
     is_new: bool,
+    /// The grid of the game has to be laid anew.
+    is_grid_new: bool,
     said: String,
-    grid: OnceCell<Colored>,
 }
 
 impl Plot {
     pub fn new(site: Arc<Site>, laid: Vec<Placed>, held: usize) -> Self {
-        Self {
+        let mut own = Self {
             site,
             laid,
+            loose: Vec::new(),
             held,
             turn: 0,
             over: None,
+            piece: None,
             is_laying: false,
             is_new: true,
+            is_grid_new: true,
             said: String::new(),
-            grid: OnceCell::new(),
-        }
+        };
+        own.changed();
+        own.turns(0);
+        own
     }
 
     /// How far from the building a piece of the largest kind reaches that is laid beside it: so
     /// much has to be in the picture.
     pub fn room(&self) -> f64 {
-        let far = |own: &Ground| {
-            let all = own.outlines.iter().flatten().flatten();
+        let far = |own: &[Vec<[f64; 2]>]| {
+            let all = own.iter().flatten().flatten();
             all.fold(0.0_f64, |most, own| most.max(own.abs()))
         };
         let kinds = self.site.kinds.iter().filter(|own| own.why_not.is_none());
-        let most = kinds.filter_map(|own| own.ground.as_ref().map(far)).fold(0.0, f64::max);
-        far(&self.site.ground) + 2.0 * most
+        let kinds = kinds.map(|own| far(&self.site.allowed.border(own.piece(), [0.0; 2], 0)));
+        far(&self.site.ground.outlines) + 2.0 * kinds.fold(0.0, f64::max)
     }
 
-    /// The piece at the mouse: what it is, where it would lie, and why it may not.
-    fn piece(&self) -> Option<(&Kind, [f64; 2], Option<Why>)> {
-        let kind = self.site.kinds.get(self.held)?;
-        let ground = kind.ground.as_ref()?.turned(self.turn);
-        let place = self.site.snaps(&ground, self.over?);
-        Some((kind, place, self.site.refuses(&self.laid, kind, place, self.turn)))
+    fn held(&self) -> Option<&Kind> {
+        self.site.kinds.get(self.held)
+    }
+
+    /// Look again what the piece at the mouse is; whether that is another place than before.
+    fn looks(&mut self, is_same_else: bool) -> bool {
+        let site = &self.site;
+        let place = self.held().zip(self.over).and_then(|(kind, over)| {
+            Some((kind, site.allowed.snaps(kind.piece(), over, self.turn)?))
+        });
+        if is_same_else && place.as_ref().map(|own| own.1) == self.piece.map(|own| own.0) {
+            return false;
+        }
+        let refuses = |(kind, place): (&Kind, _)| {
+            (place, site.allowed.refuses(&self.laid, kind.piece(), place, self.turn))
+        };
+        self.piece = place.map(refuses);
+        true
+    }
+
+    /// Something was laid or taken away.
+    fn changed(&mut self) {
+        let hang = self.site.allowed.hanging(&self.laid);
+        let loose = hang.iter().enumerate().filter(|own| *own.1 == Some(false));
+        self.loose = loose.map(|own| own.0).collect();
+        (self.is_new, self.is_grid_new) = (true, true);
+        self.looks(false);
+    }
+
+    /// By that many eighths, or as many more as it takes until the game lets the piece stand so.
+    fn turns(&mut self, by: i32) {
+        let Some(kind) = self.held() else { return };
+        let may = self.site.allowed.may_stand(kind.piece());
+        let ways = (by..by + 8).map(|own| (self.turn + own).rem_euclid(8));
+        if let Some(turn) = ways.into_iter().find(|own| may[*own as usize % 2]) {
+            self.is_grid_new |= (turn - self.turn) % 2 != 0;
+            self.turn = turn;
+        }
+        self.looks(false);
     }
 
     /// The mouse is over that place, seen from the building; whether the picture changes.
     pub fn goes(&mut self, to: Option<[f64; 2]>) -> bool {
-        let before = self.piece().map(|own| own.1);
         self.over = to;
-        if self.is_laying {
-            return self.lays() || before != self.piece().map(|own| own.1);
-        }
-        before != self.piece().map(|own| own.1)
+        let is_new = self.looks(true);
+        self.is_laying && self.lays() || is_new
     }
 
     /// Lay the piece where the mouse is; whether the game would.
     pub fn lays(&mut self) -> bool {
-        let Some((kind, [x, z], None)) = self.piece() else { return false };
+        let (Some(kind), Some(([x, z], None))) = (self.held(), self.piece) else { return false };
         let own = Placed {
             guid: kind.guid,
             variation: kind.look,
             place: [x as f32, 0.0, z as f32],
-            turn: self.turn as f32 * std::f32::consts::FRAC_PI_2,
+            turn: self.turn as f32 * FRAC_PI_4,
         };
         self.laid.push(own);
-        self.is_new = true;
+        self.changed();
         true
     }
 
     /// Take away what lies under the mouse.
     pub fn takes(&mut self) {
-        let Some(at) = self.over.map(|own| tile(self.site.on_map(own))) else { return };
-        let is_there = |own: &Placed| self.site.of_laid(own).is_some_and(|own| own.contains(&at));
-        if let Some(own) = self.laid.iter().rposition(is_there) {
+        let own = self.over.and_then(|own| self.site.allowed.at(&self.laid, own));
+        if let Some(own) = own {
             self.laid.remove(own);
-            self.is_new = true;
+            self.changed();
         }
     }
 
     pub fn does(&mut self, own: Plots) {
         match own {
             Plots::Shown(_) => {}
-            Plots::Holds(own) => self.held = own,
-            Plots::Turns => self.turn = (self.turn + 1) % 4,
+            Plots::Holds(own) => {
+                self.held = own;
+                self.turns(0);
+            }
+            Plots::Turns => self.turns(1),
             Plots::Clears => {
-                self.is_new |= !self.laid.is_empty();
-                self.laid.clear();
+                if !self.laid.is_empty() {
+                    self.laid.clear();
+                    self.changed();
+                }
             }
         }
     }
 
+    /// The scene is another one: it has no grid yet.
+    pub fn stands_anew(&mut self) {
+        self.is_grid_new = true;
+    }
+
+    /// The grid of the game, when it has to be laid anew.
+    pub fn grid(&mut self, side: f64) -> Option<laid_grid::Site> {
+        let is_new = std::mem::take(&mut self.is_grid_new);
+        is_new.then(|| self.site.grid(&self.laid, side, self.turn % 2 != 0))
+    }
+
     /// What the window has to know, if that is something else than before.
     pub fn news(&mut self) -> Option<Shown> {
-        let why = self.piece().and_then(|own| own.2);
-        let says = why.map_or(String::new(), Why::text);
+        let says = match self.piece.and_then(|own| own.1) {
+            Some(why) => text(why),
+            None if !self.loose.is_empty() => format!("Red: {LOOSE}"),
+            None => String::new(),
+        };
         let is_new = std::mem::take(&mut self.is_new) || says != self.said;
         self.said.clone_from(&says);
         is_new.then(|| Shown { laid: self.laid.clone(), says })
     }
 
-    /// The outlines of a piece as it lies.
-    fn outline(ground: &Ground, [x, z]: [f64; 2], side: f64) -> Vec<[f32; 3]> {
-        let at = |own: &[f64; 2]| [(side * (own[0] + x)) as f32, ABOVE, (own[1] + z) as f32];
-        let one = |own: &Vec<[f64; 2]>| {
-            let next = own.iter().cycle().skip(1);
-            own.iter().zip(next).flat_map(|(a, b)| [at(a), at(b)]).collect::<Vec<_>>()
-        };
-        ground.outlines.iter().flat_map(one).collect()
-    }
-
     pub fn lines(&self, side: f64) -> Vec<Colored> {
         let site = &self.site;
-        let laid = self.laid.iter().filter_map(|own| {
-            let ground = site.kind(own.guid)?.ground.as_ref()?.turned(quarters(own.turn));
-            Some(Self::outline(&ground, [own.place[0].into(), own.place[2].into()], side))
-        });
-        let mut all = vec![
-            self.grid.get_or_init(|| site.grid(side)).clone(),
-            (HOUSE, Self::outline(&site.ground, [0.0; 2], side)),
-            (LAID, laid.flatten().collect()),
-        ];
-        if let Some((kind, place, why)) = self.piece()
-            && let Some(ground) = &kind.ground
-        {
+        let mut frames = [Vec::new(), Vec::new()];
+        for (at, own) in self.laid.iter().enumerate() {
+            let place = [own.place[0].into(), own.place[2].into()];
+            let border = site.allowed.border((own.guid, own.variation), place, eighths(own.turn));
+            frames[usize::from(self.loose.contains(&at))].extend(outline(&border, side));
+        }
+        let [laid, loose] = frames;
+        let house = outline(&site.ground.outlines, side);
+        let mut all = vec![site.rim(side), (HOUSE, house), (LAID, laid), (MAY_NOT, loose)];
+        if let (Some(kind), Some((place, why))) = (self.held(), self.piece) {
             let color = if why.is_none() { MAY } else { MAY_NOT };
-            let ground = ground.turned(self.turn);
-            let flat = Self::outline(&ground, place, side);
+            let flat = outline(&site.allowed.border(kind.piece(), place, self.turn), side);
             let raised = |high| flat.iter().map(move |&[x, _, z]| [x, high, z]);
             let mut lines: Vec<_> = HIGH.into_iter().flat_map(raised).collect();
             // And a post at each corner.
             for &[x, _, z] in flat.iter().step_by(2) {
                 lines.extend([[x, HIGH[0], z], [x, HIGH[2], z]]);
             }
-            // A cross in it: a thin line alone is hard to see on the ground.
-            for [x, z] in &ground.tiles {
-                let at = |a: f64, b: f64| {
-                    let across = side * (x + a + place[0]);
-                    [across as f32, ABOVE, (z + b + place[1]) as f32]
+            // A cross in each tile: a thin line alone is hard to see on the ground.
+            for corners in site.allowed.tiles(kind.piece(), place, self.turn) {
+                let at = |own: usize| {
+                    let (own, other) = (corners[own], corners[(own + 2) % 4]);
+                    let [x, z] = [0, 1].map(|axis| 0.9 * own[axis] + 0.1 * other[axis]);
+                    [(side * x) as f32, ABOVE, z as f32]
                 };
-                lines.extend([at(-0.4, -0.4), at(0.4, 0.4), at(-0.4, 0.4), at(0.4, -0.4)]);
+                lines.extend([at(0), at(2), at(1), at(3)]);
             }
             all.push((color, lines));
         }
         all.retain(|own| !own.1.is_empty());
         all
     }
+}
+
+/// The sides of a border as lines over the ground.
+fn outline(border: &[Vec<[f64; 2]>], side: f64) -> Vec<[f32; 3]> {
+    let at = |own: &[f64; 2]| [(side * own[0]) as f32, ABOVE, own[1] as f32];
+    let one = |own: &Vec<[f64; 2]>| {
+        let next = own.iter().cycle().skip(1);
+        own.iter().zip(next).flat_map(|(a, b)| [at(a), at(b)]).collect::<Vec<_>>()
+    };
+    border.iter().flat_map(one).collect()
 }
 
 /// What the user laid, by game and building.
@@ -449,7 +501,8 @@ fn file() -> Option<PathBuf> {
     Some(folder.join("layouts.txt"))
 }
 
-/// A line "[game] building", and under it one for each piece: number, look, x, z and quarters.
+/// A line "[game] building", and under it one for each piece: number, look, x, z and quarters of
+/// a turn; a slanted one has half a quarter.
 fn parsed(text: &str) -> Farms {
     let (mut all, mut whose) = (Farms::new(), None);
     for line in text.lines().map(str::trim) {
@@ -460,12 +513,12 @@ fn parsed(text: &str) -> Farms {
         let words: Vec<&str> = line.split_whitespace().collect();
         let (Some(whose), [guid, look, x, z, turn]) = (&whose, &words[..]) else { continue };
         let number = |own: &str| own.parse::<f32>().ok().filter(|own| own.is_finite());
-        let (Ok(guid), Ok(variation), Some(x), Some(z), Ok(turn)) =
-            (guid.parse(), look.parse(), number(x), number(z), turn.parse::<u8>())
+        let (Ok(guid), Ok(variation), Some(x), Some(z), Some(turn)) =
+            (guid.parse(), look.parse(), number(x), number(z), number(turn))
         else {
             continue;
         };
-        let turn = f32::from(turn % 4) * std::f32::consts::FRAC_PI_2;
+        let turn = eighths(turn * FRAC_PI_2) as f32 * FRAC_PI_4;
         let own = Placed { guid, variation, place: [x, 0.0, z], turn };
         all.entry(whose.clone()).or_default().push(own);
     }
@@ -477,7 +530,7 @@ fn written(all: &Farms) -> String {
     for ((game, cfg), laid) in all {
         text += &format!("[{game}] {cfg}\n");
         for own in laid {
-            let ([x, _, z], turn) = (own.place, quarters(own.turn));
+            let ([x, _, z], turn) = (own.place, f64::from(eighths(own.turn)) / 2.0);
             text += &format!("{} {} {x} {z} {turn}\n", own.guid, own.variation);
         }
     }
@@ -631,7 +684,7 @@ impl Laying {
         line.left += 8;
         let says = self.says.borrow();
         let harbour = "The game asks for its harbour too, which is not here";
-        let (text, color) = match (says.as_str(), site.reach) {
+        let (text, color) = match (says.as_str(), site.allowed.reach) {
             ("", Reach::SameHarbour) => (harbour, theme.soft),
             ("", _) => (HOW, theme.soft),
             (own, _) => (own, theme.text),
@@ -714,7 +767,7 @@ impl State {
             self.does(Does::Sees(Sees::Laid(true)));
         }
         self.tells_plot(Plots::Shown(Some(Box::new(plot))));
-        // Only in the picture: our own grid would lie across the tiles.
+        // Only in the picture: the user's own choice would lie across the grid of the game.
         let _ = self.tell.send(Told::Sees(Sees::Grid(None)));
         self.lay_out();
     }
@@ -798,7 +851,7 @@ mod tests {
 
     #[test]
     fn a_file_gives_back_what_was_laid() {
-        let turn = 3.0 * std::f32::consts::FRAC_PI_2;
+        let turn = 5.0 * FRAC_PI_4;
         let own = |guid, x| Placed { guid, variation: 2, place: [x, 0.0, -4.0], turn };
         let mut all = Farms::new();
         all.insert(whose(Which::Anno1800, "Data/A farm.cfg"), vec![own(7, 1.5), own(8, -3.0)]);
@@ -832,31 +885,44 @@ mod tests {
                 };
                 can += 1;
                 let mut plot = Plot::new(site.clone(), Vec::new(), held);
-                // On the building itself nothing may stand; a thousand tiles away only without a radius.
+                // On the building itself nothing may stand; a thousand tiles away nothing at all.
                 plot.goes(Some([0.1, 0.1]));
                 if site.blocks {
-                    assert_eq!(plot.piece().unwrap().2, Some(Why::Taken), "{cfg}");
+                    assert_eq!(plot.piece.unwrap().1, Some(Why::Taken(None)), "{cfg}");
                 }
                 plot.goes(Some([1000.2, 0.3]));
-                let is_far = plot.piece().unwrap().2 == Some(Why::TooFar);
-                assert_eq!(is_far, matches!(site.reach, Reach::Tiles(_)), "{cfg}");
+                let why = plot.piece.unwrap().1;
+                let is_known = match site.allowed.reach {
+                    Reach::Tiles(_) => why == Some(Why::TooFar),
+                    Reach::Free => matches!(why, Some(Why::Loose | Why::Unknown(_))),
+                    Reach::SameHarbour => why.is_none(),
+                };
+                assert!(is_known, "{cfg}: {why:?}");
                 // As many as go, in rows from one corner to the other; none lies on another.
                 let far = 24;
                 let clock = std::time::Instant::now();
-                for at in 0..(2 * far + 1) * (2 * far + 1) {
-                    let [x, z] = [at % (2 * far + 1) - far, at / (2 * far + 1) - far];
-                    plot.goes(Some([f64::from(x) + 0.25, f64::from(z) + 0.25]));
-                    plot.lays();
-                }
+                let goes = |plot: &mut Plot| {
+                    for at in 0..(2 * far + 1) * (2 * far + 1) {
+                        let [x, z] = [at % (2 * far + 1) - far, at / (2 * far + 1) - far];
+                        plot.goes(Some([f64::from(x) + 0.25, f64::from(z) + 0.25]));
+                        plot.lays();
+                    }
+                };
+                goes(&mut plot);
                 let each = clock.elapsed().as_secs_f64() * 1e3 / 2401.0;
-                let mut taken = BTreeSet::new();
-                let all = plot.laid.iter().flat_map(|own| site.of_laid(own).unwrap());
-                let (mut many, blocks) = (0, site.kinds[held].blocks);
-                all.for_each(|own| {
-                    many += 1;
-                    taken.insert(own);
-                });
-                assert!(!blocks || taken.len() == many, "{cfg}");
+                assert!(plot.loose.is_empty(), "{cfg}");
+                let taken = site.taken(&plot.laid).len();
+                let house = if site.blocks { site.ground.tiles.len() } else { 0 };
+                let many: usize = plot.laid.iter().map(|own| site.tiles(own).len()).sum();
+                let is_straight = plot.turn % 2 == 0;
+                assert!(!is_straight || !site.kinds[held].blocks || taken == house + many, "{cfg}");
+                // The other way, where the game has it.
+                let mut other = Plot::new(site.clone(), Vec::new(), held);
+                other.turns(1);
+                goes(&mut other);
+                println!("  turned by {}: {}", other.turn, other.laid.len());
+                let is_other = other.turn % 2 != plot.turn % 2;
+                assert_eq!(is_other, site.allowed.may_stand(site.kinds[held].piece()) == [true; 2]);
                 let kind = &site.kinds[held];
                 assert!(!plot.laid.is_empty(), "{cfg}: none can be laid");
                 assert!(kind.limit.is_none_or(|most| plot.laid.len() <= most as usize));
@@ -865,7 +931,7 @@ mod tests {
                     kind.name,
                     plot.laid.len(),
                     kind.limit,
-                    site.reach
+                    site.allowed.reach
                 );
             }
             println!("{}: {can} can, not: {cannot:?}", is(shelf.which()));

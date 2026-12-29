@@ -125,11 +125,19 @@ impl Scene {
         self.laying.as_mut().is_some_and(|own| own.goes(to))
     }
 
+    /// The grid of the game for what is laid now.
+    pub(super) fn lays_tiles(&mut self) {
+        if let Some(own) = self.laying.as_mut().and_then(|own| own.grid(self.side)) {
+            self.builds_on(Some(own));
+        }
+    }
+
     /// What the window wants of the tiles.
     pub(super) fn plots(&mut self, own: Plots) {
         match own {
             Plots::Shown(own) => {
                 self.laying = own.map(|own| *own);
+                self.builds_on(None); // `lays_tiles` goes on
                 if let Some(plot) = &self.laying {
                     let most = self.camera.radius / plot.room();
                     // As with the wheel: else it is framed anew when the row under it comes.
