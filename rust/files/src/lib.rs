@@ -192,6 +192,7 @@ pub mod whole_object_1800;
 pub mod wind;
 pub mod wind_pictures;
 pub mod whole_building;
+pub mod whole_chain;
 pub mod work_area;
 pub mod zeros;
 
