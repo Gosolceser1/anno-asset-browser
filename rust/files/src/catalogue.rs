@@ -8,6 +8,7 @@ use std::thread;
 
 use crate::assets::{self, Reading, Wanted};
 use crate::cfg::{Node, resolved};
+use crate::cloth::sails_1800::{self, Walks};
 use crate::destroyed_1800::{self, Destroyed, Said};
 use crate::facing::Facing;
 use crate::game::{Game, Which};
@@ -16,6 +17,7 @@ use crate::looks::{Look, Looks};
 use crate::noise_117::Noise;
 use crate::on_water;
 use crate::opens_117::{self, Opens};
+use crate::parts::gather;
 use crate::plans;
 use crate::program::Program;
 use crate::scenarios_1800;
@@ -112,6 +114,7 @@ pub struct Catalogue {
     opens_usual: Vec<i64>,
     /// The .cfg files of what the game puts on the water.
     on_water: HashSet<String>,
+    walks: HashMap<String, Walks>,
     /// The .cfg files that assets name, in the order of assets.xml, each with its assets.
     named: Vec<(String, Vec<i64>)>,
     /// Where each of them is in `named`.
@@ -150,6 +153,10 @@ struct Asset {
     struck: struck_117::Said,
     /// None: it does not say where it stands.
     on_water: Option<bool>,
+    /// Anno 1800: how it goes somewhere by itself. None: its asset does not say.
+    walks: Option<sails_1800::Said>,
+    /// The assets of its skins, which say nothing of how it goes.
+    skins: Vec<i64>,
 }
 
 /// Follow the names of *path* from child to child.
@@ -176,6 +183,13 @@ fn looks(node: &Node, has: impl Fn(&str) -> bool) -> Vec<String> {
     let list = ["values", "object", "variations"].iter().try_fold(node, |node, name| node.child(name));
     let items = list.into_iter().flat_map(|own| &own.children).filter(|own| own.name == "item");
     items.map(|own| Some(resolved("", own.value("filename"))).filter(|own| has(own)).unwrap_or_default()).collect()
+}
+
+/// Anno 1800: the assets of the skins that an asset names.
+fn skins(node: &Node) -> Vec<i64> {
+    let mut found = Vec::new();
+    gather(node, "skinassetguid", &mut found);
+    found.iter().filter_map(|own| own.text.trim().parse().ok()).collect()
 }
 
 /// Every look of every *thing*.
@@ -228,6 +242,14 @@ fn of_node(guid: i64, base: i64, node: &Node, game: &Game) -> Asset {
             Which::Anno117 => Said::default(),
         },
         on_water: on_water::of(node.child("values")),
+        walks: match game.which {
+            Which::Anno1800 => sails_1800::Said::of(node.child("values")),
+            Which::Anno117 => None,
+        },
+        skins: match game.which {
+            Which::Anno1800 => skins(node),
+            Which::Anno117 => Vec::new(),
+        },
         lasts: plans::LASTS.map(|tag| {
             let own = at(node, &["values", "mesh", &tag.to_lowercase()]).parse::<f64>();
             own.ok().map(|own| own / 1000.0)
@@ -268,6 +290,10 @@ impl Asset {
         self.destroyed.fills(&from.destroyed);
         self.struck.fills(&from.struck);
         self.on_water = self.on_water.or(from.on_water);
+        goes_as(&mut self.walks, from.walks.as_ref());
+        if self.skins.is_empty() {
+            self.skins.clone_from(&from.skins);
+        }
         self.lasts = [0, 1].map(|at| self.lasts[at].or(from.lasts[at]));
     }
 }
@@ -300,6 +326,10 @@ fn inherit(assets: &mut [Asset]) {
             own.destroyed.fills(&from.destroyed);
             own.struck.fills(&from.struck);
             own.on_water = own.on_water.or(from.on_water);
+            goes_as(&mut own.walks, from.walks.as_ref());
+            if own.skins.is_empty() {
+                own.skins.clone_from(&from.skins);
+            }
             own.lasts = [0, 1].map(|at| own.lasts[at].or(from.lasts[at]));
             base = from.base;
         }
@@ -558,6 +588,41 @@ fn on_water(assets: &[Asset], templates: &Node) -> HashSet<String> {
     found.into_iter().filter_map(|(file, own)| own.then_some(file)).collect()
 }
 
+/// *own* says nothing of its own, or not all.
+fn goes_as(own: &mut Option<sails_1800::Said>, from: Option<&sails_1800::Said>) {
+    if let Some(from) = from {
+        own.get_or_insert_default().fills(from);
+    }
+}
+
+/// Anno 1800: how what goes somewhere by itself does it, by its file, as the first asset says that
+/// has it.
+fn walks(
+    assets: &[Asset],
+    templates: &Node,
+    properties: &Node,
+    sequences: &[(String, i64)],
+) -> HashMap<String, Walks> {
+    let numbers = sequences.iter().map(|(name, number)| (name.as_str(), *number)).collect();
+    let files: HashMap<i64, &[String]> =
+        assets.iter().map(|own| (own.guid, own.files.as_slice())).collect();
+    let (mut by_template, mut found) = (HashMap::new(), HashMap::new());
+    sails_1800::of_templates(templates, &mut by_template);
+    let usual = sails_1800::usual(properties);
+    for one in assets {
+        let mut said = one.walks.clone();
+        goes_as(&mut said, by_template.get(&one.template));
+        let Some(mut said) = said else { continue };
+        usual.iter().for_each(|own| said.fills(own));
+        let Some(own) = Walks::new(&said, &numbers) else { continue };
+        let skins = one.skins.iter().filter_map(|own| files.get(own)).copied().flatten();
+        for file in one.files.iter().chain(skins) {
+            found.entry(file.clone()).or_insert(own);
+        }
+    }
+    found
+}
+
 fn starts(assets: &[Asset], sequences: &[(String, i64)]) -> HashMap<String, i64> {
     let numbers: HashMap<&str, i64> = sequences.iter().map(|(name, number)| (name.as_str(), *number)).collect();
     let mut found = HashMap::new();
@@ -752,9 +817,14 @@ impl Catalogue {
                 Err(problem) => eprintln!("which sequences the objects open with: {problem}"),
             }
         }
-        let destroyed = match game.which {
-            Which::Anno1800 => destroyed(&assets, &nodes, &Node::read(&text(from.properties)?), game),
-            Which::Anno117 => HashMap::new(), // no asset of it names a file that is shipped
+        // Of Anno 117 no asset names a file that goes off, and its .cfg files say how it goes:
+        // `sails_117`.
+        let (destroyed, walks) = match game.which {
+            Which::Anno1800 => {
+                let usual = Node::read(&text(from.properties)?);
+                (destroyed(&assets, &nodes, &usual, game), walks(&assets, &nodes, &usual, &sequences))
+            }
+            Which::Anno117 => Default::default(),
         };
         let struck = match game.which {
             Which::Anno1800 => Struck::default(),
@@ -792,7 +862,7 @@ impl Catalogue {
             None => {}
         }
         let looks = all_looks(&things, &assets[..of_main]);
-        Ok(Self { names_told, scenarios_told, looks, plans, facing, on_water, lasts, things, others, owner: owner(game.which, &raw), sequences, shakes, falls, destroyed, struck, starts, opens, opens_usual, named: files, places })
+        Ok(Self { names_told, scenarios_told, looks, plans, facing, on_water, walks, lasts, things, others, owner: owner(game.which, &raw), sequences, shakes, falls, destroyed, struck, starts, opens, opens_usual, named: files, places })
     }
 
     /// The assets that show the file *cfg*, in the order of assets.xml.
@@ -823,6 +893,11 @@ impl Catalogue {
     /// Anno 1800: what goes off when the object with this .cfg is destroyed, as the first asset says that has some.
     pub fn destroyed(&self, cfg: &str) -> Option<&Destroyed> {
         self.destroyed.get(&cfg.to_lowercase())
+    }
+
+    /// Anno 1800: how the object with this .cfg goes somewhere by itself. None: it does not.
+    pub fn walks(&self, cfg: &str) -> Option<Walks> {
+        self.walks.get(&cfg.to_lowercase()).copied()
     }
 
     /// Whether the game puts the object with this .cfg on the water.
@@ -1104,7 +1179,7 @@ mod tests {
     fn asset(guid: i64, name: &str, template: &str, file: &str) -> Asset {
         let [name, template, text] = [name, template, ""].map(str::to_string);
         let [menu, icon, start] = [const { String::new() }; 3];
-        Asset { guid, base: -1, template, name, text, menu, icon, files: vec![file.into()], looks: Vec::new(), start, opens: Default::default(), fall: None, lasts: [None; 2], destroyed: Said::default(), struck: Default::default(), on_water: None }
+        Asset { guid, base: -1, template, name, text, menu, icon, files: vec![file.into()], looks: Vec::new(), start, opens: Default::default(), fall: None, lasts: [None; 2], destroyed: Said::default(), struck: Default::default(), on_water: None, walks: None, skins: Vec::new() }
     }
 
     #[test]

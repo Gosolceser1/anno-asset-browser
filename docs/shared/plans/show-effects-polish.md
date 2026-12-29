@@ -72,7 +72,6 @@ Only what is open in the Rust program on 2026-12-28; the older remarks "OPEN" fu
 
 - What the games ship and no show uses: the list in "What the games ship that no show uses"; the user chooses.
 - Cloth in motion on more objects of Anno 1800 (job S10); the whirlwind under 3 ms a picture (job S9).
-- Sails of a ship of Anno 1800 that sails: all bellied toward the bow, none when it stands still, as in the game (job S13).
 
 ## The director's rules, for every effect
 

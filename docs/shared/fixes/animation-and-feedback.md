@@ -115,6 +115,10 @@ User: the "Annoversary Rocket" (Anno 1800, asset 10293, `firework_platform_01.cf
   - Rules: count = the dummies of the DummyRoot group named MultiplyActorByDummyCount, else ActorCount. Place at StartDummyGroup_<index>, else DummyName, else the object origin; T(position) * Ry(-RotationY). The actor plays its DefaultState SequenceID; where that is none (-1, or 0 in 117) it plays the first sequence its loop's elements start.
   - Viewer choices where the engine rolls dice: every config spawns, the lower count is used, and the actor is list[index % n]. The object plays its Work loop when it has one.
   - INFERRED: element 9 m_Min/MaxScaleFactor is the actor's scale.
+  - CHECKED 2026-12-28, the six people of Anno 1800's `firework_platform_01.cfg`, which look large beside its barrels: the .fc
+    scales them by 0.5 and all six have it in our view (`people_are_as_large_as_their_order_says`), 0.22 to 0.32 high then. The
+    game's own table (`unit_scales.xml`, Inhabitants) makes people 1.3 times as large from near (15) and 2 times from far (60):
+    0.4 beside a platform that is 0.9 high with its flags. It stays as the game says; not compared with a picture of the game.
   - Actors resolve GUID -> CFG through the asset index. They are walked like child CFGs with their own sequence (walk(sequence=...), node extra annoSequence, part "sequence" -> _model_animation_clip).
   - Census: 1800 has 15,228 actors in 1,260 of 2,017 .fc files, 14,646 at a dummy; 117 has 16,482 in 775 of 1,292, 16,369 at a dummy. 1800 dam_construction_state_01.fc is malformed XML.
   - Then not done, decoded in the entries below: walks and the timed elements (now ported), the ".ifo dummy fallback" (the second resolver is a spline; 0 .ifo names in shipped data), and asset-group actors (they do not exist in shipped data: both AssetGroups lists are empty and 1800's 423 configs without GuidVariationList are all MainObject=1).

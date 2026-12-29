@@ -44,6 +44,9 @@ pub struct Picks {
     pub ground: i32,
     /// As the ruin that is left of it (`as_ruin`).
     pub is_ruin: bool,
+    /// What it played until this sequence was picked: a ship lets its sails out or takes them in
+    /// from there. None: nothing else was picked just now.
+    pub before: Option<Option<i64>>,
 }
 
 impl Picks {
@@ -167,7 +170,7 @@ impl Plays {
         moves: &mut impl FnMut(usize) -> bool,
         reads: &mut Reads,
     ) -> Self {
-        let picks = opening.picks;
+        let picks = Picks { before: None, ..opening.picks }; // the next choice begins anew
         let mut own = Self { picks, ..Self::default() };
         let (movers, any) = files(cfg, found, moves);
         let timed = with_mounted(movers, found, |_| true);

@@ -18,7 +18,7 @@ pub struct Bits {
     pub taken_in: u32,
     pub own_wind: u32,
     /// Of the first byte of a vertex's colour.
-    mark: u8,
+    pub(super) mark: u8,
 }
 
 impl Bits {
@@ -39,9 +39,14 @@ impl Bits {
 
     /// Whether a taken-in cloth of that *mesh* is gone: two of its vertices that lie apart are marked.
     pub fn has_line(&self, mesh: &rdm::Model) -> bool {
-        let Some(mesh) = mesh.meshes.first() else { return false };
+        self.line(mesh).is_some()
+    }
+
+    /// Those two.
+    pub fn line(&self, mesh: &rdm::Model) -> Option<[[f32; 3]; 2]> {
+        let mesh = mesh.meshes.first()?;
         let marked = mesh.colors.iter().zip(&mesh.positions).filter(|own| own.0[0] & self.mark != 0);
-        let ends: Vec<_> = marked.map(|own| own.1).take(2).collect();
-        matches!(ends[..], [one, other] if one != other)
+        let ends: Vec<_> = marked.map(|own| *own.1).take(2).collect();
+        <[[f32; 3]; 2]>::try_from(ends).ok().filter(|[one, other]| one != other)
     }
 }

@@ -28,17 +28,27 @@ fn bones(model: &mut Model, wind: [f64; 2], seconds: f64) -> Vec<Matrix> {
 /// Of each cloth where its corners are in the game after `STEPS` in a *wind* so *strong*, how much it faces that,
 /// 0 to 1, and its bone.
 fn blown(model: &mut Model, wind: [f64; 2], strong: f64) -> Vec<(Vec<[f64; 3]>, f64, Matrix)> {
+    blown_for(STEPS, model, wind, strong)
+}
+
+/// The same after so many *steps*.
+fn blown_for(
+    steps: usize,
+    model: &mut Model,
+    wind: [f64; 2],
+    strong: f64,
+) -> Vec<(Vec<[f64; 3]>, f64, Matrix)> {
     let Some(woven) = model.cloths.clone() else { return Vec::new() };
     let laid_so = Laid { each: model.each, numbers: &model.numbers, still: STILL, again: &[] };
     let Some((drawn, mut stepped)) = laid(woven, &laid_so, SIDE) else { return Vec::new() };
-    let bones = bones(model, wind, STEPS as f64 / 60.0);
+    let bones = bones(model, wind, steps as f64 / 60.0);
     let stands = |own: &Drawn| {
         let bone = bones.get(own.bone?)?;
         on_bone(&bone.map(|own| own as f32), SIDE)
     };
     let stands: Vec<_> = drawn.iter().map(stands).collect();
     let mut ready = Vec::new();
-    for _ in 0..STEPS {
+    for _ in 0..steps {
         ready = stepped.step(&Wanted {
             seconds: 1.0 / 60.0,
             wind: wind.map(|own| own * strong),
@@ -202,4 +212,121 @@ fn cloth_goes_where_the_wind_goes() {
         worst.sort_by(|one, other| one.0.total_cmp(&other.0));
         worst.iter().take(12).for_each(|own| println!("WORST {:.2} {}", own.0, own.1));
     }
+}
+
+/// The sails of ships of Anno 1800 under way: how far each bellies out of the shape in its file, in
+/// the weather from four sides (as before) and by itself; and that none is left where a ship stands
+/// that takes them in.
+#[test]
+#[ignore = "reads the installed Anno 1800 (ANNO_1800)"]
+fn the_sails_of_a_ship_under_way_are_full() {
+    let shelf = Shelf::read(Path::new(&std::env::var("ANNO_1800").unwrap())).unwrap();
+    // The battle cruiser goes by steam and has no cloth.
+    for (file, many) in [
+        ("data/cdlc04/graphics/vehicles/skinpack_ships_01/clipper/clipper.cfg", 15),
+        ("data/graphics/vehicle/frigate/frigate.cfg", 10),
+        ("data/graphics/vehicle/battle_cruiser/battle_cruiser.cfg", 0),
+    ] {
+        let walks = shelf.catalogue.walks(file).unwrap();
+        let under = |sequence| crate::plays::Picks { sequence, ..Default::default() };
+        let count = |model: &Model| model.cloths.as_ref().map_or(0, |own| own.pieces.len());
+        let stands = count(&shelf.model(file, under(None)).unwrap());
+        let mut goes = shelf.model(file, under(Some(walks.sequence))).unwrap();
+        let sails: Vec<bool> = goes
+            .cloths
+            .iter()
+            .flat_map(|own| &own.pieces)
+            .map(|own| own.says.blows_itself)
+            .collect();
+        println!("SAILS {file}: {stands} cloths stand, {} go, {walks:?}", sails.len());
+        // How far the middle of each lies from where it is in its file, and which way.
+        let far = |model: &mut Model, wind: [f64; 2]| -> Vec<([f64; 3], f64)> {
+            let own: Vec<_> = blown(model, wind, 1.0).into_iter().map(|own| own.0).collect();
+            let pieces = model.cloths.iter().flat_map(|own| &own.pieces);
+            let each = pieces.zip(own).map(|(piece, now)| {
+                let at = |corner: usize, axis: usize| {
+                    f64::from(model.numbers[(piece.first as usize + corner) * model.each + axis])
+                };
+                let ways: Vec<[f64; 3]> = now
+                    .iter()
+                    .enumerate()
+                    .map(|(corner, own)| {
+                        [
+                            own[0] - SIDE * at(corner, 0),
+                            own[1] - at(corner, 1),
+                            own[2] - at(corner, 2),
+                        ]
+                    })
+                    .collect();
+                let long = |own: &[f64; 3]| own.iter().map(|own| own * own).sum::<f64>().sqrt();
+                let most = ways.iter().copied().max_by(|a, b| long(a).total_cmp(&long(b)));
+                let most = most.unwrap_or_default();
+                (most, long(&most))
+            });
+            each.collect()
+        };
+        let full = far(&mut goes, [1.0, 0.0]);
+        let other = far(&mut goes, [0.0, 1.0]);
+        for own in goes.cloths.iter_mut().flat_map(|own| &mut own.pieces) {
+            own.says.blows_itself = false;
+        }
+        let sides = HEADINGS.map(|heading| {
+            let (z, x) = f64::to_radians(heading).sin_cos();
+            far(&mut goes, [x, z])
+        });
+        for (at, (way, long)) in full.iter().enumerate() {
+            let before = sides.each_ref().map(|own| own[at].1);
+            println!(
+                "SAILS   {at}: by itself {} {long:.3} m to {way:.2?}, in the weather {before:.3?}",
+                sails[at]
+            );
+            // Whatever the weather does.
+            assert!(!sails[at] || (long - other[at].1).abs() < 1e-3, "{file} {at}");
+        }
+        assert!(sails.iter().all(|own| *own), "{file}");
+        assert_eq!((stands, sails.len()), (0, many), "{file}");
+    }
+}
+
+/// The clipper comes to its place and goes again: how much of its sails is out, second by second.
+#[test]
+#[ignore = "reads the installed Anno 1800 (ANNO_1800)"]
+fn a_ship_takes_its_sails_in_and_lets_them_out() {
+    let shelf = Shelf::read(Path::new(&std::env::var("ANNO_1800").unwrap())).unwrap();
+    let file = "data/cdlc04/graphics/vehicles/skinpack_ships_01/clipper/clipper.cfg";
+    let walks = Some(shelf.catalogue.walks(file).unwrap().sequence);
+    let turned = |sequence, before| {
+        let picks = crate::plays::Picks { sequence, before: Some(before), ..Default::default() };
+        shelf.model(file, picks).unwrap()
+    };
+    // The middle distance of the corners of each sail from its own middle, all sails together.
+    let wide = |model: &mut Model, seconds: f64| -> f64 {
+        let sails = blown_for((seconds * 60.0) as usize, model, [1.0, 0.0], 0.2);
+        assert_eq!(sails.len(), 15);
+        let each = sails.iter().map(|(own, ..)| {
+            let share = 1.0 / own.len() as f64;
+            let sum = own.iter().fold([0.0; 3], |sum, own| {
+                std::array::from_fn(|axis| sum[axis] + share * own[axis])
+            });
+            let far = |own: &[f64; 3]| (0..3).map(|at| (own[at] - sum[at]).powi(2)).sum::<f64>();
+            own.iter().map(|own| share * far(own).sqrt()).sum::<f64>()
+        });
+        each.sum()
+    };
+    let mut comes = turned(None, walks);
+    let mut goes = turned(walks, None);
+    assert!(comes.cloths.iter().flat_map(|own| &own.pieces).all(|own| !own.says.blows_itself));
+    let told = |model: &mut Model, all: &[f64]| -> Vec<f64> {
+        all.iter().map(|&own| wide(model, own)).collect()
+    };
+    let takes_in = told(&mut comes, &[4.5, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 9.0]);
+    let lets_out = told(&mut goes, &[0.02, 0.2, 0.4, 0.8, 1.2, 1.6, 3.0]);
+    println!("FURLS takes in {takes_in:.2?}, lets out {lets_out:.2?}");
+    // What is left at 8 s is a line along its spar, as when it begins to be let out.
+    assert!((takes_in[6] - lets_out[0]).abs() < 0.1 && takes_in[7] < 1e-3);
+    assert!(takes_in.windows(2).all(|own| own[0] > own[1]) && takes_in[0] > lets_out[3]);
+    assert!(lets_out.windows(2).take(5).all(|own| own[0] < own[1]));
+    // Nothing turns without a sequence before, nor when it asks for the same sails.
+    let same = turned(walks, walks);
+    assert!(same.cloths.iter().flat_map(|own| &own.pieces).all(|own| own.says.furls.is_none()));
 }

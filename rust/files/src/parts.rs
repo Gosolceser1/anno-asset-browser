@@ -14,7 +14,8 @@ use std::sync::Arc;
 
 use crate::audience::{self, Audience, Row};
 use crate::cfg::{Joint, Node, Place, product, resolved};
-use crate::cloth::{Sheet, sails_117};
+use crate::cloth::furling_1800::Furling;
+use crate::cloth::{Sheet, sails_117, sails_1800};
 use crate::emitter::{self, Emitter, Growth};
 use crate::game::{Game, Which};
 use crate::gate::{Gate, shaded};
@@ -39,6 +40,7 @@ const DEEPEST: usize = 8;
 /// Bit 0 of the flags of a prop (functions_prop.fxh UnpackAdaptTerrainHeight) and of UNEVENTERRAIN_TRANSFORM.
 const ON_GROUND: u32 = 1;
 const NO_SAILS: &str = "the bits that take in a sail, in the exe";
+const NO_FURLING: &str = "how long a sail takes to go in or out, in the exe";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -199,7 +201,7 @@ pub enum Unseen {
     PutAway,
     /// It hangs on a model that is not drawn.
     Hangs,
-    /// Anno 117: a sail that is taken in.
+    /// A sail that is taken in.
     TakenIn,
     /// An effect that is off now, or whose model is not drawn.
     Off,
@@ -453,7 +455,7 @@ struct Above {
     is_effect: bool,
     /// Another file of the same object holds the file.
     is_held: bool,
-    /// Anno 117: the draw flags that a FILE hands on (`sails_117`).
+    /// The draw flags that a FILE hands on (`sails_117`, `sails_1800`).
     flags: u32,
     /// A file above it, or its own, lets nothing throw a shadow.
     casts_none: bool,
@@ -669,7 +671,16 @@ impl Walk<'_> {
         // Only who asks for a ruin raises that bit. What is mounted on it has draw flags of its own (0x141ca65fe).
         let ruin = self.game.placed().map_or(0, |own| own.ruin);
         let is_ruin = self.wish_raised & ruin != 0;
-        let above = Above { place, ground, whole: whole(main), shows_all, is_ruin, ..Above::default() };
+        let flags = self.wish.play.flags;
+        let above = Above {
+            place,
+            ground,
+            whole: whole(main),
+            shows_all,
+            is_ruin,
+            flags,
+            ..Above::default()
+        };
         self.walk(&cfg, &above, 0);
         let own = self.found.all.len();
         for mount in self.around.mounts {
@@ -1119,7 +1130,10 @@ impl Walk<'_> {
             let mut below = here.below(entry, here.above, place);
             below.ground.carries |= follows;
             let sail = self.sail(below.flags);
-            if is_cloth && self.is_taken_in(sail, &mesh.0) {
+            let is_sail = is_cloth && self.game.which == Which::Anno1800;
+            let turns = self.wish.play.turns.filter(|_| is_sail);
+            let furls = turns.and_then(|after| self.furls(sail?, &mesh.0, after));
+            if furls.is_none() && is_cloth && self.is_taken_in(sail, &mesh.0) {
                 self.found.hidden += 1;
                 self.tells((number, entry), here, Unseen::TakenIn);
                 continue;
@@ -1130,7 +1144,7 @@ impl Walk<'_> {
                 let own = Sheet::of(&file.root, entry, &stands, raised, self.game.which);
                 let blows_itself =
                     own.is_let && sail.is_some_and(|(flags, bits)| flags & bits.own_wind != 0);
-                Rc::new(Sheet { blows_itself, ..own })
+                Rc::new(Sheet { blows_itself, furls, ..own })
             });
             let (materials, covers) =
                 match here.state.as_ref().is_some_and(|own| own.dims) && !is_cloth {
@@ -1199,10 +1213,14 @@ impl Walk<'_> {
 
     /// Those draw *flags* and what their bits mean; None: they say nothing of a sail.
     fn sail(&mut self, flags: u32) -> Option<(u32, sails_117::Bits)> {
-        if flags == 0 || !self.is_117() {
+        if flags == 0 {
             return None;
         }
-        let read = || sails_117::Bits::read(&Program::open(&self.game.exe()).ok()?);
+        let of_game = match self.game.which {
+            Which::Anno1800 => sails_1800::bits,
+            Which::Anno117 => sails_117::Bits::read,
+        };
+        let read = || of_game(&Program::open(&self.game.exe()).ok()?);
         let bits = *self.sails.get_or_insert_with(read);
         if bits.is_none() && !self.found.missing.iter().any(|own| own == NO_SAILS) {
             self.found.missing.push(NO_SAILS.into());
@@ -1216,6 +1234,27 @@ impl Walk<'_> {
         sail.is_some_and(|(flags, bits)| {
             flags & bits.taken_in != 0 && read().is_some_and(|own| bits.has_line(&own))
         })
+    }
+
+    /// How that cloth is let out now, or taken in *after* so many seconds; None: neither, or NOT
+    /// FOUND.
+    fn furls(
+        &mut self,
+        (flags, bits): (u32, sails_117::Bits),
+        mesh: &str,
+        after: f64,
+    ) -> Option<Furling> {
+        let after = (flags & bits.taken_in != 0).then_some(after);
+        if after.is_none() && flags & bits.own_wind == 0 {
+            return None;
+        }
+        let ends = bits.line(&rdm::read(&self.game.bytes(mesh).ok()?, false).ok()?)?;
+        let read = Program::open(&self.game.exe()).ok();
+        let own = read.and_then(|exe| Furling::new(ends, after, &exe));
+        if own.is_none() && !self.found.missing.iter().any(|own| own == NO_FURLING) {
+            self.found.missing.push(NO_FURLING.into());
+        }
+        own
     }
 
     /// The place of a MODEL, CLOTH or FILE entry (Kind::Prop stands for a FILE), and whether the ground decides its
