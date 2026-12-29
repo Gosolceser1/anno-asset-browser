@@ -420,6 +420,8 @@ and 2026-12-28: no step wrong; what they wrote was laid beside the table "The As
 
 | Copy archive name (`c1_card`) | "Copied: data22.rda" | SAME |
 
+| What was mended on 2026-12-27: "×8 (17)", the end of a long path, "Many matches: type more of the name, or select one.", the whole folder of a filter and name and folder of the game as hints, Space plays a sound (`w6_mended18`, `w6_mended117`, 48 steps each, 0 wrong, 2026-12-29) | each as written there; the sound in Anno 1800 only | SAME |
+
 NOT SEEN: what Ctrl+K lists (a tour only tells that the box would open: it asks for a hand on it); the wheel with Shift.
 
 ### Extract page, Tools and Output (parts 2 and 3)
@@ -976,7 +978,7 @@ Read side by side, nothing clicked. File counts are those that the installed gam
 - Play and Pause, the line to click and drag in, position and length, from the start again after the end, "German · Mono · 48 kHz · Vorbis", "No sound output",
   full volume, no loop and no volume control: SAME.
 - Space: Python's page has the keyboard at the Play button, so Space plays. In Rust Space is `Does::Play`, the pause of the 3D view: the sound does not play, and
-  the next object can open standing still. DIFFERS, a fault. Mended 2026-12-27, in the main chat's copy, tested by 983 tests (eight parts of the program together), not seen in the window: Space plays the sound.
+  the next object can open standing still. DIFFERS, a fault. Mended 2026-12-27, in the main chat's copy, tested by 983 tests (eight parts of the program together), seen in the window on 2026-12-29 (`w6_mended18`): Space plays the sound.
 - One that cannot be read: Python offers its bytes; Rust says "It cannot be played:" and the reason. DIFFERS, Rust says more.
 
 **A text** (`text_preview.py`, `text_page.py`, `text_find.py`; `desk/readable.rs`, `texts.rs`, `rich.rs`)
@@ -1193,7 +1195,7 @@ latter on purpose (`motions.rs`, first lines). Triangles and people are counted 
    "2 archive(s) failed the chain audit" (`budget` in `report.rs`).
 3. An extracted folder, Two extracted folders, Verify checksums: no line says whether all is well. Python ends with "clean: yes" or "clean: no".
    In Rust one has to see that no list follows, and the line at the foot says "Done" or "Ended with problems".
-   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: all three end with "clean: yes" or "clean: no" (right for clean and for changed folders from a terminal).
+   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, seen in the window (`e4_converting`, `t4_rest`, 2026-12-28): all three end with "clean: yes" or "clean: no" (right for clean and for changed folders from a terminal).
 4. An extracted folder: how many files the game has and how many are in the folder is not told; of a different file not its two sizes.
    Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: both numbers, both sizes, and "only the contents differ" where they are equal.
 5. Verify checksums: how many files the list names is not told.
@@ -1265,7 +1267,7 @@ mended is not told again.
 2. A thing that is found by its name brings all files in its folder and below, also those of other objects there; they stand under "Other files".
    Python adds only those whose name belongs to the thing (`asset_group_key`).
 3. The number behind a thing: Python "×3" (its .cfg files), Rust "(12)" (all files that open under it). Rust tells more; "×3" is gone.
-   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: both stand there.
+   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, seen in the window on 2026-12-29 (`w6_mended18`, `w6_mended117`) ("×8 (17)"): both stand there.
 4. A look that several things share does not say so: "variation 2 · also …".
    The looks and their order are data of each game: assets.xml, Values/Object/Variations/Item/Filename. Counted on 2026-12-27 with Python's
    index, shipped .cfg only (1800 / 117): assets with such a list 4830 / 2067, with several files 812 / 425; .cfg named by several assets
@@ -1276,12 +1278,12 @@ mended is not told again.
    numbers beside Python's: Anno 1800 3,438 the same, none other; Anno 117 1,875 the same, 48 only in Rust (12 assets; the 4 looked up have no list of their
    own but name another asset as their base).
 5. The button of a filter in force shortens a long folder, and nothing tells the whole of it; Python has it in the tooltip.
-   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: the hint has the whole value.
+   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, seen in the window on 2026-12-29 (`w6_mended18`, `w6_mended117`): the hint has the whole value.
 6. Python's tooltip of "Sections" is about the files under one row, Rust's about sections; Rust's fits the name better.
 7. With "File paths" on, a path that is too long shows its start and "…"; Python shows its end, where the name of the file is.
-   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: the end is shown.
+   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, seen in the window on 2026-12-29 (`w6_mended18`, `w6_mended117`): the end is shown.
 8. With more than 1,000 hits no word tells why nothing opens; Python said "type more of the name, or select one".
-   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: the same words.
+   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, seen in the window on 2026-12-29 (`w6_mended18`, `w6_mended117`): the same words.
 9. "Extract selected (N)" counts files, not rows. That is what is extracted: better so.
 10. **The same row many times** (the user, 2026-12-27: "multiple copys of assets"). Counted by the main chat on the whole list: two thirds of all
     rows read exactly like another row (Anno 117: 85,538 of 124,824; Anno 1800: 61,655 of 93,907). Nearly all were the map tiles of the islands:
@@ -1413,7 +1415,7 @@ own), the menu Sound (3D view).
    texconv makes a flat picture of them. In Anno 1800 that is about 30 of 160,000 (table in `ANNO1800-MGR-TextureManager.md`); not counted
    for Anno 117. **Window chat, 2026-12-27: point 4 of the open list: taken by the archives chat (mail of 15:14, `rust/export/src/images.rs`).**
 6. A sound file: the button Play has the keyboard at once in Python, so Space plays. In Rust one presses Tab until the ring is on it.
-   Mended 2026-12-27, in the main chat's copy, tested by 983 tests (eight parts of the program together), not seen in the window: Space plays the sound that is open.
+   Mended 2026-12-27, in the main chat's copy, tested by 983 tests (eight parts of the program together), seen in the window on 2026-12-29 (`w6_mended18`, Anno 1800): Space plays the sound that is open.
 
 ### Extract
 
@@ -1549,7 +1551,7 @@ of the pictures; of the other four the look in Blender.
 | At the end | stops; Play begins again | the same | SAME |
 | No sound output | "No sound output" | the same | SAME |
 | It cannot be read | the page without a preview | "It cannot be played: …" | DIFFERS on purpose |
-| Space | plays | after Tab; mended, see 6 | SAME, not seen in the window |
+| Space | plays | after Tab; mended, see 6 | SAME, seen on 2026-12-29 |
 | Export | the .wem as it is, by Extract | the same; neither writes a WAV | SAME |
 
 ### What an extraction leaves on the disk
@@ -1847,10 +1849,10 @@ By reading, and by a script that looked for each text of a Python tooltip in `ru
    Rust itself says went wrong, not Python's four kinds of lines.
 3. **The hint of a filter that is on** lacks its value: Python "{the whole folder or archive}" and below it "Click to show everything again.", Rust only the
    second line. The button itself shows only the last folders in both.
-   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: the value stands in the hint.
+   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, seen in the window on 2026-12-29 (`w6_mended18`, `w6_mended117`): the value stands in the hint.
 4. **The hint of the choice of the game:** Python tells the name and the folder of the game once one was chosen there, Rust always "Game shown. Another
    folder: ☰ > Games and programs". Two folders of one game have the folder's name in the list in Rust.
-   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, not seen in the window: the hint has name and folder.
+   Mended 2026-12-27, in the main chat's copy, tested by 359 tests of the window and 281 of the files part, seen in the window on 2026-12-29 (`w6_mended18`, `w6_mended117`): the hint has name and folder.
 5. **A hint goes when the mouse moves onto it** in Rust (it lets the mouse through, `NOT_ACTIVE`); in Python it stays while the mouse is on it. **Written 2026-12-27 by the window chat (its hand-in one, 392 tests; not seen with a real mouse, a tour has none): the hint takes the mouse, stays while it is on it, goes 150 ms after it left both, and at a click.**
 6. **Words** ("Hints, word for word"): seven hints say it in other words.
 
