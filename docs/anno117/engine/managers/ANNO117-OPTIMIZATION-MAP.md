@@ -1036,6 +1036,11 @@ confirmed 2026-12-28 by `files`, read again in today's exe: in (a) 0x1424ce3e0 a
 
 #### 3.4.3 Job 107 (Anno 117): which sequence a production building plays in which state (2026-12-28, installed `Anno117.exe` raw `short`/`code` verified + subagent 107A, own checks 21:09-21:15)
 
+confirmed 2026-12-28 by `checks`, read again in today's exe: a factory does not work at a productivity of 0 or less (0x143725312 to
+0x14372531e); the chooser 0x143725930 asks for event 0x44 + working (0x143725c5a) and keeps or pauses as the asset says; the modules
+(0x14372644c to 0x143726561: one that works by itself is left out, one with its own feedback chooses itself). NOT read again: which
+sequence an event stands for (0x14497a740), the second loop, and all of (b).
+
 **Short answer.** Chain in one line: component tick `0x1433c55b0` → FeedbackController update `0x143723bf0` → pending
 countdown `0x143726370` apply, or flag `+0x3a` / cooldown expiry `0x1437253f0` re-evaluate → working test `0x143724df0`
 (`working = 1` iff it returns 0) → chooser `0x143725930(ctrl, working)` plans a Mesh packed sequence + feedback type →
