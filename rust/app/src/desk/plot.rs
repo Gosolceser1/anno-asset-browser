@@ -5,7 +5,7 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use anno_files::footprints::{Ground, Rules};
@@ -484,12 +484,38 @@ fn written(all: &Farms) -> String {
     text
 }
 
+/// All that was laid. *why*: the file is there and could not be read; then it is not written anew,
+/// or all that stands in it would be lost.
+#[derive(Default)]
+struct Kept {
+    farms: Farms,
+    why: Option<String>,
+}
+
+/// Nothing where there is no file yet. Err: there is one, and it cannot be read.
+fn read(file: Option<&Path>) -> Result<Farms, String> {
+    match file.map(fs::read_to_string) {
+        Some(Ok(text)) => Ok(parsed(&text)),
+        Some(Err(why)) if why.kind() != std::io::ErrorKind::NotFound => Err(why.to_string()),
+        _ => Ok(Farms::new()),
+    }
+}
+
 /// Do that with all that was laid; read from the file once.
-fn with_farms<T>(does: impl FnOnce(&mut Farms) -> T) -> T {
-    static KNOWN: Mutex<Option<Farms>> = Mutex::new(None);
+fn with_kept<T>(does: impl FnOnce(&mut Kept) -> T) -> T {
+    static KNOWN: Mutex<Option<Kept>> = Mutex::new(None);
     let mut known = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
-    let read = || parsed(&file().and_then(|own| fs::read_to_string(own).ok()).unwrap_or_default());
-    does(known.get_or_insert_with(read))
+    does(known.get_or_insert_with(|| match read(file().as_deref()) {
+        Ok(farms) => Kept { farms, why: None },
+        Err(why) => {
+            journal::tells(&format!("NOT READ: what was laid (layouts.txt): {why}"));
+            Kept { why: Some(why), ..Kept::default() }
+        }
+    }))
+}
+
+fn with_farms<T>(does: impl FnOnce(&mut Farms) -> T) -> T {
+    with_kept(|own| does(&mut own.farms))
 }
 
 fn whose(which: Which, cfg: &str) -> (String, String) {
@@ -510,10 +536,20 @@ fn keeps(which: Which, cfg: &str, laid: &[Placed]) {
 
 /// The file is written beside the old one and then takes its place.
 fn writes() -> Result<(), String> {
-    let Some(file) = file() else { return Ok(()) };
-    let (text, fresh) = (with_farms(|all| written(all)), file.with_extension("tmp"));
+    file().map_or(Ok(()), |file| with_kept(|own| writes_to(&file, own)))
+}
+
+fn writes_to(file: &Path, own: &mut Kept) -> Result<(), String> {
+    if own.why.is_some() {
+        // Perhaps it can be read by now. What was laid meanwhile goes over what stood there.
+        let mut all = read(Some(file))
+            .map_err(|why| format!("Not kept: layouts.txt is there but cannot be read: {why}"))?;
+        all.append(&mut own.farms);
+        (own.farms, own.why) = (all, None);
+    }
+    let fresh = file.with_extension("tmp");
     let done = file.parent().map_or(Ok(()), fs::create_dir_all);
-    let done = done.and_then(|()| fs::write(&fresh, text));
+    let done = done.and_then(|()| fs::write(&fresh, written(&own.farms)));
     let done = done.and_then(|()| fs::rename(&fresh, file));
     done.map_err(|why| format!("What was laid cannot be kept: {why}"))
 }
@@ -738,6 +774,27 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_not_written_over() {
+        let folder = std::env::temp_dir().join(format!("anno_layouts_{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("layouts.txt");
+        assert_eq!(read(Some(&file)), Ok(Farms::new())); // none yet
+        let strange = [b"[Anno 1800] a.cfg\n1 0 2 3 1\n".as_slice(), &[0xFF, 0xFE]].concat();
+        fs::write(&file, &strange).unwrap();
+        let why = read(Some(&file)).unwrap_err();
+        let one = |guid| vec![Placed { guid, variation: 0, place: [0.0; 3], turn: 0.0 }];
+        let farms = Farms::from([(("Anno 1800".into(), "b.cfg".into()), one(7))]);
+        let mut own = Kept { farms, why: Some(why) };
+        assert!(writes_to(&file, &mut own).is_err());
+        assert_eq!(fs::read(&file).unwrap(), strange);
+        // It can be read again: what stood there and what was laid meanwhile are both kept.
+        fs::write(&file, &strange[..strange.len() - 2]).unwrap();
+        writes_to(&file, &mut own).unwrap();
+        assert_eq!(read(Some(&file)).unwrap().len(), 2);
+        fs::remove_dir_all(folder).unwrap();
+    }
 
     #[test]
     fn a_file_gives_back_what_was_laid() {
