@@ -5463,6 +5463,19 @@ pass p1 {
 
 ## Job 214 — Anno 117: how the plants stand inside a field that the player draws (installed `Anno117.exe`, build 390; exe and shipped files read 2026-12-30; subagent 214A, raw `both about`/`117 short`/`117 code`/`117 bytes`/`117 callers` + shipped `assets.xml`, field module cfgs, `.rdm`, fence cfgs; no game frame, nothing at or above `0x1478ed000` read)
 
+
+> **Read again by checks, 2026-12-30, in today's `Anno117.exe` (`short`): confirmed** for the plants themselves, all that `fields/pieces.rs`
+> builds on: first the slanted edges, row by row, then the tiles, x outside and z inside (`0x142637776..0x1426377dd`); a tile that is not
+> whole is emptied before its piece is asked for, so that one without a piece stays bare (`0x142637a7b..b5a`); its turn is that of the
+> table less that of the file (`0x142637bbe..c22`); one of the list by `hash mod count`, and for whole rectangles the last of the k-th
+> with `1/k >= (hash mod 1000)/1000` (`0x142641fe0..0x1426422d6`); the largest worth, of equal ones the first by name, turned over only
+> when the field has no direction (`0x1426380f4..0x14263816c`); its look by the tile of the island, its turn by the tile of the field with
+> x + 1 (`0x1426381cb`, `0x142638286`, `0x1426383f9`); its middle (`0x1426385b4..c0`). No clock, no chance and no neighbour enters.
+>
+> NOT read again: the triangles' room and place (`0x1426389d0`), the names of the files (`0x142640ba0`), the whole of the fences (part 2),
+> the counts in the shipped files, and the dark strips between the plants: that they are the ground's own picture was measured in OUR
+> picture, so it stays INFERRED until somebody has looked at the game.
+
 **Target:** this section belongs in `docs/anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md`, under a heading `## Job 214`. Anno 117 only; no Anno 1800 rule is used.
 
 ### Short answer
