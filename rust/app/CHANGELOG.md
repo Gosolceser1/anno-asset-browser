@@ -11,6 +11,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- "Build on one ground" (Build menu page, and Scene menu), both games: what you choose in the list hangs on the mouse over the tiles of the game, green where it can stand, red where something stands. A click builds it, Shift+drag builds an even row, also slantwise, a right click takes one away. A building held a little over another goes to the nearest free place, and begins turned as in its game. The bar tells what ground the game wants under it.
+- Anno 117: in "Lay out its modules" you draw the fields of a farm as in the game: hold Shift, press beside the building and pull a rectangle. It stops at the game's number of tiles; plants and fences are laid at once.
+- Menu > Open from outside the game: a part file from anywhere, a modder's whole folder or its .zip opens as an object of the game does; the program finds out for which game it was made. The card says how many files it brings, how many are the game's and how many are found nowhere, and what the mod changes in the game's lists. "Back to the game as it is" ends it.
 - The viewer opens what modders make, in both games: a mod's folder or the .zip it was sent in (nothing is unpacked to the disk), with the game behind it. A mod's building has its number, its name and its place in the list, and what mods change in the game's lists counts everywhere. The game's files are only read.
 - The mods you have installed can be laid over the game, in the game's own order; what you switched off in the game stays off, and Anno 117's mod options count.
 - For mod authors, before publishing: what a mod names and nobody has, paths the game does not have, pictures without the .dds the game reads, models without a mesh or a material, files that nothing names.
@@ -32,6 +35,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - From a terminal, `--chain <number>` sets a whole production chain on the ground in the game's count: each building with its fields, in the order of the goods, a street between them, on the game's build grid.
 
 ### Fixed
+- A damaged part file (.cfg) is told as damaged, no longer as empty.
+- With a slow opening the tiles of "Lay out its modules" could go to the picture before and be lost.
 - Anno 117: fields of grapes and lavender that are laid slantwise show slantwise rows; until now their rows ran straight.
 - A farm laid in v0.0.17, where every piece had the first look, gets its looks when it is opened again; places and turns stay.
 - A search opens what a player builds: "Grain Farm" opens the farm, not an ornament with one piece of field.
@@ -42,6 +47,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The Animation box shows a sequence's true length.
 
 ### Changed
+- The ground under a woodcutter and every other building with a work area ends round, soft and a little torn; the grey outline of the radius is gone where that ground lies.
 - The shine of the sun, of lamps and of hair takes its numbers from the shaders the open game ships; nothing looks different, and after an update of a game the light follows its files.
 - A woodcutter opens seen from another side than before; in Anno 117 that is the shaded side, so its trees look darker at first.
 - Where the game ships no layout, the grey line "Fields and modules" names the way that works: "Lay out its modules".
@@ -51,9 +57,10 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Assemble shows take about 1 ms less a picture in 4K ("Whirlwind" 6.9 to 5.7 ms), with the same looks.
 
 ### Known problems
+- Build on one ground: ground, coast, slope, street and slot are not checked; too tall a building is let through under a gate; a wire box still hangs on the mouse instead of the building itself. An object from outside the game is not kept under Recent and cannot be a favorite.
 - Mods: a mod reads nothing outside its own folder or zip; what leads out is refused and named. A part file (.cfg) opened alone sees only its own folder: open the folder around it when its pictures lie beside. Anno 1800's .lnk files in mods are not followed. What mods change in Anno 1800's tooltips is not made. With many mods the first reading of Anno 1800's lists takes 5 to 8 seconds longer.
 - The style report takes half a minute to three minutes for a mod; it names the nearest picture of the game by numbers alone, which can be another kind of surface; none of the game's own buildings was judged as if it were a mod.
-- The ground in a work radius ends in straight steps along the tiles, not softly as a building's own plate does; it can take up to 128 MB of graphics memory. Not compared with the game itself.
+- The ground in a work radius: how wide its soft rim is, is ours (Anno 1800 paints its plates, Anno 117's fade is 0.2 m); Anno 117's loose grass is missing; it can take up to 128 MB of graphics memory. Not compared with the game itself.
 - Workers on the fields: the tractors, harvesters and fertilizer carts of Anno 1800 are not drawn; farms in a production chain and in the build mode have no workers yet.
 - A woodcutter's trees: nobody is seen felling yet, a falling tree makes no sound, and to which side a tree of Anno 117 falls is chance. After 30 minutes (Anno 1800) and 20 minutes (Anno 117) it begins again from the start.
 - The three silos of Anno 117 keep their first look (the rule is not decoded). Pathways laid before stay straight. What the neighbours do when a piece is taken away is not built.
