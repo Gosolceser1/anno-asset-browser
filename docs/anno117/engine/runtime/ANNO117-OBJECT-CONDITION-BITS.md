@@ -1713,7 +1713,7 @@ Variation = 0; N = skinLookCount(asset,skinSlot); if N == 0: return
 if force && BuildModeStartVariation != -1 && (u32)BuildModeStartVariation < N:
     Variation = BuildModeStartVariation
 else:
-    Variation = RNG15() %u N   # WRONG/incomplete, 2026-12-29 (Job 160): raw 0x14f907d2a add eax,[rdi+8Ch] then 0x14f907d32 div eax,esi -> Variation = (RNG15() + old) %u N, old = i[CBuildModeObject+0x8C] before store (0 on a fresh ctor: 0x1434fb0f4 zeroes qword +0x88); first draw = RNG15() % N, after a placement = (placed + RNG15()) % N
+    Variation = RNG15() %u N   # WRONG/incomplete, 2026-12-29 (Job 160): raw 0x14f907d2a add eax,[rdi+8Ch] then 0x14f907d32 div eax,esi -> Variation = (RNG15() + old) %u N, old = i[CBuildModeObject+0x8C] before store (0 on a fresh ctor: 0x1434fb0f4 zeroes qword +0x88); first draw = RNG15() % N, after a placement = (placed + RNG15()) % N -- this correction is itself WRONG, 2026-12-29 (checks): 0x14f907cf2 sets +0x8C to 0 just before, old is always 0, so RNG15() %u N is right
 b[obj+0x94] = 0
 RNG15 (0x155c6eeb0 via 0x144f4c270):
     state = dword [threadRandomBlock(0x144f5dc60) + 0x28]
@@ -2333,6 +2333,13 @@ Input: `arg1` = rotated rect `{int x0=u0 at +0, int z0=v0 at +4, int x1=u1 at +8
 
 ## Job 160 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers`/`files` + shipped 117 `assets.xml`/`templates.xml`/`properties.xml`/silo cfgs/`.fc`; own work): which look a silo gets
 
+> **Read again by `checks`, 2026-12-29, in today's `Anno117.exe` and the shipped files: the answer is right, its new formula is not.**
+> - confirmed 2026-12-29: a silo gets one of its two looks by chance. `0x1435088c0`, which goes by the tile, asks for `VariationControl` = 1, ByPlayer (`0x143508994`); a building that says
+>   nothing is Static (0) and has `BuildModeStartVariation` -1 (`properties.xml`), so `0x14f907c80` draws.
+> - **WRONG, 2026-12-29: "(RNG15() + old) % N".** `0x14f907cf2` sets `+0x8C` to 0 on the only way that leads to the draw, so what `0x14f907d2a` adds is always 0. The formula is that of
+>   job 141: `look = RNG15() % N`, the look before it plays no part, neither after a placement nor when the mode begins again. Step 3 below says the same; steps 4 and what follows from it do not hold.
+> - NOT read again: how the look gets from the preview to the building that stands, and the three assets themselves (that they say neither of the two tags).
+
 **Short answer.** The three two-look silos — **77954** `Module Silo Roman`, **77955** `Module Silo Roman Celtic`, **152268** `Module Silo Greco Roman`, all Template **`ProductionModuleSilo`** (`ModuleType AdditionalModule`) — are **Static** buildings, so their look is **chance, not the tile**: the tile-hash picker `0x1435088c0` returns early because their `VariationControl` is not `ByPlayer` (1), and the build-mode random chooser `0x14f907c80` draws look index 0 or 1 from the shared thread-local LCG at build-mode entry (`0x1434fce80` → `0x14f907c80(obj,1)` at `0x1434fcf4f`) and re-draws the next ghost after each placement (`0x143501570` → `0x14f907c80(obj,0)` at `0x143501ae6`). Nothing depends on the tile, the owner farm, the stored good or its fill.
 
 ### Why the tile hash does not apply
@@ -2402,7 +2409,7 @@ Viewer today: `rust/app/src/desk/plot.rs` keeps the first look of all modules; n
 
 ### Old-doc corrections (placed at the old lines)
 
-- `ANNO117-OBJECT-CONDITION-BITS.md` Job 141 formula lines 1623-1632, line 1585: **WRONG/incomplete, 2026-12-29 (Job 160):** the random path is **`Variation = (RNG15() + old) %u N`**, where `old = i[CBuildModeObject+0x8C]` before the store (`0x14f907d2a add eax,[rdi+8Ch]`; `0x14f907d32 div eax,esi`; `0x14f907d36` store), not `RNG15() %u N` alone. On a fresh build-mode object `old = 0` (ctor `0x1434fb090` zeroes qword `+0x88` at `0x1434fb0f4`), so the first draw equals `RNG15() % N`; after a placement/re-init the previous index is added mod N. The rest of Job 141 (ByPlayer tile hash, gates, preview/commit) stands confirmed 2026-12-29.
+- `ANNO117-OBJECT-CONDITION-BITS.md` Job 141 formula lines 1623-1632, line 1585: **WRONG/incomplete, 2026-12-29 (Job 160):** the random path is **`Variation = (RNG15() + old) %u N`**, where `old = i[CBuildModeObject+0x8C]` before the store (`0x14f907d2a add eax,[rdi+8Ch]`; `0x14f907d32 div eax,esi`; `0x14f907d36` store), not `RNG15() %u N` alone. On a fresh build-mode object `old = 0` (ctor `0x1434fb090` zeroes qword `+0x88` at `0x1434fb0f4`), so the first draw equals `RNG15() % N`; after a placement/re-init the previous index is added mod N. The rest of Job 141 (ByPlayer tile hash, gates, preview/commit) stands confirmed 2026-12-29. **WRONG, 2026-12-29 (checks): old is always 0 there (`0x14f907cf2`), job 141 was right.**
 - `ANNO117-OBJECT-CONDITION-BITS.md` "The looks of all modules" lines 1751 and 1758-1760: **answered 2026-12-29 (Job 160):** the 3 silos get look index 0 or 1 by **chance** from `0x14f907c80` (`RNG15() + old) % 2`, N = 2; they are `VariationControl Static` (0), so the tile hash `0x1435088c0` returns early; no dependence on tile, farm, stored good or fill; first look in the viewer should become a 50/50 choice at placement.
 
 ### UNKNOWN / not checked
