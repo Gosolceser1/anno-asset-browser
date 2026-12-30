@@ -77,14 +77,20 @@ impl Farm {
                 bare += field.covers.chunks(4).filter(|own| own.contains(&true)).count();
                 continue;
             };
-            directed += usize::from(module.is_directed);
-            let folder = Folder::new(rules, module.is_directed, &module.files);
+            let is_slant = field.is_diagonal && module.is_directed;
+            directed += usize::from(is_slant && module.diagonal.is_empty());
+            let files = if is_slant && !module.diagonal.is_empty() {
+                &module.diagonal
+            } else {
+                &module.files
+            };
+            let folder = Folder::new(rules, module.is_directed, files);
             let (found, left) = folder.laid(&field.covers, field.size[0], corner(own, field));
             bare += left;
             fields.drawn.push(parts(own, field));
             stands.extend(found.iter().map(|piece| {
                 let ([x, _, z], turn) = own.beside(&placed(field, piece));
-                stand(&module.files[piece.file], [x, z], turn)
+                stand(&files[piece.file], [x, z], turn)
             }));
         }
         let (mut bald, mut corners, mut open) = (0, 0, 0);
@@ -110,7 +116,10 @@ impl Farm {
         let lacks = [
             (unshipped, "modules without a file of their own"),
             (bare, "tiles of drawn fields that no piece fits on"),
-            (directed, "fields whose rows may run slantwise: here they never do"),
+            (
+                directed,
+                "fields laid slantwise whose pieces for that were NOT FOUND: their rows run straight",
+            ),
             (bald, "fences around pastures whose pieces nobody names"),
             (corners, "files of fences that are for corners or have other names"),
             (open, "stretches of a fence that no piece is short enough for"),
@@ -222,7 +231,55 @@ mod tests {
                 println!("{cfg}: {} objects, {:?}", own.stands.len(), own.lacks);
                 assert!(!own.lacks.iter().any(|own| own.contains("no piece")), "{cfg}");
             }
+            // The same with all of its rows laid slantwise.
+            for own in shelf.layouts.of(&shelf.game, owners, cfg).into_iter().take(1) {
+                let mut own = own.clone();
+                own.drawn.iter_mut().for_each(|own| own.is_diagonal = true);
+                let rules = Program::open(&shelf.game.exe()).and_then(|exe| Rules::read(&exe));
+                let slant = Farm::made(&own, owners, cfg, Some(rules));
+                assert!(
+                    !slant
+                        .lacks
+                        .iter()
+                        .any(|own| own.contains("no piece") || own.contains("slantwise")),
+                    "{cfg}"
+                );
+            }
         }
+        let modules: Vec<_> = owners
+            .all
+            .iter()
+            .flat_map(|own| &own.modules)
+            .filter(|own| own.folder.is_some())
+            .collect();
+        let none = modules.iter().filter(|own| own.files.is_empty()).count();
+        let slant: Vec<_> =
+            modules.iter().filter(|own| own.is_directed).map(|own| own.diagonal.len()).collect();
+        println!(
+            "{} drawn modules, {none} without a piece; pieces of those with a direction: {slant:?}",
+            modules.len()
+        );
+        println!(
+            "{} fences, {} without a piece",
+            owners.fences.len(),
+            owners.fences.values().filter(|own| own.is_empty()).count()
+        );
+        assert!(!slant.contains(&0));
+    }
+
+    #[test]
+    #[ignore = "needs the installed game: ANNO_1800"]
+    fn anno_1800_has_no_drawn_fields() {
+        let shelf = Shelf::read(std::env::var("ANNO_1800").unwrap().as_ref()).unwrap();
+        let owners = shelf.modules().unwrap();
+        assert!(owners.fences.is_empty());
+        assert!(
+            owners
+                .all
+                .iter()
+                .flat_map(|own| &own.modules)
+                .all(|own| !own.is_directed && own.diagonal.is_empty())
+        );
     }
 
     #[test]

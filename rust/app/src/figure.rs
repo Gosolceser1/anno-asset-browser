@@ -36,6 +36,7 @@ use crate::dyes::Dyes;
 use crate::fades::{self, Fade};
 use crate::fading::{self, Coming};
 use crate::flying::Flight;
+use crate::grove::Life;
 use crate::living::ON_BONES;
 use crate::model::{is_mirrored, plain};
 use crate::places;
@@ -319,6 +320,8 @@ struct Member {
     skeleton: Option<Skeleton>,
     /// Its broken pieces fly.
     flight: Option<Flight>,
+    /// It is a tree that falls and grows.
+    life: Option<Life>,
     rule: Rule,
     moves: Option<Moves>,
     hangs: Option<Hangs>,
@@ -958,6 +961,16 @@ impl Figure {
         own
     }
 
+    /// Which of the *parts* are trees that fall and grow.
+    pub fn live(&mut self, parts: &[Part], reads: &mut Reads, life: impl Fn(&Part) -> Option<Life>) {
+        for (member, part) in self.among.iter().zip(parts) {
+            let Some(life) = life(part) else { continue };
+            let Some(member) = member.filter(|own| self.members[*own].bones == 1) else { continue };
+            self.members[member].life = Some(life);
+            self.members[member].fades |= fading::can(&part.materials, reads.game, &mut reads.fades);
+        }
+    }
+
     /// How much of somebody is to be seen, 0 to 1.
     fn is_there(&self, role: &Role, seconds: f64) -> f64 {
         let day = self.hour.unwrap_or(Hour::plain(false)).day();
@@ -1034,7 +1047,9 @@ impl Figure {
         let role = own.role.and_then(|role| self.roles[role].as_ref());
         let there = role.map_or(1.0, |role| self.is_there(role, seconds(own.root)));
         let part = own.shown.filter(|_| own.fades).map_or(1.0, |own| own.color[3]);
-        Some(there * part).filter(|&own| own > 0.0 && own < 1.0)
+        let life = own.life.filter(|_| own.fades);
+        let life = life.map_or(1.0, |life| life.is_there(seconds(own.root)));
+        Some(there * part * life).filter(|&own| own > 0.0 && own < 1.0)
     }
 
     /// The triangles of those of `faded`, where the game mixes them; in the order of the mesh.
@@ -1452,6 +1467,7 @@ impl Figure {
             place,
             skeleton,
             flight,
+            life: None,
             rule,
             moves,
             hangs: None,
@@ -1772,7 +1788,8 @@ impl Figure {
             *is_shut = played.is_shut;
             let flight = own.flight.as_ref().map(|flight| flight.pose(played.plays[0].1));
             let left = before.map_or_else(Vec::new, |before| before.layers(begin + number));
-            poses.push(own.pose_after(&played.plays, left).or(flight));
+            let life = || Some(vec![own.life?.stands(played.plays[0].1)]);
+            poses.push(own.pose_after(&played.plays, left).or(flight).or_else(life));
         }
         let nows: Vec<f64> = members.iter().map(|own| seconds(own.root)).collect();
         let mut stands = vec![None; members.len()];
@@ -2028,6 +2045,7 @@ mod tests {
             place: UNMOVED,
             skeleton: None,
             flight: None,
+            life: None,
             rule: Rule::LIVE_117,
             moves: None,
             hangs: host.map(hangs),

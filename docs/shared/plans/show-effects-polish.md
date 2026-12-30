@@ -1193,7 +1193,9 @@ high pieces were. Smoke of a ruin is no fire of ours: "Burning down" keeps its o
   up to 22 rounds, 51 blocks; "Whirlwind" the same. The shadow does this in each part of its map, because nobody sorts what a show moves (`knows` in `render/src/renderer.rs`).
   Open, not built: hand each round only the triangles of the pieces that it draws. No look changes by that; the owner is `drawing`.
 - **The first plan after a new version stutters**: 0.9 s (Anno 1800) and 3.3 s (Anno 117) for one picture, once; the graphics driver makes a shader ready and keeps it. The next start had at
-  most 16 ms in Anno 1800, 101 ms in Anno 117. Open: make these shaders ready early, as `early_pictures.rs` does for others (`drawing`).
+  most 16 ms in Anno 1800, 101 ms in Anno 117. GONE, measured 2026-12-29 (`drawing`, tours `ahead_plan_1800` and `ahead_plan_117`, an empty store of the driver, no screen): since the shaders are built behind the
+  start page (`ahead.rs`, 2a0ccdc) no picture after the first click on "Planned, then built" takes more than 59 ms in either game, one run each. Drawing a plan behind the start page too was tried: 1 and 2 programs more,
+  nothing one sees, left out. Not measured: a click before the building ahead came to its end.
 - **Sails went flat in slow motion** (job S16, 2026-12-29; found by the main chat in the still of the clipper). Not the show and not the distance of the camera: in slow motion, which is ours, the cloth was
   stepped by the sliver of time of each picture. A particle is pushed by `way * seconds` in a step, but its edges are straightened as many times in a short step as in a long one
   (each pass by `ease ^ (ease_rate * seconds)`), so many tiny steps pull a sail flat. The clipper's 15 sails, how far they belly at 60 pictures a second: 0.38 m; at a tenth of the speed about half of it,

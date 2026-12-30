@@ -1330,7 +1330,10 @@ It makes no opening shorter. The same tour as for D2, on no screen; a compiler r
   Who clicks while it still builds (tour `ahead_hurry`, `pasture_wool` 6 s after the program began, an empty store): 9,613 ms now, 1,089 of it waiting for the thread to let go; 15,961 before.
   Closed while it builds (tour `ahead_shut`): it ends with code 0 within a second.
   Memory on the start page, nobody clicking, a known store (tour `ahead_idle`, working set at the end, MB, new and old program by turns): in a start that builds 601, 599, 594 against 556, 550, 554 before: about 45 MB
-  stay until the program ends (the driver keeps what it built). From the second start on, where it is left out: 527, 523, 528 against 556, 531, 554: nothing more. The first run of each row (744 against 1,096; 641 against 823) is
+  stay until the program ends. WHAT IS KNOWN OF THEM, measured 2026-12-29 step by step in a test (working set, two runs a game): it is taken once and does not grow. The first round of building adds 313 to 339 MB to the empty
+  test program, most of it while the scene is made; a second whole round adds 7 to 15, and squeezing our own heaps together gives back 0 to 5. So it is no leak, and nothing was found to free. INFERRED: the driver's own
+  compiler and store; the test does not separate them from what our reader of the game keeps. The memory promised to the program (private) does rise with a second round, by 84 to 225 MB; in the program there is at most
+  one round for each game in a run. From the second start on, where it is left out: 527, 523, 528 against 556, 531, 554: nothing more. The first run of each row (744 against 1,096; 641 against 823) is
   left out, it stands out in both programs. One Anno 1800 start page only; not measured: Anno 117's.
   **Found with it:** the store of this PC is full (1,025 MB, its limit), so the driver throws out what is oldest: the program before paid 8.5 to 9.2 s for `pasture_wool` in two of three runs with the usual store. Each test program of ours
   fills it too, so a measurement takes a store of its own (USERPROFILE to an empty folder with `AppData/Local/NVIDIA` in it).

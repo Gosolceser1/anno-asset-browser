@@ -258,7 +258,7 @@ Binary Ninja stopped answering mid-session, so this pass used the exe file and c
 | +0x40 | WayTime (time) |
 | +0x48 | AdditionalTreePropPercent (i32) |
 | +0x50 | AdditionalTreeProp (wide string) |
-| +0x58 | HideGrassInRange (u8) |
+| +0x58 | HideGrassInRange (u8) **[Job 179, confirmed 2026-12-29: reader `0x1422474a0` tag `0x14224776c`; consumer `0x140d61db0` sets terrain prop-grid mask `+0x1b8` over circle R<=30, ground-cover scatter skips visible share <0.33; 3 assets set 0; see "Job 179".]** |
 
 - FreeAreaType is an index into a 20-name table at `data_1452d1fb0`; "[NONE]" gives −1. An unknown name keeps the previous value.
 - **The parser has no clamp. InfluenceRadius is stored exactly as written in the XML.** The 30 cap exists only in the 16 code sites.

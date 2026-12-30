@@ -11,6 +11,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- Open a woodcutter with its work area, and the wood is at work. Anno 1800: about every half minute a tree falls over, lies there for some seconds and is cleared away; a new one grows in its place over minutes. Anno 117: a felled tree tilts, slowly at first, and fades beside its stump; six minutes later a small tree stands there and grows evenly over half an hour.
 - Pens, pastures and fields of a farm have different looks, by each game's own rule: 55 of 240 modules of Anno 1800 and the 12 pastures of Anno 117 ship several.
 - Anno 1800: Hacienda pathways and Docklands piers join by themselves into corners and crossings.
 - Anno 117: farms show their drawn fields, with fences and walls, for all 21 farms and pastures with a shipped arrangement. Fields of one building share their fence, as in the game.
@@ -24,6 +25,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - From a terminal, `--chain <number>` sets a whole production chain on the ground in the game's count: each building with its fields, in the order of the goods, a street between them, on the game's build grid.
 
 ### Fixed
+- Anno 117: fields of grapes and lavender that are laid slantwise show slantwise rows; until now their rows ran straight.
 - A farm laid in v0.0.17, where every piece had the first look, gets its looks when it is opened again; places and turns stay.
 - A search opens what a player builds: "Grain Farm" opens the farm, not an ornament with one piece of field.
 - "Export GLB…" and "Still picture (Blender)" of a farm or palace have its fields and wings; before, only the house was in the file.
@@ -40,8 +42,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Assemble shows take about 1 ms less a picture in 4K ("Whirlwind" 6.9 to 5.7 ms), with the same looks.
 
 ### Known problems
+- A woodcutter's trees: nobody is seen felling yet, a falling tree makes no sound, and to which side a tree of Anno 117 falls is chance. After 30 minutes (Anno 1800) and 20 minutes (Anno 117) it begins again from the start.
 - The three silos of Anno 117 keep their first look (the rule is not decoded). Pathways laid before stay straight. What the neighbours do when a piece is taken away is not built.
-- Anno 117: rows laid slantwise (lavender, grapes) run straight; barley has no shipped arrangement. Not compared with a picture of the game.
+- Anno 117: barley has no shipped arrangement. Not compared with a picture of the game.
 - The largest chain (Cigars, 776 objects) is not measured in the window. A Blender project opened while a chain is worked out is replaced by the chain.
 - The trees of a work area are not in a GLB. "World's Fair: Glazing" is now called "Ornamental World's Fair".
 - The beekeeper of Anno 117 shows no number for its work area: its own way of counting is not read yet.
