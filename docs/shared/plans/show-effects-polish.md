@@ -52,6 +52,7 @@ Sections are in the order they were written; a later one can correct an earlier 
 - [The woodcutter at work (S19, 2026-12-29: what the files carry, and the walks of both games)](#the-woodcutter-at-work-s19-2026-12-29-what-the-files-carry-and-the-walks-of-both-games)
 - [A production chain as a scene and a show (S17, 2026-12-29: findings and plan; steps 1 to 4 built)](#a-production-chain-as-a-scene-and-a-show-s17-2026-12-29-findings-and-plan-steps-1-to-4-built)
 - [The building in hand of the build mode (S20, 2026-12-29)](#the-building-in-hand-of-the-build-mode-s20-2026-12-29)
+- [Who works on the fields of a farm (S21, 2026-12-29)](#who-works-on-the-fields-of-a-farm-s21-2026-12-29)
 
 ## Open issues
 
@@ -1389,3 +1390,23 @@ What one is about to place is drawn as a second model in the same picture and go
 - **Not there, by name:** its shadow on what stands beside it and theirs on it; the light of its lamps on others and of theirs on it; its
   smoke; the simpler meshes from far away (it is always drawn whole); while the light glides to another hour it keeps the old one until the end.
 - **To see it without a window:** `--hand <game> <cfg> <x> <z> <degrees> [free | 0..5 | plan]` beside `--model ... --check`.
+
+## Who works on the fields of a farm (S21, 2026-12-29)
+
+What one sees when a farm is shown with its modules (the window's switch, `desk/farms.rs`, and `--fields`): people walk and work on the fields of a farm, in both games.
+
+- **Which rule:** `files/src/field_hands.rs` has it with the addresses (read again 2026-12-29); who starts it in the game stands in
+  `ANNO1800-FEEDBACK-MAP.md` (job 146) and `ANNO117-OBJECT-CONDITION-BITS.md` (job 147). The numbers come from each game's exe and files.
+- **Anno 1800** (`Ground::rounds`): 8 hands (12 in South America) go from a random place of a random field to the next, work 30 to 60 s, and
+  never leave. **Anno 117** (`Ground::lives`): 4 to 18 workers; one fades in for 700 ms, goes up to 0.5 to 3 tiles, works 10 to 40 s, and leaves
+  after the n-th piece of work when `floor(101 u) < 5 n`; then the next one comes. That is 5.3 pieces for one worker on average.
+- **Counted** over two minutes on every arrangement the games ship: 3 crop farms of Anno 1800 (62 to 71 % of their time at work) and 13 of
+  Anno 117 (85 to 89 %); each has as many as the rule says, none jumps while it is seen.
+- **Pastures** need nothing: the animals and herdsmen are in the `.fc` of each pasture and were drawn already (seen: the cattle farm of
+  South America, the aurochs of Anno 117). The potato field of Anno 1800 has people of its own there too, besides the farm hands.
+- **OURS, and said so in the code:** the farm is at full work; straight ways round the farm building; all repeats after five minutes or a
+  little more; in Anno 117 the next worker has the looks of the one before.
+- **Not there, by name:** the tractors, harvesters and fertilizer carts of Anno 1800 (`VehicleSpawners`; the log names them) and with them the
+  smaller number of hands; the factor of the quality setting; that nobody works in some weather (Anno 117, `0x143d4a5f4`). In a
+  production chain (`chain_scene`) and in the build mode the farms have no hands yet: they lay the fields in a way of their own.
+- **Pictures:** `reports/screenshots/shows/fields_1800.png`, `fields_117.png` (seconds 0, 30, 60, 120), `fields_past.png` (0 and 60).

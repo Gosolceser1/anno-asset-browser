@@ -37,7 +37,7 @@ pub struct Hut {
     pub ground: Option<[[f64; 2]; 2]>,
 }
 
-fn far(one: [f64; 2], other: [f64; 2]) -> f64 {
+pub(crate) fn far(one: [f64; 2], other: [f64; 2]) -> f64 {
     (one[0] - other[0]).hypot(one[1] - other[1])
 }
 
@@ -65,7 +65,7 @@ fn crosses(one: [f64; 2], other: [f64; 2], ground: [[f64; 2]; 2]) -> bool {
 
 impl Hut {
     /// The way to a point: straight, or by the corners of the building if that is in the way.
-    fn way(&self, to: [f64; 2]) -> Vec<[f64; 2]> {
+    pub(crate) fn way(&self, to: [f64; 2]) -> Vec<[f64; 2]> {
         let straight = vec![self.gate, to];
         let Some([[left, right], [near, far_side]]) = self.ground else { return straight };
         // Out of the gate they step off the ground first.

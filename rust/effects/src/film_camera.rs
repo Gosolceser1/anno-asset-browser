@@ -941,8 +941,6 @@ mod tests {
         }
     }
 
-    /// Whoever films an effect gives the user's view back, also when that has ended before the
-    /// camera was there, or was ended.
     #[test]
     fn it_flies_to_the_carts_of_a_chain_without_a_leap() {
         use crate::chain_ride::{Leg, Ride, Stop};
@@ -976,6 +974,8 @@ mod tests {
         }
     }
 
+    /// Whoever films an effect gives the user's view back, also when that has ended before the
+    /// camera was there, or was ended.
     #[test]
     fn it_comes_home_from_every_effect() {
         let block = Block { low: [-2.0, 0.0, -2.0], high: [2.0, 3.0, 2.0] };

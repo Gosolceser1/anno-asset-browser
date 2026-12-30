@@ -710,6 +710,9 @@ sets door/ship flags and returns the entry index / parsed ms. Other readers: `0x
 >   never goes home. The point is random in the rectangle around the module's outline (`0x141869ba6`..`0x141869bd1`). With a farm at full work and all fields laid 8 hands, 12 in South America; 0 at rest.
 > - The formula in words: `round(amount * min(1, P) * max(min(2, fields / limit), P kept between 1 and 2))`, `P` the productivity. Fewer fields than the limit therefore do **not** mean fewer hands.
 > - Not read again: `Factory7+0x13C` as the place of `P`, the bits for tractor and silo, the choice of a field's look, the loops inside the `.fc` files (number of animals per config), the factor by quality setting.
+> - **Read once more by `shows`, 2026-12-29, for `rust/files/src/field_hands.rs` and `rust/app/src/field_workers.rs`** (what one sees: hands walk and work on the fields of a farm). confirmed 2026-12-29: `0x140beee17`
+>   (how many), `0x1418699d0`, `0x141869a80`, `0x141869dc0` (the round). New: a model without the drawn work sequence plays the one at place 1, `idle01` (`0x141869f09`, `bb 01 00 00 00`); the walk is place 37,
+>   `walk01` (`0x14186d112`, `b8 25 00 00 00`). One is seen by `f = clamp((now - since) / T, 0, 1)`: coming `f` with T = 700 ms, going `1 - f` with T = 1300 ms (`0x140c087c0`: `bc 02 00 00` at `0x140c08815`, `14 05 00 00` at `0x140c0880d`).
 
 ### Short answer — the four Wanted points
 
