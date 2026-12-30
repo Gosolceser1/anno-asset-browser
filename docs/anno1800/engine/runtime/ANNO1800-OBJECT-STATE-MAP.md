@@ -629,17 +629,17 @@ marked it. *job N* alone = an answer that nobody read again: a lead. Nothing her
 | No. | What the game does | Proven | What we have | Missing |
 |---|---|---|---|---|
 | 1 | The build menu: tiers, categories, chains | read from the files | `files/build_menu.rs`, `desk/build_menu.rs`, `desk/build_bar.rs` | a click opens the model; it does not take it in hand |
-| 2 | A click begins the mode of the asset | today | nothing | all |
-| 3 | The building in hand follows the mouse; the tick of the preview `0x140b2c650` | address today; inside: job 123 | `plot.rs` does it for modules of one building | any building |
+| 2 | A click begins the mode of the asset | today | `desk/town.rs` and `desk/building.rs`: *Build on one ground* (W34, step 2) | - |
+| 3 | The building in hand follows the mouse; the tick of the preview `0x140b2c650` | address today; inside: job 123 | `plot.rs` for modules, `town.rs` for any building | - |
 | 4 | Its look: a pale body and lines; colour by the answer of the tests (`0x140b33f20`: 0 red, 5 green with a target, 1 to 4 between; written by `0x140b30b00`), pulse of 750 ms (`0x140b34059`) | job 110, checks (look, pulse); colours: job 123 | `app/planned.rs` + `render/planned.rs` (shows') draw the blueprint; `plot.rs` draws coloured frames, the colours are **ours** | the game's look on what is in hand |
-| 5 | The game's grid under it | job 112, 116 | `app/laid_grid.rs`, `files/build_grid.rs` (drawing's), used by `plot.rs` | the same call for any building |
+| 5 | The game's grid under it | job 112, 116 | `app/laid_grid.rs`, `files/build_grid.rs` (drawing's), used by `plot.rs` and `town.rs` | - |
 | 6 | Where it snaps to: tiles; slots (mine, harbour) `0x140b34a90` | tiles: job 136, 140, checks; slots: address only | tiles: `files/footprints.rs`, `files/placement.rs` | slots |
 | 7 | Turning: slot 18 `0x14f4e8160`, by quarters, both ways (formula 1) **[Job 171, confirmed 2026-12-29: constants 0x14550dc44/0x14550d938/0x14550d7bc; side stores +0x184, +0x194, +0x2bc, per-GUID 0x140874f10; see "Job 171".]** | **today** | R in `plot.rs` turns by a quarter | - |
-| 8 | Next look: slot 19 `0x140b2b050` (formula 2), and at the end of the looks the next building of its `GuidVariationLists` | **today** | the key V in `plot.rs`, for modules, with the step over to the next of the list | single buildings |
-| 9 | Which look and turn it begins with: `BuildModeStartVariation`, `BuildModeRandomRotation` (`0x140b33930`, the command `0x1408b57d0`) | job 139, checks (hash of the tile); the rest: address | `files/field_looks.rs` for modules | single buildings |
+| 8 | Next look: slot 19 `0x140b2b050` (formula 2), and at the end of the looks the next building of its `GuidVariationLists` | **today** | the key V in `plot.rs`, for modules, with the step over to the next of the list; `town.rs` for single buildings | - |
+| 9 | Which look and turn it begins with: `BuildModeStartVariation`, `BuildModeRandomRotation` (`0x140b33930`, the command `0x1408b57d0`) | job 139, checks (hash of the tile); the rest: address | `files/field_looks.rs` for modules, `town.rs` for single buildings | - |
 | 10 | Look and turn by the neighbours (walls, paths, fences) `0x140b364d0` to `0x140d198e0` | job 139, checks | `files/joined_1800.rs`, in `plot.rs` | outside the modules of one building |
-| 11 | May it stand here: one building `0x140b2e770`, a pulled area `0x140b2d460`; the answer is a mask of 12 bits with the game's own texts (`0x140b362e0`, table in Job 123) | modules: job 123, checks; buildings: **open, job 166** | `files/plot.rs`: taken, too far, loose, full | ground, coast, slope, street, slot |
-| 12 | "Something stands there" | the tiles: job 140, checks | `plot.rs`; that two buildings refuse each other is **INFERRED** | job 166 |
+| 11 | May it stand here: one building `0x140b2e770`, a pulled area `0x140b2d460`; the answer is a mask of 12 bits with the game's own texts (`0x140b362e0`, table in Job 123) | modules: job 123, checks; buildings: **open, job 166** | `files/plot.rs`: taken, too far, loose, full | ground, coast and slot: `building.rs` tells what the game wants in words, nothing is refused for it (the ground there is flat, dry and empty) |
+| 12 | "Something stands there" | the tiles: job 140, checks | `plot.rs`, `town.rs`; that two buildings refuse each other: **PROVEN 2026-12-29**, "One building refuses another" below | under a gate the game asks the height |
 | 13 | A row or an area pulled: `DefaultBuildModeDragTypes` in asset 24782 (Default DragOnly, Streets and Fields Hybrid) `0x140b2d460` | the setting: today; spacing: **open, job 171** **[Job 171, answered 2026-12-29: ghost-tick area path 0x140b2d460, L=i[tool+0x174] (clamped 40), footprint tile size, spans, steps, cap=max(L*30,100), copies=(nX+1)*(nZ+1); see "Job 171".]** | Shift+drag in `plot.rs`: that it lays edge to edge is **ours** | rows of buildings |
 | 14 | Streets: mode 1, its way and its pieces | **open, job 168** | nothing | all |
 | 15 | Railways: mode 3, with the hint at its ends (`RailwayConnectorHint`, asset 24782) | the setting: today | nothing | all; no job yet |
@@ -659,6 +659,49 @@ marked it. *job N* alone = an answer that nobody read again: a lead. Nothing her
 | 29 | The dust and the building-up when it is placed | "Dust when an object is built or falls" above; job 110, checks | `app/site_dust.rs`, Show menu | played when one places |
 | 30 | Undo | **NOT FOUND**: no text of the exe with "Undo" belongs to building | Ctrl+Z, 50 steps: **ours** | nothing: stays ours |
 | 31 | Leaving: right-click, or another choice in the menu | not read | the menu entry again: **ours** | job 171 |
+
+**One building refuses another (row 12; read by `window` in today's exe, 2026-12-29).** The search for a place in reach of the mouse, `0x140b1c020`
+(called by `0x140b2bc10` at `0x140b2bf16`, whose answer 1 sets bit 0 of the mask, and again by the build command `0x1408c3e30` at `0x1408c462d`), goes
+through the places from near to far and takes the first that passes all its tests (`0x140b1cd80` to `0x140b1cf93`; none passes: answer 0 with the place
+of the mouse). Each test has a switch in the question:
+
+| Test | Switch | What it refuses |
+|---|---|---|
+| `0x140b1d970` | `+0x41` | the kind of ground: each tile's flag word (`0x140aff4a0`, by `0x140b1ef90`) against the wanted bits (`+0x58`), and the island's owner |
+| `0x140b201b0` | `+0x3d` | a **street** on one of the tiles: `0x140b20b00` is true where the tile has a `Street` that is no `IsGroundDecal` (bit 2 of the record's `+0x34`, from `+0x5e` of the settings, `0x140c68160`) |
+| `0x140b1e6e0` | `+0x3f` | a byte of a grid of its own, in pages of 16 x 16 tiles; which, was **not read** |
+| `0x1407a4d00` | `+0x46` | no water on the tile (irrigation) |
+| **`0x140b1d410`** | objects near it were found | **another building** |
+
+The wanted bits of the ground (`+0x58`) come from `TerrainType` by the table in `0x140b20e70`, and with them whether `0x140b1e6e0` is asked at all
+(only for the three kinds with water): 0 Terrain = 1, no; 1 Water_Including_Coast = 6, yes; 2 Coast = 4, yes; 3 Water_Excluding_Coast = 2, yes;
+4 Beach = 32, no; 5 Terrain_Including_Beach = 33, no. So bit 0 is dry land, 1 water, 2 coast, 5 beach. *Used for:* nothing; the bar of
+`desk/building.rs` tells the name of the tag. *Found again:* the jump table over 0 to 5 in `0x140b20e70`, called by `0x140b20f00`.
+
+`0x140b1d410` takes the objects near the place without those in hand (`0x140b1cacb`). For each it reads the settings `Blocking` (`0x14200b490`) and
+passes over it where `BlocksBuilding` is 0 (`0x140b1d4c8` `80 78 39 00`; the default is 1). Then, with `own` in hand and `its` standing there, each
+laid with its place and direction, `tiles` = its `BuildBlocker`, `box` = the whole rectangle around that (`0x141fa9c70` compares two such grounds,
+true = one tile is in both):
+
+- both are gates (`HasBuildableTilesBelowArch`, `+0x3c`): refused when `box(own)` and `box(its)` share a tile (`0x140b1d599`);
+- `own` is a gate and `height(its) > ArchHeight(own)` (`0x140b1d5b1`): refused when `box(own)` and `tiles(its)` share one (`0x140b1d6e4`);
+- `its` is a gate and `height(own) > ArchHeight(its)` (`0x140b1d72d`): refused when `box(its)` and `tiles(own)` share one (`0x140b1d861`);
+- else: refused when `tiles(its)` and `tiles(own)` share one (`0x140b1d8d3`).
+
+`height` = `BelowArchBuildHeight` (`+0x48`) where `OverwriteBelowArchBuildHeight` (`+0x44`) is set, else a height of the model itself (`+0x3c4` of its
+`.ifo` part; which tag, was **not read**); `ArchHeight` = `+0x40`; both in the units of the map. *Used for:* `desk/town.rs` (`Town::refuses`): the last
+line, which holds for all but the 68 gates; one sees the red frame on another building. *Open:* the three lines of the gates (a tall building under an
+arch is let through here). *Found again:* the reader of `BlocksBuilding` (`0x142077100`), then who asks `+0x39`.
+
+**Which places are tried (row 6; read by `window` in today's exe, 2026-12-29).** The same `0x140b1c020`. `m` = the place of the mouse (`+0x30`), `R` =
+`SnapRadius` of `Building` (`+0x2c`, whole number, default 2, 10 for the harbour offices; `0x140b20f00` puts it into `+0x38` of the question; in the
+second way of playing, `0x140401a70()+0x10` = 1, `SnapRadiusAlternativeOverwrite` `+0x30` where that is not 0). For dz and dx from -R to +R by steps of
+one tile (`0x140b1c366` to `0x140b1c640`): `c = tiles(m + (dx, dz))`, where `tiles` puts the middle on the lines or between them by the size of the
+building (`0x140b1d260`), and `key = sqrt((c.x - m.x)^2 + (c.z - m.z)^2)`, less 1.7 where the building has dummies `railroad` that lie on a railway
+(`0x140b1b440`). Right after the player turned it (`+0x10` of the question = the steps, from `+0x184` of the tool while `+0x195` is set) the three other
+turns are tried too, with 6.1, 6.2 and 6.5 added (-0.6, -0.5 and -0.2 on a railway). Sorted by the key (`0x140b6f160`), the first that passes is
+taken: so a building that does not fit goes to the nearest free place beside. In a pulled row R is 0 (`0x140b2d804`). *Used for:* not yet; waits in
+`desk/town.rs`, W34. *Found again:* the reader of `SnapRadius` (`0x14207af50`), then who asks `+0x2c`.
 
 **Formulas read today.**
 

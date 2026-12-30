@@ -169,8 +169,9 @@ the list has *Add to scene* and the menu *Scene*: *Arrange…* moves, turns and 
 list now hangs on the mouse over the game's tiles instead of opening. A click builds it, `Shift`+drag builds a row, a right-click
 takes a building away. `R` turns it in the steps of the game (a quarter in Anno 1800, an eighth in Anno 117; with `Shift` back),
 `V` takes its next look where the game lets the player choose one. `Esc` or *Done* ends it. What you built is the scene: save it,
-arrange it, undo each step with `Ctrl+Z`. The frame is green where the building fits and red on another building. Not checked, as
-we do not know the games' rules for it yet: the kind of ground, the coast, slopes and streets. There you build freely.
+arrange it, undo each step with `Ctrl+Z`. The frame is green where the building fits and red on another building, as
+in the games. The ground here is flat, dry and empty: the bar tells where the game wants the building (on the coast, in a mine's
+place), and you may build it anyway.
 
 ---
 

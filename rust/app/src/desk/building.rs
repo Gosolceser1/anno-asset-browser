@@ -12,6 +12,7 @@ use anno_files::modules;
 use anno_files::placement::Placement;
 use anno_files::plot::Piece;
 use anno_files::scene::Stand;
+use anno_files::whole_building::Spots;
 
 use super::bars::Line as Row;
 use super::does::Does;
@@ -20,8 +21,10 @@ use super::list::Chosen;
 use super::look::{Font, Letters, Theme};
 use super::part::{Kind as Shape, Part, Side};
 use super::town::{Held, Order, Shown, Starts, Thing, Town};
+use super::whole;
 use super::{News, State, leads};
 use crate::Told;
+use crate::journal;
 use crate::shelf::Shelf;
 use crate::system::{KillTimer, Rect, SetTimer};
 use crate::wishes::Sees;
@@ -31,8 +34,21 @@ const PAUSE_MS: u32 = 700; // clicking on: the scene is made once for all of it
 
 pub const NAME: &str = "Build on one ground";
 const CHOOSE: &str = "Choose a building in the list: it hangs on the mouse";
-const HOW: &str = "Click builds · Shift+drag builds many · Right-click takes away · Not checked, \
-                   the rules are not decoded yet: ground, coast, slope, streets";
+const HOW: &str = "Click builds · Shift+drag builds many · Right-click takes away";
+
+/// `TerrainType` of Anno 1800 (one name) and `TerrainType2` of Anno 117 (one or more, of which
+/// 0x142a78c40 makes bits), as words: "water including coast", "coast or normal land".
+fn grounds(own: &[String]) -> String {
+    let own = own.iter().map(|own| whole::apart(&own.replace('_', " ")).to_lowercase());
+    own.collect::<Vec<_>>().join(" or ")
+}
+
+fn how(needs: &str) -> String {
+    match needs {
+        "" => HOW.into(),
+        own => format!("{HOW} · In the game it stands on {own}: not checked here"),
+    }
+}
 
 /// What the user does with it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -50,6 +66,8 @@ pub enum Act {
 /// thread.
 pub struct Book {
     rules: Rules,
+    /// None: not readable, and the log says so.
+    spots: Option<Spots>,
     placement: Placement,
     starts: Starts,
     pieces: Mutex<HashMap<(i64, String), Arc<Piece>>>,
@@ -57,9 +75,22 @@ pub struct Book {
 
 impl Book {
     fn read(shelf: &Shelf) -> Result<Self, String> {
-        let (rules, placement) = (Rules::read(&shelf.game)?, Placement::read(&shelf.game)?);
+        let fails = |why: &String| journal::tells(&format!("NOT FOUND: the spots: {why}"));
+        let (rules, spots) = std::thread::scope(|all| {
+            let spots = all.spawn(|| Spots::read(&shelf.game).inspect_err(fails).ok());
+            (Rules::read(&shelf.game), spots.join().ok().flatten())
+        });
+        let (rules, placement) = (rules?, Placement::read(&shelf.game)?);
         let starts = Starts::read(&shelf.game);
-        Ok(Self { rules, placement, starts, pieces: Mutex::default() })
+        Ok(Self { rules, spots, placement, starts, pieces: Mutex::default() })
+    }
+
+    /// Where the game lets the building stand, in the words of its data. "": not said.
+    fn needs(&self, guid: i64) -> String {
+        if let Some(own) = self.spots.as_ref().and_then(|own| own.stands.get(&guid)) {
+            return whole::spot(own);
+        }
+        grounds(self.rules.of(guid).map_or(&[], |own| &own.grounds))
     }
 
     /// Of that file, as a look of the building *guid*. None: it names no ground.
@@ -88,6 +119,7 @@ impl Book {
                 guid: 0,
                 name: own.lead.name.clone(),
                 looks: vec![Some((own.file.clone(), piece))],
+                needs: String::new(),
                 built: Built::default(),
                 asked: None,
             };
@@ -118,6 +150,7 @@ impl Book {
                 guid: its.guid,
                 name: name.clone(),
                 looks,
+                needs: self.needs(its.guid),
                 built: its.built.clone(),
                 asked,
             }));
@@ -203,13 +236,13 @@ impl Building {
             line.put_wide(name, &own.name, None, room);
         }
         let says = self.says.borrow();
-        let (text, color) = match (says.as_str(), held.is_some()) {
-            ("", true) => (HOW, theme.soft),
-            ("", false) => (CHOOSE, theme.soft),
-            (own, _) => (own, theme.text),
+        let (text, color) = match (says.as_str(), held.as_ref()) {
+            ("", Some(own)) => (how(&own.needs), theme.soft),
+            ("", None) => (CHOOSE.into(), theme.soft),
+            (own, _) => (own.to_owned(), theme.text),
         };
         let room = line.right - line.left - 8;
-        line.put_wide(Shape::Label(Font::Usual, color, Side::Left), text, None, room);
+        line.put_wide(Shape::Label(Font::Usual, color, Side::Left), &text, None, room);
         top
     }
 }
@@ -424,6 +457,15 @@ mod tests {
     use super::*;
 
     /// Each building of the build menu's list in turn: it goes into the hand beside itself.
+    #[test]
+    fn the_bar_says_where_the_game_lets_it_stand() {
+        let own = |all: &[&str]| all.iter().map(|own| own.to_string()).collect::<Vec<_>>();
+        assert_eq!(grounds(&own(&["Water_Including_Coast"])), "water including coast");
+        assert_eq!(grounds(&own(&["Coast", "NormalLand"])), "coast or normal land");
+        assert_eq!(how(&grounds(&[])), HOW);
+        assert!(how("coast").ends_with("it stands on coast: not checked here"));
+    }
+
     #[test]
     #[ignore = "needs the games: ANNO_GAMES"]
     fn each_game_builds_on_its_own_tiles() {

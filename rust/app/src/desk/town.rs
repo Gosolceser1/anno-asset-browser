@@ -6,9 +6,13 @@
 //! How it is turned when it goes into the hand, and after it was put down: `Starts`, `Town::begins`
 //! and `Town::turns_by_tile`.
 //!
-//! NOT asked, because the rule is not decoded yet (jobs 166 and 167): the kind of ground, the
-//! coast, the slope, a street and a slot. The user may build freely there, and the window says so.
-//! INFERRED: that the game refuses a building on the tiles of another one, as it does with modules.
+//! That a building refuses another one on its tiles is PROVEN in both exes, read 2026-12-29: the
+//! ground of the one in hand is laid over that of each building near it whose `BlocksBuilding` is
+//! set, tile by tile. Anno 1800 0x140b1d410 (0x140b1d4c8 asks the flag, 0x140b1d8d3 the tiles),
+//! Anno 117 0x14352ba40 (0x14352bbd8, 0x14352bdd6). Found again by the reader of the tag.
+//! NOT asked: under a gate (`HasBuildableTilesBelowArch`) the games let only low buildings stand
+//! (`ArchHeight`); here all may. The ground here is flat, dry and empty: which ground, water or
+//! slot of the island the game wants is told in words (`Thing::needs`) and holds nobody back.
 //! OURS: the frames and their colours until the blueprint of the game is drawn here, that a pulled
 //! row lies edge to edge (job 171), Shift+V for the look before, that the last building stays, and
 //! the dice.
@@ -37,6 +41,8 @@ pub struct Thing {
     pub name: String,
     /// Each with its file. None: that one is not shipped, or names no ground.
     pub looks: Vec<Option<(String, Arc<Piece>)>>,
+    /// Where the game lets it stand, in words. "": not said.
+    pub needs: String,
     pub built: Built,
     /// The look that the user took from the list.
     pub asked: Option<usize>,
@@ -145,6 +151,8 @@ pub struct Held {
     pub looks: usize,
     /// The player may take another look.
     pub is_picked: bool,
+    /// `Thing::needs`.
+    pub needs: String,
 }
 
 pub struct Town {
@@ -489,6 +497,7 @@ impl Town {
             look: self.look,
             looks: own.looks.len(),
             is_picked: own.is_picked(self.which) && (own.looks.len() > 1 || self.things.len() > 1),
+            needs: own.needs.clone(),
         });
         let stands = || self.all.iter().map(|own| own.own.clone()).collect();
         is_new.then(|| Shown { stands: stands(), says, held })
