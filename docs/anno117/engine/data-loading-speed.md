@@ -1401,7 +1401,7 @@ choice.
   protected loader — INFERRED, see section 4), and if that also lacks the id it creates, caches [WRONG/UNPROVEN, 2026-12-27 (job 72): the +0x80 map being texts_english.xml is NOT proven; plain code has no writer of q[CTextManager+0x80]; see new section "Job 72: the name the game shows when the chosen language has no text for it".]
   and returns the literal **`"{0:08X} missing."`** (wide string `0x1456f8ac0`) with the LineId
   in uppercase hex. All 12 shipped text files contain all 44,400 metadata LineIds; missing ones
-  are `<Text />` (self-closing) entries, which the plain XML callback skips.
+  are `<Text />` (self-closing) entries, which the plain XML callback skips. **Confirmed 2026-12-29 (Job 159, ANNO117-07-EXECUTABLE.md):** the whole-file fallback to `texts_english.xml` is only in protected `0x14fd082d0` when the language file is absent (`0x14fd083c7`/`0x14fd083d8`), not per-text; the `+0x80` fallback map's filler remains UNKNOWN (job 72 stands).
 - `(d)` `texts_metadata.xml` is a catalogue and variation table, not text: `CTextMetaData::LoadTexts`
   (`0x1436a4280`) builds maps of LineId/Name/FolderId/MasterId/VariationId in `CTextMetaData`
   (264 B at `CTextManager+0x88`), logs `"Couldn't find LineId {}."` for inconsistent records, and
@@ -1619,10 +1619,10 @@ protected `0x14fddb490`): recognises `TextExport` (`0x14574ed40`) / `Texts` (`0x
 LineId -> wide string into the target object's map at **`+0x20`** (`0x1436a401f lea rcx,[rdi+20h]`,
 call `0x1436e4500` at `0x1436a4034`). If the converted length is `<= 0` (`0x1436a3f8f test eax,eax`,
 `0x1436a3f91 0f 8e ed 00 00 00 jle 0x1436a4084`) it skips the insert — that is how every
-self-closing `<Text />` and empty `<Text></Text>` becomes absent in the engine map.
+self-closing `<Text />` and empty `<Text></Text>` becomes absent in the engine map. **Confirmed 2026-12-29 (Job 159):** callback reads `LineId` (compare `0x1436a3dc2`), child `Text` (`0x1436a3e42`), UTF-8→UTF-16 cp 65001, skips converted length `<= 0` (`0x1436a3f91`), inserts at `0x1436a401f`/`0x1436a4034`; duplicate LineId in one file: first wins (`0x1436e4500` returns the existing node at `0x1436e45d7`, value only moved on new key at `0x1436e4659`).
 The protected text-file loader is `0x14fd082d0` (thunk `0x1436a37d0` `e9 fb 4a 66 0c`; its
 only direct caller is `0x14e22a195` in protected `0x14e22a0b0`); it references both
-`texts_%hs.xml` (`0x14fd0833a`) and `texts_english.xml` (`0x14fd083d0`). Body UNKNOWN.
+`texts_%hs.xml` (`0x14fd0833a`) and `texts_english.xml` (`0x14fd083d0`). Body UNKNOWN. **Body read 2026-12-29 (Job 159):** formats `data/base/config/gui/texts_%hs.xml` from `0x145657830[langid]` (`0x14fd08342`), lowercases via `0x1403e2e30` (`0x14fd0834b`), checks VFS `0x1403deaa0` (`0x14fd083be`); if `langid > 11` (`0x14fd08322`) or absent, uses whole `data/base/config/gui/texts_english.xml` (`0x14fd083c7`/`0x14fd083d8`); stores path and calls `0x14fd08d60` → `0x1403ab250` with callback `0x1436a3b20`. This is the whole-file stand-in only; no per-text fallback.**
 
 **The getter and fallback chain `0x143005e80`** (637 B, called directly from >200 UI functions;
 arguments `rcx = CTextManager base`, `rdx = LineId/id`, `r8b = allowMissingMarker`, `r9w =
