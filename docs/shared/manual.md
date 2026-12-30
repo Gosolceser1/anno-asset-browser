@@ -229,7 +229,8 @@ Blender…*. If you have none, it opens Blender's download page.
 
 A model that you or another modder made opens with the game's own files behind it: *☰* → *Open from outside the game*.
 
-- *A file…* opens a `.cfg` from anywhere on the disk; *A folder…* takes a whole mod and opens its first object.
+- *A file…* opens a `.cfg` from anywhere on the disk, or a whole mod packed as `.zip`; *A folder…* takes a whole mod.
+  Of a mod its first object opens. A `.cfg` alone finds only what lies beside it: if files are missing, open the folder.
 - Nothing is copied and nothing in the game's folder changes. The files lie over the game's only in this program, until
   *Back to the game as it is* or until you close it.
 - The card (exploded view) says *From outside the game: 171 files. They name 109 of these, 139 of the game's, 7 found nowhere*.

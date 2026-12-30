@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
 
+use anno_files::disk;
 use anno_files::game::{Game, Which};
 use anno_files::mods::{self, Reached};
 
@@ -16,6 +17,12 @@ use crate::shelf::Shelf;
 
 const FILE: &str = "Open a file from outside the game";
 const FOLDER: &str = "Open a folder from outside the game";
+/// What "A file…" offers.
+const KINDS: [(&str, &str); 3] =
+    [("Object or packed mod", "*.cfg;*.zip"), ("Object", "*.cfg"), ("Packed mod", "*.zip")];
+/// For a .cfg that was opened alone, some of whose files are nowhere.
+const AROUND: &str = "Only what lies beside the .cfg was looked for. If its files are elsewhere in the \
+                      mod, open the folder around it: ☰ > Open from outside the game > A folder…";
 /// The line of the card, and the start of what is said below.
 pub const FROM: &str = "From outside the game";
 
@@ -42,6 +49,8 @@ pub struct Outside {
     from: PathBuf,
     /// What opens when the game is read, by its name in the game. None: the first of the folder.
     opens: Option<String>,
+    /// It is a .cfg that belongs to no mod.
+    is_alone: bool,
     /// The game with it was read: a failure from now on is not its own.
     is_read: bool,
     said: Vec<String>,
@@ -141,8 +150,16 @@ fn chosen(
     }
     let (which, folder, _) = games.get(belongs(&counts)).ok_or("no game was found on this PC")?;
     let (which, folder) = (*which, folder.clone());
-    let own =
-        Outside { which, from, opens, is_read: false, said: Vec::new(), brings: 0, reached: None };
+    let own = Outside {
+        which,
+        is_alone: is_file && with == from,
+        from,
+        opens,
+        is_read: false,
+        said: Vec::new(),
+        brings: 0,
+        reached: None,
+    };
     Ok(Chosen { which, folder, with, own })
 }
 
@@ -175,11 +192,13 @@ impl State {
         let from = self.outside.borrow().as_ref().and_then(|own| Some(own.from.parent()?.into()));
         let (from, window): (PathBuf, _) = (from.unwrap_or_default(), self.window.get());
         let chosen = match own {
-            Act::File => dialog::open(window, FILE, &from, "Object", "cfg"),
+            Act::File => dialog::open_among(window, FILE, &from, &KINDS),
             _ => dialog::folder(window, FOLDER, &from),
         };
         let Some(from) = chosen else { return };
-        self.lays_over(which, from, own == Act::File);
+        // A .zip is the folder that was packed.
+        let is_file = own == Act::File && !disk::is_zip(&from);
+        self.lays_over(which, from, is_file);
     }
 
     /// Find out to which game it belongs; `hears_chosen` goes on. *which*: the game that is chosen.
@@ -323,10 +342,14 @@ impl State {
     pub(super) fn lists_nowhere(&self) {
         let Some((brings, own)) = self.reached() else { return };
         let said = self.outside.borrow().as_ref().map_or_else(Vec::new, |own| own.said.clone());
+        let is_alone = self.outside.borrow().as_ref().is_some_and(|own| own.is_alone);
         let which = self.outside.borrow().as_ref().map(|own| own.which);
         let shelf = which.and_then(|which| self.shelf_of(which));
         self.starts("files from outside the game", "", None, move |_| {
             let mut lines = nowhere(brings, &own, &said);
+            if is_alone && !own.nowhere.is_empty() {
+                lines.extend([String::new(), AROUND.into()]);
+            }
             // It reads every file that is changed: seconds, with many mods.
             let changed = shelf.map_or_else(Vec::new, |own| crate::modded::changed(&own.game));
             let is_bad = |own: &String| own.starts_with("PROBLEM") || own.starts_with("NOT DONE");
