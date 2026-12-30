@@ -59,6 +59,7 @@ use crate::explosions::Files as Explosion;
 use crate::fading::Closing;
 use crate::figure::hook::Hook;
 use crate::figure::{Figure, Reads};
+use crate::grove::Life;
 use crate::holes;
 use crate::laid_grid;
 use crate::lamplight::Lamplight;
@@ -277,12 +278,14 @@ fn moving(
     reads: &mut Reads,
     making: &mut Making,
     loom: Option<&Loom>,
+    lives: &HashMap<usize, Life>,
 ) -> Figure {
     let can_turn = reads.game.turning().inspect_err(told_still).is_ok();
     let mut mesh = |name: &str| making.mesh(name).ok();
     let cloth = |name: &str| loom?.mesh(name);
     let theirs: HashSet<usize> = found.people.iter().flat_map(|own| own.parts.clone()).collect();
-    let own = Figure::of_parts(reads, name, found, &mut mesh, &cloth, |number, mesh| {
+    let life = |part: &Part| lives.get(&part.mount?).copied();
+    let mut own = Figure::of_parts(reads, name, found, &mut mesh, &cloth, |number, mesh| {
         let part = &found.all[number];
         let is_somebody = theirs.contains(&number);
         let flies = crate::flying::may(part);
@@ -293,7 +296,9 @@ fn moving(
             || !part.places.is_empty()
             || waits(part)
             || can_turn && !part.turns.is_empty()
+            || life(part).is_some()
     });
+    own.live(&found.all, reads, life);
     // What cannot be read at all is told where the rest is.
     let told = own.left_out.iter().filter(|own| own.contains(" hangs on "));
     told.for_each(|own| crate::journal::tells(own));
@@ -947,7 +952,7 @@ impl Model {
         opening_times::took("cloth");
         self.add_lava(opening, making.game);
         let mut figure =
-            reads.as_mut().map(|reads| moving(name, &found, reads, making, loom.as_ref()));
+            reads.as_mut().map(|reads| moving(name, &found, reads, making, loom.as_ref(), &opening.lives));
         if let Some(figure) = &mut figure {
             burns_what_moves(figure, &found, making);
             self.puts_on_ground(figure, &found, making);

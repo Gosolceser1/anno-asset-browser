@@ -53,6 +53,8 @@ pub mod extract;
 pub mod eye_117;
 pub mod facing;
 pub mod facts;
+pub mod felling_117;
+pub mod felling_1800;
 pub mod fewer_sizes_117;
 pub mod field_looks;
 /// Its name until 2026-12-29; goes when `desk/plot.rs` of the app says the new one.

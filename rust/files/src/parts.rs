@@ -144,6 +144,9 @@ pub struct Part {
     pub goes_with_ground: bool,
     /// Its file and all that hold it let it throw a shadow (`casters`).
     pub casts: bool,
+    /// Which of `Around::mounts` it is of, also when it hangs on something that this one brings along; None: of the
+    /// object itself.
+    pub mount: Option<usize>,
 }
 
 /// What a viewer wants to see.
@@ -529,6 +532,8 @@ struct Walk<'a> {
     needs: Vec<u32>,
     /// Asked for once.
     sails: Option<Option<sails_117::Bits>>,
+    /// `Part::mount`.
+    mount: Option<usize>,
     found: Parts,
 }
 
@@ -708,6 +713,7 @@ impl<'a> Walk<'a> {
             was: (None, false),
             needs: Vec::new(),
             sails: None,
+            mount: None,
             found: Parts::default(),
         }
     }
@@ -743,7 +749,8 @@ impl Walk<'_> {
         };
         self.walk(&cfg, &above, 0);
         let own = self.found.all.len();
-        for mount in self.around.mounts {
+        for (number, mount) in self.around.mounts.iter().enumerate() {
+            self.mount = Some(number);
             let mut hung = mount.joint.as_ref().and_then(|name| self.joint_named(name, own));
             if let Some(hung) = &mut hung {
                 (hung.parent, hung.scale) = (self.around.place, self.around.place.scale);
@@ -787,6 +794,7 @@ impl Walk<'_> {
             self.walk(&file, &above, 1);
             (self.handed, self.is_guess, self.was) = handed;
         }
+        self.mount = None;
         if let Some(people) = self.around.people {
             self.people(people);
         }
@@ -1342,6 +1350,7 @@ impl Walk<'_> {
             sheet: None,
             goes_with_ground: own.ground.carries,
             casts: !own.casts_none,
+            mount: self.mount,
         });
     }
 
