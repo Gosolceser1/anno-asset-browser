@@ -582,7 +582,7 @@ and `bends.frag`, `particles.vert`.** Each place opened in the shipped shader or
 - **`ACROSS` 0.2 in `app/src/model.rs`** (when a picture on the ground lies across the grid): only 117 has the test, `decal_pbr.fx:290`; the
   `decal_pbr.fx` of 1800 has neither it nor `FadeDecalBorder`, and none of the 7,927 `.cfg` files of 1800 has one of the fields that switch an
   edge on (cEnableBorderFadeout, cExperimentalEnableAlphaBasedFade, cFadeOutDiastance), so 1800 never
-  drew it. New (not in the project yet): read from the source of 117, nothing for 1800.
+  drew it. New (not in the project yet): read from the source of 117, nothing for 1800. **[Job 179, confirmed 2026-12-29: true that 1800 has none of those fields/shader code; 1800's soft/torn edge is drawn from the texture's alpha channel (cModelDiffTex alpha), not a shader border fade; see ANNO1800-OBJECT-STATE-MAP.md "Job 179".]**
 - `u_stone_side` -1: still INFERRED.
 
 **Found before job 37 by the archives chat, by file; all places looked up.** Whose file it is mends it.

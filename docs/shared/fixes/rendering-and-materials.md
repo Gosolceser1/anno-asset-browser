@@ -102,7 +102,7 @@ Also open, inside an entry:
   brightness are multiplied in (993 to 1038). `model_skin.fx` 161 to 166 does it for every skin, without the switch and after the colour of the object.
   `model_glass.fx` declares the numbers and does not use them. Anno 1800 has no such switch. In rust/ when the pictures are compared.
 - FOUND 2026-12-26, Anno 117, by comparing the tags of all shipped .cfg with the names in `rust/`: switches that nobody read. Numbers: materials that have it on.
-  - Soft edge of pictures on the ground, `decal_pbr.fx` 533 to 590: `cExperimentalEnableAlphaBasedFade` (939) comes before `cEnableBorderFadeout` (665). A
+  - Soft edge of pictures on the ground, `decal_pbr.fx` 533 to 590: `cExperimentalEnableAlphaBasedFade` (939) comes before `cEnableBorderFadeout` (665). **[Job 180, confirmed 2026-12-29: counts 939 and 665 match today's full 117 .cfg scan; line range actually 533-582 plus outline cutoff 708-720; experimental branch SmoothMin(...,0.2)+SmoothStep(saturate(minDist)); border branch height-map LinearStep(threshold, threshold+0.06, height); see ANNO117-OBJECT-CONDITION-BITS.md "Job 180".]** A
     decal ends where its last whole field does (floor of twice the extent); one that lies across the grid is measured in diagonals.
   - `cSunLitSpot` (1,036; plants and trees only), `functions_vegetation.fxh` ComputeSunLitSpot: brighter where the leaf faces the sun.
   - `cEnableWorldSpaceTiling` (791), `cEnableAQTiling` (14), `functions_pbr.fxh` 619: the textures run on over the ground. The fade map and the shade map stay
