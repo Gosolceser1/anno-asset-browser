@@ -331,21 +331,21 @@ Entries of the .cfg that wait for each state; one can wait for several.
   `8000000h` spelling only). The bit is therefore computed from a condition number or set through another
   route; the literal-mask shortcut does not find it.
 
-## Dust when an object is built or falls (2026-12-26)
+## Dust when an object is built or falls (2026-12-26) **[Job 182, 2026-12-29: confirmed with corrections below; full stage/dust answer in "Job 182".]**
 
-PROVEN in this game's exe, `0x1424d2030`, entered with the new state and the place of the object:
+PROVEN in this game's exe, `0x1424d2030` **[Job 182, confirmed 2026-12-29; see "Job 182".]**, entered with the new state and the place of the object:
 
 - States 5 and 6 (`0x1424d27e2` sub 5, `0x1424d27e6` cmp 1, `0x1424d27ea` ja) start `data/base/graphics/engine/feedback/collapse_smoke.cfg`
   (`0x1424d2867`) once, at the place of the object. State 2 (`0x1424d2356`) starts `construct_dust.cfg` (`0x1424d2417`), or
   `construct_dust_rect.cfg` (`0x1424d26ab`) when x or z of the extent (+0x6c, +0x74) is at least 1.3 times (`0x146323d58`) the other.
 - Size: the scale of the object is multiplied with `MeshRadius` when that is over 0 (`0x1424d2815` reads +0x78, which the reader of the tag
-  writes at `0x1424d500f`).
-- Files that are part of the object start no dust of their own (`0x1424d229a`, `0x1424d22d3`).
+  writes at `0x1424d500f`). **[Job 182, WRONG store address, 2026-12-29: reader `0x1424d4c90` stores MeshRadius via `0x14042e8e0` at `0x1424d502d`; missing-tag fallback writes `+0x78` at `0x1424d5077` (`sqrt(ext.x²+ext.y²+ext.z²)` from `0x1424d506a`); `0x1424d500f` is the label after the Missing-MeshExtent fallback, not a store; see "Job 182".]**
+- Files that are part of the object start no dust of their own (`0x1424d229a`, `0x1424d22d3`). **[Job 182, confirmed 2026-12-29: today recursive call `0x1424d22be` arg8=1 and skip test `0x1424d22da 0f 85 cc 06 00 00`; see "Job 182".]**
 - State 2 confirmed 2026-12-28. As a formula, x and z being the object's size (MeshExtent of the first part of its .cfg; Extent when one of
   its three is missing, `0x1424d4fec`; MeshRadius missing: the length of that size, `0x1424d506a`), all in the units of the file:
   `long = x >= 1.3 * z or z >= 1.3 * x` (`0x1424d23bc`); `file = long ? construct_dust_rect.cfg : construct_dust.cfg`;
   `turn = long and x > z ? -90 degrees about the upright : 0` (a quaternion with sin(-0.785398), `0x1424d2581`, and cos(0.785398),
-  `0x1424d256d`: it holds half the angle); `scale = scale of the object * (MeshRadius > 0 ? MeshRadius : 1)` (`0x1424d2385`).
+  `0x1424d256d`: it holds half the angle) **[Job 182, WRONG operands, 2026-12-29: `0x1424d256d` loads `+0.785398185` (`0x146323bd4`) and calls `0x14076e070` (sin); `0x1424d2581` loads `−0.785398185` (`0x146324860`) and calls `0x14076e2d0` (cos); both values `+0.70710677`, quaternion `(0, +0.70710677, 0, +0.70710677)`, applied only when long && x > z (`0x1424d2563/2567`); see "Job 182".]**; `scale = scale of the object * (MeshRadius > 0 ? MeshRadius : 1)` (`0x1424d2385`).
 - **What our program uses it for:** `rust/app/src/site_dust.rs`, Show > "Blueprints of the game": the dust that rises as the plan is put
   down and as the building begins. The 1.3, the angle and both paths are read from the exe at these places at run time. **Found again
   after an update** by the texts of the two paths, which are used in this function alone.
@@ -1013,7 +1013,7 @@ marked it. *job N* alone = an answer that nobody read again: a lead. Nothing her
 | 25 | Stamps: a group kept and laid again (`CStampManager`) | names today | saved scenes: **ours** | all; no job yet |
 | 26 | What it costs, and refused when it is too dear | text today | `app/card.rs` shows the cost of a building | the cost beside the mouse and of a row |
 | 27 | Its sounds: `BLDBuild`, `BLDBuildFail`, `BLDBuildModeRotate`, `BLDCancel`, `BLDCopy`, `BLDMoveStart`, `BLDMoveSuccess`, `BLDUpgrade`, `BLDDowngrade`, `BLDStreetWaypointAdd` and more | names today | nothing plays them while one builds | all |
-| 28 | The dust and the building-up when it is placed | job 111, checks | `app/site_dust.rs`, Show menu | played when one places |
+| 28 | The dust and the building-up when it is placed | job 111, checks | `app/site_dust.rs`, Show menu | played when one places **[Job 182, confirmed 2026-12-29: detailed answer in "Job 182".]** |
 | 29 | Undo | **NOT FOUND**: no text of the exe names it for building | Ctrl+Z, 50 steps: **ours** | nothing: stays ours |
 | 30 | Leaving (`BLDCancel`) | the sound's name today | the menu entry again: **ours** | job 171 |
 
@@ -3293,4 +3293,232 @@ Route candidates (shared 0x143541690): straight/length weights from MeshGraphSty
 ### Checks and UNKNOWN
 **Ran:** `anno_research 117`: `short`/`code`/`bytes`/`about`/`refs`/`callers`/`slots`/`class`/`differ`/`pattern`/`text`/`files` on `0x14314e9c0`, all five ctors/vtables, slots 21/39/53/54/59/60 and TryApplyPreview functions, `0x142bde810`, `0x1427beb40`, `0x143667560`, `0x1436674d0`, `0x143667480`, `0x1436681e0`, `0x143668880`, `0x143668b80`, `0x1434f20d0`, `0x1434f1350`, `0x1434f0e10`, `0x14353d430`, `0x143543a90`, `0x143568b10`, `0x14352cc10`, `0x1435289f0`, `0x143541690`, `0x1435412d0`, `0x143542260`, `0x1404e6950`, `0x143542b90`, `0x143545790`, `0x14287a210`, `0x1429fca10`, `0x1429f7010`, `0x142a606c0`, `0x142a5fb90`, `0x142a02410`, `0x14c5c4230`, `0x14c519680`, `0x143a68be0`, `0x1439bf760`/`0x143a71960` (list readers), `0x143ad9d00` registrar lines; XML-parsed `assets.xml`, `templates.xml`, `properties.xml`, `properties-meta.xml`, `datasets.xml`; extracted/read `water_distribution_tower_basin.ifo`, `water_source.ifo`, connector cfgs, `aqueduct_minground`/`maxground` file lists. Parent raw-verified `0x143544c70`, `0x143511676`, `0x14354c9f0`, `0x1434f20ee`, `0x143542c2c`, `0x143667560`. No game/Binary Ninja/repo edit. Scratch `job178` deleted.
 **UNKNOWN / not checked:** which neighbour-mask picks which of the 26 suffixes and which turn/rotation; runtime reader of the six TLS suffix arrays still not located (job 169 UNKNOWN stands); no `_diagonal.cfg` string in exe despite diagonal `.rdm` files; consumer that spawns AqueductConfig `NodeAssetConfig` cfgs not traced (protected `0x148cf3fd9` calls getter but body obfuscated); exact runtime consumers/formulas of `AqueductHeightLimits` fields (property 360 reader `0x142a624a0` layout proven; consumer not traced) and of `Canal.LimitPlacementToTerrainHeight`/`MaxTerrainHeight` (`0x14cac17b0` reader fields +0x10/+0x14); commit path slot 59 internals per type beyond entry/call `0x14356dd40`; meaning of Canal slot 59 3-byte `ret` stub; slot 52 per-type validity formulas; slot 49/11 wrappers; direction byte in wall/canal/hedge/specials beyond shared prediction; exact effect of wall tower map in `0x1435289f0` (map iterated as arg3; candidate generation not read further); why unused Sewer template uses ConstructionMode Canal / MeshGraphType Canal and whether Sewer tool reachable in vanilla UI; meaning of unused `SewerHub`/`SewerSeaConnector` templates with ConnectorTypes Aqueduct; direct handoff from asset Constructable+0x10 to factory case arg4 not traced end-to-end (values/table order match; link INFERRED); `aqueductindustry`/falls mod content outside shipped data.
+
+
+## Job 184
+
+**Anno 117, installed `Anno117.exe`, read again 2026-12-29; PROVEN in today's exe and shipped files unless marked.** All addresses below `0x1478ed000` (plain code). Static only. Parent raw-verified `0x14f5fcc60`, `0x14348c0c0`, `0x14348c290`, `0x14f600290`, `0x14348c2bf`, `0x14348c4e8`, `0x14348bd80`, `0x1434b9081`.
+
+**Answer in one line.** Two functions of `CDaytimeManager` take the game hour `H` (hours, `[0,24)`): `0x14f5fcc60` maps it to the renderer's day fraction (`renderer_hour / 24`) through the six `DayNightFeature/GameDaytimeToRendererDaytimeMapInfo` floats; `0x14348c290` cuts it into the four parts of the day (Sunrise 0, Day 1, Sunset 2, Night 3) with progress and daylight from the four `NightTimespans` floats. The second is the "people's hours": `rust/files/src/clock.rs` `Period`/`Part` calls its daylight "How far the day has come for the people and the sounds"; the proven exe consumer is the sound sender `0x1434b8d40` (SessionSoundConfig 9899004 states/RTPCs). No people/crowd schedule consumer located (old `ANNO117-ENGINE-MAP.md:1369` stands as UNKNOWN).
+
+### 1. Game hour -> renderer hour (`0x14f5fcc60`)
+**Function:** `0x14f5fcc60(rcx = CDaytimeManager, xmm1 = t game hour) -> xmm0 = renderer day fraction`.
+Called through the 5-byte jump `0x14348c0c0` (`E9 9B 0B 17 0C jmp 0x14f5fcc60`) at `0x14348bfb3` (setter `0x14348bd00`, result handed to `0x1422d15d0` at `0x14348bfc1`), `0x14348c757`/`0x14348c770` (`0x14348c610`), and `0x14348cb1e`/`0x14348cb32` (`0x14348c9e0`). Reads manager `+0x54..+0x68`.
+
+**Terms (f32 hours; record = runtime record of asset 142671, copied to manager by `0x14f600290`):**
+
+| Term | Asset tag | Record offset | Manager offset | Shipped 117 value |
+|---|---|---|---:|---:|---:|
+| `a` | `GameDaytimeToRendererDaytimeMapInfo/GametimeSunriseStart` | `+0x70` | `+0x54` | 6 |
+| `b` | `.../GametimeSunriseEnd` | `+0x74` | `+0x58` | 8 |
+| `c` | `.../GametimeSunsetStart` | `+0x78` | `+0x5c` | 18 |
+| `d` | `.../GametimeSunsetEnd` | `+0x7c` | `+0x60` | 21 |
+| `rs` | `.../RendertimeSunriseStart` | `+0x80` | `+0x64` | 6 |
+| `ss` | `.../RenderertimeSunsetStart` | `+0x84` | `+0x68` | 15 |
+| `t` | game hour | — | `+0x44` | input (setter wraps `[0,24)`) |
+
+**Formula (whole; order of the code):**
+```text
+if t < a:              start = 0,  end = a,  from = 0,           to = rs
+else if t <= b:        start = a,  end = b,  from = rs,          to = rs + b - a
+else if t <= c:        start = b,  end = c,  from = rs + b - a,  to = ss
+else if t <= d:        start = c,  end = d,  from = ss,          to = ss + d - c
+else:                  start = d,  end = 24, from = ss + d - c,  to = 24
+
+u = min(max((t - start) / (end - start), 0), 1)          # 0x14f5fcd26..0x14f5fcd3e
+R = (1 - u) * from + u * to                              # 0x14f5fcd42..0x14f5fcd4e
+k = fmodf(R, 24)                                         # 0x14f5fcd56 call 0x1451e0328
+if k < 0: k = k + 24                                     # 0x14f5fcd5b..0x14f5fcd61
+renderer_day = k / 24                                    # 0x14f5fcd6b; range [0,1)
+```
+Units/ranges: t/start/end/from/to hours; u dimensionless `[0,1]`; k `[0,24)`; return `[0,1)`. No special case for end==start (0/0 left to clamps); setter wraps `+0x44` before storing (`0x14348bd7b`).
+
+**Shipped 117 values (a=6,b=8,c=18,d=21,rs=6,ss=15):**
+```text
+0 <= t < 6:     renderer_hour = t                         (piece 0 -> 6)
+6 <= t <= 8:    renderer_hour = t                         (from 6, to rs+b-a = 8)
+8 < t <= 18:    renderer_hour = 8 + (7/10)*(t - 8)        (from 8, to 15)
+18 < t <= 21:   renderer_hour = 15 + (t - 18) = t - 3     (from 15, to ss+d-c = 18)
+21 < t <= 24:   renderer_hour = 18 + 2*(t - 21); at 24 -> 24 -> fmod 0
+return renderer_day = renderer_hour / 24
+```
+Checks: `t=0 -> 0`; `6 -> 6/24=0.25`; `8 -> 8/24=0.3333333`; `12 -> 10.8/24=0.45`; `13 -> 11.5/24=0.4791667`; `18 -> 15/24=0.625`; `21 -> 18/24=0.75`; `23 -> 22/24=0.9166667`; `24 -> 0`. Boundaries inclusive in lower arm (`t=18` arm b..c at u=1; `t=21` arm c..d at u=1).
+
+### 2. The people's hours: period, progress, daylight (`0x14348c290`)
+**Function:** `0x14348c290(xmm0 = H game hour, rdx = &period word 2 B, r8 = &progress f32, r9 = &daylight f32)`; void. **No manager argument**; looks up asset 142671 (`0x22D4F`) itself via `[0x14746F648]` vtable `+0x18` (`0x14348c2c8/2df`) and runtime record `0x1429fffd0 -> 0x14c593670` (`0x14348c2ee`). Callers: setter `0x14348bd00` at `0x14348bd80` (`rdx=+0x42, r8=+0x50, r9=+0x4c`; `0x14348bd6f/73/77/7b/80`) and `0x14348be38`/`0x14348be54`; frame update `0x14348b880` at `0x14348ba7e`; reset `0x14f5f17e0` at `0x14f5f1804`; Auto_Advance tick `0x14f5f18a0` at `0x14f5f197a`.
+
+**Defaults written first:** `period=1`, `progress=0.5f`, `daylight=1.0f` (`0x14348c2bf 66 89 2A`; `0x14348c2cd 41 C7 00 00 00 00 3F`; `0x14348c2d8 41 C7 01 00 00 80 3F`). Asset missing (`0x14348c2e5`) or record null (`0x14348c2f6`) returns unchanged.
+
+**Terms (f32 hours; record `+0x50..+0x5c`):**
+
+| Term | Tag | Record offset | Shipped 117 | Source |
+|---|---|---:|---:|---|
+| `s0` | `BeginSunrise` | `+0x50` | 2.4 | asset omits; `properties.xml` default line 4524 |
+| `s1` | `EndSunrise` | `+0x54` | 7.2 | asset omits; `properties.xml` default line 4525 |
+| `s2` | `BeginSunset` | `+0x58` | 19.8 | `assets.xml` asset 142671 line 233216 |
+| `s3` | `EndSunset` | `+0x5c` | 22.8 | `assets.xml` line 233217 |
+| `H` | game hour | — | input | `CDaytimeManager +0x44` |
+
+**Formula (whole; order of the code):**
+```text
+# 1. W(x): wrap to [0,24)  (0x14348c344..0x14348c3f6; fmodf 0x1451e0328, +24 if negative; order H,s0,s1,s2,s3)
+if 0 <= x < 24: W(x) = x
+else: r = fmodf(x, 24); if r < 0: r += 24; W(x) = r
+h0 = W(H); s0 = W(s0); s1 = W(s1); s2 = W(s2); s3 = W(s3)
+
+# 2. Lift into [s0, s0+24)  (0x14348c414..0x14348c43b; strict: equal not lifted)
+if s0 > s1: s1 = s1 + 24
+if s0 > s2: s2 = s2 + 24
+if s0 > s3: s3 = s3 + 24
+if s0 > h0: h = h0 + 24 else h = h0
+
+# 3. Arms in code order  (0x14348c43f..0x14348c50f; p clamped with vmaxss 0, vminss 1)
+if h < s1:
+    period = 0; p = min(max((h - s0) / (s1 - s0), 0), 1); progress = p; daylight = p
+else if h < s2:
+    period = 1; p = min(max((h - s1) / (s2 - s1), 0), 1); progress = p; daylight = 1.0
+else if h < s3:
+    period = 2; p = min(max((h - s2) / (s3 - s2), 0), 1); progress = p; daylight = 1 - p
+else if h <= s0 + 24:
+    period = 3; p = min(max((h - s3) / (s0 + 24 - s3), 0), 1); progress = p; daylight = 0.0
+else:
+    keep defaults: period = 1, progress = 0.5, daylight = 1.0   # 0x14348c4e8 jb 0x14348c511; normally unreachable
+```
+Units/ranges: H,s0..s3 hours; period `{0,1,2,3}`; progress/daylight `[0,1]`. Guard `h <= s0+24` always true for wrapped finite inputs (h in `[s0,s0+24)`); kept from code.
+
+**Shipped 117 values (s0=2.4, s1=7.2, s2=19.8, s3=22.8):**
+```text
+0 <= H < 2.4:      h=H+24 in [24,26.4): period 3 (Night); progress = (H+1.2)/3.6; daylight = 0
+2.4 <= H < 7.2:    period 0 (Sunrise); progress = (H-2.4)/4.8; daylight = progress
+7.2 <= H < 19.8:   period 1 (Day);     progress = (H-7.2)/12.6; daylight = 1
+19.8 <= H < 22.8:  period 2 (Sunset);  progress = (H-19.8)/3; daylight = 1 - progress
+22.8 <= H < 24:    period 3 (Night);   progress = (H-22.8)/3.6; daylight = 0
+```
+Checks: `H=7.2 -> 1,0,1`; `12 -> 1,0.3809524,1`; `18 -> 1,0.8571429,1`; `19.8 -> 2,0,1`; `21 -> 2,0.4,0.6`; `22.8 -> 3,0,0`; `23 -> 3,0.0555556,0`; `0 -> 3,0.3333333,0`; `24 -> 3,0.3333333,0` (wrap). Night progress continuous across midnight; resets at 2.4/7.2/19.8/22.8.
+
+### 3. Where the values come from (asset -> record -> manager)
+- Asset lookup `[0x14746F648]` vtable `+0x18` `edx=0x22D4F` (142671) -> runtime record `0x1429fffd0`/`0x14c593670` (used by both functions).
+- `0x142b31d50` (`DayNightFeature` reader): copies `NightTimespans` to record `+0x50..+0x5c` from parent or default `0x142b316f0 -> 0x14cdc05e0` (`0x142b31f67..0x142b31f92`, fallback call `0x142b31f62`), calls `0x142b31630` at `0x142b31fb4` with `rcx=record+0x50`; copies six map floats to `+0x70..+0x84` from parent or fallback `0x142b31860` (`0x142b320a2..0x142b320e0`), calls `0x142b31760` (`jmp 0x14cdc3e50`) at `0x142b3210d` with `rcx=record+0x70`.
+- `0x142b31630` reads `BeginSunrise +0`, `EndSunrise +4`, `BeginSunset +8`, `EndSunset +0xc` via `0x14042e8e0`; strings `0x145699df0`, `0x145699de0`, `0x145699f60`, `0x145699f50`.
+- `0x14cdc3e50` (through `0x142b31760`) reads `GametimeSunriseStart +0`, `GametimeSunriseEnd +4`, `GametimeSunsetStart +8`, `GametimeSunsetEnd +0xc`, `RendertimeSunriseStart +0x10`, `RenderertimeSunsetStart +0x14`; strings `0x145699f88`, `0x145699f70`, `0x145699fb8`, `0x145699fa0`, `0x145699fe8`, `0x145699fd0`.
+- `0x14f600290` (called from `0x14348c1e0`): looks up 142671 at `0x14f6002a8`, copies record `+0x70..+0x84` -> manager `+0x54..+0x68` (`0x14f6002fe/302`, `305/309`, `30c/310`, `313/317`, `31a/321`, `324/32b`), and `record+0x10` DefaultStartTime -> manager `+0x44` (`0x14f60032e/332`).
+- Setter `0x14348bd00`: wraps requested hour into `[0,24)` (`0x14348bd2a..0x14348bd65`), stores `+0x44` (`0x14348bd7b C5 FA 11 47 44`), calls `0x14348c290` (`0x14348bd80 E8 0B 05 00 00`) with `r9=+0x4c, r8=+0x50, rdx=+0x42`. Non-transition path maps `+0x44` via `0x14348c0c0 -> 0x14f5fcc60` (`0x14348bfb3 E8 08 01 00 00`) to `0x1422d15d0` (`0x14348bfc1 E8 0A 56 E4 FE`).
+
+### 4. Consumer proof: the "people's hours" are sent as sounds
+- `rust/files/src/clock.rs:44-51` names `Period { part, progress, daylight }` and its `daylight` "How far the day has come for the people and the sounds"; `Clock::light` implements `0x14f5fcc60`, `Clock::period` implements `0x14348c290`.
+- Sound sender `0x1434b8d40` (listener table `0x145737fc8`): `r14` = per-listener cache (`0x1434b8d6d`); `r13` = `CDaytimeManager` (`0x1434b8d8a [0x14746ECB8]`, `0x1434b8d9a lea r13,[rax-8]`); `r15` = SessionSoundConfig 9899004 record (`0x1434b8db1 edx=970BFCh`, `0x1434b8dca`).
+  - daylight `0x1434b9081..0x1434b90bb`: `[r15+98Ch]`, `[r13+4Ch]`, cache `[r14+48h]`, threshold 1e-6 `[0x146323764]` `0x1434b90a0`, id!=0 `0x1434b90b0`, call `0x142ff7280` at `0x1434b90b6` (-> `0x14e1f1380`).
+  - progress `0x1434b90c9..0x1434b90f3`: `[r15+988h]`, `[r13+50h]`, cache `[r14+44h]`, call `0x142ff7280` at `0x1434b90ee`.
+  - period `0x1434b90f9..0x1434b911d`: `[r15+974h]`, word `[r13+42h]`, compare `[r14+40h]`, state id `[r15+rbx*4+978h]`, call `0x142ff8200` at `0x1434b9118` (-> `0x14e1fd190`).
+- Tags read into settings record by `0x142810a20`: `DaytimePeriod_StateGroup -> +0x974` (`0x14281193f`), four `DaytimePeriodMapping/StateChoice` ids `+0x978..+0x984` (`0x142811986..a25`), `DaytimeProgressRTPC -> +0x988` (`0x142811b14`), `DaylightPercentageRTPC -> +0x98c` (`0x142811b40`); strings `0x14565ea58`, `0x14565ea08`, `0x14565ea20`.
+- Shipped `assets.xml` SessionSoundConfig 9899004: lines 73964 `DaytimePeriod_StateGroup 205110`, 73979 `DaytimeProgressRTPC 205105`, 73980 `DaylightPercentageRTPC 205111`.
+
+### Address / byte table
+| Address | Bytes / instruction | What it does in the engine | Viewer use | Finds it again |
+|---|---|---|---|---|
+| `0x14f5fcc60` | `48 83 EC 48` | Entry game hour -> renderer day fraction (`rcx`=manager, `xmm1`=hour, `xmm0`=[0,1)) | rule in `clock.rs Clock::light` -> `daylight_117.rs`; address not used | pattern `4883ec48c5fa106154c5f82fe1` 1 hit |
+| `0x14f5fcc64/69/85` | `C5 FA 10 61 54`; `C5 F8 2F E1`; `76 16` | loads `a=+0x54`, arm `t<a` when a>t | `Clock::light` anchor a | `+54h` reads + start pattern |
+| `0x14f5fcc9d..cd22` | `C5 FA 10 51 58/5C/60/64/68`, `vaddss`, `vsubss` | loads b,c,d,rs,ss; five anchor pairs | `Clock::light` anchors | offsets `+58h..+68h`; branch bytes |
+| `0x14f5fcd26..cd4e` | `C5 F2 5C CB`; `C5 EA 5C C3`; `C5 F2 5E D0`; `vmaxss`; `vminss`; `C5 FA 5C C1`; `C5 F2 59 CC`; `C5 FA 59 D5`; `C5 EA 58 C1` | `u=clamp((t-start)/(end-start),0,1)`, `R=(1-u)*from+u*to` | `Clock::light` blend | pattern `c5f25ccbc5ea5cc3c5f25ed0` 1 hit |
+| `0x14f5fcc73`, `0x146324398` | `C5 FA 10 35 1D 77 D2 F6`; `00 00 c0 41` | 24.0f wrap and /24 | `Clock::light` 24 h constant | instruction loads `[0x146324398]` |
+| `0x146323cb0` | `00 00 80 3f` | 1.0f upper clamp (daylight 1.0 at `0x14348c4a5`) | `Clock::light` / `Clock::period` | `[0x146323cb0]` at `0x14f5fcd32`, `0x14348c464/499/4c1/503` |
+| `0x1451e0328` | fmodf helper | float modulo | wrap mod 24 in both | calls at `0x14f5fcd56`, `0x14348c359/383/3ad/3d7/401`, `0x14348bd5a` |
+| `0x14f5fcd5b..cd79` | `C5 F8 2F F8`; `76 04`; `C5 FA 58 C6`; `C5 FA 5E C6`; `C3` | if fmod<0 +24, /24, return | `Clock::light` final wrap | bytes at `0x14f5fcd5b..cd79` |
+| `0x14348c0c0` | `E9 9B 0B 17 0C` (5-byte jmp 0x14f5fcc60) | stub forwarding to map; called at `0x14348bfb3`, `0x14348c757/770`, `0x14348cb1e/cb32` | not used as address; rule via `Clock::light` | 5-byte E9 to 0x14f5fcc60 |
+| `0x14348c290` | `48 89 5C 24 08` (702 B) | period/progress/daylight; reads asset 142671, writes `[rdx]` word, `[r8]` progress, `[r9]` daylight | rule in `clock.rs Clock::period` (used by `rust/sound/src/around.rs`) | pattern `66892a498bf8488b01ba4f2d0200` 1 hit at `0x14348c2bf` |
+| `0x14348c2bf/2cd/2d8` | `66 89 2A`; `41 C7 00 00 00 00 3F`; `41 C7 01 00 00 80 3F` | defaults period 1, progress 0.5f, daylight 1.0f | `Clock::period` fallback | exact bytes |
+| `0x14348c2c8/2df/2ee`, `0x14348c2e5/2f6` | `BA 4F 2D 02 00`; `FF 50 18`; `E8 DD 3C 57 FF`; `je` | looks up asset 142671, gets record; null leaves defaults | `Clock::period` asset lookup | immediate `22D4Fh`, call targets |
+| `0x14348c305/313/31e/329/334` | `[0x146324398]`; `[rax+50h/5Ch/54h/58h]` | loads 24 and s0..s3 | `Clock::period` spans | record offsets `+50h..5Ch`; reader `0x142b31630` |
+| `0x14348c344..c3f6` | `vcomiss`; `jb`; fmodf calls `0x14348c359/383/3ad/3d7/401`; `vaddss` | wraps H,s0..s3 into [0,24) | `Clock::period` rem_euclid (code uses fmodf) | five fmodf calls + vcomiss blocks |
+| `0x14348c414..c43b` | `C4 41 78 2F C2`; `76 04`; `C5 2A 58 D6` etc | adds 24 to s1,s2,s3,H where s0 > value (strict) | `Clock::period` later | bytes at cited addresses |
+| `0x14348c43f..c479` | `C5 78 2F D7`; `76 2C`; `vsubss/vdivss/vmaxss/vminss`; stores | Sunrise arm: period 0, progress clamp, daylight=progress | `Clock::period Part::Sunrise` | bytes `0x14348c43f..479` |
+| `0x14348c47e..c4ab` | `C5 78 2F DF`; `76 29`; `66 89 2E`; `C7 03 00 00 80 3F` | Day arm: period 1, progress clamp, daylight 1 | `Clock::period Part::Day` | bytes `0x14348c47e..4ab`; `0x14348c4a5` |
+| `0x14348c4ad..c4e2` | `C5 78 2F CF`; `76 31`; `66 C7 06 02 00`; `vsubss 1-p`; store | Sunset arm: period 2, progress clamp, daylight 1-progress | `Clock::period Part::Sunset` | bytes `0x14348c4ad..4e2` |
+| `0x14348c443`, `0x14348c4e4..c50f` | `C5 BA 58 C6`; `C5 F8 2F C7`; `72 27`; `66 C7 06 03 00`; `33 C0`; stores | Night arm: period 3, progress clamp, daylight 0; guard s0+24 < H keeps defaults | `Clock::period Part::Night`; guard not in viewer | bytes at cited addresses |
+| `0x14348bd6f/73/77/7b/80`, `0x14348be38/54` | `4C 8D 4F 4C`; `4C 8D 47 50`; `48 8D 57 42`; `C5 FA 11 47 44`; `E8 0B 05 00 00` | setter stores hour +0x44, calls `0x14348c290` with rdx=+0x42,r8=+0x50,r9=+0x4c (also twice for transition bounds) | rule via `Clock::period`; address not used | call target `0x14348c290` |
+| `0x14f600290` | call [rax+18h]; copy `+0x70..+0x84` -> `+0x54..+0x68`; `+0x10` -> `+0x44` | copies asset 142671 record map to manager; init DefaultStartTime | `Clock::read` / `daylight_117.rs` hour map source | pattern `418b4070894354418b4074894358` 1 hit at `0x14f6002fe` |
+| `0x142b31d50` | `0x142b31f67..b4`, `0x142b320a2..e0`, `0x142b3210d` | DayNightFeature reader: spans to `+0x50..5c`, map to `+0x70..84` | viewer reads XML directly | tag strings + calls `0x142b31630`, `0x142b31760` |
+| `0x142b31630` | `0x142b31649..d2` calls `0x14042e8e0` | reads NightTimespans tags to +0,+4,+8,+0xc | `clock.rs` SPANS names | strings `0x145699df0/de0/f60/f50` |
+| `0x14cdc3e50` via `0x142b31760` (`E9 EB 26 29 0A` jmp) | tag strings `0x145699f88..fd0`; calls `0x14042e8e0` | reads six map floats to +0..+0x14 | `clock.rs` MAP names | six tag strings; `0x142b31760` jmp; `0x142b3210d` call |
+| `0x1434b8d8a/9a/6d/b1/dca` | `48 8B 05 27 5F FB 03`; `4C 8D 68 F8`; `4C 8B F1`; `BA FC 0B 97 00`; `4C 8B F8` | sound sender: r14 listener cache, r13 manager, r15 settings 9899004 | `rust/sound/src/around.rs` time-of-day state/RTPC rule | asset id `970BFCh`; global `14746ECB8h`; table `0x145737fc8` |
+| `0x1434b9081..b90bb` | `41 8B 97 8C 09 00 00`; `C4 C1 7A 10 75 4C`; `C4 C1 4A 5C 46 48`; call `0x142ff7280` at `0x1434b90b6` | sends daylight `mgr+0x4C` to `DaylightPercentageRTPC` when `|delta|>=1e-6` and id!=0 | `around.rs` daylight | pattern `418b978c090000c4c17a10754c` 1 hit; threshold `[0x146323764]` |
+| `0x1434b90c9..b90f3` | `41 8B 97 88 09 00 00`; `C4 C1 7A 10 75 50`; call `0x142ff7280` at `0x1434b90ee` | sends progress `mgr+0x50` | `around.rs` progress | offset `+988h/+50h`; cache `[r14+44h]` |
+| `0x1434b90f9..b911d` | `41 8B 97 74 09 00 00`; `49 0F BF 5D 42`; `66 41 3B 5E 40`; `45 8B 84 9F 78 09 00 00`; call `0x142ff8200` at `0x1434b9118` | sends period word `mgr+0x42` as state id `[r15+period*4+978h]` of group `[r15+974h]` when changed | `around.rs` part of day | offsets `+974h/+978h/+42h`; cache `[r14+40h]` |
+| `0x142810a20`, `0x14281193f/142811b14/142811b40` | tag `lea`/call `0x140402180` | reads `DaytimePeriod_StateGroup->+0x974`, `DaytimeProgressRTPC->+0x988`, `DaylightPercentageRTPC->+0x98c`, mapping `+0x978..+0x984` | `around.rs` reads same SessionSoundConfig tags | strings `0x14565ea58`, `0x14565ea08`, `0x14565ea20`; offsets `+974h/+988h/+98ch` |
+
+### Shipped-data checks
+- `assets.xml` asset 142671 `DayNightFeature`: line 233216 `BeginSunset 19.8`, 233217 `EndSunset 22.8`, 233220 `GametimeSunriseStart 6`, 233221 `GametimeSunriseEnd 8`, 233222 `GametimeSunsetStart 18`, 233223 `GametimeSunsetEnd 21`, 233224 `RendertimeSunriseStart 6`, 233225 `RenderertimeSunsetStart 15`, 233192 `DefaultStartTime 18`, 233214 `DayCycleDuration 1440000`, 233227 `TimeInterpolationFactor 4`.
+- `BeginSunrise`/`EndSunrise` absent from asset 142671; defaults `properties.xml DefaultValues/DayNightFeature/NightTimespans` line 4524 `BeginSunrise 2.4`, line 4525 `EndSunrise 7.2` (defaults `BeginSunset 16.8` line 4526 / `EndSunset 21.6` overridden by asset).
+- `assets.xml` SessionSoundConfig 9899004: line 73964 `DaytimePeriod_StateGroup 205110`, 73979 `DaytimeProgressRTPC 205105`, 73980 `DaylightPercentageRTPC 205111`.
+
+### Old-doc corrections (marks placed at actual lines)
+- `ANNO117-06-ATMOSPHERE.md:255` “through the 6-byte jump `0x14348c0c0`” and `ANNO117-ENGINE-MAP.md:1123` “through 6-byte jump `0x14348c0c0`” — **WRONG, 2026-12-29**: it is a **5-byte** near jmp `E9 9B 0B 17 0C` (`jmp 0x14f5fcc60`); `about` reports 7 bytes because `8A CC mov cl,ah` follows at `0x14348c0c5`.
+- `ANNO117-06-ATMOSPHERE.md:284-285` “takes the manager and hour `H` and returns three outputs: a word period, a float progress and a float daylight” — **WRONG calling convention, 2026-12-29**: no manager argument (rcx not read); `xmm0`=H, `rdx`=&period word, `r8`=&progress f32, `r9`=&daylight f32; looks up asset 142671 itself via `[0x14746F648]`; outputs via pointers, no return value. Also called at `0x14348bd80`, `0x14348ba7e`, `0x14f5f1804`, `0x14f5f197a` besides `0x14348be38/54`.
+- `ANNO117-ENGINE-MAP.md:1142` “hour 23 -> period 3, progress 0.1428571, daylight 0.” — **WRONG, 2026-12-29**: progress = `(23-22.8)/(24+2.4-22.8)=0.2/3.6=0.0555556`; `0.1428571` needs H=23.3143.
+- Confirmed 2026-12-29: plan 1245 Known values (GametimeSunsetStart/End 18/21, RenderertimeSunsetStart 15, BeginSunset/EndSunset 19.8/22.8 plus sunrise/gametime values); ATMOSPHERE 260-272 map table/formula/branch addresses; 274-280 shipped values and hour-13 check; 282-294 spans/arms/table (except calling convention wording); 297-304 s0..s3=2.4,7.2,19.8,22.8; ENGINE-MAP 1092/1108-1118 offsets and 1123-1128 map checks (plus hour 23 -> 22/24=0.9166667) and 1129-1141 people's table/hours (only hour-23 progress wrong); sound.md 177-197 sound sender mapping (settings +0x98C/+0x988/+0x974, cache +0x48/+0x44/+0x40; SessionSoundConfig 9899004 lines 73964/73979/73980 values 205110/205105/205111); ENGINE-MAP 1301-1305 sound sender only proven non-render consumer; ENGINE-MAP 1369 people schedule UNKNOWN.
+
+### UNKNOWN / left over
+- Consumer of period/progress/daylight for people/crowd/feedback schedules not traced; only sound sender `0x1434b8d40` proven non-render consumer. "People's hours" answered as `Period`/`Part` (viewer `clock.rs` wording), proven for sounds.
+- Link from runtime default block `0x142b316f0 -> 0x14cdc05e0` to exact properties defaults 2.4/7.2 is INFERRED (asset omits BeginSunrise/EndSunrise; reader copies fallback before present tags; fallback block not stepped through XML parser).
+- Degenerate inputs `end==start` (0/0 no guard), NaN inputs, guard `h<=s0+24` branch not run in game.
+- Extra `0x14348c290` calls in setter `0x14348be38/54` feed a transition gate (old note daylight >0.2 both sides), not decoded here.
+
+
+## Job 182 — Anno 117: how a building builds up after it is placed (2026-12-29, installed `Anno117.exe`, build 390,386,168 B: raw `short`/`code`/`bytes`/`about`/`callers`/`refs`/`files` + shipped `ghost.fx`/`functions.fxh`/`construct_dust.cfg`/`construct_dust_rect.cfg`/`collapse_smoke.cfg`/`coliseum_stage_0.cfg`/`coliseum.cfg`/`hippodrome_stage_0.cfg`; subagent 182, parent raw-verified `0x1431516e7`, `0x14375f5d7`, `0x1424d256d`, `0x1424d2581`, `0x14314ae72`; scratch `job182` deleted) — PROVEN unless marked; static only, no game frame observed
+
+**Short answer.**
+- **No ordinary building site or scaffold asset in Anno 117.** The place click creates the permanent object at once in `CBuildModeManager::BuildGameObject 0x143150c30` with `StateBits 0x47` (GameLogic|Visible|BuildBlockPrediction|AllowSelectable) or, for blueprint mode / auto-blueprint, `0x66` (`0x47 | Blueprint 0x20`). No site object or scaffold is spawned; the building's own model is drawn.
+- **Stages, click → finished building (ordinary building):**
+  1. **Click / placement** (`0x143150c30`; place chain `0x14351f430 → 0x1435209f0 → 0x14f9b4150 → 0x14e86ee10 → 0x143150c30`; drag/rebuild `0x14314ad40 → 0x143150c30`): state chosen at `0x1431516e7..70d`: `blueprint = byte[rsp+4B0h] & ~byte(flags>>6)`; `0x66` if blueprint else `0x47`. Blueprint mode (flags bit5) skips cost check; normal checks affordability `0x1434efb10(...,8)` at `0x143151508`, logs `"auto blueprint"` (`0x14570bcc8`, sets blueprint flag at `0x14315157f`) or `"cannot afford in area {}"` (`0x14570bcd8`) when flags bit6 set; cost paid with `0x1434f07a0` (`CBuildCost::Pay`) when affordable. Fires `BlueprintBuiltEvent` (`0x14570bcf8`, call `0x143151948`) or `ObjectBuiltEvent` (`0x14570bd20`, call `0x143151b16`). Tells sound event **3** (`ConstructionSounds/BLD_Build`) via component 733 and `0x143661740` at `0x143151c62` unless flags bit 0. Calls `0x143178430`→`0x14e936b90` at `0x143151dc5` with arg3=`~(flags>>1)&1`; inside `0x14e936b90` (when `b[area+0x17e]==0`, mesh 403 and comp 339 exist) `0x143759c40(mesh)` at `0x14e936d4d` and `0x14375f350(mesh,0)` at `0x14e936d57`.
+  2. **Running visual state 2, first `ConstructionEffectDuration` ms (Mesh `+0x28`, default 600 ms, 0 on 131 shipped assets whose files set 0; 0 = no effect record).** `0x14375f350` computes `delay = trunc(mesh+0x48 * 45)` ms (45 at `0x146324438`; `mesh+0x48` = distance from object x/z to the CBuildModeManager reference entry, formula below) and calls `0x14375f470`; unless component 448 exists or health/ruin check `0x14372edd0(comp386)` is true and if duration != 0, it calls thunk `0x1422d43a0` (`e9 6b 72 fa 07`; call `0x14375f5d7 e8 c4 4d b7 fe`) → protected `0x14a27b610(obj, thread, id, 2, &transform, duration, delay, −1)` (body ≥ `0x1478ed000`, not read; receiver layout proven in `0x1424d2030`). `0x1424d2030`: start = `i[clock+0x320] + delay` (`clock = q[0x14746f0c8]`), length = duration, state = 2, inserted in scene node's type-0 list (`node+0x30`).
+     - **Normal building (record bit19 clear, cfg block `+0x193 bit0` set):** ghost kind **1** (`0x1424bb89e c6 43 6c 01`) → `ghost.fx` techniques **2 GhostConstructionSolid** (`vsGhost(...,VS_GHOST_CONSTRUCT_DEFORM)` + `psDiffuseHighlight()`, `sbAlphaNoCull`) + **3 GhostConstructionShadow** (`vsConstructionShadow`, shadow only). Wobble `ConstructionDeform` (ghost.fx:1722–1742): `rawGradient = saturate((y−GhostPositionY)/(extents.y*1.8))`; `time = saturate(GhostParam0.w*2)`; `strength = 0.25 + max(extents.x,extents.z,extents.y)*0.25`; if `y>GhostPositionY`: `y −= Pow2(TriangleWave(time))*0.4*strength*rawGradient`, `TriangleWave(x)=abs(frac(x−0.5)*2−1)` (functions.fxh:1096). `GhostParam0.w` (writer `0x14257aff0`, `0x14257b154..166`) is `1 − clamp01((clock+0x320−start)/length)` for technique 2, so dip peaks at 25% of duration and is zero at 0 and ≥50%. Highlight `psDiffuseHighlight` (ghost.fx:1790–1868): `heightGradient=pow(rawGradient,0.7)`, `noise=cNoiseTex2(p.xz*1.2+timer.x*0.1).a`, `progress=saturate(1−ghostTime+noise*0.05)`, `highlight=1−smoothstep(0,0.5*(1.5−ghostTime),abs(progress−heightGradient))`, `highlight*=AbsPow(noise,1.2)`, flash `t=(ghostTime−0.5)/0.2` on `[0.5,0.7]` or `1−saturate((ghostTime−0.7)/0.3)` above 0.7, `highlight2=1+t*heightGradient*12`, PbrLighting(diffuse.rgb, Gloss 0.1, Metallic 0, GI/AO/Reflections off, `Glow=(1.0,0.6,0.1, progress*highlight²*texLumi²*heightGradient*3.0*roofSurfacesMask)`), `rgb*=highlight2`, exposure, `a=diffuse.a`. In build time flash peaks at 30% and is gone at 50%.
+     - **Blueprint (record bit19 from StateBits bit5):** ghost kind **16** (`0x1424bb87b c6 43 6c 10`) → techniques **19 BluePrintConstruction** (`VS_GHOST_CONSTRUCT_DEFORM` + `psDiffuse`: own diffuse, `alpha=diffuse.a*colour.a`, untinted PbrLighting, premultiplied) + **21 BluePrintLinesConstruction** (`gsGhostLines2(3.5)` + `psGhostLines(true,false,6.0,0.0,0.25)`: `a=colour.a*0.25`, `rgb=colour.rgb*6+GhostFlash*colour.rgb*8`, cloud×0.5+0.5, premultiplied). Same wobble; no golden highlight.
+     - **Dust** (root object only; FILE children recursed with arg8=1 skip dust at `0x1424d22be`/`0x1424d22da`): `0x1424d2030` (`arg2==2`, `0x1424d2356 41 80 fc 02`) spawns one effect with object's 72-byte record (position, quaternion, scale xyz): `x=f[cfg+0x6c]`, `z=f[cfg+0x74]` (MeshExtent.x/z; reader `0x1424d4c90`, Extent fallback `0x1424d4ff8..500c` if any MeshExtent component missing); `long = x >= 1.3*z || z >= 1.3*x` (1.29999995 at `0x146323d58`, `0x1424d23bc..23e0`); file = `long ? data/base/graphics/engine/feedback/construct_dust_rect.cfg (0x14558abf0) : .../construct_dust.cfg (0x14558ab80)`; if `long && x > z` (`0x1424d2563/2567`) quaternion × `(0, +0.70710677, 0, +0.70710677)` (sin `+0.785398185`/`0x146323bd4` at `0x1424d256d`, cos `−0.785398185`/`0x146324860` at `0x1424d2581`); `scale = record scale xyz * (MeshRadius>0 ? MeshRadius : 1)` (`cfg+0x78`, `0x1424d2381..23ad`; missing MeshRadius = length of MeshExtent at `0x1424d506a..5077`); effect spawned by `0x14255bd70(...,25,...)` at `0x1424d246d`/`0x1424d2701`, own clock bit `+0x44 |= 0x1000`, same delay as state 2; cfg sequences: `construct_dust.cfg` 0..4040 ms TimeScale 1.2 scale 0.12, `construct_dust_rect.cfg` 0..2693 ms TimeScale 0.8 scale 0.115; no sound tracks.
+     - State **3** (if sent): blueprint → kind 15, colour alpha `A' = trunc(A/255*(1−t)*255)`; else kind 21, `node+0x50|=0x200000`, record colour alpha `(1−t)`. States **5/6** collapse: kind 11/12 (`11 + ((i[node+0x88]&0x7f00)!=0)`), sink `−0.1*smooth2(min(t/0.05,1)) − 3t³`, tilt from `frac(|extent|/2)` normalised × `clamp((t−0.1)/0.9,0,1)*π/2*0.05*0.5`, alpha fade `1−clamp((t−0.7)/0.3,0,1)`, plus `collapse_smoke.cfg` (0..7166/7167 ms, Type 2 from 0, Type 1 from 1167). State **7** (upgrade): kind 14 if `cfg+0x193&1`; state 10: kind 18.
+     - `+0x193 bit0` is set by `0x1424c13b0` (`0x1424c13bc`) and cleared at `0x1424c147e` when any material has `SPLAT_MAP_ENABLED` (`0x145589fc8`) with `i[param+0x20]==0 && b[param+8]!=0`.
+  3. **End of state 2:** per-frame `0x1424d3110` from layer tick `0x1424ca3e0` (call `0x1424ca4ca`): for states 2/4/7/8 grace `edx=0`, so type-0 record removed/freed at `clock >= start+length` (`0x1424d31a3`, `0x1424d31af`, `0x1424d31b7`, `0x1424d31f5`). Next frame mesh returns to kind 21 normal draw (or, for a plan, `0x1424bbd80` gives kind 15 `BluePrintBody 18 + BluePrintLines 20`, white `0xFFFFFFFF`, lamps/particles/people/sounds suppressed per Job 173).
+  4. **Blueprint → real building:** only by **upgrade action**: `CTargetModeUpgrade::ApplyUpgradeRect 0x14369fc00` → `0x1436a0ba0` → `0x143dc4b30` → command `0x144102960` → `0x144105890` → `0x1433863d0` → per object `0x143386ae0`; if `(StateBits>>5)&1` (`0x143386c06`) it calls `0x14314a0c0(manager, obj->id, ..., arg6^1)` at `0x143386c54`. `0x14314a0c0` gets object at tile layer 32 (`0x14306bcd0(...,32)`), requires bit5 (`0x14314a192`), checks affordability `0x1434efb10(...,8)` at `0x14314a260`, destroys blueprint via `0x14314ad40` → `0x1433814e0(oldObj,6,0x37f90)` at `0x14314ae72`, creates real object with flags `0x40|arg5|0x80` (`0x14314ae84..b0`, arg4=0 blocks blueprint) via `0x143150c30` at `0x14314aeff`. Cost paid (`0x1434f07a0`); **no goods delivery, no timer**; new object `0x47`, plays sound event **3** again (unless arg5 bit0; sources `0x143386c54` `arg6^1`, `0x143d33a1a` 0, `0x143d3376e` stream word), starts state 2 + dust again (now kind 1).
+  5. **Upgrade / ChangeGUID (non-blueprint):** `0x143384ec0` builds new object with flags `0x0F` (`0x14338505d c7 45 a0 0f 00 00 00`: no sound 3, no state 2, skip fit/auto-blueprint), calls `0x14375f950` at `0x143385253` (state **7**, duration ChangeGUIDEffectDuration `+0x40` default 850 ms, delay `trunc(dist*30)`, 30 at `0x1463243f0`, via thunk `0x1422d43a0` call `0x14375fa4d e8 4e 49 b7 fe`), and tells sound event **4** (`ConstructionSounds/BLD_Upgrade`) via `0x143661740` at `0x143385284`; in-place ChangeGUID `0x143385370` path tells event 4 at `0x143606df6` (caller `0x143606ce0`). State 7 → ghost kind **14** → techniques **16 GhostUpgrade** (`psUpgrade`, ghost.fx:1639: `heightGradient=pow(rawGradient,0.6)`, `noise=cNoiseTex2(xz*1.3+t*0.15)`, `progress=ghostTime+noise*0.05`, `highlight=1−smoothstep(0,0.2,abs(progress−heightGradient))`, `alpha*=highlight` where `progress<heightGradient`, moving highlight width 0.3, `highlight2=1+t*rawGradient*15` with `t=(ghostTime−0.8)*20` on [0.8,0.85] / fade to 0 at 0.95, `Glow=(1,0.6,0.1, progress*highlight²*texLumi²*1.5)`) + **17 GhostUpgradeShadow** (`psUpgradeShadow`: `alpha = saturate(t) < pow(saturate((y−posY)/(ext.y*1.8)),0.6) ? 0 : 1; clip(alpha−0.1)`). Removed at `clock >= start+length`.
+  6. **Monuments — the only shipped building sites:** 11 Monument assets use phase cfg assets with hundreds of FILE props including scaffold props (`coliseum_stage_0.cfg`: 3 MODEL/471 FILE/2 SEQUENCE/7 scaffold paths; `coliseum.cfg`: 3/569/2/0; `hippodrome_stage_0.cfg`: 2/344/2/0). Phase assets are Factory assets: 36908 "Monument Colosseum Phase 0" (UpgradeTarget 36911) → 36911 "Phase 1" (→36912) → 36912 "Phase 2" → 3621 "Wonder Roman Colosseum". Phase end: `CPropertyMonument::OnProductionFinish 0x1436072e0` `i[+0x20]++` (`0x143607309`), compares property 347 block `+0x20` (`0x143607345`), sets icon 2001768 (`0x143607375`), fires `MonumentConstructionUpdateEvent` (`0x1457465c8`, call `0x1436074da`); phase change via upgrade paths above (sound 4 + state 7 + next stage cfg), final asset has no scaffold. Goods inputs/cycles per phase are shipped data (Job 111 lead; not re-counted today).
+- **Sounds played:** placement (plan too): event **3** `ConstructionSounds/BLD_Build` (`0x143151c62`; 375 asset elements + 65 templates in 117); blueprint made real: the same event 3; upgrade: event **4** `ConstructionSounds/BLD_Upgrade` (`0x143385284` / `0x143606df6`; 190 asset elements + 3 templates, default `properties.xml:6013`); dust cfgs have only Type 1/2 particle tracks, no sound; no construction-specific sequence/loop sound found (lead); once `StateBits & 0x28 == 0` (not preview/blueprint) the mesh's normal active-sound callback runs (`CPropertyMesh` update `0x143759d90` → `0x143761280` at `0x143759f75`).
+- **Formulas whole:** (1) ripple delay `d = sqrt((obj.x − ref.x)² + (obj.z − ref.z)²)` tiles (`0x143759d1f..d57`, `mesh+0x48`); construction delay `trunc(45*d)` ms (`0x14375f414..431`), upgrade delay `trunc(30*d)` ms (`0x14375f9d0`); reference entry from CBuildModeManager hash table (`+0xc0/+0xd8`, key word `w[session+0x198]` FNV-1a-64 `0x143759ca4..cd4`, default `q[manager+0xb0]`, fields `+0x14/+0x18`), writer **UNKNOWN**. (2) state progress `t = clamp((clock+0x320 − start)/length, 0, 1)` (`0x1424bb82f`); end at `start+length` (`0x1424d31a3..1b7`). (3) ConstructionDeform and psDiffuseHighlight/psUpgrade/psDiffuse/psGhostLines formulas above, with `GhostParam0.w` writer `0x14257aff0` (`0x14257b0c6..166`). (4) Dust formula above (`0x1424d2030`). (5) Collapse sink/tilt/alpha above (`0x1424bb97c..bbd14`).
+
+### Address / byte table
+| Address · bytes | What code does | Viewer use | Finds again |
+|---|---|---|---|
+| `0x143150c30`; `0x1431516e7..70d` `41 8b c6 c1 e8 06 f6 d0` + `b9 66 00 00 00 41 b8 47 00 00 00 40 84 ff 44 0f 45 c1`; `0x1431514ce`; `0x14315157f c6 84 24 b0 04 00 00 01` | BuildGameObject: chooses 0x66/0x47, cost/auto-blueprint, events, sound 3, post-build hook | not used | strings `rdgs::CBuildModeManager::BuildGameObject`, `auto blueprint` 0x14570bcc8, `cannot afford in area {}` 0x14570bcd8, bytes at 0x1431516ff |
+| `0x143151948 e8 53 ed 23 fd`; `0x143151b16 e8 85 eb 23 fd` | fire BlueprintBuiltEvent / ObjectBuiltEvent via `0x1403906a0` | not used | strings 0x14570bcf8 / 0x14570bd20 |
+| `0x143151c62 e8 d9 fa 50 00`; `0x143151c3a 41 f6 c6 01` | sound event 3 on comp 733 via `0x143661740`, unless flags bit0 | `rules_117.rs`: `constructionsounds/bld_build`; show plays it | call 0x143151c62 |
+| `0x143151dc5 e8 66 66 02 00`; `0x14e936d4d`/`d57` | post-build hook `0x143178430`→`0x14e936b90`; starts `0x143759c40`/`0x14375f350` | not used | calls at 0x14e936d4d/d57 |
+| `0x14375f350`; `0x14375f414 c5 fa 10 47 48`; `0x14375f419 c5 fa 59 05 17 50 bc 02` (45 at `0x146324438`); `0x14375f431 e8 3a 00 00 00` | delay `trunc(d*45)` and yaw quaternion, calls `0x14375f470` | not used | constant 45 at 0x146324438; call 0x14375f431 |
+| `0x14375f470`; `0x14375f4f4 48 83 c0 28 48 8b 38`; `0x14375f5d7 e8 c4 4d b7 fe`; `0x14375f5ee 0f 85 20 03 00 00`; thunk `0x1422d43a0 e9 6b 72 fa 07` | starts state 2 with ConstructionEffectDuration +0x28 or MoveEffectDuration +0x38 via protected `0x14a27b610`; skips only ConstructionEffectCfg/GridHighlightEffect for blueprints | not used | call 0x14375f5d7, thunk 0x1422d43a0 |
+| `0x14375f950`; `0x14375f977 74 06 48 8b 78 40`; `0x14375fa4d e8 4e 49 b7 fe` (30 at `0x1463243f0`) | starts state 7 with ChangeGUIDEffectDuration +0x40, delay `trunc(d*30)`, via thunk `0x1422d43a0` | not used | call 0x14375fa4d |
+| `0x143759c40`; `0x143759d1f..d57`; `0x143759d62 c5 fa 11 76 48` | distance `sqrt(dx²+dz²)` to build-manager reference entry (hash table `+0xc0/+0xd8`, `w[session+0x198]`, default `+0xb0`), stored at mesh+0x48 | not used | hash block 0x143759ca4..cd4, store 0x143759d62 |
+| `0x14314a0c0`; `0x14314a192`; `0x14314a260`; `0x14314a7bf e8 7c 05 00 00`; `0x14314ae72 e8 69 66 23 00`; `0x14314ae84..b0` | makes blueprint real: bit5/layer32, affordability, destroys blueprint (`0x1433814e0(obj,6,0x37f90)`), calls `0x14314ad40` arg4=0 | not used | call 0x14314ae72, call 0x14314a7bf |
+| `0x143384ec0`; `0x14338505d c7 45 a0 0f 00 00 00`; `0x143385253 e8 f8 a6 3d 00`; `0x143385284 e8 b7 c4 2d 00` | new-object upgrade: flags 0x0F, starts state 7 (`0x14375f950`), sound event 4 (`0x143661740`, word 4) | `rules_117.rs`: `constructionsounds/bld_upgrade` | call 0x143385284 |
+| `0x143606ce0`; `0x143606dbe`; `0x143606dcb`; `0x143606df6 e8 45 a9 05 00` | upgrade/finalize: new object or ChangeGUID + sound event 4 | same sound name | call 0x143606df6 |
+| `0x1424bb7b0`; `0x1424bb82f`; `0x1424bb843 0f b6 42 18 83 c0 fe`; `0x1424bb87b c6 43 6c 10`; `0x1424bb89e c6 43 6c 01`; `0x1424bbd14 c6 43 6c 0e` | running-state reader: progress, kinds 16/1/21, 15 fade, collapse 11/12, 14, 18 | GLSL `scene.frag planned_effect/planned` and `scene.vert ConstructionDeform` mirror shader math for Show menu; state reader not used | bytes at those addresses |
+| `0x1424d2030`; `0x1424d20ac..bc`; `0x1424d22be`; `0x1424d22da 0f 85 cc 06 00 00`; `0x1424d2356 41 80 fc 02`; `0x1424d2385`; `0x1424d23bc`; `0x1424d23ce`; `0x1424d246d`; `0x1424d256d`; `0x1424d2581`; `0x1424d2701`; `0x1424d27e2`; `0x1424d28bd` | state-record/dust spawn: start clock+delay; state 2 dust cfg/1.3 rule/rotation/MeshRadius scale; states 5/6 collapse smoke; FILE children no dust | `rust/app/src/site_dust.rs` reads 1.3/turn/paths at runtime from `0x1424d23bc`, `0x1424d2581`, `0x1424d26a5`, `0x1424d2411`; `dusty.rs` uses cfgs | strings 0x14558ab80/0x14558abf0/0x14558ab10; 1.29999995 at 0x146323d58 |
+| `0x1424d3110`; `0x1424d31a3`; `0x1424d31af 8d 04 1a 41 03 c3 3b c6`; `0x1424d31b7 0f 83 e1 00 00 00`; `0x1424d31f5 e8 36 e0 08 00` | per-frame state expiry/removal at clock >= start+len for state 2/4/7/8; dispatch | not used | call 0x1424d31f5 |
+| `0x14257aff0`; `0x14257b0c6`; `0x14257b0f5 8b 88 20 03 00 00 2b 88 24 03`; `0x14257b154 75 12 c5 ea 5c c9`; `0x14257adb0` | GhostParams time/box/extents/colour; tech 2 time = 1−clamp; kind→techniques | GLSL mirrors; writer not used | switch at 0x14257adb0 |
+| `0x1424c13b0`; `0x1424c13bc 80 89 93 01 00 00 01`; `0x1424c147e 80 a5 93 01 00 00 fe` | cfg+0x193 bit0 set/clear for SPLAT_MAP_ENABLED materials | `planned.rs` `has_layers` | string `SPLAT_MAP_ENABLED` 0x145589fc8 |
+| `0x1436072e0`; `0x143607309`; `0x143607345`; `0x143607375`; `0x1436074da` | CPropertyMonument::OnProductionFinish count/icon/event | not used | string `rdgs::CPropertyMonument::OnProductionFinish` 0x145747310; icon 2001768 |
+
+### Shipped-data checks
+- `ConstructionEffectDuration`: 117 default 600 (`properties.xml:2376`), 131 assets set 0 (129 PositionMarker, 1 QuestObjectCollectibleWater, 1 QuestObjectGeneric), template HarborPropObject 0; reader `0x1429afa90` → `+0x28`.
+- `ChangeGUIDEffectDuration`: default 850 (`properties.xml:2379`), no asset override; `MoveEffectDuration`: default 600 (`properties.xml:2378`), reader `+0x38`.
+- `ConstructionEffectCfg`: no asset sets it (definition only); `GridHighlightEffect`: only 113762 FishShoal Kraken (`assets.xml:354348`).
+- `DelayedConstruction`: 3 RepairCrane assets (38383, 41581, 179571), template line 6945, default `ConstructionDelay 60000` (`properties.xml:2352`); runtime UNKNOWN.
+- `BLD_Build` 375 asset elements + 65 templates; `BLD_Upgrade` 190 asset elements + 3 templates (default `properties.xml:6013`).
+- `scaffold`: 117 53 `.cfg` files mention scaffold props (library props); `coliseum_stage_0.cfg` 3 MODEL/471 FILE/2 SEQUENCE/7 scaffold paths; `coliseum.cfg` 3/569/2/0; `hippodrome_stage_0.cfg` 2/344/2/0. Colosseum UpgradeTarget 36908→36911→36912→3621 verified (`about`).
+- `construct_dust.cfg` 0..4040 ms (TimeScale 1.2, scale 0.12, alpha 0.2); `construct_dust_rect.cfg` 0..2693 ms (TimeScale 0.8, scale 0.115, alpha 0.2); `collapse_smoke.cfg` 0..7166 / 1167..7167 ms (TimeScale 1.2, scale 0.3, alpha 0.25); none has sound tracks.
+
+### Old-doc marks (placed at actual lines)
+- `ANNO117-OBJECT-CONDITION-BITS.md:336-351` dust: **confirmed 2026-12-29** except line 341 store address **WRONG** (reader stores MeshRadius at `0x1424d502d`, fallback store at `0x1424d5077`; `0x1424d500f` is a label) and line 347 turn quaternion **WRONG** operands: `0x1424d256d` loads `+0.785398185` for sin, `0x1424d2581` loads `−0.785398185` for cos; both give `+0.70710677`, quaternion `(0, +0.70710677, 0, +0.70710677)`. Child-dust sites today `0x1424d22be`/`0x1424d22da`.
+- `ANNO117-06-SHADERS.md:1179-1256` Job 111(c): 1179 no site asset/no scaffold **confirmed 2026-12-29**; 1180-1181 DelayedConstruction count/kind confirmed, runtime UNKNOWN; 1182-1197 effect start/duration/thunk `0x1422d43a0`/blueprint test/ConstructionEffectCfg unused/GridHighlightEffect **confirmed** (clarify `+0x50 ConstructionEffectScale` only for optional ConstructionEffectCfg spawn `0x14a259670` at `0x14375f743`); 1198-1204 reader/kinds/bit checks/850 ms/send address **confirmed** + additions; 1213-1217 sequence lead not re-read (**UNKNOWN**); 1218-1220 `0x0A` objects of `0x14351b640`/`0x14351befd` are preview instances, permanent building is `BuildGameObject` `0x47`/`0x66`; 1221-1247 monument 0x1436072e0/icon/event/Colosseum chain/cfg counts **confirmed 2026-12-29**, other monument details still Job 111 leads.
+- `shared/fixes/sound.md:2775-2776` confirmed 2026-12-29; add event 4 also at `0x143385284` (`0x143384ec0`). `shared/fixes/sound.md:2803-2806` confirmed 2026-12-29 (`0x14314a0c0` → `0x14314ad40` at `0x14314a7bf`; call sites 0x143d33a1a=0, 0x143d3376e stream word, 0x143386c54 `arg6^1`).
+- `ANNO117-OBJECT-CONDITION-BITS.md:1016` row 28 still true; detailed answer in Job 182.
+
+### Checks, UNKNOWN
+**Ran:** `short`/`code`/`bytes`/`about`/`callers`/`refs`/`files` on every address in table and linked functions; `both about` on all names above; extracted and read `ghost.fx`, `functions.fxh`, `constants_ghost.fxh`, three dust/smoke cfgs and three Colosseum/Hippodrome cfgs; parent raw-verified `0x1431516e7`, `0x14375f5d7`, `0x1424d256d`, `0x1424d2581`, `0x14314ae72`; target doc line endings LF; scratch job182 deleted; static only. **UNKNOWN:** protected bodies `0x14a27b610` (and `0x14a259670`, `0x1547fdb80`, `0x150091830`); writer/meaning of build-manager reference point (`+0xb0/+0xc0`, key `w[session+0x198]`) behind 45/30 ms ripple delay; `+0x192 bit2` writer; `SPLAT_MAP_ENABLED` material count (old 115 not re-counted); `DelayedConstruction` runtime; sequence-on-show (`0x150091830`, FeedbackController 68/69) lead not re-read; monument full phase lists/goods per cycle; no game frame observed.
 

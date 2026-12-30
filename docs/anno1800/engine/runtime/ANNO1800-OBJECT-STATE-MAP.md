@@ -2878,3 +2878,129 @@ terrain-baked decal:
 **Ran:** installed `Anno1800.exe` `short`/`code`/`bytes`/`about`/`callers`/`slots`/`tag` on all addresses above (full short/code for `0x140b40ad0`, `0x140b40810`, `0x140b40d50`, `0x140b41680`, `0x140298f60`, `0x140298c70`, `0x1408d44a0`, `0x1408d4e50`, `0x1408d6380`, `0x1408d5d10`, `0x140872c80`, `0x140b429b0`, `0x140b40920`, `0x140b407f0`, `0x14217e390`; code/shorts of `0x1402aa9b0`, `0x1413aa790`, `0x140d5ca40` hash region, `0x140872400`, `0x140872be0`, `0x140871d80`, `0x140872800`, `0x1400ea2a0`, `0x1402877a0`, `0x1402b0ab0`, `0x1408d3fa0`, `0x14076b930`, `0x1402667e0`, `0x141fa95d0`, `0x141fa9690`). Shipped files: assets.xml/assetspc.xml/templates.xml/properties.xml extracted and scanned (15 tree assets, 4 Trees tables, variation counts, 0 GrowTime overrides, templates Tree GrowTime 60000, properties GrowingTime 480000). Parent raw-verified `0x140b41173`, `0x1402994b7`, `0x140872ce8`, `0x140b40988`, `0x1408d6441`. No game/Binary Ninja/viewer run/repo edit. Scratch `job176` deleted.
 **UNKNOWN / not checked:** cost/placement-history side of tool and BuildTrees (ghost objects, cost blocks/pay) not decoded; slot 9 exact UI trigger; console-only branches (`tool+0x34` latch); renderer meaning of preview prop flag bit 0 (`0x21` vs `0x20`) and command 117 handler not re-read; free-tile semantic names only mechanical; growth tick render handler `0x141c628a0`/command 0x78 final effect not re-read; `0x140d616c0` old free-area hash not re-read (work-area hash re-read); no other brush/ornament tool found in build factory (cases 0–4 only; if exists outside CBuildModeManager NOT FOUND here).
 
+
+## Job 185 (Anno 1800, 2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`run`/`refs`/`slots` + shipped `assets.xml`/`properties.xml`; subagent 185, parent raw-verified `0x14f4654e0`, `0x14f466d40`, `0x14f466170`, `0x14f464aaa`, `0x14f464ad0`, `0x14099c167`, `0x1409b1b9b`, `0x140ed50ef`): from the game's clock to the light — PROVEN unless marked
+
+**Short answer.** The game clock's hour `H` (`DaytimeManager+0x38`, hours) feeds two separate functions from the same shipped asset **142671 `DayNightFeature`**:
+
+1. **Renderer hour:** `0x14f4654e0(DaytimeManager* m, float H) -> float T` maps game hour `H` to renderer day fraction `T` (0 midnight, 0.5 noon) with the six `GameDaytimeToRendererDaytimeMapInfo` values copied to `m+0x48..+0x5c`: sunrise `[a,b]` and sunset `[c,d]` keep their length, the day `[b,c]` stretches/compresses to `[rs+b-a, ss]`, and the rest stretches between `d` and 24; output clamps to `[0, 23.9990005]` and divides by `24`.
+2. **“People's hours”** (no such exe symbol): the second function fed by the clock asset is **`0x14f466d40(float H, u16* period, f32* progress, f32* daylight)`**. It uses `NightTimespans` `s0..s3` = `BeginSunrise, EndSunrise, BeginSunset, EndSunset` (`record+0x38..+0x44`) and fills `period` 0 Sunrise / 1 Day / 2 Sunset / 3 Night, `progress` `[0..1]` **inside the current period**, and `daylight` `[0..1]` (0 Night, linear in Sunrise/Sunset, 1 Day). These are the values the sound daytime sender hands to `DaylightPercentageRTPC`/`DaytimeProgressRTPC`/`DaytimePeriod_StateGroup` and that feedback actors' night behaviour uses to hide/show people. It does **not** use renderer `T`.
+
+### Formulas whole
+
+**1. `0x14f4654e0` — game hour → renderer fraction** (all hours; order: segment, interpolate, clamp, divide)
+
+```text
+a  = f[m+0x48] = GametimeSunriseStart      (hours)
+b  = f[m+0x4c] = GametimeSunriseEnd
+c  = f[m+0x50] = GametimeSunsetStart
+d  = f[m+0x54] = GametimeSunsetEnd
+rs = f[m+0x58] = RendertimeSunriseStart
+ss = f[m+0x5c] = RenderertimeSunsetStart
+H  = game hour (hours)
+
+if H < a:        (h0,h1,r0,r1) = (0, a, 0,              rs)
+else if H <= b:  (h0,h1,r0,r1) = (a, b, rs,             rs + (b - a))
+else if H <= c:  (h0,h1,r0,r1) = (b, c, rs + (b - a),   ss)
+else if H <= d:  (h0,h1,r0,r1) = (c, d, ss,             ss + (d - c))
+else:            (h0,h1,r0,r1) = (d, 24, ss + (d - c),  24)
+
+t1 = clamp((H - h0) / (h1 - h0), 0, 1)
+r  = (1 - t1) * r0 + t1 * r1
+T  = (r < 0 ? 0 : min(r, 23.9990005)) / 24
+```
+
+- Units: `H,h0,h1,r0,r1,r` hours; `T` dimensionless day fraction, range `[0, 23.9990005/24 = 0.99995835]`.
+- Shipped map `(a,b,c,d,rs,ss) = (6,8,18,21,6,15)` (`assets.xml:738799-738806`): `[0,8] → [0,8]` identity; `[8,18] → [8,15]` (`r = 8 + 0.7·(H-8) = 0.7H+2.4`); `[18,21] → [15,18]` (`r = H-3`); `[21,24] → [18,24]` (`r = 2H-24`). Then clamp `r` to `[0,23.9990005]` and divide by `24`.
+- Checked by `run 0x14f4654e0` on shipped map: `0→0`, `2.4→0.1`, `6→0.25`, `8→0.33333334`, `12→0.45000002`, `13→0.47916666` (`11.5/24`), `13.5→0.49375` (`11.85/24`), `18→0.625` (`15/24`), `21→0.75` (`18/24`), `22.8→0.8999999` (`21.6/24`), `23.9990005→0.99991673`, `24→0.99995834`, `30→0.99995834`, `-5→0`. Custom map `(2,4,5,6,1.5,3.5)` verified all five segments and clamps.
+
+**2. `0x14f466d40` — period, progress, daylight (“people's hours”)** (hours; order: defaults, lookup, clamp all, raise, branch; `progress/daylight` dimensionless)
+
+```text
+Defaults written first: period = 1; progress = 0.5f
+  (0x0F43A4C0 ^ 0x3043A4C0 = 0x3F000000); daylight = 1.0f (0x3F800000).
+Asset lookup: id = 0xF00149A2 ^ 0xF00364ED = 0x00022D4F = 142671;
+  record = 0x142013890(asset_manager[0x1462DA330].vt[0x18](142671));
+  if lookup/cast returns 0 -> return with defaults unchanged.
+
+s0 = f[record+0x38] = BeginSunrise     s1 = f[record+0x3c] = EndSunrise
+s2 = f[record+0x40] = BeginSunset      s3 = f[record+0x44] = EndSunset
+
+clamp(x) = 0 if x < 0; 23.9990005 if x > 23.9990005; else x
+H0 = clamp(H); S0 = clamp(s0); S1 = clamp(s1); S2 = clamp(s2); S3 = clamp(s3)
+
+E1 = S1 + (S0 > S1 ? 24 : 0)
+E2 = S2 + (S0 > S2 ? 24 : 0)
+E3 = S3 + (S0 > S3 ? 24 : 0)
+Hh = H0 + (S0 > H0 ? 24 : 0)
+
+if E1 > Hh:
+    period = 0 (Sunrise)
+    x = clamp((Hh - S0) / (E1 - S0), 0, 1); progress = x; daylight = x
+else if E2 > Hh:
+    period = 1 (Day)
+    progress = clamp((Hh - E1) / (E2 - E1), 0, 1); daylight = 1.0
+else if E3 > Hh:
+    period = 2 (Sunset)
+    x = clamp((Hh - E2) / (E3 - E2), 0, 1); progress = x; daylight = 1.0 - x
+else if S0 + 24 >= Hh:
+    period = 3 (Night)
+    progress = clamp((Hh - E3) / (S0 + 24 - E3), 0, 1); daylight = 0.0
+else:
+    (unreachable for finite clamped inputs; outputs keep defaults period=1, progress=0.5, daylight=1.0)
+```
+
+- Ranges: `period ∈ {0,1,2,3}`, `progress ∈ [0,1]`, `daylight ∈ [0,1]`. `progress` resets at each period (`S1,S2,S3`). `rax` return is `0` Sunrise/Night, record pointer Day, `2` Sunset; callers ignore it except slot-1 tail return.
+- Defaults/inheritance: loader `0x1421a0630` copies base record `+0x38..+0x44` or static fallback (`0x1421a00a0`/`0x1421a01a0`) then reads explicit tags (`0x1421a080c/820/834/848`: `BeginSunrise→+0x38`, `EndSunrise→+0x3c`, `BeginSunset→+0x40`, `EndSunset→+0x44`). Shipped `properties.xml:5457-5460` gives `2.4, 7.2, 16.8, 21.6`; asset overrides `BeginSunset 19.8`, `EndSunset 22.8` (`assets.xml:738792-738793`) → effective `s0..s3 = 2.4, 7.2, 19.8, 22.8`.
+- Shipped spans: Night `22.8→2.4` (`progress=(H+24-22.8)/3.6` below 2.4, `(H-22.8)/3.6` at/above 22.8; `daylight=0`); Sunrise `2.4→7.2` (`progress=daylight=(H-2.4)/4.8`); Day `7.2→19.8` (`progress=(H-7.2)/12.6`, `daylight=1`); Sunset `19.8→22.8` (`progress=(H-19.8)/3.0`, `daylight=1-progress`). Examples: `5.68` Sunrise `0.6833333/0.6833333`; `13` Day `0.4603175/1`; `13.5` Day `0.5/1`; `21` Sunset `0.4/0.6`; `0.6` Night `0.5/0`; `2.4` Sunrise `0/0`; `22.8` Night `0/0`.
+
+### Clock → light / people chain
+- Ctor `0x14099a2f0` writes global `[0x1462D6E38] = manager+8` (`0x14099a30d`). Defaults `0x14099a35a..392`: word `+0x30=0` Manual, word `+0x32=0xffff`, `+0x34=+0x38=13.0f`, `+0x3c=0.1f`, `+0x40=0.0`, `+0x44=-1.0f`, `+0x48..+0x5f=0`.
+- Init slot 26 `0x14099b520 → 0x14099bae0` (jmp `0x14f466170`) looks up asset 142671, copies `record+0x58..+0x6c` to manager `+0x48..+0x5c` (`0x14f4661f1..218`) and sets rate `+0x3c = 24/(DayCycleDuration/100)` (`0x14f4661c3..1ec`). Slot 1 `0x14099a410` calls init then tail-calls `0x14f466d40([manager+0x38], &+0x32, &+0x44, &+0x40)`.
+- Setter `0x14f464830` clamps H to `[0,23.9990005]`, stores `+0x38`, calls `0x14099bb80 → 0x14f466d40` (`0x14f4648a0/8a4/8ad/8b1/8b4`). Snap path (`interpolate=0`) maps H via `0x14099b9b0 → 0x14f4654e0` at `0x14f464aaa`, sends opcode `0x039` (`0x14f464ad0 BA 39 00 00 00`) or writes `G+0x28+0x4cf0 = clamp(T,0,1)` and calls `0x14f9a79e0(G+0x28+0x4cf4,T)` (`0x14f464b11..3d`). Interpolated path (`0x14099bfe0`) maps both ends via `0x14099b9b0` at `0x14099c129`/`0x14099c13f`, sends opcode `0x03a` (`0x14099c167 BA 3A 00 00 00`, 100 ms tokens at `0x14099c0e8/11b/11f`). Receivers: `0x141c5e500` (`0x039`) clamps T to `[0,1]`, writes `A+0x4cf0`, calls `0x14f9a79e0`; `0x141c5e580` (`0x03a`) interpolates between mapped ends over ms tokens and writes same.
+- Auto tick `0x14099ae10`: mode `+0x30==1`, adds rate `+0x3c` to `+0x38` wrapped 24 (`0x14099af13..2e`), calls setter at `0x14099af45`, then `0x14099bb80 → 0x14f466d40` at `0x14099af5b`.
+- People/audio consumers: **sound sender `0x1409b1b00`** loads `[0x1462D6E38]`, `lea rsi,[rax-8]` (`0x1409b1b40`), reads manager `+0x40` (`0x1409b1b9b`), `+0x44` (`0x1409b1bdb`), `+0x32` (`0x1409b1c12`), sends to `SessionSoundConfig` asset `0x970BFC`: `DaylightPercentageRTPC` +0xC20, `DaytimeProgressRTPC` +0xC1C, `DaytimePeriod_StateGroup` +0xC08/states +0xC0C (`DaytimePeriodMapping` Sunrise/Day/Sunset/Night). **Feedback night `0x140ed4fb0`**: `0x140ed50bc` load global, `0x140ed50c8 add rax,-8`, `0x140ed50ef movss xmm2,[rax+40h]` reads manager `+0x40` daylight for `least + (1-least)*daylight > (actor%37)/37` (HideAll doubles daylight; opacity 15/255 per tick).
+- Renderer side after receipt: `daylight_1800.rs` evaluates light at render `T` using its own renderer thresholds (`0x141e77c20`/`0x14f9a79e0`), **not** `NightTimespans`.
+
+### Address / byte table
+| Address · bytes | What code does in the engine | Viewer use | Finds again |
+|---|---|---|---|
+| `0x14f4654e0` (291 B; `48 83 EC 18 F3 0F 10 69 48 0F 2F E9`; reads `rcx+48h/4Ch/50h/54h/58h/5Ch`; clamp/div `0x14f4655c3..5fe`) | Game-hour→renderer-fraction map over six asset fields, clamp `[0,23.9990005]`, `/24` | `rust/files/src/clock.rs::Clock::light`; called through `app/src/daylight.rs` for FixedTimes/glides; feeds `daylight_1800.rs` render fraction | Header bytes, offsets, `divss` at `0x14f4655ef` with `0x14550dcf8`, constants `0x14550dcf4`/`0x14550d868` |
+| `0x14f466d40` (573 B; `48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 40`; defaults `d68..d92`; branches `ea1..f61`) | Computes period/progress/daylight from H and NightTimespans `s0..s3` of asset 142671; defaults `1,0.5,1` if asset/record missing | `rust/files/src/clock.rs::Clock::period` (`hours.rs` daylight guard, `app/src/daylight.rs` `Hour.period`, `sound/src/around.rs`); `period` wraps hours while exe clamps (differs only outside `[0,23.9990005]`) | Header bytes, `mov word [rdx],1` at `d68`, `3F800000h` at `d92`, GUID XOR at `d7d..89`, reads `[rax+38h..44h]`, stores at `ead/f11/f44` |
+| `0x1421a0110` (139 B; `12d..196`) | Reads six map tags into `+0x00..+0x14` (GametimeSunriseStart/End, SunsetStart/End, RendertimeSunriseStart/SunsetStart) | `clock.rs::Clock::read` reads same tags | Strings `0x1452d58a0/b8/d0/e8/900/918`, field offsets |
+| `0x1421a0630` (860 B; `40 53 57 48 83 ec 38`; tags `0x1421a080c/820/834/848`, map call `0x1421a0940`) | Reads asset 142671 record: FixTimes `+0x10..`, DayCycleDuration `+0x30`, NightTimespans `+0x38..+0x44`, backgrounds, map `+0x58..+0x6c`, with base/static defaults | `clock.rs::Clock::read` reads same tags/properties; `daylight_1800.rs` does not read this asset | Strings `0x1452d5d68/5d78/5da0`, calls `0x14008c250/0x140090960` |
+| `0x14f466170` (177 B; `BA 4F 2D 02 00`; copy `0x14f4661f1..218`) | Init: looks up asset 142671, copies map to manager `+0x48..+0x5c`, sets rate `+0x3c = 24/(DayCycleDuration/100)` | `clock.rs` reads `DayCycleDuration` and map from asset text; rate in `hours_1800.rs`/`app/src/clock.rs` | `BA 4F 2D 02 00`, byte block `41 8B 40 58 89 43 48 ... 41 8B 40 6C 89 43 5C`, XOR magic |
+| `0x14099a410` (41 B; vtable slot 1 `+0x8`) | Slot 1: init then tail-call `0x14f466d40` with hour/period/progress/daylight fields | Same formulas in `clock.rs`; default hour 13.0 | vtable `0x1450f43f8+0x8`, entry bytes |
+| `0x14099a2f0` (ctor 170 B; `a30d`, `a35a..392`) | Builds manager, writes `[0x1462D6E38]=rcx+8`, defaults (Manual, period 0xffff, 13.0 h, rate 0.1, daylight 0, progress -1, map slots 0) | default hour/map/period in `app/src/clock.rs`/`daylight.rs` | `mov [1462D6E38h],rax` at `0x14099a30d`, ctor immediate bytes |
+| `0x14099b9b0` (`E9 2B 9B AC 0E`) and `0x14099bb80` (`E9 BB B1 AC 0E`) | Jump thunks to `0x14f4654e0` and `0x14f466d40` | Not used; behavior in `clock.rs`/`hours.rs` | `E9` targets/call sites |
+| `0x14f464830` (828 B; clamp `873..897`; map call `aaa`; `BA 39 00 00 00` at `ad0`; direct write `b11..b3d`) | Setter: clamp/store H, call `0x14f466d40`, snap maps H→T and sends `0x039` or writes `G+0x28+0x4cf0`/calls `0x14f9a79e0`, or starts glide | `hours_1800.rs`/`hours.rs` glide; `app/src/daylight.rs` | Clamp bytes, calls at `0x14f4648b4`/`0x14f464aaa`, opcode at `0x14f464ad0` |
+| `0x14099ae10` (379 B; slot 11 `+0x58`; auto `af13..af5b`) | Tick: Auto_Advance H+=rate wrap24, calls setter then `0x14f466d40` | `hours_1800.rs` step/timing; `app/src/clock.rs` | `66 83 7F 30 01` at `0x14099aec0`, calls at `af45`/`af5b` |
+| `0x14099bfe0` (654 B; calls `0x14099b9b0` at `c129/c13f`; `BA 3A 00 00 00` at `c167`; `64h` tokens at `c0e8/c11b/c11f`) | Sends one glide step mapping both hours via `0x14f4654e0`, posts `0x03a` or calls `0x141c5e580`, advances/closes glide | `hours_1800.rs` step; `daylight.rs` glide | Opcode at `0x14099c167`, calls, immediates |
+| `0x141c5e500` (121 B) / `0x141c5e580` (443 B) | Render receivers `0x039`/`0x03a`: write `A+0x4cf0=T`, call `0x14f9a79e0`; `0x03a` interpolates mapped ends over ms tokens | `app/src/daylight.rs` uses T/glide; handlers not ported | Called from `0x141c46150` at `c47c5f`/`c47d98`, entry bytes |
+| `0x1409b1b00` (436 B; `b2b`, `lea rsi,[rax-8]` `b40`, reads `+40h` `b9b`, `+44h` `bdb`, `+32h` `c12`) | Sound daytime sender: manager daylight/progress/period → `SessionSoundConfig` asset `0x970BFC` RTPC +0xC20/+0xC1C, state group +0xC08/+0xC0C | `rust/sound/src/around.rs` sends `Clock::period` values | Global `1462D6E38h`, `48 8D 70 F8`, asset `BA FC 0B 97 00`, offsets |
+| `0x140ed4fb0` (752 B; `50bc`, `50c8 add rax,-8`, `50ef movss xmm2,[rax+40h]`) | Feedback night behaviour: manager daylight `+0x40` decides hide/show of people via `least+(1-least)*day > (actor%37)/37`; opacity 15/255 per tick | `Hour.period.daylight` (`daylight.rs::Hour::day`, from `clock.rs::period`) drives same visibility | Global load, `48 83 C0 F8`, `[rax+40h]`, threshold at `0x140ed514d` |
+| Constants `0x14550dcf4` (`f4 fd bf 41`=23.9990005), `0x14550dcf8` (`00 00 c0 41`=24), `0x14550d868` (`00 00 80 3f`=1), `0x14550d604` (`cd cc 4c 3e`=0.2), `0x14550dca4` (12), `0x149ae9e90` (`c0 a4 43 0f` → xor 0x3043A4C0 = 0.5), `0x149ae9e94` (`a2 49 01 f0` → xor 0xF00364ED = 142671), `0x149ae9e98` (`41 88 88 e5` → xor 0xE5888843 = 2) | Shared constants for map/period/glide | Resulting numbers used by `clock.rs`/`hours_1800.rs` (not raw addresses) | Byte sequences and loads at `0x14f4655a7/5c8/5df/5ef`, `0x14f466d6e/7d/92`, `0x14f4648f9`, `0x14f464988` |
+| Globals `0x1462DA330` (asset manager), `0x1462D6E38` (`manager+8`), vtable `0x1450f43f8` (slot 1 `+0x8`, 11 `+0x58`, 26 `+0xd0`) | Asset lookup handle/global manager pointer/vtable | Not direct; `clock.rs` reads asset files and reproduces fields | `[1462DA330h]`, `[1462D6E38h]`, vtable bytes |
+
+### Shipped data checked
+- `assets.xml` (data33.rda) `:738764-738809` asset 142671 `DayNightFeature`: FixTimes Dawn 5.68, Day 13, Dusk 21, Night no Time; DayCycleDuration 1440000; NightTimespans BeginSunset 19.8 / EndSunset 22.8; GameDaytimeToRendererDaytimeMapInfo 6, 8, 18, 21, 6, 15.
+- `properties.xml` (data31.rda) `:5454-5467`: DefaultValues/DayNightFeature/NightTimespans BeginSunrise 2.4, EndSunrise 7.2, BeginSunset 16.8, EndSunset 21.6; GameDaytimeToRendererDaytimeMapInfo empty. Effective `s0..s3 = 2.4, 7.2, 19.8, 22.8`.
+- `about` checked tags; `run 0x14f4654e0` verified shipped/custom maps; `0x14f466d40` proven from raw code/short (not run standalone: needs live asset manager/`0x142013890`).
+
+### Old-doc corrections (marks placed at actual lines)
+- **WRONG, 2026-12-29** — `ANNO1800-LIGHTING-MAP.md:497`: quote `Map render=6+(game-6)*(15-6)/(18-6), t=render/24: Moderate 13.5 -> t 0.484375, p 0.46875; South America 12 -> 0.4375 — [INFERRED]`. True: five-segment map `0x14f4654e0`; 13.5 h → 11.85 h → `0.49375`; 12 h → 10.8 h → `0.45` (`run`).
+- **WRONG, 2026-12-29** — `ANNO1800-WATER-ENGINE-MAP.md:2046`: quote `` `sub_14f4654e0`(H) (0x14f464ad0); ``. Map call is `0x14f464aaa call 0x14099b9b0` (jmp `0x14f4654e0`); `0x14f464ad0` is `BA 39 00 00 00`.
+- **WRONG, 2026-12-29** — `ANNO1800-WATER-ENGINE-MAP.md:2073`/`2076`: `BA 3A 00 00 00` is at `0x14099c167` (not `0x14099c162`, which is `74 7A je`); `BA 39 00 00 00` is at `0x14f464ad0` (not `0x14f464acb`, which is `74 44 je`). Same error `ANNO1800-LIGHTING-MAP.md:1048` (`3Ah at 0x14099c162`).
+- **WRONG, 2026-12-29** — `docs/shared/fixes/sound.md:169-170`: quote `` `0x14f466d40(manager, &period +0x32, &progress +0x44, &daylight +0x40, H)` ``. No manager argument; signature `f32 H (xmm0), u16* period (rdx), f32* progress (r8), f32* daylight (r9)` (`0x14f4648a0/8a4/8ad/8b1`).
+- **WRONG wording, 2026-12-29** — `docs/shared/fixes/sound.md:163`: quote `+0x44 = day progress (DaytimeProgressRTPC)`. It is progress inside the current period (resets at each period).
+- **confirmed 2026-12-29** — `ANNO1800-WATER-ENGINE-MAP.md:2039-2042` (segments/clamp/24; exact clamp `23.9990005f`); `:2055-2062` formula/defaults/masks (bullets apply to raised `H', s1', s2', s3'`; literal `H=1` is Night `progress=0.611111`); `:2029-2030, 2033-2035` map copy/reader offsets; `:2063-2067` defaults/property values (Dawn `0.6833333`, Dusk `0.6`); `:2075` fields (clamp `23.9990005f`). `ANNO1800-LIGHTING-MAP.md:141,496,831,990,1017` map data/13.0→11.5/24 confirmed. `sound.md:156-176` offsets/tags/values/tick confirmed except items above. `feedback-actors-timing.md:1172-1173` confirmed.
+
+### Viewer notes (not edited)
+- `rust/files/src/clock.rs` implements both formulas (`Clock::light`, `Clock::period`) and reads asset 142671 + `properties.xml` defaults; `rust/app/src/daylight.rs` uses `clock.light(hour)`/`clock.period(hour)` for named times, glides, and `Hour.period`; `rust/sound/src/around.rs` sends period/progress/daylight.
+- `daylight_1800.rs` evaluates the renderer light at render fraction `T` with render-side thresholds read from `0x141e77c20`/`0x14f9a79e0` (not the clock asset's NightTimespans); the clock map supplies `T` before that.
+- Edge difference: `clock.rs::light`/`period` wrap hours with `rem_euclid(24)` first; exe `0x14f4654e0` clamps output to `23.9990005/24` (unwrapped input) and `0x14f466d40` clamps `H,s0..s3` to `[0,23.9990005]`. Within the game's clamped range they agree; outside it they differ (`clock.rs` test at `H=24.6` expects `0.5`, exe clamp gives `0.3330557`). Old comment `clock.rs:125-126` says Anno 1800 cuts at 0/23.999 while code wraps.
+
+### Checks run / UNKNOWN
+- Ran `anno_research 1800 short/code/bytes/callers/refs/slots/run`, `about` on asset/tags, extracted `assets.xml`/`properties.xml` to scratch (deleted). No repo/doc edits, no Binary Ninja, no game run.
+- UNKNOWN: meaning of `0x14f466d40` `rax` return; exact plumbing of base/property-default records (`0x15826e0e0`/`0x1421a00a0`/`0x1421a01a0`) beyond defaults confirmed; other readers of global `[0x1462D6E38]` not decoded (e.g. `0x140bf96c0`, `0x140bfd8d0`, `0x1413efd80`, `0x142419d10`, `0x142419f40`, `0x14263d2f0`, `0x14263d3b0`); `0x14f4684c0` FixTimes setter callers not traced; `UseFixDayTime` gate NOT FOUND (not part of this job).
+

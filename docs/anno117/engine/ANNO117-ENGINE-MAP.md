@@ -1120,13 +1120,13 @@ Shipped 117 `data/base/config/export/assets.xml`, asset 142671 `DayNightFeature`
 
 ### 8.4 Hour -> renderer day, period, progress, daylight
 
-- **Map `0x14f5fcc60(manager, game_hour)`** (through 6-byte jump `0x14348c0c0`, called at `0x14348bfb3` / `0x14348cb1e`
+- **Map `0x14f5fcc60(manager, game_hour)`** (through 6-byte jump `0x14348c0c0` **[Job 184, WRONG, 2026-12-29: 5-byte jmp `E9 9B 0B 17 0C` at `0x14348c0c0`; see "Job 184".]**, called at `0x14348bfb3` / `0x14348cb1e`
   / `0x14348cb32`): returns a **normalised renderer day in [0,1)**, 0.5 = noon. Piecewise linear through
   `(0,0) - (a,rs) - (b, rs+b-a) - (c,ss) - (d, ss+d-c) - (24,24)` with a=6,b=8,c=18,d=21,rs=6,ss=15 from the six
   floats `+0x54..+0x68`, then wrap mod 24 and divide by 24 (exact branches in `06-ATMOSPHERE.md` §7).
   Checks: hour 12 -> renderer 10.8 h = 0.45; hour 13 -> 11.5/24 = 0.4791667; **hour 18 (DefaultStartTime) ->
-  15/24 = 0.625**; hour 0 -> 0; hour 21 -> 18/24 = 0.75.
-- **Period/progress/daylight `0x14348c290(hour, &period, &progress, &daylight)`**: asset missing sets period=1,
+  15/24 = 0.625**; hour 0 -> 0; hour 21 -> 18/24 = 0.75. **[Job 184, confirmed 2026-12-29: map checks 0,6,8,12,13,18,0,21 confirmed plus hour 23 -> 22/24=0.9166667; see "Job 184".]**
+- **Period/progress/daylight `0x14348c290(hour, &period, &progress, &daylight)`**: **[Job 184, confirmed 2026-12-29: no manager arg; xmm0=H, rdx=&period, r8=&progress, r9=&daylight; asset 142671 looked up inside; table/hours 12/18/21 confirmed, hour-23 progress corrected below; see "Job 184".]** asset missing sets period=1,
   progress=0.5, daylight=1.0 (`0x14348c2bf 66 89 2A`, `0x14348c2cd ... 3F000000`, `0x14348c2d8 ... 3F800000`).
   With the record it wraps `H, s0..s3` into [0,24), adds 24 where below `s0`, then:
 
@@ -1139,7 +1139,7 @@ Shipped 117 `data/base/config/export/assets.xml`, asset 142671 `DayNightFeature`
 
   progress clamped 0..1. Shipped values: hour 12 -> period 1, progress (12-7.2)/(19.8-7.2)=0.3809524, daylight 1;
   hour 18 -> period 1, progress 10.8/12.6=0.8571429, daylight 1; hour 21 -> period 2, progress 0.4, daylight 0.6;
-  hour 23 -> period 3, progress 0.1428571, daylight 0. (Formula proofs and branch addresses: `06-ATMOSPHERE.md` §7;
+  hour 23 -> period 3, progress 0.1428571, daylight 0. **[Job 184, WRONG, 2026-12-29: progress = (23-22.8)/(24+2.4-22.8) = 0.2/3.6 = 0.0555556; `0.1428571` would need H=23.3143; see "Job 184".]** (Formula proofs and branch addresses: `06-ATMOSPHERE.md` §7;
   code bytes at `0x14348c30d..0x14348c52f`.)
 
 ### 8.5 Advance, transitions and the setter `0x14348bd00`
