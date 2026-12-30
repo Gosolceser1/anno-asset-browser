@@ -1481,8 +1481,13 @@ The large winery of a modder: found are the flat normal maps of its stone (1.2, 
 its blurred wall (252 pixels, usual 421 to 2,375, the middle 709), which the version before had lost. NOT found, before and now: its dark grapes. They have a brightness of
 21, and their 40 kin go down to 18; they cover 0.3 of 100 of its surface.
 
-What still speaks is partly true: Anno 1800 ships pictures without smaller sizes and meshes with one level, both games send people to places that are not there. Anno 1800's
-buildings without light at night are the most (4 of its 18).
+**Each remark says how many of the game's own get it, too (2026-12-30):** "(2 of 287 of the game's own get this too.)". For form and sharpness each of the compared ones is held against all others by
+the same limits (`Among::alike`); for people the .fc files of the 120 nearest are read, only when there is such a remark. That showed "nothing of it glows at night" being said where 13 of 28 had no
+light: the rule that more than 10 of 100 of the game's own make a remark weak now holds for light and for sequences, too. With it Anno 1800 has 15 remarks on the lots 6 and 7 instead of 18.
+
+**Pictures that cover little are not judged strictly:** below 2 of 100 of the surface brightness, colour and sharpness are only told, so a dark picture on grapes or a sign passes.
+
+What still speaks is partly true: Anno 1800 ships pictures without smaller sizes and meshes with one level, both games send people to places that are not there.
 
 **Speed.** The winery took 63 s in the test (up to three minutes beside other work). The nearest buildings are looked for in one reading of the game for all
 objects (`neighbours::Town`), and what was measured of the game is kept in `style-1800.list` and `style-117.list` in the folder of the caches
