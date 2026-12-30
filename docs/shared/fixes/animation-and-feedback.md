@@ -2554,6 +2554,12 @@ attenuation distance read at `0x1449fedc0`.
 
 ## Job 195
 
+
+> **Checks, 2026-12-30** in the shipped `1412296107.bnk` of Anno 117 (all 766 events and their actions counted anew): version 0xAC, 154 actions 0x1901 of 21
+> bytes, state = target in all, the 14 pairs with their counts, and event 205115182 with its four actions: confirmed. **WRONG, 2026-12-30, "before its
+> Play actions" as a rule:** 123 of the 126 events with a switch have it first; in 433337391, 1193105653 and 2272550310 it stands after the Play. So
+> the order is read from each event and never assumed. Not read again: which object plays which event, the assets, the XML.
+
 **Anno 117, own exe: what a sound event sets before it plays (actions 0x1901), below the scrambled code only. Done 2026-12-29 (DeepSeek own; installed Anno117.exe raw `about/short/code/callers/bytes/refs/writers/text/files` + shipped 117 `assets.xml`/`templates.xml`/`properties-meta.xml`/`audio_generated.xml`/`1412296107.xml`/`1412296107.bnk`/`soundbanksinfo.xml`).**
 
 **Answer.** `0x1901` is Wwise `ActionSetSwitch` (not SetState/SetRTPC). In `1412296107.bnk` (bank version `0xAC`) all 154 HIRC `Action` objects of kind `0x1901` are 21-byte records: after `u32 id`, `u16 0x1901`, `u32 target` (switch state WwiseID), `u8 0`, two zero property counts, then `u32 group` and `u32 state` (=target in all 154). Their `(group,state)` counts match the 154 `<ActionSetSwitchEntry>` in `1412296107.xml` exactly (14 distinct pairs, sum 154; `soundbanksinfo.xml` repeats them; no other XML has `ActionSetSwitch`). The event's `Event` action vector stores the `0x1901` action **before** its `0x0403` Play actions (event `205115182` `evt_ux_3d_construction_building_build_large_tp_start`: `0x1901 sw_building_size=large`, Play, `0x1204 st_construction_mode=construction_inactive`, Play). The Wwise dispatcher that executes event actions is protected (`PlaySoundEffect` `0x1521ffec0` and `0x15221c0f0` SetSwitch are `>= 0x1478ed000`), so execution order and switch lifetime remain **UNKNOWN**.
