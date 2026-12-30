@@ -113,10 +113,8 @@ Only what is open on 2026-12-28. What each is about stands in the section named.
   Blender, the add-on being added ("Blender").
 - A tour cannot show: what Ctrl+K lists, the wheel with Shift, the text on the card of a piece, how a hint looks, a real mouse that drags
   files ("Assets page (part 1)", "Info and the small windows (part 5)").
-- Read the manual, Quit, the boxes of a scene and of a log that cannot be written ("Bars, menus, keys ...").
 - Mended with a test and never looked at in the window: "near the limit" in the status line of a scene, "Package build status" in the Full
-  report ("The two reports line by line"), the text below Profile in a low window ("Extract page, control by control", 2), what is said when
-  the file of layouts cannot be read. And whether Blender really comes to the front.
+  report ("The two reports line by line"), the text below Profile in a low window ("Extract page, control by control", 2). And whether Blender really comes to the front.
 
 ## What a user would notice, the largest first
 
@@ -526,8 +524,11 @@ menu) and `h1_frame` (57, 0 wrong), Anno 1800, 2026-12-28. Seen:
 | What is kept (part 9; `d2_settings`) | theme, larger text, details bar, folders, Save to and the choices of Extract stand in program.txt at once | SAME, table D |
 | Hints of a filter and of the game, notes of the details bar | "Folder: data/… Click to show everything again."; name and folder of the game; "ⓘ 5 notes" with all of them | SAME now: the four that the first check mended are seen, but for the cut message |
 
-NOT SEEN: Read the manual (the copy that a tour runs has no README.md beside it: "NOT FOUND: README.md"), Quit, the boxes
-of a scene and of a log that cannot be written.
+| Read the manual, F1 (`rc_boxes18`, 2026-12-29) | both open docs/shared/manual.md of the project on GitHub; Python opened README.md beside it | DIFFERS on purpose |
+| Quit (`rc_boxes18`) | the program ends by itself, code 0 | SAME |
+| What was laid cannot be read (`rc_boxes18`: a layouts.txt that is no text) | the log says "NOT READ: what was laid (layouts.txt): …"; the modules can be laid all the same | ONLY IN RUST |
+| A scene that cannot be written (`rc_boxes18`: a drive that is not there) | the box "The scene was not saved" with the path and the reason of Windows; the scene stays | SAME |
+| A log that cannot be written (`rc_boxes18`, the run before it) | the box "The log was not saved" with the path and the reason | SAME |
 
 **The main chat's tours that these replace** (their steps compared by a script, 2026-12-28): `d`, `g`, `j`, `n` wholly; `e`, `s`, `u`, `v`, `w` with
 `v1_rest`, but for "Still picture" and "Check the object in Blender" (`e`, `v`), which need a Blender, and "Export images" (`v`). Not replaced: `a`, `b`, `c`, `f`, `h`, `i`, `info`, `k`,
