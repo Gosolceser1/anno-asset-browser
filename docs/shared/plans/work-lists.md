@@ -427,7 +427,7 @@ open that our program needs, by owner; the place in brackets has the facts. The 
 
 **Animation** (`animation-and-feedback.md`)
 - [ ] The giant dromedary of Anno 117 opens without its animal (its files say sequence 0).
-- [ ] Anno 1800's baked poses: one entry each 0.1 s, how the game blends between two.
+- [ ] Anno 1800's baked poses: one entry each 0.1 s, how the game blends between two. **[Job 192, WRONG 2026-12-29: table has N=ceil(T/0.1) intervals and N+1 entries at k*T/N (spacing <=0.1 s), blended by linear component-wise 4x4 matrix mix; see animation-and-feedback.md "Job 192".]**
 
 **Blender and export** (`blender-and-export.md`)
 - [ ] Bumps upside down in Blender (the green of the normal maps counts down; INFERRED, 24 of 26 maps): not looked at in a Blender picture.

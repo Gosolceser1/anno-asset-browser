@@ -330,7 +330,7 @@ old "leads" in §4.3 and corrects E4's "record-driven step" statement (the step 
   `44 89 64 1F 18`).
 
 **In the program (built 2026-12-27, not installed yet: third package of the chat for people and shows).** `files/src/skeleton.rs`
-`Rule::Baked { step }` keeps the poses of a clip at every 0.1 s (the number is read from the exe, `files/src/animation.rs`) and mixes the
+`Rule::Baked { step }` keeps the poses of a clip at every 0.1 s **[Job 192, WRONG wording, 2026-12-29: entries are at k*T/N, N=ceil(T/0.1), spacing <=0.1 s; matrix blending confirmed; see animation-and-feedback.md "Job 192".]** (the number is read from the exe, `files/src/animation.rs`) and mixes the
 matrices of the two beside the moment, as the baked path does; objects with bit 26 stay `Rule::Live`. Measured on 8,476 clips and
 101,712 poses of shipped objects against the clip itself: 3,632 poses differ by more than 1 cm, 483 by more than 5 cm, at the most
 0.86 (a talking portrait). Taking the poses 1.54 s for all clips once, mixing them 0.053 s against 0.408 s from the clips.
@@ -437,7 +437,7 @@ matrices of the two beside the moment, as the baked path does; objects with bit 
   time `s = 0x142399760(node, clipLink)` at `0x142398d9b E8 C0 09 00 00`. `0x142399760`: duration = float(int32
   clipLink+0x38) ms (`0x14239976E..0x142399773`), t = fmodf(node+0x30, duration) (`0x142399786 E8 81 23 80 02` to
   fmodf) and if loop limit `[node+0x20]!=0` and `int(time/duration) >= limit` (`0x14239978B..0x14239979F`) t=duration;
-  returns `t/duration` (`0x1423997A7 F3 0F 5E C6`) in [0,1]. Then for each joint header (0x18 B, count = joints) it
+  returns `t/duration` (`0x1423997A7 F3 0F 5E C6`) in [0,1]. **[Job 192, confirmed 2026-12-29 with nuance: compare is unsigned `jb` at `0x14239979d` (negative time with limit clamps to 1.0); normal range `[0,1)` fmod or `1.0` clamp; see "Job 192".]** Then for each joint header (0x18 B, count = joints) it
   calls `0x142399490(&tmp, jointHeader, s, ratio)` at `0x142398df7 E8 94 06 00 00` and adds its 16 floats into
   `buffer + joint*0x40` (`0x142398e06 F3 0F 58 04 1F`, `0x142398e11 F3 0F 11 04 1F`; loop 0x142398de0..f26).
 - `0x142399490` (matrix table interpolation, `0x142399490..0x142399754`):
@@ -454,7 +454,7 @@ matrices of the two beside the moment, as the baked path does; objects with bit 
     `w1 = frac*ratio`, `w0 = (1-frac)*ratio` (`0x142399578..0x14239957C`; 1.0 from `0x14550d868`);
     result = `w0*entry[i0] + w1*entry[i1]` component-wise over all 16 floats (`0x142399583..0x14239974B`; e.g.
     `0x142399583 F3 0F 59 23`, store first row at `0x1423995FA 0F 11 26`). This is **linear interpolation of the 4x4
-    matrices** (not quaternion nlerp, not key interpolation).
+    matrices** (not quaternion nlerp, not key interpolation **[Job 192, confirmed 2026-12-29: exact blend, unsigned cmovb clamp, s=1 gives ratio*entry[N], negative-s quirk not shipped; see "Job 192".]**).
 - After the second walk, `0x14239a920` multiplies each bone's accumulated 0x40 matrix by the 16-float object transform
   arg5 (built in `0x141cabde0` from the model's rotation/translation) and writes 0x30 bytes (3 rows of 4 floats, the
   3x4 palette) per bone (`0x14239ab95..0x14239af8c`; stores `0x14239af38 0F 11 03`, `0x14239af5c 0F 11 43 10`, ...).
@@ -570,7 +570,7 @@ matrices of the two beside the moment, as the baked path does; objects with bit 
 - **Wrong: "only real clip starts bake the table".** `0x142398730` has two callers: `0x142398460` and `0x14239b620` (call at `0x14239b689`), and the second also hands over 1.
 - **A clip with a LoopCount that is replaced before its end is cut at once, also in Anno 1800 (PROVEN, new):** `0x141dbc954` `39 79 38 | 76 06 | 41 3B C2 | 0F 42 D7` (LoopCount `+0x38` above 0 and the end of the sequence before that of the event: span 0), before the known cut at `0x141dbc967`. Shipped: 174 of 37,200 ANIMATION entries.
 - Not read again: the live sampler, the nodes, the pools.
-What follows for our files: `skeleton.rs` mixes clips by turns and places of each joint, also for `Rule::Baked`. The game adds the finished matrices. So during a change of movement (166 ms) limbs take another way than in the game, and a joint that one of the clips does not move is wrong while both run. To be built for `Rule::Baked` of Anno 1800 only, table and sum together; this also answers job 47 for the baked way.
+What follows for our files: `skeleton.rs` mixes clips by turns and places of each joint, also for `Rule::Baked`. **[Job 192, WRONG for current code, 2026-12-29: `skeleton.rs:181-208` already builds and mixes the baked table as matrix sum; missing joint adds share*Identity (195-197); see "Job 192".]** The game adds the finished matrices. So during a change of movement (166 ms) limbs take another way than in the game, and a joint that one of the clips does not move is wrong while both run. To be built for `Rule::Baked` of Anno 1800 only, table and sum together; this also answers job 47 for the baked way.
 
 ### 4.4 Bone matrices, palette and skinning input
 
@@ -753,7 +753,7 @@ Read in the installed Anno 1800 exe with `anno_research 1800 code` / `refs` / `b
   `+0x20` = current state index, `+0x24..+0x30` = float4 colour of the current state,
   `+0x34` = elapsed time in the state (all read at `0x141c953a2..0x141c953bc` and written at
   `0x141c9549d`/`0x141c954a4`).
-- **The loop that calls slot `+0xD0` (PROVEN), of a PARTICLE only:** `0x141cb5920` (called at `0x141cb4a2f` from the update
+- **The loop that calls slot `+0xD0` (PROVEN), of a PARTICLE only:** **[Job 188, confirmed 2026-12-29: `0x141cb5920`/call at `0x141cb5a10`; see animation-and-feedback.md "Job 188".]** `0x141cb5920` (called at `0x141cb4a2f` from the update
   of a particle's node, `0x141cb49d0`; FILE, MODEL and LIGHT have their own loops and keep the mark): `0x141cb59c6..0x141cb59d7` clears bit 31 of `state+0x30`
   (`mov edx,[rbx+30h]; btr edx,1Fh; mov [rbx+30h],edx`); if `[node+0x18] & 1` is set the loop is
   skipped (`0x141cb59da..0x141cb59e8`); else it runs `i = 0 .. [node+0x28]-1` over the pointer vector

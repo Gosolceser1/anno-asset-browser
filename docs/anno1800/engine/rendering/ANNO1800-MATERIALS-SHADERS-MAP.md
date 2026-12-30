@@ -608,9 +608,9 @@ All PROVEN in the installed `Anno1800.exe` and the shipped `ghost.fx`, unless a 
 - **Colour of a plan** (0x1410664a0): ColorConfig (asset 140577) > BlueprintColorPerRegion > the region > BlueprintColor
   (+0x2E4 + 12 x region; the consoles +0x2E8), 0xAARRGGBB; its alpha is the opacity too. Usual (templates.xml) 0x661E7CE8,
   Arctic 0xC81E7CE8. 0x141066782 sets bit 19.
-- **How long** (reader 0x1422b25a0 of Mesh, milliseconds): ConstructionEffectDuration +0x20 (usual 600),
+- **How long** (reader 0x1422b25a0 of Mesh, milliseconds): ConstructionEffectDuration +0x20 (usual 600), **[Job 181, confirmed 2026-12-29; see "Job 181".]**
   DeconstructionEffectDuration +0x28, MoveEffectDuration +0x30, ChangeGUIDEffectDuration +0x38 (usual 850: the upgrade).
-- **Numbers for the shader** (0x141e3bad0): time = (clock - start) / length, 0 to 1; kind 2 gets 1 - time, kinds 0xB and 0xC
+- **Numbers for the shader** (0x141e3bad0): time = (clock - start) / length, 0 to 1; kind 2 gets 1 - time, kinds 0xB and 0xC **[Job 181, WRONG, 2026-12-29: arg5 is the per-technique group from `0x145208d10`, not the ghost kind; groups 11/12 get 1.5t; group 2 is never passed; groups 1 (construction) and 14 (upgrade) get t; group 15 (blueprints 20..23) is skipped (byte 9 in `0x145208ec8`) so time 0/zero box and no deform/highlight from time; see ANNO1800-OBJECT-STATE-MAP.md "Job 181".]**
   1.5 x time; GhostParam2.w = height of the object (+0x74); the box is that of the mesh (+0x5C middle, +0x68 half its size) x
   the scale of the object.
 - **Lines**: corners at most sqrt(4e-6) apart (0x141e39f0c) whose normals have a cosine of 0.95 or more (0x141e39f15) are
@@ -760,7 +760,7 @@ the durations and the shader constants are all confirmed in today's exe/shipped 
   outlines are not drawn there (old note line 616-620 stands). *Finds again:* `ghost.fx` technique blocks
   `BluePrintBody`/`BluePrintLines`, `psGhostSolid` `addGrid`, `GetCloudNoise`, `GhostFlash` in `functions.fxh`.
 - **Building-site deform in `vsGhost` (`VS_GHOST_CONSTRUCT_DEFORM`, used by `GhostConstructionSolid` and
-  `BluePrintConstruction`; PROVEN shipped source `ghost.fx` `ConstructionDeform` + `TriangleWave` in
+  `BluePrintConstruction`; PROVEN shipped source **[Job 181, refined 2026-12-29: formulas confirmed for GhostConstructionSolid (writer group 1, time=t, box from mesh AABB); BluePrintConstruction/LinesConstruction (group 15) skipped by `0x145208ec8[15]=9` -> time 0/extents 0 and no deform shows; BluePrintBody/Lines use no time; see "Job 181".]** `ghost.fx` `ConstructionDeform` + `TriangleWave` in
   `functions.fxh` today):** after transforming the vertex to world space, if `flags & 1`:
   - `extents = cGhostParam1[i].xyz`; `rawGradient = saturate((positionWS.y - cGhostParam2[i].w) /
     (extents.y * 1.8))` (0 at the base, 1 near the top);
@@ -786,7 +786,7 @@ the durations and the shader constants are all confirmed in today's exe/shipped 
 
 #### Job 110 (Anno 1800), own pieces (a) and (c): flags/state of blueprint and placing ghost, and the building site (2026-12-28; subagent 110A + own raw checks)
 
-confirmed 2026-12-28 by `checks`, read again in today's exe: the usual state 0x47 (0x140c0d073); blueprint = (bit 5 or automatic) and
+confirmed 2026-12-28 by `checks`, read again in today's exe: the usual state 0x47 **[Job 181, confirmed 2026-12-29: state 71/102 bytes `0x1408c4b22/4b33`, bit5, BlueprintBuiltEvent, 600 ms, delay, 1.3, comp+0x28 bit7 not blueprint trigger; see "Job 181".]** (0x140c0d073); blueprint = (bit 5 or automatic) and
 not bit 6 (0x1408c4b22), then 0x66 in place of 0x47 (0x1408c4b33); the state 66 of 0x14026faf0; bit 1 of +0x29 (0x140c1d106); the
 effect of a site: 600 ms usual, the delay (0x14106a894), the dust, the long one when a side is at least 1.3 times the other
 (0x141cc43e1 to 0x141cc4598); the pulse of 750 ms while one places (0x140b34059).
@@ -905,7 +905,7 @@ NOT read again: the monuments, the sequences while building, the modules' build 
 ##### (c) What a building site shows while it is built (models, sequence, order)
 
 - **Ordinary building: own model only, no scaffold asset.** `0x14106a8c0` starts timed visual state type 2 and
-  optional effects; no separate site model/asset is spawned. Start `0x14106a8c0(meshProperty, &centerDelta, delayMs,
+  optional effects; no separate site model/asset is spawned. Start `0x14106a8c0(meshProperty, &centerDelta, delayMs, **[Job 181, WRONG label, 2026-12-29: payload in `0x14106a7b0` is a direction vector `(cos(dir-1.57079637),0,sin(dir-1.57079637))` if obj has `vt3(283)` else `(0,1,0)`; only move/remake `0x14026d190` passes a position delta; see "Job 181".]**
   useMoveDuration)` (1042 B; called from `0x14106a7b0` at `0x14106a894` and `0x14026d190` at `0x14026d66d`):
   1. early return if `vt3(381)` = DistributionCenterMarker present (`0x14106a8f0`); resolve asset Mesh record
      `0x14200f490(q[obj+0x18])` (`0x14106a916..921`); **duration** = `q[Mesh+0x30]` (`MoveEffectDuration`) if arg4 !=0
@@ -929,7 +929,7 @@ NOT read again: the monuments, the sequences while building, the modules' build 
   6. optional grid highlight `b[Mesh+0x50]` -> `0x14106ab43..acab` uses vt3(274) and spawns grid effect with
      `max(dx,dz)*2.5` (`2.5` at `0x14550dad0`); shipped only asset 113762 "FishShoal Kraken" sets 1 (no building).
   - Wrapper `0x14106a7b0(meshProperty, arg2)` computes payload from object rotation `f[obj+0x4c] - 1.57079637`
-    (`0x14106a82e..85c`), **delay = `int(f[obj+0x44] * 45)`** (`0x14106a862..867`, 45 at `0x14550dd84`), passes arg2 as
+    (`0x14106a82e..85c`), **delay = `int(f[obj+0x44] * 45)`** **[Job 181, WRONG wording, 2026-12-29: field is MeshProperty `+0x44`, not an asset field; `0x141064a90` writes it as 2D distance to stored map entry for player word; same for `0x14106ace0` `int(f[Mesh+0x44]*30)`; see "Job 181".]** (`0x14106a862..867`, 45 at `0x14550dd84`), passes arg2 as
     useMoveDuration; callers `0x14088c330` at `0x14088c500`, `0x140b0ae40` at `0x140b0b13d`, `0x140c1cd60` at
     `0x140c1cdcc`, `0x140cb8690` at `0x140cb8bee` (all arg2=0), `0x1410642c0` at `0x141064490` (arg2=1 MoveEffectDuration
     after clearing `i[arg1+0x44]=0`).
@@ -973,7 +973,7 @@ NOT read again: the monuments, the sequences while building, the modules' build 
   ChangeGUIDEffectDuration default 850 ms. Order: object created state 71 (or 102 blueprint) -> `0x14106a8c0`/`0x14106a7b0`
   starts type-2 record (start clock+delay, length ConstructionEffectDuration) + dust effect -> per-frame
   `0x141cbf770 -> 0x141cc4a90` -> `0x141caa610` picks kind 1/16 -> `0x141d8c5e0` buckets -> pass #20 Ghost Shadows (3),
-  #39 Opaque Ghost Effects (2), #57 Ghost Transparent (list incl. 21,23) -> record expires after length (type 2 grace 0)
+  #39 Opaque Ghost Effects (2), #57 Ghost Transparent (list incl. 21,23) -> record expires after length (type 2 grace 0) **[Job 181, confirmed 2026-12-29: stays while `clock <= start+length+grace` unsigned, frees when `clock > ...`; see "Job 181".]**
   -> normal draw kind 18.
 - **Sequence while building:** no construction sequence started by these paths. The building's own animation runs
   normally: Mesh `DefaultSequence` default **`idle01`** (`properties.xml` line 2314; GlobalBalancing asset 2001270
@@ -994,7 +994,7 @@ NOT read again: the monuments, the sequences while building, the modules' build 
   `UpgradeTarget 1010490`) -> `1010490 "monument_01_01"` (30, ->101336) -> `101336 "monument_01_02"` (30, ->1010491) ->
   `1010491 "monument_01_03"`; UI texts 163002 "Finish construction: [Selection Object Monument UpgradeTarget]", 163004
   "Start construction: …"; 38 assets carry MicrophaseCount 30/1/5 (Monument 16, ScenarioRuinEco 15, MonumentColony 5,
-  ResearchCenter 2). Stage cfgs models/sequences and full monument event logic UNKNOWN in detail (subagent listed
+  ResearchCenter 2). **[Job 181, WRONG/incomplete, 2026-12-29: 1010491 UpgradeTarget is 1010492 `monument_01_04` final (FactoryBase empty, no UpgradeTarget); the chain has 5 stages; rest of monument paragraph (MicrophaseCount reader/increment/icon 2001768/event/`0x141091b30` type 29) confirmed; see "Job 181".]** Stage cfgs models/sequences and full monument event logic UNKNOWN in detail (subagent listed
   cfg counts: 01_00 3 MODEL/1 FILE/2 SEQ, 01_01 8/20/3 incl. `monument_crane_*`, `scaffold_01..03_lod0.rdm`, 01_02
   4/20/3, 01_03 2/30/3; SEQUENCES 1000/3000/0).
 - **Old statements re-read:** old ghost doc lines 588-619 confirmed (technique list/order, kind->techniques, plan bit
