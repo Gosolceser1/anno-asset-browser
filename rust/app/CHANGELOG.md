@@ -11,6 +11,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- A show that waits for the camera shows at once that it has begun: the building trembles once, dust comes out of its walls, its lamps flicker, and picture and sound tremble with it.
 - Open a woodcutter with its work area, and the wood is at work. Anno 1800: about every half minute a tree falls over, lies there for some seconds and is cleared away; a new one grows in its place over minutes. Anno 117: a felled tree tilts, slowly at first, and fades beside its stump; six minutes later a small tree stands there and grows evenly over half an hour.
 - Pens, pastures and fields of a farm have different looks, by each game's own rule: 55 of 240 modules of Anno 1800 and the 12 pastures of Anno 117 ship several.
 - Anno 1800: Hacienda pathways and Docklands piers join by themselves into corners and crossings.
