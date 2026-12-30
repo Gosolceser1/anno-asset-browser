@@ -8,7 +8,7 @@ use anno_files::felling_1800::Felling;
 use anno_files::work_area::Works;
 
 use crate::dice::Dice;
-use crate::grove::{Cut, Grove, Life, Round, Stands};
+use crate::grove::{Cut, Falls, Grove, Life, Round, Stands};
 
 /// So long it goes on until it begins again: half an hour.
 const LASTS: f64 = 1_800_000.0;
@@ -53,7 +53,7 @@ pub fn of(tiles: usize, radius: f64, works: &Works, felling: Felling, dice: &Dic
         } else {
             let (cut, planted) = (arrives + half, arrives + 2.0 * half);
             let old = &mut stands[tile];
-            old.cut = Some(Cut { at: cut, side: side(), felling });
+            old.cut = Some(Cut { at: cut, side: side(), falls: Falls::Of1800(felling) });
             old.cleared = Some(planted);
             lives.push(Stands { tile, is_stump: false, life: *old });
             let began = planted - chance(0.0, works.growing / 2.0);

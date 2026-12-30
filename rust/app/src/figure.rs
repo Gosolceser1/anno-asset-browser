@@ -953,11 +953,13 @@ impl Figure {
         own
     }
 
-    /// Which of the parts are trees that fall and grow, one for each part.
-    pub fn live(&mut self, lives: impl Iterator<Item = Option<Life>>) {
-        for (member, life) in self.among.iter().zip(lives) {
-            let member = member.filter(|own| self.members[*own].bones == 1);
-            member.into_iter().for_each(|own| self.members[own].life = life);
+    /// Which of the *parts* are trees that fall and grow.
+    pub fn live(&mut self, parts: &[Part], reads: &mut Reads, life: impl Fn(&Part) -> Option<Life>) {
+        for (member, part) in self.among.iter().zip(parts) {
+            let Some(life) = life(part) else { continue };
+            let Some(member) = member.filter(|own| self.members[*own].bones == 1) else { continue };
+            self.members[member].life = Some(life);
+            self.members[member].fades |= fading::can(&part.materials, reads.game, &mut reads.fades);
         }
     }
 
@@ -1036,7 +1038,9 @@ impl Figure {
         let role = own.role.and_then(|role| self.roles[role].as_ref());
         let there = role.map_or(1.0, |role| self.is_there(role, seconds(own.root)));
         let part = own.shown.filter(|_| own.fades).map_or(1.0, |own| own.color[3]);
-        Some(there * part).filter(|&own| own > 0.0 && own < 1.0)
+        let life = own.life.filter(|_| own.fades);
+        let life = life.map_or(1.0, |life| life.is_there(seconds(own.root)));
+        Some(there * part * life).filter(|&own| own > 0.0 && own < 1.0)
     }
 
     /// The triangles of those of `faded`, where the game mixes them; in the order of the mesh.

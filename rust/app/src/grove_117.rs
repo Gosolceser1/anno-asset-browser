@@ -1,13 +1,14 @@
 //! The trees of a work area while its building works, as Anno 117 has it (`anno_files::felling_117`): with each
-//! production one is felled, a stump stands in its place, and then a small tree.
+//! production one is felled: it falls over and fades, a stump stands in its place, and then a small tree that grows.
 //!
 //! Ours alone: the building makes what it makes at 100 %, it has worked for a third of the time that a tree takes when it
-//! is opened, and everything begins again before the first of the felled trees has its full size: how it gets that is not
-//! known. All tiles are as likely as each other; the game looks from any tile on for the next one that is free.
+//! is opened, and everything begins again before the first of the felled trees could be felled again. All tiles are as likely
+//! as each other; the game looks from any tile on for the next one that is free. To which side a tree falls is decided by
+//! our chance; the game works it out of its place in the session, and all sides are as likely there too.
 use anno_files::felling_117::Felling;
 
 use crate::dice::Dice;
-use crate::grove::{Grove, Life, Round, Stands};
+use crate::grove::{Cut, Falls, Grove, Life, Round, Stands};
 
 /// *tiles*: how many are for a tree; each has a grown one when it begins. *cycle*: how long a production takes. *grows*:
 /// how long a tree takes, and how large it is before.
@@ -38,15 +39,19 @@ pub fn of(
         let is_grown = stands[tile].planted.is_none();
         let fells = is_grown.then_some(arrives);
         if is_grown {
+            let side = chance() * std::f64::consts::TAU;
+            let cut = Cut { at: arrives, side, falls: Falls::Of117(felling) };
             let regrows = arrives + felling.stump_stands(grows);
             lives.push(Stands {
                 tile,
                 is_stump: false,
-                life: Life { cleared: Some(arrives), ..tree },
+                life: Life { cut: Some(cut), cleared: Some(arrives + felling.lies()), ..tree },
             });
             let stump = Life { planted: Some(arrives), cleared: Some(regrows), ..tree };
             lives.push(Stands { tile, is_stump: true, life: stump });
-            stands[tile] = Life { planted: Some(regrows), size: small, ..tree };
+            // As large as if it had begun with nothing so much earlier.
+            let began = regrows - small * grows;
+            stands[tile] = Life { planted: Some(regrows), grows: Some([began, grows]), ..tree };
         }
         rounds.push(Round { worker, tile, leaves, arrives, fells, home: arrives });
         leaves += cycle;
@@ -78,6 +83,15 @@ mod tests {
         assert_eq!(own.on(tile, cut - 1.0), Some((false, 1.0)));
         assert_eq!(own.on(tile, cut + 1.0), Some((true, 1.0)));
         assert_eq!(own.on(tile, cut + 359_000.0), Some((true, 1.0)));
-        assert_eq!(own.on(tile, cut + 361_000.0), Some((false, 0.15)));
+        let large = |since: f64| own.on(tile, cut + since).filter(|own| !own.0).unwrap().1;
+        assert!((large(360_001.0) - 0.15).abs() < 1e-5);
+        assert!((large(399_000.0) - 0.15 - 39.0 / 1800.0).abs() < 1e-9);
+        let falls = |own: &&Stands| own.tile == tile && own.life.cut.is_some();
+        let life = own.lives.iter().find(falls).unwrap().life;
+        let is_there = |since: f64| life.is_there((cut + since) / 1000.0);
+        assert_eq!((is_there(-1000.0), is_there(1400.0)), (1.0, 1.0));
+        assert!((is_there(1914.2) - 0.5).abs() < 1e-3);
+        assert!(life.stands((cut + 1500.0) / 1000.0)[5].abs() < 1e-6);
+        assert_eq!(life.stands((cut + 2500.0) / 1000.0), crate::figure::GONE);
     }
 }

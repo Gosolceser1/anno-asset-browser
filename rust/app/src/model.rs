@@ -298,7 +298,7 @@ fn moving(
             || can_turn && !part.turns.is_empty()
             || life(part).is_some()
     });
-    own.live(found.all.iter().map(life));
+    own.live(&found.all, reads, life);
     // What cannot be read at all is told where the rest is.
     let told = own.left_out.iter().filter(|own| own.contains(" hangs on "));
     told.for_each(|own| crate::journal::tells(own));

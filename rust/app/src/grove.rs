@@ -3,18 +3,34 @@
 //!
 //! Here is what one tree goes through and how it stands at a moment. Times in thousandths of a second since the object
 //! was opened, by the clock of what moves for itself.
-use anno_files::felling_1800::Felling;
+use anno_files::{felling_117, felling_1800};
 use anno_render::matrix::{Matrix, times};
 
 use crate::figure::{GONE, UNMOVED};
 
-/// A tree that falls over (Anno 1800).
+/// How a tree falls over, by its game.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Falls {
+    Of1800(felling_1800::Felling),
+    Of117(felling_117::Felling),
+}
+
+/// A tree that falls over.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cut {
     pub at: f64,
     /// To which side.
     pub side: f64,
-    pub felling: Felling,
+    pub falls: Falls,
+}
+
+impl Cut {
+    fn leans(&self, now: f64) -> f64 {
+        match &self.falls {
+            Falls::Of1800(own) => own.leans(now - self.at),
+            Falls::Of117(own) => own.leans(now - self.at),
+        }
+    }
 }
 
 /// One tree, or a stump, from its planting until the next stands on its tile.
@@ -48,6 +64,15 @@ impl Life {
         Some(self.size * part)
     }
 
+    /// How much of it is there at that second, 0 to 1: Anno 117 lets a tree that lies fade.
+    pub fn is_there(&self, seconds: f64) -> f64 {
+        let now = (seconds * 1000.0).rem_euclid(self.lasts);
+        match self.cut {
+            Some(Cut { at, falls: Falls::Of117(own), .. }) => own.is_there(now - at),
+            _ => 1.0,
+        }
+    }
+
     /// What brings it from full size, upright, to how it is at that second.
     pub fn stands(&self, seconds: f64) -> Matrix {
         let now = (seconds * 1000.0).rem_euclid(self.lasts);
@@ -56,7 +81,7 @@ impl Life {
         [0, 5, 10].into_iter().for_each(|at| found[at] = large);
         let Some(cut) = self.cut.filter(|own| now > own.at) else { return found };
         // About a line on the ground through its foot.
-        let ((z, x), (sin, cos)) = (cut.side.sin_cos(), cut.felling.leans(now - cut.at).sin_cos());
+        let ((z, x), (sin, cos)) = (cut.side.sin_cos(), cut.leans(now).sin_cos());
         let rest = 1.0 - cos;
         let turned = [
             [cos + x * x * rest, z * sin, x * z * rest, 0.0],
@@ -139,10 +164,10 @@ impl Grove {
         )
     }
 
-    /// What stands on a *tile* then: whether it is a stump, and how large it is.
+    /// What stands on a *tile* then, the last that came there: whether it is a stump, and how large it is.
     #[cfg(test)]
     pub fn on(&self, tile: usize, now: f64) -> Option<(bool, f64)> {
-        let mut found = self.lives.iter().filter(|own| own.tile == tile);
+        let mut found = self.lives.iter().rev().filter(|own| own.tile == tile);
         found.find_map(|own| Some((own.is_stump, own.life.large(now)?)))
     }
 
@@ -151,8 +176,15 @@ impl Grove {
         for tile in 0..tiles {
             let own: Vec<_> = self.lives.iter().filter(|own| own.tile == tile).collect();
             for now in (0..(self.lasts / 1000.0) as u32).map(|own| f64::from(own) * 1000.0) {
-                let there = own.iter().filter(|own| own.life.large(now).is_some());
-                assert_eq!(there.count(), 1, "{tile} at {now}");
+                let there: Vec<_> = own.iter().filter(|own| own.life.large(now).is_some()).collect();
+                // Beside its stump a tree still falls.
+                let falls = |own: &Stands| own.life.cut.is_some_and(|own| own.at < now);
+                let is_well = match there[..] {
+                    [_] => true,
+                    [tree, stump] => falls(tree) && stump.is_stump,
+                    _ => false,
+                };
+                assert!(is_well, "{tile} at {now}");
             }
         }
     }
