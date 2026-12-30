@@ -239,7 +239,8 @@ A model that you or another modder made opens with the game's own files behind i
 - A mod's lists of changes (`<ModOps>`) count, so its buildings stand in the list and in the build menu with their names
   and prices. The list behind the card's line says what was changed, and what could not be.
 - *Stand it beside the game's* puts the building on one ground between the four different buildings of the game that are nearest to
-  it (its kind, its region, its size), in the same light, and the camera rides round them once.
+  it (its kind, its region, its size), in the same light, and the camera rides round them once. For a building on land none at
+  the water is taken. *Info* says *Kind guessed* when no list of the game knows the building: then they can be the wrong ones.
 - *Compare its style with the game's*, also a line of the card, tells in three groups what will not work, what stands out
   and what fits. Only the mod's own files are judged. It takes some seconds for each object; *Copy the report* takes the
   text along.

@@ -8,6 +8,7 @@ use anno_files::markers::Markers;
 use anno_files::neighbours::Near;
 use anno_files::scene::{self, Extent, Stand};
 
+use super::scenes::GUESSED;
 use super::{News, State, Told, is, journal};
 use crate::chain_scene::Whole;
 use crate::shelf::Shelf;
@@ -17,7 +18,11 @@ pub(super) const BESIDE: &str = "beside the game's";
 /// How many of the game's stand beside it.
 const MANY: usize = 4;
 /// Among how many of the nearest it looks for that many that are not of one family.
-const ASKED: usize = 24;
+const ASKED: usize = 48;
+/// What the .ifo of a building at the shore or in the water has, in both games.
+const SHORE: [&str; 3] = ["QuayArea", "InvisibleQuayArea", "WaterBlocker"];
+/// In what the search says of a neighbour whose kind was not known.
+const IS_GUESS: &str = "is guessed";
 /// "Once around it, low" of the Show menu.
 const ROUND: usize = 1;
 
@@ -59,6 +64,31 @@ fn stood(shelf: &Shelf, cfg: &str, others: Vec<String>) -> Vec<Stand> {
     all
 }
 
+fn is_at_shore(own: &Markers) -> bool {
+    own.outlines.iter().any(|own| SHORE.contains(&own.0))
+}
+
+/// Not those at the shore, for a building that stands on land: quays on flat ground say nothing of
+/// how it looks. Without an .ifo nobody knows where it stands, and all stay.
+fn on_its_ground(shelf: &Shelf, cfg: &str, mut near: Vec<Near>) -> Vec<Near> {
+    let of = |own: &str| Markers::read(own, &shelf.game);
+    let its = of(cfg);
+    if !its.outlines.is_empty() && !is_at_shore(&its) {
+        near.retain(|own| !is_at_shore(&of(&own.cfg)));
+    }
+    near
+}
+
+/// That its kind was guessed, and which one: such neighbours can be the wrong ones.
+fn guess(shelf: &Shelf, near: &[Near]) -> Option<String> {
+    let first = near.iter().find(|own| own.why.contains(IS_GUESS))?;
+    let thing = shelf.catalogue.things.iter().find(|own| own.guids.contains(&first.guid));
+    let kind = thing.map_or("", |own| own.group.as_str());
+    Some(format!(
+        "{GUESSED}{kind}, by the files of the game that it names; no list of the game has it"
+    ))
+}
+
 impl State {
     /// Find the nearest ones of the game; `hears_chain` goes on.
     pub(super) fn asks_beside(&self) {
@@ -70,14 +100,16 @@ impl State {
         let (number, reporter) = (self.asks_no_more(), self.reporter.clone());
         self.say(format!("Looking for its neighbors in {} …", is(shelf.which())));
         std::thread::spawn(move || {
-            let found = shelf.neighbours(&own.file, ASKED).map(different).and_then(|near| {
+            let found = shelf.neighbours(&own.file, ASKED);
+            let found = found.map(|near| different(on_its_ground(&shelf, &own.file, near)));
+            let found = found.and_then(|near| {
                 if near.is_empty() {
-                    return Err("the game has none of its kind".into());
+                    return Err("the game has no building of its kind on such ground".into());
                 }
                 for own in &near {
                     journal::tells(&format!("{BESIDE}: {}: {}, {}", own.name, own.cfg, own.why));
                 }
-                let said = near.iter().map(|own| format!("{}: {}", own.name, own.why)).collect();
+                let said = guess(&shelf, &near).into_iter().collect();
                 let stands =
                     stood(&shelf, &own.file, near.into_iter().map(|own| own.cfg).collect());
                 Ok(Whole { stands, goes: Vec::new(), tour: None, said })
@@ -101,6 +133,18 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_quay_is_at_the_shore() {
+        let of = |kinds: &[&'static str]| {
+            let outlines = kinds.iter().map(|own| (*own, vec![[0.0, 0.0], [1.0, 1.0]])).collect();
+            is_at_shore(&Markers { outlines, ..Markers::default() })
+        };
+        assert_eq!(
+            [of(&[]), of(&["BuildBlocker"]), of(&["BuildBlocker", "QuayArea"])],
+            [false, false, true]
+        );
+    }
 
     #[test]
     fn one_of_each_family() {
