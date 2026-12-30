@@ -55,6 +55,12 @@ impl Timeline {
         (ms > 0).then_some(Self { motion, clips, opacity, scales, lead: 0, length: ms })
     }
 
+    /// The same, so large against its model all the time.
+    pub fn sized(mut self, size: f64) -> Self {
+        self.scales = vec![(0, size)];
+        self
+    }
+
     /// The same way for what is fixed to it so far ahead and aside, x and z in metres: a wagon that
     /// stays straight behind.
     pub fn behind(mut self, [x, z]: [f64; 2]) -> Self {

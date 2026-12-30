@@ -556,10 +556,10 @@ sky, glow, shade of plants, glass, turned back faces, places on the textures. Co
 `material_records` and `mesh_viewer` over 418 .cfg / 1,147 materials (1800) and 1,024 / 4,355 (117): all the same but the
 textures that Python guesses by a like name and the first of these faults of the Python app, which stay in it (OPEN there):
 
-- Glass without a normal map has the gloss cGlossinessFactor (model_glass.fx, both games); Python gives it none. It says
+- Glass without a normal map has the gloss cGlossinessFactor (model_glass.fx, both games) **[Job 187, confirmed 2026-12-29: 1800 `model_glass.fx:181`; 117 `model_glass.fx:160`; see "Job 187".]**; Python gives it none. It says
   so only for cloth.fx. In the sample: 5 materials of Anno 1800.
 - decal_pbr.fx multiplies the gloss by cGlossinessFactor in both games through model_common.fxh (1800: no
-  DISABLE_GLOSS_FACTOR; 117: ENABLE_GLOSS_FACTOR_MATERIAL_PARAMETERS). Python looks for the name in decal_pbr.fx itself,
+  DISABLE_GLOSS_FACTOR; 117: ENABLE_GLOSS_FACTOR_MATERIAL_PARAMETERS). **[Job 187, confirmed 2026-12-29: 1800 `decal_pbr.fx:18,67,70,428,511` + `model_common.fxh:530-533`; 117 `decal_pbr.fx:61,531` + `model_common.fxh:931-934`; see "Job 187".]** Python looks for the name in decal_pbr.fx itself,
   does not find it and leaves the factor out. Decals were not in this comparison.
 
 `catalogue.rs` is the list of assets with its search: all assets of one name in one group are one thing with the .cfg files

@@ -6,7 +6,7 @@ const ASKS: [&str; 2] = ["--help", "-h"];
 /// These begin a line that has its own words, and says itself which of them it does not know.
 const OWN_WORDS: [&str; 2] = ["--extract", "--ask"];
 /// The words of the program with a window, and of `--check`; the test below finds a missing one.
-const KNOWN: [&str; 42] = [
+const KNOWN: [&str; 43] = [
     "--area",
     "--as-from",
     "--called",
@@ -18,6 +18,7 @@ const KNOWN: [&str; 42] = [
     "--from",
     "--glide",
     "--ground",
+    "--hand",
     "--light",
     "--limit",
     "--list-installs",

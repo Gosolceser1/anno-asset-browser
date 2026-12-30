@@ -476,12 +476,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_menu_has_fifty_entries_for_each_game() {
+    fn the_menu_has_the_same_entries_for_each_game() {
         for which in [Which::Anno1800, Which::Anno117] {
             let all = entries(Some(which), "all");
             let many = |group| all.iter().filter(|own| own.0.group() == group).count();
             let groups = ["Blueprints", "Holograms", "Assemble", "Take apart", "Camera"].map(many);
-            assert_eq!((all.len(), groups), (50, [2, 8, 15, 17, 8]), "{which:?}");
+            assert_eq!((all.len(), groups), (51, [2, 8, 15, 17, 9]), "{which:?}");
             assert_eq!(entries(Some(which), "Blown up").len(), 1);
         }
     }

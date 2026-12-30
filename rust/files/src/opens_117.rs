@@ -104,6 +104,25 @@ pub(crate) fn carts(game: &Game, assets: &[u8], properties: &str) -> Result<[i64
     Ok(found)
 }
 
+/// What those events show, by their *numbers* in the exe: their choices, then their default.
+pub(crate) fn shown<const N: usize>(
+    game: &Game,
+    assets: &[u8],
+    properties: &str,
+    numbers: [i64; N],
+) -> Result<[Vec<i64>; N], String> {
+    let config = told(assets)?;
+    let config = config.find("sequenceevents").unwrap_or(&config);
+    let all = events(game, config, &Node::read(properties))?;
+    let mut found = [const { Vec::new() }; N];
+    for (own, number) in found.iter_mut().zip(numbers) {
+        let event = all.get(&number);
+        let event = event.ok_or_else(|| format!("NOT FOUND: the sequence event {number}"))?;
+        own.extend(event.choices.iter().map(|own| own.0).chain(event.usual));
+    }
+    Ok(found)
+}
+
 /// What all objects of the game have in common.
 #[derive(Debug, Default)]
 pub struct Opens {

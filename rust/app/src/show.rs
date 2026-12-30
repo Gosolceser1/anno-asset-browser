@@ -13,6 +13,7 @@ use anno_effects::eruption::Seen;
 use anno_effects::eruption_ride;
 use anno_effects::falling::{Landing, landing};
 use anno_effects::film_camera::{FilmCamera, Plays};
+use anno_effects::first_sign;
 use anno_effects::groups::{Group, Site};
 use anno_effects::inside::Room;
 use anno_effects::manner::Manner;
@@ -269,6 +270,9 @@ pub struct Show {
     began: Option<f64>,
     /// What comes from far away until then, and the second up to which it has come.
     coming: Option<(Nearing, f64)>,
+    /// When the user started it, and the seconds from the last picture until it begins.
+    asked: Option<f64>,
+    left: f64,
 }
 
 /// How many of them put a building together.
@@ -422,6 +426,8 @@ impl Show {
             stood: None,
             began: None,
             coming: None,
+            asked: None,
+            left: 0.0,
         })
     }
 
@@ -602,6 +608,8 @@ impl Show {
         if self.began.is_some() {
             return;
         }
+        self.asked.get_or_insert(now);
+        let films = camera.begins_in().unwrap_or(0.0);
         // A mountain is there already.
         let until = camera.begins_in().filter(|_| !self.erupts());
         if let (None, Some(until), Some(_)) = (self.coming, until, self.first_shot()) {
@@ -618,21 +626,33 @@ impl Show {
             own.step(until, now - std::mem::replace(last, now));
             own.left()
         });
+        self.left = films.max(left);
         if is_there && left <= 0.0 {
             self.began = Some(now + left);
         }
+    }
+
+    /// While it waits: the seconds since the user started it, and how hard its first sign shakes
+    /// the building (`first_sign`). None: it has begun, or nobody has started it.
+    pub fn sign(&self, now: f64) -> Option<(f64, f64)> {
+        let since = now - self.asked.filter(|_| self.began.is_none())?;
+        Some((since, first_sign::strength(since, self.left)))
     }
 
     pub fn begin(&mut self, now: f64) {
         self.began.get_or_insert(now);
     }
 
-    /// What the lamps of the building do, *seconds* into it.
-    pub fn lights(&self, seconds: f64) -> Lights {
+    /// What the lamps of the building do at the second *now*.
+    pub fn lights(&self, now: f64) -> Lights {
+        let seconds = self.gone(now);
         match &self.plan {
             Plan::Together(own) => Lights::GoOn { seconds, calm: own.calm },
             Plan::Apart(own) => {
-                Lights::Flicker { seconds, breaks: own.times.clock.shown(own.cut_from) }
+                let breaks = || own.times.clock.shown(own.cut_from);
+                let sign = self.sign(now).map(|own| (own.0, first_sign::breaks()));
+                let (seconds, breaks) = sign.unwrap_or_else(|| (seconds, breaks()));
+                Lights::Flicker { seconds, breaks }
             }
         }
     }

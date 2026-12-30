@@ -7,7 +7,7 @@ use std::thread::JoinHandle;
 
 use anno_effects::plan_lines::{self, lines};
 use anno_effects::shots::{Shot, planned as shot_of};
-use anno_files::plans::{Plan, Rules};
+use anno_files::plans::{Edges, Plan, Rules};
 use anno_render::gl::{Gl, TEXTURE_2D, TEXTURE0};
 use anno_render::planned::{Look, PlanLines, Planned};
 use anno_render::textures::Textures;
@@ -29,6 +29,25 @@ const HELD: f64 = 4.0;
 const MAY: f64 = 1.2;
 const STANDS: f64 = 6.0;
 const REAL: f64 = 2.5;
+
+/// How the game shows the building that one holds.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Hold {
+    /// It may stand there: in Anno 1800 it is drawn as it always is.
+    #[default]
+    Free,
+    /// Anno 1800: that state of 0x140b33f90 (`anno_files::in_hand`); 0: it may not stand there.
+    State(u8),
+    /// Anno 1800: one places plans (the second argument there, bit 1 of +0x29 of its mesh).
+    Plan,
+}
+
+/// It, where it stands (x, y and z), and how many radians it is turned.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Held {
+    pub hold: Hold,
+    pub stands: [f64; 4],
+}
 
 /// What an object has for it.
 #[derive(Clone)]
@@ -108,6 +127,8 @@ pub struct Plans {
     lines: PlanLines,
     finds: Option<JoinHandle<Vec<[[f32; 3]; 2]>>>,
     plays: Option<(Vec<Stage>, f64)>,
+    /// The building is not built: one holds it.
+    held: Option<Held>,
     moments: Moments,
     now: Option<Planned>,
     /// How high it is, and half of its longest side.
@@ -126,6 +147,7 @@ impl Plans {
             lines: PlanLines::default(),
             finds: None,
             plays: None,
+            held: None,
             moments: Moments::default(),
             now: None,
             size: [1.0; 2],
@@ -147,13 +169,24 @@ impl Plans {
         let own = self.own.as_ref()?;
         let is_held = own.rules.held.is_some();
         let stages = stages(name, own.plan.lasts, [self.is_bare, is_held])?;
+        let edges = own.rules.edges.clone();
         let half = [0, 1, 2].map(|axis| (high[axis] - low[axis]) / 2.0);
         let middle = [0, 1, 2].map(|axis| low[axis] + half[axis]);
         self.moments = Moments::new(moments(&stages, self.is_117, middle));
         self.size = [half[1], half[0].max(half[1]).max(half[2])];
         let has_lines = |own: &Stage| own.0.flatten().is_some_and(Look::has_lines);
-        if self.lines.is_empty() && self.finds.is_none() && stages.iter().any(has_lines) {
-            let (solid, edges) = (solid(), own.rules.edges.clone());
+        if stages.iter().any(has_lines) {
+            self.seeks_lines(edges, solid, without);
+        }
+        let long = stages.iter().map(|own| own.1).sum();
+        self.plays = Some((stages, now));
+        Some(long)
+    }
+
+    /// Find its lines beside the drawing, once.
+    fn seeks_lines(&mut self, edges: Edges, solid: impl FnOnce() -> Solid, without: Vec<bool>) {
+        if self.lines.is_empty() && self.finds.is_none() {
+            let solid = solid();
             self.finds = Some(std::thread::spawn(move || {
                 let began = std::time::Instant::now();
                 let rules =
@@ -166,9 +199,40 @@ impl Plans {
                 found
             }));
         }
-        let long = stages.iter().map(|own| own.1).sum();
-        self.plays = Some((stages, now));
-        Some(long)
+    }
+
+    /// One holds the building so, from the next `step` on; its corners are at home. None: its plan
+    /// is not known, and then it is drawn as it always is.
+    pub fn holds(
+        &mut self,
+        held: Held,
+        [low, high]: [[f64; 3]; 2],
+        solid: impl FnOnce() -> Solid,
+        without: Vec<bool>,
+    ) -> Option<()> {
+        self.held = Some(held);
+        let edges = self.own.as_ref()?.rules.edges.clone();
+        let half = [0, 1, 2].map(|axis| (high[axis] - low[axis]) / 2.0);
+        self.size = [half[1], half[0].max(half[1]).max(half[2])];
+        if self.is_117 || held.hold != Hold::Free {
+            self.seeks_lines(edges, solid, without);
+        }
+        Some(())
+    }
+
+    /// How what one holds looks at the second *clock*, and its colour. None: as it always is.
+    /// CLOSE for Anno 117: its blueprint as it stands there, whatever may be done with it; how
+    /// that game shows what is still on the mouse is not decoded (job 173).
+    fn of_held(&self, hold: Hold, clock: f64) -> Option<(Look, [f32; 4])> {
+        let own = self.own.as_ref()?;
+        if self.is_117 {
+            return Some((Look::Plan, own.plan.color));
+        }
+        match hold {
+            Hold::Free => None,
+            Hold::State(state) => Some((Look::Held, own.rules.held.as_ref()?.color(state, clock)?)),
+            Hold::Plan => Some((Look::Plan, own.plan.color)),
+        }
     }
 
     /// Until its lines are found, and bring them to the card.
@@ -202,6 +266,22 @@ impl Plans {
             }
         }
         let before = self.now.take();
+        if let Some(Held { hold, stands }) = self.held {
+            let ([high, longest], is_117) = (self.size, self.is_117);
+            self.now = self.of_held(hold, now).map(|(look, color)| Planned {
+                look,
+                time: 1.0,
+                color,
+                foot: 0.0,
+                high,
+                longest,
+                clock,
+                unshaded,
+                is_117,
+                stands,
+            });
+            return (self.now.is_some(), before != self.now);
+        }
         let found = self.plays.as_ref().and_then(|(stages, began)| at(stages, now - began));
         if found.is_none() {
             self.plays = None;
@@ -210,15 +290,28 @@ impl Plans {
             // Nothing is a plan that covers nothing.
             let color = match look {
                 None => [0.0; 4],
-                Some(Look::Held) => own.rules.held.unwrap_or_default(),
+                Some(Look::Held) => {
+                    let color = own.rules.held.as_ref().and_then(|own| own.color(0, now));
+                    color.unwrap_or_default()
+                }
                 Some(_) => own.plan.color,
             };
             let look = look.unwrap_or(Look::Plan);
             let [high, longest] = self.size;
             let foot = 0.0;
             let is_117 = self.is_117;
-            self.now =
-                Some(Planned { look, time, color, foot, high, longest, clock, unshaded, is_117 });
+            self.now = Some(Planned {
+                look,
+                time,
+                color,
+                foot,
+                high,
+                longest,
+                clock,
+                unshaded,
+                is_117,
+                stands: [0.0; 4],
+            });
         }
         (self.plays.is_some(), before != self.now)
     }
@@ -322,6 +415,7 @@ mod tests {
                 clock: 0.0,
                 unshaded: 1.0,
                 is_117: false,
+                stands: [0.0; 4],
             });
             plans.tint()
         };

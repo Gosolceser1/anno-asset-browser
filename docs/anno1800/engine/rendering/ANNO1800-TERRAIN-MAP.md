@@ -3818,7 +3818,7 @@ Note there is **no MODEL `AdaptTerrainHeight` reader in Anno 1800**; MODEL parts
 **Runtime rule** — every adapting owner runs the same sequence in its per-frame update: save `y_in = state.y` before the Transformer list (`movsd` of state x,y), run all Transformers in order (`runtime+0x20` vector, count `runtime+0x28`, each `call [vt+0xD0]` = slot 26), then if the owner's cfg byte is non-zero, active session and its `+0x80` terrain are non-null (`[0x1462bc740]+8 -> +0x80`), and `(state+0x30 & 0x1000000)==0`:
 
 ```
-state.y = World_GetTerrainHeight_Ex(terrain, state.x, state.z) - y_in + state.y_after_transformers
+state.y = World_GetTerrainHeight_Ex(terrain, state.x, state.z) - y_in + state.y_after_transformers **[Job 188, confirmed 2026-12-29 with raw instruction bytes FILE/PARTICLE (`0x141cb5ace..ad9`, `0x141ca0e01..e11`); for firework platform step disabled by AdaptTerrainHeight 0; see animation-and-feedback.md "Job 188".]**
 ```
 
 i.e. **`y = H(x,z) - y_before_list + y_after_list`**, with `(x,z)` taken **after** the Transformer list. A FILE hands the adjusted 0x40-byte state to its children (`0x141ca0e16..0x141ca0e5d`, container vt slot 0x58). The state flag `0x1000000` bit 24 skips both CPU and shader adaption; it is set by `0x1410664a0` from bit 3 of the placed object's byte `+0x2A` (writer of that bit UNKNOWN; no shipped CFG sets it).

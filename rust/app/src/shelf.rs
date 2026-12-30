@@ -5,13 +5,16 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use anno_files::build_grid;
 use anno_files::catalogue::{Catalogue, Thing};
+use anno_files::cfg::Place;
 use anno_files::clock::Clock;
 use anno_files::extract::{self, Named, named_by};
+use anno_files::field_hands::FieldHands;
 use anno_files::game::{Game, Which};
 use anno_files::layouts::Layouts;
 use anno_files::modules::Owners as Modules;
 use anno_files::mounts::Mount;
 use anno_files::options_menu::Menu;
+use anno_files::people::Actor;
 use anno_files::plans::Rules;
 use anno_files::quality;
 use anno_files::regions::{Regions, Why};
@@ -64,6 +67,7 @@ pub struct Shelf {
     pub layouts: Layouts,
     /// The ground that buildings work on, once one of them is asked for.
     areas: OnceLock<Result<Areas, String>>,
+    field_hands: OnceLock<Result<FieldHands, String>>,
     /// The graphics settings, as the game has them and as they were changed here.
     pub graphics: Mutex<Graphics>,
     /// The options menus of the game, once they have been read.
@@ -139,6 +143,7 @@ impl Shelf {
             modules,
             layouts: Layouts::default(),
             areas: OnceLock::new(),
+            field_hands: OnceLock::new(),
             graphics,
             menus,
             plans,
@@ -351,6 +356,12 @@ impl Shelf {
         self.areas.get_or_init(|| Areas::read(&self.game)).as_ref().map_err(String::as_str)
     }
 
+    /// Who works on the fields of its farms; read once.
+    pub fn field_hands(&self) -> Result<&FieldHands, &str> {
+        let own = self.field_hands.get_or_init(|| FieldHands::read(&self.game));
+        own.as_ref().map_err(String::as_str)
+    }
+
     /// How buildings of this game break; read once.
     fn thrown(&self) -> &Thrown {
         self.thrown.get_or_init(|| Thrown::read(&self.game))
@@ -359,13 +370,23 @@ impl Shelf {
     /// These objects side by side, in the light of the first one. *picks*: only the detail level
     /// is for all of them.
     pub fn scene(&self, stands: &[Stand], picks: Picks) -> Result<Model, String> {
+        self.scene_with(stands, &[], picks)
+    }
+
+    /// The same with those who *go* between them on a way of their own.
+    pub fn scene_with(
+        &self,
+        stands: &[Stand],
+        goes: &[(Actor, Place)],
+        picks: Picks,
+    ) -> Result<Model, String> {
         let one = |own: &Stand| {
             let opening = cast::opening(&own.cfg, &self.game, &self.catalogue);
             (own.clone(), opening)
         };
         let mut all: Vec<_> = stands.iter().map(one).collect();
         self.lays_the_ground(&mut all);
-        let mut model = Model::of_scene(&self.game, &all, picks)?;
+        let mut model = Model::of_scene(&self.game, &all, goes, picks)?;
         model.shakes = self.catalogue.shakes;
         model.thrown = self.thrown().clone();
         model.planned = stands.first().and_then(|own| self.planned(&own.cfg));

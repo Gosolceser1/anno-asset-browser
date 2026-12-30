@@ -193,8 +193,8 @@ wiring* (loader, dispatch sizes, constant writers) is not yet traced.
 All addresses here are the installed `Anno117.exe` (see the build note at the top of this file). This is the 117 counterpart of
 `ANNO1800-WATER-ENGINE-MAP.md` §6.3; the two games are decoded separately and their constants are not shared.
 
-**Shipped data (PROVEN, archive census).** No building `.cfg` of Anno 117 contains a wave or churn particle. 88 active
-shipped `.cfg` files reference one of the 8 active `.rdp` files containing `<WaveParticle>1<` or `<ChurnParticle>1<`:
+**Shipped data (PROVEN, archive census).** **[Job 189, confirmed 2026-12-29 in substance; corrected count below; see "Job 189".]** No building `.cfg` of Anno 117 contains a wave or churn particle. 88 active
+shipped `.cfg` files reference one of the 8 active `.rdp` files containing `<WaveParticle>1<` or `<ChurnParticle>1<`: **[Job 189, WRONG/ambiguous, 2026-12-29: today 76 distinct `.cfg` for 8 active `.rdp` (79 pairs) + 13 distinct for 11 `_deprecated` `.rdp` = 88 total (93 pairs); see "Job 189".]**
 `data/base/graphics/library/effects/water/rdp/ship_wave_01` (67 cfg), `impact_wave_mid_01` (1), `impact_wave_mid_02`
 (0 cfg; shipped but unreferenced), `ocean_wave_huge_01` (1), `dlc01/.../churn_big_01` (5; `<ChurnParticle>`),
 `dlc01/.../churn_small_01` (1; `<ChurnParticle>`), `dlc01/.../impact_wave_big_01` (1; `<WaveParticle>`),
@@ -263,7 +263,7 @@ water maps of the next list) gets its resources lazily in `0x14260d200` → `0x1
   ("Churn Particles", MT_PARTICLE). Wave callback `0x1422ae560` = `mov edx,1; jmp 0x142634410`; Churn callback
   `0x1422ae570` = `jmp 0x142634060`. `0x142634060` first binds `[renderer+0xF8]` (`RT_OCEAN_FOAM`) through
   `0x14246f030`, then calls `0x142634410(pass, 2)`. `0x142634410` looks up the particle layer list in the particle
-  manager `[0x1472E7288]` by type via `0x1425a3270` (type 1 wave, type 2 churn; it tests `[layer+0x155]` and
+  manager `[0x1472E7288]` by type via `0x1425a3270` (type 1 wave, type 2 churn; it tests `[layer+0x155]` **[Job 189, WRONG, 2026-12-29: `+0x155` is the effect ready byte `[[0x1472e7288]+0x1e0]+0x155` (`0x142634496`), set by `0x1424e8bd0`; `+0x10` is `[pass+0x10]`; see "Job 189".]** and
   `[pass+0x10]`) and walks the list, issuing draws (particle renderer vtable `+0xC8`). The draw technique in
   `particle_bindless.fx` is `ParticleWave` (target `RTT_PHYSICAL_WAVES`) or `ParticleChurn` (target `RTT_OCEAN_FOAM`).
 - Both use `sbWaveParticle`: ZEnable FALSE, CullMode NONE, ZWriteEnable FALSE, `ADDITIVE_ALPHA_BLEND_STATES`
@@ -278,7 +278,7 @@ water maps of the next list) gets its resources lazily in `0x14260d200` → `0x1
   `float4(0, amount, 0, 1)` (adds to physical map y = old height to inject the wave impulse);
   `psChurnParticle` computes `amount = 0.1 * texSample.x * Color.r * Color.a * scale`, outputs
   `float4(0, 0, amount, 1)` (adds to foam z = churn).
-- Pass `0x19` is registered at `0x1422ad1b7` ("Physical Waves Simulation", MT index `0x1e` = MT_WATER);
+- Pass `0x19` is registered at `0x1422ad1b7` **[Job 189, WRONG, 2026-12-29: `0x1422ad1b7` is `lea rax,[name]`; call `0x1422b5170` is at `0x1422ad1d7`; see "Job 189".]** ("Physical Waves Simulation", MT index `0x1e` = MT_WATER);
   callback `0x1422ae610` loads `rcx = [0x1472E72F8]` and jumps to `0x14260ec30`. The compute callback checks
   `[renderer+0x21C]`, the pause/disable mask `([0x14746F0C8]+0x220 & 0x20000000000000) == 0`, weather
   `[0x1472E7260]+0x20` and `[[weather+0x20]+0x78]` non-null, resources `+0xF0/+0x100/+0xF8` non-null, view

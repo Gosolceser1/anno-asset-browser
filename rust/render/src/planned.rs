@@ -44,6 +44,9 @@ pub struct Planned {
     pub unshaded: f64,
     /// Which ghost.fx draws it: that of Anno 117, or that of Anno 1800.
     pub is_117: bool,
+    /// Where it stands besides, x, y and z, and the radians it is turned about its middle: what one
+    /// holds goes with the mouse. The walls are moved by their pieces, the lines by this.
+    pub stands: [f64; 4],
 }
 
 impl Planned {
@@ -54,7 +57,13 @@ impl Planned {
         let parts = [f64::from(look), own.time, own.foot, own.high].map(|own| own as f32);
         let more =
             [own.longest, own.clock, own.unshaded, f64::from(own.is_117)].map(|own| own as f32);
-        vec![four("u_plan", parts), four("u_plan_more", more), four("u_plan_color", own.color)]
+        let stands = own.stands.map(|own| own as f32);
+        vec![
+            four("u_plan", parts),
+            four("u_plan_more", more),
+            four("u_plan_color", own.color),
+            four("u_plan_at", stands),
+        ]
     }
 }
 
@@ -161,6 +170,7 @@ mod tests {
             clock: 7.0,
             unshaded: 1.0,
             is_117: true,
+            stands: [1.0, 0.0, 2.0, 0.5],
         };
         let more = |own: Planned| Planned::settings(Some(&own))[1].1.clone();
         assert_eq!(more(own), Value::Floats(4, vec![3.0, 7.0, 1.0, 1.0]));
@@ -169,6 +179,8 @@ mod tests {
             Value::Floats(4, vec![3.0, 7.0, 1.0, 0.0])
         );
         assert_eq!(Planned::settings(Some(&own))[0].1, Value::Floats(4, vec![4.0, 0.5, 0.0, 2.0]));
+        let stands = Value::Floats(4, vec![1.0, 0.0, 2.0, 0.5]);
+        assert_eq!(Planned::settings(Some(&own))[3], ("u_plan_at".into(), stands));
         assert_eq!(Planned::settings(None).len(), 1);
         let held = Planned { look: Look::Held, ..own };
         assert_eq!(Planned::settings(Some(&held))[0].1, Value::Floats(4, vec![5.0, 0.5, 0.0, 2.0]));
