@@ -1582,7 +1582,7 @@ Not read again: the marsh branch, the fields drawn as polygons, the count of loo
   else 0. Each unit of `q` subtracts **2 octants = 90°** from the direction byte (table `[6,7,0,1,2,3,4,5,8]`, i.e. `dir → (dir−2) mod 8`):
   **`dir_final = (dir_base − 2*q) mod 8`, `yaw = base_yaw − 90°*q (mod 360°)`**; `dir_base` is the build-mode/player direction in `+0x29` (restored to `+0x28` at `0x14350314e` before the hash call). Final placement quantizes to the 45° octant table `(0, π/4, π/2, 3π/4, π, 5π/4, 3π/2, 7π/4)` and recomputes `floor((yaw+π/8)/(π/4))*π/4 mod 2π` (`0x14351bd75..0x14351bdca`).
 - **Neighbours:** not read for any field/pasture module. `InfluencedByNeighbors` exists only on 8 residence assets in 117 (3087, 3141, 3142, 3145, 150586, 150587, 6475, 6514), none field/pasture; the neighbour chooser `0x143706710` is only called for such buildings (not decoded here).
-- **Random fallback (`0x14f907c80`, LCG `rand15 % N`) is NOT the placed pasture look:** it only sets the build-mode object's initial look on entering build mode (`0x1434fce80`, force=1) and the *next* ghost's starting look after a commit (`0x143501570` commit block, force=0, only when arg3=0). While hovering a tile for a `ByPlayer` field, `0x143502da0` → `0x1435088c0` overwrites `+0x8C` with the tile hash before the preview is created/updated; the placed object keeps that preview. It matters for `VariationControl` 0/5/6 buildings (and is skipped for 2 Religion, 3 MonumentEvent, 4 AqueductConsumer) and for the initial look of assets whose `VariationControl` is not `ByPlayer`.
+- **Random fallback (`0x14f907c80`, LCG `rand15 % N`) is NOT the placed pasture look:** it only sets the build-mode object's initial look on entering build mode (`0x1434fce80`, force=1) and the *next* ghost's starting look after a commit (`0x143501570` commit block, force=0, only when arg3=0). While hovering a tile for a `ByPlayer` field, `0x143502da0` → `0x1435088c0` overwrites `+0x8C` with the tile hash before the preview is created/updated; the placed object keeps that preview. It matters for `VariationControl` 0/5/6 buildings (and is skipped for 2 Religion, 3 MonumentEvent, 4 AqueductConsumer) and for the initial look of assets whose `VariationControl` is not `ByPlayer`. **Marked 2026-12-29 (Job 160): its exact draw is `Variation = (RNG15() + old) %u N`, `old = i[CBuildModeObject+0x8C]` before the store (`0x14f907d2a add eax,[rdi+8Ch]`, `0x14f907d32 div eax,esi`; 0 on a fresh build-mode object from ctor `0x1434fb090` zeroing qword `+0x88` at `0x1434fb0f4`); the three silos are `VariationControl Static` (0) and take their 0/1 look from this draw — see "Job 160" below.**
 - **Plant fields (`ModulePolygonField`, 33 assets, e.g. Roman Oats 2200/module 2220):** these carry **no `Object/Variations`** (0 looks; their appearance is the `Polygon/Path` polygon mesh built by the polygon field manager `0x143070960`, subtiles counted by `AddPolygonSubtiles 0x1436050d0`). They do carry `VariationControl ByPlayer` and `BuildModeRandomRotation` (template 180; 21 of 33 assets override 90), but the per-tile Variation picker has nothing to index; no per-tile CGameObject look/turn picker was found on the polygon path.
 - **MarshBuilding override (`0x14f930a70`):** when a placed asset carries property **356** (block fields `+0x10` bool, `+0x14/+0x18` assets; matches `MarshBuilding` `CanBePlacedOnNonMarsh`/`AllowLandPlacement`/`AllowMarshPlacement`, INFERRED name) with `+0x10 != 0`, record Variation is overwritten with 0/1 from the world water/marsh grid test `0x14304d580`. 9 shipped assets set `CanBePlacedOnNonMarsh 1` (4 Production Marsh, 3 CityInstitutionBuilding_Marsh, MeshlessConstructable, Slot_Marsh; templates `IrrigationPropagationSource_Marsh`, `Warehouse_Marsh`). **None of the 12 pasture/marsh modules is affected**: `ModuleField`/`ModuleIrrigatedPasture`/`ModulePolygonField` have no MarshBuilding block; `ModuleMarshField` 5861 inherits an empty `<MarshBuilding />` (default `CanBePlacedOnNonMarsh` false).
 
@@ -1628,7 +1628,7 @@ Variation = 0; N = skinLookCount(asset,skinSlot); if N == 0: return
 if force && BuildModeStartVariation != -1 && (u32)BuildModeStartVariation < N:
     Variation = BuildModeStartVariation
 else:
-    Variation = RNG15() %u N
+    Variation = RNG15() %u N   # WRONG/incomplete, 2026-12-29 (Job 160): raw 0x14f907d2a add eax,[rdi+8Ch] then 0x14f907d32 div eax,esi -> Variation = (RNG15() + old) %u N, old = i[CBuildModeObject+0x8C] before store (0 on a fresh ctor: 0x1434fb0f4 zeroes qword +0x88); first draw = RNG15() % N, after a placement = (placed + RNG15()) % N
 b[obj+0x94] = 0
 RNG15 (0x155c6eeb0 via 0x144f4c270):
     state = dword [threadRandomBlock(0x144f5dc60) + 0x28]
@@ -1748,16 +1748,16 @@ The buildings of Anno 117 have 59 modules: 43 fields with a drawn border, which 
 - **by its tile / any: the 12 pastures** (`VariationControl` is `ByPlayer`). Laid many in one go, each gets the look of its tile
   (0x1435088c0, asked at 0x1435031b8; whole formula and what finds it again: `rust/files/src/field_looks.rs`). One click keeps the
   look in the hand, and the next one is drawn anew after it (0x143501ae6 asks 0x14f907c80; confirmed 2026-12-29).
-- **the 3 silos: NOT DECODED** which look the game takes. They are added once, and we show the first one.
+- **the 3 silos: NOT DECODED** which look the game takes. They are added once, and we show the first one. **Answered 2026-12-29 (Job 160): chance — `look = (RNG15() + old) % 2` from `0x14f907c80` (VariationControl `Static` 0, so `0x1435088c0` returns early); no tile, farm, stored good or fill link; see "Job 160" below.**
 - **drawn fields**: which piece lies where is a rule of its own (`rust/app/src/fields`).
 
 What the game ships already laid says its looks itself (`Variation` in its cities): these we take as they stand.
 
 | Asset | Name | Looks (shipped) | Player may change it | Start look | Turns | Which look it gets |
 |---|---|---|---|---|---|---|
-| 77954 | Module Silo Roman | 2 | no such tag read | - | - | NOT DECODED, first look |
-| 77955 | Module Silo Roman Celtic | 2 | no such tag read | - | - | NOT DECODED, first look |
-| 152268 | Module Silo Greco Roman | 2 | no such tag read | - | - | NOT DECODED, first look |
+| 77954 | Module Silo Roman | 2 | no such tag read | - | - | NOT DECODED, first look (**Job 160: chance, `(RNG15()+old)%2` from `0x14f907c80`; Static 0**) |
+| 77955 | Module Silo Roman Celtic | 2 | no such tag read | - | - | NOT DECODED, first look (**Job 160: chance, `(RNG15()+old)%2` from `0x14f907c80`; Static 0**) |
+| 152268 | Module Silo Greco Roman | 2 | no such tag read | - | - | NOT DECODED, first look (**Job 160: chance, `(RNG15()+old)%2` from `0x14f907c80`; Static 0**) |
 | 2787 | Module Pasture Roman Wool | 3 | no such tag read | - | half round | by its tile / any |
 | 2788 | Module Pasture Roman Pigs | 3 | no such tag read | - | half round | by its tile / any |
 | 2789 | Module Pasture Roman Horses | 3 | no such tag read | - | half round | by its tile / any |
@@ -2210,3 +2210,86 @@ Input: `arg1` = rotated rect `{int x0=u0 at +0, int z0=v0 at +4, int x1=u1 at +8
 - Exact formulas of `0x14229e4d0`/`0x14229e310` alignment offset helpers beyond their use as `home_8/home_18`; and internal reason for the `0x143090870` second fallback direction subtraction (`t5 − offset[altDir]`) verified only as code path.
 - No game frame observed; proof is exe code + shipped data only. Scratch files `job156_*` deleted after answer.
 
+
+
+## Job 160 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers`/`files` + shipped 117 `assets.xml`/`templates.xml`/`properties.xml`/silo cfgs/`.fc`; own work): which look a silo gets
+
+**Short answer.** The three two-look silos — **77954** `Module Silo Roman`, **77955** `Module Silo Roman Celtic`, **152268** `Module Silo Greco Roman`, all Template **`ProductionModuleSilo`** (`ModuleType AdditionalModule`) — are **Static** buildings, so their look is **chance, not the tile**: the tile-hash picker `0x1435088c0` returns early because their `VariationControl` is not `ByPlayer` (1), and the build-mode random chooser `0x14f907c80` draws look index 0 or 1 from the shared thread-local LCG at build-mode entry (`0x1434fce80` → `0x14f907c80(obj,1)` at `0x1434fcf4f`) and re-draws the next ghost after each placement (`0x143501570` → `0x14f907c80(obj,0)` at `0x143501ae6`). Nothing depends on the tile, the owner farm, the stored good or its fill.
+
+### Why the tile hash does not apply
+- Shipped values: all three silo assets' `<Building>` blocks carry only `BuildingType`, `BuildingCategoryName`, `FunctionalEffects` (no `VariationControl`, no `BuildModeStartVariation`, no `BuildModeRandomRotation`); Template `ProductionModuleSilo` (`templates.xml` line 6215) has an empty `<Building />`; `properties.xml` Building defaults: **`VariationControl Static`** (0, line 2606), **`BuildModeStartVariation -1`** (line 2598). All three assets have `<Object><Variations>` with **2** items, both `data/base/graphics/roman/buildings/production/pasture/modules/production_module_silo_01.cfg` and `production_module_silo_02.cfg` (assets lines 295754/295757, 320303/320306, 1709280/1709283; the `roman_celtic` silo cfg files exist in the archives but **no 117 asset references them**).
+- `0x1435088c0` (the `ByPlayer` tile look/turn picker, job 141) checks `if w[Building + 0x190] != 1 goto return` (short `0x14350899c`, bytes `0f 85 …`); for the silos `w[Building+0x190] = 0` (Static) → returns without writing `+0x8C`/direction. So `look = H(x,z,0xB0BF) % N` is **not** used for a silo.
+- 4th `ProductionModuleSilo` asset **153816** `Module Dovecote Egyptian` has only **1** look (`data/dlc03/graphics/roman_egypt/buildings/production/field/dovevote/egypt_dovecote_01.cfg`), so no choice there (`N = 1`).
+
+### What picks the silo look: `0x14f907c80` (chance), whole formula
+`0x1434fce80` (build-mode object init) sets the current asset id into `CBuildModeObject+8` (`0x1434fcf49`) and calls `0x14f907c80(obj, force=1)` at `0x1434fcf4f`; `0x143501570` (`PlaceObjects`) calls `0x14f907c80(obj, force=0)` at `0x143501ae6` after a placement (unless `0x1431509f0(...)` returns nonzero at `0x143501adb`; what `0x1431509f0` asks is not read here, as in job 141). `0x14f907c80` (216 B; thunk `0x1434fde00`; only these two call sites):
+
+```
+rng15():                                  # 0x155c6eeb0 (thunk 0x144f4c270)
+    block = TLS_random_block()            # 0x144f5dc60; state dword at block+0x28
+    state = state * 0x343FD + 0x269EC3    # 214013, 0x269ec3; 32-bit wrap
+    block.state = state
+    return (state >> 16) & 0x7FFF         # 0..32767; seed source UNKNOWN
+```
+
+`0x14f907c80(obj, force)`:
+1. `assetId = i[obj+8]`; `Building = 0x1429f5210(cfg(assetId))` (0 if none); `start = i[Building+0x144]` (`BuildModeStartVariation`, or -1 if none) — reads at `0x14f907ca2..cb5`.
+2. if `!force && start != -1` → return (no change); if `Building` exists and `w[Building+0x190] ∈ {2 Religion, 3 MonumentEvent, 4 AqueductConsumer}` → return (`0x14f907ce3..ced`). **Static (0) passes both** (silo).
+3. `i[obj+0x8C] = 0`; if `assetId == 0` → return; `N = 0x150198a90(assetId, i[obj+0x88])` (skin slot 0; `0x1437948d0` → `0x150198a90`: MeshGraphStyle prop 384 forces 1, else `(Object/Variations.end − begin)/8` — `0x150198b17`). If `N == 0` → return. For silos `N = 2`.
+4. if `force && start != -1 && (u32)start < N` → `V = start` (`0x14f907d23..d36` with `ebx = start`); else:
+   **`V = (rng15() + old) %u N`**, where `old = i[obj+0x8C]` before the store (`0x14f907d25 call rng15`; `0x14f907d2a 03 87 8c 00 00 00 add eax,[rdi+8Ch]`; `0x14f907d30 xor edx,edx`; `0x14f907d32 f7 f6 div eax,esi`; `0x14f907d34 mov ebx,edx`; `0x14f907d36 89 9f 8c 00 00 00 mov [rdi+8Ch],ebx`).
+5. `i[obj+0x8C] = V`; `b[obj+0x94] = 0`; return `V` in the placement key: key `CBuildModeObject+0x88` has `+0` skin slot, `+4` Variation = `+0x8C` (job 141, line 1573).
+
+**For a fresh build-mode object `old = 0`**: the constructor `0x1434fb090` zeroes the qword at `+0x88` (`0x1434fb0f4 48 89 b3 88 00 00 00`, and short `q[arg1+0x88] = 0`), so the first silo drawn gets **`V = rng15() % 2`** (uniform 0/1 over the LCG period: bit 16 of a full-period LCG is balanced). After a placement the stored `+0x8C` is the variation just placed, so the next ghost/silo in the same session gets **`V_next = (V_placed + rng15()) % 2`** — still 50/50 chance, not tile. If the build-mode object is re-initialised while `+0x8C` holds an old value, the same `(old + rng15()) % 2` applies. The TLS LCG seed (`0x144f5dc60` block `+0x28`, init `0x144f5da10` → `0x155d59760`) is **UNKNOWN**, so the exact look of one silo is not predictable from data; only the 0/1 chance formula is.
+
+### How that variation reaches the placed silo
+- Preview: `0x143502da0` (ghost validation) calls `0x143505b00(..., arg6 = arg1+0x88, ...)` at `0x14350330f`; inside, `i[arg6+4]` (= `CBuildModeObject+0x8C`, the value from `0x14f907c80`) is passed to **`SetVariation 0x143383a80(obj, i[arg6+4], 0)`** at `0x143505ffc` (short line `0x143505ff4`/`0x143505ffc`; it only overwrites key+4 from the dormant map at `CBuildModeObject+0x2B0` when a tile entry exists at `0x143505bee` — no writer of that map in this build, job 141 UNKNOWN 1). `0x143383a80` stores the raw index into object `+0x90` and rebuilds the model list (`0x143383b33`).
+- Placement: `0x143501570` builds the placement record (`0x143509c80`, copy `v[arg2+0x14] = v[arg1+0x88]` at `0x143509d03`) and finalization `0x14351b640` calls `SetVariation 0x143383a80(t14, i[v14+0x14], 0)` at `0x14351be83` with that recorded variation. So the silo object keeps the drawn index 0 or 1.
+- Other `SetVariation` callers (19 functions) are generic UI/skin/placement/save paths, not a silo rule; the silo asset has no `VariationControl` tag, so no UI "player may change it" was found either (table line 1758 "no such tag read").
+
+### What does NOT pick it (each checked)
+- **Tile:** not used (above: `VariationControl = Static (0)`, `0x1435088c0` early return at `0x14350899c`).
+- **Owner farm / culture:** the owner farm's `ModuleOwner/AdditionalModule` selects **which asset** is built (77954 for Roman farms, 77955 for Roman Celtic farms, 152268 for Greco-Roman/Egyptian farms; job 138 (e) counts 3/3/4 owners), not which of the two looks within that asset; `0x14f907c80` reads only `obj+8` asset id, `obj+0x88` skin slot, `obj+0x8C` old; `0x150198a90(assetId, skinSlot)` reads only asset/skin. No owner handle is passed.
+- **Stored good / fill:** all three silo assets declare the same `FactoryInputs Product 2069 "Good Wheat" Amount 1 StorageAmount 5`, `CycleTime 300`, `MaxTransporterRange 30`; the look is chosen at placement from the asset's 2-item `Object/Variations`; silo cfgs `production_module_silo_01.cfg`/`_02.cfg` contain 0 sequences (only `Conditions 0 x4` / `0 x6`, i.e. condition 0), and their `.fc` files contain only worker feedback groups (`static_shovel_01`, `static_farm_02`, `static_sit_03`, `walk_inspect_04`, …), 0 sequences — no look switch by production state, fill or stored product. `CSiloConsumptionData`/`SiloConsumption` (`SiloConsumption` block read by `0x14220e780`) are economy/UI data, not a Variation setter (no silo-specific `SetVariation` caller found).
+- **Night/other states:** not linked to variation; silo cfgs carry no `Conditions` other than 0.
+
+### Viewer consequence (`rust/app/src/desk/plot.rs`)
+When a silo (or any `VariationControl Static` asset without `BuildModeStartVariation`) is placed, the look should be **chance 0..N−1**, not the tile hash and not always 0: `look = random 0/1` (50/50; or the engine's `(rng15()+old)%2` if a game-like RNG stream is kept). The tile formula `H(x,z,0xB0BF)%N` stays only for `VariationControl ByPlayer` assets (pastures, job 141). Exact per-click reproduction of the retail game is not possible without the unknown TLS LCG seed; the distribution is uniform 0/1.
+
+### Address / byte table (what · viewer today · finds again)
+
+Viewer today: `rust/app/src/desk/plot.rs` keeps the first look of all modules; none of the silo functions below is read.
+
+| Address / bytes (today's `Anno117.exe`) | What the code does in the engine | Viewer | Finds again |
+|---|---|---|---|
+| `0x14f907c80` (216 B; thunk `0x1434fde00`; call sites `0x1434fcf4f`, `0x143501ae6`) | Random/start Variation chooser: skips on `!force && BuildModeStartVariation != -1` and on `VariationControl ∈ {2,3,4}`; sets `+0x8C = 0`; `N = 0x150198a90(assetId, skinSlot)`; uses `start` if force & valid, else **`(rng15() + old) % N`** (`0x14f907d2a` add `[rdi+8Ch]`, `0x14f907d32` div), stores `+0x8C`, clears `+0x94`. | not used | bytes at `0x14f907d2a 03 87 8c 00 00 00`, `0x14f907d32 f7 f6 89 d3 89 9f 8c 00 00 00`; calls `0x144f4c270`, `0x1437948d0`, `0x1429f5210`; call sites `0x1434fcf4f` / `0x143501ae6` |
+| `0x155c6eeb0` (41 B; thunk `0x144f4c270`), `0x144f5dc60` | Thread-local LCG: `state = state*0x343FD + 0x269EC3; return (state>>16) & 0x7FFF`; state at TLS block `+0x28`; seed/init UNKNOWN. | not used | constants `0x343fd`, `0x269ec3`; call `0x144f5dc60` at `0x155c6eeb4` |
+| `0x150198a90` (220 B; via `0x1437948d0`) | Look count N: MeshGraphStyle prop 384 → 1; skin slot 0 → `(Object/Variations.end − begin)/8` (`0x150198b17`); skin k > 0 → property 418 list count. Silo assets return 2 (dovecote 153816 returns 1). | count already built in rust/files | `0x150198ab5` call `0x14c52fc60`, `0x150198ae6` call `0x1429fa990`; `shr 3` at `0x150198b17` |
+| `0x1435088c0` (518 B) gate `0x14350899c 0f 85 10 01 00 00` | ByPlayer tile hash picker: returns unless `w[Building+0x190] == 1`; silos are Static (0) so never reach the hash; pastures use it (job 141). | not used for silos | gate compare `w[v2+0x190] != 1`; string classes from `0x145670520` |
+| `0x1434fb090` ctor; `0x1434fb0f4 48 89 b3 88 00 00 00` | Build-mode object ctor zeroes qword at `+0x88` (skin slot + Variation `+0x8C` start at 0) and byte `+0x94`. | not used | byte at `0x1434fb0f4`; short `q[arg1+0x88] = 0` |
+| `0x1434fce80` (485 B) build-mode init; call `0x14f907c80(arg1,1)` at `0x1434fcf4f` | Init of CBuildModeObject for the chosen asset: sets `+8` asset id, calls random Variation with force=1, base direction `0x1434fd070`. | not used | call at `0x1434fcf4f`; bytes `e8 ac 0e 00 00` |
+| `0x143501570` (2720 B) PlaceObjects; call `0x14f907c80(arg1,0)` at `0x143501ae6`; `0x143501adb` guard | Click placement: commits preview objects, clears preview pool, re-rolls the next ghost's Variation with force=0 (unless `0x1431509f0` returns nonzero), then re-hashes direction if `BuildModeRandomRotation != 0`. | not used | call at `0x143501ae6`; `0x143501adb` guard; record builder `0x143509c80` |
+| `0x143505b00` (1882 B) preview; `0x143505ffc e8 7f da e7 ff`; `0x143505bee` | Creates/updates preview object with placement key `arg6 = CBuildModeObject+0x88`: reads `key+4` Variation (`+0x8C`) and calls `SetVariation 0x143383a80` at `0x143505ffc`; dormant map `+0x2B0` can override key+4 at `0x143505bee` (map has no writer). | not used | call at `0x143505ffc`; key read `i[arg6+4]`; call from `0x14350330f`/`0x1435035c8` |
+| `0x14351b640` (9946 B) finalization; `0x14351be83` call `0x143383a80(t14, i[v14+0x14], 0)` | Creates placed objects from the placement record and sets each object's variation from record `+0x14` (copied from key `+4` by `0x143509c80`). | not used | call at `0x14351be83`; `0x143509d03` copy |
+| `0x143383a80` (354 B) `SetVariation` | Stores raw variation index into object `+0x90` and rebuilds the model/variation selection; callers 19 generic paths, none silo-specific. | not used | store `0x143383b33 89 af 90 00 00 00`; caller list |
+| `0x1429f5210` / `0x14568a008` / `0x14568eb48` | `Building` block getter + `VariationControl` / `BuildModeRandomRotation` readers (job 141 table); silo assets/template omit them → defaults `Static` (0), `BuildModeStartVariation -1` (properties.xml lines 2598/2606). | used by rust/files? (fields not read for silo) | strings `VariationControl` `0x14568a008`, `BuildModeRandomRotation` `0x14568eb48` |
+
+### Shipped data examples (re-read 2026-12-29)
+
+- `assets.xml`: 77954 line 295711 (`ProductionModuleSilo`, `Module Silo Roman`), 77955 line 320262, 152268 line 1709238, 153816 line 1709355 (Dovecote, 1 look). The three silos' `<Object><Variations>` each list exactly `production_module_silo_01.cfg` and `production_module_silo_02.cfg` under `data/base/graphics/roman/buildings/production/pasture/modules/`; no `VariationControl`, `BuildModeStartVariation` or `BuildModeRandomRotation` tag in their `<Building>` block; `ProductionModuleSilo` template `<Building />` empty (`templates.xml` line 6215); `properties.xml` lines 2598 (`BuildModeStartVariation -1`) and 2606 (`VariationControl Static`).
+- `assets.xml` silo `FactoryInputs`: Product 2069 `Good Wheat` (`assets.xml` GUID 2069 line ~?; `<Name>Good Wheat</Name>`), Amount 1, StorageAmount 5, CycleTime 300, MaxTransporterRange 30 (same all three).
+- `production_module_silo_01.cfg` (16,425 B) / `_02.cfg` (24,306 B) in `graphics_roman.rda`: 0 `<Sequence>`; `<Conditions>` value 0 (4 and 6 occurrences); models `basket_02.cfg` + `production_module_silo_02_main`/`_wall`, material textures `production_module_silo_pottery_grain_*`; `.fc` 25,505 / 29,194 B with 5 dummies/groups of static farm workers, 0 sequences.
+- `AssetPool All Silos` 83609 lists 77954, 77955, 152268 (line 1386670); referenced as `<Wonder>83609</Wonder>` by Patron Epona (line 1264631) — not a look rule.
+
+### Old-doc corrections (placed at the old lines)
+
+- `ANNO117-OBJECT-CONDITION-BITS.md` Job 141 formula lines 1623-1632, line 1585: **WRONG/incomplete, 2026-12-29 (Job 160):** the random path is **`Variation = (RNG15() + old) %u N`**, where `old = i[CBuildModeObject+0x8C]` before the store (`0x14f907d2a add eax,[rdi+8Ch]`; `0x14f907d32 div eax,esi`; `0x14f907d36` store), not `RNG15() %u N` alone. On a fresh build-mode object `old = 0` (ctor `0x1434fb090` zeroes qword `+0x88` at `0x1434fb0f4`), so the first draw equals `RNG15() % N`; after a placement/re-init the previous index is added mod N. The rest of Job 141 (ByPlayer tile hash, gates, preview/commit) stands confirmed 2026-12-29.
+- `ANNO117-OBJECT-CONDITION-BITS.md` "The looks of all modules" lines 1751 and 1758-1760: **answered 2026-12-29 (Job 160):** the 3 silos get look index 0 or 1 by **chance** from `0x14f907c80` (`RNG15() + old) % 2`, N = 2; they are `VariationControl Static` (0), so the tile hash `0x1435088c0` returns early; no dependence on tile, farm, stored good or fill; first look in the viewer should become a 50/50 choice at placement.
+
+### UNKNOWN / not checked
+
+- TLS LCG seed/source (`0x144f5dc60` +0x28, init `0x155d59760`) remains UNKNOWN (job 141); only the draw formula and the uniform 0/1 distribution over the LCG period are proven. Exact retail outcome of one placement therefore not predictable from data.
+- `0x1431509f0` guard at `0x143501adb` (whether the next ghost's Variation re-roll is skipped in some placement mode) not read; its effect is only on the next piece in the same build session, not on the already-placed silo (which got the entry draw).
+- Whether the game reuses one `CBuildModeObject` across different building-mode entries (so `old` at build-mode entry could carry a previous asset's index) was not traced; formula handles both (`old=0` fresh, `(old+RNG)%N` reused), and both keep the look chance-only.
+- `CSiloConsumptionData`/`SiloConsumption` UI code not traced; no Variation write found in its readers from the string xrefs.
+- No game frame or live run observed; proof is installed exe code + shipped 117 data.
