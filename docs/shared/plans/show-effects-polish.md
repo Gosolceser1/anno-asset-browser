@@ -1408,7 +1408,7 @@ What one sees when a farm is shown with its modules (the window's switch, `desk/
   South America, the aurochs of Anno 117). The potato field of Anno 1800 has people of its own there too, besides the farm hands.
 - **OURS, and said so in the code:** the farm is at full work; straight ways round the farm building; all repeats after five minutes or a
   little more; in Anno 117 the next worker has the looks of the one before.
-- **Not there, by name:** the tractors, harvesters and fertilizer carts of Anno 1800 (`VehicleSpawners`; the log names them) and with them the
+- **Not there, by name:** the tractors, harvesters and fertilizer carts of Anno 1800 (`VehicleSpawners`; the log names them) **[Job 203, confirmed 2026-12-30: `rust/app/src/field_workers.rs:335-337` still logs only NOT DRAWN; no rendering/model code; see animation-and-feedback.md "Job 203".]** and with them the
   smaller number of hands; the factor of the quality setting; that nobody works in some weather (Anno 117, `0x143d4a5f4`). In a
   production chain (`chain_scene`) and in the build mode the farms have no hands yet: they lay the fields in a way of their own.
 - **Pictures:** `reports/screenshots/shows/fields_1800.png`, `fields_117.png` (seconds 0, 30, 60, 120), `fields_past.png` (0 and 60).

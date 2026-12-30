@@ -39,7 +39,7 @@ Inside a section, entries are in the order they were written; a later one can co
 The Rust program:
 
 - OPEN, Anno 117: what an event sets before it plays (actions of the type 0x1901) is not carried out, so a small and a large building sound like a medium one when they are placed or torn
-  down; the order in the exe was not read. See "OPEN: what an event sets before it plays (Anno 117)" in "The sounds of the shows".
+  down; the order in the exe was not read. See "OPEN: what an event sets before it plays (Anno 117)" in "The sounds of the shows". **[Job 195, 2026-12-29: 0x1901 is Wwise ActionSetSwitch (154 actions in 1412296107.bnk match XML 154 ActionSetSwitchEntry); viewer still drops it (bank_172.rs:108-113 reads only kind/target/props; tree.rs:315-318 filters PLAYS only), so construction events still play the medium Default branch; event also carries ActionSetState 0x1204 also dropped; event-dispatcher execution order/lifetime remains UNKNOWN (protected >=0x1478ed000); see animation-and-feedback.md "Job 195".]**
 - OPEN, both games: of an event only the actions that play something are followed (`tree.rs::action`); the others are named in the log. Of those Anno 1800 has 31 that jump in a sound (Seek), 3 of
   0x1204 and 1 of 0x1303, Anno 117 has 119 of 0x1E03 (counted 2026-12-12).
 - OPEN, both games: voice limits. In the game a container that starts a child at a fixed rate starts the next copy also while the last one still plays; ours keeps one copy when the child
@@ -188,7 +188,7 @@ User: "Fix the sounds". The viewer started every event from a fixed seed of its 
     (DefaultValues/DayNightFeature/NightTimespans), as for every value that an asset does not say. So: Night until 2.4,
     Sunrise to 7.2, Day to 19.8, Sunset to 22.8 (corrected 2026-12-26; an earlier version said "no Sunrise"). **[Job 184, confirmed 2026-12-29; see "Job 184".]**
     **117 sender** inside `0x1434b8d40` **[Job 184, confirmed 2026-12-29: reads manager `+0x4C/+0x50/+0x42` -> settings `+0x98C/+0x988/+0x974` and cache `+0x48/+0x44/+0x40`; SessionSoundConfig 9899004 lines 73964/73979/73980 values 205110/205105/205111; see "Job 184".]** (vtable table `0x145737fc8`, rcx = per-listener cache r14; r15 = sound settings
-    via asset `0x970BFC` -> `[0x14746F648]` + `0x142a13c10`; r13 = DaytimeManager from `[0x14746ECB8]-8`):
+    via asset `0x970BFC` -> `[0x14746F648]` + `0x142a13c10`; r13 = DaytimeManager from `[0x14746ECB8]-8`): **[Job 195, confirmed 2026-12-29: 0x142a13c10 resolves SessionSoundConfig asset 9899004 record (+0x958 MultiActionBuildingCountRTPC 32807, +0x95c MultiActionBlueprintCountRTPC 32808, +0x550 EnvironmentTypeMapping table); old short note calling it DaytimeManager is WRONG wording; see "Job 195".]**
     `0x1434b9081..0x1434b90c1` daylight `[mgr+0x4C]` -> RTPC `[settings+0x98C]` via `0x142ff7280` -> `0x14e1f1380`
     (asset handle -> Wwise id `[rax+0x10]` -> `ChangeRTPCGlobal 0x1445a5090`); `0x1434b90c9..0x1434b90f3` progress
     `[mgr+0x50]` -> `[settings+0x988]`; `0x1434b90f9..0x1434b911d` period word `[mgr+0x42]` -> state
@@ -3187,11 +3187,11 @@ Neither is looked for as a file any more (`Source::is_no_sound`), and the proble
 ### OPEN: what an event sets before it plays (Anno 117)
 
 The building sounds (`evt_ux_3d_construction_*`) set a switch of their object before they play: the bank's XML has under `ActionSetSwitch`
-the group `sw_building_size` (238758942): `small` (1846755610), `medium` (2849147824) or `large` (4284352190), and for water, marsh and mountain
+the group `sw_building_size` (238758942): `small` (1846755610), `medium` (2849147824) or `large` (4284352190), and for water, marsh and mountain **[Job 195, confirmed 2026-12-29 and added: 4th choice small_wood 6 (54172, 981812310); sw_building_size counts small_wood 6, small 69, medium 14, large 12 in evt_ux_3d_construction_*; sw_material_type_environment_only 28 (env_eo_sea 6, sea_close 12, marsh 6, mountain 4); sw_street_type 22 and sw_ux_btn 3 also 0x1901; ActionSetState 0x1204 82 XML entries (st_construction_mode construction_inactive 32 etc); event variant chosen by object SoundEmitter/ConstructionSounds/BLD_Build list, not footprint; plain code also sets material/blueprint switches (0x143257830, 0x143515ce0, 0x142ff7870); no distance-class switch/state NOT FOUND; see animation-and-feedback.md "Job 195".]**
 also `sw_material_type_environment_only`. We do not carry such an action out (type `0x1901`; `tree.rs::action` follows only what plays), so the
 container takes its usual entry, `medium`: what one hears when a small or a large building is placed or torn down are the recordings of a
 medium one. INFERRED from the files only: in which order the game
-carries the actions of an event out, and for how long the switch counts, was not read in the exe. Nothing is built on it before that.
+carries the actions of an event out, and for how long the switch counts, was not read in the exe. Nothing is built on it before that. **[Job 195, 2026-12-29: bank Event action vector stores 0x1901 before its Play actions (event 205115182: 0x1901 sw_building_size=large, Play, 0x1204 st_construction_mode=construction_inactive, Play; event 736412712: 0x1901 small_wood, Play...), but Wwise dispatcher PlaySoundEffect 0x1521ffec0/SetSwitch 0x15221c0f0 is protected >=0x1478ed000, so execution order and switch lifetime remain UNKNOWN; see animation-and-feedback.md "Job 195".]**
 
 ### The ear, and how far a sound carries (F10, 2026-12-28)
 

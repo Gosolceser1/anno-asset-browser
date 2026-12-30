@@ -432,7 +432,7 @@ program SHA-256 matches `tools/Anno1800.exe` (`c323fd6be31bef2cfd30a80cc6585818b
   `Variations` +0x18 (Item/Filename, VectorElement/InheritedIndex), `Skins` -> +0x48 list, then AssignDefaultParticipant,
   DefaultParticipant, AddToObjectGroups, AddToEditorObjectGrid, PlacableInEditor, SelectableInEditor,
   IgnoreForMinimapGeneration, LoadFromDemoSavegame, LoadFromDemoMap.
-- **Position**: on island load (`sub_140c102a0`) the object's `Position` goes through the island transform (`sub_14072b8a0`);
+- **Position**: on island load (`sub_140c102a0`) the object's `Position` goes through the island transform (`sub_14072b8a0`); **[Job 200, confirmed 2026-12-29: same transform on save (0x140c102a0 calls 0x14072b8a0; Direction adds area yaw 0x14072bc00 and wraps [0,2pi)); formula and full record field order in ANNO1800-OBJECT-STATE-MAP.md "Job 200".]**
   an asset with the `Collectable` property (id `0x17b`, getter `sub_142011d90`, class vtable `0x1452a8cf8`) first has x and z
   set to `floorf(v) + [0x14550d700]` (0.5; `addss` at 0x140c10c16 / 0x140c10c2f). Viewer: applied in
   `IslandPlacementAssets` (constant read from the exe), the property found on the asset's own Values or its template's
