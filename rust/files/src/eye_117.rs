@@ -92,6 +92,17 @@ pub fn read(game: &Game) -> Result<Eye, String> {
 impl Eye {
     /// How far to brighten a picture of these linear *colors* (csCalculateExposure).
     pub fn wanted(&self, colors: impl Iterator<Item = [f64; 3]>) -> f64 {
+        self.capped(self.direct(colors))
+    }
+
+    /// What the eye goes to when it would go to *direct*: never past `most`.
+    pub fn capped(&self, direct: f64) -> f64 {
+        direct.min(self.most).max(self.least)
+    }
+
+    /// The same without the upper limit (cExposureBuffer[6]): what has no light of its own, as a
+    /// blueprint or the build grid, is divided by it (GetUnshadedExposureFactor).
+    pub fn direct(&self, colors: impl Iterator<Item = [f64; 3]>) -> f64 {
         let span = self.brightest - self.darkest;
         let mut bins = vec![0_i64; self.bins];
         for color in colors {
@@ -115,7 +126,7 @@ impl Eye {
         if used == 0 {
             return self.least;
         }
-        (self.goal / (total / used as f64).exp2()).min(self.most).max(self.least)
+        (self.goal / (total / used as f64).exp2()).max(self.least)
     }
 
     /// The same some *seconds* after it was *last*, on its way to *goal*.
@@ -161,6 +172,9 @@ mod tests {
         assert_eq!((grey(1.0), grey(0.001), grey(0.0)), (1.0, 5.0, 5.0));
         assert!((2.0..3.2).contains(&grey(0.1)));
         assert_eq!(EYE.wanted(std::iter::empty()), 1.0);
+        let direct = |light: f64| EYE.direct(std::iter::repeat_n([light; 3], 100));
+        assert_eq!((direct(1.0), direct(0.1)), (grey(1.0), grey(0.1)));
+        assert!(direct(0.001) > 5.0, "what has no light knows no upper limit");
     }
 
     #[test]

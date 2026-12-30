@@ -645,7 +645,15 @@ impl Model {
             .ok();
         if name.to_lowercase().ends_with(".cfg") {
             let parts = match scene {
-                [] => gathered(name, opening, Place::default(), game),
+                [] => {
+                    let own = gathered(name, opening, Place::default(), game);
+                    let goes = &opening.goes;
+                    let last = (!goes.is_empty()).then(|| sent(name, opening, goes, game));
+                    match last {
+                        Some(last) => together(vec![own, last]),
+                        None => own,
+                    }
+                }
                 all => {
                     let one =
                         |(at, own): &(Stand, Opening)| gathered(&at.cfg, own, at.place(), game);

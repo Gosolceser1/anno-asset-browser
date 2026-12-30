@@ -48,6 +48,7 @@ mod movement;
 pub mod over_time;
 mod particle_lamps;
 pub mod particles;
+pub mod pause;
 pub mod plain;
 pub mod planned;
 pub mod poses;

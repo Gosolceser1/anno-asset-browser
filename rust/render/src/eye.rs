@@ -24,7 +24,8 @@ const NUMBERS: usize = ACROSS * DOWN * 4;
 struct State {
     seconds: f64,
     bright: f64,
-    goal: f64,
+    /// What it would go to without its upper limit.
+    direct: f64,
     looked: f64,
 }
 
@@ -62,8 +63,8 @@ impl Eye {
                 self.shrink(gl, scene)?;
                 let mut found = vec![0.0; NUMBERS];
                 unsafe { self.read(gl, found.as_mut_ptr().cast()) };
-                let goal = self.rules.wanted(covered(&found));
-                State { seconds, bright: goal, goal, looked: seconds }
+                let direct = self.rules.direct(covered(&found));
+                State { seconds, bright: self.rules.capped(direct), direct, looked: seconds }
             }
         };
         Ok(self.state.insert(state).bright)
@@ -76,14 +77,22 @@ impl Eye {
         seconds: f64,
         last: State,
     ) -> Result<State, String> {
-        let goal = self.answer(gl).map_or(last.goal, |found| self.rules.wanted(covered(&found)));
+        let found = self.answer(gl);
+        let direct = found.map_or(last.direct, |found| self.rules.direct(covered(&found)));
         let looks = seconds - last.looked >= LOOK;
         if looks && self.fence.is_none() {
             self.shrink(gl, scene)?;
             self.ask(gl);
         }
+        let goal = self.rules.capped(direct);
         let bright = self.rules.step(last.bright, goal, seconds - last.seconds);
-        Ok(State { seconds, bright, goal, looked: if looks { seconds } else { last.looked } })
+        Ok(State { seconds, bright, direct, looked: if looks { seconds } else { last.looked } })
+    }
+
+    /// By what a colour without light is divided (cExposureBuffer[6]): neither limited upwards nor
+    /// followed slowly. None: it has not looked yet.
+    pub fn direct(&self) -> Option<f64> {
+        self.state.as_ref().map(|own| own.direct)
     }
 
     /// Evenly spread pixels of the scene, in the framebuffer that is read from now on.

@@ -122,6 +122,11 @@ impl Scene {
             let hard = own.felt.max(0.0).sqrt();
             self.shaken.iter_mut().for_each(|shaken| shaken.hit(hard, false));
         }
+        // What was set down in the build mode.
+        if let Some(hard) = self.thumped(now).filter(|_| has_weight) {
+            self.thud.iter_mut().for_each(|thud| thud.hit(hard));
+            self.shaken.iter_mut().for_each(|shaken| shaken.hit(hard.sqrt(), false));
+        }
         let (mut rumbles, mut apart) = (0.0, false);
         if let Some(show) = self.show.as_ref().filter(|_| self.opening.is_home()) {
             let gone = show.gone(now);
@@ -185,6 +190,12 @@ impl Scene {
             && let Some(site) = self.stuff.as_mut().and_then(|own| own.site.as_mut())
         {
             found.extend(site.now(self.last.unwrap_or(0.0), (hour, wind)));
+        }
+        if self.wishes.dust {
+            let now = self.last.unwrap_or(0.0);
+            let hands = self.put.iter_mut().chain(self.held.iter_mut());
+            let dust = hands.filter_map(|own| own.dust.as_mut()).chain(&mut self.settling);
+            found.extend(dust.flat_map(|own| own.now(now, (hour, wind))));
         }
         if let Some((seconds, clock)) = self.slice.burning() {
             found.extend(self.fire.stands(seconds, clock));

@@ -346,7 +346,7 @@ impl Scene {
         } else {
             self.finish.end(gl, into, GROUND, floor.as_ref(), light)?;
         }
-        self.model.bright = bright;
+        (self.model.bright, self.model.unlit) = (bright, self.finish.direct());
         if let Some(depth) = depth {
             let gl = self.model.gl();
             let own = match &mut self.blur {

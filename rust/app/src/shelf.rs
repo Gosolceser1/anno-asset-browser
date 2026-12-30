@@ -20,6 +20,7 @@ use anno_files::plans::Rules;
 use anno_files::quality;
 use anno_files::regions::{Regions, Why};
 use anno_files::scene::Stand;
+use anno_files::woodcutters::Woodcutters;
 use anno_files::work_area::{Areas, Tile};
 use anno_sound::names::Names;
 
@@ -45,6 +46,18 @@ use crate::window::say;
 /// What a light was read for: its document, the part of the day and the levels of the settings.
 type Asked = (String, Option<f64>, Vec<(String, usize)>);
 
+/// What is around an object, and not of its asset.
+#[derive(Default)]
+pub struct Beside {
+    pub mounts: Vec<Mount>,
+    /// Which of these are trees that fall and grow, by their numbers.
+    pub lives: Vec<(usize, Life)>,
+    /// Who goes out from it.
+    pub goes: Vec<(Actor, Place)>,
+    /// What it stands on, of the ground of its region.
+    pub land: Option<crate::land::Coming>,
+}
+
 /// A game that is open, and all that is in it.
 pub struct Shelf {
     pub game: Arc<Game>,
@@ -69,6 +82,7 @@ pub struct Shelf {
     /// The ground that buildings work on, once one of them is asked for.
     areas: OnceLock<Result<Areas, String>>,
     field_hands: OnceLock<Result<FieldHands, String>>,
+    woodcutters: OnceLock<Result<Woodcutters, String>>,
     /// The graphics settings, as the game has them and as they were changed here.
     pub graphics: Mutex<Graphics>,
     /// The options menus of the game, once they have been read.
@@ -145,6 +159,7 @@ impl Shelf {
             layouts: Layouts::default(),
             areas: OnceLock::new(),
             field_hands: OnceLock::new(),
+            woodcutters: OnceLock::new(),
             graphics,
             menus,
             plans,
@@ -228,18 +243,15 @@ impl Shelf {
     /// The .rdm or .cfg *file*, in the light of the region that it belongs to.
     /// *picks*: what the user picked for it in the player bar.
     pub fn model(&self, file: &str, picks: Picks) -> Result<Model, String> {
-        self.model_with(file, picks, Vec::new(), &[], None)
+        self.model_with(file, picks, Beside::default())
     }
 
-    /// The same with *more* on it than its asset puts there. *lives*: which of that are trees that fall and grow. *land*:
-    /// what it stands on.
+    /// The same with *more* on it and around it than its asset puts there.
     pub fn model_with(
         &self,
         file: &str,
         picks: Picks,
-        more: Vec<Mount>,
-        lives: &[(usize, Life)],
-        land: Option<crate::land::Coming>,
+        more: Beside,
     ) -> Result<Model, String> {
         if project::is_saved(file) {
             let mut model = project::model(self, file)?;
@@ -263,9 +275,10 @@ impl Shelf {
             let explosion = own.spawn(move || Files::next(&self.game, object.as_ref()));
             let mut opening = cast::picked(file, &self.game, &self.catalogue, picks);
             let before = opening.mounts.len();
-            opening.lives = lives.iter().map(|own| (before + own.0, own.1)).collect();
-            opening.mounts.extend(more);
-            opening.land = land;
+            opening.lives = more.lives.iter().map(|own| (before + own.0, own.1)).collect();
+            opening.mounts.extend(more.mounts);
+            opening.goes = more.goes;
+            opening.land = more.land;
             opening_times::took("choosing what it plays");
             let model = Model::of(&self.game, file, &opening)?;
             let mut model = self.in_its_moment(file, picks, model);
@@ -360,6 +373,12 @@ impl Shelf {
     /// Who works on the fields of its farms; read once.
     pub fn field_hands(&self) -> Result<&FieldHands, &str> {
         let own = self.field_hands.get_or_init(|| FieldHands::read(&self.game));
+        own.as_ref().map_err(String::as_str)
+    }
+
+    /// Who goes out from its buildings to fell trees; read once.
+    pub fn woodcutters(&self) -> Result<&Woodcutters, &str> {
+        let own = self.woodcutters.get_or_init(|| Woodcutters::read(&self.game));
         own.as_ref().map_err(String::as_str)
     }
 
