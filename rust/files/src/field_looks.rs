@@ -57,6 +57,11 @@ pub struct Built {
     pub turns: i32,
     /// Anno 1800: `BuildModeStartDirectionOffset`, in degrees.
     pub starts_turned: i32,
+    /// `SnapRadius`: so many tiles from the mouse the game looks for a free place for it. Read by
+    /// Anno 1800 at 0x14207b430 into +0x2c, by Anno 117 at 0x142a78f5a into +0x44 of `Building`;
+    /// `desk/town.rs` puts the building in hand beside what is in its way by it. Found again by the
+    /// name of the tag.
+    pub snap_radius: i32,
     /// `PlazaSize`: above 0 many are laid in one go.
     pub plaza: u32,
     /// Anno 1800: `InfluencedByNeighbors`: by which of these beside it look and turn go (`joins`).
@@ -82,6 +87,7 @@ impl Built {
         let own = Self {
             starts: number(building, "buildmodestartvariation").and_then(|own| own.try_into().ok()),
             turns: number(building, "buildmoderandomrotation").unwrap_or(0),
+            snap_radius: number(building, "snapradius").unwrap_or(0),
             plaza: number(module, "plazasize").and_then(|own| own.try_into().ok()).unwrap_or(0),
             ..Self::default()
         };
@@ -245,6 +251,7 @@ mod tests {
                 assert_eq!(FieldLooks::read(&game), Some(OTHER));
                 let pasture = all.iter().find(|own| own.guid == 2787).unwrap();
                 assert_eq!((pasture.looks.len(), pasture.built.turns), (3, 180));
+                assert_eq!(pasture.built.snap_radius, 2); // properties.xml says it
                 assert!(OTHER.look(&pasture.built, (0, 0), 3).is_some());
                 let varies = |own: &&&crate::modules::Module| {
                     own.looks.len() > 1 && OTHER.is_by_tile(&own.built)
@@ -261,6 +268,7 @@ mod tests {
                     (field.built.turns, field.built.plaza, field.built.starts),
                     (turns, 20, None)
                 );
+                assert_eq!(field.built.snap_radius, 2); // properties.xml says it
             }
             let wing = all.iter().find(|own| own.guid == 249950).unwrap();
             assert_eq!(wing.built.instead, [249950, 269086, 269083, 269549, 269084, 269085]);

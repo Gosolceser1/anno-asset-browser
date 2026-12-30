@@ -518,6 +518,8 @@ mod tests {
                 assert_eq!(two.len(), 2);
                 assert_eq!([two[1].x.rem_euclid(0.5), two[1].z.rem_euclid(0.5)], [0.0; 2]);
                 assert!(!town.lays(), "twice at one place");
+                // It went beside the first one: not all of it is where the mouse was.
+                town.goes(Some([0.1 - two[1].x, 0.1 + two[1].z]));
                 town.takes();
                 assert_eq!(town.news().unwrap().stands.len(), 1);
                 town.goes(Some([0.1, 0.1]));
@@ -525,6 +527,33 @@ mod tests {
                 let last = town.news().unwrap();
                 assert_eq!(last.stands.len(), 1);
                 assert!(last.says.starts_with("The last building"));
+                // A row pulled in one move lies edge to edge, and gets shorter again; straight
+                // and, where the game allows it, slantwise.
+                let turns = if shelf.which() == Which::Anno1800 { 1 } else { 2 };
+                for eighth in 0..turns {
+                    let to = if eighth == 0 { [110.3, 62.3] } else { [110.3, 110.3] };
+                    town.goes(Some([60.3, 60.3]));
+                    town.lays_on(true);
+                    town.lays();
+                    town.goes(Some(to));
+                    let row = town.news().unwrap().stands;
+                    let far = |own: &[Stand]| [own[1].x - own[0].x, own[1].z - own[0].z];
+                    let each: Vec<_> = row[1..].windows(2).map(far).collect();
+                    println!("  ROW {} {}: {} {each:?}", row[1].cfg, row[1].turn, row.len());
+                    assert!(each.len() > 1, "{} in a row", row.len());
+                    let is_same = |own: &[f64; 2]| {
+                        (0..2).all(|axis| (own[axis] - each[0][axis]).abs() < 1e-6)
+                    };
+                    let turned = row[1..].iter().any(|own| own.turn != row[1].turn);
+                    assert!(turned || each.iter().all(is_same), "{each:?}");
+                    town.goes(Some([60.4, 60.3]));
+                    assert_eq!(town.news().unwrap().stands.len(), 2);
+                    town.lays_on(false);
+                    town.goes(Some([60.3, 60.3]));
+                    town.takes();
+                    assert_eq!(town.news().unwrap().stands.len(), 1);
+                    town.does(Order::Turns(1));
+                }
                 // A turn all round ends where it began.
                 town.goes(Some([60.0, 0.1]));
                 let lines = town.lines(-1.0, 0.0);

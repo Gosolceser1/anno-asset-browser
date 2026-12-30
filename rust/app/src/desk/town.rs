@@ -13,10 +13,12 @@
 //! NOT asked: under a gate (`HasBuildableTilesBelowArch`) the games let only low buildings stand
 //! (`ArchHeight`); here all may. The ground here is flat, dry and empty: which ground, water or
 //! slot of the island the game wants is told in words (`Thing::needs`) and holds nobody back.
-//! OURS: the frames and their colours until the blueprint of the game is drawn here, that a pulled
-//! row lies edge to edge (job 171), Shift+V for the look before, that the last building stays, and
-//! the dice.
-use std::collections::{BTreeSet, HashMap};
+//! A pulled row lies edge to edge as the games count it (`Town::steps`). OURS: that every building
+//! can be pulled to one, and to one row only. Anno 1800 pulls only homes and what has a `PlazaSize`
+//! (0x140b2b5c0), by areas; how wide an area Anno 117 allows (+0xd4 of its tool) was not read.
+//! OURS too: the frames and their colours until the blueprint of the game is drawn here, Shift+V
+//! for the look before, that the last building stays, and the dice.
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::f32::consts::FRAC_PI_4;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -136,6 +138,21 @@ struct Waits {
     why: Option<Why>,
 }
 
+/// OURS: so many steps has a pulled row at most, or a pull to the horizon would take all memory.
+const ROW: i32 = 60;
+
+/// A row while it is pulled.
+#[derive(Clone, Copy, Debug)]
+struct Row {
+    /// Where the mouse was pressed, and where the building in hand stood then.
+    from: [f64; 2],
+    place: [f64; 2],
+    /// How many buildings stood there before.
+    before: usize,
+    /// How many go on from the first along each of its sides, with the way. None: not laid yet.
+    steps: Option<[i32; 2]>,
+}
+
 /// What the window is told.
 #[derive(Clone, Debug)]
 pub struct Shown {
@@ -177,6 +194,7 @@ pub struct Town {
     /// Where one was put down just now: until the mouse goes on, nothing is said against it.
     fresh: Option<[f64; 2]>,
     pub is_laying: bool,
+    row: Option<Row>,
     is_new: bool,
     is_grid_new: bool,
     said: String,
@@ -224,6 +242,7 @@ impl Town {
             waits: None,
             fresh: None,
             is_laying: false,
+            row: None,
             is_new: true,
             is_grid_new: true,
             said: String::new(),
@@ -329,6 +348,38 @@ impl Town {
         self.is_grid_new = true;
     }
 
+    /// What a click leaves in hand for the next one: another look and another direction by chance.
+    /// Anno 1800, 0x140b2caa9 to 0x140b2cc14: a look when the data says none to begin with, and
+    /// turn + r * 90 degrees * R / 90 to the nearest quarter, r (0 to 3) from the numbers of the
+    /// place of the mouse, which is chance; that direction is kept for the building.
+    fn begins_next(&mut self, at: [f64; 2]) {
+        if !self.is_1800() {
+            return self.turns_by_tile(at);
+        }
+        let Some((guid, turns, is_any)) =
+            self.thing().map(|own| (own.guid, own.built.turns, own.built.starts.is_none()))
+        else {
+            return;
+        };
+        let fresh = self.fresh;
+        if is_any {
+            let look =
+                self.dice.roll() as usize % self.thing().map_or(1, |own| own.looks.len().max(1));
+            let is_shipped = |own: &Arc<Thing>| own.looks.get(look).is_some_and(Option::is_some);
+            if self.thing().is_some_and(is_shipped) {
+                (self.look, self.is_new) = (look, true);
+            }
+        }
+        if turns != 0 {
+            let chance = (self.dice.roll() % 4) as i32;
+            let more = (f64::from(chance) * turns as f64 / 90.0 + 0.5).floor() as i32;
+            self.turn = (self.turn + 2 * more).rem_euclid(8);
+            self.turned.insert(guid, (self.turn, Instant::now()));
+        }
+        self.turns(0);
+        self.fresh = fresh;
+    }
+
     /// Anno 117, at the end of a click (0x143501afb to 0x143501b80): the next one is turned by the
     /// tile of the one that was built, if its `BuildModeRandomRotation` is not 0, and that is kept
     /// for the area. The formula: `FieldLooks::quarters`, which asks for more than is asked here.
@@ -346,10 +397,95 @@ impl Town {
 
     /// Whether all on the way of the mouse is laid; a row keeps its direction to its end.
     pub fn lays_on(&mut self, is_on: bool) {
-        if let Some(at) = self.fresh.filter(|_| self.is_laying && !is_on) {
-            self.turns_by_tile(at);
-        }
         self.is_laying = is_on;
+        let was = self.row.take().filter(|own| self.all.len() > own.before);
+        if let Some(row) = was.filter(|_| !is_on) {
+            self.fresh = self.waits.map(|own| own.place);
+            self.begins_next(row.place);
+        }
+    }
+
+    /// How many go on from the first when the mouse was pulled by *way*, and its sides as they lie
+    /// on the map. With b = one of the two sides (its direction by its length) and d = the way of
+    /// the mouse: the whole part of (b * d) / |b|^2, for each side (Anno 117 0x14f9314a0; Anno 1800
+    /// 0x140b2d5e7 the same along x and z). L is how many rows the building allows: with s0 > s1
+    /// it is n1 = min(s1, L - 1) and n0 = min(s0, max(30 L, 100) / (n1 + 1)), else the other way
+    /// round. Here L = 1, and `ROW` for the last number.
+    fn steps(&self, piece: &Piece, place: [f64; 2], way: [f64; 2]) -> ([i32; 2], [[f64; 2]; 2]) {
+        let turn = f64::from((self.turn % 2) as f32 * FRAC_PI_4);
+        let (sin, cos) = if self.turn % 2 == 0 { (0.0, 1.0) } else { turn.sin_cos() };
+        let tiles = piece.tiles(&self.placement, place, self.turn);
+        let sides = [[cos, sin], [-sin, cos]].map(|[a, b]| {
+            let along = tiles.iter().flatten().map(|[x, z]| a * x + b * z);
+            let least = along.clone().reduce(f64::min).unwrap_or(0.0);
+            let long = along.reduce(f64::max).unwrap_or(0.0) - least;
+            [a * long, b * long]
+        });
+        let steps = sides.map(|[a, b]| {
+            let long = a * a + b * b;
+            // A hair more: a pull of exactly one side is one step, also slantwise.
+            let own = if long > 0.0 { (a * way[0] + b * way[1]) / long } else { 0.0 };
+            (own + own.signum() * 1e-9).trunc() as i32
+        });
+        let by = |own: i32| own.clamp(-ROW, ROW);
+        let own =
+            if steps[0].abs() > steps[1].abs() { [by(steps[0]), 0] } else { [0, by(steps[1])] };
+        (own, sides)
+    }
+
+    /// The row from where the mouse was pressed to where it is; whether that is another one. What
+    /// something stands in the way of is left out. In Anno 117 each has the look and the turn of
+    /// its tile, if there are several (0x1435031a1).
+    fn pulls(&mut self) -> bool {
+        let known = self.row.zip(self.over).zip(self.piece().cloned());
+        let Some(((row, over), (_, piece))) = known else { return false };
+        let way = [0, 1].map(|axis| over[axis] - row.from[axis]);
+        let (steps, sides) = self.steps(&piece, row.place, way);
+        if row.steps == Some(steps) {
+            return false;
+        }
+        self.row = Some(Row { steps: Some(steps), ..row });
+        self.all.truncate(row.before);
+        let (many, way) =
+            (steps[0].abs() + steps[1].abs(), steps.map(|own| f64::from(own.signum())));
+        let held = (self.look, self.turn);
+        let thing = self.thing().cloned();
+        for at in 0..=many {
+            let place = [0, 1].map(|axis| {
+                let by = way[0] * sides[0][axis] + way[1] * sides[1][axis];
+                // The middle of one that stands slantwise can lie on a quarter of a tile.
+                (4.0 * (row.place[axis] + f64::from(at) * by)).round() / 4.0
+            });
+            let rule = self.starts.by_tile.zip(thing.as_ref()).filter(|_| many > 0);
+            if let Some((rule, thing)) = rule {
+                let tile = (place[0].floor() as i32, place[1].floor() as i32);
+                let look = rule.look(&thing.built, tile, thing.looks.len());
+                let look = look.filter(|own| thing.looks[*own].is_some());
+                self.look = look.unwrap_or(held.0);
+                let more = 2 * i32::from(rule.quarters(&thing.built, tile));
+                self.turn = (held.1 + more).rem_euclid(8);
+            }
+            self.puts(place);
+        }
+        (self.look, self.turn) = held;
+        self.changed();
+        true
+    }
+
+    /// Put one down there, unless something is in the way.
+    fn puts(&mut self, place: [f64; 2]) -> bool {
+        let Some((cfg, piece)) = self.piece().cloned() else { return false };
+        // What is not known does not hold the user back.
+        if !matches!(self.refuses(&piece, place), None | Some(Why::Unknown(_))) {
+            return false;
+        }
+        let turn = f64::from(self.turn as f32 * FRAC_PI_4).to_degrees().round();
+        let [x, z] = place;
+        self.all.push(Standing {
+            own: Stand { cfg, x: self.off[0] - x, z: z - self.off[1], turn },
+            piece: Some(piece),
+        });
+        true
     }
 
     /// By one step of the game: a quarter in Anno 1800 (0x14f4e8160), an eighth in Anno 117, and as
@@ -417,17 +553,70 @@ impl Town {
         self.all.iter().position(is_on).map(|own| Why::Taken(Some(own)))
     }
 
+    /// The nearest free place, when what stands at *place* is in the way there. As the games
+    /// search it (read 2026-12-29), R being `SnapRadius` of the building:
+    ///
+    /// Anno 1800, 0x140b1c020 (0x140b1c366 to 0x140b1c640): every whole step from -R to +R along x
+    /// and along z, all of that square, sorted by the distance from the mouse.
+    /// Anno 117, 0x143529f00 (0x14352a8c1 to 0x14352ac43): r = 2 * int(R / 2); the steps with
+    /// dx^2 + dz^2 <= r^2, whole ones, on a slanted grid the half ones of which dx + dz is whole;
+    /// sorted by dx^2 + dz^2 from the place on the tiles, equal ones by the distance from the mouse.
+    ///
+    /// Both take the first that nothing refuses, and none in a pulled row (R is 0 there: 0x140b2d804
+    /// and 0x143502fe2). Other turns, which both try right after the player turned it, are NOT
+    /// tried here. Found again from the reader of the tag `SnapRadius`.
+    fn beside(&self, place: [f64; 2]) -> Option<[f64; 2]> {
+        let (thing, own) = (self.thing()?, self.piece()?);
+        let (mouse, far) = (self.over?, thing.built.snap_radius.max(0));
+        if self.is_laying || far == 0 {
+            return None;
+        }
+        let taken: HashSet<_> = self.all.iter().flat_map(|own| self.tiles_of(own)).collect();
+        let away = |from: [f64; 2], to: [f64; 2]| {
+            (0..2).map(|axis| (to[axis] - from[axis]).powi(2)).sum::<f64>()
+        };
+        let is_1800 = self.which == Which::Anno1800;
+        let (far, step) = match (is_1800, self.turn % 2 != 0) {
+            (true, _) => (far, 1),
+            (false, is_slanted) => (far / 2 * 4, if is_slanted { 1 } else { 2 }),
+        };
+        let unit = if is_1800 { 1.0 } else { 0.5 };
+        let steps = || (-far..=far).step_by(step);
+        let all = steps().flat_map(|z| steps().map(move |x| [x, z]));
+        let all = all.filter(|[x, z]| is_1800 || (x + z) % 2 == 0 && x * x + z * z <= far * far);
+        let mut all: Vec<_> = all
+            .map(|by| {
+                let to = [0, 1].map(|axis| place[axis] + unit * f64::from(by[axis]));
+                let from_mouse = away(mouse, to);
+                let first = if is_1800 { from_mouse } else { away(place, to) };
+                (first, from_mouse, to)
+            })
+            .collect();
+        all.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        let is_free = |to: &[f64; 2]| {
+            own.1.may_be(&self.placement, *to, self.turn)
+                && own
+                    .1
+                    .takes(&self.placement, *to, self.turn)
+                    .is_ok_and(|its| its.iter().all(|own| !taken.contains(own)))
+        };
+        all.into_iter().map(|own| own.2).find(is_free)
+    }
+
     /// Look again where it would stand; whether that is another place than before.
     fn asks(&mut self, is_same_else: bool) -> bool {
+        let before = self.waits;
         let place = self.piece().zip(self.over);
         let place = place.and_then(|(own, at)| own.1.snaps(&self.placement, at, self.turn));
-        if is_same_else && place == self.waits.map(|own| own.place) {
-            return false;
-        }
         let why = |place| self.piece().and_then(|own| self.refuses(&own.1, place));
-        self.waits = place.map(|place| Waits { place, why: why(place) });
+        self.waits = place.map(|place| match why(place) {
+            Some(Why::Taken(_)) if let Some(place) = self.beside(place) => {
+                Waits { place, why: None }
+            }
+            why => Waits { place, why },
+        });
         self.fresh = self.fresh.filter(|own| self.waits.is_some_and(|now| now.place == *own));
-        true
+        !is_same_else || before != self.waits
     }
 
     /// The mouse is over that place of the map; whether the picture changes.
@@ -435,30 +624,29 @@ impl Town {
         self.over = to.map(|own| [0, 1].map(|axis| own[axis] + self.off[axis]));
         self.note = None;
         let is_new = self.asks(true);
-        self.is_laying && self.lays() || is_new
+        self.is_laying && self.pulls() || is_new
     }
 
     /// Put it down; whether that was done.
     pub fn lays(&mut self) -> bool {
         self.fresh = None; // a second click there says why not
-        // What is not known does not hold the user back.
-        let is_free = |own: &Waits| matches!(own.why, None | Some(Why::Unknown(_)));
-        let own = self.piece().cloned().zip(self.waits.filter(is_free));
-        let Some(((cfg, piece), Waits { place: [x, z], .. })) = own else { return false };
-        let turn = f64::from(self.turn as f32 * FRAC_PI_4).to_degrees().round();
-        self.all.push(Standing {
-            own: Stand { cfg, x: self.off[0] - x, z: z - self.off[1], turn },
-            piece: Some(piece),
-        });
-        self.fresh = Some([x, z]);
+        let Some(place) = self.waits.map(|own| own.place) else { return false };
+        if self.is_laying {
+            let row =
+                self.over.map(|from| Row { from, place, before: self.all.len(), steps: None });
+            self.row = self.row.or(row);
+            return self.pulls();
+        }
+        if !self.puts(place) {
+            return false;
+        }
+        self.fresh = Some(place);
         if self.which == Which::Anno117 {
             // The next one has another look (0x143501ae6 asks 0x14f907c80 again after each).
             self.look = self.thing().map_or(0, |own| own.starts(self.which, &self.dice));
         }
         self.changed();
-        if !self.is_laying {
-            self.turns_by_tile([x, z]);
-        }
+        self.begins_next(place);
         true
     }
 
@@ -483,7 +671,7 @@ impl Town {
     }
 
     fn waiting(&self) -> Option<Waits> {
-        self.waits.filter(|_| self.fresh.is_none())
+        self.waits.filter(|_| self.fresh.is_none() && self.row.is_none())
     }
 
     /// What the window has to know, if that is something else than before.

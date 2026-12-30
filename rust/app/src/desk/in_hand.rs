@@ -59,14 +59,14 @@ impl Plot {
     /// Whether all on the way of the mouse is laid.
     pub fn is_laying(&self) -> bool {
         match self {
-            Self::Modules(own) => own.is_laying,
+            Self::Modules(own) => own.is_laying(),
             Self::Town(own) => own.is_laying,
         }
     }
 
     pub fn lays_on(&mut self, is_on: bool) {
         match self {
-            Self::Modules(own) => own.is_laying = is_on,
+            Self::Modules(own) => own.lays_on(is_on),
             Self::Town(own) => own.lays_on(is_on),
         }
     }

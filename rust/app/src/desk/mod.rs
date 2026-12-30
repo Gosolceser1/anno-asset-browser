@@ -24,6 +24,7 @@ mod export;
 mod extract;
 mod extract_page;
 pub mod farms;
+mod field;
 mod fields;
 mod filters;
 mod find;

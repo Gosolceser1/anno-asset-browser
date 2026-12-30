@@ -127,6 +127,10 @@ fields, wings or enclosures.
 3. A green piece may stand there. At a red one the bar says why not. A right-click takes a piece away, *Take all away* takes all.
 4. *Done* hides the tiles. What you laid is kept, also after a restart: *View* → *As I laid it out* shows it again.
 
+In Anno 117 you draw the fields of a farm as in the game: hold `Shift`, press beside the building and pull a rectangle. What is green
+becomes a field when you let go. The game leaves out what is taken and what does not touch the farm or another field of it, and it
+keeps no more tiles than the farm may have. A click lays one tile, a right-click takes away a field that you drew in one go.
+
 In Anno 1800 most pieces have several looks. *Look 1 of 4 (V)* in the bar or the key `V` takes the next one, `Shift+V` the one
 before; past the last look of a palace wing comes the next kind of wing. Fields that you lay in one go with `Shift` get their
 look and turn from their tile, as in the game. The piers and modules of the Docklands and the pathways of the Hacienda join what
@@ -166,8 +170,9 @@ the list has *Add to scene* and the menu *Scene*: *Arrange…* moves, turns and 
 *Load…* keep a scene, and `Ctrl+Z` undoes the last change.
 
 **Build with the mouse.** Switch on *Build on one ground* (above the build menu, or in the menu *Scene*). What you choose in the
-list now hangs on the mouse over the game's tiles instead of opening. A click builds it, `Shift`+drag builds a row, a right-click
-takes a building away. `R` turns it in the steps of the game (a quarter in Anno 1800, an eighth in Anno 117; with `Shift` back),
+list now hangs on the mouse over the game's tiles instead of opening. A click builds it, a right-click takes a building
+away. `Shift`+drag builds a row, one beside the other without a gap. Held a little over another building, it goes to the
+nearest free place beside it, as in the games. `R` turns it in the steps of the game (a quarter in Anno 1800, an eighth in Anno 117; with `Shift` back),
 `V` takes its next look where the game lets the player choose one. `Esc` or *Done* ends it. What you built is the scene: save it,
 arrange it, undo each step with `Ctrl+Z`. The frame is green where the building fits and red on another building, as
 in the games. The ground here is flat, dry and empty: the bar tells where the game wants the building (on the coast, in a mine's

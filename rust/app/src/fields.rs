@@ -32,9 +32,14 @@ impl Farm {
         let many = |own: &&Layout| own.placed.len() + own.drawn.len();
         let most = all.iter().map(many).max()?;
         let own = all.into_iter().find(|own| many(own) == most)?;
+        Some(Self::of_drawn(game, owners, own, cfg))
+    }
+
+    /// The same of a layout that is handed over: one that the user drew (`desk/plot.rs`).
+    pub fn of_drawn(game: &Game, owners: &Owners, own: &Layout, cfg: &str) -> Self {
         let rules =
             own.drawn.first().map(|_| Program::open(&game.exe()).and_then(|exe| Rules::read(&exe)));
-        Some(Self::made(own, owners, cfg, rules))
+        Self::made(own, owners, cfg, rules)
     }
 
     /// *rules*: how the pieces of a drawn field are laid. None: there is no such field or fence.
