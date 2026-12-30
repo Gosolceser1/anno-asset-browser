@@ -589,3 +589,5 @@ Used by `rust/files/src/land.rs`, `land_rules.rs` and `rust/app/src/land.rs`: on
 - **Heights** are metres: `DisplacementFloor` + (`DisplacementCeil` - `DisplacementFloor`) x the red of the height picture (BC4: one number a pixel); with `DisplacementAdd` they are added times a, else mixed by a.
 - **Normal** = unit(h - h(one pixel along), h - h(one pixel down), the width of a pixel) (`csGenerateNormalFromHeight`; the game takes the pixels before in place of the next, half a pixel or 4 mm off). The normal maps of the materials are not used for it.
 - **State: CLOSE.** INFERRED: that a later material lies over an earlier one (the blend state was not opened).
+- Job 180 (`ANNO117-OBJECT-CONDITION-BITS.md`), decoded apart from this, has the same map, mixing, start colour and sharpness. In the game loose grass also stands
+  inside the radius: every shipped template says `HideGrassInRange` 0. Ours has none of it: MISSING. (Anno 1800 hides it there.)

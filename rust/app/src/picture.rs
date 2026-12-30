@@ -388,9 +388,13 @@ impl Scene {
         stuff.iter_mut().for_each(|own| own.heap_of(&pieces));
         let plot = std::mem::take(&mut model.plot);
         let tour = model.tour.take();
-        let area = std::mem::take(&mut model.area);
+        // Lines around the area would lie over the soft rim of its ground.
+        let (area, reach) = match model.is_on_ground {
+            true => Default::default(),
+            false => (std::mem::take(&mut model.area), model.reach),
+        };
         let of_grid = model.grid.take();
-        let mut grid = of_grid.as_ref().and_then(|own| laid_grid::laid(own, &plot, model.reach));
+        let mut grid = of_grid.as_ref().and_then(|own| laid_grid::laid(own, &plot, reach));
         let ground = model.plays.picks.height();
         let side = if model.which.is_some_and(is_mirrored) { -1.0 } else { 1.0 };
         let ifo = Arc::clone(&model.plays.markers);
