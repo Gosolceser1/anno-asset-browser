@@ -1431,8 +1431,10 @@ after 564, 521, 590, 770, 532 (middle 564). The whole opening varies by 3 s from
 | 500914 | 3.6 s | 3.0 s | 3,206 / 3,657 MB | 8.1 ms | 51 ms |
 
 The longest step is finding the parts (1.3 s of the first opening). The memory is the highest since the start of the program, so
-the second figure also holds what drawing the first model took; the first model is gone before the second is opened. Whether the 450 to 540 MB
-between the two stay taken was NOT looked at (the long runs above, with small buildings, show no growth). NOT proven: that the slow pictures (20 to 35 ms in "people and moving parts") are the program's own; builds of
+the second figure also holds what drawing the first model took; the first model is gone before the second is opened. **Nothing stays taken**
+(18:13 to 18:23, `--steps 8`, chain 500018 opened eight times in a row in one program, looked at four times a second): while it stands the
+program holds 2,627 MB in the first round and 2,650 to 2,830 in the others, without a rise; between two openings it falls to 1,030 to 1,630 MB;
+the highest is 3,053 MB after the first opening and 3,353 from the fourth to the eighth; 315 to 319 handles while it stands (up to 334 for a moment while it opens). NOT proven: that the slow pictures (20 to 35 ms in "people and moving parts") are the program's own; builds of
 other chats took the processor beside it. NOT measured: the same with the carts, and Anno 117.
 
 ## From the start to a list one can use (F21, F23, 2026-12-28)

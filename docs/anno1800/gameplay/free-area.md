@@ -328,7 +328,7 @@ Game data (4 regions, from assets.xml):
 **PlantPercent**, in the area build of the productivity tick (0x140d5dc24):
 - For each tile in the area:
   ```
-  h = hash(seed*0xB0BF + (x<<16) + z) % 100    // Jenkins-style mix; seed = session field +0x94
+  h = hash(seed*0xB0BF + (x<<16) + z) % 100    // Jenkins-style mix; seed = CGameSetup.GameSeed at [[0x1462d5b88]-8]+0x30+0x94 [Job 163, confirmed 2026-12-29]
   if PlantPercent == 100 or (PlantPercent > 0 and h < PlantPercent):
       set tile bit in the tree-slot bitmask (property +0x60)
   elif tile is free and PlantTree and CleanWrongTree:
