@@ -1768,6 +1768,13 @@ how the errors become the status 0 to 4, the callers, `0x14257aff0`, everything 
 
 ## Job 206 — Anno 117: how the ground plate of a building fades into the terrain (2026-12-30; installed `Anno117.exe` raw `about`/`text`/`short`/`code`/`bytes` + shipped 117 `.fx`/`.fxh`/`.fxm`/`.cfg` extracted with `files`; all code read below `0x1478ed000`; protected parts named, not read)
 
+
+> **Checks, confirmed 2026-12-30** (shipped `shaders.rda`, today's `Anno117.exe`): `FadeDecalBorder`, both fades of `decal_pbr.fx` (the one by
+> alpha, the one at the border with and without a height map, 0.06 in the shader), `SmoothMin` in `functions.fxh:2313`, the fade by `cAlphaTex` in
+> `functions_pbr.fxh:243-256`, the blend states of `sbDecalDeferred`; the order in `0x1422aca10` (Terrain, Model before decals, Decals before
+> Streets, Model Streets, Decals after Streets, Grass); `0x1424dd6f0`: bit 0 of `[ctx+9]` (OnStreets) SET gives after (2, forward 0x28), not set
+> before (1, forward 0x14). Not read again: who fills the constants, the counts in the shipped files.
+
 **Short answer.** A building plate ends in one of three shipped ways:
 1. **DECAL ShaderID 1 → `decal_pbr.fx`** (`CDecalManager` ctor `0x142569730` requests `data/shaders/fx/decal_pbr.fx@0x14556a570`, store `+0x1d0`; DECAL table `0x146bf63f0` id 1 → `0x14556a570`, id 2 → `0x14556a510 decal_terrain.fx`). Base alpha `A_base = cOpacity · ObjectColor.a · Diffuse.a` (`FORCE_ALPHA_BLEND` `:6`; `functions_pbr.fxh:238,418-425`; `ObjectColor.a = round(rec[+0x20]·255)/255 · AgeFade` from instance row0.r packed ARGB; `Diffuse.a` = `cModelDiffTex` alpha at `TexCoord` after world tiling). Edge multiplier `α_edge` from `ModelDecal`/`AdjustDecalToGrid` (`model_decal.fxm:60-142` defaults: `cEnableBorderFadeout` false, `cExperimentalEnableAlphaBasedFade` false, `cFadeOutDiastance` 0.2, `cHeightMapFadeoutThreshold` 0.45, `cHeightMapFadeoutFalloff` 0.1, `cExperimentalAlphaFadeoutBorderDistance` 0.25, `cExperimentalAlphaFadeoutFadeDistance` 0.1, `cNoDecalCutoffInOutlineShader` false, `cExperimentalAlphaFadeoutMinAlpha` false unused, debug view false):
    - `cExperimentalEnableAlphaBasedFade` first (`decal_pbr.fx:533-566`): `extents = unpack row0.g (x=low16/256, y=high16/256)`; `grid=floor(extents·2−0.001)` (diagonal: `floor(grid/0.7071067812+0.5)·0.7071067812`); `q=((grid·0.5+b)−|uv_orig·2−1|·extents)/f`; `m=SmoothMin(q.x,q.y,0.2)=min−0.2·h²`, `h=max(0.8−|q.x−q.y|,0)/0.8`; `α_edge=SmoothStep(saturate(m))=m²(3−2m)`.
@@ -1815,6 +1822,10 @@ how the errors become the status 0 to 4, the callers, `0x14257aff0`, everything 
 **UNKNOWN.** Config→runtime decal record transfer (protected `0x14abda7e0`/`0x14a4d3050`), who fills vertex `Age`/`UVCoverage`/`Aspect` for building decals, per-draw `cGlobalMaterialIndex` write (protected), joint tag combination counts, old 535/484 count scope.
 
 ## Job 205 — Anno 117: the loose grass and small plants inside a work radius and round a building (2026-12-30, installed `Anno117.exe` raw `short`/`code`/`bytes`/`callers`/`refs`/`field`/`text` + shipped `prop_sets.xml`, `environment.fx`, `generated_grass.fxh`, `functions_grass.fxh`, `shared_grass.fxh`, `constants_grass.fxh`, `prop_visibility.fx`, `prop_generate.fx`, `functions_prop.fxh`, `functions_terrain_internal.fxh`, `model_plant.fx`/`model_grass.fx`, decal cfgs; PROVEN unless marked; no game run; no code ≥ `0x1478ed000` read)
+
+
+> **Checks, 2026-12-30** in today's `Anno117.exe`: only one point read again: `0x14245d28d` lets the actions 0, 1, 7 and 8 through and no others, so a felled
+> tree (4) hides no grass: confirmed. Not read again: the whole of the grass and the small plants (shaders and lists).
 
 **Short answer.**
 

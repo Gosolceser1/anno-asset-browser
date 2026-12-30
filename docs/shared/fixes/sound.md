@@ -3468,6 +3468,11 @@ tours went through without a wrong step. NOT measured: more than one run, other 
 
 ## Job 208 — Anno 117: the sounds of the build mode (2026-12-30, installed `Anno117.exe` raw `about`/`short`/`callers`/`refs`/`bytes`/`code`/`pattern` below `0x1478ed000` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`properties-meta.xml`/`datasets.xml`/`audio_generated.xml`; static only, nothing runtime-run) — PROVEN unless marked
 
+
+> **Checks, confirmed 2026-12-30** in today's `Anno117.exe`, each call read: set down plays event 3 unless bit 0 of the flags is set (`0x143151c3e`,
+> `0x143151c62`), refused 1 (`0x143505718`, `0x143506624`), turned 30 (`0x1434fd6e5`, `0x1435060a2`), move begun 2 (`0x142fda061`), cancelled 15
+> (`0x143509a41`, `0x14315258d`). Not read again: which list stands at which offset, the numbers and names in the shipped files, the UNKNOWN ones.
+
 **Short answer — Anno 117.**
 
 Events are played either on the object's sound component (component 733) through `0x143661740(comp, assetGuid, event)` → dispatcher `0x143662160`, or on a global sound object through `0x143515ce0(kindOrdinal, event, assetGuid, pos, countBuild, countBlueprint, blueprintFlag)` → `0x1436620e0` → play wrapper `0x14e1f4230` (protected, above boundary). `0x143661740` requires `b[comp+0x10] & 8`; it resolves SessionSoundConfig via `[0x14746f648].vt3()` + `0x142a13e90`; plays GUIDs via `0x143661880` → `0x14fc95b50` (protected, ≥0x1478ed000, body UNREAD); event ordinal 12 (`OBJ_Select`) goes to `0x14e20a790(globalSound, guid)` instead. SoundEmitter XML field names use underscores (`ConstructionSounds/BLD_Build`, `BLD_BuildFail`, …), while `SoundEmitterTypes` item names have no underscore (`BLDBuild`, …); the XML reader `0x1428445a0` has sub-readers `0x14282e6f0` (ConstructionSounds start template `+0x70`) and `0x142831e90` (ConstructionStreetSounds start `+0x178`).
@@ -3558,6 +3563,12 @@ Events are played either on the object's sound component (component 733) through
 - Both: variants chosen by Wwise switch containers inside banks not decoded here; no sound played during our work; no picture.
 
 ## Job 208 — Anno 1800: the sounds of the build mode (2026-12-30, installed `Anno1800.exe` raw `about`/`short`/`callers`/`refs`/`bytes`/`code`/`pattern` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`datasets.xml`; static only, nothing runtime-run) — PROVEN unless marked
+
+
+> **Checks, confirmed 2026-12-30** in today's `Anno1800.exe`, each call read: set down plays event 3 of the building's own list unless bit 0 of the
+> flags is set (`0x1408c52fc`, `0x1408c5323`), refused 1 (`0x140b2f0d9`, `0x140b304dd`), move begun 2 (`0x140b2ae72`), given back 18 (`0x140b2a78b`), moved 17
+> (`0x140c1793f`); turned: the one sound at `[+0x33c]` of asset 9899003 (`0x140b42b6d..9a`), with no other condition. Not read again: which list
+> stands at which offset, the numbers and names in the shipped files, the row.
 
 **Short answer — Anno 1800.**
 
