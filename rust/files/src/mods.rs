@@ -1,11 +1,9 @@
 //! What modders make: a folder that is laid over the files of the game by path, as one more archive
 //! behind the last. Off unless somebody asks for it (`wants`).
 //!
-//! What the games' own mod loaders do is not read yet (jobs 153 and 154): the order of several mods,
-//! which of them are switched off, and how a list of changes (`<ModOps>`) is applied. So the mods lie
-//! in the order in which they are asked for, two that bring the same file are told (`twice`), and the
-//! lists of changes are named and not applied. What was found in the mods themselves:
-//! docs/shared/fixes/assets-and-packages.md, "The mods that are installed here".
+//! The mods come in the order of the game (`patch/order.rs`), and their lists of changes (`<ModOps>`)
+//! are made in the game's own files (`patch/`). What is not done, and what was found in the mods
+//! themselves: docs/shared/fixes/assets-and-packages.md, "The mods that are installed here".
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::fs;
@@ -13,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use std::time::UNIX_EPOCH;
 
-use crate::archive::{Archive, Entry};
+use crate::archive::{Archive, Entry, Loose};
 use crate::cfg::resolved;
 use crate::game::Game;
 use crate::json::Json;
@@ -43,6 +41,8 @@ pub struct Mod {
     pub id: Option<String>,
     pub name: Option<String>,
     pub version: Option<String>,
+    /// All that its `modinfo.json` says.
+    pub about: Option<Json>,
     /// What lies over the game, by name.
     pub files: Vec<Own>,
     /// The lists of changes: they are no files of their own.
@@ -57,7 +57,7 @@ type Wanted = Vec<(PathBuf, Vec<PathBuf>)>;
 static WANTED: Mutex<Wanted> = Mutex::new(Vec::new());
 
 /// From the next opening on, `Game::shared` and `Game::anew` give the game in *folder* with these
-/// *mods* over it, the last on top: folders, or single .cfg files. None: the game as it is.
+/// *mods* over it, in the game's own order: folders, or single .cfg files. None: the game as it is.
 pub fn wants(folder: &Path, mods: Vec<PathBuf>) {
     let mut all = WANTED.lock().unwrap_or_else(PoisonError::into_inner);
     all.retain(|own| own.0 != folder);
@@ -120,6 +120,7 @@ impl Mod {
                 self.id = text(&["ModID"]);
                 self.name = text(&["ModName", "English"]);
                 self.version = text(&["Version"]);
+                self.about = Some(own);
             }
             Err(why) => self.problems.push(format!("{}: {why}", file.display())),
         }
@@ -143,8 +144,15 @@ impl Mod {
             }
             let is_list = name.ends_with(".xml")
                 && fs::read(&path).is_ok_and(|own| String::from_utf8_lossy(&own).contains(CHANGES));
-            let to = if is_list { &mut self.changes } else { &mut self.files };
-            to.push(Own { name, path });
+            if is_list {
+                self.changes.push(Own { name, path });
+            } else if name.ends_with(".xml") {
+                // Both games take an .xml for a list whatever stands in it, and never lay it over
+                // their own: 0x1400a85a0 of Anno 1800, 0x140402d7a of Anno 117.
+                self.problems.push(format!("{name}: an .xml, but no list of changes"));
+            } else {
+                self.files.push(Own { name, path });
+            }
         }
     }
 
@@ -167,7 +175,7 @@ impl Mod {
             name: format!("mod: {}", self.title()),
             path: self.folder.clone(),
             entries: self.files.iter().enumerate().map(one).collect(),
-            loose: self.files.iter().map(|own| own.path.clone()).collect(),
+            loose: self.files.iter().map(|own| Loose::File(own.path.clone())).collect(),
         }
     }
 }
@@ -185,7 +193,14 @@ pub fn inside(folder: &Path) -> Result<Vec<Mod>, String> {
         data.into_iter().for_each(|data| own.lays(data, DATA));
         found.push(own);
     }
-    for below in all.iter().filter(|own| own.is_dir() && Some(*own) != data) {
+    let is_around = found.is_empty();
+    // The player switches a mod off with a sign before its name: 0x1400a57fa of Anno 1800,
+    // 0x140405d09 of Anno 117.
+    let is_off = |own: &Path| {
+        let name = own.file_name().unwrap_or_default().to_string_lossy();
+        is_around && name.starts_with(['-', '.'])
+    };
+    for below in all.iter().filter(|own| own.is_dir() && Some(*own) != data && !is_off(own)) {
         found.extend(inside(below)?);
     }
     Ok(found)
@@ -576,12 +591,14 @@ mod tests {
         place.has("One/data/config/whole.xml", "<Other/>");
         place.has("One/readme.md", "");
         place.has("One/shared/Two/data/g/house.cfg", "");
+        place.has("-Off/data/g/house.cfg", "");
         place.has("nothing/readme.md", "");
         let all = inside(&place.0).unwrap();
         let titles: Vec<String> = all.iter().map(Mod::title).collect();
         assert_eq!(titles, ["First", "Two"]);
-        assert_eq!(names(&all[0]), ["data/config/whole.xml", "data/g/house.cfg"]);
+        assert_eq!(names(&all[0]), ["data/g/house.cfg"]);
         assert_eq!(all[0].changes.len(), 1);
+        assert_eq!(all[0].problems, ["data/config/whole.xml: an .xml, but no list of changes"]);
         assert_eq!(names(&all[1]), ["data/g/house.cfg"]);
         let both = vec!["First".to_string(), "Two".to_string()];
         assert_eq!(twice(&all), [("data/g/house.cfg".to_string(), both)]);
@@ -701,7 +718,9 @@ mod tests {
                 assert_eq!(game.bytes(&own.name).unwrap(), fs::read(&own.path).unwrap());
             }
             // The same by the way that reads many at once, and nothing else is another file.
-            let brought = game.all(|name| game.is_modded(name));
+            // The files that a list changes are of no mod: `patch/changed.rs` tries those.
+            let is_changed = |name: &str| game.changed().any(|own| own.name() == name);
+            let brought = game.all(|name| game.is_modded(name) && !is_changed(name));
             assert!(brought.iter().all(|own| own.1.is_ok()) && brought.len() == over + new);
             assert_eq!(game.names().count(), plain.names().count() + new);
             let has_all = plain.names().all(|name| {

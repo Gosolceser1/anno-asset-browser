@@ -33,7 +33,7 @@ Inside a section, entries are in the order they were written; a later one can co
 
 ## Open issues
 
-- OPEN, both games: a mod's list of changes is not applied, so its buildings have no name and no place in the list; see "The mods that are installed here, and mods in the viewer", jobs 153 and 154.
+- OPEN, Anno 1800: what a mod changes in the tooltips (`export.bin.xml`) is not made, as that file is no text; nothing in the viewer reads it. See "The mods that are installed here, and mods in the viewer".
 - OPEN, both games: the modules of a building (fields, wings, enclosures) are named on the card and in the Debug report, not drawn beside it; see "Which modules a building owns: fields, wings, enclosures". Layouts from the games' own files can be read for 8 of 61 buildings of Anno 1800 and 21 of 45 of Anno 117. How the game lays them by itself waits for jobs 96 and 97.
 - OPEN, Anno 1800: 11 bridges and floors on a street that is only a flat picture show nothing of it (told as NOT DRAWN); see "Everything the game puts on an object: the list", row `GroundDecalAsset`.
 - OPEN, Anno 117: a troop has no leader, no banner and the chariot no wagon (told); same section, row `CompositeUnitActor`.
@@ -1273,17 +1273,53 @@ What modders make opens in the viewer: a mod lies over the game's files by path,
      It is called `data/mods/x.cfg` while it is open.
   4. A folder around it that is only called `data`. Last, because any folder of a disk can be called so (one was, in the first
      trial: the winery of a modder stood there without its walls).
-- `--mods <all, a ModID, a name or a folder>...` beside `--model`: these mods lie over the game, the last on top.
+- `--mods <all, a ModID, a name or a folder>...` beside `--model`: these mods lie over the game, in the order of the game itself.
 - `Game::open_with` and `mods::wants` for the rest of the program.
 - `--ask mods <game>` lists the installed ones. With a mod open the program says how many files the mod names, how many of
   them it brings itself, how many the game has, and by name those that are nowhere.
 
+### A mod's lists of changes (step 3, 2026-12-29)
+
+An .xml of a mod is never laid over the game's: it is a list of changes (`<ModOps>`), and the games make them in their own file.
+The viewer does the same (`rust/files/src/patch/`), so a mod's building has its number, its name, its place in the list and in
+the build menu, and its texts and changed numbers count everywhere, without a change in any other part of the program.
+
+| File | What it does |
+|---|---|
+| `patch/tree.rs` | An XML text as a tree that can be changed. What nobody touched is not written anew: only the new pieces are kept |
+| `patch/xpath.rs` | The paths in which a mod says what it means (XPath 1.0 for elements and texts; the rest is refused by name) |
+| `patch/ops.rs` | The changes, each game by its own rules |
+| `patch/order.rs` | In which order the mods come, and which is left out |
+| `patch/changed.rs` | The changed files as one more archive over all others; a file is made when somebody first reads it |
+
+What each game does, read again in its exe (addresses: "Job 153" in `ANNO1800-FILE-TYPE-ENGINE-MAP.md`, "Job 154" in
+`ANNO117-07-EXECUTABLE.md`, with the marks of 2026-12-29):
+
+- Both: `add`, `addNextSibling`, `addPrevSibling`, `remove`, `replace`, `merge`, in capitals or not; `GUID` with several numbers,
+  `Template`, `Condition` with `!` and `#ModID`, `Content` with `ModOpContent`, `Skip`, `AllowNoMatch`, `Group`, `Include`.
+- Anno 117 only: the short form (`Add="path"`), `Property`, `@123/path`, `<Asset>` with `BaseAssetGUID`, `<Assets>`, options
+  (`$name`), `MaxRepeat`, `ModValue`, `ModItem`.
+- The order: by the names of the folders, those with `*` in what they load after come last (by `ModID`), and before each those
+  that it wants before it. Of two with the same `ModID` the lower version is left out. A folder that begins with `-` or `.` is
+  switched off (`0x1400a57fa` of 1800, `0x140405d09` of 117). That is so for `mods/.ubi` too, the four small mods that come with
+  Anno 117: the game looks there on its own, but does not take them by default (`0x1404053a2`). They open by their folder.
+  So `--mods` no longer lays mods in the order in which they are named; only what has no `ModID` still comes on top in that order.
+
+Proof: all mods installed here. Anno 1800, 37 mods: 14 files, 938 changes in `assets.xml` (751 more wait for a mod or an asset that is
+not there), 58 in the English texts; Anno 117, the 4 mods that are on: 169 in `assets.xml`, 46 in each of 12 languages. Not one failed. The mod with
+floors for the quay of Anno 117 puts its category and its 37 quays into the build menu, all with names. A made-up building with
+its own number, name and .cfg is found by that name in both games. The largest file takes 5 to 8 seconds the first time with
+all 37 mods, 0.8 in Anno 117; without mods nothing is done.
+
 NOT DONE, and told where it shows:
 
-- A list of changes (`<ModOps>`) is not applied, so a mod's building has no GUID, no name and no place in the list yet; its .cfg
-  opens by its path. Waits for jobs 153 and 154.
-- The order of several mods, and which of them the player switched off, is UNKNOWN until those jobs are read again. No two
-  mods here bring the same file, so no picture depends on it yet.
+- `export.bin.xml` of Anno 1800 (11 mods): the tooltips lie in a file that is no text. Told as NOT DONE when the mods are open.
+- Mods that the player switched off by a list (`activations.json`; `profile.txt` in Anno 117) and options that he set
+  (`active-options.jsonc`): the viewer takes all that are asked for, and the options as they come.
+- `DeprecateIds`: a mod that stands in for an older one does not take that one away. `ModDependencies` that are missing are not told.
+- Mods in a `.zip`, and those in the player's documents: only by their unpacked folder.
+- NOT THE SAME: a mod's change is made in the file as it lies when all mods are there; the game makes it in the file as the
+  mods before it left it. It differs only where a later mod brings the same .cfg whole. No two mods here do that.
 - INFERRED, Anno 117: where a mod brings a .cfg under `data/`, that one is shown and not the game's copy under `shared/`
   (`Game::loaded_cfg`). No mod here brings such a file.
 - Lua scripts, pictures for the menus and the native libraries that one mod has are not used.

@@ -13,6 +13,7 @@ use crate::mark_colors::{self, MarkColors};
 use crate::mesh_levels;
 use crate::mods::{self, Mod};
 use crate::owner_color;
+use crate::patch::{changed, order};
 use crate::phases::Phases;
 use crate::placed::{self, Placed};
 use crate::ruins::{self, Ruin};
@@ -43,6 +44,8 @@ pub struct Game {
     /// What is laid over it, and what was asked for: `mods::wants`.
     mods: Vec<Mod>,
     wanted: Vec<PathBuf>,
+    /// What of them cannot be done.
+    undone: Vec<String>,
     /// For each file, in lower case, the archive and the entry that the game sees.
     files: HashMap<String, (usize, usize)>,
     shaders: OnceLock<Shaders>,
@@ -127,7 +130,7 @@ impl Game {
         Self::opens(folder, &|_, _| (), Vec::new())
     }
 
-    /// The same with these mods over it, the last on top: folders, or single .cfg files.
+    /// The same with these mods over it, in the game's own order: folders, or single .cfg files.
     pub fn open_with(folder: &Path, mods: &[PathBuf]) -> Result<Self, String> {
         Self::opens(folder, &|_, _| (), mods.into())
     }
@@ -137,10 +140,17 @@ impl Game {
         let which = crate::which::which(folder)
             .ok_or_else(|| format!("{}: neither Anno 117 nor Anno 1800", folder.display()))?;
         // First, as a wrong path is told at once.
-        let mods = mods::read(&wanted)?;
+        let (mods, mut undone) = order::ordered(which, mods::read(&wanted)?);
         let (mut archives, unread) = archive::opens(&data, told)?;
         archives.extend(mods.iter().map(Mod::archive));
-        let files = archive::table(&archives);
+        let mut files = archive::table(&archives);
+        let (changed, problems) = changed::archive(which, &mods, &archives, &files);
+        undone.extend(problems);
+        if let Some(own) = changed {
+            let places = own.entries.iter().enumerate();
+            files.extend(places.map(|(at, own)| (own.name.clone(), (archives.len(), at))));
+            archives.push(own);
+        }
         Ok(Self {
             which,
             folder: folder.into(),
@@ -148,6 +158,7 @@ impl Game {
             unread,
             mods,
             wanted,
+            undone,
             files,
             shaders: OnceLock::new(),
             unsaid: OnceLock::new(),
@@ -197,7 +208,12 @@ impl Game {
         &self.mods
     }
 
-    /// Whether a mod brings a file, in lower case, and not the game.
+    /// What of the mods the game would leave out, or cannot be done here.
+    pub fn undone(&self) -> &[String] {
+        &self.undone
+    }
+
+    /// Whether a mod brings a file, in lower case, or changes it.
     pub fn is_modded(&self, name: &str) -> bool {
         self.live(name).is_some_and(|own| !own.archive.loose.is_empty())
     }
