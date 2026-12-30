@@ -1,5 +1,21 @@
 # Anno 1800 archive (RDA) and FileDB map
 
+<!-- contents: written by doc_contents.py, follows the headings -->
+**Contents**
+
+- [RDA archive (`Resource File V2.2`) reader functions](#rda-archive-resource-file-v22-reader-functions)
+- [RDA header / descriptor / entry layout](#rda-header--descriptor--entry-layout)
+- [Compression and obfuscation](#compression-and-obfuscation)
+- [The writer (packing) — PROVEN 2026-12-25 in tools/Anno1800.exe](#the-writer-packing--proven-2026-12-25-in-toolsanno1800exe)
+- [Archive stream class (ctor 0x140076290, vtable 0x145050388)](#archive-stream-class-ctor-0x140076290-vtable-0x145050388)
+- [The chain around the loader, in order — PROVEN 2026-12-25 (read in the code), but where it says otherwise](#the-chain-around-the-loader-in-order--proven-2026-12-25-read-in-the-code-but-where-it-says-otherwise)
+- [file.db and VFS](#filedb-and-vfs)
+- [VFS boot load, mount, entry/trie and resolve/read (merged from ANNO1800-VFS-ARCHIVE-MAP.md; overlaps the file.db and VFS bullets above with separate citations)](#vfs-boot-load-mount-entrytrie-and-resolveread-merged-from-anno1800-vfs-archive-mapmd-overlaps-the-filedb-and-vfs-bullets-above-with-separate-citations)
+- [Mod-loader cross-check (magicalcookie/anno1800-mod-loader develop 2023-08-04)](#mod-loader-cross-check-magicalcookieanno1800-mod-loader-develop-2023-08-04)
+- [FileDB documents (dialects A and B)](#filedb-documents-dialects-a-and-b)
+- [Job 158 (Anno 1800, 2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`text` + shipped 1800 `.cfg`/`.fc`/`.ifo` + installed mods; subagent 158B, parent raw-verified `0x1400a481e`, `0x1400a4879`, `0x1400a85e2`, `0x1400a8981`, `0x1400a8a24`, `0x1400a8e19`, `0x1400a8f2c`, `0x1400a92dc`, `0x140173eaa`, `0x140173ffe`, `0x1401b3129/3131`, `0x1401b3626`, `0x1401b3823/382b`, `0x140174319/327/3bb`, `0x14019484f`, `0x140192523`, `0x1400a4d81/e03`, `text "ifo.xml"`=0, `text "$auto"`=0): how a mod patches a cfg, an fc or an ifo file — PROVEN unless marked; `rust/files/src/mods.rs` does not exist yet (no `mods*.rs` in `rust/`): not used yet, planned F51 step 3](#job-158-anno-1800-2026-12-29-installed-anno1800exe-raw-shortcodebytesaboutcallerstext--shipped-1800-cfgfcifo--installed-mods-subagent-158b-parent-raw-verified-0x1400a481e-0x1400a4879-0x1400a85e2-0x1400a8981-0x1400a8a24-0x1400a8e19-0x1400a8f2c-0x1400a92dc-0x140173eaa-0x140173ffe-0x1401b31293131-0x1401b3626-0x1401b3823382b-0x1401743193273bb-0x14019484f-0x140192523-0x1400a4d81e03-text-ifoxml0-text-auto0-how-a-mod-patches-a-cfg-an-fc-or-an-ifo-file--proven-unless-marked-rustfilessrcmodsrs-does-not-exist-yet-no-modsrs-in-rust-not-used-yet-planned-f51-step-3)
+<!-- contents: end -->
+
 Migrated from Old docs (batch-07). Evidence labels and src citations kept as found; old-doc findings are leads to reconfirm in Anno1800.exe (AGENTS.md 3). Also holds the former ANNO1800-VFS-ARCHIVE-MAP.md (boot index load, archive mounting, 0x38-byte entry and path trie, VFS resolve/read).
 
 ## RDA archive (`Resource File V2.2`) reader functions
