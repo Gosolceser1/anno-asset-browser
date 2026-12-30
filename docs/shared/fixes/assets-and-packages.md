@@ -1409,6 +1409,38 @@ files that nothing names (the coarser levels of a mesh, `_lod1` to `_lod4`, go w
 model without mesh or material is a fault: of the games' own files 86 models of 7,927 .cfg files (Anno 1800) and 463 of 19,444 (Anno
 117) are like that. Pictures of the menus are looked for as Anno 117 does it, which has them in another folder than the lists say.
 
+### Whether the style report can be trusted, and how fast it is (F55, F56, 2026-12-30)
+
+The report judged the games' own buildings as if a mod had brought them (`the_games_own_are_judged` in `rust/export/tests/style.rs`): 20 of
+each game, one of a kind and region each, by which the rules were set, and two more lots of 20 to see whether they hold. This part
+is newer than the pieces 1 to 3 that follow; where they differ, this one is right.
+
+| | set by (20) | other 20 | other 20 |
+|---|---|---|---|
+| Anno 1800, findings before | 63 | not run | not run |
+| Anno 1800, findings now | 25 | 23 | 28 |
+| Anno 117, findings before | 160 | not run | not run |
+| Anno 117, findings now | 56 | 55 | 56 |
+
+In each lot of Anno 117, 19 findings are of one building with about 60 materials. Of the single measures none calls more than 7 of 100 pictures odd; of
+the measures of form (one number for each building) none more than 3 of 19 buildings. The last lines of the report say so, too.
+
+What was changed (each number is our own choice):
+- **Metal** is only told. A lamp or a glass is of metal, and its hue does not say so: it stood out in 10 of 20 buildings of Anno 117.
+- **Other numbers of a picture** stand out only when they lie outside of the 40 kin by more than a tenth of the way from their middle to that
+  end; the **strength of the normals** when it is 1.5 times more or less than the end (it is a slope: how many times counts).
+- **Form** stands out from 1.25 times beyond what is usual. Fewer draws, less memory, no overhang and a low height do no harm and are only told
+  (fields and pits are low). With 40 of its kind it is compared with those, else with all.
+- **Pixels on a tile**: from 1.25 times too few, or twice too many. Below 8 a picture gives only its colour, and is not blamed.
+- **Files**: a rule by which more than 10 of 100 of the game's own stand out is no longer called a weak sign; it blames nobody.
+
+**Speed.** The winery took 63 s in the test (up to three minutes beside other work). The nearest buildings are looked for in one reading of the game for all
+objects (`neighbours::Town`), and what was measured of the game is kept in `style-1800.list` and `style-117.list` in the folder of the caches
+(`style_kept.rs`; 6 to 31 MB; "Clear cache" takes them). The first report takes 18 to 21 s, the next ones 3.4 s (winery) and 11 s
+(Community Bugfixes, 14 objects), with the same text. The file counts only for the same program and the same archives (name, size,
+time) and with its check sum; else all is measured anew. The game is measured without any mod, so a mod that replaces a file of the
+game is no longer compared with itself.
+
 ### The game's buildings nearest to one of a modder (F53, piece 1, 2026-12-29)
 
 `rust/files/src/neighbours.rs`, called by `Shelf::neighbours(cfg, many)`: the viewer's own, and no rule of a game. Compared are the

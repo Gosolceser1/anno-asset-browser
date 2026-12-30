@@ -16,6 +16,7 @@ use crate::material::Material;
 use crate::parts::{Around, Kind, Wish, whole};
 use crate::rdm::{self, Model};
 use crate::sequence::Play;
+use crate::style_kept::keeps;
 use crate::style_looks::Paint;
 use crate::style_work::{Failed, each};
 
@@ -29,25 +30,25 @@ const SLOPES: [f64; 2] = [10.0, 70.0];
 /// Only what lies higher than this part of the height is taken for a roof. Our own choice.
 const LOW: f64 = 0.25;
 
-/// What is measured, and what to do with too little and with too much of it.
+/// What is less or more than usual by less than this factor does not stand out. Our own choice, by the
+/// games' own buildings (`the_games_own_are_judged`).
+pub const CLEAR: f64 = 1.25;
+/// The same of the pixels on a tile. One that is twice as sharp is one size too large.
+pub const SHARP: [f64; 2] = [CLEAR, 2.0];
+/// A picture with fewer pixels on a tile than this gives only its colour. Our own choice.
+pub const PLAIN: f64 = 8.0;
+
+/// What is measured, and what to do with too little and with too much of it; "": that does no harm.
 pub const MEASURES: [(&str, [&str; 2]); 6] = [
     (
         "triangles for each tile of ground",
         ["It has less detail than the game's: add some", "Use fewer triangles, or simpler props"],
     ),
-    (
-        "separate draws for each tile of ground",
-        ["No harm: it is drawn quickly", "Join meshes with the same material"],
-    ),
-    (
-        "megabytes of pictures",
-        ["No harm: it takes little memory", "Use smaller pictures, or the game's own"],
-    ),
-    ("height in tiles", ["Make it higher", "Make it lower"]),
-    (
-        "reach beyond its ground in tiles",
-        ["No harm: it keeps to its ground", "Pull it in, or give it more ground in its .ifo"],
-    ),
+    ("separate draws for each tile of ground", ["", "Join meshes with the same material"]),
+    ("megabytes of pictures", ["", "Use smaller pictures, or the game's own"]),
+    // Fields and pits are lower than any house.
+    ("height in tiles", ["", "Make it lower"]),
+    ("reach beyond its ground in tiles", ["", "Pull it in, or give it more ground in its .ifo"]),
     ("slope of its roofs in degrees", ["Make the roofs steeper", "Make the roofs flatter"]),
 ];
 
@@ -60,6 +61,7 @@ pub struct Shape {
     /// The materials of all that stands on it, also of the props in a .prp.
     paints: BTreeSet<Paint>,
 }
+keeps!(Shape { own, pixels, paints });
 
 /// Where a number lies among those of the game.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -87,10 +89,14 @@ impl Among {
         })
     }
 
-    /// Some(false): it is less than usual; Some(true): more.
-    pub fn is_more(&self) -> Option<bool> {
+    /// Some(false): it is less than usual by more than the first factor; Some(true): more, by more
+    /// than the second.
+    pub fn is_more(&self, [below, above]: [f64; 2]) -> Option<bool> {
         let [least, _, most] = self.usual;
-        if self.own < least { Some(false) } else { (self.own > most).then_some(true) }
+        if self.own * below < least {
+            return Some(false);
+        }
+        (self.own > most * above).then_some(true)
     }
 }
 
@@ -263,15 +269,31 @@ impl Shape {
     }
 }
 
-/// The shapes that were measured, each once.
-#[derive(Default)]
-pub struct Shapes {
+/// The shapes of a game that were measured, each once.
+pub struct Shapes<'a> {
+    game: &'a Game,
     known: HashMap<String, Option<Shape>>,
     pub(crate) failed: Failed,
 }
 
-impl Shapes {
-    fn reads(&mut self, all: &[String], game: &Game) {
+impl<'a> Shapes<'a> {
+    /// *kept*: what was measured of the same game before.
+    pub(crate) fn new(game: &'a Game, kept: Vec<(String, Shape)>) -> Self {
+        let known = kept.into_iter().map(|(name, own)| (name, Some(own))).collect();
+        Self { game, known, failed: Failed::new() }
+    }
+
+    pub(crate) fn count(&self) -> usize {
+        self.known.values().flatten().count()
+    }
+
+    pub(crate) fn kept(&self) -> Vec<(String, Shape)> {
+        let all = self.known.iter();
+        all.filter_map(|(name, own)| Some((name.clone(), own.clone()?))).collect()
+    }
+
+    fn reads(&mut self, all: &[String]) {
+        let game = self.game;
         let left: BTreeSet<&String> =
             all.iter().filter(|own| !self.known.contains_key(*own)).collect();
         // Each holds the meshes of a whole building.
@@ -280,31 +302,43 @@ impl Shapes {
     }
 
     /// The materials of these objects, as `Sheets::paints`; nothing for what takes no ground.
-    pub fn paints(&mut self, all: &[String], is_mods: bool, game: &Game) -> BTreeSet<Paint> {
-        self.reads(all, game);
+    pub fn paints(&mut self, all: &[String], only_mods: bool) -> BTreeSet<Paint> {
+        self.reads(all);
+        let game = self.game;
         let all = all.iter().filter_map(|own| self.known.get(own)?.as_ref());
         let all = all.flat_map(|own| &own.paints);
-        all.filter(|own| game.is_modded(&own.diffuse) == is_mods).cloned().collect()
+        all.filter(|own| !only_mods || game.is_modded(&own.diffuse)).cloned().collect()
     }
 
     /// The object *cfg* beside the *buildings* of the game. None: it takes no ground.
-    pub fn judged(&mut self, cfg: &str, buildings: &[String], game: &Game) -> Option<Shaped> {
-        self.reads(&[cfg.to_owned()], game);
+    /// *kin*: those that its form is compared with; the pictures are with those of all *buildings*.
+    pub fn judged(
+        &mut self,
+        cfg: &str,
+        (kin, buildings): (&[String], &[String]),
+        games: &mut Shapes,
+    ) -> Option<Shaped> {
+        self.reads(&[cfg.to_owned()]);
+        let game = self.game;
         let own = self.known.get(cfg)?.clone()?;
-        self.reads(buildings, game);
-        let others: Vec<&Shape> =
-            buildings.iter().filter_map(|own| self.known.get(own)?.as_ref()).collect();
+        games.reads(&[kin, buildings].concat());
+        let of = |all: &[String]| -> Vec<&Shape> {
+            all.iter().filter_map(|own| games.known.get(own)?.as_ref()).collect()
+        };
+        let (kin, others) = (of(kin), of(buildings));
         let measures = own.own.iter().enumerate().filter_map(|(at, own)| {
-            let all = others.iter().filter_map(|own| own.own[at]).collect();
+            let all = kin.iter().filter_map(|own| own.own[at]).collect();
             Some((at, Among::new((*own)?, all)?))
         });
         // A picture that many buildings share counts once, as it lies on the first.
         let mut pixels: BTreeMap<&String, f64> = BTreeMap::new();
-        for (name, one) in others.iter().flat_map(|own| &own.pixels) {
-            pixels.entry(name).or_insert(*one);
+        for (name, one) in others.iter().flat_map(|one| &one.pixels) {
+            if !own.pixels.contains_key(name) {
+                pixels.entry(name).or_insert(*one);
+            }
         }
         let all: Vec<f64> = pixels.into_values().collect();
-        let its = own.pixels.iter().filter(|own| game.is_modded(own.0));
+        let its = own.pixels.iter().filter(|own| game.is_modded(own.0) || !game.is_modded(cfg));
         let its =
             its.filter_map(|(name, one)| Some((name.clone(), Among::new(*one, all.clone())?)));
         Some(Shaped { measures: measures.collect(), pixels: its.collect() })
@@ -351,7 +385,12 @@ mod tests {
         let of = |own| Among::new(own, all.clone()).unwrap();
         assert_eq!(of(50.0).usual, [5.0, 50.0, 94.0]);
         assert_eq!(
-            [4.0, 5.0, 94.0, 95.0].map(|own| of(own).is_more()),
+            [4.0, 5.0, 94.0, 95.0].map(|own| of(own).is_more([1.0; 2])),
+            [Some(false), None, None, Some(true)]
+        );
+        // Five is the least of what is usual, 94 the most.
+        assert_eq!(
+            [3.9, 4.0, 188.0, 189.0].map(|own| of(own).is_more([1.25, 2.0])),
             [Some(false), None, None, Some(true)]
         );
         assert_eq!((of(95.0).less, of(95.0).more), (95, 4));

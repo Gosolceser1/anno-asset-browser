@@ -15,11 +15,17 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::game::Game;
 use crate::material::Material;
+use crate::style_kept::keeps;
 use crate::style_work::{Failed, each};
 
 /// So many of the game's pictures are the kin of one. Our own choice: of chance alone one of twenty
 /// lies outside of what forty others have.
 const KIN: usize = 40;
+/// What lies outside by less than this part of the way from the middle of the kin to that end does
+/// not stand out. Our own choice, by the games' own buildings (`the_games_own_are_judged`).
+const CLEAR: f64 = 0.1;
+/// The same for the strength of normals, as a factor.
+const STEEP: f64 = 1.5;
 /// A picture is looked at with so many pixels a side at most.
 pub const SIDE: u32 = 128;
 /// Hues are sorted into so many parts of the circle, and one more for grey.
@@ -38,6 +44,9 @@ pub type Unpack<'a> = &'a (dyn Fn(&[u8]) -> Option<(usize, Vec<[u8; 4]>)> + Sync
 
 pub const MEASURES: [&str; 6] =
     ["brightness", "contrast", "strength of colour", "shine", "metal", "strength of its normals"];
+/// That of `MEASURES` which is only told. Whether a thing is of metal cannot be seen by its hues: the
+/// games' own lamps and glasses stood out in every second building.
+pub const TOLD: usize = 4;
 /// The first of them are of the picture of colours itself.
 const OF_COLOUR: usize = 3;
 
@@ -51,6 +60,7 @@ pub struct Paint {
     /// `cGlossinessFactor` in parts of 1000; None: it could not be read.
     pub gloss: Option<i64>,
 }
+keeps!(Paint { effect, diffuse, normal, metallic, gloss });
 
 impl Paint {
     /// None: the material has no picture of colours.
@@ -68,11 +78,12 @@ impl Paint {
 /// What the other two pictures say as means, from 0 to 1: the alpha, the red, and how far a normal
 /// leans, which is the length of its red and green as `2 v - 1`.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Means {
+pub(crate) struct Means {
     alpha: f64,
     red: f64,
     lean: f64,
 }
+keeps!(Means { alpha, red, lean });
 
 impl Means {
     fn of(pixels: &[[u8; 4]]) -> Self {
@@ -96,6 +107,13 @@ pub struct Look {
     /// What makes it like another.
     kin: Vec<f64>,
 }
+keeps!(Look { own, kin });
+
+/// What a picture says: its look, None where it is too small, and its means.
+pub(crate) type Seen = (Option<Look>, Means);
+
+/// The pictures of a game that were looked at, and the `alarms` of those that were compared.
+pub(crate) type Kept = (Vec<(String, Seen)>, Vec<(Vec<Paint>, [usize; 6])>);
 
 /// CIE L*, a*, b* of a stored colour: sRGB, white D65.
 fn lab(pixel: [u8; 4]) -> [f64; 3] {
@@ -186,6 +204,8 @@ impl Look {
 /// A measure of a picture and of its kin.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Judged {
+    /// Its place in `MEASURES`.
+    pub measure: usize,
     pub own: f64,
     /// The least, the middle and the most of its kin.
     pub kin: [f64; 3],
@@ -194,8 +214,9 @@ pub struct Judged {
 }
 
 impl Judged {
-    pub fn is_outside(&self) -> bool {
-        self.own < self.kin[0] || self.own > self.kin[2]
+    /// Some(false): it stands out with too little; Some(true): with too much.
+    pub fn is_more(&self) -> Option<bool> {
+        is_more(self.measure, self.own, self.kin)
     }
 }
 
@@ -232,36 +253,82 @@ fn ends(kin: &[usize], all: &[(String, Look)]) -> [Option<[f64; 3]>; 6] {
     })
 }
 
-/// How many of *all* lie outside of their own kin, by measure.
+/// Whether *own* lies clearly outside of its kin, and on which side.
+fn is_more(measure: usize, own: f64, [least, middle, most]: [f64; 3]) -> Option<bool> {
+    if measure == OF_COLOUR + 2 {
+        // Half as strong is half as steep: that is a matter of how many times.
+        return if own * STEEP < least {
+            Some(false)
+        } else {
+            (own > most * STEEP).then_some(true)
+        };
+    }
+    if own < least - (middle - least) * CLEAR {
+        return Some(false);
+    }
+    (own > most + (most - middle) * CLEAR).then_some(true)
+}
+
+/// How many of *all* stand out among their own kin, by measure.
 fn alarms(all: &[(String, Look)]) -> [usize; 6] {
     let mut found = [0; 6];
     for (at, (_, own)) in all.iter().enumerate() {
         let ends = ends(&kin(own, all, Some(at)), all);
         for measure in 0..found.len() {
-            let (Some([least, _, most]), Some(own)) = (ends[measure], own.own[measure]) else {
-                continue;
-            };
-            found[measure] += usize::from(!(least..=most).contains(&own));
+            let (Some(ends), Some(own)) = (ends[measure], own.own[measure]) else { continue };
+            found[measure] += usize::from(is_more(measure, own, ends).is_some());
         }
     }
     found
 }
 
-/// What was read of pictures, each once.
+/// How a material looks; None: its picture of colours could not be read.
+fn look(known: &HashMap<String, Option<Seen>>, own: &Paint) -> Option<(String, Look)> {
+    let (look, _) = known.get(&own.diffuse)?.as_ref()?;
+    let mut look = look.clone()?;
+    let means = |own: &Option<String>| Some(known.get(own.as_ref()?)?.as_ref()?.1);
+    if let Some(normal) = means(&own.normal) {
+        let shine = own.gloss.map(|own| normal.alpha * own as f64 / 1000.0);
+        look.own[OF_COLOUR] = shine.map(|own| own.clamp(0.0, 1.0) * 100.0);
+        look.own[OF_COLOUR + 2] = Some(normal.lean * 100.0);
+    }
+    look.own[OF_COLOUR + 1] = means(&own.metallic).map(|own| own.red * 100.0);
+    Some((own.diffuse.clone(), look))
+}
+
+/// What was read of the pictures of a game, each once.
 pub struct Looks<'a> {
+    game: &'a Game,
     unpack: Unpack<'a>,
-    known: HashMap<String, Option<(Option<Look>, Means)>>,
-    /// The game's pictures that were compared last with each effect, and their `alarms`.
+    known: HashMap<String, Option<Seen>>,
+    /// The pictures that were compared last with each effect, and their `alarms`.
     alarms: HashMap<Vec<Paint>, [usize; 6]>,
     pub(crate) failed: Failed,
 }
 
 impl<'a> Looks<'a> {
-    pub fn new(unpack: Unpack<'a>) -> Self {
-        Self { unpack, known: HashMap::new(), alarms: HashMap::new(), failed: Failed::new() }
+    /// *kept*: what was seen of the same game before.
+    pub(crate) fn new(game: &'a Game, unpack: Unpack<'a>, (seen, alarms): Kept) -> Self {
+        let known = seen.into_iter().map(|(name, own)| (name, Some(own))).collect();
+        let alarms = alarms.into_iter().collect();
+        Self { game, unpack, known, alarms, failed: Failed::new() }
     }
 
-    fn reads<'b>(&mut self, all: impl Iterator<Item = &'b String>, game: &Game) {
+    pub(crate) fn count(&self) -> usize {
+        self.known.values().flatten().count() + self.alarms.len()
+    }
+
+    pub(crate) fn kept(&self) -> Kept {
+        let all = self.known.iter();
+        let seen = all.filter_map(|(name, own)| Some((name.clone(), own.clone()?))).collect();
+        (seen, self.alarms.iter().map(|(all, own)| (all.clone(), *own)).collect())
+    }
+
+    fn reads<'b>(&mut self, all: impl Iterator<Item = &'b Paint>) {
+        let game = self.game;
+        let all = all.flat_map(|own| {
+            [Some(&own.diffuse), own.normal.as_ref(), own.metallic.as_ref()].into_iter().flatten()
+        });
         let left: BTreeSet<&String> = all.filter(|own| !self.known.contains_key(*own)).collect();
         let of = |own: &str| {
             let (across, pixels) = game.bytes(own).ok().and_then(|own| (self.unpack)(&own))?;
@@ -272,20 +339,6 @@ impl<'a> Looks<'a> {
         self.known.extend(found);
     }
 
-    /// How a material looks; None: its picture of colours could not be read.
-    fn look(&self, own: &Paint) -> Option<(String, Look)> {
-        let (look, _) = self.known.get(&own.diffuse)?.as_ref()?;
-        let mut look = look.clone()?;
-        let means = |own: &Option<String>| Some(self.known.get(own.as_ref()?)?.as_ref()?.1);
-        if let Some(normal) = means(&own.normal) {
-            let shine = own.gloss.map(|own| normal.alpha * own as f64 / 1000.0);
-            look.own[OF_COLOUR] = shine.map(|own| own.clamp(0.0, 1.0) * 100.0);
-            look.own[OF_COLOUR + 2] = Some(normal.lean * 100.0);
-        }
-        look.own[OF_COLOUR + 1] = means(&own.metallic).map(|own| own.red * 100.0);
-        Some((own.diffuse.clone(), look))
-    }
-
     /// The *own* materials of a mod beside *others*, those of the game: only those of the same
     /// shader are compared. Then the pictures of the mod that are not compared, each
     /// with why.
@@ -293,31 +346,30 @@ impl<'a> Looks<'a> {
         &mut self,
         own: &BTreeSet<Paint>,
         others: &BTreeSet<Paint>,
-        game: &Game,
+        games: &mut Looks,
     ) -> (Vec<Painted>, Vec<(String, &'static str)>) {
         let mut left_out = Vec::new();
         if own.is_empty() {
             return (Vec::new(), left_out);
         }
-        let files = own.iter().chain(others).flat_map(|own| {
-            [Some(&own.diffuse), own.normal.as_ref(), own.metallic.as_ref()].into_iter().flatten()
-        });
-        self.reads(files, game);
+        self.reads(own.iter());
+        games.reads(others.iter());
         let mut found = Vec::new();
         let effects: BTreeSet<&String> = own.iter().map(|own| &own.effect).collect();
         for effect in effects {
-            let of = |all: &BTreeSet<Paint>| -> Vec<(Paint, (String, Look))> {
+            let of = |all: &BTreeSet<Paint>, by: &Looks| -> Vec<(Paint, (String, Look))> {
                 // One picture of colours counts once, with the first of its materials.
                 let mut known = HashSet::new();
                 let all = all.iter().filter(|own| own.effect == *effect);
                 all.filter(|own| known.insert(&own.diffuse))
-                    .filter_map(|own| Some((own.clone(), self.look(own)?)))
+                    .filter_map(|own| Some((own.clone(), look(&by.known, own)?)))
                     .collect()
             };
-            let unread = own.iter().filter(|own| own.effect == *effect && self.look(own).is_none());
+            let unread =
+                own.iter().filter(|own| own.effect == *effect && look(&self.known, own).is_none());
             let unread: BTreeSet<&String> = unread.map(|own| &own.diffuse).collect();
             left_out.extend(unread.into_iter().map(|own| (own.clone(), "it cannot be read")));
-            let (own, all) = (of(own), of(others));
+            let (own, all) = (of(own, self), of(others, games));
             let own: Vec<_> = own.into_iter().map(|own| own.1).collect();
             let (names, all): (Vec<Paint>, Vec<_>) = all.into_iter().unzip();
             if all.len() <= KIN {
@@ -328,7 +380,7 @@ impl<'a> Looks<'a> {
             if own.is_empty() {
                 continue;
             }
-            let alarms = *self.alarms.entry(names).or_insert_with(|| alarms(&all));
+            let alarms = *games.alarms.entry(names).or_insert_with(|| alarms(&all));
             for (file, look) in own {
                 let ends = ends(&kin(&look, &all, None), &all);
                 let far = |one: &&(String, Look)| look.away_in_all(&one.1);
@@ -337,11 +389,16 @@ impl<'a> Looks<'a> {
                     file,
                     effect: effect.clone(),
                     measures: std::array::from_fn(|at| {
-                        Some(Judged { own: look.own[at]?, kin: ends[at]?, alarms: alarms[at] })
+                        Some(Judged {
+                            measure: at,
+                            own: look.own[at]?,
+                            kin: ends[at]?,
+                            alarms: alarms[at],
+                        })
                     }),
                     nearest: first.map(|own| own.0.clone()).unwrap_or_default(),
                     of: all.len(),
-                    scales_gloss: game.shaders().scales_gloss(effect),
+                    scales_gloss: self.game.shaders().scales_gloss(effect),
                 });
             }
         }
@@ -383,10 +440,10 @@ mod tests {
         let normal = Means::of(&[[128, 128, 0, 0], [255, 128, 0, 255]]);
         assert!((normal.alpha - 0.5).abs() < 1e-6 && (normal.lean - 0.5).abs() < 0.01);
         let metal = Means::of(&[[255, 0, 0, 0], [0; 4], [0; 4], [0; 4]]);
-        let mut looks = Looks::new(&|_| None);
+        let mut looks = HashMap::new();
         let red = plain([255, 0, 0], [255, 0, 0], 1);
         let known = [("d", (Some(red), metal)), ("n", (None, normal)), ("m", (None, metal))];
-        looks.known.extend(known.map(|(name, own)| (name.to_string(), Some(own))));
+        looks.extend(known.map(|(name, own)| (name.to_string(), Some(own))));
         let mut paint = Paint {
             effect: "x.fx".into(),
             diffuse: "d".into(),
@@ -394,12 +451,12 @@ mod tests {
             metallic: Some("m".into()),
             gloss: Some(500),
         };
-        let own = looks.look(&paint).unwrap().1.own;
+        let own = look(&looks, &paint).unwrap().1.own;
         assert!((own[3].unwrap() - 25.0).abs() < 1e-6 && (own[4].unwrap() - 25.0).abs() < 1e-6);
         assert!((own[5].unwrap() - 50.0).abs() < 1.0);
         paint.gloss = None;
         paint.metallic = None;
-        let own = looks.look(&paint).unwrap().1.own;
+        let own = look(&looks, &paint).unwrap().1.own;
         assert!(own[3].is_none() && own[4].is_none() && own[5].is_some());
     }
 

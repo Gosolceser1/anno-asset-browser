@@ -10,6 +10,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::catalogue::{Catalogue, Rank, Thing};
+use crate::cores::shared;
 use crate::extract::{Said, said};
 use crate::footprints::Ground;
 use crate::game::Game;
@@ -40,7 +41,7 @@ fn ground(cfg: &str, game: &Game) -> Option<([usize; 2], usize)> {
 
 struct One<'a> {
     thing: &'a Thing,
-    cfg: &'a str,
+    cfg: String,
     regions: Vec<String>,
     sides: [usize; 2],
     tiles: usize,
@@ -78,100 +79,120 @@ pub fn neighbours(
     cfg: &str,
     many: usize,
 ) -> Result<Vec<Near>, String> {
-    among(game, catalogue, regions, cfg, many, true)
+    Town::new(game, catalogue, regions).among(cfg, many, true)
 }
 
-/// The same, and of every kind where not *is_same_kind*.
-pub fn among(
-    game: &Game,
-    catalogue: &Catalogue,
-    regions: &dyn Fn(i64) -> Vec<String>,
-    cfg: &str,
-    many: usize,
-    is_same_kind: bool,
-) -> Result<Vec<Near>, String> {
-    let of_mods: HashSet<&str> =
-        game.mods().iter().flat_map(|own| &own.files).map(|own| own.name.as_str()).collect();
-    let web: Said = said(game);
-    let own_files = web.reached(cfg);
-    let of = |thing: &'_ Thing| -> Vec<String> {
-        let mut all: Vec<String> = thing.guids.iter().flat_map(|own| regions(*own)).collect();
-        all.sort();
-        all.dedup();
-        all
-    };
-    let all: Vec<One> = catalogue
-        .things
-        .iter()
-        .filter(|own| own.rank != Rank::Other)
-        .filter_map(|thing| {
-            let own = thing.files.iter().find(|own| own.ends_with(".cfg"))?;
-            if own == cfg || of_mods.contains(own.as_str()) {
-                return None;
-            }
-            let (sides, tiles) = ground(own, game)?;
-            let files = web.reached(own);
-            Some(One { thing, cfg: own, regions: of(thing), sides, tiles, files })
-        })
-        .collect();
-    if all.is_empty() {
-        return Err("the game has no buildings to compare it with".into());
+fn regions_of(thing: &Thing, regions: &dyn Fn(i64) -> Vec<String>) -> Vec<String> {
+    let mut all: Vec<String> = thing.guids.iter().flat_map(|own| regions(*own)).collect();
+    all.sort();
+    all.dedup();
+    all
+}
+
+/// All buildings of the game, read once for many questions.
+pub struct Town<'a> {
+    game: &'a Game,
+    catalogue: &'a Catalogue,
+    regions: &'a dyn Fn(i64) -> Vec<String>,
+    web: Said,
+    all: Vec<One<'a>>,
+}
+
+impl<'a> Town<'a> {
+    pub fn new(
+        game: &'a Game,
+        catalogue: &'a Catalogue,
+        regions: &'a dyn Fn(i64) -> Vec<String>,
+    ) -> Self {
+        let of_mods: HashSet<&str> =
+            game.mods().iter().flat_map(|own| &own.files).map(|own| own.name.as_str()).collect();
+        let web: Said = said(game);
+        let things = catalogue.things.iter().filter(|own| own.rank != Rank::Other);
+        let things: Vec<(&Thing, &String)> = things
+            .filter_map(|own| Some((own, own.files.iter().find(|own| own.ends_with(".cfg"))?)))
+            .filter(|own| !of_mods.contains(own.1.as_str()))
+            .collect();
+        let found = shared(things.len(), |at| {
+            let cfg = things[at].1;
+            Some((ground(cfg, game)?, web.reached(cfg)))
+        });
+        let all = things.iter().zip(found).filter_map(|((thing, cfg), found)| {
+            let ((sides, tiles), files) = found?;
+            let regions = regions_of(thing, regions);
+            Some(One { thing, cfg: (*cfg).clone(), regions, sides, tiles, files })
+        });
+        let all = all.collect();
+        Self { game, catalogue, regions, web, all }
     }
-    let mut users: HashMap<u32, u32> = HashMap::new();
-    all.iter().flat_map(|own| &own.files).for_each(|own| *users.entry(*own).or_default() += 1);
-    let count = all.len() as f64;
-    let loud = |file: u32| (count / f64::from(users.get(&file).copied().unwrap_or(1))).ln();
-    let its = ground(cfg, game);
-    let mut near: Vec<(f64, usize, &One)> = all
-        .iter()
-        .map(|own| {
-            let (shared, count) = common(&own_files, &own.files, &loud);
-            let size =
-                its.map_or(1.0, |its| its.1.min(own.tiles) as f64 / its.1.max(own.tiles) as f64);
-            (shared * size, count, own)
-        })
-        .collect();
-    near.sort_by(|one, other| other.0.total_cmp(&one.0).then(one.2.cfg.cmp(other.2.cfg)));
-    let known = catalogue.things.iter().find(|own| own.files.iter().any(|own| own == cfg));
-    let known = known.filter(|own| own.rank != Rank::Other);
-    let first = || near.iter().take(VOTES).filter(|own| own.0 > 0.0);
-    let kind = known.map(|own| own.group.as_str());
-    let kind = kind.or_else(|| most(first().map(|own| (own.2.thing.group.as_str(), own.0))));
-    let kind = kind.ok_or(
-        "it is in no list of the game, and names nothing that a building of the game names",
-    )?;
-    let its_regions = known.map(of).filter(|own| !own.is_empty()).unwrap_or_else(|| {
-        let same = first().filter(|own| own.2.thing.group == kind);
-        let votes = same.flat_map(|own| own.2.regions.iter().map(|name| (name.as_str(), own.0)));
-        most(votes).map(String::from).into_iter().collect()
-    });
-    let is_there = |own: &One| {
-        own.regions.is_empty() && its_regions.is_empty()
-            || own.regions.iter().any(|own| its_regions.contains(own))
-    };
-    let fits =
-        near.iter().filter(|own| (!is_same_kind || own.2.thing.group == kind) && is_there(own.2));
-    let guess = if known.is_some() { "" } else { "; the kind is guessed from such files" };
-    let found: Vec<Near> = fits
-        .take(many)
-        .map(|(_, count, own)| Near {
-            cfg: own.cfg.into(),
-            name: own.thing.name.clone(),
-            guid: own.thing.guids.first().copied().unwrap_or_default(),
-            why: format!(
-                "{}{}, {} x {} tiles, {count} files in common{guess}",
-                own.regions.iter().map(|own| format!("{own}, ")).collect::<String>(),
-                own.thing.group,
-                own.sides[0],
-                own.sides[1],
-            ),
-        })
-        .collect();
-    if found.is_empty() {
-        let place = its_regions.join(" and ");
-        return Err(format!("the game has no other building of the kind {kind} in {place}"));
+
+    /// The *many* nearest to *cfg*; of every kind where not *is_same_kind*.
+    pub fn among(&self, cfg: &str, many: usize, is_same_kind: bool) -> Result<Vec<Near>, String> {
+        let (game, catalogue) = (self.game, self.catalogue);
+        let own_files = self.web.reached(cfg);
+        let of = |thing: &Thing| regions_of(thing, self.regions);
+        let all: Vec<&One> = self.all.iter().filter(|own| own.cfg != cfg).collect();
+        if all.is_empty() {
+            return Err("the game has no buildings to compare it with".into());
+        }
+        let mut users: HashMap<u32, u32> = HashMap::new();
+        all.iter().flat_map(|own| &own.files).for_each(|own| *users.entry(*own).or_default() += 1);
+        let count = all.len() as f64;
+        let loud = |file: u32| (count / f64::from(users.get(&file).copied().unwrap_or(1))).ln();
+        let its = ground(cfg, game);
+        let mut near: Vec<(f64, usize, &One)> = all
+            .iter()
+            .map(|own| {
+                let own: &One = own;
+                let (shared, count) = common(&own_files, &own.files, &loud);
+                let size = its
+                    .map_or(1.0, |its| its.1.min(own.tiles) as f64 / its.1.max(own.tiles) as f64);
+                (shared * size, count, own)
+            })
+            .collect();
+        near.sort_by(|one, other| other.0.total_cmp(&one.0).then(one.2.cfg.cmp(&other.2.cfg)));
+        let known = catalogue.things.iter().find(|own| own.files.iter().any(|own| own == cfg));
+        let known = known.filter(|own| own.rank != Rank::Other);
+        let first = || near.iter().take(VOTES).filter(|own| own.0 > 0.0);
+        let kind = known.map(|own| own.group.as_str());
+        let kind = kind.or_else(|| most(first().map(|own| (own.2.thing.group.as_str(), own.0))));
+        let kind = kind.ok_or(
+            "it is in no list of the game, and names nothing that a building of the game names",
+        )?;
+        let its_regions = known.map(of).filter(|own| !own.is_empty()).unwrap_or_else(|| {
+            let same = first().filter(|own| own.2.thing.group == kind);
+            let votes =
+                same.flat_map(|own| own.2.regions.iter().map(|name| (name.as_str(), own.0)));
+            most(votes).map(String::from).into_iter().collect()
+        });
+        let is_there = |own: &One| {
+            own.regions.is_empty() && its_regions.is_empty()
+                || own.regions.iter().any(|own| its_regions.contains(own))
+        };
+        let fits = near
+            .iter()
+            .filter(|own| (!is_same_kind || own.2.thing.group == kind) && is_there(own.2));
+        let guess = if known.is_some() { "" } else { "; the kind is guessed from such files" };
+        let found: Vec<Near> = fits
+            .take(many)
+            .map(|(_, count, own)| Near {
+                cfg: own.cfg.clone(),
+                name: own.thing.name.clone(),
+                guid: own.thing.guids.first().copied().unwrap_or_default(),
+                why: format!(
+                    "{}{}, {} x {} tiles, {count} files in common{guess}",
+                    own.regions.iter().map(|own| format!("{own}, ")).collect::<String>(),
+                    own.thing.group,
+                    own.sides[0],
+                    own.sides[1],
+                ),
+            })
+            .collect();
+        if found.is_empty() {
+            let place = its_regions.join(" and ");
+            return Err(format!("the game has no other building of the kind {kind} in {place}"));
+        }
+        Ok(found)
     }
-    Ok(found)
 }
 
 #[cfg(test)]
