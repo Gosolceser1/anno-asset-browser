@@ -2429,3 +2429,103 @@ Sender `0x1437632c0`: when Dirty, builds numeric ID `0x1547fdb80(&cur)` (`0x1437
 ### 7. Checks run
 `both about` GiantDromedar/185932/giant_dromedary_01/AppearSequence/CitylifeDefaultIdle/ResidentCamInteraction/AutoTrigger/SpawnCFGOnTrigger/74497/0x1427de830/0x1429fc290/0x1429fc3d0/0x1436392d0/0x143c91e40/0x14375e900/0x14566b0f8/0x1456d3190/0x1456d3348; `short`/`callers`/`refs`/`bytes`/`code` on all addresses in table; extracted assets.xml/properties.xml/templates.xml/datasets.xml/giant_dromedary_01.cfg/dromedary_01.cfg and read exact tags/lines; pattern searches property 430. Parent raw-verified 0x143c91e40, 0x14375d999, 0x144979c8a, 0x14375e2b0, 0x143add13b, 0x143c91fa8. No repo/plan/mail/docs edit, no Binary Ninja, no game run, no PowerShell exe byte scanning; scratch job193/job193_own deleted.
 
+## Job 194
+
+**Anno 1800 and Anno 117, each in its own exe: how many voices of one sound may play, and which is dropped.**
+Researched 2026-12-29, installed `Anno1800.exe` (`0x1449..`/`0x144a..`) and `Anno117.exe` (below `0x1478ed000`
+only), shipped banks; viewer code read-only. No repo file edited.
+
+### Shared shape (not shared rules; each proven in its own exe)
+
+Each bank node (Sound, containers, Actor-Mixer, Layer, Switch; buses separately) carries Wwise `AdvSettings` in its
+`NodeBaseParams`, 6 bytes after positioning + AuxParams: byte 0 flags, byte 1 `eVirtualQueueBehavior`, u16
+`u16MaxNumInstance` taken `& 0x3ff` (0 = no limit), byte 3 below-threshold behavior, byte 4 HDR flags. Exe readers:
+1800 `0x144a15270` (nodes) / `0x144a2afc0` (buses), stored at `+0xba` low 10 bits; 117 `0x14507c110` (nodes) /
+`0x144fe9380` (buses), stored at `+0xc2` low 10 bits. Byte 0 bits in both: bit0 `bKillNewest`, bit1
+`bUseVirtualBehavior`, bit2 `bIsGlobalLimit` (1 = one limit for all game objects; 0 = limit per game object id),
+bit3 `bIsMaxNumInstIgnoreParent` (ignore parent max instances), bit4 virtual-voice option override. Byte 2
+below-threshold behavior: 0 ContinueToPlay, 1 KillVoice, 2 SetAsVirtualVoice, 3 KillIfOneShotElseVirtual (resolved at
+runtime via `node.vt69`). 1800 `bank.rs::place` skips these 6 bytes inside `skip(10)`; viewer `bank_135/172::PROPS`
+drop props Priority/Offset too.
+
+**Limits and counts.**
+- 1800 per-node limit getter `0x1449fed40`: `w[node+0xba]&0x3ff`, or if curve-mask `q[node+0x38]` bit 16 is set and the
+  static value is non-zero, `trunc(curve eval 0x1449c8e40(manager, node+0x30, 16, ctx))`. Runtime setter `0x144a13130`
+  (vtable slot 53) updates `+0xba` and live groups.
+- 117 per-node limit getter `0x145035b00`: `w[node+0xc2]&0x3ff`, or if `q[node+0x48]!=0`, `(q[q[node+0x48]]>>53)&1`,
+  static non-zero and a curve record at `node+0x38` (count `+0x40`) has id `53 (0x35 MaxNumInstances)`,
+  `trunc(eval(curve,ctx))` (eval helper `0x156046e40` above boundary).
+- 1800 limit check node vtable slot 35 `0x144a14cc0`: if request flag, `0x1449ffd00`; calls per-key `0x144a00340`
+  when node state `q[node+0x88]` `+0xa0 bit0` is 0, else global `0x144a00510`; recurses `q[node+0x98]` and
+  `q[node+0x90]` (parent container / output bus) so limits apply along the whole chain; `b[arg2+0x1c]` (ignore-parent
+  flag from `node+0xbe bit2`) stops the recursion. Per-key map at `state+0x00` keyed by game object id `q[request+8]`,
+  entry `E`: limit `w[E+0x58]`, counters `w[E+0x70] - w[request+0x1a] - w[E+0x72]`; global group words
+  `state+0x90/+0x92`. Allowed without eviction if `count < limit`; if `limit == 0` always allowed.
+- 117 limit check vtable slot 36 `0x14507bd20`: skips parent if request `+0x18` set, recurses `q[node+0x70]`,
+  `q[node+0x68]`. State `q[node+0x60]` made by `0x145034e70`; `+0xd8 bit0` from flags bit3. Per-key path
+  `0x145037cf0` (key `q[request]`, map `state+0x10/+0x18`, limit `w[E+0x80]`, counters `w[E+0x98]-w[E+0x9a]-req+0x16`),
+  global path `0x145037ee0` (limit `0x145035b00(node,0)`, counters `O+0xb8 - O+0xba`). Over the limit both call
+  `0x15617dcc0` (above `0x1478ed000`, UNKNOWN).
+- Global voices (STMG): 1800 `1355168291.bnk`: quietest -50.0 dB, **max voices 512**, max dangerous virtual voices
+  1000. 117 `1355168291.bnk`: filter 1, quietest -60.0 dB, **max voices 120**, max dangerous virtual voices 1000,
+  hsf 0.0. 1800 compares `live = i[0x1462b84f8] - i[0x1462b84ec]` with `w[0x1462b8598]` in `0x1449f9b60` /
+  `0x1449fa720` and steals from global voice list `[0x1462b8588]`/`[0x1462b8590]`; setter `0x1449ef1e0` writes
+  `[0x1462b8598]` (link from STMG loader's external `0x159808d30` INFERRED). 117 where 120 is enforced is UNKNOWN
+  (protected).
+
+**Priority formulas (whole).**
+- **1800** (`0x1449ff220` + `0x1449fa8d0`): `node*` = nearest up `q[node+0x90]` with `node+0xb0 bit0` set, else root.
+  `base = (prop 7 `Priority` from node*+0xa8 props else 50.0 [0x145e5ccec]) + (sum state-bundle values of property
+  id 17 over active states [0x1449fc420]) + (curve bit 17 value [0x1449c8e40(manager,node*+0x30,17,ctx)]).
+  offset = node*+0xbc bit5 ? (prop 8 `PriorityDistanceOffset` else -10.0 [0x145e5ccf0]) : 0.0.
+  p = clamp(base, 0, 100). If node*.vt32 (`0x1449fedc0`; nearest ancestor with `node+0xb0&0x20000FFE!=0` or root,
+  prop id 70 `Attenuation`, reads a distance from attenuation record use byte +0xd8 curve/point list) returns true:
+  maxDist = that distance * f[firstEmitter+0x50]; if offset != 0 and emitters exist: d = min over listeners
+  (0x144a57a80(ctx) -> listener J 0x144a30780(L)) and emitter points (q[firstEmitter+0x20]+(5k+3)*8, count
+  w[firstEmitter+0x38]) of sqrt(dx²+dy²+dz²)/f[J+0x84] (0x144a5cc10, init 1e10);
+  scaled = (d < maxDist) ? d/maxDist*offset : offset; priority = clamp(p+scaled, 0, 100); else priority = p.
+- **117** (`0x145036440` + `0x1450341a0`): `node*` = nearest up `q[node+0x70]` while `q[node+0x88]` bit6 clear.
+  `base = (prop 6 `Priority` from node*+0x80 props else 50.0) + sum curve records at node*+0x38 (count +0x40) with
+  drive id 6 evaluated + sum active state groups whose state table has u16 prop id 6 (values keyed by RTPC/group id,
+  replaced per key then summed; accumulator `0x14503b3b0`). offset = node*+0xc4 bit4 ? (prop id 0x39
+  `PriorityDistanceOffset` else -10.0 [0x146baa5c4]) : 0.0. p = clamp(base, 0, 100). If node.vt34 (`0x145035be0` jmp
+  `0x15621fa50`, above boundary, UNKNOWN) returns true: D = f[emitterCtx+0x78]*f[arg4]; if offset != 0: d =
+  min over listeners/emitter points of Euclidean distance/f[listener+0x90] (`0x14500ca70`, listener list from
+  protected `0x15628fae0`); scaled = (d < D) ? d/D*offset : offset; priority = clamp(p+scaled, 0, 100); else p.
+
+**What happens at the limit (1800, PROVEN).** `0x1449f97d0` scans the group's voice vector kept sorted by `0x144a006a0`
+(descending by `f[voice+0x2b0]`, then `+0x2b4`, then `+0x2b8`; equal-priority tie order reversed by `bKillNewest`).
+It skips voices with `+0x2a5&1`, `+0x199&1`, `+0x2a6&6` set or priority > new priority `f[request]`; with
+`bUseVirtualBehavior` bit1 it also consults below-threshold state via `0x1449f6750`. The last eligible in the sorted
+vector wins: **lowest priority**; equal lowest priority: `bKillNewest=0` → **oldest** killed, `bKillNewest=1` →
+**newest** killed, and equal priority with the new voice rejects the new one when `bKillNewest=1`. If a victim exists
+and new priority > victim (or == with `bKillNewest=0`), `0x1449f6ba0` kills/stops it (skipped when bit1 virtual
+behavior and victim state 2 SetAsVirtualVoice); returns 1 (new plays). Otherwise returns 80 (new becomes virtual; caller
+sets `voice+0x199` bit0 and continues if allowed) when bit1 set, else 2 (new discarded / not played). Global cap over
+`[0x1462b8598]` uses the same priority/list/`0x1449f6ba0`. **For Anno 117 the victim choice is in `0x15617dcc0`, above
+`0x1478ed000` → UNKNOWN**; only the call-site arguments (limit, new priority `f[request+0x10]`, key, flags
+`node+0xc4` bits 0/1) are proven.
+
+**Shipped data 2026-12-29.** 1800: 490 nodes with AdvSettings maxinst != 0 (Random 216, Actor-Mixer 201, Layer 44,
+Sound 27, Switch 2); 23/216 Init buses with maxinst 2–6; props Priority 0x07 2,180 objects, PriorityDistanceOffset
+0x08 209 objects; flags bit counts bit0 14, bit1 373, bit2 387, bit3 82, bit4 11; Loop default table value 1.
+117: 842 nodes maxinst != 0 (Sound 369, Random 304, Layer 129, Actor-Mixer 27, Switch 13); 114 Init buses all 0;
+props Priority 0x06 297, Offset 0x39 1,094, MaxNumInstances 0x35 0; flags bits bit0 13, bit1 653, bit2 317,
+bit3 104, bit4 41. Trigger-rate + endless-child pairs with viewer `is_endless` rule: **1800 28 pairs / 19
+containers** (old note's 33 not reproduced); **117 4 pairs / 4 containers**. Direct loop0 child predicates give
+513/580 (1800) and 80/98 (117).
+
+**Viewer (`rust/sound`, read-only).** `bank_135.rs:15-32`, `bank_172.rs:21-38` omit Priority/Offset/limit props;
+`bank.rs:124-151` consumes/drops unknown ids; `bank.rs:638-660` consumes and discards all 6 AdvSettings bytes inside
+`skip(10)`; `bank.rs:525-559` skips STMG max voices (1800 `behind=4`, 117 `skip(8)`); `tree.rs:58-77,416-490` have no
+priority/limit; `timeline.rs:285-288` returns early in rate mode for an endless child (holds one copy), and no voice
+cap or victim selection exists (`limiter.rs` is the viewer's own output limiter). Missing: read/store Priority and
+Offset props, AdvSettings, STMG max voices; enforce per-node/per-game-object/global limits along the parent/bus chain
+with priority + `bKillNewest`/`bUseVirtualBehavior` victim rules; let trigger-rate containers start new copies and
+let limits drop them.
+
+**UNKNOWN:** all 117 code at/above `0x1478ed000` (victim selection `0x15617dcc0`, entry creation `0x15620d6a0`,
+attenuation distance `0x15621fa50`, listener context `0x15628fae0`, STMG setters `0x155..`, curve eval `0x156046e40`);
+where 117 compares global max voices 120; 1800 external STMG setters `0x15980...`; precise name/field layout of the
+attenuation distance read at `0x1449fedc0`.
+

@@ -422,7 +422,7 @@ open that our program needs, by owner; the place in brackets has the facts. The 
 
 **Sound** (`sound.md`, Open issues)
 - [?] Anno 117: what an event sets before it plays (actions 0x1901): a small and a large building sound like a medium one. The code lies where the user has not said that it may be read.
-- [ ] Both games: voice limits (33 pairs in Anno 1800), echo sends, more than two loudspeakers, the actions that play nothing.
+- [ ] Both games: voice limits (33 pairs in Anno 1800), echo sends, more than two loudspeakers, the actions that play nothing. **[Job 194, 2026-12-29: voice limits decoded for 1800 (AdvSettings maxinst, per-key/global chain, priority formula `0x1449ff220`/`0x1449fa8d0`, victim 0x1449f97d0 lowest priority/oldest by bKillNewest, global 512) and 117 below boundary (limit +0xc2, priority 0x145036440/0x1450341a0, call 0x15617dcc0 protected); pairs recount 28/19 in 1800, 4/4 in 117 under viewer endless rule (old 33 not reproduced); echo sends/other items still open; see animation-and-feedback.md "Job 194".]**
 - [ ] Nothing was compared by ear beside the running game.
 
 **Animation** (`animation-and-feedback.md`)
