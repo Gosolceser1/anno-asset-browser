@@ -514,7 +514,7 @@ struct State {
     /// What the user has laid over a game.
     outside: RefCell<Option<outside::Outside>>,
     /// The last comparison of a mod with the style of the game.
-    style: Arc<Mutex<String>>,
+    style: RefCell<Arc<Mutex<String>>>,
     /// The picture that is seen was opened from that list.
     from_table: Cell<Option<What>>,
     /// What the object plays first that is opened now.
@@ -949,7 +949,7 @@ impl Desk {
             now: Cell::new(now),
             rests: Cell::new(false),
             rounds: Cell::new(false),
-            style: Arc::default(),
+            style: RefCell::default(),
             moves: Cell::new(false),
             finds: Cell::new(false),
             is_walking: Cell::new(false),
@@ -3529,6 +3529,7 @@ impl State {
                 }
             }
             Err(why) => {
+                self.rounds.set(false);
                 self.say(format!("{} cannot be shown: {why}", own.lead.name));
                 self.lay_out();
             }
