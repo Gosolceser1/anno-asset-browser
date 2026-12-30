@@ -48,6 +48,10 @@ Sections are in the order they were written; a later one can correct an earlier 
 - [The quay is ground (S8, 2026-12-28; decided by the main chat)](#the-quay-is-ground-s8-2026-12-28-decided-by-the-main-chat)
 - [What is left of a building smokes (S7, 2026-12-28)](#what-is-left-of-a-building-smokes-s7-2026-12-28)
 - [Nothing is a spectator, the new parts (S8, 2026-12-28)](#nothing-is-a-spectator-the-new-parts-s8-2026-12-28)
+- [Every show gives a sign soon after the click (S18, 2026-12-29)](#every-show-gives-a-sign-soon-after-the-click-s18-2026-12-29)
+- [The woodcutter at work (S19, 2026-12-29: what the files carry, and the walks of both games)](#the-woodcutter-at-work-s19-2026-12-29-what-the-files-carry-and-the-walks-of-both-games)
+- [A production chain as a scene and a show (S17, 2026-12-29: findings and plan; steps 1 to 4 built)](#a-production-chain-as-a-scene-and-a-show-s17-2026-12-29-findings-and-plan-steps-1-to-4-built)
+- [The building in hand of the build mode (S20, 2026-12-29)](#the-building-in-hand-of-the-build-mode-s20-2026-12-29)
 
 ## Open issues
 
