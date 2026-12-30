@@ -640,6 +640,11 @@ shipped `ghost.fx`, `functions.fxh` and `functions_lighting_base.fxh`).**
   times 255 with what is behind the point cut off (0.25 becomes 63). Kind 4 (allowed) takes the colour away: the object is drawn as it
   always is. The colour raises bit 31 of the draw flags, and `0x141caa610` (`0x141caaf09`) then draws `GhostSolid` and `GhostLines`
   **in the place of** the model: the red hologram.
+  All six states, read again 2026-12-29 (S20): `beat = sin((ms % 750 / 750 - 0.5) * 2 pi)` (`0x140b34015` to `0x140b34059`), `p = 0.75 -
+  (beat + 1) * 0.5 * 0.5`; 0 (1, 0.25, 0.25); 1 (p, p, p), a grey; 2 (1, p, p); 3 (1, t, t) with `t = (beat + 1) * 0.5 * 0.2 + 0.4`; 4 none;
+  5 (0.8, 1, 0.8); alpha 1 for all. The second argument of the function (`0x140b34010`) is the blueprint look: one places plans.
+  Our program: `rust/files/src/in_hand.rs` reads each number at its instruction (found again by its bytes), and the building on the mouse
+  of the build mode has that colour (`rust/app/src/picture/in_hand.rs`). NOT read: which test gives which state (jobs 166, 167).
 - *Its body* (`GhostSolid`): first the depth of all of it, without colour; then, where a point is as near,
   `edge = 1 - dot(way to the camera, normal)`; `rim = (edge^4 * 0.8 + 0.2) * (cloud * 0.05 + 0.03)`; `rgb = colour * 2`;
   `a = colour.a * rim * colour.a`; laid over with premultiplied alpha. `cloud = (sin(t + 2 x) / 2 + 1/2) * (sin(t + 1.17 y) / 2 + 1/2)`,

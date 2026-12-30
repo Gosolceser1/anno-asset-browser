@@ -1352,3 +1352,36 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
 4. Where a cart starts and stops at a building. *Seen:* it comes to the gate and not to the wall. (Answered, jobs 144 and 145: on the tile beside the wall that costs least to reach. Ours stand on such a tile, each on its own.)
 
 **Order:** step 1 needs only `Farm`'s list and can begin at once, without waiting for DeepSeek; 2 comes with it; 3 waits for `files`; 4 for 3.
+
+## The building in hand of the build mode (S20, 2026-12-29)
+
+What one is about to place is drawn as a second model in the same picture and goes with the mouse, tile by tile and turned.
+
+- **For the window** (all in `Scene`): `takes_in_hand(Some(model))` when one picks a building or its next look, `moves_hand(&stand, hold)`
+  whenever the tile, the turn or the answer of the test is another, `takes_in_hand(None)` when it is placed or let go. `stand` is the
+  `files::scene::Stand` that the scene gets when it is placed (its `cfg` is not looked at), so both stand at the same place.
+  `hold` is `planned::Hold`: `Free`, `State(0..=5)` (Anno 1800: what `0x140b33f20` answers) or `Plan` (Anno 1800: one places plans).
+  Until the test is decoded (jobs 166, 167) the window hands `Free` over and its card says that the rule is not decoded.
+- **Anno 1800, as the exe has it** (`0x140b33f90`, read again 2026-12-29; formulas in `files/src/in_hand.rs`): over a place where it may
+  stand the building has no colour and is drawn **as it always is**, not as a blueprint; the red hologram comes where it may not stand; two
+  states beat every 750 ms (a grey, not yellow, and a red); a light green one is for a place with a target. The blueprint look comes
+  only when one places plans (second argument of that function, bit 1 of `+0x29` of the mesh).
+- **Anno 117: CLOSE.** The game's blueprint as it stands there, whatever the state. How the game shows what is still on the mouse is not
+  decoded (job 173), and no colour is typed as the game's.
+- **How:** `app/src/picture/in_hand.rs`. All pieces get one `Pose` (way and turn about the middle), as in a show, so light, shadow on
+  itself, lamps and cloth are right at each place. The lines of a plan go by `u_plan_at` (`plan_lines.vert`).
+- **What is bound to the card once and for all pictures is changed over** (`picture/bound.rs`): the three lists of the lamps, the block that
+  says where the parts of the sun shadow lie, and the lamp shadow map of Anno 117. Without that the placed house had the shadow parts of
+  the one in hand (seen in the first pictures of 2026-12-29). Any further model in the same picture needs the same.
+- **Compared** (4K, no window, the placed house in the picture with one in hand against the same without): Anno 1800 by day with the looks
+  free, 0, 1, 5 and plan, and by night: no pixel differs; Anno 117 at 0, 90 and 180 degrees by day: largest difference 1 of 255, by night 4
+  (its glow reaches that far).
+  Not compared: two models that both have many lamps near each other; more than one object of each game.
+- **What it costs** (3840x2160, in a row, two runs measured alone, the same house again in hand): Anno 1800 2.8 to 3.4 ms without,
+  4.6 to 5.1 ms with it; Anno 117 6.0 to 6.7 ms without, 8.5 to 8.6 ms with it. When it is picked it comes to the card in 127 to 259 ms,
+  once, and the picture stands still for that long.
+- **By night the white blueprint of Anno 117 shines strongly** and gets the glow of the lens: the game's material as we read it, not checked
+  in the game (job 173).
+- **Not there, by name:** its shadow on what stands beside it and theirs on it; the light of its lamps on others and of theirs on it; its
+  smoke; the simpler meshes from far away (it is always drawn whole); while the light glides to another hour it keeps the old one until the end.
+- **To see it without a window:** `--hand <game> <cfg> <x> <z> <degrees> [free | 0..5 | plan]` beside `--model ... --check`.

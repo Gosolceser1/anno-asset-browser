@@ -73,6 +73,7 @@ pub mod hours;
 pub mod hours_117;
 pub mod hours_1800;
 pub mod hurt;
+pub mod in_hand;
 pub mod incident_fire;
 pub mod inflate;
 mod inherited;

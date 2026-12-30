@@ -12,6 +12,7 @@ use crate::model::Model;
 use crate::naming;
 use crate::opening::Opens;
 use crate::opening_times;
+use crate::planned::Hold;
 use crate::picture::{GROUND, Scene};
 use crate::recorder::{Look, records};
 use crate::show;
@@ -88,6 +89,7 @@ fn one(card: &Card, model: Model, begins: Instant) -> Result<String, String> {
         if (gl.glCheckFramebufferStatus)(FRAMEBUFFER) != COMPLETE {
             return Err("no place to draw to".into());
         }
+        in_hand(&mut scene)?;
         let from = opened(&mut scene)?;
         if let Some(folder) = crate::told("--record").next() {
             let read = |into: &mut Vec<[u8; 4]>| {
@@ -424,6 +426,30 @@ fn lives(scene: &mut Scene) -> Result<(), String> {
         scene.step(step as f64 / PACE)?;
     }
     Ok(())
+}
+
+/// --hand <game> <cfg> <x> <z> <degrees> [state]: one holds that building over the scene. *state*:
+/// nothing or free, a number of Anno 1800 (`planned::Hold`), or plan.
+fn in_hand(scene: &mut Scene) -> Result<(), String> {
+    let words: Vec<_> = crate::told("--hand").take_while(|own| !own.starts_with("--")).collect();
+    let [game, name, x, z, turn, state @ ..] = &words[..] else {
+        return if words.is_empty() { Ok(()) } else { Err("--hand: five words at least".into()) };
+    };
+    let number = |own: &String| own.parse::<f64>().map_err(|_| format!("--hand {own:?}: no number"));
+    let hold = match state.first().map(String::as_str) {
+        None | Some("free") => Hold::Free,
+        Some("plan") => Hold::Plan,
+        Some(own) => Hold::State(own.parse().map_err(|_| format!("--hand {own:?}: no state"))?),
+    };
+    let shelf = crate::shelf::Shelf::read(Path::new(game))?;
+    let model = shelf.model(name, crate::plays::Picks::default())?;
+    let begins = Instant::now();
+    scene.takes_in_hand(Some(model))?;
+    let took = begins.elapsed().as_secs_f64() * 1000.0;
+    crate::window::say(&format!("the building in hand came to the card in {took:.0} ms"));
+    let own = anno_files::scene::Stand { cfg: name.clone(), x: number(x)?, z: number(z)?, turn: number(turn)? };
+    scene.moves_hand(&own, hold);
+    scene.waits_for_hand()
 }
 
 /// The show and the second that were asked for.

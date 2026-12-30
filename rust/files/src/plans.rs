@@ -7,6 +7,7 @@
 use std::collections::HashMap;
 
 use crate::game::{Game, Which};
+use crate::in_hand::InHand;
 use crate::operands::place;
 use crate::program::Program;
 use crate::wind_pictures::WindPictures;
@@ -38,9 +39,8 @@ pub struct Rules {
     pub noise: Vec<u8>,
     /// Anno 117 has one colour, Anno 1800 those of `Said`.
     color: Option<u32>,
-    /// Anno 1800: the colour of what one holds over a place where it may not stand. How Anno 117
-    /// shows that is UNKNOWN.
-    pub held: Option<[f32; 4]>,
+    /// Anno 1800: the colours of what one holds. How Anno 117 shows that is UNKNOWN.
+    pub held: Option<InHand>,
 }
 
 /// What the settings of the game say.
@@ -61,7 +61,7 @@ pub struct Plan {
     pub lasts: [f64; 2],
 }
 
-fn color_of(own: u32) -> [f32; 4] {
+pub(crate) fn color_of(own: u32) -> [f32; 4] {
     [16, 8, 0, 24].map(|shift| f32::from((own >> shift) as u8) / 255.0)
 }
 
@@ -144,22 +144,10 @@ const OF_117: Code = Code {
 };
 /// Anno 117: the colour of a placed plan.
 const COLOR_117: (u64, &str, usize) = (0x1_42F5_3869, "c745b4????????", 3);
-/// Anno 1800: 0x140b33f90 colours what one holds by what may be done with it; this loads the four numbers of its first
-/// kind, forbidden: red, green, blue and how much covers.
-const HELD_1800: Taken = (0x1_40B3_40E8, "0f2805????????bb02000000eb46f30f1005", 7);
-
 /// Such a colour as the engine keeps it, 0xAARRGGBB: each number times 255, what is behind the point cut off
 /// (0x141067530).
-fn packed([red, green, blue, covers]: [f32; 4]) -> u32 {
+pub(crate) fn packed([red, green, blue, covers]: [f32; 4]) -> u32 {
     [covers, red, green, blue].iter().fold(0, |all, own| all << 8 | u32::from((own * 255.0) as u8))
-}
-
-fn held(program: &Program) -> Option<[f32; 4]> {
-    let (address, code, end) = HELD_1800;
-    let (at, code) = program.located(address, code)?;
-    let raw: [u8; 16] = program.exactly(place(at, &code, end, end)?)?;
-    let own = [0, 4, 8, 12].map(|at| f32::from_le_bytes([raw[at], raw[at + 1], raw[at + 2], raw[at + 3]]));
-    own.iter().all(|own| (0.0..=1.0).contains(own)).then(|| color_of(packed(own)))
 }
 
 fn edges(program: &Program, which: Which) -> Result<Edges, String> {
@@ -205,7 +193,7 @@ impl Rules {
             }
         };
         let held = match game.which {
-            Which::Anno1800 => Some(held(&program).ok_or("the colour of what may not stand there in the exe")?),
+            Which::Anno1800 => Some(InHand::read(&program).ok_or("the colours of what one holds in the exe")?),
             Which::Anno117 => None,
         };
         Ok(Self { edges, noise: WindPictures::read(game)?.noise, color, held })
@@ -267,8 +255,8 @@ mod tests {
             let near = (own.edges.near - 4e-6).abs() < 1e-9;
             assert!(near && own.edges.alike == 0.95 && (own.edges.angle - 1.047_197_6).abs() < 1e-6);
             assert_eq!(own.color, (game.which == Which::Anno117).then_some(u32::MAX));
-            let red = [1.0, 63.0 / 255.0, 63.0 / 255.0, 1.0];
-            assert_eq!(own.held, (game.which == Which::Anno1800).then_some(red));
+            let held = crate::in_hand::tests::same(own.held.as_ref());
+            assert_eq!(held, game.which == Which::Anno1800);
         }
     }
 }

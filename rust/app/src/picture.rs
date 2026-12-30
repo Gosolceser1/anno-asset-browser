@@ -2,10 +2,12 @@
 //! time. What else it does stands by itself in `picture/`, one file for each thing.
 
 mod asked;
+mod bound;
 mod draws;
 mod feels;
 mod hole;
 mod hour;
+mod in_hand;
 mod limit;
 mod lines;
 mod mouse;
@@ -218,6 +220,8 @@ pub struct Scene {
     pub(crate) laying: Option<Plot>,
     /// The hand on a part of the open model.
     hand: Option<Hand>,
+    /// The building that one is about to place.
+    held: Option<Box<in_hand::InHand>>,
     ifo: Arc<Markers>,
     signs: Arc<Signs>,
     /// What each of them stands on, and where all are while pieces are away; None: at home.
@@ -489,6 +493,7 @@ impl Scene {
             pulling: None,
             laying: None,
             hand: None,
+            held: None,
             ifo,
             hanging,
             carried: Carried::new(&pieces.split, signs.points(side)),
@@ -621,7 +626,8 @@ impl Scene {
         if jumps && let Some(own) = &mut self.finish.over_time {
             own.forgets_before();
         }
-        self.model.seen(&wishes, timed)
+        self.model.seen(&wishes, timed)?;
+        self.sees_hand()
     }
 
     /// Show it with one more wish.
@@ -685,6 +691,7 @@ impl Scene {
                 None => show.holds(now),
             }
         }
+        let is_held = self.steps_hand(now)?;
         let flight = self.show.as_ref().map(|show| (show as &dyn Plays, show.nears(now)));
         let scan = self.build_up.as_ref().and_then(|(own, began)| own.at((now - began).max(0.0)));
         if scan.is_none() {
@@ -704,6 +711,7 @@ impl Scene {
         let moves = self.film.step(&mut eye, flight, now)
             || self.build_up.is_some()
             || is_planned
+            || is_held
             || is_dusty;
         let moves = moves || self.awaits.is_some();
         self.camera.follows(&eye);
