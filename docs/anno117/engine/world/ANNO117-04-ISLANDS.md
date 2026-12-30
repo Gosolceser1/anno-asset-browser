@@ -304,7 +304,7 @@ one root attribute `Fog` (8,192 B). `Terrain` holds `ActiveMap`, `AllNormalMapLe
 | `Terrain/UsingSplitImageHeightMaps` | `True` | 145/145 |
 | `Terrain/MaterialSetFileName` | e.g. `data/base/graphics/library/environment/material_sets/celtic_materialset_01.xml` | 145/145 (no 1800 counterpart) |
 | `Terrain/CoarseHeightMap/width`, `height` | `GridWidth / 16 + 1`, 129…1,921; `map` = `width × height × 2` bytes (16-bit samples: 257² × 2 = 132,098 on a 128 WS island) | 145/145 |
-| `Terrain/MaterialIDs2`, `MaterialAlphas2` | present, lengths divide by the block size | 145/145 |
+| `Terrain/MaterialIDs2`, `MaterialAlphas2` | present, lengths divide by the block size | 145/145 **[Job 180, confirmed 2026-12-29: readers `0x14247ce50`/`0x1423e4630`, 6x5-bit packing, layout and `celtic_island_medium_01` material-map DDS sizes; the 145/145 corpus counts were not re-run today; see "Job 180".]** |
 | `Terrain/Levels/None` | `ceil(log2(MapSize)) + 1` levels | 145/145 |
 | `Terrain/Levels/None/HasMeshArray` | `x`, `y`, `bits` on **1,385/1,385** levels | 145/145 |
 | `Terrain/AllNormalMapLevels/Levels/None/Flags` | one `Flags` per level | 145/145 |

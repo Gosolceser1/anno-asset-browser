@@ -290,7 +290,7 @@ them; and a field at the place 0, 0 was left out, because the format leaves out 
   Found again: Anno 1800 in the getter of `Object/Variations`, property 345; Anno 117 property 409. A skin has a list of its own, without the modulo.
   CHECKED 2026-12-28: no module of a shipped layout or of 33 saved games has a number past the end, so nothing looks different today.
 - `Dir` of a stamp turns as `Direction` does, was INFERRED, PROVEN for Anno 1800 2026-12-28 (`checks`, and read again here). 0x140b45af0 to 0x140b45bc1 puts
-  down each thing that a stamp holds, with a = the turn that the stamp is laid with: place = (x cos a - z sin a, x sin a + z cos a) + the place of the stamp
+  down each thing that a stamp holds, with a = the turn that the stamp is laid with: place = (x cos a - z sin a, x sin a + z cos a) + the place of the stamp **[Job 177, confirmed 2026-12-29: `0x140b45b0d..bc1`, `a = f[base+0x4c] - f[record+0x88]`; see ANNO1800-OBJECT-STATE-MAP.md "Job 177".]**
   + 0.5 of a tile on both axes; turn = a + `Dir`, brought to the next quarter: floor((turn + pi/4) / (pi/2)) x pi/2. `Layout::beside` leaves the rounding out,
   because all modules of the shipped stamps stand by quarters already (the test looks). Not read for Anno 117, which ships no stamp.
 - Known since 2026-12-29 (`ANNO117-OBJECT-CONDITION-BITS.md`, "What the game lays on a drawn field"): the four bits of a tile are its triangles towards +x, +z, -x and -z, and which pieces the game puts into a drawn field. The 6 cattle modules of
