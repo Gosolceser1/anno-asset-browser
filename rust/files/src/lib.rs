@@ -57,6 +57,7 @@ pub mod facts;
 pub mod felling_117;
 pub mod felling_1800;
 pub mod fewer_sizes_117;
+pub mod farm_vehicles;
 pub mod field_hands;
 pub mod field_looks;
 pub mod finished_sky_117;

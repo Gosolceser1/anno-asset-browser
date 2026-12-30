@@ -28,7 +28,9 @@
 //!
 //! In both one fades in for 700 ms and out for 1300 (0x140c087c0, 0x143d644b0).
 //!
-//! LEFT OUT: the vehicles of Anno 1800 (`VehicleSpawners`: tractors, harvesters, fertilizer), the
+//! The vehicles of Anno 1800 (`VehicleSpawners`) are of `farm_vehicles`.
+//!
+//! LEFT OUT: the
 //! factor of the number of people by the quality setting, and that nobody works in a sandstorm or
 //! the like (Anno 117, 0x143d4a5f4: which weather was not read).
 use std::collections::HashMap;
@@ -37,6 +39,7 @@ use crate::assets::{Reading, Wanted};
 use crate::carts::{Look, looks, regions, usual_weight};
 use crate::cfg::Node;
 use crate::facts::entry::Reader;
+use crate::farm_vehicles::{self, Drives, Limits, Vehicle};
 use crate::game::{Game, Which};
 use crate::operands::{loads, written};
 use crate::program::Program;
@@ -45,6 +48,7 @@ use crate::{assets, catalogue, inherited, opens_117, states_1800, street_units, 
 const DESCRIBED: &str = "feedbacksessiondescription";
 const LIST: &str = "feedbacksessiondescription/farmfieldconfig/farmfieldbuildings";
 const PEOPLE: &str = "personspawners";
+const VEHICLES: &str = "vehiclespawners";
 
 /// Take the time in which one that leaves is gone, and that in which one who comes is there.
 const FADES_1800: (u64, &str) =
@@ -107,8 +111,9 @@ pub struct Rules {
 #[derive(Debug, Default)]
 pub struct FieldHands {
     farms: HashMap<i64, Vec<Hands>>,
-    /// Farms that vehicles of the game drive for as well: they are not drawn.
-    vehicles: HashMap<i64, Vec<String>>,
+    /// What drives for them, and how many fields each may have; Anno 1800.
+    vehicles: HashMap<i64, (Vec<Vehicle>, Limits)>,
+    pub drives: Option<Drives>,
     pub rules: Option<Rules>,
     /// How large the game draws them, against their models; None: NOT FOUND.
     pub size: Option<f64>,
@@ -157,11 +162,11 @@ fn rules(game: &Game, raw: &[u8]) -> Result<Rules, String> {
     }
 }
 
-/// What an entry of `PersonSpawners` has where it says nothing.
-fn usual(game: &Game) -> Option<Node> {
+/// What an entry of that *list* has where it says nothing.
+fn usual(game: &Game, list: &str) -> Option<Node> {
     let all = inherited::defaults(game)?;
     let own = inherited::default(&all, "defaultcontainervalues", DESCRIBED)?;
-    own.find("farmfieldbuildings")?.find(PEOPLE).cloned()
+    own.find("farmfieldbuildings")?.find(list).cloned()
 }
 
 impl FieldHands {
@@ -173,11 +178,19 @@ impl FieldHands {
         let all = assets::entries(&raw, &wanted, Reading::Bytes);
         let all = all.ok_or_else(|| format!("{from}: not readable"))?;
         let reader = Reader::new(game, &raw, &all)?;
-        let usual = usual(game).ok_or("NOT FOUND: what a farm has where nothing is said")?;
+        let missing = "NOT FOUND: what a farm has where nothing is said";
+        let usual_vehicle = usual(game, VEHICLES).unwrap_or_default();
+        let usual = usual(game, PEOPLE).ok_or(missing)?;
         let weight = usual_weight(game);
         let is_1800 = game.which == Which::Anno1800;
         let listed = if is_1800 { catalogue::sequence_ids(&raw) } else { Vec::new() };
         let mut found = Self::default();
+        if is_1800 {
+            match Drives::read(game, &reader) {
+                Ok(own) => found.drives = Some(own),
+                Err(why) => found.lost.push(why),
+            }
+        }
         let hands = |own: &Node| {
             let text = |name: &str| match own.value(name) {
                 "" => usual.value(name).trim().to_owned(),
@@ -207,17 +220,21 @@ impl FieldHands {
                 let items = |name: &str| own.child(name).map_or(&[][..], |own| &own.children);
                 let people = items(PEOPLE).iter().filter_map(hands).collect();
                 found.farms.insert(building, people);
-                let vehicles = items("vehiclespawners").iter().map(|own| {
-                    let own = own.value("vehicletype").trim();
-                    // The first of the kinds, as properties.xml has it.
-                    if own.is_empty() { "Tractor".to_owned() } else { own.to_owned() }
-                });
-                found.vehicles.insert(building, vehicles.collect());
+                let vehicles = items(VEHICLES);
+                let (Some(drives), false) = (&found.drives, vehicles.is_empty()) else { continue };
+                let read = |own| farm_vehicles::vehicle(own, &usual_vehicle, weight, &reader, game);
+                let all: Option<Vec<Vehicle>> = vehicles.iter().map(read).collect();
+                match (all, drives.limits(building, &reader)) {
+                    (Some(all), Some(limits)) => {
+                        found.vehicles.insert(building, (all, limits));
+                    }
+                    _ => found.lost.push(format!("NOT FOUND: what drives for farm {building}")),
+                }
             }
         }
         let (rules, size) = (rules(game, &raw), street_units::size(game.which, &raw));
         let small = size.is_none().then(|| "NOT FOUND: how large the game draws them".to_owned());
-        found.lost = rules.as_ref().err().cloned().into_iter().chain(small).collect();
+        found.lost.extend(rules.as_ref().err().cloned().into_iter().chain(small));
         (found.rules, found.size) = (rules.ok(), size);
         Ok(found)
     }
@@ -227,9 +244,9 @@ impl FieldHands {
         self.farms.get(&farm).map_or(&[], Vec::as_slice)
     }
 
-    /// The kinds of vehicles that drive for that *farm* in the game.
-    pub fn vehicles(&self, farm: i64) -> &[String] {
-        self.vehicles.get(&farm).map_or(&[], Vec::as_slice)
+    /// What drives for that *farm* in the game, and how many fields it may have.
+    pub fn vehicles(&self, farm: i64) -> (&[Vehicle], Limits) {
+        self.vehicles.get(&farm).map_or((&[], Limits::default()), |own| (&own.0, own.1))
     }
 }
 
@@ -249,8 +266,14 @@ mod tests {
             all.sort_by_key(|own| own.0);
             let rules = own.rules.as_ref().unwrap();
             for (farm, hands) in &all {
-                let cars = own.vehicles(**farm);
-                println!("  {farm}: {cars:?}");
+                let (cars, limits) = own.vehicles(**farm);
+                println!("  {farm}: {limits:?}");
+                for car in cars {
+                    let looks: Vec<_> =
+                        car.looks.iter().map(|own| (&own.0.file, own.0.weight, own.1)).collect();
+                    println!("    {:?} {:?} cuts {} {looks:?}", car.kind, car.many, car.cuts);
+                    assert!(!car.looks.is_empty());
+                }
                 for one in *hands {
                     let guids: Vec<_> = one.looks.iter().map(|own| own.guid).collect();
                     let Hands { many, with_tractor, works_for, works, .. } = one;
@@ -260,6 +283,8 @@ mod tests {
             }
             let farm = if game.which == Which::Anno1800 { 1_010_262 } else { 2_693 };
             assert!(!own.of(farm).is_empty() && own.of(1).is_empty());
+            println!("  {:?}", own.drives);
+            assert_eq!(own.drives.is_some(), game.which == Which::Anno1800);
             assert_eq!([rules.comes, rules.goes], [700.0, 1300.0]);
             if game.which == Which::Anno1800 {
                 let [hands] = own.of(farm) else { panic!("{:?}", own.of(farm)) };

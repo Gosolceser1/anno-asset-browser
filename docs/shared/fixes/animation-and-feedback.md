@@ -2744,7 +2744,7 @@ if FertilizerModule GUID (block+0x78) != 0 and its BuffFactory block found:
     s_1fc = int( float(basePct + prodPct) / 100 · float(MainLimit) )
 record+0x40 = MainLimit; record+0x44 = s_204; record+0x48 = 0; record+0x4C = s_1fc
 ```
-Shipped: AdditionalModule 269848 (tractor barn) `Motorizable Tractor`; buffs `269980 TractorBuff_Fields` ModuleLimitPercent 50, `269979 TractorBuff_Normal` 0 → bonusA = `50·144/100 = 72` for Cotton (MainLimit 144 → cap 216). FertilizerModule 25241 BuffFactory ProductionBuffs 25713 with empty ModuleOwnerUpgrade → bonusB = 0.
+**[WRONG, 2026-12-30: not the barn has `Motorizable`. `0x140ee653e` asks the asset in `ebx` for its `ModuleOwner` (`0x14200c590`) and `0x140ee6586` the same `ebx` for its `Motorizable`: the farm itself; so in the shipped files, where 45 farms and no module say it.]** Shipped: AdditionalModule 269848 (tractor barn) `Motorizable Tractor`; buffs `269980 TractorBuff_Fields` ModuleLimitPercent 50, `269979 TractorBuff_Normal` 0 → bonusA = `50·144/100 = 72` for Cotton (MainLimit 144 → cap 216). FertilizerModule 25241 BuffFactory ProductionBuffs 25713 with empty ModuleOwnerUpgrade → bonusB = 0.
 
 ### F4. Spawner tick — `0x140bef4e0` (vtable slot 0 of area spawner)
 ```

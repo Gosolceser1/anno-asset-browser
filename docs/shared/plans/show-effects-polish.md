@@ -1520,13 +1520,45 @@ What one sees when a farm is shown with its modules (the window's switch, `desk/
   South America, the aurochs of Anno 117). The potato field of Anno 1800 has people of its own there too, besides the farm hands.
 - **OURS, and said so in the code:** the farm is at full work; straight ways round the farm building; all repeats after five minutes or a
   little more; in Anno 117 the next worker has the looks of the one before.
-- **Not there, by name:** the tractors, harvesters and fertilizer carts of Anno 1800 (`VehicleSpawners`; the log names them) **[Job 203, confirmed 2026-12-30: `rust/app/src/field_workers.rs:335-337` still logs only NOT DRAWN; no rendering/model code; see animation-and-feedback.md "Job 203".]** and with them the
-  smaller number of hands; the factor of the quality setting; that nobody works in some weather (Anno 117, `0x143d4a5f4`).
+- **Not there, by name:** the factor of the quality setting; that nobody works in some weather (Anno 117, `0x143d4a5f4`). The tractors,
+  harvesters and fertilizer carts of Anno 1800 have their own section below (S29).
 - **In a production chain and in the build mode, too (S26, 2026-12-30):** `field_workers::in_scene` finds each farm of a scene with the fields that
   touch it, and the rules above give it its hands. Checked with the arrangements that the games ship, each twice in a scene and turned: every
   field found, 0.0000 tiles off (3 crop farms of Anno 1800, 13 of Anno 117), 2 to 7 ms. Seen: the chains 500002 and 3260,
   `reports/screenshots/shows/fields_in_chain.png`. A ruin has nobody.
 - **Pictures:** `reports/screenshots/shows/fields_1800.png`, `fields_117.png` (seconds 0, 30, 60, 120), `fields_past.png` (0 and 60).
+
+### What drives on the fields (Anno 1800, S29, 2026-12-30)
+
+With a tractor barn beside its fields a farm has its tractors or harvesters, with a silo the fertilizer cart. In the program:
+`files/src/farm_vehicles.rs` (who, how many, when one stops), `app/src/farm_rows.rs` (the rows), `app/src/farm_drivers.rs` (the ground and the way).
+
+- **How many** (`0x140beec00`, called as the farm's feedback is counted; it decides how many vehicles there may be at once): nobody below 20
+  fields. Else `n = round((1 - s) * base + s * more)`, a half away from zero, where `s = (fields - limit) / (most - limit)` kept from 0 to 1,
+  `base` and `more` are `Amount_BaseModulesCount` and `Amount_AdditionalModulesCount`, `limit` is `ModuleLimits/Main`, and
+  `most = limit + limit * percent / 100` without a remainder (`0x140ee653e`; `percent`: `ModuleLimitPercent` of the two buffs whose numbers the
+  instructions `0x140ee65ef` and `0x140ee6616` hold, for a farm whose own `MotorizableType` is Tractor). In the game `n` is also multiplied by
+  the farm's work, 1 at least above a fifth of it; here the farm is at full work. The `n` are dealt out one by one to the kinds that are there,
+  in the order tractor, harvester, fertilizer.
+- **Where they may drive** (`0x140ef89b0`, which paints a map of quarter tiles for the feedback): free is what lies in the `FeedbackBlocker`
+  outlines of a field's .ifo (against their name; one without any frees a strip 0.25 tiles wide along its four sides, `0x140caafb0`, and all of
+  it with `DisableFeedbackArea`). The tiles of farm, barn and silo are closed. Only what one reaches from the free quarter nearest to
+  `0.7 * middle of the farm + 0.3 * middle of all` stays (`0x140ef9a14`).
+- **The rows** (`0x140bebe00`, which makes the list of points for each farm): along x when the fields spread at least as far along x as along z,
+  without a first or last row that has one field alone (`0x14108a8c0`). A tile counts when one of the 8 quarters in the middle of its sides is
+  free. From the end `e` of the last row, begun at `s`, the next one, from `a` to `b`, is the one with the least
+  `1000 v + int(2 (|s.x-a.x| + |s.z-a.z|)) + int(|s.x-b.x| + |s.z-b.z|)`, `v = |a.x-e.x|`, and `10 (rows + 100)` more when it is more than one row
+  off or they do not overlap; either end may come first. Short rows go: the limit rises from 2 while enough rows and 30 tiles stay
+  (`0x140becd60`). Where a row begins and ends in its tile: the comments of `farm_rows.rs`.
+- **Each its own rows** (`0x14186a710`, which gives a driver its next point): of the `p` points vehicle `i` of `n` has those from
+  `2 i int(p / 2 / n)` up to the next one's, the last all that is left, and it drives them up and down.
+- **Stops** (`0x14186ae80`, each 100 ms): with 500 ms or less of its way to go it stops in 1 of 6 cases, for 4000 ms.
+- **Speed** (`0x140c06510`): `OverwriteSpeed` of the vehicle's asset, in tiles a second.
+- **OURS, and said so in the code:** the way from one row to the next is the shortest with right angles (the game's search `0x141bef410` was not
+  read to its end); at which rows it stops is drawn once, then all repeats; where in its round a vehicle is at first.
+- **Not there, by name:** that the crop stands lower where a harvester has cut it (`ShrinksFieldsOnTouch`; the log names it); that a new
+  vehicle comes out of the barn at most each 10 s (here all are there already); more fields by the silo's buffs (the shipped ones give none).
+- **What finds it again** after an update: the instruction bytes beside each number in `farm_vehicles.rs`.
 
 ### Setting a building down (S24, 2026-12-30)
 

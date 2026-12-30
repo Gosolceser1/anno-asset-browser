@@ -59,6 +59,8 @@ mod early_pictures;
 mod explosions;
 mod fades;
 mod fading;
+mod farm_drivers;
+mod farm_rows;
 mod field_workers;
 mod fields;
 mod figure;
