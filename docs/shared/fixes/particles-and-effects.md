@@ -2866,11 +2866,11 @@ are present in `rust/files` and `rust/render`; this section records the proofs a
 - No new card/screenshot comparison was run for these three items in this job; earlier notes
   (`work-lists.md:173`, `particles-and-effects.md:434..436`) record the volcano smoke look.
 
-## The Anniversary Rocket's firework stands high above its platform: shipped so (Anno 1800, 2026-12-28)
+## The Anniversary Rocket's firework stands high above its platform: shipped so (Anno 1800, 2026-12-28) **[Job 188, 2026-12-29: confirmed with corrections below; full emitter-place formula in animation-and-feedback.md "Job 188".]**
 
 - Question from a picture: `firework_platform_01.cfg` (asset 10293) is a small box, and its firework bursts far above it. The game's height or ours?
-- **The game's.** The platform mounts `anno_fireworks.cfg` at (0, 0, 0) without a scale. That file has its heights in itself (`Position.y` of
-  each effect): the four trails 0.56, the letters of ANNO 10.0 (`fireworks_anno_a`, `_n1`, `_n2`, `_o`, scale 0.5), the four last bursts 18.05
-  (scale 2), the lamps that flash 0.27, 5.86, 8.38 and 17.73. The platform itself is 0.65 units high and 1.2 wide (MeshExtent of
-  `firework_platform_01_no_effects.cfg`), so the letters stand about 15 times as high as it does. Nothing of ours is in between.
+- **The game's.** The platform mounts `anno_fireworks.cfg` at (0, 0, 0) without a scale. **[Job 188, confirmed position/scale 2026-12-29; CORRECTION: it also has Rotation.x=0, Rotation.y=-1, Rotation.z=0, Rotation.w=-0 (`firework_platform_01.cfg:26-29`) = 180° about Y, no height change, rotates x/z; see animation-and-feedback.md "Job 188".]** That file has its heights in itself (`Position.y` of
+  each effect): the four trails 0.56, the letters of ANNO 10.0 (`fireworks_anno_a`, `_n1`, `_n2`, `_o`, scale 0.5), the four last bursts 18.05 **[Job 188, confirmed heights/scales 2026-12-29; CORRECTION/ADDITION: there are five `fireworks_trail_02.rdp` entries at y=0.558370 (scales 1.4/1.37/1.35/1.4/1.3), not four; plus 4 omitted PARTICLE entries: `fireworks_explo_02_02.rdp` y 3.477375/3.553017 scale 1.3, `fireworks_basic_double.rdp` (0.558855,6.032711,0) scale 0.9, `fireworks_basic_lux.rdp` y 12.571960 scale 0.6; all 17 AdaptTerrainHeight 0, IsEmitterBound 1; see "Job 188".]**
+  (scale 2), the lamps that flash 0.27, 5.86, 8.38 and 17.73. **[Job 188, confirmed values 2026-12-29 as four FILE light entries Position.y 0.273941/5.858204/8.381182/17.732878 scales 4/12/10/10; CORRECTION: they are light files (`street_lamp_02.cfg` ×3, `ship_lamp_small_blue_01.cfg`), not particles; 0.273941 one has AdaptTerrainHeight 1, other three 0; see "Job 188".]** The platform itself is 0.65 units high and 1.2 wide (MeshExtent of
+  `firework_platform_01_no_effects.cfg`), so the letters stand about 15 times as high as it does. **[Job 188, confirmed 2026-12-29: mesh spans y −0.006885..0.652405 = 0.65929 high, 1.154122 wide; MeshExtent is half-size (0.577061,0.329645,0.372217), center y 0.322760; 10/0.65929=15.17; nothing of ours in between; see "Job 188".]** Nothing of ours is in between.
 - Not checked: the running game beside it.

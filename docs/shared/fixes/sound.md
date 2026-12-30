@@ -157,24 +157,24 @@ User: "Fix the sounds". The viewer started every event from a fixed seed of its 
     (`[0x1462D6E38] - 8`) three values and hands them on when they changed:
     +0x40 (float, `0x1409b1b9b`) to the parameter at +0xC20 of the global sound settings, +0x44 (float, `0x1409b1bdb`)
     to the one at +0xC1C, and the period +0x32 (`0x1409b1c12`) as the state [+0xC0C + 4 · period] of the group +0xC08.
-    **Tag at each offset (resolved):** `0x1420bb9a2` stores `DaytimeProgressRTPC` at settings+0xC1C, `0x1420bb9b8`
+    **Tag at each offset (resolved):** **[Job 185, confirmed 2026-12-29: offsets/tags `+0xC20/+0xC1C/+0xC08/+0xC0C`, manager global, tick values, shipped 2.4/7.2/19.8/22.8 and 1e-6 thresholds confirmed; see "Job 185".]** `0x1420bb9a2` stores `DaytimeProgressRTPC` at settings+0xC1C, `0x1420bb9b8`
     stores `DaylightPercentageRTPC` at +0xC20; `0x1420bb859` stores `DaytimePeriod_StateGroup` at +0xC08 and
     `0x1420bb8b0..` fills the four state ids +0xC0C.. from `DaytimePeriodMapping`. Thus +0x40 = daylight percentage
-    (DaylightPercentageRTPC), +0x44 = day progress (DaytimeProgressRTPC), +0x32 = period 0..3. Floats are sent when
+    (DaylightPercentageRTPC), +0x44 = day progress (DaytimeProgressRTPC) **[Job 185, WRONG wording, 2026-12-29: it is progress inside the current period, resetting at each period boundary; see "Job 185".]**, +0x32 = period 0..3. Floats are sent when
     |value - cached| >= 1e-6 (`0x1409b1bbe`, `0x1409b1bef`), the period when the word differs (`0x1409b1c1c`); cached at
     cache+0x38, +0x34, +0x30.
   - **1800 clock of the day** = `DaytimeManager` (ctor `0x14099a2f0`, vtable `0x1450f43f8`, name `0x1450f6f70`,
     global `0x1462D6E38` = manager+8): mode word +0x30, period word +0x32 (initial 0xffff), hour +0x38 (13.0 default),
     hours per tick +0x3c (0.1; init `0x14f466170` sets `24/(DayCycleDuration/100)`), daylight +0x40, progress +0x44. [confirmed 2026-12-28 (job 94): 0.1 is only the ctor default (`0x14099a36f`), overwritten by init to `24/14,400 = 0.0016666667 h` per 100 ms fixed tick for shipped DayCycleDuration 1,440,000; 100 = 100 ms; see docs/anno1800/engine/rendering/ANNO1800-LIGHTING-MAP.md "The step of the day".]
     Tick `0x14099ae10` (slot 11) advances H by +0x3c in mode 1 and calls `0x14099bb80` -> `0x14f466d40(manager,
-    &period +0x32, &progress +0x44, &daylight +0x40, H)` (virtualized; the whole formula is proven in
+    &period +0x32, &progress +0x44, &daylight +0x40, H)` **[Job 185, WRONG calling convention, 2026-12-29: no manager argument; signature `f32 H (xmm0), u16* period (rdx), f32* progress (r8), f32* daylight (r9)` (`0x14f4648a0/8a4/8ad/8b1`); see "Job 185".]** (virtualized; the whole formula is proven in
     `docs/anno1800/engine/rendering/ANNO1800-WATER-ENGINE-MAP.md` §10.1.4): period/progress/daylight from H and the
     `DayNightFeature` NightTimespans s0..s3; defaults period 1, progress 0.5, daylight 1.0; Sunrise `H<s1`:
     progress=(H-s0)/(s1-s0), daylight=progress; Day `H<s2`: progress=(H-s1)/(s2-s1), daylight=1; Sunset `H<s3`:
     progress=(H-s2)/(s3-s2), daylight=1-progress; Night: progress=(H-s3)/(s0+24-s3), daylight=0. Shipped asset 142671:
     BeginSunset 19.8, EndSunset 22.8, and from the defaults of `properties.xml` (DefaultValues/DayNightFeature)
     BeginSunrise 2.4, EndSunrise 7.2 -> Night until 2.4, Sunrise to 7.2, Day to 19.8, Sunset to 22.8. Which banks use the parameters: the bus bank 1355168291 names all of them (not counted again here).
-  - **Anno 117, its own values.** Sound settings asset (`0x970BFC`): offsets +0x974 = `DaytimePeriod_StateGroup`
+  - **Anno 117, its own values.** **[Job 184, confirmed 2026-12-29: offsets/tags `+0x974/+0x978..+0x984/+0x988/+0x98C` confirmed; see "Job 184".]** Sound settings asset (`0x970BFC`): offsets +0x974 = `DaytimePeriod_StateGroup`
     (`0x14281191f`), +0x978..+0x984 = four `DaytimePeriodMapping` state ids (`0x142811988..0x142811a25`), +0x988 =
     `DaytimeProgressRTPC` (`0x142811b02..0x142811b14`), +0x98C = `DaylightPercentageRTPC` (`0x142811b2e..0x142811b40`).
     `CDaytimeManager` (global `[0x14746ECB8]-8`): +0x40 word current daytime setting, +0x42 word period, +0x44 hour,
@@ -186,8 +186,8 @@ User: "Fix the sounds". The viewer started every event from a fixed seed of its 
     NightTimespans +0x50..+0x5c; defaults period 1, progress 0.5, daylight 1.0; shipped asset 142671 has
     BeginSunset 19.8, EndSunset 22.8; BeginSunrise 2.4 and EndSunrise 7.2 come from the defaults of `properties.xml`
     (DefaultValues/DayNightFeature/NightTimespans), as for every value that an asset does not say. So: Night until 2.4,
-    Sunrise to 7.2, Day to 19.8, Sunset to 22.8 (corrected 2026-12-26; an earlier version said "no Sunrise").
-    **117 sender** inside `0x1434b8d40` (vtable table `0x145737fc8`, rcx = per-listener cache r14; r15 = sound settings
+    Sunrise to 7.2, Day to 19.8, Sunset to 22.8 (corrected 2026-12-26; an earlier version said "no Sunrise"). **[Job 184, confirmed 2026-12-29; see "Job 184".]**
+    **117 sender** inside `0x1434b8d40` **[Job 184, confirmed 2026-12-29: reads manager `+0x4C/+0x50/+0x42` -> settings `+0x98C/+0x988/+0x974` and cache `+0x48/+0x44/+0x40`; SessionSoundConfig 9899004 lines 73964/73979/73980 values 205110/205105/205111; see "Job 184".]** (vtable table `0x145737fc8`, rcx = per-listener cache r14; r15 = sound settings
     via asset `0x970BFC` -> `[0x14746F648]` + `0x142a13c10`; r13 = DaytimeManager from `[0x14746ECB8]-8`):
     `0x1434b9081..0x1434b90c1` daylight `[mgr+0x4C]` -> RTPC `[settings+0x98C]` via `0x142ff7280` -> `0x14e1f1380`
     (asset handle -> Wwise id `[rax+0x10]` -> `ChangeRTPCGlobal 0x1445a5090`); `0x1434b90c9..0x1434b90f3` progress
@@ -2772,8 +2772,8 @@ A building is told events by number; one function in each game turns the number 
 
 | What happens | Anno 1800: event, list, who tells it | Anno 117: event, list, who tells it |
 |---|---|---|
-| placed, a plan too | 3, `ConstructionSounds/BuildSuccessful` (+0x58), `BuildGameObject` 0x1408c3e30 at 0x1408c5323 unless bit 0 of its flags | 3, `ConstructionSounds/BLD_Build` (+0x70), `BuildGameObject` 0x143150c30 at 0x143151c62 unless bit 0 of its flags |
-| upgraded | 4, `ConstructionSounds/BuildUpgrade` (+0xd0), 0x140c1b9c0 at 0x140c1bac4 | 4, `ConstructionSounds/BLD_Upgrade` (+0xe8), 0x143606ce0 at 0x143606df6, with the asset of the NEW building |
+| placed, a plan too | 3, `ConstructionSounds/BuildSuccessful` (+0x58), `BuildGameObject` 0x1408c3e30 at 0x1408c5323 unless bit 0 of its flags | **[Job 181, confirmed 2026-12-29 single-player/local variant; addition: other-player variant reads `+0x2e0` `MP_BuildSuccessful` (`0x1420de421`); see "Job 181".]** 3, `ConstructionSounds/BLD_Build` (+0x70), `BuildGameObject` 0x143150c30 at 0x143151c62 unless bit 0 of its flags |
+| upgraded | 4, `ConstructionSounds/BuildUpgrade` (+0xd0), 0x140c1b9c0 at 0x140c1bac4 | **[Job 181, confirmed 2026-12-29; addition: monument stage completion also plays event 4 at `0x1410915be..cf` variant `0xffffffff`; see "Job 181".]** 4, `ConstructionSounds/BLD_Upgrade` (+0xe8), 0x143606ce0 at 0x143606df6, with the asset of the NEW building | **[Job 182, confirmed 2026-12-29: event 4 also at `0x143385284` in `0x143384ec0` (word 4 at [rbp-4Ah]); see "Job 182".]**
 | nothing left of its health, and `HasRuinState` | 22, `BuildingRuined` (+0x2b0), `CPropertyAttackable::DeactivateToRuinState` 0x140cf0090 at 0x140cf075a | `RuinStateHelper::EnterRuinState` 0x1437b09a0: 51 `OBJ_RuinedByCombat` (+0x590) when weapons did it, else 19 `OBJ_RuinedOwned` (+0x560), 63 `OBJ_RuinedNotOwned` for that of somebody else (0x1437b0de7 to 0x1437b0e17) |
 | the same without `HasRuinState` | 7, `DestroySounds` (+0x28): 0x140cf02bc leads to 0x140c164e0, 0x140c14650 at 0x140c14892 | 0x14372eee9 leads to `DestructNextGameTick` 0x143381e60; INFERRED by its name that it tells 6, `OBJ_DestroyOrKill` (+0x28): who tells 6 and 50 (`OBJ_SelfDestroy`) stands only in protected code, UNKNOWN |
 
@@ -2802,8 +2802,8 @@ A building is told events by number; one function in each game turns the number 
   it is 0: 0x142068c82 and 0x14295e96d. In the files: 237 assets and 63 templates of Anno 1800, 46 and 47 of Anno 117.
 - A plan makes the sound when it is placed and again when it becomes real. Anno 1800: in `BuildGameObject` the way of a plan (`BlueprintBuiltEvent`, 0x1408c4ce9) and that of a building
   (`ObjectBuiltEvent`) meet at 0x1408c5296, before event 3. The tool that makes it real is the one for upgrades: 0x140c1b1d0, 0x140c1b9c0 tells event 4 first (0x140c1bac4), then sees that it is a plan
-  (bit 5 of +0x58, 0x140c1bad1) and lets it be built anew at its place (0x140870970, 0x140870f00: flags 0x40 or 0x20, and 0x80; bit 0 is not among them, so event 3 comes too). Anno 117: 0x14314ad40 does the
-  same (flags at 0x14314aeff; bit 0 is what 0x14314a0c0 was given: 0 at 0x143d33a1a, what the command says at 0x143d3376e, the opposite of its sixth value at 0x143386c54).
+  (bit 5 of +0x58, 0x140c1bad1) and lets it be built anew at its place (0x140870970, 0x140870f00: flags 0x40 or 0x20, and 0x80; bit 0 is not among them, so event 3 comes too **[Job 181, confirmed 2026-12-29: exact formula `(((u8(arg5)^1)+1)*32) | u16(arg6) | 0x80` (`0x140871043`), arg5=0 -> 0xC0 (+0x200 if `0x140c19a50` true), bit0 clear -> event 3; see "Job 181".]**). Anno 117: 0x14314ad40 does the
+  same (flags at 0x14314aeff; bit 0 is what 0x14314a0c0 was given: 0 at 0x143d33a1a, what the command says at 0x143d3376e, the opposite of its sixth value at 0x143386c54). **[Job 182, confirmed 2026-12-29 in code: `0x14314a0c0` calls `0x14314ad40` at `0x14314a7bf` (arg4=0, arg5=home_20); flags formula `0x14314ae84..b0`; see "Job 182".]**
 - How many buildings are placed at once goes to the sounds of Anno 1800 as 3118680173 (asset 200918 `gp_sfx_aui_place_count_bld`): with several a second voice joins. Who tells it was not looked for; a show places one.
 - Other ways to `BuildSuccessful`: a district's first building (0x140b0b6f6), quests (0x140b442f7); Anno 117 0x1432e993a. They tell the same event 3.
 - Left out, both of Anno 1800: `BuildSuccessfulUnique` comes on top for the first of its kind (0x140dba37b to 453), which only the asset 601470 has; what another player builds has `MultiplayerBuildingSounds`.

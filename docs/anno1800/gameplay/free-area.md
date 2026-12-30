@@ -106,7 +106,7 @@ Getter callers:
 - `TickWorkerSimple` 0x140d5ff93.
 - `sub_140d61db0` 0x140d61ebc: builds the area bitmask.
 - `UCI::vfunc2` 0x140d768ce: neighbour search, keeping buildings with distance <= query radius + their radius.
-- `sub_140b273c0` 0x140b27481: the selection overlay. It reads component 0x304 and clamps the rectangle to the island bounds. So the circle drawn in game follows the getter.
+- `sub_140b273c0` 0x140b27481: the selection overlay. It reads component 0x304 and clamps the rectangle to the island bounds. So the circle drawn in game follows the getter. **[confirmed 2026-12-29 (parent own piece, Job 170): radius = `0x140d5ca00(comp772)` = min(int(InfluenceRadius),30), else ModuleOwner block +0x80; bounds `maxX=i[r11+0x6c]`, `maxZ=q[r11+0x6c]>>32`; tile rect max(0,int(x-R)) .. min(maxX,int(loX+2R)) (same Z), style 0, grid 309 centre `{r3+0x40,r3+0x48}` radius float(R).]**
 
 ## Area grid
 
@@ -258,7 +258,7 @@ Binary Ninja stopped answering mid-session, so this pass used the exe file and c
 | +0x40 | WayTime (time) |
 | +0x48 | AdditionalTreePropPercent (i32) |
 | +0x50 | AdditionalTreeProp (wide string) |
-| +0x58 | HideGrassInRange (u8) |
+| +0x58 | HideGrassInRange (u8) **[Job 179, confirmed 2026-12-29: reader `0x1422474a0` tag `0x14224776c`; consumer `0x140d61db0` sets terrain prop-grid mask `+0x1b8` over circle R<=30, ground-cover scatter skips visible share <0.33; 3 assets set 0; see "Job 179".]** |
 
 - FreeAreaType is an index into a 20-name table at `data_1452d1fb0`; "[NONE]" gives −1. An unknown name keeps the previous value.
 - **The parser has no clamp. InfluenceRadius is stored exactly as written in the XML.** The 30 cap exists only in the 16 code sites.
@@ -328,7 +328,7 @@ Game data (4 regions, from assets.xml):
 **PlantPercent**, in the area build of the productivity tick (0x140d5dc24):
 - For each tile in the area:
   ```
-  h = hash(seed*0xB0BF + (x<<16) + z) % 100    // Jenkins-style mix; seed = session field +0x94
+  h = hash(seed*0xB0BF + (x<<16) + z) % 100    // Jenkins-style mix; seed = CGameSetup.GameSeed at [[0x1462d5b88]-8]+0x30+0x94 [Job 163, confirmed 2026-12-29]
   if PlantPercent == 100 or (PlantPercent > 0 and h < PlantPercent):
       set tile bit in the tree-slot bitmask (property +0x60)
   elif tile is free and PlantTree and CleanWrongTree:

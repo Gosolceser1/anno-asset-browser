@@ -1170,7 +1170,7 @@ sequence while it runs is shown by its first lasting one; objects inside a scene
 `UnitNightBehavior`. Once per actor and tick (100 ms): out while `least + (1 - least) * day > lot`, the lot being the
 remainder of the actor's address by 37, over 37; HideAll takes least 0 and counts the day double; the opacity goes by 15 of
 255 a tick. 1800: tick `0x140d55c80` -> `0x140ed4fb0`, asset `0x14200ed90` +0x16, least +0x624b4 (`0x1408f6b20`, reader
-`0x142239647`), day `[0x1462d6e38]-8` +0x40 (`0x14f466d40`), names `0x1452d0f30`, `0x1452d1df8`. 117: tick `0x143720020`
+`0x142239647`), day `[0x1462d6e38]-8` +0x40 (`0x14f466d40`) **[Job 185, confirmed 2026-12-29: `0x140ed50bc` load, `0x140ed50c8 add rax,-8`, `0x140ed50ef movss xmm2,[rax+40h]`; see "Job 185".]**, names `0x1452d0f30`, `0x1452d1df8`. 117: tick `0x143720020`
 (looks 100 ms ahead) -> `0x143c2a420`, `0x142cfc6f0`, asset `0x1429f8600` +0x16, unit slot +0xe0 `0x143c298c0` (1 only at
 night, 2 only by day, 3 always), least session +0x6400 (`0x142cfbc70`, reader `0x14291aab0` +0x18), day
 `[0x147469418]-8` +0x4c, names `0x1456530f0`. Built: `night_people.py`. MEASURED in the app: 117 small_bathhouse_01 17 -> 0,

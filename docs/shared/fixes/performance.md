@@ -556,10 +556,10 @@ sky, glow, shade of plants, glass, turned back faces, places on the textures. Co
 `material_records` and `mesh_viewer` over 418 .cfg / 1,147 materials (1800) and 1,024 / 4,355 (117): all the same but the
 textures that Python guesses by a like name and the first of these faults of the Python app, which stay in it (OPEN there):
 
-- Glass without a normal map has the gloss cGlossinessFactor (model_glass.fx, both games); Python gives it none. It says
+- Glass without a normal map has the gloss cGlossinessFactor (model_glass.fx, both games) **[Job 187, confirmed 2026-12-29: 1800 `model_glass.fx:181`; 117 `model_glass.fx:160`; see "Job 187".]**; Python gives it none. It says
   so only for cloth.fx. In the sample: 5 materials of Anno 1800.
 - decal_pbr.fx multiplies the gloss by cGlossinessFactor in both games through model_common.fxh (1800: no
-  DISABLE_GLOSS_FACTOR; 117: ENABLE_GLOSS_FACTOR_MATERIAL_PARAMETERS). Python looks for the name in decal_pbr.fx itself,
+  DISABLE_GLOSS_FACTOR; 117: ENABLE_GLOSS_FACTOR_MATERIAL_PARAMETERS). **[Job 187, confirmed 2026-12-29: 1800 `decal_pbr.fx:18,67,70,428,511` + `model_common.fxh:530-533`; 117 `decal_pbr.fx:61,531` + `model_common.fxh:931-934`; see "Job 187".]** Python looks for the name in decal_pbr.fx itself,
   does not find it and leaves the factor out. Decals were not in this comparison.
 
 `catalogue.rs` is the list of assets with its search: all assets of one name in one group are one thing with the .cfg files
@@ -1330,7 +1330,10 @@ It makes no opening shorter. The same tour as for D2, on no screen; a compiler r
   Who clicks while it still builds (tour `ahead_hurry`, `pasture_wool` 6 s after the program began, an empty store): 9,613 ms now, 1,089 of it waiting for the thread to let go; 15,961 before.
   Closed while it builds (tour `ahead_shut`): it ends with code 0 within a second.
   Memory on the start page, nobody clicking, a known store (tour `ahead_idle`, working set at the end, MB, new and old program by turns): in a start that builds 601, 599, 594 against 556, 550, 554 before: about 45 MB
-  stay until the program ends (the driver keeps what it built). From the second start on, where it is left out: 527, 523, 528 against 556, 531, 554: nothing more. The first run of each row (744 against 1,096; 641 against 823) is
+  stay until the program ends. WHAT IS KNOWN OF THEM, measured 2026-12-29 step by step in a test (working set, two runs a game): it is taken once and does not grow. The first round of building adds 313 to 339 MB to the empty
+  test program, most of it while the scene is made; a second whole round adds 7 to 15, and squeezing our own heaps together gives back 0 to 5. So it is no leak, and nothing was found to free. INFERRED: the driver's own
+  compiler and store; the test does not separate them from what our reader of the game keeps. The memory promised to the program (private) does rise with a second round, by 84 to 225 MB; in the program there is at most
+  one round for each game in a run. From the second start on, where it is left out: 527, 523, 528 against 556, 531, 554: nothing more. The first run of each row (744 against 1,096; 641 against 823) is
   left out, it stands out in both programs. One Anno 1800 start page only; not measured: Anno 117's.
   **Found with it:** the store of this PC is full (1,025 MB, its limit), so the driver throws out what is oldest: the program before paid 8.5 to 9.2 s for `pasture_wool` in two of three runs with the usual store. Each test program of ours
   fills it too, so a measurement takes a store of its own (USERPROFILE to an empty folder with `AppData/Local/NVIDIA` in it).
@@ -1420,6 +1423,23 @@ to `rust/app/src/putting.rs`: it reads the looks and writes only its own lists, 
 openings each way by turns, profile `quick`, the step "still parts and their simpler meshes" in ms: before 824, 738, 734, 772, 782 (middle 772),
 after 564, 521, 590, 770, 532 (middle 564). The whole opening varies by 3 s from run to run, so no gain can be told from it.
 **TRIED the same day, no gain, left out:** writing the corners into room that is made before (772 to 949 ms against 787 to 1,105).
+
+**A whole production chain** (`checks`, 2026-12-29, about 18:07, `main` 9b61069 without the carts, a quick build, `--check --chain <guid>
+--steps 2 --times` through `quietly look`, two starts of each; the figures are of the second start). Anno 1800, the two Cigars chains
+(500018 and 500914, 768 objects on one ground, most of them fields):
+
+| Chain | First opening | Second opening | Memory at most, first / second opening | A picture in 4K, the middle one | The slowest of 100 |
+|---|---|---|---|---|---|
+| 500018 | 3.3 s | 2.6 s | 3,015 / 3,557 MB | 7.3 ms | 44 ms |
+| 500914 | 3.6 s | 3.0 s | 3,206 / 3,657 MB | 8.1 ms | 51 ms |
+
+The longest step is finding the parts (1.3 s of the first opening). The memory is the highest since the start of the program, so
+the second figure also holds what drawing the first model took; the first model is gone before the second is opened. **Nothing stays taken**
+(18:13 to 18:23, `--steps 8`, chain 500018 opened eight times in a row in one program, looked at four times a second): while it stands the
+program holds 2,627 MB in the first round and 2,650 to 2,830 in the others, without a rise; between two openings it falls to 1,030 to 1,630 MB;
+the highest is 3,053 MB after the first opening and 3,353 from the fourth to the eighth; 315 to 319 handles while it stands (up to 334 for a moment while it opens). NOT proven: that the slow pictures (20 to 35 ms in "people and moving parts") are the program's own; builds of
+other chats took the processor beside it. NOT measured: the same with the carts, and Anno 117.
+
 ## From the start to a list one can use (F21, F23, 2026-12-28)
 
 From the start of the program until the asset list is filled, told by its journal; window on no screen, 1900 x 1000. "cold": the archives thrown out of Windows' memory
