@@ -4414,6 +4414,16 @@ The algorithm is the same sequence, proven in the 117 exe by its own `short`/`co
 
 ### Job 210A — Anno 117 exe side: how the game shows that the building in hand may not stand here
 
+
+> **Read again by `checks`, 2026-12-30, in today's `Anno117.exe` below `0x1478ed000`: confirmed 2026-12-30 for what our program needs.**
+> - The rule from the mask to the state (`0x1435043d3..0x14350449a`): every bit of the list, its order, bit 7 (`test bl,bl; js`) and `0x8`. The answer is right against job 173.
+> - The colours (`0x143508d70`): `u = (sin(((ms mod 750)/750 - 0.5) * 2 pi) + 1) / 2`; state 0 the region's colour, 1 `0.75 - 0.5u` in all three, 2 its red with `0.75 - 0.5u`, 3 its red with `0.4 + 0.2u`;
+>   state 4 has none. Ours (`rust/files/src/in_hand.rs`) says the same.
+> - The frame: `0x1434fb5c0..68e` makes four styles (0 and 2 from `+0x770`, may stand; 1 and 3 from `+0x784`, may not; 2 and 3 with flag 4); `0x1435090ad..142` picks straight or slantwise;
+>   `0x1434fc56c`, `5fc`, `68c`, `71c` send the four lists with them. `InvalidBorderRectColor` in `assets.xml`: as said, in all three regions.
+> - The choice of the look (`0x1424bbd80`): bit 7 first (kind 0), then bit 19 (kind 15). Who sets bit 1 of `Mesh+0x2d` stays UNKNOWN, so "it looks as always where it may stand" stays INFERRED.
+> - Not read again: how the tiles under it are chosen (point 5), the state of path B (protected), the bodies at or above `0x1478ed000`.
+
 Read 2026-12-30 from installed `Anno117.exe` (390,386,168 B, SHA-256 `4FCB96B3706A1126615B8BEC855A00610F8E66C89C4C323BEBAD2FB73B9D9F65`), only below `0x1478ed000`; calls that leave for `>= 0x1478ed000` are named as `UNKNOWN (above boundary, not read)`. Shipped `ghost.fx`, `constants_ghost.fxh` extracted fresh via `anno_research 117 files`; ColorConfig 140577 fields via `about`. No game or viewer frame was run.
 
 #### Short answer
@@ -4802,6 +4812,19 @@ Status 0: None/Trit/High `0xC8C0504D` (R=192,G=80,B=77,A=200), Deut `0xC80084FF`
 ---
 
 ## Job 213 — Anno 117: what one sees while a building is taken away (2026-12-30, installed `Anno117.exe` build 390 below `0x1478ed000` raw `about`/`short`/`code`/`bytes`/`callers`/`refs`/`slots`/`field` + shipped `ghost.fx`/`constants_ghost.fxh`/`functions.fxh`/`assets.xml`/`properties.xml`/`properties-meta.xml`/`templates.xml`/`collapse_smoke.cfg`; subagents 213A (exe side) and 213B (shipped/shader/data side); parent raw-verified `0x142fde810`, `0x142fe0525 e8 66 1c 3a 00`, `0x142fdf980`, `0x14337fdb0`, `0x14337ff3d`, `0x143759c40`, `0x14375fa70`, `0x143760880`, `0x14372edd0`, `0x1424bb7b0`, `0x1424d2030`, `0x1433814e0`, `0x14257b168`, `0x146323dcc 00 00 c0 3f`, shipped `ghost.fx` lines 1442/1500/1598/2639 and `collapse_smoke.cfg` 2909 B): taking a building away — PROVEN unless marked; all exe reads below boundary, no game frame observed.
+
+
+> **Read again by `checks`, 2026-12-30, in today's `Anno117.exe` below `0x1478ed000`: confirmed 2026-12-30 for F3, F4, F5 and the flags; one place in F6 is WRONG.**
+> - **WRONG, 2026-12-30 (F6):** "if `start+len < c` write `w[arg4]=0`" is the wrong way round. `0x1424d31a3..ab`: `lea eax,[rbx+r11]; cmp eax,esi; jb 0x1424d31af; mov word [r9],r15w`: the
+>   0 is written while the record still **runs** (`start+len >= c`); the 255 or 223 stays once its length is over. The times of keeping (5 and 6: no end by the clock; 1, 3, 9 and 10: 20,000 ms;
+>   2, 4, 7, 8: none) are right.
+> - Confirmed: the flags (`0x142fe0508..051f`: at most one object `0x37FB0`, else `0x37F90`, which has bit 5 clear); `0x14337fdb0`: bit 5 with kind 2 asks for event 50, bit 3 for the dying object, which
+>   the player's flags do not have; the event's list is `+0x40` of the settings (`0x14366258e`), the tag `OBJ_SelfDestroy` (`0x142844d55`).
+> - Confirmed: `0x143760880`: `delay = int(distance * 30)` ms, state `2 * collapse + 3`, half the length for a blueprint, for `+0x39` of the health, and for `ForbidCollapseEffect`.
+> - Confirmed (F5, `0x1424bb7b0`): `sink = -0.1 * clamp(t/0.05, 0, 1)^2 - 3 t^3`; tilt `clamp((t-0.1)/0.9, 0, 1) * pi/2 * 0.05 * 0.5`; alpha `1 - clamp((t-0.7)/0.3, 0, 1)`; kind 11 or 12.
+> - The smoke: states 5 and 6 only, scaled by `+0x78` (`0x1424d27e2..833`).
+> - **Not read by `checks`:** `0x14f1be8b0` (reached by the jump at `0x1433838a0`) and the other places at or above `0x1478ed000`: they lie in the protected part, and what is said of the body of
+>   `0x14f1be8b0` (component 733, the 100 of a frame) stays INFERRED. F1, F2, F7's last step, F8 and the colours were not read again either.
 
 **Short answer — Anno 117 (exe side below `0x1478ed000`).**
 
