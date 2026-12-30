@@ -958,6 +958,9 @@ pastures (`Blocking/GroundPolygonAsset`, 8 `PolygonObject`). It works on the gri
 > **[Job 214 / 214A, 2026-12-30: re-read below `0x1478ed000` in today's exe; full answer "Job 214" at the end of this file.]**
 > - **confirmed 2026-12-30:** table `0x1455969c0` 18 rows × 32 B, shape parser bits, single `list[hash(grid x,z) % count]`, whole worth `(2w−1)d−w`, variant `1/k ≥ (hash(island x,z)%1000)/1000`, turn `(hash(x+1,z)%1000)/1000`, square/non-square quarters, single turn `(row.turn−file.turn)%360/90`, hash constants/4 rounds, slanted mapping/room/place/clear, fence name letter rule and `+0x4b` corner flag, run longest + `1/k ≥ (hash&0xffff)/65535`, list-5 post index formula (new).
 > - **WRONG/refine:** `0x14b000250` (fence entry), `0x14b019130` (triangle picker) and `0x1482ef4b0` (file sort) are **above `0x1478ed000`** today → UNKNOWN/lead only; only callers/flag gate `0x142640892` and helpers below boundary confirmed. `hash % count` is for all lists whose index `dl != 4` (`0x142641f9f`), not only 0..3 (list 4 uses the `1/k` rule). `0x1426422e0` list-5/corner branch selects uniformly by hash fraction step `min(0.9999, hash16/65535)`; none shipped field fence has a `c` file. No selection gap in full rectangle; crop meshes dense full-cell, dark strips are ground decal/shadow, not uncovered tiles.
+
+> **[Job 214B, 2026-12-30 shipped data]:** confirmed 33 `ModulePolygonField` assets, 45 ModuleOwner buildings (34 PlantFarm + 11 AnimalFarm), 10 dry twins; 27 field folders (24 straight + 3 diagonal) with 660 piece cfgs, all Conditions 0, no `.fc`; 9 fields + 5 pasture PolygonObject Fence + 3 quay = **17** `FencePath` assets; the 5 pasture Fence objects are referenced by **11** pasture modules (not 8); 7 `IsDirected=1` assets (5 field modules + 2 HoF ornaments) point at 5 unique `PathDiagonal` folders, and the 2 dry twins of directed modules have empty `PathDiagonal`/`IsDirected=0`.
+> - **corrected:** "44 field modules with a limit" = 44 distinct PlantFarm module GUIDs (33 `ModulePolygonField` + 10 dry twins + Blue Lotus `ModuleField 152108`); 43 assets have `Polygon/Path`; 32 of 34 PlantFarm owners have explicit Main limit, `31750`/`31764` none (unlimited). No field folder is border-only; 6 straight folders (cypress, 3 grapes, 2 hemp; 8 crop owners) lack triangle pieces, 2 grape diagonal folders have 01x01+border only. Dry ground texture `dry_field_ground_diff` (cracked mud/dry-grass bands) belongs only to the 10 dry twins; no gap/furrow piece exists in any crop folder (alpha-cutout cards + mottled-soil decal).
 ## The build mode (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`slots`/`text` + shipped `assets.xml`; list by `window`, job W34)
 
 **What this is.** The numbered list of everything between the click in the build menu and the building that stands, from the root down, with
@@ -1890,6 +1893,8 @@ Read by `checks` in today's `Anno117.exe` (`short`, `code`, `callers`). Built fr
 NOT checked: no picture, and no slantwise field of a shipped city was looked at.
 
 
+
+> **[Job 214B, 2026-12-30 shipped data]:** confirmed shipped counts cited here/Job 141/147: 33 `ModulePolygonField`, 45 ModuleOwner buildings (34 PlantFarm, 11 AnimalFarm), 9 crop fields with `FencePath`, all `VariationControl ByPlayer`, template 180 with 21 assets overriding 90, no `BuildModeStartVariation`, all 660 field cfgs Conditions 0 and no `.fc`, no field folder with a `c` piece. **Corrected:** "44 field modules" = 44 distinct PlantFarm module GUIDs (33 polygon + 10 dry twins + Blue Lotus 152108), 32/34 owners explicit Main limit (`31750`/`31764` none); "PathDiagonal: 7 assets" = 7 `IsDirected=1` assets pointing at 5 unique diagonal folders (2 dry twins reset to straight); **17** `FencePath` assets in all = 9 field modules + 5 pasture Fence PolygonObjects (used as GroundPolygonAsset by 11 pasture modules) + 3 quay wall polygon assets; field fence folders only `s001–s004` / `d001/d002/d004`, no corner `c` (corners only in quay folders). See "Job 214" at the end of `ANNO117-OBJECT-CONDITION-BITS.md`.
 ## The looks of all modules (Anno 117, 2026-12-29, shipped assets, templates and `properties.xml`, read by `anno_files::modules`; job W31)
 
 The buildings of Anno 117 have 59 modules: 43 fields with a drawn border, which name a folder of 13 to 28 pieces and no list of looks;
@@ -2271,6 +2276,14 @@ Definitions:
 - **Spawner `0x143c2d470`:** iterates configs; if `(b[cfg+0xa4] & 1)==0` rolls `CreateChance` with `0x14863d240(rng)`; count = dummies of named DummyRoot group when `MultiplyActorByDummyCount` non-empty (host slot vt26/`0x14f252330`), else uniform `[ActorCount, MaxActorCount]` via `0x142263280`; per-actor chance filter when `(b[cfg+0xa4] & 5)==0`; creates tracker/actor via host `0x145779b30` slot 6 `0x143c2de50` DefaultState, slot 7 `0x143c2d040` actor factory, slot 8 `0x143c2e4c0` dummy-group name `"%s_%d"`. Bytes verified: `0x143c2d586` call, `0x143c2d6aa`, `0x143c2d6be`.
 - **Trigger chain:** component 399 (FeedbackController) tick `0x1437238a0` calls spawner at `0x143723998` if host `q[ctrl+0x30]==0`, definition at object info +0x250, camera gate `0x143724240`; host create `0x143724630` calls spawner at `0x143724786` after building host `0x145779b30`; restart `0x143725800` calls spawner at `0x143725892`. Owner building apply `0x143726370` propagates the working bit to module controllers: `ModuleOwner` 346 loop over modules (skip own Factory7 854, skip module without Mesh 403); if module has component 399 → `0x143725930(moduleCtrl, ownerWorking)` at `0x143726561`; else Mesh-only module copies the owner packed sequence via `0x14375e900` at `0x143726588`; work-area loop `0x1437265a4..`.
 - **Shipped pasture `.fc` examples:** `pasture_wool_module_01.fc`: DummyRoot groups `idle_sheep_01=7`, `walking_sheep_01=7`, `walking_sheep_02=5`, `idle_unit_01=2`; 4 configs: cfg0 Multiply `idle_sheep_01` (7 sheep, chance 100, loops k0→0/k1→0); cfg1 `walking_sheep_01_0` (1, 100, WalkSequence 100694785 speed 0.5); cfg2 `walking_sheep_02_0` (1, 100, walk speed 0.4); cfg3 `idle_unit_01_0` (1, chance 70). `module_02`: groups `idle_sheep_01=5`, `walking_sheep_01=6`, `walking_sheep_02=5`, `talking_unit_01=2`, `working_unit_01=2` (5 configs; cfg3/4 Multiply talking/startGroup working, chance 30/100). `module_03`: `idle_sheep_01=7`, `walking_sheep_01=5`, `walking_sheep_02=6`, `idle_unit_01=1` (4 configs). Main `pasture_wool.fc`: 9 configs all loops only k1→0 (`static_worker_01`, sitting, walking_unit, idle_sheep_01, walking_sheep_01/02, talking_worker_barrier_01/02, static_play_10 chance 50; dummies static_worker_01=2, talking_worker_barrier_01=2, _02=4, walking_unit_01=12, idle_sheep_01=5 etc). So 117 pasture animals stay on the module tile at dummy points and walk between them (`WalkSequence 100694785`, speed factor 0.4–0.5), work/rest both map to the same definition; no farm↔pasture travel. 11 AnimalFarm buildings exist in 117 (e.g. 2786 `Production Pasture Roman Sheep` with `ModuleField` modules 2787/2788/2789 using `pasture_wool_module_01..03.cfg` + `.fc`; also Celtic Aurochs, Egyptian Camels, Greco-Roman Sheep/Cows/Horses).
+>
+> **[Job 216 / 216B, 2026-12-30: re-read in today's `Anno117.exe` below `0x1478ed000` and shipped `.fc`s; full answer "Job 216" at the end of `docs/shared/fixes/animation-and-feedback.md`.]**
+> - **confirmed:** reader `0x14456edb0`, spawner `0x143c2d470`, host vtable `0x145779b30`, FeedbackController 399 (`0x1437238a0`/`0x143724630`/`0x143725800`), owner propagation `0x143726370`, runtime `0x144576c00`; animals stay on module dummies.
+> - **WRONG/corrected:** `MultiplyActorByDummyCount` is at **`cfg+0x70` as a std::string object** (size `+0x80`, cap `+0x88`), not a field at `+0x80`; `ActorCount +0x94`, `MaxActorCount +0x98` (clamped at `0x14456f4de`), `CreateChance +0x9c`, `BoneLink +0x50`, `RenderFlags +0xa0`, flags `+0xa4`. **`pasture_wool_module_01.fc` groups 7/7/5 + `idle_unit_01` are Roman/Egyptian, not Celtic** (Celtic has 9 idle sheep, 2 walkers, 3 animal configs, no human configs); shipped counts vary per culture (sheep 9/7/9 Roman+Egyptian vs 11/11/13 Celtic, horses 8/10/9, pigs 11, camels 7/7/5 at 66/70%, Sanga 8/7/10 at 80%, aurochs 13/8/10).
+> - **WRONG:** "WalkSequence 100694785 speed 0.4–0.5" only covers part: factors sheep 0.5, horses 0.22, Roman-Celtic pigs 0.22, Roman pigs 0.4, camels 0.2, Sanga 0.22, aurochs 0.22; actual speed = factor × asset `Movement/BaseSpeed` (sheep/boar 0.2, others default 1) → sheep 0.10, pigs 0.044/0.08, horses 0.22 units/s. Not all walk to dummy points: marsh aurochs use **type 11 random walk** about centre dummy radius 0.5; camels/aurochs also type 1 play-sequence elements.
+> - **WRONG:** "per-actor chance filter when `(cfg+0xa4 & 5)==0`" is not always accept: in installed 117 it compares `u24` to preset scale **0.2 / 0.6 / 1.0** (`0x143c2d6f5..0x143c2d713`) and skips the actor when `u24 > scale`; viewer still refuses nobody.
+> - **WRONG (type 12 in 117):** compile `0x1445726b0` does **not read `m_SequenceIds`**; it resolves **`SequenceEventID`** (135 `LFidleStand`, 142 `LFstandingIdle`, 125 `LFtalkfriendly`, ...) via `0x1456727d0`/`0x14497a740` and GlobalConfig 2001270; `m_SequenceIds` is stale numeric data in 117 pasture `.fc`.
+> - **confirmed:** FarmFieldConfig lists 33 crop-field buildings, none AnimalFarm; FarmWorker (`0x143605ef0` gate) and pasture `.fc` animals are disjoint; main-building `.fc` and module `.fc` spawn animals by the same `.fc` spawner.
 
 ### Address / byte table (what · viewer today · finds again)
 
@@ -4414,6 +4427,16 @@ The algorithm is the same sequence, proven in the 117 exe by its own `short`/`co
 
 ### Job 210A — Anno 117 exe side: how the game shows that the building in hand may not stand here
 
+
+> **Read again by `checks`, 2026-12-30, in today's `Anno117.exe` below `0x1478ed000`: confirmed 2026-12-30 for what our program needs.**
+> - The rule from the mask to the state (`0x1435043d3..0x14350449a`): every bit of the list, its order, bit 7 (`test bl,bl; js`) and `0x8`. The answer is right against job 173.
+> - The colours (`0x143508d70`): `u = (sin(((ms mod 750)/750 - 0.5) * 2 pi) + 1) / 2`; state 0 the region's colour, 1 `0.75 - 0.5u` in all three, 2 its red with `0.75 - 0.5u`, 3 its red with `0.4 + 0.2u`;
+>   state 4 has none. Ours (`rust/files/src/in_hand.rs`) says the same.
+> - The frame: `0x1434fb5c0..68e` makes four styles (0 and 2 from `+0x770`, may stand; 1 and 3 from `+0x784`, may not; 2 and 3 with flag 4); `0x1435090ad..142` picks straight or slantwise;
+>   `0x1434fc56c`, `5fc`, `68c`, `71c` send the four lists with them. `InvalidBorderRectColor` in `assets.xml`: as said, in all three regions.
+> - The choice of the look (`0x1424bbd80`): bit 7 first (kind 0), then bit 19 (kind 15). Who sets bit 1 of `Mesh+0x2d` stays UNKNOWN, so "it looks as always where it may stand" stays INFERRED.
+> - Not read again: how the tiles under it are chosen (point 5), the state of path B (protected), the bodies at or above `0x1478ed000`.
+
 Read 2026-12-30 from installed `Anno117.exe` (390,386,168 B, SHA-256 `4FCB96B3706A1126615B8BEC855A00610F8E66C89C4C323BEBAD2FB73B9D9F65`), only below `0x1478ed000`; calls that leave for `>= 0x1478ed000` are named as `UNKNOWN (above boundary, not read)`. Shipped `ghost.fx`, `constants_ghost.fxh` extracted fresh via `anno_research 117 files`; ColorConfig 140577 fields via `about`. No game or viewer frame was run.
 
 #### Short answer
@@ -4802,6 +4825,19 @@ Status 0: None/Trit/High `0xC8C0504D` (R=192,G=80,B=77,A=200), Deut `0xC80084FF`
 ---
 
 ## Job 213 — Anno 117: what one sees while a building is taken away (2026-12-30, installed `Anno117.exe` build 390 below `0x1478ed000` raw `about`/`short`/`code`/`bytes`/`callers`/`refs`/`slots`/`field` + shipped `ghost.fx`/`constants_ghost.fxh`/`functions.fxh`/`assets.xml`/`properties.xml`/`properties-meta.xml`/`templates.xml`/`collapse_smoke.cfg`; subagents 213A (exe side) and 213B (shipped/shader/data side); parent raw-verified `0x142fde810`, `0x142fe0525 e8 66 1c 3a 00`, `0x142fdf980`, `0x14337fdb0`, `0x14337ff3d`, `0x143759c40`, `0x14375fa70`, `0x143760880`, `0x14372edd0`, `0x1424bb7b0`, `0x1424d2030`, `0x1433814e0`, `0x14257b168`, `0x146323dcc 00 00 c0 3f`, shipped `ghost.fx` lines 1442/1500/1598/2639 and `collapse_smoke.cfg` 2909 B): taking a building away — PROVEN unless marked; all exe reads below boundary, no game frame observed.
+
+
+> **Read again by `checks`, 2026-12-30, in today's `Anno117.exe` below `0x1478ed000`: confirmed 2026-12-30 for F3, F4, F5 and the flags; one place in F6 is WRONG.**
+> - **WRONG, 2026-12-30 (F6):** "if `start+len < c` write `w[arg4]=0`" is the wrong way round. `0x1424d31a3..ab`: `lea eax,[rbx+r11]; cmp eax,esi; jb 0x1424d31af; mov word [r9],r15w`: the
+>   0 is written while the record still **runs** (`start+len >= c`); the 255 or 223 stays once its length is over. The times of keeping (5 and 6: no end by the clock; 1, 3, 9 and 10: 20,000 ms;
+>   2, 4, 7, 8: none) are right.
+> - Confirmed: the flags (`0x142fe0508..051f`: at most one object `0x37FB0`, else `0x37F90`, which has bit 5 clear); `0x14337fdb0`: bit 5 with kind 2 asks for event 50, bit 3 for the dying object, which
+>   the player's flags do not have; the event's list is `+0x40` of the settings (`0x14366258e`), the tag `OBJ_SelfDestroy` (`0x142844d55`).
+> - Confirmed: `0x143760880`: `delay = int(distance * 30)` ms, state `2 * collapse + 3`, half the length for a blueprint, for `+0x39` of the health, and for `ForbidCollapseEffect`.
+> - Confirmed (F5, `0x1424bb7b0`): `sink = -0.1 * clamp(t/0.05, 0, 1)^2 - 3 t^3`; tilt `clamp((t-0.1)/0.9, 0, 1) * pi/2 * 0.05 * 0.5`; alpha `1 - clamp((t-0.7)/0.3, 0, 1)`; kind 11 or 12.
+> - The smoke: states 5 and 6 only, scaled by `+0x78` (`0x1424d27e2..833`).
+> - **Not read by `checks`:** `0x14f1be8b0` (reached by the jump at `0x1433838a0`) and the other places at or above `0x1478ed000`: they lie in the protected part, and what is said of the body of
+>   `0x14f1be8b0` (component 733, the 100 of a frame) stays INFERRED. F1, F2, F7's last step, F8 and the colours were not read again either.
 
 **Short answer — Anno 117 (exe side below `0x1478ed000`).**
 
@@ -5427,6 +5463,19 @@ pass p1 {
 
 ## Job 214 — Anno 117: how the plants stand inside a field that the player draws (installed `Anno117.exe`, build 390; exe and shipped files read 2026-12-30; subagent 214A, raw `both about`/`117 short`/`117 code`/`117 bytes`/`117 callers` + shipped `assets.xml`, field module cfgs, `.rdm`, fence cfgs; no game frame, nothing at or above `0x1478ed000` read)
 
+
+> **Read again by checks, 2026-12-30, in today's `Anno117.exe` (`short`): confirmed** for the plants themselves, all that `fields/pieces.rs`
+> builds on: first the slanted edges, row by row, then the tiles, x outside and z inside (`0x142637776..0x1426377dd`); a tile that is not
+> whole is emptied before its piece is asked for, so that one without a piece stays bare (`0x142637a7b..b5a`); its turn is that of the
+> table less that of the file (`0x142637bbe..c22`); one of the list by `hash mod count`, and for whole rectangles the last of the k-th
+> with `1/k >= (hash mod 1000)/1000` (`0x142641fe0..0x1426422d6`); the largest worth, of equal ones the first by name, turned over only
+> when the field has no direction (`0x1426380f4..0x14263816c`); its look by the tile of the island, its turn by the tile of the field with
+> x + 1 (`0x1426381cb`, `0x142638286`, `0x1426383f9`); its middle (`0x1426385b4..c0`). No clock, no chance and no neighbour enters.
+>
+> NOT read again: the triangles' room and place (`0x1426389d0`), the names of the files (`0x142640ba0`), the whole of the fences (part 2),
+> the counts in the shipped files, and the dark strips between the plants: that they are the ground's own picture was measured in OUR
+> picture, so it stays INFERRED until somebody has looked at the game.
+
 **Target:** this section belongs in `docs/anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md`, under a heading `## Job 214`. Anno 117 only; no Anno 1800 rule is used.
 
 ### Short answer
@@ -5575,3 +5624,354 @@ Room `s`: starts 1; for i=1.. while i < `folder+0x54` (max triangle size): the s
   - **List ≠ 0 (`arg2 != 0`, posts/corners, list 5):** entry count `n = (q[end]−q[begin]) >>s 4`; computes the same 32-bit hash (`t13..t21`) and returns entry `t2 + 16 * trunc(min(0.999899983, float(u16(hash))/65535) * float(n))` (`0x142642663..69f`; constants `0.999899983` at `0x146323c9c`, `65535` at `0x1463246b8`). This is the uniform-by-hash rule, not the longest-fit rule.
   - Hash mix (both branches): 32-bit unsigned wrap, six mixing rounds over `arg5`/`arg6` with constants `0x5cbece94`, `0x37fec15c`, `0x61c88647`, `0x7e95761e`, `0x526f8883`, `0x777d`, `0x761e`, `0x79b9`; the loop is `0x1426423e4..4ab` (list 0) / `0x14264256c..632` (list ≠ 0).
 - **Reading:** all of this is below `0x1478ed000`; it confirms 214A's report. The remaining fence gaps (`0x14b000250` body, `0x14b022300` body, exact corner geometry) stay UNKNOWN under the boundary rule.
+
+---
+
+### Job 214B — Anno 117 shipped data and geometry of drawn fields, crop pieces and fences (2026-12-30)
+
+**What this is.** Shipped data/geometry evidence only, read from the installed Anno 117 `maindata` with
+`anno_research 117 files` and `about` (`assets.xml`, `templates.xml`, `properties.xml`, `properties-meta.xml`,
+`data/base/config/game/datasets.xml`, all 27 field folders, all 6 fence folders; `.rdm` meshes parsed read-only;
+`.dds` decoded read-only; no GPU capture, no game frame, no exe code decoded here). Exe-side piece choice, hashes,
+turn tables, seed and fence-run formulas belong to job 214A; D13 / Job 141 / Job 142 statements are cited as leads,
+not re-proven here.
+
+**Short answer.**
+- A player-drawn field is a `ModulePolygonField` asset naming a folder of 13–28 `.cfg` pieces in six shape lists
+  (or the 10 dry twins in `dry_field`). There are **33 `ModulePolygonField` assets + 10 dry-twin assets = 43 drawn-field
+  module assets**; with the 1 single-tile PlantFarm module (`152108`, Blue Lotus, `ModuleField`) they make the
+  **44 distinct module GUIDs of the 34 PlantFarm buildings** (the old lead "44 field modules with a limit"). Only 32 of
+  the 34 PlantFarm buildings set an explicit `ModuleLimits/Main/Limit`; 2 set none (`31750`, `31764` → L=0, engine reads
+  unlimited). All 27 folders have shape lists 0–4 non-empty; **6 straight folders lack list 5 (triangles)** and both
+  grape diagonal folders lack list 5 and 03x03/05x02 (details below).
+- **No gap/path/furrow piece or texture exists in any crop folder.** A crop piece is an alpha-cutout scatter of
+  plant cards (174–3020 cards per piece in wheat) plus a plain mottled-soil ground decal; footprints overlap the tile
+  outline by 0.06–0.23 m, and every whole-tile model spans its full tile rectangle. The alpha atlas is ~74 % fully
+  transparent, so bare soil shows between the cards **by design of the piece model/texture itself**; there is no
+  winding channel geometry. The only winding ground pattern found is in the **dry** ground texture
+  (`dry_field_ground_diff`, cracked mud + wrapping dry-grass patches), used only by the 10 dry twins.
+- **Fences:** only 9 of the 43 drawn-field module assets name a `FencePath`; 5 `PolygonObject` Category `Fence`
+  assets are used as `Blocking/GroundPolygonAsset` by 11 pasture modules, and 3 `PolygonObject` quay assets also carry
+  a `FencePath` (quay-wall folders) → **17 `FencePath` assets in all** (9 field + 5 pasture fence + 3 quay). Field-fence
+  folders contain only straight `s001/s002/s003/s004` (full lengths 1/2/3/4 tiles) and slant `d001/d002/d004`
+  (0.7/1.4/2.8 m = 1/2/4 half-tile borders), with 1–6 decoration variants each and **no corner/post `c` piece**
+  (corners exist only in the quay-wall folders).
+
+---
+
+#### 1. Module / building counts (today's shipped files)
+
+| Thing | Count |
+|---|---:|
+| Assets with `<Values>/<Polygon>` block | **104** = 33 `ModulePolygonField` + 61 `PolygonObject` + 10 dry twins (no `<Template>`, `<BaseAssetGUID>`) |
+| `ModulePolygonField` assets | **33** |
+| Dry-twin assets (no `<Template>`, `<BaseAssetGUID>`, `<BuildingModule />`, `Polygon/Path = dry_field`) | **10** (pairs with 10 Egyptian/Greco-Roman crop modules) |
+| Drawn-field module assets (`ModulePolygonField` + dry) | **43** |
+| `ModuleOwner` buildings | **45** = 34 `PlantFarm` + 11 `AnimalFarm` (30 `Production Field`, 13 `ProductionEmbankmentModuleOwner`, 2 `Production Marsh Pasture`) |
+| Buildings with a `ModulePolygonField` | **33** (all but 1 of the 34 PlantFarm: `152107` Blue Lotus uses `ModuleField 152108`, not polygon) |
+| Distinct module GUIDs across PlantFarm buildings | **44** = 33 `ModulePolygonField` + 10 dry twins + 1 `ModuleField 152108` |
+| PlantFarm buildings with explicit `ModuleLimits/Main/Limit` | **32** (values 60–180); **2 none**: `31750` Roman Hemp, `31764` Roman Celtic Herbs → L=0 unlimited |
+| `ModulePolygonField` with `ModuleIrrigation/IrrigationRequirement Farmland` + `DryReplacement` | **10** (Egyptian + Greco-Roman; pairs with dry twins) |
+| `ModulePolygonField` with `Polygon/FencePath` | **9** |
+| `ModulePolygonField` with `Polygon/IsDirected=1` + `PathDiagonal` | **5** (+2 `PolygonObject` ornaments = 7 `IsDirected=1` assets total; 2 dry twins explicitly `IsDirected=0` + empty `<PathDiagonal />`) |
+| `ModulePolygonField` with `CountsAsMeadowForBeehives=1` | **11** |
+| `ModulePolygonField` overriding `Building/BuildModeRandomRotation` to 90 | **21** (other 12 inherit template `ModulePolygonField` = 180) |
+| `ModulePolygonField` with `<VariationControl>ByPlayer</VariationControl>` | **33 of 33** (template default `Static`; no asset sets `BuildModeStartVariation`) |
+| Field folders | **27** = 24 straight `Path` folders + 3 `PathDiagonal` folders; **660** piece `.cfg` in total |
+| `.fc` files in any field folder | **0**; all `<Conditions>` in all 660 cfgs = **0** (confirms Job 152); 14 `SEQUENCE` blocks total, only in grape cfgs (`SequenceID 251691777`, empty `<Track>`) |
+
+Note: the 10 dry twins carry `<ModuleIrrigation><IrrigationRequirement>Dry</...><DryReplacement>parent</...>` and
+their parent carries `Farmland` + `<DryReplacement>dry</...>` (reciprocal pairs below). The two dry twins of the
+directed crops (`154039`, `154040`) override `<PathDiagonal />` and `<IsDirected>0</IsDirected>` — the shipped data
+deliberately disables the slantwise path for drier twins.
+
+**Dry pairs (`parent crop module → dry twin`):**
+
+| Building (owner) | Crop module → Dry twin |
+|---|---|
+| 151993 Production Field Egyptian Barley | 151995 → 154068 |
+| 151994 Production Field Egyptian Sesame | 151996 → 154070 |
+| 152141 Production Field Greco Roman Grapes | 152147 → 154039 |
+| 152142 Production Field Egyptian Flax | 152148 → 154069 |
+| 152143 Production Field Greco Roman Wheat | 152146 → 154056 |
+| 152144 Production Field Greco Roman Hemp | 152149 → 154057 |
+| 152145 Production Field Greco Roman Pomegranate | 152150 → 154041 |
+| 152151 Production Field Greco Roman Oats | 152154 → 153555 |
+| 152152 Production Field Greco Roman Lavender | 152157 → 154040 |
+| 152153 Production Field Greco Roman Olives | 152158 → 154058 |
+
+---
+
+#### 2. The 33 drawn-field buildings/modules (whole table)
+
+Paths are relative to maindata root; `Rotation` is `Building/BuildModeRandomRotation` on the module asset (template
+`ModulePolygonField` supplies 180); `fert` = owner `Factory7/NeededFertility`; `nonIrr` =
+owner `AmountNonIrrigatedModulesRequiredForInfolayer`; `irr=Farmland` =
+`ModuleIrrigation/IrrigationRequirement`; `Meadow=1` = `Polygon/CountsAsMeadowForBeehives`.
+
+| Owner | Limit Main | Module (ModulePolygonField) | Path | PathDiagonal | FencePath | Dry twin | Rotation | Notes |
+|---|---:|---|---|---|---|---|---|---|
+| 2200 Production Field Roman Oats | 80 | 2220 Module Field Roman Oats | `data/base/graphics/roman/buildings/production/field/oats/modules/` | — | — | — | 90 (asset) | — |
+| 2669 Production Field Roman Flax | 140 | 2682 Module Field Roman Flax | `data/base/graphics/roman/buildings/production/field/flax/modules/` | — | — | — | 180 (template) | Meadow=1, fert=2202 |
+| 2693 Production Field Roman Wheat | 140 | 2732 Module Field Roman Wheat | `data/base/graphics/roman/buildings/production/field/wheat/modules/` | — | `data/base/graphics/library/props/fences/polygon_field_fence/` | — | 180 (template) | — |
+| 2694 Production Field Roman Grapes | 100 | 2743 Module Field Roman Grapes | `data/base/graphics/roman/buildings/production/field/grapes/modules/` | `data/base/graphics/roman/buildings/production/field/grapes/modules_diagonal/` | — | — | 90 (asset) | fert=2205, IsDirected=1 |
+| 2698 Production Field Roman Lavender | 180 | 2744 Module Field Roman Lavender | `data/base/graphics/roman/buildings/production/field/lavender/modules/` | `data/base/graphics/roman/buildings/production/field/lavender/modules_diagonal/` | `data/base/graphics/library/props/fences/boulder_wall/` | — | 180 (template) | Meadow=1, fert=2209, IsDirected=1 |
+| 2699 Production Field Roman Olives | 160 | 2745 Module Field Roman Olives | `data/base/graphics/roman/buildings/production/field/olives/modules/` | — | — | — | 90 (asset) | fert=2210 |
+| 2799 Production Field Celtic Barley | 120 | 2803 Module Field Celtic Barley | `data/base/graphics/celtic/buildings/production/field/barley/modules/` | — | — | — | 180 (template) | fert=2212 |
+| 2800 Production Field Celtic Dye Plants | 100 | 2804 Module Field Celtic Dye | `data/base/graphics/celtic/buildings/production/field/dye/modules/` | — | — | — | 180 (template) | Meadow=1, fert=2217 |
+| 5849 Production Marsh Celtic Reed | 140 | 5881 Module Marsh Field Celtic Reed | `data/base/graphics/celtic/buildings/production/marsh/reed/modules/` | — | — | — | 180 (template) | — |
+| 5971 Production Field Roman Celtic Flax | 120 | 29537 Module Field Roman Celtic Flax | `data/base/graphics/roman/buildings/production/field/flax/modules/` | — | — | — | 90 (asset) | Meadow=1, fert=2202 |
+| 5972 Production Field Roman Celtic Wheat | 140 | 8425 Module Field Roman Celtic Wheat | `data/base/graphics/roman/buildings/production/field/wheat/modules/` | — | `data/base/graphics/library/props/fences/polygon_field_fence_albion/` | — | 90 (asset) | — |
+| 8579 Production Field Roman Sandarac Wood | 120 | 8987 Module Field Roman Sandarac Wood | `data/base/graphics/roman/buildings/production/field/cypress_wood/modules/` | — | — | — | 90 (asset) | fert=4052 |
+| 23723 Production Field Roman Celtic Grapes | 100 | 23743 Module Field Roman Celtic Grapes | `data/base/graphics/roman/buildings/production/field/grapes/modules/` | `data/base/graphics/roman/buildings/production/field/grapes/modules_diagonal/` | `data/base/graphics/library/props/fences/polygon_field_fence_albion/` | — | 90 (asset) | fert=2205, IsDirected=1 |
+| 31750 Production Field Roman Hemp | none (L=0, unlimited) | 31751 Module Field Roman Hemp | `data/base/graphics/roman/buildings/production/field/hemp/modules/` | — | `data/base/graphics/library/props/fences/boulder_wall/` | — | 90 (asset) | — |
+| 31762 Production Field Roman Celtic Hemp | 80 | 31763 Module Field Roman Hemp | `data/base/graphics/roman/buildings/production/field/hemp/modules/` | — | `data/base/graphics/library/props/fences/polygon_field_fence_albion/` | — | 90 (asset) | — |
+| 31764 Production Field Roman Celtic Herbs | none (L=0, unlimited) | 31765 Module Field Roman Celtic Herbs | `data/base/graphics/roman_celtic/buildings/production/field/herbs/modules/` | — | — | — | 90 (asset) | Meadow=1, fert=2214 |
+| 151993 Production Field Egyptian Barley | 120 | 151995 Module Field Egyptian Barley | `data/dlc03/graphics/egypt/buildings/production/field/barley/modules/` | — | — | 154068 | 180 (template) | fert=2212, nonIrr=6, irr=Farmland |
+| 151994 Production Field Egyptian Sesame | 100 | 151996 Module Field Egyptian Sesame | `data/dlc03/graphics/egypt/buildings/production/field/sesame/modules/` | — | — | 154070 | 180 (template) | Meadow=1, fert=149818, nonIrr=5, irr=Farmland |
+| 151997 Production Riverbank Egyptian Reed | 100 | 152002 Module Riverbank Field Egyptian Reed | `data/dlc03/graphics/egypt/buildings/production/riverbank/reed/modules/` | — | — | — | 180 (template) | — |
+| 152141 Production Field Greco Roman Grapes | 100 | 152147 Module Field Greco Roman Grapes | `data/dlc03/graphics/roman_egypt/buildings/production/field/grapes/modules/` | `data/dlc03/graphics/roman_egypt/buildings/production/field/grapes/modules_diagonal/` | — | 154039 | 90 (asset) | fert=2205, nonIrr=5, irr=Farmland, IsDirected=1 |
+| 152142 Production Field Egyptian Flax | 120 | 152148 Module Field Egyptian Flax | `data/dlc03/graphics/roman_egypt/buildings/production/field/flax/modules/` | — | — | 154069 | 90 (asset) | Meadow=1, fert=2202, nonIrr=6, irr=Farmland |
+| 152143 Production Field Greco Roman Wheat | 140 | 152146 Module Field Greco Roman Wheat | `data/dlc03/graphics/roman_egypt/buildings/production/field/wheat/modules/` | — | `data/base/graphics/library/props/fences/polygon_field_fence_albion/` | 154056 | 90 (asset) | nonIrr=7, irr=Farmland |
+| 152144 Production Field Greco Roman Hemp | 80 | 152149 Module Field Greco Roman Hemp | `data/dlc03/graphics/roman_egypt/buildings/production/field/hemp/modules/` | — | — | 154057 | 90 (asset) | nonIrr=4, irr=Farmland |
+| 152145 Production Field Greco Roman Pomegranate | 160 | 152150 Module Field Greco Roman Pomegranates | `data/dlc03/graphics/roman_egypt/buildings/production/field/pomegranates/modules/` | — | — | 154041 | 90 (asset) | Meadow=1, fert=150477, nonIrr=8, irr=Farmland |
+| 152151 Production Field Greco Roman Oats | 80 | 152154 Module Field Greco Roman Oats | `data/dlc03/graphics/roman_egypt/buildings/production/field/oats/modules/` | — | — | 153555 | 90 (asset) | nonIrr=4, irr=Farmland |
+| 152152 Production Field Greco Roman Lavender | 180 | 152157 Module Field Greco Roman Lavender | `data/dlc03/graphics/roman_egypt/buildings/production/field/lavender/modules/` | `data/base/graphics/roman/buildings/production/field/lavender/modules_diagonal/` | — | 154040 | 180 (template) | Meadow=1, fert=2209, nonIrr=9, irr=Farmland, IsDirected=1 |
+| 152153 Production Field Greco Roman Olives | 160 | 152158 Module Field Greco Roman Olives | `data/dlc03/graphics/roman_egypt/buildings/production/field/olives/modules/` | — | — | 154058 | 90 (asset) | fert=2210, nonIrr=8, irr=Farmland |
+| 155404 Production Riverbank Egyptian Barley | 80 | 155577 Module Field Egyptian Barley Riverbank | `data/dlc03/graphics/egypt/buildings/production/field/barley/modules/` | — | — | — | 180 (template) | fert=2212, nonIrr=6 |
+| 155405 Production Riverbank Egyptian Flax | 80 | 155578 Module Field Egyptian Flax Riverbank | `data/dlc03/graphics/roman_egypt/buildings/production/field/flax/modules/` | — | — | — | 90 (asset) | Meadow=1, fert=2202, nonIrr=6 |
+| 155406 Production Riverbank Egyptian Sesame | 70 | 155579 Module Field Egyptian Sesame Riverbank | `data/dlc03/graphics/egypt/buildings/production/field/sesame/modules/` | — | — | — | 180 (template) | Meadow=1, fert=149818, nonIrr=5 |
+| 155407 Production Riverbank Greco Roman Wheat | 100 | 155576 Module Field Greco Roman Wheat Riverbank | `data/dlc03/graphics/roman_egypt/buildings/production/field/wheat/modules/` | — | `data/base/graphics/library/props/fences/polygon_field_fence_albion/` | — | 90 (asset) | nonIrr=7 |
+| 155408 Production Riverbank Greco Roman Hemp | 60 | 155575 Module Field Greco Roman Hemp Riverbank | `data/dlc03/graphics/roman_egypt/buildings/production/field/hemp/modules/` | — | `data/base/graphics/library/props/fences/polygon_field_fence_albion/` | — | 90 (asset) | nonIrr=4 |
+| 155409 Production Riverbank Greco Roman Oats | 60 | 155413 Module Field Greco Roman Oats Riverbank | `data/dlc03/graphics/roman_egypt/buildings/production/field/oats/modules/` | — | — | — | 90 (asset) | nonIrr=4 |
+
+All 33 have `<VariationControl>ByPlayer</VariationControl>`; none has `Object/Variations` (no look list; a look count of
+0 in the engine); none sets `BuildModeStartVariation` (properties.xml default `-1`); template `ModulePolygonField`
+has `Constructable/ConstructionMode Polygon` (dataset `ConstructionMode` Id 302 = `Polygon` Id 12) and
+`Building/BuildModeRandomRotation 180`. `Polygon` defaults in properties.xml: `Category Quay`, `AutoFillMaxArea 144`,
+`CreateBorderRect Street;Wall;Hedge`; all 33 fields override `Category Field` (dataset `PolygonCategory` Id 2356:
+Field 0, Plaza 1, Quay 2, Fence 3, Garden 4). None of the 33 sets `AutoFillEnabled` (53 other polygon assets —
+ornaments/quays — do). No seed/variation/`Object/Variations` tag exists on any drawn field; only `Path`,
+`PathDiagonal`, `IsDirected`, `FencePath`, `Category`, `CountsAsMeadowForBeehives`, plus dry/irrigation tags.
+
+---
+
+#### 3. The 27 field folders and their piece lists (whole table)
+
+Shape lists are the engine's six piece lists as recorded in D13/Job 141 (file name rows -> list 0..5); counts are
+`.cfg` files whose last 5-name pattern (or `NNxNN` / `trNN` shape name) matches that list. `*` rect shapes are whole
+tiles (`WxD`), `triN` are triangles; `rdm` = `.rdm` files in the folder (all crop folders store models as `.rdm`
+while cfg `<FileName>` says `.fbx`; cypress uses tree cfgs from `.../environment/props/vegetation/trees/...`, and
+grape diagonal cfgs reuse plant cfgs from the straight folder, hence 0 `.rdm` there).
+
+| Folder | cfgs | rdm | lists 0..5 | rect shapes (variants) | tri shapes (variants) | extra non-piece cfgs |
+|---|---:|---:|---|---|---|---|
+| `data/base/graphics/celtic/buildings/production/field/barley/modules/` | 28 | 33 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/base/graphics/celtic/buildings/production/field/dye/modules/` | 28 | 64 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/base/graphics/celtic/buildings/production/marsh/reed/modules/` | 28 | 33 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/base/graphics/roman/buildings/production/field/cypress_wood/modules/` | 13 | 0 | 1,1,1,1,9,**0** | 01x01×1, 02x02×8 | — | — |
+| `data/base/graphics/roman/buildings/production/field/flax/modules/` | 28 | 33 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/base/graphics/roman/buildings/production/field/grapes/modules/` | 19 | 10 | 2,2,2,2,7,**0** | 01x01×3, 03x03×3, 05x02×1 | — | `grape_plant_01..04.cfg` |
+| `data/base/graphics/roman/buildings/production/field/hemp/modules/` | 16 | 3 | 1,1,1,1,9,**0** | 01x01×3, 02x02×3, 04x04×3 | — | `hemp_plant_01..03.cfg` |
+| `data/base/graphics/roman/buildings/production/field/lavender/modules/` | 25 | 24 | 2,2,2,2,15,2 | 01x01×1, 02x02×8, 04x04×6 | tri2×1, tri4×1 | — |
+| `data/base/graphics/roman/buildings/production/field/oats/modules/` | 28 | 33 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/base/graphics/roman/buildings/production/field/olives/modules/` | 28 | 33 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/base/graphics/roman/buildings/production/field/wheat/modules/` | 28 | 38 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/base/graphics/roman_celtic/buildings/production/field/herbs/modules/` | 28 | 33 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/dlc03/graphics/egypt/buildings/production/field/barley/modules/` | 28 | 28 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/dlc03/graphics/egypt/buildings/production/field/dry_field` | 28 | 28 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/dlc03/graphics/egypt/buildings/production/field/sesame/modules/` | 28 | 28 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/dlc03/graphics/egypt/buildings/production/riverbank/reed/modules/` | 28 | 28 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/dlc03/graphics/roman_egypt/buildings/production/field/flax/modules/` | 28 | 28 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/dlc03/graphics/roman_egypt/buildings/production/field/grapes/modules/` | 19 | 5 | 2,2,2,2,7,**0** | 01x01×3, 03x03×3, 05x02×1 | — | `grape_plant_01..04.cfg` |
+| `data/dlc03/graphics/roman_egypt/buildings/production/field/hemp/modules/` | 16 | 3 | 1,1,1,1,9,**0** | 01x01×3, 02x02×3, 04x04×3 | — | `hemp_plant_01..03.cfg` |
+| `data/dlc03/graphics/roman_egypt/buildings/production/field/lavender/modules/` | 25 | 23 | 2,2,2,2,15,2 | 01x01×1, 02x02×8, 04x04×6 | tri2×1, tri4×1 | — |
+| `data/dlc03/graphics/roman_egypt/buildings/production/field/oats/modules/` | 28 | 28 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/dlc03/graphics/roman_egypt/buildings/production/field/olives/modules/` | 28 | 28 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/dlc03/graphics/roman_egypt/buildings/production/field/pomegranates/modules/` | 28 | 28 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/dlc03/graphics/roman_egypt/buildings/production/field/wheat/modules/` | 28 | 28 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/base/graphics/roman/buildings/production/field/grapes/modules_diagonal/` | 13 | 0 | 2,2,2,2,5,**0** | 01x01×5 | — | — |
+| `data/base/graphics/roman/buildings/production/field/lavender/modules_diagonal/` | 25 | 32 | 2,2,2,2,15,2 | 01x01×1, 02x02×8, 04x04×6 | tri2×1, tri4×1 | — |
+| `data/dlc03/graphics/roman_egypt/buildings/production/field/grapes/modules_diagonal/` | 13 | 0 | 2,2,2,2,5,**0** | 01x01×5 | — | — |
+
+**How each folder spells its lists.** Standard crop folders carry only the four canonical partial-tile files
+`x000`, `x00x`, `x0x0`, `x0xx` (3 variants each), so lists 0–3 have 3 files each and the engine's row turn rotates
+them to the other 12 patterns; whole tiles are 01x01/02x02/04x04 (3+3+4 files = list 4, 10 files) and triangles
+tri02/tri04 (3+3 = list 5, 6 files). Grape and lavender folders spell **both members of each opposite pair** per
+list (`000x` + `x000`, `00xx` + `x00x`, `0x0x` + `x0x0`, `0xxx` + `x0xx`; lavender names them
+`lavender_field_diag_*`): 2 files per list 0–3 and no `_v` suffix on the border files. This means any piece-choice
+implementation must subtract each file's own table-row turn (D13 / Job 142) — if it assumes only `x000`-style files
+or ignores the file's row turn, it leaves wedge/half-tile gaps in grapes/lavender. Hemp has single variants for border
+pieces and 3 variants for 01x01/02x02/04x04 (13 field cfgs + 3 plant cfgs). Cypress has only 13 field cfgs
+(01x01×1, 02x02×1..8, four border pieces once) and **no triangle pieces**; its pieces are rows of `tree_cypress_01_*`
+tree cfgs over a `cypress_field_*_diff` ground decal (no field `.rdm`). Grapes pieces are composite `Files` lists of
+`grape_plant_01..04.cfg` (with `ORIENTATION_TRANSFORM` positions/rotations) + one ground decal; their `rdm` folder
+has 4 grape-plant rdm + 5 (Roman) / 1 (dlc03) field rdm. Grape diagonal folders (13 cfgs: 01x01×5 + 8 border pieces)
+contain no 03x03/05x02 whole-tile pieces and no triangles; lavender diagonal is the full 25-cfg set like straight.
+`dry_field` is a full 28-cfg standard set (`01x01/02x02/04x04/tri02/tri04` + 4 border shapes), with its own ground
+decal and `dry_crops_01/02` materials; its models are named `01x01_v1.rdm` etc.
+
+---
+
+#### 4. Do gaps belong to the pieces? (geometry + texture observations)
+
+**Piece geometry (Roman wheat folder parsed mesh-by-mesh; all folders' cfg footprints checked).**
+- Single mesh per piece (no skeleton); triangles come in 2-triangle quads (4 vertices each). Counts for Roman wheat:
+  `01x01_v1/v2/v3` = 696/720/724 vertices, 348/360/362 triangles (174/180/181 quads);
+  `02x02_v1/v2/v3` = 2280/2924/2348 vertices, 1140/1462/1174 triangles;
+  `04x04_v1/v2/v3/v4` = 10896/12044/12080/8284 vertices, 5448/6022/6040/4142 triangles
+  (2724/3011/3020/2071 quads); `tri02` 714–736 triangles; `tri04` 2550–2872;
+  `x000` 90–104; `x00x` 150–184; `x0x0` 158–186; `x0xx` 264–288 triangles.
+- Footprints: every rectangle model spans its full nominal tile rectangle plus plant overhang. Min overhang across
+  all 241 rect cfgs = 0.06 m (pomegranates 01x01_v1), typical 0.10–0.23 m; wheat 01x01_v1 AABB
+  x -0.72..0.67, z -0.69..0.67, y -0.06..0.52; wheat 04x04_v1 AABB x -2.20..2.22, z -2.22..2.18,
+  y -0.34..0.53. Tri models span 0..size + 0.10–0.25 m; border/partial shapes have `Center` near 0, `Extent`
+  0.6–0.85 m (half-tile bounds with >=0.12 m overhang). Therefore adjacent pieces overlap at every boundary; no
+  seam gap from footprints. Model origins are at the piece placement centre (rects) or triangle right-angle corner
+  (triangles), as the engine formula assumes.
+- Model construction: wheat pieces are primarily **vertical plant-card quads** (in 01x01_v1: 157 of 174 quads have
+  vertical span >0.2 m; 12 are low flat quads; 04x04_v1: 2382 vertical vs 327 flat; v4: 1698 vs 366). UVs point to five
+  sub-rectangles of the 2048×2048 BC7 RGBA atlas `wheat_plants_texture_diff.psd` (uvs `(0.01..0.49, 0.01..0.49)`,
+  `(0.29..0.53, 0.02..0.49)`, `(0.53..0.74, 0.01..0.50)`, `(0.88..0.99, 0.01..0.49)`,
+  `(0.52..0.99, 0.52..1.0)`): the picture atlas contains two upright-stalk rows, a fallen-stalk strip, and a sparse
+  scattered-grain/chaff region (bottom-right, used by the low flat quads). Decoded alpha of the 2048² texture:
+  **3,093,497 px (73.8 %) alpha<16**, 426,291 partial (10.2 %), 674,516 (16.1 %) alpha>=240 — the crop surface is
+  mostly transparent by design, with the bare ground decal showing through. Other grain folders use the same
+  structure (e.g. oats single texture `oats_plants_01_diff.tga`; barley/flax two textures `barley_flax_texture_diff`
+  + `barley_top_structure_diff` per piece, shader 22; all crop materials are ShaderID 22, `FarmField` wind only,
+  `DOUBLE_SIDED=1`, `PUDDLES_ENABLED=1`, no condition).
+- **Ground under the crop:** each piece's first `Files` entry is `generic_groundplane_<shape>.cfg` (region folder
+  `.../field/_generic_field_module_groundplanes/`; flax/hemp use `_darker` cfgs, reed uses `generic_groundplane_opc`).
+  It is a `DECAL` cfg (`MeshExtent 0`, ShaderID 1), material `cModelDiffTex = generic_ground_<shape>_diff.tga`,
+  `Extents 0.6/1.1/2.1` half-size (i.e. 1.2/2.2/4.2 m squares, slightly larger than the tile rectangle),
+  `DetailTemplateFileName = data/graphics/props/terrain_props/vegetation/grass/decal_grass_single_01.cfg`; decoded
+  `generic_ground_04x04_diff` (2176²) is plain mottled brown soil — **no path/furrow/stripe pattern**. The three
+  `wheat_module_ground_straight/x00x` textures (512²) are likewise plain soil with grain litter.
+- **The only winding ground pattern in the shipped data:** `dry_field` uses `dry_field/maps/dry_field_ground_diff`
+  (1024²: cracked mud plateaus with winding bands of dry grass/straw) and sparse dry plant textures
+  `dry_crops_01/02`; that folder is used only by the 10 dry-twin modules of Egyptian/Greco-Roman fields.
+- **Conclusion for "bare winding gaps":** none of the 27 field folders contains a gap, path, furrow, border-only or
+  "worn track" piece; all 660 cfgs have Conditions 0 and no `.fc`. The bare gaps that appear between wheat plants
+  belong to the piece itself: randomly oriented alpha-cutout cards over the soil decal. The 04x04 variant 4 is
+  thinner than v1–v3 (2071 quads vs 2724–3020, sparser lower-left in a 64×64 card-centre grid), and the hash picks
+  variants by tile (Job 141/214A), so some 4×4 blocks look thinner than others — but all still cover the full
+  4×4 footprint. A real data-level hole can occur only on **slanted borders of cypress, grapes or hemp** (list 5
+  empty; no tri02/tri04): those fields have half-tile border pieces only, and whether the engine falls back to
+  half-tile pieces or leaves the triangle uncovered is an exe question for 214A (UNKNOWN here). All normal grain
+  folders (wheat, oats, barley, flax, herbs, pomegranates, olives, etc.) ship all 6 lists.
+
+**Old viewer/data notes read again today (shipped files only):**
+- `rust/app/src/desk/plot.rs` (`Kind::read`) sets `is_drawn = own.folder.is_some()`; both a crop module and its
+  dry twin have a `Polygon/Path` (`dry_field`), and both are in the owner's `ConstructionOptions/ModuleGUID` list,
+  so the dry twin is offered as a drawn field kind too (same Main limit) — if the viewer picks the dry twin's
+  `dry_field` folder, the field shows the cracked-mud/winding-grass dry ground (which could look like the user's
+  "bare winding gaps"). Check viewer module ordering/selection against this data.
+- `rust/app/src/fields.rs:109` ("The game asks only for the building (0x14b022300, +0x14); that ground and fields
+  are apart is INFERRED") is not resolved by shipped data; exe-side 214A owns it. Data confirms each field record's
+  fence sharing key is the owner building id (Job 142 lead), and that crop module + dry twin of one owner are both
+  fields of that owner.
+- `rust/app/src/fields/pieces.rs`/`fences.rs` folder-name parsing matches all 27 fields' actual names (including
+  grapes/lavender paired patterns and `_diag` names); it correctly subtracts the file's own row turn. For folders
+  with empty list 5, `pieces.rs::slanted` returns None and tile-by-tile `single` covers half tiles from list 2;
+  engine behavior not checked here.
+- `rust/files/src/modules.rs`: dry twins have no Template but `Polygon/Path=dry_field`; `IsDirected=0` + empty
+  `<PathDiagonal />` on 154039/154040 prevents diagonals, matching Job 142's `IsDirected` gate as shipped data.
+
+---
+
+#### 5. Fences: assets, folders, pieces and lengths
+
+**17 `FencePath` assets in `assets.xml`:**
+
+| Kind | Count | Assets / used by |
+|---|---:|---|
+| `ModulePolygonField` with `Polygon/FencePath` | 9 | fields listed in §2: `2732` Roman Wheat (polygon_field_fence), `2744` Roman Lavender (boulder_wall), `31751` Roman Hemp (boulder_wall), `8425` Roman Celtic Wheat (albion), `23743` Roman Celtic Grapes (albion), `31763` Roman Hemp (albion), `152146` Greco Roman Wheat (albion), `155575` Greco Roman Hemp Riverbank (albion), `155576` Greco Roman Wheat Riverbank (albion) |
+| `PolygonObject` Category `Fence` | 5 | `87523` Roman Fence (polygon_field_fence) → `Blocking/GroundPolygonAsset` of 2787, 2788, 2789; `87520` Celtic Fence (albion) → 8168, 8426, 15515; `32483` Marsh Fence (albion) → 5861; `152255` Egyptian Fence (dlc03 polygon_field_fence) → 152013; `152267` Greco Roman Fence (dlc03 polygon_field_fence) → 152260, 152261, 152262. **11 pasture modules** total; `152108` Blue Lotus has no `Blocking/GroundPolygonAsset` and no fence. |
+| `PolygonObject` (no Category; quay) | 3 | `41342` Quay Roman (base walls) → GroundPolygonAsset of 23 buildings; `42436` Quay Roman Celtic (base walls) → 14; `152205` Quay Greco Roman (dlc03 walls) → 20 (harbor/port assets, not fields) |
+
+**Fence folders (all pieces extracted):**
+
+| Folder | cfgs | kinds (file count) | kind geometry / models | corners `c` |
+|---|---:|---|---|---|
+| `data/base/graphics/library/props/fences/polygon_field_fence/` | 25 | s001×6, s002×4, s003×2, s004×4; d001×4, d002×2, d004×3 | straight full length 1.00/1.99/2.99/4.00 m (1/2/3/4 tiles); slant full 0.70/1.40/2.80 m (1/2/4 half-tile borders); material `wood_beam_fence` ShaderID 8; models `fence_w100/w200/w300/w400/w70/w140/w280` (+`_v1/_v2`); variants add props (barrel/bush/pot/cloth/pitchfork) | 0 |
+| `data/base/graphics/library/props/fences/polygon_field_fence_albion/` | 25 | same counts as above | same lengths/models/material; one variant adds marsh dead tree prop | 0 |
+| `data/dlc03/graphics/library/props/fences/polygon_field_fence/` | 25 | same counts as above | straight 1.07/2.06/3.06/4.10 m; slant 0.76/1.47/2.87 m; material `mud_brick_walls` ShaderID 8; models `fence_s001..s004`, `fence_d001..d004`; props mud-brick/vase/reed | 0 |
+| `data/base/graphics/library/props/fences/boulder_wall/` | 9 | s001×2, s002×1, s004×3; d001×1, d002×1, d004×1 | full 1.03/2.02/4.01 m straight; 0.81/1.43/2.86 m slant; material `bolder_wall` (data spelling) ShaderID 24 + `wood` ShaderID 8; models `boulder_wall_s/d...` | 0 |
+| `data/base/graphics/roman/infrastructure/quay_01/walls/` | 13 | c045..c315×7 (corners), d001/d002/d004, s001/s002/s004 | `quay_walls_*` models with LODs; ShaderID 8/6 etc; **not field fence**, only Quay assets' FencePath | 7 |
+| `data/dlc03/graphics/roman_egypt/infrastructure/quay_01/walls/` | 13 | same 13 names | same roles, Egyptian quay walls | 7 |
+
+All 4 field-fence folders have only `s`/`d` cfg names (no `c`); every cfg's `<FileName>` says `.fbx` while models
+ship as `.rdm` under `rdm/`. Fence folder files are sorted by name (engine `0x142640ba0` lead, Job 142); variants
+of one length (e.g. `fence_s001`, `_v1`..`_v5`) are chosen among alike by the engine's hash (214A/D13); every
+variant has the same fence length (checked from cfg `Extent.x`: half-length; full length = 2×Extent.x, ~1% over the
+nominal tile length). No fence piece covers a corner in the data; D13's `c` corner code exists only for quays.
+
+---
+
+#### 6. Placement / variation / limits / irrigation tags in shipped data (for 214A comparison)
+
+- **Variation:** all 33 `ModulePolygonField` assets set `VariationControl ByPlayer` (dataset `VariationControl`
+  Id 2394: Static 0, ByPlayer 1, …); `BuildModeRandomRotation` is 90 on 21 assets, others inherit template 180;
+  template default in properties.xml `Building/VariationControl Static`, `BuildModeStartVariation -1`. No
+  `Object/Variations` anywhere on fields (look count 0). `BuildModeStartVariation` is not set by any asset.
+- **Slant:** `IsDirected=1` on 5 crop modules (`2743`, `2744`, `23743`, `152147`, `152157`) + 2 ornament
+  `PolygonObject` (`80591`, `95241`); `PathDiagonal` unique folders 5 (base grapes shared by 2743/23743, base
+  lavender shared by 2744/152157, dlc03 grapes by 152147, mosaic_02, mosaic_08). `152157` uses the **base**
+  `data/base/graphics/roman/.../lavender/modules_diagonal/` folder, not a dlc03 copy. Two dry twins `154039`/`154040`
+  explicitly `IsDirected=0` + empty `PathDiagonal`.
+- **Limits:** 32 PlantFarm buildings have `ModuleOwner/ModuleLimits/Main/Limit` 60–180; 2 (`31750`, `31764`) have no
+  limit (reader `mblk`/engine `L=0` => unlimited, job 124 lead). Module type defaults from properties.xml:
+  `BuildingModule/ModuleType Main`; `ModuleOwner` defaults `AdditionalModule Limit 1`, `FertilizerModule Limit 1`,
+  `AddModuleLimit 100`, `DestroyModulesDuringMoveAllowed 1`, `FarmType NoFarm`. Templates: `Production Field`
+  ModuleOwner Main limit 60; `Production Marsh Pasture` Main 3; `ProductionEmbankmentModuleOwner` Main 3 + radius 8.
+  AnimalFarm buildings (11) have Main 3–5 and `ModuleBuildRadius` 7/8; 5 pastures get `AdditionalModule` silo
+  (77954/77955/152268/153816), none has FertilizerModuleData.
+- **Irrigation / dry:** 10 Egyptian + Greco-Roman crop modules set `ModuleIrrigation/IrrigationRequirement Farmland`
+  and `DryReplacement` to a dry twin; dry twins set `Dry` and point back; all other modules default `None`
+  (dataset `IrrigationRequirement` Id 2666: None 2, Farmland 0, Dry 3, BoostedByFarmland 5). `NeededFertility` on 19
+  of 34 PlantFarm owners (values listed in §2); `AmountNonIrrigatedModulesRequiredForInfolayer` on 16 owners (4–9);
+  `MissingIrrigationInfolayerIcon` etc not set on fields; dry swaps are per tile at runtime (Job 164 lead, not
+  re-decoded here).
+- **Grass/scatter hook:** every generic groundplane decal sets `DetailTemplateFileName
+  data/graphics/props/terrain_props/vegetation/grass/decal_grass_single_01.cfg` with `DetailColorKey` (0.467,
+  0.557, 0.137), `DetailDensity 1.6`, `DetailScaleRange 0.5–0.7`, `DetailAlphaRef 0.8`, `OnStreets 1` — the same
+  decal-detail mechanism job 205 addressed; it is data on the field ground decal too.
+
+---
+
+#### 7. Old docs: confirmed / corrected today (2026-12-30, shipped files only)
+
+- **confirmed:** D13/Job 141/Job 142/Job 147 shipped counts: 33 `ModulePolygonField` assets; 45 ModuleOwner
+  buildings (30 Production Field, 13 Embankment, 2 Marsh Pasture; 34 PlantFarm, 11 AnimalFarm); 9 crop fields with
+  `FencePath`; `VariationControl ByPlayer` on all modules; template `ModulePolygonField` 180 with 21 assets
+  overriding 90; no `BuildModeStartVariation` set; `IsDirected`/`PathDiagonal` only on 7 assets (5 fields + 2
+  ornaments); `VariationControl`/`FarmType`/`IrrigationRequirement`/`ModuleType`/`PolygonCategory` enum tables as
+  cited in Job 141/Job 147 (datasets.xml Id 2394/1886/2666/1843/2356); all 660 field cfgs Conditions 0 and no
+  `.fc` (confirms Job 152); "no folder of a field has a `c`" (all field fence folders s/d only; `c045..c315` exist
+  only in the two quay walls folders).
+- **corrected:** "44 field modules with a limit" — the **44** is the number of distinct module GUIDs referenced by
+  the 34 PlantFarm buildings (33 `ModulePolygonField` + 10 dry twins + 1 `ModuleField` Blue Lotus 152108), not 44
+  drawn-field modules; 43 module assets have a `Polygon/Path`, 32 of 34 PlantFarm owners have an explicit Main
+  limit and 2 (`31750`, `31764`) have none (L=0, unlimited).
+- **corrected:** D13 line "Used … for the 9 fields with a FencePath and for the ground of pastures
+  (`Blocking/GroundPolygonAsset`, 8 PolygonObject)" — there are **17** `FencePath` assets: 9 field modules +
+  5 `PolygonObject` Category `Fence` (referenced as `GroundPolygonAsset` by 11 pasture modules, not 8) + 3
+  `PolygonObject` quay assets (referenced by 23/14/20 harbor assets); the 3 quays are not pasture fences.
+- **clarified:** "PathDiagonal: 7 assets with IsDirected have such a folder" — 7 assets have `IsDirected=1` (5 field
+  modules + 2 HoF ornament tilesets), pointing at 5 unique `PathDiagonal` folders (shared: base grapes, base
+  lavender); the 2 dry twins of the directed modules have empty `<PathDiagonal />` and `IsDirected=0`.
+- **note on `work-lists.md` line 403 ("14 crop farms … ship only the border of their fields")**: no field folder in
+  today's data has only border pieces — all 24 straight folders have whole-tile pieces; what exists is 6 straight
+  folders (cypress, 3 grape folders, 2 hemp folders; used by 8 crop buildings) with **no triangle pieces** (list 5
+  empty), and 2 grape `modules_diagonal` folders with only 01x01 + border pieces (no 03x03/05x02/tri). Origin of
+  "14" not found in these files (UNKNOWN).
+
+#### 8. NOT checked / UNKNOWN
+
+- Exe-side piece selection per tile, whole-tile rectangle choice, hash/seed, turn subtraction, fence run layout and
+  owner-sharing (`+0x14`) are 214A's; not re-read here. The viewer's actual rendered look is not observed (no game
+  frame, no GPU capture). Only Roman wheat meshes were parsed vertex-by-vertex; other crops' cfg footprints/extents
+  and folder inventories were counted, not each mesh rendered. `field_set` modular-level-kit cfgs under
+  `shared/base/graphics/library/modular_level_kits/generic/field_set/` (42 cfgs: wheat/barley/oats/... splatter
+  `big/small` and 2 `_bright` wheat modules) are not referenced by any field asset and are not part of drawn-field
+  folders; their runtime use is UNKNOWN. LOD4 maps/models exist in folders but LOD switching was not studied.

@@ -49,6 +49,8 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 
 ## drawing
 
+- [>] 2026-12-30: D14 to D16 and D18 merged (f95de47, 891af89, c647b9e: ground of the region in a work radius with a soft rim). Next: D19 ground round any building opened alone (a switch in View), D20 ground under "Build on one ground", D21 the night look of Anno 117's blueprint, D17 its part of the style check. Open questions from main: the pale glow at the ground's rim, the bare gaps in a drawn field of Anno 117 (job 214).
+
 - [x] **D3 Mend the largest part that D2 found**, one mend a commit. The half-done "window stays alive" of the optimizations chat is **Done 2026-12-28: merged e1f980d (one step of the Hippodrome 0.9 s to 0.05 s, opens about 9 % sooner); a third mend (simpler meshes on all cores) waits for checks.**
   a lead (its base was v0.0.12), not code to lay on. Check: D2's table before and after; `checks`'s leak run shows no growth.
 - [x] **D4 The water of an object as the game's shader draws it** (user: is it one water reused everywhere?). The differences are **Done 2026-12-28: merged e1f980d.**
@@ -98,9 +100,12 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 - [>] S19 (2026-12-29): the woodcutter who walks to the tree; Anno 1800 ready, waits for D16 on main; Anno 117 on job 150 with checks' marks; the way back is job 162.
 - [w] S20 (177884f): the building in hand drawn as a second model, both games (1800 as the exe does; 117 the blueprint, CLOSE until job 173 is marked). Waits for files' and drawing's yes and for checks.
 - [>] S21 workers and animals on a farm's fields (jobs 146, 147), S22 a cart at a building turned by 45 degrees (156), S23 117's building in hand by job 173, S24 setting a building down feels heavy.
+- [>] 2026-12-30: S19, S23, S24, S25 merged 0138400. S27 a building taken away (74fa511; sound only Anno 1800, by files' word) waits for checks. Then in this order: S30 the rubble that reaches the card in one picture of 37 to 58 ms after each scene opens (in pieces, measured before and after, both games), S26, S28 hunters (job 209), S29. S22 put off until a scene holds a building of Anno 117 turned by 45 degrees (files F58).
 
 
 ## files
+
+- [>] 2026-12-30: F51 to F54 merged (b1db1c2, 74fdc1b: a mod never reads outside its folder or the game's files; `.lnk` of Anno 1800 NOT followed until the user says yes). F55 the style report on the games' own buildings (still about one remark for every two; name the measures), F56 its speed (24 s, then 8.5 s), F59 a real mod of Anno 1800: handed in, 631394c BACK for the stamp of the kept measurements. Then: neighbours of a mod's building (Vintner first), window's kit, F57 save and load of what is built, F58 a building of Anno 117 turned by 45 degrees.
 
 - [w] **F4 The ice floe** (user, 17:40: "why ice flow is not properly rendering?"; `Ice Floes static`, GUID 100809, Template IceFloe,
   Variation 1 of 4). What the game's files say about it (its cfg, its variations, its first pictures, its material) and why ours
@@ -145,6 +150,8 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 
 
 ## window
+
+- [>] 2026-12-30: W32 to W34 merged (f67a771, e0efe3a); W35 first part and the .zip from the menu merged f15438b. Next: files' new neighbours in (its two stop-gap filters out, the picture again), checks' three small points ("Done" where a mod has a fault), the click on a line of the report (after D17), the game's kit of a region, the calls of S24, S27 and D19.
 
 - [ ] **W4 The double check of the Python window, next part** (user rule: the Python window is not deleted before every button, menu,
   text and number was checked twice). Go on in the table where it stops: the next 40 rows, each with what was compared and how.
@@ -232,8 +239,9 @@ Chat: c1588313-3f7a-40af-82a7-b195e072e416
   3. *A scene around it* (ours, and says so): a piece of the region's ground, the deposit or spring under it, the trees of the Tree Painter's set in the work area (drawing D9, DeepSeek's job 100).
   4. *Its life* as a show (shows, after S13): a ship idle, setting sail, sailing, furling; a mine from deposit to works; a farm from house to full fields; a chain as a row of its buildings handing goods on.
 - [x] v0.0.17: built from `main` 273b884, gate passed whole (465 tests; camera 121 shows, 0 leaps; leaks +2.21 MB an opening in the gate's short run and -0.03 over checks' 98 openings; nine pictures looked at), **INSTALLED and released 2026-12-29, about 03:10 (tag v0.0.17).** The gate's leak run has 14 rounds from now on.
-- [>] v0.0.18 (2026-12-29): on main so far: drawn fields of Anno 117, the chain button, looks of modules, one fence round a block, the shader store. To come before it is built: the mods feature as one piece, carts, trees that fall and grow. `anno_research.exe` with files' `about ... is:` line is not built or installed yet.
-- [>] DeepSeek (2026-12-29): jobs 134 to 157 and 160 answered; open 158, 159, 161 to 174. Told on the user's word to run five or six subagents at once.
+- [x] v0.0.18: built from `main` (tag v0.0.18), gate passed whole: camera 121 shows on three objects, 0 leaps, never through a wall; leaks level over 28 openings (memory -0.04 MB, card +0.10 MB an opening); nine pictures looked at; window's 68 tours, 2,464 steps, 1 wrong step that was the tour's own. **INSTALLED and released 2026-12-30, about 04:15.** In it: mods (folder, part file, lists, checks, style report by command), build on one ground with the building on the mouse, drawn fields of Anno 117, a woodcutter's trees on the region's ground, field workers, carts of a chain and the ride. NOT seen in a visible window. The long leak run (Anno 117, large objects, a chain) is with `checks`.
+- [>] DeepSeek (2026-12-30, 04:30): jobs 134 to 208 and 210 answered (15 blocked, 12 removed by the user). Open: 209 hunters of Anno 1800, 211 and 212 who goes out of work-area buildings, 213 a building taken away, 214 plants of a drawn field (117), 215 a blueprint at night (117), 216 animals on a pasture. The watcher wakes it while a job is open; `checks` reads each answer a helper waits for (C6).
+- [>] v0.0.19 (2026-12-30): on main after the tag: shows' S19, S23, S24, S25 (0138400) and window's W35 first part with a mod's .zip from the menu (f15438b). To come: shows' S27 and S30, files' F55 to F59 (its 631394c is BACK from checks for the stamp of the kept measurements), drawing's D19 to D21, window's kit of a region.
 
 ## Done
 

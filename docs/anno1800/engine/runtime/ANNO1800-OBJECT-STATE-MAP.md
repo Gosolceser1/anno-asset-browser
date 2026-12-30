@@ -3700,6 +3700,20 @@ Inputs: `P[0..n−1]` route points in world tiles (`x,z`, each 8 bytes); `G` (fl
 
 ## Job 213 — Anno 1800: what one sees while a building is taken away (parent own piece, 2026-12-30)
 
+
+> **Read again by `checks`, 2026-12-30, in today's `Anno1800.exe` and the shipped `ghost.fx`: confirmed 2026-12-30, with one condition added.**
+> - **ADDED (missing below):** the start of the effect in `0x140c14650` wants more than bit 14 and kind 2: at `0x140c14afe..b05` (`shr ecx,1; test cl,1; jne 0x140c14b50`)
+>   **bit 1 of the flags has to be clear**, or it is skipped. A player's two sets of flags (`0x37FF0`, `0x37FD0`) have it clear, so what follows holds for them.
+> - Confirmed: the choice of the flags (`0x14027ef72`: at most one object `0x37FF0`, else `0x37FD0`) and the one sound for many (`0x14027f0f6`, event 7); the distance `0x141064a90`
+>   (`sqrt(dx^2 + dz^2)` in tiles, 0 without an entry); `0x14106bba0`: `delay = int(distance * 30)` ms, type 5 with the whole duration, else type 3 with half of it (a blueprint, or
+>   `ForbidCollapseEffect`: with the delay; property 315 with bit 2 of `+0x3c`: without); the durations of the table `0x1451f1838` (type 3: 3000, type 5: 4000).
+>   It also wants `b[mesh+0x2c] > 3` and a drawn object (`i[mesh+0x10] != -1`).
+> - Confirmed: the storeys (`0x140d59a20`, `0x140d59c30`): each its own record of type 5; after each, the delay grows by `+0x9c` and the duration by `+0xa0`.
+> - Confirmed: the tilt (`0x141caaac5..aafe`: `clamp(3.5 t, 0, 1) * pi/2 * 0.1 * 0.5`), `IgnoreRuinState` leaving it out (`0x141caa98a`), kind 11 or 12, the time `1.5 t` (`0x141e3bad0`),
+>   `collapse_smoke.cfg` with the scale of `MeshRadius` (`0x141cc4600..464a`; without a radius it comes too, unscaled), the 20,000 ms of `0x141cc4a90`,
+>   and `CollapseDissolve`, `CollapseAnimate`, `vsCollapseExplode`, `psCollapseExplode` word for word in the shipped file.
+> - Not read again: the colours of the marking, the counts in `assets.xml`, the reader of `FloorStackOwner`, and what is said of the area's lists.
+
 Installed `Anno1800.exe` + shipped files (`ghost.fx`, `constants_ghost.fxh`, `functions.fxh`, `collapse_smoke.cfg`),
 static only, nothing runtime-run. Addresses/marks 2026-12-30.
 
