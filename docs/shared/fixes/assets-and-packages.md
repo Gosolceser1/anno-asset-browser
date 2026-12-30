@@ -1381,6 +1381,20 @@ files that nothing names (the coarser levels of a mesh, `_lod1` to `_lod4`, go w
 model without mesh or material is a fault: of the games' own files 86 models of 7,927 .cfg files (Anno 1800) and 463 of 19,444 (Anno
 117) are like that. Pictures of the menus are looked for as Anno 117 does it, which has them in another folder than the lists say.
 
+### The game's buildings nearest to one of a modder (F53, piece 1, 2026-12-29)
+
+`rust/files/src/neighbours.rs`, called by `Shelf::neighbours(cfg, many)`: the viewer's own, and no rule of a game. Compared are the
+buildings of the game's list that take ground (`BuildBlocker`), never those of a mod.
+
+- Near = shared x ground. Shared: the sum of `ln(N / n)` over the files that both name, through the same sum over all that either
+  names; N is the number of buildings, n how many of them name the file, so what all share counts nothing. Ground: the smaller
+  number of tiles through the larger.
+- Only the same kind (the group in the game's list) and region are given. An object that is in no list of the game, as a loose folder
+  of a modder, gets the kind and the region for which the 12 nearest vote, each as strongly as it is near, and the answer says
+  that the kind is guessed. It can be wrong: the winery comes out as "Infrastructure Building", since it borrows the props of the
+  trading posts and warehouses.
+- Tried on seven objects: the granary gives the granaries of Egypt, a pagoda the Dragon Garden, the temple the marvels. 2 to 8 seconds.
+
 ### The first folder of a modder: a large winery for Anno 117
 
 A loose folder `large_winery` without a `modinfo.json`, opened by its `food_wine.cfg` and its three variants (`_albion`, `_dark`,
