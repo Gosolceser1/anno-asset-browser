@@ -47,6 +47,8 @@ pub struct Picks {
     /// What it played until this sequence was picked: a ship lets its sails out or takes them in
     /// from there. None: nothing else was picked just now.
     pub before: Option<Option<i64>>,
+    /// It stands on the ground of its region (`on_ground`).
+    pub on_ground: bool,
 }
 
 impl Picks {

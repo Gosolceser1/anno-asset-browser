@@ -101,6 +101,7 @@ mod naming;
 mod next_scene;
 mod noises;
 mod nothing;
+mod on_ground;
 mod opened_frame;
 mod opening;
 mod opening_shot;
@@ -309,7 +310,9 @@ fn chosen(known: &mut Option<shelf::Shelf>) -> Result<model::Model, String> {
             // --ground <tenths of a metre>
             let ground = told("--ground").next().and_then(|own| own.parse().ok()).unwrap_or(0);
             let sequence = told("--sequence").next().and_then(|own| own.parse().ok());
-            let picks = plays::Picks { ground, sequence, ..Default::default() };
+            // On the ground of its region.
+            let on_ground = std::env::args().any(|own| own == "--land");
+            let picks = plays::Picks { ground, sequence, on_ground, ..Default::default() };
             // The whole production chain with that number, instead of the object.
             if std::env::args().any(|own| own == "--chain") {
                 let word = told("--chain").next().unwrap_or_default();

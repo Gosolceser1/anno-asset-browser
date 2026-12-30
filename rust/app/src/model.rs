@@ -64,7 +64,7 @@ use crate::grove::Life;
 use crate::holes;
 use crate::laid_grid;
 use crate::lamplight::Lamplight;
-use crate::land::Laid;
+use crate::land::{Coming, Laid};
 use crate::living::Living;
 use crate::nothing::{self, ONLY_MOVES};
 use crate::opening_times::{self, Times};
@@ -499,10 +499,11 @@ impl Model {
         all: &[(Stand, Opening)],
         goes: &[(Actor, Place)],
         picks: Picks,
+        land: Option<Coming>,
     ) -> Result<Self, String> {
         opening_times::starts();
         let picks = Picks { level: picks.level, ..Picks::default() };
-        let opening = Opening { picks, ..Opening::default() };
+        let opening = Opening { picks, land, ..Opening::default() };
         let mut own = Self::made(game, SCENE, &opening, all, goes)?;
         (own.plays.sequences, own.plays.models) = Default::default();
         own.plays.stands = Arc::new(all.iter().map(|own| own.0.clone()).collect());

@@ -4,21 +4,25 @@
 //! R16G16_UINT, two halves of the same 32 bits).
 //!
 //! Which island and which piece of it is this program's choice, no rule of the games: of the islands that
-//! assets.xml has for a region (RandomIsland) the first with a piece that is flat enough, and there the flattest one.
+//! assets.xml has for a region (RandomIsland) the piece with the commonest ground (`land_place`).
 //! A region without such assets (Egypt) takes the maps whose folders name it.
 use crate::cfg::Node;
 use crate::filedb::{self, Entry};
 use crate::game::{Game, Which};
+use crate::land_place::{self, Common, Seen};
 use crate::operands::place;
 use crate::program::Program;
 
 /// So many materials share a texel, five bits each for the number and for the share.
 pub const SLOTS: usize = 6;
-const FIVE: u32 = 31;
-/// A piece is flat enough when its heights lie so near to each other, in steps of the coarse height map.
-const FLAT: i32 = 64;
-/// So many islands are looked at for it.
+pub(crate) const FIVE: u32 = 31;
+/// The piece is the middle of one of so many metres, where the island has that: so the ground of a region stays the
+/// same however much of it is asked for.
+const BROAD: f64 = 64.0;
+/// So many islands are looked at for it, from the whole list of the region.
 const PATIENCE: usize = 12;
+/// By so many cores.
+const CORES: usize = 4;
 /// Beside a .dds with the header of DirectX 10.
 const HEADER: usize = 148;
 
@@ -75,49 +79,14 @@ pub struct Land {
     pub page_wide: f64,
 }
 
-fn number(nodes: &[Entry], name: &str) -> Option<usize> {
+pub(crate) fn number(nodes: &[Entry], name: &str) -> Option<usize> {
     let own = filedb::bytes(nodes, name)?;
     let own = own.iter().rev().try_fold(0_usize, |all, &own| all.checked_mul(256)?.checked_add(own.into()));
     own.filter(|own| *own > 0)
 }
 
-fn words(bytes: &[u8]) -> Vec<u32> {
+pub(crate) fn words(bytes: &[u8]) -> Vec<u32> {
     bytes.as_chunks::<4>().0.iter().map(|own| u32::from_le_bytes(*own)).collect()
-}
-
-/// The flattest square of *wide* steps above the sea, and how far its heights lie apart.
-fn flattest(heights: &[i32], side: usize, wide: usize) -> Option<([usize; 2], i32)> {
-    const STEP: usize = 4;
-    let cells = (side - 1) / STEP;
-    let need = wide.div_ceil(STEP);
-    let ends = |x: usize, z: usize| {
-        let all = (0..=STEP).flat_map(|row| {
-            let from = (z * STEP + row) * side + x * STEP;
-            heights[from..=from + STEP].iter().copied()
-        });
-        all.fold([i32::MAX, i32::MIN], |[low, high], own| [low.min(own), high.max(own)])
-    };
-    let all: Vec<[i32; 2]> = (0..cells * cells).map(|at| ends(at % cells, at / cells)).collect();
-    let most = cells.checked_sub(need)?;
-    let mut found: Option<([usize; 2], i32, usize)> = None;
-    for z in 0..=most {
-        for x in 0..=most {
-            let mut own = [i32::MAX, i32::MIN];
-            for row in z..z + need {
-                let row = &all[row * cells + x..][..need];
-                own = row.iter().fold(own, |own, two| [own[0].min(two[0]), own[1].max(two[1])]);
-                if own[0] <= 0 || found.is_some_and(|found| own[1] - own[0] > found.1) {
-                    break;
-                }
-            }
-            let (apart, off) = (own[1] - own[0], (2 * x).abs_diff(most) + (2 * z).abs_diff(most));
-            // Of equal ones the one nearest to the middle of the island.
-            if own[0] > 0 && found.is_none_or(|found| (apart, off) < (found.1, found.2)) {
-                found = Some(([x * STEP, z * STEP], apart, off));
-            }
-        }
-    }
-    found.map(|own| (own.0, own.1))
 }
 
 /// The islands of a *region*, in the order of assets.xml.
@@ -185,26 +154,38 @@ impl Land {
     /// A piece of *wide* metres of the ground of that *region*. *is_of*: whether the path of a map names it.
     /// Err: what was NOT FOUND.
     pub fn of(game: &Game, region: &str, wide: f64, is_of: impl Fn(&str) -> bool) -> Result<Self, String> {
-        let mut best: Option<(i32, String, [usize; 2], Vec<u8>)> = None;
-        let mut why = format!("an island of the region {region}");
-        for name in islands(game, region, is_of)?.into_iter().take(PATIENCE) {
-            let file = land_file(game, &name)?;
-            let own = match flat_place(&file, wide) {
-                Ok(own) => own,
-                Err(own) => {
-                    why = format!("{own} of {name}");
-                    continue;
-                }
-            };
-            if best.as_ref().is_none_or(|best| own.1 < best.0) {
-                best = Some((own.1, name, own.0, file));
-            }
-            if best.as_ref().is_some_and(|best| best.0 <= FLAT) {
-                break;
+        // Not the first ones: they are all small, with rivers and rocks everywhere.
+        let all = islands(game, region, is_of)?;
+        let some = all.len().min(PATIENCE);
+        let names: Vec<String> = (0..some).map(|own| all[own * all.len() / some].clone()).collect();
+        let look = |name: &String| {
+            let file = land_file(game, name)?;
+            let seen = seen_of(game, &file).map_err(|why| format!("{why} of {name}"))?;
+            Ok::<_, String>((name.clone(), file, seen))
+        };
+        // A few at a time: each holds the files of an island.
+        let found: Vec<_> = std::thread::scope(|scope| {
+            let some = names.chunks(names.len().div_ceil(CORES).max(1));
+            let works: Vec<_> =
+                some.map(|some| scope.spawn(move || some.iter().map(look).collect::<Vec<_>>())).collect();
+            works.into_iter().flat_map(|own| own.join().unwrap_or_default()).collect()
+        });
+        let (all, why): (Vec<_>, Vec<_>) = found.into_iter().partition(Result::is_ok);
+        let all: Vec<_> = all.into_iter().flatten().collect();
+        let mut common = Common::default();
+        all.iter().for_each(|own| common.adds(&own.2));
+        let broad = wide.max(BROAD);
+        for broad in [broad, wide] {
+            let places = all.iter().filter_map(|own| Some((own, own.2.best(&common, broad)?)));
+            // Of equal ones the first.
+            let best = places.reduce(|one, next| if next.1.1 > one.1.1 { next } else { one });
+            if let Some(((name, file, _), (at, _))) = best {
+                let start = at.map(|own| own as f64 + ((broad - wide) / 2.0).floor());
+                return Self::cut(game, name.clone(), file, start, wide);
             }
         }
-        let (_, name, start, file) = best.ok_or(why)?;
-        Self::cut(game, name, &file, start.map(|own| own as f64), wide)
+        let lacks = || format!("an island of the region {region} with dry land of {wide} m");
+        Err(why.into_iter().find_map(Result::err).unwrap_or_else(lacks))
     }
 
     fn cut(game: &Game, island: String, file: &[u8], start: [f64; 2], wide: f64) -> Result<Self, String> {
@@ -226,14 +207,7 @@ impl Land {
             };
             (own.len() == side * side).then_some(own).ok_or_else(|| lacks(&format!("the size of {own_name}")))
         };
-        let set = match filedb::bytes(own, "MaterialSetFileName") {
-            Some(set) => {
-                let set: Vec<u16> = set.as_chunks::<2>().0.iter().map(|own| u16::from_le_bytes(*own)).collect();
-                String::from_utf16_lossy(&set)
-            }
-            None => usual(game).ok_or_else(|| lacks("MaterialSetFileName"))?,
-        };
-        let set = set.trim_end_matches('\0').replace('\\', "/").to_lowercase();
+        let set = set_of(game, own).ok_or_else(|| lacks("MaterialSetFileName"))?;
         let page_wide = of("TintPageSize")? as f64 * unit;
         let numbers = map("MaterialIDs2", "matid", side / block)?;
         let shares = map("MaterialAlphas2", "matalpha", side)?;
@@ -322,6 +296,18 @@ impl Land {
     }
 }
 
+/// The file of the materials of an island.
+fn set_of(game: &Game, own: &[Entry]) -> Option<String> {
+    let set = match filedb::bytes(own, "MaterialSetFileName") {
+        Some(set) => {
+            let set: Vec<u16> = set.as_chunks::<2>().0.iter().map(|own| u16::from_le_bytes(*own)).collect();
+            String::from_utf16_lossy(&set)
+        }
+        None => usual(game)?,
+    };
+    Some(set.trim_end_matches('\0').replace('\\', "/").to_lowercase())
+}
+
 /// The set of an island that names none; Anno 117 has another way, and all of its islands name one.
 fn usual(game: &Game) -> Option<String> {
     if game.which != Which::Anno1800 {
@@ -338,25 +324,20 @@ fn land_file(game: &Game, island: &str) -> Result<Vec<u8>, String> {
 }
 
 /// How many metres an island is wide, and one step of its grid.
-fn metres(own: &[Entry]) -> Option<(f64, f64)> {
+pub(crate) fn metres(own: &[Entry]) -> Option<(f64, f64)> {
     let unit: [u8; 4] = filedb::bytes(own, "UnitScale")?.try_into().ok()?;
     let unit = f64::from(f32::from_le_bytes(unit));
     let wide = number(own, "GridWidth")?;
     Some((wide as f64 * unit, unit))
 }
 
-/// Where the flattest square of *wide* metres begins, in whole metres, and how far its heights lie apart.
-fn flat_place(bytes: &[u8], wide: f64) -> Result<([usize; 2], i32), String> {
+/// What one sees on the ground of an island.
+fn seen_of(game: &Game, bytes: &[u8]) -> Result<Seen, String> {
     let all = filedb::read(bytes).ok_or("the ground")?;
     let own = filedb::child(&all, "Terrain").ok_or("Terrain")?;
-    let map = filedb::child(own, "CoarseHeightMap").ok_or("CoarseHeightMap")?;
-    let side = number(map, "width").filter(|own| number(map, "height") == Some(*own)).ok_or("a square height map")?;
-    let heights = filedb::bytes(map, "map").filter(|own| own.len() == side * side * 2).ok_or("its heights")?;
-    let heights: Vec<i32> =
-        heights.as_chunks::<2>().0.iter().map(|own| i16::from_le_bytes(*own).into()).collect();
-    let steps = (side - 1) as f64 / metres(own).ok_or("GridWidth")?.0;
-    let (at, apart) = flattest(&heights, side, (wide * steps).ceil() as usize).ok_or("land wide enough")?;
-    Ok((at.map(|own| (own as f64 / steps) as usize), apart))
+    let paints = paints(game, &set_of(game, own).ok_or("the set")?)?;
+    let order: Vec<_> = paints.into_iter().map(|own| (own.number, own.diffuse.unwrap_or_default())).collect();
+    land_place::seen(own, &order)
 }
 
 #[cfg(test)]
@@ -364,22 +345,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_flattest_place_is_no_sea_and_the_nearest_to_the_middle() {
-        let side = 41;
-        let of = |at: usize| match (at % side, at / side) {
-            (x, _) if x < 8 => -5,
-            (x, z) if (20..=32).contains(&x) && (16..=28).contains(&z) => 7,
-            (x, z) => 100 + (x * z) as i32,
-        };
-        let heights: Vec<i32> = (0..side * side).map(of).collect();
-        assert_eq!(flattest(&heights, side, 8), Some(([20, 16], 0)));
-        assert_eq!(flattest(&heights, side, 44), None);
-        assert_eq!(flattest(&vec![-1; side * side], side, 8), None);
-    }
-
-    #[test]
     #[ignore = "reads the games: ANNO_GAMES"]
-    fn each_region_has_a_flat_piece() {
+    fn each_region_has_a_piece() {
         for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
             let game = Game::open(folder.as_ref()).unwrap();
             let rules = crate::land_rules::LandRules::read(&game).unwrap();
@@ -390,7 +357,7 @@ mod tests {
             };
             for (region, word) in regions {
                 let began = std::time::Instant::now();
-                let own = Land::of(&game, region, 48.0, |own| !word.is_empty() && own.contains(word));
+                let own = Land::of(&game, region, 40.0, |own| !word.is_empty() && own.contains(word));
                 let own = own.unwrap_or_else(|why| panic!("{region}: {why}"));
                 println!("{region}: {} at {:?}, {} pages, {:?}", own.island, own.start, own.pages.len(), began.elapsed());
                 for paint in &own.paints {

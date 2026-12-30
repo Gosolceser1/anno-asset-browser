@@ -15,7 +15,7 @@ use crate::journal::tells;
 use crate::model::{Model, is_mirrored};
 use crate::plays::Picks;
 use crate::shelf::Shelf;
-use crate::{grove_117, grove_1800};
+use crate::{grove_117, grove_1800, land};
 
 /// Which tile of a session the middle of the building lies on, and the seed of that session: by
 /// these the game decides where trees stand. Both are the viewer's own choice: a player builds where they like, and a
@@ -157,16 +157,16 @@ pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
             Default::default()
         }
     };
-    let (gives, land) = std::sync::mpsc::channel();
+    let (gives, comes) = std::sync::mpsc::channel();
     let under = &tiles;
-    let paints = move || match shelf.land(cfg, under) {
+    let paints = move || match shelf.land(cfg, (under, land::OF_AREA), land::Whose::Own) {
         Ok(own) => drop(gives.send(own)),
         Err(why) => tells(&format!("NOT FOUND, no ground: {why}")),
     };
     let mut model = std::thread::scope(|scope| {
         // It ends its sender with it, so that nobody waits for what was not found.
         scope.spawn(paints);
-        shelf.model_with(cfg, picks, mounts, &lives, Some(land))
+        shelf.model_with(cfg, picks, mounts, &lives, Some(comes))
     })?;
     let mirrored = is_mirrored(game.which);
     let seen = |own: &Tile| {
@@ -180,6 +180,7 @@ pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
 
     #[test]
