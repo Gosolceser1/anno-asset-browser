@@ -139,6 +139,8 @@ pub struct Model {
     pub area: ground::Area,
     /// Its radius in tiles, as the asset says it.
     pub reach: Option<f64>,
+    /// It stands on the ground of its region, which shows how far its area goes.
+    pub is_on_ground: bool,
     /// The grid that its game lays on the ground while one builds.
     pub grid: Option<laid_grid::Own>,
     /// The light that it stands in; None: that of a studio.
@@ -575,6 +577,7 @@ impl Model {
             tour: None,
             area: ground::Area::default(),
             reach: None,
+            is_on_ground: false,
             grid: None,
             day: None,
             lamps: None,
@@ -1537,6 +1540,7 @@ impl Model {
 
     /// The ground that it stands on, but where something cuts a hole. How far the model reaches stays what it was.
     fn lays(&mut self, land: Laid, making: &mut Making) {
+        self.is_on_ground = true;
         let (matrix, mut square) = (land.place.matrix(), flat_square());
         let side = if is_mirrored(making.game.which) { -1.0 } else { 1.0 };
         if let Some(left) = holes::left_of(&matrix, side, &self.holes) {

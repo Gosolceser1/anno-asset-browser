@@ -85,6 +85,7 @@ pub fn model() -> Model {
         tour: None,
         area: Default::default(),
         reach: None,
+        is_on_ground: false,
         grid: None,
         flown: Vec::new(),
         dust: None,
