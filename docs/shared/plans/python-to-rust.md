@@ -111,10 +111,9 @@ Only what is open on 2026-12-28. What each is about stands in the section named.
 
 - What needs a Blender that runs: Still picture and "Check the object in Blender" (both seen in the first look, 2026-12-26), Open in
   Blender, the add-on being added ("Blender").
-- A tour cannot show: what Ctrl+K lists, the wheel with Shift, the text on the card of a piece, how a hint looks, a real mouse that drags
+- A tour cannot show: what Ctrl+K lists, the wheel with Shift, how a hint looks, a real mouse that drags
   files ("Assets page (part 1)", "Info and the small windows (part 5)").
-- Mended with a test and never looked at in the window: "near the limit" in the status line of a scene, "Package build status" in the Full
-  report ("The two reports line by line"), the text below Profile in a low window ("Extract page, control by control", 2). And whether Blender really comes to the front.
+- Whether Blender really comes to the front.
 
 ## What a user would notice, the largest first
 
@@ -489,8 +488,7 @@ step that did not work was the tour's own: "Undo" stands in the menu of a row as
 | A click in the exploded view (`c1_card`, 49 steps, 0 wrong; a saved picture was looked at) | the piece has a blue outline, a frame and its name; "Shift+drag pushes a piece aside · Esc puts this one back"; a double click opens it alone | SAME |
 | Arrange scene, a change (`c1_card`) | x of the second object to 40, "Line up" puts both side by side again; the line at the bottom follows | SAME |
 | Arrange scene, a number with a comma | Python keeps the number before; Rust takes the comma as a point, as Light settings do in both | BETTER IN RUST, 2026-12-28 |
-
-NOT SEEN: what the card of a piece says (it is in no saved picture, and no tour tells it).
+| The card of a piece in the exploded view (`w9_left18`, `w9_left117`, 40 steps each, 0 wrong, 2026-12-30; the pictures were looked at) | its name, "part of" the object, its textures with their names, Texture, Size, Triangles, "Copy this material for a CFG", Model, Material, Placement; a texture that is not shipped says "not in the game's files" | seen in Rust; not held against Python's card line by line |
 
 ### Bars, menus, keys, scenes, export, shows (parts 4, 6 to 12)
 
@@ -852,7 +850,7 @@ Read side by side, nothing clicked; the texts were also compared by a script. "S
 | Undo (50 steps), Save, Load, Clear and their messages | there | the same words | SAME |
 | Save proposes a name | no | "scene" in the usual folder | ONLY IN RUST |
 | a loaded scene of which nothing is in this game | opens an empty scene | "The scene has no object of ..." | DIFFERS: Rust is better |
-| status line of a scene | objects, triangles, and "near the limit" from 80 % of the parts or joints on | only the hint "Shift+drag an asset to move it" | **MISSING IN RUST**; the two limits are those of the Python viewer Mended 2026-12-27 with a test, in the main chat's build since 2026-12-27 (341 tests of the window passed), not looked at in the window yet (`scene_told` in desk/mod.rs). |
+| status line of a scene | objects, triangles, and "near the limit" from 80 % of the parts or joints on | only the hint "Shift+drag an asset to move it" | **MISSING IN RUST**; the two limits are those of the Python viewer Mended 2026-12-27 with a test, in the main chat's build since 2026-12-27 (341 tests of the window passed), not looked at in the window yet (`scene_told` in desk/mod.rs). **2026-12-30: no longer so. Rust has no limit of parts or joints that a scene could come near to, so the words were taken out again (`scene_told` in desk/mod.rs).** |
 
 **Dependencies** (`used_files.py`; `desk/used.rs`, `texts.rs`, `inventory.rs`)
 
@@ -867,7 +865,7 @@ Read side by side, nothing clicked; the texts were also compared by a script. "S
 | Full report: summary, files, missing ones (40) | there | the same, and how many more | SAME |
 | Full report: assets with their GUID | there | "Assets of the game that show these .cfg files" | SAME in content |
 | Full report: placed parts | requested and found path, owner, GUID, position, rotation, scale, which of them the file says itself, place in the world, settings of the .prp | file, archive, owner and entry, position, rotation, scale | DIFFERS: less in Rust Mended 2026-12-27 with a test, in the main chat's build since 2026-12-27 (341 tests of the window passed), not looked at in the window yet (desk/inventory.rs). |
-| Full report: "Package build status", "Package reference outcomes" | there | not there | **MISSING IN RUST** Mended 2026-12-27 with a test, in the main chat's build since 2026-12-27 (341 tests of the window passed), not looked at in the window yet (desk/inventory.rs; Python's numbers of its GLB conversion have nothing to count in Rust). |
+| Full report: "Package build status", "Package reference outcomes" | there | not there | **MISSING IN RUST** Mended 2026-12-27 with a test, in the main chat's build since 2026-12-27 (341 tests of the window passed), looked at in the window on 2026-12-30 (`w9_left18`, `w9_left117`: "complete" for heavy_06 and pasture_wool; an object with something missing was not looked at) (desk/inventory.rs; Python's numbers of its GLB conversion have nothing to count in Rust). |
 | Full report: fallbacks that were not verified, or not used | there | not there: Rust takes no file by its name only | not needed |
 
 **Source XML and other texts** (`text_page.py`, `text_find.py`, `text_preview.py`; `desk/texts.rs`, `script.rs`, `colored.rs`)
@@ -1061,7 +1059,7 @@ beside "My own selection".
 **What differs and is not on purpose**
 
 1. A line that is too long for the card: Python breaks it, Rust cuts it off (`letters.cut` in `extract`). **Window chat, 2026-12-27: written (hand-in one, in v0.0.13): the line is broken into as many lines as it needs (`desk/extract_page.rs`). Seen in a tour of the Extract page.**
-2. When the window is low, Rust leaves the text below Profile out (`says.clear()` in `selection`); Python always shows it. **Written 2026-12-27 by the window chat (its hand-in one, 392 tests): `says.clear()` is gone, the text is always there. Not seen in a low window: the tour's `size` did not make the hidden window lower..**
+2. When the window is low, Rust leaves the text below Profile out (`says.clear()` in `selection`); Python always shows it. **Written 2026-12-27 by the window chat (its hand-in one, 392 tests): `says.clear()` is gone, the text is always there. Seen on 2026-12-30 in the lowest window there is, 1598 x 964 inside (`w9_left18`): the text is there and all controls fit.**
 3. Without a game Python shows no "Add"; Rust shows the word alone, without buttons.
 4. A long line in the two boxes: Python keeps it on one line, Rust breaks it (`fields.rs`, LINES without ES_AUTOHSCROLL). What is extracted is
    the same.
