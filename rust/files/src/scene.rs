@@ -1,6 +1,7 @@
 //! Several objects of one game side by side: the twin of app/scene_layout.py. It is the viewer's
 //! own, no game has it. Places are those of the picture, where x is mirrored in both games.
 use crate::cfg::Place;
+use crate::helps::Added;
 use crate::json::Json;
 use crate::markers::Markers;
 
@@ -117,45 +118,101 @@ pub fn markers(all: &[(Stand, Markers)]) -> Markers {
     found
 }
 
-/// The text of a file that keeps them, as the Python program writes it. *game*: "1800" or "117".
-pub fn kept(game: &str, all: &[Stand]) -> String {
-    let one = |own: &Stand| {
-        let cfg = Json::from(own.cfg.as_str());
-        let [x, z, turn] = [own.x, own.z, own.turn].map(|own| format!("{own:?}"));
+/// A scene as a file keeps it: all that stands there, with the modules of each building and the look
+/// that each has, as each is an object of its own.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Kept {
+    /// "1800" or "117".
+    pub game: String,
+    pub stands: Vec<Stand>,
+    /// The building whose whole production chain this is, as the program laid it, and what helps
+    /// there. With it the carts come back: they belong to the chain and stand nowhere.
+    pub chain: Option<(i64, Added)>,
+}
+
+/// What `Added` is called in the file.
+const HELPS: [&str; 3] = ["module", "fertilizer", "power"];
+
+impl Kept {
+    /// The text, as the Python program writes it. That one reads it, too, and passes over the chain.
+    pub fn text(&self) -> String {
+        let one = |own: &Stand| {
+            let cfg = Json::from(own.cfg.as_str());
+            let [x, z, turn] = [own.x, own.z, own.turn].map(|own| format!("{own:?}"));
+            format!(
+                "    {{\n      \"cfg\": {cfg},\n      \"x\": {x},\n      \"z\": {z},\n      \"turn\": {turn}\n    }}"
+            )
+        };
+        let all: Vec<String> = self.stands.iter().map(one).collect();
+        let all = if all.is_empty() { "[]".into() } else { format!("[\n{}\n  ]", all.join(",\n")) };
+        let chain = self.chain.map(|(building, with)| {
+            let with = HELPS.iter().zip([with.module, with.fertilizer, with.power]);
+            let with = with.filter(|own| own.1).map(|own| format!("\"{}\"", own.0));
+            let with = with.collect::<Vec<_>>().join(", ");
+            format!("  \"chain\": {{ \"building\": {building}, \"with\": [{with}] }},\n")
+        });
+        let chain = chain.unwrap_or_default();
         format!(
-            "    {{\n      \"cfg\": {cfg},\n      \"x\": {x},\n      \"z\": {z},\n      \"turn\": {turn}\n    }}"
+            "{{\n  \"format\": \"{FORMAT}\",\n  \"version\": {VERSION},\n  \"game\": {},\n{chain}  \"assets\": {all}\n}}",
+            Json::from(self.game.as_str())
         )
-    };
-    let all: Vec<String> = all.iter().map(one).collect();
-    let all = if all.is_empty() { "[]".into() } else { format!("[\n{}\n  ]", all.join(",\n")) };
-    format!(
-        "{{\n  \"format\": \"{FORMAT}\",\n  \"version\": {VERSION},\n  \"game\": {},\n  \"assets\": {all}\n}}",
-        Json::from(game)
-    )
+    }
+
+    pub fn read(text: &str) -> Result<Self, String> {
+        let root = Json::read(text).ok_or("not a scene file")?;
+        let of = |name: &str| root.get(name).and_then(Json::text).unwrap_or_default();
+        if of("format") != FORMAT {
+            return Err("not an Anno Asset Browser scene file".into());
+        }
+        let number = |name: &str| root.get(name).and_then(Json::number);
+        let version = number("version").unwrap_or_default();
+        if version > VERSION {
+            return Err(format!("scene file version {version} is newer than this app"));
+        }
+        let all = match root.get("assets") {
+            Some(Json::List(all)) => all.as_slice(),
+            _ => &[],
+        };
+        let one = |own: &Json| {
+            let cfg = own.get("cfg")?.text()?.trim().to_lowercase();
+            let number = |name: &str| own.get(name).and_then(Json::number).unwrap_or_default();
+            let (x, z, turn) = (number("x"), number("z"), number("turn").rem_euclid(360.0));
+            (!cfg.is_empty()).then_some(Stand { cfg, x, z, turn })
+        };
+        let chain = root.get("chain").and_then(|own| {
+            let building = own.get("building").and_then(Json::number);
+            let building = building.filter(|own| *own > 0.0 && own.fract() == 0.0)?;
+            let with = match own.get("with") {
+                Some(Json::List(all)) => all.iter().filter_map(Json::text).collect(),
+                _ => Vec::new(),
+            };
+            let [module, fertilizer, power] = HELPS.map(|own| with.contains(&own));
+            Some((building as i64, Added { module, fertilizer, power }))
+        });
+        Ok(Self { game: of("game").into(), stands: all.iter().filter_map(one).collect(), chain })
+    }
+}
+
+/// Whether the same objects stand at the same places. Then the carts of a chain that was laid anew fit
+/// what a file kept; after an update of the game or of the program it can be laid otherwise.
+pub fn is_same(one: &[Stand], other: &[Stand]) -> bool {
+    const NEAR: f64 = 1e-3; // a millimetre, and as little in degrees
+    let near = |one: f64, other: f64| (one - other).abs() < NEAR;
+    one.len() == other.len()
+        && one.iter().zip(other).all(|(one, other)| {
+            let turn = (one.turn - other.turn + 180.0).rem_euclid(360.0) - 180.0;
+            one.cfg == other.cfg && near(one.x, other.x) && near(one.z, other.z) && near(turn, 0.0)
+        })
+}
+
+/// `Kept::text` of a scene that is no chain. *game*: "1800" or "117".
+pub fn kept(game: &str, all: &[Stand]) -> String {
+    Kept { game: game.into(), stands: all.into(), chain: None }.text()
 }
 
 /// The game and the objects of such a file.
 pub fn read(text: &str) -> Result<(String, Vec<Stand>), String> {
-    let root = Json::read(text).ok_or("not a scene file")?;
-    let of = |name: &str| root.get(name).and_then(Json::text).unwrap_or_default();
-    if of("format") != FORMAT {
-        return Err("not an Anno Asset Browser scene file".into());
-    }
-    let version = root.get("version").and_then(Json::number).unwrap_or_default();
-    if version > VERSION {
-        return Err(format!("scene file version {version} is newer than this app"));
-    }
-    let all = match root.get("assets") {
-        Some(Json::List(all)) => all.as_slice(),
-        _ => &[],
-    };
-    let one = |own: &Json| {
-        let cfg = own.get("cfg")?.text()?.trim().to_lowercase();
-        let number = |name: &str| own.get(name).and_then(Json::number).unwrap_or_default();
-        let (x, z, turn) = (number("x"), number("z"), number("turn").rem_euclid(360.0));
-        (!cfg.is_empty()).then_some(Stand { cfg, x, z, turn })
-    };
-    Ok((of("game").into(), all.iter().filter_map(one).collect()))
+    Kept::read(text).map(|own| (own.game, own.stands))
 }
 
 #[cfg(test)]
@@ -210,5 +267,26 @@ mod tests {
         ];
         assert_eq!(read(&kept("117", &all)), Ok(("117".into(), all)));
         assert!(read("{}").is_err() && read("x").is_err());
+    }
+
+    #[test]
+    fn a_chain_is_known_again() {
+        let stands = vec![stand(1.0, 2.0, 0.0), stand(3.5, 2.0, 45.0)];
+        let with = Added { module: true, fertilizer: false, power: true };
+        let own = Kept { game: "1800".into(), stands, chain: Some((1_010_278, with)) };
+        assert_eq!(Kept::read(&own.text()), Ok(own.clone()));
+        // A program that knows no chains still finds what stands there, and a scene is no chain.
+        assert_eq!(read(&own.text()).unwrap().1, own.stands);
+        assert_eq!(Kept::read(&kept("117", &own.stands)).unwrap().chain, None);
+        for wrong in ["-1", "1.5", "\"a\"", "1e400"] {
+            let text = own.text().replace("1010278", wrong);
+            assert!(Kept::read(&text).map_or(true, |own| own.chain.is_none()), "{wrong}");
+        }
+        let mut moved = own.stands.clone();
+        assert!(is_same(&own.stands, &moved));
+        moved[0].turn = 359.9999;
+        assert!(is_same(&own.stands, &moved));
+        moved[1].x += 1.0;
+        assert!(!is_same(&own.stands, &moved) && !is_same(&own.stands, &moved[..1]));
     }
 }
