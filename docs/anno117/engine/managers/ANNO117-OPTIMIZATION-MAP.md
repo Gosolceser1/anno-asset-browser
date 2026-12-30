@@ -582,7 +582,7 @@ hash of the box middle's x,z, the same per-place rule as 1800's `0x141d14520`, a
   0x400000 (sorted) is "Render Model Outline Mask" (0x1422aec00 -> 0x142624f80). So the sorted ones are decals, streets, see-through
   things and the outline mask. The others may be drawn in any order.
 
-- **Which material goes into which pass (PROVEN, 0x1424b5cb0, jump table 0x1424b603c by ShaderID 2 to 32, 2026-12-26).** What is drawn without depth has:
+- **Which material goes into which pass (PROVEN, 0x1424b5cb0, jump table 0x1424b603c by ShaderID 2 to 32, 2026-12-26).** **[Job 206, confirmed 2026-12-30: registration order `0x1422aca10` and pass selection `0x1424dd6f0` re-read; ShaderID 6 branch `0x1424b5e2d` uses `settings+0x13c`, `+0x75` bit 0x20, `+0x76` bit 1; exact `+0x76`/`+0x5e` struct mapping remains a lead; see ANNO117-06-SHADERS.md "Job 206".]** What is drawn without depth has:
   6 -> "Model decals" (0x10 / 0x2200), or with bit 0 at +0x76 of the material (`RENDER_BEFORE_DECALS`, reader 0x1424b2f50) "Model decals before decals"
   (8 / 0x1100, at 0x1424b5ec6); 19 -> "Model Streets" (0x20 / 0x4400, at 0x1424b5ee0); 2, 9, 26 -> "Transparent Models" (0x20000); 4, 5 -> 0x180000; 7 ->
   0x220000. 8, 18, 20, 24: solid and 0x48000, or "before decals", or see-through with bit 20h of +0x75. 11, 12, 14: see-through or solid. 21, 22, 23, 25, 27:
@@ -1445,7 +1445,7 @@ the Object factor in `ANNO117-ENGINE-SETTINGS.md` 3c.
   data's list object (`[data+0x198]`) through the four async island-load callbacks under `0x14247c100`; building
   `.cfg` props never enter it.
 - What the card does with the same idea is in the shipped `data/shaders/fx/prop_visibility.fx`:
-  `csPropVisibilityUpdate` (line 99) sets `PVA_HIDE`/`PVA_BLOCK` bits per subtile into the two r32ui textures
+  **[Job 205, confirmed 2026-12-30: extended with full upload `0x14245fee0`, partial `0x1425c52f0`, per-frame trigger `0x1425d8630` from waiting list `0x1425d7410`, cmd 173 record path `0x1422d6c90` -> `0x1422e6640` -> `0x142459b10` -> `0x14245d110`, packer `0x1424a52c0`, grass tile free `0x142573120`/`0x142572d50`, textures `0x14245e0c0`; shader PVA mapping raw 7->6, 8->7; see ANNO117-06-SHADERS.md "Job 205".]** `csPropVisibilityUpdate` (line 99) sets `PVA_HIDE`/`PVA_BLOCK` bits per subtile into the two r32ui textures
   `cRWPropVisibilityHideTex` and `cRWPropVisibilityBlockTex` from a list of `PropVisibilityUpdate` records; the
   instance names `PropVisibilityHide_%d` / `PropVisibilityBlock_%d` are made at `0x14245e0c0`. The renderer side
   (`0x1425c44b0`, `0x1425c2cc0`) binds them; not followed further here.

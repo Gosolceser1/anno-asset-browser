@@ -37,6 +37,9 @@ impl Scene {
             }
             self.model.seen(&self.wishes, timed)?;
         }
+        if self.way.is_none() {
+            self.sees_hand()?;
+        }
         // The pictures before stay, as in the game: csSMAAFilter holds their colours to those of
         // now. Without them each picture would stand by its own shift, and the whole would tremble.
         Ok(true)

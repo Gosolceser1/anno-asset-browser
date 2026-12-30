@@ -35,7 +35,7 @@ use crate::build_menu::Named;
 use crate::cfg::resolved;
 use crate::facts::entry::{Entry, Reader};
 use crate::game::{Game, Which};
-use crate::{catalogue, inherited, opens_117, states_1800};
+use crate::{catalogue, inherited, opens_117, states_1800, street_units};
 
 /// Where a cart goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,6 +103,7 @@ pub struct Carts {
     /// By the `RegionID` in small letters and the `FeedbackType`.
     looks: HashMap<(String, String), Vec<Look>>,
     plays: Option<[i64; 4]>,
+    size: Option<f64>,
     /// What of the game was not found.
     pub lost: Vec<String>,
 }
@@ -145,8 +146,28 @@ fn kind(guid: i64, reader: &Reader) -> Option<Kind> {
     })
 }
 
-/// The vehicles of a *class*. *usual*: the weight where none is said.
-fn looks(class: &Entry, usual: Option<f64>, reader: &Reader, game: &Game) -> Vec<Look> {
+/// The assets of the regions. *all*: the entries of assets.xml, the text *raw*.
+pub(crate) fn regions<'a>(
+    raw: &'a [u8],
+    all: &'a [assets::Entry],
+    reader: &'a Reader,
+) -> impl Iterator<Item = Entry<'a>> {
+    let is_region = |own: &&assets::Entry| {
+        raw[own.template_start as usize..own.template_end as usize] == *b"Region"
+    };
+    all.iter().filter(is_region).filter_map(|own| reader.entry(own.guid))
+}
+
+/// How often a unit of a class comes where nothing is said.
+pub(crate) fn usual_weight(game: &Game) -> Option<f64> {
+    let defaults = inherited::defaults(game)?;
+    let class =
+        inherited::default(&defaults, "defaultcontainervalues", "trafficfeedbackclass")?;
+    class.child("unitassets")?.value("relativeprobability").trim().parse().ok()
+}
+
+/// The units of a *class*. *usual*: the weight where none is said.
+pub(crate) fn looks(class: &Entry, usual: Option<f64>, reader: &Reader, game: &Game) -> Vec<Look> {
     let items = class.items("trafficfeedbackclass/unitassets");
     let look = items.iter().filter_map(|own| {
         let guid = own.get("unitasset")?.trim().parse().ok()?;
@@ -187,16 +208,9 @@ impl Carts {
         let kinds: HashMap<i64, Kind> =
             named.into_iter().filter_map(|own| Some((own, kind(own, reader)?))).collect();
         let feedback: BTreeSet<&str> = kinds.values().map(|own| own.feedback.as_str()).collect();
-        let defaults = inherited::defaults(game);
-        let weight = defaults.as_ref().and_then(|own| {
-            let class = inherited::default(own, "defaultcontainervalues", "trafficfeedbackclass")?;
-            class.child("unitassets")?.value("relativeprobability").trim().parse().ok()
-        });
-        let is_region = |own: &&assets::Entry| {
-            raw[own.template_start as usize..own.template_end as usize] == *b"Region"
-        };
+        let weight = usual_weight(game);
         let mut found = HashMap::new();
-        for region in all.iter().filter(is_region).filter_map(|own| reader.entry(own.guid)) {
+        for region in regions(raw, all, reader) {
             let Some(described) = region.linked("region/feedbackdescription") else { continue };
             let id = region.value("region/regionid").to_ascii_lowercase();
             for kind in &feedback {
@@ -209,14 +223,21 @@ impl Carts {
             }
         }
         let plays = plays(game, raw);
-        let lost = plays.as_ref().err().cloned().into_iter().collect();
-        Self { sends, kinds, looks: found, plays: plays.ok(), lost }
+        let size = street_units::size(game.which, raw);
+        let small = size.is_none().then(|| "NOT FOUND: how large the game draws carts".to_owned());
+        let lost = plays.as_ref().err().cloned().into_iter().chain(small).collect();
+        Self { sends, kinds, looks: found, plays: plays.ok(), size, lost }
     }
 
     /// The numbers of the sequences of a cart: standing empty, going empty, standing with a load,
     /// going with one. Not every model has all four. None: NOT FOUND, `lost` says what.
     pub fn sequences(&self) -> Option<[i64; 4]> {
         self.plays
+    }
+
+    /// How large the game draws them, against their models (`street_units`). None: NOT FOUND.
+    pub fn size(&self) -> Option<f64> {
+        self.size
     }
 
     /// The cart that takes goods from the *building* in the region with that `RegionID`.

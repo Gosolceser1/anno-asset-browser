@@ -12,6 +12,7 @@
 - [6. Can the existing Anno 1800 reader read a 117 island?](#6-can-the-existing-anno-1800-reader-read-a-117-island)
 - [7. What is not established](#7-what-is-not-established)
 - [8. Evidence index](#8-evidence-index)
+- [9. The ground under a work area: what our program draws (2026-12-29)](#9-the-ground-under-a-work-area-what-our-program-draws-2026-12-29)
 <!-- contents: end -->
 
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/04-ISLANDS.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
@@ -519,7 +520,7 @@ set):
    `GlobalAmbientName` values in the sample resolve at the 117 path (`amb_roman_01`,
    `amb_celtic_01`, `amb_egypt_01`); the fourth (`pbr_wetlands_rain_light_cold_02`, 2 islands) has
    **no file anywhere in the index**.
-4. **Prop-set path.** 1800 uses `data/config/engine/prop_sets/prop_sets.xml`; 117 ships
+4. **Prop-set path.** **[Job 205, confirmed 2026-12-30: 117 ships `data/base/config/engine/prop_sets.xml` 137,036 B extracted from config.rda; 1800 prop_sets/ path removed; see "Job 205".]** 1800 uses `data/config/engine/prop_sets/prop_sets.xml`; 117 ships
    `data/base/config/engine/prop_sets.xml` (one file). The vegetation prop set therefore resolves to
    `NOT FOUND` through the 1800 path table.
 5. **`.tmc` ground objects are empty in 117** (§4.2) — not a failure, a content change.
@@ -574,3 +575,19 @@ Every value in `islands-117.csv` comes from `index.tsv` (path, bytes, flags, arc
 document that owns it (`.a7minfo` MapSize/editor version, `rd3d.data` Version/levels/grid,
 `gamedata.data` FileVersion/blocks, `.a7tinfo` template size). A value that was not measured is
 empty and the `notes` column says why.
+
+## 9. The ground under a work area: what our program draws (2026-12-29)
+
+Used by `rust/files/src/land.rs`, `land_rules.rs` and `rust/app/src/land.rs`: one sees the ground of the province under a woodcutter and every other building with a work area. How the piece is chosen, the edge and what is left out: as in
+`docs/anno1800/engine/rendering/ANNO1800-TERRAIN-MAP.md`, chapter 10; each number and formula here was read in this game's own files on 2026-12-29.
+
+- **The material map.** `rd3d.data` holds only its coarsest level (1 texel a metre). The whole one (8 a metre) is `_gamedata/<island>/materialmaps/0/matid.dds` and `matalpha.dds`: a head of 148 bytes, format 36 (two times 16 bits), which are the same 32 bits: six slots of five.
+  `MaterialIDBlockSize` is 2. Tints: `tintmaps/0/<x>x<z>.dds`, 512 pixels for 16 m.
+- **Order:** as the set has them, without grit first (`ANNO117-22-SPLAT-ORDER.md`; its addresses are of an older exe and were not read again). Below all lies `BASE_ALBEDO_COLOR` of `terrain_baking.fx`.
+- **c between texels** is a curve over 4 x 4 of them (`GetBicubicWeight1D_Hermite`, `functions.fxh`), t the distance to a texel, A = -0.5: t <= 1: (A + 2) t^3 - (A + 3) t^2 + 1; t < 2: A t^3 - 5 A t^2 + 8 A t - 4 A; else 0; the sum by the sum of the weights.
+- **a** = 3 k^2 - 2 k^3 with k = saturate(s (d - 1) + (s + 1) c) (`BlendSplatSmooth`). Grit and tint as in Anno 1800, with the numbers of this game's own text.
+- **Heights** are metres: `DisplacementFloor` + (`DisplacementCeil` - `DisplacementFloor`) x the red of the height picture (BC4: one number a pixel); with `DisplacementAdd` they are added times a, else mixed by a.
+- **Normal** = unit(h - h(one pixel along), h - h(one pixel down), the width of a pixel) (`csGenerateNormalFromHeight`; the game takes the pixels before in place of the next, half a pixel or 4 mm off). The normal maps of the materials are not used for it.
+- **State: CLOSE.** INFERRED: that a later material lies over an earlier one (the blend state was not opened).
+- Job 180 (`ANNO117-OBJECT-CONDITION-BITS.md`), decoded apart from this, has the same map, mixing, start colour and sharpness. In the game loose grass also stands
+  inside the radius: every shipped template says `HideGrassInRange` 0. Ours has none of it: MISSING. (Anno 1800 hides it there.)

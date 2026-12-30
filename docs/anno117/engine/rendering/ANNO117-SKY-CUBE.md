@@ -596,7 +596,7 @@ All addresses installed-exe (`anno_research 117 code/refs/readers/writers/field`
   (`0x1422c0f5e` or with a qword from a command item, `0x1422c0fa1` and with `not item`); the
   exact clear of `0x80040000` was not located (UNKNOWN); the ctor default is 0.
 
-### 9.6 Planar clouds: builder, `positions.txt`, textures, upload and fade (PROVEN, 2026-12-26)
+### 9.6 Planar clouds: builder, `positions.txt`, textures, upload and fade (PROVEN, 2026-12-26) **[Job 199, confirmed 2026-12-29: weather loader 0x142504a70/fade 0x142506be0 do not read/write LUT fields (cloud/weather map textures/opacity only); see "Job 199".]**
 
 All addresses installed-exe. Object P is the weather view object
 `[[0x1472E7260]+0x20]+0x90` (renderer cloud pass r15). Its planar fields:
@@ -1022,14 +1022,14 @@ byte **`[[0x1472e72e8]+0x410] != 0`** (`cmp byte [rax+410h],0` at `0x1425f0cd1`)
     **`0x142518b60(V, newSample, duration)`** (`0x1422ec88a`). `0x142518b60`: if a transition is active
     (`V+0x2030 > V+0x2c`), first blends incoming V+0x15d8 and baseline V+0xb38 at v1 = (V+0x2c -
     V+0x2028)/(V+0x2030 - V+0x2028) and copies the blend into baseline V+0xb38 (`0x142518c29..0x142518c74`);
-    then sets V+0x2028 = V+0x2c and V+0x2030 = V+0x2c + duration (`0x142518c9e`, `0x142518ca8`), copies the
+    then sets V+0x2028 = V+0x2c and V+0x2030 = V+0x2c + duration **[Job 199, WRONG, 2026-12-29: actual transition start/end are V+0x2078/V+0x2080 (0x142518b60 arg is V+0x50); flags are V+0x35c8/V+0x35c9; see "Job 199".]** (`0x142518c9e`, `0x142518ca8`), copies the
     new 2720-byte sample into **V+0x15d8** (`0x142518cb8`, `E8 53 D8 CC 02` = `0x1451e6510`), and copies
     the sample's 6x0x88-byte block at +0x538 and fields +0x838/+0x840.
   - Evaluator `0x142518d90(V+0x50)` each frame (0x142518e09..): if transition progress v1 >= 1 copies
     V+0x15d8 -> V+0xb38 and V+0x98; if 0 < v1 < 1 blends V+0xb38 (1-v1) and V+0x15d8 (v1) into V+0x98
     (`0x142518fcb..0x142519034`); else uses V+0xb38. It then blends the loaded regional ambient records
     (vector V+0x80, distance to view position with RadiusInner/Outer at record+0xaa8/+0xaac, day/night
-    weights +0x3578/+0x3579 and the 0.15..0.85 curve) into V+0x98 (`0x1425190ff..0x14251998c`).
+    weights +0x3578/+0x3579 and the 0.15..0.85 curve) **[Job 199, WRONG, 2026-12-29: flags are V+0x35c8/V+0x35c9 and are NOT day/night weights: handler 0x1422ec9e0 stages two extra ambient samples V+0x2088/V+0x2b28, camera-z smoothstep (0.15/0.425/0.575/0.85 vs Q+0xac..+0xb4) adds primary-only LUT paths weighted leftover*curve; 0x142518b60 arg V+0x50 copies sample into V+0x15d8; see "Job 199".]** into V+0x98 (`0x1425190ff..0x14251998c`).
   - Command **0x11b** handler `0x1422ec670` -> protected `0x14a38c9d0` (body protected/UNKNOWN; earlier note
     §9.6: copies the 0xAA0-byte environment sample into view+0xB38 and sends WeatherMap/PlanarCloudsDir with
     duration 0 to P). Plain-code proof only shows evaluator roles above; whether 0x11b writes V+0xb38 directly

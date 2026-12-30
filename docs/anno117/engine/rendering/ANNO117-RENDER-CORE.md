@@ -1742,7 +1742,7 @@ material <Class> [option: <OPT>]... {
 - **TextureAtlas**: `TEXTURE_ATLAS_ENABLED` define=false
 - **GBufferBlending** (`decal_pbr.fx`, `model_decal.fx`, `model_ocean_decal.fx`): `cDontRenderDiffuse` bool=false; `cDontRenderNormal` bool=false; `cDontRenderMisc` bool=false [no-viewer]
 - **DepthBias** (`model_decal.fx`): `cDisableDepthBias` bool=false [no-viewer]; `cHigherDepthBias` bool=false [no-viewer]
-- **AdjustDecalToGrid** (`model_decal.fx` / `decal_pbr.fx`): **[Job 180, defaults/names confirmed 2026-12-29 from shipped 117 `model_decal.fxm:60-142`, but WRONG file attribution: shipped 117 `model_decal.fx` contains no `AdjustDecalToGrid`/`FadeDecalBorder` code; the fade is used only in `decal_pbr.fx` (533-582, 708-720); see ANNO117-OBJECT-CONDITION-BITS.md "Job 180".]** `cEnableBorderFadeout` bool=false; `cFadeOutDiastance` float=0.2; `cHeightMapFadeoutThreshold` float=0.45; `cHeightMapFadeoutFalloff` float=0.1; `cNoDecalCutoffInOutlineShader` bool=false [no-viewer]; `cExperimentalEnableAlphaBasedFade` bool=false; `cExperimentalAlphaFadeoutBorderDistance` float=0.25; `cExperimentalAlphaFadeoutFadeDistance` float=0.1; `cExperimentalAlphaFadeoutMinAlpha` bool=false [no-viewer]; `cExperimentalEnableAlphaFadeoutDebugView` bool=false [no-viewer]
+- **AdjustDecalToGrid** (`model_decal.fx` / `decal_pbr.fx`): **[Job 206, confirmed 2026-12-30: defaults/names confirmed; 117 `model_decal.fx` has no AdjustDecalToGrid code, only `decal_pbr.fx` uses it; see ANNO117-06-SHADERS.md "Job 206".]** **[Job 180, defaults/names confirmed 2026-12-29 from shipped 117 `model_decal.fxm:60-142`, but WRONG file attribution: shipped 117 `model_decal.fx` contains no `AdjustDecalToGrid`/`FadeDecalBorder` code; the fade is used only in `decal_pbr.fx` (533-582, 708-720); see ANNO117-OBJECT-CONDITION-BITS.md "Job 180".]** `cEnableBorderFadeout` bool=false; `cFadeOutDiastance` float=0.2; `cHeightMapFadeoutThreshold` float=0.45; `cHeightMapFadeoutFalloff` float=0.1; `cNoDecalCutoffInOutlineShader` bool=false [no-viewer]; `cExperimentalEnableAlphaBasedFade` bool=false; `cExperimentalAlphaFadeoutBorderDistance` float=0.25; `cExperimentalAlphaFadeoutFadeDistance` float=0.1; `cExperimentalAlphaFadeoutMinAlpha` bool=false [no-viewer]; `cExperimentalEnableAlphaFadeoutDebugView` bool=false [no-viewer]
 #### ModelGlass
 - **Common** (`model_glass.fx:67`): `cGlassReflectivity` float=0.1
 #### ModelHair
@@ -1952,7 +1952,7 @@ here (UNKNOWN whether a shader or protected update uses it).
     `+0x38 = owner` (or `[manager+0x1d0]` when arg3 is null), `+0x50 = +0x5c = +0x64 = 0`, `+0x6c = -1024f`,
     `+0x70 = 4`, `+0x74 = -1` (fade state/sentinel), `+0x75 = flags & 0xf8`, `+0x78 = -1`, `+0x80 = 0`;
   - writes `OnStreets` into bit 0 of context byte `+9` (`0x14256b489..8d`).
-- **Pass selection `0x1424dd6f0`** (table `0x14558ff10`): if `q[obj+0x30] == 0` or
+- **Pass selection `0x1424dd6f0`** (table `0x14558ff10`): **[Job 206, confirmed 2026-12-30: pass selection and `0x14232afa0` config offsets re-read; protected callers remain protected; see ANNO117-06-SHADERS.md "Job 206".]** if `q[obj+0x30] == 0` or
   `f[q[obj+0x30]+0x20] == 0` returns 0 (not drawn). If context type byte `[+8] == 1` (Vehicle) returns
   `0x40` ("Vehicle Track Decals") when `obj+0x74 == -1`, else `0x140` (`0x40 | 0x100`). Otherwise with
   `t2 = settings+0x13c != 0` (forward path): `t3 = ([context+9] & 1 ? (t2 ? 0x28 : 0x02) : (t2 ? 0x14 : 0x01))`
@@ -2677,6 +2677,10 @@ All addresses below are `< 0x1478ed000`; protected items are marked UNKNOWN and 
   120 of `[dev+0xf8]`, and the chain from `0x140a4d990` down to `Sleep`.
 
 ## Job 187
+
+> **Read again by `checks`, 2026-12-29, in the shader sources out of the installed Anno 117: right.**
+> confirmed 2026-12-29: the metal map's red is the metal and its alpha the ambient occlusion (`functions_pbr.fxh:208`, `:211`); of the normal map red and green are the normal, blue the glow, alpha the gloss (`model_common.fxh:810` to `:818`); the limit by the shape with the power 0.5, where Anno 1800 has 0.333 (`functions.fxh:1162`); the 0.6 of the simple shader (`model_common.fxh:944`); that the list in `model_pbr.fx:41` to `:61` does not name the switch; and that the gloss is multiplied by `cGlossinessFactor` only where `ENABLE_GLOSS_FACTOR_MATERIAL_PARAMETERS` is set (`model_base.fxh:52` to `:55`, `model_common.fxh:931`).
+> NOT read again: which effects set that switch, ray tracing, skin, glass, cloth and water.
 
 **Anno 117, shipped shader/material source only (PROVEN; no exe address/byte cited).** Sources extracted fresh from `maindata` (`273` `.fx`/`.fxh`/`.fxm`, 2026-12-29; parent re-extracted and re-read key lines). Paths below are under `data/shaders/`.
 

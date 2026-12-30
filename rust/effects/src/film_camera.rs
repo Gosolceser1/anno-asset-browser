@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 
+use crate::chain_ride;
 use crate::aim::{Aim, EYES, GETS_CLOSE, LOOKS, Stage, along, axes, off, picture_edge};
 use crate::flown::Flown;
 use crate::home::soft;
@@ -24,6 +25,7 @@ const CIRCLE: f64 = 16.0; // seconds once around the model before an effect: one
 const GOES_OVER: f64 = 2.0; // and so long before that is over it already goes on to the shot
 const COASTS: f64 = 0.45; // seconds in which it loses the speed it had when it sets off for a new
 // place: one movement goes over into the next
+const TOURS: f64 = 3.5; // seconds to where the way with the carts of a chain begins
 const TURNS_TO: f64 = 3.3; // seconds to a shot for each radian that it has to go round, at least
 const NEAR: f64 = 0.4; // of the way that takes the time of a shot: what is nearer takes less,
 const SHORT: f64 = 0.35; // down to that share of it
@@ -143,6 +145,8 @@ struct Doing {
     /// Something that is worth seeing.
     subject: Option<Way>,
     subjects: Option<Receiver<Way>>,
+    /// The way with the carts of a chain, and its last yaw: from there it goes the shorter way on.
+    tour: Option<(chain_ride::Ride, f64)>,
 }
 
 impl Doing {
@@ -190,6 +194,8 @@ struct Films {
     gone: f64,
     clock: f64,
     last: f64,
+    /// The second of what lives in the picture.
+    lives: f64,
 }
 
 /// The film camera of one viewer.
@@ -347,6 +353,24 @@ impl FilmCamera {
         thread::spawn(move || subject().map(|point| tell.send(point)));
     }
 
+    /// The shot that plays goes with the carts of a chain. It is over when that is.
+    pub fn tours(&mut self, eye: &Eye, ride: chain_ride::Ride) {
+        let Some(films) = &mut self.films else { return };
+        let first = films.adds_at(eye, 0.0, ride.at(ride.begins()));
+        films.from.yaw = first.yaw + shorter(films.from.yaw - first.yaw);
+        let turns = (first.yaw - films.from.yaw).abs();
+        let Some(doing) = &mut films.doing else { return };
+        doing.comes = TOURS.max(TURNS_TO * turns);
+        doing.tour = Some((ride, first.yaw));
+    }
+
+    /// The second at which what lives in the picture is: carts and people have a clock of their own.
+    pub fn lives(&mut self, seconds: f64) {
+        if let Some(films) = &mut self.films {
+            films.lives = seconds;
+        }
+    }
+
     /// Go back to the user's view.
     pub fn go_home(&mut self) {
         if let Some(films) = &mut self.films {
@@ -415,6 +439,7 @@ impl Films {
             gone: 0.0,
             clock: 0.0,
             last: now,
+            lives: 0.0,
         }
     }
 
@@ -454,6 +479,7 @@ impl Films {
             ways: None,
             subject: None,
             subjects: None,
+            tour: None,
         });
     }
 
@@ -573,7 +599,16 @@ impl Films {
         }
         let doing = self.doing.as_ref()?;
         let (shot, share) = (&doing.shot, doing.glides());
-        let adds = if let Some(at_gun) = doing.at_gun {
+        let adds = if let Some((ride, last)) = &doing.tour {
+            let own = self.adds_at(eye, shot.sways, ride.at(self.lives));
+            let yaw = last + shorter(own.yaw - last);
+            let own = Adds { yaw, ..own };
+            let found = self.leaving().toward(&own, soft(self.gone / doing.comes));
+            if let Some((_, last)) = self.doing.as_mut().and_then(|own| own.tour.as_mut()) {
+                *last = yaw;
+            }
+            return Some(found);
+        } else if let Some(at_gun) = doing.at_gun {
             return Some(self.adds_riding(eye, doing, at_gun, flight));
         } else if let (Some((way, looks)), true) = (&doing.way, doing.share > 0.0) {
             self.adds_through(eye, doing, way, looks, share)
@@ -616,7 +651,9 @@ impl Films {
         if doing.shot.inside {
             return false; // that was all
         }
-        let over = if let Some(alone) = &mut self.alone {
+        let over = if let Some((ride, _)) = &doing.tour {
+            self.lives >= ride.ends()
+        } else if let Some(alone) = &mut self.alone {
             *alone += seconds;
             // Round what is large one goes more slowly.
             let longer = (self.aim.stage.block.diagonal() / HOUSE).sqrt().clamp(1.0, LONGEST);
@@ -901,6 +938,39 @@ mod tests {
                 }
                 assert!(fastest < 40.0, "{name}, front {front}: {fastest:.0} degrees a second");
             }
+        }
+    }
+
+    #[test]
+    fn it_flies_to_the_carts_of_a_chain_without_a_leap() {
+        use crate::chain_ride::{Leg, Ride, Stop};
+        let stop = |x: f64| Stop { middle: [x, 0.0], size: 6.0, side: 1.0 };
+        let leg = Leg { marks: vec![(12.0, [3.0, 4.0]), (30.0, [18.0, 4.0]), (32.0, [18.0, 2.0])] };
+        // From all sides: one of them has the first building right behind it.
+        for side in 0..48 {
+            let (mut camera, mut eye) = (FilmCamera::default(), eye());
+            eye.yaw = f64::from(side) * TAU / 48.0;
+            let home = eye.yaw;
+            let block = Block { low: [-4.0; 3], high: [24.0, 5.0, 8.0] };
+            let (blocks, room, whole, gun, begins) = (vec![block], None, None, None, None);
+            let stage = Stage { block, ground: 0.0, blocks, room, whole, gun, begins };
+            let shot = crate::shots::ALONE.iter().find(|own| own.1.tours).unwrap().1;
+            camera.play(&mut eye, shot, stage, Playing { alone: true, ..Playing::default() }, 0.0);
+            let ride = Ride::new(vec![stop(0.0), stop(20.0)], vec![leg.clone()], 5.0).unwrap();
+            camera.tours(&eye, ride);
+            let (mut now, mut last) = (0.0, None);
+            loop {
+                now += 1.0 / 60.0;
+                camera.lives(5.0 + now);
+                if !camera.step(&mut eye, None, now) {
+                    break;
+                }
+                let turned = last.map_or(0.0, |last| shorter(eye.yaw - last).abs());
+                assert!(turned < 0.06, "from side {side}: {turned:.2} radians at {now:.2} s");
+                last = Some(eye.yaw);
+                assert!(now < 60.0, "it never ends");
+            }
+            assert!(now > 30.0 && shorter(eye.yaw - home).abs() < 1e-9);
         }
     }
 

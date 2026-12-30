@@ -6,6 +6,7 @@ uniform mat4 u_proj;
 uniform mat4 u_view;
 uniform vec4 u_plan;        // as in scene.vert
 uniform vec4 u_plan_more;
+uniform vec4 u_plan_at;     // where it stands besides, and how far it is turned (planned.rs)
 uniform float u_tall;       // the height of the picture in pixels
 out vec3 v_world;
 flat out float v_sparkles;  // gsGhostLines (Anno 1800): how strong, and where on the line
@@ -21,8 +22,13 @@ vec3 as_planned(vec3 at) {
     return at - vec3(0.0, swing * swing * 0.4 * strength * up, 0.0);
 }
 
+vec3 stands(vec3 at) {
+    float own = sin(u_plan_at.w), along = cos(u_plan_at.w);
+    return vec3(at.x * along + at.z * own, at.y, at.z * along - at.x * own) + u_plan_at.xyz;
+}
+
 void main() {
-    vec3 from = as_planned(a_from), to = as_planned(a_to);
+    vec3 from = stands(as_planned(a_from)), to = stands(as_planned(a_to));
     vec3 eye = -transpose(mat3(u_view)) * u_view[3].xyz;
     vec3 along = to - from, way = normalize(along);
     bool is_end = gl_VertexID > 1;

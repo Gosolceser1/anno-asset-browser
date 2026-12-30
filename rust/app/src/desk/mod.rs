@@ -9,6 +9,7 @@ mod bars;
 mod blender;
 mod build_bar;
 mod build_menu;
+mod building;
 mod caches;
 mod card;
 mod census;
@@ -23,6 +24,7 @@ mod export;
 mod extract;
 mod extract_page;
 pub mod farms;
+mod field;
 mod fields;
 mod filters;
 mod find;
@@ -47,6 +49,7 @@ mod mounted;
 mod near;
 mod note;
 mod outline;
+mod outside;
 pub mod owner;
 mod pages;
 mod paper;
@@ -56,6 +59,8 @@ mod pictures;
 pub(crate) mod piece;
 mod placed;
 pub mod plot;
+pub mod in_hand;
+mod town;
 mod popup;
 mod projects;
 mod readable;
@@ -101,6 +106,7 @@ pub use export::as_exported;
 
 use anno_crowd::opening::spread::Direction;
 use anno_files::game::Which;
+use anno_files::mods;
 use anno_files::scene::{SCENE, Stand};
 use anno_render::ground::Look;
 use anno_render::studio_worlds::WORLDS;
@@ -297,6 +303,10 @@ const STARRED: &str = "favorites";
 /// What other threads have to say.
 enum News {
     Shelf(Which, Result<Arc<Shelf>, String>),
+    /// Where the files are that a mod names, which lies over that game.
+    Reached(Which, mods::Reached),
+    /// What the user chose from outside, and where it belongs.
+    Outside(Which, Result<outside::Chosen, String>),
     /// The list without a search is there.
     Listed(Which),
     /// So many of the archives of that game are read, of so many.
@@ -312,6 +322,8 @@ enum News {
     Farm(String, farms::Known, farms::Ground),
     /// The rules by which the modules of that building lie.
     Site(String, Result<Arc<plot::Site>, String>),
+    /// A building for the hand, or the ground that it goes on.
+    Building(Box<Result<building::Answer, String>>),
     /// What the player of that game can build.
     BuildMenu(Arc<Shelf>, Result<Arc<anno_files::build_menu::Menu>, String>),
     Chains(Arc<Shelf>, Result<Arc<anno_files::whole_chain::Chains>, String>),
@@ -413,6 +425,8 @@ struct Wanted {
     starts: Option<i64>,
     /// The objects of a scene, whose file is SCENE.
     stands: Vec<Stand>,
+    /// What drives between them, if they are a chain.
+    carts: Option<Arc<scenes::Carts>>,
     /// Something came to that scene.
     is_wider: bool,
     /// What a building stands with.
@@ -496,6 +510,8 @@ struct State {
     has_thumbs: Cell<bool>,
     /// A text is seen instead of either.
     has_text: Cell<Option<What>>,
+    /// What the user has laid over a game.
+    outside: RefCell<Option<outside::Outside>>,
     /// The picture that is seen was opened from that list.
     from_table: Cell<Option<What>>,
     /// What the object plays first that is opened now.
@@ -605,6 +621,7 @@ struct State {
     scenes: Scenes,
     arrange: Arrange,
     laying: plot::Laying,
+    building: building::Building,
     /// The scene that was opened last of those saved in Blender.
     project: RefCell<Option<Project>>,
     lighting: Lighting,
@@ -701,7 +718,7 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
             is_same &= next.picks.is_some(); // not when one between them is left out
             own = next;
         }
-        let Wanted { shelf, file, picks, before, starts, stands, is_wider, with } = own;
+        let Wanted { shelf, file, picks, before, starts, stands, carts, is_wider, with } = own;
         let picks = picks.unwrap_or_else(|| {
             let before = before.unwrap_or_default();
             Picks { sequence: starts.or(before.sequence), ..before }
@@ -710,7 +727,13 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
         let says = reporter.clone();
         steps::begins(turn, Box::new(move |own, share| says.tell(News::Step(own, share))));
         let read = match file == SCENE {
-            true => shelf.scene(&stands, picks),
+            true => {
+                let goes = carts.as_ref().map_or(&[][..], |own| &own.goes);
+                shelf.scene_with(&stands, goes, picks).map(|mut model| {
+                    model.tour = carts.as_ref().and_then(|own| own.tour.clone());
+                    model
+                })
+            }
             false => farms::opened(&shelf, &file, picks, with),
         };
         steps::ends();
@@ -823,6 +846,7 @@ impl Desk {
             ground: farms::Ground::Nothing,
             is_laid: false,
             is_laying: false,
+            is_outside: false,
             wishes,
         };
         let dpi = unsafe { GetDpiForWindow(window) } as i32;
@@ -858,6 +882,7 @@ impl Desk {
             is_gone: Cell::new(false),
             has_thumbs: Cell::new(false),
             has_text: Cell::new(None),
+            outside: RefCell::default(),
             from_table: Cell::new(None),
             starts: Cell::default(),
             clip_on: RefCell::default(),
@@ -935,6 +960,7 @@ impl Desk {
             scenes: Scenes::default(),
             arrange: Arrange::default(),
             laying: plot::Laying::default(),
+            building: building::Building::default(),
             project: RefCell::new(None),
             lighting: Lighting::default(),
             graphics: GraphicsPanel::default(),
@@ -1214,6 +1240,9 @@ impl Desk {
             ESCAPE if state.now.get().is_exploded => {
                 let _ = state.tell.send(Told::Opens(Opens::Back));
             }
+            ESCAPE if !writes && field.is_none() && state.building.is_on() => {
+                state.does(Does::Building(building::Act::Done));
+            }
             ESCAPE => {
                 let _ = state.tell.send(Told::Skips);
             }
@@ -1223,6 +1252,14 @@ impl Desk {
             {
                 let by = if key == PAGE_UP { 1 } else { -1 };
                 let _ = state.tell.send(Told::Opens(Opens::Beside(by)));
+            }
+            _ if key == usize::from(b'R') && state.building.is_on() => {
+                let by = if is_held(SHIFT) { -1 } else { 1 };
+                state.does(Does::Building(building::Act::Turns(by)));
+            }
+            _ if key == usize::from(b'V') && state.building.is_on() => {
+                let by = if is_held(SHIFT) { -1 } else { 1 };
+                state.does(Does::Building(building::Act::Looks(by)));
             }
             _ if key == usize::from(b'R') && state.laying.is_on() => {
                 state.does(Does::Plot(plot::Act::Turns));
@@ -1324,6 +1361,7 @@ impl State {
             ground,
             is_laid,
             is_laying: self.laying.is_on(),
+            is_outside: self.has_outside(self.which.get()),
             ..self.now.get()
         }
     }
@@ -1577,6 +1615,7 @@ impl State {
         let (wide, high) = (inside.right, inside.bottom);
         let look = (&*letters, self.theme());
         let top = bars::player(parts, look, (wide, high), &self.playing(&plays));
+        let top = self.building.lay(parts, look, (wide, top));
         high - self.laying.lay(parts, look, (wide, top))
     }
 
@@ -1856,7 +1895,9 @@ impl State {
             let plain = card::plain(&plays.summary);
             let stem = own.lead.name.rsplit_once('.').map_or(&*own.lead.name, |own| own.0);
             let called = headline(&titles::words(stem));
-            self.card.shows(look, picture, (&called, file), facts, plain, &icon);
+            let outside = self.tells_outside(shelf.as_ref(), file);
+            let more = (plain, outside.as_deref());
+            self.card.shows(look, picture, (&called, file), facts, more, &icon);
         });
         if known.is_none() {
             self.card.hides(); // nothing is read yet
@@ -2067,6 +2108,7 @@ impl State {
             if own.is_shown && !self.sees_images() {
                 let plays = self.plays.borrow();
                 bottom = bars::player(parts, look, (wide, high), &self.playing(&plays));
+                bottom = self.building.lay(parts, look, (wide, bottom));
                 bottom = self.laying.lay(parts, look, (wide, bottom));
             }
         }
@@ -2279,6 +2321,10 @@ impl State {
             line.left += 6;
             let looks = looks.map(|(own, to)| (own, Does::BuildsIcons(!to), is_rows == to));
             line.segments(&looks, theme.line);
+            line.top += high + 5;
+            line.left = left;
+            let builds = Some(Does::Building(building::Act::Shown));
+            line.put(Kind::Check(self.building.is_on()), building::NAME, builds);
             line.top += high;
             // What answers to a search is a list: its rows say why each of them is there.
             if is_rows || !self.asked().trim().is_empty() {
@@ -2586,12 +2632,28 @@ impl State {
                 None => installs.insert(at, (which, folder)),
             }
             drop(installs);
-            self.shelves.borrow_mut().retain(|own| own.which() != which);
-            self.built.borrow_mut().retain(|own| own.0 != which);
-            self.chains.borrow_mut().retain(|own| own.0 != which);
-            self.object.replace(None);
+            self.forgets_game(which);
         }
         self.opens(which);
+    }
+
+    /// Nothing that was read of that game counts any more.
+    fn forgets_game(&self, which: Which) {
+        self.shelves.borrow_mut().retain(|own| own.which() != which);
+        self.built.borrow_mut().retain(|own| own.0 != which);
+        self.chains.borrow_mut().retain(|own| own.0 != which);
+        self.object.replace(None);
+    }
+
+    fn reads_anew(&self, which: Which) {
+        self.forgets_game(which);
+        self.unread.borrow_mut().retain(|own| *own != which);
+        self.opens(which);
+    }
+
+    /// Where that game is.
+    fn folder_of(&self, which: Which) -> Option<PathBuf> {
+        self.installs.borrow().iter().find(|own| own.0 == which).map(|own| own.1.clone())
     }
 
     /// The list is that of this game from now on; it is read the first time.
@@ -2629,6 +2691,9 @@ impl State {
             let opened = crate::opening_times::many();
             reporter.tell(News::Shelf(which, shelf));
             if let Some(own) = own {
+                if !own.game.mods().is_empty() {
+                    reporter.tell(News::Reached(which, mods::reached(&own.game)));
+                }
                 own.whole.get_or_init(|| {
                     let all = leads::all(&own, "", &limits);
                     (limits, Arc::new(all))
@@ -2819,6 +2884,10 @@ impl State {
     fn keeps_view(&self) {
         let object = self.object.borrow();
         let Some(own) = object.as_ref().filter(|own| own.is_shown) else { return };
+        // The tile shows the object as the game has it.
+        if self.has_outside(Some(own.which)) {
+            return;
+        }
         if let Some(to) = views::file(own.which, &own.file) {
             self.tell.send(Told::Keeps(to)).unwrap_or_default();
         }
@@ -2851,6 +2920,9 @@ impl State {
     /// Show that; it is read in another thread.
     fn shows(&self, own: Option<Chosen>) {
         self.is_owed.set(false); // what a search still owes may not take the place of this
+        if own.as_ref().is_some_and(|own| self.takes_in_hand(own)) {
+            return self.lay_out();
+        }
         self.asks_no_more(); // nor a chain
         if own.is_none() {
             if let Some(why) = self.list.why_not() {
@@ -2930,6 +3002,7 @@ impl State {
             before,
             starts: self.starts.take(),
             stands: Vec::new(),
+            carts: None,
             is_wider: false,
             with: farms::With::of(&self.now.get().wishes),
         });
@@ -2954,7 +3027,9 @@ impl State {
                     }
                 }
                 News::Site(file, own) => self.hears_site(&file, own),
-                News::Timed(Timed::Plot(own)) => self.hears_plot(own),
+                News::Building(own) => self.hears_building(*own),
+                News::Timed(Timed::Plot(in_hand::Shown::Modules(own))) => self.hears_plot(own),
+                News::Timed(Timed::Plot(in_hand::Shown::Town(own))) => self.hears_town(own),
                 News::BuildMenu(shelf, own) => self.hears_menu(&shelf, own),
                 News::Chains(shelf, own) => self.hears_chains(&shelf, own),
                 News::ChainStands(own) => self.hears_chain(own),
@@ -3087,6 +3162,8 @@ impl State {
                     }
                 }
                 News::Reads(..) => {}
+                News::Reached(which, own) => self.hears_reached(which, own),
+                News::Outside(before, own) => self.hears_chosen(before, own),
                 News::Shelf(which, read) => {
                     if self.far.get().is_some_and(|own| own.0 == which) {
                         self.far.take();
@@ -3098,7 +3175,7 @@ impl State {
                             self.renames(&shelf);
                             self.forgets_menus();
                             self.sounds.tell(sounds::Order::Anew(shelf.game.folder.clone()));
-                            self.shelves.borrow_mut().push(shelf);
+                            self.shelves.borrow_mut().push(shelf.clone());
                             // The list of the other game stays as it is.
                             if self.which.get() == Some(which) {
                                 self.lists();
@@ -3107,9 +3184,11 @@ impl State {
                                 if !damaged.is_empty() || self.says.borrow().starts_with(READS) {
                                     self.say(damaged);
                                 }
+                                self.opens_outside(&shelf);
                             }
                         }
                         // As the Python window: a box with the reason, and the list says so.
+                        Err(why) if self.drops_outside(which, &why) => {}
                         Err(why) => {
                             self.unread.borrow_mut().push(which);
                             self.say(format!("{} cannot be read: {why}", is(which)));
@@ -3374,6 +3453,7 @@ impl State {
             self.picked_for.borrow_mut().insert(whose, kept);
             let (file, picks) = (own.file, Some(picks));
             let stands = self.plays.borrow().stands.to_vec();
+            let carts = self.scenes.carts().filter(|_| file == SCENE);
             let _ = self.wants.send(Wanted {
                 shelf,
                 file,
@@ -3381,6 +3461,7 @@ impl State {
                 before: None,
                 starts: None,
                 stands,
+                carts,
                 is_wider,
                 with: farms::With::of(&self.now.get().wishes),
             });
@@ -3413,6 +3494,7 @@ impl State {
                 } else if self.rests.get() {
                     self.sounds.tell(Order::Rests(true)); // it holds their new ones too
                 }
+                self.sees_building(!self.plays.borrow().is_same);
                 self.finds.set(false);
                 let mut now = self.now.get();
                 now.watches = false;
@@ -3498,6 +3580,9 @@ impl State {
         let is_kept =
             |own: &Object| own.is_shown && own.file != SCENE && own.file.ends_with(".cfg");
         let Some(own) = object.filter(is_kept) else { return };
+        if self.has_outside(Some(own.which)) {
+            return; // the next start does not have it
+        }
         let (name, before) = self.marked(RECENT);
         self.keeps(&name, &marked::looked_at(&before, &own.file, &own.lead.name));
     }
@@ -3512,6 +3597,10 @@ impl State {
         }
         if is_saved(&own.file) {
             return self.say("Open it again with Open Blender project…".into());
+        }
+        if self.has_outside(Some(own.which)) {
+            return self
+                .say("Go back to the game as it is first: a favorite is of the game".into());
         }
         if !own.file.ends_with(".cfg") {
             return self.say("Only an object with a .cfg can be a favorite".into());
@@ -3872,6 +3961,8 @@ impl State {
             Does::Scene(own) => self.does_scene(own),
             Does::Arrange(own) => self.does_arrange(own),
             Does::Plot(own) => self.does_plot(own),
+            Does::Building(own) => self.does_building(own),
+            Does::Outside(own) => self.does_outside(own),
             Does::LightSettings => self.sets_light(),
             Does::Lighting(own) => self.does_light(own),
             Does::GraphicsSettings => self.sets_graphics(),
@@ -5337,6 +5428,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
             state.trails.borrow_mut().counts();
         }
         TIMER if word == plot::PAUSE => state.pauses_plot(true),
+        TIMER if word == building::PAUSE => state.pauses_building(false),
         TIMER if word == LOOKED => {
             unsafe { KillTimer(window, LOOKED) };
             state.keeps_view();
@@ -5361,6 +5453,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
                 }
             }
             Some(Press::Enlarges(number)) => state.enlarges(number),
+            Some(Press::Nowhere) => state.lists_nowhere(),
             None => {}
         },
         NEWS => state.hears(),

@@ -5,12 +5,11 @@ use std::sync::Arc;
 
 use anno_files::game::Which;
 use anno_files::helps::Added;
-use anno_files::scene::Stand;
 use anno_files::whole_chain::{Chain, Chains, Stage};
 
 use super::build_menu::{Branch, What};
 use super::{News, Reporter};
-use crate::chain_scene;
+use crate::chain_scene::{self, Whole};
 use crate::shelf::Shelf;
 
 /// What is known of the chains of a game. None: they are being read.
@@ -18,7 +17,7 @@ pub type Read = Option<Result<Arc<Chains>, String>>;
 
 /// Where all of a chain stands: the number of the question, of which game, the name of the chain, and
 /// what `chain_scene` answers.
-pub type Stands = (u32, Arc<Shelf>, String, Result<(Vec<Stand>, Vec<String>), String>);
+pub type Stands = (u32, Arc<Shelf>, String, Result<Whole, String>);
 
 /// Something the player can add, in the order of the switches.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,10 +108,10 @@ pub fn stands(
 ) {
     std::thread::spawn(move || {
         let begins = std::time::Instant::now();
-        let own = chain_scene::begins(&shelf, &chains, guid, added);
+        let own = chain_scene::with_carts(&shelf, &chains, guid, added);
         crate::journal::tells(&format!("chain {guid}: laid out in {:.0?}", begins.elapsed()));
         match &own {
-            Ok((_, said)) => said.iter().for_each(|own| crate::journal::tells(own)),
+            Ok(own) => own.said.iter().for_each(|own| crate::journal::tells(own)),
             Err(why) => crate::journal::tells(why),
         }
         let name = chains.whole(guid).map_or_else(String::new, |own| own.own.name.clone());

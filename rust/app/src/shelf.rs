@@ -5,19 +5,22 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use anno_files::build_grid;
 use anno_files::catalogue::{Catalogue, Thing};
+use anno_files::cfg::Place;
 use anno_files::clock::Clock;
 use anno_files::extract::{self, Named, named_by};
+use anno_files::field_hands::FieldHands;
 use anno_files::game::{Game, Which};
 use anno_files::layouts::Layouts;
 use anno_files::modules::Owners as Modules;
 use anno_files::mounts::Mount;
 use anno_files::neighbours::{Near, neighbours};
 use anno_files::options_menu::Menu;
+use anno_files::people::Actor;
 use anno_files::plans::Rules;
 use anno_files::quality;
 use anno_files::regions::{Regions, Why};
 use anno_files::scene::Stand;
-use anno_files::work_area::Areas;
+use anno_files::work_area::{Areas, Tile};
 use anno_sound::names::Names;
 
 use crate::card_facts::CardFacts;
@@ -65,6 +68,7 @@ pub struct Shelf {
     pub layouts: Layouts,
     /// The ground that buildings work on, once one of them is asked for.
     areas: OnceLock<Result<Areas, String>>,
+    field_hands: OnceLock<Result<FieldHands, String>>,
     /// The graphics settings, as the game has them and as they were changed here.
     pub graphics: Mutex<Graphics>,
     /// The options menus of the game, once they have been read.
@@ -140,6 +144,7 @@ impl Shelf {
             modules,
             layouts: Layouts::default(),
             areas: OnceLock::new(),
+            field_hands: OnceLock::new(),
             graphics,
             menus,
             plans,
@@ -223,16 +228,18 @@ impl Shelf {
     /// The .rdm or .cfg *file*, in the light of the region that it belongs to.
     /// *picks*: what the user picked for it in the player bar.
     pub fn model(&self, file: &str, picks: Picks) -> Result<Model, String> {
-        self.model_with(file, picks, Vec::new(), &[])
+        self.model_with(file, picks, Vec::new(), &[], None)
     }
 
-    /// The same with *more* on it than its asset puts there. *lives*: which of that are trees that fall and grow.
+    /// The same with *more* on it than its asset puts there. *lives*: which of that are trees that fall and grow. *land*:
+    /// what it stands on.
     pub fn model_with(
         &self,
         file: &str,
         picks: Picks,
         more: Vec<Mount>,
         lives: &[(usize, Life)],
+        land: Option<crate::land::Coming>,
     ) -> Result<Model, String> {
         if project::is_saved(file) {
             let mut model = project::model(self, file)?;
@@ -258,6 +265,7 @@ impl Shelf {
             let before = opening.mounts.len();
             opening.lives = lives.iter().map(|own| (before + own.0, own.1)).collect();
             opening.mounts.extend(more);
+            opening.land = land;
             opening_times::took("choosing what it plays");
             let model = Model::of(&self.game, file, &opening)?;
             let mut model = self.in_its_moment(file, picks, model);
@@ -349,6 +357,12 @@ impl Shelf {
         self.areas.get_or_init(|| Areas::read(&self.game)).as_ref().map_err(String::as_str)
     }
 
+    /// Who works on the fields of its farms; read once.
+    pub fn field_hands(&self) -> Result<&FieldHands, &str> {
+        let own = self.field_hands.get_or_init(|| FieldHands::read(&self.game));
+        own.as_ref().map_err(String::as_str)
+    }
+
     /// How buildings of this game break; read once.
     fn thrown(&self) -> &Thrown {
         self.thrown.get_or_init(|| Thrown::read(&self.game))
@@ -357,13 +371,23 @@ impl Shelf {
     /// These objects side by side, in the light of the first one. *picks*: only the detail level
     /// is for all of them.
     pub fn scene(&self, stands: &[Stand], picks: Picks) -> Result<Model, String> {
+        self.scene_with(stands, &[], picks)
+    }
+
+    /// The same with those who *go* between them on a way of their own.
+    pub fn scene_with(
+        &self,
+        stands: &[Stand],
+        goes: &[(Actor, Place)],
+        picks: Picks,
+    ) -> Result<Model, String> {
         let one = |own: &Stand| {
             let opening = cast::opening(&own.cfg, &self.game, &self.catalogue);
             (own.clone(), opening)
         };
         let mut all: Vec<_> = stands.iter().map(one).collect();
         self.lays_the_ground(&mut all);
-        let mut model = Model::of_scene(&self.game, &all, picks)?;
+        let mut model = Model::of_scene(&self.game, &all, goes, picks)?;
         model.shakes = self.catalogue.shakes;
         model.thrown = self.thrown().clone();
         model.planned = stands.first().and_then(|own| self.planned(&own.cfg));
@@ -396,6 +420,14 @@ impl Shelf {
         let [told, notes] = mounts.side_by_side(&mut there, &self.game);
         told.iter().for_each(|own| say(own));
         notes.iter().for_each(|own| say(&format!("NOT DRAWN: {own}")));
+    }
+
+    /// A flat piece of the ground of its region, under these *tiles* around it. Err: what was NOT FOUND.
+    pub fn land(&self, file: &str, tiles: &[Tile]) -> Result<crate::land::Laid, String> {
+        let regions = self.regions.as_ref().ok_or("the regions")?;
+        let (region, _) = self.placed(file).ok_or("its region")?;
+        let is_of = |map: &str| regions.choose(&[], map).is_some_and(|own| own.0 == region);
+        crate::land::laid(&self.game, region, tiles, is_of)
     }
 
     /// The region that *file* is shown in, and why there.
