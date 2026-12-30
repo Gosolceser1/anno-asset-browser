@@ -859,7 +859,7 @@ The viewer builds the same six-mip targets from `OceanGradients`/`OceanGradients
 The surf is a two-slot physical-wave simulation whose state and normal/choppy maps feed the ocean surface, the water
 particles (`water_effects.fx`) and the shore/contact foam. It is not read by `model_water.fx`.
 
-**Shipped data (job 1, 2026-12-26; PROVEN, archive census).** No building `.cfg` of Anno 1800 contains a wave or churn
+**Shipped data (job 1, 2026-12-26; PROVEN, archive census).** **[Job 189, confirmed 2026-12-29 in numbers: 141 distinct cfg, 11 rdp, 3 building-path ship/ornament cfgs, 0 ChurnParticle; see "Job 189".]** No building `.cfg` of Anno 1800 contains a wave or churn
 particle: 0 building configs. 141 shipped `.cfg` files reference one of the 11 `.rdp` files that contain
 `<WaveParticle>1<`; all are ships/vehicles/effects/quests (37 `vehicle`, 34 `vehicles`, 13 `units`, 10 `campaign`,
 9 `quest`, 33 `effects`, 2 other; the three under a `buildings` path are the two ship configs
@@ -913,7 +913,7 @@ both pointing at the same shared NORMAL texture.
   `0x141dae490`, `+0x30` cleanup `0x141dae4f0`), registered at `0x141c39390` (a thunk `mov edx,1; jmp sub_141edfa10`).
   Its pass I/O lists `physWavesCur` and `physWavesNorm` (`0x141c3a57c`, `0x141c3a5c1`).
 - Activation `0x141dae410` checks `settings+0xf5`, `watermgr+0x190` (a step frame), `bundle[wp] != null` with
-  `wp = [0x194]&3`, and a non-empty water work queue `[[0x1462bc748]+0x4658] != [+0x4660]`.
+  `wp = [0x194]&3`, and a non-empty water work queue `[[0x1462bc748]+0x4658] != [+0x4660]`. **[Job 189, WRONG, 2026-12-29: activation tests pause `[[0x1462d7748]+0x388]==0`, `[[0x1462bc5e0]+0x74]==0`, settings+0xf5, watermgr+0x190, bundle[wp], layer-1 vector `[0x1462bc6a8]+0xc0 != +0xc8`, then `0x141c41f20`; work-queue test is `0x141ec5410` at `0x141ec5448`; see "Job 189".]**
 - **Target selection is dynamic, not hard-wired to RTT 13.** The vtable `+0x28` method `0x141dae490` loads
   `wp = [watermgr+0x194]&3`, loads `bundle[wp] = [watermgr + wp*8 + 0xd0]` and binds that bundle with
   `0x141db3080(bundle[wp], 0, ...)`. Thus pass 9 draws into pair `wp` (the compute input pair). The shipped
@@ -922,7 +922,7 @@ both pointing at the same shared NORMAL texture.
   is corrected here.
 - `0x141edfa10` is selected by four callbacks with a layer argument: `0x141c39390` layer 1 "Wave Particles"
   (`0x141edfa10(p,1)`), `0x141c39540` layer 0 "Particle Reflection", `0x141c396a0` layer 2 "Early Particles",
-  `0x141c39790` layer 3 "Particles After Transparent". For layer 1 it reads the particle list `[0x1462BC6A8]+0xC0/+0xD8`
+  `0x141c39790` layer 3 "Particles After Transparent". For layer 1 it reads the particle list `[0x1462BC6A8]+0xC0/+0xD8` **[Job 189, WRONG address pair, 2026-12-29: vector begin +0xc0, end +0xc8; +0xd8 only null-checked; see "Job 189".]**
   (the manager's layer lists), builds `cParticlePhysicalWavesArea` at `renderer+0x30c8` from the previous/input window
   `[watermgr+0x1a8]`, `[+0x1ac]`, `1/[+0x1b0]` as `(origin.x, origin.z, 1/W, 1/W)`, and loops the layer's particle
   records with `0x141ee0090`.
@@ -934,11 +934,11 @@ both pointing at the same shared NORMAL texture.
   depth bias, use `output.Color = FetchColorData * cParticlePerConfig[...].ParticleColor` and degenerate if alpha < 0.02.
   PS samples the atlas crop with `cLinearClampSampler`, multiplies by `input.Color`, `clip(texSample.a - 0.001)`,
   `amount = texSample.x * 0.6 - 0.3`, output `float4(0, amount, 0, texSample.a)` (`particle.fx:1064-1096`). Additive
-  blending therefore adds the signed `amount` (and alpha) into the G and A channels of `bundle[wp]` state.
+  blending therefore adds the signed `amount` (and alpha) into the G and A channels of `bundle[wp]` state. **[Job 189, WRONG, 2026-12-29: output `(0,amount,0,texSample.a)` with SrcBlendAlpha ZERO/DstBlendAlpha ONE adds `amount * texSample.a` to G only; A unchanged; R/B add 0; see "Job 189".]**
 
 **Compute pass (pass 0x12 Physical waves simulation; PROVEN).** Callback `0x141c393e0` calls
 `0x141ec5540(watermgr)`. It returns unless not paused (`[[0x1462d7748]+0x388]==0`), settings globals `[[0x1462bc5e0]+0x74]==0`
-and `settings+0xf5`, step flag `+0x190`, both bundles `+0xd0/+0xd8` non-null, the work queue non-empty, and ready byte
+and `settings+0xf5`, step flag `+0x190`, both bundles `+0xd0/+0xd8` non-null, the work queue non-empty, and ready byte **[Job 189, WRONG attribution, 2026-12-29: work queue is NOT tested in `0x141ec5540`; compute pass also checks each bundle `+8/+0x10` non-null and `[+0x78]+0x151`; see "Job 189".]**
 `+0xe8`. It binds (correcting the old offset naming):
 - input `cPhysicalWavesMap` (`watermgr+0xf8`, slot object) to `bundle[wp]+8` (the state texture with particle additions);
 - input `cDepthBuffer` (`+0x118`) to `[scene+0x48]+0x48` (`[0x1462bc780]`), input `cWaterFlowMap` (`+0x100`) to

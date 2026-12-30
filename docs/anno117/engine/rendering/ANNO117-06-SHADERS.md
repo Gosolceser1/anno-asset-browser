@@ -951,7 +951,7 @@ All PROVEN in the installed `Anno117.exe` and the shipped `ghost.fx`, unless a l
   0x1424bb7b0 with one (2 being built: a plan 0x10, else 1 in 0xFFFFFFFF; 3: a plan 0xF that fades; 7: 0xE).
 - **Lamps of a plan** (PROVEN, 2026-12-29): `0x14232f890` is the update of a LIGHT entry of a `.cfg`, called for each picture with the record of
   the object. `0x14232f8a3` leaves the lamp out when record +0x38 has one of the bits `0x800a0`. A plan has bit 19: its lamps are off. (Anno 1800
-  tests `0xc00a0`, proven there on its own.) Our program: `Plans::tint` in `rust/app/src/planned.rs`; until 2026-12-29 the lamps of a plan shone.
+  tests `0xc00a0`, proven there on its own.) **[Job 190, confirmed 2026-12-29: 117 test 0x14232f8a3 F7 42 38 A0 00 08 00 (bits 5,7,19), jne 0x14232f8b6; 1800 mask 0xC00A0 bits 5,7,18,19; wrapper 0x14232e340 calls update only when state+0x44 & 4; see "Job 190".]** Our program: `Plans::tint` in `rust/app/src/planned.rs`; until 2026-12-29 the lamps of a plan shone.
 - **Colour of a placed plan**: 0xFFFFFFFF, written by 0x142f53861 and 0x142f53869; bit 19 by 0x142f5382f. BlueprintColor of
   asset 140577 belongs to the mesh graphs (reader 0x142aa17c0). **Correction 2026-12-28 (job 111, raw `code`):** `0x142f5382f`
   only loads the constant `80000h`; the actual bit-19 selector is `b[arg1+0x14] != 0` -> `0x142f5384a mov [rbp-48h],esi`

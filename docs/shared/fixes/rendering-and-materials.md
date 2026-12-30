@@ -347,13 +347,13 @@ Source: Blender 5.3's own code (`rna_space.cc`, `space_view3d.py`, `eevee_lookde
 ## 117 lamps shone too far and too bright (2026-12-22)
 
 - Cause: `scene_markers` left LightFactor out, so every 117 lamp reached 5 times too far and was 25 times too bright.
-- PROVEN (installed Anno117.exe): reach = scale x sqrt(area x intensity x LightFactor / LightFalloffEps) at `0x142330342`;
+- PROVEN (installed Anno117.exe): reach = scale x sqrt(area x intensity x LightFactor / LightFalloffEps) at `0x142330342`; **[Job 190, confirmed 2026-12-29 with correction: Type 0/2 metric is `max_scale²` (`0x142330227`), so `reach = max_scale * sqrt(Diffuse.a * LightFactor / LightFalloffEps)`, no extra outer scale; person torches a=0.2 give exactly max_scale; see "Job 190".]**
   colour x LightFactor at `0x14232fdd1`; colour x 3 at the upload, `0x14258510e`. globals.xml: LightFactor 0.04,
   LightFalloffEps 0.008.
 - PROVEN 2026-12-23 (both Anno117.exe builds): the colour counts Diffuse.a twice. The LIGHT reader multiplies rgb by it
   (`0x142330693` to `0x1423306bb`), the update raises that to 2.2 (`0x14232ec3c`) and multiplies by it again (`0x14232ec7b`).
   `light_color_at` does the same, so the 117 Rudolph (red, 5) really floods itself with red; 1800's reaches 0.02 units.
-  Installed exe: `0x1423317c3` to `0x1423317eb`, `0x14232fd6c` and `0x14232fdab`. Both functions and the power function were
+  Installed exe: `0x1423317c3` to `0x1423317eb`, `0x14232fd6c` and `0x14232fdab`. **[Job 190, confirmed 2026-12-29; old-build addresses 0x142330693..6bb, 0x14232ec3c, 0x14232ec7b are not today's; see "Job 190".]** Both functions and the power function were
   compared whole in Binary Ninja (`IslandEditor-Old/tools/binja/queries/compare_build.py`): 1,798 instructions, equal but for two
   moved jump tables. The installed addresses noted here on 2026-12-22 for reach and LightFactor were wrong and are corrected.
 - Fix: `app/lamp_rules_117.py` reads all three at run time. When one is missing it is reported and the lamps stay dark.
@@ -543,7 +543,7 @@ Rocks, pebbles, ice floes and snow (`.prp` of `<Type>Terrain`) looked plain whit
   4. Quads (Type 3) and 5. projectors (Type 4): LEFT OUT, no shipped file of either game uses them.
   6. Lens flares of point lamps (`LensFlare`): Anno 1800 DONE; NOT PRESENT in Anno 117, whose shader has no such part.
   7. Lens flare of the sun, Anno 1800: LEFT OUT, the viewer draws no sun. NOT PRESENT in Anno 117.
-- PROVEN, Anno 1800 (installed exe): pass `0x141e49170`, flares `0x141e496a0`, sorter `0x141d8d990`. Size = 2 * range * camera scale / distance against the limit at `0x141d8ed78`. Colour: `Diffuse.rgb * a * tint`, power 2.2 (`0x141d8da0c`), times 0.5 in the air (`0x141d8da87`), times 3 on surfaces (`0x141d8da65`). Range is multiplied by the scale. Meshes: `0x141d8f060`, `0x141d8f750`, `0x141d8fe00`, `0x141d902d0`.
+- PROVEN, Anno 1800 (installed exe): pass `0x141e49170`, flares `0x141e496a0`, sorter `0x141d8d990`. Size = 2 * range * camera scale / distance against the limit at `0x141d8ed78`. Colour: `Diffuse.rgb * a * tint`, power 2.2 (`0x141d8da0c`), times 0.5 in the air (`0x141d8da87`), times 3 on surfaces (`0x141d8da65`). **[Job 190, confirmed 2026-12-29: pow calls 0x141d8da1a/33/45, x3.0 0x141d8da65 from 0x14550db48, x0.5 0x141d8da87 from 0x14550d700; see "Job 190".]** Range is multiplied by the scale. Meshes: `0x141d8f060`, `0x141d8f750`, `0x141d8fe00`, `0x141d902d0`.
 - PROVEN, Anno 117: sorter `0x142583d70` (installed `0x142584ec0`), pass `0x14251ecb0` (analysed). Limit at `0x1425852f0`, times 0.5 at `0x142585122`, no light at a colour sum of 0.0001 (`0x1425850ef`). The glow reaches Range times the largest scale, which is not the reach on surfaces. Meshes `0x142585ff0`, `0x142586740` (analysed).
 - FIXED, Anno 1800 lamps on surfaces (`lamp_rules_1800.py`): `a` counts before the power, the factor 3 was missing, the reach ignored the scale. FIXED in both games: a lamp with `ClusteredShading` 0 lights no surface (85 lamps in 1800, 21 in 117).
 - COUNTED: Volume above 0 in 441 of 1,917 lights of Anno 1800 and in 6,337 of 6,683 of Anno 117 (6,320 glows, 17 beams). 38 beams of Anno 1800 use a picture.
@@ -563,7 +563,7 @@ Rocks, pebbles, ice floes and snow (`.prp` of `<Type>Terrain`) looked plain whit
 - PROBLEM: smoke did not cover the light behind it, and lamps carried by people or fixed to vehicles did not shine.
 - FIXED, smoke (both games): the games draw into one picture, so a covering sprite hides everything behind it. The viewer keeps added light in a second picture; covering sprites now also darken that one by their alpha (`gl_hdr.draw_covering`). The water mark in its alpha stays. Lens flares are drawn after the particles, as the engine does (`0x141e496a0`, Anno 1800).
 - FIXED, lamps (both games): a LIGHT of a feedback actor follows the actor's script: when it exists, its own sequence time, its place, size and fading (`actor_lamps.py`). A lamp of a held file hangs on the holder's joint. An object in Anno 117's unit scale table also sizes its lamps' reach.
-- COUNTED: about 32 objects have such lamps, before lamps of held files. Anno 1800: photographer's flash, scooters, two carriages, two light bringers. Anno 117: dromedary caravans, riders and carts of the hippodrome; also torches of soldiers (`encampment_infantry`).
+- COUNTED: about 32 objects have such lamps, before lamps of held files. Anno 1800: photographer's flash, scooters, two carriages, two light bringers. Anno 117: dromedary caravans, riders and carts of the hippodrome; also torches of soldiers (`encampment_infantry`). **[Job 190, confirmed 2026-12-29: 1800 light bringers are man_with_lantern_large_m_01.cfg and police_officer_with_lantern.cfg; 117 torches torch_parade_01 (riders/parade) and torch_01/torch_riot_01 -> fire_torch_01 (guards/thugs/soldiers); see "Job 190".]**
 - MEASURED, smoke off against on in one run, repeat noise 0: 117 `ceremonial_ground` at night 472 to 511 pixels darker, by day 2. 1800 `heavy_04`, `heavy_08` and `service_01`: no overlap seen from the views tried, so no change. Over an even added light: `heavy_04` 30,488 pixels 78/77/77 -> 52/53/55, `ceremonial_ground` 1,430 pixels; none brighter.
 - MEASURED, lamps off against on, night: 1800 `scooter_factory` 2,738 pixels 29/33/44 -> 68/56/59, `airship_hangar_01` 60 pixels; 117 `hippodrome` 5,285 pixels 115/86/104 -> 122/88/106 (81 lamps, 28.3 ms a frame with and without). `food_beer` and `water_distribution_tower_basin`: one lamp each, burning, but it changed no pixel from the default view.
 - NOT CHECKED: the photographer's flash (chosen at random, not present in the run), a game screenshot.
@@ -959,7 +959,7 @@ food_bakery, celtic_townhall, theatre_01, coliseum_naumachia, priest_group_vulca
   looked at in a picture of its own.
 - FIXED 2026-12-26: the Rust program never set `u_anno_mode`, so lamps, glow and the gloss of glass of Anno 117 followed the rules of Anno 1800 (a lamp did not get weaker with the distance; the volcano `volcano_main_performance_01` was white from second 37 on). Seen in one picture of the volcano; other objects not compared with Python.
 - FIXED 2026-12-26: making ripples, waves and lava, and drawing the lamps' shadow maps, left another framebuffer bound; the window stayed black for objects with ripples. They go through `targets::beside` now. A check without a window cannot see this fault.
-- PROVEN, Anno 117: a lamp with a ColorGraph skips Diffuse.rgb and the tint's colour (0x14232fd33); 0x142330490 mixes two keys, raises that to the usual power and multiplies by Diffuse.a, LightFactor and the tint's strength. Range does not end the light; it goes into the size by which far lamps are left out (0x1425852aa).
+- PROVEN, Anno 117: a lamp with a ColorGraph skips Diffuse.rgb and the tint's colour (0x14232fd33); 0x142330490 mixes two keys, raises that to the usual power and multiplies by Diffuse.a, LightFactor and the tint's strength. Range does not end the light; it goes into the size by which far lamps are left out (0x1425852aa). **[Job 190, confirmed 2026-12-29: branch 0x14232fd33, powers 0x1423306d2/e2/706, multiplies 0x14233074f..77e, tint strength state alpha light+0x90 stored 0x14232fe26; Range culling uses light+0x80 at 0x142585274..2f8 (expr 0x1425852ce/2e4, compare 0x1425852f8; 0x1425852aa same block); see "Job 190".]**
 
 ## Decode list E24 and E27, and rippling sheets (2026-12-26, read by Claude in the shipped shader sources)
 

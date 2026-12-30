@@ -660,7 +660,7 @@ shipped `ghost.fx`, `functions.fxh` and `functions_lighting_base.fxh`).**
   each picture with the state of the object. It lets no lamp shine when state +0x38 lacks bit 14, or when state +0x30 has one of the bits
   `0xc00a0` (`0x141ca1e6e`, `F7 C2 A0 00 0C 00`, which finds it again). A plan has bit 19, so **its lamps are off**. What one holds has bit 31
   alone, so they shine, and `0x141ca22c0` (lamps with a `ColorGraph`) and `0x141ca24b4` (the others) colour them:
-  `rgb = diffuse.rgb * graph.rgb * (colour.rgb / 255) * (colour.a / 255)`; without bit 31 and bit 30 the colour is made white first
+  `rgb = diffuse.rgb * graph.rgb * (colour.rgb / 255) * (colour.a / 255)`; **[Job 190, WRONG colour formula, 2026-12-29: graph path uses `K(f)*stateRGB/255*stateA/255*cfg Diffuse.a` (no cfg Diffuse.rgb; keys premultiplied by key alpha at reader load), no-graph uses `cfg[+0x78..80]*stateRGB/255*stateA/255` (cfg rgb already fileRGB*fileA); white force 0x141ca1ef8, 0.01 0x141ca2526, branch 0x141ca228c confirmed; see "Job 190".]** without bit 31 and bit 30 the colour is made white first
   (`0x141ca1ef8`). A lamp is left out when `r + g + b` is not above 0.01 (`0x141ca2526`). Our program: `Plans::tint` in `rust/app/src/planned.rs`,
   used by `lamplight.rs`; one sees red light in the hologram and a dark plan. The same bits keep the particles of a plan away (`0x141cb49f1`).
   UNKNOWN: whether what one holds has bit 14 (we take it that it has), and whether its smoke rises (we show none).

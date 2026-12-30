@@ -32,7 +32,7 @@ Inside a section, entries are in the order they were written; a later one can co
 
 ## Open issues
 
-- OPEN (effects, from audit_effects): engine particle features the viewer does not draw, by reach: wave / churn materials (the 126 skipped emitters counted refractive ones too; those are drawn since 2026-12-21). Reading is complete: every .rdp parses and every CFG entry is collected.
+- OPEN (effects, from audit_effects): engine particle features the viewer does not draw, by reach: wave / churn materials (the 126 skipped emitters counted refractive ones too; those are drawn since 2026-12-21). **[Job 189, 2026-12-29: "126" is a stale audit count; current skip is per wave/churn material in `rust/render/src/particles.rs:432-463`; see "Job 189".]** Reading is complete: every .rdp parses and every CFG entry is collected.
 - OPEN (particles, approximations): (shadows, soft edges and wind since 2026-12-24, 1800 night darkening since 2026-12-22), over-sky translucent sprites blend in display space, wave / churn materials skipped (they draw into the game's water surface); refractive ones are drawn since 2026-12-21.
 - SOLVED in the Rust program (2026-12-26, version nine), from "Oil and other refractive particles": ground decals come before them in both games, 117 bends before glass, 1800 after it. See "Hot air in the Rust program" below.
 - OPEN, from "Effects on people and vehicles (2026-12-21)": lights on actors are still not collected. Held effects of figures placed without a feedback script (the naumachia rowers) stay at their old place. The dust of residence_colony_02_tier01_normal_m_02 hangs on a broom the person does not hold and is left out.
@@ -46,10 +46,10 @@ Inside a section, entries are in the order they were written; a later one can co
   stadium_03_world_championship_var01 and beach_house_01 (1 each, Anno 1800). The first run of each one's script begins after 65 to 315
   seconds, and 25 of the 27 people are there within 15 minutes. SOLVED (2026-12-29), nothing was wrong:
   the other two of the hippodrome and 6 torches on joints in camseq04_crowd_01_procession (117) are for the night only, and the count was made by day. In the parade
-  groups of Anno 117 a `DAYNIGHT_TRANSFORM` with `TimeSlice` 1 stands before `torch_parade_01.cfg`, in all 105 places where they name it (52 files). Counted again at night: 6 of 6
+  groups of Anno 117 a `DAYNIGHT_TRANSFORM` with `TimeSlice` 1 stands before `torch_parade_01.cfg`, in all 105 places where they name it (52 files) **[Job 190, WRONG count, 2026-12-29: today `both about torch_parade_01.cfg` gives 54 files, 105 FileName refs; TimeSlice 1 night fact confirmed (`0x142327820` env+0x3c9c > rand, FadeTime 0 returns 1); see "Job 190".]**. Counted again at night: 6 of 6
   in the procession at once, the two of the hippodrome from second 206 on. Their bearers walk (sequence 100694785) and are left out while their group stands (100691457), as the
   file says.
-- OPEN, from "Missing fire and lamps (2026-12-22)": A person's effect that plays once starts on the package clock, so 30 (1800, mostly riot_torch) end before the person appears; when the game creates it is INFERRED only. Seven 1800 cannon flash lamps fade in too briefly to pass the viewer's half-alpha gate.
+- OPEN, from "Missing fire and lamps (2026-12-22)": A person's effect that plays once starts on the package clock, so 30 (1800, mostly riot_torch) end before the person appears; when the game creates it is INFERRED only. **[Job 191, 2026-12-29: confirmed as viewer bug only (`app/particle_playback.py:359-360`, `rust/app/src/smoke.rs:514`); engine starts own effect at node ctor clock (`0x141cb3aed`) and track effect at local StartTime (`0x141cb48e5..e7`); actor/node creation moment UNKNOWN; see "Job 191".]** Seven 1800 cannon flash lamps fade in too briefly to pass the viewer's half-alpha gate.
 
 ## How effects are drawn
 
@@ -116,7 +116,7 @@ User: "missing fire what i selected", 117 heavy_glass.
 - NOW: `scene_markers` judges lamps, effects and files by the state the package walk placed the object in. No caps. Only records equal in every field merge.
 - MEASURED (`python -m tools.audits.audit_effects 1800|117`, every CFG), before -> after. 1800: effects shown 3,897 -> 4,010, lamps 8,727 -> 8,562 (466 lamps of wrecks and explosions hidden). 117: effects shown 18,290 -> 20,764, lamps 8,986 -> 9,745.
 - STAYS OFF by the game's rules: effects another sequence starts, and those behind damage, visibility or colour. NOT SHIPPED: the files of 21 (1800) and 5 (117) entries, and textures of 6 and 3 effects. Waves that are drawn into the game's water surface are not rendered.
-- FIXED: only the first 16 lit lamps shone. Now all do (`app/lamp_grid.py`), as in both games: `constants_light.fxh` keeps lamps in 4096-float4 buffers and `functions_light.fxh` gives each point the lamps of its cell (NUM_LIGHT_CLUSTERS 32 x 16 x 16, read from each game's own shader). The app's cells cut the box around the lamps instead of the view, which gives the same light. 117 coliseum_small, 194 lamps at night: 3.3 lamps per cell in a comparable test scene, 6.3 ms a frame.
+- FIXED: only the first 16 lit lamps shone. Now all do (`app/lamp_grid.py`), as in both games: `constants_light.fxh` keeps lamps in 4096-float4 buffers **[Job 190, WRONG/misleading, 2026-12-29: 1800 LIGHT_ARRAY_SIZE 4096, FLOAT4_PER_POINT_LIGHT 2 -> 2048 point lights per view (`0x141e462d0`, spot 1365, decal 819); 117 points are StructuredBuffer cPointLights 3 float4 each, engine cap 6000 points/frame (`0x14251b7d0` at 0x14251b870), cSpotLights[4096] x8 max 512 and cAreaLights[4096] x5 max 819; see "Job 190".]** and `functions_light.fxh` gives each point the lamps of its cell (NUM_LIGHT_CLUSTERS 32 x 16 x 16, read from each game's own shader). The app's cells cut the box around the lamps instead of the view, which gives the same light. 117 coliseum_small, 194 lamps at night: 3.3 lamps per cell in a comparable test scene, 6.3 ms a frame.
 - TESTS: `test_scene_marker_walk`, `test_scene_markers`, `test_audit_effects`.
 
 ## No fire on torches: time of day (2026-12-22)
@@ -1113,7 +1113,7 @@ gate `0x14a4b6580` and the reset `0x14ab83860` lie at/above `0x1478ed000` and st
   as dense as near, and small ones go at once. 12,656 of 12,723 entries do not say `AlwaysVisible`; 1,578 say `DelayFadeOut`.
 - **The byte +0x10 of the box (PROVEN):** 0x142633a2a sets it to 1, and 0x142633a4c back to 0 as soon as one material has not bit 8 at +0xc. That bit is bit 3 of the
   material's byte +0x10 (0x142552a82), which the reader sets for `Refractive` (0x14262fc69, 0x14262fd61). So an effect whose materials all only bend the picture counts half.
-- **Never faded:** 0x142633f90 asks for the bit of `WaveParticle` (bit 4, 0x14262fe72). An effect with a wave keeps its alpha.
+- **Never faded:** 0x142633f90 asks for the bit of `WaveParticle` (bit 4, 0x14262fe72). An effect with a wave keeps its alpha. **[Job 189, confirmed 2026-12-29: WaveParticle bit 4 `0x14262fe72`; see "Job 189".]**
 - **The alpha of the whole object is not in this rule**; the caller multiplies the two (0x1424c66c9 to 0x1424c66f7).
 - **Which `Alpha`:** only the number written in the entry (+0xe8, stored by the reader at 0x1424c7306, read at 0x1424c69ab; no other code writes it). The alpha of a
   COLOR_TRANSFORM or of what holds the effect does not make it count smaller. Example: `ship_smoke01` on the Celtic bronze foundry (`Alpha` 1, colour step 0.2, scale 1.76)
@@ -1221,7 +1221,7 @@ failure paths and the two caches.
   floats 0 unless listed). Shipped tag counts out of 639 materials: `Order`, `ColorBoost`, `Refractive`,
   `ViewAligned`, `Additive` 639; `WaveParticle` 637; `LineType` 616; `LineTiling` 274; `LineLength` 270;
   `cropUVWH` 487; `DepthScale` 125; `DisableViewAngleFade` 17; `DistanceFade` 95; `OpaqueWithDepth` 133;
-  `ChurnParticle` 126; `MovieFPS` 418; `MovieMotionMultiplier` 270; `MeshPath`/`MeshTexPath`/`MeshNormPath`
+  `ChurnParticle` 126; **[Job 189, confirmed 2026-12-29 via `both about`: 117 ChurnParticle 60 .rdp, 126 occurrences; WaveParticle 1800 469/117 637; see "Job 189".]** `MovieFPS` 418; `MovieMotionMultiplier` 270; `MeshPath`/`MeshTexPath`/`MeshNormPath`
   **0** (see 96.4); `MovieTexPath` 408; `MovieNormPath` 28; `MovieMotionPath` 10; `LightmapRTBkPath`/
   `LightmapLBtFPath` 47 each; `AlbedoRampPath` 115; `EmissiveRampPath` 61; `ComplexLighting` 90;
   `TerrainAdapt` 22; `ParticleCenterOffset` 99; `BlendTexIntensity` 44 (all 44 are 0.0).
@@ -1481,7 +1481,7 @@ the whole instance**; `DelayFadeOut` only doubles the size term. There is **no m
    `q[effect+0xd8]..q[effect+0xe0]` (stride 0x40), calls `[0x1462bc658].vt1()` (ocean renderer active) and returns 1
    if active **and** some record's byte 0 (`WaveParticle`, copied from material `+0x13` by `0x141ede250`,
    `0x141ede76a`) is non-zero. So an effect containing a `WaveParticle` material never fades while the ocean is
-   active (11 `.rdp` files carry `WaveParticle 1`; 141 CFGs reference them; WATER-ENGINE-MAP.md §6/§9).
+   active (11 `.rdp` files carry `WaveParticle 1`; 141 CFGs reference them; WATER-ENGINE-MAP.md §6/§9). **[Job 189, confirmed 2026-12-29 in logic/counts: `0x141edec70` non-fade for WaveParticle, 11 rdp/141 cfg; see "Job 189".]**
 4. `0x141cb5b08 48 8B 0D D9 6A 60 04` (`rcx = [0x1462bc5e8]` CEngineSettings), `0x141cb5b0f 83 B9 84 00 00 00 00`
    (`cmp dword [rcx+84h],0`), `0x141cb5b16 0F 8D FA 01 00 00` (`jge 0x141cb5d16`): skip when the forced mesh level
    (`CEngineSettings+0x84`, ctor default -1 at `0x141c34dcd`; writers `0x141c40f13`, `0x141c41a0d` reset -1 in
@@ -1630,14 +1630,14 @@ the whole instance**; `DelayFadeOut` only doubles the size term. There is **no m
 
 - The marks of the `.rdp` box: `Looped` +0xc, `DoSort` +0xd, `Invincible` +0xe (reader 0x141edac80, at 0x141edaf39, 0x141edaf8a, 0x141edafa1). On or off is +0x50 of the node, the time of the
   change +0x54 (0x141cb4a5e to 0x141cb4b0f).
-- PROVEN, without `Invincible` (289 of 307 files): after it is switched off it is drawn on for one whole run, `FrameCount` x `FrameTime` x `TimeScale` x +0x4c
+- PROVEN, without `Invincible` (289 of 307 files): after it is switched off it is drawn on for one whole run, `FrameCount` x `FrameTime` x `TimeScale` x +0x4c **[Job 191, confirmed behaviour 2026-12-29, address clarified: draw cutoff is `0x141cb5920` `0x141cb59b3..c0` -> `0x141cb5cdc`; `0x141cb4be1` is the non-Invincible timer comiss/jbe in `0x141cb49d0` clearing node+0x54 at `0x141cb4be3`; see "Job 191".]**
   (0x141cb4be1). What is born in that time gets no mark of being alive (0x141cb5499, 0x141cb5659). So nothing new comes and what is in the air ends its way. It does not fade.
 - PROVEN, with `Invincible` (18 files, 52 entries): its alpha goes down over 1,200 ms, and up over 1,200 ms when it is switched on, that only if it is `Looped` (0x141cb4a97 to 0x141cb4bbb).
 - OURS: built 2026-12-27 for v0.0.12 (`files/src/effect_run.rs`: `Run::at`, `Habits`, marks for each frame of the run). Before, `Run::since` cut the puffs of a sequence off in the air.
   Seen in 4K pictures 2026-12-27 (before and after): the steam of `railway_steampunk_01.cfg` (sequence 2000, speed 3) blows to its end; one run of it is 171 x 33.33 ms x 0.4 = 2,280 ms, just the
   time that the sequence has it on (0 to 2280), and it takes 0.76 s because +0x4c is 1 / speed (0x141cb48bc). Before, it stopped after a third. The dust of `agriculture_vehicle_01bis.cfg` (off at 1.69 s) thins out
   and is gone at 3.6 s. The foam of `sunken_treasures_diving_spot_01.cfg` loops, so it goes on by the time of its object and does not begin anew (0x141cb48d1).
-- NOT TRACED: who sets +0x40 (whether the end of a window of a sequence is that switch), what the shader does with the marks of being alive, and all of it in Anno 117. To be proven before it is built.
+- NOT TRACED: who sets +0x40 (whether the end of a window of a sequence is that switch), what the shader does with the marks of being alive, and all of it in Anno 117. **[Job 191, partly answered 2026-12-29: +0x40 count set by `0x141cc10d0` (`0x141cc11f8`), `0x141cc7980` (`0x141cc7a9e`), ON inc `0x141dbc2d8`, OFF dec `0x141dbc57c`, pause dec `0x141dbc439`, resume inc `0x141dbc480`; shader alive consumer & 117 UNKNOWN; see "Job 191".]** To be proven before it is built.
 
 ### 9. Residual UNKNOWNs
 
@@ -1757,7 +1757,7 @@ flags; ANNO1800-ANIMATION-MAP.md "Transform state"). No 117 code was read.
 - **Running `0x141dbc1d0`** (event loop of sequence node clock `0x141dbb960`): when a type-1 element is active (branch
   `r1==1` at `0x141dbc26b`): resolves the node through `0x141cbfb90(layer, 5, ParticleID)` at `0x141dbc291`; stores the
   counter object pointer `node+0x38` in the event (`+0x30`, `0x141dbc29f`); if `node+0x40 == 0`, calls
-  `0x141cb48b0(node, max(0, int(seqnode+0x3c local time) - element.StartTime), seqnode+0x2c speed)` at `0x141dbc2bd`;
+  `0x141cb48b0(node, max(0, int(seqnode+0x3c local time) - element.StartTime), seqnode+0x2c speed)` at `0x141dbc2bd`; **[Job 191, confirmed 2026-12-29; see "Job 191".]**
   then if speed > 0 increments `node+0x40` (saturating at 255, `0x141dbc2d6..da`) and calls the counter notify slot
   `node+0x38` vt+8 (`0x141dbc2e0`); if speed <= 0 sets event flag bit 2 (`|4`, `0x141dbc2e7`) instead. On leaving the
   window, stop handler `0x141dbc550` (`0x141dbc361`, `0x141dbbbdc`) decrements `node+0x40` if non-zero and calls the
@@ -1788,7 +1788,7 @@ flags; ANNO1800-ANIMATION-MAP.md "Transform state"). No 117 code was read.
 3. Node update `0x141cb49d0` (1027 B):
    - Gate (bytes checked): `0x141cb49db F7 42 38 00 50 00 00` `test [rdx+0x38],0x5000`; `0x141cb49eb je fail`
      → **requires bit 12 or bit 14 of `state+0x38`**. `0x141cb49f1 F7 42 30 A0 00 0C 00` `test [rdx+0x30],0xC00A0`;
-     `0x141cb49f8 jne fail` → requires all of bits 5,7,15,26,27 of `state+0x30` clear. `0x141cb49fe..4a20`: config
+     `0x141cb49f8 jne fail` → requires all of bits 5,7,15,26,27 of `state+0x30` clear. **[Job 190, WRONG bits, 2026-12-29: `0xC00A0` is bits 5,7,18,19 (`0x20+0x80+0x40000+0x80000`); same mask in LIGHT update `0x141ca1e6e F7 C2 A0 00 0C 00`; writers of state+0x38 bits 12/14 and state+0x30 mask bits still UNKNOWN; see "Job 190".]** `0x141cb49fe..4a20`: config
      `[node+0x10]`, doc `[config+0x88]` non-null, `doc[+1] != 0`, `doc[+2] == 0`, else fail (return 0).
    - `0x141cb4a2e E8 ED 0E 00 00` calls **`0x141cb5920(node, state, &visible_byte)`** (the only direct caller).
      If `al == 0`: `node+0x54 = 0` (`0x141cb4a39 89 7B 54`). Visibility-change timer block `0x141cb4a3c..b0f`
@@ -1871,7 +1871,7 @@ flags; ANNO1800-ANIMATION-MAP.md "Transform state"). No 117 code was read.
 - `0x141cb5920` entry gate (`0x141cb593b..5960`): continue if `node+0x40 > 0` (counter), OR `node+0xd8 != 0`
   (submitted last frame), OR `node+0x54 != 0` (timer); else return 0 (`0x141cb5960 je 0x141cb5cdc`, writes
   `byte [r12] = 0` at `0x141cb5cdc`, returns al=0).
-- Non-looped expiry `0x141cb5966..59c0`: if doc valid and `Looped (+0xc) == 0`: `elapsed = clock - node+0x48`; if
+- Non-looped expiry `0x141cb5966..59c0`: **[Job 191, confirmed 2026-12-29: `0x141cb59be 3B C2 0F 87`; see "Job 191".]** if doc valid and `Looped (+0xc) == 0`: `elapsed = clock - node+0x48`; if
   `elapsed >u int(period)` (`0x141cb59b9 cvttss2si rdx,xmm0; 0x141cb59be cmp eax,edx; 0x141cb59c0 ja 0x141cb5cdc`) →
   return 0 (visible byte 0). Period is computed with the same `FrameCount·FrameTime·TimeScale·node+0x4c` as the age.
 - Transformers / default colour / special colour `0x141cb59c6..5a63` are job 10 §2 (bytes re-checked): bit 31 of
@@ -1880,7 +1880,7 @@ flags; ANNO1800-ANIMATION-MAP.md "Transform state"). No 117 code was read.
   of `state+0x30`, and `state+0x38 & 1` (set by a transformer) forces the pass result to 0 (`0x141cb5a65 F6 43 38 01;
   0x141cb5a69 41 0F 45 C6`). `node+0x18 & 2` + `[[0x1462d7748]+0x310] >> 21 & 1` sets `state+0x24 = 0xff64ff64` and
   bit 31 (`0x141cb5a35..5c`).
-- Visibility out: `0x141cb5a65..5a7f`: `r14b = (node+0x40 > 0) ? (transformers_ok && !(state+0x38 & 1) ? 1 : 0) : 0`,
+- Visibility out: `0x141cb5a65..5a7f`: **[Job 191, confirmed 2026-12-29; see "Job 191".]** `r14b = (node+0x40 > 0) ? (transformers_ok && !(state+0x38 & 1) ? 1 : 0) : 0`,
   stored `byte [r12]` (`0x141cb5a7f 45 88 34 24`); then if `node+0xd8 != 0 || r14b != 0` continue to terrain/fade
   (`0x141cb5a83..8e`), else return 0 (`0x141cb5ce1`).
 - Terrain + DelayFadeOut block `0x141cb5a8e..5d13` = job 10 §3 and §4 (config `+0xd6`/`+0xd7`/`+0xd8`, gate `+0xd6`,
@@ -1897,7 +1897,7 @@ flags; ANNO1800-ANIMATION-MAP.md "Transform state"). No 117 code was read.
   `node+0x54 = clock - trunc((1 - min(elapsed/1200, 1))·1200)` (`0x141cb4af8 mulss xmm5`). For non-Invincible docs
   the whole block jumps to `0x141cb4b05` and stores `node+0x54 = clock`. Thus the 1200/1500 ms alpha fade-in/out is
   **only for Invincible documents**; non-invincible looped effects hidden by counter=0 keep being submitted (with
-  `v6 = 0` so `0x141cb52f0` clears all alive bits → GPU draws no particle) until `elapsed > period` clears
+  `v6 = 0` so `0x141cb52f0` clears all alive bits → GPU draws no particle) **[Job 191, WRONG, 2026-12-29: `0x141cb52f0` sets only newly crossed frames alive=`oldbit&&v6` (last=`v6`) (`0x141cb5659..5666`, call `0x141cb5880` at `0x141cb5719`); old bits remain, particles in air finish; submission stops when visible=0 && timer=0 (`0x141cb4b1f`), timer set `0x141cb4b0f` and cleared `0x141cb4be3` after elapsed>period; see "Job 191".]** until `elapsed > period` clears
   `node+0x54`, and non-looped ones expire by the `0x141cb5920` check above.
 
 ### 7. Bone links (`BONELINK_TRANSFORM`), order with terrain (PROVEN)
@@ -1986,7 +1986,7 @@ flags; ANNO1800-ANIMATION-MAP.md "Transform state"). No 117 code was read.
 - Meaning of `doc+0x0f` (bit 4 of the `.rdp` header word stored by `0x141edad8b`) that diverts a node to the early
   list, and the `.rdp` header word's other bits.
 - What writes `state+0x38` bits 12/14 (entry gate `0x5000`, bit 12 also reflection list), `state+0x38 & 0x800`
-  (`0x141cc55d0` gate), `state+0x30` bits 5/7/15/26/27 (`0xC00A0` gate, bit 24 terrain exemption) and `state+0x3c`
+  (`0x141cc55d0` gate), `state+0x30` bits 5/7/15/26/27 (`0xC00A0` gate, bit 24 terrain exemption) **[Job 190, WRONG bit list, 2026-12-29: mask `0xC00A0` = bits 5,7,18,19 (not 15,26,27); "not found" writer status confirmed 2026-12-29; see "Job 190".]** and `state+0x3c`
   bit 0 (`0x141cc4740` hook) on particle objects; and the full mode table of `0x141cc4740`.
 - The 36-byte records at `doc+0x88..+0x90` and the sorting algorithm in `0x141cb3ed0` (DoSort path).
 - Release path of a kind-5 node back to the pool free list (`0x141e58890` case 5 `0x141e58c42` only touches pool

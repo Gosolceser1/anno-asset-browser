@@ -415,7 +415,7 @@ open that our program needs, by owner; the place in brackets has the facts. The 
 - [ ] The Annoversary Rocket's firework stands far above its platform; the lighthouse's glow has hard edges.
 - [ ] The first opening with a driver that has none of our shaders: 0.3 to 5.0 s (Anno 117's sheep farm 4.2 s for 56 programs).
 - [ ] The Hippodrome: 21 ms a picture against 6.25 (D5, corners in the sun's shadow).
-- [ ] Particles that draw waves and foam into water (126 emitters skipped); lights on people; a person's one-shot effect ends too early (30 in Anno 1800).
+- [ ] Particles that draw waves and foam into water (126 emitters skipped); lights on people; a person's one-shot effect ends too early (30 in Anno 1800). **[Job 191, answered 2026-12-29 for 1800: one-shot effect end order = track EndTime OFF refcount (particles in air finish) -> sequence stop at S.end/takeover (not D clamp) -> non-looped .rdp emitter life trunc(FC*FrameTime*TimeScale*(1/speed)) (`0x141cb59be`); own effects start at node ctor clock not package clock (viewer bug); EffectRestartOffset does not exist in 1800; see animation-and-feedback.md "Job 191".]**
 - [ ] Anno 117: SMAA, the second colour table, the texture shift of DLSS (`cUpscaleMipBias`).
 - [ ] `heavy_04` orange at night in 3 of 12 runs: cause UNKNOWN. Two gun textures told NOT DRAWN.
 - [ ] Never run on an AMD or Intel card, and never for an hour.
@@ -426,7 +426,7 @@ open that our program needs, by owner; the place in brackets has the facts. The 
 - [ ] Nothing was compared by ear beside the running game.
 
 **Animation** (`animation-and-feedback.md`)
-- [ ] The giant dromedary of Anno 117 opens without its animal (its files say sequence 0).
+- [ ] The giant dromedary of Anno 117 opens without its animal (its files say sequence 0). **[Job 193, answered 2026-12-29 for 117: Mesh default is 0 (Legacy/LegacyDefault v1 -> 0, hidden); visible rest sequence is 100691457 (Neutral Idle 1) from GlobalConfig/SequenceEvents/CitylifeDefaultIdle via ResidentCamInteraction/AppearSequence Radius 18; see animation-and-feedback.md "Job 193".]**
 - [ ] Anno 1800's baked poses: one entry each 0.1 s, how the game blends between two. **[Job 192, WRONG 2026-12-29: table has N=ceil(T/0.1) intervals and N+1 entries at k*T/N (spacing <=0.1 s), blended by linear component-wise 4x4 matrix mix; see animation-and-feedback.md "Job 192".]**
 
 **Blender and export** (`blender-and-export.md`)
