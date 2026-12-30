@@ -1235,7 +1235,7 @@ Seconds after the click, from `--check --ways` (60 pictures a second) on theatre
 - "First sign" is a number: the building trembles so hard. What the eye gets, in 4K stills of the first show on each of the three: at 1.0 s the dust only just begins, at 1.5 s it is plain.
 - Not done: people do not look up at the sign. On the water there is no dust, only the tremble. Shells and airship: what one sees between sign and first hit is the flight, as before.
 
-## The woodcutter at work (S19, 2026-12-29: what the files carry, and the walks for Anno 1800)
+## The woodcutter at work (S19, 2026-12-29: what the files carry, and the walks of both games)
 
 The user: "lumberjack hut and other assest doesnt have real gameplay feedbacks. when trees growing and feedbacks cut trees etc.." Two kinds of people belong to such a hut. Those of its own
 file (`.fc`) work in its yard. Those who go out to the trees are no part of the building: the game sends them (`FeedbackSessionDescription/WoodcutterConfig/WoodcutterBuildings`: building, class; class: `UnitAssets`).
@@ -1250,14 +1250,18 @@ file (`.fc`) work in its yard. Those who go out to the trees are no part of the 
 | Walks | 2000 | 100694785 |
 | Fells | 3000 (`muscular_work_03` with the axe of its own, `work_03_axe`); 3006 with the second axe only in the file of dlc06 | event `CitylifeWoodcutterCut`: action Work, tag Axe, 251735041 (`work_hack_stone`, shows the axe by condition 16384, chips of wood from 1.1 s on) |
 | Plants | nobody is seen for it: he goes home as soon as the tree falls, and the new one stands there 5 s later (job 149) | event `CitylifeWoodcutterPlant`: `LegacyWork` 2, else he stands |
-| Carries wood back | nothing: his file has no load and no sequence for one (carrying is only in the file of dlc06: planks) | the workers have loads (walk with it on back, shoulder, neck ...), whether the woodcutter uses one is NOT read |
+| Carries wood back | nothing: his file has no load and no sequence for one (carrying is only in the file of dlc06: planks) | nothing: he goes home with the same walk, event 24 (job 150; the way back 0x143d40ba0 was not read again) |
 | Do we play them | **never: nobody sends them** | **never: nobody sends them** |
-| How long he is out | way = walk's speed 0.6 of his `.cfg` * `UnitScaleFactor` 0.5 = 0.3 tiles a second (0x140c06510); he sets off so that he is there 5000 ms before the tree falls (0x14188786e), works until it falls (0x1418873f6) and goes home at once | jobs 103, 135: NOT the same rule; job 150 |
+| How long he is out | way = walk's speed 0.6 of his `.cfg` * `UnitScaleFactor` 0.5 = 0.3 tiles a second (0x140c06510); he sets off so that he is there 5000 ms before the tree falls (0x14188786e), works until it falls (0x1418873f6) and goes home at once | a rule of its own (job 150, `confirmed 2026-12-29`): walk's speed 0.3 * scale 1 = 0.3 tiles a second; he sets off so that he is there 15000 ms before the tree falls (0x143d40979), works until it falls (0x143d403fd) and goes home at once |
 
 - So what is missing is one thing in both games: the people who go out. The way there is built already for the carts of a chain (`Actor::going`, `Timeline::of_steps`, `parts::walkers`), and the trees
   of the work area stand (`app/src/areas.rs`).
 - The numbers of the sequences are read from the shipped `.cfg`, `.fc` and `assets.xml` of today. Which of them the game takes in which state is answered for Anno 1800 (job 149, confirmed 2026-12-29 in today's exe at 0x14f7bdca6: kind 1, a tree that is cut, plays
-  place 55 = 3000; 0 plays 56 = 3001; 2 plays 57 = 3002) and asked for Anno 117 (job 150).
+  place 55 = 3000; 0 plays 56 = 3001; 2 plays 57 = 3002). In Anno 117 they are events, by their place in datasets.xml: 24 `CitylifeWalkWorker` on the way (0x143d40902) and 49 `CitylifeWoodcutterCut`
+  at a tree that is cut (0x143d40b70). `confirmed 2026-12-29` in today's exe; each of the models that go out has one sequence of either: 100694785 and 251735041.
+- How our program uses it: `files/src/woodcutters.rs` reads the events and the 15000 at run time, found again by their instruction bytes (the patterns stand there); `app/src/woodcutters.rs` makes the walk:
+  `sets off = falls - waits - way / speed`, `arrives = falls - waits`, `leaves = falls`, all in ms.
+- LEFT OUT in Anno 117: who taps resin (events 184 and 183) and who gathers where no tree is cut (39 and 48): no tree falls for them.
 - Built, not switched on yet: who goes out (`files/src/woodcutters.rs`: 19 buildings of Anno 1800, 9 of Anno 117) and their walks (`app/src/woodcutters.rs`). It waits for drawing's trees that fall
   (D16), whose `Round` says when each falls. Ours: they go straight and only round their own hut; 0.3 s to appear and to be gone.
 

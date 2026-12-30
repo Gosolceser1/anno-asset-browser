@@ -19,7 +19,14 @@
 //! - Their speed is that of the walk in their .cfg, times `UnitScaleFactor` (0x140c06510;
 //!   `street_units`): 0.3 tiles a second, by which the game reckons how long the way takes, too.
 //!
-//! What Anno 117 plays there is not read yet: `plays` says NOT FOUND.
+//! What one does in Anno 117, read in its exe on 2026-12-29 (job 150, a rule of its own):
+//! - They stand at the building until it is time to go, are at the tree 15000 ms before it is cut
+//!   (0x143d40979 for who sets off in time), work until it is cut (0x143d403fd) and go home at once.
+//! - They go to the point itself that the tree has, not to one before it (0x143d408d2).
+//! - What they play are events: 24 on the way (0x143d40902, again 0x143d40544) and 49 at a tree
+//!   that is cut (0x143d40b70). Of the choices of an event each model takes one that its .cfg has,
+//!   else the default. Those who tap resin (kind 1: 184, 183) or gather where no tree is cut
+//!   (39, 48) are not read here: LEFT OUT, they fell nothing.
 use std::collections::HashMap;
 
 use crate::assets::{Reading, Wanted};
@@ -28,7 +35,7 @@ use crate::facts::entry::Reader;
 use crate::game::{Game, Which};
 use crate::operands::{loads, written};
 use crate::program::Program;
-use crate::{assets, catalogue, states_1800, street_units};
+use crate::{assets, catalogue, opens_117, states_1800, street_units};
 
 const LIST: &str = "feedbacksessiondescription/woodcutterconfig/woodcutterbuildings";
 
@@ -45,12 +52,21 @@ const WAITS: (u64, &str) = (0x1_4188_786E, "488d8a????????4c3bc17d");
 /// The square of how far from the tree they stop.
 const STOPS: (u64, &str) = (0x1_4188_7452, "f30f58c8f30f1005????????0f2fc10f86");
 
-/// How they move, in Anno 1800.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// Anno 117. Takes the event of the way, and in its place that of who only gathers.
+const WALKS_117: (u64, &str) = (0x1_43D4_0902, "b8????????b9????????837f7802");
+/// Takes the event at the tree: of kind 1, then of 2, 1 and 0 of the others.
+const FELLS_117: (u64, &str) =
+    (0x1_43D4_0B62, "ba????????eb??ba????????eb??ba????????eb??ba????????");
+/// Adds to the time of the way how long they are there before the tree is cut.
+const WAITS_117: (u64, &str) = (0x1_43D4_0979, "488d81????????483bd07d??4881fa");
+
+/// How they move.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Plays {
-    /// The numbers of the sequences: on the way, and at a tree that is cut.
-    pub walks: i64,
-    pub fells: i64,
+    /// The numbers of the sequences: on the way, and at a tree that is cut. Of several a model
+    /// plays the first that it has.
+    pub walks: Vec<i64>,
+    pub fells: Vec<i64>,
     /// So many thousandths of a second they are at the tree before it falls,
     pub waits: f64,
     /// and so far from it they stop, in tiles.
@@ -69,9 +85,29 @@ pub struct Woodcutters {
 }
 
 fn plays(game: &Game, raw: &[u8]) -> Result<Plays, String> {
-    if game.which != Which::Anno1800 {
-        return Err("NOT FOUND: what a woodcutter of Anno 117 plays".into());
+    match game.which {
+        Which::Anno1800 => plays_1800(game, raw),
+        Which::Anno117 => plays_117(game, raw),
     }
+}
+
+fn plays_117(game: &Game, raw: &[u8]) -> Result<Plays, String> {
+    let program = Program::open(&game.exe())?;
+    let found = || {
+        let [walks] = written(&program, WALKS_117.0, WALKS_117.1, [1])?;
+        let [fells] = written(&program, FELLS_117.0, FELLS_117.1, [15])?;
+        let [waits] = written(&program, WAITS_117.0, WAITS_117.1, [3])?;
+        Some([walks, fells, waits].map(i32::from_le_bytes))
+    };
+    let [walks, fells, waits] = found().ok_or("NOT FOUND: what a woodcutter plays")?;
+    let properties = game.bytes(catalogue::sources(game.which).properties)?;
+    let events = [walks, fells].map(i64::from);
+    let shown = opens_117::shown(game, raw, &String::from_utf8_lossy(&properties), events)?;
+    let [walks, fells] = shown;
+    Ok(Plays { walks, fells, waits: f64::from(waits), stops: 0.0 })
+}
+
+fn plays_1800(game: &Game, raw: &[u8]) -> Result<Plays, String> {
     let program = Program::open(&game.exe())?;
     let found = || {
         let [walks] = written(&program, WALKS.0, WALKS.1, [9])?;
@@ -86,7 +122,7 @@ fn plays(game: &Game, raw: &[u8]) -> Result<Plays, String> {
     };
     let (places, waits, stops) = found().ok_or("NOT FOUND: what a woodcutter plays")?;
     let [walks, fells] = states_1800::numbers(places, game, &catalogue::sequence_ids(raw))?;
-    Ok(Plays { walks, fells, waits, stops })
+    Ok(Plays { walks: vec![walks], fells: vec![fells], waits, stops })
 }
 
 impl Woodcutters {
@@ -147,18 +183,25 @@ mod tests {
             }
             let hut = if game.which == Which::Anno1800 { 1010266 } else { 2878 };
             assert!(!own.of(hut).is_empty() && own.of(1).is_empty());
-            let Some(plays) = own.plays else {
-                assert_eq!(game.which, Which::Anno117);
-                continue;
-            };
-            assert_eq!((plays.walks, plays.fells, plays.waits), (2000, 3000, 5000.0));
-            assert!((plays.stops - 0.15).abs() < 1e-6);
+            let plays = own.plays.as_ref().unwrap();
+            if game.which == Which::Anno1800 {
+                assert_eq!((&plays.walks[..], &plays.fells[..]), (&[2000][..], &[3000][..]));
+                assert!(plays.waits == 5000.0 && (plays.stops - 0.15).abs() < 1e-6);
+            } else {
+                assert!((plays.waits, plays.stops) == (15000.0, 0.0));
+                assert!(plays.walks.contains(&100_694_785) && plays.fells.contains(&251_735_041));
+            }
             for look in all.iter().flat_map(|own| own.1) {
                 let text = game.bytes(&game.loaded_cfg(&look.file)).unwrap();
                 let has = Sequences::read(&Node::read(&String::from_utf8_lossy(&text))).all;
-                let speed = has.iter().find(|own| own.id == plays.walks).map(|own| own.speed);
-                let fells = has.iter().any(|own| own.id == plays.fells);
-                println!("  {}: walks at {speed:?}, fells: {fells}", look.file);
+                let which = |wanted: &[i64]| {
+                    let found = wanted.iter().filter(|id| has.iter().any(|own| own.id == **id));
+                    found.copied().collect::<Vec<_>>()
+                };
+                let (walks, fells) = (which(&plays.walks), which(&plays.fells));
+                let speed = has.iter().find(|own| Some(&own.id) == walks.first());
+                let speed = speed.map(|own| own.speed);
+                println!("  {}: walks {walks:?} at {speed:?}, fells {fells:?}", look.file);
             }
         }
     }

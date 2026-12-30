@@ -117,21 +117,33 @@ struct Leg {
     plays: i64,
 }
 
-/// To the tree, there, and home. *speed*: tiles a second.
-fn trip(hut: &Hut, felled: &Felled, speed: f64, plays: &Plays) -> Vec<Leg> {
+/// What one model does: how fast it goes, in tiles a second, the numbers of its sequences on the
+/// way and at the tree, and `Plays::waits` and `stops`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Does {
+    speed: f64,
+    walks: i64,
+    fells: i64,
+    waits: f64,
+    stops: f64,
+}
+
+/// To the tree, there, and home.
+fn trip(hut: &Hut, felled: &Felled, does: &Does) -> Vec<Leg> {
+    let Does { speed, walks, fells, waits, stops } = *does;
     let mut way = hut.way(felled.tree);
     // They stop before the tree, and look at it.
     let last = way.len() - 1;
     let away = far(way[last - 1], way[last]);
-    let share = if away > plays.stops { 1.0 - plays.stops / away } else { 0.0 };
+    let share = if away > stops { 1.0 - stops / away } else { 0.0 };
     way[last] = between(way[last - 1], way[last], share);
     let long: f64 = way.windows(2).map(|own| far(own[0], own[1])).sum();
-    let arrives = felled.falls - plays.waits;
+    let arrives = felled.falls - waits;
     let mut now = arrives - long / speed * 1000.0;
     let mut found = Vec::new();
     let mut goes = |now: &mut f64, one, other| {
         let until = *now + far(one, other) / speed * 1000.0;
-        found.push(Leg { from: *now, until, ends: [one, other], plays: plays.walks });
+        found.push(Leg { from: *now, until, ends: [one, other], plays: walks });
         *now = until;
     };
     way.windows(2).for_each(|own| goes(&mut now, own[0], own[1]));
@@ -140,7 +152,7 @@ fn trip(hut: &Hut, felled: &Felled, speed: f64, plays: &Plays) -> Vec<Leg> {
     way.windows(2).for_each(|own| goes(&mut home, own[0], own[1]));
     let there = [way[0]; 2];
     let (from, until) = (arrives, felled.falls);
-    found.insert(last, Leg { from, until, ends: there, plays: plays.fells });
+    found.insert(last, Leg { from, until, ends: there, plays: fells });
     found
 }
 
@@ -207,7 +219,7 @@ pub fn of(
     (felled, lasts): (&[Felled], f64),
 ) -> (Vec<(Actor, Place)>, Vec<String>) {
     let looks = cutters.of(building);
-    let (Some(plays), Some(size)) = (cutters.plays, cutters.size) else {
+    let (Some(plays), Some(size)) = (cutters.plays.as_ref(), cutters.size) else {
         let lost = cutters.lost.iter().map(|own| format!("NOT DRAWN: who fells the trees: {own}"));
         return (Vec::new(), lost.collect());
     };
@@ -219,15 +231,15 @@ pub fn of(
     let many = felled.iter().map(|own| own.worker + 1).max().unwrap_or(0);
     for worker in 0..many {
         let Some(Look { file, .. }) = picked(looks, dice.roll()) else { continue };
-        let Some(speed) = speed(game, file, &plays).map(|own| own * size) else {
-            said.push(format!("NOT DRAWN: {file}: it does not walk"));
+        let Some(does) = does(game, file, plays, size) else {
+            said.push(format!("NOT DRAWN: {file}: it does not walk or fells nothing"));
             continue;
         };
         let mut own: Vec<&Felled> = felled.iter().filter(|own| own.worker == worker).collect();
         own.sort_by(|a, b| a.falls.total_cmp(&b.falls));
         let mut before = 0.0;
         let trips = own.iter().map(|own| {
-            let legs = kept(trip(hut, own, speed, &plays), before, lasts);
+            let legs = kept(trip(hut, own, &does), before, lasts);
             before = legs.last().map_or(before, |own| own.until);
             legs
         });
@@ -241,18 +253,22 @@ pub fn of(
     (found, said)
 }
 
-/// How fast the model walks, as its .cfg says. None: it has no such sequence.
-fn speed(game: &Game, file: &str, plays: &Plays) -> Option<f64> {
+/// None: the .cfg has no sequence for the way or for the tree.
+fn does(game: &Game, file: &str, plays: &Plays, size: f64) -> Option<Does> {
     let text = game.bytes(&game.loaded_cfg(file)).ok()?;
     let all = Sequences::read(&Node::read(&String::from_utf8_lossy(&text))).all;
-    all.iter().find(|own| own.id == plays.walks).map(|own| own.speed).filter(|own| *own > 0.0)
+    let first = |wanted: &[i64]| wanted.iter().find_map(|id| all.iter().find(|own| own.id == *id));
+    let (way, tree) = (first(&plays.walks)?, first(&plays.fells)?);
+    let (waits, stops) = (plays.waits, plays.stops);
+    let own = Does { speed: way.speed * size, walks: way.id, fells: tree.id, waits, stops };
+    (own.speed > 0.0).then_some(own)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const PLAYS: Plays = Plays { walks: 2000, fells: 3000, waits: 5000.0, stops: 0.15 };
+    const DOES: Does = Does { speed: 0.3, walks: 2000, fells: 3000, waits: 5000.0, stops: 0.15 };
     const HUT: Hut = Hut { gate: [1.5, 0.0], ground: Some([[-2.0, 2.0], [-1.5, 1.5]]) };
 
     fn at(own: &Timeline, ms: f64) -> [f64; 2] {
@@ -267,7 +283,7 @@ mod tests {
     #[test]
     fn they_are_there_before_the_tree_falls_and_leave_when_it_does() {
         let tree = Felled { worker: 0, tree: [5.0, 0.0], falls: 60_000.0 };
-        let legs = kept(trip(&HUT, &tree, 0.3, &PLAYS), 0.0, 100_000.0);
+        let legs = kept(trip(&HUT, &tree, &DOES), 0.0, 100_000.0);
         let own = told(&[legs], 100_000.0).unwrap();
         assert_eq!(own.length, 100_000);
         // 3.35 tiles at 0.3 a second.
@@ -305,7 +321,7 @@ mod tests {
     fn who_is_on_the_way_at_the_beginning_is_there() {
         let trees = [([5.0, 0.0], 8_000.0), ([0.0, 6.0], 99_000.0)];
         let trips = trees.map(|(tree, falls)| {
-            kept(trip(&HUT, &Felled { worker: 0, tree, falls }, 0.3, &PLAYS), 0.0, 100_000.0)
+            kept(trip(&HUT, &Felled { worker: 0, tree, falls }, &DOES), 0.0, 100_000.0)
         });
         let own = told(&trips, 100_000.0).unwrap();
         assert_eq!((own.opacity(0.0), own.length), (1.0, 100_000));
