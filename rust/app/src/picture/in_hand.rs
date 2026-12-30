@@ -260,6 +260,12 @@ impl Scene {
         self.hand_comes(true);
     }
 
+    /// Whether the building that was taken up is still on its way: so long nothing of it is drawn.
+    #[expect(dead_code, reason = "called by picture/mouse.rs with window's next commit")]
+    pub fn is_hand_coming(&self) -> bool {
+        self.coming.now.is_some()
+    }
+
     /// This scene goes: what still comes to its card does not come any more.
     pub fn gives_up_hand(&mut self) {
         self.coming = Coming::default();
@@ -290,6 +296,14 @@ impl Scene {
         };
         hand.is_new |= hand.held != held || !hand.has_come;
         (hand.held, hand.has_come) = (held, true);
+    }
+
+    /// It is not seen until the next `moves_hand`; what was set down of it stays.
+    pub fn hides_hand(&mut self) {
+        self.coming.held = None;
+        if let Some(hand) = self.held.as_mut().filter(|own| own.has_come) {
+            (hand.is_new, hand.has_come) = (true, false);
+        }
     }
 
     /// For a single picture: the lines of its plan are there.

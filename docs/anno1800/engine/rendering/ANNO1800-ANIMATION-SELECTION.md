@@ -100,6 +100,8 @@ Sequence info lookup 0x140ca8820 (PROVEN): FNV-1a hash map on the object's cfg r
 sequence id, returns `node+0x14` = {+0 duration i32, +4 looped byte, +8 speed f32}. INFERRED: this is a copy of
 SEQUENCE +0x1c/+0x20/+0x24 (offsets and types match; 0x140c06290 returns +8 as a float with 1.0 fallback). The map
 insert site is UNKNOWN. 0x140ca88c0 = "has sequence id" on the same map.
+>
+> **Job 216 / 216A, 2026-12-30:** `0x140ca8820` sequence map source refined: `.ifo` reader `0x140ca9660` reads `<Sequence> Id/Duration/Looped/Speed` into a map with matching record layout (`0x140caa76c..0x140caa804`), and `.ifo Duration = maxEndTime/Speed` (9 checked Speed≠1 sequences); exact map identity between `0x140caa7dc..0x140caa804` and `0x140ca8820` still INFERRED. Viewer reads `.ifo Duration` directly.
 
 ### 3.1 Selection + start rule — PROVEN, 0x141069cf0 (activation)
 1. If IdleSequenceID is not in the cfg's sequence map, look up the object's asset component (0x14200f490, component

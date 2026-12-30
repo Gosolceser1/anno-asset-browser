@@ -2004,6 +2004,7 @@ proofs in `docs/shared/fixes/cloth-and-plants.md`, "GenerateGrassOnDecal" and th
   fields `+0x10`, `+0x18`, `+0x20` (only their uses in pass/sort keys are proven), the consumer of
   `TexCoords` and `w`, the detail-mesh/colour generation algorithm, and how `GenerateGrassOnDecal` places
   grass.
+- **confirmed 2026-12-30 (Job 220C):** the DECAL reader `0x14232afa0` stores `FadeDuration` into `+0xb8` (`0x14232b262 lea r8,[rsi+0b8h]`, call `0x14232b273`); its consumer remains **UNKNOWN** (protected `0x14addb360` walker not read). No proof that `FadeDuration` is a removal fade.
 
 ---
 

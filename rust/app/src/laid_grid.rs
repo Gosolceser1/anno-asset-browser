@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use anno_files::build_grid::{Around, Rules, Said};
 use anno_files::game::Which;
 use anno_render::build_grid::{Laid, Tiles};
-use anno_render::ground::Outline;
+use anno_render::ground::{Cover, Outline};
 
 use crate::journal::tells;
 
@@ -42,7 +42,7 @@ pub fn of_site(own: &Own, site: Site) -> Option<Laid> {
     let grid = own.rules.grid(&own.said, own.region.as_deref(), Some(site.size), site.around);
     let grid = grid.map_err(|why| tells(&format!("the game's grid, NOT FOUND: {why}"))).ok()?;
     let tiles = Tiles::of(own.which, site.slanted);
-    Some(Laid { grid, tiles, start: site.start, middle: site.middle, taken: site.taken })
+    Some(Laid { grid, tiles, start: site.start, middle: site.middle, taken: site.taken, cover: Cover::default() })
 }
 
 /// The grid around a building with that *plot*; *area*: the radius of the ground that it works on,
@@ -64,5 +64,5 @@ pub fn laid(own: &Own, plot: &[Outline], area: Option<f64>) -> Option<Laid> {
     let grid = grid.map_err(|why| tells(&format!("the game's grid, NOT FOUND: {why}"))).ok()?;
     let tiles = Tiles::of(own.which, false);
     let [start, middle] = [start, middle].map(Option::unwrap_or_default);
-    Some(Laid { grid, tiles, start, middle, taken: BTreeSet::new() })
+    Some(Laid { grid, tiles, start, middle, taken: BTreeSet::new(), cover: Cover::default() })
 }

@@ -501,6 +501,7 @@ fn behind(told: &[f64]) -> Result<(), String> {
     };
     let mut ground = Ground {
         area: Default::default(),
+        cover: Default::default(),
         look: if one() > 0.0 { Look::Clear } else { Look::Quiet },
         middle: [one(), one(), one()],
         radius: one(),

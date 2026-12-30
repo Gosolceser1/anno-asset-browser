@@ -36,7 +36,9 @@ use crate::front::Told;
 use crate::graphics::Graphics;
 use crate::grove::Life;
 use crate::laid_grid;
+use crate::land::{self, Coming, Laid, Rim, Whose};
 use crate::model::{Model, is_mirrored};
+use crate::on_ground;
 use crate::opening_times;
 use crate::planned;
 use crate::plays::Picks;
@@ -57,7 +59,7 @@ pub struct Beside {
     /// Who goes out from it.
     pub goes: Vec<(Actor, Place)>,
     /// What it stands on, of the ground of its region.
-    pub land: Option<crate::land::Coming>,
+    pub land: Option<Coming>,
 }
 
 /// A game that is open, and all that is in it.
@@ -84,6 +86,10 @@ pub struct Shelf {
     /// The ground that buildings work on, once one of them is asked for.
     areas: OnceLock<Result<Areas, String>>,
     field_hands: OnceLock<Result<FieldHands, String>>,
+    /// The ground of the regions that was painted last, for what is opened next.
+    lands: land::Pieces,
+    /// Where buildings may stand, once one is opened on its ground.
+    sites: OnceLock<Result<footprints::Rules, String>>,
     kit: OnceLock<Kit>,
     /// What says how buildings may stand.
     standing: OnceLock<Result<(footprints::Rules, Placement), String>>,
@@ -164,6 +170,8 @@ impl Shelf {
             layouts: Layouts::default(),
             areas: OnceLock::new(),
             field_hands: OnceLock::new(),
+            lands: Default::default(),
+            sites: OnceLock::new(),
             kit: OnceLock::new(),
             standing: OnceLock::new(),
             woodcutters: OnceLock::new(),
@@ -285,7 +293,13 @@ impl Shelf {
             opening.lives = more.lives.iter().map(|own| (before + own.0, own.1)).collect();
             opening.mounts.extend(more.mounts);
             opening.goes = more.goes;
-            opening.land = more.land;
+            let land = more.land;
+            let is_bare = land.is_none() && picks.on_ground;
+            opening.land = land.or_else(|| {
+                let (gives, comes) = is_bare.then(std::sync::mpsc::channel)?;
+                own.spawn(move || on_ground::paints(self, &[(file, Place::default())], Whose::Own, gives));
+                Some(comes)
+            });
             opening_times::took("choosing what it plays");
             let model = Model::of(&self.game, file, &opening)?;
             let mut model = self.in_its_moment(file, picks, model);
@@ -413,7 +427,14 @@ impl Shelf {
         };
         let mut all: Vec<_> = stands.iter().map(one).collect();
         self.lays_the_ground(&mut all);
-        let mut model = Model::of_scene(&self.game, &all, goes, picks)?;
+        let mut model = std::thread::scope(|own| {
+            let land = picks.on_ground.then(|| {
+                let (gives, comes) = std::sync::mpsc::channel();
+                own.spawn(move || on_ground::paints_scene(self, stands, gives));
+                comes
+            });
+            Model::of_scene(&self.game, &all, goes, picks, land)
+        })?;
         model.shakes = self.catalogue.shakes;
         model.thrown = self.thrown().clone();
         model.planned = stands.first().and_then(|own| self.planned(&own.cfg));
@@ -448,12 +469,26 @@ impl Shelf {
         notes.iter().for_each(|own| say(&format!("NOT DRAWN: {own}")));
     }
 
-    /// A flat piece of the ground of its region, under these *tiles* around it. Err: what was NOT FOUND.
-    pub fn land(&self, file: &str, tiles: &[Tile]) -> Result<crate::land::Laid, String> {
+    /// A flat piece of the ground of its region, *under* these tiles around it, with that rim. Err: what was NOT FOUND.
+    pub fn land(&self, file: &str, under: (&[Tile], Rim), whose: Whose) -> Result<Laid, String> {
         let regions = self.regions.as_ref().ok_or("the regions")?;
         let (region, _) = self.placed(file).ok_or("its region")?;
         let is_of = |map: &str| regions.choose(&[], map).is_some_and(|own| own.0 == region);
-        crate::land::laid(&self.game, region, tiles, is_of)
+        land::laid(&self.game, &self.lands, region, under, whose, is_of)
+    }
+
+    /// Whether an asset with that *file* is a building that may stand on plain land: `Terrain` and
+    /// `Terrain_Including_Beach` in Anno 1800, `NormalLand` in Anno 117. The others there are coast, beach, water, marsh
+    /// and embankment.
+    pub fn is_for_land(&self, file: &str) -> bool {
+        let read = || footprints::Rules::read(&self.game).inspect_err(|why| say(&format!("NOT FOUND: {why}")));
+        let Ok(all) = self.sites.get_or_init(read) else { return false };
+        let is_land = |own: &String| match self.game.which {
+            Which::Anno1800 => own == "Terrain" || own == "Terrain_Including_Beach",
+            Which::Anno117 => own == "NormalLand",
+        };
+        let named = |own: i64| std::iter::once(own).chain(all.skins.get(&own).into_iter().flatten().copied());
+        self.guids(file).into_iter().flat_map(named).filter_map(|own| all.of(own)).any(|own| own.grounds.iter().any(is_land))
     }
 
     /// The region that *file* is shown in, and why there.

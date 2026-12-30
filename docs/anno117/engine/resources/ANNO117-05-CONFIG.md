@@ -1066,6 +1066,7 @@ The open item "process types inside `0x1425574b0`" is the per-kind object dispat
   `WATERWAVE_TRANSFORM`: 0 files each). Of the 24 node-processed kinds, 21 are used; of those,
   `MATERIAL` (10, 90,333 uses) and `ANIMATION` (11, 237,902 uses) are not made by `0x142557140` but are
   config data consumed by CMaterialManager/ANIMATION manager; `COLLISIONSHAPE` (12) is unused.
+- **confirmed 2026-12-30 (Job 220C, fresh scan of 19,444 `.cfg`):** 21 kinds occur; no `PROP`/`PROPCONTAINER` ConfigType at all (117 props are `FILE` nodes: 89,033 FILE nodes, 88,935 non-empty targets all ending `.cfg`); MODEL 28,104; DECAL 4,311; CLOTH 603; LIGHT 6,683; PARTICLE 12,723.
 - **Viewer status:** the existing count line 36 says the viewer reads every kind that a file uses and
   handles OBJECTLINK/RENDERFLAG/VisibleFlags; this job confirms there is **no missing CConfigManager
   process kind** to add for shipped 117 content: the only three kinds returning 0 from the dispatcher are

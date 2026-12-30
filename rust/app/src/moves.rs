@@ -1,7 +1,7 @@
 //! Where the pieces of the model are, for the card: a table with a row for each of them, which
 //! the shaders read (scene.vert, u_piece_moves). A piece that is cut into stories is drawn once
 //! for each, and each time there is another table: app/gl_exploded.py.
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use anno_crowd::cutting::room::{Ends, around, diagonal};
@@ -66,16 +66,26 @@ pub struct Moves {
 /// stays there while what stood on it goes. It is drawn once more, at its place, up to that height.
 struct Base {
     high: f64,
+    /// How far that of some has faded (`Ruins::leaves`).
+    leaves: BTreeMap<u32, f64>,
     table: Vec<f32>,
     /// The first corners of the blocks that show something of it.
     blocks: Vec<u32>,
 }
 
 /// The rows of a table in which only the numbers *stay*, at their places, and only up to *high*.
-fn standing(stay: &BTreeSet<u32>, high: f64, rows: usize) -> Vec<f32> {
+/// How far each has faded: *leaves*.
+fn standing(
+    stay: &BTreeSet<u32>,
+    high: f64,
+    rows: usize,
+    leaves: &BTreeMap<u32, f64>,
+) -> Vec<f32> {
     let row = |number: usize| {
         // The minus says that it is the ground itself: the height of the cut is no matter to it.
-        let own = |low: f64, high: f64| [0.0, 0.0, 0.0, 0.0, low, high, number as f64, -UNTURNED];
+        let faded = number.checked_sub(1).and_then(|own| leaves.get(&(own as u32)));
+        let faded = faded.copied().unwrap_or(0.0);
+        let own = |low: f64, high: f64| [0.0, 0.0, 0.0, faded, low, high, number as f64, -UNTURNED];
         let is_there = number.checked_sub(1).is_some_and(|own| stay.contains(&(own as u32)));
         if is_there { own(-FAR, high) } else { own(FAR, -FAR) }
     };
@@ -255,7 +265,7 @@ impl Moves {
         std::mem::swap(&mut self.textures, &mut self.before);
         self.rows = (poses.len() + self.hosts.len() + 1, rows - grids.len()..rows);
         self.to_card(gl);
-        self.stands(gl, split, floor);
+        self.stands(gl, split, floor, ruins.map(|own| &own.leaves));
         // So deep under it is the foundation of what stands.
         let deep = around(&split.boxes).as_ref().map_or(0.0, |own| DEEP * diagonal(own));
         (self.on, self.floor) = (true, floor.map(|high| [high, deep]));
@@ -263,8 +273,17 @@ impl Moves {
     }
 
     /// What is under that *floor* stays there, but for the ground itself, which is drawn whole.
-    fn stands(&mut self, gl: &Gl, split: &Split, floor: Option<f64>) {
-        if self.base.as_ref().map(|own| own.high) == floor {
+    fn stands(
+        &mut self,
+        gl: &Gl,
+        split: &Split,
+        floor: Option<f64>,
+        leaves: Option<&BTreeMap<u32, f64>>,
+    ) {
+        let none = BTreeMap::new();
+        let leaves = leaves.unwrap_or(&none);
+        let now = self.base.as_ref().map(|own| (own.high, &own.leaves));
+        if now == floor.map(|high| (high, leaves)) {
             return;
         }
         self.base = floor.map(|high| {
@@ -275,13 +294,16 @@ impl Moves {
                 let host = on.map_or(own, |at| self.hosts[at]);
                 self.uncut.contains(&host) && !self.deep.contains(&(own as usize))
             };
-            let under = rooms.filter(|(own, room)| room[1] < high && !is_whole(*own));
+            let goes = |own: &u32| leaves.get(own).is_some_and(|faded| *faded >= 1.0);
+            let under =
+                rooms.filter(|(own, room)| room[1] < high && !is_whole(*own) && !goes(own));
             let stay: BTreeSet<u32> = under.map(|own| own.0).collect();
             let within = self.within.iter().filter(|(_, within)| !within.is_disjoint(&stay));
             let mut blocks: Vec<u32> = within.map(|own| own.0).collect();
             blocks.sort_unstable();
             let rows = (split.boxes.len() + self.hosts.len() + 1).next_multiple_of(IN_ROW);
-            Base { high, table: standing(&stay, high, rows), blocks }
+            let table = standing(&stay, high, rows, leaves);
+            Base { high, leaves: leaves.clone(), table, blocks }
         });
         self.base_to_card(gl);
     }
@@ -381,7 +403,7 @@ mod tests {
 
     #[test]
     fn what_stands_in_the_ground_stays_at_its_place_up_to_the_ground() {
-        let table = standing(&BTreeSet::from([1]), 0.5, IN_ROW);
+        let table = standing(&BTreeSet::from([1]), 0.5, IN_ROW, &BTreeMap::new());
         let rows: Vec<&[f32]> = table.chunks(NUMBERS).collect();
         let far = FAR as f32;
         assert_eq!(rows.len(), IN_ROW);

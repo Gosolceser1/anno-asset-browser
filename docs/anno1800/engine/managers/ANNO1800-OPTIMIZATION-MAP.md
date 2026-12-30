@@ -45,6 +45,7 @@ code: read it at its address or from the named file.
 | 13 | Shaders and pipelines | shipped `.fxo`, `pso_cache.xml`; jobs (0x141d51b61) | NOTES, instruction checked | own few programs, built at start |
 
 **How a texture and a mesh begin (PROVEN 2026-12-27, in the installed exe of Anno 1800).** Textures begin small, meshes do not.
+> **[Job 221A, added 2026-12-30: confirmed 2026-12-30]** quality <2 test `0x141ec0f7b`, coarse from `_2` down, chosen level direct, `<5` upgrades `0x141deceb1`, budget `0x141decee8`, mesh all levels one loop finest-first `0x141e7f039`, flags `|0x60`. Exact refinement: coarse level is max-existing in `[chosen..2]`, not necessarily `_2`; flag 1 iff that level is coarser than chosen. See `docs/shared/fixes/animation-and-feedback.md`, "Job 221A".
 
 - The switch: the start settings begin with 3 at +0xC8 (0x1400dcf12). `DisableTMMU` (bool, settings +0x35, default false) takes bit 1
   away (0x1400e2eb2, 0x1400e2eb8). `CopySettings` copies the block to render engine +8 (0x141c403c0), so it stands at

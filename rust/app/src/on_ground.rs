@@ -1,0 +1,125 @@
+//! What is opened stands on the ground of its region (user, 2026-12-30: "terrain" under every building), not on the
+//! grid alone: a building, a farm with its fields, and all that is built on one ground (`Picks::on_ground`). The ground
+//! itself: `land`. It lies under the plots of what may stand on plain land, by the rules of each game
+//! (`footprints::Rule::grounds`); quays, coast, beach, water, marsh and embankments get none, and what has no plot
+//! (`BuildBlocker` of its .ifo) gets none either.
+use std::sync::mpsc::Sender;
+
+use anno_files::cfg::Place;
+use anno_files::footprints::Ground;
+use anno_files::scene::Stand;
+use anno_files::work_area::Tile;
+
+use crate::journal::tells;
+use crate::land::{Laid, OF_PLOT, Whose};
+use crate::shelf::Shelf;
+
+/// The tiles of the plots of *all*, in the space of the game. The number of each is that of its building.
+fn plots(shelf: &Shelf, all: &[(&str, Place)]) -> Vec<(usize, Tile)> {
+    let mut found = Vec::new();
+    for (number, (cfg, place)) in all.iter().enumerate() {
+        if shelf.catalogue.is_on_water(cfg) {
+            continue;
+        }
+        for [x, z] in Ground::read(cfg, &shelf.game).into_iter().flat_map(|own| own.tiles) {
+            let mut at = *place;
+            at.then(Place { position: [x, 0.0, z], ..Place::default() });
+            found.push((number, Tile { middle: [at.position[0], at.position[2]], quarters: [true; 4] }));
+        }
+    }
+    found
+}
+
+/// All tiles between those of a scene too, so that all stands on one piece of ground: OURS, as in the game the island is
+/// everywhere. The line around them is the shortest one.
+fn with_all_between(tiles: &[Tile]) -> Vec<Tile> {
+    let mut all: Vec<[f64; 2]> = tiles.iter().map(|own| own.middle).collect();
+    all.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+    all.dedup();
+    let turns = |a: [f64; 2], b: [f64; 2], c: [f64; 2]| (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    let half = |all: &mut dyn Iterator<Item = [f64; 2]>| {
+        let mut line: Vec<[f64; 2]> = Vec::new();
+        for own in all {
+            while line.len() > 1 && turns(line[line.len() - 2], line[line.len() - 1], own) <= 0.0 {
+                line.pop();
+            }
+            line.push(own);
+        }
+        line.pop(); // the other half begins with it
+        line
+    };
+    let mut line = half(&mut all.iter().copied());
+    line.extend(half(&mut all.iter().rev().copied()));
+    let (Some(low), Some(high)) = (all.first(), all.last()) else { return Vec::new() };
+    let up = all.iter().map(|own| own[1]);
+    let [bottom, top] = [up.clone().fold(f64::MAX, f64::min), up.fold(f64::MIN, f64::max)];
+    let is_in = |at: [f64; 2]| line.iter().zip(line.iter().cycle().skip(1)).all(|(a, b)| turns(*a, *b, at) >= 0.0);
+    let columns = 0..=(high[0] - low[0]) as usize;
+    let places = columns.flat_map(|x| (0..=(top - bottom) as usize).map(move |z| [x, z]));
+    let between = places.map(|[x, z]| [low[0] + x as f64, bottom + z as f64]).filter(|at| is_in(*at));
+    let between = between.map(|middle| Tile { middle, quarters: [true; 4] });
+    tiles.iter().copied().chain(between).collect()
+}
+
+/// Paint the ground under *all*, where each stands, and send it; for a thread of its own, as the first time in a region
+/// takes a second or two. The region is that of the first.
+pub fn paints(shelf: &Shelf, all: &[(&str, Place)], whose: Whose, gives: Sender<Laid>) {
+    let mut tiles = plots(shelf, all);
+    let any = !tiles.is_empty();
+    tiles.retain(|own| shelf.is_for_land(all[own.0].0));
+    let mut tiles: Vec<Tile> = tiles.into_iter().map(|own| own.1).collect();
+    if whose == Whose::Scene {
+        tiles = with_all_between(&tiles);
+    }
+    let Some((cfg, _)) = all.first().filter(|_| !tiles.is_empty()) else {
+        let why = if any { "it is not made for plain land" } else { "it has no plot" };
+        return tells(&format!("no ground is laid: {why}"));
+    };
+    match shelf.land(cfg, (&tiles, OF_PLOT), whose) {
+        Ok(own) => drop(gives.send(own)),
+        Err(why) => tells(&format!("NOT FOUND, no ground: {why}")),
+    }
+}
+
+/// The same for a scene.
+pub fn paints_scene(shelf: &Shelf, stands: &[Stand], gives: Sender<Laid>) {
+    let all: Vec<_> = stands.iter().map(|own| (own.cfg.as_str(), own.place())).collect();
+    paints(shelf, &all, Whose::Scene, gives);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_scene_stands_on_one_piece() {
+        let one = |x: f64, z: f64| Tile { middle: [x, z], quarters: [true; 4] };
+        let is_there = |all: &[Tile], x: f64, z: f64| all.contains(&one(x, z));
+        let all = with_all_between(&[one(0.0, 0.0), one(4.0, 0.0), one(0.0, 4.0)]);
+        assert!(is_there(&all, 1.0, 1.0) && is_there(&all, 2.0, 2.0) && !is_there(&all, 3.0, 3.0));
+        // In one row, and one alone.
+        let all = with_all_between(&[one(0.5, 0.5), one(3.5, 0.5)]);
+        assert!(is_there(&all, 1.5, 0.5) && is_there(&all, 2.5, 0.5) && !is_there(&all, 1.5, 1.5));
+        assert!(is_there(&with_all_between(&[one(0.5, 0.5)]), 0.5, 0.5) && with_all_between(&[]).is_empty());
+    }
+
+    #[test]
+    #[ignore = "reads the games: ANNO_GAMES"]
+    fn most_buildings_stand_on_ground() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(folder.as_ref()).unwrap();
+            let mut many = std::collections::BTreeMap::<_, Vec<&str>>::new();
+            for own in &shelf.catalogue.things {
+                let Some(file) = own.files.first().filter(|own| own.contains("/buildings/")) else { continue };
+                let has_plot = !plots(&shelf, &[(file, Place::default())]).is_empty();
+                many.entry((has_plot, shelf.is_for_land(file))).or_default().push(file);
+            }
+            println!("{:?}: has a plot, is for land", shelf.game.which);
+            for (kind, files) in &many {
+                let some: Vec<_> = files.iter().step_by(files.len().div_ceil(12)).collect();
+                println!("{kind:?}: {} {some:#?}", files.len());
+            }
+            assert!(many[&(true, true)].len() > 300);
+        }
+    }
+}

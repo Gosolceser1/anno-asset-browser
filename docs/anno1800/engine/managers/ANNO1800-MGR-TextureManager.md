@@ -269,6 +269,7 @@ Event-system use: NOT FOUND.
   hard-code `_0`.
 
 ### 9.1 File-texture name, quality level, cache, loader and missing-name behaviour (job 26; PROVEN in installed Anno1800.exe, 2026-12-27)
+> **[Job 221A, added 2026-12-30: confirmed 2026-12-30]** §9.1 failure path and quality selection confirmed: `0x141ec1830`, `0x141ec0ee0`, `0x141ec1750`, `0x141f78dc2`, `0x141f78f95`, `0x141d5ad90`, `0x141d688b0`/`0x141d68934`, `0x141d42fb6`/`0x141d4307a`; default null view details format 28 (`R8G8B8A8_UNORM`), mapping `0x1688`, Texture2D at `[0x1462bc5f0]+0x148`; failure/test textures are shipped but developer options off by default (`0x140a6d6a6`/`0x140a6d704`). See `docs/shared/fixes/animation-and-feedback.md`, "Job 221A".
 
 All addresses below were re-read in the installed `Anno1800.exe` (`tools/Anno1800.exe`, plain `.text`; no
 protected code is needed for these rules). Label: **PROVEN** = instruction/bytes or shipped file checked; **INFERRED**

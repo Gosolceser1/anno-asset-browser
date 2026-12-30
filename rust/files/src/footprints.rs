@@ -22,7 +22,7 @@
 //! radius counts: `placement`.
 use std::collections::HashMap;
 
-use crate::catalogue::sources;
+use crate::catalogue::{skins, sources};
 use crate::cfg::Node;
 use crate::game::{Game, Which};
 use crate::inherited::{Assets, defaults};
@@ -168,6 +168,9 @@ pub struct Piece<'a> {
 #[derive(Clone, Debug, Default)]
 pub struct Rules {
     pub all: HashMap<i64, Rule>,
+    /// Anno 1800: the asset of a skin, and those of the buildings that name it (`SkinAssetGUID`). It has no rule of its
+    /// own.
+    pub skins: HashMap<i64, Vec<i64>>,
 }
 
 fn names(own: Option<&Node>, tag: &str) -> Vec<String> {
@@ -221,6 +224,11 @@ impl Rules {
                     "allowmodulesinsameharbor",
                 ),
             };
+            if game.which == Which::Anno1800 {
+                for skin in assets.first(&line, skins) {
+                    found.skins.entry(skin).or_default().push(line[0]);
+                }
+            }
             found.all.insert(line[0], rule);
         }
         Ok(found)
@@ -252,6 +260,27 @@ mod tests {
     use std::collections::HashSet;
     use std::path::Path;
     use std::time::Instant;
+
+    /// residence_tier01 names several; ships have skins too, and no rule.
+    #[test]
+    #[ignore = "reads Anno 1800: ANNO_GAMES"]
+    fn skins_lead_to_their_buildings() {
+        const RESIDENCE: i64 = 1010343;
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(Path::new(folder)).unwrap();
+            let own = Rules::read(&game).unwrap();
+            if game.which != Which::Anno1800 {
+                assert!(own.skins.is_empty());
+                continue;
+            }
+            let named = own.skins.values().flatten().filter(|own| **own == RESIDENCE).count();
+            let ruled = own.skins.values().filter(|all| all.iter().any(|one| own.of(*one).is_some())).count();
+            let several = own.skins.values().filter(|own| own.len() > 1).count();
+            println!("{} skins, {ruled} with a rule, {several} of several buildings; {named} of one", own.skins.len());
+            assert!(named > 1 && ruled == own.skins.len());
+            assert!([694, 702, 716].iter().all(|skin| own.skins[skin].contains(&RESIDENCE)));
+        }
+    }
 
     fn ground(outlines: &[&[[f64; 2]]]) -> Option<Ground> {
         let outlines = outlines.iter().map(|own| (BUILDS, own.to_vec())).collect();

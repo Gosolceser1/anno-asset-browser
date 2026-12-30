@@ -404,6 +404,8 @@ The compile cursor is in **milliseconds**. Rules per element type (compile funct
 | 11 random walk | path length to the random point | `WalkSequence` |
 | 12 seq list | same rule as 1 for a random `m_SequenceIds` entry | the chosen sequence |
 | 13 wander | path length to the random point | `WalkSequence` |
+>
+> **Job 216 / 216A, 2026-12-30:** type 13 wander is an **instant 1 ms placement** at `(Cx+R(2u1−1), Cy, Cz+R(2u2−1))` (square), no walk and no walk sequence event (`0x141bdfbf0` sets node length 1 ms, `0x141c20100` adds 1 ms); viewer `script.rs::random_place` already matches. Type 11 random walk is the disk walk (uniform radius). Mark placed in `ANNO1800-FEEDBACK-MAP.md`.
 | 15 spline stops | path length along the spline | `WalkSequence`, stop sequences |
 
 The loop duration is the sum of the per-element durations (`CreateWayStepList` accumulates `arg4+0x20` into

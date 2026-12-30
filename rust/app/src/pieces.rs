@@ -1,6 +1,7 @@
 //! The model in pieces: what the shows move (anno_crowd::cutting), and for the card the number of
 //! the piece of each corner.
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::ops::Range;
 use std::sync::Arc;
 
 use anno_crowd::cutting::split::{self, Run, Split};
@@ -34,6 +35,9 @@ pub struct Pieces {
     pub crowd: BTreeSet<usize>,
     /// Those that are cloth, like a sail.
     pub soft: BTreeSet<usize>,
+    /// Of each piece, and after them of each small thing, which object of a scene it belongs to;
+    /// None: several have a share in it. Empty where there is only one object.
+    pub owners: Vec<Option<usize>>,
     /// What a shot can meet: points on the walls of each.
     pub points: Vec<Vec<Way>>,
     /// The same of each piece without its small things, and after the pieces of each small thing.
@@ -84,6 +88,43 @@ fn of_cloth(model: &Model) -> Vec<u32> {
         *found.entry(run.part).or_insert(true) &= is_in(&ranges, first);
     }
     found.into_iter().filter_map(|(part, is_cloth)| is_cloth.then_some(part)).collect()
+}
+
+/// `Pieces::owners`.
+fn owners(model: &Model, split: &Split) -> Vec<Option<usize>> {
+    let many = split.boxes.len() + split.things.len();
+    if model.plays.stands.len() < 2 {
+        return Vec::new();
+    }
+    let objects = model.runs.iter().map(|run| {
+        let object = model.placed(run.placement).map(|own| own.object);
+        (run.triangles.start as usize..run.triangles.end as usize, object)
+    });
+    owned(objects, &split.numbers, many, |number| {
+        let first =
+            split.stories.iter().find(|own| own.1.pieces.contains(&number)).map(|own| *own.0);
+        let thing = || split.things.get(number.checked_sub(split.boxes.len())?)?.like;
+        first.or_else(thing)
+    })
+}
+
+/// Which object each of so *many* numbers belongs to, when all of its triangles are of that one;
+/// *numbers*: that of each triangle; *like*: the number that has the triangles of one without.
+fn owned(
+    runs: impl Iterator<Item = (Range<usize>, Option<usize>)>,
+    numbers: &[u32],
+    many: usize,
+    like: impl Fn(usize) -> Option<usize>,
+) -> Vec<Option<usize>> {
+    let mut found: Vec<Option<Option<usize>>> = vec![None; many];
+    for (triangles, object) in runs {
+        for &number in numbers.get(triangles).into_iter().flatten() {
+            let Some(own) = found.get_mut(number as usize) else { continue };
+            *own = Some(own.map_or(object, |before| before.filter(|_| before == object)));
+        }
+    }
+    let of = |number: usize| found[number].or_else(|| *found.get(like(number)?)?).flatten();
+    (0..many).map(of).collect()
 }
 
 /// The pieces of which the most is cloth; *of*: the piece of each triangle, there are so *many*.
@@ -217,6 +258,7 @@ impl Pieces {
         let bodies = bodies.unwrap_or_default();
         let people = if bodies.len() == blocks.len() { BTreeSet::new() } else { bodies.clone() };
         let soft = soft(model, &of, blocks.len());
+        let owners = owners(model, &split);
         let (corners, again) = corners(model, &split.numbers);
         let shares = model.blocks.iter().map(|own| {
             let mut count: HashMap<usize, f64> = HashMap::new();
@@ -235,6 +277,7 @@ impl Pieces {
             people,
             crowd: somebody,
             soft,
+            owners,
             points,
             of_each,
             hanging: Arc::new(hanging),
@@ -266,6 +309,10 @@ impl Pieces {
             triangles += &format!(" in {} pieces", self.blocks.len());
         }
         [format!("{wide:.1} × {deep:.1}, {high}"), triangles]
+    }
+
+    pub fn ground(&self) -> &BTreeSet<usize> {
+        &self.ground
     }
 
     /// The box around all of it.
@@ -427,5 +474,14 @@ mod tests {
         assert_eq!(found.iter().map(|own| own.part).collect::<Vec<_>>(), [0, 1, 2, 1]);
         assert_eq!(found[3].placement, 3); // it still knows its own entry
         assert_eq!(on_quay(&runs, |_| false).1, None);
+    }
+
+    #[test]
+    fn a_piece_belongs_to_the_object_that_all_of_it_is_of() {
+        let runs = [(0..2, Some(0)), (2..5, Some(1)), (5..6, None)];
+        // 0 is of the first, 1 of both, 2 of the second; 3 is another storey of 2, 4 of nobody.
+        let like = |number| (number == 3).then_some(2);
+        let found = owned(runs.into_iter(), &[0, 1, 1, 2, 2, 4], 6, like);
+        assert_eq!(found, [Some(0), None, Some(1), Some(1), None, None]);
     }
 }

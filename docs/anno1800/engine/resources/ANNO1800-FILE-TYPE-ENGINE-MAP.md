@@ -630,6 +630,7 @@ If a requested level still fails (open/read fails: `0x1400750c0` returns 0 at `0
   switches to another level.
 
 ### What is drawn when the chosen level is missing (PROVEN, 2026-12-26)
+> **[Job 221A, added 2026-12-30; this section is WRONG/incomplete as written]** The loaded-range clamp is taken in **both** branches: the found-shipped branch `0x141cabd77` ends with `e9 b1 fe ff ff` at `0x141cabd83` -> `0x141cabc39`, the same clamp. So selected = `min(max(sel0, model+0x350), model+0x351)` always; a wanted level that is shipped but not loaded/failed is replaced by a level of the loaded range, which can be **coarser** than wanted. The section "Which LOD files exist" was confirmed 2026-12-30. See `docs/shared/fixes/animation-and-feedback.md`, "Job 221A".
 
 The distance selector `0x141e50380` (props) / `0x141cc1f90` (models) returns a wanted level L = 0 (nearest, finest) ..
 4 (farthest, coarsest), or 5 = cull; both clamp to `[CEngineSettings+0x80]` (least level). Neither reads the

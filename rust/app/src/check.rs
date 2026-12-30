@@ -91,6 +91,7 @@ fn one(card: &Card, model: Model, begins: Instant) -> Result<String, String> {
             return Err("no place to draw to".into());
         }
         in_hand(&mut scene)?;
+        takes_away(&mut scene)?;
         let from = opened(&mut scene)?;
         if let Some(folder) = crate::told("--record").next() {
             let read = |into: &mut Vec<[u8; 4]>| {
@@ -425,6 +426,60 @@ fn lives(scene: &mut Scene) -> Result<(), String> {
     let seconds = seconds.or_else(|| crate::told("--as-from").next().map(|_| 0.0));
     for step in 0..=(seconds.unwrap_or(-1.0) * PACE).ceil() as i64 {
         scene.step(step as f64 / PACE)?;
+    }
+    Ok(())
+}
+
+/// --take-away <number> [and more of them] <seconds>: these buildings of a scene are taken away, and
+/// the picture is that many seconds later. With --steps: how long the longest pictures took.
+fn takes_away(scene: &mut Scene) -> Result<(), String> {
+    let words: Vec<_> =
+        crate::told("--take-away").map_while(|own| own.parse::<f64>().ok()).collect();
+    let Some((seconds, numbers)) = words.split_last() else { return Ok(()) };
+    let there = scene.all_stands();
+    let stands: Vec<_> =
+        numbers.iter().filter_map(|&own| there.get(own as usize).cloned()).collect();
+    if stands.len() < numbers.len() {
+        return Err(format!("--take-away: this scene has {} buildings", there.len()));
+    }
+    // In the window it is there long before anybody clicks.
+    scene.debris.comes(true);
+    let is_timed = std::env::args().any(|word| word == "--steps");
+    if is_timed {
+        crate::window::say(&format!("taken away: before it {}", pictures(scene, 6)?));
+    }
+    let from = scene.second();
+    let begins = Instant::now();
+    scene.takes_away(&stands);
+    let held = begins.elapsed().as_secs_f64() * 1000.0;
+    let mut took = Vec::new();
+    if is_timed {
+        scene.trace = Some(Trace::new(1000.0 / PACE)?);
+    }
+    for step in 1..=(seconds * PACE).round() as i64 {
+        let turn = Instant::now();
+        mark(&mut scene.trace, "movement, dust and collisions");
+        scene.step(from + step as f64 / PACE)?;
+        let stepped = turn.elapsed().as_secs_f64() * 1000.0;
+        if is_timed {
+            scene.draw()?;
+        }
+        scene.trace.iter_mut().for_each(Trace::ends);
+        took.push((turn.elapsed().as_secs_f64() * 1000.0, stepped, step));
+        // Its dust is read meanwhile, as long as it would take in the window.
+        std::thread::sleep(Duration::from_secs_f64(1.0 / PACE).saturating_sub(turn.elapsed()));
+    }
+    let end = if scene.is_setting_down() { "still going" } else { "gone" };
+    crate::window::say(&format!("taken away: the click held {held:.1} ms; it is {end}"));
+    if is_timed {
+        took.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let one = |(all, stepped, number): &(f64, f64, i64)| {
+            format!("{all:.1} (picture {number}, {stepped:.1} of it to move it)")
+        };
+        let longest: Vec<_> = took.iter().take(8).map(one).collect();
+        crate::window::say(&format!("taken away: the longest, ms: {}", longest.join(", ")));
+        let steps = scene.trace.take().map(|own| own.steps_and_late()).unwrap_or_default();
+        crate::window::say(&steps);
     }
     Ok(())
 }
