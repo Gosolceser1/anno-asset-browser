@@ -586,7 +586,7 @@ unitManager `+0x624b8` (float, ctor default 1.0 at `0x140ee04c4`). Field `+0x624
    `f[unitManager+0x624a8]` when its flag is 0 else `+0x624ac` (`0x140c0af0e..0x140c0af1c`).
 5. **Traffic simulation footprint/placement (not render size).** `0x140ee24b0` (`joint_back`/`joint_front` dummy
    offsets ×scale: `0x140ee29ac`, `0x140ee29c4`, `0x140ee29eb`, `0x140ee2a49`); `0x140ee43a0` (box centre ± half
-   extent×scale ±0.1: `0x140ee6d2c`/`0x140ee6d9b`); `0x140efd4e0` (radius 0.6×scale in sin/cos:
+   extent×scale ±0.1: `0x140ee6d2c`/`0x140ee6d9b`); `0x140efd4e0` **[Job 204, confirmed 2026-12-30: interaction placement spacing R=0.6·UnitScaleFactor=0.3 tiles (three layouts, free-stand test), not motion avoidance; see ANNO1800-OBJECT-STATE-MAP.md "Job 204".]** (radius 0.6×scale in sin/cos:
    `0x140efdb1e..0x140efdb3d`); `0x140f07bc0` (`0x140f07e02/7e75`, `0x140f07f3e/fa0`); `0x140f08090`
    (`0x140f082c3/8336`); `0x141880be0` (`SpeakerPosition` dummy offset ×scale: `0x141880d8d/da7/dc8`).
 
