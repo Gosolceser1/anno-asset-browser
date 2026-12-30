@@ -4,6 +4,7 @@ use std::time::Instant;
 
 use anno_crowd::opening::spread::Direction;
 use anno_effects::shots::ALONE;
+use anno_files::scene::Stand;
 
 use crate::card::*;
 use crate::choice::Part;
@@ -447,9 +448,28 @@ fn in_hand(scene: &mut Scene) -> Result<(), String> {
     scene.takes_in_hand(Some(model))?;
     let took = begins.elapsed().as_secs_f64() * 1000.0;
     crate::window::say(&format!("the building in hand came to the card in {took:.0} ms"));
-    let own = anno_files::scene::Stand { cfg: name.clone(), x: number(x)?, z: number(z)?, turn: number(turn)? };
+    let own = Stand { cfg: name.clone(), x: number(x)?, z: number(z)?, turn: number(turn)? };
     scene.moves_hand(&own, hold);
-    scene.waits_for_hand()
+    scene.waits_for_hand()?;
+    sets_down(scene, name)
+}
+
+/// --set-down <x> <z> <degrees> [and more of them] <seconds>: what one holds is set down there,
+/// and the picture is that many seconds later.
+fn sets_down(scene: &mut Scene, name: &str) -> Result<(), String> {
+    let words: Vec<_> = crate::told("--set-down")
+        .map_while(|own| own.parse::<f64>().ok())
+        .collect();
+    let Some((seconds, places)) = words.split_last() else { return Ok(()) };
+    for own in places.chunks_exact(3) {
+        let own = Stand { cfg: name.into(), x: own[0], z: own[1], turn: own[2] };
+        scene.sets_down(&own);
+    }
+    let from = scene.second();
+    for step in 0..=(seconds * PACE).round() as i64 {
+        scene.step(from + step as f64 / PACE)?;
+    }
+    Ok(())
 }
 
 /// The show and the second that were asked for.

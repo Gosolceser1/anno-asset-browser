@@ -13,6 +13,7 @@ mod lines;
 mod mouse;
 mod opened;
 mod plays;
+mod set_down;
 mod thread;
 
 use std::path::PathBuf;
@@ -222,6 +223,12 @@ pub struct Scene {
     hand: Option<Hand>,
     /// The building that one is about to place.
     held: Option<Box<in_hand::InHand>>,
+    /// Those that were let go while buildings stand there that were set down (`set_down`).
+    put: Vec<Box<in_hand::InHand>>,
+    /// Their dust from the scene before this one.
+    settling: Vec<crate::site_dust::SiteDust>,
+    /// When the picture will feel what was set down, and how hard.
+    thumps: Vec<(f64, f64)>,
     ifo: Arc<Markers>,
     signs: Arc<Signs>,
     /// What each of them stands on, and where all are while pieces are away; None: at home.
@@ -494,6 +501,9 @@ impl Scene {
             laying: None,
             hand: None,
             held: None,
+            put: Vec::new(),
+            settling: Vec::new(),
+            thumps: Vec::new(),
             ifo,
             hanging,
             carried: Carried::new(&pieces.split, signs.points(side)),

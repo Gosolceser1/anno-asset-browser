@@ -22,6 +22,18 @@ functions! { Functions:
     glBindBufferBase(kind: u32, place: u32, buffer: u32);
     glActiveTexture(unit: u32);
     glBindTexture(kind: u32, texture: u32);
+    glBindFramebuffer(kind: u32, buffer: u32);
+    glViewport(x: i32, y: i32, across: i32, down: i32);
+}
+
+/// Those that are drawn into and read from: what they are, and how the card is asked for them.
+const FRAMEBUFFERS: [[u32; 2]; 2] = [[0x8CA9, 0x8CA6], [0x8CA8, 0x8CAA]];
+const VIEWPORT: u32 = 0x0BA2;
+
+/// Where to the card draws.
+pub(super) struct Target {
+    buffers: [i32; 2],
+    view: [i32; 4],
 }
 
 pub(super) struct Card(Functions);
@@ -57,6 +69,27 @@ impl Card {
             }
         }
         found
+    }
+
+    pub fn target(&self) -> Target {
+        let mut own = Target { buffers: [0; 2], view: [0; 4] };
+        unsafe {
+            for (found, [_, asks]) in own.buffers.iter_mut().zip(FRAMEBUFFERS) {
+                (self.0.glGetIntegerv)(asks, found);
+            }
+            (self.0.glGetIntegerv)(VIEWPORT, own.view.as_mut_ptr());
+        }
+        own
+    }
+
+    pub fn draws_into(&self, own: Target) {
+        unsafe {
+            for (buffer, [kind, _]) in own.buffers.into_iter().zip(FRAMEBUFFERS) {
+                (self.0.glBindFramebuffer)(kind, buffer as u32);
+            }
+            let [x, y, across, down] = own.view;
+            (self.0.glViewport)(x, y, across, down);
+        }
     }
 
     /// Bind *own* again; what was bound before.

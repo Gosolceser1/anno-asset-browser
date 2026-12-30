@@ -884,6 +884,11 @@ impl Shown {
         self.plans.holds(own, ends, solid, self.unlined.clone())
     }
 
+    /// `Plans::builds_for`.
+    pub fn builds_for(&self) -> f64 {
+        self.plans.builds_for()
+    }
+
     /// What of it is heard, and what of that comes now (`noises::tells`).
     pub fn plans_need(&self) -> Vec<(By, What)> {
         self.plans.needs()

@@ -42,6 +42,8 @@ pub enum Hold {
     State(u8),
     /// One places plans (Anno 1800: the second argument there, bit 1 of +0x29 of its mesh).
     Plan,
+    /// It is no longer held: it was set down at that second, really or as a plan.
+    Down { since: f64, is_plan: bool },
 }
 
 /// It, where it stands (x, y and z), and how many radians it is turned.
@@ -228,6 +230,7 @@ impl Plans {
             Hold::Free => false,
             Hold::State(_) => self.refused().has_lines(),
             Hold::Plan => true,
+            Hold::Down { is_plan, .. } => is_plan,
         };
         if has_lines {
             self.seeks_lines(edges, solid, without);
@@ -240,13 +243,29 @@ impl Plans {
         if self.is_117 { Look::Tinted } else { Look::Held }
     }
 
-    /// How what one holds looks at the second *clock*, and its colour. None: as it always is.
-    fn of_held(&self, hold: Hold, clock: f64) -> Option<(Look, [f32; 4])> {
+    /// Seconds: so long the game draws it as being built; 0: not at all.
+    pub fn builds_for(&self) -> f64 {
+        self.own.as_ref().map_or(0.0, |own| own.plan.lasts[0].max(0.0))
+    }
+
+    /// How what one holds looks at the second *clock*, how much of that is over, 0 to 1, and its
+    /// colour. None: as it always is.
+    fn of_held(&self, hold: Hold, clock: f64) -> Option<(Look, f64, [f32; 4])> {
         let own = self.own.as_ref()?;
         match hold {
             Hold::Free => None,
-            Hold::State(state) => Some((self.refused(), own.refused(state, clock)?)),
-            Hold::Plan => Some((Look::Plan, own.plan.color)),
+            Hold::State(state) => Some((self.refused(), 1.0, own.refused(state, clock)?)),
+            Hold::Plan => Some((Look::Plan, 1.0, own.plan.color)),
+            Hold::Down { since, is_plan } => {
+                let (gone, lasts) = (clock - since, self.builds_for());
+                let look = match (gone < lasts, is_plan) {
+                    (true, true) => Look::PlanComes,
+                    (true, false) if !self.is_bare => Look::Built,
+                    (_, true) => Look::Plan,
+                    (_, false) => return None,
+                };
+                Some((look, (gone / lasts.max(f64::MIN_POSITIVE)).clamp(0.0, 1.0), own.plan.color))
+            }
         }
     }
 
@@ -263,7 +282,9 @@ impl Plans {
         if self.finds.as_ref().is_some_and(JoinHandle::is_finished) {
             self.waits(gl);
         }
-        if let (true, None, Some(own)) = (self.plays.is_some(), self.noise, &self.own) {
+        let is_down = self.held.is_some_and(|own| matches!(own.hold, Hold::Down { .. }));
+        let needs_noise = self.plays.is_some() || is_down;
+        if let (true, None, Some(own)) = (needs_noise, self.noise, &self.own) {
             self.noise = Textures::new(gl, None).shipped(gl, &own.rules.noise);
             if self.noise.is_none() {
                 // No other picture stands in for it, and nothing is read from an empty unit.
@@ -271,7 +292,7 @@ impl Plans {
                 (self.own, self.plays) = (None, None);
             }
         }
-        if let (true, Some(noise)) = (self.plays.is_some(), self.noise)
+        if let (true, Some(noise)) = (needs_noise, self.noise)
             && let Some(unit) = usual::unit("u_wind_noise")
         {
             unsafe {
@@ -283,11 +304,11 @@ impl Plans {
         let before = self.now.take();
         if let Some(Held { hold, stands }) = self.held {
             let ([high, longest], is_117) = (self.size, self.is_117);
-            self.now = self.of_held(hold, now).map(|(look, color)| Planned {
+            self.now = self.of_held(hold, now).map(|(look, time, color)| Planned {
                 look,
-                time: 1.0,
+                time,
                 color,
-                foot: 0.0,
+                foot: stands[1],
                 high,
                 longest,
                 clock,

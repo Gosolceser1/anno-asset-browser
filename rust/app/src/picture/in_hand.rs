@@ -15,22 +15,27 @@ use crate::model::Model;
 use crate::pieces::Pieces;
 use crate::planned::{Held, Hold};
 use crate::shown::Shown;
+use crate::site_dust::SiteDust;
 use crate::wishes::Time;
 
 use super::Scene;
 use super::bound::{self, Bound};
 
 pub(super) struct InHand {
-    model: Shown,
+    pub(super) model: Shown,
     pieces: Pieces,
     day: Option<Day>,
     /// The hour that the day has made last.
     time: Option<Time>,
     /// The lowest and the highest corner at home.
-    ends: [[f64; 3]; 2],
-    held: Held,
+    pub(super) ends: [[f64; 3]; 2],
+    pub(super) held: Held,
+    /// Where it was set down since this scene was made (`set_down`): there it stands too.
+    pub(super) downs: Vec<Held>,
+    /// The dust of building it, which its game starts then.
+    pub(super) dust: Option<SiteDust>,
     /// It is elsewhere, or looks otherwise, than in the last picture; and whether it was there yet.
-    is_new: bool,
+    pub(super) is_new: bool,
     has_come: bool,
     /// What it has bound for all pictures, while the scene has its own there (`bound`).
     card: bound::Card,
@@ -57,6 +62,7 @@ impl InHand {
         model.carries(&pieces.split.numbers);
         let ends = [model.low, model.high];
         let mut day = model.day.take();
+        let dust = model.dust.take().and_then(|own| own.site);
         let made = Shown::new(model, &pieces, day.as_mut());
         let bound = card.change(&before);
         let mut model = made?;
@@ -70,6 +76,8 @@ impl InHand {
             time: None,
             ends,
             held,
+            downs: Vec::new(),
+            dust,
             is_new: true,
             has_come: false,
             card,
@@ -83,6 +91,46 @@ impl InHand {
         let done = does(self);
         self.bound = self.card.change(&before);
         done
+    }
+
+    /// It is at the mouse, or stands somewhere.
+    fn is_seen(&self) -> bool {
+        self.has_come || !self.downs.is_empty()
+    }
+
+    /// Whether one that was set down still goes down at the second *now*.
+    pub(super) fn goes_down(&self, now: f64) -> bool {
+        let lasts = self.model.builds_for();
+        let is_young =
+            |own: &Held| matches!(own.hold, Hold::Down { since, .. } if now < since + lasts);
+        self.downs.iter().any(is_young)
+    }
+
+    /// All places where it is drawn, that at the mouse last.
+    fn places(&self) -> Vec<Held> {
+        self.downs.iter().copied().chain(self.has_come.then_some(self.held)).collect()
+    }
+
+    /// From now on the model stands there and looks so; whether it plays.
+    fn stands(&mut self, own: Held, is_new: bool, now: f64) -> Result<bool, String> {
+        if is_new {
+            let all = poses(self.pieces.blocks.len(), own.stands);
+            self.model.take(&self.pieces, &all, None, &[], None)?;
+            if self.model.holds(own, self.ends).is_none() {
+                crate::journal::tells("NOT DRAWN: the look in the hand: its plan is not known");
+            }
+        }
+        Ok(self.model.goes_on_planned(now))
+    }
+
+    /// The place of the *eye*, as the building at that place sees it.
+    fn is_looked_at(&mut self, stands: Option<([f64; 3], f64)>, place: [f64; 4]) {
+        if let Some((eye, angle)) = stands {
+            let eye = as_at_home(eye, place);
+            self.model.looked_at(eye, angle);
+            // Nothing of it is left out: what is too far away was chosen for where it is at home.
+            self.model.leaves_small(eye, angle, true);
+        }
     }
 
     /// The light of that hour.
@@ -102,8 +150,19 @@ impl Scene {
     /// One takes that building into the hand; None: one places it or lets it go. It is seen from
     /// the first `moves_hand` on.
     pub fn takes_in_hand(&mut self, own: Option<Model>) -> Result<(), String> {
-        self.held = None; // it gives back what it has on the card before the next one comes
+        // It gives back what it has on the card before the next one comes, but for what it was set
+        // down as: that stands there until the next scene.
+        if let Some(mut before) = self.held.take().filter(|own| !own.downs.is_empty()) {
+            before.has_come = false;
+            self.put.push(before);
+        }
         self.held = own.map(InHand::new).transpose()?.map(Box::new);
+        if let Some(hand) = &mut self.held {
+            match (&mut hand.dust, &mut self.particles) {
+                (Some(dust), Some(to)) => dust.add(self.model.gl(), (to, &mut self.flights)),
+                _ => hand.dust = None, // nothing of this game's dust can be drawn
+            }
+        }
         self.sees_hand()
     }
 
@@ -127,10 +186,12 @@ impl Scene {
     /// The hour and all else that the user wishes for the scene goes for it too.
     pub(super) fn sees_hand(&mut self) -> Result<(), String> {
         let (wishes, time) = (self.wishes, self.time);
-        match &mut self.held {
-            Some(own) => own.alone(|own| own.sees(&wishes, time)),
-            None => Ok(()),
-        }
+        let mut hands = self.put.iter_mut().chain(self.held.iter_mut());
+        hands.try_for_each(|own| own.alone(|own| own.sees(&wishes, time)))
+    }
+
+    pub(super) fn hands(&self) -> impl Iterator<Item = &InHand> {
+        self.put.iter().chain(self.held.iter()).map(|own| &**own)
     }
 
     /// Go on to *now*; whether there is another picture of it.
@@ -139,36 +200,31 @@ impl Scene {
         let (holds_sun, bright) = (self.model.holds_sun, self.model.bright);
         let (size, side) = (self.model.blasts.1, self.model.blasts.2);
         let stands = self.camera.stands();
-        let wind = self.day.as_mut().and_then(|own| own.wind.as_mut());
-        let Some(hand) = self.held.as_mut().filter(|own| own.has_come) else { return Ok(false) };
-        hand.alone(|hand| {
-            let is_new = std::mem::take(&mut hand.is_new);
-            let place = hand.held.stands;
-            if is_new {
-                let all = poses(hand.pieces.blocks.len(), place);
-                hand.model.take(&hand.pieces, &all, None, &[], None)?;
-                if hand.model.holds(hand.held, hand.ends).is_none() {
-                    crate::journal::tells("NOT DRAWN: the look in the hand: its plan is not known");
-                }
-            }
-            let own = &mut hand.model;
-            (own.pace, own.holds_sun, own.bright) = (pace, holds_sun, bright);
-            own.blasts = (Vec::new(), size, side);
-            own.ticks(now);
-            own.goes_on_planned(now);
-            if let Some((eye, angle)) = stands {
-                let eye = as_at_home(eye, place);
-                own.looked_at(eye, angle);
-                // Nothing of it is left out: what is too far away was chosen for where it is at home.
-                own.leaves_small(eye, angle, true);
-            }
-            own.live(lived);
-            own.swings(wind, None);
-            Ok(is_new || own.is_planned() || own.lives())
-        })
+        let mut wind = self.day.as_mut().and_then(|own| own.wind.as_mut());
+        let is_dusty = |own: &SiteDust| own.is_seen(now);
+        let mut goes = self.settling.iter().any(is_dusty);
+        for hand in self.put.iter_mut().chain(self.held.iter_mut()).filter(|own| own.is_seen()) {
+            goes |= hand.dust.as_ref().is_some_and(is_dusty);
+            goes |= hand.alone(|hand| {
+                let Some(place) = hand.places().pop() else { return Ok(false) };
+                let is_new = std::mem::take(&mut hand.is_new);
+                let own = &mut hand.model;
+                (own.pace, own.holds_sun, own.bright) = (pace, holds_sun, bright);
+                own.blasts = (Vec::new(), size, side);
+                own.ticks(now);
+                let plays = hand.stands(place, is_new, now)?;
+                hand.is_looked_at(stands, place.stands);
+                let own = &mut hand.model;
+                own.live(lived);
+                own.swings(wind.as_deref_mut(), None);
+                Ok::<_, String>(is_new || plays || own.lives() || hand.goes_down(now))
+            })?;
+        }
+        Ok(goes)
     }
 
-    /// The shadows on it, before the picture begins.
+    /// The shadows on it, before the picture begins; where it stands more than once, `draws_hand`
+    /// makes them for each place.
     pub(super) fn shines_hand(
         &mut self,
         (projection, view): (&Matrix, &Matrix),
@@ -176,30 +232,55 @@ impl Scene {
     ) -> Result<(), String> {
         let of = &self.model;
         let (camera, unlit) = ((of.eye, of.shifted, of.straight), of.unlit);
-        let Some(hand) = self.held.as_mut().filter(|own| own.has_come) else { return Ok(()) };
-        hand.alone(|hand| {
-            let own = &mut hand.model;
-            (own.eye, own.shifted, own.straight) = camera;
-            own.unlit = unlit;
-            own.has_samples(None);
-            own.shine(projection, view, size, Vec::new(), |_| ())
-        })
+        for hand in self.put.iter_mut().chain(self.held.iter_mut()).filter(|own| own.is_seen()) {
+            hand.alone(|hand| {
+                let own = &mut hand.model;
+                (own.eye, own.shifted, own.straight) = camera;
+                own.unlit = unlit;
+                own.has_samples(None);
+                match hand.downs.is_empty() {
+                    true => own.shine(projection, view, size, Vec::new(), |_| ()),
+                    false => Ok(()),
+                }
+            })?;
+        }
+        Ok(())
     }
 
     /// Draw it over all that is solid already.
     pub(super) fn draws_hand(&mut self, projection: &Matrix, view: &Matrix) -> Result<(), String> {
-        let Some(hand) = self.held.as_mut().filter(|own| own.has_come) else { return Ok(()) };
+        if !self.hands().any(InHand::is_seen) {
+            return Ok(());
+        }
         crate::trace::mark(&mut self.trace, "the building in hand");
         let is_plain = self.wishes.is_plain();
+        let (now, stands, size) =
+            (self.last.unwrap_or(0.0), self.camera.stands(), self.camera.size);
+        let size = size.map(|own| own as i32);
         let finish = &mut self.finish;
-        let behind = |gl: &Gl| match is_plain {
+        let mut behind = |gl: &Gl| match is_plain {
             true => Err("lines need no copy".into()),
             false => Ok([finish.copy_scene(gl)?, finish.copy_depth(gl)?]),
         };
-        hand.alone(|hand| {
-            let rest = hand.model.draw(projection, view)?;
-            hand.model.draw_through(rest, projection, view, behind)
-        })
+        for hand in self.put.iter_mut().chain(self.held.iter_mut()).filter(|own| own.is_seen()) {
+            hand.alone(|hand| {
+                if hand.downs.is_empty() {
+                    let rest = hand.model.draw(projection, view)?;
+                    return hand.model.draw_through(rest, projection, view, &mut behind);
+                }
+                for place in hand.places() {
+                    hand.stands(place, true, now)?;
+                    hand.is_looked_at(stands, place.stands);
+                    let into = hand.card.target();
+                    hand.model.shine(projection, view, size, Vec::new(), |_| ())?;
+                    hand.card.draws_into(into);
+                    let rest = hand.model.draw(projection, view)?;
+                    hand.model.draw_through(rest, projection, view, &mut behind)?;
+                }
+                Ok(())
+            })?;
+        }
+        Ok(())
     }
 }
 

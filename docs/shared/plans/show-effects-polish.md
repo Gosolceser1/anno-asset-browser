@@ -1451,3 +1451,15 @@ What one sees when a farm is shown with its modules (the window's switch, `desk/
   smaller number of hands; the factor of the quality setting; that nobody works in some weather (Anno 117, `0x143d4a5f4`). In a
   production chain (`chain_scene`) and in the build mode the farms have no hands yet: they lay the fields in a way of their own.
 - **Pictures:** `reports/screenshots/shows/fields_1800.png`, `fields_117.png` (seconds 0, 30, 60, 120), `fields_past.png` (0 and 60).
+
+### Setting a building down (S24, 2026-12-30)
+
+From the click in the build mode until the scene with the new building is made. Ours: `app/src/picture/set_down.rs`, `picture/in_hand.rs`, `site_dust.rs`; `Hold::Down` in `planned.rs`.
+
+- **The games' own** (jobs 181 and 182, read again by `checks`): the building stands where it was clicked and has the look of being built for `ConstructionEffectDuration` (0.6 s as a rule): golden light,
+  it sinks under its own weight, deepest at a quarter of the time (ConstructionDeform, `ghost.fx`), and comes up, with a flash from 0.3 s on, the light up to 13 times as strong at 0.42 s (`psDiffuseHighlight`, `ghost.fx`: 1 + 12 * height^0.7; Anno 117 confirmed 2026-12-30). The dust of building at its foot and the sound of building begin with it.
+  A plan gets the look of a plan that comes, with the same dust and sound. Where the code is: the head of `set_down.rs`.
+- **OURS:** the picture gives way when the building has sunk deepest: its diagonal / 20 tiles, 0.1 to 1, times the bump of a whole building in a show. Of a pulled row, set down in the same moment, the hardest bumps and one is heard.
+- **NOT there:** the 45 ms for each tile that the games wait (the writer of the place it counts from is unknown).
+- **Compared** (4K, no window): 0.05, 0.15, 0.3, 0.42, 0.7 and 2 s after the click in both games, a plan, two in one place with other turns, a row of three; looked at. Picture: `reports/screenshots/shows/set_down.png`.
+- **Not compared:** with the running game; the sound and the bump by ear and eye. By hand: `--hand <game> <cfg> <x> <z> <deg> <state> --set-down <x> <z> <deg> <seconds>`.
