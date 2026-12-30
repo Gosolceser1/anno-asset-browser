@@ -6,6 +6,7 @@
 //! 0x142509f10 and 0x142509090 make the lines. How long the effects last is in the Mesh of the asset, or usual.
 use std::collections::HashMap;
 
+use crate::cfg::Node;
 use crate::game::{Game, Which};
 use crate::in_hand::InHand;
 use crate::operands::place;
@@ -39,7 +40,7 @@ pub struct Rules {
     pub noise: Vec<u8>,
     /// Anno 117 has one colour, Anno 1800 those of `Said`.
     color: Option<u32>,
-    /// Anno 1800: the colours of what one holds. How Anno 117 shows that is UNKNOWN.
+    /// The colours of what one holds.
     pub held: Option<InHand>,
 }
 
@@ -48,6 +49,8 @@ pub struct Rules {
 pub struct Said {
     /// By the name of the region: 0xAARRGGBB.
     colors: HashMap<String, u32>,
+    /// Anno 117: of a building where it may not stand (`InHand`), by the name of the region in lower case.
+    refused: HashMap<String, u32>,
     /// Seconds, as in `LASTS`.
     usual: [Option<f64>; 2],
 }
@@ -57,6 +60,8 @@ pub struct Said {
 pub struct Plan {
     /// Red, green, blue and how much covers, 0 to 1, as the shader gets them.
     pub color: [f32; 4],
+    /// Anno 117: the same of a building where it may not stand.
+    pub refused: Option<[f32; 4]>,
     /// Seconds: it is built, it becomes another.
     pub lasts: [f64; 2],
 }
@@ -85,6 +90,23 @@ fn colors(text: &str) -> Vec<(String, u32)> {
     found
 }
 
+/// Anno 117: BuildColors > region > InvalidObjectBaseColor > None; that of a player who is not colour-blind.
+fn refused(assets: &[u8]) -> HashMap<String, u32> {
+    let (start, end) = ("<BuildColors>", "</BuildColors>");
+    let find = |own: &[u8], what: &str| memmem(own, what.as_bytes());
+    let block = find(assets, start).and_then(|at| {
+        let own = &assets[at..];
+        Some(Node::read(&String::from_utf8_lossy(&own[..find(own, end)? + end.len()])))
+    });
+    let Some(whole) = block else { return HashMap::new() };
+    let regions = whole.child("buildcolors").unwrap_or(&whole).children.iter();
+    let color = |own: &Node| {
+        let color = own.child("invalidobjectbasecolor")?.value("none").parse::<i64>().ok()?;
+        Some((own.name.clone(), color as u32))
+    };
+    regions.filter_map(color).collect()
+}
+
 impl Said {
     /// From the texts of assets.xml, templates.xml and properties.xml.
     pub fn read(which: Which, assets: &[u8], templates: &str, properties: &str) -> Self {
@@ -102,7 +124,8 @@ impl Said {
             found.extend(own.iter().flat_map(|own| colors(own)));
         }
         let usual = LASTS.map(|tag| Some(inside(properties, tag)?.trim().parse::<f64>().ok()? / 1000.0));
-        Self { colors: found, usual }
+        let refused = if which == Which::Anno117 { refused(assets) } else { HashMap::new() };
+        Self { colors: found, refused, usual }
     }
 }
 
@@ -194,7 +217,7 @@ impl Rules {
         };
         let held = match game.which {
             Which::Anno1800 => Some(InHand::read(&program).ok_or("the colours of what one holds in the exe")?),
-            Which::Anno117 => None,
+            Which::Anno117 => Some(InHand::read_117(&program).ok_or("the colours of what one holds in the exe")?),
         };
         Ok(Self { edges, noise: WindPictures::read(game)?.noise, color, held })
     }
@@ -208,7 +231,9 @@ impl Rules {
         let [Some(built), Some(upgraded)] = lasts else {
             return Err("how long the effects of a building last".into());
         };
-        Ok(Plan { color: color_of(color), lasts: [built, upgraded] })
+        let refused = region.and_then(|own| said.refused.get(&own.to_lowercase()));
+        let refused = refused.copied().map(color_of);
+        Ok(Plan { color: color_of(color), refused, lasts: [built, upgraded] })
     }
 }
 
@@ -240,6 +265,16 @@ mod tests {
         assert_eq!(color_of(packed([1.0, 0.0, 0.0, 1.0])), [1.0, 0.0, 0.0, 1.0]);
     }
 
+    #[test]
+    fn anno_117_says_for_each_region_what_may_not_stand() {
+        let found = refused(
+            b"<x><BuildColors><Roman><InvalidObjectBaseColor><None>-926920627</None><Red>5</Red>\
+            </InvalidObjectBaseColor></Roman><Celtic></Celtic></BuildColors></x>",
+        );
+        assert_eq!((found.len(), found.get("roman")), (1, Some(&0xC8C0_504D)));
+        assert!(refused(b"<x></x>").is_empty());
+    }
+
     /// `ANNO_GAMES`: folders with a game, `;` between them.
     #[test]
     #[ignore = "needs the games"]
@@ -255,8 +290,7 @@ mod tests {
             let near = (own.edges.near - 4e-6).abs() < 1e-9;
             assert!(near && own.edges.alike == 0.95 && (own.edges.angle - 1.047_197_6).abs() < 1e-6);
             assert_eq!(own.color, (game.which == Which::Anno117).then_some(u32::MAX));
-            let held = crate::in_hand::tests::same(own.held.as_ref());
-            assert_eq!(held, game.which == Which::Anno1800);
+            assert!(crate::in_hand::tests::same(own.held.as_ref(), game.which == Which::Anno117));
         }
     }
 }

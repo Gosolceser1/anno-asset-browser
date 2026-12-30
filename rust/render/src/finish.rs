@@ -383,6 +383,15 @@ impl Finish {
         Ok(bright)
     }
 
+    /// By what a colour without light is divided in the picture that `look` saw last
+    /// (GetUnshadedExposureFactor of Anno 117). 1: there is no eye.
+    pub fn direct(&self) -> f64 {
+        let (before, share) = self.before;
+        let eye = self.taken.as_ref().and_then(|own| own.eye.as_ref());
+        let own = eye.and_then(Eye::direct).unwrap_or(1.0);
+        before + (own - before) * share
+    }
+
     /// Let the scene's parts say how far they moved, into what is bound then: the ways to the
     /// screen now and before, and the depth of the scene. Before `settle`. *goes_on*: `OverTime::begin`.
     pub fn moved(

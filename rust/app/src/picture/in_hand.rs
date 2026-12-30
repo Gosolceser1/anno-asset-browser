@@ -1,7 +1,7 @@
 //! The building that one is about to place: a second model in the same picture, which goes with the
-//! mouse. How it looks says its game (`planned::Hold`): Anno 1800 shows it as it always is where it
-//! may stand, as a coloured hologram where not, and as a plan when one places plans; of Anno 117
-//! the plan is shown (CLOSE, its own look on the mouse is not decoded).
+//! mouse. How it looks says its game (`planned::Hold`): as it always is where it may stand, as a plan
+//! when one places plans, and where it may not stand in Anno 1800 as a coloured hologram and in Anno
+//! 117 with its surface in the colour of the region.
 //!
 //! It has a light of its own hour, a shadow on itself and all of its materials. NOT there: its
 //! shadow on what stands beside it and the other way round, and its smoke.
@@ -175,11 +175,12 @@ impl Scene {
         size: [i32; 2],
     ) -> Result<(), String> {
         let of = &self.model;
-        let camera = (of.eye, of.shifted, of.straight);
+        let (camera, unlit) = ((of.eye, of.shifted, of.straight), of.unlit);
         let Some(hand) = self.held.as_mut().filter(|own| own.has_come) else { return Ok(()) };
         hand.alone(|hand| {
             let own = &mut hand.model;
             (own.eye, own.shifted, own.straight) = camera;
+            own.unlit = unlit;
             own.has_samples(None);
             own.shine(projection, view, size, Vec::new(), |_| ())
         })

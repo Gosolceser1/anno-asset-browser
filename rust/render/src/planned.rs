@@ -20,6 +20,18 @@ pub enum Look {
     Upgraded,
     /// GhostSolid and GhostLines of Anno 1800: held over a place where it may not stand.
     Held,
+    /// Anno 117, where it may not stand: the building as it always is, its surface multiplied by the
+    /// colour (model_common.fxh, "Respect object color").
+    Tinted,
+}
+
+/// GetObjectColor of functions_model.fxh and FastGammaToLinear: the exe hands over four bits of each
+/// channel (0x1424b3d55), and the shader squares them.
+fn multiplies([red, green, blue, _]: [f32; 4]) -> [f32; 3] {
+    [red, green, blue].map(|own| {
+        let part = f32::from((own * 255.0).round() as u8 >> 4) / 15.0;
+        part * part
+    })
 }
 
 impl Look {
@@ -40,8 +52,6 @@ pub struct Planned {
     pub high: f64,
     pub longest: f64,
     pub clock: f64,
-    /// By what a colour without light is multiplied (GetUnshadedExposureFactor of Anno 117).
-    pub unshaded: f64,
     /// Which ghost.fx draws it: that of Anno 117, or that of Anno 1800.
     pub is_117: bool,
     /// Where it stands besides, x, y and z, and the radians it is turned about its middle: what one
@@ -50,19 +60,26 @@ pub struct Planned {
 }
 
 impl Planned {
-    pub fn settings(own: Option<&Self>) -> Settings {
+    /// *unshaded*: by what a colour without light is multiplied (GetUnshadedExposureFactor of
+    /// Anno 117) in the picture that is drawn now.
+    pub fn settings(own: Option<&Self>, unshaded: f64) -> Settings {
         let four = |name: &str, own: [f32; 4]| (name.into(), Value::Floats(4, own.to_vec()));
-        let Some(own) = own else { return vec![four("u_plan", [0.0; 4])] };
+        let object = |own: [f32; 3]| ("u_object_color".into(), Value::Floats(3, own.to_vec()));
+        let usual = |own| vec![four("u_plan", [0.0; 4]), object(own)];
+        let Some(own) = own else { return usual([1.0; 3]) };
+        if own.look == Look::Tinted {
+            return usual(multiplies(own.color));
+        }
         let look = 1 + own.look as i32;
         let parts = [f64::from(look), own.time, own.foot, own.high].map(|own| own as f32);
-        let more =
-            [own.longest, own.clock, own.unshaded, f64::from(own.is_117)].map(|own| own as f32);
+        let more = [own.longest, own.clock, unshaded, f64::from(own.is_117)].map(|own| own as f32);
         let stands = own.stands.map(|own| own as f32);
         vec![
             four("u_plan", parts),
             four("u_plan_more", more),
             four("u_plan_color", own.color),
             four("u_plan_at", stands),
+            object([1.0; 3]),
         ]
     }
 }
@@ -168,22 +185,35 @@ mod tests {
             high: 2.0,
             longest: 3.0,
             clock: 7.0,
-            unshaded: 1.0,
             is_117: true,
             stands: [1.0, 0.0, 2.0, 0.5],
         };
-        let more = |own: Planned| Planned::settings(Some(&own))[1].1.clone();
+        let more = |own: Planned| Planned::settings(Some(&own), 1.0)[1].1.clone();
         assert_eq!(more(own), Value::Floats(4, vec![3.0, 7.0, 1.0, 1.0]));
         assert_eq!(
             more(Planned { is_117: false, ..own }),
             Value::Floats(4, vec![3.0, 7.0, 1.0, 0.0])
         );
-        assert_eq!(Planned::settings(Some(&own))[0].1, Value::Floats(4, vec![4.0, 0.5, 0.0, 2.0]));
+        assert_eq!(
+            Planned::settings(Some(&own), 1.0)[0].1,
+            Value::Floats(4, vec![4.0, 0.5, 0.0, 2.0])
+        );
         let stands = Value::Floats(4, vec![1.0, 0.0, 2.0, 0.5]);
-        assert_eq!(Planned::settings(Some(&own))[3], ("u_plan_at".into(), stands));
-        assert_eq!(Planned::settings(None).len(), 1);
+        assert_eq!(Planned::settings(Some(&own), 1.0)[3], ("u_plan_at".into(), stands));
+        let plain = Planned::settings(None, 1.0);
+        assert_eq!(plain[1], ("u_object_color".into(), Value::Floats(3, vec![1.0; 3])));
+        let color = [0xC0, 0x50, 0x4D, 0xC8].map(|own| own as f32 / 255.0);
+        let tinted = Planned { look: Look::Tinted, color, ..own };
+        let tinted = Planned::settings(Some(&tinted), 1.0);
+        assert_eq!(tinted[0], plain[0], "no blueprint");
+        let part = |own: f32| (own / 15.0) * (own / 15.0);
+        let wanted = vec![part(12.0), part(5.0), part(4.0)];
+        assert_eq!(tinted[1].1, Value::Floats(3, wanted));
         let held = Planned { look: Look::Held, ..own };
-        assert_eq!(Planned::settings(Some(&held))[0].1, Value::Floats(4, vec![5.0, 0.5, 0.0, 2.0]));
+        assert_eq!(
+            Planned::settings(Some(&held), 1.0)[0].1,
+            Value::Floats(4, vec![5.0, 0.5, 0.0, 2.0])
+        );
         assert!(Look::Held.has_lines());
     }
 }

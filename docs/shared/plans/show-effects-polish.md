@@ -1380,8 +1380,7 @@ What one is about to place is drawn as a second model in the same picture and go
   stand the building has no colour and is drawn **as it always is**, not as a blueprint; the red hologram comes where it may not stand; two
   states beat every 750 ms (a grey, not yellow, and a red); a light green one is for a place with a target. The blueprint look comes
   only when one places plans (second argument of that function, bit 1 of `+0x29` of the mesh).
-- **Anno 117: CLOSE.** The game's blueprint as it stands there, whatever the state. How the game shows what is still on the mouse is not
-  decoded (job 173), and no colour is typed as the game's.
+- **Anno 117: CLOSE,** by its own rule since S23: see "Anno 117's own look" below.
 - **How:** `app/src/picture/in_hand.rs`. All pieces get one `Pose` (way and turn about the middle), as in a show, so light, shadow on
   itself, lamps and cloth are right at each place. The lines of a plan go by `u_plan_at` (`plan_lines.vert`).
 - **What is bound to the card once and for all pictures is changed over** (`picture/bound.rs`): the three lists of the lamps, the block that
@@ -1394,15 +1393,24 @@ What one is about to place is drawn as a second model in the same picture and go
 - **What it costs** (3840x2160, in a row, two runs measured alone, the same house again in hand): Anno 1800 2.8 to 3.4 ms without,
   4.6 to 5.1 ms with it; Anno 117 6.0 to 6.7 ms without, 8.5 to 8.6 ms with it. When it is picked it comes to the card in 127 to 259 ms,
   once, and the picture stands still for that long.
-- **By night the white blueprint of Anno 117 shines strongly** and gets the glow of the lens: the game's material as we read it, not checked
-  in the game (job 173).
+- **By night the white blueprint of Anno 117 blazed**: that was our fault, not the game's look, and is gone since S23 (below).
 - **Not there, by name:** its shadow on what stands beside it and theirs on it; the light of its lamps on others and of theirs on it; its
   smoke; the simpler meshes from far away (it is always drawn whole); while the light glides to another hour it keeps the old one until the end.
 - **To see it without a window:** `--hand <game> <cfg> <x> <z> <degrees> [free | 0..5 | plan]` beside `--model ... --check`.
 
-### Anno 117's own look (S23, 2026-12-29: read, not built yet)
+### Anno 117's own look (S23, 2026-12-29)
 
-Read in today's `Anno117.exe` and its shipped shaders (`shaders.rda`); job 173 with the mark of `checks`. What we do today is wrong in two things: every building in hand gets the blueprint, and it is too bright at night.
+Read in today's `Anno117.exe` and its shipped shaders (`shaders.rda`); job 173 with the mark of `checks`. Built the same day; until then every building in hand got the blueprint, and that was too bright at night.
+
+- **Where it is in our program:** `files/src/in_hand.rs` (`read_117`: the numbers of the beat, from the exe), `files/src/plans.rs` (the colour of the region, from
+  the settings), `render/src/planned.rs` (`Look::Tinted`) and `u_object_color` in `scene.frag`; `Eye::direct` in `render/src/eye.rs` for how bright the blueprint and the build grid are.
+- **The beat** (`0x143508d70`, called while one holds a building; ours: `InHand::color`): `u = (sin(((ms % 750) / 750 - 0.5) * 2 pi) + 1) * 0.5`, from 0 to 1. State 0: the colour of the
+  region as it is. 1: red, green and blue are `0.75 - 0.5 u`. 2: its red, green and blue `0.75 - 0.5 u`. 3: its red, green and blue `0.4 + 0.2 u`. All keep the cover of the region's colour.
+- **Compared** (4K, no window): the states free, 0 to 3 and plan by day and at night, looked at. With nothing in hand and without the build grid the picture before and after is the same byte for byte
+  in Anno 117 by day and at night and in Anno 1800 by day; in Anno 1800 at night one value of 33 million differs by 1 of 255
+  (so does the old program from itself, once in four runs). The build grid of Anno 117 by day is as before, at night almost not to be seen in an empty scene.
+  Picture: `reports/screenshots/shows/in_hand_117.png` (by day free, 0 to 3, plan; a house of Anno 1800 in state 0; the same six at night).
+- **Not compared:** with the running game. UNKNOWN: whether the game also colours the lamps of what one holds; ours shine as always.
 
 - **Placed as a plan:** the blueprint, as we have it. **It may stand there:** the building as it always is (INFERRED: the writer of bit 1 of `mesh+0x2d` was not found).
 - **It may not stand there, or a warning (states 0 to 3):** no hologram as in Anno 1800, but the building itself, lit as always, with its surface multiplied by a colour:
@@ -1416,8 +1424,8 @@ Read in today's `Anno117.exe` and its shipped shaders (`shaders.rda`); job 173 w
   - `model_common.fxh`, "Respect object color": `GetLerpColor ? lerp(albedo, colour, share) : albedo *= colour`. State 0 also sets `mesh+0x2e` bit 2: only "do not adapt to the terrain" (`GetNoTerrainAdapt`).
 - **Not known:** what its cover (200 of 255) does on a wall that is not see-through; it is in the instance data as 12 of 15 (`UnpackModelAlpha`), and `functions_pbr.fxh` uses it for see-through materials and for the smoothing of edges.
 - **How bright what has no light is** (blueprint, build grid): `GetUnshadedExposureFactor() = 1 / cExposureBuffer[6]` (`functions_eye_adaptation.fxh`), and `[6] = max(cMinExposure, unclamped)` (`eye_adaptation.fx`, line 256), where
-  `unclamped = cExposureTarget / 2^(mean logarithm of the light)`: without the cap `cMaxExposure`, and not smoothed over time. Ours (`Shown::unshaded`) divides by the capped and smoothed value `[0]`. In a dark picture the game's lines are
-  therefore dimmer than ours by `most / unclamped`.
+  `unclamped = cExposureTarget / 2^(mean logarithm of the light)`: without the cap `cMaxExposure`, and not smoothed over time. Ours (`Shown::unshaded`) divided by the capped and smoothed value `[0]` until S23,
+  so in a dark picture its lines were brighter than the game's by `unclamped / most`.
 
 ## Who works on the fields of a farm (S21, 2026-12-29)
 

@@ -274,6 +274,7 @@ uniform float u_glow_brightness; // cGlowBrightness (game ambient file; 1.0 in s
 uniform float u_glass_reflectivity; // model_glass.fx cGlassReflectivity (F0)
 uniform vec3 u_dye;          // player colour a DYE_MASK material blends its albedo toward
 uniform vec3 u_dye2;         // MULTI_DYE: palette colour of the second channel (row 1)
+uniform vec3 u_object_color = vec3(1.0);     // Anno 117: of a building held where it may not stand (planned.rs)
 uniform vec3 u_shade;        // steady ObjectColor of a dyed material; u_factor has it elsewhere
 uniform int u_has_dye;       // 1 owner dye (mask R), 2 multi-dye palette (mask R, G, B)
 uniform mat4 u_light_vp;
@@ -2190,6 +2191,7 @@ void drawn() {
     // linear albedo.  One channel uses mask R and palette row 0; two channels
     // take the larger of R and G, and its row (ties go to row 1).
     vec3 worn = vec3(1.0);       // the colour of the object
+    vec3 colored = v_colored * u_object_color;
     if (u_has_dye == 2) {
         vec2 dye_rg = clamp(texture(u_dye_map, uv).rg, 0.0, 1.0);
         bool second = u_dye_channels >= 2 && !(dye_rg.r > dye_rg.g);
@@ -2198,7 +2200,7 @@ void drawn() {
         float coverage = u_dye_channels >= 2 ? max(dye_rg.r, dye_rg.g) : dye_rg.r;
         // The dye takes the place of the object colour, and leaves the glow alone (Anno 117,
         // model_common.fxh:995 and 1023; only the owner's dye has a line for the glow, 1003).
-        worn = mix(v_colored * u_shade, palette, coverage);
+        worn = mix(colored * u_shade, palette, coverage);
         albedo *= worn;
     }
 
@@ -2215,11 +2217,11 @@ void drawn() {
         }
         // The dye takes the place of the object colour: model_common.fxh:551 and 562 of Anno 1800,
         // 1002 and 1023 of Anno 117.
-        worn = mix(v_colored * u_shade, u_dye, dye_mask);
+        worn = mix(colored * u_shade, u_dye, dye_mask);
         albedo *= worn;
         glow_color *= mix(vec3(1.0), u_dye, dye_mask);
     } else if (u_has_dye != 2) {
-        worn = v_colored;
+        worn = colored;
         albedo *= worn;
     }
 

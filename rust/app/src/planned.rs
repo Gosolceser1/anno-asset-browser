@@ -24,7 +24,7 @@ pub const NAMES: [&str; 2] = [BUILT, UPGRADED];
 
 /// Nothing is there yet, a plan stands, and what is real is looked at. Seconds.
 const EMPTY: f64 = 0.8;
-/// Anno 1800: it is held where it may not stand, and then where it may: there it is as it always is.
+/// It is held where it may not stand, and then where it may: there it is as it always is.
 const HELD: f64 = 4.0;
 const MAY: f64 = 1.2;
 const STANDS: f64 = 6.0;
@@ -33,12 +33,14 @@ const REAL: f64 = 2.5;
 /// How the game shows the building that one holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Hold {
-    /// It may stand there: in Anno 1800 it is drawn as it always is.
+    /// It may stand there: it is drawn as it always is (INFERRED for Anno 117: who sets bit 1 of
+    /// +0x2d of its mesh was not found).
     #[default]
     Free,
-    /// Anno 1800: that state of 0x140b33f90 (`anno_files::in_hand`); 0: it may not stand there.
+    /// That state of 0x140b33f90, in Anno 117 of 0x143508d70 (`anno_files::in_hand`); 0: it may
+    /// not stand there.
     State(u8),
-    /// Anno 1800: one places plans (the second argument there, bit 1 of +0x29 of its mesh).
+    /// One places plans (Anno 1800: the second argument there, bit 1 of +0x29 of its mesh).
     Plan,
 }
 
@@ -56,21 +58,29 @@ pub struct Own {
     pub rules: Arc<Rules>,
 }
 
+impl Own {
+    /// Its colour in that *state* at the second *now*. None: it has none, or it was not found.
+    fn refused(&self, state: u8, now: f64) -> Option<[f32; 4]> {
+        self.rules.held.as_ref()?.color(state, now, self.plan.refused)
+    }
+}
+
 /// None in the list: the model as it always is. No look: nothing.
 type Stage = (Option<Option<Look>>, f64);
 
 /// *is_bare*: the game goes from the plan to what is real at once, and has no upgrade. *is_held*:
-/// one knows how it shows what is held.
+/// one knows its colour where it may not stand; *refused*: how it is drawn there.
 fn stages(
     name: &str,
     [built, upgraded]: [f64; 2],
     [is_bare, is_held]: [bool; 2],
+    refused: Look,
 ) -> Option<Vec<Stage>> {
     let look = |own: Look| Some(Some(own));
     let is_built = if is_bare { 0.0 } else { built };
     Some(match name {
         BUILT => {
-            let held = [(look(Look::Held), HELD), (None, MAY)];
+            let held = [(look(refused), HELD), (None, MAY)];
             let mut all = vec![(Some(None), EMPTY)];
             all.extend(held.into_iter().filter(|_| is_held));
             all.extend([
@@ -167,8 +177,8 @@ impl Plans {
         without: Vec<bool>,
     ) -> Option<f64> {
         let own = self.own.as_ref()?;
-        let is_held = own.rules.held.is_some();
-        let stages = stages(name, own.plan.lasts, [self.is_bare, is_held])?;
+        let is_held = own.refused(0, 0.0).is_some();
+        let stages = stages(name, own.plan.lasts, [self.is_bare, is_held], self.refused())?;
         let edges = own.rules.edges.clone();
         let half = [0, 1, 2].map(|axis| (high[axis] - low[axis]) / 2.0);
         let middle = [0, 1, 2].map(|axis| low[axis] + half[axis]);
@@ -214,23 +224,28 @@ impl Plans {
         let edges = self.own.as_ref()?.rules.edges.clone();
         let half = [0, 1, 2].map(|axis| (high[axis] - low[axis]) / 2.0);
         self.size = [half[1], half[0].max(half[1]).max(half[2])];
-        if self.is_117 || held.hold != Hold::Free {
+        let has_lines = match held.hold {
+            Hold::Free => false,
+            Hold::State(_) => self.refused().has_lines(),
+            Hold::Plan => true,
+        };
+        if has_lines {
             self.seeks_lines(edges, solid, without);
         }
         Some(())
     }
 
+    /// How the game draws what one holds where it may not stand.
+    fn refused(&self) -> Look {
+        if self.is_117 { Look::Tinted } else { Look::Held }
+    }
+
     /// How what one holds looks at the second *clock*, and its colour. None: as it always is.
-    /// CLOSE for Anno 117: its blueprint as it stands there, whatever may be done with it; how
-    /// that game shows what is still on the mouse is not decoded (job 173).
     fn of_held(&self, hold: Hold, clock: f64) -> Option<(Look, [f32; 4])> {
         let own = self.own.as_ref()?;
-        if self.is_117 {
-            return Some((Look::Plan, own.plan.color));
-        }
         match hold {
             Hold::Free => None,
-            Hold::State(state) => Some((Look::Held, own.rules.held.as_ref()?.color(state, clock)?)),
+            Hold::State(state) => Some((self.refused(), own.refused(state, clock)?)),
             Hold::Plan => Some((Look::Plan, own.plan.color)),
         }
     }
@@ -244,7 +259,7 @@ impl Plans {
     }
 
     /// Go on to *now*; whether one plays, and whether the model is drawn otherwise than before.
-    pub fn step(&mut self, gl: &Gl, now: f64, clock: f64, unshaded: f64) -> (bool, bool) {
+    pub fn step(&mut self, gl: &Gl, now: f64, clock: f64) -> (bool, bool) {
         if self.finds.as_ref().is_some_and(JoinHandle::is_finished) {
             self.waits(gl);
         }
@@ -276,7 +291,6 @@ impl Plans {
                 high,
                 longest,
                 clock,
-                unshaded,
                 is_117,
                 stands,
             });
@@ -290,10 +304,7 @@ impl Plans {
             // Nothing is a plan that covers nothing.
             let color = match look {
                 None => [0.0; 4],
-                Some(Look::Held) => {
-                    let color = own.rules.held.as_ref().and_then(|own| own.color(0, now));
-                    color.unwrap_or_default()
-                }
+                Some(Look::Held | Look::Tinted) => own.refused(0, now).unwrap_or_default(),
                 Some(_) => own.plan.color,
             };
             let look = look.unwrap_or(Look::Plan);
@@ -308,7 +319,6 @@ impl Plans {
                 high,
                 longest,
                 clock,
-                unshaded,
                 is_117,
                 stands: [0.0; 4],
             });
@@ -328,13 +338,19 @@ impl Plans {
         self.now.as_ref()
     }
 
+    /// The same where the shaders of the plans draw it, and not those of the model.
+    pub fn ghost(&self) -> Option<&Planned> {
+        self.now().filter(|own| own.look != Look::Tinted)
+    }
+
     /// What the lamps of the object are coloured with now; None: none of them shines.
     ///
     /// Both games ask the state of the object before they let a LIGHT of its `.cfg` shine: Anno 1800
     /// at 0x141ca1e6e (`test edx, 0C00A0h`), Anno 117 at 0x14232f8a3 (0x800a0). A plan has bit 19,
     /// so its lamps are off. What one holds in Anno 1800 has bit 31 alone: 0x141ca22c0 and
     /// 0x141ca24b4 give each lamp `diffuse * colour / 255 * alpha / 255` of that red. What is built or
-    /// upgraded is no plan and keeps them.
+    /// upgraded is no plan and keeps them. UNKNOWN: whether Anno 117 colours the lamps of what one
+    /// holds; there they shine as always.
     pub fn tint(&self) -> Option<[f64; 4]> {
         let Some(now) = &self.now else { return Some([1.0; 4]) };
         match now.look {
@@ -343,7 +359,7 @@ impl Plans {
                 let [red, green, blue, alpha] = now.color.map(f64::from);
                 Some([red * alpha, green * alpha, blue * alpha, 1.0])
             }
-            Look::Built | Look::Upgraded => Some([1.0; 4]),
+            Look::Built | Look::Upgraded | Look::Tinted => Some([1.0; 4]),
         }
     }
 
@@ -380,18 +396,20 @@ mod tests {
 
     #[test]
     fn a_plan_comes_stands_and_is_built() {
-        let own = stages(BUILT, [0.5, 1.0], [false, false]).unwrap();
+        let own = stages(BUILT, [0.5, 1.0], [false, false], Look::Held).unwrap();
         assert_eq!(at(&own, 0.0), Some((Some(None), 0.0)));
         assert_eq!(at(&own, EMPTY + 0.25), Some((Some(Some(Look::PlanComes)), 0.5)));
         assert_eq!(at(&own, EMPTY + 0.5 + STANDS + 0.25), Some((Some(Some(Look::Built)), 0.5)));
         assert_eq!(at(&own, EMPTY + 1.0 + STANDS + 0.1).unwrap().0, None);
         assert_eq!(at(&own, 100.0), None);
-        assert!(stages("Lifted off piece by piece", [0.5, 1.0], [false, false]).is_none());
+        assert!(
+            stages("Lifted off piece by piece", [0.5, 1.0], [false, false], Look::Held).is_none()
+        );
     }
 
     #[test]
     fn it_is_held_first_where_the_game_says_how_that_looks() {
-        let own = |is_held| stages(BUILT, [0.5, 1.0], [false, is_held]).unwrap();
+        let own = |is_held| stages(BUILT, [0.5, 1.0], [false, is_held], Look::Held).unwrap();
         assert_eq!(at(&own(true), EMPTY + 1.0).unwrap().0, Some(Some(Look::Held)));
         assert_eq!(at(&own(true), EMPTY + HELD + 0.1).unwrap().0, None);
         // Without it nothing is another than before, and the sounds come at the same steps.
@@ -413,7 +431,6 @@ mod tests {
                 high: 1.0,
                 longest: 1.0,
                 clock: 0.0,
-                unshaded: 1.0,
                 is_117: false,
                 stands: [0.0; 4],
             });
@@ -426,7 +443,7 @@ mod tests {
 
     #[test]
     fn it_sounds_when_the_plan_comes_and_when_it_is_real() {
-        let own = stages(BUILT, [0.5, 1.0], [false, false]).unwrap();
+        let own = stages(BUILT, [0.5, 1.0], [false, false], Look::Held).unwrap();
         let told = |is_117| -> Vec<_> {
             let own = moments(&own, is_117, [0.0; 3]);
             own.iter().map(|own| (own.at, own.what)).collect()
@@ -439,10 +456,10 @@ mod tests {
 
     #[test]
     fn an_object_without_an_effect_goes_on_to_the_next_stage() {
-        let own = stages(BUILT, [0.0, 0.0], [false, false]).unwrap();
+        let own = stages(BUILT, [0.0, 0.0], [false, false], Look::Held).unwrap();
         assert_eq!(at(&own, EMPTY).unwrap().0, Some(Some(Look::Plan)));
-        let own = stages(BUILT, [0.5, 1.0], [true, false]).unwrap();
+        let own = stages(BUILT, [0.5, 1.0], [true, false], Look::Held).unwrap();
         assert_eq!(at(&own, EMPTY + 0.5 + STANDS + 0.1).unwrap().0, None);
-        assert!(stages(UPGRADED, [0.5, 1.0], [true, false]).is_none());
+        assert!(stages(UPGRADED, [0.5, 1.0], [true, false], Look::Held).is_none());
     }
 }
