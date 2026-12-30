@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "anno_app"
-version = "0.0.18"
+version = "0.0.19"
 dependencies = [
  "anno_cloth",
  "anno_crowd",

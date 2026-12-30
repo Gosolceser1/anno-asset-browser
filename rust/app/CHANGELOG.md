@@ -10,6 +10,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ## Not released yet
 
+## v0.0.19, 2026-12-30, about 17:30
+
 ### Added
 - With its work area shown, the people of a woodcutter's or charcoal burner's hut walk out to the trees, strike at the trunk until it falls, and walk home, in both games.
 - "Build on one ground": at the click a building stands there, sinks under its weight and comes up, with dust at its foot, the game's sound and a bump by its size; a pulled row lands together. The flash at that moment is the games' own.
@@ -28,6 +30,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ### Known problems
 - Beside a mod's building the nearest buildings of the game are chosen by a guessed kind (the card says so): a winery stands between warehouses, not farms.
 - Setting a building down: not seen in a window; the sound and the bump were not judged by ear and eye.
+- In the first second after an opening an object can show a wrong shape (seen by the user at every opening, also in v0.0.18); the cause is being looked for.
 
 ## v0.0.18, 2026-12-30, about 04:15
 
