@@ -20,7 +20,7 @@ use anno_files::quality;
 use anno_files::regions::{Regions, Why};
 use anno_files::scene::Stand;
 use anno_files::woodcutters::Woodcutters;
-use anno_files::work_area::Areas;
+use anno_files::work_area::{Areas, Tile};
 use anno_sound::names::Names;
 
 use crate::card_facts::CardFacts;
@@ -53,6 +53,8 @@ pub struct Beside {
     pub lives: Vec<(usize, Life)>,
     /// Who goes out from it.
     pub goes: Vec<(Actor, Place)>,
+    /// What it stands on, of the ground of its region.
+    pub land: Option<crate::land::Coming>,
 }
 
 /// A game that is open, and all that is in it.
@@ -275,6 +277,7 @@ impl Shelf {
             opening.lives = more.lives.iter().map(|own| (before + own.0, own.1)).collect();
             opening.mounts.extend(more.mounts);
             opening.goes = more.goes;
+            opening.land = more.land;
             opening_times::took("choosing what it plays");
             let model = Model::of(&self.game, file, &opening)?;
             let mut model = self.in_its_moment(file, picks, model);
@@ -435,6 +438,14 @@ impl Shelf {
         let [told, notes] = mounts.side_by_side(&mut there, &self.game);
         told.iter().for_each(|own| say(own));
         notes.iter().for_each(|own| say(&format!("NOT DRAWN: {own}")));
+    }
+
+    /// A flat piece of the ground of its region, under these *tiles* around it. Err: what was NOT FOUND.
+    pub fn land(&self, file: &str, tiles: &[Tile]) -> Result<crate::land::Laid, String> {
+        let regions = self.regions.as_ref().ok_or("the regions")?;
+        let (region, _) = self.placed(file).ok_or("its region")?;
+        let is_of = |map: &str| regions.choose(&[], map).is_some_and(|own| own.0 == region);
+        crate::land::laid(&self.game, region, tiles, is_of)
     }
 
     /// The region that *file* is shown in, and why there.

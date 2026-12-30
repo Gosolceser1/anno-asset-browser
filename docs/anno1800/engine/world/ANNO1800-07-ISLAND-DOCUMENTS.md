@@ -1126,7 +1126,7 @@ contiguous ASCII (→ `ANNO1800-06-SHADERS-FXO.md`). Viewer accepts only `GameRe
 |---|---:|---:|---|
 | `data\script` | 4,850 | 70,091,825 | CPython **3.5** (`lib\` 4,630 / 68,682,814: 2,078 `.py`, 2,053 `.pyc`, pip 8.1.2, requests 2.11.1, jira 1.0.7, tlslite 0.4.9), `pydevd\` 191 / 1,363,077, **29 Anno files / 45,934 B** |
 | `data\config` | 417 | 658,168,857 | `assets.xml` 289,292,488; `properties.xml`+`templates.xml` 2,076,316; `gui\texts_*.xml` 13 / 107,214,725; `engine\` 154 / 1,039,041; `http\` 78 / 8,685,289; `portraitcam\` 84 / 11,640; `street\` 47 / 14,583; `game\` 5 / 18,532; `online\` 2 / 2,605; `defaultstamp\`+`scenedata.json` 17 / 9,260 |
-| `data\infotips` | 788 | 6,164,163 | one JSON per GUID (`25000020.json` 186,862 B) |
+| `data\infotips` | 788 | 6,164,163 | one JSON per GUID (`25000020.json` 186,862 B) **[Job 183, 2026-12-29: count confirmed; runtime use WRONG/partial: exe loads `data/infotips/export.bin` via `0x141f6dff0`, JSONs not runtime template; see "Job 183".]** |
 
 `engine\`: `ambientsettings\` 27 global + 89 local, 116 / 465,766; `material_sets\` 19 / 156,527 (`terra_01.xml` 11,606 B);
 `posteffects\post\` 12 / 11,002; `prop_sets\prop_sets.xml` 61,715; `enginesettings\default.xml`/`extended.xml` 7,731;

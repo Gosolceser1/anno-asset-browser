@@ -252,7 +252,7 @@ the signed magic `0A3D70A3D70A3D70Bh` is the division by 100), `[mgr+0x44] = Def
 (`0x14f60032e`), and the six map values `[feature+0x70..+0x84]` into `[mgr+0x54..+0x68]`
 (`0x14f6002fe..0x14f60032b`). `0x14f600290` is called at `0x14348c1e1` from `0x14348c1e0`.
 
-**Game hour -> renderer day (`0x14f5fcc60`, through the 6-byte jump `0x14348c0c0`, called at
+**Game hour -> renderer day (`0x14f5fcc60`, through the 6-byte jump `0x14348c0c0` **[Job 184, WRONG, 2026-12-29: it is a 5-byte near jmp at `0x14348c0c0`: `E9 9B 0B 17 0C` (`jmp 0x14f5fcc60`); `about` shows 7 bytes only because `8A CC mov cl,ah` follows at `0x14348c0c5`; see ANNO117-OBJECT-CONDITION-BITS.md "Job 184".]**, called at
 `0x14348bfb4` inside the `CDaytimeManager` setter `0x14348bd00`).** With a..d =
 GametimeSunriseStart/End, GametimeSunsetStart/End and rs/ss = RendertimeSunriseStart,
 RenderertimeSunsetStart (the six floats now at `mgr+0x54..0x68`), input `t` in xmm1:
@@ -267,11 +267,11 @@ RenderertimeSunsetStart (the six floats now at `mgr+0x54..0x68`), input `t` in x
 
 For each segment `u = clamp((t - start) / (end - start), 0, 1)`; the result is
 `fmod((1-u)*from + u*to, 24)`, plus 24 if negative, then divided by **24**. So the function returns a
-normalized renderer day in [0,1), not hours. Branch addresses: t < a at `0x14f5fcc85`; a..b at
+normalized renderer day in [0,1), not hours. **[Job 184, confirmed 2026-12-29: map table/formula/branch addresses `0x14f5fcc60..0x14f5fcd79` confirmed; see "Job 184".]** Branch addresses: t < a at `0x14f5fcc85`; a..b at
 `0x14f5fcc9d..0x14f5fccbb`; b..c at `0x14f5fccc1..0x14f5fcce0`; c..d at `0x14f5fcce7..0x14f5fcd0e`;
 else `0x14f5fcd10..0x14f5fcd22`; interpolation and wrap `0x14f5fcd26..0x14f5fcd75`.
 
-**Shipped 117 values** (`assets.xml`, asset 142671 `DayNightFeature`, read 2026-12-26):
+**Shipped 117 values** (`assets.xml`, asset 142671 `DayNightFeature`, read 2026-12-26): **[Job 184, confirmed 2026-12-29: values and hour-13 check (`11.5/24=0.4791667`) confirmed; hour 23 -> 22/24=0.9166667; see "Job 184".]**
 DefaultStartTime 18; DayCycleDuration 1,440,000; GametimeSunriseStart/End 6/8; GametimeSunsetStart/End
 18/21; RendertimeSunriseStart 6; RenderertimeSunsetStart 15; TimeInterpolationFactor 4. So game hour
 13 lies in [8,18]: u = (13-8)/(18-8)=0.5, renderer hour = 8 + 0.5*(15-8)=11.5, and the function returns
@@ -279,10 +279,10 @@ DefaultStartTime 18; DayCycleDuration 1,440,000; GametimeSunriseStart/End 6/8; G
 `docs/anno1800/engine/rendering/ANNO1800-WATER-ENGINE-MAP.md`, but every value above was read in
 Anno 117's own exe and `assets.xml`.
 
-**Period, progress and daylight (`0x14348c290`).** The reader writes `NightTimespans` at `+0x50..+0x5c`;
+**Period, progress and daylight (`0x14348c290`).** **[Job 184, confirmed 2026-12-29: spans/arms/table/defaults `1, 0.5f, 1.0f` at `0x14348c2bf/2cd/2d8` confirmed; calling convention corrected at line 284-285 above; see "Job 184".]** The reader writes `NightTimespans` at `+0x50..+0x5c`;
 `0x142b31630` shows the order: BeginSunrise +0x50 (s0), EndSunrise +0x54 (s1), BeginSunset +0x58 (s2),
 EndSunset +0x5c (s3). `0x14348c290` (called from `0x14348bd00` at `0x14348be38`/`0x14348be54`) takes
-the manager and hour `H` and returns three outputs: a word period, a float progress and a float daylight.
+the manager and hour `H` and returns three outputs: a word period, a float progress and a float daylight. **[Job 184, WRONG calling convention, 2026-12-29: it takes no manager argument (rcx not read); `xmm0`=hour H, `rdx`=&period word, `r8`=&progress f32, `r9`=&daylight f32; it looks up asset 142671 itself via `[0x14746F648]`; outputs written through pointers, no return value. Also called at `0x14348bd80`, `0x14348ba7e`, `0x14f5f1804`, `0x14f5f197a` besides `0x14348be38/54`; see "Job 184".]**
 At `0x14348c305..0x14348c43f` each of s0, s1, s2, s3 and H is wrapped into [0,24) with `fmodf(…,24)`;
 s1, s2, s3 get +24 when below s0, and H gets +24 when below s0. Then:
 
@@ -294,7 +294,7 @@ s1, s2, s3 get +24 when below s0, and H gets +24 when below s0. Then:
 | s3 <= H <= s0+24 | 3 (Night) | `(H-s3)/(s0+24-s3)` | 0 |
 
 Checked in the exe by Claude, 2026-12-26: the table is right; when the asset is missing the answers stay 1 (Day), 0.5 and 1 (`0x14348c2bf` to `0x14348c2d8`).
-Each progress is clamped to [0,1] (`0x14348c460..0x14348c464`, and same in each arm). The shipped 117
+Each progress is clamped to [0,1] **[Job 184, confirmed 2026-12-29; s0..s3 = 2.4, 7.2, 19.8, 22.8 confirmed; see "Job 184".]** (`0x14348c460..0x14348c464`, and same in each arm). The shipped 117
 asset 142671 (checked in `data/base/config/export/assets.xml`) gives BeginSunset 19.8 and EndSunset 22.8
 and names no BeginSunrise/EndSunrise. What an asset does not say comes from the defaults of its properties:
 `properties.xml`, DefaultValues/DayNightFeature/NightTimespans, has BeginSunrise 2.4 and EndSunrise 7.2 (line 4522;

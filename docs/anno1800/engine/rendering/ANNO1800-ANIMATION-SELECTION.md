@@ -212,7 +212,7 @@ command target. A click-move test needs a real `TradeShip`/`WarShip` asset with 
   `sub_141fa95d0`; the viewer starts at the scene clock without the engine RNG phase. The 27 gameplay
   callers of `sub_141c555f0` are still not decoded; the island document's `CurrentSequenceID` is used
   as the object state instead.
-- **WaveParticle water interaction**: a `WaveParticle 1` material goes through the engine's own **pass type 9
+- **WaveParticle water interaction** **[Job 189, engine facts confirmed 2026-12-29; see "Job 189".]** : a `WaveParticle 1` material goes through the engine's own **pass type 9
   "Wave Particles"** (`0x141c39390` → `sub_141edfa10`), not the colour pass. The shipped `ParticleWave` technique
   declares `RenderTarget[0] = RTT_PHYSICAL_WAVES_COLOR_1` (`particle.fx:1249`), RTT index 13; `FUN_141ec4440`
   creates it as the `RT_PHYSICAL_WAVES_1` + `RT_PHYSICAL_WAVES_NORMAL` set at `this+0xd8`, but the runtime target is

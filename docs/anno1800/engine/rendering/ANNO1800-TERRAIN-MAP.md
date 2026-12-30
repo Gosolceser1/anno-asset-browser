@@ -13,10 +13,11 @@
 - [8. Migrated leads from Old docs (Anno 1800, unconfirmed)](#8-migrated-leads-from-old-docs-anno-1800-unconfirmed)
 - [9. Height query and terrain adaption of placed objects (Anno 1800, job 38, 2026-12-27)](#9-height-query-and-terrain-adaption-of-placed-objects-anno-1800-job-38-2026-12-27)
 - [Ground decals: `Blocking/GroundDecalAsset` and `Street` `DecalMapping`/`DecalVariation` (job 80, 2026-12-27, installed Anno 1800 exe `short` + shipped files; PARTLY — exe runtime consumers still open)](#ground-decals-blockinggrounddecalasset-and-street-decalmappingdecalvariation-job-80-2026-12-27-installed-anno-1800-exe-short--shipped-files-partly--exe-runtime-consumers-still-open)
+- [10. The ground under a work area: what our program draws (2026-12-29)](#10-the-ground-under-a-work-area-what-our-program-draws-2026-12-29)
 <!-- contents: end -->
 
 **Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
-What does that work today: nothing: our program draws objects, no island.
+What does that work today: the ground under the work area of a building, a flat piece of a shipped island (chapter 10); a whole island is not drawn.
 
 Terrain system end to end: `rd3d.data` `Terrain` document → `rd3d::CTerrainIsland` → node tree and LOD → page resources
 (`.ctt` height pages, `.tmc` mesh pages, material map, tint pages, grit/slush) → material set → bake → passes → GPU.
@@ -3817,7 +3818,7 @@ Note there is **no MODEL `AdaptTerrainHeight` reader in Anno 1800**; MODEL parts
 **Runtime rule** — every adapting owner runs the same sequence in its per-frame update: save `y_in = state.y` before the Transformer list (`movsd` of state x,y), run all Transformers in order (`runtime+0x20` vector, count `runtime+0x28`, each `call [vt+0xD0]` = slot 26), then if the owner's cfg byte is non-zero, active session and its `+0x80` terrain are non-null (`[0x1462bc740]+8 -> +0x80`), and `(state+0x30 & 0x1000000)==0`:
 
 ```
-state.y = World_GetTerrainHeight_Ex(terrain, state.x, state.z) - y_in + state.y_after_transformers
+state.y = World_GetTerrainHeight_Ex(terrain, state.x, state.z) - y_in + state.y_after_transformers **[Job 188, confirmed 2026-12-29 with raw instruction bytes FILE/PARTICLE (`0x141cb5ace..ad9`, `0x141ca0e01..e11`); for firework platform step disabled by AdaptTerrainHeight 0; see animation-and-feedback.md "Job 188".]**
 ```
 
 i.e. **`y = H(x,z) - y_before_list + y_after_list`**, with `(x,z)` taken **after** the Transformer list. A FILE hands the adjusted 0x40-byte state to its children (`0x141ca0e16..0x141ca0e5d`, container vt slot 0x58). The state flag `0x1000000` bit 24 skips both CPU and shader adaption; it is set by `0x1410664a0` from bit 3 of the placed object's byte `+0x2A` (writer of that bit UNKNOWN; no shipped CFG sets it).
@@ -4059,3 +4060,34 @@ Most are buildings of the player. Five more meshes without an animation could no
 - **The triangle of ground at the cut corners of a quay, PROVEN from the shader:** it is the building's own `DECAL`. That of `harbor_01_var02` reaches 5.2 x 2.2 around (2, 0), the quay 5 x 2, and the quay's corner tiles are cut off.
   `decal_pbr.fx`, `vsDecal`, sets each of its corners on the height of the terrain (`positionWS.y = h`, `h = SampleTerrainHeightMap`), so on an island the rest lies on the beach or the ground of the sea. The viewer shows an object without an island: the
   picture stays at height 0, and past the slanted wall it hangs in the air. Which height the ground has there no file of the building says. Not mended: cutting it off would be a rule of ours.
+
+## 10. The ground under a work area: what our program draws (2026-12-29)
+
+Used by `rust/files/src/land.rs` (finds the piece and reads it), `land_rules.rs` (the numbers below) and `rust/app/src/land.rs` (paints it): one sees the ground of the region
+under a lumberjack's hut and every other building with a work area. All of it was read again on 2026-12-29 in the shipped files and today's exe. The other game: `ANNO117-04-ISLANDS.md`, chapter 9.
+
+**Which piece (ours).** The first island of the region in assets.xml (`RandomIsland`, `IslandType` Normal) that has a square as wide as the area above the sea in which the heights lie at most 64 raw steps apart;
+of 12 islands the flattest when none is so flat; of equal squares the one nearest to the middle of the island. A region that assets.xml names no island for takes the maps of `/pool/` that lie in its folder.
+
+**What is read of `rd3d.data`, node `Terrain`, confirmed 2026-12-29:** `GridWidth` x `UnitScale` = metres of the island; `CoarseHeightMap` (i16); `MaterialIDs2` and `MaterialAlphas2` (u32, six slots of five bits; the numbers one for each block of
+`MaterialIDBlockSize`), `MaterialMapWidth` texels a side; the tints `_gamedata/<island>/tintmaps/0/<x>x<z>.dds`, each `TintPageSize` x `UnitScale` metres.
+- `0x141dd6ffb` in the reader of the ground (`0x141dd6890`): the path of `terra_01.xml`, handed on as what `MaterialSetFileName` is when an island has none. Used for just that (`land.rs` `USUAL`): without it `moderate_s_12` and
+  others have no ground. Found again by the name `MaterialSetFileName`, 27 bytes further on.
+- `0x141da4d04` in the maker of the ground's settings (`0x141da4cb0`): writes the 20.0 that the drawing (`0x141de4da0`) hands on as `cTrnRenderParams.x`, how strongly heights shape the ground. Used for the height of a height map (below). Found
+  again by the four numbers written one after the other (`c74138 c7413c c74140 c74144`).
+
+**The formulas, all from shipped text (`terrain_baking.fx`, `functions_terrain*.fxh`, `terrain.fxh`, `functions.fxh`).** For each pixel, from the lowest material to the topmost (order of the set; those with `GritEnabled` 0 first):
+- c = the share (0 to 31) / 31 of the material in the texels around, mixed in a straight way between four; c < `clip(coverage - x)` paints nothing.
+- a = saturate(s (d - 1) + (s + 1) c), d the alpha of its colour picture, s its `AlphaSharpness`. With grit: a times saturate(1 - saturate(|GritDirection - ny|) + GritSlopeThreshold)^16, ny = 1 because the piece is flat.
+- colour, gloss (red of the spec picture), height (red of the height picture) and normal: old + (new - old) a. Pictures run with u = x / `Repetition`, v = -z / `Repetition`, x and z in metres.
+- tint: green is y, red cb, blue cr; each of the two signed as f = (2 k - 1) |2 k - 1| / 2; r = y + 1.402 cr, g = y - 0.344 cb - 0.714 cr, b = y + 1.772 cb (the numbers are read, `YCCtoRGB`); tint = light(max(rgb, 0) x 2); colour = light(stored) x tint.
+- slope: `terrain.fxh:1175` takes n = 0.5 N (S / 256) / 2^L times the difference of the heights one texel on either side; S pixels cover 2^L metres, so S and L fall out and a height map is N / 256 metres from black to white (N the 20.0).
+  bump = unit(slope, 1); normal = unit(bump.xy + n.xy, bump.z n.z) (`terrain.fxh:1201`), n the mixed normal of the materials.
+- **The way of the normal maps, measured in the shipped pictures:** they lean away from what rises in the height picture beside them, red along a row, green down the rows (four regions, 44 materials: mean likeness beyond -0.4 in each;
+  single grass pictures have none, their two pictures do not belong together). Test `slopes_lean_as_the_normal_maps_do`. That the slope from the heights leans the same way is INFERRED: the tangents lie in the mesh pages, which were not opened.
+
+Job 179 (`ANNO1800-OBJECT-STATE-MAP.md`), decoded apart from this, says the same of the map, the layers and `BlendSplat`; and that the plate of a building ends by the alpha of its colour picture alone. By it a woodcutter hides the loose grass in its
+radius (`HideGrassInRange`), so that no grass props stand here is as in the game for those.
+
+**State: CLOSE.** Ours: the edge (the ground ends as one material ends on another, c falling to 0 over the last half metre), 128 pixels a metre and at most 4096. Left out, by name: `GritMap2` with `BlendTerrainGrit`, and the cliffs, both on slopes; `SlushMap`, arctic ice and
+vegetation (numbers of the session); parallax, self shadow, wet coast; the island's large normal pages (flat here); its decals and props. Cut from a real island with its hills: a later job.

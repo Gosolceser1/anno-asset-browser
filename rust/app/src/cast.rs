@@ -122,6 +122,8 @@ pub struct Opening {
     pub lives: HashMap<usize, Life>,
     /// Who goes out from it, each on a way that begins at its middle.
     pub goes: Vec<(Actor, Place)>,
+    /// What it stands on, of the ground of its region.
+    pub land: Option<crate::land::Coming>,
     /// The ships that share this hull, to choose from.
     pub ships: Vec<Choice>,
     /// They are troops of a soldier (Anno 117), and no ships.
@@ -198,6 +200,7 @@ pub fn picked(file: &str, game: &Game, catalogue: &Catalogue, picks: Picks) -> O
         mounts,
         lives: HashMap::new(),
         goes: Vec::new(),
+        land: None,
         ships,
         are_troops,
         limits,

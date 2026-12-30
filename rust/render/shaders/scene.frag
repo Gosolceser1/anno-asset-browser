@@ -205,9 +205,6 @@ uniform int u_env_has_cubes;
 uniform int u_has_brdf_lut;
 uniform float u_env_max_lod;
 uniform vec3 u_lgt_ambient;   // 1800 cLgtAmbient (scales F0 of reflections)
-uniform float u_exposure;     // ambient <Exposure>
-uniform float u_tm_max;       // <ToneMappingMaxLinear> (1800 Tone Mapping Lite)
-uniform float u_tm_white;     // <ToneMappingWhite>
 uniform vec3 u_sh[9];
 
 layout(std140) uniform LampData { vec4 u_lamp[4096]; };    // position, reach; colour, falloff;
@@ -602,9 +599,9 @@ vec3 game_env(vec3 r) {
 // functions_pbr_lighting.fxh D_GGX / Vis_Schlick / Fresnel_Schlick_Spherical
 // (identical in Anno 1800 and Anno 117).
 float engine_d_ggx(float ndh, float roughness) {
-    roughness = max(0.01, roughness);
+    roughness = max(SURFACE_ROUGH_LEAST, roughness);
     float alpha = roughness * roughness;
-    float tmp = alpha / max(0.00000001, ndh * ndh * (alpha * alpha - 1.0) + 1.0);
+    float tmp = alpha / max(SURFACE_SPREAD_LEAST, ndh * ndh * (alpha * alpha - 1.0) + 1.0);
     return tmp * tmp * (1.0 / M_PI);
 }
 
@@ -615,19 +612,19 @@ float engine_g1(float ndw, float k) {
 float engine_vis_schlick(float ndl, float ndv, float roughness) {
     float k = roughness + 1.0;
     k = k * k;
-    k /= 8.0;
+    k /= SURFACE_HIDDEN_PART;
     return engine_g1(ndl, k) * engine_g1(ndv, k);
 }
 
 vec3 engine_fresnel_schlick_spherical(float cos_t, vec3 f0) {
-    float sphg = pow(2.0, (-5.55473 * cos_t - 6.98316) * cos_t);
+    float sphg = pow(2.0, (-SURFACE_EDGE_ONE * cos_t - SURFACE_EDGE_TWO) * cos_t);
     return f0 + (vec3(1.0) - f0) * sphg;
 }
 
 // functions_light.fxh: 1800 GetLightRangeIntensity, 117 GetPointLightAttenuation.
 float engine_light_attenuation(float range, float falloff, float dist) {
     if (u_anno_mode == 1) {
-        float radius = max(0.1, 0.001 * range);
+        float radius = max(SURFACE_LAMP_LEAST, SURFACE_LAMP_PART * range);
         float r2 = radius * radius;
         float d2 = dist * dist;
         float intensity = 2.0 / (r2 + d2 + dist * sqrt(d2 + r2));
@@ -656,8 +653,8 @@ float g_hair_gloss;
 
 // D_GGX_Anisotropic: with the game's own formula, without Pi as there.
 float hair_spread(float ndh, float tdh, float bdh, float along, float across) {
-    float at2 = max(0.01, along * along);
-    float ab2 = max(0.01, across * across);
+    float at2 = max(SURFACE_HAIR_LEAST, along * along);
+    float ab2 = max(SURFACE_HAIR_LEAST, across * across);
     float d = tdh * tdh / (at2 * at2) + bdh * bdh / (ab2 * ab2) + ndh * ndh;
     return 1.0 / (at2 * ab2 * d * d);
 }
@@ -673,8 +670,8 @@ float hair_seen(vec3 to_light, vec3 to_eye, float along, float across) {
 // GetAnalyticalSpecularGGXAnisotropic. *frame*: along the strand, across it, the normal.
 vec3 hair_shine(mat3 frame, vec3 v, vec3 l, vec3 radiance, vec3 color, float roughness, float phase) {
     float turned = u_hair.x;
-    float along = max(roughness * (1.0 + turned), 0.001);
-    float across = max(roughness * (1.0 - turned), 0.001);
+    float along = max(roughness * (1.0 + turned), SURFACE_HAIR_ROUGH_LEAST);
+    float across = max(roughness * (1.0 - turned), SURFACE_HAIR_ROUGH_LEAST);
     vec3 h = normalize(v + l);
     vec3 half_way = h * frame; // its share along each of the three
     vec3 eye = v * frame;
@@ -683,7 +680,7 @@ vec3 hair_shine(mat3 frame, vec3 v, vec3 l, vec3 radiance, vec3 color, float rou
     float b = clamp(half_way.y + (turned >= 0.0 ? phase : 0.0), -1.0, 1.0);
     float d = hair_spread(clamp(half_way.z, 0.0, 1.0), t, b, along, across);
     float seen = hair_seen(light, eye, along, across);
-    vec3 f = engine_fresnel_schlick_spherical(max(0.0001, dot(v, h)), color);
+    vec3 f = engine_fresnel_schlick_spherical(max(SURFACE_FACING_LEAST, dot(v, h)), color);
     return f * radiance * ((M_PI / 4.0) * d * seen * light.z);
 }
 
@@ -710,10 +707,10 @@ vec3 engine_analytical_lighting(vec3 n, vec3 l, vec3 v, vec3 radiance,
                                 vec3 diffuse_color, vec3 specular_color,
                                 float ao, float roughness, bool is_117) {
     vec3 h = normalize(v + l);
-    float vdot_h = max(0.0001, dot(v, h));
-    float ndot_v = max(0.0001, dot(n, v));
-    float ndot_l_spec = max(0.0001, dot(n, l));
-    float ndot_h = max(0.0001, dot(n, h));
+    float vdot_h = max(SURFACE_FACING_LEAST, dot(v, h));
+    float ndot_v = max(SURFACE_FACING_LEAST, dot(n, v));
+    float ndot_l_spec = max(SURFACE_FACING_LEAST, dot(n, l));
+    float ndot_h = max(SURFACE_FACING_LEAST, dot(n, h));
     float d = engine_d_ggx(ndot_h, roughness);
     float vis = engine_vis_schlick(ndot_l_spec, ndot_v, roughness);
     vec3 f = engine_fresnel_schlick_spherical(vdot_h, specular_color);
@@ -733,16 +730,16 @@ vec3 engine_analytical_lighting(vec3 n, vec3 l, vec3 v, vec3 radiance,
 
 vec3 fresnel_schlick_roughness(float cos_t, vec3 f0, float roughness) {
     return f0 + (max(vec3(1.0 - roughness), f0) - f0)
-              * pow(clamp(1.0 - cos_t, 0.0, 1.0), 5.0);
+              * pow(clamp(1.0 - cos_t, 0.0, 1.0), SURFACE_SHINE_POWER);
 }
 
 vec3 engine_specular_ggx(vec3 n, vec3 l, vec3 v, vec3 radiance,
                          vec3 specular_color, float roughness) {
     vec3 h = normalize(v + l);
-    float vdot_h = max(0.0001, dot(v, h));
-    float ndot_v = max(0.0001, dot(n, v));
-    float ndot_l = max(0.0001, dot(n, l));
-    float ndot_h = max(0.0001, dot(n, h));
+    float vdot_h = max(SURFACE_FACING_LEAST, dot(v, h));
+    float ndot_v = max(SURFACE_FACING_LEAST, dot(n, v));
+    float ndot_l = max(SURFACE_FACING_LEAST, dot(n, l));
+    float ndot_h = max(SURFACE_FACING_LEAST, dot(n, h));
     float d = engine_d_ggx(ndot_h, roughness);
     float vis = engine_vis_schlick(ndot_l, ndot_v, roughness);
     vec3 f = engine_fresnel_schlick_spherical(vdot_h, specular_color);
@@ -1029,44 +1026,6 @@ vec3 agx_tonemap_srgb(vec3 val) {
     val = agx_default_contrast(val);
     val = clamp(agx_mat_inv * val, 0.0, 1.0);
     return val;
-}
-
-// tonemap.fxh FixLows (both SDR paths): channels under cTonemapLowEdge are
-// lifted, v^p x edge^(1-p).
-uniform vec2 u_tm_lows;         // globals.xml TonemapLowEdge, TonemapLowPower
-vec3 anno117_fix_lows(vec3 v) {
-    float edge = u_tm_lows.x, power = u_tm_lows.y;
-    vec3 lifted = pow(max(v, vec3(0.0)), vec3(power)) * pow(edge, 1.0 - power);
-    return mix(v, lifted, vec3(lessThan(v, vec3(edge))));
-}
-
-// functions.fxh ExactLinearToGamma (sRGB transfer): composite.fx psComposite
-// encodes the Tonemap() output with it, not with 1/2.2.
-vec3 exact_linear_to_gamma(vec3 x) {
-    vec3 low = x * 12.92;
-    vec3 high = 1.055 * pow(max(x, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
-    return mix(low, high, step(vec3(0.0031308), x));
-}
-
-// Anno 117 tonemap.fxh Tonemap(): colour x cExposure -> max(0) -> FixLows ->
-// ApproxACES (x0.6, Narkowicz curve), then composite.fx ExactLinearToGamma.
-vec3 anno117_tonemap(vec3 c) {
-    vec3 v = anno117_fix_lows(max(c * u_exposure, vec3(0.0))) * 0.6;
-    vec3 t = clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), 0.0, 1.0);
-    return exact_linear_to_gamma(t);
-}
-
-// Anno 1800 posteffect_aa_bloom.fx: LinearToGamma -> x cExposure -> ToneMappingLite,
-// per channel (TONE_MAPPING_LITE_PER_CHANNEL is defined there, line 34).
-vec3 anno1800_tonemap(vec3 c) {
-    vec3 color = pow(max(c, vec3(0.0)), vec3(1.0 / 2.2)) * u_exposure;
-    float o = u_tm_max;
-    float w = max(u_tm_white, o + 0.001);
-    float p = -(w * (o - 1.0) - (o * o) + o) / (w - 1.0);
-    vec3 over = max(color - o, vec3(0.0));
-    vec3 curved = p * over / (over + p) + o;
-    color = mix(color, curved, vec3(greaterThan(color, vec3(o))));
-    return clamp(color, 0.0, 1.0);
 }
 
 #ifdef GROUND
@@ -1605,11 +1564,10 @@ vec4 planned(vec3 lit, vec4 tex, vec3 wall) {
     return vec4(color, alpha);
 }
 
-// What the picture shows of that light: the curve of the game, or ours.
+// What the picture shows of that light where no pass comes after this one: our curve. The curves of the games stand in
+// the text of the last pass, read from the games (render/src/curves.rs).
 vec3 displayed(vec3 light) {
-    return u_game_light == 1 ? anno117_tonemap(light)
-         : u_game_light == 2 ? anno1800_tonemap(light)
-         : agx_tonemap_srgb(light);
+    return agx_tonemap_srgb(light);
 }
 
 #ifdef PLANET
@@ -2707,8 +2665,7 @@ void drawn() {
     // What shines is not dimmed by the alpha, but the card multiplies all of it.
     vec3 film_light = film.rgb * u_factor.rgb * (u_film_change.x < 0.0 ? 1.0 : u_glow_brightness)
                     + film_glow / max(alpha, 0.0001);
-    if (u_linear_out == 0) film_light = u_game_light == 1 ? anno117_tonemap(film_light)
-        : u_game_light == 2 ? anno1800_tonemap(film_light) : agx_tonemap_srgb(film_light);
+    if (u_linear_out == 0) film_light = displayed(film_light);
     frag = vec4(film_light, alpha);
     return;
 #endif
@@ -2836,8 +2793,7 @@ void drawn() {
                 // 117: specOcclusion = lerp(SO, ao, roughness);
                 // Fresnel_Schlick_Roughness(nDotV, specColor, roughness).
                 float so = mix(spec_occ, ao, roughness);
-                vec3 fres = f0 + (max(vec3(1.0 - roughness), f0) - f0)
-                          * pow(clamp(1.0 - ndv, 0.0, 1.0), 5.0);
+                vec3 fres = fresnel_schlick_roughness(ndv, f0, roughness);
                 vec3 mirrored = spec_cube * so;
                 if (u_has_wall_mirror == 1 && u_kind == 0 && u_plan.x < 0.5) {     // SampleSpecular
                     vec2 size = vec2(textureSize(u_ssao, 0));
@@ -2863,8 +2819,7 @@ void drawn() {
                 reflections = sky_r * glass_env_factor;
             } else if (is_117) {
                 float so = mix(spec_occ, ao, roughness);
-                vec3 fres = f0 + (max(vec3(1.0 - roughness), f0) - f0)
-                          * pow(clamp(1.0 - ndv, 0.0, 1.0), 5.0);
+                vec3 fres = fresnel_schlick_roughness(ndv, f0, roughness);
                 reflections = sky_r * so * (fres * env_a + env_b);
             } else {
                 reflections = sky_r * (f0 * u_lgt_ambient * spec_occ * env_a + env_b);
@@ -2928,10 +2883,7 @@ void drawn() {
 #endif
     if (u_plan.x > 0.5) {
         frag = planned(linear_lit, tex, wn);
-        if (u_linear_out != 1) {
-            frag.rgb = u_game_light == 1 ? anno117_tonemap(frag.rgb)
-                     : u_game_light == 2 ? anno1800_tonemap(frag.rgb) : agx_tonemap_srgb(frag.rgb);
-        }
+        if (u_linear_out != 1) frag.rgb = displayed(frag.rgb);
         frag.rgb *= frag.a;
         return;
     }

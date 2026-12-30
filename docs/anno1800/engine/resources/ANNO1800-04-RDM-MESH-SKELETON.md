@@ -1005,7 +1005,7 @@ Materials by name: `FUN_141ca9ff0` @ `0x141ca9ff0` (corpus `renderer.c` line 101
 ### 10.4 Textures
 
 Material fields hold authoring `.psd`/`.png` paths: `cModelDiffTex` / `cPropDiffuseTex` diffuse, `cModelNormalTex` /
-`cPropNormalTex` normal, `cModelMetallicTex` metallic/gloss, `cSeparateAOTex` AO, `cModelSpecOcclusionTex` spec
+`cPropNormalTex` normal, `cModelMetallicTex` metallic/gloss, `cSeparateAOTex` AO **[Job 187, WRONG 2026-12-29: 1800 `cModelMetallicTex` is R metallic, A AO (`functions_pbr.fxh:94-99`); gloss is `cModelNormalTex` A (`model_materials.fxh:74`; `model_common.fxh:438`); same channel split in 117 (`functions_pbr.fxh:206-211`); see "Job 187".]**, `cModelSpecOcclusionTex` spec
 occlusion, `cPropTintTex` tint mask, `cPropTerrainDiffuseTex` / `cPropTerrainNormalTex` terrain blend. Rule
 (`PropModels.ResolveTexture`): strip the extension, append `_0.dds` (e.g. `data/graphics/props/shared_textures/
 prop_atlas_4k_diff.psd` → `prop_atlas_4k_diff_0.dds`); never looks past level 0, unlike the terrain chain
