@@ -9,6 +9,8 @@ use crate::mod_check::Checked;
 use crate::neighbours::among;
 use crate::regions::Regions;
 use crate::style::{Compared, Odd, Sheets, compared};
+use crate::style_looks::{Looks, MEASURES, Painted, Unpack};
+use crate::style_shape::{self, Among, Shaped, Shapes};
 
 /// With so many of the game's buildings, of any kind, one is compared: the nearest. Our own choice.
 const COMPARED: usize = 120;
@@ -131,13 +133,86 @@ fn sorted(own: &Compared, mut report: Report) -> Report {
     report
 }
 
+/// The pictures of a mod in words.
+fn painted(all: &[Painted], report: &mut Report) {
+    /// What to do with too little and with too much of each of `MEASURES`.
+    const ADVICE: [[&str; 2]; 3] = [
+        ["Make it brighter", "Make it darker"],
+        ["Give it more contrast", "Give it less contrast"],
+        ["Give it stronger colours", "Give it weaker colours"],
+    ];
+    for own in all {
+        let file = named(std::slice::from_ref(&own.file));
+        let mut fits = Vec::new();
+        for ((name, advice), one) in MEASURES.iter().zip(ADVICE).zip(&own.measures) {
+            let [least, middle, most] = one.kin;
+            let says = format!("{name} {:.0} (theirs {least:.0} to {most:.0})", one.own);
+            if !one.is_outside() {
+                fits.push(says);
+                continue;
+            }
+            let weak = if one.alarms * 100 > own.of * WEAK { ", a weak sign" } else { "" };
+            report.stands_out.push(format!(
+                "{file}: {name} {:.1}, theirs {least:.1} to {most:.1}, the middle {middle:.1}. {}. \
+                 The nearest of the game, to use or to compare: {}. ({} of {} \
+                 pictures of the game stand out like this, too{weak}.)",
+                one.own,
+                advice[usize::from(one.own > most)],
+                own.nearest,
+                one.alarms,
+                own.of
+            ));
+        }
+        if !fits.is_empty() {
+            let fits = fits.join(", ");
+            report.fits.push(format!("{file}: {fits}; most like it in the game: {}", own.nearest));
+        }
+    }
+}
+
+/// The form of a mod in words.
+fn shaped(own: &Shaped, report: &mut Report) {
+    let round = |own: f64| if own < 10.0 { format!("{own:.2}") } else { format!("{own:.0}") };
+    let mut tells = |what: &str, one: &Among, advice: [&str; 2]| {
+        let [least, middle, most] = one.usual.map(round);
+        let says = format!("{what}: {} (usual {least} to {most})", round(one.own));
+        match one.is_more() {
+            None => report.fits.push(says),
+            Some(is_more) => report.stands_out.push(format!(
+                "{says}, {} than {} of {} of the game's, the middle is {middle}. {}.",
+                if is_more { "more" } else { "less" },
+                if is_more { one.less } else { one.more },
+                one.of,
+                advice[usize::from(is_more)]
+            )),
+        }
+    };
+    for (at, one) in &own.measures {
+        let (what, advice) = style_shape::MEASURES[*at];
+        tells(what, one, advice);
+    }
+    for (file, one) in &own.pixels {
+        let what = format!("{}: pixels on a tile of surface", named(std::slice::from_ref(file)));
+        tells(
+            &what,
+            one,
+            [
+                "It looks blurred beside the game's: use a larger picture or repeat it more often",
+                "It is sharper than the game's: use a smaller picture or repeat it less often",
+            ],
+        );
+    }
+}
+
 /// Each whole object of the mods that lie over *game*, compared with the game's own buildings.
-/// *checked*: what `mod_check` said of the same mods.
-pub fn reports(game: &Game, checked: &Checked) -> Result<Vec<Report>, String> {
+/// *checked*: what `mod_check` said of the same mods. *unpack*: how a picture is read.
+pub fn reports(game: &Game, checked: &Checked, unpack: Unpack) -> Result<Vec<Report>, String> {
     let catalogue = Catalogue::read(game)?;
     let (regions, _) = Regions::open(game)?;
     let of = |own: i64| regions.of(own).into_iter().map(String::from).collect::<Vec<_>>();
     let mut sheets = Sheets::default();
+    let mut looks = Looks::new(unpack);
+    let mut shapes = Shapes::default();
     let mut found = Vec::new();
     for cfg in &checked.wholes {
         let near = |is_kind| among(game, &catalogue, &of, cfg, COMPARED, is_kind);
@@ -166,13 +241,33 @@ pub fn reports(game: &Game, checked: &Checked) -> Result<Vec<Report>, String> {
         if let Some(first) = kind.first().or(all.first()) {
             report.about.push(format!("the nearest: {}: {}", first.name, first.why));
         }
-        found.push(sorted(&own, report));
+        let mut report = sorted(&own, report);
+        let its = sheets.colours(std::slice::from_ref(cfg), true, game);
+        let games = sheets.colours(&names(&all), false, game);
+        let judged = looks.judged(&its, &games, game);
+        if !judged.is_empty() {
+            report.about.push(
+                "each picture of colours is compared with the 40 of these buildings that are most \
+                 like it in hue and pattern, by numbers from 0 to 100"
+                    .into(),
+            );
+        }
+        painted(&judged, &mut report);
+        if let Some(own) = shapes.judged(cfg, &names(&all), game) {
+            report.about.push(
+                "its form is measured as it stands, with the pieces of the game on it: usual is \
+                 what 90 of 100 of these buildings have"
+                    .into(),
+            );
+            shaped(&own, &mut report);
+        }
+        found.push(report);
     }
     Ok(found)
 }
 
 /// The whole answer: what holds for the mod as one, and then each object.
-pub fn lines(game: &Game, checked: &Checked) -> Result<Vec<String>, String> {
+pub fn lines(game: &Game, checked: &Checked, unpack: Unpack) -> Result<Vec<String>, String> {
     let mut lines = Vec::new();
     let missing: BTreeSet<String> = checked
         .missing
@@ -186,13 +281,12 @@ pub fn lines(game: &Game, checked: &Checked) -> Result<Vec<String>, String> {
         lines.extend(missing.into_iter().map(|own| format!("    {own}")));
         lines.push(String::new());
     }
-    for own in reports(game, checked)? {
+    for own in reports(game, checked, unpack)? {
         lines.extend(own.lines());
         lines.push(String::new());
     }
     lines.push(
-        "Not measured: colours, brightness, sharpness of the pictures, triangles, height, the \
-         pitch of roofs, meshes beyond the ground they take, and points that people need. No \
+        "Not measured: how rough and how shiny a surface is, and points that people need. No \
          program can measure the design itself or taste."
             .into(),
     );
@@ -215,6 +309,24 @@ mod tests {
             usual: "BC7".into(),
             alarms: 20,
         }
+    }
+
+    #[test]
+    fn a_form_is_told_in_words() {
+        let one = |own| Among { own, less: 98, more: 1, of: 99, usual: [1.0, 4.0, 12.5] };
+        let own = Shaped {
+            measures: vec![(3, one(20.0)), (5, one(5.0))],
+            pixels: vec![("a/b.dds".into(), one(0.5))],
+        };
+        let mut report = Report::default();
+        shaped(&own, &mut report);
+        assert_eq!(report.fits, ["slope of its roofs in degrees: 5.00 (usual 1.00 to 12)"]);
+        assert!(report.stands_out[0].contains("20 (usual 1.00 to 12), more than 98 of 99"));
+        assert!(report.stands_out[0].ends_with("the middle is 4.00. Make it lower."));
+        assert!(
+            report.stands_out[1].starts_with("b.dds: pixels")
+                && report.stands_out[1].contains("blurred")
+        );
     }
 
     #[test]
@@ -241,20 +353,5 @@ mod tests {
             sorted(&Compared { glowing: 9, kind: 9, ..Compared::default() }, Report::default());
         assert!(unit.stands_out.is_empty() && unit.about[0].contains("no ground"));
         assert!(own.lines().contains(&"  WILL NOT WORK: 1".to_string()));
-    }
-
-    #[test]
-    #[ignore = "needs the games, and mods in ANNO_STYLE_1800 and ANNO_STYLE_117"]
-    fn mods_are_told_what_differs() {
-        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
-            let which = if folder.contains("117") { "ANNO_STYLE_117" } else { "ANNO_STYLE_1800" };
-            for with in std::env::var(which).unwrap().split(';') {
-                let folder = std::path::Path::new(folder);
-                let game = Game::open_with(folder, &[with.into()]).unwrap();
-                let start = std::time::Instant::now();
-                let lines = lines(&game, &crate::mod_check::checked(&game)).unwrap();
-                println!("== {} ms\n{}", start.elapsed().as_millis(), lines.join("\n"));
-            }
-        }
     }
 }

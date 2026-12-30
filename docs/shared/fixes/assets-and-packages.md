@@ -1403,7 +1403,7 @@ buildings of the game's list that take ground (`BuildBlocker`), never those of a
 - **Compared with** the 120 nearest buildings of the same region (`neighbours::among`); states and light at night with those of the
   same kind. People, vehicles and props take no ground (no `BuildBlocker` in an .ifo): states and light are not asked of them.
 - **Judged** are the mod's own files only. The game's pieces that it borrows are as they are; both numbers are told.
-- **Measured** so far, for each shader of its own: whether a material names a picture for colour, normals and metal; the format of
+- **Measured** of the files, for each shader of its own: whether a material names a picture for colour, normals and metal; the format of
   each of these pictures; whether the smaller sizes are all there; what a vertex of a mesh has; whether a mesh has simpler ones for
   afar. A picture or a mesh counts once, however many materials use it.
 - **The rule**: a value has the share `count / all` in the mod. With `as_much` of `of` buildings having at least the same share of it, it
@@ -1417,8 +1417,34 @@ buildings of the game's list that take ground (`BuildBlocker`), never those of a
 - The winery of a modder (Anno 117, 45 of 75 .cfg its own): nothing of its form stands out; seven files are nowhere. Its 32 meshes have
   one level each, which 15 of 120 buildings of the game have as well: seldom, and no fault. The Community Bugfixes for Anno
   1800: three flags whose mesh is nowhere, and three pictures that are there as .png only.
-- NOT measured yet: colours, brightness, sharpness, triangles, height, the pitch of roofs, meshes beyond their ground, and points that
-  people need. The report says so. What the roughness is made of is not read in the shaders yet.
+- NOT measured: roughness and shine (which channel holds them is not read in the shaders yet), and points that people need. The
+  report says so.
+
+**Pictures of colours (`style_looks.rs`, F53, piece 3).** Each picture of the mod, also of a decal, beside those of the 120 buildings that the
+same shader draws, all looked at with at most 128 pixels a side. A stored colour becomes CIE L\*a\*b\* (sRGB, white D65).
+
+- Numbers: brightness = mean of L\*; contrast = standard deviation of L\*; strength of colour = mean of `sqrt(a*^2 + b*^2)`.
+- Kin: the 40 pictures with the least sum of squared differences in (1) the shares of eight hues and of grey, and (2) the shares of
+  the variance of L\* that vanish with each of five halvings of the picture (how fine the pattern is). The three numbers are not
+  part of it, else a bright wall would only be compared with bright ones.
+- Stands out: a number outside of all 40. Of the game's own 793 pictures 41 do so in brightness, 5 of 100.
+- "The nearest of the game" is the one with the least difference in all of it. It can show something else: for the grapes of the winery
+  it names a cloth, for its wine leaves the leaves of the game's own vines, for its ground the ground of a timber yard.
+
+**Form (`style_shape.rs`, F53, piece 3).** The whole object as it stands (`parts::whole`, no people), with the game's pieces on it.
+
+- For each tile of ground: triangles, and draws (groups of the meshes). Megabytes: the sizes of the files of all its pictures. Height: the highest
+  corner. Reach: the farthest corner beyond the rectangle around its tiles.
+- Slope of the roofs: the middle, by area, of the angles of all faces that look up, are between 10 and 70 degrees steep and lie above
+  a quarter of the height.
+- Pixels on a tile of surface, for each picture: `sqrt(width x height x area in the picture / area in tiles)`, summed over all triangles with
+  it. Materials with
+  `cEnableWorldSpaceTiling` are left out: their picture is not laid by the mesh.
+- Usual is what 90 of 100 of the buildings have (the pictures: of all their pictures). So up to 10 of 100 of the game's own stand out
+  in each number, by the way it is made.
+- The winery: its wall has 252 pixels on a tile, its juice 266 and its jars 214, where the middle of the game is 698: blurred. Triangles, height
+  and slopes are usual. Anno 1800: the slope of one factory (22 degrees, usual 23 to 50) and a cinnamon tree that is sharper than usual.
+- 51 seconds for the 14 objects of one mod, 25 for the four wineries, each building of the game being read once.
 
 ### The first folder of a modder: a large winery for Anno 117
 

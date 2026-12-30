@@ -1,5 +1,5 @@
-//! How what a modder made differs from the game's own buildings: what no building of the game has at
-//! all, or hardly any. Everything here is measured in the files of the game that is open; the
+//! How what a modder made differs from the game's own buildings: what no building of the game has
+//! at all, or hardly any. Everything here is measured in the files of the game that is open; the
 //! viewer has no opinion of its own.
 //!
 //! A `Trait` is something that a file or an object has, as "picture of diffuse in x.fx", and its
@@ -37,6 +37,8 @@ type Counts = BTreeMap<String, BTreeMap<String, usize>>;
 /// that it names.
 #[derive(Default)]
 struct Sheet {
+    /// The pictures of colours, each with the shader that draws it.
+    colours: Vec<(String, String)>,
     traits: Vec<(String, String, String)>,
     names: Vec<String>,
     states: BTreeSet<i64>,
@@ -176,6 +178,9 @@ fn of_material(
         let says = if is_named { "names a picture" } else { "names none" };
         into.traits.push((format!("{role} of a material with {effect}"), says.into(), cfg.into()));
         let Some(file) = file else { continue };
+        if role == "colour" {
+            into.colours.push((effect.clone(), file.clone()));
+        }
         let Some((format, sizes)) =
             once(&heads.pictures, file, || picture(&game.bytes(file).ok()?))
         else {
@@ -218,6 +223,12 @@ fn sheet(cfg: &str, game: &Game, heads: &Heads) -> Option<Sheet> {
                 found.traits.push((format!("vertices of a mesh for {effect}"), own, mesh.clone()));
             }
         }
+    }
+    for entry in root.entries("decals", "DECAL") {
+        let Some(own) = material::of_decal(entry, cfg, game) else { continue };
+        let list = entry.find("materials").into_iter().flat_map(|own| &own.children);
+        let node = list.into_iter().find(|own| own.name == "config").unwrap_or(entry);
+        of_material(&own, node, (game, heads), &mut found, cfg);
     }
     let files = root.entries("files", "FILE").map(|own| resolved(cfg, own.value("filename")));
     found.names =
@@ -282,6 +293,22 @@ impl Sheets {
             );
             self.read.extend(found);
         }
+    }
+
+    /// The pictures of colours of these objects, each with its shader: only those of a mod, or
+    /// only those of the game.
+    pub fn colours(
+        &mut self,
+        all: &[String],
+        is_mods: bool,
+        game: &Game,
+    ) -> BTreeSet<(String, String)> {
+        let mut found = BTreeSet::new();
+        for own in all.iter().flat_map(|own| self.object(own, game)) {
+            let its = own.1.colours.iter().filter(|own| game.is_modded(&own.1) == is_mods);
+            found.extend(its.cloned());
+        }
+        found
     }
 
     /// The object *cfg*: all .cfg files that it is made of.

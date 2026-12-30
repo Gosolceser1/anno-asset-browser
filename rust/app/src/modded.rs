@@ -6,7 +6,8 @@ use anno_files::game::Game;
 use anno_files::mod_check::{self, Checked};
 use anno_files::mods;
 use anno_files::mods_on::{self, Installed};
-use anno_files::style_report;
+use anno_files::{style_looks, style_report};
+use anno_render::unpacked::Pixels;
 
 use crate::window::say;
 
@@ -136,7 +137,11 @@ pub fn check(game: &Game, with: &Path) -> Result<Vec<String>, String> {
 pub fn style(game: &Game, with: &Path) -> Result<Vec<String>, String> {
     let with = std::path::absolute(with).map_err(|why| format!("{}: {why}", with.display()))?;
     let game = Game::open_with(&game.folder, &[with])?;
-    style_report::lines(&game, &mod_check::checked(&game))
+    let unpack = |file: &[u8]| {
+        let own = Pixels::read(file, style_looks::SIDE)?;
+        Some((own.across, own.own))
+    };
+    style_report::lines(&game, &mod_check::checked(&game), &unpack)
 }
 
 /// What `check` found as lines: each kind with its number, then by name.
