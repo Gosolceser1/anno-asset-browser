@@ -77,7 +77,7 @@ use crate::noises::{By, Moment};
 use crate::opening_times;
 use crate::pieces::Pieces;
 use crate::places::{self, Table};
-use crate::planned::Plans;
+use crate::planned::{Held, Plans};
 use crate::slicing::{self, Shape};
 use crate::smoke::{Around, Smoke};
 use crate::stills::Stills;
@@ -867,6 +867,18 @@ impl Shown {
             ways: None,
         };
         self.plans.begin(name, now, ends, solid, self.unlined.clone())
+    }
+
+    /// It is the building that one holds, between those corners when it is at home. None: the look of
+    /// its plan is not known.
+    pub fn holds(&mut self, own: Held, ends: [[f64; 3]; 2]) -> Option<()> {
+        let (living, renderer, lived) = (&self.living, &self.renderer, self.lived);
+        let solid = || Solid {
+            walls: renderer.walls(),
+            bones: living.as_ref().map(|own| own.bones(lived)).unwrap_or_default(),
+            ways: None,
+        };
+        self.plans.holds(own, ends, solid, self.unlined.clone())
     }
 
     /// What of it is heard, and what of that comes now (`noises::tells`).

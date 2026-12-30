@@ -21,7 +21,8 @@ use anno_files::material::{Alpha, Dye, Material, Thin};
 use anno_files::mesh_levels::LEVELS;
 use anno_files::mirror_rules::{self, MirrorRules};
 use anno_files::model_number;
-use anno_files::parts::{Around, Kind, Part, Parts, Wish, together, whole};
+use anno_files::parts::{Around, Kind, Part, Parts, Wish, together, walkers, whole};
+use anno_files::people::Actor;
 use anno_files::probes::Standing;
 use anno_files::rdm::{self, Mesh};
 use anno_files::samples::Samples;
@@ -131,6 +132,8 @@ pub struct Model {
     pub folder: Option<PathBuf>,
     /// The ground that it takes, for the grid.
     pub plot: Vec<Outline>,
+    /// The carts of a production chain that the film camera can go with.
+    pub tour: Option<anno_effects::chain_ride::Ride>,
     /// The ground that it works on, for the grid; empty: none, or nobody asked for it (`areas`).
     pub area: ground::Area,
     /// Its radius in tiles, as the asset says it.
@@ -265,6 +268,15 @@ fn gathered(name: &str, opening: &Opening, place: Place, game: &Game) -> Parts {
         ..Around::default()
     };
     whole(ruin.as_ref().map_or(name, |own| &own.file), &around, &wish, game)
+}
+
+/// Those who *go* between the objects of a scene, each on its own way.
+fn sent(name: &str, opening: &Opening, goes: &[(Actor, Place)], game: &Game) -> Parts {
+    let dice = Dice::of(name);
+    let random = &|| dice.roll();
+    let play = Play { preferred: opening.names.preferred(), ..Play::default() };
+    let wish = Wish { play, variant: 0, ground: opening.picks.height(), random };
+    walkers(goes, &wish, game)
 }
 
 fn told_still(why: &&str) {
@@ -474,15 +486,21 @@ impl Model {
     /// The .rdm or .cfg *name* of the *game*, in the light of a studio.
     /// *opening*: what it plays at first and who is at it.
     pub fn of(game: &Game, name: &str, opening: &Opening) -> Result<Self, String> {
-        Self::made(game, name, opening, &[])
+        Self::made(game, name, opening, &[], &[])
     }
 
     /// These objects of the *game*, each as it appears of itself and where it stands. What all of
     /// them play together cannot be chosen.
-    pub fn of_scene(game: &Game, all: &[(Stand, Opening)], picks: Picks) -> Result<Self, String> {
+    pub fn of_scene(
+        game: &Game,
+        all: &[(Stand, Opening)],
+        goes: &[(Actor, Place)],
+        picks: Picks,
+    ) -> Result<Self, String> {
         opening_times::starts();
         let picks = Picks { level: picks.level, ..Picks::default() };
-        let mut own = Self::made(game, SCENE, &Opening { picks, ..Opening::default() }, all)?;
+        let opening = Opening { picks, ..Opening::default() };
+        let mut own = Self::made(game, SCENE, &opening, all, goes)?;
         (own.plays.sequences, own.plays.models) = Default::default();
         own.plays.stands = Arc::new(all.iter().map(|own| own.0.clone()).collect());
         Ok(own)
@@ -553,6 +571,7 @@ impl Model {
             which: Some(game.which),
             folder: Some(game.folder.clone()),
             plot: Vec::new(),
+            tour: None,
             area: ground::Area::default(),
             reach: None,
             grid: None,
@@ -608,6 +627,7 @@ impl Model {
         name: &str,
         opening: &Opening,
         scene: &[(Stand, Opening)],
+        goes: &[(Actor, Place)],
     ) -> Result<Self, String> {
         opening_times::took("before the parts");
         steps::goes(Step::Finds, 0, 0);
@@ -622,9 +642,13 @@ impl Model {
         if name.to_lowercase().ends_with(".cfg") {
             let parts = match scene {
                 [] => gathered(name, opening, Place::default(), game),
-                all => together(
-                    all.iter().map(|(at, own)| gathered(&at.cfg, own, at.place(), game)).collect(),
-                ),
+                all => {
+                    let one =
+                        |(at, own): &(Stand, Opening)| gathered(&at.cfg, own, at.place(), game);
+                    // Those who go between the objects come last: the number of an object stays.
+                    let last = (!goes.is_empty()).then(|| sent(name, opening, goes, game));
+                    together(all.iter().map(one).chain(last).collect())
+                }
             };
             let own = parts.all.iter().flat_map(|own| own.materials.iter());
             let more = parts.all.iter().flat_map(|own| &own.covers).flat_map(|own| &own.more);

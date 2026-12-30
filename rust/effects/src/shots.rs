@@ -52,6 +52,8 @@ pub struct Shot {
     pub through: bool,
     /// It stands beside a gun far away and flies behind its first shell (shell_ride.rs).
     pub rides: bool,
+    /// It goes with the carts of a production chain (chain_ride.rs).
+    pub tours: bool,
     /// It flies into a building that is open from above (inside.rs).
     pub inside: bool,
     /// The seconds until it is where it begins,
@@ -111,6 +113,7 @@ const fn shot(begins: Rig, ends: Rig) -> Shot {
         seconds: 15.0,
         through: false,
         rides: false,
+        tours: false,
         inside: false,
         comes: 2.0,
         early: 0.6, // that begins still
@@ -330,7 +333,7 @@ pub const HOLOGRAMS: [(&str, Shot); 8] = [
 ];
 
 /// Those of the Show menu.
-pub const ALONE: [(&str, Shot); 8] = [
+pub const ALONE: [(&str, Shot); 9] = [
     (
         "Into it and through it",
         Shot { inside: true, ..shot(rig(0.0, 0.45, 0.0, 0.0, 0.0), rig(0.0, 0.45, 0.0, 0.0, 0.0)) },
@@ -360,4 +363,8 @@ pub const ALONE: [(&str, Shot); 8] = [
         Shot { square: true, ..shot(rig(0.0, 0.8, -0.25, 0.0, 0.0), rig(0.0, 0.8, 0.0, 0.0, 0.0)) },
     ),
     ("Past it, sideways", shot(rig(-0.1, 0.9, -0.15, 0.0, -0.16), rig(0.1, 0.9, -0.15, 0.0, 0.16))),
+    (
+        "With the carts, from the first to the last",
+        Shot { tours: true, ..shot(rig(0.0, 0.0, 0.0, 0.0, 0.0), rig(0.0, 0.0, 0.0, 0.0, 0.0)) },
+    ),
 ];

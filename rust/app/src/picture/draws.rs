@@ -125,6 +125,7 @@ impl Scene {
         let casts = flying.into_iter().chain(above).collect();
         // Shadows that wander with the camera would spoil a show or a film.
         self.model.shine(&projection, &view, size, casts, |step| mark(&mut self.trace, step))?;
+        self.shines_hand((&projection, &view), size)?;
         mark(&mut self.trace, "model");
         let floor = self.floor(&projection, &view, size);
         let height = self.level();
@@ -135,6 +136,7 @@ impl Scene {
             let rest = self.model.draw(&projection, &view)?;
             self.model.draw_through(rest, &projection, &view, nothing)?;
             self.model.draw_cut(&projection, &view)?;
+            self.draws_hand(&projection, &view)?;
             self.plain.end(self.model.gl(), into as u32)?;
             self.surrounds(&projection, &view, size)?;
             return self.names.draw(self.model.gl(), size);
@@ -169,6 +171,7 @@ impl Scene {
             let lit = self.model.lit(&projection, &view);
             volcano.draw((&lit, self.model.sun_shadow().as_ref()), &view)?;
         }
+        self.draws_hand(&projection, &view)?;
         if self.wishes.dust {
             mark(&mut self.trace, "pieces of hits");
             if let Some((raises, stuff)) = self.raises.as_ref().zip(self.stuff.as_ref()) {

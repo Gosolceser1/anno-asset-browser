@@ -34,7 +34,10 @@ mod card_facts;
 mod card_test;
 mod carried;
 mod cast;
+mod chain_carts;
 mod chain_scene;
+mod chain_tour;
+mod chain_ways;
 mod check;
 mod choice;
 mod clock;
@@ -166,6 +169,8 @@ mod volcano;
 mod ways_in;
 mod window;
 mod wishes;
+#[allow(dead_code)] // until the trees fall on main
+mod woodcutters;
 
 use std::path::Path;
 use std::path::PathBuf;

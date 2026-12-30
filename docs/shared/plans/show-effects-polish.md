@@ -48,6 +48,10 @@ Sections are in the order they were written; a later one can correct an earlier 
 - [The quay is ground (S8, 2026-12-28; decided by the main chat)](#the-quay-is-ground-s8-2026-12-28-decided-by-the-main-chat)
 - [What is left of a building smokes (S7, 2026-12-28)](#what-is-left-of-a-building-smokes-s7-2026-12-28)
 - [Nothing is a spectator, the new parts (S8, 2026-12-28)](#nothing-is-a-spectator-the-new-parts-s8-2026-12-28)
+- [Every show gives a sign soon after the click (S18, 2026-12-29)](#every-show-gives-a-sign-soon-after-the-click-s18-2026-12-29)
+- [The woodcutter at work (S19, 2026-12-29: what the files carry, and the walks of both games)](#the-woodcutter-at-work-s19-2026-12-29-what-the-files-carry-and-the-walks-of-both-games)
+- [A production chain as a scene and a show (S17, 2026-12-29: findings and plan; steps 1 to 4 built)](#a-production-chain-as-a-scene-and-a-show-s17-2026-12-29-findings-and-plan-steps-1-to-4-built)
+- [The building in hand of the build mode (S20, 2026-12-29)](#the-building-in-hand-of-the-build-mode-s20-2026-12-29)
 
 ## Open issues
 
@@ -1200,7 +1204,74 @@ high pieces were. Smoke of a ruin is no fire of ours: "Burning down" keeps its o
   `sails_of_anno_117_stay_full_in_slow_motion`. `ship_02` of Anno 117: 1.16 to 1.30 m, 1.32 at full speed.
   At 34 s of "Shelled from far away", in the blast, the sails are slacker than at 30 s: probably the air that the blast pushes at them (`air.rs`), NOT proven. At 160 pictures a second the steps are short too, in the games as here: left as it is.
 
-## A production chain as a scene and a show (S17, 2026-12-29: findings and plan; steps 1 and 2 built)
+## Every show gives a sign soon after the click (S18, 2026-12-29)
+
+With the film camera on, a show that takes the object apart waits until the camera stands right, and the FIRST show on an object waits for the whole calm round ("Show 360 first").
+So for seconds nothing happened at the building, and a new user thought the click was lost. Now, while a show waits, the building gives a sign: it trembles once (the top the
+furthest), the picture and the sound tremble with it, its lamps flicker (take-apart shows only), and dust comes out of the walls all around. Then it is calm again. The round, the second at which a
+show begins and the second of its first break are as before. **All of it, with every number, is ours; no game does this** (`effects/src/first_sign.rs`; the dust: `Falls::Trembles` in `dust.rs`).
+
+Seconds after the click, from `--check --ways` (60 pictures a second) on theatre_01 (Anno 117), heavy_06 and residence_tier05_01 (Anno 1800):
+
+| Show | First sign | It begins | The first piece moves |
+|---|---|---|---|
+| The first show on an object, with the round | 0.83 | 32.5 / 14.0 / 14.0 | at once then |
+| All others that put it together (14) | none, needs none | 0.03 | 0.07 |
+| Blown up | 0.33 | 1.68 / 1.43 / 1.43 | 2.20 / 1.93 / 1.78 |
+| Blown up in slow motion | 0.33 | 1.70 / 1.47 / 1.57 | 2.22 / 1.97 / 1.92 |
+| Shaken down by an earthquake | 0.33 | 1.70 / 1.43 / 1.43 | 2.82 / 2.42 / 2.08 |
+| Lifted and slammed by gravity | 0.33 | 1.68 / 1.43 / 1.43 | 2.10 / 1.85 / 1.72 |
+| Collapsing into a heap | 0.33 | 1.68 / 1.43 / 1.43 | 2.42 / 2.17 / 1.95 |
+| Felled like a tree | 0.33 | 1.68 / 1.43 / 1.43 | 2.40 / 2.15 / 1.92 |
+| Torn away by a storm | 0.33 | 1.68 / 1.43 / 1.43 | 3.03 / 2.62 / 1.93 |
+| Carried off by a whirlwind | 0.33 | 1.68 / 1.43 / 1.43 | 2.70 / 2.45 / 2.08 |
+| Losing its weight, then crashing down | 0.33 | 1.70 / 1.43 / 1.43 | 2.48 / 2.22 / 1.95 |
+| Into a black hole | 0.33 | 1.70 / 1.43 / 1.43 | 2.50 / 2.23 / 1.95 |
+| Swallowed by the ground | 0.33 | 1.68 / 1.00 / 0.83 | 2.50 / 1.72 / 1.67 |
+| Lifted off piece by piece | 0.33 | 1.68 / 1.43 / 1.43 | 2.42 / 2.18 / 1.95 |
+| Bullet time: once around it, flown through | 0.33 | 1.68 / 1.43 / 1.43 | 2.20 / 1.93 / 1.78 |
+| Bullet time: under fire | 0.33 | 1.57 / 1.43 / 1.43 | 2.32 / 2.17 / 1.93 |
+| Shelled from far away | 0.33 | 1.83 / 1.83 / 3.08 | 18.17 / 17.98 / 14.10 |
+| Bombed from an airship | 0.33 | - / 1.77 / 1.95 | - / 17.08 / 12.33 |
+| Under an erupting volcano | 0.33 | 1.23 / - / - | 16.15 / - / - |
+
+- The row "first show" was measured with "From the middle outwards"; a take-apart show that comes first waits for the same round. Camera rides move the camera only and have no sign.
+- With the film camera off a show begins at once, and there is no sign (read in the code, `Show::waits_for`; not measured).
+- 118 rows compared with the program before: second of the begin, second of the first piece and length are the same in all.
+- "First sign" is a number: the building trembles so hard. What the eye gets, in 4K stills of the first show on each of the three: at 1.0 s the dust only just begins, at 1.5 s it is plain.
+- Not done: people do not look up at the sign. On the water there is no dust, only the tremble. Shells and airship: what one sees between sign and first hit is the flight, as before.
+
+## The woodcutter at work (S19, 2026-12-29: what the files carry, and the walks of both games)
+
+The user: "lumberjack hut and other assest doesnt have real gameplay feedbacks. when trees growing and feedbacks cut trees etc.." Two kinds of people belong to such a hut. Those of its own
+file (`.fc`) work in its yard. Those who go out to the trees are no part of the building: the game sends them (`FeedbackSessionDescription/WoodcutterConfig/WoodcutterBuildings`: building, class; class: `UnitAssets`).
+
+| | Anno 1800 | Anno 117 |
+|---|---|---|
+| The hut | 1010266 `production/agriculture_05` | 2878 `roman/.../forest/wood/forest_wood` (celtic 5976, egyptian 152270) |
+| In its yard (its `.fc`) | people who walk (2000), run (2100), chop (3000, 3006), work (3002, 3003, 3004), sit and talk | saw (251738113, 251738114), chop (251735041), walk (100694785) |
+| Do we play them | yes | yes |
+| Who goes out | class 142769, one look: `special/lumberjack/lumberjack.cfg` (South America 142770: `colony_01_lumberjack.cfg`) | class 93866, four looks: `worker_lean_m_01` and `_02` (60 each), `resident_tier01_muscular_m_01` and `_lean_f_01` (100 each); celtic 93897, egyptian 185832 |
+| How many | `MaxWorkerAmount` 3, and 9 more while trees are too few (`AdditionalWorkerForForestation`) | NOT read |
+| Walks | 2000 | 100694785 |
+| Fells | 3000 (`muscular_work_03` with the axe of its own, `work_03_axe`); 3006 with the second axe only in the file of dlc06 | event `CitylifeWoodcutterCut`: action Work, tag Axe, 251735041 (`work_hack_stone`, shows the axe by condition 16384, chips of wood from 1.1 s on) |
+| Plants | nobody is seen for it: he goes home as soon as the tree falls, and the new one stands there 5 s later (job 149) | event `CitylifeWoodcutterPlant`: `LegacyWork` 2, else he stands |
+| Carries wood back | nothing: his file has no load and no sequence for one (carrying is only in the file of dlc06: planks) | nothing: he goes home with the same walk, event 24 (job 150; the way back 0x143d40ba0 was not read again) |
+| Do we play them | **never: nobody sends them** | **never: nobody sends them** |
+| How long he is out | way = walk's speed 0.6 of his `.cfg` * `UnitScaleFactor` 0.5 = 0.3 tiles a second (0x140c06510); he sets off so that he is there 5000 ms before the tree falls (0x14188786e), works until it falls (0x1418873f6) and goes home at once | a rule of its own (job 150, `confirmed 2026-12-29`): walk's speed 0.3 * scale 1 = 0.3 tiles a second; he sets off so that he is there 15000 ms before the tree falls (0x143d40979), works until it falls (0x143d403fd) and goes home at once |
+
+- So what is missing is one thing in both games: the people who go out. The way there is built already for the carts of a chain (`Actor::going`, `Timeline::of_steps`, `parts::walkers`), and the trees
+  of the work area stand (`app/src/areas.rs`).
+- The numbers of the sequences are read from the shipped `.cfg`, `.fc` and `assets.xml` of today. Which of them the game takes in which state is answered for Anno 1800 (job 149, confirmed 2026-12-29 in today's exe at 0x14f7bdca6: kind 1, a tree that is cut, plays
+  place 55 = 3000; 0 plays 56 = 3001; 2 plays 57 = 3002). In Anno 117 they are events, by their place in datasets.xml: 24 `CitylifeWalkWorker` on the way (0x143d40902) and 49 `CitylifeWoodcutterCut`
+  at a tree that is cut (0x143d40b70). `confirmed 2026-12-29` in today's exe; each of the models that go out has one sequence of either: 100694785 and 251735041.
+- How our program uses it: `files/src/woodcutters.rs` reads the events and the 15000 at run time, found again by their instruction bytes (the patterns stand there); `app/src/woodcutters.rs` makes the walk:
+  `sets off = falls - waits - way / speed`, `arrives = falls - waits`, `leaves = falls`, all in ms.
+- LEFT OUT in Anno 117: who taps resin (events 184 and 183) and who gathers where no tree is cut (39 and 48): no tree falls for them.
+- Built, not switched on yet: who goes out (`files/src/woodcutters.rs`: 19 buildings of Anno 1800, 9 of Anno 117) and their walks (`app/src/woodcutters.rs`). It waits for drawing's trees that fall
+  (D16), whose `Round` says when each falls. Ours: they go straight and only round their own hut; 0.3 s to appear and to be gone.
+
+## A production chain as a scene and a show (S17, 2026-12-29: findings and plan; steps 1 to 4 built)
 
 **What one will see.** One chooses a chain. Its buildings stand on the ground, each whole with its fields, as many of each as feed the next. The first ones work, a cart is loaded, drives to the next
 building and is unloaded, and the camera rides with it, from good to good, to the last building.
@@ -1210,12 +1281,12 @@ building and is unloaded, and the camera rides with it, from good to good, to th
 | Question | Anno 1800 | Anno 117 | Read by our program |
 |---|---|---|---|
 | Who stands in it, how many | `Chains::whole`: `Stage.many`, `Handed.needs`, all at 100 % | the same | yes (`files/src/whole_chain.rs`) |
-| Which cart a building has | `LogisticNode/TransporterAsset`, default 1010104 "FactoryTransporter"; a warehouse has 1010105 | the same two numbers | no |
-| How many carts | `LogisticNode/TransporterCountMax`, default 1 (0 for the oil refinery: it goes by rail) | default 1 | no |
-| Its load, speed, waiting | `Transporter7`, defaults: `TransporterCapacity` 10, `TransporterSpeed` 0.7, `LoadingTime` 20, `UnloadingTime` 20 | capacity 10, speed 0.7; no loading time in its reader `0x14bae30a0` | no |
-| How it looks | `Transporter7/FeedbackType`, then the region's `FeedbackSessionDescription/LogisticConfig/TransporterClasses` (2001096: moderate), then the class's `UnitAssets` (with `RelativeProbability`), then `CfgPath` | the same way (2001096: Roman) | no |
-| So a factory's cart is | 140890: `economy_market_horse_carriage_01.cfg` | 2001289: `economy_market_cart_02.cfg` or `roman_oxen_cart_front_01.cfg`, 50 to 50 | no |
-| And a warehouse's | 2001289: `economy_market_cart_02.cfg` | 140890: `economy_market_cart_02.cfg` (no number of its own: 100, the default) and the ox cart (30) | no |
+| Which cart a building has | `LogisticNode/TransporterAsset`, default 1010104 "FactoryTransporter"; a warehouse has 1010105 | the same two numbers | yes (`files/src/carts.rs`) |
+| How many carts | `LogisticNode/TransporterCountMax`, default 1 (0 for the oil refinery: it goes by rail) | default 1 | yes; the scene sends one for each maker |
+| Its load, speed, waiting | `Transporter7`, defaults: `TransporterCapacity` 10, `TransporterSpeed` 0.7, `LoadingTime` 20, `UnloadingTime` 20 | capacity 10, speed 0.7; no loading time in its reader `0x14bae30a0` | yes |
+| How it looks | `Transporter7/FeedbackType`, then the region's `FeedbackSessionDescription/LogisticConfig/TransporterClasses` (2001096: moderate), then the class's `UnitAssets` (with `RelativeProbability`), then `CfgPath` | the same way (2001096: Roman) | yes |
+| So a factory's cart is | 140890: `economy_market_horse_carriage_01.cfg` | 2001289: `economy_market_cart_02.cfg` or `roman_oxen_cart_front_01.cfg`, 50 to 50 | yes |
+| And a warehouse's | 2001289: `economy_market_cart_02.cfg` | 140890: `economy_market_cart_02.cfg` (no number of its own: 100, the default) and the ox cart (30) | read, not used: the chain has no warehouse |
 
 - The names of the two classes in Anno 1800 are the wrong way round ("Logistic Transporters Warehouse" is the factory's): the numbers count, not the names. Colonies have descriptions of their own.
 - **A cart from one building straight to the next is the games' own way.** `TryStartDelivery` (1800 `0x140d4c5d0`, called from the tick of a factory at `0x140d49b45`; found again by its own name as a
@@ -1224,7 +1295,7 @@ building and is unloaded, and the camera rides with it, from good to good, to th
   in `0x143719e00`); its order was NOT read. We use none of these addresses: they say that the scene is no invention.
 - The older line that goods only go into a building's own store and are then booked (job 108 c) is right, but it left out this first branch.
 - The carts' .cfg files have the sequences 1000 (stands), 2000 (goes), and 6000 and 6001; goods lie on them behind conditions (`goods`, the values 32, 64, 128, 160, 192). Which one means
-  loaded is NOT decoded.
+  loaded: jobs 126 and 130, below at step 3.
 
 **What is ours and says so in the program.** Where the buildings stand to each other (no file has such a place), the road between them, that a chain stands alone on flat ground, the time in which the show
 shows what takes minutes in the game, and the camera. Numbers like 1.5 of a building: one last building and the next whole number of the others; the card says the exact share.
@@ -1239,7 +1310,7 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
    Later (main, 2026-12-29): the grid ends a few tiles round the scene with the fade of the game (`picture.rs` `under_all`: `PAST` is too far); the first view comes from the side on which
    the tallest building stands behind the others.
 2. **It is alive.** (Done with it: workers walk and smoke rises; looked at in one chain of Anno 1800, in Anno 117 only counted that the picture changes within a second.) All work, as each already does in its own model.
-3. **The good goes.** One cart for each hand-over: loaded where it is made, along the road, unloaded, back empty. Its file, load and speed by the way in the table.
+3. **The good goes.** (Done, 2026-12-29: `chain_carts.rs`, `chain_ways.rs`.) One cart for each hand-over: loaded where it is made, along the road, unloaded, back empty. Its file, load and speed by the way in the table.
    What it stands on (jobs 126 to 133, read again in both exes by `checks`, 226df01, 2026-12-29; the addresses are there):
    - Which sequence. Anno 1800: empty stands 1000, goes 2000; loaded (the sum of all amounts is above 0) stands 6000, goes 6001; a model without 6000 or 6001 plays 1000 or 2000. Anno 117: the events
      `CitylifeLogisticIdleEmpty`, `WalkEmpty`, `IdleFull`, `WalkFull`, whose numbers are in the table of job 130. What lies on the cart comes from the conditions of the sequence.
@@ -1248,12 +1319,32 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
    - It starts at `transporter_spawn` of the .ifo of its own building, turned with it, x and z only. Where it stops at the other building is UNKNOWN in both games (the last point of its path).
    - Consumers get goods before the warehouse (Anno 1800; in Anno 117 answered so, not read again).
    - Not read again: the 14 cart files of Anno 117, the carts of the colonies, the electric ones.
-4. **The show "From the first to the last".** The camera begins at the first building, goes with a cart, waits while the next one works, goes on with its cart. It is one of ours; `film_ways.rs` can follow
-   something that moves already.
+   What is built, all chains of both games run by the tests: every delivery finds a way that crosses nothing built (538 in Anno 1800, 400 in Anno 117). 505 of 517 makers of Anno 1800 send a cart; the other 12 send none in the game either. Anno 117: all 384 (which of the two carts comes is thrown anew in each run, as their weights say; the ox cart pulls a wagon). 22 and 11 stops have no room and lie within 2 tiles of another.
+   - Ours: the way along the streets (the shortest with few corners, on the right-hand lane, 0.35 of a tile from the middle, so that two that meet pass each other), one cart for each maker, that no two begin at the same moment, and that a cart of Anno 117 stands 4 s to
+     be loaded and 4 s to be unloaded (its files have no such time). Where it is unloaded is ours too, until jobs 144 and 145 are answered: beside the building that takes the good, at the side of the
+     street, as near to its gate as there is room; each cart has a place of its own there, as at first two stood in one another at the biscuit factory.
+   - Time on the way, as in the games: `seconds = (whole((C + 2) / TransporterSpeed * 1000) + 1000) / 1000`; `C` = tiles of road / the factor of that road; the way back takes as long. Read again on
+     2026-12-29: Anno 1800 0x140d4e9af..0x140d4e9ed (a factory makes its connection to who takes the good), Anno 117 0x14d2adfe0 with the 2 tiles handed over at 0x14371c054
+     (`files/src/way_times.rs` reads the 2, the 1000 and the 1000 there, by their instructions). The factor is that of a road that says none (1 in both games, properties.xml), for no road lies here.
+     So 20 tiles take 32.4 s, 0.62 tiles in a second and not 0.7. INFERRED: `C` in whole tiles from the first tile of road to the last; the games make whole twelfths (1800) or 64ths (117) of each tile.
+   - Size: Anno 1800 draws all who go about between the buildings at `UnitScaleFactor` (0.5) of their models: the instruction at 0x140c0546d takes it when the drawn object is made, 0x140ee29eb
+     makes the way to what a cart pulls shorter with it (both read 2026-12-29; `files/src/street_units.rs`). The people of a building have the same 0.5 in its `.fc`. Anno 117 has no such word: size 1.
+   - Seen in 4K: horses and oxen go in front, wheels on the ground, carts loaded on the way out and empty on the way back, in both games.
+   - NOT done: carts do not see each other, so one that drives can go through one that stands or crosses; no sound of the carts was looked at.
+4. **The show "From the first to the last".** (Done, 2026-12-29: Show menu, Camera, *With the carts, from the first to the last*.) `effects/src/chain_ride.rs` (where the camera is),
+   `app/src/chain_tour.rs` (which carts), `film_camera.rs` (`tours`, `lives`). All of it is ours. The camera looks at the building of the first good, goes behind its cart 3.3 tiles back and 1.6 high, rises at
+   the building that takes the good, looks at it for 5 s, and goes on with the cart that leaves there, to the last building; then home to the user's view. It takes the way with the most steps, and of those the shortest.
+   - The carts on that way set off for each other: each 5 s after the one before has come. All others begin spread over their round. So when the ride begins, the clock of what lives in the picture goes to second 10,
+     and all carts and people leap once. Without this one waited 47 s at a building in the middle case, and 195 at the worst.
+   - It goes by the clock of the carts, so it stands still with them, and is slower or faster with View > Speed.
+   - Measured over all chains (108 of Anno 1800 and 128 of Anno 117 that have carts): each ride has as many steps as its chain; 23 to 193 s, 57 and 48 s in the middle; the camera's cart is where the drawn one is (0.05 tiles).
+   - Found on the way: carts drove with an empty bed, for the whole way in Anno 1800 and for its first 15 s in Anno 117. What waits for a state (`Gate`) of somebody who plays several sequences has a clock that
+     knows which one is on, and wants the time since the first; `figure.rs` gave it the time since the one that plays now. Mended in `Member::of_gates`, for everybody in both games who has such parts.
+   - Known: a cart that comes to a building where another one stands can go through it, as carts do not see each other (the games' neither).
 
 **Needed from others:**
 
-- `files`: the reader for the table above. Done, not merged yet (cb82132, `files/src/carts.rs`, 2026-12-29): `chains.carts.of(building, region, To::Consumer, has_power)` and `chains.regions(chain)`; what a
+- `files`: the reader for the table above. Done and used (cb82132, `files/src/carts.rs`, 2026-12-29): `chains.carts.of(building, region, To::Consumer, has_power)` and `chains.regions(chain)`; what a
   vehicle pulls is in `trailers.rs`. With power many buildings of Anno 1800 send a car or a scooter, which loads in 2 s. None for the oil refineries (by rail).
 - `drawing`: `fields::opened` gives a model; the scene needs the list of what stands there (`Farm::of(...).stands` is enough), so that several farms go into one scene, turned and moved. And a word on
   the price: a chain can be 20 buildings with 100 fields; is the same field drawn many times cheap in `Shelf::scene`?
@@ -1262,8 +1353,41 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
 **Not decoded, to be asked of DeepSeek when step 3 begins** (each game in its own exe; waiting file: `chain_scene.rs`):
 
 1. Which condition or sequence of a cart means loaded, and if the good chooses what lies on it. *Seen:* full carts there, empty ones back.
-2. The unit of `TransporterSpeed` and what a road's kind does to it. *Seen:* the cart's speed, its wheels and legs not sliding.
+2. The unit of `TransporterSpeed` and what a road's kind does to it. *Seen:* the cart's speed, its wheels and legs not sliding. (Answered, jobs 143 and 144 with the marks of `checks`: step 3, time on the way.)
 3. Who assigns consumers to a building (`AddConsumerAssignment`, 1800 `0x140d52f00`): by what distance, and how it shares out. *Seen:* which of two mills a farm delivers to.
-4. Where a cart starts and stops at a building. *Seen:* it comes to the gate and not to the wall.
+4. Where a cart starts and stops at a building. *Seen:* it comes to the gate and not to the wall. (Answered, jobs 144 and 145: on the tile beside the wall that costs least to reach. Ours stand on such a tile, each on its own.)
 
 **Order:** step 1 needs only `Farm`'s list and can begin at once, without waiting for DeepSeek; 2 comes with it; 3 waits for `files`; 4 for 3.
+
+## The building in hand of the build mode (S20, 2026-12-29)
+
+What one is about to place is drawn as a second model in the same picture and goes with the mouse, tile by tile and turned.
+
+- **For the window** (all in `Scene`): `takes_in_hand(Some(model))` when one picks a building or its next look, `moves_hand(&stand, hold)`
+  whenever the tile, the turn or the answer of the test is another, `takes_in_hand(None)` when it is placed or let go. `stand` is the
+  `files::scene::Stand` that the scene gets when it is placed (its `cfg` is not looked at), so both stand at the same place.
+  `hold` is `planned::Hold`: `Free`, `State(0..=5)` (Anno 1800: what `0x140b33f20` answers) or `Plan` (Anno 1800: one places plans).
+  Until the test is decoded (jobs 166, 167) the window hands `Free` over and its card says that the rule is not decoded.
+- **Anno 1800, as the exe has it** (`0x140b33f90`, read again 2026-12-29; formulas in `files/src/in_hand.rs`): over a place where it may
+  stand the building has no colour and is drawn **as it always is**, not as a blueprint; the red hologram comes where it may not stand; two
+  states beat every 750 ms (a grey, not yellow, and a red); a light green one is for a place with a target. The blueprint look comes
+  only when one places plans (second argument of that function, bit 1 of `+0x29` of the mesh).
+- **Anno 117: CLOSE.** The game's blueprint as it stands there, whatever the state. How the game shows what is still on the mouse is not
+  decoded (job 173), and no colour is typed as the game's.
+- **How:** `app/src/picture/in_hand.rs`. All pieces get one `Pose` (way and turn about the middle), as in a show, so light, shadow on
+  itself, lamps and cloth are right at each place. The lines of a plan go by `u_plan_at` (`plan_lines.vert`).
+- **What is bound to the card once and for all pictures is changed over** (`picture/bound.rs`): the three lists of the lamps, the block that
+  says where the parts of the sun shadow lie, and the lamp shadow map of Anno 117. Without that the placed house had the shadow parts of
+  the one in hand (seen in the first pictures of 2026-12-29). Any further model in the same picture needs the same.
+- **Compared** (4K, no window, the placed house in the picture with one in hand against the same without): Anno 1800 by day with the looks
+  free, 0, 1, 5 and plan, and by night: no pixel differs; Anno 117 at 0, 90 and 180 degrees by day: largest difference 1 of 255, by night 4
+  (its glow reaches that far).
+  Not compared: two models that both have many lamps near each other; more than one object of each game.
+- **What it costs** (3840x2160, in a row, two runs measured alone, the same house again in hand): Anno 1800 2.8 to 3.4 ms without,
+  4.6 to 5.1 ms with it; Anno 117 6.0 to 6.7 ms without, 8.5 to 8.6 ms with it. When it is picked it comes to the card in 127 to 259 ms,
+  once, and the picture stands still for that long.
+- **By night the white blueprint of Anno 117 shines strongly** and gets the glow of the lens: the game's material as we read it, not checked
+  in the game (job 173).
+- **Not there, by name:** its shadow on what stands beside it and theirs on it; the light of its lamps on others and of theirs on it; its
+  smoke; the simpler meshes from far away (it is always drawn whole); while the light glides to another hour it keeps the old one until the end.
+- **To see it without a window:** `--hand <game> <cfg> <x> <z> <degrees> [free | 0..5 | plan]` beside `--model ... --check`.

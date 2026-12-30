@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use anno_files::build_grid;
 use anno_files::catalogue::{Catalogue, Thing};
+use anno_files::cfg::Place;
 use anno_files::clock::Clock;
 use anno_files::extract::{self, Named, named_by};
 use anno_files::game::{Game, Which};
@@ -12,6 +13,7 @@ use anno_files::layouts::Layouts;
 use anno_files::modules::Owners as Modules;
 use anno_files::mounts::Mount;
 use anno_files::options_menu::Menu;
+use anno_files::people::Actor;
 use anno_files::plans::Rules;
 use anno_files::quality;
 use anno_files::regions::{Regions, Why};
@@ -356,13 +358,23 @@ impl Shelf {
     /// These objects side by side, in the light of the first one. *picks*: only the detail level
     /// is for all of them.
     pub fn scene(&self, stands: &[Stand], picks: Picks) -> Result<Model, String> {
+        self.scene_with(stands, &[], picks)
+    }
+
+    /// The same with those who *go* between them on a way of their own.
+    pub fn scene_with(
+        &self,
+        stands: &[Stand],
+        goes: &[(Actor, Place)],
+        picks: Picks,
+    ) -> Result<Model, String> {
         let one = |own: &Stand| {
             let opening = cast::opening(&own.cfg, &self.game, &self.catalogue);
             (own.clone(), opening)
         };
         let mut all: Vec<_> = stands.iter().map(one).collect();
         self.lays_the_ground(&mut all);
-        let mut model = Model::of_scene(&self.game, &all, picks)?;
+        let mut model = Model::of_scene(&self.game, &all, goes, picks)?;
         model.shakes = self.catalogue.shakes;
         model.thrown = self.thrown().clone();
         model.planned = stands.first().and_then(|own| self.planned(&own.cfg));
