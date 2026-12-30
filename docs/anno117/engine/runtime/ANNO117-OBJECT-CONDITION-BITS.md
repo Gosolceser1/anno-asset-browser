@@ -18,6 +18,7 @@
 - [Job 79: where `MeshGraphStyle/AdditionalConfigs` puts its file (Anno 117, 2026-12-27, installed exe raw `code` + shipped files)](#job-79-where-meshgraphstyleadditionalconfigs-puts-its-file-anno-117-2026-12-27-installed-exe-raw-code--shipped-files)
 - [Modules of a building (job 97, Anno 117, 2026-12-28)](#modules-of-a-building-job-97-anno-117-2026-12-28)
 - [What the game lays on a drawn field (D13, Anno 117, read 2026-12-29 in today's exe with `short`, `code`, `bytes`, `run`)](#what-the-game-lays-on-a-drawn-field-d13-anno-117-read-2026-12-29-in-todays-exe-with-short-code-bytes-run)
+- [The build mode (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`slots`/`text` + shipped `assets.xml`; list by `window`, job W34)](#the-build-mode-anno-117-2026-12-29-installed-anno117exe-raw-shortcodeslotstext--shipped-assetsxml-list-by-window-job-w34)
 - [Job 124 (Anno 117, 2026-12-29, installed exe raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`texts_english.xml`/Lua bindings): what else decides whether a module may stand, beyond the radius — PROVEN unless marked](#job-124-anno-117-2026-12-29-installed-exe-raw-shortcodebytesabout--shipped-assetsxmltemplatesxmlpropertiesxmltexts_englishxmllua-bindings-what-else-decides-whether-a-module-may-stand-beyond-the-radius--proven-unless-marked)
 - [Job 130 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers`/`files` + shipped `assets.xml`/`datasets.xml`/`properties.xml`/`.cfg`; subagent 130A, parent raw-verified `0x14294bf00`, `0x143d5ea10`, `0x143d3ac60`, `0x1438c3db0`, `0x14497a740`, `0x151093d70`, `0x143e2c810`, bytes `0x143d5ec32`, `0x143d5ec3d`, `0x143d3ac78`, `0x143d3ac82`, about `CitylifeLogisticWalkFull`): when a building's cart counts as loaded — PROVEN in shipped data; exe paths below](#job-130-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesaboutrefscallersfiles--shipped-assetsxmldatasetsxmlpropertiesxmlcfg-subagent-130a-parent-raw-verified-0x14294bf00-0x143d5ea10-0x143d3ac60-0x1438c3db0-0x14497a740-0x151093d70-0x143e2c810-bytes-0x143d5ec32-0x143d5ec3d-0x143d3ac78-0x143d3ac82-about-citylifelogisticwalkfull-when-a-buildings-cart-counts-as-loaded--proven-in-shipped-data-exe-paths-below)
 - [Job 132 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers`/`files` + shipped data; subagent 132A, parent raw-verified `0x143721430`, `0x143b24580`, `0x143b23e00`, `0x14371bfb0`, `0x143719e00`, `0x143754e30`, `0x1509957e0`, `0x14376fc20`, bytes `0x143721568`, `0x143b2491d`, `0x14371c04f`, `0x14371a068`, `0x14371a3a7`): who assigns consumers to a producing building — PROVEN unless marked](#job-132-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesaboutrefscallersfiles--shipped-data-subagent-132a-parent-raw-verified-0x143721430-0x143b24580-0x143b23e00-0x14371bfb0-0x143719e00-0x143754e30-0x1509957e0-0x14376fc20-bytes-0x143721568-0x143b2491d-0x14371c04f-0x14371a068-0x14371a3a7-who-assigns-consumers-to-a-producing-building--proven-unless-marked)
@@ -937,6 +938,86 @@ pastures (`Blocking/GroundPolygonAsset`, 8 `PolygonObject`). It works on the gri
 **`PathDiagonal`:** answered under "Job 142". Not built yet: `rust/files/src/layouts.rs` has to read `IsDiagonal` first. 7 assets with `IsDirected` have such a folder (`modules_diagonal`).
 
 **OPEN:** Bytes +0x4b, +0x59 of the folder's record: UNKNOWN (+0x59 fills a second list at +0x98 with tile, turn and variant).
+
+## The build mode (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`slots`/`text` + shipped `assets.xml`; list by `window`, job W34)
+
+**What this is.** The numbered list of everything between the click in the build menu and the building that stands, from the root down, with
+what our program has of it. It is the plan for "build in the viewer as in the game"; the pieces are given out from it.
+**How to read "Proven".** *today* = read by `window` in today's exe while writing this list. *job N, checks* = `checks` read it again and
+marked it. *job N* alone = an answer that nobody read again: a lead. Nothing here is a typed value for our code: numbers are read at run time.
+
+**The root.** `rdgs::CBuildModeManager` (vtable `0x145716230`, 44 slots; found again by the texts "Starting BuildMode {}" at `0x14314d790` in
+`0x14314d520`, which begins a mode, and "Active Build Mode"). Slot 0 `0x14314bda0` renews it and sends the grid (`0x1434f70d0`); slot 42
+`0x14314e9c0`, called by slot 43 `0x14314e990`, makes the mode's object by its number.
+
+**The modes** (names: `0x1439bf760` fills the list `ConstructionMode` and gives each its number; objects: the jump table at `0x14314edbc`,
+0 to 8 by `0x14314e9fc`; both *today*). Unlike Anno 1800 there is no mode for moving: that is a tool (below).
+
+| No. | Name | Object |
+|---|---|---|
+| 0 | Default | `CBuildModeObject`, 832 bytes, `0x1434fb090`, vtable `0x145740910`, 45 slots, begins at `0x1434fce80` |
+| 1 | Tree | 152 bytes, `0x143513000` |
+| 2 | Street | 1408 bytes, `0x14355c1f0`, vtable `0x145740c38` |
+| 3 | Aqueduct | 1400 bytes, `0x14353b7a0`, vtable `0x145741548` |
+| 4 | Wall | 1400 bytes, `0x143563600`, vtable `0x145741038` |
+| 5 | Canal | 1400 bytes, `0x1435464e0`, vtable `0x145741748` |
+| 6 | Polygon (drawn fields) | 392 bytes, `0x14f980060`, vtable `0x145740ab0` |
+| 7 | Hedge | 1400 bytes, `0x14354d7e0`, vtable `0x145741970` |
+| 8 | Sewer | 1400 bytes, `0x143554c40`, vtable `0x145740e38` |
+
+2 to 5, 7 and 8 share one base, `rdgs::meshgraph::CBuildModeGraphBase`: what is pulled there is a net of points and edges, not a row of tiles.
+
+**The tools** (names in the order of their numbers: table at `0x145671090`, *today*; `CTargetManager::StartTargetMode 0x142d1be60` begins one):
+0 Default, 1 Attack, 2 Brush, 3 CannotCollect, 4 Collect, 5 CollectOnClick, 6 CoopPing, **7 Copy**, 8 CreatePatrol, 9 Customize, **10 Demolish**,
+11 Disembark, 12 Embark, 13 Escort, **14 MoveBuilding**, **15 Downgrade**, **16 Upgrade**, 17 SetRallyPoint, 18 UseItem, 19 Walk, 20 MoveFormation,
+21 CannotEmbark, 22 CannotAttack, 23 Note, 24 MultiEmbark.
+
+**The list.**
+
+| No. | What the game does | Proven | What we have | Missing |
+|---|---|---|---|---|
+| 1 | The build menu: tiers, categories, chains | read from the files | `files/build_menu.rs`, `desk/build_menu.rs`, `desk/build_bar.rs` | a click opens the model; it does not take it in hand |
+| 2 | A click begins the mode of the asset `0x14314d520` | today | nothing | all |
+| 3 | The building in hand follows the mouse; `CBuildModeObject::PlaceObjects 0x143501570` | address; inside: job 124 | `plot.rs` does it for modules of one building | any building |
+| 4 | Its look, by the answer of the tests | the blueprint that stands: job 111, checks; the preview's own look: **UNKNOWN** there | `app/planned.rs` + `render/planned.rs` (shows') draw the blueprint; `plot.rs` draws coloured frames, the colours are **ours** | the preview's look; no job yet |
+| 5 | The game's grid under it, straight or slanted | job 104 (the slanted grid) | `app/laid_grid.rs`, `files/build_grid.rs` (drawing's), used by `plot.rs` | the same call for any building |
+| 6 | Where it snaps to: tiles, and the middle or crossing of the slanted grid | job 104; read again for `files/placement.rs`, 2026-12-28 | `files/placement.rs`, `files/plot.rs` | slots |
+| 7 | Turning: slot 20, by eighths (45 degrees), and past those that `AllowXZ`, `AllowAQ00`, `AllowAQ10` forbid (`0x1434fd070`) | the forbidden ones: `files/placement.rs`; slot 20 itself: **not readable** (below) | R in `plot.rs` | the turn both ways |
+| 8 | Next look: slot 22 `0x1434fd710` (formula) | **today** | `plot.rs` has the looks of a module | single buildings |
+| 9 | Which look and turn it begins with: `BuildModeStartVariation` `0x14f907c80`, `BuildModeRandomRotation` `0x1435088c0` | job 141, checks | `files/field_looks.rs` for modules | single buildings |
+| 10 | May it stand here: `0x143500c90`, `0x143502da0`, `0x143505080`, the fit `0x143529f00`, the ground `0x1435010f0`; the answer is a mask (`+0xF4`) whose bits the scripts name | modules: job 124, 134, checks; buildings: **open, job 167** | `files/plot.rs`: taken, too far, loose, full | ground, slope (`IsTerrainTooSteep`), water supply, coast, slot |
+| 11 | Refused only when one clicks: `BuildGameObject 0x143150c30` (no slot, place blocked, only one allowed, radius over another, too dear) | texts today; order: job 167 | nothing | all |
+| 12 | "Something stands there" | the quarters of a tile: read for `files/plot.rs`, 2026-12-29 | `plot.rs`; that two buildings refuse each other is **INFERRED** | job 167 |
+| 13 | A row or an area pulled: `DefaultBuildModeDragTypes` in asset 24782 (Default DragOnly, Streets and Fields Hybrid) | the setting: today; spacing: **open, job 171** | Shift+drag in `plot.rs`: that it lays edge to edge is **ours** | rows of buildings |
+| 14 | Streets: mode 2, straight and slantwise | **open, job 169** | nothing | all |
+| 15 | Aqueducts, walls, canals, hedges, sewers: modes 3, 4, 5, 7, 8 | the objects: today | nothing | all; no job yet |
+| 16 | Trees with a brush: mode 1 | the object: today | nothing | all; no job yet |
+| 17 | Drawn fields: mode 6, taken by `CBuildModePolygon::AcceptPolygon 0x14350d070` | job 142, checks (its pieces) | `app/fields.rs` shows the shipped ones | drawing one's own |
+| 18 | Modules: number and radius | job 104, 138, checks | `plot.rs`, `files/modules.rs`, `files/plot.rs` | the limit of 0: waits for the user's word |
+| 19 | The reach shown round it, and which buildings light up | the setting `MaxHarbourAreaRenderCount`: today; **no job for Anno 117** (170 is Anno 1800 only) | `files/work_area.rs` for a building that is shown | all else |
+| 20 | Copy: tool 7, `CPipetteInfo::PlaceObjectsFinal` in `0x14351e8a0` | names today; rule: **open, job 171** | *Add to scene* of the same file | all |
+| 21 | Move: tool 14; many at once: `MultiMove` in asset 142880 | names today; rule: job 171 | *Arrange…* and pulling in the picture: **ours** | the game's way |
+| 22 | Upgrade and downgrade: tools 16 and 15, `CTargetModeUpgrade::ApplyUpgradeRect 0x14369fc00` | names today; rule: job 171 | nothing | all |
+| 23 | Demolish: tool 10, `CTargetModeDemolish::ApplyDestructionRect 0x142fde810` | names today; rule: job 171 | *Remove* in *Arrange…*, right-click in `plot.rs`: **ours** | the game's way |
+| 24 | Blueprints that stay (`ToggleBlueprintMode`, `IsInBlueprintMode`, in `0x144316bf0`) | state word: job 111, checks; switch: name today | Show menu, *Blueprints of the game* | a switch while building |
+| 25 | Stamps: a group kept and laid again (`CStampManager`) | names today | saved scenes: **ours** | all; no job yet |
+| 26 | What it costs, and refused when it is too dear | text today | `app/card.rs` shows the cost of a building | the cost beside the mouse and of a row |
+| 27 | Its sounds: `BLDBuild`, `BLDBuildFail`, `BLDBuildModeRotate`, `BLDCancel`, `BLDCopy`, `BLDMoveStart`, `BLDMoveSuccess`, `BLDUpgrade`, `BLDDowngrade`, `BLDStreetWaypointAdd` and more | names today | nothing plays them while one builds | all |
+| 28 | The dust and the building-up when it is placed | job 111, checks | `app/site_dust.rs`, Show menu | played when one places |
+| 29 | Undo | **NOT FOUND**: no text of the exe names it for building | Ctrl+Z, 50 steps: **ours** | nothing: stays ours |
+| 30 | Leaving (`BLDCancel`) | the sound's name today | the menu entry again: **ours** | job 171 |
+
+**Formula read today.** *Next look* (`0x1434fd710`, slot 22 of the vtable of mode 0; arg2 = direction, 0 does nothing). Only when the number at `+0x190`
+of the building's settings is 1 (`0x1434fd749`; `VariationControl` = ByPlayer after the note of job 138, not read again). `n` = number of looks
+(`0x1437948d0`), `look` = `+0x8c`: `look' = (look + (1 if arg2 is 1, else -1) + n) mod n` (`0x1434fd777`..`792`). There is no step over to another
+building here, as Anno 1800 has it. *Will be used for* the key V of the build mode in the viewer (W34, step 2; not used yet). *Found again:* from the vtable of mode 0, slot 22.
+
+**UNKNOWN, not followed:** slot 20 of mode 0 (`0x1434fd460`, goes on to `0x14f905140`) and slot 0 (`0x14f903290`): the code there is scrambled and `short`
+does not follow it, so the turn is known only from what it leaves (job 156, `0x1434fd070`). Slots 10, 11, 13, 17, 19 (`0x1434fd330` takes over a standing
+building), 21 (`0x143509800` takes the mouse button) and 23 to 44 beyond that: not read. The preview's own look (Job 111 says so too).
+
+**What can be built with what is proven:** 2, 3, 5, 6, 8 and 28, with 4 through shows' blueprint and 7 by the rule of `files/placement.rs`. Behind an
+open job: 10, 11, 13, 14, 20 to 23. **Without a job:** 4 (the preview's look), 15, 16, 19, 25.
 
 ## Job 124 (Anno 117, 2026-12-29, installed exe raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`texts_english.xml`/Lua bindings): what else decides whether a module may stand, beyond the radius — PROVEN unless marked
 
