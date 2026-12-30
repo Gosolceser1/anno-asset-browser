@@ -86,6 +86,22 @@ before its Rust part is proven, `rust/app` uses it, and the user has seen it run
   mended, not silenced. No crate from the internet without the user's yes.
 - New Rust code is plain Rust that `rust/app` uses directly. Calls from Python stand apart from the rest and go with it.
 - When the calls of a library change, its version goes up in the crate and in Python at the same time.
+- **Rust questions are looked up, not guessed (user, 2026-12-30: "read it its important knowlege", rust-lang.org/learn).** The
+  books lie on this PC, without the internet: `rustup doc --path` names the folder (the Book, the Reference, the standard
+  library, the Cargo Book, the rustc book, the Edition Guide for 2024, the Rustonomicon, the error index, Clippy's lints). Before
+  you write `unsafe`, change a build profile, silence a lint or answer an error you do not know: read its page there, and name
+  the page in the commit where it decided something. An error code is explained by `rustc --explain E0xxx`.
+- **Proper Rust, measured (user, 2026-12-30: "make sure all code is proper"; counted that day: 1,770 unsafe places with 50
+  explained, 282 Clippy findings, 1,593 places not laid out by `rustfmt.toml`).** Before a commit is handed in, on your own files:
+  `cargo fmt` leaves nothing to change; `cargo clippy -p <your crate> --all-targets --offline -- -W clippy::correctness` says
+  nothing about the lines you touched (mended, not silenced; an `allow` needs its reason beside it and the main chat's yes);
+  every `unsafe` block you write or touch has a `// SAFETY:` line above it that says why it is sound (which pointer is valid and
+  why, which thread, which length), and an `unsafe fn` a `# Safety` part in its doc that says what the caller must hold (the
+  Book, chapter 20.1; the standard library's page on the keyword `unsafe`). A public function that reads through a raw pointer
+  is `unsafe fn`. Code that reads a file of the game or of a mod returns an error and does not `unwrap()`: bad input is expected
+  there (the Book, chapter 9.3); in tests `unwrap()` is right. Files that only hold the calls from Python (`python.rs`,
+  `*_calls.rs`, a crate's exports in `lib.rs`) go with the Python program and are left as they are. The old places are mended file by file by their owners (job R1 in
+  `work-lists.md`); `checks` counts all three numbers at every version and they may only fall.
 
 ## 2. Where values come from (the hard rule)
 

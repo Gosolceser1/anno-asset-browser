@@ -1,15 +1,20 @@
 //! Several objects of one game side by side: the twin of app/scene_layout.py. It is the viewer's
 //! own, no game has it. Places are those of the picture, where x is mirrored in both games.
 use crate::cfg::Place;
+use crate::helps::Added;
 use crate::json::Json;
 use crate::markers::Markers;
+use crate::placement::Placement;
+use crate::plot::{Piece, eighths};
 
 /// What a scene is called where an object has its file. No archive has it.
 pub const SCENE: &str = "scene/__scene__.cfg";
 const GAP: f64 = 2.0; // metres between two footprints
 const WIDTH: f64 = 8.0; // of what has none
 pub const SNAP: f64 = 1.0; // a tile
-pub const TURNS: [f64; 4] = [0.0, 90.0, 180.0, 270.0]; // as buildings turn in the games
+/// As buildings turn in both games. What of Anno 117 may lie between them, `turns` tells.
+pub const TURNS: [f64; 4] = [0.0, 90.0, 180.0, 270.0];
+const EIGHTH: f64 = 45.0;
 const FORMAT: &str = "anno-asset-browser-scene";
 const VERSION: f64 = 1.0;
 pub const SUFFIX: &str = ".annoscene.json";
@@ -61,6 +66,32 @@ pub fn joined(all: &[Stand], extents: &[Extent], cfg: &str, own: Extent) -> Vec<
     all.iter().cloned().chain([own]).collect()
 }
 
+/// The turns in which the game lets that *piece* stand: quarters, and in Anno 117 also those between
+/// them. One without a ground turns by quarters.
+pub fn turns(piece: &Piece) -> Vec<f64> {
+    let may = piece.may_stand();
+    let may = if may == [false; 2] { [true, false] } else { may };
+    (0..8).filter(|own| may[own % 2]).map(|own| own as f64 * EIGHTH).collect()
+}
+
+/// Where the tiles of a scene begin, so that it need not move when it is put on them: by the first that
+/// has a ground. A straight one comes first, as a slanted one fits also between the tiles.
+pub fn offset(all: &[(&Stand, Option<&Piece>)], by: &Placement) -> [f64; 2] {
+    let of = |own: &(&Stand, Option<&Piece>)| {
+        let (stand, piece) = (own.0, own.1?);
+        let (at, turn) = (stand.on_map([0.0; 2]), eighths(stand.turn.to_radians() as f32));
+        let to = piece.snaps(by, at, turn)?;
+        Some((turn % 2, [0, 1].map(|axis| to[axis] - at[axis])))
+    };
+    let all: Vec<(i32, [f64; 2])> = all.iter().filter_map(of).collect();
+    all.iter().min_by_key(|own| own.0).map(|own| own.1).unwrap_or_default()
+}
+
+/// How far two turns are from each other, in degrees.
+fn apart(one: f64, other: f64) -> f64 {
+    ((one - other + 180.0).rem_euclid(360.0) - 180.0).abs()
+}
+
 /// A half goes to the even number, as in Python.
 fn stepped(own: f64) -> f64 {
     (own / SNAP).round_ties_even() * SNAP + 0.0
@@ -69,10 +100,36 @@ fn stepped(own: f64) -> f64 {
 impl Stand {
     /// On the next tile, turned to the next quarter.
     pub fn snapped(&self) -> Self {
-        let far = |turn: f64| ((self.turn - turn + 180.0).rem_euclid(360.0) - 180.0).abs();
-        let near = TURNS.into_iter().min_by(|one, other| far(*one).total_cmp(&far(*other)));
+        let far = |turn: &f64| apart(self.turn, *turn);
+        let near = TURNS.into_iter().min_by(|one, other| far(one).total_cmp(&far(other)));
         let turn = near.unwrap_or_default();
         Self { cfg: self.cfg.clone(), x: stepped(self.x), z: stepped(self.z), turn }
+    }
+
+    /// Its place on the map, where the tiles are: the picture is mirrored.
+    pub fn on_map(&self, off: [f64; 2]) -> [f64; 2] {
+        [off[0] - self.x, off[1] + self.z]
+    }
+
+    /// In the nearest turn that the game lets that *piece* have, and there on the tiles, or on the
+    /// nearer of the two slanted grids of Anno 117. One without a ground: as `snapped`. *off*: where
+    /// the tiles of the scene begin (`offset`).
+    pub fn snapped_on(&self, piece: &Piece, by: &Placement, off: [f64; 2]) -> Self {
+        let far = |turn: &f64| apart(self.turn, *turn);
+        let near = turns(piece).into_iter().min_by(|one, other| far(one).total_cmp(&far(other)));
+        let turn = near.unwrap_or_default();
+        let (held, eighths) = (self.on_map(off), eighths(turn.to_radians() as f32));
+        let snaps = |at| piece.snaps(by, at, eighths);
+        // One that may lie on only one of the two slanted grids goes over to that.
+        let beside = [[0.0; 2], [0.5, 0.5], [-0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]];
+        let beside = beside.map(|own| snaps([held[0] + own[0], held[1] + own[1]]));
+        let may = beside.into_iter().flatten().filter(|own| piece.may_be(by, *own, eighths));
+        let way = |own: &[f64; 2]| (own[0] - held[0]).hypot(own[1] - held[1]);
+        let at = may.min_by(|one, other| way(one).total_cmp(&way(other)));
+        let Some([x, z]) = at.or_else(|| snaps(held)) else { return self.snapped() };
+        // Without what a sine leaves behind: the same place is the same number each time.
+        let round = |own: f64| (own * 1e6).round() / 1e6 + 0.0;
+        Self { cfg: self.cfg.clone(), x: round(off[0] - x), z: round(z - off[1]), turn }
     }
 
     /// Pulled so far in the picture.
@@ -117,45 +174,101 @@ pub fn markers(all: &[(Stand, Markers)]) -> Markers {
     found
 }
 
-/// The text of a file that keeps them, as the Python program writes it. *game*: "1800" or "117".
-pub fn kept(game: &str, all: &[Stand]) -> String {
-    let one = |own: &Stand| {
-        let cfg = Json::from(own.cfg.as_str());
-        let [x, z, turn] = [own.x, own.z, own.turn].map(|own| format!("{own:?}"));
+/// A scene as a file keeps it: all that stands there, with the modules of each building and the look
+/// that each has, as each is an object of its own.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Kept {
+    /// "1800" or "117".
+    pub game: String,
+    pub stands: Vec<Stand>,
+    /// The building whose whole production chain this is, as the program laid it, and what helps
+    /// there. With it the carts come back: they belong to the chain and stand nowhere.
+    pub chain: Option<(i64, Added)>,
+}
+
+/// What `Added` is called in the file.
+const HELPS: [&str; 3] = ["module", "fertilizer", "power"];
+
+impl Kept {
+    /// The text, as the Python program writes it. That one reads it, too, and passes over the chain.
+    pub fn text(&self) -> String {
+        let one = |own: &Stand| {
+            let cfg = Json::from(own.cfg.as_str());
+            let [x, z, turn] = [own.x, own.z, own.turn].map(|own| format!("{own:?}"));
+            format!(
+                "    {{\n      \"cfg\": {cfg},\n      \"x\": {x},\n      \"z\": {z},\n      \"turn\": {turn}\n    }}"
+            )
+        };
+        let all: Vec<String> = self.stands.iter().map(one).collect();
+        let all = if all.is_empty() { "[]".into() } else { format!("[\n{}\n  ]", all.join(",\n")) };
+        let chain = self.chain.map(|(building, with)| {
+            let with = HELPS.iter().zip([with.module, with.fertilizer, with.power]);
+            let with = with.filter(|own| own.1).map(|own| format!("\"{}\"", own.0));
+            let with = with.collect::<Vec<_>>().join(", ");
+            format!("  \"chain\": {{ \"building\": {building}, \"with\": [{with}] }},\n")
+        });
+        let chain = chain.unwrap_or_default();
         format!(
-            "    {{\n      \"cfg\": {cfg},\n      \"x\": {x},\n      \"z\": {z},\n      \"turn\": {turn}\n    }}"
+            "{{\n  \"format\": \"{FORMAT}\",\n  \"version\": {VERSION},\n  \"game\": {},\n{chain}  \"assets\": {all}\n}}",
+            Json::from(self.game.as_str())
         )
-    };
-    let all: Vec<String> = all.iter().map(one).collect();
-    let all = if all.is_empty() { "[]".into() } else { format!("[\n{}\n  ]", all.join(",\n")) };
-    format!(
-        "{{\n  \"format\": \"{FORMAT}\",\n  \"version\": {VERSION},\n  \"game\": {},\n  \"assets\": {all}\n}}",
-        Json::from(game)
-    )
+    }
+
+    pub fn read(text: &str) -> Result<Self, String> {
+        let root = Json::read(text).ok_or("not a scene file")?;
+        let of = |name: &str| root.get(name).and_then(Json::text).unwrap_or_default();
+        if of("format") != FORMAT {
+            return Err("not an Anno Asset Browser scene file".into());
+        }
+        let number = |name: &str| root.get(name).and_then(Json::number);
+        let version = number("version").unwrap_or_default();
+        if version > VERSION {
+            return Err(format!("scene file version {version} is newer than this app"));
+        }
+        let all = match root.get("assets") {
+            Some(Json::List(all)) => all.as_slice(),
+            _ => &[],
+        };
+        let one = |own: &Json| {
+            let cfg = own.get("cfg")?.text()?.trim().to_lowercase();
+            let number = |name: &str| own.get(name).and_then(Json::number).unwrap_or_default();
+            let (x, z, turn) = (number("x"), number("z"), number("turn").rem_euclid(360.0));
+            (!cfg.is_empty()).then_some(Stand { cfg, x, z, turn })
+        };
+        let chain = root.get("chain").and_then(|own| {
+            let building = own.get("building").and_then(Json::number);
+            let building = building.filter(|own| *own > 0.0 && own.fract() == 0.0)?;
+            let with = match own.get("with") {
+                Some(Json::List(all)) => all.iter().filter_map(Json::text).collect(),
+                _ => Vec::new(),
+            };
+            let [module, fertilizer, power] = HELPS.map(|own| with.contains(&own));
+            Some((building as i64, Added { module, fertilizer, power }))
+        });
+        Ok(Self { game: of("game").into(), stands: all.iter().filter_map(one).collect(), chain })
+    }
+}
+
+/// Whether the same objects stand at the same places. Then the carts of a chain that was laid anew fit
+/// what a file kept; after an update of the game or of the program it can be laid otherwise.
+pub fn is_same(one: &[Stand], other: &[Stand]) -> bool {
+    const NEAR: f64 = 1e-3; // a millimetre, and as little in degrees
+    let near = |one: f64, other: f64| (one - other).abs() < NEAR;
+    one.len() == other.len()
+        && one.iter().zip(other).all(|(one, other)| {
+            let turn = (one.turn - other.turn + 180.0).rem_euclid(360.0) - 180.0;
+            one.cfg == other.cfg && near(one.x, other.x) && near(one.z, other.z) && near(turn, 0.0)
+        })
+}
+
+/// `Kept::text` of a scene that is no chain. *game*: "1800" or "117".
+pub fn kept(game: &str, all: &[Stand]) -> String {
+    Kept { game: game.into(), stands: all.into(), chain: None }.text()
 }
 
 /// The game and the objects of such a file.
 pub fn read(text: &str) -> Result<(String, Vec<Stand>), String> {
-    let root = Json::read(text).ok_or("not a scene file")?;
-    let of = |name: &str| root.get(name).and_then(Json::text).unwrap_or_default();
-    if of("format") != FORMAT {
-        return Err("not an Anno Asset Browser scene file".into());
-    }
-    let version = root.get("version").and_then(Json::number).unwrap_or_default();
-    if version > VERSION {
-        return Err(format!("scene file version {version} is newer than this app"));
-    }
-    let all = match root.get("assets") {
-        Some(Json::List(all)) => all.as_slice(),
-        _ => &[],
-    };
-    let one = |own: &Json| {
-        let cfg = own.get("cfg")?.text()?.trim().to_lowercase();
-        let number = |name: &str| own.get(name).and_then(Json::number).unwrap_or_default();
-        let (x, z, turn) = (number("x"), number("z"), number("turn").rem_euclid(360.0));
-        (!cfg.is_empty()).then_some(Stand { cfg, x, z, turn })
-    };
-    Ok((of("game").into(), all.iter().filter_map(one).collect()))
+    Kept::read(text).map(|own| (own.game, own.stands))
 }
 
 #[cfg(test)]
@@ -210,5 +323,26 @@ mod tests {
         ];
         assert_eq!(read(&kept("117", &all)), Ok(("117".into(), all)));
         assert!(read("{}").is_err() && read("x").is_err());
+    }
+
+    #[test]
+    fn a_chain_is_known_again() {
+        let stands = vec![stand(1.0, 2.0, 0.0), stand(3.5, 2.0, 45.0)];
+        let with = Added { module: true, fertilizer: false, power: true };
+        let own = Kept { game: "1800".into(), stands, chain: Some((1_010_278, with)) };
+        assert_eq!(Kept::read(&own.text()), Ok(own.clone()));
+        // A program that knows no chains still finds what stands there, and a scene is no chain.
+        assert_eq!(read(&own.text()).unwrap().1, own.stands);
+        assert_eq!(Kept::read(&kept("117", &own.stands)).unwrap().chain, None);
+        for wrong in ["-1", "1.5", "\"a\"", "1e400"] {
+            let text = own.text().replace("1010278", wrong);
+            assert!(Kept::read(&text).map_or(true, |own| own.chain.is_none()), "{wrong}");
+        }
+        let mut moved = own.stands.clone();
+        assert!(is_same(&own.stands, &moved));
+        moved[0].turn = 359.9999;
+        assert!(is_same(&own.stands, &moved));
+        moved[1].x += 1.0;
+        assert!(!is_same(&own.stands, &moved) && !is_same(&own.stands, &moved[..1]));
     }
 }

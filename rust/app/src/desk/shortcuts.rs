@@ -94,6 +94,7 @@ const GROUPS: [Group; 5] = [
             ("I", "Info about the object, or close it"),
             ("Alt+←  Alt+→", "Previous or next object"),
             ("Ctrl+Z", "Undo the last change to a scene"),
+            ("R  V  C  M", "Build on one ground: turn, next look, copy, move"),
         ],
     ),
 ];

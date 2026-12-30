@@ -1,6 +1,9 @@
 //! Places in the middle of long work for the card where pictures may go on meanwhile. Who does such
 //! work a little with every picture says how (`by`); for all others these do nothing. Who pauses
 //! has to give back what was bound to the card.
+//!
+//! Never inside something that draws, nor between a change of UNPACK_ALIGNMENT and its way back:
+//! depth, blend, cull, scissor and that number are not among what is given back.
 use std::cell::Cell;
 
 /// Told whether there is nothing to do but to wait; whether somebody else could go on meanwhile.

@@ -88,13 +88,13 @@ mod joined;
 mod journal;
 mod kept;
 mod laid_grid;
-mod land;
 mod lamplight;
+mod land;
 mod language;
 mod limit;
 mod living;
-mod model;
 mod modded;
+mod model;
 mod models_117;
 mod moves;
 mod named;
@@ -134,8 +134,8 @@ mod show;
 mod shown;
 mod signs;
 mod simpler;
-mod sky_ahead;
 mod site_dust;
+mod sky_ahead;
 mod slice_tool;
 mod slicing;
 mod slow_sounds;
@@ -384,6 +384,7 @@ fn run(checks: bool) -> Result<String, String> {
 }
 
 fn main() -> ExitCode {
+    anno_files::style_report::begins();
     let words = || std::env::args().skip(1);
     if let Some((text, was_asked)) = usage::said(words()) {
         window::say(&text);

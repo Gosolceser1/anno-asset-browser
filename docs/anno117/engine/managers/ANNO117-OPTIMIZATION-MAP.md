@@ -2041,6 +2041,8 @@ Only caller of the selector. Bytes: `0x1424bcd26 E8 95 93 FF FF`; returns void, 
   `0x146324588 = 540`, `0x146323d40 = 1.25`). Second per-part test `0x142326ea0` uses the same `+0xf0` and `540/0.393626571` with no fade.
   **None of these multiplies `FadeDistanceMultiplier` (+0xf8).**
 
+> **[Job 221, added 2026-12-30 below `0x1478ed000`]** §8.3-8.5 re-read and confirmed for selector/wrapper conditions, `byte[M+3]` gate/clear, `+0x94` bit31 + `+0x18` ready test, level record fields (+0x98 B), `b[M+2]` existence bits, `node+0x54` bits 28..30 displayed, `node+0x50` bits 0..19 / bit 20, and `+0xd58/+0xd5c/+0xdac/+0x1705` roles; failure clear `0x14259a498` added. Writer of `+0x1705` and protected setters of model word bits / `byte[M+3]` stay UNKNOWN. See `docs/shared/fixes/animation-and-feedback.md`, "Job 221" Anno 117 piece.
+
 ### 8.6 Viewer status and what is needed for the same choice
 
 Already present (read in `rust/`): `simpler::Rules::level` (`rust/app/src/simpler.rs`: `area = area(...) * bias`, `fits = areas[i] > area &&

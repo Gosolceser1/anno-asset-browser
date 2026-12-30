@@ -11,6 +11,36 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- "Build on one ground": a building that you take away gives way, breaks and comes down with dust; the paving goes last and the neighbours stay. In Anno 1800 with the game's own sound.
+- "Build on one ground": copy a building that stands (C) and move it (M); Undo puts it back.
+- A saved production chain comes back with its carts driving, in both games.
+- Anno 117: "Arrange scene" turns a building by 45 degrees where the game lets it stand so.
+- By the word `--land` a building opened alone, or a whole scene, stands on the ground of its region, in both games (the switch in View follows).
+- Beside a mod's building now stand the game's buildings of its own kind: beside a winery the Vintner first.
+- The style report says beside each remark how many of the game's own buildings get the same one: "(2 of 287 of the game's own get this too.)".
+
+### Changed
+- The style report makes far fewer remarks on buildings that are the game's own: large surfaces are compared with large ones of the same kind of building, and scraps such as ropes no longer count like walls.
+- The ground of a region ends softer, and the grid's lines stop before it.
+- The style report only tells, and no longer blames, a building that does not glow at night or lacks a sequence where more than one in ten of the game's own of that kind lack it too.
+
+### Fixed
+- A mod that names a file outside its own folder ends with "Ended with problems" and names the file.
+- A style report asked for after a new version was installed no longer takes the old version's measurements.
+
+### Faster
+- The style report on a mod: about 24 s the first time and 8.5 s after that, where it took up to three minutes.
+
+### Known problems
+- A building that is taken away: the motion is ours for now, not yet the games' own collapse; Anno 117 has no sound for it.
+- The rim of a region's ground is more yellow than the ground inside.
+- The style report does not judge pictures that cover less than 2 of 100 of a building strictly, so the winery's dark grapes are not found.
+- The style report still makes a remark on about one in six of the games' own buildings.
+- In Anno 117, a second building clicked while the first is still landing can leave its place empty for some seconds.
+
+## v0.0.19, 2026-12-30, about 17:30
+
+### Added
 - With its work area shown, the people of a woodcutter's or charcoal burner's hut walk out to the trees, strike at the trunk until it falls, and walk home, in both games.
 - "Build on one ground": at the click a building stands there, sinks under its weight and comes up, with dust at its foot, the game's sound and a bump by its size; a pulled row lands together. The flash at that moment is the games' own.
 - Open from outside the game > "Stand it beside the game's": a mod's building on one ground, in one light, between the four buildings of the game nearest to it; the camera rides round them once. "Compare its style with the game's" tells what will not work, what stands out and what fits, and "Copy the report" gives that text for others.
@@ -28,6 +58,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ### Known problems
 - Beside a mod's building the nearest buildings of the game are chosen by a guessed kind (the card says so): a winery stands between warehouses, not farms.
 - Setting a building down: not seen in a window; the sound and the bump were not judged by ear and eye.
+- In the first second after an opening an object can show a wrong shape (seen by the user at every opening, also in v0.0.18); the cause is being looked for.
 
 ## v0.0.18, 2026-12-30, about 04:15
 

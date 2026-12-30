@@ -9,15 +9,16 @@ use anno_files::cfg::Place;
 use anno_files::clock::Clock;
 use anno_files::extract::{self, Named, named_by};
 use anno_files::field_hands::FieldHands;
+use anno_files::footprints;
 use anno_files::game::{Game, Which};
 use anno_files::layouts::Layouts;
 use anno_files::modules::Owners as Modules;
 use anno_files::mounts::Mount;
-use anno_files::neighbours::{Near, neighbours};
+use anno_files::neighbours::{Kit, Near, neighbours};
 use anno_files::options_menu::Menu;
 use anno_files::people::Actor;
+use anno_files::placement::Placement;
 use anno_files::plans::Rules;
-use anno_files::footprints;
 use anno_files::quality;
 use anno_files::regions::{Regions, Why};
 use anno_files::scene::Stand;
@@ -89,6 +90,9 @@ pub struct Shelf {
     lands: land::Pieces,
     /// Where buildings may stand, once one is opened on its ground.
     sites: OnceLock<Result<footprints::Rules, String>>,
+    kit: OnceLock<Kit>,
+    /// What says how buildings may stand.
+    standing: OnceLock<Result<(footprints::Rules, Placement), String>>,
     woodcutters: OnceLock<Result<Woodcutters, String>>,
     /// The graphics settings, as the game has them and as they were changed here.
     pub graphics: Mutex<Graphics>,
@@ -168,6 +172,8 @@ impl Shelf {
             field_hands: OnceLock::new(),
             lands: Default::default(),
             sites: OnceLock::new(),
+            kit: OnceLock::new(),
+            standing: OnceLock::new(),
             woodcutters: OnceLock::new(),
             graphics,
             menus,
@@ -575,7 +581,21 @@ impl Shelf {
     pub fn neighbours(&self, cfg: &str, many: usize) -> Result<Vec<Near>, String> {
         let regions = self.regions.as_ref().ok_or("the regions of the game are not known")?;
         let of = |own: i64| regions.of(own).into_iter().map(String::from).collect();
-        neighbours(&self.game, &self.catalogue, &of, cfg, many)
+        neighbours(&self.game, &self.catalogue, &of, self.modules().ok(), (cfg, many))
+    }
+
+    /// How the buildings of this game may stand on its tiles. Read once, which takes a moment.
+    pub fn standing(&self) -> Result<&(footprints::Rules, Placement), &str> {
+        let read = || Ok((footprints::Rules::read(&self.game)?, Placement::read(&self.game)?));
+        self.standing.get_or_init(read).as_ref().map_err(String::as_str)
+    }
+
+    /// What the buildings of each region share, and who uses a file. Read once, in some seconds.
+    #[allow(dead_code, reason = "the page of the window is to show it (W35)")]
+    pub fn kit(&self) -> Result<&Kit, String> {
+        let regions = self.regions.as_ref().ok_or("the regions of the game are not known")?;
+        let of = |own: i64| regions.of(own).into_iter().map(String::from).collect();
+        Ok(self.kit.get_or_init(|| Kit::read(&self.game, &self.catalogue, &of)))
     }
 
     pub fn which(&self) -> Which {

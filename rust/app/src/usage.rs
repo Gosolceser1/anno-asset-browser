@@ -46,6 +46,7 @@ const KNOWN: [&str; 47] = [
     "--steps",
     "--still",
     "--strip",
+    "--take-away",
     "--test",
     "--times",
     "--turns",

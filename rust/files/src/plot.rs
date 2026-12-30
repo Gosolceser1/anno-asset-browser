@@ -34,6 +34,7 @@ use std::f64::consts::FRAC_1_SQRT_2;
 use crate::footprints::{Ground, Rule, Rules};
 use crate::game::{Game, Which};
 use crate::layouts::Placed;
+use crate::markers::Markers;
 use crate::modules::Owner;
 use crate::placement::{Placement, Reach, Slanted};
 
@@ -172,6 +173,11 @@ impl Piece {
             blocks: rule.is_none_or(|own| own.blocks),
             grids: rule.and_then(|own| own.grids),
         }
+    }
+
+    /// The building *guid*, of whose look the .ifo says these *markers*.
+    pub fn of(markers: &Markers, guid: i64, rules: &Rules, which: Which) -> Self {
+        Self::new("", Ground::of(markers, which), rules.of(guid))
     }
 
     /// The building *guid* with its look *cfg*. Reads the .ifo: slow, to be made once.
@@ -520,8 +526,9 @@ impl Plot {
 mod tests {
     use super::*;
     use crate::layouts::{Layout, cities, islands, stamps};
-    use crate::markers::{BUILDS, Markers};
+    use crate::markers::BUILDS;
     use crate::modules::Owners;
+    use crate::scene::{Stand, TURNS, offset, turns};
     use std::path::Path;
     use std::time::Instant;
 
@@ -613,6 +620,98 @@ mod tests {
         assert!((border - 2.0_f64.sqrt()).abs() < 1e-9);
         own.pieces.get_mut(&7).unwrap()[0].grids = None;
         assert_eq!(own.may_stand((7, 0)), [true, false]);
+    }
+
+    #[test]
+    fn a_scene_holds_a_slanted_piece() {
+        let by = Placement::of_117();
+        let held = |piece: &Piece, x: f64, z: f64, turn: f64| {
+            let own = Stand { cfg: "a.cfg".into(), x, z, turn }.snapped_on(piece, &by, [0.0; 2]);
+            [own.x, own.z, own.turn]
+        };
+        let mut own = piece(2.0, 2.0);
+        assert_eq!(turns(&own).len(), 8);
+        assert_eq!(held(&own, 2.2, 0.1, 40.0), [2.5, 0.0, 45.0]);
+        assert_eq!(held(&own, -2.2, 0.1, 400.0), [-2.5, 0.0, 45.0]);
+        assert_eq!(held(&own, 2.2, 0.1, 350.0), [2.0, 0.0, 0.0]);
+        // Only one of the two slanted grids: the other places are half a tile across.
+        own.grids = Some([true, true, false]);
+        let one = held(&own, 2.2, 0.1, 45.0);
+        own.grids = Some([true, false, true]);
+        let other = held(&own, 2.2, 0.1, 45.0);
+        assert_ne!(one, other);
+        for [x, z, _] in [one, other] {
+            assert!((x - 2.2_f64).hypot(z - 0.1) < 1.0);
+        }
+        // Straight only, as all of Anno 1800, and an odd width stands on the middle of a tile.
+        own.grids = None;
+        assert_eq!(turns(&own), TURNS);
+        assert_eq!(held(&own, 2.2, 0.1, 44.0), [2.0, 0.0, 0.0]);
+        assert_eq!(held(&piece(3.0, 2.0), 2.2, 0.1, 0.0), [2.5, 0.0, 0.0]);
+        assert_eq!(held(&piece(3.0, 2.0), 2.2, 0.1, 90.0), [2.0, 0.5, 90.0]);
+    }
+
+    #[test]
+    fn what_is_put_on_the_tiles_of_a_scene_stays_there() {
+        let (by, own) = (Placement::of_117(), piece(2.0, 2.0));
+        let stand = |x: f64, z: f64, turn: f64| Stand { cfg: "a.cfg".into(), x, z, turn };
+        // The slanted one comes first and stands on no tile; the straight one says where they begin.
+        let all = [stand(7.1, 0.3, 45.0), stand(0.4, 0.4, 90.0)];
+        let of = |all: &[Stand]| {
+            offset(&all.iter().map(|one| (one, Some(&own))).collect::<Vec<_>>(), &by)
+        };
+        let off = of(&all);
+        let near =
+            |one: [f64; 2], other: [f64; 2]| (one[0] - other[0]).hypot(one[1] - other[1]) < 1e-5;
+        assert!(near(off, [0.4, -0.4]), "{off:?}");
+        let put = all.each_ref().map(|one| one.snapped_on(&own, &by, off));
+        assert!(near([put[1].x, put[1].z], [0.4, 0.4]));
+        for one in &put {
+            let at = own.snaps(&by, one.on_map(off), eighths(one.turn.to_radians() as f32));
+            assert!(near(at.unwrap(), one.on_map(off)), "{one:?}");
+            let again = one.snapped_on(&own, &by, off);
+            assert!(near([again.x, again.z], [one.x, one.z]) && again.turn == one.turn);
+        }
+        assert!(near(of(&put), off));
+        assert_eq!(offset(&[(&all[0], None)], &by), [0.0; 2]);
+    }
+
+    #[test]
+    #[ignore = "needs the games"]
+    fn buildings_of_the_games_stay_where_a_scene_puts_them() {
+        use crate::catalogue::{Catalogue, Rank};
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(Path::new(folder)).unwrap();
+            let (rules, by) = (Rules::read(&game).unwrap(), Placement::read(&game).unwrap());
+            let catalogue = Catalogue::read(&game).unwrap();
+            let built = catalogue.things.iter().filter(|own| own.rank == Rank::Built);
+            // How many there are, may stand slantwise, and may not stand where they were put.
+            let mut many = [0; 3];
+            for thing in built {
+                let (Some(cfg), Some(guid)) = (thing.files.first(), thing.guids.first()) else {
+                    continue;
+                };
+                let own = Piece::read(cfg, *guid, &rules, &game);
+                if !own.has_ground() {
+                    continue;
+                }
+                let all = turns(&own);
+                many[0] += 1;
+                many[1] += usize::from(own.may_stand()[1]);
+                for turn in &all {
+                    let stand = Stand { cfg: cfg.clone(), x: 3.3, z: -7.8, turn: turn + 9.0 };
+                    let put = stand.snapped_on(&own, &by, [0.2, 0.4]);
+                    let (at, eighths) = (put.on_map([0.2, 0.4]), (turn / 45.0) as i32);
+                    let to = own.snaps(&by, at, eighths).unwrap();
+                    assert!((to[0] - at[0]).hypot(to[1] - at[1]) < 1e-6, "{cfg} {turn}");
+                    assert_eq!(put.turn, *turn, "{cfg}");
+                    assert!((put.x - 3.3).hypot(put.z + 7.8) < 1.5, "{cfg} {turn}");
+                    many[2] += usize::from(!own.may_be(&by, at, eighths));
+                }
+            }
+            println!("{folder}: buildings, slantwise, not allowed there: {many:?}");
+            assert!(many[0] > 100 && (game.which == Which::Anno117) == (many[1] > 0));
+        }
     }
 
     #[test]

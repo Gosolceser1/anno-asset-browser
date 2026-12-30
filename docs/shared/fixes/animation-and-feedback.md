@@ -4105,6 +4105,18 @@ Walk speed factor in `0x143d618a0`: default `0.25`; if TrafficFeedbackUnit prope
 
 ## Job 216 (Anno 117 part, 216B) — Anno 117: the animals on a pasture
 
+
+**Read again by `checks`, 2026-12-30, in today's exes of both games: it holds** (parts 216A, 216B and "own piece").
+
+- confirmed 2026-12-30, Anno 117: how many come (`0x143c2d470`): the main object is asked nothing (`0x143c2d56b`); else a number of 0 to 99 is drawn and the group left out when it is larger than `CreateChance` (`0x143c2d586` to `0x143c2d5ba`), so a chance
+  of 70 means 71 of 100; the number is that of the dummies, or one from `ActorCount` to `MaxActorCount` (`0x143c2d6be`); the graphics setting thins them out, but not those with one of the bits 5 (`0x143c2d6e2` to `0x143c2d713`).
+- confirmed 2026-12-30, Anno 117: `0x1445726b0` takes the sequence from `SequenceEventID` alone and the time from `MinPlayTime`, else from the number of passes; `0x144571350` draws the angle from 0 to 2 pi and the way from 0 to `RandomRadiusF`, each evenly.
+- confirmed 2026-12-30, Anno 1800: `0x140ed4ab0` asks the chance and counts the dummies in the same way; `0x14402ef70` is the same circle; `0x144031740` a square of twice `RandomRadiusF` (`0x14403186e`, `0x1440318a6`) with a turn by chance where `UseRandomDirection` says so; showing takes
+  1,000 ms (`0x144035557`); `0x140d56890` takes the types of mask 0x91 up to 7.
+- confirmed 2026-12-30, the shipped files, 17 of them counted: sheep of Anno 117 in the wool pastures 11, 11 and 13 (Celtic), 9, 7 and 9 (Roman and Egyptian); Anno 1800 16 cattle in each of the three fields and 19 sheep in each of the five, and no dummy `Standing_Sheep` there.
+- Not read again: the other animals, the areas, the lengths of the sequences, the spline of the Sanga cow, which branch Anno 117 takes (its code is protected, UNKNOWN here as well).
+- For our program: people and animals of a pasture come from the same `.fc` reader and need nothing of each other. Where a chance is drawn, it is "larger than", not "larger or equal".
+
 (2026-12-30, installed `Anno117.exe`, build 390; `both about`, `117 about/short/code/bytes/callers`; shipped 117 `assets.xml`/`datasets.xml`/`templates.xml` data and `.fc`/`.cfg` files counted with `117 files`.)
 
 ### Short answer
@@ -4702,6 +4714,456 @@ Not used / not found in today's read: `IgnoreRootObjectXZRotation` bit1 has only
 ---
 
 ## Job 219 — Anno 1800 and Anno 117: how carts keep apart on a street (2026-12-30; installed `Anno1800.exe` and `Anno117.exe` build 390 below `0x1478ed000`, raw `about`/`short`/`code`/`bytes`/`callers`/`refs`/`text`/`slots` + shipped `properties.xml`/`assets.xml`/`templates.xml`/`datasets.xml`; subagents 219A (Anno 1800) and 219B (Anno 117), parent raw-verified lane constants/table/formulas/callers for both games; nothing at or above `0x1478ed000` read; no game or viewer frame run)
+
+
+**Read again by `checks`, 2026-12-30, in today's exes of both games: it holds, but for one formula of Anno 1800** (the cart's own step, marked WRONG in its section 3 below).
+
+- confirmed 2026-12-30, Anno 1800, carts do see each other: `0x140c07d83` sends everything but people to `0x140c081a0`; a vehicle has the radii 0.2 and 0.45 tiles (`0x140ee1959`, `0x140ee1963`) and looks at vehicles (`+0x71`) and buses (`0x140ee185e`). `0x140c08c00` answers nothing from 0.9 tiles on;
+  for the one ahead `max(0, (|Q - L| - 0.2) / 0.25)`, for the one behind `1.5 - 0.5 t`; one that comes straight towards it is left out (more than 0.985 ahead, turned by more than 0.8 of a half circle). The factor moves by 0.1 a call, by 0.2 towards 0 or 1.5 (`0x140c0870b`, `0x140c08715`).
+- One more way out than named, Anno 1800: where both answers hold and the other one has the higher priority, `0x140c09196` returns type 3 with the factor of the one behind. No matter for two carts: all vehicles have the priority 1.
+- confirmed 2026-12-30, both games, the way beside the middle: a quarter of the grid step to the right of the way driven, 0.25 tiles on a street (Anno 1800 `0x141beadd6` with the table `0x1451e1d90`, Anno 117 `0x1404d750b` with `0x14544a9a8`). Two carts that meet are 0.5 tiles apart.
+- Anno 117: the lane, its table and the flags `0x33`, `0x30`, `0x14` (`0x143b32f4c`, `0x143b330bc`, `0x143b33181`) were read again. That no cart there knows another was not searched again: it holds for the code below `0x1478ed000` only, so a rule of Anno 1800 is not to be switched on in Anno 117.
+- For our program: `ASIDE = 0.35` in `rust/app/src/chain_ways.rs` is ours; both games drive 0.25 beside the middle, to be read from the exe of the game.
+### Job 219A — Anno 1800: how carts keep apart — following/stopping, side offset and crossings
+
+> Paste under `## Job 219` in `docs/shared/fixes/animation-and-feedback.md`.
+> **Game:** Anno 1800 only (today's installed `Anno1800.exe`, read 2026-12-30 with
+> `tools/dev/anno_research.exe 1800 code/short/bytes`). **Not carried to Anno 117:** 117's
+> `FeedbackUnitType` is a different list (`both about UnitType`), so nothing here is a 117
+> rule. **Evidence level:** static exe proof only — no game run, no picture, no live measurement.
+> Every cited instruction was read today; see the last section for what stayed UNKNOWN.
+
+#### Short answer
+
+**(a) Does a cart know other carts? — YES (PROVEN).** Every moving cart is put on a per-area
+spatial grid; on the area feedback tick `0x140ed9390` → `0x140edb270` each unit in a cell gets
+its 3×3-cell neighbours and calls `0x140c07a90`, which for a unit whose `UnitType` is not
+Person (here `Vehicle`, enum value 1) takes the vehicle branch `0x140c081a0`. That function
+reads each neighbour's position `(f[U+0x38], f[U+0x40])`, yaw `f[U+0x48]` and its own
+parameter block, evaluates `0x140c08c00`, and writes a **speed factor** into the cart handler
+at `handler+0x28` through `0x141884880`. The cart's next cursor step (`0x14188e710` →
+`0x14188eba0` → `0x14188e9a0`) multiplies by that factor. So a cart does not just avoid
+geometry; it slows for a cart ahead and speeds up for a cart tailgating it.
+
+**(b) Slowing/stopping distance (PROVEN, per-UnitType radii from `0x140ee1610`).**
+For Vehicle (`UnitType` 1) the block constants are `R0 = 0.2` tiles (`block+0x80`) and
+`R1 = 0.45` tiles (`block+0x84`). Two Vehicle blocks are identical, so:
+- detection hard radius: centre distance `< R1_s + R1_n = 0.9` tiles (at `>= 0.9` the
+  response is 0 immediately, `0x140c08cc4`);
+- a cart **starts slowing** when the cart ahead is within **0.65 tiles** centre-to-centre on
+  a straight line (`dist(L_s, P_n) < R1_n` with look-ahead point `L_s = P_s + 0.2·F_s`);
+- it is **stopped** (factor 0) when the cart ahead is within **0.4 tiles** centre-to-centre
+  (`dist(L_s, P_n) <= R0_n`); the speed factor then rises linearly with distance to 1.0 at
+  0.65 tiles:
+  `f_slow(d) = clamp((d - 0.4) / 0.25, 0, 1)` for a cart directly ahead (`d` = centre
+  distance along self heading), zero/1 outside the lateral and forward conditions;
+- lateral gate: perpendicular distance of the other cart to self's heading ray must be
+  `< R0_n = 0.2` tiles, and the other cart must be ahead (`dot(F_s, P_n - P_s) > 0`);
+- tailgater boost: if another Vehicle is **behind within 0.25 tiles** centre distance
+  (`dist(P_s, L_n) < R1_s`, `L_n = P_n + R0_n·F_n`), on self's rear ray
+  (`dot(F_n, P_s - P_n) > 0`, perp `< R0_s = 0.2`), the factor rises up to **1.5**:
+  `f_boost(d_behind) = 1.5 - 0.5·clamp(d_behind / 0.25, 0, 1)`, where `d_behind` =
+  `dist(P_s, L_n) - R0_s` in centre-line terms (1.5 at coincidence, 1.0 at 0.25 tiles behind);
+- the speed factor is stepped toward the target by at most **0.1 per call** (0.2 when the
+  target is 0 or 1.5) in `0x141884880`.
+
+**(c) Side/offset formula (PROVEN, `0x141bead30`).** A cart drives **to the right of its
+travel direction**. With `G` = tiles per lane cell (`G = 1 / table[block+0]`,
+`0x1451e1d90[2] = 1` for Vehicle → `G = 1.0` tile), offset `L = 0.25·G = 0.25` tiles
+(0.25 at `0x14550d614`). Right normal for unit travel direction `d = (dx, dz)` is
+**`n(d) = (dz, -dx)`**. First point is snapped to its cell centre plus the right offset:
+`S(P0) + L·n(d0)` with `S(x,z) = (floor(x/G)·G + G/2, floor(z/G)·G + G/2)`; interior
+vertices are the miter intersection of the adjacent offset lines, clamped to
+`2L = 0.5` tiles from the original vertex; the last point of a cart path (mode 1) is left raw
+(`arg7 = (mode == 0)` is 0); mode 2 (train feedback type 3) has no offset
+(`arg10 = (mode != 2)` is 0). So two opposite-direction carts on the same 1-tile street are
+0.5 tiles apart laterally and normally never trigger each other (`0.5 > 0.2`), on top of an
+explicit head-on skip in `0x140c08c00`.
+
+**(d) Crossing rule — NOT PRESENT in the decoded traffic/steering path.** There is no
+reservation, queue, yield, lock or crossing lookup. The only coupling between carts is the
+local response above; `0x1410fd7a0` (ArriveAtNextWaypoint) only records the last path point at
+`+0x98` (`0x1410fdae9`) and `0x1410fe940` computes a wait; `0x1411015f0` sets a timeout
+`now + max(15000, 3·wait)`; no grid/edge claim is taken. Text search found no cart avoidance,
+grid reservation or crossing-rule string: `Avoidance` only hits `PirateAvoidanceRange`;
+`Reservation` hits are logistic/UPnP (`Reservation Grid`, `ApplyReservation`, …), not
+traffic. **Scope of NOT PRESENT:** proven for the call graph of unit movement/steering and
+stops checked here; anything outside that graph was not exhaustively searched (marked UNKNOWN
+if it matters later). Whether the path search picks a stop tile on a ring is a separate
+subject (Job 204 lead, not re-decoded here beyond the stop write).
+
+---
+
+#### 1. The steering system, step by step (PROVEN today)
+
+1. **Parameter blocks per UnitType.** `0x140ee1610` (called from `0x1408f6b20` at
+   `0x1408f6c21`, bytes around `0x1408f6c23: e8 ea a9 5e 00`) initialises **9 blocks of
+   0x98 (152) bytes** at `unitManager + 0x624e8 + UnitType·0x98` (blocks 0..8 =
+   Person, Vehicle, Train, MineLorry, Ship, ParadeTrain, ShipBig, Bus, Canal).
+   Vehicle is block 1 at `+0x62580`; Person block 0 at `+0x624e8`.
+   Vehicle block fields proven:
+   - `+0x00` byte = 2 (`0x140ee1747: c6 04 24 02`), lane-table index `0x1451e1d90[2] = 1`
+     → `G = 1.0`;
+   - `+0x6d` byte = 0x2F (`0x140ee1930: 66 c7 81 ec 25 06 00 02 2f`; bit 0x40 clear →
+     normal cart tick branch);
+   - `+0x70..+0x78` neighbour-enable bytes indexed by neighbour `UnitType`
+     (`0x140c081a0` reads `byte[selfBlock + 0x70 + nbType]`): from init writes
+     `+0x70 = 0` (Person), `+0x71 = 1` (Vehicle), `+0x72 = 1` (Train),
+     `+0x73..+0x76 = 0` (MineLorry/Ship/ParadeTrain/ShipBig),
+     `+0x77 = 1` (`0x140ee185e: c6 81 f7 25 06 00 01`, Bus); `+0x78` (Canal) is not
+     written in this function (value UNKNOWN, likely zero);
+   - `+0x79` byte priority = 1, `+0x7a` byte = 1 look-ahead point count
+     (`0x140ee1944: 66 c7 81 f9 25 06 00 01 01` → `+0x79=1, +0x7a=1`);
+   - `+0x7c` dword written from `edx` (used only for units with `+0x7a > 1`; not used for
+     Vehicle);
+   - `+0x80` float = `0x3e4ccccd` = **0.2 tiles** (`R0`), `+0x84` float = `0x3ee66666`
+     = **0.45 tiles** (`R1`) (`0x140ee1959` writes `0x62600`=0.2, `0x140ee1963` writes
+     `0x62604`=0.45; Vehicle block1 `+0x80`/`+0x84`). Person block 0 has its own smaller values at its
+     `+0x80`/`+0x84` (`0x62568`/`0x6256c` = `0x3d75c28f`≈0.06, `0x3e19999a`=0.15; not
+     used by the cart answer).
+2. **Unit type is `U+0x58`.** `0x141888ea5: 0f b6 48 06 88 4f 58` copies
+   `byte[classRecord + 6]` to `byte[U + 0x58]`. The class record comes from
+   `0x140ee4160(unitManager+0x38, classIndex)` (96-byte records; UnitType is word at +6,
+   `w[classRec+6]`, reader `0x142113c30`). **Correction to Job 204:** `b[U+0x58]` is
+   `TrafficFeedbackUnit.UnitType`, not a path layer.
+3. **Branch select.** `0x1418829c0` at `0x141882a75` computes
+   `b[handler+0x44] = (b[U+0x58] == 0 ? 2 : 0) | (old & 0xfd)` — bit 1 set **only for
+   Person**. `0x140c07a90` checks `b[handler+0x44] & 2`: Person → `0x140c07d90`
+   (person integrator `0x141884a00`); else Vehicle → **`0x140c081a0`** (call at
+   `0x140c07d83`, `e8 18 04 00 00`). `0x140c07a90` also requires handler vt7 nonzero,
+   vt5 nonzero (`handler+0x40 != -1`, moving) and `b[U+0x55] != 3`.
+4. **Neighbour gathering.** `0x140edb270` (called from tick `0x140ed9390` at `0x140ed95f7`)
+   walks the spatial grid at `q[area+0x58]` (dims `+0x18`/`+0x1c`, cells `+0x28` stride 16),
+   builds the 3×3-cell neighbour unit list and calls `0x140c07a90(unit, list)` at
+   `0x140edb6ab` (`e8 e0 c3 d2 ff`). Insertion `0x140c05670` computes the cell index as
+   `floor((pos - gridOrigin(+0x08)) / cellSize(grid+0x20))` (cell size value not decoded,
+   UNKNOWN — see end).
+5. **Neighbour look-ahead points.** `0x140c081a0` calls `0x140c099d0(U, outList)` for self
+   (`0x140c0831e`) and for each neighbour (`0x140c0843b`). In `0x140c099d0`, when
+   `byte[block+0x7a] <= 1` (Vehicle = 1), it takes branch `0x140c09cb5` and returns **one
+   point = the unit's current position `(f[U+0x38], f[U+0x40])`** (stride 12, angle flag 1).
+   For units with more look-ahead points the loop `0x140c081a0` evaluates every point.
+6. **Per-neighbour filters in `0x140c081a0`.** Self position `P_s=(f[U+0x38], f[U+0x40])`,
+   yaw `yaw_s=f[U+0x48]`; heading `F_s=(cos yaw_s, sin yaw_s)` approximated by the engine's
+   sine polynomial (`x·1.27323949 - |x|·x·0.405284703`) at `0x140c08280..0x140c08315`;
+   `L_s = P_s + R0_s·F_s` (`R0_s = selfBlock+0x80 = 0.2`). For each neighbour `Nb`:
+   - skip self;
+   - skip if `selfBlock[0x70 + nbType] == 0` (Vehicle ignores Person; reacts to
+     Vehicle/Train/Bus);
+   - if self priority (`f[selfBlock+0x79]`) > neighbour priority
+     (`byte[nbBlock+0x79]`, here 1 = 1) → require neighbour handler vt5 moving; for equal
+     priority no such gate (code checks `selfPrio > nbPrio` then calls vt5);
+   - read `R0_n = nbBlock+0x80 (0.2)`, `R1_n = nbBlock+0x84 (0.45)`, `yaw_n=f[Nb+0x48]`;
+   - for each neighbour point `Q` call `0x140c08c00(U_self, &P_s, Q, yaw_s, yaw_n, &F_s,
+     &L_s, R0_s, R0_n, R1_s, R1_n, &outScalar, nbPrio > selfPrio)` at `0x140c084eb`
+     (`e8 10 07 00 00`). If it returns 0 → next point.
+7. **Selection of the strongest response** (`0x140c084f0..0x140c08663`):
+   - initial best scalar 1.0, best type 0, best priority -1;
+   - higher type number wins (`type 1 < type 2 < type 3`); for equal type the response with
+     larger `|1 - scalar|` wins (strongest slowdown or boost); a candidate with lower
+     neighbour priority and different type is skipped; higher neighbour priority and a
+     different type replaces (subject to the near-zero special check);
+   - near-zero special check (`scalar < 0.01`, `0x140c08556..0x140c08652`): if equal
+     priority, neighbour vt7 true, neighbour's stored speed factor also near 0, yaw
+     difference `<= π/2`, and distance `< min(R0_s,R0_n)·0.5 = 0.1` tiles → skip accepting;
+     else replace. (These are edge guards; document as observed, not needed for the main
+     formulas.)
+8. **Target and ramp.** After all points/neighbours, if the best scalar is 0, step = 0.2;
+   if it is 1.5, step = 0.2; otherwise step = 0.1 (`0x140c086fd..0x140c08715`). Calls
+   `0x141884880(handler, target, step)` at `0x140c08725`; that function decodes the 15-bit
+   custom float in `word[handler+0x28]`, moves it toward `target` by at most `step`, and
+   re-encodes it (`0x3c00` encodes 1.0). So the avoidance response is a **speed factor**,
+   not an acceleration or direct position change.
+
+#### 2. Response formulas of `0x140c08c00` (PROVEN; whole math)
+
+Arguments: self position `P_s = (arg2)`, neighbour point `Q = (arg3)` (for Vehicle:
+`Q = P_n`, neighbour's current position), self yaw `yaw_s` (`arg4`), neighbour yaw `yaw_n`
+(`arg5`), self heading `F_s = (cos yaw_s, sin yaw_s)` (`arg6`), self look-ahead
+`L_s = P_s + R0_s·F_s` (`arg7`), self radii `R0_s=arg8`, `R0_n=arg9`, `R1_s=arg10`,
+`R1_n=arg11`, output scalar `*arg12`, flag `arg13 = (prio_n > prio_s)`.
+
+1. **Hard radius.** Let `d = |Q - P_s|`. If `d² >= (R1_s + R1_n)²` → return 0. For
+   Vehicle–Vehicle: `d >= 0.9` tiles → no response.
+2. **Branch A — self approaching a point ahead** (`sil` flag).
+   Condition:
+   - `|Q - L_s| < R1_n` (neighbour point within 0.45 tiles of self's 0.2-ahead point);
+   - `dot(F_s, Q - P_s) > 0` (ahead of self);
+   - perpendicular distance of `Q` to the ray `P_s + t·F_s` is `< R0_n` (0.2 tiles).
+   Scalar:
+   `t_A = max(0, (|Q - L_s| - R0_n) / (R1_n - R0_n))`, output in `[0,1)`.
+   With Vehicle values `t_A = clamp((|Q - L_s| - 0.2) / 0.25, 0, 1)`; straight-ahead
+   centre distance `d`: `|Q - L_s| = d - 0.2` → `t_A = clamp((d - 0.4)/0.25, 0, 1)`.
+   Response type **2**, scalar `t_A` (0 = stop, 1 = full speed).
+3. **Branch B — another unit behind approaching self** (`r15b` flag).
+   Let `W = Q + R0_n·(cos yaw_n, sin yaw_n) = Q + R0_n·F_n` (for Vehicle: neighbour's
+   forward point `L_n`). Condition:
+   - `|P_s - W| < R1_s` (self within 0.45 tiles of neighbour's forward point);
+   - `dot(F_n, P_s - Q) > 0` (self is behind the neighbour along its heading);
+   - perpendicular distance of `P_s` to the ray from `Q` along `F_n` is `< R0_s` (0.2).
+   Scalar:
+   `t_B = max(0, (|P_s - W| - R0_s) / (R1_s - R0_s))`,
+   `scalar = 1.5 - 0.5·t_B` → in `[1.0, 1.5]`.
+   Response type **1**, scalar `1.5 - 0.5·clamp(...)` (speed-up).
+4. **Head-on skip.** Let `dir = (Q - P_s)/|Q - P_s|` (if `|Q - P_s| <= 0.001` tile, the
+   engine instead uses an integer at `U_self+0x50` converted to a wrapped angle — UNKNOWN
+   writer, only in coincident case). Compute `yawDiff = wrap(yaw_n - yaw_s)` into `(-π,π]`.
+   If `dot(F_s, dir) > 0.985` **and** `|yawDiff|/π > 0.8` → return 0. (Opposite-facing unit
+   almost straight ahead is ignored; oncoming traffic is handled by lanes instead.)
+5. **Combination when both A and B triggered.**
+   - If `arg13` false (equal priority, the cart–cart case): compute 2D cross
+     `F_s.z·dir.x - F_s.x·dir.z` (code uses `F_s.y*dir.x - F_s.x*dir.y` in x/z layout).
+     If `> 0` → response type **2** (slow scalar `t_A`); else return 0.
+   - If `arg13` true (neighbour priority > self priority): branch at `0x140c090d5`; only
+     when the extra cross/dot checks pass and distance ratio is at the lower boundary,
+     writes type **3** scalar `0.5·(1 - t) + 1 = 1.5` for `t = 0` (`t =
+     (d - (R0_s+R0_n)) / ((R1_s+R1_n) - (R0_s+R0_n))`, and code requires `1 - t == 1`).
+     Type 3 is rare and **not reachable for equal-priority Vehicle–Vehicle** (all Vehicle
+     blocks have priority 1); exact general conditions are partly short-read (see UNKNOWN).
+6. **Type semantics:** 0 = none; 1 = "other approaches me from behind" (scalar 1.0–1.5);
+   2 = "I approach one ahead" (scalar 0–1); 3 = higher-priority overlap edge case.
+
+#### 3. From speed factor to cart motion (PROVEN)
+
+
+> **WRONG, 2026-12-30 (`checks`), the cursor step `0x14188e9a0` below: what stands there in today's `Anno1800.exe`.** Every step of 100 ms moves the cart along its own way, counted in ms of that way:
+>
+> - `t = arrival - now + 100` (ms, `+0xc8`); at `t <= 100` it takes all that is left (`0x14188e9d0`). `rest = total - cursor`; **`need = rest / t`** (`0x14188ea3e`): how fast it has to be to come in time. The text below divides by the whole way instead.
+> - `s = max(1 - clamp(t / 5000, 0, 1), clamp(2 (cursor / total - 0.5), 0, 1))` (`0x14188ea43` to `0x14188ea62`): 0 on the first half of the way, 1 at its end. The text below has it the other way round.
+> - `v` = the factor kept apart (`+0x28`) times the factor of the road (`0x14188ec9d`).
+> - With `t < 5000`, `need > 1.8` or `need < 0.6`: `p = max(q, s)`, where `q = clamp((need - 1.8) / 0.2, 0, 1)` for `need > 1`, else `q = 1 - clamp((need - 0.5) / 0.1, 0, 1)` (`0x14188eb21` to `0x14188eb61`).
+> - Else, when the factor is more than 0.3 away from 1: `p = 0`, the cart does only what the one ahead allows (`0x14188eafe`). Else `p = 0.5` and `v` becomes `v (1.2 (1 - s) + s)` (`0x14188eb00` to `0x14188eb1b`).
+> - **`step = min(trunc(100 ((1 - p) v + p need)), rest)`** (`0x14188eb65` to `0x14188eb8d`).
+>
+> What one sees then: a cart behind another waits, but not for ever. Once it would need more than 1.8 times the speed to come in time it pushes on, from twice the speed on without regard to the one ahead, and in the last 5 seconds of its way the timetable wins more and more.
+
+- **Actor update:** `0x140c074a0` (table `0x14510e298`, called from `0x140c0a600` at
+  `0x140c0a611`) calls handler **vt25** at `0x140c07666`:
+  `call qword ptr [rax+0xC8]` on the cart handler. For a cart behaviour the slot
+  `0x14519b5c0 + 0xC8 = 0x14519b688` holds **`0x14188e710`**.
+  `arg2` = 0 for a normal single tick; if the frame counter gap `u16(frame+1 -
+  w[actor+0x56]) > 1`, `0x140c074a0` passes a pointer to `gap·100` ms
+  (`0x140c07632..0x140c07637`, `b[arg1+0x5c] |= 0x20` at `0x140c07657`).
+- **Cart tick `0x14188e710`:** if cursor `i[handler+0x40] == -1` return 0.
+  - Normal branch (`arg2 == 0` and `(block+0x62555 & 0x40) == 0`; for Vehicle
+    block+0x6d = 0x2F so bit clear): calls `0x14188eba0(handler, now)` at `0x14188e80e`,
+    adds the returned step to cursor `handler+0x40`, clamps to total path length
+    `i[path+0x20]`; then `0x141885310(handler, step/100.0)`, `0x141885760(handler, 0)`
+    (visual position/yaw), `0x141882c80(handler)`.
+  - Catch-up/resync branch (`arg2 != 0` or block bit 0x40 set): sets
+    `word[handler+0x28] = 0x3c00` (factor 1.0) and sets cursor directly from schedule:
+    `clamp((now - handler+0x50)/(handler+0xC8 - handler+0x50), 0, 1) · total`
+    (`0x14188e89b..0x14188e94f`). Avoidance is bypassed only on this catch-up path.
+- **Speed factor × road factor `0x14188eba0`:** if `byte[handler+0x60] & 0x10`, road factor
+  = `cellSpeedFactor(x, z)` (`0x1408ccb70`) / `decode(word[handler+0xc0])`, else 1
+  (`0x14188ebb4..0x14188ec4b`); decode `word[handler+0x28]`; call
+  `0x14188e9a0(handler, decoded_factor · road_factor, now)` (tail call at
+  `0x14188ecae`). The road factor denominator `word[handler+0xc0]` is written by
+  `0x14188e550` from `f[actor+0xb8]` (average road factor) at `0x14188e621`.
+- **Cursor step `0x14188e9a0`:**
+  - `t1 = (handler+0xC8 - now) + 100`; if `t1 <= 100` (ms) → return
+    `remaining = total - cursor` (snap to end).
+  - else `f = cursor / total`; `sched = max(1 - clamp(max(0, 2f-1),0,1),
+    clamp(t1/5000, 0, 1))` (how late/early vs schedule);
+  - decode `word[handler+0x28]` → `factor`; `delta = min(|factor - 1|, 1)`;
+  - `fracRemaining = (total - cursor) / total`;
+  - if `t1 < 5000` OR `fracRemaining < 0.6` OR `delta > 0.3`: schedule/end blend
+    `blend = blendPart·fracRemaining + (1 - blendPart)·arg2` where `blendPart` comes from
+    `fracRemaining` (0.5..0.6 ramp) and `sched`; else near-normal path:
+    `blend = arg2 · (sched + 1.2·(1 - sched))`;
+  - return `min(floor(100 · blend), remaining)`. (Constants: 0.5, 0.6, 0.1@0x14550d588,
+    0.2@0x14550d608, 0.3@0x14550d630, 1.2@0x14550d8b8, 1.8@0x14550d9c0, 5000@0x14550df70,
+    100@0x14550db80; 15-bit custom float decode bit layout in `0x14188e9a0`/
+    `0x141884880`.)
+  - Consequence: on a normal tick a cart's path advance is proportional to the decoded
+    avoidance speed factor (0.0 stops it, 0.4 = 40 %, 1.5 = 150 %), blended with the
+    schedule correction near the end or when far off schedule. Note the schedule catch-up
+    itself can multiply speed up to 1.2× and force snap at end, so avoided speed is not
+    always the only term. Exact units of one "call" (tick cadence) were not measured; the
+    path cursor is in ms (total `path+0x20`, arrival `+0xC8`).
+
+#### 4. Side offset `0x141bead30` (PROVEN; whole formula)
+
+Called from `0x14188ecc0` at `0x14188edc8` (`e8 63 bf 35 00`) for planning a cart path.
+Argument list there: `(pathPts, outPts, G, startPoint, (arg4^1), 1, (mode==0),
+lastPointPtr, 0, (mode!=2))`, with `G = 1 / table[byte[block+0]]` (table `0x1451e1d90`
+bytes `01 00 00 00 01 00 00 00 01 00 00 00 01 00 00 00 04 00 00 00 01 00 00 00 01 00 00 00
+01 00 00 00` = `[1,1,1,1,4,1,1,1]`; Vehicle block index 2 → `G=1.0` tile; Person block
+index 4 → `G=0.25` tile; mode 2 disables offset; mode 1 enables it).
+- `L = 0.25·G` (0.25@`0x14550d614`; for Vehicle `L = 0.25` tile; for Person `0.0625` tile).
+- For segment direction `d = (dx, dz)` (unit): right normal **`n(d) = (dz, -dx)`**; offset
+  points lie at `P + L·n(d)` (in code: x' = x + (dy/len)·L, y' = y - (dx/len)·L with x/y
+  the engine's ground-plane x/z pair).
+- Snap cell centre: `S(x,z) = (floor(x/G)·G + G/2, floor(z/G)·G + G/2)` (`floorf`
+  `0x144c0af48`, 0.5@`0x14550d700`, eps 1e-6@`0x14550d424`).
+- First point (when snapped): `S(P0) + L·n(d0)` (also adds raw start point if passed; code
+  drops a first point within `0.15·G` of the raw start, 0.15@`0x14550d5cc`).
+- Interior vertex `P_i`: intersection of offset lines of incoming/outgoing segments
+  (`P_{i-1}+L·n(d_{i-1})` and `P_{i+1}+L·n(d_i)`); if `|intersection - P_i| > 2L`
+  (`2L = 0.5` tile, squared at `s_13c`), replace by
+  `P_i + 2L · (intersection - P_i)/|intersection - P_i|` (clamp to 2L radius; 0.5@
+  `0x14550d700`).
+- Last point: raw `P_last` for mode 1 (`arg7 = (mode==0)` false); for mode 0 snapped
+  `S(P_last) + L·n(d_last)`. Optional end pull-in (`arg9`) is 0 for carts; constants 8 and
+  0.8 (`0x14550dc80`, `0x14550d7c8`) are in that unused branch.
+- **Viewer meaning:** a cart's street line is 0.25 tiles to the **right** of the tile-centre
+  line along travel direction; left/right lanes of one 1-tile street are therefore 0.5 tiles
+  apart. Crossing from one street into another keeps the offset through the clamped miter
+  corner rather than an arbitrary arc.
+
+#### 5. Stops and no reservation (confirmed today, corrects/keeps Job 204 parts)
+
+- `0x1410fd7a0` (ArriveAtNextWaypoint) at `0x1410fdae9`:
+  `movups xmm0,[rax-8]` / `movsd [rdi/rsi+0x98], xmm0` — stores the **last path point** in
+  the transporter's `+0x98` (the stop position used for standing). It does not consult or
+  write any shared stop/reservation table. (Bytes at `0x1410fdae5: 0f 10 40 f8 f2 0f 11 86`;
+  write at `0x1410fdae9`.)
+- `0x1410fe940` computes the loading/unloading wait; `0x1411015f0` sets
+  `q[arg1+0xa8] = now + max(15000, 3·arg2)` (bytes `0x141101662: 48 89 91 a8 00 00 00`,
+  `max(15000, arg2*3)`; 15000 = 0x3a98).
+- Two carts heading to the same stop therefore converge to the same last path point; only
+  the local steering above can hold one behind the other (and exact coincidence returns 0
+  because both `dot > 0` gates fail at zero offset). Stop tile choice by the path planner is
+  outside this note (UNKNOWN here).
+
+---
+
+#### 6. Address / byte / consumer table
+
+| Address (bytes or call site) | What the engine code there does | Viewer today (`rust/app/src/`, read-only) | Finds it again |
+|---|---|---|---|
+| `0x140ed9390` → call `0x140edb270` at `0x140ed95f7` (`e8 74 1c 00 00`) | Area feedback tick: one step calls the traffic grid update for all units. | not used; viewer has no per-tick unit grid (`chain_scene.rs`/`chain_carts.rs` drive time only). | call instruction `calls 0x140edb270`; tick caller `0x140ed9390`; surrounding area feedback manager (Job 204/feedback map) |
+| `0x140edb270` → call `0x140c07a90` at `0x140edb6ab` (`e8 e0 c3 d2 ff`) | Iterates grid cells (grid at `q[area+0x58]`, dims `+0x18/+0x1c`, cells `+0x28` stride 16), builds 3×3-cell unit list, runs steering per unit (reads `arg1+{58q}`, numbers 1/1300). | not used. | call `0x140edb6ab`; function size 378 B; grid offsets in `0x140edb2a9..` |
+| `0x140c05670` (insertion; cell formula ~`0x140c057e9`) | Inserts a unit into the spatial grid: `floor((pos - grid+8)/int[grid+0x20])` index in `grid+0x18 × grid+0x1c`, cell pointer stored at unit `+0x10`; also copies block bits to `b[U+0x5d]`. | not used. | grid `+8/+0x18/+0x1c/+0x20/+0x28`; caller chain of `0x140c05670` |
+| `0x140c07a90` → `0x140c07d83` (`e8 18 04 00 00`) | Steering dispatcher: requires handler vt7, vt5, `b[U+0x55]!=3`; `b[handler+0x44] & 2` Person → `0x140c07d90`, else Vehicle → `0x140c081a0`. | not used. | 762 B function; branch on `b[q[arg1+0x18]+0x44] & 2` at `0x140c07b05`; call in `0x140c081a0.txt` |
+| `0x1418829c0`; store at `0x141882a75` (`88 4e 44`; preceding bytes from `0x141882a6d`: `0f b6 46 44 24 fd 0a c8`; nearby `cmp b[+0x58],0`) | Sets `handler+0x44` bit 1 iff `b[U+0x58]==0` (Person), clears it for all other UnitTypes (Vehicle). | not used. | bytes `40 38 6a 58 0f 44 c8 ... 24 fd`; called from many behaviour constructors (refs `0x1418650c9` etc.) |
+| `0x141888ea5` (`0f b6 48 06 88 4f 58`) | Copies UnitType byte from class record `+6` to `U+0x58`; class record via `0x140ee4160` (stride 0x60, UnitType word at +6). | not used; `rust/files/src/carts.rs` reads cart cfg speeds/waits but no UnitType grid. | bytes at `0x141888e98..0x141888eac`; `0x140ee4160` refs; UnitType reader `0x142113c30` |
+| `0x140ee1610` (call from `0x1408f6b20` at `0x1408f6c21`, call bytes at `0x1408f6c23: e8 ea a9 5e 00`) | Initialises 9×0x98-byte per-UnitType traffic blocks at `manager+0x624e8`: lane index, enables, priority, count, radii. Vehicle block `+0x62580`: index 2, priority 1, count 1, R0=0.2 (`+0x80`), R1=0.45 (`+0x84`), enable bytes `+0x70..+0x77`. | not used; viewer has no per-UnitType block. | init writes `0x140ee1747`, `0x140ee181c/1826`, `0x140ee1857/185e`, `0x140ee1930..0x140ee1977`; callers of `0x140ee1610` |
+| `0x140c099d0` (branch `0x140c09cb5`) | Builds look-ahead points of a unit; for `block+0x7a <= 1` returns single point = current position `(f[U+0x38],f[U+0x40])` flag 1; for more points uses block+0x7c distance. | not used. | call at `0x140c0831e` and `0x140c0843b`; branch compare `b[block+0x62562] <= 1` |
+| `0x140c081a0` → `0x140c08c00` at `0x140c084eb` (`e8 10 07 00 00`); → `0x141884880` at `0x140c08725` | Vehicle steering: heading+lookahead, neighbour filter (`selfBlock+0x70+nbType`, priorities, radii), calls response for each neighbour point, picks best by priority/type/`|1-scalar|`, computes step 0.2/0.1 and calls `0x141884880`. | not used; `chain_carts.rs` has timeline/speed only, no neighbour loop or speed factor; carts pass through each other. | call sites `0x140c084eb`, `0x140c08725`; bytes header `0x140c081a0: 48 8b c4 4c 89 48 20...` |
+| `0x140c08c00` (1589 B; constants `0x14550d9e8`=0.985, `0x14550d7c8`=0.8, `0x14550d908`=1.5, `0x14550d700`=0.5, `0x14550d424`=1e-6) | Pure response function: hard radius `(R1s+R1n)²`; branch A slowdown `max(0,(|Q-L_s|-R0n)/(R1n-R0n))`; branch B boost `1.5-0.5·max(0,(|P_s-(Q+R0n·F_n)|-R0s)/(R1s-R0s))`; head-on skip `dot>0.985 && |Δyaw|/π>0.8`; equal-priority double-trigger cross rule; type 1/2/3. | not used. | function header `48 8b c4 f3 0f 11 58 20...`; call at `0x140c084eb`; constants addresses above |
+| `0x141884880` (369 B; `w[handler+0x28]`, `0x3c00`=1.0; step args in xmm1/xmm2) | Decodes/moves/encodes the fixed-point speed factor at handler+0x28 by at most `step` toward target; called from `0x140c081a0` at `0x140c08725`, from Person `0x141884a00` at `0x1418850e0`, from `0x141882c80` at `0x141882c99`. | not used. | bytes `0x141884880: 0f b7 51 28...`; call sites above; fixed-point encode at `0x1418849eb` |
+| `0x14188e710` (used at tables `0x14519abf8`, `0x14519b688`, `0x14519b8c0`) | Cart/actor behaviour **vt25**: normal tick (arg2==0, block+0x6d bit 0x40 clear) calls `0x14188eba0`, advances path cursor `+0x40` capped at `path+0x20`, updates visual (`0x141885760`) and `0x141882c80`; resync branch sets factor `0x3c00` and cursor from schedule fraction. | not used; viewer positions carts by its own `chain_carts.rs` timeline and `driven()` in `chain_ways.rs`. | table refs above; call `0x14188e80e` (`e8 8d 03 00 00`); vtable slot 25 (`+0xC8`) in cart table `0x14519b5c0` |
+| `0x140c074a0` (table `0x14510e298`; call from `0x140c0a600` at `0x140c0a611`) | Traffic actor update: calls handler vt27/vt26; at `0x140c07666` calls handler vt25 with `arg2=0` on one-tick gap, or with `&gap·100ms` when frame gap >1 (`0x140c07632..0x140c07637`). | not used. | bytes at `0x140c07665: ff 90 c8 00 00 00` (call [rax+0xC8]); frame gap `u16(v2-w[arg1+0x56])` |
+| `0x14188eba0` (tail call `0x14188e9a0` at `0x14188ecae`) | Speed factor × road factor: if `handler+0x60 & 0x10`, divide `cellSpeedFactor(x,z)` (`0x1408ccb70`) by decoded `word[handler+0xc0]`, else 1; decodes `word[handler+0x28]`; passes product to `0x14188e9a0(handler, factor, now)`. | not used. | bytes `0x14188eba0: 48 89 5c 24 10 57 48 83...`; decode macro at `0x14188ec06/0x14188ec68`; number 1@`0x14550d868` |
+| `0x14188e9a0` (502 B; numbers at `0x14550d588`, `d608`, `d630`, `d700`, `d74c`, `d868`, `d8b8`, `d9c0`, `db80`, `df70`) | Cursor step: remaining time `t1=(+0xC8-now)+100`; if `<=100` return remaining; schedule `sched` from fraction and `t1/5000`; speed factor decode and `min(|f-1|,1)`; near-end/off-schedule blend else `f·(sched+1.2(1-sched))`; return `min(floor(100·blend), remaining)`. | not used. | bytes `0x14188e9a0: 48 83 ec 38 48 8b 41 20...`; call/tail at `0x14188ecae`; constants above |
+| `0x14188e550` (call to `0x14188ecc0` at `0x14188e57d`) | Schedules/plans cart movement: calls `0x14188ecc0` with mode `(b[handler+0x60]>>5)&3`; stores `word[handler+0xc0]` from `actor+0xb8` at `0x14188e621`, `handler+0xc8 = handler+0x58` at `0x14188e616`, sets `+0x40` cursor from schedule fraction when close to next tick. | not used. | bytes `0x14188e550` call/flow; `w[arg1+0xc0]` write `0x14188e621`; caller `0x141881eb0`, etc. |
+| `0x14188ecc0` → call `0x141bead30` at `0x14188edc8` (`e8 63 bf 35 00`) | Planner: computes `G = 1/float(table[block+0])` at `0x14188ed2b`, lane offset, then motion build `0x141883e30`; mode 2 no offset, mode 1 cart mode. | not used; viewer uses `chain_ways.rs` `driven()` with `ASIDE=0.35`, `BEND=0.3`, `STEPS=6`. | call bytes `0x14188edc8: e8 63 bf 35 00`; table address `0x1451e1d90`; call args line visible in `0x14188ecc0` short |
+| `0x141bead30` (2844 B; constants `0x14550d614`=0.25, `0x14550d5cc`=0.15, `0x14550d700`=0.5, `0x14550dc80`=8, `0x14550d7c8`=0.8, `0x14550d424`=1e-6, `0x144c0af48`=floorf) | Builds lane-offset polyline: `L=0.25·G`, right normal `(dz,-dx)`, cell snap centre `floor(P/G)·G+0.5G`, first snapped+offset, interior miter clamped to `2L=0.5`, last raw for mode 1; table 0x1451e1d90. | `chain_ways.rs:10 const ASIDE 0.35` (ours, wrong value), `:12 BEND 0.3`, `:13 STEPS 6` (ours arc smoothing, not game miter), `:16 APART 2.5`, `:18 BESIDE 0.3`, `stop()` `:140` with `taken` list. | constants addresses & `0x1451e1d90` bytes; floorf `0x144c0af48`; call at `0x14188edc8`; `chain_ways.rs` constants |
+| `0x1410fd7a0`; write at `0x1410fdae9` (`f2 0f 11 86 ...`) | ArriveAtNextWaypoint stores last path point into transporter `+0x98` (stop position), no reservation table. | viewer `chain_ways.rs::stop()` chooses a free spot away from `taken` (`APART=2.5`) — no game rule; `chain_scene.rs:267..289` fills `taken` and calls `stop()`. | bytes `0x1410fdae5: 0f 10 40 f8 f2 0f 11 86`; function notes `q[arg1+0x50]-8`; callers `0x140983610` |
+| `0x1410fe940` (482 B) | Computes loading/unloading wait from Transporter properties (`0x14202be90` getter property 796 Transporter block; reads counts in `+0x30..+0x38`). | viewer `chain_carts.rs:25 const STANDS=[4.0,4.0]` (ours; 1800 waits come from Loading/UnloadingTime, not 4 s). | call at `0x1410f0903`; strings/property readers in notes; function header `40 57 41 54 41 55 41 56 41 57 48 83` |
+| `0x1411015f0` (122 B) | Sets timeout `q[arg1+0xa8] = now + max(15000, 3·arg2)`, sets `b[arg1+0xb0]=1`. | not used. | bytes `0x141101662: 48 89 91 a8 00 00 00`; 15000=0x3a98; table ref `0x14514b820` |
+
+**Viewer files checked (read-only):** `rust/app/src/chain_ways.rs`, `rust/app/src/chain_carts.rs`,
+`rust/app/src/chain_scene.rs`, `rust/files/src/carts.rs`. No viewer code changed.
+
+#### 7. Shipped-data checks (Anno 1800 assets/settings, today)
+
+- `TrafficFeedbackUnit/UnitType` (`both about UnitType`): choice default `Person`; enum
+  `FeedbackUnitType`: Person, Vehicle, Train, MineLorry, Ship, ParadeTrain, ShipBig, Bus,
+  Canal (indices 0..8). In 1800 `assets.xml` 147 uses: **Vehicle 91**, Ship 24, MineLorry
+  18, Canal 8, Bus 3, ParadeTrain 1, ShipBig 1, Train 1; `properties.xml` default Person.
+  Reader `0x142113c30` takes UnitType. (117 has a different enum list — do not copy.)
+- Radii/offsets are **exe-initialised constants** in `0x140ee1610` (0.2/0.45 tiles,
+  priority 1, count 1, enable bytes), not typed into our code; the only shipped value is
+  the type (Vehicle) and the unit scale factor (`UnitScaleFactor 0.5`, assets.xml line
+  696915) used by speed resolution, and cart cfg speeds (`assets.xml` assets 120028/120027
+  1.4, 120025 2.5, 120062 1.2; default `TransporterSpeed` 0.7).
+- Lane factor table `0x1451e1d90` bytes read today: `[1,1,1,1,4,1,1,1]` (Vehicle index 2
+  → `G = 1.0`; Person index 4 → `G = 0.25`).
+- Stops/timeouts: `LoadingTime`/`UnloadingTime` default 20 (shipped overrides 2/2/10);
+  358 `transporter_spawn` `.ifo` files (Job 204 lead confirmed by review); `PathLayers`
+  default `Street`. Wait formula and timeout are read from the transporter properties/exe,
+  not fixed 4 s.
+
+#### 8. Old-doc corrections (Job 204, `ANNO1800-OBJECT-STATE-MAP.md:3570`)
+
+1. **“No avoidance/follow distance” — WRONG (2026-12-30).** The unit-grid steering
+   system exists and is proven above (`0x140edb270 → 0x140c07a90 → 0x140c081a0 →
+   0x140c08c00 → 0x141884880`); a cart does read other carts and slows/stops at 0.4/0.65
+   tiles ahead and boosts up to 1.5 for a tailgater within 0.25 tiles. The old negative was
+   a search-without-find (INFERRED), not a proof of absence.
+2. **“`b[U+0x58]` is path layer” — WRONG (2026-12-30).** It is
+   `TrafficFeedbackUnit.UnitType` low byte (`0x141888ea5` copies class record `+6`;
+   reader `0x142113c30` parses the `UnitType` tag; enum list above). The lane `G` formula
+   from that byte is right in value, but its source is the UnitType parameter block
+   (`block+0` table index, not a path-layer id).
+3. **Lane offset 0.25·G (`0x141bead30`) — confirmed 2026-12-30**, formula whole above
+   (right-hand side, snapped first point, miter clamp 2L, raw last point for carts, mode 2
+   train no offset).
+4. **No stop reservation; stop = last path point; timeout `max(15000, 3·wait)`; owner
+   spawn dummy `transporter_spawn` — confirmed/kept as leads (2026-12-30)** for the
+   decoded portions (`0x1410fd7a0` write `+0x98`, `0x1410fe940`, `0x1411015f0`,
+   `0x1410fd4c0`); no reservation structure exists in the steering or stop code.
+
+#### 9. Viewer gaps (what our program does today vs the engine)
+
+1. **`chain_ways.rs`:** `ASIDE = 0.35` is ours (`chain_ways.rs:10`); game is
+   `L = 0.25·G = 0.25` tiles for carts. `BEND = 0.3` / `STEPS = 6` are ours (arc
+   smoothing, `:12-13`); game uses line offset + miter intersection clamped to
+   `2L = 0.5` tiles. `APART = 2.5` (`:16`) / `BESIDE = 0.3` (`:18`) and `stop()`'s
+   `taken` reservation (`:140-155`; `chain_scene.rs:267-289`) are ours; game has no
+   reservation and stops at the planner's last path point. `driven()` (`:178`) should
+   consume `0x141bead30`-style points with the game's `G`/table and mode flags (mode 1
+   cart; do not apply to 117 without checking 117 exe).
+2. **`chain_carts.rs`:** timeline has no unit grid, neighbour reading, response function,
+   or speed-factor ramp. `STANDS = [4.0, 4.0]` (`:25`) is ours; 1800 uses
+   Loading/UnloadingTime from assets plus wait formula `0x1410fe940` and timeout
+   `0x1411015f0`. Speed is derived from cfg windows; game multiplies path speed by the
+   nearest/candidate avoidance factor (0–1, up to 1.5) via `handler+0x28`, with schedule
+   blend (`0x14188e9a0`).
+3. **Needed additions to match engine behaviour:** per-`UnitType` block (9×0x98, values
+   from exec/reader, not typed in Rust unless as read constants from exe/data), spatial
+   grid 3×3 neighbour gathering, response formulas/head-on skip/cross rule, speed-factor
+   ramp in handler+0x28, cursor step × factor, stop at last path point without `taken`.
+4. **Not to port from 1800 to 117:** unit-type enum, radii/priority constants and
+   block table are 1800 exe data; check 117's own exe if implementing both (rule in
+   AGENTS section 6).
+
+#### 10. UNKNOWN / INFERRED / NOT PRESENT (with evidence scope)
+
+- **Grid cell size (UNKNOWN):** `grid+0x20` is read in insertion `0x140c05670`
+  (`0x140c057e9`) as cell size; its value/initialisation was not decoded. It does not
+  enter the response math; only whether a neighbour at distance `< 0.9` tiles is always in
+  the 3×3 cells (if cell size is small, could it be missed? no evidence either way).
+  Marked UNKNOWN, not a viewer number.
+- **`U_self+0x50` fallback direction (UNKNOWN):** read only in `0x140c08c00` when
+  `|Q-P_s|² <= 1e-6` (coincident point) and in person `0x140c06d90`; stored integer
+  converted to float and wrapped to `[0,2π)`. Writer/meaning not decoded; affects only
+  near-exact overlap.
+- **Vehicle block `+0x78` (UNKNOWN):** not written by `0x140ee1610` in the decoded writes;
+  likely zero from allocation, but not observed. Not read for Vehicle–Vehicle (Vehicle is
+  type 1; enable bytes needed are `+0x71`, `+0x72`, `+0x77`, all proven 1; `+0x70` proven 0).
+- **Type 3 priority branch (partly decoded, UNKNOWN general conditions):** reachable only
+  when neighbour priority > self priority (`arg13` true); exact full geometry of
+  `0x140c090db..0x140c09175` was short-read, and `t == 0` gate yields scalar 1.5. For all
+  Vehicle–Vehicle pairs priority is 1 = 1, so `arg13` is false and type 3 is never used;
+  cart-cart answer does not depend on it.
+- **Speed factor 15-bit float encode/decode:** bit layout read in `0x141884880` and
+  `0x14188e9a0` (word at handler+0x28; `0x3c00`=1.0); exact mathematical format not
+  written out here as a formula, marked INFERRED (fixed-point with 10-bit mantissa/5-bit
+  exponent, bias 0x70) until written from the instruction layout; values 0..1.5 are
+  handled through this encode/decode path.
+- **Tick cadence / real-time speed:** no game run; cursor units are ms (`path+0x20`,
+  `+0xC8`, `now`), but how often the actor update runs and whether `0x14188e9a0`'s
+  `100·blend` corresponds to exactly one tick per 100 ms unit was not measured. Static
+  formulas above are proven; a runtime measurement is required for wall-clock seconds.
+- **Search-without-find claims:** there is no crossing/queue/yield/reservation find in the
+  decoded traffic call graph and no matching engine text except logistic `Reservation`
+  and `PirateAvoidanceRange`; that is evidence for **NOT PRESENT in the decoded path**, not
+  a proof over every unrelated subsystem (e.g. road/network path planner not re-decoded
+  here). Stop tile selection on a ring and the planner's own grid remain outside this
+  job's proof (Job 204 lead kept as lead).
+- **Game run / picture:** none; all evidence is static exe + shipped asset strings.
+- **One sample cart type?** The response constants are the engine's Vehicle block
+  (`UnitType 1`), not per-asset; all 91 Vehicle assets share block 1. Other types (Ship,
+  Train, Bus, Person) were only touched enough to prove branch selection and table rows,
+  not fully decoded (marked out of scope for Job 219A).
+
+> **Parent raw check 2026-12-30:** bytes/calls confirmed below boundary: `0x140ed95f7 e8 74 1c 00 00` -> `0x140edb270`; `0x140edb6ab e8 e0 c3 d2 ff` -> `0x140c07a90`; `0x140c07d83 e8 18 04 00 00` -> `0x140c081a0`; `0x140c084eb e8 10 07 00 00` -> `0x140c08c00`; `0x140c08725 e8 56 c1 c7 00` -> `0x141884880`; `0x140ee1959` writes 0.2 at `+0x62600` and `0x140ee1963` writes 0.45 at `+0x62604` (Vehicle block base `+0x62580`; +0x80/+0x84); `0x141888ea5 0f b6 48 06 88 4f 58` copies UnitType; `0x14188e80e e8 8d 03 00 00` calls `0x14188eba0`; `0x140c08c00` short shows hard radius `(arg10+arg11)^2`, branch A `max(0,(v16-arg9)/(arg11-arg9))`, branch B `(1-t)*1.5+t`, angular constants 0.985 / 0.8; `0x141884880` decodes/steps/encodes `w[handler+0x28]`; `0x14188e9a0` schedule blend with 0.5/0.6/0.3/1.2/5000/100 constants. 1800 ONLY; 117 219B remains NOT PRESENT below boundary.
+
+---
+
 ### Job 219B — Anno 117: how carts keep apart on a street (219B)
 
 > **Target file:** `docs/anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md` (append after `## Job 204`); the same subsection can be pasted under `## Job 219` in `docs/shared/fixes/animation-and-feedback.md`. **Anno 117 only**, installed `Anno117.exe` (build 390), read 2026-12-30 from `short`/`callers`/`refs`/`bytes`/`about`/`text`/`slots` + shipped `properties.xml`/`assets.xml`/`templates.xml`; **nothing at or above `0x1478ed000` was read** (paths there are marked UNKNOWN); no game or viewer frame was run. All addresses below are below `0x1478ed000` unless marked "above boundary".
@@ -4863,3 +5325,210 @@ Let `n(d) = (d_z, −d_x)` be the right normal of unit direction `d = (d_x, d_z)
 - **Above `0x1478ed000`, not read per boundary:** every callee listed in section 4's above-boundary line, in particular `0x14843f5a0` (piece densify), `0x1509f03d0` (arrival `+0x98` write; job 145 lead), `0x150a1f8c0` (cart vt5 timeout body), `0x150030f00` (wait rate `R`), `0x14c753ef0`/`0x14c7684e0` (asset block getters), `0x14d4b6a10` (sync path cache lookup), `0x1510fc6e0`/`0x1510ff570`/`0x1514f3430` (command copy to `handler+0x60`/`+0xa8`), `0x150fd5950`/`0x150fd1350`, `0x15109ad20`, `0x14e429f30`, `0x15108bfb0`, `0x1483fa100`. Whether any such body reads another unit or changes spacing is **UNKNOWN — not proven absent**, because it cannot be read under the boundary rule.
 - **Unknown meanings below boundary:** `b[CTransporter+0x78] != 0` branch in `0x143b32e90` (sets mode 0 flags `0x14`); global `G` pointer `0x14746edc8` (`q−8 → +0x60 → +0x18` float; if 0 → `T`); path-type range of `b[rec+0x6430]` (table entries beyond index 9 = 4,0 not classified); `R` composition / `T` property mapping (above-boundary leads `LoadingSpeed` 0.1 / `MaxTransporterLoadingTimesFallback` 300000 only); `0x143050d580` zero-length fallback exact behavior; full `0x143d3cec0` planner internals (`0x1404ec3d0`/`0x1404ed6f0`) not decoded (not needed for separation; own timing only); feedback-grid reaction handlers `0x143c35da0`/`0x143c383b0`/`0x143d63c70`/`0x143d63ef0` and their callers' deeper bodies not decoded (classified as reactions/target search by callers and short heads); `CUnitMovementComponent`/`CUnitCollisionHandler` bodies (separate `rdgs::units` system), only names/log strings/callers read.
 - **Not run:** no game frame, no viewer frame, no picture, no runtime test; static exe/data only. No 1800 comparison carried into 117.
+
+---
+
+## Job 221 — Anno 1800 and Anno 117: what one sees of an object whose files are not loaded yet (2026-12-30; each game in its own installed exe, static only)
+
+
+**Read again by `checks` on 2026-12-30 in both installed exes: the short answers of both games are confirmed 2026-12-30; three formulas had a mistake, right here:**
+
+- **Anno 1800, confirmed 2026-12-30:** nothing of a model is drawn until all five levels were answered (`0x141caa683` calls `0x141ed3850`; the test of bit 0 at `0x141ed3880`), a file that cannot be read counts as
+  answered (`0x141ed3bd3`), the wanted level is held between the finest and the coarsest that is loaded (`0x141cabc39` to `0x141cabc8e`), and without data in the new level the old one stays (`0x141cabcb0`). Textures: the
+  view without a resource (`0x141d54661`, format 28, resource 0 at `0x141d54673`) is bound at `0x141d5c3f2` and `0x141d5c4a6`.
+- **WRONG, 2026-12-30, F1 (1800):** the range is not reset only when all five bits are set. `0x141ed3866` sets finest = 4 and coarsest = 0 at the entry whenever `byte[model+0x352]` is not 0, before the first test, and the
+  loop widens the range as it goes; with a level still missing the function returns 0 and leaves a part of a range and the mark behind. One sees no difference: nothing is drawn then, and the next call starts anew.
+- **WRONG, 2026-12-30, F5 (1800):** the memory ordered already counts for a texture too: `used + q[+0x100] + size(tex, 2 - i32[mgr+0x48]) <= budget` (`0x141deceda`, `0x141decee1`, `0x141decee8`), and `q[+0x100]` then
+  grows by that size (`0x141decf64`). The answer left `q[+0x100]` out where there is a texture.
+- **Anno 117, confirmed 2026-12-30:** the gate `byte [M+3]` (`0x1424bcd5b`), the walk to the next coarser loaded level (`0x1424bcda0` to `0x1424bcdc5`), the gate cleared when the coarsest level came (`0x14259850b`) or
+  failed (`0x14259a498`), the texture of zeros (`0x142388533` to `0x1423886cb`) and its use while a texture has no view (`0x142401d0e`, `0x142401d1a`).
+- **WRONG, 2026-12-30, (a) 2 (117), the comparison of the distance is the other way round:** a level is taken when the object is **farther** than its threshold, not nearer (`0x1424b622c` `vcomiss xmm7,xmm2`, `0x1424b6230`
+  `ja`). Whole, with `A` = the share of the screen, `D` = the squared distance, `b = f[settings+0xfc]`, `dist` = the list at `settings+0x220`, `area` = the `LODAreas` of the coarsest level: `chosen = 5`; for `i = 0..4`:
+  `a_i = infinite, d_i = 0` for `i = 0`, else `a_i = area[i-1], d_i = b * dist[i-1]`; if `a_i > A` and (`D > d_i * b` or `chosen == 5`) then `chosen = i`. So the last level whose two thresholds are passed is taken.
+- NOT read again: the protected loader (`0x14ae68680`), the first mip of 117 beyond `0x142604200` to `0x14260422a` (that part holds), and the tables of the answers beyond the places named here.
+
+### Job 221A — Anno 1800: what one sees of an object whose files are not loaded yet (2026-12-30, installed `Anno1800.exe`)
+
+Read in the installed game's `Bin/Win64/Anno1800.exe` with `anno_research.exe 1800` (`about`, `short`, `code`, `bytes`, `files`), static only, no game frame observed. No address boundary applies to Anno 1800. Nothing here is carried over from Anno 117. Scratch: `job221a` (deleted after this file was written).
+
+**Short answer (Anno 1800, placed `.cfg` object).**
+
+1. **Config not answered yet:** a placed instance whose `.cfg` + `.bfg` are not finished waits in the config manager's waiting map (`+0xc8`); `0x141e56a30` moves at most 500 waiting instances per call into init. Before that the instance has no model; the model draw node `0x141caa610` finds neither an object model (`[obj+0xb0]`) nor a config model (`[[obj+0x10]+0xd0]`) and returns without drawing. The config object keeps two done bits in byte `+0x14` (bit 1 `.cfg`, bit 2 `.bfg`), set by `0x141e5a810`; when both are set (and bit 2 is still 0) it calls the config's ready callback (vtable slot 3).
+2. **Model loading:** for an already-placed object the game draws **nothing** — no placeholder mesh, no coarsest mesh, no stand-in — until **all five model LOD slots** (`level = 0..4`, slot base `model + 0x30 + 0xa0·level`) have **bit 0 of their flag byte** set. The aggregate test is `0x141ed3850(model)`: it scans the five slots and returns 0 at the first `flag & 1 == 0` (`0x141ed3880`); the model draw calls it first (`0x141caa683`, skip at `0x141caa68a`), and ten other call sites in passes/helpers use the same test. **There is no single "all there" counter or cached flag:** the five per-level bits are the state; `0x141ed3850` is run again on every call until all five are set.
+   - A requested existing level gets its bit 0 only when `0x141ed3b70` finishes (`.rdm` parsed, VB/IB created, bones and slot lists built) or fails (`0x141ed3bd3` fail, `0x141ed3c2b` success). A level whose file does not exist (existence byte `model+8+level == 0`, probed once at registration by `0x141e37b10` → setter `0x141e37550`) is never requested; the streamer `0x141e7ee70` resets its slot and sets bit 0 at once (`0x141e7ef46`, `0x141e7f082`, `0x141e7f0fc`). So the gate means "**every level request has been answered (loaded or failed)**", not "all five levels have geometry".
+   - All existing levels in the requested range are requested in one loop at once, **finest first** (`0x141e7ee70`: `0x141e7f039` → `0x141f78490` with kind `level+1`, flags `arg3|0x60`). 1800 has **no coarsest-first mesh load** and no load-time LOD fallback.
+   - After the gate opens, a level is chosen by squared distance: selector `0x141cc1f90` (called once per object in `0x141cbf770` at `0x141cbf786`) writes the wanted level `L ∈ {0..4}` or `5` (not drawn, `0x141cabbe4`) into the low 3 bits of `obj+0x44`. Resolver `0x141cabbd0` scans shipped levels downward from `L` to 0, then **always clamps the selected level (bits 4..6 of `obj+0x5c`) into the loaded range `[model+0x350 (finest loaded), model+0x351 (coarsest loaded)]`** (`0x141cabc39..0x141cabc8e`; the found-shipped branch at `0x141cabd77` jumps back to that clamp at `0x141cabd83`). The active level (bits 1..3 of `obj+0x5c`) is updated **only if the selected slot's data pointer `[model + level·0xa0 + 0x38]` is non-null** (`0x141cabcb0`); otherwise the old active level stays. So a wanted level that is shipped but failed/not loaded is replaced by another loaded level (of the loaded range); if no loaded level remains, the active slot has no data and the draw skips (`0x141caa6d0`). There is no stand-in mesh anywhere in this path.
+3. **Appear at once or fade?** It **appears at once** on the first frame after the five bits are set: the draw node `0x141caa610` does the gate and then draws in that same frame; it has no load timer, no fade-in alpha, no cross-fade from nothing. The alpha it uses is the instance colour alpha byte (`i[arg2+0x24] >> 24`) after the object's own state/visibility/distance transforms — none of these is tied to loading. **No load-fade formula and no load-fade time exist in 1800 (NOT PRESENT).** (Fades that do exist in the object draw are unrelated: timed state type 3 `(1−t)` alpha at `0x141caae1a` (job 181/213), the distance fade-out in `0x141cc1f90`/min-size fade in `0x141cbf770`, and `VISIBILITY_TRANSFORM`; none starts when a file becomes ready. For a newly placed building the ghost/build-up is the timed state type 2 of job 181; even the ghost draw node `0x141d8bff0` calls the same `0x141ed3850` gate at `0x141d8c04c` and draws nothing until the model is answered.)
+4. **Textures arriving later than the mesh:** the model is **not held back** for textures. Materials request their textures after the config material post-load (`0x141ca8de0` → `0x141ec9b10` → `0x141ebd920`), while the material is already drawn. Until a texture has an SRV, the DX12 material binder slot 6 `0x141d5c270` writes the **engine's null Texture2D view** `[[0x1462bc5f0]+0x148]` into the material's texture handle list (`Material+0xB0`) and marks `Material+0xC8 = 1`; the general shader-variable binder `0x141d42eb0` does the same by texture dimension (Texture2D → `+0x148`, case 3 at `0x141d4307a/81`). That view is made by `0x141d54590` as a ShaderResourceView of **no resource** (`0x141d6aa90(dev, 0, desc, slot)` → device call at `0x141d6acc5`), format `0x1c` = 28 (`R8G8B8A8_UNORM`), mapping `0x1688`, dimension 4 = Texture2D for `+0x148`. Direct3D 12 reads a view without a resource as zeros; therefore the stand-in for a not-yet-loaded or missing texture is **zeros, not a shipped texture**. (Alpha 0 is INFERRED from the D3D rule; standard 1800 notes already record that consequence, e.g. cutout/alpha-tested parts disappear while diffuse is zeros.)
+   - **No shipped stand-in is bound in normal play.** The engine ships `data/graphics/effects/failure/failure_texture_0..4.dds` (5 files, checked today in `data8.rda`/`data18.rda`), and a test-data picture default, but they are **developer options**: `Debugging.EnableFailureHighlighting` (`+0x1f0`) and `EnableTestDataHighlighting` (`+0x238`) are both 0 in the ctor (`0x140a6d6a6`, `0x140a6d704`), and the settings copy `0x1400e2b00` only copies their file names to the render settings block when the flag is on (`0x1400e2ec0`, `0x1400e2f7b`). With defaults `renderEngine+0x70`/`+0xb0` are empty and the replacement branch in `0x141ebca50` (`0x141ebd392`: `[renderEngine+0x80] == 0` skips it) never runs.
+   - **Streamed textures do load a shipped coarser file first when the Texture quality setting is 0 or 1:** `0x141ec1830` picks the chosen-level file (highest existing `_N` from `q = [settings+0x180]` downward) and a coarse file (highest existing `_N` in `[chosen..2]`); `0x141ec0ee0` stores the chosen name in `tex+0x60`, requests the coarse file first (flags `|0x72` at `0x141ec1109`) if it is coarser, and sets `tex+0xcc |= 1`; per-frame TMMU update `0x141dec6f0` calls `0x141dece80` to request the chosen file when fewer than 5 upgrades are pending (`0x141deceb1`) and inside the memory budget (`0x141decee8`; flags `0x62` at `0x141decfca`). Quality 2, non-streamable/UI textures and the streaming switch off use `0x141ec1750` (one requested file at once). So the texture can be (0) null view zeros while nothing is uploaded, (1) the coarse shipped `_M.dds` when it arrives, (2) the chosen shipped `_N.dds` when the upgrade arrives; **no blending/fade between them**.
+   - When a texture's SRV appears, the material pending-list tick `0x141e7a870` calls material slot 6 `0x141d5c270`; while any texture is missing it uses the default view and sets `+0xC8 = 1` → returns 0 (stays in the pending list, polled again next tick); on the tick after the SRV exists it writes the real handle, leaves `+0xC8 = 0` → returns 1 and is removed. Changeover is discrete on a later material tick (one frame), no fade.
+   - A file that is truly absent/empty (not merely later) fails in `0x141f78c80`: `0x141f78dc2` sees the load result 0, `0x141f78f95` still sets request `+0x41 = 1`, completion `0x141d5ad50` sees an empty buffer list (`0x141d5ad90`: `(end−begin)>>3 == 0`) and queues no upload, so the cached texture has no views and `0x141d688b0` returns 0 at `0x141d68934`; the binder then uses the null view forever. No timeout or retry was seen in the traced path (full-exe timeout search NOT DONE).
+
+**Formulas (whole).**
+
+- **[WRONG in part, 2026-12-30: right at the head of job 221]** **F1 — all-levels gate (`0x141ed3850`):** with `flag_L = byte[model + 0x30 + 0xa0·L]`, `data_L = qword[model + 0x38 + 0xa0·L]`, `L = 0..4`:
+  `ready(model) = ∧_{L=0..4} ((flag_L & 1) ≠ 0)`.
+  It returns 0 immediately when any bit is clear (before touching `+0x352`). When `byte[model+0x352] ≠ 0` and all five bits are set, it resets `byte[model+0x350]=4, byte[model+0x351]=0`, then for each `L` with `(flag_L&1)≠0` and `data_L ≠ 0`: `finest = min(finest, L)`, `coarsest = max(coarsest, L)` (unsigned bytes); it clears `byte[model+0x352]=0` and copies the bounding box of the finest loaded slot (`slot+0x80..` = `model+L·0xa0+0xb0..`) to `model+0x354 (min xyz), +0x360 (max xyz)`, centre `+0x36c = (min+max)/2`, radius `+0x378 = 0.5·sqrt((max.x−min.x)²+(max.y−min.y)²+(max.z−min.z)²)`; returns 1. `0x141e7ee70` sets `word[model+0x351]=0x0100` (so `+0x351=0`, `+0x352=1` dirty) and `byte[model+0x350]=4` at the start of each stream pass.
+- **F2 — model LOD selector (`0x141cc1f90`, once per `.cfg` object in `0x141cbf770`):** `d2 = float[v4+0x68]` (squared distance), `pix = float[v4+0x6c]` (size in pixels), `s = [0x1462bc5e8]` (CEngineSettings), thresholds `T_i = float[s+0xd4+4i]`, `i=0..4`:
+  - if `i32[s+0x84] ≥ 0`: `L = i32[s+0x84]` (forced); else `L = first i∈0..4 with T_i > d2`, else 5; then `L = max(L, i32[s+0x80])` (LOD floor, Object option table 2/1/0/0/0). `0x141cc20df` stores `L & 7` into the low 3 bits of `obj+0x44`.
+  - optional distance fade (skipped when flags `arg2+0x38 & 0x2200000`): `V2 = float[s+0x9c]`; if `d2 > V2` → fade 0, `L=5`; else if `d2 > V2 − 10000.0` → `fade = 1 − min(max(0, (d2 − (V2−10000)) / 10000), 1)` (constant `10000.0` at `0x14550df94`); if `fade == 0` → `L=5`. Then if `L < 5` and `float[s+0xb8] > pix` → `L=5`. (`0x141cc1f90` also multiplies the instance colour alpha byte by `fade` after storing `L`; this is a distance fade-out, not a load fade.)
+- **F3 — model level resolver (`0x141cabbd0`):** with `L = (byte[obj+0x44] & 7)`, `exist(l) = (byte[model+8+l] ≠ 0)`, `finest = byte[model+0x350]`, `coarsest = byte[model+0x351]` (unsigned bytes):
+  `sel0 = max{ l ∈ 0..L : exist(l) }` if that set is non-empty, else `L`; then `sel = min(max(sel0, finest), coarsest)` (stored into bits 4..6 of `obj+0x5c`); if `((obj+0x5c >> 3) ^ obj+0x5c) & 0x0e == 0` (active bits 1..3 already equal selected bits 4..6) return; else if `qword[model + sel·0xa0 + 0x38] == 0` return keeping old active bits; else copy `sel` into active bits 1..3 and rebuild joints/animations when the slot has joints.
+- **F4 — texture file choice and first request (`0x141ec1830`, `0x141ec0ee0`):** `q = i32[settings+0x180]` (Texture quality number; old note: option tier 0/1/2 → 2/1/0, mapping site `0x141c359bc` not re-read today). Streaming branch runs only when `mgr+0x50 ≠ 0`, `byte[tex+0x9c] & 1 ≠ 0`, `& 2 == 0`, `q < 2`, and `byte[renderEngine+0xd0] & 1 ≠ 0` (`0x141ec0f7b`, `0x141ec1877`):
+  `chosen = max-existing level in 0..q` if any, else raw name; `coarse = max-existing level in chosen..2` (if none coarser, `coarse=chosen`, flag 0); if a coarse level > chosen exists, flag=1. Store `chosen` path in `tex+0x60`; if flag=1 request the `coarse` path with flags `0|0x72` and set `tex+0xcc |= 1`; else request `chosen` path. Non-streaming (`0x141ec1750`): `chosen = max-existing level in 0..i32[mgr+0x48]` (else raw name), one request.
+- **[WRONG in part, 2026-12-30: right at the head of job 221]** **F5 — texture upgrade (`0x141dece80`, called per frame from `0x141dec6f0` at `0x141dec7f2`):** lets a request through when `((q[queue+0x10] − q[queue+8]) >> 4) < 5` and `used + size(tex, 2 − i32[mgr+0x48]) ≤ budget` (`used = q[+0xe0]`, `size` from `0x141dba420`, `budget = q[+0xf8]`; when `tex == 0`: `used + q[+0x100] < budget`), then appends `{kind=i[+4], tex}` and requests the path at `tex+0x60` with flags `0x62`.
+- **F6 — all-parts flag set points:** model: `flag_L |= 1` at `0x141ed3c2b` (success) / `0x141ed3bd3` (fail) / `0x141e7ef46`, `0x141e7f082`, `0x141e7f0fc` (not requested); config: `byte[cfg+0x14] |= 1` if request kind 0 (`.cfg`), `|= 2` if kind 1 (`.bfg`), ready callback called when `(b&4)==0 && (b&3)==3` (`0x141e5a810`); waiting instances init limit 500 per call (`0x141e56adc`: `cmp ebp,0x1f4h`; `0x141e56ae2`: `jae`).
+- **F7 — request range of the model streamer (`0x141e7ee70`):** with `E = { l∈0..4 : byte[model+8+l] ≠ 0 }`, `floor = i32[settings+0x80]`: if `E∩[floor..4] ≠ ∅`: `v5 = min(E∩[floor..4])`, `v6 = max(E∩[floor..4])`; else if `E ≠ ∅`: `v5 = v6 = max(E)`; else no level is requested. Slots `l < v5`, `l ∈ [v5..v6]` with `exist(l)==0`, and `l > v6` are reset (`0x141ed3c50`) and marked bit 0; slots `l ∈ [v5..v6]` are requested once per loop unless already bit 0 + data non-null.
+- **F8 — texture stand-in rule (`0x141d5c270` material slot 6; `0x141d42eb0` binder):** for each material texture entry type 10..13 with texture object at `entry+0x20`: `view = texture.SRV` if `texture.vt6/vt2/vt5` yields a non-null SRV, else `nullView = [[0x1462bc5f0]+0x148]`; type 14 unresolved/disabled entries also take `nullView`. The material writes `Material+0xB0[i] = nullView` and sets `Material+0xC8 = 1` whenever a null stand-in is used; slot 6 returns `(last_changed, byte[Material+0xC8] == 0)` so it stays pending while `+0xC8 != 0`. `nullView` is a Texture2D SRV of no resource with format 28, mapping 0x1688 (reads zeros).
+
+**Address / byte table** (installed `Anno1800.exe`; every address read today. `viewer today` is read-only from `rust/render` and `rust/app/src/picture/` plus called files.)
+
+| Address · bytes | What the code does in the engine | Viewer today | Finds again |
+|---|---|---|---|
+| `0x141caa610`; `0x141caa683 e8 c8 91 22 00` (`call 0x141ed3850`), `0x141caa688 84 c0`, `0x141caa68a 0f 84 4d 0c 00 00`; `0x141caa6d0 4a 83 7c 01 38 00 0f 84 01 0c 00 00`; `0x141caa6bd 0f b6 47 5c ...` | Model draw node: returns without drawing if the object/config has no model pointer, if `0x141ed3850(model)` returns 0 (all five levels not answered), if the active slot `(obj+0x5c>>1)&7` has null data pointer `[model+slot·0xa0+0x38]`, if the slot has 0 parts, or if the instance colour alpha byte `i[arg2+0x24]>>24` is 0. | No equivalent load gate: viewer builds the whole scene before its first picture (`rust/app/src/next_scene.rs`, `Scene::new`); `rust/app/src/opened.rs`/`picture/draws.rs` draw complete blocks only. | call to `0x141ed3850` right after the model-pointer load; 5-slot stride `0xa0`; `cmp qword [r..+r8+38h],0`. |
+| `0x141ed3850`; `0x141ed3880 41 f6 41 f8 01 0f 84 7e 01 00 00`; `0x141ed3893 49 83 39 00 74 30`; `0x141ed38e6 c6 83 52 03 00 00 00`; `0x141ed3a01 b0 01`; `0x141ed3a09 32 c0` | Aggregate readiness + loaded-range test for a CModel: scans slots 0..4 (`flag = byte[model+0x30+0xa0·L]`, `data = qword[model+0x38+0xa0·L]`); returns 0 on first `flag&1==0`; when `byte[+0x352]` dirty and all bits set, recomputes `finest(+0x350)/coarsest(+0x351)` over slots with data, bbox/radius (`+0x354..+0x378`), clears dirty, returns 1. | Not used; viewer selects an LOD statically from settings (`rust/app/src/simpler.rs`, `stills.rs`, `plays.rs::levels/nearest`) with no load question. | loop bound 5, stride `0xa0`, flag test `41 f6 41 f8 01`, writes at `+0x350/+0x351/+0x352/+0x354..+0x378`. |
+| `0x141ed3b70`; `0x141ed3b88 call 0x141ed3c50`; `0x141ed3bc5 call 0x142397ba0`; `0x141ed3bd3 80 0b 01 32 c0`; `0x141ed3c2b 80 0b 01 ... 0f 95 c0`; `0x141ed3c0e call 0x141ed45d0`; `0x141ed3c1a call 0x141ed4e60`; `0x141ed3c26 call 0x141ed5020` | Per-level model loader on the main-thread pump: resets slot, reads `.rdm` (`0x142397ba0`), bounds (`0x14239bd60`), builds VB/IB (`0x141ed45d0`), bone blocks (`0x141ed4e60`), slot lists (`0x141ed5020`); sets slot flag bit 0 on success (`0x141ed3c2b`) or on any failure/empty (`0x141ed3bd3`), leaving data pointer 0 on failure. | Not used: viewer reads `.rdm` synchronously in `rust/app/src/model.rs` before the scene exists. | call order inside loader; `or byte ptr [rbx],1` at `0x141ed3bd3`/`0x141ed3c2b`. |
+| `0x141ed3c50` | Slot reset called before re-request or release: releases each submesh's GPU buffers (`[0x1462bc810]` vt29/vt30) and clears slot vectors. | Not used (no async slots). | calls from `0x141e7ee70` (4 sites) and `0x141ed3b70` at `0x141ed3b88`. |
+| `0x141e7ee70`; `0x141e7eea9 66 c7 82 51 03 00 00 00 01`; `0x141e7eeb2 c6 82 50 03 00 00 04`; `0x141e7ef46 80 0f 01`; `0x141e7f082 80 0f 01`; `0x141e7f0fc 80 0b 01`; `0x141e7f01f 41 83 cf 60`; `0x141e7f039 e8 52 94 0f 00`; `0x141e7f123 e8 28 47 05 00` | Model LOD streamer: sets dirty `+0x352=1` and `+0x350=4`, computes request range (F7), marks unanswered non-requested slots bit 0, requests every existing level in the range once via `0x141f78490` (kind `level+1`, flags `arg3|0x60`), then calls `0x141ed3850`. | Not modelled; viewer opens one chosen `_N.dds`/`.rdm` set synchronously (`rust/files/src/mesh_levels.rs`, `coarser.rs`). | `word [model+0x351] = 0x0100`, `byte [model+0x350]=4`, three `or byte [..],1` marks, call `0x141f78490` with `| 0x60`. |
+| `0x141e37b10`; `0x141e37bcc call 0x140080500`; `0x141e37bf7 call setter`; `0x141e37c09 if v3+1 < 5`; `0x141e37550 83 fa 05 73 07 8b c2 44 88 44 08 08 c3` | Existence probe at model registration: loops level 0..4, builds each level path by vtable slot +0x18, cuts at `|`, asks VFS `0x140080500`, writes `byte[mesh+8+level]` via setter `0x141e37550`. | Viewer checks shipped files itself (`mesh_levels::shipped`, `game.has`), no engine probe object. | `cmp edx,5 / jae` setter bytes; probe loop `<5`; `0x140080500`. |
+| `0x141e7ec80` | Builds the level file name: looks for `_lod0.` from the end; with it, prefix + `_lodN.rdm`; without it level 0 = name itself, N>0 = stem before last `.` + `_lodN.rdm`; no `.` → empty. | `rust/files/src/mesh_levels.rs::file/beside` implements the same naming (read-only look: matches). | called from streamer `0x141e7efd1`, probe `0x141ed3a5c`, prop streamer `0x141e92ca0`; `_lod0.` scan loop. |
+| `0x141cc1f90`; `0x141cc201b 41 ba 05 00 00 00`; `0x141cc2021 49 8d 80 d4 00 00 00`; `0x141cc2031 f3 0f 10 00 0f 2f c1 77 10`; `0x141cc2057 41 0f 4d c1`; `0x141cc206f f3 0f 5c 05 1d bf 84 03` (constant `0x14550df94` = `00 40 1c 46` = 10000.0f); `0x141cc20df 83 67 44 f8 83 e0 07 09 47 44` | Model LOD distance selector: chooses wanted level 0..4 or 5 from squared distance `d2` against `T_0..T_4 = [settings+0xd4..]`, floor `+0x80`, forced `+0x84`, view limit squared `+0x9c` with a 10000-unit fade band, min-size `+0xb8`, then stores `L&7` in `obj+0x44`. | Viewer uses `rust/app/src/simpler.rs` + `stills.rs` LOD-by-distance (CLOSE; simplified: no fade band/view-limit exactness here). | threshold load from `[settings+0xd4]`, constant `0x14550df94`, writes `[rdi+44h]`. |
+| `0x141cabbd0`; `0x141cabc20 83 f8 05 73 0c 42 80 7c 08 08 00 0f 85 46 01 00 00 83 e8 01 79 ea`; `0x141cabd77 c0 e0 04 32 c2 24 70 32 c2 88 41 5c e9 b1 fe ff ff`; `0x141cabc39 45 0f b6 81 50 03 00 00 ... 0f 43`; `0x141cabc93 c0 e8 03 32 c2 a8 0e 0f 84`; `0x141cabcb0 4a 83 7c 08 38 00 0f 84` | Model level resolver: scans shipped levels downward from wanted to 0; found or not, clamps selected bits 4..6 to `[model+0x350, model+0x351]`; if active differs and selected slot has data, copies selected into active bits 1..3 and rebuilds joints; if selected slot data is null, keeps old active. | Viewer `rust/app/src/plays.rs:431-433` `nearest()` picks the shipped level nearest by `abs_diff` (old Job 31 already flagged this as not the engine rule); no loaded-range clamp. | downward scan loop, `jmp 0x141cabc39` from `0x141cabd77`, clamp to `+0x350/+0x351`, slot data test at `+0x38`. |
+| `0x141d8bff0`; `0x141d8c02a..0x141d8c04c call 0x141ed3850`; `if u8(r1)==0 goto return`; `0x141d8c07f (obj+0x5c>>1)&7`; `0x141d8c088 test byte [slot+0x30],1` | Ghost/blueprint draw node: picks object or cfg model, calls the same `0x141ed3850` gate, returns if not ready, then requires the active slot flag bit 0 and draws ghost techniques (job 181 kinds). | Not used for loading; viewer `rust/app/src/planned.rs` draws its own ghost without load gate. | `call 0x141ed3850` at `0x141d8c04c` followed by `test al,al / je`; slot stride `0xa0`. |
+| `0x141d42eb0`; `0x141d42fb6 48 83 3f 00 0f 85 16 01 00 00`; `0x141d4307a 48 8b 05 6f 95 57 04`; `0x141d43081 48 8b 80 48 01 00 00` | General shader-variable texture binder: if no texture/record/SRV, selects the effect manager's default view by dimension byte `arg3+0x2b`: 0→+0x120, 1→+0x130, 2→+0x140, **3→+0x148**, 4→+0x158, 5→+0x160, 7→+0x168, 8→+0x178 (6→0); for arg2==3 (UAV) 11→+0x128, 12→+0x138, 14→+0x150, 16→+0x170; writes view to `arg4`, handle 0 to `arg5`. | `rust/files/src/zeros.rs` binds a 1×1 zero RGBA texture when a named map is unshipped; renderer has no D3D null SRV object. | kind switch table at `0x141d43031..0x141d430ba`, case 3 loads `[manager+0x148]`. |
+| `0x141d54590`; `0x141d54605 c7 45 b7 1c 00 00 00` (format 28); `0x141d5460e c7 45 bf 88 16 00 00` (mapping 0x1688); `0x141d54618 c7 45 bb 01 00 00 00`; short `0x141d54668 s_a4=4`, `0x141d54678 0x141d6aa90(t2,0,&s_a8,arg1+0x148)` | Creates the effect manager's null views at `[0x1462bc5f0]+0x120..0x178` with no resource: fills a descriptor (format 28 `R8G8B8A8_UNORM`, component mapping 0x1688, dimension 1..9; `+0x148` gets dimension 4 = Texture2D) and calls descriptor helper `0x141d6aa90` with resource 0. | `rust/files/src/zeros.rs` locates the same code by the byte pattern `VIEWED` at `0x141d54661` (`4c8d8f48010000c745bb040000004c8d45b733d2488bcbe8`) and uses `[0,0,0,0]` RGBA as the stand-in. | format/mapping/dim stores, call `0x141d6aa90` with second arg 0, pattern in `zeros.rs`. |
+| `0x141d6aa90`; `0x141d6acc5 ff 90 90 00 00 00`; short `0x141d6aa90(device?, arg2=0, desc, out)` | Allocates a CPU descriptor and calls device interface slot `+0x90` with `arg2` as the resource (0 from `0x141d54590`), desc and handle (CreateShaderResourceView per old water note; API name INFERRED, null resource PROVEN by caller). | Viewer uses a zero texture, not a null SRV. | `ff 90 90 00 00 00` at `0x141d6acc5`; caller passes 0. |
+| `0x141ca8de0`; `0x141ca8e1a call 0x141ec9b10`; `0x141ec9b10`; `0x141ec9b6a call 0x141ebd920`; `0x141ebd920` | Config MATERIAL post-load: builds material, finalizes; for each type-14 wide-path entry requests a texture object via `0x141ebd920` (DDS, or `.bk2` movie path) and stores it in the entry. | Viewer reads all material textures during `Model` construction (`rust/app/src/model.rs`, `early_pictures.rs`), synchronously before draw. | call chain `0x141ca8de0`→`0x141ec9b10`→`0x141ebd920`; type 14 loop. |
+| `0x141ec9c20`; `0x141ca8f40`; short `0x141ca8f40: if material==0 return 1; return 0x141ec9c20(material)` | Caches material "textures/bindings ready" in `Material+0x70` bit 4: requires bit 2 prepared, effect `+0x150` finalized, and every type 10..13 entry with texture passes `vt2`; `0x141ca8f40` exposes that bit. Consumer of `0x141ca8f40` NOT FOUND in the draw path. | Not used. | bit 4 mask `0xef | 0x10` in `0x141ec9c20`; virtual getter `0x141ca8f40`. |
+| `0x141d5c270` (DX12 material slot 6); `0x141d5c3e9..0x141d5c418` (type 14 → default view `[manager+0x148]`, `mov [B0+..],rax; mov r?b,1; mov byte [arg1+0xc8],1`); `0x141d5c42d..0x141d5c4bc` (missing texture/SRV → default); `0x141d5c4b3 c6 87 c8 00 00 00 01`; `0x141d5c8b5` return `(last, [arg1+0xc8]==0)` | DX12 material texture-binding rebuild: walks entries 10..14; uses real SRV if available, else writes default null view `[[0x1462bc5f0]+0x148]` into `Material+0xB0[i]` and sets `Material+0xC8=1`; returns 0 while dirty so the material stays in the manager's pending list; builds GPU descriptors when handles changed. | Not used; viewer uploads textures synchronously in `rust/render/src/textures.rs`; missing maps are zero pixels. | default view load `[0x1462bc5f0]+0x148`, dirty store `+0xc8`, pending-list return. |
+| `0x141e7a870`; `0x141e7a917 ff 50 30 84 c0 75 4e` | Material manager tick slot 8: calls vt5 on list `+0x60`, calls vt6 (`0x141d5c270`/DX11 twin) on pending list `+0x70`, and removes an entry when vt6 returns non-zero (stable). While a texture is missing vt6 returns 0 (sets `+0xC8=1`), so the material is polled again next tick; after the SRV exists it writes the real handle, returns 1 and leaves the list. | Not used. | `call [rax+0x30]` on manager+0x70 nodes, tree erase `0x140138fa0`; `+0xC8` handshake. |
+| `0x141f78c80`; `0x141f78dbd call 0x1400750c0`; `0x141f78dc2 0f b6 d8`; `0x141f78dd4 0f 85 bb 01 00 00`; `0x141f78dd8 f6 47 08 40`; `0x141f78f95 44 86 7f 41`; `0x141f78fab call [rax+0x30]` | Direct resource load result: `0x1400750c0` result checked at `0x141f78dc2`; on failure flag 0x40 suppresses the log, owner slot 13 optional, then `0x141f78f95` sets request `+0x41` done and calls owner slot 6 (for textures `0x141d5ad50`). | Viewer fails to read a missing file and records it (`Material::missing`, `zeros.rs`); no request/owner object. | `0x1400750c0` call, `xchg byte [rdi+41h], r15b`, owner `+0x30` call. |
+| `0x141d5ad50`; `0x141d5ad90` `t1=(q[arg2+0x68]-q[arg2+0x60])>>3; if t1==0 return` | Texture manager completion: if the resource request has no data block (`+0x60..+0x68` empty, failed open), returns without queueing an upload; otherwise pushes a 0x20-byte entry to `mgr+0x4b8`. | Not used. | `(end-begin)>>3` test and early return at `0x141d5ad90`. |
+| `0x141d688a0`/`0x141d688b0`; `0x141d68934 33 c0 c3` | `GetSRV` of a texture: returns 0 (no view) when the requested index is outside the view vector `tex+0x160..0x168`; empty view list (failed/not-yet-loaded texture) always hits this. | Viewer has no texture object; missing/unloaded maps use zeros. | `33 c0 c3` return-0 path after the view-vector bounds check. |
+| `0x141ec1830`; `0x141ec1877 f6 80 d0 00 00 00 01`; `0x141ec188b 8b 98 80 01 00 00`; `0x141ec1891 bf 02 00 00 00`; `0x141ec18b0 84 c9 75 09 ...`; `0x141ec190b 41 b7 01`; `0x141ec19ca 41 c6 45 00 01` | Streamed texture name selector: gets base name `vt9`; tests global streaming bit `renderEngine+0xd0 & 1`; scans chosen level from `q=[settings+0x180]` down for first existing; scans coarse level from 2 down; outputs chosen path (arg3), coarse path (arg4), flag=1 when coarse is coarser (arg5). | `rust/files/src/coarser.rs` reads one chosen file only (mapping `0x141c359bc` pattern known to viewer); no coarse-first pass. | tests/loops above, out flag store `41 c6 45 00 01`. |
+| `0x141ec0ee0`; `0x141ec0f7b 83 b8 80 01 00 00 02 7d 21`; `0x141ec0f99 call 0x141ec1830`; `0x141ec0fb0 call 0x141ec1750`; `0x141ec10e9 83 ce 72`; `0x141ec1109 e8 82 73 0b 00` | Texture start request: if streaming mgr flag `+0x50`, streamable byte `tex+0x9c`, and quality <2 use `0x141ec1830`, else `0x141ec1750`; copies chosen path into `tex+0x60`; if coarse differs requests coarse path with flags `arg3|0x72` via `0x141f78490`, else chosen; sets `tex+0xcc |= 1`. | Viewer has no streaming request; opens chosen file at once. | quality `<2` compare, call `0x141ec1830`, `or esi,72h`, call `0x141f78490`. |
+| `0x141ec1750`; `0x141ec1782` test streaming bit; `0x141ec178e` test `mgr+0x48 <0`; loop `0x141ec1790..0x17aa`; raw fallback `0x141ec17ac..0x17c2` | Non-streaming chosen-level resolver: walks from `mgr+0x48` down for first existing level and formats `%ls_%u.dds`; if streaming bit off, `mgr+0x48<0`, or none exists, copies the requested name as-is (raw fallback). | `rust/files/src/coarser.rs::file` models this walk `_N.._0`; raw fallback not exactly (?); read-only. | loop over `tex+0x38+level`, raw copy branch `0x141ec17ac`. |
+| `0x141dece80`; `0x141deceb1 0f 83 1f 01 00 00`; `0x141decee8 48 3b 8b f8 00 00 00 0f 96 c0`; `0x141decfb0 c7 44 24 28 62 00 00 00`; `0x141decfca e8 c1 b4 18 00`; caller `0x141dec6f0` at `0x141dec7f2` | TMMU texture upgrade request: checks `((queue_end−queue_begin)>>4) < 5` and `used + size(tex, 2−mgr+0x48) ≤ budget(+0xf8)`, appends `{kind(+4), tex}` and requests the path at `tex+0x60` through `0x141f78490` with flags `0x62`; called from per-frame `0x141dec6f0`. | Not modelled (viewer only picks one quality file). | `<5` compare, budget compare against `+0xf8`, flags immediate `0x62`, `tex+0x60` name copy. |
+| `0x141e59210`; calls `0x141e599bc` (kind 0, `.cfg`) and `0x141e59ac3` (kind 1, `.bfg`) with flags `|0x60` | Config resolver: normalises path, looks up cache, on miss requests both `<name>.cfg` and `<name>.bfg` through `0x141f78490`. | Viewer reads `.cfg`/`.bfg` synchronously from archives in `rust/files` before drawing. | two call sites to `0x141f78490` with kind 0/1, `.cfg`/`.bfg` strings. |
+| `0x141e5a810`; `0x141e5a823 f0 80 49 14 01`; `0x141e5a82f f0 80 49 14 02`; `0x141e5a844..49` `(b&4)==0 && (b&3)==3` → `call [rax+18h]` | Config load completion: sets bit 1 in `byte[cfg+0x14]` for `.cfg` (kind 0) or bit 2 for `.bfg` (kind 1); when both set and bit 2 (4) clear, calls config vtable slot 3 (ready). | No config ready bits; synchronous load. | locked OR bytes `f0 80 49 14 01/02`, test `a8 04`, `24 03 3c 03`. |
+| `0x141e56a30`; `0x141e56adc 81 fd f4 01 00 00` / `0x141e56ae2 0f 83`; `0x141e56b61 call 0x141f25d30` | Config-manager waiting-instance pump: for each waiting config, calls waiting instances' init (`0x141f25d30`/0x141e65f90) up to 500 per call, rest later. | Not used; synchronous. | limit immediate `0x1f4` (500) at `0x141e56ae2`. |
+| `0x140a6d1a0`/`0x140a6d6a6 c6 87 f0 01 00 00 00`; `0x140a6d704 c6 87 38 02 00 00 00`; `0x1400e2ec0 80 ba f0 01 00 00 00 0f 84`; `0x1400e2f7b 80 ba 38 02 00 00 00 0f 84`; `0x141ebd392 48 83 bb 80 00 00 00 00 0f 84` | Engine settings ctor sets Debugging.EnableFailureHighlighting (`+0x1f0`) and EnableTestDataHighlighting (`+0x238`) to 0; settings→render copy only copies failure/test-data texture file names when those flags are set; texture lookup's replacement branch only runs if the failure-name string is non-empty (`[renderEngine+0x80] != 0`). So both substitutions are off in normal play. | Viewer never uses failure/test-data textures. | byte stores with offsets `1f0h`/`238h`, flag tests before string copy, check `q[renderEngine+0x80]`. |
+| `0x141f202da` (in prop draw-list builder `0x141f200c0`); `0x141e92a90` (prop streamer) | Prop counterpart: prop descriptor has 5 existence bytes `prop+8+level` and 5 slots stride `0x58`; streamer `0x141e92a90` marks/requests levels like models; prop draw list skips a prop whose chosen slot buffer `q[slot+0xa0]` is null (`0x141f202da`). No all-5 gate was found in the prop streamer; only the null-slot skip at draw (partly read). | Viewer uses prop LOD selection (`prop_distance_1800`, stills) synchronously. | `imul` slot stride `0x58`, `cmp qword [rdi+r15+0xa0h],0`, streamer slot flag/data offsets `+0x88/+0x90`. |
+| `rust/files/src/zeros.rs` (`VIEWED` pattern at `0x141d54661`); `rust/files/src/coarser.rs`; `rust/render/src/textures.rs`; `rust/app/src/next_scene.rs`/`picture/thread.rs` | Read-only viewer audit: `zeros.rs` uses a 1×1 zero texture for named-but-unshipped maps and locates the null-view code pattern; `coarser.rs` reads exactly one chosen `_N.dds` per texture using `[settings+0x180]` mapping; `textures.rs` uploads whole images synchronously (`glCompressedTexImage2D`); `next_scene.rs` builds the next scene on a worker while the previous scene remains on screen, then swaps; no load-state gate/fade exists in `rust/render` or `rust/app/src/picture/`. | — | files named here; `rust/app/src/plays.rs:431-433` `nearest()` is the visible mismatch to F3. |
+
+**Shipped files checked (today, `anno_research 1800 files <maindata> ...`).**
+- `failure_texture` → 5 files: `data/graphics/effects/failure/failure_texture_0.dds` (data8.rda, 87,556 B), `_1.dds` (22,020 B), `_2.dds` (5,636 B), `_3.dds` (data18.rda, 1,540 B), `_4.dds` (516 B). These are the only stand-in pictures shipped, and they are developer-gated off (see table row `0x140a6d6a6`). Normal play uses the null view (zeros), not these files.
+- `fortress_square_01_02` → 7 files: `fortress_square_01_02.cfg` (data16.rda), `.ifo`, `.bfg` (data24.rda), and only `rdm/fortress_square_01_02_lod1.rdm` … `_lod4.rdm`; **no `_lod0.rdm`**. Existence bytes are therefore `{0,1,1,1,1}`: `0x141e7ee70` marks slot 0 answered at once (`0x141e7ef46`) and requests levels 1..4; the gate waits for those four only; a wanted level 0 has no shipped file and resolves through F3 (clamped to loaded range). (Same data fact as old Job 20/31; file list re-checked today.)
+
+**Old docs re-read today (2026-12-30; no old file edited — place marks at these old places).**
+- `docs/anno1800/engine/resources/ANNO1800-STREAMING-MAP.md` (c) / Job 71 corrections (2026-12-27): **confirmed 2026-12-30** — all-five gate `0x141caa610`/`0x141ed3850`/`0x141ed3b70` (`0x141ed3bd3`/`0x141ed3c2b`)/`0x141e7ee70` (`0x141e7ef46`, `0x141e7f082`, `0x141e7f0fc`); no coarsest-first mesh mode, all existing levels requested finest-first; `0x141cabbd0` active-level update only when slot data non-null (`0x141cabcb0`); texture first-file selection `0x141ec1830`/`0x141ec0ee0` flags `0x72`, upgrade gate `0x141dece80` `<5` + budget + flags `0x62`; no `DefaultTexture` string in 1800 exe (old `about` result; not re-searched today) and missing map → default null view via `0x141d42eb0`/`0x141d54590`. Additions: default view details (format 28, mapping 0x1688, Texture2D at `+0x148`), failure/test-data files are shipped but gated off by default (new row), material poll handshake `0x141d5c270`/`0x141e7a870`.
+- `docs/anno1800/engine/resources/ANNO1800-FILE-TYPE-ENGINE-MAP.md` §4 "What is drawn when the chosen level is missing (PROVEN, 2026-12-26)" — **WRONG/incomplete, 2026-12-30:** it says the loaded-range clamp (`max(L, +0x350)` … `+0x351`) applies only when no shipped level ≤ L exists and that otherwise the "closest finer shipped level" is taken. Today `0x141cabd77` (found-shipped branch) ends with `e9 b1 fe ff ff` → jumps to `0x141cabc39`, the same clamp; therefore selected = `min(max(sel0, +0x350), +0x351)` in **both** branches, and a wanted level that is shipped but not in the loaded range (failed/not loaded) is replaced by a level of the loaded range, which can be **coarser** than the wanted one. Same-named section "Which LOD files exist: probed once at registration" **confirmed 2026-12-30** (`0x141e37b10`, `0x141e37550`, `0x141e7ec80`).
+- `docs/anno1800/engine/managers/ANNO1800-MGR-TextureManager.md` §9.1 failure path / §quality selection — **confirmed 2026-12-30** for `0x141ec1830`, `0x141ec0ee0`, `0x141ec1750`, `0x141f78dc2`, `0x141f78f95`, `0x141d5ad90`, `0x141d688b0`/`0x141d68934`, `0x141d42fb6`/`0x141d4307a`, `0x141d54590`; offset/case map of `0x141d42eb0` matches short today.
+- `docs/anno1800/engine/managers/ANNO1800-OPTIMIZATION-MAP.md` "How a texture and a mesh begin (PROVEN 2026-12-27)" — **confirmed 2026-12-30** (quality <2 test `0x141ec0f7b`, coarse from `_2` down, chosen level direct, `<5` upgrades `0x141deceb1`, budget `0x141decee8`, mesh all levels one loop finest-first `0x141e7f039`, flags `|0x60`). Exact refinement: coarse level is `max-existing ∈ [chosen..2]`, not necessarily `_2`; flag 1 iff that is coarser than chosen.
+- `docs/anno1800/engine/data-loading-speed.md` "Textures load small first, then upgrade..." — **confirmed 2026-12-30** as above; config bits / 500 ping-pong `0x141e5a810`/`0x141e56a30` confirmed. Not re-read today: cluster/far-object notes, 150 MiB/streaming budget details beyond the two numbers in F5, counts.
+- `docs/anno1800/engine/rendering/ANNO1800-MATERIALS-SHADERS-MAP.md` material slot 6 description (default view when texture missing, `+0x148`) — **confirmed 2026-12-30** (`0x141d5c270` short/bytes).
+- Job 181 (`ANNO1800-OBJECT-STATE-MAP.md`) — **not re-read today** beyond its ghost draw gate: `0x141d8bff0` calls `0x141ed3850` at `0x141d8c04c` and returns if not ready; the 600 ms type-2 build-up itself is lead from checks-confirmed Job 181 and is not a load fade.
+
+**UNKNOWN / NOT DONE / NOT PRESENT (Anno 1800).**
+- UNKNOWN: caller of material manager virtual slot 8 `0x141e7a870` (no direct caller; read in table, frame cadence connective not single-stepped) and how a finer streamed texture's upload replaces the coarse texture object's views (DDS upload job creates resource/views; material poll side proven; texture-object view swap internals not single-stepped).
+- UNKNOWN: consumer of material readiness getter `0x141ca8f40` (no draw caller found); whether any non-draw loader uses it.
+- NOT FOUND: any timeout for a texture load that never completes (none in traced path; full-exe timeout search not done).
+- NOT PRESENT (below the traced paths): stand-in/placeholder mesh for a loading model; coarsest-first mesh loading; a "all parts there" counter/cached ready flag; a load fade/formula/time; a shipped texture bound as default in normal play; a draw gate that waits for textures or for `Material+0x70` bit 4.
+- UNKNOWN/partly: prop draw readiness (prop streamer `0x141e92a90` has no all-five return seen; draw skips null slot buffer `0x141f202da`; the whole prop pass not traced); distance clusters (`.bfg`) are a separate distance LOD and were not traced here for interaction with model loading.
+
+---
+
+### Job 221 (Anno 117, parent own piece) — what one sees of a placed object whose model or textures are not loaded yet (2026-12-30; installed `Anno117.exe` build 390 below `0x1478ed000`, raw `about`/`short`/`code`/`bytes`/`field`; static only)
+
+**Target:** `docs/shared/fixes/animation-and-feedback.md` under `## Job 221` (the 1800 piece is 221A). **Scope:** Anno 117 only; no Anno 1800 value or rule is carried over. Every address below is below `0x1478ed000` unless marked protected (`>= 0x1478ed000`, body not read, UNKNOWN).
+
+#### Short answer
+
+- **(a) Model still loading:** **nothing is drawn for that part until its coarsest LOD is parsed; after that the first loaded level at or coarser than the wanted level is drawn while finer levels load; there is no stand-in mesh.** The gate is in the level-choice wrapper `0x1424bccc0`: cfg or mesh missing → not drawn; selector `0x1424b60c0` wanted level 5 → not drawn; **`byte [M+3] != 0` (coarsest initial level still loading) → level 5** (`0x1424bcd5b`); otherwise clamp wanted to the model's existing level range `[byte[M]&7, (byte[M]>>3)&7]` and walk upward (coarser) to `(byte[M]>>3)&7`: the first level record with bit 31 of `i[rec+0x94]` set **and** RDM data `q[rec+0x18] != 0` is drawn; none → level 5. Parts have their own MODEL node and mesh object, so a building can show one part while another is still in this not-drawn state.
+- **(b) "All there" flag/counter:** **per MODEL part**, `byte [M+3]` is the coarsest-still-loading flag (set while the initial coarsest load is ordered; cleared when the coarsest level is parsed or fails), and each level record's ready state is `bit 31 of +0x94` plus RDM pointer `+0x18 != 0`. No whole-object "all parts are there" flag or counter was found in the below-boundary draw/selection code (NOT FOUND there); `modelManager+0xd58` / `+0xd5c` are accumulated GPU-byte counters for the LOD budget, not readiness. Who sets `byte [M+3] = 1` is in protected `0x14ae68680` (called through `0x142598ef0`; body not read; old note `01-CONTAINER`/`MODEL-RESOLVER` says `0x14ae686a4 mov byte [rdx+3],1` — lead, not confirmed today).
+- **(c) Appears at once or fades in:** **appears at once on the next rendered frame, with no fade.** When the coarsest arrives, the success handler `0x1426b3010` → `0x1425984c0` clears `byte [M+3]` and `0x1426218b0` sets the level's bit 31; the next frame `0x1424bccc0` picks the level and `0x1424b6290` switches the displayed level. Neither the load handlers nor the selector/wrapper/level-change functions contain a time, alpha or fade assignment: **NOT PRESENT in the loading/level-choice chain**. (A distance visibility fade elsewhere, old `0x1423506b0`, is not loading; not re-read today.)
+- **(d) Texture later than mesh:** **not held back; the material binds the device's zero DefaultTexture until the texture object has a view.** The engine's default texture is `q[[device 0x1472e71c0] + 0x298]`, built by `0x142388520` from a **zeroed 0x180-byte stack buffer** (`0x1451e6bb0(&s_188, 0, 384)` at `0x142388539`), format byte **5** = DXGI_FORMAT_R8G8B8A8_UNORM (table `0x14558dee0` index 5 at `0x14558def4` = `1c 00 00 00` = 28), so all four channels are 0. **No shipped file is a stand-in.** Material binding `0x142401c30` asks `0x1423a5910([device+0x298], 255, 255)` (returns `q[defaultTexture+0x90]`, the view) and uses it whenever the material's texture pointer is null **or** `q[tex+0x140]` (the texture's view) is null; `0x142403130` also fills all `0x8000` slots with it. A missing texture file stays on the default: `0x142392920` treats `size==0` as not read, calls `0x142392e80` (`"Loading texture file {} failed\n"`) and pushes an empty result; no other file is tried. Once a view exists, the engine starts at mip `S` (formula below), not necessarily full resolution; no fade is applied.
+- **Viewer today (read only):** whole next scenes are built on a thread of their own (`rust/app/src/next_scene.rs:1-2`); mesh files are picked synchronously, falling back at once to the finest shipped LOD (`rust/files/src/game.rs:430-433`, `mesh_levels::finest`); LOD choice at draw is by `LODAreas`/`LODMinDistances`/`LODBias` for 117 people (`rust/app/src/simpler.rs:31-44,83-106`) or `LODDistances` for 1800 whole objects; textures are uploaded synchronously with every shipped mip (`rust/render/src/textures.rs::shipped`) and missing ones get the renderer's own 1×1 white/zero pictures (`rust/render/src/looks.rs:329-331`), not the engine's zero DefaultTexture at device `+0x298`. No loading gate per game (nothing until coarsest; coarser loaded level meanwhile; per-level ready bits; device default texture) is built in `rust/render`/`rust/app/src/picture` yet.
+
+#### (a) The code that decides what is drawn while a model is loading
+
+All addresses and bytes are today's `Anno117.exe`, below `0x1478ed000`.
+
+1. **Record and fields.** Scene node `N`: `q[N+0x10]` = config; `q[cfg+0x150]` = model mesh data `M`. `word[M]` holds four 3-bit fields: bits 0-2 = finest existing level, bits 3-5 = coarsest existing level (also selects the level record whose `LODAreas` the selector reads), bits 6-8 / 9-11 = loader request range (`ANNO117-OPTIMIZATION-MAP.md` §8.5; re-read today: `0x1424bcd65` reads `b[M]&7` and `(b[M]>>3)&7`, `0x1424b60c0` reads `(w[M]>>3)&7` at `0x1424b6182`; `0x1424b6290` reads `(w[M]>>9)&7` and `(w[M]>>6)&7` at `0x1424b6339`). `b[M+2]` bits 0..4 = which LOD files exist (`0x142599ead` tests bit `arg3`). `b[M+3]` != 0 = coarsest initial level still loading (`0x1424bcd5b`). Level records: `rec[i] = q[M + i*8 + 8]`, 0x98 bytes each; `+0x94` bit 31 = level initialised (`0x14262197c` / `0x142621b71`), `+0x18` = RDM data pointer (`0x1426218fa`), `+0x8c` = GPU bytes, `+0x00..+0x13` = LOD areas. Node displayed level is `i[N+0x54]` bits 28..30; `i[N+0x50]` bits 0..19 = mesh-table index, bit 20 (`0x100000`) enables level change.
+2. **[WRONG in part, 2026-12-30: right at the head of job 221]** **Wanted level — selector `0x1424b60c0(N, farg2, farg3, arg4)`** (called at `0x1424bcd26`; input note: screen area, squared distance, picture size; `farg2` is screen area, `farg3` distance figure):
+   - `t3 = float(viewport_w * viewport_h) * 0.25` (`0x1463239d4` = 0.25; viewport from `q[0x1472e7210].vt26(&w,&h)`). If `q[N+0x38] == 0` (mesh not bent along a spline) and `f[settings+0xf4] > t3 * farg2` → **returns 5** (`0x1424b615c` → `0x1424b6261`, no draw).
+   - If `q[N+0x10]` is null or `q[cfg+0x150]` is null → returns 5 (`0x1424b6169..79`).
+   - Otherwise it starts from level `t5 = (w[M]>>3)&7`; if `t5 < 5` the starting record is `q[M + t5*8 + 8]`, else null. It walks candidate levels `v5 = 0..4`; a level is selected when its record exists and its area/distance thresholds fit (`v10 = f[settings+0xfc] * f[settings+0x220][v5-1]` and `v11 = f[rec_area + (v5-1<4 ? v5-1 : 4)*4]`; accept when `v11 > farg2` and (`farg3 <= v10 * f[settings+0xfc]` or no level chosen yet), `0x1424b61d6..238`); if none fits, `v6` stays 5. Then `t6 = i[settings+0xb8] >= 0 ? i[settings+0xb8] : (arg4 == 1 ? 0 : chosen)`; result = `max(byte[modelManager+0x1705], t6)` (`0x1424b6240..6289`; `byte[0x1472e7308+0x1705]` is the finest allowed level floor, default 0; no writer below boundary, old §8.7). Result 0..4 = wanted level; 5 = not drawn.
+3. **What is actually drawn — wrapper `0x1424bccc0(N, farg2, farg3, arg4)`** (called at `0x1424bc57` from `0x1424bc960` and at `0x142598298` from `0x142597ee0`):
+   - If `q[N+0x10] == 0` or `q[q[N+0x10]+0x150] == 0` → return without drawing (`0x1424bccef`, `0x1424bcd03`).
+   - `r1 = 0x1424b60c0(...)`. If `u8(r1) == 5` → chosen = 5, not drawn (`0x1424bcd33` → `0x1424bcdee`/`0x1424bce06`).
+   - **Coarsest gate:** `if byte [M+3] != 0 → chosen = 5, not drawn` (`0x1424bcd5b 45 38 68 03` = `cmp byte [r8+3],r13b`; `0x1424bcd5f 0f 85 a1 00 00 00` = `jne 0x1424bce06`; `0x1424bce06 bf 05 00 00 00` = `mov edi,5`).
+   - **Clamp:** `l0 = max(u8(r1), byte[M]&7)`, `l1 = min(l0, (byte[M]>>3)&7)` (`0x1424bcd65..91`: `movzx edx,byte [r8]`, `and dl,7`, `shr al,3`, `and al,7`, `cmovb`, `cmovae`, `cmp r9b,5`). If the clamped value is ≥ 5 → `0x1424bcdfe` (record pointer null → no valid level record; draw entry has no record).
+   - **Fallback walk (first loaded level at or coarser than clamped target):** start `v5 = clamped`; while `v5 <= (byte[M]>>3)&7`: `rec = q[M + v5*8 + 8]`; accept if `rec != 0 && (i[rec+0x94] >> 31) != 0 && q[rec+0x18] != 0` (`0x1424bcda0..be`, bytes `8b 82 94 00 00 00; c1 e8 1f; ... 4c 39 6a 18; 75 09`); else `v5++` (`0x1424bcdc0 fe c1; 41 3a ca; 76 d9`). If none → `0x1424bce06` chosen 5. Thus a finer wanted level that is not loaded yet falls back to the next coarser loaded level; if no loaded level exists, nothing is drawn. No bounding-box or placeholder mesh path exists in these functions.
+   - **Level change:** if `u8(r1) != displayed` (`displayed = (i[N+0x54] >> 28) & 7`) and `(i[N+0x50] & 0x100000) != 0`: call `0x1424b6290(N, displayed, chosen, r1)` at `0x1424bce4c`, then write `displayed = chosen` into `i[N+0x54]` bits 28..30 (`0x1424bce51..60`). `0x1424b6290` releases the old record's use count, increments the new record's refcount (`+0x94` low 31 bits, `0x1424b64b0..b0`), requests the next finer present level one at a time non-blocking via `0x142599e50` (`0x1424b6428`; bit test `b[M+2]>>level & 1` at `0x1424b63ac`; gate `b[manager+0xda6] != 0` and `i[manager+0xd58] > i[manager+0xdac]` at `0x1424b634c..5c`), and updates the draw-list group (`0x142597e20` at `0x1424b668e`).
+   - **Range cache:** unless `i[N+0x50]&0xfffff == 0xfffff` and if `(i[N+0x50]&0xfffff)` is in `manager+0x1680` bits, writes four floats to `manager+0x1620/+0x1638/+0x1650/+0x1668` at index `i[N+0x50]&0xfffff` (`0x1424bd190..211`). No other draw state is written.
+
+#### (b) The flag / counter and who sets it
+
+- **Per-model coarsest gate `b[M+3]`:**
+  - Read: wrapper `0x1424bccc0` at `0x1424bcd5b` (`cmp byte [r8+3],0; jne 0x1424bce06`).
+  - Cleared on **success**: `0x1426b3010` (mesh success handler, vtable `0x145592a90` slot 2) calls `0x1425984c0(q[handler+8], handler+0x10, handler+0x30, handler+0x38, &s_78)` at `0x1426b30b9`. Inside `0x1425984c0`, at entry `if arg3 == 0 return`; `if u8(arg4) == ((w[arg3] >> 9) & 7) b[arg3+3] = 0` (`0x1425984fe..50f`: `66 c1 ef 09` / `40 80 e7 07` / `40 3a f7` / `75 05` / `41 c6 40 03 00` at `0x14259850b`). `arg3` = model M, `arg4` = level index. Then `0x1426218b0(M, level, RDM-record, ...)` stores RDM pointer at `rec+0x18` (`0x1426218fa`) and ORs bit 31 into `i[rec+0x94]` (`0x14262197c`, `0x142621b71`).
+  - Cleared on **failure**: failure lambda `0x14259a290` (formats `"Loading mesh file {} failed\n"`), at end: if `q[arg1+0x28] != 0` and `b[arg1+0x30] == ((w[q[arg1+0x28]] >> 9) & 7)` then `b[q[arg1+0x28]+3] = 0` (`0x14259a485..498`; test `48 85 c9` at `0x14259a485`, compare `38 47 30` at `0x14259a493`, branch `75 04` at `0x14259a496`, store `c6 41 03 00` at `0x14259a498`). So a failed coarsest file does not leave the part stuck hidden; with no loaded record the wrapper then finds none and draws nothing.
+  - Set to 1: **protected `0x14ae68680`** (tail-called by below-boundary `0x142598ef0` at `0x142597660`; body ≥ `0x1478ed000` not read; old note says set at `0x14ae686a4`, lead only). `0x142621e00` (model object init, called from `0x1425971d0` at `0x142597601`) clears `+0x30/+0x38/+0x40`, sets `w[M] = (w[M] & 0xfb6d) | 0xb6d` (four 3-bit fields all 5, bits 12-15 kept), `w[M+2] = 0` (`0x142621e2b..e36`).
+- **Per-level ready:** draw accepts `rec != 0 && (i[rec+0x94] & 0x80000000) != 0 && q[rec+0x18] != 0` (`0x1424bcdab..be`). `+0x18` and bit 31 are set by `0x1426218b0` as above; level request `0x142599e50` skips if model null, level >=5, `(b[M+2] >> level) & 1 == 0`, or record already exists (releases via `0x142621c20`) (`0x142599e53..f84`).
+- **Counters (not readiness):** `0x1426218b0` adds `i[rec+0x8c]` to `modelManager+0xd5c` when `level == (w[M]>>9)&7` (coarsest) else to `modelManager+0xd58` (`0x142621baa..be6`); `0x142621c20` subtracts from the same counter on release (`0x142621c84`); these feed the LOD budget (`+0xda8`, `+0xdac`, old §8.3). No whole-object "all parts are there" counter/flag exists in the readable draw/selection path (NOT FOUND below boundary; protected code not inspected).
+
+#### (c) Appears at once or fades in
+
+- After the coarsest level is parsed: `0x1426b3010` → `0x1425984c0` clears `b[M+3]` and `0x1426218b0` sets bit 31 / `+0x18`. On the next per-frame draw the wrapper `0x1424bccc0` selects the loaded level and calls `0x1424b6290`, which switches the displayed level (`i[N+0x54]` bits 28..30) and draw-list group. None of `0x1426b3010`, `0x1425984c0`, `0x1426218b0`, `0x1424bccc0`, `0x1424b6290`, `0x1424b60c0` writes an alpha or a time/timer, or reads a fade duration: **no fade-in in this chain (NOT PRESENT)**. The part is visible on the first frame after the coarsest level is ready, at the first loaded level (coarsest, or the wanted level if it is already loaded), and can switch to finer levels in later frames as they arrive.
+- **Not read:** any fade system outside this loading/level-choice chain (e.g. distance/visibility fades) was not searched for this answer; the only 117 distance fade noted in old docs is `0x1423506b0` (camera distance, not loading; not re-read today). No game frame was observed.
+
+#### (d) Texture later than the mesh: stand-in picture and first mip
+
+- **Material binding `0x142401c30`** (material bindless-table update): for each texture slot it obtains the default view `r2 = 0x1423a5910(q[q[0x1472e71c0]+0x298], 255, 255)` at `0x142401cff`; `0x1423a5910` returns `q[arg1+0x90]` when both mode bytes are 255 (`0x1423a5922..92b`). For a material's texture pointer `t7`: `if t7 == 0` or `q[t7+0x140] == 0`, it uses the default view `r2` (`0x142401d0e..d1f`); otherwise the texture's own view (`q[t7+0x140]`). `0x142403130` fills all `0x8000` bindless slots with the same default view (`0x142403182` calls `0x1423a5910([device+0x298], 255, 255)`). So while a texture file is still loading (texture object exists but its `+0x140` view pointer is still null), **the mesh is drawn with the zero DefaultTexture, not held back and not a shipped fallback picture**.
+- **DefaultTexture `[device 0x1472e71c0]+0x298`** is built in `0x142388520`: `0x142388533..539` calls `0x1451e6bb0(&s_188, 0, 384)` (zeroes 0x180 bytes on stack); at `0x142388692..6cb` it loads `eax = dword [0x145571eec]`, sets `r8b = 5` (format 5), `edx = 1`, stack args `1,1,4,&s_188` (`[rsp+40h]` points to the zero buffer), calls `0x142389d50` at `0x1423886c6`, stores the result at `q[arg1+0x298]` (`0x1423886cb 48 89 83 98 02 00 00`). Format 5 maps to 28 = `DXGI_FORMAT_R8G8B8A8_UNORM` via table `0x14558dee0` (`0x14558def4` = `1c 00 00 00`); all bytes are 0, so RGBA = (0,0,0,0). It reads no shipped file, and a search for `"DefaultTexture"` in the shipped data is not needed: the code path is entirely in-engine zero data.
+- **Missing texture file:** material input `0x1426045e0` (MATERIAL type 0x0E) builds a descriptor and calls `0x142603cb0([0x1472e7300], &path, &desc, 0)` at `0x1426046fe`; the file existence/size check stores size 0 in `tex+0xa4` (old `TEXTURE-RESOLVER` §3, not re-read today); `0x142392920` reads `esi = i[tex+0xa4]` at `0x142392968`, tests `t1 = esi-1 > 0x95fffff`; size 0 takes the zero path: `0x1423929e4` calls `0x142392e80` (`"Loading texture file {} failed\n"`), pushes an empty result into `manager+0x20a8`, reads no bytes, and tries no other name. The binder then stays on DefaultTexture (above). (Two-name material lookup at most — made name then cleaned path — is old `TEXTURE-RESOLVER` §2.1, not re-shot today.)
+- **First mip when a texture exists:** `0x142603cb0` computes `home_8 = manager+0x1730` (start mip index; set by settings, old `TEXTURE-RESOLVER` §4 table 5/6/7, not re-read today); `t10 = min(home_8, byte[tex+0xa9])` at `0x14260421a`; if `(byte[tex+0xa3] & 8) != 0 && t10 != 0 && t10 == home_8` then `t10--` (`0x14260421f..226`); store `byte[tex+0xa8] = t10` (`0x14260422a`); when an imageinfos record exists and `(i[rec+0xc] & 0xfffffff) != 0`, dimensions/mips at `tex+0x90..+0xa3` are shifted right by `S = t10` (`0x142604253..318`). So the first view after loading starts at mip `S = min(manager+0x1730, byte[tex+0xa9])`, reduced by 1 when `(byte[tex+0xa3]&8)` and equal to the manager start and nonzero; finer mips follow later (old §4; not re-read today).
+- **Writer of `tex+0x140`** (the actual texture view): field scan `0x142392000..0x142394000` found 0 direct writes; the GPU texture creation path (`0x1423934f0`/`0x142473b30`/virtual `vt16` call at `0x142393735`) was not traced to the store; **UNKNOWN**. What is proven is the binder's test: null view → default view.
+
+#### Address / byte table (what code does in engine · viewer today · finds again)
+
+Viewer facts are read-only from current `rust/`; no viewer code changed. `rust/files/src/collapse.rs` and `rust/app/src/picture/taken_away.rs` are unrelated/absent; loading code is in `rust/files/src/game.rs`, `rust/files/src/mesh_levels.rs`, `rust/app/src/simpler.rs`, `rust/app/src/next_scene.rs`, `rust/render/src/textures.rs`, `rust/render/src/looks.rs`.
+
+| Address · bytes / key | What code does in the engine | Viewer today | Finds again |
+|---|---|---|---|
+| `0x1424bccc0` (1474 B; `0x1424bccef`/`0x1424bcd03` cfg/mesh null return; `0x1424bcd26 e8 95 93 ff ff` call selector; `0x1424bcd5b 45 38 68 03`/`0x1424bcd5f 0f 85 a1 00 00 00` coarsest gate; `0x1424bcd65 41 0f b6 10`; `0x1424bcd91 41 80 f9 05` / `0x1424bcd95 73 67`; `0x1424bcdad 8b 82 94 00 00 00`; `0x1424bcdd6 48 85 c9` / `0x1424bcdd9 74 2b`; `0x1424bce06 bf 05 00 00 00`; `0x1424bce4c e8 3f 94 ff ff` call `0x1424b6290`; `0x1424bce60 41 31 4f 54`) | Per-node per-frame mesh level choice: returns early if cfg or cfg+0x150 null; calls selector; wanted 5 → not drawn; `byte [M+3] != 0` → level 5; clamps wanted to `[b[M]&7,(b[M]>>3)&7]`; walks upward to coarsest for a record with bit 31 `+0x94` and `+0x18 != 0`; none → 5; changes displayed level bits 28..30 of `N+0x54` and calls `0x1424b6290`; writes range cache. | Not built; `rust/app/src/simpler.rs` chooses a level at draw from LOD rules only; no coarsest-pending gate. | `0x1424bcd5b`, `0x1424bcd95`, `0x1424bce06`, `0x1424bce4c`; callers `0x1424bc960`/`0x142597ee0` |
+| `0x1424b60c0` (458 B; `0x1424b6118..20`; `0x1424b615c` screen too small return 5; `0x1424b6182` `66 c1 e8 03` / `0x1424b6186` `83 e0 07`; `0x1424b61d6..240` level loop; `0x1424b6261` return 5; `0x1424b6289` return) | Selector: returns 0..4 wanted level or 5. Returns 5 if not bent (`N+0x38==0`) and `f[settings+0xf4] > 0.25*W*H*farg2`; if cfg/mesh null; if no level fits; uses `w[M]>>3 &7` as start record; area/distance thresholds from `settings+0x220`/`+0xfc` and level `LODAreas`; final `max(byte[modelManager+0x1705], forced or chosen)`. | `rust/app/src/simpler.rs:95-106` similar area/distance rule for 117 people (uses `LODAreas`, `LODMinDistances`, `LODBias`); no 5-not-drawn return for whole building. | selector call `0x1424bcd26`; `0x1424b6182`; constants `0x1463239d4` (0.25), `0x146324748` (inf) |
+| `0x1424b6290` (1081 B; `0x1424b634c`/`0x1424b635c` budget gate; `0x1424b63ac` existence bit test; `0x1424b6428` call `0x142599e50`; `0x1424b6488` call `0x1424aba40`; `0x1424b64b0..b0` refcount; `0x1424b6567` call `0x1424b67b0`; `0x1424b668e` call `0x142597e20`) | Level change: if old displayed != new chosen, releases old record, increments new record refcount (`+0x94` low 31), requests one finer present level non-blocking via `0x142599e50` (skipped while coarsest-only manager byte `+0xda6` and finer bytes `+0xd58 > +0xdac`), updates draw-list group and range bounds; no alpha/time. | Not built (viewer picks a level per frame, no request/refcount/draw-list state). | `0x1424b6428`, `0x1424b63ac`, `0x1424b668e` |
+| `0x142599e50` (1079 B; `0x142599ea1..ead` existence bit test; `0x142599f84 48 89 4c fb 08` record store; `0x14259a105` sync read; `0x14259a229` async `0x142665900`) | Orders one LOD level file: skips if model null, level >=5, existence bit clear, or record exists (releases via `0x142621c20`); allocates 0x98-byte record, stores at `q[M+level*8+8]`, builds name via `0x142598ce0`/protected name builder, sync (`0x1403ab250`) or async (`0x142665900` → CFileIO). | `rust/files/src/mesh_levels.rs` names `_lodN` files; `game.rs:430-433` chooses first shipped synchronously; no async level request. | `0x142599ea1`, `0x142599f84`, `0x14259a229` |
+| `0x1426b3010` (209 B; `0x1426b30b9` call `0x1425984c0`) | Mesh success handler (vtable `0x145592a90` slot 2): parses .rdm via `0x14497b800`, keeps bytes via `0x14497b8a0`, calls `0x1425984c0(manager, handler+0x10, model, level, &s_78)`. | Not built; viewer reads .rdm synchronously. | `0x1426b30b9`; vtable `0x145592a90` |
+| `0x1425984c0` (878 B; `0x1425984fa 41 0f b7 38` word read; `0x1425984fe 66 c1 ef 09` / `0x142598502 40 80 e7 07`; `0x142598506 40 3a f7` compare level; `0x14259850b 41 c6 40 03 00` clear byte+3; `0x142598523 e8 8c 34 02 00` call `0x1426218b0`; `0x1425986dd` call `0x1424bc960`; `0x142598805` eviction `0x14259a4f0`) | Mesh level completion: clears `b[M+3]` iff completed level == coarsest `(w[M]>>9)&7`; calls `InitLOD 0x1426218b0`; on coarsest copies bounding-box fields from record at level `w[M]&7` into `M+0x30..+0x44`; notifies waiting nodes (`0x1424bc960`) and runs eviction `0x14259a4f0`. | Not built. | `0x14259850b`; `0x142598523`; callers `0x1426b3010`, `0x1426b8580`, `0x1426b8980` |
+| `0x1426218b0` (878 B; `0x1426218fa` stores `+0x18`; `0x14262197c`/`0x142621b71` OR bit31 at `+0x94`; `0x142621baa..be6` counter add; `0x142621b40` call `0x142599bc0`) | InitLOD: if level record exists, stores RDM pointer at `rec+0x18`, copies metadata `+0x88`, runs parse helpers (`0x1426229c0`, `0x14aff6f80`, `0x1426231c0`), sets bit31 of `rec+0x94`; adds `rec+0x8c` bytes to manager `+0xd5c` (coarsest) or `+0xd58` (other); no time/alpha. | Not built. | `0x1426218fa`, `0x14262197c`, `0x142621b71` |
+| `0x142621e00` (145 B; `0x142621e2b`/`0x142621e33` word mask; `0x142621e36` clear `+2`) | Model object init: clears `+0x30/+0x38/+0x40`; `w[M] = (w[M] & 0xfb6d) | 0xb6d` (four 3-bit fields all 5); `w[M+2] = 0`; clears `+8..+0x28` name/fields. | Not built (viewer reads shipped values). | `0x142621e2b`, `0x142621e33`, `0x142621e36`; called from `0x1425971d0` at `0x142597601` |
+| `0x14259a290` (failure lambda; `0x14259a485 48 85 c9` test model, `0x14259a493 38 47 30` compare level `b[arg1+0x30]`, `0x14259a498 c6 41 03 00` clear `b[M+3]`) | Mesh load failure: logs `"Loading mesh file {} failed\n"`; if model non-null and failed level == coarsest `(w[M]>>9)&7`, clears `b[M+3]`; no other name is tried. | Viewer `game.rs:pick` returns None for missing mesh; no mesh log/clear state. | `0x14259a498`; format `0x14559de48` (old MODEL-RESOLVER §8.3) |
+| `0x142598ef0` (28 B tail call) | Below-boundary wrapper into protected `0x14ae68680(model, name, mode3)`; called from `0x142597660` in model lookup; protected body sets `b[M+3]=1` per old lead (UNKNOWN today). | Not built. | `0x142598ef0` tail jmp; caller `0x142597660` |
+| `0x142388520` (947 B; `0x142388533..539` `mov r8d,180h; call 0x1451e6bb0`; `0x142388692` `mov eax,[0x145571eec]`; `0x142388698 41 b0 05`; `0x1423886c6 e8 85 16 00 00` call `0x142389d50`; `0x1423886cb 48 89 83 98 02 00 00`) | Device init: zeroes 0x180-byte stack buffer; creates default texture format 5 (1,1,1,4 args + zero buffer) via `0x142389d50`; stores at `device+0x298` (DefaultTexture). No file read. | `rust/render/src/looks.rs:329-331` creates own 1×1 white `[255;4]` and zero `[0;4]` textures; not this device texture. | `0x1423886cb` store; format table `0x14558dee0` index 5 |
+| `0x1423a5910` (126 B; `0x1423a5922` mode bytes 255 check; `0x1423a592b` returns `q[arg1+0x90]`) | Returns a texture's default view pointer (`q[texture+0x90]`) for mode 255,255; used for `device+0x298` default texture. | Not built. | `0x1423a592b`; callers `0x142401cff`, `0x142403182` |
+| `0x142401c30` (1357 B; `0x142401cff e8 ...` call `0x1423a5910`; `0x142401d0e` test tex; `0x142401d1a` test `+0x140`; `0x142401dbf..` second loop) | Material bindless table update: default view from `0x1423a5910([device+0x298],255,255)`; for each material texture uses `q[tex+0x140]` when tex and view are non-null, else the default view; calls `0x1423cddc0(...,3,&home_18,1,...)`; no object hold-back. | `rust/render/src/looks.rs:325-354,640-655` binds its own `nothing`/`white` textures on missing maps; no `+0x140`/DefaultTexture logic. | `0x142401cff`, `0x142401d0e`, `0x142401d1a` |
+| `0x142403130` (735 B; `0x142403182` call `0x1423a5910(q[device+0x298],255,255)`) | Fills all `0x8000` bindless slots with the default view (default texture) at startup/reset. | Not built. | `0x142403182` |
+| `0x142392920` (1084 B; `0x14239295a 8b b7 a4 00 00 00` / `0x142392960 8d 46 ff` / `0x142392963 3d ff ff 5f 09` / `0x142392968 77 1f` size test, `0x142392989` zero branch, `0x1423929e4` call `0x142392e80`, `0x142392e80` formats `"Loading texture file {} failed\n"`) | Texture file loader: size 0 or >150 MiB → not read; zero-size branch logs failure and pushes empty result at `manager+0x20a8`; no fallback path; valid files read through `0x1423b4050` and uploaded later. | `rust/render/src/textures.rs::shipped` reads shipped bytes synchronously; no 150 MiB/empty-result queue. | `0x1423929e4`; `0x142392e80`; format `0x14557fe88` (old line 978) |
+| `0x142603cb0` start mip part (`0x14260421a..22a` `S=min(manager+0x1730,b[tex+0xa9])`, bit3/equal-1 decrement, store `+0xa8`; `0x142604253..318` shift dims/mips) | Texture create: picks start mip `S`, stores `byte[tex+0xa8]`, shifts stored dimensions/mips right by `S` when imageinfos record present; finer mips come later by streaming. | `rust/render/src/textures.rs:shipped` uploads every mip in the file at once (no start-mip selection). | `0x14260421a`, `0x14260422a`, `0x142604253` |
+| `0x142599bc0`, `0x142621c20` (recycle/refcount, `0x142621c84` counter subtract, `0x142621d11` call `0x142599bc0`) | Level record free path / InitLOD recycle; subtracts `+0x8c` bytes from `+0xd5c`/`+0xd58` and calls `0x142599bc0`; not a readiness flag. | Not built. | `0x142621c84`; `0x142621d11` |
+
+#### Old-doc marks (read again 2026-12-30 below boundary; old files not edited except this job's merge)
+
+- **`docs/anno117/engine/data-loading-speed.md` Job 70 (c) lines 2030-2031:** **confirmed 2026-12-30** for selector `0x1424b60c0`, wrapper `0x1424bccc0`, `byte [M+3] != 0` gate `0x1424bcd5b`, clamp bits 0-2/3-5 (`0x1424bcd65..91`; raw reads `byte [M]` low 6 bits), upward walk with `+0x94` bit31 and `+0x18 != 0`, no bounding-box/stand-in, and `0x1425984c0` clearing `byte+3` when coarsest arrives. **Additions:** `byte+3` is also cleared on failure by `0x14259a290` at `0x14259a498`; `0x1426218b0` sets bit31/`+0x18` and the `+0xd58/+0xd5c` counters; `0x1425984c0` also clears/uses bounding box from level `w[M]&7`; the per-state level records are 0x98 bytes; `0x142599e50` skips absent bit in `b[M+2]`. **Refinement (not a contradiction for the drawn result):** in the wrapper's clamp-≥5 branch (`0x1424bcdfe`) the register pair is set to 0 and the record lookup uses the null record (no valid level record drawn), not literal level 5; the literal level 5 path is `0x1424bce06` (wanted 5 / no loaded record / byte+3 != 0).
+- **`docs/anno117/engine/resources/ANNO117-MODEL-RESOLVER.md` §8.3 (lines 220-268) and §2/§8.2:** **confirmed 2026-12-30** for below-boundary `0x142599e50`, `0x1425984c0`, `0x14259a290`, `0x1424b60c0`, `0x1424bccc0` behaviours listed there. Protected `0x14ae67bc0`, `0x14ae68680`, `0x14aff67e0` (and their setters of `b[M+3]=1` / level existence / bits 0-11) are **UNKNOWN / protected** here (not read today; old §2 details remain leads).
+- **`docs/anno117/engine/managers/ANNO117-OPTIMIZATION-MAP.md` §8.3-8.5 (lines 1936-2036):** **confirmed 2026-12-30** for selector/wrapper conditions, `byte[M+3]` read/clear, level record fields (`+0x94` bit31, `+0x18`, `+0x8c`, LODAreas `+0x00..0x13`), `b[M+2]` existence bits, `node+0x54` bits 28..30 displayed, `node+0x50` bits 0..19 / bit20, and manager `+0xd58/+0xd5c/+0xdac/+0x1705` roles; writer of `+0x1705` and protected setters of model word bits remain **UNKNOWN** (old §8.7 stands).
+- **`docs/anno117/engine/resources/ANNO117-TEXTURE-RESOLVER.md` §2-4 and `data-loading-speed.md` lines 969-988:** **confirmed 2026-12-30** for DefaultTexture `[device+0x298]` built by `0x142388520` (zero 0x180 buffer, format 5), binder `0x142401c30` -> `0x1423a5910` default view when tex or `q[tex+0x140]` null, `0x142403130` fills 0x8000 slots, `0x142392920` size-0 failure path `0x142392e80`, and start-mip lines `0x14260421a..22a` / shift `0x142604253..318`. **Not re-read today:** settings table 5/6/7, two-name material lookup, protected targets; no WRONG found in these parts.
+
+#### UNKNOWN / not read
+
+- **Protected `>= 0x1478ed000` (body not read):** `0x14ae68680` (model loader; writer of `b[M+3]=1`; old lead `0x14ae686a4`), `0x14aff67e0` (level existence probe / word bits), `0x14ae67bc0` (LOD name builder), `0x1480ece30` (existence/size behind `0x1403ded60`), `0x14afa5ab0` (material texture name maker), `0x14afcca60` (material initializer), texture allocator behind `0x142393c90`. What they do is UNKNOWN.
+- **Writer of `tex+0x140`** (texture view): no direct write in `0x142392000..0x142394000` or `0x142470000..0x142475000` (field scan); GPU creation path not traced to the store — UNKNOWN.
+- **Whole-object "all parts are there" flag/counter:** NOT FOUND below boundary in draw/selection; if it exists in protected code, UNKNOWN.
+- **Fade-in outside loading chain:** not searched; load/level-choice chain has NO time/alpha/fade (NOT PRESENT).
+- **Not run:** no game frame, no viewer frame, no picture, no Binary Ninja; static exe/data only. No Anno 1800 value used.
+
+**Ran 2026-12-30:** `117 about`/`short`/`code`/`bytes`/`field` on all addresses above (all below `0x1478ed000`; `about`/`short` callee notes touching protected code marked as leads only), `both about DeconstructionEffectDuration` etc. not needed here; repository read-only checks in `rust/app/src/next_scene.rs`, `simpler.rs`, `rust/files/src/game.rs`, `rust/files/src/mesh_levels.rs`, `rust/render/src/textures.rs`, `rust/render/src/looks.rs`. Scratch working files in `job221parent` under Temp; no repo file edited except this merge and old-doc marks.

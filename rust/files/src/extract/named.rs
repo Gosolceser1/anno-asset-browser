@@ -65,6 +65,13 @@ pub struct Said {
 }
 
 impl Said {
+    /// The files by their numbers.
+    pub(crate) fn files(&self) -> Vec<&str> {
+        let mut all = vec![""; self.web.names.len()];
+        self.web.numbers.iter().for_each(|(name, own)| all[*own as usize] = name);
+        all
+    }
+
     /// The numbers of all files that *file* names, and that these name, itself not counted.
     pub(crate) fn reached(&self, file: &str) -> HashSet<u32> {
         let number = |own: &str| self.web.numbers.get(own).copied();
