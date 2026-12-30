@@ -1985,6 +1985,11 @@ else:
 
 ## Job 189 — Anno 1800 and Anno 117: particles that draw waves and foam into water (2026-12-29, installed `Anno1800.exe` + `Anno117.exe`, shipped shaders/`.rdp`/`.cfg`; PROVEN unless marked)
 
+
+> **Checks, confirmed 2026-12-30** in today's `Anno1800.exe`: when the pass runs (`0x141dae410`, all six conditions), which of the two pictures it draws into
+> (`0x141dae490`, `[+0x194] & 3`), how the two change places (`0x141ec54ac..e8`, and only when more than 1/30 s divided by the game speed went by),
+> and that a record with its first byte set is drawn only there (`0x141edfd94`, `0x141edfda4`, `0x141edfde4`). Not read again: the shader, all of Anno 117.
+
 Each game read apart; no value or address is carried between them. Viewer status: both paths are **not built**; `rust/render/src/particles.rs:432-463` skips each wave/churn material (`material N: it goes into the water`) and `rust/files/src/rdp.rs:302-307`, `rust/files/src/effect_pictures.rs:40` give them no colour picture. `rust/files/src/emitter.rs` itself does not skip by kind; it reads every `<PARTICLE>` entry.
 
 ### Anno 1800
@@ -2088,6 +2093,11 @@ Each game read apart; no value or address is carried between them. Viewer status
 
 ## Job 191 (Anno 1800): what ends a one-shot effect of a unit (PROVEN, installed Anno1800.exe, 2026-12-29; subagent 191, parent raw-verified 0x141dbc1d0, 0x141dbc550, 0x141cb5974, 0x141cb48b0, 0x141cb3aa9, 0x141cc11f8, 0x141dbba62)
 
+
+> **Checks, confirmed 2026-12-30** in today's `Anno1800.exe`: the clock of the sequence (`0x141dbba2e..9f`: times the speed; not looped it stays 0.001 ms before its
+> end), the end of an event lowers the count and hides nothing (`0x141dbc550`), the birth set back and `1 / speed` (`0x141cb48b0`), and the hard end of
+> an effect that does not loop: `now - birth > int(frames * FrameTime * TimeScale / speed)` (`0x141cb59c0`). Not read again: points 5 and 6.
+
 All addresses/bytes read today in installed Anno1800.exe (`anno_research 1800 short/code/bytes/tag/files`); shipped CFGs/RDP extracted from `maindata` to scratch and read. Scratch `job191`/`job191_own` deleted. Older notes re-read and corrected at their lines below.
 
 **Short answer — end order.** For a `PARTICLE` entry started by a sequence type-1 `TrackElement` (`StartTime`, `EndTime`, `ParticleID`):
@@ -2155,6 +2165,10 @@ All addresses/bytes read today in installed Anno1800.exe (`anno_research 1800 sh
 **UNKNOWN / not checked.** Exact game code moment that constructs a feedback actor's CFG runtime nodes (own effect spawn); exact object/runtime teardown path removing particle nodes; shader consumer of 256-bit alive bits; hidden-model freeze `0x141ca60ab` only checked in `short`; protected code `>=0x1478ed000` and all 117 code not read; individual 30-case list absent from repo. Parent raw-verified 0x141dbc1d0, 0x141dbc550, 0x141cb5974, 0x141cb48b0, 0x141cb3aa9, 0x141cc11f8, 0x141dbba62.
 
 ## Job 190 — Lights carried by people, Anno 1800 and Anno 117 (PROVEN, 2026-12-29; subagent 190, parent raw-verified 0x141ca1e40/1e6e/1fe8, 0x14232f8a3/faef, 0x142330342, 0x14258510e, 0x14a4f8220)
+
+
+> **Checks, confirmed 2026-12-30** in today's `Anno1800.exe`: when the light of a person is on (`0x141ca1e65`: bit 14 has to be set; `0x141ca1e74`: none of
+> 0xc00a0; the transformers) and its reach (`0x141ca1fe8`: scale times Range). Not read again: the flicker, the values in the files, all of Anno 117.
 
 Scope: person-carried `LIGHT` entries in shipped CFGs, read in installed `Anno1800.exe` and `Anno117.exe` today. The two games are proven separately; no rule is carried across. Viewer side not changed by this job; current viewer lamp rules are cited in old marks.
 
@@ -2318,6 +2332,10 @@ Shader `constants_light.fxh`: `LIGHT_ARRAY_SIZE 4096`; `FLOAT4_PER_POINT_LIGHT 3
 
 ## Job 193 — Anno 117: the giant dromedary's rest sequence (2026-12-29, installed `Anno117.exe`, PROVEN; subagent 193, parent raw-verified 0x143c91e40, 0x14375d999, 0x144979c8a, 0x14375e2b0, 0x143add13b, 0x143c91fa8)
 
+
+> **Checks, 2026-12-30** in today's `Anno117.exe`: the number is put together as the answer says (`0x14375d999..ed`): action, info and variant in one, here
+> `6 << 24 | 110 << 8 | 1 = 100691457`. Not read again: that the table of events leads there, and the lines of the shipped files.
+
 **Answer.** `giant_dromedary_01.cfg` is named only by asset **185932 `GiantDromedar`** (`assets.xml` lines 232485-232524, Template `ResidentCamInteraction`). At rest/idle the visible animal plays **`100691457` (`Neutral Idle 1`)**. The number comes from the feedback event table **`GlobalConfig/SequenceEvents/CitylifeDefaultIdle`** (asset 2001270 `GlobalBalancing`, `assets.xml` lines 177447-177492), reached through the asset's `ResidentCamInteraction/AppearSequence/Sequence CitylifeDefaultIdle` (event enum index **1**) when the resident camera is within `Radius 18`. It is not the asset's `Mesh/DefaultSequence` and not an exe default. The asset's own `Mesh/DefaultSequence` (`Legacy/LegacyDefault`, variant default 1) is mapped by the exe's legacy builder `0x144979c60` to numeric **0**, the hidden pre-appear sequence (`giant_dromedary_01.cfg` sequence 0, Track 1 empty). So the viewer's "its files say 0" is the game's pre-trigger default, not the sequence of the visible animal.
 
 ### 1. Shipped data checks (files extracted from installed Anno 117)
@@ -2431,6 +2449,11 @@ Sender `0x1437632c0`: when Dirty, builds numeric ID `0x1547fdb80(&cur)` (`0x1437
 
 ## Job 194
 
+
+> **Checks, confirmed 2026-12-30** in both exes: where the limit of a sound stands (`0x1449fed40` of Anno 1800: `w[+0xba] & 0x3ff` or its curve; `0x145035b00` of
+> Anno 117: `w[+0xc2] & 0x3ff` or the curve with id 53). In `0x1449ff220` (Anno 1800) only the beginning was read: priority 7, else the number at
+> `0x145e5ccec`. Not read again: who is dropped, the numbers in the banks.
+
 **Anno 1800 and Anno 117, each in its own exe: how many voices of one sound may play, and which is dropped.**
 Researched 2026-12-29, installed `Anno1800.exe` (`0x1449..`/`0x144a..`) and `Anno117.exe` (below `0x1478ed000`
 only), shipped banks; viewer code read-only. No repo file edited.
@@ -2531,6 +2554,12 @@ attenuation distance read at `0x1449fedc0`.
 
 ## Job 195
 
+
+> **Checks, 2026-12-30** in the shipped `1412296107.bnk` of Anno 117 (all 766 events and their actions counted anew): version 0xAC, 154 actions 0x1901 of 21
+> bytes, state = target in all, the 14 pairs with their counts, and event 205115182 with its four actions: confirmed. **WRONG, 2026-12-30, "before its
+> Play actions" as a rule:** 123 of the 126 events with a switch have it first; in 433337391, 1193105653 and 2272550310 it stands after the Play. So
+> the order is read from each event and never assumed. Not read again: which object plays which event, the assets, the XML.
+
 **Anno 117, own exe: what a sound event sets before it plays (actions 0x1901), below the scrambled code only. Done 2026-12-29 (DeepSeek own; installed Anno117.exe raw `about/short/code/callers/bytes/refs/writers/text/files` + shipped 117 `assets.xml`/`templates.xml`/`properties-meta.xml`/`audio_generated.xml`/`1412296107.xml`/`1412296107.bnk`/`soundbanksinfo.xml`).**
 
 **Answer.** `0x1901` is Wwise `ActionSetSwitch` (not SetState/SetRTPC). In `1412296107.bnk` (bank version `0xAC`) all 154 HIRC `Action` objects of kind `0x1901` are 21-byte records: after `u32 id`, `u16 0x1901`, `u32 target` (switch state WwiseID), `u8 0`, two zero property counts, then `u32 group` and `u32 state` (=target in all 154). Their `(group,state)` counts match the 154 `<ActionSetSwitchEntry>` in `1412296107.xml` exactly (14 distinct pairs, sum 154; `soundbanksinfo.xml` repeats them; no other XML has `ActionSetSwitch`). The event's `Event` action vector stores the `0x1901` action **before** its `0x0403` Play actions (event `205115182` `evt_ux_3d_construction_building_build_large_tp_start`: `0x1901 sw_building_size=large`, Play, `0x1204 st_construction_mode=construction_inactive`, Play). The Wwise dispatcher that executes event actions is protected (`PlaySoundEffect` `0x1521ffec0` and `0x15221c0f0` SetSwitch are `>= 0x1478ed000`), so execution order and switch lifetime remain **UNKNOWN**.
@@ -2573,6 +2602,11 @@ attenuation distance read at `0x1449fedc0`.
 **Checks run.** `anno_research 117 both about` on all named tags/assets/addresses; `short`/`code`/`callers`/`bytes`/`refs`/`writers`/`text` on every address in table (`< 0x1478ed000`); extracted shipped files via `117 files` into scratch and parsed with scratch PowerShell (no exe byte scan): `1412296107.bnk` 7556 HIRC objects, 154/154 `0x1901` actions with size 21, byte+10=0, state=target, group/state counts exactly matching `1412296107.xml` 154 `<ActionSetSwitchEntry>` (14 distinct pairs), 82 `<ActionSetStateEntry>` vs 83 actions `0x1204`; assets/templates BLD_Build mapping examples verified (`3619`→51717, `93381`→43690, templates Production/Production Area `43690`, Monument/PublicServiceBuilding `51717`); 17,202 audio assets mapped. Scratch extracted data deleted; only `answer.md` kept; no repository/docs/tools/Binary Ninja edits.
 
 ## Job 203 — Anno 1800: the tractor, the harvester and the fertilizer cart on a farm's fields (2026-12-30, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`refs`/`slots` + shipped `assets.xml`/`properties.xml`/vehicle cfgs; own work): PROVEN unless marked
+
+
+> **Checks, confirmed 2026-12-30** in today's `Anno1800.exe`: the speed (`0x140c06510`: 0.25 at first; `w[+0x20]` 1 takes `f[+0x24]` of the asset, 0 the speed
+> of the sequence times `f[+0x624b8]`); the cut crop (`0x140efbfd0`, each 100 ms: within 60 s after the touch `max(0.2, old * 0.98 + 0.004 - 0.01)`, after it
+> `min(1, old + 0.001)`, not seen: 1 at once). Not read again: the numbers of vehicles, the rows and turns, the tables of the shipped assets.
 **Short answer.** Farm vehicles are `FeedbackUnitClass` (region FeedbackDescription `FarmFieldConfig/FarmFieldBuildings/Item/VehicleSpawners/Item`) → `UnitAsset` (`TrafficFeedbackUnit`) → `.cfg`; all use behaviour `FarmWorkerMotorized` (place 8) and path layer `FarmFields_Vehicle` (place 2).
 1. **Which asset each is.** Every farm vehicle is a `FeedbackUnitClass` (from the region's FeedbackDescription `FarmFieldConfig/FarmFieldBuildings/Item/VehicleSpawners/Item`) → `UnitAssets/Item/UnitAsset` (a `TrafficFeedbackUnit`) → `TrafficFeedbackUnit/CfgPath` (a vehicle `.cfg` with a driver and smoke/dust emitters); optional `Trailer` (a front `TrailerCount`/`TrailerEndPartCfgVariations` cart behind: fertilizer spreader `fertilizer_vehicle_01_rear.cfg`, or transport trailer `trailer_0X_transport_back.cfg`). All 52 farm-vehicle UnitClasses found drive behaviour `FarmWorkerMotorized` (dataset place 8) on path layer `FarmFields_Vehicle` (dataset place 2). Shipped mapping is in the tables below (e.g. temperate Grain Farm 1010262: `269771` "Harverster" → `269768` "Harvester" → `harvester_01.cfg`; `25272` Fertilizer → `25253` → `fertilizer_vehicle_tractor.cfg`; SA Cotton 1010331: `269966` Tractor → `269969` → `agriculture_vehicle_01_colony_01_front.cfg` + trailer `trailer_01_transport_colony_01_back.cfg`, `25312` → `25256` → `fertilizer_vehicle_tractor_colony.cfg`; Hop Farm 1010264: `269770` → `269767` → `agriculture_vehicle_02.cfg`).
 2. **When it comes.** Not a season: triggered by the farm working (`Factory7` productivity `+0x13C` > 0, not paused `+0x200`), at least 20 built Main fields (`arg3 < 20` → 0), and a working module matching the slot's `VehicleType`:
