@@ -877,6 +877,13 @@ impl Shaders {
         self.traits.get(effect).copied().unwrap_or_default()
     }
 
+    /// Whether the shader of this file name, without its folder, multiplies the gloss by
+    /// `cGlossinessFactor`. The usual one of the buildings does not, in neither game.
+    pub fn scales_gloss(&self, name: &str) -> bool {
+        let is_it = |effect: &str| effect.rsplit('/').next() == Some(name);
+        self.lights.iter().any(|own| is_it(own.0) && own.1.has_gloss_factor)
+    }
+
     pub(crate) fn light(&self, effect: &str) -> Rules {
         self.lights.get(effect).copied().unwrap_or_default()
     }
