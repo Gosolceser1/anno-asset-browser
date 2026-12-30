@@ -7,6 +7,7 @@
 - [Look at it](#look-at-it)
 - [Extract, convert, export](#extract-convert-export)
 - [Blender](#blender)
+- [Files from outside the game](#files-from-outside-the-game)
 - [Tools and messages](#tools-and-messages)
 - [Keyboard](#keyboard)
 - [Every menu](#every-menu)
@@ -208,6 +209,22 @@ Blender…*. If you have none, it opens Blender's download page.
 
 ---
 
+## Files from outside the game
+
+A model that you or another modder made opens with the game's own files behind it: *☰* → *Open from outside the game*.
+
+- *A file…* opens a `.cfg` from anywhere on the disk; *A folder…* takes a whole mod and opens its first object.
+- Nothing is copied and nothing in the game's folder changes. The files lie over the game's only in this program, until
+  *Back to the game as it is* or until you close it.
+- The card (exploded view) says *From outside the game: 109 of its own files, 139 of the game's, 7 found nowhere*. Click the line
+  for the names: those are the files that you forgot to pack, or whose path is written wrong.
+- The program finds out itself for which game the model was made, by the files that it names, and changes to that game.
+- A mod's lists of changes (`<ModOps>`) are not applied yet, so its objects have no name and no price here. The list
+  behind the card's line says how many there are.
+- Such an object is not kept under *Recent* and cannot be a favorite.
+
+---
+
 ## Tools and messages
 
 | On the page *Tools* | What it does |
@@ -320,6 +337,7 @@ A grey line has nothing to do for the open object; often it says why. *(1800)* o
 | Under | Lines |
 |---|---|
 | the menu itself | *Find anything…*, *Open output folder*, *Choose output folder…*, *Open Blender project…*, *Quit* |
+| *Open from outside the game* | *A file…*, *A folder…*, *Back to the game as it is* |
 | *Extract and check* | *Extract everything*, *Extract what patches changed*, *Extract everything for Blender*, *My own selection…*, *Trial run*, *Check the game files*, *Check an extraction…*, *Patched files…*, *Check the object in Blender*, *Folder sizes*, *Load order*, *Profile sizes*, *Audit descriptor chains* |
 | *Games and programs* | *Choose game folder…*, *Find installed games again*, *Locate Blender…*, *Locate rdm4…*, *Locate texconv…*, *Locate FileDBReader…* |
 | *Appearance* | *Larger text*, *A random show for each object I open*, *Reset window position*; *Theme*: *Dark*, *Light*, *High contrast* |

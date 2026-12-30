@@ -44,6 +44,8 @@ pub enum Press {
     Folds(&'static str),
     /// The texture with that number is seen large.
     Enlarges(usize),
+    /// The files that it names and that are nowhere.
+    Nowhere,
 }
 
 struct Spot {
@@ -136,6 +138,15 @@ impl Card {
         press
     }
 
+    /// For a tour: press the first line that *fits*. Whether there is one that can be pressed.
+    pub fn presses(&self, fits: impl Fn(&str) -> bool) -> bool {
+        let is_it = |own: &Spot| own.press.is_some() && fits(&own.text);
+        let Some(number) = self.spots.borrow().iter().position(is_it) else { return false };
+        // As a click on it does, after the step.
+        unsafe { PostMessageW(GetParent(self.window.get()), PRESSED, number, 0) };
+        true
+    }
+
     /// How much of the picture's lower left corner it takes.
     pub fn taken(&self) -> [i32; 2] {
         self.taken.get()
@@ -203,7 +214,7 @@ impl Card {
         picture: Rect,
         (called, file): (&str, &str),
         (facts, measures, about): (Option<&Facts>, Option<&[String; 2]>, &CardFacts),
-        plain: Option<&str>,
+        (plain, outside): (Option<&str>, Option<&str>),
         icon: &dyn Fn(&str, i32) -> Option<Rc<Icon>>,
     ) {
         let name = facts.map(|own| own.name.as_str()).filter(|own| !own.is_empty());
@@ -250,6 +261,9 @@ impl Card {
             rows.text(name.unwrap_or(called), Font::Bold, true);
             if !description.is_empty() {
                 rows.text(description, Font::Card, false);
+            }
+            if let Some(own) = outside {
+                rows.put(own, rows.left, Font::CardLink, true, Some(&Press::Nowhere));
             }
             rows.makes_room(labels.iter().cloned());
             if !told.is_empty() {

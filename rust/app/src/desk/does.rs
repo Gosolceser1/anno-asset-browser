@@ -11,6 +11,7 @@ use super::chain;
 use super::extract::Act;
 use super::graphics;
 use super::lighting;
+use super::outside;
 use super::plot;
 use super::scenes;
 use super::texts::What;
@@ -41,6 +42,8 @@ pub enum Does {
     Arrange(arrange::Act),
     /// Lay the modules of a building on the tiles.
     Plot(plot::Act),
+    /// A modder's files over the game.
+    Outside(outside::Act),
     /// The panel of the light, and something in it.
     LightSettings,
     Lighting(lighting::Act),

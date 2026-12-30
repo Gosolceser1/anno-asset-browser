@@ -47,6 +47,7 @@ mod mounted;
 mod near;
 mod note;
 mod outline;
+mod outside;
 pub mod owner;
 mod pages;
 mod paper;
@@ -101,6 +102,7 @@ pub use export::as_exported;
 
 use anno_crowd::opening::spread::Direction;
 use anno_files::game::Which;
+use anno_files::mods;
 use anno_files::scene::{SCENE, Stand};
 use anno_render::ground::Look;
 use anno_render::studio_worlds::WORLDS;
@@ -297,6 +299,10 @@ const STARRED: &str = "favorites";
 /// What other threads have to say.
 enum News {
     Shelf(Which, Result<Arc<Shelf>, String>),
+    /// Where the files are that a mod names, which lies over that game.
+    Reached(Which, mods::Reached),
+    /// What the user chose from outside, and where it belongs.
+    Outside(Which, Result<outside::Chosen, String>),
     /// The list without a search is there.
     Listed(Which),
     /// So many of the archives of that game are read, of so many.
@@ -496,6 +502,8 @@ struct State {
     has_thumbs: Cell<bool>,
     /// A text is seen instead of either.
     has_text: Cell<Option<What>>,
+    /// What the user has laid over a game.
+    outside: RefCell<Option<outside::Outside>>,
     /// The picture that is seen was opened from that list.
     from_table: Cell<Option<What>>,
     /// What the object plays first that is opened now.
@@ -823,6 +831,7 @@ impl Desk {
             ground: farms::Ground::Nothing,
             is_laid: false,
             is_laying: false,
+            is_outside: false,
             wishes,
         };
         let dpi = unsafe { GetDpiForWindow(window) } as i32;
@@ -858,6 +867,7 @@ impl Desk {
             is_gone: Cell::new(false),
             has_thumbs: Cell::new(false),
             has_text: Cell::new(None),
+            outside: RefCell::default(),
             from_table: Cell::new(None),
             starts: Cell::default(),
             clip_on: RefCell::default(),
@@ -1324,6 +1334,7 @@ impl State {
             ground,
             is_laid,
             is_laying: self.laying.is_on(),
+            is_outside: self.has_outside(self.which.get()),
             ..self.now.get()
         }
     }
@@ -1856,7 +1867,9 @@ impl State {
             let plain = card::plain(&plays.summary);
             let stem = own.lead.name.rsplit_once('.').map_or(&*own.lead.name, |own| own.0);
             let called = headline(&titles::words(stem));
-            self.card.shows(look, picture, (&called, file), facts, plain, &icon);
+            let outside = self.tells_outside(shelf.as_ref(), file);
+            let more = (plain, outside.as_deref());
+            self.card.shows(look, picture, (&called, file), facts, more, &icon);
         });
         if known.is_none() {
             self.card.hides(); // nothing is read yet
@@ -2586,12 +2599,28 @@ impl State {
                 None => installs.insert(at, (which, folder)),
             }
             drop(installs);
-            self.shelves.borrow_mut().retain(|own| own.which() != which);
-            self.built.borrow_mut().retain(|own| own.0 != which);
-            self.chains.borrow_mut().retain(|own| own.0 != which);
-            self.object.replace(None);
+            self.forgets_game(which);
         }
         self.opens(which);
+    }
+
+    /// Nothing that was read of that game counts any more.
+    fn forgets_game(&self, which: Which) {
+        self.shelves.borrow_mut().retain(|own| own.which() != which);
+        self.built.borrow_mut().retain(|own| own.0 != which);
+        self.chains.borrow_mut().retain(|own| own.0 != which);
+        self.object.replace(None);
+    }
+
+    fn reads_anew(&self, which: Which) {
+        self.forgets_game(which);
+        self.unread.borrow_mut().retain(|own| *own != which);
+        self.opens(which);
+    }
+
+    /// Where that game is.
+    fn folder_of(&self, which: Which) -> Option<PathBuf> {
+        self.installs.borrow().iter().find(|own| own.0 == which).map(|own| own.1.clone())
     }
 
     /// The list is that of this game from now on; it is read the first time.
@@ -2629,6 +2658,9 @@ impl State {
             let opened = crate::opening_times::many();
             reporter.tell(News::Shelf(which, shelf));
             if let Some(own) = own {
+                if !own.game.mods().is_empty() {
+                    reporter.tell(News::Reached(which, outside::reached(&own.game)));
+                }
                 own.whole.get_or_init(|| {
                     let all = leads::all(&own, "", &limits);
                     (limits, Arc::new(all))
@@ -2819,6 +2851,10 @@ impl State {
     fn keeps_view(&self) {
         let object = self.object.borrow();
         let Some(own) = object.as_ref().filter(|own| own.is_shown) else { return };
+        // The tile shows the object as the game has it.
+        if self.has_outside(Some(own.which)) {
+            return;
+        }
         if let Some(to) = views::file(own.which, &own.file) {
             self.tell.send(Told::Keeps(to)).unwrap_or_default();
         }
@@ -3087,6 +3123,8 @@ impl State {
                     }
                 }
                 News::Reads(..) => {}
+                News::Reached(which, own) => self.hears_reached(which, own),
+                News::Outside(before, own) => self.hears_chosen(before, own),
                 News::Shelf(which, read) => {
                     if self.far.get().is_some_and(|own| own.0 == which) {
                         self.far.take();
@@ -3098,7 +3136,7 @@ impl State {
                             self.renames(&shelf);
                             self.forgets_menus();
                             self.sounds.tell(sounds::Order::Anew(shelf.game.folder.clone()));
-                            self.shelves.borrow_mut().push(shelf);
+                            self.shelves.borrow_mut().push(shelf.clone());
                             // The list of the other game stays as it is.
                             if self.which.get() == Some(which) {
                                 self.lists();
@@ -3107,9 +3145,11 @@ impl State {
                                 if !damaged.is_empty() || self.says.borrow().starts_with(READS) {
                                     self.say(damaged);
                                 }
+                                self.opens_outside(&shelf);
                             }
                         }
                         // As the Python window: a box with the reason, and the list says so.
+                        Err(why) if self.drops_outside(which, &why) => {}
                         Err(why) => {
                             self.unread.borrow_mut().push(which);
                             self.say(format!("{} cannot be read: {why}", is(which)));
@@ -3498,6 +3538,9 @@ impl State {
         let is_kept =
             |own: &Object| own.is_shown && own.file != SCENE && own.file.ends_with(".cfg");
         let Some(own) = object.filter(is_kept) else { return };
+        if self.has_outside(Some(own.which)) {
+            return; // the next start does not have it
+        }
         let (name, before) = self.marked(RECENT);
         self.keeps(&name, &marked::looked_at(&before, &own.file, &own.lead.name));
     }
@@ -3512,6 +3555,10 @@ impl State {
         }
         if is_saved(&own.file) {
             return self.say("Open it again with Open Blender project…".into());
+        }
+        if self.has_outside(Some(own.which)) {
+            return self
+                .say("Go back to the game as it is first: a favorite is of the game".into());
         }
         if !own.file.ends_with(".cfg") {
             return self.say("Only an object with a .cfg can be a favorite".into());
@@ -3872,6 +3919,7 @@ impl State {
             Does::Scene(own) => self.does_scene(own),
             Does::Arrange(own) => self.does_arrange(own),
             Does::Plot(own) => self.does_plot(own),
+            Does::Outside(own) => self.does_outside(own),
             Does::LightSettings => self.sets_light(),
             Does::Lighting(own) => self.does_light(own),
             Does::GraphicsSettings => self.sets_graphics(),
@@ -5361,6 +5409,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
                 }
             }
             Some(Press::Enlarges(number)) => state.enlarges(number),
+            Some(Press::Nowhere) => state.lists_nowhere(),
             None => {}
         },
         NEWS => state.hears(),
