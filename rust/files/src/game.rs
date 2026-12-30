@@ -167,7 +167,7 @@ impl Game {
             archives.push(own);
         }
         if which == Which::Anno1800 {
-            undone.extend(mods::follows(&mods, &mut files));
+            undone.extend(mods::links(&mods));
         }
         Ok(Self {
             which,

@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use crate::game::{Which, exe_of};
+use crate::inside;
 use crate::json::Json;
 use crate::mods::{self, Mod};
 use crate::program::Program;
@@ -130,7 +131,9 @@ fn listed(program: &Program, theirs: &Path) -> Result<Option<Listed>, String> {
     if name.is_empty() {
         return Ok(None);
     }
-    let own = std::fs::read(theirs.join(folder).join(format!("{name}{ending}")));
+    // The name of a profile is a name, and no way to another folder.
+    let list = inside::within(theirs, theirs, &format!("{folder}/{name}{ending}"))?;
+    let own = std::fs::read(list);
     // `0x14040c540`: so is it when the list itself is not there.
     Ok(Some(own.map_or_else(
         |_| Listed::all(),
@@ -159,7 +162,7 @@ fn of(root: &Path, off: impl Fn(&str) -> Option<String>) -> Result<Vec<Installed
         return Ok(Vec::new());
     }
     let mut found: Vec<Installed> = Vec::new();
-    for own in mods::inside(root)? {
+    for own in mods::players(root)? {
         // They come by path, so the outermost one is there before those in it.
         let around = found.iter().find(|around| own.folder.starts_with(&around.own.folder));
         let off = match around {

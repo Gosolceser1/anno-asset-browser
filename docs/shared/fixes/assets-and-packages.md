@@ -1363,8 +1363,29 @@ decides for those in it, and mods are looked for beside `maindata` and in the pl
   `active-options.json` when that is not there: an object for each ModID with its names and values. Lists of changes ask for them
   with `$` (`patch/ops.rs`).
 - Anno 1800, links, `0x1400a3ac0`: a file `x.dds.lnk` in a mod is a text with the name of another file. Who asks for `x.dds` gets that
-  one, as the game with all its mods has it (`0x1400aa027` in `0x1400a9dc0` asks for it anew, so a link can lead to a link). Used
-  by `mods::follows`; found again by the text `.lnk`. No mod here has one: tested with made-up files.
+  one, as the game with all its mods has it (`0x1400aa027` in `0x1400a9dc0` asks for it anew, so a link can lead to a link). Not
+  used: whether a file of a stranger may stand for another one is the user's to say. Such a file is told as NOT DONE
+  (`mods::links`); found again by the text `.lnk`. No mod here has one.
+
+### A mod reads nothing outside its own folder (F54, 2026-12-29)
+
+FIXED: an `<Include File="...">` with enough `..`, or with a whole path, read a list anywhere on the disk; a .cfg opened alone took in
+files from outside its folder; a link in a mod's folder was followed; `\\server\x` would have called that computer. Mods come from
+strangers, so all paths of a mod go through one gate, `rust/files/src/inside.rs`. This is our own rule, not one of the games.
+
+- Refused by the text, before the disk is asked: `..` that leads out of the mod's folder, a drive or any `:`, a slash or backslash at
+  the beginning (`//server`, `\\?\`, `\\.\`), names of devices (`NUL`, `COM1`), names of dots and spaces. One `/` before the `File` of an
+  `<Include>` is the folder of the mod, as in the games.
+- Refused by the disk: a link (symbolic link or junction) that leads out. Links are followed by hand, step by step, and nothing
+  that one names outside is asked for. A link to a folder in the mod itself is not followed either: it could be the one around it.
+- Each is told as `refused: reaches outside the mod: <what it named>: <why>`, and the rest of the mod still opens.
+- What a .cfg names in a mod's folder is only looked up among the names of the game and its mods, never on the disk. A drive in such a
+  path is common in the studio's own files (`D:/.../data/x.psd`) and counts from its `data`.
+- A .cfg opened alone sees its own folder and what is below it, and only what it names. It took the whole folder that its names
+  spoke for, or any folder called `data` around it (3,765 files in one trial). When it needs files beside its folder, open
+  the folder around it.
+- In the player's own `mods` folder a link is the player's doing and is followed; one inside such a mod is not.
+- NOT covered: hard links, which Windows does not tell from the file itself. A .zip cannot bring one here, as nothing is unpacked.
 
 ### A mod in a .zip, and what a modder wants to know before publishing (F52, 2026-12-29)
 

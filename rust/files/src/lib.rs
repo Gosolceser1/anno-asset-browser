@@ -58,8 +58,6 @@ pub mod felling_117;
 pub mod felling_1800;
 pub mod fewer_sizes_117;
 pub mod field_looks;
-/// Its name until 2026-12-29; goes when `desk/plot.rs` of the app says the new one.
-pub use field_looks as field_looks_1800;
 pub mod finished_sky_117;
 pub mod filedb;
 pub mod footprints;
@@ -79,6 +77,7 @@ pub mod hurt;
 pub mod incident_fire;
 pub mod inflate;
 mod inherited;
+pub mod inside;
 pub mod inspect;
 pub mod interface_117;
 pub mod json;
