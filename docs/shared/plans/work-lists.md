@@ -80,7 +80,7 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 
 ## shows
 
-- [ ] **S11 Your docs and notes, sorted (user, 2026-12-28: "make sure every notes and all docs are polished and orginized").**
+- [x] **S11 Your docs and notes, sorted (user, 2026-12-28: "make sure every notes and all docs are polished and orginized").** **Done 2026-12-29: 2ed8f32, c8293ab.**
   Goal: a reader finds in each of your docs what holds today without reading it whole. In each file of `docs/` that your jobs wrote
   into: a contents list at the top that matches the headings; "Open issues" first and only what is open; one date form
   (2026-12-28); what a later entry replaced says so at its place (never deleted, section 3); no "above", "below", "next entry".
@@ -89,11 +89,13 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
 - [w] S13 (2026-12-28): sails that the wind pushes: why the clipper's lower sails and stern sail stay flat; the mend after DeepSeek's job 99. **Ready 2026-12-28: 601b13d, OK by checks, tests alone pass; merged when checks has tested all branches together. Picture: reports/screenshots/shows/clipper_sails_full_and_taken_in_1800.png.**
 - [x] S14 (2026-12-29): ships of Anno 117 set and take in their sails. **Merged f3ded6d (a80c77c); the game's waiting time is NOT FOUND (jobs 114, 118).** S15, the games' blueprints in the shows (dust, red hologram, glow, lamps): **merged 3ce4bf8 and cda2b7e.**
-- [ ] S16 (2026-12-29): a show flattens the clipper's sails (full under way without a show): why, and the mend.
-- [ ] S17 (2026-12-29): a production chain as a scene (user: "you just have to folow chains"), findings and plan first: files' `whole_chain`, drawing's fields, the film camera following the good.
-- [ ] 40 effects on people that do not come in the first minute (1800: 17 of 189; 117: 23 of 317, all in the dlc02 hippodrome).
+- [x] S16 (2026-12-29): a show flattens the clipper's sails (full under way without a show): why, and the mend. **Merged df46fa5.**
+- [x] S17 (2026-12-29): a production chain as a scene (user: "you just have to folow chains"), findings and plan first: files' `whole_chain`, drawing's fields, the film camera following the good. **Plan and steps 1 to 4 built 2026-12-29; steps 3 and 4 wait for checks (b54fc2f).**
+- [x] 40 effects on people that do not come in the first minute (1800: 17 of 189; 117: 23 of 317, all in the dlc02 hippodrome). **Solved 2026-12-29: nothing was wrong, they come later or only at night (particles-and-effects.md).**
 - [w] S18 (c24df0d): the first sign of a show while the camera rides round. S17 step 3 (b6f8372: carts in a chain, both games; BACK from checks for the fixed 0.7 tiles a second) and step 4 (556b130: the camera rides with the carts; carts carry their load). Wait for files' and drawing's yes and for checks.
 - [>] S19 (2026-12-29): the woodcutter who walks to the tree; Anno 1800 ready, waits for D16 on main; Anno 117 on job 150 with checks' marks; the way back is job 162.
+- [w] S20 (177884f): the building in hand drawn as a second model, both games (1800 as the exe does; 117 the blueprint, CLOSE until job 173 is marked). Waits for files' and drawing's yes and for checks.
+- [>] S21 workers and animals on a farm's fields (jobs 146, 147), S22 a cart at a building turned by 45 degrees (156), S23 117's building in hand by job 173, S24 setting a building down feels heavy.
 
 
 ## files

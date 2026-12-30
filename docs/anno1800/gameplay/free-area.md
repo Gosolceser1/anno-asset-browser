@@ -106,7 +106,7 @@ Getter callers:
 - `TickWorkerSimple` 0x140d5ff93.
 - `sub_140d61db0` 0x140d61ebc: builds the area bitmask.
 - `UCI::vfunc2` 0x140d768ce: neighbour search, keeping buildings with distance <= query radius + their radius.
-- `sub_140b273c0` 0x140b27481: the selection overlay. It reads component 0x304 and clamps the rectangle to the island bounds. So the circle drawn in game follows the getter.
+- `sub_140b273c0` 0x140b27481: the selection overlay. It reads component 0x304 and clamps the rectangle to the island bounds. So the circle drawn in game follows the getter. **[confirmed 2026-12-29 (parent own piece, Job 170): radius = `0x140d5ca00(comp772)` = min(int(InfluenceRadius),30), else ModuleOwner block +0x80; bounds `maxX=i[r11+0x6c]`, `maxZ=q[r11+0x6c]>>32`; tile rect max(0,int(x-R)) .. min(maxX,int(loX+2R)) (same Z), style 0, grid 309 centre `{r3+0x40,r3+0x48}` radius float(R).]**
 
 ## Area grid
 
