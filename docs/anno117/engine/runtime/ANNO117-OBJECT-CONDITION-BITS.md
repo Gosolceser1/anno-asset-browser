@@ -983,7 +983,7 @@ marked it. *job N* alone = an answer that nobody read again: a lead. Nothing her
 | 5 | The game's grid under it, straight or slanted | job 104 (the slanted grid) | `app/laid_grid.rs`, `files/build_grid.rs` (drawing's), used by `plot.rs` | the same call for any building |
 | 6 | Where it snaps to: tiles, and the middle or crossing of the slanted grid | job 104; read again for `files/placement.rs`, 2026-12-28 | `files/placement.rs`, `files/plot.rs` | slots |
 | 7 | Turning: slot 20, by eighths (45 degrees), and past those that `AllowXZ`, `AllowAQ00`, `AllowAQ10` forbid (`0x1434fd070`) | the forbidden ones: `files/placement.rs`; slot 20 itself: **not readable** (below) | R in `plot.rs` | the turn both ways |
-| 8 | Next look: slot 22 `0x1434fd710` (formula) | **today** | `plot.rs` has the looks of a module | single buildings |
+| 8 | Next look: slot 22 `0x1434fd710` (formula) | **today** | `plot.rs`: each piece begins with one of its looks; V only where the game has a list (Anno 1800) | V |
 | 9 | Which look and turn it begins with: `BuildModeStartVariation` `0x14f907c80`, `BuildModeRandomRotation` `0x1435088c0` | job 141, checks | `files/field_looks.rs` for modules | single buildings |
 | 10 | May it stand here: `0x143500c90`, `0x143502da0`, `0x143505080`, the fit `0x143529f00`, the ground `0x1435010f0`; the answer is a mask (`+0xF4`) whose bits the scripts name | modules: job 124, 134, checks; buildings: **open, job 167** | `files/plot.rs`: taken, too far, loose, full | ground, slope (`IsTerrainTooSteep`), water supply, coast, slot |
 | 11 | Refused only when one clicks: `BuildGameObject 0x143150c30` (no slot, place blocked, only one allowed, radius over another, too dear) | texts today; order: job 167 | nothing | all |
@@ -1010,7 +1010,7 @@ marked it. *job N* alone = an answer that nobody read again: a lead. Nothing her
 **Formula read today.** *Next look* (`0x1434fd710`, slot 22 of the vtable of mode 0; arg2 = direction, 0 does nothing). Only when the number at `+0x190`
 of the building's settings is 1 (`0x1434fd749`; `VariationControl` = ByPlayer after the note of job 138, not read again). `n` = number of looks
 (`0x1437948d0`), `look` = `+0x8c`: `look' = (look + (1 if arg2 is 1, else -1) + n) mod n` (`0x1434fd777`..`792`). There is no step over to another
-building here, as Anno 1800 has it. *Will be used for* the key V of the build mode in the viewer (W34, step 2; not used yet). *Found again:* from the vtable of mode 0, slot 22.
+building here, as Anno 1800 has it. *Will be used for* the key V of the build mode in the viewer (W34, step 2; not used yet: `plot.rs` lets nobody pick a look in Anno 117). *Found again:* from the vtable of mode 0, slot 22.
 
 **UNKNOWN, not followed:** slot 20 of mode 0 (`0x1434fd460`, goes on to `0x14f905140`) and slot 0 (`0x14f903290`): the code there is scrambled and `short`
 does not follow it, so the turn is known only from what it leaves (job 156, `0x1434fd070`). Slots 10, 11, 13, 17, 19 (`0x1434fd330` takes over a standing

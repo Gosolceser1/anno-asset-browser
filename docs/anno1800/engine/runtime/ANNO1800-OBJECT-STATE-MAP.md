@@ -626,7 +626,7 @@ marked it. *job N* alone = an answer that nobody read again: a lead. Nothing her
 | 5 | The game's grid under it | job 112, 116 | `app/laid_grid.rs`, `files/build_grid.rs` (drawing's), used by `plot.rs` | the same call for any building |
 | 6 | Where it snaps to: tiles; slots (mine, harbour) `0x140b34a90` | tiles: job 136, 140, checks; slots: address only | tiles: `files/footprints.rs`, `files/placement.rs` | slots |
 | 7 | Turning: slot 18 `0x14f4e8160`, by quarters, both ways (formula 1) | **today** | R in `plot.rs` turns by a quarter | - |
-| 8 | Next look: slot 19 `0x140b2b050` (formula 2), and at the end of the looks the next building of its `GuidVariationLists` | **today** | `plot.rs` has the looks of a module | the step over to the next building of the list |
+| 8 | Next look: slot 19 `0x140b2b050` (formula 2), and at the end of the looks the next building of its `GuidVariationLists` | **today** | the key V in `plot.rs`, for modules, with the step over to the next of the list | single buildings |
 | 9 | Which look and turn it begins with: `BuildModeStartVariation`, `BuildModeRandomRotation` (`0x140b33930`, the command `0x1408b57d0`) | job 139, checks (hash of the tile); the rest: address | `files/field_looks.rs` for modules | single buildings |
 | 10 | Look and turn by the neighbours (walls, paths, fences) `0x140b364d0` to `0x140d198e0` | job 139, checks | `files/joined_1800.rs`, in `plot.rs` | outside the modules of one building |
 | 11 | May it stand here: one building `0x140b2e770`, a pulled area `0x140b2d460`; the answer is a mask of 12 bits with the game's own texts (`0x140b362e0`, table in Job 123) | modules: job 123, checks; buildings: **open, job 166** | `files/plot.rs`: taken, too far, loose, full | ground, coast, slope, street, slot |
@@ -657,12 +657,12 @@ marked it. *job N* alone = an answer that nobody read again: a lead. Nothing her
    radians), `wrap(x)` = x mod 6.28318548, made positive:
    `a' = wrap(floor((wrap(a + steps * 1.57079637) + 0.785398185) / 1.57079637) * 1.57079637)`. So a quarter turn for each step, and a building
    that stood askew comes to the nearest quarter. The three numbers stand at `0x14550d938`, `0x14550d7bc` and in the code's data at `0x14550dc44`.
-   *Will be used for* the key R of the build mode in the viewer (W34, step 2; `plot.rs` turns by a quarter of its own today). *Found again:* from the vtable of mode 0, slot 18.
+   *Used for:* nothing yet; the key R of the build mode with W34, step 2 (`plot.rs` turns by the next turn that the piece may have). *Found again:* from the vtable of mode 0, slot 18.
 2. *Next look* (`0x140b2b050`, slot 19; arg2 = steps). Only when byte `+0x121` of the building's settings is set (`0x140b2b089`). `n` = number of looks
    of the asset (`0x140ab31e0`), `look` = `+0xa4`: `look' = (look + steps) mod n`, whole numbers without sign (`0x140b2b0b3`, `0x140b2b120`).
    When `look + steps` reaches `n`, one single building is in hand and it has no skin (`+0xa0` is 0), the next asset of its list in
    `GuidVariationLists` (asset 142880) is asked for (`0x140873aa0`); if it is another one, the mode begins anew with it, at look 0.
-   *Will be used for* the key V of the build mode in the viewer (W34, step 2; not used yet). *Found again:* slot 19 of the same vtable.
+   *Used for:* the key V in `plot.rs` (modules); for all buildings with W34, step 2. *Found again:* slot 19 of the same vtable.
 
 **UNKNOWN, not followed:** slots 5, 9, 10, 16, 17, 20 to 29 of mode 0 beyond what stands above (`0x140b28b20` hands on the mouse button; `0x140b2a630`
 takes over a standing building; `0x140b2b3d0` lets go of it; the others not read); what byte `+0x121` is called in the files; slots 52 and 53 of the
