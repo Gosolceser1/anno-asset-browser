@@ -82,9 +82,10 @@ impl Odd {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Compared {
-    /// The .cfg files of the object that belong to the mod, and all of them.
+    /// How many .cfg files of the object belong to the mod, how many there are, and all of them.
     pub own: usize,
     pub all: usize,
+    pub files: BTreeSet<String>,
     /// Whether it says which tiles it takes, as every building does; units and props do not.
     pub has_ground: bool,
     /// The game's buildings that it was compared with.
@@ -425,6 +426,7 @@ pub fn compared(
     }
     let object = its.object(cfg);
     found.all = object.len();
+    found.files = object.iter().map(|own| own.0.clone()).collect();
     found.has_ground = Ground::read(cfg, game).is_some_and(|own| !own.tiles.is_empty());
     let is_own = |own: &&(String, Arc<Sheet>)| game.is_modded(&own.0) || !game.is_modded(cfg);
     found.own = object.iter().filter(is_own).count();

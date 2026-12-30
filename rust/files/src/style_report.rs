@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use crate::catalogue::Catalogue;
+use crate::catalogue::{Catalogue, sources};
 use crate::game::Game;
 use crate::mod_check::Checked;
 use crate::neighbours::{Near, Town};
@@ -34,6 +34,8 @@ pub struct Report {
     pub broken: Vec<String>,
     pub stands_out: Vec<String>,
     pub fits: Vec<String>,
+    /// All .cfg files of the object.
+    pub files: BTreeSet<String>,
 }
 
 impl Report {
@@ -195,7 +197,12 @@ fn shaped(own: &Shaped, report: &mut Report) {
     let mut tells = |what: &str, one: &Among, is_more: Option<bool>, advice: [&str; 2]| {
         let [least, middle, most] = one.usual.map(round);
         let says = format!("{what}: {} (usual {least} to {most})", round(one.own));
+        // Beyond what is usual, and not by so much that it stands out.
+        let is_near = is_more.is_none() && one.is_more([1.0; 2]).is_some();
         match is_more {
+            None if is_near => {
+                report.fits.push(format!("{says}: beyond what is usual, and no fault"))
+            }
             None => report.fits.push(says),
             // What does no harm has no advice.
             Some(is_more) if advice[usize::from(is_more)].is_empty() => {
@@ -270,8 +277,11 @@ pub fn judged(
     let catalogue = Catalogue::read(game)?;
     let (regions, _) = Regions::open(game)?;
     let of = |own: i64| regions.of(own).into_iter().map(String::from).collect::<Vec<_>>();
-    let town = Town::new(game, &catalogue, &of);
     let bare = Game::open(&game.folder)?;
+    let is_other = game.is_modded(sources(game.which).assets);
+    let its = if is_other { Some(Catalogue::read(&bare)?) } else { None };
+    let town =
+        Town::new((game, &catalogue), Some((&bare, its.as_ref().unwrap_or(&catalogue))), &of);
     let kept: Option<Kept> = with.kept.and_then(|own| style_kept::read(own, &bare));
     let kept = kept.unwrap_or_default();
     let mut sheets = [Sheets::new(game, Vec::new()), Sheets::new(&bare, kept.0)];
@@ -313,6 +323,7 @@ pub fn judged(
             report.about.push(format!("the nearest: {}: {}", first.name, first.why));
         }
         let mut report = sorted(&own, report);
+        report.files = own.files;
         // The files say what is painted, and what stands there says it of the props, too.
         let mut its = its_sheets.paints(std::slice::from_ref(cfg), is_mods);
         its.extend(its_shapes.paints(std::slice::from_ref(cfg), is_mods));
@@ -364,6 +375,27 @@ pub fn judged(
     Ok((found, unkept))
 }
 
+/// What to do about a file that is missing, where its name alone does not say it.
+fn help(name: &str) -> &'static str {
+    let is_grass = name.ends_with(".prp") && name.contains("_decal_detail");
+    if is_grass {
+        ". No file says this name: the game makes it for a decal with HasDetails, whose grass it is. Add \
+         the file, or switch HasDetails off"
+    } else {
+        ""
+    }
+}
+
+/// What *checked* found missing in the files of this object.
+fn lacks(checked: &Checked, own: &mut Report) {
+    let missing =
+        checked.missing.iter().filter(|one| one.by.iter().any(|by| own.files.contains(by)));
+    let missing = missing.map(|one| format!("{} is nowhere", one.name));
+    let models = checked.models.iter().filter(|one| own.files.contains(&one.0));
+    let models = models.map(|one| format!("{}: {}", named(std::slice::from_ref(&one.0)), one.1));
+    own.broken.extend(missing.chain(models).collect::<BTreeSet<_>>());
+}
+
 /// The whole answer: what holds for the mod as one, and then each object.
 /// *checked*: what `mod_check` said of the same mods.
 pub fn lines(game: &Game, checked: &Checked, with: With) -> Result<Vec<String>, String> {
@@ -371,7 +403,10 @@ pub fn lines(game: &Game, checked: &Checked, with: With) -> Result<Vec<String>, 
     let missing: BTreeSet<String> = checked
         .missing
         .iter()
-        .map(|own| format!("{} is named by {} and is nowhere", own.name, named(&own.by)))
+        .map(|own| {
+            let help = help(&own.name);
+            format!("{} is named by {} and is nowhere{help}", own.name, named(&own.by))
+        })
         .chain(checked.unmade.iter().map(|own| format!("{} is there, {} is not", own.0, own.1)))
         .chain(checked.models.iter().map(|own| format!("{}: {}", own.0, own.1)))
         .collect();
@@ -385,7 +420,8 @@ pub fn lines(game: &Game, checked: &Checked, with: With) -> Result<Vec<String>, 
         lines.push(format!("The next report will take as long: nothing could be kept. {why}"));
         lines.push(String::new());
     }
-    for own in all {
+    for mut own in all {
+        lacks(checked, &mut own);
         lines.extend(own.lines());
         lines.push(String::new());
     }
@@ -405,6 +441,7 @@ pub fn lines(game: &Game, checked: &Checked, with: With) -> Result<Vec<String>, 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mod_check::Missing;
 
     fn odd(what: &str, value: &str, has: usize, as_much: usize) -> Odd {
         Odd {
@@ -421,6 +458,30 @@ mod tests {
     }
 
     #[test]
+    fn an_object_says_what_its_own_files_lack() {
+        let missing = |name: &str, by: &str| Missing {
+            name: name.into(),
+            by: vec![by.into()],
+            game_has: None,
+        };
+        let checked = Checked {
+            missing: vec![
+                missing("m/a_decal_detail01.prp", "m/part.cfg"),
+                missing("m/x.rdm", "m/b.cfg"),
+            ],
+            models: vec![("m/a.cfg".into(), "a model: no mesh".into())],
+            ..Checked::default()
+        };
+        let files = ["m/a.cfg", "m/part.cfg"].map(String::from).into();
+        let mut own = Report { files, ..Report::default() };
+        lacks(&checked, &mut own);
+        assert_eq!(own.broken, ["a.cfg: a model: no mesh", "m/a_decal_detail01.prp is nowhere"]);
+        assert!(
+            help("m/a_decal_detail01.prp").contains("HasDetails") && help("m/x.prp").is_empty()
+        );
+    }
+
+    #[test]
     fn a_form_is_told_in_words() {
         let one = |own| Among { own, less: 98, more: 1, of: 99, usual: [1.0, 4.0, 12.5] };
         let own = Shaped {
@@ -433,6 +494,7 @@ mod tests {
         };
         let mut report = Report::default();
         shaped(&own, &mut report);
+        assert!(report.fits.iter().filter(|own| own.ends_with("and no fault")).count() == 2);
         // One that gives only its colour, and one that is not even twice as sharp as usual.
         assert_eq!(report.fits.len(), 3, "{:#?}", report.fits);
         assert_eq!(report.fits[0], "slope of its roofs in degrees: 5.00 (usual 1.00 to 12)");

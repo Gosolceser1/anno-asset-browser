@@ -79,7 +79,7 @@ pub fn neighbours(
     cfg: &str,
     many: usize,
 ) -> Result<Vec<Near>, String> {
-    Town::new(game, catalogue, regions).among(cfg, many, true)
+    Town::new((game, catalogue), None, regions).among(cfg, many, true)
 }
 
 fn regions_of(thing: &Thing, regions: &dyn Fn(i64) -> Vec<String>) -> Vec<String> {
@@ -99,22 +99,25 @@ pub struct Town<'a> {
 }
 
 impl<'a> Town<'a> {
+    /// *bare*: the same game without the mods that lie over *game*. With it the buildings that the mods
+    /// replace are there as the game ships them; else they are left out.
     pub fn new(
-        game: &'a Game,
-        catalogue: &'a Catalogue,
+        (game, catalogue): (&'a Game, &'a Catalogue),
+        bare: Option<(&'a Game, &'a Catalogue)>,
         regions: &'a dyn Fn(i64) -> Vec<String>,
     ) -> Self {
         let of_mods: HashSet<&str> =
             game.mods().iter().flat_map(|own| &own.files).map(|own| own.name.as_str()).collect();
         let web: Said = said(game);
-        let things = catalogue.things.iter().filter(|own| own.rank != Rank::Other);
+        let (theirs, listed) = bare.unwrap_or((game, catalogue));
+        let things = listed.things.iter().filter(|own| own.rank != Rank::Other);
         let things: Vec<(&Thing, &String)> = things
             .filter_map(|own| Some((own, own.files.iter().find(|own| own.ends_with(".cfg"))?)))
-            .filter(|own| !of_mods.contains(own.1.as_str()))
+            .filter(|own| bare.is_some() || !of_mods.contains(own.1.as_str()))
             .collect();
         let found = shared(things.len(), |at| {
             let cfg = things[at].1;
-            Some((ground(cfg, game)?, web.reached(cfg)))
+            Some((ground(cfg, theirs)?, web.reached(cfg)))
         });
         let all = things.iter().zip(found).filter_map(|((thing, cfg), found)| {
             let ((sides, tiles), files) = found?;

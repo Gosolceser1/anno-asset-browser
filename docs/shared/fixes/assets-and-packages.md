@@ -1441,6 +1441,22 @@ objects (`neighbours::Town`), and what was measured of the game is kept in `styl
 time) and with its check sum; else all is measured anew. The game is measured without any mod, so a mod that replaces a file of the
 game is no longer compared with itself.
 
+### The style report on real building mods of Anno 1800 (F59, 2026-12-30)
+
+Tried on the Community Bugfixes, the one installed mod with buildings: a mezcal bar, three department stores, an orchard, a fan factory
+and eight units. What was wrong in the report, and is FIXED:
+
+- A mod that replaces a building was compared with everything but the original, as "never one of a mod" left it out: the fan factory got the
+  Hacienda Farm as its nearest, the drug store the Scooter Factory and 0 of its kind. The buildings now come from the game without mods
+  (`Town::new`, *bare*): the nearest are the Fan Factory, the Drug Store (18 of its kind) and the Orchard: Cinnamon.
+- "WILL NOT WORK: nothing" stood under a building whose files are missing, as they were only told for the whole mod. Now each object names
+  what its own .cfg files lack: the drug store its flagpole, the fan factory and the orchard the grass on their ground.
+- The missing grass (`_decal_detail01.prp`) says why nobody finds that name, and what to do.
+- A number beyond the usual range stood under FITS with no word. It says now that this is no fault.
+
+What it finds in the mod: the mezcal bar takes 6.8 draws for each tile of ground, where 108 of 109 of its kind have less (usual up to 3.7).
+With changed lists the catalogue is read twice, so the report on this mod took 16 s with the kept file and 44 s without, beside other work.
+
 ### The game's buildings nearest to one of a modder (F53, piece 1, 2026-12-29)
 
 `rust/files/src/neighbours.rs`, called by `Shelf::neighbours(cfg, many)`: the viewer's own, and no rule of a game. Compared are the
