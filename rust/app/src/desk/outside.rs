@@ -83,6 +83,13 @@ fn nowhere(brings: usize, own: &Reached, said: &[String]) -> Vec<String> {
     lines
 }
 
+/// Whether the report names something that will not work, in the mod as a whole or in one object. That
+/// line stands there for a good object, too: "  WILL NOT WORK: nothing".
+fn has_faults(report: &[String]) -> bool {
+    let mut titles = report.iter().filter(|own| own.trim_start().starts_with("WILL NOT WORK"));
+    titles.any(|own| !own.ends_with(": nothing"))
+}
+
 /// What is said when it lies there: whose files, and what of them is not done.
 fn told(game: &Game) -> Vec<String> {
     let mut said = Vec::new();
@@ -240,12 +247,14 @@ impl State {
         }
         mods::wants(&folder, vec![with]);
         self.outside.replace(Some(own));
+        self.style.take(); // a comparison that still runs writes into the one before
         self.reads_anew(which);
     }
 
     fn puts_back(&self, which: Which, game: &Path) {
         mods::wants(game, Vec::new());
         self.outside.replace(None);
+        self.style.take();
         self.reads_anew(which);
     }
 
@@ -318,7 +327,8 @@ impl State {
     }
 
     fn style_report(&self) -> String {
-        self.style.lock().unwrap_or_else(|own| own.into_inner()).clone()
+        let own = self.style.borrow();
+        own.lock().unwrap_or_else(|own| own.into_inner()).clone()
     }
 
     /// Compare each object of the mod with the game's own buildings, as a job: some seconds each.
@@ -328,12 +338,12 @@ impl State {
         let Some((shelf, from)) = own else {
             return self.say("Open something from outside the game first".into());
         };
-        let kept = self.style.clone();
+        let kept = Arc::clone(&self.style.borrow());
         self.starts("compare with the style of the game", "", None, move |works| {
             works.cannot_stop();
             let lines = crate::modded::style(&shelf.game, &from)?;
             *kept.lock().unwrap_or_else(|own| own.into_inner()) = lines.join("\n");
-            let has_problems = lines.iter().any(|own| own.starts_with("WILL NOT WORK"));
+            let has_problems = has_faults(&lines);
             Ok(End { lines, has_problems, ..End::default() })
         });
     }
@@ -351,9 +361,12 @@ impl State {
                 lines.extend([String::new(), AROUND.into()]);
             }
             // It reads every file that is changed: seconds, with many mods.
+            let mods = shelf.iter().flat_map(|own| own.game.mods());
+            // Also a path that was refused, or a file that cannot be read: `said` names them.
+            let is_broken = mods.into_iter().any(|own| !own.problems.is_empty());
             let changed = shelf.map_or_else(Vec::new, |own| crate::modded::changed(&own.game));
             let is_bad = |own: &String| own.starts_with("PROBLEM") || own.starts_with("NOT DONE");
-            let has_problems = !own.nowhere.is_empty() || changed.iter().any(is_bad);
+            let has_problems = is_broken || !own.nowhere.is_empty() || changed.iter().any(is_bad);
             if !changed.is_empty() {
                 lines.extend([String::new(), "What it changes in the game's lists:".into()]);
                 lines.extend(changed.into_iter().map(|own| format!("  {own}")));
@@ -373,6 +386,15 @@ mod tests {
         assert_eq!([belongs(&[[0, 0], [0, 0]]), belongs(&[[9, 5], [9, 5]])], [0, 0]);
         assert_eq!([belongs(&[[146, 0], [146, 139]]), belongs(&[[146, 139], [146, 2]])], [1, 0]);
         assert_eq!([belongs(&[[0, 0], [4, 1]]), belongs(&[[3, 3]])], [1, 0]);
+    }
+
+    #[test]
+    fn a_fault_of_one_object_is_a_problem() {
+        let has =
+            |lines: &[&str]| has_faults(&lines.iter().map(ToString::to_string).collect::<Vec<_>>());
+        assert!(!has(&["data/a.cfg", "  WILL NOT WORK: nothing", "  STANDS OUT: 2"]));
+        assert!(has(&["  WILL NOT WORK: nothing", "  WILL NOT WORK: 2"]));
+        assert!(has(&["WILL NOT WORK, the mod as a whole: 7"]));
     }
 
     #[test]

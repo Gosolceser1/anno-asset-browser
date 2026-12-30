@@ -34,8 +34,12 @@ pub const PAUSE: usize = 94; // the timer
 const PAUSE_MS: u32 = 700; // clicking on: the scene is made once for all of it
 
 pub const NAME: &str = "Build on one ground";
-const CHOOSE: &str = "Choose a building in the list: it hangs on the mouse";
-const HOW: &str = "Click builds · Shift+drag builds many · Right-click takes away";
+const CHOOSE: &str = "Choose a building in the list: it hangs on the mouse · C copies, M moves \
+                      the one under the mouse";
+const HOW: &str =
+    "Click builds · Shift+drag builds many · Right-click takes away · C copies, M moves";
+
+const MOVES: &str = "Click puts it down there · Right-click leaves it where it was";
 
 /// `TerrainType` of Anno 1800 (one name) and `TerrainType2` of Anno 117 (one or more, of which
 /// 0x142a78c40 makes bits), as words: "water including coast", "coast or normal land".
@@ -61,6 +65,11 @@ pub enum Act {
     Looks(i32),
     /// By steps of the game.
     Turns(i32),
+    /// The one under the mouse goes into the hand: another like it, or that one.
+    Copies,
+    Moves,
+    /// The one that is moved stays where it was.
+    Drops,
 }
 
 /// The rules of a game, and what was read of its buildings; read once, never on the window's
@@ -159,6 +168,23 @@ impl Book {
         Ok(all)
     }
 
+    /// What stands there, to go into the hand as it is.
+    fn stood(&self, shelf: &Shelf, stand: &Stand) -> Result<Vec<Arc<Thing>>, String> {
+        let (lead, file) = (leads::of(shelf, &stand.cfg), stand.cfg.clone());
+        let name = lead.name.clone();
+        let fails = |why| format!("{name} cannot be taken up: {why}");
+        let mut all = self.things(shelf, &Chosen { lead, file }).map_err(fails)?;
+        let has_look = |own: &Arc<Thing>| own.looks.iter().flatten().any(|own| own.0 == stand.cfg);
+        if !all.first().is_some_and(has_look) {
+            return Err(fails("its file names no ground".into()));
+        }
+        // The user chose it for all that it is, not for its look.
+        if let Some(own) = all.first_mut().and_then(Arc::get_mut) {
+            own.asked = None;
+        }
+        Ok(all)
+    }
+
     fn town(&self, shelf: &Shelf, all: Vec<Stand>) -> Town {
         let piece = |own: Stand| {
             let guid = leads::of(shelf, &own.cfg).guid.unwrap_or(0);
@@ -173,6 +199,8 @@ impl Book {
 /// What a thread read.
 pub enum Read {
     Holds(Vec<Arc<Thing>>),
+    /// Picked up from the ground, with where it stood; whether it is moved.
+    Stood(Vec<Arc<Thing>>, Stand, bool),
     Ground(Box<Town>),
 }
 
@@ -225,6 +253,9 @@ impl Building {
         let does = |own| Some(Does::Building(own));
         line.end(Shape::Button, "Done", does(Act::Done));
         let held = self.held.borrow();
+        if held.as_ref().is_some_and(|own| own.is_moved) {
+            line.end(Shape::Button, "Leave it", does(Act::Drops));
+        }
         if let Some(own) = held.as_ref() {
             line.end(Shape::Button, "Turn (R)", does(Act::Turns(1)));
             if own.is_picked {
@@ -240,6 +271,7 @@ impl Building {
         }
         let says = self.says.borrow();
         let (text, color) = match (says.as_str(), held.as_ref()) {
+            ("", Some(own)) if own.is_moved => (MOVES.into(), theme.soft),
             ("", Some(own)) => (how(&own.needs), theme.soft),
             ("", None) => (CHOOSE.into(), theme.soft),
             (own, _) => (own.to_owned(), theme.text),
@@ -257,7 +289,22 @@ impl State {
             Act::Shown | Act::Done => self.ends_building(),
             Act::Looks(by) => self.tells_building(Plots::Town(Order::Looks(by))),
             Act::Turns(by) => self.tells_building(Plots::Town(Order::Turns(by))),
+            Act::Copies => self.tells_building(Plots::Town(Order::Picks { moves: false })),
+            Act::Moves => self.tells_building(Plots::Town(Order::Picks { moves: true })),
+            Act::Drops => self.tells_building(Plots::Town(Order::Drops)),
         }
+    }
+
+    /// Whether a building is in hand that still stands somewhere.
+    pub(super) fn is_moving(&self) -> bool {
+        self.building.held.borrow().as_ref().is_some_and(|own| own.is_moved)
+    }
+
+    fn takes_up(&self, stand: Stand, moves: bool) {
+        let Some(shelf) = self.shelf() else { return };
+        self.reads_building(0, shelf, move |shelf, book| {
+            book.stood(shelf, &stand).map(|all| Read::Stood(all, stand, moves))
+        });
     }
 
     fn tells_building(&self, own: Plots) {
@@ -362,6 +409,14 @@ impl State {
                     self.holds_building();
                 }
             }
+            Read::Stood(things, stand, moves) => {
+                self.say(String::new());
+                own.things.replace(things.clone());
+                if own.is_there.get() {
+                    let brings = Order::Brings { things, stand, moves };
+                    self.tells_building(Plots::Town(brings));
+                }
+            }
             Read::Ground(town) => {
                 own.waits.replace(Some(town));
                 self.lays_ground();
@@ -426,10 +481,17 @@ impl State {
         if !its.is_there.get() {
             return;
         }
+        if own.is_dropped {
+            its.things.take();
+        }
+        if let Some((stand, moves)) = own.picks {
+            self.takes_up(stand, moves);
+        }
         own.wants.into_iter().for_each(|own| self.reads_hand(own));
         its.says.replace(own.says);
         its.held.replace(own.held);
-        if *its.stands.borrow() != own.stands {
+        // The scene with a row comes when the row is laid: it is set down in the one before.
+        if !own.is_pulled && *its.stands.borrow() != own.stands {
             its.stands.replace(own.stands);
             unsafe { SetTimer(self.window.get(), PAUSE, PAUSE_MS, std::ptr::null()) };
         }
@@ -474,6 +536,7 @@ impl State {
         let all = self.building.stands.borrow().clone();
         let what = match all.len().cmp(&self.stands().len()) {
             std::cmp::Ordering::Less => "Take away",
+            std::cmp::Ordering::Equal => "Move",
             _ => "Build",
         };
         // The game may have been changed since.
@@ -497,6 +560,49 @@ mod tests {
         assert_eq!(grounds(&own(&["Coast", "NormalLand"])), "coast or normal land");
         assert_eq!(how(&grounds(&[])), HOW);
         assert!(how("coast").ends_with("it stands on coast: not checked here"));
+    }
+
+    /// One building stands there, over the middle: another like it, then that one goes elsewhere.
+    fn copies_and_moves(book: &Book, shelf: &Shelf, town: &mut Town) {
+        town.does(Order::Turns(2));
+        town.news();
+        let picks = |town: &mut Town, at, moves| {
+            town.goes(Some(at));
+            town.does(Order::Picks { moves });
+            let (stand, is_moved) = town.news().unwrap().picks.unwrap();
+            assert_eq!(is_moved, moves);
+            let things = book.stood(shelf, &stand).unwrap();
+            town.does(Order::Brings { things, stand: stand.clone(), moves });
+            stand
+        };
+        let first = picks(town, [0.1, 0.1], false);
+        town.goes(Some([60.1, 0.1]));
+        assert!(town.lays());
+        let said = town.news().unwrap();
+        assert_eq!(said.stands.len(), 2);
+        assert!(said.held.is_some_and(|own| !own.is_moved), "it goes on");
+        let is_like = |own: &Stand| (own.cfg.clone(), own.turn);
+        assert_eq!(is_like(&said.stands[1]), is_like(&first));
+        // The first one goes, and keeps its place in the list.
+        assert_eq!(picks(town, [0.1, 0.1], true), first);
+        town.goes(Some([0.1, 0.1]));
+        let own = town.news().unwrap();
+        assert_eq!((own.says.as_str(), own.stands.len()), ("", 2), "not in its own way");
+        town.goes(Some([60.1, 0.1]));
+        town.does(Order::Drops);
+        let own = town.news().unwrap();
+        assert!(own.is_dropped && own.held.is_none() && own.stands == said.stands);
+        picks(town, [0.1, 0.1], true);
+        town.goes(Some([0.1, 60.1]));
+        assert!(town.lays());
+        let own = town.news().unwrap();
+        assert!(own.is_dropped && own.held.is_none() && own.stands[1] == said.stands[1]);
+        assert_eq!(is_like(&own.stands[0]), is_like(&first));
+        assert_ne!(own.stands[0], first);
+        town.goes(Some([-60.1, -60.1]));
+        town.does(Order::Picks { moves: true });
+        let own = town.news().unwrap();
+        assert!(own.picks.is_none() && own.says.starts_with("Nothing stands"));
     }
 
     #[test]
@@ -549,6 +655,9 @@ mod tests {
                 assert!(free.is_some());
                 let two = town.news().unwrap().stands;
                 assert_eq!(two.len(), 2);
+                assert!(town.sets_down().is_empty(), "nothing in the picture yet");
+                town.sees(true);
+                town.sets_down();
                 assert_eq!([two[1].x.rem_euclid(0.5), two[1].z.rem_euclid(0.5)], [0.0; 2]);
                 assert!(!town.lays(), "twice at one place");
                 // It went beside the first one: not all of it is where the mouse was.
@@ -581,7 +690,10 @@ mod tests {
                     assert!(turned || each.iter().all(is_same), "{each:?}");
                     town.goes(Some([60.4, 60.3]));
                     assert_eq!(town.news().unwrap().stands.len(), 2);
+                    assert!(town.sets_down().is_empty(), "still pulled");
                     town.lays_on(false);
+                    let said = town.news().unwrap();
+                    assert!(!said.is_pulled && town.sets_down() == said.stands[1..]);
                     town.goes(Some([60.3, 60.3]));
                     town.takes();
                     assert_eq!(town.news().unwrap().stands.len(), 1);
@@ -594,6 +706,7 @@ mod tests {
                 (0..steps).for_each(|_| town.does(Order::Turns(1)));
                 let after = town.lines(-1.0, 0.0);
                 assert_eq!(lines.len(), after.len());
+                copies_and_moves(&book, &shelf, &mut town);
                 built += 1;
             }
             println!("  {built} built, {looks} looks, slowest read {slowest:.2} s");

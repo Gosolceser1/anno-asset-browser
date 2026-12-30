@@ -514,7 +514,7 @@ struct State {
     /// What the user has laid over a game.
     outside: RefCell<Option<outside::Outside>>,
     /// The last comparison of a mod with the style of the game.
-    style: Arc<Mutex<String>>,
+    style: RefCell<Arc<Mutex<String>>>,
     /// The picture that is seen was opened from that list.
     from_table: Cell<Option<What>>,
     /// What the object plays first that is opened now.
@@ -949,7 +949,7 @@ impl Desk {
             now: Cell::new(now),
             rests: Cell::new(false),
             rounds: Cell::new(false),
-            style: Arc::default(),
+            style: RefCell::default(),
             moves: Cell::new(false),
             finds: Cell::new(false),
             is_walking: Cell::new(false),
@@ -1245,9 +1245,18 @@ impl Desk {
             _ if key == usize::from(b'N') && state.has_view() => state.does(Does::Parts),
             _ if key == usize::from(b'I') => state.does(Does::Info),
             _ if key == usize::from(b'E') => state.does(Does::Exploded),
+            _ if key == usize::from(b'C') && state.building.is_on() => {
+                state.does(Does::Building(building::Act::Copies));
+            }
+            _ if key == usize::from(b'M') && state.building.is_on() => {
+                state.does(Does::Building(building::Act::Moves));
+            }
             _ if key == usize::from(b'C') => state.does(Does::Slicing),
             ESCAPE if state.now.get().is_exploded => {
                 let _ = state.tell.send(Told::Opens(Opens::Back));
+            }
+            ESCAPE if !writes && field.is_none() && state.is_moving() => {
+                state.does(Does::Building(building::Act::Drops));
             }
             ESCAPE if !writes && field.is_none() && state.building.is_on() => {
                 state.does(Does::Building(building::Act::Done));
@@ -3529,6 +3538,7 @@ impl State {
                 }
             }
             Err(why) => {
+                self.rounds.set(false);
                 self.say(format!("{} cannot be shown: {why}", own.lead.name));
                 self.lay_out();
             }
