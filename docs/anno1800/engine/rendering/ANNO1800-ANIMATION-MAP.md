@@ -1483,7 +1483,7 @@ Factory7 instance fields (all PROVEN, raw `short` at `0x140d475..`):
   `0x140d48fd0` case 1, `0x141b2b470`):
   ```
   if b[+0x21F] != 0: return 1.0                       // 0x140d4e7a0
-  s = ([[0x1462d5b88]+0x28]+0x93 byte) if 0x1462d5b88 not 0/8 else 0
+  s = ([[0x1462d5b88]+0x28]+0x93 byte) if 0x1462d5b88 not 0/8 else 0 **[Job 163, confirmed 2026-12-29: `+0x93` = `CGameSetup.CreativeMode` (string `0x1452cbe88`), same object as `+0x94` `GameSeed`.]**
   v1 = s
   if (b[+0x130] == 0 && arg2 == 0): return 0.0        // not InProgress (tick passes arg2=0)
   if (b[+0x200] != 0 && arg2 == 0): return 0.0        // paused
@@ -1561,7 +1561,7 @@ Factory7 instance fields (all PROVEN, raw `short` at `0x140d475..`):
    `work03` 3002.
 10. **`PauseMeshSequence`** — sequence unchanged, speed 1.0 working / 0.0 stopped (`0x141c59670`).
 
-**UNKNOWN (b):** semantics of session byte `[q[0x1462d5b88]+0x28]+0x93` (uses proven: bypasses pause/input/output/worker
+**UNKNOWN (b):** semantics of session byte `[q[0x1462d5b88]+0x28]+0x93` (uses proven: bypasses pause/input/output/worker **[Job 163, confirmed 2026-12-29: the byte is `CGameSetup.CreativeMode` at `CGameSetup` (`[q[0x1462d5b88]-8]+0x30`) +0x93; addressed at `0x140d5deaf`.]**
 gates and picks the `+0x200` test branch); exact names of numeric properties 762 (0x2FA), `0x14202a390` (workforce?),
 773 (0x305), 768, 779, 772, 778, 846 (UpgradeList); exact semantics of LogisticNode `vt15(...,47)` / `vt13` (full when
 value <= 0 INFERRED); holder tick period for the random 0..20 delay (100 ms INFERRED); meaning/writer of `+0x210` retry

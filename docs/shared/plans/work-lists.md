@@ -71,6 +71,11 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 - [ ] D13 (2026-12-29): the fields of Anno 117 that are drawn as a border (33 of 45 buildings with modules): findings first, then what is read from the game.
 - [ ] D14 (2026-12-29): your rows of `docs/shared/engine/hand-written-values.md`.
 - [ ] Assemble shows draw the model up to 22 times a picture ("Lifted off": 4), which doubles the sun shadow's time (shows' count, checks' measurement on heavy_06): mend in `renderer.rs` without a change of looks.
+- [x] D13 (drawn fields of Anno 117, fences and walls, 21 farms and pastures), shaders built ahead mended, Assemble shows draw only what shows. **Merged 2a0ccdc, 2026-12-29.**
+- [>] D16 (2026-12-29; user: "lumberjack hut and other assets doesnt have real gameplay feedbacks"): trees fall and grow in both games (jobs 100, 121, 135 with checks' marks); with D15 and the slantwise rows of Anno 117 (692b8f1). Committed 70b3e66, 3d98f9d; not handed in.
+- [ ] D18 (2026-12-29; user: "can we get some kind of a real game terrain for the lumberjack"; "terrain only for the radius ... same style like the building"): the game's ground of the region inside a building's work radius, edged like a building's own ground plate. The list first (ANNO1800-TERRAIN-MAP.md, the 117 islands doc), then a flat patch read from a shipped island; a cut of a real island is a later job.
+- [ ] D17 (2026-12-29): diagnostic views for the style check (texel density, brightness outside the game's band, at night beside a game building); numbers from files' F53.
+- [ ] The first hologram's stutter.
 
 
 ## shows
@@ -87,6 +92,8 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 - [ ] S16 (2026-12-29): a show flattens the clipper's sails (full under way without a show): why, and the mend.
 - [ ] S17 (2026-12-29): a production chain as a scene (user: "you just have to folow chains"), findings and plan first: files' `whole_chain`, drawing's fields, the film camera following the good.
 - [ ] 40 effects on people that do not come in the first minute (1800: 17 of 189; 117: 23 of 317, all in the dlc02 hippodrome).
+- [w] S18 (c24df0d): the first sign of a show while the camera rides round. S17 step 3 (b6f8372: carts in a chain, both games; BACK from checks for the fixed 0.7 tiles a second) and step 4 (556b130: the camera rides with the carts; carts carry their load). Wait for files' and drawing's yes and for checks.
+- [>] S19 (2026-12-29): the woodcutter who walks to the tree; Anno 1800 ready, waits for D16 on main; Anno 117 on job 150 with checks' marks; the way back is job 162.
 
 
 ## files
@@ -128,6 +135,9 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 - [x] F42, F43 (slanted grid; at work and at rest, both games), F44 (chain counts, `whole_chain`), F45 first part (Anno 2070's archives in Rust; **second part waits for the user's Anno 2070**), F46 (maps as XML for Blender, all 447), the "may this module stand here" call, `about` with the studio's definitions: **merged 2026-12-29, up to 26e5987.** F22 to F26: done and merged earlier (files, 2026-12-29).
 - [w] F47 (work area's productivity, bbb8808), F48 (extra goods and power in the chains, 1800, 1c787c1), F49 (the add-on's division by zero, 9b2314d), F50 (the 15 Python scripts under `tools/dev`, c0d0626): handed in 2026-12-29, with `checks`.
 - [?] Anno 117's silos in a chain need a read above `0x1478ed000` of the Anno 117 exe (how a BuildingBuff's ProductivityUpgrade and AdditionalOutput reach the farm): the user decides whether that part may be read.
+- [w] **F51 (2026-12-29; user: "We need to add a Feature", a modder's file): the viewer opens what modders make, both games.** Steps 1 and 2 (1e26064: a folder from outside laid over the game; the modder's winery stands in four variants), step 3 (6ad23ea: a mod's lists of changes; 938 changes in Anno 1800, 169 in Anno 117). BACK from checks for two faults, two more from window; all four mended in the next commit, which also holds F52. Merged only as one piece.
+- [>] F52: a zip opened as it is; `--ask mod`, the check for mod authors. Then the player's own lists of switched-off mods and options, .lnk of 1800.
+- [ ] F53 (user: "hey this visual thing doesnt match game style ... use this or that"): the style check, both games, each against its own buildings: Will not work, Stands out, Fits; only the mod's own files; detail levels and night glow as files and switches say; gloss only when its channel is read from each game's shader.
 
 
 ## window
@@ -149,6 +159,11 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 - [x] W16 (2026-12-28): the game's build menu as a second way to browse; waits for files' F34. **Done 2026-12-28: merged d3f0960; the icon bar with the chain graph is being built.**
 - [>] W17 (2026-12-28): the game's time bar: a one-step button, the time of day as a clock one can set, and a day that runs by itself at the game's pace. **2026-12-28: the one-step button merged b32ff35; the clock and the running day wait for drawing's D10; the speeds for files' reader b603d1e.**
 - [x] W20 (2026-12-29): View > "Lay out its modules". **Merged f077f0e (97360c6) and 1f5ac17 (68e039b).** Second part (slanted pieces of 117, the games' grid while laying, touching) and W17's clock: on main's state as one hand-in, asked 2026-12-29, 01:30.
+- [x] W25 (chain button, 49bc436), W26 and W30 (looks, GLB with fields, 3bcf937), W31 (every module of a farm gets its look, piers and pathways join; e13a468). **Merged 2026-12-29.**
+- [w] W32 (2ac848e: Open from outside the game, the card's line, a mod's buildings in list and build menu), W33 part 1 (0c57cc1: the Assets page by tour), the map seed pages (7aa338f), "The build mode" in both state docs (264646d): with checks.
+- [>] **W34 (2026-12-29; user: "currently we have just idea not a 1 to 1 feature"): the games' build mode.** Step 1 done (the list: 31 lines for Anno 1800, 30 for Anno 117). Step 2: a building in hand over the game's grid, turned, next look, placed, pulled, taken away. Rules behind jobs 166 to 174; 172 (the mouse pointer) is their root.
+- [ ] W35: the style check in the window: stand it beside the game's, the card's report, copy the report, the region's kit.
+- [ ] W33: the rest of `python-to-rust.md` by tour.
 
 
 ## checks
@@ -168,6 +183,8 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
   needs no queue. Check: the list of files you went through, with what changed, in the commit. To `checks`, `main`.
 - [x] C7 (2026-12-29): no show leaves memory behind (every show three times, the volcano twelve; a loss under about 10 MB a show would not be seen). C8: the speed table of the shows at 4K. **Merged with 1f950d3.**
 - [ ] C10: the hour-long run, on the merged build that becomes v0.0.17.
+- [x] C10 (an hour with shows: nothing grows), v0.0.16 against v0.0.17 (2,804 and 2,906 MB, not alone), quietly's own store of built shaders (1b9c4ce, installed), both Cigars chains (3.3 and 3.6 s, 3.0 and 3.2 GB; 8c6bc15). **Merged 2026-12-29.**
+- [ ] An hour with Anno 117, large objects and a chain; v0.0.17's memory alone; the chain opened eight times; with carts.
 
 
 ## Main (the lead)
@@ -211,6 +228,8 @@ Chat: c1588313-3f7a-40af-82a7-b195e072e416
   3. *A scene around it* (ours, and says so): a piece of the region's ground, the deposit or spring under it, the trees of the Tree Painter's set in the work area (drawing D9, DeepSeek's job 100).
   4. *Its life* as a show (shows, after S13): a ship idle, setting sail, sailing, furling; a mine from deposit to works; a farm from house to full fields; a chain as a row of its buildings handing goods on.
 - [x] v0.0.17: built from `main` 273b884, gate passed whole (465 tests; camera 121 shows, 0 leaps; leaks +2.21 MB an opening in the gate's short run and -0.03 over checks' 98 openings; nine pictures looked at), **INSTALLED and released 2026-12-29, about 03:10 (tag v0.0.17).** The gate's leak run has 14 rounds from now on.
+- [>] v0.0.18 (2026-12-29): on main so far: drawn fields of Anno 117, the chain button, looks of modules, one fence round a block, the shader store. To come before it is built: the mods feature as one piece, carts, trees that fall and grow. `anno_research.exe` with files' `about ... is:` line is not built or installed yet.
+- [>] DeepSeek (2026-12-29): jobs 134 to 157 and 160 answered; open 158, 159, 161 to 174. Told on the user's word to run five or six subagents at once.
 
 ## Done
 

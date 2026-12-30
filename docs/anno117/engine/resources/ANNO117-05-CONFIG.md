@@ -1053,7 +1053,7 @@ The open item "process types inside `0x1425574b0`" is the per-kind object dispat
 - **LoadConfigData `0x142557d40`** (2,230 B; callers `0x142557070`, `0x1425c6130`, one more): normalizes
   the wide path (same rule as other aliases: lowercase A-Z unless 2nd char `:`, `\`→`/`, strip leading
   `//`/duplicate separators), handles generated `shared/` companion copies (the shared-config switch seen
-  at `0x1425572ad..0x14255738a` per `data-loading-speed.md` correction line 57), parses the XML with
+  at `0x1425572ad..0x14255738a` per `data-loading-speed.md` correction line 57) **[Job 165, 2026-12-29: normal switch proven at installed `0x1425583fd`/`0x1425584a7` (test `[0x14746f0c8]+0x81` bit 0x20); names are the older analysed exe (installed shift +0x1150: `0x1425572ad..0x14255738a` = installed `0x1425583fd..0x1425584da`; `0x142556bf0` = `0x142557d40`); normalisation strips all leading `/` except a path starting `//` and rewrites suffix `.prp`→`.cfg` before the shared swap; see ANNO117-07-EXECUTABLE.md "Job 165".]**, parses the XML with
   `0x1482b2be0` / `0x14042be10`, and returns the config data object. `0x142558e40` (2,870 B) is the
   higher-level config reader (accepts only kinds 9/0 at `0x142558e7f..92`, parses `<Config>`/`ConfigType`,
   calls main reader `0x1424d4c90` at `0x14255967c`).

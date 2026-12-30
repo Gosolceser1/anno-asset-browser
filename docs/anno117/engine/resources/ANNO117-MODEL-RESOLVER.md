@@ -215,7 +215,7 @@ There is **no directory scan, wildcard, case-insensitive retry, folder guess, ex
 data/shared twin swap** in this request. The only name changes are the suffix gate, `.fbx`→`.rdm`
 (protected `0x14ab41de0`, older §1 note — needed because 16,454 shipped MODEL names end `.fbx`),
 the cleaning above, and the LOD naming rule of §2 (protected `0x14ae67bc0`, UNKNOWN here). The
-`.cfg` `data/`→`shared/` swap in `0x142556bf0` applies to configs, not to model names.
+`.cfg` `data/`→`shared/` swap in `0x142556bf0` applies to configs, not to model names. **[Job 165, 2026-12-29: address is the older exe; installed `0x142557d40`; claim confirmed — no `shared/` swap on model requests; see ANNO117-07-EXECUTABLE.md "Job 165".]**
 
 ### 8.3 Missing LOD / missing file behaviour (PROVEN below threshold; loader internals of §2 protected)
 

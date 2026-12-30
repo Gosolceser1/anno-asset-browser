@@ -33,6 +33,7 @@
 - [Job 143 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers` + shipped `properties.xml`/`assets.xml`; subagent 143A, parent raw-verified bytes `0x143e4d232`, `0x1510fc748`, `0x143b3175f`, `0x1432721d4`, `0x143272209`, `0x143532b44`, `0x143532b91`, `0x142d10631`, `0x142d10f20`): who writes `handler+0xA8` and the whole formula of a cart's step — PROVEN unless marked](#job-143-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesaboutrefscallers--shipped-propertiesxmlassetsxml-subagent-143a-parent-raw-verified-bytes-0x143e4d232-0x1510fc748-0x143b3175f-0x1432721d4-0x143272209-0x143532b44-0x143532b91-0x142d10631-0x142d10f20-who-writes-handler0xa8-and-the-whole-formula-of-a-carts-step--proven-unless-marked)
 - [Job 147 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`refs` + shipped 117 `assets.xml`/`templates.xml`/`properties.xml`/`.cfg`/`.fc`; own work, scratch cleaned): how workers and animals come onto the fields of a farm in Anno 117 — PROVEN unless marked](#job-147-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesaboutcallersrefs--shipped-117-assetsxmltemplatesxmlpropertiesxmlcfgfc-own-work-scratch-cleaned-how-workers-and-animals-come-onto-the-fields-of-a-farm-in-anno-117--proven-unless-marked)
 - [Job 156 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `code`/`short`/`bytes`/`about`; own work): where a cart stops at a building turned by 45 degrees — the whole of `0x14226fdf0`](#job-156-anno-117-2026-12-29-installed-anno117exe-raw-codeshortbytesabout-own-work-where-a-cart-stops-at-a-building-turned-by-45-degrees--the-whole-of-0x14226fdf0)
+- [Job 160 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers`/`files` + shipped 117 `assets.xml`/`templates.xml`/`properties.xml`/silo cfgs/`.fc`; own work): which look a silo gets](#job-160-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesaboutrefscallersfiles--shipped-117-assetsxmltemplatesxmlpropertiesxmlsilo-cfgsfc-own-work-which-look-a-silo-gets)
 <!-- contents: end -->
 
 Build read: installed `Anno117.exe`, 390,386,168 bytes, file date 2026-12-10 16:23:37,
@@ -1597,7 +1598,7 @@ Not read again: the marsh branch, the fields drawn as polygons, the count of loo
   else 0. Each unit of `q` subtracts **2 octants = 90°** from the direction byte (table `[6,7,0,1,2,3,4,5,8]`, i.e. `dir → (dir−2) mod 8`):
   **`dir_final = (dir_base − 2*q) mod 8`, `yaw = base_yaw − 90°*q (mod 360°)`**; `dir_base` is the build-mode/player direction in `+0x29` (restored to `+0x28` at `0x14350314e` before the hash call). Final placement quantizes to the 45° octant table `(0, π/4, π/2, 3π/4, π, 5π/4, 3π/2, 7π/4)` and recomputes `floor((yaw+π/8)/(π/4))*π/4 mod 2π` (`0x14351bd75..0x14351bdca`).
 - **Neighbours:** not read for any field/pasture module. `InfluencedByNeighbors` exists only on 8 residence assets in 117 (3087, 3141, 3142, 3145, 150586, 150587, 6475, 6514), none field/pasture; the neighbour chooser `0x143706710` is only called for such buildings (not decoded here).
-- **Random fallback (`0x14f907c80`, LCG `rand15 % N`) is NOT the placed pasture look:** it only sets the build-mode object's initial look on entering build mode (`0x1434fce80`, force=1) and the *next* ghost's starting look after a commit (`0x143501570` commit block, force=0, only when arg3=0). While hovering a tile for a `ByPlayer` field, `0x143502da0` → `0x1435088c0` overwrites `+0x8C` with the tile hash before the preview is created/updated; the placed object keeps that preview. It matters for `VariationControl` 0/5/6 buildings (and is skipped for 2 Religion, 3 MonumentEvent, 4 AqueductConsumer) and for the initial look of assets whose `VariationControl` is not `ByPlayer`.
+- **Random fallback (`0x14f907c80`, LCG `rand15 % N`) is NOT the placed pasture look:** it only sets the build-mode object's initial look on entering build mode (`0x1434fce80`, force=1) and the *next* ghost's starting look after a commit (`0x143501570` commit block, force=0, only when arg3=0). While hovering a tile for a `ByPlayer` field, `0x143502da0` → `0x1435088c0` overwrites `+0x8C` with the tile hash before the preview is created/updated; the placed object keeps that preview. It matters for `VariationControl` 0/5/6 buildings (and is skipped for 2 Religion, 3 MonumentEvent, 4 AqueductConsumer) and for the initial look of assets whose `VariationControl` is not `ByPlayer`. **Marked 2026-12-29 (Job 160): its exact draw is `Variation = (RNG15() + old) %u N`, `old = i[CBuildModeObject+0x8C]` before the store (`0x14f907d2a add eax,[rdi+8Ch]`, `0x14f907d32 div eax,esi`; 0 on a fresh build-mode object from ctor `0x1434fb090` zeroing qword `+0x88` at `0x1434fb0f4`); the three silos are `VariationControl Static` (0) and take their 0/1 look from this draw — see "Job 160" below.**
 - **Plant fields (`ModulePolygonField`, 33 assets, e.g. Roman Oats 2200/module 2220):** these carry **no `Object/Variations`** (0 looks; their appearance is the `Polygon/Path` polygon mesh built by the polygon field manager `0x143070960`, subtiles counted by `AddPolygonSubtiles 0x1436050d0`). They do carry `VariationControl ByPlayer` and `BuildModeRandomRotation` (template 180; 21 of 33 assets override 90), but the per-tile Variation picker has nothing to index; no per-tile CGameObject look/turn picker was found on the polygon path.
 - **MarshBuilding override (`0x14f930a70`):** when a placed asset carries property **356** (block fields `+0x10` bool, `+0x14/+0x18` assets; matches `MarshBuilding` `CanBePlacedOnNonMarsh`/`AllowLandPlacement`/`AllowMarshPlacement`, INFERRED name) with `+0x10 != 0`, record Variation is overwritten with 0/1 from the world water/marsh grid test `0x14304d580`. 9 shipped assets set `CanBePlacedOnNonMarsh 1` (4 Production Marsh, 3 CityInstitutionBuilding_Marsh, MeshlessConstructable, Slot_Marsh; templates `IrrigationPropagationSource_Marsh`, `Warehouse_Marsh`). **None of the 12 pasture/marsh modules is affected**: `ModuleField`/`ModuleIrrigatedPasture`/`ModulePolygonField` have no MarshBuilding block; `ModuleMarshField` 5861 inherits an empty `<MarshBuilding />` (default `CanBePlacedOnNonMarsh` false).
 
@@ -1643,7 +1644,7 @@ Variation = 0; N = skinLookCount(asset,skinSlot); if N == 0: return
 if force && BuildModeStartVariation != -1 && (u32)BuildModeStartVariation < N:
     Variation = BuildModeStartVariation
 else:
-    Variation = RNG15() %u N
+    Variation = RNG15() %u N   # WRONG/incomplete, 2026-12-29 (Job 160): raw 0x14f907d2a add eax,[rdi+8Ch] then 0x14f907d32 div eax,esi -> Variation = (RNG15() + old) %u N, old = i[CBuildModeObject+0x8C] before store (0 on a fresh ctor: 0x1434fb0f4 zeroes qword +0x88); first draw = RNG15() % N, after a placement = (placed + RNG15()) % N
 b[obj+0x94] = 0
 RNG15 (0x155c6eeb0 via 0x144f4c270):
     state = dword [threadRandomBlock(0x144f5dc60) + 0x28]
@@ -1763,16 +1764,16 @@ The buildings of Anno 117 have 59 modules: 43 fields with a drawn border, which 
 - **by its tile / any: the 12 pastures** (`VariationControl` is `ByPlayer`). Laid many in one go, each gets the look of its tile
   (0x1435088c0, asked at 0x1435031b8; whole formula and what finds it again: `rust/files/src/field_looks.rs`). One click keeps the
   look in the hand, and the next one is drawn anew after it (0x143501ae6 asks 0x14f907c80; confirmed 2026-12-29).
-- **the 3 silos: NOT DECODED** which look the game takes. They are added once, and we show the first one.
+- **the 3 silos: NOT DECODED** which look the game takes. They are added once, and we show the first one. **Answered 2026-12-29 (Job 160): chance — `look = (RNG15() + old) % 2` from `0x14f907c80` (VariationControl `Static` 0, so `0x1435088c0` returns early); no tile, farm, stored good or fill link; see "Job 160" below.**
 - **drawn fields**: which piece lies where is a rule of its own (`rust/app/src/fields`).
 
 What the game ships already laid says its looks itself (`Variation` in its cities): these we take as they stand.
 
 | Asset | Name | Looks (shipped) | Player may change it | Start look | Turns | Which look it gets |
 |---|---|---|---|---|---|---|
-| 77954 | Module Silo Roman | 2 | no such tag read | - | - | NOT DECODED, first look |
-| 77955 | Module Silo Roman Celtic | 2 | no such tag read | - | - | NOT DECODED, first look |
-| 152268 | Module Silo Greco Roman | 2 | no such tag read | - | - | NOT DECODED, first look |
+| 77954 | Module Silo Roman | 2 | no such tag read | - | - | NOT DECODED, first look (**Job 160: chance, `(RNG15()+old)%2` from `0x14f907c80`; Static 0**) |
+| 77955 | Module Silo Roman Celtic | 2 | no such tag read | - | - | NOT DECODED, first look (**Job 160: chance, `(RNG15()+old)%2` from `0x14f907c80`; Static 0**) |
+| 152268 | Module Silo Greco Roman | 2 | no such tag read | - | - | NOT DECODED, first look (**Job 160: chance, `(RNG15()+old)%2` from `0x14f907c80`; Static 0**) |
 | 2787 | Module Pasture Roman Wool | 3 | no such tag read | - | half round | by its tile / any |
 | 2788 | Module Pasture Roman Pigs | 3 | no such tag read | - | half round | by its tile / any |
 | 2789 | Module Pasture Roman Horses | 3 | no such tag read | - | half round | by its tile / any |
@@ -2084,6 +2085,17 @@ Definitions:
 
 ## Job 147 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`refs` + shipped 117 `assets.xml`/`templates.xml`/`properties.xml`/`.cfg`/`.fc`; own work, scratch cleaned): how workers and animals come onto the fields of a farm in Anno 117 — PROVEN unless marked
 
+> **Read again by `checks`, 2026-12-29** (`0x143d4a5d0`, `0x1436000d0`, `0x143605ef0`, `0x143e314f0`, `0x143e31910`, `0x143e316e0`,
+> `0x143e1a8e0`, `0x143d62f30`).
+> - confirmed 2026-12-29: how many workers (the whole formula, rounded to the nearest, a half away from zero), the gate (only a building
+>   that is in `FarmFieldConfig` and whose field type is 1), the work time between Min and Max, sequence event 7 for the work, the way
+>   of 0.5 to 3 tiles with five tries.
+> - WRONG, 2026-12-29: "true -> keep working (return 2)". The 2 ends the worker: `0x143d6349f` asks for it and `0x143d634a4` calls
+>   `0x151084ed0`, by which an actor leaves. So: after each piece of work a number of 0 to 100 is drawn; below 5 x the pieces done so far
+>   the worker leaves the field (a new one comes for it, as the count is short then), else it walks to another place and works there. The
+>   chance grows by about 5 % with each piece. The same 2 comes when the place under the worker is no longer good (asked once a second).
+> - Not read again: where on the field a worker appears (`0x143d49790`), the pastures (part b), the shipped lists.
+
 **Short answer.** In 117 there are **two different mechanisms**:
 1. **Crop fields (`ModulePolygonField`, PlantFarm):** field workers do **not** walk from the farmhouse. The farm building's component tick (`0x1436000d0`, when the building is active and FarmType is `PlantFarm` with the building GUID in the region `FarmFieldConfig` map `B+0xc180`) calls `0x143605f60` → `0x143e2c810(areaManager, 10)` → `0x143e47b40` spawner (vtable `0x1457819c0`) attached to the farm building. Its desired count comes from `0x143d4a5d0`: `round( Σ Amount_Default × max(min(2, trunc(AmountNonIrrigatedModulesRequiredForInfolayer/4) / MainLimit), clamp(CurrentProductivity,1,2)) × min(1, CurrentProductivity) )`; each spawn (`0x143d4a440`) picks a unit class by weighted `Amount_Default`, draws a position **directly on the field's free shape** (`0x143d49790`) and yaws toward the owner; the visible handler is `INTERNAL_FarmWorker` case 5 (`0x143e463f0`, 1664 B, vtable `0x14578ceb0`) whose state machine starts at state 2, walks to random points on the field shape 0.5–3 tiles away (`0x143e316e0`), works for a random `[WorkingSequenceTimeMin, WorkingSequenceTimeMax]` ms (`0x143e31b07`), plays sequence event 7 = `CitylifeWorking` → `Work/Neutral/1` = **251691777** (packed `0x0F008301`), and never walks back to the building.
 2. **Pastures / animals (AnimalFarm, `ModuleField`):** the farm building and its `ModuleField` modules carry `.fc` feedback configs (reader `0x14456edb0`, runtime `0x144576c00`, spawner `0x143c2d470`, host `0x145779b30`), configured per region/asset by `FeedbackDescription` (`FarmFieldConfig` is only the worker list; pastures use `FeedbackSessionDescription` + per-module `.fc`). Each module `.fc` lists `FeedbackDefinition`s with `ActorCount`/`MaxActorCount`/`CreateChance`/`MultiplyActorByDummyCount`/`AssetVariationList`/`FeedbackLoops` (map sequence-type → definition). The module's own `FeedbackController` component 399 (`0x1437238a0`/`0x143724630`/`0x143725800`) spawns actors at dummies or at the owner when the building is working; `0x143726370` propagates the farm's working bit (`0x143725930`) to module controllers, so the module's `.fc` state switches with production. Shipped animals stay in the module tile / move between the module's dummy points; **no farm↔pasture travel**.
@@ -2156,6 +2168,29 @@ Definitions:
 
 ## Job 156 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `code`/`short`/`bytes`/`about`; own work): where a cart stops at a building turned by 45 degrees — the whole of `0x14226fdf0`
 
+> **Read again by `checks`, 2026-12-29** (`0x14226fdf0`, `0x1422674c0`, `0x143090870`, `0x143090b30`, `0x14ee62a50`, the end of
+> `0x14229fee0`; the table at `0x1463294a0`).
+> - confirmed 2026-12-29: the rectangle `u0, v0, u1, v1` with `u = x + z`, `v = z - x`; the four edges; the helper with its four modes; the pair is
+>   one and the same tile with two direction codes. In plain words: the wall cuts the tile from corner to corner, each code names one of
+>   its four quarters (0: +x, 1: +z, 2: -x, 3: -z), the main one lies outside the wall, the other one inside.
+> - The whole rule for a stop, all divisions exact or towards zero. `even` means that `u - v` of the unit is even:
+>
+>   | Edge | Unit outside | Tile and code when even | Tile and code when odd |
+>   |---|---|---|---|
+>   | `v = v0`, each `u` | `(u, v0-1)` | `((u-v)/2 - 1, (u+v)/2)`, 0 | `((u-v)/2, (u+v)/2 + 1)`, 3 |
+>   | `v = v1`, each `u` | `(u, v1)` | `((u-v)/2, (u+v)/2)`, 2 | `((u-v)/2, (u+v)/2)`, 1 |
+>   | `u = u0`, each `v` | `(u0-1, v)` | `((u-v)/2, (u+v)/2)`, 2 | `((u-v)/2, (u+v)/2 + 1)`, 3 |
+>   | `u = u1`, each `v` | `(u1, v)` | `((u-v)/2 - 1, (u+v)/2)`, 0 | `((u-v)/2, (u+v)/2)`, 1 |
+>
+>   The tile itself is half wall, so the stop is that tile plus the step of its code (`0x1430909b5`); when that one is not free, the
+>   same less the step of the inner code (`0x143090a9d`). The stop is the middle of the tile found.
+> - WRONG, 2026-12-29: "no bit 9/11 -> accepts, if not, it adds the offset". Bit 11, or bit 0 missing in a quarter, leads on to the
+>   next tile; bit 9 in all four quarters rejects the stop at once, without a second try (`0x143090956`, `0x143090a12`).
+> - Missing in it: before all this the filter looks at the outer quarter alone (`0x1430908a0`). When it is not free, `0x143090b30` takes the
+>   first free quarter that touches it and lies in another tile; none: no stop (`0x1430908d3`).
+> - WRONG, 2026-12-29: `(-1, 1)` is not in the table at `0x1463294a0`, which has the four steps only; the code writes it (`0x143090998`).
+> - Not read again: which of the eight directions count as turned, `0x14229e4d0` and `0x14229e310`.
+
 **Short answer.** For a building whose blocker is axis-aligned (even direction), `0x14229f7f0` returns the tile rectangle `{x0,z0,x1,z1}` and `0x142270670` enumerates the four sides: for every side step it hands over a **pair** of cells, first the outer side tile, second the inner tile beside it (`(x, z0−1)`/`(x, z0)` along the two z sides, `(x0−1, z)`/`(x0, z)` and `(x1, z)`/`(x1−1, z)` along the x sides), corners excluded. For a building **turned 45°** (odd direction; flag byte at `obj+8` in `0x14229fee0`), `0x14229fee0` returns the blocker rectangle in **rotated lattice coordinates** `(u,v)` (built from `0x14229e4d0`/`0x14229e310` and rounded with `0x1451dae3c`: `t7=(int(f3)+int(f4))/2`, `t8=(int(f3)−int(f4))/2`, `x0=t7,z0=t8,x1=t7+home_20,z1=t8+home_24`; `f3=round(2*t6)`, `f4=round(2*t5)`), and **`0x14226fdf0`** walks that rotated rectangle's four sides in `(u,v)`. For each step it converts `(u,v)` back to a tile cell by the half-sum/difference transform (integer division truncating toward zero) and emits a **pair of same-position cells carrying different 3-bit direction codes** (`0x20000000`, `0x40000000`, `0x60000000`); the callback chain `0x1422762d0 → 0x14226fc20` collects a 56-byte record `{main cell, vector{alternate cell}}`, and `0x14eed2f20 → 0x14ee62a50 → 0x143090870` tests the main cell in the path-layer grid; if it is not drivable it adds a direction offset from table `0x1463294a0` (`(1,0)`, `(0,1)`, `(−1,0)`, `(0,−1)`, `(−1,1)`) selected by the cell's high 3 bits, then tries the alternate direction from the vector, keeping the first valid cell (the outer side tile). The result is the **staircase ring of drivable tiles outside the 45° blocker**, instead of the four straight side rows; the cart then comes to the first reached target cell and stops in its centre `(cell_x+0.5, cell_z+0.5)` exactly as in the straight case (Job 145).
 
 ### The whole function `0x14226fdf0` (2171 B, `short`/`code` verified today)
@@ -2224,4 +2259,208 @@ Input: `arg1` = rotated rect `{int x0=u0 at +0, int z0=v0 at +4, int x1=u1 at +8
 - Exact mapping of the 8-bit direction table index in `0x14229fee0` (the `b[&s_5f + b[obj+8] - 0x29]` table) to the four cardinal/45° directions; only odd directions enter `0x14226fdf0`, even enter `0x142270670`.
 - Exact formulas of `0x14229e4d0`/`0x14229e310` alignment offset helpers beyond their use as `home_8/home_18`; and internal reason for the `0x143090870` second fallback direction subtraction (`t5 − offset[altDir]`) verified only as code path.
 - No game frame observed; proof is exe code + shipped data only. Scratch files `job156_*` deleted after answer.
+
+
+
+## Job 160 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers`/`files` + shipped 117 `assets.xml`/`templates.xml`/`properties.xml`/silo cfgs/`.fc`; own work): which look a silo gets
+
+**Short answer.** The three two-look silos — **77954** `Module Silo Roman`, **77955** `Module Silo Roman Celtic`, **152268** `Module Silo Greco Roman`, all Template **`ProductionModuleSilo`** (`ModuleType AdditionalModule`) — are **Static** buildings, so their look is **chance, not the tile**: the tile-hash picker `0x1435088c0` returns early because their `VariationControl` is not `ByPlayer` (1), and the build-mode random chooser `0x14f907c80` draws look index 0 or 1 from the shared thread-local LCG at build-mode entry (`0x1434fce80` → `0x14f907c80(obj,1)` at `0x1434fcf4f`) and re-draws the next ghost after each placement (`0x143501570` → `0x14f907c80(obj,0)` at `0x143501ae6`). Nothing depends on the tile, the owner farm, the stored good or its fill.
+
+### Why the tile hash does not apply
+- Shipped values: all three silo assets' `<Building>` blocks carry only `BuildingType`, `BuildingCategoryName`, `FunctionalEffects` (no `VariationControl`, no `BuildModeStartVariation`, no `BuildModeRandomRotation`); Template `ProductionModuleSilo` (`templates.xml` line 6215) has an empty `<Building />`; `properties.xml` Building defaults: **`VariationControl Static`** (0, line 2606), **`BuildModeStartVariation -1`** (line 2598). All three assets have `<Object><Variations>` with **2** items, both `data/base/graphics/roman/buildings/production/pasture/modules/production_module_silo_01.cfg` and `production_module_silo_02.cfg` (assets lines 295754/295757, 320303/320306, 1709280/1709283; the `roman_celtic` silo cfg files exist in the archives but **no 117 asset references them**).
+- `0x1435088c0` (the `ByPlayer` tile look/turn picker, job 141) checks `if w[Building + 0x190] != 1 goto return` (short `0x14350899c`, bytes `0f 85 …`); for the silos `w[Building+0x190] = 0` (Static) → returns without writing `+0x8C`/direction. So `look = H(x,z,0xB0BF) % N` is **not** used for a silo.
+- 4th `ProductionModuleSilo` asset **153816** `Module Dovecote Egyptian` has only **1** look (`data/dlc03/graphics/roman_egypt/buildings/production/field/dovevote/egypt_dovecote_01.cfg`), so no choice there (`N = 1`).
+
+### What picks the silo look: `0x14f907c80` (chance), whole formula
+`0x1434fce80` (build-mode object init) sets the current asset id into `CBuildModeObject+8` (`0x1434fcf49`) and calls `0x14f907c80(obj, force=1)` at `0x1434fcf4f`; `0x143501570` (`PlaceObjects`) calls `0x14f907c80(obj, force=0)` at `0x143501ae6` after a placement (unless `0x1431509f0(...)` returns nonzero at `0x143501adb`; what `0x1431509f0` asks is not read here, as in job 141). `0x14f907c80` (216 B; thunk `0x1434fde00`; only these two call sites):
+
+```
+rng15():                                  # 0x155c6eeb0 (thunk 0x144f4c270)
+    block = TLS_random_block()            # 0x144f5dc60; state dword at block+0x28
+    state = state * 0x343FD + 0x269EC3    # 214013, 0x269ec3; 32-bit wrap
+    block.state = state
+    return (state >> 16) & 0x7FFF         # 0..32767; seed source UNKNOWN
+```
+
+`0x14f907c80(obj, force)`:
+1. `assetId = i[obj+8]`; `Building = 0x1429f5210(cfg(assetId))` (0 if none); `start = i[Building+0x144]` (`BuildModeStartVariation`, or -1 if none) — reads at `0x14f907ca2..cb5`.
+2. if `!force && start != -1` → return (no change); if `Building` exists and `w[Building+0x190] ∈ {2 Religion, 3 MonumentEvent, 4 AqueductConsumer}` → return (`0x14f907ce3..ced`). **Static (0) passes both** (silo).
+3. `i[obj+0x8C] = 0`; if `assetId == 0` → return; `N = 0x150198a90(assetId, i[obj+0x88])` (skin slot 0; `0x1437948d0` → `0x150198a90`: MeshGraphStyle prop 384 forces 1, else `(Object/Variations.end − begin)/8` — `0x150198b17`). If `N == 0` → return. For silos `N = 2`.
+4. if `force && start != -1 && (u32)start < N` → `V = start` (`0x14f907d23..d36` with `ebx = start`); else:
+   **`V = (rng15() + old) %u N`**, where `old = i[obj+0x8C]` before the store (`0x14f907d25 call rng15`; `0x14f907d2a 03 87 8c 00 00 00 add eax,[rdi+8Ch]`; `0x14f907d30 xor edx,edx`; `0x14f907d32 f7 f6 div eax,esi`; `0x14f907d34 mov ebx,edx`; `0x14f907d36 89 9f 8c 00 00 00 mov [rdi+8Ch],ebx`).
+5. `i[obj+0x8C] = V`; `b[obj+0x94] = 0`; return `V` in the placement key: key `CBuildModeObject+0x88` has `+0` skin slot, `+4` Variation = `+0x8C` (job 141, line 1573).
+
+**For a fresh build-mode object `old = 0`**: the constructor `0x1434fb090` zeroes the qword at `+0x88` (`0x1434fb0f4 48 89 b3 88 00 00 00`, and short `q[arg1+0x88] = 0`), so the first silo drawn gets **`V = rng15() % 2`** (uniform 0/1 over the LCG period: bit 16 of a full-period LCG is balanced). After a placement the stored `+0x8C` is the variation just placed, so the next ghost/silo in the same session gets **`V_next = (V_placed + rng15()) % 2`** — still 50/50 chance, not tile. If the build-mode object is re-initialised while `+0x8C` holds an old value, the same `(old + rng15()) % 2` applies. The TLS LCG seed (`0x144f5dc60` block `+0x28`, init `0x144f5da10` → `0x155d59760`) is **UNKNOWN**, so the exact look of one silo is not predictable from data; only the 0/1 chance formula is.
+
+### How that variation reaches the placed silo
+- Preview: `0x143502da0` (ghost validation) calls `0x143505b00(..., arg6 = arg1+0x88, ...)` at `0x14350330f`; inside, `i[arg6+4]` (= `CBuildModeObject+0x8C`, the value from `0x14f907c80`) is passed to **`SetVariation 0x143383a80(obj, i[arg6+4], 0)`** at `0x143505ffc` (short line `0x143505ff4`/`0x143505ffc`; it only overwrites key+4 from the dormant map at `CBuildModeObject+0x2B0` when a tile entry exists at `0x143505bee` — no writer of that map in this build, job 141 UNKNOWN 1). `0x143383a80` stores the raw index into object `+0x90` and rebuilds the model list (`0x143383b33`).
+- Placement: `0x143501570` builds the placement record (`0x143509c80`, copy `v[arg2+0x14] = v[arg1+0x88]` at `0x143509d03`) and finalization `0x14351b640` calls `SetVariation 0x143383a80(t14, i[v14+0x14], 0)` at `0x14351be83` with that recorded variation. So the silo object keeps the drawn index 0 or 1.
+- Other `SetVariation` callers (19 functions) are generic UI/skin/placement/save paths, not a silo rule; the silo asset has no `VariationControl` tag, so no UI "player may change it" was found either (table line 1758 "no such tag read").
+
+### What does NOT pick it (each checked)
+- **Tile:** not used (above: `VariationControl = Static (0)`, `0x1435088c0` early return at `0x14350899c`).
+- **Owner farm / culture:** the owner farm's `ModuleOwner/AdditionalModule` selects **which asset** is built (77954 for Roman farms, 77955 for Roman Celtic farms, 152268 for Greco-Roman/Egyptian farms; job 138 (e) counts 3/3/4 owners), not which of the two looks within that asset; `0x14f907c80` reads only `obj+8` asset id, `obj+0x88` skin slot, `obj+0x8C` old; `0x150198a90(assetId, skinSlot)` reads only asset/skin. No owner handle is passed.
+- **Stored good / fill:** all three silo assets declare the same `FactoryInputs Product 2069 "Good Wheat" Amount 1 StorageAmount 5`, `CycleTime 300`, `MaxTransporterRange 30`; the look is chosen at placement from the asset's 2-item `Object/Variations`; silo cfgs `production_module_silo_01.cfg`/`_02.cfg` contain 0 sequences (only `Conditions 0 x4` / `0 x6`, i.e. condition 0), and their `.fc` files contain only worker feedback groups (`static_shovel_01`, `static_farm_02`, `static_sit_03`, `walk_inspect_04`, …), 0 sequences — no look switch by production state, fill or stored product. `CSiloConsumptionData`/`SiloConsumption` (`SiloConsumption` block read by `0x14220e780`) are economy/UI data, not a Variation setter (no silo-specific `SetVariation` caller found).
+- **Night/other states:** not linked to variation; silo cfgs carry no `Conditions` other than 0.
+
+### Viewer consequence (`rust/app/src/desk/plot.rs`)
+When a silo (or any `VariationControl Static` asset without `BuildModeStartVariation`) is placed, the look should be **chance 0..N−1**, not the tile hash and not always 0: `look = random 0/1` (50/50; or the engine's `(rng15()+old)%2` if a game-like RNG stream is kept). The tile formula `H(x,z,0xB0BF)%N` stays only for `VariationControl ByPlayer` assets (pastures, job 141). Exact per-click reproduction of the retail game is not possible without the unknown TLS LCG seed; the distribution is uniform 0/1.
+
+### Address / byte table (what · viewer today · finds again)
+
+Viewer today: `rust/app/src/desk/plot.rs` keeps the first look of all modules; none of the silo functions below is read.
+
+| Address / bytes (today's `Anno117.exe`) | What the code does in the engine | Viewer | Finds again |
+|---|---|---|---|
+| `0x14f907c80` (216 B; thunk `0x1434fde00`; call sites `0x1434fcf4f`, `0x143501ae6`) | Random/start Variation chooser: skips on `!force && BuildModeStartVariation != -1` and on `VariationControl ∈ {2,3,4}`; sets `+0x8C = 0`; `N = 0x150198a90(assetId, skinSlot)`; uses `start` if force & valid, else **`(rng15() + old) % N`** (`0x14f907d2a` add `[rdi+8Ch]`, `0x14f907d32` div), stores `+0x8C`, clears `+0x94`. | not used | bytes at `0x14f907d2a 03 87 8c 00 00 00`, `0x14f907d32 f7 f6 89 d3 89 9f 8c 00 00 00`; calls `0x144f4c270`, `0x1437948d0`, `0x1429f5210`; call sites `0x1434fcf4f` / `0x143501ae6` |
+| `0x155c6eeb0` (41 B; thunk `0x144f4c270`), `0x144f5dc60` | Thread-local LCG: `state = state*0x343FD + 0x269EC3; return (state>>16) & 0x7FFF`; state at TLS block `+0x28`; seed/init UNKNOWN. | not used | constants `0x343fd`, `0x269ec3`; call `0x144f5dc60` at `0x155c6eeb4` |
+| `0x150198a90` (220 B; via `0x1437948d0`) | Look count N: MeshGraphStyle prop 384 → 1; skin slot 0 → `(Object/Variations.end − begin)/8` (`0x150198b17`); skin k > 0 → property 418 list count. Silo assets return 2 (dovecote 153816 returns 1). | count already built in rust/files | `0x150198ab5` call `0x14c52fc60`, `0x150198ae6` call `0x1429fa990`; `shr 3` at `0x150198b17` |
+| `0x1435088c0` (518 B) gate `0x14350899c 0f 85 10 01 00 00` | ByPlayer tile hash picker: returns unless `w[Building+0x190] == 1`; silos are Static (0) so never reach the hash; pastures use it (job 141). | not used for silos | gate compare `w[v2+0x190] != 1`; string classes from `0x145670520` |
+| `0x1434fb090` ctor; `0x1434fb0f4 48 89 b3 88 00 00 00` | Build-mode object ctor zeroes qword at `+0x88` (skin slot + Variation `+0x8C` start at 0) and byte `+0x94`. | not used | byte at `0x1434fb0f4`; short `q[arg1+0x88] = 0` |
+| `0x1434fce80` (485 B) build-mode init; call `0x14f907c80(arg1,1)` at `0x1434fcf4f` | Init of CBuildModeObject for the chosen asset: sets `+8` asset id, calls random Variation with force=1, base direction `0x1434fd070`. | not used | call at `0x1434fcf4f`; bytes `e8 ac 0e 00 00` |
+| `0x143501570` (2720 B) PlaceObjects; call `0x14f907c80(arg1,0)` at `0x143501ae6`; `0x143501adb` guard | Click placement: commits preview objects, clears preview pool, re-rolls the next ghost's Variation with force=0 (unless `0x1431509f0` returns nonzero), then re-hashes direction if `BuildModeRandomRotation != 0`. | not used | call at `0x143501ae6`; `0x143501adb` guard; record builder `0x143509c80` |
+| `0x143505b00` (1882 B) preview; `0x143505ffc e8 7f da e7 ff`; `0x143505bee` | Creates/updates preview object with placement key `arg6 = CBuildModeObject+0x88`: reads `key+4` Variation (`+0x8C`) and calls `SetVariation 0x143383a80` at `0x143505ffc`; dormant map `+0x2B0` can override key+4 at `0x143505bee` (map has no writer). | not used | call at `0x143505ffc`; key read `i[arg6+4]`; call from `0x14350330f`/`0x1435035c8` |
+| `0x14351b640` (9946 B) finalization; `0x14351be83` call `0x143383a80(t14, i[v14+0x14], 0)` | Creates placed objects from the placement record and sets each object's variation from record `+0x14` (copied from key `+4` by `0x143509c80`). | not used | call at `0x14351be83`; `0x143509d03` copy |
+| `0x143383a80` (354 B) `SetVariation` | Stores raw variation index into object `+0x90` and rebuilds the model/variation selection; callers 19 generic paths, none silo-specific. | not used | store `0x143383b33 89 af 90 00 00 00`; caller list |
+| `0x1429f5210` / `0x14568a008` / `0x14568eb48` | `Building` block getter + `VariationControl` / `BuildModeRandomRotation` readers (job 141 table); silo assets/template omit them → defaults `Static` (0), `BuildModeStartVariation -1` (properties.xml lines 2598/2606). | used by rust/files? (fields not read for silo) | strings `VariationControl` `0x14568a008`, `BuildModeRandomRotation` `0x14568eb48` |
+
+### Shipped data examples (re-read 2026-12-29)
+
+- `assets.xml`: 77954 line 295711 (`ProductionModuleSilo`, `Module Silo Roman`), 77955 line 320262, 152268 line 1709238, 153816 line 1709355 (Dovecote, 1 look). The three silos' `<Object><Variations>` each list exactly `production_module_silo_01.cfg` and `production_module_silo_02.cfg` under `data/base/graphics/roman/buildings/production/pasture/modules/`; no `VariationControl`, `BuildModeStartVariation` or `BuildModeRandomRotation` tag in their `<Building>` block; `ProductionModuleSilo` template `<Building />` empty (`templates.xml` line 6215); `properties.xml` lines 2598 (`BuildModeStartVariation -1`) and 2606 (`VariationControl Static`).
+- `assets.xml` silo `FactoryInputs`: Product 2069 `Good Wheat` (`assets.xml` GUID 2069 line ~?; `<Name>Good Wheat</Name>`), Amount 1, StorageAmount 5, CycleTime 300, MaxTransporterRange 30 (same all three).
+- `production_module_silo_01.cfg` (16,425 B) / `_02.cfg` (24,306 B) in `graphics_roman.rda`: 0 `<Sequence>`; `<Conditions>` value 0 (4 and 6 occurrences); models `basket_02.cfg` + `production_module_silo_02_main`/`_wall`, material textures `production_module_silo_pottery_grain_*`; `.fc` 25,505 / 29,194 B with 5 dummies/groups of static farm workers, 0 sequences.
+- `AssetPool All Silos` 83609 lists 77954, 77955, 152268 (line 1386670); referenced as `<Wonder>83609</Wonder>` by Patron Epona (line 1264631) — not a look rule.
+
+### Old-doc corrections (placed at the old lines)
+
+- `ANNO117-OBJECT-CONDITION-BITS.md` Job 141 formula lines 1623-1632, line 1585: **WRONG/incomplete, 2026-12-29 (Job 160):** the random path is **`Variation = (RNG15() + old) %u N`**, where `old = i[CBuildModeObject+0x8C]` before the store (`0x14f907d2a add eax,[rdi+8Ch]`; `0x14f907d32 div eax,esi`; `0x14f907d36` store), not `RNG15() %u N` alone. On a fresh build-mode object `old = 0` (ctor `0x1434fb090` zeroes qword `+0x88` at `0x1434fb0f4`), so the first draw equals `RNG15() % N`; after a placement/re-init the previous index is added mod N. The rest of Job 141 (ByPlayer tile hash, gates, preview/commit) stands confirmed 2026-12-29.
+- `ANNO117-OBJECT-CONDITION-BITS.md` "The looks of all modules" lines 1751 and 1758-1760: **answered 2026-12-29 (Job 160):** the 3 silos get look index 0 or 1 by **chance** from `0x14f907c80` (`RNG15() + old) % 2`, N = 2; they are `VariationControl Static` (0), so the tile hash `0x1435088c0` returns early; no dependence on tile, farm, stored good or fill; first look in the viewer should become a 50/50 choice at placement.
+
+### UNKNOWN / not checked
+
+- TLS LCG seed/source (`0x144f5dc60` +0x28, init `0x155d59760`) remains UNKNOWN (job 141); only the draw formula and the uniform 0/1 distribution over the LCG period are proven. Exact retail outcome of one placement therefore not predictable from data.
+- `0x1431509f0` guard at `0x143501adb` (whether the next ghost's Variation re-roll is skipped in some placement mode) not read; its effect is only on the next piece in the same build session, not on the already-placed silo (which got the entry draw).
+- Whether the game reuses one `CBuildModeObject` across different building-mode entries (so `old` at build-mode entry could carry a previous asset's index) was not traced; formula handles both (`old=0` fresh, `(old+RNG)%N` reused), and both keep the look chance-only.
+- `CSiloConsumptionData`/`SiloConsumption` UI code not traced; no Variation write found in its readers from the string xrefs.
+- No game frame or live run observed; proof is installed exe code + shipped 117 data.
+
+## Job 172 — Anno 117: mouse pointers, root mouse dispatch, and the place tool's mouse path (2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`refs` + shipped `assets.xml`/`properties.xml`; subagent 172A, parent raw-verified `0x142df57ca`, `0x142e57538`, `0x1435098fb`, `0x1434fc3f4`, `0x143501943`, `0x143506709`, `0x1435055bb`, `0x142df57c0` loop) — PROVEN unless marked; static exe/data only, nothing runtime-tested
+
+### (a) Mouse pointers and who sets each
+
+- **Setter `0x142df57c0(ui, cursorGuid, slot)`:** writes `i[ui+0x40+slot*4] = guid` (bytes `0x142df57ca 89 54 81 40 33 c0 48 8d 51 40 83 3a 00 75 10 ff c0 48 83 d2 04 83 f8 04 7c f0 …`), walks the **4** slots 0..3, takes the lowest non-zero; window `0x14746f2c0` fields `+0x48`, `+0x128`, `+0x12c` are updated on change. **Formula:** `win = min {s in 0..3 : ui.slot[s] != 0}`. **Finds again:** loop bound `83 f8 04` with `83 3a 00` zero test and `+0x40` array. Anno 117 has **no MouseCursorMode dataset**; slot meanings come from setters only.
+- **Who sets each slot (callers of `0x142df57c0`):**
+
+| Caller | Slot | Cursor set | Meaning |
+|---|---|---|---|
+| `0x142d3b930` (WorldMapSelectionManager ProcessMouseEvent) | 3 | `2001026` Default when nothing selected | world-map default |
+| `0x142df4eb0` | 0 | `2001059` InvisibleCursor if `control+0x14` | hide cursor (control flag) |
+| `0x142df5920` | 0 | `2001059` InvisibleCursor | hide cursor |
+| `0x142fcf250` | 3 | cursor chosen by **`0x142fcfc00`** from Target asset fields `+0xf0/+0xf4/+0xf8/+0xfc/+0x100` | hovered target cursor (also called from `0x140f4f5e0`) |
+| `0x142ff4710`, `0x142ff47c0` | 3 | target/tool cursor | selection/tool feedback |
+| `0x143157630` | 1 | camera cursor `2001195/2001196/2001197` (Pan/Rotate/Zoom) | camera navigation |
+| `0x14933581f` | — | inline caller path | not decoded |
+
+- **Build/tool cursors:** `2001203 CursorBuild` used at `0x1435055bb` (`05 33 89 1e 00` = add eax,0x1E8933 = 2001203, inside `0x143505080`) and `0x14351150b` (inside `0x1435113d0`); `97653 CursorDisabled` stored in ghost cursor field `+0x90` as fallback; `0x143505592–0x1435055e9` selects among `0x1e8933` / `0x1e8939` / `0x2d2bd` or `97653` from cost/blueprint status and stores it at `cursor+0x90` via `0x1434efb10` (inside `0x143505080`). **Finds again:** immediates `97653` / `2001203` next to `call 0x142df57c0`.
+- **Target ⇄ cursor map in shipped data (25 Target assets carry cursor fields):**
+```
+18552 Default T=2001034 D=97653 M=2001028 Pos=2001028 PosDis=97653
+2001296 Attack T=2001298 D=97653 M=97653 Pos=2001297 PosDis=97653
+141040 CannotAttack T=97653 D=97653 M=97653 Pos=97653 PosDis=97653
+7735 BrushMode (Disable=97653 PosDis=97653)
+501679 CannotCollect T=97653 D=97653 M=97653 Pos=97653 PosDis=97653
+2001294 Collect T=2001385 D=97653 M=2001372 Pos=97653
+2001303 CollectOnClick T=2001035 D=97653 M=2001029 Pos=2001029 PosDis=97653
+501863 CoopPing T=501927 D=97653 M=501927 Pos=501927 PosDis=97653
+140561 CreatePatrol T=501851 D=97653 M=501851 Pos=501851 PosDis=97653
+4195 Customize T=24509 D=97653 M=24508 Pos=24509 PosDis=97653
+2001044 Delete T=2001036 D=97653 M=2001030 Pos=2001036 PosDis=97653
+31829 Disembark T=2001384 D=97653 M=2001371 Pos=2001384 PosDis=97653
+31827 Embark T=129645 D=97653 M=2001372 Pos=2001372 PosDis=97653
+131598 CannotEmbark T=97653 D=97653 M=97653 Pos=97653 PosDis=97653
+152962 Multi Embark T=129645 D=97653 M=129645 Pos=129645 PosDis=97653
+2001352 Escort T=2001383 D=97653 M=2001370 Pos=2001370 PosDis=97653
+2001042 MoveBuilding T=2001035 D=97653 M=2001029 Pos=2001035 PosDis=97653
+2001043 Stamp T=185021 D=97653 M=185022 Pos=185021 PosDis=97653
+502193 Downgrade T=502195 D=97653 M=502194 Pos=502195 PosDis=97653
+412 Upgrade T=502405 D=97653 M=502404 Pos=502405 PosDis=97653
+2001244 SetRallyPoint T=501558 D=97653 M=501558 Pos=501558 PosDis=97653
+2001744 UseItem T=2001297 D=97653 M=2001297 Pos=2001297 PosDis=97653
+2001000 Move T=2001038 D=97653 M=2001038 Pos=2001038 PosDis=501558
+43180 MoveFormation T=43186 D=97653 M=43186 Pos=43185 PosDis=43185
+150267 Note T=159498 D=159498 M=159498 Pos=159498 PosDis=159498
+```
+- **All 56 MouseCursor assets of Anno 117** (id, name, image under `data/base/graphics/ui/cursors/`):
+```
+2001026 Default cursor_standard.png; 2001059 InvisibleCursor cursor_invisible.png; 2001191 GuiCursor cursor_standard.png; 25000237 GuiButtonCursor animated/default.ani; 25000236 GuiTextInputCursor animated/type_tool.ani; 41594 GuiContextMenuCursor animated/context.ani;
+97653 CursorDisabled animated/disabled.ani; 2001196 CursorRotate animated/rotate.ani; 2001195 CursorPan animated/move.ani; 2001197 CursorZoom animated/zoom.ani;
+2001028 CursorSelect cursor_standard.png; 2001034 CursorSelectActive animated/default.ani;
+2001203 CursorBuild build_possible.png; 2001204 CursorBuildActive animated/build.ani; 2001030 CursorDelete cursor_delete.png (HotSpotY 16); 2001036 CursorDeleteActive animated/distruct.ani;
+2001031 CursorPipette cursor_copy.png (HotSpotY 32); 2001037 CursorPipetteActive animated/picker.ani; 2001029 CursorMoveBuilding grab.png; 2001035 CursorMoveBuildingActive animated/grab_active.ani; 2001209 CursorRelocate cursor_move.png; 2001210 CursorRelocateActive animated/grabbed.ani;
+2001038 CursorWalk cursor_ship_active.png; 501558 CursorWalkActive Animated/arrows_in.ani;
+2001371 CursorDrop animated/disabled.ani; 2001384 CursorDropActive animated/unload.ani; 2001372 CursorPickup ship_pickup.png; 2001385 CursorPickupActive animated/pick_up.ani;
+501592 CursorRepair repair_ship.png; 501591 CursorRepairActive animated/repair.ani; 2001370 CursorEscort ship_follow.png; 2001383 CursorEscortActive animated/follow.ani; 501850 CursorPatrol patrol.png; 501851 CursorPatrolActive animated/patrol.ani; 501926 CursorCoopPing ping.png; 501927 CursorCoopPingActive animated/ping.ani;
+502194 CursorDowngrade downgrade.png; 502195 CursorDowngradeActive animated/downgrade.ani; 502404 CursorUpgrade upgrade_roman.png (HotSpotX 16); 502405 CursorUpgradeActive animated/upgrade_active.ani;
+24508 CursorSkin brush.png (HotSpotY 32); 24509 CursorSkinActive animated/brush.ani; 43185 CursorMoveFormation animated/move_formation.ani; 43186 CursorMoveFormationActive animated/move_formation.ani;
+2001297 CursorAttack aim.png; 2001298 CursorAttackActive Animated/crrosshair.ani; 93592 CursorMeleeAttack melee.png; 93593 CursorMeleeAttackActive animated/melee.ani; 2001868 CursorUseActive animated/gear.ani;
+97616 CursorEnqueueWalkActive Animated/arrows_in.ani; 97617 CursorOpenTransferGoodsMenuActive Animated/arrows_in.ani; 129645 CursorEmbarkShip animated/unload.ani; 159498 CursorNoteActive animated/note.ani; 159499 CursorNote note.png;
+185021 CursorStampActive animated/stamp.ani; 185022 CursorStamp stamp.png (HotSpotY 32)
+```
+
+### (b) Root mouse dispatch and all tools it hands to
+
+- **Event struct** (formatter `0x142e86e70`): `+0x08` consumed byte; `+0x10` type (0 move, 1 down, 2 up, 3 dbl, 4 wheel); `+0x14` button; `+0x18`/`+0x1c` x/y; `+0x20`/`+0x24` dx/dy; `+0x28` wheel delta (proven separately in the 117 exe).
+- **Dispatcher `0x142e57480(EventSystem, source, event*)`:** called from `0x142e45d90` (called from `0x142dea410`/`0x142dea6c0`/`0x142dea840`, which forwards non-mouse channels to vt 7/4/6/2/1 and mouse events to `0x142e57480`). Channel vector at `arg1 + i[source+8]*24 + 0xb8`; entries 0x18 B `{ptr, name, type +0x10, active +0x14}`. For each active entry calls **slot 5** `q[v13].vt5(q[v13], event, 0)` (bytes `0x142e57538 ff 50 28 80 7f 08 00 75 0b 48 83 83 18 …`) and stops when `b[event+0x08] != 0`. **Formula:** `for p in active(channel[source].list): p.vt5(event,0); if event.consumed: break`.
+- **Registration:** push `0x14dd81630`; input base `q[0x14746ecc0]-8`, device object `q[base+0x40]`, lists at `+0xa0`/`+0xb8`. Known entries: **"BuildMode"** (pointer = CBuildModeManager `+0x888`), **"BuildModeManager"** (pointer = manager `+0x48`), type 7, registered in `0x14e84d080`; **"TargetManager"** type 8 in `0x14d6628b0`; **"ShortcutManager"** string `0x1456efed8` in `0x1440a5ee0`. Other names (camera, UI, popup) not enumerated in 117.
+- **Tool objects BuildMode creates** (factory `0x14314e9c0`, 9 cases):
+
+| Case | Size | Ctor | Vtable | What is known |
+|---|---|---|---|---|
+| 0 | 832 B | `0x1434fb090` (init `0x1434fce80`) | `0x145740910` CBuildModeObject | **place/build tool** — slots 1 `0x1434fbfc0`, 5 `0x1434fbdb0`, 7 `0x1434fbfb0`, 10 `0x1434fce40`, 11 `0x1434fc110`, 17 `0x1434fce80`, 19 `0x1434fd330`, 21 `0x143509800`, 26 `0x14350a8c0` |
+| 1 | 152 B | `0x143513000` | `0x145741238` | class role UNKNOWN |
+| 2 | 1408 B | `0x14355c1f0` | `0x145740c38` | `meshgraph::CBuildModeGraphBase<0>::TryApplyPreview` `0x14355e2d0` |
+| 3 | 1400 B | `0x14353b7a0` | `0x145741548` | graph base `<1>` `0x14353e7a0` |
+| 4 | 1400 B | `0x143563600` | `0x145741038` | graph base `<2>` `0x143565660` |
+| 5 | 1400 B | `0x1435464e0` | `0x145741748` | graph base `<3>` `0x143548560` |
+| 6 | 392 B | `0x14f980060` | `0x145740ab0` | role UNKNOWN |
+| 7 | 1400 B | `0x14354d7e0` | `0x145741970` | graph base `<4>` `0x14354f830` |
+| 8 | 1400 B | `0x143554c40` | `0x145740e38` | graph base `<5>` `0x143556e40` |
+
+- **Manager:** CBuildModeManager RTTI `0x145780a70`, `SetBuildMode 0x14314d520`, `BuildGameObject 0x143150c30` (+ helpers `0x143199d40`, `0x14319a0f0`, `0x14319a700`); polygon tool `0x14350d070` (field placement, quota `0x143603c60`, subtile counts).
+
+### (c) Place tool: one mouse move in call order, formulas, cursor/blueprint status
+
+1. **`0x142e57480`** dispatch → "BuildMode" = CBuildModeObject (manager `+0x888`) → slot 5 **`0x1434fbdb0`**.
+2. **`0x1434fbdb0(tool,event)`:** if `i[event+0x10] == 4` (wheel): rotate by `i[event+0x28] mod 4` (90° steps); else screen→ground, two paths:
+   - **Path A** (`0x140b5e120()+0x10 == 1`): camera `0x140f57bb0()` (`+0x70` x/z, `+0x78` height) → `0x142d26880(world, out{x,y,z,valid}, pos{x,z}, 0x145741b80, 0)`.
+   - **Path B** (else): `0x14d686e10(world, screenFloat{x,y}, &s_48, 1, &max)` using camera `0x140a9b720` and `0x143157d80(camera, sx, sy, &p0, &p1, matrix)` (unproject), then normalize `p1-p0` and `0x142d1ee20(world, p0, dir, &hit, …)` (raycast); no hit → centre fallback `0x140a9b6c0()+0x7c / +0x84`.
+   - Calls **slot 21 `0x143509800(this, &point{x,z,h}, i[event+0x10], i[event+0x14])`** at `0x1434fbf8a` / `0x1434fc0ed`.
+3. **Slot 21 `0x143509800(tool, point*, type, button)`:** mouse up + left (`type == 2`, `button == 0`) → **`0x143501570(this, event, 0)`** (commit) at `0x143509904` (bytes `0x1435098fb 45 33 c0 48 8b d6 48 8b cb e8 67 7c ff ff`); hover path calls `0x14f90fb50`.
+4. **Per-frame ghost tick, slot 11 `0x1434fc110`:** reads cursor tile handle `0x1432e4640(app+0x78)` at `0x1434fc28a`; builds point and calls **`0x143501570(this, &point, 1)`** (preview/update) at `0x1434fc3fe` (bytes `0x1434fc3f4 41 b0 01 48 8d 55 98 48 8b ce e8 6d 51 00 00`); commit finalisation `0x14351b640` at `0x1434fc463`; direction pick `0x1434fd070`; pipette call `0x14350be10` → `0x143501570` at `0x14350bedb`; `0x14351e8a0` CPipetteInfo::PlaceObjectsFinal.
+5. **`0x143501570` PlaceObjects (commit arg3=0, preview arg3=1):** (a) residual module quota `0x143603c60` at `0x143501943` (divided by 4); (b) general check `0x143500c90` at `0x1435019ea`; (c) tile from float: `tile.x = floor(p+0x74)`, `tile.y = floor(p+0x7c)` at `0x143501c7c` / `0x143501c8a`; (d) ghost validation `0x143502da0` (and `0x143505080` variant) for the preview, flags packed via `0x14f92da30` from `0x1435043d6`; (e) preview object `0x143505b00` (StateBits 8 via factory `0x14e35edf0` at `0x143505e68`; `SetVariation 0x143383a80` at `0x143505ffc`); (f) **`0x1435066e0(obj, blueprintFlag, status, buildObj+0x238, …)`** → calls `0x143508d70` at `0x143506709` (ghost status/colour hook — job 173); (g) cursor `0x143505080` / `0x1435113d0` select status GUID among `0x1e8933` / `0x1e8939` / `0x2d2bd` or `97653 CursorDisabled` and store it at cursor `+0x90` (via `0x1434efb10`, sites `0x143505592–0x1435055e9`, `0x1435055bb`, `0x14351150b`).
+6. Current build asset id is read via `0x140b256b0()+0x64/+0x68`.
+
+### Address / byte table (what · viewer today · finds again)
+
+| Address · bytes | What code does in the engine | Viewer today | Finds again |
+|---|---|---|---|
+| `0x142df57c0`; `0x142df57ca 89 54 81 40 33 c0 48 8d 51 40 83 3a 00 75 10 ff c0 48 83 d2 04 83 f8 04 7c f0` | set cursor slot 0..3, lowest non-zero wins, updates window `0x14746f2c0` `+0x48/+0x128/+0x12c` | not used yet | `83 f8 04` loop + `+0x40` array |
+| `0x142fcfc00` | Target asset cursor chooser (fields `+0xf0..+0x100`), called from `0x142fcf250` at `0x142fcf572` and `0x140f4f5e0` | not used yet | callers of `0x142fcf250` / `+0xf0` reads |
+| `0x142e57480`; `0x142e57538 ff 50 28 80 7f 08 00 75 0b 48 83 83 18 …` | root mouse dispatch per channel, stops on `event+8` | not used yet | `ff 50 28` + `80 7f 08 00` in `0x142e57xxx` |
+| `0x142e45d90` | dispatches all channels, mouse → `0x142e57480` | not used yet | callers `0x142dea410`/`6c0`/`840` |
+| `0x142e86e70` | event→text formatter | — | string refs |
+| `0x14e84d080` | registers "BuildMode" (`manager+0x888`) and "BuildModeManager" (`manager+0x48`), type 7 | not used yet | strings `"BuildMode"` / `"BuildModeManager"` |
+| `0x14314e9c0` | 9-case tool factory | not used yet | RTTI `0x145780a70` manager vt |
+| `0x1434fbdb0` | CBuildModeObject slot 5 mouse listener (wheel rotate, screen→ground, slot 21) | not used yet | vtable `0x145740910` slot 5 |
+| `0x1434fc110` | slot 11 per-frame ghost tick (`0x143501570(...,1)` at `0x1434fc3fe`; finalise `0x14351b640` at `0x1434fc463`) | not used yet | vtable `0x145740910` slot 11 |
+| `0x143509800` (call at `0x143509904`) | slot 21 input handler; up+left → `0x143501570(this,event,0)` | not used yet | vtable slot 21 |
+| `0x143501570` | PlaceObjects (preview arg3=1 / commit arg3=0) | not used yet | callers `0x143509904`, `0x1434fc3fe`, `0x14350bedb` |
+| `0x14d686e10`, `0x143157d80`, `0x142d1ee20` | screen→ground wrapper, unproject, raycast (Path B) | not used yet | calls inside `0x1434fbdb0` |
+| `0x142d26880` | ground from camera position (Path A) | not used yet | call inside `0x1434fbdb0` |
+| `0x143501943`, `0x1435019ea`, `0x143501c7c`/`8a` | quota `0x143603c60` (/4), general check `0x143500c90`, floor tile | not used yet | inside `0x143501570` |
+| `0x143502da0`, `0x143505080`, `0x1435113d0` | ghost validation, CursorBuild 2001203 + status cursor `+0x90` | not used yet | callers of `0x142df57c0` with `2001203`/`97653` |
+| `0x143505b00` (factory `0x14e35edf0` at `0x143505e68`; `0x143383a80` at `0x143505ffc`) | preview object, StateBits 8, SetVariation | not used yet | inside `0x143501570` |
+| `0x1435066e0` → `0x143508d70` (call at `0x143506709`) | ghost status / blueprint flag hook | not used yet (job 173) | callers of `0x1435066e0` |
+
+**Old notes:** addresses `0x143501570`, `0x143501943`, `0x1435019ea`, `0x143501c7c/8a`, `0x143502da0`, `0x143505080`, `0x1435113d0`, `0x143505b00`, `0x1435066e0`, `0x143508d70` **confirmed 2026-12-29**; 117 has no `MouseCursorMode` dataset. **UNKNOWN:** blueprint colour formula in 117 = job 173; roles/class names of factory cases 1 and 6 and graph-base variants 2–5, 7, 8 beyond `TryApplyPreview`; complete 117 processor registration list (camera/UI/popup beyond BuildMode, TargetManager, ShortcutManager); `0x14933581f` and `0x14f90fb50` bodies not read; nothing run in viewer. Scratch `job172` deleted.
 

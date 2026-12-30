@@ -1423,6 +1423,23 @@ to `rust/app/src/putting.rs`: it reads the looks and writes only its own lists, 
 openings each way by turns, profile `quick`, the step "still parts and their simpler meshes" in ms: before 824, 738, 734, 772, 782 (middle 772),
 after 564, 521, 590, 770, 532 (middle 564). The whole opening varies by 3 s from run to run, so no gain can be told from it.
 **TRIED the same day, no gain, left out:** writing the corners into room that is made before (772 to 949 ms against 787 to 1,105).
+
+**A whole production chain** (`checks`, 2026-12-29, about 18:07, `main` 9b61069 without the carts, a quick build, `--check --chain <guid>
+--steps 2 --times` through `quietly look`, two starts of each; the figures are of the second start). Anno 1800, the two Cigars chains
+(500018 and 500914, 768 objects on one ground, most of them fields):
+
+| Chain | First opening | Second opening | Memory at most, first / second opening | A picture in 4K, the middle one | The slowest of 100 |
+|---|---|---|---|---|---|
+| 500018 | 3.3 s | 2.6 s | 3,015 / 3,557 MB | 7.3 ms | 44 ms |
+| 500914 | 3.6 s | 3.0 s | 3,206 / 3,657 MB | 8.1 ms | 51 ms |
+
+The longest step is finding the parts (1.3 s of the first opening). The memory is the highest since the start of the program, so
+the second figure also holds what drawing the first model took; the first model is gone before the second is opened. **Nothing stays taken**
+(18:13 to 18:23, `--steps 8`, chain 500018 opened eight times in a row in one program, looked at four times a second): while it stands the
+program holds 2,627 MB in the first round and 2,650 to 2,830 in the others, without a rise; between two openings it falls to 1,030 to 1,630 MB;
+the highest is 3,053 MB after the first opening and 3,353 from the fourth to the eighth; 315 to 319 handles while it stands (up to 334 for a moment while it opens). NOT proven: that the slow pictures (20 to 35 ms in "people and moving parts") are the program's own; builds of
+other chats took the processor beside it. NOT measured: the same with the carts, and Anno 117.
+
 ## From the start to a list one can use (F21, F23, 2026-12-28)
 
 From the start of the program until the asset list is filled, told by its journal; window on no screen, 1900 x 1000. "cold": the archives thrown out of Windows' memory
