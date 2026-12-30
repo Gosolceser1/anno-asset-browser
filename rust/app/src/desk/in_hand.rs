@@ -1,5 +1,7 @@
 //! What the mouse holds over the tiles of the game: a module of the open building (`plot`), or a
 //! building for the ground of the scene (`town`). The picture asks both the same.
+use anno_files::scene::Stand;
+
 use super::{plot, town};
 use crate::ifo_lines::Colored;
 use crate::laid_grid;
@@ -24,6 +26,78 @@ pub enum Plots {
     Town(town::Order),
     /// The model of that file, to hang on the mouse.
     Hand(String, Box<Model>),
+}
+
+/// What hangs on the mouse in the picture, and what was put down since it was last told.
+#[derive(Default)]
+pub struct Carried {
+    /// The file whose model it is.
+    cfg: Option<String>,
+    /// The picture has that model and draws it; until then a frame shows where it goes.
+    is_seen: bool,
+    downs: Vec<Stand>,
+    /// They were put down before the picture had the model.
+    are_late: bool,
+}
+
+impl Carried {
+    pub fn cfg(&self) -> Option<&String> {
+        self.cfg.as_ref()
+    }
+
+    /// Whether the picture draws it.
+    pub fn is_drawn(&self) -> bool {
+        self.cfg.is_some() && self.is_seen
+    }
+
+    /// The model of that file was read, which is what is in hand.
+    pub fn brings(&mut self, cfg: &str) {
+        self.cfg = Some(cfg.into());
+    }
+
+    /// Whether it is not the model of what is in hand *now* any more; it is forgotten then.
+    pub fn leaves(&mut self, now: Option<&String>) -> bool {
+        let is_other = self.cfg.is_some() && self.cfg.as_ref() != now;
+        if is_other {
+            self.cfg = None;
+        }
+        is_other
+    }
+
+    /// Whether the picture has it by now; and whether that is new.
+    pub fn sees(&mut self, is_there: bool) -> bool {
+        std::mem::replace(&mut self.is_seen, is_there) != is_there
+    }
+
+    pub fn puts(&mut self, all: impl IntoIterator<Item = Stand>) {
+        self.downs.extend(all);
+    }
+
+    /// What was put down since this was last asked, once there is a model for it in the picture.
+    /// One that had to wait for that is left to the next scene when another look has come.
+    pub fn sets_down(&mut self) -> Vec<Stand> {
+        if !self.is_seen {
+            self.are_late |= !self.downs.is_empty();
+            return Vec::new();
+        }
+        let mut all = std::mem::take(&mut self.downs);
+        if std::mem::take(&mut self.are_late) {
+            all.retain(|own| self.cfg.as_ref() == Some(&own.cfg));
+        }
+        all
+    }
+
+    /// The scene is another one: the model went with the one before, and what was put down stands
+    /// in this one.
+    pub fn stands_anew(&mut self) {
+        self.cfg = None;
+        self.downs.clear();
+    }
+
+    /// What was read anew holds the same one.
+    pub fn goes_on(&mut self, before: &Self) {
+        self.cfg.clone_from(&before.cfg);
+    }
 }
 
 impl Plot {
@@ -110,6 +184,58 @@ impl Plot {
         match self {
             Self::Modules(own) => own.news().map(Shown::Modules),
             Self::Town(own) => own.news().map(Shown::Town),
+        }
+    }
+
+    fn carried(&mut self) -> &mut Carried {
+        match self {
+            Self::Modules(own) => &mut own.carried,
+            Self::Town(own) => &mut own.carried,
+        }
+    }
+
+    /// The file of what is in hand.
+    fn cfg(&self) -> Option<String> {
+        match self {
+            Self::Modules(own) => own.cfg().cloned(),
+            Self::Town(own) => own.cfg().cloned(),
+        }
+    }
+
+    /// The model of that file was read; whether it is what is in hand.
+    pub fn brings(&mut self, cfg: &str) -> bool {
+        let is_it = self.cfg().is_some_and(|own| own == cfg);
+        if is_it {
+            self.carried().brings(cfg);
+        }
+        is_it
+    }
+
+    /// Whether the model on the mouse is not what is in hand any more; it is forgotten then.
+    pub fn leaves(&mut self) -> bool {
+        let now = self.cfg();
+        self.carried().leaves(now.as_ref())
+    }
+
+    /// Whether the picture has the model for the mouse by now.
+    pub fn sees(&mut self, is_there: bool) {
+        match self {
+            Self::Modules(own) => {
+                own.carried.sees(is_there);
+            }
+            Self::Town(own) => own.sees(is_there),
+        }
+    }
+
+    pub fn sets_down(&mut self) -> Vec<Stand> {
+        self.carried().sets_down()
+    }
+
+    /// Where the model on the mouse stands, and whether it may stand there.
+    pub fn hand(&self) -> Option<(Stand, bool)> {
+        match self {
+            Self::Modules(own) => own.hand(),
+            Self::Town(own) => own.hand(),
         }
     }
 

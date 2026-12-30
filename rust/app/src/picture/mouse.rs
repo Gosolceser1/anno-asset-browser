@@ -130,10 +130,10 @@ impl Scene {
 
     /// The grid of the game for what is laid now.
     pub(super) fn lays_tiles(&mut self) {
-        if let Some(Plot::Town(town)) = &mut self.laying {
-            town.sees(self.held.is_some());
+        if let Some(plot) = &mut self.laying {
+            plot.sees(self.held.is_some());
             // Before `holds_building`: Anno 117 takes another look into the hand after each.
-            for own in town.sets_down() {
+            for own in plot.sets_down() {
                 self.sets_down(&own);
             }
         }
@@ -143,12 +143,12 @@ impl Scene {
         self.holds_building();
     }
 
-    /// The building in hand stands where the mouse is, and looks as it may stand there.
+    /// The building or the module in hand stands where the mouse is, and looks as it may stand there.
     fn holds_building(&mut self) {
-        let Some(Plot::Town(town)) = &mut self.laying else { return };
-        if town.leaves() {
+        let Some(plot) = &mut self.laying else { return };
+        if plot.leaves() {
             self.hangs_up(None);
-        } else if let Some((stand, may)) = town.hand() {
+        } else if let Some((stand, may)) = plot.hand() {
             // The state of what may not stand there is 0 in both games: Anno 1800 0x140b33f20,
             // Anno 117 0x1435043d3 to 0x14350449a, from the reasons against
             // it (confirmed 2026-12-30, job 210).
@@ -196,9 +196,7 @@ impl Scene {
                 }
             }
             Plots::Hand(cfg, model) => {
-                if let Some(Plot::Town(town)) = &mut self.laying
-                    && town.brings(&cfg)
-                {
+                if self.laying.as_mut().is_some_and(|own| own.brings(&cfg)) {
                     self.hangs_up(Some(*model));
                 }
             }

@@ -126,7 +126,8 @@ fields, wings or enclosures.
 1. Choose the piece at the left of the bar below the picture. The number beside it says how many you have and how many the game
    allows.
 2. Click to lay one, or hold `Shift` and drag to lay many. `R` turns the piece, in Anno 117 by an eighth, so it can stand slanted.
-3. A green piece may stand there. At a red one the bar says why not. A right-click takes a piece away, *Take all away* takes all.
+3. The piece hangs on the mouse as its real model. Where it may not stand it turns red, and the bar says why not. A right-click
+   takes a piece away, *Take all away* takes all.
 4. *Done* hides the tiles. What you laid is kept, also after a restart: *View* → *As I laid it out* shows it again.
 
 In Anno 117 you draw the fields of a farm as in the game: hold `Shift`, press beside the building and pull a rectangle. What is green

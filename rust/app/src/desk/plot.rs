@@ -2,9 +2,10 @@
 //! and sees the farm whole. What is laid is kept in a file of its own beside the settings; nothing
 //! goes into the game. Whether a piece may stand somewhere says `anno_files::plot`, by the files and
 //! the numbers of each game. The tiles are the game's own build grid (`laid_grid`). OURS: the
-//! frames of what is laid and of the piece at the mouse with their colours (which ones the games
-//! give to a refused piece was not read), and in Anno 117 the line around what is near enough, for
-//! the grid of that game is as large around every building.
+//! frames of what is laid with their colours, and the frame at the mouse where no model hangs on it
+//! (`in_hand::Carried`: in a row, for a field that is drawn, or until the model is there), and in
+//! Anno 117 the line around what is near enough, for the grid of that game is as large around every
+//! building.
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
@@ -27,6 +28,7 @@ use super::bars::Line as Row;
 use super::does::Does;
 use super::farms::With;
 use super::field::{self, Parts};
+use super::in_hand::Carried;
 pub use super::in_hand::{Plot, Plots};
 use super::look::{Font, Letters, Theme};
 use super::part::{Kind as Shape, Part, Side};
@@ -98,6 +100,7 @@ struct Kind {
     look: usize,
     /// Of each of its looks, whether it is shipped.
     looks: Vec<bool>,
+    files: Vec<String>,
     /// How the game builds it.
     built: Built,
     /// All of a group count together.
@@ -465,7 +468,8 @@ impl Kind {
         let name = thing.map_or(&own.name, |own| &own.name).clone();
         let blocks = rule.is_none_or(|own| own.blocks);
         let (look, built) = (piece.1, own.built.clone());
-        Self { guid: own.guid, name, look, looks, built, group, limit, blocks, is_drawn, why_not }
+        let (guid, files) = (own.guid, own.looks.clone());
+        Self { guid, name, look, looks, files, built, group, limit, blocks, is_drawn, why_not }
     }
 }
 
@@ -490,6 +494,8 @@ pub struct Shown {
     pub says: String,
     /// The piece in the hand, and its look.
     pub held: (usize, usize),
+    /// The file whose model the picture needs, to show it in hand. None: it has it, or needs none.
+    pub wants: Option<String>,
 }
 
 /// The piece at the mouse, as it would lie.
@@ -540,6 +546,8 @@ pub struct Fields {
     is_laying: bool,
     /// The first one that was laid in this go.
     row: Option<usize>,
+    /// On the mouse in the picture.
+    pub carried: Carried,
     is_new: bool,
     /// The grid of the game has to be laid anew.
     is_grid_new: bool,
@@ -565,6 +573,7 @@ impl Fields {
             fresh: None,
             is_laying: false,
             row: None,
+            carried: Carried::default(),
             is_new: true,
             is_grid_new: true,
             said: String::new(),
@@ -824,6 +833,13 @@ impl Fields {
             self.goes_on();
         }
         self.joins(self.laid.len() - 1, true);
+        // Those of a row come with the next scene: each has the look of its tile.
+        let last = self.laid.last().filter(|_| !self.is_laying);
+        let down = last.and_then(|own| self.stand(own));
+        // Beside others it can have got another look (`joins`).
+        let is_it = |own: &Stand| self.cfg() == Some(&own.cfg);
+        let down = down.filter(is_it);
+        self.carried.puts(down);
         if self.site.which == Which::Anno117 {
             // The next one has another look (0x143501ae6 asks 0x14f907c80 again after each).
             self.look = self.held().map_or(0, |own| own.starts(self.site.which, &self.dice));
@@ -928,7 +944,32 @@ impl Fields {
 
     /// The scene is another one: it has no grid yet.
     pub fn stands_anew(&mut self) {
-        self.is_grid_new = true;
+        (self.is_new, self.is_grid_new) = (true, true);
+        self.carried.stands_anew();
+    }
+
+    /// The file of what is in hand. None: the user draws it, so there is no model yet.
+    pub fn cfg(&self) -> Option<&String> {
+        let kind = self.held().filter(|own| own.why_not.is_none() && !own.is_drawn)?;
+        kind.files.get(self.look).filter(|_| kind.looks.get(self.look) == Some(&true))
+    }
+
+    /// How it stands in the scene, as `stands` has it.
+    fn stand(&self, own: &Placed) -> Option<Stand> {
+        let cfg = self.site.kind(own.guid)?.files.get(own.variation)?.clone();
+        let [x, z] = [own.place[0], own.place[2]].map(f64::from);
+        Some(Stand { cfg, x: -x, z, turn: f64::from(own.turn).to_degrees() })
+    }
+
+    /// Where the model on the mouse stands, and whether it may stand there. None: there is none, a
+    /// row is laid, or one was laid there and the mouse still is.
+    pub fn hand(&self) -> Option<(Stand, bool)> {
+        let own = self.waiting().filter(|_| !self.is_laying)?;
+        let [x, z] = own.place.map(|own| own as f32);
+        let (guid, turn) = (self.held()?.guid, own.turn as f32 * FRAC_PI_4);
+        let placed = Placed { guid, variation: own.look, place: [x, 0.0, z], turn };
+        let stand = self.stand(&placed).filter(|own| self.carried.cfg() == Some(&own.cfg))?;
+        Some((stand, own.why.is_none()))
     }
 
     /// The grid of the game, when it has to be laid anew.
@@ -949,7 +990,8 @@ impl Fields {
         let is_new = std::mem::take(&mut self.is_new) || says != self.said;
         self.said.clone_from(&says);
         let held = (self.held, self.look);
-        is_new.then(|| Shown { laid: self.all(), says, held })
+        let wants = || self.cfg().filter(|own| self.carried.cfg() != Some(own)).cloned();
+        is_new.then(|| Shown { laid: self.all(), says, held, wants: wants() })
     }
 
     /// The borders of all that lies there and of the piece at the mouse, on ground so high.
@@ -969,13 +1011,18 @@ impl Fields {
         let [laid, loose] = frames;
         let house = outline(&site.ground.outlines, side);
         let mut all = vec![site.rim(side), (HOUSE, house), (LAID, laid), (MAY_NOT, raised(&loose))];
-        if let Some((kind, own)) = self.held().zip(self.waiting()) {
+        // The module itself hangs on the mouse then: Anno 1800 colours it by what may be done there;
+        // of Anno 117 the red border stays, as for a building (`town`).
+        let has_hand = self.carried.is_drawn() && !self.is_laying;
+        let is_shown = |own: &Piece| !has_hand || site.which == Which::Anno117 && own.why.is_some();
+        if let Some((kind, own)) = self.held().zip(self.waiting().filter(is_shown)) {
             let (Piece { place, turn, why, .. }, piece) = (own, (kind.guid, own.look));
             let color = if why.is_none() { MAY } else { MAY_NOT };
             let flat = outline(&site.allowed.border(piece, place, turn), side);
             let mut lines = raised(&flat);
             // A cross in each tile: a thin line alone is hard to see on the ground.
-            for corners in site.allowed.tiles(piece, place, turn) {
+            for corners in site.allowed.tiles(piece, place, turn).into_iter().filter(|_| !has_hand)
+            {
                 let at = |own: usize| {
                     let (own, other) = (corners[own], corners[(own + 2) % 4]);
                     let [x, z] = [0, 1].map(|axis| 0.9 * own[axis] + 0.1 * other[axis]);
@@ -1431,6 +1478,7 @@ impl State {
         self.laying.says.replace(own.says);
         self.laying.held.set(own.held.0);
         self.laying.look.set(own.held.1);
+        own.wants.into_iter().for_each(|own| self.reads_hand(own));
         if is_new {
             keeps(site.which, &site.cfg, &own.laid);
             self.laying.laid.replace(own.laid);

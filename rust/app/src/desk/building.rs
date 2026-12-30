@@ -499,7 +499,7 @@ impl State {
     }
 
     /// Read the model of that file for the mouse; until it is there the frame shows where it goes.
-    fn reads_hand(&self, cfg: String) {
+    pub(super) fn reads_hand(&self, cfg: String) {
         let Some(shelf) = self.shelf() else { return };
         let reads = self.building.reads.clone();
         fn known(own: &Mutex<Vec<String>>) -> std::sync::MutexGuard<'_, Vec<String>> {
@@ -655,9 +655,9 @@ mod tests {
                 assert!(free.is_some());
                 let two = town.news().unwrap().stands;
                 assert_eq!(two.len(), 2);
-                assert!(town.sets_down().is_empty(), "nothing in the picture yet");
+                assert!(town.carried.sets_down().is_empty(), "nothing in the picture yet");
                 town.sees(true);
-                town.sets_down();
+                town.carried.sets_down();
                 assert_eq!([two[1].x.rem_euclid(0.5), two[1].z.rem_euclid(0.5)], [0.0; 2]);
                 assert!(!town.lays(), "twice at one place");
                 // It went beside the first one: not all of it is where the mouse was.
@@ -690,10 +690,10 @@ mod tests {
                     assert!(turned || each.iter().all(is_same), "{each:?}");
                     town.goes(Some([60.4, 60.3]));
                     assert_eq!(town.news().unwrap().stands.len(), 2);
-                    assert!(town.sets_down().is_empty(), "still pulled");
+                    assert!(town.carried.sets_down().is_empty(), "still pulled");
                     town.lays_on(false);
                     let said = town.news().unwrap();
-                    assert!(!said.is_pulled && town.sets_down() == said.stands[1..]);
+                    assert!(!said.is_pulled && town.carried.sets_down() == said.stands[1..]);
                     town.goes(Some([60.3, 60.3]));
                     town.takes();
                     assert_eq!(town.news().unwrap().stands.len(), 1);
