@@ -125,17 +125,26 @@ impl Changed {
 }
 
 /// The files that *mods* change, as one more archive over the others, and what cannot be changed.
+/// *chosen*: the options as the player set them.
 pub(crate) fn archive(
     which: Which,
     mods: &[Mod],
     archives: &[Archive],
     files: &HashMap<String, (usize, usize)>,
+    chosen: Vec<(String, String)>,
 ) -> (Option<Archive>, Vec<String>) {
     let id = |own: &Mod| own.id.clone().unwrap_or_default();
+    // Anno 117 has each mod itself for an option too, and lays what the player chose over what the
+    // mods say (`0x14040d410`).
+    let itself = mods.iter().filter(|_| which == Which::Anno117).filter_map(|own| own.id.clone());
+    let options = itself
+        .map(|own| (own, "true".into()))
+        .chain(mods.iter().flat_map(|own| options(&id(own), own.about.as_ref())))
+        .chain(chosen);
     let all = Arc::new(All {
         which,
         ids: mods.iter().filter_map(|own| own.id.clone()).collect(),
-        options: mods.iter().flat_map(|own| options(&id(own), own.about.as_ref())).collect(),
+        options: options.collect(),
     });
     let mut problems = Vec::new();
     let mut found: Vec<(&str, Vec<List>)> = Vec::new();

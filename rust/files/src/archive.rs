@@ -1,4 +1,5 @@
 //! The games' RDA archives (V2.2, and V2.0 of Anno 2070): which files are in them, and their bytes.
+use crate::disk;
 use crate::patch::changed::Changed;
 use std::borrow::Cow;
 use std::cell::RefCell;
@@ -159,7 +160,7 @@ impl Archive {
     /// the program is open.
     fn loose(&self, entry: &Entry) -> Option<Result<Vec<u8>, String>> {
         Some(match self.loose.get(usize::try_from(entry.offset).ok()?)? {
-            Loose::File(path) => std::fs::read(path).map_err(|why| why.to_string()),
+            Loose::File(path) => disk::read(path),
             Loose::Changed(own) => own.bytes(),
         })
     }

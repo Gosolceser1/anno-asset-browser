@@ -1589,10 +1589,10 @@ Record: 0x20 bytes in vector `area+0x28..0x30`, cap `area+0x40=32`; `+0` state i
 
 1. **No discrete crop states; one continuous Y scale.** `Farmfield` Grain Field 1010270 has 10 object variations (`agriculture_01_field_01..10.cfg`); each carries one crop `PROPCONTAINER` with **`AllowYScale 1`** (tag read into cfg `+0x70` at `0x141cbeae9`, reader `0x141cbea50`). No state tag swaps models or containers for growth. The crop's visible state is one continuous number: the container's **target byte `+0x7f` = `int(scale*255)`**, copied to displayed byte `+0x80`; `0x141cbbcf0` computes `g = float(i[container+0x80]) / 255` and applies it to **Y only** (and to the vertical offset), leaving XZ scale unchanged. The runtime constructor `0x141cbba20` sets `i[container+0x7d] = -1` (`0x141cbbab7`: `c7 41 7d ff ff ff ff`, so `+0x7f = +0x80 = 0xFF`), i.e. a newly placed field is **already full-grown**; 0.2..1.0 is the live range after a cut.
    - The two `.fc` files of the grain field (`_04.fc`, `_08.fc`; the other 8 variations ship no `.fc`) are **worker feedback only** (Job 146) and do not touch the crop scale.
-2. **What moves the field: a `ShrinksFieldsOnTouch` harvester driving over its tile, not the farm's production cycle.**
+2. **What moves the field: a `ShrinksFieldsOnTouch` harvester driving over its tile, not the farm's production cycle.** **[Job 203, confirmed 2026-12-30: chain re-read in today's exe; see "Job 203".]**
    - Grain Farm 1010262 `FeedbackDescription 2001096` (`FeedbackBalancingModerate`), `assets.xml` lines 691752-691768: `FarmFieldBuildings/Item Building 1010262` lists worker `141674`, **`UnitClass 269771` with `ShrinksFieldsOnTouch 1` and `VehicleType Harvester`**, and `25272 Fertilizer` (no flag). Only a unit with the flag cuts; tractor/fertilizer/workers do not.
-   - Per-unit flag: `FarmWorkerMotorized` slot-4 init `0x14186a060` gets the vehicle record via `0x14186b000` and sets behaviour `+0x6c` bit 1 (value 2) from record byte `+0x0e` (`0x14186a0c0`: `b[arg1+0x6c] ^= ((u8(b[rec+0xe] * 2) ^ b[arg1+0x6c]) & 2)`).
-   - Touch tick `0x14186a2f0` (called from `FarmWorkerMotorized` slot-26 tick `0x14186ae80` at `0x14186afe1`): if `behaviour+0x6c & 2`, at most every **300 ms** (`now - q[behaviour+0x60] >= 300`, `0x14186a35e`) it calls `0x140efb530(areaFeedbackVector, halfSize, offset, pos, yaw)` at `0x14186a5d7` (and once per waypoint at `0x14186a6c1`). The box: `v9 = min((i[pathRec+0x20] - i[behaviour+0x40]) / 2000, 1 - clamp(|wrap(atan2(z1-z0,x1-x0) - actorYaw)| / 0.52359879, 0, 1))`, `t11 = 0.4*v9`, half-size `{(t11+0.25)*0.5, 0.1}`, offset `{t11*0.5, 0}` → local rectangle `x ∈ [-0.125, t11+0.125]`, `y ∈ [-0.1, 0.1]` rotated by yaw. `0.52359879 = π/6`; path fields' semantic names UNKNOWN.
+   - Per-unit flag: `FarmWorkerMotorized` slot-4 init `0x14186a060` gets the vehicle record via `0x14186b000` and sets behaviour `+0x6c` bit 1 (value 2) from record byte `+0x0e` **[Job 203, confirmed 2026-12-30; record offsets are element-base +0x10..+0x14: DrivesRegularPattern +0x10, DrivesRectengularInGrid +0x11, ShrinksFieldsOnTouch +0x12, VehicleType word +0x14; the pointer returned by 0x140c39b60 is v1+4, so reads r+0xe/+0xc/+0xd/+0x10; see "Job 203".]** (`0x14186a0c0`: `b[arg1+0x6c] ^= ((u8(b[rec+0xe] * 2) ^ b[arg1+0x6c]) & 2)`).
+   - Touch tick `0x14186a2f0` (called from `FarmWorkerMotorized` slot-26 tick `0x14186ae80` at `0x14186afe1`) **[Job 203, confirmed 2026-12-30: box/look-ahead/touch chain same; see "Job 203".]**: if `behaviour+0x6c & 2`, at most every **300 ms** (`now - q[behaviour+0x60] >= 300`, `0x14186a35e`) it calls `0x140efb530(areaFeedbackVector, halfSize, offset, pos, yaw)` at `0x14186a5d7` (and once per waypoint at `0x14186a6c1`). The box: `v9 = min((i[pathRec+0x20] - i[behaviour+0x40]) / 2000, 1 - clamp(|wrap(atan2(z1-z0,x1-x0) - actorYaw)| / 0.52359879, 0, 1))`, `t11 = 0.4*v9`, half-size `{(t11+0.25)*0.5, 0.1}`, offset `{t11*0.5, 0}` → local rectangle `x ∈ [-0.125, t11+0.125]`, `y ∈ [-0.1, 0.1]` rotated by yaw. `0.52359879 = π/6`; path fields' semantic names UNKNOWN.
    - `0x140efb530` builds the rotated box, queries buildings (`0x140cb2780`), tests overlap (`0x140efb270`), and for each overlapped building's `Mesh` component calls **`0x140f08ce0(vector, &ref)`** at `0x140efbc3b` (sorted find/insert keyed by the building-ref handle, `0x140f08d43`): a new 0x20-byte entry `{ref, timestamp, value}` gets timestamp `0x7fffffffffffffff` (`0x140f08d5f`) and value `1.0f` (`0x140f08d6b`); the returned pointer is `entry+0x10`; then `0x140efbc8e` writes **`entry+0x10 = now_ms`** (`now = q[state+0x518]` if session kind 7, else `q[0x1462bc248]+0x78 + 0x64`). So first touch creates `{ref, timestamp=now, value=1.0}`; a repeated touch only refreshes the timestamp (restarts the wait) and keeps the current value.
    - Other callers of `0x140efb530`: participant/walker paths (`0x1413efb0c`, `0x141401156`); not observed to touch fields in play. Non-motorized farm workers do not call it.
 3. **The whole growth/cut formula, per entry per tick — `0x140efbfd0(vector, visible)`** (called from `AreaFeedbackManager` slot 47 `0x140793df0` at `0x140793e84` with `visible = (q[manager+0x98] == 0) || (b[q[manager+0x98]+0x84] == 0)`):
@@ -1608,7 +1608,7 @@ Record: 0x20 bytes in vector `area+0x28..0x30`, cap `area+0x40=32`; `+0` state i
        **`scale(t) = startScale + (endScale - startScale) * clamp((t3 - (startMs - base)) / (endMs - startMs), 0, 1)`**, where `t3 = [scene+0x34]`, `base = [scene+0x40]`, `scene = q[q[0x1462bc7d0]+0x4d60]` (`0x141c60170` at `0x141c601da..0x141c60226`), and calls `0x141cc49c0(node, scale)`: node type 1 recurses child `+0x30`; node type 4 (PROPCONTAINER) with cfg `+0x70 != 0` writes **`b[node+0x7f] = int(scale*255)`** (`0x141cc4a41`, `88 43 7f`). `0x141cbcc50` copies `+0x7f` to `+0x80` and sets dirty bit `+0x7c |= 1` when they differ (`0x141cbd1e5..0x141cbd1f5`).
      - `entry.value = new`; `done` removes the entry; unresolvable ref/object or `i[Mesh+0x10] == -1` removes it; no Mesh component returns early.
    - **Rate:** the game clock runs in 100 ms ticks: `CGameClock::TryToStep 0x1407241d0` gate `q[clock+0x78] + 0x64 <= q[clock+0x60] + q[clock+0x48]` at `0x14072443c`; `+0x64` = 100 ms. So `+0.001` per tick = `+0.01/s`: after the 60 s standstill, `0.2 → 1.0` takes 800 ticks = **80 s**; from first touch to full ≈ **140 s** if never touched again/out of view. Right after a cut from 1.0: `v_{n+1} = max(0.2, 0.98*v_n - 0.006)`, closed form `v_n = 1.3*0.98^n - 0.3`; reaches 0.2 in `ceil(ln(0.5/1.3)/ln(0.98)) = 48` ticks = **4.8 s**, then stays 0.2 until 60 s; then grows at 0.001/tick.
-4. **One after another, independently per field tile.** Entries are keyed by each touched field's building-ref handle in the `AreaFeedbackManager+0xe8` vector (ctor `0x140793990`, vtable `0x1450d7800`, string `"AreaFeedbackManager"` at `0x1450ca920`); each entry has its own timestamp/value and `0x140efbfd0` loops all of them every tick. The harvester's box cuts only tiles it overlaps during a ≥300 ms touch check, so as it drives the tiles are cut in path order. **No code writes this vector from the farm's production start/finish or reads `CycleTime` into the timer.** The grain farm's `CycleTime 60` (`assets.xml` line 485680) is a coincidence with the 60000 ms constant, not a link. Farm work still matters indirectly: the factory's `FeedbackDescription` lists the harvester unit and the farm's `.fc` workers animate the harvest.
+4. **One after another, independently per field tile.** **[Job 203, confirmed 2026-12-30: decay/grow/interpolation/Y-scale chain same; see "Job 203".]** Entries are keyed by each touched field's building-ref handle in the `AreaFeedbackManager+0xe8` vector (ctor `0x140793990`, vtable `0x1450d7800`, string `"AreaFeedbackManager"` at `0x1450ca920`); each entry has its own timestamp/value and `0x140efbfd0` loops all of them every tick. The harvester's box cuts only tiles it overlaps during a ≥300 ms touch check, so as it drives the tiles are cut in path order. **No code writes this vector from the farm's production start/finish or reads `CycleTime` into the timer.** The grain farm's `CycleTime 60` (`assets.xml` line 485680) is a coincidence with the 60000 ms constant, not a link. Farm work still matters indirectly: the factory's `FeedbackDescription` lists the harvester unit and the farm's `.fc` workers animate the harvest.
 5. **Visual-only side effect:** `0x141cbbcf0` (transform resolver, called at `0x141cbd26c` and `0x141cbe55d`) computes `g = float(i[arg1+0x80])/255` (`0x141cbbe64`), `home_18 = g * f[arg1+0x6c]`, Y scale `s_148 = f[arg1+0x74] * f[prop+0x60] * (g * f[arg1+0x6c])` (`0x141cbbfac`), XZ scale `s_144 = f[arg1+0x74] * f[prop+0x64] * f[arg1+0x6c]` (`0x141cbbfb7`), vertical offset `f[arg1+0x54] + t11 * (g * f[arg1+0x6c])` (`0x141cbc0af`), so the crop grows upwards from its base, footprint unchanged.
 
 ### Address / byte table (what · viewer today · finds again)
@@ -1642,11 +1642,11 @@ Viewer today: **not used** for every row — `rust/app/src/areas.rs` draws field
 - Grain Field 1010270 (`Farmfield`): 10 variations `agriculture_01_field_01..10.cfg`; all 10 cfgs contain one `AllowYScale` tag (owned extraction count 10/10); only `agriculture_01_field_04.fc` and `_08.fc` exist. Crop props `agriculture_01_field_var1/2/3/5.prp`, `cornfield01.prp`, `haystack.prp`.
 - Grain Farm 1010262 (`FarmBuilding`): `FactoryBase` output grain 1010192, `CycleTime 60`, `IsMainFactory 1`; `FeedbackDescription 2001096` lists for building 1010262 worker 141674, harvester `269771` (`ShrinksFieldsOnTouch 1`, `VehicleType Harvester`), fertilizer `25272` (`VehicleType Fertilizer`).
 - Field look variation is a tile hash unrelated to growth (151A: `0x140b33930`).
-- A `ShrinksFieldsOnTouch` flag exists on other farms' harvester entries too (e.g. lines 694382-694384 for building 1010329, UnitClass 269968 Harvester).
+- A `ShrinksFieldsOnTouch` flag exists on other farms' harvester entries too (e.g. lines 694382-694384 for building 1010329, UnitClass 269968 Harvester). **[Job 203, confirmed 2026-12-30: 269968 also on 101270, 24798, 25003, 25128; 269967 (tractor model) is used as Harvester+shrink on 1010333, 25006, 25009, 5463, 5814; 269771 Grain only; see "Job 203".]**
 
 ### Old-doc corrections (placed at the old lines too)
 
-- `docs/anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md` line 728 (consumer UNKNOWN) and line 726: **`ShrinksFieldsOnTouch` consumer PROVEN 2026-12-29** — see this Job 151; `DrivesRegularPattern`/`DrivesRectengularInGrid` and the field-tile path planner remain UNKNOWN.
+- `docs/anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md` line 728 (consumer UNKNOWN) and line 726: **`ShrinksFieldsOnTouch` consumer PROVEN 2026-12-29** — see this Job 151; `DrivesRegularPattern`/`DrivesRectengularInGrid` and the field-tile path planner remain UNKNOWN. **[Job 203, WRONG, 2026-12-30: `DrivesRegularPattern` consumer is `0x14186a710` (banded ping-pong over per-building waypoint list, called from `0x14186a8f0`); `DrivesRectengularInGrid` consumer is `0x14186b4c0` (quarter-tile grid + 90-degree corners); waypoint builder `0x140beba30` -> `0x140bebe00` (head/order UNKNOWN); see "Job 203".]**
 - `docs/anno1800/engine/resources/ANNO1800-OBJECT-CONFIG-MAP.md` line 303: **WRONG, 2026-12-29: `AllowYScale` is not the farm's growth clock**; it is only the container capability for the render byte `+0x7f` (reads ripe/full at spawn; cut by a `ShrinksFieldsOnTouch` unit and regrown by `0x140efbfd0`). Viewer still ignores it.
 - `docs/anno1800/engine/rendering/ANNO1800-PROPS-MAP.md` line 543 (`AllowYScale +0x70` at `0x141cbeae9`): **confirmed 2026-12-29**, runtime chain ctor `0x141cbba20` → `0x141cc49c0` → `0x141cbcc50` → `0x141cbbcf0`.
 - `docs/shared/fixes/ground-water-and-placement.md` line 103: **confirmed 2026-12-29** `sub_141cc49c0` = `0x141cc49c0`, `sub_141c60170` = `0x141c60170`; clarify `+0x7f` target → `+0x80` displayed → Y scale in `0x141cbbcf0`; the `f[+0x74]` sink term is a separate grow-in/fade.
@@ -2528,4 +2528,384 @@ let limits drop them.
 attenuation distance `0x15621fa50`, listener context `0x15628fae0`, STMG setters `0x155..`, curve eval `0x156046e40`);
 where 117 compares global max voices 120; 1800 external STMG setters `0x15980...`; precise name/field layout of the
 attenuation distance read at `0x1449fedc0`.
+
+## Job 195
+
+**Anno 117, own exe: what a sound event sets before it plays (actions 0x1901), below the scrambled code only. Done 2026-12-29 (DeepSeek own; installed Anno117.exe raw `about/short/code/callers/bytes/refs/writers/text/files` + shipped 117 `assets.xml`/`templates.xml`/`properties-meta.xml`/`audio_generated.xml`/`1412296107.xml`/`1412296107.bnk`/`soundbanksinfo.xml`).**
+
+**Answer.** `0x1901` is Wwise `ActionSetSwitch` (not SetState/SetRTPC). In `1412296107.bnk` (bank version `0xAC`) all 154 HIRC `Action` objects of kind `0x1901` are 21-byte records: after `u32 id`, `u16 0x1901`, `u32 target` (switch state WwiseID), `u8 0`, two zero property counts, then `u32 group` and `u32 state` (=target in all 154). Their `(group,state)` counts match the 154 `<ActionSetSwitchEntry>` in `1412296107.xml` exactly (14 distinct pairs, sum 154; `soundbanksinfo.xml` repeats them; no other XML has `ActionSetSwitch`). The event's `Event` action vector stores the `0x1901` action **before** its `0x0403` Play actions (event `205115182` `evt_ux_3d_construction_building_build_large_tp_start`: `0x1901 sw_building_size=large`, Play, `0x1204 st_construction_mode=construction_inactive`, Play). The Wwise dispatcher that executes event actions is protected (`PlaySoundEffect` `0x1521ffec0` and `0x15221c0f0` SetSwitch are `>= 0x1478ed000`), so execution order and switch lifetime remain **UNKNOWN**.
+
+**Shipped actions 0x1901 by group/value (all 117):** `sw_building_size` (`238758942`, asset 54176): `small_wood` 6 (`981812310`, choice 54172), `small` 69 (`1846755610`, 54173), `medium` 14 (`2849147824`, 54174), `large` 12 (`4284352190`, 54175); `sw_material_type_environment_only` (`2849519059`, asset 54008): `env_eo_marsh` 6 (`21136661`, 53989), `env_eo_mountain` 4 (`2586301277`, 53991), `env_eo_sea` 6 (`895013577`, 54002), `env_eo_sea_close` 12 (`1062910944`, 54003); `sw_street_type` (`1083423726`, asset 214644): dirt 5, stone 7, wood 5, marble 5; `sw_ux_btn` (`2309931456`, asset 43623): `hold_started` 1, `hold_ended` 2. All 151 non-UI actions are in `evt_ux_3d_construction_*` events (building/ornament/fortification events set building size; water/marsh/mountain variants also environment-only; street events set street type). **No distance-class switch/state exists (NOT FOUND).** Same events also carry `ActionSetState` `0x1204` (82 XML entries; group `st_construction_mode` asset 82277, state `construction_inactive` 385815758, 32 entries, plus `st_screen` 16, `st_was_in_bink_movie` 15, `st_game_speed` 8, `st_in_specific_ingame_cutscene` 8, `st_construction_brush_mode` 2).
+
+**From what of the object:** the event variant is chosen by the object's audio list `SoundEmitter/ConstructionSounds/BLD_Build` (and `BLD_MoveSuccess` etc.), authored in data, not computed from footprint: asset 3619 Public Roman Temple lists Sound 51717 = `evt_ux_3d_construction_building_build_large_tp_start` (sets `large`); asset 93381 Small Bathhouse lists Sound 43690 = `..._small_tp_start` (sets `small`); template Production/Production Area uses 43690, Monument/PublicServiceBuilding 51717. The event itself sets the switch value before its SwitchContainer picks media. The large event's nested `SwitchContainer` has `sw_building_size` branches with `Id=2849147824 Default="true"` (medium) — this is why the viewer plays medium for small and large.
+
+**Formulas (whole).**
+1. `Action0x1901` record (little-endian, from body start): `u32 id; u16 0x1901; u32 target; u8 0; u8 prop_count; u8 range_count; u32 group; u32 state` (all 154: size 21, prop/range counts 0, byte+10=0, state=target). General: after `Props::read` come `u32 group; u32 state`. `Action0x1204` example (`1023051143`, size 21): bytes `87 85 FA 3C 04 12 CE 14 FF 16 00 00 00 7A FE 49 69 CE 14 FF 16` -> `kind=0x1204 target=385815758 group=1766456954 state=385815758`.
+2. `WwiseID(assetId)` at `0x1432f2840` (assetId in EDX): `asset = q[0x14746F648].vt3(assetId); record = 0x142a149d0(asset); return record ? i[record+0x10] : 0`.
+3. `MaterialIndex(M,pos,mode)` at `0x1432603e0`: if `mode==0`, int bounds `x>=0,z>=0,x<i[M+8],z<i[M+0x10]`: `grid=M+8; block=q[q[grid+0x10]+8*(floor_div(x,16)+floor_div(z,16)*i[grid+4])]; k=block[(x mod16)+16*(z mod16)]` (`0x14329e6c0`); if `1<=k<=0x50` return k. Else `world=0x140b257a0(); cfg=0x142a13c10(asset9899004); g=q[world+0x98]; cx=int(0.25*x), cz=int(0.25*z); b=(bounds ok)? q[q[g]+8][i[q[g]]*cz+cx] : 0xFFFFFFFF` (`0x143bfc120`, width `i[q[g]]`, height `i[q[g]+4]`); return `u16[cfg+0x550+24*sign_extend16(b)]`.
+4. `EmitterMaterialSwitches(E)` at `0x143257830`: if `b[E+0x7E]&4`: `x=f[E+0x70], z=f[E+0x78]; p=0x1432603e0(q[session+0xD0],(x,z),0); mat=0x143bfc120(q[world+0x98],(x,z)); eo=u16[cfgS+0x550+24*sign_extend16(mat)]; obj=q[E+0x68]`; if `(i8)b[E+0x7C]!=(i16)p`: `SetSwitch(engine,WwiseID(i[cfg+0x60] /*sw_material_type 236591*/),WwiseID(i[cfg+0x64+28*p]),obj); b[E+0x7C]=(u8)p`; if `(i8)b[E+0x7D]!=(i16)eo`: `SetSwitch(engine,WwiseID(i[cfg+0x5F8] /*sw_material_type_environment_only 54008*/),WwiseID(i[cfg+0x7C+28*eo]),obj); b[E+0x7D]=(u8)eo`. `cfg=0x14c6e6240(vt3(asset43597=0xAA4D))`, `cfgS=0x142a13c10(vt3(asset9899004=0x970BFC))`, `session=0x142c9cc10()`. Flag bit `0x04` is set on record creation by `0x142d0e630` (alloc 0x90, vtable `0x14571c8c0`, stores `arg2` at `+0x68`, clears bits0–1 and `or 4` at `+0x7E`, inserts in `q[arg1+0xB8]+0x98` keyed by `arg2`).
+5. `0x143515ce0(arg1 kind, arg2, arg3, arg4 pos, arg5, arg6, arg7)`: `obj = (arg1<=17) ? q[0x145658be0+8*arg1] : 0x145658c70` (global sound object names; 2=`BuildModeConstruct`, 14=`MultiAction`, table order `GUISound=0, ConsoleDebug=1, BuildModeConstruct=2, BuildModeDestruct=3, BuildModeWaypoint=4, Music=5, CameraSequences=6, Voice2D=7, Environment=8, AmbientMood=9, Murmur1=10..Murmur4=13, MultiAction=14, UnitWaypoint=15, Volcano=16, CameraShake=17`; dataset `GlobalSoundGameObjects` read by `0x1439f8120`). Sets `ChangeRTPCValue(WwiseID(i[cfgS+0x958]/*MultiActionBuildingCountRTPC*/,float(arg5),obj)`, `ChangeRTPCValue(WwiseID(i[cfgS+0x95c]/*MultiActionBlueprintCountRTPC*/,float(arg6),obj)`; `choice = arg7!=0 ? BlueprintSwitchChoice(200782) : (arg6<=0 ? BlueprintOffSwitchChoice(200781) : (arg5<=0 ? BlueprintSwitchChoice(200782) : BlueprintMixedSwitchChoice(200917)))`; `0x14e2024a0(engine,i[cfg+0x38]/*BlueprintSwitchGroup 200783*/,choice,obj)`; `p0=0x1432603e0(q[session+0xD0],pos,0); p1=0x1432603e0(...,pos,1); SetSwitch(engine,WwiseID(i[cfg+0x60]),WwiseID(i[cfg+0x64+28*p0]),obj); SetSwitch(engine,WwiseID(i[cfg+0x5F8]),WwiseID(i[cfg+0x7C+28*p1]),obj)`; then plays each event from `0x1436620e0(arg3,arg2)` via `0x14e1f4230` (protected PlaySoundEffect). `0x142ff7870`/`0x142ff7d00` do the same two RTPCs + blueprint switch with object string `"MultiAction"` at `0x145651740`, then play `BrushModeOnEvent`/`BrushModeOffEvent` (126876/126877) or `arg2`. Other plain-code sets: `0x143ca59e0` sets `sw_material_type` for resident-camera/spot object from `0x1432603e0`/tile test (cache `w[obj+0x24]`); `0x142d0eac0`→`0x14325a7f0`/`0x14325a590` stores/sets generic `(group,state)` switch pairs from two audio assets on an emitter (vector `+0x30`, gameobject `+0x68`, gated by `b[+0x7E]&2`), called by `0x143661ea0`, `0x143663860`, `0x143700ce0`, `0x143c32880`; `0x143251e00` sets RTPCs `0x6E3683B7=float(q[arg1+0x90])` and `0x69AE5C66=f[arg1+0x60]` plus stored RTPC pairs `+0x48`/switch pairs `+0x18` (names NOT FOUND); `0x1434b8d40` sets daytime state/RTPCs (Job 184).
+
+**Address / byte table (what does · viewer use · finds again).**
+
+| Address / bytes | What code does in engine | Viewer use | Find again |
+|---|---|---|---|
+| `1412296107.bnk` HIRC Action kind 3 kind `0x1901` (`605854710`, `944150843`, …) | Wwise ActionSetSwitch: trailing `u32 group`/`u32 state` after props; sets switch on event's object; 154 records, all 21 B, state=target | not used: `bank_172.rs:108-113` keeps only kind/target/props; `tree.rs:315-318` drops non-`0x0400` and notes `action type 0x1901 not played` | XML `<ActionSetSwitchEntry>` + bank version `0xAC`; record tail `u16 1901, u32 target, u8 0, u8 0, u8 0, u32 group, u32 state`; count 154 vs XML 154 exact |
+| `0x1445a4d30` bytes `E9 BB 73 C7 0D` (+`0x1445a4d35` `E9 77 30 E1 03` unreachable) | 10-byte thunk `jmp 0x15221c0f0` (`rdse::CSoundEngine::SetSwitch`, protected UNKNOWN); second jmp `0x1483b7db1` protected, not reached | not used | bytes `E9 BB 73 C7 0D`; 9 plain callers (`0x142ff7870`, `0x143251e00`, `0x143257830`, `0x14325a590`, `0x14325a7f0`, `0x14325aef0`, `0x143515ce0`, `0x143ca59e0`) + protected `0x14e2024a0`; name `rdse::CSoundEngine::SetSwitch` |
+| `0x143257830` (`F6 42 7E 04` at `0x14325783a`; SetSwitch calls `0x1432579c9`, `0x143257a18`) | Emitter material switch setter: if `b[E+0x7E]&4`, `sw_material_type` = `MaterialTypeMapping[p].SwitchChoice`, `sw_material_type_environment_only` = `MaterialTypeMapping[eo].SwitchChoiceEO`, caches `+0x7C/+0x7D`, obj `q[E+0x68]`; called from `0x143256b00`, `0x14325aef0` | not used | calls `0x1432603e0` at `0x1432578cd`, `0x143bfc120` logic at `0x1432578e0..97a`, wrapper at `0x1432579c9`/`a18`; assets `0xAA4D`=43597, `0x970BFC`=9899004; `0.25` at `0x1463239d4` |
+| `0x1432603e0`; `0x14329e6c0`; `0x143bfc120` | Material type index: terrain 16×16-block byte grid (`grid=M+8`, block array `[grid+0x10]`, stride `i[grid+4]`, byte `(x mod16)+16*(z mod16)`, `1..0x50`), else material grid `world+0x98` at `int(0.25x),int(0.25z)` through `SessionSoundConfig 9899004 +0x550` 24-byte entries | not used | call graph `0x1432603e0`→`0x14329e6c0`/`0x143bfc120`; immediate 9899004; offsets +0x550/+0x98/+0x8/+0x10; `0.25` at `0x1463239d4` |
+| `0x1432f2840` | Asset GUID (EDX) → `record=i[0x142a149d0(vt3(assetId))+0x10]` WwiseID, 0 if missing | not used | `call 0x1432f03d0; mov edx,[..]; call 0x1432f2840`; callers `0x142ff7870`, `0x142ff7d00`, `0x143257830`, `0x143515ce0`, `0x1434b8d40` |
+| `0x142d0e630` (`80 62 7E FC` at `0x142d0e6e6`, `80 4A 7E 04` at `0x142d0e6ea`) | Creates 0x90-byte emitter record vtable `0x14571c8c0`, stores `arg2` at `+0x68`, clears bits0–1 and sets bit2 (`0x04`) at `+0x7E`, inserts map `q[arg1+0xB8]+0x98` keyed by `arg2`; called from `0x143663860` sound start etc. | not used | bytes `80 62 7E FC`, `80 4A 7E 04`; alloc `0x90`; callers list 14 incl. `0x143663860`, `0x14325ecf0`, `0x143171840` |
+| `0x142d0eac0`→`0x14325a7f0`/`0x14325a590` | Looks up emitter by object id in `q[session+0xB8]+0x98` (`0x140b5d640`), resolves two audio assets to WwiseIDs, stores/replaces `(group,state)` in vector `+0x30`, calls SetSwitch if `b[+0x7E]&2`; remove sets state 0 | not used | calls `0x140b5d640`, `0x14325a7f0` at `0x142d0eb29`; callers `0x143661ea0`, `0x143663860`, `0x143700ce0`, `0x143c32880`; offsets `+0x30/+0x68/+0x7E` |
+| `0x143515ce0` | Build-mode/global pre-play: calls CSoundManager slot `+0x180` (arg1,pos) (purpose UNKNOWN), RTPCs `+0x958/+0x95c`, blueprint switch via `0x142ff8340`→`0x14e2024a0`, both material switches via `0x1432603e0(...,0/1)`, plays events from `0x1436620e0(arg3,arg2)` via `0x14e1f4230`; object name table `0x145658be0` | not used | calls `0x1445a4d30`×3, `0x1445a4ee0`×2, `0x1432603e0`×2, `0x1436620e0`, `0x142ff8340`; fields `+0x958/+0x95c`; `0x145658be0`/`0x145658c70`; `GlobalSoundGameObjects` in `0x1439f8120` |
+| `0x142ff7870` / `0x142ff7d00` | MultiAction pre-play: RTPCs `+0x958/+0x95c`, blueprint switch (`0x14e2024a0`, string `0x145651740 "MultiAction"`), plays BrushModeOn/Off event (`0x142ff7450`) or arg2 | not used | calls `0x1445a4ee0`, `0x142ff8340`, `0x142ff7450`; string `0x145651740`; SoundEmitterConfig `+0x38/+0x3c/+0x40/+0x44/+0x48/+0x4c` |
+| `0x143ca59e0` | Second `sw_material_type` setter (resident-camera/spot update `0x143c80250`): `p=0x1432603e0(...,0)`, `v2 = (16 <= u16(p) <= 19) ? u16(p) : 16`; tile-bit+world test sets `v4=11` (world 0 skips); if `w[obj+0x24]!=v4`: SetSwitch(MaterialSwitchGroup, Mapping[v4].SwitchChoice, q[obj]); cache `+0x24` | not used | calls `0x1432603e0`, `0x140b257a0`, `0x1445a4d30`; offsets `+0x24/+0x3c/+0x44`; bytes around `0x143ca5b91..c2c` |
+| `0x143251e00` | Child/cluster emitter update: RTPCs `0x6E3683B7=float(q[arg1+0x90])`, `0x69AE5C66=f[arg1+0x60]`; stored RTPC pairs `+0x48` and switch pairs `+0x18` via `0x1445a4ee0`/`0x15221c0f0`; sends transform | not used | calls `0x1445a4ee0` at `0x143252822/283d/2868`, `0x15221c0f0` at `0x14325289c`; raw IDs `0x6E3683B7`/`0x69AE5C66`; offsets `+0x90/+0x60/+0x48/+0x18` |
+| `0x1434b8d40` | Daytime state/RTPC sender: `+0x974` state group/mapping `+0x978`, RTPCs `+0x988/+0x98c` from SessionSoundConfig 9899004 | viewer models in `rust/sound/src/around.rs` (Job 184) | calls `0x14e1fd190`, `0x14e1f1380`; offsets `+0x974/+0x978/+0x988/+0x98c` |
+| `0x145658be0` qwords / `0x145658c70` | Table of global sound-object name string pointers used as object id (0 `GUISound`, 1 `ConsoleDebug`, 2 `BuildModeConstruct`, 3 `BuildModeDestruct`, 4 `BuildModeWaypoint`, 5 `Music`, 6 `CameraSequences`, 7 `Voice2D`, 8 `Environment`, 9 `AmbientMood`, 10–13 `Murmur1..4`, 14 `MultiAction` = `0x145651740`, 15 `UnitWaypoint`, 16 `Volcano`, 17 `CameraShake`); default `0x145658c70` | not used | dataset `GlobalSoundGameObjects` (`1439f8120`) and qword table at `0x145658be0`; strings at `0x1456516e8..0x1456517d8` |
+
+**Viewer gaps (file:line).** `rust/sound/src/bank_172.rs:108-113` reads only `(kind,target)`, skips 1 byte, reads props (trailing 8 bytes for `0x1901`/`0x1204` unread) and stores `What::Action { kind, target }` (`bank.rs:221`). `rust/sound/src/tree.rs:25` `PLAYS=0x0400`, `:315-318` drops `0x1901`/`0x1204` with note `action type {kind:#06x} not played`; `:245-260` `playback` calls `tree.action` per event action; `:271-288` `turned(By::Object(group))` looks only in STMG `follows`; `:372-385` `What::Switch` falls back to `usual` (medium `Default="true"`). `rust/sound/src/library.rs:236-264` (`event` -> `tree::playback`) and `:302-340` (`happens` -> `list_for` -> `rules.happens`) use `Situation { values, states }` (`around.rs:24-27`); `rules_117.rs:471-478` already maps `What::Built`→`constructionsounds/bld_build` (and `Upgraded`), `planned.rs:97-100`/`show.rs` already ask `What::Built`/`Upgraded`; `cues.rs`/`timeline.rs` have no switches (switch resolution occurs in `tree::playback`). Needed: parse trailing `group,state` for `0x1901` and `0x1204` in `bank_172.rs`; carry event actions in order in `tree.rs` (`playback` walks `What::Event` vector; `0x1901` inserts group→state in a per-event/per-object switch map, `0x1204` updates state map, `0x0403` resolves Play using current map; `turned(By::Object)` checks event switch map before `follows`/`usual`); no object field/footprint needed for construction size because the event carries it. Optional: add `Situation.switches` for engine-side material/blueprint switches set by plain code (`0x143257830`, `0x143515ce0`, `0x142ff7870`) if viewer wants those too.
+
+**Old notes (confirmed / corrected 2026-12-29, old files not edited).** `sound.md:41-42,3187-3194`: **confirmed**: `0x1901` ActionSetSwitch; viewer drops it (`tree.rs:25,315-318`); groups `sw_building_size` and `sw_material_type_environment_only`; medium default branch; **added/corrected**: 4th choice `small_wood` (6), `ActionSetState` `0x1204` also ignored, bank stored order `0x1901` before Play for events `205115182`/`736412712`, execution order/persistence still **UNKNOWN** (protected Wwise), plain code also sets material switches (`0x143257830`, `0x143515ce0`, `0x143ca59e0`) and MultiAction RTPCs/blueprint switch (`0x142ff7870`/`0x142ff7d00`/`0x143515ce0`), `about 0x1901`/`about 51717` etc. match raw bytes/call displacements and are not exe references; `0x142a13c10` is SessionSoundConfig asset 9899004 record (not DaytimeManager; `+0x958/+0x95c/+0x550` confirm); `0x1445a4d30` 10 bytes `E9 BB 73 C7 0D` jmp `0x15221c0f0`, second 5 bytes at `0x1445a4d35` jmp `0x1483b7db1` unreachable; 9 plain callers + protected `0x14e2024a0` confirmed; `bank_172.rs:108-113` stores only kind/target props confirmed; `rules_117.rs:477-478` Built/Upgraded already present confirmed (old “not carried out” stands for event action).
+
+**UNKNOWN (protected, >= `0x1478ed000`, not read).** `0x15221c0f0` (`rdse::CSoundEngine::SetSwitch`), `0x1521ffec0` PlaySoundEffect, `0x152201830` StopSound, `0x15221af80` SetState, `0x152223460` HandleWwiseCallbacks, `0x15220a860` UnregisterGameObject, `0x152202790`, `0x152227000`, `0x152231510`, `0x152231620`, `0x14e2024a0` (caller of `0x1445a4d30`; switch wrapper), `0x14e1f4230` (play wrapper), `0x14e1fd190` (state sender), `0x14e1f1380` (global RTPC), `0x14e1e4f60` CSoundManager ctor, `0x1483b7db1` (unreached jmp), STMG callees `0x155fa1fb0/0x155faa4a0/0x155fa5c90/0x155fad390`, and the event-action dispatcher itself (address not found below boundary): execution order/persistence of event `0x1901`/`0x1204` UNKNOWN. `0x143251e00` RTPC IDs `0x6E3683B7` and `0x69AE5C66` names **NOT FOUND** in `audio_generated.xml`. `0x1432603e0` accepts terrain byte up to `0x50` vs 51-entry MaterialTypeMapping (over-index possibility); material-grid out-of-bounds `0xFFFFFFFF` sign-extends to index `-1` at `+0x538` (exact code, intent UNKNOWN); `0x143ca59e0` tile-bit meaning and `0x143515ce0` CSoundManager slot `+0x180` purpose UNKNOWN. No viewer/game run and no ear check.
+
+**Checks run.** `anno_research 117 both about` on all named tags/assets/addresses; `short`/`code`/`callers`/`bytes`/`refs`/`writers`/`text` on every address in table (`< 0x1478ed000`); extracted shipped files via `117 files` into scratch and parsed with scratch PowerShell (no exe byte scan): `1412296107.bnk` 7556 HIRC objects, 154/154 `0x1901` actions with size 21, byte+10=0, state=target, group/state counts exactly matching `1412296107.xml` 154 `<ActionSetSwitchEntry>` (14 distinct pairs), 82 `<ActionSetStateEntry>` vs 83 actions `0x1204`; assets/templates BLD_Build mapping examples verified (`3619`→51717, `93381`→43690, templates Production/Production Area `43690`, Monument/PublicServiceBuilding `51717`); 17,202 audio assets mapped. Scratch extracted data deleted; only `answer.md` kept; no repository/docs/tools/Binary Ninja edits.
+
+## Job 203 — Anno 1800: the tractor, the harvester and the fertilizer cart on a farm's fields (2026-12-30, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`refs`/`slots` + shipped `assets.xml`/`properties.xml`/vehicle cfgs; own work): PROVEN unless marked
+**Short answer.** Farm vehicles are `FeedbackUnitClass` (region FeedbackDescription `FarmFieldConfig/FarmFieldBuildings/Item/VehicleSpawners/Item`) → `UnitAsset` (`TrafficFeedbackUnit`) → `.cfg`; all use behaviour `FarmWorkerMotorized` (place 8) and path layer `FarmFields_Vehicle` (place 2).
+1. **Which asset each is.** Every farm vehicle is a `FeedbackUnitClass` (from the region's FeedbackDescription `FarmFieldConfig/FarmFieldBuildings/Item/VehicleSpawners/Item`) → `UnitAssets/Item/UnitAsset` (a `TrafficFeedbackUnit`) → `TrafficFeedbackUnit/CfgPath` (a vehicle `.cfg` with a driver and smoke/dust emitters); optional `Trailer` (a front `TrailerCount`/`TrailerEndPartCfgVariations` cart behind: fertilizer spreader `fertilizer_vehicle_01_rear.cfg`, or transport trailer `trailer_0X_transport_back.cfg`). All 52 farm-vehicle UnitClasses found drive behaviour `FarmWorkerMotorized` (dataset place 8) on path layer `FarmFields_Vehicle` (dataset place 2). Shipped mapping is in the tables below (e.g. temperate Grain Farm 1010262: `269771` "Harverster" → `269768` "Harvester" → `harvester_01.cfg`; `25272` Fertilizer → `25253` → `fertilizer_vehicle_tractor.cfg`; SA Cotton 1010331: `269966` Tractor → `269969` → `agriculture_vehicle_01_colony_01_front.cfg` + trailer `trailer_01_transport_colony_01_back.cfg`, `25312` → `25256` → `fertilizer_vehicle_tractor_colony.cfg`; Hop Farm 1010264: `269770` → `269767` → `agriculture_vehicle_02.cfg`).
+2. **When it comes.** Not a season: triggered by the farm working (`Factory7` productivity `+0x13C` > 0, not paused `+0x200`), at least 20 built Main fields (`arg3 < 20` → 0), and a working module matching the slot's `VehicleType`:
+   - Tractor (0) and Harvester (1) need the farm's **AdditionalModule (tractor barn)** alive (object `+0x58 & 1`) and working (`0x140c0fe70` non-null, `+0x200 == 0`, `+0x13C > 0`) **and** a `VehicleSpawners` entry of that VehicleType on the building;
+   - Fertilizer (2) needs the **FertilizerModule (silo)** alive/working (same test); no VehicleType-2 record check is done on the building in the mask, only the slot's type check in `0x140beec00`.
+   Count per slot: `round_half_away(((1−v4)·B + v4·A)·min(1,P))` with `v4 = clamp((builtFields − MainLimit)/(cap − MainLimit),0,1)`, `cap = MainLimit + Σ_{k∈mask} bonus[k]` (`bonus[0]=bonusA` from the AdditionalModule's Motorizable buffs: for Tractor barn 269848 assets 269980+269979 → `trunc(50·MainLimit/100)`; `bonus[1]=0`; `bonus[2]=bonusB` from the FertilizerModule's BuffFactory base/last-production `ModuleOwnerUpgrade`); `B`=`Amount_BaseModulesCount` default 1, `A`=`Amount_AdditionalModulesCount` default 2; minimum 1 if `min(1,P)>0.2` and `B>0`; distributed round-robin one by one over active types in order Tractor, Harvester, Fertilizer; capped 500. Spawner tick spawns one per slot below target, motorized slots at most once per **10,000 ms** per building (initial stamp `now − 9850 ms`, so first after 150 ms), spawn point = **AdditionalModule (tractor barn) object's place** (property 338 object, fallback module object pos; fallback farm building pos when no alive AdditionalModule), for every `FarmWorkerMotorized` unit; vehicle count is **not** multiplied by the quality-setting factor (that factor only applies to person slots in `0x140beeb00`). Consequently e.g. temperate Grain Farm (entries Harvester+shrink and Fertilizer; no Tractor) at P=1 and ≥20 fields: working barn only → `cap=MainLimit+bonus[1]=MainLimit` → `v4=1` → total 2 → 2 Harvesters; barn+silo → 1 Harvester + 1 Fertilizer; silo only → 2 Fertilizer. Cotton (Tractor+Fertilizer, barn 50% bonus): at 144 fields `v4=0` → 1 Tractor; at ≥180 → 1 Tractor + 1 Fertilizer; at 216 → 1 each (matches Job 96h).
+3. **How it drives over the field.**
+   - **Rows (`DrivesRegularPattern` = 1, default; no shipped asset sets 0):** the area's per-building record holds a farm-field waypoint list (built by `0x140bebe00` on a quarter-tile grid from the FarmFields_Vehicle layer config) and the live vehicle slots; `0x14186a710` counts live vehicles on the farm, splits the point list into `liveVehicles` bands of `2·floor((n/2)/liveVehicles)` points (last band takes the remainder), finds this vehicle's 0-based index among the live actors of its slot list, and walks one index per request: `i[behaviour+0x68] ± 1` with direction bit `b[behaviour+0x6c]&1`, bouncing at band ends (`hi → max(0,hi−1)`, dir=0; `lo → min(n−1,lo+1)`, dir=1). That is the "right–down–left–down" serpentine: ping-pong along rows inside its band. (Fallback `DrivesRegularPattern=0`: random point in a random farm field module footprint, snapped to tile/quarter grid with field and reach checks — no shipped asset uses it; internals of the snap branch only partly read.)
+   - **Turns / path (`DrivesRectengularInGrid` = 1, default):** each leg from current pos to the chosen waypoint is routed by `0x140eef3f0` (field query `0x141be4a70`) into path points, then `0x14186b4c0` snaps every intermediate point onto the **quarter-tile grid** (`int(x·4), int(z·4)`), inserts **90° corner** points using the 4-neighbour table `0x1452a4708` = `(-1,0),(1,0),(0,-1),(0,1)` and corner tables `0x1452a4730/40`, validating corners with `0x140eef4b0` (on a field) and smoothing collinear / closer-than-0.25-tile points. Set 0 keeps `0x140eef3f0`'s points directly. Yaw is set to `wrap(atan2(dz,dx), [0,2π))`.
+   - **Stop / turn-around at row ends:** while state 0 (driving), when no path or `remaining = pathTotalMs − pathElapsedMs <= 500 ms`, with probability **1/6** (`rand()%6==0`) it switches to state 1: sets sequence place 1 = `idle01` (seq 1000), holds **4000 ms** (`+0x58=0xFA0`, timer `+0x50 += 100` per tick), then plans the next leg; otherwise it immediately calls `0x14186b0f0` for the next leg. Spawn init sets state 1 with timer/duration 0 so the first 100 ms tick starts the first leg.
+   - **Speed:** `0x140c06510(actor, class 17, −1, &outSpeed, &outSeqWord)`: default 0.25 tiles/s; `TrafficFeedbackUnit.SpeedSource` (`+0x20`): `0 TakeFromCFG` → sequence speed `+8` × `UnitScaleFactor` (`+0x624b8`, shipped 0.5); `1 TakeFromAsset` → `OverwriteSpeed` (`+0x24`); other (Managed) → passed base speed (`−1` here). **All 52 shipped farm-vehicle `TrafficFeedbackUnit` assets are `TakeFromAsset`, `OverwriteSpeed 0.25`** → drive speed **0.25 tiles/s** (harvester cfg sequence 2000 `Speed 0.7` is not read for movement). Per-node duration `0x141bded70`: `max(1, int(sqrt(dx²+dy²+dz²) / speed · 1000)) ms`; path total = sum of node durations. Sequence word = `walk01` place 37 (`0x14186d112 b8 25 00 00 00` → runtime seq 2000) while moving; `idle01` place 1 (seq 1000) while standing 4 s.
+4. **What the field shows behind it.** Only units whose VehicleSpawner record has **`ShrinksFieldsOnTouch 1`** cut the crop (all Harvester entries with the flag; Tractor/Fertilizer entries and Cotton's `269966` have no flag → they do not change the field; in SA some "Harvester" entries are actually Tractor-model classes `269967` with the flag). While moving (and each tick, also while standing 4 s), every **≥300 ms** `0x14186a2f0` calls `0x140efb530` with a rotated box at the actor (and once per waypoint each 0.125×0.1 box) → touches overlapped field buildings → `0x140f08ce0` inserts/refreshes `{ref, timestamp=now, value}` in `AreaFeedbackManager+0xe8` (new entry value 1.0). Per 100 ms tick `0x140efbfd0`: `age = now − timestamp`; if visible: `age < 60000 ms` → `new = max(0.2, 0.98·old − 0.006)` (from 1.0: 48 ticks = 4.8 s to 0.2, closed form `1.3·0.98^n − 0.3`); else `new = min(1, old + 0.001)` (`+0.01/s`, 80 s 0.2→1.0 after the 60 s standstill); not visible → snap `new=1.0` and remove; type-14 command with 100 ms linear interpolation (`scale(t)=start+(end−start)·clamp((t3−(startMs−base))/100,0,1)`); `0x141cc49c0` writes `b[node+0x7f]=int(scale·255)` for `AllowYScale` nodes; `0x141cbcc50` copies `+0x7f→+0x80`; `0x141cbbcf0` applies `g=float(+0x80)/255` to **Y scale and Y offset only** (XZ unchanged). Newly placed fields start full (`0x141cbbab7 b[+0x7d..+0x80]=0xFF`). Nothing else is shown on the field by tractor or fertilizer cart (fertilizer's visual is its spreader trailer model/emitters; no field-side code for VehicleType 2 found).
+
+**Asset and shipped-data checks.**
+
+
+**Temperate / default region** (`FeedbackDescription 2001096 FeedbackBalancingModerate`, base of `Region` template; 5 farm buildings with VehicleSpawners, all PersonSpawners `141674`):
+
+| Farm (asset) | VehicleSpawner UnitClass → UnitAsset (name) → cfg | Type | Shrink | Trailer / notes |
+|---|---|---|---|---|
+| 1010262 Grain Farm | `269771` Harverster → `269768` Harvester → `data/dlc05/graphics/vehicle/agricultural_vehicle/harvester_01.cfg` | Harvester | 1 | model harvester_01_lod0, driver, anim `harvester_01_work/idle`; Trailer block has only EndPart `animal_handler_01_back.cfg`, no TrailerCount |
+| 1010262 | `25272` FertilizerTractorClass_Moderate → `25253` FertilizerTractor_Moderate → `data/dlc10/graphics/vehicles/fertilizer/fertilizer_vehicle_tractor.cfg` | Fertilizer | – | TrailerCount 1 → `fertilizer_vehicle_01_rear.cfg` (spreader); model fertilizer_vehicle_tractor_lod0 + driver; dust/smoke rdp |
+| 1010264 Hop Farm | `269770` Tractor (Generic) (no Trailer) → `269767` → `agriculture_vehicle_02.cfg` | Tractor (default) | – | no TrailerCount; model agriculture_vehicle_02_lod0 |
+| 100654 Bell Pepper Farm | `269769` Tractor (Bell Pepper) → `269766` → `agriculture_vehicle_01_front.cfg` | Tractor | – | TrailerCount 1 → `trailer_03_transport_back.cfg` |
+| 1010265 Potato Farm | `270095` Tractor (Potatoe) → `270091` → `agriculture_vehicle_01_front.cfg` | Tractor | – | TrailerCount 1 → `trailer_02_transport_back.cfg` |
+| 100655 Vineyard | `270096` Tractor (Vineyard) → `270092` → `agriculture_vehicle_01_front.cfg` | Tractor | – | TrailerCount 1 → `trailer_05_transport_back.cfg` |
+| all 5 | `25272` → `25253` → `fertilizer_vehicle_tractor.cfg` | Fertilizer | – | same as above |
+
+All these cfgs: sequences `1000` (idle, `Speed 1.0`), `2000` (walk, `Speed 0.7` only in harvester_01.cfg / harvester_01_colony_01.cfg; 1.0 in tractors/fertilizer), `4000` (stand, 1.0); Models contain driver model + driver idle/walk anims + smoke/dust emitters.
+
+**South America** (`Region 5000001`, `FeedbackDescription 141486 FeedbackBalancingSouthAmerica`, BaseAssetGUID 2001096; 18 farm buildings in list, PersonSpawners `141706`, Amount_Default 12 / RegularTractor 6):
+
+| Farm | VehicleSpawners | Type / Shrink / cfg |
+|---|---|---|
+| 1010329 Sugar Cane, 1010333 Caoutchouc, 101270, 24798, 25003, 25128 | `269968` SA Harverster → `269971` SA Harvester → `harvester_01_colony_01.cfg` | Harvester, shrink 1 |
+| 1010330 Tobacco | `270097` SA Tractor (Tobacco) → `270093` → `agriculture_vehicle_01_colony_01_front.cfg` + `trailer_04_transport_back.cfg` | Tractor |
+| 1010331 Cotton (and 101251, 25005, 25019, 25020) | `269966` SA Tractor (Generic) → `269969` → `agriculture_vehicle_01_colony_01_front.cfg` + `trailer_01_transport_colony_01_back.cfg` | Tractor, no shrink |
+| 1010332 Cocoa (and 25006, 25009, 5463, 5814) | `269967` SA Tractor (Generic) (no Trailer) → `269970` → `agriculture_vehicle_02_colony_01.cfg` | Tractor, no shrink (note 1010333 uses this *same* class as **Harvester, shrink 1**) |
+| 101263 Banana | `270098` SA Tractor (Banana) → `270094` → `agriculture_vehicle_01_colony_01_front.cfg` + `trailer_06_transport_back.cfg` | Tractor |
+| all listed farms | `25312` FertilizerTractorClass_SouthAmerica → `25256` → `fertilizer_vehicle_tractor_colony.cfg` | Fertilizer; TrailerCount 1 → `fertilizer_vehicle_01_rear.cfg` |
+
+**Africa** (`Region 114327 Region Colony02`, `FeedbackDescription 142872 FeedbackBalancingAfrica`, 6 farms, PersonSpawners `117761`):
+
+| Farm | VehicleSpawners |
+|---|---|
+| 114448, 114450 | `123976` AF Harverster → `123973` → `data/dlc06/graphics/vehicle/agricultural_vehicle/harvester_01_colony_02.cfg` (Harvester, shrink 1) |
+| 114447 Hibiscus | `131238` → `131241` → `agriculture_vehicle_01_colony_02_front.cfg` + dlc06 trailer (Tractor) |
+| 114451 Indigo | `131239` → `131242` → `agriculture_vehicle_01_colony_02_front.cfg` + dlc06 trailer (Tractor) |
+| 114452 Spice | `131240` → `131243` AF Tractor (Spice) → colony_02 front cfg family (Tractor) |
+| 114453 | `123977` AF Tractor (Generic) → `123974` → `agriculture_vehicle_01_colony_02_front.cfg` + dlc06 trailer (Tractor) |
+| all 6 | `25313` → `25257` → `fertilizer_vehicle_tractor_colony_02.cfg`, TrailerCount 1 → `fertilizer_vehicle_01_rear.cfg` |
+
+**Arctic** `FeedbackDescription 142725` (Region 160001): `FarmFieldBuildings` has no VehicleSpawner entries (checked its Asset block) → no farm vehicles.
+
+**Counts / defaults checked in shipped data:** `VehicleSpawners` 29 elements in 1800 `assets.xml`; `VehicleType` 37 elements: `Fertilizer` 29, `Harvester` 8; omitted → `Tractor` default; `ShrinksFieldsOnTouch` 9 elements all `1`; `DrivesRegularPattern` and `DrivesRectengularInGrid` appear only in `properties.xml` (once each, both `1`); `Amount_BaseModulesCount` / `Amount_AdditionalModulesCount` only in `properties.xml` (1 / 2); `properties-toolone.xml` descriptions: Amount_Base = "Unit Count when [CurFarmFieldCount] == [FarmFieldCount_NonMotorized]", Amount_Additional = "... >= [FarmFieldCount_Motorized]", DrivesRegularPattern = "Are Target positions picked randomly or in a Right-Down-Left-Down-Right-Down Pattern", DrivesRectengularInGrid = "Does the tractor only drive in 0 90 180 270 degree angles or also diagonally?". All 52 farm vehicle TrafficFeedbackUnit assets (269768, 269767, 269766, 270091, 270092, 269971, 269969, 269970, 270093, 270094, 25253, 25256, 25257, 123973, 123974, 131241, 131242, 131243 …) are `TakeFromAsset` with `OverwriteSpeed 0.25` (checked every farm one; e.g. 269768 harvester, 269766 tractor, 25256 fertilizer). `UnitType Vehicle`. `FeedbackUnitClass` entries: UnitAsset + `UseSpecialPathPlannerLayer_Deprecated 1` + `SpecialPathPlannerLayer FarmFields_Vehicle`.
+
+---
+
+**Whole formulas (terms, units, sources, order, range).**
+
+### F1. Spawn target per vehicle slot — `0x140beec00` (`b[arg4+0x21] != 0` branch; arg4=slot+8)
+```
+mask   = bitset at [arg5+...] built by 0x140beeea0 (see F2), passed as &mask
+type t = i16 w[arg4 + 0x22]        // arg4 = slot+8, so this is slot+0x2A VehicleType (0 Tractor, 1 Harvester, 2 Fertilizer)
+if t >= 3: throw; if bit t of mask == 0: return 0
+if builtFields < 20: return 0                     // i32 arg3 = ModuleOwner runtime +0x58 built Main fields
+base = i[record + 0x40]                           // MainLimit
+cap  = base + Σ_{k=0..2, bit k in mask} i[record + 0x44 + 4k]
+      // +0x44 = bonusA, +0x48 = 0, +0x4C = bonusB (F3)
+v4   = cap > base ? clamp((builtFields − base) / (cap − base), 0, 1) : 1.0
+B    = i[spawnerRec + 4]     // Amount_BaseModulesCount, default 1
+A    = i[spawnerRec + 8]     // Amount_AdditionalModulesCount, default 2
+total = round_half_away( ((1 − v4)·B + v4·A) · min(1, productivity) )   // 0x14499c6a4
+if min(1, productivity) > 0.2 and B > 0 and total < 1: total = 1
+distribute total one by one (round-robin) over active types k=0,1,2 with bit k set, in order 0,1,2
+return share of type t
+```
+Then `0x140beeea0` clamps the slot's stored target to `[0, 500]` (`if r17 > 499 → min(500, max(0, r17))`) and trims excess actors of that slot with `0x140c05290` (mark leave/fade). Units: counts (integers), `productivity` = float `Factory7+0x13C` (0 if `+0x200 != 0`), `builtFields` = integer fields.
+
+### F2. Mask bits per building — `0x140beeea0`
+```
+prod = (b[farmFactory7 + 0x200] != 0) ? 0 : f[farmFactory7 + 0x13C]   // farm working productivity
+mask = 0
+if AdditionalModule pair (ModuleOwner+0x28 object handle) alive (0x140ae19a0 true, obj+0x58 bit0)
+   and working (0x140c0fe70(obj) != 0, +0x200 == 0, f[+0x13C] > 0):
+    for each vehicle record in building spawner record (+0x20..+0x28, stride 0x18):
+        v = w[rec + 0x14]  // VehicleType word
+        if v <= 1: mask |= 1 << v          // Tractor 0 and Harvester 1 both need the tractor barn
+if FertilizerModule pair (ModuleOwner+0x38 handle) alive and working (same test):
+    mask |= 4                              // Fertilizer 2 needs the silo
+```
+`0x140beeb00` then sums person slots only: `areaTotal += round(float(slotTarget) · qualityFactor)` with `qualityFactor = 0x140ee4340(unitManager)` (shipped 0.3/0.6/1/1.2/1.5); vehicle slots (`slot+0x29 != 0`) are skipped, so vehicle counts have no quality factor.
+
+### F3. MainLimit and bonus fields — `0x140ee43a0` (record in unitManager map +0x6ba48, stride 0x58)
+```
+MainLimit s_208 = i[ModuleOwner block + 0x10]
+s_204 = 0; s_1fc = 0
+if AdditionalModule asset (block+0x70) has Motorizable block (prop 783):
+    type = w[motorizableBlock+0x10]        // 1 Tractor, 2 Silo
+    if type == 1: pct = ModuleLimitPercent(269980) + ModuleLimitPercent(269979)  // TractorBuff_Fields 50 + TractorBuff_Normal
+    if type == 2: pct = ModuleLimitPercent(269978)                               // SiloBuff
+    s_204 = trunc(pct · MainLimit / 100)   // surviving writes: d[record+0x44] (8 bytes; +0x48 = 0)
+if FertilizerModule GUID (block+0x78) != 0 and its BuffFactory block found:
+    basePct = (BaseBuffScope word +0x34 == 1) ? ModuleOwnerUpgrade+0x10 of asset [block+0x78][+0x30] : 0
+    prodPct = (ProductionBuffScope word +0x28 == 1 && vector +0x10..+0x18 non-empty) ? ModuleOwnerUpgrade+0x10 of last ProductionBuff : 0
+    s_1fc = int( float(basePct + prodPct) / 100 · float(MainLimit) )
+record+0x40 = MainLimit; record+0x44 = s_204; record+0x48 = 0; record+0x4C = s_1fc
+```
+Shipped: AdditionalModule 269848 (tractor barn) `Motorizable Tractor`; buffs `269980 TractorBuff_Fields` ModuleLimitPercent 50, `269979 TractorBuff_Normal` 0 → bonusA = `50·144/100 = 72` for Cotton (MainLimit 144 → cap 216). FertilizerModule 25241 BuffFactory ProductionBuffs 25713 with empty ModuleOwnerUpgrade → bonusB = 0.
+
+### F4. Spawner tick — `0x140bef4e0` (vtable slot 0 of area spawner)
+```
+now = (session kind 7/4/5) ? q[session+0x518] : q[0x1462bc248]+0x78+0x64
+for each building record arg1+0xa0..0xa8 (stride 0x50; key 16-byte building handle):
+  for each slot v7 (stride 0x30):
+    if slot+0x29 != 0 (vehicle) and now − q[buildingRecord+0x48] < 10000 ms: skip   // 0x140bef735; building record timestamp at +0x48
+    if slot unit class index b[v7] == -1 or live actor count >= target i[slot+8]: skip
+    ...
+    place = w[unitClassRec+4]  // DefaultBehaviour place; 8 = FarmWorkerMotorized (all farm vehicles)
+    if place == 8: b[behaviour+0x18] |= 4; i[behaviour+0x4c] = i[buildingObj+8]; motorised = 1
+    if UnitType (w[unitClassRec+6]) != 0 and motorised:
+        spawnPos = place of building's ModuleOwner.AdditionalModule object (property 291 → +0x28/+0x30, property 338 object pos 0x14106c3d0 or raw object +0x40/+0x48);
+        fallback = farm building object pos
+    else ... (person spawn path: 0x140eebc50 etc.)
+    actor = 0x141888b90(... spawnPos ...)   // calls behaviour slot 4 init 0x14186a060
+    building record timestamp = now (q[record+0x48] = now); initial timestamp on record creation = now − 0x267A (9850 ms, 0x140bee625)
+```
+One vehicle per slot per tick; per-building motorized interval ≥ 10,000 ms (100 ms tick → effectively 10 s). First spawn possible 150 ms after slot creation.
+
+### F5. FarmWorkerMotorized behaviour — slot 4 init `0x14186a060`, slot 26 tick `0x14186ae80` (+100 ms), `0x14186b0f0`
+```
+slot 4 init (0x14186a060):
+  alloc path record; actor+0x59 = 1 (idle01); read vehicle record r2=0x14186b000
+  behaviour+0x6c bit1 (2) = (b[r2+0x0e] != 0)   // ShrinksFieldsOnTouch
+  ctx = 0x140eef200(actor)                       // field query context (farm fields)
+  spawn/pos = actor pos (+0x38 x, +0x40 z)
+  p1 = 0x14186a8f0(behaviour, &out, &pos, r2, 0, 1)   // pick waypoint (arbitrate arg6=1)
+  if |p1 − pos|² > 4: target = p1
+  else: 0x14186a8f0(..., 1, 1); p2 = 0x14186a8f0(..., 0, 1); target = p2 if ok
+  yaw = wrap(atan2(target.z − pos.z, target.x − pos.x), 0, 2π)
+  0x140c070d0(actor, pos, yaw, 0, 1, 0)
+  state b[+0x48]=1; q[+0x50]=0; q[+0x58]=0     // so first tick ends state 1 and starts driving
+slot 26 tick (0x14186ae80):
+  if state == 1: q[+0x50] += 100; next = (q[+0x50] <= q[+0x58]) ? 1 : 0
+  else (state == 0):
+    if vt5() != 0: rem = i[q[behaviour+0x20]+0x20] − i[behaviour+0x40]; keep = (rem > 500)   // 0x1F4
+    else keep = false
+    if keep: next = 0
+    else if rand() % 6 != 0: 0x14186b0f0(behaviour) (plan next leg); next = 0
+    else: next = 1
+  if next != state:
+    if next == 1: if actor+0x55 == 3 or model missing: leave; else set actor+0x59=1 (idle01), vt11(old,0);
+                  q[+0x50]=0; q[+0x58]=4000 (0xFA0); state=1
+    else: if 0x14186b0f0(behaviour) fails: 0x140c05290(actor) // leave, fade 1300 ms; else state=0
+  always 0x14186a2f0(behaviour)   // touch block (F9)
+```
+`0x14186b0f0` (plan next leg): `r1 = vehicleRec`; `ctx = 0x140eef200(actor)`; `start = actor pos`; if `0x14186a8f0(behaviour,&target,&start,r1,1,0)` ok and `0x14186b4c0(&ctx,r1,&start,&target,&pathPoints)` ok: `outSpeed, outSeqWord = 0x140c06510(actor,17,−1)`; `0x141883e30(behaviour, pathPoints, outSeqWord, outSpeed, −3.40282347e38, 0)` builds motion state `behaviour+0x20` and sets `progress = min(now, totalMs)`. Failure → false.
+
+### F6. Regular-pattern waypoint choice — `0x14186a710(behaviour, &out, update, g6)` (called by `0x14186a8f0` when vehicleRec+0xc != 0)
+```
+area = q[actor+0x20]; if !area or area.vt13(area) != 14: fail
+rec = 0x140bee8a0(area, actor+0x28 building handle)    // per-building record body = entry+0x10
+pts = rec+0x20..+0x28 (8-byte {x,z} points), n = count; if n < 2: fail
+liveCount = Σ over slots s = rec+0..+8 (stride 0x30) with b[s+0x29] != 0:
+              count of dword ids in s+0x10..+0x18
+selfIdx   = 0-based index among all those ids of i[actor+0x50]
+g6 offset: start counter = u8(g6); matched index = selfIdx + g6 (init calls pass 1; leg calls pass 0)
+count = max(1, liveCount + g6)
+half  = floor( floor(n / 2) / count )
+if half == 0: lo = 0; hi = n − 1
+else:
+  lo = 2·half·selfIdx (with g6=0)
+  hi = (selfIdx == count−1) ? n−1 : 2·half·(selfIdx+1) − 1
+cur = i[behaviour+0x68] (current index); dir = b[behaviour+0x6c] & 1
+if cur < lo: cur = lo
+elif cur > hi−1: ...
+else if dir == 1: cur+1; if cur > hi: cur = max(0, hi−1); dir = 0
+     else: cur−1; if cur < lo: dir = 1; cur = min(n−1, lo+1)
+clamp cur to [0, n−1]
+if update != 0: i[behaviour+0x68] = cur; b[behaviour+0x6c] = (b & 0xFE) | dir
+out = pts[cur]; ok = 1
+```
+Waypoint list source: `0x140beba30` (area FarmFields_Vehicle layer builder) finds/creates per-building record via `0x140c28780`, looks up the layer block for FeedbackSpecialLayer place 2 (`s_58 = 2`), then `0x140bebe00(area, buildingRef, block, recordEntry+0x30)` fills the record's point vector. `0x140bebe00` requires `f[block+0x28] == 0.25` (quarter-tile cell), iterates the rectangle `origin (f[block+0x20], f[block+0x24])`, size `i[block+8] × i[block+0xc]` quarter cells, and writes `{x,z}` pairs using quarter-tile offsets 0.125/0.25/0.375/0.5 and farm fields (calls `0x14108b1e0` Main module list / `0x14108a8c0`); **exact traversal/ordering inside the 8744-byte function not read fully (UNKNOWN)**.
+
+### F7. Leg path and grid turns — `0x14186a8f0` fallback, `0x140eef3f0`, `0x14186b4c0`
+```
+0x14186a8f0(behaviour, out, posPtr, rec, update, g6):
+  if b[rec+0xc] != 0 (DrivesRegularPattern): return 0x14186a710(behaviour, out, update, g6)
+  else (no shipped use): resolve ModuleOwner prop 291 Main modules vector +0x10; pick uniform random
+    module handle; resolve object type 127; Blocking prop 274; random footprint point 0x140c12220;
+    reject if not on field (0x140eef4b0) / reach check 0x140eef840; output tile/quarter-grid point;
+    details of 0x141fa9690 / 0x140eef840 only partly read.
+0x14186b4c0(&ctx, rec, &start, &target, &outPoints):
+  build segment struct; flag = DrivesRectengularInGrid (b[rec+0xd] != 0)
+  r1 = 0x140eef3f0(ctx, &segment, &outPoints)   // 0x141be4a70 field route query; fail or empty → fail
+  if flag == 0: return outPoints as is
+  if outPoints count == 1: return it
+  snap first/last points to 0.25 grid (diffs < 0.001)
+  for each pair of consecutive route points expand cells via 0x141bed980; for each interior cell:
+    dir = 0x141faee80(dx,dz)  // 0=(−,−)? 1=(+,..), 2=(..,−), 3=(..,+) ; helper 4 when invalid
+    candidate corner = ((cell.x + table_x)*0.25, (cell.y + table_y)*0.25) from 4-neighbour table
+      0x1452a4708 = {(-1,0),(1,0),(0,-1),(0,1)}
+    test on field 0x140eef4b0; corner pair chosen via tables 0x1452a4730/0x1452a4740 and
+      dot(corner direction, next direction) >= 0.99 for straight (0.449999988 threshold for build)
+    remove a point if 0.25 tiles squared (0.0625) from neighbour or collinear (dot >= 0.99)
+  append target; return true
+```
+Final motion state built by `0x141883e30`: per-node duration `0x141bded70`; behaviour `+0x20` path object; `+0x40` progress ms.
+
+### F8. Speed — `0x140c06510(actor, 17, baseSpeed, &outSpeed, &outSeqWord)`
+```
+outSpeed = 0.25 (0x14550d614); outSeqWord = 37 (walk01)
+model = 0x140c0a1a0(actor+0x60); oldPlace = b[actor+0x59]
+outSeqWord = 0x14186cf20(model, actor.vt9(), class 17, oldPlace, t2, 0)  // case 17 → 37 (0x14186d112 b8 25 00 00 00)
+block = TrafficFeedbackUnit(0x142012b90(unitAsset of actor))
+SpeedSource = w[block+0x20]:
+  1 (TakeFromAsset): outSpeed = f[block+0x24] OverwriteSpeed
+  0 (TakeFromCFG):   seqSpeed = f[0x140ca8820(model, SequenceIDs[outSeqWord])+8] or 0.25
+                     outSpeed = seqSpeed · f[unitManager+0x624b8] (UnitScaleFactor, 0.5)
+  other (Managed=2): outSpeed = baseSpeed passed (here −1.0)
+```
+Shipped farm vehicles: `SpeedSource TakeFromAsset`, `OverwriteSpeed 0.25` → `speed = 0.25 tiles/s` (one tile = 1 world unit; quarter-tile = 1 s).
+Per-node duration (`0x141bdED70`): `dist = sqrt(dx² + dy² + dz²)` (tile/world units, 3-D); `duration_ms = max(1, int(dist / speed · 1000))`; path total `i[pathObj+0x20] = Σ node durations`. Progress advances with the game clock (100 ms ticks); the motorized tick compares `remaining = total − progress` with 500 ms.
+
+### F9. What the field shows — touch box and crop Y scale
+Touch block `0x14186a2f0` (called every tick from `0x14186ae80`; runs in state 0 and state 1):
+```
+if (b[behaviour+0x6c] & 2) == 0: return         // ShrinksFieldsOnTouch bit
+now = (session kind 7/4/5) ? q[session+0x518] : q[0x1462bc248]+0x78+0x64
+if now − q[behaviour+0x60] < 300 ms: return     // at most every 300 ms; q[+0x60] = now
+if vt5() != 0: r2 = 0x141885dd0(behaviour, 2000)   // point 2000 ms ahead along path (uses path nodes)
+else: r2 = {f[actor+0x38], f[actor+0x40]}          // actor x,z
+(dx,dz) = r2 − actorPos; dist = sqrt(dx²+dz²)
+if dist > 0: (ux,uz) = (dx/dist, dz/dist)
+if ux²+uz² <= 1e-6: v9 = 0
+else:
+  yawTo = wrap(atan2(uz, ux), 0, 2π)
+  t9  = |wrap(yawTo − f[actor+0x48] yaw)| / 0.52359879        // π/6
+  t10 = 1 − clamp(t9, 0, 1)
+  remMs = (vt5() != 0) ? i[q[behaviour+0x20]+0x20] − i[behaviour+0x40] : 0
+  v9  = min(float(remMs) / 2000, t10)
+t11 = v9 · 0.4
+halfSize = ((t11 + 0.25)·0.5, 0.1)      // local x ∈ [−0.125, t11+0.125], y ∈ [−0.1, 0.1]
+offset   = t11·0.5
+0x140efb530(areaMgr+0xe8, halfSize, offset, actorPos, actor yaw)
+// when actor.vt6()==1 and i[actor+0x298] > 0, also for each of its stored path points
+// (count ≤7 inline actor+0x148, else q[actor+0x148], stride 0x30):
+//   pos=(f[entry+0xc], f[entry+0x14]), yaw=f[entry+8]; halfSize=(0.125,0.1), offset=0
+```
+`0x140efb530` queries buildings (`0x140cb2780`), tests overlap (`0x140efb270`), and for each overlapped field building calls `0x140f08ce0(vector,&ref)`: sorted find / insert 0x20-byte entry `{ref (16 B), timestamp +0x10 i64, value +0x18 f32}`; new entry gets timestamp `0x7fffffffffffffff` and value `1.0f`; then `entry+0x10 = now_ms` (first touch creates `{now,1.0}`, repeated touch only refreshes timestamp, keeps value).
+Growth/cut pass `0x140efbfd0(vector, visible)` every 100 ms tick (`AreaFeedbackManager` slot 47 `0x140793df0`):
+```
+now = same rule; visible = (q[manager+0x98] == 0) || (b[q[manager+0x98]+0x84] == 0)
+for each entry {ref, timestamp, value old}:
+  age = now − timestamp
+  if visible:
+    if age < 60000: new = max(0.2, 0.98·old + 0.004 − 0.01)   // = max(0.2, 0.98·old − 0.006)
+    else: new = min(1.0, old + 0.001)
+  else: age = 60000; new = 1.0
+  done = (age >= 60000 && new >= 1.0); changed = (old != new)
+  if done || changed: queue type-14 command:
+    {startMs = now, startScale = old, endMs = now + 100, endScale = new}
+  value = new; if done: remove entry
+```
+Render side `0x141c60170`: `scale(t) = startScale + (endScale − startScale)·clamp((t3 − (startMs − base))/100, 0, 1)` with scene clock `t3=[scene+0x34]`, `base=[scene+0x40]`; `0x141cc49c0` recurses node type 1 (`+0x30`) and for node type 4 (PROPCONTAINER) whose cfg has `AllowYScale` (`cfg+0x70 != 0`) writes `b[node+0x7f] = int(scale·255)`; `0x141cbcc50` copies `+0x7f → +0x80` and sets dirty bit `+0x7c |= 1`; `0x141cbbcf0`: `g = float(+0x80)/255`, `home = g·f[+0x6c]`, Y scale `= f[+0x74]·f[prop+0x60]·home`, XZ scale `= f[+0x74]·f[prop+0x64]·f[+0x6c]`, Y offset `= f[+0x54] + t11·home`. Range: g/scale 0.2..1.0 after a cut; new field ctor `+0x7d..+0x80 = 0xFF` (full). Rate check: from 1.0, 48 ticks = 4.8 s to 0.2 (`1.3·0.98^n − 0.3 = 0.2` at n=48), holds at 0.2 until age 60 s, then 800 ticks = 80 s to 1.0 (`+0.001/tick`, 100 ms tick). Tractor/Fertilizer have no flag → no entry, no change. The `.fc` actors on `_04.fc`/`_08.fc` (Job 146) are independent (Job 151 confirmed today).
+
+---
+
+**Address / byte table (what does · viewer today · finds again).**
+
+Viewer today: **not used** for all rows except where noted. `rust/app/src/field_workers.rs` only logs `NOT DRAWN: what drives on these fields in the game: {VehicleType}` per farm (335–337) and returns before that if the farm has no PersonSpawners (338–341); `rust/files/src/field_hands.rs:210-215` reads only the `VehicleType` string (empty → "Tractor"), not UnitClass/UnitAsset/cfg/amounts/flags. No crop scale in viewer (`AllowYScale`/`ShrinksFieldsOnTouch` not in `rust/`).
+
+| Address · bytes (today's exe) | What the code does in the engine | Viewer | Finds again |
+|---|---|---|---|
+| `0x142233e80` (`0x142233ef0 0f 95 45 ...`? short: `0x142233f06`, `0x142233f1c`, `0x142233f4f`) | `VehicleSpawners` item parser: UnitClass→+0, Amount_BaseModulesCount→+4, Amount_AdditionalModulesCount→+8, DrivesRegularPattern→+0xC (0x140077d90), DrivesRectengularInGrid→+0xD, ShrinksFieldsOnTouch→+0xE, VehicleType string→dataset word +0x10 (0x1452d2658 Tractor/Harvester/Fertilizer). | not used | tags `"VehicleSpawners"`, `"DrivesRegularPattern"@0x1452ee780`, `"DrivesRectengularInGrid"@0x1452ee768`, `"ShrinksFieldsOnTouch"@0x1452ee6b0`, `"VehicleType"@0x1452ee6a0`; call `0x142233e80` from `0x142234170`/`0x142234c40` |
+| `0x140beeea0` (mask `or dword [rsp+r8*4+0E0h],edx` @`0x140bef0ee`; `or ebx,4` @`0x140bef168`; `and ebx,0FFFFFFFBh` @`0x140bef16d`) | Per-building mask: AdditionalModule (tractor barn) alive/working → set bits for VehicleType ≤1 records found; FertilizerModule (silo) alive/working → bit2 (4). Computes prod from Factory7+0x13C / +0x200. Calls target formula per slot; trims excess actors (`0x140c05290`). | not used | bytes `0x140bef0ee`/`0x140bef168`; function `0x140beeea0` called from `0x140beeb00` |
+| `0x140beec00` (bytes `0x140beec8b` `cmp arg3,20`; `0x140beed5a` call `0x14499c6a4`; constants 0.2 `0x14550d604`, 1 `0x14550d868`, 2 `0x14550da48`) | Vehicle slot target count: mask bit/type check, builtFields<20→0, cap from MainLimit+bonus, v4 clamp, round(((1−v4)B+v4A)·min(1,P)), min 1 at P>0.2, round-robin across active types. | not used | bytes `0x140beec8b`/`0x140beed5a`; called from `0x140beeea0` |
+| `0x140ee43a0` (writes `i[r70+40h]` @`0x140ee67cb`, `d[r70+44h]` @`0x140ee67d3`, `i[r70+4ch]` @`0x140ee67db`; assets 269978/269980/269979 @`0x140ee65c6/5f4/61b`) | Init per-building spawner records: copies VehicleSpawner records (24 B) with DrivesRegularPattern/S drivesRectengularInGrid/ShrinksFieldsOnTouch/VehicleType at record-base +0x10/+0x11/+0x12/+0x14; stores MainLimit +0x40, bonusA +0x44, 0 +0x48, bonusB +0x4C. | not used | `0x140ee67cb` bytes; strings/offset `0x140ee6559`; call from `0x1408f6b20` |
+| `0x140bee030` (short: `0x140bee4c3 b[s_58+0x28]=...`, `b[s_58+0x29]=0`; `0x140bee5c9 i[s_48+8]=0`, `b[s_48+0x29]=1`, `w[s_48+0x2a]=w[v14+0x14]`) | Area spawn-slot builder: inserts per-building record at `arg1+0xa0` (0x140c28780/0x140c28b80), builds 0x30-byte slots: person +0x29=0, vehicle +0x29=1, +0x2A word VehicleType from vehicle record +0x14; sets record timestamp `now − 0x267A` and area flag +0x100. | not used | bytes `0x140bee5cd`/`0x140bee5d5`; vtable `0x14510fbd8` |
+| `0x140bef4e0` (`0x140bef735` `cmp ... 2710h`; `0x140bef8a6..f94c` barn spawn point; `0x140bef94c` call `0x141888b90`) | Spawner tick: recompute targets, skip motorized slot until `now − slotTimestamp >= 10000 ms`, resolve unit class place (8 = FarmWorkerMotorized), choose spawn point = AdditionalModule (tractor barn) place (property 338) else farm pos, spawn actor via 0x141888b90, set timestamp now. | not used | bytes/const `0x2710` @`0x140bef735`; table `0x14510fc70` slot 0; `0x141888b90` |
+| `0x141888b90` (`0x141888dcb q[r6+0x20]=arg1`; `0x141888dfb q[r6+0x28]=building handle`; `vt4` at `0x141888eed`) | Unit spawn: creates actor, sets pos (terrain floor via 0x14028a230), building handle +0x28, behaviour +0x10, actor+0x20 area manager, calls behaviour slot 4 init (`0x14186a060`). | not used | `0x141888b90`; call from `0x140bef99e` |
+| `0x14186a060` (`0x14186a0b4..c0` sets bit1 from `b[r2+0x0e]`; `0x14186a0ac` call `0x14186b000`; `0x14186a175/1dc/1fb` calls 0x14186a8f0; `0x14186a23f` wrap atan2; `0x14186a292` call 0x140c070d0) | FarmWorkerMotorized slot 4 init: read vehicle record, set ShrinksFieldsOnTouch bit (`+0x6c` bit1), set sequence place 1 (idle01), pick initial target waypoint (regular pattern or fallback, ensure >2 tiles sq), set yaw, place actor, state=1 timer/duration 0. | not used | vtable `0x14519c838` slot 4 (`0x14519c858`); bytes `0x14186a0c0` |
+| `0x14186ae80` (`0x14186af9b` writes `q[+0x50]=0`, `q[+0x58]=0FA0h`; `0x14186aebc` vtable slot 5; `0x14186af03` rand; `0x14186afe1` call touch) | Slot 26 tick: state 1 counts 100 ms to duration; state 0 checks `vt5`/remaining ≤500 ms, 1/6 → idle state 1 for 4000 ms, else plans next leg `0x14186b0f0`; transitions apply idle01/leave; calls touch every tick. | not used | vtable `0x14519c838` slot 26 (`0x14519c908`); bytes `0x14186af9b`; `0x14186aa2f`/`0x14186af03` |
+| `0x14186b0f0` (`0x14186b13a` call `0x140eef200`; `0x14186b2d1` call 0x14186a8f0; `0x14186b311` call 0x14186b4c0; `0x14186b364` call 0x140c06510; `0x14186b3a4` call 0x141883e30) | Plan next leg: build field context, pick target waypoint, route via 0x14186b4c0, resolve speed/sequence, build motion state from path points. | not used | bytes/calls; `0x141883e30` |
+| `0x14186a8f0` (`0x14186a95c` `cmp b[arg4+0xc],0`; `0x14186a973` call 0x14186a710; `0x14186ad67` call 0x140eef840) | Waypoint picker: DrivesRegularPattern branch calls `0x14186a710`; fallback picks random Main module footprint point, snaps to grid with field/reach checks. | not used | bytes `0x14186a95c`; `0x14186a710` |
+| `0x14186a710` (`0x14186a750` cmp 0Eh; `0x14186a763` call 0x140bee8a0; `0x14186a7b3..8b5` band/index/dir; `0x14186a8c6` output point) | Regular-pattern driver: splits per-building waypoint list into live-vehicle bands, finds self index among slot live-actor ids, moves index ±1 with bounce direction bit `+0x6c&1`; stores current index `+0x68` and direction when update. | not used | function `0x14186a710`; bytes `0x14186a84a..8b5` |
+| `0x140bee8a0` (binary search key compare @`0x140bee9ac/0a0e`) + `0x140beba30`/`0x140bebe00` (writes `d[q[home_20+8]]` @`0x140bed8ba..`) | Per-building record lookup by 16-byte building handle in area +0xa0 (stride 0x50) returning body=entry+0x10; `0x140beba30` triggers the FarmFields_Vehicle waypoint builder `0x140bebe00` writing into entry+0x30 (body+0x20) from the layer-2 block (origin/size/cell 0.25). | not used | `0x140bee8a0`; bytes `0x140bebd62` (call 0x140bebe00); `0x140bed8ba` |
+| `0x14186b4c0` (`0x14186b5a1` `setne b[arg2+0xd]`? short `s_1e4 = b[arg2+0xd]!=0`; `0x14186b9d2` table 0x1452a4708; `0x14186bf25` dot 0.99; `0x14186bf7a` 0.0625) | Leg path: field route `0x140eef3f0`; if DrivesRectengularInGrid, snap to 0.25-tile grid, insert 90° corners with 4-neighbour table and field test, drop collinear/close points; else keep route. | not used | bytes `0x14186bf25`/`0x14186bf7a`; tables `0x1452a4708`, `0x1452a4730/40`; `0x140eef3f0` |
+| `0x140c06510` (`0x140c06536` 0.25; `0x140c065ce` call 0x142012b90; `0x140c06600..45` branches; `0x140c0663d` mul 0x624b8) | Speed/sequence resolver: default 0.25, seq word 37; TakeFromAsset → OverwriteSpeed; TakeFromCFG → sequence speed × UnitScaleFactor; other → baseSpeed. | not used | bytes; constants 0.25 `0x14550d614` |
+| `0x141bdED70` (`0x141bdefa0` `cvttss2si` of `v5/farg4*1000`) | Per-node duration: `max(1, int(sqrt(dx²+dy²+dz²)/speed·1000))` ms; total path ms at +0x20. | not used | bytes `0x141bdefa0`; const 1000 `0x14550df10` |
+| `0x14186cf20` (`0x14186d112 b8 25 00 00 00 e9 5a 03 00 00`) | Sequence-class chooser case 17 (move) → place 37 walk01. | not used | raw bytes `b8 25 00 00 00` |
+| `0x14186a2f0` (`0x14186a300` mask bit2; `0x14186a35e` 300 ms gate; `0x14186a507` /0.52359879; `0x14186a57b` 0.4; `0x14186a5d7` call 0x140efb530; `0x14186a6c1` per-waypoint touch) | Harvester touch block: ≥300 ms, rotated box at actor from look-ahead yaw/remaining or pos; calls 0x140efb530 on AreaFeedbackManager+0xe8; also box (0.125,0.1) at each stored path point when vt6==1. | not used | bytes `0x14186a35e`; consts 0.52359879/0.4/0.125/2000 `0x14550d724/694/5ac/df48` |
+| `0x140efb530` (`0x140efbc3b` call 0x140f08ce0; `0x140efbc8e` writes timestamp) | Touch query: rotated box → building query 0x140cb2780 / overlap 0x140efb270 → insert/refresh growth entry {ref, timestamp, value}, writes timestamp=now. | not used | `0x140efb530`; `0x140cb2780`, `0x140efb270` |
+| `0x140f08ce0` (`0x140f08d5f` `0x7fffffffffffffff`, `0x140f08d6b` `1.0f`) | Sorted find/insert 0x20-byte growth entry keyed by building-ref handle; new entry value 1.0; returns `entry+0x10`. | not used | bytes `0x140f08d43`; `0x140f08ce0` |
+| `0x140efbfd0` (`0x140efc166` `cmp 60000`/`0xEA60`; `0x140efc187` `0.98·old+0.004−0.01`; `0x140efc1b6` `+0.001`; `0x140efc233` `+0x64` 100 ms; `0x140efc2f7` command) | Growth/cut pass per 100 ms tick: age<60 s decays `max(0.2,0.98old−0.006)`, else grows `min(1,old+0.001)`; not visible snaps 1.0/removes; queues type-14 with 100 ms interpolation. | not used | constants `0x14550d604/834/488/4bc/460/868`; `0xEA60` @`0x140efc166` |
+| `0x141cc49c0` (`0x141cc4a41` `b[v4+0x7f]=int(farg2*255)`) | Render tree walk: node type 1 recurses +0x30; node type 4 with cfg+0x70 (AllowYScale) writes target growth byte +0x7f. | not used | bytes `0x141cc4a41`; caller `0x141c60170` |
+| `0x141cbbcf0` (`0x141cbbe64` `t2=float(i[+0x80])/255`; Y scale `0x141cbbfac`, XZ `0x141cbbfb7`, offset `0x141cbc0af`) | Container transform: applies displayed growth g to Y scale and Y offset only; XZ unchanged. | not used | bytes `0x141cbbe64`; `0x141cbbfac` |
+| `0x141cbbab7 c7 41 7d ff ff ff ff` | PROPCONTAINER runtime ctor writes `i[+0x7d] = −1` → bytes +0x7d..+0x80 = 0xFF, so a new field is full-grown. | not used | bytes `0x141cbbab7` |
+| `0x140eec210` (8 B: `cmp dword [rcx+40h],-1; setne al`) and `0x140eec220` (10 B: `i[arg2]=i[arg1+0x40]; return q[arg1+0x20]`) | vt5: true while behaviour path progress `+0x40 != −1` (driving); vt10: returns path object `q[+0x20]`, writes progress `i[+0x40]`. | not used | `0x140eec210`, `0x140eec220`; vtable slots 5/10 of `0x14519c838` |
+| `0x141883e30` (writes `i[arg1+0x40] = min(t29,total)` @`0x141884719`; call `0x141c1ad80` @`0x141884079`) | Builds motion/path state `behaviour+0x20` from path points at given speed/seq word; sets progress = min(now,total). | not used | bytes `0x141884719`; call `0x141c17090` |
+| `0x140beba30` (finds record `0x140c28780`, layer lookup `0x140f078f0`, `t5 = q[r11+2*8+0x20]`, call `0x140bebe00` @`0x140bebd62`) | Area FarmFields_Vehicle builder: when a building with VehicleSpawner records and alive Add./Fert. module appears, builds its field waypoint vector into record entry+0x30. | not used | bytes `0x140bebd56..62`; table/layer index 2 |
+
+**Old-doc marks (placed in old docs, 2026-12-30).**
+
+- `docs/anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md:821`: "`ShrinksFieldsOnTouch` consumer is PROVEN … `DrivesRegularPattern`/`DrivesRectengularInGrid` and the field-tile path planner remain UNKNOWN" → **confirmed 2026-12-29** for ShrinksFieldsOnTouch chain; **WRONG, 2026-12-29: `DrivesRegularPattern` consumer is `0x14186a710` (banded ping-pong over the per-building waypoint list, called from `0x14186a8f0`); `DrivesRectengularInGrid` consumer is `0x14186b4c0` (quarter-tile grid path with 90° corners); field waypoint list builder found (`0x140beba30` → `0x140bebe00`), internals of `0x140bebe00` and `0x140eef3f0`/`0x141be4a70` only partly read (see Job 203).**
+- `docs/anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md:823`: "consumers of `ShrinksFieldsOnTouch`/`DrivesRegularPattern`/`DrivesRectengularInGrid` and the field-tile path planner remain UNKNOWN" → **WRONG, 2026-12-29: all three consumers proven: `0x14186a060`/`0x14186a2f0`, `0x14186a710`, `0x14186b4c0`; path list builder `0x140bebe00` head read (quarter-tile grid, layer place 2), full ordering UNKNOWN.**
+- `docs/anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md:823`: "VehicleType enum order (0 Tractor / 1 Harvester / 2 Fertilizer) inferred from dataset order/defaults" → **confirmed 2026-12-29**: parser stores dataset index (`0x142233e80` → `0x1452d2658` 3 names; `properties.xml:4545` default Tractor); mask loop tests VehicleType ≤1 numerically (`0x140bef0d9 cmp ax,1`) and bit2 +4; count formula indexes mask by VehicleType.
+- `docs/anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md:820` & `815`: spawner tick, 10 s gate (`0x140bef72f`/`0x2710`), vehicle slot `+0x29=1`, `+0x2A` word VehicleType → **confirmed 2026-12-29** (`0x140bef735` `cmp ... 2710h`; `0x140bee5cd/bee5d5`; note initial slot timestamp `now−0x267A` at `0x140bee625` means first spawn after ~150 ms, not 10 s). Spawn point for motorized = **AdditionalModule (tractor barn) place else building place** for all VehicleType (`0x140bef8a6..f94c`) — new, old doc did not say which module.
+- `docs/anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md:809-810`: SA unit classes/cfgs, `269969` cow `OverwriteSpeed 0.25`, `TrailerCount 1` trailer `trailer_01_transport_colony_01_back.cfg`, 269966/25312 FarmFields_Vehicle → **confirmed 2026-12-29**; plus new: 269966 has no ShrinksFieldsOnTouch (confirmed), 269967 is used as Harvester+shrink on 1010333/25006/25009/5463/5814.
+- `docs/shared/fixes/animation-and-feedback.md:1649`: "`DrivesRegularPattern`/`DrivesRectengularInGrid` and the field-tile path planner remain UNKNOWN" → **WRONG, 2026-12-29: same as above (0x14186a710, 0x14186b4c0; 0x140beba30→0x140bebe00, head only).**
+- `docs/shared/fixes/animation-and-feedback.md:1592-1611` (Job 151): ShrinksFieldsOnTouch per-unit flag, touch every 300 ms, box formula, `0x140efb530`/`0x140f08ce0` timestamp refresh, decay/grow formula, 100 ms interpolation, `AllowYScale` Y-only scaling → **confirmed 2026-12-29** (`0x14186a060`, `0x14186a2f0`, `0x140efbfd0`, `0x141cc49c0`, `0x141cbbcf0`, `0x141cbbab7` re-read; decay `max(0.2,0.98·old+0.004−0.01)`, grow `+0.001`/tick, 60 s `0xEA60`, 100 ms).
+- `docs/shared/fixes/animation-and-feedback.md:1645`: "other farms' harvester entries … building 1010329, UnitClass 269968" → **confirmed 2026-12-29**; and add 269968 also on 101270, 24798, 25003, 25128; 269967 (tractor model) as Harvester+shrink on 1010333, 25006, 25009, 5463, 5814; 269771 Grain only.
+- `docs/shared/plans/show-effects-polish.md:1411`: "tractors, harvesters and fertilizer carts of Anno 1800 (`VehicleSpawners`; the log names them)" not drawn → **confirmed 2026-12-29** (`rust/app/src/field_workers.rs:335-337` still only pushes `NOT DRAWN`; no rendering/model code).
+- `docs/shared/fixes/animation-and-feedback.md:1594-1595` (record offsets): vehicle record copy at `0x140ee645a..6472` is at element base v1 +0x10..+0x14 (DrivesRegularPattern +0x10, DrivesRectengularInGrid +0x11, ShrinksFieldsOnTouch +0x12, VehicleType word +0x14); `0x140c39b60` returns v1+4 so the pointer `r` reads r+0xe = ShrinksFieldsOnTouch, r+0xc/+0xd drives, r+0x10 VehicleType → **confirmed 2026-12-29** (clarify offsets in old table `+0x10..+0x14` were record-base, not returned-pointer).
+- `docs/anno1800/engine/world/ANNO1800-FEEDBACK-MAP.md:721-732` (Job 146): dataset by PLACE (7 FarmWorker, 8 FarmWorkerMotorized, 18 INTERNAL_TransportationStreet), 2001096/141486/142725 region feedback descriptions, counts/quality factor person-only → **confirmed 2026-12-29**; add Africa 142872 and Arctic has empty FarmFieldBuildings (no vehicles).
+
+**Viewer differences (read-only; not edited).**
+
+- `rust/app/src/field_workers.rs:335-337`: logs only `NOT DRAWN: what drives on these fields in the game: {own}` per `VehicleSpawners` Item (the string is only the VehicleType, default Tractor from `field_hands.rs:210-215`). Line 338-341 returns before logging if the farm has no `PersonSpawners` hands.
+- `rust/files/src/field_hands.rs:31-33` (`LEFT OUT`), `:110-111` (`vehicles: HashMap<i64, Vec<String>>`), `:210-215` (reads only `vehicletype`, defaults "Tractor"): no UnitClass/UnitAsset/CfgPath/Trailer/amounts/drives flags/ShrinksFieldsOnTouch reader.
+- No vehicle or trailer model drawing anywhere (grep: no `ShrinksFieldsOnTouch`, no `AllowYScale` in `rust/`); `rust/app/src/areas.rs` field modules draw at full scale (Job 151 line 1616, still true).
+- No field crop scale animation: not built (`0x141cc49c0`/`0x141cbbcf0` chain absent).
+- Recommended future work for S21: read `VehicleSpawners` full fields and unit class chain (reuse `rust/files/src/carts.rs`/`trailers.rs` lookups), spawn actors per F1/F2/F4, drive with F5–F8, scale touched fields per F9. (Viewer changes are not part of this research job.)
+
+**UNKNOWN / not read fully.**
+
+- Exact traversal/ordering and formula inside `0x140bebe00` (farm-field waypoint list builder; 8744 B) beyond: requires layer block cell 0.25, grid origin/size `+0x20/+0x24`, `+8/+0xc`, uses main module list `0x14108b1e0`/`0x14108a8c0`, emits quarter-tile-offset point pairs (0.125/0.25/0.375/0.5) into entry+0x30; where the layer-2 block comes from (`0x140f078f0` caller/lookup object) not traced.
+- `0x140eef3f0` → `0x141be4a70` field route query (827 B) internals not read; result is a point list per leg.
+- `DrivesRegularPattern=0` fallback branch in `0x14186a8f0` (random field point snapping with `0x141fa9690`/`0x140eef840`) only partly read; no shipped asset sets it to 0.
+- Exact motion interpolation along a path (who advances `behaviour+0x40`/actor position each tick, turn/rotation rate) is generic traffic-unit motion (`0x141883e30` + shared actor tick) not fully traced; we proved path build, speed 0.25 t/s, node duration formula, yaw initial atan2 and sequence selection.
+- Clip playback rate of vehicle sequences (cfg `Speed 0.7` in harvester_01.cfg seq 2000 vs 1.0 in other vehicles; whether playback scales with 0.25 t/s) not read in exe.
+- `0x14186a710` band math with init-time `g6=1` offset (self not yet in slot vector during `0x14186a060`) used only for initial target/2-tile check; exact band chosen during init not cross-checked against live actors.
+- Africa trailer cfg name for 123974/131241/131242/131243 not printed in full (only TrailerCount 1 + `data/dlc06/...` prefix); 131243 CfgPath inferred as colony_02 front cfg (4 CfgPath occurrences with 123974/131241/131242 verified).
+- Arctic 142725 inherits 2001096; its own FarmFieldBuildings list has no VehicleSpawner entries — whether inherited base entries apply to Arctic buildings not traced in code (outside F4 region overlay parse).
+- 1800 "other farms" vehicle entries beyond the 29 VehicleSpawners listed were not surveyed beyond the four FeedbackDescriptions.
 

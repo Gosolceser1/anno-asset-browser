@@ -8,6 +8,7 @@
 use super::tree::{Kind, NONE, Place, TOP, Tree};
 use super::xpath::{self, Value};
 use crate::game::Which;
+use crate::inside;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -95,8 +96,7 @@ impl Runner<'_> {
             self.says(asked, "lists that name each other");
             return;
         }
-        let read = std::fs::read(file).map_err(|why| why.to_string());
-        let roots = read.and_then(|own| self.tree.adds(own));
+        let roots = crate::disk::read(file).and_then(|own| self.tree.adds(own));
         let before = std::mem::replace(&mut self.file, file.into());
         self.depth += 1;
         match roots.as_deref() {
@@ -156,10 +156,14 @@ impl Runner<'_> {
                 continue;
             }
             let file = self.says_of(own, "File").unwrap_or_default();
-            let path = match file.strip_prefix('/') {
-                Some(own) => self.around.folder.join(own),
-                None => self.file.parent().unwrap_or(self.around.folder).join(&file),
+            // A first `/` is the folder of the mod. What leads out of that is refused before anybody
+            // asks for it: that is our own rule, as mods come from strangers.
+            let root = self.around.folder;
+            let (from, named) = match file.strip_prefix('/') {
+                Some(own) => (root, own),
+                None => (self.file.parent().unwrap_or(root), &*file),
             };
+            let path = inside::within(root, from, named)?;
             self.lists(&path, Some(own));
         }
         Ok(())
@@ -251,7 +255,10 @@ impl Runner<'_> {
         let text = text.trim();
         let text = text.strip_prefix('~').unwrap_or(text);
         match self.around.which {
-            Which::Anno1800 => self.finds_whole(&within.joined(text)),
+            Which::Anno1800 => match within.numbered(text) {
+                Some((within, text)) => self.finds_whole(&within.joined(text)),
+                None => self.finds_whole(&within.joined(text)),
+            },
             Which::Anno117 => {
                 let text = self.with_options(text)?;
                 self.finds_117(&text, within)
@@ -739,6 +746,18 @@ impl Within {
         whole.strip_suffix('/').unwrap_or(&whole).into()
     }
 
+    /// `@123/X` of Anno 1800 (`0x140190771`, its text `@%d`): `X` in the values of asset 123, when
+    /// the change itself names no `GUID`; a `Template` does not count then. Else it is taken as it
+    /// stands. The helper it gives, and what is left of *path*.
+    fn numbered<'a>(&self, path: &'a str) -> Option<(Self, &'a str)> {
+        let rest = path.strip_prefix('@').filter(|_| !self.helper.starts_with("//Asset["))?;
+        let size = rest.find(|own: char| !own.is_ascii_digit()).unwrap_or(rest.len());
+        // The game writes the number anew and looks for that text: "@007" is none.
+        let number: i32 = rest[..size].parse().ok()?;
+        let helper = format!("//Values[Standard/GUID='{number}']");
+        (number.to_string() == rest[..size]).then(|| (Self { helper }, &rest[size..]))
+    }
+
     /// For a condition or a content: one that begins with `//` means the whole file, and in Anno
     /// 1800 (`0x14018f0e2`) all but those that begin with one `/`. `~` keeps it all the same.
     fn for_others(&self, path: &str, which: Which) -> Self {
@@ -786,6 +805,77 @@ mod tests {
         std::fs::remove_dir_all(&place).unwrap();
         let text = tree::together(FILE.as_bytes(), &own.pieces()).unwrap();
         (String::from_utf8(text).unwrap().replace('\n', ""), told)
+    }
+
+    /// What a mod gets that includes *named* from its list in `a/`, with a list outside that would
+    /// change the file: by the drive, by `..`, by a link. *packs* the folder of the mod first.
+    fn reaches(which: Which, named: &[String], packs: bool) -> (String, Told) {
+        use crate::disk::tests::packed;
+        let place = std::env::temp_dir().join(format!("anno_out_{which:?}_{packs}_{}", std::process::id()));
+        _ = std::fs::remove_dir_all(&place);
+        std::fs::create_dir_all(place.join("mod/a")).unwrap();
+        std::fs::create_dir_all(place.join("private")).unwrap();
+        let bad = "<ModOps><ModOp Type='remove' Path='//Flags'/></ModOps>";
+        std::fs::write(place.join("secret.xml"), bad).unwrap();
+        std::fs::write(place.join("private/secret.xml"), bad).unwrap();
+        let far = place.to_str().unwrap();
+        let line = |own: &String| format!("<Include File=\"{}\"/>", own.replace("FAR", far));
+        let list: String = named.iter().map(line).collect();
+        let list = format!("<ModOps>{list}<Include File='../in.xml'/></ModOps>");
+        let good = "<ModOps><ModOp Type='remove' Path='//Work'/></ModOps>";
+        let folder = if packs {
+            let files = [("a/assets.xml", list.as_bytes(), 0), ("in.xml", good.as_bytes(), 0)];
+            std::fs::write(place.join("mod.zip"), packed(&files)).unwrap();
+            place.join("mod.zip")
+        } else {
+            std::fs::write(place.join("mod/a/assets.xml"), &list).unwrap();
+            std::fs::write(place.join("mod/in.xml"), good).unwrap();
+            crate::inside::tests::link(&place.join("mod/a/out"), &place.join("private"));
+            place.join("mod")
+        };
+        let mut own = Tree::read(FILE.into()).unwrap();
+        let (ids, options) = (HashSet::new(), HashMap::new());
+        let around = Around { which, ids: &ids, options: &options, id: "me", folder: &folder };
+        let told = make(&mut own, &folder.join("a/assets.xml"), &around);
+        _ = std::fs::remove_dir(place.join("mod/a/out"));
+        std::fs::remove_dir_all(&place).unwrap();
+        let text = tree::together(FILE.as_bytes(), &own.pieces()).unwrap();
+        (String::from_utf8(text).unwrap(), told)
+    }
+
+    #[test]
+    fn no_include_leads_out_of_the_mod() {
+        let more = [
+            "../../secret.xml",
+            "/../secret.xml",
+            "/a/../../secret.xml",
+            "..\\..\\secret.xml",
+            "FAR/secret.xml",
+            "FAR\\secret.xml",
+            "/FAR/secret.xml",
+            "\\\\?\\FAR\\secret.xml",
+        ];
+        // `../secret.xml` and `/secret.xml` from `a/` stay in the mod: nothing is there.
+        let ways = crate::inside::tests::WAYS.iter().filter(|own| {
+            !matches!(**own, "../secret.xml" | "..\\secret.xml" | "a/../../secret.xml" | "/secret.xml")
+        });
+        let ways: Vec<String> = ways.chain(&more).map(|own| (*own).into()).collect();
+        for which in [Which::Anno1800, Which::Anno117] {
+            for packs in [false, true] {
+                let mut ways = ways.clone();
+                if !packs {
+                    ways.push("out/secret.xml".into());
+                }
+                let (text, told) = reaches(which, &ways, packs);
+                assert!(text.contains(FLAGS), "{which:?}: a list outside was read: {told:?}");
+                // The rest of the mod is done.
+                assert!(!text.contains("<Work>") && told.made == 1, "{told:?}");
+                assert_eq!(told.problems.len(), ways.len(), "{:#?}", told.problems);
+                for (own, way) in told.problems.iter().zip(&ways) {
+                    assert!(own.contains(inside::REFUSED), "{way}: {own}");
+                }
+            }
+        }
     }
 
     /// FILE with one part of it as another.
@@ -845,6 +935,21 @@ mod tests {
         let wanted = with(FLAGS, "<F><Key>6</Key></F><F><Key>5</Key></F>");
         for which in [Which::Anno1800, Which::Anno117] {
             all_well(which, list, &wanted);
+        }
+    }
+
+    #[test]
+    fn a_number_stands_for_the_values_of_an_asset() {
+        for which in [Which::Anno1800, Which::Anno117] {
+            let list = "<ModOp Type='remove' Path='@1/Flags' Condition='@1/List'/>";
+            all_well(which, list, &with(FLAGS, ""));
+            let list = "<ModOp Type='replace' GUID='1' Path='/Values/Flags' \
+                Content=\"@1/List/Item[Key='6']/Key\"/>";
+            all_well(which, list, &with(FLAGS, "<Key>6</Key>"));
+        }
+        for wrong in ["GUID='1' Path='@1/Flags'", "Path='@01/Flags'"] {
+            let (text, told) = made(Which::Anno1800, &format!("<ModOp Type='remove' {wrong}/>"));
+            assert_eq!((text.as_str(), told.problems.len()), (FILE, 1), "{wrong}");
         }
     }
 

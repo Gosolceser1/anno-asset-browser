@@ -6,14 +6,14 @@
 //! themselves: docs/shared/fixes/assets-and-packages.md, "The mods that are installed here".
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
-use std::time::UNIX_EPOCH;
 
 use crate::archive::{Archive, Entry, Loose};
 use crate::cfg::resolved;
+use crate::disk::{self, sorted};
 use crate::game::Game;
+use crate::inside;
 use crate::json::Json;
 
 /// Where both games have the mods that the player installed, beside `maindata`.
@@ -26,6 +26,8 @@ const ABOUT: [&str; 2] = ["modinfo.json", "modinfo.jsonc"];
 const CHANGES: &str = "<ModOps";
 /// Files that name others.
 const TEXTS: [&str; 2] = ["cfg", "prp"];
+/// What stands for another file (Anno 1800).
+const LINK: &str = ".lnk";
 
 /// A file of a mod: its name in the game, and where it is.
 #[derive(Clone, Debug, PartialEq)]
@@ -47,6 +49,9 @@ pub struct Mod {
     pub files: Vec<Own>,
     /// The lists of changes: they are no files of their own.
     pub changes: Vec<Own>,
+    /// Whether it lies as the games look for a mod: a folder of its own with a `data` or a
+    /// `modinfo.json`, and no loose files.
+    pub is_whole: bool,
     /// Where it was laid, when it does not say that itself: the path and what speaks for it.
     pub laid: Option<String>,
     /// What could not be read of it.
@@ -69,20 +74,12 @@ pub fn wanted(folder: &Path) -> Vec<PathBuf> {
     all.iter().find(|own| own.0 == folder).map_or_else(Vec::new, |own| own.1.clone())
 }
 
-fn sorted(folder: &Path) -> Result<Vec<PathBuf>, String> {
-    let told = |why| format!("{}: {why}", folder.display());
-    let mut all: Vec<PathBuf> =
-        fs::read_dir(folder).map_err(told)?.flatten().map(|own| own.path()).collect();
-    all.sort();
-    Ok(all)
-}
-
 fn is_named(path: &Path, name: &str) -> bool {
     path.file_name().is_some_and(|own| own.eq_ignore_ascii_case(name))
 }
 
 /// *text* without its remarks, which JSON does not know: `// ...` and `/* ... */`.
-fn without_remarks(text: &str) -> String {
+pub(crate) fn without_remarks(text: &str) -> String {
     let (mut found, mut rest) = (String::with_capacity(text.len()), text);
     let mut is_quoted = false;
     while let Some(letter) = rest.chars().next() {
@@ -108,10 +105,42 @@ fn without_remarks(text: &str) -> String {
     found
 }
 
+/// The links of the *mods* of Anno 1800: `x.dds.lnk` is a text with the name of another file, and
+/// whoever asks for `x.dds` gets that one (`0x1400a3ac0`). They are told, and not followed: whether
+/// a file of a stranger may stand for another one is the user's to say.
+pub(crate) fn links(mods: &[Mod]) -> Vec<String> {
+    let all = mods.iter().flat_map(|own| own.files.iter().map(move |file| (own, &file.name)));
+    let all = all.filter(|own| own.1.ends_with(LINK));
+    all.map(|(own, name)| format!("{}: {name}: stands for another file, not followed", own.title()))
+        .collect()
+}
+
+/// Whether *path*, which lies in the folder *root*, is a link that is not followed, and why: it
+/// leads out, or to a folder, which could be the one around it.
+fn unfollowed(root: &Path, path: &Path) -> Option<String> {
+    if !inside::is_link(path) {
+        return None;
+    }
+    let name = path.strip_prefix(root).unwrap_or(path).display();
+    if !inside::is_real(root, path) {
+        return Some(format!("{}: {name}: a link leads out", inside::REFUSED));
+    }
+    path.is_dir().then(|| format!("{name}: a link to a folder is not followed"))
+}
+
+/// What a folder is called; a .zip without its ending, which is the folder that was packed.
+pub(crate) fn called(folder: &Path) -> String {
+    let own = if disk::is_zip(folder) { folder.file_stem() } else { folder.file_name() };
+    own.unwrap_or_default().to_string_lossy().into_owned()
+}
+
 impl Mod {
     fn says(&mut self, file: &Path) {
-        let text = fs::read(file).map(|own| String::from_utf8_lossy(&own).into_owned());
-        let about = text.map_err(|why| why.to_string()).and_then(|text| {
+        if let Some(why) = unfollowed(&self.folder, file) {
+            return self.problems.push(why);
+        }
+        let text = disk::read(file).map(|own| String::from_utf8_lossy(&own).into_owned());
+        let about = text.and_then(|text| {
             Json::read(&without_remarks(&text)).ok_or_else(|| "it is damaged".into())
         });
         match about {
@@ -133,17 +162,22 @@ impl Mod {
             Vec::new()
         });
         for path in all {
+            if let Some(why) = unfollowed(&self.folder, &path) {
+                self.problems.push(why);
+                continue;
+            }
             let Some(last) = path.file_name().and_then(OsStr::to_str) else {
                 self.problems.push(format!("{}: no name for the game", path.display()));
                 continue;
             };
             let name = format!("{name}/{last}").to_lowercase();
-            if path.is_dir() {
+            if disk::is_dir(&path) {
                 self.lays(&path, &name);
                 continue;
             }
             let is_list = name.ends_with(".xml")
-                && fs::read(&path).is_ok_and(|own| String::from_utf8_lossy(&own).contains(CHANGES));
+                && disk::read(&path)
+                    .is_ok_and(|own| String::from_utf8_lossy(&own).contains(CHANGES));
             if is_list {
                 self.changes.push(Own { name, path });
             } else if name.ends_with(".xml") {
@@ -158,18 +192,21 @@ impl Mod {
 
     /// What it is called: its name, else that of its folder.
     pub fn title(&self) -> String {
-        let folder = || self.folder.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let folder = || called(&self.folder);
         self.name.clone().filter(|own| !own.is_empty()).unwrap_or_else(folder)
+    }
+
+    /// By what the lists of the player name it: its `ModID`, else its folder (Anno 1800,
+    /// `0x1400b7cfb`).
+    pub fn known_as(&self) -> String {
+        self.id.clone().filter(|own| !own.is_empty()).unwrap_or_else(|| called(&self.folder))
     }
 
     /// As one more archive of the game, which is what the rest of the program knows.
     pub(crate) fn archive(&self) -> Archive {
         let one = |(at, own): (usize, &Own)| {
-            let about = fs::metadata(&own.path).ok();
-            let time = about.as_ref().and_then(|own| own.modified().ok());
-            let time = time.and_then(|own| own.duration_since(UNIX_EPOCH).ok());
-            let size = about.map_or(0, |own| own.len());
-            Entry::loose(own.name.clone(), at, size, time.map_or(0, |own| own.as_secs()))
+            let (size, time) = disk::about(&own.path).unwrap_or_default();
+            Entry::loose(own.name.clone(), at, size, time)
         };
         Archive {
             name: format!("mod: {}", self.title()),
@@ -180,28 +217,52 @@ impl Mod {
     }
 }
 
+/// The mods in the player's own *folder* of mods, by path. A link in it is the player's doing, and
+/// followed; one in a mod is not (`unfollowed`).
+pub fn players(folder: &Path) -> Result<Vec<Mod>, String> {
+    let mut refused = Vec::new();
+    let mut found = Vec::new();
+    for own in sorted(folder)?.iter().filter(|own| disk::is_dir(own) && !is_off(own)) {
+        found.extend(inside(own, own, &mut refused)?);
+        if let Some(own) = found.last_mut() {
+            own.problems.append(&mut refused);
+        }
+    }
+    Ok(found)
+}
+
+/// The player switches a mod off with a sign before its name: 0x1400a57fa of Anno 1800,
+/// 0x140405d09 of Anno 117.
+fn is_off(own: &Path) -> bool {
+    own.file_name().unwrap_or_default().to_string_lossy().starts_with(['-', '.'])
+}
+
 /// The mods in *folder*, itself or below it, by path: each folder that says of itself that it is one,
-/// or that has a `data`. One can hold others.
-pub fn inside(folder: &Path) -> Result<Vec<Mod>, String> {
-    let all = sorted(folder)?;
+/// or that has a `data`. One can hold others. Nothing is looked at that is not in *root*; the links
+/// that were met are told in *refused*.
+fn inside(folder: &Path, root: &Path, refused: &mut Vec<String>) -> Result<Vec<Mod>, String> {
+    let mut all = sorted(folder)?;
+    all.retain(|own| match unfollowed(root, own) {
+        Some(why) => {
+            refused.push(why);
+            false
+        }
+        None => true,
+    });
     let about = ABOUT.iter().find_map(|name| all.iter().find(|own| is_named(own, name)));
-    let data = all.iter().find(|own| is_named(own, DATA) && own.is_dir());
+    let data = all.iter().find(|own| is_named(own, DATA) && disk::is_dir(own));
     let mut found = Vec::new();
     if about.is_some() || data.is_some() {
-        let mut own = Mod { folder: folder.into(), ..Mod::default() };
+        let mut own = Mod { folder: folder.into(), is_whole: true, ..Mod::default() };
         about.into_iter().for_each(|file| own.says(file));
         data.into_iter().for_each(|data| own.lays(data, DATA));
         found.push(own);
     }
     let is_around = found.is_empty();
-    // The player switches a mod off with a sign before its name: 0x1400a57fa of Anno 1800,
-    // 0x140405d09 of Anno 117.
-    let is_off = |own: &Path| {
-        let name = own.file_name().unwrap_or_default().to_string_lossy();
-        is_around && name.starts_with(['-', '.'])
-    };
-    for below in all.iter().filter(|own| own.is_dir() && Some(*own) != data && !is_off(own)) {
-        found.extend(inside(below)?);
+    for below in all.iter().filter(|own| disk::is_dir(own) && Some(*own) != data) {
+        if !(is_around && is_off(below)) {
+            found.extend(inside(below, root, refused)?);
+        }
     }
     Ok(found)
 }
@@ -214,7 +275,7 @@ pub fn place(folder: &Path) -> PathBuf {
 /// The mods that the player installed in the game in *folder*. None there: the list is empty.
 pub fn installed(folder: &Path) -> Result<Vec<Mod>, String> {
     let own = place(folder);
-    if own.is_dir() { inside(&own) } else { Ok(Vec::new()) }
+    if disk::is_dir(&own) { players(&own) } else { Ok(Vec::new()) }
 }
 
 /// The nearest folder `data` around a *file*, and what the file is called in the game when that is the
@@ -227,9 +288,16 @@ fn holder(file: &Path) -> Option<(&Path, String)> {
 
 /// What to ask for (`wants`) so that a *file* on the disk is there, and what it is called then: with
 /// its mod where one says of itself that it is one, else as `loose` finds it.
+///
+/// A folder or a .zip opens as the first whole object in it (`wholes`).
 pub fn opened(file: &Path) -> Result<(PathBuf, String), String> {
+    if disk::is_dir(file) {
+        let first = wholes(&read(&[file.into()])?).into_iter().next();
+        let first = first.ok_or_else(|| format!("{}: there is no .cfg in it", file.display()))?;
+        return Ok((file.into(), first));
+    }
     let known = holder(file).and_then(|(data, name)| Some((data.parent()?, name)));
-    let says = |own: &Path| ABOUT.iter().any(|about| own.join(about).is_file());
+    let says = |own: &Path| ABOUT.iter().any(|about| disk::is_file(&own.join(about)));
     if let Some((folder, name)) = known.filter(|own| says(own.0)) {
         return Ok((folder.into(), name));
     }
@@ -239,15 +307,9 @@ pub fn opened(file: &Path) -> Result<(PathBuf, String), String> {
     Ok((file.into(), name))
 }
 
-/// What a .cfg is called that belongs nowhere.
-fn alone(file: &Path) -> String {
-    let last = file.file_name().unwrap_or_default().to_string_lossy();
-    format!("{DATA}/{FOLDER}/{last}").to_lowercase()
-}
-
 /// Whether *file* is what *stem* stands for: itself, a level of it (`_lod1`), or a size of the
 /// picture (`_0`).
-fn is_of(file: &str, stem: &str) -> bool {
+pub(crate) fn is_of(file: &str, stem: &str) -> bool {
     let own = file.rsplit_once('.').map_or(file, |own| own.0);
     let Some(rest) = own.strip_prefix(stem) else { return false };
     let level = rest.strip_prefix("_lod").or_else(|| rest.strip_prefix('_'));
@@ -256,19 +318,20 @@ fn is_of(file: &str, stem: &str) -> bool {
 }
 
 /// What the elements of *text* say that looks like the path of a file.
-fn named(text: &str) -> impl Iterator<Item = &str> {
+pub(crate) fn named(text: &str) -> impl Iterator<Item = &str> {
     let says = text.split('<').filter_map(|own| own.split_once('>')).map(|own| own.1.trim());
     says.filter(|own| own.contains(['/', '\\']) && own.contains('.'))
 }
 
-/// A .cfg that belongs nowhere, with what lies beside it of the files that it names: in its folder, or
-/// in a folder there that is called as in the path (`maps`, `rdm`). Nothing else is looked at, as it
-/// can lie among anything. This is no rule of a game, which knows no such files.
-fn beside(file: &Path) -> Result<Mod, String> {
+/// A single .cfg, whose folder is *at* in the game, with what lies beside it of the files that it
+/// names: in its folder, or in a folder there that is called as in the path (`maps`, `rdm`). Nothing
+/// else is looked at, as it can lie among anything, and nothing out of that folder. This is no rule
+/// of a game, which knows no such files.
+fn beside(file: &Path, at: &str) -> Result<Mod, String> {
     let folder = file.parent().ok_or_else(|| format!("{}: in no folder", file.display()))?;
     let mut own = Mod { folder: folder.into(), name: Some(alone_title(file)), ..Mod::default() };
     let mut lists: HashMap<PathBuf, Vec<PathBuf>> = HashMap::new();
-    let mut looks = vec![alone(file)];
+    let mut looks = vec![format!("{at}/{}", alone_title(file)).to_lowercase()];
     let mut known: HashSet<String> = looks.iter().cloned().collect();
     let mut taken = HashSet::new();
     while let Some(name) = looks.pop() {
@@ -277,14 +340,24 @@ fn beside(file: &Path) -> Result<Mod, String> {
         // `maps/x.psd` before `x.psd`: the nearest to what is written.
         let mut below: Vec<PathBuf> = vec![folder.into()];
         let parts: Vec<&str> = to.split('/').collect();
-        below.extend((0..parts.len()).map(|at| parts[at..].iter().fold(folder.into(), join)));
+        for at in 0..parts.len() {
+            match inside::within(folder, folder, &parts[at..].join("/")) {
+                Ok(own) => below.push(own),
+                Err(why) if own.problems.contains(&why) => {}
+                Err(why) => own.problems.push(why),
+            }
+        }
         for place in below.into_iter().rev() {
             let all = lists.entry(place).or_insert_with_key(|own| sorted(own).unwrap_or_default());
             let mut has_it = false;
-            for path in all.iter().filter(|own| own.is_file()) {
+            for path in all.iter().filter(|own| disk::is_file(own)) {
                 let Some(last) = path.file_name().and_then(OsStr::to_str) else { continue };
                 let last = last.to_lowercase();
                 if !is_of(&last, stem) {
+                    continue;
+                }
+                if let Some(why) = unfollowed(folder, path) {
+                    own.problems.push(why);
                     continue;
                 }
                 has_it = true;
@@ -293,10 +366,21 @@ fn beside(file: &Path) -> Result<Mod, String> {
                     continue;
                 }
                 let is_text = TEXTS.iter().any(|own| last.ends_with(&format!(".{own}")));
-                if let Some(bytes) = is_text.then(|| fs::read(path).ok()).flatten() {
+                if let Some(bytes) = is_text.then(|| disk::read(path).ok()).flatten() {
                     let text = String::from_utf8_lossy(&bytes);
-                    let more = named(&text).map(|own| resolved(&called, own));
-                    looks.extend(more.filter(|own| known.insert(own.clone())));
+                    for path in named(&text) {
+                        // A path of the studio's own drives counts from its `data`, as in the game.
+                        let is_far = path.starts_with("//") || path.starts_with(r"\\");
+                        let far = is_far.then(|| inside::refuses(path));
+                        let path = resolved(&called, path);
+                        if !known.insert(path.clone()) {
+                            continue;
+                        }
+                        match far.flatten().or_else(|| inside::refuses(&path)) {
+                            Some(why) => own.problems.push(why),
+                            None => looks.push(path),
+                        }
+                    }
                 }
                 own.files.push(Own { name: called, path: path.clone() });
             }
@@ -308,17 +392,13 @@ fn beside(file: &Path) -> Result<Mod, String> {
     Ok(own)
 }
 
-fn join(to: PathBuf, part: &&str) -> PathBuf {
-    to.join(part)
-}
-
 /// The .cfg and .prp files in *folder* and, when *is_deep*, below it: the nearest first.
 fn texts_in(folder: &Path, is_deep: bool) -> Vec<PathBuf> {
     let (mut found, mut below) = (Vec::new(), vec![folder.to_owned()]);
     while !below.is_empty() {
-        let all: Vec<PathBuf> =
-            below.iter().flat_map(|own| sorted(own).unwrap_or_default()).collect();
-        let (folders, files): (Vec<_>, Vec<_>) = all.into_iter().partition(|own| own.is_dir());
+        let all = below.iter().flat_map(|own| sorted(own).unwrap_or_default());
+        let all: Vec<PathBuf> = all.filter(|own| unfollowed(folder, own).is_none()).collect();
+        let (folders, files): (Vec<_>, Vec<_>) = all.into_iter().partition(|own| disk::is_dir(own));
         found.extend(files.into_iter().filter(|own| TEXTS.iter().any(|end| ends(own, end))));
         below = if is_deep { folders } else { Vec::new() };
     }
@@ -340,17 +420,21 @@ fn belongs(
     let mut lists: HashMap<PathBuf, Vec<String>> = HashMap::new();
     let mut votes: HashMap<(usize, String), usize> = HashMap::new();
     let mut known = HashSet::new();
+    let names: Vec<String> = around.iter().map(|own| called(own)).collect();
     for file in texts {
-        let bytes = fs::read(file).map_err(|why| format!("{}: {why}", file.display()))?;
+        let bytes = disk::read(file).map_err(|why| format!("{}: {why}", file.display()))?;
         for path in named(&String::from_utf8_lossy(&bytes)).map(|own| resolved("", own)) {
             if !path.starts_with("data/") || !known.insert(path.clone()) {
                 continue;
             }
             let parts: Vec<&str> = path.split('/').collect();
             for (at, place) in around.iter().enumerate() {
-                for cut in (0..parts.len() - 1).filter(|&cut| is_named(place, parts[cut])) {
+                for cut in
+                    (0..parts.len() - 1).filter(|&cut| names[at].eq_ignore_ascii_case(parts[cut]))
+                {
                     let rest = &parts[cut + 1..];
-                    let folder = rest[..rest.len() - 1].iter().fold(place.to_path_buf(), join);
+                    let to = rest[..rest.len() - 1].join("/");
+                    let Ok(folder) = inside::within(place, place, &to) else { continue };
                     let all = lists.entry(folder).or_insert_with_key(|own| {
                         let all = sorted(own).unwrap_or_default();
                         all.iter().map(|own| alone_title(own).to_lowercase()).collect()
@@ -380,42 +464,50 @@ fn belongs(
     }
 }
 
-/// The folder with *texts* in it, of which the first is the nearest, laid where it belongs.
-fn placed(texts: &[PathBuf]) -> Result<Option<Mod>, String> {
+/// The folder with *texts* in it, of which the first is the nearest, laid where it belongs: *top*,
+/// or one in it.
+fn placed(texts: &[PathBuf], top: &Path) -> Result<Option<Mod>, String> {
     let Some(first) = texts.first() else { return Ok(None) };
-    let around: Vec<&Path> = first.ancestors().skip(1).collect();
+    let around: Vec<&Path> =
+        first.ancestors().skip(1).take_while(|own| own.starts_with(top)).collect();
     let Some((folder, name, files)) = belongs(texts, &around)? else { return Ok(None) };
-    let laid = format!("{name}, as {files} of the files that it names there are in it");
+    let mut own = Mod { laid: Some(laid(&name, files)), ..Mod::default() };
     // That of the folder around it says more than `data`.
-    let around = folder.parent().filter(|_| name == DATA).unwrap_or(&folder).to_owned();
-    let mut own = Mod { folder: around, laid: Some(laid), ..Mod::default() };
+    let holds = folder.parent().filter(|_| name == DATA);
+    own.name = holds.map(called);
+    own.folder = holds.filter(|own| own.starts_with(top)).unwrap_or(&folder).to_owned();
     own.lays(&folder, &name);
     Ok(Some(own))
 }
 
-/// A single file from anywhere: with the folder that it belongs to by what it names, or by what those
-/// beside it name; else with what lies beside it; else as a folder `data` around it has it.
+fn laid(name: &str, files: usize) -> String {
+    format!("{name}, as {files} of the files that it names there are in it")
+}
+
+/// A single file from anywhere, with what lies beside it, called as it says itself, or as those beside
+/// it say; else as a folder `data` around it has it. Only its own folder is looked at: what lies
+/// around that is not known to be of the same mod.
 fn loose(file: &Path) -> Result<Mod, String> {
-    if let Some(own) = placed(&[file.into()])? {
-        return Ok(own);
+    let folder = file.parent().ok_or_else(|| format!("{}: in no folder", file.display()))?;
+    let mut found = belongs(&[file.into()], &[folder])?;
+    if found.is_none() {
+        found = belongs(&texts_in(folder, false), &[folder])?;
     }
-    let texts = file.parent().map_or_else(Vec::new, |own| texts_in(own, false));
-    let others = placed(&texts)?.filter(|own| own.files.iter().any(|own| own.path == file));
-    if let Some(own) = others {
-        return Ok(own);
+    if let Some((_, name, files)) = found {
+        return Ok(Mod { laid: Some(laid(&name, files)), ..beside(file, &name)? });
     }
-    let own = beside(file)?;
-    let to = format!("{DATA}/{FOLDER}/");
-    match holder(file) {
-        // Nothing that it names is there.
-        Some((data, _)) if own.files.iter().all(|own| own.name.starts_with(&to)) => {
-            let folder = data.parent().unwrap_or(data).to_owned();
-            let mut own = Mod { folder, ..Mod::default() };
-            own.lays(data, DATA);
-            Ok(own)
+    let to = format!("{DATA}/{FOLDER}");
+    let mut own = beside(file, &to)?;
+    let to = format!("{to}/");
+    if let Some((_, name)) =
+        holder(file).filter(|_| own.files.iter().all(|own| own.name.starts_with(&to)))
+    {
+        let around = name.rsplit_once('/').map_or(DATA, |own| own.0);
+        for file in &mut own.files {
+            file.name = format!("{around}/{}", &file.name[to.len()..]);
         }
-        _ => Ok(own),
     }
+    Ok(own)
 }
 
 /// Whether *with*, a folder or a file from outside, is meant for *game*, which is open as it is: how
@@ -435,7 +527,7 @@ pub fn fits(game: &Game, with: &Path) -> Result<[usize; 2], String> {
     };
     let (mut known, mut found) = (HashSet::new(), [0, 0]);
     for file in own.iter().filter(|own| TEXTS.iter().any(|end| ends(&own.path, end))) {
-        let Ok(bytes) = fs::read(&file.path) else { continue };
+        let Ok(bytes) = disk::read(&file.path) else { continue };
         for path in named(&String::from_utf8_lossy(&bytes)).map(|own| resolved(&file.name, own)) {
             if !brings(&path) && known.insert(path.clone()) {
                 found[0] += 1;
@@ -454,7 +546,7 @@ pub fn wholes(mods: &[Mod]) -> Vec<String> {
         if !TEXTS.iter().any(|end| ends(&file.path, end)) {
             continue;
         }
-        let bytes = fs::read(&file.path).unwrap_or_default();
+        let bytes = disk::read(&file.path).unwrap_or_default();
         let text = String::from_utf8_lossy(&bytes);
         let all = named(&text).map(|own| resolved(&file.name, own));
         parts.extend(all.filter(|own| *own != file.name));
@@ -503,17 +595,24 @@ fn alone_title(file: &Path) -> String {
 pub(crate) fn read(wanted: &[PathBuf]) -> Result<Vec<Mod>, String> {
     let mut found: Vec<Mod> = Vec::new();
     for own in wanted {
-        if own.is_dir() {
-            let mut all = inside(own)?;
+        if disk::is_dir(own) {
+            let mut refused = Vec::new();
+            let mut all = inside(own, own, &mut refused)?;
             if all.is_empty() {
-                all.extend(placed(&texts_in(own, true))?);
+                all.extend(placed(&texts_in(own, true), own)?);
+                // The links in it are known already.
+                all.iter_mut()
+                    .for_each(|own| own.problems.retain(|own| !own.contains(": a link ")));
             }
-            if all.is_empty() {
-                return Err(format!("{}: there is no mod in it", own.display()));
-            }
+            let Some(first) = all.first_mut() else {
+                refused.insert(0, format!("{}: there is no mod in it", own.display()));
+                return Err(refused.join("; "));
+            };
+            first.problems.append(&mut refused);
+            first.problems.extend(disk::refused(own));
             found.retain(|own| all.iter().all(|new| new.folder != own.folder));
             found.extend(all);
-        } else if own.is_file() {
+        } else if disk::is_file(own) {
             found.push(loose(own)?);
         } else {
             return Err(format!("{}: there is no such file or folder", own.display()));
@@ -537,6 +636,7 @@ pub fn twice(mods: &[Mod]) -> Vec<(String, Vec<String>)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     /// A folder that goes with the test.
     struct Place(PathBuf);
@@ -593,7 +693,7 @@ mod tests {
         place.has("One/shared/Two/data/g/house.cfg", "");
         place.has("-Off/data/g/house.cfg", "");
         place.has("nothing/readme.md", "");
-        let all = inside(&place.0).unwrap();
+        let all = read(std::slice::from_ref(&place.0)).unwrap();
         let titles: Vec<String> = all.iter().map(Mod::title).collect();
         assert_eq!(titles, ["First", "Two"]);
         assert_eq!(names(&all[0]), ["data/g/house.cfg"]);
@@ -641,6 +741,123 @@ mod tests {
         // And in one that is, as nothing else is known of it.
         let bare = place.has("data/g/bare.cfg", "<A>data/base/b.rdm</A>");
         assert_eq!(called(&bare).unwrap(), "data/g/bare.cfg");
+    }
+
+    /// A place with files outside of the mod in it, which nothing may bring.
+    fn with_secrets(name: &str) -> Place {
+        let place = Place::new(name);
+        for own in
+            ["secret.psd", "private/secret.psd", "private/secret.cfg", "private/modinfo.json"]
+        {
+            place.has(own, r#"{"ModID": "secret"}"#);
+        }
+        place
+    }
+
+    fn brings_no_secret(own: &Mod) {
+        let is_out = |own: &Own| {
+            own.name.contains("secret") || own.path.to_string_lossy().contains("private")
+        };
+        assert!(!own.files.iter().chain(&own.changes).any(is_out), "{:?}", own.files);
+        assert_ne!(own.id.as_deref(), Some("secret"));
+    }
+
+    #[test]
+    fn a_cfg_alone_reaches_nothing_outside_its_folder() {
+        let place = with_secrets("alone-out");
+        let far = place.0.to_str().unwrap().to_owned();
+        let ways = [
+            "../../secret.psd".to_string(),
+            "../../../../private/secret.psd".into(),
+            "data/../../../../private/secret.psd".into(),
+            "..\\..\\..\\private\\secret.psd".into(),
+            format!("{far}/secret.psd"),
+            format!("{far}\\private\\secret.psd"),
+            format!("\\\\?\\{far}\\secret.psd"),
+            "\\\\server\\share\\secret.psd".into(),
+            "//server/share/secret.psd".into(),
+            "out/secret.psd".into(),
+            "data/mods/out/secret.psd".into(),
+            "data/private/secret.psd".into(),
+            "maps/nul.psd".into(),
+        ];
+        let text: String = ways.iter().map(|own| format!("<A>{own}</A>")).collect();
+        let text = format!("{text}<A>maps/own.psd</A>");
+        let cfg = place.has("lone/a/house.cfg", &text);
+        place.has("lone/a/maps/own.psd", "");
+        crate::inside::tests::link(&place.0.join("lone/a/out"), &place.0.join("private"));
+        let zipped = [("a/house.cfg", text.as_bytes(), 0), ("a/maps/own.psd", &b""[..], 0)];
+        fs::write(place.0.join("lone.zip"), disk::tests::packed(&zipped)).unwrap();
+        for cfg in [cfg, place.0.join("lone.zip/a/house.cfg")] {
+            let own = read(std::slice::from_ref(&cfg)).unwrap().remove(0);
+            brings_no_secret(&own);
+            assert_eq!(own.files.len(), 2, "{:?}", own.files);
+            let told = own.problems.iter().filter(|own| own.starts_with(inside::REFUSED)).count();
+            assert!(told >= 7, "{:#?}", own.problems);
+        }
+        // Nor does the name of a folder around it make that one a part of the mod.
+        let around = place.0.file_name().unwrap().to_str().unwrap();
+        let cfg =
+            place.has("lone/b/house.cfg", &format!("<A>data/{around}/private/secret.psd</A>"));
+        brings_no_secret(&read(&[cfg]).unwrap()[0]);
+        fs::remove_dir(place.0.join("lone/a/out")).unwrap();
+        assert!(place.0.join("private/secret.psd").is_file());
+    }
+
+    #[test]
+    fn no_link_in_a_folder_brings_what_lies_outside() {
+        use crate::inside::tests::link;
+        let place = with_secrets("links-out");
+        let private = place.0.join("private");
+        place.has("mod/modinfo.json", "{}");
+        place.has("mod/data/own.cfg", "");
+        place.has("other/shared/own.txt", "");
+        place.has("loose/me/own.cfg", "<A>data/me/own.rdm</A>");
+        place.has("loose/me/own.rdm", "");
+        let links = ["mod/data/out", "mod/more", "other/data", "loose/me/out", "loose/out"];
+        links.iter().for_each(|own| link(&place.0.join(own), &private));
+        // One to the folder around it would have no end.
+        link(&place.0.join("mod/data/round"), &place.0.join("mod"));
+        for (own, told) in [("mod", 3), ("loose", 2)] {
+            let found = read(&[place.0.join(own)]).unwrap();
+            assert_eq!(found.len(), 1);
+            brings_no_secret(&found[0]);
+            assert!(!found[0].files.is_empty());
+            let problems = &found[0].problems;
+            assert_eq!(problems.len(), told, "{problems:#?}");
+            let count = problems.iter().filter(|own| own.starts_with(inside::REFUSED)).count();
+            assert_eq!(count, 2, "{problems:#?}");
+        }
+        assert!(read(&[place.0.join("other")]).unwrap_err().contains(inside::REFUSED));
+        // In the player's own folder of mods a link is their own doing, but not one in a mod there.
+        link(&place.0.join("mods"), &place.0.join("other"));
+        fs::create_dir_all(place.0.join("game/mods")).unwrap();
+        link(&place.0.join("game/mods/linked"), &place.0.join("mod"));
+        let found = installed(&place.0.join("game")).unwrap();
+        assert_eq!(found.len(), 1);
+        brings_no_secret(&found[0]);
+        let made = ["mod/data/round", "mods", "game/mods/linked"];
+        for own in links.iter().chain(&made) {
+            fs::remove_dir(place.0.join(own)).unwrap();
+        }
+        assert!(private.join("secret.psd").is_file());
+    }
+
+    /// A single file that is a link: Windows lets only some people make one.
+    #[test]
+    fn a_linked_file_is_not_read() {
+        let place = with_secrets("file-out");
+        place.has("mod/data/own.cfg", "");
+        let made = [("mod/data/a.psd", "secret.psd"), ("mod/modinfo.json", "private/modinfo.json")];
+        for (at, to) in made {
+            if let Err(why) = std::os::windows::fs::symlink_file(place.0.join(to), place.0.join(at))
+            {
+                return println!("NOT TRIED: {why}");
+            }
+        }
+        let own = read(&[place.0.join("mod")]).unwrap().remove(0);
+        brings_no_secret(&own);
+        assert_eq!((own.files.len(), own.problems.len()), (1, 2), "{:?}", own.problems);
     }
 
     #[test]

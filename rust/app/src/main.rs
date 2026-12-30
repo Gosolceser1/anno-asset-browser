@@ -344,6 +344,7 @@ fn run(checks: bool) -> Result<String, String> {
     let (tell, told) = mpsc::channel();
     // The desk is the window with the list beside the picture; a check has none.
     let test = if checks { None } else { test_place::Place::wanted() };
+    modded::asks_early();
     let desk = if checks { None } else { Some(desk::Desk::open(tell.clone())?) };
     let window = Window::open(tell, desk.as_ref().map(desk::Desk::window))?;
     let place = window.place();

@@ -1294,7 +1294,7 @@ triggers sky rebuild -> cbPerFrame writer `0x142564bd0` -> shaders (details of `
   moon scattering gate `LinearStep(0,0.2,cDayNight.w)` (`functions_atmosphere.fxh:72`, `environment.fx:3133`);
   stars fade by `cDayNight.y` (`sky.fx:464`); lightning `cLightningBrightness`/`cLightningTimeOfDay`
   (`sky.fx:834-835`, from ambient record +0xA94/+0xA98).
-- **Ambient sample / colour grading:** `0x142518d90` evaluates the ambient area sample(s) (spatial weights + blend of
+- **Ambient sample / colour grading:** **[Job 199, confirmed 2026-12-29: ambient sample/spatial blend and LUT call confirmed; list is view V+0x35e8; add area/extra weather samples push primary-only paths and top-3 truncation; see "Job 199".]** `0x142518d90` evaluates the ambient area sample(s) (spatial weights + blend of
   two staged samples over `V+0x2028..0x2030`) and calls `0x142519a50(manager, sample, weight)`, which blends
   `LUTTexturePath` (sample +0x538) against `LUTTextureTwoPath` (+0x638) by `t = V+0x3C80` with renderer limits
   `0.18, 0.22, 0.79, 0.81` (constructor defaults, no other writer) into the post-grading list. `<AOIntensity>`,
@@ -1318,7 +1318,7 @@ triggers sky rebuild -> cbPerFrame writer `0x142564bd0` -> shaders (details of `
 | sun/moon/light direction | `SunDirection`, `MoonDirection`, `LightColor`, `CamYRotOffset2`; **StaticLightDir 1 in 62/101** files: directions used as-is (portraits, movies, sequences, province-select, senate lights, `ui_modelviewer`, `ui_world_map`); 38 files have StaticLightDir 0 (all playable `amb_roman_*` incl. DLC, `amb_celtic_*`, `amb_egypt_*`, several portraits/UI) | `0x142474de0` sun height/azimuth and moon orbit from t, Min/MaxSunElevation |
 | day/night factors | `MinSunElevation` -0.2 and `MaxSunElevation` 0.644444 (roman/egypt) / 0.655556 (celtic) | day/night flags, progresses, ratios/values `V+0x3C84..3C9C` -> `cTimeOfDay`/`cDayNight` |
 | sky, ambient light, reflections | PhysicalAtmosphere coefficients, SunIrradiance/SunStrength, MoonLight/MoonSkyStrength, clouds/WeatherMap (81/101 have a WeatherMap; 34/101 a second LUT), temperature/water/terrain constants | clear sky cube + clouds + SH irradiance + reflection map rebuilt on dirty state (`V+0x3D08`/`V+0x3CDD`), stepped by t; sun/moon diffuse light; stars/aurora/night-sky mix |
-| colour grading | `LUTTexturePath`, `LUTTextureTwoPath` (roman_01/egypt_01 second = neutral_01_hdr.exr; celtic_01 has none) | weights by t: day 0.18..0.22, night 0.79..0.81 |
+| colour grading | `LUTTexturePath`, `LUTTextureTwoPath` (roman_01/egypt_01 second = neutral_01_hdr.exr; celtic_01 has none) **[Job 199, confirmed 2026-12-29: 81/101 WeatherMap and 34/101 second LUT (32 neutral_01_hdr.exr + 2 roman_01_sepia_hdr.exr); add 38/101 empty primary, 5 non-.exr fallback, 4 absent .exr (7 docs); weather map not a LUT; see "Job 199".]** | weights by t: day 0.18..0.22, night 0.79..0.81 |
 | weather | WeatherMap texture path, cloud fields, lightning strength/time-of-day | only ambient-area switch/fade and sky re-bake; no clock schedule found |
 | gameplay/UI/sound | — | hour/period/progress/daylight, sound RTPC/state, HUD clock, DAYNIGHT_TRANSFORM gates |
 

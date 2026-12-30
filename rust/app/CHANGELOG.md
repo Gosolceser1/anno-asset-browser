@@ -11,6 +11,10 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- The viewer opens what modders make, in both games: a mod's folder or the .zip it was sent in (nothing is unpacked to the disk), with the game behind it. A mod's building has its number, its name and its place in the list, and what mods change in the game's lists counts everywhere. The game's files are only read.
+- The mods you have installed can be laid over the game, in the game's own order; what you switched off in the game stays off, and Anno 117's mod options count.
+- For mod authors, before publishing: what a mod names and nobody has, paths the game does not have, pictures without the .dds the game reads, models without a mesh or a material, files that nothing names.
+- A style report for mod authors: what of a mod will not work, what stands out beside the 120 nearest buildings of the game (sizes and sharpness of pictures, colours, bump strength, shine, triangles, height, roofs, light at night) with both numbers and what to do, and what fits.
 - A building with a work area (woodcutter, hunter, resin ...) stands on the ground of its region: grass, earth and flowers of a real island of the game, only within its radius, under the building's own plate. Each region has its own: Old World, New World, Arctic, Enbesa; Latium, Albion and Egypt.
 - A farm shown with its modules has its workers: in Anno 1800 they go from field to field and work there, in Anno 117 they work here and there on the field, leave, and others come.
 - A show that waits for the camera shows at once that it has begun: the building trembles once, dust comes out of its walls, its lamps flicker, and picture and sound tremble with it.
@@ -47,6 +51,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Assemble shows take about 1 ms less a picture in 4K ("Whirlwind" 6.9 to 5.7 ms), with the same looks.
 
 ### Known problems
+- Mods: a mod reads nothing outside its own folder or zip; what leads out is refused and named. A part file (.cfg) opened alone sees only its own folder: open the folder around it when its pictures lie beside. Anno 1800's .lnk files in mods are not followed. What mods change in Anno 1800's tooltips is not made. With many mods the first reading of Anno 1800's lists takes 5 to 8 seconds longer.
+- The style report takes half a minute to three minutes for a mod; it names the nearest picture of the game by numbers alone, which can be another kind of surface; none of the game's own buildings was judged as if it were a mod.
 - The ground in a work radius ends in straight steps along the tiles, not softly as a building's own plate does; it can take up to 128 MB of graphics memory. Not compared with the game itself.
 - Workers on the fields: the tractors, harvesters and fertilizer carts of Anno 1800 are not drawn; farms in a production chain and in the build mode have no workers yet.
 - A woodcutter's trees: nobody is seen felling yet, a falling tree makes no sound, and to which side a tree of Anno 117 falls is chance. After 30 minutes (Anno 1800) and 20 minutes (Anno 117) it begins again from the start.
