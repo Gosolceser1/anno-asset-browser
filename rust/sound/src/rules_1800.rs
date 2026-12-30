@@ -422,6 +422,9 @@ impl Rules for Sounds {
                 &["buildingruined", DESTROYED]
             }
             What::Ruined | What::Shot => &[DESTROYED],
+            // One building alone: 0x14027ef72 hands 37FF0h to 0x140c16b80, whose bit 5 lets 0x140c14892 play event 7.
+            // With more than one at [r15+0E8h] it is 37FD0h, without that bit: whoever tells this leaves those out.
+            What::Removed => &[DESTROYED],
             What::Explodes => &["incidentsounds/explosiononeshots"],
             What::Burns => &["incidentsounds/infectedfire"],
             // The ground of this game never shakes.

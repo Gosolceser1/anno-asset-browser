@@ -40,7 +40,7 @@ pub struct InTheAir {
 }
 
 /// How hard a building of that size hits the ground, 0 to 1.
-fn hard([low, high]: [[f64; 3]; 2]) -> f64 {
+pub(super) fn hard([low, high]: [[f64; 3]; 2]) -> f64 {
     let long = (0..3).map(|axis| (high[axis] - low[axis]).powi(2)).sum::<f64>().sqrt();
     (long / HEAVY).clamp(LIGHT, 1.0)
 }
@@ -77,12 +77,12 @@ impl Scene {
         }
     }
 
-    /// Whether a building has not yet come to rest that was set down: so long the scene in which it
+    /// Whether a building has not yet come to rest that was set down, or is not yet gone that was
+    /// taken away: so long the scene in which it
     /// really stands can wait.
-    #[expect(dead_code, reason = "called by picture/thread.rs with window's next commit")]
     pub fn is_setting_down(&self) -> bool {
         let now = self.last.unwrap_or(0.0);
-        self.hands().any(|hand| hand.goes_down(now))
+        self.is_going() || self.hands().any(|hand| hand.goes_down(now))
     }
 
     /// The dust of these goes on in the next scene.

@@ -66,6 +66,8 @@ pub struct Moves {
 /// stays there while what stood on it goes. It is drawn once more, at its place, up to that height.
 struct Base {
     high: f64,
+    /// So many of the pieces have none any more (`Ruins::leaves`, which only grows).
+    without: usize,
     table: Vec<f32>,
     /// The first corners of the blocks that show something of it.
     blocks: Vec<u32>,
@@ -255,7 +257,7 @@ impl Moves {
         std::mem::swap(&mut self.textures, &mut self.before);
         self.rows = (poses.len() + self.hosts.len() + 1, rows - grids.len()..rows);
         self.to_card(gl);
-        self.stands(gl, split, floor);
+        self.stands(gl, split, floor, ruins.map(|own| &own.leaves));
         // So deep under it is the foundation of what stands.
         let deep = around(&split.boxes).as_ref().map_or(0.0, |own| DEEP * diagonal(own));
         (self.on, self.floor) = (true, floor.map(|high| [high, deep]));
@@ -263,8 +265,16 @@ impl Moves {
     }
 
     /// What is under that *floor* stays there, but for the ground itself, which is drawn whole.
-    fn stands(&mut self, gl: &Gl, split: &Split, floor: Option<f64>) {
-        if self.base.as_ref().map(|own| own.high) == floor {
+    fn stands(
+        &mut self,
+        gl: &Gl,
+        split: &Split,
+        floor: Option<f64>,
+        leaves: Option<&BTreeSet<u32>>,
+    ) {
+        let without = leaves.map_or(0, BTreeSet::len);
+        let now = self.base.as_ref().map(|own| (own.high, own.without));
+        if now == floor.map(|high| (high, without)) {
             return;
         }
         self.base = floor.map(|high| {
@@ -275,13 +285,15 @@ impl Moves {
                 let host = on.map_or(own, |at| self.hosts[at]);
                 self.uncut.contains(&host) && !self.deep.contains(&(own as usize))
             };
-            let under = rooms.filter(|(own, room)| room[1] < high && !is_whole(*own));
+            let goes = |own: &u32| leaves.is_some_and(|all| all.contains(own));
+            let under =
+                rooms.filter(|(own, room)| room[1] < high && !is_whole(*own) && !goes(own));
             let stay: BTreeSet<u32> = under.map(|own| own.0).collect();
             let within = self.within.iter().filter(|(_, within)| !within.is_disjoint(&stay));
             let mut blocks: Vec<u32> = within.map(|own| own.0).collect();
             blocks.sort_unstable();
             let rows = (split.boxes.len() + self.hosts.len() + 1).next_multiple_of(IN_ROW);
-            Base { high, table: standing(&stay, high, rows), blocks }
+            Base { high, without, table: standing(&stay, high, rows), blocks }
         });
         self.base_to_card(gl);
     }

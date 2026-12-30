@@ -42,6 +42,7 @@ mod python;
 pub mod raid;
 pub mod raid_ride;
 pub mod raised;
+pub mod razed;
 pub mod rigid_bodies;
 pub mod rise;
 pub mod ruins;

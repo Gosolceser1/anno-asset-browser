@@ -1,5 +1,6 @@
 //! Where everything of a show is that breaks or falls onto the others: whole pieces, chunks, and
 //! who stands on them: Shards.place of app/shards.py, `_broken` of app/exploded_motion.py.
+use std::collections::BTreeSet;
 use std::f64::consts::FRAC_PI_2;
 
 use crate::apart::Apart;
@@ -52,6 +53,9 @@ pub struct Ruins {
     /// The small things that fall on their own now, and what each does beside its piece
     /// (`outlying`).
     pub beside: Vec<(usize, Pose)>,
+    /// The pieces and small things whose part under the ground goes, too (`razed`): that of all
+    /// others stays.
+    pub leaves: BTreeSet<u32>,
 }
 
 /// Its row for `Shards::at`.
@@ -119,7 +123,8 @@ impl Ruins {
             (0..own.cells.many()).map(|chunk| own.cells.block(chunk).middle()).collect()
         };
         let homes = breaks.pieces.iter().map(middles).collect();
-        Self { breaks, homes, hits: None, lay: None, now: Vec::new(), beside: Vec::new() }
+        let (now, beside, leaves) = Default::default();
+        Self { breaks, homes, hits: None, lay: None, now, beside, leaves }
     }
 
     /// The card has worked out how they hit each other: the numbers of the *film*, for that many

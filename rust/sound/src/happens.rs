@@ -28,6 +28,8 @@ pub enum What {
     Ruined,
     /// So too, but by weapons.
     Shot,
+    /// It is taken away in the build mode, with a ruin of its own or without.
+    Removed,
     /// It explodes.
     Explodes,
     /// It burns, or the ground under it shakes: that goes on until it is over.

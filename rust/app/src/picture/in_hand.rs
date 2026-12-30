@@ -260,6 +260,12 @@ impl Scene {
         self.hand_comes(true);
     }
 
+    /// Whether the building that was taken up is still on its way: so long nothing of it is drawn.
+    #[expect(dead_code, reason = "called by picture/mouse.rs with window's next commit")]
+    pub fn is_hand_coming(&self) -> bool {
+        self.coming.now.is_some()
+    }
+
     /// This scene goes: what still comes to its card does not come any more.
     pub fn gives_up_hand(&mut self) {
         self.coming = Coming::default();

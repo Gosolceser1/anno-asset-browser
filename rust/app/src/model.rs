@@ -230,6 +230,8 @@ pub struct Model {
 /// Which entry of which .cfg places a part.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Placed {
+    /// Which of the objects of a scene it belongs to (`Part::object`).
+    pub object: usize,
     pub cfg: String,
     pub kind: Kind,
     pub entry: usize,
@@ -1112,6 +1114,7 @@ impl Model {
             .all
             .iter()
             .map(|own| Placed {
+                object: own.object,
                 cfg: own.cfg.clone(),
                 kind: own.kind,
                 entry: own.entry,
