@@ -150,6 +150,7 @@ impl Ask {
     }
 
     pub fn tell(&self, words: &str) -> Result<(), String> {
+        // SAFETY: the task is alive as long as the job (`run` frees it at the end), and the text outlives the call.
         unsafe {
             BNSetBackgroundTaskProgressText(self.task, text(words).as_ptr());
             if BNIsBackgroundTaskCancelled(self.task) {
@@ -306,7 +307,10 @@ fn answer(views: &[*mut View], game: &str, words: &[String], task: *mut Task) ->
 }
 
 /// Answer one job. An error, also one of this program, is an answer too: Binary Ninja must go on.
-pub fn run(views: &[*mut View], job: &str) {
+///
+/// # Safety
+/// Each of the *views* is one of Binary Ninja's, and the caller owns a reference of it until this returns.
+pub unsafe fn run(views: &[*mut View], job: &str) {
     let (mut id, mut game, mut words) = ("", "", Vec::new());
     for line in job.lines() {
         match line.split_once(' ') {
@@ -320,6 +324,8 @@ pub fn run(views: &[*mut View], job: &str) {
     if id.is_empty() || !id.chars().all(|letter| letter.is_ascii_alphanumeric() || letter == '-') {
         return;
     }
+    // SAFETY: nothing of ours is handed over but a text that ends with a 0, if any; the answer is
+    // freed below.
     let version = unsafe { BNGetCurrentCoreABIVersion() };
     let said = if version != INTERFACE {
         Err(format!(
@@ -327,6 +333,7 @@ pub fn run(views: &[*mut View], job: &str) {
         ))
     } else {
         let title = text(&format!("Anno: {}", words.join(" ")));
+        // SAFETY: the title ends with a 0 and outlives the call; the task is freed below.
         let task = unsafe { BNBeginBackgroundTask(title.as_ptr(), true) };
         let said = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             answer(views, game, &words, task)
@@ -336,6 +343,7 @@ pub fn run(views: &[*mut View], job: &str) {
             let words = words.or_else(|| error.downcast_ref::<&str>().map(|one| one.to_string()));
             Err(format!("an error in anno_binja: {}", words.unwrap_or_default()))
         });
+        // SAFETY: the task of above; the job that used it has ended, also when it panicked.
         unsafe {
             BNFinishBackgroundTask(task);
             BNFreeBackgroundTask(task);

@@ -95,10 +95,8 @@ pub fn all(ask: &Ask) -> Result<Vec<(u64, String, u64)>, String> {
     for section in ask.exe.sections().iter().filter(|one| one.semantics != 1) {
         ask.tell(&format!("classes in {}", section.name))?;
         let data = ask.exe.read(section.start, (section.end - section.start) as usize);
-        let words: Vec<u64> = data
-            .chunks_exact(8)
-            .map(|word| u64::from_le_bytes(word.try_into().unwrap_or_default()))
-            .collect();
+        let words: Vec<u64> =
+            data.as_chunks().0.iter().map(|word| u64::from_le_bytes(*word)).collect();
         for (at, pair) in words.windows(2).enumerate() {
             let table = section.start + 8 * (at as u64 + 1);
             if ask.exe.holds(pair[0])

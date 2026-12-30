@@ -24,6 +24,8 @@ struct Watch {
 
 /// Called by Binary Ninja while it saves: false ends the saving, and nothing is written.
 unsafe extern "C" fn goes_on(watch: *mut c_void, _now: u64, _all: u64) -> bool {
+    // SAFETY: Binary Ninja hands back the pointer that `save` gave it: its own `Watch`, which
+    // outlives the saving and which nobody else touches meanwhile.
     let watch = unsafe { &mut *(watch as *mut Watch) };
     let reserve = memory().1;
     watch.lowest = watch.lowest.min(reserve);
@@ -41,6 +43,9 @@ pub fn save(ask: &Ask) -> Answer {
     let mut watch = Watch { least: ask.count("least", 18)? as f64, lowest: memory().1, calls: 0 };
     let own = &raw mut watch as *mut c_void;
     let path = ask.exe.path();
+    // SAFETY: the view is alive as long as the job (`Exe::raw`); the settings are freed on every
+    // way out; `own` points to `watch`, which outlives the saving; the text of the path lives to
+    // the end of its call.
     let (path, saved) = unsafe {
         let settings = BNCreateSaveSettings();
         let said = if ask.exe.is_database() {
@@ -104,6 +109,7 @@ fn give(ask: &Ask, wanted: Vec<(u64, String)>) -> Answer {
             ask.exe.name_functions(&names);
             Ok(())
         })?;
+        // SAFETY: the view is alive as long as the job (`Exe::raw`).
         unsafe { BNUpdateAnalysisAndWait(ask.exe.raw) };
         let kept = names
             .iter()
@@ -248,6 +254,8 @@ pub fn label(ask: &Ask) -> Answer {
         ));
     }
     // Held, so that not everything is analysed again before somebody has looked at the free memory.
+    // SAFETY: the view is alive as long as the job (`Exe::raw`); texts end with a 0 and outlive the
+    // call.
     unsafe {
         BNSetAnalysisHold(ask.exe.raw, true);
         BNAddUserSection(
@@ -271,6 +279,8 @@ pub fn go_on(ask: &Ask) -> Answer {
     if !ask.apply {
         return Ok("would let the analysis go on".to_string());
     }
+    // SAFETY: the view is alive as long as the job (`Exe::raw`); texts end with a 0 and outlive the
+    // call.
     unsafe {
         BNSetAnalysisHold(ask.exe.raw, false);
         BNUpdateAnalysis(ask.exe.raw);
@@ -282,15 +292,22 @@ pub fn set(ask: &Ask) -> Answer {
     let [key, value] = ask.plain.as_slice() else {
         return Err("KEY and JSON are needed".to_string());
     };
+    // SAFETY: nothing of ours is handed over but a text that ends with a 0, if any; the answer is
+    // freed below.
     let settings = unsafe { BNCreateSettings(c"default".as_ptr()) };
-    let before = state::setting(settings, ask, key);
+    // SAFETY: the settings were made above and are freed only below.
+    let before = unsafe { state::setting(settings, ask, key) };
     let done = !ask.apply
         // 4: for this user, in every file.
+        // SAFETY: the settings are freed only below; no view and no function are meant by the
+        // nulls; both texts outlive the call.
         || unsafe {
             let (view, function) = (std::ptr::null_mut(), std::ptr::null_mut());
             BNSettingsSetJson(settings, view, function, 4, text(key).as_ptr(), text(value).as_ptr())
         };
-    let after = state::setting(settings, ask, key);
+    // SAFETY: the settings were made above and are freed only below.
+    let after = unsafe { state::setting(settings, ask, key) };
+    // SAFETY: handed to us to free, freed only here, and what was read of it is a copy.
     unsafe { BNFreeSettings(settings) };
     match (done, ask.apply) {
         (false, _) => Err(format!("{key}: Binary Ninja refused {value}")),

@@ -38,6 +38,7 @@ impl Turns {
     pub fn new(name: &str) -> Self {
         let lock = |own: &str| {
             let name: Vec<u16> = format!("Local\\{name}.{own}\0").encode_utf16().collect();
+            // SAFETY: the name ends with a 0 and outlives the call; null means the usual rights.
             unsafe { CreateMutexW(null(), 0, name.as_ptr()) }
         };
         let places = std::array::from_fn(|own| lock(&own.to_string()));
@@ -103,6 +104,8 @@ impl Turns {
 
     /// It has begun, or cannot begin yet: those behind it come forward.
     pub fn steps_aside(&self) {
+        // SAFETY: a lock of ours, never closed; Windows refuses it for a thread that does not hold
+        // it.
         unsafe { ReleaseMutex(self.gate) };
     }
 
@@ -111,6 +114,7 @@ impl Turns {
         let is_free = takes(&self.places, true, 0).is_ok();
         if is_free {
             for own in self.places {
+                // SAFETY: a lock of ours, never closed, and taken just now by this thread.
                 unsafe { ReleaseMutex(own) };
             }
         }
@@ -152,6 +156,7 @@ pub struct Tries(Handle);
 impl Tries {
     pub fn new(name: &str) -> Self {
         let name: Vec<u16> = format!("Local\\{name}.tries\0").encode_utf16().collect();
+        // SAFETY: the name ends with a 0 and outlives the call; null means the usual rights.
         Self(unsafe { CreateMutexW(null(), 0, name.as_ptr()) })
     }
 
@@ -171,6 +176,7 @@ impl Drop for Held {
 }
 
 fn gives(lock: Handle) {
+    // SAFETY: a lock of ours, never closed; Windows refuses it for a thread that does not hold it.
     unsafe { ReleaseMutex(lock) };
 }
 
@@ -190,6 +196,7 @@ fn takes(locks: &[Handle], all: bool, milliseconds: u32) -> io::Result<usize> {
     const FAILED: u32 = u32::MAX;
     let many = locks.len() as u32;
     // One that was left behind by a program that ended counts as taken too.
+    // SAFETY: *many* is the length of `locks`, which are ours and never closed.
     match unsafe { WaitForMultipleObjects(many, locks.as_ptr(), all.into(), milliseconds) } {
         LATE => Err(io::ErrorKind::TimedOut.into()),
         FAILED => Err(io::Error::last_os_error()),

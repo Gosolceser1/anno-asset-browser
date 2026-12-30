@@ -206,7 +206,7 @@ impl Places {
     }
 
     /// Put them into the project. Whether that was done.
-    fn into_project(&self, name: &str) -> Result<bool, String> {
+    fn gives_to_project(&self, name: &str) -> Result<bool, String> {
         let before = self.folder.join("before").join(name);
         if before.exists() {
             return Err(format!("{} is there already: take another name", before.display()));
@@ -322,7 +322,7 @@ pub fn run(asked: &Asked) -> Result<bool, String> {
         "new" => own.new_copy().map(|()| true),
         "sync" => own.sync(),
         "lost" => own.lost(),
-        "into" => own.into_project(name),
+        "into" => own.gives_to_project(name),
         _ => {
             let mine = own.mine()?;
             mine.own.iter().for_each(|own| println!("{own}"));
@@ -385,13 +385,13 @@ mod tests {
         own.project("a.rs", "1\n2\n3\n4\nfive\n");
         own.project("b.rs", "others\n");
         own.project("d.rs", "d\n");
-        assert!(!own.0.into_project("first").unwrap(), "somebody has changed it");
+        assert!(!own.0.gives_to_project("first").unwrap(), "somebody has changed it");
         own.has("new/c.rs", ["", "c\n"]);
         assert!(own.0.sync().unwrap());
         own.has("a.rs", ["1\n2\n3\n4\nfive\n", "one\n2\n3\n4\nfive\n"]);
         own.has("b.rs", ["others\n"; 2]);
         assert_eq!(own.0.mine().unwrap().own, ["a.rs", "new/c.rs"]);
-        assert!(own.0.into_project("first").unwrap());
+        assert!(own.0.gives_to_project("first").unwrap());
         for (file, text) in [("a.rs", "one\n2\n3\n4\nfive\n"), ("new/c.rs", "c\n"), ("d.rs", "d\n")]
         {
             own.has(file, [text; 2]);
@@ -399,7 +399,7 @@ mod tests {
         let before = read(&own.0.folder.join("before/first/a.rs")).unwrap().unwrap();
         assert_eq!(before, b"1\n2\n3\n4\nfive\n");
         assert_eq!(own.0.mine().unwrap(), Mine::default());
-        assert!(own.0.into_project("first").is_err() && own.0.new_copy().is_err());
+        assert!(own.0.gives_to_project("first").is_err() && own.0.new_copy().is_err());
     }
 
     #[test]
@@ -411,7 +411,7 @@ mod tests {
         assert!(!own.0.sync().unwrap());
         own.has("a.rs", ["theirs\n2\n3\n4\n5\n", "mine\n2\n3\n4\n5\n"]);
         assert!(!own.0.work().join("b.rs").exists(), "deleted there, unchanged here");
-        assert!(!own.0.into_project("x").unwrap());
+        assert!(!own.0.gives_to_project("x").unwrap());
     }
 
     #[test]
@@ -419,7 +419,7 @@ mod tests {
         let own = Tried::new("deleted");
         fs::remove_file(own.0.work().join("b.rs")).unwrap();
         assert_eq!(own.0.mine().unwrap().gone, ["b.rs"]);
-        assert!(own.0.into_project("x").unwrap());
+        assert!(own.0.gives_to_project("x").unwrap());
         own.has("b.rs", ["b\n", ""]);
     }
 

@@ -146,6 +146,8 @@ fn share(allowed: usize) -> usize {
 fn cores() -> Option<usize> {
     let (mut allowed, mut whole) = (0, 0);
     let is_told =
+        // SAFETY: Windows writes one number into each of the two; the program's own handle is
+        // always valid.
         unsafe { GetProcessAffinityMask(GetCurrentProcess(), &mut allowed, &mut whole) } != 0;
     (is_told && allowed != 0).then_some(allowed)
 }
@@ -154,6 +156,7 @@ fn cores() -> Option<usize> {
 /// cores something else has the processor for itself.
 fn steps_back(half: bool) {
     let allowed = cores().filter(|_| half);
+    // SAFETY: the program's own handle is always valid, and only numbers are handed over.
     unsafe {
         let own = GetCurrentProcess();
         SetPriorityClass(own, IDLE);
@@ -166,6 +169,7 @@ fn steps_back(half: bool) {
 /// GB of the memory that nobody uses.
 fn free() -> f64 {
     let mut memory = Memory { length: size_of::<Memory>() as u32, ..Memory::default() };
+    // SAFETY: `memory` has the layout that Windows writes, and `length` tells its size.
     unsafe { GlobalMemoryStatusEx(&mut memory) };
     memory.free as f64 / f64::from(1 << 30)
 }
@@ -350,6 +354,7 @@ fn guards(
     halves: bool,
 ) -> io::Result<Ended> {
     // The child keeps the low class it began with; the guard itself must not wait for a core.
+    // SAFETY: the program's own handle is always valid, and only numbers are handed over.
     unsafe { SetPriorityClass(GetCurrentProcess(), NORMAL) };
     let tries = Tries::new("anno_quietly");
     let (mut worked, mut held, mut low) = (Duration::ZERO, None::<Instant>, None::<Instant>);
@@ -392,11 +397,12 @@ fn guards(
             }
         } else if let Some(since) = held {
             let may = left > LEAST + EASE || (since.elapsed() > HOLD && left > AT_ONCE);
-            if may && let Some(turn) = tries.turn() {
-                if job.slows(false) {
-                    (held, trial) = (None, Some((turn, Instant::now())));
-                    eprintln!("quietly: goes on, {left:.1} GB are free");
-                }
+            if may
+                && let Some(turn) = tries.turn()
+                && job.slows(false)
+            {
+                (held, trial) = (None, Some((turn, Instant::now())));
+                eprintln!("quietly: goes on, {left:.1} GB are free");
             }
         }
         // The next held one may try when this one has shown what it takes.
@@ -580,6 +586,8 @@ mod tests {
     fn worked(child: &Child) -> u64 {
         let (mut a, mut b, mut inside, mut own) = (0, 0, 0, 0);
         let process = child.as_raw_handle().cast();
+        // SAFETY: the child is held by the caller, and Windows writes one number into each of the
+        // four.
         unsafe { GetProcessTimes(process, &mut a, &mut b, &mut inside, &mut own) };
         inside + own
     }

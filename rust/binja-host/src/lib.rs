@@ -63,6 +63,9 @@ type Run = unsafe extern "C" fn(*const *mut c_void, usize, *const u8, usize);
 fn load(from: &Path, to: &Path) -> Option<Run> {
     std::fs::copy(from, to).ok()?;
     let path = CString::new(to.to_str()?).ok()?;
+    // SAFETY: both texts end with a 0 and outlive the calls. The library is only ever the project's
+    // own `anno_binja.dll`, whose `anno_binja_run` has the signature `Run`; it is never unloaded,
+    // so the function stays.
     unsafe {
         let library = LoadLibraryA(path.as_ptr());
         if library.is_null() {
@@ -87,7 +90,12 @@ fn waiting(queue: &Path) -> Vec<PathBuf> {
 
 fn give(run: Run, job: &str) {
     let held: Vec<*mut c_void> =
+        // SAFETY: `views` holds only open ones: `closed` takes a view out, under the same lock,
+        // before Binary Ninja frees it. From here on the job owns a reference. Not shown: what
+        // Binary Ninja does when a view is being closed at this very moment.
         views().iter().map(|&view| unsafe { BNNewViewReference(view as *mut c_void) }).collect();
+    // SAFETY: the list and the text live until `run` returns, and their lengths are told with them;
+    // each reference of above is given back once.
     unsafe {
         run(held.as_ptr(), held.len(), job.as_ptr(), job.len());
         for view in held {
@@ -156,6 +164,8 @@ pub extern "C" fn CorePluginInit() -> bool {
         file: not_needed,
         function: not_needed,
     });
+    // SAFETY: the functions are in this library, which Binary Ninja never unloads; `calls` is never
+    // freed.
     unsafe {
         BNRegisterBinaryViewEvent(0, opened, std::ptr::null_mut());
         // Kept for ever: Binary Ninja calls these until it ends.

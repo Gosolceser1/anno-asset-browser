@@ -22,6 +22,7 @@ unsafe extern "system" {
 /// (free memory, what all programs together can still reserve) in GB.
 pub fn memory() -> (f64, f64) {
     let mut memory = Memory { size: size_of::<Memory>() as u32, ..Memory::default() };
+    // SAFETY: `memory` has the layout that Windows writes, and `size` tells its length.
     unsafe { GlobalMemoryStatusEx(&mut memory) };
     let gigabytes = |bytes: u64| bytes as f64 / f64::from(1 << 30);
     (gigabytes(memory.bytes[1]), gigabytes(memory.bytes[3]))
@@ -129,16 +130,24 @@ pub fn show(ask: &Ask) -> Answer {
 
 pub fn settings(ask: &Ask) -> Answer {
     let part = ask.plain.first().map_or("", String::as_str);
+    // SAFETY: nothing of ours is handed over but a text that ends with a 0, if any; the answer is
+    // freed below.
     let settings = unsafe { BNCreateSettings(c"default".as_ptr()) };
     let mut count = 0;
+    // SAFETY: the settings were made above; Binary Ninja writes the length of the list into
+    // `count`.
     let list = unsafe { BNSettingsKeysList(settings, &mut count) };
     let mut lines = Vec::new();
     for at in 0..count as usize {
+        // SAFETY: `at` is below the length that was told with the list, and each entry is a text
+        // that ends with a 0.
         let key = unsafe { std::ffi::CStr::from_ptr(*list.add(at)) }.to_string_lossy().into_owned();
         if key.contains(part) {
-            lines.push(format!("{key}\t{}", setting(settings, ask, &key)));
+            // SAFETY: the settings were made above and are freed only below.
+            lines.push(format!("{key}\t{}", unsafe { setting(settings, ask, &key) }));
         }
     }
+    // SAFETY: both are ours to free, and only here; every key that was read is a copy.
     unsafe {
         BNFreeStringList(list, count);
         BNFreeSettings(settings);
@@ -147,8 +156,14 @@ pub fn settings(ask: &Ask) -> Answer {
     Ok(lines.join("\n"))
 }
 
-pub fn setting(settings: *mut Options, ask: &Ask, key: &str) -> String {
-    take(unsafe {
-        BNSettingsGetJson(settings, text(key).as_ptr(), ask.exe.raw, null_mut(), null_mut())
-    })
+/// What *key* is set to.
+///
+/// # Safety
+/// *settings* came from `BNCreateSettings` and was not freed yet.
+pub unsafe fn setting(settings: *mut Options, ask: &Ask, key: &str) -> String {
+    // SAFETY: the settings live (the caller's word), so does the open view; the text of the key lives to the end of the
+    // line; the answer is ours to free, which `take` does.
+    unsafe {
+        take(BNSettingsGetJson(settings, text(key).as_ptr(), ask.exe.raw, null_mut(), null_mut()))
+    }
 }
