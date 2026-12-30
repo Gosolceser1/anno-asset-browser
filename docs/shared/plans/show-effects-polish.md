@@ -1258,7 +1258,7 @@ file (`.fc`) work in its yard. Those who go out to the trees are no part of the 
 | Fells | 3000 (`muscular_work_03` with the axe of its own, `work_03_axe`); 3006 with the second axe only in the file of dlc06 | event `CitylifeWoodcutterCut`: action Work, tag Axe, 251735041 (`work_hack_stone`, shows the axe by condition 16384, chips of wood from 1.1 s on) |
 | Plants | nobody is seen for it: he goes home as soon as the tree falls, and the new one stands there 5 s later (job 149) | event `CitylifeWoodcutterPlant`: `LegacyWork` 2, else he stands |
 | Carries wood back | nothing: his file has no load and no sequence for one (carrying is only in the file of dlc06: planks) | nothing: he goes home with the same walk, event 24 (job 150; the way back 0x143d40ba0 was not read again) |
-| Do we play them | **never: nobody sends them** | **never: nobody sends them** |
+| Do we play them | yes, since 2026-12-29 (work area on) | yes, since 2026-12-29 (work area on) |
 | How long he is out | way = walk's speed 0.6 of his `.cfg` * `UnitScaleFactor` 0.5 = 0.3 tiles a second (0x140c06510); he sets off so that he is there 5000 ms before the tree falls (0x14188786e), works until it falls (0x1418873f6) and goes home at once | a rule of its own (job 150, `confirmed 2026-12-29`): walk's speed 0.3 * scale 1 = 0.3 tiles a second; he sets off so that he is there 15000 ms before the tree falls (0x143d40979), works until it falls (0x143d403fd) and goes home at once |
 
 - So what is missing is one thing in both games: the people who go out. The way there is built already for the carts of a chain (`Actor::going`, `Timeline::of_steps`, `parts::walkers`), and the trees
@@ -1269,8 +1269,15 @@ file (`.fc`) work in its yard. Those who go out to the trees are no part of the 
 - How our program uses it: `files/src/woodcutters.rs` reads the events and the 15000 at run time, found again by their instruction bytes (the patterns stand there); `app/src/woodcutters.rs` makes the walk:
   `sets off = falls - waits - way / speed`, `arrives = falls - waits`, `leaves = falls`, all in ms.
 - LEFT OUT in Anno 117: who taps resin (events 184 and 183) and who gathers where no tree is cut (39 and 48): no tree falls for them.
-- Built, not switched on yet: who goes out (`files/src/woodcutters.rs`: 19 buildings of Anno 1800, 9 of Anno 117) and their walks (`app/src/woodcutters.rs`). It waits for drawing's trees that fall
-  (D16), whose `Round` says when each falls. Ours: they go straight and only round their own hut; 0.3 s to appear and to be gone.
+- **Switched on 2026-12-29** (`areas::opened`: the work area in the window, `--area`): 19 buildings of Anno 1800 and 9 of Anno 117 have people who go out
+  (`files/src/woodcutters.rs`). `woodcutters::felled` takes from drawing's `Round`s which tree falls when; `woodcutters::of` makes the walk of each man;
+  `Opening::goes` brings them into the picture of a single object, as `scene_with` does for a scene. Trees and people run by the same clock.
+- For a tree that is too young when a worker would arrive nobody is seen: Anno 1800 sends nobody there (0x140d61500).
+- Anno 117 counts a worker free as soon as the tree falls. With us he is seen going home first, and somebody else goes meanwhile.
+- **OURS:** they go straight, only round their own hut and through the trees; 0.3 s to appear and to be gone; they come out where the carts begin (`transporter_spawn` in the `.ifo`).
+- **Not there, by name:** in Anno 117 nobody is seen who was already on the way home when the building is opened; who taps resin or gathers without felling.
+
+- **Seen (2026-12-29):** `reports/screenshots/shows/woodcutters.png`, a hut of each game 0.3 s before the fall, 1 s and 5 s after it: the man strikes at the trunk, it goes over, he walks away; Anno 117 leaves the stump. To aim at one: the log names the first six falls with their second and place; an object opens some seconds into that clock (`Figure::opens_at`), so `--second` is the second of the fall less the one that the line `view_1` says at `--second 0`; the place in `--views` is `yaw,pitch,3m,-x,0.4,zt`.
 
 ## A production chain as a scene and a show (S17, 2026-12-29: findings and plan; steps 1 to 4 built)
 
@@ -1373,8 +1380,7 @@ What one is about to place is drawn as a second model in the same picture and go
   stand the building has no colour and is drawn **as it always is**, not as a blueprint; the red hologram comes where it may not stand; two
   states beat every 750 ms (a grey, not yellow, and a red); a light green one is for a place with a target. The blueprint look comes
   only when one places plans (second argument of that function, bit 1 of `+0x29` of the mesh).
-- **Anno 117: CLOSE.** The game's blueprint as it stands there, whatever the state. How the game shows what is still on the mouse is not
-  decoded (job 173), and no colour is typed as the game's.
+- **Anno 117: CLOSE,** by its own rule since S23: see "Anno 117's own look" below.
 - **How:** `app/src/picture/in_hand.rs`. All pieces get one `Pose` (way and turn about the middle), as in a show, so light, shadow on
   itself, lamps and cloth are right at each place. The lines of a plan go by `u_plan_at` (`plan_lines.vert`).
 - **What is bound to the card once and for all pictures is changed over** (`picture/bound.rs`): the three lists of the lamps, the block that
@@ -1387,11 +1393,74 @@ What one is about to place is drawn as a second model in the same picture and go
 - **What it costs** (3840x2160, in a row, two runs measured alone, the same house again in hand): Anno 1800 2.8 to 3.4 ms without,
   4.6 to 5.1 ms with it; Anno 117 6.0 to 6.7 ms without, 8.5 to 8.6 ms with it. When it is picked it comes to the card in 127 to 259 ms,
   once, and the picture stands still for that long.
-- **By night the white blueprint of Anno 117 shines strongly** and gets the glow of the lens: the game's material as we read it, not checked
-  in the game (job 173).
+- **By night the white blueprint of Anno 117 blazed**: that was our fault, not the game's look, and is gone since S23 (below).
 - **Not there, by name:** its shadow on what stands beside it and theirs on it; the light of its lamps on others and of theirs on it; its
   smoke; the simpler meshes from far away (it is always drawn whole); while the light glides to another hour it keeps the old one until the end.
 - **To see it without a window:** `--hand <game> <cfg> <x> <z> <degrees> [free | 0..5 | plan]` beside `--model ... --check`.
+
+### Anno 117's own look (S23, 2026-12-29)
+
+Read in today's `Anno117.exe` and its shipped shaders (`shaders.rda`); job 173 with the mark of `checks`. Built the same day; until then every building in hand got the blueprint, and that was too bright at night.
+
+- **Where it is in our program:** `files/src/in_hand.rs` (`read_117`: the numbers of the beat, from the exe), `files/src/plans.rs` (the colour of the region, from
+  the settings), `render/src/planned.rs` (`Look::Tinted`) and `u_object_color` in `scene.frag`; `Eye::direct` in `render/src/eye.rs` for how bright the blueprint and the build grid are.
+- **The beat** (`0x143508d70`, called while one holds a building; ours: `InHand::color`): `u = (sin(((ms % 750) / 750 - 0.5) * 2 pi) + 1) * 0.5`, from 0 to 1. State 0: the colour of the
+  region as it is. 1: red, green and blue are `0.75 - 0.5 u`. 2: its red, green and blue `0.75 - 0.5 u`. 3: its red, green and blue `0.4 + 0.2 u`. All keep the cover of the region's colour.
+- **Compared** (4K, no window): the states free, 0 to 3 and plan by day and at night, looked at. With nothing in hand and without the build grid the picture before and after is the same byte for byte
+  in Anno 117 by day and at night and in Anno 1800 by day; in Anno 1800 at night one value of 33 million differs by 1 of 255
+  (so does the old program from itself, once in four runs). The build grid of Anno 117 by day is as before, at night almost not to be seen in an empty scene.
+  Picture: `reports/screenshots/shows/in_hand_117.png` (by day free, 0 to 3, plan; a house of Anno 1800 in state 0; the same six at night).
+- **Not compared:** with the running game. UNKNOWN: whether the game also colours the lamps of what one holds; ours shine as always.
+
+- **Placed as a plan:** the blueprint, as we have it. **It may stand there:** the building as it always is (INFERRED: the writer of bit 1 of `mesh+0x2d` was not found).
+- **It may not stand there, or a warning (states 0 to 3):** no hologram as in Anno 1800, but the building itself, lit as always, with its surface multiplied by a colour:
+  `albedo = albedo * (floor(channel / 16) / 15)^linear`, each of red, green and blue from 0 to 255; the colour is `InvalidObjectBaseColor` of the region, with the beat of 750 ms.
+- **How that colour gets there** (what the code does, and where):
+  - `0x14375b1c0` makes the record of a mesh: with a colour of its own (`+0x48` is not 0x00FF00FF) it writes it and sets bit 31 (`0x14375b3e6`); only with bit 4 of `mesh+0x2c` also bit 18 (`0x14375b438`), mix instead of multiply.
+    The code that shows the building in hand (`0x143508d70`, `0x143505b00`, `0x150074f60`) sets no bit 4: multiply. INFERRED that nobody else does.
+  - `0x1424bbd80` chooses the kind of drawing: bit 7 the hologram, bit 19 the blueprint, none of them the usual one. Bit 31 alone chooses nothing.
+  - `0x1424b4110` packs the colour into 4 bits a channel and hands it to `0x1424b3870`, which keeps it in `node+0x54`, bits 8 to 19 (`0x1424b3d55`).
+  - `0x1424b3df0` (`CModelConfig::BuildInstanceData`) puts it into the instance data; bit 18 of the record becomes bit 23 of the third word (`0x1424b40f4`).
+  - `model_common.fxh`, "Respect object color": `GetLerpColor ? lerp(albedo, colour, share) : albedo *= colour`. State 0 also sets `mesh+0x2e` bit 2: only "do not adapt to the terrain" (`GetNoTerrainAdapt`).
+- **Not known:** what its cover (200 of 255) does on a wall that is not see-through; it is in the instance data as 12 of 15 (`UnpackModelAlpha`), and `functions_pbr.fxh` uses it for see-through materials and for the smoothing of edges.
+- **How bright what has no light is** (blueprint, build grid): `GetUnshadedExposureFactor() = 1 / cExposureBuffer[6]` (`functions_eye_adaptation.fxh`), and `[6] = max(cMinExposure, unclamped)` (`eye_adaptation.fx`, line 256), where
+  `unclamped = cExposureTarget / 2^(mean logarithm of the light)`: without the cap `cMaxExposure`, and not smoothed over time. Ours (`Shown::unshaded`) divided by the capped and smoothed value `[0]` until S23,
+  so in a dark picture its lines were brighter than the game's by `unclamped / most`.
+- **How thick the lines of a blueprint are** (found by `checks`, confirmed 2026-12-29 in the shipped shaders; ours: `Thick` in `files/src/plans.rs`, `plan_lines.vert`): to each side
+  `3.5 * (6 + d^0.7) * tan(half the angle of the camera) / tall`, d the metres from the camera to where the line begins. `tall` in Anno 117 is `REFERENCE_VIEWPORT_HEIGHT` (1080,
+  `include/defines.fxh:31`) times `cUpscaleFactor` (`ghost.fx:591`; ours draws without upscaling: 1), so the lines keep their share of any picture. In Anno 1800 it is the height of the picture
+  (`cViewport.w`, its `ghost.fx:776`), so they keep their pixels. Both numbers are read from the shaders of the game. Until 2026-12-29 ours took the height of the picture in both games: 2.2 times too thin at 2400.
+  Compared in 4K, before and after: Anno 117 has the same lines, thicker; Anno 1800, plan and red building, the same byte for byte.
+
+### Taking a building up without holding the picture (S25, 2026-12-30)
+
+**How it works, OURS** (the games bring what is new in small bits of their own). The building in hand is a whole model with all of
+its materials, and making it held the picture for 140 to 340 ms. It is made by the same code as before (`InHand::new`, `Shown::new`),
+but on a stack of its own in the thread that draws (`app/src/turns.rs`, a fiber of Windows): after 2 ms (`TURN`) it stops where it is,
+the picture goes on, and the next picture goes on with it.
+
+- It stops at each step that `opening_times::took` names, and inside the renderer at `render/src/pause.rs`: after a shader, after a
+  level of a picture, after a side of a sky, and while the driver builds programs. For all who do not work so, these do nothing.
+- What only calculates is done by a thread beside it (`turns::beside`): the pieces, the simpler meshes of people, `Moves::new`.
+- At each stop `bound::Middle` keeps what is bound to the card (program, vertex array, the active unit with its pictures, buffers,
+  framebuffer, viewport) and gives the scene its own back.
+- Its first movement, its first shadows and its first drawing come with three pictures, not with one (`InHand::begun`).
+- One clicks before it is there (`sets_down`): the rest is done at once. Another building is taken meanwhile: the first is ended and
+  dropped, then the next one begins. The scene goes: the work is given up in its thread (`Scene::gives_up_hand`).
+- What fails is told in the journal ("NOT DRAWN in the hand"), as `takes_in_hand` is through before it is known.
+
+**Measured** with `--check --hand .. --steps 1` (1920 x 1080, quick build, no window), in ms: the longest time that one picture waited.
+
+| building | before: in one picture | now: the longest turn | in so many pictures | its first pictures: the longest |
+|---|---|---|---|---|
+| Anno 1800, residence_tier05_01 | 202 to 220 | 14.7 to 15.0 | 27 to 29 | 22.7 to 26.7 (36.3 to 39.6 before `begun`) |
+| Anno 1800, heavy_06 | 265 to 297 | 15.8 to 17.5 | 38 | 25.0 to 32.2 (38.2 to 44.0) |
+| Anno 117, residence_tier02_01 | 141 to 228 | 13.8 to 14.0 | 32 to 33 | 24.1 to 26.2 (30.3 to 35.0) |
+| Anno 117, forest_wood | 303 to 342 | 12.7 to 15.9 | 58 to 66 | 22.4 to 23.9 (33.8 to 36.6) |
+
+Two runs each (three for "before"). In runs of the same day single turns also took 24 and 30 ms.
+
+What is left is one call of the driver for one shader, which cannot be cut. NOT measured: a window with the mouse moving.
 
 ## Who works on the fields of a farm (S21, 2026-12-29)
 
@@ -1412,3 +1481,15 @@ What one sees when a farm is shown with its modules (the window's switch, `desk/
   smaller number of hands; the factor of the quality setting; that nobody works in some weather (Anno 117, `0x143d4a5f4`). In a
   production chain (`chain_scene`) and in the build mode the farms have no hands yet: they lay the fields in a way of their own.
 - **Pictures:** `reports/screenshots/shows/fields_1800.png`, `fields_117.png` (seconds 0, 30, 60, 120), `fields_past.png` (0 and 60).
+
+### Setting a building down (S24, 2026-12-30)
+
+From the click in the build mode until the scene with the new building is made. Ours: `app/src/picture/set_down.rs`, `picture/in_hand.rs`, `site_dust.rs`; `Hold::Down` in `planned.rs`.
+
+- **The games' own** (jobs 181 and 182, read again by `checks`): the building stands where it was clicked and has the look of being built for `ConstructionEffectDuration` (0.6 s as a rule): golden light,
+  it sinks under its own weight, deepest at a quarter of the time (ConstructionDeform, `ghost.fx`), and comes up, with a flash from 0.3 s on, the light up to 13 times as strong at 0.42 s (`psDiffuseHighlight`, `ghost.fx`: 1 + 12 * height^0.7; Anno 117 confirmed 2026-12-30). The dust of building at its foot and the sound of building begin with it.
+  A plan gets the look of a plan that comes, with the same dust and sound. Where the code is: the head of `set_down.rs`.
+- **OURS:** the picture gives way when the building has sunk deepest: its diagonal / 20 tiles, 0.1 to 1, times the bump of a whole building in a show. Of a pulled row, set down in the same moment, the hardest bumps and one is heard.
+- **NOT there:** the 45 ms for each tile that the games wait (the writer of the place it counts from is unknown).
+- **Compared** (4K, no window): 0.05, 0.15, 0.3, 0.42, 0.7 and 2 s after the click in both games, a plan, two in one place with other turns, a row of three; looked at. Picture: `reports/screenshots/shows/set_down.png`.
+- **Not compared:** with the running game; the sound and the bump by ear and eye. By hand: `--hand <game> <cfg> <x> <z> <deg> <state> --set-down <x> <z> <deg> <seconds>`.

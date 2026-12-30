@@ -127,7 +127,9 @@ impl Stand {
         let way = |own: &[f64; 2]| (own[0] - held[0]).hypot(own[1] - held[1]);
         let at = may.min_by(|one, other| way(one).total_cmp(&way(other)));
         let Some([x, z]) = at.or_else(|| snaps(held)) else { return self.snapped() };
-        Self { cfg: self.cfg.clone(), x: off[0] - x, z: z - off[1], turn }
+        // Without what a sine leaves behind: the same place is the same number each time.
+        let round = |own: f64| (own * 1e6).round() / 1e6 + 0.0;
+        Self { cfg: self.cfg.clone(), x: round(off[0] - x), z: round(z - off[1]), turn }
     }
 
     /// Pulled so far in the picture.

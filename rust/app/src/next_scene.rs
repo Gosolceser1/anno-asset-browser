@@ -70,7 +70,8 @@ impl Ready {
     }
 
     /// It is not shown any more. What it had on the card takes up to a quarter of a second to go: not the next one's.
-    pub fn goes(self) {
+    pub fn goes(mut self) {
+        self.scene.gives_up_hand(); // only this thread can
         let own = self.rests();
         LEAVES.does(Box::new(|| own.leaves()));
     }

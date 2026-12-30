@@ -6,10 +6,12 @@
 //! 0x142509f10 and 0x142509090 make the lines. How long the effects last is in the Mesh of the asset, or usual.
 use std::collections::HashMap;
 
+use crate::cfg::Node;
 use crate::game::{Game, Which};
 use crate::in_hand::InHand;
 use crate::operands::place;
 use crate::program::Program;
+use crate::shader_text::ShaderText;
 use crate::wind_pictures::WindPictures;
 
 /// The tags of the two effects in the Mesh of an asset: it is built, it becomes another.
@@ -31,15 +33,68 @@ pub struct Edges {
     pub without: Vec<u32>,
 }
 
+/// How thick the lines of a plan are drawn: to each side `wide * (near + d^power) * tan(half the angle of the camera) / tall`,
+/// with d the metres from the camera to where the line begins (gsGhostLines2 in ghost.fx of both games).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Thick {
+    pub wide: f64,
+    pub near: f64,
+    pub power: f64,
+    /// So much of the depth, 0 to 1, they are pulled to the camera (zBias of vsGhost).
+    pub pull: f64,
+    /// Anno 117 sizes them for a picture of that height, so that they keep their share of any (REFERENCE_VIEWPORT_HEIGHT
+    /// in defines.fxh). None: Anno 1800 takes the height of the picture (cViewport.w): they keep their pixels.
+    pub tall: Option<f64>,
+}
+
+impl Thick {
+    fn read(game: &Game) -> Result<Self, String> {
+        let number = |own: &str, what: &str| {
+            let found = own.trim().parse::<f64>().ok().filter(|own| own.is_finite() && *own > 0.0);
+            found.ok_or_else(|| format!("{what}: no number"))
+        };
+        let effect = ShaderText::read(game, GHOST)?;
+        let wide = number(effect.between(CALLS_LINES, ')')?, CALLS_LINES)?;
+        // near + AbsPow(length(...), power)
+        let body = effect.function(LINES)?;
+        let sum = body.split_once(DISTANCE).and_then(|own| own.1.split_once(';')).map(|own| own.0);
+        let parts = sum.and_then(|own| own.trim_start().strip_prefix('=')?.split_once('+'));
+        let (near, power) = parts.ok_or_else(|| format!("{DISTANCE} in {LINES}"))?;
+        let power = power.trim_end().trim_end_matches(')').rsplit(',').next().unwrap_or_default();
+        let (near, power) = (number(near, DISTANCE)?, number(power, DISTANCE)?);
+        // What is called before it in the same pass.
+        let before = effect.code().split_once(CALLS_LINES).and_then(|own| own.0.rsplit_once(CALLS_CORNERS));
+        let pull = before.and_then(|own| own.1.split(',').next()).unwrap_or_default();
+        let pull = number(pull, CALLS_CORNERS)?;
+        let tall = match game.which {
+            Which::Anno1800 => None,
+            Which::Anno117 => {
+                let line = ShaderText::read(game, DEFINES)?.define(TALL)?;
+                Some(number(line.rsplit(' ').next().unwrap_or_default(), TALL)?)
+            }
+        };
+        Ok(Self { wide, near, power, pull, tall })
+    }
+}
+
+const GHOST: &str = "data/shaders/fx/ghost.fx";
+const DEFINES: &str = "data/shaders/include/defines.fxh";
+const CALLS_LINES: &str = "SetGeometryShader(gsGhostLines2(";
+const LINES: &str = "gsGhostLines2";
+const DISTANCE: &str = "camDistanceWS";
+const CALLS_CORNERS: &str = "vsGhost(";
+const TALL: &str = "REFERENCE_VIEWPORT_HEIGHT";
+
 /// What does not differ between the buildings of a game.
 #[derive(Clone, Debug)]
 pub struct Rules {
     pub edges: Edges,
+    pub thick: Thick,
     /// A shipped .dds: cNoiseTex2.
     pub noise: Vec<u8>,
     /// Anno 117 has one colour, Anno 1800 those of `Said`.
     color: Option<u32>,
-    /// Anno 1800: the colours of what one holds. How Anno 117 shows that is UNKNOWN.
+    /// The colours of what one holds.
     pub held: Option<InHand>,
 }
 
@@ -48,6 +103,8 @@ pub struct Rules {
 pub struct Said {
     /// By the name of the region: 0xAARRGGBB.
     colors: HashMap<String, u32>,
+    /// Anno 117: of a building where it may not stand (`InHand`), by the name of the region in lower case.
+    refused: HashMap<String, u32>,
     /// Seconds, as in `LASTS`.
     usual: [Option<f64>; 2],
 }
@@ -57,6 +114,8 @@ pub struct Said {
 pub struct Plan {
     /// Red, green, blue and how much covers, 0 to 1, as the shader gets them.
     pub color: [f32; 4],
+    /// Anno 117: the same of a building where it may not stand.
+    pub refused: Option<[f32; 4]>,
     /// Seconds: it is built, it becomes another.
     pub lasts: [f64; 2],
 }
@@ -85,6 +144,23 @@ fn colors(text: &str) -> Vec<(String, u32)> {
     found
 }
 
+/// Anno 117: BuildColors > region > InvalidObjectBaseColor > None; that of a player who is not colour-blind.
+fn refused(assets: &[u8]) -> HashMap<String, u32> {
+    let (start, end) = ("<BuildColors>", "</BuildColors>");
+    let find = |own: &[u8], what: &str| memmem(own, what.as_bytes());
+    let block = find(assets, start).and_then(|at| {
+        let own = &assets[at..];
+        Some(Node::read(&String::from_utf8_lossy(&own[..find(own, end)? + end.len()])))
+    });
+    let Some(whole) = block else { return HashMap::new() };
+    let regions = whole.child("buildcolors").unwrap_or(&whole).children.iter();
+    let color = |own: &Node| {
+        let color = own.child("invalidobjectbasecolor")?.value("none").parse::<i64>().ok()?;
+        Some((own.name.clone(), color as u32))
+    };
+    regions.filter_map(color).collect()
+}
+
 impl Said {
     /// From the texts of assets.xml, templates.xml and properties.xml.
     pub fn read(which: Which, assets: &[u8], templates: &str, properties: &str) -> Self {
@@ -102,7 +178,8 @@ impl Said {
             found.extend(own.iter().flat_map(|own| colors(own)));
         }
         let usual = LASTS.map(|tag| Some(inside(properties, tag)?.trim().parse::<f64>().ok()? / 1000.0));
-        Self { colors: found, usual }
+        let refused = if which == Which::Anno117 { refused(assets) } else { HashMap::new() };
+        Self { colors: found, refused, usual }
     }
 }
 
@@ -194,9 +271,9 @@ impl Rules {
         };
         let held = match game.which {
             Which::Anno1800 => Some(InHand::read(&program).ok_or("the colours of what one holds in the exe")?),
-            Which::Anno117 => None,
+            Which::Anno117 => Some(InHand::read_117(&program).ok_or("the colours of what one holds in the exe")?),
         };
-        Ok(Self { edges, noise: WindPictures::read(game)?.noise, color, held })
+        Ok(Self { edges, thick: Thick::read(game)?, noise: WindPictures::read(game)?.noise, color, held })
     }
 
     /// The building in that *region*; *own*: what its asset says of `LASTS`, in seconds.
@@ -208,7 +285,9 @@ impl Rules {
         let [Some(built), Some(upgraded)] = lasts else {
             return Err("how long the effects of a building last".into());
         };
-        Ok(Plan { color: color_of(color), lasts: [built, upgraded] })
+        let refused = region.and_then(|own| said.refused.get(&own.to_lowercase()));
+        let refused = refused.copied().map(color_of);
+        Ok(Plan { color: color_of(color), refused, lasts: [built, upgraded] })
     }
 }
 
@@ -240,6 +319,16 @@ mod tests {
         assert_eq!(color_of(packed([1.0, 0.0, 0.0, 1.0])), [1.0, 0.0, 0.0, 1.0]);
     }
 
+    #[test]
+    fn anno_117_says_for_each_region_what_may_not_stand() {
+        let found = refused(
+            b"<x><BuildColors><Roman><InvalidObjectBaseColor><None>-926920627</None><Red>5</Red>\
+            </InvalidObjectBaseColor></Roman><Celtic></Celtic></BuildColors></x>",
+        );
+        assert_eq!((found.len(), found.get("roman")), (1, Some(&0xC8C0_504D)));
+        assert!(refused(b"<x></x>").is_empty());
+    }
+
     /// `ANNO_GAMES`: folders with a game, `;` between them.
     #[test]
     #[ignore = "needs the games"]
@@ -255,8 +344,9 @@ mod tests {
             let near = (own.edges.near - 4e-6).abs() < 1e-9;
             assert!(near && own.edges.alike == 0.95 && (own.edges.angle - 1.047_197_6).abs() < 1e-6);
             assert_eq!(own.color, (game.which == Which::Anno117).then_some(u32::MAX));
-            let held = crate::in_hand::tests::same(own.held.as_ref());
-            assert_eq!(held, game.which == Which::Anno1800);
+            let tall = (game.which == Which::Anno117).then_some(1080.0);
+            assert_eq!(own.thick, Thick { wide: 3.5, near: 6.0, power: 0.7, pull: 0.0004, tall });
+            assert!(crate::in_hand::tests::same(own.held.as_ref(), game.which == Which::Anno117));
         }
     }
 }

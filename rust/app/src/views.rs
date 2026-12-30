@@ -3,7 +3,7 @@
 //! the wheel zooms (1 has the whole model), as "105m" from so far away, or "fill": all of it fills
 //! the picture, as when it is opened in the window. Behind the first two can stand ",x,y,z"
 //! if it looks at a place: in sizes of the model from the middle of its ground, as `lies.txt`
-//! gives the places. The view "hunt" goes by itself to what hangs in the air (hanging.rs) and what
+//! gives the places; with a "t" at the end in tiles of the picture ("30,20,8m,-2,0.5,5t"). The view "hunt" goes by itself to what hangs in the air (hanging.rs) and what
 //! ends upright or high up: from low outside, and from above. "gun" goes to the first gun of a
 //! show, from three sides, and "people" to three of them.
 use std::path::Path;
@@ -44,10 +44,13 @@ pub struct View {
     pitch: f64,
     near: Near,
     at: Option<[f64; 3]>,
+    /// `at` is in tiles of the picture, not in sizes of the model.
+    is_in_scene: bool,
 }
 
 impl View {
     fn read(word: &str) -> Result<Self, String> {
+        let (word, is_in_scene) = word.strip_suffix('t').map_or((word, false), |own| (own, true));
         let is_away = word.split(',').nth(2).is_some_and(|own| own.ends_with('m'));
         let number = |own: &str| own.trim().trim_end_matches('m').parse().ok();
         if let Some(own) = word.strip_suffix(",fill") {
@@ -61,7 +64,8 @@ impl View {
         };
         let [yaw, pitch, near] = own;
         let near = if is_away { Near::Away(near) } else { Near::Zoom(near) };
-        Ok(Self { name: String::new(), yaw: yaw.to_radians(), pitch: pitch.to_radians(), near, at })
+        let [yaw, pitch] = [yaw, pitch].map(f64::to_radians);
+        Ok(Self { name: String::new(), yaw, pitch, near, at, is_in_scene })
     }
 }
 
@@ -82,6 +86,7 @@ fn toward(scene: &Scene, name: &str, place: [f64; 3], half: f64) -> [View; 2] {
         pitch: pitch.to_radians(),
         near: Near::Zoom(zoom),
         at: Some(place),
+        is_in_scene: true,
     })
 }
 
@@ -120,6 +125,7 @@ fn by_gun(scene: &mut Scene) -> Result<Vec<View>, String> {
             pitch: pitch.to_radians(),
             near: Near::Zoom(zoom),
             at: Some(place),
+            is_in_scene: true,
         })
         .to_vec())
 }
@@ -136,6 +142,7 @@ fn by_people(scene: &Scene) -> Vec<View> {
             pitch: OVER_THEM.to_radians(),
             near: Near::Away(FROM_NEAR * (own.high[1] - own.low[1])),
             at: Some(place),
+            is_in_scene: true,
         }
     };
     all.iter().step_by(every).take(PEOPLE).enumerate().map(view).collect()
@@ -179,8 +186,7 @@ pub fn draws(
         };
         (camera.pan, camera.turned) = ([0.0; 2], [0.0; 2]);
         if let Some(at) = view.at {
-            // The places of the user are those of lies.txt, the others are in the scene.
-            let place = if view.name.is_empty() { scene.place_of(at) } else { Some(at) };
+            let place = if view.is_in_scene { Some(at) } else { scene.place_of(at) };
             scene.camera.center = place.ok_or("--views: the show is over, end it with --limit")?;
         }
         if view.near == Near::Fills {
@@ -191,7 +197,9 @@ pub fn draws(
         (look.read)(&mut pixels);
         let name = if view.name.is_empty() { (number + 1).to_string() } else { view.name.clone() };
         let away = scene.camera.eye().away;
-        crate::window::say(&format!("view_{name}: {away:.1} away from what it looks at"));
+        let second = crate::clock::shown();
+        let told = format!("{away:.1} away from what it looks at, at {second:.1} s of its clock");
+        crate::window::say(&format!("view_{name}: {told}"));
         saves(&folder.join(format!("view_{name}.png")), &pixels, look.wide)?;
     }
     Ok(())
@@ -217,6 +225,9 @@ mod tests {
         assert_eq!(View::read("90,-10,105m").unwrap().near, Near::Away(105.0));
         assert_eq!(View::read("30,20,fill").unwrap().near, Near::Fills);
         assert_eq!(View::read("0,5,2,0.1,0,-0.2").unwrap().at, Some([0.1, 0.0, -0.2]));
+        let own = View::read("0,5,8m,-2,0.5,5t").unwrap();
+        assert_eq!((own.at, own.near), (Some([-2.0, 0.5, 5.0]), Near::Away(8.0)));
+        assert!(own.is_in_scene && !View::read("0,5,2,1,0,2").unwrap().is_in_scene);
         assert!(View::read("0,5").is_err() && View::read("a,b,c").is_err());
     }
 }

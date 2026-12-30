@@ -25,6 +25,9 @@
 - [Job 125 (Anno 117, 2026-12-29, installed exe raw `short`/`code`/`bytes`/`about` + shipped `ghost.fx`/`constants_ghost.fxh`/`functions_model.fxh`/`assets.xml`): the look of an object in the player's hand while it is placed — PROVEN unless marked](#job-125-anno-117-2026-12-29-installed-exe-raw-shortcodebytesabout--shipped-ghostfxconstants_ghostfxhfunctions_modelfxhassetsxml-the-look-of-an-object-in-the-players-hand-while-it-is-placed--proven-unless-marked)
 - [Job 206 — Anno 117: how the ground plate of a building fades into the terrain (2026-12-30; installed `Anno117.exe` raw `about`/`text`/`short`/`code`/`bytes` + shipped 117 `.fx`/`.fxh`/`.fxm`/`.cfg` extracted with `files`; all code read below `0x1478ed000`; protected parts named, not read)](#job-206--anno-117-how-the-ground-plate-of-a-building-fades-into-the-terrain-2026-12-30-installed-anno117exe-raw-abouttextshortcodebytes--shipped-117-fxfxhfxmcfg-extracted-with-files-all-code-read-below-0x1478ed000-protected-parts-named-not-read)
 - [Job 205 — Anno 117: the loose grass and small plants inside a work radius and round a building (2026-12-30, installed `Anno117.exe` raw `short`/`code`/`bytes`/`callers`/`refs`/`field`/`text` + shipped `prop_sets.xml`, `environment.fx`, `generated_grass.fxh`, `functions_grass.fxh`, `shared_grass.fxh`, `constants_grass.fxh`, `prop_visibility.fx`, `prop_generate.fx`, `functions_prop.fxh`, `functions_terrain_internal.fxh`, `model_plant.fx`/`model_grass.fx`, decal cfgs; PROVEN unless marked; no game run; no code ≥ `0x1478ed000` read)](#job-205--anno-117-the-loose-grass-and-small-plants-inside-a-work-radius-and-round-a-building-2026-12-30-installed-anno117exe-raw-shortcodebytescallersrefsfieldtext--shipped-prop_setsxml-environmentfx-generated_grassfxh-functions_grassfxh-shared_grassfxh-constants_grassfxh-prop_visibilityfx-prop_generatefx-functions_propfxh-functions_terrain_internalfxh-model_plantfxmodel_grassfx-decal-cfgs-proven-unless-marked-no-game-run-no-code--0x1478ed000-read)
+- [Job 210 — Anno 117: the building in hand's look — shader and shipped-data side (2026-12-30, installed `Anno117.exe` below `0x1478ed000` + shipped `ghost.fx`/`constants_ghost.fxh`/`misc.fx`/`assets.xml`/`properties.xml`; subagent 210B; parent raw-verified shipped `ghost.fx` lines 33/331/354/356/366/369/378/2295/2313/2731/2763/2775 and `InvalidObjectBaseColor`/`BorderThickness` in assets.xml) — PROVEN unless marked; no game frame](#job-210--anno-117-the-building-in-hands-look--shader-and-shipped-data-side-2026-12-30-installed-anno117exe-below-0x1478ed000--shipped-ghostfxconstants_ghostfxhmiscfxassetsxmlpropertiesxml-subagent-210b-parent-raw-verified-shipped-ghostfx-lines-3333135435636636937822952313273127632775-and-invalidobjectbasecolorborderthickness-in-assetsxml--proven-unless-marked-no-game-frame)
+- [Job 215 — Anno 117: how bright a blueprint is at night (2026-12-30, installed `Anno117.exe` build 390 below `0x1478ed000` raw `about`/`short`/`bytes` + shipped `ghost.fx`, `functions.fxh`, `functions_eye_adaptation.fxh`, `functions_undiscovered.fxh`, `defines.fxh`, `tonemap.fxh`, `posteffect_tonemap.fx`, `posteffect_resolve_darken.fx`, `posteffect_colorgrade.fx`, `composite.fx`, `eye_adaptation.fx`, `constants_eye_adaptation.fxh`, `constants_posteffect.fxh`, `default.pfx`, `globals.xml`, `amb_roman_01.xml`/`amb_egypt_01.xml`/`amb_celtic_01.xml`; parent own work; parent raw-verified every exe address and byte in the table): how bright a blueprint is at night — PROVEN unless marked; static only, no game frame observed.](#job-215--anno-117-how-bright-a-blueprint-is-at-night-2026-12-30-installed-anno117exe-build-390-below-0x1478ed000-raw-aboutshortbytes--shipped-ghostfx-functionsfxh-functions_eye_adaptationfxh-functions_undiscoveredfxh-definesfxh-tonemapfxh-posteffect_tonemapfx-posteffect_resolve_darkenfx-posteffect_colorgradefx-compositefx-eye_adaptationfx-constants_eye_adaptationfxh-constants_posteffectfxh-defaultpfx-globalsxml-amb_roman_01xmlamb_egypt_01xmlamb_celtic_01xml-parent-own-work-parent-raw-verified-every-exe-address-and-byte-in-the-table-how-bright-a-blueprint-is-at-night--proven-unless-marked-static-only-no-game-frame-observed)
+- [Job 213 — Anno 117 collapse look in `ghost.fx` (shipped source, 2026-12-30; all addresses below `0x1478ed000`)](#job-213--anno-117-collapse-look-in-ghostfx-shipped-source-2026-12-30-all-addresses-below-0x1478ed000)
 <!-- contents: end -->
 
 > Brought over on 2026-12-25 from `IslandEditor-Old/Old docs/anno117/06-SHADERS.md`. Older than the engine maps: a lead, to be proven in the exe or the shipped files before it is used.
@@ -987,6 +990,8 @@ All PROVEN in the installed `Anno117.exe` and the shipped `ghost.fx`, unless a l
   that comes in through a register from elsewhere. So the viewer draws no building with it.
 - `blueprintfill` and `blueprinthatching` are loaded in 0x1425634e0; no text of `ghost.fx` or its includes uses them.
 - Viewer: the same files as in ANNO1800-MATERIALS-SHADERS-MAP.md, and the same is missing.
+>
+> **Job 215, 2026-12-30 (confirmed in today's exe and shipped `ghost.fx`/`tonemap.fxh`/`default.pfx`, see "Job 215" at the end of this file):** `GetUnshadedExposureFactor` is `1/cExposureBuffer[6]` (if `GCF_EYE_ADAPT`) and blueprint body/lines are **not** laid on afterwards: they blend into `RTT_DEFAULT` in the Ghost Transparent pass (pass 0x05; `0x1422aeb90`→`0x14250a960` ids include 18,20; Ghost Opaque `0x1422ae9f0` only id 13) and pass through ResolveDarken (`cDarkeningFactor` — 0.4 while a build grid exists), ColorGrade, Tonemap (`×cExposureBuffer[0]`, `×cExposure` ambient, `FixLows` 0.1/0.7, `ApproxACES`, `FixBanding`) and final `ExactLinearToGamma`. `[0]`/`[6]` cancel in steady state while `1 ≤ raw ≤ 12`; static ambient exposure (Roman/Celtic 0.55, Egypt 0.28) and the tone curve always apply. `psDiffuse`/`psGhostLines` formulas confirmed (see Job 210 and Job 215).
 
 ### Job 111 (Anno 117), own piece (b): shader path, constants, writers and formulas of blueprint and ghost looks (re-read 2026-12-28, installed exe raw `short`/`code` + shipped shaders extracted today)
 
@@ -1212,6 +1217,8 @@ NOT read again: the monuments, the preview's own look (UNKNOWN in the text as we
   pairs from `0x14257adb0`: 0->{0,1}, 1->{2,3}, 2->none, 3->{5}, 4->{8}, 5->{9}, 6->{10}, 7->{11}, 8->{12}, 9->{6},
   10->{7}, 11/12->{13}, 13->{14,15}, 14->{16,17}, 15->{18,20}, 16->{19,21}, 17->{22}, 18->{23}, 19->{24}, >19 none. The
   vertex shader wobble for the being-built look is `ConstructionDeform` in own (b) above.
+>
+> **Job 213, 2026-12-30 (confirmed/corrected from shipped `ghost.fx`, see "Job 213" at the end of this file):** `GhostCollapse` = technique 13, one opaque pass `sbNoCull`, `vsCollapseExplode`/`psCollapseExplode`, no shadow pass; collapse shader time `= 1.5·clamp((clock−start)/duration,0,1)` (group 11, constant 1.5 `0x146323dcc`), dissolve `clip(n − AbsPow(saturate(t−1)·2,0.3)·1.01)` starts at 2/3 duration and clips all at end; `CollapseAnimate`, `CollapseDissolveApproximate`, `CollapseInteriorMapping`, `sbCollapseOutlinedMarkStencil` are unused by shipped 117 techniques; no `CollapseOutlined` in 117. **WRONG:** old "technique 2 GhostParam0.w = 1−t" inversion (technique 2 = t; collapse = 1.5t); tilt fields are record X/Z coordinates (`+0/+8`), not extents.
 - **Sequence while building:** no special construction animation sequence shipped. Mesh/DefaultSequence is applied by
   protected `0x150091830` (INFERRED; default Neutral Idle 1 = **100691457** from properties.xml DefaultValues Mesh/
   DefaultSequence); FeedbackController 399 picks event 68 (working=0 -> 100691457 "Neutral Idle 1") or 69 (working=1 ->
@@ -1605,6 +1612,8 @@ walls hide them; in Anno 1800 they do not. The grid that is always there (View >
 What our program does not do as the game: the pull of 0.02 towards the camera (`PositionPS.z += 0.02`) is left out, for how much it is hangs on the near plane of the game's camera, NOT FOUND; the ground is flat; the tiles that a building works
 on keep our own colour, since no style is given for them. Still not read: who raises GridHighlight and with which place (job 117).
 
+
+> **Job 210, 2026-12-30 (confirmed/corrected in today's exe and shipped `misc.fx`/`assets.xml`, see "Job 210"):** BuildGrid technique 7 math and cbuffer 2864 B layout confirmed; fill/border RGB gamma 2.2, thickness `/1080`; Egyptian BorderColor `0xFFEBEBEB`/BorderThickness 0.65 vs Roman/Celtic `0xCCEBEBEB`/0.5; grid B radius `R`, fadeStart `0.5R`, fadeEnd `R−1`; border-rect style blocks 0x50 B with 0x4C style; new per-frame footprint border command 233 (`0x1432934e0`→`0x143287210`→`0x14328f0e0`→`0x1422d8930`, `Blocked_Visible.LineColor[mode]` + `BorderThicknessWS` 0.15, shader above boundary UNKNOWN).
 ## Job 117 (Anno 117, cut-down, 2026-12-29, installed exe raw `short`/`code`/`bytes`/`about` + shipped `misc.fx`/`properties.xml`/`assets.xml`/`templates.xml`): who raises GridHighlight and with which place; who gives tile styles 4..11 — PROVEN unless marked
 
 confirmed 2026-12-29 by `checks`, read again in today's exe: the entry {x, z, scale, 0} (0x1422f0a3f to 0x1422f0a76) with one direct
@@ -1680,6 +1689,8 @@ the search for a sender of command 359, so "UNKNOWN who sends it" stands as Deep
 
 **Leads confirmed / WRONG (2026-12-29):** Job 113 "when the grid is sent" now PROVEN (gates and per-frame commands above); "all of GridHighlight" now PROVEN (writer/case 359/life/draw); "which of `+0x448/+0x44c` is straight/slanted" PROVEN: `+0x448` grid A gets per-frame 352 with `diagonal=v21` (can be slanted), `+0x44c` grid B gets one 352 at creation with diagonal 0 (always straight, white 1.5/1.0); `0x1431524d0` = `b[obj+0x898] | b[obj+0x899]`; `+0x410` = terrain-miss counter threshold 10000; Job 113 "AccountSetting BuildGrid 0x143abc180 VM binding, renderer never reads it" stands (not re-read this pass); "styles from ColorConfig 140577 via `0x1422f0230` from `0x1434f3100`" confirmed plus exact 15-name order from table `0x1456a2400`; **new: nobody in readable x86 gives styles 4..11 to BuildGrid tiles** (`0x1434f5c20` returns only {0,1,2,3,13,14}, grid B only 13/14). **UNKNOWN:** sender of command 359 (who triggers GridHighlight, gameplay condition); gameplay meaning of diagonal gate fields `b[player+0x4b]`, `v19` source, `u16(0x14d310160(...))` 0/1/2; `dil` flag that keeps style 0 instead of 12 and who sets `+0x898/+0x899`; runtime defaults of BSS block `0x1474c1fe0`; exact DXGI format of `BuildGridTileTex` (descriptor `0x10001/0x2FFFF/0x100D0F`); reader/effect of `GradientRadius` (likely pass-5 Gradient Circles, not traced); **[Job 174, answered 2026-12-29: reader/consumer proven: 0x143186870 builds 112-B GradientCircleDesc from ColorConfig 140577 BuildColors.<Region>.GradientRadius[type][mode]; drawn by pass-5 manager 0x1472e72b8 / 0x14250b5b0 via gradient_circle.fx; see "Job 174".]** script/protected path that could send cmd 355 with styles 4..11; whether scripts suppress the grid when AccountSetting `BuildGrid` is off.
 
+
+> **Job 210, 2026-12-30 (confirmed/corrected, see "Job 210"):** ColorConfig 140577 has only Roman/Celtic/Egyptian; Egyptian BorderColor `0xFFEBEBEB`/BorderThickness 0.65 vs Roman/Celtic `0xCCEBEBEB`/0.5; grid B radius `R`, fadeStart `0.5R`, fadeEnd `R−1`; border-rect style records 0x4C bytes in 0x50 blocks at `CBuildModeObject+0xF8+0x50k`; `InvalidObjectBaseColor` values identical across the three regions (None/Trit/HighContrast `0xC8C0504D`, Deut `0xC80084FF`, Prot `0xC88A2BE3`).
 ## Job 125 (Anno 117, 2026-12-29, installed exe raw `short`/`code`/`bytes`/`about` + shipped `ghost.fx`/`constants_ghost.fxh`/`functions_model.fxh`/`assets.xml`): the look of an object in the player's hand while it is placed — PROVEN unless marked
 
 **Read again by `checks` in today's exe, confirmed 2026-12-29:** the driver `0x143508d70` whole (both flags, the base colour of asset 140577 with
@@ -1766,6 +1777,10 @@ how the errors become the status 0 to 4, the callers, `0x14257aff0`, everything 
 
 **Leads confirmed / WRONG (2026-12-29):** job 111 StateBits 8/10 `0x143505e39`/`0x143506175` confirmed; record bit19→kind15 `0x1424bbda2..db0` confirmed; record bit7→kind0 `0x1424bbd8e..d9d` confirmed; record bit17 `0x14375b295` confirmed; `0x1424b4429..4451` `[node+0x118]|=0x40` confirmed; kind→techniques `0x14257adb0` confirmed; `0x1424bb7b0` running-state kinds 16/15/14 confirmed; BluePrintBody/Lines formulas confirmed in shipped `ghost.fx`; `0x1424bbd80` no 0x20000 branch confirmed. Old "colour of a placing ghost / kind 0 for refused in 117 UNKNOWN" now partly proven: colour from ColorConfig 140577 `BuildColors.<Region>.InvalidObjectBaseColor[mode]` via `0x143508d70` (status 0), 750 ms pulse for 1/2/3; kind 0 needs `Mesh+0x2d & 2` (writer protected/UNKNOWN); blueprint path kind 15 proven. **WRONG old wording:** "0x143508d70 colours only blueprint" — no, it colours by status 0..4 for all placements; blueprint is only `arg2` → `Mesh+0x2d bit3` → kind 15. "Refused is only BuildGrid style 12/1" — no, preview object colour is separate and proven above (tile rect vectors separate). "0x14375b1c0 bit7 comes from scene/config +0x2D" — corrected: host is CPropertyMesh (component 403), `+0x2d & 2`; writer not readable code.
 
+
+> **[Job 210, 2026-12-30: re-read in shipped `ghost.fx`/`constants_ghost.fxh`/`misc.fx`/`assets.xml`/`properties.xml` and today's `Anno117.exe` below `0x1478ed000`, see "Job 210" at the end of this file.]**
+> - **confirmed 2026-12-30 with corrections:** `ghost.fx` techniques 0/1/18/20 and call arguments (`ghost.fx:2295/2313/2775`), `GetGhostColor = UintToColor(asuint(GhostParam3.x))` (`ghost.fx:33`, `functions.fxh:257-265`), all four shader formulas. Corrections/additions: `psGhostSolid` alpha is **`A² · rimFactor`** (`out.a = A` then `*= ghostColor.a * rimFactor`, `ghost.fx:378`), `rimFactor = (Pow4(1−dot(normalize(cam−pos),normalize(N)))·0.8+0.2)·(GetCloudNoise(PositionScaledOS)·0.05+0.03)`; `rgb = 2·colour.rgb · ApplyUndiscovered · exposure · A_out`; `BluePrintBody` alpha `diffuse.a·A`, RGB untinted, premultiplied `×exposure×alpha`. `gsGhostLines2(3.5)` thickness `3.5·(6+AbsPow(dist,0.7))·tanFOV/(1080·cUpscaleFactor)`. States as listed above.
+> - **WRONG, 2026-12-30:** ColorConfig 140577 has **no `<Meta>` block** in asset; block 0 Meta copied from default block `0x1474c1fe0` (zeros); `InvalidObjectBaseColor` identical in all three XML regions; **Egyptian** BorderColor `0xFFEBEBEB`, BorderThickness **0.65** (Roman/Celtic `0xCCEBEBEB`, 0.5) and different Irrigated_Land; border-rect style records are **0x4C bytes in 0x50 blocks** at `CBuildModeObject+0xF8+0x50k` (not 72/0x50-byte style); Egyptian grid A border 1.3 px / line 0.65 px at 1080; grid B radius/fade `R, 0.5R, R−1` vs grid A `R−1, 0.5(R−1), R−1`; **new** per-frame footprint border via command 233 `Blocked_Visible.LineColor[mode]` + `BorderThicknessWS` 0.15 (shader above boundary UNKNOWN); type-13 border rect shader above boundary UNKNOWN.
 ## Job 206 — Anno 117: how the ground plate of a building fades into the terrain (2026-12-30; installed `Anno117.exe` raw `about`/`text`/`short`/`code`/`bytes` + shipped 117 `.fx`/`.fxh`/`.fxm`/`.cfg` extracted with `files`; all code read below `0x1478ed000`; protected parts named, not read)
 
 
@@ -2273,3 +2288,209 @@ They are produced in `0x142576330` (from `0x142575c60` Visible Grass Tiles):
 - **Quality 4/5 tables** (`GRASS_BUSHELMAP_BUSHEL_PER_MAPTILE` 32, max level 6/7, `BUSHEL_SIZES[8]`) are in shaders/exe but the shipped Object quality table `0x145599818` only yields 0..3; quality 4/5 unreachable from shipped table (UNKNOWN/dead in shipped).
 - **No game run / no visual comparison** — all findings static (exe bytes + shipped files + shader sources). `0x14247ce50` corpus counts not rerun; no full-island census of material maps/grass tiles today.
 
+---
+
+## Job 210 — Anno 117: the building in hand's look — shader and shipped-data side (2026-12-30, installed `Anno117.exe` below `0x1478ed000` + shipped `ghost.fx`/`constants_ghost.fxh`/`misc.fx`/`assets.xml`/`properties.xml`; subagent 210B; parent raw-verified shipped `ghost.fx` lines 33/331/354/356/366/369/378/2295/2313/2731/2763/2775 and `InvalidObjectBaseColor`/`BorderThickness` in assets.xml) — PROVEN unless marked; no game frame
+
+- **`ghost.fx` (shipped 117) re-read 2026-12-30:** techniques 0 `GhostSolid`, 1 `GhostLines`, 18 `BluePrintBody`, 20 `BluePrintLines`; `GetGhostColor=UintToColor(asuint(GhostParam3.x))` (`functions.fxh:257-265`, `constants_ghost.fxh:25-33`); `psGhostSolid` (`ghost.fx:331-405`): `out.a = color.a * ghostColor.a * rimFactor` (both alpha = A → **A²**), `rimFactor = (Pow4(1−dot(normalize(CamPos−PositionWS),normalize(NormalWS)))·(1−0.2)+0.2) · (GetCloudNoise(PositionScaledOS)·0.05+0.03)` (noise ∈ [0.03,0.08]); `rgb = 2·color.rgb · ApplyUndiscovered(PositionWS) · GetUnshadedExposureFactor() · out.a`; `out.a` written premultiplied; depth pass `psGhostDepth(false)` `ColorWriteEnable=0`. `GhostLines` tech 1 `psGhostLines(false,false,2.0,1.0,1.0)`: `a=A`, `clip(a−0.01)`, `rgb=2c·(1+128·sparkle·amp)·(cloud·0.5+0.5)·ApplyUndiscovered·exposure·a`; `sparkle=|frac(0.1·cTimer.x+phase)·2−1|^32·amp`, `amp=saturate(AbsPow(sin(1.0·cTimer.x+VertexID₁)·0.5+0.5,16)·AbsPow(length(PosWS₁−PosWS₀)·0.5,8))`. `BluePrintLines` tech 20 `gsGhostLines2(3.5)` (thickness `3.5·(6+AbsPow(dist,0.7))·tanFOV/(1080·cUpscaleFactor)` in WS) + `psGhostLines(true,false,6.0,0.0,0.25)`: `a=0.25A`, `rgb=(6c+8c·GhostFlash)·(cloud·0.5+0.5)·ApplyUndiscovered·exposure·a`, `GhostFlash=AbsPow(sin((x+y+z)·0.1+cTimer.x·0.8)·0.5+0.5,200.0)`, sparkle intensity 0. `BluePrintBody` tech 18 `psDiffuse` (`ghost.fx:1749-1786`): sRGB diffuse sample, `alpha=diffuse.a·A`, `clip(alpha−0.01)`, `PbrLighting(albedo=diffuse.rgb, Gloss=0.1, Metallic=0, Flags=DISABLE_GI|DISABLE_AO|DISABLE_REFLECTIONS, Glow=0)` (file defines DISABLE_SSAO_SAMPLING/DISABLE_CLUSTERED_SHADING/BRDF_SHADOW), RGB untinted, premultiplied `×exposure×alpha`. States `sbGhostDepth` (ZWrite TRUE, colour write 0), `sbGhostSolid` (GREATER_EQUAL, no ZWrite, premult blend), `sbGhostLines` (GREATER_EQUAL, no ZWrite, premult, stencil NO_TEMPORAL_RESOLUTION), `sbGhostLines2` (GREATER, ZWrite TRUE, premult). `GetUnshadedExposureFactor` = 1 unless `GCF_EYE_ADAPT` else `1/cExposureBuffer[6]`; `ApplyUndiscovered` = lerp to undiscovered colour by mask coverage (identity where mask 0).
+- **`misc.fx` BuildGrid (technique 7) re-read 2026-12-30:** `cbMiscBuildGrids` 2864 B layout (`cBuildGridInstanceData[128]`, `cBuildGridStyles[48]` (3 float4/style), border colour +0xB00, thickness +0xB10/+0xB14, texOffset +0xB18, cIsDiagonal +0xB20); style fill/border RGB `pow(x,2.2)` (`0x1426200f0`, 2.2 at `0x146324080`), alpha untouched, fade flag style+0x20, uvScale +0x24, 2 bindless ids; border thickness `/1080` (`0x1463245cc`), diagonal byte `b[rec+0x18]`; GS edge i=1 straight (`!cIsDiagonal`) or i=0,2 diagonal (`cIsDiagonal`), zBias +0.02, `thickness/cUpscaleFactor`, NaN separators; PS samples up to two style textures (linear wrap, `UV=cornerWS*uvScale`), white for border/no textures, `Color *= input.Color`, fade `LinearStep(FadeEnd,FadeStart,length(CenterToPos))`, `×GetUnshadedExposureFactor()`, `RTT_DEFAULT_STANDARD_ALPHA_BLEND_STATES`, stencil 0x40; state `sbBuildGrid` ZEnable TRUE/ZWrite FALSE, `sbBuildGridInactive` no colour/stencil NOT_EQUAL 0x40. ColorConfig 140577 BuildColors: 3 XML regions Roman/Celtic/Egyptian (+ default Meta block 0), 5 modes (0 None,1 Deut,2 Prot,3 Trit,4 HighContrast), `GridTileDescription` 15 slots (`0 Blocked_Invisible` absent, 1 Default, 2 Irrigated_Land, 3 IrrigationMissing, 4-11 FreeArea/Trees/Meadow, 12 Blocked_Visible, 13/14 prediction/future); fill/line bytes → `/255` at `0x1434f3100`; style 12 `Blocked_Visible` fill texture from `GridTileBlockedVisible` (`test_effect_blockedtiles_seamless_64.png`, UVScale 1, BorderThicknessWS 0.15). Corrections: Egyptian BorderColor `0xFFEBEBEB`, BorderThickness 0.65 (Roman/Celtic `0xCCEBEBEB`, 0.5); Egyptian Irrigated_Land differs; border-rect style records are 0x4C bytes in 0x50 blocks at `CBuildModeObject+0xF8+0x50k` (not 72/0x50); grid A border px Roman/Celtic 1.0/0.5, Egyptian 1.3/0.65; per-frame footprint border `Blocked_Visible.LineColor[mode]` + `BorderThicknessWS` via `0x1432934e0`/`0x143287210`/`0x14328f0e0`/`0x1422d8930` cmd 233 (new; shader unknown); cmd 330 type-13 overlay style from `ValidBorderRectColor` (`0xFFFFFFFF`) / `InvalidBorderRectColor` (`0xA0EB783B` None), handler above boundary not read.
+
+---
+
+## Job 215 — Anno 117: how bright a blueprint is at night (2026-12-30, installed `Anno117.exe` build 390 below `0x1478ed000` raw `about`/`short`/`bytes` + shipped `ghost.fx`, `functions.fxh`, `functions_eye_adaptation.fxh`, `functions_undiscovered.fxh`, `defines.fxh`, `tonemap.fxh`, `posteffect_tonemap.fx`, `posteffect_resolve_darken.fx`, `posteffect_colorgrade.fx`, `composite.fx`, `eye_adaptation.fx`, `constants_eye_adaptation.fxh`, `constants_posteffect.fxh`, `default.pfx`, `globals.xml`, `amb_roman_01.xml`/`amb_egypt_01.xml`/`amb_celtic_01.xml`; parent own work; parent raw-verified every exe address and byte in the table): how bright a blueprint is at night — PROVEN unless marked; static only, no game frame observed.
+
+**Short answer.** The blueprint look is `ghost.fx` techniques **18 `BluePrintBody`** (`psDiffuse`) and **20 `BluePrintLines`** (`gsGhostLines2(3.5)` + `psGhostLines(true, false, 6.0, 0.0, 0.25)`). They are **not laid on afterwards**: the pass **Ghost Transparent** (pass id `0x05`; `0x1422aeb90`→`0x14250a960` asks techniques including 18 and 20; the sibling "Ghost Opaque" `0x1422ae9f0` asks only 13) draws both **into `RTT_DEFAULT`** (colour `R11G11B10_FLOAT` + separate alpha `R8_UNORM`), over the scene, before the post chain. From there the pixels pass through **ResolveDarken** (`cDarkeningFactor` — `0.4` while a build grid exists), **ColorGrade**, **Tonemap** (eye exposure `× cExposureBuffer[0]`, static ambient exposure `× cExposure`, `FixLows`, `ApproxACES`, `FixBanding`) and final **`ExactLinearToGamma`** (`composite.fx`). 
+
+The ghost shaders pre-multiply their colour by **`GetUnshadedExposureFactor()`** = `1 / cExposureBuffer[6]` (when `GCF_EYE_ADAPT`). Tonemap later multiplies by `cExposureBuffer[0]`. In steady state with `raw ∈ [1, 12]`, `[0] = [6]` and **eye adaptation cancels exactly** (`[0]/[6] = 1`); at noon `raw < 1` gives `[0] = [6] = 1` too; only when `raw > 12` (clamp) or while the eye is still adapting does the blueprint dim by `[0]/[6] < 1`. The **static ambient exposure `cExposure`** (shipped Roman/Celtic 0.55, Egypt 0.28) and the **tone curve** always apply. Result: **BluePrintLines keep a constant brightness day and night** (white × 6 × 0.25 × 0.55 = 0.825 before darkening and the curve); **BluePrintBody is lit by `PbrLighting` with the scene's lights** (only GI/AO/reflections off), so the body dims at night with moon/ambient while the lines do not. The numbers at noon and midnight of Roman, and the differences in our viewer (`cDarkeningFactor` `0.4` missing; `[0]` used where the game uses `[6]`), stand below.
+
+### 1. Path of a blueprint pixel
+
+- **Look selection:** record bit 19 (`0x80000`) → kind **15** in `0x1424bbd80` → `0x14257adb0` maps kind 15 to techniques **18 + 20**; defaults: `Mesh+0x2d` bit3 blueprint or `StateBits` bit5 → record bit19 (`0x14375b343 0f ba ea 13`), record builder `0x14375b1c0`; placed plans write white `0xFFFFFFFF` record colour (`0x142f53861`, `0x142f53869`). Kind 0 (ghost) is techniques 0+1, not this answer.
+- **Pass order:** Ghost Transparent is inside pass id `0x05` (after `Copy Default Depth`, water effects and transparent models; before downsample/outlines/undiscovered). Ghost Opaque in pass `0x04` (`0x1422ae9f0`) requests only technique 13 (collapse). `0x14250a960` calls `0x14250aa90(arg1, id)` for ids `6,0,1,7,5,8,9,10,12,11,14,15,16,18,20,19,21,22,2,23,24`; 18 and 20 are there.
+- **Output target:** `RenderTarget = RTT_DEFAULT` in both techniques (`ghost.fx:2733`, `2765`). `PSOutRTTDefault` has `Color : SV_Target(0)` (R11G11B10_FLOAT) and `Alpha : SV_Target(1)` (R8_UNORM); `PackRTTDefault` copies `Color.a` to `Alpha` (`functions.fxh:2079-2083`, `defines.fxh:709-713`).
+- **State blocks:** `BluePrintBody` uses `sbGhostSolid` (`ghost.fx:2012-2023`): `ZFunc=GREATER_EQUAL`, `ZWriteEnable=FALSE`, `RTT_DEFAULT_PREMULT_ALPHA_BLEND_STATES`; `BluePrintLines` uses `sbGhostLines2` (`ghost.fx:2052-2068`): `ZFunc=GREATER`, `ZWriteEnable=TRUE`, same premult blend. Premult blend (`defines.fxh:611-620`): Colour RT `src*ONE + dst*INV_SRC_ALPHA`; Alpha RT `srcAlpha*INV_DST_ALPHA + dstAlpha*ONE`.
+- **Post chain:** `default.pfx` (`0x1425b96d0` loads it) is ResolveDarken → optional passes (world_end, mirage, heat, fisheye, blur, tilt_shift, radialblur, dof, motionblur, vignette, colorize) → ColorGrade → Tonemap. So the blueprint pixels are in the scene colour for every step; they are **not** added after the tone curve.
+
+### 2. Constants and factors — value and source
+
+| Factor | Formula / value | Source (shipped / exe) |
+|---|---|---|
+| Ghost colour `C` | `UintToColor(asuint(GhostParam3.x))`: `a=((argb>>24)&255)/255`, `r=((argb>>16)&255)/255`, `g=((argb>>8)&255)/255`, `b=(argb&255)/255`; **no gamma conversion** here | `ghost.fx:33`, `functions.fxh:257-265`; `GhostParam3.x` written `0x14257b588 c4 c1 7a 11 47 30` from `node+0x8c` (`0x14257b06c 8b 86 8c 00 00 00`), itself record `+0x34` (`0x1424b4418 8b 45 34; 0x1424b441b 89 83 8c 00 00 00`). Default white `0xFFFFFFFF`: `-1` defaults in `0x14375b1c0` (`0x14375b1e1/1ed`) and plan writer `0x142f53861`/`0x142f53869`. (Warning/refused preview can override colour via ColorConfig 140577, Job 210; placed plans/blueprints are white.) |
+| Eye-adaptation flag | `GCF_EYE_ADAPT = 1<<1 (2)`; set in `cGlobalFlags` when `manager+0xc30 != 0 && (V+0x28 & 1) != 0`; writer `0x142564bd0` (`0x142565cb0 83 c8 02` = `or eax,2`, store `[arg1+0x124]`) | `defines.fxh` flag constant; exe bytes verified |
+| Unshaded factor `U` | `1` if `GCF_EYE_ADAPT` clear, else **`1 / cExposureBuffer[6]`** | `functions_eye_adaptation.fxh:11-19` (shipped); `[6]` from `eye_adaptation.fx:256` |
+| Exposure buffer `[0]`, `[6]`, `[7]` | `[0]` = final progressive exposure clamped `[cMinExposure=1, cMaxExposure=12]`; `[6] = max(cMinExposure, newExposureDirectUnclamped)`; `[7] = min(cMaxExposure, newExposureDirectUnclamped)`; `newExposureDirect = cExposureTarget / exp2(avgLogLuminance)`; `cExposureTarget = 0.18 * (night*ca8 + day*ca0 + (1-night)*(1-day)*ca4) = 0.18` (all `ca` = 1); histogram trims 20%..90% of central 80%x80% image, 64 log2 bins `[-12,4]`, luminance weights `(0.299,0.587,0.114)`; `cMinExposure 1.0` seed `[0]=1.0`; progressive `fac = 1 - exp(-0.6*(diff-0.7)*dt*adaptSpeed)` (`adaptSpeed=0.8` rising, `1.0` falling) | `eye_adaptation.fx:134-258` (`cExposureOut[0]` line 239, `[6]` line 256, `[7]` line 258); defaults `0x1425b51fb` 1.0, `cMaxExposure` 12 from `globals.xml` (`EyeAdaptionMaxExposure 12`); target `0.18` at `0x146323994`; `EFFECT-BINDING.md` §6.6 (previous job) |
+| Static ambient exposure `cExposure` | cbPerFrame block `+0x150` (buffer starts `rdi+0x80`, so store `[rdi+0xd0]`) = `i[q[0x14746f608] + 0x9c]`; shipped `<Exposure>`: Roman `amb_roman_01` **0.55**, Celtic `amb_celtic_01` **0.55**, Egypt `amb_egypt_01` **0.28** (ambient reader `0x1422f5d20` maps `<Exposure>` to record `+0x414`). Link to `<Exposure>` is **INFERRED** (object `q[0x14746f608]` supplies also `LightFactor` `+0x130` and `NoRTAmbientFactor` `+0xa8`; its identity not named here) | `0x142565982` `t18 = q[0x14746f608]`; `0x142565a7c 41 8b 87 9c 00 00 00` load `[r15+0x9c]`; `0x142565a84 89 87 d0 00 00 00` store `[rdi+0xd0]`; `about Exposure` (`0x1422f5d20 takes Exposure -> [arg1+0x414]`); shipped XML |
+| Build-grid screen darkening `K` | `cDarkeningFactor` = `ScreenDarkeningFactor` = `misc+0x1b0` if active list `misc+0x218..+0x220` or inactive list `misc+0x230..+0x238` non-empty, else `1.0`; applied in ResolveDarken to RGB only where stencil bit `CIRCLE_INTERSECTION_AREA_REF` (`0x40`) is 0. Earlier note gives default `0.4f`; that writer lies at/above the boundary and was not re-read here (INFERRED default) | `0x1425bafe0` at `0x1425bb0a3..0x1425bb0dc` (bytes verified), `constants_posteffect.fxh:91`, `posteffect_resolve_darken.fx`; `defines.fxh:91` |
+| Tone curve | SDR (`GCF_USE_HDR` clear), `cToneMap=1` in a session: 1) `color.rgb *= cExposureBuffer[0]` if `GCF_EYE_ADAPT`; 2) `color.rgb *= cExposure`; 3) `max(color, 0)`; 4) **FixLows** per channel: if `v < edge` (`0.1`) `v = pow(v, power=0.7) * edge / pow(edge, power)`; 5) **ApproxACES**: `v = 0.6*x; clamp(v*(2.51v+0.03)/(v*(2.43v+0.59)+0.14), 0, 1)`; 6) **FixBanding**: `rgb += ((blueNoise*2-1)/512) * color.a` | `tonemap.fxh:107-174`, `functions.fxh:543-554`; `globals.xml` `TonemapLowEdge 0.1`, `TonemapLowPower 0.7`; `posteffect_tonemap.fx`; `default.pfx` |
+| Display encode | `composite.fx`: `GammaAdjust` (`cGammaAdjust`; not re-traced) then `ExactLinearToGamma`: `x <= 0.0031308 ? 12.92*x : 1.055*x^(1/2.4)-0.055`, saturate | `composite.fx:188-200`, `functions.fxh:173-175`; `curves.rs` viewer uses same `ApproxACES` + `ExactLinearToGamma` |
+| Color grade | Before Tonemap, `posteffect_colorgrade.fx` blends original RGB with up to 3 LUTs: `coords=LinearColorToLUTCoords(rgb)+0.5/32`, `originalWeight=1-ΣcLUTWeights`; Roman ambient uses `roman_01_hdr.exr` / `neutral_01_hdr.exr` (Job 199); **not numerically evaluated here** (UNKNOWN) | `posteffect_colorgrade.fx:40-64`; shipped ambient XML |
+
+### 3. Whole formulas of the two blueprint techniques
+
+**BluePrintBody (`ghost.fx:1749-1786`, `psDiffuse`, technique 18; white `C = (1,1,1,1)` example):**
+```
+diffuse = SAMPLE_BINDLESS_TEXTURE2D_UPSCALED_SRGB(diffuseTex, uv)   // sRGB-decoded RGB + linear A
+A       = diffuse.a * C.a
+clip(A - 0.01)
+Pbr     = PbrLighting(Flags = DISABLE_GI | DISABLE_AO | DISABLE_REFLECTIONS,
+                      Normal = normalize(N), PositionWS, Albedo = diffuse.rgb,
+                      Glow = 0, Gloss = 0.1, Metallic = 0.0)          // scene lights, sun/moon/ambient/local
+color   = ApplyUndiscovered(Pbr, PositionWS)
+color  *= U * A                                                     // premultiplied by alpha
+RTT_DEFAULT <- blend_PREMULT(color, A)  // Color: color + (1-A)*dst; Alpha: A*(1-dstAlpha) + dstAlpha
+```
+`psDiffuse` does **not** use `C.rgb` (the tint line is commented out, `ghost.fx:1763`); only `C.a` scales alpha. `ApplyUndiscovered` (`functions_undiscovered.fxh:29-45`): `cov = mask(xz)*lerp(cov,0,LinearStep(height-5,height,y)); undisc = cUndiscoveredColor*lerp(1,UndiscoveredBaseColorDarkening,cov) * 0.5*(GetAmbientLightDiffuseDirectionless()+cLightBuffer[0].LgtDiffuse)/PI; return lerp(color, undisc, cov)`.
+
+**BluePrintLines (`ghost.fx:548-691`, `gsGhostLines2(3.5)` + `psGhostLines(true,false,6.0,0.0,0.25)`, technique 20):**
+```
+C       = GetGhostColor = UintToColor(GhostParam3.x)
+A       = C.a * 0.25                        // alphaFac 0.25
+clip(A - 0.01)
+flash   = AbsPow(sin((x+y+z)*0.1 + timer*0.8)*0.5 + 0.5, 200.0)   // GhostFlash, [0,1]
+rgb     = (6.0 + 8.0*flash) * C.rgb          // glow 6, addFlash true
+sparkle = AbsPow(abs(frac(0.1*timer + phase)*2 - 1), 32) * amp   // *sparkleIntensity=0 => multiplier 1
+noise   = GetCloudNoise(x,y,z)*0.5 + 0.5     // [0.5,1]; GetCloudNoise = (sin(t+x*2)*.5+.5)*(sin(t+y*1.17)*.5+.5)
+rgb    *= noise
+rgb     = ApplyUndiscovered(rgb, PositionWS)
+rgb    *= U * A                              // premultiplied by alpha
+RTT_DEFAULT <- blend_PREMULT(rgb, A)         // same blend as body
+// line width: thicknessWS = 3.5 * (6 + |distWS|^0.7) * tanFOV / (1080 * cUpscaleFactor)
+// colour of every vertex sparkle=(phase, amp); zBias 0.0004
+```
+`sparkleIntensity=0` for technique 20, so the `1+128*sparkle*...` factor is 1 (unlike GhostLines technique 1 which passes 2.0,1.0,1.0). `gsGhostLines2` computes `sparkleAmplitude = saturate(AbsPow(sin(timer + VertexID0)*0.5+0.5,16) * AbsPow(length(PosWS1-PosWS0)*0.5,8))`; `thickness = lineWidth * camDistanceWS * tanFOV / (1080*cUpscaleFactor)`, `camDistanceWS = 6 + AbsPow(|PosWS0-CamPos|, 0.7)`.
+
+**Post on the combined RTT pixel** (for a pixel where the blueprint source had `src,R` = premultiplied RGB and alpha `R_a`, over existing scene pixel `S`, alpha `S_a`):
+```
+P_rgb   = src + (1 - R_a) * S             // RTT_DEFAULT premult blend
+P_a     = R_a*(1 - S_a) + S_a
+D_rgb   = K * P_rgb                       // ResolveDarken, K = cDarkeningFactor (0.4 if grid exists else 1), unless stencil bit 0x40
+G_rgb   = ColorGrade(D_rgb)               // ambient LUTs (not evaluated here)
+T_rgb   = max(0, G_rgb * ([GCF_EYE_ADAPT] ? cExposureBuffer[0] : 1) * cExposure)
+c       = FixLows(T_rgb)
+c       = ApproxACES(c)
+c       = c + FixBanding(c.a)             // noise (±1/512)*alpha, before final sRGB encode
+shown   = saturate(ExactLinearToGamma(c)) // composite.fx SDR path
+```
+Notice **`U` (ghost shader) uses `[6]` while Tonemap uses `[0]`**, so the blueprint's own colour is scaled by `ratio = [0]/[6]` (eye adaptation on) and otherwise by `1`; `cExposure` and the tone curve always multiply it. `K` multiplies both the blueprint source and the scene behind it.
+
+### 4. Worked example — Roman (`amb_roman_01`, `cExposure = 0.55`), white blueprint (`0xFFFFFFFF`), BluePrintLines
+
+Assumptions: `GCF_EYE_ADAPT` on; cloud factor `noise = 1`, `flash = 0`, over black background (`S = 0`), **before ColorGrade LUT** (LUT changes RGB and is not evaluated → UNKNOWN), `FixBanding` noise omitted. `A = 0.25`, `C = (1,1,1,1)`, so the line source is `0.25 * 6 * U = 1.5*U` (before `K`). `x` is the linear value entering `FixLows`/`ApproxACES`.
+
+| case | `[0]` | `[6]` | `U=1/[6]` | line src `1.5U` | `K` | `x = K*src*[0]*0.55` | `FixLows` | `ApproxACES` | `sRGB` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| noon, in hand (grid active) | 1 | 1 | 1 | 1.500 | 0.4 | **0.330** | 0.330 | 0.29635 | **0.5806** |
+| midnight, in hand, steady `raw=4` (example) | 4 | 4 | 0.25 | 0.375 | 0.4 | **0.330** | 0.330 | 0.29635 | **0.5806** |
+| noon, placed plan (no grid) | 1 | 1 | 1 | 1.500 | 1 | **0.825** | 0.825 | 0.61303 | **0.8054** |
+| midnight, placed plan, steady `raw=4` | 4 | 4 | 0.25 | 0.375 | 1 | **0.825** | 0.825 | 0.61303 | **0.8054** |
+| midnight very dark `raw=16 > 12`, in hand | 12 | 16 | 0.0625 | 0.09375 | 0.4 | **0.2475** | 0.2475 | 0.21268 | **0.4985** |
+| steady, in hand, `flash=1` (max) | 1 | 1 | 1 | 3.500 | 0.4 | **0.770** | 0.770 | 0.59018 | **0.7919** |
+| steady, in hand, `noise=0.5` (min) | 1 | 1 | 1 | 0.750 | 0.4 | **0.165** | 0.165 | 0.12406 | **0.3872** |
+
+Reading: with a build grid active (building in hand) the game darkens the whole RTT (blueprint and scene) by `0.4`, so the white line's own light reaches `0.5806` sRGB at both noon and midnight; a placed plan without a grid reaches `0.8054`. The midnight value is the same as noon because `[0]` and `[6]` cancel while `1 <= raw <= 12`; it only dims when `raw > 12` (last row: `0.4985`) or during adaptation. The scene behind the line is added by `P_rgb = src + 0.75*S` before `K`, so it contributes `0.75*K*S` inside `x` and is lifted by `[0]` at night.
+
+**Body at noon vs midnight:** `x_body = K * (A * PbrLighting(...) * U * ApplyUndiscovered + (1-A)*S) * [0] * 0.55`; in steady state `U*[0] = 1`, so the body's own light is `K * A * Pbr * 0.55` — `PbrLighting` uses the scene's sun/moon/ambient lights, so the body's value **falls at night** with scene illumination (unlike the unshaded lines); its exact noon/midnight number depends on runtime light buffers, normal and diffuse texture (UNKNOWN without a frame). Dark walls/holes with `diffuse.a < 1` reduce `A` and allow more of the scene through.
+
+### 5. Shipped checks (today, extracted via `anno_research 117 files`)
+
+- `data/shaders/fx/ghost.fx` 94,971 B: line 33 `GetGhostColor`; 157-163 `GetCloudNoise`; 331-405 `psGhostSolid`; 548-626 `gsGhostLines2`; 630-691 `psGhostLines`; 1749-1786 `psDiffuse`; 2006-2023 state blocks (`sbGhostDepth`, `sbGhostSolid`); 2052-2068 `sbGhostLines2`; 2278/2301/2731/2763 technique order 0/1/18/20; 2775 `psGhostLines(true, false, 6.0, 0.0, 0.25)`.
+- `data/shaders/include/functions_eye_adaptation.fxh` 1,410 B: `GetUnshadedExposureFactor` 11-19 = 1 or `1/cExposureBuffer[6]`; session-based helper (Egypt) uses `[7]`, **ghost.fx calls the plain [6] version**.
+- `data/shaders/fx/eye_adaptation.fx` 7,924 B: `csCalculateExposure` 134-260; outputs `[0]` 239, `[6] = max(cMinExposure,newExposureDirectUnclamped)` 256, `[7] = min(cMaxExposure,newExposureDirectUnclamped)` 258.
+- `data/shaders/include/tonemap.fxh` 5,342 B: `Tonemap` 107-174, `FixLows` 80-91, `FixBanding` 63-77; `functions.fxh` 543-554 `ApproxACES`, 173-175 `ExactLinearToGamma`, 2079-2083 `PackRTTDefault`.
+- `data/shaders/fx/posteffect_resolve_darken.fx` 3,193 B: `psResolveDarken` multiplies `c.rgb *= cDarkeningFactor` when `(stencil & CIRCLE_INTERSECTION_AREA_REF) == 0` (0x40 in `defines.fxh:91`).
+- `data/base/config/engine/posteffects/default.pfx` 2,461 B: order `PFX_RESOLVE_DARKEN` → optional → `PFX_COLOR_GRADE` → `PFX_TONEMAP`; `globals.xml` 2,347 B: `EyeAdaptionMaxExposure 12`, `TonemapLowEdge 0.1`, `TonemapLowPower 0.7`; `amb_roman_01.xml`: `Exposure 0.55`, `ToneMappingEnabled 1`, `ToneMappingMaxLinear 0.7`, `ToneMappingWhite 1.7`; `amb_egypt_01.xml`: `Exposure 0.28`; `amb_celtic_01.xml`: `0.55`.
+- Counter of status colours/overrides: handled by Job 210; only the blueprint look (kind 15) is covered here.
+
+### 6. Address / byte table (what the code does · viewer use · finds again)
+
+| Address · bytes (today's exe) | What the code does in the engine | Viewer use (`rust/...`) | Finds again |
+|---|---|---|---|
+| `0x1422aeb90` 5 B; `0x1422aeb90`→`0x14250a960` 297 B | Ghost Transparent pass callback: calls `0x14250a960`, which asks the technique tree `0x14250aa90(arg1,id)` for ids 6,0,1,7,5,8,9,10,12,11,14,15,16,18,20,19,21,22,2,23,24 (includes 18 BluePrintBody and 20 BluePrintLines); pass registered in `0x1422aca10` at `0x1422adc3d` | not used; own GLSL in `scene.frag`/`plan_lines.frag` | call site `0x1422adc3d`; id list; `used at 0x1422adc3d` |
+| `0x1422ae9f0` 10 B | Ghost Opaque pass callback: calls `0x14250aa90(arg1,13)` only (collapse); so BluePrint techniques are not in pass 0x04 | not used | bytes `arg1,13`; `used at 0x1422ad974` |
+| `0x1424b4418 8b 45 34`; `0x1424b441b 89 83 8c 00 00 00` | Node mesh-record apply: copies record `+0x34` colour into `node+0x8c` | not used (renderer uses `u_plan_color`) | bytes; `record+0x34` |
+| `0x14257b06c 8b 86 8c 00 00 00`; `0x14257b50d c5 fa 10 45 80`; `0x14257b588 c4 c1 7a 11 47 30` | Fills GhostParams: loads `node+0x8c` colour bits and stores them as `GhostParam3.x` at `[r15+0x30]` (`GhostParams` 4×float4, shader `GetGhostColor`) | not used | bytes; `ghost.fx:33`; `GhostParam3.x` |
+| `0x142f53861 48 c7 45 ac ff ff ff ff`; `0x142f53869 c7 45 b4 ff ff ff ff` | Placed-plan record builder writes `-1` qword at record `+0x2c..+0x33` and `-1` dword at `+0x34` → colour `0xFFFFFFFF` white (and bit 31 `0x80000000` at `0x142f539bf` when `b[arg1+4]!=0`) | viewer `rust/files/src/plans.rs` reads white from `0x142f53869` (Job 173) | bytes; record offsets; `0x142f539bf` |
+| `0x14375b2af f6 43 2d 02`; `0x14375b343 0f ba ea 13`; `0x1424bbdb0 41 c6 41 6c 0f` | `0x14375b1c0` sets record bit 19 from `Mesh+0x2d` bit3 or `StateBits` bit5 (blueprint); `0x1424bbd80` maps bit19 to kind 15; `0x14257adb0` maps kind 15 to techniques 18+20 | not used | bytes; `ghost.fx` technique indices; Job 210 |
+| `0x14375b1e1 41 c7 00 ff ff ff ff`; `0x14375b1ed 41 c7 01 ff ff ff ff` | `0x14375b1c0` initialises record `colour1=-1`, `colour2=-1` (default white) before optional override | not used | bytes; record `+0x34` |
+| `0x14257adb0` (456 B) | Maps ghost kind → `ghost.fx` techniques: kind 0→0 then 1, kind 15→18 then 20 | not used | switch on kind u8(arg4), calls `0x14257af80(...,id)` |
+| `0x142564bd0` (6905 B); `0x142565b90` area `0x142565cb0 83 c8 02` | `cbPerFrame` writer: sets `cGlobalFlags` bit 1 (`GCF_EYE_ADAPT`) when `manager+0xc30!=0 && (V+0x28 & 1)!=0` (`or eax,2` / `and eax,~2`), stores `[arg1+0x124]` | viewer sets its own unshaded; `cGlobalFlags` not bound | bytes `83 c8 02`, `83 e0 fd`, store `+0x124` |
+| `0x142565982`; `0x142565a7c 41 8b 87 9c 00 00 00`; `0x142565a84 89 87 d0 00 00 00` | `cbPerFrame` writer: `t18=q[0x14746f608]`; stores `i[arg1+0x150]=i[t18+0x9c]` (`cExposure`; block starts `rdi+0x80`, so `[rdi+0xd0]`) | viewer `finish.rs` uses ambient `<Exposure>` read via `daylight_117` / own daylight; link INFERRED | bytes; `0x142565a7c/0x142565a84`; `about Exposure` (`+0x414`) |
+| `0x1425bafe0` (`0x1425bb0a3..0x1425bb0dc`): bytes `75 1b c5 fa 7e 89 38 02 00 00 ...` | Per-frame post constants: `f[postRenderer+0xe80] = ScreenDarkeningFactor` = `misc+0x1b0` if active grid list `misc+0x218..+0x220` or inactive `+0x230..+0x238` non-empty, else `1.0`; feeds `cDarkeningFactor` in ResolveDarken | **not used**: `rust/render/src/finish.rs` / `finish.frag` have no grid darkening factor | bytes at `0x1425bb0a3`; compare `+0x218/+0x220`, `+0x230/+0x238`; `0x1425bb0dc` |
+| `posteffect_resolve_darken.fx`, `posteffect_tonemap.fx`, `composite.fx`, `default.pfx` | ResolveDarken (× cDarkeningFactor unless stencil 0x40) → ColorGrade → Tonemap (eye × ambient × FixLows × ApproxACES × FixBanding) → final `GammaAdjust` + `ExactLinearToGamma` | viewer uses `game_tonemap` in `curves.rs`/`finish.frag` (ApproxACES+ExactLinearToGamma); missing darkening and `[6]` | shipped file names, `default.pfx` labels `PFX_RESOLVE_DARKEN`, `PFX_COLOR_GRADE`, `PFX_TONEMAP` |
+| `eye_adaptation.fx` lines 239/256/258; `functions_eye_adaptation.fxh` 11-19 | Writes `[0]` final exposure, `[6] = max(1, raw)`, `[7] = min(12, raw)`; `GetUnshadedExposureFactor = 1/[6]` when eye adapt on (or `[7]` in session-based helper for Egypt, not called by ghost) | viewer `eye.rs`/`eye_117.rs` uses `[0]` only (`shown.rs:894-896` `unshaded = 1/self.bright`); no `[6]`, no raw/unclamped split | shipped shader text; `EyeAdaptionMaxExposure` globals; `eye_117.rs` |
+| `ghost.fx:1749-1786`, `630-691`, `548-626`, `2012-2023`, `2052-2068` | BluePrintBody/BluePrintLines shader formulas, state blocks `sbGhostSolid`/`sbGhostLines2`, RTT_DEFAULT premult blend | viewer `rust/render/shaders/scene.frag` (`planned`) and `plan_lines.frag`; `u_plan_more.z` = `unshaded`; `planned.rs` always `Look::Plan` for 117 (`rust/app/src/planned.rs:228-229`); lines drawn before `finish` (`shown.rs:1930`) | shipped shader line numbers/names `psDiffuse`, `psGhostLines`, `BluePrintBody`, `BluePrintLines`, `GetUnshadedExposureFactor` |
+
+### 7. Old-doc marks (also placed inline in the old files)
+
+- **`ANNO117-06-SHADERS.md` old ghost section (line 975): confirmed 2026-12-30** — the ghost shader switches AO/GI/mirrored rays off and multiplies by `GetUnshadedExposureFactor` (`1/cExposureBuffer[6]`); add: this happens **before** the post chain (RTT_DEFAULT), not after; BluePrintBody/Lines are in Ghost Transparent pass (`0x1422aeb90`→`0x14250a960` ids 18/20; Ghost Opaque `0x1422ae9f0` only id 13); `psDiffuse` uses `U * alpha` and premult blend; `psGhostLines(true,false,6.0,0.0,0.25)` matches; formulas in Job 215 §3.
+- **`ANNO117-EFFECT-BINDING.md:260` cExposure row — WRONG/older build address:** today `0x142565982` sets `t18=q[0x14746f608]` and `0x142565a84 89 87 d0 00 00 00` stores `i[arg1+0x150]=i[t18+0x9c]` (block starts `rdi+0x80`; `0x14256492d` is not this code today). Link to ambient `<Exposure>` remains **INFERRED**; values 0.55 Roman/Celtic, 0.28 Egypt.
+- **`ANNO117-EFFECT-BINDING.md` §6.6 viewer impact (lines 504-533):** confirmed 2026-12-30 on shipped source side: `GetUnshadedExposureFactor=1/[6]`, `[6]=max(min,raw unclamped)`, `[0]` progressive clamped `[1,12]`; add that ghost.fx uses plain `GetUnshadedExposureFactor` (not session-based `[7]`), so Egypt also uses `[6]`; `cDarkeningFactor` 0.4 while grid exists applies before ColorGrade/Tonemap (see Job 215 §2).
+- **`ANNO117-06-SHADERS.md` Job 210 section** (2026-12-30) already records `psGhostSolid`/`psGhostLines`/`psDiffuse` exact formulas and `psGhostLines` technique states; Job 215 adds the destination RTT_DEFAULT, post-chain exposure/tone factors, darkening, and worked noon/midnight values. Job 173 lines 2629-2635 and Job 182 lines: ghost formulas re-confirmed; no colour/tone value was laid on after tonemap.
+
+### 8. Viewer differences (read-only check; not edited)
+
+- `rust/app/src/shown.rs:893-896` — `unshaded()` returns `1.0 / self.bright.max(MIN)` for 117; `self.bright` comes from `rust/render/src/finish.rs:357-383` / `eye.rs` and is the **final eye exposure `[0]`** clamped to `[1, 12]` (`rust/files/src/eye_117.rs:118`), not the game's `[6] = max(1, raw unclamped)`. During adaptation or when `raw > 12` our unshaded factor is too large (`1/[0]` instead of `1/[6]`), so the blueprint is brighter than the game; at steady state `1 ≤ raw ≤ 12` both agree.
+- `rust/render/src/finish.rs:629` — `u_exposure = own.exposure * bright`; `rust/render/src/curves.rs:31-35` implements `Tonemap`'s SDR path `max(c*u_exposure,0) → FixLows → ApproxACES → ExactLinearToGamma`; `rust/render/shaders/finish.frag:100` applies `game_tonemap(color_grade(c)+bloom)`. So our blueprint does go through the game's exposure/tone path (good), but `color_grade`/bloom order differs from the game's ResolveDarken→ColorGrade→Tonemap.
+- **No `cDarkeningFactor` 0.4:** `rust/render/src/finish.rs` / `finish.frag` and `rust/render/src/build_grid.rs` have no ResolveDarken pass and no build-grid screen darkening; in game while a build grid exists (building in hand) `K=0.4` multiplies the whole RTT including the blueprint. Without it our in-hand blueprint is up to ×2.5 too bright before the curve (compare `0.5806` vs `0.8054` in §4).
+- `rust/render/shaders/plan_lines.frag:19-28` and `scene.frag:1562`: line and body colour are multiplied by `u_plan_more.z` (the viewer's `unshaded`); line base `6c+8flash`, cloud, `covers = 0.25*C.a`, premult blend are written as `psGhostLines`/`psDiffuse` except the game's `ApplyUndiscovered`/RTT_DEFAULT/post pipeline is approximated in our own shader; `plan_lines.frag` gamma-encodes when `u_linear_out != 1` (`pow(clamp(color),1/2.2)`), while the game writes linear `RTT_DEFAULT` and gamma-encodes only once in `composite.fx`.
+- `rust/render/shaders/scene.frag:1549-1563`: for `Look::Plan` (`u_plan.x < 2.5`) `planned()` returns `(lit * effect.y * u_plan_more.z, alpha)`; game `psDiffuse` premultiplies RGB by `alpha` (`rgb *= U * alpha`) and uses `ApplyUndiscovered`; check our caller blend/alpha handling if body looks brighter where `diffuse.a < 1`.
+- `rust/app/src/planned.rs:228-229`: for 117, every held building uses `Look::Plan` (BluePrintBody+Lines) regardless of status; game only uses kind 15 when the blueprint bit is set (`StateBits` bit5 or `Mesh+0x2d` bit3), otherwise status colour/kind 0/21 (Job 210).
+- `rust/files/src/eye_117.rs`/`rust/render/src/eye.rs`: viewer eye reads 96×60 pixels every 0.05 s (`eye.rs:16-21`), vs the game's full central 80%×80% 32×32-tile histogram; `bright` can differ at night; our viewer does not expose `[6]`/`[7]`.
+
+### 9. UNKNOWN / not read
+
+- ColorGrade LUT EXR values (`roman_01_hdr.exr`, `neutral_01_hdr.exr`, etc.) at Roman noon/midnight were not decoded → the worked example is **before ColorGrade**; with the shipped LUT the displayed RGB differs.
+- `cExposure` link to ambient `<Exposure>`: exact object `q[0x14746f608]` and its `+0x9c` writer not traced (the identity is INFERRED from matching shipped values and its other fields); `<Exposure>` reader `0x1422f5d20` gives ambient record `+0x414`.
+- `cDarkeningFactor` default `0.4` comes from an earlier note whose writer is at/above `0x1478ed000`; not re-read under the boundary rule (INFERRED); stencil bit `0x40` exemption details and when the grid list is nonempty vs empty not traced beyond `0x1425bafe0`/`0x1425bb0a3..dc`.
+- `cGammaAdjust` value (composite.fx SDR `GammaAdjust`) not traced; `ExactLinearToGamma` applied after it is proven.
+- Body `PbrLighting` numeric noon/midnight output needs runtime lights/normal/diffuse and the full atmospheric/light buffer (not a static shipped constant); body formula is given symbolically.
+- `GCF_EYE_ADAPT` gating via `V+0x28` bit0 (command 66 sender) and `manager+0xc30` are documented leads not re-traced here; the formula/flag writer `0x142565cb0` is verified.
+- No game frame or screenshot observed; transient eye adaptations and bloom on top of the blueprint are not numerically simulated.
+
+---
+
+## Job 213 — Anno 117 collapse look in `ghost.fx` (shipped source, 2026-12-30; all addresses below `0x1478ed000`)
+
+**Files:** `data/shaders/fx/ghost.fx` (94,971 B), `constants_ghost.fxh` (1,063 B), `functions.fxh` (95,829 B),
+`functions_terrain.fxh` (`SampleTerrainHeightMap:366–400`). Full formulas and line numbers are in
+`ANNO117-OBJECT-CONDITION-BITS.md` Job 213B §2; summary for the shader map:
+
+- Kinds 11/12 (collapse) → **technique 13 `GhostCollapse` only** (`0x14257adb0` `0x14257ae7c`, kind→technique table;
+  technique order 0..24 as listed in Job 213B §2). 117 has no `CollapseOutlined` text in files/exe.
+- `technique GhostCollapse` (ghost.fx:2639–2652): `RenderTarget=RTT_DEFAULT; Topology=TriList; pass p1 {
+  SetStateBlock(sbNoCull); vsCollapseExplode(); psCollapseExplode(); }`. `sbNoCull` = CullMode NONE, ZFunc
+  GREATER_EQUAL, AlphaBlendEnable FALSE, default ZWrite TRUE. **No shadow pass, no depth prepass.**
+- Unused in 117 source (no technique passes their flags / calls them): `CollapseAnimate` (1474–1496,
+  `VS_GHOST_COLLAPSE_ANIMATE 0x4`), `CollapseDissolveApproximate` (1459–1470, `OUTLINE_COLLAPSE_FADEOUT 0x20` at
+  1190/1204), `CollapseInteriorMapping` (1315–1438), `sbCollapseOutlinedMarkStencil` (2193–2207). Only
+  `vsCollapseExplode`, `CollapseExplodePosition`, `psCollapseExplode` and `CollapseDissolve` run for collapse.
+- **Time:** writer `0x14257aff0` receives the technique **group** from table `0x14558f550` (via `0x142579b80`);
+  technique 13 group = 11; group 11/12 → time ×1.5 (`0x14257b168..188`, constant 1.5 at `0x146323dcc`). Thus
+  `GetCurrGhostTime = 1.5·clamp((clock−start)/duration,0,1)` and `GetLastGhostTime = 1.5·clamp((clock−dt−start)/
+  duration,0,1)`, range [0,1.5] (`start/duration` = running-state record +0x1c/+0x2c, `0x1424b5649`/`0x1424b5655`). Group 2
+  inversion exists in code but no shipped technique has group 2; group 18 skips the clamp (technique 23).
+- **`CollapseDissolve`** (ghost.fx:1442–1455): `n = saturate(0.8·cNoiseTex3D(PositionOS·0.3).r +
+  0.2·cNoiseTex3D(PositionOS·1.5).r)`; `clip(n − AbsPow(saturate(t−1)·2, 0.3)·1.01)`; returns n. For t≤1 no clip;
+  t=1..1.5 threshold rises 0→1.01 → fully dissolved at t=1.5 (= end of duration). `CollapseDissolveApproximate`:
+  fixed n=0.4, clips at t>1.0227 (unused).
+- **`CollapseExplodePosition`** (1500–1534): `wasBeneath = y < SampleTerrainHeightMap(p,true)`;
+  `y -= Pow2(2t)=4t²`; `p.xyz += normalWS·sqrt(t)·(0.05+frac(posOS.x+posOS.y+posOS.z)·0.5)·sqrt(1−|normalWS.y|)`;
+  `h=SampleTerrainHeightMap(p,true)`; `y = clamp(y, h+0.02+frac(x·10+z·10)·0.08, h+100) − wasBeneath`;
+  `y -= 0.1·LinearStep(0.85,1.0,t)`. `vsCollapseExplode` (1558–1594) applies it to current (`t0`) and last (`t1`)
+  world positions (skinned or ghost world matrix; last world matrix via `GhostComputeLastWorldMatrix`), writes velocity.
+  `psCollapseExplode` (1598–1635): `discard` if `cNoiseTex(TexCoord·10).r < 0.6`; `CollapseDissolve`; diffuse SRGB
+  `cDiffuseTexIndex`, `clip(a−0.02)`, `rgb = max(0, rgb·0.25)`; `PbrLighting` (disable GI/AO/Reflections, Gloss 0.1,
+  Metallic 0, Glow 0); `output.a = 1.0`; `PackRTTDefault`. Opaque; no exposure/premultiply.
+- **`CollapseAnimate`** (unused formula kept in Job 213B §2): `smoothMove = sin(AbsPow(t/1.5,1.5)·π/2)`;
+  `extentsXZ = max(ext.x, ext.z)`; `y -= smoothMove·ext.y·(1+0.6·|frac((posOS.x+posOS.z)·3/extentsXZ)|+
+  1.0·|frac((posWS.x+posWS.z)·0.6/extentsXZ)|)`; `heightMin = min(yBase, max(0.8, terrain)+0.01+
+  |sin((x+z)·4/extentsXZ)|·0.25 −0.25·|frac((x+z)·0.2)| + AbsPow(heightRelative/max(1,ext.y),2)·ext.y·0.35)`;
+  `y = max(y, heightMin) − beneathTerrain`.
+- **Host CPU look for states 5/6** (0x1424bb7b0): sink `−0.1·pow(clamp(t/0.05,0,1),2)−3t³` on record Y (+4);
+  tilt angles from record X/Z (+0,+8) `clamp((t−0.1)/0.9,0,1)·(π/2)·0.05·0.5`, quaternion multiply at +0xc..+0x18;
+  alpha `1−clamp((t−0.7)/0.3,0,1)`; kind `11+((node+0x88&0x7f00)!=0)`; node+0x50 bit21 kept set so normal model is
+  drawn too. `IgnoreRuinState` (MODEL+0x192 bit1) skips all of it. Smoke: `0x1424d2030` states 5/6 starts
+  `collapse_smoke.cfg` once (scale × MeshRadius); ColorConfig `DestructionEffect` is consumed only by mesh-graph
+  destruction (`0x142eca450`/`0x142eca9a0`), not building collapse.
+
+---

@@ -34,6 +34,7 @@ use std::f64::consts::FRAC_1_SQRT_2;
 use crate::footprints::{Ground, Rule, Rules};
 use crate::game::{Game, Which};
 use crate::layouts::Placed;
+use crate::markers::Markers;
 use crate::modules::Owner;
 use crate::placement::{Placement, Reach, Slanted};
 
@@ -172,6 +173,11 @@ impl Piece {
             blocks: rule.is_none_or(|own| own.blocks),
             grids: rule.and_then(|own| own.grids),
         }
+    }
+
+    /// The building *guid*, of whose look the .ifo says these *markers*.
+    pub fn of(markers: &Markers, guid: i64, rules: &Rules, which: Which) -> Self {
+        Self::new("", Ground::of(markers, which), rules.of(guid))
     }
 
     /// The building *guid* with its look *cfg*. Reads the .ifo: slow, to be made once.
@@ -520,7 +526,7 @@ impl Plot {
 mod tests {
     use super::*;
     use crate::layouts::{Layout, cities, islands, stamps};
-    use crate::markers::{BUILDS, Markers};
+    use crate::markers::BUILDS;
     use crate::modules::Owners;
     use crate::scene::{Stand, TURNS, offset, turns};
     use std::path::Path;
@@ -621,7 +627,7 @@ mod tests {
         let by = Placement::of_117();
         let held = |piece: &Piece, x: f64, z: f64, turn: f64| {
             let own = Stand { cfg: "a.cfg".into(), x, z, turn }.snapped_on(piece, &by, [0.0; 2]);
-            [own.x, own.z, own.turn].map(|own| (own * 1e6).round() / 1e6 + 0.0)
+            [own.x, own.z, own.turn]
         };
         let mut own = piece(2.0, 2.0);
         assert_eq!(turns(&own).len(), 8);
@@ -656,7 +662,7 @@ mod tests {
         };
         let off = of(&all);
         let near =
-            |one: [f64; 2], other: [f64; 2]| (one[0] - other[0]).hypot(one[1] - other[1]) < 1e-9;
+            |one: [f64; 2], other: [f64; 2]| (one[0] - other[0]).hypot(one[1] - other[1]) < 1e-5;
         assert!(near(off, [0.4, -0.4]), "{off:?}");
         let put = all.each_ref().map(|one| one.snapped_on(&own, &by, off));
         assert!(near([put[1].x, put[1].z], [0.4, 0.4]));

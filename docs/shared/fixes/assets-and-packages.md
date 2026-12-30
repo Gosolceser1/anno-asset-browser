@@ -667,13 +667,6 @@ BuildModeRandomRotation / 90`, to the nearest quarter (0x140b33a13 to 0x140b33ad
 nothing (0x140b3399d) and `BuildModeStartVariation` is -1 (0x140b339a6). The two numbers are read in the exe, found again by the instructions that take them.
 `Module::built` has the tags. Ours: x and z are those of the scene.
 
-**A scene holds buildings turned by 45 degrees (F58, 2026-12-30, Anno 117; `rust/files/src/scene.rs`).** `Stand::snapped` knew quarters only, and pulled every place
-to a whole metre. `Stand::snapped_on(piece, placement, off)` takes the nearest turn that the game lets that building have (`turns`), and there the tiles or
-the slanted grid of `placement.rs`; one that may lie on only one of the two slanted grids goes to that. `offset` says where the tiles of a
-scene begin: by its first straight building, as a slanted one fits also between the tiles. Tried on all buildings with a ground that the lists have:
-412 of 421 of Anno 117 may stand slantwise, none of 1,565 of Anno 1800; each stays where it was put, and each place is allowed. OPEN: the window
-still calls `snapped`.
-
 Anno 117 (job 138; 0x1435088c0 read again whole, confirmed 2026-12-29): asked for each piece of an area that is pulled (call at 0x1435031b8), not for one laid by a
 click (0x1435031a1 to 0x1435031ab), and only if `VariationControl` is `ByPlayer` (0x143508994, number 1 in datasets.xml) and `BuildModeStartVariation` -1. The same
 `hash`, and the same two numbers there (0x1435089aa, 0x1435089f8; read in that exe, found again by the instructions that take them). `look = hash(..0xB0BF) % number of
@@ -681,6 +674,20 @@ looks` (0x143508a9e). `turn = turn before - q * 90 degrees`, h = `hash(..0x1617E
 (0x143508a2e to 0x143508a7c; each quarter goes two eighths back in the table 6 7 0 1 2 3 4 5 8 at 0x143508a50). So it turns the other way round than Anno 1800.
 That N is the length of the asset's list is taken from the job, not read. It is so for 12 of 59 modules, the pastures and the marsh; the other fields are drawn from
 a folder of pieces.
+
+**A scene holds buildings turned by 45 degrees (F58, 2026-12-30, Anno 117; `rust/files/src/scene.rs`).** `Stand::snapped` knew quarters only, and pulled every place
+to a whole metre. `Stand::snapped_on(piece, placement, off)` takes the nearest turn that the game lets that building have (`turns`), and there the tiles or
+the slanted grid of `placement.rs`; one that may lie on only one of the two slanted grids goes to that. `offset` says where the tiles of a
+scene begin: by its first straight building, as a slanted one fits also between the tiles. Tried on all buildings with a ground that the lists have:
+412 of 421 of Anno 117 may stand slantwise, none of 1,565 of Anno 1800; each stays where it was put, and each place is allowed. `desk/arrange.rs`
+uses both, with the tiles on which the scene stands now, and its choice of turns is that of the building.
+OPEN: `desk/town.rs` takes the tiles from the first building; when that stands slantwise, the straight ones can lie half a tile off.
+
+**A chain is saved with what it is (F57, 2026-12-30, both games; `Kept` in `scene.rs`, `desk/scenes.rs`).** The file of a scene has a line `chain`: the number of the last
+building and what helps there (modules, fertilizer, power). Carts are in no file. *Load…* lays the chain anew and compares: when all stands are the same, the chain comes
+back with its carts and its ride; else (the game or the program changed since) the scene is shown as the file has it, without carts, and a message says so. When something
+in a chain is moved, added or removed, it is a scene as any other: its carts go, and its file names no chain. `--check` of a scene's file
+shows no carts. Tried in the window with Porridge (Anno 117, 25 objects) and Bread (Anno 1800, 147): saved, cleared, loaded and saved again gives the same file. NOT saved: modules laid with "Lay out its modules"; they stand in the layouts of the user, and a scene does not show them.
 
 **What looks by its neighbours (2026-12-29, Anno 1800 only, `rust/files/src/joined_1800.rs`, asked with `Built::joins`; for "Lay out its modules").** A pier of
 the docklands, the pathway of the hacienda and seven more modules pick look and turn by what touches them (job 139; 0x140d198e0, 0x140d1a110 and 0x140c18770 read again,

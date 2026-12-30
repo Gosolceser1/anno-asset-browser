@@ -56,6 +56,7 @@ impl Textures {
                         TEXTURE_2D, level, dds.format, across, down, 0, bytes, blocks,
                     );
                 }
+                crate::pause::gives();
             }
         };
         match self.fetches {
@@ -131,6 +132,7 @@ impl Textures {
                 texels.as_ptr().cast(),
             );
         }
+        crate::pause::gives();
     }
 
     fn sampled(&self, gl: &Gl, several: bool) {
