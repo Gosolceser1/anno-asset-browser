@@ -275,6 +275,8 @@ the cleaning above, and the LOD naming rule of §2 (protected `0x14ae67bc0`, UNK
   failure logs the two lines above and still draws nothing for that level (coarser loaded level if
   present). No alternate name, folder, extension or different model file is tried by the engine.
 
+> **[Job 221, added 2026-12-30 below `0x1478ed000`]** Below-boundary `0x142599e50`, `0x1425984c0`, `0x14259a290`, `0x1424b60c0`, `0x1424bccc0`, `0x1426218b0`, `0x142621e00` re-read and confirmed as written here (plus `byte+3` cleared on failure at `0x14259a498`, counters `+0xd58/+0xd5c` from `rec+0x8c`, level record 0x98 B). Protected `0x14ae67bc0`, `0x14ae68680`, `0x14aff67e0` (and writer of `byte[M+3]=1`, old lead `0x14ae686a4`) are **UNKNOWN / protected** today (not read). See `docs/shared/fixes/animation-and-feedback.md`, "Job 221" Anno 117 piece.
+
 ### 8.4 Shipped data check (installed 117 `maindata`: 42 archives, 430,836 live paths, 52,496 `.rdm`, 19,444 live `.cfg`)
 
 Read: `file_h`-based index (`anno_research 117 index`, live = last entry per name with flag != 8; matches

@@ -86,6 +86,11 @@ before its Rust part is proven, `rust/app` uses it, and the user has seen it run
   mended, not silenced. No crate from the internet without the user's yes.
 - New Rust code is plain Rust that `rust/app` uses directly. Calls from Python stand apart from the rest and go with it.
 - When the calls of a library change, its version goes up in the crate and in Python at the same time.
+- **Rust questions are looked up, not guessed (user, 2026-12-30: "read it its important knowlege", rust-lang.org/learn).** The
+  books lie on this PC, without the internet: `rustup doc --path` names the folder (the Book, the Reference, the standard
+  library, the Cargo Book, the rustc book, the Edition Guide for 2024, the Rustonomicon, the error index, Clippy's lints). Before
+  you write `unsafe`, change a build profile, silence a lint or answer an error you do not know: read its page there, and name
+  the page in the commit where it decided something. An error code is explained by `rustc --explain E0xxx`.
 
 ## 2. Where values come from (the hard rule)
 
