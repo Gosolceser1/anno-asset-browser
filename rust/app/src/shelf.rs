@@ -536,7 +536,6 @@ impl Shelf {
 
     /// The *many* buildings of the game that come nearest to the object *cfg*, of its kind and
     /// region, the nearest first; never one of an open mod. It takes some seconds. Err: why not.
-    #[allow(dead_code, reason = "the card of the window is to show them (W35)")]
     pub fn neighbours(&self, cfg: &str, many: usize) -> Result<Vec<Near>, String> {
         let regions = self.regions.as_ref().ok_or("the regions of the game are not known")?;
         let of = |own: i64| regions.of(own).into_iter().map(String::from).collect();

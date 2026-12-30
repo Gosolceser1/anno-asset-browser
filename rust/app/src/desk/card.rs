@@ -35,6 +35,8 @@ const PICTURES_APART: f32 = 6.0;
 const BELOW_CAPTION: f32 = 1.5;
 /// All that can be opened, for the settings.
 const SECTIONS: [&str; 5] = ["Asset", "Model", "Files", "Material", "Placement"];
+/// The line under the files of a mod.
+const STYLE: &str = "Compare its style with the game's";
 const NO_ENTRY: &str = "assets.xml does not name this file";
 
 /// What a click does.
@@ -46,6 +48,8 @@ pub enum Press {
     Enlarges(usize),
     /// The files that it names and that are nowhere.
     Nowhere,
+    /// How it compares with the game's own buildings.
+    Style,
 }
 
 struct Spot {
@@ -264,6 +268,7 @@ impl Card {
             }
             if let Some(own) = outside {
                 rows.put(own, rows.left, Font::CardLink, true, Some(&Press::Nowhere));
+                rows.put(STYLE, rows.left, Font::CardLink, true, Some(&Press::Style));
             }
             rows.makes_room(labels.iter().cloned());
             if !told.is_empty() {

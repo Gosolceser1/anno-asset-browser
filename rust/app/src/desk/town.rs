@@ -200,6 +200,8 @@ pub struct Town {
     row: Option<Row>,
     /// The file whose model hangs on the mouse in the picture.
     hand: Option<String>,
+    /// The picture has that model and draws it; until then a frame shows where it goes.
+    is_seen: bool,
     is_new: bool,
     is_grid_new: bool,
     said: String,
@@ -249,6 +251,7 @@ impl Town {
             is_laying: false,
             row: None,
             hand: None,
+            is_seen: false,
             is_new: true,
             is_grid_new: true,
             said: String::new(),
@@ -718,6 +721,12 @@ impl Town {
         is_other
     }
 
+    /// Whether the picture has the model for the mouse by now.
+    pub fn sees(&mut self, is_there: bool) {
+        self.is_grid_new |= is_there != self.is_seen;
+        self.is_seen = is_there;
+    }
+
     /// Where the model on the mouse stands, and whether it may stand there. One that was just put
     /// down stays where it is until the mouse goes on, a row where it begins. None: there is none.
     pub fn hand(&self) -> Option<(Stand, bool)> {
@@ -781,7 +790,7 @@ impl Town {
         // The building itself hangs on the mouse: Anno 1800 colours it by what may be done there; of
         // Anno 117 the red border stays, for how that game tells it is not decoded (job 173).
         let is_free = |own: &Waits| matches!(own.why, None | Some(Why::Unknown(_)));
-        let has_hand = self.hand.is_some();
+        let has_hand = self.hand.is_some() && self.is_seen;
         let waits = self.waiting().filter(|own| !has_hand || !self.is_1800() && !is_free(own));
         if let Some((own, waits)) = self.piece().zip(waits) {
             let is_free = is_free(&waits);
