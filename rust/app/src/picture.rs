@@ -14,6 +14,7 @@ mod mouse;
 mod opened;
 mod plays;
 mod set_down;
+mod taken_away;
 mod thread;
 
 use std::path::PathBuf;
@@ -62,6 +63,7 @@ use crate::colors;
 use crate::cuts::Cuts;
 use crate::daylight::{Day, Way};
 use crate::debris::{Debris, Walls};
+use crate::desk::plot::Plot;
 use crate::desk::tree::Listed;
 use crate::dusty::{Made, Raises, Seen, Stuff};
 use crate::explosions::Explosions;
@@ -87,7 +89,6 @@ use crate::opening_times;
 use crate::own_bits::OwnBits;
 use crate::panes::Panes;
 use crate::pieces::Pieces;
-use crate::desk::plot::Plot;
 use crate::pulling::Pulling;
 use crate::same_piece::{Mark, Origins};
 use crate::settles::Settles;
@@ -230,6 +231,10 @@ pub struct Scene {
     settling: Vec<crate::site_dust::SiteDust>,
     /// When the picture will feel what was set down, and how hard.
     thumps: Vec<(f64, f64)>,
+    /// What was taken away (`taken_away`).
+    going: taken_away::Going,
+    /// Where the buildings of a scene stand.
+    stands: Arc<Vec<anno_files::scene::Stand>>,
     ifo: Arc<Markers>,
     signs: Arc<Signs>,
     /// What each of them stands on, and where all are while pieces are away; None: at home.
@@ -406,6 +411,7 @@ impl Scene {
         let ground = model.plays.picks.height();
         let side = if model.which.is_some_and(is_mirrored) { -1.0 } else { 1.0 };
         let ifo = Arc::clone(&model.plays.markers);
+        let stands = Arc::clone(&model.plays.stands);
         let signs = Arc::clone(&model.plays.signs);
         if model.plays.stands.len() > 1 {
             let corner = corner_of(ifo.of_kind(BUILDS), side);
@@ -510,6 +516,8 @@ impl Scene {
             put: Vec::new(),
             settling: Vec::new(),
             thumps: Vec::new(),
+            going: Default::default(),
+            stands,
             ifo,
             hanging,
             carried: Carried::new(&pieces.split, signs.points(side)),
@@ -678,7 +686,8 @@ impl Scene {
         if self.clouds.is_empty() {
             self.takes_wind();
         }
-        self.lived += pace * (now - self.last.replace(now).unwrap_or(now)).max(0.0);
+        let before = self.last.replace(now).unwrap_or(now);
+        self.lived += pace * (now - before).max(0.0);
         let places = self.slice.is_on && self.slice.places;
         crate::window::PLACES.store(places, Ordering::Relaxed);
         let shoots = self.shoots(now);
@@ -750,6 +759,12 @@ impl Scene {
             self.model.hold(self.lived, &[], &[], None, &[]);
         }
         self.was_open = is_open;
+        let mut razes = false;
+        if self.show.is_some() || is_open {
+            self.forgets_going();
+        } else {
+            razes = self.razes(before, now)?;
+        }
         let show = match &mut self.show {
             Some(show) if !is_open => show,
             waits => {
@@ -766,6 +781,7 @@ impl Scene {
                 let glides = self.model.sun_glides(self.holds_sun(), now);
                 return Ok(self.feels(now)
                     || moves
+                    || razes
                     || turned
                     || waits
                     || burns

@@ -481,6 +481,8 @@ impl Rules for Sounds {
             What::Ruined if self.index.has_ruin(guid) => &["obj_ruinedowned", DESTROYED],
             What::Shot if self.index.has_ruin(guid) => &["obj_ruinedbycombat", DESTROYED],
             What::Ruined | What::Shot => &[DESTROYED],
+            // NOT FOUND: what starts a sound then stands in protected code. By its name it could be DESTROYED.
+            What::Removed => &[],
             // The table has this list (21), but no asset fills it.
             What::Explodes => &["incidentsounds/bld_explosiononeshot"],
             What::Burns => &["incidentsounds/bld_incidentfire"],
