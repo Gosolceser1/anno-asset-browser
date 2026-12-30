@@ -2568,6 +2568,16 @@ Viewer today: `rust/app/src/desk/plot.rs` keeps the first look of all modules; n
 
 ## Job 173 — Anno 117: how the building in hand is drawn before it is placed (2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`pattern` + shipped `ghost.fx`/`constants_ghost.fxh`/`assets.xml` ColorConfig 140577/`properties.xml`; subagent 173, parent raw-verified `0x143505e39`, `0x143505e68`, `0x143506709`, `0x143508e0d`, `0x143508f0a`, `0x14375b2af`, `0x14375b343`, `0x14375b3e6`, `0x1424bbdb0`, `0x1434f829c`, `0x1434f82b9`, `0x1422da8d9`, `0x14372466b`, `0x143759e5e`, `0x1424c5305`): how the building in hand is drawn before it is placed — PROVEN unless marked; no game frame observed
 
+> **Read again by `checks`, 2026-12-29, in today's `Anno117.exe`: right in what `rust/app/src/planned.rs` needs, two bits are not.**
+> - confirmed 2026-12-29: the colours of the states 0 to 3 and their formula, once round in 750 ms (`0x143508e7b`, `0x143508f5b`..`0x143509037`): red, green, blue and cover come from the settings
+>   (asset 140577), where Anno 1800 has them in its exe. State 4, it may stand there, takes the colour away (`0x143508fa4`, `0x15007d550`).
+> - confirmed 2026-12-29: placing plans sets bit 3 of `+0x2d` of the mesh (`0x143508e2c`), that gives bit 19 (`0x14375b343`) and with it the blueprint, 15 (`0x1424bbdb0`); neither bit: 21, the
+>   building as it always is.
+> - So a building that may stand there, while no plans are placed, gets no hologram from any place read here: it is drawn as it always is, as in Anno 1800. INFERRED until the writer of bit 1 of
+>   `+0x2d` is found, which the job names as UNKNOWN; the blueprint for every building in hand is NOT what the code says.
+> - **WRONG, 2026-12-29, the test for the state:** "bit31 set → 1" is bit 7, 0x80 (`0x143504473 test bl,bl`, `js`). And 0x8 is missing among those that give 0 (`0x143504450`).
+> - NOT read again: people, smoke and sounds of it, the grid and the frame under it, the shader's numbers.
+
 **Short answer.**
 - **The building in hand is a real `CGameObject` preview, not a special model.** `0x143505b00` (1882 B) creates/updates it through normal factory `0x14e35edf0` (thunk `0x14306c600`) with **StateBits 8** (`0x143505e39 c7 44 24 38 08 00 00 00`; call `0x143505e68 e8 93 67 b6 ff`), keeps it in `CBuildModeObject+0x58/+0x70`, sets its `CPropertyMesh` (403) to ghost/fade state 4 (`0x150074f60(mesh,1)` at `0x143505fad`), turns Selection (416) off (`0x14365a9d0(comp,0)` at `0x143505fcd`), sets skin/Variation and position, and shows it as state 8 or 10 (`0x14337f830(obj,(u8(0x14f92f940)^1)*2+8,0)` at `0x143506175`; 10 = Visible+BuildMode).
 - **Material/effect: `ghost.fx`.** Each mouse move ghost check `0x143502da0` (twin `0x143505080`) computes placement error mask → **status 0..4**, a **blueprint flag**, and calls `0x1435066e0` → **`0x143508d70(obj, blueprintFlag, status, buildObj+0x238)`** (call at `0x143506709 e8 62 26 00 00`).
