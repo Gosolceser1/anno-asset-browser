@@ -27,6 +27,8 @@
 //!     stop <seconds>                presses Stop so long after the next job has begun
 //!     tells                         all that is to be seen
 //!     picture <name>                saves the picture
+//!     firsts <folder>               from now on: the first pictures of each object that is opened,
+//!                                   as they go to the screen; without a folder: no more
 //!     look <file.png>               every open window as a picture: file.png, file_2.png ...
 //!     size <wide> <high>            makes the window that large
 //!     shut                          shuts the other windows of the program
@@ -829,6 +831,7 @@ impl State {
                 let name = name.unwrap_or_default().to_string_lossy().into_owned();
                 let _ = self.tell.send(Told::Saves(name)); // gone only when all closes
             }
+            "firsts" => tour::keeps_firsts((!rest.is_empty()).then(|| rest.into())),
             "look" => {
                 let mut all = windows().0;
                 all.sort_by_key(|own| *own != window);

@@ -243,7 +243,7 @@ pub struct Town {
     /// For `Shown`.
     picks: Option<(Stand, bool)>,
     is_dropped: bool,
-    is_new: bool,
+    pub(super) is_new: bool,
     is_grid_new: bool,
     said: String,
     /// Said until the mouse goes on.
@@ -787,7 +787,8 @@ impl Town {
                 self.note = Some(LAST);
                 return;
             }
-            self.all.remove(own);
+            let gone = self.all.remove(own);
+            self.carried.takes_back(&gone.own);
             self.fresh = None;
             self.changed();
         }
@@ -817,12 +818,11 @@ impl Town {
             is_moved: self.moved.is_some(),
         });
         let stands = || self.all.iter().map(|own| own.own.clone()).collect();
-        let wants = || self.cfg().filter(|own| self.carried.cfg() != Some(own));
         let is_pulled = self.row.is_some();
         if !is_new {
             return None;
         }
-        let (stands, wants) = (stands(), wants().cloned());
+        let (stands, wants) = (stands(), self.carried.wants(self.cfg()));
         let (picks, is_dropped) = (self.picks.take(), std::mem::take(&mut self.is_dropped));
         Some(Shown { stands, is_pulled, says, held, wants, picks, is_dropped })
     }

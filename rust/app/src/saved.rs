@@ -1,5 +1,5 @@
 //! Saves what is seen as a PNG file, as save_render in app/mesh_viewer.py does (F12).
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anno_files::png;
 
@@ -159,20 +159,61 @@ pub fn save(card: &Card, [wide, high]: [i32; 2], name: &str) -> String {
     if pixels.is_empty() {
         return "Nothing rendered yet to save".into();
     }
-    // The rows of OpenGL go up.
-    let rows = pixels.chunks_exact(across).rev();
-    let colors: Vec<u8> = rows.flatten().flat_map(|own| [own[0], own[1], own[2]]).collect();
     let file = file(name);
-    let write = || -> Result<(), String> {
-        let packed = png::packed(&colors, across, 3).ok_or("it is no whole picture")?;
-        if let Some(folder) = file.parent() {
-            std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
-        }
-        std::fs::write(&file, packed).map_err(|error| error.to_string())
-    };
-    match write() {
+    match writes(&pixels, across, &file) {
         Ok(()) => format!("Saved {}", file.display()),
         Err(why) => format!("Could not save {}: {why}", file.display()),
+    }
+}
+
+/// These, the lowest row first, as a PNG file.
+fn writes(pixels: &[[u8; 4]], across: usize, file: &Path) -> Result<(), String> {
+    let rows = pixels.chunks_exact(across.max(1)).rev();
+    let colors: Vec<u8> = rows.flatten().flat_map(|own| [own[0], own[1], own[2]]).collect();
+    let packed = png::packed(&colors, across, 3).ok_or("it is no whole picture")?;
+    if let Some(folder) = file.parent() {
+        std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
+    }
+    std::fs::write(file, packed).map_err(|error| error.to_string())
+}
+
+/// Seconds after the first picture of an object: the next one that is drawn then is kept.
+const FIRSTS: [f64; 9] = [0.0, 0.0, 0.0, 0.0, 0.1, 0.25, 0.5, 1.0, 2.0];
+
+/// Keeps the first pictures of an object on a tour (its step `firsts`) as they go to the screen:
+/// nothing is drawn anew for them, so what is not ready yet is seen as the user would see it.
+pub struct Firsts {
+    folder: PathBuf,
+    object: usize,
+    kept: usize,
+}
+
+impl Firsts {
+    /// None: no tour asks for them.
+    pub fn begins() -> Option<Self> {
+        let (folder, object) = tour::next_firsts()?;
+        Some(Self { folder, object, kept: 0 })
+    }
+
+    fn is_due(&self, second: f64) -> bool {
+        FIRSTS.get(self.kept).is_some_and(|own| second >= *own)
+    }
+
+    /// A picture was drawn, so many seconds after the first, and is not shown yet.
+    pub fn drawn(&mut self, card: &Card, size: [i32; 2], second: f64) {
+        if !self.is_due(second) {
+            return;
+        }
+        self.kept += 1;
+        let (pixels, across) = (seen(card, size), size[0].max(0) as usize);
+        let thousandths = (second * 1000.0) as u64;
+        let name = format!("o{}_{}_{thousandths:04}ms.png", self.object, self.kept);
+        let file = self.folder.join(name);
+        // Another thread writes it: the next picture is not to wait for that.
+        std::thread::spawn(move || match writes(&pixels, across, &file) {
+            Ok(()) => tour::tells(&format!("  first: {}", file.display())),
+            Err(why) => tour::tells(&format!("  WRONG: {}: {why}", file.display())),
+        });
     }
 }
 
@@ -212,7 +253,21 @@ fn file(name: &str) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use super::bitmap;
+    use super::{FIRSTS, Firsts, bitmap};
+
+    #[test]
+    fn the_first_pictures_are_kept_one_after_the_other_and_then_by_the_clock() {
+        let mut own = Firsts { folder: "".into(), object: 1, kept: 0 };
+        let mut kept = Vec::new();
+        for picture in 0..400 {
+            if own.is_due(f64::from(picture) / 100.0) {
+                own.kept += 1;
+                kept.push(picture);
+            }
+        }
+        assert_eq!(kept, [0, 1, 2, 3, 10, 25, 50, 100, 200]);
+        assert_eq!(kept.len(), FIRSTS.len());
+    }
 
     #[test]
     fn a_bitmap_has_full_rows_of_blue_green_red() {

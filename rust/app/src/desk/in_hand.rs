@@ -35,9 +35,8 @@ pub struct Carried {
     cfg: Option<String>,
     /// The picture has that model and draws it; until then a frame shows where it goes.
     is_seen: bool,
+    /// Put down, and not yet given to the picture: their model is not there.
     downs: Vec<Stand>,
-    /// They were put down before the picture had the model.
-    are_late: bool,
 }
 
 impl Carried {
@@ -73,18 +72,32 @@ impl Carried {
         self.downs.extend(all);
     }
 
-    /// What was put down since this was last asked, once there is a model for it in the picture.
-    /// One that had to wait for that is left to the next scene when another look has come.
+    /// It was taken away again before the picture had its model.
+    pub fn takes_back(&mut self, gone: &Stand) {
+        self.downs.retain(|own| own != gone);
+    }
+
+    /// The file whose model has to come next: of the first one that was put down and waits for it,
+    /// else of what is *held*. Anno 117 takes another look into the hand after each click, and a
+    /// second click can be quicker than its model.
+    pub fn next<'a>(&'a self, held: Option<&'a String>) -> Option<&'a String> {
+        self.downs.first().map(|own| &own.cfg).or(held)
+    }
+
+    /// The same, when the picture has another one or none.
+    pub fn wants(&self, held: Option<&String>) -> Option<String> {
+        self.next(held).filter(|own| self.cfg.as_ref() != Some(own)).cloned()
+    }
+
+    /// What was put down and is of the model that the picture has; the others wait for theirs.
     pub fn sets_down(&mut self) -> Vec<Stand> {
-        if !self.is_seen {
-            self.are_late |= !self.downs.is_empty();
+        if !self.is_drawn() {
             return Vec::new();
         }
-        let mut all = std::mem::take(&mut self.downs);
-        if std::mem::take(&mut self.are_late) {
-            all.retain(|own| self.cfg.as_ref() == Some(&own.cfg));
-        }
-        all
+        let all = std::mem::take(&mut self.downs);
+        let (own, others) = all.into_iter().partition(|own| self.cfg.as_ref() == Some(&own.cfg));
+        self.downs = others;
+        own
     }
 
     /// The scene is another one: the model went with the one before, and what was put down stands
@@ -194,15 +207,15 @@ impl Plot {
         }
     }
 
-    /// The file of what is in hand.
+    /// The file whose model has to come next.
     fn cfg(&self) -> Option<String> {
         match self {
-            Self::Modules(own) => own.cfg().cloned(),
-            Self::Town(own) => own.cfg().cloned(),
+            Self::Modules(own) => own.carried.next(own.cfg()).cloned(),
+            Self::Town(own) => own.carried.next(own.cfg()).cloned(),
         }
     }
 
-    /// The model of that file was read; whether it is what is in hand.
+    /// The model of that file was read; whether it is the one that has to come.
     pub fn brings(&mut self, cfg: &str) -> bool {
         let is_it = self.cfg().is_some_and(|own| own == cfg);
         if is_it {
@@ -211,7 +224,7 @@ impl Plot {
         is_it
     }
 
-    /// Whether the model on the mouse is not what is in hand any more; it is forgotten then.
+    /// Whether the model on the mouse is not the one that is needed any more; it is forgotten then.
     pub fn leaves(&mut self) -> bool {
         let now = self.cfg();
         self.carried().leaves(now.as_ref())
@@ -228,7 +241,15 @@ impl Plot {
     }
 
     pub fn sets_down(&mut self) -> Vec<Stand> {
-        self.carried().sets_down()
+        let all = self.carried().sets_down();
+        if !all.is_empty() {
+            // Another model is needed now: the window has to hear of it.
+            match self {
+                Self::Modules(own) => own.is_new = true,
+                Self::Town(own) => own.is_new = true,
+            }
+        }
+        all
     }
 
     /// Where the model on the mouse stands, and whether it may stand there.
@@ -244,5 +265,28 @@ impl Plot {
             Self::Modules(own) => own.lines(side, level),
             Self::Town(own) => own.lines(side, level),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_click_quicker_than_its_model_gets_it_before_the_next_look() {
+        let stand = |cfg: &str, x| Stand { cfg: cfg.into(), x, ..Stand::default() };
+        let (one, two, held) = (stand("one", 1.0), stand("two", 2.0), "three".to_string());
+        let mut own = Carried::default();
+        own.puts([one.clone(), two.clone()]);
+        assert!(own.sets_down().is_empty(), "no model yet");
+        assert_eq!(own.wants(Some(&held)).as_deref(), Some("one"));
+        own.brings("one");
+        own.sees(true);
+        assert_eq!(own.sets_down(), [one]);
+        assert_eq!(own.wants(Some(&held)).as_deref(), Some("two"));
+        own.takes_back(&two);
+        assert_eq!(own.wants(Some(&held)), Some(held.clone()));
+        own.brings("three");
+        assert_eq!(own.wants(Some(&held)), None);
     }
 }

@@ -548,7 +548,7 @@ pub struct Fields {
     row: Option<usize>,
     /// On the mouse in the picture.
     pub carried: Carried,
-    is_new: bool,
+    pub(super) is_new: bool,
     /// The grid of the game has to be laid anew.
     is_grid_new: bool,
     said: String,
@@ -904,7 +904,10 @@ impl Fields {
     pub fn takes(&mut self) {
         let own = self.over.and_then(|own| self.site.allowed.at(&self.laid, own));
         if let Some(own) = own {
-            self.laid.remove(own);
+            let gone = self.laid.remove(own);
+            if let Some(gone) = self.stand(&gone) {
+                self.carried.takes_back(&gone);
+            }
             self.fresh = None;
             self.changed();
             return;
@@ -990,7 +993,7 @@ impl Fields {
         let is_new = std::mem::take(&mut self.is_new) || says != self.said;
         self.said.clone_from(&says);
         let held = (self.held, self.look);
-        let wants = || self.cfg().filter(|own| self.carried.cfg() != Some(own)).cloned();
+        let wants = || self.carried.wants(self.cfg());
         is_new.then(|| Shown { laid: self.all(), says, held, wants: wants() })
     }
 

@@ -657,7 +657,8 @@ mod tests {
                 assert_eq!(two.len(), 2);
                 assert!(town.carried.sets_down().is_empty(), "nothing in the picture yet");
                 town.sees(true);
-                town.carried.sets_down();
+                town.carried.brings(&two[1].cfg);
+                assert_eq!(town.carried.sets_down(), two[1..]);
                 assert_eq!([two[1].x.rem_euclid(0.5), two[1].z.rem_euclid(0.5)], [0.0; 2]);
                 assert!(!town.lays(), "twice at one place");
                 // It went beside the first one: not all of it is where the mouse was.
@@ -693,6 +694,7 @@ mod tests {
                     assert!(town.carried.sets_down().is_empty(), "still pulled");
                     town.lays_on(false);
                     let said = town.news().unwrap();
+                    town.carried.brings(&said.stands[1].cfg);
                     assert!(!said.is_pulled && town.carried.sets_down() == said.stands[1..]);
                     town.goes(Some([60.3, 60.3]));
                     town.takes();

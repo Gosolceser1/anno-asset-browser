@@ -24,7 +24,7 @@ use crate::next_scene::{self, About, Coming, Ready, Wanted, instead};
 use crate::opening::{Kept, Opened};
 use crate::opening_times;
 use crate::pace::{Late, Paced, VSync};
-use crate::saved;
+use crate::saved::{self, Firsts};
 use crate::slice_tool::SliceTool;
 use crate::speed::{self, Speed};
 use crate::surprise::Surprises;
@@ -203,6 +203,7 @@ fn shows(
     let mut gone = None;
     opening_times::took("rest of the scene");
     let mut late = Late::new();
+    let mut firsts = is_new.then(Firsts::begins).flatten();
     let mut coming: Option<Coming> = None;
     // Whether what comes is this same object: it goes on with what is laid here.
     let mut comes_same = true;
@@ -231,6 +232,9 @@ fn shows(
         late.did(1);
         opening_times::took(opening_times::FIRST[0]);
         scene.draw_in_window()?;
+        if let Some(own) = &mut firsts {
+            own.drawn(&card, scene.camera.size.map(|own| own as i32), now);
+        }
         if let Some(own) = &mut driver {
             own.tells();
         }
