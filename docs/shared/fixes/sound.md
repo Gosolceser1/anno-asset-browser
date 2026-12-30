@@ -3685,6 +3685,19 @@ All build-mode one-shot sounds come from `SoundEmitter` lists of the asset in ha
 ---
 
 ## Job 217 — Anno 117: what one hears when a building is taken away (2026-12-30; installed `Anno117.exe` build 390 below `0x1478ed000`, raw `about`/`short`/`code`/`bytes`/`callers`/`refs`/`text` + shipped `datasets.xml`/`properties.xml`/`properties-meta.xml`/`collapse_smoke.cfg`; subagents 217A exe path/sounds and 217B shipped sound data, parent own size/kind + timing; parent raw-verified address/bytes/formulas; nothing at or above `0x1478ed000` read; no game or viewer frame run)
+
+
+**Read again by `checks`, 2026-12-30, in today's `Anno117.exe`: it holds** (parts 217A, 217B and "own piece").
+
+- confirmed 2026-12-30, the event: `0x14337ff0b` to `0x14337ff3d` looks at bit 5 of the flags, makes 6 of context 1 and 50 of context 2, and calls `0x1433838a0`. The one that queues a demolished building gives context 2 (`0x143382342`), so it is 50,
+  `OBJ_SelfDestroy`.
+- confirmed 2026-12-30, one or several: `0x142fe0508` to `0x142fe0525` takes `0x37FB0` for one target and `0x37F90` for more (bit 5 is off, no sound of its own); then `0x142fe0597` to `0x142fe05f6` makes one call for all of them with event 50, the mean of
+  their places and the numbers of buildings and of plans.
+- confirmed 2026-12-30, the lists: `0x14366258e` reads `+0x40` (`OBJ_SelfDestroy`), `0x14366254e` reads `+0x28` (`OBJ_DestroyOrKill`), `0x14366230e` reads `+0x650` for other players and falls back to `+0x40`. The tag at `0x142844d55` fills `+0x40`.
+- confirmed 2026-12-30, the time: the call for the sound comes before bit 14 (`0x14337ffb9`), which makes the look; that one waits `trunc(30 * d)` ms. The multiplication stands at `0x143760cc8`, not at `0x143760ce4`, which is the jump behind it.
+- confirmed 2026-12-30, the shipped files: `OBJ_SelfDestroy` 397 times in `assets.xml` and 64 in `templates.xml`, `OBJ_DestroyOrKill` 377 and 66, `BLD_MP_Destroy` 371 and 64, none of them in `properties.xml`; `DestroySounds` nowhere.
+- Not read again: the 31 sounds and their switches in the sound bank, and the 1,034 objects that inherit a list. INFERRED: that `0x1433838a0` plays the list of the building itself, for its body is protected.
+- For our program: a building that is taken away in Anno 117 plays its own `SoundEmitter/OBJ_SelfDestroy`, with its template's as the fallback, at the click; no list, no sound. What several at once sound like is not known.
 ### Job 217A — Anno 117 exe side: the demolish code path and every sound event call (2026-12-30, installed `Anno117.exe` build 390 below `0x1478ed000` raw `about`/`short`/`code`/`callers`/`bytes` + shipped `datasets.xml`/`properties-meta.xml`/`properties.xml`/`collapse_smoke.cfg`; static only, no game frame, no sound heard) — PROVEN unless marked
 
 **Short answer (a+b).** In the demolish click chain below `0x1478ed000` there are exactly **two sound-event call sites**, both carrying **event ordinal 50** for the demolish context:
