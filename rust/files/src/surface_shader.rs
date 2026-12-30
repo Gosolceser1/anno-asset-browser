@@ -11,6 +11,8 @@ const LIGHT: &str = "functions_pbr_lighting.fxh";
 const AIR: &str = "functions_environment.fxh";
 const MODEL: &str = "model_common.fxh";
 const STORE: &str = "gbuffer.fxh";
+/// What a lamp of Anno 117 shines, and the numbers it does so with.
+const LAMPS: &str = "functions_lighting_base.fxh";
 const PLANTS: &str = "functions_vegetation.fxh";
 const PBR: &str = "functions_pbr.fxh";
 
@@ -28,7 +30,17 @@ const PLAIN: &str = "return float3 ( # , # , # )";
 
 const GAMMA: &str = "float3 GammaToLinear ( float3 x ) { return AbsPow ( x , ToFloat3 ( # ) ) ; }";
 
-const BOTH: [Wanted; 7] = [
+/// Fresnel_Schlick_Spherical: 2 ^ ((-a * cos - b) * cos).
+const EDGE: &str = "sphg = pow ( 2.0 , ( - # * cosT - # ) * cosT )";
+
+const BOTH: [Wanted; 13] = [
+    // The shine of the sun and of lamps: D_GGX, Vis_Schlick, Fresnel_Schlick_Spherical, GetAnalyticalLighting.
+    ("ROUGH_LEAST", LIGHT, "roughness = max ( # , roughness )", 0, 1.0),
+    ("SPREAD_LEAST", LIGHT, "tmp = alpha / max ( # ,", 0, 1.0),
+    ("HIDDEN_PART", LIGHT, "k = k * k ; k / = #", 0, 1.0),
+    ("EDGE_ONE", LIGHT, EDGE, 0, 0.0),
+    ("EDGE_TWO", LIGHT, EDGE, 1, 100.0),
+    ("FACING_LEAST", LIGHT, "nDotV = max ( # , dot ( N , V ) )", 0, 0.0),
     // The power that makes light of a stored colour.
     ("STORED", BASICS, GAMMA, 0, 1.0),
     ("RELIEF_RANGE", PARALLAX, "PARALLAX_SCALE_RANGE #", 0, 0.0),
@@ -51,7 +63,12 @@ const ONLY_1800: [Wanted; 11] = [
     ("PLAIN_G", LIGHT, PLAIN, 1, 0.0),
     ("PLAIN_B", LIGHT, PLAIN, 2, 0.0),
 ];
-const ONLY_117: [Wanted; 19] = [
+const ONLY_117: [Wanted; 24] = [
+    ("SHINE_POWER", LIGHT, "pow ( clamp ( 1.0 - cosT , 0.0 , 1.0 ) , # )", 0, 1.0),
+    ("HAIR_LEAST", LIGHT, "at2 = max ( # , alphaT * alphaT )", 0, 1.0),
+    ("HAIR_ROUGH_LEAST", LIGHT, "alphaT = max ( alpha * ( 1.0 + anisotropy ) , # )", 0, 1.0),
+    ("LAMP_LEAST", LAMPS, "LIGHT_RADIUS_RANGE_MIN #", 0, 1.0),
+    ("LAMP_PART", LAMPS, "LIGHT_RADIUS_RANGE_FACTOR #", 0, 0.0),
     ("RELIEF_SUN", PARALLAX, LOWERED, 0, 1.0),
     ("RELIEF_SUN_LEAST", PARALLAX, LOWERED, 1, 0.0),
     ("GLASS_POWER", LIGHT, "return F0 + ( 1 - F0 ) * Pow# ( abs ( 1 - cosT ) )", 0, 1.0),
@@ -146,11 +163,15 @@ mod tests {
             };
             is(&[("RELIEF_RANGE", 0.01), ("RELIEF_SHADOW", 6.0), ("GLOW_LOW", 0.35), ("GREY_G", 0.7154)]);
             is(&[("GLOW_TIMES", 4.0), ("GLOW_DAY_FROM", 0.9), ("GLOW_DAY_TO", 1.0), ("GLASS_POWER", 5.0)]);
+            is(&[("ROUGH_LEAST", 0.01), ("SPREAD_LEAST", 0.00000001), ("HIDDEN_PART", 8.0), ("FACING_LEAST", 0.0001)]);
+            is(&[("EDGE_ONE", 5.55473), ("EDGE_TWO", 6.98316)]);
             is(&[("RELIEF_SUN", 0.5), ("RELIEF_SUN_LEAST", 0.3)]);
             is(&[("RIPPLE_ONE", 0.05), ("RIPPLE_TWO", 0.015), ("STORED", 2.2)]);
             match game.which {
                 Which::Anno1800 => is(&[("PLAIN_R", 0.3), ("PLAIN_G", 0.37), ("PLAIN_B", 0.4)]),
                 Which::Anno117 => {
+                    is(&[("HAIR_LEAST", 0.01), ("HAIR_ROUGH_LEAST", 0.001), ("SHINE_POWER", 5.0)]);
+                    is(&[("LAMP_LEAST", 0.1), ("LAMP_PART", 0.001)]);
                     is(&[("GLOW_STORED", 4.0), ("GLOW_STEPS", 31.0), ("EDGE_SOFT", 0.06), ("BLEND_SHARP", 4.0)]);
                     is(&[("VANISHES_FROM", 0.3), ("VANISHES_TO", 0.1), ("SPLAT_LEAST", 0.1), ("SPLAT_SHARP", 8.0)]);
                     is(&[("SPLAT_NONE", 0.3), ("SPLAT_ANY", 0.0001), ("SPLAT_TINT", 2.0)]);
