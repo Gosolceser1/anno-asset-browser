@@ -168,7 +168,8 @@ impl Land {
             let some = names.chunks(names.len().div_ceil(CORES).max(1));
             let works: Vec<_> =
                 some.map(|some| scope.spawn(move || some.iter().map(look).collect::<Vec<_>>())).collect();
-            works.into_iter().flat_map(|own| own.join().unwrap_or_default()).collect()
+            let failed = |_| vec![Err("some islands of the region: this program itself failed at them".to_owned())];
+            works.into_iter().flat_map(|own| own.join().unwrap_or_else(failed)).collect()
         });
         let (all, why): (Vec<_>, Vec<_>) = found.into_iter().partition(Result::is_ok);
         let all: Vec<_> = all.into_iter().flatten().collect();
