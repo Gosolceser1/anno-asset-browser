@@ -17,10 +17,12 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Anno 117: "Arrange scene" turns a building by 45 degrees where the game lets it stand so.
 - By the word `--land` a building opened alone, or a whole scene, stands on the ground of its region, in both games (the switch in View follows).
 - Beside a mod's building now stand the game's buildings of its own kind: beside a winery the Vintner first.
+- The style report says beside each remark how many of the game's own buildings get the same one: "(2 of 287 of the game's own get this too.)".
 
 ### Changed
 - The style report makes far fewer remarks on buildings that are the game's own: large surfaces are compared with large ones of the same kind of building, and scraps such as ropes no longer count like walls.
 - The ground of a region ends softer, and the grid's lines stop before it.
+- The style report only tells, and no longer blames, a building that does not glow at night or lacks a sequence where more than one in ten of the game's own of that kind lack it too.
 
 ### Fixed
 - A mod that names a file outside its own folder ends with "Ended with problems" and names the file.
@@ -32,6 +34,7 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ### Known problems
 - A building that is taken away: the motion is ours for now, not yet the games' own collapse; Anno 117 has no sound for it.
 - The rim of a region's ground is more yellow than the ground inside.
+- The style report does not judge pictures that cover less than 2 of 100 of a building strictly, so the winery's dark grapes are not found.
 - The style report still makes a remark on about one in six of the games' own buildings.
 - In Anno 117, a second building clicked while the first is still landing can leave its place empty for some seconds.
 
