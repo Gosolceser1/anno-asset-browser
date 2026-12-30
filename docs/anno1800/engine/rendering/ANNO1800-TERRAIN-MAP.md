@@ -4048,7 +4048,7 @@ Most are buildings of the player. Five more meshes without an animation could no
 
 - **Which streets, PROVEN.** The record of a street is stored under its own `InternalID`: `0x140c68210 movzx eax,byte ptr [r14+2Ch]` -> record+0xc, and `0x140c688e0` writes the record to `table + b[record+0xc] * 64`. So it does not
   matter in which order `0x140c67730` and `0x140c67c60` go through the streets, as long as no two share a number: all 72 streets of assets.xml with one have different ones. That was the open question ("which streets these are").
-- **The rule, PROVEN (`0x140c6aaa0`, called first of all by `0x140c6a3c0`, before `DecalVariation`).** Only tiles of the streets 11, 12, 30 and 31 (`0x140c6ab83..ab90`): 1010567 Quay System, 100446 its base, 101339 and 102460 the same of
+- **The rule, PROVEN (`0x140c6aaa0`, called first of all by `0x140c6a3c0`, before `DecalVariation`).** **[Job 168, confirmed 2026-12-29: places 11/12/30/31, pictures 3→39/4→30/1→22, unchanged mask 0x40005801; see ANNO1800-OBJECT-STATE-MAP.md "Job 168".]** Only tiles of the streets 11, 12, 30 and 31 (`0x140c6ab83..ab90`): 1010567 Quay System, 100446 its base, 101339 and 102460 the same of
   the New World. A neighbour "changes nothing" when its number is a set bit of `0x40005801` (0 none, 11, 12, 14, 30; 31 is not among them); above 30 it always changes (`0x140c6ac1f`).
   The four directions are (0,1), (1,0), (0,-1), (-1,0) (`0x14550e4a0`, `0x1454b0dd0`); the first is number (7 - turn) & 3, the second (6 - turn) & 3. The turn stays.
   Picture 3 becomes 39 when the neighbour in the first direction changes it; 4 becomes 30 when one of the two does; 1 becomes 22 when the one at both together, across the corner, does.
