@@ -17,7 +17,7 @@ use super::export::{Of, exports};
 use super::extract::{DEPTH, MOST};
 use super::grouped::{grouped, last_run};
 use super::job::{End, Works, stays_awake};
-use super::{blender, command, is, missing, motions, mounted, patched, report, versions};
+use super::{blender, caches, command, is, missing, motions, mounted, patched, report, versions};
 use crate::cast;
 use crate::installs;
 use crate::journal;
@@ -373,7 +373,7 @@ fn answer(
         "ships" => ships(shelf),
         "mods" => ended(modded::lines(&shelf.game)?, true, false),
         "mod" => ended(modded::check(&shelf.game, path(0)?)?, true, false),
-        "style" => ended(modded::style(&shelf.game, path(0)?)?, true, false),
+        "style" => ended(modded::style(&shelf.game, path(0)?, caches::folder().as_deref())?, true, false),
         "problems" => problems(rest),
         "object" => {
             let own = rest.get(1).map(|own| own.parse()).transpose();

@@ -154,6 +154,7 @@ mod tests {
                 name: String::new(),
                 guid: 0,
                 why: String::new(),
+                is_guess: false,
             };
             let all = different(all.iter().map(of).collect());
             all.into_iter().map(|own| own.cfg).collect::<Vec<_>>().join(" ")
