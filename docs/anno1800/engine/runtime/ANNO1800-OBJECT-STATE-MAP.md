@@ -843,7 +843,7 @@ NOT read again: the hash of `PlantPercent` beyond its formula in `short`, and th
 
 ## Job 123 (Anno 1800, 2026-12-29, installed exe raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`properties.xml`/`templates.xml`/texts): what else decides whether a module may stand, beyond the radius — PROVEN unless marked
 
-**Short answer.** A module placement is tested by one chained build-mode validator that fills a **32-bit refusal mask (bits 0..11)**, not by one function alone: `0x140b2c650` (ghost tick) runs `0x140b34a90` (slot snap), `0x140b2c190` (single-item checks), then either `0x140b2d460` (drag-area = fields/streets) or `0x140b2e770` (single module, which calls `0x140b2c410`, `0x140b34ef0`, `0x140b30390`). The mask is turned into a preview colour by `0x140b33f20` and into a refusal text by `0x140b362e0` (highest set bit wins). The module count against `ModuleLimit` is `0x14108e400` (called from `0x140b30390` at `0x140b304a1` and pre-checked in `0x140b2c650` at `0x140b2c8d7`, where its zero result becomes placement-record `+0x28` = "limit reached"). Radius is only one test and is skipped entirely when `ModuleBuildRadius` (`+0x80`) and `AllowModulesInSameHarbor` (`+0x84`) are 0. **There is no test that Main modules (fields) touch the farm or each other**; touching is only checked for `AdditionalModule`/`FertilizerModuleData.Module` when the adjacency flags `+0x74`/`+0x7C` are set, and no shipped asset sets them. **Viewer today:** `rust/files/src/placement.rs` implements only the radius predicate (`Reach`/`is_near`); all other tests (free tiles, region, unique building, optimization, irrigation, slot, module count, adjacency, refusal texts) are NOT used; `rust/files/src/modules.rs` reads raw `ModuleLimits`/`ModuleBuildRadius`/`AllowModulesInSameHarbor`.
+**Short answer.** A module placement is tested by one chained build-mode validator that fills a **32-bit refusal mask (bits 0..11)**, not by one function alone: **[Job 172, confirmed 2026-12-29: the entry addresses of this section (0x140b2c650, 0x140b34890, 0x140287bc0, 0x14030bdb0, 0x140287d20, 0x140b2c8d7, 0x140b34a90, 0x140b2c190, 0x140b2d460, 0x140b2e770, 0x140b33f20, 0x140b30b00, 0x140b33f90, 0x140b2cd2d) were re-read in today's exe and hold; see "Job 172".]** `0x140b2c650` (ghost tick) runs `0x140b34a90` (slot snap), `0x140b2c190` (single-item checks), then either `0x140b2d460` (drag-area = fields/streets) or `0x140b2e770` (single module, which calls `0x140b2c410`, `0x140b34ef0`, `0x140b30390`). The mask is turned into a preview colour by `0x140b33f20` and into a refusal text by `0x140b362e0` (highest set bit wins). The module count against `ModuleLimit` is `0x14108e400` (called from `0x140b30390` at `0x140b304a1` and pre-checked in `0x140b2c650` at `0x140b2c8d7`, where its zero result becomes placement-record `+0x28` = "limit reached"). Radius is only one test and is skipped entirely when `ModuleBuildRadius` (`+0x80`) and `AllowModulesInSameHarbor` (`+0x84`) are 0. **There is no test that Main modules (fields) touch the farm or each other**; touching is only checked for `AdditionalModule`/`FertilizerModuleData.Module` when the adjacency flags `+0x74`/`+0x7C` are set, and no shipped asset sets them. **Viewer today:** `rust/files/src/placement.rs` implements only the radius predicate (`Reach`/`is_near`); all other tests (free tiles, region, unique building, optimization, irrigation, slot, module count, adjacency, refusal texts) are NOT used; `rust/files/src/modules.rs` reads raw `ModuleLimits`/`ModuleBuildRadius`/`AllowModulesInSameHarbor`.
 
 > **WRONG in the paragraph above, 2026-12-29 (checks): "no test that Main modules (fields) touch the farm or each other".** There is
 > one, and it is what bit 2 "Not Adjacent" tells; see the mark under "Web lead" below.
@@ -1783,4 +1783,136 @@ Viewer today for all rows: **not used.** `rust/app/src/chain_scene.rs` only lays
 - In range mode (`0x140c700f0`, `0x140c84e60`/`0x140c84bc0`) the ring is still the endpoint set (same `0x140c6f500` call), but the exact range-mode caller paths for transports were not tested against live game behaviour.
 - Not checked: Anno 117 (never carried; job 145 is its own exe).
 - Scratch `job144` (49 MB, 10,208 files of extracted `.ifo`/maps) was deleted after use.
+
+
+## Job 172 — Anno 1800: mouse pointers, root mouse dispatch, and the place tool's mouse path (2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`refs` + shipped `assets.xml`/`properties.xml`; subagent 172A, parent raw-verified `0x140ad5c9b`, `0x140441937`, `0x140b28b66`, `0x140b347ca`, `0x140b2ed3f`, `0x140871043`, `0x140b33f90` colours) — PROVEN unless marked; static exe/data only, nothing runtime-tested
+
+### (a) Mouse pointers and who sets each
+
+- **Setter `0x140ad5c90(uiManager, cursorGuid, slot)`:** stores `cursorGuid` in `i[ui+8+slot*4]` (bytes `0x140ad5c9b 89 54 81 08 33 d2 83 7c 91 08 00 75 0c ff c2 83 fa 07 7c f2 ba ff ff ff`), walks slots 0..6, takes the **lowest non-zero** slot as winner (`min {s in 0..6 : ui.slot[s]!=0}`, else `-1`), and only when the winner changed calls `0x141d0d5a0` (*SetCursorForClient*), writing window `0x1462d7758` fields `+0x80`, `+0x180`, `+0x184`. **Finds again:** the `+0x80` slot array, the 7-iteration loop (`83 fa 07`) and the call to `0x141d0d5a0`. The 7 slots match shipped dataset **MouseCursorMode** (id 312): 0 CameraSequence, 1 GUISpecial, 2 GUI, 3 CameraControl, 4 Game, 5 CameraMode, 6 Gamepad.
+- **Who sets each slot (callers of `0x140ad5c90`):**
+
+| Caller | Slot | Cursor set | Meaning in the engine |
+|---|---|---|---|
+| `0x140274d90`, `0x140279100` (via `0x140280?`/`0x140277ff0`) | 6 | Target asset fields `+0xf0..+0x100` | hover over a world object shows the Target's cursor (select/move/pipette/delete/upgrade/collect/attack/…) |
+| `0x140299a60` | 6 | `2001026` Default | no target under the pointer |
+| `0x14030bb80`, `0x1408f12c0` | 5 | camera `2001195/2001196/2001197` (Pan/Rotate/Zoom) | camera navigation mode |
+| `0x140ad5e20` | 0 | `2001059` InvisibleCursor | camera-sequence / forced invisible |
+| `0x1423c0970` | 3 clear / 4 | clear slot 3; slot 4 `2001191` GuiCursor | GUI focus / release camera control |
+| `0x1423c3840` | 3 | camera control cursor | camera control active |
+| `0x142431060`, `0x142431320`, `0x1425d7320`, `0x1425d76c0` | 2 | `2001059` InvisibleCursor | GUI layer hide/show |
+| `0x14277adf0` | 3 | `501927` CoopPingActive | co-op ping mode |
+
+- **Build / tool cursors:** `0x140b2e770` (ghost tick preview) stores `2001203 CursorBuild`, `2001204 CursorBuildActive`, `2001205 CursorBuildDisabled` at `0x140b2ed3f` (`81 c1 33 89 1e 00` = add ecx,0x1E8933 = 2001203) and `0x140b2eda3`; `0x140b376e0` / `0x140b3d260` do the same for the other tool case (360-byte tool, case 1). End of ghost tick commits via `0x140ad4bc0(v,1)`. **Finds again:** the GUID immediates next to `call 0x140ad5c90`.
+- **Target ⇄ cursor map in shipped data (11 Target assets carry cursor fields):** `T/D/M/MD/P/PD` = CursorTarget/CursorDisable/CursorMode/CursorModeDisable/CursorPosition/CursorPositionDisable:
+```
+2001000 Walk         T=2001038 D=2001202 M=2001038 MD=-       P=501558  PD=2001202 S=24699
+2001041 Select       T=2001034 D=2001202 M=2001028 MD=-       P=2001028 PD=2001202
+2001042 MoveBuilding T=2001035 D=2001208 M=2001029 MD=-       P=2001029 PD=2001208 S=24699
+2001043 Pipette      T=2001037 D=2001207 M=2001031 MD=-       P=2001037 PD=2001207 S=24700
+2001044 Delete       T=2001036 D=2001206 M=2001030 MD=-       P=2001036 PD=2001026 S=24703
+2001775 Upgrade      T=2001777 D=2001778 M=2001776 MD=-       P=2001777 PD=2001778 S=24701
+2001085 HideCursor   T=2001059 D=2001059 M=2001059 MD=-       P=2001059 PD=2001059
+2001294 Collect      T=2001385 D=2001207 M=2001372 MD=-       P=-       PD=-       S=24712
+501679  CannotCollect T=2001207 D=- M=- MD=- P=- PD=-
+2001296 Attack       T=2001298 D=2001299 M=2001297 MD=-       P=2001297 PD=2001299 S=24704
+2001303 CollectOnClick T=2001035 D=2001208 M=2001029 MD=-      P=2001029 PD=2001208
+```
+- **All 72 MouseCursor assets of Anno 1800** (id, name, image; `data/graphics/ui/cursors/` prefix omitted):
+```
+2001026 Default cursor_standard.png; 2001027 DummyCursor pointer_flash_red/pointer_flash_red_0000.png;
+2001028 CursorSelect cursor_standard.png; 2001034 CursorSelectActive animated/default.ani; 2001202 CursorSelectDisabled animated/disabled.ani (HotSpot 16,16);
+2001203 CursorBuild build_possible.png; 2001204 CursorBuildActive animated/build.ani; 2001205 CursorBuildDisabled Animated/disabled.ani (16,16);
+2001030 CursorDelete cursor_delete.png (3,22); 2001036 CursorDeleteActive animated/distruct.ani (3,22); 2001206 CursorDeleteDisabled Animated/disabled.ani (16,16);
+2001031 CursorPipette cursor_copy.png (HotSpotY 31); 2001037 CursorPipetteActive animated/picker.ani (HotSpotY 31); 2001207 CursorPipetteDisabled Animated/disabled.ani (16,16);
+2001029 CursorMoveBuilding grab.png (16,16); 2001035 CursorMoveBuildingActive animated/grab_active.ani (16,16); 2001208 CursorMoveBuildingDisabled Animated/disabled.ani (16,16);
+2001776 CursorUpgrade upgrade.png (16,16); 2001777 CursorUpgradeActive animated/upgrade_active.ani; 2001778 CursorUpgradeDisabled Animated/disabled.ani (16,16);
+2001209 CursorRelocate cursor_move.png (16,16); 2001210 CursorRelocateActive animated/grabbed.ani (16,16); 2001211 CursorRelocateDisabled Animated/disabled.ani;
+2001038 CursorWalk cursor_ship_active.png (16,16); 501558 CursorWalkActive Animated/arrows_in.ani;
+2001196 CursorRotate animated/rotate.ani (16,16); 2001195 CursorPan animated/move.ani (16,16); 2001197 CursorZoom animated/zoom.ani (16,16);
+2001059 InvisibleCursor cursor_invisible.png; 2001297 CursorAttack aim.png (16,16); 2001298 CursorAttackActive Animated/crrosshair.ani (16,16); 2001299 CursorAttackDisabled Animated/disabled.ani;
+2001864 Unload unload.png; 2001371 Drop unload.png; 2001384 DropActive animated/unload.ani; 2001372 Pickup ship_pickup.png (16,16); 2001385 PickupActive animated/pick_up.ani;
+2001212 CursorLoading ship_pickup.png (16,16); 2001868 Use animated/gear.ani; 2001866 Tow animated/tow.ani (16,16); 2001879 UnTow animated/untow.ani;
+2001867 Cloaking cursor_standard.png; 2001880 UnCloaking cursor_standard.png; 2001865 Tracking animated/tracking.ani; 2001881 UnTracking animated/tracking.ani;
+2001191 GuiCursor cursor_standard.png; 25000237 GuiButtonCursor animated/default.ani; 2001190 GuiButtonCursor animated/default.ani; 25000236 GuiTextInputCursor animated/type_tool.ani (16,16); 25000243 GUIDragCursor cursor_move.png (16,16);
+501592 CursorRepair repair_ship.png (HotSpotY 31); 501591 CursorRepairActive animated/repair.ani (HotSpotY 31);
+2001370 Follow ship_follow.png; 2001383 FollowActive animated/follow.ani (16,16); 501628 CursorGuard guard.png; 501629 CursorgGuardActive animated/guard.ani (HotSpotY 31; typo in asset name); 501850 Patrol patrol.png; 501851 PatrolActive animated/patrol.ani;
+501926 CoopPing patrol.png; 501927 CoopPingActive animated/patrol.ani; 502194 CursorDowngrade downgrade.png (16,16); 502195 CursorDowngradeActive animated/downgrade.ani; 502196 CursorDowngradeDisabled Animated/disabled.ani (16,16);
+502404 SkyscraperCursorUpgrade skyscraper.png (16,16); 502405 SkyscraperCursorUpgradeActive animated/skyscraper.ani; 502406 SkyscraperCursorUpgradeDisabled Animated/disabled.ani (16,16);
+24508 CursorSkin brush.png; 24509 CursorSkinActive animated/brush.ani; 24510 CursorSkinDisabled animated/disabled.ani;
+20641 CursorStamp stamp.png (HotSpotY 31); 20642 CursorStampActive animated/stamp.ani (HotSpotY 31); 20643 CursorStampDisabled Animated/disabled.ani (16,16)
+```
+
+### (b) Root mouse dispatch and all tools it hands to
+
+- **Event struct** (formatter `0x14047ec00`): `+0x08` byte consumed flag (dispatcher stops when set); `+0x10` int type (0 move, 1 button down, 2 button up, 3 double click, 4 wheel); `+0x14` int button (0 left, 1 middle, 2 right); `+0x18`/`+0x1c` int screen x,y pixels; `+0x20`/`+0x24` int delta x,y; `+0x28` int wheel delta (for the player also action-ID array suffix: `+0x20` count, `+0x28` ptr); `+0x78` byte flag used by downstream filters.
+- **Dispatcher `0x140441860(DeviceManager, source, event*)`:** called from InputManager `0x140415f50` (called from `0x14035fbf0` / `0x14035fe80`); InputManager global `0x1462d5b90` (base `q[0x1462d5b90]-8`), DeviceManager = InputManager `+0x30`. Iterates active processor list at `DeviceManager+0x68..+0x70` (entries 0x20 bytes `{ptr, name, priority +0x10, type +0x14, active +0x18}`), calls virtual slot 5 `q[v9].vt5(q[v9], event)` (bytes `0x140441937 ff 50 28`); after each call tests `b[event+0x08]`; non-zero ends the loop. Filter `0x14045b670` runs first. **Formula:** `for p in active(DM.procs): if filter(source,event): p.vt5(event); if event.consumed: break`.
+- **Registration list** at `DeviceManager+0x80..+0x90` (push `0x14043f800`, remove `0x14040ede0`):
+
+| Name | Priority | Type | Registered by | Role |
+|---|---|---|---|---|
+| DeviceManager | 2 | 1 | `0x14035ed80` | device/hardware level |
+| DebugInput | 3 | 2 | — | debug keys |
+| UiInput | 4 | 0 | `0x142472800` | UI capture (menu, windows) |
+| Console | 2 | 0 | `0x1415e0e20` | developer console |
+| SessionCameraManager | 5 | 2 | `0x1408f0280` (remove `0x1408f0470`) | camera drag/zoom |
+| CameraNavigator | 10 | 1 | same pair | edge-scroll/WASD camera |
+| ScareHandler | 6 | 1 | `0x140eb2330` | jump-scare handler |
+| **BuildMode** | 7 | 1 | `0x140871ad0` (current tool object at `0x140872af3`) | active build tool's mouse listener |
+| **BuildModeManager** | 7 | 1 | `0x140871ad0` | build-mode manager vtable `0x1450ec050`, ctor `0x140871260`, getter `0x1408718e0`; current tool object at `manager+0x50` |
+| TargetManager | 8 | 1 | `0x140272990` | world hover/target under pointer |
+| WorldMapSelectionManager | 9 | 1 | `0x1402998b0` | world-map selection |
+| ShortcutManager | 11 | 1 | `0x140764530` | hotkeys |
+| GenericPopupManager | 12 | 1 | `0x1403584d0` | modal popups |
+
+- **Tool objects BuildMode creates** (factory slot 55 `0x140872c80` via thunk `0x140872c40`):
+
+| Case | Size | Ctor | Vtable(s) | What is known |
+|---|---|---|---|---|
+| 0 | 856 B | `0x140b281e0` (init `0x140b29d40`) | `0x145106aa8` CBuildModeObject | **place/build tool** — decoded below |
+| 1 | 360 B | `0x140b3a0f0` | `0x145106978` / `0x145106968` | second tool class, 35 slots (slot 5 `0x140b3ad40`, slots 11/15 `0x140b42bb0`/`0x140b42b20`); also CursorBuild trio; exact role UNKNOWN |
+| 2 | — | — | — | reuses existing area component (127) object, no new alloc; role UNKNOWN |
+| 3 | 312 B | `0x140b37400` | `0x145106860` / `0x145106850` | third tool class, 32 slots; CursorBuild trio (`0x140b376e0`, `0x140b3d260`); exact role UNKNOWN |
+| 4 | 120 B | `0x140b429b0` (init `0x14040920` searches region Trees table) | `0x145106640` | **tree painter** tool |
+
+- **CBuildModeObject vtable `0x145106aa8` slots:** 1 `0x140b28b90` (action/rotate event), 5 `0x140b28b20` (mouse event), 7 `0x140b28b80`, 9 `0x140b28c00`, 10 `0x140b292d0`, 11 `0x140b42bb0`, 13 `0x14010d4e0`, 14 `0x140b29d40`, 15 `0x140b42b20`, 23 `0x140b2b150`. Manager slots: 8 `0x140871d80` (enter/exit), 14 `0x140871f40` (per-frame grid/update), 46 `0x140871ad0` (register), 48 `0x140872270`, 52 `0x140872800`, 53 `0x140872be0`.
+
+### (c) Place tool: one mouse move in call order, formulas, blueprint colour
+
+1. **`0x140441860`** dispatch → processor "BuildMode" = tool object → slot 5 **`0x140b28b20`** (bytes at `0x140b28b39` read `i[event+0x18]`, `i[event+0x1c]`; call `0x140b34670` at `0x140b28b66`).
+2. **`0x140b28b20(tool,event)`** builds the 2-int point `{i[event+0x18], i[event+0x1c]}` and calls **`0x140b34670(this, point*, type, button, event)`**.
+3. **`0x140b34670`** routes by event type/button: type 2 (up) + button 0 → **`0x140b2c650(this, &s_18{d[arg2]}, 0)`** at `0x140b347dd` (bytes `0x140b347ca c6 44 24 28 01 … e8 6e 7e ff ff`) — ghost tick + commit; type 1/3 + button 0 → **`0x140b2b5c0`** (area/street drag start); type 1/3 + button 2 → vt 52; type 2 + button 1 → vt 18; button 2 → cancel flags (remaining branches are job 171 territory).
+4. **`0x140b2c650` ghost tick:**
+   - `0x140b34890(this, &s_144, &s_168{d[arg2], i[arg2+8]})` — screen→ground: if point valid → `0x1468c3f00(0x1402877a0(), out, sx, sy)` → `0x140287bc0(terrain, {float(sx),float(sy)}, &hit, 1, 1)` → `0x14030bdb0(camera, int(sx), int(sy), &p0, &p1, 1)` using inverse view/projection matrices `camera+0xb0` / `camera+0x70`; then `0x140287d20(world, p0, normalize(p1-p0), &hit, mode)`. **Formulas:** `ndcX = sx / W * 2 - 1`, `ndcY = -(sy / H * 2 - 1)`; unproject against plane `y = 0` with `invProj(camera+0xb0)` and `invView(camera+0x70)`; `dir = (p1 - p0) / |p1 - p0|`; hit = raycast `world` from `p0` along `dir`. No hit → centre fallback at `0x1402877a0() + 0x40 / +0x48`.
+   - **Tile:** floor at `0x140b2cd2d`: `tile.x = floorf(x)`, `tile.y = floorf(y)`.
+   - **Quota:** record `+0x28` from `0x14108e400` at `0x140b2c8d7` (remaining module quota).
+   - **Snap:** `0x140b34a90` at `0x140b2c9b7`.
+   - **Single-item checks:** `0x140b2c190` at `0x140b2ca56`.
+   - **Branch:** if `manager+0x173` area drag → `0x140b2d460` at `0x140b2ca89`; else → `0x140b2e770` at `0x140b2caa4`.
+5. **Blueprint colour (inside `0x140b2e770`):** `0x140b33f20(mask)` (100-byte state object) converts validity mask to state: `(bit0 & bit6)` → 2; `bit0` → 0; any of bits `4, 2, 0x10, 0x20, 0x80, 0x100, 0x200, 0x400`, or `int8 < 0` → 0; `bit 0x40` or `bit 8` → 1; `bit 0x800` → 3; else → 4, or 5 when over a target → `0x140b30b00` → `0x140b33f90` colours the ghost component: state 0 → red `(1, 0.25, 0.25, 1)`; state 1 → green pulsing `(0.8, 1, 0.8, 1)`; state 3 → green pulsing `0.4..0.6`; states 4/5 → colour pulse (normal preview). **Pulse formula** (`0x140b34015..0x140b34059`): `phase = (GetTickCount() % 750) / 750`, `s = sin((phase - 0.5) * 6.28318548)`; state 2 colour `0.75 - (s + 1) * 0.5 * 0.5`; calls `0x141066000`, `0x141067530`, `0x1410675f0`, and blueprint look `0x140c1d0c0`. Cursor slot update via `0x140ad4bc0(v26, 1)` with the CursorBuild trio (see (a)).
+
+### Address / byte table (what · viewer today · finds again)
+
+| Address · bytes | What code does in the engine | Viewer today | Finds again |
+|---|---|---|---|
+| `0x140ad5c90`; `0x140ad5c9b 89 54 81 08 33 d2 83 7c 91 08 00 75 0c ff c2 83 fa 07 7c f2 ba ff ff ff` | set cursor slot 0..6, lowest non-zero wins, calls `0x141d0d5a0` (window `+0x80/+0x180/+0x184`) | not used yet | store + 7-loop + `0x141d0d5a0` |
+| `0x140441860`; `0x140441937 ff 50 28` | root mouse dispatch over processor list, stops when `event+8` set | not used yet | `ff 50 28` + `event+8` test in `0x1404418xx` |
+| `0x14047ec00` | event→text formatter (documents fields) | — | string refs |
+| `0x14043f800` / `0x14040ede0` | push / remove processor entry | — | list vector DM+0x80..0x90 |
+| `0x140871ad0` (`0x140872af3` tool reg) | BuildMode + BuildModeManager register processors | not used yet | strings `"BuildMode"` / `"BuildModeManager"` |
+| `0x140872c80` (thunk `0x140872c40`) | tool factory, 5 cases | not used yet | manager vtable `0x1450ec050` slot 55 |
+| `0x140b28b20` (call at `0x140b28b66`) | CBuildModeObject slot 5 mouse listener | not used yet | vtable `0x145106aa8` slot 5 |
+| `0x140b34670` (call at `0x140b347dd`) | tool mouse router (up/left → ghost, drag, cancel) | not used yet | callers from `0x140b28b20` |
+| `0x140b2c650` | ghost tick (screen→ground, quota, snap, checks, branch) | not used yet | called from `0x140b34670` |
+| `0x140b34890` | point screen→ground wrapper | not used yet | called from `0x140b2c650` |
+| `0x14030bdb0` | unproject with camera matrices | not used yet | called from `0x140287bc0` |
+| `0x140287d20` | terrain/world raycast | not used yet | called from `0x14034890` chain |
+| `0x140b2cd2d` | `floorf` tile conversion | not used yet | floorf calls inside `0x140b2c650` |
+| `0x140b2d460` | area-drag placement path (`manager+0x173`) | not used yet | call at `0x140b2ca89` |
+| `0x140b2e770` (`0x140b2ed3f`, `0x140b2eda3`) | normal placement preview + CursorBuild trio | not used yet | call at `0x140b2caa4` |
+| `0x140b33f20`, `0x140b30b00`, `0x140b33f90` | validity mask → state → ghost colour | not used yet (blueprint colour source) | calls inside `0x140b2e770`; colour floats in `0x140b33f90` |
+| `0x140b2b5c0` | drag start (area/street) from `0x140b34670` type 1/3 button 0 | not used yet | callers of `0x140b2b5c0` |
+| `0x140ad4bc0` | end-of-ghost-tick cursor slot commit | not used yet | end of `0x140b2e770` |
+
+**Old notes:** Job 123 section's addresses (`0x140b2c650`, `0x140b34890`, `0x140287bc0`, `0x14030bdb0`, `0x140287d20`, `0x140b2c8d7`, `0x140b34a90`, `0x140b2c190`, `0x140b2d460`, `0x140b2e770`, `0x140b33f20`, `0x140b30b00`, `0x140b33f90`, `0x140b2cd2d`) **confirmed 2026-12-29**; no wrong value found there. **UNKNOWN:** exact role/class names of tool factory cases 1, 2, 3; remaining branches of `0x140b34670` (vt 52, vt 18, cancel flags) and full action map of slot 1 `0x140b28b90` (job 171); `CAnnoMouseHandler` RTTI `0x1454cf9b8` (platform raw-input handler) not decoded; `0x140871f40`, `0x140872800`, `0x140872be0`, `0x140872270` not decoded; nothing run in the viewer. Scratch `job172` deleted.
 
