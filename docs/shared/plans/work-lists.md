@@ -33,6 +33,33 @@ to the owner of its crate or folder.
 `check.rs` and `usage.rs` belong to `main`: your module line, your `--check` branch and your switch ride in your commit as "Lines in
 others' files". The Python program `app/` is nobody's: it is not changed any more, only read.
 
+## R1, for every helper: proper Rust (user, 2026-12-30)
+
+Counted by main on 2026-12-30 on main 8107a01 (`cargo fmt --all -- --check`; `cargo clippy --workspace --all-targets --offline
+--keep-going -- -W clippy::correctness`; grep): 1,593 places not laid out by `rustfmt.toml`, 282 Clippy findings, about 1,770
+unsafe places of which 50 carry a `SAFETY:` line, about 2,340 `unwrap()`. The rule: AGENTS.md section 1, "Proper Rust, measured".
+Each owner, on its own files only, beside its other jobs, each step its own commit with nothing else in it:
+
+1. **Layout**: right after you took main in and before new work, `cargo fmt` on your files; say in the commit that it changes
+   no behaviour (the tests before and after). Not in the middle of a job that others wait for.
+2. **Clippy**: your crates and folders to nothing. Findings by crate: app 111 (desk 20), files 95, render 19, research 18,
+   sound 11, effects 8, binja 7, picture 3, export 3, crowd 3, bench 3, cloth 1. Real faults among them, first:
+   `binja/src/state.rs:130`, `view.rs:12` and `:13` (public functions read through a raw pointer and are not `unsafe fn`; checks);
+   `files/src/extract/island_xml.rs:346` (a test's `map(..unwrap()).count()` never runs the `unwrap`, so the test checks no
+   number; files); six typed approximations of constants in tests (`sound/src/side.rs:319`, `:371`, `effects/src/plan_lines.rs:106`,
+   `files/src/finished_sky_117.rs:221`, `files/src/plans.rs:345`: use `std::f32::consts`); `render/src/reach.rs:269` and `:363`
+   (a fold that starts from an empty range: write it as a pair of numbers; drawing).
+3. **Unsafe explained**: a `// SAFETY:` line above each block, most dangerous first: what crosses threads, what takes a length
+   or pointer from a file of the game. By crate: app 570 (11 explained), render 485 (0), picture 151 (0), crowd 150 (1),
+   binja 146 (0), effects 68 (0), research 63 (4), files 42 (1), screen 32 (14), cloth 23 (0), export 11 (6), sound 9 (8),
+   bench 9 (5), binja-host 7 (0), bridge 6 (0). Where many blocks only call the graphics card, put them behind one safe function
+   with one explanation (the Book 20.1: a safe abstraction) instead of a comment on each.
+4. **`unwrap()` where bad input is expected**: readers of game and mod files return the error (files 1,044, app 743, sound 88,
+   research 86, export 80; most of them in tests, which stay).
+
+`checks` counts the four numbers at every version and writes them into `docs/shared/fixes/performance.md`'s neighbour
+`docs/shared/rules/` is not for this: the numbers go into the commit of the version's gate.
+
 ## How a job is done
 
 1. Read the job: its goal and what the user sees then, your files, what is NOT part of it, the leads, the check.
