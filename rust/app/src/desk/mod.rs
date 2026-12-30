@@ -320,7 +320,7 @@ enum News {
     /// What is done of the object that is read, and how far along that is, 0 to 1.
     Step(String, f64),
     /// That file is in the picture now, and whether something of it moves; or why it is not.
-    Shown(String, Result<(Plays, bool), String>),
+    Shown(String, Box<Result<(Plays, bool), String>>),
     /// What the game says of that file.
     Facts(String, Box<about::Told>),
     /// Whether the game ships it with its fields and modules.
@@ -754,7 +754,7 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
             let _ = tell.send(Told::Shows(Box::new(model)));
             plays
         });
-        reporter.tell(News::Shown(file, read));
+        reporter.tell(News::Shown(file, Box::new(read)));
     }
 }
 
@@ -2131,7 +2131,7 @@ impl State {
                 self.part_or_owner(own).filter(|_| self.has_text.get().is_none())
             };
             let (at, seen) = ((wide, top), (in_3d, still));
-            top = bars::object(parts, look, at, name, is_open, only, text, seen, of);
+            top = bars::object(parts, look, at, name, (is_open, only), (text, seen), of);
             let saves = parts.iter_mut().rev();
             let saves = saves.filter(|own| own.does == Some(Does::Extract(Act::Object)));
             for own in saves.take(1) {
@@ -3094,6 +3094,7 @@ impl State {
                     }
                 }
                 News::Shown(file, read) => {
+                    let read = *read;
                     self.step.take();
                     let mut has_lost = false;
                     let read = read.map(|(mut plays, moves)| {
@@ -4325,7 +4326,7 @@ impl State {
             Does::Sees(Sees::Runs(false))
                 if let Some(time) = clock::time(self.game_shown(), &now.wishes) =>
             {
-                return self.does(Does::Sees(Sees::Game(time)));
+                self.does(Does::Sees(Sees::Game(time)));
             }
             Does::Sees(own) => {
                 if own == Sees::Runs(true) {

@@ -98,10 +98,10 @@ fn western(own: u8) -> char {
 
 /// It is XML in which no tag stands in from the edge.
 fn needs_indent(text: &str) -> bool {
-    let mut lines = text.char_indices().take_while(|own| own.0 < LOOKED_AT);
+    let lines = text.char_indices().take_while(|own| own.0 < LOOKED_AT);
     let mut stands_in = false;
     let mut is_after_line = None; // whether only spaces came after a new line, and some
-    while let Some((_, own)) = lines.next() {
+    for (_, own) in lines {
         is_after_line = match (own, is_after_line) {
             ('\n', _) => Some(false),
             (' ' | '\t', Some(_)) => Some(true),

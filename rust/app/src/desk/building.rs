@@ -192,7 +192,7 @@ impl Book {
             (own, piece)
         };
         let all = all.into_iter().map(piece).collect();
-        Town::new(shelf.which(), (self.placement.clone(), self.starts), all)
+        Town::new(shelf.which(), (self.placement, self.starts), all)
     }
 }
 

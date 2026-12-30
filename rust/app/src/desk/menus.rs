@@ -570,7 +570,7 @@ pub fn object(
         Line::new("Copy path", "", Does::CopyPath),
     ]);
     if let Some(own) = archive {
-        lines.push(Line::new(&format!("Copy archive name ({own})"), "", Does::CopyArchive));
+        lines.push(Line::new(format!("Copy archive name ({own})"), "", Does::CopyArchive));
     }
     lines
 }
@@ -586,7 +586,7 @@ pub fn text(link: Option<&str>, has_marked: bool) -> Vec<Line> {
     let mut lines = Vec::new();
     if let Some(link) = link {
         let name = link.rsplit('/').next().unwrap_or(link);
-        lines.push(Line::new(&format!("Open {name}"), "", Does::OpenLink));
+        lines.push(Line::new(format!("Open {name}"), "", Does::OpenLink));
         lines.push(Line::new("Copy its path", "", Does::CopyLink));
         lines.push(Line::Rule);
     }

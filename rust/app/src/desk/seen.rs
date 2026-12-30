@@ -51,7 +51,8 @@ fn pixels(window: Pointer, [wide, high]: [i32; 2]) -> Option<Vec<u8>> {
         GdiFlush();
         let many = wide as usize * high as usize * 4;
         let all = std::slice::from_raw_parts(bits.cast::<u8>(), many);
-        let found = all.chunks_exact(4).flat_map(|own| [own[2], own[1], own[0]]).collect();
+        let found =
+            all.as_chunks::<4>().0.iter().flat_map(|own| [own[2], own[1], own[0]]).collect();
         SelectObject(device, before);
         DeleteObject(picture);
         DeleteDC(device);

@@ -93,13 +93,19 @@ pub fn run(
         impl Fn(Timed),
     ),
 ) -> Result<String, String> {
-    let (mut waits, mut wishes) = (VSync::default(), Wishes::default());
     let mut next = Wanted::Model(Box::new(model));
     let mut later = Vec::new();
     let mut wanted = crate::told("--show").next();
-    let (mut seen, mut kept, mut speed) = (None, Kept::NOTHING, None);
-    let mut slice = SliceTool::default();
-    let (mut surprises, mut plot) = (Surprises::default(), None);
+    let mut lasting = Lasting {
+        waits: VSync::default(),
+        wishes: Wishes::default(),
+        seen: None,
+        kept: Kept::NOTHING,
+        speed: None,
+        slice: SliceTool::default(),
+        surprises: Surprises::default(),
+        plot: None,
+    };
     loop {
         let is_own = next.is_own();
         match shows(
@@ -107,16 +113,7 @@ pub fn run(
             (told, &mut later),
             next,
             wanted.take(),
-            (
-                &mut waits,
-                &mut wishes,
-                &mut seen,
-                &mut kept,
-                &mut speed,
-                &mut slice,
-                &mut surprises,
-                &mut plot,
-            ),
+            &mut lasting,
             (&says, &measured, &picked, &opened, &timed),
         ) {
             Ok(Some(own)) => next = own,
@@ -131,6 +128,18 @@ pub fn run(
     }
 }
 
+/// What goes on from one object to the next, though each is drawn with a context of its own.
+struct Lasting {
+    waits: VSync,
+    wishes: Wishes,
+    seen: Option<Before>,
+    kept: Kept,
+    speed: Option<Speed>,
+    slice: SliceTool,
+    surprises: Surprises,
+    plot: Option<Plot>,
+}
+
 /// Draws that *model* until another one is to be seen, which it gives back; None: the window is
 /// to be closed. Each has a context of the card for itself, so that nothing of the one before stays on it. *later*: the
 /// orders that came for this one while it was made.
@@ -139,16 +148,7 @@ fn shows(
     (told, later): (&Receiver<Told>, &mut Vec<Told>),
     next: Wanted,
     show: Option<String>,
-    (waits, wishes, seen, kept, speed, slice, surprises, plot): (
-        &mut VSync,
-        &mut Wishes,
-        &mut Option<Before>,
-        &mut Kept,
-        &mut Option<Speed>,
-        &mut SliceTool,
-        &mut Surprises,
-        &mut Option<Plot>,
-    ),
+    lasting: &mut Lasting,
     (says, measured, picked, opened, timed): (
         &impl Fn(String),
         &impl Fn([String; 2]),
@@ -157,6 +157,7 @@ fn shows(
         &impl Fn(Timed),
     ),
 ) -> Result<Option<Wanted>, String> {
+    let Lasting { waits, wishes, seen, kept, speed, slice, surprises, plot } = lasting;
     let clicked = seen.as_ref().and_then(|own| own.marks.clicked.as_ref());
     let Ready { card, mut scene, about } = next.ready(place, clicked)?;
     let About { is_own, is_same, is_wider, playing, loops, .. } = about;

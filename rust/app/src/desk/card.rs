@@ -360,7 +360,7 @@ pub fn plain(summary: &str) -> Option<&str> {
 /// What stands there, and how far it goes across and down.
 fn told(letters: &Letters, own: &Shown, smalls: &Smalls, less: Less) -> (Vec<Spot>, [i32; 2]) {
     let none = |_: &str, _: i32| None;
-    let smalls = Some(smalls).filter(|_| !less.is_brief);
+    let smalls = (!less.is_brief).then_some(smalls);
     let mut left = less.groups;
     let mut rows = Rows::new(letters, &none, less);
     rows.text(&own.title, Font::Bold, true);

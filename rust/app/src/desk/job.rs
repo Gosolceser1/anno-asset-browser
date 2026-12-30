@@ -268,7 +268,7 @@ impl Jobs {
         if let Some(now) = &*self.now.borrow()
             && !now.stop.load(Ordering::Relaxed)
         {
-            self.share.set((own.all > 0).then(|| own.done as f32 / own.all as f32));
+            self.share.set((own.all > 0).then_some(own.done as f32 / own.all as f32));
             *self.text.borrow_mut() = report::progress(&now.name, (own, what), now.since.elapsed());
         }
     }

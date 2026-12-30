@@ -210,13 +210,15 @@ pub fn object(
     (letters, theme): (&Letters, &Theme),
     (wide, top): (i32, i32),
     (name, file, icon): (&str, &str, Option<Rc<Icon>>),
-    (is_listed, has_info, has_images): (bool, bool, bool),
-    only_images: bool, // what "Extract" saves
+    // The last one: what "Extract" saves.
+    ((is_listed, has_info, has_images), only_images): ((bool, bool, bool), bool),
     // The text of it that is on show, and whether it has nothing else.
-    (text, is_only_text): (Option<What>, bool),
     // Whether it has effects and no model, None: it has neither, and "3D" is left out as in the
     // Python window; whether the picture that Blender made of it is on show, None: there is none.
-    (plays_only_effects, still): (Option<bool>, Option<bool>),
+    ((text, is_only_text), (plays_only_effects, still)): (
+        (Option<What>, bool),
+        (Option<bool>, Option<bool>),
+    ),
     // The one model on show, or the object that a lone model belongs to.
     of: Option<(Kind, String, Option<Does>)>,
 ) -> i32 {

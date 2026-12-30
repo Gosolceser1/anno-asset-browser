@@ -307,7 +307,7 @@ impl Fields {
             SendMessageW(window, SELECT, end as usize, end as isize);
         }
         // The field with colours counts another way: where that is it knows itself.
-        let messages = Some(Rich(window)).filter(|_| field == Field::Messages);
+        let messages = (field == Field::Messages).then_some(Rich(window));
         let at = messages.as_ref().map_or(0, |own| own.selected()[0]);
         unsafe { SendMessageW(window, REPLACE, 0, text.as_ptr() as isize) };
         let Some(own) = messages else { return };

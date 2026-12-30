@@ -86,7 +86,7 @@ pub fn lines(
 }
 
 fn told(all: &Census, flat: BTreeMap<String, usize>) -> Vec<String> {
-    let mut lines = vec![format!("Triangles: {}", thousands(all.triangles as usize))];
+    let mut lines = vec![format!("Triangles: {}", thousands(all.triangles))];
     if all.without_normals > 0 {
         lines.push(format!("  {} without normals: they look blocky", all.without_normals));
     }

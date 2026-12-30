@@ -869,7 +869,7 @@ impl Fields {
             wide == deep
         });
         let quarters = (eighths(own.turn) / 2) as u8;
-        let draw = |many: u32| self.dice.roll() as u32 % many.max(1);
+        let draw = |many: u32| self.dice.roll() % many.max(1);
         let to = kind.built.joins(sides, own.variation, quarters, is_square, draw);
         if let Some((look, quarters)) = to.filter(|own| kind.looks.get(own.0) == Some(&true)) {
             let own = &mut self.laid[at];
