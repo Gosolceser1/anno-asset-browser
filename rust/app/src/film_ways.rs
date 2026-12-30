@@ -441,7 +441,10 @@ pub fn told(scene: &mut Scene, walls: Vec<[Way; 3]>) -> Result<String, String> {
         object.corners.first().copied().unwrap_or_default(),
         object.corners.last().copied().unwrap_or_default(),
     )];
-    for name in show::names_of(scene.which()) {
+    // --show <name>: only that one.
+    let wanted = crate::told("--show").next();
+    let is_wanted = |own: &str| wanted.as_ref().is_none_or(|wanted| wanted == own);
+    for name in show::names_of(scene.which()).filter(|own| is_wanted(own)) {
         if !scene.plays(name, 0.0) {
             return Err(format!("the show {name} cannot be played"));
         }
@@ -450,7 +453,7 @@ pub fn told(scene: &mut Scene, walls: Vec<[Way; 3]>) -> Result<String, String> {
         said.push(follows(scene, &object, name, &home)?);
     }
     // The camera's own shots, without a show: the Camera group of the Show menu.
-    for (number, (name, _)) in ALONE.iter().enumerate() {
+    for (number, (name, _)) in ALONE.iter().enumerate().filter(|own| is_wanted(own.1.0)) {
         if scene.films(number, 0.0) {
             said.push(follows(scene, &object, &format!("Camera, {name}"), &home)?);
         } else {

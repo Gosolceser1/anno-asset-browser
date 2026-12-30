@@ -196,6 +196,8 @@ pub struct Scene {
     last: Option<f64>,
     /// What moves for itself stands still.
     rests: bool,
+    /// The carts that the film camera can go with.
+    tour: Option<anno_effects::chain_ride::Ride>,
     /// The ground that the building takes.
     plot: Vec<Outline>,
     /// The ground that it works on.
@@ -381,6 +383,7 @@ impl Scene {
         }
         stuff.iter_mut().for_each(|own| own.heap_of(&pieces));
         let plot = std::mem::take(&mut model.plot);
+        let tour = model.tour.take();
         let area = std::mem::take(&mut model.area);
         let of_grid = model.grid.take();
         let mut grid = of_grid.as_ref().and_then(|own| laid_grid::laid(own, &plot, model.reach));
@@ -474,6 +477,7 @@ impl Scene {
             lived,
             last: None,
             rests: false,
+            tour,
             plot,
             area,
             grid,
@@ -696,6 +700,7 @@ impl Scene {
         });
         noises::tells(heard, |_| None);
         self.films = self.film.plays();
+        self.film.lives(self.lived);
         let moves = self.film.step(&mut eye, flight, now)
             || self.build_up.is_some()
             || is_planned

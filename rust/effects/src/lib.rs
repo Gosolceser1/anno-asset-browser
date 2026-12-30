@@ -6,6 +6,7 @@ pub mod barrage;
 pub mod billows;
 pub mod breaks;
 pub mod cells;
+pub mod chain_ride;
 pub mod chips;
 pub mod chunks;
 pub mod clock;

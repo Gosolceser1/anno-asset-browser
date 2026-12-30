@@ -201,6 +201,7 @@ pub mod volume_rules;
 mod war_flag_1800;
 pub mod water;
 pub mod water_shader;
+pub mod way_times;
 pub mod which;
 pub mod whole_object_117;
 pub mod whole_object_1800;

@@ -7,14 +7,17 @@
 //! begin at the same moment, and how long a cart of Anno 117 stands, whose files say no such time.
 use std::collections::HashMap;
 
+use anno_effects::chain_ride::{Ride, Stop};
 use anno_files::carts::{Cart, Look, To};
 use anno_files::cfg::{Node, Place};
 use anno_files::game::Game;
 use anno_files::people::{Actor, Step, Timeline};
 use anno_files::sequence::Sequences;
+use anno_files::way_times::WayTimes;
 use anno_files::whole_chain::Chains;
 
 use crate::cast;
+use crate::chain_tour::{self, Run};
 use crate::chain_ways::driven;
 use crate::dice::Dice;
 
@@ -27,6 +30,9 @@ pub struct Trip {
     /// The number of the building that sends it.
     pub maker: i64,
     pub ways: Vec<Vec<[f64; 2]>>,
+    /// Its place in the list of the buildings, and that of who takes the good, for each way.
+    pub from: usize,
+    pub to: Vec<usize>,
 }
 
 /// The carts, where they are put, and what is to be said of them.
@@ -34,6 +40,8 @@ pub struct Trip {
 pub struct Carts {
     pub goes: Vec<(Actor, Place)>,
     pub said: Vec<String>,
+    /// The way of the film camera with them.
+    pub ride: Option<Ride>,
 }
 
 /// What a cart plays: standing empty, going empty, standing with a load, going with one.
@@ -70,22 +78,34 @@ fn in_game([x, z]: [f64; 2]) -> [f64; 3] {
     [-x, 0.0, z]
 }
 
-/// What the cart does from the first loading to the next one, and where each step begins.
+fn far(one: [f64; 2], other: [f64; 2]) -> f64 {
+    (one[0] - other[0]).hypot(one[1] - other[1])
+}
+
+/// What the cart does from the first loading to the next one, and where each step begins. *seconds*:
+/// how long it takes for so many tiles.
 fn round(
     ways: &[Vec<[f64; 2]>],
-    speed: f64,
+    seconds: impl Fn(f64) -> f64,
     [loads, unloads]: [f64; 2],
     [stands, goes, stands_full, goes_full]: Plays,
-) -> Vec<([f64; 3], Step)> {
+) -> Round {
     let mut found = Vec::new();
     for way in ways {
         let (there, mut back) = (driven(way), way.clone());
         back.reverse();
         let back = driven(&back);
+        // The game counts the tiles of the road from the first one to the last.
+        let steps = way[1..]
+            .windows(2)
+            .map(|own| (own[1][0] - own[0][0]).abs() + (own[1][1] - own[0][1]).abs());
+        let takes = seconds(steps.sum::<f64>().round());
         for (way, seconds, stands, goes) in
             [(&there, loads, stands, goes_full), (&back, unloads, stands_full, goes)]
         {
             let Some(&first) = way.first() else { continue };
+            // As in the game the time of the whole way says how fast one goes.
+            let speed = way.windows(2).map(|own| far(own[0], own[1])).sum::<f64>() / takes;
             found.push((in_game(first), Step::Stands { seconds, sequence: stands }));
             found.extend(way.windows(2).map(|own| {
                 let to = in_game(own[1]);
@@ -96,19 +116,63 @@ fn round(
     found
 }
 
-/// The same round from another moment on: cart *number* of so *many*.
-fn begun(mut round: Vec<([f64; 3], Step)>, number: usize, many: usize) -> Option<Timeline> {
-    let long = |own: &([f64; 3], Step)| match own.1 {
+type Round = Vec<([f64; 3], Step)>;
+
+/// The seconds that a step takes.
+fn long(own: &([f64; 3], Step)) -> f64 {
+    match own.1 {
         Step::Stands { seconds, .. } => seconds,
         Step::Goes { to, speed, .. } => (to[0] - own.0[0]).hypot(to[2] - own.0[2]) / speed,
-    };
-    let all: f64 = round.iter().map(long).sum();
-    let (from, mut gone) = (all * number as f64 / many.max(1) as f64, 0.0);
-    let first = round.iter().position(|own| {
-        gone += long(own);
-        gone > from
-    });
-    round.rotate_left(first.unwrap_or(0));
+    }
+}
+
+/// The ways of that *cart* with its load, by the seconds since its *round* begins.
+fn runs(cart: usize, trip: &Trip, round: &Round) -> Vec<Run> {
+    let (mut found, mut now, mut at) = (Vec::new(), 0.0, 0);
+    for (way, to) in trip.ways.iter().zip(&trip.to) {
+        let mut marks = Vec::new();
+        // It stands, goes there, stands and goes back: `round`.
+        let there = driven(way);
+        for own in &round[at..at + 2 * there.len()] {
+            if marks.len() < there.len() && matches!(own.1, Step::Goes { .. }) {
+                if marks.is_empty() {
+                    marks.push((now, there[0]));
+                }
+                marks.push((now + long(own), there[marks.len()]));
+            }
+            now += long(own);
+        }
+        at += 2 * there.len();
+        found.push(Run { cart, from: trip.from, to: *to, marks });
+    }
+    found
+}
+
+/// The same round from another moment on: so many seconds after its beginning.
+fn begun(mut round: Round, from: f64) -> Option<Timeline> {
+    let (mut gone, mut first) = (0.0, 0);
+    while first + 1 < round.len() && gone + long(&round[first]) <= from {
+        gone += long(&round[first]);
+        first += 1;
+    }
+    round.rotate_left(first);
+    // What is left of this step comes first, and what is gone of it at the end.
+    let (at, step) = *round.first()?;
+    let done = from - gone;
+    if done > 0.0 {
+        match step {
+            Step::Stands { seconds, sequence } => {
+                round[0].1 = Step::Stands { seconds: seconds - done, sequence };
+                round.push((at, Step::Stands { seconds: done, sequence }));
+            }
+            Step::Goes { to, speed, sequence } => {
+                let share = done * speed / far([at[0], at[2]], [to[0], to[2]]);
+                let here = std::array::from_fn(|axis| at[axis] + (to[axis] - at[axis]) * share);
+                round[0].0 = here;
+                round.push((at, Step::Goes { to: here, speed, sequence }));
+            }
+        }
+    }
     let start = round.first()?.0;
     let steps: Vec<Step> = round.into_iter().map(|own| own.1).collect();
     // Whoever stands at first looks where it goes then.
@@ -120,17 +184,38 @@ fn begun(mut round: Vec<([f64; 3], Step)>, number: usize, many: usize) -> Option
     Timeline::of_steps(start, yaw, &steps)
 }
 
-/// The carts of all these *trips* of the *chains* in the region with that `RegionID`.
-pub fn of(game: &Game, chains: &Chains, region: &str, trips: &[Trip]) -> Carts {
+/// A cart that was chosen for a *trip*.
+struct Sent<'a> {
+    trip: &'a Trip,
+    look: &'a Look,
+    speed: f64,
+    stands: [f64; 2],
+}
+
+impl Sent<'_> {
+    fn round(&self, times: &WayTimes, plays: Plays) -> Round {
+        round(&self.trip.ways, |own| times.seconds(own, self.speed), self.stands, plays)
+    }
+}
+
+/// The carts of all these *trips* of the *chains* in the region with that `RegionID`. *stops*: all
+/// buildings, for the film camera.
+pub fn of(game: &Game, chains: &Chains, region: &str, trips: &[Trip], stops: &[Stop]) -> Carts {
     let mut found = Carts::default();
     let (Some(numbers), Some(size)) = (chains.carts.sequences(), chains.carts.size()) else {
         found.said.extend(chains.carts.lost.iter().map(|own| format!("NOT DRAWN: carts: {own}")));
         return found;
     };
-    let mounts = cast::mounts(game);
+    let times = match WayTimes::read(game) {
+        Ok(own) => own,
+        Err(why) => {
+            found.said.push(format!("NOT DRAWN: carts: {why}"));
+            return found;
+        }
+    };
     let mut dice: HashMap<i64, Dice> = HashMap::new();
-    let mut ours = false;
-    for (number, trip) in trips.iter().enumerate() {
+    let (mut ours, mut sent) = (false, Vec::new());
+    for trip in trips {
         let missing = |why: &str| format!("NOT DRAWN: the cart of building {}: {why}", trip.maker);
         let Some(Cart { own, speed, waits, looks, .. }) =
             chains.carts.of(trip.maker, region, To::Consumer, false)
@@ -148,17 +233,34 @@ pub fn of(game: &Game, chains: &Chains, region: &str, trips: &[Trip]) -> Carts {
             continue;
         };
         ours |= waits.is_none();
+        sent.push(Sent { trip, look, speed, stands: waits.unwrap_or(STANDS) });
+    }
+    let rounds: Vec<Round> = sent.iter().map(|own| own.round(&times, [None; 4])).collect();
+    let runs: Vec<Run> = sent
+        .iter()
+        .zip(&rounds)
+        .enumerate()
+        .flat_map(|(at, own)| runs(at, own.0.trip, own.1))
+        .collect();
+    let (ride, begins) = chain_tour::of(stops, &runs).unzip();
+    let begins = begins.unwrap_or_default();
+    let mounts = cast::mounts(game);
+    for (number, own) in sent.iter().enumerate() {
+        let all: f64 = rounds[number].iter().map(long).sum();
+        // No two begin alike, but those with which the camera goes wait for each other.
+        let spread = all * number as f64 / sent.len() as f64;
+        let from = begins.get(&number).map_or(spread, |own| (-own).rem_euclid(all));
         let goes = |cfg: &str| {
-            let plays = plays(cfg, numbers, game);
-            let round = round(&trip.ways, speed, waits.unwrap_or(STANDS), plays);
-            begun(round, number, trips.len()).map(|own| own.sized(size))
+            let round = own.round(&times, plays(cfg, numbers, game));
+            begun(round, from).map(|own| own.sized(size))
         };
-        let Some(timeline) = goes(&look.file) else {
-            found.said.push(missing("it has no way"));
+        let file = &own.look.file;
+        let Some(timeline) = goes(file) else {
+            found.said.push(format!("NOT DRAWN: {file}: it has no way"));
             continue;
         };
         if let Some(mounts) = &mounts {
-            let pulled = mounts.pulled(&look.file, game);
+            let pulled = mounts.pulled(file, game);
             found.said.extend(pulled.notes.iter().map(|own| format!("NOT DRAWN: {own}")));
             for own in pulled.all {
                 let [x, _, z] = own.place.position.map(|own| own * size);
@@ -167,10 +269,11 @@ pub fn of(game: &Game, chains: &Chains, region: &str, trips: &[Trip]) -> Carts {
                 found.goes.push((Actor::going(own.cfg, behind), Place::default()));
             }
         }
-        found.goes.push((Actor::going(look.file.clone(), timeline), Place::default()));
+        found.goes.push((Actor::going(file.clone(), timeline), Place::default()));
     }
+    found.ride = ride;
     let many = trips.len();
-    let how = "as fast as the game says for a way without a road's factor";
+    let how = "as long on their way as the game says for its first road";
     found.said.insert(0, format!("{many} makers send a cart, {how}"));
     if ours {
         let [loads, unloads] = STANDS;
@@ -210,7 +313,7 @@ mod tests {
     #[test]
     fn a_cart_brings_the_good_and_comes_back_empty() {
         let way = vec![[0.0, 0.0], [0.0, 1.5], [6.0, 1.5], [6.0, 0.0]];
-        let round = round(&[way], 2.0, [20.0, 10.0], fitting(NUMBERS, &NUMBERS));
+        let round = round(&[way], |own| own / 2.0, [20.0, 10.0], fitting(NUMBERS, &NUMBERS));
         let (mut stands, mut last) = (Vec::new(), None);
         for (from, step) in &round {
             assert!(last.is_none_or(|own| own == *from), "it goes on where it was");
@@ -231,11 +334,20 @@ mod tests {
     }
 
     #[test]
-    fn two_carts_do_not_begin_at_the_same_moment() {
+    fn a_round_can_begin_at_any_moment() {
         let way = vec![[0.0, 0.0], [0.0, 1.5], [6.0, 1.5], [6.0, 0.0]];
-        let round = round(&[way], 2.0, [1.0, 1.0], fitting(NUMBERS, &NUMBERS));
-        let own = |number| begun(round.clone(), number, 2).unwrap().start().position;
-        assert_ne!(own(0), own(1));
-        assert!(begun(Vec::new(), 0, 1).is_none());
+        let round = round(&[way], |own| own / 2.0, [1.0, 1.0], fitting(NUMBERS, &NUMBERS));
+        let all: f64 = round.iter().map(long).sum();
+        let whole = begun(round.clone(), 0.0).unwrap();
+        for from in [0.0, 0.4, 1.0, 2.7, 4.1, all - 0.01] {
+            let own = begun(round.clone(), from).unwrap();
+            for step in 0..40 {
+                let now = f64::from(step) * all / 40.0;
+                let ([x, _, z], [a, _, b]) =
+                    (own.place(now).position, whole.place(now + from).position);
+                assert!(far([x, z], [a, b]) < 0.03, "{from} {now}");
+            }
+        }
+        assert!(begun(Vec::new(), 0.0).is_none());
     }
 }

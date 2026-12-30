@@ -131,6 +131,8 @@ pub struct Model {
     pub folder: Option<PathBuf>,
     /// The ground that it takes, for the grid.
     pub plot: Vec<Outline>,
+    /// The carts of a production chain that the film camera can go with.
+    pub tour: Option<anno_effects::chain_ride::Ride>,
     /// The ground that it works on, for the grid; empty: none, or nobody asked for it (`areas`).
     pub area: ground::Area,
     /// Its radius in tiles, as the asset says it.
@@ -564,6 +566,7 @@ impl Model {
             which: Some(game.which),
             folder: Some(game.folder.clone()),
             plot: Vec::new(),
+            tour: None,
             area: ground::Area::default(),
             reach: None,
             grid: None,

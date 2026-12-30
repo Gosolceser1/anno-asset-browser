@@ -438,6 +438,14 @@ fn at_second(scene: &mut Scene, from: f64) -> Result<(), String> {
         return scene.step(from).and_then(|_| scene.step(from + second)).map(|_| ());
     };
     let second = words.next().and_then(|word| word.parse().ok()).unwrap_or(0.0);
+    // A shot of the camera itself: it has to fly there.
+    if let Some(number) = ALONE.iter().position(|own| own.0 == name) {
+        let flies = scene.films(number, from);
+        for step in 0..=(second * PACE).ceil() as i64 {
+            scene.step(from + step as f64 / PACE)?;
+        }
+        return if flies { Ok(()) } else { Err(format!("\"{name}\" cannot be flown here")) };
+    }
     if !scene.plays(&name, from) {
         return Err(format!("there is no show \"{name}\""));
     }

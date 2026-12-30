@@ -649,6 +649,14 @@ struct Played {
 }
 
 impl Member {
+    /// The time that its gates go by. The clock of somebody who plays several sequences knows which
+    /// one is on, so it wants the *whole* time since the first; any other the time of what plays
+    /// now, *local*.
+    fn of_gates(&self, whole: f64, local: f64) -> f64 {
+        let knows = |own: &Gate| own.clocks.iter().any(|clock| clock.script.is_some());
+        if self.gates.iter().any(knows) { whole } else { local }
+    }
+
     /// The clips of what it plays.
     fn layers<'a>(&'a self, plays: &[fades::Layer]) -> Vec<Layer<'a>> {
         let mut found = Vec::new();
@@ -970,7 +978,8 @@ impl Figure {
             }
             let is_day_part = |own| hour.shows(own);
             let own = &self.members[number];
-            let seconds = self.plays(own, seconds(own.root))[0].1;
+            let seconds = seconds(own.root);
+            let seconds = own.of_gates(seconds, self.plays(own, seconds)[0].1);
             let own = &mut self.members[number];
             let shown = gate::through(&own.gates, &mut own.runs, seconds, now, is_day_part);
             own.shown = Some(shown);
@@ -1810,11 +1819,11 @@ impl Figure {
     /// What it does at that second.
     fn played(&self, own: &Member, seconds: f64, hides: bool) -> Played {
         let plays = self.plays(own, seconds);
-        let seconds = plays[0].1;
+        let (seconds, of_gates) = (plays[0].1, own.of_gates(seconds, plays[0].1));
         let hour = self.hour.unwrap_or(Hour::plain(false));
         let is_day_part = |own| hour.shows(own);
         let shown = own.shown.unwrap_or_else(|| {
-            gate::through(&own.gates, &mut Vec::new(), seconds, 0.0, is_day_part)
+            gate::through(&own.gates, &mut Vec::new(), of_gates, 0.0, is_day_part)
         });
         let is_used = own.is_used(plays[0].0, seconds);
         let is_shut = hides && (!is_used || shown.color[3] <= 0.0 || shown.scale <= 0.0);
@@ -2071,6 +2080,66 @@ mod tests {
         // The horse has no joints here, so the rider has no place; but it comes to an end.
         assert!(figure.hung_at(3, 1.0).is_none());
         assert!(figure.hung_at(0, 1.0).is_none());
+    }
+
+    /// What lies on a cart is there soon after it sets off with a load, and gone soon after it
+    /// sets off without one: 2 s in the files of both carts.
+    #[test]
+    #[ignore = "reads the installed games of ANNO_GAMES"]
+    fn a_load_comes_and_goes_with_the_sequence() {
+        use anno_files::cfg::Place;
+        use anno_files::parts::walkers;
+        use anno_files::people::{Actor, Step, Timeline};
+        let games = std::env::var("ANNO_GAMES").expect("ANNO_GAMES");
+        let carts = [
+            "data/graphics/vehicle/economy_market_horse_carriage_01/\
+             economy_market_horse_carriage_01.cfg",
+            "data/base/graphics/roman/units/vehicles/roman_economy_market_cart_01/\
+             economy_market_cart_02.cfg",
+        ];
+        for (game, cfg) in games.split(';').zip(carts) {
+            let game = Game::open(std::path::Path::new(game)).unwrap();
+            let cfg = cfg.to_owned();
+            let carts = anno_files::whole_chain::Chains::read(&game).unwrap().carts;
+            let [empty, returns, full, brings] = carts.sequences().unwrap();
+            let goes = |to, sequence| Step::Goes { to, speed: 1.0, sequence: Some(sequence) };
+            let stands = |sequence| Step::Stands { seconds: 10.0, sequence: Some(sequence) };
+            let there = [20.0, 0.0, 0.0];
+            let steps = [stands(empty), goes(there, brings), stands(full), goes([0.0; 3], returns)];
+            let way = Timeline::of_steps([0.0; 3], 0.0, &steps).unwrap();
+            let all = [(Actor::going(cfg.clone(), way), Place::default())];
+            let wish = Wish { play: Play::default(), variant: 0, ground: 0.0, random: &|| 0 };
+            let found = walkers(&all, &wish, &game);
+            let mut reads = Reads::new(&game).unwrap();
+            let mut mesh = |name: &str| rdm::read(&game.bytes(name).ok()?, false).ok().map(Rc::new);
+            let mut own =
+                Figure::of_parts(&mut reads, &cfg, &found, &mut mesh, &|_| None, |_, _| true);
+            let waits: Vec<usize> =
+                (0..own.members.len()).filter(|at| !own.members[*at].gates.is_empty()).collect();
+            assert!(!waits.is_empty(), "{cfg}: nothing waits for a load");
+            // Which parts are there, empty and with a load: an empty cart can be one of them.
+            let mut looks: [Option<Vec<f64>>; 2] = [None, None];
+            // Twice round: 10 s empty, 20 s with a load, 10 s standing with it, 20 s empty.
+            for tick in 0..1200 {
+                let now = f64::from(tick) * 0.1;
+                own.comes(now, |_| now);
+                let at = now % 60.0;
+                let is_loaded = (10.0..40.0).contains(&at);
+                // While it changes it may be half there.
+                if [10.0, 40.0].iter().any(|own| (0.0..2.2).contains(&(at - own))) {
+                    continue;
+                }
+                let alpha = |at: &usize| own.members[*at].shown.unwrap().color[3];
+                let there: Vec<f64> = waits.iter().map(alpha).collect();
+                assert!(there.iter().all(|own| [0.0, 1.0].contains(own)), "{cfg}: {there:?}");
+                let first = looks[usize::from(is_loaded)].get_or_insert(there.clone());
+                assert_eq!(there, *first, "{cfg} at {now:.1} s");
+            }
+            println!("{cfg}: empty {:?}, with a load {:?}", looks[0], looks[1]);
+            let comes = |own: &(&f64, &f64)| own.1 > own.0;
+            let [empty, full] = looks.map(Option::unwrap);
+            assert!(empty.iter().zip(&full).any(|own| comes(&own)), "{cfg}: no load");
+        }
     }
 
     /// The people of the theatre of Anno 117 do not all go at once, but each at a distance of

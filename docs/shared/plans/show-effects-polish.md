@@ -1261,7 +1261,7 @@ file (`.fc`) work in its yard. Those who go out to the trees are no part of the 
 - Built, not switched on yet: who goes out (`files/src/woodcutters.rs`: 19 buildings of Anno 1800, 9 of Anno 117) and their walks (`app/src/woodcutters.rs`). It waits for drawing's trees that fall
   (D16), whose `Round` says when each falls. Ours: they go straight and only round their own hut; 0.3 s to appear and to be gone.
 
-## A production chain as a scene and a show (S17, 2026-12-29: findings and plan; steps 1 to 3 built)
+## A production chain as a scene and a show (S17, 2026-12-29: findings and plan; steps 1 to 4 built)
 
 **What one will see.** One chooses a chain. Its buildings stand on the ground, each whole with its fields, as many of each as feed the next. The first ones work, a cart is loaded, drives to the next
 building and is unloaded, and the camera rides with it, from good to good, to the last building.
@@ -1313,13 +1313,24 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
    - Ours: the way along the streets (the shortest with few corners, on the right-hand lane, 0.35 of a tile from the middle, so that two that meet pass each other), one cart for each maker, that no two begin at the same moment, and that a cart of Anno 117 stands 4 s to
      be loaded and 4 s to be unloaded (its files have no such time). Where it is unloaded is ours too, until jobs 144 and 145 are answered: beside the building that takes the good, at the side of the
      street, as near to its gate as there is room; each cart has a place of its own there, as at first two stood in one another at the biscuit factory.
-   - Speed: `TransporterSpeed` with factor 1. No road lies there, so Anno 1800 has no `SpeedFactor` to take; in Anno 117 the factor is not decoded (job 143).
+   - Time on the way, as in the games: `seconds = (whole((C + 2) / TransporterSpeed * 1000) + 1000) / 1000`; `C` = tiles of road / the factor of that road; the way back takes as long. Read again on
+     2026-12-29: Anno 1800 0x140d4e9af..0x140d4e9ed (a factory makes its connection to who takes the good), Anno 117 0x14d2adfe0 with the 2 tiles handed over at 0x14371c054
+     (`files/src/way_times.rs` reads the 2, the 1000 and the 1000 there, by their instructions). The factor is that of a road that says none (1 in both games, properties.xml), for no road lies here.
+     So 20 tiles take 32.4 s, 0.62 tiles in a second and not 0.7. INFERRED: `C` in whole tiles from the first tile of road to the last; the games make whole twelfths (1800) or 64ths (117) of each tile.
    - Size: Anno 1800 draws all who go about between the buildings at `UnitScaleFactor` (0.5) of their models: the instruction at 0x140c0546d takes it when the drawn object is made, 0x140ee29eb
      makes the way to what a cart pulls shorter with it (both read 2026-12-29; `files/src/street_units.rs`). The people of a building have the same 0.5 in its `.fc`. Anno 117 has no such word: size 1.
    - Seen in 4K: horses and oxen go in front, wheels on the ground, carts loaded on the way out and empty on the way back, in both games.
    - NOT done: carts do not see each other, so one that drives can go through one that stands or crosses; no sound of the carts was looked at.
-4. **The show "From the first to the last".** The camera begins at the first building, goes with a cart, waits while the next one works, goes on with its cart. It is one of ours; `film_ways.rs` can follow
-   something that moves already.
+4. **The show "From the first to the last".** (Done, 2026-12-29: Show menu, Camera, *With the carts, from the first to the last*.) `effects/src/chain_ride.rs` (where the camera is),
+   `app/src/chain_tour.rs` (which carts), `film_camera.rs` (`tours`, `lives`). All of it is ours. The camera looks at the building of the first good, goes behind its cart 3.3 tiles back and 1.6 high, rises at
+   the building that takes the good, looks at it for 5 s, and goes on with the cart that leaves there, to the last building; then home to the user's view. It takes the way with the most steps, and of those the shortest.
+   - The carts on that way set off for each other: each 5 s after the one before has come. All others begin spread over their round. So when the ride begins, the clock of what lives in the picture goes to second 10,
+     and all carts and people leap once. Without this one waited 47 s at a building in the middle case, and 195 at the worst.
+   - It goes by the clock of the carts, so it stands still with them, and is slower or faster with View > Speed.
+   - Measured over all chains (108 of Anno 1800 and 128 of Anno 117 that have carts): each ride has as many steps as its chain; 23 to 193 s, 57 and 48 s in the middle; the camera's cart is where the drawn one is (0.05 tiles).
+   - Found on the way: carts drove with an empty bed, for the whole way in Anno 1800 and for its first 15 s in Anno 117. What waits for a state (`Gate`) of somebody who plays several sequences has a clock that
+     knows which one is on, and wants the time since the first; `figure.rs` gave it the time since the one that plays now. Mended in `Member::of_gates`, for everybody in both games who has such parts.
+   - Known: a cart that comes to a building where another one stands can go through it, as carts do not see each other (the games' neither).
 
 **Needed from others:**
 
@@ -1332,8 +1343,8 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
 **Not decoded, to be asked of DeepSeek when step 3 begins** (each game in its own exe; waiting file: `chain_scene.rs`):
 
 1. Which condition or sequence of a cart means loaded, and if the good chooses what lies on it. *Seen:* full carts there, empty ones back.
-2. The unit of `TransporterSpeed` and what a road's kind does to it. *Seen:* the cart's speed, its wheels and legs not sliding.
+2. The unit of `TransporterSpeed` and what a road's kind does to it. *Seen:* the cart's speed, its wheels and legs not sliding. (Answered, jobs 143 and 144 with the marks of `checks`: step 3, time on the way.)
 3. Who assigns consumers to a building (`AddConsumerAssignment`, 1800 `0x140d52f00`): by what distance, and how it shares out. *Seen:* which of two mills a farm delivers to.
-4. Where a cart starts and stops at a building. *Seen:* it comes to the gate and not to the wall.
+4. Where a cart starts and stops at a building. *Seen:* it comes to the gate and not to the wall. (Answered, jobs 144 and 145: on the tile beside the wall that costs least to reach. Ours stand on such a tile, each on its own.)
 
 **Order:** step 1 needs only `Farm`'s list and can begin at once, without waiting for DeepSeek; 2 comes with it; 3 waits for `files`; 4 for 3.

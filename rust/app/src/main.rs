@@ -36,6 +36,7 @@ mod carried;
 mod cast;
 mod chain_carts;
 mod chain_scene;
+mod chain_tour;
 mod chain_ways;
 mod check;
 mod choice;
