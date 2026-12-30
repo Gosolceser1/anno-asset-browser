@@ -92,30 +92,32 @@ impl LandRules {
         [green + r * cr, green - gb * cb - gr * cr, green + b * cb].map(|own| linear(own.max(0.0) * 2.0))
     }
 
-    /// How much of a material is there: from its shares *of* the texels around a place, which is so far (*x*, *z*, 0 to 1)
-    /// from texel 0 to texel 1.
-    pub fn coverage(&self, [x, z]: [f64; 2], of: impl Fn(i64, i64) -> f64) -> f64 {
-        let Some(a) = self.curve else {
-            let row = |z: i64| of(0, z) * (1.0 - x) + of(1, z) * x;
-            return row(0) * (1.0 - z) + row(1) * z;
+    /// How much each of the texels around a place counts, along x and along z: the place is so far (*x*, *z*, 0 to 1) from
+    /// texel 0 to texel 1. Of texels -1 to 2; Anno 1800 mixes only 0 and 1.
+    pub fn weights(&self, away: [f64; 2]) -> [[f64; 4]; 2] {
+        away.map(|away| {
+            let Some(a) = self.curve else { return [0.0, 1.0 - away, away, 0.0] };
+            [-1.0, 0.0, 1.0, 2.0].map(|texel| {
+                let own = (texel - away).abs();
+                let two = own * own;
+                let three = own * two;
+                match own {
+                    own if own <= 1.0 => (a + 2.0) * three - (a + 3.0) * two + 1.0,
+                    own if own < 2.0 => a * three - 5.0 * a * two + 8.0 * a * own - 4.0 * a,
+                    _ => 0.0,
+                }
+            })
+        })
+    }
+
+    /// How much of a material is there: its shares *of* the texels around, by their `weights`.
+    pub fn coverage(&self, [across, down]: &[[f64; 4]; 2], of: impl Fn(i64, i64) -> f64) -> f64 {
+        let row = |z: usize| -> f64 {
+            let all = across.iter().zip(-1..).filter(|own| *own.0 != 0.0);
+            all.map(|(own, x)| own * of(x, z as i64 - 1)).sum()
         };
-        let weight = |own: f64| {
-            let (own, two) = (own.abs(), own * own);
-            let three = own * two;
-            match own {
-                own if own <= 1.0 => (a + 2.0) * three - (a + 3.0) * two + 1.0,
-                own if own < 2.0 => a * three - 5.0 * a * two + 8.0 * a * own - 4.0 * a,
-                _ => 0.0,
-            }
-        };
-        let (mut sum, mut all) = (0.0, 0.0);
-        for down in -1..3 {
-            for across in -1..3 {
-                let own = weight(across as f64 - x) * weight(down as f64 - z);
-                (sum, all) = (sum + own * of(across, down), all + own);
-            }
-        }
-        sum / all
+        let sum: f64 = (0..4).filter(|z| down[*z] != 0.0).map(|z| down[z] * row(z)).sum();
+        sum / (across.iter().sum::<f64>() * down.iter().sum::<f64>())
     }
 
     /// BlendSplat, and BlendSplatSmooth of Anno 117.

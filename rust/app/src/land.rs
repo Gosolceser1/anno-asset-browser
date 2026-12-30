@@ -205,9 +205,9 @@ impl<'a> Baker<'a> {
         let mut own = Painted { color: [base; 3], ends: [1.0, 1.0], ..Painted::default() };
         let mix = |from: &mut f64, to: f64, share: f64| *from += (to - *from) * share;
         let there = self.land.may_be(place);
+        let weights = self.rules.weights(self.land.away(place));
         for Own { paint, pictures } in self.all.iter().filter(|own| there >> own.paint.number & 1 == 1) {
-            let (away, shares) = self.land.around(paint.number, place);
-            let coverage = self.rules.coverage(away, shares);
+            let coverage = self.rules.coverage(&weights, self.land.around(paint.number, place));
             if coverage < self.rules.least {
                 continue;
             }
@@ -276,7 +276,12 @@ fn baked(baker: &Baker, inside: &Inside, side: usize) -> [Vec<u8>; 2] {
             three.clear();
             return;
         }
-        let of = |row: i64| -> Vec<Painted> { (-1..=side as i64).map(|x| paints(x, row)).collect() };
+        // What nobody sees is not painted, but what lies beside a seen pixel is: its height gives the slope there.
+        let of = |row: i64| -> Vec<Painted> {
+            let seen = |x: i64| (-1..=1).any(|by| is_in(x + by, row) > 0.0 || is_in(x, row + by) > 0.0);
+            let one = |x: i64| if seen(x) { paints(x, row) } else { Painted::default() };
+            (-1..=side as i64).map(one).collect()
+        };
         // The row before, this one and the next: two of them are those of the row above.
         if three.is_empty() {
             three.extend([of(row as i64 - 1), of(row as i64)]);
