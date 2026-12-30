@@ -11,6 +11,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- In "Build on one ground" the building itself hangs on the mouse: in Anno 1800 as it always looks, in Anno 117 as the game's white blueprint.
+- A production chain shown on the ground is alive: from each maker a cart of the game drives along the streets with its goods to the building that needs them, is unloaded there and comes back empty. Horse carts in Anno 1800, ox carts and others in Anno 117.
+- Show > Camera > "With the carts, from the first to the last", for a production chain: the camera goes with the first good's cart, looks at the building that takes it, and goes on with the next cart, to the last building.
 - "Build on one ground" (Build menu page, and Scene menu), both games: what you choose in the list hangs on the mouse over the tiles of the game, green where it can stand, red where something stands. A click builds it, Shift+drag builds an even row, also slantwise, a right click takes one away. A building held a little over another goes to the nearest free place, and begins turned as in its game. The bar tells what ground the game wants under it.
 - Anno 117: in "Lay out its modules" you draw the fields of a farm as in the game: hold Shift, press beside the building and pull a rectangle. It stops at the game's number of tiles; plants and fences are laid at once.
 - Menu > Open from outside the game: a part file from anywhere, a modder's whole folder or its .zip opens as an object of the game does; the program finds out for which game it was made. The card says how many files it brings, how many are the game's and how many are found nowhere, and what the mod changes in the game's lists. "Back to the game as it is" ends it.
@@ -57,7 +60,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Assemble shows take about 1 ms less a picture in 4K ("Whirlwind" 6.9 to 5.7 ms), with the same looks.
 
 ### Known problems
-- Build on one ground: ground, coast, slope, street and slot are not checked; too tall a building is let through under a gate; a wire box still hangs on the mouse instead of the building itself. An object from outside the game is not kept under Recent and cannot be a favorite.
+- Carts of a chain: a cart can go through one that stands at the same building, and carts do not see each other where ways cross; after an undo, or loaded from a file, a chain has no carts. The way along the streets and one cart for each maker are ours, not the games'.
+- Build on one ground: ground, coast, slope, street and slot are not checked; too tall a building is let through under a gate; in Anno 117 a red wire box shows that a building does not fit, as how that game shows it is not decoded. An object from outside the game is not kept under Recent and cannot be a favorite.
 - Mods: a mod reads nothing outside its own folder or zip; what leads out is refused and named. A part file (.cfg) opened alone sees only its own folder: open the folder around it when its pictures lie beside. Anno 1800's .lnk files in mods are not followed. What mods change in Anno 1800's tooltips is not made. With many mods the first reading of Anno 1800's lists takes 5 to 8 seconds longer.
 - The style report takes half a minute to three minutes for a mod; it names the nearest picture of the game by numbers alone, which can be another kind of surface; none of the game's own buildings was judged as if it were a mod.
 - The ground in a work radius: how wide its soft rim is, is ours (Anno 1800 paints its plates, Anno 117's fade is 0.2 m); Anno 117's loose grass is missing; it can take up to 128 MB of graphics memory. Not compared with the game itself.
