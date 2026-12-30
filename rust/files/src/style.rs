@@ -18,6 +18,7 @@ use crate::material::{self, DIFFUSE, METALLIC, Material, NORMAL};
 use crate::mesh_levels;
 use crate::rdm::{self, semantic};
 use crate::shaders::Class;
+use crate::style_looks::Paint;
 
 /// Fewer buildings than this say nothing. Our own choice.
 const ENOUGH: usize = 10;
@@ -37,8 +38,8 @@ type Counts = BTreeMap<String, BTreeMap<String, usize>>;
 /// that it names.
 #[derive(Default)]
 struct Sheet {
-    /// The pictures of colours, each with the shader that draws it.
-    colours: Vec<(String, String)>,
+    /// The pictures of each material that has one of colours.
+    paints: Vec<Paint>,
     traits: Vec<(String, String, String)>,
     names: Vec<String>,
     states: BTreeSet<i64>,
@@ -179,7 +180,13 @@ fn of_material(
         into.traits.push((format!("{role} of a material with {effect}"), says.into(), cfg.into()));
         let Some(file) = file else { continue };
         if role == "colour" {
-            into.colours.push((effect.clone(), file.clone()));
+            into.paints.push(Paint {
+                effect: effect.clone(),
+                diffuse: file.clone(),
+                normal: own.normal.clone(),
+                metallic: own.metallic.clone(),
+                gloss: own.surface.gloss_factor.map(|own| (own * 1000.0).round() as i64),
+            });
         }
         let Some((format, sizes)) =
             once(&heads.pictures, file, || picture(&game.bytes(file).ok()?))
@@ -295,17 +302,12 @@ impl Sheets {
         }
     }
 
-    /// The pictures of colours of these objects, each with its shader: only those of a mod, or
-    /// only those of the game.
-    pub fn colours(
-        &mut self,
-        all: &[String],
-        is_mods: bool,
-        game: &Game,
-    ) -> BTreeSet<(String, String)> {
+    /// The materials of these objects: only those whose colours are of a mod, or only those of
+    /// the game.
+    pub fn paints(&mut self, all: &[String], is_mods: bool, game: &Game) -> BTreeSet<Paint> {
         let mut found = BTreeSet::new();
         for own in all.iter().flat_map(|own| self.object(own, game)) {
-            let its = own.1.colours.iter().filter(|own| game.is_modded(&own.1) == is_mods);
+            let its = own.1.paints.iter().filter(|own| game.is_modded(&own.diffuse) == is_mods);
             found.extend(its.cloned());
         }
         found

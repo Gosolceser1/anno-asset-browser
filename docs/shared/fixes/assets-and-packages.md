@@ -1417,8 +1417,7 @@ buildings of the game's list that take ground (`BuildBlocker`), never those of a
 - The winery of a modder (Anno 117, 45 of 75 .cfg its own): nothing of its form stands out; seven files are nowhere. Its 32 meshes have
   one level each, which 15 of 120 buildings of the game have as well: seldom, and no fault. The Community Bugfixes for Anno
   1800: three flags whose mesh is nowhere, and three pictures that are there as .png only.
-- NOT measured: roughness and shine (which channel holds them is not read in the shaders yet), and points that people need. The
-  report says so.
+- NOT measured: points that people need. The report says so.
 
 **Pictures of colours (`style_looks.rs`, F53, piece 3).** Each picture of the mod, also of a decal, beside those of the 120 buildings that the
 same shader draws, all looked at with at most 128 pixels a side. A stored colour becomes CIE L\*a\*b\* (sRGB, white D65).
@@ -1427,6 +1426,13 @@ same shader draws, all looked at with at most 128 pixels a side. A stored colour
 - Kin: the 40 pictures with the least sum of squared differences in (1) the shares of eight hues and of grey, and (2) the shares of
   the variance of L\* that vanish with each of five halvings of the picture (how fine the pattern is). The three numbers are not
   part of it, else a bright wall would only be compared with bright ones.
+- Shine, metal and the strength of the normals are compared with the same 40. Read in the shader source that each game ships, both alike
+  (2026-12-29): `model_common.fxh` takes the normal from red and green of the normal map as `2 v - 1` (blue is the glow) and adds up
+  its alpha as the gloss, `Gloss = alpha x cGlossinessFactor`; `functions_pbr.fxh` takes the metal from the red of the metal map,
+  its alpha is the shade of corners. Measured: shine = mean alpha x factor, at most 1; metal = mean red; strength = mean of
+  `sqrt(x^2 + y^2)`; each x 100.
+- A picture that cannot be read, or whose shader fewer than 41 of the game's pictures use, is named as NOT COMPARED.
+- The stone and the wall of the winery: their normal maps are nearly flat, 1.2 and 1.9, where their 40 have from 3.5 on, the middle 18.
 - Stands out: a number outside of all 40. Of the game's own 793 pictures 41 do so in brightness, 5 of 100.
 - "The nearest of the game" is the one with the least difference in all of it. It can show something else: for the grapes of the winery
   it names a cloth, for its wine leaves the leaves of the game's own vines, for its ground the ground of a timber yard.
@@ -1444,7 +1450,7 @@ same shader draws, all looked at with at most 128 pixels a side. A stored colour
   in each number, by the way it is made.
 - The winery: its wall has 252 pixels on a tile, its juice 266 and its jars 214, where the middle of the game is 698: blurred. Triangles, height
   and slopes are usual. Anno 1800: the slope of one factory (22 degrees, usual 23 to 50) and a cinnamon tree that is sharper than usual.
-- 51 seconds for the 14 objects of one mod, 25 for the four wineries, each building of the game being read once.
+- 60 to 140 seconds for the 14 objects of one mod, 35 to 80 for the four wineries, by what else runs, each building of the game being read once.
 
 ### The first folder of a modder: a large winery for Anno 117
 

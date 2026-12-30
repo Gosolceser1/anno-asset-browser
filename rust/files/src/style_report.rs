@@ -136,15 +136,25 @@ fn sorted(own: &Compared, mut report: Report) -> Report {
 /// The pictures of a mod in words.
 fn painted(all: &[Painted], report: &mut Report) {
     /// What to do with too little and with too much of each of `MEASURES`.
-    const ADVICE: [[&str; 2]; 3] = [
+    const ADVICE: [[&str; 2]; 6] = [
         ["Make it brighter", "Make it darker"],
         ["Give it more contrast", "Give it less contrast"],
         ["Give it stronger colours", "Give it weaker colours"],
+        [
+            "Make it shinier: a brighter alpha of the normal map, or a higher cGlossinessFactor",
+            "Make it duller: a darker alpha of the normal map, or a lower cGlossinessFactor",
+        ],
+        [
+            "Make it more of a metal: more red in the metal map",
+            "Make it less of a metal: less red in the metal map",
+        ],
+        ["Make its normal map stronger", "Make its normal map weaker"],
     ];
     for own in all {
         let file = named(std::slice::from_ref(&own.file));
         let mut fits = Vec::new();
         for ((name, advice), one) in MEASURES.iter().zip(ADVICE).zip(&own.measures) {
+            let Some(one) = one else { continue };
             let [least, middle, most] = one.kin;
             let says = format!("{name} {:.0} (theirs {least:.0} to {most:.0})", one.own);
             if !one.is_outside() {
@@ -242,15 +252,18 @@ pub fn reports(game: &Game, checked: &Checked, unpack: Unpack) -> Result<Vec<Rep
             report.about.push(format!("the nearest: {}: {}", first.name, first.why));
         }
         let mut report = sorted(&own, report);
-        let its = sheets.colours(std::slice::from_ref(cfg), true, game);
-        let games = sheets.colours(&names(&all), false, game);
-        let judged = looks.judged(&its, &games, game);
+        let its = sheets.paints(std::slice::from_ref(cfg), true, game);
+        let games = sheets.paints(&names(&all), false, game);
+        let (judged, left_out) = looks.judged(&its, &games, game);
         if !judged.is_empty() {
             report.about.push(
-                "each picture of colours is compared with the 40 of these buildings that are most \
-                 like it in hue and pattern, by numbers from 0 to 100"
+                "each material is compared by its pictures with the 40 of these buildings that \
+                 are most like it in hue and pattern, by numbers from 0 to 100"
                     .into(),
             );
+        }
+        for (file, why) in left_out {
+            report.about.push(format!("NOT COMPARED: {}: {why}", named(&[file])));
         }
         painted(&judged, &mut report);
         if let Some(own) = shapes.judged(cfg, &names(&all), game) {
@@ -286,8 +299,7 @@ pub fn lines(game: &Game, checked: &Checked, unpack: Unpack) -> Result<Vec<Strin
         lines.push(String::new());
     }
     lines.push(
-        "Not measured: how rough and how shiny a surface is, and points that people need. No \
-         program can measure the design itself or taste."
+        "Not measured: points that people need. No program can measure the design itself or taste."
             .into(),
     );
     Ok(lines)
