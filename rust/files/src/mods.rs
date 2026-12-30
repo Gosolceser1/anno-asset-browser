@@ -6,13 +6,12 @@
 //! themselves: docs/shared/fixes/assets-and-packages.md, "The mods that are installed here".
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
-use std::time::UNIX_EPOCH;
 
 use crate::archive::{Archive, Entry, Loose};
 use crate::cfg::resolved;
+use crate::disk::{self, sorted};
 use crate::game::Game;
 use crate::json::Json;
 
@@ -47,6 +46,9 @@ pub struct Mod {
     pub files: Vec<Own>,
     /// The lists of changes: they are no files of their own.
     pub changes: Vec<Own>,
+    /// Whether it lies as the games look for a mod: a folder of its own with a `data` or a
+    /// `modinfo.json`, and no loose files.
+    pub is_whole: bool,
     /// Where it was laid, when it does not say that itself: the path and what speaks for it.
     pub laid: Option<String>,
     /// What could not be read of it.
@@ -67,14 +69,6 @@ pub fn wants(folder: &Path, mods: Vec<PathBuf>) {
 pub fn wanted(folder: &Path) -> Vec<PathBuf> {
     let all = WANTED.lock().unwrap_or_else(PoisonError::into_inner);
     all.iter().find(|own| own.0 == folder).map_or_else(Vec::new, |own| own.1.clone())
-}
-
-fn sorted(folder: &Path) -> Result<Vec<PathBuf>, String> {
-    let told = |why| format!("{}: {why}", folder.display());
-    let mut all: Vec<PathBuf> =
-        fs::read_dir(folder).map_err(told)?.flatten().map(|own| own.path()).collect();
-    all.sort();
-    Ok(all)
 }
 
 fn is_named(path: &Path, name: &str) -> bool {
@@ -108,10 +102,16 @@ fn without_remarks(text: &str) -> String {
     found
 }
 
+/// What a folder is called; a .zip without its ending, which is the folder that was packed.
+pub(crate) fn called(folder: &Path) -> String {
+    let own = if disk::is_zip(folder) { folder.file_stem() } else { folder.file_name() };
+    own.unwrap_or_default().to_string_lossy().into_owned()
+}
+
 impl Mod {
     fn says(&mut self, file: &Path) {
-        let text = fs::read(file).map(|own| String::from_utf8_lossy(&own).into_owned());
-        let about = text.map_err(|why| why.to_string()).and_then(|text| {
+        let text = disk::read(file).map(|own| String::from_utf8_lossy(&own).into_owned());
+        let about = text.and_then(|text| {
             Json::read(&without_remarks(&text)).ok_or_else(|| "it is damaged".into())
         });
         match about {
@@ -138,12 +138,13 @@ impl Mod {
                 continue;
             };
             let name = format!("{name}/{last}").to_lowercase();
-            if path.is_dir() {
+            if disk::is_dir(&path) {
                 self.lays(&path, &name);
                 continue;
             }
             let is_list = name.ends_with(".xml")
-                && fs::read(&path).is_ok_and(|own| String::from_utf8_lossy(&own).contains(CHANGES));
+                && disk::read(&path)
+                    .is_ok_and(|own| String::from_utf8_lossy(&own).contains(CHANGES));
             if is_list {
                 self.changes.push(Own { name, path });
             } else if name.ends_with(".xml") {
@@ -158,18 +159,15 @@ impl Mod {
 
     /// What it is called: its name, else that of its folder.
     pub fn title(&self) -> String {
-        let folder = || self.folder.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let folder = || called(&self.folder);
         self.name.clone().filter(|own| !own.is_empty()).unwrap_or_else(folder)
     }
 
     /// As one more archive of the game, which is what the rest of the program knows.
     pub(crate) fn archive(&self) -> Archive {
         let one = |(at, own): (usize, &Own)| {
-            let about = fs::metadata(&own.path).ok();
-            let time = about.as_ref().and_then(|own| own.modified().ok());
-            let time = time.and_then(|own| own.duration_since(UNIX_EPOCH).ok());
-            let size = about.map_or(0, |own| own.len());
-            Entry::loose(own.name.clone(), at, size, time.map_or(0, |own| own.as_secs()))
+            let (size, time) = disk::about(&own.path).unwrap_or_default();
+            Entry::loose(own.name.clone(), at, size, time)
         };
         Archive {
             name: format!("mod: {}", self.title()),
@@ -185,10 +183,10 @@ impl Mod {
 pub fn inside(folder: &Path) -> Result<Vec<Mod>, String> {
     let all = sorted(folder)?;
     let about = ABOUT.iter().find_map(|name| all.iter().find(|own| is_named(own, name)));
-    let data = all.iter().find(|own| is_named(own, DATA) && own.is_dir());
+    let data = all.iter().find(|own| is_named(own, DATA) && disk::is_dir(own));
     let mut found = Vec::new();
     if about.is_some() || data.is_some() {
-        let mut own = Mod { folder: folder.into(), ..Mod::default() };
+        let mut own = Mod { folder: folder.into(), is_whole: true, ..Mod::default() };
         about.into_iter().for_each(|file| own.says(file));
         data.into_iter().for_each(|data| own.lays(data, DATA));
         found.push(own);
@@ -200,7 +198,7 @@ pub fn inside(folder: &Path) -> Result<Vec<Mod>, String> {
         let name = own.file_name().unwrap_or_default().to_string_lossy();
         is_around && name.starts_with(['-', '.'])
     };
-    for below in all.iter().filter(|own| own.is_dir() && Some(*own) != data && !is_off(own)) {
+    for below in all.iter().filter(|own| disk::is_dir(own) && Some(*own) != data && !is_off(own)) {
         found.extend(inside(below)?);
     }
     Ok(found)
@@ -214,7 +212,7 @@ pub fn place(folder: &Path) -> PathBuf {
 /// The mods that the player installed in the game in *folder*. None there: the list is empty.
 pub fn installed(folder: &Path) -> Result<Vec<Mod>, String> {
     let own = place(folder);
-    if own.is_dir() { inside(&own) } else { Ok(Vec::new()) }
+    if disk::is_dir(&own) { inside(&own) } else { Ok(Vec::new()) }
 }
 
 /// The nearest folder `data` around a *file*, and what the file is called in the game when that is the
@@ -227,9 +225,16 @@ fn holder(file: &Path) -> Option<(&Path, String)> {
 
 /// What to ask for (`wants`) so that a *file* on the disk is there, and what it is called then: with
 /// its mod where one says of itself that it is one, else as `loose` finds it.
+///
+/// A folder or a .zip opens as the first whole object in it (`wholes`).
 pub fn opened(file: &Path) -> Result<(PathBuf, String), String> {
+    if disk::is_dir(file) {
+        let first = wholes(&read(&[file.into()])?).into_iter().next();
+        let first = first.ok_or_else(|| format!("{}: there is no .cfg in it", file.display()))?;
+        return Ok((file.into(), first));
+    }
     let known = holder(file).and_then(|(data, name)| Some((data.parent()?, name)));
-    let says = |own: &Path| ABOUT.iter().any(|about| own.join(about).is_file());
+    let says = |own: &Path| ABOUT.iter().any(|about| disk::is_file(&own.join(about)));
     if let Some((folder, name)) = known.filter(|own| says(own.0)) {
         return Ok((folder.into(), name));
     }
@@ -247,7 +252,7 @@ fn alone(file: &Path) -> String {
 
 /// Whether *file* is what *stem* stands for: itself, a level of it (`_lod1`), or a size of the
 /// picture (`_0`).
-fn is_of(file: &str, stem: &str) -> bool {
+pub(crate) fn is_of(file: &str, stem: &str) -> bool {
     let own = file.rsplit_once('.').map_or(file, |own| own.0);
     let Some(rest) = own.strip_prefix(stem) else { return false };
     let level = rest.strip_prefix("_lod").or_else(|| rest.strip_prefix('_'));
@@ -256,7 +261,7 @@ fn is_of(file: &str, stem: &str) -> bool {
 }
 
 /// What the elements of *text* say that looks like the path of a file.
-fn named(text: &str) -> impl Iterator<Item = &str> {
+pub(crate) fn named(text: &str) -> impl Iterator<Item = &str> {
     let says = text.split('<').filter_map(|own| own.split_once('>')).map(|own| own.1.trim());
     says.filter(|own| own.contains(['/', '\\']) && own.contains('.'))
 }
@@ -281,7 +286,7 @@ fn beside(file: &Path) -> Result<Mod, String> {
         for place in below.into_iter().rev() {
             let all = lists.entry(place).or_insert_with_key(|own| sorted(own).unwrap_or_default());
             let mut has_it = false;
-            for path in all.iter().filter(|own| own.is_file()) {
+            for path in all.iter().filter(|own| disk::is_file(own)) {
                 let Some(last) = path.file_name().and_then(OsStr::to_str) else { continue };
                 let last = last.to_lowercase();
                 if !is_of(&last, stem) {
@@ -293,7 +298,7 @@ fn beside(file: &Path) -> Result<Mod, String> {
                     continue;
                 }
                 let is_text = TEXTS.iter().any(|own| last.ends_with(&format!(".{own}")));
-                if let Some(bytes) = is_text.then(|| fs::read(path).ok()).flatten() {
+                if let Some(bytes) = is_text.then(|| disk::read(path).ok()).flatten() {
                     let text = String::from_utf8_lossy(&bytes);
                     let more = named(&text).map(|own| resolved(&called, own));
                     looks.extend(more.filter(|own| known.insert(own.clone())));
@@ -318,7 +323,7 @@ fn texts_in(folder: &Path, is_deep: bool) -> Vec<PathBuf> {
     while !below.is_empty() {
         let all: Vec<PathBuf> =
             below.iter().flat_map(|own| sorted(own).unwrap_or_default()).collect();
-        let (folders, files): (Vec<_>, Vec<_>) = all.into_iter().partition(|own| own.is_dir());
+        let (folders, files): (Vec<_>, Vec<_>) = all.into_iter().partition(|own| disk::is_dir(own));
         found.extend(files.into_iter().filter(|own| TEXTS.iter().any(|end| ends(own, end))));
         below = if is_deep { folders } else { Vec::new() };
     }
@@ -340,15 +345,18 @@ fn belongs(
     let mut lists: HashMap<PathBuf, Vec<String>> = HashMap::new();
     let mut votes: HashMap<(usize, String), usize> = HashMap::new();
     let mut known = HashSet::new();
+    let names: Vec<String> = around.iter().map(|own| called(own)).collect();
     for file in texts {
-        let bytes = fs::read(file).map_err(|why| format!("{}: {why}", file.display()))?;
+        let bytes = disk::read(file).map_err(|why| format!("{}: {why}", file.display()))?;
         for path in named(&String::from_utf8_lossy(&bytes)).map(|own| resolved("", own)) {
             if !path.starts_with("data/") || !known.insert(path.clone()) {
                 continue;
             }
             let parts: Vec<&str> = path.split('/').collect();
             for (at, place) in around.iter().enumerate() {
-                for cut in (0..parts.len() - 1).filter(|&cut| is_named(place, parts[cut])) {
+                for cut in
+                    (0..parts.len() - 1).filter(|&cut| names[at].eq_ignore_ascii_case(parts[cut]))
+                {
                     let rest = &parts[cut + 1..];
                     let folder = rest[..rest.len() - 1].iter().fold(place.to_path_buf(), join);
                     let all = lists.entry(folder).or_insert_with_key(|own| {
@@ -404,14 +412,16 @@ fn loose(file: &Path) -> Result<Mod, String> {
     if let Some(own) = others {
         return Ok(own);
     }
-    let own = beside(file)?;
+    let mut own = beside(file)?;
     let to = format!("{DATA}/{FOLDER}/");
     match holder(file) {
-        // Nothing that it names is there.
-        Some((data, _)) if own.files.iter().all(|own| own.name.starts_with(&to)) => {
-            let folder = data.parent().unwrap_or(data).to_owned();
-            let mut own = Mod { folder, ..Mod::default() };
-            own.lays(data, DATA);
+        // Nothing that it names is there. Only it and what bears its name: such a folder can be
+        // half a disk (3480 files in the first trial).
+        Some((_, name)) if own.files.iter().all(|own| own.name.starts_with(&to)) => {
+            let around = name.rsplit_once('/').map_or(DATA, |own| own.0);
+            for file in &mut own.files {
+                file.name = format!("{around}/{}", &file.name[to.len()..]);
+            }
             Ok(own)
         }
         _ => Ok(own),
@@ -435,7 +445,7 @@ pub fn fits(game: &Game, with: &Path) -> Result<[usize; 2], String> {
     };
     let (mut known, mut found) = (HashSet::new(), [0, 0]);
     for file in own.iter().filter(|own| TEXTS.iter().any(|end| ends(&own.path, end))) {
-        let Ok(bytes) = fs::read(&file.path) else { continue };
+        let Ok(bytes) = disk::read(&file.path) else { continue };
         for path in named(&String::from_utf8_lossy(&bytes)).map(|own| resolved(&file.name, own)) {
             if !brings(&path) && known.insert(path.clone()) {
                 found[0] += 1;
@@ -454,7 +464,7 @@ pub fn wholes(mods: &[Mod]) -> Vec<String> {
         if !TEXTS.iter().any(|end| ends(&file.path, end)) {
             continue;
         }
-        let bytes = fs::read(&file.path).unwrap_or_default();
+        let bytes = disk::read(&file.path).unwrap_or_default();
         let text = String::from_utf8_lossy(&bytes);
         let all = named(&text).map(|own| resolved(&file.name, own));
         parts.extend(all.filter(|own| *own != file.name));
@@ -503,17 +513,18 @@ fn alone_title(file: &Path) -> String {
 pub(crate) fn read(wanted: &[PathBuf]) -> Result<Vec<Mod>, String> {
     let mut found: Vec<Mod> = Vec::new();
     for own in wanted {
-        if own.is_dir() {
+        if disk::is_dir(own) {
             let mut all = inside(own)?;
             if all.is_empty() {
                 all.extend(placed(&texts_in(own, true))?);
             }
-            if all.is_empty() {
+            let Some(first) = all.first_mut() else {
                 return Err(format!("{}: there is no mod in it", own.display()));
-            }
+            };
+            first.problems.extend(disk::refused(own));
             found.retain(|own| all.iter().all(|new| new.folder != own.folder));
             found.extend(all);
-        } else if own.is_file() {
+        } else if disk::is_file(own) {
             found.push(loose(own)?);
         } else {
             return Err(format!("{}: there is no such file or folder", own.display()));
@@ -537,6 +548,7 @@ pub fn twice(mods: &[Mod]) -> Vec<(String, Vec<String>)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     /// A folder that goes with the test.
     struct Place(PathBuf);

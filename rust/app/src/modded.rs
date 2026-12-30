@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use anno_files::game::Game;
+use anno_files::mod_check::{self, Checked};
 use anno_files::mods::{self, Mod};
 
 use crate::window::say;
@@ -100,6 +101,78 @@ pub fn changed(game: &Game) -> Vec<String> {
             lines.extend(told.problems.iter().map(|own| format!("PROBLEM: {title}: {own}")));
         }
     }
+    lines
+}
+
+/// Ask for the mods before anybody opens a game: the window reads its own, and does not wait for the
+/// picture, which asks for them, too. What cannot be done is told there.
+pub fn asks_early() {
+    let mut words = crate::told("--model");
+    if let (Some(game), Some(name)) = (words.next(), words.next()) {
+        _ = laid(Path::new(&game), name);
+    }
+}
+
+/// What a modder wants to know before a mod is published: the folder or .zip *with*, over the *game*
+/// as it is.
+pub fn check(game: &Game, with: &Path) -> Result<Vec<String>, String> {
+    let with = std::path::absolute(with).map_err(|why| format!("{}: {why}", with.display()))?;
+    Ok(checked(&mod_check::checked(&Game::open_with(&game.folder, &[with])?)))
+}
+
+/// The same as lines: each kind with its number, then by name.
+pub fn checked(own: &Checked) -> Vec<String> {
+    let mut lines = Vec::new();
+    for (title, has_about) in &own.mods {
+        let about = if *has_about { "with" } else { "without" };
+        lines.push(format!("{title}: {about} a modinfo.json"));
+    }
+    lines.extend(own.laid.iter().map(|own| format!("laid at {own}")));
+    lines.push(format!(
+        "{} files, {} of them over one of the game's, and {} lists of changes",
+        own.files, own.over, own.lists
+    ));
+    let missing = own.missing.len();
+    lines.push(format!(
+        "they name {} files: {} are with them, {} in the game, {missing} nowhere",
+        own.own + own.games + missing,
+        own.own,
+        own.games
+    ));
+    let mut tells = |title: &str, all: Vec<String>| {
+        lines.push(String::new());
+        lines.push(format!(
+            "{title}: {}",
+            if all.is_empty() { "none".into() } else { all.len().to_string() }
+        ));
+        lines.extend(all.into_iter().map(|own| format!("    {own}")));
+    };
+    let by = |all: &[String]| match all {
+        [first] => first.clone(),
+        [first, more @ ..] => format!("{first} and {} more", more.len()),
+        [] => String::new(),
+    };
+    let named = |is_own: bool| {
+        let all = own.missing.iter().filter(|own| own.game_has.is_none() == is_own);
+        all.map(|own| {
+            let far = match own.game_has.as_deref() {
+                None => String::new(),
+                Some("") => ", the game has nothing of this path".into(),
+                Some(far) => format!(", the game has no more of it than {far}"),
+            };
+            format!("{} (named by {}{far})", own.name, by(&own.by))
+        })
+        .collect()
+    };
+    tells("Files of the mod that are named and not in it", named(true));
+    tells("Paths that this game does not have", named(false));
+    let unmade = own.unmade.iter().map(|own| format!("{} is there, {} is not", own.0, own.1));
+    tells("Pictures without the .dds that the game reads", unmade.collect());
+    let models = own.models.iter().map(|own| format!("{}: {}", own.0, own.1));
+    tells("Models without a mesh or a material", models.collect());
+    tells("Files that nothing names", own.unnamed.clone());
+    tells("Whole objects", own.wholes.clone());
+    tells("Not taken or not read", own.problems.clone());
     lines
 }
 

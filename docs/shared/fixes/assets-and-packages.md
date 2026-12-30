@@ -1272,7 +1272,9 @@ What modders make opens in the viewer: a mod lies over the game's files by path,
   3. What lies beside it of the files that it names: in its folder, or in a folder there called as in the path (`maps`, `rdm`).
      It is called `data/mods/x.cfg` while it is open.
   4. A folder around it that is only called `data`. Last, because any folder of a disk can be called so (one was, in the first
-     trial: the winery of a modder stood there without its walls).
+     trial: the winery of a modder stood there without its walls). Only the file and what bears its name come from there: such
+     a folder can be half a disk (3480 files came along in a trial of the window).
+- A folder or a .zip in place of the .cfg: its first whole object opens (F52).
 - `--mods <all, a ModID, a name or a folder>...` beside `--model`: these mods lie over the game, in the order of the game itself.
 - `Game::open_with` and `mods::wants` for the rest of the program.
 - `--ask mods <game>` lists the installed ones. With a mod open the program says how many files the mod names, how many of
@@ -1297,13 +1299,27 @@ What each game does, read again in its exe (addresses: "Job 153" in `ANNO1800-FI
 
 - Both: `add`, `addNextSibling`, `addPrevSibling`, `remove`, `replace`, `merge`, in capitals or not; `GUID` with several numbers,
   `Template`, `Condition` with `!` and `#ModID`, `Content` with `ModOpContent`, `Skip`, `AllowNoMatch`, `Group`, `Include`.
-- Anno 117 only: the short form (`Add="path"`), `Property`, `@123/path`, `<Asset>` with `BaseAssetGUID`, `<Assets>`, options
+- Anno 117 only: the short form (`Add="path"`), `Property`, `<Asset>` with `BaseAssetGUID`, `<Assets>`, options
   (`$name`), `MaxRepeat`, `ModValue`, `ModItem`.
-- The order: by the names of the folders, those with `*` in what they load after come last (by `ModID`), and before each those
-  that it wants before it. Of two with the same `ModID` the lower version is left out. A folder that begins with `-` or `.` is
+- `@123/path` is `path` in the values of asset 123, in both. In Anno 1800 (the reader of every path, `0x140190230`, looks for the
+  text `@%d` at `0x140190771` and puts `//Values[Standard/GUID='123']` before the rest) only where the change has no `GUID` of its
+  own, and the number has to stand as one writes it: `@0123` is none.
+- `ModItem` needs `Merge`: with only `Append` or `Prepend`, as some guides show it, Anno 117 refuses it ("ModItem needs attribute
+  'Merge'", `0x14074dab3`), and the viewer says the same.
+- A mod that says that it stands in for another (`DeprecateIds`; `Dependencies/Deprecate` in Anno 117) takes that one away whole:
+  before the games put the mods in order they leave out each whose `ModID` stands in such a list (`0x140172900` of 1800,
+  `0x14072a2a0` of 117). The viewer says which was left out, and for which.
+- Without a `ModID` a mod of Anno 1800 has the name of its folder for it (`0x1400b7cfb`: where the text is empty the name of the
+  folder is copied there) and takes its place among the others. Anno 117 does not load such a mod; here it comes on top.
+- The order: Anno 1800 goes by the names of the folders, Anno 117 by the titles (`[Category] Name`, both in English, which
+  `0x14044d303` writes over the name of the folder; only a mod without a name keeps that). First come those that want others
+  before them, each behind what it wants, then all others (`0x1401714bc` of 1800 and `0x14072940c` of 117 leave out in a first
+  round what wants nothing). Those with `*` in what they load after come behind all of these, by `ModID`, in the same two rounds.
+  The games write in their `mod-loader.log` what they load: our order is the same for all 37 mods of 1800 and all 4 of 117. Of two with the same `ModID` the lower version is left out. A folder that begins with `-` or `.` is
   switched off (`0x1400a57fa` of 1800, `0x140405d09` of 117). That is so for `mods/.ubi` too, the four small mods that come with
   Anno 117: the game looks there on its own, but does not take them by default (`0x1404053a2`). They open by their folder.
-  So `--mods` no longer lays mods in the order in which they are named; only what has no `ModID` still comes on top in that order.
+  So `--mods` no longer lays mods in the order in which they are named; only loose files, and in Anno 117 what has no `ModID`, still
+  come on top in that order.
 
 Proof: all mods installed here. Anno 1800, 37 mods: 14 files, 938 changes in `assets.xml` (751 more wait for a mod or an asset that is
 not there), 58 in the English texts; Anno 117, the 4 mods that are on: 169 in `assets.xml`, 46 in each of 12 languages. Not one failed. The mod with
@@ -1316,13 +1332,31 @@ NOT DONE, and told where it shows:
 - `export.bin.xml` of Anno 1800 (11 mods): the tooltips lie in a file that is no text. Told as NOT DONE when the mods are open.
 - Mods that the player switched off by a list (`activations.json`; `profile.txt` in Anno 117) and options that he set
   (`active-options.jsonc`): the viewer takes all that are asked for, and the options as they come.
-- `DeprecateIds`: a mod that stands in for an older one does not take that one away. `ModDependencies` that are missing are not told.
-- Mods in a `.zip`, and those in the player's documents: only by their unpacked folder.
+- `ModDependencies` that are missing are not told.
+- `.lnk` files of Anno 1800 mods (the text of such a file is the name of another that is shown in its place).
+- `$auto` in the lists of an `.fc`: the text is in neither exe, so it belongs to the loader of the community and not to the games. Left out.
+- Mods in a `.zip` that lie among the installed ones, and those in the player's documents: not found by themselves; a .zip opens
+  when it is named (F52).
 - NOT THE SAME: a mod's change is made in the file as it lies when all mods are there; the game makes it in the file as the
   mods before it left it. It differs only where a later mod brings the same .cfg whole. No two mods here do that.
 - INFERRED, Anno 117: where a mod brings a .cfg under `data/`, that one is shown and not the game's copy under `shared/`
   (`Game::loaded_cfg`). No mod here brings such a file.
 - Lua scripts, pictures for the menus and the native libraries that one mod has are not used.
+
+### A mod in a .zip, and what a modder wants to know before publishing (F52, 2026-12-29)
+
+`rust/files/src/disk.rs`: a path may lead through a .zip, which is then a folder like any other for all that reads mods. Nothing is
+unpacked to the disk; a file is unpacked in memory when it is read, and its sum is checked. Not taken, and told by name: names that
+lead out of it (`..`, a drive, a slash at the beginning), programs (`.exe`, `.dll`, `.bat`, ...: our own list), files with a
+password or packed in another way than the usual two. A size that cannot be true is refused before any memory is taken. ZIP64
+(over 4 GB) is not read, and says so.
+
+`--ask mod <1800 or 117> <folder or .zip>` (`rust/files/src/mod_check.rs`, `checked`) tells of a mod, each with its number and by name:
+its modinfo.json; files that it names and does not have, and by which file; paths that this game does not have, and how far it has
+them; pictures of the artist (`.psd`, `.png`, ...) without the `_0.dds` that the games read; models without a mesh or a material;
+files that nothing names (the coarser levels of a mesh, `_lod1` to `_lod4`, go with the finest); its whole objects; what was not taken. It says what the files say, and is no rule of a game. That a
+model without mesh or material is a fault: of the games' own files 86 models of 7,927 .cfg files (Anno 1800) and 463 of 19,444 (Anno
+117) are like that. Pictures of the menus are looked for as Anno 117 does it, which has them in another folder than the lists say.
 
 ### The first folder of a modder: a large winery for Anno 117
 
