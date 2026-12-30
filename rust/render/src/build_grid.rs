@@ -16,6 +16,7 @@ use anno_files::build_grid::Grid;
 use anno_files::game::Which;
 
 use crate::gl::*;
+use crate::ground::Cover;
 use crate::matrix::Matrix;
 use crate::program::Program;
 use crate::scene::Value;
@@ -23,7 +24,7 @@ use crate::scene::Value;
 const VERTEX: &str = include_str!("../shaders/build_grid.vert");
 const FRAGMENT: &str = include_str!("../shaders/build_grid.frag");
 /// Numbers of a corner: `a_ends` and `a_how`.
-const NUMBERS: usize = 7;
+const NUMBERS: usize = 8;
 
 /// How the tiles of a grid are cut.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,6 +51,8 @@ pub struct Laid {
     pub middle: [f64; 2],
     /// Tiles where one cannot build, counted from *start*: the game leaves them empty.
     pub taken: BTreeSet<[i32; 2]>,
+    /// The ground of a region that lies on it: no line is there. The viewer's own.
+    pub cover: Cover,
 }
 
 const NONE: f32 = 0.0;
@@ -57,12 +60,13 @@ const LINE: f32 = 1.0;
 const EDGE: f32 = 2.0;
 
 /// Two triangles along a line: to its right, seen from above in the picture, and for the edge of the grid to its left too.
-fn line(found: &mut Vec<f32>, kind: f32, [from, to]: [[f64; 2]; 2]) {
+/// *bare*: how much of a line is there, at a place.
+fn line(found: &mut Vec<f32>, kind: f32, [from, to]: [[f64; 2]; 2], bare: impl Fn([f64; 2]) -> f32) {
     let left = if kind == EDGE { -1.0 } else { 0.0 };
     let corner = |is_end: bool, side: f32| {
         let (own, other) = if is_end { (to, from) } else { (from, to) };
         let [x, z, far_x, far_z] = [own[0], own[1], other[0], other[1]].map(|own| own as f32);
-        [x, z, far_x, far_z, kind, side, f32::from(u8::from(is_end))]
+        [x, z, far_x, far_z, kind, side, f32::from(u8::from(is_end)), bare(own)]
     };
     for (is_end, side) in [(false, 1.0), (false, left), (true, 1.0), (true, 1.0), (false, left), (true, left)] {
         found.extend(corner(is_end, side));
@@ -90,12 +94,13 @@ impl Laid {
 
     fn tile(&self, [x, z]: [i32; 2], found: &mut Vec<f32>) {
         let at = |[dx, dz]: [f64; 2]| [self.start[0] + f64::from(x) + dx, self.start[1] + f64::from(z) + dz];
+        let bare = |own: [f64; 2]| 1.0 - self.cover.at(own) as f32;
         let is_taken = |own: [i32; 2]| self.taken.contains(&own);
         let empty = is_taken([x, z]);
         let covers = [self.grid.fill, self.grid.line, self.grid.border].map(|own| own[3] > 0.0);
         let mut draws = |kind: f32, ends: [[f64; 2]; 2]| {
             if covers[kind as usize] {
-                line(found, kind, ends.map(at));
+                line(found, kind, ends.map(at), bare);
             }
         };
         let fill: &[[[f64; 2]; 3]] = match self.tiles {
@@ -145,8 +150,9 @@ impl Laid {
         };
         if covers[0] && !empty {
             for own in fill.as_flattened() {
+                let is_bare = bare(at(*own));
                 let [x, z] = at(*own).map(|own| own as f32);
-                found.extend([x, z, x, z, NONE, 0.0, 0.0]);
+                found.extend([x, z, x, z, NONE, 0.0, 0.0, is_bare]);
             }
         }
     }
@@ -189,7 +195,7 @@ impl BuildGrid {
                     (gl.glGenBuffers)(1, &mut buffer);
                     (gl.glBindVertexArray)(array);
                     (gl.glBindBuffer)(ARRAY_BUFFER, buffer);
-                    for (at, parts, from) in [(0, 4, 0_usize), (1, 3, 16)] {
+                    for (at, parts, from) in [(0, 4, 0_usize), (1, 4, 16)] {
                         (gl.glEnableVertexAttribArray)(at);
                         (gl.glVertexAttribPointer)(at, parts, FLOAT, 0, 4 * NUMBERS as i32, from as *const _);
                     }
@@ -265,7 +271,7 @@ mod tests {
     fn laid(tiles: Tiles, radius: f64, covers: [f32; 3]) -> Laid {
         let [fill, line, border] = covers.map(|own| [1.0, 1.0, 1.0, own]);
         let grid = Grid { fill, line, border, thick: 0.1, thin: 0.1, radius, fade: [0.0; 2] };
-        Laid { grid, tiles, start: [0.0; 2], middle: [0.5; 2], taken: BTreeSet::new() }
+        Laid { grid, tiles, start: [0.0; 2], middle: [0.5; 2], taken: BTreeSet::new(), cover: Cover::default() }
     }
 
     fn kinds(own: &Laid) -> [usize; 3] {

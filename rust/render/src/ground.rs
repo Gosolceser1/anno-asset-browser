@@ -120,6 +120,58 @@ impl Look {
     }
 }
 
+/// How much ground of a region lies on the grid, in fifteenths, at places *step* tiles apart. No line is drawn there.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Cover {
+    low: [f64; 2],
+    step: f64,
+    size: [usize; 2],
+    shares: Vec<u8>,
+}
+
+impl Cover {
+    /// Over that much *room* from *low* on. *of*: how much lies at a place, 0 to 1.
+    pub fn of(low: [f64; 2], room: [f64; 2], of: impl Fn([f64; 2]) -> f64) -> Self {
+        let side = MOST_TILES as f64 - 1.0;
+        let step = (room[0].max(room[1]) / side).max(1.0);
+        let size = room.map(|own| (own / step).ceil() as usize + 1);
+        let place = |at: usize| [at % size[0], at / size[0]];
+        let one = |at: usize| of([0, 1].map(|axis| low[axis] + place(at)[axis] as f64 * step));
+        let shares = (0..size[0] * size[1]).map(|at| (one(at).clamp(0.0, 1.0) * 15.0).round() as u8).collect();
+        Self { low, step, size, shares }
+    }
+
+    /// The same where x runs the other way.
+    pub fn mirrored(mut self) -> Self {
+        if self.size[0] > 0 {
+            self.shares.chunks_mut(self.size[0]).for_each(<[u8]>::reverse);
+            self.low[0] = -(self.low[0] + (self.size[0] - 1) as f64 * self.step);
+        }
+        self
+    }
+
+    /// 0 to 1 at a place, as the shader has it (ground_covered).
+    pub fn at(&self, place: [f64; 2]) -> f64 {
+        if self.shares.is_empty() {
+            return 0.0;
+        }
+        let own = [0, 1].map(|axis| (place[axis] - self.low[axis]) / self.step);
+        let ([x, z], [right, up]) = (own.map(f64::floor), own.map(|own| own - own.floor()));
+        let of = |x: f64, z: f64| {
+            let is_in = x >= 0.0 && z >= 0.0 && x < self.size[0] as f64 && z < self.size[1] as f64;
+            if is_in { f64::from(self.shares[z as usize * self.size[0] + x as usize]) / 15.0 } else { 0.0 }
+        };
+        let along = |z: f64| of(x, z) * (1.0 - right) + of(x + 1.0, z) * right;
+        along(z) * (1.0 - up) + along(z + 1.0) * up
+    }
+
+    /// Four bits each, eight in a number.
+    fn packed(&self) -> Vec<i32> {
+        let pack = |own: &[u8]| own.iter().enumerate().fold(0_u32, |all, (at, one)| all | u32::from(*one) << (4 * at));
+        self.shares.chunks(8).map(|own| pack(own) as i32).collect()
+    }
+}
+
 /// The ground under a model in one picture.
 #[derive(Clone, Debug)]
 pub struct Ground {
@@ -132,6 +184,8 @@ pub struct Ground {
     /// `plot`.
     pub plot: Vec<Outline>,
     pub area: Area,
+    /// Where the ground of a region lies on it: then no area is marked.
+    pub cover: Cover,
     /// Whether the plot is marked.
     pub marked: bool,
     /// How far the model is taken apart, 0 to 1, and how much of it is there while its pieces fly
@@ -165,6 +219,7 @@ pub struct Floor {
     outlines: Vec<Outline>,
     area: Area,
     marks_area: f64,
+    cover: Cover,
     axes: bool,
 }
 
@@ -315,6 +370,7 @@ impl Ground {
             outlines: if marks > 0.0 { self.plot.clone() } else { Vec::new() },
             marks_area: mixed(steps.area) * seen * (1.0 - self.opened) * self.there,
             area: self.area.clone(),
+            cover: self.cover.clone(),
             axes: self.axes,
         })
     }
@@ -340,7 +396,14 @@ pub fn settings(floor: Option<&Floor>) -> Settings {
     tell("color", floats(4, &[red, green, blue, own.width]));
     tell("start", floats(2, &own.start));
     tell("axes", floats(1, &[f64::from(u8::from(own.axes))]));
-    let area = if own.marks_area > 0.0 { own.area.size.map(|own| own as i32) } else { [0; 2] };
+    let covered = !own.cover.shares.is_empty();
+    let cover = [own.cover.low[0], own.cover.low[1], own.cover.step];
+    tell("cover", floats(3, &if covered { cover } else { [0.0; 3] }));
+    if covered {
+        tell("area_tiles", Value::Ints(1, own.cover.packed()));
+        tell("cover_size", Value::Ints(2, own.cover.size.map(|own| own as i32).to_vec()));
+    }
+    let area = if own.marks_area > 0.0 && !covered { own.area.size.map(|own| own as i32) } else { [0; 2] };
     tell("area_size", Value::Ints(2, area.to_vec()));
     if area[0] > 0 {
         tell("area", floats(3, &[own.area.low[0], own.area.low[1], own.marks_area]));
@@ -377,6 +440,20 @@ mod tests {
         assert!(plot(&[vec![[0.0, 0.0], [1.0, 0.0], [2.0, 0.0]], Vec::new()]).is_empty());
         let teeth = (0..70).map(|at| [f64::from(at), f64::from(at % 2)]).collect();
         assert!(plot(&[teeth]).is_empty());
+    }
+
+    #[test]
+    fn a_cover_is_told_in_between_and_mirrored() {
+        let own = Cover::of([-3.0, 1.0], [4.0, 2.0], |[x, z]| if x == -2.0 && z == 2.0 { 1.0 } else { 0.0 });
+        assert_eq!((own.size, own.step), ([5, 3], 1.0));
+        assert_eq!([own.at([-2.0, 2.0]), own.at([-2.5, 2.0]), own.at([-1.0, 2.0]), own.at([9.0, 2.0])], [1.0, 0.5, 0.0, 0.0]);
+        assert_eq!(own.packed(), [15 << 24, 0]);
+        let other = own.mirrored();
+        assert_eq!([other.at([2.0, 2.0]), other.at([-2.0, 2.0])], [1.0, 0.0]);
+        assert_eq!(Cover::default().at([0.0; 2]), 0.0);
+        // A wide one has its places further apart: the shader has room for so many.
+        let wide = Cover::of([0.0; 2], [128.0; 2], |_| 1.0);
+        assert!(wide.size.iter().all(|own| *own <= MOST_TILES) && wide.at([100.0, 100.0]) == 1.0);
     }
 
     #[test]

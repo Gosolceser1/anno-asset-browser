@@ -31,6 +31,7 @@ use anno_files::land_rules::LandRules;
 use anno_files::material::{self, Alpha, Material};
 use anno_files::work_area::Tile;
 use anno_files::zeros::Zeros;
+use anno_render::ground::Cover;
 use anno_render::unpacked::{Pixels, as_file};
 
 /// Not finer than the games bake it: 512 pixels for the 4 metres of the smallest piece that they draw.
@@ -50,7 +51,7 @@ pub struct Rim {
 /// Round the area that a building works on.
 pub const OF_AREA: Rim = Rim { grown: 0.0, half: 0.5 };
 /// Round the plot of a building alone: that ends a few tiles beyond it (user, 2026-12-30).
-pub const OF_PLOT: Rim = Rim { grown: 1.5, half: 0.75 };
+pub const OF_PLOT: Rim = Rim { grown: 2.0, half: 1.0 };
 const ROUNDS: usize = 3;
 
 /// What the ground is for.
@@ -91,6 +92,8 @@ const SHAPE: &str = "ground of the region, shape";
 pub struct Laid {
     pub place: Place,
     pub material: Material,
+    /// Where it lies on the grid, x and z as the game has them.
+    pub cover: Cover,
     /// By the names that the material has.
     pub pictures: Vec<(String, Vec<u8>)>,
 }
@@ -162,7 +165,9 @@ impl Inside {
         let means = (0..ROUNDS).fold(is_in, |own, _| along(&along(&own, 1), side));
         let soft = |mean: &f32| {
             let own = ((mean - ENDS[0]) / (ENDS[1] - ENDS[0])).clamp(0.0, 1.0);
-            own * own * (3.0 - 2.0 * own)
+            // Even to the eye: half as bright a light looks nearly as bright, and a ground that keeps its light until
+            // shortly before its end has an edge that looks lit.
+            (own * own * (3.0 - 2.0 * own)).powi(2)
         };
         let shares = means.iter().map(soft).collect();
         Self { start, side, shares }
@@ -486,7 +491,12 @@ impl Piece {
         };
         let pictures = [COLOR, SHAPE].map(str::to_owned).into_iter();
         let pictures = pictures.zip(found.map(|own| as_file(side as u32, side as u32, &own))).collect();
-        Ok(Laid { place, material: painted(game)?, pictures })
+        // The lines end over a tile before it begins.
+        let near = |[x, z]: [f64; 2]| (-1..=1).flat_map(move |a| (-1..=1).map(move |b| [x + f64::from(a) / 2.0, z + f64::from(b) / 2.0]));
+        let is_there = |place: [f64; 2]| f64::from(u8::from(near(place).any(|own| inside.at(own) > 0.02)));
+        let low = inside.start.map(|own| own.floor() - 1.0);
+        let cover = Cover::of(low, [wide.ceil() + 3.0; 2], is_there);
+        Ok(Laid { place, material: painted(game)?, cover, pictures })
     }
 }
 

@@ -38,7 +38,7 @@ use anno_render::build_grid::{BuildGrid, Laid};
 use anno_render::depth_blur::DepthBlur;
 use anno_render::dust_shade::DustShade;
 use anno_render::finish::{self, Finish};
-use anno_render::ground::{Area, Outline};
+use anno_render::ground::{Area, Cover, Outline};
 use anno_render::hole::Hole;
 use anno_render::over_time::OverTime;
 use anno_render::particles::{Particles, Stands};
@@ -205,6 +205,8 @@ pub struct Scene {
     plot: Vec<Outline>,
     /// The ground that it works on.
     area: Area,
+    /// The ground of its region that lies on the grid.
+    cover: Cover,
     /// The grid that its game lays while one builds, and what draws it.
     grid: Option<Laid>,
     grids: BuildGrid,
@@ -411,6 +413,8 @@ impl Scene {
             let corner = corner_of(ifo.of_kind(BUILDS), side);
             grid.iter_mut().for_each(|own| under_all(own, &block, corner));
         }
+        let cover = std::mem::take(&mut model.cover);
+        grid.iter_mut().for_each(|own| own.cover = cover.clone());
         let markers = ifo_lines::lines(&ifo, side, None);
         opening_times::took("explosions, walls");
         // Both look at every triangle.
@@ -496,6 +500,7 @@ impl Scene {
             tour,
             plot,
             area,
+            cover,
             grid,
             grids: BuildGrid::default(),
             of_grid,
