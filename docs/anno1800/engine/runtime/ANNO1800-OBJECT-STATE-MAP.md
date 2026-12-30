@@ -2015,6 +2015,14 @@ Viewer today for all rows: **not used.** `rust/app/src/chain_scene.rs` only lays
 
 ## Job 166 — Anno 1800: may a building stand here? The whole test of the build mode (2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about`/`refs` + shipped `assets.xml`/`properties-toolone.xml`; subagent 166, parent raw-verified `0x140b2c650` path and the corrected addresses below): the whole placement test — PROVEN unless marked; no game frame observed
 
+> **Read again by `checks`, 2026-12-29, in today's `Anno1800.exe`: usable, one bit is not.**
+> - confirmed 2026-12-29: the tests of one building and their bits: allowed list 0x100, radius 0x10, overlap of property 740 0x80, quota 0x800, only one allowed 0x20, distance 0x10 or 30 metres if the setting is
+>   missing (`0x140b2c1c6`..`0x140b2c3dc`); ground 0x1, irrigation 0x200, 0x400 (`0x140b2c4ec`..`0x140b2c62e`).
+> - confirmed 2026-12-29: a slot is taken up to a distance of 5 (`0x1468bc546`); the texts of the bits 0, 1, 2 and 4 (`0x140b36336`..`0x140b3640b`), asked from bit 11 down, so the highest bit gives the text.
+> - confirmed 2026-12-29: the states 0 to 5 (`0x140b33f20`). **WRONG, 2026-12-29, step 13:** "if (mask&0x0A) return 0": only 0x2 gives 0; 0x8 alone gives 1, as the next line there says.
+> - That another building refuses it: `0x140b1d410`, read by `window` the same day, see "One building refuses another".
+> - NOT read again: the harbour grid (step 11), the pulled area (step 9), the cells (step 12), property 740 itself.
+
 **Short answer.** Every mouse move goes `0x140441860` dispatch → place tool slot 5 `0x140b28b20` → router `0x140b34670` → **ghost tick `0x140b2c650`** (2203 B). The tick fills one stack **placement record** (`r8` at `0x140b2c190`, `arg3` in the rest) and one 32-bit **refusal mask** (bits 0..11). In code order: screen→ground → hovered terrain type → island-tile word → module-quota pre-check → asset flags (property 381, mode flag) → variation roll → slot snap (`0x140b34a90`) → if no snap, single-item checks (`0x140b2c190`: allowed list, owner radius/same-harbour, property-740 optimization overlap, quota flag, unique buildings, property-381 distance) → branch `manager+0x173` area drag (`0x140b2d460`) or single/module (`0x140b2e770` → `0x140b2c410`: ghost state, owner mismatch, ground grid, per-cell codes 1/4/16, irrigation, unlock; then linked extras `0x140b34ef0`; then build command `0x140b30390` → `0x14108e400`). Mask becomes preview state by `0x140b33f20` and ghost colour by `0x140b30b00`→`0x140b33f90`; refusal text by `0x140b362e0` (highest set bit wins). **No slope/height-difference rejection exists in this path; no explicit "building needs a street" or "river" test found in `0x140b2c650`'s path** (what exists: Slot.SnapsToSlot partner, the Blocking visible-street IsHarbour gate of `0x140b357c0`, and the `HarbourAreaExpand`/`harbourblockXX` dummy test). **Viewer today:** `rust/app/src/desk/plot.rs` and `rust/files/src/plot.rs` use their own colours/texts (`Taken/TooFar/Loose/Full/NotOnThisGrid/NoGround/Unknown`) and read none of these addresses; engine refusal texts/colours not used.
 
 ### Ordered tests from `0x140b2c650` (ghost tick), each with what it reads and what it gives
@@ -2139,6 +2147,13 @@ Viewer today for all rows: **not used.** `rust/app/src/chain_scene.rs` only lays
 
 ## Job 168 — Anno 1800: a street pulled with the mouse — its way, its pieces, and how quay, rail and fence differ (2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about`/`fields` + shipped `assets.xml`/`properties.xml`/`templates.xml`/`data/config/street/*`; subagent 168, parent raw-verified `0x140c68f00` pair table `0x1451116f0`, mapping bytes `0x140c69134..6a`, `0x140c6aaa0` mask, factory/tool facts; static only, nothing runtime-run) — PROVEN unless marked
 
+> **Read again by `checks`, 2026-12-29, in today's `Anno1800.exe`: the way of a pulled street and its pieces are right.**
+> - confirmed 2026-12-29: a place like the quay is filled as a rectangle (`0x140b3ed09`..`0x140b3edd8`); a street first asks the search for a way, in the rectangle of both ends widened by 16 tiles
+>   (`0x140b3ee9f`, `0x140b3ef74`); the one bend comes only if that finds nothing or both ends are one tile (`0x140b3ee02`, `0x140b3f020`..`0x140b3f0e1`); which leg comes first (`0x140b3d1ed`..`0x140b3d200`).
+> - confirmed 2026-12-29: the piece and its turn: the eight neighbours in their order (`0x1451116f0`), who counts (`0x140c6906f`, `0x140c6908c`), the table (`0x140c69134`..`0x140c6916a`); the rule of the quay with
+>   39, 30 and 22 (`0x140c6aaa0`).
+> - NOT read again: what a tile costs in the search, the variations by the hash, the 40 rules of `transition_tiles.txt`, the rails, the fence.
+
 **Short answer.**
 1. **Which tool pulls a street.** `ConstructionMode` (asset property 281, read `0x14217e390`; `0x140872400` stores its word at `BuildModeManager+0x42` at `0x1408725f0`) picks the tool in factory `0x140872c80` (case = `w[manager+0x42]`): 0 Default = place tool `CBuildModeObject` (856 B, `0x140b281e0`), **1 Street = `CBuildModeStreet`** (360 B, ctor `0x140b3a0f0`, vt `0x145106978`, RTTI `.?AVCJR` descriptor `0x145f45b00`; script cast check in `"Current build mode is null or not of type CBuildModeStreet"` `0x141604e70`), 2 Move = reuses area component 127, **3 Railway = `CBuildModeRailway`** (312 B, ctor `0x140b37400`, vt `0x145106860`, RTTI `.?AVCJT` `0x145f45b58`; message `"…CBuildModeRailway"` at `0x1416052a0`), 4 Tree = tree painter. **A pulled street does NOT go through `0x140b2b5c0`/`0x140b2d460`** — those are the place tool's area drag (`0x140b28b20`/`0x140b2c650`, `manager+0x173`).
    `CBuildModeStreet` mouse path: slot 5 `0x140b3ad40` → state machine **`0x140b40260`** (state `+0x80`: 0 idle, 1 dragging, 2 second phase; `+0x13a` shift/lock; `+0x84/+0x8c` last anchor tile `(x,z)`; `+0x98..+0xa0` tile vectors); left down/double `vt32 0x140b3bd40` (sets anchor, clears list), move `vt33 0x140b3cf90` (updates `+0x8c/+0x90`, sets corner preference `+0x110`, calls preview `0x140b3d260`), up `vt34 0x140b3bfe0` (calls `0x140b3e6b0`, commits tiles via `0x140b3dc60`/`0x140c5f3f0`).
@@ -2205,6 +2220,14 @@ Viewer today for all rows: **not used.** `rust/app/src/chain_scene.rs` only lays
 
 
 ## Job 161 — Anno 1800: one piece laid by a click — its turn and look, and what neighbours do when a piece is removed (2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`callers`/`about` + shipped 1800 assets; own work, parent raw-verified `0x14f4ef300`, `0x140b2c650` `0x140b2cb19..cbfc` bytes, `0x140b29d40`, `0x140b2b150`, `0x140c16b80`, `0x140c160f0`, callers of `0x140c16b80`/`0x140c18770`/`0x140d198e0`/`0x140c18180`/`0x140c19cb0`, `0x140b44350`, `0x140b364d0`) — PROVEN unless marked; no game/viewer run
+
+> **Read again by `checks`, 2026-12-29, in today's `Anno1800.exe`: (a) is right but for one thing. `rust/app/src/desk/town.rs` does it for Anno 117 only.**
+> - confirmed 2026-12-29: after a click that built, not while the mouse moves (`0x140b2cab8`, `0x140b2cac0`): a new look by chance if `BuildModeStartVariation` is -1 (`0x140b2cb19`, `0x14f4ef34e`..`0x14f4ef3a2`), and if
+>   `BuildModeRandomRotation` is not 0, turned on: `(h & 3) * 90 degrees * BuildModeRandomRotation / 90`, to the nearest quarter (`0x140b2cb60`..`0x140b2cbfc`); that is kept as the last direction of the building
+>   (`0x140b2cc14`). Neither happens while several are copied (`0x140b2cb0e`).
+> - **WRONG, 2026-12-29, "last placed tile":** the x and z in h are the place of the mouse on the screen, in pixels: the second argument (`0x140b2cb30`), which `0x140b34951` turns into a place on the ground. So the
+>   next quarter is as good as chance, and no tile decides it.
+> - confirmed 2026-12-29 of (b): the neighbours are asked from three functions only (`0x140b365a1`, `0x140c187c5`, `0x140c1a612`). That nothing asks them when a piece goes, was NOT read again.
 
 **Short answer.**
 - **(a) Turn and look of one piece in hand.** `0x140b2c650` ghost tick, end branch `0x140b2caa9..0x140b2cc19`: only when `sil` (arg3, hover flag) is 0 and the high dword of the branch result is 0 (`0x140b2cab5 test sil,sil; 0x140b2cab8 jne 0x140b2cc4d; 0x140b2cabe test ecx,ecx; 0x140b2cac0 jne 0x140b2cc4d`) does it call **`0x14f4ef300(tool,0)`** (`0x140b2cb19`, via `0x140b2b310`): when `BuildModeStartVariation (+0x124)` equals **-1** (or the call's `arg2 != 0`), it **draws the look anew** `look = rand() % n` (thread CRT rand `0x1443f7aac`, n = `0x140ab31e0(guid, skin)`), after resetting `look (+0xa4)` to 0 (`0x14f4ef358`); if `BuildModeStartVariation` is valid (`!= -1`) it leaves the look untouched (`0x14f4ef34e..353`). Then, only if `BuildModeRandomRotation (+0x6c)` is not 0 (`0x140b2cb23`), the same branch adds a deterministic quarter from the tile hash `mix32(x + (z<<16) + 0x1617E) & 3` to the angle in hand and snaps to the nearest quarter (`0x140b2cb37..cbfc`); it stores the new angle in `f[tool+0x6c]` and `int(angle*100)` via `0x140874f10(manager,guid,int(angle*100))` (`0x140b2cc14`). **So the look can be drawn anew after a click (in the ghost tick) when `BuildModeStartVariation == -1`; the old line "The look in the hand stays: the only `rand` of the build mode is in `0x140b29d40`" is WRONG** (mark placed at line 778). Initial look setter `0x140b29d40` (slot 14) picks `BuildModeStartVariation` if valid else `(rand()+cur)%n`; manual look slot 19 `0x140b2b050` (`AllowChangeVariation +0x121`); slot 23 `0x140b2b150` sets `f[tool+0x6c]=arg2` and `i[tool+0xa4]=arg3`.
@@ -2297,6 +2320,14 @@ Viewer today for all rows: **not used.** `rust/app/src/chain_scene.rs` only lays
 
 ## Job 171 — Anno 1800: the build mode's tools besides placing (2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about`/`slots` + shipped `assets.xml` from `data33.rda`; subagent 171, parent raw-verified `0x140b2b160/180/190` bytes, `0x140b2d626` cap bytes `6b c1 1e ba 64 00 00 00`, `0x14f4e8160` turn formula; static only, nothing run in viewer) — PROVEN unless marked
 
+> **Read again by `checks`, 2026-12-29, in today's `Anno1800.exe`: right in what `rust/app/src/desk/town.rs` needs.**
+> - confirmed 2026-12-29: how many stand in a pulled row and how far apart: one ground of the building (rounded up to whole tiles) after the other, so edge to edge (`0x140b2d505`..`0x140b2d768`), with the cap
+>   `max(30 L, 100)` over both sides (`0x140b2d654`, `0x140b2d66a`).
+> - confirmed 2026-12-29: only two kinds can be pulled at all (`0x140b2b5c0`): houses of residents, L = 2, and what has a `PlazaSize`, L = that; never more than 40 (`0x140b2b896`). Not if the ground is no square
+>   and `BuildModeRandomRotation` is 90 (`0x140b2b815`). For every other building a pulled row is OURS.
+> - confirmed 2026-12-29: the next look (`0x140b2b050`).
+> - NOT read again: the keys, copy, move, upgrade, demolish, blueprint mode.
+
 **Short answer.** In 1800 the build mode is one tool object per `ConstructionMode` (property 281, factory `0x140872c80`): 0 Default = `CBuildModeObject` (856 B, vt `0x145106aa8`; buildings, modules, fields and the multi-copy dummy), 1 Street = 360 B `0x145106978`, 2 Move = reuses the moving building's own kind (factory called again, no new class), 3 Railway = 312 B `0x145106860`, 4 Tree = 120 B `0x145106640`, 5 returns nothing. Turn, next look, blueprint and the pulled row all belong to `CBuildModeObject`: turn is slot 18 (`0x14f4e8160`), next look slot 19 (`0x140b2b050`), blueprint flag `+0x171` (slots 20/21/22 `0x140b2b160/180/190`, manager byte `+0x48`), pulled row/area is the ghost tick's area path `0x140b2d460` whose cap is `i[tool+0x174]` (PlazaSize, clamped 40) with the formula below. Copy (Pipette), move, upgrade, downgrade and demolish are **Target modes**, not build-tool classes: keys start a target mode on `TargetManager` (`game.startMouseMode(2001042/2001043/2001044)`, `UpgradeSelected`, `DestructSelected`, `startMouseMode(2001775)`, `502193`); the Target assets carry `ActionID` (`0x1420f1d40` writes word `+0x10`), keys and listeners follow. Modules: the ghost tick pre-checks the module quota (`0x14108e400` at `0x140b2c8d7`), the build command is `0x140b30390` (jobs 123/137/166), the blueprint flag is ORed into the flag passed to `0x140b34ef0`/`0x140b30390` (`0x140b2eb11`).
 
 ### Tools (factory `0x140872c80`, selected by `w[manager+0x42]` = property 281 `ConstructionMode`, set in `0x140872400`)
@@ -2385,6 +2416,11 @@ Viewer today for all rows: **not used.** `rust/app/src/chain_scene.rs` only lays
 
 
 ## Job 170 — Anno 1800: what the build mode shows round a building in hand — reach circles, extension lines, work areas and fades (2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers`/`field`/`readers` + shipped `assets.xml`/`properties.xml`/`properties-toolone.xml`/`templates.xml`/`datasets.xml`; subagent 170, merged with parent own piece; parent raw-verified `0x140b2b160/180/190`, `0x14f4e8160` turn, `0x140b24a20` 10-arg modes, `0x140b251c0`, `0x140b250e0`, `0x140b24a20` output body/`0x140b25743` free-area test, `0x140b273c0`; static only, nothing runtime-tested) — PROVEN unless marked
+
+> **Read again by `checks`, 2026-12-29, in today's `Anno1800.exe`: the choice of the circle and its radius are right.**
+> - confirmed 2026-12-29: which of the kinds 0 to 6 is taken, in which order, with which radius and middle (`0x140b24acb`..`0x140b24cb0`); 10 if the radius is not over 0 (`0x140b24cde`).
+> - confirmed 2026-12-29: the radius round a plain building, `min(20, max(width, depth) + size of the kind)` (`0x140b251c0`).
+> - NOT read again: kind 7 (nothing in hand), copying several, the colours and widths, the four long lines, the fading of tall houses.
 
 **Short answer.**
 - **What the place tool draws** is decided each frame by `CBuildModeManager` slot 14 `0x140871f40`: tool in hand (`manager+0x50`) → placement grid controller `0x140b264b0(state)`; nothing in hand → selection overlay `0x140b273c0(state)`. The grid-state object (`manager+0xc8`, 368 B, built in manager ctor at `0x140871551`, vtable `0x145106bb8`) keeps `state+0x168 = manager` (`0x140871614`), the two grid ids `+0x160`/`+0x164`, and last guid/mode so the grid is sent only on change.
@@ -2486,6 +2522,11 @@ Viewer today for all rows: **not used.** `rust/app/src/chain_scene.rs` only lays
 
 ## Job 177 — Anno 1800: copy, and stamps or blueprints of several buildings (2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`refs`/`files` + shipped `assets.xml`, extracted `schnaps`; subagent 177, parent raw-verified `0x140b453e0` head, `0x140b45b0d` bytes, `0x140b473dd`, `0x140b44eb0` head, `0x140771fd0` head, `about 11465`; static only, nothing runtime-run; scratch `job177` deleted)
 
+> **Read again by `checks`, 2026-12-29, in today's `Anno1800.exe`: what a copy keeps of a building is right, with one addition.**
+> - confirmed 2026-12-29: place against the corner plus 0.5, turn, look, skin, the bit of a blueprint (`0x140b45038`..`0x140b4508b`); how all are laid at a turn stands confirmed in `assets-and-packages.md`.
+> - ADDED 2026-12-29: the number at `Building+0x20` is taken instead of the building's own only when ONE is copied and the game is not in creative mode; in a copy of several each keeps its own (`0x140b44f34`..`0x140b44f3f`).
+> - NOT read again: the streets of a copy, the files of the stamps, the keys.
+
 **Short answer.** The game keeps groups in one 0x188-byte record (`0x140b44470`) at `buildManager+0x158`: a list of 0x50-byte BuildingInfo entries (relative place, turn, GUID, skin, look, blueprint bit, module-owner ref, ComplexOwnerID) plus a map GUID → list of tile places (used for modules and streets), a count, and 0x10-byte rects. Single pipette (`0x140281d40`) and multi-cell pipette (`0x140282ae0`, asset **117653 MultiCopyDummy**) fill it and start build mode; a copy keeps places relative to a corner dummy (`obj − (dummy + 0.5)`), turns in radians, looks (`i[+0x38]`), skins (`i[+0x3c]`), blueprint bit `(StateBits+0x58>>5)&1`, module refs, and streets/tiles per GUID. **The group turns through the same turn key as any tool** (slot 18 `0x14f4e8160`, `f[tool+0x6c]` by quarters): placement/preview `0x140b453e0` computes `delta = f[baseObj+0x4c] − f[record+0x88]` (anchor = dummy heading stored at copy time by `0x140b45300`), rotates every relative place around base by `delta`, adds `delta` to each entry's Dir and snaps to a quarter. **Stamps exist** and use the same record: target asset **11465 "Stamp"** (`assets.xml:2421060`; binding `game.startMouseMode(11465)` at `assets.xml:742320`), and `CStampManager` (`0x1407712f0`, global `[0x1462d6dd8]−8`) creates a stamp from the record (`0x140771fd0`), names it `"{0} {1:02}"`, writes a zlib-compressed FileDB document under `<Documents>/Anno 1800/stamps/` (`0x14076ebe0` → `0x14076f1d0`; tags `IconGUID`, `StampPath`, `BuildingInfo`, `StreetInfo`, `StreetCount`, `RailwayInfos`), and loads a stamp back into `buildManager+0x158` (`0x140772d80`). The 16 shipped default stamps in `data/config/defaultstamp/` are loaded once (`0x140773630`, setting `Gameplay.DefaultStampsWritten` +0x148 of `[0x1462bc270]`) with tags `BuildingInfo/{Pos,Dir,GUID,Skin,Variation,IsBluePrint,ComplexOwnerID}`. **Job 166 runs per building inside `0x140b453e0`** on the rotated place/turn (same predicates: slot snap `0x1468bc3a0`, free tiles `0x140b357c0`, optimization `0x140b331c0`, radius `0x140b36080`, unique building `0x140e58950`, blocking `0x140d03990`, module quota `0x14108e400`, terrain `0x140b34270`/`0x140b36110`), then a whole-group gate `0x140b47a30`, then `0x140b47cb0` commits each building and module with `0x140b30390`.
 
 ### Copy record and what is kept (PROVEN)
@@ -2574,6 +2615,13 @@ Viewer today for all rows: **not used.** `rust/app/src/chain_scene.rs` only lays
 
 
 ## Job 179 — Anno 1800: the ground under a building and inside a woodcutter's radius (2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`readers`/`field` + shipped 1800 `.cfg`/`.fx`/`.fxh`/material sets/`.a7m` islands; subagent 179, merged with parent own pieces; parent raw-verified `0x140d61e42`, `0x141c59eb9`, `0x141f018f7`, `0x141f0365d`, `0x141cd0b66`, and extracted/read 1800 `decal_pbr.fx`/`street.fx`/`model_decal.fx` + `grass_groundplate_01.cfg`; static only, no game frame)
+
+> **Read again by `checks`, 2026-12-29, in today's `Anno1800.exe` and the shipped shader: (a) and (c) are right.**
+> - confirmed 2026-12-29 of (a), `data/shaders/fx/decal_pbr.fx` out of the installed game: the picture's own alpha is the edge, held at its border (`:402`), times the opacity, the alpha of the decal and the fade by
+>   its age, 30 s and then 4 s (`:261`-`:268`); under 0.98 nothing goes into the depth (`:439`-`:451`). No other fade is in it.
+> - confirmed 2026-12-29 of (c): the grass goes only with `HideGrassInRange` (`0x140d61e46`), in a circle of at most 30 (`0x140d5ca33`); a plant of the ground goes if none of its tiles is free or less than 0.33 of them
+>   (`0x141f0363d`..`0x141f0365d`).
+> - NOT read again: (b) the layers of the ground, `RemoveGrass`, the circles of the neighbours.
 
 **Short answer.**
 - **(a) Torn, soft edge of a building's ground decal.** Anno 1800 has **no height-map border fade**. The edge is the **alpha channel of the decal's diffuse texture** (`cModelDiffTex`, e.g. `agriculture_01_ground_diff.psd` → `agriculture_01_ground_diff_0.dds`, 1024×768 BC7), multiplied by material `cOpacity`, instance alpha (decal record `+0x20`) and a time fade that only applies while vertex `Age > 0`. Formula: `alpha = cOpacity × record_alpha × diffuse.a × AgeFade`; output is premultiplied (`rgb *= alpha`) and blended `ONE / INV_SRC_ALPHA`; the Z pre-pass discards `diffuse.a × record_alpha × cOpacity < 0.98`. `ClampTexCoord = 1` saturates UV to the alpha border inside the texture. Terrain-Baked decals bake `diffuse.a × cTrnDecalDiffuseOpacity`. `cHeightMapFadeoutThreshold`, `cHeightMapFadeoutFalloff`, `cEnableBorderFadeout` exist in **no** 1800 file (0 of 24,433 text files) and in no 1800 exe string; they are Anno 117 fields.
@@ -2680,6 +2728,11 @@ terrain-baked decal:
 
 ## Job 175 — Anno 1800: a railway pulled with the mouse (2026-12-29, installed `Anno1800.exe` 430,808,600 B raw `short`/`code`/`bytes`/`about`/`callers`/`slots` + shipped `assets.xml`/`data/config/street/*`/`heavy_10.ifo`; subagent 175, parent raw-verified `0x140b37491`, `0x140b39d53`, `0x140b38deb`, `0x140c683cf`, `0x140b4aa52`; static only, nothing runtime-tested) — PROVEN unless marked
 
+> **Read again by `checks`, 2026-12-29, in today's `Anno1800.exe`: the way of a pulled rail is right.**
+> - confirmed 2026-12-29: the steps of the tool (`0x140b37491`, `0x140b39d4d`..`0x140b39d53`, `0x140b39e8a`..`0x140b39f5a`); from point to point the same search as a street, widened by 16 tiles, and nothing at all if it
+>   finds no way: no bend instead (`0x140b38df8`..`0x140b38ee2`, `0x140b389a6`..`0x140b38ba0`). The pieces come out of the same table as a street's: see the mark at job 168.
+> - NOT read again: the whole table of the pieces (it stands in the shipped file and is read from there), the points of the rail's line, the wheel and the right button.
+
 **Short answer.**
 1. **Which tool and mouse path.** Rails 1010136 have `ConstructionMode Railway` → factory case 3, `CBuildModeRailway` (312 B, ctor `0x140b37400`, vt `0x145106860`). Its slot 5 `0x140b37a00` takes the mouse event, converts screen x/y (`event+0x18/+0x1c`) through the ground picker `0x140287bc0` (fallback `0x1402877a0()+0x40/+0x48`), and calls **`0x140b39ce0(tool, event, type=event+0x10, button=event+0x14, &groundPoint{x,+8=z})`** directly (no `0x140b34670` router). This is **not** the street tool (case 1, `CBuildModeStreet`, vt `0x145106978`, state machine `0x140b40260` with vt32/33/34): rail is one state machine `0x140b39ce0` + preview updater `0x140b38510` + path builder `0x140b38680`, one state word `+0x94` initialised to **1** by the ctor (`0x140b37491`).
    - `type`: `0`=move, `1`=down, `2`=up, `3`=double-click; `button`: `0`=left, `1`=right, `2`=middle; slot 7 (`0x140b37ad0`) handles `button==4` (wheel): direction `0` → `b[tool+0x80]=1`, direction `1` → `b[tool+0x80]=0`.
@@ -2768,6 +2821,11 @@ terrain-baked decal:
 
 
 ## Job 176 — Anno 1800: the brushes (trees, ornaments by the area) (2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`slots`/`tag` + shipped `assets.xml`/`assetspc.xml`/`templates.xml`/`properties.xml`; subagent 176, parent raw-verified `0x140b41173`, `0x1402994b7`, `0x140872ce8`, `0x140b40988`, `0x1408d6441`; PROVEN unless marked)
+
+> **Read again by `checks`, 2026-12-29, in today's `Anno1800.exe`: the shape of the brush and its chance are right.**
+> - confirmed 2026-12-29: an ellipse in the rectangle from the tile pressed to the tile let go (`0x140b40ef1`..`0x140b40f92`, `0x140b41110`..`0x140b4115a`); its middle always counts, the others by the hash against the
+>   percents, with the z shifted and the x added (`0x140b41160`..`0x140b411a9`). In the hash of the trees round a building it is the other way round (`0x140d5dc55`..`0x140d5dc62`): two different patterns, not one.
+> - NOT read again: which tile is free, the growing, the sending of the command, the numbers of the assets.
 
 **Short answer.**
 - **Which tool paints.** One brush tool exists in the build-mode factory: `ConstructionMode` 4 (`Tree`) of the 5-name table `0x1452d32f8` (`Default`, `Street`, `Move`, `Railway`, `Tree`). It is the 120‑byte tree-painter object (`ctor 0x140b429b0`, `vt 0x145106640`, 32 slots, `init 0x140b40920`). No separate ornament brush exists in the build factory: cases 0–4 only; case 5 (`OrnamentsSource`) returns 0 (`0x140872ce8`). It serves the 15 assets with `<ConstructionMode>Tree</ConstructionMode>` — the four “natural trees” ornament menus (Moderate 7, South America 5, Arctic 1, Enbesa 2), including Old World `100721` “Lumberjack Trees Moderate”, which is also the Old World woodcutter tree.
