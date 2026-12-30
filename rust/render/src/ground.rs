@@ -130,6 +130,10 @@ pub struct Cover {
 }
 
 impl Cover {
+    pub fn is_empty(&self) -> bool {
+        self.shares.is_empty()
+    }
+
     /// Over that much *room* from *low* on. *of*: how much lies at a place, 0 to 1.
     pub fn of(low: [f64; 2], room: [f64; 2], of: impl Fn([f64; 2]) -> f64) -> Self {
         let side = MOST_TILES as f64 - 1.0;
@@ -376,6 +380,14 @@ impl Ground {
     }
 }
 
+impl Floor {
+    /// Without a grid: only where the ground of a region lies.
+    pub fn bare(self) -> Self {
+        let none = 0.0;
+        Self { tile: none, fifth: none, plot: none, shade: none, marks_area: none, outlines: Vec::new(), axes: false, ..self }
+    }
+}
+
 /// What ground.glsl is told of the *floor*; None: no grid.
 pub fn settings(floor: Option<&Floor>) -> Settings {
     let floats =
@@ -384,6 +396,7 @@ pub fn settings(floor: Option<&Floor>) -> Settings {
     let mut tell = |name: &str, value: Value| found.push((format!("u_ground_{name}"), value));
     let Some(own) = floor else {
         tell("look", floats(4, &[0.0; 4]));
+        tell("cover", floats(3, &[0.0; 3]));
         return found;
     };
     let ([red, green, blue], [x, z]) = (own.color, own.middle);

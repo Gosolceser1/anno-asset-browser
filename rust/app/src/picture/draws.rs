@@ -453,7 +453,9 @@ impl Scene {
     /// The ground grid as the camera sees it.
     fn floor(&self, projection: &Matrix, view: &Matrix, size: [i32; 2]) -> Option<Floor> {
         let of_game = self.has_game_grid();
-        let look = self.wishes.grid?;
+        let has_grid = self.wishes.grid.is_some();
+        // Without a grid the end of a region's ground still has to know where it lies.
+        let look = self.wishes.grid.or((!self.cover.is_empty()).then_some(Look::Quiet))?;
         let look = if look.is_of_game() && !of_game { Look::Quiet } else { look };
         // Anno 1800 shows the ground that a building works on by the edge of its grid.
         let is_1800 = self.grid.as_ref().is_some_and(|own| own.tiles == Tiles::Squares);
@@ -474,6 +476,7 @@ impl Scene {
             width: 1.0,
             axes: self.wishes.signs,
         };
-        ground.floor(GROUND, projection, view, size)
+        let floor = ground.floor(GROUND, projection, view, size)?;
+        Some(if has_grid { floor } else { floor.bare() })
     }
 }
