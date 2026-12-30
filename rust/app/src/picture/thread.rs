@@ -10,7 +10,7 @@ use anno_effects::film_camera::Eye;
 use crate::card::CARD;
 use crate::choice::{Held, Picked};
 use crate::clock;
-use crate::desk::plot::Plot;
+use crate::desk::in_hand::Plot;
 use crate::desk::tree::Listed;
 use crate::driver_log::DriverLog;
 use crate::ifo_lines::{self};
@@ -69,7 +69,7 @@ pub enum Timed {
     /// That object of the scene was pulled so far, in x and z.
     Pulled(usize, [f64; 2]),
     /// What is laid around the building, and what is said of the piece at the mouse.
-    Plot(crate::desk::plot::Shown),
+    Plot(crate::desk::in_hand::Shown),
 }
 
 /// Draws until the window is to be closed, one model after the other.
@@ -193,6 +193,8 @@ fn shows(
     opening_times::took("rest of the scene");
     let mut late = Late::new();
     let mut coming: Option<Coming> = None;
+    // Whether what comes is this same object: it goes on with what is laid here.
+    let mut comes_same = true;
     loop {
         let works = Instant::now();
         late.did(0);
@@ -308,7 +310,11 @@ fn shows(
                     Told::Does(Event::Close) => return Ok(None),
                     Told::Shows(next) => {
                         // Orders for one that is not shown any more.
-                        later.retain(next_scene::is_for_any);
+                        comes_same = next.plays.is_same && (comes_same || coming.is_none());
+                        later.retain(|own| {
+                            let is_plot = matches!(own, Told::Plots(_));
+                            next_scene::is_for_any(own) || is_plot && next.plays.is_same
+                        });
                         if let Some(own) = &mut coming {
                             own.asks(next);
                         } else {
@@ -319,6 +325,12 @@ fn shows(
                         false
                     }
                     own if coming.is_some() && !next_scene::is_for_the_one_before(&own) => {
+                        later.push(own);
+                        false
+                    }
+                    // The tiles are those of the other object that comes: this one would take
+                    // them along when it goes.
+                    own @ Told::Plots(_) if coming.is_some() && !comes_same => {
                         later.push(own);
                         false
                     }

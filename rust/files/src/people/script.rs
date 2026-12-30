@@ -10,11 +10,11 @@ use super::movement::{Kind, Mover, Piece, Planner, heading};
 use super::numbers::Own117;
 
 // The kinds of elements (0x14402b070 of Anno 1800, 0x144567f70 of Anno 117).
-const WALK: i64 = 0;
+pub(super) const WALK: i64 = 0;
 pub(super) const PLAY: i64 = 1;
 const WAIT: i64 = 2;
 const BRANCH: i64 = 3;
-const SPLINE: i64 = 4;
+pub(super) const SPLINE: i64 = 4;
 const CONTAINER: i64 = 5;
 const SHOW: i64 = 6;
 const BARRIER: i64 = 7;

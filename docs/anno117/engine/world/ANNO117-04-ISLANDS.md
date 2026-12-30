@@ -520,7 +520,7 @@ set):
    `GlobalAmbientName` values in the sample resolve at the 117 path (`amb_roman_01`,
    `amb_celtic_01`, `amb_egypt_01`); the fourth (`pbr_wetlands_rain_light_cold_02`, 2 islands) has
    **no file anywhere in the index**.
-4. **Prop-set path.** 1800 uses `data/config/engine/prop_sets/prop_sets.xml`; 117 ships
+4. **Prop-set path.** **[Job 205, confirmed 2026-12-30: 117 ships `data/base/config/engine/prop_sets.xml` 137,036 B extracted from config.rda; 1800 prop_sets/ path removed; see "Job 205".]** 1800 uses `data/config/engine/prop_sets/prop_sets.xml`; 117 ships
    `data/base/config/engine/prop_sets.xml` (one file). The vegetation prop set therefore resolves to
    `NOT FOUND` through the 1800 path table.
 5. **`.tmc` ground objects are empty in 117** (§4.2) — not a failure, a content change.

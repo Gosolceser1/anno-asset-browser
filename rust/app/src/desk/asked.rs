@@ -21,6 +21,7 @@ use super::{blender, command, is, missing, motions, mounted, patched, report, ve
 use crate::cast;
 use crate::installs;
 use crate::journal;
+use crate::modded;
 use crate::owned;
 use crate::plays::Picks;
 use crate::project;
@@ -34,7 +35,7 @@ const CHOOSE: [&str; 3] = ["folder", "sizes", "find"];
 
 /// All questions, with what each one wants.
 const THERE_ARE: &str = "There are: info, order, check [files of each], budget, index, \
-    overwrites <to.html>, profiles, sizes [depth] [most], ships, lost, problems [log or last]; \
+    overwrites <to.html>, profiles, sizes [depth] [most], ships, mods, mod <folder or zip>, style <folder or zip>, lost, problems [log or last]; \
     find <name> [most], layers <file>, versions <file>, save-versions <file> <to>, object <cfg>, \
     glb <cfg or scene> <to> [model], stage <cfg> <folder>, changes <glb saved in Blender>; \
     folder <extracted>, folders <newer> <older>, named <extracted>, write-sums <folder>, \
@@ -370,6 +371,9 @@ fn answer(
             ended(lines, true, false)
         }
         "ships" => ships(shelf),
+        "mods" => ended(modded::lines(&shelf.game)?, true, false),
+        "mod" => ended(modded::check(&shelf.game, path(0)?)?, true, false),
+        "style" => ended(modded::style(&shelf.game, path(0)?)?, true, false),
         "problems" => problems(rest),
         "object" => {
             let own = rest.get(1).map(|own| own.parse()).transpose();

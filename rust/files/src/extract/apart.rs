@@ -10,7 +10,7 @@ use crate::game::Game;
 const DELETED: &str = "_tombstones.txt";
 
 /// As zlib has it, so that a part is the same as that of the Python program.
-fn crc32(bytes: &[u8]) -> u32 {
+pub(crate) fn crc32(bytes: &[u8]) -> u32 {
     !bytes.iter().fold(!0, |own, byte| {
         (0..8).fold(own ^ u32::from(*byte), |own, _| {
             (own >> 1) ^ (0xEDB8_8320 & (own & 1).wrapping_neg())

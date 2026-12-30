@@ -17,6 +17,7 @@ mod steps;
 mod timeline;
 mod together;
 mod track;
+mod unmet;
 mod working_1800;
 
 use std::cell::RefCell;
@@ -39,6 +40,7 @@ use script::{Compiler, Player};
 pub use steps::Step;
 pub use timeline::{Clip, Timeline};
 use track::Track;
+pub use unmet::unmet;
 
 use crate::cfg::Place;
 use crate::game::{Game, Which};

@@ -136,7 +136,7 @@ impl Codes {
 }
 
 /// A code of one bit at best stands for 258 bytes: no stream makes more of a byte than this.
-const MOST: usize = 8 * 258;
+pub(crate) const MOST: usize = 8 * 258;
 
 /// The *size* bytes packed in *data*; none if it is damaged or of another size.
 pub fn inflate(data: &[u8], size: usize) -> Option<Vec<u8>> {
@@ -151,6 +151,15 @@ pub fn inflate_all(data: &[u8]) -> Option<Vec<u8>> {
     unpacked(data, data.len().saturating_mul(MOST), Vec::new())
 }
 
+/// The same without the frame of zlib around it, as in a .zip (RFC 1951).
+pub fn inflate_raw(data: &[u8], size: usize) -> Option<Vec<u8>> {
+    let mut out = Vec::new();
+    out.try_reserve_exact(size).ok()?;
+    let mut bits = Bits { data, at: 0, held: 0, count: 0 };
+    blocks(&mut bits, size, &mut out)?;
+    (out.len() == size).then_some(out)
+}
+
 /// What *data* unpacks to, at most *size* bytes, in the empty *out*.
 fn unpacked(data: &[u8], size: usize, mut out: Vec<u8>) -> Option<Vec<u8>> {
     let (&[method, flags], body) = data.split_first_chunk()?;
@@ -161,10 +170,18 @@ fn unpacked(data: &[u8], size: usize, mut out: Vec<u8>) -> Option<Vec<u8>> {
         return None;
     }
     let mut bits = Bits { data: body, at: 0, held: 0, count: 0 };
+    blocks(&mut bits, size, &mut out)?;
+    let end = bits.at - bits.count as usize / 8;
+    let sum = u32::from_be_bytes(body.get(end..end + 4)?.try_into().ok()?);
+    (adler(&out) == sum).then_some(out)
+}
+
+/// All blocks of a stream, which make at most *size* bytes of *out*.
+fn blocks(bits: &mut Bits, size: usize, out: &mut Vec<u8>) -> Option<()> {
     loop {
         let is_last = bits.take(1) == 1;
         match bits.take(2) {
-            0 => stored(&mut bits, &mut out)?,
+            0 => stored(bits, out)?,
             1 => {
                 let lengths: Vec<u8> = (0..288)
                     .map(|symbol| match symbol {
@@ -174,11 +191,11 @@ fn unpacked(data: &[u8], size: usize, mut out: Vec<u8>) -> Option<Vec<u8>> {
                         _ => 8,
                     })
                     .collect();
-                block(&mut bits, &mut out, size, &Codes::new(&lengths)?, &Codes::new(&[5; 30])?)?;
+                block(bits, out, size, &Codes::new(&lengths)?, &Codes::new(&[5; 30])?)?;
             }
             2 => {
-                let (symbols, distances) = codes(&mut bits)?;
-                block(&mut bits, &mut out, size, &symbols, &distances)?;
+                let (symbols, distances) = codes(bits)?;
+                block(bits, out, size, &symbols, &distances)?;
             }
             _ => return None,
         }
@@ -186,12 +203,9 @@ fn unpacked(data: &[u8], size: usize, mut out: Vec<u8>) -> Option<Vec<u8>> {
             return None;
         }
         if is_last {
-            break;
+            return Some(());
         }
     }
-    let end = bits.at - bits.count as usize / 8;
-    let sum = u32::from_be_bytes(body.get(end..end + 4)?.try_into().ok()?);
-    (adler(&out) == sum).then_some(out)
 }
 
 fn adler(data: &[u8]) -> u32 {

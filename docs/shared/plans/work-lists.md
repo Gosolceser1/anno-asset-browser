@@ -27,6 +27,8 @@ to the owner of its crate or folder.
 | `checks` (reads every branch before it is merged, measures leaks and speed, keeps our tools; changes no file of the others) | `binja`, `binja-host`, `bench` | none | the sources of `tools/dev` and its `README.md`; the marks `confirmed <date>` and `WRONG` under an answer of DeepSeek that the main chat asks it to check |
 | `deepseek` (OpenCode, in the main folder, not a session of the app; decodes in the two exes, writes only `.md`) | none | none | its answers in `docs/<game>/engine/` and `docs/shared/fixes/`, by its queue in `docs/shared/plans/engine-work-plan.md`; `docs/shared/plans/mail.md` |
 
+**`rust/app/src/next_scene.rs`** (the threads that make the next object, D3) belongs to `drawing` (main, 2026-12-30).
+
 **Hub files.** `picture.rs` is cut by what it does (job S6, done; `cut-of-picture.md` has the table): in `picture/`, `thread.rs`, `mouse.rs` and `opened.rs` belong to `window`; `draws.rs`, `lines.rs`, `hour.rs` and `limit.rs` to `drawing`; the rest to `shows`. `main.rs`,
 `check.rs` and `usage.rs` belong to `main`: your module line, your `--check` branch and your switch ride in your commit as "Lines in
 others' files". The Python program `app/` is nobody's: it is not changed any more, only read.
@@ -399,7 +401,7 @@ open that our program needs, by owner; the place in brackets has the facts. The 
 - [ ] A production chain as one scene: `Chains::whole` gives who stands in it; where they stand to each other is ours and says so. Jobs 108, 109 (how many of each, how goods pass) with DeepSeek.
 - [ ] Palace, zoos, museums: no layout is shipped and none is in the saves here.
 - [ ] 14 crop farms of Anno 117 ship only the border of their fields; pasture fences and drawn borders of Anno 117; differences in height.
-- [ ] Rails of a mine and water channels (Anno 1800, `WorkAreaPath`), 11 bridges and floors on a flat street, a troop's leader and banner (Anno 117) (`assets-and-packages.md`, Open issues).
+- [ ] Rails of a mine and water channels (Anno 1800, `WorkAreaPath`), 11 bridges and floors on a flat street, a troop's leader and banner (Anno 117) (`assets-and-packages.md`, Open issues). **[Job 197, 2026-12-29: rails/channels WorkAreaPath and 11 flat-street bridges/floors decoded (see ANNO1800-OBJECT-STATE-MAP.md "Job 197"); Job 198, 2026-12-29: 117 leader = element index 0 / grid place 0 decoded; 3D BannerCfg consumer UNKNOWN (protected >=0x1478ed000), leader standard + 2D HUD banner only plain-code banners (see ANNO117-OBJECT-CONDITION-BITS.md "Job 198").]**
 - [ ] The games' own blueprints in the hologram shows: jobs 110, 111 with DeepSeek.
 
 **The game's own grid (user, 2026-12-28, 22:40: "can we have grid upgraded to the real grid from the games?")**
@@ -416,13 +418,13 @@ open that our program needs, by owner; the place in brackets has the facts. The 
 - [ ] The first opening with a driver that has none of our shaders: 0.3 to 5.0 s (Anno 117's sheep farm 4.2 s for 56 programs).
 - [ ] The Hippodrome: 21 ms a picture against 6.25 (D5, corners in the sun's shadow).
 - [ ] Particles that draw waves and foam into water (126 emitters skipped); lights on people; a person's one-shot effect ends too early (30 in Anno 1800). **[Job 191, answered 2026-12-29 for 1800: one-shot effect end order = track EndTime OFF refcount (particles in air finish) -> sequence stop at S.end/takeover (not D clamp) -> non-looped .rdp emitter life trunc(FC*FrameTime*TimeScale*(1/speed)) (`0x141cb59be`); own effects start at node ctor clock not package clock (viewer bug); EffectRestartOffset does not exist in 1800; see animation-and-feedback.md "Job 191".]**
-- [ ] Anno 117: SMAA, the second colour table, the texture shift of DLSS (`cUpscaleMipBias`).
+- [ ] Anno 117: SMAA, the second colour table, the texture shift of DLSS (`cUpscaleMipBias`). **[Job 199, 2026-12-29: second colour table answered/decoded (two tables via 0x142519a50 trapezoid, ambient P/area/weather layers, top-3 sort, shader mix and PQ lookup with white point 200; 34/101 docs have second table; viewer gaps listed in "Job 199"); SMAA and DLSS texture shift still open.]**
 - [ ] `heavy_04` orange at night in 3 of 12 runs: cause UNKNOWN. Two gun textures told NOT DRAWN.
 - [ ] Never run on an AMD or Intel card, and never for an hour.
 
 **Sound** (`sound.md`, Open issues)
-- [?] Anno 117: what an event sets before it plays (actions 0x1901): a small and a large building sound like a medium one. The code lies where the user has not said that it may be read.
-- [ ] Both games: voice limits (33 pairs in Anno 1800), echo sends, more than two loudspeakers, the actions that play nothing.
+- [?] Anno 117: what an event sets before it plays (actions 0x1901): a small and a large building sound like a medium one. The code lies where the user has not said that it may be read. **[Job 195, 2026-12-29: decoded below 0x1478ed000: 0x1901 = Wwise ActionSetSwitch 154 records matching XML; values small_wood/small/medium/large + environment-only + street_type + ux_btn; ActionSetState 0x1204 too; event variant chosen by object BLD_Build audio list; plain code material/blueprint switch setters traced; execution order/persistence remains UNKNOWN (protected Wwise dispatcher); see animation-and-feedback.md "Job 195".]**
+- [ ] Both games: voice limits (33 pairs in Anno 1800), echo sends, more than two loudspeakers, the actions that play nothing. **[Job 194, 2026-12-29: voice limits decoded for 1800 (AdvSettings maxinst, per-key/global chain, priority formula `0x1449ff220`/`0x1449fa8d0`, victim 0x1449f97d0 lowest priority/oldest by bKillNewest, global 512) and 117 below boundary (limit +0xc2, priority 0x145036440/0x1450341a0, call 0x15617dcc0 protected); pairs recount 28/19 in 1800, 4/4 in 117 under viewer endless rule (old 33 not reproduced); echo sends/other items still open; see animation-and-feedback.md "Job 194".]**
 - [ ] Nothing was compared by ear beside the running game.
 
 **Animation** (`animation-and-feedback.md`)
