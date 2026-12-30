@@ -27,7 +27,8 @@ pub fn text(ask: &Ask) -> Answer {
     let mut told = Vec::new();
     for words in ask.each("ADDRESS")? {
         let function = ask.function(words)?;
-        let skipped = function.skipped().map_or(String::new(), |why| format!(", analysis left out: {why}"));
+        let skipped =
+            function.skipped().map_or(String::new(), |why| format!(", analysis left out: {why}"));
         told.push(format!("// {}, {} bytes{skipped}", function.label(), function.bytes()));
         told.extend(chosen(&function.lines(level)?, ask.option("find"), around));
     }
@@ -40,7 +41,8 @@ pub fn find(ask: &Ask) -> Answer {
     let (mut told, functions) = (Vec::new(), ask.functions()?);
     ask.over(&functions, |function| {
         // The plain instructions are read from the bytes: nothing has to be made or kept for them.
-        let lines = if level == "disasm" { function.instructions() } else { function.lines(level)? };
+        let lines =
+            if level == "disasm" { function.instructions() } else { function.lines(level)? };
         for (at, line) in lines.iter().filter(|(_, line)| line.contains(words)) {
             told.push(format!("{at:#x}\t{}\t{}", function.label(), line.trim()));
         }
@@ -67,8 +69,14 @@ pub fn together(ask: &Ask) -> Answer {
             .map(|word| lines.iter().find(|(_, line)| has_word(line, word)).map(|(at, _)| *at))
             .collect();
         if places.iter().all(Option::is_some) {
-            let places: Vec<String> = places.into_iter().flatten().map(|at| format!("{at:#x}")).collect();
-            told.push(format!("{}\t{} bytes\tfirst at {}", function.label(), function.bytes(), places.join(", ")));
+            let places: Vec<String> =
+                places.into_iter().flatten().map(|at| format!("{at:#x}")).collect();
+            told.push(format!(
+                "{}\t{} bytes\tfirst at {}",
+                function.label(),
+                function.bytes(),
+                places.join(", ")
+            ));
         }
         Ok(())
     })?;
@@ -80,10 +88,18 @@ pub fn refs(ask: &Ask) -> Answer {
     for words in ask.each("ADDRESS")? {
         let at = ask.address(words)?;
         let (code, data) = (ask.exe.code_to(at), ask.exe.data_to(at));
-        told.push(format!("{at:#x} {}: {} in code, {} in data", ask.exe.meaning(at), code.len(), data.len()));
+        told.push(format!(
+            "{at:#x} {}: {} in code, {} in data",
+            ask.exe.meaning(at),
+            code.len(),
+            data.len()
+        ));
         for (from, function) in code {
             let lines = function.as_ref().map(Func::instructions).unwrap_or_default();
-            let line = lines.iter().find(|(place, _)| *place == from).map_or("", |(_, line)| line.as_str());
+            let line = lines
+                .iter()
+                .find(|(place, _)| *place == from)
+                .map_or("", |(_, line)| line.as_str());
             told.push(format!("  code\t{from:#x}\t{}\t{line}", owner(function.as_ref())));
         }
         for from in data {
@@ -98,7 +114,8 @@ fn jumps(data: &[u8], base: u64, targets: &HashSet<u64>) -> Vec<(u64, u64)> {
     let mut found = Vec::new();
     for at in 0..data.len().saturating_sub(4) {
         if matches!(data[at], 0xe8 | 0xe9) {
-            let distance = i32::from_le_bytes([data[at + 1], data[at + 2], data[at + 3], data[at + 4]]);
+            let distance =
+                i32::from_le_bytes([data[at + 1], data[at + 2], data[at + 3], data[at + 4]]);
             let target = (base + at as u64 + 5).wrapping_add_signed(i64::from(distance));
             if targets.contains(&target) {
                 found.push((target, base + at as u64));
@@ -120,7 +137,8 @@ fn stored(data: &[u8], base: u64, targets: &HashSet<u64>) -> Vec<(u64, u64)> {
 
 pub fn pointers(ask: &Ask) -> Answer {
     const PIECE: u64 = 1 << 24;
-    let targets: HashSet<u64> = ask.each("ADDRESS")?.iter().map(|one| ask.address(one)).collect::<Result<_, _>>()?;
+    let targets: HashSet<u64> =
+        ask.each("ADDRESS")?.iter().map(|one| ask.address(one)).collect::<Result<_, _>>()?;
     let mut found = BTreeMap::new();
     for (start, end, flags) in ask.exe.segments() {
         let mut at = start;
@@ -150,7 +168,10 @@ pub fn pointers(ask: &Ask) -> Answer {
 
 /// The functions that call *function*: (function, place).
 pub fn calling(exe: &Exe, function: &Func) -> Vec<(Func, u64)> {
-    exe.code_to(function.start()).into_iter().filter_map(|(at, from)| from.map(|one| (one, at))).collect()
+    exe.code_to(function.start())
+        .into_iter()
+        .filter_map(|(at, from)| from.map(|one| (one, at)))
+        .collect()
 }
 
 pub fn called(exe: &Exe, function: &Func) -> Vec<(Func, u64)> {
@@ -184,7 +205,11 @@ fn tree(ask: &Ask, next: fn(&Exe, &Func) -> Vec<(Func, u64)>) -> Answer {
         }
         let mut places: BTreeMap<u64, (Func, Vec<String>)> = BTreeMap::new();
         for (one, at) in next(&ask.exe, &function) {
-            places.entry(one.start()).or_insert_with(|| (one, Vec::new())).1.push(format!("{at:#x}"));
+            places
+                .entry(one.start())
+                .or_insert_with(|| (one, Vec::new()))
+                .1
+                .push(format!("{at:#x}"));
         }
         ask.tell(&format!("{} functions", seen.len()))?;
         // From the back, so that the first one is taken first.
@@ -192,7 +217,12 @@ fn tree(ask: &Ask, next: fn(&Exe, &Func) -> Vec<(Func, u64)>) -> Answer {
             if seen.insert(start) {
                 open.push((one, depth + 1));
             } else {
-                told.push(format!("{}{} (above) at {}", "  ".repeat(depth + 1), one.label(), at.join(", ")));
+                told.push(format!(
+                    "{}{} (above) at {}",
+                    "  ".repeat(depth + 1),
+                    one.label(),
+                    at.join(", ")
+                ));
             }
         }
     }
@@ -212,7 +242,9 @@ pub fn callees(ask: &Ask) -> Answer {
 }
 
 pub fn functions(ask: &Ask) -> Answer {
-    let line = |one: &Func| format!("{:#x}\t{}\t{}\t{}", one.start(), one.bytes(), one.name(), one.declared());
+    let line = |one: &Func| {
+        format!("{:#x}\t{}\t{}\t{}", one.start(), one.bytes(), one.name(), one.declared())
+    };
     let mut told = vec!["start\tbytes\tname\ttype".to_string()];
     let functions = ask.functions()?;
     ask.over(&functions, |one| {
@@ -228,7 +260,8 @@ fn compared(line: &str) -> Option<u64> {
 }
 
 pub fn switch(ask: &Ask) -> Answer {
-    let last = number(ask.first("CASES")?)?.checked_sub(1).ok_or("a switch has at least one case")?;
+    let last =
+        number(ask.first("CASES")?)?.checked_sub(1).ok_or("a switch has at least one case")?;
     let (mut told, functions) = (Vec::new(), ask.functions()?);
     ask.over(&functions, |function| {
         let lines = function.instructions();
@@ -236,7 +269,8 @@ pub fn switch(ask: &Ask) -> Answer {
             let behind = &lines[at + 1..lines.len().min(at + 9)];
             let guarded = behind.iter().any(|(_, line)| line.starts_with("ja"));
             // A jump to a register is one through a table; `jmp 0x...` is a plain one.
-            let jumps = behind.iter().any(|(_, line)| line.starts_with("jmp") && !line.contains("0x"));
+            let jumps =
+                behind.iter().any(|(_, line)| line.starts_with("jmp") && !line.contains("0x"));
             if compared(line) == Some(last) && guarded && jumps {
                 told.push(format!("{place:#x}\t{}\t{line}", function.label()));
             }
@@ -263,7 +297,10 @@ mod tests {
     #[test]
     fn only_lines_with_the_words_and_their_neighbours_stay() {
         let lines: Vec<(u64, String)> = (0..6).map(|at| (at, format!("line {at}"))).collect();
-        assert_eq!(chosen(&lines, Some("line 3"), 1), ["0x2  line 2", "0x3  line 3", "0x4  line 4"]);
+        assert_eq!(
+            chosen(&lines, Some("line 3"), 1),
+            ["0x2  line 2", "0x3  line 3", "0x4  line 4"]
+        );
         assert_eq!(chosen(&lines, None, 0).len(), 6);
     }
 

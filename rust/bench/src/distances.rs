@@ -12,14 +12,20 @@ const NO_TURN: i32 = 75; // of quietly
 
 pub fn run(asked: &Asked) -> Result<bool, String> {
     let [exe, game, cfg, folder] = &asked.words[..] else {
-        return Err("distances needs an exe, a game's folder, a .cfg and a folder for the pictures".into());
+        return Err(
+            "distances needs an exe, a game's folder, a .cfg and a folder for the pictures".into(),
+        );
     };
-    let switch: Vec<&str> = asked.switch("--switch").ok_or("distances needs a --switch")?.split(' ').collect();
+    let switch: Vec<&str> =
+        asked.switch("--switch").ok_or("distances needs a --switch")?.split(' ').collect();
     let more: Vec<&str> = asked.switch("--more").map_or(Vec::new(), |own| own.split(' ').collect());
     let own = std::env::current_exe().map_err(|why| why.to_string())?;
     let quietly = own.with_file_name("quietly.exe");
     if !quietly.exists() {
-        return Err(format!("{} is not there: start the anno_bench of tools/dev", quietly.display()));
+        return Err(format!(
+            "{} is not there: start the anno_bench of tools/dev",
+            quietly.display()
+        ));
     }
     std::fs::create_dir_all(folder).map_err(|why| format!("{folder}: {why}"))?;
     let name = Path::new(cfg).file_stem().unwrap_or_default().to_string_lossy();
@@ -36,13 +42,20 @@ pub fn run(asked: &Asked) -> Result<bool, String> {
                 }
                 let mut command = Command::new(&quietly);
                 command.args(["picture", exe, "--check", &file, "--short", "--model", game, cfg]);
-                command.args(["--as-from", &at.to_string(), "--dots", &dots.to_string()]).args(&more).args(switch);
+                command
+                    .args(["--as-from", &at.to_string(), "--dots", &dots.to_string()])
+                    .args(&more)
+                    .args(switch);
                 let told = command.output().map_err(|why| why.to_string())?;
                 if !told.status.success() {
                     let text = [told.stdout, told.stderr].concat();
                     let text = String::from_utf8_lossy(&text);
                     let last: Vec<&str> = text.lines().rev().take(3).collect();
-                    let why = if told.status.code() == Some(NO_TURN) { "no turn" } else { "the program failed" };
+                    let why = if told.status.code() == Some(NO_TURN) {
+                        "no turn"
+                    } else {
+                        "the program failed"
+                    };
                     return Err(format!("{file}: {why}: {}", last.join(" | ")));
                 }
                 Picture::read(&file)
@@ -53,7 +66,9 @@ pub fn run(asked: &Asked) -> Result<bool, String> {
                     println!("{name}, {at} m, {dots} dots: {own}");
                     is_same &= own.any == 0;
                 }
-                None => return Err(format!("{name}, {at} m: the two pictures have not the same size")),
+                None => {
+                    return Err(format!("{name}, {at} m: the two pictures have not the same size"));
+                }
             }
         }
     }

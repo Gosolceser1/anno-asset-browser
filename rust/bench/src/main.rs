@@ -91,12 +91,15 @@ fn run() -> Result<bool, String> {
         "compare" => compare::run(&asked(&["--out"])?),
         "sheet" => sheet::run(&asked(&["--wide"])?),
         "distances" => distances::run(&asked(&["--switch", "--at", "--dots", "--more"])?),
-        "leaks" => {
-            leaks::run(&asked(&["--rounds", "--stay", "--list", "--shows", "--limits", "--minutes"])?)
-        }
-        "shows" => {
-            kept::run(&asked(&["--times", "--stay", "--on", "--then", "--minutes"])?)
-        }
+        "leaks" => leaks::run(&asked(&[
+            "--rounds",
+            "--stay",
+            "--list",
+            "--shows",
+            "--limits",
+            "--minutes",
+        ])?),
+        "shows" => kept::run(&asked(&["--times", "--stay", "--on", "--then", "--minutes"])?),
         "tags" => tags::run(&asked(&[])?),
         "copy" => copy::run(&asked(&[])?),
         _ => Err(USAGE.to_owned()),

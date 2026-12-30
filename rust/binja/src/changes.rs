@@ -24,6 +24,8 @@ struct Watch {
 
 /// Called by Binary Ninja while it saves: false ends the saving, and nothing is written.
 unsafe extern "C" fn goes_on(watch: *mut c_void, _now: u64, _all: u64) -> bool {
+    // SAFETY: Binary Ninja hands back the pointer that `save` gave it: its own `Watch`, which
+    // outlives the saving and which nobody else touches meanwhile.
     let watch = unsafe { &mut *(watch as *mut Watch) };
     let reserve = memory().1;
     watch.lowest = watch.lowest.min(reserve);
@@ -41,6 +43,9 @@ pub fn save(ask: &Ask) -> Answer {
     let mut watch = Watch { least: ask.count("least", 18)? as f64, lowest: memory().1, calls: 0 };
     let own = &raw mut watch as *mut c_void;
     let path = ask.exe.path();
+    // SAFETY: the view is alive as long as the job (`Exe::raw`); the settings are freed on every
+    // way out; `own` points to `watch`, which outlives the saving; the text of the path lives to
+    // the end of its call.
     let (path, saved) = unsafe {
         let settings = BNCreateSaveSettings();
         let said = if ask.exe.is_database() {
@@ -52,7 +57,13 @@ pub fn save(ask: &Ask) -> Answer {
                 BNFreeSaveSettings(settings);
                 return Err(format!("{path} exists already; open it instead"));
             }
-            let saved = BNCreateDatabaseWithProgress(ask.exe.raw, text(&path).as_ptr(), own, goes_on, settings);
+            let saved = BNCreateDatabaseWithProgress(
+                ask.exe.raw,
+                text(&path).as_ptr(),
+                own,
+                goes_on,
+                settings,
+            );
             (path, saved)
         };
         BNFreeSaveSettings(settings);
@@ -98,8 +109,12 @@ fn give(ask: &Ask, wanted: Vec<(u64, String)>) -> Answer {
             ask.exe.name_functions(&names);
             Ok(())
         })?;
+        // SAFETY: the view is alive as long as the job (`Exe::raw`).
         unsafe { BNUpdateAnalysisAndWait(ask.exe.raw) };
-        let kept = names.iter().filter(|(at, name)| ask.exe.starting(*at).is_some_and(|one| one.name() == *name)).count();
+        let kept = names
+            .iter()
+            .filter(|(at, name)| ask.exe.starting(*at).is_some_and(|one| one.name() == *name))
+            .count();
         told.insert(0, format!("named {kept} of {count}; not saved yet"));
     } else {
         told.insert(0, format!("would name {count} of {}", wanted.len()));
@@ -113,7 +128,9 @@ fn rows(words: &str) -> Result<Vec<(u64, String)>, String> {
     for line in words.lines().filter(|line| line.starts_with("0x")) {
         let mut cells = line.split('\t');
         match (cells.next(), cells.next()) {
-            (Some(at), Some(name)) if !name.trim().is_empty() => found.push((number(at)?, name.trim().to_string())),
+            (Some(at), Some(name)) if !name.trim().is_empty() => {
+                found.push((number(at)?, name.trim().to_string()))
+            }
             _ => return Err(format!("no name in the line {line:?}")),
         }
     }
@@ -151,15 +168,21 @@ pub fn name_from_texts(ask: &Ask) -> Answer {
     // Several names in one function are those of others that the compiler put into it.
     let several = users.values().filter(|names| names.len() > 1).count();
     let single = users.into_iter().filter(|(_, names)| names.len() == 1);
-    let wanted = single.filter_map(|(at, names)| names.into_iter().next().map(|name| (at, name))).collect();
-    Ok(format!("{several} functions use more than one such name and stay as they are\n{}", give(ask, wanted)?))
+    let wanted =
+        single.filter_map(|(at, names)| names.into_iter().next().map(|name| (at, name))).collect();
+    Ok(format!(
+        "{several} functions use more than one such name and stay as they are\n{}",
+        give(ask, wanted)?
+    ))
 }
 
 /// `.?AVCScenarioPanel@rdui@@` as `rdui::CScenarioPanel`. Names with templates stay as they are.
 fn plain(name: &str) -> String {
     let short = name.strip_prefix(".?AV").or_else(|| name.strip_prefix(".?AU")).unwrap_or(name);
     match short.strip_suffix("@@") {
-        Some(inner) if !inner.contains(['?', '$']) => inner.rsplit('@').collect::<Vec<_>>().join("::"),
+        Some(inner) if !inner.contains(['?', '$']) => {
+            inner.rsplit('@').collect::<Vec<_>>().join("::")
+        }
         _ => short.to_string(),
     }
 }
@@ -176,8 +199,12 @@ pub fn name_from_classes(ask: &Ask) -> Answer {
     }
     let shared = places.values().filter(|names| names.len() > 1).count();
     let single = places.into_iter().filter(|(_, names)| names.len() == 1);
-    let wanted = single.filter_map(|(at, names)| names.into_iter().next().map(|name| (at, name))).collect();
-    Ok(format!("{shared} functions are in several tables and stay as they are\n{}", give(ask, wanted)?))
+    let wanted =
+        single.filter_map(|(at, names)| names.into_iter().next().map(|name| (at, name))).collect();
+    Ok(format!(
+        "{shared} functions are in several tables and stay as they are\n{}",
+        give(ask, wanted)?
+    ))
 }
 
 pub fn comment(ask: &Ask) -> Answer {
@@ -187,11 +214,19 @@ pub fn comment(ask: &Ask) -> Answer {
     let function = ask.exe.holding(at).ok_or_else(|| format!("no function has {at:#x}"))?;
     if ask.apply {
         ask.exe.change(|| {
-            if at == function.start() { function.comment(&words) } else { function.comment_at(at, &words) }
+            if at == function.start() {
+                function.comment(&words)
+            } else {
+                function.comment_at(at, &words)
+            }
             Ok(())
         })?;
     }
-    Ok(format!("{} at {at:#x} in {}: {words}", if ask.apply { "written" } else { "would write" }, function.label()))
+    Ok(format!(
+        "{} at {at:#x} in {}: {words}",
+        if ask.apply { "written" } else { "would write" },
+        function.label()
+    ))
 }
 
 /// Mark a section that the game writes to as data. Under a label as code or constant data, Binary Ninja reads its
@@ -200,8 +235,12 @@ pub fn label(ask: &Ask) -> Answer {
     alone(ask)?;
     let name = ask.first("SECTION")?;
     let sections = ask.exe.sections();
-    let one = sections.iter().find(|one| one.name == name).ok_or_else(|| format!("{name}: no such section"))?;
-    let flags = ask.exe.segments().into_iter().find(|(start, end, _)| (*start..*end).contains(&one.start));
+    let one = sections
+        .iter()
+        .find(|one| one.name == name)
+        .ok_or_else(|| format!("{name}: no such section"))?;
+    let flags =
+        ask.exe.segments().into_iter().find(|(start, end, _)| (*start..*end).contains(&one.start));
     if flags.is_none_or(|(_, _, flags)| flags & 2 == 0) {
         return Err(format!("{name} cannot be written: its label is right"));
     }
@@ -209,14 +248,28 @@ pub fn label(ask: &Ask) -> Answer {
         return Ok(format!("{name} is already marked as data"));
     }
     if !ask.apply {
-        return Ok(format!("would mark {name} {:#x}-{:#x} as data that can be written", one.start, one.end));
+        return Ok(format!(
+            "would mark {name} {:#x}-{:#x} as data that can be written",
+            one.start, one.end
+        ));
     }
     // Held, so that not everything is analysed again before somebody has looked at the free memory.
+    // SAFETY: the view is alive as long as the job (`Exe::raw`); texts end with a 0 and outlive the
+    // call.
     unsafe {
         BNSetAnalysisHold(ask.exe.raw, true);
         BNAddUserSection(
-            ask.exe.raw, text(name).as_ptr(), one.start, one.end - one.start, 3, c"".as_ptr(), 1, 1, c"".as_ptr(),
-            c"".as_ptr(), 0,
+            ask.exe.raw,
+            text(name).as_ptr(),
+            one.start,
+            one.end - one.start,
+            3,
+            c"".as_ptr(),
+            1,
+            1,
+            c"".as_ptr(),
+            c"".as_ptr(),
+            0,
         );
     }
     Ok(format!("{name} is marked as data. The analysis is held: `continue apply` lets it go on"))
@@ -226,6 +279,8 @@ pub fn go_on(ask: &Ask) -> Answer {
     if !ask.apply {
         return Ok("would let the analysis go on".to_string());
     }
+    // SAFETY: the view is alive as long as the job (`Exe::raw`); texts end with a 0 and outlive the
+    // call.
     unsafe {
         BNSetAnalysisHold(ask.exe.raw, false);
         BNUpdateAnalysis(ask.exe.raw);
@@ -234,16 +289,25 @@ pub fn go_on(ask: &Ask) -> Answer {
 }
 
 pub fn set(ask: &Ask) -> Answer {
-    let [key, value] = ask.plain.as_slice() else { return Err("KEY and JSON are needed".to_string()) };
+    let [key, value] = ask.plain.as_slice() else {
+        return Err("KEY and JSON are needed".to_string());
+    };
+    // SAFETY: nothing of ours is handed over but a text that ends with a 0, if any; the answer is
+    // freed below.
     let settings = unsafe { BNCreateSettings(c"default".as_ptr()) };
-    let before = state::setting(settings, ask, key);
+    // SAFETY: the settings were made above and are freed only below.
+    let before = unsafe { state::setting(settings, ask, key) };
     let done = !ask.apply
         // 4: for this user, in every file.
+        // SAFETY: the settings are freed only below; no view and no function are meant by the
+        // nulls; both texts outlive the call.
         || unsafe {
             let (view, function) = (std::ptr::null_mut(), std::ptr::null_mut());
             BNSettingsSetJson(settings, view, function, 4, text(key).as_ptr(), text(value).as_ptr())
         };
-    let after = state::setting(settings, ask, key);
+    // SAFETY: the settings were made above and are freed only below.
+    let after = unsafe { state::setting(settings, ask, key) };
+    // SAFETY: handed to us to free, freed only here, and what was read of it is a copy.
     unsafe { BNFreeSettings(settings) };
     match (done, ask.apply) {
         (false, _) => Err(format!("{key}: Binary Ninja refused {value}")),

@@ -2,7 +2,6 @@
 //! this one lies in. Test programs have another place, and do not count.
 use std::os::windows::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
-use std::ptr::null_mut;
 
 use crate::Handle;
 
@@ -35,7 +34,7 @@ fn file_of(number: u32) -> Option<PathBuf> {
     // SAFETY: the name has room for *long* letters, and the handle is closed once.
     let is_told = unsafe {
         let own = OpenProcess(ASKS, 0, number);
-        if own == null_mut() {
+        if own.is_null() {
             return None;
         }
         let is_told = QueryFullProcessImageNameW(own, 0, name.as_mut_ptr(), &mut long) != 0;
