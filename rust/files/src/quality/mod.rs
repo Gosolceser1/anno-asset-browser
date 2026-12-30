@@ -120,13 +120,22 @@ pub struct Choice {
     pub is_camera_extended: bool,
 }
 
-/// What the address of *code* [end - 4 .. end] leads to, where the next instruction is at *end*.
+/// The folder of a game below the documents, as its exe names it.
+pub(crate) fn below_documents(which: Which, program: &Program) -> Option<PathBuf> {
+    match which {
+        Which::Anno1800 => rules_1800::folder(program).map(PathBuf::from),
+        // The first part of the path to its settings.
+        Which::Anno117 => rules_117::file(program)?.iter().next().map(PathBuf::from),
+    }
+}
+
 /// Anno 1800: its folder below the documents.
 pub(crate) fn folder_1800(program: &Program) -> Option<String> {
     rules_1800::folder(program)
 }
 
-fn target(at: u64, code: &[u8], end: usize) -> Option<u64> {
+/// What the address of *code* [end - 4 .. end] leads to, where the next instruction is at *end*.
+pub(crate) fn target(at: u64, code: &[u8], end: usize) -> Option<u64> {
     let away = i32::from_le_bytes(code.get(end.checked_sub(4)?..end)?.try_into().ok()?);
     (at + end as u64).checked_add_signed(away.into())
 }

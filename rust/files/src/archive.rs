@@ -1,4 +1,6 @@
 //! The games' RDA archives (V2.2, and V2.0 of Anno 2070): which files are in them, and their bytes.
+use crate::disk;
+use crate::patch::changed::Changed;
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -120,6 +122,11 @@ pub struct Entry {
 }
 
 impl Entry {
+    /// A file that lies loose, the one with that number in `Archive::loose`.
+    pub(crate) fn loose(name: String, at: usize, size: u64, time: u64) -> Self {
+        Self { flags: 0, name, offset: at as u64, stored: size, size, time, piece: None }
+    }
+
     /// An entry without bytes, for the tests.
     #[cfg(test)]
     pub(crate) fn plain(name: &str, size: u64, is_deleted: bool) -> Self {
@@ -136,6 +143,27 @@ pub struct Archive {
     pub name: String,
     pub path: PathBuf,
     pub entries: Vec<Entry>,
+    /// Where each file lies on the disk, when this is no archive but a folder of them (`mods.rs`);
+    /// the `offset` of an entry is its place in here. Empty for an archive.
+    pub loose: Vec<Loose>,
+}
+
+/// A file that lies in no archive.
+pub enum Loose {
+    File(PathBuf),
+    /// One of the game with what mods change in it.
+    Changed(Changed),
+}
+
+impl Archive {
+    /// The bytes of *entry* when it lies loose. The file as it is now: a modder saves it anew while
+    /// the program is open.
+    fn loose(&self, entry: &Entry) -> Option<Result<Vec<u8>, String>> {
+        Some(match self.loose.get(usize::try_from(entry.offset).ok()?)? {
+            Loose::File(path) => disk::read(path),
+            Loose::Changed(own) => own.bytes(),
+        })
+    }
 }
 
 pub(crate) fn read(file: &mut (impl Read + Seek), at: u64, size: u64) -> Result<Vec<u8>, String> {
@@ -196,7 +224,7 @@ impl Archive {
     pub(crate) fn open(path: &Path) -> Result<Self, String> {
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let entries = Self::entries(path).map_err(|problem| format!("{name}: {problem}"))?;
-        Ok(Self { name, path: path.into(), entries })
+        Ok(Self { name, path: path.into(), entries, loose: Vec::new() })
     }
 
     fn entries(path: &Path) -> Result<Vec<Entry>, String> {
@@ -457,6 +485,9 @@ pub fn bytes(own: &Live) -> Result<Vec<u8>, String> {
         return found.unwrap_or_else(|| Err(own.entry.name.clone()));
     }
     let (archive, entry) = (own.archive, own.entry);
+    if let Some(found) = archive.loose(entry) {
+        return found.map_err(|problem| format!("{}: {}: {problem}", archive.name, entry.name));
+    }
     File::open(&archive.path)
         .map_err(|error| error.to_string())
         .and_then(|mut file| read(&mut file, entry.offset, entry.stored))
@@ -519,12 +550,19 @@ fn with_own<T: Send>(
     each(&together, |files| {
         let (archive, first) = (files[0].archive, files[0].entry);
         let (at, stored, size) = first.piece.unwrap_or((first.offset, first.stored, first.size));
-        let raw = if stop.load(Ordering::Relaxed) {
+        let is_stopped = stop.load(Ordering::Relaxed);
+        let loose = if is_stopped { None } else { archive.loose(first) };
+        let raw = if is_stopped {
             Err("stopped".to_string())
+        } else if loose.is_some() {
+            Ok(Vec::new())
         } else {
             in_open(&archive.path, |file| read(file, at, stored))
         };
-        let whole = raw.and_then(|raw| unpack(first, raw, size));
+        let whole = match loose {
+            Some(own) => raw.and(own),
+            None => raw.and_then(|raw| unpack(first, raw, size)),
+        };
         let told = |one: &Live, problem: String| {
             format!("{}: {}: {problem}", archive.name, one.entry.name)
         };

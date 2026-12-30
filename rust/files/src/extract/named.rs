@@ -4,7 +4,7 @@
 //! That a file names another is read from the files of the game. To which of several that name it a file is put is a
 //! choice of the viewer, for its list alone.
 use std::cmp::Reverse;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, PoisonError};
 
 use super::needs::{Pictures, Search, names_others};
@@ -62,6 +62,24 @@ pub struct Said {
     web: Web,
     /// Those that were read.
     read: Vec<bool>,
+}
+
+impl Said {
+    /// The numbers of all files that *file* names, and that these name, itself not counted.
+    pub(crate) fn reached(&self, file: &str) -> HashSet<u32> {
+        let number = |own: &str| self.web.numbers.get(own).copied();
+        let Some(first) = number(file).or_else(|| number(&twin(file)?)) else {
+            return HashSet::new();
+        };
+        let mut found = HashSet::from([first]);
+        let mut left = vec![first];
+        while let Some(own) = left.pop() {
+            let next = self.web.names[own as usize].iter().copied();
+            left.extend(next.filter(|own| found.insert(*own)));
+        }
+        found.remove(&first);
+        found
+    }
 }
 
 /// The same, read; nothing where one cannot be read. All cores work, and what is packed together is unpacked once.

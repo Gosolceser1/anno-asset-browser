@@ -13,6 +13,7 @@ use anno_files::game::{Game, Which};
 use anno_files::layouts::Layouts;
 use anno_files::modules::Owners as Modules;
 use anno_files::mounts::Mount;
+use anno_files::neighbours::{Near, neighbours};
 use anno_files::options_menu::Menu;
 use anno_files::people::Actor;
 use anno_files::plans::Rules;
@@ -512,6 +513,15 @@ impl Shelf {
         }
         let phase = self.game.phases().ok()?.playing(sequence)?;
         Some(phase.ambient.clone()).filter(|own| !own.is_empty())
+    }
+
+    /// The *many* buildings of the game that come nearest to the object *cfg*, of its kind and
+    /// region, the nearest first; never one of an open mod. It takes some seconds. Err: why not.
+    #[allow(dead_code, reason = "the card of the window is to show them (W35)")]
+    pub fn neighbours(&self, cfg: &str, many: usize) -> Result<Vec<Near>, String> {
+        let regions = self.regions.as_ref().ok_or("the regions of the game are not known")?;
+        let of = |own: i64| regions.of(own).into_iter().map(String::from).collect();
+        neighbours(&self.game, &self.catalogue, &of, cfg, many)
     }
 
     pub fn which(&self) -> Which {

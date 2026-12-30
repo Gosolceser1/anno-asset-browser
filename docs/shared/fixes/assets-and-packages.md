@@ -19,6 +19,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [A production chain with everything that stands in it (F40, 2026-12-28)](#a-production-chain-with-everything-that-stands-in-it-f40-2026-12-28)
 - [What the studio itself says a property is (2026-12-29)](#what-the-studio-itself-says-a-property-is-2026-12-29)
 - [The maps as XML for Blender (F46, 2026-12-29)](#the-maps-as-xml-for-blender-f46-2026-12-29)
+- [The mods that are installed here, and mods in the viewer (F51, 2026-12-29)](#the-mods-that-are-installed-here-and-mods-in-the-viewer-f51-2026-12-29)
 - [Whole-game audits](#whole-game-audits)
 - [Disk writes while viewing (AGENT_PRINCIPLES 2.7, 2026-12-14)](#disk-writes-while-viewing-agent_principles-27-2026-12-14)
 - [Big scenes, day and night parts, factories (2026-12-20, twenty-third pass)](#big-scenes-day-and-night-parts-factories-2026-12-20-twenty-third-pass)
@@ -32,6 +33,7 @@ Inside a section, entries are in the order they were written; a later one can co
 
 ## Open issues
 
+- OPEN, Anno 1800: what a mod changes in the tooltips (`export.bin.xml`) is not made, as that file is no text; nothing in the viewer reads it. See "The mods that are installed here, and mods in the viewer".
 - OPEN, both games: the modules of a building (fields, wings, enclosures) are named on the card and in the Debug report, not drawn beside it; see "Which modules a building owns: fields, wings, enclosures". Layouts from the games' own files can be read for 8 of 61 buildings of Anno 1800 and 21 of 45 of Anno 117. How the game lays them by itself waits for jobs 96 and 97.
 - OPEN, Anno 1800: 11 bridges and floors on a street that is only a flat picture show nothing of it (told as NOT DRAWN); see "Everything the game puts on an object: the list", row `GroundDecalAsset`.
 - OPEN, Anno 117: a troop has no leader, no banner and the chariot no wagon (told); same section, row `CompositeUnitActor`. **[Job 198, 2026-12-29: leader answered = element index 0 / grid place 0, model Models[LeaderIndex] when HasLeader (0x1437feb30); 3D BannerCfg consumer NOT FOUND below 0x1478ed000 (UNKNOWN, protected >= boundary); leader carries roman_standard_01.cfg via BONELINK; 2D HUD UnitBannerIcon only other banner; see ANNO117-OBJECT-CONDITION-BITS.md "Job 198".]**
@@ -1254,6 +1256,325 @@ The add-on needs two things that are not the program's: the extension "A.N.T. La
 with 1 to 99 props it was 0, and the import of the ground broke off with `ZeroDivisionError`. It now tells it after each prop at least
 (`anno_objects.py`, `IslandFile.xml_to_blender`). CHECKED in Blender 5.3 without a window, with made-up islands of 0, 5, 99, 100 and 250 props:
 before, 5 and 99 broke off with nothing imported; now all five end with every prop in its place, 100 and 250 as before.
+
+## The mods that are installed here, and mods in the viewer (F51, 2026-12-29)
+
+What modders make opens in the viewer: a mod lies over the game's files by path, as one more archive behind the last
+(`rust/files/src/mods.rs`), off unless it is asked for. How to ask:
+
+- `--model <game> <C:/any/where/x.cfg>`: a file on the disk. How the viewer finds what belongs to it, in this order; all but
+  the first is the viewer's own help and no rule of a game:
+  1. A folder around it is called `data`, and beside that lies a `modinfo.json`: the whole mod comes with it.
+  2. What the files say, as a modder sends a folder without the rest of its path: a file in it names
+     `data/me/graphics/inn/maps/x.psd`, the folder is called `inn`, and `maps/x_0.dds` is in it, so it is laid at
+     `data/me/graphics/inn`. The path for which the most files speak counts, and of folders in each other the outer one; it is
+     said in the log. Two paths with as many: it is not opened, and both are named.
+  3. What lies beside it of the files that it names: in its folder, or in a folder there called as in the path (`maps`, `rdm`).
+     It is called `data/mods/x.cfg` while it is open.
+  4. A folder around it that is only called `data`. Last, because any folder of a disk can be called so (one was, in the first
+     trial: the winery of a modder stood there without its walls). Only the file and what bears its name come from there: such
+     a folder can be half a disk (3480 files came along in a trial of the window).
+- A folder or a .zip in place of the .cfg: its first whole object opens (F52).
+- `--mods <all, a ModID, a name or a folder>...` beside `--model`: these mods lie over the game, in the order of the game itself.
+  `all` are those that the player has on; one that is named opens also when it is off.
+- `Game::open_with` and `mods::wants` for the rest of the program.
+- `--ask mods <game>` lists the installed ones, and why one is off. With a mod open the program says how many files the mod names, how many of
+  them it brings itself, how many the game has, and by name those that are nowhere.
+
+### A mod's lists of changes (step 3, 2026-12-29)
+
+An .xml of a mod is never laid over the game's: it is a list of changes (`<ModOps>`), and the games make them in their own file.
+The viewer does the same (`rust/files/src/patch/`), so a mod's building has its number, its name, its place in the list and in
+the build menu, and its texts and changed numbers count everywhere, without a change in any other part of the program.
+
+| File | What it does |
+|---|---|
+| `patch/tree.rs` | An XML text as a tree that can be changed. What nobody touched is not written anew: only the new pieces are kept |
+| `patch/xpath.rs` | The paths in which a mod says what it means (XPath 1.0 for elements and texts; the rest is refused by name) |
+| `patch/ops.rs` | The changes, each game by its own rules |
+| `patch/order.rs` | In which order the mods come, and which is left out |
+| `patch/changed.rs` | The changed files as one more archive over all others; a file is made when somebody first reads it |
+
+What each game does, read again in its exe (addresses: "Job 153" in `ANNO1800-FILE-TYPE-ENGINE-MAP.md`, "Job 154" in
+`ANNO117-07-EXECUTABLE.md`, with the marks of 2026-12-29):
+
+- Both: `add`, `addNextSibling`, `addPrevSibling`, `remove`, `replace`, `merge`, in capitals or not; `GUID` with several numbers,
+  `Template`, `Condition` with `!` and `#ModID`, `Content` with `ModOpContent`, `Skip`, `AllowNoMatch`, `Group`, `Include`.
+- Anno 117 only: the short form (`Add="path"`), `Property`, `<Asset>` with `BaseAssetGUID`, `<Assets>`, options
+  (`$name`), `MaxRepeat`, `ModValue`, `ModItem`.
+- `@123/path` is `path` in the values of asset 123, in both. In Anno 1800 (the reader of every path, `0x140190230`, looks for the
+  text `@%d` at `0x140190771` and puts `//Values[Standard/GUID='123']` before the rest) only where the change has no `GUID` of its
+  own, and the number has to stand as one writes it: `@0123` is none.
+- `ModItem` needs `Merge`: with only `Append` or `Prepend`, as some guides show it, Anno 117 refuses it ("ModItem needs attribute
+  'Merge'", `0x14074dab3`), and the viewer says the same.
+- A mod that says that it stands in for another (`DeprecateIds`; `Dependencies/Deprecate` in Anno 117) takes that one away whole:
+  before the games put the mods in order they leave out each whose `ModID` stands in such a list (`0x140172900` of 1800,
+  `0x14072a2a0` of 117). The viewer says which was left out, and for which.
+- Without a `ModID` a mod of Anno 1800 has the name of its folder for it (`0x1400b7cfb`: where the text is empty the name of the
+  folder is copied there) and takes its place among the others. Anno 117 does not load such a mod; here it comes on top.
+- The order: Anno 1800 goes by the names of the folders, Anno 117 by the titles (`[Category] Name`, both in English, which
+  `0x14044d303` writes over the name of the folder; only a mod without a name keeps that). First come those that want others
+  before them, each behind what it wants, then all others (`0x1401714bc` of 1800 and `0x14072940c` of 117 leave out in a first
+  round what wants nothing). Those with `*` in what they load after come behind all of these, by `ModID`, in the same two rounds.
+  The games write in their `mod-loader.log` what they load: our order is the same for all 37 mods of 1800 and all 4 of 117. Of two with the same `ModID` the lower version is left out. A folder that begins with `-` or `.` is
+  switched off (`0x1400a57fa` of 1800, `0x140405d09` of 117). That is so for `mods/.ubi` too, the four small mods that come with
+  Anno 117: the game looks there on its own, but does not take them by default (`0x1404053a2`). They open by their folder.
+  So `--mods` no longer lays mods in the order in which they are named; only loose files, and in Anno 117 what has no `ModID`, still
+  come on top in that order.
+
+Proof: all mods installed here. Anno 1800, 37 mods: 14 files, 938 changes in `assets.xml` (751 more wait for a mod or an asset that is
+not there), 58 in the English texts; Anno 117, the 4 mods that are on: 169 in `assets.xml`, 46 in each of 12 languages. Not one failed. The mod with
+floors for the quay of Anno 117 puts its category and its 37 quays into the build menu, all with names. A made-up building with
+its own number, name and .cfg is found by that name in both games. The largest file takes 5 to 8 seconds the first time with
+all 37 mods, 0.8 in Anno 117; without mods nothing is done.
+
+NOT DONE, and told where it shows:
+
+- `export.bin.xml` of Anno 1800 (11 mods): the tooltips lie in a file that is no text. Told as NOT DONE when the mods are open.
+- Anno 1800: mods that were switched off in the menu of the game, and those that mod.io brings into its own folder. The game keeps
+  that choice in an object in memory (`[0x14640f1e8]+0x138`); in which file it lies is UNKNOWN, so nothing is guessed.
+- `ModDependencies` that are missing are not told.
+- `$auto` in the lists of an `.fc`: the text is in neither exe, so it belongs to the loader of the community and not to the games. Left out.
+- Mods in a `.zip` that lie among the installed ones: not found by themselves; a .zip opens when it is named (F52).
+- NOT THE SAME: a mod's change is made in the file as it lies when all mods are there; the game makes it in the file as the
+  mods before it left it. It differs only where a later mod brings the same .cfg whole. No two mods here do that.
+- INFERRED, Anno 117: where a mod brings a .cfg under `data/`, that one is shown and not the game's copy under `shared/`
+  (`Game::loaded_cfg`). No mod here brings such a file.
+- Lua scripts, pictures for the menus and the native libraries that one mod has are not used.
+
+### The player's own lists: what is on, options, links (2026-12-29)
+
+`rust/files/src/mods_on.rs` reads them as the game does, and never writes. The names of the files and of their lines are read in the
+exe of the game; where one is not found, that is told and nothing of the list is used. In both games the outermost mod
+decides for those in it, and mods are looked for beside `maindata` and in the player's documents (`<the game>/mods`).
+
+- Anno 1800, `0x1400b7400` (asks whether a mod is on): off is what the list `disabledIds` in the `activations.json` of the same folder
+  names (`0x1400aae40` reads it; found again by these two texts).
+- Anno 117, `0x14044cb50` (the same question): `profile.txt` in the documents' `mods` has a line `ActiveProfile <name>`
+  (`0x14040c5c0`), and `profiles/<name>.txt` has a mod on each line (`0x14040a990`); found again by the texts `ActiveProfile ` and
+  `EnableNewMods`. The rule:
+  - `#` before a mod: off. `##`: a remark. What follows a `#` behind a name is left out, with the character before it.
+  - A mod that is not listed is on, unless `EnableNewMods` has a `#` before it. Those that come with the game (`mods/.ubi`,
+    `0x14046573b`) are on only when they are listed so.
+  - Without `profile.txt`, or without the list that it names, all are on (`0x14040c4c0`, `0x14040c540`); without a name in it none is
+    (`0x14040c470`).
+- Anno 117, options, `0x14040d410`: first each mod itself, by its ModID, is `true`; over it lies what the mods say
+  (`Options/<name>/default`, called `<ModID>.<name>`), and over that what the player set in `active-options.jsonc`, or in
+  `active-options.json` when that is not there: an object for each ModID with its names and values. Lists of changes ask for them
+  with `$` (`patch/ops.rs`).
+- Anno 1800, links, `0x1400a3ac0`: a file `x.dds.lnk` in a mod is a text with the name of another file. Who asks for `x.dds` gets that
+  one, as the game with all its mods has it (`0x1400aa027` in `0x1400a9dc0` asks for it anew, so a link can lead to a link). Not
+  used: whether a file of a stranger may stand for another one is the user's to say. Such a file is told as NOT DONE
+  (`mods::links`); found again by the text `.lnk`. No mod here has one.
+
+### A mod reads nothing outside its own folder (F54, 2026-12-29)
+
+FIXED: an `<Include File="...">` with enough `..`, or with a whole path, read a list anywhere on the disk; a .cfg opened alone took in
+files from outside its folder; a link in a mod's folder was followed; `\\server\x` would have called that computer. Mods come from
+strangers, so all paths of a mod go through one gate, `rust/files/src/inside.rs`. This is our own rule, not one of the games.
+
+- Refused by the text, before the disk is asked: `..` that leads out of the mod's folder, a drive or any `:`, a slash or backslash at
+  the beginning (`//server`, `\\?\`, `\\.\`), names of devices (`NUL`, `COM1`), names of dots and spaces. One `/` before the `File` of an
+  `<Include>` is the folder of the mod, as in the games.
+- Refused by the disk: a link (symbolic link or junction) that leads out. Links are followed by hand, step by step, and nothing
+  that one names outside is asked for. A link to a folder in the mod itself is not followed either: it could be the one around it.
+- Each is told as `refused: reaches outside the mod: <what it named>: <why>`, and the rest of the mod still opens.
+- What a .cfg names in a mod's folder is only looked up among the names of the game and its mods, never on the disk. A drive in such a
+  path is common in the studio's own files (`D:/.../data/x.psd`) and counts from its `data`.
+- A .cfg opened alone sees its own folder and what is below it, and only what it names. It took the whole folder that its names
+  spoke for, or any folder called `data` around it (3,765 files in one trial). When it needs files beside its folder, open
+  the folder around it.
+- In the player's own `mods` folder a link is the player's doing and is followed; one inside such a mod is not.
+- NOT covered: hard links, which Windows does not tell from the file itself. A .zip cannot bring one here, as nothing is unpacked.
+
+### A mod in a .zip, and what a modder wants to know before publishing (F52, 2026-12-29)
+
+`rust/files/src/disk.rs`: a path may lead through a .zip, which is then a folder like any other for all that reads mods. Nothing is
+unpacked to the disk; a file is unpacked in memory when it is read, and its sum is checked. Not taken, and told by name: names that
+lead out of it (`..`, a drive, a slash at the beginning), programs (`.exe`, `.dll`, `.bat`, ...: our own list), files with a
+password or packed in another way than the usual two. A size that cannot be true is refused before any memory is taken. ZIP64
+(over 4 GB) is not read, and says so.
+
+`--ask mod <1800 or 117> <folder or .zip>` (`rust/files/src/mod_check.rs`, `checked`) tells of a mod, each with its number and by name:
+its modinfo.json; files that it names and does not have, and by which file; paths that this game does not have, and how far it has
+them; pictures of the artist (`.psd`, `.png`, ...) without the `_0.dds` that the games read; models without a mesh or a material;
+files that nothing names (the coarser levels of a mesh, `_lod1` to `_lod4`, go with the finest); its whole objects; what was not taken. It says what the files say, and is no rule of a game. That a
+model without mesh or material is a fault: of the games' own files 86 models of 7,927 .cfg files (Anno 1800) and 463 of 19,444 (Anno
+117) are like that. Pictures of the menus are looked for as Anno 117 does it, which has them in another folder than the lists say.
+
+### The game's buildings nearest to one of a modder (F53, piece 1, 2026-12-29)
+
+`rust/files/src/neighbours.rs`, called by `Shelf::neighbours(cfg, many)`: the viewer's own, and no rule of a game. Compared are the
+buildings of the game's list that take ground (`BuildBlocker`), never those of a mod.
+
+- Near = shared x ground. Shared: the sum of `ln(N / n)` over the files that both name, through the same sum over all that either
+  names; N is the number of buildings, n how many of them name the file, so what all share counts nothing. Ground: the smaller
+  number of tiles through the larger.
+- Only the same kind (the group in the game's list) and region are given. An object that is in no list of the game, as a loose folder
+  of a modder, gets the kind and the region for which the 12 nearest vote, each as strongly as it is near, and the answer says
+  that the kind is guessed. It can be wrong: the winery comes out as "Infrastructure Building", since it borrows the props of the
+  trading posts and warehouses.
+- Tried on seven objects: the granary gives the granaries of Egypt, a pagoda the Dragon Garden, the temple the marvels. 2 to 8 seconds.
+
+### What of a mod stands out beside the game's own buildings (F53, piece 2, 2026-12-29)
+
+`rust/files/src/style.rs` measures, `rust/files/src/style_report.rs` puts it into words, `modded::style` is for the window and
+`--ask style`. All of this is the viewer's own, and no rule of a game. The game's values are read from the open game each time.
+
+- **Compared with** the 120 nearest buildings of the same region (`neighbours::among`); states and light at night with those of the
+  same kind. People, vehicles and props take no ground (no `BuildBlocker` in an .ifo): states and light are not asked of them.
+- **Judged** are the mod's own files only. The game's pieces that it borrows are as they are; both numbers are told.
+- **Measured** of the files, for each shader of its own: whether a material names a picture for colour, normals and metal; the format of
+  each of these pictures; whether the smaller sizes are all there; what a vertex of a mesh has; whether a mesh has simpler ones for
+  afar. A picture or a mesh counts once, however many materials use it.
+- **The rule**: a value has the share `count / all` in the mod. With `as_much` of `of` buildings having at least the same share of it, it
+  stands out when `as_much x 100 <= of x 5`; it is said that none has it when no building has it at all. Fewer than 10 buildings
+  with the trait say nothing. The 5 and the 10 are ours. The same rule is tried on each of the game's buildings against the rest, and the line
+  tells how many of them stand out, too; more than 10 of 100 is called a weak sign.
+- **States**: a SEQUENCE that 9 of 10 buildings of the kind have and the mod lacks. **Light**: more than half of its kind have a
+  material with `NIGHT_GLOW_ENABLED`, and nothing of the mod does.
+- **WILL NOT WORK** has only what cannot be found: files named and nowhere, pictures without their .dds, models without mesh or
+  material, a ShaderID that the game does not know.
+- The winery of a modder (Anno 117, 45 of 75 .cfg its own): nothing of its form stands out; seven files are nowhere. Its 32 meshes have
+  one level each, which 15 of 120 buildings of the game have as well: seldom, and no fault. The Community Bugfixes for Anno
+  1800: three flags whose mesh is nowhere, and three pictures that are there as .png only.
+- **Places of people** (`people/unmet.rs`): a loop whose people start at a dummy or group that the .fc does not have, a walk (`ElementType` 0) to a
+  `TargetDummy` that is not there, and a way (4) without its `SplineName`. People counted by a group without places
+  (`MultiplyActorByDummyCount`) are nobody and are left out: the studio left many such behind. How many files of the games
+  themselves are told: 9 of 2,017 in Anno 1800, 11 of 1,292 in Anno 117. So it is a sharp sign, and stands under STANDS OUT.
+
+**Pictures of colours (`style_looks.rs`, F53, piece 3).** Each picture of the mod, also of a decal and of a prop in a .prp, beside those of the 120 buildings that the
+same shader draws, all looked at with at most 128 pixels a side. A stored colour becomes CIE L\*a\*b\* (sRGB, white D65).
+
+- Numbers: brightness = mean of L\*; contrast = standard deviation of L\*; strength of colour = mean of `sqrt(a*^2 + b*^2)`.
+- Kin: the 40 pictures with the least sum of squared differences in (1) the shares of eight hues and of grey, and (2) the shares of
+  the variance of L\* that vanish with each of five halvings of the picture (how fine the pattern is). The three numbers are not
+  part of it, else a bright wall would only be compared with bright ones.
+- Shine, metal and the strength of the normals are compared with the same 40. Read in the shader source that each game ships, both alike
+  (2026-12-29): `model_common.fxh` takes the normal from red and green of the normal map as `2 v - 1` (blue is the glow) and adds up
+  its alpha as the gloss, `Gloss = alpha x cGlossinessFactor`; `functions_pbr.fxh` takes the metal from the red of the metal map,
+  its alpha is the shade of corners. Measured: shine = mean alpha x factor, at most 1; metal = mean red; strength = mean of
+  `sqrt(x^2 + y^2)`; each x 100.
+- A picture that cannot be read, or whose shader fewer than 41 of the game's pictures use, is named as NOT COMPARED.
+- The stone and the wall of the winery: their normal maps are nearly flat, 1.2 and 1.9, where their 40 have from 3.5 on, the middle 18.
+- Stands out: a number outside of all 40. Of the game's own 793 pictures 41 do so in brightness, 5 of 100.
+- "The nearest of the game" is the one with the least difference in all of it. It can show something else: for the grapes of the winery
+  it names a cloth, for its wine leaves the leaves of the game's own vines, for its ground the ground of a timber yard.
+
+**Form (`style_shape.rs`, F53, piece 3).** The whole object as it stands (`parts::whole`, no people), with the game's pieces on it.
+
+- For each tile of ground: triangles, and draws (groups of the meshes). Megabytes: the sizes of the files of all its pictures. Height: the highest
+  corner. Reach: the farthest corner beyond the rectangle around its tiles.
+- Slope of the roofs: the middle, by area, of the angles of all faces that look up, are between 10 and 70 degrees steep and lie above
+  a quarter of the height.
+- Pixels on a tile of surface, for each picture: `sqrt(width x height x area in the picture / area in tiles)`, summed over all triangles with
+  it. Materials with
+  `cEnableWorldSpaceTiling` are left out: their picture is not laid by the mesh.
+- Usual is what 90 of 100 of the buildings have (the pictures: of all their pictures). So up to 10 of 100 of the game's own stand out
+  in each number, by the way it is made.
+- The winery: its wall has 252 pixels on a tile, its juice 266 and its jars 214, where the middle of the game is 698: blurred. Triangles, height
+  and slopes are usual. Anno 1800: the slope of one factory (22 degrees, usual 23 to 50) and a cinnamon tree that is sharper than usual.
+- 60 to 140 seconds for the 14 objects of one mod, 35 to 80 for the four wineries, by what else runs, each building of the game being read once.
+
+### The first folder of a modder: a large winery for Anno 117
+
+A loose folder `large_winery` without a `modinfo.json`, opened by its `food_wine.cfg` and its three variants (`_albion`, `_dark`,
+`_egypt`). SEEN on 2026-12-29 in 4K, all four whole, with their walls, roofs, vines, people, water and smoke:
+`reports/screenshots/files/mod_winery_four_variants.png`.
+
+- Laid at `data/<modder>/graphics/aqueductindustry/large_winery`: 48 of the files that `food_wine.cfg` names there are in the folder
+  (47 for `_egypt`).
+- Of what its files name, 109 lie in the folder, 139 in the game, 7 nowhere.
+- Six of the 7 lie in a folder beside it that was not sent, `large_shared/props`: `aq_std_wheel`, `aq_std_tailcap`, `aq_std_falls`,
+  `aq_conn_win_l`, `aq_conn_win_r`, `fire_basket_04_daynight_nosmoke`. So the water wheel is missing. The seventh is a path that
+  Anno 117 does not have: `data/graphics/props/terrain_props/vegetation/grass/decal_grass_single_01.cfg`.
+
+Installed mods SEEN the same day: Anno 1800's cinnamon farm with a mod's tree, the shop signs of the department store, the bar with and without its mended flag;
+Anno 117's quay with a mod's mosaic.
+
+### What the files say (survey, 2026-12-29)
+
+Read only, nothing was changed. All files of the folder `mods` beside `maindata` were read and compared with the lists of all
+archives of the game. "Lists of changes" are .xml files with `<ModOps>` in them: all 219 .xml files of both games' mods are such
+lists, none replaces a file whole. The other six columns count without them.
+
+- PROVEN (files): a mod is a folder with a `modinfo.json` (four that come with Anno 117: `modinfo.jsonc`, with remarks in it, which
+  plain JSON does not allow) and a `data` folder, which has the paths of the game. No mod here is a zip.
+- PROVEN (files): mods lie in mods. The `Community_Patch` holds 35 others, two of them one level deeper; so a mod is found by its
+  `modinfo.json` and not by its place directly below `mods`.
+- Anno 117 has its own four examples in `mods/.ubi`. `how-to.txt`, which lies in the same folder, says that they are off unless
+  the player takes a `#` away in `active-profile.txt` in the documents, that other mods are on when they are placed, and that
+  mods can lie in the documents too. The file is called `profile.txt` today; the viewer reads it ("The player's own lists").
+- Fields of `modinfo.json`, Anno 1800 (of 37): ModID, Version, ModName, Category 37; Description 36; CreatorName 35;
+  IncompatibleIds, ModDependencies, CreatorContact 34; DLCDependencies 32; KnownIssues 26; LoadAfterIds 25; DeprecateIds,
+  ModioResourceId 15; Image 13; changelog 8; GuidRanges 1. `LoadAfterIds` can hold a `*`.
+- The same, Anno 117 (of 8): Anno (always 8), ModID, Version, Difficulty, Category, ModName, Description 8; GameSetup 7; Scripts 3;
+  Dependencies 2 (with Require, Optional, LoadAfter, Deprecate, Incompatible); Author, Options, Development and four fields of
+  the older form 1. The `modinfo.json` in the top folder of the game says `"Anno": 7` and no more than a name.
+- What a ModOp looks like. Anno 1800, 1,415 of them: `Type` always, beside it `GUID`, `Path`, `Content`, `Condition`, `Template`,
+  `AllowNoMatch`. Anno 117, 686: 557 in a shorter form that has the kind as the attribute (`Add="..."`, `Merge="..."`, with `GUID` or
+  `Property`), the others as Anno 1800. Beside them `Group` (with or without `Condition`) and, in Anno 1800, `Include File`.
+  The kinds are written with large and small letters (`AddNextSibling`, `addNextSibling`); counted here as one.
+- What they change: Anno 1800: texts 121 files, assets.xml 26, included files 29, `infotips/export.bin.xml` 11, templates.xml 2,
+  properties.xml 1. Anno 117: texts 24, assets.xml 5.
+- Mods with models: Anno 1800 five (`Taludas_FixedBarFlag`, `Taludas_CampherCinnamonTrees` with meshes and pictures of its own,
+  `Taludas_FixedFanFactory`, `Taludas_DLCTextureFixes`, `Taludas_DrugstoreFurnitureStoreIcons`), Anno 117 one
+  (`roman-quay-ground-patterns`: 333 .cfg that use the game's pictures).
+
+Anno 1800, 37 mods:
+
+| ModID, version | Files of its own | Over a file of the game | New | Lists of changes | ModOps by kind | What it says of other mods |
+|---|---|---|---|---|---|---|
+| `Community_Patch` 1.0263 | 1 lua | 0 | 1 | 3 | add 123, merge 35, remove 20, replace 12, addnextsibling 5 | LoadAfterIds \*, 1_TextBugfixes, CycleShipSkins; DeprecateIds Community_Patch_small, Community_Patch_big |
+| `1_TextBugfixes` 1.012 | - | 0 | 0 | 11 | replace 175, add 55 | - |
+| `Taludas_FixedBarFlag` 1.0.0 | 3 dds, 2 cfg, 2 ifo, 1 fc | 6 | 2 | 0 | - | - |
+| `Taludas_CampherCinnamonTrees` 1.21 | 5 rdm, 3 dds, 2 ifo, 2 prp, 1 png, 1 cfg, 1 fc | 1 | 14 | 12 | add 12, replace 6, remove 4, addnextsibling 3 | - |
+| `Taludas_ConsumerPriorityforMultifactories` 1.0.0 | - | 0 | 0 | 1 | add 1 | - |
+| `Taludas_DepartmentStoreIconSwap` 1.0.0 | - | 0 | 0 | 1 | replace 2 | - |
+| `Taludas_FixedFanFactory` 1.0.0 | 1 cfg, 1 fc, 1 ifo | 0 | 3 | 1 | replace 1 | - |
+| `Taludas_FixedFertiliserSiloUnlock` 1.0.1 | - | 0 | 0 | 1 | merge 1, add 1 | - |
+| `Taludas_HaciendaArtistaNeedRepositioning` 1.0.1 | - | 0 | 0 | 1 | addprevsibling 2, merge 2, remove 2 | LoadAfterIds \* |
+| `ToolTip_OtherResidences` 1 | - | 0 | 0 | 12 | add 11, replace 2 | - |
+| `Taludas_DLCTextureFixes` 1.0.0 | 8 bfg, 8 cfg, 8 ifo | 24 | 0 | 0 | - | - |
+| `Taludas_TransporterRange` 1.0.1 | - | 0 | 0 | 1 | merge 1 | - |
+| `Taludas_UnhideArtistaOilChain` 1.0.0 | - | 0 | 0 | 1 | add 1 | - |
+| `shared-pools-and-definitions` 10.16 | - | 0 | 0 | 20 | merge 150, addnextsibling 122, replace 87, remove 23, add 20, addprevsibling 3 | DeprecateIds jakob_shared_base |
+| `Taludas_DrugstoreFurnitureStoreIcons` 1.0.1 | 6 bfg, 6 cfg, 6 ifo, 3 fc, 2 png | 0 | 23 | 1 | replace 6 | - |
+| `Settle1stIslandDelay_Serp` 1.001 | - | 0 | 0 | 1 | merge 3 | - |
+| `CycleShipSkins` 0.0.1 | - | 0 | 0 | 12 | add 12 | - |
+| `Better_Pipette_and_Stamp_Tool_Serp` 1.011 | - | 0 | 0 | 1 | replace 2, merge 1 | - |
+| `MP_LaFortune_Peace_Serp` 1.0 | - | 0 | 0 | 1 | replace 1 | - |
+| `Harder_WinConditions_Serp` 1.011 | - | 0 | 0 | 1 | merge 1 | - |
+| `shared_IncompatibleModsPopUp` 1.023 | 2 lua | 0 | 2 | 12 | add 23, replace 1, addnextsibling 1 | ModDependencies shared_EventOnGameLoaded_Serp; LoadAfterIds shared_EventOnGameLoaded_Serp, shared_LuaTools_Medium_Serp |
+| `shared_EventOnGameLoaded_Serp` 1.02 | 1 lua | 0 | 1 | 1 | addnextsibling 1 | - |
+| `infotip-jakob` 1.0.2 | - | 0 | 0 | 1 | addprevsibling 1 | - |
+| `MoreInfoTooltipsNew_Serp` 1.0054 | - | 0 | 0 | 9 | addnextsibling 21, remove 15, replace 11, merge 8, add 6, addprevsibling 1 | ModDependencies TooltipBugFixes_Serp; LoadAfterIds TooltipBugFixes_Serp, ShipyardForBuffsTooltip_Serp, jakob-modular-factories |
+| `TooltipBugFixes_Serp` 1.0421 | - | 0 | 0 | 27 | add 88, replace 42, addnextsibling 35, remove 18, merge 11, addprevsibling 2 | LoadAfterIds lion053_Enbesa_Tourism; DeprecateIds FixPopTooltip_Serp, FixTooltipGodlikePermitBuildCosts_Serp |
+| `NumericSuccessChange_Serp` 1.031 | - | 0 | 0 | 11 | replace 132 | - |
+| `Repair_All_Ruins_Key_Serp` 1.003 | - | 0 | 0 | 1 | add 1 | - |
+| `shared_Downgrade_Keyind_Serp` 1.0 | - | 0 | 0 | 1 | add 1 | - |
+| `shared_ItemsetTooltip_Serp` 1.0 | - | 0 | 0 | 13 | add 25, merge 6, addnextsibling 2 | LoadAfterIds \*, mod_adjustments_production_works_kurila |
+| `Shorter_Notifications_Serp` 1.001 | - | 0 | 0 | 2 | merge 4 | LoadAfterIds \*, Community_Patch, NewHorizons, new_horizons_languages |
+| `ShowBuffTargetsTooltip_Serp` 1.0 | - | 0 | 0 | 1 | replace 1 | - |
+| `TradeRouteMinAmount0_Serp` 1.001 | - | 0 | 0 | 1 | replace 1 | - |
+| `shared-infotip-fix-tourist-buildings-lion053` 1.0 | - | 0 | 0 | 1 | replace 12 | - |
+| `shared_TT_MenuInputOutputAmounts_Serp` 1.12 | - | 0 | 0 | 12 | add 11, addprevsibling 2, remove 2 | - |
+| `TooltipSupportModPalaceMinistryHacienda_Serp` 1.0 | - | 0 | 0 | 1 | replace 4 | - |
+| `TT_MultipleInputAmountUpgrade` 1.02 | - | 0 | 0 | 13 | add 11, remove 3, addnextsibling 2, addprevsibling 1 | - |
+| `AnnoFixes_Test_LoadNewWorld` 0.1 | - | 0 | 0 | 1 | addnextsibling 1 | - |
+
+Anno 117, 8 mods:
+
+| ModID, version | Files of its own | Over a file of the game | New | Lists of changes | ModOps by kind | What it says of other mods |
+|---|---|---|---|---|---|---|
+| `free-farmfields-ubi` 1.0.1 | - | 0 | 0 | 1 | merge 1 | - |
+| `hot-reload-ubi` 1.0.1 | - | 0 | 0 | 1 | add 1 | - |
+| `infinite-material-ubi` 1.0 | - | 0 | 0 | 0 | - | - |
+| `infinite-money-ubi` 1.0.2 | - | 0 | 0 | 0 | - | - |
+| `roman-quay-ground-patterns` 1.3.0 | 333 bfg, 333 cfg | 0 | 666 | 13 | add 482, remove 2, merge 1, addprevsibling 1 | - |
+| `imperium-tools-taller-needs-list` 1.2.0 | 1 no ending | 1 | 0 | 0 | - | - |
+| `anno117-islands` 0.1 | - | 0 | 0 | 1 | - | - |
+| `cheat-keybinds-serp` 1.15.0 | 15 png, 1 lua | 0 | 16 | 13 | addnextsibling 94, add 73, replace 28, merge 3 | Dependencies/Optional console-ubi; Dependencies/LoadAfter hot-reload-ubi, console-ubi |
 
 ## Whole-game audits
 

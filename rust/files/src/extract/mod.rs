@@ -3,6 +3,7 @@
 //! The twin of `Extractor` in app/anno_rda_extract.py. Nothing is ever written below the folder of the game, and a file
 //! gets its name when it is whole. Not here: pictures in another format.
 mod apart;
+pub(crate) use apart::crc32;
 mod check;
 mod choice;
 mod heard;
