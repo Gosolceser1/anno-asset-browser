@@ -63,16 +63,44 @@ pub fn tells(game: &Game) {
         let laid = own.laid.as_ref().map_or_else(String::new, |own| format!(", laid at {own}"));
         say(&format!("mod: {}: {} files{laid}", own.title(), own.files.len()));
         own.problems.iter().for_each(|own| say(&format!("PROBLEM: {own}")));
-        if !own.changes.is_empty() {
-            say(&format!("NOT DONE: {} lists of changes are not applied", own.changes.len()));
-        }
     }
+    changed(game).iter().for_each(|own| say(own));
     let found = mods::reached(game);
     let (own, games, nowhere) = (found.own, found.games, found.nowhere.len());
     say(&format!(
         "named by the mods: {own} files of theirs, {games} of the game, {nowhere} nowhere"
     ));
     found.nowhere.iter().for_each(|own| say(&format!("NOT FOUND: {own}")));
+}
+
+/// What the lists of changes of the mods do to each file of the *game*, and what they could not.
+/// Files that nobody has read yet are read for it.
+pub fn changed(game: &Game) -> Vec<String> {
+    let mut lines: Vec<String> =
+        game.undone().iter().map(|own| format!("NOT DONE: {own}")).collect();
+    for own in game.changed() {
+        let told = match own.told() {
+            Ok(told) => told,
+            Err(why) => {
+                lines.push(format!("PROBLEM: {}: {why}", own.name()));
+                continue;
+            }
+        };
+        let sum = |of: fn(&anno_files::patch::ops::Told) -> usize| -> usize {
+            told.iter().map(|own| of(&own.1)).sum()
+        };
+        lines.push(format!(
+            "changed: {}: {} changes by {} mods, {} wait for what is not there",
+            own.name(),
+            sum(|own| own.made),
+            told.len(),
+            sum(|own| own.unmet)
+        ));
+        for (title, told) in told {
+            lines.extend(told.problems.iter().map(|own| format!("PROBLEM: {title}: {own}")));
+        }
+    }
+    lines
 }
 
 /// The mods that are installed in the *game*, a line for each, and what two of them bring.
@@ -85,7 +113,7 @@ pub fn lines(game: &Game) -> Result<Vec<String>, String> {
         let version = own.version.as_deref().unwrap_or("no version");
         lines.push(format!("{}  ({id}, {version})", own.title()));
         lines.push(format!(
-            "    {} files over the game's, {} new, {} lists of changes (not applied yet)",
+            "    {} files over the game's, {} new, {} lists of changes",
             over,
             own.files.len() - over,
             own.changes.len()

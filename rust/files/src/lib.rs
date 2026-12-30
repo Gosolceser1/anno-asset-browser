@@ -128,6 +128,7 @@ pub mod particle_order;
 pub mod particle_rules;
 pub mod particle_shadow;
 pub mod parts;
+pub mod patch;
 pub mod people;
 pub mod phases;
 pub mod placed;

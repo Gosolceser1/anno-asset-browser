@@ -1,4 +1,5 @@
 //! The games' RDA archives (V2.2, and V2.0 of Anno 2070): which files are in them, and their bytes.
+use crate::patch::changed::Changed;
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -143,15 +144,24 @@ pub struct Archive {
     pub entries: Vec<Entry>,
     /// Where each file lies on the disk, when this is no archive but a folder of them (`mods.rs`);
     /// the `offset` of an entry is its place in here. Empty for an archive.
-    pub loose: Vec<PathBuf>,
+    pub loose: Vec<Loose>,
+}
+
+/// A file that lies in no archive.
+pub enum Loose {
+    File(PathBuf),
+    /// One of the game with what mods change in it.
+    Changed(Changed),
 }
 
 impl Archive {
     /// The bytes of *entry* when it lies loose. The file as it is now: a modder saves it anew while
     /// the program is open.
     fn loose(&self, entry: &Entry) -> Option<Result<Vec<u8>, String>> {
-        let path = self.loose.get(usize::try_from(entry.offset).ok()?)?;
-        Some(std::fs::read(path).map_err(|why| why.to_string()))
+        Some(match self.loose.get(usize::try_from(entry.offset).ok()?)? {
+            Loose::File(path) => std::fs::read(path).map_err(|why| why.to_string()),
+            Loose::Changed(own) => own.bytes(),
+        })
     }
 }
 
