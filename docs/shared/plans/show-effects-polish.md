@@ -1464,15 +1464,19 @@ What is left is one call of the driver for one shader, which cannot be cut. NOT 
 
 ### Taking a building away (S27, 2026-12-30)
 
-**What one sees, OURS:** what was read of both games names no look of its own for it (job 207, marked by `checks` 2026-12-30). The building
+**What one sees is OURS, APPROXIMATE:** both games have a look of their own for it, a collapse by their `ghost.fx` (job 213, in
+`ANNO1800-OBJECT-STATE-MAP.md` and `ANNO117-OBJECT-CONDITION-BITS.md`); it comes with S31 and takes the place of this one. Until then the building
 gives way under its own weight while cracks run over it (0.24 s), breaks, and comes down, what is low a little before what is high (0.08 of the
-fall: with 0.4, as first built, halls and chimneys hung in the air over a gap). All of it is gone in the ground; the paving fades last. A fall takes `0.4 s + 0.12 s * sqrt(height in tiles)`, so a
+fall: with 0.4, as first built, halls and chimneys hung in the air over a gap). All of it is gone in the ground; the paving fades last. What is lower than a tenth of the building counts as paving, too (`LOW`, OURS): the steps of a pavement sank out of sight at the click (found by checks). A fall takes `0.4 s + 0.12 s * sqrt(height in tiles)`, so a
 large one looks slow. `effects/src/razed.rs` has the motion and its numbers, `app/src/picture/taken_away.rs` the rest.
 
 - **Who calls it:** the build mode, `Scene::takes_away(&[Stand])`, one stand for each building; its modules, lamps and people go with it.
   The scene without it may be shown when `is_setting_down()` is false. Not for one module, Undo or Clear.
 - **The others stay as they are:** also their small things that lie on a piece of the one that goes.
-- **Its foundation goes, too** (`Ruins::leaves`): that of a show's ruin stays in the ground, and did so here at first.
+- **What is under the ground goes last, with the paving** (`Ruins::leaves`): foundation, the low side of a pavement with steps. It stays as it is
+  until the fall is over and fades then. At first it was left out from the click on, and the pavement of a residence vanished with it (found by
+  `checks`); that of a show's ruin stays in the ground.
+- **The last building of a scene** shows nothing of this: with one building alone the parts have no owner in `Scene::takes_away`.
 - **Dust:** that which the game raises when it builds there (`site_dust.rs`), at the moment of the break; bits as from a breaking floor.
 - **Sound:** Anno 1800 plays the `DestroySounds` of a building that is taken away alone. 0x14027ef72 hands the bits 37FF0h to 0x140c16b80,
   and bit 5 of them lets 0x140c14892 play event 7 (`mov edx,7; call 0x140db8630`). With more than one at [r15+0E8h] the bits are 37FD0h,
@@ -1482,8 +1486,7 @@ large one looks slow. `effects/src/razed.rs` has the motion and its numbers, `ap
 - **The ground:** its plot, with the soft shade that our ground has under it, goes at the break, while the paving and the dust hide it.
 - **Measured** (`--take-away 1 2.6 --steps 1`, 1920 x 1080 and 4K, quick build): the click holds 0.2 ms; the longest picture 14.0 ms in Anno
   1800 (heavy_06) and 17.1 in Anno 117 (forest_wood), one run each; the fall itself takes 0.1 to 0.3 ms of a picture.
-- **Open:** the rubble that all breaking uses comes to the card once for each scene that is opened, in one picture of 37 to 58 ms, 0.5 s
-  (Anno 1800) to 2.5 s (Anno 117) after it opens (`debris.rs`); bits that break off before that are not seen.
+- **Bits that break off before the rubble is on the card** are not seen: that is 0.5 s (Anno 1800) to 2.5 s (Anno 117) after a scene opens.
 - **NOT there:** its water, pools and holes in the ground stay until the new scene comes; the one sound that Anno 1800
   plays for several at once (0x14027f0f6, not read again).
 

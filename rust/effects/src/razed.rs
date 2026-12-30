@@ -1,6 +1,7 @@
-//! A building that is taken away in the build mode, while all others stay. OURS: neither game says
-//! what that looks like. It gives way under its own weight while cracks run over it, breaks, comes
-//! down from the bottom to the top and is gone in the ground; its paving goes last.
+//! A building that is taken away in the build mode, while all others stay. OURS, APPROXIMATE:
+//! both games have a look of their own for it (job 213: GhostCollapse in ghost.fx). It gives way
+//! under its own weight while cracks run over it, breaks, comes down from the bottom to the top and
+//! is gone in the ground; its paving goes last, with what of it was under the ground.
 use std::collections::BTreeSet;
 
 use crate::breaks::{Breaks, Broken, Whole};
@@ -59,6 +60,9 @@ pub struct Taken<'a> {
     pub storeys: usize,
 }
 
+/// OURS: what is lower than this share of the building lies still and goes last, as its paving.
+const LOW: f64 = 0.1;
+
 struct Falls {
     piece: usize,
     block: Block,
@@ -85,8 +89,16 @@ pub fn nothing() -> Ruins {
 impl Razed {
     /// It begins at the second *began*; how it breaks is put into *ruins*. None: there is nothing.
     pub fn new(taken: &Taken, stone: &Stone, began: f64, ruins: &mut Ruins) -> Option<Self> {
-        let (paving, high): (Vec<_>, Vec<_>) =
-            taken.pieces.iter().copied().partition(|own| taken.ground.contains(own));
+        let up = |own: usize| taken.blocks[own].high[1] - taken.level;
+        let is_ground = |own: &usize| taken.ground.contains(own);
+        let above = taken.pieces.iter().filter(|own| !is_ground(own));
+        let highest = above.map(|&own| up(own)).fold(0.0, f64::max);
+        // A step in the paving makes no wall of it: it would sink out of sight at once.
+        let (paving, high): (Vec<_>, Vec<_>) = taken
+            .pieces
+            .iter()
+            .copied()
+            .partition(|own| is_ground(own) || up(*own) < LOW * highest);
         let blocks: Vec<Block> = high.iter().map(|&own| taken.blocks[own]).collect();
         let small: Vec<Block> = taken.own.iter().map(|own| own.block).collect();
         let paved: Vec<Block> = paving.iter().map(|&own| taken.blocks[own]).collect();
@@ -111,8 +123,6 @@ impl Razed {
             ruins.breaks.pieces.push(Broken { piece: high[own.piece], ..own });
         }
         let (own, others) = (taken.own.to_vec(), taken.others.to_vec());
-        let goes = taken.pieces.iter().copied().chain(own.iter().map(|own| own.number));
-        ruins.leaves.extend(goes.map(|own| own as u32));
         Some(Self { began, level: taken.level, room, falls, paving, own, others })
     }
 
@@ -198,6 +208,12 @@ impl Razed {
         for &piece in self.paving.iter().filter(|&&own| !carries(own)) {
             poses[piece] = Pose { faded: paved, ..HOME };
         }
+        let falling = self.falls.iter().map(|own| own.piece);
+        let all = falling.chain(self.paving.iter().copied());
+        ruins.leaves.extend(all.map(|own| (own as u32, paved)));
+        // Nobody leaves the feet behind.
+        let faded = |own: &Small| if own.is_somebody { 1.0 } else { paved };
+        ruins.leaves.extend(self.own.iter().map(|own| (own.number as u32, faded(own))));
         let falls = |piece: usize| self.falls.iter().any(|own| own.piece == piece);
         for own in &self.own {
             let pose = if own.is_somebody {
@@ -227,6 +243,8 @@ fn beside(pose: Pose, way: Way) -> Pose {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::*;
 
     fn block(low: Way, high: Way) -> Block {
@@ -268,7 +286,8 @@ mod tests {
     fn it_gives_way_breaks_and_is_gone() {
         let (poses, ruins, razed) = house(10.1, &[]);
         assert!(ruins.now.len() == 1 && ruins.now[0].piece == 1 && ruins.now[0].cracked > 0.0);
-        assert_eq!(ruins.leaves, BTreeSet::from([0, 1, 2, 4, 5]), "no foundation of it stays");
+        let under = [(0, 0.0), (1, 0.0), (2, 0.0), (4, 1.0), (5, 0.0)];
+        assert_eq!(ruins.leaves, BTreeMap::from(under), "what is under the ground is there still");
         let sunk = ruins.now[0].chunks[0][1];
         assert!(sunk < 0.0 && ruins.now[0].chunks.iter().all(|own| own[1] == sunk), "in one");
         assert!(poses[2].way[1] == sunk && poses[0] == HOME);
@@ -282,6 +301,7 @@ mod tests {
         };
         assert!(ruins.now[0].cracked == 0.0 && ends(false)[1] < ends(true)[1]);
         let (poses, ruins, _) = house(razed.ends(), &[]);
+        assert!(ruins.leaves.values().all(|faded| *faded == 1.0), "no foundation of it stays");
         assert!(ruins.now.is_empty() && poses[..3].iter().all(|own| own.faded == 1.0));
         assert_eq!(poses[3], HOME, "the neighbour");
     }

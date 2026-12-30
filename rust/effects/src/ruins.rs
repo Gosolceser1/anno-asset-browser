@@ -1,6 +1,6 @@
 //! Where everything of a show is that breaks or falls onto the others: whole pieces, chunks, and
 //! who stands on them: Shards.place of app/shards.py, `_broken` of app/exploded_motion.py.
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::f64::consts::FRAC_PI_2;
 
 use crate::apart::Apart;
@@ -53,9 +53,9 @@ pub struct Ruins {
     /// The small things that fall on their own now, and what each does beside its piece
     /// (`outlying`).
     pub beside: Vec<(usize, Pose)>,
-    /// The pieces and small things whose part under the ground goes, too (`razed`): that of all
-    /// others stays.
-    pub leaves: BTreeSet<u32>,
+    /// The pieces and small things whose part under the ground goes, too (`razed`), and how far it
+    /// has faded, 1: gone. That of all others stays.
+    pub leaves: BTreeMap<u32, f64>,
 }
 
 /// Its row for `Shards::at`.
