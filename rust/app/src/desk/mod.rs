@@ -35,6 +35,7 @@ mod health;
 mod hint;
 mod icons;
 mod images;
+pub mod in_hand;
 mod inventory;
 mod job;
 pub mod leads;
@@ -60,8 +61,6 @@ mod pictures;
 pub(crate) mod piece;
 mod placed;
 pub mod plot;
-pub mod in_hand;
-mod town;
 mod popup;
 mod projects;
 mod readable;
@@ -81,6 +80,7 @@ mod tagged;
 mod texts;
 mod title;
 mod toured;
+mod town;
 mod trail;
 pub(crate) mod tree;
 mod used;
@@ -97,8 +97,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-use std::sync::{Arc, Mutex};
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Instant;
 
@@ -2083,9 +2083,7 @@ impl State {
                     "What the game's buildings of this region share, the most used first · \
                      Double-click a file to see it"
                 }
-                Some(What::Users) if self.texts.is_table() => {
-                    "Double-click a building to open it"
-                }
+                Some(What::Users) if self.texts.is_table() => "Double-click a building to open it",
                 Some(_) if self.texts.is_table() => "Double-click a file to see it",
                 Some(_) => "Every file this object needs, and the archive it comes from",
                 None if picture.is_some() => "",

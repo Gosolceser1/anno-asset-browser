@@ -373,7 +373,9 @@ fn answer(
         "ships" => ships(shelf),
         "mods" => ended(modded::lines(&shelf.game)?, true, false),
         "mod" => ended(modded::check(&shelf.game, path(0)?)?, true, false),
-        "style" => ended(modded::style(&shelf.game, path(0)?, caches::folder().as_deref())?, true, false),
+        "style" => {
+            ended(modded::style(&shelf.game, path(0)?, caches::folder().as_deref())?, true, false)
+        }
         "problems" => problems(rest),
         "object" => {
             let own = rest.get(1).map(|own| own.parse()).transpose();
