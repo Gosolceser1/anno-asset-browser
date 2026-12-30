@@ -1445,7 +1445,7 @@ the Object factor in `ANNO117-ENGINE-SETTINGS.md` 3c.
   data's list object (`[data+0x198]`) through the four async island-load callbacks under `0x14247c100`; building
   `.cfg` props never enter it.
 - What the card does with the same idea is in the shipped `data/shaders/fx/prop_visibility.fx`:
-  `csPropVisibilityUpdate` (line 99) sets `PVA_HIDE`/`PVA_BLOCK` bits per subtile into the two r32ui textures
+  **[Job 205, confirmed 2026-12-30: extended with full upload `0x14245fee0`, partial `0x1425c52f0`, per-frame trigger `0x1425d8630` from waiting list `0x1425d7410`, cmd 173 record path `0x1422d6c90` -> `0x1422e6640` -> `0x142459b10` -> `0x14245d110`, packer `0x1424a52c0`, grass tile free `0x142573120`/`0x142572d50`, textures `0x14245e0c0`; shader PVA mapping raw 7->6, 8->7; see ANNO117-06-SHADERS.md "Job 205".]** `csPropVisibilityUpdate` (line 99) sets `PVA_HIDE`/`PVA_BLOCK` bits per subtile into the two r32ui textures
   `cRWPropVisibilityHideTex` and `cRWPropVisibilityBlockTex` from a list of `PropVisibilityUpdate` records; the
   instance names `PropVisibilityHide_%d` / `PropVisibilityBlock_%d` are made at `0x14245e0c0`. The renderer side
   (`0x1425c44b0`, `0x1425c2cc0`) binds them; not followed further here.

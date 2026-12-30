@@ -77,13 +77,15 @@ pub(crate) fn ordered(which: Which, mut mods: Vec<Mod>) -> (Vec<Mod>, Vec<String
             mods.push(own);
             continue;
         };
+        let is_same = version(&mods[at]) == version(&own);
         let less = if version(&mods[at]) < version(&own) {
             std::mem::replace(&mut mods[at], own)
         } else {
             own
         };
         let version = less.version.as_deref().unwrap_or("without a version");
-        problems.push(format!("{} {version}: left out, a newer one is there", less.title()));
+        let other = if is_same { "the same" } else { "a newer one" };
+        problems.push(format!("{} {version}: left out, {other} is there", less.title()));
     }
     let by: Vec<(String, String)> = mods
         .iter()

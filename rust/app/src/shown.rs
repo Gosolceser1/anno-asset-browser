@@ -84,6 +84,7 @@ use crate::stills::Stills;
 use crate::sun_goes::SunGoes;
 use crate::swaying::{Blowing, Gale};
 use crate::tiny::Tiny;
+use crate::turns;
 use crate::wishes::{Time, Wishes};
 use anno_files::turning::View;
 use anno_files::wind::Wind;
@@ -261,6 +262,8 @@ pub struct Shown {
     pub without: Option<Without>,
     /// How much brighter than usual the last picture was shown, as the eye adapts.
     pub bright: f64,
+    /// By what a colour without light is divided in it (`Finish::direct`).
+    pub unlit: f64,
 }
 
 /// --as-from <metres>: so many times farther than that *place* the object is taken to be.
@@ -545,7 +548,8 @@ impl Shown {
         let own = |block: &Block| {
             (block.corners.clone(), own(block).map_or(&[][..], |own| &numbers[own]))
         };
-        let moves = Moves::new(split, model.blocks.iter().filter(has_corners).map(own));
+        let blocks = model.blocks.iter().filter(has_corners).map(own);
+        let moves = turns::beside(|| Moves::new(split, blocks));
         renderer.shades = shade.as_ref().map(|own| own.which);
         renderer.stone_text = model.rocks;
         renderer.wind_text = model.winds;
@@ -567,7 +571,7 @@ impl Shown {
         renderer.lamp_texts = model.lamps.as_ref().and_then(Lamplight::shadow_texts);
         if let Some(own) = &mut model.living {
             let of = (&model.first_like[..], &model.blocks[..]);
-            renderer.simpler = own.simpler(of, &more);
+            renderer.simpler = turns::beside(|| own.simpler(of, &more));
         }
         opening_times::took("simpler meshes of people");
         let mut stills = model.stills.filter(|own| own.is_there() && !is_still("simpler"));
@@ -576,7 +580,9 @@ impl Shown {
             own.joins(&mut renderer.simpler, of, &more, model.each);
         }
         opening_times::took("simpler meshes of still parts");
-        renderer.model(&corners, model.blocks, materials)?;
+        renderer.begins(&corners, model.blocks, materials)?;
+        while !renderer.is_built() && turns::waits() {}
+        renderer.ends()?;
         renderer.has_skin(model.rules.skin.clone());
         opening_times::took("corners and shaders onto the card");
         renderer.live(dyed.places());
@@ -682,6 +688,7 @@ impl Shown {
             bits: None,
             without: None,
             bright: 1.0,
+            unlit: 1.0,
             renderer,
             places,
             waves,
@@ -881,6 +888,11 @@ impl Shown {
         self.plans.holds(own, ends, solid, self.unlined.clone())
     }
 
+    /// `Plans::builds_for`.
+    pub fn builds_for(&self) -> f64 {
+        self.plans.builds_for()
+    }
+
     /// What of it is heard, and what of that comes now (`noises::tells`).
     pub fn plans_need(&self) -> Vec<(By, What)> {
         self.plans.needs()
@@ -892,13 +904,12 @@ impl Shown {
 
     /// By what a colour without light is multiplied: GetUnshadedExposureFactor of Anno 117.
     pub fn unshaded(&self) -> f64 {
-        if self.is_117 { 1.0 / self.bright.max(f64::MIN_POSITIVE) } else { 1.0 }
+        if self.is_117 { 1.0 / self.unlit.max(f64::MIN_POSITIVE) } else { 1.0 }
     }
 
     /// Go on with it; whether it plays.
     pub fn goes_on_planned(&mut self, now: f64) -> bool {
-        let unshaded = self.unshaded();
-        let (plays, differs) = self.plans.step(self.renderer.gl(), now, self.lived, unshaded);
+        let (plays, differs) = self.plans.step(self.renderer.gl(), now, self.lived);
         if differs {
             self.renderer.moved(); // its shadow is another
             self.tints();
@@ -1185,7 +1196,7 @@ impl Shown {
         wind: Option<&mut Wind>,
     ) -> (Vec<Stands>, Option<[f64; 2]>) {
         let Some(smoke) = &mut self.smoke else { return (Vec::new(), None) };
-        if self.scan.is_some() || self.plans.now().is_some() {
+        if self.scan.is_some() || self.plans.ghost().is_some() {
             return (Vec::new(), smoke.soft()); // none before its chimney is there
         }
         let wind = wind.map(|own| {
@@ -1653,7 +1664,7 @@ impl Shown {
         }
         settings.extend(slicing::settings(self.cut.as_ref()));
         let scan = self.scan.map_or([[0.0; 4]; 3], |own| own.uniforms());
-        settings.extend(Planned::settings(self.plans.now()));
+        settings.extend(Planned::settings(self.plans.now(), self.unshaded()));
         let names = ["u_scan", "u_scan_way", "u_scan_look"];
         let each = names.into_iter().zip(scan);
         settings.extend(each.map(|(name, own)| (name.into(), Value::Floats(4, own.to_vec()))));
@@ -1924,7 +1935,7 @@ impl Shown {
             self.renderer.draw_wires(&frame)?;
             return Ok(Rest(false));
         }
-        if let Some(planned) = self.plans.now() {
+        if let Some(planned) = self.plans.ghost() {
             let (look, keeps) = (planned.look, self.plans.keeps_depth());
             self.renderer.draw_planned(&frame, look, keeps)?;
             self.plans.draw_lines(self.renderer.gl(), &settings);

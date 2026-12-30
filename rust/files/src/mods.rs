@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use crate::archive::{Archive, Entry, Loose};
-use crate::cfg::resolved;
+use crate::cfg::{Node, resolved};
 use crate::disk::{self, sorted};
 use crate::game::Game;
 use crate::inside;
@@ -297,7 +297,9 @@ pub fn opened(file: &Path) -> Result<(PathBuf, String), String> {
         return Ok((file.into(), first));
     }
     let known = holder(file).and_then(|(data, name)| Some((data.parent()?, name)));
-    let says = |own: &Path| ABOUT.iter().any(|about| disk::is_file(&own.join(about)));
+    // Whether a link is a file is not asked: that alone would go where it leads.
+    let is_there = |own: &Path| !inside::is_link(own) && disk::is_file(own);
+    let says = |own: &Path| ABOUT.iter().any(|about| is_there(&own.join(about)));
     if let Some((folder, name)) = known.filter(|own| says(own.0)) {
         return Ok((folder.into(), name));
     }
@@ -350,7 +352,8 @@ fn beside(file: &Path, at: &str) -> Result<Mod, String> {
         for place in below.into_iter().rev() {
             let all = lists.entry(place).or_insert_with_key(|own| sorted(own).unwrap_or_default());
             let mut has_it = false;
-            for path in all.iter().filter(|own| disk::is_file(own)) {
+            // A link is judged further down, before anything goes where it leads.
+            for path in all.iter().filter(|own| inside::is_link(own) || disk::is_file(own)) {
                 let Some(last) = path.file_name().and_then(OsStr::to_str) else { continue };
                 let last = last.to_lowercase();
                 if !is_of(&last, stem) {
@@ -572,7 +575,13 @@ pub fn reached(game: &Game) -> Reached {
     let texts = game.mods().iter().flat_map(|own| &own.files);
     for file in texts.filter(|own| TEXTS.iter().any(|end| ends(&own.path, end))) {
         let Ok(bytes) = game.bytes(&file.name) else { continue };
-        for path in named(&String::from_utf8_lossy(&bytes)).map(|own| resolved(&file.name, own)) {
+        let text = String::from_utf8_lossy(&bytes);
+        let grown = if ends(&file.path, "cfg") {
+            game.shaders().details_of(&file.name, &Node::read(&text))
+        } else {
+            Vec::new()
+        };
+        for path in named(&text).map(|own| resolved(&file.name, own)).chain(grown) {
             if !known.insert(path.clone()) {
                 continue;
             }
@@ -786,6 +795,11 @@ mod tests {
         let cfg = place.has("lone/a/house.cfg", &text);
         place.has("lone/a/maps/own.psd", "");
         crate::inside::tests::link(&place.0.join("lone/a/out"), &place.0.join("private"));
+        // One that is called like a file that the .cfg names is judged, too.
+        crate::inside::tests::link(
+            &place.0.join("lone/a/maps/own_0.psd"),
+            &place.0.join("private"),
+        );
         let zipped = [("a/house.cfg", text.as_bytes(), 0), ("a/maps/own.psd", &b""[..], 0)];
         fs::write(place.0.join("lone.zip"), disk::tests::packed(&zipped)).unwrap();
         for cfg in [cfg, place.0.join("lone.zip/a/house.cfg")] {
@@ -800,7 +814,10 @@ mod tests {
         let cfg =
             place.has("lone/b/house.cfg", &format!("<A>data/{around}/private/secret.psd</A>"));
         brings_no_secret(&read(&[cfg]).unwrap()[0]);
+        let named = read(&[place.0.join("lone/a/house.cfg")]).unwrap().remove(0);
+        assert!(named.problems.iter().any(|own| own.contains("own_0.psd: a link leads out")));
         fs::remove_dir(place.0.join("lone/a/out")).unwrap();
+        fs::remove_dir(place.0.join("lone/a/maps/own_0.psd")).unwrap();
         assert!(place.0.join("private/secret.psd").is_file());
     }
 
@@ -814,11 +831,19 @@ mod tests {
         place.has("other/shared/own.txt", "");
         place.has("loose/me/own.cfg", "<A>data/me/own.rdm</A>");
         place.has("loose/me/own.rdm", "");
-        let links = ["mod/data/out", "mod/more", "other/data", "loose/me/out", "loose/out"];
+        // The ending makes no difference.
+        let links = [
+            "mod/data/out",
+            "mod/more",
+            "mod/data/x.zip",
+            "other/data",
+            "loose/me/out",
+            "loose/out",
+        ];
         links.iter().for_each(|own| link(&place.0.join(own), &private));
         // One to the folder around it would have no end.
         link(&place.0.join("mod/data/round"), &place.0.join("mod"));
-        for (own, told) in [("mod", 3), ("loose", 2)] {
+        for (own, told, out) in [("mod", 4, 3), ("loose", 2, 2)] {
             let found = read(&[place.0.join(own)]).unwrap();
             assert_eq!(found.len(), 1);
             brings_no_secret(&found[0]);
@@ -826,7 +851,7 @@ mod tests {
             let problems = &found[0].problems;
             assert_eq!(problems.len(), told, "{problems:#?}");
             let count = problems.iter().filter(|own| own.starts_with(inside::REFUSED)).count();
-            assert_eq!(count, 2, "{problems:#?}");
+            assert_eq!(count, out, "{problems:#?}");
         }
         assert!(read(&[place.0.join("other")]).unwrap_err().contains(inside::REFUSED));
         // In the player's own folder of mods a link is their own doing, but not one in a mod there.

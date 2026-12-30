@@ -365,6 +365,8 @@ pub fn of(
         .map(|(at, own)| Look { guid: at as i64, file: String::new(), weight: own.many.into() })
         .collect();
     let mut found = Vec::new();
+    // The file of each look is read once, however many of them there are.
+    let mut does_as = HashMap::new();
     for (at, own) in hands.iter().enumerate() {
         for _ in 0..own.many {
             let kind = match rules.wanders {
@@ -373,13 +375,16 @@ pub fn of(
             };
             let own = &hands[kind];
             let Some(Look { file, .. }) = picked(&own.looks, chance.0.roll()) else { continue };
-            let Some(does) = does(game, file, own, rules, size) else {
+            let does = does_as
+                .entry((kind, file.clone()))
+                .or_insert_with(|| does(game, file, own, rules, size));
+            let Some(does) = &*does else {
                 said.push(format!("NOT DRAWN: {file}: it does not walk or work"));
                 continue;
             };
             let told = match &rules.wanders {
-                Some(wanders) => ground.lives(&does, own.works_for, (rules, wanders), &chance),
-                None => ground.rounds(&does, own.works_for, &chance),
+                Some(wanders) => ground.lives(does, own.works_for, (rules, wanders), &chance),
+                None => ground.rounds(does, own.works_for, &chance),
             };
             // Not all at once: each somewhere in its round.
             let told = told.map(|own| own.from((own.lasts() * chance.share()).floor()));

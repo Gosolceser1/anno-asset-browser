@@ -184,6 +184,7 @@ pub fn goes_on(times: &Times) {
 }
 
 /// All since the last call was the step *name*.
+#[track_caller]
 pub fn took(name: &'static str) {
     NOW.with_borrow(|own| {
         let Some(own) = own else { return };
@@ -192,6 +193,7 @@ pub fn took(name: &'static str) {
             own.ends(name);
         }
     });
+    crate::turns::gives();
 }
 
 /// This thread has done its part, whatever came of it: only the model knows the times now. A thread that stays would keep

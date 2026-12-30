@@ -33,6 +33,13 @@ fn count(root: &Node, (section, kind): (&str, &str)) -> usize {
     root.find(section).map_or(0, |own| within(own, kind))
 }
 
+/// Whether something stands in it, and not a single element.
+fn is_damaged(bytes: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(bytes);
+    let is_empty = text.trim_matches(|own: char| own.is_whitespace() || own == '\u{feff}').is_empty();
+    !is_empty && Node::read(&text).children.is_empty()
+}
+
 fn has_parts(root: &Node) -> bool {
     SEEN.iter().any(|&own| count(root, own) > 0)
 }
@@ -82,6 +89,9 @@ pub fn why(game: &Game, cfg: &str) -> Option<String> {
     let read = |name: &str| {
         game.bytes(name).ok().map(|bytes| Node::read(&String::from_utf8_lossy(&bytes)))
     };
+    if is_damaged(&game.bytes(cfg).ok()?) {
+        return Some("This .cfg is damaged: it is no XML, so nothing in it can be read.".into());
+    }
     let root = read(cfg)?;
     if !has_parts(&root) {
         let held = UNSEEN.iter().map(|&own| (count(&root, own), own.0)).filter(|own| own.0 > 0);
@@ -227,6 +237,12 @@ mod tests {
         assert!(!has_parts(&entry("Sequences", "SEQUENCE")));
         assert_eq!(count(&entry("Sequences", "SEQUENCE"), UNSEEN[0]), 1);
         assert!(has_parts(&entry("Decals", "DECAL")));
+    }
+
+    #[test]
+    fn a_damaged_cfg_is_not_an_empty_one() {
+        assert!(is_damaged(b"only some words") && is_damaged(b"\0\x01\x02"));
+        assert!(!is_damaged(b"") && !is_damaged(b" \r\n") && !is_damaged(b"<Config></Config>"));
     }
 
     #[test]

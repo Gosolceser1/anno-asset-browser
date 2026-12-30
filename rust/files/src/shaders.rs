@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::casters::Casters;
+use crate::cfg::Node;
 use crate::contact_shadow_117::is_lit_alone;
 use crate::game::{Game, Which};
 use crate::gbuffer_117::{self, Way};
@@ -877,6 +878,13 @@ impl Shaders {
         self.traits.get(effect).copied().unwrap_or_default()
     }
 
+    /// Whether the shader of this file name, without its folder, multiplies the gloss by
+    /// `cGlossinessFactor`. The usual one of the buildings does not, in neither game.
+    pub fn scales_gloss(&self, name: &str) -> bool {
+        let is_it = |effect: &str| effect.rsplit('/').next() == Some(name);
+        self.lights.iter().any(|own| is_it(own.0) && own.1.has_gloss_factor)
+    }
+
     pub(crate) fn light(&self, effect: &str) -> Rules {
         self.lights.get(effect).copied().unwrap_or_default()
     }
@@ -962,6 +970,19 @@ impl Shaders {
         let stem = cfg.rsplit_once('.').map_or(cfg, |(stem, _)| stem);
         let name = self.details.as_ref()?.replacen("{}", stem, 1);
         Some(format!("{}.prp", name.replace("{:0>2}", &format!("{:0>2}", decal + 1))))
+    }
+
+    /// What grows on the decals of the file *cfg*, by the same rule as `parts` draws it: the game makes
+    /// these names itself, they stand in no file. Anno 1800 alone has it.
+    pub fn details_of(&self, cfg: &str, root: &Node) -> Vec<String> {
+        let is_on = |own: &Node, name: &str| !matches!(own.value(name), "" | "0");
+        let grows = |own: &Node| {
+            let kind = own.value("type");
+            let is_flat = kind.is_empty() || kind.eq_ignore_ascii_case("terrain");
+            is_flat && is_on(own, "hasdetails") && !is_on(own, "detailmeshempty")
+        };
+        let all = root.entries("decals", "DECAL").enumerate().filter(|own| grows(own.1));
+        all.filter_map(|(at, _)| self.detail(cfg, at)).collect()
     }
 
     /// The path of the effect that draws a material; "" where the exe has none.
@@ -1257,5 +1278,24 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert!(found["ca"].contains("a_on"));
         assert_eq!(compiled(b"xREF\0\x03\0\0\x000.3\0", "REF"), Some(0.3));
+    }
+
+    /// The names that the game makes itself are there in its own files.
+    #[test]
+    #[ignore = "needs the games"]
+    fn what_grows_on_decals_is_shipped() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let game = Game::open(std::path::Path::new(folder)).unwrap();
+            let (mut there, mut missing) = (0, Vec::new());
+            for (name, bytes) in game.all(|own| own.ends_with(".cfg")) {
+                let root = Node::read(&String::from_utf8_lossy(&bytes.unwrap()));
+                for own in game.shaders().details_of(&name, &root) {
+                    if game.has(&own) { there += 1 } else { missing.push(own) }
+                }
+            }
+            println!("{:?}: {there} there, {} not: {:?}", game.which, missing.len(), missing.iter().take(9).collect::<Vec<_>>());
+            assert_eq!(there > 0, game.which == Which::Anno1800);
+            assert!(missing.len() * 10 <= there);
+        }
     }
 }

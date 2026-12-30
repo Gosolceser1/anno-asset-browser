@@ -142,8 +142,8 @@ fn painted(all: &[Painted], report: &mut Report) {
         ["Give it more contrast", "Give it less contrast"],
         ["Give it stronger colours", "Give it weaker colours"],
         [
-            "Make it shinier: a brighter alpha of the normal map, or a higher cGlossinessFactor",
-            "Make it duller: a darker alpha of the normal map, or a lower cGlossinessFactor",
+            "Make it shinier: a brighter alpha of the normal map",
+            "Make it duller: a darker alpha of the normal map",
         ],
         [
             "Make it more of a metal: more red in the metal map",
@@ -151,10 +151,13 @@ fn painted(all: &[Painted], report: &mut Report) {
         ],
         ["Make its normal map stronger", "Make its normal map weaker"],
     ];
+    /// The one of them where a number of the material can do it, too.
+    const SHINE: usize = 3;
     for own in all {
         let file = named(std::slice::from_ref(&own.file));
         let mut fits = Vec::new();
-        for ((name, advice), one) in MEASURES.iter().zip(ADVICE).zip(&own.measures) {
+        for (at, one) in own.measures.iter().enumerate() {
+            let (name, advice) = (MEASURES[at], ADVICE[at]);
             let Some(one) = one else { continue };
             let [least, middle, most] = one.kin;
             let says = format!("{name} {:.0} (theirs {least:.0} to {most:.0})", one.own);
@@ -162,9 +165,14 @@ fn painted(all: &[Painted], report: &mut Report) {
                 fits.push(says);
                 continue;
             }
+            let or = if own.scales_gloss && at == SHINE {
+                ", or another cGlossinessFactor in its material"
+            } else {
+                ""
+            };
             let weak = if one.alarms * 100 > own.of * WEAK { ", a weak sign" } else { "" };
             report.stands_out.push(format!(
-                "{file}: {name} {:.1}, theirs {least:.1} to {most:.1}, the middle {middle:.1}. {}. \
+                "{file}: {name} {:.1}, theirs {least:.1} to {most:.1}, the middle {middle:.1}. {}{or}. \
                  The nearest of the game, to use or to compare: {}. ({} of {} \
                  pictures of the game stand out like this, too{weak}.)",
                 one.own,
@@ -301,6 +309,10 @@ pub fn reports(game: &Game, checked: &Checked, unpack: Unpack) -> Result<Vec<Rep
                     .into(),
             );
             shaped(&own, &mut report);
+        }
+        // Kept for the objects that follow: they are compared without these, too.
+        for own in [&sheets.failed, &looks.failed, &shapes.failed].into_iter().flatten() {
+            report.about.push(format!("NOT MEASURED: {own}: this program itself failed at it"));
         }
         found.push(report);
     }

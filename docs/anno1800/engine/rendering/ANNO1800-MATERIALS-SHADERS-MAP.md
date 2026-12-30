@@ -946,6 +946,8 @@ NOT read again: the monuments, the sequences while building, the modules' build 
   - Type 3 callers: `0x140cb1780` (from `0x140da83d0`, `0x141ae1c00`) calls `0x141c59870(..., type=3, &payload, 1000,
     0, 0xffffffff)` with hardcoded **1000 ms** (`0x140cb182b`); consumer of Mesh `+0x28 DeconstructionEffectDuration`
     not found today (UNKNOWN).
+>
+> **Job 213, resolved 2026-12-30:** consumer of Mesh `+0x28 DeconstructionEffectDuration` is `0x140c14650` flag bit14 + kind==2 → `0x141064a90` + `0x14106bba0(meshProp, q[Mesh+0x28], 1)`; normal result is **type 5 collapse** (GhostCollapse kind 11/12), type 3 fade only for `ForbidCollapseEffect` (Mesh `+0x4c`, 96 assets) / blueprint / `Attackable+0x3c&4`; `0x140cb1780`'s 1000 ms call is separate. Full answer in `ANNO1800-OBJECT-STATE-MAP.md` "Job 213".
 - **Record maker/update:** `0x141c59870` (279 B) sends direct via vt6/7/8 if `q[renderMgr+0x70]+playerId*8` has object
   (`0x141c59893..935`), else `0x141c60e70` at `0x141c5997c`; `0x141c60e70` bounds-checks object index in render manager
   list `q[arg1+0x178]`, checks flags byte bit 0x20 clear and low5 == 0 (`0x141c60eb2..bc`), skip `b[t3+0x70]&0x10`, if
@@ -2015,6 +2017,13 @@ when the byte +8 is not 0) or the overlay of the selected one (0x14087203e to 0x
 
 ## Job 206 — Anno 1800: how the ground plate of a building fades into the terrain (2026-12-30; installed `Anno1800.exe` raw `about`/`text`/`short`/`bytes` on decal & material functions + shipped 1800 `.fx`/`.fxh`/`.cfg` extracted with `files`; static only, no game run)
 
+
+> **Checks, confirmed 2026-12-30** (shipped `data1.rda` `decal_pbr.fx`, today's `Anno1800.exe`): the edge of a plate is the alpha of its
+> own picture and nothing else: clamp at `:402`, age fade `:261-268` (30 s, then 4 s), `psDecalPreZ` with 0.98 `:439-451`; row0 as
+> `0x141cd0a70` writes it (alpha = `[rec+0x20]`, clamp only for type 0); the order Terrain, Decals before Streets, Streets, Decals after
+> Streets, Models in `0x141c389b0`. Two addresses in the table are mistyped: `0x141ca7e0` is `0x141eca7e0`, `0x146bc7a8` has a digit too few
+> and was not looked for. Not read again: the baked decals, the material readers.
+
 **Short answer.** Anno 1800 has **no height-map/border fade**: `cEnableBorderFadeout`, `cHeightMapFadeoutThreshold`, `cHeightMapFadeoutFalloff`, `cFadeOutDiastance`, `cExperimentalEnableAlphaBasedFade`, `ALPHA_TEXTURE_ENABLED`, `cAlphaTex`, `HEIGHTMAP_BASED_ALPHA_BLENDING` occur in no 1800 text file and no 1800 exe string (`both about`). A building ground plate is `<Decals><Type>Terrain</Type>`, ShaderID 1 → `data/shaders/fx/decal_pbr.fx` (DECAL table `0x145f246d0` id 1 → `"data\shaders\fx\decal_pbr.fx"@0x1451ea4f8`; decal manager ctor `0x141e69390`; template parse `0x141e697d0`). The edge is the **alpha of `cModelDiffTex`** times `cOpacity`, instance alpha and age fade:
 
 ```
@@ -2060,4 +2069,3 @@ Sources: `decal_pbr.fx:127-269` (row0 133-135, terrain height/normal 150-182, de
 **Old-doc marks.** `ANNO1800-OBJECT-STATE-MAP.md:2624-2650,2706-2707` **confirmed 2026-12-29** (formula, shader lines, row0 builder; PreZ uses raw UV and input.Color.a includes age fade); `:2722-2726` **confirmed 2026-12-29**; `hand-written-values.md:586` **confirmed 2026-12-29**; `rendering-and-materials.md:105-106` is 117 (confirmed 1800 lacks it).
 
 **UNKNOWN.** Who fills runtime decal record `[+0x14..+0x20]` colour/alpha; whether `Age`/`UVCoverage`/`Aspect` are nonzero for building decals; texture DDS alpha content not re-extracted today.
-

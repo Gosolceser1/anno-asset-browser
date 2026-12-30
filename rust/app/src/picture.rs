@@ -13,6 +13,7 @@ mod lines;
 mod mouse;
 mod opened;
 mod plays;
+mod set_down;
 mod thread;
 
 use std::path::PathBuf;
@@ -222,6 +223,13 @@ pub struct Scene {
     hand: Option<Hand>,
     /// The building that one is about to place.
     held: Option<Box<in_hand::InHand>>,
+    coming: in_hand::Coming,
+    /// Those that were let go while buildings stand there that were set down (`set_down`).
+    put: Vec<Box<in_hand::InHand>>,
+    /// Their dust from the scene before this one.
+    settling: Vec<crate::site_dust::SiteDust>,
+    /// When the picture will feel what was set down, and how hard.
+    thumps: Vec<(f64, f64)>,
     ifo: Arc<Markers>,
     signs: Arc<Signs>,
     /// What each of them stands on, and where all are while pieces are away; None: at home.
@@ -388,9 +396,13 @@ impl Scene {
         stuff.iter_mut().for_each(|own| own.heap_of(&pieces));
         let plot = std::mem::take(&mut model.plot);
         let tour = model.tour.take();
-        let area = std::mem::take(&mut model.area);
+        // Lines around the area would lie over the soft rim of its ground.
+        let (area, reach) = match model.is_on_ground {
+            true => Default::default(),
+            false => (std::mem::take(&mut model.area), model.reach),
+        };
         let of_grid = model.grid.take();
-        let mut grid = of_grid.as_ref().and_then(|own| laid_grid::laid(own, &plot, model.reach));
+        let mut grid = of_grid.as_ref().and_then(|own| laid_grid::laid(own, &plot, reach));
         let ground = model.plays.picks.height();
         let side = if model.which.is_some_and(is_mirrored) { -1.0 } else { 1.0 };
         let ifo = Arc::clone(&model.plays.markers);
@@ -494,6 +506,10 @@ impl Scene {
             laying: None,
             hand: None,
             held: None,
+            coming: Default::default(),
+            put: Vec::new(),
+            settling: Vec::new(),
+            thumps: Vec::new(),
             ifo,
             hanging,
             carried: Carried::new(&pieces.split, signs.points(side)),

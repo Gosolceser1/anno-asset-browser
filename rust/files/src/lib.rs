@@ -194,6 +194,7 @@ pub mod style;
 pub mod style_looks;
 pub mod style_report;
 pub mod style_shape;
+mod style_work;
 pub mod surface;
 pub mod sun_flare_1800;
 pub mod surface_rules;

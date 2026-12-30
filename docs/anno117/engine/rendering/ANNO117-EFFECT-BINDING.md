@@ -260,6 +260,8 @@ the addresses 0x1425648.. to 0x142564a.. in this table are of an older build and
 | `cExposure` | `[[0x147469d70]+0x9c]` (0x14256492d). That this is the ambient `<Exposure>` is INFERRED. |
 | `cTonemapLowEdge` / `cTonemapLowPower` | `[[0x1472e1a70]+0xf50/+0xf54]`, bound to the `globals.xml` tags `TonemapLowEdge` / `TonemapLowPower` by `sub_14ad42480` (0x14ad424b9 / 0x14ad424ea). |
 | `cGlobalFlags` | 0 in the viewer: SDR output (`GCF_USE_HDR` clear) and no eye-adaptation buffer (`GCF_EYE_ADAPT` clear). `GCF_USE_NEW_TONEMAPPING` (byte +0xf85) gives the same SDR path (tonemap.fxh:129-167). |
+>
+> **Job 215, 2026-12-30:** the `cExposure` row above is of an older build. In today's `Anno117.exe`, `0x142565982` sets `t18 = q[0x14746f608]`; `0x142565a7c 41 8b 87 9c 00 00 00` loads `i[t18+0x9c]` and `0x142565a84 89 87 d0 00 00 00` stores it at `[rdi+0xd0]` (cbPerFrame block starts `rdi+0x80`, so block offset `+0x150` = `cExposure`). Link to ambient `<Exposure>` (record `+0x414`; Roman/Celtic 0.55, Egypt 0.28) stays INFERRED; the object `q[0x14746f608]` also supplies `LightFactor` `+0x130` and `NoRTAmbientFactor` `+0xa8`. Unshaded factors use `[6] = max(cMinExposure, newExposureDirectUnclamped)`, not `[0]`; blueprint goes through the whole post chain (see Job 215 in `ANNO117-06-SHADERS.md`).
 
 ### 6.6 Eye adaptation (`CPostEffectManager`, `MT_POSTEFFECT` id 0x26) — installed exe + shipped 117 shaders (2026-12-27)
 

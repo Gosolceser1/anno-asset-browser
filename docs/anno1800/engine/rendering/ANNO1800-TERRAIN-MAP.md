@@ -4089,5 +4089,5 @@ of 12 islands the flattest when none is so flat; of equal squares the one neares
 Job 179 (`ANNO1800-OBJECT-STATE-MAP.md`), decoded apart from this, says the same of the map, the layers and `BlendSplat`; and that the plate of a building ends by the alpha of its colour picture alone. By it a woodcutter hides the loose grass in its
 radius (`HideGrassInRange`), so that no grass props stand here is as in the game for those.
 
-**State: CLOSE.** Ours: the edge (the ground ends as one material ends on another, c falling to 0 over the last half metre), 128 pixels a metre and at most 4096. Left out, by name: `GritMap2` with `BlendTerrainGrit`, and the cliffs, both on slopes; `SlushMap`, arctic ice and
+**State: CLOSE.** Ours: the edge (c falls to 0 across the border of the tiles by SmoothStep, along a line that is rounded by three means over 1.1 m; its alpha is half of c and half of a(d, s, c); nothing is left 1.5 m past the tiles; 2026-12-30), 128 pixels a metre and at most 4096. Left out, by name: `GritMap2` with `BlendTerrainGrit`, and the cliffs, both on slopes; `SlushMap`, arctic ice and
 vegetation (numbers of the session); parallax, self shadow, wet coast; the island's large normal pages (flat here); its decals and props. Cut from a real island with its hills: a later job.

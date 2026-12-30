@@ -9,8 +9,6 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-use crate::disk;
-
 /// How every refusal begins, for those who read the report.
 pub const REFUSED: &str = "refused: reaches outside the mod";
 /// The names that Windows keeps for devices, in every folder and with any ending.
@@ -128,7 +126,9 @@ pub fn is_real(root: &Path, path: &Path) -> bool {
 
 /// Whether *path* itself is a link.
 pub fn is_link(path: &Path) -> bool {
-    !disk::is_zip(path) && fs::symlink_metadata(path).is_ok_and(|own| own.file_type().is_symlink())
+    // Nothing else is asked first: every other question about a link goes where it leads. What lies in
+    // a .zip is not found so, and is none.
+    fs::symlink_metadata(path).is_ok_and(|own| own.file_type().is_symlink())
 }
 
 fn names(path: &Path) -> Vec<String> {
