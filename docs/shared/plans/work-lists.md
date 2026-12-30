@@ -54,6 +54,10 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
    binja 146 (0), effects 68 (0), research 63 (4), files 42 (1), screen 32 (14), cloth 23 (0), export 11 (6), sound 9 (8),
    bench 9 (5), binja-host 7 (0), bridge 6 (0). Where many blocks only call the graphics card, put them behind one safe function
    with one explanation (the Book 20.1: a safe abstraction) instead of a comment on each.
+   **Left out (main, 2026-12-30, after shows' remark): files that only hold the calls from Python** go with the Python program.
+   Counted in files with `no_mangle` or `extern "C" fn`: effects 68 of 68, cloth 23 of 23, screen 32 of 32, picture 147 of 151,
+   crowd 105 of 150, files 38 of 42, render 74 of 485, binja 14 of 146 (binja's are Binary Ninja's own calls and stay in R1).
+   What is left to explain: render about 411, app's own, binja 146, crowd 45, research 63, and a handful elsewhere.
 4. **`unwrap()` where bad input is expected**: readers of game and mod files return the error (files 1,044, app 743, sound 88,
    research 86, export 80; most of them in tests, which stay).
 

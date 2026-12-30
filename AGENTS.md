@@ -99,7 +99,8 @@ before its Rust part is proven, `rust/app` uses it, and the user has seen it run
   why, which thread, which length), and an `unsafe fn` a `# Safety` part in its doc that says what the caller must hold (the
   Book, chapter 20.1; the standard library's page on the keyword `unsafe`). A public function that reads through a raw pointer
   is `unsafe fn`. Code that reads a file of the game or of a mod returns an error and does not `unwrap()`: bad input is expected
-  there (the Book, chapter 9.3); in tests `unwrap()` is right. The old places are mended file by file by their owners (job R1 in
+  there (the Book, chapter 9.3); in tests `unwrap()` is right. Files that only hold the calls from Python (`python.rs`,
+  `*_calls.rs`, a crate's exports in `lib.rs`) go with the Python program and are left as they are. The old places are mended file by file by their owners (job R1 in
   `work-lists.md`); `checks` counts all three numbers at every version and they may only fall.
 
 ## 2. Where values come from (the hard rule)
