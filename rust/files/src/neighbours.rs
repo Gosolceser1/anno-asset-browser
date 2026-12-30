@@ -78,6 +78,18 @@ pub fn neighbours(
     cfg: &str,
     many: usize,
 ) -> Result<Vec<Near>, String> {
+    among(game, catalogue, regions, cfg, many, true)
+}
+
+/// The same, and of every kind where not *is_same_kind*.
+pub fn among(
+    game: &Game,
+    catalogue: &Catalogue,
+    regions: &dyn Fn(i64) -> Vec<String>,
+    cfg: &str,
+    many: usize,
+    is_same_kind: bool,
+) -> Result<Vec<Near>, String> {
     let of_mods: HashSet<&str> =
         game.mods().iter().flat_map(|own| &own.files).map(|own| own.name.as_str()).collect();
     let web: Said = said(game);
@@ -137,7 +149,8 @@ pub fn neighbours(
         own.regions.is_empty() && its_regions.is_empty()
             || own.regions.iter().any(|own| its_regions.contains(own))
     };
-    let fits = near.iter().filter(|own| own.2.thing.group == kind && is_there(own.2));
+    let fits =
+        near.iter().filter(|own| (!is_same_kind || own.2.thing.group == kind) && is_there(own.2));
     let guess = if known.is_some() { "" } else { "; the kind is guessed from such files" };
     let found: Vec<Near> = fits
         .take(many)
@@ -146,8 +159,9 @@ pub fn neighbours(
             name: own.thing.name.clone(),
             guid: own.thing.guids.first().copied().unwrap_or_default(),
             why: format!(
-                "{}, {kind}, {} x {} tiles, {count} files in common{guess}",
-                own.regions.join(" and "),
+                "{}{}, {} x {} tiles, {count} files in common{guess}",
+                own.regions.iter().map(|own| format!("{own}, ")).collect::<String>(),
+                own.thing.group,
                 own.sides[0],
                 own.sides[1],
             ),

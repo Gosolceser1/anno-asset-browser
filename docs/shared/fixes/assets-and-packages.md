@@ -1395,6 +1395,31 @@ buildings of the game's list that take ground (`BuildBlocker`), never those of a
   trading posts and warehouses.
 - Tried on seven objects: the granary gives the granaries of Egypt, a pagoda the Dragon Garden, the temple the marvels. 2 to 8 seconds.
 
+### What of a mod stands out beside the game's own buildings (F53, piece 2, 2026-12-29)
+
+`rust/files/src/style.rs` measures, `rust/files/src/style_report.rs` puts it into words, `modded::style` is for the window and
+`--ask style`. All of this is the viewer's own, and no rule of a game. The game's values are read from the open game each time.
+
+- **Compared with** the 120 nearest buildings of the same region (`neighbours::among`); states and light at night with those of the
+  same kind. People, vehicles and props take no ground (no `BuildBlocker` in an .ifo): states and light are not asked of them.
+- **Judged** are the mod's own files only. The game's pieces that it borrows are as they are; both numbers are told.
+- **Measured** so far, for each shader of its own: whether a material names a picture for colour, normals and metal; the format of
+  each of these pictures; whether the smaller sizes are all there; what a vertex of a mesh has; whether a mesh has simpler ones for
+  afar. A picture or a mesh counts once, however many materials use it.
+- **The rule**: a value has the share `count / all` in the mod. With `as_much` of `of` buildings having at least the same share of it, it
+  stands out when `as_much x 100 <= of x 5`; it is said that none has it when no building has it at all. Fewer than 10 buildings
+  with the trait say nothing. The 5 and the 10 are ours. The same rule is tried on each of the game's buildings against the rest, and the line
+  tells how many of them stand out, too; more than 10 of 100 is called a weak sign.
+- **States**: a SEQUENCE that 9 of 10 buildings of the kind have and the mod lacks. **Light**: more than half of its kind have a
+  material with `NIGHT_GLOW_ENABLED`, and nothing of the mod does.
+- **WILL NOT WORK** has only what cannot be found: files named and nowhere, pictures without their .dds, models without mesh or
+  material, a ShaderID that the game does not know.
+- The winery of a modder (Anno 117, 45 of 75 .cfg its own): nothing of its form stands out; seven files are nowhere. Its 32 meshes have
+  one level each, which 15 of 120 buildings of the game have as well: seldom, and no fault. The Community Bugfixes for Anno
+  1800: three flags whose mesh is nowhere, and three pictures that are there as .png only.
+- NOT measured yet: colours, brightness, sharpness, triangles, height, the pitch of roofs, meshes beyond their ground, and points that
+  people need. The report says so. What the roughness is made of is not read in the shaders yet.
+
 ### The first folder of a modder: a large winery for Anno 117
 
 A loose folder `large_winery` without a `modinfo.json`, opened by its `food_wine.cfg` and its three variants (`_albion`, `_dark`,

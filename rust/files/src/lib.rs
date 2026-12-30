@@ -185,6 +185,8 @@ pub mod states_1800;
 pub mod stone_text;
 pub mod stream_rules;
 pub mod struck_117;
+pub mod style;
+pub mod style_report;
 pub mod surface;
 pub mod sun_flare_1800;
 pub mod surface_rules;

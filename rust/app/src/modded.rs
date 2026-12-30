@@ -6,6 +6,7 @@ use anno_files::game::Game;
 use anno_files::mod_check::{self, Checked};
 use anno_files::mods;
 use anno_files::mods_on::{self, Installed};
+use anno_files::style_report;
 
 use crate::window::say;
 
@@ -129,7 +130,16 @@ pub fn check(game: &Game, with: &Path) -> Result<Vec<String>, String> {
     Ok(checked(&mod_check::checked(&Game::open_with(&game.folder, &[with])?)))
 }
 
-/// The same as lines: each kind with its number, then by name.
+/// How what a modder made compares with the game's own buildings: the folder, .cfg or .zip *with*,
+/// over the *game* as it is. It takes some seconds for each object in it.
+#[allow(dead_code, reason = "`--ask style` and the card of the window are to call it (F53)")]
+pub fn style(game: &Game, with: &Path) -> Result<Vec<String>, String> {
+    let with = std::path::absolute(with).map_err(|why| format!("{}: {why}", with.display()))?;
+    let game = Game::open_with(&game.folder, &[with])?;
+    style_report::lines(&game, &mod_check::checked(&game))
+}
+
+/// What `check` found as lines: each kind with its number, then by name.
 pub fn checked(own: &Checked) -> Vec<String> {
     let mut lines = Vec::new();
     for (title, has_about) in &own.mods {
