@@ -379,8 +379,10 @@ impl Plans {
     }
 
     pub fn draw_lines(&mut self, gl: &Gl, settings: &anno_render::scene::Settings) {
-        if let Some(own) = self.now.filter(|own| own.look.has_lines()) {
-            self.lines.draw(gl, settings, own.look);
+        let lines = self.now.filter(|own| own.look.has_lines());
+        if let Some((now, own)) = lines.zip(self.own.as_ref()) {
+            let thick = own.rules.thick;
+            self.lines.draw(gl, settings, now.look, (thick.wide, thick.tall));
         }
     }
 }

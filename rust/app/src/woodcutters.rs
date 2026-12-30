@@ -5,6 +5,8 @@
 //! and how far from it they stop is the game's (`anno_files::woodcutters`). OURS: they go straight
 //! and only round their own building, not round the trees, and they come and go in a moment
 //! (`FADES`): the way that the game finds for them was not read.
+use std::collections::HashMap;
+
 use anno_files::carts::Look;
 use anno_files::cfg::{Node, Place};
 use anno_files::game::Game;
@@ -265,9 +267,11 @@ pub fn of(
     let (mut found, mut said) = (Vec::new(), Vec::new());
     let dice = Dice::of("woodcutters");
     let many = felled.iter().map(|own| own.worker + 1).max().unwrap_or(0);
+    let mut does_as = HashMap::new();
     for worker in 0..many {
         let Some(Look { file, .. }) = picked(looks, dice.roll()) else { continue };
-        let Some(does) = does(game, file, plays, size) else {
+        let does = *does_as.entry(file.clone()).or_insert_with(|| does(game, file, plays, size));
+        let Some(does) = does else {
             said.push(format!("NOT DRAWN: {file}: it does not walk or fells nothing"));
             continue;
         };

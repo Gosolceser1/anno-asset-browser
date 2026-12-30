@@ -7,12 +7,13 @@ uniform mat4 u_view;
 uniform vec4 u_plan;        // as in scene.vert
 uniform vec4 u_plan_more;
 uniform vec4 u_plan_at;     // where it stands besides, and how far it is turned (planned.rs)
-uniform float u_tall;       // the height of the picture in pixels
+uniform float u_tall;       // for a picture of how many pixels in height they are sized: Anno 1800 this one, Anno 117 always 1080
+uniform float u_wide;       // lineWidth of gsGhostLines2
 out vec3 v_world;
 flat out float v_sparkles;  // gsGhostLines (Anno 1800): how strong, and where on the line
 out float v_phase;
 
-const float WIDTH = 3.5, PULL = 0.0004;     // gsGhostLines2(3.5), vsGhost(0.0004, ...)
+const float PULL = 0.0004;     // vsGhost(0.0004, ...)
 
 float wobble(float t) { return abs(fract(t - 0.5) * 2.0 - 1.0); }
 vec3 as_planned(vec3 at) {
@@ -38,7 +39,7 @@ void main() {
     vec3 aside = normalize(cross(to_eye, along)) * (gl_VertexID % 2 == 0 ? 1.0 : -1.0);
     float far = u_proj[3][3] > 0.5 ? 0.0 : 6.0 + pow(length(from - eye), 0.7);
     float pixel = 1.0 / (u_proj[1][1] * u_tall);            // tan(half the angle) / height
-    float thick = WIDTH * (u_proj[3][3] > 0.5 ? pixel : far * pixel);
+    float thick = u_wide * (u_proj[3][3] > 0.5 ? pixel : far * pixel);
     float longer = is_end ? 0.5 : -0.5;
     v_sparkles = v_phase = 0.0;
     if (u_plan.x > 4.5) {

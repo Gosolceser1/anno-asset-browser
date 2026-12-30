@@ -263,7 +263,7 @@ files, 136. *number*: bits, sizes and places in what the exe or a file has, and 
 | files/people/working_1800.rs | place: TESTS 7, OTHERS 13, TABLE 15 |
 | files/phases.rs | number: BIT 28 |
 | files/placed.rs | word: NUMBERS 13, DECAL 14, OTHERS 16 |
-| files/plans.rs | place: OF_1800 129, OF_117 135, COLOR_117 142; word: LASTS 15, COLORS 17, COLOR 18 |
+| files/plans.rs | place: OF_1800 129, OF_117 135, COLOR_117 142; word: LASTS 15, COLORS 17, COLOR 18; in the shipped shaders, by their text: CALLS_LINES (ghost.fx), TALL (defines.fxh) |
 | files/plant_shadows_117.rs | place: STEPS 15; number: LEVELS 21 |
 | files/plants.rs | word: COLORED 55 |
 | files/png.rs | format: PART 9, SIGNATURE 10, STREAM 12, FILTERS 13, PRIME 16, SUMMED 18, SHORTEST 20, LONGEST 21, WINDOW 22, PLACES 23, STORED 25, END 26, LONGEST_CODE 27, LONGEST_TOLD 29, TOLD 31, TABLES 178 |

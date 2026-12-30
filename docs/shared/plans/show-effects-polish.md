@@ -1426,6 +1426,11 @@ Read in today's `Anno117.exe` and its shipped shaders (`shaders.rda`); job 173 w
 - **How bright what has no light is** (blueprint, build grid): `GetUnshadedExposureFactor() = 1 / cExposureBuffer[6]` (`functions_eye_adaptation.fxh`), and `[6] = max(cMinExposure, unclamped)` (`eye_adaptation.fx`, line 256), where
   `unclamped = cExposureTarget / 2^(mean logarithm of the light)`: without the cap `cMaxExposure`, and not smoothed over time. Ours (`Shown::unshaded`) divided by the capped and smoothed value `[0]` until S23,
   so in a dark picture its lines were brighter than the game's by `unclamped / most`.
+- **How thick the lines of a blueprint are** (found by `checks`, confirmed 2026-12-29 in the shipped shaders; ours: `Thick` in `files/src/plans.rs`, `plan_lines.vert`): to each side
+  `3.5 * (6 + d^0.7) * tan(half the angle of the camera) / tall`, d the metres from the camera to where the line begins. `tall` in Anno 117 is `REFERENCE_VIEWPORT_HEIGHT` (1080,
+  `include/defines.fxh:31`) times `cUpscaleFactor` (`ghost.fx:591`; ours draws without upscaling: 1), so the lines keep their share of any picture. In Anno 1800 it is the height of the picture
+  (`cViewport.w`, its `ghost.fx:776`), so they keep their pixels. Both numbers are read from the shaders of the game. Until 2026-12-29 ours took the height of the picture in both games: 2.2 times too thin at 2400.
+  Compared in 4K, before and after: Anno 117 has the same lines, thicker; Anno 1800, plan and red building, the same byte for byte.
 
 ## Who works on the fields of a farm (S21, 2026-12-29)
 

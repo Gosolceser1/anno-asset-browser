@@ -11,6 +11,7 @@ use crate::game::{Game, Which};
 use crate::in_hand::InHand;
 use crate::operands::place;
 use crate::program::Program;
+use crate::shader_text::ShaderText;
 use crate::wind_pictures::WindPictures;
 
 /// The tags of the two effects in the Mesh of an asset: it is built, it becomes another.
@@ -32,10 +33,45 @@ pub struct Edges {
     pub without: Vec<u32>,
 }
 
+/// How thick the lines of a plan are drawn: to each side `wide * (6 + d^0.7) * tan(half the angle of the camera) / tall`,
+/// with d the metres from the camera to where the line begins (gsGhostLines2 in ghost.fx of both games).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Thick {
+    pub wide: f64,
+    /// Anno 117 sizes them for a picture of that height, so that they keep their share of any (REFERENCE_VIEWPORT_HEIGHT
+    /// in defines.fxh). None: Anno 1800 takes the height of the picture (cViewport.w): they keep their pixels.
+    pub tall: Option<f64>,
+}
+
+impl Thick {
+    fn read(game: &Game) -> Result<Self, String> {
+        let number = |own: &str, what: &str| {
+            let found = own.trim().parse::<f64>().ok().filter(|own| own.is_finite() && *own > 0.0);
+            found.ok_or_else(|| format!("{what}: no number"))
+        };
+        let effect = ShaderText::read(game, GHOST)?;
+        let wide = number(effect.between(CALLS_LINES, ')')?, CALLS_LINES)?;
+        let tall = match game.which {
+            Which::Anno1800 => None,
+            Which::Anno117 => {
+                let line = ShaderText::read(game, DEFINES)?.define(TALL)?;
+                Some(number(line.rsplit(' ').next().unwrap_or_default(), TALL)?)
+            }
+        };
+        Ok(Self { wide, tall })
+    }
+}
+
+const GHOST: &str = "data/shaders/fx/ghost.fx";
+const DEFINES: &str = "data/shaders/include/defines.fxh";
+const CALLS_LINES: &str = "SetGeometryShader(gsGhostLines2(";
+const TALL: &str = "REFERENCE_VIEWPORT_HEIGHT";
+
 /// What does not differ between the buildings of a game.
 #[derive(Clone, Debug)]
 pub struct Rules {
     pub edges: Edges,
+    pub thick: Thick,
     /// A shipped .dds: cNoiseTex2.
     pub noise: Vec<u8>,
     /// Anno 117 has one colour, Anno 1800 those of `Said`.
@@ -219,7 +255,7 @@ impl Rules {
             Which::Anno1800 => Some(InHand::read(&program).ok_or("the colours of what one holds in the exe")?),
             Which::Anno117 => Some(InHand::read_117(&program).ok_or("the colours of what one holds in the exe")?),
         };
-        Ok(Self { edges, noise: WindPictures::read(game)?.noise, color, held })
+        Ok(Self { edges, thick: Thick::read(game)?, noise: WindPictures::read(game)?.noise, color, held })
     }
 
     /// The building in that *region*; *own*: what its asset says of `LASTS`, in seconds.
@@ -290,6 +326,8 @@ mod tests {
             let near = (own.edges.near - 4e-6).abs() < 1e-9;
             assert!(near && own.edges.alike == 0.95 && (own.edges.angle - 1.047_197_6).abs() < 1e-6);
             assert_eq!(own.color, (game.which == Which::Anno117).then_some(u32::MAX));
+            let tall = (game.which == Which::Anno117).then_some(1080.0);
+            assert_eq!(own.thick, Thick { wide: 3.5, tall });
             assert!(crate::in_hand::tests::same(own.held.as_ref(), game.which == Which::Anno117));
         }
     }
