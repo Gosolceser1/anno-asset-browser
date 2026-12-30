@@ -1968,7 +1968,7 @@ The cart stops on the **last point of its route** = the target cell centre: `Arr
 5. **Path polyline, cache, arrival.**
    `0x143271880` (1627 B): for each found target entry whose grid byte has bit 0x20 and state&3==2, sets `f[+0x24] = float(cost&0xffffff) * 0.015625` (`0x143271c0a 41 8b 04 d0 25 ff ff ff 00 ...`, 0.015625 @`0x146323828`), pushes first point `(float(cell_x)+0.5, float(cell_z)+0.5)` (`0x143271c31 c5 fa 2a c3 c5 fa 58 d6 c5 fa 11 95 28 01 00 00 c5 f0 57 c9 c5 f2 2a c9 c5 f2 58 c6 c5 fa 11 85 2c 01 00 00`, 0.5 @`0x146323af0`), then walks predecessor cells by direction `(byte>>2)&7` adding cell centres of corners only (same direction overwrites last point); >50000 steps (`0x143271dac 81 ff 50 c3 00 00`) clears the vector as no path (`0x143271db8 4b 8b 44 2c 68 48 8b 08 48 3b 48 08 74 04 48 89 48 08`). Cache vector order is `[targetCentre, …, startCentre]`.
    Callback `0x142c68130` copies the path into the cache entry (`0x1403f5bb0`, move of vector/refcount); later `0x14d285a20` / `0x14d284540` hands it to the cart. `PrepareLeaveWaypoint 0x143b31520` reverses the points into `+0x48` (`0x143b31720 49 8b 07 c4 c1 7a 10 44 00 fc 48 8b 4e 48 41 8b 44 00 f8 89 04 0a c5 fa 11 44 0a 04 41 ff`, pointer moves down from end) and stores cache entry `+0x14` into `f[+0x60]` (`0x143b31759 c5 fa 10 44 24 7c c5 fa 11 46 60`). So travel order = `[startCentre, …, targetCentre]`.
-   `**[Job 204, NOT re-read today: address above 0x1478ed000; job 145 lead only; see "Job 204".]** `ArriveAtNextWaypoint 0x1509f03d0` (547 B; verified today): sets waypoint building ref into `+0x80/+0x88` (`0x1509f057f 48 89 86 88 00 00 00 48 8b 03 48 89 86 80 00 00 00`), and `d[+0x98] = last 8 bytes of +0x48` (`0x1509f05cc c5 fb 11 86 98 00 00 00`) = **target cell centre**. It then calls `CPropertyLogisticNode::OnReceiveTransporter 0x143754ac0` (called from `0x14e429450` at `0x14e429652`), which registers arrival on the target's LogisticNode and queues a wait timer via vtable slot 5 (`0x143b33c00` → obfuscated `0x150a1f8c0`, writes `+0xa8`/`+0xb0`).
+   `**[Job 204, NOT re-read today: address above 0x1478ed000; job 145 lead only; see "Job 204".]** `ArriveAtNextWaypoint 0x1509f03d0` (547 B; verified today) **[Job 219B, confirmed 2026-12-30: still above `0x1478ed000`, not re-read today]**: sets waypoint building ref into `+0x80/+0x88` (`0x1509f057f 48 89 86 88 00 00 00 48 8b 03 48 89 86 80 00 00 00`), and `d[+0x98] = last 8 bytes of +0x48` (`0x1509f05cc c5 fb 11 86 98 00 00 00`) = **target cell centre**. It then calls `CPropertyLogisticNode::OnReceiveTransporter 0x143754ac0` (called from `0x14e429450` at `0x14e429652`), which registers arrival on the target's LogisticNode and queues a wait timer via vtable slot 5 (`0x143b33c00` → obfuscated `0x150a1f8c0`, writes `+0xa8`/`+0xb0`).
 6. **Door/source point and the only door↔path rule.**
    Owner spawn `0x143b30ac0` (1195 B, confirmed today): TileConnector branch `x'=ox+0.66·(fx+0.5−ox)`, `z'=oz+0.66·(fy+0.5−oz)` (`0x143b30ec3 c5 ea 5c c6 c5 fa 59 05 9d 2c 7f 02 c5 fa 58 ce c5 da 5c d7 c5 ea 59 05 8d 2c 7f 02 c4 c1 7a 11 0e ...`, 0.66 @`0x146323b6c`, 0.5 @`0x146323af0`); else `"transporter_spawn"` dummy lookup (`0x143b30dc1 48 8d 05 00 e1 c3 01`, len `0x11` at `0x143b30dd2 48 c7 44 24 48 11 00 00 00`, call `0x143387850` at `0x143b30df7 e8 54 6a 85 ff`, x,z from `out+0/+8` at `0x143b30f3c`); else component 403 (`0x143b30e86 ba 93 01 00 00`); else object origin. `0x1509eefc0` stores it into `+0x98` (`0x1509ef042 c5 fb 11 87 98 00 00 00`); `0x150a11c80` does the same at rest.
    In `PrepareLeaveWaypoint`: after filling `+0x48`, it tests the current `+0x98` (x) / `+0x9c` (z) against the first path point (`0x143b3176c..`): `vsubss` x/z diffs, `vandps` abs, `vmulss`/sum, `vcomiss xmm0, [0x146324270]` (5.0f = bytes `00 00 a0 40`), `jbe +0x30` skip. If `> 5`: `0x143b32ca0` (`0x143b317b0 e8 eb 14 00 00`; if `b[+0xe0]==0` calls `0x150a18330` then sets `b[+0xe0]=1`), copies first point into `+0x98` (`0x143b317bf 48 8d 8e 98 00 00 00 e8 ec 7e 21 ff` → `0x142d496b0`), clears `b[+0xe0]` and calls `0x150a14f90` at `0x143b317d7` (`e8 94 10 00 00`), which rebuilds the move order via `0x143b32e90` at `0x150a15122` (`e8 69 dd 11 f3`) with the path `+0x48` and speed `f[+0x60]`. `0x143b32e90` reads owner dummy yaw (`0x143b3342c`) and creates/updates the feedback unit (`0x1510e0e00` at `0x143b334a1`, stored `+0xd8` at `0x143b334a6`; or `0x143d6eb70` at `0x143b33599`). If `≤ 5`, no snap and `0x150a14f90` is not called here.
@@ -2342,7 +2342,7 @@ Definitions:
 > - WRONG, 2026-12-29: `(-1, 1)` is not in the table at `0x1463294a0`, which has the four steps only; the code writes it (`0x143090998`).
 > - Not read again: which of the eight directions count as turned, `0x14229e4d0` and `0x14229e310`.
 
-**[Job 204, not re-read today (lead only): no separation/lane rule found there; see "Job 204".]** **Short answer.** For a building whose blocker is axis-aligned (even direction), `0x14229f7f0` returns the tile rectangle `{x0,z0,x1,z1}` and `0x142270670` enumerates the four sides: for every side step it hands over a **pair** of cells, first the outer side tile, second the inner tile beside it (`(x, z0−1)`/`(x, z0)` along the two z sides, `(x0−1, z)`/`(x0, z)` and `(x1, z)`/`(x1−1, z)` along the x sides), corners excluded. For a building **turned 45°** (odd direction; flag byte at `obj+8` in `0x14229fee0`), `0x14229fee0` returns the blocker rectangle in **rotated lattice coordinates** `(u,v)` (built from `0x14229e4d0`/`0x14229e310` and rounded with `0x1451dae3c`: `t7=(int(f3)+int(f4))/2`, `t8=(int(f3)−int(f4))/2`, `x0=t7,z0=t8,x1=t7+home_20,z1=t8+home_24`; `f3=round(2*t6)`, `f4=round(2*t5)`), and **`0x14226fdf0`** walks that rotated rectangle's four sides in `(u,v)`. For each step it converts `(u,v)` back to a tile cell by the half-sum/difference transform (integer division truncating toward zero) and emits a **pair of same-position cells carrying different 3-bit direction codes** (`0x20000000`, `0x40000000`, `0x60000000`); the callback chain `0x1422762d0 → 0x14226fc20` collects a 56-byte record `{main cell, vector{alternate cell}}`, and `0x14eed2f20 → 0x14ee62a50 → 0x143090870` tests the main cell in the path-layer grid; if it is not drivable it adds a direction offset from table `0x1463294a0` (`(1,0)`, `(0,1)`, `(−1,0)`, `(0,−1)`, `(−1,1)`) selected by the cell's high 3 bits, then tries the alternate direction from the vector, keeping the first valid cell (the outer side tile). The result is the **staircase ring of drivable tiles outside the 45° blocker**, instead of the four straight side rows; the cart then comes to the first reached target cell and stops in its centre `(cell_x+0.5, cell_z+0.5)` exactly as in the straight case (Job 145).
+**[Job 204, not re-read today (lead only): no separation/lane rule found there; see "Job 204".]** **[Job 219B, confirmed 2026-12-30: `0x14226fdf0` re-read today — only enumerates target cells of a 45° blocker, no other-unit read; see "Job 219"]** **Short answer.** For a building whose blocker is axis-aligned (even direction), `0x14229f7f0` returns the tile rectangle `{x0,z0,x1,z1}` and `0x142270670` enumerates the four sides: for every side step it hands over a **pair** of cells, first the outer side tile, second the inner tile beside it (`(x, z0−1)`/`(x, z0)` along the two z sides, `(x0−1, z)`/`(x0, z)` and `(x1, z)`/`(x1−1, z)` along the x sides), corners excluded. For a building **turned 45°** (odd direction; flag byte at `obj+8` in `0x14229fee0`), `0x14229fee0` returns the blocker rectangle in **rotated lattice coordinates** `(u,v)` (built from `0x14229e4d0`/`0x14229e310` and rounded with `0x1451dae3c`: `t7=(int(f3)+int(f4))/2`, `t8=(int(f3)−int(f4))/2`, `x0=t7,z0=t8,x1=t7+home_20,z1=t8+home_24`; `f3=round(2*t6)`, `f4=round(2*t5)`), and **`0x14226fdf0`** walks that rotated rectangle's four sides in `(u,v)`. For each step it converts `(u,v)` back to a tile cell by the half-sum/difference transform (integer division truncating toward zero) and emits a **pair of same-position cells carrying different 3-bit direction codes** (`0x20000000`, `0x40000000`, `0x60000000`); the callback chain `0x1422762d0 → 0x14226fc20` collects a 56-byte record `{main cell, vector{alternate cell}}`, and `0x14eed2f20 → 0x14ee62a50 → 0x143090870` tests the main cell in the path-layer grid; if it is not drivable it adds a direction offset from table `0x1463294a0` (`(1,0)`, `(0,1)`, `(−1,0)`, `(0,−1)`, `(−1,1)`) selected by the cell's high 3 bits, then tries the alternate direction from the vector, keeping the first valid cell (the outer side tile). The result is the **staircase ring of drivable tiles outside the 45° blocker**, instead of the four straight side rows; the cart then comes to the first reached target cell and stops in its centre `(cell_x+0.5, cell_z+0.5)` exactly as in the straight case (Job 145).
 
 ### The whole function `0x14226fdf0` (2171 B, `short`/`code` verified today)
 
@@ -2798,7 +2798,7 @@ Viewer today: `rust/app/src/desk/plot.rs` keeps the first look of all modules; n
 - **Piece and turn per neighbour (table): NOT decoded.** **[Job 201, WRONG as TLS and as unknown, 2026-12-30: piece kind `0x1423cfcd0`, suffix/turn `0x1423d5f50`/`0x1423d3c90`/`0x1423d5b90`, loader `0x142488ee0` on static array `0x1472ede30` (init `0x140344590`); no neighbour-mask table (mesh graph edges/angle bins); see "Job 201".]** Proven only: the 26 suffix strings in the six static initializers (`_straight`, `_half_straight_outer`, `_half_straight_inner`, `_straight_decal`, `_corner_45`, `_corner_90`, `_corner_135`, `_corner_225`, `_corner_270`, `_corner_315`, `_corner_360`, `_corner_45_short_inner`, `_corner_45_medium_inner`, `_corner_45_long_inner`, `_corner_90_inner`, `_corner_45_to_90`, `_corner_45_to_360`, `_c`, `_o`, `_t`, `_x`, `_y`, `_1x1`, `_transition`, `_transition_corner`, `_building_connector`), the 9 piece-kind names (`Straight, CornerGeneral, Corner45, Corner90, Corner135, Corner180, Corner225, Corner270, Corner315`, init `0x140343490`), and the 13 node/edge record names (`NodeFlags…EdgeNeighbors`, init `0x140343200`). Which mask picks which suffix and turn is UNKNOWN.
 - **A street at a building's door: UNKNOWN.** **[Job 201, partly answered 2026-12-30: `0x142ee1330` picks one of four `Street/PerSkinConfig/Item/WedgeConfig` paths by selector 0..3 and turns it by quadrant `(dir+4-v7)&3`; selector producer `0x142ee3520`/`0x142ee1df0` not read whole (UNKNOWN); see "Job 201".]** **[Job 178, partly answered 2026-12-29: generic vt60 copies `0x143543a90/0x1435616b0/0x14354b880/0x143552d70/0x14355a290` snap to TileConnector buildings by fields +0x14/+0x15/+0x18/+0x1c and tool mask via `0x143668b80`; aqueduct has separate `aqueduct_connector` nearest-rule `0x1434f20d0`; see "Job 178".]** Proven only: `WedgeConfig` reader `0x142859730`/`0x142859980` fills Street block `+0x08/+0x10/+0x18/+0x20` from keys `Tile_Street_Building_Any`, `Tile_Street_Any_Building`, `Tile_Building_Street_Any`, `Tile_Building_Any_Street`; 22 Street assets carry it (straight, straight_flipped, diagonal_flipped, diagonal cfgs); suffix `_building_connector.cfg` and 7 shipped `street_building_connector.cfg` files exist. How the engine chooses them at a building is not traced.
 - **Quay, rail, fence:** shipped data only: 66 Street assets, 22 of them **[Job 201, confirmed counts 2026-12-30: assets.xml 87 MeshGraphStyle, 92 TileSetCfgFolder, 26 WedgeConfig, 66 Street assets; street_02/tileset 40 cfgs; see "Job 201".]** `MeshGraphStyle`/`WedgeConfig` (3 named Quay Street assets point to `quay_street_01/02/03` tilesets, same 26-piece kinds), 24 Street assets have `TileSetCfgFolder`; `balancing.xml` `DefaultBuildModeDragTypes`: `Street`, `Railway`, `Fields` = `Hybrid`, `Default`/`Move`/`Tree`/`ConstructionItem` = `DragOnly` (`assets.xml` has only `Default`/`Streets`/`Fields`); 117 has **no Rail asset kind** (`Railway` is only a PlacementScore category and drag category); Fence is a `PolygonObject` (`Polygon/Category Fence`, `Path`/`FencePath`, Job 142); walls, hedges, canals, aqueducts are the other mesh-graph styles using the same six tools. Concrete runtime difference: UNKNOWN.
-- **Slantwise:** Job 142's `IsDirected`/`PathDiagonal` is **not a street rule** in 117 **[Job 201, partly answered 2026-12-30: turn formula F5 and angle-sector bins F1/F2; slantwise via mesh-graph heading + corner pieces (`_o`, corner_45.., kind 8 `0x1423d49f0`; exact kind-8 sub-branch UNKNOWN); see "Job 201".]** (`IsDirected`: 9 assets, only ModulePolygonField/PolygonObject/Production Field, 0 Street). Street pieces that exist in shipped street tilesets: straights with prefixes `01/02/05/10/15/20/30/40`, `half_straight_inner/outer`, `corner_45/90/135/225/270/315/360`, `corner_45_short/medium/long_inner`, `corner_90_inner`, `corner_45_to_90`, `corner_45_to_360`, `c`, `t`, `x`, `y`, `1x1`, `building_connector`, `preview`, `transition`, `transition_corner`, `_decal`, `_ext`. The search steps in 8 directions (diagonals cost ×√2), so diagonal runs are representable; **how a straight joins a slantwise run and the turn table are UNKNOWN**.
+- **Slantwise:** Job 142's `IsDirected`/`PathDiagonal` is **not a street rule** in 117 **[Job 201, partly answered 2026-12-30: turn formula F5 and angle-sector bins F1/F2; slantwise via mesh-graph heading + corner pieces (`_o`, corner_45.., kind 8 `0x1423d49f0`; exact kind-8 sub-branch UNKNOWN) **[Job 218 (218A+218B), partly WRONG, 2026-12-30: `_o` absent from all shipped street tilesets; kind 8 emits suffix-0 straight pieces along the chord, not corners; corner_45..315 belong to kind 9 fan; diagonal streets reuse ordinary cfgs turned by heading; see "Job 218"]**; see "Job 201".]** (`IsDirected`: 9 assets, only ModulePolygonField/PolygonObject/Production Field, 0 Street). Street pieces that exist in shipped street tilesets: straights with prefixes `01/02/05/10/15/20/30/40`, `half_straight_inner/outer`, `corner_45/90/135/225/270/315/360`, `corner_45_short/medium/long_inner`, `corner_90_inner`, `corner_45_to_90`, `corner_45_to_360`, `c`, `t`, `x`, `y`, `1x1`, `building_connector`, `preview`, `transition`, `transition_corner`, `_decal`, `_ext`. The search steps in 8 directions (diagonals cost ×√2), so diagonal runs are representable; **how a straight joins a slantwise run and the turn table are UNKNOWN**.
 
 ### Address / byte table (what code does · viewer use · finds again)
 | Address · bytes | What code does in the engine | Viewer use (`rust/app/src/desk/plot.rs`) | Finds again |
@@ -2823,7 +2823,7 @@ Viewer today: `rust/app/src/desk/plot.rs` keeps the first look of all modules; n
 | `0x1426f1de0` → `0x14b1b4930` | reads `MeshGraphStyle/ConnectionTool` (`+0x60..+0x84`) | settings source | `ConnectionTool` `0x14563efb0` |
 
 ### Shipped-data checks (2026-12-29, installed 117 files)
-- `Street`: 66 assets; **[Job 201, confirmed 2026-12-30: MeshGraphStyle 87 elements, TileSetCfgFolder 92, WedgeConfig 26, Street 66; see "Job 201".]** `MeshGraphStyle` on 22 Street assets; `TileSetCfgFolder` on 24 Street assets; `WedgeConfig` on 22 Street assets (4 keys each, paths `street_wedges_single_straight/_flipped/_diagonal/_diagonal_flipped.cfg`); 3 Quay Street assets (`30449`, `80171`, `80172`) use `quay_street_01/02/03` tilesets; `templates.xml` Street template `14612` has Properties > Street.
+- `Street`: 66 assets; **[Job 201, confirmed 2026-12-30: MeshGraphStyle 87 elements, TileSetCfgFolder 92, WedgeConfig 26, Street 66; see "Job 201".]** `MeshGraphStyle` on 22 Street assets; **[Job 218 (218A+218B), confirmed/added 2026-12-30: 26 blocks named `Street*` carry MeshGraphStyle (11 road, 6 quay, 9 bridge; `117 about` groups 22 under Street; 4 inherit template), 26 carry WedgeConfig; `_o.cfg` absent in every shipped street tileset; `street_02/tileset` 40 cfgs; `117 about MeshGraphStyle` today 90 elements assets.xml + 8 templates vs 87 opening blocks by line scan (unresolved, likely empty/self-closing); see "Job 218"]** `TileSetCfgFolder` on 24 Street assets; `WedgeConfig` on 22 Street assets (4 keys each, paths `street_wedges_single_straight/_flipped/_diagonal/_diagonal_flipped.cfg`); 3 Quay Street assets (`30449`, `80171`, `80172`) use `quay_street_01/02/03` tilesets; `templates.xml` Street template `14612` has Properties > Street.
 - `files`: `street_02/tileset` and `quay_street_01/tileset` contain the 26-piece family listed above; `street_wedges` folders contain single/double straight/diagonal cfgs.
 - `balancing.xml` `DefaultBuildModeDragTypes`: Street/Railway/Fields `Hybrid`, others `DragOnly`; `assets.xml` only `Default`/`Streets`/`Fields`.
 - `IsDirected`: 9 assets (ModulePolygonField 5, PolygonObject 2, Production Field 2), none Street. `IsDiagonal`: not a settings tag (shader text only). `AllowAQ00`: 11 assets, all HarborWarehouse/PirateBuildingKontor, none Street.
@@ -3994,6 +3994,8 @@ the code does, viewer use, and how to find it again.
 > (`0x14226d7f3`). Not read again: the way for two links that bend (kind 8), which file is taken, the piece at a door. Kind 8 is not decoded
 > whole, so bends other than those of F3 cannot be built from this yet.
 
+> **[Job 218 (218A+218B), confirmed/added 2026-12-30 from today exe below `0x1478ed000`]** F1/F2/F5/F6/F7 confirmed; kind 8 decoded whole by 218A: `0x1423d49f0` fills the chord P1→P2 with suffix-0 `_straight` pieces (length-fit `0x1423d6690`) plus suffix 23 `_transition` at midpoint; no corner cfgs; turn formula of `0x1423d5b90` and edge choice per kind in 218B F3 table; kind count: producer writes **10 values 0..9**, emitter switch `0x1423d3c90` has **11 cases 0..10** (kind 10 `_1x1.cfg`, writer UNKNOWN); shipped file chain `Street` asset → `MeshGraphStyle/PerSkinConfig/TileSetCfgFolder` → 26-suffix loader `0x142488ee0` → resolver `0x142486e10` → cfg `<FileName>`; diagonal street = heading octant parity 1, same cfgs turned 45°, √2 length quantization; `_o.cfg` missing in all shipped street tilesets; see "Job 218" 218A and 218B.
+
 **Short answer.** Anno 117 streets are a **mesh graph**, not 1800's tile neighbour mask/`DecalMapping`: nodes (tile centre +
 direction/3, `0x14226d760`) carry incident edge records (`+0`/`+8` endpoint nodes, `+0xb0` tileset index, `+0xb8` heading
 radians); `0x1423cfcd0` chooses a per-node **piece kind** `b[node+0xd1]` from the number of edges and the 45°-sector bins of
@@ -4040,7 +4042,7 @@ else                -> 7
 ```
 (returns also the threshold float in xmm0; the bin is the low byte).
 
-### F3. Piece kind `b[node+0xd1]` from neighbours `0x1423cfcd0` (N=node, below boundary)
+### F3. Piece kind `b[node+0xd1]` from neighbours `0x1423cfcd0` (N=node, below boundary) **[Job 218 (218A), corrections 2026-12-30: head early-out `(N.d8 & 0x42) != 0 → kind 0` at `0x1423cfe22..40`; special branch requires `(N.d8 & 0x10)==0` and global `[q[0x14746f5f0]+0x30]&1`; bin 7 → kind 0 directly (`0x1423d007f`); the three slot/has_o tests go to MAIN (`0x1423d01fa`), not kind 8; kind 8 selection exact in 218A (slots 1..5 immediately after early-outs; slots 0/6 only if NOT(v38 OR v11 OR r10 OR loaded)); main loop counts before stop; kinds 7/6 checked before cl; kinds 1/2/3/5/4 after cl==0; see "Job 218" 218A]**
 Inputs: `N` (`rbx`); `v = node+0x00` if vector non-empty else `node+0x18`; `n = (end−start)/8` = number of links;
 `slot = b[N+0xd0]` (0..6); `slot_bit = b[0x145586ba0 + slot*16 + 0x0d]` = `1 << slot`
 (today values 0x01,0x02,0x04,0x08,0x10,0x20,0x40); `slot_mask = (slot_bit & 0x7d) != 0` (false only for slot 1);
@@ -4056,7 +4058,7 @@ Special path when n==2 and (i[q[0x14746f5f0]+0x30] & 1)!=0:   (global +0x30 bit0
   Δ = angle difference of the two links (mod 2π); bin = bin8(Δ); if bin==7 -> kind=0
   else test lengths (f[link+0xb4]? pair distances), predicates 0x1423cf920/980/9e0,
        slot bit 0x41, entry flags -> if pass: kind=8 (corner-general bend), else continue below
-       [this sub-branch not decoded whole; UNKNOWN]
+       [this sub-branch not decoded whole; UNKNOWN] **[Job 218 (218A), decoded 2026-12-30: exact branch for n=2, `!(N+0xd8 & 0x10)`, global `[q[0x14746f5f0]+0x30] & 1`: `bin = 0x14248a790(Δ)`; bin 7 → kind 0; slot_flags bit2 & bin∈{1,5} → MAIN; slot_flags bit4 & bin==3 → MAIN; `has_o && bin∈{2,4}` → MAIN; then if `(slot_bit & 0x41)==0` (slots 1..5) → kind 8 immediately (`0x1423d01f3 b0 08`); for slots 0 and 6 (`slot_bit & 0x41 != 0`) kind 8 only iff `NOT(v38 OR v11 OR r10 OR loaded)` (w=slot+4 1.0 slot0; v38 w>0.5*len; v11 bin 0/6; r10 predicates + protected thunk; loaded entry+0x2c0); raw `0x1423d01db test r13b,r13b; je 0x1423d01f3`; see "Job 218" 218A]**
 Main decision (raw 0x1423d03f1..0x1423d0567):
   if n==2 and c3==2 and slot==0:                       kind = 7   (_straight)
   elif n==1 and slot_mask:                             kind = 6   (_corner_360)
@@ -4076,7 +4078,7 @@ Range: kind ∈ 0..9 written to `b[N+0xd1]` (`0x1423d0567 88 03` after `add rbx,
 ### F4. Kind → piece suffix / request (`0x1423d5f50`, `0x1423d3c90`, below boundary)
 - `0x1423d5f50` builds `node+0x30` 12-byte requests `{float a, float b, byte suffixIndex, byte flag9, byte flag10, byte flag11}`
   from kind cases 0..7; width value `a=b = f[0x145586ba8 + slot*16] * f[0x145586c20 + suffix*4]`
-  (scale per slot: slot0 1.0, slots1..5 0.70710677, slot6 1.0; table 0x145586c20: suffix 0→0.5, 1→0, 2→0, 3→0, 4→1.5,
+  (scale per slot: slot0 1.0, slots1..5 0.70710677, slot6 1.0; table 0x145586c20: suffix 0→0.5, 1→0, 2→0, 3→0, 4→1.5, **[Job 218, confirmed 2026-12-30 raw bytes: table `0x145586c20` index 4 = 1.5 (218B withdrew its index-4 claim)]**
   5→0.5, 6→0.5, 7..9→0, 10..13→0, 14→0.5, 15→1.5, 16→1.5, 17..22→0.5, 23..27→0). Kind→suffix table in `0x1423d5f50`
   (`mov dword [rbp+67h], 1312111Bh; mov dword [rbp+6Bh], 0A1514h`):
   `0→27(none), 1→17 _c, 2→18 _o, 3→19 _t, 4→20 _x, 5→21 _y, 6→10 _corner_360, 7→0 _straight`.
@@ -4085,7 +4087,7 @@ Range: kind ∈ 0..9 written to `b[N+0xd1]` (`0x1423d0567 88 03` after `add rbx,
   (finds link pair with bin==3); `4` suffix 20 `_x`; `5` suffix 21 `_y`; `6` suffix 10 `_corner_360`;
   `7` calls `0x1423d5b90(N, 0 _straight, first edge)` and again with second edge (two straight pieces along the two links);
   `8` calls `0x1423d49f0(N)` (corner-general: corner_45..315 pieces from angle bins, plus `_transition` when adjacent
-  tileset indices differ, `0x1423d49f0` 0x1423d4f9a..0x1423d54ce); `9` for each `node+0x30` request calls `0x1423d5b90`
+  tileset indices differ, `0x1423d49f0` 0x1423d4f9a..0x1423d54ce); **[Job 218 (218A+218B), WRONG, 2026-12-30: kind 8 emits only suffix 0 `_straight` along chord P1→P2 plus suffix 23 `_transition` at midpoint under four conditions; no corner_45..315 pieces; corner pieces belong to kind 9 fan (`0x1423d2ad0`); see "Job 218"]** `9` for each `node+0x30` request calls `0x1423d5b90`
   (general fan: per-link fan pieces built by `0x1423d2ad0`, piece indices 4,5,11..16,19,20,21,27 selected by tables
   `0x145586c0f`/`0x145586c10`); `10` calls `0x1423d0630` → suffix **22** `_1x1.cfg` (writer of kind 10 not found, UNKNOWN).
 - Angle-bin → suffix helpers (tables at `0x145586c0f` 9 bytes `00 0b 05 06 1b 07 08 09 0a 1b` and `0x145586c10`
@@ -4154,7 +4156,7 @@ z = float((i[p+4] * 8) >>s 3) + 0.5 + dz[dir] / 3.0
 
 ### F8. Tileset folder loading `0x142488ee0(store, slot, entryIndex)` (below boundary)
 - `vec = q[store + slot*64 + 0x98]` (7 groups of 64 B at +0x98..+0x258); `entry = vec[entryIndex]` (720 B); if
-  `b[entry+0x2c0] != 0` already loaded return (also sets/clears flag at +0x2c0 during load; `0x142488f99..fb8`).
+  `b[entry+0x2c0] != 0` already loaded return (also sets/clears flag at +0x2c0 during load; `0x142488f99..fb8`). **[Job 218 (218A+218B), WRONG, 2026-12-30: `+0x2c0` is a simplified/mode flag, not the loaded flag (loader reads it at `0x142488f96`; nonzero → allowed mask 0x80, only suffix 0 + forced 10/23; kind-8 selection treats it as loaded=1; emitter shortcut `0x1423d3cf8` emits one `_corner_360` per link unless kind 6); the loaded flag is `entry+0x2cc` set at `0x14248977f 41 c6 86 cc 02 00 00 01`, tested by `0x142488460` at `0x1424889a4`; writer of `+0x2c0` UNKNOWN; see "Job 218"]**
 - allowed mask `M = b[slot*16 + 0x1455884bd]` (copy of slot bit table at `0x1455884b0`, same values as F3 `slot_bit`);
   builds wide pattern `"{}/*.cfg"` with the folder string (`entry+0`), lists files via `0x1482ef4b0` (**≥0x1478ed000,
   UNKNOWN target**; below caller is `0x14248903e`).
@@ -4183,8 +4185,8 @@ z = float((i[p+4] * 8) >>s 3) + 0.5 + dz[dir] / 3.0
 | `0x1423cf920` / `0x1423cf980` (86 B each; reads `b[+0xd8]` bits 4/8 and `[0x14746f5f0]+0x30 & 0x8000`) | predicates on a link/node: true if flag set and (global bit 0x8000 clear or link angle bin==1) | not used | callers `0x1423d015d…`, `0x1423d038b…` |
 | `0x1423d1a20` (768 B) | pair predicate over link i/next: only true when gap bin==1 and geometry/neighbour checks pass | not used | call `0x1423d03bd` |
 | `0x1423d2ad0` (3592 B; calls `0x1423d2960` wrapper → target `0x14a7e72f0` **≥0x1478ed000 UNKNOWN**) | builds per-link fan/straight piece requests for kind 9 using bin tables `0x145586c10`/`c0f`, widths 0.5/0.7071/1/1.414; skipped for slots without bit 0x41 (`b[slot*16+0x145586bad]&0x41==0` leaves index 26) | not used | call `0x1423d6595` in `0x1423d5f50`; `0x14248a790`, `0x1423d5ac0`; target `0x14a7e72f0` is protected/UNKNOWN (call site only) |
-| `0x1423d49f0` (3641 B; `0x1423d4f9a` compares tileset indices; `0x1423d567f` call suffix 23 `_transition`) | kind 8 bend: builds corner_45/90/…/360 and transition piece at a two-link bend; uses `0x14248a790` bins, `0x1423d5830`, `0x1423d5b90`; not read line by line | not used | call `0x1423d4295`; constants `0x146323844`=0.02, `0x146324834`=−0.5 |
-| `0x1423d4700` (750 B) | debug/extra straight filler for kind 9 list (`0x1423d498d` emits suffix 16 or 20 with flags) | not used | call `0x1423d43b7` guarded by global +0x30 bit 0x20 |
+| `0x1423d49f0` (3641 B; `0x1423d4f9a` compares tileset indices; `0x1423d567f` call suffix 23 `_transition`) | kind 8 bend: builds corner_45/90/…/360 and transition piece at a two-link bend; uses `0x14248a790` bins, `0x1423d5830`, `0x1423d5b90`; not read line by line **[Job 218 (218A+218B), WRONG, 2026-12-30: kind 8 emits only suffix 0 `_straight` along the chord + suffix 23 `_transition` at midpoint; no corner_45..315; corner_45..315 belong to kind 9 fan; decoded whole in "Job 218" 218A]** | not used | call `0x1423d4295`; constants `0x146323844`=0.02, `0x146324834`=−0.5 |
+| `0x1423d4700` (750 B) | debug/extra straight filler for kind 9 list (`0x1423d498d` emits suffix 16 or 20 with flags) | not used | call `0x1423d43b7` guarded by global +0x30 bit 0x20 | **[Job 218 (218A), WRONG, 2026-12-30: `0x1423d4700` emits suffix 1 `_half_straight_outer.cfg` or 2 `_half_straight_inner.cfg` (v22=1/2) via `0x1423d5b90(arg1, u8(v22), …)` at `0x1423d498d`; the 16/20 (0x10/0x14, |0x20 → 0x30/0x34) are FLAG values, not suffixes; see "Job 218" 218A]**
 | `0x1423d0630` (718 B; `0x1423d07e3` suffix 22) | kind 10: emits `_1x1.cfg` (suffix 22) at node position, plus record to `node+0x60` | not used | call `0x1423d3de8` |
 | `0x1423d3b70` / `0x1423d38e0` (282/182 B) | clears/refreshes node object lists (`0x1423d3b70` loops `node+0x48` objects, frees or calls `0x1424870e0`, `0x14255cf10`, `0x142557700`; `0x1423d38e0` sets render frame id `node+0xec`) | not used | calls `0x142488707` / `0x14248871d` |
 | `0x1423d5ac0` (207 B; `0x1423d5b8a` call `0x14248a790`) | index of a neighbouring edge in a node's list, or 8; else angle sector to next link | not used | callers `0x1423d1bc9`, `0x1423d2d60` |
@@ -4217,7 +4219,7 @@ z = float((i[p+4] * 8) >>s 3) + 0.5 + dz[dir] / 3.0
 | `0x1423d5b90` spawn target `0x1425f4300` (below boundary) | creates visual object from cfg + transform (body not read) | future spawn | call `0x1423d5d55` |
 | `0x148221270`, `0x1482ef4b0`, `0x148304ba0`, `0x14a7e72f0`, `0x14a7e35b0`, `0x14a7e0af0`, `0x14e0242b0`, `0x14a28af60` | call targets **≥0x1478ed000** (protected region): not decoded, UNKNOWN | none; boundary respected | call sites only: `0x142ee1803`, `0x14248903e`, `0x142f0e4bf`, `0x1423d2960`, `0x1423cf9e0`, `0x1423d4da9`, `0x142ee16c3`, `0x142f0f367` |
 
-**Shipped checks.** `assets.xml`: 87 `MeshGraphStyle`, 92 `TileSetCfgFolder`, 26 `WedgeConfig`, 66 Street assets; 23996 has
+**Shipped checks.** `assets.xml`: 87 `MeshGraphStyle`, 92 `TileSetCfgFolder`, 26 `WedgeConfig`, 66 Street assets; 23996 has **[Job 218, count note 2026-12-30: 87 is the line-scan opening-block count (218B); `117 about MeshGraphStyle` today reports **90** elements in assets.xml + 8 in templates (218A); difference 3 unresolved (probably empty/self-closing blocks); 92 TileSetCfgFolder / 26 WedgeConfig / 66 Street assets confirmed]**
 4 wedge paths in `street_02/wedges/` and tileset `street_02/tileset/`; 40 cfgs in `street_02/tileset`, no `street_o.cfg`,
 length-prefixed straight names 01/02/05/07/10/15/20/30/40 matching bbox length digits×0.1 tiles (+Z run), `_straight_decal`
 files exist but suffix 3 allowed-mask 0; quay_street_01 has 34 cfgs incl. `street_10_straight_ext.cfg` (suffix not in table).
@@ -4308,6 +4310,8 @@ below-boundary emitter; all call targets ≥0x1478ed000; no runtime run.
 > **Checks, confirmed 2026-12-30** in today's `Anno117.exe`: the lane in `0x1404d7450` (`0.25 * G` at `0x1404d7509`, only when the last argument is set) and the
 > table `0x14544a9a8` (1 1 1 4 1 1 1 1 1 4). "No cart looks at another" is a search without a find, and part of the way lies in the
 > protected code: INFERRED, not proven.
+>
+> **[Job 219B, confirmed 2026-12-30 below boundary, refined]** `0x1404d7509 74 08` jz on `u8(a10)` then `0x1404d750b c5 1a 59 35 c1 c4 e4 05` ×0.25 (`0x1463239d4`); table `0x14544a9a8` exact ten dwords 1,1,1,4,1,1,1,1,1,4; "no cart looks at another" stands as **NOT PRESENT in all readable chain below `0x1478ed000`** (the only other-actor reads are feedback-grid reaction queries `0x143e17600`/`0x143e17220`/`0x143c383b0`, not called by cart movement; `0x143e4cf10` short has none); protected paths remain UNKNOWN (see `animation-and-feedback.md` "Job 219" / 219B).
 
 **Short answer.**
 
@@ -4328,7 +4332,7 @@ The algorithm is the same sequence, proven in the 117 exe by its own `short`/`co
 2. **Lane offset:** if `arg10` `L = 0.25·G` (`0x1404d750b C5 1A 59 35 C1 C4 E4 05`, constant `0x1463239d4 = 0.25`); else 0. Right normal `n(d) = (d_z, −d_x)`.
 3. **Snap/points/corners/trim:** identical steps to section 2.1 with 117 constants: `0.15` @`0x146323964`, `0.5` @`0x146323af0`, `8` @`0x1463242f0`, `0.8` @`0x146323be0`, epsilon `1e-6` @`0x146323764`, `floorf`; first point `S(P0)+L·n(d0)` (arg6=1); interior miter intersection clamp `2L=0.5·G`; last raw when `arg7==0` else `S(last)+L·n(d_last)`; end trim min(8L, 0.8D) when `arg9 && v3`; append `arg8` when differs (`0x1404d7450` lines 0x1404d7509..0x1404d7ebc).
 4. **Caller parameters:**
-   - **Cart handler (`0x143e4cf10`):** `arg1=handler`, `mode=(b[handler+0x60]>>5)&3`, call `(q[handler+0xa0], s_b8, G, pos, u8(arg4)^1, 1, mode==0, last, 0, mode!=2)` at `0x143e4d066` (`e8 e5 a3 68 fc`). `s_b8` → `0x14843f5a0` → path pieces passed to `0x143d3cec0` (movement builder). Other handler tick `0x143e4b980` same with path `q[handler+0xc8]` and `+0xd0` speed.
+   - **Cart handler (`0x143e4cf10`):** `arg1=handler`, `mode=(b[handler+0x60]>>5)&3`, call `(q[handler+0xa0], s_b8, G, pos, u8(arg4)^1, 1, mode==0, last, 0, mode!=2)` at `0x143e4d066` (`e8 e5 a3 68 fc`). `s_b8` → `0x14843f5a0` → path pieces passed to `0x143d3cec0` (movement builder). **[Job 219B, WRONG boundary label 2026-12-30: `0x14843f5a0` is at/above `0x1478ed000` (protected, not read); below boundary only the call `0x14843f5a0(s_b8,0,s_68)` at `0x143e4d1ab` and `0x143d3cec0(handler, s_68, …, home_8*f[handler+0xa8], …)` at `0x143e4d26b` are proven.]** Other handler tick `0x143e4b980` same with path `q[handler+0xc8]` and `+0xd0` speed.
    - **Cart move-order flags:** `0x143b32e90` writes M+0x18 byte: init `0x33` (`0x143b32f4c c6 45 e0 33`), then `0x30` (`0x143b330bc c6 45 e0 30`) for normal path; if `b[CTransporter+0x78] != 0` branch sets `0x14` (`0x143b33181 c6 45 e0 14`). Bits 5–6: `0x30`→1, `0x14`→0, `0x33`→1; never 2 here → **lane offset on** for these paths. Copy to handler+0x60 runs through command copy (`0x1510e0e00`/`0x143d6eb70`→`0x1510fc6e0`/`0x1510ff570`, all at/above `0x1478ed000` except the thunk `0x143b32e90`; job 143 lead, not re-read today).
    - **Walk order (`0x143d3c2f0`):** call at `0x143d3c861` (`e8 ea ab 79 fc`): `(points, out, G, actor pos, 1, (b[v1+0x6476]>>2)&1, arg6==0, &end, u8(v24), arg6!=2)`. `arg6` is the caller's 6th argument: callers passing 1 → lane on; callers passing 2 → lane off (list in Short answer).
    - **Ambient session/area units (`0x143c26f80`):** path pieces are made by `0x143c285f0` from waypoint route `arg2` points (`0x1404ca4d0`, `0x1483fa100`); `0x143c285f0` does **not** call `0x1404d7450`, so no lane offset from this builder; tick only samples own pieces, computes heading `atan2(dz,dx)`, snaps within 0.2 rad of π/2 multiples, turns `0.4` of difference per 100 ms (`0x143c272b5`), calls `CGameObject::Move 0x14337e2d0`; no other-unit read.
@@ -4410,6 +4414,8 @@ The algorithm is the same sequence, proven in the 117 exe by its own `short`/`co
 - `rust/app/src/chain_carts.rs:4-7` comment “OURS: the way (`chain_ways`)...”: the way's lane rule is the game's (0.25); the stop reservation is ours. `chain_carts.rs:24-25` `STANDS = [4.0,4.0]` OURS: 1800 wait comes from `0x1410fe940` Loading/UnloadingTime×mods/Gc; 117 wait comes from `0x143b319c0` formula section 2.4 (no fixed 4 s in game).
 - `rust/app/src/chain_carts.rs:108` speed = way length / game road time (`WayTimes`); game relative speed path uses `D`/path_ms and speed factor; not a separation issue; note for completeness.
 - `rust/files/src/carts.rs:82-83` `waits` None for 117 because 117 has no `LoadingTime`/`UnloadingTime`; viewer falls back to `STANDS` 4 s, but 117 game computes wait from cargo/loading rate (section 2.4); `carts.rs:135-147` reads 1800 Loading/UnloadingTime correctly.
+
+- **[Job 219B, confirmed/added 2026-12-30]** all viewer-difference lines above still stand (read-only today: `ASIDE=0.35`, `BEND=0.3`, `STEPS=6`, `APART=2.5`, `BESIDE=0.3`, `STANDS=[4,4]`, `STREET=1.0` OURS, `taken` gates + `streets.stop` reservation, `carts.rs` waits None for 117). Game: lane `0.25·G` right normal, miter clamp `2L=0.5`; no follow/yield/crossing rule below boundary; carts may share stop tile; see "Job 219".
 
 **UNKNOWN / not checked.**
 
@@ -4852,7 +4858,7 @@ Status 0: None/Trit/High `0xC8C0504D` (R=192,G=80,B=77,A=200), Deut `0xC80084FF`
    Destruct flag map (`0x14337fdb0`, confirmed today): bit4 `0x143380230` fires `ObjectDestroyedEvent`/`BlueprintStateChangedEvent`; bit5 `0x14f1be8b0(obj, context==1?6:50, 0)` plays sound; bit7 `0x14372f8a0(comp386, context)` Health OnDestruct (participant message/yield only, no ruin); bit8 `0x142d16300` neighbour/area refresh; bit9 `0x14e366410` Dying-object/none; bit11 `0x142cde880` field grid; bit12 (context2, StateBits bit0) field polygon removal `0x143703830`; bit13 `0x1433810a0`; bit14 the deconstruction state above; bit16 (context1) `0x143801b90`; bit17 session object removal. Bit15 handled earlier in `0x143382190`; bits 0/1/3/10 are clear in demolish flags (bit 10 not read here, UNKNOWN). `0x143382050`→`0x143382190` clear hovered handle `+0x87c` through protected `0x14f8ffc70`.
    The click itself only queues the destruction (`0x143382190` → protected `0x1511c24c0`); the moment of execution is the next game tick (log string `rdgs::CGameObject::DestructNextGameTick` in `0x143381e60`, `"Destruct next GT with context {} ({})"` at `0x14572fe90`). The protected queue body and the protected spawner `0x14a27b610` body are UNKNOWN; the onset of state 5/6 inside `0x14337fdb0` is proven.
 
-3. **Sounds on demolish.** Anno 117 has **no `DestroySounds`** field (neither in files nor exe; that is 1800). The demolish click play is **SoundEmitter event 50 `OBJ_SelfDestroy`** (ordinal 50, single-player template `+0x40`, reader tag `0x1428445a0`/`0x142843180`). It is started by `0x14337fdb0` bit 5: `0x14f1be8b0(obj, 50, 0)` at `0x14337ff3d` (context 2 → 50; context 1 → 6 `OBJ_DestroyOrKill`). `0x14f1be8b0` requires component 733, `(b[obj+0xb4] & 0x21) != 0` (StateBits bit0 GameLogic or bit5 Blueprint), valid session (`[0x14746ed58]`), per-frame counter `i[session+0xfc] < 100`, then calls `0x143661740(comp733, assetGuid, 50)`; if the object lacks comp 733 or StateBits &0x21 is 0, nothing plays. `0x143661740` resolves the SoundEmitter template (`0x142a13e90([0x14746f648].vt3())`), dispatcher `0x143662160` maps event 50 to template `+0x40` `OBJ_SelfDestroy`, and each Audio GUID goes through `0x143661880` → protected `0x14fc95b50` (UNKNOWN body). For multi-object selection in the object loop the direct flags `0x37f90` have bit5 cleared (`0x142fe051a` `cmov`), so the direct path plays no event 50 for `count>1`; the `0x142ce4d40` path (`0x3ffb0`) keeps bit5, and each module recursed from bit 15 gets flags `&0xffff7fff` (bit5 kept) and plays its own event 50. Shipped: 397 asset elements + 64 template elements of `OBJ_SelfDestroy` (e.g. Monument 51725, Production 51729, Production Area 51731, Street Roman 51750, NavalUnit 62115; most common 51727, 141283, 141299, 54858), **no global default in properties.xml** (only template/asset lists; missing list = no sound). No `SessionSoundConfig` fallback, no `DestroySounds` event 7, and no `0x143515ce0` MultiAction global path is called by the demolish click; the batch scripted destroy handler `0x14415a790` still uses `0x143515ce0(3, 50, asset, pos, count, …)` (job 208). `collapse_smoke.cfg` has no sound tracks.
+3. **Sounds on demolish.** Anno 117 has **no `DestroySounds`** field (neither in files nor exe; that is 1800). The demolish click play is **SoundEmitter event 50 `OBJ_SelfDestroy`** (ordinal 50, single-player template `+0x40`, reader tag `0x1428445a0`/`0x142843180`). It is started by `0x14337fdb0` bit 5: `0x14f1be8b0(obj, 50, 0)` at `0x14337ff3d` (context 2 → 50; context 1 → 6 `OBJ_DestroyOrKill`). `0x14f1be8b0` requires component 733, `(b[obj+0xb4] & 0x21) != 0` (StateBits bit0 GameLogic or bit5 Blueprint), valid session (`[0x14746ed58]`), per-frame counter `i[session+0xfc] < 100`, then calls `0x143661740(comp733, assetGuid, 50)`; if the object lacks comp 733 or StateBits &0x21 is 0, nothing plays. `0x143661740` resolves the SoundEmitter template (`0x142a13e90([0x14746f648].vt3())`), dispatcher `0x143662160` maps event 50 to template `+0x40` `OBJ_SelfDestroy`, and each Audio GUID goes through `0x143661880` → protected `0x14fc95b50` (UNKNOWN body). For multi-object selection in the object loop the direct flags `0x37f90` have bit5 cleared (`0x142fe051a` `cmov`), so the direct path plays no event 50 for `count>1`; the `0x142ce4d40` path (`0x3ffb0`) keeps bit5, and each module recursed from bit 15 gets flags `&0xffff7fff` (bit5 kept) and plays its own event 50. Shipped: 397 asset elements + 64 template elements of `OBJ_SelfDestroy` (e.g. Monument 51725, Production 51729, Production Area 51731, Street Roman 51750, NavalUnit 62115; most common 51727, 141283, 141299, 54858), **no global default in properties.xml** (only template/asset lists; missing list = no sound). No `SessionSoundConfig` fallback, no `DestroySounds` event 7, and no `0x143515ce0` MultiAction global path is called by the demolish click; the batch scripted destroy handler `0x14415a790` still uses `0x143515ce0(3, 50, asset, pos, count, …)` (job 208). `collapse_smoke.cfg` has no sound tracks. **[Job 217A, refined 2026-12-30: single-object event 50 call below boundary at `0x14337ff3d` (`0x14337fdb0` bit5, context 2) → thunk `0x1433838a0` (`jmp 0x14f1be8b0`; body at/above `0x1478ed000` UNKNOWN); multi-target direct objects with flags `0x37f90` invoke protected batch thunk `0x142ff76c0` at `0x142fe05f6` with event **50**, averaged position, countBuild `N−B`, countBlueprint `B`, flag 0; objects via `0x142ce4d40` get flags `0x3ffb0` and modules `0x37fb0`; MP event 50 reads `+0x650` BLD_MP_Destroy (fallback `+0x40`); event 6 context 1 only; `OBJ_DestroyOrKill` 377 assets/66 templates today; `BLD_MP_Destroy` 371/64; no DestroySounds; see sound.md "Job 217"]**
 
 4. **Afterwards / frees.** Demolish leaves **nothing on the ground**: no ruin, debris decal or replacement object is spawned in the demolish chain (`0x143380230` events only, `0x14372f8a0` health OnDestruct/yield only); the "Dying Object" asset **1001521** + 3000-ms state 5 is only created in `0x143380820` when flags bits 2+3 are set (`0x37fbc` from health destruction `0x1432efb60`), which demolish flags do not have. Ruin state (`EnterRuinState 0x1437b09a0`) is a Health path, not demolish. After the queued destruct runs (`0x1433814e0`): `0x14337fdb0` flags fire events/sound/area/field refresh, `0x1433814e0` removes the object pointer from the area vector `[area+0x1b0]` (binary search `0x1433816e5`–`0x143381749`), clears its area-list bit (`b[obj+0x12] &= 0xFB`), calls renderer removal `0x14306c880`→`0x14e361a70` (protected) and optionally `0x14306d080`; GUID/list removal and the final memory free were not found below `0x1478ed000` (UNKNOWN). The collapse state record in the scene node: per-frame `0x1424d3110` called from layer tick `0x1424ca3e0` frees expired records with `0x14adb0580` at `0x1424d31f5`. For states 5/6 the expiry budget is `v1 = 0x80000000 − (start+len)` (32-bit `-len-start-0x80000000`) so `start+len+v1 = 0x80000000` ms, i.e. **no timer expiry** in normal play (it stays until the object/scene node is destroyed, protected); state 3 (fade) gets a 20 000-ms grace after `start+len`; states 2/4/7/8 expire at `start+len` (job 182 confirmed). The preview-record array of `0x142fd2bf0` is freed by its callers with `0x144f1cf14(array, 216, 6)` (e.g. `0x142fdf1ab`/`0x142fdf210`). `0x143382190` also posts the component-341 event path (protected `0x148132bf0`) for objects whose property 341 has 2 entries both 6/7/8.
 
@@ -4903,7 +4909,7 @@ All addresses below are `< 0x1478ed000` unless marked protected (UNKNOWN, body n
 | `0x143382190` (466 B; `0x14338219f bt edx,0Fh`, `0x1433821db call 0x143382050(module, flags&0xffff7fff)`, `0x1433822bf 0x143389390`, `0x1433822df/2e7 0x143d1bff0/0x143d1be00`, `0x143382310 0x148132bf0`, `0x143382354 call 0x143dc4a50→0x1511c24c0`) | Destroy object: if bit 15 set recurse component 346 modules (clearing bit 15); snap `0x14e865400`; for property-341 entries 6/7/8 posts `0x9ff09e6d/0xe75ef2a0` through protected `0x148132bf0`; else queues destruction context 2 + flags via protected `0x1511c24c0` (body UNKNOWN) | not used | bytes at those addresses; component id `346` (`0x15a`) |
 | `0x1511c24c0` / `0x143dc4a50` (protected, ≥0x1478ed000) | Queue/execute deferred destruction context (context 2 = demolish, flags unchanged); body UNKNOWN | not used | call at `0x143382354` `e8 f7 26 a4 00` |
 | `0x1433814e0` (966 B; `0x143381569 0x14337fdb0`, `0x1433816e5` area binary search, `0x1433816b8 0x140a9c1b0`, `0x143381809 0x14e361a70`, `0x14338182f 0x14306d080`) | `CGameObject::Destruct`: logs destruction context, runs `0x14337fdb0(obj, context, flags)`, removes object pointer from area vector `[area+0x1b0]`, clears `b[obj+0x12]&~4`, calls renderer removal thunks | not used | string `rdgs::CGameObject::Destruct` 0x1457300e0; call `0x143381569` |
-| `0x14337fdb0` (1151 B; bit tests `0x14337fe1f` (bit12), `0x14337fef4` (bit4), `0x14337ff0b` (bit5), `0x14337ff44` (bit7), `0x14337ff7c` (bit3), `0x14337ffa5` (bit13), `0x14337ffb9` (bit14), `0x14337fff9` (bit1), `0x143380028` (bit0), `0x14338005a` (bit8), `0x1433800ea` (bit17), `0x143380125` (bit9), `0x143380142` (bit11), `0x14338017f` (bit16)) | Destruct flag dispatcher: bit4 events, bit5 sound event 6/50 via `0x14f1be8b0`, bit7 health OnDestruct, bit8 area refresh `0x142d16300`, bit9 `0x14e366410`, bit11/12 field updates, bit13 `0x1433810a0`, bit14 distance + `0x14375fa70` (deconstruction state), bit16/17 extra | not used | immediates and bit tests; calls `0x143381569` |
+| `0x14337fdb0` (1151 B; bit tests `0x14337fe1f` (bit12), `0x14337fef4` (bit4), `0x14337ff0b` (bit5), `0x14337ff44` (bit7), `0x14337ff7c` (bit3), `0x14337ffa5` (bit13), `0x14337ffb9` (bit14), `0x14337fff9` (bit1), `0x143380028` (bit0), `0x14338005a` (bit8), `0x1433800ea` (bit17), `0x143380125` (bit9), `0x143380142` (bit11), `0x14338017f` (bit16)) | Destruct flag dispatcher: bit4 events, bit5 sound event 6/50 via `0x14f1be8b0`, bit7 health OnDestruct, bit8 area refresh `0x142d16300`, bit9 `0x14e366410`, bit11/12 field updates, bit13 `0x1433810a0`, bit14 distance + `0x14375fa70` (deconstruction state), bit16/17 extra | not used | immediates and bit tests; calls `0x143381569` | **[Job 217A, 2026-12-30: bit5 calls thunk `0x1433838a0` at `0x14337ff3d`; body `0x14f1be8b0` is above boundary UNKNOWN; see sound.md "Job 217"]**
 | `0x143759c40` (327 B; `0x143759d51 sqrt`, `0x143759d62 f[mesh+0x48]=v1`) | Computes distance `d` from object x/z to CBuildModeManager reference entry (hash table keyed by `w[session+0x198]`, fallback manager+0xb0), stores mesh+0x48 | not used | formula F3; store bytes `c5 fa 11 76 48` at `0x143759d62` |
 | `0x14375fa70` (75 B; `0x14375fa97 mov rdx,[rax+rbx*8+30h]`) | Chooses Mesh duration (`arg2==0 → +0x30 DeconstructionEffectDuration`, `arg2==1 → +0x38 MoveEffectDuration`) and calls `0x143760880(mesh, duration, arg2+1)` | not used | bytes `48 8b 54 d8 30` at `0x14375fa97`; call `0x143380023` (`0x14337fdb0`) |
 | `0x143760880` (1563 B; `0x1437608b1 cmp byte [rcx+30h],3`, `0x143760cbf sete sil`, `0x143760cc8 vmulss 30`, `0x143760ce4 bit5`, `0x143760cee 0x14372edd0`, `0x143760d17 cmp byte [rax+54h],0`, `0x143760d35 movzx ebx,sil; add bl,bl; add bl,3`, `0x143760dc1 call 0x1422d43a0`) | Starts the deconstruction/move timed state (state 5 collapse or state 3 fade) with ForbidCollapseEffect/health/blueprint rules, delay `trunc(30·d)` and duration D or D/2; spawns via protected `0x14a27b610`; resets mesh +0x10=-1/+0x30=0 | not used | bytes and constants above; call site `0x1422d43a0` |
@@ -4915,7 +4921,7 @@ All addresses below are `< 0x1478ed000` unless marked protected (UNKNOWN, body n
 | `0x143380230` (1510 B; `0x143380360 0x1403906a0 "BlueprintStateChangedEvent"`, `0x14338064f "rdgs::events::ObjectDestroyedEvent"`) | Destruct helper (flag bit4): fires BlueprintStateChangedEvent for blueprints and ObjectDestroyedEvent for participants | not used | strings `0x14572f768`/`0x145730148` |
 | `0x14372f8a0` (1379 B; `0x14372f8bf` participant, `0x14372fbc0 ParticipantMessageEvent`, `0x14372fcf3 0x143733ca0`) | CPropertyHealth::OnDestruct (flag bit7): participant message event, yields/ruin bonus calc `0x143733ca0`; no ruin/object spawn | not used | string `rdgs::CPropertyHealth::OnDestruct` 0x145754110 |
 | `0x143380820` (2173 B; `0x143380916 asset 1001521`, `0x143380bcd 0x14a27b610 state 5, 3000`, `0x143380bd2` events) | Destruct flag bits 2+3 path (health destruction `0x37fbc`): creates Dying Object 1001521, condition bits, starts state 5 collapse 3000 ms constant; **not called by demolish flags** | not used | string `Dying` asset 1001521; immediate 3000; call `0x14337ff9e` |
-| `0x14f1be8b0` (149 B; `0x14f1be8ea test b[arg1+0xb4],0x21`, `0x14f1be930 call 0x143661740`) | Sound event helper: if comp 733 exists, StateBits &0x21, session valid and session+0xfc <100, increments counter and plays event `arg2` (context2 → 50 `OBJ_SelfDestroy`, context1 → 6 `OBJ_DestroyOrKill`) on asset guid | not used | bytes `74 04 89 da eb 07 49 8b 51 08 8b 52 08`; call `0x14f1be930` |
+| `0x14f1be8b0` (149 B; `0x14f1be8ea test b[arg1+0xb4],0x21`, `0x14f1be930 call 0x143661740`) | Sound event helper: if comp 733 exists, StateBits &0x21, session valid and session+0xfc <100, increments counter and plays event `arg2` (context2 → 50 `OBJ_SelfDestroy`, context1 → 6 `OBJ_DestroyOrKill`) on asset guid | not used | bytes `74 04 89 da eb 07 49 8b 51 08 8b 52 08`; call `0x14f1be930` | **[Job 217A, WRONG, 2026-12-30: `0x14f1be8b0` is at/above `0x1478ed000` (protected `.code`); comp733 / StateBits &0x21 / session+0xfc<100 / asset-guid fallback are not proven below boundary and stay UNKNOWN/INFERRED; below boundary: `0x14337ff3d` calls thunk `0x1433838a0` with event 50/6; see sound.md "Job 217"]**
 | `0x143661740` (lead job 208, confirmed by call here `0x14f1be930`) | SoundEmitter play on component: requires `b[comp+0x10]&8`, resolves template `0x142a13e90([0x14746f648].vt3())`, dispatcher `0x143662160`, plays via `0x143661880`→protected `0x14fc95b50` | not used | event ordinal 50 at call; tag `OBJ_SelfDestroy` reader `0x1428445a0` |
 | `0x1428445a0` / `0x142843180` | SoundEmitter XML reader: `OBJ_SelfDestroy` read by `0x1428445a0` (takes OBJ_SelfDestroy), single-player event 50 template `+0x40` | not used | tag strings in properties-meta; job 208 offsets |
 | `0x142eca450` (1359 B; reads `+0x2ba8` Sparseness, dedups tile lists, `0x142eca88d 0x142eca9a0`) | Mesh-graph destruction dust: filters removed graph cells, spawns DestructionEffect per surviving cell via `0x142eca9a0` | not used | offsets `+0x2ba8`, call `0x142eca88d`; callers `0x142eece30` etc. |
@@ -4932,13 +4938,13 @@ All addresses below are `< 0x1478ed000` unless marked protected (UNKNOWN, body n
   - `MeshGraphColors` in 140577: `DestructionEffect.ParticleEffectCfg = data/base/graphics/engine/feedback/collapse_smoke.cfg` (line 185575; no Sparseness → properties default 2).
 - **Cursors**: asset 2001044 Delete (assets.xml 219705): `CursorTarget 2001036`, `CursorDisable 97653`, `CursorMode 2001030`, `CursorPosition 2001036`, `CursorPositionDisable 97653`. 2001030 CursorDelete `data/base/graphics/ui/cursors/cursor_delete.png` HotSpotY 16; 2001036 CursorDeleteActive `data/base/graphics/ui/cursors/animated/distruct.ani` + spritesheet `.../cursor_destroy.png`.
 - **Durations/flags**: `DeconstructionEffectDuration` default 3000 ms (properties.xml 2377); set 0 on assets 154600 QuestObjectCollectibleWater and 159107 QuestObjectGeneric (assets.xml 1723603/1723680) and template HarborPropObject (templates.xml 14253); reader `0x1429afa90` stores Mesh `+0x30`. `ForbidCollapseEffect` 1 on one 117 asset only, 151958 "Twitch Ornament Town Crier" (assets.xml 269900), Mesh `+0x54`. `IgnoreRuinState` 1 on 235 models (28,104 cfg occurrences, 235 ones; MODEL `+0x192` bit1). `DestructionDelayPerFloor` absent in 117 properties/assets/templates and exe (1800 only, 100 ms).
-- **Sound**: `DestroySounds` absent in 117 files/exe; `OBJ_SelfDestroy` 397 elements in assets.xml + 64 in templates.xml (examples: Monument 51725, Production 51729, Production Area 51731, Street Roman 51750, NavalUnit 62115; most frequent 51727×72, 141283×50, 141299×42, 54858×20, 51729×19); no default list in properties.xml; `OBJ_DestroyOrKill` 375 assets / 66 templates. `OBJ_SelfDestroy` reader `0x1428445a0`, tested by `0x142843180`.
+- **Sound**: `DestroySounds` absent in 117 files/exe; `OBJ_SelfDestroy` 397 elements in assets.xml + 64 in templates.xml (examples: Monument 51725, Production 51729, Production Area 51731, Street Roman 51750, NavalUnit 62115; most frequent 51727×72, 141283×50, 141299×42, 54858×20, 51729×19); no default list in properties.xml; `OBJ_DestroyOrKill` 375 assets / 66 templates. `OBJ_SelfDestroy` reader `0x1428445a0`, tested by `0x142843180`. **[Job 217B, confirmed/added 2026-12-30: raw `OBJ_SelfDestroy` tags = 397 assets (395 open list elements + 2 self-closing; 393 non-empty lists, 404 Sound items due 11 double-sound ships; 31 distinct Audio, 2 template-only) + 64 templates; `OBJ_DestroyOrKill` 377 assets (375 list + 2 self-closing) + 66 templates; `BLD_MP_Destroy` 371 assets + 64 templates (32 Audio); "most frequent 51727x72, 141283x50..." were only one XML shape; full own-asset counts 51727=90, 141283=53, 141299=48, 54858=21, 51729=23; no default in properties.xml; see "Job 217" 217B]**
 - `collapse_smoke.cfg` (data/base/graphics/engine/feedback/collapse_smoke.cfg, 2909 B): PARTICLE `dust_construction_small_01.rdp`, TimeScale 1.2, Scale 0.3, Alpha 0.25, SoftParticlesEnabled 1; SEQUENCE tracks Type 2 0..7166 ms, Type 1 1167..7167 ms; no sound tracks.
 - `SelectionFeature` asset 141600 is used by `0x142ce4d40`/`0x14382ec30` DESTRUCT context fields (+0x28..+0x48); `Dying Object` asset 1001521 only by `0x143380820`.
 
 ### Old-doc marks (placed here; parent to copy marks into old docs if needed)
 - **Job 207 (`ANNO117-OBJECT-CONDITION-BITS.md` ~3903–3950): partly refined, 2026-12-30.** `0x142fde810`/`0x142fdfeb0`/`0x142ce4d40`/`0x143382050`/`0x143382190`/`0x143380230`/`0x142fd2bf0`/`0x142fd1c50`/`0x142fdf980`/`0x142fcfc00`/`0x142df57c0`/`0x142aa0060`/`0x142aa6190` re-read and hold. **Addition/correction:** (a) `0x142fdfeb0` does not always call `0x142ce4d40` at `0x142fe0389`; the usual path is direct `0x143382190(obj, 0x37fb0 if q[arg6+0x10]<=1 else 0x37f90)` at `0x142fe0525` (`e8 66 1c 3a 00`), and `0x142ce4d40` only when the Building block `+0x88`/field-grid path takes it; (b) demolish slot 21 returns **DeleteColors** (`DeleteGhostColor` twice, `DeleteTintColor`, `DeleteBorderColor`), not `BorderColorDemolish`/`LineColorDemolish`; per-region `SelectionCircleColors.<Region>.DeleteColors` or `TargetModes.DeleteColors`; `BorderColorDemolish`/`LineColorDemolish` consumers still UNKNOWN; (c) `0x142fd2bf0`/`0x142fd1c50` produce 3×216-byte data preview records only, not a ghost object, and not on the plain click path; refund cost formula still UNKNOWN; (d) flags bit map now proven (`0x3ffb0`/`0x37fb0`/`0x37f90`); context 2 → sound event 50.
-- **Job 208 (`docs/shared/fixes/sound.md` 3489/3531/3547): partly WRONG/answered, 2026-12-30.** 117 has no `DestroySounds`; event 50 `OBJ_SelfDestroy` trigger found below boundary: `0x14337fdb0` bit5 → `0x14f1be8b0(obj, 50, 0)` at `0x14337ff3d` (context 2; context 1 → event 6); requires comp 733, StateBits &0x21, session, counter <100; then `0x143661740` → dispatcher `0x143662160` (event 50 → template `+0x40`) → protected `0x14fc95b50`.
+- **Job 208 (`docs/shared/fixes/sound.md` 3489/3531/3547): partly WRONG/answered, 2026-12-30.** 117 has no `DestroySounds`; event 50 `OBJ_SelfDestroy` trigger found below boundary: `0x14337fdb0` bit5 → `0x14f1be8b0(obj, 50, 0)` at `0x14337ff3d` (context 2; context 1 → event 6); requires comp 733, StateBits &0x21, session, counter <100; then `0x143661740` → dispatcher `0x143662160` (event 50 → template `+0x40`) → protected `0x14fc95b50`. **[Job 217A, corrected 2026-12-30: the `0x14f1be8b0` body details (comp733, StateBits &0x21, session, counter<100, then 0x143661740) are at/above `0x1478ed000` and NOT proven below boundary; below boundary single-object event 50 at `0x14337ff3d` → thunk `0x1433838a0`; add multi-target loop-end call `0x142fe05f6` → protected `0x142ff76c0` event 50, avg position, N−B/B/0; OBJ_DestroyOrKill count 377 assets/66 templates today; BLD_MP_Destroy 371/64; event 6 context 1 only; see sound.md "Job 217"]**
 - **Job 182 (`ANNO117-OBJECT-CONDITION-BITS.md` 3565–3626): confirmed 2026-12-30 + additions.** `0x1424d2030` state 5/6 collapse smoke, sink/tilt/alpha in `0x1424bb7b0`, `collapse_smoke.cfg` 0..7166/1167..7167, `DeconstructionEffectDuration` default 3000 and IgnoreRuinState check `cfg+0x192 & 2` all re-read; **addition:** consumer of DeconstructionEffectDuration is `0x14375fa70`→`0x143760880` reached from destruct flags bit14 (`0x14337fdb0` bit14 → `0x143759c40` then `0x14375fa70(mesh, context==3?1:0)`), state 5 or state 3 by ForbidCollapseEffect (`Mesh+0x54`), health `0x14372edd0`, blueprint bit5; delay `trunc(30·d)`; state 5/6 visual-state record has no timer expiry (`0x1424d3110` budget `0x80000000`); **DestructionEffect consumer found** `0x142eca450`/`0x142eca9a0` (mesh-graph cell dust), not building demolish; MODEL IgnoreRuinState skip proven at `0x1424bb990`.
 - **Job 173/1800 notes**: no change needed for ghost.fx; demolish does not use ghost.fx/preview object; `DestructionEffect` not a building effect.
 
@@ -5982,3 +5988,850 @@ nominal tile length). No fence piece covers a corner in the data; D13's `c` corn
   `shared/base/graphics/library/modular_level_kits/generic/field_set/` (42 cfgs: wheat/barley/oats/... splatter
   `big/small` and 2 `_bright` wheat modules) are not referenced by any field asset and are not part of drawn-field
   folders; their runtime use is UNKNOWN. LOD4 maps/models exist in folders but LOD switching was not studied.
+---
+
+## Job 218 — Anno 117: which street piece lies where (2026-12-30; installed `Anno117.exe` build 390 below `0x1478ed000`, raw `about`/`short`/`code`/`bytes`/`callers`/`refs`/`field`/`global`/`writers`/`text` + shipped `assets.xml` and street `.cfg` files; subagents 218A (kind list/neighbour rules) and 218B (turn/model/diagonal), parent raw-verified address/bytes/formulas and corrected two 218B points; nothing at or above `0x1478ed000` read; no game or viewer frame run)
+### Job 218A — Anno 117: the street piece kinds and the neighbour rule that picks each (exe side, letters a and b)
+
+*(installed `Anno117.exe`, build 390, 386,168 B, read 2026-12-30 below `0x1478ed000` only; static reading with `short`/`code`/`bytes`/`callers`/`refs`/`about`/`files`; nothing runtime-run. This is the exe half (a)+(b) of Job 218; turns/models (c) and diagonals (d) belong to the other half.)*
+
+**Result in one paragraph.**
+Anno 117 lays streets as a **mesh graph**: a node per tile carries a list of incident link records; `0x1423cfcd0` chooses one of **11 emitted kinds (0..10)** for the node from the **number of links and the 45°-binned cyclic gaps between their outward headings** (no 4/8-neighbour tile mask exists), writes it to `b[node+0xd1]`, and `0x1423d5f50` builds `node+0x30` piece requests that `0x1423d3c90` turns into loaded `.cfg` pieces by suffix. The producer writes **0..9 (10 values)**; the emitter's jump table has **11 cases 0..10** (kind 10 = `_1x1.cfg`, no writer found below the boundary). The suffix table has **26 names (0..25)** plus two sentinel slots 26/27 in the width table; `_straight_decal` (3) is never loaded. **Kind 8** is decoded whole: for a 2-link node with node flag bit4 clear and global bit0 set it is selected by the angle bin and slot/edge/entry flags (exact condition below); it emits a **chain of `_straight` (suffix 0) pieces** along the chord between the two link's start points (length L = `f9(bin)·(w_m+w_o+0.04)`), plus a **`_transition` (suffix 23)** piece at the midpoint when the two links use different tile-set indices and node.d8 bit5 is clear and global bit2 is set; it does **not** emit `_corner_45..315` (that was job 201's wrong guess; those suffixes come from kind 9's fan builder).
+
+---
+
+### (a) Full list of kinds / pieces, counted in the exe
+
+#### A1. Kind values (`b[node+0xd1]`)
+
+| Where counted | Count | What it says |
+|---|---|---|
+| Producer `0x1423cfcd0` (`0x1423d0567 88 03`, after `0x1423d0545 48 81 C3 D1 00 00 00`) | **10 values 0..9** | every branch stores `al` = 0..9 (`mov al,7/6/1/2/3/5/4/9`, `xor al,al`); no path writes ≥10 |
+| Emitter `0x1423d3c90` switch (`0x1423d3dd0 83 F8 0A`, `0x1423d3dd3 0F 87 ED 05 00 00`, jump table `0x1423d46cc`, 11 dwords) | **11 cases 0..10** | case 10 → `0x1423d0630` emits suffix 22 `_1x1.cfg`; cases 0..9 as table below |
+| Request builder `0x1423d5f50` (`b[N+0xd1] >u 9` → return; jump table `0x1423d65a8`, 10 dwords) | **10 values 0..9** | cases 0..7 one branch, 8 → width requests (two suffix-27 requests), 9 → `0x1423d2ad0` per link |
+| Name table `0x140343490` → `0x1472ed380` | 9 `std::string` names | `Straight, CornerGeneral, Corner45, Corner90, Corner135, Corner180, Corner225, Corner270, Corner315`; only referenced by its init and two dtor thunks — **not read by kind selection or emission**; link to the 11 kind values UNKNOWN (do not use as a 1:1 enum) |
+
+#### A2. Emitted kinds: selection and piece
+
+`N` = node, `L` = its non-empty edge list (`N+0x00` else `N+0x18`), `n = (q[L+8]−q[L])/8`, `e_i = L[i]`, `slot = b[N+0xd0]` (0..6), `slot_bit = b[0x145586ba0 + slot*16 + 0xd] = 1<<slot`, `slot_mask = (slot_bit & 0x7d) != 0` (false only slot 1), `slot_flags = b[0x145586ba0 + slot*16 + 0xc]`, `has_o` = suffix-18 vector of node+0xc4 tile-set entry non-empty.
+
+| Kind | Selected when (detail in F3) | Pieces emitted (`0x1423d3c90`) |
+|---|---|---|
+| 0 | node.d8 & 0x42 ≠ 0; or special 2-link bin==7; or fallback on slots 1..5 (incl. n=0, n≥5, no pattern, cl=1) | none; case 0 jumps to `0x1423d466f` and **skips post-state calls** (`0x1423d1da0/d1d20/d1f80/d0900`) |
+| 1 | n=2, cl=0, c1=1 (one 90°/270° gap), slot_mask | suffix 17 `_c.cfg`, on edge `e0` if gap bin(e0,e1)==1 else `e1`; call `0x1423d5b90(N,17,edge,0,1,1,0)` |
+| 2 | n=2, cl=0, c2=1 (one 135°/225° gap), `has_o`, slot_mask | suffix 18 `_o.cfg`, on edge `e0` if gap bin(e0,e1)==2 else `e1`; call `0x1423d5b90(N,18,edge,0,1,1,0)` |
+| 3 | n=3, cl=0, c1=2 and c3=1 (90°+90°+180°), slot_mask | suffix 19 `_t.cfg`, on first cyclic pair `(e_i,e_next)` with gap bin==3 (else `e0`); call `0x1423d5b90(N,19,edge,0,1,1,0)` |
+| 4 | n=4, cl=0, c1=4 (four 90° gaps), slot_mask | suffix 20 `_x.cfg`, on `e0`; call `0x1423d5b90(N,20,e0,0,1,1,0)` |
+| 5 | n=3, cl=0, c1=1 and c2=2 (90°+135°+135°), slot_mask | suffix 21 `_y.cfg`, on the edge *before* the first cyclic pair with gap bin==1 (else `e0`); call `0x1423d5b90(N,21,edge,0,1,1,0)` |
+| 6 | n=1, slot_mask (checked **before** cl) | suffix 10 `_corner_360.cfg`, call `0x1423d5b90(N,10,e0, a,b,1,0)` with `a = (entry+0x2c0≠0 && N.d8 bit10 set) ? 0.5 : 0`, `b = a+1` |
+| 7 | n=2, c3=2 (both gaps 180°), slot==0 (checked **before** cl) | suffix 0 `_straight.cfg` **twice**: `0x1423d5b90(N,0,e0,0,0.5,0.5,0)` and `(N,0,e1,0,0.5,0.5,0)` |
+| 8 | special 2-link branch (F5): see below | `0x1423d49f0(N)`: chain of suffix 0 `_straight` pieces along the chord + optional suffix 23 `_transition` at midpoint + node record `N+0xe0` |
+| 9 | fallback on slots 0 and 6 (slot_bit & 0x41 ≠ 0): n=0, n≥5, unmatched counts, cl≠0 | for each 12-B request at `N+0x30` (from `0x1423d5f50` case 9 → `0x1423d2ad0` per link): skip suffix 26/27 when global+0x30 bit6 set; call `0x1423d5b90(N, req.suffix, edge, 0,1,1, flag9?2:0)`; optional `0x1423d4700` half-straight fillers when global bit5 set |
+| 10 | **writer UNKNOWN** (no writer below boundary found) | `0x1423d0630(N)`: suffix 22 `_1x1.cfg` at node position, one record at `N+0xe0` |
+
+#### A3. Suffix slots (26 names) and their numbers
+Static table `0x1472ede30` (26 × 32-byte `std::string`), initialized at `0x140344590`; read by loader `0x142488ee0` at loop i=0..25. Order verified from `0x140344590`:
+
+| idx | suffix | idx | suffix |
+|---|---|---|---|
+| 0 | `_straight.cfg` | 13 | `_corner_45_long_inner.cfg` |
+| 1 | `_half_straight_outer.cfg` | 14 | `_corner_90_inner.cfg` |
+| 2 | `_half_straight_inner.cfg` | 15 | `_corner_45_to_90.cfg` |
+| 3 | `_straight_decal.cfg` (never loaded, mask 0x00) | 16 | `_corner_45_to_360.cfg` |
+| 4 | `_corner_45.cfg` | 17 | `_c.cfg` |
+| 5 | `_corner_90.cfg` | 18 | `_o.cfg` |
+| 6 | `_corner_135.cfg` | 19 | `_t.cfg` |
+| 7 | `_corner_225.cfg` | 20 | `_x.cfg` |
+| 8 | `_corner_270.cfg` | 21 | `_y.cfg` |
+| 9 | `_corner_315.cfg` | 22 | `_1x1.cfg` |
+| 10 | `_corner_360.cfg` | 23 | `_transition.cfg` |
+| 11 | `_corner_45_short_inner.cfg` | 24 | `_transition_corner.cfg` |
+| 12 | `_corner_45_medium_inner.cfg` | 25 | `_building_connector.cfg` |
+
+Sentinel indices **26 and 27** exist only in the width table `0x145586c20` (28 floats) and request suffix 27 (kind 8 width requests, kind 9 default) / 26 (default request, skipped at emission). Loader allowed-mask per suffix `0x145588520` (26 bytes): `ff 41 41 00 41 41 41 41 41 41 7d 41 41 41 41 41 41 7d 7d 7d 7d 7d 7d 7d 41 41` → 0xff (suffix 0) all slots; 0x41 (slots 0,6) suffixes 1,2,4..9,11..16,24,25; 0x7d (slots 0,2,3,4,5,6) suffixes 10,17..23; 0x00 suffix 3 never; forced suffixes 10 and 23 also load when entry+0x2c0≠0.
+
+---
+
+### (b) The neighbour rule for each kind (formulas written whole)
+
+#### B1. Data used by the rule
+
+- Node `N`: `+0x00/+0x08` primary edge-pointer vector, `+0x18/+0x20` secondary vector, `+0x30/+0x38` 12-B piece requests, `+0x48/+0x50` visual objects, `+0x60/+0x68/+0x70` 40-B records, `+0x78/+0x80` map pairs, `+0xb0/+0xb4/+0xb8` x,y,z (tiles), `+0xc4` chosen tile-set index (dword), `+0xc8` graph store pointer, `+0xd0` slot (byte 0..6), `+0xd1` kind (byte output), `+0xd4`/`+0xdc` state dwords, `+0xd8` flags (dword), `+0xe0` record pointer.
+- Edge `e`: `+0x00/+0x08` endpoint node pointers, `+0xb0` tile-set index (dword), `+0xb8` heading θ (float radians, direction from q[e] to q[e+8]), `+0xc8` byte used in kind-8 main-edge pick, `+0xcc` list side byte (primary/secondary), `+0xd8` flags (dword): bit2=0x4, bit3=0x8, bit11=0x800 (used in kind 8).
+- Global `G = q[0x14746f5f0]`; `i[G+0x30]` bits: bit0 (street kind-8 branch), bit2 (transition piece), bit5 (kind-9 fillers / post filler), bit6 (skip suffix 26/27 requests), bit15 (edge predicate), plus 0x30-bit1/2/4/5/0x20/0x40 tested in `0x1423d1f80` (visual activation; not piece choice).
+- Tile-set entry: `entry = store[slot][index]` (720 B at `[q[N+0xc8]+0x80]+slot*64+0x98` + index*720); `b[entry+0x2c0]` = simplified/fallback flag (effects below; writer UNKNOWN); `b[entry+0x2cc]` = loaded flag (set 1 at end of loader `0x142488ee0` `0x14248977f`); suffix vectors start at `entry+0x20 + suffix*24`, elements 16 B `{cfg, float length}` sorted by length.
+
+**F1 — outward heading of edge `e` from node `N`** (`0x14248a600(e,N)`; `0x1423cfcd0` 0x1423d0006–0x1423d0071; `0x1451e0328` = fmodf):
+```
+φ_out(e,N) = ( f[e+0xb8] + (q[e]==N ? 0 : π) ) mod 2π      # π=3.14159274, 2π=6.28318548
+```
+For two edges `e_i,e_j` sharing node `S`, `0x14248a630(e_i,e_j,0)` returns `(φ_out(e_j,S) − φ_out(e_i,S)) mod 2π` (if they share no node, 0).
+
+**F2 — 45° gap bin `bin8(Δ)`** (`0x14248a790`, 145 B; thresholds at `0x14632388c, 0x14632398c, 0x1463239f8, 0x146323a9c, 0x146323b1c, 0x146323b94, 0x146323be0, 0x146323c44`; result AL 0..7, also threshold in xmm0):
+```
+x = Δ / 2π                                   # one full turn = 1
+x <= 0.0500000007 -> 7   (~0°/360°)
+x <= 0.174999997  -> 0   (~45°)
+x <= 0.300000012  -> 1   (~90°)
+x <= 0.425000012  -> 2   (~135°)
+x <= 0.550000012  -> 3   (~180°)
+x <= 0.675000012  -> 4   (~225°)
+x <= 0.800000012  -> 5   (~270°)
+x <= 0.925000012  -> 6   (~315°)
+else              -> 7
+```
+Helper `round8(θ) = int(θ/2π·8 + 0.5) mod 8` (octant 0..7, signed fix-up; used by predicates and flags).
+
+**F3 — node kind `b[N+0xd1]`** (`0x1423cfcd0`, 2270 B; all below boundary):
+
+Inputs: `N`; `d8 = i[N+0xd8]`; `L = N+0x00` if `q[N+0]!=q[N+8]` else `N+0x18`; `n = (q[L+8]−q[L])/8`; `listSel = 1` iff primary empty and secondary non-empty (`0x1423d039d..3b8`); `slot = b[N+0xd0]`; `slot_flags = b[0x145586ba0+slot*16+0xc]`; `slot_bit = b[0x145586ba0+slot*16+0xd]`; `slot_mask = (slot_bit & 0x7d)!=0`.
+
+Step 0 — **node tile-set index `i[N+0xc4]`** (only if `d8 bit7 == 0` and n>0; `0x1423cfd2e..df3`):
+```
+best = -1
+for each edge e in L:
+    t = i[e+0xb0]
+    entry = store[slot][t]
+    if b[entry+0x2c0] == 0: best = max(best, t)
+if best != -1: i[N+0xc4] = best
+else:          i[N+0xc4] = i[L[0]+0xb0]
+```
+(skip entirely when `d8 bit7` set; n=0 leaves old value)
+
+Step 1 — **hard early-out** (`0x1423cfe22..40`):
+```
+if (d8 & 0x02) != 0 or (d8 & 0x40) != 0: kind = 0; goto store
+```
+
+Step 2 — **special 2-link branch** (`0x1423cff58..0x1423d0202`):
+```
+if n == 2 and (d8 & 0x10) == 0 and (i[G+0x30] & 0x1) != 0:
+    e0 = L[0]; e1 = L[1]
+    S  = shared endpoint node of e0,e1 (if none: φ0=φ1=0 -> Δ=0)
+    Δ  = (φ_out(e1,S) − φ_out(e0,S)) mod 2π
+    bin = bin8(Δ)
+    if bin == 7: kind = 0; goto store          # 0x1423d007f -> 0x1423d055e (xor al,al)
+    has_o = suffix-18 vector of entry(N+0xc4) non-empty
+    if ((slot_flags & 2) != 0 and bin in {1,5})
+       or ((slot_flags & 4) != 0 and bin == 3)
+       or (has_o and bin in {2,4}):
+        goto MAIN                                  # 0x1423d01fa -> main loop, counters reset
+    if (slot_bit & 0x41) == 0:                     # slots 1..5
+        kind = 8; goto store
+    # slots 0 and 6 only:
+    w = f[0x145586ba0+slot*16+4]                   # 1.0 for slot 0, 0.0 all others
+    len0 = sqrt((f[q[e0]+0xb0]-f[q[e0+8]+0xb0])^2 + (f[q[e0]+0xb8]-f[q[e0+8]+0xb8])^2)  # x,z only, 0x14248a390
+    len1 = same for e1
+    v38 = (w > 0.5*len0) or (w > 0.5*len1)
+    v11 = (bin == 0 or bin == 6)
+    P4(e) = ((i[e+0xd8] & 4) != 0) and (((i[G+0x30] & 0x8000) == 0) or round8(f[e+0xb8]) == 1)
+    P8(e) = ((i[e+0xd8] & 8) != 0) and (((i[G+0x30] & 0x8000) == 0) or round8(f[e+0xb8]) == 1)
+    r10 = P4(e0) or P8(e0) or R9e0(e1)             # R9e0 = 0x1423cf9e0 -> target 0x14a7e35b0 >= boundary UNKNOWN
+    loaded = (b[entry(e0.tileset)+0x2c0] != 0) or (b[entry(e1.tileset)+0x2c0] != 0)
+    if not (v38 or v11 or r10 or loaded): kind = 8; goto store
+    # else fall through to MAIN
+```
+
+Step 3 — **MAIN loop** (`0x1423d0202..0x1423d03dc`):
+```
+c1 = c2 = c3 = 0; cl = 0
+for i = 0 .. n−1:
+    if cl != 0: break
+    e = L[i]; en = L[(i+1) mod n]
+    S = shared node of e,en (if none Δ=0)
+    Δ = (φ_out(en,S) − φ_out(e,S)) mod 2π; bin = bin8(Δ)
+    c1 += (bin==1); c2 += (bin==2); c3 += (bin==3)
+    if P4(e) or P8(e): cl = 1
+    elif pairPredicate(N, i, listSel): cl = 1
+```
+`pairPredicate` = `0x1423d1a20(N, i, listSel)`:
+```
+e = L[i]; en = L[(i+1) mod n]
+S = shared node; if none return false
+Δ = (φ_out(en,S) − φ_out(e,S)) mod 2π; if bin8(Δ) != 1 return false
+if (N == q[e] ? P8(e) : P4(e)) return true
+if (N == q[en] ? P8(en) : P4(en)) return true
+r5 = 0x1423d5ac0(otherEndpoint(e), e, 1)     # bin to previous link at e's far node, or 8
+r6 = 0x1423d5ac0(otherEndpoint(en), en, 0)   # bin to next link at en's far node, or 8
+len(e) = horizontal length x,z of e; len(en) = same
+return (r5 < 2) and (r6 < 2) and (len(e) <= 1.0) and (len(en) <= 1.0)
+```
+(For a node in normal use, edges are in one list; `0x1423d5ac0` returns bin8 of angle to the previous/next link in that node's list, or 8 if not found/empty.)
+
+Step 4 — **decision** (`0x1423d03f1..0x1423d0567`; `has_o` as above):
+```
+if n == 2 and slot == 0 and c3 == 2 and slot_bit != 0:   kind = 7       # checked before cl
+elif n == 1 and slot_mask:                               kind = 6       # checked before cl
+elif cl != 0:                                            goto FALLBACK
+elif n == 2:
+    if c1 == 1 and slot_mask:                            kind = 1
+    elif c2 == 1 and has_o and slot_mask:                kind = 2
+    else:                                                goto FALLBACK
+elif n == 3:
+    if c1 == 2 and c3 == 1 and slot_mask:                kind = 3
+    elif c1 == 1 and c2 == 2 and slot_mask:              kind = 5
+    else:                                                goto FALLBACK
+elif n == 4:
+    if c1 == 4 and slot_mask:                            kind = 4
+    else:                                                goto FALLBACK
+else:                                                    goto FALLBACK
+FALLBACK: kind = (slot_bit & 0x41) != 0 ? 9 : 0          # slots 0,6 -> 9; slots 1..5 -> 0
+store: b[N+0xd1] = kind                                   # 0x1423d0567 88 03
+```
+
+#### B2. Neighbour-pattern table (what a tile looks like → kind)
+
+For a normal node (no early-out), where the four 90° axes are bins 1/3/5/7-ish, the rule reads:
+- **one link** → kind 6 (`_corner_360`) on slots 0,2,3,4,5,6; slot 1 → 0.
+- **two links**: `Δ` (outward heading gap, either direction) bin:
+  - bin 7 (~0°/360°, both links same way) → **kind 0** (if special branch active), else main fallback (kind 9 slots 0/6, 0 others).
+  - bin 1/5 (~90°/270°): slot 1 → 0 (slot_mask false); slots 0,6 → **kind 8** if special active and its tests pass, else main → now c1=1 → **kind 1 `_c`**; slots 2,3,4,5 → early-out to main → **kind 1 `_c`**.
+  - bin 2/4 (~135°/225°): if `has_o` → main → **kind 2 `_o`** (slots ≠1; slot 1 → 0); if no `has_o` → slots 0,6: **kind 8** if tests pass else fallback kind 9; slots 1..5: **kind 8** if special active and not early-out (slot_flags&2/4 do not catch 2/4) → does not reach main; if slot 1 fallback path? (slot 1: special branch reaches `slot_bit&0x41==0` → kind 8).
+  - bin 3 (~180°): slots 0/6 → **kind 8** if special active and tests pass (bin3 is in `slot_flags&4` early-out only for slot 2: slot 2 → main → c3=2 → slot≠0 → fallback → 0); else main: **kind 7** only if slot 0 → two `_straight`; slot 6 → fallback kind 9; slots 1..5 except 2 → (if special active they pass to length tests; bin3 not in v11b {0,6}; can become kind 8; if special inactive → main fallback 0).
+  - bin 0/6 (~45°/315°): `v11` true → main; no c1/c2/c3 → fallback (slot 0/6 → **kind 9**, slots 1..5 → **kind 0**).
+  - Note parity of `slot_flags`: slot0/6 flags 0 → no flags early-out; slot1 flags 0x09 (only has_o early-out); slot2 flags 0x1e (bit1,2); slot3 flags 0x03 (bit1); slot4 0x02 (bit1); slot5 0x03 (bit1).
+- **three links**: cl=0 and counts:
+  - two 90° gaps + one 180° gap (`c1=2,c3=1`) → **kind 3 `_t`** (slots≠1).
+  - one 90° + two 135° (`c1=1,c2=2`) → **kind 5 `_y`** (slots≠1).
+  - anything else → fallback (kind 9 slots 0/6, kind 0 others).
+- **four links**: four 90° gaps (`c1=4`) → **kind 4 `_x`** (slots≠1); else fallback.
+- **0 or ≥5 links**, or any pattern stopped by `cl=1` (except 7/6 checked before cl) → fallback: **kind 9** on slots 0 and 6, **kind 0** on slots 1..5.
+
+#### B3. Tables used by the rule
+
+**Slot table `0x145586ba0` (7 × 16 B; copy used by loader `0x1455884b0`, slot bit at `+0x1455884bd`)** — verified bytes:
+
+| slot | +0 max straight length | +4 w (kind-8 length threshold) | +8 scale | +0xc flags | +0xd slot_bit |
+|---|---|---|---|---|---|
+| 0 | 1.5 | 1.0 | 1.0 | 0x00 | 0x01 |
+| 1 | 1.5 | 0.0 | 0.70710677 | 0x09 (bit0, bit3) | 0x02 |
+| 2 | 1.5 | 0.0 | 0.70710677 | 0x1e (bit1, bit2, bit3, bit4) | 0x04 |
+| 3 | 1.0 | 0.0 | 0.70710677 | 0x03 (bit0, bit1) | 0x08 |
+| 4 | 1.0 | 0.0 | 0.70710677 | 0x02 (bit1) | 0x10 |
+| 5 | 1.0 | 0.0 | 0.70710677 | 0x03 (bit0, bit1) | 0x20 |
+| 6 | 1.0 | 0.0 | 1.0 | 0x00 | 0x40 |
+
+Units: lengths in tiles; scale multiplies the width factors of `0x1423d5f50`. Meaning of bits proven by use: bit0 = `0x1423d2110` scale path & `0x1423d1ec0` refresh (slots 1,3,5); bit1 = special kind-8 early-outs for bin{1,5} (slots 2,3,4,5); bit2 = special kind-8 early-out for bin3 (slot 2 only); bit3 = width rounding in `0x1423d5f50` case 8 and post-level straight filler (slots 1,2); bit4 = `0x1423d1f80` per-slot object colour/update path (slot 2); bit5 = `0x1423d1ec0`? (bit 0x20 in `0x1423d1da0`? not read whole); slot identity to `MeshGraphType` (0 Street,1 Wall,2 Aqueduct,3 Canal,4 Hedge,5 Sewer per `0x145657fd0`) is **INFERRED only from mask sets; slot 6 has no name — UNKNOWN**.
+
+**Width table `0x145586c20` (28 floats, indexed by suffix 0..27)**:
+`0:0.5, 1:0, 2:0, 3:0, 4:1.5, 5:0.5, 6:0.5, 7:0, 8:0, 9:0, 10:0, 11:0, 12:0, 13:0, 14:0.5, 15:1.5, 16:1.5, 17:0.5, 18:0.5, 19:0.5, 20:0.5, 21:0.5, 22:0.5, 23:0, 24:0, 25:0, 26:0, 27:0`.
+`0x1423d5f50` cases 0..7 width = `f[slot*16+0x145586ba8] (scale) * f[0x145586c20 + k*4]` with `k = b[table 0x67+k] = {27,17,18,19,20,21,10,0}` for kinds 0..7.
+
+**Bin→suffix fallback tables `0x145586c0f`/`0x145586c10` (9 bytes each)**: `c0f = 00 0b 05 06 1b 07 08 09 0a 1b`; `c10 = 0b 05 06 1b 07 08 09 0a 1b 00`; read as `b[bin + base]` for bin 0..7. `c10`: 0→11, 1→5, 2→6, 3→27, 4→7, 5→8, 6→9, 7→10. `c0f`: 0→0, 1→11, 2→5, 3→6, 4→27, 5→7, 6→8, 7→9. Used only by kind 9 fallback (B5).
+
+---
+
+### B4. Kind 8 whole (two bending links) — all below `0x1478ed000` except noted calls
+
+#### B4.1 Selection (already in F3 step 2; restated whole)
+Kind 8 is selected by `0x1423cfcd0` **only** when all of:
+1. `n == 2` (two links in the selected list);
+2. `(node.d8 & 0x10) == 0` (bit4 clear);
+3. `(i[q[0x14746f5f0]+0x30] & 0x1) != 0` (global bit0 set);
+4. `bin = bin8((φ_out(e1,S) − φ_out(e0,S)) mod 2π) != 7`;
+5. none of the three early-outs to MAIN fires:
+   - `(slot_flags & 2) != 0 && bin in {1,5}`;
+   - `(slot_flags & 4) != 0 && bin == 3`;
+   - `has_o && bin in {2,4}`;
+6. then:
+   - if `(slot_bit & 0x41) == 0` (slots 1..5) → **kind 8**;
+   - else (slots 0,6, where `slot_bit&0x41 ≠ 0`): **kind 8** iff `NOT(v38 OR v11 OR r10 OR loaded)` with
+     - `v38 = (w > 0.5·len0) OR (w > 0.5·len1)`, `w = f[0x145586ba0+slot*16+4]` (1.0 slot0, 0.0 otherwise), `len_i` = horizontal x,z length of e_i;
+     - `v11 = (bin == 0 OR bin == 6)`;
+     - `r10 = P4(e0) OR P8(e0) OR R9e0(e1)` (formulas F3 step 2; `R9e0 = 0x1423cf9e0` is a 19-byte thunk calling `0x14a7e35b0` ≥ boundary, **UNKNOWN**);
+     - `loaded = (b[entry(tile(e0))+0x2c0] != 0) OR (b[entry(tile(e1))+0x2c0] != 0)`.
+   Otherwise the node goes to MAIN (F3 step 3), where the same 2 links can still choose kind 1/2/7 or fallback.
+
+**What distinguishes alternatives inside kind 8** (all handled in `0x1423d49f0`, below):
+- **`bin`** (from Δ) selects `f9` (scale of the chord length) through `0x1423cf550(bin)` whose target `0x14a7e0af0` is ≥ boundary (**return value UNKNOWN**; used as `L = f9·(f_m+f_o+0.04)`).
+- **`bin8(f[e0+0xb8])` / `bin8(f[e1+0xb8])` and `round8(...)`** set record flag bits 0x40000, 0x10000, 0x20000, 0x80000 (which tell the visual record its orientation; exact visual consumer UNKNOWN).
+- **`node.d8` bits 8, 9, 10** alter the two link widths in `0x1423d5f50` case 8 and 0x1423d5830 floor.
+- **slot** (0..6) sets high nibble `slot<<28` of the record flag and chooses max straight length / flags in `0x1423d5f50`.
+- **tile-set indices `t0 = i[e0+0xb0]`, `t1 = i[e1+0xb0]`** decide whether a **`_transition`** piece is spawned at the midpoint and where the chain switches tile-set index (half-length ±0.5).
+- **edge flags** `b[e+0xc8]` chooses which edge is "main" (its tileset is used first); `edge.d8` bit11 disables the switch; **`N.d8` bit5** disables the transition piece; **`G+0x30` bits 2 and 6** gate transition/record tracking.
+
+#### B4.2 Emission `0x1423d49f0(N)` (3641 B, 0x1423d4295 call from case 8)
+Requires `q[N+0xc8] != 0` and `n == 2`, else return (`0x1423d4a60`, `0x1423d4a91 0F 85 35 0D 00 00`).
+
+**Main/other edge pick** (`0x1423d4a97..0x1423d4ad2`):
+```
+e0 = L[0]; e1 = L[1]
+bl = 0 if (N == q[e0] or N == q[e0+8]) and b[e0+0xc8] == 0 else 1
+m = (bl == 0) ? e0 : e1        # main edge
+o = (bl == 0) ? e1 : e0        # other edge
+```
+**Widths and start/end points** (`0x1423d4af4..0x1423d4cd5`):
+```
+for each edge x in {m,o}:
+    O_x = other endpoint node of x (≠N)
+    len_x = sqrt((x[O_x].x−x[N].x)^2 + (y)^2 + (z)^2)       # 3D in kind 8
+    u_x   = (pos(O_x) − pos(N)) / len_x   (0,0,0 if len_x == 0)
+    f_x   = 0x1423d5830(N, x, 1)          # width factor of x (B4.3)
+    P_x   = pos(N) + (f_x + 0.02) * u_x   # 0.02 at 0x146323844
+P_m = (x0,y0,z0); P_o = (x1,y1,z1)
+```
+**Angle bin, scale and total chord length** (`0x1423d4d26..0x1423d4db3`):
+```
+S = common node of m,o (normally N)
+Δ = (φ_out(o,S) − φ_out(m,S)) mod 2π; bin = bin8(Δ)
+f9 = 0x1423cf550(bin)                     # thunk -> 0x14a7e0af0 >= boundary UNKNOWN
+L  = f9 * ((f_m + 0.02) + (f_o + 0.02))   # total plain length of the chain
+```
+(If `L <= 0` the piece loop is skipped; `0x1423d5057`.)
+
+**Record at `N+0xe0`** (40 B allocated if null, `0x1423d4e66..0x1423d4f45`):
+```
+oct_main  = round8(f[m+0xb8]); oct_other = round8(f[o+0xb8])
+b_main    = bin8(f[m+0xb8]);   b_other   = bin8(f[o+0xb8])
+flag = (slot << 28)
+     | ((oct_other == 1) ? 0x20000 : 0)
+     | ((oct_main  == 1) ? 0x80000 : 0)
+     | ((b_other in {0,1,4,5}) ? 0x10000 : 0)
+     | ((b_main  in {0,1,4,5}) ? 0x40000 : 0)
+     | (switch ? 1 : 0)                 # see below
+rec+0x00 = P_m.x, +0x04 = P_m.y, +0x08 = P_m.z
+rec+0x0c = flag
+rec+0x10 = P_o.x, +0x14 = P_o.y, +0x18 = P_o.z
+rec+0x1c = 1.0  (later overwritten to L / s_total)
+rec+0x20/+0x24 = 0xFFFFFF if newly allocated
+```
+Then `0x1425f3330(rec)` if newly allocated (thunk → `0x14af3a5c0` ≥ boundary, UNKNOWN) or `0x1425f3380(globals, rec)` (`0x1423d4f5a`; below boundary: registers `{rec.y[0], rec+0x20, rec+0x24}` in manager vector at `[G+0x68]`, sets rec+0x24 = index). `f12 = 0x1423d2110(N)` (`0x1423d4f69`; returns 1 unless kind8 && slot_flags bit0; full formula in B4.4) is stored in each straight record `+0xc`.
+
+**Tile-set switch** (`0x1423d4f78..0x1423d5032`):
+```
+t0 = i[e0+0xb0]; t1 = i[e1+0xb0]
+switch = (t0 != t1)
+      and ((slot_bit & 0x7d) != 0)
+      and (L >= 1.0)
+      and ((i[e0+0xd8] >> 11) & 1) == 0
+      and ((i[e1+0xd8] >> 11) & 1) == 0
+if switch:
+    cur  = (bl == 0) ? t0 : t1       # main edge tile-set first
+    next = (bl == 0) ? t1 : t0
+else:
+    cur = next = i[N+0xc4]
+switchPoint = L*0.5 + (cur > next ? +0.5 : -0.5)   # 0.5 at 0x146323af0
+```
+
+**Straight piece chain** (`0x1423d5038..0x1423d5441`): only if `L > 0`.
+```
+D = P_o − P_m (x,z); yaw = (atan2f(Dz, Dx) mod 2π − π/2) mod 2π   # 0x140526cd0, 0x1451e0328
+s = 0; switched = false; curTile = cur
+while s < L:
+    ratio = s / L
+    pos   = (1−ratio)*P_m + ratio*P_o (x,y,z)
+    if switch and not switched and s >= switchPoint − 0.1:
+        curTile = next; switched = true
+    rem = (switch and not switched) ? (switchPoint − s) : (L − s)
+    fitFlag = (rem > 0) or (s == 0)
+    (cfgElem, f18) = 0x1423d6690(store, slot, curTile, suffix=0, maxLen=rem,
+                                  arg6=fitFlag, arg7=0, arg8=0, arg9=0)
+    if f18 <= 0: break
+    obj = 0x142486e10(store, slot, curTile, 0, transform(pos,yaw), f18)  # resolves straight cfg by length, spawns
+    if obj == 0: throw (0x1403882f0) and return
+    if (i[G+0x30] >> 6) & 1:
+        obj+0xfc |= 0x40000000; 0x1424adb10(obj); obj+0x118 |= 1; obj+0xa0 = store
+        push obj to N+0x48
+        rec (40 B): +0x00 = q[N+0xe0]; +0x08 = f18; +0x0c = f12; +0x10 = int(s/0.01);
+                    +0x14 = 1.0; +0x18 = curTile; +0x1c = 0; +0x20 = 0; +0x24 = slot
+        push rec to N+0x60; pair {obj, rec} to N+0x78 (0x1424395a0)
+    s += f18
+rec(N+0xe0)+0x1c = L / s_total       # 0x1423d5423 vdivss; call 0x1425f3380(globals, rec)
+```
+`yaw` convention: `atan2f(dz,dx)` is angle from +x toward +z; yaw = that − π/2; quaternion `(x=0, y=−sin(yaw/2), z=0, w=cos(yaw/2))` (helpers `0x14076e070` cos / `0x14076e2d0` sin, same as `0x1423d5b90`).
+
+**Length-fit helper `0x1423d6690(store, slot, tileset, suffix, maxLen, arg6, arg7, arg8, arg9)`** (used by kind 8 suffix 0, post filler, 0x1423d4700, edge emitter):
+```
+V = entry(slot,tileset)+0x20 + suffix*24      # vector of 16-B {cfg, float length}, sorted ascending
+if vector empty -> return (0, 0)
+scan elements from last (longest) to first:
+    if maxLen >= elem.length: select it and stop
+if none selected:
+    if vector is empty -> return (0,0)
+    if maxLen > 0.5*first.length or arg6 != 0: pick second element
+    else return (0,0)
+if arg7 != 0 and picked has a next neighbour:
+    if maxLen/picked.length > next.length/maxLen: pick next
+return (cfgElem, picked.length)
+```
+(For all kind-8 calls arg7=0, arg8=arg9=0, so it is "longest loaded straight piece with length ≤ maxLen; if none, second element when maxLen > half the shortest or fitFlag, else none".)
+
+**`_transition` piece at the midpoint** (`0x1423d5446..0x1423d57cc`): spawned only if **all**:
+- `(node.d8 & 0x20) == 0` (bit5 clear);
+- `slot_mask` (slot != 1);
+- `switch == true`;
+- `(i[G+0x30] & 0x4) != 0` (global bit2 set).
+Then:
+```
+mid  = (P_m + P_o) * 0.5
+yaw  = (atan2f(Dz,Dx) mod 2π − π/2) mod 2π
+tile = min(t0, t1)
+obj  = 0x142486e10(store, slot, tile, suffix=23, transform(mid,yaw), requestedLen=1.0)
+if obj != 0:
+    0x1422abcb0(obj, 0x40000000); obj+0xa0 = store; push obj to N+0x48
+    rec: +0x00 = q[N+0xe0]; +0x08 = 1.0; +0x10 = int(v/0.01)
+         where v = (cur < next ? switchS : L − switchS)      # switchS = s when switched was set
+         +0x18 = min(t0,t1); +0x1c = 23; +0x20 = (cur > next ? 0x49 : 0x48); +0x24 = slot
+    push rec to N+0x60; pair {obj, rec} to N+0x78
+```
+So the alternatives in kind 8 are exactly: **chord chain of `_straight` pieces** always (if L>0 and straight cfgs exist), **one `_transition` at midpoint** only under the four conditions above; plus the **node record at `N+0xe0`** and its flag word and two **suffix-27 width requests** at `N+0x30` from `0x1423d5f50` case 8.
+
+#### B4.3 Width factor `0x1423d5830(N, edge, arg3)` (656 B; used by kind 8 for `f_m/f_o` and elsewhere)
+```
+side = chosen list side of N (0 primary +0x00, 1 secondary +0x18)
+if b[edge+0xcc] != side: return 0.0
+if kind == 0: return 0.0
+if kind in {8,9}:
+    idx = position of edge in N's list for side; if not found/out of range or
+          list count != request count ((N+0x38−N+0x30)/12): return 0.0
+    prev = (idx == 0 ? count : idx) − 1
+    v4 = max( f[N+0x30 + prev*12 + 4], f[N+0x30 + idx*12] )     # kind 8: prev.b and own.a
+    # kind 8 skips the slot_flags&8 ceil block (0x1423d59e1 jumps to 0x1423d5a5f)
+else:
+    if requests empty: return 0.0
+    v4 = f[N+0x30]                                            # first request width
+    if arg3 != 0 and (slot_flags & 8) != 0:
+        t = (round8(f[edge+0xb8]) == 1) ? 1.41421354 : 1.0
+        v4 = ceil(v4 / t) * t
+if (node.d8 >> 10) & 1:
+    floorv = (round8(f[edge+0xb8]) == 1) ? 0.353553385 : 0.5
+    v4 = max(floorv, v4)
+return v4
+```
+(For kind 8 with the two requests `{L0,L1}` and `{L1,L0}` from B4.4, this returns `L_i`: for idx 0 `max(R1.b=L0, R0.a=L0)=L0`; for idx 1 `max(R0.b=L1, R1.a=L1)=L1`.)
+
+#### B4.4 Kind-8 width requests built by `0x1423d5f50` case 8 (`0x1423d603f..0x1423d6567`)
+Requires n==2, else returns. For each edge `e_i` (list order e0,e1), `O_i` = endpoint node of `e_i` other than N:
+```
+k_i = 1.0 if (i[O_i+0xd8] & 0x42) != 0 else 0.5     # checks bit1 (2) and bit6 (0x40) sequentially
+L_i = horiz_len(e_i) * k_i                          # 0x14248a390: sqrt(dx^2+dz^2)
+r4 = 0x1423d5ac0(O_i, e_i, 1); r5 = 0x1423d5ac0(O_i, e_i, 0)
+if r4 == 0 or r5 == 0: L_i = min(L_i, horiz_len(e_i) − 1.41421354)
+L_i = min(L_i, f[0x145586ba0 + slot*16 + 0])        # slot max straight length (1.5 or 1.0)
+if (slot_flags & 8) != 0:                           # slots 1,2
+    t_i = (round8(f[e_i+0xb8]) == 1) ? 1.41421354 : 1.0
+    L_i = floor(L_i / t_i) * t_i
+if (N.d8 >> 9) & 1:                                 # bit9 0x200
+    if |f[N+0xb0] − floor(f[N+0xb0])| <= 1e-6: L_i = t_i * 0.5   # x near integer tile edge
+    else: L_i = t_i
+if ((N.d8 >> 8) & 1) != 0 or min(L0,L1) <= 0.1:
+    L0 = L1 = 0.1
+push {f=L0, f=L1, byte suffix=27} to N+0x30
+push {f=L1, f=L0, byte suffix=27} to N+0x30
+```
+(two 12-byte requests; `0x1423d5f50` case 8 calls `0x1423d5830` later through kind 8 to get `L_i`; these requests are not emitted as pieces by case 9 because suffix 27 is skipped when global bit6 is set and skipped in 0x1423d3c90 case 9 always when 26/27.)
+
+#### B4.5 `f12 = 0x1423d2110(N)` (scale stored in kind-8 records)
+Returns **1.0** unless `kind == 8` and `(slot_flags & 1) != 0` (slots 1,3,5) and n==2; then with endpoints `O0,O1` of the two edges and `h = f[·+0xc0]`:
+```
+hN = f[N+0xc0]; h0 = f[O0+0xc0]; h1 = f[O1+0xc0]
+posN = (hN > 0); pos0 = (h0 > 0); pos1 = (h1 > 0)
+if posN == pos0 and posN == pos1: return posN ? 1.0 : 0.0
+pick = (posN == pos0) ? h1 : h0
+t = −hN / (pick − hN)
+w = 0x1423d5830(N, edge_sel, 1) / len(edge_sel)      # edge_sel selected by the side test (see short 0x1423d2110)
+if t >= w: return posN ? 1.0 : 0.0
+return posN ? (t/w + 1)*0.5 : (1 − t/w)*0.5
+```
+(`+0xc0` field meaning UNKNOWN; result stored record +0xc; not part of kind selection.)
+
+---
+
+### B5. Kind 9 and kind 10, post-steps, simplified mode
+
+**Kind 9 requests (`0x1423d5f50` case 9 → `0x1423d2ad0(N, linkIndex)` per link)**: `0x1423d5f50` resets `N+0x30` vector length to n and for each link calls `0x1423d2ad0`. `0x1423d2ad0` starts with request suffix 26 (`b[req+8]=26`), builds up to ~9 candidate sub-pieces per link through the **protected** target `0x14a7e72f0` (called via thunk `0x1423d2960`; arguments are piece ids/widths/masks; target ≥ `0x1478ed000` **UNKNOWN, not read**). At the end (`0x1423d37bf`): if request suffix is still 26:
+```
+if bin(r4) == 1 and predicate_ok: suffix = 14
+else: suffix = b[0x145586c10 + bin(r4)]   # or 0x145586c0f in the other branch
+set b[req+8]=suffix; w[req+0xa]=0x0101; f[req+0]=f[req+4]=f[0x145586c20+suffix*4]
+```
+Emission `0x1423d3c90` case 9: iterates `N+0x30` requests; if `(i[G+0x30] >> 6) & 1` and suffix ∈ {26,27} skip; picks edge = `req.flag9 != 0 ? L[(i+1) mod n] : L[i]`; calls `0x1423d5b90(N, req.suffix, edge, 0,1,1, req.flag9!=0 ? 2 : 0)`. Then if `(i[G+0x30] >> 5) & 1` calls `0x1423d4700(N,i)` for each request.
+**`0x1423d4700` half-straight fillers** (correction to job 201): emits suffix **1 `_half_straight_outer.cfg` or 2 `_half_straight_inner.cfg`** (not 16/20): suffix 2 when edge predicate (choose `0x1423cf980` if N is q[edge] else `0x1423cf920`) is true, else suffix 1; length-fit via `0x1423d6690(suffix 1/2, maxLen = min(max(prev,own widths), len − width))`; call `0x1423d5b90(N, suffix(1/2), edge, f14, min(f13,len), f5, flags)` where flags = `((round8(f[edge+0xb8])==1 && suffix==2) ? 20 : 16)` and `|0x20` when `v9>v12` (flags values 16/20 or 48/52).
+
+**Kind 10**: emitter case 10 calls `0x1423d0630(N)` → one `_1x1.cfg` (suffix 22) at node pos, one record at `N+0xe0` (unless store null -> skip), calls `0x1425f3380`/thunk; **no writer of b[N+0xd1]=10 found below boundary** (producer writes 0..9; no immediate byte write to +0xd1 for 10; field search only found unrelated structs) → **UNKNOWN** (possibly ≥ boundary or dead case).
+
+**Simplified-mode branch at start of `0x1423d3c90`** (`0x1423d3cf8..0x1423d3d50`): if `b[entry(N+0xc4)+0x2c0] != 0` and `kind != 6`: for each edge `e` call `0x1423d5b90(N, 10 `_corner_360`, e, 0, 0.5, 0.5, 0)` and jump to return path `0x1423d46a9` (no normal piece, no post-state calls). For kind 6 it continues to normal switch.
+
+**Post-step for slots 1 and 2** (`0x1423d43c6..0x1423d460b`): after switch (all kinds except 0 and simplified branch), if `(slot_flags & 8) != 0` and `kind != 8`: for each edge (while `G+0x30` bit5 set): `f13=0x1423d5830(N,e,1)`, `f14=0x1423d5830(N,e,0)`; if `f14 < f13 − 1e−6` and `f14 < len(e) − 1e−6`: `f16 = 0x1423d6690(store, slot, i[N+0xc4], suffix 0, min(f13−f14, len(e)−f14), 0,0,0,0)`; if f16>0 call `0x1423d5b90(N, 0 `_straight`, e, f14, min(f13,len(e)), f16, 0)`.
+**Post-state calls** (all cases except 0/simplified): `0x1423d1da0(N, (N.ea ? 0x20000000:0)|i[N+0xd4], -1, i[N+0xdc], 0)`, `0x1423d1d20(N, i[N+0xd8])`, `0x1423d1f80(N)`, `0x1423d0900(N)`.
+
+---
+
+### Address / byte table (what code does · viewer today · finds again)
+
+Viewer today (read-only check): `rust/app/src/desk/` has **no street code** (0 hits for street/Street; `plot.rs` lays building modules only); `rust/files/src/elements_117.rs:53,108` reads only `MeshGraphStyle/AdditionalConfigs` (gates); `rust/files/src/way_times.rs` reads `Street/LogicisticSpeedFactor`; `rust/files/src/material.rs:227,269` names the `model_street.fx` pass; `rust/files/src/quay_1800.rs` and `street_units.rs` are 1800-only. No 117 mesh-graph node/edge reader, no tileset loader, no kind/selection/request/emitter in Rust → every row: **not used today**.
+
+| Address · bytes/key | What code does in the engine | Viewer today | Finds again |
+|---|---|---|---|
+| `0x142488460` (2105 B; calls `0x1423cfcd0`, `0x1423d5f50`, `0x1423d3b70`, `0x1423d3c90`, `0x1423d38e0`, `0x142488ee0`) | per-frame mesh-graph visual rebuild: merges/dedups node edges, loads missing tilesets, runs kind+requests per node (`0x1424886a9`/`6b1`), then clears old object lists and emits pieces per node (`0x14248870f`); caller `0x1422cb894` in `0x1422cb690` | not used | callers `0x1422cb894`; strings `"{}/*.cfg"` `0x145589530` |
+| `0x1423cfcd0` (2270 B; `0x1423cfd07 44 8B 9B D8 00 00 00`; `0x1423cfe22 D1 E8`; `0x1423cfe30 A8 01`; `0x1423cff75 41 83 FC 02`; `0x1423cff7f 41 F6 C0 10`; `0x1423cff89 48 8B 05 60 F6 09 05`; `0x1423cff90 F6 40 30 01`; `0x1423d0545 48 81 C3 D1 00 00 00`; `0x1423d0567 88 03`) | chooses per-node kind 0..9 and node tile-set index +0xc4 from links/gaps/flags (F3); writes `b[N+0xd1]` | not used | bytes above; callers `0x1424886a9`; tables `0x145586ba0`, `0x14746f5f0` |
+| `0x1423d1a20` (768 B; reads `arg1+{0q 8q 18q 20q}`) | pair predicate for early stop `cl=1`: gap bin must be 1, then edge flag predicate or short-neighbour test | not used | call `0x1423d03bd`; bytes around `0x1423d1b97`, `0x1423d1ccd` |
+| `0x1423cf920` (86 B; `F6 81 D8 00 00 00 04`, `F7 40 30 00 80 00 00`) | edge predicate: edge.d8 bit2 and (global bit15 clear or round8(θ)==1) | not used | callers `0x1423d015d`, `0x1423d038b`, `0x1423d1ca8/c0`, `0x1423d37fd/16`, `0x1423d48c0/d9` |
+| `0x1423cf980` (86 B; `F6 81 D8 00 00 00 08`) | same with edge.d8 bit3 | not used | callers listed in `0x1423cf920` row + `0x1423d1ca1/b9` |
+| `0x1423cf9e0` (19 B) | below-boundary thunk: calls `0x14a7e35b0(arg1)` (≥ boundary, **UNKNOWN**) and returns its result; used as third predicate for kind-8 on edge1 | not used | call `0x1423d0173`; target call `0x14a7e35b0` |
+| `0x1423cf7a0` (19 B) | looks up 720-B tile-set entry `[store+slot*64+0x98] + index*720` (0 if index out of range) | not used | callers `0x1423cfcd0`, `0x1423d3c90`, `0x1423d49f0`, `0x1423d5f50`, `0x14248a830`, `0x14248cf00` |
+| `0x1423cf550` (45 B) | below-boundary thunk `f1=0x14a7e0af0(arg1)` (≥ boundary, **UNKNOWN**); return xmm0; called for kind-8 bin scale f9 | not used | calls `0x1423d4da9`, `0x14248b352`; target `0x14a7e0af0` |
+| `0x14248a790` (145 B; thresholds `0x14632388c, 0x14632398c, 0x1463239f8, 0x146323a9c, 0x146323b1c, 0x146323b94, 0x146323be0, 0x146323c44`) | maps angle `Δ/2π` to 45° bin 0..7 by the 8 threshold comparisons (F2); returns bin AL and threshold xmm0 | not used | callers in `0x1423cfcd0`, `0x1423d1a20`, `0x1423d2ad0`, `0x1423d3c90`, `0x1423d49f0`, `0x1423d5ac0` |
+| `0x14248a600` (35 B) | outward heading of edge from node: `f[e+0xb8]` if `q[e]==node` else `(f[e+0xb8]+π) mod 2π` | not used | callers `0x1423d3c90`, `0x1423d49f0` |
+| `0x14248a630` (348 B; `3.14159274`, `6.28318548`) | angle difference between two edges sharing a node, adding π when node is second endpoint; used for 2-link bin | not used | callers `0x1423d3c90`, `0x1423d5ac0` |
+| `0x14248a390` (71 B) | horizontal link length: `sqrt((x0−x1)^2+(z0−z1)^2)` between edge endpoints (no y) | not used | callers `0x1423cfcd0`, `0x1423d5f50` |
+| `0x140526cd0` (545 B) | `atan2f(y=farg1, x=farg2)` (MSVC runtime); used for chord yaw | used indirectly? no 117 street use | call sites `0x1423d50c4`, `0x1423d54ce`; many engine callers |
+| `0x1451e0328` (137 B) | `fmodf` helper (float modulo) used for π/2π wrapping | no | call sites in `0x1423d49f0`, `0x1423d5b90`, `0x1423cfcd0`, `0x14248a630` |
+| `0x14076e070` / `0x14076e2d0` (124/129 B) | cos/sin helpers; quaternion `(0,−sin(yaw/2),0,cos(yaw/2))` | no | call sites `0x1423d5c69/82`, `0x1423d517d/93`, `0x1423d557b/8e` |
+| `0x1423d5f50` (1664 B; jump table `0x1423d65a8` 10 dwords; `0x1423d5fd1 1B 11 12 13 14 15 0A 00`; `0x1423d64ca C6 45 BF 1B`; `0x1423d64e1`/`0x1423d651d` stores) | builds `N+0x30` 12-B piece requests for kinds 0..9: 0..7 one request `{a,b=scale*factor[suffix],suffix}`, 8 two suffix-27 width requests (B4.4), 9 calls `0x1423d2ad0` per link; >9 returns | not used | call `0x1424886b1`; table `0x145586c20`, `0x145586ba0` |
+| `0x1423d2ad0` (3592 B; calls `0x1423d2960` at `0x1423d2ef9`…; `0x1423d3799` reads `0x145586c0f`, `0x1423d3857` reads `0x145586c10`, `0x1423d3857/387f`) | kind 9 per-link fan builder: resets req suffix 26, calls protected `0x14a7e72f0` for sub-pieces, then sets final suffix from tables (14 or `b[bin+0x145586c10/c0f]`) and width `f[0x145586c20+suffix]` (B5) | not used | call `0x1423d6595`; tables `0x145586c0f/c10/c20` |
+| `0x1423d2960` (350 B) | below-boundary thunk: `0x14a7e72f0(arg1,arg2,farg3,farg4)` (≥ boundary, **UNKNOWN**); called ~13 times by `0x1423d2ad0` | not used | call sites `0x1423d2ef9`…`0x1423d3356`; target `0x14a7e72f0` |
+| `0x1423d3c90` (2664 B; `0x1423d3dd0 83 F8 0A`; `0x1423d3dd3 0F 87 ED 05 00 00`; jump table `0x1423d46cc` 11 dwords; `0x1423d3cf8 74 5B`; `0x1423d3d01 74 52`; `0x1423d42c7/42f0/4302/4307`) | per-node piece emitter: simplified branch (+0x2c0), switch kinds 0..10 (table A2), post straight filler for slots 1/2, post-state calls `0x1423d1da0/d1d20/d1f80/d0900`; case 0 skips post calls | not used | call `0x14248870f`; tables `0x145586ba0/c20/c0f/c10`, `0x14746f5f0` |
+| `0x1423d49f0` (3641 B; `0x1423d4a91 0F 85 35 0D 00 00`; `0x1423d4da9 E8 A2 A7 FF FF`; `0x1423d4db3`; `0x1423d4e18`; `0x1423d4f69 E8 A2 D1 FF FF`; `0x1423d4f9a 74 58`; `0x1423d527e E8 0D 14 00 00`; `0x1423d52bb E8 50 1B 0B 00`; `0x1423d567f E8 8C 17 0B 00`; `0x1423d542e`; `0x1423d5441`) | kind 8 whole: chord straight chain (suffix 0), optional `_transition` (suffix 23) at midpoint, node record `N+0xe0`, flags, tile-set switch (B4) | not used | call `0x1423d4295`; constants `0x146323844` 0.02, `0x1463238f4` 0.1, `0x146324834` −0.5, `0x146323810` 0.01, `0x1463242b8` 2π, `0x1463242f0` 8 |
+| `0x1423d2110` (588 B; reads `arg1+{0q 8q 18q 20q c0f d0b d1b}`) | stored scale f12 of records: returns 1 except kind8 && slot_flags bit0, else blend from `+0xc0` signs and `0x1423d5830`/edge length (B4.5) | not used | callers `0x1423d1efb`, `0x1423d4f69`, `0x1423d5e3f` |
+| `0x1423d6690` (391 B; constants `0x14632388c` 0.05, `0x146323af0` 0.5) | length-fit helper among loaded suffixes of one tile-set entry: longest piece with length ≤ maxLen, fallback second if maxLen > half shortest or arg6, optional next | not used | callers `0x1423d457c`, `0x1423d490a`, `0x1423d527e`, `0x14248c021` |
+| `0x1423d5830` (656 B; reads `arg1+{0q 8q 18q 20q 30q 38q d0b d1b d8i}`, `arg2+{b8f ccb}`) | width/position factor of edge from requests or slot table (B4.3); kind 8 gets `L_i` from suffix-27 requests; d8 bit10 floor | not used | callers listed in `short` (`0x1423d4490`, `0x1423d49f0`, `0x1423d5b90`, `0x1423d2110`, `0x14248a830`, `0x14248cf00`, …) |
+| `0x1423d5ac0` (207 B) | for node+edge: index of edge in node's list, then bin8(angle to previous link if arg3!=0 else next link), or 8 if not found/empty | not used | callers `0x1423d1a20`, `0x1423d2ad0`, `0x1423d5f50`, `0x14248cf00` |
+| `0x1423d5b90` (960 B; `0x1423d5d55 E8 B6 10 0B 00`; `0x1423d5c0c` etc) | spawns one piece for `(N, suffix, edge)`: `θ = φ_out(edge,N)`, `yaw=(θ−π/2) mod 2π`, quat `(0,−sin(yaw/2),0,cos(yaw/2))`, origin `N` pos; resolves cfg via `0x142486e10`; record to `N+0x60`/`N+0x78`; adds object to `N+0x48` | not used | callers `0x1423d3c90` (10 sites), `0x1423d4700` |
+| `0x1423d4700` (750 B; call `0x1423d498d E8 0E 18 00 00`) | kind-9 extra half-straight filler: emits suffix 1 `_half_straight_outer` or 2 `_half_straight_inner` with `0x1423d6690` length-fit and flags 0x10/0x14 (+0x20 when v9>v12); corrected vs job 201 | not used | call `0x1423d43b7`; flag constants 0x10/0x14 (bytes `B2 0B` etc) |
+| `0x1423d0630` (718 B; `0x1423d07e3` call suffix 22) | kind 10: spawns `_1x1.cfg` (suffix 22) at node pos, record `N+0xe0`, registers with `0x1425f3380` | not used | call `0x1423d3de8`; immediate 0x16 (22) at `0x1423d07e3` |
+| `0x1423d3b70` / `0x1423d38e0` (282/182 B) | clear old visual objects of node (`0x1423d3b70`, frees/calls `0x1424870e0`, `0x14255cf10`, `0x142557700`, clears `N+0x48/+0x60/+0x78`); `0x1423d38e0` sets frame id `N+0xec` and updates object +0x40 | not used | calls `0x142488707` / `0x14248871d` |
+| `0x1423d1da0` / `0x1423d1d20` / `0x1423d1f80` / `0x1423d0900` (280/127/398/536 B) | post-emission node state: update `N+0xd4`/`N+0xdc` flags and objects' `+0xf0`; mirror `N+0xd8` onto objects; per-slot object list update (slot2 colour/f4 etc); layer animation/sequence start (`0x1423d0900`) | not used | calls at `0x1423d464c`, `0x1423d465a`, `0x1423d4662`, `0x1423d466a` |
+| `0x142488ee0` (2467 B; `0x142488f96 44 38 28`; `0x142488f9b C6 84 24 88 01 00 00 80`; `0x1424890f5/101`; `0x14248977f 41 C6 86 CC 02 00 00 01`) | tile-set loader: lists `"{}/*.cfg"` under entry folder, allowed mask = slot bit table or 0x80 when `b[entry+0x2c0]!=0`, forced suffix 10 and 23 when +0x2c0!=0, matches file names to suffix strings `0x1472ede30`, parses straight length prefix `stoi*0.1`, loads cfgs, sorts suffix vectors, sets `+0x2cc=1` | not used | call `0x1424889da`; pattern `"{}/*.cfg"` `0x145589530`; tables `0x145588520`, `0x1455884b0` |
+| `0x142486e10` (705 B) | resolves `(store, slot, tileset, suffix, transform, requestedLen)` to one loaded cfg (suffix <3 length match within 1e-4 with hash tie-break; suffix ≥3 first element) and spawns visual via `0x1425f4300` (below boundary, target not read) | not used | callers `0x1423d0630`, `0x1423d49f0`, `0x1423d5b90`, `0x14248bc10`, `0x14248c4f0`, `0x14248c9f0` |
+| `0x1425f3380` (200 B; reads `arg1+{68q 70q 78q}`, writes `arg1+{70q}`, `arg2+{24i}`) | registers a node visual record into manager vector `[G+0x68]` (48-B entries keyed by record +0x20, index stored record+0x24); calls `0x14a929da0` (≥ boundary, UNKNOWN) on vector growth | not used | call sites `0x1423d0746`, `0x1423d4f61`, `0x1423d5441` |
+| `0x1425f3330` | below-boundary thunk to `0x14af3a5c0` (≥ boundary, UNKNOWN); called when node record `N+0xe0` is new | not used | call `0x1423d4f53`; target `0x14af3a5c0` |
+| `0x145586ba0` (112 B = 7×16 B) | slot table (max straight length, kind-8 w, scale, flags, slot_bit) — decoded in B3 | not used | used at `0x1423cfcd0`, `0x1423d5f50`, `0x1423d3c90`, `0x1423d5830`; copy `0x1455884b0` |
+| `0x145586c20` (112 B = 28 floats) | suffix width factor 0..27 (B3); 26/27 sentinel 0; index 3,7..13,23..27 = 0 | not used | used `0x1423d5f50`, `0x1423d2ad0`, `0x1423d3c90` |
+| `0x145586c0f` / `0x145586c10` (9+9 B) | bin→suffix fallback tables for kind 9 (B3/B5) | not used | read `0x1423d3799` / `0x1423d3857` in `0x1423d2ad0` |
+| `0x145588520` (26 B) | allowed-suffix mask per suffix index (`ff 41 41 00 41…7d×7 41 41`): suffix 3 never; 0xff all slots; 0x41 slots 0/6; 0x7d slots 0,2,3,4,5,6 | not used | read `0x1424890d9` in loader; bytes listed in A3 |
+| `0x1472ede30` (static 26×32 B strings; init `0x140344590`) | 26 suffix strings in order A3; read by loader at `i*32` | not used | init `0x140344590`; dtor thunks `0x140343490`? no `0x145252170`/`0x1453177e2`; `refs 0x1472ede30` |
+| `0x1472ed380` (init `0x140343490`, 9 names `Straight…Corner315`) | 9-entry `std::string` name table; only init/dtors reference it — not indexed by kind in any read found | not used | `refs 0x1472ed380` = 3 refs (init + 2 dtors) |
+| `0x1423d46cc` (11 dwords) | jump table of `0x1423d3c90`: `0x1423d466f, 0x1423d3ed6, 0x1423d3f2b, 0x1423d3f80, 0x1423d40ed, 0x1423d4120, 0x1423d3df2, 0x1423d4238, 0x1423d4292, 0x1423d429f, 0x1423d3de5` (cases 0..10) | not used | bytes at `0x1423d46cc` |
+| `0x1423d65a8` (10 dwords) | jump table of `0x1423d5f50`: 8×`0x1423d5fc3` (cases 0..7), `0x1423d603f` (8), `0x1423d656e` (9) | not used | bytes at `0x1423d65a8` |
+| `0x14746f5f0` (global ptr; `+0x30` flags `0x1/0x4/0x20/0x40/0x8000` etc) | mesh-graph manager/global whose `+0x30` bits gate kind8, transition, fillers, predicate; `0x14746f0c8+0x3c0` gates rebuild at `0x142488479` | not used; viewer must read at runtime if built | instructions `0x1423cf937`, `0x1423cff89`, `0x1423d442a0`, `0x1423d52d0`, `0x1423d5482`, `0x142488479` |
+| constants `0x14632388c…0x146323c44` (8 floats 0.05..0.925), `0x146323af0 0.5`, `0x146324188 π`, `0x1463242b8 2π`, `0x1463242f0 8`, `0x146323d9c 1.41421354`, `0x146323844 0.02`, `0x1463238f4 0.1`, `0x146323810 0.01`, `0x146323764 1e−6`, `0x146324834 −0.5`, `0x146323a50 0.353553385`, `0x146323ba8 0.70710677`, `0x146323cb0 1.0` | numeric constants of F1–F3, B4, B5, as named in the formulas | not used | read at addresses in `short`/`bytes`; each row's formula names its constant |
+| protected targets ≥ `0x1478ed000` (NOT read): `0x14a7e0af0` (via `0x1423cf550`), `0x14a7e35b0` (via `0x1423cf9e0`), `0x14a7e72f0` (via `0x1423d2960`), `0x1482ef4b0` (file listing in loader), `0x148221270`, `0x148304ba0`, `0x14e0242b0`, `0x14a28af60`, `0x14af3a5c0` (via `0x1425f3330`), `0x14a929da0` (vector growth in `0x1425f3380`) | targets at or above the 117 boundary; **UNKNOWN**, not read; call sites listed above | must not be used | call sites in the rows above; mark UNKNOWN |
+
+---
+
+### Shipped checks (Anno 117 installed files, `117 about`/`117 files` today)
+
+- `117 about Street`: **66 Street assets**; `Street` property 46 elements; `117 about MeshGraphStyle`: **90 elements** in `assets.xml` (assets: MilitaryWall 31, Street 22, Hedge 17, Canal 4, AqueductConnector 3, RecruitmentBuilding 3, nothing 2, AqueductDistributor 2, +4 others). `117 about TileSetCfgFolder`: **92 elements**. `117 about WedgeConfig`: **26 elements** (22 Street assets). (Job 201 wrote 87 MeshGraphStyle; today's `about` says 90 — marked below.)
+- Extracted `data/base/graphics/celtic/infrastructure/street_02/tileset`: **40 `.cfg`** files; all 26 suffix names exist except **`_o.cfg` missing** (so `has_o` false for asset 23996/24357 and kind 2 `_o` cannot be chosen there → those 135° nodes fall to kind 8 or kind 9/0); includes `street_1x1.cfg`, `street_c.cfg`, `street_t/x/y.cfg`, `street_building_connector.cfg`, `street_transition.cfg`, `street_transition_corner.cfg`, 3 `_straight_decal.cfg` (mask 0 never loaded), 4 straight lengths (02/05/10/40) + 6 half-straight outer / 5 inner, corner_45..360 + 45_short/medium/long_inner + 90_inner + 45_to_90/360; extra **`street_preview.cfg`** (not in suffix table, ignored by loader).
+- Extracted `data/base/graphics/roman/infrastructure/quay_street_01/tileset`: **34 `.cfg`**; missing suffixes **3 `_straight_decal`, 18 `_o`, 22 `_1x1`, 23 `_transition`, 24 `_transition_corner`, 25 `_building_connector`**; extra `street_10_straight_ext.cfg` and `street_preview.cfg` (not in suffix table). `quay_street_01/wedges`: 4 cfgs; frame folders `quay_street_01/02/03` exist.
+- Loader's 26 suffix strings match these file endings exactly (`street_05_half_straight_inner.cfg` etc.); straight suffixes parse the 2 digits before suffix ×0.1 tile (0x142489409 `0.100000001`).
+
+---
+
+### Old-doc corrections (cards read again today 2026-12-30; do NOT edit old files)
+
+1. **Job 201 F3 (lines 4043–4074) — WRONG/incomplete** in these places:
+   - The head of `0x1423cfcd0` first has a hard early-out **`if (node.d8 & 0x02) or (node.d8 & 0x40) → kind 0`** (`0x1423cfe22..40`), after computing node+0xc4; this was omitted.
+   - Special branch condition is `n==2 && (node.d8 & 0x10)==0 && (i[G+0x30]&1)!=0` (`0x1423cff75..94`), not only n==2 & global bit 0. `bin==7` in this branch → **kind 0 directly** (`0x1423d007f` → `0x1423d055e`), not fallback; and the three bin/slot flag tests (`(slot_flags&2)&&bin∈{1,5}`, `(slot_flags&4)&&bin==3`, `has_o&&bin∈{2,4}`) jump **to MAIN**, not to kind 8. Kind 8 is selected when `(slot_bit&0x41)==0` (slots 1..5) after those tests, or for slots 0/6 only when `NOT(v38 OR v11 OR r10 OR loaded)`; exact length tests are `w > 0.5*len(e0/e1)` with `w=slot+4` (1.0 slot0, 0 others), horizontal lengths via `0x14248a390`, predicates P4/P8/R9e0 and `entry+0x2c0`.
+   - Main loop counts c1/c2/c3 before checking early-stop predicates; `cl=1` stops the **next** iteration; special branch goes through `0x1423d01fa` which resets counters. Straight kind7 and n==1 kind6 are checked before `cl`; kinds 1/2/3/5/4 after `cl==0`.
+   - F3's `has_o` is correct; `slot_bit&0x7d` for slot_mask (false only slot1) correct; fallback slots 0/6 → 9 else 0 correct.
+2. **Job 201 F4 (lines 4076–4096)**:
+   - Kind 8 row **WRONG**: `0x1423d49f0` does **not** build `_corner_45..315` pieces; it builds a chain of suffix 0 `_straight` pieces along the chord between `P_m`/`P_o`, plus suffix 23 `_transition` at midpoint under the four conditions (B4.2), plus node record `N+0xe0` and suffix-27 width requests. No call to `0x1423d5b90` inside `0x1423d49f0`.
+   - Kind 9 `0x1423d4700` row **WRONG**: emits suffix **1 `_half_straight_outer` / 2 `_half_straight_inner`** (not 16/20), with flags 0x10/0x14 or 0x30/0x34.
+   - Kind 1/2 edge choice: `_c` edge = e0 if gap bin==1 else e1; `_o` edge = e0 if gap bin==2 else e1. Kind 3 `_t` edge = first cyclic pair's first edge with gap bin==3 else e0. Kind 5 `_y` edge = edge before first pair with gap bin==1 else e0. Kind 6 width args `a=0.5` only if entry+0x2c0≠0 && N.d8 bit10; kind 7 two straights; kind 10 suffix 22 confirmed but no writer.
+   - `0x1423d2ad0` suffix selection tables `0x145586c0f/c10` confirmed bytes/alignment; protected `0x14a7e72f0` calls are the fan sub-piece builder (≥ boundary UNKNOWN); final suffix only when request still 26; 26/27 skipped at emission.
+3. **Job 201 address table / F8 (lines 4155–4218)**:
+   - `0x1423d49f0` row **WRONG** ("corner-general … plus transition"); corrected in B4.
+   - `0x1423d4700` row **WRONG** ("emits suffix 16 or 20 with flags"); corrected in B5.
+   - `+0x2c0` is not the "loading flag": loader reads it at `0x142488f96`; when non-zero allowed mask becomes **0x80** (only suffix 0, plus forced 10 and 23), `0x1423cfcd0` skips such entries for node+0xc4, kind-8 selection treats it as `loaded=1` (suppresses kind8), and `0x1423d3c90` emits `_corner_360` once per link (unless kind 6). Its **writer is UNKNOWN** (not found below boundary). Loaded flag is `+0x2cc` (set 1 at `0x14248977f`). Job 201's F8 "sets/clears +0x2c0 during load" is **WRONG**.
+   - Slot table `0x145586ba0` row values confirmed exactly (see B3); F2 bins/thresholds confirmed; F5 turn formula confirmed by re-reading `0x1423d5b90` (yaw=(φ_out−π/2) mod 2π; quat (0,−sin(yaw/2),0,cos(yaw/2)); origin node pos).
+   - Shipped count: job 201 wrote **87 MeshGraphStyle**; today `117 about MeshGraphStyle` reports **90** elements in `assets.xml` (difference not resolved here; mark WRONG/differs).
+4. **Job 169 marks (lines 2783–2840)**: confirmed still: six mesh-graph tools, 26 suffix strings, 1800 `DecalMapping`/8-neighbour table is NOT a 117 rule; "TLS blocks" remains WRONG (static `0x1472ede30`); "pieces not decoded" superseded by job 201/218A. The three lines in job 169's checks block are consistent with today's reading.
+5. **Job 207 card (lines 3929–3985)**: confirmed its demolish/move notes and its statement that street/neighbour refresh is UNKNOWN there; 218A does not contradict it (the mesh-graph rebuild `0x142488460` is a per-frame visual rebuild, not a destroy-time neighbour rule).
+6. **Job 201 checks card (lines 3992–3995)** "which piece a node gets (straight, end, _c, _o, _t, _y, _x)" — confirmed for those branches but **incomplete**, and "kind 8 not decoded whole" is now answered below boundary (B4), except the protected calls.
+
+---
+
+### UNKNOWN / not checked
+
+- Writer of kind **10** (`b[node+0xd1]=10`): not found below `0x1478ed000` (producer writes 0..9; no immediate write of 10 to `+0xd1` in pattern search; may be ≥ boundary or dead case). Case 10's emitter `0x1423d0630` is read below boundary.
+- Exact return values/semantics of protected targets ≥ `0x1478ed000`: `0x14a7e0af0` (f9 scale), `0x14a7e35b0` (predicate for edge1 in kind8), `0x14a7e72f0` (kind9 fan builder), `0x1482ef4b0` (file listing), `0x148221270`, `0x148304ba0`, `0x14e0242b0`, `0x14a28af60`, `0x14af3a5c0`, `0x14a929da0`. Marked UNKNOWN; not read.
+- Meaning of node/edge fields `+0xc0`, `+0xc8` (kind8 main-edge selection), `+0xcc` list side, `+0xd4/+0xd8/+0xdc` flags beyond their tested bits; writer/semantic of `+0x2c0`; mapping of slot 0..6 to `MeshGraphType` (INFERRED only from allowed masks; slot 6 unnamed); writer of node `+0xd0` and `+0xd8` bits; global `+0x30` bit meanings beyond gating; `0x1472ed380` 9-name table's link to kinds (not referenced by code).
+- `0x1423d2ad0`'s sub-piece arguments passed to protected `0x14a7e72f0` not interpreted (only final suffix fallback and request reset read); `0x1423d5830` side-list selection details when both vectors non-empty not fully decoded; `0x1423d1f80`/`0x1423d1da0`/`0x1423d0900` full visual/sequence consumers not read whole (they do not choose pieces).
+- Shipped-count difference 87 (job 201) vs 90 (today's `117 about MeshGraphStyle`) not resolved; no runtime run, no viewer check.
+
+*Scratch files: `job218a` only; extracted street_02/quay_street_01 `.cfg` copies deleted before finishing; this answer kept at `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job218a\answer.md`.*
+
+---
+
+### Job 218B — Anno 117: how a street piece is turned, which shipped file names its model, and what a diagonal street does (2026-12-30, installed `Anno117.exe` build 390 below `0x1478ed000` raw `about`/`short`/`code`/`bytes`/`global`/`field`/`writers`/`refs`/`text` + shipped `assets.xml` and street `.cfg` files; static only, nothing runtime-run; 117 only) — PROVEN unless marked
+
+Target file: `docs/anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md`, under `## Job 218`.
+This piece is letters **(c) and (d)** of Job 218 plus shipped model naming and viewer: the turn/orientation of every kind, the shipped file/cfg that names its model, what a diagonal street does, and a cross-check table. The full neighbour-kind list and kind 8's selection branch are shared with 218A; what is proven here about them is marked and dated.
+
+**Short answer.**
+- **One turn formula for every piece placed by edge** (`0x1423d5b90`, below boundary): a piece is anchored at its node's position `(x,y,z) = (f[N+0xb0], f[N+0xb4], f[N+0xb8])`, turned by
+  `φ_out(e,N) = (f[e+0xb8] + (q[e]==N ? 0 : π)) mod 2π`; `yaw = (φ_out − π/2) mod 2π`; `quat = (x=0, y=−sin(yaw/2), z=0, w=cos(yaw/2))`.
+  The emitter `0x1423d3c90` chooses **which edge** feeds that formula for each piece kind (table below). Kind 8 bends do not use `0x1423d5b90`: `0x1423d49f0` places straight pieces along the **chord** between two anchor points, yaw = chord direction − π/2. Kind 10 (`_1x1`) is placed at the node position with identity rotation.
+- **Which file names the model:** `Street` asset → `MeshGraphStyle/PerSkinConfig[i].TileSetCfgFolder` (reader `0x1426f1c60`, `0x1426f2540`) → runtime tile-set entry (720 B, folder string at `+0`) → `0x142488ee0` globs `"{folder}/*.cfg"`, matches each file name end against the 26 static suffixes (`0x1472ede30`, init `0x140344590`), parses a 2-digit length before suffixes 0..3 (`×0.1` tiles), loads the cfg (`0x142557d40`), builds 26 suffix vectors at `entry+0x20+i*24` sorted by length → `0x1423d5b90` / `0x1423d49f0` / `0x1423d0630` call `0x142486e10`, which picks the cfg (suffix ≥3: first entry; suffix 0..2: length match within 1e-4 of requested length, hash tie-break) and spawns `0x1425f4300` with that cfg. The cfg's `<FileName>` names the model (`.rdm`, or `.fbx` for `street_corner_360.cfg`; the two `_transition*.cfg` are empty marker cfgs with no model). Straight cfgs are length-prefixed in tiles (`street_05_straight.cfg` = 0.5 tile, spans `z 0..0.506`; `street_40_straight.cfg` = 4.0 tiles, spans `z 0..4.006`).
+- **Diagonal street:** a heading is "diagonal" when its octant index is odd: `parity = int((heading/2π)·8 + 0.5) mod 2` (1 = 45°/135°/225°/315°, 0 = 0°/90°/180°/270°). There is **no diagonal tileset cfg** and no `_diagonal` suffix: diagonal streets reuse the same cfgs turned by the heading (straight diagonal = kind 7 → two `_straight` half pieces turned 45°; perpendicular diagonal corner = kind 1 `_c` turned 45°; end = kind 6 `_corner_360`; 45°/135°/225°/315° bends between an axis-aligned edge and a diagonal edge = kind 8 `0x1423d49f0` when global `[q[0x14746f5f0]+0x30] & 1`, else kind 9 fan). Diagonal length arithmetic rounds/quantizes with `√2 = 1.41421354` (`0x146323d9c`): `0x1423d5f50` floors the free straight length in steps of √2 per diagonal edge; `0x1423d5830` rounds up to a multiple of √2; door wedges have separate `street_wedges_single_diagonal[_flipped].cfg` decal paths, chosen by the same selector as straight wedges.
+- **Kind count checked in exe:** the emitter `0x1423d3c90` switch has **11 cases 0..10** (rejects `> 10` at `0x1423d3dd0 83 F8 0A`/`0x1423d3dd3 0F 87 ED 05 00 00`; jump table `0x1423d46cc` 11 dwords; kind 10 = `0x1423d0630` emits `_1x1.cfg`); the producer `0x1423cfcd0` writes only **10 values 0..9** (`0x1423d0567 88 03`; `mov al,8/7/6/1/2/3/5/4/9`, `xor al,al`; no path writes ≥10); the request builder `0x1423d5f50` handles only 0..9 (`>u 9` return; jump table `0x1423d65a8` 10 dwords). **No writer of kind 10 was found below `0x1478ed000` (UNKNOWN);** see "Job 218" 218A. The 9-name table at init `0x140343490` → `0x1472ed380` (Straight, CornerGeneral, Corner45..315) is a **different, 9-entry enum** only referenced by its init and two dtor thunks; it is not the `node+0xd1` kind set.
+
+---
+
+#### F1. Heading, piece yaw, quaternion and origin (`0x1423d5b90`, below boundary; all variants)
+
+Inputs: node `N` (`rcx`), suffix index `suffix` (`dl`), edge `e` (`r8`), float `farg4 = xmm3`, three stack floats `a = [rsp+0x20]`, `b = [rsp+0x28]`, byte flag `f = [rsp+0x30]` (the caller's stack order in `0x1423d3c90`; see F3).
+- Edge record `e`: `q[e]`, `q[e+8]` = its two endpoint node pointers; `f[e+0xb8]` = heading in radians in the XZ plane (`0x1423d5c0c vmovss xmm0,[r8+0B8h]`); `q[e+0x90]` = record id copied to the visual record.
+- If `q[e] != N`: `θ = mod(f[e+0xb8] + π, 2π)` (`0x1423d5c22 vaddss 3.14159274`; `0x1423d5c2e call 0x1451e0328` = fmodf); else `θ = f[e+0xb8]`.
+- `yaw = mod(θ − π/2, 2π)` (`0x1423d5c33 vsubss 1.57079637`; `0x1423d5c3f call fmodf`); if `yaw < 0` add `2π`, and if that equals `2π` set 0. Range `[0, 2π)`.
+- `cy = cos(yaw · 0.5)` (`0x14076e070` at `0x1423d5c69`, saved to w); `sy = sin(−yaw · 0.5)` (`0x14076e2d0` at `0x1423d5c82`, before that `xmm8 = yaw xor −0` = −yaw; saved to y). Normalisation is by `1/sqrt(1) = 1`.
+- `quat = (x=0, y=−sin(yaw/2), z=0, w=cos(yaw/2))` stored at `[rbp−75h..rbp−68h]` (`0x1423d5cc8..0x1423d5ce6`; x = 1·0·sy, y = 1·sy, z = 1·0·sy, w = cy). This rotation maps the model's local +Z to `(cos θ, 0, sin θ)` in XZ.
+- Origin = node position `(f[N+0xb0], f[N+0xb4], f[N+0xb8])` (`0x1423d5ceb..0x1423d5cff`), copied into transform record at `[rsp+40h]`; transform flag dword at `+0xbc` gets `| 0x20` (`0x1423d5d02..0x1423d5d0b`), layer/flags from `i[N+0xd4]` (`0x1423d5d0e..0x1423d5d14`).
+- Spawn: `0x1423d5d55 call 0x142486e10(store=q[q[N+0xc8]+0x80], slot=b[N+0xd0], tileset=i[N+0xc4], suffix=u8(dl), &transform, requestedLen=b)`; if 0 return.
+- Spawned object: `+0xb8` gets 32 B from transform (position + first quat half), `+0xd8` 32 B (quaternion), `+0xf8=0`, `+0x118 |= 1`, `+0xfc |= 0x40000000`, `+0xa0 = N+0xc8`; object appended at `N+0x48` vector (`0x1403f38e0`). A 40-byte record is appended at `N+0x60`/`N+0x78` (`0x1423d5de2..0x1423d5f11`): `+0x1c = suffix`, `+8 = b` (requestedLen), `+0x14 = abs(a − farg4)/b`, `+0x10 = int(farg4/0.01)`, `+0xc = 0x1423d2110(N)` (a 0..1 bend factor, see F6), `+0x18 = i[N+0xc4]`, `+0x24 = b[N+0xd0]`, `+0x20 = (node position == other endpoint position ? 0x49 : 0x48) | f`, `qword[id] = q[e+0x90]`.
+- Units: position in tiles; angles radians. `π/2 = 0x146323e10`, `π = 0x146324188`, `2π = 0x1463242b8`, `0.5 = 0x146323af0`, `0.01 = 0x146323810`.
+
+**Why `φ_out` and the edge choice matter:** a corner/junction cfg is authored once (e.g. `street_c.cfg` spans x 0..0.5, z −0.013..0.506; `street_corner_45.cfg` spans x 0..1.0, z 0..1.414; `street_corner_360.cfg` spans x ±0.707, z −0.5..0.006; `street_40_straight.cfg` spans x ±0.707, z 0..4.006) and is only rotated (never mirrored or swapped) to align one arm with the chosen edge. Which arm is canonical is fixed by the edge the emitter passes (F3).
+
+#### F2. Angle sector bins and diagonal parity (confirmed in today's exe)
+
+`0x14248a790(Δ)` (below boundary; `Δ` in radians, result in radians×2π units): `x = Δ / 2π` (`2π = 0x1463242b8`; thresholds at `0x14632388c, 0x14632398c, 0x1463239f8, 0x146323a9c, 0x146323b1c, 0x146323b94, 0x146323be0, 0x146323c44`):
+```
+x <= 0.0500000007  -> bin 7   (~0° / 360°)
+x <= 0.174999997   -> bin 0   (~45°)
+x <= 0.300000012   -> bin 1   (~90°)
+x <= 0.425000012   -> bin 2   (~135°)
+x <= 0.550000012   -> bin 3   (~180°)
+x <= 0.675000000   -> bin 4   (~225°)
+x <= 0.800000012   -> bin 5   (~270°)
+x <= 0.925000012   -> bin 6   (~315°)
+else               -> bin 7
+```
+Returned in `al`; `xmm0` also gets the threshold float. Range 0..7.
+
+**Diagonal parity** (`0x1423d5f50` at `0x1423d63b0..0x1423d6430`, `0x1423d5830` at `0x1423d5a00..0x1423d5a5b`, `0x1423d49f0` at `0x1423d4e0c..0x1423d4e59`):
+```
+oct = int((heading / 2π) · 8 + 0.5) mod 2      # signed int trunc; mod 2 identity (& 0x80000001 fixup)
+diag = (oct == 1)                              # 1 for 45°,135°,225°,315°; 0 for 0°,90°,180°,270°
+step = diag ? 1.41421354 : 1.0                 # 0x146323d9c, 0x146323cb0
+```
+`0x1423d5830` uses `step` only when `b[slot·16+0x145586bac] & 8` (slots 1 and 2 by table F4).
+
+#### F3. Which edge each kind feeds to F1, and with which lengths (`0x1423d3c90`, below boundary)
+
+Node's edge pointers are in the vector at `N+0x00` if non-empty, else `N+0x18`; `n = (end−start)/8`. For each call to `0x1423d5b90(N, suffix, edge, farg4, a, b, f)` the **turn** comes from `edge` by F1; the three float/byte args become record fields `+0x10 = int(farg4/0.01)`, `+8 = b` (requestedLen), `+0x14 = abs(a−farg4)/b`, `+0x20 = 0x48/0x49 | f`. `0x1423d3c90` is called per node after `0x1423d5f50` built `N+0x30` requests; the first branch below is taken when tile-set entry is already marked and kind ≠ 6.
+
+| Kind `b[N+0xd1]` | Emitter call(s) at `0x1423d3c90` | Edge that sets the turn | suffix | `farg4, a, b, f` | Turn relative to model |
+|---|---|---|---|---|---|
+| shortcut (entry `+0x2c0` ≠ 0, kind ≠ 6) | `0x1423d3d43` loop over **every** edge | each edge in turn | 10 `_corner_360` | `0, 0.5, 0.5, 0` | F1 per edge |
+| 0 | none (`0x1423d46c2`) | — | — | — | nothing |
+| 1 `_c` | `0x1423d3f21` | `bin(0x14248a630(e0,e1,0)) == 1 ? e0 : e1` (`0x1423d3f05 cmovne`) | 17 | `0, 1, 1, 0` | chosen arm along edge; other arm on model's +X side |
+| 2 `_o` | `0x1423d3f76` | `bin == 2 ? e0 : e1` (`0x1423d3f58`) | 18 (absent shipped) | `0, 1, 1, 0` | as kind 1, 135° model |
+| 3 `_t` | `0x1423d40e3` | searches cyclic pairs `(prev, i)` for gap bin 3; uses `e[i]` (`0x1423d3fa6..0x1423d40b2`); fallback `e0` | 19 | `0, 1, 1, 0` | straight-through arm along edge |
+| 4 `_x` | `0x1423d4116` | `e0` (`q[q[v5]]`) | 20 | `0, 1, 1, 0` | first edge along model axis (cross symmetric, texture not) |
+| 5 `_y` | `0x1423d422e` | searches cyclic pairs `(i, i+1)` for gap bin 1; uses `e[(i==0?n:i)−1]` (previous edge, the stem) (`0x1423d4120..0x1423d4228`) | 21 | `0, 1, 1, 0` | stem edge along model's canonical arm |
+| 6 `_corner_360` | main at `0x1423d3ecc`; shortcut at `0x1423d3d43` | `e0` (`q[q[v5]]`) | 10 | main: `farg4=v7`, `a=v7+1`, `b=1`, `f=0` where `v7=0.5` iff `b[entry+0x2c0]!=0 && (i[N+0xd8]>>10)&1`, else 0 | dead-end piece aligned to the only edge |
+| 7 `_straight` | two calls `0x1423d4261` (e0), `0x1423d4288` (e1) | each of the two edges | 0 | `0, 0.5, 0.5, 0` | two 0.5-tile halves, one along each edge |
+| 8 bend (`0x1423d49f0`) | `0x1423d4295` | none (two anchors, chord yaw, see F5) | 0 `_straight` + optional 23 `_transition` | via `0x1423d6690` length fit | chord direction − π/2 |
+| 9 fan | `0x1423d437d` loop over `N+0x30` 12-byte requests (gated by global `+0x30` bit 6 = 0x40, skips suffix 26/27) | if request byte `+9` ≠ 0: next edge cyclic; else edge[i] (`0x1423d4312..0x1423d435b`) | request byte `+8` (built by `0x1423d2ad0`, F5) | `0, 1, 1, 0 or 2` (`f=2` iff request byte `+9` ≠ 0) | F1 per chosen edge |
+| 10 `_1x1` | `0x1423d3de8 call 0x1423d0630` | none (identity rotation `0x1423d0630` at `N` position) | 22 | `0x142486e10(..., suffix 22, &transform_at_N, 1.0)` | unrotated at node |
+
+Extra fills in `0x1423d3c90`: (a) after the switch, if `slot flags & 8` (slots 1, 2) and kind ≠ 8 and global `+0x30` bit 5 (0x20): for each edge with `f14 = 0x1423d5830(N,e,0) < f13 = 0x1423d5830(N,e,1)` and `f14 < edgeLen`, chooses suffix-0 length by `0x1423d6690(..., min(f13−f14, edgeLen−f14), 0,0,0,0)` and calls `0x1423d5b90(N, 0, e, f14, min(f13, edgeLen), f16, 0)`; (b) if global `+0x30` bit 5: `0x1423d4700(N, edgeIdx)` for every edge; **[parent/218A correction 2026-12-30: it emits suffix 1 `_half_straight_outer.cfg` or 2 `_half_straight_inner.cfg` (not suffix 16/20: `0x1423d498d 0x1423d5b90(arg1, u8(v22), …)` with v22 = 1 or 2; `16`/`20` are the flag values `0x10`/`0x14` passed as the last arg, `|0x20` gives `0x30`/`0x34`), length-fit `0x1423d6690` on suffix 1/2]**, not reached by slot 0 street (slot0 flags `0x00`).
+
+**Kind selection summary (re-read today; shared with 218A):** `0x1423cfcd0` computes the cyclic outward-gap bins with `0x14248a790` and stops counting when a pair predicate fires (`0x1423cf920`/`0x1423cf980`/`0x1423d1a20`). Main decision (`0x1423d03f1..0x1423d0567`):
+- `n==2 && c3==2 && slot==0` → kind 7 (`_straight`); note **slot must be 0** (`0x1423d041c test dl,dl; jne fallback`).
+- `n==1 && (slot_bit & 0x7d)!=0` → kind 6.
+- `n==2`: `c1==1 && slot_mask` → kind 1; `c2==1 && has_o && slot_mask` → kind 2 (`has_o` = entry suffix 18 vector non-empty; **no shipped street tileset has `street_o.cfg`**).
+- `n==3`: `c1==2 && c3==1` → kind 3; `c1==1 && c2==2` → kind 5.
+- `n==4`: `c1==4` → kind 4.
+- fallback: kind 9 if `slot_bit & 0x41` (slots 0 and 6), else 0 (slots 1..5).
+- **Kind 8 branch (special, re-read today):** only when `n==2`, `(node+0xd8 & 0x10)==0`, and global `[q[0x14746f5f0]+0x30] & 1` (`0x1423cff90`). Let `Δ = φ_out(eB,N) − φ_out(eA,N)` in the branch's edge order (built by `0x14248a600`, mod 2π) and `bin = 0x14248a790(Δ)`:
+  - `bin==7` → kind 0 (`0x1423d007f` → `0x1423d055e`);
+  - `slot flags & 2 && bin∈{1,5}` → main decision; `slot flags & 4 && bin==3` → main; `has_o && bin∈{2,4}` → main;
+  - otherwise: **[parent/218A correction 2026-12-30]** if `(slot_bit & 0x41) == 0` (**slots 1..5**; `slot_bit = 1<<slot`: slot0 0x01, slot1 0x02, slot2 0x04, slot3 0x08, slot4 0x10, slot5 0x20, slot6 0x40) → `mov al,8` → **kind 8** immediately (`0x1423d01f3`), no length checks. For **slots 0 and 6** (`slot_bit & 0x41 != 0`): kind 8 only if `NOT(v38 OR v11 OR r10 OR loaded)`, where `w = f[0x145586ba0+slot*16+4]` (1.0 slot0, 0.0 others), `v38 = (w > 0.5·len(e0)) OR (w > 0.5·len(e1))` (horizontal lengths `0x14248a390`), `v11 = (bin==0 OR bin==6)`, `r10 = P4(e0) OR P8(e0) OR R9e0(e1)` (predicates `0x1423cf920`/`0x1423cf980` and thunk `0x1423cf9e0`→`0x14a7e35b0` ≥ boundary UNKNOWN), `loaded = (b[entry(tile(e0))+0x2c0]!=0) OR (b[entry(tile(e1))+0x2c0]!=0)`; otherwise the branch goes to the main decision (`0x1423d01fa`, counters reset). Raw check today: `0x1423d01db test r13b,r13b; je 0x1423d01f3` (r13b = `slot_bit & 0x41`), `0x1423d01de..f1` tests sil/r11b/r10b/al → `0x1423d01fa` else `0x1423d01f3`.
+  So for slot 0 (`slot_bit & 0x41 != 0`) the branch never selects kind 8 on bin alone: bins 1/5 go main → kind 1 (`_c`); bins 0/6 have `v11=1` → main → fallback kind 9; bin 3 → kind 8 only if `NOT(v38 OR r10 OR loaded)`, else main (kind 7 if `c3==2` and slot 0, else fallback); bins 2/4 (with shipped `has_o=false`) → kind 8 only if `NOT(v38 OR r10 OR loaded)`, else fallback kind 9; `bin==7` → kind 0. Slot 1 (`slot_bit=0x02`, `slot_bit&0x41==0`) goes kind 8 immediately after the early-outs.
+
+#### F4. Shipped file that names the model; request and cfg resolution
+
+**Node kind → suffix request (`0x1423d5f50`, below boundary):**
+- Bytes at `0x1423d5fd1`: `c7 45 67 1b 11 12 13`; `0x1423d5fd8`: `c7 45 6b 14 15 0a 00` → local table +0x67: kind 0→27, 1→17, 2→18, 3→19, 4→20, 5→21, 6→10, 7→0 (`series = [27, 17, 18, 19, 20, 21, 10, 0]`).
+- Request `{float a, float b, byte suffix, byte flag9, byte flag10, byte flag11}` at `N+0x30` (12 B, vector); for kinds 0..7: `a = b = f[slot·16+0x145586ba8] · f[0x145586c20 + suffix·4]` (`0x1423d6002`), flags 0. Width factors `f[0x145586c20]` (28 floats, raw bytes today): `0→0.5, 1→0, 2→0, 3→0, 4→1.5, 5→0.5, 6→0.5, 7→0, 8→0, 9→0, 10→0, 11→0, 12→0, 13→0, 14→0.5, 15→1.5, 16→1.5, 17..22→0.5, 23..27→0`. Slot scale `+8`: 1.0 for slots 0 and 6, 0.70710677 (`0x3f3504f3`) for slots 1..5.
+- Kind 8 builds two request slots (table `27` = no emitted piece; values are read back as anchor lengths by `0x1423d5830`):
+  - loop edges from `0x1423d5f50` kind-8 branch (`0x1423d603f..0x1423d656e`): for each edge `i`, `v11 = ((i[N_other?]+0xd8) & 2) || ... ?` — concretely `v11 = 1` if endpoint node `+0xd8` bit 1 or bit 6 set, else `0.5` (`0x1423d60ba..0x1423d610a` and `0x1423d6183..0x1423d61e2`); edge length `L_i = sqrt((Δx)²+(Δz)²)`; if either adjacent-edge index test (`0x1423d5ac0` result) is 0: `L_i' = min(L_i·v11, L_other − 1.41421354)`; only if both are nonzero: `L_i' = L_i·v11` (`0x1423d6292..0x1423d62ac`, `0x1423d6336..0x1423d6343`); cap `L_i' = min(L_i', f[slot·16+0x145586ba0])` (max straight length: 1.5 for slots 0,1,2; 1.0 for slots 3,4,5,6).
+  - diagonal quantization (`0x1423d63b0..0x1423d643a`): `step_i = diag(heading_i) ? 1.41421354 : 1.0`; `len_i = floor(L_i' / step_i) · step_i` (roundss mode 1 = floor, `0x1423d63dc`).
+  - node flag `+0xd8` bit 9 (`0x1423d643a..0x1423d647a`): if set, replace both: if `|node.x| − floor(|node.x|) <= 1e-6` → `len_i = 0.5·step_i`, else `len_i = step_i`.
+  - node flag `+0xd8` bit 8 or any `len_i < 0.1` (strictly `len_i <= 0.1` via `jae`): both lengths become `0.1` (`0x1423d647e..0x1423d64b8`; `1e-6 = 0x146323764`, `0.1 = 0x1463238f4`).
+  - two requests `{v37, v36, 27}` and `{v36, v37, 27}` pushed (`0x1423d64c0..0x1423d652d`). Return value of `0x1423d5f50` is request pointer or count.
+- Kind 9 calls `0x1423d2ad0(N, edgeIdx)` for each edge (`0x1423d6595`). Below boundary it computes edge/node/angle data and calls protected `0x14a7e72f0` (≥ `0x1478ed000`, UNKNOWN) with immediate suffix constants visible at the call sites (4, 11, 12, 13, 15, 16, 27, …) and width pairs (0.5/0.7071/1/1.414); the bin→suffix byte tables at `0x145586c0f` (`00 0b 05 06 1b 07 08 09 0a`) and `0x145586c10` (`0b 05 06 1b 07 08 09 0a 1b`) are read in this area. Exact per-bin request contents depend on the protected helper → UNKNOWN.
+
+**Model file chain (all below boundary except noted):**
+1. Asset `MeshGraphStyle/PerSkinConfig/Item`: `SkinGUID` GUID `+0`, `TileSetCfgFolder` string `+8`, `FilePath1x1Preview` `+0x10`; item reader `0x1426f1c60` reads tags at `0x1426f1c8d`/`0x1426f1ca2`/`0x1426f1cf8`/`0x1426f1d53`. Property reader `0x1426f2540` builds the `MeshGraphStyle` block (`PerSkinConfig` vector at block `+0x98`, stride `0x18`; `MeshGraphType` enum at `+0x10`, names table `0x145657fd0`). Shipped: 87 `MeshGraphStyle` blocks, 92 `TileSetCfgFolder`, 26 blocks named Street* carry MeshGraphStyle (11 road assets, 6 quay-street assets, 9 bridge/canal-bridge assets; 8541 has 2 skins: `SkinGUID 151963` → `celtic/.../street_01/`, `151964` → `celtic/.../street_02/tileset/`).
+2. Runtime tile-set store: `q[N+0xc8]` store; `store+0x80` renderer store; `store+0x98 + slot·64` vector of 720-byte entries (7 slots); entry `+0` = folder string, `+0x20 + suffix·24` vector of 16-byte `{cfg object, float length}`, `+0x2c0` mode byte, `+0x2cc` loaded byte. Which code copies `PerSkinConfig` items into entries and which index the active skin selects is in protected node creation (`0x1422cc8d0` calls `0x14aa6f610` at `0x1422cc98d`, ≥ `0x1478ed000`) → UNKNOWN; below boundary, `edge+0xb0` is the tile-set index and `0x1423cfcd0` picks `node+0xc4` = max valid incident `edge+0xb0` (skipping entries with `+0x2c0 != 0`), fallback first edge's (`0x1423cfda0..0x1423cfded`).
+3. Loader `0x142488ee0(store, slot, entryIndex)` (below boundary): `M = b[slot·16 + 0x1455884bd]` (`= 1<<slot`, copy table `0x1455884b0`) unless `b[entry+0x2c0] != 0`, then `M = 0x80` (`0x142488f99..0x142488fb8`). Builds `"{folder}/*.cfg"` (`"{}/*.cfg"` at `0x145589530`) and lists files through `0x1482ef4b0` (≥ `0x1478ed000`, UNKNOWN). For suffix index `i = 0..25`: load if `(M & b[0x145588520+i]) != 0`, or if `b[entry+0x2c0] != 0 && (i==23 || i==10)`; skip otherwise (`0x1424890e8..0x142489105`). Mask bytes `0x145588520`: `ff 41 41 00 41 41 41 41 41 41 7d 41 41 41 41 41 41 7d 7d 7d 7d 7d 7d 7d 41 41`: suffix 3 is `0x00` (never loaded); suffixes 1,2,4..9,11..16,24,25 need bit 0 or 6 (0x41); suffixes 0,10,17..23 need 0xff or 0x7d. Match = file name ends with suffix string `0x1472ede30 + i·32` (26 `std::string`, confirmed order in init `0x140344590`: 0 `_straight.cfg`, 1 `_half_straight_outer.cfg`, 2 `_half_straight_inner.cfg`, 3 `_straight_decal.cfg`, 4 `_corner_45.cfg`, 5 `_corner_90.cfg`, 6 `_corner_135.cfg`, 7 `_corner_225.cfg`, 8 `_corner_270.cfg`, 9 `_corner_315.cfg`, 10 `_corner_360.cfg`, 11 `_corner_45_short_inner.cfg`, 12 `_corner_45_medium_inner.cfg`, 13 `_corner_45_long_inner.cfg`, 14 `_corner_90_inner.cfg`, 15 `_corner_45_to_90.cfg`, 16 `_corner_45_to_360.cfg`, 17 `_c.cfg`, 18 `_o.cfg`, 19 `_t.cfg`, 20 `_x.cfg`, 21 `_y.cfg`, 22 `_1x1.cfg`, 23 `_transition.cfg`, 24 `_transition_corner.cfg`, 25 `_building_connector.cfg`). For `i < 4`: takes up to 2 chars before the suffix, `std::stoi` base 10 (`0x155c5e190` ≥ boundary, UNKNOWN; call site `0x142489376`), `length = int · 0.100000001` tiles (`0x142489409`; throws on invalid at `0x142489813/81f`); for `i >= 4`: length 0. Loads cfg via `0x142557d40` (`LoadConfigData`, `0x14248922c`), inserts `{cfg, length}` sorted by length into `entry+0x20+i·24` (`0x14248925a..0x142489695`); sorts suffix vectors 0, 1, 2 (offsets `+0x20`, `+0x38`, `+0x50`, `+0x68` via `0x142499440`), sets `b[entry+0x2cc] = 1` (`0x14248977f`). The per-frame rebuild `0x142488460` calls the loader for entries with `+0x2cc == 0` (`0x1424889a4..0x1424889da`).
+4. Resolver `0x142486e10(store, slot, tileset, suffix, &transform, requestedLen)` (below boundary):
+   - `vec = q[store + slot·64 + 0x98]`; bounds check `tileset`; `entry = vec + tileset·720`; suffix vector `V = entry+0x20+suffix·24`; empty → return 0.
+   - `suffix >= 3` → element index `v1 = 0` (first entry; length ignored).
+   - `suffix < 3`: `z10 = int(10·transform.z)`, `x10 = int(10·transform.x)` (transform fields `+0` x, `+8` z; `10 = 0x146324308`); 32-bit wrapping hash (`0x142486ec0..0x142487003`), with `k` starting 0:
+     ```
+     h  = ((z10<<4) − 0x5CBECE94) ^ ((z10>>5) − 0x37FEC15C) ^ (z10 − 0x61C88647)
+     h += x10
+     r9 = ((h<<4) − 0x5CBECE94) ^ ((h>>5) − 0x37FEC15C) ^ (h − 0x61C88647); r9 += z10
+     r8 = ((r9<<4) − 0x526F8883) ^ ((r9>>5) + 0x7E95761E) ^ (r9 − 0x61C88647); r8 += h
+     c  = ((r8<<4) − 0x5CBECE94) ^ ((r8>>5) − 0x37FEC15C) ^ (r8 − 0x61C88647); r9 += c
+     c  = ((r9>>5) + 0x7E95761E) ^ ((r9<<4) − 0x526F8883) ^ (r9 − 0x61C88647); r8 += c
+     c  = ((r8<<4) − 0x5CBECE94) ^ ((r8>>5) − 0x37FEC15C) ^ (r8 − 0x61C88647); c += r9
+     e  = ((c<<4) + 0x777D) ^ ((c>>5) + 0x761E) ^ (c + 0x79B9); e += r8
+     roll = float(e & 0xFFFF) / 65535.0          # 65535 at 0x1463246b8; u16 at 0x142487003
+     ```
+     Then over elements `j = 0..n−1` (16 B stride): if `abs(requestedLen − len[j]) < 1e-4` (`0x14632378c`) and `1.0/(k+1) >= roll`: accept `v1 = j`, `k++` (`0x142487040..0x142487076`). (`k` counts accepted elements, not seen; shipped street tilesets have one cfg per length per suffix 0..2, so the unique match always wins because `1/(0+1)=1 >= roll`.)
+   - Spawn: `cfg = q[V + v1·16]`; if 0 return 0; `obj = 0x1425f4300(v1·2, cfg, &transform, q[store+0x258])` (`0x142487097`, below boundary; returns visual object; `v1·2` is passed to its pool lookup, not a model variant); then `0x1422abcb0(obj, 0x40000000)`; return obj.
+5. Inside the cfg, `<FileName>` is the model path (typically `...\rdm\<name>.rdm`); see table below for every suffix in `street_02/tileset`. `street_transition.cfg`/`street_transition_corner.cfg` contain no `<FileName>` (empty MAIN config, extent 0.5³); `street_1x1.cfg` names `street_x.rdm`; `street_corner_45_long_inner.cfg` names `street_corner_45_large_inner.rdm`; `street_corner_360.cfg` names a `.fbx` path; `street_07_half_straight_outer.cfg` contains **two** `<FileName>` entries (`street_05_half_straight_outer.rdm` and `street_02_half_straight_outer.rdm`).
+
+#### F5. Kind 8 bend, kind 9 fan, straight/diagonal rules, door wedge
+
+**Kind 8 emitter `0x1423d49f0(N)` (below boundary; called at `0x1423d4295`):**
+1. Requires `N+0xc8 != 0` and exactly 2 edge pointers (`((end−start)&~7)==16`). Names edge1 (`v5` = one with first endpoint on N) and edge2 (`v17`). Anchor lengths `d1 = 0x1423d5830(N, edge1, 1)`, `d2 = 0x1423d5830(N, edge2, 1)`:
+   - `0x1423d5830(N, e, with_low)`: finds edge `e`'s index in N's edge list; for kind 8/9 reads `v4 = max(f[N+0x30 + ((i−1)%n)·12 + 4], f[N+0x30 + i·12])` (for n=2, returns the request lengths built in F4: `d_i`); if `slot flags & 8` and `with_low` and `diag(e.heading)` → `v4 = ceil(v4 / √2)·√2`; if `N+0xd8 bit 10` → `v4 = max(diag ? 0.353553385 : 0.5, v4)` (`0x146323a50`); returns `(edgeIndex, v4)` (short at `0x1423d591a`).
+   - `P1 = N.pos + (d1 + 0.02)·unit(N→other(edge1))`, `P2 = N.pos + (d2 + 0.02)·unit(N→other(edge2))` (`0x1423d4b42..0x1423d4ce9`; `0.02 = 0x146323844`).
+2. It builds a 40-byte spline/curve record at `N+0xe0` (allocated `0x144f1cbf0(40)` if absent): points `P1` (`+0,+4,+8`) and `P2` (`+0x10,+0x14,+0x18`), `+0x1c = 1.0`, dword `+0xc = (slot << 28) | (diag(heading_edge2)?0x20000:0) | (diag(heading_edge1)?0x80000:0) | ((bin(0x14248a790(heading_edge2)) & 0xFA)==0 ? 0x10000:0) | (branch ? 0x40000:0) | slot_base` (`0x1423d4e0c..0x1423d4f45`; the `0x40000` base condition uses a byte branch at `0x1423d4e18..0x1423d4e2e` not fully resolved → partly UNKNOWN). Submitted via `0x1425f3330`/`0x14af3a5c0` (the latter ≥ `0x1478ed000`, UNKNOWN) or `0x1425f3380(q[0x14746f5f0], record)`.
+3. Let `φ1 = 0x14248a600(edge1, shared)`, `φ2 = 0x14248a600(edge2, shared)` (outward headings; `shared` = common endpoint = N normally), `Δ = mod(φ2 − φ1, 2π)`, `bin = 0x14248a790(Δ)`, and `S = 0x14a7e0af0(bin)` (≥ `0x1478ed000`, UNKNOWN; float returned in xmm0). `total = S · (d2 + 0.02 + d1 + 0.02)` (`0x1423d5057..0x1423d50b1`; if `total <= 0` skip filling).
+4. Chord fill loop (`0x1423d50c0..0x1423d5423`): chord vector `D = P2 − P1`; chord length `L = sqrt(Dx² + Dz²)` (`0x1423d5085..0x1423d50b1`); chord angle `α = atan2(Dx, Dz)` (`0x140526cd0` at `0x1423d50c4`; sign/order from xmm2/xmm1), `α' = mod(α, 2π)`, `yaw = mod(α' − π/2, 2π)`; walk `t = 0` while `t < total`:
+   - remaining `r = ...` (`0x1423d5205..0x1423d524f`); pick straight length `f18 = 0x1423d6690(store, slot, tileset, suffix=0, remaining, flag, 0, 0, 0)` (`0x1423d527e`; below-boundary helper: from the loaded suffix-0 vector, walking from the largest length down, choose the largest element with `length <= remaining`; if none: use the smallest element if `remaining > 0.5·smallest` or `flag != 0`, else return 0. With the general 0.05-period filter only active for nonzero step args, not used by this call (`arg8=arg9=0`).)
+   - if `f18 <= 0` stop; transform position `= (1−t/total)·P1 + (t/total)·P2`, quaternion from `yaw` as F1 (`0x1423d5114..0x1423d51d8`); `0x1423d52bb call 0x142486e10(store, slot, tileset, suffix=0, &transform, f18)`; flags on spawned piece: if `q[0x14746f5f0]+0x30 & 0x40`: `+0xfc |= 0x40000000`, `+0x118 |= 1`, `+0xa0 = N+0xc8`, record appended; `t += f18` (`0x1423d5406`). All pieces are **suffix 0 `_straight`**, length-fit, along the chord; **no corner_45..315 cfg** is emitted here.
+   - record `N+0xe0 + 0x1c = total / t_end` (≈1) and `0x1425f3380(q[0x14746f5f0], record)` (`0x1423d542e..0x1423d5441`).
+5. Transition (`0x1423d4f69..0x1423d5057`, `0x1423d5451..0x1423d57cc`): if the two edges' tile-set indices differ (`i[edge1+0xb0] != i[edge2+0xb0]`), `slot_bit & 0x7d != 0` (byte `0x145586ba0 + slot·16 + 0xd`), `total >= 1.0`, and neither endpoint node's `+0xd8` bit 11 set: `lo = min(tileset1, tileset2)`, midpoint `M = (P1+P2)/2`, same chord yaw, cfg resolved by `0x1423d567f call 0x142486e10(store, slot, lo, suffix=23, &transform_M, 1.0)`; record appended with suffix 23, length 1.0, `+0x20 = (0x48 or 0x49) + (flag)`. A second record `0x1423d5713..0x1423d57bd`.
+
+**Kind 9 fan:** `0x1423d5f50` calls `0x1423d2ad0(N, i)` per edge; it reads the neighbour edge, angle bin (`0x14248a790` at `0x1423d2d3b`), neighbour indices (`0x1423d5ac0`), edge lengths (`0x14248a390`), and calls protected `0x14a7e72f0` (UNKNOWN) with suffix-index immediates 4/11/12/13/15/16/27 and width pairs, writing 12-byte requests into `N+0x30`; the emitted piece at `0x1423d437d` aligns to edge[i] (or next cyclic when request byte +9 ≠ 0); the flag becomes `f = 0` or `2`. Full per-case table stays UNKNOWN (protected helper). Bin→suffix tables read below boundary: `0x145586c10` = `[11,5,6,27,7,8,9,10,27]` (used at `0x1423d3866`), `0x145586c0f` = `[0,11,5,6,27,7,8,9,10]` (used at `0x1423d37a2`).
+
+**Diagonal street, concretely (slot 0 street, heading parity from F2):**
+- **Straight run on a diagonal (45°/135°/225°/315°):** two opposite edges → gap 180°, `c3=2`, slot 0 → kind 7. Two calls to `0x1423d5b90(N, suffix 0, edge0/edge1, 0, 0.5, 0.5, 0)`. `requestedLen = b = 0.5` → `0x142486e10` length-matches suffix 0 to `street_05_straight.cfg` (0.5 tile; present in every street tileset), rotated by yaw = edge heading − π/2. So a diagonal straight is the **ordinary `_straight` 0.5-tile half piece turned 45°**, twice per node (one per edge), no separate diagonal cfg. (Only if a tileset lacked a 0.5 cfg would the length-hash/tie-break matter.)
+- **90° turn between diagonal directions (e.g. 45°↔135°) or between axis directions:** gaps bins 1 and 5 → `c1=1` → kind 1 `_c` (slot 0 allowed). Edge chosen for turn: `bin(0x14248a630(e0,e1,0)) == 1 ? e0 : e1`; model `street_c.cfg` (spans 0.5×0.5 quarter) rotated by yaw. So the same `_c` serves cardinal 90° and diagonal 90° corners.
+- **45°/135°/225°/315° turn (one edge axis, the other diagonal):** gap bin 2/4 or 0/6 → **kind 8** if global bit0 set and node flag bit4 clear; if global bit0 clear, bins 2/4 would try kind 2 `_o` (needs `has_o`; absent shipped → fallback kind 9), bins 0/6 fall to fallback kind 9 (slot 0). Kind 8 anchors `(d1+0.02)` and `(d2+0.02)` from node along each edge, fills chord with `_straight` suffix-0 pieces (length fit from vector; largest ≤ remaining, clamped to min piece if near end) turned along chord; if the two edges have different tileset indices, `_transition` (suffix 23) at midpoint using the lower tileset index.
+- **Dead end of a diagonal or cardinal street:** `n=1` → kind 6 `_corner_360` (suffix 10), aligned along the single edge (yaw).
+- **Diagonal length arithmetic:** `0x1423d5f50` kind 8 caps and floors free lengths by `step = diag ? √2 : 1` (`floor(L'/step)·step`); node flag `+0xd8` bit9 (`0x1423d5f50` `0x1423d643a`) replaces lengths by `step` (or half `step` when `|x|` is integral within 1e-6); `0x1423d5830` (kind 8 anchors and kind 9 fan) when `slot flags & 8` and `with_low` rounds up to multiples of √2 (`ceil(v4/√2)·√2`), and node flag bit10 raises the minimum to `0.353553385` (diagonal) or `0.5` (cardinal).
+- **Door wedge on a diagonal:** `0x142ee1330` picks one of four `Street/PerSkinConfig/Item/WedgeConfig` paths (`s = i[rec+0xc]`; `0→+8 Tile_Street_Building_Any`, `1→+0x10 Tile_Street_Any_Building`, `2→+0x20 Tile_Building_Any_Street`, `3→+0x18 Tile_Building_Street_Any`); `v7 = {3,3,1,2}[s]`; `dir = i[rec+8] >> 29`; `quad = (dir + 4 − v7) & 3` (`0x142fb3860`); `angle = quad·π/2` (angles table `0x145586900`: 0, 1.57079637, 3.14159274, 4.71238899); `quat = (0, −sin(angle/2), 0, cos(angle/2))`; position F6 (`0x14226d760`: `x = float((i[p]*8)>>s 3) + 0.5 + dx[dir]/3`, `z = float((i[p+4]*8)>>s 3) + 0.5 + dz[dir]/3`, table `0x1463294a0` pairs `(1,0),(0,1),(-1,0),(0,-1)`); Y terrain `0x142d291c0`; spawn `0x1422d1a50(world, id, 1, owner, cfg, &transform, layer, 7)`. Shipped wedge cfgs are **decals** (e.g. `street_wedges_single_diagonal.cfg`: no `<FileName>`, `Extent.x = Extent.z = 0.84852827` = 0.6√2); diagonal vs straight variants are chosen by the selector + table key path (`Tile_Building_Street_Any` = diagonal_flipped, `Tile_Building_Any_Street` = diagonal, etc.), not by the angle alone.
+
+#### F6. Cross-check: kinds, pieces, shipped availability (slot 0 Street, 45°-grid mesh graph)
+
+| kind | trigger at node (edges n, gap bins) | piece(s) emitted | suffix | turn edge | in shipped street tilesets? |
+|---|---|---|---|---|---|
+| 0 | fallback when `bin==7` duplicate direction; fallback slots 1..5 | nothing | — | — | yes (no piece) |
+| 1 | n=2, gap 90° (c1=1) | `_c` | 17 | edge0 if `bin(angle(e0,e1))==1` else edge1 | yes (`street_c.cfg` → `street_c.rdm`) |
+| 2 | n=2, gap 135° (c2=1) and `has_o` | `_o` | 18 | edge0 if bin==2 else edge1 | **no `street_o.cfg` in any shipped street tileset** → never selected; falls to kind 9/0 |
+| 3 | n=3 (2×90°+180°) | `_t` | 19 | edge[i] following a 180° gap to previous | yes (`street_t.cfg` → `street_t.rdm`) |
+| 4 | n=4 (4×90°) | `_x` | 20 | edge0 | yes (`street_x.cfg` → `street_x.rdm`) |
+| 5 | n=3 (90°+2×135°) | `_y` | 21 | edge before the 90° gap pair | yes (`street_y.cfg` → `street_y.rdm`) |
+| 6 | n=1 (end) | `_corner_360` | 10 | edge0 | yes (`street_corner_360.cfg` → `street_corner_360.fbx`) |
+| 7 | n=2, gap 180°, **slot==0** | 2× `_straight` 0.5 | 0 | edge0 then edge1 | yes (`street_05_straight.cfg` selected by 0.5 length; `02/10/20/40/50/80_straight` used by kind 8 fill) |
+| 8 | n=2, global bit0, node d8 bit4 clear, bins 0/2/4/6 (slot0) | chord pieces `_straight` length-fit + `_transition` | 0 (+23) | chord P1→P2 | yes; transition present except quay/marsh/embankment (see table) |
+| 9 | fallback slots 0/6; unmatched n-grams; kind 9 request list | fan per edge (requests by `0x1423d2ad0`) | 4..16 etc (protected) | request edge / next | yes (corner_45..315, corner_45_*_inner, corner_45_to_90/360, straight 0 etc) |
+| 10 | writer not found below boundary; kind 10 from stream/UNKNOWN | `_1x1` | 22 | identity at node | yes (`street_1x1.cfg` → `street_x.rdm`) |
+
+**Shipped tilesets (extracted from maindata, counted today):**
+
+| folder (`TileSetCfgFolder` used by Street assets) | `.cfg` count | missing suffix families |
+|---|---|---|
+| `celtic/infrastructure/street_02/tileset/` | 40 | `_o` (also has `street_preview.cfg`, not a suffix) |
+| `celtic/infrastructure/street_03/tileset/` | 40 | `_o` |
+| `celtic/infrastructure/street_01/` | 41 | `_o` (+ `street_20_straight.cfg`, 2.0 tiles) |
+| `roman/infrastructure/street_01/` | 41 | `_o` (+ `street_20_straight.cfg`) |
+| `celtic/infrastructure/street_marsh_01/` | 40 | `_o`, `_transition`, `_transition_corner` (+ `street_marsh_connector_blocking`) |
+| `roman/infrastructure/quay_street_01/02/03/tileset/` | 34 each | `_straight_decal`, `_o`, `_1x1`, `_transition`, `_transition_corner`, `_building_connector` (+ `street_10_straight_ext.cfg`, ignored by suffix match) |
+| `dlc03/graphics/egypt/infrastructure/street_01/` | 47 | `_o` (+ `street_20/50/80_straight`, 4 wedge cfgs at same level) |
+| `dlc03/graphics/egypt/infrastructure/street_02/tileset/` | 40 | `_o` |
+| `dlc03/graphics/egypt/infrastructure/embankment_street/` | 38 | `_straight_decal`, `_o`, `_1x1`, `_transition`, `_transition_corner` (+ `street_corner_45_large_inner` ignored by suffix match, `egypt_street_reed_01..03`) |
+| `roman/infrastructure/bridges/stone_bridge/` | 10 | all but `_straight` (02,05,10,20,30,40,50), `_corner_360`, `_transition`; **two** `_corner_360` matches (`stone_bridge_corner_360`, `street_corner_360`) |
+| `roman/infrastructure/bridges/wooden_bridge/` | 6 | only `_straight` (02,05,10,20), `_corner_360`, `_transition` |
+| `roman/infrastructure/bridges/marble_bridge/` | 9 | only `_straight` (02,05,10,20,30,40,50), `_corner_360`, `_transition` |
+
+`assets.xml` today (line scan): 42504 `<Asset>` blocks; 87 `<MeshGraphStyle>` opening blocks by 218B line scan, but `117 about MeshGraphStyle` today reports **90 elements in assets.xml** (+8 in templates; kinds MilitaryWall 31, Street 22, Hedge 17, Canal 4, AqueductConnector 3, RecruitmentBuilding 3, (nothing) 2, AqueductDistributor 2 + 4 others) — difference 3 unresolved (probably empty/self-closing blocks); cite 90 as tool count, 87 as line-scan count (UNKNOWN exact blocks); 92 `<TileSetCfgFolder>` elements; 26 `<WedgeConfig>` elements; 66 `<Street>` property elements; 26 blocks named `Street*` carry MeshGraphStyle (11 road, 6 quay, 9 bridge; `117 about` groups 22 under Street because 4 inherit via template; 26 carry WedgeConfig): 23996, 24357, 28602, 30449, 80171, 80172, 8541, 77947, 27499, 80148, 50218, 81161, 81162, 24355, 77948, 23997, 77926, 77927, 80167, 150549, 153325, 153326, 153327, 153328, 153329, 153330. Asset 8541 has 3 `TileSetCfgFolder` items, skins 151963 (`celtic/.../street_01/`) and 151964 (`celtic/.../street_02/tileset/`); asset 23996 has 1 (`celtic/.../street_02/tileset/`) and 4 wedge paths (`street_02/wedges/street_wedges_single_{straight,straight_flipped,diagonal,diagonal_flipped}.cfg`). Wedge cfgs referenced in assets.xml: only single straight/flipped/diagonal/diagonal_flipped (7+7+6+6+5+5+4+2+2+1+1+1 counts per folder; `street_wedges_double_*` exist on disk in `celtic/.../street_wedges/` but are referenced by no asset). `properties.xml` defaults `MeshGraphStyle.ConnectionTool`: `BoundingRectBorder 8, FollowPriorityFactor 50, LengthPriorityFactor 100, DirectionPrediction.DiagonalAngle 80` (checked earlier in job 169/201; `DiagonalAngle` reader `0x1426f17f0` stores `+0x7c`, default 80 from `properties.xml:2831`).
+
+**`street_02/tileset` suffix → cfg → model (40 cfgs; 36 load for slot 0: all below except `_straight_decal` (mask 0) and `street_preview.cfg` (no suffix match); `_o` absent):**
+
+| idx | suffix | cfg names (length prefix) | `<FileName>` model (example) |
+|---|---|---|---|
+| 0 | `_straight` | `street_02_straight`(0.2), `street_05_straight`(0.5), `street_10_straight`(1.0), `street_40_straight`(4.0) | `rdm\street_02_straight.rdm` … `rdm\street_40_straight.rdm` |
+| 1 | `_half_straight_outer` | `street_01/02/05/07/10/15_half_straight_outer` (0.1,0.2,0.5,0.7,1.0,1.5; `07` has two `<FileName>`) | `rdm\street_*_half_straight_outer.rdm` (`07` → `street_05_...` then `street_02_...`) |
+| 2 | `_half_straight_inner` | `street_01/02/05/10/15_half_straight_inner` (0.1..1.5) | `rdm\street_*_half_straight_inner.rdm` |
+| 3 | `_straight_decal` | `street_10/20/30_straight_decal` — **never loaded** (mask 0x00) | `rdm\street_*_straight_decal.rdm` |
+| 4 | `_corner_45` | `street_corner_45` | `rdm\street_corner_45.rdm` |
+| 5 | `_corner_90` | `street_corner_90` | `rdm\street_corner_90.rdm` |
+| 6 | `_corner_135` | `street_corner_135` | `rdm\street_corner_135.rdm` |
+| 7 | `_corner_225` | `street_corner_225` | `rdm\street_corner_225.rdm` |
+| 8 | `_corner_270` | `street_corner_270` | `rdm\street_corner_270.rdm` |
+| 9 | `_corner_315` | `street_corner_315` | `rdm\street_corner_315.rdm` |
+| 10 | `_corner_360` | `street_corner_360` | `.../rdm/street_corner_360.fbx` |
+| 11 | `_corner_45_short_inner` | `street_corner_45_short_inner` | `rdm\street_corner_45_small_inner.rdm` |
+| 12 | `_corner_45_medium_inner` | `street_corner_45_medium_inner` | `rdm\street_corner_45_medium_inner.rdm` |
+| 13 | `_corner_45_long_inner` | `street_corner_45_long_inner` | `rdm\street_corner_45_large_inner.rdm` |
+| 14 | `_corner_90_inner` | `street_corner_90_inner` | `rdm\street_corner_90_inner.rdm` |
+| 15 | `_corner_45_to_90` | `street_corner_45_to_90` | `rdm\street_corner_45_to_90.rdm` |
+| 16 | `_corner_45_to_360` | `street_corner_45_to_360` | `rdm\street_corner_45_to_360.rdm` |
+| 17 | `_c` | `street_c` | `rdm\street_c.rdm` |
+| 18 | `_o` | **MISSING in every shipped street tileset** | — |
+| 19 | `_t` | `street_t` | `rdm\street_t.rdm` |
+| 20 | `_x` | `street_x` | `rdm\street_x.rdm` |
+| 21 | `_y` | `street_y` | `rdm\street_y.rdm` |
+| 22 | `_1x1` | `street_1x1` | `rdm\street_x.rdm` (alias) |
+| 23 | `_transition` | `street_transition` | **(none — empty cfg, no model)** |
+| 24 | `_transition_corner` | `street_transition_corner` | **(none — empty cfg, no model)** |
+| 25 | `_building_connector` | `street_building_connector` | `rdm\street_building_connector.rdm` |
+
+Bbox checks of cfgs (model anchored at node, length along +Z, half-width ≈0.707): `street_02_straight` Center.z 0.101 / Extent.z 0.109; `street_05_straight` 0.251/0.255; `street_10_straight` 0.501/0.505; `street_40_straight` 2.003/2.003 (z 0..4.006, x ±0.707); `street_corner_360` Center.z −0.247 / Extent.z 0.253 (z −0.5..0.006, x ±0.707); `street_corner_90` Center (0.25,0.246) Extent (0.25,0.260); `street_corner_45` Center (0.50,0.708) Extent (0.50,0.708); `street_corner_45_short_inner` 0.177/0.354; `street_c` Center (−0.102,−0.101) Extent (0.605,0.606); `street_x`/`street_1x1` Center (0.0008,−0.0147) Extent (0.512,0.520); `street_y` Center (−0.002,−0.102) Extent (0.856,0.607).
+
+#### Address / byte table (what the code does in the engine · viewer today (read-only `rust/app/src/desk/`, `rust/files/src/…`) · finds again)
+
+| Address · bytes | What the code does in the engine | Viewer today | Finds again |
+|---|---|---|---|
+| `0x1423d5b90` (960 B; `0x1423d5c0c c4 c1 7a 10 80 b8 00 00 00`, `0x1423d5c1d 49 39 08`, `0x1423d5c33 c5 fa 5c 05 d5 e1 f4 03`, `0x1423d5c3f`, `0x1423d5c69`, `0x1423d5c82`, `0x1423d5d55 e8 b6 10 0b 00`) | Turns and places one piece at node `N` along edge `e`: `φ_out`, `yaw=φ−π/2`, quat `(0,−sin(yaw/2),0,cos(yaw/2))`, origin `N+0xb0`; resolves cfg via `0x142486e10`, spawns it, appends 40-B record to `N+0x60` | not used; no 117 street laying in `rust/app/src/desk/` (0 street hits) | `call 0x1423d5b90` at 12 sites in `0x1423d3c90`/`0x1423d4700`; immediates `0x146323e10`, `0x146324188`, `0x146323af0`, `0x1463242b8` |
+| `0x1423d3c90` (2664 B; switch at `0x1423d3de3`; call sites `0x1423d3d43`, `0x1423d3ecc`, `0x1423d3f21`, `0x1423d3f76`, `0x1423d40e3`, `0x1423d4116`, `0x1423d422e`, `0x1423d4261`, `0x1423d4288`, `0x1423d437d`, `0x1423d45f8`; `0x1423d43df` test slot flags&8; `0x1423d4440` global bit5) | Emits pieces for one node by kind 0..10: chooses edge and length/flag args for each `0x1423d5b90` call (F3), handles the `entry+0x2c0` shortcut, slot-flags&8 straight fill, global bits 5/6 fills | not used | call `0x14248870f` in `0x142488460`; byte immediates `b0 0a/07/06/08` |
+| `0x1423cfcd0` (2270 B; `0x1423cff90 f6 40 30 01`, `0x1423d003f` wall of tests, `0x1423d01f3 b0 08 e9 66`, `0x1423d0420 b0 07`, `0x1423d044b b0 06`, `0x1423d0545..0567` writes `b[N+0xd1]`, `0x1423cfddb/df` writes `N+0xc4`) | Chooses node piece kind `b[N+0xd1]` (0..9) from incident edge count, cyclic outward gap bins, slot flags and has_o; kind 8 special branch (n=2, global bit0, node d8 bit4 clear, bins 0/2/4/6 for slot0); selects node tileset index `N+0xc4` | future street renderer; not used | call `0x1424886a9`; bytes above; tables `0x145586ba0`, `0x14248a790` |
+| `0x1423d5f50` (1664 B; `0x1423d5fd1 c7 45 67 1b 11 12 13; 0x1423d5fd8 c7 45 6b 14 15 0a`, `0x1423d6002` widths, `0x1423d63b0` parity, `0x1423d63ce c4 c3 29 4a e9 20`) | Builds `N+0x30` 12-B requests: kind→suffix table (0..7), widths = slot scale × table `0x145586c20`; kind 8 branch computes two capped/diagonal-floored anchor lengths (+ flag bit8/bit9/0.1 rules) and pushes two suffix-27 requests; kind 9 calls `0x1423d2ad0` per edge | not used | call `0x1424886b1`; tables `0x145586c20`, `0x145586ba0`, `0x1423cfcd0` |
+| `0x1423d49f0` (3641 B; `0x1423d4f9a` tileset compare, `0x1423d4e0c..4f45` e0 flags, `0x1423d50c4` atan2, `0x1423d527e e8 0d 14 00 00` call 0x1423d6690, `0x1423d52bb e8 50 1b 0b 00` call 0x142486e10 suffix 0, `0x1423d567f e8 8c 17 0b 00` call 0x142486e10 suffix 23) | Kind 8 bend emitter: anchors `P1,P2` at `d+0.02` along both edges; builds e0 spline record; fills chord P1→P2 with suffix-0 straight pieces (length-fit by `0x1423d6690`, yaw = chord−π/2); optional `_transition` at midpoint using lower tileset index | not used | call `0x1423d4295`; constants `0x146323844`=0.02, `0x146324834`=−0.5, `0x1463238f4`=0.1; protected callees `0x14a7e0af0`, `0x14af3a5c0` |
+| `0x1423d2ad0` (3592 B; calls protected `0x14a7e72f0` at `0x1423d2ef9`, `0x1423d2f8d`, `0x1423d302a`, `0x1423d30cc`, `0x1423d316a`, `0x1423d320c`, `0x1423d32b3`, `0x1423d3356`, `0x1423d349c`, `0x1423d3542`, `0x1423d35e0`, `0x1423d3675`; uses `0x14248a790` at `0x1423d2d3b`, `0x1423d5ac0`, `0x14248a390`) | Kind 9 fan: per edge builds 12-B request(s) with bin-based suffix constants and widths; exact outputs by protected `0x14a7e72f0` (UNKNOWN) | not used | call `0x1423d6595`; tables `0x145586c10`, `0x145586c0f` |
+| `0x1423d6690` (391 B; `0x1423d6742` 0.05, `0x1423d67b1` 0.5, `0x1423d6735` 1.0) | Length-fit helper: walks loaded suffix vector from largest length down; picks largest length ≤ wanted; if none, smallest if wanted > 0.5·smallest or flag; optional 0.05-period step filter for nonzero step args | not used | callers `0x1423d457c`, `0x1423d490a`, `0x1423d527e`, `0x14248c021` |
+| `0x1423d0630` (718 B; `0x1423d07e3 e8 28 17 0b 00` call 0x142486e10 suffix 22) | Kind 10: emits `_1x1` (suffix 22) at node position, identity rotation, length 1.0; appends record | not used | call `0x1423d3de8` |
+| `0x1423d4700` (750 B; call `0x1423d490a` 0x1423d6690, `0x1423d498d` 0x1423d5b90) | Kind-9 extra half-straight filler under global bit5: emits suffix **1 `_half_straight_outer.cfg` or 2 `_half_straight_inner.cfg`** (v22=1/2; chosen 2 when edge predicate `0x1423cf980`/`0x1423cf920` true, else 1), length-fit `0x1423d6690` on suffix 1/2, calls `0x1423d5b90(arg1, u8(v22), …)` with flag values 16/20 (`0x10/0x14`) or 48/52 (`|0x20`); not suffix 16/20 | not used | call `0x1423d43b7` (global bit5); raw short today |
+| `0x142486e10` (705 B; `0x142486e91` suffix vector; `0x142486f06..0x142487003` hash; `0x142487040..0x142487076` match loop; `0x142487097 e8 64 d2 16 00` call 0x1425f4300) | Resolves (slot, tileset, suffix, requestedLen) to a loaded cfg and spawns its visual: suffix≥3 first entry; suffix 0..2 length within 1e-4, position hash tie-break; returns visual object or 0 | not used | callers `0x1423d07e3`, `0x1423d52bb`, `0x1423d567f`, `0x1423d5d55`, `0x14248c064`, `0x14248c86f`, `0x14248cd84` |
+| `0x1425f4300` (212 B; call `0x14255c2b0` at `0x1425f43ae`) | Spawns/reuses visual object from cfg object + transform (falls back to `0x14255c2b0`); the `v1·2` first argument is only used for pool lookup | not used | call `0x142487097`, `0x1424abe00` etc |
+| `0x142488ee0` (2467 B; `0x142488f99` reads `+0x2c0`, `0x1424890e8` mask test, `0x142489376` stoi call, `0x142489409` ×0.1, `0x14248922c` LoadConfigData, `0x14248977f 41 c6 86 cc 02 00 00 01` sets `+0x2cc`) | Loads one tile-set folder into a 720-B entry: globs `folder/*.cfg`, matches 26 suffix strings (`0x1472ede30`), allowed mask per slot (+ mode `+0x2c0`→mask 0x80/only suffix 0 + 10/23), parses 2-digit length ×0.1 for suffix 0..3, loads cfg, sorts 16-B `{cfg,len}` vectors, marks loaded `+0x2cc=1` | not used (`build_menu.rs` only reads `FilePath1x1Preview`; `elements_117.rs` only AdditionalConfigs gates) | call `0x1424889da` in `0x142488460`; pattern `"{}/*.cfg"@0x145589530`; tables `0x145588520`, `0x1455884b0`, `0x1472ede30` (init `0x140344590`) |
+| `0x142488460` (2105 B; calls `0x142488ee0`, `0x1423cfcd0`, `0x1423d5f50`, `0x1423d3b70`, `0x1423d3c90`, `0x1423d38e0`) | Per-frame mesh-graph visual rebuild: merges duplicate nodes/edges, loads unloaded tilesets, picks kinds/requests, clears old objects, emits pieces | not used | call `0x1422cb894` in EndFrame `0x1422cb690` |
+| `0x1423d5830` (656 B; `0x1423d5a2b` √2 blend, `0x1423d5a99` 0.353553385) | Returns edge index + anchor/width factor for (node, edge, with_low): kind 8/9 request width with slot-flags&8 √2 ceiling and node d8 bit10 minimum; for kinds 0..7 first request width | not used | callers in `0x1423d3c90`, `0x1423d49f0`, `0x1423d2110`, `0x14248a830`, etc. |
+| `0x1423d2110` (588 B; reads kind/edges/d0/d1/c0) | Computes a 0..1 bend factor for a record (`+0xc` of the 40-B piece record; kind 8 uses same at `0x1423d4f69`); returns 1 when not kind8/slot flag bit0 | not used | calls `0x1423d5e3f`, `0x1423d4f69`, `0x1423d1efb` |
+| `0x14248a790` (145 B; thresholds `0x14632388c..0x146323c44`) | Maps angle/2π to bin 0..7 (F2) | not used | callers in `0x1423cfcd0`, `0x1423d3c90`, `0x1423d49f0`, `0x1423d2ad0` |
+| `0x14248a600` (35 B), `0x14248a630` (348 B), `0x14248a390` (71 B) | Outward edge heading from node (`heading + (q[e]==node?0:π) mod 2π`); directed angle between two edges around shared node; edge XZ length | not used | call sites `0x1423d3ee4/3f39/419e/4d2c`, `0x1423cfcd0`, `0x1423d2ad0` |
+| `0x1423d5ac0` (207 B) | Neighbour-edge index in node's list, or 8; else angle sector to next link | not used | callers `0x1423d1bc9`, `0x1423d2d60`, `0x1423d6252`, `0x1423d62fc` |
+| `0x1423d0900`, `0x1423d1da0`, `0x1423d1d20`, `0x1423d1f80`, `0x1423d1ec0` | Post-emit node bookkeeping: spawns layer animation requests from `N+0x48` objects, applies/sets node flags `+0xd8/+0xd4` and edge-start factors; not piece geometry | not used | tail of `0x1423d3c90` (`0x1423d4662`), stream handlers `0x1422cc…` |
+| `0x14226d760` (179 B; `0x14226d764` loads table `0x1463294a0`, `/3` at `0x14226d7bb`, `+0.5` at `0x14226d7c3`) | Packed graph cell → node XZ: `dir = i[p+4]>>29`; `x = float((i[p]*8)>>s 3)+0.5+dx[dir]/3`; `z = float((i[p+4]*8)>>s 3)+0.5+dz[dir]/3` | future 117 street nodes | callers `0x142ee15c0`, `0x14303bcd0`, `0x1430560c7`, `0x143ea4060`; table `0x1463294a0` |
+| `0x142ee1330` (837 B; selector paths `0x142ee1453..147e`, quadrant call `0x142ee14f4` → `0x142fb3860`, quat at `0x142ee1585..15bb`, spawn `0x142ee1629`) | Street-building door wedge spawner: selector 0..3 chooses WedgeConfig decal path, quadrant `(dir+4−v7)&3`, angle `quad·π/2`, quat, position F6, terrain Y, spawn `0x1422d1a50` | future door wedge; not used | callers `0x142ee1873`, `0x142fb0214`, `0x14e08cca1`; table `0x145586900` |
+| `0x142fb3860` (97 B; bytes `C7 44 24 18 00 01 02 03` etc) | Quadrant addition `(arg2 + 4 − arg1) & 3` on identity 0..4 table | wedge turn; not used | callers `0x142ee14f4`, `0x142ecbcf9` |
+| `0x1426f1c60` (269 B; `0x1426f1ca2` reads `TileSetCfgFolder`, `0x1426f1cf8` stores item+8; `0x1426f1c8d` SkinGUID; `0x1426f1d12` FilePath1x1Preview) | Reads one `MeshGraphStyle/PerSkinConfig/Item`: SkinGUID, TileSetCfgFolder string, FilePath1x1Preview | viewer `build_menu.rs:151` reads only FilePath1x1Preview (build menu look); not TileSetCfgFolder | caller `0x1426f32e5` in `0x1426f2540`; strings `0x14563ee88`/`0x14563eea0`/`0x14563eec8` |
+| `0x1426f2540` (3845 B) | Reads `MeshGraphStyle`: MeshGraphType (`0x1426f25f9`), CrossingReplacements, AdditionalConfigs, ConnectionTool, PerSkinConfig vector at block `+0x98` | `elements_117.rs:47-60` reads only AdditionalConfigs (gates); rest not used | table `0x14564f7d0`; string `MeshGraphType` `0x14563f1f0` |
+| `0x145586ba0` (112 B = 7×16 B) / copy `0x1455884b0` | Per-slot table: `+0` max straight length (1.5,1.5,1.5,1.0,1.0,1.0,1.0), `+4` (1.0 slot0 else 0), `+8` piece scale (1.0 slots0/6, 0.70710677 slots1..5), `+0xc` flags (slot0 0x00, slot1 0x09, slot2 0x1e, slot3 0x03, slot4 0x02, slot5 0x03, slot6 0x00), `+0xd` slot bit 1<<slot | not used | used at `0x1423cfd07`, `0x1423d5fc3`, `0x1423d59e8`, `0x142488fa5` |
+| `0x145586c20` (112 B = 28 floats) | Width factor per suffix (0→0.5, 4→1.5, 5→0.5, 6→0.5, 14→0.5, 15→1.5, 16→1.5, 17..22→0.5, others 0) | not used | used at `0x1423d6002` |
+| `0x145586c0f` / `0x145586c10` (9 B each) | Bin→suffix tables for kind 9 fan (`0f`: 00 0b 05 06 1b 07 08 09 0a; `10`: 0b 05 06 1b 07 08 09 0a 1b`) | not used | used at `0x1423d37a2`, `0x1423d3866` |
+| `0x145588520` (26 B) | Allowed-suffix mask per suffix index (`ff 41 41 00 41 41 41 41 41 41 7d 41 41 41 41 41 41 7d 7d 7d 7d 7d 7d 7d 41 41`) | loader future; not used | read `0x1424890e8` |
+| `0x145586900` (16 B floats), `0x1463294a0` (32 B int pairs) | Wedge quadrant angles `0,π/2,π,3π/2`; node offset vectors `(1,0),(0,1),(−1,0),(0,−1)` | future | used `0x142ee153c`, `0x14226d764` |
+| `0x1472ede30` (26×32 B `std::string`) + init `0x140344590` | 26 suffix strings (order F4) read by loader (`0x142488ee0`) | future suffix table | `refs 0x1472ede30`; `code 0x140344590` immediates `0x145564f90…0x145564b60` |
+| protected call targets ≥ `0x1478ed000`: `0x1482ef4b0`, `0x155c5e190`, `0x14a7e0af0`, `0x14a7e72f0`, `0x14a7e35b0`, `0x14af3a5c0`, `0x14aa6f610`, `0x14aa727d0`, `0x14c54cd10` | file enumeration / stoi / kind-8 bend scale by bin / kind-9 request helper / predicate / spline submit / visual node creation from stream / Street block getter | none; boundary respected | call sites only: `0x14248903e`, `0x142489376`, `0x1423d4da9`, `0x1423d2ef9`, `0x1423cf9e0`, `0x1423d4f53`, `0x1422cc98d`, `0x142ee1406` |
+
+#### Old-doc corrections (cards of jobs 169, 201, 207 read again today, 2026-12-30; old files not edited)
+
+All addresses below were re-read in today's installed `Anno117.exe` with `about`/`short`/`code`/`bytes` (below `0x1478ed000`).
+
+- **Job 201 F1, F2, F5, F6, F7 — confirmed 2026-12-30.** `0x14248a630`/`0x14248a790` gap bins (0x14248a790 thresholds byte-for-byte); `0x1423d5b90` turn (`φ_out = heading + (q[e]==N?0:π) mod 2π`, `yaw = (φ_out−π/2) mod 2π`, quat `(0,−sin(yaw/2),0,cos(yaw/2))`, origin `N+0xb0..b8`); `0x14226d760` node placement (dir top 3 bits, `/3`, `+0.5`, table `0x1463294a0`); `0x142ee1330` wedge spawner (`(dir+4−v7)&3`, angles `0x145586900`, quat, spawn `0x1422d1a50`). Additions: wedge cfg files are DECAL configs with no `<FileName>` (`Extent.x/z = 0.84852827`), and only single straight/flipped/diagonal/diagonal_flipped wedges are referenced (double wedges exist unused).
+- **Job 201 F3 special branch — refined 2026-12-30 (was "if pass: kind 8 else continue", pass criteria vague; parent/218A correction).** Exact: for n=2, `!(N+0xd8 & 0x10)`, global `[q[0x14746f5f0]+0x30] & 1`: `bin = 0x14248a790(Δ)`; bin 7 → kind 0; slot_flags bit2 & bin∈{1,5} → main; slot_flags bit4 & bin==3 → main; `has_o && bin∈{2,4}` → main; then if `(slot_bit & 0x41)==0` (**slots 1..5**, not "all except slot 1") → kind 8 immediately (`0x1423d01f3 mov al,8`), no length checks; for **slots 0 and 6** (`slot_bit & 0x41 != 0`) kind 8 only if `NOT(v38 OR v11 OR r10 OR loaded)` (tests at `0x1423d01db..f1`). Also confirmed: kind 7 requires `slot == 0` (`0x1423d041c`), kind 2 needs `has_o` (absent in all shipped street tilesets), fallback kind 9 for slots 0/6 else 0; head early-out `(N.d8 & 0x42) != 0 → kind 0` (`0x1423cfe22..40`).
+- **Job 201 F4 — one WRONG + one correction withdrawn, 2026-12-30.** (a) Kind 8 does **not** build "corner_45/90/…/360 and transition pieces from angle bins": `0x1423d49f0` resolves only **suffix 0 `_straight`** (length-fit via `0x1423d6690`; `0x1423d527e`, `0x1423d52bb`) along the chord `P1→P2`, plus suffix 23 `_transition` at the midpoint (`0x1423d567f`); corner_45..315 pieces belong to **kind 9** fan (`0x1423d2ad0`, partly protected) and the slot-flags&8/kind-9 fills. The node+0xe0 record is a 40-B spline/curve record (not a corner cfg). (b) **Parent raw check today: 218B's claim "index 4 is 0.5, not 1.5" is WRONG** — raw bytes at `0x145586c20` today are `00 00 00 3f` (0.5 index 0), zeros 1..3, `00 00 c0 3f` (1.5 index 4), `00 00 00 3f` (0.5 index 5), 0.5 index 6, 0 index 7; rows `0x145586c50/c60/c70` give index 14=0.5, 15=1.5, 16=1.5, 17..22=0.5, 23..27=0. So Job 201's table was right: index 4 = **1.5**; only index 4 is 1.5 besides 15/16. Confirmed: kind→suffix bytes `1b 11 12 13 14 15 0a 00` at **`0x1423d5fd1`**/`0x1423d5fd8` (218B cited 0x1423d5fc6, a typo; verified via `code 0x1423d5f50`: `mov dword [rbp+67h],1312111Bh` at 0x1423d5fd1, `mov dword [rbp+6Bh],0A1514h` at 0x1423d5fd8); kind 10 writer not below boundary; the 9-name enum `0x140343490` is not `node+0xd1`.
+- **Job 201 F8 / table `0x142488ee0` — partly WRONG, 2026-12-30.** "+0x2c0 != 0 already loaded return" is wrong: `+0x2c0` is a **mode byte** read at `0x142488f99`: if nonzero the allowed mask becomes `0x80` (only suffix 0 plus special 10/23 for any slot) and the emitter's shortcut at `0x1423d3cd8` fires (kind≠6 → one suffix-10 piece per edge, 0.5/0.5/0). The **loaded** flag is `entry+0x2cc`, set to 1 at end (`0x14248977f 41 c6 86 cc 02 00 00 01`) and tested by `0x142488460` at `0x1424889a4` before calling the loader. Everything else in F8 confirmed: `"{folder}/*.cfg"` at `0x145589530`, 26 suffix array `0x1472ede30` init `0x140344590`, mask `0x145588520`, `stoi` ×0.1 for suffix<4, suffix 3 mask 0.
+- **Job 201 shipped checks — confirmed with additions 2026-12-30.** 87 MeshGraphStyle, 92 TileSetCfgFolder, 26 WedgeConfig, 66 Street elements; 40 cfgs `street_02/tileset`, no `street_o.cfg`; quay_street_01 34 cfgs incl. `street_10_straight_ext.cfg` (ignored by suffix match). Addition: 26 Street-named blocks carry MeshGraphStyle (not 22; `about` classifies 22 under Street because 4 inherit template via parent; the 26 split 11 roads, 6 quay streets, 9 bridges), and `street_07_half_straight_outer.cfg` has two `<FileName>` entries; bridge tilesets have only straight + corner_360 + transition cfgs; `street_corner_360.cfg` names an `.fbx`; `street_1x1.cfg` names `street_x.rdm`; `_transition*.cfg` have no model.
+- **Job 201 viewer line — confirmed and added 2026-12-30.** `rust/app/src/desk/` has 0 `street` hits; `rust/files/src/elements_117.rs:47-60` reads only `MeshGraphStyle/AdditionalConfigs` (gates); add `rust/files/src/build_menu.rs:151` reads `MeshGraphStyle/PerSkinConfig/FilePath1x1Preview` (preview look); `layouts.rs:79,268` (`IsDiagonal`), `modules.rs:52,192` (`Polygon/PathDiagonal`) are field-only, not streets; `quay_1800.rs` is 1800-only.
+- **Job 169 card — confirmed what still holds, superseded parts marked.** Its "Which piece lies where is NOT decoded here" is superseded by job 201 + this answer; its "no `_diagonal.cfg` string in exe despite diagonal `.rdm` files" is **confirmed 2026-12-30** (diagonal streets reuse ordinary suffixes turned by heading; only door wedges have diagonal cfg names). Its "slantwise via mesh-graph heading + corner pieces (`_o`, corner_45.., kind 8)" is **partly WRONG**: `_o` is absent from all shipped street tilesets; kind 8 emits suffix-0 straights along the chord, not corner pieces; corner_45..315 live in kind 9 fan (protected helper) and the slot-flags&8 fill.
+- **Job 207 card — no street-piece claims to correct 2026-12-30.** Its UNKNOWN "street/neighbour updates" (demolish/move) stays UNKNOWN; nothing in this piece contradicts job 207's demolish/move addresses.
+
+#### Viewer gaps (what to build; today read-only state)
+
+- `rust/app/src/desk/` (build mode W34) has **no 117 street tool, no mesh-graph nodes/edges, no street tileset loader, no piece placement**. `plot.rs` lays only buildings/fields; `rust/files/src/quay_1800.rs` is 1800-only and must not be used as a 117 rule.
+- `rust/files/src/` reads only two parts of `MeshGraphStyle`: `AdditionalConfigs` gates (`elements_117.rs:47-60`) and `PerSkinConfig/FilePath1x1Preview` (`build_menu.rs:151`). Missing: `MeshGraphStyle/PerSkinConfig/TileSetCfgFolder` parse into tileset entries; `0x142488ee0`-equivalent folder loader (`*.cfg` suffix match, 2-digit length parse, sort); `Street/PerSkinConfig/WedgeConfig` path reader.
+- Needed for street cursors/painting: node/edge representation (packed cell → node XZ via F6; edge heading/tileset index), kind + edge + suffix emitter (F3–F5), `0x1423d5b90` yaw/quat, `0x142486e10` cfg selection, and the `0x1423d49f0` kind-8 chord fill. Model files are the cfg's `<FileName>` (`.rdm`/`.fbx`), spawn through the existing model/visual loader (`0x1425f4300` equivalent).
+- Diagonal support requires: heading parity/diagonal step (F2), √2 length quantization (F4 kind 8, `0x1423d5830`), kind 8 chord fill, and the 4 diagonal wedge decals (`street_wedges_single_diagonal[_flipped].cfg`).
+- Global gates to expose/read at run time (not hard-code): `[q[0x14746f5f0]+0x30]` bits 0 (kind 8), 5 (0x20 kind 9 fillers), 6 (0x40 kind 9 emit), 15 (0x8000 predicates); node flags `N+0xd8` bits 1,2,4,6,8,9,10,11,12; edge/index bytes; slot table `0x145586ba0`. Their runtime defaults are UNKNOWN (next section).
+
+#### UNKNOWN (not read / not resolvable below `0x1478ed000`)
+
+- Everything at or above `0x1478ed000` was **never read** and is UNKNOWN: file listing `0x1482ef4b0`, `std::stoi` `0x155c5e190`, kind-8 bin scale `0x14a7e0af0`, kind-9 request helper `0x14a7e72f0`, predicate target `0x14a7e35b0`, spline submit `0x14af3a5c0`, visual node/edge creation from stream `0x14aa6f610`/`0x14aa727d0`, Street block getter `0x14c54cd10`, surface/corner geometry shown by `0x14af3a5c0`.
+- Who writes node fields `+0xd0` (slot), `+0xc4` (tileset index), `+0xc8` (store), `+0xd8` (flags), edge `+0xb0`/`+0xb8`, and entry `+0x2c0`; meaning of slot 0..6 and which slot Street assets use at run time (slot 0 inferred from kind-7 slot==0 and scale 1.0); mapping of active skin GUID → tile-set index (PerSkinConfig item index).
+- Default value/owner of global `[q[0x14746f5f0]+0x30]` flags bits 0/5/6/15 and of node flag bits (`+0xd8`), and of `N+0xd4/+0xdc`.
+- Full kind-9 per-case request table (depends on protected `0x14a7e72f0`); full `0x1423d49f0` e0 spline-record `0x40000` base condition and its visual consumer; complete `0x1423d4700` extra filler semantics; `0x1423d2110` bend factor exact formula (only partly read: returns 1 outside kind8/slot-flag-bit0, 0..1 in between); kind-10 writer; `_building_connector` emitter (suffix 25 has no below-boundary caller found; only loader/suffix table).
+- No runtime run, no viewer picture; all statements are static from today's exe and shipped files.
