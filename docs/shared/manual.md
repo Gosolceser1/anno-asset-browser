@@ -170,7 +170,8 @@ is yours again at once. *A random show for each object I open* is on at first: s
 **Several objects.** *Compare with another…* asks for a second object and shows both side by side. A right-click on an object in
 the list has *Add to scene* and the menu *Scene*: *Arrange…* moves, turns and removes the objects and adds more, *Save…* and
 *Load…* keep a scene, and `Ctrl+Z` undoes the last change. A production chain comes back with its carts as long as nothing in it was
-moved. In Anno 117 the turns to choose from have the slanted ones (45°, 135° …) for the buildings that the game lets stand so.
+moved. A farm that is shown with its fields comes into the scene with them, and is moved, turned, removed and saved as one.
+In Anno 117 the turns to choose from have the slanted ones (45°, 135° …) for the buildings that the game lets stand so.
 
 **Build with the mouse.** Switch on *Build on one ground* (above the build menu, or in the menu *Scene*). What you choose in the
 list now hangs on the mouse over the game's tiles instead of opening. A click builds it, a right-click takes a building

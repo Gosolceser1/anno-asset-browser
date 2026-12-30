@@ -687,7 +687,21 @@ OPEN: `desk/town.rs` takes the tiles from the first building; when that stands s
 building and what helps there (modules, fertilizer, power). Carts are in no file. *Load…* lays the chain anew and compares: when all stands are the same, the chain comes
 back with its carts and its ride; else (the game or the program changed since) the scene is shown as the file has it, without carts, and a message says so. When something
 in a chain is moved, added or removed, it is a scene as any other: its carts go, and its file names no chain. `--check` of a scene's file
-shows no carts. Tried in the window with Porridge (Anno 117, 25 objects) and Bread (Anno 1800, 147): saved, cleared, loaded and saved again gives the same file. NOT saved: modules laid with "Lay out its modules"; they stand in the layouts of the user, and a scene does not show them.
+shows no carts. Tried in the window with Porridge (Anno 117, 25 objects) and Bread (Anno 1800, 147): saved, cleared, loaded and saved again gives the same file. ~~NOT saved: modules laid with "Lay out its modules"; they stand in the layouts of the user, and a scene does not show them.~~ (Replaced the same day by the next entry.)
+
+**A farm goes into a scene with its fields (F57, second part, 2026-12-30, both games; `Stand::farm`, `heads`, `with_farms`, `joined` in `scene.rs`, `joins` and `pulls` in `desk/scenes.rs`).**
+*Add to scene* takes what one sees of the object on show: with *Fields and modules* the farm as the game ships it, with *As I laid it out* the user's own. In a scene it is one
+thing: *Arrange…* has one line for it, a pull moves all of it, a turn turns the pieces around the building, and × takes all of it away. A piece alone is changed in "Lay out its modules".
+- The rule is OURS, and so is the file: every object has `farm`, one number for a building and its modules, the building first; without the word it belongs to none. Older files are read as before.
+- Moved or turned by d degrees, each piece stands at `building + R(d) (piece - old building)`, with R(d) (x, z) = (x cos d + z sin d, -x sin d + z cos d), the turn of the picture; its own turn grows by d.
+  The places are rounded to a millionth of a metre. Only the building is put on the tiles; its pieces keep their places to it.
+- In "Build on one ground" the pieces are objects of their own: when the building is taken away there, its modules stay and belong to nobody.
+- NOT shown in a scene: the people on the fields, and the trees of a work area.
+- What the games have of the kind, each read in its own exe on 2026-12-30: **Anno 1800** writes for each building of a stamp GUID, Skin, Variation, IsBluePrint and `ComplexOwnerID` (8 bytes; the writer of
+  one entry 0x140b4c500, the field at 0x140b4cb00). **Anno 117** has the same word for the same thing: its writer of one entry 0x14357b020 has GUID, Skin, Variation, IsBluePrint and at 0x14357b1dc `ComplexOwnerID`,
+  8 bytes from the entry's +0x44; the tag around it is opened by 0x143573e80. A second list of entries (0x14357b250: PreviewType, SubTileGrid, RelativePos, IsDiagonal) has the word, too, at 0x14357b3e0.
+  Found again by the text `ComplexOwnerID`. Not read in Anno 117: who gives the number, so whether a farm shares it there. Our program uses none of these addresses: they only show that the word is in both.
+- A savegame keeps it the other way: the building lists its modules (`ModuleOwner`/`BinArray`, job 200). We write no savegame and read none for this.
 
 **What looks by its neighbours (2026-12-29, Anno 1800 only, `rust/files/src/joined_1800.rs`, asked with `Built::joins`; for "Lay out its modules").** A pier of
 the docklands, the pathway of the hacienda and seven more modules pick look and turn by what touches them (job 139; 0x140d198e0, 0x140d1a110 and 0x140c18770 read again,

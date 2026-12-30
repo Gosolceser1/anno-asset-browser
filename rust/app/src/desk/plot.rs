@@ -1243,6 +1243,7 @@ fn stands(owner: Option<&Owner>, cfg: &str, laid: &[Placed]) -> Vec<Stand> {
             x: -f64::from(own.place[0]), // the picture is mirrored (`Stand::place`)
             z: own.place[2].into(),
             turn: f64::from(own.turn).to_degrees(),
+            farm: 0,
         });
     }
     all

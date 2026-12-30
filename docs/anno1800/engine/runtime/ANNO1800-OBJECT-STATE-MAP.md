@@ -3334,6 +3334,10 @@ else:
 
 
 > **Checks, 2026-12-30** in today's `Anno1800.exe`: only the first two entries of the table read again (`0x140c102a0`: ID, Variation): confirmed.
+>
+> **`files`, 2026-12-30**, read again in today's `Anno1800.exe`, confirmed: in `0x140c102a0` also ObjectFolderID (default 1, `0x140c10b4a`), Position, Direction (default 0, `0x140c10ef0`),
+> ParticipantID (`0x140c1106d`) and StateBits (default 71, `0x140c110d7`); in `0x14108b5e0` the list of modules (`ModuleOwner`/`BinArray`): (n + 1) * 8 bytes, each of the n steps is
+> the module's number less (the one before + 1), the first less 0 (`0x14108c188`), and the last 8 bytes are two numbers of 4 bytes. `layouts.rs` reads that list.
 
 ### Short answer
 A placed building in an Anno 1800 save is one tag in the `objects` chunk written by the object-map serializer **`0x140c2b0c0`** (called `0x1407fffa0` at `0x1407fffd6` <- `0x1407d7370` at `0x1407d73de`; on save opens `"objects"` with `0x140098f20` at `0x140c2b1da`, closes `0x140098ec0` at `0x140c2b74d`). For each object **`0x140ca54e0`** writes the child tag and its `guid` (4-byte u32 asset GUID from record `+8`; skipped if 0), then `0x140c2b0c0` calls record `vt4` = **`0x140c102a0`** (record vtable base `0x14510ddc0`, slot 4 at `0x14510dde0`). `0x140c102a0` writes the record tags in order (each omitted when equal to its default); then the component nodes follow in the record's component-vector order.

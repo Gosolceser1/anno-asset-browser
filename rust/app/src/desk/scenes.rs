@@ -176,8 +176,15 @@ impl Scenes {
         read.entry(key).or_insert_with(|| Rc::new(Markers::read(cfg, &shelf.game))).clone()
     }
 
-    fn extent(&self, shelf: &Shelf, cfg: &str, turn: f64) -> Extent {
-        scene::extent(&self.markers(shelf, cfg), turn)
+    /// The extent of *head* and of its modules among *all*. A piece of a drawn field has no ground, and
+    /// is not as wide as a building without one.
+    fn whole(&self, shelf: &Shelf, all: &[Stand], head: &Stand) -> Extent {
+        let its = all.iter().filter(|own| own.farm == head.farm && head.farm > 0).skip(1);
+        let one = |own: &Stand| scene::extent(&self.markers(shelf, &own.cfg), own.turn);
+        let has = |own: &&Stand| !self.markers(shelf, &own.cfg).outlines.is_empty();
+        let its = its.filter(has).map(|own| (own, one(own)));
+        let all: Vec<_> = [(head, one(head))].into_iter().chain(its).collect();
+        scene::whole(&all)
     }
 }
 
@@ -292,10 +299,12 @@ impl State {
         }
     }
 
-    /// What each of them stands on, as it is turned.
+    /// What each of these heads stands on, as it is turned, with its modules.
     pub(super) fn extents(&self, all: &[Stand]) -> Vec<Extent> {
         let Some(shelf) = self.shelf() else { return Vec::new() };
-        all.iter().map(|own| self.scenes.extent(&shelf, &own.cfg, own.turn)).collect()
+        let all = scene::with_farms(all, &self.stands());
+        let heads = scene::heads(&all);
+        heads.iter().map(|own| self.scenes.whole(&shelf, &all, own)).collect()
     }
 
     /// These are the scene from now on: the panel changed it.
@@ -319,12 +328,17 @@ impl State {
         self.shows_scene(false);
     }
 
-    /// The user pulled that object so far in the picture.
+    /// The user pulled that object so far in the picture. A farm goes as one.
     pub(super) fn pulls(&self, stand: usize, way: [f64; 2]) {
-        let (Some(which), mut all) = (self.which.get(), self.stands()) else { return };
-        let Some(own) = all.get_mut(stand) else { return };
-        *own = own.moved(way);
-        self.scenes.takes(which, all, "Move");
+        let (Some(which), all) = (self.which.get(), self.stands()) else { return };
+        let Some(own) = all.get(stand) else { return };
+        let mut heads = scene::heads(&all);
+        let is_it = |one: &Stand| if own.farm > 0 { one.farm == own.farm } else { one == own };
+        let Some(at) = heads.iter().position(is_it) else { return };
+        if let Some(one) = self.on_tiles(&heads, &[heads[at].pulled(way)]).pop() {
+            heads[at] = one;
+        }
+        self.scenes.takes(which, scene::with_farms(&heads, &all), "Move");
         self.shows_scene(false);
     }
 
@@ -335,13 +349,19 @@ impl State {
         let own_name = |own: &str| named(shelf.which(), own, |name| shelf.game.has(name));
         let (file, beside) = (own_name(file), beside.map(own_name));
         let first = beside.filter(|own| all.iter().all(|one| one.cfg != *own));
+        // What is on show comes with the modules that one sees there.
+        let shown = self.object.borrow().as_ref().map(|own| own_name(&own.file));
+        let with = super::farms::With::of(&self.now.get().wishes);
         for file in first.iter().chain([&file]) {
-            all = scene::joined(
-                &all,
-                &self.extents(&all),
-                file,
-                self.scenes.extent(&shelf, file, 0.0),
-            );
+            let farm = (shown.as_ref() == Some(file)).then(|| super::farms::stands(&shelf, file, with));
+            let alone = || vec![Stand { cfg: file.clone(), ..Stand::default() }];
+            let mut its = farm.flatten().unwrap_or_else(alone);
+            its.iter_mut().for_each(|own| own.farm = 1);
+            let wide = self.scenes.whole(&shelf, &its, &its[0]);
+            let there = scene::heads(&all);
+            let whole = |own: &Stand| self.scenes.whole(&shelf, &all, own);
+            let there: Vec<Extent> = there.iter().map(whole).collect();
+            all = scene::joined(&all, &there, &its, wide);
         }
         self.scenes.takes(shelf.which(), all, "Add to scene");
         self.shows_scene(true);

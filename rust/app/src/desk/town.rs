@@ -492,7 +492,7 @@ impl Town {
         let turn = f64::from(self.turn as f32 * FRAC_PI_4).to_degrees().round();
         let [x, z] = place;
         self.all.push(Standing {
-            own: Stand { cfg, x: self.off[0] - x, z: z - self.off[1], turn },
+            own: Stand { cfg, x: self.off[0] - x, z: z - self.off[1], turn, farm: 0 },
             piece: Some(piece),
         });
         true
@@ -670,7 +670,11 @@ impl Town {
                 self.note = Some(LAST);
                 return;
             }
-            self.all.remove(own);
+            let farm = self.all.remove(own).own.farm;
+            // The modules of a building that goes are objects of their own from now on.
+            if farm > 0 && self.all[..own].iter().all(|own| own.own.farm != farm) {
+                self.all.iter_mut().filter(|own| own.own.farm == farm).for_each(|own| own.own.farm = 0);
+            }
             self.fresh = None;
             self.changed();
         }
@@ -739,7 +743,7 @@ impl Town {
         };
         let turn = f64::from(self.turn as f32 * FRAC_PI_4).to_degrees().round();
         let ([x, z], off) = (place, self.off);
-        Some((Stand { cfg, x: off[0] - x, z: z - off[1], turn }, may))
+        Some((Stand { cfg, x: off[0] - x, z: z - off[1], turn, farm: 0 }, may))
     }
 
     /// The grid of the game around what is in hand, when it has to be laid anew. *side*: which way
