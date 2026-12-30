@@ -43,7 +43,7 @@ use anno_files::game::{Game, Which};
 use anno_files::placement::Placement;
 use anno_files::plot::{Piece, Quarter, Why, eighths};
 use anno_files::program::Program;
-use anno_files::scene::Stand;
+use anno_files::scene::{self, Stand};
 
 use super::in_hand::Carried;
 use super::plot::{ABOVE, HOUSE, LAID, MAY, MAY_NOT, outline, raised, text};
@@ -267,17 +267,12 @@ impl Town {
         all: Vec<(Stand, Option<Arc<Piece>>)>,
     ) -> Self {
         let all: Vec<_> = all.into_iter().map(|(own, piece)| Standing { own, piece }).collect();
-        let first = all.iter().find_map(|own| {
-            Some((on_map(&own.own, [0.0; 2]), own)).filter(|_| own.piece.is_some())
-        });
-        let off = first.and_then(|(at, own)| {
-            let to = own.piece.as_ref()?.snaps(&placement, at, turn_of(&own.own))?;
-            Some([0, 1].map(|axis| to[axis] - at[axis]))
-        });
+        let there: Vec<_> = all.iter().map(|own| (&own.own, own.piece.as_deref())).collect();
+        let off = scene::offset(&there, &placement);
         Self {
             which,
             placement,
-            off: off.unwrap_or_default(),
+            off,
             all,
             things: Vec::new(),
             held: 0,
@@ -777,21 +772,22 @@ impl Town {
         self.all.iter().map(|own| is_at(&own.own)).eq(stands.iter().map(is_at))
     }
 
-    /// Take away what stands under the mouse.
-    pub fn takes(&mut self) {
+    /// Take away what stands under the mouse; what that was.
+    pub fn takes(&mut self) -> Option<Stand> {
         if self.moved.is_some() {
-            return self.drops();
+            self.drops();
+            return None;
         }
-        if let Some(own) = self.under() {
-            if self.all.len() == 1 {
-                self.note = Some(LAST);
-                return;
-            }
-            let gone = self.all.remove(own);
-            self.carried.takes_back(&gone.own);
-            self.fresh = None;
-            self.changed();
+        let own = self.under()?;
+        if self.all.len() == 1 {
+            self.note = Some(LAST);
+            return None;
         }
+        let gone = self.all.remove(own).own;
+        self.carried.takes_back(&gone);
+        self.fresh = None;
+        self.changed();
+        Some(gone)
     }
 
     fn changed(&mut self) {

@@ -102,6 +102,8 @@ Pictures, sounds, texts and the XML of a file open in views of their own.
 **The ground.** *View* → *Ground grid* (`G`): *As in the game* is the grid of the game's own build mode; a new user starts with it.
 *As in Anno 117, slanted* is that game's second grid. *Quiet* and *Clear* are ours: a cell is one tile, each fifth line a
 little stronger. *Building plot* marks the ground that the building takes. *Ground height* moves ships and quays against the water.
+*View* → *Ground of its region* lays the land of its region under what stands on plain land (on at first, and kept); quays, coast,
+beach and water have none. It is only in the picture: exports, Blender and the numbers of the card are without it.
 
 **The card in the corner and *Info*** say what a building needs around it:
 
@@ -243,6 +245,9 @@ A model that you or another modder made opens with the game's own files behind i
 - The program finds out itself for which game the model was made, by the files that it names, and changes to that game.
 - A mod's lists of changes (`<ModOps>`) count, so its buildings stand in the list and in the build menu with their names
   and prices. The list behind the card's line says what was changed, and what could not be.
+- *The game's kit of its region* (*Object* → *Inspect*) lists what the game's buildings of that region share, the most used first: models,
+  textures, effects and props that a building of yours can use to belong there. Under a file, *Buildings that use this file* names
+  the game's buildings that have it.
 - *Stand it beside the game's* puts the building on one ground between the four different buildings of the game that are nearest to
   it (its kind, its region, its size), in the same light, and the camera rides round them once. For a building on land none at
   the water is taken. *Info* says *Kind guessed* when no list of the game knows the building: then they can be the wrong ones.
@@ -395,7 +400,7 @@ A grey line has nothing to do for the open object; often it says why. *(1800)* o
 
 | Under | Lines |
 |---|---|
-| the menu itself | *Reset camera*, *Perspective*, *One frame back*, *One frame on*, *Ground height*, *Fields and modules*, *Lay out its modules*, *As I laid it out*, *Work area and trees*, *Exploded view*, *Slicing plane and round hole*, *Zoom to the selected part*, *Hide the selected part*, *Show only the selected part*, *Show all parts*, *Save picture (PNG)*, *Copy picture* |
+| the menu itself | *Reset camera*, *Perspective*, *One frame back*, *One frame on*, *Ground of its region*, *Ground height*, *Fields and modules*, *Lay out its modules*, *As I laid it out*, *Work area and trees*, *Exploded view*, *Slicing plane and round hole*, *Zoom to the selected part*, *Hide the selected part*, *Show only the selected part*, *Show all parts*, *Save picture (PNG)*, *Copy picture* |
 | *Detail level* | *Best*, *LOD 0*, *LOD 1*, *LOD 2*, *LOD 3*, *LOD 4* |
 | *Speed* | *0.1x*, *0.25x*, *0.5x*, *1x*, *2x*, *5x* |
 | *Ground grid* | *Off*, *As in the game*, *As in Anno 117, slanted*, *Quiet*, *Clear*, *Building plot* |
@@ -408,7 +413,7 @@ A grey line has nothing to do for the open object; often it says why. *(1800)* o
 |---|---|
 | the menu itself | *Add to favorites*, *Previous object*, *Next object*, *Compare with another…*, *Open in Blender*, *Export GLB…*, *Still picture (Blender)*, *Show one model* |
 | *What Extract saves* | *Object with models and textures*, *Only its images*, *Textures: full size*, *Textures: medium*, *Textures: small*, *Textures: every size* |
-| *Inspect* | *Dependencies*, *Source XML*, *Debug report*, *List props inside props too*, *Details bar* |
+| *Inspect* | *Dependencies*, *Source XML*, *The game's kit of its region*, *Buildings that use this file*, *Debug report*, *List props inside props too*, *Details bar* |
 
 ---
 

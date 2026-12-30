@@ -77,6 +77,8 @@ pub enum Sees {
     Grid(Option<Look>),
     /// Whether the grid marks the ground that the building takes.
     Plot(bool),
+    /// It stands on the ground of its region (`Picks::on_ground`).
+    Land(bool),
     Perspective(bool),
     Wireframe(bool),
     /// The front of each surface in blue, its back in red.
@@ -130,6 +132,7 @@ impl Sees {
             "blurred" => Self::Blurred(true),
             "no-grid" => Self::Grid(None),
             "no-plot" => Self::Plot(false),
+            "no-land" => Self::Land(false),
             "game-grid" => Self::Grid(Some(Look::Game)),
             "slanted-grid" => Self::Grid(Some(Look::Slanted)),
             "quiet" => Self::Grid(Some(Look::Quiet)),
@@ -177,6 +180,7 @@ pub struct Wishes {
     pub blurred: bool,
     pub grid: Option<Look>,
     pub plot: bool,
+    pub land: bool,
     pub perspective: bool,
     pub wireframe: bool,
     pub sides: bool,
@@ -215,6 +219,7 @@ impl Default for Wishes {
             blurred: false,
             grid: Some(Look::Game),
             plot: true,
+            land: true,
             perspective: true,
             wireframe: false,
             sides: false,
@@ -272,6 +277,7 @@ impl Wishes {
             Sees::Blurred(own) => self.blurred = own,
             Sees::Grid(own) => self.grid = own,
             Sees::Plot(own) => self.plot = own,
+            Sees::Land(own) => self.land = own,
             Sees::Perspective(own) => self.perspective = own,
             Sees::Wireframe(own) => self.wireframe = own,
             Sees::Sides(own) => self.sides = own,

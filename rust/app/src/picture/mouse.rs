@@ -115,7 +115,10 @@ impl Scene {
         self.goes_over_plot(at);
         let Some(plot) = &mut self.laying else { return false };
         if button == Button::Right {
-            plot.takes();
+            // It comes down in this scene; the next one is without it.
+            if let Some(gone) = plot.takes() {
+                self.takes_away(&[gone]);
+            }
         } else {
             plot.lays();
         }

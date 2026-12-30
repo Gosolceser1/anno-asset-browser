@@ -96,6 +96,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
@@ -295,6 +296,9 @@ const LOOKS: [(&str, Option<Look>); 5] = [
     ("clear", Some(Look::Clear)),
 ];
 const PLOT: &str = "building plot";
+const LAND: &str = "ground of its region";
+/// "Ground of its region", for the thread that reads the models: whoever asks for one need not say it.
+static HAS_LAND: AtomicBool = AtomicBool::new(true);
 const SURPRISE: &str = "show at opening";
 const NOT_ZOOMED: &str = "smaller window";
 const PLACE: &str = "window";
@@ -728,6 +732,7 @@ fn reads(wanted: &Receiver<Wanted>, tell: &Sender<Told>, reporter: &Reporter) {
             let before = before.unwrap_or_default();
             Picks { sequence: starts.or(before.sequence), ..before }
         });
+        let picks = Picks { on_ground: HAS_LAND.load(Relaxed), ..picks };
         turn += 1;
         let says = reporter.clone();
         steps::begins(turn, Box::new(move |own, share| says.tell(News::Step(own, share))));
@@ -820,7 +825,9 @@ impl Desk {
         // A test looks at the object itself, unless its settings say otherwise.
         let is_test = std::env::args().any(|own| own == "--test" || own == "--tour");
         let surprises = kept.get(SURPRISE).map_or(!is_test, |own| own == "on");
-        let choices = [Sees::Plot(is_marked), Sees::Surprise(surprises)];
+        let has_land = kept.get(LAND) != Some("off");
+        HAS_LAND.store(has_land, Relaxed);
+        let choices = [Sees::Plot(is_marked), Sees::Land(has_land), Sees::Surprise(surprises)];
         for own in look.map(|own| Sees::Grid(own.1)).into_iter().chain(choices) {
             wishes.take(own);
             let _ = tell.send(Told::Sees(own));
@@ -1733,7 +1740,8 @@ impl State {
     ) -> Vec<(Field, Rect)> {
         let (letters, theme) = (&*self.letters.borrow(), self.theme());
         if let Some(shelf) = self.shelf_of(own.which) {
-            self.texts.follows(shelf, &own.file, what, &self.asks_texts);
+            let region = self.plays.borrow().region.clone();
+            self.texts.follows(shelf, &own.file, (what, region), &self.asks_texts);
         }
         let Rect { left, right, .. } = free;
         parts.push(Part::new(free, Kind::Fill(theme.field), "", None));
@@ -1742,6 +1750,8 @@ impl State {
                 What::Source => "Loading the file…",
                 What::Needs { .. } => "Collecting the files it needs…",
                 What::Changes => "Comparing it with the original…",
+                What::Kit => "Reading what the buildings of the game are made of…",
+                What::Users => "Looking for the buildings that use it…",
             };
             let kind = Kind::Label(Font::Bold, theme.text, Side::Middle);
             parts.push(Part::new(free, kind, words, None));
@@ -1766,7 +1776,7 @@ impl State {
             parts.push(Part::new(report, Kind::Button, "Full report", does));
             let place = Rect { left: field.right + 12, right: report.left - 8, ..report };
             let kind = Kind::Label(Font::Usual, theme.soft, Side::Left);
-            parts.push(Part::new(place, kind, self.texts.table.summary(), None));
+            parts.push(Part::new(place, kind, self.texts.summary(), None));
             places.table = Rect { bottom: above, ..free };
             return vec![(Field::InText, field)];
         }
@@ -2069,6 +2079,13 @@ impl State {
             let hint = match self.has_text.get() {
                 Some(What::Source) => "The object's .cfg file as the game reads it",
                 Some(What::Changes) => "What was changed in Blender",
+                Some(What::Kit) if self.texts.is_table() => {
+                    "What the game's buildings of this region share, the most used first · \
+                     Double-click a file to see it"
+                }
+                Some(What::Users) if self.texts.is_table() => {
+                    "Double-click a building to open it"
+                }
                 Some(_) if self.texts.is_table() => "Double-click a file to see it",
                 Some(_) => "Every file this object needs, and the archive it comes from",
                 None if picture.is_some() => "",
@@ -4326,6 +4343,11 @@ impl State {
                         name.into_iter().for_each(|own| self.keeps(GRID, own.0));
                     }
                     Sees::Plot(own) => self.keeps(PLOT, if own { "on" } else { "off" }),
+                    Sees::Land(own) => {
+                        HAS_LAND.store(own, Relaxed);
+                        self.keeps(LAND, if own { "on" } else { "off" });
+                        self.reads_as(self.plays.borrow().picks, true);
+                    }
                     Sees::Modules(_) | Sees::Area(_) | Sees::Laid(_) => self.stands_anew(),
                     Sees::Surprise(own) => self.keeps(SURPRISE, if own { "on" } else { "off" }),
                     _ => {}
