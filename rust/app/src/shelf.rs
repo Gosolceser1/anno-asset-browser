@@ -24,12 +24,14 @@ use anno_files::woodcutters::Woodcutters;
 use anno_files::work_area::{Areas, Tile};
 use anno_sound::names::Names;
 
+use crate::areas;
 use crate::card_facts::CardFacts;
 use crate::cast;
 use crate::daylight::Day;
 use crate::desk::leads::{Lead, Limits};
 use crate::desk::owner::Owners;
 use crate::explosions::Files;
+use crate::field_workers;
 use crate::front::Told;
 use crate::graphics::Graphics;
 use crate::grove::Life;
@@ -406,7 +408,12 @@ impl Shelf {
         };
         let mut all: Vec<_> = stands.iter().map(one).collect();
         self.lays_the_ground(&mut all);
-        let mut model = Model::of_scene(&self.game, &all, goes, picks)?;
+        let hands = field_workers::in_scene(self, stands);
+        let out = areas::in_scene(self, &mut all);
+        // Nobody works at a ruin.
+        let own: &[&[_]] = if picks.is_ruin { &[] } else { &[&hands, &out] };
+        let goes = [&[goes], own].concat().concat();
+        let mut model = Model::of_scene(&self.game, &all, &goes, picks)?;
         model.shakes = self.catalogue.shakes;
         model.thrown = self.thrown().clone();
         model.planned = stands.first().and_then(|own| self.planned(&own.cfg));

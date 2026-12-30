@@ -1277,6 +1277,9 @@ file (`.fc`) work in its yard. Those who go out to the trees are no part of the 
 - **OURS:** they go straight, only round their own hut and through the trees; 0.3 s to appear and to be gone; they come out where the carts begin (`transporter_spawn` in the `.ifo`).
 - **Not there, by name:** in Anno 117 nobody is seen who was already on the way home when the building is opened; who taps resin or gathers without felling.
 
+- **In a scene, too (S26, 2026-12-30):** in a production chain and in the build mode each hut has its trees and its people (`areas::in_scene`), on the
+  tiles of its work area on which no other building and no field stands. OURS: a tile that two huts reach has a tree of the nearer one.
+  They go straight, also through a neighbour.
 - **Seen (2026-12-29):** `reports/screenshots/shows/woodcutters.png`, a hut of each game 0.3 s before the fall, 1 s and 5 s after it: the man strikes at the trunk, it goes over, he walks away; Anno 117 leaves the stump. To aim at one: the log names the first six falls with their second and place; an object opens some seconds into that clock (`Figure::opens_at`), so `--second` is the second of the fall less the one that the line `view_1` says at `--second 0`; the place in `--views` is `yaw,pitch,3m,-x,0.4,zt`.
 
 ## A production chain as a scene and a show (S17, 2026-12-29: findings and plan; steps 1 to 4 built)
@@ -1518,8 +1521,11 @@ What one sees when a farm is shown with its modules (the window's switch, `desk/
 - **OURS, and said so in the code:** the farm is at full work; straight ways round the farm building; all repeats after five minutes or a
   little more; in Anno 117 the next worker has the looks of the one before.
 - **Not there, by name:** the tractors, harvesters and fertilizer carts of Anno 1800 (`VehicleSpawners`; the log names them) **[Job 203, confirmed 2026-12-30: `rust/app/src/field_workers.rs:335-337` still logs only NOT DRAWN; no rendering/model code; see animation-and-feedback.md "Job 203".]** and with them the
-  smaller number of hands; the factor of the quality setting; that nobody works in some weather (Anno 117, `0x143d4a5f4`). In a
-  production chain (`chain_scene`) and in the build mode the farms have no hands yet: they lay the fields in a way of their own.
+  smaller number of hands; the factor of the quality setting; that nobody works in some weather (Anno 117, `0x143d4a5f4`).
+- **In a production chain and in the build mode, too (S26, 2026-12-30):** `field_workers::in_scene` finds each farm of a scene with the fields that
+  touch it, and the rules above give it its hands. Checked with the arrangements that the games ship, each twice in a scene and turned: every
+  field found, 0.0000 tiles off (3 crop farms of Anno 1800, 13 of Anno 117), 2 to 7 ms. Seen: the chains 500002 and 3260,
+  `reports/screenshots/shows/fields_in_chain.png`. A ruin has nobody.
 - **Pictures:** `reports/screenshots/shows/fields_1800.png`, `fields_117.png` (seconds 0, 30, 60, 120), `fields_past.png` (0 and 60).
 
 ### Setting a building down (S24, 2026-12-30)

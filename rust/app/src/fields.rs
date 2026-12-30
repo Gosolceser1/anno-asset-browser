@@ -7,7 +7,6 @@ use anno_files::modules::Owners;
 use anno_files::program::Program;
 use anno_files::scene::Stand;
 
-use crate::field_workers::{self, Fields, Triangle};
 use crate::model::Model;
 use crate::plays::Picks;
 use crate::shelf::Shelf;
@@ -15,10 +14,7 @@ use fences::{Fences, Grid};
 use pieces::{Folder, Piece, Rules};
 
 mod fences;
-mod pieces;
-
-/// The limit of a farm that counts its fields.
-const MAIN: &str = "main";
+pub mod pieces;
 
 pub struct Farm {
     pub stands: Vec<Stand>,
@@ -26,8 +22,6 @@ pub struct Farm {
     pub from: String,
     /// What of it is not drawn, and why.
     pub lacks: Vec<String>,
-    /// The ground that people work on.
-    pub fields: Fields,
 }
 
 impl Farm {
@@ -57,8 +51,6 @@ impl Farm {
     ) -> Self {
         let mut stands = vec![Stand { cfg: cfg.into(), ..Stand::default() }];
         let (mut unshipped, mut heights) = (0, 0);
-        let mut fields = Fields { owner: own.owner, ..Fields::default() };
-        let modules = owners.numbered(own.owner).map_or(&[][..], |own| &own.modules);
         for one in &own.placed {
             let Some(file) = own.file(owners, one) else {
                 unshipped += 1;
@@ -68,10 +60,6 @@ impl Farm {
             // Whoever stands on a slope of the island: a scene is flat.
             heights += usize::from(y != 0.0);
             stands.push(stand(file, [x, z], turn));
-            let module = modules.iter().find(|own| own.guid == one.guid);
-            if module.is_some_and(|own| own.kind == MAIN) {
-                fields.stands.extend(stands.last().cloned());
-            }
         }
         let (mut bare, mut directed) = (0, 0);
         for field in own.drawn.iter().filter(|own| !own.is_fence) {
@@ -92,7 +80,6 @@ impl Farm {
             let folder = Folder::new(rules, module.is_directed, files);
             let (found, left) = folder.laid(&field.covers, field.size[0], corner(own, field));
             bare += left;
-            fields.drawn.push(parts(own, field));
             stands.extend(found.iter().map(|piece| {
                 let ([x, _, z], turn) = own.beside(&placed(field, piece));
                 stand(&files[piece.file], [x, z], turn)
@@ -133,7 +120,7 @@ impl Farm {
         let lacks = lacks.into_iter().filter(|own| own.0 > 0);
         let mut lacks: Vec<_> = lacks.map(|(many, what)| format!("{many} {what}")).collect();
         lacks.extend(rules.and_then(Result::err));
-        Self { stands, from: own.from.clone(), lacks, fields }
+        Self { stands, from: own.from.clone(), lacks }
     }
 }
 
@@ -143,23 +130,8 @@ fn stand(cfg: &str, [x, z]: [f32; 2], turn: f32) -> Stand {
         x: -f64::from(x), // the picture is mirrored (`Stand::place`)
         z: f64::from(z),
         turn: f64::from(turn).to_degrees(),
+        ..Stand::default()
     }
-}
-
-/// The parts that the *field* covers (`fences` says how they lie), as the building sees them.
-fn parts(own: &Layout, field: &Drawn) -> Vec<Triangle> {
-    let covered = field.covers.iter().enumerate().filter(|own| *own.1);
-    let parts = covered.map(|(at, _)| {
-        let (row, tile, part) = (at / field.size[0], at % field.size[0] / 4, at % 4);
-        let [x, z] = [field.corner[0] + tile as f32, field.corner[1] + row as f32];
-        let [one, other] = [[1, 2], [2, 3], [3, 0], [0, 1]][part];
-        let corner = |at: usize| [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]][at];
-        [corner(one), corner(other), [0.5, 0.5]].map(|[right, down]| {
-            let [x, _, z] = own.seen([x + right, 0.0, z + down]);
-            [f64::from(x), f64::from(z)]
-        })
-    });
-    parts.collect()
 }
 
 /// The tile of the island that the grid of the *field* begins with.
@@ -186,12 +158,7 @@ pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
     let farm = farm.ok_or_else(missing)?;
     crate::journal::tells(&format!("{} objects, arranged as in {}", farm.stands.len(), farm.from));
     farm.lacks.iter().for_each(|own| crate::journal::tells(&format!("NOT DRAWN: {own}")));
-    let (workers, said) = match shelf.field_hands() {
-        Ok(hands) => field_workers::of(&shelf.game, hands, &farm.fields, cfg),
-        Err(why) => (Vec::new(), vec![format!("NOT DRAWN: who works on the fields: {why}")]),
-    };
-    said.iter().for_each(|own| crate::journal::tells(own));
-    shelf.scene_with(&farm.stands, &workers, picks)
+    shelf.scene_with(&farm.stands, &[], picks) // who works on the fields comes with every scene
 }
 
 #[cfg(test)]

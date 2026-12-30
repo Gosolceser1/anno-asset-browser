@@ -295,13 +295,14 @@ fn moving(
     reads: &mut Reads,
     making: &mut Making,
     loom: Option<&Loom>,
-    lives: &HashMap<usize, Life>,
+    lives: &[&HashMap<usize, Life>],
 ) -> Figure {
     let can_turn = reads.game.turning().inspect_err(told_still).is_ok();
     let mut mesh = |name: &str| making.mesh(name).ok();
     let cloth = |name: &str| loom?.mesh(name);
     let theirs: HashSet<usize> = found.people.iter().flat_map(|own| own.parts.clone()).collect();
-    let life = |part: &Part| lives.get(&part.mount?).copied();
+    // One for each object of a scene; who goes between them has none.
+    let life = |part: &Part| lives.get(part.object)?.get(&part.mount?).copied();
     let mut own = Figure::of_parts(reads, name, found, &mut mesh, &cloth, |number, mesh| {
         let part = &found.all[number];
         let is_somebody = theirs.contains(&number);
@@ -989,8 +990,12 @@ impl Model {
         let mut loom = Loom::new(game, &found, &mut |name| making.mesh(name).ok());
         opening_times::took("cloth");
         self.add_lava(opening, making.game);
+        let lives: Vec<_> = match scene {
+            [] => vec![&opening.lives],
+            all => all.iter().map(|own| &own.1.lives).collect(),
+        };
         let mut figure =
-            reads.as_mut().map(|reads| moving(name, &found, reads, making, loom.as_ref(), &opening.lives));
+            reads.as_mut().map(|reads| moving(name, &found, reads, making, loom.as_ref(), &lives));
         if let Some(figure) = &mut figure {
             burns_what_moves(figure, &found, making);
             self.puts_on_ground(figure, &found, making);

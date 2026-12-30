@@ -198,6 +198,21 @@ fn named(path: &str) -> Option<(usize, [usize; 2])> {
     Some((TRIANGLES[lies], [size, size]))
 }
 
+/// The ground under the piece with that file as it lies unturned, from its place: what `Folder`
+/// takes of the field for it, told by its name alone. None: it is no such piece.
+pub fn covered(file: &str) -> Option<Vec<[[f64; 2]; 3]>> {
+    let (row, [wide, deep]) = named(file)?;
+    let [x, z] = [wide, deep].map(|own| own as f64);
+    if TRIANGLES.contains(&row) {
+        return Some(vec![[[0.0, 0.0], [x, 0.0], [0.0, z]]]);
+    }
+    let [x, z] = [x / 2.0, z / 2.0];
+    let corners = [[-x, -z], [x, -z], [x, z], [-x, z]];
+    // The first part of a tile lies between its second corner and the third.
+    let part = |at: usize| [corners[(at + 1) % 4], corners[(at + 2) % 4], [0.0, 0.0]];
+    Some((0..PARTS).filter(|at| row >> at & 1 == 1).map(part).collect())
+}
+
 impl<'a> Folder<'a> {
     pub fn new(rules: &'a Rules, has_direction: bool, files: &[String]) -> Self {
         let table = &rules.tables[usize::from(has_direction)];
@@ -408,6 +423,17 @@ pub mod tests {
     fn files() -> Vec<String> {
         let own = ["01x01_v1", "02x02_v1", "02x02_v2", "tri02_v1", "x000_v1", "x00x", "x0xx_v2"];
         own.map(|own| format!("data/barley_ground_{own}.cfg")).into()
+    }
+
+    #[test]
+    fn a_piece_tells_the_ground_under_it() {
+        let of = |own: &str| covered(&format!("data/barley_ground_{own}.cfg"));
+        let size = |own: &str| of(own).map(|own| own.len());
+        // Of one tile the last part, at its upper side; and a whole one has four, however large.
+        assert_eq!(of("x000_v1"), Some(vec![[[-0.5, -0.5], [0.5, -0.5], [0.0, 0.0]]]));
+        assert_eq!([size("x00x"), size("x0xx_v2"), size("02x04_v1")], [Some(2), Some(3), Some(4)]);
+        assert_eq!(of("tri02_v1"), Some(vec![[[0.0, 0.0], [2.0, 0.0], [0.0, 2.0]]]));
+        assert_eq!(of("fence"), None);
     }
 
     /// The numbers are what the game's own function gave (`anno_research 117 run 0x142641f70`).
