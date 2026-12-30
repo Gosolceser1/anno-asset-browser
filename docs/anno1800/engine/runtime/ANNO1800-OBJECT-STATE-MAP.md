@@ -13,6 +13,7 @@
 - [A sequence without animation, and a model without joints (job 36, 2026-12-26, PROVEN in installed Anno1800.exe)](#a-sequence-without-animation-and-a-model-without-joints-job-36-2026-12-26-proven-in-installed-anno1800exe)
 - [Where a gun's projectile starts (job 39, 2026-12-27, PROVEN, installed Anno1800.exe)](#where-a-guns-projectile-starts-job-39-2026-12-27-proven-installed-anno1800exe)
 - [From which side a moving object goes forward (job 43, 2026-12-27, installed Anno1800.exe, PROVEN)](#from-which-side-a-moving-object-goes-forward-job-43-2026-12-27-installed-anno1800exe-proven)
+- [The build mode (Anno 1800, 2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`slots`/`text` + shipped `assets.xml`; list by `window`, job W34)](#the-build-mode-anno-1800-2026-12-29-installed-anno1800exe-raw-shortcodeslotstext--shipped-assetsxml-list-by-window-job-w34)
 - [Modules of a building (job 96, Anno 1800, 2026-12-28)](#modules-of-a-building-job-96-anno-1800-2026-12-28)
 - [Job 119 (Anno 1800, 2026-12-29, installed exe raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`properties.xml`/`templates.xml`): how a building with FreeAreaProductivity gets its productivity — PROVEN unless marked](#job-119-anno-1800-2026-12-29-installed-exe-raw-shortcodebytesabout--shipped-assetsxmlpropertiesxmltemplatesxml-how-a-building-with-freeareaproductivity-gets-its-productivity--proven-unless-marked)
 - [Job 123 (Anno 1800, 2026-12-29, installed exe raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`properties.xml`/`templates.xml`/texts): what else decides whether a module may stand, beyond the radius — PROVEN unless marked](#job-123-anno-1800-2026-12-29-installed-exe-raw-shortcodebytesabout--shipped-assetsxmlpropertiesxmltemplatesxmltexts-what-else-decides-whether-a-module-may-stand-beyond-the-radius--proven-unless-marked)
@@ -589,6 +590,86 @@ changes this forward axis or adds a quarter; the `Walking` property only supplie
   code of street-life `TrafficFeedbackUnit` path simulation; full `CPropertyWalking` runtime state layout beyond
   `+0x18/+0x29/+0x30/+0x50/+0x58/+0x6c`; whether any shipped moving model is authored facing another axis
   (not surveyed here). No runtime/picture comparison was made.
+
+## The build mode (Anno 1800, 2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`slots`/`text` + shipped `assets.xml`; list by `window`, job W34)
+
+**What this is.** The numbered list of everything between the click in the build menu and the building that stands, from the root down, with
+what our program has of it. It is the plan for "build in the viewer as in the game"; the pieces are given out from it.
+**How to read "Proven".** *today* = read by `window` in today's exe while writing this list. *job N, checks* = `checks` read it again and
+marked it. *job N* alone = an answer that nobody read again: a lead. Nothing here is a typed value for our code: numbers are read at run time.
+
+**The root.** `CBuildModeManager` (vtable `0x1450ec050`, 56 slots; found again by the texts "BuildMode" and "BuildModeManager", which slot 46
+`0x140871ad0` hands to the scripts). It holds the one mode that is on (`+0x50`), the lit-up map (`+0x58`) and the drawer of the grid (`+0xc8`).
+- `0x140872400` begins a mode: takes the asset (`+0x44`) and its `ConstructionMode` (`+0x42`).
+- slot 54 `0x140872c80`, called by slot 55 `0x140872c40`, makes the mode's object by that number.
+- slot 14 `0x140871f40` runs each frame: hands the frame to the mode (its slot 10), renews the lit-up map `0x140b41fe0` when the mode's place
+  changed, and sends the grid (`0x140b264b0` while a mode is on; `0x140b273c0` for the radius of a selected building when none is).
+
+**The modes** (names: the table at `0x1452d32f8` in the order of the numbers; objects: the jumps at `0x140872cc4`..`ce8`, both *today*):
+
+| No. | Name | Object | In the files |
+|---|---|---|---|
+| 0 | Default | `CBuildModeObject`, 856 bytes, `0x140b281e0`, vtable `0x145106aa8`, 33 slots, begins at `0x140b29d40` | all that names none |
+| 1 | Street | 360 bytes, `0x140b3a0f0` | 1 asset |
+| 2 | Move | no object of its own: takes the building that is moved and makes the mode of its kind (`0x140872e02`) | - |
+| 3 | Railway | 312 bytes, `0x140b37400` | 2 assets |
+| 4 | Tree | 120 bytes, `0x140b429b0`, vtable `0x145106640`, 32 slots, begins at `0x140b40920` | 15 assets |
+| 5 | OrnamentsSource | none: the factory gives nothing for 5 (`0x140872ce8`) | - |
+
+**The list.**
+
+| No. | What the game does | Proven | What we have | Missing |
+|---|---|---|---|---|
+| 1 | The build menu: tiers, categories, chains | read from the files | `files/build_menu.rs`, `desk/build_menu.rs`, `desk/build_bar.rs` | a click opens the model; it does not take it in hand |
+| 2 | A click begins the mode of the asset | today | nothing | all |
+| 3 | The building in hand follows the mouse; the tick of the preview `0x140b2c650` | address today; inside: job 123 | `plot.rs` does it for modules of one building | any building |
+| 4 | Its look: a pale body and lines; colour by the answer of the tests (`0x140b33f20`: 0 red, 5 green with a target, 1 to 4 between; written by `0x140b30b00`), pulse of 750 ms (`0x140b34059`) | job 110, checks (look, pulse); colours: job 123 | `app/planned.rs` + `render/planned.rs` (shows') draw the blueprint; `plot.rs` draws coloured frames, the colours are **ours** | the game's look on what is in hand |
+| 5 | The game's grid under it | job 112, 116 | `app/laid_grid.rs`, `files/build_grid.rs` (drawing's), used by `plot.rs` | the same call for any building |
+| 6 | Where it snaps to: tiles; slots (mine, harbour) `0x140b34a90` | tiles: job 136, 140, checks; slots: address only | tiles: `files/footprints.rs`, `files/placement.rs` | slots |
+| 7 | Turning: slot 18 `0x14f4e8160`, by quarters, both ways (formula 1) | **today** | R in `plot.rs` turns by a quarter | - |
+| 8 | Next look: slot 19 `0x140b2b050` (formula 2), and at the end of the looks the next building of its `GuidVariationLists` | **today** | `plot.rs` has the looks of a module | the step over to the next building of the list |
+| 9 | Which look and turn it begins with: `BuildModeStartVariation`, `BuildModeRandomRotation` (`0x140b33930`, the command `0x1408b57d0`) | job 139, checks (hash of the tile); the rest: address | `files/field_looks.rs` for modules | single buildings |
+| 10 | Look and turn by the neighbours (walls, paths, fences) `0x140b364d0` to `0x140d198e0` | job 139, checks | `files/joined_1800.rs`, in `plot.rs` | outside the modules of one building |
+| 11 | May it stand here: one building `0x140b2e770`, a pulled area `0x140b2d460`; the answer is a mask of 12 bits with the game's own texts (`0x140b362e0`, table in Job 123) | modules: job 123, checks; buildings: **open, job 166** | `files/plot.rs`: taken, too far, loose, full | ground, coast, slope, street, slot |
+| 12 | "Something stands there" | the tiles: job 140, checks | `plot.rs`; that two buildings refuse each other is **INFERRED** | job 166 |
+| 13 | A row or an area pulled: `DefaultBuildModeDragTypes` in asset 24782 (Default DragOnly, Streets and Fields Hybrid) `0x140b2d460` | the setting: today; spacing: **open, job 171** | Shift+drag in `plot.rs`: that it lays edge to edge is **ours** | rows of buildings |
+| 14 | Streets: mode 1, its way and its pieces | **open, job 168** | nothing | all |
+| 15 | Railways: mode 3, with the hint at its ends (`RailwayConnectorHint`, asset 24782) | the setting: today | nothing | all; no job yet |
+| 16 | Trees and ornaments with a brush: mode 4, laid by `0x140b40d50` | address today | nothing | all; no job yet |
+| 17 | Modules: laid by `0x140b30390`, their number and radius | job 104, 123, 137, checks | `plot.rs`, `files/modules.rs`, `files/plot.rs` | the limit of 0: waits for the user's word |
+| 18 | The pieces of the palace, zoo, Docklands | job 137, checks | `plot.rs` | - |
+| 19 | The reach shown round it, and which buildings light up `0x140b41fe0` | **open, job 170** | `files/work_area.rs` for a building that is shown | street distance, lit-up buildings |
+| 20 | Copy (texts `CopyWithoutModule`, `CopyWithModule`; sound `BuildToolCopyObject`) | names today; rule: **open, job 171** | *Add to scene* of the same file | all |
+| 21 | Move: mode 2; many at once: `MultiMove` in asset 142880 (`Enable`, `DestroyInvalidMoves`, `MaxRectSize`) `0x142081e00` | the mode and settings: today; rule: job 171 | *Arrange…* and pulling in the picture: **ours** | the game's way |
+| 22 | Upgrade (`UpgradeMode`, `UpgradeIdenticalObjects`) | names today; rule: job 171 | nothing | all |
+| 23 | Demolish (`DemolishIdenticalObjects`, `DemolishSameCategory`, `DemolishAll`; `RemoveToolCanRemoveTrees`) | names today; rule: job 171 | *Remove* in *Arrange…*, right-click in `plot.rs`: **ours** | the game's way |
+| 24 | Blueprints that stay (`ConstructionMenuToggleBlueprintMode`, key handler `0x14425b700`) | state word: job 110, checks; switch: name today | Show menu, *Blueprints of the game* | a switch while building |
+| 25 | Stamps: a group kept and laid again (`CStampManager`) | names today | saved scenes: **ours** | all; no job yet |
+| 26 | What it costs, and red when it is not there (`BuildCost.cpp`, `0x140b22a60`) | address today | `app/card.rs` shows the cost of a building | the cost beside the mouse and of a row |
+| 27 | The command that places it `0x1408c3e30` (`CObjectCommandManager::BuildGameObject`) | address today | a scene takes the file (`desk/scenes.rs`) | - |
+| 28 | Its sounds: turn (`BuildModeRotateSound`), copy, demolish, move begun and ended (read at `0x14224a530`) | names today | nothing plays them while one builds | all |
+| 29 | The dust and the building-up when it is placed | "Dust when an object is built or falls" above; job 110, checks | `app/site_dust.rs`, Show menu | played when one places |
+| 30 | Undo | **NOT FOUND**: no text of the exe with "Undo" belongs to building | Ctrl+Z, 50 steps: **ours** | nothing: stays ours |
+| 31 | Leaving: right-click, or another choice in the menu | not read | the menu entry again: **ours** | job 171 |
+
+**Formulas read today.**
+
+1. *Turning* (`0x14f4e8160`, `0x14f4e81a5`..`208`; slot 18 of the vtable of mode 0; arg2 = steps, +1 or -1). `a` = the angle in hand (`+0x6c`,
+   radians), `wrap(x)` = x mod 6.28318548, made positive:
+   `a' = wrap(floor((wrap(a + steps * 1.57079637) + 0.785398185) / 1.57079637) * 1.57079637)`. So a quarter turn for each step, and a building
+   that stood askew comes to the nearest quarter. The three numbers stand at `0x14550d938`, `0x14550d7bc` and in the code's data at `0x14550dc44`.
+   *Will be used for* the key R of the build mode in the viewer (W34, step 2; `plot.rs` turns by a quarter of its own today). *Found again:* from the vtable of mode 0, slot 18.
+2. *Next look* (`0x140b2b050`, slot 19; arg2 = steps). Only when byte `+0x121` of the building's settings is set (`0x140b2b089`). `n` = number of looks
+   of the asset (`0x140ab31e0`), `look` = `+0xa4`: `look' = (look + steps) mod n`, whole numbers without sign (`0x140b2b0b3`, `0x140b2b120`).
+   When `look + steps` reaches `n`, one single building is in hand and it has no skin (`+0xa0` is 0), the next asset of its list in
+   `GuidVariationLists` (asset 142880) is asked for (`0x140873aa0`); if it is another one, the mode begins anew with it, at look 0.
+   *Will be used for* the key V of the build mode in the viewer (W34, step 2; not used yet). *Found again:* slot 19 of the same vtable.
+
+**UNKNOWN, not followed:** slots 5, 9, 10, 16, 17, 20 to 29 of mode 0 beyond what stands above (`0x140b28b20` hands on the mouse button; `0x140b2a630`
+takes over a standing building; `0x140b2b3d0` lets go of it; the others not read); what byte `+0x121` is called in the files; slots 52 and 53 of the
+manager (`0x140872800`, `0x140872be0`); what the numbers 1 to 4 of the colours mean one by one.
+
+**What can be built with what is proven:** 2, 3, 5, 6 (tiles), 7, 8, 27 and 29, with 4 through shows' blueprint. Behind an open job: 11, 13, 14, 19 to 24.
 
 ## Modules of a building (job 96, Anno 1800, 2026-12-28)
 
