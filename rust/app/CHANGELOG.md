@@ -10,6 +10,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ## Not released yet
 
+## v0.0.18, 2026-12-30, about 04:15
+
 ### Added
 - In "Build on one ground" the building itself hangs on the mouse: in Anno 1800 as it always looks, in Anno 117 as the game's white blueprint.
 - A production chain shown on the ground is alive: from each maker a cart of the game drives along the streets with its goods to the building that needs them, is unloaded there and comes back empty. Horse carts in Anno 1800, ox carts and others in Anno 117.
