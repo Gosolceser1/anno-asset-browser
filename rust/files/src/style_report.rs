@@ -1,7 +1,7 @@
 //! What `style` measured of a mod, in words for its author: what will not work, what stands out
 //! beside the game's own buildings, and what fits. Each line says the number of the mod, that of
 //! the game, and what to do.
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use crate::catalogue::{Catalogue, sources};
@@ -10,10 +10,10 @@ use crate::mod_check::Checked;
 use crate::neighbours::{Near, Town};
 use crate::people::unmet;
 use crate::regions::Regions;
-use crate::style::{Compared, Odd, Sheet, Sheets, compared};
+use crate::style::{Compared, NONE, Odd, Sheet, Sheets, compared};
 use crate::style_kept;
 use crate::style_looks::{self, Looks, MEASURES, Painted, TOLD, Unpack};
-use crate::style_shape::{self, Among, CLEAR, PLAIN, SHARP, Shape, Shaped, Shapes};
+use crate::style_shape::{self, Among, CLEAR, PLAIN, REACH, SEEN, SHARP, Shape, Shaped, Shapes};
 
 /// With so many of the game's buildings, of any kind, one is compared: the nearest. Our own choice.
 const COMPARED: usize = 120;
@@ -24,6 +24,8 @@ const WEAK: usize = 10;
 const FORMS: usize = 40;
 /// So many files are named in one line.
 const NAMED: usize = 3;
+/// One material of so many may name no picture: that is a plain colour. Our own choice.
+const FEW: usize = 10;
 
 /// One object of a mod.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -90,6 +92,13 @@ fn line(own: &Odd) -> String {
     format!("{}: {} ({count} of {all})", own.what, own.value)
 }
 
+/// What only few of the game's have, and what is no fault.
+fn is_harmless(own: &Odd) -> bool {
+    let [count, all] = own.count;
+    own.what.starts_with("detail of") && !own.value.starts_with("one")
+        || own.value == NONE && count * FEW <= all
+}
+
 /// The *own* numbers in words.
 fn sorted(own: &Compared, mut report: Report) -> Report {
     for one in &own.odd {
@@ -97,9 +106,11 @@ fn sorted(own: &Compared, mut report: Report) -> Report {
         if one.value.starts_with("unknown") {
             let files = named(&one.files);
             report.broken.push(format!("{what}: in {files}. {}", advice(one)));
-        } else if one.is_nowhere()
+        } else if !is_harmless(one)
+            && (one.is_nowhere()
+            // Simpler meshes for afar do no harm, and one material of many may do without a picture.
             // The games have many ways to pack a corner, and rare ones do no harm.
-            || one.is_rare() && !one.what.starts_with("vertices of") && one.alarms * 100 <= of * WEAK
+            || one.is_rare() && !one.what.starts_with("vertices of") && one.alarms * 100 <= of * WEAK)
         {
             let much = if one.is_nowhere() {
                 format!("none of {of} buildings of the game has it")
@@ -144,7 +155,7 @@ fn sorted(own: &Compared, mut report: Report) -> Report {
 }
 
 /// The pictures of a mod in words.
-fn painted(all: &[Painted], report: &mut Report) {
+fn painted(all: &[Painted], shares: &BTreeMap<String, f64>, report: &mut Report) {
     /// What to do with too little and with too much of each of `MEASURES`.
     const ADVICE: [[&str; 2]; 6] = [
         ["Make it brighter", "Make it darker"],
@@ -159,18 +170,23 @@ fn painted(all: &[Painted], report: &mut Report) {
     ];
     /// The one of them where a number of the material can do it, too.
     const SHINE: usize = 3;
+    // Two shaders can use one picture: what both say of it is said once.
+    let mut said = BTreeSet::new();
     for own in all {
-        let file = named(std::slice::from_ref(&own.file));
+        let (file, is_seen) = covers(&own.file, shares);
         let mut fits = Vec::new();
         for (at, one) in own.measures.iter().enumerate() {
             let (name, advice) = (MEASURES[at], ADVICE[at]);
             let Some(one) = one else { continue };
             let [least, middle, most] = one.kin;
             let is_weak = at == TOLD || one.alarms * 100 > own.of * WEAK;
-            let Some(is_more) = one.is_more().filter(|_| !is_weak) else {
+            let Some(is_more) = one.is_more().filter(|_| !is_weak && is_seen) else {
                 fits.push(format!("{name} {:.0} (theirs {least:.0} to {most:.0})", one.own));
                 continue;
             };
+            if !said.insert((&own.file, at, is_more)) {
+                continue;
+            }
             let or = if own.scales_gloss && at == SHINE {
                 ", or another cGlossinessFactor in its material"
             } else {
@@ -194,8 +210,26 @@ fn painted(all: &[Painted], report: &mut Report) {
     }
 }
 
+/// How the games themselves sort their buildings: production, public, residence and so on.
+fn folder_of(cfg: &str) -> Option<&str> {
+    cfg.split_once("/buildings/")?.1.split_once('/').map(|own| own.0)
+}
+
+/// A picture with how much of the object it covers, and whether that is seen. One that no mesh has as the
+/// object stands lies on the ground, or belongs to another state of it: that is taken for seen.
+fn covers(file: &String, shares: &BTreeMap<String, f64>) -> (String, bool) {
+    let name = named(std::slice::from_ref(file));
+    match shares.get(file) {
+        None => (name, true),
+        Some(own) if *own < SEEN => {
+            (format!("{name}, on {:.1} % of its surface, which is hardly seen", own * 100.0), false)
+        }
+        Some(own) => (format!("{name}, on {:.0} % of its surface", own * 100.0), true),
+    }
+}
+
 /// The form of a mod in words.
-fn shaped(own: &Shaped, report: &mut Report) {
+fn shaped(own: &Shaped, shares: &BTreeMap<String, f64>, report: &mut Report) {
     let round = |own: f64| if own < 10.0 { format!("{own:.2}") } else { format!("{own:.0}") };
     let mut tells = |what: &str, one: &Among, is_more: Option<bool>, advice: [&str; 2]| {
         let [least, middle, most] = one.usual.map(round);
@@ -222,12 +256,14 @@ fn shaped(own: &Shaped, report: &mut Report) {
     };
     for (at, one) in &own.measures {
         let (what, advice) = style_shape::MEASURES[*at];
-        tells(what, one, one.is_more([CLEAR; 2]), advice);
+        let is_small = *at == REACH.0 && one.own < REACH.1;
+        tells(what, one, one.is_more([CLEAR; 2]).filter(|_| !is_small), advice);
     }
     for (file, one) in &own.pixels {
-        let what = format!("{}: pixels on a tile of surface", named(std::slice::from_ref(file)));
+        let (name, is_seen) = covers(file, shares);
+        let what = format!("{name}: pixels on a tile of surface");
         // Such a picture gives only its colour: no pattern of it could look blurred.
-        let is_more = one.is_more(SHARP).filter(|_| one.own >= PLAIN);
+        let is_more = one.is_more(SHARP).filter(|_| is_seen && one.own >= PLAIN);
         tells(
             &what,
             one,
@@ -338,8 +374,16 @@ pub fn judged(
             games.extend(shapes.paints(&names(&all), false));
             // Nothing is compared with itself.
             let known: BTreeSet<&String> = its.iter().map(|own| &own.diffuse).collect();
+            // A mod's pictures are only its own. So of a building of the game those count that no
+            // other of these has: not the ropes and trees that lie ready for all of them.
+            let shared: BTreeSet<String> = (games.iter().map(|own| &own.diffuse))
+                .filter(|own| !is_mods && known.contains(own))
+                .cloned()
+                .collect();
             games.retain(|own| !known.contains(&own.diffuse));
+            its.retain(|own| !shared.contains(&own.diffuse));
         }
+        let only: BTreeSet<String> = its.iter().map(|own| own.diffuse.clone()).collect();
         let (judged, left_out) = its_looks.judged(&its, &games, looks);
         if !judged.is_empty() {
             report.about.push(
@@ -351,18 +395,30 @@ pub fn judged(
         for (file, why) in left_out {
             report.about.push(format!("NOT COMPARED: {}: {why}", named(&[file])));
         }
-        painted(&judged, &mut report);
+        let shares = its_shapes.shares(cfg).unwrap_or_default();
+        painted(&judged, &shares, &mut report);
         peopled(cfg, game, &mut report);
         // A field is lower than a house: with enough of its own kind it is compared with those.
-        let kin = if kind.len() >= FORMS { &kind } else { &all };
-        if let Some(own) = its_shapes.judged(cfg, (&names(kin), &names(&all)), shapes) {
+        // Anno 117 has small kinds: then with those of the same folder, such as buildings/production.
+        let nearest = all.first().filter(|_| is_mods).map_or(cfg, |own| &own.cfg);
+        let folder = folder_of(nearest);
+        let mut alike = all.clone();
+        alike.retain(|own| folder.is_some() && folder_of(&own.cfg) == folder);
+        let (kin, of) = if kind.len() >= FORMS {
+            (&kind, "of its kind".to_owned())
+        } else if alike.len() >= FORMS {
+            (&alike, format!("of the game's folder {}", folder.unwrap_or_default()))
+        } else {
+            (&all, "of any kind".to_owned())
+        };
+        if let Some(own) = its_shapes.judged(cfg, (&names(kin), &only), shapes) {
             report.about.push(format!(
                 "its form is measured as it stands, with the pieces of the game on it, and \
                  compared with {} {}: usual is what 90 of 100 of them have",
                 kin.len(),
-                if kind.len() >= FORMS { "of its kind" } else { "of any kind" }
+                of
             ));
-            shaped(&own, &mut report);
+            shaped(&own, &shares, &mut report);
         }
         // Kept for the objects that follow: they are compared without these, too.
         let failed = [&its_sheets.failed, &its_looks.failed, &its_shapes.failed];
@@ -437,8 +493,8 @@ pub fn lines(game: &Game, checked: &Checked, with: With) -> Result<Vec<String>, 
         lines.push(String::new());
     }
     lines.push(
-        "Most of the games' own buildings have one or two lines under STANDS OUT as well, and large ones \
-         more: a single one is a hint and no fault."
+        "A few of the games' own buildings have a line under STANDS OUT as well, about one in eight: a \
+         single one is a hint and no fault."
             .into(),
     );
     lines.push(
@@ -496,26 +552,37 @@ mod tests {
     fn a_form_is_told_in_words() {
         let one = |own| Among { own, less: 98, more: 1, of: 99, usual: [1.0, 4.0, 12.5] };
         let own = Shaped {
-            measures: vec![(3, one(20.0)), (5, one(5.0))],
-            pixels: [("a/b.dds", 100.0), ("a/plain.dds", 1.0), ("a/c.dds", 5000.0)]
-                .map(|(name, own)| {
-                    (name.into(), Among { usual: [300.0, 700.0, 2600.0], ..one(own) })
-                })
-                .into(),
+            measures: vec![(3, one(40.0)), (5, one(5.0))],
+            pixels: [
+                ("a/b.dds", 100.0),
+                ("a/plain.dds", 1.0),
+                ("a/c.dds", 5000.0),
+                ("a/rope.dds", 9.0),
+            ]
+            .map(|(name, own)| (name.into(), Among { usual: [300.0, 700.0, 2600.0], ..one(own) }))
+            .into(),
         };
         let mut report = Report::default();
-        shaped(&own, &mut report);
-        assert!(report.fits.iter().filter(|own| own.ends_with("and no fault")).count() == 2);
-        // One that gives only its colour, and one that is not even twice as sharp as usual.
-        assert_eq!(report.fits.len(), 3, "{:#?}", report.fits);
+        let shares = [("a/b.dds", 0.2), ("a/c.dds", 0.02), ("a/rope.dds", 0.001)];
+        let shares = shares.map(|(name, own)| (name.to_string(), own)).into();
+        shaped(&own, &shares, &mut report);
+        assert!(report.fits.iter().filter(|own| own.ends_with("and no fault")).count() == 3);
+        // One that gives only its colour, one that is not even twice as sharp as usual, and a rope.
+        assert_eq!(report.fits.len(), 4, "{:#?}", report.fits);
         assert_eq!(report.fits[0], "slope of its roofs in degrees: 5.00 (usual 1.00 to 12)");
+        // It reaches far beyond what is usual, and not even one tile.
+        let near = Among { own: 0.9, usual: [0.0, 0.0, 0.1], ..one(0.9) };
         let mut low = Report::default();
-        shaped(&Shaped { measures: vec![(3, one(0.1))], pixels: Vec::new() }, &mut low);
+        shaped(
+            &Shaped { measures: vec![(3, one(0.1)), (4, near)], pixels: Vec::new() },
+            &shares,
+            &mut low,
+        );
         assert!(low.stands_out.is_empty() && low.fits[0].ends_with("that does no harm"));
-        assert!(report.stands_out[0].contains("20 (usual 1.00 to 12), more than 98 of 99"));
+        assert!(report.stands_out[0].contains("40 (usual 1.00 to 12), more than 98 of 99"));
         assert!(report.stands_out[0].ends_with("the middle is 4.00. Make it lower."));
         assert!(
-            report.stands_out[1].starts_with("b.dds: pixels")
+            report.stands_out[1].starts_with("b.dds, on 20 % of its surface: pixels")
                 && report.stands_out[1].contains("blurred")
         );
     }
@@ -544,6 +611,13 @@ mod tests {
         let weak = Odd { alarms: 11, ..odd("detail of a mesh", "one level", 90, 3) };
         let weak = sorted(&Compared { odd: vec![weak], ..Compared::default() }, Report::default());
         assert!(weak.stands_out.is_empty() && weak.fits.len() == 1);
+        // Neither simpler meshes for afar nor one plain material of many.
+        let plain = Odd { count: [1, 10], ..odd("metal of a material with x.fx", NONE, 0, 0) };
+        let none = Odd { count: [2, 10], ..plain.clone() };
+        let all = vec![odd("detail of a mesh", "several levels", 0, 0), plain, none];
+        let all = sorted(&Compared { odd: all, ..Compared::default() }, Report::default());
+        assert_eq!([all.stands_out.len(), all.fits.len()], [1, 2]);
+        assert_eq!(folder_of("data/a/buildings/production/x/x.cfg"), Some("production"));
         let unit =
             sorted(&Compared { glowing: 9, kind: 9, ..Compared::default() }, Report::default());
         assert!(unit.stands_out.is_empty() && unit.about[0].contains("no ground"));

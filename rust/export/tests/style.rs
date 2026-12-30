@@ -71,7 +71,7 @@ fn the_games_own_are_judged() {
         }
         let step = (kinds.len() / KINDS).max(1);
         let some = || kinds.values().step_by(step).take(KINDS);
-        // The limits were set by these.
+        // The limits were set by these, and later by the lots 2 to 5, too.
         let known: BTreeSet<String> = [1, 2, 3]
             .iter()
             .flat_map(|at| some().map(move |own| own[own.len() * at / 4].clone()))
@@ -89,9 +89,11 @@ fn the_games_own_are_judged() {
         let others = |from: usize| -> Vec<String> {
             others.iter().skip(from).step_by(far).take(JUDGED).map(|own| (*own).clone()).collect()
         };
-        assert!(far > 1, "too few buildings for two lots");
-        for (part, all) in [(1, known.iter().cloned().collect()), (2, others(0)), (3, others(1))] {
-            let all: Vec<String> = all;
+        assert!(far > 6, "too few buildings for seven lots");
+        let known: Vec<String> = known.iter().cloned().collect();
+        let lots = std::env::var("ANNO_LOTS").unwrap_or("1 2 3 4 5 6 7".into());
+        for part in lots.split(' ').map(|own| own.parse::<usize>().unwrap()) {
+            let all = if part == 1 { known.clone() } else { others(part - 2) };
             let start = std::time::Instant::now();
             let found =
                 style_report::judged(&game, &all, With { unpack: &unpack, kept }).unwrap().0;

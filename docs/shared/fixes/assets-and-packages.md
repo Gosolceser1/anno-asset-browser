@@ -1433,6 +1433,8 @@ WRONG: they were the same kinds, 14 buildings were in all three and only 85 of t
 those 85, stricter, and tried on two lots of 40 that share no building with them or with each other. Only the rule for the packing of
 corners was made after lot 2 was seen; lot 3 was seen once, at the end.
 
+**Replaced on 2026-12-30 by the "Second mend" in this section: the table and the limits of this part are the state of e2897ae.**
+
 | | set by | lot 2 (40) | lot 3 (40) |
 |---|---|---|---|
 | Anno 1800, remarks (before: 63 on 20 buildings) | 18 on 46 | 15 | 12 |
@@ -1451,6 +1453,36 @@ What was changed (each number is our own choice):
 - **Pixels on a tile**: from twice too few (one size of the picture), or four times too many. Below 8 a picture gives only its colour, and is not blamed.
 - **How the corners of a mesh are packed** stands out only when no building has it so: the games have rare ways, and they do no harm.
 - **Files**: a rule by which more than 10 of 100 of the game's own stand out is no longer called a weak sign; it blames nobody.
+
+**Second mend (2026-12-30): what one hardly sees is told and not blamed.**
+Both versions on the same buildings, 80 of each game; the lots 6 and 7 were seen by nobody before the last change:
+
+| | lots 4 and 5: remarks (buildings with one) | lots 6 and 7, unseen |
+|---|---|---|
+| Anno 117, before | 80 (38 of 80) | 51 (30 of 80) |
+| Anno 117, now | 16 (12) | 15 (8) |
+| Anno 1800, before | 42 (27) | 43 (27) |
+| Anno 1800, now | 9 (9) | 18 (13) |
+
+Why buildings of the game stood out, and what was done (each number is our own choice):
+- **Scraps**: a rope, the bark of a bush, a glass on a table counted as much as a wall. `Shape::shares` has the part of the whole surface that each picture
+  covers: `area of all triangles with it / area of all`. Below 2 of 100 (`SEEN`) it is told and not blamed. A picture that no mesh has as the object
+  stands (a decal, another state) is judged as before.
+- **Pixels on a tile** were compared with all pictures of all kinds: monuments, sand and ground are coarse. Now with the pictures that cover 2 of 100 and more, on
+  buildings of the same kind, or, when these are fewer than 40, of the same folder of the game (`buildings/production`, `public` and so on). There the usual is narrower
+  (from 421 instead of 352 for the winery), so 1.5 times too few is enough, not 2.
+- **Shine and normals** stood out on scraps and on pictures of the library. The rest is outside by more than three quarters of the way (0.5 before); normals as before.
+- **Pictures that lie ready for all buildings** (ropes, trees, roofs) are not judged as a building's own: of a mod, too, only its own pictures are. This
+  changes the test only, not the report on a mod.
+- **Form** from 2.5 times beyond what is usual (1.5 before), and a reach of less than one tile does no harm.
+- No fault any more: several detail levels where the game has one; one material of ten or more without a picture; a sequence that a kind of fewer than 20 plays.
+
+The large winery of a modder: found are the flat normal maps of its stone (1.2, usual from 7.2) and its wall (1.9, from 5.6), the strong colour of its ground, and again
+its blurred wall (252 pixels, usual 421 to 2,375, the middle 709), which the version before had lost. NOT found, before and now: its dark grapes. They have a brightness of
+21, and their 40 kin go down to 18; they cover 0.3 of 100 of its surface.
+
+What still speaks is partly true: Anno 1800 ships pictures without smaller sizes and meshes with one level, both games send people to places that are not there. Anno 1800's
+buildings without light at night are the most (4 of its 18).
 
 **Speed.** The winery took 63 s in the test (up to three minutes beside other work). The nearest buildings are looked for in one reading of the game for all
 objects (`neighbours::Town`), and what was measured of the game is kept in `style-1800.list` and `style-117.list` in the folder of the caches

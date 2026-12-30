@@ -32,6 +32,10 @@ const DEEPEST: usize = 12;
 /// What so few of a hundred buildings have is rare. Our own choice: so many of the game's own
 /// buildings are rare in each trait, too.
 const RARE: usize = 5;
+/// What a material has that names no picture of a kind.
+pub const NONE: &str = "names none";
+/// Fewer of its kind than this set no rule of what each of them plays. Our own choice.
+const KIND: usize = 20;
 
 /// How often an object has each value of each trait.
 type Counts = BTreeMap<String, BTreeMap<String, usize>>;
@@ -181,7 +185,7 @@ fn of_material(
     ];
     for (role, names, file) in roles {
         let is_named = names.iter().any(|own| !node.value(own).is_empty());
-        let says = if is_named { "names a picture" } else { "names none" };
+        let says = if is_named { "names a picture" } else { NONE };
         into.traits.push((format!("{role} of a material with {effect}"), says.into(), cfg.into()));
         let Some(file) = file else { continue };
         let Some((format, sizes)) =
@@ -451,7 +455,7 @@ pub fn compared(
     }
     let its = object.first().map(|own| own.1.states.clone()).unwrap_or_default();
     let is_expected = |own: &(i64, usize)| {
-        kind.len() >= ENOUGH && own.1 * 10 >= kind.len() * MOST_OF_TEN && !its.contains(&own.0)
+        kind.len() >= KIND && own.1 * 10 >= kind.len() * MOST_OF_TEN && !its.contains(&own.0)
     };
     found.states = states.into_iter().filter(is_expected).collect();
     found

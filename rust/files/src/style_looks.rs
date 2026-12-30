@@ -24,7 +24,7 @@ const KIN: usize = 40;
 /// What lies outside by less than this part of the way from the middle of the kin to that end does
 /// not stand out. Our own choice, by the games' own buildings (`the_games_own_are_judged`): one of
 /// Anno 117 has about twenty materials, and each of them is asked for five things.
-const CLEAR: f64 = 0.5;
+const CLEAR: f64 = 0.75;
 /// The same for the strength of normals, as a factor.
 const STEEP: f64 = 2.5;
 /// A picture is looked at with so many pixels a side at most.
