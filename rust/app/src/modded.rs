@@ -60,6 +60,11 @@ pub fn laid(game: &Path, name: String) -> Result<String, String> {
     Ok(called)
 }
 
+/// `1 mod`, `2 mods`.
+fn counted(many: usize, what: &str) -> String {
+    format!("{many} {what}{}", if many == 1 { "" } else { "s" })
+}
+
 /// Say what lies over the *game*, and where the files are that it names.
 pub fn tells(game: &Game) {
     if game.mods().is_empty() {
@@ -67,7 +72,8 @@ pub fn tells(game: &Game) {
     }
     for own in game.mods() {
         let laid = own.laid.as_ref().map_or_else(String::new, |own| format!(", laid at {own}"));
-        say(&format!("mod: {}: {} files{laid}", own.title(), own.files.len()));
+        let files = counted(own.files.len(), "file");
+        say(&format!("mod: {}: {files}{laid}", own.title()));
         own.problems.iter().for_each(|own| say(&format!("PROBLEM: {own}")));
     }
     changed(game).iter().for_each(|own| say(own));
@@ -96,10 +102,10 @@ pub fn changed(game: &Game) -> Vec<String> {
             told.iter().map(|own| of(&own.1)).sum()
         };
         lines.push(format!(
-            "changed: {}: {} changes by {} mods, {} wait for what is not there",
+            "changed: {}: {} by {}, {} wait for what is not there",
             own.name(),
-            sum(|own| own.made),
-            told.len(),
+            counted(sum(|own| own.made), "change"),
+            counted(told.len(), "mod"),
             sum(|own| own.unmet)
         ));
         for (title, told) in told {
@@ -128,12 +134,20 @@ pub fn asks_early() {
 /// as it is.
 pub fn check(game: &Game, with: &Path) -> Result<Vec<String>, String> {
     let with = std::path::absolute(with).map_err(|why| format!("{}: {why}", with.display()))?;
-    Ok(checked(&mod_check::checked(&Game::open_with(&game.folder, &[with])?)))
+    let game = Game::open_with(&game.folder, &[with])?;
+    let mut lines = checked(&mod_check::checked(&game));
+    // What its lists of changes do and could not do, also the paths that were refused.
+    let lists = changed(&game);
+    if !lists.is_empty() {
+        lines.push(String::new());
+        lines.push("What its lists change in the game".into());
+        lines.extend(lists.into_iter().map(|own| format!("    {own}")));
+    }
+    Ok(lines)
 }
 
 /// How what a modder made compares with the game's own buildings: the folder, .cfg or .zip *with*,
 /// over the *game* as it is. It takes some seconds for each object in it.
-#[allow(dead_code, reason = "`--ask style` and the card of the window are to call it (F53)")]
 pub fn style(game: &Game, with: &Path) -> Result<Vec<String>, String> {
     let with = std::path::absolute(with).map_err(|why| format!("{}: {why}", with.display()))?;
     let game = Game::open_with(&game.folder, &[with])?;

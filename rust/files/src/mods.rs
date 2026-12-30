@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use crate::archive::{Archive, Entry, Loose};
-use crate::cfg::resolved;
+use crate::cfg::{Node, resolved};
 use crate::disk::{self, sorted};
 use crate::game::Game;
 use crate::inside;
@@ -572,7 +572,13 @@ pub fn reached(game: &Game) -> Reached {
     let texts = game.mods().iter().flat_map(|own| &own.files);
     for file in texts.filter(|own| TEXTS.iter().any(|end| ends(&own.path, end))) {
         let Ok(bytes) = game.bytes(&file.name) else { continue };
-        for path in named(&String::from_utf8_lossy(&bytes)).map(|own| resolved(&file.name, own)) {
+        let text = String::from_utf8_lossy(&bytes);
+        let grown = if ends(&file.path, "cfg") {
+            game.shaders().details_of(&file.name, &Node::read(&text))
+        } else {
+            Vec::new()
+        };
+        for path in named(&text).map(|own| resolved(&file.name, own)).chain(grown) {
             if !known.insert(path.clone()) {
                 continue;
             }

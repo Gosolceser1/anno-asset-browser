@@ -210,6 +210,8 @@ pub struct Painted {
     /// can show something else: a program does not see what is painted.
     pub nearest: String,
     pub of: usize,
+    /// Whether its shader reads `cGlossinessFactor`.
+    pub scales_gloss: bool,
 }
 
 /// The kin of *own* among *all*, without the one at *but*.
@@ -351,6 +353,7 @@ impl<'a> Looks<'a> {
                     }),
                     nearest: first.map(|own| own.0.clone()).unwrap_or_default(),
                     of: all.len(),
+                    scales_gloss: game.shaders().scales_gloss(effect),
                 });
             }
         }
