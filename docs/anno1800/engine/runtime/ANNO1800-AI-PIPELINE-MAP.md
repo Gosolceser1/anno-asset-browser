@@ -117,6 +117,10 @@ Participant sections merged from the former ANNO1800-PARTICIPANTS-AI-MAP.md (mig
   `Busstop`/`Farmfield` = 180; default/reset function `0x14207acb0` (branch when `0x14207c990` returns null) has qword
   store `0x14207aebb` clearing `+0x6C..+0x73` (not inside reader `0x14207af50`) — [PROVEN code/data; INFERRED that
   untagged root assets keep 0].
+- **confirmed 2026-12-29** (read again in `0x140b29d40` and `0x14f401d30`): direction = r * 1.57 rad without an entry (r = 0..3 by chance); with one
+  that is at most 180 s old (`0x14f401dd7 48 05 20 BF 02 00`, in ms): remembered + r2 * 90 deg * `BuildModeRandomRotation` / 90, r2 = 0..3 by chance;
+  then to the nearest quarter. Turning by the player writes the entry too (`0x14f4e822a`), so the 180 s begin anew. Ours:
+  `rust/app/src/desk/town.rs`, "Build on one ground": how a building begins to hang on the mouse. The branch for coast and water is left out there.
 - **`BuildModeStartDirectionOffset`** (Building `+0x128`, reader `0x14207af50` at `0x14207c24e` with name `0x1452b3318`;
   shipped values `GG_Graveyard_Cobblestone_01` 6871 = 360, `Dockland_Module_Pier` 601460 = 90, dockland storage/repair =
   -90) is read in `0x140b29d40` only in branch `0x140b2a0ba..0x140b2a1c2`: requires non-null `0x140231cb0()`,

@@ -1,0 +1,499 @@
+//! "Build on one ground": the building that is chosen in the build menu or in the list goes into
+//! the hand, over the tiles of the game; the picture holds it (`town`), and what stands there is
+//! the scene, so that it is saved, undone and arranged as one.
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use anno_files::field_looks::Built;
+use anno_files::footprints::Rules;
+use anno_files::game::Which;
+use anno_files::modules;
+use anno_files::placement::Placement;
+use anno_files::plot::Piece;
+use anno_files::scene::Stand;
+
+use super::bars::Line as Row;
+use super::does::Does;
+use super::in_hand::{Plot, Plots};
+use super::list::Chosen;
+use super::look::{Font, Letters, Theme};
+use super::part::{Kind as Shape, Part, Side};
+use super::town::{Held, Order, Shown, Starts, Thing, Town};
+use super::{News, State, leads};
+use crate::Told;
+use crate::shelf::Shelf;
+use crate::system::{KillTimer, Rect, SetTimer};
+use crate::wishes::Sees;
+
+pub const PAUSE: usize = 94; // the timer
+const PAUSE_MS: u32 = 700; // clicking on: the scene is made once for all of it
+
+pub const NAME: &str = "Build on one ground";
+const CHOOSE: &str = "Choose a building in the list: it hangs on the mouse";
+const HOW: &str = "Click builds · Shift+drag builds many · Right-click takes away · Not checked, \
+                   the rules are not decoded yet: ground, coast, slope, streets";
+
+/// What the user does with it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Act {
+    /// Begin, and end.
+    Shown,
+    Done,
+    /// The next look, or with -1 the one before.
+    Looks(i32),
+    /// By steps of the game.
+    Turns(i32),
+}
+
+/// The rules of a game, and what was read of its buildings; read once, never on the window's
+/// thread.
+pub struct Book {
+    rules: Rules,
+    placement: Placement,
+    starts: Starts,
+    pieces: Mutex<HashMap<(i64, String), Arc<Piece>>>,
+}
+
+impl Book {
+    fn read(shelf: &Shelf) -> Result<Self, String> {
+        let (rules, placement) = (Rules::read(&shelf.game)?, Placement::read(&shelf.game)?);
+        let starts = Starts::read(&shelf.game);
+        Ok(Self { rules, placement, starts, pieces: Mutex::default() })
+    }
+
+    /// Of that file, as a look of the building *guid*. None: it names no ground.
+    fn piece(&self, shelf: &Shelf, guid: i64, cfg: &str) -> Option<Arc<Piece>> {
+        let key = (guid, cfg.to_owned());
+        let known = || self.pieces.lock().unwrap_or_else(PoisonError::into_inner);
+        let own = known().get(&key).cloned();
+        let own = own.unwrap_or_else(|| {
+            let own = Arc::new(Piece::read(cfg, guid, &self.rules, &shelf.game));
+            known().insert(key, own.clone());
+            own
+        });
+        own.has_ground().then_some(own)
+    }
+
+    /// The building that was chosen, and those that the key for the next look goes on to.
+    fn things(&self, shelf: &Shelf, own: &Chosen) -> Result<Vec<Arc<Thing>>, String> {
+        let read = |guid| modules::pieces(&shelf.game, guid);
+        let named = own.lead.guid.map_or(Ok(Vec::new()), read)?;
+        let is_of = named.first().is_some_and(|its| its.looks.contains(&own.file));
+        if !is_of {
+            // A file that no building names as its look: it stands there by itself.
+            let piece = self.piece(shelf, 0, &own.file);
+            let piece = piece.ok_or("its file names no ground; Add to scene takes it")?;
+            let thing = Thing {
+                guid: 0,
+                name: own.lead.name.clone(),
+                looks: vec![Some((own.file.clone(), piece))],
+                built: Built::default(),
+                asked: None,
+            };
+            return Ok(vec![Arc::new(thing)]);
+        }
+        let mut all = Vec::new();
+        for (at, its) in named.into_iter().enumerate() {
+            let look = |cfg: &String| {
+                let piece = its.files.contains(cfg).then(|| self.piece(shelf, its.guid, cfg));
+                Some((cfg.clone(), piece.flatten()?))
+            };
+            let looks: Vec<_> = its.looks.iter().map(look).collect();
+            let may = |own: &(String, Arc<Piece>)| own.1.may_stand() != [false; 2];
+            if !looks.iter().flatten().any(may) {
+                if at == 0 {
+                    return Err("none of its looks names a ground that it may stand on".into());
+                }
+                continue;
+            }
+            // Only one that is not the first of the list was taken for its look.
+            let place = its.looks.iter().position(|look| *look == own.file);
+            let asked = place.filter(|look| at == 0 && *look > 0);
+            let things = shelf.catalogue.things.iter();
+            let name = things.clone().find(|one| one.guids.contains(&its.guid));
+            let name =
+                if at == 0 { &own.lead.name } else { name.map_or(&its.name, |own| &own.name) };
+            all.push(Arc::new(Thing {
+                guid: its.guid,
+                name: name.clone(),
+                looks,
+                built: its.built.clone(),
+                asked,
+            }));
+        }
+        Ok(all)
+    }
+
+    fn town(&self, shelf: &Shelf, all: Vec<Stand>) -> Town {
+        let piece = |own: Stand| {
+            let guid = leads::of(shelf, &own.cfg).guid.unwrap_or(0);
+            let piece = self.piece(shelf, guid, &own.cfg);
+            (own, piece)
+        };
+        let all = all.into_iter().map(piece).collect();
+        Town::new(shelf.which(), (self.placement.clone(), self.starts), all)
+    }
+}
+
+/// What a thread read.
+pub enum Read {
+    Holds(Vec<Arc<Thing>>),
+    Ground(Box<Town>),
+}
+
+pub type Answer = (u32, Arc<Shelf>, Arc<Book>, Read);
+
+/// What the window knows of it.
+#[derive(Default)]
+pub struct Building {
+    /// The game in which it is on.
+    on: Cell<Option<Which>>,
+    book: RefCell<Option<(Which, Arc<Book>)>>,
+    /// The numbers of the last questions, for a building and for the ground.
+    asked: [Cell<u32>; 2],
+    /// Read, but the picture of the scene is not there yet.
+    waits: RefCell<Option<Box<Town>>>,
+    is_coming: Cell<bool>,
+    /// The picture has the ground.
+    is_there: Cell<bool>,
+    /// What was put into the hand last.
+    things: RefCell<Vec<Arc<Thing>>>,
+    /// What stands there, as the picture has it.
+    stands: RefCell<Vec<Stand>>,
+    held: RefCell<Option<Held>>,
+    says: RefCell<String>,
+}
+
+impl Building {
+    pub fn is_on(&self) -> bool {
+        self.on.get().is_some()
+    }
+
+    /// Its row over the bar of the player; where that begins.
+    pub fn lay(
+        &self,
+        parts: &mut Vec<Part>,
+        (letters, theme): (&Letters, &Theme),
+        (wide, bottom): (i32, i32),
+    ) -> i32 {
+        if !self.is_on() {
+            return bottom;
+        }
+        let top = bottom - letters.high - 9;
+        let place = Rect { left: 0, top, right: wide, bottom };
+        parts.push(Part::new(place, Shape::Fill(theme.bar), "", None));
+        let edge = Rect { bottom: top + 1, ..place };
+        parts.push(Part::new(edge, Shape::Fill(theme.line), "", None));
+        let mut line = Row { parts, letters, left: 8, right: wide - 8, top: top + 5 };
+        let does = |own| Some(Does::Building(own));
+        line.end(Shape::Button, "Done", does(Act::Done));
+        let held = self.held.borrow();
+        if let Some(own) = held.as_ref() {
+            line.end(Shape::Button, "Turn (R)", does(Act::Turns(1)));
+            if own.is_picked {
+                let text = match own.looks {
+                    1 => "Next one (V)".into(),
+                    many => format!("Look {} of {many} (V)", own.look + 1),
+                };
+                line.end(Shape::Button, &text, does(Act::Looks(1)));
+            }
+            let room = letters.wide(&own.name, Font::Usual) + 12;
+            let name = Shape::Label(Font::Usual, theme.text, Side::Left);
+            line.put_wide(name, &own.name, None, room);
+        }
+        let says = self.says.borrow();
+        let (text, color) = match (says.as_str(), held.is_some()) {
+            ("", true) => (HOW, theme.soft),
+            ("", false) => (CHOOSE, theme.soft),
+            (own, _) => (own, theme.text),
+        };
+        let room = line.right - line.left - 8;
+        line.put_wide(Shape::Label(Font::Usual, color, Side::Left), text, None, room);
+        top
+    }
+}
+
+impl State {
+    pub(super) fn does_building(&self, own: Act) {
+        match own {
+            Act::Shown if !self.building.is_on() => self.begins_building(),
+            Act::Shown | Act::Done => self.ends_building(),
+            Act::Looks(by) => self.tells_building(Plots::Town(Order::Looks(by))),
+            Act::Turns(by) => self.tells_building(Plots::Town(Order::Turns(by))),
+        }
+    }
+
+    fn tells_building(&self, own: Plots) {
+        let _ = self.tell.send(Told::Plots(own)); // the picture is gone only when all closes
+    }
+
+    /// The scene is the ground; without one the open building is the first on it.
+    fn begins_building(&self) {
+        let Some(which) = self.which.get() else { return };
+        self.ends_plot();
+        self.building.on.set(Some(which));
+        if self.stands().is_empty() {
+            let own = self.object.borrow().clone();
+            let own = own.filter(|own| own.which == which && own.file.ends_with(".cfg"));
+            if let Some(own) = own.filter(|own| own.is_shown && !self.is_scene()) {
+                return self.first_building(own.file);
+            }
+            self.say(CHOOSE.into());
+            return self.lay_out();
+        }
+        self.building.is_coming.set(!self.is_scene());
+        if self.building.is_coming.get() {
+            self.shows_scene(false);
+        }
+        self.asks_ground();
+        self.lay_out();
+    }
+
+    /// It is the first on the ground: that has its light, its region and its tiles.
+    fn first_building(&self, cfg: String) {
+        let stand = Stand { cfg, ..Stand::default() };
+        self.building.is_coming.set(true);
+        self.changes_scene(vec![stand], NAME);
+        self.asks_ground();
+    }
+
+    /// What was chosen in the list goes into the hand; whether it does.
+    pub(super) fn takes_in_hand(&self, own: &Chosen) -> bool {
+        let is_on = self.building.on.get().is_some_and(|own| self.which.get() == Some(own));
+        if !is_on || !own.file.ends_with(".cfg") {
+            return false;
+        }
+        if self.stands().is_empty() {
+            self.first_building(own.file.clone());
+        }
+        let Some(shelf) = self.shelf() else { return false };
+        let own = own.clone();
+        self.say(format!("Taking {} in hand…", own.lead.name));
+        self.reads_building(0, shelf, move |shelf, book| {
+            let read = book.things(shelf, &own).map(Read::Holds);
+            read.map_err(|why| format!("{} cannot be built here: {why}", own.lead.name))
+        });
+        true
+    }
+
+    /// What stands in the scene is read, each with its ground.
+    fn asks_ground(&self) {
+        let (Some(shelf), all) = (self.shelf(), self.stands()) else { return };
+        self.building.is_there.set(false);
+        self.building.waits.take();
+        self.building.stands.replace(all.clone());
+        self.reads_building(1, shelf, move |shelf, book| {
+            Ok(Read::Ground(Box::new(book.town(shelf, all))))
+        });
+    }
+
+    fn reads_building(
+        &self,
+        what: usize,
+        shelf: Arc<Shelf>,
+        read: impl FnOnce(&Shelf, &Book) -> Result<Read, String> + Send + 'static,
+    ) {
+        let asked = &self.building.asked[what];
+        asked.set(asked.get().wrapping_add(1));
+        let (number, reporter) = (asked.get(), self.reporter.clone());
+        let known = self.building.book.borrow().clone();
+        let known = known.filter(|own| own.0 == shelf.which()).map(|own| own.1);
+        std::thread::spawn(move || {
+            let book = known.map_or_else(|| Book::read(&shelf).map(Arc::new), Ok);
+            let read = book.and_then(|book| Ok((read(&shelf, &book)?, book)));
+            let read = read.map(|(own, book)| (number, shelf, book, own));
+            reporter.tell(News::Building(Box::new(read)));
+        });
+    }
+
+    pub(super) fn hears_building(&self, read: Result<Answer, String>) {
+        let own = &self.building;
+        let (number, shelf, book, read) = match read {
+            Ok(own) => own,
+            Err(why) => return self.say(why),
+        };
+        own.book.replace(Some((shelf.which(), book)));
+        let what = usize::from(matches!(read, Read::Ground(_)));
+        if own.on.get() != Some(shelf.which()) || own.asked[what].get() != number {
+            return; // another one was asked for, or it is over
+        }
+        match read {
+            Read::Holds(things) => {
+                self.say(String::new());
+                own.things.replace(things);
+                if own.is_there.get() {
+                    self.holds_building();
+                }
+            }
+            Read::Ground(town) => {
+                own.waits.replace(Some(town));
+                self.lays_ground();
+            }
+        }
+    }
+
+    fn holds_building(&self) {
+        let things = self.building.things.borrow().clone();
+        if !things.is_empty() {
+            self.tells_building(Plots::Town(Order::Holds(things)));
+        }
+    }
+
+    /// The ground was read, or the picture of the scene is there: with both it begins.
+    fn lays_ground(&self) {
+        let own = &self.building;
+        if own.is_coming.get() {
+            return;
+        }
+        let Some(town) = own.waits.take() else { return };
+        self.tells_building(Plots::Shown(Some(Box::new(Plot::Town(town)))));
+        // Only in the picture: the user's own choice would lie across the grid of the game.
+        let _ = self.tell.send(Told::Sees(Sees::Grid(None)));
+        own.is_there.set(true);
+        self.holds_building();
+        self.lay_out();
+    }
+
+    /// The scene is shown. *is_new*: it was another object before.
+    pub(super) fn sees_building(&self, is_new: bool) {
+        let own = &self.building;
+        if !own.is_on() || !self.is_scene() {
+            return;
+        }
+        own.is_coming.set(false);
+        if *own.stands.borrow() != self.stands() || is_new && own.is_there.get() {
+            return self.asks_ground(); // undone, loaded or arranged meanwhile
+        }
+        self.lays_ground();
+    }
+
+    /// The mode is over; what was built stays, as the scene.
+    pub(super) fn ends_building(&self) {
+        if self.building.is_on() {
+            self.pauses_building(true);
+            self.building.on.set(None);
+            self.building.is_there.set(false);
+            self.building.is_coming.set(false);
+            self.building.waits.take();
+            self.building.things.take();
+            self.building.held.take();
+            self.building.says.take();
+            self.tells_building(Plots::Shown(None));
+            let _ = self.tell.send(Told::Sees(Sees::Grid(self.now.get().wishes.grid)));
+            self.lay_out();
+        }
+    }
+
+    pub(super) fn hears_town(&self, own: Shown) {
+        let its = &self.building;
+        if !its.is_there.get() {
+            return;
+        }
+        its.says.replace(own.says);
+        its.held.replace(own.held);
+        if *its.stands.borrow() != own.stands {
+            its.stands.replace(own.stands);
+            unsafe { SetTimer(self.window.get(), PAUSE, PAUSE_MS, std::ptr::null()) };
+        }
+        self.lay_out();
+    }
+
+    /// The clicks paused, or it ends: the scene is made anew with what was built.
+    pub(super) fn pauses_building(&self, is_over: bool) {
+        // Not zero: that timer ran.
+        if unsafe { KillTimer(self.window.get(), PAUSE) } == 0 {
+            return;
+        }
+        let all = self.building.stands.borrow().clone();
+        let what = match all.len().cmp(&self.stands().len()) {
+            std::cmp::Ordering::Less => "Take away",
+            _ => "Build",
+        };
+        // The game may have been changed since.
+        if is_over && self.which.get() != self.building.on.get() {
+            return;
+        }
+        self.changes_scene(all, what);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::list::Chosen;
+    use super::*;
+
+    /// Each building of the build menu's list in turn: it goes into the hand beside itself.
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES"]
+    fn each_game_builds_on_its_own_tiles() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(folder.as_ref()).unwrap();
+            let clock = std::time::Instant::now();
+            let book = Book::read(&shelf).unwrap();
+            assert!(match shelf.which() {
+                Which::Anno1800 => book.starts.lasts.is_some(),
+                Which::Anno117 => book.starts.by_tile.is_some(),
+            });
+            println!("{:?}: rules read in {:.2} s", shelf.which(), clock.elapsed().as_secs_f64());
+            let things = shelf.catalogue.things.iter();
+            let is_building = |own: &&anno_files::catalogue::Thing| {
+                own.files.first().is_some_and(|own| own.contains("/buildings/production/"))
+            };
+            let all: Vec<_> = things.filter(is_building).step_by(9).take(20).collect();
+            assert!(all.len() > 5);
+            let (mut built, mut looks, mut slowest) = (0, 0, 0.0_f64);
+            for own in all {
+                let file = own.files[0].clone();
+                let lead = leads::of(&shelf, &file);
+                let clock = std::time::Instant::now();
+                let own = match book.things(&shelf, &Chosen { lead, file: file.clone() }) {
+                    Ok(own) => own,
+                    Err(why) => {
+                        println!("  {}: {why}", own.name);
+                        continue;
+                    }
+                };
+                slowest = slowest.max(clock.elapsed().as_secs_f64());
+                looks += own[0].looks.len();
+                let first = Stand { cfg: file, ..Stand::default() };
+                let mut town = book.town(&shelf, vec![first]);
+                town.does(Order::Holds(own));
+                town.goes(Some([0.1, 0.1]));
+                let said = town.news().unwrap();
+                if said.says != "Something stands there" {
+                    println!("  {:?}: {}", said.held, said.says);
+                    continue;
+                }
+                assert!(!town.lays());
+                // Along the row it is refused until it is beside the first one, then it stands.
+                let free = (1..80).find(|x| {
+                    town.goes(Some([f64::from(*x) + 0.1, 0.1]));
+                    town.lays()
+                });
+                assert!(free.is_some());
+                let two = town.news().unwrap().stands;
+                assert_eq!(two.len(), 2);
+                assert_eq!([two[1].x.rem_euclid(0.5), two[1].z.rem_euclid(0.5)], [0.0; 2]);
+                assert!(!town.lays(), "twice at one place");
+                town.takes();
+                assert_eq!(town.news().unwrap().stands.len(), 1);
+                town.goes(Some([0.1, 0.1]));
+                town.takes();
+                let last = town.news().unwrap();
+                assert_eq!(last.stands.len(), 1);
+                assert!(last.says.starts_with("The last building"));
+                // A turn all round ends where it began.
+                town.goes(Some([60.0, 0.1]));
+                let lines = town.lines(-1.0, 0.0);
+                let steps = if shelf.which() == Which::Anno1800 { 4 } else { 8 };
+                (0..steps).for_each(|_| town.does(Order::Turns(1)));
+                let after = town.lines(-1.0, 0.0);
+                assert_eq!(lines.len(), after.len());
+                built += 1;
+            }
+            println!("  {built} built, {looks} looks, slowest read {slowest:.2} s");
+            assert!(built > 5);
+        }
+    }
+}

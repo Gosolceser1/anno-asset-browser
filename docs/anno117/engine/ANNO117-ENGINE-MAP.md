@@ -829,6 +829,13 @@ The material pipeline is now visible from the manager side:
   `BuildModeRandomRotation`, as `esi` keeps its value (`0x1434fd102 41 8B B7 8C 00 00 00`, `0x1434fd1b4`). Only without both it is 90: `0x1434fd1ab BE 5A 00 00 00`,
   `0x1434fd1f0 C1 EF 1E`, a random quarter.
 - NOT CHECKED: which object the area's record holds, the start value of +0x28, the harbour flags' data, the statistics classes, the count of shipped pictures.
+- **confirmed 2026-12-29, with what comes after a click (PROVEN):** `0x1434fd070` as told above (a remembered direction is turned by
+  `BuildModeRandomRotation`, without one it is any quarter). After a building was put down, `0x143501570` (the end of a click) makes the next one ready:
+  a new look (`0x143501ae6`), then, only if `BuildModeRandomRotation` R (Building +0x8C) is not 0 (`0x143501af5`), a new direction that goes by the tile
+  of the one just built: `h = hash(int(x) + (int(z) << 16) + 0x1617E)` (`0x143501afb` to `0x143501b38`; the hash of the field looks,
+  `rust/files/src/field_looks.rs`), `q = h & 3` for R = 90, `(h & 1) * 2` for R = 180, else 0; `direction = direction - q quarters` (`0x142fb3a60` with 2:
+  each step goes two eighths back in the table 6,7,0,1,2,3,4,5). That direction is remembered for the area (`0x143501b7b` -> `0x1431508a0`).
+  x, z: where it was built. Ours: `rust/app/src/desk/town.rs`, "Build on one ground". Found again by `81 C2 7E 61 01 00`.
 
 ### 5.7 Which door groups are doors: `feedback_door` and its numbered/time groups (job 40, 2026-12-27)
 

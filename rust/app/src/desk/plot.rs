@@ -26,6 +26,7 @@ use anno_files::scene::Stand;
 use super::bars::Line as Row;
 use super::does::Does;
 use super::farms::With;
+pub use super::in_hand::{Plot, Plots};
 use super::look::{Font, Letters, Theme};
 use super::part::{Kind as Shape, Part, Side};
 use super::popup::Line;
@@ -43,14 +44,14 @@ use crate::{Told, journal};
 pub const PAUSE: usize = 93; // the timer
 const PAUSE_MS: u32 = 700; // clicking on: the farm is built once for all of it
 const LIFT: f32 = 0.04; // metres over the ground, that the lines are seen on it
-const ABOVE: f32 = 0.08; // those of the pieces are over those of the tiles
+pub(super) const ABOVE: f32 = 0.08; // those of the pieces are over those of the tiles
 const HIGH: [f32; 3] = [ABOVE, 0.7, 1.4]; // a frame that has to be seen: over the corn
 /// Our own colours: how far one may go, the building, what is laid, and the piece at the mouse.
 const RIM: [f32; 3] = [0.45, 0.48, 0.52];
-const HOUSE: [f32; 3] = [1.0, 0.85, 0.2];
-const LAID: [f32; 3] = [0.35, 0.75, 1.0];
-const MAY: [f32; 3] = [0.3, 1.0, 0.4];
-const MAY_NOT: [f32; 3] = [1.0, 0.25, 0.2];
+pub(super) const HOUSE: [f32; 3] = [1.0, 0.85, 0.2];
+pub(super) const LAID: [f32; 3] = [0.35, 0.75, 1.0];
+pub(super) const MAY: [f32; 3] = [0.3, 1.0, 0.4];
+pub(super) const MAY_NOT: [f32; 3] = [1.0, 0.25, 0.2];
 
 /// `BuildModeRandomRotation` of what may lie in any quarter.
 const QUARTER: i32 = 90;
@@ -78,8 +79,7 @@ pub enum Act {
 }
 
 /// The same for the picture.
-pub enum Plots {
-    Shown(Option<Box<Plot>>),
+pub enum Order {
     Holds(usize),
     Looks(i32),
     Turns,
@@ -122,7 +122,7 @@ pub struct Site {
     blocks: bool,
 }
 
-fn text(why: Why) -> String {
+pub(super) fn text(why: Why) -> String {
     match why {
         Why::Taken(None) => "The building stands there".into(),
         Why::Taken(Some(_)) => "Something stands there".into(),
@@ -454,7 +454,7 @@ struct Piece {
 }
 
 /// What is laid, and the piece at the mouse: lives with the picture.
-pub struct Plot {
+pub struct Fields {
     site: Arc<Site>,
     laid: Vec<Placed>,
     /// Of those the game would not keep: they hang on nothing.
@@ -480,7 +480,7 @@ pub struct Plot {
     said: String,
 }
 
-impl Plot {
+impl Fields {
     pub fn new(site: Arc<Site>, laid: Vec<Placed>, held: usize) -> Self {
         let dice = Dice::of("modules");
         let mut own = Self {
@@ -713,18 +713,17 @@ impl Plot {
         }
     }
 
-    pub fn does(&mut self, own: Plots) {
+    pub fn does(&mut self, own: Order) {
         match own {
-            Plots::Shown(_) => {}
-            Plots::Holds(own) => {
+            Order::Holds(own) => {
                 self.held = own;
                 self.look = self.held().map_or(0, |own| own.starts(self.site.which, &self.dice));
                 (self.fresh, self.is_new) = (None, true);
                 self.turns(0);
             }
-            Plots::Looks(by) => self.takes_look(by),
-            Plots::Turns => self.turns(1),
-            Plots::Clears => {
+            Order::Looks(by) => self.takes_look(by),
+            Order::Turns => self.turns(1),
+            Order::Clears => {
                 if !self.laid.is_empty() {
                     self.laid.clear();
                     self.fresh = None;
@@ -793,7 +792,7 @@ impl Plot {
 }
 
 /// That border as a frame that stands out of the corn, with a post at each corner.
-fn raised(flat: &[[f32; 3]]) -> Vec<[f32; 3]> {
+pub(super) fn raised(flat: &[[f32; 3]]) -> Vec<[f32; 3]> {
     let at = |high| flat.iter().map(move |&[x, _, z]| [x, high, z]);
     let mut lines: Vec<_> = HIGH.into_iter().flat_map(at).collect();
     for &[x, _, z] in flat.iter().step_by(2) {
@@ -803,7 +802,7 @@ fn raised(flat: &[[f32; 3]]) -> Vec<[f32; 3]> {
 }
 
 /// The sides of a border as lines over the ground.
-fn outline(border: &[Vec<[f64; 2]>], side: f64) -> Vec<[f32; 3]> {
+pub(super) fn outline(border: &[Vec<[f64; 2]>], side: f64) -> Vec<[f32; 3]> {
     let at = |own: &[f64; 2]| [(side * own[0]) as f32, ABOVE, own[1] as f32];
     let one = |own: &Vec<[f64; 2]>| {
         let next = own.iter().cycle().skip(1);
@@ -1088,7 +1087,10 @@ impl State {
     pub(super) fn does_plot(&self, own: Act) {
         let laying = &self.laying;
         match own {
-            Act::Shown if !laying.is_on() => self.begins_plot(),
+            Act::Shown if !laying.is_on() => {
+                self.ends_building();
+                self.begins_plot();
+            }
             Act::Shown | Act::Done => self.ends_plot(),
             Act::Kinds => {
                 let site = laying.site.borrow().clone();
@@ -1105,12 +1107,12 @@ impl State {
             }
             Act::Hold(own) => {
                 laying.held.set(own);
-                self.tells_plot(Plots::Holds(own));
+                self.tells_plot(Plots::Modules(Order::Holds(own)));
                 self.lay_out();
             }
-            Act::Looks(by) => self.tells_plot(Plots::Looks(by)),
-            Act::Turns => self.tells_plot(Plots::Turns),
-            Act::Clears => self.tells_plot(Plots::Clears),
+            Act::Looks(by) => self.tells_plot(Plots::Modules(Order::Looks(by))),
+            Act::Turns => self.tells_plot(Plots::Modules(Order::Turns)),
+            Act::Clears => self.tells_plot(Plots::Modules(Order::Clears)),
         }
     }
 
@@ -1148,7 +1150,7 @@ impl State {
         };
         self.say(String::new());
         let laid = laid(site.which, &site.cfg);
-        let plot = Plot::new(site.clone(), laid.clone(), held);
+        let plot = Plot::Modules(Box::new(Fields::new(site.clone(), laid.clone(), held)));
         self.laying.laid.replace(laid);
         self.laying.says.take();
         self.laying.held.set(held);
@@ -1295,14 +1297,14 @@ mod tests {
     }
 
     /// What was laid has the looks of its tiles, or the one in the hand; and the looks go round.
-    fn looks_as_in_the_game(site: &Arc<Site>, plot: &Plot, which: Which) {
+    fn looks_as_in_the_game(site: &Arc<Site>, plot: &Fields, which: Which) {
         let kind = &site.kinds[plot.held];
         let looks: BTreeSet<_> = plot.laid.iter().map(|own| own.variation).collect();
         assert!(looks.iter().all(|own| kind.looks[*own]), "{}: not shipped", kind.name);
         let by = site.by_tile(kind);
         assert!(which == Which::Anno1800 || !site.is_picked(kind));
         // One alone is as it is held, and as the user turned it.
-        let mut one = Plot::new(site.clone(), Vec::new(), plot.held);
+        let mut one = Fields::new(site.clone(), Vec::new(), plot.held);
         let first = plot.laid[0].place;
         one.turn = plot.turn;
         one.goes(Some([first[0].into(), first[2].into()]));
@@ -1324,7 +1326,7 @@ mod tests {
         } else if kind.built.influenced.is_empty() {
             assert_eq!(looks, BTreeSet::from([plot.look]), "{}", kind.name);
         }
-        let mut hand = Plot::new(site.clone(), Vec::new(), plot.held);
+        let mut hand = Fields::new(site.clone(), Vec::new(), plot.held);
         (hand.look, hand.is_new) = (0, false);
         hand.takes_look(1);
         if !site.is_picked(kind) {
@@ -1363,9 +1365,9 @@ mod tests {
                 let site = Site::read(&shelf, owner.files.first().unwrap()).unwrap();
                 let held = site.kinds.iter().position(|own| own.guid == guid).unwrap();
                 assert_eq!(site.kinds[held].why_not, None);
-                Plot::new(Arc::new(site), Vec::new(), held)
+                Fields::new(Arc::new(site), Vec::new(), held)
             };
-            let told = |own: &Plot| {
+            let told = |own: &Fields| {
                 let one = |own: &Placed| {
                     ([own.place[0], own.place[2]], own.variation, eighths(own.turn) / 2)
                 };
@@ -1452,7 +1454,7 @@ mod tests {
                     let looks = owner.modules.iter().find(|one| one.guid == own.guid);
                     let looks = looks.map_or(0, |own| own.looks.len());
                     let (name, limit) = (&own.name, own.limit);
-                    let mut plot = Plot::new(site.clone(), Vec::new(), 0);
+                    let mut plot = Fields::new(site.clone(), Vec::new(), 0);
                     plot.held = site.kinds.iter().position(|one| one.guid == own.guid).unwrap();
                     plot.turns(0);
                     for at in 0..if own.why_not.is_none() { 1681 } else { 0 } {
@@ -1473,7 +1475,7 @@ mod tests {
                     continue;
                 };
                 can += 1;
-                let mut plot = Plot::new(site.clone(), Vec::new(), held);
+                let mut plot = Fields::new(site.clone(), Vec::new(), held);
                 // On the building itself nothing may stand; a thousand tiles away nothing at all.
                 plot.goes(Some([0.1, 0.1]));
                 if site.blocks {
@@ -1490,7 +1492,7 @@ mod tests {
                 // As many as go, in rows from one corner to the other; none lies on another.
                 let far = 24;
                 let clock = std::time::Instant::now();
-                let goes = |plot: &mut Plot| {
+                let goes = |plot: &mut Fields| {
                     for at in 0..(2 * far + 1) * (2 * far + 1) {
                         let [x, z] = [at % (2 * far + 1) - far, at / (2 * far + 1) - far];
                         plot.goes(Some([f64::from(x) + 0.25, f64::from(z) + 0.25]));
@@ -1507,7 +1509,7 @@ mod tests {
                 let is_straight = plot.turn % 2 == 0;
                 assert!(!is_straight || !site.kinds[held].blocks || taken == house + many, "{cfg}");
                 // The other way, where the game has it.
-                let mut other = Plot::new(site.clone(), Vec::new(), held);
+                let mut other = Fields::new(site.clone(), Vec::new(), held);
                 other.turns(1);
                 goes(&mut other);
                 println!("  turned by {}: {}", other.turn, other.laid.len());
@@ -1518,7 +1520,7 @@ mod tests {
                 looks_as_in_the_game(&site, &plot, shelf.which());
                 // What was laid just now is nothing to complain about, until one clicks again.
                 let first = plot.laid[0].place;
-                let mut own = Plot::new(site.clone(), Vec::new(), held);
+                let mut own = Fields::new(site.clone(), Vec::new(), held);
                 own.turn = plot.turn;
                 own.goes(Some([first[0].into(), first[2].into()]));
                 if own.lays() {

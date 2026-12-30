@@ -130,7 +130,7 @@ pub(crate) fn name(assets: &mut Assets, guid: i64) -> String {
 }
 
 /// The pieces that lie in the *folder* itself.
-fn pieces(folder: &str, game: &Game) -> Vec<String> {
+fn pieces_in(folder: &str, game: &Game) -> Vec<String> {
     let is_piece = |own: &&str| {
         let rest = own.strip_prefix(folder);
         rest.is_some_and(|own| own.ends_with(".cfg") && !own.contains('/'))
@@ -184,10 +184,28 @@ fn module(assets: &mut Assets, guid: i64, says: &Says, game: &Game) -> Module {
     };
     let is_directed = assets.first(&line, directed).first().is_some_and(|own| own == "1");
     if let Some(folder) = &folder {
-        files.extend(pieces(&format!("{}/", folder.trim_end_matches('/')), game));
+        files.extend(pieces_in(&format!("{}/", folder.trim_end_matches('/')), game));
     }
     let (name, kind) = (name(assets, guid), kind.unwrap_or_default());
     Module { guid, name, kind, looks, files, lost, folder, is_directed, built, ..Module::default() }
+}
+
+/// The building or module *guid* by itself, and after it those that the key for the next look goes on to
+/// (`Built::instead`), in the order of the game. Reads assets.xml: slow, never while somebody waits.
+pub fn pieces(game: &Game, guid: i64) -> Result<Vec<Module>, String> {
+    let from = sources(game.which);
+    let text = game.bytes(from.assets)?;
+    let fails = |path: &str| format!("{path}: not readable");
+    let mut assets = Assets::read(&text, b"<ModuleOwner>\n<ModuleOwner />").ok_or_else(|| fails(from.assets))?;
+    let all = defaults(game).ok_or_else(|| fails(from.properties))?;
+    let says = Says::new(game, &all, &mut assets)?;
+    let first = module(&mut assets, guid, &says, game);
+    let mut after = first.built.instead.clone();
+    let at = after.iter().position(|own| *own == guid);
+    after.rotate_left(at.unwrap_or(0));
+    after.retain(|own| *own != guid);
+    let rest = after.into_iter().map(|own| module(&mut assets, own, &says, game));
+    Ok(std::iter::once(first).chain(rest.collect::<Vec<_>>()).collect())
 }
 
 /// The fences of a *module*: its own, and that of the ground it stands on (`Blocking/GroundPolygonAsset`).
@@ -203,7 +221,7 @@ fn fences(assets: &mut Assets, module: i64, game: &Game) -> Vec<(i64, Vec<String
     for own in [Some(module), ground].into_iter().flatten() {
         let line = assets.line(own);
         if let Some(folder) = assets.first(&line, path).into_iter().next() {
-            found.push((own, pieces(&format!("{}/", folder.trim_end_matches('/')), game)));
+            found.push((own, pieces_in(&format!("{}/", folder.trim_end_matches('/')), game)));
         }
     }
     found

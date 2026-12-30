@@ -7,7 +7,7 @@ use anno_crowd::motion::alone::Place as Alone;
 use anno_crowd::motion::named::Key;
 use anno_render::renderer::Spot;
 
-use crate::desk::plot::Plots;
+use crate::desk::in_hand::Plots;
 use crate::desk::{CONTROL, SHIFT};
 use crate::hand::Hand;
 use crate::naming::clicked::Click;
@@ -135,10 +135,15 @@ impl Scene {
     /// What the window wants of the tiles.
     pub(super) fn plots(&mut self, own: Plots) {
         match own {
-            Plots::Shown(own) => {
+            Plots::Shown(mut own) => {
+                // Read anew because something was undone: the user stays where they are.
+                let is_first = self.laying.is_none();
+                if let (Some(own), Some(before)) = (&mut own, &self.laying) {
+                    own.goes_on(before);
+                }
                 self.laying = own.map(|own| *own);
                 self.builds_on(None); // `lays_tiles` goes on
-                if let Some(plot) = &self.laying {
+                if let Some(plot) = self.laying.as_ref().filter(|_| is_first) {
                     let most = self.camera.radius / plot.room();
                     // As with the wheel: else it is framed anew when the row under it comes.
                     let [x, y] = self.camera.size.map(|own| own as i32 / 2);
@@ -167,7 +172,7 @@ impl Scene {
     pub(super) fn pulls(&mut self, at: [i32; 2]) -> bool {
         self.goes_over_plot(at);
         if let Some(plot) = &mut self.laying {
-            plot.is_laying = true;
+            plot.lays_on(true);
             plot.lays();
             return true;
         }
@@ -246,9 +251,9 @@ impl Scene {
         if self.is_held(event) {
             return (true, None);
         }
-        if let Some(plot) = self.laying.as_mut().filter(|own| own.is_laying) {
+        if let Some(plot) = self.laying.as_mut().filter(|own| own.is_laying()) {
             match event {
-                Event::Release(Button::Left) => plot.is_laying = false,
+                Event::Release(Button::Left) => plot.lays_on(false),
                 Event::Move { x, y } => return (self.goes_over_plot([x, y]), None),
                 _ => return (false, None),
             }

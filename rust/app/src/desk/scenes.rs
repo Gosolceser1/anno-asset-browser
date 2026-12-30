@@ -206,6 +206,9 @@ impl State {
             lines.push(Line::Rule);
             lines.push(line(&format!("Undo: {what}"), "Ctrl+Z", Act::Undo));
         }
+        lines.push(Line::Rule);
+        let does = Does::Building(super::building::Act::Shown);
+        lines.push(Line::switch(super::building::NAME, "", self.building.is_on(), does));
         let title = if many > 0 { format!("{KIND} ({many})") } else { KIND.into() };
         let own = self.object.borrow().as_ref().is_some_and(|own| own.file.ends_with(".cfg"));
         let adds = (own && !self.is_scene()).then(|| line("Add to scene", "", Act::Add));
@@ -224,6 +227,7 @@ impl State {
             Act::Load => self.loads_scene(),
             Act::Clear => {
                 if let Some(which) = self.which.get() {
+                    self.ends_building();
                     self.scenes.takes(which, Vec::new(), "Clear scene");
                     self.arranges_anew();
                     self.say("Scene cleared · Ctrl+Z brings it back".into());
@@ -251,6 +255,13 @@ impl State {
         } else {
             self.shows_scene(false);
         }
+    }
+
+    /// The same for what is built on it; *what* names the step to undo.
+    pub(super) fn changes_scene(&self, all: Vec<Stand>, what: &str) {
+        let Some(which) = self.which.get() else { return };
+        self.scenes.takes(which, all, what);
+        self.shows_scene(false);
     }
 
     /// The user pulled that object so far in the picture.
@@ -310,7 +321,7 @@ impl State {
     }
 
     /// Show all of them together. *is_wider*: something came to it.
-    fn shows_scene(&self, is_wider: bool) {
+    pub(super) fn shows_scene(&self, is_wider: bool) {
         self.asks_no_more();
         let (Some(shelf), stands) = (self.shelf(), self.stands()) else { return };
         if stands.is_empty() {
@@ -383,6 +394,9 @@ impl State {
         let own = self.undoes().and_then(|_| self.scenes.before.borrow_mut().pop());
         let Some((what, (which, all))) = own else { return };
         let is_empty = all.is_empty();
+        if is_empty {
+            self.ends_building();
+        }
         self.scenes.now.replace((!is_empty).then_some((which, all)));
         self.scenes.chain.take();
         if !is_empty {

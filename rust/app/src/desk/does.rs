@@ -7,6 +7,7 @@ use crate::slice_tool::With;
 use crate::wishes::Sees;
 
 use super::arrange;
+use super::building;
 use super::chain;
 use super::extract::Act;
 use super::graphics;
@@ -42,6 +43,8 @@ pub enum Does {
     Arrange(arrange::Act),
     /// Lay the modules of a building on the tiles.
     Plot(plot::Act),
+    /// Put buildings on the ground of the scene.
+    Building(building::Act),
     /// A modder's files over the game.
     Outside(outside::Act),
     /// The panel of the light, and something in it.

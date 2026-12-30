@@ -165,6 +165,13 @@ is yours again at once. *A random show for each object I open* is on at first: s
 the list has *Add to scene* and the menu *Scene*: *Arrange…* moves, turns and removes the objects and adds more, *Save…* and
 *Load…* keep a scene, and `Ctrl+Z` undoes the last change.
 
+**Build with the mouse.** Switch on *Build on one ground* (above the build menu, or in the menu *Scene*). What you choose in the
+list now hangs on the mouse over the game's tiles instead of opening. A click builds it, `Shift`+drag builds a row, a right-click
+takes a building away. `R` turns it in the steps of the game (a quarter in Anno 1800, an eighth in Anno 117; with `Shift` back),
+`V` takes its next look where the game lets the player choose one. `Esc` or *Done* ends it. What you built is the scene: save it,
+arrange it, undo each step with `Ctrl+Z`. The frame is green where the building fits and red on another building. Not checked, as
+we do not know the games' rules for it yet: the kind of ground, the coast, slopes and streets. There you build freely.
+
 ---
 
 ## Extract, convert, export
@@ -323,6 +330,7 @@ tab once something was said.
 | `I` | Info about the object, or close it |
 | `Alt+←` `Alt+→` | Previous or next object |
 | `Ctrl+Z` | Undo the last change to a scene |
+| `R`, `V`, `Esc` | While you build: turn, next look, end (with `Shift`: the other way round) |
 
 `Tab` and `Shift+Tab` reach every control, the timeline too.
 

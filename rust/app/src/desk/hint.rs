@@ -62,6 +62,13 @@ pub fn about(does: Does) -> &'static str {
             "The folder of a mod: its files lie over the game's until you go back."
         }
         Does::Outside(super::outside::Act::Back) => "Only the files of the game again.",
+        Does::Building(super::building::Act::Shown) => {
+            "What you choose in the list hangs on the mouse, over the tiles of the game: a click \
+             builds it. What stands there is the scene: Save, Undo and Arrange go with it."
+        }
+        Does::Building(super::building::Act::Done) => {
+            "The tiles go; what you built stays, as the scene."
+        }
         Does::Plot(super::plot::Act::Clears) => "Take away all that you laid here",
         Does::Plot(super::plot::Act::Done) => "The tiles go; what you laid stays and is kept.",
         Does::Plot(super::plot::Act::Kinds) => "Which module you lay, and how many the game allows",

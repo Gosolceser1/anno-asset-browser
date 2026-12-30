@@ -9,6 +9,7 @@ mod bars;
 mod blender;
 mod build_bar;
 mod build_menu;
+mod building;
 mod caches;
 mod card;
 mod census;
@@ -57,6 +58,8 @@ mod pictures;
 pub(crate) mod piece;
 mod placed;
 pub mod plot;
+pub mod in_hand;
+mod town;
 mod popup;
 mod projects;
 mod readable;
@@ -318,6 +321,8 @@ enum News {
     Farm(String, farms::Known, farms::Ground),
     /// The rules by which the modules of that building lie.
     Site(String, Result<Arc<plot::Site>, String>),
+    /// A building for the hand, or the ground that it goes on.
+    Building(Box<Result<building::Answer, String>>),
     /// What the player of that game can build.
     BuildMenu(Arc<Shelf>, Result<Arc<anno_files::build_menu::Menu>, String>),
     Chains(Arc<Shelf>, Result<Arc<anno_files::whole_chain::Chains>, String>),
@@ -613,6 +618,7 @@ struct State {
     scenes: Scenes,
     arrange: Arrange,
     laying: plot::Laying,
+    building: building::Building,
     /// The scene that was opened last of those saved in Blender.
     project: RefCell<Option<Project>>,
     lighting: Lighting,
@@ -945,6 +951,7 @@ impl Desk {
             scenes: Scenes::default(),
             arrange: Arrange::default(),
             laying: plot::Laying::default(),
+            building: building::Building::default(),
             project: RefCell::new(None),
             lighting: Lighting::default(),
             graphics: GraphicsPanel::default(),
@@ -1224,6 +1231,9 @@ impl Desk {
             ESCAPE if state.now.get().is_exploded => {
                 let _ = state.tell.send(Told::Opens(Opens::Back));
             }
+            ESCAPE if !writes && field.is_none() && state.building.is_on() => {
+                state.does(Does::Building(building::Act::Done));
+            }
             ESCAPE => {
                 let _ = state.tell.send(Told::Skips);
             }
@@ -1233,6 +1243,14 @@ impl Desk {
             {
                 let by = if key == PAGE_UP { 1 } else { -1 };
                 let _ = state.tell.send(Told::Opens(Opens::Beside(by)));
+            }
+            _ if key == usize::from(b'R') && state.building.is_on() => {
+                let by = if is_held(SHIFT) { -1 } else { 1 };
+                state.does(Does::Building(building::Act::Turns(by)));
+            }
+            _ if key == usize::from(b'V') && state.building.is_on() => {
+                let by = if is_held(SHIFT) { -1 } else { 1 };
+                state.does(Does::Building(building::Act::Looks(by)));
             }
             _ if key == usize::from(b'R') && state.laying.is_on() => {
                 state.does(Does::Plot(plot::Act::Turns));
@@ -1588,6 +1606,7 @@ impl State {
         let (wide, high) = (inside.right, inside.bottom);
         let look = (&*letters, self.theme());
         let top = bars::player(parts, look, (wide, high), &self.playing(&plays));
+        let top = self.building.lay(parts, look, (wide, top));
         high - self.laying.lay(parts, look, (wide, top))
     }
 
@@ -2080,6 +2099,7 @@ impl State {
             if own.is_shown && !self.sees_images() {
                 let plays = self.plays.borrow();
                 bottom = bars::player(parts, look, (wide, high), &self.playing(&plays));
+                bottom = self.building.lay(parts, look, (wide, bottom));
                 bottom = self.laying.lay(parts, look, (wide, bottom));
             }
         }
@@ -2292,6 +2312,10 @@ impl State {
             line.left += 6;
             let looks = looks.map(|(own, to)| (own, Does::BuildsIcons(!to), is_rows == to));
             line.segments(&looks, theme.line);
+            line.top += high + 5;
+            line.left = left;
+            let builds = Some(Does::Building(building::Act::Shown));
+            line.put(Kind::Check(self.building.is_on()), building::NAME, builds);
             line.top += high;
             // What answers to a search is a list: its rows say why each of them is there.
             if is_rows || !self.asked().trim().is_empty() {
@@ -2887,6 +2911,9 @@ impl State {
     /// Show that; it is read in another thread.
     fn shows(&self, own: Option<Chosen>) {
         self.is_owed.set(false); // what a search still owes may not take the place of this
+        if own.as_ref().is_some_and(|own| self.takes_in_hand(own)) {
+            return self.lay_out();
+        }
         self.asks_no_more(); // nor a chain
         if own.is_none() {
             if let Some(why) = self.list.why_not() {
@@ -2990,7 +3017,9 @@ impl State {
                     }
                 }
                 News::Site(file, own) => self.hears_site(&file, own),
-                News::Timed(Timed::Plot(own)) => self.hears_plot(own),
+                News::Building(own) => self.hears_building(*own),
+                News::Timed(Timed::Plot(in_hand::Shown::Modules(own))) => self.hears_plot(own),
+                News::Timed(Timed::Plot(in_hand::Shown::Town(own))) => self.hears_town(own),
                 News::BuildMenu(shelf, own) => self.hears_menu(&shelf, own),
                 News::Chains(shelf, own) => self.hears_chains(&shelf, own),
                 News::ChainStands(own) => self.hears_chain(own),
@@ -3453,6 +3482,7 @@ impl State {
                 } else if self.rests.get() {
                     self.sounds.tell(Order::Rests(true)); // it holds their new ones too
                 }
+                self.sees_building(!self.plays.borrow().is_same);
                 self.finds.set(false);
                 let mut now = self.now.get();
                 now.watches = false;
@@ -3919,6 +3949,7 @@ impl State {
             Does::Scene(own) => self.does_scene(own),
             Does::Arrange(own) => self.does_arrange(own),
             Does::Plot(own) => self.does_plot(own),
+            Does::Building(own) => self.does_building(own),
             Does::Outside(own) => self.does_outside(own),
             Does::LightSettings => self.sets_light(),
             Does::Lighting(own) => self.does_light(own),
@@ -5385,6 +5416,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
             state.trails.borrow_mut().counts();
         }
         TIMER if word == plot::PAUSE => state.pauses_plot(true),
+        TIMER if word == building::PAUSE => state.pauses_building(false),
         TIMER if word == LOOKED => {
             unsafe { KillTimer(window, LOOKED) };
             state.keeps_view();
