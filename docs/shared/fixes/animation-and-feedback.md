@@ -1458,6 +1458,8 @@ Viewer today: **not used** for all rows (job 149 waits for `rust/app/src/chain_s
 >   With a cycle of 30 s and a way of 41.7 s (R 8) two are on the way at once, not counting those walking home. What one worker does goes by his own times, as below.
 > - **For who builds it**, in ms after he chose the tile, with `T = trunc(R / 0.3 * 1000) + 15000`: he stands at the building until `T - 15000 - way`, walks (100694785), hacks (251735041) from
 >   `T - 15000` to `T`; at `T` the tree falls and he walks back with empty hands. The tree tilts by `min(1, 0.5 * (t / 1000)^2)` of 90 degrees until 1414 ms, then fades for 1000 ms.
+>   **WRONG, 2026-12-29 (checks, of the line above): the angle is not "90 degrees times w".** `0x142460560` gives the weight `w = 1 - max(1 - 0.5 t^2, 0)` (t in seconds) to `0x14234a060`, which adds up
+>   two turns (quaternions, the straight one and the one of 90 degrees) by `1 - w` and `w` and does not make the sum one long: `angle = 2 atan2(w sin 45, 1 - w + w cos 45)`. The times stand.
 > - Whether a tree stands on the tile, and one that is grown, is asked only at `T` (`0x14372b068`, `0x14372b079`). Where the tree still grows no visible man is sent (`0x14372bac1`); to a tile without a tree one is.
 > - Not read again: the way back `0x143d40ba0`, the random direction of the fall, the numbers of the events in `SequenceEvents`, units other than `worker_lean_m_01`.
 

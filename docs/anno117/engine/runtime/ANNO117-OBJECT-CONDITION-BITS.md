@@ -2421,6 +2421,11 @@ Viewer today: `rust/app/src/desk/plot.rs` keeps the first look of all modules; n
 - No game frame or live run observed; proof is installed exe code + shipped 117 data.
 
 ## Job 172 — Anno 117: mouse pointers, root mouse dispatch, and the place tool's mouse path (2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`refs` + shipped `assets.xml`/`properties.xml`; subagent 172A, parent raw-verified `0x142df57ca`, `0x142e57538`, `0x1435098fb`, `0x1434fc3f4`, `0x143501943`, `0x143506709`, `0x1435055bb`, `0x142df57c0` loop) — PROVEN unless marked; static exe/data only, nothing runtime-tested
+> **Read again by `checks`, 2026-12-29, in today's `Anno117.exe`, only what one sees in the build mode:**
+> - confirmed 2026-12-29: which pointer is shown: of 4 places the first that holds one (`0x142df57ca`..`e2`). A left button let go lays the building (`0x143509846`, `0x143509904`).
+> - confirmed 2026-12-29: the wheel turns the building in hand, `n = wheel mod 4` steps, one way or the other by its sign (`0x1434fbde8`..`be45`, slot 28 with 1 or 2), but only if the tool says that it
+>   may (slot 43, `0x1434fbdd2`); else the wheel is handled like a move of the mouse. That condition is missing below.
+> - NOT read again: how large a step is (slot 28), the way from the pointer to the ground, the tools of (b), the lists of the pointers.
 
 ### (a) Mouse pointers and who sets each
 

@@ -1868,6 +1868,12 @@ Viewer today for all rows: **not used.** `rust/app/src/chain_scene.rs` only lays
 
 
 ## Job 172 — Anno 1800: mouse pointers, root mouse dispatch, and the place tool's mouse path (2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`refs` + shipped `assets.xml`/`properties.xml`; subagent 172A, parent raw-verified `0x140ad5c9b`, `0x140441937`, `0x140b28b66`, `0x140b347ca`, `0x140b2ed3f`, `0x140871043`, `0x140b33f90` colours) — PROVEN unless marked; static exe/data only, nothing runtime-tested
+> **Read again by `checks`, 2026-12-29, in today's `Anno1800.exe`, only what one sees in the build mode:**
+> - confirmed 2026-12-29: which pointer is shown: of 7 places the first that holds one (`0x140ad5c9b`..`cad`). A left button let go lays the building (`0x140b346d5`, `0x140b347dd`).
+> - confirmed 2026-12-29: the state by the bits (`0x140b33f20`), and the colours as job 166 has them, not as step 5 below says. Whole, with `s = sin(((ms % 750) / 750 - 0.5) * 2 pi)`, once round in
+>   750 ms, and `p = 0.75 - (s + 1) * 0.25` (0.25 to 0.75), `q = 0.4 + (s + 1) * 0.1` (0.4 to 0.6): state 0 (1, 0.25, 0.25); 1 (p, p, p); 2 (1, p, p); 3 (1, q, q); 5 (0.8, 1, 0.8); 4 no colour
+>   (`0x140b34059`, `0x140b340b9`..`0x140b34152`); the fourth number is always 1.
+> - NOT read again: the way from the pointer to the ground, the tools of (b), the lists of the pointers.
 
 ### (a) Mouse pointers and who sets each
 
