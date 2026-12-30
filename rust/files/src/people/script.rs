@@ -70,7 +70,10 @@ impl Player<'_> {
 
     fn mover(&self, mut factor: f64, sequence: i64, scale: f64) -> Option<Mover> {
         if factor <= 0.0 {
-            factor = self.cast.sequence(self.guid, self.variation, sequence).map_or(1.0, |(_, speed)| speed);
+            factor = self
+                .cast
+                .sequence(self.guid, self.variation, sequence)
+                .map_or(1.0, |(_, speed)| speed);
             if self.scales_speed {
                 factor *= scale;
             }
@@ -93,7 +96,12 @@ pub(super) struct Compiler<'a> {
 }
 
 impl<'a> Compiler<'a> {
-    pub fn new(places: &'a Places, player: Player<'a>, planner: &'a Planner<'a>, dice: &'a Dice<'a>) -> Self {
+    pub fn new(
+        places: &'a Places,
+        player: Player<'a>,
+        planner: &'a Planner<'a>,
+        dice: &'a Dice<'a>,
+    ) -> Self {
         Self {
             places,
             player,
@@ -191,19 +199,29 @@ impl<'a> Compiler<'a> {
             BRANCH => {
                 // A new draw for each branch in turn.
                 let sure = self.planner.numbers.sure_percent;
-                let is_drawn = |percent: i64| percent >= sure || (self.dice.below(sure as usize) as i64) < percent;
-                if let Some((_, branch)) = element.branches.iter().find(|(percent, _)| is_drawn(*percent)) {
+                let is_drawn = |percent: i64| {
+                    percent >= sure || (self.dice.below(sure as usize) as i64) < percent
+                };
+                if let Some((_, branch)) =
+                    element.branches.iter().find(|(percent, _)| is_drawn(*percent))
+                {
                     self.run(branch)?;
                 }
             }
             CONTAINER => self.run(&element.elements)?,
             SHOW => {
-                let (mode, offset) = (element.whole("fadingmode", 1), element.whole("timeoffset", 0));
+                let (mode, offset) =
+                    (element.whole("fadingmode", 1), element.whole("timeoffset", 0));
                 self.show(element.is_on("showobject", true), mode, offset);
             }
             BARRIER => {
-                let (number, offset) = (element.whole("barrierid", 0), element.whole("timeoffset", 0));
-                self.done.barriers.push(Barrier { ms: self.done.ms + offset, number, shifts_clip: offset != 0 });
+                let (number, offset) =
+                    (element.whole("barrierid", 0), element.whole("timeoffset", 0));
+                self.done.barriers.push(Barrier {
+                    ms: self.done.ms + offset,
+                    number,
+                    shifts_clip: offset != 0,
+                });
                 self.stay_for_event();
             }
             LOCK_DIRECTION => {
@@ -211,7 +229,8 @@ impl<'a> Compiler<'a> {
                 self.stay_for_event();
             }
             SCALE => {
-                let [low, high] = ["minscalefactor", "maxscalefactor"].map(|name| element.number(name).unwrap_or(1.0));
+                let [low, high] = ["minscalefactor", "maxscalefactor"]
+                    .map(|name| element.number(name).unwrap_or(1.0));
                 if low <= 0.0 {
                     return Err(Aborted);
                 }
@@ -243,7 +262,8 @@ impl<'a> Compiler<'a> {
     fn chosen(&self, event: Option<&SequenceEvent>) -> Result<i64, Aborted> {
         let event = event.ok_or(Aborted)?;
         let has = |sequence: i64| self.player.sequence_ms(sequence) > 0;
-        let owned: Vec<(i64, f64)> = event.choices.iter().filter(|(sequence, _)| has(*sequence)).copied().collect();
+        let owned: Vec<(i64, f64)> =
+            event.choices.iter().filter(|(sequence, _)| has(*sequence)).copied().collect();
         let weights: Vec<f64> = owned.iter().map(|(_, weight)| *weight).collect();
         let drawn = if owned.is_empty() { None } else { self.dice.weighted(&weights) };
         drawn.map(|drawn| owned[drawn].0).or(event.usual.filter(|&usual| has(usual))).ok_or(Aborted)
@@ -258,7 +278,8 @@ impl<'a> Compiler<'a> {
         if least <= 0 {
             return 0;
         }
-        self.player.sequence_ms(sequence) * self.dice.between(least, element.whole("maxplaycount", 0))
+        self.player.sequence_ms(sequence)
+            * self.dice.between(least, element.whole("maxplaycount", 0))
     }
 
     /// Only mode 2 waits for the fade.
@@ -270,7 +291,11 @@ impl<'a> Compiler<'a> {
 
     fn turn(&mut self, element: &Element) -> Ran {
         let target = if element.whole("turntodummyid", 0) != 0 {
-            let to = self.places.dummies.get(element.text("turntodummy")).map_or([0.0; 3], |dummy| dummy.position);
+            let to = self
+                .places
+                .dummies
+                .get(element.text("turntodummy"))
+                .map_or([0.0; 3], |dummy| dummy.position);
             heading(self.position, to)
         } else {
             self.yaw + element.number("turnanglef").unwrap_or(0.0)
@@ -295,14 +320,16 @@ impl<'a> Compiler<'a> {
     /// The middle and the radius of a random place.
     fn circle(&self, element: &Element) -> Result<([f64; 3], f64), Aborted> {
         let centre = self.places.dummies.get(element.text("centerdummy")).ok_or(Aborted)?;
-        let radius = element.number("randomradiusf").filter(|&radius| radius > 0.0).ok_or(Aborted)?;
+        let radius =
+            element.number("randomradiusf").filter(|&radius| radius > 0.0).ok_or(Aborted)?;
         Ok((centre.position, radius))
     }
 
     /// To a point somewhere in the circle.
     fn random_walk(&mut self, element: &Element) -> Ran {
         let (centre, radius) = self.circle(element)?;
-        let start = if element.is_on("walkfromcurrentposition", true) { self.position } else { centre };
+        let start =
+            if element.is_on("walkfromcurrentposition", true) { self.position } else { centre };
         let angle = self.dice.share() * self.planner.numbers.two_pi;
         let reach = self.dice.share() * radius;
         let target = [centre[0] + angle.cos() * reach, centre[1], centre[2] + angle.sin() * reach];
@@ -327,7 +354,9 @@ impl<'a> Compiler<'a> {
 
     /// Does *other* go on along the way that *first* starts?
     fn joins(&self, first: &Element, other: &Element) -> bool {
-        matches!(other.kind, WALK | SPLINE) && self.is_from_here(first) && self.gait(first) == self.gait(other)
+        matches!(other.kind, WALK | SPLINE)
+            && self.is_from_here(first)
+            && self.gait(first) == self.gait(other)
     }
 
     fn is_from_here(&self, element: &Element) -> bool {
@@ -342,7 +371,9 @@ impl<'a> Compiler<'a> {
         let old = element.number("speedfactor");
         let factor = match self.own_117 {
             Some(own) if element.kind == RANDOM_WALK => old.unwrap_or(own.random_walk_factor),
-            Some(own) => element.number("speedfactorf").unwrap_or(old.unwrap_or(0.0) * own.old_speed_share),
+            Some(own) => {
+                element.number("speedfactorf").unwrap_or(old.unwrap_or(0.0) * own.old_speed_share)
+            }
             None => element.number("speedfactorf").or(old).unwrap_or(0.0),
         };
         (element.whole("walksequence", 0), factor)
@@ -365,7 +396,8 @@ impl<'a> Compiler<'a> {
     /// Walks that go on from one another are one way. Which element comes after them.
     fn walks(&mut self, elements: &[Element], index: usize) -> Result<usize, Aborted> {
         let first = &elements[index];
-        let more = elements[index + 1..].iter().take_while(|other| self.joins(first, other)).count();
+        let more =
+            elements[index + 1..].iter().take_while(|other| self.joins(first, other)).count();
         let end = index + 1 + more;
         // It does not brake when the loop walks straight on with its next pass.
         let rolls_on = end == elements.len() && self.joins(first, &elements[0]);
@@ -395,7 +427,9 @@ impl<'a> Compiler<'a> {
             return;
         }
         if leads && !self.is_from_here(element) {
-            points.extend(self.places.dummies.get(element.text("startdummy")).map(|dummy| dummy.position));
+            points.extend(
+                self.places.dummies.get(element.text("startdummy")).map(|dummy| dummy.position),
+            );
         }
         points.extend(self.target(element).map(|dummy| dummy.position));
     }

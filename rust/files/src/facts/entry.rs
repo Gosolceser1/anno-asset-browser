@@ -60,7 +60,8 @@ fn down<'a>(node: &'a Node, path: &str) -> Option<&'a Node> {
 /// The items of a *list*; one that names an InheritedIndex goes on from that one of *before*.
 fn gone_on(list: &Node, before: &[Node]) -> Vec<Node> {
     let items = list.children.iter().filter(|own| own.name == "item").map(|item| {
-        let index = down(item, "vectorelement/inheritedindex").and_then(|own| own.text.parse().ok());
+        let index =
+            down(item, "vectorelement/inheritedindex").and_then(|own| own.text.parse().ok());
         let base = index.and_then(|index: usize| before.get(index)).cloned();
         let mut own = base.unwrap_or_else(|| Node { name: "item".into(), ..Node::default() });
         for field in item.children.iter().filter(|own| own.name != "vectorelement") {
@@ -101,7 +102,8 @@ fn small(game: &Game, name: &str) -> Result<String, String> {
 impl<'a> Reader<'a> {
     pub fn new(game: &Game, raw: &'a [u8], entries: &[assets::Entry]) -> Result<Self, String> {
         let from = catalogue::sources(game.which);
-        let texts = catalogue::shown(game)?.into_iter().map(|(id, text)| (id, bare(&text))).collect();
+        let texts =
+            catalogue::shown(game)?.into_iter().map(|(id, text)| (id, bare(&text))).collect();
         let own = Node::read(&small(game, from.templates)?);
         let mut all = Vec::new();
         gather(&own, "template", &mut all);
@@ -110,7 +112,8 @@ impl<'a> Reader<'a> {
         });
         let mut usual = Vec::new();
         defaults(Node::read(&small(game, from.properties)?), &mut usual);
-        let place = |one: &assets::Entry| (one.guid, (one.start as usize, one.end as usize, one.base));
+        let place =
+            |one: &assets::Entry| (one.guid, (one.start as usize, one.end as usize, one.base));
         let mut own = Self {
             which: game.which,
             raw,
@@ -123,7 +126,9 @@ impl<'a> Reader<'a> {
             names: RefCell::default(),
             icons: RefCell::default(),
         };
-        let is_region = |one: &&assets::Entry| raw[one.template_start as usize..one.template_end as usize] == *b"Region";
+        let is_region = |one: &&assets::Entry| {
+            raw[one.template_start as usize..one.template_end as usize] == *b"Region"
+        };
         let regions = entries.iter().filter(is_region).filter_map(|one| {
             let entry = own.entry(one.guid)?;
             Some((entry.value("region/regionid"), entry.name()))
@@ -156,7 +161,10 @@ impl<'a> Reader<'a> {
         {
             let known = self.bases.borrow().get(&base).cloned();
             let (above, values) = known.unwrap_or_else(|| {
-                let own = self.own(base).map(|(template, values, _)| (template, values)).unwrap_or_default();
+                let own = self
+                    .own(base)
+                    .map(|(template, values, _)| (template, values))
+                    .unwrap_or_default();
                 self.bases.borrow_mut().insert(base, own.clone());
                 own
             });
@@ -171,7 +179,12 @@ impl<'a> Reader<'a> {
         Some(Entry { guid, template, levels, reader: self })
     }
 
-    fn kept(&self, all: &RefCell<HashMap<i64, String>>, guid: &str, of: impl Fn(&Entry) -> String) -> String {
+    fn kept(
+        &self,
+        all: &RefCell<HashMap<i64, String>>,
+        guid: &str,
+        of: impl Fn(&Entry) -> String,
+    ) -> String {
         let Ok(guid) = guid.parse() else { return String::new() };
         if let Some(known) = all.borrow().get(&guid) {
             return known.clone();
@@ -232,7 +245,10 @@ impl Entry<'_> {
 
     /// What the nearest that has something at *path* has there, with all that is in it.
     pub fn node(&self, path: &str) -> Option<&Node> {
-        self.levels.iter().filter_map(|level| down(level, path)).find(|own| !own.children.is_empty())
+        self.levels
+            .iter()
+            .filter_map(|level| down(level, path))
+            .find(|own| !own.children.is_empty())
     }
 
     pub fn icon(&self) -> String {
@@ -247,13 +263,15 @@ impl Entry<'_> {
     /// The text of *field* in each item of the list at *path* of the entry itself.
     pub fn own_texts(&self, path: &str, field: &str) -> Vec<String> {
         let list = self.levels.first().and_then(|level| down(level, path));
-        let items = list.into_iter().flat_map(|list| &list.children).filter(|one| one.name == "item");
+        let items =
+            list.into_iter().flat_map(|list| &list.children).filter(|one| one.name == "item");
         items.map(|item| item.value(field).to_string()).collect()
     }
 
     /// The first text at *path*; "" when no level gives one.
     pub fn value(&self, path: &str) -> String {
-        let mut found = self.all(path).filter_map(|level| down(level, path)).filter(|one| !one.text.is_empty());
+        let mut found =
+            self.all(path).filter_map(|level| down(level, path)).filter(|one| !one.text.is_empty());
         found.next().map_or(String::new(), |one| one.text.clone())
     }
 
@@ -268,8 +286,10 @@ impl Entry<'_> {
         let mut found: Vec<Item> = Vec::new();
         for list in self.all(path).rev().filter_map(|level| down(level, path)) {
             let items = list.children.iter().filter(|one| one.name == "item").map(|item| {
-                let index = down(item, "vectorelement/inheritedindex").and_then(|one| one.text.parse().ok());
-                let mut own = index.and_then(|index: usize| found.get(index)).cloned().unwrap_or_default();
+                let index = down(item, "vectorelement/inheritedindex")
+                    .and_then(|one| one.text.parse().ok());
+                let mut own =
+                    index.and_then(|index: usize| found.get(index)).cloned().unwrap_or_default();
                 let fields = item.children.iter().filter(|one| !one.text.is_empty());
                 own.extend(fields.map(|one| (one.name.clone(), one.text.clone())));
                 own
@@ -339,7 +359,11 @@ pub(super) fn shown(number: f64) -> String {
     let (digits, power) = rounded.split_once('e').unwrap_or((&rounded, "0"));
     let power: i32 = power.parse().unwrap_or(0);
     let trimmed = |text: &str| {
-        if text.contains('.') { text.trim_end_matches('0').trim_end_matches('.').to_string() } else { text.into() }
+        if text.contains('.') {
+            text.trim_end_matches('0').trim_end_matches('.').to_string()
+        } else {
+            text.into()
+        }
     };
     if !(-4..DIGITS).contains(&power) {
         let sign = if power < 0 { '-' } else { '+' };
@@ -347,7 +371,8 @@ pub(super) fn shown(number: f64) -> String {
     }
     let text = trimmed(&format!("{number:.*}", (DIGITS - 1 - power) as usize));
     let (sign, text) = text.strip_prefix('-').map_or(("", text.as_str()), |rest| ("-", rest));
-    let (whole, part) = text.split_once('.').map_or((text, None), |(whole, part)| (whole, Some(part)));
+    let (whole, part) =
+        text.split_once('.').map_or((text, None), |(whole, part)| (whole, Some(part)));
     let mut found = String::from(sign);
     for (at, digit) in whole.chars().enumerate() {
         if at > 0 && (whole.len() - at) % 3 == 0 {

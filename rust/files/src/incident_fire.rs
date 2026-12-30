@@ -42,9 +42,11 @@ fn of_117(effects: &Node) -> Option<IncidentFire> {
     let mut found = IncidentFire::default();
     for own in &effects.child("effectstospawn")?.children {
         let files = paths(own.child("cfgs"));
-        let is_wall = own.child("dummydata").is_some_and(|own| own.value("direction") == "Horizontal");
+        let is_wall =
+            own.child("dummydata").is_some_and(|own| own.value("direction") == "Horizontal");
         // Nothing but its files tells the smoke from the fire of a roof.
-        let is_smoke = files.iter().all(|own| own.rsplit('/').next().is_some_and(|own| own.contains("smoke")));
+        let is_smoke =
+            files.iter().all(|own| own.rsplit('/').next().is_some_and(|own| own.contains("smoke")));
         let to = match (is_wall, is_smoke) {
             (true, _) => &mut found.wall,
             (_, true) => &mut found.smoke,
@@ -78,7 +80,8 @@ impl IncidentFire {
                 own.map(|own| own.text.clone())
             }
         };
-        let guid = named.and_then(|own| own.parse::<i64>().ok()).ok_or("NOT FOUND: the fire incident")?;
+        let guid =
+            named.and_then(|own| own.parse::<i64>().ok()).ok_or("NOT FOUND: the fire incident")?;
         let own = nodes.iter().find(|own| own.0 == guid).and_then(|own| own.1.find(EFFECTS));
         let found = own.and_then(|own| match game.which {
             Which::Anno1800 => of_1800(own),
@@ -95,7 +98,9 @@ mod tests {
     #[test]
     fn each_list_burns_where_its_game_puts_it() {
         let item = |name: &str| format!("<Item><Path>data\\{name}.cfg</Path></Item>");
-        let list = |of: &str, name: &str| format!("<{of}><ConfigFiles>{}</ConfigFiles></{of}>", item(name));
+        let list = |of: &str, name: &str| {
+            format!("<{of}><ConfigFiles>{}</ConfigFiles></{of}>", item(name))
+        };
         let old = format!(
             "<A><DummyEffectInformation><DummyEffects>{}{}{}</DummyEffects></DummyEffectInformation></A>",
             list("Vertical", "up"),
@@ -106,7 +111,10 @@ mod tests {
         let own = of_1800(&Node::read(&old).children[0]).unwrap();
         (is(&own.wall, "up"), is(&own.roof, "flat"), is(&own.smoke, "both"));
         let spawn = |name: &str, more: &str| {
-            format!("<Item><CFGs>{}</CFGs><DummyData>{more}<Name>D</Name></DummyData></Item>", item(name))
+            format!(
+                "<Item><CFGs>{}</CFGs><DummyData>{more}<Name>D</Name></DummyData></Item>",
+                item(name)
+            )
         };
         let window = spawn("smoke_window", "<Direction>Horizontal</Direction>");
         let roof = spawn("fire", "") + &spawn("smoke_1", "");

@@ -626,7 +626,8 @@ mod tests {
     fn a_scene_holds_a_slanted_piece() {
         let by = Placement::of_117();
         let held = |piece: &Piece, x: f64, z: f64, turn: f64| {
-            let own = Stand { cfg: "a.cfg".into(), x, z, turn, farm: 0 }.snapped_on(piece, &by, [0.0; 2]);
+            let own =
+                Stand { cfg: "a.cfg".into(), x, z, turn, farm: 0 }.snapped_on(piece, &by, [0.0; 2]);
             [own.x, own.z, own.turn]
         };
         let mut own = piece(2.0, 2.0);
@@ -699,7 +700,8 @@ mod tests {
                 many[0] += 1;
                 many[1] += usize::from(own.may_stand()[1]);
                 for turn in &all {
-                    let stand = Stand { cfg: cfg.clone(), x: 3.3, z: -7.8, turn: turn + 9.0, farm: 0 };
+                    let stand =
+                        Stand { cfg: cfg.clone(), x: 3.3, z: -7.8, turn: turn + 9.0, farm: 0 };
                     let put = stand.snapped_on(&own, &by, [0.2, 0.4]);
                     let (at, eighths) = (put.on_map([0.2, 0.4]), (turn / 45.0) as i32);
                     let to = own.snaps(&by, at, eighths).unwrap();

@@ -45,7 +45,13 @@ const BOTH: [Wanted; 13] = [
     ("STORED", BASICS, GAMMA, 0, 1.0),
     ("RELIEF_RANGE", PARALLAX, "PARALLAX_SCALE_RANGE #", 0, 0.0),
     ("RELIEF_SHADOW", PARALLAX, "selfShadow = 1.0 - selfShadow * #", 0, 0.0),
-    ("GLOW_LOW", BASICS, "const float threshold = # ; STATIC_BRANCH_HINT if ( glow < threshold )", 0, 0.0),
+    (
+        "GLOW_LOW",
+        BASICS,
+        "const float threshold = # ; STATIC_BRANCH_HINT if ( glow < threshold )",
+        0,
+        0.0,
+    ),
     ("GREY_R", BASICS, GREY, 0, 0.0),
     ("GREY_G", BASICS, GREY, 1, 0.0),
     ("GREY_B", BASICS, GREY, 2, 0.0),
@@ -143,7 +149,10 @@ mod tests {
     fn each_name_is_there_once() {
         let own = SurfaceShader { numbers: vec![("GLOW_LOW", 0.35)], missing: Vec::new() };
         let text = own.text();
-        assert!(text.contains("SURFACE_GLOW_LOW = 0.35;") && text.contains("SURFACE_VANISHES_TO = -2.0;"));
+        assert!(
+            text.contains("SURFACE_GLOW_LOW = 0.35;")
+                && text.contains("SURFACE_VANISHES_TO = -2.0;")
+        );
         for name in ["GLOW_TIMES", "RIPPLE_ONE", "PLAIN_R", "EDGE_SOFT"] {
             assert_eq!(text.matches(&format!("float SURFACE_{name} ")).count(), 1, "{name}");
         }
@@ -159,11 +168,27 @@ mod tests {
             println!("{:?}: {:?}", game.which, own.numbers);
             assert!(own.missing.is_empty(), "{:?}", own.missing);
             let is = |all: &[(&str, f64)]| {
-                all.iter().for_each(|&(name, value)| assert_eq!(own.number(name), Some(value), "{name}"));
+                all.iter()
+                    .for_each(|&(name, value)| assert_eq!(own.number(name), Some(value), "{name}"));
             };
-            is(&[("RELIEF_RANGE", 0.01), ("RELIEF_SHADOW", 6.0), ("GLOW_LOW", 0.35), ("GREY_G", 0.7154)]);
-            is(&[("GLOW_TIMES", 4.0), ("GLOW_DAY_FROM", 0.9), ("GLOW_DAY_TO", 1.0), ("GLASS_POWER", 5.0)]);
-            is(&[("ROUGH_LEAST", 0.01), ("SPREAD_LEAST", 0.00000001), ("HIDDEN_PART", 8.0), ("FACING_LEAST", 0.0001)]);
+            is(&[
+                ("RELIEF_RANGE", 0.01),
+                ("RELIEF_SHADOW", 6.0),
+                ("GLOW_LOW", 0.35),
+                ("GREY_G", 0.7154),
+            ]);
+            is(&[
+                ("GLOW_TIMES", 4.0),
+                ("GLOW_DAY_FROM", 0.9),
+                ("GLOW_DAY_TO", 1.0),
+                ("GLASS_POWER", 5.0),
+            ]);
+            is(&[
+                ("ROUGH_LEAST", 0.01),
+                ("SPREAD_LEAST", 0.00000001),
+                ("HIDDEN_PART", 8.0),
+                ("FACING_LEAST", 0.0001),
+            ]);
             is(&[("EDGE_ONE", 5.55473), ("EDGE_TWO", 6.98316)]);
             is(&[("RELIEF_SUN", 0.5), ("RELIEF_SUN_LEAST", 0.3)]);
             is(&[("RIPPLE_ONE", 0.05), ("RIPPLE_TWO", 0.015), ("STORED", 2.2)]);
@@ -172,8 +197,18 @@ mod tests {
                 Which::Anno117 => {
                     is(&[("HAIR_LEAST", 0.01), ("HAIR_ROUGH_LEAST", 0.001), ("SHINE_POWER", 5.0)]);
                     is(&[("LAMP_LEAST", 0.1), ("LAMP_PART", 0.001)]);
-                    is(&[("GLOW_STORED", 4.0), ("GLOW_STEPS", 31.0), ("EDGE_SOFT", 0.06), ("BLEND_SHARP", 4.0)]);
-                    is(&[("VANISHES_FROM", 0.3), ("VANISHES_TO", 0.1), ("SPLAT_LEAST", 0.1), ("SPLAT_SHARP", 8.0)]);
+                    is(&[
+                        ("GLOW_STORED", 4.0),
+                        ("GLOW_STEPS", 31.0),
+                        ("EDGE_SOFT", 0.06),
+                        ("BLEND_SHARP", 4.0),
+                    ]);
+                    is(&[
+                        ("VANISHES_FROM", 0.3),
+                        ("VANISHES_TO", 0.1),
+                        ("SPLAT_LEAST", 0.1),
+                        ("SPLAT_SHARP", 8.0),
+                    ]);
                     is(&[("SPLAT_NONE", 0.3), ("SPLAT_ANY", 0.0001), ("SPLAT_TINT", 2.0)]);
                 }
             }

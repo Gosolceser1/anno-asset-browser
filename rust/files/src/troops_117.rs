@@ -53,7 +53,10 @@ impl Scatter {
             Some(f64::from(f32::from_le_bytes(program.exactly(place)?)))
         };
         let angles = u32::from_le_bytes(code.get(2..6)?.try_into().ok()?);
-        Some(Self { angles: (angles, behind(23)?), steps: (u32::from(*code.get(41)?), behind(61)?) })
+        Some(Self {
+            angles: (angles, behind(23)?),
+            steps: (u32::from(*code.get(41)?), behind(61)?),
+        })
     }
 
     /// From 0 to 1 to the side and back, for the one in that *row* and *column*.
@@ -124,10 +127,12 @@ fn troop(actor: &Node, radius: f64) -> Option<Troop> {
     Some(Troop {
         count: whole("elements")?,
         per_row: whole("elementsperrowdefault")?,
-        steps: ["distancespottospotinrowbtb", "distancerowtorowbtb"].map(|own| number(own) + 2.0 * radius),
+        steps: ["distancespottospotinrowbtb", "distancerowtorowbtb"]
+            .map(|own| number(own) + 2.0 * radius),
         jagged: number("jaggedness"),
         uneven,
-        has_banner: down(actor, &["bannerconfig"]).is_some_and(|own| !own.value("bannercfg").is_empty()),
+        has_banner: down(actor, &["bannerconfig"])
+            .is_some_and(|own| !own.value("bannercfg").is_empty()),
         ..Troop::default()
     })
 }
@@ -175,13 +180,17 @@ impl Troops {
             let Some(own) = merged(base.as_ref(), Some(own)) else { continue };
             let of = assets.line(soldier);
             let radius = assets.whole(&of, &RADIUS, &soldiers);
-            let radius = radius.and_then(|own| own.value("radiuselementcollision").trim().parse().ok());
+            let radius =
+                radius.and_then(|own| own.value("radiuselementcollision").trim().parse().ok());
             let Some(mut troop) = radius.and_then(|radius| troop(&own, radius)) else { continue };
             let visual = assets.whole(&of, &MODELS[..2], &none);
             troop.has_leader = visual.as_ref().is_some_and(|own| ships::is_on(own, "hasleader"));
-            let wagon = assets.whole(&of, &WAGON, &none).filter(|own| ships::is_on(own, "hastrailer"));
+            let wagon =
+                assets.whole(&of, &WAGON, &none).filter(|own| ships::is_on(own, "hastrailer"));
             troop.models = models(visual.as_ref().and_then(|own| own.child(MODELS[2])), game);
-            let name_of = |own: Vec<String>, guid: i64| own.into_iter().next().unwrap_or_else(|| guid.to_string());
+            let name_of = |own: Vec<String>, guid: i64| {
+                own.into_iter().next().unwrap_or_else(|| guid.to_string())
+            };
             troop.name = name_of(assets.first(&line, name), line[0]);
             found.soldiers.insert(soldier, name_of(assets.first(&of, name), soldier));
             for (file, _) in &troop.models {
@@ -190,7 +199,8 @@ impl Troops {
                 }
                 let all = found.of.entry(file.clone()).or_insert_with(|| vec![soldier]);
                 // Many differ only in what they cost or do: the first of those is enough to choose.
-                let alike = |own: &Troop| Troop { name: troop.name.clone(), ..own.clone() } == troop;
+                let alike =
+                    |own: &Troop| Troop { name: troop.name.clone(), ..own.clone() } == troop;
                 if !all.iter().filter_map(|own| found.all.get(own)).any(alike) {
                     all.push(line[0]);
                 }
@@ -207,7 +217,11 @@ impl Troops {
 
     /// What assets.xml calls a soldier or troop.
     pub fn name(&self, guid: i64) -> Option<&str> {
-        self.all.get(&guid).map(|own| &own.name).or_else(|| self.soldiers.get(&guid)).map(String::as_str)
+        self.all
+            .get(&guid)
+            .map(|own| &own.name)
+            .or_else(|| self.soldiers.get(&guid))
+            .map(String::as_str)
     }
 
     /// Puts the others of the troop *guid* around the soldier *cfg*; None: it stands alone.
@@ -216,17 +230,22 @@ impl Troops {
             found.notes.push(format!("{own}, which it pulls: how it hangs there is not known"));
         }
         let Some(guid) = guid else { return };
-        let Some(troop) = self.all.get(&guid).filter(|_| self.of(cfg).contains(&guid)) else { return };
+        let Some(troop) = self.all.get(&guid).filter(|_| self.of(cfg).contains(&guid)) else {
+            return;
+        };
         let places = troop.places(self.scatter).unwrap_or_default();
         let Some((first, others)) = places.split_first() else {
-            return found.notes.push(format!("{}: how it stands is NOT FOUND in the program", troop.name));
+            return found
+                .notes
+                .push(format!("{}: how it stands is NOT FOUND in the program", troop.name));
         };
         for (number, own) in others.iter().enumerate() {
             let label = format!("soldier {} of {}", number + 2, troop.name);
             let Some(file) = ships::always(&troop.models, &format!("{label} {cfg}")) else {
                 return found.notes.push(format!("{}: its soldiers have no model", troop.name));
             };
-            let place = Place { position: [0, 1, 2].map(|way| own[way] - first[way]), ..Place::default() };
+            let place =
+                Place { position: [0, 1, 2].map(|way| own[way] - first[way]), ..Place::default() };
             found.all.push(Mount { cfg: file.into(), place, joint: None, label });
         }
         found.told.push(format!("{}: {} stand around the opened one", troop.name, others.len()));
@@ -244,7 +263,8 @@ fn models(list: Option<&Node>, game: &Game) -> Vec<(String, f64)> {
     let all = items.map(|own| (resolved("", own.value("modelpath")), own.value("relativeweight")));
     let all = all.filter(|own| game.has(&own.0));
     // One that says no weight has 0 (0x14299508a): it is never drawn.
-    all.filter_map(|(file, weight)| Some((file, weight.parse().ok().filter(|own| *own > 0.0)?))).collect()
+    all.filter_map(|(file, weight)| Some((file, weight.parse().ok().filter(|own| *own > 0.0)?)))
+        .collect()
 }
 
 #[cfg(test)]
@@ -260,7 +280,8 @@ mod tests {
 
     #[test]
     fn a_row_fills_from_its_middle() {
-        let across = |own: Troop| Vec::from_iter(own.places(None).unwrap().iter().map(|own| -own[2]));
+        let across =
+            |own: Troop| Vec::from_iter(own.places(None).unwrap().iter().map(|own| -own[2]));
         assert_eq!(across(of(5, 5)), [0.0, -1.0, 1.0, -2.0, 2.0]);
         assert_eq!(across(of(4, 4)), [0.5, -0.5, 1.5, -1.5]);
         let ahead: Vec<_> = of(5, 2).places(None).unwrap().iter().map(|own| own[0]).collect();
@@ -291,7 +312,11 @@ mod tests {
         let mounts = Mounts::read(&game).unwrap();
         let legion = troops.all.values().find(|own| own.name.contains("Legionary")).unwrap();
         assert_eq!((legion.count, legion.per_row), (44, 11));
-        let mut all: Vec<_> = troops.all.iter().filter(|own| troops.of.values().any(|of| of.contains(own.0))).collect();
+        let mut all: Vec<_> = troops
+            .all
+            .iter()
+            .filter(|own| troops.of.values().any(|of| of.contains(own.0)))
+            .collect();
         all.sort_unstable_by_key(|own| own.0);
         for (guid, troop) in all {
             println!("TROOP {guid} {troop:?}");
@@ -306,7 +331,10 @@ mod tests {
         let mut files: Vec<_> = troops.of.iter().collect();
         files.sort_unstable();
         for (file, own) in files {
-            println!("OF {file}: {:?}", own.iter().map(|own| troops.name(*own)).collect::<Vec<_>>());
+            println!(
+                "OF {file}: {:?}",
+                own.iter().map(|own| troops.name(*own)).collect::<Vec<_>>()
+            );
         }
     }
 }

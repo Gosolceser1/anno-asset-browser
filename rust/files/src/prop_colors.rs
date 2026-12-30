@@ -31,8 +31,11 @@ impl PropColors {
             Some(f32::from_le_bytes(program.exactly((at + 8).checked_add_signed(step.into())?)?))
         };
         let part = |name: &str, shift: u8| {
-            let (_, after) = source.split_once(&format!("color.{name}=((packed>>{shift})&0xff)/"))?;
-            let end = after.find(|letter: char| !letter.is_ascii_digit() && letter != '.').unwrap_or(after.len());
+            let (_, after) =
+                source.split_once(&format!("color.{name}=((packed>>{shift})&0xff)/"))?;
+            let end = after
+                .find(|letter: char| !letter.is_ascii_digit() && letter != '.')
+                .unwrap_or(after.len());
             after[..end].parse().ok()
         };
         // A number of 32 bits times the factor, 32 + shift bits down: that divides it.
@@ -48,7 +51,8 @@ impl PropColors {
 
     /// The colour as the shader unpacks it, before it is made linear.
     pub(crate) fn unpacked(&self, color: Color) -> Color {
-        let mut steps = color.map(|value| ((value as f32 * self.half) * self.full + self.half) as i64 as u8);
+        let mut steps =
+            color.map(|value| ((value as f32 * self.half) * self.full + self.half) as i64 as u8);
         steps[2] &= self.kept;
         std::array::from_fn(|channel| f64::from(steps[channel]) / self.parts[channel])
     }
@@ -58,7 +62,8 @@ impl PropColors {
 pub(crate) fn listed(prop: &Node) -> Vec<Color> {
     let Some(node) = prop.child("colors") else { return Vec::new() };
     let count = node.value("count").parse().unwrap_or(0_usize);
-    let part = |index: usize, name: &str| node.number(&format!("color{index}.{name}")).unwrap_or(1.0);
+    let part =
+        |index: usize, name: &str| node.number(&format!("color{index}.{name}")).unwrap_or(1.0);
     (0..count).map(|index| ["r", "g", "b"].map(|name| part(index, name))).collect()
 }
 
@@ -70,7 +75,8 @@ mod tests {
     fn a_color_is_kept_in_steps() {
         let own = PropColors { randoms: 3, full: 255.0, half: 0.5, kept: 0xfc, parts: [127.5; 3] };
         assert_eq!(own.unpacked([1.0, 0.0, 1.0]), [128.0 / 127.5, 0.0, 128.0 / 127.5]);
-        let node = Node::read("<Prop><Colors><Count>2</Count><Color1.g>0.5</Color1.g></Colors></Prop>");
+        let node =
+            Node::read("<Prop><Colors><Count>2</Count><Color1.g>0.5</Color1.g></Colors></Prop>");
         assert_eq!(listed(&node.children[0]), [[1.0; 3], [1.0, 0.5, 1.0]]);
     }
 }

@@ -160,7 +160,8 @@ impl Reader {
         let last = u32::from_le_bytes(step[stop..stop + 4].try_into().ok()?);
         let tick = one(&tick, 2) / 1000.0;
         let seconds = f64::from(last) / one(&step, 1) * tick;
-        Some(NightNumbers { parts: u32::from(parts[places[0].2]), seconds, tick }).filter(|own| own.parts != 0)
+        Some(NightNumbers { parts: u32::from(parts[places[0].2]), seconds, tick })
+            .filter(|own| own.parts != 0)
     }
 
     /// *places*: the instructions with the bits and the parts of a lot, with the least share, with the step of one tick
@@ -170,7 +171,14 @@ impl Reader {
             let (at, code) = self.program.located(at, form)?;
             Some((at + code.len() as u64, code.get(number..)?.to_vec()))
         });
-        let [Some((_, mask)), Some((_, parts)), Some((end, whole)), Some((_, step)), Some((_, last))] = found else {
+        let [
+            Some((_, mask)),
+            Some((_, parts)),
+            Some((end, whole)),
+            Some((_, step)),
+            Some((_, last)),
+        ] = found
+        else {
             return None;
         };
         let four = |own: &[u8]| Some(u32::from_le_bytes(own.get(..4)?.try_into().ok()?));
@@ -207,14 +215,18 @@ impl Reader {
     }
 
     fn float(&self, at: u64, form: &str) -> Result<f64, String> {
-        let raw = self.program.exactly(self.target(at, form)?).ok_or_else(|| format!("{at:#x}: no number there"))?;
+        let raw = self
+            .program
+            .exactly(self.target(at, form)?)
+            .ok_or_else(|| format!("{at:#x}: no number there"))?;
         Ok(f32::from_le_bytes(raw).into())
     }
 
     /// Entry *number* of the list of names that the instruction loads.
     fn name(&self, at: u64, form: &str, number: i64) -> Result<String, String> {
         let entry = self.target(at, form)? + 8 * number as u64;
-        let name = self.program.exactly(entry).and_then(|raw| self.program.text(u64::from_le_bytes(raw)));
+        let name =
+            self.program.exactly(entry).and_then(|raw| self.program.text(u64::from_le_bytes(raw)));
         name.ok_or_else(|| format!("{at:#x}: no name {number}"))
     }
 
@@ -224,8 +236,10 @@ impl Reader {
         let table = self.program.base + u64::from(self.bits(0x144979C7D, "418b9480", 4)?);
         let case = |place: i64| {
             let start = self.program.exactly(table + 4 * place as u64).map(u32::from_le_bytes);
-            let code = start.and_then(|start| self.program.read(self.program.base + u64::from(start), 1024));
-            code.map(|code| variants(&code)).ok_or_else(|| "the old sequences: NOT FOUND".to_string())
+            let code = start
+                .and_then(|start| self.program.read(self.program.base + u64::from(start), 1024));
+            code.map(|code| variants(&code))
+                .ok_or_else(|| "the old sequences: NOT FOUND".to_string())
         };
         (0..=last).map(case).collect()
     }
@@ -342,16 +356,18 @@ impl Numbers {
             sure_percent: own.whole(0x14402DCD8, "ba", 4)?,
             accepted_states: own.whole(0x140D568C4, "ba", 4)?,
             night,
-            reach: tick.and_then(|tick| own.reach(
-                [
-                    (0x141864F52, "81e1????????0f297c2420", 2),
-                    (0x141864F7C, "6bc0??2bc88bc1f3480f2af0", 2),
-                    (0x140ED4FFF, "f20f1035????????", 4),
-                    (0x140ED5229, "83c2??41b8????????413bd0", 2),
-                    (0x140ED522C, "41b8????????413bd00fb6c2440f42c0", 2),
-                ],
-                tick,
-            )),
+            reach: tick.and_then(|tick| {
+                own.reach(
+                    [
+                        (0x141864F52, "81e1????????0f297c2420", 2),
+                        (0x141864F7C, "6bc0??2bc88bc1f3480f2af0", 2),
+                        (0x140ED4FFF, "f20f1035????????", 4),
+                        (0x140ED5229, "83c2??41b8????????413bd0", 2),
+                        (0x140ED522C, "41b8????????413bd00fb6c2440f42c0", 2),
+                    ],
+                    tick,
+                )
+            }),
         })
     }
 
@@ -359,7 +375,11 @@ impl Numbers {
         let chance = own.code(0x152188381, "48c7879c000000", 4)?;
         // mov eax, [memory]; sub eax, number
         let ring = own.target(0x1482F2F4D, "8b05")?;
-        let ring = own.program.exactly(ring).map(u32::from_le_bytes).ok_or("the ring's start: NOT FOUND")?;
+        let ring = own
+            .program
+            .exactly(ring)
+            .map(u32::from_le_bytes)
+            .ok_or("the ring's start: NOT FOUND")?;
         let property = |number| own.name(0x1427A0747, "4c8d35", number);
         let night = own.night(
             [
@@ -401,7 +421,11 @@ impl Numbers {
                 race_track: property(own.whole(0x143725328, "ba", 4)?)?,
                 monument_event: property(own.whole(0x143725D99, "ba", 4)?)?,
                 movement_feedback: property(own.whole(0x1429F90A3, "b8", 4)?)?,
-                music_hall: own.name(0x1428DC92B, "4c8d35", own.whole(0x143725399, "66837810", 1)?)?,
+                music_hall: own.name(
+                    0x1428DC92B,
+                    "4c8d35",
+                    own.whole(0x143725399, "66837810", 1)?,
+                )?,
                 factory: property(own.whole(0x143725241, "ba", 4)?)?,
                 idle: own.whole(IDLE.0, IDLE.1, 1)?,
                 legacy: own.legacy()?,
@@ -449,16 +473,18 @@ impl Numbers {
             sure_percent: own.whole(0x15215BA14, "41833b", 1)?,
             accepted_states: own.whole(0x1437235B6, "b8", 4)?,
             night,
-            reach: tick.and_then(|tick| own.reach(
-                [
-                    (0x143E2E533, "81e3????????8bcb", 2),
-                    (0x143E2E54F, "6bc1??488d0c7f2bd8", 2),
-                    (0x143C2DBCF, "c5fb103d????????", 4),
-                    (0x143C2DDC6, "80c2??83c1??3bce0fb6d20f47d6", 2),
-                    (0x143C2DD1D, "be????????3bc60f47ce", 1),
-                ],
-                tick,
-            )),
+            reach: tick.and_then(|tick| {
+                own.reach(
+                    [
+                        (0x143E2E533, "81e3????????8bcb", 2),
+                        (0x143E2E54F, "6bc1??488d0c7f2bd8", 2),
+                        (0x143C2DBCF, "c5fb103d????????", 4),
+                        (0x143C2DDC6, "80c2??83c1??3bce0fb6d20f47d6", 2),
+                        (0x143C2DD1D, "be????????3bc60f47ce", 1),
+                    ],
+                    tick,
+                )
+            }),
         })
     }
 }

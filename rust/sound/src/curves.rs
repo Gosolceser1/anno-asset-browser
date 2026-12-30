@@ -208,7 +208,13 @@ mod tests {
     #[test]
     fn a_curve_ends_at_its_last_points() {
         let points = vec![(0.0, -1.0, 4), (1.0, 0.0, 9), (2.0, 0.5, 4)];
-        let own = Curve { parameter: 7, drives: Drives::Volume, scaling: IN_GAINS, points, silent: -99.0 };
+        let own = Curve {
+            parameter: 7,
+            drives: Drives::Volume,
+            scaling: IN_GAINS,
+            points,
+            silent: -99.0,
+        };
         assert_eq!([own.at(-5.0), own.at(1.0), own.at(1.5)], [-99.0, 0.0, 0.0]);
         assert!((own.at(0.5) + 6.0206).abs() < 1e-4 && (own.at(9.0) - 6.0206).abs() < 1e-4);
         assert_eq!(sum([&own], Drives::Volume, &Values::new()), -99.0);
@@ -256,8 +262,10 @@ mod tests {
                 for object in &bank.objects {
                     let is_bus = object.what == crate::bank::What::Bus;
                     for curve in &object.curves {
-                        let key = (format!("{:?}", curve.drives), curve.scaling, is_bus, curve.parameter);
-                        let own = found.entry(key).or_insert((0, curve.at(0.0), curve.points.clone()));
+                        let key =
+                            (format!("{:?}", curve.drives), curve.scaling, is_bus, curve.parameter);
+                        let own =
+                            found.entry(key).or_insert((0, curve.at(0.0), curve.points.clone()));
                         own.0 += 1;
                     }
                 }

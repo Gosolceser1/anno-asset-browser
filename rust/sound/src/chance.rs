@@ -95,7 +95,11 @@ impl Engine {
 
     /// One of a range; nothing is drawn for an empty one.
     pub fn between(&self, [low, high]: [f64; 2]) -> f64 {
-        if low == high { low } else { low + self.number() as f64 * self.numbers.scale * (high - low) }
+        if low == high {
+            low
+        } else {
+            low + self.number() as f64 * self.numbers.scale * (high - low)
+        }
     }
 
     pub fn whole(&self, [low, high]: [i64; 2]) -> i64 {
@@ -226,7 +230,8 @@ impl Turn {
             return None;
         }
         let turns = &self.row.turns;
-        let walks = self.row.is_random() && !self.row.is_continuous() && turns.random_mode != SHUFFLE;
+        let walks =
+            self.row.is_random() && !self.row.is_continuous() && turns.random_mode != SHUFFLE;
         for _ in 1..count {
             if walks {
                 number = (number + 1) % count;

@@ -95,13 +95,18 @@ impl ShaderText {
 
     /// The fields of the constant buffer *name*, as they stand there.
     pub fn buffer(&self, name: &str) -> Result<&str, String> {
-        let own = self.code.split_once(&format!("cbuffer {name}")).and_then(|own| own.1.split_once('{'));
+        let own =
+            self.code.split_once(&format!("cbuffer {name}")).and_then(|own| own.1.split_once('{'));
         own.and_then(|own| own.1.split_once('}')).map(|own| own.0).ok_or_else(|| self.missing(name))
     }
 
     /// The names of all enums with their numbers.
     pub fn members(&self) -> Vec<(&str, &str)> {
-        let bodies = self.code.split("enum ").skip(1).filter_map(|own| own.split_once('{')?.1.split_once('}'));
+        let bodies = self
+            .code
+            .split("enum ")
+            .skip(1)
+            .filter_map(|own| own.split_once('{')?.1.split_once('}'));
         let pairs = bodies.flat_map(|own| own.0.split(',')).filter_map(|own| own.split_once('='));
         pairs.map(|(name, number)| (name.trim(), number.trim())).collect()
     }
@@ -110,7 +115,9 @@ impl ShaderText {
     pub fn macro_of(&self, name: &str) -> Result<String, String> {
         let one = |line: &str| {
             let rest = line.trim().strip_prefix("#define")?.trim_start();
-            rest.strip_prefix(name)?.starts_with('(').then(|| format!("#define {}\n", respelled(rest)))
+            rest.strip_prefix(name)?
+                .starts_with('(')
+                .then(|| format!("#define {}\n", respelled(rest)))
         };
         self.code.lines().find_map(one).ok_or_else(|| self.missing(name))
     }
@@ -179,7 +186,8 @@ fn meaning(text: &str) -> Option<&str> {
     if !["SV_", "TEXCOORD", "COLOR"].iter().any(|own| text.starts_with(own)) {
         return None;
     }
-    let ends = text.find(|own: char| !own.is_ascii_alphanumeric() && own != '_').unwrap_or(text.len());
+    let ends =
+        text.find(|own: char| !own.is_ascii_alphanumeric() && own != '_').unwrap_or(text.len());
     let rest = &text[ends..];
     let number = rest.trim_start().strip_prefix('(').and_then(|own| own.split_once(')'));
     Some(number.filter(|own| own.0.trim().parse::<u32>().is_ok()).map_or(rest, |own| own.1))
@@ -227,8 +235,10 @@ mod tests {
 
     #[test]
     fn a_struct_and_a_define_come_whole() {
-        let own =
-            ShaderText::of("x", "struct One\n{ float2 a : COLOR0; };\n#define P 2.5\n#define M(a, b) (a + \\\n b)\n");
+        let own = ShaderText::of(
+            "x",
+            "struct One\n{ float2 a : COLOR0; };\n#define P 2.5\n#define M(a, b) (a + \\\n b)\n",
+        );
         assert_eq!(own.structure("One").unwrap(), "struct One\n{ vec2 a; };\n");
         assert_eq!(own.define("P").unwrap(), "#define P 2.5\n");
         assert_eq!(own.macro_of("M").unwrap(), "#define M(a, b) (a +   b)\n");

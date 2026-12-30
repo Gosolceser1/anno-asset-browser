@@ -28,7 +28,9 @@ pub struct List {
 fn turrets(attacker: &Node) -> Vec<String> {
     let list = attacker.child("turrets");
     let items = list.into_iter().flat_map(|own| &own.children).filter(|own| own.name == "item");
-    let file = |own: &Node| Some(own.value("turretcfg")).filter(|own| !own.is_empty()).map(|own| resolved("", own));
+    let file = |own: &Node| {
+        Some(own.value("turretcfg")).filter(|own| !own.is_empty()).map(|own| resolved("", own))
+    };
     items.map(|own| file(own).unwrap_or_default()).collect()
 }
 
@@ -49,11 +51,13 @@ pub fn read(text: &[u8], game: &Game) -> Option<HashMap<String, Vec<List>>> {
     };
     let mut found: HashMap<String, Vec<List>> = HashMap::new();
     for line in assets.with_tag() {
-        let turrets = assets.whole(&line, &["attacker"], &usual).map(|own| turrets(&own)).unwrap_or_default();
+        let turrets =
+            assets.whole(&line, &["attacker"], &usual).map(|own| turrets(&own)).unwrap_or_default();
         if turrets.iter().all(String::is_empty) {
             continue;
         }
-        let mut shown: Vec<_> = assets.first(&line, files).into_iter().map(|own| (own, None)).collect();
+        let mut shown: Vec<_> =
+            assets.first(&line, files).into_iter().map(|own| (own, None)).collect();
         let ship = format!("{} ({})", assets.first(&line, name).concat(), line[0]);
         for skin in assets.first(&line, skins) {
             let files = assets.node(skin).map(files).unwrap_or_default();
@@ -83,18 +87,25 @@ mod tests {
         let games = std::env::var("ANNO_GAMES").unwrap();
         let mut games = games.split(';').map(|own| Game::open(own.as_ref()).unwrap());
         let game = games.find(|own| own.which == Which::Anno1800).unwrap();
-        let lists = read(&game.bytes(catalogue::sources(game.which).assets).unwrap(), &game).unwrap();
+        let lists =
+            read(&game.bytes(catalogue::sources(game.which).assets).unwrap(), &game).unwrap();
         let mounts = Mounts::read(&game).unwrap();
         let (mut bare, mut all) = (Vec::new(), 0);
         let mut files: Vec<_> = lists.iter().collect();
         files.sort_unstable_by_key(|own| own.0);
         for (file, lists) in files {
             let places = dummies(file, &game);
-            let places = places.iter().filter(|own| own.0.to_lowercase().starts_with("turret")).count();
+            let places =
+                places.iter().filter(|own| own.0.to_lowercase().starts_with("turret")).count();
             let found = mounts.on(file, None, &game);
             let guns = found.all.iter().filter(|own| own.label.starts_with("turret"));
             let guns: Vec<_> = guns.filter_map(|own| own.cfg.rsplit('/').next()).collect();
-            println!("GUNS {file}: {places} places, {guns:?}, {} lists, {:?}, {:?}", lists.len(), found.told, found.notes);
+            println!(
+                "GUNS {file}: {places} places, {guns:?}, {} lists, {:?}, {:?}",
+                lists.len(),
+                found.told,
+                found.notes
+            );
             found.all.iter().for_each(|own| assert!(game.has(&own.cfg), "{}", own.cfg));
             all += 1;
             if guns.is_empty() {
@@ -102,7 +113,8 @@ mod tests {
             }
         }
         println!("{all} files with turrets, {} show none: {bare:?}", bare.len());
-        let cruiser = "data/cdlc05/graphics/vehicles/battle_cruiser_2070/battle_cruiser_2070_01.cfg";
+        let cruiser =
+            "data/cdlc05/graphics/vehicles/battle_cruiser_2070/battle_cruiser_2070_01.cfg";
         let found = mounts.on(cruiser, None, &game);
         assert!(found.told[0].contains("(100442)"), "{:?}", found.told);
         let found = found.all;

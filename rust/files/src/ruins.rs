@@ -19,8 +19,10 @@ use crate::ships::down;
 
 /// Anno 1800: over the next when bit 0x20 of the draw flags is not set, then the colour, 0.5, and the number that it is
 /// taken times. A ruin has that bit up (0x141066b73, 0x141066b7e; all read 2026-12-28).
-const DIMS: (u64, &str) =
-    (0x1_41C9_D794, "f64730200f84????????448b47240f57c0f30f100d????????418bc0f30f1015????????c1e810");
+const DIMS: (u64, &str) = (
+    0x1_41C9_D794,
+    "f64730200f84????????448b47240f57c0f30f100d????????418bc0f30f1015????????c1e810",
+);
 
 /// The one of `UsedRuinStateBehavior` with a file of its own.
 const REPLACED: &str = "ReplaceWithCustomMesh";
@@ -54,7 +56,8 @@ pub(crate) fn dims(game: &Game) -> Result<f64, String> {
 pub fn read(game: &Game) -> Result<HashMap<String, Ruin>, String> {
     let from = catalogue::sources(game.which);
     let text = game.bytes(from.assets)?;
-    of_text(&text, game).ok_or_else(|| format!("{}: what a ruin is like is not readable", from.assets))
+    of_text(&text, game)
+        .ok_or_else(|| format!("{}: what a ruin is like is not readable", from.assets))
 }
 
 /// Whether the .cfg *file* with these *sequences* has a look as a ruin of its own. Anno 1800: its asset
@@ -62,7 +65,9 @@ pub fn read(game: &Game) -> Result<HashMap<String, Ruin>, String> {
 /// In other files that bit can mean something else: a seller of balloons waits for it too. Anno 117: its asset names a file for it.
 /// Err: NOT FOUND.
 pub fn is_shown(file: &str, sequences: &Sequences, game: &Game) -> Result<bool, String> {
-    let has = |says: fn(&Ruin) -> bool| game.ruins().map(|all| all.get(&file.to_lowercase()).is_some_and(says));
+    let has = |says: fn(&Ruin) -> bool| {
+        game.ruins().map(|all| all.get(&file.to_lowercase()).is_some_and(says))
+    };
     Ok(match game.which {
         Which::Anno1800 => sequences.waits_for(game.placed()?.ruin) && has(|own| own.is_left)?,
         Which::Anno117 => has(|own| own.mesh.is_some())?,
@@ -77,7 +82,8 @@ fn of_text(text: &[u8], game: &Game) -> Option<HashMap<String, Ruin>> {
     let usual = inherited::usual(game, &[path])?;
     let defaults = inherited::defaults(game)?;
     let defaults = inherited::default(&defaults, "defaultvalues", path);
-    let mut assets = Assets::read(text, b"<RuinSmokeParticles>\n<CustomRuinStateCfg>\n<HasRuinState>")?;
+    let mut assets =
+        Assets::read(text, b"<RuinSmokeParticles>\n<CustomRuinStateCfg>\n<HasRuinState>")?;
     // Most say nothing of it themselves, only their template does.
     let speaks = |own: &Node| {
         let ruin = ruin(own, defaults);
@@ -94,7 +100,9 @@ fn of_text(text: &[u8], game: &Game) -> Option<HashMap<String, Ruin>> {
         if ruin.smokes.is_empty() && ruin.mesh.is_none() && !ruin.is_left {
             continue;
         }
-        if let Some(file) = assets.first(&line, |own| inherited::files(own, game)).into_iter().next() {
+        if let Some(file) =
+            assets.first(&line, |own| inherited::files(own, game)).into_iter().next()
+        {
             found.entry(file).or_insert(ruin);
         }
     }
@@ -102,7 +110,8 @@ fn of_text(text: &[u8], game: &Game) -> Option<HashMap<String, Ruin>> {
 }
 
 fn is_left(own: &Node, defaults: Option<&Node>) -> bool {
-    let all = [Some(own), defaults].into_iter().flatten().map(|own| own.value("hasruinstate").trim());
+    let all =
+        [Some(own), defaults].into_iter().flatten().map(|own| own.value("hasruinstate").trim());
     all.into_iter().find(|own| !own.is_empty()) == Some("1")
 }
 
@@ -114,18 +123,22 @@ fn ruin(own: &Node, defaults: Option<&Node>) -> Ruin {
     let list = own.child("ruinsmokeparticles").into_iter().flat_map(|own| &own.children);
     let smokes = list.map(|own| own.value("smokeparticlefilepath")).filter(|own| !own.is_empty());
     let mut smokes: Vec<String> = smokes.map(|own| resolved("", own)).collect();
-    let count = ["ruinsmokeparticlesmin", "ruinsmokeparticlesmax"].map(|own| value(own).parse().ok());
+    let count =
+        ["ruinsmokeparticlesmin", "ruinsmokeparticlesmax"].map(|own| value(own).parse().ok());
     let border = value("ruinsmokeparticlerectborderpercent").parse().ok();
     // NOT FOUND, or fewer at most than at least: none.
     let (count, border) = match (count, border) {
-        ([Some(least), Some(most)], Some(border)) if least <= most && most > 0 => ([least, most], border),
+        ([Some(least), Some(most)], Some(border)) if least <= most && most > 0 => {
+            ([least, most], border)
+        }
         _ => {
             smokes.clear();
             ([0, 0], 0.0)
         }
     };
     let state = down(own, &["ruinstateconfig"]);
-    let state = state.filter(|own| own.value("usedruinstatebehavior").eq_ignore_ascii_case(REPLACED));
+    let state =
+        state.filter(|own| own.value("usedruinstatebehavior").eq_ignore_ascii_case(REPLACED));
     let mesh = state.map(|own| own.value("customruinstatecfg")).filter(|own| !own.is_empty());
     Ruin { smokes, count, border, mesh: mesh.map(|own| resolved("", own)), is_left: false }
 }
@@ -140,14 +153,19 @@ mod tests {
     #[test]
     fn a_ruin_smokes_as_often_as_somebody_says() {
         let counts = |least: u8, most: u8| {
-            format!("<RuinSmokeParticlesMin>{least}</RuinSmokeParticlesMin><RuinSmokeParticlesMax>{most}\
-                </RuinSmokeParticlesMax>")
+            format!(
+                "<RuinSmokeParticlesMin>{least}</RuinSmokeParticlesMin><RuinSmokeParticlesMax>{most}\
+                </RuinSmokeParticlesMax>"
+            )
         };
         let border = "<RuinSmokeParticleRectBorderPercent>0.2</RuinSmokeParticleRectBorderPercent>";
         let defaults = Node::read(&format!("{}{border}", counts(0, 4)));
         let of = |more: &str, usual| ruin(&Node::read(&format!("{SMOKE}{more}")), usual);
         let own = of(&counts(1, 3), Some(&defaults));
-        assert_eq!((own.smokes, own.count, own.border), (vec!["data/s.cfg".to_owned()], [1, 3], 0.2));
+        assert_eq!(
+            (own.smokes, own.count, own.border),
+            (vec!["data/s.cfg".to_owned()], [1, 3], 0.2)
+        );
         assert_eq!(of("", Some(&defaults)).count, [0, 4]);
         // Nobody says how many, none at most, fewer at most than at least.
         assert_eq!(of("", None).smokes.len(), 0);
@@ -158,8 +176,10 @@ mod tests {
     #[test]
     fn only_one_behaviour_has_a_file_of_its_own() {
         let own = |how: &str| {
-            let text = format!("<RuinStateConfig><UsedRuinStateBehavior>{how}</UsedRuinStateBehavior>\
-                <CustomRuinStateCfg>data/hall_ruin.cfg</CustomRuinStateCfg></RuinStateConfig>");
+            let text = format!(
+                "<RuinStateConfig><UsedRuinStateBehavior>{how}</UsedRuinStateBehavior>\
+                <CustomRuinStateCfg>data/hall_ruin.cfg</CustomRuinStateCfg></RuinStateConfig>"
+            );
             ruin(&Node::read(&text), None).mesh
         };
         assert_eq!(own("ReplaceWithCustomMesh").as_deref(), Some("data/hall_ruin.cfg"));
@@ -177,7 +197,10 @@ mod tests {
             println!("READ {:?}: {:?}", game.which, begun.elapsed());
             let smoking = all.values().filter(|own| !own.smokes.is_empty()).count();
             let replaced = all.values().filter(|own| own.mesh.is_some()).count();
-            println!("RUINS {:?}: {smoking} smoke, {replaced} have a file of their own", game.which);
+            println!(
+                "RUINS {:?}: {smoking} smoke, {replaced} have a file of their own",
+                game.which
+            );
             let mut files: Vec<_> = all.iter().collect();
             files.sort_unstable_by_key(|own| own.0);
             let left = all.values().filter(|own| own.is_left).count();
@@ -189,10 +212,15 @@ mod tests {
                 let root = Node::read(&String::from_utf8_lossy(&bytes));
                 is_shown(own, &Sequences::read(&root), &game).unwrap()
             };
-            let mut shown: Vec<_> = game.names().filter(|own| own.ends_with(".cfg")).filter(looks).collect();
+            let mut shown: Vec<_> =
+                game.names().filter(|own| own.ends_with(".cfg")).filter(looks).collect();
             shown.sort_unstable();
             let both = shown.iter().filter(|own| all.contains_key(**own)).count();
-            println!("LOOKS {:?}: {} files have a look as a ruin, {both} of them are above", game.which, shown.len());
+            println!(
+                "LOOKS {:?}: {} files have a look as a ruin, {both} of them are above",
+                game.which,
+                shown.len()
+            );
             shown.iter().for_each(|own| println!("LOOK {own}"));
             assert!(!shown.is_empty());
             assert_eq!(replaced > 0, game.which == Which::Anno117);

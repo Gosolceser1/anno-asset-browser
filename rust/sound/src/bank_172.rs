@@ -198,7 +198,8 @@ pub fn link(banks: &mut [Bank]) -> Vec<u32> {
         }
     }
     children.values_mut().for_each(|own| own.sort_unstable());
-    let by_order: HashMap<u32, usize> = order.iter().enumerate().map(|(at, id)| (*id, at)).collect();
+    let by_order: HashMap<u32, usize> =
+        order.iter().enumerate().map(|(at, id)| (*id, at)).collect();
     let mut lost = Vec::new();
     for id in order {
         let bank = &mut banks[owners[&id]];

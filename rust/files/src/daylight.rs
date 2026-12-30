@@ -191,7 +191,9 @@ mod tests {
         let seen = [[3.0, 1.0, 0.5], [1.0, 2.0, 0.25], [0.5, 4.0, 1.0]];
         let own = around(seen);
         for (height, wanted) in [1.0f64, 0.0, -1.0].into_iter().zip(seen) {
-            let found = each(|k| own[0][k] + own[1][k] * height + own[2][k] * (3.0 * height * height - 1.0));
+            let found = each(|k| {
+                own[0][k] + own[1][k] * height + own[2][k] * (3.0 * height * height - 1.0)
+            });
             assert!(found.iter().zip(wanted).all(|(a, b)| (a - b).abs() < 1e-12));
         }
         assert_eq!(sky(own)[6], own[2]);
@@ -200,7 +202,13 @@ mod tests {
     #[test]
     fn each_slice_has_its_hours() {
         let at = |day_ratio, day_value, night_value| {
-            let moment = Moment { fraction: 0.0, is_day: day_value > 0.0, day_ratio, day_value, night_value };
+            let moment = Moment {
+                fraction: 0.0,
+                is_day: day_value > 0.0,
+                day_ratio,
+                day_value,
+                night_value,
+            };
             let own = Hour { moment: Some(moment), ..Hour::plain(day_value <= 0.0) };
             (0..7).filter(|&slice| own.shows(slice)).collect::<Vec<_>>()
         };
@@ -208,7 +216,13 @@ mod tests {
         assert_eq!(at(0.75, 0.5, 0.0), [2, 4, 5, 6]);
         assert_eq!(at(0.25, 0.0, 0.5), [1, 2, 5, 6]);
         assert_eq!(at(0.0, 0.0, 1.0), [0, 1, 2, 6]);
-        assert_eq!((0..7).filter(|&own| Hour::plain(true).shows(own)).collect::<Vec<_>>(), [0, 1, 2, 6]);
-        assert_eq!((0..7).filter(|&own| Hour::plain(false).shows(own)).collect::<Vec<_>>(), [3, 4, 5, 6]);
+        assert_eq!(
+            (0..7).filter(|&own| Hour::plain(true).shows(own)).collect::<Vec<_>>(),
+            [0, 1, 2, 6]
+        );
+        assert_eq!(
+            (0..7).filter(|&own| Hour::plain(false).shows(own)).collect::<Vec<_>>(),
+            [3, 4, 5, 6]
+        );
     }
 }

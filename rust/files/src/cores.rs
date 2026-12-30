@@ -6,9 +6,13 @@ pub(crate) fn shared<T: Send>(count: usize, work: impl Fn(usize) -> T + Sync) ->
     let part = |core: usize| (core * count / cores)..((core + 1) * count / cores);
     std::thread::scope(|scope| {
         let work = &work;
-        let parts: Vec<_> =
-            (0..cores).map(|core| scope.spawn(move || part(core).map(work).collect::<Vec<T>>())).collect();
-        parts.into_iter().flat_map(|own| own.join().unwrap_or_else(|own| std::panic::resume_unwind(own))).collect()
+        let parts: Vec<_> = (0..cores)
+            .map(|core| scope.spawn(move || part(core).map(work).collect::<Vec<T>>()))
+            .collect();
+        parts
+            .into_iter()
+            .flat_map(|own| own.join().unwrap_or_else(|own| std::panic::resume_unwind(own)))
+            .collect()
     })
 }
 

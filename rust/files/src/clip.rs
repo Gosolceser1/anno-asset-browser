@@ -81,7 +81,11 @@ impl Clip {
         if self.length > 0.0 {
             return self.length;
         }
-        self.tracks.iter().filter_map(|track| track.keys.last()).map(|key| key.time).fold(0.0, f64::max)
+        self.tracks
+            .iter()
+            .filter_map(|track| track.keys.last())
+            .map(|key| key.time)
+            .fold(0.0, f64::max)
     }
 }
 
@@ -113,7 +117,8 @@ pub(crate) fn unit(turn: Turn) -> Turn {
 
 /// Some names are behind a second pointer.
 fn name(file: &File, at: usize) -> Read<String> {
-    let is_pointer = at != 0 && matches!(file.list(at)?, List { count: 1, stride, .. } if stride != 1);
+    let is_pointer =
+        at != 0 && matches!(file.list(at)?, List { count: 1, stride, .. } if stride != 1);
     let at = if is_pointer { file.pointer(at)? } else { at };
     file.words(at).map(|name| name.trim_end_matches('\0').to_string())
 }
@@ -190,7 +195,11 @@ fn resampled(keys: &[Key], length: u32, step: u32) -> Vec<Key> {
         let span = ends[next] - ends[place];
         let share = if span > 0.0 { (at - ends[place]) / span } else { 0.0 };
         let turn = unit(between(keys[place].turn, keys[next].turn, share));
-        found.push(Key { turn, place: between(keys[place].place, keys[next].place, share), time: second(number) });
+        found.push(Key {
+            turn,
+            place: between(keys[place].place, keys[next].place, share),
+            time: second(number),
+        });
     }
     if length % step != 0
         && let Some(&from) = found.last()
@@ -199,7 +208,11 @@ fn resampled(keys: &[Key], length: u32, step: u32) -> Vec<Key> {
         // A track that ended before stays where it is.
         let share = if share > 0.0 { share } else { 1.0 };
         let turn = unit(beyond(from.turn, last.turn, share));
-        found.push(Key { turn, place: beyond(from.place, last.place, share), time: second(length / step + 1) });
+        found.push(Key {
+            turn,
+            place: beyond(from.place, last.place, share),
+            time: second(length / step + 1),
+        });
     }
     for key in &mut found {
         key.place = key.place.map(as_half);
@@ -260,7 +273,10 @@ mod tests {
 
     #[test]
     fn a_number_is_rounded_to_a_half_float() {
-        assert_eq!([1.0, 0.333_3, -5e-8, 0.0].map(as_half), [1.0, 0.333_251_953_125, -2f64.powi(-24), 0.0]);
+        assert_eq!(
+            [1.0, 0.333_3, -5e-8, 0.0].map(as_half),
+            [1.0, 0.333_251_953_125, -2f64.powi(-24), 0.0]
+        );
     }
 
     #[test]

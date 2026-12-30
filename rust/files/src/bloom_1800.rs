@@ -77,14 +77,20 @@ fn all(words: &[String], pattern: &str) -> Vec<Vec<f64>> {
 impl Shader {
     fn read(text: &str) -> Option<Self> {
         let words = words(text);
-        let factors = |name: &str| find(&words, &format!("{name} = float3 ( # , # , # )"))?.try_into().ok();
+        let factors =
+            |name: &str| find(&words, &format!("{name} = float3 ( # , # , # )"))?.try_into().ok();
         let steps = all(&words, "offsets [ # ] = dir * ( texelSize * # * scale");
         let weights = all(&words, "weights [ # ] = #");
-        let passes: Vec<[f64; 3]> =
-            all(&words, "psBlur ( float2 ( # , # ) , # )").into_iter().filter_map(|own| own.try_into().ok()).collect();
+        let passes: Vec<[f64; 3]> = all(&words, "psBlur ( float2 ( # , # ) , # )")
+            .into_iter()
+            .filter_map(|own| own.try_into().ok())
+            .collect();
         // Both sides of the blur are written out, each with its own weight.
         let sides = weights.get(1..)?.chunks_exact(2);
-        if steps.is_empty() || weights.len() != 1 + 2 * steps.len() || sides.clone().any(|two| two[0][1] != two[1][1]) {
+        if steps.is_empty()
+            || weights.len() != 1 + 2 * steps.len()
+            || sides.clone().any(|two| two[0][1] != two[1][1])
+        {
             return None;
         }
         Some(Self {
@@ -104,16 +110,20 @@ pub fn read(game: &Game, name: &str) -> Result<Bloom, Vec<String>> {
         return Err(vec!["a document of Anno 1800".into()]);
     }
     let mut own = Document::read(game, &format!("{LOCAL}{}.xml", name.to_lowercase()))?;
-    let [bias, brightness, post_blur] = ["bloombias", "bloombrightness", "postblur"].map(|tag| own.need(tag));
-    let shader = game.bytes(EFFECT).ok().and_then(|text| Shader::read(&String::from_utf8_lossy(&text)));
+    let [bias, brightness, post_blur] =
+        ["bloombias", "bloombrightness", "postblur"].map(|tag| own.need(tag));
+    let shader =
+        game.bytes(EFFECT).ok().and_then(|text| Shader::read(&String::from_utf8_lossy(&text)));
     let program = Program::open(&game.exe()).map_err(|error| vec![error])?;
     let power = loads(&program, 0x141E_E60C8, "f30f1035????????0f28cef30f1083200c0000", [8]);
     let mut missing = own.missing;
-    let pictures = game.bytes(STEPS).ok().and_then(|text| Pictures::read(&String::from_utf8_lossy(&text)));
+    let pictures =
+        game.bytes(STEPS).ok().and_then(|text| Pictures::read(&String::from_utf8_lossy(&text)));
     missing.extend(pictures.is_none().then(|| STEPS.to_owned()));
     missing.extend(shader.is_none().then(|| EFFECT.to_owned()));
     missing.extend(power.is_none().then(|| "the power of the bloom in the exe".to_owned()));
-    let (Some(shader), Some(pictures), Some([power]), []) = (shader, pictures, power, &missing[..]) else {
+    let (Some(shader), Some(pictures), Some([power]), []) = (shader, pictures, power, &missing[..])
+    else {
         return Err(missing);
     };
     Ok(Bloom {
@@ -125,7 +135,9 @@ pub fn read(game: &Game, name: &str) -> Result<Bloom, Vec<String>> {
         weights: shader.weights,
         passes: shader.passes,
         pictures,
-        factors: std::array::from_fn(|at| shader.bloom[at] + (shader.blur[at] - shader.bloom[at]) * post_blur),
+        factors: std::array::from_fn(|at| {
+            shader.bloom[at] + (shader.blur[at] - shader.bloom[at]) * post_blur
+        }),
     })
 }
 
@@ -143,7 +155,10 @@ mod tests {
     #[test]
     fn the_numbers_of_the_shader() {
         let own = Shader::read(TEXT).unwrap();
-        assert_eq!((own.limit, &own.steps[..], &own.weights[..]), (256.0, &[3.0][..], &[1.0, 0.2][..]));
+        assert_eq!(
+            (own.limit, &own.steps[..], &own.weights[..]),
+            (256.0, &[3.0][..], &[1.0, 0.2][..])
+        );
         assert_eq!((own.passes[2], own.blur), ([1.0, 0.0, 2.0], [0.0, 0.75, 0.25]));
     }
 
@@ -156,12 +171,17 @@ mod tests {
             setTexture(0, bright0); setTexture(1, bright1);";
         let own = Pictures::read(text).unwrap();
         assert_eq!((own.order, own.shares[0]), ([[0, 1], [1, 0], [0, 1], [1, 0]], [0.5, 0.25]));
-        assert_eq!(Pictures::read(&text.replace("(0, bright1); bright0", "(0, bright2); bright0")), None);
+        assert_eq!(
+            Pictures::read(&text.replace("(0, bright1); bright0", "(0, bright2); bright0")),
+            None
+        );
     }
 
     #[test]
     fn a_shader_that_reads_differently_is_none() {
-        for (is, other) in [("weights[2] = 0.2", "weights[2] = 0.3"), ("psBlur(float2(1, 0), 1.0)", "")] {
+        for (is, other) in
+            [("weights[2] = 0.2", "weights[2] = 0.3"), ("psBlur(float2(1, 0), 1.0)", "")]
+        {
             assert_eq!(Shader::read(&TEXT.replace(is, other)), None);
         }
     }

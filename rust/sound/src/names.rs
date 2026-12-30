@@ -110,7 +110,8 @@ mod tests {
 
     use super::*;
 
-    const OF_1800: &[u8] = br#"{"SoundBanksInfo": {"RootPaths": {"P": "D:\\x\\"}, "StreamedFiles": [
+    const OF_1800: &[u8] =
+        br#"{"SoundBanksInfo": {"RootPaths": {"P": "D:\\x\\"}, "StreamedFiles": [
         {"Id": "7", "Language": "fr_fr", "ShortName": "a_1.wav", "Path": "x"}],
         "MediaFilesNotInAnyBank": [{"Id": "8", "ShortName": "Sub\\b.wav"}],
         "SoundBanks": [{"Id": "9", "ShortName": "One",

@@ -615,7 +615,8 @@ mod tests {
     #[ignore = "reads the installed games"]
     fn the_games_say_how_things_turn() {
         for folder in ["Anno 1800", "Anno 117 - Pax Romana"] {
-            let folder = std::path::Path::new("C:/Program Files (x86)/Steam/steamapps/common").join(folder);
+            let folder =
+                std::path::Path::new("C:/Program Files (x86)/Steam/steamapps/common").join(folder);
             let game = Game::open(&folder).unwrap();
             let rules = *game.turning().unwrap();
             assert!((rules.two_pi - TAU).abs() < 1e-5 && (rules.pi - PI).abs() < 1e-5, "{rules:?}");
@@ -644,7 +645,8 @@ mod tests {
                         continue;
                     }
                     // About one axis its round is easy to tell; nearly all go about one.
-                    let about: Vec<f64> = own.rotation.into_iter().filter(|own| *own != 0.0).collect();
+                    let about: Vec<f64> =
+                        own.rotation.into_iter().filter(|own| *own != 0.0).collect();
                     let is_plain = own.offset == [0.0; 3] && own.alignment == 0 && turn.need == 0;
                     let &[each] = &about[..] else { continue };
                     if !is_plain || each.abs() > PI || own.speed == 0.0 {
@@ -653,14 +655,21 @@ mod tests {
                     let long = TAU / (each * own.speed).abs();
                     let far = |seconds: f64| {
                         let (now, first) = (at(seconds), at(0.0));
-                        now.iter().zip(first).map(|(now, first)| (now - first).abs()).fold(0.0, f64::max)
+                        now.iter()
+                            .zip(first)
+                            .map(|(now, first)| (now - first).abs())
+                            .fold(0.0, f64::max)
                     };
-                    let size = 1.0 + turn.place.position.iter().fold(0.0_f64, |most, own| most.max(own.abs()));
+                    let size = 1.0
+                        + turn.place.position.iter().fold(0.0_f64, |most, own| most.max(own.abs()));
                     assert!(far(long) < 1e-3 * size && far(long / 2.0) > 0.5, "{name}: {own:?}");
                     round += 1;
                 }
             }
-            println!("{:?}: {round} go round, {swinging} swing, {standing} stand elsewhere at times", game.which);
+            println!(
+                "{:?}: {round} go round, {swinging} swing, {standing} stand elsewhere at times",
+                game.which
+            );
             assert!(round > 0);
         }
     }

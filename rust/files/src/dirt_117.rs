@@ -82,7 +82,14 @@ mod tests {
     fn the_shipped_shader_has_the_dirt() {
         let game = Game::open(std::path::Path::new(&std::env::var("ANNO_117").unwrap())).unwrap();
         let own = Dirt::read(&game).unwrap();
-        println!("{:?} {:?} {:?} {:?}, noise of {}", own.scales, own.above, own.grows, own.color, own.noise.len());
+        println!(
+            "{:?} {:?} {:?} {:?}, noise of {}",
+            own.scales,
+            own.above,
+            own.grows,
+            own.color,
+            own.noise.len()
+        );
         assert!(!own.noise.is_empty());
     }
 }

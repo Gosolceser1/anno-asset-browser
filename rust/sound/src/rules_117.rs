@@ -29,9 +29,9 @@ use crate::bank_172;
 use crate::chance::Numbers;
 use crate::code::Code;
 use crate::ear::{self, Hearing, Rule, SESSION, Session, Told};
+use crate::eruption_117;
 use crate::filter;
 use crate::happens::What;
-use crate::eruption_117;
 use crate::index::{Audio, Index, Said, assets, down, gather, template};
 use crate::rules::{Picked, Playing, Rules, Shows, StandsIn};
 
@@ -301,13 +301,10 @@ fn read_audio(game: &Game) -> Result<(HashMap<i64, Audio>, HashMap<i64, u32>), S
 
 fn read_banks(game: &Game, language: &str) -> Result<(Vec<Bank>, usize), String> {
     let read = |name: &String| Bank::read(game.bytes(&format!("{ROOT}{name}"))?, name);
-    let mut banks = bank_names(game.names(), language).iter().map(read).collect::<Result<Vec<_>, _>>()?;
+    let mut banks =
+        bank_names(game.names(), language).iter().map(read).collect::<Result<Vec<_>, _>>()?;
     let lost = bank_172::link(&mut banks).len();
-    if banks.is_empty() {
-        Err(format!("no sound banks in {ROOT}"))
-    } else {
-        Ok((banks, lost))
-    }
+    if banks.is_empty() { Err(format!("no sound banks in {ROOT}")) } else { Ok((banks, lost)) }
 }
 
 impl Sounds {
@@ -392,9 +389,11 @@ impl Sounds {
         let ear = ear(&code, &sessions, &[&usual, &templates]);
         let ear = ear.map_err(|why| told("where the camera hears from", why)).ok();
         let filters = filters(&code).map_err(|why| told("how sounds are filtered", why)).ok();
-        let unsaid = unsaid(&code).map_err(|why| told("what counts where the banks say nothing", why)).ok();
+        let unsaid =
+            unsaid(&code).map_err(|why| told("what counts where the banks say nothing", why)).ok();
         let known = known(&code, &metas, &sessions, &in_banks);
-        let known = known.map_err(|why| told("how sounds learn of the place and the time", why)).ok();
+        let known =
+            known.map_err(|why| told("how sounds learn of the place and the time", why)).ok();
         let eruption = eruption_117::of(&erupts, &templates, |own| in_banks.get(&own).copied());
         let eruption = eruption.map_err(|why| told("what a volcano sounds like", why)).ok();
         let hushed = |own: Bank| match unsaid {
@@ -516,9 +515,12 @@ impl Rules for Sounds {
             // The bang, and the walls that fall.
             What::Explodes => StandsIn::These(BANG, Some(What::Shot)),
             What::Implodes => StandsIn::These(&[], Some(What::Explodes)),
-            What::Launch | What::Impact | What::Volley | What::Erupts | What::Moves | What::Plays => {
-                StandsIn::Silence
-            }
+            What::Launch
+            | What::Impact
+            | What::Volley
+            | What::Erupts
+            | What::Moves
+            | What::Plays => StandsIn::Silence,
             _ => StandsIn::Usual,
         }
     }

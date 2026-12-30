@@ -87,7 +87,10 @@ impl Sway {
             return None;
         }
         if fields.is_on("enable_river_plant") {
-            return Some(Self::River { frequency: number("cmovefrequency")?, amount: number("cmoveamount")? });
+            return Some(Self::River {
+                frequency: number("cmovefrequency")?,
+                amount: number("cmoveamount")?,
+            });
         }
         if leaf_switches.is_empty() {
             return None; // NOT FOUND and told: `effects_beyond_light`
@@ -101,7 +104,8 @@ impl Sway {
             ripple_frequency: number("cleafripplesfrequency")?,
             ripple_distance: number("cleafripplesmovedistance")?,
             color_boost: number("cwindcolorboost")?,
-            has_leaf_mask: wind.has_leaf_mask || leaf_switches.iter().any(|name| fields.is_on(name)),
+            has_leaf_mask: wind.has_leaf_mask
+                || leaf_switches.iter().any(|name| fields.is_on(name)),
         })
     }
 }
@@ -111,7 +115,8 @@ impl Tint {
         if !fields.is_on("prop_tint_enabled") {
             return None;
         }
-        let (tiling, intensity) = (fields.number("cproptinttiling")?, fields.number("cproptintintensity")?);
+        let (tiling, intensity) =
+            (fields.number("cproptinttiling")?, fields.number("cproptintintensity")?);
         Some(Self { map: shipped("cproptinttex")?, tiling, intensity })
     }
 }
@@ -163,7 +168,8 @@ impl AlphaTests {
         let rule = self.rule;
         let own_shadow = if rule.has_own_shadow_limit { self.shadow } else { self.limit };
         let shadow = own_shadow.filter(|_| rule.asks_in_shadow).unwrap_or(limit);
-        let even = Tests { limit, single: limit, edge: None, soft: None, casts: rule.casts, shadow };
+        let even =
+            Tests { limit, single: limit, edge: None, soft: None, casts: rule.casts, shadow };
         let Some(own) = self.limit else { return even };
         let edge = rule.soft.zip(rule.edge).map(|([early, _], power)| [own * early, power]);
         match (rule.soft, rule.raised) {
@@ -183,13 +189,15 @@ impl AlphaTests {
 
 /// The number at the beginning of *text*.
 fn leading(text: &str) -> Option<f64> {
-    let end = text.find(|letter: char| !letter.is_ascii_digit() && letter != '.').unwrap_or(text.len());
+    let end =
+        text.find(|letter: char| !letter.is_ascii_digit() && letter != '.').unwrap_or(text.len());
     text[..end].parse().ok()
 }
 
 /// The body behind the first place where *is_start* holds, up to its closing bracket.
 fn body<'a>(code: &'a str, word: &str, is_start: impl Fn(&str) -> bool) -> Option<&'a str> {
-    let (at, _) = code.match_indices(word).find(|&(at, _)| is_start(code[at + word.len()..].trim_start()))?;
+    let (at, _) =
+        code.match_indices(word).find(|&(at, _)| is_start(code[at + word.len()..].trim_start()))?;
     let own = &code[at + code[at..].find('{')?..];
     let mut depth = 0;
     let end = own.char_indices().find_map(|(at, letter)| {
@@ -218,7 +226,11 @@ impl Rule {
             }
         }
         let gain = tight.split("lerp(").skip(1).find_map(|rest| {
-            let own = rest.split(';').next()?.strip_prefix("cAlphaRef,").or_else(|| rest.strip_prefix("alphaRef,"))?;
+            let own = rest
+                .split(';')
+                .next()?
+                .strip_prefix("cAlphaRef,")
+                .or_else(|| rest.strip_prefix("alphaRef,"))?;
             leading(own.split_once(',')?.1)
         });
         if early.is_some() != gain.is_some() {
@@ -228,7 +240,8 @@ impl Rule {
             Some((_, true)) => Some(leading(tight.split_once("edgeAlphaIntensity=")?.1)?),
             _ => None,
         };
-        let technique = body(code, "technique", |rest| name(rest).ends_with("Shadow")).unwrap_or("");
+        let technique =
+            body(code, "technique", |rest| name(rest).ends_with("Shadow")).unwrap_or("");
         let switch = technique.split_once("#ifdef").map(|(_, rest)| name(rest.trim_start()));
         let casts = technique.contains("SetVertexShader")
             && switch.is_none_or(|switch| crate::shaders::defined(code, switch).is_some());
@@ -261,8 +274,10 @@ impl Wind {
         }
         let number = |name| crate::shaders::defined(code, name).and_then(leading);
         // Grass bends further: `TRUNK_WIND_DEFLECTION * objectScale.y * 8.0`.
-        let trunk = call.split(';').next().and_then(|call| call.split_once("TRUNK_WIND_DEFLECTION*"));
-        let further = trunk.and_then(|(_, rest)| rest.split_once(".y*")).and_then(|(_, rest)| leading(rest));
+        let trunk =
+            call.split(';').next().and_then(|call| call.split_once("TRUNK_WIND_DEFLECTION*"));
+        let further =
+            trunk.and_then(|(_, rest)| rest.split_once(".y*")).and_then(|(_, rest)| leading(rest));
         let deflection = number("TRUNK_WIND_DEFLECTION").zip(number("LEAF_WIND_DEFLECTION"));
         let deflection = deflection.map(|(trunk, leaf)| [trunk * further.unwrap_or(1.0), leaf]);
         // ComputeWind(place, corner, middle, along what the leaves tremble, how far they and the trunk move)

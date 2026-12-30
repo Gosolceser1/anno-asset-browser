@@ -44,15 +44,19 @@ pub struct Pulls {
 
 impl Pulls {
     pub fn read(game: &Game) -> Result<Self, String> {
-        let text = |file: &str| Ok::<_, String>(words(&String::from_utf8_lossy(&game.bytes(file)?)));
+        let text =
+            |file: &str| Ok::<_, String>(words(&String::from_utf8_lossy(&game.bytes(file)?)));
         let program = Program::open(&game.exe())?;
-        let factor = factor(&program, game.which).ok_or("NOT FOUND: cDepthBiasFactor, in the exe")?;
+        let factor =
+            factor(&program, game.which).ok_or("NOT FOUND: cDepthBiasFactor, in the exe")?;
         let (pictures, plates) = (text(PICTURES)?, text(PLATES)?);
         let found = match game.which {
             Which::Anno1800 => of_1800(&pictures, &plates, factor),
             Which::Anno117 => {
-                let ocean =
-                    find(&text(OCEAN)?, "ApplyDepthBias ( cameraID , output . Position , output . PositionWS , # ) ;");
+                let ocean = find(
+                    &text(OCEAN)?,
+                    "ApplyDepthBias ( cameraID , output . Position , output . PositionWS , # ) ;",
+                );
                 of_117(&pictures, &plates, &text(STREETS)?, &text(FUNCTIONS)?, factor)
                     .and_then(|own| Some(Pulls { ocean: Some(ocean?[0]), ..own }))
             }
@@ -79,7 +83,8 @@ impl Pulls {
 
 fn of_1800(pictures: &[String], plates: &[String], factor: f64) -> Option<Pulls> {
     let picture = find(pictures, "float bias = # * cDepthBiasFactor ;")?[0] * factor;
-    let plate = find(plates, "ApplyDepthBias ( output . Position , output . PositionWS , # ) ;")?[0];
+    let plate =
+        find(plates, "ApplyDepthBias ( output . Position , output . PositionWS , # ) ;")?[0];
     // It has neither the tracks and streets of the other game nor its two kinds of plates.
     Some(Pulls {
         picture,
@@ -106,10 +111,22 @@ fn of_117(
     let [track, picture] = both.map(|own| own[0]).collect::<Vec<_>>().try_into().ok()?;
     let [high, plate] = find(plates, "cHigherDepthBias ) ? # : # )")?.try_into().ok()?;
     let street = find(streets, "output . PositionWS , # * cDepthBiasFactor ) ;")?[0];
-    let least = find(functions, "float bias = depthBias / max ( # , dot ( float3 ( 0 , 1 , 0 ) , dir ) ) ;")?[0];
+    let least = find(
+        functions,
+        "float bias = depthBias / max ( # , dot ( float3 ( 0 , 1 , 0 ) , dir ) ) ;",
+    )?[0];
     let most = find(functions, "positionWS - min ( depthBias / camDist , # ) * camDir")?[0];
     let [picture, track, street] = [picture, track, street].map(|own| own * factor);
-    Some(Pulls { picture, track, street, plate, high, ocean: None, least_down: Some(least), most: Some(most) })
+    Some(Pulls {
+        picture,
+        track,
+        street,
+        plate,
+        high,
+        ocean: None,
+        least_down: Some(least),
+        most: Some(most),
+    })
 }
 
 /// cDepthBiasFactor of the ordinary view: the number that is loaded for it, where the code still stores it so.
@@ -142,7 +159,8 @@ mod tests {
              const float bias = lerp(3.0, 0.0, placedOnMinHeight);\n#endif",
         );
         let plates = words("MATERIAL_CONSTANT(ModelDecal, cHigherDepthBias) ? 5.0 : 0.5);");
-        let streets = words("Apply(cameraID, output.Position, output.PositionWS, 4.0 * cDepthBiasFactor);");
+        let streets =
+            words("Apply(cameraID, output.Position, output.PositionWS, 4.0 * cDepthBiasFactor);");
         let functions = words(
             "positionWS - min(depthBias / camDist, 0.75) * camDir;
              float bias = depthBias / max(0.125, dot(float3(0,1,0), dir));",
@@ -155,7 +173,10 @@ mod tests {
         assert_eq!(metres(Turn::Tracks, false), Some(0.5));
         assert_eq!(metres(Turn::Street, false), Some(8.0));
         // The factor is not for plates.
-        assert_eq!([metres(Turn::OnModels, false), metres(Turn::OnModels, true)], [Some(0.5), Some(5.0)]);
+        assert_eq!(
+            [metres(Turn::OnModels, false), metres(Turn::OnModels, true)],
+            [Some(0.5), Some(5.0)]
+        );
         assert_eq!([metres(Turn::Baked, false), metres(Turn::Last, false)], [None; 2]);
         assert_eq!((own.least_down, own.most), (Some(0.125), Some(0.75)));
         assert_eq!(of_117(&plates, &plates, &streets, &functions, 2.0), None);

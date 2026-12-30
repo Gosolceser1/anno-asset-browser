@@ -38,11 +38,19 @@ pub struct Skies {
 
 impl Environment {
     /// Of Anno 1800: the pictures of an hour, each first and second, and the share of the second.
-    pub fn shipped(game: &Game, even: &[String; 2], shining: &[String; 2], share: f64) -> Result<Self, String> {
+    pub fn shipped(
+        game: &Game,
+        even: &[String; 2],
+        shining: &[String; 2],
+        share: f64,
+    ) -> Result<Self, String> {
         let cube = |paths: &[String; 2]| {
             let mut own = Cube::read(&game.bytes(&paths[0])?).ok_or_else(|| paths[0].clone())?;
             if share > 0.0 && !paths[1].is_empty() {
-                own.blend(&Cube::read(&game.bytes(&paths[1])?).ok_or_else(|| paths[1].clone())?, share as f32);
+                own.blend(
+                    &Cube::read(&game.bytes(&paths[1])?).ok_or_else(|| paths[1].clone())?,
+                    share as f32,
+                );
             }
             Ok::<_, String>(own)
         };
@@ -90,7 +98,8 @@ impl Cube {
         (is_it && down == across && across > 0).then_some(())?;
         let count = number(file, 28)?.clamp(1, MOST_LEVELS);
         let sides: Vec<usize> = (0..count).map(|level| (across >> level).max(1) as usize).collect();
-        let sizes: Option<Vec<usize>> = sides.iter().map(|own| own.checked_mul(*own)?.checked_mul(4 * HALF)).collect();
+        let sizes: Option<Vec<usize>> =
+            sides.iter().map(|own| own.checked_mul(*own)?.checked_mul(4 * HALF)).collect();
         let sizes = sizes?;
         let whole: usize = sizes.iter().try_fold(0_usize, |sum, own| sum.checked_add(*own))?;
         (file.len() >= whole.checked_mul(6)?.checked_add(HEADER)?).then_some(())?;

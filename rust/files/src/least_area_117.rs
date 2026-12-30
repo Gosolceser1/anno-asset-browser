@@ -25,7 +25,8 @@ impl LeastArea {
         }
         let program = Program::open(&game.exe())?;
         let bias = Reach::of(game).and_then(|own| own.now(game.which)?.detail_bias);
-        let word = |code: &[u8], at: usize| -> Option<[u8; 4]> { code.get(at..at + 4)?.try_into().ok() };
+        let word =
+            |code: &[u8], at: usize| -> Option<[u8; 4]> { code.get(at..at + 4)?.try_into().ok() };
         let found = || {
             let (_, code) = program.located(LEAST.0, LEAST.1)?;
             let least = f64::from(f32::from_le_bytes(word(&code, 3)?));

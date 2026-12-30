@@ -174,7 +174,10 @@ mod tests {
         let name = |which| taken_for(which).map(|own| own.1.clone());
         takes(Which::Anno1800, Some((languages(), "One".into())));
         takes(Which::Anno117, Some((languages(), "Two".into())));
-        assert_eq!([name(Which::Anno1800), name(Which::Anno117)], ["One", "Two"].map(|own| Some(own.into())));
+        assert_eq!(
+            [name(Which::Anno1800), name(Which::Anno117)],
+            ["One", "Two"].map(|own| Some(own.into()))
+        );
         takes(Which::Anno1800, None);
         assert_eq!([name(Which::Anno1800), name(Which::Anno117)], [None, Some("Two".into())]);
         takes(Which::Anno117, None);
@@ -188,7 +191,10 @@ mod tests {
         assert_eq!(of(r#"{"Part": {"Language": "two"}}"#).as_deref(), Some("One"));
         assert_eq!(of(r#"{"Part": {}}"#), None);
         let elsewhere = Languages { setting: None, ..languages() };
-        assert_eq!(elsewhere.chosen(&Json::read(r#"{"Part": {"Language": "Two"}}"#).unwrap()), None);
+        assert_eq!(
+            elsewhere.chosen(&Json::read(r#"{"Part": {"Language": "Two"}}"#).unwrap()),
+            None
+        );
     }
 
     #[test]
@@ -240,7 +246,12 @@ mod tests {
                     language_117::speech(&game, &assets, None, is_there).unwrap()
                 };
                 // All are there; without the English ones the next that has its own.
-                let own = [of(&[]), of(&["en_us"]), of(&["en_us", "de_de"]), of(&["en_us", "de_de", "fr_fr"])];
+                let own = [
+                    of(&[]),
+                    of(&["en_us"]),
+                    of(&["en_us", "de_de"]),
+                    of(&["en_us", "de_de", "fr_fr"]),
+                ];
                 assert_eq!(own, ["en_us", "de_de", "fr_fr", "zh_cn"]);
                 let all = Languages::read(&game).unwrap().names;
                 let picked: Vec<_> = all
@@ -250,7 +261,8 @@ mod tests {
                 for (name, folder) in all.iter().zip(&picked) {
                     println!("VOICES {name}: {folder}");
                 }
-                let own = |name: &str| picked[all.iter().position(|own| own == name).unwrap()].as_str();
+                let own =
+                    |name: &str| picked[all.iter().position(|own| own == name).unwrap()].as_str();
                 let own = ["English", "German", "French", "Simplified_Chinese"].map(own);
                 assert_eq!(own, ["en_us", "de_de", "fr_fr", "zh_cn"]);
             }

@@ -36,7 +36,8 @@ fn count(root: &Node, (section, kind): (&str, &str)) -> usize {
 /// Whether something stands in it, and not a single element.
 fn is_damaged(bytes: &[u8]) -> bool {
     let text = String::from_utf8_lossy(bytes);
-    let is_empty = text.trim_matches(|own: char| own.is_whitespace() || own == '\u{feff}').is_empty();
+    let is_empty =
+        text.trim_matches(|own: char| own.is_whitespace() || own == '\u{feff}').is_empty();
     !is_empty && Node::read(&text).children.is_empty()
 }
 

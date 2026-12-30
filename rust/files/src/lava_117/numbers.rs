@@ -17,12 +17,14 @@ const CONSTANTS: &str = "data/shaders/include/constants_inland_water.fxh";
 const BUFFER: &str = "cbInlandWaterGlobal";
 const PREFIX: &str = "cLava";
 // mov ecx, size; call new; mov [rbp+30h], rax; mov rcx, rax; call the constructor; mov rsi, rax; jmp
-const CREATE: (u64, &str) = (0x1_422b_5c3d, "b928030000 e8???????? 48894530 488bc8 e8???????? 488bf0 e9");
+const CREATE: (u64, &str) =
+    (0x1_422b_5c3d, "b928030000 e8???????? 48894530 488bc8 e8???????? 488bf0 e9");
 const CALLED: usize = 17; // where the call of the constructor stands in it
 const BUFFER_AT: u64 = 0x70;
 const MOST_STEPS: usize = 200_000; // it returns after 10,000 to 16,000
 // lea rdx, the name; mov rcx, rax; call; vmovsd xmm2, [value]; vmovq r8, xmm2
-const SPEED: (u64, &str) = (0x1_426a_e0d0, "41b814000000 488d15???????? 488bc8 e8???????? c5fb1015???????? c4c1f97ed0");
+const SPEED: (u64, &str) =
+    (0x1_426a_e0d0, "41b814000000 488d15???????? 488bc8 e8???????? c5fb1015???????? c4c1f97ed0");
 const SPEED_NAME: &[u8] = b"MAX_RIVER_FLOW_SPEED";
 const WAVE_SPEED: (u64, &str) =
     (0x1_4251_6a5f, "c5f829b424e0010000 c5fa1035???????? c5f829bc24d0010000 c578298424c0010000");
@@ -47,10 +49,14 @@ impl Numbers {
         let header = ShaderText::read(game, CONSTANTS)?;
         let (at, code) = program.located(SPEED.0, SPEED.1).ok_or("MAX_RIVER_FLOW_SPEED")?;
         let name = place(at, &code, 13, 13).and_then(|own| program.read(own, SPEED_NAME.len()));
-        let speed = place(at, &code, 29, 29).and_then(|own| program.exactly(own)).map(f64::from_le_bytes);
-        let most_speed = speed.filter(|_| name.as_deref() == Some(SPEED_NAME)).ok_or("MAX_RIVER_FLOW_SPEED")?;
-        let [wave_speed] = loads(&program, WAVE_SPEED.0, WAVE_SPEED.1, [17]).ok_or("cIWWaveSpeed")?;
-        let (_, code) = program.located(PIECES.0, PIECES.1).ok_or("the pieces of a lava stretch")?;
+        let speed =
+            place(at, &code, 29, 29).and_then(|own| program.exactly(own)).map(f64::from_le_bytes);
+        let most_speed =
+            speed.filter(|_| name.as_deref() == Some(SPEED_NAME)).ok_or("MAX_RIVER_FLOW_SPEED")?;
+        let [wave_speed] =
+            loads(&program, WAVE_SPEED.0, WAVE_SPEED.1, [17]).ok_or("cIWWaveSpeed")?;
+        let (_, code) =
+            program.located(PIECES.0, PIECES.1).ok_or("the pieces of a lava stretch")?;
         Ok(Self {
             fields: fields(&program, &header)?,
             most_speed,
@@ -96,7 +102,8 @@ fn fields(program: &Program, header: &ShaderText) -> Result<Vec<(String, Vec<f32
     let mut found = Vec::new();
     for (name, at, count) in layout.into_iter().filter(|own| own.0.starts_with(PREFIX)) {
         let raw = memory.bytes(buffer + at as u64, 4 * count);
-        let own: Vec<f32> = raw.chunks_exact(4).map(|own| float([own[0], own[1], own[2], own[3]]) as f32).collect();
+        let own: Vec<f32> =
+            raw.chunks_exact(4).map(|own| float([own[0], own[1], own[2], own[3]]) as f32).collect();
         if own.iter().any(|own| !own.is_finite()) {
             return Err(name);
         }

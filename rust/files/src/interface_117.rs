@@ -26,9 +26,12 @@ impl Folders {
             let own = program.wide_text(place(at, &code, 7, 7)?)?;
             Some(own.replace('\\', "/").to_lowercase())
         };
-        let named = text(0x1_4463_1e11, "4c 8d 2d ?? ?? ?? ?? 48 8b 05 ?? ?? ?? ?? 80 78 ?? 00 0f 85");
-        let shipped =
-            text(0x1_4463_2007, "48 8d 05 ?? ?? ?? ?? 48 89 44 24 50 48 c7 44 24 58 ?? ?? 00 00 4c 89 6c 24 60");
+        let named =
+            text(0x1_4463_1e11, "4c 8d 2d ?? ?? ?? ?? 48 8b 05 ?? ?? ?? ?? 80 78 ?? 00 0f 85");
+        let shipped = text(
+            0x1_4463_2007,
+            "48 8d 05 ?? ?? ?? ?? 48 89 44 24 50 48 c7 44 24 58 ?? ?? 00 00 4c 89 6c 24 60",
+        );
         let both = named.zip(shipped).map(|(named, shipped)| Self { named, shipped });
         both.map(Some).ok_or_else(|| "Anno117.exe: the folders of the interface's pictures".into())
     }

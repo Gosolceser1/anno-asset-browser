@@ -25,7 +25,8 @@ pub(crate) fn way(name: &str, codes: &HashMap<&str, &str>) -> Option<Way> {
         let start = text.len() - rest.trim_start().len();
         let title = word(&text[start..]);
         let open = start + title.len() + blanks(&text[start + title.len()..]);
-        (is_word && title.ends_with("Deferred") && text[open..].starts_with('{')).then(|| block(&text, open))
+        (is_word && title.ends_with("Deferred") && text[open..].starts_with('{'))
+            .then(|| block(&text, open))
     });
     let shader = techniques.filter_map(shader).next()?;
     Some(if blends(&text, shader, &mut HashSet::new()) { Way::Blends } else { Way::Fills })
@@ -76,7 +77,8 @@ fn blends<'a>(text: &'a str, name: &'a str, seen: &mut HashSet<&'a str>) -> bool
     let Some(body) = body(text, name) else { return false };
     let called = body.char_indices().filter_map(|(at, _)| {
         let own = word(&body[at..]);
-        let is_whole = !body[..at].ends_with(is_name) && body[at + own.len()..].trim_start().starts_with('(');
+        let is_whole =
+            !body[..at].ends_with(is_name) && body[at + own.len()..].trim_start().starts_with('(');
         let is_one = own.starts_with("PackGBuffer") || own.starts_with("ps") && own.len() > 2;
         (is_whole && is_one).then_some(own)
     });
@@ -93,7 +95,8 @@ fn body<'a>(text: &'a str, name: &str) -> Option<&'a str> {
         }
         // A call ends with a semicolon before a brace opens.
         let brace = open + text[open..].find([';', '{', '}'])?;
-        (text[brace..].starts_with('{') && text[open..brace].contains(')')).then(|| block(text, brace))
+        (text[brace..].starts_with('{') && text[open..brace].contains(')'))
+            .then(|| block(text, brace))
     })
 }
 
@@ -116,9 +119,16 @@ mod tests {
         let common = "void PackGBufferAlphaBlend(int a) { } void PackGBuffer(int a) { }";
         let fills = "#include \"../include/common.fxh\"\nvoid psOwn(int a) : X { PackGBuffer(a); }\n\
                      technique Light { SetPixelShader(psNo()); }\ntechnique GeometryDeferred { SetPixelShader( psOwn() ); }";
-        let blends = fills.replace("{ PackGBuffer(", "{ if (a) { PackGBufferAlphaBlend(").replace("(a); }", "(a); } }");
+        let blends = fills
+            .replace("{ PackGBuffer(", "{ if (a) { PackGBufferAlphaBlend(")
+            .replace("(a); }", "(a); } }");
         let lit = "technique Light { SetPixelShader(psNo()); }";
-        let codes = HashMap::from([("common.fxh", common), ("a.fx", fills), ("b.fx", &blends), ("c.fx", lit)]);
+        let codes = HashMap::from([
+            ("common.fxh", common),
+            ("a.fx", fills),
+            ("b.fx", &blends),
+            ("c.fx", lit),
+        ]);
         assert_eq!(way("a.fx", &codes), Some(Way::Fills));
         assert_eq!(way("b.fx", &codes), Some(Way::Blends));
         assert_eq!(way("c.fx", &codes), None);
@@ -128,7 +138,9 @@ mod tests {
     #[test]
     #[ignore = "needs the installed game: ANNO_GAME"]
     fn tell_all() {
-        let game = crate::game::Game::open(std::path::Path::new(&std::env::var("ANNO_GAME").unwrap())).unwrap();
+        let game =
+            crate::game::Game::open(std::path::Path::new(&std::env::var("ANNO_GAME").unwrap()))
+                .unwrap();
         let mut names: Vec<_> = game.names().filter(|name| name.ends_with(".fx")).collect();
         names.sort_unstable();
         names.iter().for_each(|name| println!("WAY {name} {:?}", game.shaders().corners(name)));

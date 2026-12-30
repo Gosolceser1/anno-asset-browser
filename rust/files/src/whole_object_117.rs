@@ -39,7 +39,8 @@ impl WholeObject {
             return None;
         }
         let reach = Reach::of(game).and_then(|own| own.now(game.which).cloned());
-        let told = || "NOT FOUND, how a whole object of Anno 117 fades: it is there at once".to_owned();
+        let told =
+            || "NOT FOUND, how a whole object of Anno 117 fades: it is there at once".to_owned();
         let read = |program: &Program| {
             let reach = reach.as_ref()?;
             let number = |(at, form): (u64, &str)| {
@@ -69,15 +70,19 @@ impl WholeObject {
             return 0;
         }
         let from = self.ends * self.fades_from;
-        let by_distance = if far > from { share((far - self.ends) / (from - self.ends)) } else { u8::MAX };
+        let by_distance =
+            if far > from { share((far - self.ends) / (from - self.ends)) } else { u8::MAX };
         let on_screen = size / (far.max(0.0).sqrt() * self.away) * self.over;
         if self.least > on_screen {
             return 0;
         }
         let whole = self.least * self.whole;
         // Right at the camera it is no number: seen.
-        let by_size =
-            if whole > on_screen { share((on_screen - self.least) / (whole - self.least)) } else { u8::MAX };
+        let by_size = if whole > on_screen {
+            share((on_screen - self.least) / (whole - self.least))
+        } else {
+            u8::MAX
+        };
         by_distance.min(by_size)
     }
 }
@@ -92,8 +97,14 @@ mod tests {
     use super::*;
 
     /// One metre covers 100 / distance; it ends 100 metres away.
-    const RULE: WholeObject =
-        WholeObject { fades_from: 0.8, whole: 1.25, away: 1.0, over: 100.0, least: 2.0, ends: 10_000.0 };
+    const RULE: WholeObject = WholeObject {
+        fades_from: 0.8,
+        whole: 1.25,
+        away: 1.0,
+        over: 100.0,
+        least: 2.0,
+        ends: 10_000.0,
+    };
 
     #[test]
     fn it_fades_before_its_end() {
@@ -123,7 +134,9 @@ mod tests {
             assert_eq!(own.is_some(), game.which == Which::Anno117);
             let Some(own) = own.map(Result::unwrap) else { continue };
             println!("{own:?}");
-            assert!((0.0..1.0).contains(&own.fades_from) && own.whole > 1.0 && own.ends > own.least);
+            assert!(
+                (0.0..1.0).contains(&own.fades_from) && own.whole > 1.0 && own.ends > own.least
+            );
         }
     }
 }

@@ -60,7 +60,9 @@ mod tests {
         let noise = crate::shadow_parts::noise(&game).unwrap();
         println!("1 / {} of the light, noise of {:?}", 1.0 / strength, noise.size);
         assert!(strength > 0.0 && strength < 0.01);
-        let code = String::from_utf8_lossy(&game.bytes("data/shaders/include/constants.fxh").unwrap()).into_owned();
+        let code =
+            String::from_utf8_lossy(&game.bytes("data/shaders/include/constants.fxh").unwrap())
+                .into_owned();
         let side = find(&words(&code), "BLUE_NOISE_TEX_SIZE #").unwrap()[0] as i32;
         assert_eq!(noise.size, [side; 2]);
     }

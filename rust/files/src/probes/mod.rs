@@ -113,8 +113,10 @@ impl ProbeRules {
 
 impl LookUp {
     fn read(game: &Game) -> Result<Self, String> {
-        let text = |file: &str| Ok::<_, String>(code_of(&String::from_utf8_lossy(&game.bytes(file)?)));
-        let (lighting, probe, random) = (words(&text(LIGHTING)?), words(&text(PROBE)?), words(&text(RANDOM)?));
+        let text =
+            |file: &str| Ok::<_, String>(code_of(&String::from_utf8_lossy(&game.bytes(file)?)));
+        let (lighting, probe, random) =
+            (words(&text(LIGHTING)?), words(&text(PROBE)?), words(&text(RANDOM)?));
         let one = |file: &str, own: &[String], pattern: &str| {
             find(own, pattern).ok_or_else(|| format!("in {file}: {pattern}"))
         };
@@ -123,13 +125,18 @@ impl LookUp {
             return Err("one range for OCCLUSION_SH_RANGE and IRRADIANCE_SH_RANGE".into());
         }
         let height = "terrainHeight = SampleTerrainHeightMap (";
-        let from =
-            lighting.windows(4).position(|own| own.join(" ") == height).ok_or(format!("in {LIGHTING}: {height}"))?;
+        let from = lighting
+            .windows(4)
+            .position(|own| own.join(" ") == height)
+            .ok_or(format!("in {LIGHTING}: {height}"))?;
         let line = lighting[from..]
             .iter()
             .position(|own| own == ";")
             .map_or(&lighting[..0], |end| &lighting[from..=from + end]);
-        let turns = random.iter().position(|own| own == "RandomFromPos").map_or(&random[..0], |at| &random[at..]);
+        let turns = random
+            .iter()
+            .position(|own| own == "RandomFromPos")
+            .map_or(&random[..0], |at| &random[at..]);
         Ok(Self {
             offset: one(PROBE, &probe, "PROBE_SAMPLE_OFFSET #")?[0],
             lift: one(LIGHTING, line, ") - # ;")?[0],
@@ -151,7 +158,9 @@ pub fn defines(game: &Game, effect: &str) -> Option<BTreeSet<String>> {
     let mut found = set_always(&own);
     for name in included(&own) {
         let folders = ["data/shaders/include", "data/shaders/fx"];
-        if let Some(code) = folders.iter().find_map(|folder| read(&format!("{folder}/{}", name.to_lowercase()))) {
+        if let Some(code) =
+            folders.iter().find_map(|folder| read(&format!("{folder}/{}", name.to_lowercase())))
+        {
             found.extend(set_always(&code));
         }
     }
@@ -186,7 +195,8 @@ pub fn volume(game: &Game, standing: &[Standing], rules: &ProbeRules) -> (Volume
             skipped = Some(own.depth);
             continue;
         }
-        let file = own.cfg.rsplit_once('.').map_or(own.cfg.as_str(), |own| own.0).to_owned() + ".bfg";
+        let file =
+            own.cfg.rsplit_once('.').map_or(own.cfg.as_str(), |own| own.0).to_owned() + ".bfg";
         let number = *kept.entry(file).or_insert_with_key(|file| {
             let grid = match Grid::read(&game.bytes(file).ok()?) {
                 Ok(grid) => grid?,
@@ -208,9 +218,11 @@ pub fn volume(game: &Game, standing: &[Standing], rules: &ProbeRules) -> (Volume
 }
 
 fn takes_part(text: &str, scale: f64, rules: &ProbeRules) -> bool {
-    let flags = field(text, "RenderPropertyFlags").and_then(|own| own.parse::<i64>().ok()).unwrap_or(0);
+    let flags =
+        field(text, "RenderPropertyFlags").and_then(|own| own.parse::<i64>().ok()).unwrap_or(0);
     let mut heads = text.split("<Config>");
-    let height = heads.nth(1).and_then(|own| field(own, "Extent.y")?.parse::<f64>().ok()).unwrap_or(0.0);
+    let height =
+        heads.nth(1).and_then(|own| field(own, "Extent.y")?.parse::<f64>().ok()).unwrap_or(0.0);
     flags as u32 & rules.skip_flag == 0 && height * scale >= rules.least_height
 }
 
