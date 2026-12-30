@@ -4,7 +4,8 @@ use std::path::{Path, PathBuf};
 
 use anno_files::game::Game;
 use anno_files::mod_check::{self, Checked};
-use anno_files::mods::{self, Mod};
+use anno_files::mods;
+use anno_files::mods_on::{self, Installed};
 
 use crate::window::say;
 
@@ -18,24 +19,26 @@ fn meant(game: &Path, word: &str) -> Result<PathBuf, String> {
     if own.is_absolute() {
         return Ok(own);
     }
-    let all = mods::installed(game)?;
-    let is_it = |own: &&Mod| {
+    let (all, _) = mods_on::every(game)?;
+    let is_it = |Installed { own, .. }: &&Installed| {
         let folder = own.folder.file_name().map(|own| own.to_string_lossy());
         let known = [own.id.as_deref(), own.name.as_deref(), folder.as_deref()];
         known.into_iter().flatten().any(|own| own.eq_ignore_ascii_case(word))
     };
-    let found = all.iter().find(is_it).map(|own| own.folder.clone());
+    let found = all.iter().find(is_it).map(|own| own.own.folder.clone());
     found.ok_or_else(|| format!("{MODS} {word}: the game has no such mod installed"))
 }
 
 /// Ask for the mods that this program was started with, before the *game* is opened. What *name* is
 /// called there: a .cfg on the disk comes with its mod, or alone with what lies beside it.
 pub fn laid(game: &Path, name: String) -> Result<String, String> {
+    asks_whose();
     let words = crate::told(MODS).take_while(|own| !own.starts_with("--"));
     let mut wanted = Vec::new();
     for word in words {
         if word == ALL {
-            wanted.push(mods::place(game));
+            // What the player has off in the game stays off here, too.
+            wanted.extend(mods_on::on(game)?);
         } else {
             wanted.push(meant(game, &word)?);
         }
@@ -104,9 +107,15 @@ pub fn changed(game: &Game) -> Vec<String> {
     lines
 }
 
+/// Say where the player's lists are, which tell the mods that are on and their options.
+fn asks_whose() {
+    mods_on::documents_are(crate::graphics::documents());
+}
+
 /// Ask for the mods before anybody opens a game: the window reads its own, and does not wait for the
 /// picture, which asks for them, too. What cannot be done is told there.
 pub fn asks_early() {
+    asks_whose();
     let mut words = crate::told("--model");
     if let (Some(game), Some(name)) = (words.next(), words.next()) {
         _ = laid(Path::new(&game), name);
@@ -178,13 +187,15 @@ pub fn checked(own: &Checked) -> Vec<String> {
 
 /// The mods that are installed in the *game*, a line for each, and what two of them bring.
 pub fn lines(game: &Game) -> Result<Vec<String>, String> {
-    let all = mods::installed(&game.folder)?;
-    let mut lines = Vec::new();
-    for own in &all {
+    asks_whose();
+    let (all, problems) = mods_on::every(&game.folder)?;
+    let mut lines: Vec<String> = problems.iter().map(|own| format!("PROBLEM: {own}")).collect();
+    for Installed { own, off } in &all {
         let over = own.files.iter().filter(|own| game.has(&own.name)).count();
         let id = own.id.as_deref().unwrap_or("no id");
         let version = own.version.as_deref().unwrap_or("no version");
-        lines.push(format!("{}  ({id}, {version})", own.title()));
+        let off = off.as_ref().map_or_else(String::new, |why| format!(", OFF: {why}"));
+        lines.push(format!("{}  ({id}, {version}){off}", own.title()));
         lines.push(format!(
             "    {} files over the game's, {} new, {} lists of changes",
             over,
@@ -193,7 +204,8 @@ pub fn lines(game: &Game) -> Result<Vec<String>, String> {
         ));
         lines.extend(own.problems.iter().map(|own| format!("    PROBLEM: {own}")));
     }
-    let twice = mods::twice(&all);
+    let on: Vec<_> = all.into_iter().filter(|own| own.off.is_none()).map(|own| own.own).collect();
+    let twice = mods::twice(&on);
     lines.extend(twice.iter().map(|own| format!("{}: in {}", own.0, own.1.join(" and "))));
     if lines.is_empty() {
         lines.push("No mods".into());

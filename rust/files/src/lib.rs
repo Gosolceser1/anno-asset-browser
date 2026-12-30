@@ -109,6 +109,7 @@ pub mod mixed_depth;
 pub mod model_number;
 pub mod mod_check;
 pub mod mods;
+pub mod mods_on;
 pub mod modules;
 pub mod mounts;
 pub mod muzzles;

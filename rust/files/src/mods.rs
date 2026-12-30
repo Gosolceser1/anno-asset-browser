@@ -25,6 +25,8 @@ const ABOUT: [&str; 2] = ["modinfo.json", "modinfo.jsonc"];
 const CHANGES: &str = "<ModOps";
 /// Files that name others.
 const TEXTS: [&str; 2] = ["cfg", "prp"];
+/// What stands for another file (Anno 1800).
+const LINK: &str = ".lnk";
 
 /// A file of a mod: its name in the game, and where it is.
 #[derive(Clone, Debug, PartialEq)]
@@ -76,7 +78,7 @@ fn is_named(path: &Path, name: &str) -> bool {
 }
 
 /// *text* without its remarks, which JSON does not know: `// ...` and `/* ... */`.
-fn without_remarks(text: &str) -> String {
+pub(crate) fn without_remarks(text: &str) -> String {
     let (mut found, mut rest) = (String::with_capacity(text.len()), text);
     let mut is_quoted = false;
     while let Some(letter) = rest.chars().next() {
@@ -100,6 +102,50 @@ fn without_remarks(text: &str) -> String {
         rest = &rest[takes..];
     }
     found
+}
+
+/// Let *files* find what the links of the *mods* stand for, and tell those that lead nowhere.
+///
+/// Anno 1800 (`0x1400a3ac0`): `x.dds.lnk` is a text with the name of another file, and whoever asks
+/// for `x.dds` gets that one, as the game with its mods has it (`0x1400aa027` of `0x1400a9dc0` asks
+/// for it anew). Of a link and a file with the same name that of the later mod counts.
+pub(crate) fn follows(
+    mods: &[Mod],
+    files: &mut HashMap<String, (usize, usize)>,
+) -> Vec<String> {
+    let mut problems = Vec::new();
+    let mut links: HashMap<String, (String, String)> = HashMap::new();
+    for own in mods {
+        for file in &own.files {
+            if let Some(name) = file.name.strip_suffix(LINK) {
+                match disk::read(&file.path) {
+                    Ok(to) => {
+                        let to = String::from_utf8_lossy(&to).trim().replace('\\', "/");
+                        links.insert(name.into(), (to.to_lowercase(), own.title()));
+                    }
+                    Err(why) => problems.push(why),
+                }
+            } else {
+                links.remove(&file.name);
+            }
+        }
+    }
+    let found = links.iter().map(|(name, (to, title))| {
+        let mut to = to;
+        let mut steps = 0;
+        while let Some((next, _)) = links.get(to).filter(|_| steps <= links.len()) {
+            (to, steps) = (next, steps + 1);
+        }
+        (name, files.get(to).copied().ok_or_else(|| format!("{title}: {name} leads to {to}, which is nowhere")))
+    });
+    for (name, own) in found.collect::<Vec<_>>() {
+        match own {
+            Ok(own) => _ = files.insert(name.clone(), own),
+            Err(why) => problems.push(why),
+        }
+    }
+    problems.sort();
+    problems
 }
 
 /// What a folder is called; a .zip without its ending, which is the folder that was packed.
@@ -161,6 +207,12 @@ impl Mod {
     pub fn title(&self) -> String {
         let folder = || called(&self.folder);
         self.name.clone().filter(|own| !own.is_empty()).unwrap_or_else(folder)
+    }
+
+    /// By what the lists of the player name it: its `ModID`, else its folder (Anno 1800,
+    /// `0x1400b7cfb`).
+    pub fn known_as(&self) -> String {
+        self.id.clone().filter(|own| !own.is_empty()).unwrap_or_else(|| called(&self.folder))
     }
 
     /// As one more archive of the game, which is what the rest of the program knows.
@@ -582,6 +634,37 @@ mod tests {
 
     fn names(own: &Mod) -> Vec<&str> {
         own.files.iter().map(|own| own.name.as_str()).collect()
+    }
+
+    #[test]
+    fn a_link_stands_for_what_it_names() {
+        let folder = std::env::temp_dir().join(format!("anno_links_{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let own = |name: &str, text: &str| {
+            let path = folder.join(name);
+            std::fs::write(&path, text).unwrap();
+            Own { name: format!("data/{name}"), path }
+        };
+        let mods = [
+            Mod {
+                files: vec![
+                    own("a.dds.lnk", "Data\\b.dds\r\n"),
+                    own("b.dds.lnk", "data/c.dds"),
+                    own("d.dds.lnk", "data/none.dds"),
+                    own("e.dds.lnk", "data/c.dds"),
+                    own("f.dds.lnk", "data/g.dds"),
+                    own("g.dds.lnk", "data/f.dds"),
+                ],
+                ..Mod::default()
+            },
+            Mod { files: vec![own("e.dds", "")], ..Mod::default() },
+        ];
+        let mut files: HashMap<String, (usize, usize)> =
+            [("data/c.dds".into(), (0, 7)), ("data/e.dds".into(), (2, 0))].into();
+        let told = follows(&mods, &mut files);
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(told.len(), 3, "{told:?}");
+        assert_eq!([files["data/a.dds"], files["data/b.dds"], files["data/e.dds"]], [(0, 7), (0, 7), (2, 0)]);
     }
 
     #[test]

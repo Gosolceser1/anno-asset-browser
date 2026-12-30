@@ -1276,8 +1276,9 @@ What modders make opens in the viewer: a mod lies over the game's files by path,
      a folder can be half a disk (3480 files came along in a trial of the window).
 - A folder or a .zip in place of the .cfg: its first whole object opens (F52).
 - `--mods <all, a ModID, a name or a folder>...` beside `--model`: these mods lie over the game, in the order of the game itself.
+  `all` are those that the player has on; one that is named opens also when it is off.
 - `Game::open_with` and `mods::wants` for the rest of the program.
-- `--ask mods <game>` lists the installed ones. With a mod open the program says how many files the mod names, how many of
+- `--ask mods <game>` lists the installed ones, and why one is off. With a mod open the program says how many files the mod names, how many of
   them it brings itself, how many the game has, and by name those that are nowhere.
 
 ### A mod's lists of changes (step 3, 2026-12-29)
@@ -1330,18 +1331,40 @@ all 37 mods, 0.8 in Anno 117; without mods nothing is done.
 NOT DONE, and told where it shows:
 
 - `export.bin.xml` of Anno 1800 (11 mods): the tooltips lie in a file that is no text. Told as NOT DONE when the mods are open.
-- Mods that the player switched off by a list (`activations.json`; `profile.txt` in Anno 117) and options that he set
-  (`active-options.jsonc`): the viewer takes all that are asked for, and the options as they come.
+- Anno 1800: mods that were switched off in the menu of the game, and those that mod.io brings into its own folder. The game keeps
+  that choice in an object in memory (`[0x14640f1e8]+0x138`); in which file it lies is UNKNOWN, so nothing is guessed.
 - `ModDependencies` that are missing are not told.
-- `.lnk` files of Anno 1800 mods (the text of such a file is the name of another that is shown in its place).
 - `$auto` in the lists of an `.fc`: the text is in neither exe, so it belongs to the loader of the community and not to the games. Left out.
-- Mods in a `.zip` that lie among the installed ones, and those in the player's documents: not found by themselves; a .zip opens
-  when it is named (F52).
+- Mods in a `.zip` that lie among the installed ones: not found by themselves; a .zip opens when it is named (F52).
 - NOT THE SAME: a mod's change is made in the file as it lies when all mods are there; the game makes it in the file as the
   mods before it left it. It differs only where a later mod brings the same .cfg whole. No two mods here do that.
 - INFERRED, Anno 117: where a mod brings a .cfg under `data/`, that one is shown and not the game's copy under `shared/`
   (`Game::loaded_cfg`). No mod here brings such a file.
 - Lua scripts, pictures for the menus and the native libraries that one mod has are not used.
+
+### The player's own lists: what is on, options, links (2026-12-29)
+
+`rust/files/src/mods_on.rs` reads them as the game does, and never writes. The names of the files and of their lines are read in the
+exe of the game; where one is not found, that is told and nothing of the list is used. In both games the outermost mod
+decides for those in it, and mods are looked for beside `maindata` and in the player's documents (`<the game>/mods`).
+
+- Anno 1800, `0x1400b7400` (asks whether a mod is on): off is what the list `disabledIds` in the `activations.json` of the same folder
+  names (`0x1400aae40` reads it; found again by these two texts).
+- Anno 117, `0x14044cb50` (the same question): `profile.txt` in the documents' `mods` has a line `ActiveProfile <name>`
+  (`0x14040c5c0`), and `profiles/<name>.txt` has a mod on each line (`0x14040a990`); found again by the texts `ActiveProfile ` and
+  `EnableNewMods`. The rule:
+  - `#` before a mod: off. `##`: a remark. What follows a `#` behind a name is left out, with the character before it.
+  - A mod that is not listed is on, unless `EnableNewMods` has a `#` before it. Those that come with the game (`mods/.ubi`,
+    `0x14046573b`) are on only when they are listed so.
+  - Without `profile.txt`, or without the list that it names, all are on (`0x14040c4c0`, `0x14040c540`); without a name in it none is
+    (`0x14040c470`).
+- Anno 117, options, `0x14040d410`: first each mod itself, by its ModID, is `true`; over it lies what the mods say
+  (`Options/<name>/default`, called `<ModID>.<name>`), and over that what the player set in `active-options.jsonc`, or in
+  `active-options.json` when that is not there: an object for each ModID with its names and values. Lists of changes ask for them
+  with `$` (`patch/ops.rs`).
+- Anno 1800, links, `0x1400a3ac0`: a file `x.dds.lnk` in a mod is a text with the name of another file. Who asks for `x.dds` gets that
+  one, as the game with all its mods has it (`0x1400aa027` in `0x1400a9dc0` asks for it anew, so a link can lead to a link). Used
+  by `mods::follows`; found again by the text `.lnk`. No mod here has one: tested with made-up files.
 
 ### A mod in a .zip, and what a modder wants to know before publishing (F52, 2026-12-29)
 
@@ -1386,7 +1409,7 @@ lists, none replaces a file whole. The other six columns count without them.
   `modinfo.json` and not by its place directly below `mods`.
 - Anno 117 has its own four examples in `mods/.ubi`. `how-to.txt`, which lies in the same folder, says that they are off unless
   the player takes a `#` away in `active-profile.txt` in the documents, that other mods are on when they are placed, and that
-  mods can lie in the documents too. A lead for job 154; the viewer does not read that file yet.
+  mods can lie in the documents too. The file is called `profile.txt` today; the viewer reads it ("The player's own lists").
 - Fields of `modinfo.json`, Anno 1800 (of 37): ModID, Version, ModName, Category 37; Description 36; CreatorName 35;
   IncompatibleIds, ModDependencies, CreatorContact 34; DLCDependencies 32; KnownIssues 26; LoadAfterIds 25; DeprecateIds,
   ModioResourceId 15; Image 13; changelog 8; GuidRanges 1. `LoadAfterIds` can hold a `*`.

@@ -12,6 +12,7 @@ use crate::lone::Users;
 use crate::mark_colors::{self, MarkColors};
 use crate::mesh_levels;
 use crate::mods::{self, Mod};
+use crate::mods_on;
 use crate::owner_color;
 use crate::patch::{changed, order};
 use crate::phases::Phases;
@@ -22,6 +23,15 @@ use crate::shaders::Shaders;
 use crate::slots::Slots;
 use crate::turning::Rules;
 use crate::variants::Variants;
+
+/// The program of the game in *folder*.
+pub(crate) fn exe_of(folder: &Path, which: Which) -> PathBuf {
+    let name = match which {
+        Which::Anno117 => "Anno117.exe",
+        Which::Anno1800 => "Anno1800.exe",
+    };
+    folder.join("Bin/Win64").join(name)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Which {
@@ -144,12 +154,20 @@ impl Game {
         let (mut archives, unread) = archive::opens(&data, told)?;
         archives.extend(mods.iter().map(Mod::archive));
         let mut files = archive::table(&archives);
-        let (changed, problems) = changed::archive(which, &mods, &archives, &files);
+        let chosen = if mods.is_empty() { Ok(Vec::new()) } else { mods_on::options(folder, which) };
+        let chosen = chosen.unwrap_or_else(|why| {
+            undone.push(why);
+            Vec::new()
+        });
+        let (changed, problems) = changed::archive(which, &mods, &archives, &files, chosen);
         undone.extend(problems);
         if let Some(own) = changed {
             let places = own.entries.iter().enumerate();
             files.extend(places.map(|(at, own)| (own.name.clone(), (archives.len(), at))));
             archives.push(own);
+        }
+        if which == Which::Anno1800 {
+            undone.extend(mods::follows(&mods, &mut files));
         }
         Ok(Self {
             which,
@@ -182,11 +200,7 @@ impl Game {
     }
 
     pub fn exe(&self) -> PathBuf {
-        let name = match self.which {
-            Which::Anno117 => "Anno117.exe",
-            Which::Anno1800 => "Anno1800.exe",
-        };
-        self.folder.join("Bin/Win64").join(name)
+        exe_of(&self.folder, self.which)
     }
 
     pub fn archives(&self) -> &[Archive] {
