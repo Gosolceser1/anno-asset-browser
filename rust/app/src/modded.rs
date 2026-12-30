@@ -2,11 +2,12 @@
 //! `--model <game> <file on the disk>` opens a .cfg from anywhere with the game behind it.
 use std::path::{Path, PathBuf};
 
-use anno_files::game::Game;
+use anno_files::game::{Game, Which};
 use anno_files::mod_check::{self, Checked};
 use anno_files::mods;
 use anno_files::mods_on::{self, Installed};
-use anno_files::{style_looks, style_report};
+use anno_files::style_report::{self, With};
+use anno_files::style_looks;
 use anno_render::unpacked::Pixels;
 
 use crate::window::say;
@@ -147,15 +148,20 @@ pub fn check(game: &Game, with: &Path) -> Result<Vec<String>, String> {
 }
 
 /// How what a modder made compares with the game's own buildings: the folder, .cfg or .zip *with*,
-/// over the *game* as it is. It takes some seconds for each object in it.
-pub fn style(game: &Game, with: &Path) -> Result<Vec<String>, String> {
+/// over the *game* as it is. In the folder *caches* it keeps what it measured
+/// of the game: the first report takes a minute, the next ones some seconds.
+pub fn style(game: &Game, with: &Path, caches: Option<&Path>) -> Result<Vec<String>, String> {
     let with = std::path::absolute(with).map_err(|why| format!("{}: {why}", with.display()))?;
     let game = Game::open_with(&game.folder, &[with])?;
     let unpack = |file: &[u8]| {
         let own = Pixels::read(file, style_looks::SIDE)?;
         Some((own.across, own.own))
     };
-    style_report::lines(&game, &mod_check::checked(&game), &unpack)
+    // The two games differ in all of it. "Clear cache" takes what ends so (`desk::caches::LIST`).
+    let own = if game.which == Which::Anno117 { "style-117.list" } else { "style-1800.list" };
+    let kept = caches.map(|folder| folder.join(own));
+    let with = With { unpack: &unpack, kept: kept.as_deref() };
+    style_report::lines(&game, &mod_check::checked(&game), with)
 }
 
 /// What `check` found as lines: each kind with its number, then by name.

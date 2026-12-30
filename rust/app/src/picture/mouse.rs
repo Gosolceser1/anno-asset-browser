@@ -5,6 +5,7 @@ use std::time::Instant;
 use anno_crowd::boxes::Ends;
 use anno_crowd::motion::alone::Place as Alone;
 use anno_crowd::motion::named::Key;
+use anno_files::scene::Stand;
 use anno_render::renderer::Spot;
 
 use crate::desk::in_hand::{Plot, Plots};
@@ -129,6 +130,13 @@ impl Scene {
 
     /// The grid of the game for what is laid now.
     pub(super) fn lays_tiles(&mut self) {
+        if let Some(Plot::Town(town)) = &mut self.laying {
+            town.sees(self.held.is_some());
+            // Before `holds_building`: Anno 117 takes another look into the hand after each.
+            for own in town.sets_down() {
+                self.sets_down(&own);
+            }
+        }
         if let Some(own) = self.laying.as_mut().and_then(|own| own.grid(self.side)) {
             self.builds_on(Some(own));
         }
@@ -141,20 +149,24 @@ impl Scene {
         if town.leaves() {
             self.hangs_up(None);
         } else if let Some((stand, may)) = town.hand() {
-            // 0x140b33f20 of Anno 1800 makes 0 of what stands in the way; Anno 117 has no states.
+            // The state of what may not stand there is 0 in both games: Anno 1800 0x140b33f20,
+            // Anno 117 0x1435043d3 to 0x14350449a, from the reasons against
+            // it (confirmed 2026-12-30, job 210).
             self.moves_hand(&stand, if may { Hold::Free } else { Hold::State(0) });
+        } else {
+            self.hides_hand();
         }
     }
 
+    /// Whether the scene with those comes too early: more was built or taken away since it was asked
+    /// for, and what was set down meanwhile would be gone until the next one.
+    pub(super) fn is_ahead_of(&self, stands: &[Stand]) -> bool {
+        matches!(&self.laying, Some(Plot::Town(town)) if !town.is_built(stands))
+    }
+
     fn hangs_up(&mut self, own: Option<Model>) {
-        let clock = Instant::now();
-        let is_there = own.is_some();
-        match self.takes_in_hand(own) {
-            Ok(()) if is_there => {
-                crate::journal::tells(&format!("on the mouse after {:.0?}", clock.elapsed()));
-            }
-            Ok(()) => {}
-            Err(why) => crate::journal::tells(&format!("NOT DRAWN in the hand: {why}")),
+        if let Err(why) = self.takes_in_hand(own) {
+            crate::journal::tells(&format!("NOT DRAWN in the hand: {why}"));
         }
     }
 

@@ -61,6 +61,10 @@ pub struct Now {
     pub has_time: bool,
     /// Something from outside lies over the game.
     pub is_outside: bool,
+    /// The object on show is one of a mod.
+    pub is_modded: bool,
+    /// What a mod brings was compared with the game's.
+    pub has_style: bool,
     /// The object on show is starred.
     pub is_favorite: bool,
     /// Something was opened before what is on show, and after it.
@@ -169,6 +173,26 @@ pub fn main(now: Now) -> Vec<Line> {
                 Line::new("A file…", "", Does::Outside(outside::Act::File)),
                 Line::new("A folder…", "", Does::Outside(outside::Act::Folder)),
                 Line::Rule,
+                only(
+                    now.is_modded,
+                    Line::new(
+                        "Stand it beside the game's",
+                        "",
+                        Does::Outside(outside::Act::Beside),
+                    ),
+                ),
+                only(
+                    now.is_outside,
+                    Line::new(
+                        "Compare its style with the game's",
+                        "",
+                        Does::Outside(outside::Act::Style),
+                    ),
+                ),
+                only(
+                    now.has_style,
+                    Line::new("Copy the report", "", Does::Outside(outside::Act::Copies)),
+                ),
                 only(
                     now.is_outside,
                     Line::new("Back to the game as it is", "", Does::Outside(outside::Act::Back)),

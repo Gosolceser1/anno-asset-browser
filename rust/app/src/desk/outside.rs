@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
 
+use anno_files::disk;
 use anno_files::game::{Game, Which};
 use anno_files::mods::{self, Reached};
 
@@ -16,6 +17,12 @@ use crate::shelf::Shelf;
 
 const FILE: &str = "Open a file from outside the game";
 const FOLDER: &str = "Open a folder from outside the game";
+/// What "A file…" offers.
+const KINDS: [(&str, &str); 3] =
+    [("Object or packed mod", "*.cfg;*.zip"), ("Object", "*.cfg"), ("Packed mod", "*.zip")];
+/// For a .cfg that was opened alone, some of whose files are nowhere.
+const AROUND: &str = "Only what lies beside the .cfg was looked for. If its files are elsewhere in the \
+                      mod, open the folder around it: ☰ > Open from outside the game > A folder…";
 /// The line of the card, and the start of what is said below.
 pub const FROM: &str = "From outside the game";
 
@@ -24,6 +31,12 @@ pub const FROM: &str = "From outside the game";
 pub enum Act {
     File,
     Folder,
+    /// The object on show between those of the game that are nearest to it.
+    Beside,
+    /// How what the mod brings compares with the game's own buildings.
+    Style,
+    /// That report, for others.
+    Copies,
     /// The game as it is.
     Back,
 }
@@ -36,6 +49,8 @@ pub struct Outside {
     from: PathBuf,
     /// What opens when the game is read, by its name in the game. None: the first of the folder.
     opens: Option<String>,
+    /// It is a .cfg that belongs to no mod.
+    is_alone: bool,
     /// The game with it was read: a failure from now on is not its own.
     is_read: bool,
     said: Vec<String>,
@@ -66,6 +81,13 @@ fn nowhere(brings: usize, own: &Reached, said: &[String]) -> Vec<String> {
         lines.extend(own.nowhere.iter().map(|own| format!("  {own}")));
     }
     lines
+}
+
+/// Whether the report names something that will not work, in the mod as a whole or in one object. That
+/// line stands there for a good object, too: "  WILL NOT WORK: nothing".
+fn has_faults(report: &[String]) -> bool {
+    let mut titles = report.iter().filter(|own| own.trim_start().starts_with("WILL NOT WORK"));
+    titles.any(|own| !own.ends_with(": nothing"))
 }
 
 /// What is said when it lies there: whose files, and what of them is not done.
@@ -135,13 +157,35 @@ fn chosen(
     }
     let (which, folder, _) = games.get(belongs(&counts)).ok_or("no game was found on this PC")?;
     let (which, folder) = (*which, folder.clone());
-    let own =
-        Outside { which, from, opens, is_read: false, said: Vec::new(), brings: 0, reached: None };
+    let own = Outside {
+        which,
+        is_alone: is_file && with == from,
+        from,
+        opens,
+        is_read: false,
+        said: Vec::new(),
+        brings: 0,
+        reached: None,
+    };
     Ok(Chosen { which, folder, with, own })
 }
 
 impl State {
+    /// Whether the object on show is one of a mod.
+    pub(super) fn is_modded(&self) -> bool {
+        let own = self.object.borrow();
+        let own = own.as_ref().filter(|own| own.is_shown && own.file.ends_with(".cfg"));
+        let shelf = own.and_then(|own| Some((self.shelf_of(own.which)?, &own.file)));
+        shelf.is_some_and(|(shelf, file)| shelf.game.is_modded(file))
+    }
+
     pub(super) fn does_outside(&self, own: Act) {
+        match own {
+            Act::Beside => return self.asks_beside(),
+            Act::Style => return self.compares_style(),
+            Act::Copies => return self.copies(&self.style_report()),
+            _ => {}
+        }
         let Some(which) = self.which.get() else {
             return self.say("Choose the game first that it belongs to".into());
         };
@@ -155,11 +199,13 @@ impl State {
         let from = self.outside.borrow().as_ref().and_then(|own| Some(own.from.parent()?.into()));
         let (from, window): (PathBuf, _) = (from.unwrap_or_default(), self.window.get());
         let chosen = match own {
-            Act::File => dialog::open(window, FILE, &from, "Object", "cfg"),
+            Act::File => dialog::open_among(window, FILE, &from, &KINDS),
             _ => dialog::folder(window, FOLDER, &from),
         };
         let Some(from) = chosen else { return };
-        self.lays_over(which, from, own == Act::File);
+        // A .zip is the folder that was packed.
+        let is_file = own == Act::File && !disk::is_zip(&from);
+        self.lays_over(which, from, is_file);
     }
 
     /// Find out to which game it belongs; `hears_chosen` goes on. *which*: the game that is chosen.
@@ -201,12 +247,14 @@ impl State {
         }
         mods::wants(&folder, vec![with]);
         self.outside.replace(Some(own));
+        self.style.take(); // a comparison that still runs writes into the one before
         self.reads_anew(which);
     }
 
     fn puts_back(&self, which: Which, game: &Path) {
         mods::wants(game, Vec::new());
         self.outside.replace(None);
+        self.style.take();
         self.reads_anew(which);
     }
 
@@ -273,18 +321,52 @@ impl State {
         Some(line(brings, &own))
     }
 
+    /// "Copy the report" has something to copy.
+    pub(super) fn has_style(&self) -> bool {
+        !self.style_report().is_empty()
+    }
+
+    fn style_report(&self) -> String {
+        let own = self.style.borrow();
+        own.lock().unwrap_or_else(|own| own.into_inner()).clone()
+    }
+
+    /// Compare each object of the mod with the game's own buildings, as a job: some seconds each.
+    pub(super) fn compares_style(&self) {
+        let own = self.outside.borrow().as_ref().map(|own| (own.which, own.from.clone()));
+        let own = own.and_then(|(which, from)| Some((self.shelf_of(which)?, from)));
+        let Some((shelf, from)) = own else {
+            return self.say("Open something from outside the game first".into());
+        };
+        let kept = Arc::clone(&self.style.borrow());
+        self.starts("compare with the style of the game", "", None, move |works| {
+            works.cannot_stop();
+            let lines = crate::modded::style(&shelf.game, &from, super::caches::folder().as_deref())?;
+            *kept.lock().unwrap_or_else(|own| own.into_inner()) = lines.join("\n");
+            let has_problems = has_faults(&lines);
+            Ok(End { lines, has_problems, ..End::default() })
+        });
+    }
+
     /// The files that are nowhere, as the result of a job.
     pub(super) fn lists_nowhere(&self) {
         let Some((brings, own)) = self.reached() else { return };
         let said = self.outside.borrow().as_ref().map_or_else(Vec::new, |own| own.said.clone());
+        let is_alone = self.outside.borrow().as_ref().is_some_and(|own| own.is_alone);
         let which = self.outside.borrow().as_ref().map(|own| own.which);
         let shelf = which.and_then(|which| self.shelf_of(which));
         self.starts("files from outside the game", "", None, move |_| {
             let mut lines = nowhere(brings, &own, &said);
+            if is_alone && !own.nowhere.is_empty() {
+                lines.extend([String::new(), AROUND.into()]);
+            }
             // It reads every file that is changed: seconds, with many mods.
+            let mods = shelf.iter().flat_map(|own| own.game.mods());
+            // Also a path that was refused, or a file that cannot be read: `said` names them.
+            let is_broken = mods.into_iter().any(|own| !own.problems.is_empty());
             let changed = shelf.map_or_else(Vec::new, |own| crate::modded::changed(&own.game));
             let is_bad = |own: &String| own.starts_with("PROBLEM") || own.starts_with("NOT DONE");
-            let has_problems = !own.nowhere.is_empty() || changed.iter().any(is_bad);
+            let has_problems = is_broken || !own.nowhere.is_empty() || changed.iter().any(is_bad);
             if !changed.is_empty() {
                 lines.extend([String::new(), "What it changes in the game's lists:".into()]);
                 lines.extend(changed.into_iter().map(|own| format!("  {own}")));
@@ -304,6 +386,15 @@ mod tests {
         assert_eq!([belongs(&[[0, 0], [0, 0]]), belongs(&[[9, 5], [9, 5]])], [0, 0]);
         assert_eq!([belongs(&[[146, 0], [146, 139]]), belongs(&[[146, 139], [146, 2]])], [1, 0]);
         assert_eq!([belongs(&[[0, 0], [4, 1]]), belongs(&[[3, 3]])], [1, 0]);
+    }
+
+    #[test]
+    fn a_fault_of_one_object_is_a_problem() {
+        let has =
+            |lines: &[&str]| has_faults(&lines.iter().map(ToString::to_string).collect::<Vec<_>>());
+        assert!(!has(&["data/a.cfg", "  WILL NOT WORK: nothing", "  STANDS OUT: 2"]));
+        assert!(has(&["  WILL NOT WORK: nothing", "  WILL NOT WORK: 2"]));
+        assert!(has(&["WILL NOT WORK, the mod as a whole: 7"]));
     }
 
     #[test]

@@ -6,6 +6,7 @@ mod arrange;
 mod ask;
 mod asked;
 mod bars;
+mod beside;
 mod blender;
 mod build_bar;
 mod build_menu;
@@ -95,7 +96,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::Instant;
@@ -512,6 +513,8 @@ struct State {
     has_text: Cell<Option<What>>,
     /// What the user has laid over a game.
     outside: RefCell<Option<outside::Outside>>,
+    /// The last comparison of a mod with the style of the game.
+    style: RefCell<Arc<Mutex<String>>>,
     /// The picture that is seen was opened from that list.
     from_table: Cell<Option<What>>,
     /// What the object plays first that is opened now.
@@ -593,6 +596,8 @@ struct State {
     has_filters: Cell<bool>,
     now: Cell<menus::Now>,
     rests: Cell<bool>,
+    /// The camera rides round the next scene that opens.
+    rounds: Cell<bool>,
     /// Something of the object on show moves by itself (`Model::has_motion`).
     moves: Cell<bool>,
     /// The picture tries what holds it up.
@@ -847,6 +852,8 @@ impl Desk {
             is_laid: false,
             is_laying: false,
             is_outside: false,
+            is_modded: false,
+            has_style: false,
             wishes,
         };
         let dpi = unsafe { GetDpiForWindow(window) } as i32;
@@ -941,6 +948,8 @@ impl Desk {
             has_filters: Cell::new(false),
             now: Cell::new(now),
             rests: Cell::new(false),
+            rounds: Cell::new(false),
+            style: RefCell::default(),
             moves: Cell::new(false),
             finds: Cell::new(false),
             is_walking: Cell::new(false),
@@ -1236,9 +1245,18 @@ impl Desk {
             _ if key == usize::from(b'N') && state.has_view() => state.does(Does::Parts),
             _ if key == usize::from(b'I') => state.does(Does::Info),
             _ if key == usize::from(b'E') => state.does(Does::Exploded),
+            _ if key == usize::from(b'C') && state.building.is_on() => {
+                state.does(Does::Building(building::Act::Copies));
+            }
+            _ if key == usize::from(b'M') && state.building.is_on() => {
+                state.does(Does::Building(building::Act::Moves));
+            }
             _ if key == usize::from(b'C') => state.does(Does::Slicing),
             ESCAPE if state.now.get().is_exploded => {
                 let _ = state.tell.send(Told::Opens(Opens::Back));
+            }
+            ESCAPE if !writes && field.is_none() && state.is_moving() => {
+                state.does(Does::Building(building::Act::Drops));
             }
             ESCAPE if !writes && field.is_none() && state.building.is_on() => {
                 state.does(Does::Building(building::Act::Done));
@@ -1362,6 +1380,8 @@ impl State {
             is_laid,
             is_laying: self.laying.is_on(),
             is_outside: self.has_outside(self.which.get()),
+            is_modded: self.is_modded(),
+            has_style: self.has_style(),
             ..self.now.get()
         }
     }
@@ -3509,6 +3529,7 @@ impl State {
                     }
                 }
                 journal::notes(&format!("{} is shown", own.file));
+                self.rides_round();
                 if self.is_scene() {
                     self.says_when_drawn(self.scene_told());
                 } else {
@@ -3517,6 +3538,7 @@ impl State {
                 }
             }
             Err(why) => {
+                self.rounds.set(false);
                 self.say(format!("{} cannot be shown: {why}", own.lead.name));
                 self.lay_out();
             }
@@ -5454,6 +5476,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
             }
             Some(Press::Enlarges(number)) => state.enlarges(number),
             Some(Press::Nowhere) => state.lists_nowhere(),
+            Some(Press::Style) => state.compares_style(),
             None => {}
         },
         NEWS => state.hears(),

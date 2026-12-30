@@ -169,13 +169,17 @@ is yours again at once. *A random show for each object I open* is on at first: s
 
 **Several objects.** *Compare with another…* asks for a second object and shows both side by side. A right-click on an object in
 the list has *Add to scene* and the menu *Scene*: *Arrange…* moves, turns and removes the objects and adds more, *Save…* and
-*Load…* keep a scene, and `Ctrl+Z` undoes the last change.
+*Load…* keep a scene, and `Ctrl+Z` undoes the last change. A production chain comes back with its carts as long as nothing in it was
+moved. In Anno 117 the turns to choose from have the slanted ones (45°, 135° …) for the buildings that the game lets stand so.
 
 **Build with the mouse.** Switch on *Build on one ground* (above the build menu, or in the menu *Scene*). What you choose in the
 list now hangs on the mouse over the game's tiles instead of opening. A click builds it, a right-click takes a building
-away. `Shift`+drag builds a row, one beside the other without a gap. Held a little over another building, it goes to the
+away. What you build gives way under its own weight for a moment, raises dust and is heard, as in the games.
+`Shift`+drag builds a row, one beside the other without a gap; it stands when you let go of the mouse. Held a little over another building, it goes to the
 nearest free place beside it, as in the games. `R` turns it in the steps of the game (a quarter in Anno 1800, an eighth in Anno 117; with `Shift` back),
-`V` takes its next look where the game lets the player choose one. `Esc` or *Done* ends it. What you built is the scene: save it,
+`V` takes its next look where the game lets the player choose one. `C` over a building that stands there puts another one like it into your hand,
+turned the same way and with the same look; `M` moves that one: the next click puts it down, and right-click, `Esc` or *Leave it* leaves it where it was.
+`Esc` or *Done* ends building. What you built is the scene: save it,
 arrange it, undo each step with `Ctrl+Z`. It is the building itself that
 hangs on the mouse; for the second until it is read, a frame shows its place. In Anno 1800 it turns red where another building is
 in the way, as in the game; in Anno 117 you see the game's blueprint, with a red frame where it does not fit. The ground here is flat, dry and empty: the bar tells where the game wants the building (on the coast, in a mine's
@@ -229,7 +233,8 @@ Blender…*. If you have none, it opens Blender's download page.
 
 A model that you or another modder made opens with the game's own files behind it: *☰* → *Open from outside the game*.
 
-- *A file…* opens a `.cfg` from anywhere on the disk; *A folder…* takes a whole mod and opens its first object.
+- *A file…* opens a `.cfg` from anywhere on the disk, or a whole mod packed as `.zip`; *A folder…* takes a whole mod.
+  Of a mod its first object opens. A `.cfg` alone finds only what lies beside it: if files are missing, open the folder.
 - Nothing is copied and nothing in the game's folder changes. The files lie over the game's only in this program, until
   *Back to the game as it is* or until you close it.
 - The card (exploded view) says *From outside the game: 171 files. They name 109 of these, 139 of the game's, 7 found nowhere*.
@@ -237,6 +242,12 @@ A model that you or another modder made opens with the game's own files behind i
 - The program finds out itself for which game the model was made, by the files that it names, and changes to that game.
 - A mod's lists of changes (`<ModOps>`) count, so its buildings stand in the list and in the build menu with their names
   and prices. The list behind the card's line says what was changed, and what could not be.
+- *Stand it beside the game's* puts the building on one ground between the four different buildings of the game that are nearest to
+  it (its kind, its region, its size), in the same light, and the camera rides round them once. For a building on land none at
+  the water is taken. *Info* says *Kind guessed* when no list of the game knows the building: then they can be the wrong ones.
+- *Compare its style with the game's*, also a line of the card, tells in three groups what will not work, what stands out
+  and what fits. Only the mod's own files are judged. It takes some seconds for each object; *Copy the report* takes the
+  text along.
 - Such an object is not kept under *Recent* and cannot be a favorite.
 
 ---
@@ -354,7 +365,7 @@ A grey line has nothing to do for the open object; often it says why. *(1800)* o
 | Under | Lines |
 |---|---|
 | the menu itself | *Find anything…*, *Open output folder*, *Choose output folder…*, *Open Blender project…*, *Quit* |
-| *Open from outside the game* | *A file…*, *A folder…*, *Back to the game as it is* |
+| *Open from outside the game* | *A file…*, *A folder…*, *Stand it beside the game's*, *Compare its style with the game's*, *Copy the report*, *Back to the game as it is* |
 | *Extract and check* | *Extract everything*, *Extract what patches changed*, *Extract everything for Blender*, *My own selection…*, *Trial run*, *Check the game files*, *Check an extraction…*, *Patched files…*, *Check the object in Blender*, *Folder sizes*, *Load order*, *Profile sizes*, *Audit descriptor chains* |
 | *Games and programs* | *Choose game folder…*, *Find installed games again*, *Locate Blender…*, *Locate rdm4…*, *Locate texconv…*, *Locate FileDBReader…* |
 | *Appearance* | *Larger text*, *A random show for each object I open*, *Reset window position*; *Theme*: *Dark*, *Light*, *High contrast* |

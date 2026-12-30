@@ -22,7 +22,7 @@ use crate::model::{Model, is_mirrored};
 use crate::plays::Picks;
 use crate::shelf::{Beside, Shelf};
 use crate::woodcutters::{self, Felled, Hut};
-use crate::{grove_117, grove_1800};
+use crate::{grove_117, grove_1800, land};
 
 /// Which tile of a session the middle of the building lies on, and the seed of that session: by
 /// these the game decides where trees stand. Both are the viewer's own choice: a player builds where they like, and a
@@ -281,7 +281,7 @@ pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
     let goes = if picks.is_ruin { Vec::new() } else { fellers(shelf, area, &markers, &wood) };
     let (gives, land) = std::sync::mpsc::channel();
     let under = &tiles;
-    let paints = move || match shelf.land(cfg, under) {
+    let paints = move || match shelf.land(cfg, (under, land::OF_AREA), land::Whose::Own) {
         Ok(own) => drop(gives.send(own)),
         Err(why) => tells(&format!("NOT FOUND, no ground: {why}")),
     };
@@ -303,6 +303,7 @@ pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
     use crate::field_workers::around;
 

@@ -3,6 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::ptr::{null, null_mut};
 
+use anno_files::plot::Piece;
 use anno_files::scene::{self, SNAP, Stand, TURNS};
 
 use super::does::Does;
@@ -12,7 +13,7 @@ use super::leads;
 use super::look::{Font, Letters};
 use super::part::{Brush, Kind, Part, Side, holds, inner};
 use super::popup::{Line, Under, class};
-use super::{SHIFT, State, text_of};
+use super::{SHIFT, State, journal, text_of};
 use crate::system::*;
 
 const PAUSE_MS: u32 = 700; // typing or clicking on: once for all of it
@@ -22,6 +23,7 @@ const NAME: usize = 28; // letters; a longer one is cut
 const NUMBER: usize = 8;
 const RESTING: &str = "Shift+drag in the view moves an object too";
 const FOLLOWS: &str = "The view follows in a few seconds…";
+const EIGHTH: f64 = 45.0;
 const FURTHEST: f64 = 1000.0; // that the arrows go
 const PANEL: u32 = 0x00C8_0000 | 0x0200_0000; // WS_CAPTION, WS_SYSMENU, WS_CLIPCHILDREN
 const TAB: usize = 0x09;
@@ -32,7 +34,7 @@ const KEYS: [usize; 2] = [0x26, 0x28]; // up and down
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Act {
     Remove(usize),
-    /// The choice of a quarter turn for that object, and one of them.
+    /// The choice of a turn for that object, and one of them, in eighths.
     Turns(usize),
     Turn(usize, usize),
     /// One tile on in x (0) or z (1), or back.
@@ -62,7 +64,7 @@ impl Row {
     }
 
     /// As its fields say, with a point or a comma; one that is no number says what it said before.
-    fn stand(&self, snaps: bool) -> Stand {
+    fn stand(&self) -> Stand {
         let read = |own: &str, before: f64| {
             own.trim()
                 .replace(',', ".")
@@ -72,8 +74,7 @@ impl Row {
                 .unwrap_or(before)
         };
         let [x, z] = [read(&self.texts[0], self.stand.x), read(&self.texts[1], self.stand.z)];
-        let own = Stand { x, z, ..self.stand.clone() };
-        if snaps { own.snapped() } else { own }
+        Stand { x, z, ..self.stand.clone() }
     }
 }
 
@@ -119,10 +120,6 @@ impl Default for Arrange {
 }
 
 impl Arrange {
-    fn stands(&self) -> Vec<Stand> {
-        self.rows.borrow().iter().map(|own| own.stand(!self.is_free.get())).collect()
-    }
-
     pub fn is_open(&self) -> bool {
         !self.window.get().is_null()
     }
@@ -157,6 +154,14 @@ impl State {
             self.arranges_anew();
             unsafe { SetFocus(own.window.get()) };
             return;
+        }
+        // Beside the window, so that it is there at the first change.
+        if let Some(shelf) = self.shelf() {
+            std::thread::spawn(move || {
+                if let Err(why) = shelf.standing() {
+                    journal::tells(&format!("NOT FOUND: how buildings may stand: {why}"));
+                }
+            });
         }
         own.letters.replace(Some(self.own_letters()));
         own.first.set(0);
@@ -223,6 +228,38 @@ impl State {
         }
     }
 
+    /// What the game says of the ground of that object. None: nothing, or it could not be read.
+    fn piece_of(&self, stand: &Stand) -> Option<Piece> {
+        let shelf = self.shelf()?;
+        let (rules, _) = shelf.standing().ok()?;
+        let markers = self.scenes.markers(&shelf, &stand.cfg);
+        let guid = leads::of(&shelf, &stand.cfg).guid.unwrap_or(0);
+        Some(Piece::of(&markers, guid, rules, shelf.which())).filter(Piece::has_ground)
+    }
+
+    /// As the rows say, each on the tiles if they are to be: those on which the scene stands now,
+    /// which are also those of "Build on one ground".
+    fn arranged_stands(&self) -> Vec<Stand> {
+        let own = &self.arrange;
+        let all: Vec<Stand> = own.rows.borrow().iter().map(Row::stand).collect();
+        if own.is_free.get() {
+            return all;
+        }
+        let Some(shelf) = self.shelf() else { return all };
+        let Ok((_, placement)) = shelf.standing() else {
+            return all.iter().map(Stand::snapped).collect();
+        };
+        let now = own.applied.borrow();
+        let its: Vec<Option<Piece>> = now.iter().map(|own| self.piece_of(own)).collect();
+        let its: Vec<_> = now.iter().zip(its.iter().map(Option::as_ref)).collect();
+        let off = scene::offset(&its, placement);
+        let put = |own: &Stand| match self.piece_of(own) {
+            Some(piece) => own.snapped_on(&piece, placement, off),
+            None => own.snapped(),
+        };
+        all.iter().map(put).collect()
+    }
+
     /// The scene was changed elsewhere, or not at all.
     pub(super) fn arranges_anew(&self) {
         let (own, stands) = (&self.arrange, self.stands());
@@ -281,7 +318,7 @@ impl State {
         let own = &self.arrange;
         own.waits.set(false);
         unsafe { KillTimer(own.window.get(), PAUSE) };
-        let stands = own.stands();
+        let stands = self.arranged_stands();
         if stands == *own.applied.borrow() {
             return;
         }
@@ -349,31 +386,30 @@ impl State {
                 let is_part = |own: &&Part| own.does == Some(Does::Arrange(act));
                 let place = own.parts.borrow().iter().find(is_part).map(|own| own.place);
                 let Some(place) = place else { return };
-                let turn = own.rows.borrow().get(row).map_or(0.0, |own| own.stand.turn);
-                let line = |(number, &one): (usize, &f64)| {
-                    Line::choice(
-                        format!("{one}"),
-                        one == turn,
-                        Does::Arrange(Act::Turn(row, number)),
-                    )
+                let Some(stand) = own.rows.borrow().get(row).map(Row::stand) else { return };
+                let line = |one: f64| {
+                    let eighths = (one / EIGHTH) as usize;
+                    let does = Does::Arrange(Act::Turn(row, eighths));
+                    Line::choice(format!("{one}"), one == stand.turn, does)
                 };
-                let lines: Vec<Line> = TURNS.iter().enumerate().map(line).collect();
+                let turns = self.piece_of(&stand).map_or(TURNS.to_vec(), |own| scene::turns(&own));
+                let lines: Vec<Line> = turns.into_iter().map(line).collect();
                 let mut at = Point { x: place.left, y: place.bottom };
                 unsafe { ClientToScreen(own.window.get(), &mut at) };
                 let above = at.y - (place.bottom - place.top);
                 let least = place.right - place.left;
                 self.asks_at(&lines, Under { x: at.x, y: at.y, above, least });
             }
-            Act::Turn(row, number) => {
+            Act::Turn(row, eighths) => {
                 if let Some(row) = own.rows.borrow_mut().get_mut(row) {
-                    row.stand.turn = TURNS[number];
+                    row.stand.turn = eighths as f64 * EIGHTH;
                 }
                 self.changes_arrange();
                 self.lays_arrange();
             }
             Act::Step(row, axis, is_on) => {
                 if let Some(row) = own.rows.borrow_mut().get_mut(row) {
-                    let now = row.stand(false);
+                    let now = row.stand();
                     let now = [now.x, now.z][axis] + if is_on { SNAP } else { -SNAP };
                     row.texts[axis] = metres(now.clamp(-FURTHEST, FURTHEST));
                 }
@@ -381,7 +417,7 @@ impl State {
                 self.lays_arrange();
             }
             Act::LineUp => {
-                let mut stands = own.stands();
+                let mut stands = self.arranged_stands();
                 stands.sort_by(|one, other| one.x.total_cmp(&other.x));
                 let row = scene::lined_up(&stands, &self.extents(&stands));
                 own.rows.replace(row.into_iter().map(Row::new).collect());
@@ -711,9 +747,8 @@ mod tests {
         let mut row = Row::new(Stand { cfg: "a".into(), x: 2.25, z: -0.0001, turn: 90.0 });
         assert_eq!(row.texts, ["2.25", "0"]);
         row.texts = ["x".into(), "3.6".into()];
-        assert_eq!((row.stand(false).x, row.stand(false).z), (2.25, 3.6));
-        assert_eq!((row.stand(true).x, row.stand(true).z), (2.0, 4.0));
+        assert_eq!((row.stand().x, row.stand().z), (2.25, 3.6));
         row.texts = ["-7,5".into(), "1,2,3".into()];
-        assert_eq!((row.stand(false).x, row.stand(false).z), (-7.5, -0.0001));
+        assert_eq!((row.stand().x, row.stand().z), (-7.5, -0.0001));
     }
 }

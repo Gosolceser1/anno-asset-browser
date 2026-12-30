@@ -30,7 +30,6 @@ const DEEPEST: f64 = 0.25;
 const HEAVY: f64 = 20.0;
 const LIGHT: f64 = 0.1;
 
-#[expect(dead_code, reason = "called by picture/thread.rs with window's next commit")]
 /// The dust that is still in the air when the scene becomes another one.
 pub struct InTheAir {
     dust: Vec<SiteDust>,
@@ -86,7 +85,6 @@ impl Scene {
     }
 
     /// The dust of these goes on in the next scene.
-    #[expect(dead_code, reason = "called by picture/thread.rs with window's next commit")]
     pub fn leaves_dust(&mut self) -> InTheAir {
         let left = self.last.unwrap_or(0.0);
         let hands = self.put.iter_mut().chain(self.held.iter_mut());
@@ -97,7 +95,6 @@ impl Scene {
     }
 
     /// That of the scene before, before the first step of this one.
-    #[expect(dead_code, reason = "called by picture/thread.rs with window's next commit")]
     pub fn takes_dust(&mut self, own: InTheAir) {
         let shift = -own.left - own.at.elapsed().as_secs_f64();
         let Some(to) = &mut self.particles else { return };

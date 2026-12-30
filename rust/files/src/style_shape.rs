@@ -16,6 +16,7 @@ use crate::material::Material;
 use crate::parts::{Around, Kind, Wish, whole};
 use crate::rdm::{self, Model};
 use crate::sequence::Play;
+use crate::style_kept::keeps;
 use crate::style_looks::Paint;
 use crate::style_work::{Failed, each};
 
@@ -29,25 +30,32 @@ const SLOPES: [f64; 2] = [10.0, 70.0];
 /// Only what lies higher than this part of the height is taken for a roof. Our own choice.
 const LOW: f64 = 0.25;
 
-/// What is measured, and what to do with too little and with too much of it.
+/// What is less or more than usual by less than this factor does not stand out. Our own choice, by the
+/// games' own buildings (`the_games_own_are_judged`).
+pub const CLEAR: f64 = 2.5;
+/// The same of the pixels on a tile: half a size of the picture too small, and two too large.
+pub const SHARP: [f64; 2] = [1.5, 4.0];
+/// A picture that covers less of the surface than this is hardly seen: a rope, a glass, the bark of a
+/// bush. It is told and not blamed, and says nothing of how sharp the game's are. Our own choice.
+pub const SEEN: f64 = 0.02;
+/// A picture with fewer pixels on a tile than this gives only its colour. Our own choice.
+pub const PLAIN: f64 = 8.0;
+
+/// The place of the reach in `MEASURES`, and how many tiles of it do no harm: a street is one tile wide.
+/// Our own choice.
+pub const REACH: (usize, f64) = (4, 1.0);
+
+/// What is measured, and what to do with too little and with too much of it; "": that does no harm.
 pub const MEASURES: [(&str, [&str; 2]); 6] = [
     (
         "triangles for each tile of ground",
         ["It has less detail than the game's: add some", "Use fewer triangles, or simpler props"],
     ),
-    (
-        "separate draws for each tile of ground",
-        ["No harm: it is drawn quickly", "Join meshes with the same material"],
-    ),
-    (
-        "megabytes of pictures",
-        ["No harm: it takes little memory", "Use smaller pictures, or the game's own"],
-    ),
-    ("height in tiles", ["Make it higher", "Make it lower"]),
-    (
-        "reach beyond its ground in tiles",
-        ["No harm: it keeps to its ground", "Pull it in, or give it more ground in its .ifo"],
-    ),
+    ("separate draws for each tile of ground", ["", "Join meshes with the same material"]),
+    ("megabytes of pictures", ["", "Use smaller pictures, or the game's own"]),
+    // Fields and pits are lower than any house.
+    ("height in tiles", ["", "Make it lower"]),
+    ("reach beyond its ground in tiles", ["", "Pull it in, or give it more ground in its .ifo"]),
     ("slope of its roofs in degrees", ["Make the roofs steeper", "Make the roofs flatter"]),
 ];
 
@@ -57,9 +65,12 @@ pub struct Shape {
     pub own: [Option<f64>; 6],
     /// The pixels along a tile of surface for each picture of colours.
     pub pixels: BTreeMap<String, f64>,
+    /// The part of its whole surface that each picture of colours covers.
+    pub shares: BTreeMap<String, f64>,
     /// The materials of all that stands on it, also of the props in a .prp.
     paints: BTreeSet<Paint>,
 }
+keeps!(Shape { own, pixels, shares, paints });
 
 /// Where a number lies among those of the game.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -87,10 +98,14 @@ impl Among {
         })
     }
 
-    /// Some(false): it is less than usual; Some(true): more.
-    pub fn is_more(&self) -> Option<bool> {
+    /// Some(false): it is less than usual by more than the first factor; Some(true): more, by more
+    /// than the second.
+    pub fn is_more(&self, [below, above]: [f64; 2]) -> Option<bool> {
         let [least, _, most] = self.usual;
-        if self.own < least { Some(false) } else { (self.own > most).then_some(true) }
+        if self.own * below < least {
+            return Some(false);
+        }
+        (self.own > most * above).then_some(true)
     }
 }
 
@@ -131,6 +146,10 @@ struct Sums {
     slopes: Vec<[f64; 3]>,
     /// Of each picture: the area that it covers in tiles, and in parts of itself.
     covered: HashMap<String, [f64; 2]>,
+    /// The area of each picture, also of those that the mesh does not lay.
+    areas: HashMap<String, f64>,
+    /// That of all.
+    area: f64,
 }
 
 impl Sums {
@@ -148,9 +167,9 @@ impl Sums {
             self.draws += mesh.groups.len();
             for group in &mesh.groups {
                 // One that lies in the directions of the world is not laid by the mesh.
-                let picture = materials
-                    .get(group.material as usize)
-                    .filter(|own| own.layers.world_tiling.is_none());
+                let material = materials.get(group.material as usize);
+                let area_before = self.area;
+                let picture = material.filter(|own| own.layers.world_tiling.is_none());
                 let picture = picture.and_then(|own| own.diffuse.as_deref());
                 let first = group.first as usize;
                 let own = mesh.indices.get(first..first + group.count as usize).unwrap_or(&[]);
@@ -170,6 +189,7 @@ impl Sums {
                     if area <= 0.0 {
                         continue;
                     }
+                    self.area += area;
                     // Which way a face looks is said by its corners: faces from below are no roof.
                     let looks = |own: usize| {
                         mesh.normals.get(own).map(|own| moved(&matrix, own.map(f64::from), 0.0)[1])
@@ -185,6 +205,9 @@ impl Sums {
                         covered[0] += area;
                         covered[1] += own.abs() / 2.0;
                     }
+                }
+                if let Some(own) = material.and_then(|own| own.diffuse.as_ref()) {
+                    *self.areas.entry(own.clone()).or_default() += self.area - area_before;
                 }
                 if let Some(picture) = picture {
                     let own = self.covered.entry(picture.into()).or_default();
@@ -254,6 +277,9 @@ impl Shape {
                 slope,
             ],
             pixels: pixels.collect(),
+            shares: (sums.areas.into_iter())
+                .map(|(name, own)| (name, own / sums.area.max(f64::MIN_POSITIVE)))
+                .collect(),
             paints: found
                 .all
                 .iter()
@@ -263,15 +289,31 @@ impl Shape {
     }
 }
 
-/// The shapes that were measured, each once.
-#[derive(Default)]
-pub struct Shapes {
+/// The shapes of a game that were measured, each once.
+pub struct Shapes<'a> {
+    game: &'a Game,
     known: HashMap<String, Option<Shape>>,
     pub(crate) failed: Failed,
 }
 
-impl Shapes {
-    fn reads(&mut self, all: &[String], game: &Game) {
+impl<'a> Shapes<'a> {
+    /// *kept*: what was measured of the same game before.
+    pub(crate) fn new(game: &'a Game, kept: Vec<(String, Shape)>) -> Self {
+        let known = kept.into_iter().map(|(name, own)| (name, Some(own))).collect();
+        Self { game, known, failed: Failed::new() }
+    }
+
+    pub(crate) fn count(&self) -> usize {
+        self.known.values().flatten().count()
+    }
+
+    pub(crate) fn kept(&self) -> Vec<(String, Shape)> {
+        let all = self.known.iter();
+        all.filter_map(|(name, own)| Some((name.clone(), own.clone()?))).collect()
+    }
+
+    fn reads(&mut self, all: &[String]) {
+        let game = self.game;
         let left: BTreeSet<&String> =
             all.iter().filter(|own| !self.known.contains_key(*own)).collect();
         // Each holds the meshes of a whole building.
@@ -280,31 +322,50 @@ impl Shapes {
     }
 
     /// The materials of these objects, as `Sheets::paints`; nothing for what takes no ground.
-    pub fn paints(&mut self, all: &[String], is_mods: bool, game: &Game) -> BTreeSet<Paint> {
-        self.reads(all, game);
+    pub fn paints(&mut self, all: &[String], only_mods: bool) -> BTreeSet<Paint> {
+        self.reads(all);
+        let game = self.game;
         let all = all.iter().filter_map(|own| self.known.get(own)?.as_ref());
         let all = all.flat_map(|own| &own.paints);
-        all.filter(|own| game.is_modded(&own.diffuse) == is_mods).cloned().collect()
+        all.filter(|own| !only_mods || game.is_modded(&own.diffuse)).cloned().collect()
+    }
+
+    /// What part of its surface each picture of that object covers. None: it takes no ground.
+    pub fn shares(&mut self, cfg: &str) -> Option<BTreeMap<String, f64>> {
+        self.reads(&[cfg.to_owned()]);
+        Some(self.known.get(cfg)?.as_ref()?.shares.clone())
     }
 
     /// The object *cfg* beside the *buildings* of the game. None: it takes no ground.
-    pub fn judged(&mut self, cfg: &str, buildings: &[String], game: &Game) -> Option<Shaped> {
-        self.reads(&[cfg.to_owned()], game);
+    /// *kin*: those that it is compared with. A wall is with walls: only pictures that cover `SEEN`.
+    /// *only*: these pictures of it.
+    pub fn judged(
+        &mut self,
+        cfg: &str,
+        (kin, only): (&[String], &BTreeSet<String>),
+        games: &mut Shapes,
+    ) -> Option<Shaped> {
+        self.reads(&[cfg.to_owned()]);
         let own = self.known.get(cfg)?.clone()?;
-        self.reads(buildings, game);
-        let others: Vec<&Shape> =
-            buildings.iter().filter_map(|own| self.known.get(own)?.as_ref()).collect();
+        games.reads(kin);
+        let kin: Vec<&Shape> =
+            kin.iter().filter_map(|own| games.known.get(own)?.as_ref()).collect();
         let measures = own.own.iter().enumerate().filter_map(|(at, own)| {
-            let all = others.iter().filter_map(|own| own.own[at]).collect();
+            let all = kin.iter().filter_map(|own| own.own[at]).collect();
             Some((at, Among::new((*own)?, all)?))
         });
         // A picture that many buildings share counts once, as it lies on the first.
         let mut pixels: BTreeMap<&String, f64> = BTreeMap::new();
-        for (name, one) in others.iter().flat_map(|own| &own.pixels) {
-            pixels.entry(name).or_insert(*one);
+        for shape in &kin {
+            let is_seen = |name: &String| shape.shares.get(name).is_some_and(|own| *own >= SEEN);
+            for (name, one) in shape.pixels.iter().filter(|one| is_seen(one.0)) {
+                if !own.pixels.contains_key(name) {
+                    pixels.entry(name).or_insert(*one);
+                }
+            }
         }
         let all: Vec<f64> = pixels.into_values().collect();
-        let its = own.pixels.iter().filter(|own| game.is_modded(own.0));
+        let its = own.pixels.iter().filter(|own| only.contains(own.0));
         let its =
             its.filter_map(|(name, one)| Some((name.clone(), Among::new(*one, all.clone())?)));
         Some(Shaped { measures: measures.collect(), pixels: its.collect() })
@@ -351,7 +412,12 @@ mod tests {
         let of = |own| Among::new(own, all.clone()).unwrap();
         assert_eq!(of(50.0).usual, [5.0, 50.0, 94.0]);
         assert_eq!(
-            [4.0, 5.0, 94.0, 95.0].map(|own| of(own).is_more()),
+            [4.0, 5.0, 94.0, 95.0].map(|own| of(own).is_more([1.0; 2])),
+            [Some(false), None, None, Some(true)]
+        );
+        // Five is the least of what is usual, 94 the most.
+        assert_eq!(
+            [3.9, 4.0, 188.0, 189.0].map(|own| of(own).is_more([1.25, 2.0])),
             [Some(false), None, None, Some(true)]
         );
         assert_eq!((of(95.0).less, of(95.0).more), (95, 4));

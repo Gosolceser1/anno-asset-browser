@@ -954,6 +954,13 @@ pastures (`Blocking/GroundPolygonAsset`, 8 `PolygonObject`). It works on the gri
 
 **OPEN:** Bytes +0x4b, +0x59 of the folder's record: UNKNOWN (+0x59 fills a second list at +0x98 with tile, turn and variant).
 
+
+> **[Job 214 / 214A, 2026-12-30: re-read below `0x1478ed000` in today's exe; full answer "Job 214" at the end of this file.]**
+> - **confirmed 2026-12-30:** table `0x1455969c0` 18 rows × 32 B, shape parser bits, single `list[hash(grid x,z) % count]`, whole worth `(2w−1)d−w`, variant `1/k ≥ (hash(island x,z)%1000)/1000`, turn `(hash(x+1,z)%1000)/1000`, square/non-square quarters, single turn `(row.turn−file.turn)%360/90`, hash constants/4 rounds, slanted mapping/room/place/clear, fence name letter rule and `+0x4b` corner flag, run longest + `1/k ≥ (hash&0xffff)/65535`, list-5 post index formula (new).
+> - **WRONG/refine:** `0x14b000250` (fence entry), `0x14b019130` (triangle picker) and `0x1482ef4b0` (file sort) are **above `0x1478ed000`** today → UNKNOWN/lead only; only callers/flag gate `0x142640892` and helpers below boundary confirmed. `hash % count` is for all lists whose index `dl != 4` (`0x142641f9f`), not only 0..3 (list 4 uses the `1/k` rule). `0x1426422e0` list-5/corner branch selects uniformly by hash fraction step `min(0.9999, hash16/65535)`; none shipped field fence has a `c` file. No selection gap in full rectangle; crop meshes dense full-cell, dark strips are ground decal/shadow, not uncovered tiles.
+
+> **[Job 214B, 2026-12-30 shipped data]:** confirmed 33 `ModulePolygonField` assets, 45 ModuleOwner buildings (34 PlantFarm + 11 AnimalFarm), 10 dry twins; 27 field folders (24 straight + 3 diagonal) with 660 piece cfgs, all Conditions 0, no `.fc`; 9 fields + 5 pasture PolygonObject Fence + 3 quay = **17** `FencePath` assets; the 5 pasture Fence objects are referenced by **11** pasture modules (not 8); 7 `IsDirected=1` assets (5 field modules + 2 HoF ornaments) point at 5 unique `PathDiagonal` folders, and the 2 dry twins of directed modules have empty `PathDiagonal`/`IsDirected=0`.
+> - **corrected:** "44 field modules with a limit" = 44 distinct PlantFarm module GUIDs (33 `ModulePolygonField` + 10 dry twins + Blue Lotus `ModuleField 152108`); 43 assets have `Polygon/Path`; 32 of 34 PlantFarm owners have explicit Main limit, `31750`/`31764` none (unlimited). No field folder is border-only; 6 straight folders (cypress, 3 grapes, 2 hemp; 8 crop owners) lack triangle pieces, 2 grape diagonal folders have 01x01+border only. Dry ground texture `dry_field_ground_diff` (cracked mud/dry-grass bands) belongs only to the 10 dry twins; no gap/furrow piece exists in any crop folder (alpha-cutout cards + mottled-soil decal).
 ## The build mode (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`slots`/`text` + shipped `assets.xml`; list by `window`, job W34)
 
 **What this is.** The numbered list of everything between the click in the build menu and the building that stands, from the root down, with
@@ -1019,8 +1026,8 @@ lets pass is taken. In a pulled row the radius is 0 (`0x143502fe2`). *Used for:*
 | 17 | Drawn fields: mode 6, taken by `CBuildModePolygon::AcceptPolygon 0x14350d070` | its pieces: job 142, checks; how one is drawn: `window`, 2026-12-29, below the table | `app/fields.rs` lays the pieces, `desk/field.rs` draws one | the slanted one, filling a gap by a click, the ground |
 | 18 | Modules: number and radius | job 104, 138, checks | `plot.rs`, `files/modules.rs`, `files/plot.rs` | the limit of 0: waits for the user's word |
 | 19 | The reach shown round it, and which buildings light up | the setting `MaxHarbourAreaRenderCount`: today; **no job for Anno 117** (170 is Anno 1800 only) | `files/work_area.rs` for a building that is shown | all else |
-| 20 | Copy: tool 7, `CPipetteInfo::PlaceObjectsFinal` in `0x14351e8a0` | names today; rule: **open, job 171** **[Job 171, confirmed 2026-12-29: 0x14350be10 -> 0x143501570(...,1) -> 0x14351e8a0 CPipetteInfo final; starts target mode 14 on success (0x14350bf4b) or stops (0x142d1e0c0); see "Job 171".]** | *Add to scene* of the same file | all |
-| 21 | Move: tool 14; many at once: `MultiMove` in asset 142880 | names today; rule: job 171 **[Job 171, confirmed 2026-12-29: MultiMove Enable 1, DestroyInvalidMoves 1, MaxRectSize 80 (reader 0x142a83890); Move tool 14; see "Job 171".]** | *Arrange…* and pulling in the picture: **ours** | the game's way |
+| 20 | Copy: tool 7, `CPipetteInfo::PlaceObjectsFinal` in `0x14351e8a0` | names today; rule: **open, job 171** **[Job 171, confirmed 2026-12-29: 0x14350be10 -> 0x143501570(...,1) -> 0x14351e8a0 CPipetteInfo final; starts target mode 14 on success (0x14350bf4b) or stops (0x142d1e0c0); see "Job 171".]** **One building, confirmed 2026-12-30 (`window`):** `0x142fd5010` begins the build mode with the same asset and hands over the look (`i[obj+0x90]`, `0x142fd579f`, to `i[manager+0x98]` at `0x142fd5d79`) and the direction (`f[obj+0xa8]` as eighths, `0x142fd578e`, to `+0x95`). Left out: a building whose block names another asset at `+0x2c` is copied as that one (`0x142fd576c`; the tag was not looked up) | `desk/town.rs` `takes_up` (key C) | with its modules |
+| 21 | Move: tool 14; many at once: `MultiMove` in asset 142880 | names today; rule: job 171 **[Job 171, confirmed 2026-12-29: MultiMove Enable 1, DestroyInvalidMoves 1, MaxRectSize 80 (reader 0x142a83890); Move tool 14; see "Job 171".]** **Confirmed 2026-12-30 (`window`):** `0x143518d60` records place, direction (`0x143519087`) and look (`0x143519059`) of each; after the click the build mode ends and tool 14 begins anew or stops: the hand is empty (`0x14350bf38`..`0x14350bf55`). **UNKNOWN:** whether the moved one stands in its own way (the list of blockers comes with the question at `+0x40`, read at `0x14352b575`; who fills it was not read), and who ends the old object | `desk/town.rs` `lays`, `drops` (key M); its old place counts as free | its own way; many at once |
 | 22 | Upgrade and downgrade: tools 16 and 15, `CTargetModeUpgrade::ApplyUpgradeRect 0x14369fc00` | names today; rule: job 171 | nothing | all |
 | 23 | Demolish: tool 10, `CTargetModeDemolish::ApplyDestructionRect 0x142fde810` | names today; rule: job 171 | *Remove* in *Arrange…*, right-click in `plot.rs`: **ours** | the game's way |
 | 24 | Blueprints that stay (`ToggleBlueprintMode`, `IsInBlueprintMode`, in `0x144316bf0`) | state word: job 111, checks; switch: name today | Show menu, *Blueprints of the game* | a switch while building |
@@ -1576,6 +1583,8 @@ Driven by the building's FreeAreaProductivity runtime object (vtable `0x14572d3f
 - Writer that changes `+0x94` from constructor value 3 and writer of `+0x40` besides constructor; exact real tick cadence of `0x1433c5b50`/`0x14372a160`; feedback worker queue details `0x143d5f310`.
 - Stump hash/yaw formula peripheral details and feedback sound 9899004 wiring not decoded to end.
 
+>
+> **Job 212 / 212A, 2026-12-30:** writer of `area+0x94` (constructor value 3) is **`0x14372bb70`**: sets `+0x94=3` (`0x14372bb9d c7 81 94 00 00 00 03 00 00 00`) then writes WoodworkerType from the feedback class map (`0x14372bca1 89 8f 94 00 00 00`); buildings outside the nine keep 3. Cap `area+0x40` = **20** (`0x1433c5a54`). `Factory7::OnProductionStart` raises bit2 `0x14371fe87 80 48 1C 02`; component tick `0x1433c5b50` consumes it; see "Job 212" in `docs/shared/fixes/animation-and-feedback.md`.
 ### Leads confirmed / WRONG (2026-12-29, installed Anno117.exe)
 - **Confirmed** from job 103/120 notes: `0x142ccba20` formula & Forest `Trees[1]` read (`0x142ccbae0`), `0x142ccb050` mode1 `now-D/5-100`, `0x142ccbfc0` stump 99373 + start=now, fallback 10000/0.15, template Tree GrowTime 1800000, StartScale 0.15.
 - **WRONG / corrected:** job 103's "UNKNOWN per-frame function that advances the scale of every growing tree (`0x14d4cbaa0`/`0x142d6e050`)": `0x142ccc6f0`→`0x14d4cbaa0` is RegrowManager slot-51 update, but `0x142d6e050` does **not** advance scale each tick — only stump→tree at `start+D/5` (scale `m`) and node free at `start+D`; formula is in `0x142ccba20` (spawn while growing) and `0x142ccce90` (restore).
@@ -1884,6 +1893,8 @@ Read by `checks` in today's `Anno117.exe` (`short`, `code`, `callers`). Built fr
 NOT checked: no picture, and no slantwise field of a shipped city was looked at.
 
 
+
+> **[Job 214B, 2026-12-30 shipped data]:** confirmed shipped counts cited here/Job 141/147: 33 `ModulePolygonField`, 45 ModuleOwner buildings (34 PlantFarm, 11 AnimalFarm), 9 crop fields with `FencePath`, all `VariationControl ByPlayer`, template 180 with 21 assets overriding 90, no `BuildModeStartVariation`, all 660 field cfgs Conditions 0 and no `.fc`, no field folder with a `c` piece. **Corrected:** "44 field modules" = 44 distinct PlantFarm module GUIDs (33 polygon + 10 dry twins + Blue Lotus 152108), 32/34 owners explicit Main limit (`31750`/`31764` none); "PathDiagonal: 7 assets" = 7 `IsDirected=1` assets pointing at 5 unique diagonal folders (2 dry twins reset to straight); **17** `FencePath` assets in all = 9 field modules + 5 pasture Fence PolygonObjects (used as GroundPolygonAsset by 11 pasture modules) + 3 quay wall polygon assets; field fence folders only `s001–s004` / `d001/d002/d004`, no corner `c` (corners only in quay folders). See "Job 214" at the end of `ANNO117-OBJECT-CONDITION-BITS.md`.
 ## The looks of all modules (Anno 117, 2026-12-29, shipped assets, templates and `properties.xml`, read by `anno_files::modules`; job W31)
 
 The buildings of Anno 117 have 59 modules: 43 fields with a drawn border, which name a folder of 13 to 28 pieces and no list of looks;
@@ -1957,7 +1968,7 @@ The cart stops on the **last point of its route** = the target cell centre: `Arr
 5. **Path polyline, cache, arrival.**
    `0x143271880` (1627 B): for each found target entry whose grid byte has bit 0x20 and state&3==2, sets `f[+0x24] = float(cost&0xffffff) * 0.015625` (`0x143271c0a 41 8b 04 d0 25 ff ff ff 00 ...`, 0.015625 @`0x146323828`), pushes first point `(float(cell_x)+0.5, float(cell_z)+0.5)` (`0x143271c31 c5 fa 2a c3 c5 fa 58 d6 c5 fa 11 95 28 01 00 00 c5 f0 57 c9 c5 f2 2a c9 c5 f2 58 c6 c5 fa 11 85 2c 01 00 00`, 0.5 @`0x146323af0`), then walks predecessor cells by direction `(byte>>2)&7` adding cell centres of corners only (same direction overwrites last point); >50000 steps (`0x143271dac 81 ff 50 c3 00 00`) clears the vector as no path (`0x143271db8 4b 8b 44 2c 68 48 8b 08 48 3b 48 08 74 04 48 89 48 08`). Cache vector order is `[targetCentre, …, startCentre]`.
    Callback `0x142c68130` copies the path into the cache entry (`0x1403f5bb0`, move of vector/refcount); later `0x14d285a20` / `0x14d284540` hands it to the cart. `PrepareLeaveWaypoint 0x143b31520` reverses the points into `+0x48` (`0x143b31720 49 8b 07 c4 c1 7a 10 44 00 fc 48 8b 4e 48 41 8b 44 00 f8 89 04 0a c5 fa 11 44 0a 04 41 ff`, pointer moves down from end) and stores cache entry `+0x14` into `f[+0x60]` (`0x143b31759 c5 fa 10 44 24 7c c5 fa 11 46 60`). So travel order = `[startCentre, …, targetCentre]`.
-   `**[Job 204, NOT re-read today: address above 0x1478ed000; job 145 lead only; see "Job 204".]** `ArriveAtNextWaypoint 0x1509f03d0` (547 B; verified today): sets waypoint building ref into `+0x80/+0x88` (`0x1509f057f 48 89 86 88 00 00 00 48 8b 03 48 89 86 80 00 00 00`), and `d[+0x98] = last 8 bytes of +0x48` (`0x1509f05cc c5 fb 11 86 98 00 00 00`) = **target cell centre**. It then calls `CPropertyLogisticNode::OnReceiveTransporter 0x143754ac0` (called from `0x14e429450` at `0x14e429652`), which registers arrival on the target's LogisticNode and queues a wait timer via vtable slot 5 (`0x143b33c00` → obfuscated `0x150a1f8c0`, writes `+0xa8`/`+0xb0`).
+   `**[Job 204, NOT re-read today: address above 0x1478ed000; job 145 lead only; see "Job 204".]** `ArriveAtNextWaypoint 0x1509f03d0` (547 B; verified today) **[Job 219B, confirmed 2026-12-30: still above `0x1478ed000`, not re-read today]**: sets waypoint building ref into `+0x80/+0x88` (`0x1509f057f 48 89 86 88 00 00 00 48 8b 03 48 89 86 80 00 00 00`), and `d[+0x98] = last 8 bytes of +0x48` (`0x1509f05cc c5 fb 11 86 98 00 00 00`) = **target cell centre**. It then calls `CPropertyLogisticNode::OnReceiveTransporter 0x143754ac0` (called from `0x14e429450` at `0x14e429652`), which registers arrival on the target's LogisticNode and queues a wait timer via vtable slot 5 (`0x143b33c00` → obfuscated `0x150a1f8c0`, writes `+0xa8`/`+0xb0`).
 6. **Door/source point and the only door↔path rule.**
    Owner spawn `0x143b30ac0` (1195 B, confirmed today): TileConnector branch `x'=ox+0.66·(fx+0.5−ox)`, `z'=oz+0.66·(fy+0.5−oz)` (`0x143b30ec3 c5 ea 5c c6 c5 fa 59 05 9d 2c 7f 02 c5 fa 58 ce c5 da 5c d7 c5 ea 59 05 8d 2c 7f 02 c4 c1 7a 11 0e ...`, 0.66 @`0x146323b6c`, 0.5 @`0x146323af0`); else `"transporter_spawn"` dummy lookup (`0x143b30dc1 48 8d 05 00 e1 c3 01`, len `0x11` at `0x143b30dd2 48 c7 44 24 48 11 00 00 00`, call `0x143387850` at `0x143b30df7 e8 54 6a 85 ff`, x,z from `out+0/+8` at `0x143b30f3c`); else component 403 (`0x143b30e86 ba 93 01 00 00`); else object origin. `0x1509eefc0` stores it into `+0x98` (`0x1509ef042 c5 fb 11 87 98 00 00 00`); `0x150a11c80` does the same at rest.
    In `PrepareLeaveWaypoint`: after filling `+0x48`, it tests the current `+0x98` (x) / `+0x9c` (z) against the first path point (`0x143b3176c..`): `vsubss` x/z diffs, `vandps` abs, `vmulss`/sum, `vcomiss xmm0, [0x146324270]` (5.0f = bytes `00 00 a0 40`), `jbe +0x30` skip. If `> 5`: `0x143b32ca0` (`0x143b317b0 e8 eb 14 00 00`; if `b[+0xe0]==0` calls `0x150a18330` then sets `b[+0xe0]=1`), copies first point into `+0x98` (`0x143b317bf 48 8d 8e 98 00 00 00 e8 ec 7e 21 ff` → `0x142d496b0`), clears `b[+0xe0]` and calls `0x150a14f90` at `0x143b317d7` (`e8 94 10 00 00`), which rebuilds the move order via `0x143b32e90` at `0x150a15122` (`e8 69 dd 11 f3`) with the path `+0x48` and speed `f[+0x60]`. `0x143b32e90` reads owner dummy yaw (`0x143b3342c`) and creates/updates the feedback unit (`0x1510e0e00` at `0x143b334a1`, stored `+0xd8` at `0x143b334a6`; or `0x143d6eb70` at `0x143b33599`). If `≤ 5`, no snap and `0x150a14f90` is not called here.
@@ -2265,6 +2276,14 @@ Definitions:
 - **Spawner `0x143c2d470`:** iterates configs; if `(b[cfg+0xa4] & 1)==0` rolls `CreateChance` with `0x14863d240(rng)`; count = dummies of named DummyRoot group when `MultiplyActorByDummyCount` non-empty (host slot vt26/`0x14f252330`), else uniform `[ActorCount, MaxActorCount]` via `0x142263280`; per-actor chance filter when `(b[cfg+0xa4] & 5)==0`; creates tracker/actor via host `0x145779b30` slot 6 `0x143c2de50` DefaultState, slot 7 `0x143c2d040` actor factory, slot 8 `0x143c2e4c0` dummy-group name `"%s_%d"`. Bytes verified: `0x143c2d586` call, `0x143c2d6aa`, `0x143c2d6be`.
 - **Trigger chain:** component 399 (FeedbackController) tick `0x1437238a0` calls spawner at `0x143723998` if host `q[ctrl+0x30]==0`, definition at object info +0x250, camera gate `0x143724240`; host create `0x143724630` calls spawner at `0x143724786` after building host `0x145779b30`; restart `0x143725800` calls spawner at `0x143725892`. Owner building apply `0x143726370` propagates the working bit to module controllers: `ModuleOwner` 346 loop over modules (skip own Factory7 854, skip module without Mesh 403); if module has component 399 → `0x143725930(moduleCtrl, ownerWorking)` at `0x143726561`; else Mesh-only module copies the owner packed sequence via `0x14375e900` at `0x143726588`; work-area loop `0x1437265a4..`.
 - **Shipped pasture `.fc` examples:** `pasture_wool_module_01.fc`: DummyRoot groups `idle_sheep_01=7`, `walking_sheep_01=7`, `walking_sheep_02=5`, `idle_unit_01=2`; 4 configs: cfg0 Multiply `idle_sheep_01` (7 sheep, chance 100, loops k0→0/k1→0); cfg1 `walking_sheep_01_0` (1, 100, WalkSequence 100694785 speed 0.5); cfg2 `walking_sheep_02_0` (1, 100, walk speed 0.4); cfg3 `idle_unit_01_0` (1, chance 70). `module_02`: groups `idle_sheep_01=5`, `walking_sheep_01=6`, `walking_sheep_02=5`, `talking_unit_01=2`, `working_unit_01=2` (5 configs; cfg3/4 Multiply talking/startGroup working, chance 30/100). `module_03`: `idle_sheep_01=7`, `walking_sheep_01=5`, `walking_sheep_02=6`, `idle_unit_01=1` (4 configs). Main `pasture_wool.fc`: 9 configs all loops only k1→0 (`static_worker_01`, sitting, walking_unit, idle_sheep_01, walking_sheep_01/02, talking_worker_barrier_01/02, static_play_10 chance 50; dummies static_worker_01=2, talking_worker_barrier_01=2, _02=4, walking_unit_01=12, idle_sheep_01=5 etc). So 117 pasture animals stay on the module tile at dummy points and walk between them (`WalkSequence 100694785`, speed factor 0.4–0.5), work/rest both map to the same definition; no farm↔pasture travel. 11 AnimalFarm buildings exist in 117 (e.g. 2786 `Production Pasture Roman Sheep` with `ModuleField` modules 2787/2788/2789 using `pasture_wool_module_01..03.cfg` + `.fc`; also Celtic Aurochs, Egyptian Camels, Greco-Roman Sheep/Cows/Horses).
+>
+> **[Job 216 / 216B, 2026-12-30: re-read in today's `Anno117.exe` below `0x1478ed000` and shipped `.fc`s; full answer "Job 216" at the end of `docs/shared/fixes/animation-and-feedback.md`.]**
+> - **confirmed:** reader `0x14456edb0`, spawner `0x143c2d470`, host vtable `0x145779b30`, FeedbackController 399 (`0x1437238a0`/`0x143724630`/`0x143725800`), owner propagation `0x143726370`, runtime `0x144576c00`; animals stay on module dummies.
+> - **WRONG/corrected:** `MultiplyActorByDummyCount` is at **`cfg+0x70` as a std::string object** (size `+0x80`, cap `+0x88`), not a field at `+0x80`; `ActorCount +0x94`, `MaxActorCount +0x98` (clamped at `0x14456f4de`), `CreateChance +0x9c`, `BoneLink +0x50`, `RenderFlags +0xa0`, flags `+0xa4`. **`pasture_wool_module_01.fc` groups 7/7/5 + `idle_unit_01` are Roman/Egyptian, not Celtic** (Celtic has 9 idle sheep, 2 walkers, 3 animal configs, no human configs); shipped counts vary per culture (sheep 9/7/9 Roman+Egyptian vs 11/11/13 Celtic, horses 8/10/9, pigs 11, camels 7/7/5 at 66/70%, Sanga 8/7/10 at 80%, aurochs 13/8/10).
+> - **WRONG:** "WalkSequence 100694785 speed 0.4–0.5" only covers part: factors sheep 0.5, horses 0.22, Roman-Celtic pigs 0.22, Roman pigs 0.4, camels 0.2, Sanga 0.22, aurochs 0.22; actual speed = factor × asset `Movement/BaseSpeed` (sheep/boar 0.2, others default 1) → sheep 0.10, pigs 0.044/0.08, horses 0.22 units/s. Not all walk to dummy points: marsh aurochs use **type 11 random walk** about centre dummy radius 0.5; camels/aurochs also type 1 play-sequence elements.
+> - **WRONG:** "per-actor chance filter when `(cfg+0xa4 & 5)==0`" is not always accept: in installed 117 it compares `u24` to preset scale **0.2 / 0.6 / 1.0** (`0x143c2d6f5..0x143c2d713`) and skips the actor when `u24 > scale`; viewer still refuses nobody.
+> - **WRONG (type 12 in 117):** compile `0x1445726b0` does **not read `m_SequenceIds`**; it resolves **`SequenceEventID`** (135 `LFidleStand`, 142 `LFstandingIdle`, 125 `LFtalkfriendly`, ...) via `0x1456727d0`/`0x14497a740` and GlobalConfig 2001270; `m_SequenceIds` is stale numeric data in 117 pasture `.fc`.
+> - **confirmed:** FarmFieldConfig lists 33 crop-field buildings, none AnimalFarm; FarmWorker (`0x143605ef0` gate) and pasture `.fc` animals are disjoint; main-building `.fc` and module `.fc` spawn animals by the same `.fc` spawner.
 
 ### Address / byte table (what · viewer today · finds again)
 
@@ -2323,7 +2342,7 @@ Definitions:
 > - WRONG, 2026-12-29: `(-1, 1)` is not in the table at `0x1463294a0`, which has the four steps only; the code writes it (`0x143090998`).
 > - Not read again: which of the eight directions count as turned, `0x14229e4d0` and `0x14229e310`.
 
-**[Job 204, not re-read today (lead only): no separation/lane rule found there; see "Job 204".]** **Short answer.** For a building whose blocker is axis-aligned (even direction), `0x14229f7f0` returns the tile rectangle `{x0,z0,x1,z1}` and `0x142270670` enumerates the four sides: for every side step it hands over a **pair** of cells, first the outer side tile, second the inner tile beside it (`(x, z0−1)`/`(x, z0)` along the two z sides, `(x0−1, z)`/`(x0, z)` and `(x1, z)`/`(x1−1, z)` along the x sides), corners excluded. For a building **turned 45°** (odd direction; flag byte at `obj+8` in `0x14229fee0`), `0x14229fee0` returns the blocker rectangle in **rotated lattice coordinates** `(u,v)` (built from `0x14229e4d0`/`0x14229e310` and rounded with `0x1451dae3c`: `t7=(int(f3)+int(f4))/2`, `t8=(int(f3)−int(f4))/2`, `x0=t7,z0=t8,x1=t7+home_20,z1=t8+home_24`; `f3=round(2*t6)`, `f4=round(2*t5)`), and **`0x14226fdf0`** walks that rotated rectangle's four sides in `(u,v)`. For each step it converts `(u,v)` back to a tile cell by the half-sum/difference transform (integer division truncating toward zero) and emits a **pair of same-position cells carrying different 3-bit direction codes** (`0x20000000`, `0x40000000`, `0x60000000`); the callback chain `0x1422762d0 → 0x14226fc20` collects a 56-byte record `{main cell, vector{alternate cell}}`, and `0x14eed2f20 → 0x14ee62a50 → 0x143090870` tests the main cell in the path-layer grid; if it is not drivable it adds a direction offset from table `0x1463294a0` (`(1,0)`, `(0,1)`, `(−1,0)`, `(0,−1)`, `(−1,1)`) selected by the cell's high 3 bits, then tries the alternate direction from the vector, keeping the first valid cell (the outer side tile). The result is the **staircase ring of drivable tiles outside the 45° blocker**, instead of the four straight side rows; the cart then comes to the first reached target cell and stops in its centre `(cell_x+0.5, cell_z+0.5)` exactly as in the straight case (Job 145).
+**[Job 204, not re-read today (lead only): no separation/lane rule found there; see "Job 204".]** **[Job 219B, confirmed 2026-12-30: `0x14226fdf0` re-read today — only enumerates target cells of a 45° blocker, no other-unit read; see "Job 219"]** **Short answer.** For a building whose blocker is axis-aligned (even direction), `0x14229f7f0` returns the tile rectangle `{x0,z0,x1,z1}` and `0x142270670` enumerates the four sides: for every side step it hands over a **pair** of cells, first the outer side tile, second the inner tile beside it (`(x, z0−1)`/`(x, z0)` along the two z sides, `(x0−1, z)`/`(x0, z)` and `(x1, z)`/`(x1−1, z)` along the x sides), corners excluded. For a building **turned 45°** (odd direction; flag byte at `obj+8` in `0x14229fee0`), `0x14229fee0` returns the blocker rectangle in **rotated lattice coordinates** `(u,v)` (built from `0x14229e4d0`/`0x14229e310` and rounded with `0x1451dae3c`: `t7=(int(f3)+int(f4))/2`, `t8=(int(f3)−int(f4))/2`, `x0=t7,z0=t8,x1=t7+home_20,z1=t8+home_24`; `f3=round(2*t6)`, `f4=round(2*t5)`), and **`0x14226fdf0`** walks that rotated rectangle's four sides in `(u,v)`. For each step it converts `(u,v)` back to a tile cell by the half-sum/difference transform (integer division truncating toward zero) and emits a **pair of same-position cells carrying different 3-bit direction codes** (`0x20000000`, `0x40000000`, `0x60000000`); the callback chain `0x1422762d0 → 0x14226fc20` collects a 56-byte record `{main cell, vector{alternate cell}}`, and `0x14eed2f20 → 0x14ee62a50 → 0x143090870` tests the main cell in the path-layer grid; if it is not drivable it adds a direction offset from table `0x1463294a0` (`(1,0)`, `(0,1)`, `(−1,0)`, `(0,−1)`, `(−1,1)`) selected by the cell's high 3 bits, then tries the alternate direction from the vector, keeping the first valid cell (the outer side tile). The result is the **staircase ring of drivable tiles outside the 45° blocker**, instead of the four straight side rows; the cart then comes to the first reached target cell and stops in its centre `(cell_x+0.5, cell_z+0.5)` exactly as in the straight case (Job 145).
 
 ### The whole function `0x14226fdf0` (2171 B, `short`/`code` verified today)
 
@@ -2779,7 +2798,7 @@ Viewer today: `rust/app/src/desk/plot.rs` keeps the first look of all modules; n
 - **Piece and turn per neighbour (table): NOT decoded.** **[Job 201, WRONG as TLS and as unknown, 2026-12-30: piece kind `0x1423cfcd0`, suffix/turn `0x1423d5f50`/`0x1423d3c90`/`0x1423d5b90`, loader `0x142488ee0` on static array `0x1472ede30` (init `0x140344590`); no neighbour-mask table (mesh graph edges/angle bins); see "Job 201".]** Proven only: the 26 suffix strings in the six static initializers (`_straight`, `_half_straight_outer`, `_half_straight_inner`, `_straight_decal`, `_corner_45`, `_corner_90`, `_corner_135`, `_corner_225`, `_corner_270`, `_corner_315`, `_corner_360`, `_corner_45_short_inner`, `_corner_45_medium_inner`, `_corner_45_long_inner`, `_corner_90_inner`, `_corner_45_to_90`, `_corner_45_to_360`, `_c`, `_o`, `_t`, `_x`, `_y`, `_1x1`, `_transition`, `_transition_corner`, `_building_connector`), the 9 piece-kind names (`Straight, CornerGeneral, Corner45, Corner90, Corner135, Corner180, Corner225, Corner270, Corner315`, init `0x140343490`), and the 13 node/edge record names (`NodeFlags…EdgeNeighbors`, init `0x140343200`). Which mask picks which suffix and turn is UNKNOWN.
 - **A street at a building's door: UNKNOWN.** **[Job 201, partly answered 2026-12-30: `0x142ee1330` picks one of four `Street/PerSkinConfig/Item/WedgeConfig` paths by selector 0..3 and turns it by quadrant `(dir+4-v7)&3`; selector producer `0x142ee3520`/`0x142ee1df0` not read whole (UNKNOWN); see "Job 201".]** **[Job 178, partly answered 2026-12-29: generic vt60 copies `0x143543a90/0x1435616b0/0x14354b880/0x143552d70/0x14355a290` snap to TileConnector buildings by fields +0x14/+0x15/+0x18/+0x1c and tool mask via `0x143668b80`; aqueduct has separate `aqueduct_connector` nearest-rule `0x1434f20d0`; see "Job 178".]** Proven only: `WedgeConfig` reader `0x142859730`/`0x142859980` fills Street block `+0x08/+0x10/+0x18/+0x20` from keys `Tile_Street_Building_Any`, `Tile_Street_Any_Building`, `Tile_Building_Street_Any`, `Tile_Building_Any_Street`; 22 Street assets carry it (straight, straight_flipped, diagonal_flipped, diagonal cfgs); suffix `_building_connector.cfg` and 7 shipped `street_building_connector.cfg` files exist. How the engine chooses them at a building is not traced.
 - **Quay, rail, fence:** shipped data only: 66 Street assets, 22 of them **[Job 201, confirmed counts 2026-12-30: assets.xml 87 MeshGraphStyle, 92 TileSetCfgFolder, 26 WedgeConfig, 66 Street assets; street_02/tileset 40 cfgs; see "Job 201".]** `MeshGraphStyle`/`WedgeConfig` (3 named Quay Street assets point to `quay_street_01/02/03` tilesets, same 26-piece kinds), 24 Street assets have `TileSetCfgFolder`; `balancing.xml` `DefaultBuildModeDragTypes`: `Street`, `Railway`, `Fields` = `Hybrid`, `Default`/`Move`/`Tree`/`ConstructionItem` = `DragOnly` (`assets.xml` has only `Default`/`Streets`/`Fields`); 117 has **no Rail asset kind** (`Railway` is only a PlacementScore category and drag category); Fence is a `PolygonObject` (`Polygon/Category Fence`, `Path`/`FencePath`, Job 142); walls, hedges, canals, aqueducts are the other mesh-graph styles using the same six tools. Concrete runtime difference: UNKNOWN.
-- **Slantwise:** Job 142's `IsDirected`/`PathDiagonal` is **not a street rule** in 117 **[Job 201, partly answered 2026-12-30: turn formula F5 and angle-sector bins F1/F2; slantwise via mesh-graph heading + corner pieces (`_o`, corner_45.., kind 8 `0x1423d49f0`; exact kind-8 sub-branch UNKNOWN); see "Job 201".]** (`IsDirected`: 9 assets, only ModulePolygonField/PolygonObject/Production Field, 0 Street). Street pieces that exist in shipped street tilesets: straights with prefixes `01/02/05/10/15/20/30/40`, `half_straight_inner/outer`, `corner_45/90/135/225/270/315/360`, `corner_45_short/medium/long_inner`, `corner_90_inner`, `corner_45_to_90`, `corner_45_to_360`, `c`, `t`, `x`, `y`, `1x1`, `building_connector`, `preview`, `transition`, `transition_corner`, `_decal`, `_ext`. The search steps in 8 directions (diagonals cost ×√2), so diagonal runs are representable; **how a straight joins a slantwise run and the turn table are UNKNOWN**.
+- **Slantwise:** Job 142's `IsDirected`/`PathDiagonal` is **not a street rule** in 117 **[Job 201, partly answered 2026-12-30: turn formula F5 and angle-sector bins F1/F2; slantwise via mesh-graph heading + corner pieces (`_o`, corner_45.., kind 8 `0x1423d49f0`; exact kind-8 sub-branch UNKNOWN) **[Job 218 (218A+218B), partly WRONG, 2026-12-30: `_o` absent from all shipped street tilesets; kind 8 emits suffix-0 straight pieces along the chord, not corners; corner_45..315 belong to kind 9 fan; diagonal streets reuse ordinary cfgs turned by heading; see "Job 218"]**; see "Job 201".]** (`IsDirected`: 9 assets, only ModulePolygonField/PolygonObject/Production Field, 0 Street). Street pieces that exist in shipped street tilesets: straights with prefixes `01/02/05/10/15/20/30/40`, `half_straight_inner/outer`, `corner_45/90/135/225/270/315/360`, `corner_45_short/medium/long_inner`, `corner_90_inner`, `corner_45_to_90`, `corner_45_to_360`, `c`, `t`, `x`, `y`, `1x1`, `building_connector`, `preview`, `transition`, `transition_corner`, `_decal`, `_ext`. The search steps in 8 directions (diagonals cost ×√2), so diagonal runs are representable; **how a straight joins a slantwise run and the turn table are UNKNOWN**.
 
 ### Address / byte table (what code does · viewer use · finds again)
 | Address · bytes | What code does in the engine | Viewer use (`rust/app/src/desk/plot.rs`) | Finds again |
@@ -2804,7 +2823,7 @@ Viewer today: `rust/app/src/desk/plot.rs` keeps the first look of all modules; n
 | `0x1426f1de0` → `0x14b1b4930` | reads `MeshGraphStyle/ConnectionTool` (`+0x60..+0x84`) | settings source | `ConnectionTool` `0x14563efb0` |
 
 ### Shipped-data checks (2026-12-29, installed 117 files)
-- `Street`: 66 assets; **[Job 201, confirmed 2026-12-30: MeshGraphStyle 87 elements, TileSetCfgFolder 92, WedgeConfig 26, Street 66; see "Job 201".]** `MeshGraphStyle` on 22 Street assets; `TileSetCfgFolder` on 24 Street assets; `WedgeConfig` on 22 Street assets (4 keys each, paths `street_wedges_single_straight/_flipped/_diagonal/_diagonal_flipped.cfg`); 3 Quay Street assets (`30449`, `80171`, `80172`) use `quay_street_01/02/03` tilesets; `templates.xml` Street template `14612` has Properties > Street.
+- `Street`: 66 assets; **[Job 201, confirmed 2026-12-30: MeshGraphStyle 87 elements, TileSetCfgFolder 92, WedgeConfig 26, Street 66; see "Job 201".]** `MeshGraphStyle` on 22 Street assets; **[Job 218 (218A+218B), confirmed/added 2026-12-30: 26 blocks named `Street*` carry MeshGraphStyle (11 road, 6 quay, 9 bridge; `117 about` groups 22 under Street; 4 inherit template), 26 carry WedgeConfig; `_o.cfg` absent in every shipped street tileset; `street_02/tileset` 40 cfgs; `117 about MeshGraphStyle` today 90 elements assets.xml + 8 templates vs 87 opening blocks by line scan (unresolved, likely empty/self-closing); see "Job 218"]** `TileSetCfgFolder` on 24 Street assets; `WedgeConfig` on 22 Street assets (4 keys each, paths `street_wedges_single_straight/_flipped/_diagonal/_diagonal_flipped.cfg`); 3 Quay Street assets (`30449`, `80171`, `80172`) use `quay_street_01/02/03` tilesets; `templates.xml` Street template `14612` has Properties > Street.
 - `files`: `street_02/tileset` and `quay_street_01/tileset` contain the 26-piece family listed above; `street_wedges` folders contain single/double straight/diagonal cfgs.
 - `balancing.xml` `DefaultBuildModeDragTypes`: Street/Railway/Fields `Hybrid`, others `DragOnly`; `assets.xml` only `Default`/`Streets`/`Fields`.
 - `IsDirected`: 9 assets (ModulePolygonField 5, PolygonObject 2, Production Field 2), none Street. `IsDiagonal`: not a settings tag (shader text only). `AllowAQ00`: 11 assets, all HarborWarehouse/PirateBuildingKontor, none Street.
@@ -3636,6 +3655,11 @@ Checks: `H=7.2 -> 1,0,1`; `12 -> 1,0.3809524,1`; `18 -> 1,0.8571429,1`; `19.8 ->
 ### Checks, UNKNOWN
 **Ran:** `short`/`code`/`bytes`/`about`/`callers`/`refs`/`files` on every address in table and linked functions; `both about` on all names above; extracted and read `ghost.fx`, `functions.fxh`, `constants_ghost.fxh`, three dust/smoke cfgs and three Colosseum/Hippodrome cfgs; parent raw-verified `0x1431516e7`, `0x14375f5d7`, `0x1424d256d`, `0x1424d2581`, `0x14314ae72`; target doc line endings LF; scratch job182 deleted; static only. **UNKNOWN:** protected bodies `0x14a27b610` (and `0x14a259670`, `0x1547fdb80`, `0x150091830`); writer/meaning of build-manager reference point (`+0xb0/+0xc0`, key `w[session+0x198]`) behind 45/30 ms ripple delay; `+0x192 bit2` writer; `SPLAT_MAP_ENABLED` material count (old 115 not re-counted); `DelayedConstruction` runtime; sequence-on-show (`0x150091830`, FeedbackController 68/69) lead not re-read; monument full phase lists/goods per cycle; no game frame observed.
 
+>
+> **[Job 213B, 2026-12-30: see "Job 213" below for the full collapse look, colours and smoke.]**
+> - **confirmed 2026-12-30:** `0x14257aff0` is fed the GROUP of a technique from table `0x14558f550`, not the technique; technique 13 `GhostCollapse` has group 11 → shader time `×1.5` (`0x14257b168..188`, constant 1.5 at `0x146323dcc`); start/duration = running-state record `+0x1c/+0x2c`.
+> - **WRONG, 2026-12-30:** the old "for technique 2, `GhostParam0.w` is `1−clamp01`" inversion — technique 2 is `t`; collapse gets `1.5×t` (group 11). "tilt from frac(|extent|/2) normalised" — fields are the draw record's X/Z coordinates at `+0` and `+8`, not extents; sink `−0.1·pow(clamp(t/0.05,0,1),2)−3t³`, tilt `clamp((t−0.1)/0.9,0,1)·(π/2)·0.05·0.5`, alpha `1−clamp((t−0.7)/0.3,0,1)`, `node+0x50 |= 0x200000` keeps normal model drawn; `IgnoreRuinState` MODEL `+0x192` bit1 skips collapse.
+> - **confirmed 2026-12-30:** `collapse_smoke.cfg` 0..7166 / 1167..7167 ms, TimeScale 1.2, scale 0.3, alpha 0.25, Color 0.60382736, no sound; `DeconstructionEffectDuration` default 3000 (0 on 2 assets + template 0); `ForbidCollapseEffect` 1 asset 151958; `DestructionEffect` belongs to mesh-graph cell destruction (`0x142eca450`/`0x142eca9a0`), not building demolish; state 5/6 record has no timer expiry (`0x1424d3110` sentinel `0x80000000`). The click/demolish controller (Job 207) refines: direct `0x143382190(obj, 0x37fb0/0x37f90)` path at `0x142fe0525`, slot 21 returns DeleteColors, no preview ghost object.
 ## Job 183 — Anno 117 build-menu tooltip (installed exe + shipped files, PROVEN where cited, 2026-12-29)
 
 
@@ -3970,6 +3994,8 @@ the code does, viewer use, and how to find it again.
 > (`0x14226d7f3`). Not read again: the way for two links that bend (kind 8), which file is taken, the piece at a door. Kind 8 is not decoded
 > whole, so bends other than those of F3 cannot be built from this yet.
 
+> **[Job 218 (218A+218B), confirmed/added 2026-12-30 from today exe below `0x1478ed000`]** F1/F2/F5/F6/F7 confirmed; kind 8 decoded whole by 218A: `0x1423d49f0` fills the chord P1→P2 with suffix-0 `_straight` pieces (length-fit `0x1423d6690`) plus suffix 23 `_transition` at midpoint; no corner cfgs; turn formula of `0x1423d5b90` and edge choice per kind in 218B F3 table; kind count: producer writes **10 values 0..9**, emitter switch `0x1423d3c90` has **11 cases 0..10** (kind 10 `_1x1.cfg`, writer UNKNOWN); shipped file chain `Street` asset → `MeshGraphStyle/PerSkinConfig/TileSetCfgFolder` → 26-suffix loader `0x142488ee0` → resolver `0x142486e10` → cfg `<FileName>`; diagonal street = heading octant parity 1, same cfgs turned 45°, √2 length quantization; `_o.cfg` missing in all shipped street tilesets; see "Job 218" 218A and 218B.
+
 **Short answer.** Anno 117 streets are a **mesh graph**, not 1800's tile neighbour mask/`DecalMapping`: nodes (tile centre +
 direction/3, `0x14226d760`) carry incident edge records (`+0`/`+8` endpoint nodes, `+0xb0` tileset index, `+0xb8` heading
 radians); `0x1423cfcd0` chooses a per-node **piece kind** `b[node+0xd1]` from the number of edges and the 45°-sector bins of
@@ -4016,7 +4042,7 @@ else                -> 7
 ```
 (returns also the threshold float in xmm0; the bin is the low byte).
 
-### F3. Piece kind `b[node+0xd1]` from neighbours `0x1423cfcd0` (N=node, below boundary)
+### F3. Piece kind `b[node+0xd1]` from neighbours `0x1423cfcd0` (N=node, below boundary) **[Job 218 (218A), corrections 2026-12-30: head early-out `(N.d8 & 0x42) != 0 → kind 0` at `0x1423cfe22..40`; special branch requires `(N.d8 & 0x10)==0` and global `[q[0x14746f5f0]+0x30]&1`; bin 7 → kind 0 directly (`0x1423d007f`); the three slot/has_o tests go to MAIN (`0x1423d01fa`), not kind 8; kind 8 selection exact in 218A (slots 1..5 immediately after early-outs; slots 0/6 only if NOT(v38 OR v11 OR r10 OR loaded)); main loop counts before stop; kinds 7/6 checked before cl; kinds 1/2/3/5/4 after cl==0; see "Job 218" 218A]**
 Inputs: `N` (`rbx`); `v = node+0x00` if vector non-empty else `node+0x18`; `n = (end−start)/8` = number of links;
 `slot = b[N+0xd0]` (0..6); `slot_bit = b[0x145586ba0 + slot*16 + 0x0d]` = `1 << slot`
 (today values 0x01,0x02,0x04,0x08,0x10,0x20,0x40); `slot_mask = (slot_bit & 0x7d) != 0` (false only for slot 1);
@@ -4032,7 +4058,7 @@ Special path when n==2 and (i[q[0x14746f5f0]+0x30] & 1)!=0:   (global +0x30 bit0
   Δ = angle difference of the two links (mod 2π); bin = bin8(Δ); if bin==7 -> kind=0
   else test lengths (f[link+0xb4]? pair distances), predicates 0x1423cf920/980/9e0,
        slot bit 0x41, entry flags -> if pass: kind=8 (corner-general bend), else continue below
-       [this sub-branch not decoded whole; UNKNOWN]
+       [this sub-branch not decoded whole; UNKNOWN] **[Job 218 (218A), decoded 2026-12-30: exact branch for n=2, `!(N+0xd8 & 0x10)`, global `[q[0x14746f5f0]+0x30] & 1`: `bin = 0x14248a790(Δ)`; bin 7 → kind 0; slot_flags bit2 & bin∈{1,5} → MAIN; slot_flags bit4 & bin==3 → MAIN; `has_o && bin∈{2,4}` → MAIN; then if `(slot_bit & 0x41)==0` (slots 1..5) → kind 8 immediately (`0x1423d01f3 b0 08`); for slots 0 and 6 (`slot_bit & 0x41 != 0`) kind 8 only iff `NOT(v38 OR v11 OR r10 OR loaded)` (w=slot+4 1.0 slot0; v38 w>0.5*len; v11 bin 0/6; r10 predicates + protected thunk; loaded entry+0x2c0); raw `0x1423d01db test r13b,r13b; je 0x1423d01f3`; see "Job 218" 218A]**
 Main decision (raw 0x1423d03f1..0x1423d0567):
   if n==2 and c3==2 and slot==0:                       kind = 7   (_straight)
   elif n==1 and slot_mask:                             kind = 6   (_corner_360)
@@ -4052,7 +4078,7 @@ Range: kind ∈ 0..9 written to `b[N+0xd1]` (`0x1423d0567 88 03` after `add rbx,
 ### F4. Kind → piece suffix / request (`0x1423d5f50`, `0x1423d3c90`, below boundary)
 - `0x1423d5f50` builds `node+0x30` 12-byte requests `{float a, float b, byte suffixIndex, byte flag9, byte flag10, byte flag11}`
   from kind cases 0..7; width value `a=b = f[0x145586ba8 + slot*16] * f[0x145586c20 + suffix*4]`
-  (scale per slot: slot0 1.0, slots1..5 0.70710677, slot6 1.0; table 0x145586c20: suffix 0→0.5, 1→0, 2→0, 3→0, 4→1.5,
+  (scale per slot: slot0 1.0, slots1..5 0.70710677, slot6 1.0; table 0x145586c20: suffix 0→0.5, 1→0, 2→0, 3→0, 4→1.5, **[Job 218, confirmed 2026-12-30 raw bytes: table `0x145586c20` index 4 = 1.5 (218B withdrew its index-4 claim)]**
   5→0.5, 6→0.5, 7..9→0, 10..13→0, 14→0.5, 15→1.5, 16→1.5, 17..22→0.5, 23..27→0). Kind→suffix table in `0x1423d5f50`
   (`mov dword [rbp+67h], 1312111Bh; mov dword [rbp+6Bh], 0A1514h`):
   `0→27(none), 1→17 _c, 2→18 _o, 3→19 _t, 4→20 _x, 5→21 _y, 6→10 _corner_360, 7→0 _straight`.
@@ -4061,7 +4087,7 @@ Range: kind ∈ 0..9 written to `b[N+0xd1]` (`0x1423d0567 88 03` after `add rbx,
   (finds link pair with bin==3); `4` suffix 20 `_x`; `5` suffix 21 `_y`; `6` suffix 10 `_corner_360`;
   `7` calls `0x1423d5b90(N, 0 _straight, first edge)` and again with second edge (two straight pieces along the two links);
   `8` calls `0x1423d49f0(N)` (corner-general: corner_45..315 pieces from angle bins, plus `_transition` when adjacent
-  tileset indices differ, `0x1423d49f0` 0x1423d4f9a..0x1423d54ce); `9` for each `node+0x30` request calls `0x1423d5b90`
+  tileset indices differ, `0x1423d49f0` 0x1423d4f9a..0x1423d54ce); **[Job 218 (218A+218B), WRONG, 2026-12-30: kind 8 emits only suffix 0 `_straight` along chord P1→P2 plus suffix 23 `_transition` at midpoint under four conditions; no corner_45..315 pieces; corner pieces belong to kind 9 fan (`0x1423d2ad0`); see "Job 218"]** `9` for each `node+0x30` request calls `0x1423d5b90`
   (general fan: per-link fan pieces built by `0x1423d2ad0`, piece indices 4,5,11..16,19,20,21,27 selected by tables
   `0x145586c0f`/`0x145586c10`); `10` calls `0x1423d0630` → suffix **22** `_1x1.cfg` (writer of kind 10 not found, UNKNOWN).
 - Angle-bin → suffix helpers (tables at `0x145586c0f` 9 bytes `00 0b 05 06 1b 07 08 09 0a 1b` and `0x145586c10`
@@ -4130,7 +4156,7 @@ z = float((i[p+4] * 8) >>s 3) + 0.5 + dz[dir] / 3.0
 
 ### F8. Tileset folder loading `0x142488ee0(store, slot, entryIndex)` (below boundary)
 - `vec = q[store + slot*64 + 0x98]` (7 groups of 64 B at +0x98..+0x258); `entry = vec[entryIndex]` (720 B); if
-  `b[entry+0x2c0] != 0` already loaded return (also sets/clears flag at +0x2c0 during load; `0x142488f99..fb8`).
+  `b[entry+0x2c0] != 0` already loaded return (also sets/clears flag at +0x2c0 during load; `0x142488f99..fb8`). **[Job 218 (218A+218B), WRONG, 2026-12-30: `+0x2c0` is a simplified/mode flag, not the loaded flag (loader reads it at `0x142488f96`; nonzero → allowed mask 0x80, only suffix 0 + forced 10/23; kind-8 selection treats it as loaded=1; emitter shortcut `0x1423d3cf8` emits one `_corner_360` per link unless kind 6); the loaded flag is `entry+0x2cc` set at `0x14248977f 41 c6 86 cc 02 00 00 01`, tested by `0x142488460` at `0x1424889a4`; writer of `+0x2c0` UNKNOWN; see "Job 218"]**
 - allowed mask `M = b[slot*16 + 0x1455884bd]` (copy of slot bit table at `0x1455884b0`, same values as F3 `slot_bit`);
   builds wide pattern `"{}/*.cfg"` with the folder string (`entry+0`), lists files via `0x1482ef4b0` (**≥0x1478ed000,
   UNKNOWN target**; below caller is `0x14248903e`).
@@ -4159,8 +4185,8 @@ z = float((i[p+4] * 8) >>s 3) + 0.5 + dz[dir] / 3.0
 | `0x1423cf920` / `0x1423cf980` (86 B each; reads `b[+0xd8]` bits 4/8 and `[0x14746f5f0]+0x30 & 0x8000`) | predicates on a link/node: true if flag set and (global bit 0x8000 clear or link angle bin==1) | not used | callers `0x1423d015d…`, `0x1423d038b…` |
 | `0x1423d1a20` (768 B) | pair predicate over link i/next: only true when gap bin==1 and geometry/neighbour checks pass | not used | call `0x1423d03bd` |
 | `0x1423d2ad0` (3592 B; calls `0x1423d2960` wrapper → target `0x14a7e72f0` **≥0x1478ed000 UNKNOWN**) | builds per-link fan/straight piece requests for kind 9 using bin tables `0x145586c10`/`c0f`, widths 0.5/0.7071/1/1.414; skipped for slots without bit 0x41 (`b[slot*16+0x145586bad]&0x41==0` leaves index 26) | not used | call `0x1423d6595` in `0x1423d5f50`; `0x14248a790`, `0x1423d5ac0`; target `0x14a7e72f0` is protected/UNKNOWN (call site only) |
-| `0x1423d49f0` (3641 B; `0x1423d4f9a` compares tileset indices; `0x1423d567f` call suffix 23 `_transition`) | kind 8 bend: builds corner_45/90/…/360 and transition piece at a two-link bend; uses `0x14248a790` bins, `0x1423d5830`, `0x1423d5b90`; not read line by line | not used | call `0x1423d4295`; constants `0x146323844`=0.02, `0x146324834`=−0.5 |
-| `0x1423d4700` (750 B) | debug/extra straight filler for kind 9 list (`0x1423d498d` emits suffix 16 or 20 with flags) | not used | call `0x1423d43b7` guarded by global +0x30 bit 0x20 |
+| `0x1423d49f0` (3641 B; `0x1423d4f9a` compares tileset indices; `0x1423d567f` call suffix 23 `_transition`) | kind 8 bend: builds corner_45/90/…/360 and transition piece at a two-link bend; uses `0x14248a790` bins, `0x1423d5830`, `0x1423d5b90`; not read line by line **[Job 218 (218A+218B), WRONG, 2026-12-30: kind 8 emits only suffix 0 `_straight` along the chord + suffix 23 `_transition` at midpoint; no corner_45..315; corner_45..315 belong to kind 9 fan; decoded whole in "Job 218" 218A]** | not used | call `0x1423d4295`; constants `0x146323844`=0.02, `0x146324834`=−0.5 |
+| `0x1423d4700` (750 B) | debug/extra straight filler for kind 9 list (`0x1423d498d` emits suffix 16 or 20 with flags) | not used | call `0x1423d43b7` guarded by global +0x30 bit 0x20 | **[Job 218 (218A), WRONG, 2026-12-30: `0x1423d4700` emits suffix 1 `_half_straight_outer.cfg` or 2 `_half_straight_inner.cfg` (v22=1/2) via `0x1423d5b90(arg1, u8(v22), …)` at `0x1423d498d`; the 16/20 (0x10/0x14, |0x20 → 0x30/0x34) are FLAG values, not suffixes; see "Job 218" 218A]**
 | `0x1423d0630` (718 B; `0x1423d07e3` suffix 22) | kind 10: emits `_1x1.cfg` (suffix 22) at node position, plus record to `node+0x60` | not used | call `0x1423d3de8` |
 | `0x1423d3b70` / `0x1423d38e0` (282/182 B) | clears/refreshes node object lists (`0x1423d3b70` loops `node+0x48` objects, frees or calls `0x1424870e0`, `0x14255cf10`, `0x142557700`; `0x1423d38e0` sets render frame id `node+0xec`) | not used | calls `0x142488707` / `0x14248871d` |
 | `0x1423d5ac0` (207 B; `0x1423d5b8a` call `0x14248a790`) | index of a neighbouring edge in a node's list, or 8; else angle sector to next link | not used | callers `0x1423d1bc9`, `0x1423d2d60` |
@@ -4193,7 +4219,7 @@ z = float((i[p+4] * 8) >>s 3) + 0.5 + dz[dir] / 3.0
 | `0x1423d5b90` spawn target `0x1425f4300` (below boundary) | creates visual object from cfg + transform (body not read) | future spawn | call `0x1423d5d55` |
 | `0x148221270`, `0x1482ef4b0`, `0x148304ba0`, `0x14a7e72f0`, `0x14a7e35b0`, `0x14a7e0af0`, `0x14e0242b0`, `0x14a28af60` | call targets **≥0x1478ed000** (protected region): not decoded, UNKNOWN | none; boundary respected | call sites only: `0x142ee1803`, `0x14248903e`, `0x142f0e4bf`, `0x1423d2960`, `0x1423cf9e0`, `0x1423d4da9`, `0x142ee16c3`, `0x142f0f367` |
 
-**Shipped checks.** `assets.xml`: 87 `MeshGraphStyle`, 92 `TileSetCfgFolder`, 26 `WedgeConfig`, 66 Street assets; 23996 has
+**Shipped checks.** `assets.xml`: 87 `MeshGraphStyle`, 92 `TileSetCfgFolder`, 26 `WedgeConfig`, 66 Street assets; 23996 has **[Job 218, count note 2026-12-30: 87 is the line-scan opening-block count (218B); `117 about MeshGraphStyle` today reports **90** elements in assets.xml + 8 in templates (218A); difference 3 unresolved (probably empty/self-closing blocks); 92 TileSetCfgFolder / 26 WedgeConfig / 66 Street assets confirmed]**
 4 wedge paths in `street_02/wedges/` and tileset `street_02/tileset/`; 40 cfgs in `street_02/tileset`, no `street_o.cfg`,
 length-prefixed straight names 01/02/05/07/10/15/20/30/40 matching bbox length digits×0.1 tiles (+Z run), `_straight_decal`
 files exist but suffix 3 allowed-mask 0; quay_street_01 has 34 cfgs incl. `street_10_straight_ext.cfg` (suffix not in table).
@@ -4213,6 +4239,10 @@ graph node/edge records, F8 loader, F3/F4 selection, F5 turn, F7 wedge.
 full `0x1423d2ad0` per-case formula; kind-10 writer; wedge selector producer (0x142ee3520/0x142ee1df0); `_building_connector`
 below-boundary emitter; all call targets ≥0x1478ed000; no runtime run.
 
+>
+> **[Job 213 / 213A, refined 2026-12-30 below boundary; full answer "Job 213" appended at the end.]**
+> - **confirmed:** `0x142fde810`/`0x142fdfeb0`/`0x142ce4d40`/`0x143382050`/`0x1433814e0`/`0x143380230`/`0x142fd2bf0`/`0x142fd1c50`/`0x142fdf980`/`0x142fcfc00`/`0x142df57c0`/`0x142aa0060`/`0x142aa6190` re-read and hold.
+> - **WRONG/addition:** `0x142fdfeb0` usual path is direct `0x143382190(obj, 0x37fb0 if q[arg6+0x10]<=1 else 0x37f90)` at `0x142fe0525 e8 66 1c 3a 00`; `0x142ce4d40` only on the Building block `+0x88`/field-grid path. Demolish slot 21 returns **DeleteColors** (`DeleteGhostColor` twice, `DeleteTintColor`, `DeleteBorderColor`), not `BorderColorDemolish`/`LineColorDemolish` (those stored by reader; consumer UNKNOWN). `0x142fd2bf0`/`0x142fd1c50` make 3×216-byte data preview records only, no preview ghost object, not on plain click path; refund cost formula UNKNOWN. Context 2 → sound event 50 `OBJ_SelfDestroy`; flags map `0x3ffb0`/`0x37fb0`/`0x37f90` proven.
 ## Job 202 — Anno 117: how tall a building may be under the arch of a gate or a bridge (2026-12-30, installed `Anno117.exe`, build 390,386,168 B, raw `short`/`code`/`callers`/`refs`/`bytes`/`about` + shipped `assets.xml`/`properties.xml`/`.ifo`; subagent refs `0x142a752b0`, `0x143530240`, `0x14352af20`, `0x14352ba40`, `0x1436fbb80`, `0x1436fc340`, `0x1436fc1f0`, `0x14352c530`, `0x14352e920`, `0x143396160`/`0x14339b570`; nothing at/above `0x1478ed000` read; static only, nothing runtime-run) — PROVEN unless marked
 
 
@@ -4280,6 +4310,8 @@ below-boundary emitter; all call targets ≥0x1478ed000; no runtime run.
 > **Checks, confirmed 2026-12-30** in today's `Anno117.exe`: the lane in `0x1404d7450` (`0.25 * G` at `0x1404d7509`, only when the last argument is set) and the
 > table `0x14544a9a8` (1 1 1 4 1 1 1 1 1 4). "No cart looks at another" is a search without a find, and part of the way lies in the
 > protected code: INFERRED, not proven.
+>
+> **[Job 219B, confirmed 2026-12-30 below boundary, refined]** `0x1404d7509 74 08` jz on `u8(a10)` then `0x1404d750b c5 1a 59 35 c1 c4 e4 05` ×0.25 (`0x1463239d4`); table `0x14544a9a8` exact ten dwords 1,1,1,4,1,1,1,1,1,4; "no cart looks at another" stands as **NOT PRESENT in all readable chain below `0x1478ed000`** (the only other-actor reads are feedback-grid reaction queries `0x143e17600`/`0x143e17220`/`0x143c383b0`, not called by cart movement; `0x143e4cf10` short has none); protected paths remain UNKNOWN (see `animation-and-feedback.md` "Job 219" / 219B).
 
 **Short answer.**
 
@@ -4300,7 +4332,7 @@ The algorithm is the same sequence, proven in the 117 exe by its own `short`/`co
 2. **Lane offset:** if `arg10` `L = 0.25·G` (`0x1404d750b C5 1A 59 35 C1 C4 E4 05`, constant `0x1463239d4 = 0.25`); else 0. Right normal `n(d) = (d_z, −d_x)`.
 3. **Snap/points/corners/trim:** identical steps to section 2.1 with 117 constants: `0.15` @`0x146323964`, `0.5` @`0x146323af0`, `8` @`0x1463242f0`, `0.8` @`0x146323be0`, epsilon `1e-6` @`0x146323764`, `floorf`; first point `S(P0)+L·n(d0)` (arg6=1); interior miter intersection clamp `2L=0.5·G`; last raw when `arg7==0` else `S(last)+L·n(d_last)`; end trim min(8L, 0.8D) when `arg9 && v3`; append `arg8` when differs (`0x1404d7450` lines 0x1404d7509..0x1404d7ebc).
 4. **Caller parameters:**
-   - **Cart handler (`0x143e4cf10`):** `arg1=handler`, `mode=(b[handler+0x60]>>5)&3`, call `(q[handler+0xa0], s_b8, G, pos, u8(arg4)^1, 1, mode==0, last, 0, mode!=2)` at `0x143e4d066` (`e8 e5 a3 68 fc`). `s_b8` → `0x14843f5a0` → path pieces passed to `0x143d3cec0` (movement builder). Other handler tick `0x143e4b980` same with path `q[handler+0xc8]` and `+0xd0` speed.
+   - **Cart handler (`0x143e4cf10`):** `arg1=handler`, `mode=(b[handler+0x60]>>5)&3`, call `(q[handler+0xa0], s_b8, G, pos, u8(arg4)^1, 1, mode==0, last, 0, mode!=2)` at `0x143e4d066` (`e8 e5 a3 68 fc`). `s_b8` → `0x14843f5a0` → path pieces passed to `0x143d3cec0` (movement builder). **[Job 219B, WRONG boundary label 2026-12-30: `0x14843f5a0` is at/above `0x1478ed000` (protected, not read); below boundary only the call `0x14843f5a0(s_b8,0,s_68)` at `0x143e4d1ab` and `0x143d3cec0(handler, s_68, …, home_8*f[handler+0xa8], …)` at `0x143e4d26b` are proven.]** Other handler tick `0x143e4b980` same with path `q[handler+0xc8]` and `+0xd0` speed.
    - **Cart move-order flags:** `0x143b32e90` writes M+0x18 byte: init `0x33` (`0x143b32f4c c6 45 e0 33`), then `0x30` (`0x143b330bc c6 45 e0 30`) for normal path; if `b[CTransporter+0x78] != 0` branch sets `0x14` (`0x143b33181 c6 45 e0 14`). Bits 5–6: `0x30`→1, `0x14`→0, `0x33`→1; never 2 here → **lane offset on** for these paths. Copy to handler+0x60 runs through command copy (`0x1510e0e00`/`0x143d6eb70`→`0x1510fc6e0`/`0x1510ff570`, all at/above `0x1478ed000` except the thunk `0x143b32e90`; job 143 lead, not re-read today).
    - **Walk order (`0x143d3c2f0`):** call at `0x143d3c861` (`e8 ea ab 79 fc`): `(points, out, G, actor pos, 1, (b[v1+0x6476]>>2)&1, arg6==0, &end, u8(v24), arg6!=2)`. `arg6` is the caller's 6th argument: callers passing 1 → lane on; callers passing 2 → lane off (list in Short answer).
    - **Ambient session/area units (`0x143c26f80`):** path pieces are made by `0x143c285f0` from waypoint route `arg2` points (`0x1404ca4d0`, `0x1483fa100`); `0x143c285f0` does **not** call `0x1404d7450`, so no lane offset from this builder; tick only samples own pieces, computes heading `atan2(dz,dx)`, snaps within 0.2 rad of π/2 multiples, turns `0.4` of difference per 100 ms (`0x143c272b5`), calls `CGameObject::Move 0x14337e2d0`; no other-unit read.
@@ -4383,6 +4415,8 @@ The algorithm is the same sequence, proven in the 117 exe by its own `short`/`co
 - `rust/app/src/chain_carts.rs:108` speed = way length / game road time (`WayTimes`); game relative speed path uses `D`/path_ms and speed factor; not a separation issue; note for completeness.
 - `rust/files/src/carts.rs:82-83` `waits` None for 117 because 117 has no `LoadingTime`/`UnloadingTime`; viewer falls back to `STANDS` 4 s, but 117 game computes wait from cargo/loading rate (section 2.4); `carts.rs:135-147` reads 1800 Loading/UnloadingTime correctly.
 
+- **[Job 219B, confirmed/added 2026-12-30]** all viewer-difference lines above still stand (read-only today: `ASIDE=0.35`, `BEND=0.3`, `STEPS=6`, `APART=2.5`, `BESIDE=0.3`, `STANDS=[4,4]`, `STREET=1.0` OURS, `taken` gates + `streets.stop` reservation, `carts.rs` waits None for 117). Game: lane `0.25·G` right normal, miter clamp `2L=0.5`; no follow/yield/crossing rule below boundary; carts may share stop tile; see "Job 219".
+
 **UNKNOWN / not checked.**
 
 - **117 above `0x1478ed000`, not read per boundary:** `0x1509f03d0` ArriveAtNextWaypoint (`+0x98` write) — job 145 lead only; `0x150a1f8c0` cart vt5 timeout body; `0x14c753ef0`/`0x14c7684e0`/`0x150030f00` callees used by wait `0x143b319c0` (block cap `T`, rate `R`) — only `0x143b319c0` itself below boundary is proven; property-name link `MaxTransporterLoadingTimesFallback`→`+0x1a8` and `R` makeup are above-boundary leads/INFERRED. `0x1510e0e00`/`0x1510fc6e0` command copy into handler+0x90? also above boundary; only `0x143b32e90` M flags and `0x143e4c830` handler+0x60 read are proven below boundary.
@@ -4398,6 +4432,16 @@ The algorithm is the same sequence, proven in the 117 exe by its own `short`/`co
 ## Job 210 (Anno 117, 2026-12-30, installed `Anno117.exe` build 390 below `0x1478ed000` raw `about`/`short`/`code`/`bytes`/`callers`/`refs`/`patterns` + shipped `ghost.fx`/`constants_ghost.fxh`/`misc.fx`/`assets.xml`/`properties.xml`; subagents 210A (exe side) and 210B (shader/data side); parent raw-verified `0x1435043d3`, `0x143504450`, `0x143504473`, `0x143508d70`, `0x143508e0d`, `0x143508e2c`, `0x143508eb8/ebf`, `0x143508f0a`, `0x143508f5b`, `0x143508fa4`, `0x1424bbd80/8c/db0`, `0x14375b2af`, `0x14375b343`, `0x1434f70d0`, `0x1434fb090`, `0x1434fb60d/620`, `0x1434f82b9`, `0x14257b06c`, `0x14257adb0`, `0x1422da8d9`, bytes at those, shipped `ghost.fx` lines 33/331/354/356/366/369/378/2295/2313/2731/2763/2775, and `InvalidObjectBaseColor`/`BorderThickness`/`ColorConfig` defaults in `assets.xml`/`properties.xml`): how the game shows that the building in hand may not stand here — PROVEN unless marked; static only, no game frame observed.
 
 ### Job 210A — Anno 117 exe side: how the game shows that the building in hand may not stand here
+
+
+> **Read again by `checks`, 2026-12-30, in today's `Anno117.exe` below `0x1478ed000`: confirmed 2026-12-30 for what our program needs.**
+> - The rule from the mask to the state (`0x1435043d3..0x14350449a`): every bit of the list, its order, bit 7 (`test bl,bl; js`) and `0x8`. The answer is right against job 173.
+> - The colours (`0x143508d70`): `u = (sin(((ms mod 750)/750 - 0.5) * 2 pi) + 1) / 2`; state 0 the region's colour, 1 `0.75 - 0.5u` in all three, 2 its red with `0.75 - 0.5u`, 3 its red with `0.4 + 0.2u`;
+>   state 4 has none. Ours (`rust/files/src/in_hand.rs`) says the same.
+> - The frame: `0x1434fb5c0..68e` makes four styles (0 and 2 from `+0x770`, may stand; 1 and 3 from `+0x784`, may not; 2 and 3 with flag 4); `0x1435090ad..142` picks straight or slantwise;
+>   `0x1434fc56c`, `5fc`, `68c`, `71c` send the four lists with them. `InvalidBorderRectColor` in `assets.xml`: as said, in all three regions.
+> - The choice of the look (`0x1424bbd80`): bit 7 first (kind 0), then bit 19 (kind 15). Who sets bit 1 of `Mesh+0x2d` stays UNKNOWN, so "it looks as always where it may stand" stays INFERRED.
+> - Not read again: how the tiles under it are chosen (point 5), the state of path B (protected), the bodies at or above `0x1478ed000`.
 
 Read 2026-12-30 from installed `Anno117.exe` (390,386,168 B, SHA-256 `4FCB96B3706A1126615B8BEC855A00610F8E66C89C4C323BEBAD2FB73B9D9F65`), only below `0x1478ed000`; calls that leave for `>= 0x1478ed000` are named as `UNKNOWN (above boundary, not read)`. Shipped `ghost.fx`, `constants_ghost.fxh` extracted fresh via `anno_research 117 files`; ColorConfig 140577 fields via `about`. No game or viewer frame was run.
 
@@ -4784,3 +4828,2436 @@ Status 0: None/Trit/High `0xC8C0504D` (R=192,G=80,B=77,A=200), Deut `0xC80084FF`
 
 ---
 
+---
+
+## Job 213 — Anno 117: what one sees while a building is taken away (2026-12-30, installed `Anno117.exe` build 390 below `0x1478ed000` raw `about`/`short`/`code`/`bytes`/`callers`/`refs`/`slots`/`field` + shipped `ghost.fx`/`constants_ghost.fxh`/`functions.fxh`/`assets.xml`/`properties.xml`/`properties-meta.xml`/`templates.xml`/`collapse_smoke.cfg`; subagents 213A (exe side) and 213B (shipped/shader/data side); parent raw-verified `0x142fde810`, `0x142fe0525 e8 66 1c 3a 00`, `0x142fdf980`, `0x14337fdb0`, `0x14337ff3d`, `0x143759c40`, `0x14375fa70`, `0x143760880`, `0x14372edd0`, `0x1424bb7b0`, `0x1424d2030`, `0x1433814e0`, `0x14257b168`, `0x146323dcc 00 00 c0 3f`, shipped `ghost.fx` lines 1442/1500/1598/2639 and `collapse_smoke.cfg` 2909 B): taking a building away — PROVEN unless marked; all exe reads below boundary, no game frame observed.
+
+
+> **Read again by `checks`, 2026-12-30, in today's `Anno117.exe` below `0x1478ed000`: confirmed 2026-12-30 for F3, F4, F5 and the flags; one place in F6 is WRONG.**
+> - **WRONG, 2026-12-30 (F6):** "if `start+len < c` write `w[arg4]=0`" is the wrong way round. `0x1424d31a3..ab`: `lea eax,[rbx+r11]; cmp eax,esi; jb 0x1424d31af; mov word [r9],r15w`: the
+>   0 is written while the record still **runs** (`start+len >= c`); the 255 or 223 stays once its length is over. The times of keeping (5 and 6: no end by the clock; 1, 3, 9 and 10: 20,000 ms;
+>   2, 4, 7, 8: none) are right.
+> - Confirmed: the flags (`0x142fe0508..051f`: at most one object `0x37FB0`, else `0x37F90`, which has bit 5 clear); `0x14337fdb0`: bit 5 with kind 2 asks for event 50, bit 3 for the dying object, which
+>   the player's flags do not have; the event's list is `+0x40` of the settings (`0x14366258e`), the tag `OBJ_SelfDestroy` (`0x142844d55`).
+> - Confirmed: `0x143760880`: `delay = int(distance * 30)` ms, state `2 * collapse + 3`, half the length for a blueprint, for `+0x39` of the health, and for `ForbidCollapseEffect`.
+> - Confirmed (F5, `0x1424bb7b0`): `sink = -0.1 * clamp(t/0.05, 0, 1)^2 - 3 t^3`; tilt `clamp((t-0.1)/0.9, 0, 1) * pi/2 * 0.05 * 0.5`; alpha `1 - clamp((t-0.7)/0.3, 0, 1)`; kind 11 or 12.
+> - The smoke: states 5 and 6 only, scaled by `+0x78` (`0x1424d27e2..833`).
+> - **Not read by `checks`:** `0x14f1be8b0` (reached by the jump at `0x1433838a0`) and the other places at or above `0x1478ed000`: they lie in the protected part, and what is said of the body of
+>   `0x14f1be8b0` (component 733, the 100 of a frame) stays INFERRED. F1, F2, F7's last step, F8 and the colours were not read again either.
+>
+> **[Job 220A, added 2026-12-30 below boundary]** Props in 117 are nested FILE cfg parts (`0x142320c40`, `0x142559e30` kind 1 "FILE"; no PROPCONTAINER/PROP scene-node class; 7 part kinds FILE 1/MODEL 2/CLOTH 3/PARTICLE 4/DECAL 5/LIGHT 6/COLLISION 7); their MODEL parts get the same state-5 F5 collapse via `0x1424d2030` FILE-child recursion (`0x1424d226e..22be`) and `0x1424b45f0`→`0x1424b4110`→`0x1424bb7b0` at the same start/3000 ms. Ground DECAL node `0x14556CD68` slot `+0x40` `0x142328730`→`0x14232a090`: when record+0x44<0 and state !=6 (state 5/3) calls protected thunk `0x1424d2b50`→`0x14ab99120` with `(owner, record, 0, 2.0f)` per frame; state 6 skips; fade formula above boundary UNKNOWN; after start+len mask 0xFF skips DECAL with all non-FILE parts. Per-frame `0x1424d3110` mask semantics confirmed (0 while running, 255/223 after end). See "Job 220" 220A.
+>
+> **[Job 220B, added 2026-12-30 below boundary]** Per-state default duration table at `0x14556df30` (states 0..11 = 1000,1000,600,3000,3000,4000,4000,850,1000,1000,2000,0; state 5/6 default 4000 ms only when len==0; demolish passes 3000 so 3000 or 1500). Record has active marker `+0x10` and cached transform `+0x34..+0x58` (states 2..6 copied per frame). CLOTH `0x14231c680`/LIGHT `0x14232f890` (upload `0x142584ec0` at `0x142585088`)/PARTICLE `0x1424c52e0` have NO state-list/state-5 formula below boundary (NOT PRESENT): when frame+0x44 bit31 is set they call protected thunk `0x1424d2b50` (jmp `0x14ab99120`, UNKNOWN) with (parent, frame, visible=1, 2.0f) (sites `0x14231c88b`, `0x14232f9a2`, `0x1424c5572`, `0x142585088`); DECAL uses visible=0 and skips state 6 only. Cleanup `0x1424d2a50` checks state 5/6 and calls `0x142352b90(MAIN+0x90)`; draw collector `0x1424e12f0` skips states 5/6. State 5/6 collapse-smoke spawn once at `0x1424d28bd` (scale x MeshRadius at +0x1c/+0x20/+0x24; calls `0x1424ceb10` then layer+0x44 |= 0x1000); no rebuild/disable of existing cloth/light/particle emitters in demolish chain. See Job 220B.
+>
+> **[Job 220C, added 2026-12-30 below boundary]** Fresh shipped-data scan (19,444 `.cfg`, 12,769 `.ifo`, 417 `.rdp`, 296 shader files, XMLs): no shipped effect list or type-5/removal tag for the five kinds; the only state-5 data knobs are Mesh `DeconstructionEffectDuration` (default 3000 `properties.xml:2377`; 0 on 2 assets + template `HarborPropObject`) and `ForbidCollapseEffect` (1 asset 151958), plus MODEL-only `IgnoreRuinState` (28,104 nodes, 235 ×1 in 227 files). LIGHT `<Type>5</Type>` is `AREA_QUAD` shape (21 lights), not visual state 5; collapse shader only `ghost.fx` technique 13 `GhostCollapse`; `0x14257adb0` maps kinds 11 and 12 to the same technique 13; `collapse_smoke.cfg` 2,909 B (tracks 0..7166 / 1167..7167). DECAL `FadeDuration` reader `0x14232afa0` -> `+0xb8` confirmed (consumer UNKNOWN/protected). **WRONG, 2026-12-30 (Job 213B row, Job 213 table above):** `0x14375fa97` is `48 85 c0` (`test rax,rax`), the `mov rdx,[rax+rbx*8+30h]` (`48 8b 54 d8 30`) is at `0x14375fa9c`. See Job 220C.
+
+**Short answer — Anno 117 (exe side below `0x1478ed000`).**
+
+1. **Marked look before the click.** The demolish tool is Target mode **10 Demolish** (vtable `0x1456f57d8`, Tool 2001044 Delete; job 207 confirmed today in the tables and shipped files). Hovering stores only the candidate object handle in the rect record (`0x142fdc6c0` slot 12 writes `q[rect+0x34]`) and chooses a UI cursor (`0x142fcfc00` reads Target block `+0xf0/+0xf4/+0xf8/+0xfc/+0x100`; Path A camera/build view returns `+0xf0` = 2001036 **CursorDeleteActive**, animated `data/base/graphics/ui/cursors/animated/distruct.ani` with spritesheet `.../cursor_destroy.png`); `0x142fcf250` sets cursor slot 3 through `0x142df57c0` (`i[ui+0x40+3*4]=id`). The in-world colours the demolish mode exposes are **not** `BorderColorDemolish`/`LineColorDemolish`; slot 21 `0x142fdf980` returns **DeleteGhostColor, DeleteTintColor, DeleteBorderColor** (arg2 & arg4 = DeleteGhostColor; arg3 = DeleteTintColor; arg5 = DeleteBorderColor), selected per colour mode `i[0x14746f640]` (0 None, 1 Deuteranopia, 2 Protanopia, 3 Tritanopia, 4 HighContrast) from **ColorConfig 140577** `SelectionCircleColors.<Region>.DeleteColors` (`block base + region*920 + 0xc8/+0xdc/+0xf0`; region from `0x142eb2600`, 0 Meta / 1 Roman / 2 Celtic / 3 Egyptian) when `0x140b5e120()+0x10 == 1` (build/world camera Path A), else from `TargetModes.DeleteColors` (`ColorConfig + 0x306c/+0x3080/+0x3094`, no region). Each colour is unpacked from a 32-bit `0xAARRGGBB` int to float `(R,G,B,A) = ((c>>16&255)/255, (c>>8&255)/255, (c&255)/255, (c>>24&255)/255)`; a zero int is left unset. `BorderColorDemolish` (`SelectionCircleColors.<Region> +0x3c`, reader `0x142aa0060` at `0x142aa010a`) and `LineColorDemolish` (`SelectionRectangleColors`, reader `0x14cb01f60`, protected, UNREAD) are stored by the ColorConfig reader but no consumer was found below the boundary. **No code in the demolish chain below `0x1478ed000` tints, outlines, ghosts or overrides the material of the hovered or selected building; no ghost preview CGameObject is created** (no call to `0x143505b00`/`0x14e92ad90`). The only static caller of slot 21 found (`0x142c7c060` at `0x142c7c4d9`, field-polygon overlay for RandomMapObject 416) packs a returned Delete colour into its cell-highlight record; that is a field overlay, not a building tint. Slot 19 `0x142fd2bf0` builds **preview records only** (up to 3 × 216-byte entries via `0x142fd1c50`); the plain click path does not call it, only demolish modifiers/move/upgrade do, and it contains no refund/cost arithmetic; the refund consumer stays UNKNOWN (only DifficultySettings reader known, job 207).
+
+2. **Click to empty tile.** `0x142fde810` (`CTargetModeDemolish::ApplyDestructionRect`) picks the path by mode flags (`+0x220` handle → `0x142ce4d40`; `+0x216` → object loop `0x142fdfeb0`; `+0x217` → `0x142fdeda0`; `+0x218` → `0x142fdf5a0`; `+0x219` → warning `0x142fdfdc0`). In the object loop `0x142fdfeb0` the object is resolved by handle (`0x143176430(area, handle, 64)`), comp 381≠0 is skipped, comp 339 health is checked (`0x14fe36770` protected, nonzero → warning UIConfigOnScreenWarning 26628), and each object goes either through `0x142ce4d40` (Building block `+0x88` path; flags `0x3ffb0`) or directly to `0x143382190(obj, count<=1 ? 0x37fb0 : 0x37f90)` (`0x142fe0525`). `0x143382190` recurses modules via component 346 when bit 15 (`0x8000`) is set (flags `&0xffff7fff`, so modules of `0x3ffb0` go through `0x143382050`→`0x143382190`), snaps (`0x14e865400`), posts a component-341 (entries 6/7/8) event `0x9ff09e6d/0xe75ef2a0`, else queues via protected `0x1511c24c0(&ctx, 2, flags)` (context **2**, UNKNOWN body). The readable destruct implementation `0x1433814e0` → `0x14337fdb0(obj, context=2, flags)` executes `0x14337fdb0` **bit 14 (0x4000)** (`0x3ffb0`, `0x37fb0`, `0x37f90` all have it): `0x143759c40(mesh)` computes distance `d` to the CBuildModeManager reference point and stores it at mesh+0x48, then `0x14375fa70(mesh, 0)` reads Mesh property `+0x30 DeconstructionEffectDuration` (default **3000 ms**; 0 on 2 assets and template HarborPropObject; 0 = no effect) and calls `0x143760880(mesh, D, 1)`. That routine starts timed visual **state 5 collapse** (or **state 3 fade**), with delay `trunc(30·d)` ms (30 at `0x1463243f0`; `d` tiles) and:
+   - normal building → state **5**, duration `D`, delay `trunc(30·d)`;
+   - `ForbidCollapseEffect` (Mesh property byte `+0x54` != 0; only asset 151958 in 117) → state **3** fade, duration `floor(D/2)`, delay `trunc(30·d)`;
+   - Health run-state flag `0x14372edd0(comp386)` (comp byte `+0x58` !=0 and Health block byte `+0x39` !=0) → state **3**, duration `floor(D/2)`, delay **0**;
+   - blueprint (`StateBits` `b[obj+0xb4]` bit 5 = 0x20) → state **3**, duration `floor(D/2)`, delay `trunc(30·d)`.
+   (All four flags sets leave bits 0/1/3 clear, so the 800-ms bit-0 path and `0x14375fa70(mesh,1)` MoveEffectDuration path do not run.) The state is spawned through thunk `0x1422d43a0` → protected `0x14a27b610` (UNKNOWN body) into the scene node's type-0 visual-state list (`0x1424d2030`): record fields state `+0x18`, start `= clock+delay` (`+0x1c`), len `+0x2c`, 12 bytes `+0x20..+0x28`, `+0x30`; child FILE models recurse (vt1==1) with the **same delay** and arg8=1 (no second dust); there is **no floor or per-part stagger** in 117 (`DestructionDelayPerFloor` does not exist in 117 files or exe; no `DestructionDelay` either). State 5/6 renders through mesh record `0x1424bb7b0` (`0x1424bb985`): record flag bit 21, kind `b[node+0x6c] = 11 + ((i[node+0x88]&0x7f00)!=0)` (11/12), progress `t=clamp((clock−start)/len,0,1)`; unless MODEL cfg `+0x192` bit 1 (**IgnoreRuinState**, 235 models) is set (then all collapse deformation/tilt/alpha is skipped), it applies sink `−0.1·smooth2(min(t/0.05,1)) − 3t³` to Y and the stored transform, tilt from normalised half-extent fractions × `clamp((t−0.1)/0.9,0,1)·(π/2)·0.05·0.5`, and alpha `1−clamp((t−0.7)/0.3,0,1)`. State 3 (fade) kind 15 (blueprint) or unchanged normal kind with colour alpha `trunc(A/255·(1−t)·255)`. `0x1424d2030` state 5/6 substate (`0x1424d27e2`) spawns **`data/base/graphics/engine/feedback/collapse_smoke.cfg`** (`0x14558ab10`) once for the root record via `0x14255bd70(...,25,...)` with transform position/quaternion/scale scaled by MeshRadius (`+0x78`) if >0, effect flag `+0x44 |= 0x1000`; cfg spans 0..7166/7167 ms (Type 2 from 0, Type 1 from 1167; TimeScale 1.2, scale 0.3, alpha 0.25). **`DestructionEffect` (ColorConfig.MeshGraphColors, `+0x410` path / `+0x418` Sparseness) is not used by building demolish**: its spawner `0x142eca9a0` (called from `0x142eca450`) spawns the cfg per mesh-graph cell for the street/wall/aqueduct/field graph tools (callers `0x142eece30`, `0x142efe3a0`, `0x142f11540`, `0x142f25c00`, `0x142f33d90`, `0x142f43a50`; protected spawn `0x14a259670`). No `0x142fde810`/`0x142fdfeb0`/`0x142ce4d40`/`0x143382190`/`0x1433814e0` path reaches `0x142eca9a0`.
+   Destruct flag map (`0x14337fdb0`, confirmed today): bit4 `0x143380230` fires `ObjectDestroyedEvent`/`BlueprintStateChangedEvent`; bit5 `0x14f1be8b0(obj, context==1?6:50, 0)` plays sound; bit7 `0x14372f8a0(comp386, context)` Health OnDestruct (participant message/yield only, no ruin); bit8 `0x142d16300` neighbour/area refresh; bit9 `0x14e366410` Dying-object/none; bit11 `0x142cde880` field grid; bit12 (context2, StateBits bit0) field polygon removal `0x143703830`; bit13 `0x1433810a0`; bit14 the deconstruction state above; bit16 (context1) `0x143801b90`; bit17 session object removal. Bit15 handled earlier in `0x143382190`; bits 0/1/3/10 are clear in demolish flags (bit 10 not read here, UNKNOWN). `0x143382050`→`0x143382190` clear hovered handle `+0x87c` through protected `0x14f8ffc70`.
+   The click itself only queues the destruction (`0x143382190` → protected `0x1511c24c0`); the moment of execution is the next game tick (log string `rdgs::CGameObject::DestructNextGameTick` in `0x143381e60`, `"Destruct next GT with context {} ({})"` at `0x14572fe90`). The protected queue body and the protected spawner `0x14a27b610` body are UNKNOWN; the onset of state 5/6 inside `0x14337fdb0` is proven.
+
+3. **Sounds on demolish.** Anno 117 has **no `DestroySounds`** field (neither in files nor exe; that is 1800). The demolish click play is **SoundEmitter event 50 `OBJ_SelfDestroy`** (ordinal 50, single-player template `+0x40`, reader tag `0x1428445a0`/`0x142843180`). It is started by `0x14337fdb0` bit 5: `0x14f1be8b0(obj, 50, 0)` at `0x14337ff3d` (context 2 → 50; context 1 → 6 `OBJ_DestroyOrKill`). `0x14f1be8b0` requires component 733, `(b[obj+0xb4] & 0x21) != 0` (StateBits bit0 GameLogic or bit5 Blueprint), valid session (`[0x14746ed58]`), per-frame counter `i[session+0xfc] < 100`, then calls `0x143661740(comp733, assetGuid, 50)`; if the object lacks comp 733 or StateBits &0x21 is 0, nothing plays. `0x143661740` resolves the SoundEmitter template (`0x142a13e90([0x14746f648].vt3())`), dispatcher `0x143662160` maps event 50 to template `+0x40` `OBJ_SelfDestroy`, and each Audio GUID goes through `0x143661880` → protected `0x14fc95b50` (UNKNOWN body). For multi-object selection in the object loop the direct flags `0x37f90` have bit5 cleared (`0x142fe051a` `cmov`), so the direct path plays no event 50 for `count>1`; the `0x142ce4d40` path (`0x3ffb0`) keeps bit5, and each module recursed from bit 15 gets flags `&0xffff7fff` (bit5 kept) and plays its own event 50. Shipped: 397 asset elements + 64 template elements of `OBJ_SelfDestroy` (e.g. Monument 51725, Production 51729, Production Area 51731, Street Roman 51750, NavalUnit 62115; most common 51727, 141283, 141299, 54858), **no global default in properties.xml** (only template/asset lists; missing list = no sound). No `SessionSoundConfig` fallback, no `DestroySounds` event 7, and no `0x143515ce0` MultiAction global path is called by the demolish click; the batch scripted destroy handler `0x14415a790` still uses `0x143515ce0(3, 50, asset, pos, count, …)` (job 208). `collapse_smoke.cfg` has no sound tracks. **[Job 217A, refined 2026-12-30: single-object event 50 call below boundary at `0x14337ff3d` (`0x14337fdb0` bit5, context 2) → thunk `0x1433838a0` (`jmp 0x14f1be8b0`; body at/above `0x1478ed000` UNKNOWN); multi-target direct objects with flags `0x37f90` invoke protected batch thunk `0x142ff76c0` at `0x142fe05f6` with event **50**, averaged position, countBuild `N−B`, countBlueprint `B`, flag 0; objects via `0x142ce4d40` get flags `0x3ffb0` and modules `0x37fb0`; MP event 50 reads `+0x650` BLD_MP_Destroy (fallback `+0x40`); event 6 context 1 only; `OBJ_DestroyOrKill` 377 assets/66 templates today; `BLD_MP_Destroy` 371/64; no DestroySounds; see sound.md "Job 217"]**
+
+4. **Afterwards / frees.** Demolish leaves **nothing on the ground**: no ruin, debris decal or replacement object is spawned in the demolish chain (`0x143380230` events only, `0x14372f8a0` health OnDestruct/yield only); the "Dying Object" asset **1001521** + 3000-ms state 5 is only created in `0x143380820` when flags bits 2+3 are set (`0x37fbc` from health destruction `0x1432efb60`), which demolish flags do not have. Ruin state (`EnterRuinState 0x1437b09a0`) is a Health path, not demolish. After the queued destruct runs (`0x1433814e0`): `0x14337fdb0` flags fire events/sound/area/field refresh, `0x1433814e0` removes the object pointer from the area vector `[area+0x1b0]` (binary search `0x1433816e5`–`0x143381749`), clears its area-list bit (`b[obj+0x12] &= 0xFB`), calls renderer removal `0x14306c880`→`0x14e361a70` (protected) and optionally `0x14306d080`; GUID/list removal and the final memory free were not found below `0x1478ed000` (UNKNOWN). The collapse state record in the scene node: per-frame `0x1424d3110` called from layer tick `0x1424ca3e0` frees expired records with `0x14adb0580` at `0x1424d31f5`. For states 5/6 the expiry budget is `v1 = 0x80000000 − (start+len)` (32-bit `-len-start-0x80000000`) so `start+len+v1 = 0x80000000` ms, i.e. **no timer expiry** in normal play (it stays until the object/scene node is destroyed, protected); state 3 (fade) gets a 20 000-ms grace after `start+len`; states 2/4/7/8 expire at `start+len` (job 182 confirmed). The preview-record array of `0x142fd2bf0` is freed by its callers with `0x144f1cf14(array, 216, 6)` (e.g. `0x142fdf1ab`/`0x142fdf210`). `0x143382190` also posts the component-341 event path (protected `0x148132bf0`) for objects whose property 341 has 2 entries both 6/7/8.
+
+### Formulas written out whole (units, sources, order, range)
+- **F1. Demolish colour pick `0x142fdf980(2..5 out, tool)`** — mode `m = i[0x14746f640] ∈ {0..4}` (None, Deuteranopia, Protanopia, Tritanopia, HighContrast); `c` = 32-bit little-endian colour at:
+  - if `i[0x140b5e120()+0x10] == 1`: `base = ColorConfig140577 + 0x18f8 + i16(0x142eb2600())*920`; `cGhost = i[base + m*4 + 0xc8]`, `cTint = i[base + m*4 + 0xdc]`, `cBorder = i[base + m*4 + 0xf0]`;
+  - else: `cGhost = i[ColorConfig + m*4 + 0x306c]`, `cTint = i[ColorConfig + m*4 + 0x3080]`, `cBorder = i[ColorConfig + m*4 + 0x3094]`.
+  Unpack (only if `c != 0`; else caller's flag `+0x10` stays 0): `R = u8(c>>16)/255`, `G = u8(c>>8)/255`, `B = u8(c)/255`, `A = u8(c>>24)/255`, range [0,1]. Writes arg2=Ghost, arg4=Ghost, arg3=Tint, arg5=Border (each 4 floats + set byte at +0x10).
+- **F2. Demolish cursor** — `Path A (i[0x140b5e120()+0x10]==1)`: cursor id = `i[TargetBlock + 0xf0]` (2001044 → 2001036 CursorDeleteActive); if 0 fall to the `+0xf4/+0xf8/+0xfc/+0x100` table (`0x142fcfc00`); `0x142df57c0(ui, id, 3)` stores `i[ui + 0x40 + 3*4] = id` (slots 0..3, wins by lowest non-zero slot).
+- **F3. Ripple distance & delay** (`0x143759c40`, `0x143760ce4`): ref = entry in CBuildModeManager hash table `q[r1+0xc0]` (bucket mask `+0xd8`) keyed by `w[session+0x198]` FNV-1a-64 (`b[key]^0xcbf29ce484222325 * 0x100000001b3` then `^ key>>8` * prime), default `q[r1+0xb0]` when key `0xffff`/missing; if ref found, `d = sqrt((f[obj+0x9c] − f[ref+0x14])² + (f[obj+0xa4] − f[ref+0x18])²)` else `d = 0` (tiles); stored `f[mesh+0x48] = d`. `delay_ms = trunc_toward_zero(f[mesh+0x48] · 30)` (float `30` at `0x1463243f0`), int32 ≥ 0.
+- **F4. State/duration decision `0x143760880(mesh, D, arg3)`** (deconstruction arg3=1; `D = Mesh[+0x30]`): with `sil = (arg3==1)`, `delay = j = F3 delay`, `len = D`:
+  1. if `(StateBits b[obj+0xb4] >> 5) & 1` (blueprint): `sil=0; len=D>>1; delay=j`;
+  2. else if `comp386 != 0 && 0x14372edd0(comp386) != 0` (comp386 byte `+0x58`!=0 and Health block `+0x39`!=0): `sil=0; len=D>>1; delay=0`;
+  3. else if `Mesh[+0x54] ForbidCollapseEffect != 0`: `sil=0; len=D>>1; delay=j`;
+  4. else `sil=1; len=D; delay=j`.
+  `state = (arg3==0) ? 1 : (sil*2 + 3)` → demolish gives **5** (collapse) or **3** (fade); `len` range 0..D (D default 3000 ms; if D==0 routine returns at entry); start = `clock_ms + delay`.
+- **F5. Collapse transform (state 5/6, `0x1424bb7b0`)** — `t = clamp((clock+0x320 − start)/len, 0, 1)`; kind `= 11 + ((i[node+0x88]&0x7f00)!=0)` (11/12); if MODEL cfg `+0x192` bit1 (IgnoreRuinState) reset nothing and return (normal draw); else: `u = smooth2(min(max(0,t/0.05),1), 2)` (`0x1451db860(...,2)`), `sink = −0.1·u − 3·t³` (same unit as Y position; added to node Y `f[arg3+4]` and accumulated in `f[arg5]`); half extents `hx = |f[arg3]|·0.5`, `hz = |f[arg3+8]|·0.5`, `ax = 2·frac(hx)−1`, `az = 2·frac(hz)−1`, `n = sqrt(ax²+az²)`, `(vx,vz) = n>0 ? (az/n, ax/n) : (0,0)`; `k = clamp((t−0.1)/0.9, 0, 1)`; angles `θa = vx·k·(π/2)·0.05·0.5`, `θb = vz·k·(π/2)·0.05·0.5` (max 0.03927 rad ≈ 2.25° per axis; constants π/2 `0x146323e10`, 0.05 `0x14632388c`, 0.5 `0x146323af0`), quaternion combined with node quaternion `f[arg3+0xc..0x18]`; colour alpha `A' = trunc(A/255 · (1 − clamp((t−0.7)/0.3,0,1)) · 255)` written to record colour `i[arg4]` (alpha byte >>24).
+- **F6. Timed state list expiry `0x1424d3110`** — for a type-0 record `{state b[+0x18], start i[+0x1c], len i[+0x2c]}` and clock `c = i[[0x14746f0c8]+0x320]`: `v1 = { state 5/6: 0x80000000 − len − start; state 1/3/9/10: 20000; state 2/4/7/8: 0 }` (state 5 writes 255, state 6 writes 223 to `w[arg4]`, states 1/3/9 write 255); if `start+len < c` write `w[arg4]=0`; if `start+len+v1 >=u c` keep, else unlink and free with `0x14adb0580` at `0x1424d31f5`. For 5/6 `start+len+v1 = 0x80000000`, so they do not expire by timer; for 3 the record lives `start+len+20000` ms. **[Job 220A, WRONG main-body wording, 2026-12-30: the condition at `0x1424d31a9 72 04 jb` skips the zeroing when `start+len < clock`, so 0 is written while waiting/running (`start+len >= clock`) at `0x1424d31ab 66 45 89 39`; state 5/6 write 255/223 (`0x1424d3186`/`0x1424d3190`) after the length is over; the checks note at 4838-4839 stands; record+0x44 bit31 set at `0x1424d3147 41 09 68 44`; see "Job 220" 220A]**
+- **F7. Collapse smoke spawn `0x1424d2030` state 5/6** — for `u8(state−5) <= 1` (`0x1424d27e2`) root record only (arg8==0): file `data/base/graphics/engine/feedback/collapse_smoke.cfg`; transform = arg7 (position/quaternion/scale) with scale × `MeshRadius` if `f[Mesh+0x78] > 0`; spawn `0x14255bd70(world, &path, 1, &transform, 25, layer)` at `0x1424d28bd`, effect `+0x44 |= 0x1000`; loop over children FILE models (vt1==1) with same state/delay and arg8=1 (skips dust at `0x1424d22da`).
+- **F8. DestructionEffect for mesh graphs `0x142eca9a0`** — if `ColorConfig + 0x2ba0` (MeshGraphColors.DestructionEffect.ParticleEffectCfg) non-empty and `+0x2ba8` Sparseness != 0: for each surviving 8-byte tile point `(ix,iz)` of the filtered list, `x=float(ix)+0.5`, `z=float(iz)+0.5`, ground `y` via `0x142d26880(world,&pos,&xz,0x1456f4388,0)`, random yaw half-angle `t5 = (float(rng15())/32767 · 6.28318548) · 0.5` (`rng15 = 0x155c6eeb0`, protected; sin/cos `0x14076e070`/`0x14076e2d0`), spawn `0x14a259670(world, area, path, &S, seqId, 0, owner, 0)` at `0x142ecac4c` — **mesh-graph tools only, not buildings**.
+
+### Address / byte table (what code does · viewer read-only use · what finds it again)
+All addresses below are `< 0x1478ed000` unless marked protected (UNKNOWN, body not read).
+
+| Address · bytes / key | What code does in the engine | Viewer today | Finds again |
+|---|---|---|---|
+| `0x142fdc6c0` (172 B; `q[rect+0x34]=v3`) | Demolish slot 12: resolves object under cursor, checks component 416 (`0x1436591d0`), stores its handle in rect record `+0x34` for the marked target | not used | vtable `0x1456f57d8` slot 12; store `+0x34`, component 416 |
+| `0x142fde810` (1421 B; `0x142fdebc7 call 0x142fdfeb0`, `0x142fdeace 0x142ce4d40`, `0x142fdec41 0x142fdeda0`, `0x142fdec52 0x142fdf5a0`, `0x142fdeaa5 0x142fdfdc0`, `0x142fdea83 0x142fde360`) | `CTargetModeDemolish::ApplyDestructionRect` (slot 13): tile rect/object apply; selects warning, object loop, modifiers by `+0x216..+0x220`; shows warning text; stops/updates target UI | not used (plot.rs right-click removes own row only) | string `0x1456f8130`, vt `0x1456f57d8`, calls above |
+| `0x142fdfdc0` (229 B; vt3(26628) → `0x14da5fe20`) | Demolish warning text chooser: UIConfigOnScreenWarning 26628 code 1..4 → text, shown on screen | not used | immediate `26628` (`0x6804`), vtable call `0x14da5fe20` |
+| `0x142fdfeb0` (2104 B; `0x142fdff99 0x143176430(...,64)`, `0x142fe00ba 0x14fe36770`, `0x142fe0389 0x142ce4d40`, `0x142fe0508 0x37f90`, `0x142fe051a 0x37fb0`, `0x142fe0525 0x143382190`) | Demolish object loop: resolves handles from rect/selection, skips comp 381≠0, tests health 339 (protected `0x14fe36770`), filters blueprints/options, calls `0x142ce4d40` or direct `0x143382190(obj, 0x37fb0 if count<=1 else 0x37f90)`, warns or collects; aggregates ref-sell/UI at end | not used | calls at `0x142fe0389`/`0x142fe0525`, bytes `e8 66 1c 3a 00` and immediates `0x37f90`/`0x37fb0` |
+| `0x142fdeda0` (1578 B; `0x142fdee44 0x142fd2bf0`, `0x142fdf0f6 0x155b03e40`, `0x142fdf0b8 vt51`) | Demolish modifier `+0x217` (identical objects): gathers preview records via `0x142fd2bf0`, runs per-type handler `0x14df10a00(type)->vt67/vt68` and shows/handles them; frees records `0x144f1cf14` | not used | call `0x142fd2bf0`, type table `0x1456f6050...`, flag `+0x217` |
+| `0x142fdf5a0` (992 B; `0x142fdf4a0(...,496)`, `0x142c9cc70` packets) | Demolish modifier `+0x218` (same category/all): rect classify, selection packet, cell/object collect | not used | flag `+0x218`, call `0x142fdf4a0` |
+| `0x142fd2bf0` (327 B) + `0x142fd1c50` (1545 B; `0x142fd21b8 0x155b03e40`, `0x142fd20c0` table `0x1456f5d80`) | Target-mode slot 19 preview-record builder: fills up to 3 × 216-byte entries (position, rotation, tile-class bits from blocking-grid/area, per-asset type preview callbacks); no refund arithmetic, no CGameObject | not used | slot 19 `0x1456f57d8+0x98`; callers `0x142fdeda0`, `0x142fdda00`, `0x142fe12c0`, `0x142fe1dc0`, `0x14369f2b0`, `0x1436a0720` |
+| `0x142fdf980` (1080 B; `0x142fdf9af 0x14c5fc950`, `0x142fdfb03` offsets `0x19d4`/`0x19e8`, `0x142fdfd23`, `0x146324540=255`) | Demolish slot 21: returns DeleteGhostColor (arg2,&arg4), DeleteTintColor (arg3), DeleteBorderColor (arg5) as RGBA floats for mode `i[0x14746f640]`, per-region `SelectionCircleColors.<Region>.DeleteColors` when `0x140b5e120()+0x10==1`, else `TargetModes.DeleteColors` | not used | slot 21 `0x1456f57d8+0xa8`; offsets `+0x19c0/0x19d4/0x19e8` and `+0x306c/0x3080/0x3094`; call `0x14c5fc950` (549) |
+| `0x142aa0060` (2028 B; `0x142aa00ff` tag `BorderColorDemolish` 0x145693ef0 → `+0x3c`; `DeleteColors` tag 0x145693b70 → `+0xb4`; 5 × 0x14 colours) | ColorConfig 140577 `SelectionCircleColors.<Region>` reader: BorderColor* at `+0x00..+0xa0`, default copies `+0xb4..`, DeleteColors `+0xb4/+0xc8/+0xdc/+0xf0/+0x104`, Upgrade/Downgrade/Pipette/Move/Customize/SelectionRectangleColors `+0x2bc` | not used | strings `0x145693ef0`/`0x145693b70`/`0x145693f08`; offsets; called at `0x142aa6e22`/`0x142aa6f86`/`0x142aa7042` |
+| `0x142aa6190` (5835 B; `0x142aa6d47 SelectionCircleColors`, `0x142aa6e22/0x142aa6f86/0x142aa7042 call 0x142aa0060`, `0x142aa72f6 0x142aa2080`, `0x142aa77fd 0x142aa4620`) | ColorConfig 140577 reader (property 549): blocks at `+0x18f8` Meta / `+0x1c90` Roman / `+0x2028` Celtic / `+0x23c0` Egyptian (stride 920), MeshGraphColors `+0x2790`, TargetModes `+0x3008` | not used | strings `SelectionCircleColors` 0x145694a68, `MeshGraphColors` 0x145694a90, `TargetModes` 0x145694b00 |
+| `0x14c5fc950` (314 B, property 549) | Property getter returning ColorConfig 140577 block | not used | property id `549` (`0x225`), call `0x142fdf9af` |
+| `0x142aa2080` (1437 B) / `0x142aa2910` (2nd pass) | MeshGraphColors readers: `DestructionEffect` at `+0x410` (`ParticleEffectCfg` string +0, `Sparseness` int +8 via `0x142aa1c50`), ConstructionEffect `+0x3c8`, MultiMoveEffect `+0x420` | not used | tags `DestructionEffect` 0x145694cd8, `Sparseness` 0x145694d68, `ParticleEffectCfg` 0x145694d78 |
+| `0x142aa4620` (1138 B) | ColorConfig `TargetModes` reader: CopyColors `+0x00`, DeleteColors `+0x50` (DeleteRect +0x50, DeleteGhost +0x64, DeleteTint +0x78, DeleteBorder +0x8c, flag ShowDeleteRectOnFirstBuilding +0xa0) at ColorConfig `+0x3008` | not used | tag `TargetModes` 0x145694b00; offsets; called `0x142aa77fd` |
+| `0x142fcfc00` (2429 B; reads Target block `+0xf0/+0xf4/+0xf8/+0xfc/+0x100`; `0x142fcfd68`, `0x142fcfff3`, `0x142fd007b`) | Target cursor chooser: picks cursor asset from Target block (+0xf0 in Path A, other fields by context/mode); returns asset id | not used | callers `0x142fcf572`, `0x140f4f6bc`; field reads `+0xf0..+0x100` |
+| `0x142fcf250` (1090 B; `0x142fcf572 call 0x142fcfc00`, `0x142fcf5cd 0x142df57c0(ui,id,3)`) | Target hover/cursor update: updates rect-record cursor info, calls slot 11/13, chooses and sets UI cursor asset in slot 3, keeps hovered handle | not used | call `0x142fcf572`, `0x142df57c0(...,3)` |
+| `0x142df57c0` (bytes `48 83 ec 28 49 63 c0 4c 8b d1 89 54 81 40…`) | Cursor setter: stores asset id into `i[ui + 0x40 + slot*4]` (slots 0..3); lowest non-zero slot wins in consumer | not used | bytes `89 54 81 40` at `0x142df57ca` |
+| `0x142d1bb30` (624 B; reads `+0x830/+0x840`, writes `+0x28/+0x38` of preview record, calls `0x142fcf250`) | Target-manager per-frame hover update: copies rect-record/object colour into the hover record, updates highlight and cursor | not used | calls `0x142fcf250` at `0x142d1bbb9` |
+| `0x142c7c060` (1975 B; `0x142c7c44d +0x830`, `0x142c7c4d9 r13.vt21(...,&s_70,&s_88,&s_d8,&s_f0)`) | Field-polygon highlight overlay update: dynamic-casts active target mode, calls its slot 21, packs returned Delete colour into ARGB for RandomMapObject 416 cell highlight/draw flags (`0x80000200`/`0x80000`); only static caller of slot 21 found below boundary | not used | `0x142c7c4d9` `vt21`, `0x142c7c44d [+0x830]` |
+| `0x142ce0080` (lead from job 207, not re-read today) | `Selection:DestructSelected()` (Delete key): calls `0x142ce4d40` or `0x143382190(obj, 0x3ffb0)` / queues functor `0x143382050` flags `0x33fbc` | not used | job 207; not re-read |
+| `0x142ce4d40` (1599 B; `0x142ce4d6b 0x14382ec30`, `0x142ce4dc8 0x142e31540`, `0x142ce4e57 SelectionFeature 141600`, `0x142ce5302 imm 0x3ffb0`, `0x142ce530e 0x143382050`) | Destruction context for one object: builds DESTRUCT context/events, uses SelectionFeature 141600 fields, checks components 366/367/858, scene/background lists; ends with `0x143382050(obj+0x80, 0x3ffb0)` or queued functor | not used | callers `0x142ce0080`, `0x142fde810`, `0x142fdfeb0`; bytes `ba b0 ff 03 00` at `0x142ce5302` |
+| `0x143382050` (109 B; `0x143382070 0x143176430(...,127)`, `0x14338207f call 0x143382190`) | Destroy by handle: resolves object, calls `0x143382190(obj, flags)`, clears hovered handle `i[area+0x87c]` via protected `0x14f8ffc70` | not used | call `0x14338207f` |
+| `0x143382190` (466 B; `0x14338219f bt edx,0Fh`, `0x1433821db call 0x143382050(module, flags&0xffff7fff)`, `0x1433822bf 0x143389390`, `0x1433822df/2e7 0x143d1bff0/0x143d1be00`, `0x143382310 0x148132bf0`, `0x143382354 call 0x143dc4a50→0x1511c24c0`) | Destroy object: if bit 15 set recurse component 346 modules (clearing bit 15); snap `0x14e865400`; for property-341 entries 6/7/8 posts `0x9ff09e6d/0xe75ef2a0` through protected `0x148132bf0`; else queues destruction context 2 + flags via protected `0x1511c24c0` (body UNKNOWN) | not used | bytes at those addresses; component id `346` (`0x15a`) |
+| `0x1511c24c0` / `0x143dc4a50` (protected, ≥0x1478ed000) | Queue/execute deferred destruction context (context 2 = demolish, flags unchanged); body UNKNOWN | not used | call at `0x143382354` `e8 f7 26 a4 00` |
+| `0x1433814e0` (966 B; `0x143381569 0x14337fdb0`, `0x1433816e5` area binary search, `0x1433816b8 0x140a9c1b0`, `0x143381809 0x14e361a70`, `0x14338182f 0x14306d080`) | `CGameObject::Destruct`: logs destruction context, runs `0x14337fdb0(obj, context, flags)`, removes object pointer from area vector `[area+0x1b0]`, clears `b[obj+0x12]&~4`, calls renderer removal thunks | not used | string `rdgs::CGameObject::Destruct` 0x1457300e0; call `0x143381569` |
+| `0x14337fdb0` (1151 B; bit tests `0x14337fe1f` (bit12), `0x14337fef4` (bit4), `0x14337ff0b` (bit5), `0x14337ff44` (bit7), `0x14337ff7c` (bit3), `0x14337ffa5` (bit13), `0x14337ffb9` (bit14), `0x14337fff9` (bit1), `0x143380028` (bit0), `0x14338005a` (bit8), `0x1433800ea` (bit17), `0x143380125` (bit9), `0x143380142` (bit11), `0x14338017f` (bit16)) | Destruct flag dispatcher: bit4 events, bit5 sound event 6/50 via `0x14f1be8b0`, bit7 health OnDestruct, bit8 area refresh `0x142d16300`, bit9 `0x14e366410`, bit11/12 field updates, bit13 `0x1433810a0`, bit14 distance + `0x14375fa70` (deconstruction state), bit16/17 extra | not used | immediates and bit tests; calls `0x143381569` | **[Job 217A, 2026-12-30: bit5 calls thunk `0x1433838a0` at `0x14337ff3d`; body `0x14f1be8b0` is above boundary UNKNOWN; see sound.md "Job 217"]**
+| `0x143759c40` (327 B; `0x143759d51 sqrt`, `0x143759d62 f[mesh+0x48]=v1`) | Computes distance `d` from object x/z to CBuildModeManager reference entry (hash table keyed by `w[session+0x198]`, fallback manager+0xb0), stores mesh+0x48 | not used | formula F3; store bytes `c5 fa 11 76 48` at `0x143759d62` |
+| `0x14375fa70` (75 B; `0x14375fa97 mov rdx,[rax+rbx*8+30h]`; **WRONG, 2026-12-30 (Job 220C):** `0x14375fa97` is `48 85 c0` `test rax,rax`; the mov is `0x14375fa9c 48 8b 54 d8 30`) | Chooses Mesh duration (`arg2==0 → +0x30 DeconstructionEffectDuration`, `arg2==1 → +0x38 MoveEffectDuration`) and calls `0x143760880(mesh, duration, arg2+1)` | not used | bytes `48 8b 54 d8 30` at `0x14375fa97`; call `0x143380023` (`0x14337fdb0`) |
+| `0x143760880` (1563 B; `0x1437608b1 cmp byte [rcx+30h],3`, `0x143760cbf sete sil`, `0x143760cc8 vmulss 30`, `0x143760ce4 bit5`, `0x143760cee 0x14372edd0`, `0x143760d17 cmp byte [rax+54h],0`, `0x143760d35 movzx ebx,sil; add bl,bl; add bl,3`, `0x143760dc1 call 0x1422d43a0`) | Starts the deconstruction/move timed state (state 5 collapse or state 3 fade) with ForbidCollapseEffect/health/blueprint rules, delay `trunc(30·d)` and duration D or D/2; spawns via protected `0x14a27b610`; resets mesh +0x10=-1/+0x30=0 | not used | bytes and constants above; call site `0x1422d43a0` |
+| `0x14372edd0` (54 B; reads `b[arg1+0x58]`, `0x1429f8cd0`, returns `b[r1+0x39]`) | Health/RuinState flag test of comp 386: true iff health comp byte +0x58≠0 and Health block byte +0x39≠0 (0 if comp/config missing) | not used | bytes/offsets; call `0x143760cee` |
+| `0x1422d43a0` (thunk `e9 …` → protected `0x14a27b610`) / `0x14a27b610` (protected) | Timed visual-state spawner entry (receiver layout proven in `0x1424d2030`); body UNKNOWN | not used | calls `0x143760dc1`, `0x14375f5d7`, etc. |
+| `0x1424d2030` (2584 B; `0x1424d20bc start=clock+arg3`, `0x1424d21e4` state/len store, `0x1424d22be` recurse children, `0x1424d2356 state==2`, `0x1424d27e2 state 5/6 collapse_smoke`) | Creates a type-0 visual-state record `{state +0x18, start +0x1c, len +0x2c, …}`; recurses FILE children same state/delay with arg8=1; state 2 spawns construct dust; **state 5/6 spawns `collapse_smoke.cfg`** (`0x14558ab10`) scaled by MeshRadius +0x78, flag `+0x44|=0x1000` | `rust/app/src/site_dust.rs` reads construct paths/turn; `dusty.rs` uses collapse_smoke as show burst; no state 5/6 record code | strings `0x14558ab80`/`0x14558abf0`/`0x14558ab10`, `0x1424d27e2` bytes `41 80 ec 05 41 80 fc 01` |
+| `0x1424bb7b0` (1480 B; `0x1424bb82f t; 0x1424bb985 states 5/6; 0x1424bb990 cfg+0x192 bit1; 0x1424bba0b kind 11/12; 0x1424bbd14 kind 14`) | Mesh visual-state reader: state 5/6 collapse kind 11/12 with sink/tilt/alpha formulas, IgnoreRuinState skip; state 3 fade alpha (kind 15 blueprint / record alpha); state 2 kinds 15/1/16; state 7 kind 14; state 10 kind 18 | GLSL show mirrors part; state reader not used | bytes at `0x1424bb990`, `0x1424bba0b`, `0x1424bbd14`; constants `0x14632388c…` |
+| `0x1424d3110` (1028 B; `0x1424d3173` switch, `0x1424d3198`, `0x1424d31a3`, `0x1424d31f5 0x14adb0580`) | Per-frame expiry of type-0 visual-state records: states 5/6 never timer-expire (`0x80000000` budget), state 3 has 20 000 ms grace, states 2/4/7/8 end at start+len; frees record with `0x14adb0580` | not used | bytes `8d 04 1a 41 03 c3 3b c6` at `0x1424d31af`, call `0x1424d31f5` | **[Job 220A, 2026-12-30: per-frame tick sets `record+0x44 |= 0x80000000` at `0x1424d3147`, computes skip mask into w[arg4]: 0 while `start+len >= clock` (`0x1424d31a3..31ab`), 255 for state 5 after `start+len < clock`, 223 for state 6; state 5/6 no timer expiry; see "Job 220" 220A]**
+| `0x143380230` (1510 B; `0x143380360 0x1403906a0 "BlueprintStateChangedEvent"`, `0x14338064f "rdgs::events::ObjectDestroyedEvent"`) | Destruct helper (flag bit4): fires BlueprintStateChangedEvent for blueprints and ObjectDestroyedEvent for participants | not used | strings `0x14572f768`/`0x145730148` |
+| `0x14372f8a0` (1379 B; `0x14372f8bf` participant, `0x14372fbc0 ParticipantMessageEvent`, `0x14372fcf3 0x143733ca0`) | CPropertyHealth::OnDestruct (flag bit7): participant message event, yields/ruin bonus calc `0x143733ca0`; no ruin/object spawn | not used | string `rdgs::CPropertyHealth::OnDestruct` 0x145754110 |
+| `0x143380820` (2173 B; `0x143380916 asset 1001521`, `0x143380bcd 0x14a27b610 state 5, 3000`, `0x143380bd2` events) | Destruct flag bits 2+3 path (health destruction `0x37fbc`): creates Dying Object 1001521, condition bits, starts state 5 collapse 3000 ms constant; **not called by demolish flags** | not used | string `Dying` asset 1001521; immediate 3000; call `0x14337ff9e` |
+| `0x14f1be8b0` (149 B; `0x14f1be8ea test b[arg1+0xb4],0x21`, `0x14f1be930 call 0x143661740`) | Sound event helper: if comp 733 exists, StateBits &0x21, session valid and session+0xfc <100, increments counter and plays event `arg2` (context2 → 50 `OBJ_SelfDestroy`, context1 → 6 `OBJ_DestroyOrKill`) on asset guid | not used | bytes `74 04 89 da eb 07 49 8b 51 08 8b 52 08`; call `0x14f1be930` | **[Job 217A, WRONG, 2026-12-30: `0x14f1be8b0` is at/above `0x1478ed000` (protected `.code`); comp733 / StateBits &0x21 / session+0xfc<100 / asset-guid fallback are not proven below boundary and stay UNKNOWN/INFERRED; below boundary: `0x14337ff3d` calls thunk `0x1433838a0` with event 50/6; see sound.md "Job 217"]**
+| `0x143661740` (lead job 208, confirmed by call here `0x14f1be930`) | SoundEmitter play on component: requires `b[comp+0x10]&8`, resolves template `0x142a13e90([0x14746f648].vt3())`, dispatcher `0x143662160`, plays via `0x143661880`→protected `0x14fc95b50` | not used | event ordinal 50 at call; tag `OBJ_SelfDestroy` reader `0x1428445a0` |
+| `0x1428445a0` / `0x142843180` | SoundEmitter XML reader: `OBJ_SelfDestroy` read by `0x1428445a0` (takes OBJ_SelfDestroy), single-player event 50 template `+0x40` | not used | tag strings in properties-meta; job 208 offsets |
+| `0x142eca450` (1359 B; reads `+0x2ba8` Sparseness, dedups tile lists, `0x142eca88d 0x142eca9a0`) | Mesh-graph destruction dust: filters removed graph cells, spawns DestructionEffect per surviving cell via `0x142eca9a0` | not used | offsets `+0x2ba8`, call `0x142eca88d`; callers `0x142eece30` etc. |
+| `0x142eca9a0` (817 B; `0x142ecaa08 vt3(140577)`, `0x142ecaa17 0x14c5fc950`, `0x142ecaa37 [+0x2ba0]`, `0x142ecac4c 0x14a259670`) | DestructionEffect spawner: reads ColorConfig MeshGraphColors.DestructionEffect path `+0x2ba0`, for each tile centre samples ground `0x142d26880`, random yaw half-angle from `0x155c6eeb0`, spawns via protected `0x14a259670`; mesh-graph tools only | not used | offsets `+0x2ba0`/`+0x2ba8`, call `0x14a259670`; caller `0x142eca450`, `0x142fb00c0` |
+| `0x142ce2d80` / `0x142ce39d0` (colour helpers; in `0x142c7c060` calls `0x142c7c388`) | Region/state highlight colour helpers for polygon-field overlay (not demolish building colours) | not used | call `0x142c7c388` |
+| **NOT READ (protected ≥ `0x1478ed000`)** `0x1511c24c0`/`0x143dc4a50` destruction queue, `0x14a27b610` state spawner, `0x14fc95b50` sound play, `0x14a259670` effect spawn, `0x14fe36770` health/demolish permission check, `0x14f8ffc70` hover clear, `0x14cb01f60` LineColorDemolish reader, `0x14f8e5c20`, `0x14ef2e1c0`, `0x148132bf0`, `0x14e361a70`, `0x155c6eeb0` RNG | bodies not read | not used | addresses at call sites above; **UNKNOWN** |
+
+### Shipped-data checks (extracted 117 `assets.xml`/`properties.xml`/`properties-meta.xml`/`templates.xml`/`collapse_smoke.cfg`)
+- **ColorConfig 140577** (assets.xml lines 182326–186230): `SelectionCircleColors` present for Roman, Celtic, Egyptian with **identical values in all three regions**; `SelectionRectangleColors.LineColorDemolish` identical in all three. Mode order 0 None / 1 Deuteranopia / 2 Protanopia / 3 Tritanopia / 4 HighContrast; colour ints (0xAARRGGBB):
+  - `BorderColorDemolish` (region block `+0x3c`): None/Trit/HC `0x7EAB4646`, Deut `0x7E00B0FF`, Prot `0x7E8A2BE3`.
+  - `LineColorDemolish` (`SelectionRectangleColors`): None/Trit/HC `0xFFAB4646`, Deut `0xFF00B0FF`, Prot `0xFF8A2BE3`.
+  - `DeleteColors` (region block `+0xb4..+0x104`, used by slot 21 Path A): DeleteRectColor = DeleteGhostColor: None/Trit/HC `0x96AB4646`, Deut `0x9600B0FF`, Prot `0x968A2BE3`; DeleteTintColor: None `0xFFC0504D`, Deut `0xFF00B0FF`, Prot `0xFF8A2BE3`, Trit `0xFFD16464`; DeleteBorderColor: None `0x32C0504D`, Deut `0x3200B0FF`, Prot `0x328A2BE3`, Trit `0x32D16464`; DeleteCursorBeamColor: None/Trit/HC `0x64AB4646`, Deut `0x6400B0FF`, Prot `0x648A2BE3`.
+  - `TargetModes.DeleteColors` (`ColorConfig+0x3058..0x3094`, slot 21 else): DeleteRectColor None/Trit/HC `0x4BAB4646`, Deut `0x4B00B0FF`, Prot `0x4B8A2BE3`; DeleteGhostColor None/Trit/HC `0x64C0504D`, Deut `0x640084FF`, Prot `0x648A2BE3`; DeleteTintColor None `0xE1C0504D`, Deut `0xC80084FF`, Prot `0xC88A2BE3`, Trit/HC `0xC8C0504D`; DeleteBorderColor None/Trit/HC `0xC8C0504D`, Deut `0xC80084FF`, Prot `0xC88A2BE3`. `ShowDeleteRectOnFirstBuilding 1`.
+  - `MeshGraphColors` in 140577: `DestructionEffect.ParticleEffectCfg = data/base/graphics/engine/feedback/collapse_smoke.cfg` (line 185575; no Sparseness → properties default 2).
+- **Cursors**: asset 2001044 Delete (assets.xml 219705): `CursorTarget 2001036`, `CursorDisable 97653`, `CursorMode 2001030`, `CursorPosition 2001036`, `CursorPositionDisable 97653`. 2001030 CursorDelete `data/base/graphics/ui/cursors/cursor_delete.png` HotSpotY 16; 2001036 CursorDeleteActive `data/base/graphics/ui/cursors/animated/distruct.ani` + spritesheet `.../cursor_destroy.png`.
+- **Durations/flags**: `DeconstructionEffectDuration` default 3000 ms (properties.xml 2377); set 0 on assets 154600 QuestObjectCollectibleWater and 159107 QuestObjectGeneric (assets.xml 1723603/1723680) and template HarborPropObject (templates.xml 14253); reader `0x1429afa90` stores Mesh `+0x30`. `ForbidCollapseEffect` 1 on one 117 asset only, 151958 "Twitch Ornament Town Crier" (assets.xml 269900), Mesh `+0x54`. `IgnoreRuinState` 1 on 235 models (28,104 cfg occurrences, 235 ones; MODEL `+0x192` bit1). `DestructionDelayPerFloor` absent in 117 properties/assets/templates and exe (1800 only, 100 ms).
+- **Sound**: `DestroySounds` absent in 117 files/exe; `OBJ_SelfDestroy` 397 elements in assets.xml + 64 in templates.xml (examples: Monument 51725, Production 51729, Production Area 51731, Street Roman 51750, NavalUnit 62115; most frequent 51727×72, 141283×50, 141299×42, 54858×20, 51729×19); no default list in properties.xml; `OBJ_DestroyOrKill` 375 assets / 66 templates. `OBJ_SelfDestroy` reader `0x1428445a0`, tested by `0x142843180`. **[Job 217B, confirmed/added 2026-12-30: raw `OBJ_SelfDestroy` tags = 397 assets (395 open list elements + 2 self-closing; 393 non-empty lists, 404 Sound items due 11 double-sound ships; 31 distinct Audio, 2 template-only) + 64 templates; `OBJ_DestroyOrKill` 377 assets (375 list + 2 self-closing) + 66 templates; `BLD_MP_Destroy` 371 assets + 64 templates (32 Audio); "most frequent 51727x72, 141283x50..." were only one XML shape; full own-asset counts 51727=90, 141283=53, 141299=48, 54858=21, 51729=23; no default in properties.xml; see "Job 217" 217B]**
+- `collapse_smoke.cfg` (data/base/graphics/engine/feedback/collapse_smoke.cfg, 2909 B): PARTICLE `dust_construction_small_01.rdp`, TimeScale 1.2, Scale 0.3, Alpha 0.25, SoftParticlesEnabled 1; SEQUENCE tracks Type 2 0..7166 ms, Type 1 1167..7167 ms; no sound tracks.
+- `SelectionFeature` asset 141600 is used by `0x142ce4d40`/`0x14382ec30` DESTRUCT context fields (+0x28..+0x48); `Dying Object` asset 1001521 only by `0x143380820`.
+
+### Old-doc marks (placed here; parent to copy marks into old docs if needed)
+- **Job 207 (`ANNO117-OBJECT-CONDITION-BITS.md` ~3903–3950): partly refined, 2026-12-30.** `0x142fde810`/`0x142fdfeb0`/`0x142ce4d40`/`0x143382050`/`0x143382190`/`0x143380230`/`0x142fd2bf0`/`0x142fd1c50`/`0x142fdf980`/`0x142fcfc00`/`0x142df57c0`/`0x142aa0060`/`0x142aa6190` re-read and hold. **Addition/correction:** (a) `0x142fdfeb0` does not always call `0x142ce4d40` at `0x142fe0389`; the usual path is direct `0x143382190(obj, 0x37fb0 if q[arg6+0x10]<=1 else 0x37f90)` at `0x142fe0525` (`e8 66 1c 3a 00`), and `0x142ce4d40` only when the Building block `+0x88`/field-grid path takes it; (b) demolish slot 21 returns **DeleteColors** (`DeleteGhostColor` twice, `DeleteTintColor`, `DeleteBorderColor`), not `BorderColorDemolish`/`LineColorDemolish`; per-region `SelectionCircleColors.<Region>.DeleteColors` or `TargetModes.DeleteColors`; `BorderColorDemolish`/`LineColorDemolish` consumers still UNKNOWN; (c) `0x142fd2bf0`/`0x142fd1c50` produce 3×216-byte data preview records only, not a ghost object, and not on the plain click path; refund cost formula still UNKNOWN; (d) flags bit map now proven (`0x3ffb0`/`0x37fb0`/`0x37f90`); context 2 → sound event 50.
+- **Job 208 (`docs/shared/fixes/sound.md` 3489/3531/3547): partly WRONG/answered, 2026-12-30.** 117 has no `DestroySounds`; event 50 `OBJ_SelfDestroy` trigger found below boundary: `0x14337fdb0` bit5 → `0x14f1be8b0(obj, 50, 0)` at `0x14337ff3d` (context 2; context 1 → event 6); requires comp 733, StateBits &0x21, session, counter <100; then `0x143661740` → dispatcher `0x143662160` (event 50 → template `+0x40`) → protected `0x14fc95b50`. **[Job 217A, corrected 2026-12-30: the `0x14f1be8b0` body details (comp733, StateBits &0x21, session, counter<100, then 0x143661740) are at/above `0x1478ed000` and NOT proven below boundary; below boundary single-object event 50 at `0x14337ff3d` → thunk `0x1433838a0`; add multi-target loop-end call `0x142fe05f6` → protected `0x142ff76c0` event 50, avg position, N−B/B/0; OBJ_DestroyOrKill count 377 assets/66 templates today; BLD_MP_Destroy 371/64; event 6 context 1 only; see sound.md "Job 217"]**
+- **Job 182 (`ANNO117-OBJECT-CONDITION-BITS.md` 3565–3626): confirmed 2026-12-30 + additions.** `0x1424d2030` state 5/6 collapse smoke, sink/tilt/alpha in `0x1424bb7b0`, `collapse_smoke.cfg` 0..7166/1167..7167, `DeconstructionEffectDuration` default 3000 and IgnoreRuinState check `cfg+0x192 & 2` all re-read; **addition:** consumer of DeconstructionEffectDuration is `0x14375fa70`→`0x143760880` reached from destruct flags bit14 (`0x14337fdb0` bit14 → `0x143759c40` then `0x14375fa70(mesh, context==3?1:0)`), state 5 or state 3 by ForbidCollapseEffect (`Mesh+0x54`), health `0x14372edd0`, blueprint bit5; delay `trunc(30·d)`; state 5/6 visual-state record has no timer expiry (`0x1424d3110` budget `0x80000000`); **DestructionEffect consumer found** `0x142eca450`/`0x142eca9a0` (mesh-graph cell dust), not building demolish; MODEL IgnoreRuinState skip proven at `0x1424bb990`. **[Job 220A, 2026-12-30: FILE-child recursion of `0x1424d2030` confirmed; props (nested FILE cfg parts) receive the same state-5 collapse F5 through their inner MODEL; DECAL handler `0x14232a090` calls protected `0x1424d2b50` when state !=6; see "Job 220"]**
+- **Job 173/1800 notes**: no change needed for ghost.fx; demolish does not use ghost.fx/preview object; `DestructionEffect` not a building effect.
+
+### Viewer differences (read-only; not edited)
+- `rust/app/src/desk/plot.rs:50-54` uses own colours `RIM/HOUSE/LAID/MAY/MAY_NOT`; `:61` HOW text says "Right-click takes away"; `pub fn takes(&mut self)` at `:888-909` removes the laid building/field from its vector immediately; no demolish target mode, no cursor asset change, no DeleteGhost/Tint/Border colours, no preview record/refund, no state 5/6 collapse, no sink/tilt/alpha, no `collapse_smoke.cfg` spawn on removal, no `OBJ_SelfDestroy` sound, no ruin/debris (nothing stays, same as engine demolish, but without the animation/dust/sound).
+- `rust/app/src/picture/` has no building-demolish path; `picture/feels.rs:150` only camera thud; `rust/app/src/dusty.rs:85-89` lists `collapse_smoke.cfg` as a show burst (`OF_117.burst`), and `rust/app/src/as_ruin.rs` is 1800 ruin only; `rust/sound/src/rules_117.rs` maps `What::Ruined|Shot` to `obj_destroyorkill`/ruin lists, not event 50 `OBJ_SelfDestroy`.
+
+### UNKNOWN / not read
+- Protected bodies ≥ `0x1478ed000`: `0x1511c24c0`/`0x143dc4a50` destruction queue (exact tick/execution and whether it calls `0x1433814e0(obj, 2, flags)` unchanged), `0x14a27b610` state spawner, `0x14fc95b50` playback, `0x14a259670` effect spawn, `0x14fe36770` health/demolish permission, `0x14f8ffc70` hover clear, `0x14cb01f60` LineColorDemolish reader, `0x14f8e5c20`, `0x14ef2e1c0`, `0x148132bf0`, `0x14e361a70`, `0x155c6eeb0`.
+- Draw consumer of slot 21 colours for ordinary buildings/target cursor/beam/rectangle not found below boundary (only field-polygon caller `0x142c7c060` found); whether protected render/UI code draws a circle/rectangle or tints the marked building around the cursor is UNKNOWN. `BorderColorDemolish`/`LineColorDemolish` consumer UNKNOWN.
+- `Building` block `+0x88` boolean selecting `0x142ce4d40` vs direct `0x143382190`; `0x142fd1c50` 216-byte record field semantics beyond position/rotation/mask/type callbacks and protected `0x155b03e40`; refund formula/consumer; GUID-map/list removal and object memory free after `0x1433814e0`; writer of comp403 `+0x30` (must be >3 at `0x143760880`; set/reset partly in protected `0x1500668f0`/`0x150096b20`); bit 10 of destruct flags; exact `SelectionFeature` reader 0x14c5ae340 field names; no game frame observed.
+
+**Ran 2026-12-30:** `117` `about`/`short`/`code`/`bytes`/`callers`/`refs`/`slots`/`field` on all addresses above; `both about` on `ForbidCollapseEffect`, `IgnoreRuinState`, `DestructionEffect`, `DestroySounds`, `DeconstructionEffectDuration`, `DestructionDelayPerFloor`, `1001521`, `141600`, `OBJ_SelfDestroy`, `DestructionDelay`; extracted `assets.xml`, `properties.xml`, `properties-meta.xml`, `templates.xml`, `collapse_smoke.cfg` to scratch; parent scratch `job213a` data deleted, `answer.md` kept. Static only; no game/Binary Ninja/viewer run.
+
+### Job 213B — Anno 117 shipped shaders, cfgs, properties and colours for taking a building away (2026-12-30, PROVEN unless marked; all exe reads below `0x1478ed000`)
+
+**Scope of this piece:** only the shipped files / shader / data side of Anno 117: `ghost.fx`, `constants_ghost.fxh`,
+`functions.fxh`, `collapse_smoke.cfg` and other feedback cfgs, `ColorConfig` 140577, `DeconstructionEffectDuration`,
+`ForbidCollapseEffect`, `IgnoreRuinState`, `MeshGraphColors`, `SelectionCircleColors` `BorderColorDemolish`,
+`SelectionRectangleColors` `LineColorDemolish`, and the readable CPU data/seams that feed the collapse shader. The
+click/mark mechanics are 213A and Job 207; no Anno 1800 value was used.
+
+#### 1. Short answer — what the game's own files and shaders show while a building is taken away
+
+- **Before the click (marked/pointer):** the demolish target mode paints the selected/rect building and the pointer with
+  `ColorConfig` 140577 colours: circle border `SelectionCircleColors.<Region>.BorderColorDemolish` = **0xFFAB4646**
+  (None/Tritanopia/HighContrast), **0xFF00B0FF** (Deuteranopia), **0xFF8A2BE3** (Protanopia) — all three region
+  blocks (Roman line 184352, Celtic 184692, Egyptian 185032) identical; rectangle line
+  `SelectionRectangleColors.LineColorDemolish` = **0xFFAB4646 / 0xFF00B0FF / 0xFF8A2BE3** (same modes; Roman 184616,
+  Celtic 184956, Egyptian 185296). Street/wall (mesh-graph) destruction colours in `MeshGraphColors`: edge
+  `EdgeTintColors.DestroyColor` 0x64AB4646 / 0x6400B0FF / 0x64A526FF (Protanopia) / 0x64BF2222 (Tritanopia),
+  edge outline `EdgeOutlineColors.DestroyColor` 0x96AB4646 / 0x9600B0FF / 0x96FB46D1 (Protanopia). See §4.
+- **The collapse itself (state 5 or 6, visual kind 11 or 12):** the building does **not** stay whole and fade like a
+  blueprint. Two things are drawn at once:
+  1. the **normal model with its CPU draw record changed**: it sinks (`y += −0.1·pow(clamp(t/0.05,0,1),2) − 3·t³`,
+     down to −3.1 m at `t=1`), tilts (tiny rotation about two angles from the record's X/Z coordinates, max
+     `0.05·(π/2)·0.5 = 0.03927 rad` per axis), and its alpha fades `1 − clamp((t−0.7)/0.3,0,1)` to 0 over the last 30 %
+     (`0x1424bb7b0`, §3). `node+0x50 bit21 (0x200000)` is set, so the normal model stays in the normal draw list
+     (`0x1424bba07`, `0x1424b4637`).
+  2. **`ghost.fx` technique 13 `GhostCollapse`** (the only technique mapped from kinds 11 and 12 by `0x14257adb0`):
+     one opaque pass, `sbNoCull`, `vsCollapseExplode` + `psCollapseExplode`, **no shadow pass** (§2). It takes the
+     building's own model, masks it by a facade noise (`cNoiseTex(TexCoord·10).r < 0.6` discarded), throws each vertex
+     sideways along the normal (`sqrt(1−|n.y|)` strong on walls, 0 on roofs), drops it by `(2t)²`, clamps it to the
+     terrain height, sinks 0.1 m at the end, and dissolves it by a 3D noise from shader time `t=1` to `t=1.5`.
+- **Collapse shader time is 1.5× the state time:** `GhostParam0.w = 1.5·clamp((clock−start)/duration,0,1)` and
+  `GhostParam1.w = 1.5·clamp((clock−dt−start)/duration,0,1)` (`0x14257aff0`; group 11 = technique 13). So the explode
+  pass runs over the whole duration, its dissolve starts at **2/3** of the duration and all fragments are clipped at
+  **100 %** of the duration (`t=1.5`). The readable sender of state 5 passes **3000 ms** (literal 3000 at
+  `0x143380bcd`, `0x143380820`); `Mesh/DeconstructionEffectDuration` default is also 3000 ms, but no readable code
+  below `0x1478ed000` reads Mesh `+0x30` into a state (UNKNOWN, §3/§5).
+- **Smoke:** `0x1424d2030` states 5 and 6 spawn `data/base/graphics/engine/feedback/collapse_smoke.cfg` **once** at the
+  object's transform (`0x1424d2867`, path string `0x14558ab10`), scale multiplied by `MeshRadius` when >0, particle
+  layer bit `+0x44 |= 0x1000`, via `0x14255bd70(..., 25, ...)`. `collapse_smoke.cfg` (`zz_patchfiles_150.rda`, 2909 B;
+  `.ifo` 1277 B; `.bfg` 256 B in `graphics_engine.rda`) has one particle `dust_construction_small_01.rdp`, TimeScale
+  1.2, **Scale 0.3**, **Alpha 0.25**, **Color 0.60382736 grey**, **Alpha 0.25**, two sequence tracks: Track 4
+  `Type 2`, `Start 0`, `End 7166`, `Condition 32`; Track 5 `Type 1`, `Start 1167`, `End 7167`, `ParticleID 0`
+  (`Looped 0`, `Speed 1`); **no sound tracks**; `.ifo` duration 7167 ms. §4 has every value.
+- **What stays on the ground afterwards:** in the readable destroy path `0x143382190` only modules (component 346) and
+  the object are destroyed, a snap is run, a BlueprintStateChangedEvent bit-5 is fired for destroyed blueprints
+  (`0x143380230`), or the destroy is queued to protected `0x1511c24c0`; no readable code spawns a ruin model or
+  ground decal on demolish. Ruin-mesh transitions are the Health path (`EnterRuinState 0x1437b09a0`), not the demolish
+  tool. A model whose `.cfg` MODEL has `IgnoreRuinState 1` (bit1 of MODEL `+0x192`, 235 occurrences in 17,545 cfg
+  files) skips the collapse look entirely and stays a whole normal model until removed (`0x1424bb990`, `0x1424bbdca`).
+  Whether protected queue `0x1511c24c0` leaves anything cannot be read here → **UNKNOWN**.
+- **No `CollapseOutlined` in Anno 117:** `about CollapseOutlined` = no text file, no exe string. `ghost.fx` has only
+  `technique GhostCollapse` (index 13); `sbCollapseOutlinedMarkStencil` (ghost.fx:2193) and the shader functions
+  `CollapseAnimate`, `CollapseDissolveApproximate`, `CollapseInteriorMapping`, `OUTLINE_COLLAPSE_FADEOUT` exist in
+  source but **no shipped 117 technique passes their flags / calls them**. Only `vsCollapseExplode`,
+  `CollapseExplodePosition`, `psCollapseExplode` and `CollapseDissolve` are used by technique 13. Details §2.
+- **Sound:** neither `collapse_smoke.cfg` nor the state 5/6 spawn (`0x1424d27e2..28bd`) nor `0x1424bb7b0` contains a
+  sound track or sound-engine call. Demolish click sound is not in these files (Job 208's build-mode pointer sound).
+- **DestructionEffect (ColorConfig 140577):** `MeshGraphColors` is **global, not per region**; line 185575–185577 has
+  `DestructionEffect > ParticleEffectCfg data/base/graphics/engine/feedback/collapse_smoke.cfg` and **omits
+  `Sparseness`** (default 2, max 100, properties.xml 3261–3263). The readable consumer is **not** building demolish:
+  `0x142eca450`/`0x142eca9a0` use it for **mesh-graph destruction** smoke (edges/streets/walls): path at
+  `ColorConfig + 0x2ba0` (= runtime ColorConfig `+0x2790` MeshGraphColors `+0x410`), Sparseness at `+0x2ba8`
+  (`+0x418`), spawns `0x14a259670` per surviving tile with random yaw; Sparseness 0 skips the effect; exact thinning
+  callback is UNKNOWN. Building collapse instead hard-codes `collapse_smoke.cfg` in `0x1424d2030`. §4.
+
+#### 2. Shader `ghost.fx` / `constants_ghost.fxh` / `functions.fxh` — collapse look (117 only)
+
+Files read fresh: `data/shaders/fx/ghost.fx` (94,971 B, shaders.rda), `data/shaders/include/constants_ghost.fxh`
+(1,063 B), `data/shaders/include/functions.fxh` (95,829 B), `data/shaders/include/functions_terrain.fxh` (for
+`SampleTerrainHeightMap`). Line numbers are 117's files.
+
+**Constants (`constants_ghost.fxh`:20–30, getters `ghost.fx`:26–38):** `shared root_constant cbuffer cbGhostIndexData
+{ uint cParamBaseOffset; uint cDiffuseTexIndex; }`; `bindless StructuredBuffer<GhostParams> cGhostShaderParams`;
+`struct GhostParams { float4 GhostParam0, GhostParam1, GhostParam2, GhostParam3; }`:
+- `GhostParam0.xyz` box centre (`GetGhostBoxCenter`), **`.w` current time (`GetCurrGhostTime`)**;
+- `GhostParam1.xyz` box extents, **`.w` last time (`GetLastGhostTime`)**;
+- `GhostParam2.xyz` effect direction, `.w` object Y position (`GetGhostPositionY`);
+- `GhostParam3.x` colour (`GetGhostColor = UintToColor(asuint(...))`), `.y` = `0x3FFFFF` instance-data key, bit 22
+  `GetGhostNoTerrainAdapt`, bit 23 `GetDeformToTerrainHeight`, bit 24 `GetGhostIsSkinned`; `.z` constant index; `.w`
+  last-index flag.
+
+**Technique numbering of 117 `ghost.fx`** (0-based order of `technique` blocks): 0 GhostSolid, 1 GhostLines,
+2 GhostConstructionSolid, 3 GhostConstructionShadow, 4 GhostConstructionLines, 5 GhostOutline, 6 GhostObscuredHighlight,
+7 GhostUnlock, 8 GhostSimpleOutline, 9 GhostQuestOutline, 10 GhostCoSelectOutline, 11 GhostHoverOutline,
+12 GhostUnderwaterOutline, **13 GhostCollapse**, 14 GhostHolographic, 15 GhostHolographicLines, 16 GhostUpgrade,
+17 GhostUpgradeShadow, 18 BluePrintBody, 19 BluePrintConstruction, 20 BluePrintLines, 21 BluePrintLinesConstruction,
+22 GhostUpgradeable, 23 GhostMovingHighlight, 24 GhostOverlay. Matches `0x14257adb0` kind→technique pairs below.
+
+**`technique GhostCollapse` (ghost.fx:2639–2652; technique 13):**
+```
+RenderTarget = RTT_DEFAULT; Topology = TriList;
+pass p1 {
+  SetStateBlock(sbNoCull);          // CullMode NONE; ZFunc GREATER_EQUAL; AlphaBlendEnable FALSE (default ZWrite TRUE)
+  SetVertexShader(vsCollapseExplode());
+  SetPixelShader(psCollapseExplode());
+}
+```
+- **Only one pass; no shadow technique and no depth prepass.** `sbNoCull` = ghost.fx:2220–2225. Kinds 11 and 12 both
+  map to technique 13 only (`0x14257adb0` case `11 12: v1=13`, `0x14257ae7c`).
+- **Names/versions:** 117 has `GhostCollapse` only; `CollapseOutlined` is not in 117's files or exe (`about
+  CollapseOutlined`). `sbCollapseOutlinedMarkStencil` (ghost.fx:2193–2207: ZFunc GREATER_EQUAL, stencil REPLACE with
+  `OUTLINE_STENCIL_REF`, write mask `OUTLINE_STENCIL_REF`, default blend) is defined but referenced by **no** technique.
+  `VS_GHOST_COLLAPSE_ANIMATE` (0x4, ghost.fx:207, 249–253) is passed by **no** technique; `OUTLINE_COLLAPSE_FADEOUT`
+  (0x20, ghost.fx:1190, 1204–1207) is passed by **no** technique; `CollapseAnimate` and
+  `CollapseDissolveApproximate` and `CollapseInteriorMapping` therefore have no shipped caller in 117. Their formulas
+  are kept below because the job asks for every collapse formula.
+
+**Time that the shader receives (CPU writer, PROVEN):**
+- `0x142579b80` (MT_GHOST manager) loads the technique-group byte table at `0x14558f550` (`lea rdx,[0x14558f550]` at
+  `0x142579e0c`/`0x142579f3e`), reads `r15b = byte[table + technique]` (`0x142579e23`), passes it as the 5th argument
+  (`byte [rsp+20h] = r15b`, `0x142579eac`) to `0x14257aff0` (`0x142579eb7`). Table bytes `0x14558f550` (techniques
+  0..24): `00 00 01 01 01 03 09 0a 04 05 06 07 08 0b 0d 0d 0e 0e 0f 0f 0f 0f 11 12 13`. Technique 13's group is
+  **11 (0x0b)**. A second table `0x14558f570` (group→mode) has bytes `0b 02 03 0b 0b 0b 0b 0b 0b 0b 04 05 06 0b 07 0b
+  02 0b 0a 0b 0b`; group 11 maps to 5 (not 11, so the `==11` shortcut at `0x14257b0c0` is not taken for collapse).
+- `0x14257aff0` time block `0x14257b0c0..0x14257b1a4` (bytes at `0x14257b150`: `40 80 ff 02 75 12 ... 40 80 ff 0b`;
+  `0x14257b178`: `c5 ea 59 05 4c 8c da 03` = `vmulss` by `1.5` at `0x146323dcc`):
+  - `clock = q[0x14746f0c8]` (render engine); `i[clock+0x320]` = frame time ms, `i[clock+0x324]` = frame delta ms
+    (`0x14257b0f5: mov ecx,[rax+320h]; sub ecx,[rax+324h]`; RENDER-CORE:2587).
+  - `t_cur = clamp((i[clock+0x320] − start) / duration, 0, 1)` via `0x142326d10(start=i[entry+0x10],
+    duration=i[entry+0x14], clamp=(group!=18))` (0x142326d48–d5d); clamp skipped only for group 18.
+  - `t_last = clamp((i[clock+0x320] − i[clock+0x324] − start) / duration, 0, 1)` (`0x14257b0e1..148`).
+  - group 2 → both become `1 − t` (`0x14257b150..166`); no shipped technique has group 2.
+  - group 11 or 12 → both become **`1.5 × t`** (`0x14257b168..188`); only technique 13 has group 11 (no group 12).
+  - Stored: `GhostParam0.w = t_cur`, `GhostParam1.w = t_last` (`0x14257b4ea`/`0x14257b512`).
+  - `start` and `duration` in the ghost request entry (`+0x10`, `+0x14`) are the same running visual-state record
+    `+0x1c` (start tick) and `+0x2c` (duration ms): `0x1424b4700` reads `r12d=[state+0x1c]`, `r14d=[state+0x2c]`
+    at `0x1424b5649`/`0x1424b5655` and passes them to `0x14257a8d0` at `0x1424b55f9`; the host `0x1424bb7b0` computes
+    the same `t = clamp((i[0x14746f0c8]+0x320 − i[state+0x1c]) / float(i[state+0x2c]), 0, 1)` at `0x1424bb82f..843`.
+  - **Therefore for technique 13 GhostCollapse:** `t = GetCurrGhostTime = 1.5·clamp((clock−start)/duration,0,1)`,
+    `GetLastGhostTime = 1.5·clamp((clock−dt−start)/duration,0,1)`; range **[0, 1.5]**. With the readable state-5
+    sender's 3000 ms, `t` reaches 1 at 2000 ms (dissolve begins) and 1.5 at 3000 ms (all clipped).
+
+**Formulas (117 `ghost.fx` as shipped; every term named):**
+- Helpers: `AbsPow(f,e)=pow(abs(f),e)` (functions.fxh:30), `Pow2(x)=x*x` (functions.fxh:51),
+  `LinearStep(min,max,x)=saturate((x−min)/(max−min))` (functions.fxh:123),
+  `TriangleWave(x)=abs(frac(x−0.5)*2−1)` (functions.fxh:1096, not used by the collapse path),
+  `SampleTerrainHeightMap(p,respect)` (functions_terrain.fxh:366–400) = terrain height map unpack at `p.xz`
+  (`cTerrainHeightTex`, returns 0 if invalid), plus when `respect` true:
+  `displ = lerp(GROUND_MAT_REF_DISPLACEMENT_MIN, GROUND_MAT_REF_DISPLACEMENT_MAX, cTerrainCoarseDisplTex((p.xz +
+  0.5/COARSE_HEIGHT_MAP_RESOLUTION)*recTerrainSize).r)` (× `(1−drained)` in Albion session), `h += displ`.
+- **`CollapseDissolve(instanceID, positionOS)` (ghost.fx:1442–1455):**
+  `n = saturate(0.8 * cNoiseTex3D(positionOS*0.3).r + 0.2 * cNoiseTex3D(positionOS*1.5).r)` (3D noise, linear wrap);
+  `e = AbsPow(saturate(t − 1.0) * 2.0, 0.3) * 1.01` where `t = GetCurrGhostTime(instanceID)`;
+  `clip(n − e)`; returns `n`. Range: `n∈[0,1]`; for `t≤1` `e=0` (nothing clipped); for `t∈[1,1.5]`
+  `e = ((t−1)·2)^0.3·1.01` rises 0→1.01 so every fragment (n≤1) is clipped at `t=1.5`. With the 1.5 scale that is
+  the last third of the state duration.
+- **`CollapseDissolveApproximate(instanceID)` (ghost.fx:1459–1470, unused):** `n=0.4`;
+  `clip(0.4 − AbsPow(saturate(t−1.0)*2.0, 0.3)*1.01)`; clips for `t > 1 + 0.5·(0.4/1.01)^(1/0.3)` ≈ **1.0227**.
+- **`CollapseExplodePosition(inout positionWS, t, positionOS, normalWS)` (ghost.fx:1500–1534):**
+  1. `h0 = SampleTerrainHeightMap(positionWS, true)`; `wasBeneath = (positionWS.y < h0) ? 1 : 0`.
+  2. Gravity: `positionWS.y -= Pow2(t*2) = 4t²` (model units, downward; at `t=1` −4, at `t=1.5` −9).
+  3. Sideways: `sidefac = sqrt(1 − abs(normalWS.y))`; `positionWS.xyz += 1.0 * normalWS * sqrt(t) * (0.05 +
+     frac(positionOS.x + positionOS.y + positionOS.z) * 0.5) * sidefac` (DISTANCE_XZ = 1.0; stronger on side walls,
+     0 on up/down faces; `sqrt(t)` in [0,1.225]).
+  4. Ground clamp: `h = SampleTerrainHeightMap(positionWS, true)`;
+     `positionWS.y = clamp(positionWS.y, h + 0.02 + frac(positionWS.x*10 + positionWS.z*10)*0.08, h + 100) −
+     wasBeneath` (pieces land and stay on terrain; pieces that started under terrain stay 1.0 below it).
+  5. End sink: `positionWS.y -= 0.1 * LinearStep(0.85, 1.0, t)` (`0.1 * saturate((t−0.85)/0.15)`, 0.1 m at `t≥1`;
+     range 0..0.1).
+- **`vsCollapseExplode(VSInGhost, instanceID, out VSOutCollapseExplode)` (ghost.fx:1558–1594):**
+  `UnpackGhostVertexInput`; current world matrix = skinned `GetCurrBoneMatrixGhost` or `GetGhostWorldMatrix`
+  (instance-data key `GhostParam3.y & 0x3FFFFF`, `cModelInstanceDataBuffer[key]`, `GetWorldMatrix`); last world matrix =
+  skinned `GetLastBoneMatrixGhost` or `GhostComputeLastWorldMatrix(curr, instanceID)`; `currPosWS =
+  MUL(float4(Position,1),currWorldMtx)`, `lastPosWS = MUL(float4(Position,1),lastWorldMtx)`; `normalWS =
+  normalize(MUL(Normal, GetNormaldMatrix(currWorldMtx)))`; `t0 = GetCurrGhostTime`, `t1 = GetLastGhostTime`; calls
+  `CollapseExplodePosition(currPosWS,t0,Position,normalWS)` and `...(lastPosWS,t1,Position,normalWS)`; outputs
+  `Position = MtxProj[CAMERA_JITTERED] * (MtxView[CAMERA_JITTERED] * currPosWS)`, PositionOS=Position, PositionWS=
+  currPosWS, NormalWS, TexCoord, InstanceID; velocity from `(currPosWS,lastPosWS)` via
+  `GenerateVertexShaderVelocity` / `WriteVelocityVertexOutput`. No z-bias.
+- **`psCollapseExplode(VSOutCollapseExplode)` (ghost.fx:1598–1635):**
+  `mask = cNoiseTex(TexCoord.xy * 10).r`; if `mask < 0.6` `discard` (fixed in object UV; shows scattered facade
+  pieces); `noiseSample = CollapseDissolve(instanceID, PositionOS)` (clip as above); `diffuse =
+  SAMPLE_BINDLESS_TEXTURE2D_UPSCALED_SRGB(cDiffuseTexIndex, TexCoord)`; `clip(diffuse.a − 0.02)`;
+  `albedo = max(0, diffuse.rgb * 0.25)`; `PbrLighting` with `Flags = DISABLE_GI | DISABLE_AO | DISABLE_REFLECTIONS`,
+  PixelPos=Position.xy, PositionWS, `normalize(NormalWS)`, Albedo=albedo, Glow=0, Gloss=0.1, Metallic=0;
+  `output.Color.rgb = PbrLighting`; `output.Color.a = 1.0`; `PackRTTDefault(output)`. No exposure or premultiply
+  multiply (unlike other ghost passes). Output is opaque (`sbNoCull` AlphaBlendEnable FALSE); colour = darkened
+  building texture lit by PbrLighting.
+- **`CollapseAnimate(inout positionWS, instanceID, positionOS, worldMtx)` (ghost.fx:1474–1496, unused in 117):**
+  `extentsWS = GetGhostBoxExtents`; `terrainHeight = max(0.8, SampleTerrainHeightMap(positionWS, true))`;
+  `heightBase = positionWS.y`; `heightRelative = heightBase − worldMtx[3][1]`;
+  `beneathTerrain = heightBase < terrainHeight ? 1 : 0`; `heightBBox = extentsWS.y`;
+  `extentsXZ = max(extentsWS.x, extentsWS.z)`; `t = GetCurrGhostTime`;
+  `smoothMove = sin(AbsPow(t/1.5, 1.5) * PI * 0.5)`;
+  `positionWS.y -= smoothMove * heightBBox * (1 + 0.6*abs(frac((positionOS.x+positionOS.z)*3/extentsXZ)) +
+  1.0*abs(frac((positionWS.x+positionWS.z)*0.6/extentsXZ)))`;
+  `heightMin = min(heightBase, terrainHeight + 0.01 + abs(sin((positionWS.x+positionWS.z)*4/extentsXZ))*0.25 −
+  0.25*abs(frac((positionWS.x+positionWS.z)*0.2)) + AbsPow(heightRelative/max(1,heightBBox),2)*heightBBox*0.35)`;
+  `positionWS.y = max(positionWS.y, heightMin) − beneathTerrain`. Would only run if a technique passed
+  `VS_GHOST_COLLAPSE_ANIMATE` (0x4) to `vsGhost` (ghost.fx:249–253); none does in 117.
+- **`CollapseInteriorMapping(...)` (ghost.fx:1315–1438, unused):** `roomSize=(0.6,0.3,0.6)`, `wallSize=0.05`,
+  `recWallSize=1−wallSize/roomSize`, `posScaled=positionOS/roomSize`, `isWall=any(frac(posScaled)>recWallSize)`;
+  `planeD=floor(posScaled)+recWallSize*(viewDirOS>0)`; `t=(planeD−posScaled)/viewDirOS` (component-wise ray/plane,
+  `RayIntersectInteriorPlanes` ghost.fx:195–198), `t*=roomSize`; `hitMask` = axis of smallest t; `tmin=dot(t,hitMask)`;
+  `i=positionOS+tmin*viewDirOS`; `interiorTexCoord=(dot(hitMask.zxy,i),dot(hitMask.yzx,i))`;
+  `noise.r=cNoiseTex2(interiorTexCoord*8).r`, `.g=cNoiseTex2(interiorTexCoord*4).a`,
+  `noise=lerp(0.1,dot(noise,(0.7,0.3)),0.4)*0.5`; `roomDarkness=1−saturate(tmin/length(roomSize))`,
+  `ao=Pow2(roomDarkness)`; `interiorNormal=hitMask*(−sign(viewDirOS))` through the 3×3 world matrix; if `!isWall`
+  `albedo.rgb=noise`, `normalWS.rgb=interiorNormal`. No caller in 117.
+- **`psGhostOutline` collapse fade-out (ghost.fx:1194–1231, flag 0x20 unused):** `output.Color=color; rgb*=glow;
+  if(flags & OUTLINE_COLLAPSE_FADEOUT) CollapseDissolveApproximate(instanceID);` then optional pulsating glow
+  (`pow(rgb,1+pulse)`, pulse=2·(sin(2·t)·0.5+0.5)), optional fast flash (`AbsPow(sin(dot(PositionWS*0.1,(1,1,1))+
+  t*0.8)*0.5+0.5,200)*ghostColor.rgb*8`), `output.Color.a *= ghostColor.a`; then construction fade / undiscovered /
+  premultiply / PackRTTDefault. No technique passes 0x20 in 117.
+
+#### 3. Readable CPU path that drives this look (below `0x1478ed000`)
+
+- **Running visual state reader `0x1424bb7b0`** (called from `0x1424b4110` at `0x1424b43e6`): computes
+  `t = clamp((i[0x14746f0c8]+0x320 − i[state+0x1c]) / float(u32(i[state+0x2c])), 0, 1)` (`0x1424bb82f..843`;
+  state id `b[state+0x18]`, start `i[state+0x1c]`, length `i[state+0x2c]`). Cases by `state−2` (`0x1424bb856`):
+  state 2 building (kind 16/1), state 3 fade (kind 15/21), state 4 (kind 10), **states 5 and 6 collapse**,
+  state 7 upgrade (kind 14), state 10 moving highlight (kind 18).
+- **States 5 and 6, `0x1424bb985..bbd2c`** (bytes `0x1424bb985`: `48 8b 43 10 f6 80 92 01 00 00 02 0f 85 96 03 00 00`):
+  - if `b[MODEL+0x192] & 2` (`IgnoreRuinState`) → jump to `0x1424bbd2c` (no kind/transform/alpha change; model stays
+    normal kind 21). Reader `0x1424be605` loads `s_208=(b[arg1+0x192]>>1)&1`, and `0x1424be780` writes bit1 from
+    `s_208`, with tag string `IgnoreRuinState` at `0x1424be6cb`.
+  - else: `node+0x50 |= 0x200000` (`0x1424bba07`; normal draw list bit21 stays set); `kind = 11 +
+    ((i[node+0x88] & 0x7f00) != 0)` (`0x1424bba0b`: `88 43 6c` = `mov [rbx+6Ch], al`); `b[record+0x28] = 0xFF`
+    (`0x1424bba18`).
+  - sink: `f1 = Pow2(min(max(0,(t−0)/0.05),1))` (powf `0x1451db860(x,2)`); `d = −0.1·f1 − 3·t³`;
+    `f[record+4] += d` (record Y = +4); `f[arg5] += d` (accumulated sink passed to bounds later); constants 0.05 at
+    `0x146324...`, 0.1, 3 (`0x1424bba1d..5d`). Range at t=1: **−3.1**.
+  - tilt (`0x1424bba85..bbc66`): `r = frac(abs(f[record+8])*0.5)*2−1`, `q = frac(abs(f[record+0])*0.5)*2−1`
+    (record X/Z coordinates at +0/+8, **not extents**); `L = sqrt(r²+q²)`; `(a,b) = L>0 ? (q/L, r/L) : (0,0)`;
+    `s = clamp((t−0.1)/0.9, 0, 1)`; `ang1 = a · s · (π/2) · 0.05 · 0.5`, `ang2 = b · s · (π/2) · 0.05 · 0.5`
+    (max 0.03927 rad per axis); `f3=sin(ang1)`, `f6=cos(ang1)`, `f5=sin(ang2)`, `f8=cos(ang2)` (helpers
+    `0x14076e070`/`0x14076e2d0`), `f4=sin(0)=0`, `f7=cos(0)=1`; rotation tuple
+    `t22=−f6·f8`, `t23=−f3·f8`, `t24=−f5·f3`, `t25=−f5·f6`, multiplied into the record quaternion at
+    `+0xc..+0x18` (`0x1424bbbf6..bbc66`; quaternion multiply of (A,B,C,D) = (+0xc,+0x10,+0x14,+0x18) with
+    (t22,t23,t24,t25), producing new (+0xc,+0x10,+0x14,+0x18) in that order).
+  - alpha (`0x1424bbcfe`): `t31 = 1 − clamp((t−0.7)/0.3, 0, 1)`; `A' = int(t31 · (A/255) · 255)`;
+    ARGB at `arg4` = `(A'<<24) | (argb & 0xffffff)`; range A→0, zero at `t≥1`.
+- **No-state path `0x1424bbd80`** (called from `0x1424b4110` at `0x1424b440f`): record flag bit 5 (`0x20`,
+  `b[arg2+0x38] & 0x20`) also selects kind `11 + ((i[node+0x88] & 0x7f00)!=0)` and clears `node+0x50 bit21`
+  (`0x1424bbdbd..bbddc`) unless `IgnoreRuinState` (`0x1424bbdca` jumps to kind 21); record bit 7 → kind 0, bit 19 →
+  kind 15, bits 8/9/10/12/13/14 → kinds 3/4/5/7/8/9, bits 25/29 → 19; any unknown → 21. So collapse can be driven by
+  either state 5/6 (state path) or record bit 5 (no-state path), both with the same kind 11/12 mapping.
+- **Collapse smoke spawn `0x1424d2030`** (states 5 and 6, `0x1424d27e2`: `41 80 ec 05 41 80 fc 01 0f 87 bc 01 00 00`
+  = `sub r12b,5; cmp r12b,1; ja skip`): if state−5 ≤ 1: copies object transform record `arg7` (`s_118 = y[arg7+0x20]`,
+  `s_f8 = d[arg7+0x40]`), multiplies scale fields by `MeshRadius = f[MeshCfg+0x78]` when >0 (`0x1424d2815..283d`), uses
+  path string `0x14558ab10` "data/base/graphics/engine/feedback/collapse_smoke.cfg" (`0x1424d2867`), spawns via
+  `0x14255bd70(..., 25, ...)` at `0x1424d28bd`, sets effect layer `i[+0x44] |= 0x1000` at `0x1424d28d6`. No 1.3 rule,
+  no turn quaternion, no sound; child FILE parts skip (recursive arg8=1 at `0x1424d22be`/`0x1424d22da`).
+- **Record transform write back `0x1424d3110`** (per-frame state tick from `0x1424ca3e0` at `0x1424ca4ca`): for active
+  states 2..6 copies `arg3` transform/record into `arg2` (`0x1424d33a1..33d0`); state 5/6 constants w[arg4]=255/223;
+  expiry test `start+length` vs clock (`0x1424d31a3..31b7`), removal `0x14adb0580` at `0x1424d31f5`. The transform the
+  shader/normal path uses is the record modified by `0x1424bb7b0`.
+- **Readable sender of state 5:** `0x143380820` (called from `0x14337fdb0` at `0x14337ff9e`) sends
+  `0x14a27b610(world, time, objectId, 5, &identityQuat, 3000, 0, −1)` at `0x143380bcd` (`e8 ce 37 f5 fe`; thunk
+  `0x1422d43a0` → protected `0x14a27b610`), duration literal **3000 ms**. This a condition/effect-bit updater path
+  (creates object 1001521, reads GlobalBalancing effect IDs), not proven to be the demolish click path.
+- **Readable state 6 senders:** `0x143763a50` sends state 6 with duration `u8(arg2)!=0 ? 100 : 2500` ms (through
+  protected `0x14a27b610`), `0x143732ab0` sends state 6 with 2500 ms. State 5 vs 6 look identical in `0x1424bb7b0`.
+- **Demolish destroy path (re-read of Job 207's core):** `0x143382190` (466 B; called from `0x143382050`,
+  `0x142fdfeb0`, `0x142ce0080`, ...) with flags `0x3ffb0`: bit 15 → loops component 346 handles (`+0x10..+0x18`) and
+  calls `0x143382050(module, flags & 0xffff7fff)` (modules destroyed first, `0x1433821a3..1e7`); then snap
+  `0x14e865400`; special asset property 341 words 6/7/8 path posts events `0x9ff09e6d/0xe75ef2a0` via
+  `0x143d1bff0/0x143d1be00`; otherwise queues `0x1511c24c0(&s_28, 2, flags)` at `0x143382354`. That queue target is
+  protected (>= `0x1478ed000`, not read), so the exact demolish-click→state-5 call is **UNKNOWN/INFERRED** (same look
+  machinery is the only collapse implementation in 117).
+- **DeconstructionEffectDuration:** Mesh `+0x30`, reader `0x1429afa90` (store around `0x1429afca3..cb8`:
+  `lea rcx,[r7+30h]`), default 3000 ms; no readable code below `0x1478ed000` reads Mesh `+0x30` into a state record;
+  the one readable state-5 sender hardcodes 3000. Consumer for demolish is therefore **UNKNOWN** (protected path).
+
+#### 4. Shipped data and colours (All Anno 117, installed maindata)
+
+**`collapse_smoke.cfg`** (game sees `zz_patchfiles_150.rda` 2909 B, overrides `graphics_engine.rda` 2795 B;
+`collapse_smoke.ifo` 1277 B; `collapse_smoke.bfg` 256 B in `graphics_engine.rda`). Full values from extracted file:
+- Header: Center (0.052331388, 0.37326154, 0.052992582), Extent (1.5119791, 0.8275515, 1.4644701), Radius
+  2.261768, Mass 1, Density 0.95, Drag 1, MeshExtent (0,0,0), MeshRadius 0, RenderPropertyFlags 134349824,
+  SimplygonFlags 0.
+- One particle `ConfigType PARTICLE`: Transformer `ORIENTATION_TRANSFORM`, Conditions 0, Position (0,0,0), Rotation
+  (0,0,0,1), **Scale 0.3**, NonUniformScale (1,1,1); VisibleFlags 0, AdaptTerrainHeight 0, Name
+  `dust_construction_small_01`, FileName
+  `data/base/graphics/library/effects/air/rdp/dust_construction_small_01.rdp`, **TimeScale 1.2**, WindImpact 0,
+  ReceiveShadows 1, SoftParticlesEnabled 1, EarlyPass 0, VolumeBlended 0, VolumeBlendOpaquePass 0, IsEmitterBound 1,
+  UseDepthBias 0, DelayFadeOut 0, AlwaysVisible 0, DarkenAtNight 0, BypassExposure 0, **Color
+  (0.60382736, 0.60382736, 0.60382736)**, **Alpha 0.25**, EmissiveIntensity 1, TextureAtlas empty, SubImageSize
+  (8,8,64), DistanceScale 10→1, 100→1. **One sequence:** SequenceID 0, Speed 1, EffectRestartOffset 0, Looped 0,
+  DisableEffects 0, RestartEffects 0; **Track 4** `Type 2`, Start 0, End 7166, Condition 32 (no ParticleID);
+  **Track 5** `Type 1`, Start 1167, End 7167, ParticleID 0. No sound tracks. `.ifo`: BoundingBox Position/Extents as
+  header, DisableFeedbackArea 0, UsedVisibleFlags 0, Version 2.0.9519.29922, Sequence Id 0 Duration 7167 Looped 0
+  Speed 1.
+- **Other cfgs:** no other demolition effect cfg is named by 117's exe for building collapse. `construct_dust.cfg`
+  (0..4040 ms, TimeScale 1.2, scale 0.12, alpha 0.2) and `construct_dust_rect.cfg` (0..2693 ms, TimeScale 0.8, scale
+  0.115, alpha 0.2) are state-2 construction dust (Job 182). `collapsing_building_small_01.cfg` exists in
+  `graphics_library.rda` (16,031 B) but belongs to `GlobalBalancing` asset 2001270 `AnimalFrights >
+  AnimalFrigthFpsRocketJumpCfg` (assets.xml line 176752), not to building demolition; the old viewer picks it itself
+  (§8). `wind_direction_decal.cfg` unrelated.
+
+**ColorConfig asset 140577 (assets.xml line 184327 starts `SelectionCircleColors`; `MeshGraphColors` lines
+185369–185578; `BuildColors` etc. before):**
+- **`MeshGraphColors` is one global struct (no region subkeys):**
+  - `PerGraphType` (185370–185409): Street/Wall/Aqueduct/Canal `StartNodeColor` per colour mode
+    (Street None/Trit/HighContrast `-10642328`, Deut/Prot `-256`; Wall all `-1902223182`; Aqueduct None/Prot/Trit/
+    HighContrast `-513431898`, Deut `-507569765`; Canal all `-16776961`).
+  - `EdgeTintColors` (185410–185481): InvalidColor 2011420618/2011420618/-1762159034(None/Trit)/-1762159034(HC);
+    **DestroyColor** {None 1688946246 = 0x64AB4646, Deut 1677766911 = 0x6400B0FF, Prot 1688545023 = 0x64A526FF,
+    Trit 1690247714 = 0x64BF2222, HC 1688946246}; UpgradeColor; InvalidElementColor; MoveColor; CopyColor;
+    DowngradeColor; SkinHoverColor 285212671; SkinSelectionColor 16711935.
+  - `EdgeOutlineColors` (185482–185554): OutlineWidthStandard 2, OutlineWidthCustomizeTool 5, BlueprintColor -1
+    (white all modes), InvalidColor, **DestroyColor** {None -1767160250 = 0x96AB4646, Deut -1778339585 = 0x9600B0FF,
+    Prot -1761917231 = 0x96FB46D1, Trit -1767160250, HC -1767160250}, UpgradeColor, MoveColor, CopyColor,
+    DowngradeColor, SkinHoverColor -1, SkinSelectionColor -4478.
+  - `ConstructionEffect` (185555–185574): MovingFlashColor 854321621, MovingFlashSpeed_TilesPerSecond 12,
+    MovingFlashDurationMin 1000, MovingFlashDurationMax 2000, SecondFlashDuration 0, SecondFlashColor 11707252.
+  - **`DestructionEffect` (185575–185577):** `ParticleEffectCfg
+    data/base/graphics/engine/feedback/collapse_smoke.cfg` (line 185576); **`Sparseness` absent → default 2**
+    (properties.xml 3261–3263: default `construct_dust_rect.cfg`, `Sparseness 2`, max 100; properties-meta 26452).
+    No per-region values. `MultiMoveEffect` not in asset (defaults in properties.xml 3265+ `FlashDuration 2`,
+    `FlashColor -665202` etc.).
+- **`SelectionCircleColors` (per region: Roman 184328, Celtic 184668, Egyptian 185008; three blocks, identical):**
+  each region block has BorderColorDefault, CopyAdd, CopyRemove, **Demolish**, Upgrade, Downgrade, Move, Attack,
+  Customize, DeleteColors, UpgradeColors, DowngradeColors, PipetteColors, MoveColors..., and
+  `SelectionRectangleColors`. **`BorderColorDemolish`** (Roman 184352, Celtic 184692, Egyptian 185032): byte-for-byte
+  same in all 3 regions and modes: **None 2125153862 (0x7EAB4646), Deuteranopia 2113974527 (0x7E00B0FF), Protanopia
+  2122984419 (0x7E8A2BE3), Tritanopia 2125153862, HighContrast 2125153862**.
+  Reader `0x142aa0060` (2028 B; called from `0x142aa6190` at `0x142aa6e22/6ed4/6f86/7042` and `0x142aa0c40` at
+  `0x142aa125a`): reads per-mode colour via `0x1427a0240`; offsets in the SelectionCircleColors region struct:
+  BorderColorDefault +0x00, CopyAdd +0x14, CopyRemove +0x28, **Demolish +0x3c**, Upgrade +0x50, Downgrade +0x64,
+  Move +0x78, Attack +0x8c, Customize +0xa0; `0x1427a1b10` fills 5 ints in order None +0, Deuteranopia +4, Protanopia
+  +8, Tritanopia +12, HighContrast +16 (so BorderColorDemolish modes at +0x3c/+0x40/+0x44/+0x48/+0x4c). Tag string
+  `BorderColorDemolish` at `0x145693ef0` (`s_28 = "BorderColorDemolish"`, len 19 at `0x142aa00f3`).
+- **`SelectionRectangleColors` inside each region:** **`LineColorDemolish`** (Roman 184616, Celtic 184956, Egyptian
+  185296): **None -5552570 (0xFFAB4646), Deuteranopia -16731905 (0xFF00B0FF), Protanopia -7722013 (0xFF8A2BE3),
+  Tritanopia -5552570, HighContrast -5552570**; same in all 3 regions. Reader `0x14cb01f60` takes
+  `LineColorDemolish -> [arg1+0x28]` (protected ≥`0x1478ed000`, body NOT read; tool listing only), other fields
+  `LineColorCopyAdd +0x0`, `LineColorCopyRemove +0x14`, `LineColorDemolish +0x28`; modes 5 ints via `0x1427a1b10`.
+  Tag `LineColorDemolish`.
+  Meta region: `SelectionCircleColors` about lists Meta/Roman/Celtic/Egyptian, assets.xml has only Roman/Celtic/
+  Egyptian blocks; Meta fallback not found here → UNKNOWN.
+- **`BuildColors` (Job 173, re-checked):** `InvalidObjectBaseColor` present in Roman 183068, Celtic 183572, Egyptian
+  184072; all 3 regions same: None/Tritanopia/HighContrast -926920627 = 0xC8C0504D, Deuteranopia -939490049 =
+  0xC80084FF, Protanopia -930468893 = 0xC88A2BE3; reader `0x142a9e6d0` stores block +0x2c0 (mode stride 4). (Not the
+  demolish target colour; it's the placement preview colour.)
+
+**Properties / flags (117):**
+- **`DeconstructionEffectDuration`** (property `Mesh`, Time, default **3000 ms**, properties.xml 2377; definition
+  properties-meta 13294/14672): 2 assets override to 0 — asset 154600 "QO Nymphaeus Corpse (Collectable)" line
+  1723603, asset 159107 "QO Nymphaeus Corpse" line 1723680; template HarborPropObject sets 0 (templates.xml 14253).
+  Reader `0x1429afa90` stores into Mesh `+0x30` (`0x1429afca3..cb8`, `lea rcx,[r7+30h]`, value reader `0x14042ead0`).
+  Siblings in same Mesh struct: ConstructionEffectDuration +0x28 (default 600, properties 2376), MoveEffectDuration
+  +0x38 (default 600, 2378), ChangeGUIDEffectDuration +0x40 (default 850, 2379), ConstructionEffectScale +0x50
+  (default 1, 2380). **Consumer of +0x30 not found below `0x1478ed000`.** State-5 sender `0x143380820` passes literal
+  3000 ms (`0x143380bcd`); `0x143382190` queues protected destroy (UNKNOWN whether it reads +0x30).
+- **`ForbidCollapseEffect`** (property `Mesh`, Boolean, default false/not in properties defaults): **1 asset sets 1** —
+  asset 151958 "Twitch Ornament Town Crier" (OrnamentalBuilding) assets.xml line 269900; definition properties-meta
+  13315. Reader `0x1429afa90` stores into Mesh `+0x54` (`0x140400350`); no readable consumer found (field search
+  +0x54 showed no Mesh use; **consumer UNKNOWN**, presumably suppresses collapse for this ornament).
+- **`IgnoreRuinState`** (`.cfg` `Config > Models > Config` model tag, not in properties.xml): **28,104 occurrences in
+  17,545 `.cfg` files; 27,869 × 0, 235 × 1** (`about IgnoreRuinState`). MODEL reader `0x1424be5c0`: at `0x1424be605`
+  reads `s_208=(b[MODEL+0x192]>>1)&1`; at `0x1424be6cb` tag string `IgnoreRuinState`; at `0x1424be780` packs
+  `s_208` into bit1 of `+0x192` (with bit0/3/5 flags). Effect in collapse: bit1 clear = collapse allowed; bit1 set =
+  `0x1424bb990` skips state 5/6 collapse (kind stays 21) and `0x1424bbdca` skips record-bit-5 collapse. So 235 MODEL
+  configs never play the collapse look.
+- **`ShowCollapseEffect` / `ShowDeconstructionEffect`:** sequence action properties (ShowCollapseEffect set 1 only in
+  assets.xml line 1514410, asset 149378 "Set ruined temple visibility" Sequence; ShowDeconstructionEffect no
+  shipped file sets it). Reader `0x144064170` (sequence action object reader) recognises both strings
+  (`0x1457b1770`, `0x14568c2b8`); protected `0x14c96a2a0` takes ShowCollapseEffect → `+0x15` (address from `about`,
+  ≥`0x1478ed000`, body not read). Runtime consumer **UNKNOWN**.
+
+#### 5. Address / byte table (what code does · our viewer today · finds again)
+
+| Address · bytes | What code does in the engine | Viewer use | Finds again |
+|---|---|---|---|
+| `0x1424bb7b0` (1480 B); `0x1424bb82f..843`; `0x1424bb985 48 8b 43 10 f6 80 92 01 00 00 02 0f 85 96 03 00 00`; `0x1424bba0b 88 43 6c`; `0x1424bba07`; `0x1424bbbf6..bbc66`; `0x1424bbcfe 89 06` | Running-visual-state reader for a model draw record: computes t, selects kind/transform; states 5/6 give collapse kind 11/12 + sink + tilt + alpha fade unless MODEL+0x192 bit1 | none (`rust/render/src/planned.rs` has no collapse look; `rust/app/src/desk/plot.rs` removes at once) | bytes at `0x1424bb985`/`0x1424bba0b`; `0x1424bb856` state-2 switch; `0x1424bb82f` clock+0x320 |
+| `0x1424bbd80` (625 B); `0x1424bbdbd..bbddc`; `0x1424bbdca`; `0x1424bbde9..bbf17` | No-visual-state kind selector: record bit5 (`0x20`) → collapse kind 11/12 and clears node+0x50 bit21; IgnoreRuinState forces 21; bits 7/19/25/29 etc → kinds 0/15/19 | not used | `0x1424bbdbd` +0x38&0x20; `0x1424bbde9` bit25; switch kind bytes |
+| `0x1424b4110` (1247 B); `0x1424b43e6`; `0x1424b441b`; `0x1424b4429..4451` | Model draw-record builder: calls 0x1424bb7b0 when state exists else 0x1424bbd80; sets node+0x8c colour; sets node+0x118 bit0x40 (drawn-anew → 0x1424b4700) when kind !=21 or flags mask | not used | call at `0x1424b43e6`; `0x1424b441b` store node+0x8c |
+| `0x1424b45f0` (236 B); `0x1424b462b`; `0x1424b4637`; `0x1424b46b2` | MODEL node draw callback: copies 72-byte record, calls 0x1424b4110; bit21 set or kind !=21 → normal draw list (collapse keeps bit21 set, so normal sunk/tilted model is also queued) | not used | `0x1424b4637` test `[arg1+0x50]&0x200000`; call `0x1424b462b` |
+| `0x1424b4700`; `0x1424b55f9`; `0x1424b5649`; `0x1424b5655` | Drawn-anew path: finds state record in node tree, reads start `[state+0x1c]` and duration `[state+0x2c]`, calls 0x14257a8d0(obj, kind, start, &dir, duration) | not used | bytes `45 8B 60 1C`, `44 8B 70 2C` at `0x1424b5649`/`0x1424b5655`; call `0x1424b55f9` |
+| `0x14257a8d0` (669 B); `0x14257adb0` (456 B, switch at `0x14257ade7`); `0x14257af80` (102 B) | Ghost request builder: picks effect `0x1472e72a8`, gets per-model config 0x14257a0d0, stacks 40-byte request {node, config, start, duration, direction...}; `0x14257adb0` maps kind→ghost.fx technique ids (`11 12: 13` at `0x14257ae7c`); `0x14257af80` appends 40-B entry per technique | not used | switch bytes at `0x14257ade7`; callers in `0x1424b4700`/ghost tests |
+| `0x142579b80` (1355 B); `0x142579e0c 48 8D 15 3D 57 01 03`; `0x142579e23 46 0F B6 3C 2A`; `0x142579eac 44 88 7C 24 20`; `0x142579eb7` | MT_GHOST manager: loads table `0x14558f550`, gets group byte per technique, calls 0x14257aff0 to fill GHOST shader param record | not used | `lea rdx,[0x14558f550]`; call `0x142579eb7` |
+| `0x14558f550` bytes `00 00 01 01 01 03 09 0a 04 05 06 07 08 0b 0d 0d 0e 0e 0f 0f 0f 0f 11 12 13`; `0x14558f570` bytes `0b 02 03 0b 0b 0b 0b 0b 0b 0b 04 05 06 0b 07 0b 02 0b 0a 0b 0b` | Data tables used by ghost writer: technique→group (tech 13 = group 11 = 0x0b), group→param mode (group 11 = 5) | not used | bytes at addresses; both read by `0x142579b80`/`0x14257aff0` |
+| `0x14257aff0` (2745 B); `0x14257b081`; `0x14257b150 40 80 ff 02 75 12 ... 40 80 ff 0b`; `0x14257b178 c5 ea 59 05 4c 8c da 03 ...`; `0x14257b4ea`/`0x14257b512`; `0x146323dcc` = 1.5 | Packs GhostParams for cGhostShaderParams: t_cur/t_last from start/duration and render clock; reads node+0x8c colour at `0x14257b081`; group 2 inverts; group 11/12 ×1.5 (GhostCollapse group 11); box/extents/colour; stores GhostParam0.w/GhostParam1.w | not used (viewer's own GLSL `u_plan` only for construction/upgrade/plan) | bytes `0x14257b150/178`; constants 1.5 at `0x146323dcc`; colour read `0x14257b081` |
+| `0x142326d10` (83 B) | Ghost time helper: `(i[renderClock+0x320]−start)/duration`, optional clamp `[0,1]` when arg4 nonzero; returns duration in rax and t in xmm0 | not used | bytes/test `u8(arg4)==0`; call `0x14257b0dc` |
+| `0x14746f0c8` (+0x320/+0x324) | Render engine object: `+0x320` frame time ms, `+0x324` frame delta ms; used by ghost writer and visual-state reader | not used | `mov ecx,[rax+320h]; sub ecx,[rax+324h]` at `0x14257b0f5`; `0x1424bb82f` |
+| `0x1424d2030` (2584 B); `0x1424d27e2 41 80 ec 05 41 80 fc 01 0f 87 bc 01 00 00`; `0x1424d2867 48 8d 15 a2 82 0b 03`; `0x1424d28bd`; `0x1424d28d6` | Visual-state receiver: for state 5/6 spawns collapse_smoke.cfg once at object transform, scale × MeshRadius, particle layer bit 0x1000; state 2 dust; sets start=clock+delay, duration=arg5 | `rust/app/src/dusty.rs` uses the cfg path (line 89) as own burst source; not state-driven | path string `0x14558ab10`; bytes at `0x1424d27e2`/`0x1424d2867`; call `0x14255bd70` |
+| `0x1424d3110` (1028 B); `0x1424d3173..31b7`; `0x1424d33a1` | Per-frame state tick: expiry (`start+length` vs clock; state5/6 keep values 255/223) and copy transform record arg3→arg2 for states 2..6 | not used | bytes `0x1424d3173` switch state−1; `0x1424d33a1` copy record |
+| `0x143380820` (2173 B); `0x143380bcd e8 ce 37 f5 fe`; `0x1422d43a0` thunk; caller `0x14337fdb0` at `0x14337ff9e` | Condition/effect-bit updater: creates object 1001521, reads GlobalBalancing effect IDs, and sends visual state 5 with literal 3000 ms via protected 0x14a27b610 | not used | call `0x143380bcd`; state constant 5 (`with_low(v13,5)`); caller `0x14337ff9e` |
+| `0x143763a50` (445 B); `0x143732ab0` | Other state-6 senders (100 / 2500 ms; 2500 ms) via protected 0x14a27b610 | not used | calls `0x14a27b610` in each short |
+| `0x143382190` (466 B); `0x14338219f 0f ba e2 0f 73 4e`; `0x1433821db`; `0x143382354`; `0x143380230` | Destroy object: modules via component 346 (flags bit15 cleared), snap, special property-341 event path or queue destroy to protected 0x1511c24c0; `0x143380230` fires BlueprintStateChangedEvent bit5 for destroyed blueprints | not used (`plot.rs:887-904` just removes) | bytes at `0x143382190`; `vt2(346)`; call `0x1511c24c0` |
+| `0x1424be5c0` (MODEL reader); `0x1424be605`; `0x1424be6cb`; `0x1424be780` | MODEL config loader: `IgnoreRuinState` tag sets bit1 of MODEL+0x192 (`s_208 = (b[+0x192]>>1)&1`, packed back) | `rust` reads `ignoreruinstate` for 1800 only (`rub/files/src/parts.rs:1227`); not for 117 | tag string `0x145589ed0`; bytes at `0x1424be605/780` |
+| `0x1429afa90` (~property Mesh reader); `0x1429afca3 48 8d 05 6e 32 cd 02 ... 4c 8d 47 30` | Mesh property reader: stores DeconstructionEffectDuration → Mesh+0x30, ForbidCollapseEffect → +0x54, Construction/Move/ChangeGUID durations etc | not used (about: Rust nothing for these tags) | tag strings `0x145682f18` (DeconstructionEffectDuration), `0x145683930` (ForbidCollapseEffect); store `lea rcx,[r7+30h]` |
+| `0x142aa0060` (2028 B); `0x142aa00f3`; `0x142aa010a`; `0x1427a0240`; `0x1427a1b10` | SelectionCircleColors per-region reader: `BorderColorDemolish` tag → +0x3c, 5 mode ints via 0x1427a0240/0x1427a1b10 | not used (`plot.rs` own frame colours) | tag string `0x145693ef0`; call at `0x142aa010a`; offset +0x3c |
+| `0x142aa6190` (5835 B); `0x142aa7256`; `0x142aa72f6`; `0x142aa2910`; `0x142aa50c0` | ColorConfig 140577 XML reader/copy: calls SelectionCircleColors reader 4×; MeshGraphColors reader 0x142aa2080 at `base+0x2790`; 0x142aa2910/0x142aa50c0 copy ColorConfig | not used | calls `0x142aa6e22..7042`; `lea rdi,[r13+2790h]`; `lea rcx,[r14+2790h]` |
+| `0x142aa2080` (1437 B); `0x142aa24a4`; `0x142aa24e3`; `0x142aa1c50` (166 B); `0x142aa1d00` | MeshGraphColors reader: DestructionEffect at +0x410, Sparseness at +0x418; clones default block, reads ParticleEffectCfg (+0) and Sparseness (+8) via 0x142aa1c50; ConstructionEffect +0x3c8; MultiMoveEffect FlashDuration/FlashColor +0x420/+0x428 | not used | tag strings `0x145694cd8` DestructionEffect, `0x145694d78` ParticleEffectCfg, `0x145694d68` Sparseness; bytes `0x142aa2080` |
+| `0x142eca450` (1359 B); `0x142eca4d7`; `0x142eca9a0` (817 B); `0x142eced90` (587 B) | Mesh-graph destruction effect: fetches ColorConfig 140577 via `q[0x14746f648].vt3(...,140577)` → protected 0x14c5fc950 gives runtime block; reads Sparseness `[r2+0x2ba8]` (0 → skip), path `[r2+0x2ba0]`; builds sparse tile list from edge rects, then per tile at ground height with random yaw spawns path through protected 0x14a259670 | not used | offsets +0x2ba0/+0x2ba8 in `0x142eca9a0`/`0x142eca450`; calls `0x142eca9a0` at `0x142eca88d`; path tag DestructionEffect |
+| Helpers: `0x1451db860` powf; `0x1451e58c8` sqrtf; `0x14076e070`/`0x14076e2d0` sin/cos; `0x14042ead0` float property reader; `0x1427a0240` 5-mode colour reader; `0x1427a1b10` mode order; `0x14255bd70` particle-layer spawn; `0x1424ca3e0`/`0x1424ca4ca` layer tick; `0x14adb0580` record free; `0x14e865400` snap; `0x143d1bff0`/`0x143d1be00` event post/create; `0x142d26880` ground height; `0x155c6eeb0` RNG; `0x1457b1770`/`0x14568c2b8` ShowDeconstructionEffect/ShowCollapseEffect strings | small helpers called by the rows above; each does the one operation named (e.g. `0x14255bd70` spawns the feedback particle layer with group 25, `0x1451db860(x,2)=x²`, `0x1427a1b10` reads None/Deuteranopia/Protanopia/Tritanopia/HighContrast into 5 ints) | not used | call sites and constants listed in the rows above; tag strings as named | 
+| **Protected (>= `0x1478ed000`, NOT read):** `0x14a27b610` (state sender body), `0x14c5fc950` (runtime ColorConfig getter, returns block used at +0x2ba0/+0x2ba8), `0x14cb01f60` (LineColorDemolish reader, listing says +0x28), `0x1511c24c0` (demolish destroy queue), `0x14a259670` (particle/explosion spawn), `0x14c96a2a0` (ShowCollapseEffect consumer) | bodies not read; only callers/contracts from `short`/`about` | not used | addresses appear in `callers`/`about`; **UNKNOWN** |
+
+#### 6. Shipped-data counts (2026-12-30, Anno 117)
+- `collapse_smoke.cfg`: seen from `zz_patchfiles_150.rda` (2,909 B) over `graphics_engine.rda` (2,795 B); `.ifo`
+  1,277 B; `.bfg` 256 B (`graphics_engine.rda`). 1 PARTICLE, 1 SEQUENCE, 2 tracks (Type 2 0..7166; Type 1
+  1167..7167), 0 sound tracks.
+- `DeconstructionEffectDuration`: default 3000; 2 assets × 0 (154600, 159107); 1 template (HarborPropObject) × 0.
+- `ForbidCollapseEffect`: 0 default; 1 asset × 1 (151958).
+- `IgnoreRuinState`: 28,104 occurrences in 17,545 `.cfg` files; 27,869 × 0, 235 × 1.
+- `ColorConfig` 140577: `DestructionEffect` 1 asset (collapse_smoke.cfg, Sparseness omitted → default 2); `BorderColorDemolish`
+  3 region blocks × 5 modes; `LineColorDemolish` 3 × 5; `EdgeTintColors.DestroyColor` 5; `EdgeOutlineColors.DestroyColor`
+  5. All three region blocks identical for BorderColorDemolish/LineColorDemolish.
+- `ghost.fx`: 25 techniques (0..24), 1 collapse technique (13) with 1 pass; 3 unused collapse helpers (`CollapseAnimate`,
+  `CollapseDissolveApproximate`, `CollapseInteriorMapping`), 1 unused stateblock (`sbCollapseOutlinedMarkStencil`),
+  2 unused flags (`VS_GHOST_COLLAPSE_ANIMATE`, `OUTLINE_COLLAPSE_FADEOUT`); 0 shadow passes for collapse.
+
+#### 7. Old-doc marks (marks only here; old files not edited)
+- **Job 182 (`ANNO117-OBJECT-CONDITION-BITS.md:3565–3626`):**
+  - **confirmed 2026-12-30:** `0x14257aff0` is fed the GROUP of a technique from table `0x14558f550`, not the technique
+    (`0x142579e0c`/`0x142579e23`/`0x142579eac`); technique 2/3 group 1; no shipped technique has group 2; line 3568
+    correction stands, and **add** technique 13 GhostCollapse has group 11 → time ×1.5 (`0x14257b168..188`, constant
+    1.5 at `0x146323dcc`); start/duration come from running-state record +0x1c/+0x2c (`0x1424b5649/5655`, `0x1424bb82f`).
+  - **WRONG, 2026-12-30:** line 3577 (and line 3587(3)) "for technique 2, GhostParam0.w is 1 − clamp01(...)" — the
+    body of Job 182 still has the old inversion; it is t (unchanged) for technique 2, and **1.5×t** for collapse
+    (group 11). Also line 3580 "tilt from frac(|extent|/2) normalised": the fields are the draw record's X/Z
+    coordinates at `+0` and `+8` (the same record's `+4` is Y, which the sink subtracts from, and `+0xc..+0x18` is
+    the quaternion), **not extents**; rest of line 3580 confirmed (kind 11/12 `11+((i[node+0x88]&0x7f00)!=0)`
+    `0x1424bba0b`; sink `−0.1·pow(clamp(t/0.05,0,1),2)−3t³`; tilt `clamp((t−0.1)/0.9,0,1)·(π/2)·0.05·0.5`; alpha
+    `1−clamp((t−0.7)/0.3,0,1)`). Add: `node+0x50 |= 0x200000` at `0x1424bba07` keeps the normal model drawn;
+    `b[record+0x28]=0xFF`.
+  - **confirmed 2026-12-30:** line 3617 collapse_smoke values (0..7166 / 1167..7167 ms, TimeScale 1.2, scale 0.3,
+    alpha 0.25, no sound) and line 3611/3612/3613/3615 counts (Deconstruction 3000 default, 2 assets set 0, template 0;
+    ChangeGUID 850 no override; Move 600; ConstructionEffectCfg 0 assets; GridHighlightEffect 1 asset 113762;
+    BLD_Build 375+65 / BLD_Upgrade 190+3) — re-counted/read from properties/assets. Add collapse Color 0.60382736,
+    `zz_patchfiles_150.rda` 2909 B, `.ifo` duration 7167.
+  - **not re-read here:** 3575–3579 click/placement/dust details, 3576 `0x14375f5d7` etc (existing 2026-12-29
+    confirmations stand), 3581–3586 monuments/upgrades/sounds, 3620–3624 old marks other than those above.
+- **Job 173 (`ANNO117-OBJECT-CONDITION-BITS.md:2612–2685`):**
+  - **confirmed 2026-12-30:** 2627 BluePrintBody = `sbGhostSolid + vsGhost(0)+psDiffuse`, BluePrintLines =
+    `sbGhostLines2 + gsGhostLines2(3.5)+psGhostLines(true,false,6.0,0.0,0.25)` (ghost.fx:2731–2797); 2629/2670
+    `psGhostSolid` formula (ghost.fx:331–405: rgb×2, edge=1−dot(normalize(cam−pos),normalize(N)), rim=Pow4(edge),
+    rim=rim·(1−0.2)+0.2, rim*=cloudNoise·0.05+0.03, a=out.a·colour.a·rim, rgb*=exposure·a) and `psGhostLines` formula
+    (ghost.fx:630–691: a=colour.a·alphaFac, clip(a−0.01), rgb*=glow, +GhostFlash·colour.rgb·8, sparkle |frac(0.1t+phase)·2−1|^32
+    ·amp·intensity·128, *cloud×0.5+0.5, *exposure·a; for BluePrint sparkle=0); `psDiffuse` (ghost.fx:1749–1786:
+    alpha=tex.a·colour.a, clip−0.01, PbrLighting(Gloss 0.1, Metallic 0, GI/AO/Refl off), a=alpha, rgb*=exposure·a);
+    2630 node+0x8c colour read in writer (`0x14257b081` `i[q[arg3]+0x8c]`); 2632 InvalidObjectBaseColor values
+    (about lines 183068/183572/184072; -926920627/0xC8C0504D etc all 3 regions).
+  - **not re-read here:** 2625–2626 preview object/cursor, 2633–2636 status formula/pulse, 2638–2643 people/fields/
+    smoke/build grid, 2644 border rects, 2650–2665 address table except entries cited in §5.
+- **Job 207 (`ANNO117-OBJECT-CONDITION-BITS.md:3894–3950`):**
+  - **confirmed 2026-12-30:** `0x143382190` (466 B) modules via component 346 + bit15 (`0x14338219f 0f ba e2 0f 73 4e`,
+    `vt2(346)` at `0x1433821b0`, recursive call `0x1433821db`) then queue `0x1511c24c0(&s_28,2,arg2)` at
+    `0x143382354`; add branch: asset property 341 words 6/7/8 → `0x143d1bff0/0x143d1be00` event
+    `0x9ff09e6d/0xe75ef2a0` (`0x143382282..333`). `0x142aa0060` reads `BorderColorDemolish` at `+0x3c`
+    (`0x142aa010a`), called from `0x142aa6190` (4 sites). Values at line 3913 confirmed for **all 3 regions**
+    (Roman/Celtic/Egyptian same): BorderColorDemolish 2125153862/2113974527/2122984419/2125153862/2125153862 and
+    LineColorDemolish -5552570/-16731905/-7722013/-5552570/-5552570. `LineColorDemolish` reader `0x14cb01f60` is
+    protected (`>=0x1478ed000`), listing only (stores +0x28), body not read — line 3907/3946 correct.
+  - **WRONG, 2026-12-30:** line 3913 / table 3943 "Ghost colours `0x14c5fc950` (property 549) via `0x142fdf980` /
+    `0x142fe1dc0`": **`0x14c5fc950` is >= `0x1478ed000`** (5,570,... > 5,500,...), protected and not read here; its
+    role as property 549/ColorConfig getter is from callers/notes only, and probe `about 0x14c5fc950` is not a plain
+    function body. Same for `0x14c96a2a0` (ShowCollapseEffect) — add to the protected list of 3946.
+  - **not re-read here:** 3897–3902 target factory/modes, 3903–3905 `0x142fde810`/`0x142fdfeb0`/`0x142ce4d40`, 3906
+    Delete key, 3909 Move, 3911 refund, 3919–3946 table entries not named above.
+- **`ANNO117-06-SHADERS.md:1179–1264` (Job 111(c) + Job 182 marks):**
+  - **confirmed 2026-12-30:** 1200–1213 running-state t formula `clamp((clock+0x320−start)/len,0,1)`, state 5/6
+    collapse kind 11/12 (`b[node+0x88]&0x7f00` selects, `0x1424bba0b`), kind→technique pairs from `0x14257adb0`
+    including `11/12->{13}`; 1209 state 7 send `0x14375fa4d` and `+0x40` read at `0x14375f977`; 1263 property names.
+    **Corrections/additions:** technique names in line 1204 are `GhostConstructionSolid`/`GhostConstructionShadow`
+    (not `ConstructionSolid`/`ConstructionShadow`); collapse technique 13 is single-pass with **no shadow**; its time
+    is 1.5×clamp (group 11), not raw t; state-5 readable sender sends 3000 ms; GhostCollapse uses
+    `vsCollapseExplode`/`psCollapseExplode`/`CollapseDissolve`, not `CollapseAnimate`/`CollapseDissolveApproximate`.
+  - **not re-read here:** 1179–1199 build timeline/monument, 1215–1219 sequences, 1233–1249 monument chains, 1250–1253
+    old leads except `0x14375f977`.
+- **`shared/fixes/particles-and-effects.md:932–936`:**
+  - **WRONG, 2026-12-30:** "record at `ColorConfig+0x410` (`r13+0x410` ...)" — `0x142aa2080`'s arg1 is
+    **MeshGraphColors**, stored at ColorConfig **+0x2790**; DestructionEffect is Canvas:
+    MeshGraphColors+0x410/+0x418 = **ColorConfig+0x2ba0/+0x2ba8** (`0x142aa6190` `lea rdi,[r13+2790h]`,
+    `0x142aa72f6` call `0x142aa2080(t11+0x2790,...)`). "plus FlashDuration/FlashColor" — those two belong to
+    **MultiMoveEffect** at MeshGraphColors+0x420/+0x428, not DestructionEffect. "runtime consumer not traced" —
+    now found below threshold: `0x142eca450`/`0x142eca9a0` (mesh-graph destruction smoke; §3/§5).
+
+#### 8. Viewer differences (read-only; no edits made)
+- `rust/app/src/desk/plot.rs:61` HOW text "Right-click takes away"; `:887–905` `takes()` removes the laid building
+  / drawn field from `laid`/`drawn` **immediately** (`laid.remove`/`drawn.remove`), no demolish tool mode, no marked
+  colour (`BorderColorDemolish`/`LineColorDemolish` not read anywhere in Rust; `about` "Our code rust: nothing"),
+  no collapse state, no smoke/sound, no delay.
+- `rust/render/src/planned.rs:12–23` `Look` = Plan, PlanComes, Built, Upgraded, Held only (no Collapse / state 5,6 /
+  kind 11,12); `rust/render/shaders/scene.vert` / `depth.vert` / `plan_lines.vert` mirror only `ConstructionDeform`
+  (`as_planned`; `renderer.rs:2608` "What is being built sinks"), not `CollapseAnimate`/`vsCollapseExplode`/
+  `CollapseDissolve`/`psCollapseExplode`; `rust/render` does not load or draw `GhostCollapse`.
+- `rust/app/src/picture/` has no 117 ghost collapse: `picture/draws.rs:461–462` only moves the ground grid while
+  something is taken apart (`opening.laid_out`), `picture/feels.rs:165–180` dust/shake belongs to its own shows;
+  `rust/app/src/as_ruin.rs:1–45` is the health ruin action (117 shows the named ruin file), not demolish.
+- `rust/effects/src/leaving/mod.rs:18–19` holds own `HOLDS=0.15`, `GONE=0.65` fade; `:23–36,183–185` `Kind::Collapse`
+  is our own physics heap (`leaving/comes.rs:7–11` PILES 0.16, HEAPED 1.3, CRUSHED 0.35, ASKEW 0.7, SPILLS 0.2;
+  `apart.rs:122` "Collapsing into a heap", `apart.rs:629–632` floor-by-floor starts) — not the engine's 3000 ms
+  collapse + 1.5× shader time.
+- `rust/app/src/dusty.rs:45` notes engine burst `117 0x1424d2867`; `:78–95` `OF_117` picks its own sources:
+  collapse = `data/base/graphics/library/effects/earth/collapsing_building_small_01.cfg` /
+  `smoke_collapsing_small_01`, burst = `data/base/graphics/engine/feedback/collapse_smoke.cfg`, own `shaded 0.5`,
+  `thin 0.8`, `thick 1.0`, `paler 0.6`; these are the viewer's own choices, not the engine's `0x1424d2867` state-5/6
+  call (which uses only `collapse_smoke.cfg` and MeshRadius scaling).
+
+#### 9. UNKNOWN / not read
+- Protected bodies `>= 0x1478ed000`: `0x14a27b610`, `0x14c5fc950`, `0x14cb01f60`, `0x1511c24c0`, `0x14a259670`,
+  `0x14c96a2a0`; therefore the hard link demolish click (`0x143382190`) → visual state 5 → `0x1424d2030` is not read;
+  `DeconstructionEffectDuration` Mesh+0x30 consumer is **not found** in readable code (the only readable state-5 sender
+  uses literal 3000 ms); `ForbidCollapseEffect` Mesh+0x54 consumer not found; `ShowCollapseEffect`/
+  `ShowDeconstructionEffect` runtime consumer not read; `DestructionEffect.Sparseness` exact thinning rule in
+  `0x142eca450`/`0x142eced90` not decoded; `node+0x88` bits 8..14 (kind 11 vs 12 selector) meaning not identified;
+  Meta region block/fallback for SelectionCircleColors not found; whether the protected destroy queue leaves a ruin
+  model/decal not read; no game frame observed. **Not re-read:** Job 182 non-collapse parts, Job 173 non-shader parts,
+  Job 207 tool paths, Sound of demolish (Job 208).
+
+
+---
+
+---
+
+## Job 214 — Anno 117: how the plants stand inside a field that the player draws (installed `Anno117.exe`, build 390; exe and shipped files read 2026-12-30; subagent 214A, raw `both about`/`117 short`/`117 code`/`117 bytes`/`117 callers` + shipped `assets.xml`, field module cfgs, `.rdm`, fence cfgs; no game frame, nothing at or above `0x1478ed000` read)
+
+
+> **Read again by checks, 2026-12-30, in today's `Anno117.exe` (`short`): confirmed** for the plants themselves, all that `fields/pieces.rs`
+> builds on: first the slanted edges, row by row, then the tiles, x outside and z inside (`0x142637776..0x1426377dd`); a tile that is not
+> whole is emptied before its piece is asked for, so that one without a piece stays bare (`0x142637a7b..b5a`); its turn is that of the
+> table less that of the file (`0x142637bbe..c22`); one of the list by `hash mod count`, and for whole rectangles the last of the k-th
+> with `1/k >= (hash mod 1000)/1000` (`0x142641fe0..0x1426422d6`); the largest worth, of equal ones the first by name, turned over only
+> when the field has no direction (`0x1426380f4..0x14263816c`); its look by the tile of the island, its turn by the tile of the field with
+> x + 1 (`0x1426381cb`, `0x142638286`, `0x1426383f9`); its middle (`0x1426385b4..c0`). No clock, no chance and no neighbour enters.
+>
+> NOT read again: the triangles' room and place (`0x1426389d0`), the names of the files (`0x142640ba0`), the whole of the fences (part 2),
+> the counts in the shipped files, and the dark strips between the plants: that they are the ground's own picture was measured in OUR
+> picture, so it stays INFERRED until somebody has looked at the game.
+
+> **The bare gaps, settled by drawing, 2026-12-30: they are the game's own.** The field in `w34-drawn-field-117.png` is of oats, not of wheat. Each of the four
+> shipped pieces `oats_field_04x04_v1..v4` was drawn alone, straight from above: each has bare spots and strips between its clumps (most in v3 and v4),
+> with the soil of its ground plate in them (`reports/screenshots/drawing/oats-four-pieces-117.png`). The farm that the game itself arranges
+> (`data/script/benchmark/benchmark.a8s`) shows the same. The wheat field of that file (108 objects) has no such strips. So nothing is wrong in how we lay the pieces and
+> nothing is changed. **WRONG for oats, 2026-12-30:** "not holes in the crop mesh" in the short answer: that was looked up in the meshes of wheat.
+> Not checked: the running game beside it, and the other grains.
+
+**Target:** this section belongs in `docs/anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md`, under a heading `## Job 214`. Anno 117 only; no Anno 1800 rule is used.
+
+### Short answer
+
+- A drawn field (`ModulePolygonField`, e.g. Roman Wheat module 2732) is filled by a **deterministic tile layout, not by neighbours and not by an RNG**. The exe keeps a copy of the field's tile grid (`i[field+0x48]` bits wide = 4 parts per tile; `i[field+0x4c]` rows). It runs two passes: first slanted-border triangles (`0x1426389d0`), then every tile (`0x142637820`), which for a whole tile calls the rectangle packer (`0x142637e40`) and otherwise a single shape piece (`0x1426428c0` → `0x142641f70`).
+- The shape/table is static: 18 rows × 32 bytes at `0x1455969c0` (and `0x145596c00` when the asset says `Polygon/IsDirected`); the list of piece cfgs in the folder is sorted by name and each cfg is put into the list its own name's row names.
+- Choice among pieces:
+  - single / corner / edge / whole-tile shapes (`list 0..3`): `list[hash(grid_x, grid_z) % count]` (`0x142641f70` non-4 branch);
+  - whole rectangles (`list 4`): longest worth `(2w−1)d−w` that fits; among equal sizes, the last k with `1/k ≥ h`, `h = (hash(island_x, island_z) % 1000) / 1000`; turn from `h2 = (hash(grid_x+1, grid_z) % 1000) / 1000`;
+  - triangles (`list 5`, directed `list 10`): the largest fitting size ≤ room; selection helper is above the boundary, UNKNOWN today; the old note's formula is `1/k ≥ (hash(grid_x,grid_z) & 0xffff)/65535` (lead, not re-read today).
+  - hash is a 32-bit mix, four rounds, constants proven in the instructions; no seed, no time, no growth state. Same grid + same coordinates → same field for ever (Job 152 confirmed again by the lack of time/state inputs).
+- **Gaps are not part of the piece-selection rule.** Every shipped crop folder has pieces for all four single-part lists `0..3` (all 14 nonzero part patterns are reachable by turning a representative piece: a file's row turn minus its own row turn is a multiple of 90°). Triangles (`tri02/tri04`) are optional (grapes/lavender/hemp/cypress_wood differ), but a diagonal-edge tile that no triangle fills (list absent or `room < 2`) is then filled in pass 2 by its two-part corner shape from list 2 — the exe clears a tile's four bits before it calls the piece picker (`0x142637a66..0x142637ac9`), so a failed pick leaves an empty tile, not an undeleted one. No shipped field folder has an empty list 0..3, so the layout covers every covered tile.
+- Each piece cfg is one static crop MODEL plus the ground plate (wheat: child `FILE generic_groundplane_<shape>.cfg` whose only content is a terrain DECAL; grapes/lavender: DECAL entries directly in the module cfg). No sequence, no condition, no `.fc`. The wheat 04x04 crop meshes are dense full-cell meshes (10,896 verts / 5,448 tris in `wheat_field_04x04_v1.rdm`, X -2.16..+2.20, Z -2.19..+2.15 for a 4×4 cell; variants v2..v4 similar 8,284..12,080 verts; 02x02 2,280..2,924 verts, 01x01 ~700 verts). So the dark winding strips in `reports/screenshots/window/w34-drawn-field-117.png` are **not missing tiles and not holes in the crop mesh**; they are the dark ground decal / shading inside pieces (pixels sampled inside the strips are brown 37..59,27..46,10..27, unlike the blue-grey terrain 30,37,37), or a viewer render difference. Whether the running game's same pieces look identically dark there is NOT checked (no game frame); structurally the game lays the same pieces and has no layout gaps.
+- **Fence:** the fence pass entry itself is at `0x14b000250`, **above `0x1478ed000` → UNKNOWN today**. Its below-boundary helpers are read: name parser `0x142641700` (letter at 8/11 places from the end: `s` straight, `d` slant, `c` corner/post; 3 digits = length in border halves/tiles); four border-line scanners `0x142639540` (top/bottom), `0x14263a5a0` (left/right), `0x14263b5e0`, `0x14263c710` (two slants); run filler `0x142642a10` → `0x1426422e0`: a stretch exists where exactly one of the two touching parts is covered (own field or another field of the same owner); the longest fitting straight/slanted piece is taken repeatedly, ties `1/k ≥ h` with `h = (hash(tile_x,tile_z) as u16)/65535` of the run-end island tile; turn fixed by side; if a corner/post exists (`folder+0x4b`, set by seeing a `c` file), a post from list 5 is picked by `floor(min(0.9999, (hash(x,z) as u16)/65535) * count)`. All three shipped field-fence folders (`polygon_field_fence`, `polygon_field_fence_albion`, dlc03 `polygon_field_fence`) ship the same 25 cfgs (`s001`–`s004`, `d001`, `d002`, `d004` with `_v` variants) and **no `c` file**, so no posts/fence corners are placed by the game on shipped field fences. Shared fences: `0x142640740` calls a helper above boundary (UNKNOWN today); below boundary, Job 142's proof that the field order carries the owner building id (`+0x10`/`+0x14`) is re-read in `0x142c77650` (owner id written at `0x142c777e4` or 0 at `0x142c777e9`).
+
+### 1. Field pieces — proven path and formulas (all below boundary)
+
+**Caller.** `0x142640740` (EndFrame field update, 739 B) calls `0x142637630(arg1)` for the field at `0x1426407db` (when `b[0x14746f5c8+0x20]&0x80` debug path) and at `0x1426407f0`; it then marks fields sharing a fence at `0x142640804` (helper above boundary) and calls the fence pass at `0x142640892` if `b[arg1+0x67] != 0` and `b[use+0x4a] != 0` (above boundary). Only `0x142640740` calls `0x142637630` (callers query).
+
+**Grid record (`arg1` of `0x142637630`):** `i[arg1+0x48]` = grid width in **parts** (4 bits per tile, so width in tiles `i[+0x48]/4`); `i[+0x4c]` = rows (tiles along z); `q[arg1]` = folder record; `i[arg1+0x18]` = index of this field's 600-byte use record in `q[q[arg1]+0x68]`; `i[+0x38]` = grid origin tile x (low dword) and z (high dword); `f[+0x60]` = ground height; `b[+9] & 2` = place on terrain height. Grid bits: tile `(x,z)` is 4 bits `part 0..3` = +X, +Z, −X, −Z; pattern `P = bit0 + 2*bit1 + 4*bit2 + 8*bit3` (`0x142639240` returns this from `arg4` grid; `0x142637a3b` builds the same in `0x142637820`).
+
+**Folder parsing (`0x142640ba0`, 2,902 B; called from EndFrame at `0x1422cb8d9`, once per folder):** clears 11 lists at `folder+0x60..+0x168` (`0x18` bytes each = vector); lists `folder+4c` and `+50` max sizes initialized to 1; lists `arg1+8` path with `{}*.cfg` and sorts. For each file name (`arg1+8` wide string):
+- Take 5 chars starting at `len − 12` if the file has `_v<n>` (wide char at index `len−6` is `'v'`; checked at `0x142640cf9`), else at `len − 9` (chars copied by `0x140391720` at `0x142640d58`).
+- If chars 1..4 are all in `"0xX"` (`0x1455a3920`, checked at `0x142640dc5..0x14264101c`), it is a **shape** file: row = `(c1!='0')*8 + (c2!='0')*4 + (c3!='0')*2 + (c4!='0')` (`0x142640e91..0x1426410f4`); entry size bytes `+1=1,+2=1` (`[rsp+51h]=0x0101`), row = mask.
+- Else if char 2 (`w[ptr+4]`) is `'x'` and chars 0,1,3,4 are digits (`0x142640f64`, `0x1403e7740`), it is a **rectangle**: width `w = digits[0:2]`, depth `d = digits[3:2]` (`0x142641058`, `0x14264110f`), row = 15, entry bytes `+1=w,+2=d` (`0x1426410c0`, `0x142641172`), maxes `folder+4c = max(w)`, `folder+50 = max(d)` (`0x142641181/18d`), worth `(2w−1)d−w` stored in entry byte +0 (`0x1426411a3`).
+- Else if chars start `"tr"` and 2 digits parse (`0x142641202..0x1426413c4`), it is a **triangle**: size = number, row 16, or row 17 if the third char is `'V'`/`'v'`; max triangle `folder+54 = max(size)` (`0x142641389`).
+- Entry record is 16 bytes: `+0` byte worth (only for sorting log), `+1` byte width (shape:1), `+2` byte depth (shape:1), `+3` byte flag, `+4` dword turn (degrees), `+8` cfg pointer. Inserted into `folder + 0x60 + 0x18*row.list` (`t14 = b[table+row*32]` at `0x1426413ff..0x14264142a`; table row stride 32).
+- Table selection: `r12 = b[folder+0x48] != 0 ? 0x145596c00 : 0x1455969c0` (`0x1426413cd..0x1426413df`). The normal table rows (`list, turn°`, dumped from `0x1455969c0`, 32 B each): row 0 `(11,0)` [sentinel, never used because pattern 0 is skipped]; 1 `000x (0,90)`; 2 `00x0 (0,180)`; 3 `00xx (2,270)`; 4 `0x00 (0,270)`; 5 `0x0x (1,0)`; 6 `0xx0 (2,0)`; 7 `0xxx (3,0)`; 8 `x000 (0,0)`; 9 `x00x (2,180)`; 10 `x0x0 (1,90)`; 11 `x0xx (3,270)`; 12 `xx00 (2,90)`; 13 `xx0x (3,180)`; 14 `xxx0 (3,90)`; 15 `xxxx (4,0)`; 16 `tri? (5,0)`; 17 `trV (5,0)`. Directed table `0x145596c00` has the same 18-row shape; e.g. row 1 is `(6,180)` (bytes at `0x145596c20`).
+
+**Pass 1 — slanted borders (`0x1426389d0`, called at `0x14263778d` from `0x142637630`):** row-by-row over `(x,z)` (`0x142637776..0x1426377a9`: inner x, outer z). Reads tile value `0x142639240`: 3 (`00xx`), 6 (`0xx0`), 9 (`x00x`), 12 (`xx00`) only. Mapping (`0x142638acc..0x142638b29`):
+- 3: next x −1, behind right x +1, z step 0, quarters 2;
+- 6: next x +1, behind right x −1, z step 0, quarters 3;
+- 9: next x +1, behind right 0, z step −1, quarters 1;
+- 12: next x −1, behind right 0, z step −1, quarters 0.
+Room `s`: starts 1; for i=1.. while i < `folder+0x54` (max triangle size): the slant tile at `(x+i*next, z+i)` must still have the same half value and its `i` behind tiles along `(right, down)` must all be value 15 (`0x142638b52..0x142638bba`). List index = `5`, or `10` when `has_direction && (quarters & 1)` (`0x142638bf5..0x142638c01`). The helper `0x14b019130` (list picker for triangles) is **above `0x1478ed000` → UNKNOWN today**; the old D13 lead says it picks the largest size ≤ room and among equal sizes the last `k` with `1/k ≥ (hash(x,z) & 0xffff)/65535` of the grid tile; `rust/app/src/fields/pieces.rs` implements that lead. If it returns a cfg: place `px = x + (size−1)*next + size*right + (quarters&1)`, `pz = z + size*down + size` (`0x142638e09..0x142638e15`), yaw = `quarters * 90°` (eighth = `2*quarters`; quaternion construct `0x142638e18..0x142638f3b`), clears all tiles of the triangle (`0x142639029..0x1426391ab`), and creates the render object at `0x14255c2b0`. If no triangle list/size fits, the half tile stays untouched for pass 2.
+
+**Pass 2 — tile by tile (`0x142637630` loop `0x1426377af..0x1426377dd`: outer x, inner z; calls `0x142637820` at `0x1426377cd`):**
+- `0x142637820` checks bounds (`0x14263784c/856`), resolves the field's 600-byte use record (`0x14263787a`), computes position x = `origin_x + x + 0.5`, z = `origin_z + z + 0.5` (`0x142637936..0x142637948`), and if `b[arg1+9]&2` sets y = `0x1423d9fa0(world, x, z) + f[arg1+0x60]` (terrain height at the tile middle; `0x142637948`). In our viewer this height branch is flat (documented in D13).
+- Reads the four part bits of `(x,z)` (`0x14263797f..0x142637a3b`). Pattern 0 → returns. Pattern 15 → calls `0x142637e40(arg1,x,z,grid)` and returns (`0x142637a46..0x142637a61`). Any other pattern: **clears all four bits first** (`0x142637a7b..0x142637ac9`), computes table row `table + pattern*32`, takes list `b[row]`, and calls `0x1426428c0(folder, use_index, list, 1, 1, &out_turn, &out_flag, x, z)` at `0x142637b4a`. If it returns 0, the tile stays cleared (empty) and no piece is appended.
+- `0x1426428c0` (334 B, `0x1426428ff..0x142642a0d`): requires `use_index < vector_count` (`(end−begin)/600`, 600-byte records); calls `0x142641f70(vector_data + use*600, list, x, z, 1, 1)` at `0x142642932`; on a returned entry stores turn `i[entry+4]` to `out_turn` and byte `b[entry+3]` to `out_flag`, and loads the cfg at `q[entry+8]` with `0x14255c2b0`; returns cfg pointer. (Folder lists live at `folderUse + 0x60 + 0x18*list`; inside `0x142641f70` the list is `arg1 + 0x60 + 0x18*arg2` via `(arg2 + (arg2+4)*2 + 4)*8`, bytes `0x142641f77..0x142641f8c`.)
+- `0x142641f70` (871 B) — **which piece from a list**:
+  - `arg1` = folder-use, `arg2` = list (u8), `arg3 = x`, `arg4 = z`, `arg5 = width` (only list 4), `arg6 = depth` (only list 4).
+  - list 0..3 (and 6..9): `n = (end−begin)/16`; if empty returns 0 (`0x142641f91..0x142641f9e`); computes `h32 = hash(x, z)` (proved below), returns `begin + (h32 %u n) * 16` (`0x14264218e..0x1426422d6`: `div rdi` with `rdi=n`, `rdx = rdx*2`, `rax = begin + rdx*8`). **Formula:** `entry = list[(hash(x,z) mod count)]`.
+  - list 4 (whole rectangles): `h = (h32 %u 1000)/1000` (`0x142641fa8`, constants `1000` at `0x1463245bc` and `1` at `0x146323cb0`); scans entries in order, keeping only entries whose `byte[+1] == arg5` (width) and `byte[+2] == arg6` (depth); for matches it counts `k=1,2,...` and keeps the current entry if `1/k ≥ h`, i.e. the **last** match k with `1/k ≥ h` (`0x142641fe0..0x142642163`; note it keeps the pointer of the last accepted match). If no entry matches, returns 0. **Formula:** of the entries of the chosen w×d, pick index `k − 1` where `k = max { k : 1/k ≥ (hash(island_x,island_z) % 1000)/1000 }`; this is not uniform (first 50%, second 25%, …).
+  - **Hash `0x142641f70` (and repeated in `0x142637e40`/`0x1426422e0`)** — all 32-bit unsigned wrap, confirmed from bytes:
+    ```
+    a = x; b = z;
+    for i = 0..3:
+      a = a + (((b << 4) + 0xa341316c) ^ (b + 0x9e3779b9) ^ ((b >> 5) + 0xc8013ea4))
+      b = b + (((a << 4) + 0xad90777d) ^ (a + 0x9e3779b9) ^ ((a >> 5) + 0x7e95761e))
+    return b
+    ```
+    (constants appear as `sub eax,5CBECE94h` = +0xa341316c, `sub edx,37FEC15Ch` = +0xc8013ea4, `lea …,9E3779B9h` = +0x9e3779b9, `sub eax,526F8883h` = +0xad90777d, `add …,7E95761Eh` = +0x7e95761e at `0x142641ffb..0x14264212a`; same sequence at `0x142642350..0x1426424ab`). The game's own `run 0x142641f70` gave `[5,0,513,-3]` with z=7 mod 4 = `[3,0,1,1]`, viewer test agrees.
+- Single piece turn (`0x142637bb7..0x142637c22`): `t = (table[pattern].turn − entry.turn) mod 360`, normalized with magic `0x6c16c16d`; quarters `q = int(t/90)` (0..3); yaw = `q*90°` (eighth `2q`); position = grid tile middle `(origin_x+x+0.5, origin_z+z+0.5)`. **Formula:** `eighths = 2 * (((row.turn − file.turn) mod 360) / 90)`, place `[x+0.5, z+0.5]`.
+- **Whole rectangle `0x142637e40` (2,954 B; called at `0x142637a5c`):**
+  - `use` = 600-byte record at `q[q[arg1]+0x68] + i[arg1+0x18]*600`; max columns `C = i[use+0x50]` (`0x142637f49..0x142637f51`); allocate `deep[C]` (`0x14054da30`). For column `dx = 0..min(C, width_tiles−x)−1`, start room `r = min(C, rows−z)` (`0x142637f63..0x142637f74`), then count consecutive whole tiles downward from `(x+dx,z)`; `room = min(room, count)`; `deep[dx] = room` (stops when `0`, `0x142637f87..0x1426380ce`; bit tests at `0x142637fe6..0x142638064`).
+  - Scan `folder list 4` entries in order; keep entry with greatest `worth = (2w−1)d−w` (equal worth stays the earlier, `if best.worth >= own.worth continue`; code selects only if `entry.worth > r15byte`, `0x1426380f4..0x14263816c`). Fits if `deep[w−1] >= d` (`0x142638119..0x142638123`); if not and `!has_direction`, fits transposed if `deep[d−1] >= w` (`0x14263812b..0x142638143`), setting `turned=true`.
+  - Variant: `entry = list4[w,d][ k ]` via the same `1/k ≥ h` rule with `h = (hash(origin_x+grid_x, origin_z+grid_z) %u 1000)/1000` (island tile; `0x142638182..0x1426381cb` passes `origin_x+arg2`, `origin_z+home_18`).
+  - Effective extents: if `turned`, swap `(w,d) := (d,w)` (`0x1426381fe..0x142638216`; `v22` = x extent, `v21` = z extent).
+  - Turn: if square (`w==d`) and `!has_direction`: `q = (int(float(h2%u1000)/1000 * 4) + turned) & 3` (`0x142638222..0x142638367`); else `q = (turned + int(float(h2%u1000)/1000 * 2) * 2) & 3` (`0x1426383a4..0x142638513`). `h2 = hash(grid_x+1, grid_z)` — **grid-local tile**, not island (`home_18 = grid z`, `arg2+1 = grid x+1` at `0x142638286`, `0x1426383f9`). Yaw = `q*90°` (eighth `2q`).
+  - Place = `(origin_x + grid_x + 0.5*w, origin_z + grid_z + 0.5*d)` (`0x1426385b4..0x1426385c0`); clears all `w × d` tiles (`0x142638785..0x1426388b9`: outer x `v22`, inner z `v21`); spawns via `0x14255c2b0`; optional debug list at `folder+0x98` when `b[folder+0x59] != 0` (`0x1426388bf..`).
+  - **Formula:** `worth = (2w−1)d − w`; `h_variant = (hash(island_x, island_z) % 1000)/1000`; `h_turn = (hash(grid_x+1, grid_z) % 1000)/1000`; square `q = (floor(4*h_turn) + turned) mod 4`, non-square/directed `q = (turned + 2*floor(2*h_turn)) mod 4`; position centre of effective rectangle; clears effective rectangle.
+
+**No neighbour rule for field pieces.** Pieces depend only on the grid bits and the tile coordinates (the only neighbour effect is the grid itself, where the player's polygon/house cut removed parts). Neighbours do not choose look or turn; no seed/time/growth enters (confirms Job 152's “static set chosen once by grid + hash”).
+
+### 2. Fence round a drawn field (below-boundary parts; entry above boundary UNKNOWN)
+
+- **Where it runs:** `0x142640740` at `0x142640892` calls the fence pass `0x14b000250` when `b[arg1+0x67] != 0` and `b[use+0x4a] != 0`. `0x14b000250` is above `0x1478ed000`: **not read today; UNKNOWN**. The old D13 note (lead) says it is the fence layout function after pieces.
+- **Names parser `0x142641700` (2,145 B; called from EndFrame at `0x1422cb8e7`):** clears lists at `folder+0x168..+0x240` (0x18 stride); lists `{}*.cfg` from folder path `arg1+0x28`, sorts; for each name copies 5 chars like the field parser (`len−12` with `_v<n>`, else `len−9`), then takes the char at index `len−(11 if _v else 8)` (`0x1426418e2`): `'c'` (99) → sets `byte[folder+0x4b]=1` and parses the corner/post name; `'d'` (100) → `slanted=1` and parses 3 digits; `'s'` (115) → `slanted=0` and parses 3 digits; other names ignored. For s/d it reads at most 3 digits from the letter position+1 (`0x14264195b..0x1426419a2`) via `0x1403af440`; valid number stored; entry pushed into list at `folder + 0x168 + 0x18*list` where list is 0 (`0x142641d62`), entry `+0` dword = length, `+4` byte = slant flag (0/1; used as filter `b[entry+4] == arg3` in `0x1426422e0`), `+8` cfg pointer; corners go into a separate list (the `c` path at `0x142641b5e..` uses list index from a suffix/table and sets `+0x4b`; D13 lead: list 5). For shipped field fences, names are `fence_s001..s004[_v]` and `fence_d001,d002,d004[_v]`; no `c` name → `+0x4b` stays 0.
+- **Border lines** (all called directly/indirectly below boundary; each finds runs and calls `0x142642a10` with list 0, slant flag 0/1, room = run length, hash x/z of the run-end island tile):
+  - `0x142639540` (4,184 B): horizontal borders between tile `(x,z−1)` part 3? and tile `(x,z)` part 1? (short `0x142639780..0x14263984b`: reads bit 1 of the tile above and bit 3 of the tile below; checks other fields in `arg3` and ORs their bits at `0x14263985d..0x1426399b0`; when `own` has both → none; if bits differ → fence side = which part is covered; scans row by row; fills runs at `0x142639a10..0x14263a51c`; if corner flag `b[use+0x4b] != 0` calls list 5 with room 1 at `0x142639d62/0x142639d9c` and places at end).
+  - `0x14263a5a0` (4,147 B): vertical borders, bits part 0 of tile left and part 2 of tile right (`0x14263a7c8..0x14263a899`, check other fields `0x14263a8b3..0x14263a9e2`); run fill `0x14263aa6e..0x14263b557`, list 5 at `0x14263adce`.
+  - `0x14263b5e0` and `0x14263c710`: two slanted border families (pairs `3|0`/`2|1` and `1|0`/`2|3`; short notes). Calls list 0 at `0x14263bafe`/`0x14263cc3e` with slant flag 1 and room; list 5 at `0x14263be8d`/`0x14263cfd1`.
+- **Run filler `0x142642a10` (343 B):** calls `0x1426422e0(use + list*600?, ...)` wait its args are `(folderUse -> arg1, i[field+0x18], list, slant, room, &outLen, &outCfg, hashX, hashZ)`; it passes `arg2*600 + q[arg1]` to `0x1426422e0` and writes `i[arg7]=i[entry]` length (`0x142642aa6..0x142642ac8`), then loads cfg at `q[entry+8]` with `0x14255c2b0` and returns it (`0x142642b41..0x142642b46`). (List selection inside `0x1426422e0`: `arg1 + 0x168 + 0x18*list` computed by `(list + (list+0xf)*2 + 0xf)*8` at `0x1426422e9..0x1426422fd`.)
+- **Piece chooser `0x1426422e0` (960 B):**
+  - list 0 (`arg2 == 0`, straight/slanted straights; `0x14264231f..0x142642502`): scans entries; skip if `b[entry+4] != slant` or `i[entry] > room` (`0x142642350..0x142642360`); keep the greatest length (`0x14264236f..0x142642377`); for equal lengths, count `k` from 1 and keep current if `1/k ≥ h`, `h = (hash(hashX,hashZ) as u16) / 65535` (`0x14264237d..0x1426424ce`, constants `1` at `0x146323cb0`, `65535` at `0x1463246b8`). Returns pointer to entry; 0 if none. **Formula:** `L = max{ len(e) : slant(e)=slant and len(e)≤room }`; among entries with `len=L`, take index `k−1` where `k = max { k : 1/k ≥ (hash(x,z)&0xffff)/65535 }` (hash of the island tile where the run ends; all pieces of one run share the same `h`).
+  - list 5 (`arg2 != 0`, corners/posts; `0x142642503..0x14264269f`): ignores slant/room; computes `hash(hashX,hashZ)`, takes `entry = list[ floor(min(0.999899983, (hash&0xffff)/65535) * count) ]` (bytes: `min` constant `0.999899983` at `0x146323c9c`, `65535` at `0x1463246b8`, `div`, store `int * count`; `0x14264269f`). **Formula:** `entry = list[floor(min(0.9999, (hash(x,z)&0xffff)/65535) * count)]`.
+- **Placement and turn** (from `0x142639540`/`0x14263a5a0`/`0x14263b5e0`/`0x14263c710` and D13 lead; the exact piece center from `0x142642a10` result): `place = run_start + (offset + 0.5*len) * way`, `way` = (1,0) / (0,1) on straight lines and ±(0.5,0.5) per border on slants; turn in degrees: above ← 180°, below ← 0°, left ← 90°, right ← 270°; slant down from top-right (parts 3,2 covered) ← 135°, parts 0,1 covered ← 315°; slant up (parts 1,2 covered) ← 45°, parts 0,3 covered ← 225° (`0x142639b42..0x142639c65` uses sin/cos of `1.57079637`, `3.14159274`, `0.785398185`, `2.3561945` etc. selected by the line; viewer `fences.rs` encodes the same). In viewer terms `eighths = (line.turn + 4*side) & 7` with line turns 4 (z line), 2 (x line), 3 (down slant), 1 (up slant).
+- **Which other fields suppress a fence:** `0x142640740` calls an above-boundary helper at `0x142640804`; **UNKNOWN today**. Old D13 lead: `+0x14` of the field's record is the owner building id (not the asset); other fields of the same owner suppress the fence between them. Below boundary, `0x142c77650` re-read today writes the owner id to order `+0x10` from the save's `ModuleOwner` (field `+0x68`, checked with `0x1437c4a40`; `0x142c777e4`/`0x142c777e9`), and copies it to field record `+0x14` (old note). Viewer `fields.rs` additionally filters `own.is_fence == one.is_fence` (ground vs drawn field apart) — INFERRED in viewer, not proven today.
+
+### 3. Shipped-data checks (counted today)
+
+- `data/base/config/export/assets.xml` (46,557,274 B): `ModulePolygonField` 33 assets, `ModuleField` 7; `Path` 276 occurrences; `FencePath` 17; `PathDiagonal` 9 (5 field modules, 2 polygon objects, 2 production fields); `IsDirected` 9.
+- 22 unique `production/field` folders in `assets.xml` `Polygon/Path`: 18 folders have **28 cfgs** (shapes `01x01` v1–3, `02x02` v1–3, `04x04` v1–4, `tri02` v1–3, `tri04` v1–3, `x000/x00x/x0x0/x0xx` v1–3); `grapes` (2 folders) 19 cfgs: 8 single-shape cfgs (`000x`, `00xx`, `0x0x`, `0xxx`, `x000`, `x00x`, `x0x0`, `x0xx`), rectangles `01x01` v1–3, `03x03` v1–3, `05x02` v1, plus 4 `grape_plant_0x.cfg` (not shape files); `lavender` (2 folders) 25 cfgs: the 8 single-shape cfgs + `01x01` v1–3, `02x02` v2?/`02x02` v1–3, `04x04` v1–4, `tri02` v1–3, `tri04` v1–3; `hemp` (2 folders) 16 cfgs: 4 single shapes (`x000,x00x,x0x0,x0xx`), `01x01/02x02/04x04` variants, 3 `hemp_plant_0x.cfg` (no triangles); `cypress_wood` 13 cfgs: `01x01`, `02x02`, `x000,x00x,x0x0,x0xx` (no triangles/04x04); `dry_field` (1) 28 cfgs like standard. In every folder all four lists 0..3 are non-empty (e.g. `x000` row 8 list 0, `x00x` row 9 list 2, `x0x0` row 10 list 1, `x0xx` row 11 list 3); no folder has a missing single/three-quarter shape.
+- Field piece cfgs: each is a MAIN cfg with `<Conditions>0` throughout, one static `MODEL` (mesh `…_field_<shape>_v<n>.fbx` shipped as `.rdm`), and a ground plate: wheat cfgs reference `…/_generic_field_module_groundplanes/generic_groundplane_<shape>.cfg` as `FILE` (that cfg has no MODEL, only a `DECAL` `<Type>Terrain` with `<Extents>0.6/0.25/0.6` for 01x01 and x000/x00x/x0x0/x0xx, `0.6` for tri02, `2.1` for 04x04/tri04, `1.1`? for 02x02; `<cOpacity>1`); grapes/lavender cfgs have 1–10 inline `DECAL` entries each 0.6×0.6 half-extents (`grapes_field_module_03x03_v1` has 10 decals at positions ±0.98/±1.01, `000x` one decal). No `.fc` beside crop modules; no `<Sequence>`; no growth/state tag (confirms Job 152 shipped check).
+- RDM check (`wheat_field_*.rdm`, extracted from `graphics_roman.rda`): `04x04_v1` 10,896 verts / 5,448 tris (kind U16), bounds x −2.16..+2.20, z −2.19..+2.15; v2 12,044, v3 12,080, v4 8,284 verts; `02x02` 2,280..2,924 verts, bounds ±1.2; `01x01` 696..724 verts, bounds ±0.7; `tri02` 1,428..1,472, `tri04` 5,100..5,744 verts. Vertex/triangle centroid density is even across the whole cell (no winding empty band; 16×16 cells over the cell all populated apart from the outer rim). Only unused-by-cfg `wheat_field_splatter_big/small` models exist beside them (not named by any of the 28 module cfgs — verified `Select-String` over the 28 cfg files).
+- Fence folders (3 shipped field fence paths): `data/base/graphics/library/props/fences/polygon_field_fence/`, `.../polygon_field_fence_albion/`, `data/dlc03/graphics/library/props/fences/polygon_field_fence/`: each has **25 cfg names**, identical set: `fence_s001` (+v1–v5), `s002` (+v1–v3), `s003` (+v1), `s004` (+v1–v3), `d001` (+v1–v3), `d002` (+v1), `d004` (+v1–v2); **no `c…` corner/post cfg** → `folder+0x4b` never set → list 5 posts never requested.
+- Other `FencePath` users: `boulder_wall/` and quay wall folders; not field fences.
+
+### 4. Address / byte table (what code does · viewer today · finds again)
+
+| Address · bytes | What code does in the engine | Viewer today (read-only) | Finds again |
+|---|---|---|---|
+| `0x142637630` (488 B; 2 call sites `0x1426407db`, `0x1426407f0`) | Field layout driver: copies grid, pass 1 `0x1426389d0` row-by-row, pass 2 `0x142637820` column-by-column, frees copy | `rust/app/src/fields/pieces.rs::Folder::laid` does the same pass order | callers `0x1426407db/f0`; first bytes `40 55 53 56 57 41 54…`; strings/tables above |
+| `0x142637820` (1,555 B; called at `0x1426377cd`) | Per-tile dispatch: reads 4 part bits, computes terrain height at tile middle, skips 0, calls whole for 15, else clears tile bits then calls `0x1426428c0`, computes turn `(row.turn−file.turn)%360 / 90` and creates object | `pieces.rs::single`/`whole` (height branch flat) | `0x14263784c` bounds, `0x142637a46` pattern-zero test `0F 84 94 03 00 00`, `0x142637a5c` call whole, `0x142637b4a` call chooser |
+| `0x142637e40` (2,954 B; called at `0x142637a5c`) | Whole-rectangle packer: `deep` vector over `min(use+0x50, width−x)` columns, best worth `(2w−1)d−w`, transposed if no direction, variant by island hash `1/k≥h`, turn by grid hash `(x+1,z)`, clears `w×d` tiles | `pieces.rs::whole` (also column cap `most = max size[1]`; note use+0x50 identity not followed) | `0x142637f51` load `[r15]`, `0x142638101..216` fit/transpose, `0x142638117` deep compare, `0x142638785..8b9` clear |
+| `0x1426389d0` (2,160 B; called at `0x14263778d`) | Slanted-border triangles: values 3/6/9/12, direction map, room by same half + whole behind, list 5/10, picker above boundary, place formula, clear triangle | `pieces.rs::slanted`; picker lead implemented | `0x142638acc..b29` switch, `0x142638c29` call list picker (above boundary), `0x142638e09..e15` place, `0x142639029..1ab` clear |
+| `0x142639240` (248 B) | Reads one tile's four part bits from the grid copy (out of bounds → 0) | `pieces.rs::Field::at` | bytes `if arg2<0…`; returns `(bit0)|(bit1<<1)|(bit2<<2)|(bit3<<3)` |
+| `0x142640ba0` (2,902 B; called `0x1422cb8d9`) | Loads field folder cfg names: 5-char shape parse, list/turn table lookup, max widths/depths/triangle size, pushes 16-byte entries into folder lists | `rust/files/src/modules.rs::pieces_in` sorts; `pieces.rs::Rules::read` reads tables | `{}*.cfg` string `0x1455a3910`; `0x142640f64` rectangle check; `0x1426413cd` table select |
+| `0x1426428c0` (334 B; called `0x142637b4a`, `0x1426381cb`) | Wrapper around `0x142641f70`: bounds `use < count`, calls chooser, returns `turn` (`+4`), flag (`+3`), loads cfg (`+8`) through `0x14255c2b0` | `pieces.rs::Rules::one`/`single`/`whole` | `0x142642932` call chooser, `0x142642956/964` outputs |
+| `0x142641f70` (871 B; called `0x142642932`) | Chooser for lists !=4 / list 4; computes 4-round 32-bit hash; list !=4 `hash % count`; list4 filters bytes +1/+2 and keeps last `1/k ≥ (hash%1000)/1000` | `pieces.rs::Mix::of`, `Rules::share`, `Rules::one` | `0x142641f9f cmp dl,4`, `0x142641fb0` 1000/1, `0x1426422c6 div`, `0x142642186` `[rsp+51h]` width filter |
+| `0x142641700` (2,145 B; called `0x1422cb8e7`) | Fence folder cfg name parser: `s`/`d`/`c` letter at len−11/8, 3-digit length, `+0x4b` corner flag, fills fence lists at folder+0x168 | `rust/app/src/fields/fences.rs::named` (letter/length; ignores c as `others`) | `0x1426418e2` `'c'` branch, `0x1426418eb/8ed` d/s tests, `0x142641b5e` sets `+0x4b` |
+| `0x1426422e0` (960 B; called `0x142642aa6`) | Fence piece chooser: list 0 requires slant byte +4 match and length ≤ room, longest, equal ties `1/k ≥ (hash&0xffff)/65535`; list !=0 (posts) `floor(min(0.9999, hash16/65535)*count)` | `fences.rs::Fences::filled` (list 0; posts not drawn for shipped none) | `0x142642350` `cmp byte [r11+4],bpl`, `0x1426424ca vcomiss`, `0x142642503` list!=0 branch, `0x14264269f` post index |
+| `0x142642a10` (343 B; called from 4 border scanners) | Fence run callback: calls `0x1426422e0`, writes chosen length `i[arg7] = i[entry]`, loads cfg | `fences.rs::Fences::filled` | `0x142642aa6` call `0x1426422e0`, `0x142642ac8` store length |
+| `0x142640740` (739 B; called `0x1422cb903`) | EndFrame field update; calls layout twice, above-boundary shared-fence helper, fence pass above boundary, object show | `fields.rs` scene path has no fence sharing update in EndFrame | `0x1426407db/f0`, `0x142640804`, `0x142640892` |
+| `0x142639540`, `0x14263a5a0`, `0x14263b5e0`, `0x14263c710` | Border-line scanners for top/bottom, left/right, and two slant directions; test one-part-covered vs touching part, OR other fields, fill runs, optional post | `fences.rs::lines` / `around` | short notes; call sites to `0x142642a10` listed above |
+| `0x142c77650` (566 B; called 6 places) | Builds fixed drawn-field order: category mode, draw flag `0x80000` parity, folder lookup via above-boundary helper (UNKNOWN path), owner building id into `+0x10`/`+0x14` | `fields.rs` / `layouts.rs` use saved fields; owner id not used for fence grouping beyond `is_fence` | `0x142c777bb` above-boundary call, `0x142c777e4/e9` owner id, `0x142c777f5` diagonal flag |
+| `0x1438c7f30` (786 B; called `0x1438c7d40`) | Region polygon folder list: finds assets with block 426/`Path`/`FencePath`, writes folder record with `Path` +0x10, `FencePath` +0x20, `IsDirected` +0x28, and second record `n+1` with `PathDiagonal` +0x18 under negative asset id | rerun via `rust/files/src/modules.rs::Owners::read` (Path/PathDiagonal/FencePath/IsDirected) | `0x1438c8046..8065` path checks, `0x1438c811c` (above-boundary builder), `0x1438c8126` IsDirected, `0x1438c8149` neg key |
+
+**Above-boundary paths (not read, UNKNOWN today):** triangle picker `0x14b019130`; fence pass entry `0x14b000250`; shared-fence helper `0x14b022300` (called at `0x142640804`); folder builder `0x14a2999e0` (called from `0x1438c811c`/`0x1438c81c9`); Path/PathDiagonal lookup `0x1506816b0` (called at `0x142c777bb`); file-name sort helpers (`0x1482ef4b0` etc.). Their old D13/Job142 descriptions remain leads only, not confirmed today.
+
+### 5. Old notes checked today (no old file edited)
+
+- **Confirmed 2026-12-30 (re-read in today's exe):** D13 table (`0x1455969c0` 18 rows × 32 B, lists/turns above), shape parser bits (`0x142640ba0`), single choice `list[hash(grid x,z) % count]`, whole worth `(2w−1)d−w`, variant `1/k ≥ (hash(island x,z)%1000)/1000`, turn `(hash(x+1,z)%1000)/1000`, square/non-square quarter formula, single turn `(row.turn − file.turn)%360 / 90`, hash constants/4 rounds, slanted mapping/room/place/clear, fence name letter rule and `+0x4b` corner flag, fence run longest + `1/k ≥ (hash&0xffff)/65535` in `0x1426422e0`, list 5 post index formula (new detail), owner id write at `0x142c777e4/e9`, region folder records Path/FencePath at `0x1438c811c`/`0x1438c8126`.
+- **WRONG / refine:**
+  - Old D13 line 939 gives fence entry `0x14b000250` as if read; it is **above `0x1478ed000`**, so its body is UNKNOWN today; only its callers/flag gate (`0x142640892`) and helpers below boundary are confirmed.
+  - Old D13 line 931/932 describes triangles (`0x14b019130`) and file sort (`0x1482ef4b0`) as read; both are above boundary today → lead only.
+  - Old D13 line 931 says “of lists 0 to 3 `hash % count`” — yes for lists 0..3 (also 6..9), and list 4 uses the `1/k` rule; `0x142641f70` returns `hash % count` for **all** lists whose index `dl != 4` (`0x142641f9f`), not only 0..3.
+  - New: `0x1426422e0` list-5/corner branch selects uniformly by hash fraction step `min(0.9999, hash16/65535)` (not the longest-fit rule); only relevant if a folder has a `c` file (none shipped field fences).
+  - Old “which of several alike of four the first comes in half…” is right: keep last k with `1/k ≥ h`; implementer must iterate in file order and replace while condition holds (`0x142641fe0..0x142642163`, `0x142642350..0x1426424ce`).
+- **Not re-read / left UNKNOWN:** `0x14263d850` corner geometry (old note), `0x142639540` full run-end coordinate derivation (only key bits / call args read in short and call sites), exact `use+0x50` value semantics if it differs from folder max depth (viewer uses max depth; 05x02 in grapes/lavender needs a test), whether terrain-height flag `b[+9]&2` is set for all field cfgs (D13 old note), what `folder+0x59` debug list is, what `folder+0x4b` c-files' parsed names mean beyond setting the flag.
+
+### 6. Viewer differences / answers for `desk/plot.rs` and `fields.rs`
+
+1. **No selection gap in viewer for a full rectangle:** `Folder::laid` pass 2 calls `whole` on `ALL` tiles; list 4 has 01x01/02x02/04x04 for wheat, so every ALL tile finds at least a 01x01 (worth 0) piece; `single()` handles all patterns and clears tiles; `fields.rs` counts leftover as `tiles of drawn fields that no piece fits on` only if `field.tiles` remains nonzero. On the screenshot's rectangular field there should be zero uncovered tiles. The dark winding strips therefore do not come from missing pieces.
+2. **Viewer `single()` bug for an empty list:** if a list is empty the exe still clears the tile before choosing (`0x142637a66..0x142637ac9`), viewer returns `None` before `field.clears` (`pieces.rs:243-244`), which would leave the tile nonzero and be counted as “no piece fits on” and leave a hole. No shipped field folder has an empty list 0..3, but a modded folder with a missing shape would behave differently (viewer keeps a bare tile; exe clears it and draws nothing).
+3. **Whole-rectangle column cap:** exe caps columns by `i[use+0x50]` (`0x142637f51`); viewer uses `most = max(size[1])` for both room init and `x..x+most` columns (`pieces.rs:256-259`). For square wheat pieces identical; for `05x02` (grapes/lavender) the exe's actual use-record `+0x50` was not traced to its source, so whether viewer and exe agree on 05x02 is **UNKNOWN** (both may cap at max depth = 3 for grapes/lavender, making 05x02 unusable or only used if `+0x50` is max width in the use record).
+4. **Triangle picker** is above boundary; viewer's `fine_share` u16/65535 + `one` matches the old lead, unverified today. Shipped grapes/lavender have triangles; hemp/cypress do not and rely on pass 2 single corner pieces (viewer `slanted` returns None then `single` fills pattern 3/6/9/12 — correct).
+5. **Fence viewer vs exe:** `fences.rs` filters same `is_fence` as well as same owner (`fields.rs:109-110`); exe old lead says only owner id `+0x14` (ground/fence difference INFERRED, not read today because helper `0x14b022300` is above boundary). Shipped field fence folders have no c files so viewer's ignoring of corners matches the game's no-post result. Viewer uses `rule.fine_share` with `one` for list 0; exe `0x1426422e0` computes hash coordinates from the tile at run end (viewer uses `line.borders[ends].tile` / last border `behind`) — exact end tile choice matches old lead; verify on a fence picture if needed.
+6. **Gap origin:** crop meshes are dense full-cell; ground plates are dark terrain decals under them; viewer draws both through `parts.rs` (child FILE → DECAL with Extents 0.6/2.1; inline DECAL entries). The dark strips in the W34 screenshot sample brown (soil/decal/shadow), not terrain; treat them as **art/ground-decal/shading or viewer render difference**, not as a layout gap. To say whether the game's own frame shows the same dark strips requires a game picture (NOT checked).
+
+### 7. What was not read
+
+- No code at/above `0x1478ed000` was read or used: triangle picker, fence entry, shared-fence helper, folder builder, Path/PathDiagonal helper, sort helper.
+- No game run; no game frame; no comparison with a live field picture.
+- Not followed: `0x14263d850` corners; `0x14263f2e0`/`0x14263fcd0` optional debug fence lists; exact `use+0x50` derivation; terrain-height branch linkage; `PathDiagonal` selection full chain above boundary; `0x14b000250` full run ordering (only helper calls from `0x142640740` read).
+- Other crop folders were counted by cfg names only (not all 22 folders' model vertex densities; only wheat meshes checked), though their folder inventories show all lists 0..3 present.
+
+### Job 214A — parent addendum (2026-12-30, own piece; installed `Anno117.exe` below `0x1478ed000`, raw `short`/`bytes`)
+
+- **When a field is laid out and when its fence runs (`0x142640740`, EndFrame field update, 739 B):** the normal layout call `0x142637630(arg1)` is at `0x1426407f0` under `b[arg1+0x66] != 0` (`0x1426407e7`); the debug path `[0x14746f5c8]+0x20 & 0x80` calls it at `0x1426407db`. After layout it calls `0x14b022300(q[q[arg1]+0x68], &vec, arg1)` at `0x142640804` (above boundary, body UNKNOWN) and, for every returned field pointer `v6`, sets `b[q[v6]+0x67] = 1` (`0x142640827`). The fence pass `0x14b000250` is called at `0x142640892` only when `b[arg1+0x67] != 0` **and** `b[use+0x4a] != 0` (`0x14264088d`). The body of `0x14b022300`/`0x14b000250` remains **UNKNOWN (above boundary)**; the exact owner-id/`+0x14` field semantics stay as in old D13/Job 142.
+- **Fence run callback `0x142642a10` (343 B; called 16 places from `0x142639540`/`0x14263a5a0`/`0x14263b5e0`/`0x14263c710`):** checks `arg2 < (end−begin)/600` (`0x142642a70`), calls the chooser `0x1426422e0(use + arg2*600, list, slant, room, arg8, arg9)` at `0x142642aa6`; if a 16-byte fence entry is returned it writes `i[arg7] = i[entry+0]` (chosen length) at `0x142642ac8`, builds a 28-byte record (`0x142642b01..b38`, float `0.007812501848`, `1.0`, `-1` etc.) and resolves the cfg `q[entry+8]` through `0x14255c2b0` at `0x142642b41`, storing the pointer in `q[arg6]`.
+- **Fence piece chooser `0x1426422e0` (960 B) — whole formulas:**
+  - Entry layout it reads (16 B): `L = i[entry+0]` length, `slant = b[entry+4]`, `cfg = q[entry+8]`; list vector at `arg1 + (list + (list+15)*2 + 15)*8`; empty list returns 0 (`0x142642309..316`).
+  - **List 0 (`arg2 == 0`, straight/slant fence runs):** loops entries in file order; keeps only `b[entry+4] == arg3` (requested slant) and `i[entry+0] <= arg4` (fits in room). The longest length wins; on a tie it compares `1/(k+1) >= float(u16(hash))/65535` (hash `t12` from the 32-bit mix over `arg5`/`arg6`; keep last while the condition holds). Addresses: `0x142642354..4da`, tie at `0x1426424ce`.
+  - **List ≠ 0 (`arg2 != 0`, posts/corners, list 5):** entry count `n = (q[end]−q[begin]) >>s 4`; computes the same 32-bit hash (`t13..t21`) and returns entry `t2 + 16 * trunc(min(0.999899983, float(u16(hash))/65535) * float(n))` (`0x142642663..69f`; constants `0.999899983` at `0x146323c9c`, `65535` at `0x1463246b8`). This is the uniform-by-hash rule, not the longest-fit rule.
+  - Hash mix (both branches): 32-bit unsigned wrap, six mixing rounds over `arg5`/`arg6` with constants `0x5cbece94`, `0x37fec15c`, `0x61c88647`, `0x7e95761e`, `0x526f8883`, `0x777d`, `0x761e`, `0x79b9`; the loop is `0x1426423e4..4ab` (list 0) / `0x14264256c..632` (list ≠ 0).
+- **Reading:** all of this is below `0x1478ed000`; it confirms 214A's report. The remaining fence gaps (`0x14b000250` body, `0x14b022300` body, exact corner geometry) stay UNKNOWN under the boundary rule.
+
+---
+
+### Job 214B — Anno 117 shipped data and geometry of drawn fields, crop pieces and fences (2026-12-30)
+
+**What this is.** Shipped data/geometry evidence only, read from the installed Anno 117 `maindata` with
+`anno_research 117 files` and `about` (`assets.xml`, `templates.xml`, `properties.xml`, `properties-meta.xml`,
+`data/base/config/game/datasets.xml`, all 27 field folders, all 6 fence folders; `.rdm` meshes parsed read-only;
+`.dds` decoded read-only; no GPU capture, no game frame, no exe code decoded here). Exe-side piece choice, hashes,
+turn tables, seed and fence-run formulas belong to job 214A; D13 / Job 141 / Job 142 statements are cited as leads,
+not re-proven here.
+
+**Short answer.**
+- A player-drawn field is a `ModulePolygonField` asset naming a folder of 13–28 `.cfg` pieces in six shape lists
+  (or the 10 dry twins in `dry_field`). There are **33 `ModulePolygonField` assets + 10 dry-twin assets = 43 drawn-field
+  module assets**; with the 1 single-tile PlantFarm module (`152108`, Blue Lotus, `ModuleField`) they make the
+  **44 distinct module GUIDs of the 34 PlantFarm buildings** (the old lead "44 field modules with a limit"). Only 32 of
+  the 34 PlantFarm buildings set an explicit `ModuleLimits/Main/Limit`; 2 set none (`31750`, `31764` → L=0, engine reads
+  unlimited). All 27 folders have shape lists 0–4 non-empty; **6 straight folders lack list 5 (triangles)** and both
+  grape diagonal folders lack list 5 and 03x03/05x02 (details below).
+- **No gap/path/furrow piece or texture exists in any crop folder.** A crop piece is an alpha-cutout scatter of
+  plant cards (174–3020 cards per piece in wheat) plus a plain mottled-soil ground decal; footprints overlap the tile
+  outline by 0.06–0.23 m, and every whole-tile model spans its full tile rectangle. The alpha atlas is ~74 % fully
+  transparent, so bare soil shows between the cards **by design of the piece model/texture itself**; there is no
+  winding channel geometry. The only winding ground pattern found is in the **dry** ground texture
+  (`dry_field_ground_diff`, cracked mud + wrapping dry-grass patches), used only by the 10 dry twins.
+- **Fences:** only 9 of the 43 drawn-field module assets name a `FencePath`; 5 `PolygonObject` Category `Fence`
+  assets are used as `Blocking/GroundPolygonAsset` by 11 pasture modules, and 3 `PolygonObject` quay assets also carry
+  a `FencePath` (quay-wall folders) → **17 `FencePath` assets in all** (9 field + 5 pasture fence + 3 quay). Field-fence
+  folders contain only straight `s001/s002/s003/s004` (full lengths 1/2/3/4 tiles) and slant `d001/d002/d004`
+  (0.7/1.4/2.8 m = 1/2/4 half-tile borders), with 1–6 decoration variants each and **no corner/post `c` piece**
+  (corners exist only in the quay-wall folders).
+
+---
+
+#### 1. Module / building counts (today's shipped files)
+
+| Thing | Count |
+|---|---:|
+| Assets with `<Values>/<Polygon>` block | **104** = 33 `ModulePolygonField` + 61 `PolygonObject` + 10 dry twins (no `<Template>`, `<BaseAssetGUID>`) |
+| `ModulePolygonField` assets | **33** |
+| Dry-twin assets (no `<Template>`, `<BaseAssetGUID>`, `<BuildingModule />`, `Polygon/Path = dry_field`) | **10** (pairs with 10 Egyptian/Greco-Roman crop modules) |
+| Drawn-field module assets (`ModulePolygonField` + dry) | **43** |
+| `ModuleOwner` buildings | **45** = 34 `PlantFarm` + 11 `AnimalFarm` (30 `Production Field`, 13 `ProductionEmbankmentModuleOwner`, 2 `Production Marsh Pasture`) |
+| Buildings with a `ModulePolygonField` | **33** (all but 1 of the 34 PlantFarm: `152107` Blue Lotus uses `ModuleField 152108`, not polygon) |
+| Distinct module GUIDs across PlantFarm buildings | **44** = 33 `ModulePolygonField` + 10 dry twins + 1 `ModuleField 152108` |
+| PlantFarm buildings with explicit `ModuleLimits/Main/Limit` | **32** (values 60–180); **2 none**: `31750` Roman Hemp, `31764` Roman Celtic Herbs → L=0 unlimited |
+| `ModulePolygonField` with `ModuleIrrigation/IrrigationRequirement Farmland` + `DryReplacement` | **10** (Egyptian + Greco-Roman; pairs with dry twins) |
+| `ModulePolygonField` with `Polygon/FencePath` | **9** |
+| `ModulePolygonField` with `Polygon/IsDirected=1` + `PathDiagonal` | **5** (+2 `PolygonObject` ornaments = 7 `IsDirected=1` assets total; 2 dry twins explicitly `IsDirected=0` + empty `<PathDiagonal />`) |
+| `ModulePolygonField` with `CountsAsMeadowForBeehives=1` | **11** |
+| `ModulePolygonField` overriding `Building/BuildModeRandomRotation` to 90 | **21** (other 12 inherit template `ModulePolygonField` = 180) |
+| `ModulePolygonField` with `<VariationControl>ByPlayer</VariationControl>` | **33 of 33** (template default `Static`; no asset sets `BuildModeStartVariation`) |
+| Field folders | **27** = 24 straight `Path` folders + 3 `PathDiagonal` folders; **660** piece `.cfg` in total |
+| `.fc` files in any field folder | **0**; all `<Conditions>` in all 660 cfgs = **0** (confirms Job 152); 14 `SEQUENCE` blocks total, only in grape cfgs (`SequenceID 251691777`, empty `<Track>`) |
+
+Note: the 10 dry twins carry `<ModuleIrrigation><IrrigationRequirement>Dry</...><DryReplacement>parent</...>` and
+their parent carries `Farmland` + `<DryReplacement>dry</...>` (reciprocal pairs below). The two dry twins of the
+directed crops (`154039`, `154040`) override `<PathDiagonal />` and `<IsDirected>0</IsDirected>` — the shipped data
+deliberately disables the slantwise path for drier twins.
+
+**Dry pairs (`parent crop module → dry twin`):**
+
+| Building (owner) | Crop module → Dry twin |
+|---|---|
+| 151993 Production Field Egyptian Barley | 151995 → 154068 |
+| 151994 Production Field Egyptian Sesame | 151996 → 154070 |
+| 152141 Production Field Greco Roman Grapes | 152147 → 154039 |
+| 152142 Production Field Egyptian Flax | 152148 → 154069 |
+| 152143 Production Field Greco Roman Wheat | 152146 → 154056 |
+| 152144 Production Field Greco Roman Hemp | 152149 → 154057 |
+| 152145 Production Field Greco Roman Pomegranate | 152150 → 154041 |
+| 152151 Production Field Greco Roman Oats | 152154 → 153555 |
+| 152152 Production Field Greco Roman Lavender | 152157 → 154040 |
+| 152153 Production Field Greco Roman Olives | 152158 → 154058 |
+
+---
+
+#### 2. The 33 drawn-field buildings/modules (whole table)
+
+Paths are relative to maindata root; `Rotation` is `Building/BuildModeRandomRotation` on the module asset (template
+`ModulePolygonField` supplies 180); `fert` = owner `Factory7/NeededFertility`; `nonIrr` =
+owner `AmountNonIrrigatedModulesRequiredForInfolayer`; `irr=Farmland` =
+`ModuleIrrigation/IrrigationRequirement`; `Meadow=1` = `Polygon/CountsAsMeadowForBeehives`.
+
+| Owner | Limit Main | Module (ModulePolygonField) | Path | PathDiagonal | FencePath | Dry twin | Rotation | Notes |
+|---|---:|---|---|---|---|---|---|---|
+| 2200 Production Field Roman Oats | 80 | 2220 Module Field Roman Oats | `data/base/graphics/roman/buildings/production/field/oats/modules/` | — | — | — | 90 (asset) | — |
+| 2669 Production Field Roman Flax | 140 | 2682 Module Field Roman Flax | `data/base/graphics/roman/buildings/production/field/flax/modules/` | — | — | — | 180 (template) | Meadow=1, fert=2202 |
+| 2693 Production Field Roman Wheat | 140 | 2732 Module Field Roman Wheat | `data/base/graphics/roman/buildings/production/field/wheat/modules/` | — | `data/base/graphics/library/props/fences/polygon_field_fence/` | — | 180 (template) | — |
+| 2694 Production Field Roman Grapes | 100 | 2743 Module Field Roman Grapes | `data/base/graphics/roman/buildings/production/field/grapes/modules/` | `data/base/graphics/roman/buildings/production/field/grapes/modules_diagonal/` | — | — | 90 (asset) | fert=2205, IsDirected=1 |
+| 2698 Production Field Roman Lavender | 180 | 2744 Module Field Roman Lavender | `data/base/graphics/roman/buildings/production/field/lavender/modules/` | `data/base/graphics/roman/buildings/production/field/lavender/modules_diagonal/` | `data/base/graphics/library/props/fences/boulder_wall/` | — | 180 (template) | Meadow=1, fert=2209, IsDirected=1 |
+| 2699 Production Field Roman Olives | 160 | 2745 Module Field Roman Olives | `data/base/graphics/roman/buildings/production/field/olives/modules/` | — | — | — | 90 (asset) | fert=2210 |
+| 2799 Production Field Celtic Barley | 120 | 2803 Module Field Celtic Barley | `data/base/graphics/celtic/buildings/production/field/barley/modules/` | — | — | — | 180 (template) | fert=2212 |
+| 2800 Production Field Celtic Dye Plants | 100 | 2804 Module Field Celtic Dye | `data/base/graphics/celtic/buildings/production/field/dye/modules/` | — | — | — | 180 (template) | Meadow=1, fert=2217 |
+| 5849 Production Marsh Celtic Reed | 140 | 5881 Module Marsh Field Celtic Reed | `data/base/graphics/celtic/buildings/production/marsh/reed/modules/` | — | — | — | 180 (template) | — |
+| 5971 Production Field Roman Celtic Flax | 120 | 29537 Module Field Roman Celtic Flax | `data/base/graphics/roman/buildings/production/field/flax/modules/` | — | — | — | 90 (asset) | Meadow=1, fert=2202 |
+| 5972 Production Field Roman Celtic Wheat | 140 | 8425 Module Field Roman Celtic Wheat | `data/base/graphics/roman/buildings/production/field/wheat/modules/` | — | `data/base/graphics/library/props/fences/polygon_field_fence_albion/` | — | 90 (asset) | — |
+| 8579 Production Field Roman Sandarac Wood | 120 | 8987 Module Field Roman Sandarac Wood | `data/base/graphics/roman/buildings/production/field/cypress_wood/modules/` | — | — | — | 90 (asset) | fert=4052 |
+| 23723 Production Field Roman Celtic Grapes | 100 | 23743 Module Field Roman Celtic Grapes | `data/base/graphics/roman/buildings/production/field/grapes/modules/` | `data/base/graphics/roman/buildings/production/field/grapes/modules_diagonal/` | `data/base/graphics/library/props/fences/polygon_field_fence_albion/` | — | 90 (asset) | fert=2205, IsDirected=1 |
+| 31750 Production Field Roman Hemp | none (L=0, unlimited) | 31751 Module Field Roman Hemp | `data/base/graphics/roman/buildings/production/field/hemp/modules/` | — | `data/base/graphics/library/props/fences/boulder_wall/` | — | 90 (asset) | — |
+| 31762 Production Field Roman Celtic Hemp | 80 | 31763 Module Field Roman Hemp | `data/base/graphics/roman/buildings/production/field/hemp/modules/` | — | `data/base/graphics/library/props/fences/polygon_field_fence_albion/` | — | 90 (asset) | — |
+| 31764 Production Field Roman Celtic Herbs | none (L=0, unlimited) | 31765 Module Field Roman Celtic Herbs | `data/base/graphics/roman_celtic/buildings/production/field/herbs/modules/` | — | — | — | 90 (asset) | Meadow=1, fert=2214 |
+| 151993 Production Field Egyptian Barley | 120 | 151995 Module Field Egyptian Barley | `data/dlc03/graphics/egypt/buildings/production/field/barley/modules/` | — | — | 154068 | 180 (template) | fert=2212, nonIrr=6, irr=Farmland |
+| 151994 Production Field Egyptian Sesame | 100 | 151996 Module Field Egyptian Sesame | `data/dlc03/graphics/egypt/buildings/production/field/sesame/modules/` | — | — | 154070 | 180 (template) | Meadow=1, fert=149818, nonIrr=5, irr=Farmland |
+| 151997 Production Riverbank Egyptian Reed | 100 | 152002 Module Riverbank Field Egyptian Reed | `data/dlc03/graphics/egypt/buildings/production/riverbank/reed/modules/` | — | — | — | 180 (template) | — |
+| 152141 Production Field Greco Roman Grapes | 100 | 152147 Module Field Greco Roman Grapes | `data/dlc03/graphics/roman_egypt/buildings/production/field/grapes/modules/` | `data/dlc03/graphics/roman_egypt/buildings/production/field/grapes/modules_diagonal/` | — | 154039 | 90 (asset) | fert=2205, nonIrr=5, irr=Farmland, IsDirected=1 |
+| 152142 Production Field Egyptian Flax | 120 | 152148 Module Field Egyptian Flax | `data/dlc03/graphics/roman_egypt/buildings/production/field/flax/modules/` | — | — | 154069 | 90 (asset) | Meadow=1, fert=2202, nonIrr=6, irr=Farmland |
+| 152143 Production Field Greco Roman Wheat | 140 | 152146 Module Field Greco Roman Wheat | `data/dlc03/graphics/roman_egypt/buildings/production/field/wheat/modules/` | — | `data/base/graphics/library/props/fences/polygon_field_fence_albion/` | 154056 | 90 (asset) | nonIrr=7, irr=Farmland |
+| 152144 Production Field Greco Roman Hemp | 80 | 152149 Module Field Greco Roman Hemp | `data/dlc03/graphics/roman_egypt/buildings/production/field/hemp/modules/` | — | — | 154057 | 90 (asset) | nonIrr=4, irr=Farmland |
+| 152145 Production Field Greco Roman Pomegranate | 160 | 152150 Module Field Greco Roman Pomegranates | `data/dlc03/graphics/roman_egypt/buildings/production/field/pomegranates/modules/` | — | — | 154041 | 90 (asset) | Meadow=1, fert=150477, nonIrr=8, irr=Farmland |
+| 152151 Production Field Greco Roman Oats | 80 | 152154 Module Field Greco Roman Oats | `data/dlc03/graphics/roman_egypt/buildings/production/field/oats/modules/` | — | — | 153555 | 90 (asset) | nonIrr=4, irr=Farmland |
+| 152152 Production Field Greco Roman Lavender | 180 | 152157 Module Field Greco Roman Lavender | `data/dlc03/graphics/roman_egypt/buildings/production/field/lavender/modules/` | `data/base/graphics/roman/buildings/production/field/lavender/modules_diagonal/` | — | 154040 | 180 (template) | Meadow=1, fert=2209, nonIrr=9, irr=Farmland, IsDirected=1 |
+| 152153 Production Field Greco Roman Olives | 160 | 152158 Module Field Greco Roman Olives | `data/dlc03/graphics/roman_egypt/buildings/production/field/olives/modules/` | — | — | 154058 | 90 (asset) | fert=2210, nonIrr=8, irr=Farmland |
+| 155404 Production Riverbank Egyptian Barley | 80 | 155577 Module Field Egyptian Barley Riverbank | `data/dlc03/graphics/egypt/buildings/production/field/barley/modules/` | — | — | — | 180 (template) | fert=2212, nonIrr=6 |
+| 155405 Production Riverbank Egyptian Flax | 80 | 155578 Module Field Egyptian Flax Riverbank | `data/dlc03/graphics/roman_egypt/buildings/production/field/flax/modules/` | — | — | — | 90 (asset) | Meadow=1, fert=2202, nonIrr=6 |
+| 155406 Production Riverbank Egyptian Sesame | 70 | 155579 Module Field Egyptian Sesame Riverbank | `data/dlc03/graphics/egypt/buildings/production/field/sesame/modules/` | — | — | — | 180 (template) | Meadow=1, fert=149818, nonIrr=5 |
+| 155407 Production Riverbank Greco Roman Wheat | 100 | 155576 Module Field Greco Roman Wheat Riverbank | `data/dlc03/graphics/roman_egypt/buildings/production/field/wheat/modules/` | — | `data/base/graphics/library/props/fences/polygon_field_fence_albion/` | — | 90 (asset) | nonIrr=7 |
+| 155408 Production Riverbank Greco Roman Hemp | 60 | 155575 Module Field Greco Roman Hemp Riverbank | `data/dlc03/graphics/roman_egypt/buildings/production/field/hemp/modules/` | — | `data/base/graphics/library/props/fences/polygon_field_fence_albion/` | — | 90 (asset) | nonIrr=4 |
+| 155409 Production Riverbank Greco Roman Oats | 60 | 155413 Module Field Greco Roman Oats Riverbank | `data/dlc03/graphics/roman_egypt/buildings/production/field/oats/modules/` | — | — | — | 90 (asset) | nonIrr=4 |
+
+All 33 have `<VariationControl>ByPlayer</VariationControl>`; none has `Object/Variations` (no look list; a look count of
+0 in the engine); none sets `BuildModeStartVariation` (properties.xml default `-1`); template `ModulePolygonField`
+has `Constructable/ConstructionMode Polygon` (dataset `ConstructionMode` Id 302 = `Polygon` Id 12) and
+`Building/BuildModeRandomRotation 180`. `Polygon` defaults in properties.xml: `Category Quay`, `AutoFillMaxArea 144`,
+`CreateBorderRect Street;Wall;Hedge`; all 33 fields override `Category Field` (dataset `PolygonCategory` Id 2356:
+Field 0, Plaza 1, Quay 2, Fence 3, Garden 4). None of the 33 sets `AutoFillEnabled` (53 other polygon assets —
+ornaments/quays — do). No seed/variation/`Object/Variations` tag exists on any drawn field; only `Path`,
+`PathDiagonal`, `IsDirected`, `FencePath`, `Category`, `CountsAsMeadowForBeehives`, plus dry/irrigation tags.
+
+---
+
+#### 3. The 27 field folders and their piece lists (whole table)
+
+Shape lists are the engine's six piece lists as recorded in D13/Job 141 (file name rows -> list 0..5); counts are
+`.cfg` files whose last 5-name pattern (or `NNxNN` / `trNN` shape name) matches that list. `*` rect shapes are whole
+tiles (`WxD`), `triN` are triangles; `rdm` = `.rdm` files in the folder (all crop folders store models as `.rdm`
+while cfg `<FileName>` says `.fbx`; cypress uses tree cfgs from `.../environment/props/vegetation/trees/...`, and
+grape diagonal cfgs reuse plant cfgs from the straight folder, hence 0 `.rdm` there).
+
+| Folder | cfgs | rdm | lists 0..5 | rect shapes (variants) | tri shapes (variants) | extra non-piece cfgs |
+|---|---:|---:|---|---|---|---|
+| `data/base/graphics/celtic/buildings/production/field/barley/modules/` | 28 | 33 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/base/graphics/celtic/buildings/production/field/dye/modules/` | 28 | 64 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/base/graphics/celtic/buildings/production/marsh/reed/modules/` | 28 | 33 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/base/graphics/roman/buildings/production/field/cypress_wood/modules/` | 13 | 0 | 1,1,1,1,9,**0** | 01x01×1, 02x02×8 | — | — |
+| `data/base/graphics/roman/buildings/production/field/flax/modules/` | 28 | 33 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/base/graphics/roman/buildings/production/field/grapes/modules/` | 19 | 10 | 2,2,2,2,7,**0** | 01x01×3, 03x03×3, 05x02×1 | — | `grape_plant_01..04.cfg` |
+| `data/base/graphics/roman/buildings/production/field/hemp/modules/` | 16 | 3 | 1,1,1,1,9,**0** | 01x01×3, 02x02×3, 04x04×3 | — | `hemp_plant_01..03.cfg` |
+| `data/base/graphics/roman/buildings/production/field/lavender/modules/` | 25 | 24 | 2,2,2,2,15,2 | 01x01×1, 02x02×8, 04x04×6 | tri2×1, tri4×1 | — |
+| `data/base/graphics/roman/buildings/production/field/oats/modules/` | 28 | 33 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/base/graphics/roman/buildings/production/field/olives/modules/` | 28 | 33 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/base/graphics/roman/buildings/production/field/wheat/modules/` | 28 | 38 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/base/graphics/roman_celtic/buildings/production/field/herbs/modules/` | 28 | 33 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/dlc03/graphics/egypt/buildings/production/field/barley/modules/` | 28 | 28 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/dlc03/graphics/egypt/buildings/production/field/dry_field` | 28 | 28 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/dlc03/graphics/egypt/buildings/production/field/sesame/modules/` | 28 | 28 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/dlc03/graphics/egypt/buildings/production/riverbank/reed/modules/` | 28 | 28 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/dlc03/graphics/roman_egypt/buildings/production/field/flax/modules/` | 28 | 28 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/dlc03/graphics/roman_egypt/buildings/production/field/grapes/modules/` | 19 | 5 | 2,2,2,2,7,**0** | 01x01×3, 03x03×3, 05x02×1 | — | `grape_plant_01..04.cfg` |
+| `data/dlc03/graphics/roman_egypt/buildings/production/field/hemp/modules/` | 16 | 3 | 1,1,1,1,9,**0** | 01x01×3, 02x02×3, 04x04×3 | — | `hemp_plant_01..03.cfg` |
+| `data/dlc03/graphics/roman_egypt/buildings/production/field/lavender/modules/` | 25 | 23 | 2,2,2,2,15,2 | 01x01×1, 02x02×8, 04x04×6 | tri2×1, tri4×1 | — |
+| `data/dlc03/graphics/roman_egypt/buildings/production/field/oats/modules/` | 28 | 28 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/dlc03/graphics/roman_egypt/buildings/production/field/olives/modules/` | 28 | 28 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/dlc03/graphics/roman_egypt/buildings/production/field/pomegranates/modules/` | 28 | 28 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/dlc03/graphics/roman_egypt/buildings/production/field/wheat/modules/` | 28 | 28 | 3,3,3,3,10,6 | 01x01×3, 02x02×3, 04x04×4 | tri2×3, tri4×3 | — |
+| `data/base/graphics/roman/buildings/production/field/grapes/modules_diagonal/` | 13 | 0 | 2,2,2,2,5,**0** | 01x01×5 | — | — |
+| `data/base/graphics/roman/buildings/production/field/lavender/modules_diagonal/` | 25 | 32 | 2,2,2,2,15,2 | 01x01×1, 02x02×8, 04x04×6 | tri2×1, tri4×1 | — |
+| `data/dlc03/graphics/roman_egypt/buildings/production/field/grapes/modules_diagonal/` | 13 | 0 | 2,2,2,2,5,**0** | 01x01×5 | — | — |
+
+**How each folder spells its lists.** Standard crop folders carry only the four canonical partial-tile files
+`x000`, `x00x`, `x0x0`, `x0xx` (3 variants each), so lists 0–3 have 3 files each and the engine's row turn rotates
+them to the other 12 patterns; whole tiles are 01x01/02x02/04x04 (3+3+4 files = list 4, 10 files) and triangles
+tri02/tri04 (3+3 = list 5, 6 files). Grape and lavender folders spell **both members of each opposite pair** per
+list (`000x` + `x000`, `00xx` + `x00x`, `0x0x` + `x0x0`, `0xxx` + `x0xx`; lavender names them
+`lavender_field_diag_*`): 2 files per list 0–3 and no `_v` suffix on the border files. This means any piece-choice
+implementation must subtract each file's own table-row turn (D13 / Job 142) — if it assumes only `x000`-style files
+or ignores the file's row turn, it leaves wedge/half-tile gaps in grapes/lavender. Hemp has single variants for border
+pieces and 3 variants for 01x01/02x02/04x04 (13 field cfgs + 3 plant cfgs). Cypress has only 13 field cfgs
+(01x01×1, 02x02×1..8, four border pieces once) and **no triangle pieces**; its pieces are rows of `tree_cypress_01_*`
+tree cfgs over a `cypress_field_*_diff` ground decal (no field `.rdm`). Grapes pieces are composite `Files` lists of
+`grape_plant_01..04.cfg` (with `ORIENTATION_TRANSFORM` positions/rotations) + one ground decal; their `rdm` folder
+has 4 grape-plant rdm + 5 (Roman) / 1 (dlc03) field rdm. Grape diagonal folders (13 cfgs: 01x01×5 + 8 border pieces)
+contain no 03x03/05x02 whole-tile pieces and no triangles; lavender diagonal is the full 25-cfg set like straight.
+`dry_field` is a full 28-cfg standard set (`01x01/02x02/04x04/tri02/tri04` + 4 border shapes), with its own ground
+decal and `dry_crops_01/02` materials; its models are named `01x01_v1.rdm` etc.
+
+---
+
+#### 4. Do gaps belong to the pieces? (geometry + texture observations)
+
+**Piece geometry (Roman wheat folder parsed mesh-by-mesh; all folders' cfg footprints checked).**
+- Single mesh per piece (no skeleton); triangles come in 2-triangle quads (4 vertices each). Counts for Roman wheat:
+  `01x01_v1/v2/v3` = 696/720/724 vertices, 348/360/362 triangles (174/180/181 quads);
+  `02x02_v1/v2/v3` = 2280/2924/2348 vertices, 1140/1462/1174 triangles;
+  `04x04_v1/v2/v3/v4` = 10896/12044/12080/8284 vertices, 5448/6022/6040/4142 triangles
+  (2724/3011/3020/2071 quads); `tri02` 714–736 triangles; `tri04` 2550–2872;
+  `x000` 90–104; `x00x` 150–184; `x0x0` 158–186; `x0xx` 264–288 triangles.
+- Footprints: every rectangle model spans its full nominal tile rectangle plus plant overhang. Min overhang across
+  all 241 rect cfgs = 0.06 m (pomegranates 01x01_v1), typical 0.10–0.23 m; wheat 01x01_v1 AABB
+  x -0.72..0.67, z -0.69..0.67, y -0.06..0.52; wheat 04x04_v1 AABB x -2.20..2.22, z -2.22..2.18,
+  y -0.34..0.53. Tri models span 0..size + 0.10–0.25 m; border/partial shapes have `Center` near 0, `Extent`
+  0.6–0.85 m (half-tile bounds with >=0.12 m overhang). Therefore adjacent pieces overlap at every boundary; no
+  seam gap from footprints. Model origins are at the piece placement centre (rects) or triangle right-angle corner
+  (triangles), as the engine formula assumes.
+- Model construction: wheat pieces are primarily **vertical plant-card quads** (in 01x01_v1: 157 of 174 quads have
+  vertical span >0.2 m; 12 are low flat quads; 04x04_v1: 2382 vertical vs 327 flat; v4: 1698 vs 366). UVs point to five
+  sub-rectangles of the 2048×2048 BC7 RGBA atlas `wheat_plants_texture_diff.psd` (uvs `(0.01..0.49, 0.01..0.49)`,
+  `(0.29..0.53, 0.02..0.49)`, `(0.53..0.74, 0.01..0.50)`, `(0.88..0.99, 0.01..0.49)`,
+  `(0.52..0.99, 0.52..1.0)`): the picture atlas contains two upright-stalk rows, a fallen-stalk strip, and a sparse
+  scattered-grain/chaff region (bottom-right, used by the low flat quads). Decoded alpha of the 2048² texture:
+  **3,093,497 px (73.8 %) alpha<16**, 426,291 partial (10.2 %), 674,516 (16.1 %) alpha>=240 — the crop surface is
+  mostly transparent by design, with the bare ground decal showing through. Other grain folders use the same
+  structure (e.g. oats single texture `oats_plants_01_diff.tga`; barley/flax two textures `barley_flax_texture_diff`
+  + `barley_top_structure_diff` per piece, shader 22; all crop materials are ShaderID 22, `FarmField` wind only,
+  `DOUBLE_SIDED=1`, `PUDDLES_ENABLED=1`, no condition).
+- **Ground under the crop:** each piece's first `Files` entry is `generic_groundplane_<shape>.cfg` (region folder
+  `.../field/_generic_field_module_groundplanes/`; flax/hemp use `_darker` cfgs, reed uses `generic_groundplane_opc`).
+  It is a `DECAL` cfg (`MeshExtent 0`, ShaderID 1), material `cModelDiffTex = generic_ground_<shape>_diff.tga`,
+  `Extents 0.6/1.1/2.1` half-size (i.e. 1.2/2.2/4.2 m squares, slightly larger than the tile rectangle),
+  `DetailTemplateFileName = data/graphics/props/terrain_props/vegetation/grass/decal_grass_single_01.cfg`; decoded
+  `generic_ground_04x04_diff` (2176²) is plain mottled brown soil — **no path/furrow/stripe pattern**. The three
+  `wheat_module_ground_straight/x00x` textures (512²) are likewise plain soil with grain litter.
+- **The only winding ground pattern in the shipped data:** `dry_field` uses `dry_field/maps/dry_field_ground_diff`
+  (1024²: cracked mud plateaus with winding bands of dry grass/straw) and sparse dry plant textures
+  `dry_crops_01/02`; that folder is used only by the 10 dry-twin modules of Egyptian/Greco-Roman fields.
+- **Conclusion for "bare winding gaps":** none of the 27 field folders contains a gap, path, furrow, border-only or
+  "worn track" piece; all 660 cfgs have Conditions 0 and no `.fc`. The bare gaps that appear between wheat plants
+  belong to the piece itself: randomly oriented alpha-cutout cards over the soil decal. The 04x04 variant 4 is
+  thinner than v1–v3 (2071 quads vs 2724–3020, sparser lower-left in a 64×64 card-centre grid), and the hash picks
+  variants by tile (Job 141/214A), so some 4×4 blocks look thinner than others — but all still cover the full
+  4×4 footprint. A real data-level hole can occur only on **slanted borders of cypress, grapes or hemp** (list 5
+  empty; no tri02/tri04): those fields have half-tile border pieces only, and whether the engine falls back to
+  half-tile pieces or leaves the triangle uncovered is an exe question for 214A (UNKNOWN here). All normal grain
+  folders (wheat, oats, barley, flax, herbs, pomegranates, olives, etc.) ship all 6 lists.
+
+**Old viewer/data notes read again today (shipped files only):**
+- `rust/app/src/desk/plot.rs` (`Kind::read`) sets `is_drawn = own.folder.is_some()`; both a crop module and its
+  dry twin have a `Polygon/Path` (`dry_field`), and both are in the owner's `ConstructionOptions/ModuleGUID` list,
+  so the dry twin is offered as a drawn field kind too (same Main limit) — if the viewer picks the dry twin's
+  `dry_field` folder, the field shows the cracked-mud/winding-grass dry ground (which could look like the user's
+  "bare winding gaps"). Check viewer module ordering/selection against this data.
+- `rust/app/src/fields.rs:109` ("The game asks only for the building (0x14b022300, +0x14); that ground and fields
+  are apart is INFERRED") is not resolved by shipped data; exe-side 214A owns it. Data confirms each field record's
+  fence sharing key is the owner building id (Job 142 lead), and that crop module + dry twin of one owner are both
+  fields of that owner.
+- `rust/app/src/fields/pieces.rs`/`fences.rs` folder-name parsing matches all 27 fields' actual names (including
+  grapes/lavender paired patterns and `_diag` names); it correctly subtracts the file's own row turn. For folders
+  with empty list 5, `pieces.rs::slanted` returns None and tile-by-tile `single` covers half tiles from list 2;
+  engine behavior not checked here.
+- `rust/files/src/modules.rs`: dry twins have no Template but `Polygon/Path=dry_field`; `IsDirected=0` + empty
+  `<PathDiagonal />` on 154039/154040 prevents diagonals, matching Job 142's `IsDirected` gate as shipped data.
+
+---
+
+#### 5. Fences: assets, folders, pieces and lengths
+
+**17 `FencePath` assets in `assets.xml`:**
+
+| Kind | Count | Assets / used by |
+|---|---:|---|
+| `ModulePolygonField` with `Polygon/FencePath` | 9 | fields listed in §2: `2732` Roman Wheat (polygon_field_fence), `2744` Roman Lavender (boulder_wall), `31751` Roman Hemp (boulder_wall), `8425` Roman Celtic Wheat (albion), `23743` Roman Celtic Grapes (albion), `31763` Roman Hemp (albion), `152146` Greco Roman Wheat (albion), `155575` Greco Roman Hemp Riverbank (albion), `155576` Greco Roman Wheat Riverbank (albion) |
+| `PolygonObject` Category `Fence` | 5 | `87523` Roman Fence (polygon_field_fence) → `Blocking/GroundPolygonAsset` of 2787, 2788, 2789; `87520` Celtic Fence (albion) → 8168, 8426, 15515; `32483` Marsh Fence (albion) → 5861; `152255` Egyptian Fence (dlc03 polygon_field_fence) → 152013; `152267` Greco Roman Fence (dlc03 polygon_field_fence) → 152260, 152261, 152262. **11 pasture modules** total; `152108` Blue Lotus has no `Blocking/GroundPolygonAsset` and no fence. |
+| `PolygonObject` (no Category; quay) | 3 | `41342` Quay Roman (base walls) → GroundPolygonAsset of 23 buildings; `42436` Quay Roman Celtic (base walls) → 14; `152205` Quay Greco Roman (dlc03 walls) → 20 (harbor/port assets, not fields) |
+
+**Fence folders (all pieces extracted):**
+
+| Folder | cfgs | kinds (file count) | kind geometry / models | corners `c` |
+|---|---:|---|---|---|
+| `data/base/graphics/library/props/fences/polygon_field_fence/` | 25 | s001×6, s002×4, s003×2, s004×4; d001×4, d002×2, d004×3 | straight full length 1.00/1.99/2.99/4.00 m (1/2/3/4 tiles); slant full 0.70/1.40/2.80 m (1/2/4 half-tile borders); material `wood_beam_fence` ShaderID 8; models `fence_w100/w200/w300/w400/w70/w140/w280` (+`_v1/_v2`); variants add props (barrel/bush/pot/cloth/pitchfork) | 0 |
+| `data/base/graphics/library/props/fences/polygon_field_fence_albion/` | 25 | same counts as above | same lengths/models/material; one variant adds marsh dead tree prop | 0 |
+| `data/dlc03/graphics/library/props/fences/polygon_field_fence/` | 25 | same counts as above | straight 1.07/2.06/3.06/4.10 m; slant 0.76/1.47/2.87 m; material `mud_brick_walls` ShaderID 8; models `fence_s001..s004`, `fence_d001..d004`; props mud-brick/vase/reed | 0 |
+| `data/base/graphics/library/props/fences/boulder_wall/` | 9 | s001×2, s002×1, s004×3; d001×1, d002×1, d004×1 | full 1.03/2.02/4.01 m straight; 0.81/1.43/2.86 m slant; material `bolder_wall` (data spelling) ShaderID 24 + `wood` ShaderID 8; models `boulder_wall_s/d...` | 0 |
+| `data/base/graphics/roman/infrastructure/quay_01/walls/` | 13 | c045..c315×7 (corners), d001/d002/d004, s001/s002/s004 | `quay_walls_*` models with LODs; ShaderID 8/6 etc; **not field fence**, only Quay assets' FencePath | 7 |
+| `data/dlc03/graphics/roman_egypt/infrastructure/quay_01/walls/` | 13 | same 13 names | same roles, Egyptian quay walls | 7 |
+
+All 4 field-fence folders have only `s`/`d` cfg names (no `c`); every cfg's `<FileName>` says `.fbx` while models
+ship as `.rdm` under `rdm/`. Fence folder files are sorted by name (engine `0x142640ba0` lead, Job 142); variants
+of one length (e.g. `fence_s001`, `_v1`..`_v5`) are chosen among alike by the engine's hash (214A/D13); every
+variant has the same fence length (checked from cfg `Extent.x`: half-length; full length = 2×Extent.x, ~1% over the
+nominal tile length). No fence piece covers a corner in the data; D13's `c` corner code exists only for quays.
+
+---
+
+#### 6. Placement / variation / limits / irrigation tags in shipped data (for 214A comparison)
+
+- **Variation:** all 33 `ModulePolygonField` assets set `VariationControl ByPlayer` (dataset `VariationControl`
+  Id 2394: Static 0, ByPlayer 1, …); `BuildModeRandomRotation` is 90 on 21 assets, others inherit template 180;
+  template default in properties.xml `Building/VariationControl Static`, `BuildModeStartVariation -1`. No
+  `Object/Variations` anywhere on fields (look count 0). `BuildModeStartVariation` is not set by any asset.
+- **Slant:** `IsDirected=1` on 5 crop modules (`2743`, `2744`, `23743`, `152147`, `152157`) + 2 ornament
+  `PolygonObject` (`80591`, `95241`); `PathDiagonal` unique folders 5 (base grapes shared by 2743/23743, base
+  lavender shared by 2744/152157, dlc03 grapes by 152147, mosaic_02, mosaic_08). `152157` uses the **base**
+  `data/base/graphics/roman/.../lavender/modules_diagonal/` folder, not a dlc03 copy. Two dry twins `154039`/`154040`
+  explicitly `IsDirected=0` + empty `PathDiagonal`.
+- **Limits:** 32 PlantFarm buildings have `ModuleOwner/ModuleLimits/Main/Limit` 60–180; 2 (`31750`, `31764`) have no
+  limit (reader `mblk`/engine `L=0` => unlimited, job 124 lead). Module type defaults from properties.xml:
+  `BuildingModule/ModuleType Main`; `ModuleOwner` defaults `AdditionalModule Limit 1`, `FertilizerModule Limit 1`,
+  `AddModuleLimit 100`, `DestroyModulesDuringMoveAllowed 1`, `FarmType NoFarm`. Templates: `Production Field`
+  ModuleOwner Main limit 60; `Production Marsh Pasture` Main 3; `ProductionEmbankmentModuleOwner` Main 3 + radius 8.
+  AnimalFarm buildings (11) have Main 3–5 and `ModuleBuildRadius` 7/8; 5 pastures get `AdditionalModule` silo
+  (77954/77955/152268/153816), none has FertilizerModuleData.
+- **Irrigation / dry:** 10 Egyptian + Greco-Roman crop modules set `ModuleIrrigation/IrrigationRequirement Farmland`
+  and `DryReplacement` to a dry twin; dry twins set `Dry` and point back; all other modules default `None`
+  (dataset `IrrigationRequirement` Id 2666: None 2, Farmland 0, Dry 3, BoostedByFarmland 5). `NeededFertility` on 19
+  of 34 PlantFarm owners (values listed in §2); `AmountNonIrrigatedModulesRequiredForInfolayer` on 16 owners (4–9);
+  `MissingIrrigationInfolayerIcon` etc not set on fields; dry swaps are per tile at runtime (Job 164 lead, not
+  re-decoded here).
+- **Grass/scatter hook:** every generic groundplane decal sets `DetailTemplateFileName
+  data/graphics/props/terrain_props/vegetation/grass/decal_grass_single_01.cfg` with `DetailColorKey` (0.467,
+  0.557, 0.137), `DetailDensity 1.6`, `DetailScaleRange 0.5–0.7`, `DetailAlphaRef 0.8`, `OnStreets 1` — the same
+  decal-detail mechanism job 205 addressed; it is data on the field ground decal too.
+
+---
+
+#### 7. Old docs: confirmed / corrected today (2026-12-30, shipped files only)
+
+- **confirmed:** D13/Job 141/Job 142/Job 147 shipped counts: 33 `ModulePolygonField` assets; 45 ModuleOwner
+  buildings (30 Production Field, 13 Embankment, 2 Marsh Pasture; 34 PlantFarm, 11 AnimalFarm); 9 crop fields with
+  `FencePath`; `VariationControl ByPlayer` on all modules; template `ModulePolygonField` 180 with 21 assets
+  overriding 90; no `BuildModeStartVariation` set; `IsDirected`/`PathDiagonal` only on 7 assets (5 fields + 2
+  ornaments); `VariationControl`/`FarmType`/`IrrigationRequirement`/`ModuleType`/`PolygonCategory` enum tables as
+  cited in Job 141/Job 147 (datasets.xml Id 2394/1886/2666/1843/2356); all 660 field cfgs Conditions 0 and no
+  `.fc` (confirms Job 152); "no folder of a field has a `c`" (all field fence folders s/d only; `c045..c315` exist
+  only in the two quay walls folders).
+- **corrected:** "44 field modules with a limit" — the **44** is the number of distinct module GUIDs referenced by
+  the 34 PlantFarm buildings (33 `ModulePolygonField` + 10 dry twins + 1 `ModuleField` Blue Lotus 152108), not 44
+  drawn-field modules; 43 module assets have a `Polygon/Path`, 32 of 34 PlantFarm owners have an explicit Main
+  limit and 2 (`31750`, `31764`) have none (L=0, unlimited).
+- **corrected:** D13 line "Used … for the 9 fields with a FencePath and for the ground of pastures
+  (`Blocking/GroundPolygonAsset`, 8 PolygonObject)" — there are **17** `FencePath` assets: 9 field modules +
+  5 `PolygonObject` Category `Fence` (referenced as `GroundPolygonAsset` by 11 pasture modules, not 8) + 3
+  `PolygonObject` quay assets (referenced by 23/14/20 harbor assets); the 3 quays are not pasture fences.
+- **clarified:** "PathDiagonal: 7 assets with IsDirected have such a folder" — 7 assets have `IsDirected=1` (5 field
+  modules + 2 HoF ornament tilesets), pointing at 5 unique `PathDiagonal` folders (shared: base grapes, base
+  lavender); the 2 dry twins of the directed modules have empty `<PathDiagonal />` and `IsDirected=0`.
+- **note on `work-lists.md` line 403 ("14 crop farms … ship only the border of their fields")**: no field folder in
+  today's data has only border pieces — all 24 straight folders have whole-tile pieces; what exists is 6 straight
+  folders (cypress, 3 grape folders, 2 hemp folders; used by 8 crop buildings) with **no triangle pieces** (list 5
+  empty), and 2 grape `modules_diagonal` folders with only 01x01 + border pieces (no 03x03/05x02/tri). Origin of
+  "14" not found in these files (UNKNOWN).
+
+#### 8. NOT checked / UNKNOWN
+
+- Exe-side piece selection per tile, whole-tile rectangle choice, hash/seed, turn subtraction, fence run layout and
+  owner-sharing (`+0x14`) are 214A's; not re-read here. The viewer's actual rendered look is not observed (no game
+  frame, no GPU capture). Only Roman wheat meshes were parsed vertex-by-vertex; other crops' cfg footprints/extents
+  and folder inventories were counted, not each mesh rendered. `field_set` modular-level-kit cfgs under
+  `shared/base/graphics/library/modular_level_kits/generic/field_set/` (42 cfgs: wheat/barley/oats/... splatter
+  `big/small` and 2 `_bright` wheat modules) are not referenced by any field asset and are not part of drawn-field
+  folders; their runtime use is UNKNOWN. LOD4 maps/models exist in folders but LOD switching was not studied.
+---
+
+## Job 218 — Anno 117: which street piece lies where (2026-12-30; installed `Anno117.exe` build 390 below `0x1478ed000`, raw `about`/`short`/`code`/`bytes`/`callers`/`refs`/`field`/`global`/`writers`/`text` + shipped `assets.xml` and street `.cfg` files; subagents 218A (kind list/neighbour rules) and 218B (turn/model/diagonal), parent raw-verified address/bytes/formulas and corrected two 218B points; nothing at or above `0x1478ed000` read; no game or viewer frame run)
+
+
+**Read again by `checks`, 2026-12-30, in today's `Anno117.exe`: it holds but for one place** (parts 218A and 218B).
+
+- **WRONG, 2026-12-30: "kind 10: writer UNKNOWN", "the producer writes only 0 to 9".** The same function `0x1423cfcd0` writes it: `0x1423cfe8d` to `0x1423cfe94` ask whether bit 7 of the node's flags (`+0xd8`) is set and the node has no link at all; then
+  `0x1423cfeb9` (`B0 0A`, `mov al,0Ah`) gives 10 where `slot_bit & 0x7d` is not 0, and `0x1423cfec3` gives 0 where it is (slot 1). So the piece `_1x1.cfg` is that of a tile with no neighbor and that flag. Who sets bit 7 was not looked for.
+  It stands between step 1 and step 2 of F3. "n = 0" in the rows of kinds 0 and 9 and in B2 is therefore true only where bit 7 is not set.
+- confirmed 2026-12-30: F3 otherwise, step by step: bits 1 and 6 give 0 at once (`0x1423cfe30` to `0x1423cfe40`); the branch for two links with its three ways out; kinds 7 and 6 are asked before `cl`, the others after it; the last resort is 9 for slots 0 and 6 and 0 for the others.
+- confirmed 2026-12-30: the eight limits of F2 (`0x14248a790`), the table of slots `0x145586ba0`, the widths `0x145586c20`, the masks `0x145588520` and the two rows at `0x145586c0f`, all byte by byte; the 11 places of `0x1423d46cc`.
+- confirmed 2026-12-30: which piece each kind lays and along which link (`0x1423d3c90`); the turn, `yaw = (heading - pi/2) mod 2 pi` with the heading turned by pi at the far end (`0x1423d5c0c` to `0x1423d5c3f`); the straight pieces and the one `_transition` of kind 8 with its four
+  conditions (`0x1423d5451` to `0x1423d548b`).
+- Not read again: the widths of kind 8 (B4.4), `0x1423d2110`, the fan of kind 9, the counts of the shipped files.
+- For our program: nothing of it is used yet. What can be built from it are kinds 1 to 7 and 10. The bend of kind 8 needs a factor, and the fan of kind 9 its pieces, from protected code: both are NOT FOUND and not drawn.
+### Job 218A — Anno 117: the street piece kinds and the neighbour rule that picks each (exe side, letters a and b)
+
+*(installed `Anno117.exe`, build 390, 386,168 B, read 2026-12-30 below `0x1478ed000` only; static reading with `short`/`code`/`bytes`/`callers`/`refs`/`about`/`files`; nothing runtime-run. This is the exe half (a)+(b) of Job 218; turns/models (c) and diagonals (d) belong to the other half.)*
+
+**Result in one paragraph.**
+Anno 117 lays streets as a **mesh graph**: a node per tile carries a list of incident link records; `0x1423cfcd0` chooses one of **11 emitted kinds (0..10)** for the node from the **number of links and the 45°-binned cyclic gaps between their outward headings** (no 4/8-neighbour tile mask exists), writes it to `b[node+0xd1]`, and `0x1423d5f50` builds `node+0x30` piece requests that `0x1423d3c90` turns into loaded `.cfg` pieces by suffix. The producer writes **0..9 (10 values)**; the emitter's jump table has **11 cases 0..10** (kind 10 = `_1x1.cfg`, no writer found below the boundary). The suffix table has **26 names (0..25)** plus two sentinel slots 26/27 in the width table; `_straight_decal` (3) is never loaded. **Kind 8** is decoded whole: for a 2-link node with node flag bit4 clear and global bit0 set it is selected by the angle bin and slot/edge/entry flags (exact condition below); it emits a **chain of `_straight` (suffix 0) pieces** along the chord between the two link's start points (length L = `f9(bin)·(w_m+w_o+0.04)`), plus a **`_transition` (suffix 23)** piece at the midpoint when the two links use different tile-set indices and node.d8 bit5 is clear and global bit2 is set; it does **not** emit `_corner_45..315` (that was job 201's wrong guess; those suffixes come from kind 9's fan builder).
+
+---
+
+### (a) Full list of kinds / pieces, counted in the exe
+
+#### A1. Kind values (`b[node+0xd1]`)
+
+| Where counted | Count | What it says |
+|---|---|---|
+| Producer `0x1423cfcd0` (`0x1423d0567 88 03`, after `0x1423d0545 48 81 C3 D1 00 00 00`) | **10 values 0..9** | every branch stores `al` = 0..9 (`mov al,7/6/1/2/3/5/4/9`, `xor al,al`); no path writes ≥10 |
+| Emitter `0x1423d3c90` switch (`0x1423d3dd0 83 F8 0A`, `0x1423d3dd3 0F 87 ED 05 00 00`, jump table `0x1423d46cc`, 11 dwords) | **11 cases 0..10** | case 10 → `0x1423d0630` emits suffix 22 `_1x1.cfg`; cases 0..9 as table below |
+| Request builder `0x1423d5f50` (`b[N+0xd1] >u 9` → return; jump table `0x1423d65a8`, 10 dwords) | **10 values 0..9** | cases 0..7 one branch, 8 → width requests (two suffix-27 requests), 9 → `0x1423d2ad0` per link |
+| Name table `0x140343490` → `0x1472ed380` | 9 `std::string` names | `Straight, CornerGeneral, Corner45, Corner90, Corner135, Corner180, Corner225, Corner270, Corner315`; only referenced by its init and two dtor thunks — **not read by kind selection or emission**; link to the 11 kind values UNKNOWN (do not use as a 1:1 enum) |
+
+#### A2. Emitted kinds: selection and piece
+
+`N` = node, `L` = its non-empty edge list (`N+0x00` else `N+0x18`), `n = (q[L+8]−q[L])/8`, `e_i = L[i]`, `slot = b[N+0xd0]` (0..6), `slot_bit = b[0x145586ba0 + slot*16 + 0xd] = 1<<slot`, `slot_mask = (slot_bit & 0x7d) != 0` (false only slot 1), `slot_flags = b[0x145586ba0 + slot*16 + 0xc]`, `has_o` = suffix-18 vector of node+0xc4 tile-set entry non-empty.
+
+| Kind | Selected when (detail in F3) | Pieces emitted (`0x1423d3c90`) |
+|---|---|---|
+| 0 | node.d8 & 0x42 ≠ 0; or special 2-link bin==7; or fallback on slots 1..5 (incl. n=0, n≥5, no pattern, cl=1) | none; case 0 jumps to `0x1423d466f` and **skips post-state calls** (`0x1423d1da0/d1d20/d1f80/d0900`) |
+| 1 | n=2, cl=0, c1=1 (one 90°/270° gap), slot_mask | suffix 17 `_c.cfg`, on edge `e0` if gap bin(e0,e1)==1 else `e1`; call `0x1423d5b90(N,17,edge,0,1,1,0)` |
+| 2 | n=2, cl=0, c2=1 (one 135°/225° gap), `has_o`, slot_mask | suffix 18 `_o.cfg`, on edge `e0` if gap bin(e0,e1)==2 else `e1`; call `0x1423d5b90(N,18,edge,0,1,1,0)` |
+| 3 | n=3, cl=0, c1=2 and c3=1 (90°+90°+180°), slot_mask | suffix 19 `_t.cfg`, on first cyclic pair `(e_i,e_next)` with gap bin==3 (else `e0`); call `0x1423d5b90(N,19,edge,0,1,1,0)` |
+| 4 | n=4, cl=0, c1=4 (four 90° gaps), slot_mask | suffix 20 `_x.cfg`, on `e0`; call `0x1423d5b90(N,20,e0,0,1,1,0)` |
+| 5 | n=3, cl=0, c1=1 and c2=2 (90°+135°+135°), slot_mask | suffix 21 `_y.cfg`, on the edge *before* the first cyclic pair with gap bin==1 (else `e0`); call `0x1423d5b90(N,21,edge,0,1,1,0)` |
+| 6 | n=1, slot_mask (checked **before** cl) | suffix 10 `_corner_360.cfg`, call `0x1423d5b90(N,10,e0, a,b,1,0)` with `a = (entry+0x2c0≠0 && N.d8 bit10 set) ? 0.5 : 0`, `b = a+1` |
+| 7 | n=2, c3=2 (both gaps 180°), slot==0 (checked **before** cl) | suffix 0 `_straight.cfg` **twice**: `0x1423d5b90(N,0,e0,0,0.5,0.5,0)` and `(N,0,e1,0,0.5,0.5,0)` |
+| 8 | special 2-link branch (F5): see below | `0x1423d49f0(N)`: chain of suffix 0 `_straight` pieces along the chord + optional suffix 23 `_transition` at midpoint + node record `N+0xe0` |
+| 9 | fallback on slots 0 and 6 (slot_bit & 0x41 ≠ 0): n=0, n≥5, unmatched counts, cl≠0 | for each 12-B request at `N+0x30` (from `0x1423d5f50` case 9 → `0x1423d2ad0` per link): skip suffix 26/27 when global+0x30 bit6 set; call `0x1423d5b90(N, req.suffix, edge, 0,1,1, flag9?2:0)`; optional `0x1423d4700` half-straight fillers when global bit5 set |
+| 10 | **writer UNKNOWN** (no writer below boundary found) | `0x1423d0630(N)`: suffix 22 `_1x1.cfg` at node position, one record at `N+0xe0` |
+
+#### A3. Suffix slots (26 names) and their numbers
+Static table `0x1472ede30` (26 × 32-byte `std::string`), initialized at `0x140344590`; read by loader `0x142488ee0` at loop i=0..25. Order verified from `0x140344590`:
+
+| idx | suffix | idx | suffix |
+|---|---|---|---|
+| 0 | `_straight.cfg` | 13 | `_corner_45_long_inner.cfg` |
+| 1 | `_half_straight_outer.cfg` | 14 | `_corner_90_inner.cfg` |
+| 2 | `_half_straight_inner.cfg` | 15 | `_corner_45_to_90.cfg` |
+| 3 | `_straight_decal.cfg` (never loaded, mask 0x00) | 16 | `_corner_45_to_360.cfg` |
+| 4 | `_corner_45.cfg` | 17 | `_c.cfg` |
+| 5 | `_corner_90.cfg` | 18 | `_o.cfg` |
+| 6 | `_corner_135.cfg` | 19 | `_t.cfg` |
+| 7 | `_corner_225.cfg` | 20 | `_x.cfg` |
+| 8 | `_corner_270.cfg` | 21 | `_y.cfg` |
+| 9 | `_corner_315.cfg` | 22 | `_1x1.cfg` |
+| 10 | `_corner_360.cfg` | 23 | `_transition.cfg` |
+| 11 | `_corner_45_short_inner.cfg` | 24 | `_transition_corner.cfg` |
+| 12 | `_corner_45_medium_inner.cfg` | 25 | `_building_connector.cfg` |
+
+Sentinel indices **26 and 27** exist only in the width table `0x145586c20` (28 floats) and request suffix 27 (kind 8 width requests, kind 9 default) / 26 (default request, skipped at emission). Loader allowed-mask per suffix `0x145588520` (26 bytes): `ff 41 41 00 41 41 41 41 41 41 7d 41 41 41 41 41 41 7d 7d 7d 7d 7d 7d 7d 41 41` → 0xff (suffix 0) all slots; 0x41 (slots 0,6) suffixes 1,2,4..9,11..16,24,25; 0x7d (slots 0,2,3,4,5,6) suffixes 10,17..23; 0x00 suffix 3 never; forced suffixes 10 and 23 also load when entry+0x2c0≠0.
+
+---
+
+### (b) The neighbour rule for each kind (formulas written whole)
+
+#### B1. Data used by the rule
+
+- Node `N`: `+0x00/+0x08` primary edge-pointer vector, `+0x18/+0x20` secondary vector, `+0x30/+0x38` 12-B piece requests, `+0x48/+0x50` visual objects, `+0x60/+0x68/+0x70` 40-B records, `+0x78/+0x80` map pairs, `+0xb0/+0xb4/+0xb8` x,y,z (tiles), `+0xc4` chosen tile-set index (dword), `+0xc8` graph store pointer, `+0xd0` slot (byte 0..6), `+0xd1` kind (byte output), `+0xd4`/`+0xdc` state dwords, `+0xd8` flags (dword), `+0xe0` record pointer.
+- Edge `e`: `+0x00/+0x08` endpoint node pointers, `+0xb0` tile-set index (dword), `+0xb8` heading θ (float radians, direction from q[e] to q[e+8]), `+0xc8` byte used in kind-8 main-edge pick, `+0xcc` list side byte (primary/secondary), `+0xd8` flags (dword): bit2=0x4, bit3=0x8, bit11=0x800 (used in kind 8).
+- Global `G = q[0x14746f5f0]`; `i[G+0x30]` bits: bit0 (street kind-8 branch), bit2 (transition piece), bit5 (kind-9 fillers / post filler), bit6 (skip suffix 26/27 requests), bit15 (edge predicate), plus 0x30-bit1/2/4/5/0x20/0x40 tested in `0x1423d1f80` (visual activation; not piece choice).
+- Tile-set entry: `entry = store[slot][index]` (720 B at `[q[N+0xc8]+0x80]+slot*64+0x98` + index*720); `b[entry+0x2c0]` = simplified/fallback flag (effects below; writer UNKNOWN); `b[entry+0x2cc]` = loaded flag (set 1 at end of loader `0x142488ee0` `0x14248977f`); suffix vectors start at `entry+0x20 + suffix*24`, elements 16 B `{cfg, float length}` sorted by length.
+
+**F1 — outward heading of edge `e` from node `N`** (`0x14248a600(e,N)`; `0x1423cfcd0` 0x1423d0006–0x1423d0071; `0x1451e0328` = fmodf):
+```
+φ_out(e,N) = ( f[e+0xb8] + (q[e]==N ? 0 : π) ) mod 2π      # π=3.14159274, 2π=6.28318548
+```
+For two edges `e_i,e_j` sharing node `S`, `0x14248a630(e_i,e_j,0)` returns `(φ_out(e_j,S) − φ_out(e_i,S)) mod 2π` (if they share no node, 0).
+
+**F2 — 45° gap bin `bin8(Δ)`** (`0x14248a790`, 145 B; thresholds at `0x14632388c, 0x14632398c, 0x1463239f8, 0x146323a9c, 0x146323b1c, 0x146323b94, 0x146323be0, 0x146323c44`; result AL 0..7, also threshold in xmm0):
+```
+x = Δ / 2π                                   # one full turn = 1
+x <= 0.0500000007 -> 7   (~0°/360°)
+x <= 0.174999997  -> 0   (~45°)
+x <= 0.300000012  -> 1   (~90°)
+x <= 0.425000012  -> 2   (~135°)
+x <= 0.550000012  -> 3   (~180°)
+x <= 0.675000012  -> 4   (~225°)
+x <= 0.800000012  -> 5   (~270°)
+x <= 0.925000012  -> 6   (~315°)
+else              -> 7
+```
+Helper `round8(θ) = int(θ/2π·8 + 0.5) mod 8` (octant 0..7, signed fix-up; used by predicates and flags).
+
+**F3 — node kind `b[N+0xd1]`** (`0x1423cfcd0`, 2270 B; all below boundary):
+
+Inputs: `N`; `d8 = i[N+0xd8]`; `L = N+0x00` if `q[N+0]!=q[N+8]` else `N+0x18`; `n = (q[L+8]−q[L])/8`; `listSel = 1` iff primary empty and secondary non-empty (`0x1423d039d..3b8`); `slot = b[N+0xd0]`; `slot_flags = b[0x145586ba0+slot*16+0xc]`; `slot_bit = b[0x145586ba0+slot*16+0xd]`; `slot_mask = (slot_bit & 0x7d)!=0`.
+
+Step 0 — **node tile-set index `i[N+0xc4]`** (only if `d8 bit7 == 0` and n>0; `0x1423cfd2e..df3`):
+```
+best = -1
+for each edge e in L:
+    t = i[e+0xb0]
+    entry = store[slot][t]
+    if b[entry+0x2c0] == 0: best = max(best, t)
+if best != -1: i[N+0xc4] = best
+else:          i[N+0xc4] = i[L[0]+0xb0]
+```
+(skip entirely when `d8 bit7` set; n=0 leaves old value)
+
+Step 1 — **hard early-out** (`0x1423cfe22..40`):
+```
+if (d8 & 0x02) != 0 or (d8 & 0x40) != 0: kind = 0; goto store
+```
+
+Step 2 — **special 2-link branch** (`0x1423cff58..0x1423d0202`):
+```
+if n == 2 and (d8 & 0x10) == 0 and (i[G+0x30] & 0x1) != 0:
+    e0 = L[0]; e1 = L[1]
+    S  = shared endpoint node of e0,e1 (if none: φ0=φ1=0 -> Δ=0)
+    Δ  = (φ_out(e1,S) − φ_out(e0,S)) mod 2π
+    bin = bin8(Δ)
+    if bin == 7: kind = 0; goto store          # 0x1423d007f -> 0x1423d055e (xor al,al)
+    has_o = suffix-18 vector of entry(N+0xc4) non-empty
+    if ((slot_flags & 2) != 0 and bin in {1,5})
+       or ((slot_flags & 4) != 0 and bin == 3)
+       or (has_o and bin in {2,4}):
+        goto MAIN                                  # 0x1423d01fa -> main loop, counters reset
+    if (slot_bit & 0x41) == 0:                     # slots 1..5
+        kind = 8; goto store
+    # slots 0 and 6 only:
+    w = f[0x145586ba0+slot*16+4]                   # 1.0 for slot 0, 0.0 all others
+    len0 = sqrt((f[q[e0]+0xb0]-f[q[e0+8]+0xb0])^2 + (f[q[e0]+0xb8]-f[q[e0+8]+0xb8])^2)  # x,z only, 0x14248a390
+    len1 = same for e1
+    v38 = (w > 0.5*len0) or (w > 0.5*len1)
+    v11 = (bin == 0 or bin == 6)
+    P4(e) = ((i[e+0xd8] & 4) != 0) and (((i[G+0x30] & 0x8000) == 0) or round8(f[e+0xb8]) == 1)
+    P8(e) = ((i[e+0xd8] & 8) != 0) and (((i[G+0x30] & 0x8000) == 0) or round8(f[e+0xb8]) == 1)
+    r10 = P4(e0) or P8(e0) or R9e0(e1)             # R9e0 = 0x1423cf9e0 -> target 0x14a7e35b0 >= boundary UNKNOWN
+    loaded = (b[entry(e0.tileset)+0x2c0] != 0) or (b[entry(e1.tileset)+0x2c0] != 0)
+    if not (v38 or v11 or r10 or loaded): kind = 8; goto store
+    # else fall through to MAIN
+```
+
+Step 3 — **MAIN loop** (`0x1423d0202..0x1423d03dc`):
+```
+c1 = c2 = c3 = 0; cl = 0
+for i = 0 .. n−1:
+    if cl != 0: break
+    e = L[i]; en = L[(i+1) mod n]
+    S = shared node of e,en (if none Δ=0)
+    Δ = (φ_out(en,S) − φ_out(e,S)) mod 2π; bin = bin8(Δ)
+    c1 += (bin==1); c2 += (bin==2); c3 += (bin==3)
+    if P4(e) or P8(e): cl = 1
+    elif pairPredicate(N, i, listSel): cl = 1
+```
+`pairPredicate` = `0x1423d1a20(N, i, listSel)`:
+```
+e = L[i]; en = L[(i+1) mod n]
+S = shared node; if none return false
+Δ = (φ_out(en,S) − φ_out(e,S)) mod 2π; if bin8(Δ) != 1 return false
+if (N == q[e] ? P8(e) : P4(e)) return true
+if (N == q[en] ? P8(en) : P4(en)) return true
+r5 = 0x1423d5ac0(otherEndpoint(e), e, 1)     # bin to previous link at e's far node, or 8
+r6 = 0x1423d5ac0(otherEndpoint(en), en, 0)   # bin to next link at en's far node, or 8
+len(e) = horizontal length x,z of e; len(en) = same
+return (r5 < 2) and (r6 < 2) and (len(e) <= 1.0) and (len(en) <= 1.0)
+```
+(For a node in normal use, edges are in one list; `0x1423d5ac0` returns bin8 of angle to the previous/next link in that node's list, or 8 if not found/empty.)
+
+Step 4 — **decision** (`0x1423d03f1..0x1423d0567`; `has_o` as above):
+```
+if n == 2 and slot == 0 and c3 == 2 and slot_bit != 0:   kind = 7       # checked before cl
+elif n == 1 and slot_mask:                               kind = 6       # checked before cl
+elif cl != 0:                                            goto FALLBACK
+elif n == 2:
+    if c1 == 1 and slot_mask:                            kind = 1
+    elif c2 == 1 and has_o and slot_mask:                kind = 2
+    else:                                                goto FALLBACK
+elif n == 3:
+    if c1 == 2 and c3 == 1 and slot_mask:                kind = 3
+    elif c1 == 1 and c2 == 2 and slot_mask:              kind = 5
+    else:                                                goto FALLBACK
+elif n == 4:
+    if c1 == 4 and slot_mask:                            kind = 4
+    else:                                                goto FALLBACK
+else:                                                    goto FALLBACK
+FALLBACK: kind = (slot_bit & 0x41) != 0 ? 9 : 0          # slots 0,6 -> 9; slots 1..5 -> 0
+store: b[N+0xd1] = kind                                   # 0x1423d0567 88 03
+```
+
+#### B2. Neighbour-pattern table (what a tile looks like → kind)
+
+For a normal node (no early-out), where the four 90° axes are bins 1/3/5/7-ish, the rule reads:
+- **one link** → kind 6 (`_corner_360`) on slots 0,2,3,4,5,6; slot 1 → 0.
+- **two links**: `Δ` (outward heading gap, either direction) bin:
+  - bin 7 (~0°/360°, both links same way) → **kind 0** (if special branch active), else main fallback (kind 9 slots 0/6, 0 others).
+  - bin 1/5 (~90°/270°): slot 1 → 0 (slot_mask false); slots 0,6 → **kind 8** if special active and its tests pass, else main → now c1=1 → **kind 1 `_c`**; slots 2,3,4,5 → early-out to main → **kind 1 `_c`**.
+  - bin 2/4 (~135°/225°): if `has_o` → main → **kind 2 `_o`** (slots ≠1; slot 1 → 0); if no `has_o` → slots 0,6: **kind 8** if tests pass else fallback kind 9; slots 1..5: **kind 8** if special active and not early-out (slot_flags&2/4 do not catch 2/4) → does not reach main; if slot 1 fallback path? (slot 1: special branch reaches `slot_bit&0x41==0` → kind 8).
+  - bin 3 (~180°): slots 0/6 → **kind 8** if special active and tests pass (bin3 is in `slot_flags&4` early-out only for slot 2: slot 2 → main → c3=2 → slot≠0 → fallback → 0); else main: **kind 7** only if slot 0 → two `_straight`; slot 6 → fallback kind 9; slots 1..5 except 2 → (if special active they pass to length tests; bin3 not in v11b {0,6}; can become kind 8; if special inactive → main fallback 0).
+  - bin 0/6 (~45°/315°): `v11` true → main; no c1/c2/c3 → fallback (slot 0/6 → **kind 9**, slots 1..5 → **kind 0**).
+  - Note parity of `slot_flags`: slot0/6 flags 0 → no flags early-out; slot1 flags 0x09 (only has_o early-out); slot2 flags 0x1e (bit1,2); slot3 flags 0x03 (bit1); slot4 0x02 (bit1); slot5 0x03 (bit1).
+- **three links**: cl=0 and counts:
+  - two 90° gaps + one 180° gap (`c1=2,c3=1`) → **kind 3 `_t`** (slots≠1).
+  - one 90° + two 135° (`c1=1,c2=2`) → **kind 5 `_y`** (slots≠1).
+  - anything else → fallback (kind 9 slots 0/6, kind 0 others).
+- **four links**: four 90° gaps (`c1=4`) → **kind 4 `_x`** (slots≠1); else fallback.
+- **0 or ≥5 links**, or any pattern stopped by `cl=1` (except 7/6 checked before cl) → fallback: **kind 9** on slots 0 and 6, **kind 0** on slots 1..5.
+
+#### B3. Tables used by the rule
+
+**Slot table `0x145586ba0` (7 × 16 B; copy used by loader `0x1455884b0`, slot bit at `+0x1455884bd`)** — verified bytes:
+
+| slot | +0 max straight length | +4 w (kind-8 length threshold) | +8 scale | +0xc flags | +0xd slot_bit |
+|---|---|---|---|---|---|
+| 0 | 1.5 | 1.0 | 1.0 | 0x00 | 0x01 |
+| 1 | 1.5 | 0.0 | 0.70710677 | 0x09 (bit0, bit3) | 0x02 |
+| 2 | 1.5 | 0.0 | 0.70710677 | 0x1e (bit1, bit2, bit3, bit4) | 0x04 |
+| 3 | 1.0 | 0.0 | 0.70710677 | 0x03 (bit0, bit1) | 0x08 |
+| 4 | 1.0 | 0.0 | 0.70710677 | 0x02 (bit1) | 0x10 |
+| 5 | 1.0 | 0.0 | 0.70710677 | 0x03 (bit0, bit1) | 0x20 |
+| 6 | 1.0 | 0.0 | 1.0 | 0x00 | 0x40 |
+
+Units: lengths in tiles; scale multiplies the width factors of `0x1423d5f50`. Meaning of bits proven by use: bit0 = `0x1423d2110` scale path & `0x1423d1ec0` refresh (slots 1,3,5); bit1 = special kind-8 early-outs for bin{1,5} (slots 2,3,4,5); bit2 = special kind-8 early-out for bin3 (slot 2 only); bit3 = width rounding in `0x1423d5f50` case 8 and post-level straight filler (slots 1,2); bit4 = `0x1423d1f80` per-slot object colour/update path (slot 2); bit5 = `0x1423d1ec0`? (bit 0x20 in `0x1423d1da0`? not read whole); slot identity to `MeshGraphType` (0 Street,1 Wall,2 Aqueduct,3 Canal,4 Hedge,5 Sewer per `0x145657fd0`) is **INFERRED only from mask sets; slot 6 has no name — UNKNOWN**.
+
+**Width table `0x145586c20` (28 floats, indexed by suffix 0..27)**:
+`0:0.5, 1:0, 2:0, 3:0, 4:1.5, 5:0.5, 6:0.5, 7:0, 8:0, 9:0, 10:0, 11:0, 12:0, 13:0, 14:0.5, 15:1.5, 16:1.5, 17:0.5, 18:0.5, 19:0.5, 20:0.5, 21:0.5, 22:0.5, 23:0, 24:0, 25:0, 26:0, 27:0`.
+`0x1423d5f50` cases 0..7 width = `f[slot*16+0x145586ba8] (scale) * f[0x145586c20 + k*4]` with `k = b[table 0x67+k] = {27,17,18,19,20,21,10,0}` for kinds 0..7.
+
+**Bin→suffix fallback tables `0x145586c0f`/`0x145586c10` (9 bytes each)**: `c0f = 00 0b 05 06 1b 07 08 09 0a 1b`; `c10 = 0b 05 06 1b 07 08 09 0a 1b 00`; read as `b[bin + base]` for bin 0..7. `c10`: 0→11, 1→5, 2→6, 3→27, 4→7, 5→8, 6→9, 7→10. `c0f`: 0→0, 1→11, 2→5, 3→6, 4→27, 5→7, 6→8, 7→9. Used only by kind 9 fallback (B5).
+
+---
+
+### B4. Kind 8 whole (two bending links) — all below `0x1478ed000` except noted calls
+
+#### B4.1 Selection (already in F3 step 2; restated whole)
+Kind 8 is selected by `0x1423cfcd0` **only** when all of:
+1. `n == 2` (two links in the selected list);
+2. `(node.d8 & 0x10) == 0` (bit4 clear);
+3. `(i[q[0x14746f5f0]+0x30] & 0x1) != 0` (global bit0 set);
+4. `bin = bin8((φ_out(e1,S) − φ_out(e0,S)) mod 2π) != 7`;
+5. none of the three early-outs to MAIN fires:
+   - `(slot_flags & 2) != 0 && bin in {1,5}`;
+   - `(slot_flags & 4) != 0 && bin == 3`;
+   - `has_o && bin in {2,4}`;
+6. then:
+   - if `(slot_bit & 0x41) == 0` (slots 1..5) → **kind 8**;
+   - else (slots 0,6, where `slot_bit&0x41 ≠ 0`): **kind 8** iff `NOT(v38 OR v11 OR r10 OR loaded)` with
+     - `v38 = (w > 0.5·len0) OR (w > 0.5·len1)`, `w = f[0x145586ba0+slot*16+4]` (1.0 slot0, 0.0 otherwise), `len_i` = horizontal x,z length of e_i;
+     - `v11 = (bin == 0 OR bin == 6)`;
+     - `r10 = P4(e0) OR P8(e0) OR R9e0(e1)` (formulas F3 step 2; `R9e0 = 0x1423cf9e0` is a 19-byte thunk calling `0x14a7e35b0` ≥ boundary, **UNKNOWN**);
+     - `loaded = (b[entry(tile(e0))+0x2c0] != 0) OR (b[entry(tile(e1))+0x2c0] != 0)`.
+   Otherwise the node goes to MAIN (F3 step 3), where the same 2 links can still choose kind 1/2/7 or fallback.
+
+**What distinguishes alternatives inside kind 8** (all handled in `0x1423d49f0`, below):
+- **`bin`** (from Δ) selects `f9` (scale of the chord length) through `0x1423cf550(bin)` whose target `0x14a7e0af0` is ≥ boundary (**return value UNKNOWN**; used as `L = f9·(f_m+f_o+0.04)`).
+- **`bin8(f[e0+0xb8])` / `bin8(f[e1+0xb8])` and `round8(...)`** set record flag bits 0x40000, 0x10000, 0x20000, 0x80000 (which tell the visual record its orientation; exact visual consumer UNKNOWN).
+- **`node.d8` bits 8, 9, 10** alter the two link widths in `0x1423d5f50` case 8 and 0x1423d5830 floor.
+- **slot** (0..6) sets high nibble `slot<<28` of the record flag and chooses max straight length / flags in `0x1423d5f50`.
+- **tile-set indices `t0 = i[e0+0xb0]`, `t1 = i[e1+0xb0]`** decide whether a **`_transition`** piece is spawned at the midpoint and where the chain switches tile-set index (half-length ±0.5).
+- **edge flags** `b[e+0xc8]` chooses which edge is "main" (its tileset is used first); `edge.d8` bit11 disables the switch; **`N.d8` bit5** disables the transition piece; **`G+0x30` bits 2 and 6** gate transition/record tracking.
+
+#### B4.2 Emission `0x1423d49f0(N)` (3641 B, 0x1423d4295 call from case 8)
+Requires `q[N+0xc8] != 0` and `n == 2`, else return (`0x1423d4a60`, `0x1423d4a91 0F 85 35 0D 00 00`).
+
+**Main/other edge pick** (`0x1423d4a97..0x1423d4ad2`):
+```
+e0 = L[0]; e1 = L[1]
+bl = 0 if (N == q[e0] or N == q[e0+8]) and b[e0+0xc8] == 0 else 1
+m = (bl == 0) ? e0 : e1        # main edge
+o = (bl == 0) ? e1 : e0        # other edge
+```
+**Widths and start/end points** (`0x1423d4af4..0x1423d4cd5`):
+```
+for each edge x in {m,o}:
+    O_x = other endpoint node of x (≠N)
+    len_x = sqrt((x[O_x].x−x[N].x)^2 + (y)^2 + (z)^2)       # 3D in kind 8
+    u_x   = (pos(O_x) − pos(N)) / len_x   (0,0,0 if len_x == 0)
+    f_x   = 0x1423d5830(N, x, 1)          # width factor of x (B4.3)
+    P_x   = pos(N) + (f_x + 0.02) * u_x   # 0.02 at 0x146323844
+P_m = (x0,y0,z0); P_o = (x1,y1,z1)
+```
+**Angle bin, scale and total chord length** (`0x1423d4d26..0x1423d4db3`):
+```
+S = common node of m,o (normally N)
+Δ = (φ_out(o,S) − φ_out(m,S)) mod 2π; bin = bin8(Δ)
+f9 = 0x1423cf550(bin)                     # thunk -> 0x14a7e0af0 >= boundary UNKNOWN
+L  = f9 * ((f_m + 0.02) + (f_o + 0.02))   # total plain length of the chain
+```
+(If `L <= 0` the piece loop is skipped; `0x1423d5057`.)
+
+**Record at `N+0xe0`** (40 B allocated if null, `0x1423d4e66..0x1423d4f45`):
+```
+oct_main  = round8(f[m+0xb8]); oct_other = round8(f[o+0xb8])
+b_main    = bin8(f[m+0xb8]);   b_other   = bin8(f[o+0xb8])
+flag = (slot << 28)
+     | ((oct_other == 1) ? 0x20000 : 0)
+     | ((oct_main  == 1) ? 0x80000 : 0)
+     | ((b_other in {0,1,4,5}) ? 0x10000 : 0)
+     | ((b_main  in {0,1,4,5}) ? 0x40000 : 0)
+     | (switch ? 1 : 0)                 # see below
+rec+0x00 = P_m.x, +0x04 = P_m.y, +0x08 = P_m.z
+rec+0x0c = flag
+rec+0x10 = P_o.x, +0x14 = P_o.y, +0x18 = P_o.z
+rec+0x1c = 1.0  (later overwritten to L / s_total)
+rec+0x20/+0x24 = 0xFFFFFF if newly allocated
+```
+Then `0x1425f3330(rec)` if newly allocated (thunk → `0x14af3a5c0` ≥ boundary, UNKNOWN) or `0x1425f3380(globals, rec)` (`0x1423d4f5a`; below boundary: registers `{rec.y[0], rec+0x20, rec+0x24}` in manager vector at `[G+0x68]`, sets rec+0x24 = index). `f12 = 0x1423d2110(N)` (`0x1423d4f69`; returns 1 unless kind8 && slot_flags bit0; full formula in B4.4) is stored in each straight record `+0xc`.
+
+**Tile-set switch** (`0x1423d4f78..0x1423d5032`):
+```
+t0 = i[e0+0xb0]; t1 = i[e1+0xb0]
+switch = (t0 != t1)
+      and ((slot_bit & 0x7d) != 0)
+      and (L >= 1.0)
+      and ((i[e0+0xd8] >> 11) & 1) == 0
+      and ((i[e1+0xd8] >> 11) & 1) == 0
+if switch:
+    cur  = (bl == 0) ? t0 : t1       # main edge tile-set first
+    next = (bl == 0) ? t1 : t0
+else:
+    cur = next = i[N+0xc4]
+switchPoint = L*0.5 + (cur > next ? +0.5 : -0.5)   # 0.5 at 0x146323af0
+```
+
+**Straight piece chain** (`0x1423d5038..0x1423d5441`): only if `L > 0`.
+```
+D = P_o − P_m (x,z); yaw = (atan2f(Dz, Dx) mod 2π − π/2) mod 2π   # 0x140526cd0, 0x1451e0328
+s = 0; switched = false; curTile = cur
+while s < L:
+    ratio = s / L
+    pos   = (1−ratio)*P_m + ratio*P_o (x,y,z)
+    if switch and not switched and s >= switchPoint − 0.1:
+        curTile = next; switched = true
+    rem = (switch and not switched) ? (switchPoint − s) : (L − s)
+    fitFlag = (rem > 0) or (s == 0)
+    (cfgElem, f18) = 0x1423d6690(store, slot, curTile, suffix=0, maxLen=rem,
+                                  arg6=fitFlag, arg7=0, arg8=0, arg9=0)
+    if f18 <= 0: break
+    obj = 0x142486e10(store, slot, curTile, 0, transform(pos,yaw), f18)  # resolves straight cfg by length, spawns
+    if obj == 0: throw (0x1403882f0) and return
+    if (i[G+0x30] >> 6) & 1:
+        obj+0xfc |= 0x40000000; 0x1424adb10(obj); obj+0x118 |= 1; obj+0xa0 = store
+        push obj to N+0x48
+        rec (40 B): +0x00 = q[N+0xe0]; +0x08 = f18; +0x0c = f12; +0x10 = int(s/0.01);
+                    +0x14 = 1.0; +0x18 = curTile; +0x1c = 0; +0x20 = 0; +0x24 = slot
+        push rec to N+0x60; pair {obj, rec} to N+0x78 (0x1424395a0)
+    s += f18
+rec(N+0xe0)+0x1c = L / s_total       # 0x1423d5423 vdivss; call 0x1425f3380(globals, rec)
+```
+`yaw` convention: `atan2f(dz,dx)` is angle from +x toward +z; yaw = that − π/2; quaternion `(x=0, y=−sin(yaw/2), z=0, w=cos(yaw/2))` (helpers `0x14076e070` cos / `0x14076e2d0` sin, same as `0x1423d5b90`).
+
+**Length-fit helper `0x1423d6690(store, slot, tileset, suffix, maxLen, arg6, arg7, arg8, arg9)`** (used by kind 8 suffix 0, post filler, 0x1423d4700, edge emitter):
+```
+V = entry(slot,tileset)+0x20 + suffix*24      # vector of 16-B {cfg, float length}, sorted ascending
+if vector empty -> return (0, 0)
+scan elements from last (longest) to first:
+    if maxLen >= elem.length: select it and stop
+if none selected:
+    if vector is empty -> return (0,0)
+    if maxLen > 0.5*first.length or arg6 != 0: pick second element
+    else return (0,0)
+if arg7 != 0 and picked has a next neighbour:
+    if maxLen/picked.length > next.length/maxLen: pick next
+return (cfgElem, picked.length)
+```
+(For all kind-8 calls arg7=0, arg8=arg9=0, so it is "longest loaded straight piece with length ≤ maxLen; if none, second element when maxLen > half the shortest or fitFlag, else none".)
+
+**`_transition` piece at the midpoint** (`0x1423d5446..0x1423d57cc`): spawned only if **all**:
+- `(node.d8 & 0x20) == 0` (bit5 clear);
+- `slot_mask` (slot != 1);
+- `switch == true`;
+- `(i[G+0x30] & 0x4) != 0` (global bit2 set).
+Then:
+```
+mid  = (P_m + P_o) * 0.5
+yaw  = (atan2f(Dz,Dx) mod 2π − π/2) mod 2π
+tile = min(t0, t1)
+obj  = 0x142486e10(store, slot, tile, suffix=23, transform(mid,yaw), requestedLen=1.0)
+if obj != 0:
+    0x1422abcb0(obj, 0x40000000); obj+0xa0 = store; push obj to N+0x48
+    rec: +0x00 = q[N+0xe0]; +0x08 = 1.0; +0x10 = int(v/0.01)
+         where v = (cur < next ? switchS : L − switchS)      # switchS = s when switched was set
+         +0x18 = min(t0,t1); +0x1c = 23; +0x20 = (cur > next ? 0x49 : 0x48); +0x24 = slot
+    push rec to N+0x60; pair {obj, rec} to N+0x78
+```
+So the alternatives in kind 8 are exactly: **chord chain of `_straight` pieces** always (if L>0 and straight cfgs exist), **one `_transition` at midpoint** only under the four conditions above; plus the **node record at `N+0xe0`** and its flag word and two **suffix-27 width requests** at `N+0x30` from `0x1423d5f50` case 8.
+
+#### B4.3 Width factor `0x1423d5830(N, edge, arg3)` (656 B; used by kind 8 for `f_m/f_o` and elsewhere)
+```
+side = chosen list side of N (0 primary +0x00, 1 secondary +0x18)
+if b[edge+0xcc] != side: return 0.0
+if kind == 0: return 0.0
+if kind in {8,9}:
+    idx = position of edge in N's list for side; if not found/out of range or
+          list count != request count ((N+0x38−N+0x30)/12): return 0.0
+    prev = (idx == 0 ? count : idx) − 1
+    v4 = max( f[N+0x30 + prev*12 + 4], f[N+0x30 + idx*12] )     # kind 8: prev.b and own.a
+    # kind 8 skips the slot_flags&8 ceil block (0x1423d59e1 jumps to 0x1423d5a5f)
+else:
+    if requests empty: return 0.0
+    v4 = f[N+0x30]                                            # first request width
+    if arg3 != 0 and (slot_flags & 8) != 0:
+        t = (round8(f[edge+0xb8]) == 1) ? 1.41421354 : 1.0
+        v4 = ceil(v4 / t) * t
+if (node.d8 >> 10) & 1:
+    floorv = (round8(f[edge+0xb8]) == 1) ? 0.353553385 : 0.5
+    v4 = max(floorv, v4)
+return v4
+```
+(For kind 8 with the two requests `{L0,L1}` and `{L1,L0}` from B4.4, this returns `L_i`: for idx 0 `max(R1.b=L0, R0.a=L0)=L0`; for idx 1 `max(R0.b=L1, R1.a=L1)=L1`.)
+
+#### B4.4 Kind-8 width requests built by `0x1423d5f50` case 8 (`0x1423d603f..0x1423d6567`)
+Requires n==2, else returns. For each edge `e_i` (list order e0,e1), `O_i` = endpoint node of `e_i` other than N:
+```
+k_i = 1.0 if (i[O_i+0xd8] & 0x42) != 0 else 0.5     # checks bit1 (2) and bit6 (0x40) sequentially
+L_i = horiz_len(e_i) * k_i                          # 0x14248a390: sqrt(dx^2+dz^2)
+r4 = 0x1423d5ac0(O_i, e_i, 1); r5 = 0x1423d5ac0(O_i, e_i, 0)
+if r4 == 0 or r5 == 0: L_i = min(L_i, horiz_len(e_i) − 1.41421354)
+L_i = min(L_i, f[0x145586ba0 + slot*16 + 0])        # slot max straight length (1.5 or 1.0)
+if (slot_flags & 8) != 0:                           # slots 1,2
+    t_i = (round8(f[e_i+0xb8]) == 1) ? 1.41421354 : 1.0
+    L_i = floor(L_i / t_i) * t_i
+if (N.d8 >> 9) & 1:                                 # bit9 0x200
+    if |f[N+0xb0] − floor(f[N+0xb0])| <= 1e-6: L_i = t_i * 0.5   # x near integer tile edge
+    else: L_i = t_i
+if ((N.d8 >> 8) & 1) != 0 or min(L0,L1) <= 0.1:
+    L0 = L1 = 0.1
+push {f=L0, f=L1, byte suffix=27} to N+0x30
+push {f=L1, f=L0, byte suffix=27} to N+0x30
+```
+(two 12-byte requests; `0x1423d5f50` case 8 calls `0x1423d5830` later through kind 8 to get `L_i`; these requests are not emitted as pieces by case 9 because suffix 27 is skipped when global bit6 is set and skipped in 0x1423d3c90 case 9 always when 26/27.)
+
+#### B4.5 `f12 = 0x1423d2110(N)` (scale stored in kind-8 records)
+Returns **1.0** unless `kind == 8` and `(slot_flags & 1) != 0` (slots 1,3,5) and n==2; then with endpoints `O0,O1` of the two edges and `h = f[·+0xc0]`:
+```
+hN = f[N+0xc0]; h0 = f[O0+0xc0]; h1 = f[O1+0xc0]
+posN = (hN > 0); pos0 = (h0 > 0); pos1 = (h1 > 0)
+if posN == pos0 and posN == pos1: return posN ? 1.0 : 0.0
+pick = (posN == pos0) ? h1 : h0
+t = −hN / (pick − hN)
+w = 0x1423d5830(N, edge_sel, 1) / len(edge_sel)      # edge_sel selected by the side test (see short 0x1423d2110)
+if t >= w: return posN ? 1.0 : 0.0
+return posN ? (t/w + 1)*0.5 : (1 − t/w)*0.5
+```
+(`+0xc0` field meaning UNKNOWN; result stored record +0xc; not part of kind selection.)
+
+---
+
+### B5. Kind 9 and kind 10, post-steps, simplified mode
+
+**Kind 9 requests (`0x1423d5f50` case 9 → `0x1423d2ad0(N, linkIndex)` per link)**: `0x1423d5f50` resets `N+0x30` vector length to n and for each link calls `0x1423d2ad0`. `0x1423d2ad0` starts with request suffix 26 (`b[req+8]=26`), builds up to ~9 candidate sub-pieces per link through the **protected** target `0x14a7e72f0` (called via thunk `0x1423d2960`; arguments are piece ids/widths/masks; target ≥ `0x1478ed000` **UNKNOWN, not read**). At the end (`0x1423d37bf`): if request suffix is still 26:
+```
+if bin(r4) == 1 and predicate_ok: suffix = 14
+else: suffix = b[0x145586c10 + bin(r4)]   # or 0x145586c0f in the other branch
+set b[req+8]=suffix; w[req+0xa]=0x0101; f[req+0]=f[req+4]=f[0x145586c20+suffix*4]
+```
+Emission `0x1423d3c90` case 9: iterates `N+0x30` requests; if `(i[G+0x30] >> 6) & 1` and suffix ∈ {26,27} skip; picks edge = `req.flag9 != 0 ? L[(i+1) mod n] : L[i]`; calls `0x1423d5b90(N, req.suffix, edge, 0,1,1, req.flag9!=0 ? 2 : 0)`. Then if `(i[G+0x30] >> 5) & 1` calls `0x1423d4700(N,i)` for each request.
+**`0x1423d4700` half-straight fillers** (correction to job 201): emits suffix **1 `_half_straight_outer.cfg` or 2 `_half_straight_inner.cfg`** (not 16/20): suffix 2 when edge predicate (choose `0x1423cf980` if N is q[edge] else `0x1423cf920`) is true, else suffix 1; length-fit via `0x1423d6690(suffix 1/2, maxLen = min(max(prev,own widths), len − width))`; call `0x1423d5b90(N, suffix(1/2), edge, f14, min(f13,len), f5, flags)` where flags = `((round8(f[edge+0xb8])==1 && suffix==2) ? 20 : 16)` and `|0x20` when `v9>v12` (flags values 16/20 or 48/52).
+
+**Kind 10**: emitter case 10 calls `0x1423d0630(N)` → one `_1x1.cfg` (suffix 22) at node pos, one record at `N+0xe0` (unless store null -> skip), calls `0x1425f3380`/thunk; **no writer of b[N+0xd1]=10 found below boundary** (producer writes 0..9; no immediate byte write to +0xd1 for 10; field search only found unrelated structs) → **UNKNOWN** (possibly ≥ boundary or dead case).
+
+**Simplified-mode branch at start of `0x1423d3c90`** (`0x1423d3cf8..0x1423d3d50`): if `b[entry(N+0xc4)+0x2c0] != 0` and `kind != 6`: for each edge `e` call `0x1423d5b90(N, 10 `_corner_360`, e, 0, 0.5, 0.5, 0)` and jump to return path `0x1423d46a9` (no normal piece, no post-state calls). For kind 6 it continues to normal switch.
+
+**Post-step for slots 1 and 2** (`0x1423d43c6..0x1423d460b`): after switch (all kinds except 0 and simplified branch), if `(slot_flags & 8) != 0` and `kind != 8`: for each edge (while `G+0x30` bit5 set): `f13=0x1423d5830(N,e,1)`, `f14=0x1423d5830(N,e,0)`; if `f14 < f13 − 1e−6` and `f14 < len(e) − 1e−6`: `f16 = 0x1423d6690(store, slot, i[N+0xc4], suffix 0, min(f13−f14, len(e)−f14), 0,0,0,0)`; if f16>0 call `0x1423d5b90(N, 0 `_straight`, e, f14, min(f13,len(e)), f16, 0)`.
+**Post-state calls** (all cases except 0/simplified): `0x1423d1da0(N, (N.ea ? 0x20000000:0)|i[N+0xd4], -1, i[N+0xdc], 0)`, `0x1423d1d20(N, i[N+0xd8])`, `0x1423d1f80(N)`, `0x1423d0900(N)`.
+
+---
+
+### Address / byte table (what code does · viewer today · finds again)
+
+Viewer today (read-only check): `rust/app/src/desk/` has **no street code** (0 hits for street/Street; `plot.rs` lays building modules only); `rust/files/src/elements_117.rs:53,108` reads only `MeshGraphStyle/AdditionalConfigs` (gates); `rust/files/src/way_times.rs` reads `Street/LogicisticSpeedFactor`; `rust/files/src/material.rs:227,269` names the `model_street.fx` pass; `rust/files/src/quay_1800.rs` and `street_units.rs` are 1800-only. No 117 mesh-graph node/edge reader, no tileset loader, no kind/selection/request/emitter in Rust → every row: **not used today**.
+
+| Address · bytes/key | What code does in the engine | Viewer today | Finds again |
+|---|---|---|---|
+| `0x142488460` (2105 B; calls `0x1423cfcd0`, `0x1423d5f50`, `0x1423d3b70`, `0x1423d3c90`, `0x1423d38e0`, `0x142488ee0`) | per-frame mesh-graph visual rebuild: merges/dedups node edges, loads missing tilesets, runs kind+requests per node (`0x1424886a9`/`6b1`), then clears old object lists and emits pieces per node (`0x14248870f`); caller `0x1422cb894` in `0x1422cb690` | not used | callers `0x1422cb894`; strings `"{}/*.cfg"` `0x145589530` |
+| `0x1423cfcd0` (2270 B; `0x1423cfd07 44 8B 9B D8 00 00 00`; `0x1423cfe22 D1 E8`; `0x1423cfe30 A8 01`; `0x1423cff75 41 83 FC 02`; `0x1423cff7f 41 F6 C0 10`; `0x1423cff89 48 8B 05 60 F6 09 05`; `0x1423cff90 F6 40 30 01`; `0x1423d0545 48 81 C3 D1 00 00 00`; `0x1423d0567 88 03`) | chooses per-node kind 0..9 and node tile-set index +0xc4 from links/gaps/flags (F3); writes `b[N+0xd1]` | not used | bytes above; callers `0x1424886a9`; tables `0x145586ba0`, `0x14746f5f0` |
+| `0x1423d1a20` (768 B; reads `arg1+{0q 8q 18q 20q}`) | pair predicate for early stop `cl=1`: gap bin must be 1, then edge flag predicate or short-neighbour test | not used | call `0x1423d03bd`; bytes around `0x1423d1b97`, `0x1423d1ccd` |
+| `0x1423cf920` (86 B; `F6 81 D8 00 00 00 04`, `F7 40 30 00 80 00 00`) | edge predicate: edge.d8 bit2 and (global bit15 clear or round8(θ)==1) | not used | callers `0x1423d015d`, `0x1423d038b`, `0x1423d1ca8/c0`, `0x1423d37fd/16`, `0x1423d48c0/d9` |
+| `0x1423cf980` (86 B; `F6 81 D8 00 00 00 08`) | same with edge.d8 bit3 | not used | callers listed in `0x1423cf920` row + `0x1423d1ca1/b9` |
+| `0x1423cf9e0` (19 B) | below-boundary thunk: calls `0x14a7e35b0(arg1)` (≥ boundary, **UNKNOWN**) and returns its result; used as third predicate for kind-8 on edge1 | not used | call `0x1423d0173`; target call `0x14a7e35b0` |
+| `0x1423cf7a0` (19 B) | looks up 720-B tile-set entry `[store+slot*64+0x98] + index*720` (0 if index out of range) | not used | callers `0x1423cfcd0`, `0x1423d3c90`, `0x1423d49f0`, `0x1423d5f50`, `0x14248a830`, `0x14248cf00` |
+| `0x1423cf550` (45 B) | below-boundary thunk `f1=0x14a7e0af0(arg1)` (≥ boundary, **UNKNOWN**); return xmm0; called for kind-8 bin scale f9 | not used | calls `0x1423d4da9`, `0x14248b352`; target `0x14a7e0af0` |
+| `0x14248a790` (145 B; thresholds `0x14632388c, 0x14632398c, 0x1463239f8, 0x146323a9c, 0x146323b1c, 0x146323b94, 0x146323be0, 0x146323c44`) | maps angle `Δ/2π` to 45° bin 0..7 by the 8 threshold comparisons (F2); returns bin AL and threshold xmm0 | not used | callers in `0x1423cfcd0`, `0x1423d1a20`, `0x1423d2ad0`, `0x1423d3c90`, `0x1423d49f0`, `0x1423d5ac0` |
+| `0x14248a600` (35 B) | outward heading of edge from node: `f[e+0xb8]` if `q[e]==node` else `(f[e+0xb8]+π) mod 2π` | not used | callers `0x1423d3c90`, `0x1423d49f0` |
+| `0x14248a630` (348 B; `3.14159274`, `6.28318548`) | angle difference between two edges sharing a node, adding π when node is second endpoint; used for 2-link bin | not used | callers `0x1423d3c90`, `0x1423d5ac0` |
+| `0x14248a390` (71 B) | horizontal link length: `sqrt((x0−x1)^2+(z0−z1)^2)` between edge endpoints (no y) | not used | callers `0x1423cfcd0`, `0x1423d5f50` |
+| `0x140526cd0` (545 B) | `atan2f(y=farg1, x=farg2)` (MSVC runtime); used for chord yaw | used indirectly? no 117 street use | call sites `0x1423d50c4`, `0x1423d54ce`; many engine callers |
+| `0x1451e0328` (137 B) | `fmodf` helper (float modulo) used for π/2π wrapping | no | call sites in `0x1423d49f0`, `0x1423d5b90`, `0x1423cfcd0`, `0x14248a630` |
+| `0x14076e070` / `0x14076e2d0` (124/129 B) | cos/sin helpers; quaternion `(0,−sin(yaw/2),0,cos(yaw/2))` | no | call sites `0x1423d5c69/82`, `0x1423d517d/93`, `0x1423d557b/8e` |
+| `0x1423d5f50` (1664 B; jump table `0x1423d65a8` 10 dwords; `0x1423d5fd1 1B 11 12 13 14 15 0A 00`; `0x1423d64ca C6 45 BF 1B`; `0x1423d64e1`/`0x1423d651d` stores) | builds `N+0x30` 12-B piece requests for kinds 0..9: 0..7 one request `{a,b=scale*factor[suffix],suffix}`, 8 two suffix-27 width requests (B4.4), 9 calls `0x1423d2ad0` per link; >9 returns | not used | call `0x1424886b1`; table `0x145586c20`, `0x145586ba0` |
+| `0x1423d2ad0` (3592 B; calls `0x1423d2960` at `0x1423d2ef9`…; `0x1423d3799` reads `0x145586c0f`, `0x1423d3857` reads `0x145586c10`, `0x1423d3857/387f`) | kind 9 per-link fan builder: resets req suffix 26, calls protected `0x14a7e72f0` for sub-pieces, then sets final suffix from tables (14 or `b[bin+0x145586c10/c0f]`) and width `f[0x145586c20+suffix]` (B5) | not used | call `0x1423d6595`; tables `0x145586c0f/c10/c20` |
+| `0x1423d2960` (350 B) | below-boundary thunk: `0x14a7e72f0(arg1,arg2,farg3,farg4)` (≥ boundary, **UNKNOWN**); called ~13 times by `0x1423d2ad0` | not used | call sites `0x1423d2ef9`…`0x1423d3356`; target `0x14a7e72f0` |
+| `0x1423d3c90` (2664 B; `0x1423d3dd0 83 F8 0A`; `0x1423d3dd3 0F 87 ED 05 00 00`; jump table `0x1423d46cc` 11 dwords; `0x1423d3cf8 74 5B`; `0x1423d3d01 74 52`; `0x1423d42c7/42f0/4302/4307`) | per-node piece emitter: simplified branch (+0x2c0), switch kinds 0..10 (table A2), post straight filler for slots 1/2, post-state calls `0x1423d1da0/d1d20/d1f80/d0900`; case 0 skips post calls | not used | call `0x14248870f`; tables `0x145586ba0/c20/c0f/c10`, `0x14746f5f0` |
+| `0x1423d49f0` (3641 B; `0x1423d4a91 0F 85 35 0D 00 00`; `0x1423d4da9 E8 A2 A7 FF FF`; `0x1423d4db3`; `0x1423d4e18`; `0x1423d4f69 E8 A2 D1 FF FF`; `0x1423d4f9a 74 58`; `0x1423d527e E8 0D 14 00 00`; `0x1423d52bb E8 50 1B 0B 00`; `0x1423d567f E8 8C 17 0B 00`; `0x1423d542e`; `0x1423d5441`) | kind 8 whole: chord straight chain (suffix 0), optional `_transition` (suffix 23) at midpoint, node record `N+0xe0`, flags, tile-set switch (B4) | not used | call `0x1423d4295`; constants `0x146323844` 0.02, `0x1463238f4` 0.1, `0x146324834` −0.5, `0x146323810` 0.01, `0x1463242b8` 2π, `0x1463242f0` 8 |
+| `0x1423d2110` (588 B; reads `arg1+{0q 8q 18q 20q c0f d0b d1b}`) | stored scale f12 of records: returns 1 except kind8 && slot_flags bit0, else blend from `+0xc0` signs and `0x1423d5830`/edge length (B4.5) | not used | callers `0x1423d1efb`, `0x1423d4f69`, `0x1423d5e3f` |
+| `0x1423d6690` (391 B; constants `0x14632388c` 0.05, `0x146323af0` 0.5) | length-fit helper among loaded suffixes of one tile-set entry: longest piece with length ≤ maxLen, fallback second if maxLen > half shortest or arg6, optional next | not used | callers `0x1423d457c`, `0x1423d490a`, `0x1423d527e`, `0x14248c021` |
+| `0x1423d5830` (656 B; reads `arg1+{0q 8q 18q 20q 30q 38q d0b d1b d8i}`, `arg2+{b8f ccb}`) | width/position factor of edge from requests or slot table (B4.3); kind 8 gets `L_i` from suffix-27 requests; d8 bit10 floor | not used | callers listed in `short` (`0x1423d4490`, `0x1423d49f0`, `0x1423d5b90`, `0x1423d2110`, `0x14248a830`, `0x14248cf00`, …) |
+| `0x1423d5ac0` (207 B) | for node+edge: index of edge in node's list, then bin8(angle to previous link if arg3!=0 else next link), or 8 if not found/empty | not used | callers `0x1423d1a20`, `0x1423d2ad0`, `0x1423d5f50`, `0x14248cf00` |
+| `0x1423d5b90` (960 B; `0x1423d5d55 E8 B6 10 0B 00`; `0x1423d5c0c` etc) | spawns one piece for `(N, suffix, edge)`: `θ = φ_out(edge,N)`, `yaw=(θ−π/2) mod 2π`, quat `(0,−sin(yaw/2),0,cos(yaw/2))`, origin `N` pos; resolves cfg via `0x142486e10`; record to `N+0x60`/`N+0x78`; adds object to `N+0x48` | not used | callers `0x1423d3c90` (10 sites), `0x1423d4700` |
+| `0x1423d4700` (750 B; call `0x1423d498d E8 0E 18 00 00`) | kind-9 extra half-straight filler: emits suffix 1 `_half_straight_outer` or 2 `_half_straight_inner` with `0x1423d6690` length-fit and flags 0x10/0x14 (+0x20 when v9>v12); corrected vs job 201 | not used | call `0x1423d43b7`; flag constants 0x10/0x14 (bytes `B2 0B` etc) |
+| `0x1423d0630` (718 B; `0x1423d07e3` call suffix 22) | kind 10: spawns `_1x1.cfg` (suffix 22) at node pos, record `N+0xe0`, registers with `0x1425f3380` | not used | call `0x1423d3de8`; immediate 0x16 (22) at `0x1423d07e3` |
+| `0x1423d3b70` / `0x1423d38e0` (282/182 B) | clear old visual objects of node (`0x1423d3b70`, frees/calls `0x1424870e0`, `0x14255cf10`, `0x142557700`, clears `N+0x48/+0x60/+0x78`); `0x1423d38e0` sets frame id `N+0xec` and updates object +0x40 | not used | calls `0x142488707` / `0x14248871d` |
+| `0x1423d1da0` / `0x1423d1d20` / `0x1423d1f80` / `0x1423d0900` (280/127/398/536 B) | post-emission node state: update `N+0xd4`/`N+0xdc` flags and objects' `+0xf0`; mirror `N+0xd8` onto objects; per-slot object list update (slot2 colour/f4 etc); layer animation/sequence start (`0x1423d0900`) | not used | calls at `0x1423d464c`, `0x1423d465a`, `0x1423d4662`, `0x1423d466a` |
+| `0x142488ee0` (2467 B; `0x142488f96 44 38 28`; `0x142488f9b C6 84 24 88 01 00 00 80`; `0x1424890f5/101`; `0x14248977f 41 C6 86 CC 02 00 00 01`) | tile-set loader: lists `"{}/*.cfg"` under entry folder, allowed mask = slot bit table or 0x80 when `b[entry+0x2c0]!=0`, forced suffix 10 and 23 when +0x2c0!=0, matches file names to suffix strings `0x1472ede30`, parses straight length prefix `stoi*0.1`, loads cfgs, sorts suffix vectors, sets `+0x2cc=1` | not used | call `0x1424889da`; pattern `"{}/*.cfg"` `0x145589530`; tables `0x145588520`, `0x1455884b0` |
+| `0x142486e10` (705 B) | resolves `(store, slot, tileset, suffix, transform, requestedLen)` to one loaded cfg (suffix <3 length match within 1e-4 with hash tie-break; suffix ≥3 first element) and spawns visual via `0x1425f4300` (below boundary, target not read) | not used | callers `0x1423d0630`, `0x1423d49f0`, `0x1423d5b90`, `0x14248bc10`, `0x14248c4f0`, `0x14248c9f0` |
+| `0x1425f3380` (200 B; reads `arg1+{68q 70q 78q}`, writes `arg1+{70q}`, `arg2+{24i}`) | registers a node visual record into manager vector `[G+0x68]` (48-B entries keyed by record +0x20, index stored record+0x24); calls `0x14a929da0` (≥ boundary, UNKNOWN) on vector growth | not used | call sites `0x1423d0746`, `0x1423d4f61`, `0x1423d5441` |
+| `0x1425f3330` | below-boundary thunk to `0x14af3a5c0` (≥ boundary, UNKNOWN); called when node record `N+0xe0` is new | not used | call `0x1423d4f53`; target `0x14af3a5c0` |
+| `0x145586ba0` (112 B = 7×16 B) | slot table (max straight length, kind-8 w, scale, flags, slot_bit) — decoded in B3 | not used | used at `0x1423cfcd0`, `0x1423d5f50`, `0x1423d3c90`, `0x1423d5830`; copy `0x1455884b0` |
+| `0x145586c20` (112 B = 28 floats) | suffix width factor 0..27 (B3); 26/27 sentinel 0; index 3,7..13,23..27 = 0 | not used | used `0x1423d5f50`, `0x1423d2ad0`, `0x1423d3c90` |
+| `0x145586c0f` / `0x145586c10` (9+9 B) | bin→suffix fallback tables for kind 9 (B3/B5) | not used | read `0x1423d3799` / `0x1423d3857` in `0x1423d2ad0` |
+| `0x145588520` (26 B) | allowed-suffix mask per suffix index (`ff 41 41 00 41…7d×7 41 41`): suffix 3 never; 0xff all slots; 0x41 slots 0/6; 0x7d slots 0,2,3,4,5,6 | not used | read `0x1424890d9` in loader; bytes listed in A3 |
+| `0x1472ede30` (static 26×32 B strings; init `0x140344590`) | 26 suffix strings in order A3; read by loader at `i*32` | not used | init `0x140344590`; dtor thunks `0x140343490`? no `0x145252170`/`0x1453177e2`; `refs 0x1472ede30` |
+| `0x1472ed380` (init `0x140343490`, 9 names `Straight…Corner315`) | 9-entry `std::string` name table; only init/dtors reference it — not indexed by kind in any read found | not used | `refs 0x1472ed380` = 3 refs (init + 2 dtors) |
+| `0x1423d46cc` (11 dwords) | jump table of `0x1423d3c90`: `0x1423d466f, 0x1423d3ed6, 0x1423d3f2b, 0x1423d3f80, 0x1423d40ed, 0x1423d4120, 0x1423d3df2, 0x1423d4238, 0x1423d4292, 0x1423d429f, 0x1423d3de5` (cases 0..10) | not used | bytes at `0x1423d46cc` |
+| `0x1423d65a8` (10 dwords) | jump table of `0x1423d5f50`: 8×`0x1423d5fc3` (cases 0..7), `0x1423d603f` (8), `0x1423d656e` (9) | not used | bytes at `0x1423d65a8` |
+| `0x14746f5f0` (global ptr; `+0x30` flags `0x1/0x4/0x20/0x40/0x8000` etc) | mesh-graph manager/global whose `+0x30` bits gate kind8, transition, fillers, predicate; `0x14746f0c8+0x3c0` gates rebuild at `0x142488479` | not used; viewer must read at runtime if built | instructions `0x1423cf937`, `0x1423cff89`, `0x1423d442a0`, `0x1423d52d0`, `0x1423d5482`, `0x142488479` |
+| constants `0x14632388c…0x146323c44` (8 floats 0.05..0.925), `0x146323af0 0.5`, `0x146324188 π`, `0x1463242b8 2π`, `0x1463242f0 8`, `0x146323d9c 1.41421354`, `0x146323844 0.02`, `0x1463238f4 0.1`, `0x146323810 0.01`, `0x146323764 1e−6`, `0x146324834 −0.5`, `0x146323a50 0.353553385`, `0x146323ba8 0.70710677`, `0x146323cb0 1.0` | numeric constants of F1–F3, B4, B5, as named in the formulas | not used | read at addresses in `short`/`bytes`; each row's formula names its constant |
+| protected targets ≥ `0x1478ed000` (NOT read): `0x14a7e0af0` (via `0x1423cf550`), `0x14a7e35b0` (via `0x1423cf9e0`), `0x14a7e72f0` (via `0x1423d2960`), `0x1482ef4b0` (file listing in loader), `0x148221270`, `0x148304ba0`, `0x14e0242b0`, `0x14a28af60`, `0x14af3a5c0` (via `0x1425f3330`), `0x14a929da0` (vector growth in `0x1425f3380`) | targets at or above the 117 boundary; **UNKNOWN**, not read; call sites listed above | must not be used | call sites in the rows above; mark UNKNOWN |
+
+---
+
+### Shipped checks (Anno 117 installed files, `117 about`/`117 files` today)
+
+- `117 about Street`: **66 Street assets**; `Street` property 46 elements; `117 about MeshGraphStyle`: **90 elements** in `assets.xml` (assets: MilitaryWall 31, Street 22, Hedge 17, Canal 4, AqueductConnector 3, RecruitmentBuilding 3, nothing 2, AqueductDistributor 2, +4 others). `117 about TileSetCfgFolder`: **92 elements**. `117 about WedgeConfig`: **26 elements** (22 Street assets). (Job 201 wrote 87 MeshGraphStyle; today's `about` says 90 — marked below.)
+- Extracted `data/base/graphics/celtic/infrastructure/street_02/tileset`: **40 `.cfg`** files; all 26 suffix names exist except **`_o.cfg` missing** (so `has_o` false for asset 23996/24357 and kind 2 `_o` cannot be chosen there → those 135° nodes fall to kind 8 or kind 9/0); includes `street_1x1.cfg`, `street_c.cfg`, `street_t/x/y.cfg`, `street_building_connector.cfg`, `street_transition.cfg`, `street_transition_corner.cfg`, 3 `_straight_decal.cfg` (mask 0 never loaded), 4 straight lengths (02/05/10/40) + 6 half-straight outer / 5 inner, corner_45..360 + 45_short/medium/long_inner + 90_inner + 45_to_90/360; extra **`street_preview.cfg`** (not in suffix table, ignored by loader).
+- Extracted `data/base/graphics/roman/infrastructure/quay_street_01/tileset`: **34 `.cfg`**; missing suffixes **3 `_straight_decal`, 18 `_o`, 22 `_1x1`, 23 `_transition`, 24 `_transition_corner`, 25 `_building_connector`**; extra `street_10_straight_ext.cfg` and `street_preview.cfg` (not in suffix table). `quay_street_01/wedges`: 4 cfgs; frame folders `quay_street_01/02/03` exist.
+- Loader's 26 suffix strings match these file endings exactly (`street_05_half_straight_inner.cfg` etc.); straight suffixes parse the 2 digits before suffix ×0.1 tile (0x142489409 `0.100000001`).
+
+---
+
+### Old-doc corrections (cards read again today 2026-12-30; do NOT edit old files)
+
+1. **Job 201 F3 (lines 4043–4074) — WRONG/incomplete** in these places:
+   - The head of `0x1423cfcd0` first has a hard early-out **`if (node.d8 & 0x02) or (node.d8 & 0x40) → kind 0`** (`0x1423cfe22..40`), after computing node+0xc4; this was omitted.
+   - Special branch condition is `n==2 && (node.d8 & 0x10)==0 && (i[G+0x30]&1)!=0` (`0x1423cff75..94`), not only n==2 & global bit 0. `bin==7` in this branch → **kind 0 directly** (`0x1423d007f` → `0x1423d055e`), not fallback; and the three bin/slot flag tests (`(slot_flags&2)&&bin∈{1,5}`, `(slot_flags&4)&&bin==3`, `has_o&&bin∈{2,4}`) jump **to MAIN**, not to kind 8. Kind 8 is selected when `(slot_bit&0x41)==0` (slots 1..5) after those tests, or for slots 0/6 only when `NOT(v38 OR v11 OR r10 OR loaded)`; exact length tests are `w > 0.5*len(e0/e1)` with `w=slot+4` (1.0 slot0, 0 others), horizontal lengths via `0x14248a390`, predicates P4/P8/R9e0 and `entry+0x2c0`.
+   - Main loop counts c1/c2/c3 before checking early-stop predicates; `cl=1` stops the **next** iteration; special branch goes through `0x1423d01fa` which resets counters. Straight kind7 and n==1 kind6 are checked before `cl`; kinds 1/2/3/5/4 after `cl==0`.
+   - F3's `has_o` is correct; `slot_bit&0x7d` for slot_mask (false only slot1) correct; fallback slots 0/6 → 9 else 0 correct.
+2. **Job 201 F4 (lines 4076–4096)**:
+   - Kind 8 row **WRONG**: `0x1423d49f0` does **not** build `_corner_45..315` pieces; it builds a chain of suffix 0 `_straight` pieces along the chord between `P_m`/`P_o`, plus suffix 23 `_transition` at midpoint under the four conditions (B4.2), plus node record `N+0xe0` and suffix-27 width requests. No call to `0x1423d5b90` inside `0x1423d49f0`.
+   - Kind 9 `0x1423d4700` row **WRONG**: emits suffix **1 `_half_straight_outer` / 2 `_half_straight_inner`** (not 16/20), with flags 0x10/0x14 or 0x30/0x34.
+   - Kind 1/2 edge choice: `_c` edge = e0 if gap bin==1 else e1; `_o` edge = e0 if gap bin==2 else e1. Kind 3 `_t` edge = first cyclic pair's first edge with gap bin==3 else e0. Kind 5 `_y` edge = edge before first pair with gap bin==1 else e0. Kind 6 width args `a=0.5` only if entry+0x2c0≠0 && N.d8 bit10; kind 7 two straights; kind 10 suffix 22 confirmed but no writer.
+   - `0x1423d2ad0` suffix selection tables `0x145586c0f/c10` confirmed bytes/alignment; protected `0x14a7e72f0` calls are the fan sub-piece builder (≥ boundary UNKNOWN); final suffix only when request still 26; 26/27 skipped at emission.
+3. **Job 201 address table / F8 (lines 4155–4218)**:
+   - `0x1423d49f0` row **WRONG** ("corner-general … plus transition"); corrected in B4.
+   - `0x1423d4700` row **WRONG** ("emits suffix 16 or 20 with flags"); corrected in B5.
+   - `+0x2c0` is not the "loading flag": loader reads it at `0x142488f96`; when non-zero allowed mask becomes **0x80** (only suffix 0, plus forced 10 and 23), `0x1423cfcd0` skips such entries for node+0xc4, kind-8 selection treats it as `loaded=1` (suppresses kind8), and `0x1423d3c90` emits `_corner_360` once per link (unless kind 6). Its **writer is UNKNOWN** (not found below boundary). Loaded flag is `+0x2cc` (set 1 at `0x14248977f`). Job 201's F8 "sets/clears +0x2c0 during load" is **WRONG**.
+   - Slot table `0x145586ba0` row values confirmed exactly (see B3); F2 bins/thresholds confirmed; F5 turn formula confirmed by re-reading `0x1423d5b90` (yaw=(φ_out−π/2) mod 2π; quat (0,−sin(yaw/2),0,cos(yaw/2)); origin node pos).
+   - Shipped count: job 201 wrote **87 MeshGraphStyle**; today `117 about MeshGraphStyle` reports **90** elements in `assets.xml` (difference not resolved here; mark WRONG/differs).
+4. **Job 169 marks (lines 2783–2840)**: confirmed still: six mesh-graph tools, 26 suffix strings, 1800 `DecalMapping`/8-neighbour table is NOT a 117 rule; "TLS blocks" remains WRONG (static `0x1472ede30`); "pieces not decoded" superseded by job 201/218A. The three lines in job 169's checks block are consistent with today's reading.
+5. **Job 207 card (lines 3929–3985)**: confirmed its demolish/move notes and its statement that street/neighbour refresh is UNKNOWN there; 218A does not contradict it (the mesh-graph rebuild `0x142488460` is a per-frame visual rebuild, not a destroy-time neighbour rule).
+6. **Job 201 checks card (lines 3992–3995)** "which piece a node gets (straight, end, _c, _o, _t, _y, _x)" — confirmed for those branches but **incomplete**, and "kind 8 not decoded whole" is now answered below boundary (B4), except the protected calls.
+
+---
+
+### UNKNOWN / not checked
+
+- Writer of kind **10** (`b[node+0xd1]=10`): not found below `0x1478ed000` (producer writes 0..9; no immediate write of 10 to `+0xd1` in pattern search; may be ≥ boundary or dead case). Case 10's emitter `0x1423d0630` is read below boundary.
+- Exact return values/semantics of protected targets ≥ `0x1478ed000`: `0x14a7e0af0` (f9 scale), `0x14a7e35b0` (predicate for edge1 in kind8), `0x14a7e72f0` (kind9 fan builder), `0x1482ef4b0` (file listing), `0x148221270`, `0x148304ba0`, `0x14e0242b0`, `0x14a28af60`, `0x14af3a5c0`, `0x14a929da0`. Marked UNKNOWN; not read.
+- Meaning of node/edge fields `+0xc0`, `+0xc8` (kind8 main-edge selection), `+0xcc` list side, `+0xd4/+0xd8/+0xdc` flags beyond their tested bits; writer/semantic of `+0x2c0`; mapping of slot 0..6 to `MeshGraphType` (INFERRED only from allowed masks; slot 6 unnamed); writer of node `+0xd0` and `+0xd8` bits; global `+0x30` bit meanings beyond gating; `0x1472ed380` 9-name table's link to kinds (not referenced by code).
+- `0x1423d2ad0`'s sub-piece arguments passed to protected `0x14a7e72f0` not interpreted (only final suffix fallback and request reset read); `0x1423d5830` side-list selection details when both vectors non-empty not fully decoded; `0x1423d1f80`/`0x1423d1da0`/`0x1423d0900` full visual/sequence consumers not read whole (they do not choose pieces).
+- Shipped-count difference 87 (job 201) vs 90 (today's `117 about MeshGraphStyle`) not resolved; no runtime run, no viewer check.
+
+*Scratch files: `job218a` only; extracted street_02/quay_street_01 `.cfg` copies deleted before finishing; this answer kept at `C:\Users\vadim\AppData\Local\Temp\opencode\ds\data\job218a\answer.md`.*
+
+---
+
+### Job 218B — Anno 117: how a street piece is turned, which shipped file names its model, and what a diagonal street does (2026-12-30, installed `Anno117.exe` build 390 below `0x1478ed000` raw `about`/`short`/`code`/`bytes`/`global`/`field`/`writers`/`refs`/`text` + shipped `assets.xml` and street `.cfg` files; static only, nothing runtime-run; 117 only) — PROVEN unless marked
+
+Target file: `docs/anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md`, under `## Job 218`.
+This piece is letters **(c) and (d)** of Job 218 plus shipped model naming and viewer: the turn/orientation of every kind, the shipped file/cfg that names its model, what a diagonal street does, and a cross-check table. The full neighbour-kind list and kind 8's selection branch are shared with 218A; what is proven here about them is marked and dated.
+
+**Short answer.**
+- **One turn formula for every piece placed by edge** (`0x1423d5b90`, below boundary): a piece is anchored at its node's position `(x,y,z) = (f[N+0xb0], f[N+0xb4], f[N+0xb8])`, turned by
+  `φ_out(e,N) = (f[e+0xb8] + (q[e]==N ? 0 : π)) mod 2π`; `yaw = (φ_out − π/2) mod 2π`; `quat = (x=0, y=−sin(yaw/2), z=0, w=cos(yaw/2))`.
+  The emitter `0x1423d3c90` chooses **which edge** feeds that formula for each piece kind (table below). Kind 8 bends do not use `0x1423d5b90`: `0x1423d49f0` places straight pieces along the **chord** between two anchor points, yaw = chord direction − π/2. Kind 10 (`_1x1`) is placed at the node position with identity rotation.
+- **Which file names the model:** `Street` asset → `MeshGraphStyle/PerSkinConfig[i].TileSetCfgFolder` (reader `0x1426f1c60`, `0x1426f2540`) → runtime tile-set entry (720 B, folder string at `+0`) → `0x142488ee0` globs `"{folder}/*.cfg"`, matches each file name end against the 26 static suffixes (`0x1472ede30`, init `0x140344590`), parses a 2-digit length before suffixes 0..3 (`×0.1` tiles), loads the cfg (`0x142557d40`), builds 26 suffix vectors at `entry+0x20+i*24` sorted by length → `0x1423d5b90` / `0x1423d49f0` / `0x1423d0630` call `0x142486e10`, which picks the cfg (suffix ≥3: first entry; suffix 0..2: length match within 1e-4 of requested length, hash tie-break) and spawns `0x1425f4300` with that cfg. The cfg's `<FileName>` names the model (`.rdm`, or `.fbx` for `street_corner_360.cfg`; the two `_transition*.cfg` are empty marker cfgs with no model). Straight cfgs are length-prefixed in tiles (`street_05_straight.cfg` = 0.5 tile, spans `z 0..0.506`; `street_40_straight.cfg` = 4.0 tiles, spans `z 0..4.006`).
+- **Diagonal street:** a heading is "diagonal" when its octant index is odd: `parity = int((heading/2π)·8 + 0.5) mod 2` (1 = 45°/135°/225°/315°, 0 = 0°/90°/180°/270°). There is **no diagonal tileset cfg** and no `_diagonal` suffix: diagonal streets reuse the same cfgs turned by the heading (straight diagonal = kind 7 → two `_straight` half pieces turned 45°; perpendicular diagonal corner = kind 1 `_c` turned 45°; end = kind 6 `_corner_360`; 45°/135°/225°/315° bends between an axis-aligned edge and a diagonal edge = kind 8 `0x1423d49f0` when global `[q[0x14746f5f0]+0x30] & 1`, else kind 9 fan). Diagonal length arithmetic rounds/quantizes with `√2 = 1.41421354` (`0x146323d9c`): `0x1423d5f50` floors the free straight length in steps of √2 per diagonal edge; `0x1423d5830` rounds up to a multiple of √2; door wedges have separate `street_wedges_single_diagonal[_flipped].cfg` decal paths, chosen by the same selector as straight wedges.
+- **Kind count checked in exe:** the emitter `0x1423d3c90` switch has **11 cases 0..10** (rejects `> 10` at `0x1423d3dd0 83 F8 0A`/`0x1423d3dd3 0F 87 ED 05 00 00`; jump table `0x1423d46cc` 11 dwords; kind 10 = `0x1423d0630` emits `_1x1.cfg`); the producer `0x1423cfcd0` writes only **10 values 0..9** (`0x1423d0567 88 03`; `mov al,8/7/6/1/2/3/5/4/9`, `xor al,al`; no path writes ≥10); the request builder `0x1423d5f50` handles only 0..9 (`>u 9` return; jump table `0x1423d65a8` 10 dwords). **No writer of kind 10 was found below `0x1478ed000` (UNKNOWN);** see "Job 218" 218A. The 9-name table at init `0x140343490` → `0x1472ed380` (Straight, CornerGeneral, Corner45..315) is a **different, 9-entry enum** only referenced by its init and two dtor thunks; it is not the `node+0xd1` kind set.
+
+---
+
+#### F1. Heading, piece yaw, quaternion and origin (`0x1423d5b90`, below boundary; all variants)
+
+Inputs: node `N` (`rcx`), suffix index `suffix` (`dl`), edge `e` (`r8`), float `farg4 = xmm3`, three stack floats `a = [rsp+0x20]`, `b = [rsp+0x28]`, byte flag `f = [rsp+0x30]` (the caller's stack order in `0x1423d3c90`; see F3).
+- Edge record `e`: `q[e]`, `q[e+8]` = its two endpoint node pointers; `f[e+0xb8]` = heading in radians in the XZ plane (`0x1423d5c0c vmovss xmm0,[r8+0B8h]`); `q[e+0x90]` = record id copied to the visual record.
+- If `q[e] != N`: `θ = mod(f[e+0xb8] + π, 2π)` (`0x1423d5c22 vaddss 3.14159274`; `0x1423d5c2e call 0x1451e0328` = fmodf); else `θ = f[e+0xb8]`.
+- `yaw = mod(θ − π/2, 2π)` (`0x1423d5c33 vsubss 1.57079637`; `0x1423d5c3f call fmodf`); if `yaw < 0` add `2π`, and if that equals `2π` set 0. Range `[0, 2π)`.
+- `cy = cos(yaw · 0.5)` (`0x14076e070` at `0x1423d5c69`, saved to w); `sy = sin(−yaw · 0.5)` (`0x14076e2d0` at `0x1423d5c82`, before that `xmm8 = yaw xor −0` = −yaw; saved to y). Normalisation is by `1/sqrt(1) = 1`.
+- `quat = (x=0, y=−sin(yaw/2), z=0, w=cos(yaw/2))` stored at `[rbp−75h..rbp−68h]` (`0x1423d5cc8..0x1423d5ce6`; x = 1·0·sy, y = 1·sy, z = 1·0·sy, w = cy). This rotation maps the model's local +Z to `(cos θ, 0, sin θ)` in XZ.
+- Origin = node position `(f[N+0xb0], f[N+0xb4], f[N+0xb8])` (`0x1423d5ceb..0x1423d5cff`), copied into transform record at `[rsp+40h]`; transform flag dword at `+0xbc` gets `| 0x20` (`0x1423d5d02..0x1423d5d0b`), layer/flags from `i[N+0xd4]` (`0x1423d5d0e..0x1423d5d14`).
+- Spawn: `0x1423d5d55 call 0x142486e10(store=q[q[N+0xc8]+0x80], slot=b[N+0xd0], tileset=i[N+0xc4], suffix=u8(dl), &transform, requestedLen=b)`; if 0 return.
+- Spawned object: `+0xb8` gets 32 B from transform (position + first quat half), `+0xd8` 32 B (quaternion), `+0xf8=0`, `+0x118 |= 1`, `+0xfc |= 0x40000000`, `+0xa0 = N+0xc8`; object appended at `N+0x48` vector (`0x1403f38e0`). A 40-byte record is appended at `N+0x60`/`N+0x78` (`0x1423d5de2..0x1423d5f11`): `+0x1c = suffix`, `+8 = b` (requestedLen), `+0x14 = abs(a − farg4)/b`, `+0x10 = int(farg4/0.01)`, `+0xc = 0x1423d2110(N)` (a 0..1 bend factor, see F6), `+0x18 = i[N+0xc4]`, `+0x24 = b[N+0xd0]`, `+0x20 = (node position == other endpoint position ? 0x49 : 0x48) | f`, `qword[id] = q[e+0x90]`.
+- Units: position in tiles; angles radians. `π/2 = 0x146323e10`, `π = 0x146324188`, `2π = 0x1463242b8`, `0.5 = 0x146323af0`, `0.01 = 0x146323810`.
+
+**Why `φ_out` and the edge choice matter:** a corner/junction cfg is authored once (e.g. `street_c.cfg` spans x 0..0.5, z −0.013..0.506; `street_corner_45.cfg` spans x 0..1.0, z 0..1.414; `street_corner_360.cfg` spans x ±0.707, z −0.5..0.006; `street_40_straight.cfg` spans x ±0.707, z 0..4.006) and is only rotated (never mirrored or swapped) to align one arm with the chosen edge. Which arm is canonical is fixed by the edge the emitter passes (F3).
+
+#### F2. Angle sector bins and diagonal parity (confirmed in today's exe)
+
+`0x14248a790(Δ)` (below boundary; `Δ` in radians, result in radians×2π units): `x = Δ / 2π` (`2π = 0x1463242b8`; thresholds at `0x14632388c, 0x14632398c, 0x1463239f8, 0x146323a9c, 0x146323b1c, 0x146323b94, 0x146323be0, 0x146323c44`):
+```
+x <= 0.0500000007  -> bin 7   (~0° / 360°)
+x <= 0.174999997   -> bin 0   (~45°)
+x <= 0.300000012   -> bin 1   (~90°)
+x <= 0.425000012   -> bin 2   (~135°)
+x <= 0.550000012   -> bin 3   (~180°)
+x <= 0.675000000   -> bin 4   (~225°)
+x <= 0.800000012   -> bin 5   (~270°)
+x <= 0.925000012   -> bin 6   (~315°)
+else               -> bin 7
+```
+Returned in `al`; `xmm0` also gets the threshold float. Range 0..7.
+
+**Diagonal parity** (`0x1423d5f50` at `0x1423d63b0..0x1423d6430`, `0x1423d5830` at `0x1423d5a00..0x1423d5a5b`, `0x1423d49f0` at `0x1423d4e0c..0x1423d4e59`):
+```
+oct = int((heading / 2π) · 8 + 0.5) mod 2      # signed int trunc; mod 2 identity (& 0x80000001 fixup)
+diag = (oct == 1)                              # 1 for 45°,135°,225°,315°; 0 for 0°,90°,180°,270°
+step = diag ? 1.41421354 : 1.0                 # 0x146323d9c, 0x146323cb0
+```
+`0x1423d5830` uses `step` only when `b[slot·16+0x145586bac] & 8` (slots 1 and 2 by table F4).
+
+#### F3. Which edge each kind feeds to F1, and with which lengths (`0x1423d3c90`, below boundary)
+
+Node's edge pointers are in the vector at `N+0x00` if non-empty, else `N+0x18`; `n = (end−start)/8`. For each call to `0x1423d5b90(N, suffix, edge, farg4, a, b, f)` the **turn** comes from `edge` by F1; the three float/byte args become record fields `+0x10 = int(farg4/0.01)`, `+8 = b` (requestedLen), `+0x14 = abs(a−farg4)/b`, `+0x20 = 0x48/0x49 | f`. `0x1423d3c90` is called per node after `0x1423d5f50` built `N+0x30` requests; the first branch below is taken when tile-set entry is already marked and kind ≠ 6.
+
+| Kind `b[N+0xd1]` | Emitter call(s) at `0x1423d3c90` | Edge that sets the turn | suffix | `farg4, a, b, f` | Turn relative to model |
+|---|---|---|---|---|---|
+| shortcut (entry `+0x2c0` ≠ 0, kind ≠ 6) | `0x1423d3d43` loop over **every** edge | each edge in turn | 10 `_corner_360` | `0, 0.5, 0.5, 0` | F1 per edge |
+| 0 | none (`0x1423d46c2`) | — | — | — | nothing |
+| 1 `_c` | `0x1423d3f21` | `bin(0x14248a630(e0,e1,0)) == 1 ? e0 : e1` (`0x1423d3f05 cmovne`) | 17 | `0, 1, 1, 0` | chosen arm along edge; other arm on model's +X side |
+| 2 `_o` | `0x1423d3f76` | `bin == 2 ? e0 : e1` (`0x1423d3f58`) | 18 (absent shipped) | `0, 1, 1, 0` | as kind 1, 135° model |
+| 3 `_t` | `0x1423d40e3` | searches cyclic pairs `(prev, i)` for gap bin 3; uses `e[i]` (`0x1423d3fa6..0x1423d40b2`); fallback `e0` | 19 | `0, 1, 1, 0` | straight-through arm along edge |
+| 4 `_x` | `0x1423d4116` | `e0` (`q[q[v5]]`) | 20 | `0, 1, 1, 0` | first edge along model axis (cross symmetric, texture not) |
+| 5 `_y` | `0x1423d422e` | searches cyclic pairs `(i, i+1)` for gap bin 1; uses `e[(i==0?n:i)−1]` (previous edge, the stem) (`0x1423d4120..0x1423d4228`) | 21 | `0, 1, 1, 0` | stem edge along model's canonical arm |
+| 6 `_corner_360` | main at `0x1423d3ecc`; shortcut at `0x1423d3d43` | `e0` (`q[q[v5]]`) | 10 | main: `farg4=v7`, `a=v7+1`, `b=1`, `f=0` where `v7=0.5` iff `b[entry+0x2c0]!=0 && (i[N+0xd8]>>10)&1`, else 0 | dead-end piece aligned to the only edge |
+| 7 `_straight` | two calls `0x1423d4261` (e0), `0x1423d4288` (e1) | each of the two edges | 0 | `0, 0.5, 0.5, 0` | two 0.5-tile halves, one along each edge |
+| 8 bend (`0x1423d49f0`) | `0x1423d4295` | none (two anchors, chord yaw, see F5) | 0 `_straight` + optional 23 `_transition` | via `0x1423d6690` length fit | chord direction − π/2 |
+| 9 fan | `0x1423d437d` loop over `N+0x30` 12-byte requests (gated by global `+0x30` bit 6 = 0x40, skips suffix 26/27) | if request byte `+9` ≠ 0: next edge cyclic; else edge[i] (`0x1423d4312..0x1423d435b`) | request byte `+8` (built by `0x1423d2ad0`, F5) | `0, 1, 1, 0 or 2` (`f=2` iff request byte `+9` ≠ 0) | F1 per chosen edge |
+| 10 `_1x1` | `0x1423d3de8 call 0x1423d0630` | none (identity rotation `0x1423d0630` at `N` position) | 22 | `0x142486e10(..., suffix 22, &transform_at_N, 1.0)` | unrotated at node |
+
+Extra fills in `0x1423d3c90`: (a) after the switch, if `slot flags & 8` (slots 1, 2) and kind ≠ 8 and global `+0x30` bit 5 (0x20): for each edge with `f14 = 0x1423d5830(N,e,0) < f13 = 0x1423d5830(N,e,1)` and `f14 < edgeLen`, chooses suffix-0 length by `0x1423d6690(..., min(f13−f14, edgeLen−f14), 0,0,0,0)` and calls `0x1423d5b90(N, 0, e, f14, min(f13, edgeLen), f16, 0)`; (b) if global `+0x30` bit 5: `0x1423d4700(N, edgeIdx)` for every edge; **[parent/218A correction 2026-12-30: it emits suffix 1 `_half_straight_outer.cfg` or 2 `_half_straight_inner.cfg` (not suffix 16/20: `0x1423d498d 0x1423d5b90(arg1, u8(v22), …)` with v22 = 1 or 2; `16`/`20` are the flag values `0x10`/`0x14` passed as the last arg, `|0x20` gives `0x30`/`0x34`), length-fit `0x1423d6690` on suffix 1/2]**, not reached by slot 0 street (slot0 flags `0x00`).
+
+**Kind selection summary (re-read today; shared with 218A):** `0x1423cfcd0` computes the cyclic outward-gap bins with `0x14248a790` and stops counting when a pair predicate fires (`0x1423cf920`/`0x1423cf980`/`0x1423d1a20`). Main decision (`0x1423d03f1..0x1423d0567`):
+- `n==2 && c3==2 && slot==0` → kind 7 (`_straight`); note **slot must be 0** (`0x1423d041c test dl,dl; jne fallback`).
+- `n==1 && (slot_bit & 0x7d)!=0` → kind 6.
+- `n==2`: `c1==1 && slot_mask` → kind 1; `c2==1 && has_o && slot_mask` → kind 2 (`has_o` = entry suffix 18 vector non-empty; **no shipped street tileset has `street_o.cfg`**).
+- `n==3`: `c1==2 && c3==1` → kind 3; `c1==1 && c2==2` → kind 5.
+- `n==4`: `c1==4` → kind 4.
+- fallback: kind 9 if `slot_bit & 0x41` (slots 0 and 6), else 0 (slots 1..5).
+- **Kind 8 branch (special, re-read today):** only when `n==2`, `(node+0xd8 & 0x10)==0`, and global `[q[0x14746f5f0]+0x30] & 1` (`0x1423cff90`). Let `Δ = φ_out(eB,N) − φ_out(eA,N)` in the branch's edge order (built by `0x14248a600`, mod 2π) and `bin = 0x14248a790(Δ)`:
+  - `bin==7` → kind 0 (`0x1423d007f` → `0x1423d055e`);
+  - `slot flags & 2 && bin∈{1,5}` → main decision; `slot flags & 4 && bin==3` → main; `has_o && bin∈{2,4}` → main;
+  - otherwise: **[parent/218A correction 2026-12-30]** if `(slot_bit & 0x41) == 0` (**slots 1..5**; `slot_bit = 1<<slot`: slot0 0x01, slot1 0x02, slot2 0x04, slot3 0x08, slot4 0x10, slot5 0x20, slot6 0x40) → `mov al,8` → **kind 8** immediately (`0x1423d01f3`), no length checks. For **slots 0 and 6** (`slot_bit & 0x41 != 0`): kind 8 only if `NOT(v38 OR v11 OR r10 OR loaded)`, where `w = f[0x145586ba0+slot*16+4]` (1.0 slot0, 0.0 others), `v38 = (w > 0.5·len(e0)) OR (w > 0.5·len(e1))` (horizontal lengths `0x14248a390`), `v11 = (bin==0 OR bin==6)`, `r10 = P4(e0) OR P8(e0) OR R9e0(e1)` (predicates `0x1423cf920`/`0x1423cf980` and thunk `0x1423cf9e0`→`0x14a7e35b0` ≥ boundary UNKNOWN), `loaded = (b[entry(tile(e0))+0x2c0]!=0) OR (b[entry(tile(e1))+0x2c0]!=0)`; otherwise the branch goes to the main decision (`0x1423d01fa`, counters reset). Raw check today: `0x1423d01db test r13b,r13b; je 0x1423d01f3` (r13b = `slot_bit & 0x41`), `0x1423d01de..f1` tests sil/r11b/r10b/al → `0x1423d01fa` else `0x1423d01f3`.
+  So for slot 0 (`slot_bit & 0x41 != 0`) the branch never selects kind 8 on bin alone: bins 1/5 go main → kind 1 (`_c`); bins 0/6 have `v11=1` → main → fallback kind 9; bin 3 → kind 8 only if `NOT(v38 OR r10 OR loaded)`, else main (kind 7 if `c3==2` and slot 0, else fallback); bins 2/4 (with shipped `has_o=false`) → kind 8 only if `NOT(v38 OR r10 OR loaded)`, else fallback kind 9; `bin==7` → kind 0. Slot 1 (`slot_bit=0x02`, `slot_bit&0x41==0`) goes kind 8 immediately after the early-outs.
+
+#### F4. Shipped file that names the model; request and cfg resolution
+
+**Node kind → suffix request (`0x1423d5f50`, below boundary):**
+- Bytes at `0x1423d5fd1`: `c7 45 67 1b 11 12 13`; `0x1423d5fd8`: `c7 45 6b 14 15 0a 00` → local table +0x67: kind 0→27, 1→17, 2→18, 3→19, 4→20, 5→21, 6→10, 7→0 (`series = [27, 17, 18, 19, 20, 21, 10, 0]`).
+- Request `{float a, float b, byte suffix, byte flag9, byte flag10, byte flag11}` at `N+0x30` (12 B, vector); for kinds 0..7: `a = b = f[slot·16+0x145586ba8] · f[0x145586c20 + suffix·4]` (`0x1423d6002`), flags 0. Width factors `f[0x145586c20]` (28 floats, raw bytes today): `0→0.5, 1→0, 2→0, 3→0, 4→1.5, 5→0.5, 6→0.5, 7→0, 8→0, 9→0, 10→0, 11→0, 12→0, 13→0, 14→0.5, 15→1.5, 16→1.5, 17..22→0.5, 23..27→0`. Slot scale `+8`: 1.0 for slots 0 and 6, 0.70710677 (`0x3f3504f3`) for slots 1..5.
+- Kind 8 builds two request slots (table `27` = no emitted piece; values are read back as anchor lengths by `0x1423d5830`):
+  - loop edges from `0x1423d5f50` kind-8 branch (`0x1423d603f..0x1423d656e`): for each edge `i`, `v11 = ((i[N_other?]+0xd8) & 2) || ... ?` — concretely `v11 = 1` if endpoint node `+0xd8` bit 1 or bit 6 set, else `0.5` (`0x1423d60ba..0x1423d610a` and `0x1423d6183..0x1423d61e2`); edge length `L_i = sqrt((Δx)²+(Δz)²)`; if either adjacent-edge index test (`0x1423d5ac0` result) is 0: `L_i' = min(L_i·v11, L_other − 1.41421354)`; only if both are nonzero: `L_i' = L_i·v11` (`0x1423d6292..0x1423d62ac`, `0x1423d6336..0x1423d6343`); cap `L_i' = min(L_i', f[slot·16+0x145586ba0])` (max straight length: 1.5 for slots 0,1,2; 1.0 for slots 3,4,5,6).
+  - diagonal quantization (`0x1423d63b0..0x1423d643a`): `step_i = diag(heading_i) ? 1.41421354 : 1.0`; `len_i = floor(L_i' / step_i) · step_i` (roundss mode 1 = floor, `0x1423d63dc`).
+  - node flag `+0xd8` bit 9 (`0x1423d643a..0x1423d647a`): if set, replace both: if `|node.x| − floor(|node.x|) <= 1e-6` → `len_i = 0.5·step_i`, else `len_i = step_i`.
+  - node flag `+0xd8` bit 8 or any `len_i < 0.1` (strictly `len_i <= 0.1` via `jae`): both lengths become `0.1` (`0x1423d647e..0x1423d64b8`; `1e-6 = 0x146323764`, `0.1 = 0x1463238f4`).
+  - two requests `{v37, v36, 27}` and `{v36, v37, 27}` pushed (`0x1423d64c0..0x1423d652d`). Return value of `0x1423d5f50` is request pointer or count.
+- Kind 9 calls `0x1423d2ad0(N, edgeIdx)` for each edge (`0x1423d6595`). Below boundary it computes edge/node/angle data and calls protected `0x14a7e72f0` (≥ `0x1478ed000`, UNKNOWN) with immediate suffix constants visible at the call sites (4, 11, 12, 13, 15, 16, 27, …) and width pairs (0.5/0.7071/1/1.414); the bin→suffix byte tables at `0x145586c0f` (`00 0b 05 06 1b 07 08 09 0a`) and `0x145586c10` (`0b 05 06 1b 07 08 09 0a 1b`) are read in this area. Exact per-bin request contents depend on the protected helper → UNKNOWN.
+
+**Model file chain (all below boundary except noted):**
+1. Asset `MeshGraphStyle/PerSkinConfig/Item`: `SkinGUID` GUID `+0`, `TileSetCfgFolder` string `+8`, `FilePath1x1Preview` `+0x10`; item reader `0x1426f1c60` reads tags at `0x1426f1c8d`/`0x1426f1ca2`/`0x1426f1cf8`/`0x1426f1d53`. Property reader `0x1426f2540` builds the `MeshGraphStyle` block (`PerSkinConfig` vector at block `+0x98`, stride `0x18`; `MeshGraphType` enum at `+0x10`, names table `0x145657fd0`). Shipped: 87 `MeshGraphStyle` blocks, 92 `TileSetCfgFolder`, 26 blocks named Street* carry MeshGraphStyle (11 road assets, 6 quay-street assets, 9 bridge/canal-bridge assets; 8541 has 2 skins: `SkinGUID 151963` → `celtic/.../street_01/`, `151964` → `celtic/.../street_02/tileset/`).
+2. Runtime tile-set store: `q[N+0xc8]` store; `store+0x80` renderer store; `store+0x98 + slot·64` vector of 720-byte entries (7 slots); entry `+0` = folder string, `+0x20 + suffix·24` vector of 16-byte `{cfg object, float length}`, `+0x2c0` mode byte, `+0x2cc` loaded byte. Which code copies `PerSkinConfig` items into entries and which index the active skin selects is in protected node creation (`0x1422cc8d0` calls `0x14aa6f610` at `0x1422cc98d`, ≥ `0x1478ed000`) → UNKNOWN; below boundary, `edge+0xb0` is the tile-set index and `0x1423cfcd0` picks `node+0xc4` = max valid incident `edge+0xb0` (skipping entries with `+0x2c0 != 0`), fallback first edge's (`0x1423cfda0..0x1423cfded`).
+3. Loader `0x142488ee0(store, slot, entryIndex)` (below boundary): `M = b[slot·16 + 0x1455884bd]` (`= 1<<slot`, copy table `0x1455884b0`) unless `b[entry+0x2c0] != 0`, then `M = 0x80` (`0x142488f99..0x142488fb8`). Builds `"{folder}/*.cfg"` (`"{}/*.cfg"` at `0x145589530`) and lists files through `0x1482ef4b0` (≥ `0x1478ed000`, UNKNOWN). For suffix index `i = 0..25`: load if `(M & b[0x145588520+i]) != 0`, or if `b[entry+0x2c0] != 0 && (i==23 || i==10)`; skip otherwise (`0x1424890e8..0x142489105`). Mask bytes `0x145588520`: `ff 41 41 00 41 41 41 41 41 41 7d 41 41 41 41 41 41 7d 7d 7d 7d 7d 7d 7d 41 41`: suffix 3 is `0x00` (never loaded); suffixes 1,2,4..9,11..16,24,25 need bit 0 or 6 (0x41); suffixes 0,10,17..23 need 0xff or 0x7d. Match = file name ends with suffix string `0x1472ede30 + i·32` (26 `std::string`, confirmed order in init `0x140344590`: 0 `_straight.cfg`, 1 `_half_straight_outer.cfg`, 2 `_half_straight_inner.cfg`, 3 `_straight_decal.cfg`, 4 `_corner_45.cfg`, 5 `_corner_90.cfg`, 6 `_corner_135.cfg`, 7 `_corner_225.cfg`, 8 `_corner_270.cfg`, 9 `_corner_315.cfg`, 10 `_corner_360.cfg`, 11 `_corner_45_short_inner.cfg`, 12 `_corner_45_medium_inner.cfg`, 13 `_corner_45_long_inner.cfg`, 14 `_corner_90_inner.cfg`, 15 `_corner_45_to_90.cfg`, 16 `_corner_45_to_360.cfg`, 17 `_c.cfg`, 18 `_o.cfg`, 19 `_t.cfg`, 20 `_x.cfg`, 21 `_y.cfg`, 22 `_1x1.cfg`, 23 `_transition.cfg`, 24 `_transition_corner.cfg`, 25 `_building_connector.cfg`). For `i < 4`: takes up to 2 chars before the suffix, `std::stoi` base 10 (`0x155c5e190` ≥ boundary, UNKNOWN; call site `0x142489376`), `length = int · 0.100000001` tiles (`0x142489409`; throws on invalid at `0x142489813/81f`); for `i >= 4`: length 0. Loads cfg via `0x142557d40` (`LoadConfigData`, `0x14248922c`), inserts `{cfg, length}` sorted by length into `entry+0x20+i·24` (`0x14248925a..0x142489695`); sorts suffix vectors 0, 1, 2 (offsets `+0x20`, `+0x38`, `+0x50`, `+0x68` via `0x142499440`), sets `b[entry+0x2cc] = 1` (`0x14248977f`). The per-frame rebuild `0x142488460` calls the loader for entries with `+0x2cc == 0` (`0x1424889a4..0x1424889da`).
+4. Resolver `0x142486e10(store, slot, tileset, suffix, &transform, requestedLen)` (below boundary):
+   - `vec = q[store + slot·64 + 0x98]`; bounds check `tileset`; `entry = vec + tileset·720`; suffix vector `V = entry+0x20+suffix·24`; empty → return 0.
+   - `suffix >= 3` → element index `v1 = 0` (first entry; length ignored).
+   - `suffix < 3`: `z10 = int(10·transform.z)`, `x10 = int(10·transform.x)` (transform fields `+0` x, `+8` z; `10 = 0x146324308`); 32-bit wrapping hash (`0x142486ec0..0x142487003`), with `k` starting 0:
+     ```
+     h  = ((z10<<4) − 0x5CBECE94) ^ ((z10>>5) − 0x37FEC15C) ^ (z10 − 0x61C88647)
+     h += x10
+     r9 = ((h<<4) − 0x5CBECE94) ^ ((h>>5) − 0x37FEC15C) ^ (h − 0x61C88647); r9 += z10
+     r8 = ((r9<<4) − 0x526F8883) ^ ((r9>>5) + 0x7E95761E) ^ (r9 − 0x61C88647); r8 += h
+     c  = ((r8<<4) − 0x5CBECE94) ^ ((r8>>5) − 0x37FEC15C) ^ (r8 − 0x61C88647); r9 += c
+     c  = ((r9>>5) + 0x7E95761E) ^ ((r9<<4) − 0x526F8883) ^ (r9 − 0x61C88647); r8 += c
+     c  = ((r8<<4) − 0x5CBECE94) ^ ((r8>>5) − 0x37FEC15C) ^ (r8 − 0x61C88647); c += r9
+     e  = ((c<<4) + 0x777D) ^ ((c>>5) + 0x761E) ^ (c + 0x79B9); e += r8
+     roll = float(e & 0xFFFF) / 65535.0          # 65535 at 0x1463246b8; u16 at 0x142487003
+     ```
+     Then over elements `j = 0..n−1` (16 B stride): if `abs(requestedLen − len[j]) < 1e-4` (`0x14632378c`) and `1.0/(k+1) >= roll`: accept `v1 = j`, `k++` (`0x142487040..0x142487076`). (`k` counts accepted elements, not seen; shipped street tilesets have one cfg per length per suffix 0..2, so the unique match always wins because `1/(0+1)=1 >= roll`.)
+   - Spawn: `cfg = q[V + v1·16]`; if 0 return 0; `obj = 0x1425f4300(v1·2, cfg, &transform, q[store+0x258])` (`0x142487097`, below boundary; returns visual object; `v1·2` is passed to its pool lookup, not a model variant); then `0x1422abcb0(obj, 0x40000000)`; return obj.
+5. Inside the cfg, `<FileName>` is the model path (typically `...\rdm\<name>.rdm`); see table below for every suffix in `street_02/tileset`. `street_transition.cfg`/`street_transition_corner.cfg` contain no `<FileName>` (empty MAIN config, extent 0.5³); `street_1x1.cfg` names `street_x.rdm`; `street_corner_45_long_inner.cfg` names `street_corner_45_large_inner.rdm`; `street_corner_360.cfg` names a `.fbx` path; `street_07_half_straight_outer.cfg` contains **two** `<FileName>` entries (`street_05_half_straight_outer.rdm` and `street_02_half_straight_outer.rdm`).
+
+#### F5. Kind 8 bend, kind 9 fan, straight/diagonal rules, door wedge
+
+**Kind 8 emitter `0x1423d49f0(N)` (below boundary; called at `0x1423d4295`):**
+1. Requires `N+0xc8 != 0` and exactly 2 edge pointers (`((end−start)&~7)==16`). Names edge1 (`v5` = one with first endpoint on N) and edge2 (`v17`). Anchor lengths `d1 = 0x1423d5830(N, edge1, 1)`, `d2 = 0x1423d5830(N, edge2, 1)`:
+   - `0x1423d5830(N, e, with_low)`: finds edge `e`'s index in N's edge list; for kind 8/9 reads `v4 = max(f[N+0x30 + ((i−1)%n)·12 + 4], f[N+0x30 + i·12])` (for n=2, returns the request lengths built in F4: `d_i`); if `slot flags & 8` and `with_low` and `diag(e.heading)` → `v4 = ceil(v4 / √2)·√2`; if `N+0xd8 bit 10` → `v4 = max(diag ? 0.353553385 : 0.5, v4)` (`0x146323a50`); returns `(edgeIndex, v4)` (short at `0x1423d591a`).
+   - `P1 = N.pos + (d1 + 0.02)·unit(N→other(edge1))`, `P2 = N.pos + (d2 + 0.02)·unit(N→other(edge2))` (`0x1423d4b42..0x1423d4ce9`; `0.02 = 0x146323844`).
+2. It builds a 40-byte spline/curve record at `N+0xe0` (allocated `0x144f1cbf0(40)` if absent): points `P1` (`+0,+4,+8`) and `P2` (`+0x10,+0x14,+0x18`), `+0x1c = 1.0`, dword `+0xc = (slot << 28) | (diag(heading_edge2)?0x20000:0) | (diag(heading_edge1)?0x80000:0) | ((bin(0x14248a790(heading_edge2)) & 0xFA)==0 ? 0x10000:0) | (branch ? 0x40000:0) | slot_base` (`0x1423d4e0c..0x1423d4f45`; the `0x40000` base condition uses a byte branch at `0x1423d4e18..0x1423d4e2e` not fully resolved → partly UNKNOWN). Submitted via `0x1425f3330`/`0x14af3a5c0` (the latter ≥ `0x1478ed000`, UNKNOWN) or `0x1425f3380(q[0x14746f5f0], record)`.
+3. Let `φ1 = 0x14248a600(edge1, shared)`, `φ2 = 0x14248a600(edge2, shared)` (outward headings; `shared` = common endpoint = N normally), `Δ = mod(φ2 − φ1, 2π)`, `bin = 0x14248a790(Δ)`, and `S = 0x14a7e0af0(bin)` (≥ `0x1478ed000`, UNKNOWN; float returned in xmm0). `total = S · (d2 + 0.02 + d1 + 0.02)` (`0x1423d5057..0x1423d50b1`; if `total <= 0` skip filling).
+4. Chord fill loop (`0x1423d50c0..0x1423d5423`): chord vector `D = P2 − P1`; chord length `L = sqrt(Dx² + Dz²)` (`0x1423d5085..0x1423d50b1`); chord angle `α = atan2(Dx, Dz)` (`0x140526cd0` at `0x1423d50c4`; sign/order from xmm2/xmm1), `α' = mod(α, 2π)`, `yaw = mod(α' − π/2, 2π)`; walk `t = 0` while `t < total`:
+   - remaining `r = ...` (`0x1423d5205..0x1423d524f`); pick straight length `f18 = 0x1423d6690(store, slot, tileset, suffix=0, remaining, flag, 0, 0, 0)` (`0x1423d527e`; below-boundary helper: from the loaded suffix-0 vector, walking from the largest length down, choose the largest element with `length <= remaining`; if none: use the smallest element if `remaining > 0.5·smallest` or `flag != 0`, else return 0. With the general 0.05-period filter only active for nonzero step args, not used by this call (`arg8=arg9=0`).)
+   - if `f18 <= 0` stop; transform position `= (1−t/total)·P1 + (t/total)·P2`, quaternion from `yaw` as F1 (`0x1423d5114..0x1423d51d8`); `0x1423d52bb call 0x142486e10(store, slot, tileset, suffix=0, &transform, f18)`; flags on spawned piece: if `q[0x14746f5f0]+0x30 & 0x40`: `+0xfc |= 0x40000000`, `+0x118 |= 1`, `+0xa0 = N+0xc8`, record appended; `t += f18` (`0x1423d5406`). All pieces are **suffix 0 `_straight`**, length-fit, along the chord; **no corner_45..315 cfg** is emitted here.
+   - record `N+0xe0 + 0x1c = total / t_end` (≈1) and `0x1425f3380(q[0x14746f5f0], record)` (`0x1423d542e..0x1423d5441`).
+5. Transition (`0x1423d4f69..0x1423d5057`, `0x1423d5451..0x1423d57cc`): if the two edges' tile-set indices differ (`i[edge1+0xb0] != i[edge2+0xb0]`), `slot_bit & 0x7d != 0` (byte `0x145586ba0 + slot·16 + 0xd`), `total >= 1.0`, and neither endpoint node's `+0xd8` bit 11 set: `lo = min(tileset1, tileset2)`, midpoint `M = (P1+P2)/2`, same chord yaw, cfg resolved by `0x1423d567f call 0x142486e10(store, slot, lo, suffix=23, &transform_M, 1.0)`; record appended with suffix 23, length 1.0, `+0x20 = (0x48 or 0x49) + (flag)`. A second record `0x1423d5713..0x1423d57bd`.
+
+**Kind 9 fan:** `0x1423d5f50` calls `0x1423d2ad0(N, i)` per edge; it reads the neighbour edge, angle bin (`0x14248a790` at `0x1423d2d3b`), neighbour indices (`0x1423d5ac0`), edge lengths (`0x14248a390`), and calls protected `0x14a7e72f0` (UNKNOWN) with suffix-index immediates 4/11/12/13/15/16/27 and width pairs, writing 12-byte requests into `N+0x30`; the emitted piece at `0x1423d437d` aligns to edge[i] (or next cyclic when request byte +9 ≠ 0); the flag becomes `f = 0` or `2`. Full per-case table stays UNKNOWN (protected helper). Bin→suffix tables read below boundary: `0x145586c10` = `[11,5,6,27,7,8,9,10,27]` (used at `0x1423d3866`), `0x145586c0f` = `[0,11,5,6,27,7,8,9,10]` (used at `0x1423d37a2`).
+
+**Diagonal street, concretely (slot 0 street, heading parity from F2):**
+- **Straight run on a diagonal (45°/135°/225°/315°):** two opposite edges → gap 180°, `c3=2`, slot 0 → kind 7. Two calls to `0x1423d5b90(N, suffix 0, edge0/edge1, 0, 0.5, 0.5, 0)`. `requestedLen = b = 0.5` → `0x142486e10` length-matches suffix 0 to `street_05_straight.cfg` (0.5 tile; present in every street tileset), rotated by yaw = edge heading − π/2. So a diagonal straight is the **ordinary `_straight` 0.5-tile half piece turned 45°**, twice per node (one per edge), no separate diagonal cfg. (Only if a tileset lacked a 0.5 cfg would the length-hash/tie-break matter.)
+- **90° turn between diagonal directions (e.g. 45°↔135°) or between axis directions:** gaps bins 1 and 5 → `c1=1` → kind 1 `_c` (slot 0 allowed). Edge chosen for turn: `bin(0x14248a630(e0,e1,0)) == 1 ? e0 : e1`; model `street_c.cfg` (spans 0.5×0.5 quarter) rotated by yaw. So the same `_c` serves cardinal 90° and diagonal 90° corners.
+- **45°/135°/225°/315° turn (one edge axis, the other diagonal):** gap bin 2/4 or 0/6 → **kind 8** if global bit0 set and node flag bit4 clear; if global bit0 clear, bins 2/4 would try kind 2 `_o` (needs `has_o`; absent shipped → fallback kind 9), bins 0/6 fall to fallback kind 9 (slot 0). Kind 8 anchors `(d1+0.02)` and `(d2+0.02)` from node along each edge, fills chord with `_straight` suffix-0 pieces (length fit from vector; largest ≤ remaining, clamped to min piece if near end) turned along chord; if the two edges have different tileset indices, `_transition` (suffix 23) at midpoint using the lower tileset index.
+- **Dead end of a diagonal or cardinal street:** `n=1` → kind 6 `_corner_360` (suffix 10), aligned along the single edge (yaw).
+- **Diagonal length arithmetic:** `0x1423d5f50` kind 8 caps and floors free lengths by `step = diag ? √2 : 1` (`floor(L'/step)·step`); node flag `+0xd8` bit9 (`0x1423d5f50` `0x1423d643a`) replaces lengths by `step` (or half `step` when `|x|` is integral within 1e-6); `0x1423d5830` (kind 8 anchors and kind 9 fan) when `slot flags & 8` and `with_low` rounds up to multiples of √2 (`ceil(v4/√2)·√2`), and node flag bit10 raises the minimum to `0.353553385` (diagonal) or `0.5` (cardinal).
+- **Door wedge on a diagonal:** `0x142ee1330` picks one of four `Street/PerSkinConfig/Item/WedgeConfig` paths (`s = i[rec+0xc]`; `0→+8 Tile_Street_Building_Any`, `1→+0x10 Tile_Street_Any_Building`, `2→+0x20 Tile_Building_Any_Street`, `3→+0x18 Tile_Building_Street_Any`); `v7 = {3,3,1,2}[s]`; `dir = i[rec+8] >> 29`; `quad = (dir + 4 − v7) & 3` (`0x142fb3860`); `angle = quad·π/2` (angles table `0x145586900`: 0, 1.57079637, 3.14159274, 4.71238899); `quat = (0, −sin(angle/2), 0, cos(angle/2))`; position F6 (`0x14226d760`: `x = float((i[p]*8)>>s 3) + 0.5 + dx[dir]/3`, `z = float((i[p+4]*8)>>s 3) + 0.5 + dz[dir]/3`, table `0x1463294a0` pairs `(1,0),(0,1),(-1,0),(0,-1)`); Y terrain `0x142d291c0`; spawn `0x1422d1a50(world, id, 1, owner, cfg, &transform, layer, 7)`. Shipped wedge cfgs are **decals** (e.g. `street_wedges_single_diagonal.cfg`: no `<FileName>`, `Extent.x = Extent.z = 0.84852827` = 0.6√2); diagonal vs straight variants are chosen by the selector + table key path (`Tile_Building_Street_Any` = diagonal_flipped, `Tile_Building_Any_Street` = diagonal, etc.), not by the angle alone.
+
+#### F6. Cross-check: kinds, pieces, shipped availability (slot 0 Street, 45°-grid mesh graph)
+
+| kind | trigger at node (edges n, gap bins) | piece(s) emitted | suffix | turn edge | in shipped street tilesets? |
+|---|---|---|---|---|---|
+| 0 | fallback when `bin==7` duplicate direction; fallback slots 1..5 | nothing | — | — | yes (no piece) |
+| 1 | n=2, gap 90° (c1=1) | `_c` | 17 | edge0 if `bin(angle(e0,e1))==1` else edge1 | yes (`street_c.cfg` → `street_c.rdm`) |
+| 2 | n=2, gap 135° (c2=1) and `has_o` | `_o` | 18 | edge0 if bin==2 else edge1 | **no `street_o.cfg` in any shipped street tileset** → never selected; falls to kind 9/0 |
+| 3 | n=3 (2×90°+180°) | `_t` | 19 | edge[i] following a 180° gap to previous | yes (`street_t.cfg` → `street_t.rdm`) |
+| 4 | n=4 (4×90°) | `_x` | 20 | edge0 | yes (`street_x.cfg` → `street_x.rdm`) |
+| 5 | n=3 (90°+2×135°) | `_y` | 21 | edge before the 90° gap pair | yes (`street_y.cfg` → `street_y.rdm`) |
+| 6 | n=1 (end) | `_corner_360` | 10 | edge0 | yes (`street_corner_360.cfg` → `street_corner_360.fbx`) |
+| 7 | n=2, gap 180°, **slot==0** | 2× `_straight` 0.5 | 0 | edge0 then edge1 | yes (`street_05_straight.cfg` selected by 0.5 length; `02/10/20/40/50/80_straight` used by kind 8 fill) |
+| 8 | n=2, global bit0, node d8 bit4 clear, bins 0/2/4/6 (slot0) | chord pieces `_straight` length-fit + `_transition` | 0 (+23) | chord P1→P2 | yes; transition present except quay/marsh/embankment (see table) |
+| 9 | fallback slots 0/6; unmatched n-grams; kind 9 request list | fan per edge (requests by `0x1423d2ad0`) | 4..16 etc (protected) | request edge / next | yes (corner_45..315, corner_45_*_inner, corner_45_to_90/360, straight 0 etc) |
+| 10 | writer not found below boundary; kind 10 from stream/UNKNOWN | `_1x1` | 22 | identity at node | yes (`street_1x1.cfg` → `street_x.rdm`) |
+
+**Shipped tilesets (extracted from maindata, counted today):**
+
+| folder (`TileSetCfgFolder` used by Street assets) | `.cfg` count | missing suffix families |
+|---|---|---|
+| `celtic/infrastructure/street_02/tileset/` | 40 | `_o` (also has `street_preview.cfg`, not a suffix) |
+| `celtic/infrastructure/street_03/tileset/` | 40 | `_o` |
+| `celtic/infrastructure/street_01/` | 41 | `_o` (+ `street_20_straight.cfg`, 2.0 tiles) |
+| `roman/infrastructure/street_01/` | 41 | `_o` (+ `street_20_straight.cfg`) |
+| `celtic/infrastructure/street_marsh_01/` | 40 | `_o`, `_transition`, `_transition_corner` (+ `street_marsh_connector_blocking`) |
+| `roman/infrastructure/quay_street_01/02/03/tileset/` | 34 each | `_straight_decal`, `_o`, `_1x1`, `_transition`, `_transition_corner`, `_building_connector` (+ `street_10_straight_ext.cfg`, ignored by suffix match) |
+| `dlc03/graphics/egypt/infrastructure/street_01/` | 47 | `_o` (+ `street_20/50/80_straight`, 4 wedge cfgs at same level) |
+| `dlc03/graphics/egypt/infrastructure/street_02/tileset/` | 40 | `_o` |
+| `dlc03/graphics/egypt/infrastructure/embankment_street/` | 38 | `_straight_decal`, `_o`, `_1x1`, `_transition`, `_transition_corner` (+ `street_corner_45_large_inner` ignored by suffix match, `egypt_street_reed_01..03`) |
+| `roman/infrastructure/bridges/stone_bridge/` | 10 | all but `_straight` (02,05,10,20,30,40,50), `_corner_360`, `_transition`; **two** `_corner_360` matches (`stone_bridge_corner_360`, `street_corner_360`) |
+| `roman/infrastructure/bridges/wooden_bridge/` | 6 | only `_straight` (02,05,10,20), `_corner_360`, `_transition` |
+| `roman/infrastructure/bridges/marble_bridge/` | 9 | only `_straight` (02,05,10,20,30,40,50), `_corner_360`, `_transition` |
+
+`assets.xml` today (line scan): 42504 `<Asset>` blocks; 87 `<MeshGraphStyle>` opening blocks by 218B line scan, but `117 about MeshGraphStyle` today reports **90 elements in assets.xml** (+8 in templates; kinds MilitaryWall 31, Street 22, Hedge 17, Canal 4, AqueductConnector 3, RecruitmentBuilding 3, (nothing) 2, AqueductDistributor 2 + 4 others) — difference 3 unresolved (probably empty/self-closing blocks); cite 90 as tool count, 87 as line-scan count (UNKNOWN exact blocks); 92 `<TileSetCfgFolder>` elements; 26 `<WedgeConfig>` elements; 66 `<Street>` property elements; 26 blocks named `Street*` carry MeshGraphStyle (11 road, 6 quay, 9 bridge; `117 about` groups 22 under Street because 4 inherit via template; 26 carry WedgeConfig): 23996, 24357, 28602, 30449, 80171, 80172, 8541, 77947, 27499, 80148, 50218, 81161, 81162, 24355, 77948, 23997, 77926, 77927, 80167, 150549, 153325, 153326, 153327, 153328, 153329, 153330. Asset 8541 has 3 `TileSetCfgFolder` items, skins 151963 (`celtic/.../street_01/`) and 151964 (`celtic/.../street_02/tileset/`); asset 23996 has 1 (`celtic/.../street_02/tileset/`) and 4 wedge paths (`street_02/wedges/street_wedges_single_{straight,straight_flipped,diagonal,diagonal_flipped}.cfg`). Wedge cfgs referenced in assets.xml: only single straight/flipped/diagonal/diagonal_flipped (7+7+6+6+5+5+4+2+2+1+1+1 counts per folder; `street_wedges_double_*` exist on disk in `celtic/.../street_wedges/` but are referenced by no asset). `properties.xml` defaults `MeshGraphStyle.ConnectionTool`: `BoundingRectBorder 8, FollowPriorityFactor 50, LengthPriorityFactor 100, DirectionPrediction.DiagonalAngle 80` (checked earlier in job 169/201; `DiagonalAngle` reader `0x1426f17f0` stores `+0x7c`, default 80 from `properties.xml:2831`).
+
+**`street_02/tileset` suffix → cfg → model (40 cfgs; 36 load for slot 0: all below except `_straight_decal` (mask 0) and `street_preview.cfg` (no suffix match); `_o` absent):**
+
+| idx | suffix | cfg names (length prefix) | `<FileName>` model (example) |
+|---|---|---|---|
+| 0 | `_straight` | `street_02_straight`(0.2), `street_05_straight`(0.5), `street_10_straight`(1.0), `street_40_straight`(4.0) | `rdm\street_02_straight.rdm` … `rdm\street_40_straight.rdm` |
+| 1 | `_half_straight_outer` | `street_01/02/05/07/10/15_half_straight_outer` (0.1,0.2,0.5,0.7,1.0,1.5; `07` has two `<FileName>`) | `rdm\street_*_half_straight_outer.rdm` (`07` → `street_05_...` then `street_02_...`) |
+| 2 | `_half_straight_inner` | `street_01/02/05/10/15_half_straight_inner` (0.1..1.5) | `rdm\street_*_half_straight_inner.rdm` |
+| 3 | `_straight_decal` | `street_10/20/30_straight_decal` — **never loaded** (mask 0x00) | `rdm\street_*_straight_decal.rdm` |
+| 4 | `_corner_45` | `street_corner_45` | `rdm\street_corner_45.rdm` |
+| 5 | `_corner_90` | `street_corner_90` | `rdm\street_corner_90.rdm` |
+| 6 | `_corner_135` | `street_corner_135` | `rdm\street_corner_135.rdm` |
+| 7 | `_corner_225` | `street_corner_225` | `rdm\street_corner_225.rdm` |
+| 8 | `_corner_270` | `street_corner_270` | `rdm\street_corner_270.rdm` |
+| 9 | `_corner_315` | `street_corner_315` | `rdm\street_corner_315.rdm` |
+| 10 | `_corner_360` | `street_corner_360` | `.../rdm/street_corner_360.fbx` |
+| 11 | `_corner_45_short_inner` | `street_corner_45_short_inner` | `rdm\street_corner_45_small_inner.rdm` |
+| 12 | `_corner_45_medium_inner` | `street_corner_45_medium_inner` | `rdm\street_corner_45_medium_inner.rdm` |
+| 13 | `_corner_45_long_inner` | `street_corner_45_long_inner` | `rdm\street_corner_45_large_inner.rdm` |
+| 14 | `_corner_90_inner` | `street_corner_90_inner` | `rdm\street_corner_90_inner.rdm` |
+| 15 | `_corner_45_to_90` | `street_corner_45_to_90` | `rdm\street_corner_45_to_90.rdm` |
+| 16 | `_corner_45_to_360` | `street_corner_45_to_360` | `rdm\street_corner_45_to_360.rdm` |
+| 17 | `_c` | `street_c` | `rdm\street_c.rdm` |
+| 18 | `_o` | **MISSING in every shipped street tileset** | — |
+| 19 | `_t` | `street_t` | `rdm\street_t.rdm` |
+| 20 | `_x` | `street_x` | `rdm\street_x.rdm` |
+| 21 | `_y` | `street_y` | `rdm\street_y.rdm` |
+| 22 | `_1x1` | `street_1x1` | `rdm\street_x.rdm` (alias) |
+| 23 | `_transition` | `street_transition` | **(none — empty cfg, no model)** |
+| 24 | `_transition_corner` | `street_transition_corner` | **(none — empty cfg, no model)** |
+| 25 | `_building_connector` | `street_building_connector` | `rdm\street_building_connector.rdm` |
+
+Bbox checks of cfgs (model anchored at node, length along +Z, half-width ≈0.707): `street_02_straight` Center.z 0.101 / Extent.z 0.109; `street_05_straight` 0.251/0.255; `street_10_straight` 0.501/0.505; `street_40_straight` 2.003/2.003 (z 0..4.006, x ±0.707); `street_corner_360` Center.z −0.247 / Extent.z 0.253 (z −0.5..0.006, x ±0.707); `street_corner_90` Center (0.25,0.246) Extent (0.25,0.260); `street_corner_45` Center (0.50,0.708) Extent (0.50,0.708); `street_corner_45_short_inner` 0.177/0.354; `street_c` Center (−0.102,−0.101) Extent (0.605,0.606); `street_x`/`street_1x1` Center (0.0008,−0.0147) Extent (0.512,0.520); `street_y` Center (−0.002,−0.102) Extent (0.856,0.607).
+
+#### Address / byte table (what the code does in the engine · viewer today (read-only `rust/app/src/desk/`, `rust/files/src/…`) · finds again)
+
+| Address · bytes | What the code does in the engine | Viewer today | Finds again |
+|---|---|---|---|
+| `0x1423d5b90` (960 B; `0x1423d5c0c c4 c1 7a 10 80 b8 00 00 00`, `0x1423d5c1d 49 39 08`, `0x1423d5c33 c5 fa 5c 05 d5 e1 f4 03`, `0x1423d5c3f`, `0x1423d5c69`, `0x1423d5c82`, `0x1423d5d55 e8 b6 10 0b 00`) | Turns and places one piece at node `N` along edge `e`: `φ_out`, `yaw=φ−π/2`, quat `(0,−sin(yaw/2),0,cos(yaw/2))`, origin `N+0xb0`; resolves cfg via `0x142486e10`, spawns it, appends 40-B record to `N+0x60` | not used; no 117 street laying in `rust/app/src/desk/` (0 street hits) | `call 0x1423d5b90` at 12 sites in `0x1423d3c90`/`0x1423d4700`; immediates `0x146323e10`, `0x146324188`, `0x146323af0`, `0x1463242b8` |
+| `0x1423d3c90` (2664 B; switch at `0x1423d3de3`; call sites `0x1423d3d43`, `0x1423d3ecc`, `0x1423d3f21`, `0x1423d3f76`, `0x1423d40e3`, `0x1423d4116`, `0x1423d422e`, `0x1423d4261`, `0x1423d4288`, `0x1423d437d`, `0x1423d45f8`; `0x1423d43df` test slot flags&8; `0x1423d4440` global bit5) | Emits pieces for one node by kind 0..10: chooses edge and length/flag args for each `0x1423d5b90` call (F3), handles the `entry+0x2c0` shortcut, slot-flags&8 straight fill, global bits 5/6 fills | not used | call `0x14248870f` in `0x142488460`; byte immediates `b0 0a/07/06/08` |
+| `0x1423cfcd0` (2270 B; `0x1423cff90 f6 40 30 01`, `0x1423d003f` wall of tests, `0x1423d01f3 b0 08 e9 66`, `0x1423d0420 b0 07`, `0x1423d044b b0 06`, `0x1423d0545..0567` writes `b[N+0xd1]`, `0x1423cfddb/df` writes `N+0xc4`) | Chooses node piece kind `b[N+0xd1]` (0..9) from incident edge count, cyclic outward gap bins, slot flags and has_o; kind 8 special branch (n=2, global bit0, node d8 bit4 clear, bins 0/2/4/6 for slot0); selects node tileset index `N+0xc4` | future street renderer; not used | call `0x1424886a9`; bytes above; tables `0x145586ba0`, `0x14248a790` |
+| `0x1423d5f50` (1664 B; `0x1423d5fd1 c7 45 67 1b 11 12 13; 0x1423d5fd8 c7 45 6b 14 15 0a`, `0x1423d6002` widths, `0x1423d63b0` parity, `0x1423d63ce c4 c3 29 4a e9 20`) | Builds `N+0x30` 12-B requests: kind→suffix table (0..7), widths = slot scale × table `0x145586c20`; kind 8 branch computes two capped/diagonal-floored anchor lengths (+ flag bit8/bit9/0.1 rules) and pushes two suffix-27 requests; kind 9 calls `0x1423d2ad0` per edge | not used | call `0x1424886b1`; tables `0x145586c20`, `0x145586ba0`, `0x1423cfcd0` |
+| `0x1423d49f0` (3641 B; `0x1423d4f9a` tileset compare, `0x1423d4e0c..4f45` e0 flags, `0x1423d50c4` atan2, `0x1423d527e e8 0d 14 00 00` call 0x1423d6690, `0x1423d52bb e8 50 1b 0b 00` call 0x142486e10 suffix 0, `0x1423d567f e8 8c 17 0b 00` call 0x142486e10 suffix 23) | Kind 8 bend emitter: anchors `P1,P2` at `d+0.02` along both edges; builds e0 spline record; fills chord P1→P2 with suffix-0 straight pieces (length-fit by `0x1423d6690`, yaw = chord−π/2); optional `_transition` at midpoint using lower tileset index | not used | call `0x1423d4295`; constants `0x146323844`=0.02, `0x146324834`=−0.5, `0x1463238f4`=0.1; protected callees `0x14a7e0af0`, `0x14af3a5c0` |
+| `0x1423d2ad0` (3592 B; calls protected `0x14a7e72f0` at `0x1423d2ef9`, `0x1423d2f8d`, `0x1423d302a`, `0x1423d30cc`, `0x1423d316a`, `0x1423d320c`, `0x1423d32b3`, `0x1423d3356`, `0x1423d349c`, `0x1423d3542`, `0x1423d35e0`, `0x1423d3675`; uses `0x14248a790` at `0x1423d2d3b`, `0x1423d5ac0`, `0x14248a390`) | Kind 9 fan: per edge builds 12-B request(s) with bin-based suffix constants and widths; exact outputs by protected `0x14a7e72f0` (UNKNOWN) | not used | call `0x1423d6595`; tables `0x145586c10`, `0x145586c0f` |
+| `0x1423d6690` (391 B; `0x1423d6742` 0.05, `0x1423d67b1` 0.5, `0x1423d6735` 1.0) | Length-fit helper: walks loaded suffix vector from largest length down; picks largest length ≤ wanted; if none, smallest if wanted > 0.5·smallest or flag; optional 0.05-period step filter for nonzero step args | not used | callers `0x1423d457c`, `0x1423d490a`, `0x1423d527e`, `0x14248c021` |
+| `0x1423d0630` (718 B; `0x1423d07e3 e8 28 17 0b 00` call 0x142486e10 suffix 22) | Kind 10: emits `_1x1` (suffix 22) at node position, identity rotation, length 1.0; appends record | not used | call `0x1423d3de8` |
+| `0x1423d4700` (750 B; call `0x1423d490a` 0x1423d6690, `0x1423d498d` 0x1423d5b90) | Kind-9 extra half-straight filler under global bit5: emits suffix **1 `_half_straight_outer.cfg` or 2 `_half_straight_inner.cfg`** (v22=1/2; chosen 2 when edge predicate `0x1423cf980`/`0x1423cf920` true, else 1), length-fit `0x1423d6690` on suffix 1/2, calls `0x1423d5b90(arg1, u8(v22), …)` with flag values 16/20 (`0x10/0x14`) or 48/52 (`|0x20`); not suffix 16/20 | not used | call `0x1423d43b7` (global bit5); raw short today |
+| `0x142486e10` (705 B; `0x142486e91` suffix vector; `0x142486f06..0x142487003` hash; `0x142487040..0x142487076` match loop; `0x142487097 e8 64 d2 16 00` call 0x1425f4300) | Resolves (slot, tileset, suffix, requestedLen) to a loaded cfg and spawns its visual: suffix≥3 first entry; suffix 0..2 length within 1e-4, position hash tie-break; returns visual object or 0 | not used | callers `0x1423d07e3`, `0x1423d52bb`, `0x1423d567f`, `0x1423d5d55`, `0x14248c064`, `0x14248c86f`, `0x14248cd84` |
+| `0x1425f4300` (212 B; call `0x14255c2b0` at `0x1425f43ae`) | Spawns/reuses visual object from cfg object + transform (falls back to `0x14255c2b0`); the `v1·2` first argument is only used for pool lookup | not used | call `0x142487097`, `0x1424abe00` etc |
+| `0x142488ee0` (2467 B; `0x142488f99` reads `+0x2c0`, `0x1424890e8` mask test, `0x142489376` stoi call, `0x142489409` ×0.1, `0x14248922c` LoadConfigData, `0x14248977f 41 c6 86 cc 02 00 00 01` sets `+0x2cc`) | Loads one tile-set folder into a 720-B entry: globs `folder/*.cfg`, matches 26 suffix strings (`0x1472ede30`), allowed mask per slot (+ mode `+0x2c0`→mask 0x80/only suffix 0 + 10/23), parses 2-digit length ×0.1 for suffix 0..3, loads cfg, sorts 16-B `{cfg,len}` vectors, marks loaded `+0x2cc=1` | not used (`build_menu.rs` only reads `FilePath1x1Preview`; `elements_117.rs` only AdditionalConfigs gates) | call `0x1424889da` in `0x142488460`; pattern `"{}/*.cfg"@0x145589530`; tables `0x145588520`, `0x1455884b0`, `0x1472ede30` (init `0x140344590`) |
+| `0x142488460` (2105 B; calls `0x142488ee0`, `0x1423cfcd0`, `0x1423d5f50`, `0x1423d3b70`, `0x1423d3c90`, `0x1423d38e0`) | Per-frame mesh-graph visual rebuild: merges duplicate nodes/edges, loads unloaded tilesets, picks kinds/requests, clears old objects, emits pieces | not used | call `0x1422cb894` in EndFrame `0x1422cb690` |
+| `0x1423d5830` (656 B; `0x1423d5a2b` √2 blend, `0x1423d5a99` 0.353553385) | Returns edge index + anchor/width factor for (node, edge, with_low): kind 8/9 request width with slot-flags&8 √2 ceiling and node d8 bit10 minimum; for kinds 0..7 first request width | not used | callers in `0x1423d3c90`, `0x1423d49f0`, `0x1423d2110`, `0x14248a830`, etc. |
+| `0x1423d2110` (588 B; reads kind/edges/d0/d1/c0) | Computes a 0..1 bend factor for a record (`+0xc` of the 40-B piece record; kind 8 uses same at `0x1423d4f69`); returns 1 when not kind8/slot flag bit0 | not used | calls `0x1423d5e3f`, `0x1423d4f69`, `0x1423d1efb` |
+| `0x14248a790` (145 B; thresholds `0x14632388c..0x146323c44`) | Maps angle/2π to bin 0..7 (F2) | not used | callers in `0x1423cfcd0`, `0x1423d3c90`, `0x1423d49f0`, `0x1423d2ad0` |
+| `0x14248a600` (35 B), `0x14248a630` (348 B), `0x14248a390` (71 B) | Outward edge heading from node (`heading + (q[e]==node?0:π) mod 2π`); directed angle between two edges around shared node; edge XZ length | not used | call sites `0x1423d3ee4/3f39/419e/4d2c`, `0x1423cfcd0`, `0x1423d2ad0` |
+| `0x1423d5ac0` (207 B) | Neighbour-edge index in node's list, or 8; else angle sector to next link | not used | callers `0x1423d1bc9`, `0x1423d2d60`, `0x1423d6252`, `0x1423d62fc` |
+| `0x1423d0900`, `0x1423d1da0`, `0x1423d1d20`, `0x1423d1f80`, `0x1423d1ec0` | Post-emit node bookkeeping: spawns layer animation requests from `N+0x48` objects, applies/sets node flags `+0xd8/+0xd4` and edge-start factors; not piece geometry | not used | tail of `0x1423d3c90` (`0x1423d4662`), stream handlers `0x1422cc…` |
+| `0x14226d760` (179 B; `0x14226d764` loads table `0x1463294a0`, `/3` at `0x14226d7bb`, `+0.5` at `0x14226d7c3`) | Packed graph cell → node XZ: `dir = i[p+4]>>29`; `x = float((i[p]*8)>>s 3)+0.5+dx[dir]/3`; `z = float((i[p+4]*8)>>s 3)+0.5+dz[dir]/3` | future 117 street nodes | callers `0x142ee15c0`, `0x14303bcd0`, `0x1430560c7`, `0x143ea4060`; table `0x1463294a0` |
+| `0x142ee1330` (837 B; selector paths `0x142ee1453..147e`, quadrant call `0x142ee14f4` → `0x142fb3860`, quat at `0x142ee1585..15bb`, spawn `0x142ee1629`) | Street-building door wedge spawner: selector 0..3 chooses WedgeConfig decal path, quadrant `(dir+4−v7)&3`, angle `quad·π/2`, quat, position F6, terrain Y, spawn `0x1422d1a50` | future door wedge; not used | callers `0x142ee1873`, `0x142fb0214`, `0x14e08cca1`; table `0x145586900` |
+| `0x142fb3860` (97 B; bytes `C7 44 24 18 00 01 02 03` etc) | Quadrant addition `(arg2 + 4 − arg1) & 3` on identity 0..4 table | wedge turn; not used | callers `0x142ee14f4`, `0x142ecbcf9` |
+| `0x1426f1c60` (269 B; `0x1426f1ca2` reads `TileSetCfgFolder`, `0x1426f1cf8` stores item+8; `0x1426f1c8d` SkinGUID; `0x1426f1d12` FilePath1x1Preview) | Reads one `MeshGraphStyle/PerSkinConfig/Item`: SkinGUID, TileSetCfgFolder string, FilePath1x1Preview | viewer `build_menu.rs:151` reads only FilePath1x1Preview (build menu look); not TileSetCfgFolder | caller `0x1426f32e5` in `0x1426f2540`; strings `0x14563ee88`/`0x14563eea0`/`0x14563eec8` |
+| `0x1426f2540` (3845 B) | Reads `MeshGraphStyle`: MeshGraphType (`0x1426f25f9`), CrossingReplacements, AdditionalConfigs, ConnectionTool, PerSkinConfig vector at block `+0x98` | `elements_117.rs:47-60` reads only AdditionalConfigs (gates); rest not used | table `0x14564f7d0`; string `MeshGraphType` `0x14563f1f0` |
+| `0x145586ba0` (112 B = 7×16 B) / copy `0x1455884b0` | Per-slot table: `+0` max straight length (1.5,1.5,1.5,1.0,1.0,1.0,1.0), `+4` (1.0 slot0 else 0), `+8` piece scale (1.0 slots0/6, 0.70710677 slots1..5), `+0xc` flags (slot0 0x00, slot1 0x09, slot2 0x1e, slot3 0x03, slot4 0x02, slot5 0x03, slot6 0x00), `+0xd` slot bit 1<<slot | not used | used at `0x1423cfd07`, `0x1423d5fc3`, `0x1423d59e8`, `0x142488fa5` |
+| `0x145586c20` (112 B = 28 floats) | Width factor per suffix (0→0.5, 4→1.5, 5→0.5, 6→0.5, 14→0.5, 15→1.5, 16→1.5, 17..22→0.5, others 0) | not used | used at `0x1423d6002` |
+| `0x145586c0f` / `0x145586c10` (9 B each) | Bin→suffix tables for kind 9 fan (`0f`: 00 0b 05 06 1b 07 08 09 0a; `10`: 0b 05 06 1b 07 08 09 0a 1b`) | not used | used at `0x1423d37a2`, `0x1423d3866` |
+| `0x145588520` (26 B) | Allowed-suffix mask per suffix index (`ff 41 41 00 41 41 41 41 41 41 7d 41 41 41 41 41 41 7d 7d 7d 7d 7d 7d 7d 41 41`) | loader future; not used | read `0x1424890e8` |
+| `0x145586900` (16 B floats), `0x1463294a0` (32 B int pairs) | Wedge quadrant angles `0,π/2,π,3π/2`; node offset vectors `(1,0),(0,1),(−1,0),(0,−1)` | future | used `0x142ee153c`, `0x14226d764` |
+| `0x1472ede30` (26×32 B `std::string`) + init `0x140344590` | 26 suffix strings (order F4) read by loader (`0x142488ee0`) | future suffix table | `refs 0x1472ede30`; `code 0x140344590` immediates `0x145564f90…0x145564b60` |
+| protected call targets ≥ `0x1478ed000`: `0x1482ef4b0`, `0x155c5e190`, `0x14a7e0af0`, `0x14a7e72f0`, `0x14a7e35b0`, `0x14af3a5c0`, `0x14aa6f610`, `0x14aa727d0`, `0x14c54cd10` | file enumeration / stoi / kind-8 bend scale by bin / kind-9 request helper / predicate / spline submit / visual node creation from stream / Street block getter | none; boundary respected | call sites only: `0x14248903e`, `0x142489376`, `0x1423d4da9`, `0x1423d2ef9`, `0x1423cf9e0`, `0x1423d4f53`, `0x1422cc98d`, `0x142ee1406` |
+
+#### Old-doc corrections (cards of jobs 169, 201, 207 read again today, 2026-12-30; old files not edited)
+
+All addresses below were re-read in today's installed `Anno117.exe` with `about`/`short`/`code`/`bytes` (below `0x1478ed000`).
+
+- **Job 201 F1, F2, F5, F6, F7 — confirmed 2026-12-30.** `0x14248a630`/`0x14248a790` gap bins (0x14248a790 thresholds byte-for-byte); `0x1423d5b90` turn (`φ_out = heading + (q[e]==N?0:π) mod 2π`, `yaw = (φ_out−π/2) mod 2π`, quat `(0,−sin(yaw/2),0,cos(yaw/2))`, origin `N+0xb0..b8`); `0x14226d760` node placement (dir top 3 bits, `/3`, `+0.5`, table `0x1463294a0`); `0x142ee1330` wedge spawner (`(dir+4−v7)&3`, angles `0x145586900`, quat, spawn `0x1422d1a50`). Additions: wedge cfg files are DECAL configs with no `<FileName>` (`Extent.x/z = 0.84852827`), and only single straight/flipped/diagonal/diagonal_flipped wedges are referenced (double wedges exist unused).
+- **Job 201 F3 special branch — refined 2026-12-30 (was "if pass: kind 8 else continue", pass criteria vague; parent/218A correction).** Exact: for n=2, `!(N+0xd8 & 0x10)`, global `[q[0x14746f5f0]+0x30] & 1`: `bin = 0x14248a790(Δ)`; bin 7 → kind 0; slot_flags bit2 & bin∈{1,5} → main; slot_flags bit4 & bin==3 → main; `has_o && bin∈{2,4}` → main; then if `(slot_bit & 0x41)==0` (**slots 1..5**, not "all except slot 1") → kind 8 immediately (`0x1423d01f3 mov al,8`), no length checks; for **slots 0 and 6** (`slot_bit & 0x41 != 0`) kind 8 only if `NOT(v38 OR v11 OR r10 OR loaded)` (tests at `0x1423d01db..f1`). Also confirmed: kind 7 requires `slot == 0` (`0x1423d041c`), kind 2 needs `has_o` (absent in all shipped street tilesets), fallback kind 9 for slots 0/6 else 0; head early-out `(N.d8 & 0x42) != 0 → kind 0` (`0x1423cfe22..40`).
+- **Job 201 F4 — one WRONG + one correction withdrawn, 2026-12-30.** (a) Kind 8 does **not** build "corner_45/90/…/360 and transition pieces from angle bins": `0x1423d49f0` resolves only **suffix 0 `_straight`** (length-fit via `0x1423d6690`; `0x1423d527e`, `0x1423d52bb`) along the chord `P1→P2`, plus suffix 23 `_transition` at the midpoint (`0x1423d567f`); corner_45..315 pieces belong to **kind 9** fan (`0x1423d2ad0`, partly protected) and the slot-flags&8/kind-9 fills. The node+0xe0 record is a 40-B spline/curve record (not a corner cfg). (b) **Parent raw check today: 218B's claim "index 4 is 0.5, not 1.5" is WRONG** — raw bytes at `0x145586c20` today are `00 00 00 3f` (0.5 index 0), zeros 1..3, `00 00 c0 3f` (1.5 index 4), `00 00 00 3f` (0.5 index 5), 0.5 index 6, 0 index 7; rows `0x145586c50/c60/c70` give index 14=0.5, 15=1.5, 16=1.5, 17..22=0.5, 23..27=0. So Job 201's table was right: index 4 = **1.5**; only index 4 is 1.5 besides 15/16. Confirmed: kind→suffix bytes `1b 11 12 13 14 15 0a 00` at **`0x1423d5fd1`**/`0x1423d5fd8` (218B cited 0x1423d5fc6, a typo; verified via `code 0x1423d5f50`: `mov dword [rbp+67h],1312111Bh` at 0x1423d5fd1, `mov dword [rbp+6Bh],0A1514h` at 0x1423d5fd8); kind 10 writer not below boundary; the 9-name enum `0x140343490` is not `node+0xd1`.
+- **Job 201 F8 / table `0x142488ee0` — partly WRONG, 2026-12-30.** "+0x2c0 != 0 already loaded return" is wrong: `+0x2c0` is a **mode byte** read at `0x142488f99`: if nonzero the allowed mask becomes `0x80` (only suffix 0 plus special 10/23 for any slot) and the emitter's shortcut at `0x1423d3cd8` fires (kind≠6 → one suffix-10 piece per edge, 0.5/0.5/0). The **loaded** flag is `entry+0x2cc`, set to 1 at end (`0x14248977f 41 c6 86 cc 02 00 00 01`) and tested by `0x142488460` at `0x1424889a4` before calling the loader. Everything else in F8 confirmed: `"{folder}/*.cfg"` at `0x145589530`, 26 suffix array `0x1472ede30` init `0x140344590`, mask `0x145588520`, `stoi` ×0.1 for suffix<4, suffix 3 mask 0.
+- **Job 201 shipped checks — confirmed with additions 2026-12-30.** 87 MeshGraphStyle, 92 TileSetCfgFolder, 26 WedgeConfig, 66 Street elements; 40 cfgs `street_02/tileset`, no `street_o.cfg`; quay_street_01 34 cfgs incl. `street_10_straight_ext.cfg` (ignored by suffix match). Addition: 26 Street-named blocks carry MeshGraphStyle (not 22; `about` classifies 22 under Street because 4 inherit template via parent; the 26 split 11 roads, 6 quay streets, 9 bridges), and `street_07_half_straight_outer.cfg` has two `<FileName>` entries; bridge tilesets have only straight + corner_360 + transition cfgs; `street_corner_360.cfg` names an `.fbx`; `street_1x1.cfg` names `street_x.rdm`; `_transition*.cfg` have no model.
+- **Job 201 viewer line — confirmed and added 2026-12-30.** `rust/app/src/desk/` has 0 `street` hits; `rust/files/src/elements_117.rs:47-60` reads only `MeshGraphStyle/AdditionalConfigs` (gates); add `rust/files/src/build_menu.rs:151` reads `MeshGraphStyle/PerSkinConfig/FilePath1x1Preview` (preview look); `layouts.rs:79,268` (`IsDiagonal`), `modules.rs:52,192` (`Polygon/PathDiagonal`) are field-only, not streets; `quay_1800.rs` is 1800-only.
+- **Job 169 card — confirmed what still holds, superseded parts marked.** Its "Which piece lies where is NOT decoded here" is superseded by job 201 + this answer; its "no `_diagonal.cfg` string in exe despite diagonal `.rdm` files" is **confirmed 2026-12-30** (diagonal streets reuse ordinary suffixes turned by heading; only door wedges have diagonal cfg names). Its "slantwise via mesh-graph heading + corner pieces (`_o`, corner_45.., kind 8)" is **partly WRONG**: `_o` is absent from all shipped street tilesets; kind 8 emits suffix-0 straights along the chord, not corner pieces; corner_45..315 live in kind 9 fan (protected helper) and the slot-flags&8 fill.
+- **Job 207 card — no street-piece claims to correct 2026-12-30.** Its UNKNOWN "street/neighbour updates" (demolish/move) stays UNKNOWN; nothing in this piece contradicts job 207's demolish/move addresses.
+
+#### Viewer gaps (what to build; today read-only state)
+
+- `rust/app/src/desk/` (build mode W34) has **no 117 street tool, no mesh-graph nodes/edges, no street tileset loader, no piece placement**. `plot.rs` lays only buildings/fields; `rust/files/src/quay_1800.rs` is 1800-only and must not be used as a 117 rule.
+- `rust/files/src/` reads only two parts of `MeshGraphStyle`: `AdditionalConfigs` gates (`elements_117.rs:47-60`) and `PerSkinConfig/FilePath1x1Preview` (`build_menu.rs:151`). Missing: `MeshGraphStyle/PerSkinConfig/TileSetCfgFolder` parse into tileset entries; `0x142488ee0`-equivalent folder loader (`*.cfg` suffix match, 2-digit length parse, sort); `Street/PerSkinConfig/WedgeConfig` path reader.
+- Needed for street cursors/painting: node/edge representation (packed cell → node XZ via F6; edge heading/tileset index), kind + edge + suffix emitter (F3–F5), `0x1423d5b90` yaw/quat, `0x142486e10` cfg selection, and the `0x1423d49f0` kind-8 chord fill. Model files are the cfg's `<FileName>` (`.rdm`/`.fbx`), spawn through the existing model/visual loader (`0x1425f4300` equivalent).
+- Diagonal support requires: heading parity/diagonal step (F2), √2 length quantization (F4 kind 8, `0x1423d5830`), kind 8 chord fill, and the 4 diagonal wedge decals (`street_wedges_single_diagonal[_flipped].cfg`).
+- Global gates to expose/read at run time (not hard-code): `[q[0x14746f5f0]+0x30]` bits 0 (kind 8), 5 (0x20 kind 9 fillers), 6 (0x40 kind 9 emit), 15 (0x8000 predicates); node flags `N+0xd8` bits 1,2,4,6,8,9,10,11,12; edge/index bytes; slot table `0x145586ba0`. Their runtime defaults are UNKNOWN (next section).
+
+#### UNKNOWN (not read / not resolvable below `0x1478ed000`)
+
+- Everything at or above `0x1478ed000` was **never read** and is UNKNOWN: file listing `0x1482ef4b0`, `std::stoi` `0x155c5e190`, kind-8 bin scale `0x14a7e0af0`, kind-9 request helper `0x14a7e72f0`, predicate target `0x14a7e35b0`, spline submit `0x14af3a5c0`, visual node/edge creation from stream `0x14aa6f610`/`0x14aa727d0`, Street block getter `0x14c54cd10`, surface/corner geometry shown by `0x14af3a5c0`.
+- Who writes node fields `+0xd0` (slot), `+0xc4` (tileset index), `+0xc8` (store), `+0xd8` (flags), edge `+0xb0`/`+0xb8`, and entry `+0x2c0`; meaning of slot 0..6 and which slot Street assets use at run time (slot 0 inferred from kind-7 slot==0 and scale 1.0); mapping of active skin GUID → tile-set index (PerSkinConfig item index).
+- Default value/owner of global `[q[0x14746f5f0]+0x30]` flags bits 0/5/6/15 and of node flag bits (`+0xd8`), and of `N+0xd4/+0xdc`.
+- Full kind-9 per-case request table (depends on protected `0x14a7e72f0`); full `0x1423d49f0` e0 spline-record `0x40000` base condition and its visual consumer; complete `0x1423d4700` extra filler semantics; `0x1423d2110` bend factor exact formula (only partly read: returns 1 outside kind8/slot-flag-bit0, 0..1 in between); kind-10 writer; `_building_connector` emitter (suffix 25 has no below-boundary caller found; only loader/suffix table).
+- No runtime run, no viewer picture; all statements are static from today's exe and shipped files.
+---
+
+## Job 220 — Anno 117: what the props, ground decals, cloths, lights and particles of a building do while it is taken away (2026-12-30; installed `Anno117.exe` build 390 below `0x1478ed000`, raw `about`/`short`/`code`/`bytes`/`callers`/`refs`/`slots`/`text` + shipped data; subagents 220A props/decals exe, 220B cloth/lights/particles exe, 220C shipped data/shaders/viewer; parent own timing/order vs MODEL 3000 ms and raw cross-check; nothing at or above `0x1478ed000` read; no game or viewer frame run)
+
+
+**Read again by `checks`, 2026-12-30, in today's `Anno117.exe`: it holds** (220A and 220B; the shipped data of 220C and the parts named UNKNOWN there were not read again).
+
+- confirmed 2026-12-30: the record of the building goes with the same state, delay and length to every file mounted in it (`0x1424d2030` calls itself), so a prop's model sinks, tilts and fades by the formula of the building's own models (job 213), each about its own place. No text `PROPCONTAINER` in the exe: props do not fall over as in Anno 1800.
+- confirmed 2026-12-30: while the record runs, every part is still called (`0x1424d31ab` writes the mask 0); once `start + length` lies behind, the mask is 0xFF for state 5 (`0x1424d3186`) and 0xDF for state 6 (`0x1424d3190`), and what is no file is left out from then on.
+- confirmed 2026-12-30: cloth (`0x14231c88b`), light (`0x14232f9a2`), particles (`0x1424c5572`) and ground decals (`0x14232a14c`, not in state 6) hand the record to `0x1424d2b50`, which goes on to `0x14ab99120`, protected code nobody reads. **How they fade is UNKNOWN.** Our program may keep them as they are and end them with the building; it must not say that this is the game's way.
+- confirmed 2026-12-30: one `collapse_smoke.cfg` for the whole building, for the states 5 and 6 only (in `0x1424d2030`), not one for each prop.
+### Job 220A — Anno 117: props and ground decals while a building is taken away (exe side below `0x1478ed000`)
+
+**Scope of this piece:** only the Anno 117 exe side (installed `Anno117.exe`, build 390) for **props** and **ground decals**, plus the state-list / state-5 dispatch that serves them; cloth, lights and particles are 220B; shipped data/shaders are 220C; timing/cross-check is the parent. All reads are below `0x1478ed000`; `0x14ab99120` and every other address at/above the boundary is marked UNKNOWN and its body was not used. 117 only; no Anno 1800 value was carried over. Static reads only (no game frame, no Binary Ninja).
+
+#### 1. Short answer (what the user sees, in engine terms)
+
+- **No 1800-style effect list exists in 117 below the boundary.** In 117 the deconstruction starts a **timed visual-state record (type-0)** on the object's scene node (`0x1424d2030`, via the protected spawner `0x14a27b610`), and the per-frame node tick `0x1424ca3e0` marks the 72-byte draw record (`record+0x44` bit 31) and hands it to every child part's slot `+0x40` handler. Each part kind's handler asks the node's state list (`[node+8]+0x30`) for the active record and switches on its state byte `+0x18`. There is **no per-kind "effect list asked for type 5"** in 117: the dispatch is the visual-state record and its state **5** (proven by `0x1424d3110` / `0x1424ca3e0` / model `0x1424b4110`→`0x1424bb7b0` and decal `0x14232a090`).
+- **Props follow the MODEL rule; they do NOT fall over.** 117 has **no PROPCONTAINER / PROP scene-node class** (0 string `PROPCONTAINER` in the exe; 7 scene-node part kinds only: FILE 1, MODEL 2, CLOTH 3, PARTICLE 4, DECAL 5, LIGHT 6, COLLISION 7). The cfg reader `0x142320c40` parses `PropContainers` / `Props` and turns each prop (`ConfigType PROP` = immediate `0x504F5250`, `FileName` `.cfg`/`.prp`) into a **nested FILE config part** (`0x142559e30`, kind name `"FILE"` at `0x14544c0b0`) with an optional `ORIENTATION_TRANSFORM` child (`0x145569bf8`) for its local transform. The visual-state record is recursively copied by `0x1424d2030` into every FILE child's nested root (`q[file+0x30]`, `arg8=1`, same state/delay/duration), so the prop's inner **MODEL** parts run the ordinary MODEL handler `0x1424b4110` → `0x1424bb7b0` and receive the **same state-5 collapse formula F5 as the building model** (sink `-0.1·u - 3t³`, max tilt ≈ 2.25° per axis, alpha fade in the last 30 %; `IgnoreRuinState` skips it). They start at the same `clock + delay` and run over the same `D` (default 3000 ms; half `D` with state 3 fade for ForbidCollapseEffect / health / blueprint). A barrel is **not** toppled by a 90° fall-over; it sinks/tilts/fades like the house model. 1800's separate prop fade/fall-over code (`0x141cbcc50` / `0x141cbbcf0`) is **NOT PRESENT** in 117 below the boundary.
+- **Ground decals do get the state-5 dispatch, but their formula is protected/UNKNOWN.** A building/nested-cfg decal is a **DECAL scene node** (vtable `0x14556CD68`, slot `+0x40` `0x142328730` → `0x14232a090`). Its handler steps the state list when `record+0x44 < 0`; if a type-0 record exists and the state is **not 6** (so state 5 and state 3 included), it calls the shared thunk **`0x1424d2b50` → `0x14ab99120`** (at/above `0x1478ed000`, body UNKNOWN) with `(owner node, 72-byte draw record, arg3=0, farg4=2.0f)` every frame; if state == 6 it skips that call. It always sets redraw bit `0x40` on the type-9 root. No readable decal fade/alpha/sqrt/fall formula exists below the boundary; the only readable part is the call and its arguments. After `start + len` has passed (`start+len < clock`, state 5 mask `0xFF`), `0x1424ca3e0` skips all non-FILE child parts (including DECAL), so the decal stops being drawn with that record from then on (same 3000 ms + delay as the model). State 6 would leave kind 5 (DECAL) out of its skip mask `0xDF` (only DIAG difference; demolish starts state 5 or 3, not 6).
+- **Order against the MODEL's 3000 ms:** one record (`start = clock + trunc(30·d)` ms, `len = D` default 3000 ms) is attached once to the root and recursively to every FILE child's nested root with the same start/delay/length. The main model, prop models and the decal handler therefore see **the same `t = clamp((clock − start)/len,0,1)` in the same frame** (`0x1424ca3e0` walks parts once per frame); the skip mask turns 0xFF for state 5 only after `start+len < clock`, never expires (budget `0x80000000`), so all non-FILE parts stay skipped until the node is freed.
+
+#### 2. The state-5 dispatch in 117 (the replacement for 1800's "effect list asked for type 5")
+
+1. **Start (from the demolish path, F4 confirmed today):** `0x14337fdb0` bit 14 → `0x143759c40` (distance `d` tiles) → `0x14375fa70(mesh,0)` → `0x143760880(mesh, D, 1)`. At `0x143760cc8` `vmulss xmm0,xmm0,[0x1463243f0]` (`f[mesh+0x48]·30`, constant 30 at `0x1463243f0`) = delay ms; branch rules give `sil=1` normal → state **5** (collapse), or `sil=0` (ForbidCollapseEffect `Mesh+0x54` != 0, health `0x14372edd0`, or StateBits bit 5 blueprint) → state **3** (fade), `len = D` or `D/2`; state bytes computed as `sil*2+3` at `0x143760d35` (`40 0f b6 de; 02 db; 80 c3 03`). Call to protected spawner `0x14a27b610(world, time, objectId, state, &identity, len, delay, −1)` at `0x143760dc1` (`e8 ...` thunk `0x1422d43a0`).
+2. **Record creation `0x1424d2030`:** `start = i[clock+0x320] + arg3(delay)` (`0x1424d20b9 41 03 c0`; `0x1424d20bc 89 85 b8 00 00 00`); checks/frees an old record; allocates a type-0 record, sets `b[rec+0x18] = arg2(state)` (`0x1424d21e4 44 88 67 18`), `i[rec+0x1c] = start` (`0x1424d21e8/ee`), `i[rec+0x2c] = arg5(len)` (0x1424d220e), `i[rec+0x30] = arg6` (0x1424d2218), inserts into `node+0x30` list (0x1424d2223..0x1424d2230), sets redraw bit `0x40` on the type-9 root (`0x1424d2259`). **Recursion over FILE children** at `0x1424d226e..0x1424d22be`: for each child pointer in `q[node+0x18]..i[node+0x20]`, if `child.vt1() == 1` (FILE) and `q[child+0x30] != 0`, call `0x1424d2030(q[child+0x30], state, delay, transform, len, arg6, arg7, 1)` (`0x1424d22be e8 6d fd ff ff`) — same state/delay/length, `arg8=1` suppresses a second dust spawn. This is how prop cfg roots (FILE parts) get the same record.
+3. **Per-frame tick `0x1424d3110`** (called only from `0x1424ca3e0` at `0x1424ca4ca e8 41 8c 00 00`): finds the type-0 record (`i[rec+0x10] == 0`), sets **`i[record+0x44] |= 0x80000000`** (`0x1424d3147 41 09 68 44`) so every part handler sees `record+0x44 < 0`, and computes a **skip mask word** `w[arg4]`: state 5 → `255` (`0x1424d3186 66 41 c7 01 ff 00`), state 6 → `223` (`0x1424d3190 66 41 c7 01 df 00`), states 1/3/9/10 → `255`, others 0; then if `start+len < clock` (strict `jb` at `0x1424d31a9 72 04`) it **skips** the zeroing, so the mask stays 255/223 **only after the duration is over**; while `start+len >= clock` (waiting or running) `0x1424d31ab 66 45 89 39` writes 0. For state 5 the expiry budget `v1 = 0x80000000 − len − start` (`0x1424d3159 2b eb sub ebp,ebx` with `ebp=0x80000000` at `0x1424d313f`, `0x1424d3160 41 2b eb sub ebp,r11d`) makes `v1+len+start = 0x80000000`, so the record is never timer-freed (`0x1424d31b7 jae 0x1424d329e`).
+4. **Per-object propagation `0x1424ca3e0`** (called from `0x1424adcf0` at `0x1424adf88`): copies the object's 72-byte draw record, calls `0x1424d3110` if the node has a state list (`0x1424ca4ca`), reads the returned mask into `r12w` (`0x1424ca4cf 44 0f b7 a4 24 d0 00 00 00`), then:
+   - for each non-FILE child kind (kind != 1, != 8), tests the mask bit of the child kind at `0x1424ca5da` (`41 0f b7 c4; 0f 95 c2; 0f a3 c8; 72 70`): **bit set → skips calling that child's slot `+0x40`**; bit clear → copies the 72-byte record (with `+0x44` sign bit set) and calls `q[child.vtable+0x40]` (`0x1424ca653 ff 50 40`). So during state 5 (mask 0) MODEL / CLOTH / PARTICLE / DECAL / LIGHT are all called every frame; after 3000 ms (mask 0xFF) all are skipped, kind 5 (DECAL) included (state 6 mask 0xDF spares kind 5).
+   - for FILE children (kind 1) in a second loop (`0x1424ca670..0x1424ca6eb`), calls their slot `+0x40` (`0x1424ca6eb ff 50 40`); the FILE handler `0x14232c850` (slot `+0x40`, vtable `0x14556bfb0`/FILE) requires `q[file+0x30] != 0` (`0x14232c86c`) and calls the nested file root's slot `+0x40` (`0x14232ca0e ff 50 40`), carrying the record into prop/nested cfgs. The nested root has its own state list filled by the `0x1424d2030` recursion.
+5. **Part handlers and state 5:**
+   - **MODEL** (vtable `0x145591018`, slot `+0x40` `0x1424b45f0`, 236 B): copies the record and calls `0x1424b4110` (`0x1424b462b`). `0x1424b4110`: if `i[record+0x44] >= 0` → no running state (`0x1424b439c/43a0 7d 5c`); else walks `[node+8]+0x30` for the record with `i[rec+0x10]==0` (`0x1424b43a2..43be`), calls `0x1424bb7b0(node, rec, record, &colour, &sink)` at `0x1424b43e6 e8 c5 73 00 00`; if none → `0x1424bbd80` no-state path. In `0x1424bb7b0`, `t4 = state−2`; states 5/6 (t4 3/4) enter `0x1424bb985`.
+   - **DECAL** (vtable `0x14556CD68`, slot `+0x40` `0x142328730`, called at `0x142328776 e8 15 19 00 00` → `0x14232a090`): if `i[record+0x44] < 0` (`0x14232a106 39 6b 44 7d 77`), walks `[owner]+0x30` for the type-0 record (`0x14232a10b..133`), then `cmp byte [rec+0x18],6` (`0x14232a135 80 78 18 06; 74 16`): state **!= 6** (state 5 and 3) → `vmovss xmm3,[0x146324018]` = **2.0f** (`0x14232a13b`), `xor r8d,r8d` (arg3=0), `rcx=owner`, `rdx=record`, call thunk `0x1424d2b50` at `0x14232a14c e8 ff 89 1a 00`; state **== 6** → jump over the call; in both cases walk to the type-9 ancestor and set `i[ancestor+0x118] |= 0x40` (`0x14232a16e`). If no record/`record+0x44 >= 0`, goes to `0x14232a182`.
+   - **CLOTH / LIGHT / PARTICLE** also call the same thunk `0x1424d2b50` (call sites `0x14231c88b`, `0x14232f9a2`, `0x1424c5572`); details are 220B. The thunk is `e9 cb 65 6c 08` at `0x1424d2b50` → `0x14ab99120` (**at/above `0x1478ed000`, body UNKNOWN**).
+   - **FILE** `0x14232c850` has no state arithmetic; it only forwards the record to the nested root (`0x14232ca0e`).
+6. **No other prop/decal type-5 handler below boundary:** the only readable functions that read the state record's `+0x18` byte are `0x1424bb7b0` (MODEL, switch states 2..10), `0x14232a090` (DECAL, only checks `== 6`, otherwise thunk), `0x1424d3110` (state tick writes mask/alpha/transform), and the 220B handlers. `both about DeconstructionEffect` in 117: **not in settings, in no text file, exe has no `DeconstructionEffect`**; `117 text "PROPCONTAINER"` = 0 hits; the 7 part kinds are proven by getters (`0x1404c2a80 b8 02 00 00 00 c3` returns 2 MODEL; `0x1404c3c60 b8 05 00 00 00 c3` returns 5 DECAL) and by the config-kind name table `0x146bdafe0` / `0x14255b5e0`.
+
+#### 3. Formulas written whole (units, sources, order, range)
+
+**F5-PROP / F5-MODEL — state 5 (and 6) collapse of any MODEL part, including a model inside a prop's nested cfg (`0x1424bb7b0`, PROVEN; constants from today's `short`/`code`):**
+Inputs: node `N` (MODEL scene node), state record `R` (`b[R+0x18] = state`, `i[R+0x1c] = start` ms, `i[R+0x2c] = len` ms), 72-byte draw record `D` (colour `i[D+0x2c]` ARGB, coordinates at `f[D+0]`, `f[D+4]`, `f[D+8]`, quaternion `f[D+0xc..0x18]`), clock `C = i[[0x14746f0c8]+0x320]` ms.
+1. `t = clamp((C − start) / len, 0, 1)` (unitless; `0x1424bb82f`: `(C−start)` int subtract, divide by `len` as float; clamps to 0/1; range [0,1]). State 5 or 6 = case `state−2 ∈ {3,4}` at `0x1424bb853/856` → jumps to `0x1424bb985`.
+2. If `(b[cfg+0x192] & 2) != 0` (`IgnoreRuinState`; `0x1424bb985 48 8b 43 10; 0x1424bb989 f6 80 92 01 00 00 02; 0x1424bb990 0f 85 ...`) → **skip all of steps 3–7**, model stays normal kind 21.
+3. Else set `i[N+0x50] = (i[N+0x50] & 0xffbfffff) | 0x200000` (`0x1424bb7e9`, `0x1424bba07`); **kind** `b[N+0x6c] = 11 + ((i[N+0x88] & 0x7f00) != 0)` (11 = GhostCollapse, 12 = outlined; `0x1424bba05 04 0b` + `0x1424bba0b 88 43 6c`); `b[R+0x28] = 0xFF` (`0x1424bba18 41 c6 40 28 ff`).
+4. **Sink (Y):** `u = (clamp(t / 0.05, 0, 1))²` (`powf` `0x1451db860`, call `0x1424bba1d`; 0.05 at `0x14632388c`); `sink = −0.1·u − 3·t³` (`0x1424bba22` ×0.1 at `0x1463238f4`; `0x1424bba3e..48` t²·t ×3 at `0x14632417c`; `0x1424bba50 vsubss`); add to `f[D+4]` (`0x1424bba5d vmovss [rdi+4],xmm0`) and accumulate in `arg5` (`0x1424bba59`). Units: same as Y position/game unit; range 0 (t=0) → **−3.1** (t=1; `−0.1−3`). This is applied for every MODEL part independently, so a prop model sinks with the same `t` around its own origin.
+5. **Tilt (X/Z):** `hx = |f[D+0]|·0.5`, `hz = |f[D+8]|·0.5` (`0x1424bba62..80` with 0.5 at `0x146323af0`); `ax = 2·frac(hx) − 1`, `az = 2·frac(hz) − 1` (`frac(x)=x−floor(x)` via `vroundss ...,1` at `0x1424bba91/97`, `0x1424bbaa5..ad`); `n = sqrt(ax²+az²)` (`0x1424bbab5..ad0`, `sqrtf` `0x1451e58c8` at `0x1424bbad2`); `(u1,u2) = n > 0 ? (az/n, ax/n) : (0,0)` (`0x1424bbade..bbaf1`, note code names `xmm9=az, xmm6=ax`, ratio `xmm1=ax/n`, `xmm9=az/n`); `k = clamp((t−0.1)/0.9, 0, 1)` (`0x1424bbaf6` region; 0.1 at `0x1463238f4`, 0.9 at `0x146323c28`); `θx = (u1)·k·(π/2)·0.05·0.5`, `θz = (u2)·k·(π/2)·0.05·0.5` (`0x1424bbaf6..bbb08` and `0x1424bbb23..bbb35`; π/2 at `0x146323e10`, 0.05 at `0x14632388c`, 0.5 at `0x146323af0`); range each `|θ| ≤ 0.05·(π/2)·0.5 = 0.0392699 rad ≈ 2.25°`; quaternion from sin/cos `0x14076e070`/`0x14076e2d0` (`0x1424bbb11..bbb69`) multiplied into `D+0xc..0x18` (`0x1424bbbf6..0x1424bbc66`).
+6. **Alpha (colour):** `A = u8(i[D+0x2c] >> 24)` (0..255); `fade = 1 − clamp((t − 0.7)/0.3, 0, 1)` (0.7 at `0x146323b98`, 0.3 at `0x1463239f8`, 255 at `0x146324540`); `A' = int(fade · (A/255) · 255)` (truncation, code at `0x1424bbcf4..bbcfc`); write `i[D+0x2c] = (A'<<24) | (old & 0xffffff)` (`0x1424bbcfe 89 06`) and `f[arg5]`/colour for the caller. Range: A at t ≤ 0.7, 0 at t ≥ 1.
+7. Order inside `0x1424bb7b0`: state 5/6 branch → IgnoreRuinState test → kind/flags → sink → half-extents/tilt quaternion → alpha; called once per MODEL part per frame while the state record is active and its kind is not skipped.
+
+**F-PROP-CFG (how a prop gets this formula; PROVEN parse, INFERRED parent-pointer link):**
+- `0x142320c40` reads `"PropContainers"@0x14556a018` (string compare `0x142320cac`), iterates config children, reads `ConfigType` (`0x14556a028`), `"Props"@0x14556c7e8`, each prop's `"FileName"@0x14543f820` (0x14232151b) with suffix test `".cfg"@0x1454c59d8` / `".prp"@0x145569fc8` (0x142321547/560).
+- It requires the prop ConfigType dword == `0x504F5250` (`0x1423214ee 81 38 50 52 4f 50`, ASCII "PROP", short shows `0x504f5250` at 0x1423214f4), loads the cfg config, reads `Position/Rotation/Scale`, copies name string `q[0x146bdafe8]` = pointer to `"FILE"@0x14544c0b0` (`0x146bdafe0` name table; `0x14232183e..844 copy`), resolves its kind index with `0x14255b5e0` (`0x14232184e call`), and creates the part with `0x142559e30(partMgr, kindIndex=1, cfg)` (`0x14232185f e8 cc 85 23 00`; `0x142559e30` switch `cmp edx,0x1a` at `0x142559e4f`). If the prop transform is not identity (`0x1423218c4..997`), it creates a second part of the name at `q[0x146bdb080]` = `"ORIENTATION_TRANSFORM"@0x145569bf8` with `0x14255b5e0`/`0x142559e30` (`0x1423219d8`/`0x1423219e9`) and stores the transform into its fields `+0x20..+0x3c` (`0x142321a4c..a63`); it adds the FILE part into the file's part vector (`0x142321a68..a78`). `0x1423209f0` calls the 8 name readers (`0x1423220c0`, names table `0x146bdaec8`) and then `0x142320c40` (`0x142320a4e`).
+- At run time, the visual-state record recursion of `0x1424d2030` (section 2, step 2) puts the same `{state, start, len}` on every FILE child root (`q[file+0x30] != 0`); the FILE slot `+0x40` `0x14232c850` forwards the record to that root (`0x14232ca0e ff 50 40`), and MODEL parts under the prop read the parent's list (`0x1424b43a2` `q[node+8]+0x30`) → F5-PROP. **INFERRED:** that the prop's inner MODEL's parent pointer `+8` is the nested root (layout consistent with `0x1424b4110`/`0x14232c850`; not traced through the cfg-to-node builder).
+
+**F-DECAL-STATE5 (caller side PROVEN; body UNKNOWN):**
+- For a DECAL node `N` (`0x14232a090`, called via slot `+0x40` `0x142328730` at `0x142328776`), with owner parent `P = q[N+8]` and 72-byte draw record `D`: if `i[D+0x44] < 0` (bit 31 set by `0x1424d3110`), find first record `R` in `P+0x30` with `i[R+0x10] == 0`. If `R != 0` and `b[R+0x18] != 6`: call `0x1424d2b50(P, D, 0, 2.0f)` (`rcx=P`, `rdx=D`, `r8d=0`, `xmm3=2.0f` from `0x146324018` at `0x14232a13b`; thunk `e9 cb 65 6c 08` at `0x1424d2b50` → `0x14ab99120`, above boundary, UNKNOWN). If `b[R+0x18] == 6`: no call. Then always (when `R != 0`) set `i[type9ancestor+0x118] |= 0x40`. State 5 is `!= 6`, so **every frame the decal is processed during the record's active span** the protected routine is called with the decal owner, draw record (colour at `D+0x2c`, flag at `D+0x44`), mode 0 and 2.0f. Its fade/dim formula lives in `0x14ab99120` (at/above `0x1478ed000`) → **UNKNOWN / not read**; no formula can be written from below the boundary. After `start+len < clock` the state-5 mask is `0xFF`, and `0x1424ca3e0` at `0x1424ca5da..5e4` (`bt r12w, kind; jb skip`) skips the DECAL (kind 5) along with every other non-FILE part, so it is no longer drawn with that record (record never expires for state 5).
+
+#### 4. Address / byte table (what code does in the engine · viewer today · what finds it again)
+
+| Address · bytes / key | What code does in the engine | Viewer today | Finds again |
+|---|---|---|---|
+| `0x143760880` (1563 B; `0x143760cc8 c5 fa 59 05 20 37 bc 02` = `vmulss 30` at `0x1463243f0`; `0x143760cd8..ce4` `shr edx,5; test dl,1` blueprint bit5; `0x143760d35 40 0f b6 de; 0x143760d39 02 db; 0x143760d3b 80 c3 03` = `sil*2+3`; `0x143760dc1 call 0x1422d43a0`) | CPropertyMesh deconstruction/move starter: `delay = trunc(f[mesh+0x48]·30)` ms; normal → state 5 with `D`; ForbidCollapseEffect `+0x54`/health `0x14372edd0`/blueprint bit5 → state 3 with `D/2`; spawns via protected `0x14a27b610` | not used (`rust/files/src/collapse.rs`, `rust/app/src/picture/taken_away.rs` absent; no reader) | constant 30 address `0x1463243f0`; `80 c3 03`; call thunk `0x1422d43a0` |
+| `0x1424d2030` (2584 B; `0x1424d20b9 41 03 c0`; `0x1424d20bc 89 85 b8 00 00 00`; `0x1424d21e4 44 88 67 18`; `0x1424d21ee 89 47 1c`; `0x1424d22be e8 6d fd ff ff`; `0x1424d226e..22ca` loop) | Timed visual-state record receiver: `start = clock+0x320 + delay`; stores state `+0x18`, start `+0x1c`, len `+0x2c`; appends to `node+0x30`; recurses into every FILE child `q[child+0x30]` (`vt1==1`, non-null) with same state/delay/len and `arg8=1` (no second dust) | not used (no reader; target files absent) | bytes `89 85 b8 00 00 00`, `44 88 67 18`, call `e8 6d fd ff ff`; state byte `+0x18` |
+| `0x1424d3110` (1028 B; `0x1424d3147 41 09 68 44`; `0x1424d3186 66 41 c7 01 ff 00`; `0x1424d3190 66 41 c7 01 df 00`; `0x1424d31a9 72 04`; `0x1424d31ab 66 45 89 39`; `0x1424d31f5 call 0x14adb0580`) | Per-frame state-record tick: marks `record+0x44` bit31 (`|0x80000000`), computes skip-mask word (state 5→255, state 6→223, states 1/3/9→255), zeroes it while `start+len >= clock`, keeps it after `start+len < clock`; state 5/6 never timer-freed (`v1=0x80000000−len−start`); states 2..6 copy draw transform into record; unlinks/frees expired records via protected `0x14adb0580` | not used (target files absent) | bytes `41 09 68 44`, `ff 00`/`df 00`, `72 04`, `66 45 89 39` |
+| `0x1424ca3e0` (per-object update; `0x1424ca4ca e8 41 8c 00 00`; `0x1424ca4cf 44 0f b7 a4 24 d0 00 00 00`; `0x1424ca5da 41 0f b7 c4; 0f 95 c2; 0f a3 c8; 72 70`; `0x1424ca653 ff 50 40`; `0x1424ca6eb ff 50 40`) | Per-frame draw-record propagation: finds type-0 record in `node+0x30`, calls `0x1424d3110`, gets skip mask; tests mask bit of each non-FILE child kind and skips child slot `+0x40` when set; passes 72-byte record copy (with `+0x44` bit31) to child slot `+0x40`; FILE children handled in second loop | not used (target files absent) | call `e8 41 8c 00 00`; mask test `0f a3 c8 72`; `ff 50 40` calls |
+| `0x1424b45f0` (236 B; `0x1424b462b call 0x1424b4110`) / `0x1424b4110` (1247 B; `0x1424b439c 44 39 75 44; 0x1424b43a0 7d 5c`; `0x1424b43a2 48 8b 43 08; 48 83 c0 30; 48 8b 30`; `0x1424b43e6 e8 c5 73 00 00`) | MODEL scene-node slot `+0x40` (vtable `0x145591018` slot 8): copies record, checks visibility/colour, if `record+0x44 < 0` finds type-0 record in parent `[node+8]+0x30` and calls `0x1424bb7b0`; otherwise no-state path `0x1424bbd80` | not used (target files absent) | vtable `0x145591018+0x40`; call `e8 c5 73 00 00` at `0x1424b43e6`; `cmp dword [rbp+44h],r14d` bytes `44 39 75 44` |
+| `0x1424bb7b0` (1480 B; `0x1424bb853 83 f8 08; 0x1424bb856 0f 87 ...` state switch; `0x1424bb985 48 8b 43 10; 0x1424bb989 f6 80 92 01 00 00 02; 0x1424bb990 0f 85 ...`; `0x1424bba05 04 0b; 0x1424bba0b 88 43 6c`; `0x1424bba1d call 0x1451db860`; `0x1424bba22` … `0x1424bba5d c5 fa 11 47 04`; `0x1424bbb11 call 0x14076e070`; `0x1424bbcf4..bbcfc`; `0x1424bbcfe 89 06`) | MODEL running-state reader: state 5/6 collapse kind 11/12; `IgnoreRuinState` cfg+0x192 bit1 skips; sink `−0.1·pow²(clamp(t/0.05))−3t³`, half-extent tilt `≤0.03927 rad` per axis from quaternion, alpha `1−clamp((t−0.7)/0.3)`; state 3 fade, state 2/7/10 other kinds | not used (no reader; target files absent) | state switch `0x1424bb854`; test `f6 80 92 01 00 00 02`; kind store `88 43 6c`; constants `0x14632388c`, `0x1463238f4`, `0x1463239f8`, `0x146323af0`, `0x146323b98`, `0x146323c28`, `0x146323e10`, `0x146324018`, `0x14632417c`, `0x146324540` |
+| `0x14232c850` (485 B; `0x14232c86c 0f 84 b7 01 00 00`; `0x14232ca0e ff 50 40`) | FILE scene-node slot `+0x40`: forwards the copied 72-byte record to the nested file root `q[file+0x30]` (`q[arg1+0x30].vt8`), so prop/nested cfg parts receive the record; returns if `+0x30` null | not used (target files absent) | call `ff 50 40` at `0x14232ca0e`; test `q[arg1+0x30]==0` at `0x14232c86c` |
+| `0x142328730` (224 B; `0x142328776 e8 15 19 00 00`) / `0x14232a090` (1121 B; `0x14232a106 39 6b 44 7d 77`; `0x14232a135 80 78 18 06 74 16`; `0x14232a13b c5 fa 10 1d d5 9e ff 03`; `0x14232a14c e8 ff 89 1a 00`; `0x14232a16e 83 8e 18 01 00 00 40`) | DECAL scene-node slot `+0x40` (vtable `0x14556CD68` slot 8) → decal record/colour/state-5 handler: if record+0x44<0 finds type-0 record; state `!=6` calls protected thunk `0x1424d2b50(owner, record, 0, 2.0f)`; state `==6` skips call; sets redraw bit 0x40 on type-9 ancestor; otherwise reads colour/transform into decal draw data (`+0x14` etc.) | not used (no reader; target files absent) | vtable `0x14556CD68+0x40`; bytes `80 78 18 06 74 16`; constant load 2.0 at `0x146324018`; call `e8 ff 89 1a 00` |
+| `0x1424d2b50` (5 B; `e9 cb 65 6c 08`) → `0x14ab99120` (at/above `0x1478ed000`, UNKNOWN) | 5-byte jump thunk used by DECAL (arg3=0), CLOTH/LIGHT/PARTICLE (arg3=1): enters protected shared colour/fade routine with `(owner node, 72-byte draw record, mode, farg4=2.0f)`; body not read | not used (target files absent) | bytes `e9 cb 65 6c 08`; callers `0x14232a14c`, `0x14231c88b`, `0x14232f9a2`, `0x1424c5572` |
+| `0x142320c40` (4485 B; `0x142320cac "PropContainers"@0x14556a018`; `0x142321318 "Props"@0x14556c7e8`; `0x1423214ee 81 38 50 52 4f 50` = `cmp dword [rax],0x504F5250` "PROP"; `0x14232151b "FileName"@0x14543f820`; `0x142321547 ".cfg"`/`0x142321560 ".prp"`; `0x14232184e call 0x14255b5e0`; `0x14232185f e8 cc 85 23 00`; `0x1423219d8`/`0x1423219e9`; `0x142321a4c..a63`) | 117 PropContainers reader: reads each prop (`ConfigType PROP`, `FileName` `.cfg`/`.prp`, Position/Rotation/Scale), resolves config-kind name and creates nested **FILE** config part via `0x142559e30` (`0x14255b5e0` → kind 1 from name table), plus an `ORIENTATION_TRANSFORM` part when transform non-identity; adds to file part vector | not used (target files absent) | strings/immediate `0x504F5250`; calls `0x14255b5e0`/`0x142559e30`; name pointers `0x146bdafe8`→`"FILE"@0x14544c0b0`, `0x146bdb080`→`"ORIENTATION_TRANSFORM"@0x145569bf8` |
+| `0x14255b5e0` (154 B) / table `0x146bdafe0` (`[0]=0x145569d24 "ROOT"`, `[1]=0x14544c0b0 "FILE"`, `[8]=0x145569cd8 "SEQUENCE"`) | Maps a config-type name string to its kind index (`0..26`) by walking table `0x146bdafe0`; returns index (1 for "FILE") | not used (target files absent) | table `0x146bdafe0`; strings "ROOT"/"FILE"/"SEQUENCE" |
+| `0x142559e30` (2636 B; `0x142559e4f 83 fa 1a 0f 87 ...` switch arg2 0..26; `0x14255a7f4 q[v22+8]=arg3`) | Config-part factory by kind index: allocates/reuses part node of that kind, sets parent pointer `+8=arg3`; called with kind 1 ("FILE") for props and kind of "ORIENTATION_TRANSFORM" when needed | not used (target files absent) | `cmp edx,0x1a`; `q[v22+8]=arg3`; callers `0x14232185f`, `0x1423219e9` |
+| `0x1404c2a80` (`b8 02 00 00 00 c3`) / `0x1404c3c60` (`b8 05 00 00 00 c3`) | Scene-node slot 1 kind getters: MODEL returns 2, DECAL returns 5; the 7 kinds FILE 1 / MODEL 2 / CLOTH 3 / PARTICLE 4 / DECAL 5 / LIGHT 6 / COLLISION 7 exclude any PROP/PROPCONTAINER scene-node kind | not used | bytes `b8 02…c3` / `b8 05…c3`; vtable slot 1 |
+| **Protected ≥ `0x1478ed000` (not read, UNKNOWN)** `0x14ab99120` (shared decal/cloth/light/particle colour routine), `0x14a27b610` (state spawner body), `0x14adb0580` (record free), `0x1511c24c0` (destruct queue), `0x14e361a70` (renderer removal) | Bodies not read per boundary rule; called by the below-boundary code above | not used | call sites / thunk `0x1424d2b50`; addresses in job 213 |
+
+#### 5. Old-doc corrections from Job 213 (cards read again today; old files not edited)
+
+- **`0x143760880` (Job 213 F4): confirmed 2026-12-30.** `delay = trunc(f[mesh+0x48]·30)` (constant 30 `0x1463243f0`, `vmulss` at `0x143760cc8`), state `(arg3==0)?1:(sil*2+3)` → 5 (collapse) or 3 (fade); blueprint bit5 (`shr edx,5; test dl,1` at `0x143760cd8..ce4`), health `0x14372edd0` (call `0x143760cee`), `ForbidCollapseEffect Mesh+0x54` (`0x143760d17`), `len=D` or `D/2`; spawn via `0x1422d43a0` at `0x143760dc1`. No `ForbidCollapseEffect` in properties default; 117 one asset 151958 (shipped check job 213).
+- **`0x1424bb7b0` (Job 213 F5): confirmed 2026-12-30.** State 5/6 (`state−2` cases 3/4 at `0x1424bb854/856`), `IgnoreRuinState` test `cfg+0x192` bit1 at `0x1424bb985..990`, kind `11 + ((node+0x88 & 0x7f00)!=0)` at `0x1424bba05/0a0b`, sink `−0.1·pow²(clamp(t/0.05))−3t³` (`0x1424bba1d..5d`), tilt `clamp((t−0.1)/0.9)·(π/2)·0.05·0.5` per axis from half-extent fractions (`0x1424bba62..bbc66`), alpha `1−clamp((t−0.7)/0.3)` (`0x1424bbcfe`).
+- **`0x1424d2030` (Job 213 F7 recursion): confirmed 2026-12-30.** Recursion into FILE children `vt1==1` with `q[child+0x30] != 0` at `0x1424d226e..0x1424d22be`, same state/delay/len, `arg8=1` (skip second dust).
+- **`0x1424d3110` (Job 213 F6): original sentence is WRONG, 2026-12-30 (checks' mark holds).** The main-body text "if `start+len < c` write `w[arg4]=0`" is reversed: `0x1424d31a3 42 8d 04 1b` (`start+len`), `0x1424d31a7 3b c6` (`cmp eax,esi`), `0x1424d31a9 72 04` (`jb` skips the zeroing when `start+len < clock`), `0x1424d31ab 66 45 89 39` writes **0 while the record is waiting/running (`start+len >= clock`)**; state 5 writes 255 (`0x1424d3186`) and state 6 writes 223 (`0x1424d3190`) **after** `start+len < clock`, and the state 5/6 record never timer-expires (`v1 = 0x80000000−len−start`; `v1+len+start = 0x80000000`). The 20 000 ms for state 3 etc. hold.
+- **Job 213 statement "only MODEL is proven; nothing of other kinds":** no correction, this piece adds: props are nested FILE cfg parts (no separate prop class/handler in 117 below boundary; their MODEL parts use F5), and DECAL has handler `0x14232a090` whose state-5 colour/fade call goes into protected `0x14ab99120` (formula UNKNOWN); decal is skipped by the state-5 mask after 3000 ms.
+
+#### 6. UNKNOWN / NOT PRESENT / not read
+
+- **NOT PRESENT (117 below boundary):** 1800-style effect-list "type 5" enum / dispatcher; `DeconstructionEffect` string/field (117 exe: none; old 1800 leads not carried over); any PROPCONTAINER/PROP scene-node class or slot handler; any separate prop fade/fall-over formula (1800 `0x141cbcc50`/`0x141cbbcf0` behaviour); any readable ground-decal state-5 fade/fall formula (only the protected call is below boundary). Proof: 117 config/part system uses nested FILE config parts (`0x142320c40`, `0x142559e30`, name table `0x146bdafe0`, strings `"PropContainers"`, `"PROP"`, `"FILE"`, `"ORIENTATION_TRANSFORM"`); `117 text "PROPCONTAINER"` 0 hits; 7 part kinds only; `0x1424d3110`/`0x1424ca3e0`/`0x1424b4110`/`0x14232a090` are the only readable state-5/state-list consumers.
+- **UNKNOWN (protected ≥ `0x1478ed000`, body not read):** `0x14ab99120` shared colour/fade routine (decal/cloth/light/particle) — so the exact numeric decal fade formula, including what 2.0f and mode 0 mean and behavior before `start`, is UNKNOWN; `0x14a27b610` spawner body (which node it picks as root and whether it calls `0x1424d2030` once per object; receiver layout proven by `0x1424d2030`); `0x14adb0580` free; destruct queue `0x1511c24c0`; renderer removal `0x14e361a70` / node destruction timing; `0x14337fdb0` bit14 call chain to `0x143760880` only via readable wrappers (job 213).
+- **INFERRED:** prop inner MODEL's parent pointer `+8` is the FILE nested root; that `0x14a27b610` passes the root node whose children vector `+0x18/+0x20` includes FILE prop parts; state-5 skip mask removes the decal from draw (it stops slot `+0x40` calls) while node memory may remain until node removal (protected).
+- **Not read / other pieces:** cloth/light/particle handler details (220B); shipped cfg/XML/shaders/counts (220C); no game or viewer frame run; no Binary Ninja saved/paused; no file edited in repo/docs.
+
+**Ran 2026-12-30:** `117 both about` on `DeconstructionEffect`, `DeconstructionEffectDuration`, `ForbidCollapseEffect`, `Decal`, `Prop`, `PropContainer`, `EffectList`; `117 about`/`short`/`code`/`bytes`/`callers`/`refs`/`slots`/`floats`/`text` on `0x143760880`, `0x1424d2030`, `0x1424d3110`, `0x1424ca3e0`, `0x1424b45f0`, `0x1424b4110`, `0x1424bb7b0`, `0x14232c850`, `0x142328730`, `0x14232a090`, `0x1424d2b50`, `0x142320c40`, `0x14255b5e0`, `0x142559e30`, `0x1404c2a80`, `0x1404c3c60`, strings/tables `0x14556a018`, `0x14556c7e8`, `0x14543f820`, `0x1454c59d8`, `0x145569fc8`, `0x14544c0b0`, `0x145569bf8`, `0x146bdafe0`, `0x146bdafe8`, `0x146bdb080`; `Test-Path` on `rust/files/src/collapse.rs` and `rust/app/src/picture/taken_away.rs` (both absent). Scratch `job220a` working text files kept only there; no game data extracted.
+
+---
+
+### Job 220B — Anno 117: cloths, lights and particles while a building is taken away, and the shared visual-state (state 5) dispatch (2026-12-30, installed `Anno117.exe` build 390, below `0x1478ed000`; `about`/`short`/`code`/`bytes`/`callers`/`refs`/`slots`/`field`/`pattern`; static only)
+
+**Scope of this piece:** exe side for the three kinds **CLOTH (kind 3)**, **PARTICLE (kind 4)** and **LIGHT (kind 6)**, plus the common visual-state list / state-5 dispatch and any particle/dust/light/cloth disable or rebuild on demolish. Anno 117 only; no Anno 1800 value or rule is used. No code at or above `0x1478ed000` was read or is cited; addresses there are marked **protected / UNKNOWN**.
+**Viewer files named by Job 220:** `rust/files/src/collapse.rs` and `rust/app/src/picture/taken_away.rs` are **ABSENT** in the current repo (path test 2026-12-30). Nearest existing shows (read only by path/grep, not changed): `rust/effects/src/leaving/mod.rs` (own `HOLDS=0.15`, `GONE=0.65`, `Kind::Collapse`), `rust/app/src/dusty.rs` (`collapse_smoke.cfg` as its own burst/shows), `rust/app/src/desk/plot.rs:888` `takes()` removes laid/drawn at once.
+
+#### 1. Short answer
+
+- **The "effect list" in Anno 117 is a timed visual-state list** (`node+0x30`, doubly linked, one active record at most per container node). A record is 0x60 bytes: `b[+0x18]` state, `i[+0x1c]` start ms, `i[+0x2c]` duration ms, `d[+0x20..+0x28]` 12 bytes from the spawner, `i[+0x30]` extra (e.g. −1), `i[+0x10]` active marker (list readers take the first record with `i[+0x10]==0`), and cached transform fields `+0x34..+0x58` (written per frame by the tick for states 2..6). `0x1424d2030` creates a record (removing any previous active record first) and recurses into nested FILE children (arg8=1). State **5** is collapse (or **3** fade by the `0x143760880` rules).
+- **For CLOTH, LIGHT and PARTICLE, no below-boundary function asks the state list for type 5 (state 5) or computes a state-5 fade. NOT PRESENT below `0x1478ed000`.** Their per-frame callbacks only test the sign bit of the frame record's dword `+0x44` (bit 31). That bit is set by the shared tick `0x1424d3110` whenever the container node has an active state record (`i[+0x10]==0`). When it is set, each kind calls one shared thunk `0x1424d2b50` (`e9 cb 65 6c 08` = `jmp 0x14ab99120`, **≥ `0x1478ed000`, protected, body UNKNOWN**) with `(parent node, frame record, r8b=1, mode=2.0f)` (r8b is a raw 1/0 flag; its meaning is not proven):
+  - cloth `0x14231c680` at `0x14231c88b`;
+  - light per-frame update `0x14232f890` at `0x14232f9a2`;
+  - particle per-frame update `0x1424c52e0` at `0x1424c5572`;
+  - light upload `0x142584ec0` at `0x142585088` (re-applies it to a stack copy of the owner's record before adding the lamp).
+  Therefore **whether and how a flag/banner, lamp or particle system fades in state 5 is UNKNOWN** (inside protected `0x14ab99120`). What is proven below boundary is the plumbing and the zero-alpha cut-offs below.
+- **The one kind that does read the state list itself is DECAL** (common dispatch, 220A's kind): `0x14232a090` walks `parent+0x30`, and if the active state byte is **6** it skips the helper (`80 78 18 06 74 16` at `0x14232a135/139`); otherwise (including state 5) it calls the same thunk with `r8b=0, mode=2.0f` at `0x14232a14c`. For cloth/light/particle no such check exists.
+- **Only MODEL has a readable state-5/6 look:** `0x1424bb7b0` (`0x1424bb985`: test `cfg+0x192` bit 1 IgnoreRuinState; then kind `11 + ((i[node+0x88]&0x7f00)!=0)`, `node+0x50|=0x200000`, `b[record+0x28]=0xFF`, sink/tilt/alpha formulas F220B-7, plus ghost.fx technique 13 with shader time ×1.5 from Job 213B).
+- **Particle on demolish:** `0x1424d2030` state 5/6 (`sub r12b,5; cmp r12b,1; ja skip`, `41 80 ec 05 41 80 fc 01 0f 87 bc 01 00 00` at `0x1424d27e2`) spawns **exactly one** `data/base/graphics/engine/feedback/collapse_smoke.cfg` (root record only, arg8==0) through `0x14255bd70(manager=[0x1472e72d0], path, 1, &transform, 25, [0x1472e7260]+0x20)` at `0x1424d28bd`; transform = copy of `arg7` with the three scale floats at `+0x1c/+0x20/+0x24` × `MeshRadius` (`f[Mesh+0x78]`) when >0; before/after layer setup: `0x1424ceb10(layer)` then `i[layer+0x44] |= 0x1000` at `0x1424d28d6`. There is **no rebuild/disable of existing particle emitters, lights or cloths** in the readable demolish chain (`0x14337fdb0` bits, `0x1433814e0`, `0x143382190`).
+- **State-5/6 side effects outside the kinds (below boundary):**
+  - `0x1424d2030` after spawning the smoke, if the receiver node's `vt1()==9` (MAIN), calls `0x142352b90(MAIN+0x90)` (`0x1424d29a7`).
+  - `0x1424d2a50` (node clear/teardown) checks the active state for **5 or 6** (`80 7a 18 05` at `0x1424d2a82`, `80 78 18 06` at `0x1424d2aa0`); if the node is MAIN (kind 9) it calls `0x142352b90(MAIN+0x90)` (`0x1424d2abb`), then removes the active record and recurses into FILE children.
+  - `0x1424e12f0` (draw-record collector called through thunk `0x1424e1030` → protected `0x14abf73a0`) skips a node and its `+0x120` list when the node's active state is **5 or 6** (`80 79 18 05` at `0x1424e13f5`, `80 78 18 06` at `0x1424e1419`).
+  - `0x142352b90(MAIN+0x90)` does not touch cloth/light/particle: it validates a handle `{index,generation}` at `MAIN+0x98` against manager `q[MAIN+0xa0]`, checks a flag byte bit 1 (from table `MAIN+0xa8`/`0xb0`), and clears bit 0 of the 24-byte entry at `[manager+0x38]+index*24` (`0x14234dc31 80 24 c8 fe`). What subsystem that handle belongs to is **UNKNOWN** (not named in notes).
+- **On demolish (readable chain):** `0x14337fdb0` bit 14 (context 2, comp 403, bit 1 clear) → `0x143759c40(comp403)` distance → `0x14375fa70(comp403, 0)` → `0x143760880(mesh, D, 1)` with `D = Mesh+0x30` (`DeconstructionEffectDuration`, default 3000 ms, 0 = no effect) → state **5** normally, or state **3** fade with `len = floor(D/2)` for blueprint (StateBits bit 5), health ruin flag (`0x14372edd0`), or `ForbidCollapseEffect` (`Mesh+0x54`), delay `trunc(30·d)` ms (0 for the health case). The state is spawned via thunk `0x1422d43a0` → protected `0x14a27b610`. Nothing else in the readable demolish chain disables lights/cloths/particles. The other state-5 sender below boundary (`0x143380820`, called only from `0x14337fdb0` bit 3, not in demolish flags) sends state 5 with literal 3000 ms (`0x143380bac`, `0x143380bbe`, `0x143380bcd`).
+
+#### 2. Formulas written out whole
+
+- **F220B-1. Demolish visual state, duration and delay (confirmed 2026-12-30; Job 213 F3/F4).**
+  - `0x143759c40(comp403)`: key `k = w[session+0x198]`; `r1 = 0x140b256b0()`. If `k == 0xFFFF` → `d = 0`; else bucket `idx = ((((b[k & 0xff] ^ 0xCBF29CE484222325) * 0x100000001B3) ^ (k >> 8)) * 0x100000001B3) & q[r1+0xd8]`; walk list at `q[r1+0xc0]+idx*16+8` for entry with `w[entry+0x10] == k`; if none or `entry == q[r1+0xb0]` → `d = 0`; else `dx = f[obj+0x9c] − f[ref+0x14]`, `dz = f[obj+0xa4] − f[ref+0x18]`, `d = sqrt(dx² + dz²)` (tiles); stored `f[comp403+0x48] = d` (`c5 fa 11 76 48` at `0x143759d62`).
+  - `0x14375fa70(comp403, arg2)`: `t1 = q[q[comp403+8]+0x20]`; `r1 = 0x1429fa210(t1)`; `D = q[r1 + arg2*8 + 0x30]` (`arg2=0` → `+0x30 DeconstructionEffectDuration`; `arg2=1` → `+0x38 MoveEffectDuration`); returns `0x143760880(comp403, D, arg2+1)` (`e9 c5 0d 00 00` at `0x14375fab6`).
+  - `0x143760880(mesh, D, arg3)` (entry guards: `b[mesh+0x30] <= 3` returns 0; `i[mesh+0x10] == -1` returns 0; `D == 0` returns 0):
+    1. `sil = (arg3 == 1)` (`cmp r13b,1; sete sil`, `0x143760cbb/0x143760cbf`);
+    2. `delay = trunc(f[mesh+0x48] · 30)` (`vmulss` by 30 at `0x1463243f0`, `vcvttss2si` at `0x143760cc8/0x143760cd0`; trunc toward zero, ms);
+    3. `len = D`; then in this order:
+       a. if `(i[obj+0xb4] >> 5) & 1` (StateBits bit 5, blueprint): `sil = 0; len = D >> 1; delay unchanged`;
+       b. else if `comp386` exists and `0x14372edd0(comp386) != 0` (comp386 byte `+0x58 ≠ 0` and Health block byte `+0x39 ≠ 0`): `sil = 0; delay = 0; len = D >> 1`;
+       c. else if `b[MeshProp+0x54] != 0` (ForbidCollapseEffect, `cmp byte [rax+54h],0` at `0x143760d17`): `sil = 0; len = D >> 1; delay unchanged`;
+       d. else `sil` unchanged (1 for deconstruction), `delay` unchanged, `len = D`;
+    4. `state = (arg3 == 0) ? 1 : (sil·2 + 3)` (`test r13b,r13b; je; movzx ebx,sil; add bl,bl; add bl,3` at `0x143760d30..d3b`) → deconstruction: **5** or **3**;
+    5. spawn `0x14a27b610(world=[0x14746f878], time, objectId=i[mesh+0x10], state, &(0,1,0), len, delay, −1)` through thunk `0x1422d43a0` (`call` at `0x143760dc1`), then `0x150096b20(mesh)` resets `i[mesh+0x10] = −1`, `b[mesh+0x30] = 0`.
+  - Range: `delay ≥ 0` ms; `len = D` (state 5) or `D>>1` (state 3); `D = 3000` default.
+- **F220B-2. Visual-state record creation `0x1424d2030(node, state, delay, arg4, len, arg6, arg7, arg8)`.**
+  - At entry: removes the first record with `i[+0x10]==0` from `node+0x30` and frees it (`0x14adb0580` via thunk at `0x1424d20fd`); `default_len = (len != 0) ? len : i[0x14556df30 + state*4]` (`0x1424d2102..116`); the 12-dword table is `1000, 1000, 600, 3000, 3000, 4000, 4000, 850, 1000, 1000, 2000, 0` for states 0..11 (bytes at `0x14556df30`: `e8 03 00 00 e8 03 00 00 58 02 00 00 b8 0b 00 00 b8 0b 00 00 a0 0f 00 00 a0 0f 00 00 52 03 00 00 e8 03 00 00 e8 03 00 00 d0 07 00 00 00 00 00 00`) — **state 5/6 default 4000 ms only when `len == 0`; the demolish caller passes 3000, so a demolish collapse record has `len = 3000` (or 1500 on fade)**.
+  - New record fields: `i[+0x10]=0`; `b[+0x18]=state`; `i[+0x1c]=start = i[[0x14746f0c8]+0x320] + delay` (`0x1424d20ac..bc`); 12 bytes `+0x20..+0x28` copied from ptr arg4; `i[+0x2c]=default_len`; `i[+0x30]=arg6`; cached transform `+0x34..+0x58` zeroed except `+0x4c..+0x58 = 1.0f`; inserted at head of `node+0x30` (bytes `0x1424d2223..22a`). Marks ancestors' `+0x118 |= 0x40` for kinds 0/9 (`0x1424d2240..22a`). For each child in `node+0x18[0..i[node+0x20])` with `child.vt1()==1` (FILE) and `q[child+0x30]!=0`: recurse `0x1424d2030(q[child+0x30], state, delay, arg4, len, arg6, arg7, 1)` (`0x1424d22be`; arg8=1 skips the dust block at `0x1424d22da`).
+- **F220B-3. Per-frame state tick `0x1424ca3e0` (layer tick) and `0x1424d3110` (state apply/expiry).**
+  - `0x1424ca3e0` (slot 8 of ROOT vtable `0x145590e20` and MAIN vtable `0x1455913e0`): copies the incoming 72-byte record to node `+0x48..+0x8f` (`0x1424ca417..432`); finds the first record with `i[+0x10]==0` in `node+0x30` (`0x1424ca450..47d`); if found calls `0x1424d3110(node, record, frameRecord, &word, childDepth)` (`call` bytes `e8 41 8c 00 00` at `0x1424ca4ca`); reads the output word `r12d = w[rsp+0xd0]` (`0x1424ca4cf`); calls `0x1424d3550(node, frameRecord, r8, r9)` (LOD/visibility byte `b[node+0x44]`); then calls each child's slot 8 with the frame record (`vt8`, loop `0x1424ca5b0..656` and `0x1424ca670..6eb`). So every child of the container sees the frame record **after** bit 31 was set.
+  - `0x1424d3110(node, stateRecord, frameRecord, &word, ...)`:
+    1. `w[arg4] = 0`; `i[frameRecord+0x44] |= 0x80000000` (`0x1424d3147 41 09 68 44`, ebp = 0x80000000);
+    2. `len = i[state+0x2c]`, `start = i[state+0x1c]`, `state = b[state+0x18]`, `clock = i[[0x14746f0c8]+0x320]`;
+    3. switch `state−1`: state 5 (`case 4`) → `word = 255`, `budget = 0x80000000 − len − start` (32-bit); state 6 (`case 5`) → `word = 223`, same budget; states 1/3/9 (`cases 0,2,8`) → `word = 255`, `budget = 20000`; state 10 (`case 9`) → `budget = 20000`; states 2/4/7/8 → `budget = 0`; state 0 or out of range → `budget = 0`, word stays 0;
+    4. if `start + len >=u clock` (record still running) `word = 0` (`0x1424d31a3..ab`: `lea eax,[rbx+r11]; cmp eax,esi; jb +4; mov word [r9],0`);
+    5. if `start + len + budget >=u clock` → keep (goto active switch); else unlink the first `i[+0x10]==0` record from `node+0x30`, free via thunk `0x142561230`→`0x14adb0580` (`0x1424d31f5`), mark MAIN `+0x118|=0x40`, and if `0x1424b0360(MAIN)` is true push node onto manager list `[?] +0x68`;
+    6. active switch on `b[state+0x18]` (`0x1424d32b3`):
+       - state 0 (only if `q[node+8]==0`): `t = clamp((clock−start)/len, 0, 1)`; `A' = trunc((A/255)·t·255)`; write `frameRecord+0x2c = (A'<<24)|(low 24 bits)`;
+       - state 1 (only if `q[node+8]==0`): same with `(1−t)`;
+       - states 2..6 (`0x1424d33a1`): copy frameRecord 72-byte fields into the state record's cache: `q[frame+0x00..0x07]→state+0x34`, `i[frame+0x08]→state+0x3c`, `v[frame+0x0c..0x1b]→state+0x40`, `q[frame+0x1c..0x23]→state+0x50`, `i[frame+0x24]→state+0x58`; no change to frame colour/position; states 5/6 therefore get **no below-boundary fade** here;
+       - states 8/9 (only if `q[node+8]==0`): `t = clamp((clock−start)/len,0,1)`; `u = (state==8) ? 1−t : t`; position `(x,y,z) += u² · (f[state+0x20], f[state+0x24], f[state+0x28])`; alpha byte `A' = u8(int(A·(1−u) + b[state+0x33]·u))`;
+       - state 7: nothing.
+    - Range/expiry: for states 5/6, `start+len+budget = 0x80000000` (mod 2³²) → the record does **not expire by timer** while the 32-bit ms clock is ≤ 0x80000000 (≈24.9 days of play); state 3 (fade) gets `start+len+20000` ms; states 2/4/7/8 expire at `start+len`; states 1/9/10 get 20 s grace; state 0 none.
+- **F220B-4. State 5/6 collapse-smoke particle spawn `0x1424d2030` (root record only).**
+  - Trigger: `state−5 <=u 1` (`41 80 ec 05 41 80 fc 01 0f 87 bc 01 00 00` at `0x1424d27e2`) and `arg8 == 0` (`0x1424d22da`).
+  - Transform: copies `arg7` 72 bytes to stack (`[r15]`→`[rsp+0x70]` 32 B, `[r15+0x20]`→`[rbp-0x70]` = `[rsp+0x90]` 32 B, `[r15+0x40]`→`[rbp-0x50]` = `[rsp+0xb0]` 8 B; so stack struct = arg7 copy, offsets identical). `r = f[Mesh+0x78]` (`MeshRadius`; `rax = [rsi+0x10]`, `vmovss xmm3,[rax+0x78]` at `0x1424d2815`). If `r > 0`: `f[arg7+0x1c] *= r`, `f[arg7+0x20] *= r`, `f[arg7+0x24] *= r` (`0x1424d2824/282e/2838`, constants stored `[rbp-0x74]`, `[rbp-0x70]`, `[rbp-0x6c]`).
+  - Spawn: path pointer `0x14558ab10` = `"data/base/graphics/engine/feedback/collapse_smoke.cfg"` (`lea rdx,[0x14558ab10]` at `0x1424d2867`); call `0x14255bd70(rcx=[0x1472e72d0], rdx=&path, r8b=1, r9=&transform, [rsp+20]=25, [rsp+28]=[q[0x1472e7260]+0x20])` at `0x1424d28bd`; if layer `r8 != 0`: call `0x1424ceb10(r8)` (`0x1424d28d1`; sets `i[layer+0x44]|=0x800` and calls `0x14aa3e430` for its runs), set `i[layer+0x44] |= 0x1000` (`0x1424d28d6 81 4f 44 00 10 00 00`), push a layer descriptor into `[ [0x1472e72d0]+0x7c70 ]` list via `0x1425380f0` (`0x1424d294e`).
+  - After the block, for root record (`arg8==0`): if `receiver.vt1() == 9` (MAIN), `0x142352b90(receiver+0x90)` (`0x1424d2998/29a7`, bytes `48 8d 8e 90 00 00 00 e8 e4 01 e8 ff`).
+  - Named path/cfg values (not re-read from archives here): `collapse_smoke.cfg` path string only; Job 213B's cfg contents stay there.
+- **F220B-5. State-5/6 cleanup and handle deactivate.**
+  - `0x1424d2a50(node)`: walk `node+0x30` for first record with `i[+0x10]==0`. If found and `b[+0x18]==5` (`80 7a 18 05` at `0x1424d2a82`) go to notify; else walk again from head; if found and `b[+0x18]==6` (`80 78 18 06` at `0x1424d2aa0`) notify; else skip. Notify: `if node.vt1()==9 (MAIN) 0x142352b90(node+0x90)` (`0x1424d2aa6..2abb`). Then unlink the first `i[+0x10]==0` record from `node+0x30` and free via `0x142561230`→`0x14adb0580` (`0x1424d2ac0..2af7`); then for each child in `node+0x18[0..i[node+0x20])` with `child.vt1()==1` and `q[child+0x30]!=0`: recurse `0x1424d2a50(q[child+0x30])` (`0x1424d2b10..2b2a`). Callers: `0x1424870e0` (node clear/teardown, called from `0x1423d3b70` and `0x14248baf0`) at `0x142487113`; render-stream replay handlers `0x1422e1b80` (`0x1422e1cd9`) and `0x1422e2fe0` (`0x1422e3057`, `0x1422e3086`); self at `0x1424d2b2a`; protected `0x14a35e130` at `0x14a35e19a` (body UNKNOWN). It is **not called by** `0x14337fdb0`, `0x1433814e0` or `0x143382190` below boundary.
+  - `0x142352b90(h)` with `h = MAIN+0x90` (sub-object vtable `0x1455913b8`, ctor reset `0x1424ab610`: `q[h+8]=0xFFFFFFFF3FFFFFFF`, `q[h+0x10]=0`, `q[h+0x18]=0`, `i[h+0x20]=0xFF000001`, `i[h+0x24]=0`): if `q[h+0x10]==0` return; `flag = (q[h+0x18]!=0) ? b[ q[ q[q[h+0x18]+0x20] + i[h+8]*80 + 0x30 ] + (i[h+0x20]&0xffffff) ] : b[h+0x20]`; if `(flag & 2)==0` return; `m=q[h+0x10]`; `handle=q[h+8]`; if `handle==0xFFFFFFFF3FFFFFFF` return; `idx=low32(handle)`, `gen=high32(handle)`; if `idx >= (q[m+0x58]−q[m+0x50])>>2` return; if `i[q[m+0x50]+idx*4] != gen` return; then tail-call `0x14234dc00(m, handle)` which repeats the two checks and does `b[q[m+0x38]+idx*24] &= 0xFE` (`0x14234dc31 80 24 c8 fe`). Side effect: deactivates one 24-byte manager record when state 5/6 starts (from `0x1424d2030`) or its record is removed (from `0x1424d2a50`); the subsystem owning `m` is **UNKNOWN**.
+- **F220B-6. What the three kinds do with the frame record and the helper's output (below boundary only).**
+  - **CLOTH** (`0x14231c680`, called from slot 8 `0x14231ab10` at `0x14231ab48` and slot 24 `0x14231cbf0` at `0x14231ccca`): `if i[frame+0x44] >= 0` skip (bytes `39 6e 44 7d 3d` at `0x14231c874/77`); else `xmm3 = 2.0f` (`0x146324018`, `0x14231c879`), call `0x1424d2b50(q[node+8], frame, 1, 2.0f)` (`48 8b 4b 08 41 b0 01 48 8b d6 e8 c0 62 1b 00` at `0x14231c881..88b`). Then `A = i[frame+0x2c] >> 24`; `fA = float(A)` (0..255; NOT divided by 255 — corrected 2026-12-30 from the 220B re-check); `dShare = 0x14231c490(cloth+0xd0)` (normal camera-distance share, unrelated to state; if `frame+0x44` bit 25 set, the drop test is skipped, `0x14231c94b` jumps to `0x14231c973` with `v18 = fA`); if `1e-6 > dShare · fA` return 0 (cloth not emitted; `0x14231c96d`); else `v22 = fA · f[cloth+0x100]` (sail fold factor) and the alpha/colour are packed with `round(v22 · v21 + 0.5)` (v21 = share) into `cloth+0xe4` bits 13..15 (`0x14231cb58..bd7`; 3-bit alpha `k/7` per Job 48/ANNO117-CLOTH.md). **State-5 formula: UNKNOWN (inside protected helper).**
+  - **LIGHT** (`0x14232f890`, called from slot 8 `0x14232e340` at `0x14232e3a4` and slot 24 `0x142330910` at `0x1423309e4`): `if i[frame+0x44] >= 0` skip; else `xmm3 = 2.0f` (`0x146324018`), call `0x1424d2b50(q[node+8], frame, 1, 2.0f)` (`7d 3b 48 8b 4b 08 41 b0 01 c4 c1 78 28 dd 48 8b d7 e8 a9 31 1a 00` at `0x14232f991..9a2`). Then `R=u8(v>>16)/255`, `G=u8(v>>8)/255`, `B=u8(v)/255`, `A=u8(v>>24)` from `v=i[frame+0x2c]`; writes `light+0x58/+0x5c/+0x60` (`0x14232fd09..`); if the light has no colour graph (`q[cfg+0x88]==q[cfg+0x90]`): multiply by `cfg+0xac/+0xb0/+0xb4`, raise to `2.2` (`powf` at `0x1451db860`, constant `2.2`), multiply by `cfg+0xb8`, then multiply by `f[[0x14746f608]+0x130] · (A/255)`; store `light+0x90 = A/255`. If `(R'+G'+B')·(A/255) <= 0` → `i[light+0x7c] = 0` (light contributes nothing; `0x1423303ef`). Slot 8 `0x14232e340` afterwards calls `0x142330490` (colour graph) and only queues the lamp when `(f[+0x58]+f[+0x5c]+f[+0x60]) > 1e-4` (`0x14232e3fc`).
+  - **LIGHT upload** `0x142584ec0` (called from `0x142583130` at `0x142583203`): walks up from the light to a node with `vt1()==9` or `0` (`0x142584f40..ffa`); if that node's `+0x30` state list has an active record (`i[+0x10]==0`, `0x142585010..020`): copies the node's cached 72-byte record (`y[node+0x48]`→stack, `y[node+0x68]`, `d[node+0x88]`, `i[node+0x8c]|0x80000000` into stack `+0x44`, `0x14258504f..06b`) and calls `0x1424d2b50(q[node+8], &stackRecord, arg3|1, 2.0f)` (`0x14258507a..088`: `41 b0 01 48 8d 55 f0 49 8b 4e 08 c5 f8 77 e8 c3 da f4 ff`); then `if (stackRecord.colour >> 24) == 0 goto return 0` (lamp **not uploaded**, bytes `8b 45 1c c1 e8 18 84 c0 0f 84 c9 fe ff ff` at `0x14258508d..095`).
+  - **PARTICLE** (`0x1424c52e0`, called from slot 8 `0x1424c5010` at `0x1424c5038`): gates `(b[frame+0x44] & 6) != 0` (`f6 42 44 06`) and `(i[frame+0x38] & 0x800a0) == 0`; calls `0x1424c65b0(node, frame, ...)` (particle-own timer/Invincible fade, separate: when `f2 = 0x1424c67e0(...) != 1` it multiplies alpha byte by `(1−f2)²`, `0x1424c66f7`); then `if i[frame+0x44] >= 0` skip; else `xmm3 = 2.0f` (`0x146324018`, `0x1424c5560`), call `0x1424d2b50(q[node+8], frame, 1, 2.0f)` (`39 77 44 7d 17 c5 fa 10 1d b0 ea e5 03 48 8b 4b 08 41 b0 01 48 8b d7 e8 d9 d5 00 00` at `0x1424c555b..572`); then `if b[frame+0x2f] == 0` (alpha byte 0) return 0 (`40 38 77 2f 74 4b` at `0x1424c5577/57b`); else calls `0x1424c6b10(node, frame)` and copies the record transform into particle node fields `y+0x44`, `y+0x64`, `d+0x84` (`0x1424c55aa..5be`). **State-5 formula: UNKNOWN (inside protected helper).**
+  - **DECAL common dispatch** (220A's kind, noted for the shared helper): `0x14232a090(node, frame, arg3, visible)` at `0x14232a109`: if `i[frame+0x44] < 0` walk `q[node+8]+0x30` for first record `i[+0x10]==0` (`4c 8b 4f 08 49 8b 41 30 49 8d 49 30 48 3b c1 74 11 … 39 68 10 74 0b 48 8b 00 48 3b c1 75 f3 48 8b c5 48 85 c0` at `0x14232a109..132`); if found and state byte == 6 (`80 78 18 06 74 16` at `0x14232a135/139`) skip the helper; otherwise call `0x1424d2b50(q[node+8], frame, 0, 2.0f)` (`45 33 c0 48 8b d3 49 8b c9 e8 ff 89 1a 00` at `0x14232a143..150`, call opcode at `0x14232a14c`). **No state-5 special case**: state 5 reaches the helper.
+  - **Collector skip** `0x1424e12f0` (called from itself at `0x1424e1694` and via thunk `0x1424e1030` = `jmp 0x14abf73a0`, protected target): if `arg3` is a scene node with config `+0x10`; walks `arg3+0x30` for active record; if state byte == 5 (`80 79 18 05 0f 84 a6 02 00 00` at `0x1424e13f5/13f9`) or state byte == 6 (`80 78 18 06 0f 84 82 02 00 00` at `0x1424e1419/141d`) it returns immediately, skipping the node and its `+0x120` list (`0x1424e1620..169f`), i.e. no 64-byte draw records are emitted for it.
+- **F220B-7. MODEL collapse look (state 5/6; re-read today, confirmed 2026-12-30; Job 213 F5).**
+  - `0x1424bb7b0` called from `0x1424b4110` at `0x1424b43e6` only when `i[frame+0x44] < 0` (`0x1424b43a0 7d 5c`) and the parent `+0x30` list has a record with `i[+0x10]==0`.
+  - `t = clamp((i[[0x14746f0c8]+0x320] − i[state+0x1c]) / float(u32(i[state+0x2c])), 0, 1)` (`0x1424bb82f..843`); if `b[MODELcfg+0x192] & 2` (IgnoreRuinState) skip collapse (`0x1424bb990`, bytes `48 8b 43 10 f6 80 92 01 00 00 02 0f 85 96 03 00 00` at `0x1424bb985`).
+  - otherwise `i[node+0x50] |= 0x200000` (`0x1424bba07`); `kind = 11 + ((i[node+0x88] & 0x7f00) != 0)` (11/12; `88 43 6c` at `0x1424bba0b`); `b[frame+0x28] = 0xFF` (`0x1424bba18`);
+    - sink `s = −0.1·pow(clamp(t/0.05, 0, 1), 2) − 3·t³` (constants 0.05 `0x14632388c`, 0.1 `0x1463238f4`, 3 `0x14632417c`; `powf` `0x1451db860(...,2)` at `0x1424bba1d`; `d = s + f[frame+4]`, `f[arg5] += s`); range 0 → −3.1 at t=1;
+    - tilt: `hx = |f[frame+0]|·0.5`, `hz = |f[frame+8]|·0.5`, `ax = 2·frac(hx) − 1`, `az = 2·frac(hz) − 1`, `n = sqrt(ax²+az²)`, `(v7,v8) = (n>0) ? (az/n, ax/n) : (0,0)`; `k = clamp((t−0.1)/0.9, 0, 1)` (0.1 `0x1463238f4`, 0.9 `0x146323c28`); `θa = v7·k·(π/2)·0.05·0.5`, `θb = v8·k·(π/2)·0.05·0.5` (π/2 `0x146323e10`, 0.05 `0x14632388c`, 0.5 `0x146323af0`; max 0.03927 rad ≈ 2.25° per axis); quaternion `(sin θa, 0, sin θb, cos θa·cos θb)` composed with frame quaternion `+0xc..+0x18` at `0x1424bbbf6..bbc66`;
+    - alpha `A' = trunc((A/255) · (1 − clamp((t−0.7)/0.3, 0, 1)) · 255)` written to `frame+0x2c` (`0x1424bbcfe`; 0.7 `0x146323b98`, 0.3 `0x1463239f8`).
+  - Ghost shader side: technique 13 `GhostCollapse`, time ×1.5 (Job 213B, not re-read here) — with 3000 ms, shader time 1.0 at 2000 ms (dissolve starts) and 1.5 at 3000 ms (all clipped).
+- **F220B-8. Other state-5 sender below boundary (not demolish).** `0x14337fdb0` bit 3 (`(arg3>>3)&1`; `0x14337ff81`) calls `0x143380820(obj, flags)` (`0x14337ff9e`); inside at `0x143380bac` `mov dword [rsp+28h], 0xBB8` (3000), `0x143380bbe 41 b1 05` (`mov r9b,5` state 5), `0x143380bcd e8 ce 37 f5 fe` (`call thunk 0x1422d43a0` → protected `0x14a27b610`). Demolish flags `0x37FB0`/`0x3FFB0`/`0x37F90` have bit 3 clear, so this path is not demolish.
+
+#### 3. Address / byte table (what code does in engine · viewer today · what finds it again)
+
+All addresses below are `< 0x1478ed000` unless marked protected. Viewer today = files `rust/files/src/collapse.rs` and `rust/app/src/picture/taken_away.rs` are **absent**; no code was changed.
+
+| Address · bytes / key | What code does in the engine | Viewer today | Finds again |
+|---|---|---|---|
+| `0x14337fdb0` bit14 at `0x14337ffb9`; bit1 tests at `0x14337ffe6` and `0x14337fffd`; call `0x143759c40` `e8 50 9c 3d 00` at `0x14337ffeb`; call `0x14375fa70` at `0x143380023` | Destruct flag dispatcher: on demolish (context 2, flags bit14, bit1 clear, comp403) computes ripple distance then starts the deconstruction state via `0x14375fa70(mesh, 0)` | not used (absent) | bits/immediates `0x4000`/`0x2`/`0x37FB0`; calls above |
+| `0x143759c40`; store `c5 fa 11 76 48` at `0x143759d62` | Distance `d` from object to the build-mode reference (FNV-1a-64 bucket table `q[r1+0xc0]`, mask `+0xd8`, default `+0xb0`), `d = sqrt(dx²+dz²)` tiles, stored `f[comp403+0x48]` | not used | store bytes at `0x143759d62`; `0x1463243f0` = 30 |
+| `0x14375fa70`; bytes `48 8b 54 d8 30` at `0x14375fa9c`, `e9 c5 0d 00 00` at `0x14375fab6` | Reads Mesh duration (`+0x30` Deconstruction or `+0x38` Move by `arg2`) via `0x1429fa210(q[q[meshh+8]+0x20])` and calls `0x143760880(mesh, D, arg2+1)` | not used | bytes above; Mesh tag `DeconstructionEffectDuration` reader `0x1429afa90` → `+0x30` (`both about DeconstructionEffectDuration` confirmed 2026-12-30; default 3000) |
+| `0x143760880`; `cmp r13b,1; sete sil` `0x143760cbb/cbf`; `vmulss 30` `0x143760cc8`; `vcvttss2si` `0x143760cd0`; bit5 `0x143760cde/e1/e4`; `call 0x14372edd0` `0x143760cee`; `cmp byte [rax+54h],0` `0x143760d17`; state `test r13b; je; movzx ebx,sil; add bl,bl; add bl,3` `0x143760d30..d3b`; `call 0x1422d43a0` `0x143760dc1` | Chooses state 5 collapse or state 3 fade, length `D` or `D>>1`, delay `trunc(30·d)` (0 for health ruin flag), spawns through protected `0x14a27b610`, resets `mesh+0x10=-1/+0x30=0` | not used | bytes/constants `0x1463243f0` (30), `0x146323cb0` (1); call `0x1422d43a0` |
+| `0x14372edd0` (54 B; reads `b[arg1+0x58]`, `0x1429f8cd0`, returns `b[r1+0x39]`) | Health ruin flag for comp386: true iff health comp byte +0x58≠0 and Health block byte +0x39≠0 | not used | offsets; call `0x143760cee` |
+| `0x143380820`; `c7 44 24 28 b8 0b 00 00` `0x143380bac`; `41 b1 05` `0x143380bbe`; `e8 ce 37 f5 fe` `0x143380bcd` | Dying-object/health path (bit 3, not demolish): sends visual state 5 with fixed 3000 ms via thunk to protected `0x14a27b610` | not used | literal `0xBB8`, `r9b=5`, call at `0x143380bcd` |
+| `0x1424d2030`; `89 85 b8 00 00 00` `0x1424d20bc` (start); `83 bd d0 00 00 00 00 ... lea rcx,[0x14556df30]; 42 8b 04 a1` `0x1424d2102..116` (default len table); `44 88 67 18 ... 89 47 1c` `0x1424d21e4..ee` (record fields); list insert `0x1424d2223..22a`; child recurse arg8=1 `0x1424d22be`/`0x1424d22da`; state 5/6 `41 80 ec 05 41 80 fc 01 0f 87 bc 01 00 00` `0x1424d27e2`; MeshRadius `c5 fa 10 58 78` `0x1424d2815`; three scale multiplies `0x1424d2824/282e/2838`; path `lea rdx,[0x14558ab10]` `0x1424d2867`; call `0x14255bd70` `0x1424d28bd`; call `0x1424ceb10` `0x1424d28d1`; `or [rdi+44h],1000h` `0x1424d28d6`; MAIN notify `48 8d 8e 90 00 00 00 e8 e4 01 e8 ff` `0x1424d29a0..a7` | Creates/replaces the active timed visual-state record in `node+0x30` and recurses into nested FILE nodes; state 5/6 root record spawns `collapse_smoke.cfg` particle layer once (scale ×MeshRadius at +0x1c/+0x20/+0x24, group 25, layer flag 0x1000) and calls `0x142352b90(MAIN+0x90)` | `rust/app/src/dusty.rs:89` uses the cfg path as its own burst/shows (not state-driven) | path string `0x14558ab10`; bytes at `0x1424d27e2`/`0x1424d2867`; default table `0x14556df30` |
+| `0x14556df30` 12 dwords `e8 03 00 00 e8 03 00 00 58 02 00 00 b8 0b 00 00 b8 0b 00 00 a0 0f 00 00 a0 0f 00 00 52 03 00 00 e8 03 00 00 e8 03 00 00 d0 07 00 00 00 00 00 00` | Per-state default duration (ms) when `0x1424d2030` gets `len=0`: states 0..11 = 1000,1000,600,3000,3000,4000,4000,850,1000,1000,2000,0 | not used | bytes at `0x14556df30`; index in `0x1424d2116` |
+| `0x1424ca3e0`; call `e8 41 8c 00 00` at `0x1424ca4ca`; `movzx r12d, word [rsp+0d0h]` at `0x1424ca4cf`; call `0x1424d3550` `0x1424ca4e1`; children slot 8 at `0x1424ca653`/`6eb` | Container-node per-frame tick (slot 8 of ROOT vtable `0x145590e20`, MAIN vtable `0x1455913e0`): copies record, finds active state in node+0x30, calls `0x1424d3110` (sets record bit31), updates LOD byte, passes record to children | not used | slot 8 of both vtables; call bytes `0x1424ca4ca` |
+| `0x1424d3110`; `41 09 68 44` `0x1424d3147` (record+0x44 |= 0x80000000); switch state−1 `0x1424d316c..82`; `66 41 c7 01 ff 00` `0x1424d3186` (255), `66 41 c7 01 df 00` `0x1424d3190` (223); `42 8d 04 1b 3b c6 72 04 66 45 89 39` `0x1424d31a3..ab`; `8d 04 1a 41 03 c3 3b c6 0f 83` `0x1424d31af..b7`; state 2..6 copy `c4 c1 7b 10 00 c4 c1 7b 11 42 34 ...` `0x1424d33a1..d4`; free call `e8 36 e0 08 00` `0x1424d31f5` | Per-node state apply/expiry: sets frame record bit31, computes expiry budget by state (5/6 `0x80000000−len−start`; 3 `20000` etc.), frees expired records, handles state 0/1 alpha, state 2..6 transform snapshot, state 8/9 interpolation | not used | bytes/constants `0x146323cb0` (1), `0x146324540` (255); switch `0x1424d3173`/`0x1424d32b3` |
+| `0x1424d2b50` `e9 cb 65 6c 08` (jmp `0x14ab99120`); callers `0x14231c88b`, `0x14232a14c`, `0x14232f9a2`, `0x1424c5572`, `0x142585088` | Shared state helper thunk for CLOTH/LIGHT/PARTICLE/LIGHT-upload/DECAL: signature `(parentNode, frameRecord, raw flag in r8b (1 for cloth/light/particle/upload, 0 for decal; meaning not proven), mode in xmm3)` — all callers pass mode 2.0f; body at `0x14ab99120` is **≥ `0x1478ed000`, protected, UNKNOWN** | not used | bytes at `0x1424d2b50`; five call sites above |
+| `0x1424d2a50`; `80 7a 18 05` `0x1424d2a82`; `80 78 18 06` `0x1424d2aa0`; `call 0x142352b90` `0x1424d2abb`; remove+free `0x1424d2ac0..2af7`; recurse FILE `0x1424d2b0a..2b2a` | Removes the node's active visual-state record on teardown; if its state was 5 or 6 and the node is MAIN (kind 9) first calls `0x142352b90(MAIN+0x90)`; recurses into FILE children | not used | bytes `80 7a/78 18 05/06`; callers `0x142487113`, `0x1422e1cd9`, `0x1422e3057/3086` |
+| `0x142352b90`; `f6 c2 02` `0x142352bd0`; `41 81 38 ff ff ff 3f` `0x142352bde`; `43 39 14 91` `0x142352c0f`; jmp `0x14234dc00` `0x142352c18`; `80 24 c8 fe` `0x14234dc31` | Handle deactivate: checks flag bit1 of `MAIN+0xa8`/`0xb0` table, validates handle `{idx,gen}` against manager `q[MAIN+0xa0]`, clears bit0 of 24-byte entry `[manager+0x38]+idx*24`; subsystem UNKNOWN | not used | bytes above; callers `0x1424d29a7`, `0x1424d2abb` |
+| `0x1424e12f0`; state 5 `80 79 18 05 0f 84 a6 02 00 00` `0x1424e13f5/13f9`; state 6 `80 78 18 06 0f 84 82 02 00 00` `0x1424e1419/141d`; recursion `0x1424e1694`; thunk `0x1424e1030` → protected `0x14abf73a0` | Draw-record collector: when node's active state is 5 or 6 returns without collecting the node or its `+0x120` list (no 64-byte draw records) | not used | bytes above; `0x1424e1030` thunk |
+| `0x14231a970` sets cloth primary vtable `0x14556d990` (`lea rax,[0x14556d990]` at `0x14231a979`) and sub-object at `+0x30` table `0x14556d960`; slots: 8 `+0x40`=`0x14231ab10`, 24 `+0xc0`=`0x14231cbf0` | CLOTH scene-node class (kind 3): ctor/tables; both callbacks call `0x14231c680` | not used | `0x14231a979`; slots 8/24 |
+| `0x14231c680`; `39 6e 44 7d 3d` `0x14231c874/77`; `c5 fa 10 1d 97 77 00 04` (2.0f) `0x14231c879`; `48 8b 4b 08 41 b0 01 48 8b d6 e8 c0 62 1b 00` `0x14231c881..88b`; `0x14231c96d` alpha check | Cloth per-frame callback: when frame+0x44 bit31 set calls thunk `(parent, frame, 1, 2.0f)`; uses record alpha `A/255` (× distance share × sail factor) to gate/pack 3-bit cloth alpha; no state-5 formula below boundary | not used | call bytes `0x14231c88b`; helper exit gate `1e-6` at `0x146323764` |
+| `0x14232e040` (thunk to protected `0x14a4e9dd0`) / reset `0x14232e090` sets light vtable `0x14556be28`; slots 0 `+0x0`=`0x14233d4c0`, 8 `+0x40`=`0x14232e340`, 24 `+0xc0`=`0x142330910` | LIGHT scene-node class (kind 6): ctor/reset (reset below boundary names `0x14556be28`), per-frame slot 8 and 24 call `0x14232f890` | not used | `0x14556be28` named by `0x14232e090`; slots |
+| `0x14232f890`; `7d 3b 48 8b 4b 08 41 b0 01 c4 c1 78 28 dd 48 8b d7 e8 a9 31 1a 00` `0x14232f991..9a2`; colour store `0x14232fd09`; alpha sum gate `0x14232fe3c` → `i[light+0x7c]=0` `0x1423303ef` | Light per-frame update: calls thunk `(parent, frame, 1, 2.0f)` when bit31 set; copies post-helper RGBA into light+0x58/5c/60/90, applies graph/pow 2.2/global factor, turns lamp off if RGB sum·alpha ≤ 0 | not used | call bytes `0x14232f9a2`; constants 2.2 at `0x146324080`, 255 at `0x146324540` |
+| `0x142584ec0`; node walk `0x142584f40..ffa`; cache copy `0x14258504f..06b`; `81 4d 34 00 00 00 80` `0x14258506b`; call `41 b0 01 48 8d 55 f0 49 8b 4e 08 c5 f8 77 e8 c3 da f4 ff` `0x14258507a..088`; alpha gate `8b 45 1c c1 e8 18 84 c0 0f 84 c9 fe ff ff` `0x14258508d..095` | Light upload: when the owner node's state list has an active record, copies the node's record, forces bit31, calls thunk `(parent, &copy, 1, 2.0f)` and skips the lamp entirely if the resulting colour alpha byte is 0 | not used | call/all `0x142585088`; alpha gate `0x142585095` |
+| `0x1424c3fc0` sets particle vtable `0x1455907f8` (`48 89 01` at `0x1424c3fce`); slots 0 `+0x0`=`0x14233d3a0`, 8 `+0x40`=`0x1424c5010`, 24 `+0xc0`=`0x1424c55f0` | PARTICLE scene-node class (kind 4): ctor (below boundary), slot 8 calls `0x1424c52e0` | not used | `0x1424c3fce`; vtable `0x1455907f8` |
+| `0x1424c52e0`; gates `f6 42 44 06` / `f7 42 38 a0 00 08 00`; `39 77 44 7d 17 c5 fa 10 1d b0 ea e5 03 48 8b 4b 08 41 b0 01 48 8b d7 e8 d9 d5 00 00` `0x1424c555b..572`; `40 38 77 2f 74 4b` `0x1424c5577/57b`; timer fade `(1−f2)²` at `0x1424c66f7` | Particle per-frame update: gates conditions, calls own timer fade `0x1424c65b0`, calls thunk `(parent, frame, 1, 2.0f)` when bit31 set, skips entirely if alpha byte `b[frame+0x2f]==0`, else copies transform to particle node | not used | call bytes `0x1424c5572`; alpha gate `0x1424c557b` |
+| `0x14232a090` (DECAL common dispatch); `80 78 18 06 74 16` `0x14232a135/139`; `45 33 c0 48 8b d3 49 8b c9 e8 ff 89 1a 00` `0x14232a143..150`, call `0x14232a14c` | Decal scene-node callback: reads parent `+0x30` state list itself; skips helper only when state==6; else calls thunk `(parent, frame, 0, 2.0f)` (state 5 included) | not used | bytes `0x14232a135`; call `0x14232a14c` |
+| `0x1424bb7b0`; state 5/6 test `48 8b 43 10 f6 80 92 01 00 00 02 0f 85 96 03 00 00` `0x1424bb985`; kind `88 43 6c` `0x1424bba0b`; sink/tilt/alpha constants `0x14632388c` (0.05), `0x1463238f4` (0.1), `0x1463239f8` (0.3), `0x146323b98` (0.7), `0x146323c28` (0.9), `0x146323e10` (π/2), `0x14632417c` (3), `0x146324540` (255) | MODEL visual-state reader: state 5/6 collapse sink/tilt/alpha, kind 11/12; IgnoreRuinState skip; reference for what the other kinds do NOT have below boundary | not used | bytes/constants above |
+| **Protected (≥ `0x1478ed000`, body NOT read, UNKNOWN):** `0x14ab99120` (shared helper target; 0x1424d2b50), `0x14a27b610` (state spawner; 0x1422d43a0), `0x14abf73a0` (collector target; 0x1424e1030), `0x14a4e9dd0` (light ctor), `0x14a4cb0f0`/`0x14a4a9a40`/`0x14a488940` (decal/collision/cloth-factor ctors), `0x14a35e130` (calls `0x1424d2a50`) | Bodies not read/used | not used | addresses at call sites above |
+
+#### 4. Old-doc marks (read again 2026-12-30, no old file edited)
+- **Job 213 / checks (`ANNO117-OBJECT-CONDITION-BITS.md` Job 213): confirmed 2026-12-30** for F3 (`0x143759c40` distance/delay), F4 (`0x143760880` state 5/3, D or D/2, blueprint / health / ForbidCollapseEffect order, delay `trunc(30·d)`), F5 (`0x1424bb7b0` state 5/6 sink/tilt/alpha, IgnoreRuinState), F6 (`0x1424d3110` word zero while running, 255/223 once over, state 5/6 budget `0x80000000`, state 3 +20 s), F7 (`0x1424d2030` state 5/6 `collapse_smoke.cfg` once, MeshRadius scale, layer 0x1000), `0x143380820` state 5 3000 ms via bit 3 (not demolish flags), and the bit flags of `0x14337fdb0` for demolish (no light/cloth/particle call).
+- **Additions / refinements (not contradictions):**
+  - `0x1424d2030` has a per-state default duration table at `0x14556df30` used only when `len==0` (state 5/6 default 4000 ms); demolish passes 3000 so demolish records have 3000 (or 1500 on fade).
+  - `0x1424d2030` state 5/6 scale multiplies the three floats at `arg7+0x1c`, `+0x20`, `+0x24`; it calls `0x1424ceb10(layer)` before `or [layer+0x44],0x1000`; it also calls `0x142352b90(MAIN+0x90)` when receiver kind is 9.
+  - `0x1424d2030` replaces the previous active record at entry (`i[+0x10]==0`, freed by `0x14adb0580`); record has `+0x10` active marker, `+0x20..+0x28` 12 bytes from spawner, `+0x30` extra, and `+0x34..+0x58` cached transform written per frame by `0x1424d3110` for states 2..6.
+  - State-5/6 checks below boundary in `0x1424d2a50` (cleanup, calls `0x142352b90(MAIN+0x90)`) and `0x1424e12f0` (draw collector skip) and DECAL `0x14232a090` (state 6 skip only) are new; cloth/light/particle themselves have **NOT PRESENT** below boundary.
+  - Shared thunk `0x1424d2b50` → protected `0x14ab99120` called with mode 2.0f (`0x146324018`) by cloth, light, particle, light upload and decal is new.
+- **Job 213B:** ghost.fx technique 13 `GhostCollapse` time ×1.5 (`0x14257b178` etc.) is referenced here only; not re-read in this piece.
+- **No WRONG found in Job 213 for cloths/lights/particles/common dispatch.**
+
+#### 5. UNKNOWN / NOT PRESENT / not read
+- **UNKNOWN (protected ≥ `0x1478ed000`, body not read):** `0x14ab99120` (does it branch on state 5? what alpha/colour formula for mode 2? whether it fades cloth/lights/particles identically or at all), `0x14a27b610` (how the state is delivered to `0x1424d2030` and whether it reads the effect list), `0x14abf73a0` (caller body of `0x1424e12f0`), `0x14a4e9dd0`, `0x14a4cb0f0`, `0x14a4a9a40`, `0x14a488940`, `0x14a35e130`.
+- **NOT PRESENT (below boundary, with evidence):**
+  - A state-5 (or state-5 curve) handler in CLOTH (`0x14231c680`), LIGHT (`0x14232f890`), PARTICLE (`0x1424c52e0`): none of these reads `node+0x30` or compares `b[+0x18]` to 5; they only test frame `+0x44` bit 31 and call the single thunk `0x1424d2b50` (mode 2.0f). LIGHT upload `0x142584ec0` does walk the type-9/0 ancestor's `+0x30` list for any active record and calls the same thunk, but checks no state byte ==5 (it drops the lamp when post-call alpha byte is 0; corrected 2026-12-30 from the 220B re-check). Pattern `80 ?? 18 05` below boundary hits only `0x1424d2a82` (`0x1424d2a50`), `0x1424e13f5` (`0x1424e12f0`) and non-scene config comparisons (`0x142588410`, `0x142588670`, `0x1425d8630`); pattern `80 ?? 18 06` hits only `0x14232a135` (decal), `0x1424d2aa0` (cleanup), `0x1424e1419` (collector) and non-scene comparisons.
+  - Any rebuild/disable of existing particle emitters, lights or cloths in the readable demolish chain: `0x14337fdb0` bits, `0x1433814e0`, `0x143382190` do not call light/cloth/particle code; the only particle action is the state-5/6 `collapse_smoke.cfg` spawn in `0x1424d2030`.
+- **Not read / not re-read:** `0x1429afa90` Mesh property reader body (only `both about DeconstructionEffectDuration` default 3000 + reader address confirmed); `0x1424c490` cloth distance share formula (unrelated to state 5; only its call at `0x14231c954` confirmed); shipped `collapse_smoke.cfg` (Job 213B); `rust/app/src/dusty.rs` and `rust/effects/src/leaving/*` beyond path/grep; `0x1433814e0`/`0x143382190` beyond confirming no cloth/light/particle calls; protected bodies listed above; no game frame observed.
+- **What one sees (summary):** building model sinks/tilts/fades over 3000 ms state 5 (`0x1424bb7b0`) with `collapse_smoke.cfg` dust spawned once at state start; flags/cloth, lamps and existing particles receive no readable state-5 formula below boundary — they call the protected shared helper whenever the state record is active and are dropped if the helper writes alpha 0 (cloth not emitted; light off and not uploaded; particle update skipped); whether they fade or vanish otherwise is UNKNOWN.
+
+#### 6. Ran / scratch
+`117 about`/`short`/`code`/`bytes`/`callers`/`refs`/`slots`/`field`/`pattern` on all addresses above (all reads below `0x1478ed000`; `117 about 0x14ab99120`/`0x14abf73a0` gave only function metadata and `short` callee annotations touched protected code, which were **not used**); `both about DeconstructionEffectDuration`, `both about CollapseEffect`, `both about effect type 5`; repo path test for `rust/files/src/collapse.rs` and `rust/app/src/picture/taken_away.rs` (both absent). Scratch `/tmp/job220b`; `answer.md` kept.
+
+---
+
+### Job 220C — Anno 117 shipped data, shaders and viewer gaps for props, ground decals, cloths, lights and particles when a building is taken away (2026-12-30; 220C; installed `Anno117.exe` build 390 below `0x1478ed000`, fresh 117 `maindata`; PROVEN unless marked)
+
+
+**Fresh extraction, 2026-12-30 (installed 117 `maindata`):** 19,444 `.cfg` (706,641,729 B; includes 6,687 `shared/` copies that the game's index also sees), 12,769 `.ifo` (208,474,936 B), 417 `.rdp` (110,667,342 B; XML text), 296 shader files (119 `.fx`, 154 include, 23 `.fxm`; 4,580,843 B; the compiled `.fxo` cache was not read), `assets.xml`, `properties.xml`, `properties-meta.xml`, `templates.xml`, `datasets.xml` (51,622,189 B). All exe reads are `about`/`short`/`bytes`/`field` in today's `Anno117.exe` below `0x1478ed000`. No game frame, no Binary Ninja, no 1800 value used.
+
+#### 0. Short answer (shipped-data side)
+
+- **No shipped "effect list" of visual states exists in 117.** No `.cfg`, `.ifo`, `.rdp`, asset, template, property or dataset has a node named `EffectList`, `Effects`, `VisualState`, `StateEffect`, `DeconstructEffect`, `CollapseEffect`, `Deconstruction` or similar for buildings, props, ground decals, cloths, lights or particles. The timed visual-state list (types 1..10, including **type 5 collapse**) is **runtime only**: `0x143760880` decides state 5 / state 3 and calls the protected spawner `0x14a27b610` (via thunk `0x1422d43a0`); the receiver `0x1424d2030` inserts the type-0 record in the scene node's list; `0x1424bb7b0` reads it for the MODEL draw node.
+- **The only numeric `<Type>5</Type>` in all 19,444 `.cfg`** is a **LIGHT shape**: `Type 5 = AREA_QUAD` light (21 lights in 20 files: 17 `portrait/hdri/portrait_light_*.cfg` files with 18 lights + 3 `ui/3d_objects/world_map/token/*.cfg`; example `portrait_light_candle_scene.cfg:39` `<Type>5</Type>`, `:40` `<Name>Unnamed AREA_QUAD light</Name>`). It has no relation to effect/visual state 5.
+- **Sequence track types in `.cfg` are 0..3 only:** `TrackElement Type` 0 = 31,938, 1 = 950, 2 = 14,338, 3 = 2,977; no type 5. All `Effect`-named `.cfg` tags are SEQUENCE fields: `EffectRestartOffset`, `DisableEffects`, `RestartEffects` (30,327 each).
+- **Per-kind removal/state-5 config: NOT PRESENT for all five.** Props (FILE + prop `.cfg`), DECAL, CLOTH, LIGHT and PARTICLE have no deconstruct/collapse/removal tag, no state-5 shader or parameter, and no `DeconstructionEffectDuration` (that is a Mesh property on the building/asset, not in any of the 19,444 `.cfg`; 0 occurrences).
+- **The only state-5 data knobs are Mesh asset properties:** `DeconstructionEffectDuration` (default **3000 ms**; 0 on 2 assets and template `HarborPropObject`; 0 = no record) and `ForbidCollapseEffect` (1 asset -> state 3 fade, half duration). **`IgnoreRuinState` is the only per-part `.cfg` flag that changes state 5**: it exists only on **MODEL** nodes (`Config > Models > Config`), 28,104 occurrences, 27,869 × 0, **235 × 1 in 227 files**. No DECAL/CLOTH/LIGHT/PARTICLE node carries it (they have no `IgnoreRuinState` tag at all).
+- **Shaders:** a keyword scan of all 119 `.fx`, 154 includes and 23 `.fxm` finds collapse/dissolve **only in `ghost.fx`** (plus unrelated comments in `functions.fxh`/`functions_damage.fxh`); `ghost.fx` technique 13 `GhostCollapse` is the only collapse technique (1 opaque pass, `vsCollapseExplode` + `psCollapseExplode`), uses the model's diffuse texture and MODEL instance data; no cloth/decal/particle/light shader has a collapse/dissolve state; no `.fxm` names collapse/dissolve/ghost/ruin.
+- **Kinds 11/12 of `0x1424bb7b0`:** both map to **the same technique 13** in 117 (`0x14257adb0` case `11 12: v1=13`, bytes `0x14257ae7c 41 b9 0d 00 00 00`); 117 has no `CollapseOutlined` technique (search: only the unused stateblock `sbCollapseOutlinedMarkStencil` in `ghost.fx:2193`). The 11-vs-12 selector is runtime `node+0x88 & 0x7f00`; `node+0x88` is a copy of render-record `+0x38` (`0x1424b3d3a 89 87 88 00 00 00`); in the readable builder `0x14375b1c0` bits inside `0x7f00` come from runtime state (`Mesh+0x2d & 0x40` -> record bit 10 `0x400`; `visualState+0x4c` -> bit 9 `0x200`; `visualState+0x50` -> bit 12 `0x1000`), **not from any shipped tag**. No shipped tag or character links state 5 to kind 11 or 12.
+- **Particle link is separate from the five kinds:** state 5/6 spawns one `data/base/graphics/engine/feedback/collapse_smoke.cfg` for the root record (`0x1424d27e2` state test; path `0x1424d2867`; spawn `0x1424d28bd`). No building/prop/decal/cloth/light/particle `.cfg` references `collapse_smoke.cfg`; only ColorConfig 140577 `MeshGraphColors.DestructionEffect` names it (mesh-graph street destruction, not buildings).
+- **Order against MODEL's 3000 ms:** one shared record per object/scene node (`start = clock + trunc(30·d)` ms, `len = D` default 3000 ms; state 3 = `D>>1`). Shipped data gives no per-kind delay, duration or stagger for props/decals/cloth/lights/particles. The ORDER between MODEL and those kinds is therefore decided only in exe code (220A/220B/P): whether each kind's update reads the same state list is **not read here**.
+
+#### 1. "Effect-list" / type-5 search in shipped data (all 2026-12-30)
+
+| Where searched | Pattern | Result |
+|---|---|---|
+| 19,444 `.cfg` element names | `Effect`, `EffectList`, `Collapse`, `Deconstruct`, `Destruct`, `Dissolve`, `Ghost`, `Remove`, `Removal`, `Timer`, `State`, `Ruin`, `Fade`, `FadeOut` | Only `DisableEffects` 30,327, `RestartEffects` 30,327, `EffectRestartOffset` 30,327 (all SEQUENCE); `IgnoreRuinState` 28,104 (all MODEL); `DelayFadeOut` 12,723 (PARTICLE); `FadeDuration` 4,311 (DECAL); `FadeTime` 14,315 (DAYNIGHT_TRANSFORM); `cFadeOut*`/`cEnableBorderFadeout`/`cHeightMapFadeout*` 4,165 each (MATERIAL decal border fade); `FadeDuration` not in shader. **0** `EffectList`, `Collapse`, `Deconstruct`, `Destruct`, `Dissolve`, `Ghost`, `Remove`, `Removal`, `Timer`, `State` numeric. |
+| 19,444 `.cfg` numeric `<Type>` | `<Type>(\d+)</Type>` | TrackElement 0/1/2/3; LIGHT `Type` 0 (6,532), 2 (57), 8 (48), 6 (25), **5 (21, AREA_QUAD)**; DECAL `Type` Terrain/Terrain-Baked/Vehicle. No effect type 5. |
+| 12,769 `.ifo` | all element names (65 distinct) | **0** tags matching `Collapse|Dissolve|Deconstruct|Ruin|State|Remov|Fade|Ghost|Destruct|Effect`. |
+| 417 `.rdp` | all element names (126 tags incl. CDATA noise) | **0** `Collapse`, `Dissolve`, `Deconstruct`, `Ruin`, `Destruct`, `Ghost`; only `DisableViewAngleFade` (17 files) and `DistanceFade` (95 files). |
+| `assets.xml`, `properties.xml`, `properties-meta.xml`, `templates.xml` | element names with `Effect` + keyword scan `Deconstruct|Collapse|Destruct|Ruin|Taken|Remov|Dissolve|Ghost|Fade` | `DeconstructionEffectDuration` (2 assets, 1 template, 1 default), `ForbidCollapseEffect` (1 asset), `ShowCollapseEffect` (1 asset action), `DestructionEffect` (1 asset ColorConfig + 1 default), plus ruin/health/UI/buff/crowd tags (`RuinStateConfig` 42 assets+2 templates, `UsedRuinStateBehavior` 41+2, `CustomRuinStateCfg` 30, `RuinSmokeParticles` 67, `CrowdFadeOutDuration`, `CorpseFadeOutTime_*`, etc.) — no visual state 5, no effect list. |
+| `datasets.xml` | `EffectList|Collapse|Deconstruct|Destruct` + `RenderCondition` | No EffectList/type-5 list. `RenderCondition` dataset (line 1067) lists `ColorTransform`, `PhysicsTransform`, `DestructionTransform` (line 1081), `Ruin` (line 1173), `GroundDecalDefault` (1181)...; `DestructionType` dataset id 304 line 4984 (Street/Bridge/Production/... not visual); `RuinStateBehavior` dataset id 2437 with `AnimateWithRenderConditions` id 1 ("Render Conditions are set, which trigger predefined destruction animations"), `ReplaceWithCustomMesh` id 2, `SpawnDynamicRuinMeshes` id 3 (these are triggered by health ruin state, not demolish — Job 213). |
+
+`properties.xml` effect defaults that are **not** removal looks: `Mesh` block lines 2368–2382: `ConstructionEffectDuration 600` (2376), `DeconstructionEffectDuration 3000` (2377), `MoveEffectDuration 600` (2378), `ChangeGUIDEffectDuration 850` (2379), `ConstructionEffectScale 1` (2380). `GlobalConfig/RenderConditionIDs` lines 3393–3424 (`DestructionTransform 3` line 3396, `Ruin 26` line 3419).
+
+#### 2. State-5 data knobs: exact values, files and lines (fresh read)
+
+| Tag / file | Value / counts | Lines / reader |
+|---|---|---|
+| `Mesh/DeconstructionEffectDuration` | default **3000 ms**; 2 assets × 0, 1 template × 0 | `properties.xml:2377`; overrides `assets.xml:1723603` (asset 154600 "QO Nymphaeus Corpse (Collectable)", QuestObjectCollectibleWater) and `assets.xml:1723680` (asset 159107 "QO Nymphaeus Corpse", QuestObjectGeneric); template `HarborPropObject` `templates.xml:14253` (template name line 14248); definition `properties-meta.xml:13294` / default 14672. Reader `0x1429afa90` stores `Mesh+0x30` (`about`). |
+| `HarborPropObject` users | 2 assets: 107263 "HarborPropsRoman" (GUID line 400715; Template line 400712), 107336 "HarborPropsRomanFlat" (GUID 400759; Template 400756) | inherit Duration 0 -> no state-5 record (`0x143760880` returns when `arg2==0`, `0x1437608d7`). |
+| `Mesh/ForbidCollapseEffect` | 1 asset × 1 (no default in properties) | `assets.xml:269900` asset 151958 "Twitch Ornament Town Crier" (OrnamentalBuilding); definition `properties-meta.xml:13315`; reader `0x1429afa90` stores `Mesh+0x54` (`about`) -> state 3 fade, `len = D>>1`. |
+| `IgnoreRuinState` (MODEL tag) | 28,104 MODEL nodes in 17,545 `.cfg`; 0 = 27,869, **1 = 235 in 227 files** (15 building files, 174 props files, 21 other, 12 skins, 2 environment, 2 units, 1 quest). Examples: `.../celtic/buildings/residences/residence_tier01_02/residence_tier01_02.cfg`; `.../celtic/environment/decals/flower_decal_01_marshveg/flower_decal_01_marshveg.cfg` (its `IgnoreRuinState 1` is on its MODEL `highresplane`, line 154); `.../celtic/environment/props/rocks/celtic_cliff_02/*.cfg`; `.../roman/buildings/harbor/kontor_01/kontor_01.cfg`. | No other ConfigType has the tag (MODEL only). `0x1424bb985..990` tests `b[MODEL+0x192] & 2` (`bytes 48 8b 43 10 f6 80 92 01 00 00 02 0f 85 96 03 00 00`) and skips all state 5/6 deformation/kind change; MODEL reader `0x1424be5c0` (`about`). |
+| `ShowCollapseEffect` | 1 sequence action × 1 | `assets.xml:1514410` asset 149378 "Set ruined temple visibility" (Sequence, `ActionSetObjectVariation`); definition `properties-meta.xml:6460`; not a building/prop/decal/cloth/light/particle tag. No file sets `ShowDeconstructionEffect`. |
+| `DestructionEffect` (ColorConfig 140577) | 1 asset; `ParticleEffectCfg = data/base/graphics/engine/feedback/collapse_smoke.cfg`; `Sparseness` omitted -> default 2 | `assets.xml:185575–185577` (string at 185576); defaults `properties.xml:3261–3264` (`construct_dust_rect.cfg`, `Sparseness 2`), definitions `properties-meta.xml:26443/26447/26452`. Consumed only by mesh-graph pile destruction (`0x142eca450`/`0x142eca9a0`), not buildings (Job 213). |
+| `Dying/DeathEffectDuration` | 1 asset, 20000 | `assets.xml:405885` asset 1001521 "Dying Object"; health/Dying path only (Job 213). |
+| `RenderConditionIDs` use in `.cfg` | **DestructionTransform bit (value 4): 0 occurrences** in all 19,444 `.cfg` (`<Conditions>` and `<Condition>`). **Ruin bit 0x2000000: 689 occurrences** = `<Condition>` 518 (515 units, 3 other; SEQUENCE TrackElement and COLOR_TRANSFORM State) + `<Conditions>` 171 (160 VISIBILITY_TRANSFORM, 10 ORIENTATION_TRANSFORM, 1 BONELINK_TRANSFORM; all in unit/quest files; **0 in buildings, props, decals, cloth, light, particle cfgs**). | `properties.xml:3393–3424`; `datasets.xml:1081` / 1173; reader `0x1424d9730` builds the name->bit map for transform `Conditions` (32-bit loop over `arg1+0x18`, format `%d Conditions`). |
+
+#### 3. The five kinds in the 19,444 `.cfg` — counts and complete tag lists
+
+117 has **no `PROP`/`PROPCONTAINER` ConfigType** (unlike 1800): a prop beside a building is a **`FILE`** node inside the building `.cfg` pointing at a prop `.cfg` (which itself is `MAIN` + `MODEL` + `MATERIAL` + ...). All 89,033 `FILE` nodes (4,860 files) carry `<FileName>`; 88,935 are non-empty and **every one ends `.cfg`** (98 empty). Top targets: `library/props/lamps` 7,007, `.../generic/temple_landoflions_reuse` 4,925, `.../props/vegetation/trees/tree_cypress_01` 2,981, `library/props/furniture` 2,976, `.../storage/market` 2,894, `.../decoration/plants` 2,849, `.../storage/barrels` 2,703, `.../storage/baskets` 2,526. Example: `data/base/graphics/library/props/decoration/buckets/bucket_water_01.cfg` = MAIN + MODEL + 2 MATERIAL (MODEL has `IgnoreRuinState 0` line 207).
+
+All ConfigTypes used in 117 (21): ANIMATION 237,902; ANIMATION_TRANSFORM 9,127; BONELINK_TRANSFORM 6,083; **CLOTH 603**; COLLISION 354; COLOR_TRANSFORM 3,126; DAMAGE_TRANSFORM 48; DAYNIGHT_TRANSFORM 14,315; **DECAL 4,311**; DISTANCESCALE_TRANSFORM 23; **FILE 89,033**; **LIGHT 6,683**; MAIN 19,444; MATERIAL 90,333; MODEL 28,104; OBJECTLINK_TRANSFORM 48; ORIENTATION_TRANSFORM 125,194; **PARTICLE 12,723**; RENDERFLAG_TRANSFORM 111; SEQUENCE 30,327; VISIBILITY_TRANSFORM 10,807. (A `FILE` reference plus its target prop `.cfg` is what the task calls "props".)
+
+| Kind (ConfigType) | Nodes / files | In `/buildings/` paths | Direct leaf tags (all nodes unless noted) | `Transformer/Config` children (by parent) |
+|---|---|---|---|---|
+| **FILE** (props) | 89,033 / 4,860 | 65,092 (props 2,637, units 8,956, other 6,840, quest 3,668, skins 1,006, environment 770, effects 39, ui 25) | `FileName` 89,033 (88,935 non-empty, all `.cfg`), `Name` 88,861, `AdaptTerrainHeight` 0=66,715/1=22,318, `DeformToTerrainHeight` 0=72,542/1=16,491, `VisibleFlags` 0=88,736 + 6×49, 3×43, 512×43, 5×33, 2×32, 1×27, 4×27, 1024×23, 2048×20, ..., `ExcludeFromMerging` 36,266 | ORIENTATION 87,544; VISIBILITY 8,542; BONELINK 5,583; COLOR 2,302; ANIMATION 1,223; DAYNIGHT 222; OBJECTLINK 27; RENDERFLAG 17; DAMAGE 12; DISTANCESCALE 1 |
+| **DECAL** (ground decals) | 4,311 / 2,708 | 3,931 (props 103, other 147, environment 37, quest 35, skins 24, decals 23, units 7, effects 4) | `Type` Terrain 4,159 / Terrain-Baked 121 / Vehicle 31; `Name` 104; `Extents.x/.y/.z` 4,311; `TexCoords.x/y/z/w` 4,311; `OnStreets` 4,311; **`FadeDuration` 4,311: 1000 × 4,293, 20 × 8, 15 × 5, 20000 × 3, 10 × 2** (all non-1000 are wildlife/quest/first-person `vehicle_tracks_mount_car.cfg` cfgs; e.g. crocodile/dromedary/hippo/jackal); `HasDetails` 4,311; `DetailMeshEmpty` 4,311; `DetailTemplateFileName` 4,009; `DetailColorKey`/`DetailColorTolerance` 4,311; `DetailAlphaRef`/`DetailDensity` 4,311; `GenerateGrassOnDecal` 4,311; `AdaptTerrainHeight` 0=4,257/1=54; `VisibleFlags` 0=4,311; `ExcludeFromMerging` 2,096 | ORIENTATION 3,217; VISIBILITY 48; COLOR 14 |
+| **CLOTH** | 603 / 404 | 225 (units 193, props 152, other 31, quest 2) | `FileName` 603, `Name` 603, `Gravity` 603, `WindStrength` 603, `LineSize` 603, `LocalWindDirection` 603, `AllowLocalWind` 603, `UniqueSimulation` 603, `DamageTearingEnabled` 603, `AdaptTerrainHeight` 0=565/1=38, `CollisionIndex` 428, `ExcludeFromMerging` 96, `VisibleFlags` 0=603 | ORIENTATION 564; RENDERFLAG 94; VISIBILITY 54; BONELINK 6; COLOR 1 |
+| **LIGHT** | 6,683 / 1,073 | 5,656 (other 679, quest 155, props 70, units 43, skins 36, effects 34, ui 6, environment 4) | **`Type`: 0=6,532 (point), 2=57, 8=48, 6=25, 5=21 (AREA_QUAD)**; `Diffuse.r/g/b/a` 6,683; `Range` 6,683; `Falloff` 6,683; `Theta`/`Phi` 6,683; `CastShadows` 6,683; `Volume` 6,683; `GraphDuration` 6,683; `AnimateSpeed` 6,683; `ClusteredShading`/`NoFog`/`DoubleSided`/`BaseOffset`/`Width`/`Height`/`LensFlare`/`TextureVolume` 6,683; `LightTexture` 1; ColorGraph keys 55,703; `AdaptTerrainHeight` 0=4,777/1=1,906; `VisibleFlags` 0=6,683; `ExcludeFromMerging` 2,974 | ORIENTATION 6,669; ANIMATION 5,561; DAYNIGHT 4,859; VISIBILITY 155; BONELINK 7; DAMAGE 5; COLOR 1 |
+| **PARTICLE** | 12,723 / 1,545 | 10,035 (other 1,249, units 734, effects 357, props 148, quest 101, skins 89, environment 8, ui 2) | `FileName` 12,718 (12,718 non-empty), `Name` 12,716; `DelayFadeOut` 0=11,145 / 1=1,578; `AlwaysVisible` 0=12,656 / 1=67; `AdaptTerrainHeight` 0=9,206 / 1=3,517; `TimeScale`/`WindImpact`/`Alpha`/`EmissiveIntensity`/`ReceiveShadows`/`SoftParticlesEnabled`/`EarlyPass`/`IsEmitterBound`/`UseDepthBias`/`DarkenAtNight`/`BypassExposure` 12,723; `VolumeBlended` 7,962; `VolumeBlendOpaquePass` 7,274; `TextureAtlas` 22; `DistanceScale*` 12,702; `WorstLoDDensity;/WorstLoDDistance;` 6,754; `ExcludeFromMerging` 4,512; `VisibleFlags` 0=12,723 | ORIENTATION 12,587; DAYNIGHT 9,004; COLOR 286; VISIBILITY 276; DAMAGE 31; ANIMATION 25; OBJECTLINK 7; BONELINK 3; DISTANCESCALE 3 |
+| *(MODEL, reference)* | 28,104 / 17,545 | 11,278 (props 6,406, other 5,842, units 3,660, quest 428, ui 301, skins 83, effects 72, environment 27, decals 7) | **`IgnoreRuinState`: 0=27,869, 1=235**; `FileName` 28,087; `AdaptTerrainHeight` 0=26,409/1=1,695; `DeformToTerrainHeight` 0=25,398/1=2,706; `IsBoneLinkAnchor` 28,104; `VisibleFlags` 0=28,104; `Name` 21,573; `PresetName` 16,587; `ExcludeFromMerging` 9,749; `EntitiesFileName` 1,095; `Color0..6.*` | ORIENTATION 14,259; ANIMATION 2,318; VISIBILITY 1,732; COLOR 522; BONELINK 482; DAYNIGHT 230; DISTANCESCALE 19; OBJECTLINK 14 |
+
+Examples with exact lines (building `coliseum_naumachia.cfg` has all five kinds: FILE 786, DECAL 5, CLOTH 1, LIGHT 30, PARTICLE 17):
+- `data/base/graphics/roman/buildings/wonders/coliseum/events/naumachia/coliseum/coliseum_naumachia.cfg`: FILE first line 21; CLOTH `<Clothes><Config><ConfigType>CLOTH</ConfigType>` line 20228 (BONELINK_TRANSFORM, ORIENTATION_TRANSFORM, RENDERFLAG_TRANSFORM Flags 65536; `FileName .../sail_01_02.rdm`, `Gravity 0.1`, `WindStrength 2`, `LineSize 1`, `DamageTearingEnabled 0`); PARTICLE line 20305; DECAL line 21122; LIGHT line 21798 (ANIMATION_TRANSFORM, DAYNIGHT_TRANSFORM FadeTime 3 TimeSlice 2, ORIENTATION_TRANSFORM; Type 0, Range 1, Falloff 2, GraphDuration 4).
+- Building `data/base/graphics/celtic/buildings/institution/institution_01/institution_01.cfg`: 43 FILE (line 21), 1 DECAL (line 2696, `FadeDuration 1000` line 2795, Type Terrain), 5 MODEL (line 968).
+- Building `data/base/graphics/celtic/buildings/ornaments/flags/flag_playerlogo_01.cfg` has CLOTH (line 462); `data/base/graphics/celtic/buildings/production/chemical/lye/chemical_lye.cfg` has PARTICLE (line 1979; first transformer is `VISIBILITY_TRANSFORM Conditions 32`).
+- DECAL example with height-map border fade: `data/base/graphics/celtic/buildings/ornaments/wicker_man/wicker_man_01.cfg` — DECAL line 1558, `Type Terrain` 1666, `FadeDuration 1000` 1677 (border-fade material lines as Job 206).
+
+#### 4. What shipped data says per kind while the building is taken away
+
+| Kind | Removal / state-5 tag in its own data | Other fade/state data shipped | Shader data | Shipped link to state 5 / kind 11-12 |
+|---|---|---|---|---|
+| **Props** (FILE -> prop `.cfg`) | **NOT PRESENT.** No removal/collapse/state tag; `VisibleFlags` is variant selection; `IgnoreRuinState 1` in 174 prop files only on their MODEL nodes. | `VISIBILITY_TRANSFORM` (8,542), `COLOR_TRANSFORM` (2,302), `DAYNIGHT_TRANSFORM` (222) on FILE nodes use day/condition bits; Ruin bit 0x2000000 never on building FILE nodes (only 160 unit FILE nodes). Prop MODELs carry `IgnoreRuinState` (same as building MODELs). | MODEL shaders (`model_pbr.fx` etc.) + `ghost.fx` technique 13 only if its MODEL node receives ghost kind 11/12; `prop_visibility.fx`/`prop_generate.fx` contain no collapse/dissolve/fade/ruin keyword. | Only through MODEL draw path (exe); no shipped tag. |
+| **Ground decals** (DECAL) | **NOT PRESENT.** No deconstruct/removal tag. | `FadeDuration` 4,311 (1000 default; 18 other on wildlife/vehicle track cfgs); reader stores DECAL `+0xb8` (`0x14232b262 lea r8,[rsi+0B8h]`, call at `0x14232b273`). Its consumer was not found in the readable manager/update code; `RENDER-CORE` §11.5 lists `FadeDuration`/`+0x74` fade state as still unbuilt and protected walker `0x14addb360` UNKNOWN. `VISIBILITY_TRANSFORM` 48, `COLOR_TRANSFORM` 14. | `decal_pbr.fx`: `FadeDecalBorder` (line 154) and `cEnableBorderFadeout` / height-map cut (533/567/578) are the **grid edge** fade (Job 206/180), not removal; `psDecal` vehicle-track age fade is only Type Vehicle (lines 408–424). No collapse/dissolve. | No DECAL in ghost.fx; no state-5 tag. |
+| **Cloths** (CLOTH) | **NOT PRESENT.** No deconstruct/removal tag. | No FadeDuration/FadeOut tag at all; `RENDERFLAG_TRANSFORM` on 94 cloth nodes (e.g. Flags 65536), `VISIBILITY_TRANSFORM` 54; `DamageTearingEnabled` 603 (tearing damage, not removal). | `cloth.fx`: damage darkening/alpha (`AddDamageRGB`/`AddDamageAlpha`, lines 204–223, 558–562) only; no collapse/dissolve/FadeOut/state. | No CLOTH in ghost.fx; no state-5 tag. |
+| **Lights** (LIGHT) | **NOT PRESENT.** No deconstruct/removal tag. | `DAYNIGHT_TRANSFORM` 4,859 with `FadeTime` (3 ×10,527, 0.25 ×3,369, 0 ×305, ...) is day/night fade; `GraphDuration`/ColorGraph; `Type 5` is AREA_QUAD shape only. | `light.fx`: volume depth fade (line 433) and far fade (799/835/847); no collapse/dissolve/state. | No LIGHT in ghost.fx; no state-5 tag. |
+| **Particles** (PARTICLE) | **NOT PRESENT.** No deconstruct/removal tag; no particle cfg references `collapse_smoke.cfg`. | `DelayFadeOut` 1=1,578 (only changes the distance size of the existing far fade, Job 189 / `effect_afar_117`); `AlwaysVisible` 1=67; `AdaptTerrainHeight` 1=3,517; `.rdp` (417 files): Looped 0=176/1=241, DoSort 0=366/1=51, Invincible 0=245/1=169/absent=3, SelfOcclusion 1=114, TerrainAdapt 1=3, DistanceFade 1=6, DisableViewAngleFade 1=6. | `particle_bindless.fx`: LOD fade, view-angle fade, `PCF_DISTANCE_FADE` only; no collapse/dissolve. `collapse_smoke.cfg` is a **separate feedback cfg** spawned by `0x1424d2030` state 5/6, not referenced by any building/prop cfg. | No PARTICLE in ghost.fx; no state-5 tag. |
+
+#### 5. Shaders, `collapse_smoke.cfg` and kinds 11/12 (fresh read, 2026-12-30)
+
+- **Keyword scan (119 `.fx` + 154 include + 23 `.fxm`):** `Collapse` 29 lines in 3 files — `ghost.fx` 25, `functions.fxh` 3 (comments on collapsed taps, lines 1705/1708/1716), `functions_damage.fxh` 1 (comment "collapsed rooms", line 23); `Dissolve` 6 lines only in `ghost.fx`; `GhostCollapse`/`vsCollapse`/`psCollapse`/`CollapseExplode`/`CollapseDissolve`/`GhostParam` only in `ghost.fx` / `constants_ghost.fxh`; `CollapseOutlined`, `Deconstruct` 0; `.fxm` 0 collapse/dissolve/ghost/ruin/deconstruct.
+- **`ghost.fx` (94,971 B, 2,848 lines):** 25 techniques; collapse is **technique 13 `GhostCollapse`** (line 2639): one pass `p1` with `sbNoCull`, `vsCollapseExplode()` (line 1558), `psCollapseExplode()` (1598). Helpers: `CollapseDissolve` 1442, `CollapseDissolveApproximate` 1459, `CollapseAnimate` 1474, `CollapseExplodePosition` 1500, `CollapseInteriorMapping` 1315; unused flags `VS_GHOST_COLLAPSE_ANIMATE 0x4` (207), `OUTLINE_COLLAPSE_FADEOUT 0x20` (1190), unused stateblock `sbCollapseOutlinedMarkStencil` (2193). No technique in 117 names `CollapseOutlined`; only text occurrence is the unused stateblock in `ghost.fx`. Formulas (as shipped, whole): `noise = saturate(0.8·cNoiseTex3D(posOS·0.3).r + 0.2·cNoiseTex3D(posOS·1.5).r)`; `clip(noise − AbsPow(saturate(t−1)·2, 0.3)·1.01)`; `discard` if `cNoiseTex(uv·10).r < 0.6`; `y −= Pow2(2t)`; `xz += normalWS·sqrt(t)·(0.05 + frac(x+y+z)·0.5)·sqrt(1−|normalWS.y|)`; `y = clamp(y, h + 0.02 + frac(x·10+z·10)·0.08, h + 100) − wasBeneathTerrain − 0.1·LinearStep(0.85, 1, t)`; diffuse × 0.25, `PbrLighting` (GI/AO/Reflections off, Gloss 0.1, Metallic 0, Glow 0), `output.a = 1.0` (sRGB diffuse sample, `clip(a−0.02)`).
+- **`0x14257adb0` kind -> technique (re-read today, `short`):** switch on `u8(arg4)`; case `11 12: v1 = 13` then `0x14257af80(arg1,arg2,arg3,13)`; bytes `0x14257ae7c 41 b9 0d 00 00 00` (`mov r9d,0Dh`). Kinds 0 -> {0,1}, 15 -> {18,20}, 13 -> {14,15}, 14 -> {16,17}, 16 -> {19,21} etc. So in 117 **kinds 11 and 12 are identical in the shader** (both technique 13; group 11 -> time ×1.5).
+- **Kinds 11/12 selector is runtime, not shipped:** `0x1424bb7b0` state 5/6 at `0x1424bb9a6` (`f7 83 88 00 00 00 00 7f` = `test dword [rbx+88h],7F00h`) sets `kind = 11 + (test != 0)` and stores it at `0x1424bba0b` (`88 43 6c`), after `0x1424bba07` (`44 89 5b 50 88 43 6c` = set `node+0x50 bit21`, store kind); `node+0x88` is copied from render-record `+0x38` in `0x1424b3870` at `0x1424b3d3a` (`89 87 88 00 00 00`). In `0x14375b1c0` the only bits of `0x7f00` set are: record `0x400` when `Mesh+0x2d & 0x40` (`0x14375b38b f6 43 2d 40 74 3c`, `0x14375b391 81 0f 00 04 00 00`), record `0x200` when `visualState+0x4c != 0x00FF00FF` (`0x14375b484 81 0f 00 02 00 00`), record `0x1000` when `visualState+0x50 != 0x00FF00FF` (`0x14375b4a9 81 0f 00 10 00 00`); last two gated by `Mesh+0x2e & 8`. Writer of `Mesh+0x2d bit 6` is not found below boundary (protected); none of these values is a shipped tag. `0x1424bb985` `IgnoreRuinState` test (`48 8b 43 10 f6 80 92 01 00 00 02 0f 85 96 03 00 00` at `0x1424bb985`) still skips the whole look for the 235 MODELs.
+- **`collapse_smoke.cfg` (fresh extract, `data/base/graphics/engine/feedback/collapse_smoke.cfg`, 2,909 B from `zz_patchfiles_150.rda`):** 1 PARTICLE (`dust_construction_small_01`, `FileName .../effects/air/rdp/dust_construction_small_01.rdp`, TimeScale 1.2, scale 0.3 in ORIENTATION_TRANSFORM, Color 0.60382736, Alpha 0.25, SoftParticlesEnabled 1, DelayFadeOut 0, AdaptTerrainHeight 0); 1 SEQUENCE (SequenceID 0, Looped 0, Speed 1): Track 4 Type 2 Start 0 End 7166 Condition 32 (no ParticleID), Track 5 Type 1 Start 1167 End 7167 ParticleID 0; 0 sound tracks. Spawned for state 5/6 by `0x1424d2030` (`0x1424d27e2 41 80 ec 05 41 80 fc 01 0f 87 bc 01` = state−5 ≤ 1; path `0x1424d2867 48 8d 15 a2 82 0b 03`; spawn call `0x1424d28bd e8 ae 94 08 00` -> `0x14255bd70`), root only (child FILE records recurse with arg8=1).
+- **What the five kinds' shaders do not have:** no dissolve/fade/collapse/ghost in `model_pbr.fx`, `model_decal.fx`, `decal_pbr.fx` (only decal grid-edge alpha and Type Vehicle track age), `cloth.fx` (damage alpha only), `light.fx` (volume depth fade/far fade), `particle_bindless.fx` (LOD/view-angle/distance fade), `prop_visibility.fx`/`prop_generate.fx` (0 keyword hits).
+
+#### 6. Order against the MODEL's 3000 ms (as far as shipped data states it)
+
+- `d = sqrt((x_obj − x_ref)² + (z_obj − z_ref)²)` in tiles (`0x143759c40` at `0x143759d51..d62`, store `c5 fa 11 76 48`); `delay = trunc(D_toward_zero(d · 30))` ms (`0x143760880`, 30 at `0x1463243f0`; `0x143760cc8 vmulss`; the earlier constant `0.0078125` etc. are elsewhere in the same function).
+- `D = q[prop + arg2·8 + 0x30]` with `arg2=0` -> `DeconstructionEffectDuration` (qword at Mesh-property block `+0x30`; `0x14375fa9c 48 8b 54 d8 30 eb 02 33 d2`, identified by `0x1429fa210(t1)`; reader `0x1429afa90`); default 3000 ms, 0 -> no record (`0x1437608d7 if arg2 == 0 goto return`; `0x1437608b5` requires comp record `b[arg1+0x30] > 3`).
+- State/duration (`0x143760880`): with `sil = (arg3==1)`, `delay = j`, `len = D`: blueprint (`(StateBits b[obj+0xb4] >> 5) & 1`) -> `sil=0; len=D>>1; delay=j`; health/ruin flag `0x14372edd0(comp386)` -> `sil=0; len=D>>1; delay=0`; `Mesh[+0x54] ForbidCollapseEffect != 0` -> `sil=0; len=D>>1; delay=j`; else `sil=1; len=D; delay=j`. `state = (arg3==0) ? 1 : sil·2 + 3` -> **5** collapse or **3** fade (`0x143760d35` etc.). Start = `clock_ms + delay`.
+- **One record, all kinds:** the single state-5 record (`start`, `len = D` default 3000 ms) is what MODEL reads in `0x1424bb7b0` (`t = clamp((clock+0x320 − start)/len, 0, 1)`; sink `−0.1·pow2(clamp(t/0.05,0,1)) − 3t³` reaching −3.1 at t=1; tilt max 0.03927 rad/axis; alpha `1 − clamp((t−0.7)/0.3,0,1)`; constants as Job 213); `ghost.fx` technique 13 gets `t_s = 1.5·clamp((clock−start)/D,0,1)` (group 11), so dissolve begins at `t_s=1` = **2/3·D = 2000 ms** (D=3000) and everything is clipped at `t_s=1.5` = **D = 3000 ms**. `collapse_smoke.cfg` runs 0..7166/7167 ms independently of D. State 3 fade runs `D/2` = 1500 ms (`0x1424d3110` gives 20,000 ms extra grace; state 5/6 never expires by timer).
+- **No shipped per-kind timing:** no prop/decal/cloth/light/particle `.cfg` or asset tag supplies a delay, duration, stagger or order for removal (search in §1). Whether the FILE/CLOTH/LIGHT/PARTICLE/DECAL update code asks the same visual-state list for state 5 and in which order it acts against MODEL is **exe-only** (220A/220B/P); **not read here**.
+
+#### 7. Address / byte table (what code does · viewer today · what finds it again)
+
+All below `0x1478ed000`. Viewer is read-only state today (`rust/files/src/collapse.rs` and `rust/app/src/picture/taken_away.rs` are absent, see §9).
+
+| Address · bytes | What code does in the engine | Viewer today | Finds again |
+|---|---|---|---|
+| `0x14257adb0` (456 B; `0x14257ae7c 41 b9 0d 00 00 00`) | Ghost request builder's kind->`ghost.fx` technique mapper (called by `0x14257a8d0` at `0x14257aaf5`): kinds 11 and 12 both get technique 13 (`mov r9d,0Dh` + call `0x14257af80(...,13)`), kind 0 -> {0,1}, 15 -> {18,20}, etc. | not used | kind-switch `0x14257ade7`, case `11 12` bytes `41 b9 0d 00 00 00`; technique names in shipped `ghost.fx` |
+| `0x1424bb7b0` (1,480 B; `0x1424bb985 48 8b 43 10 f6 80 92 01 00 00 02 0f 85 96 03 00 00`; `0x1424bb9a6 f7 83 88 00 00 00 00 7f`; `0x1424bba07 44 89 5b 50 88 43 6c`; `0x1424bba0b 88 43 6c`) | MODEL mesh visual-state reader: state 5/6 collapse; skips all look if MODEL `+0x192` bit1 (`IgnoreRuinState`) set; else sets `node+0x50 |= 0x200000` (bit21, normal draw kept), chooses kind 11/12 from `node+0x88 & 0x7f00`, applies sink/tilt/alpha. | not used (no 117 state reader; GLSL show mirrors part only) | bytes above; state switch bytes in Job 213; constants `0x14632388c`/`0x146323af0`/`0x146323e10` |
+| `0x1424b3870` (1,404 B; `0x1424b3d3a 89 87 88 00 00 00`) | Mesh-record apply helper: copies render-record flags/condition dword `arg2+0x38` into node `arg1+0x88` when changed (`i[arg1+0x88]=i[arg2+0x38]`), so `node+0x88 & 0x7f00` is record bits 8..14. | not used | store `89 87 88 00 00 00`; called from `0x1424b4110` at `0x1424b452b` |
+| `0x14375b1c0` (792 B; `0x14375b38b f6 43 2d 40 74 3c`, `0x14375b391 81 0f 00 04 00 00`; `0x14375b484 81 0f 00 02 00 00`; `0x14375b4a9 81 0f 00 10 00 00`) | Builds the mesh render-record flags/colours: among them record bit 10 (0x400) from `CPropertyMesh+0x2d & 0x40`, bit 9 (0x200) from `visualState+0x4c != 0x00FF00FF`, bit 12 (0x1000) from `visualState+0x50 != 0x00FF00FF` (latter two require `Mesh+0x2e & 8`); these are the runtime bits in `0x7f00` that choose kind 12 over 11; no shipped tag sets them here. | not used | bytes above; base `0x14375b1c0`; Job 173/210 mark for other bits |
+| `0x14375fa70` (75 B; `0x14375fa9c 48 8b 54 d8 30`, not `0x14375fa97` which is `48 85 c0`), `0x14375fab6 call 0x143760880` | Picks the Mesh duration: `t1=q[comp+8]+0x20`, `r1=0x1429fa210(t1)`, `D=q[r1 + arg2*8 + 0x30]` (`arg2=0` -> `DeconstructionEffectDuration`, `arg2=1` -> `MoveEffectDuration`), calls `0x143760880(mesh, D, arg2+1)`. Called from destruct flag bit14 (`0x14337fdb0` at `0x143380023`). | not used | bytes `48 8b 54 d8 30`; call `0x14375fab6`; tag `DeconstructionEffectDuration` `0x145682f18` |
+| `0x143760880` (1,563 B; `0x1437608b5` comp byte <=3 return; `0x1437608d7` arg2==0 return; `0x143760cbf 40 0f 94 c6` sete sil; `0x143760cc8` vmulss 30) | Starts state 5 collapse or state 3 fade with ForbidCollapseEffect/health/blueprint rules; `delay = trunc(30·d)` ms; `len = D` or `D>>1`; `state = sil·2+3`; spawns through protected `0x14a27b610`; resets `mesh+0x10=-1`, `mesh+0x30=0`. | not used | `0x143760cbf`, `vmulss 30` constant `0x1463243f0`; `0x143760d35` state formula; Job 213 |
+| `0x1429afa90` (Mesh property reader; `about`: `DeconstructionEffectDuration -> [arg1+0x30] by 0x14042ead0`, `ForbidCollapseEffect -> [arg1+0x54] by 0x140400350`) | Reads the Mesh property block: default 3000 ms from `properties.xml:2377`, ForbidCollapseEffect, Construction/Move/ChangeGUID durations. | not used | tags `DeconstructionEffectDuration` `0x145682f18`, `ForbidCollapseEffect` `0x145683930`; `about` offsets |
+| `0x1424d2030` (2,584 B; `0x1424d27e2 41 80 ec 05 41 80 fc 01 0f 87 bc 01`; `0x1424d2867 48 8d 15 a2 82 0b 03`; `0x1424d28bd e8 ae 94 08 00`) | Visual-state receiver: for state 5/6 spawns `collapse_smoke.cfg` once for root (scale × MeshRadius if >0, effect `+0x44 |= 0x1000`), child FILE parts recurse same state/delay with arg8=1 (no smoke); sets start = clock + delay, duration = arg5. | `rust/app/src/dusty.rs:89` only uses the cfg path as an own show burst (OF_117 `burst`), not state-driven | bytes above; path string `0x14558ab10`; call `0x14255bd70` |
+| `0x14232afa0` (1,281 B; `0x14232b262 4c 8d 86 b8 00 00 00 45 33 c9 48 8d 55 d0`, call `0x14232b273 e8 48 2c 10 fe`) | DECAL config reader: reads `Type`, `Name`, `Extents`, `TexCoords`, `OnStreets`, **`FadeDuration` -> `+0xb8`** (`r8 = rsi+0xb8`, `0x14042dec0`), details, `GenerateGrassOnDecal`; no removal/state tag read because none exists. | reader not used; `rust/files/src/parts.rs` reads DECAL Extents/Type only; FadeDuration not read | bytes at `0x14232b262`; tag `FadeDuration` `0x14556a3b0`; RENDER-CORE §11.2 |
+| `0x1424d9730` (536 B; `4c 89 74 24 20 55 48 8d 6c 24 e0 48 81 ec 20 01 00 00 f3 44 0f b8 41 18 4c 8d 71 18`) | Builds the name->bit map for transform `Conditions`: formats `"%d Conditions"`, loops 32 bits over `arg1+0x18` calling `0x144b284e0` (insert name -> bit); used by transform constructors (table entries at `0x1455901e0` etc.). | not used | prologue bytes; loop `0x1424d9900`; `about RenderConditionIDs` |
+| `0x143759c40` (327 B; `0x143759d62 c5 fa 11 76 48`) | Distance from object x/z to CBuildModeManager reference entry `d = sqrt(dx²+dz²)` tiles, stored `mesh+0x48`; source of `trunc(30·d)`. | not used | store bytes at `0x143759d62`; caller `0x14337fdb0` at `0x14337ffeb` |
+
+#### 8. Old-doc marks (read again 2026-12-30; old files not edited)
+
+- **Job 213 / 213B (117 doc lines 4833 ff., 4962 ff., 5299–5364): confirmed 2026-12-30** against the fresh extracts: `DeconstructionEffectDuration` default 3000 (`properties.xml:2377`), 2 assets × 0 (lines 1723603/1723680 = 154600/159107), template HarborPropObject line 14248/14253 0; `ForbidCollapseEffect` 1 asset (151958, line 269900); `IgnoreRuinState` 28,104 / 17,545 files / 27,869 × 0 / 235 × 1 (add: the 235 ones are in **227 files**, 174 under `/props/`, 15 under `/buildings/`, 12 skins, 21 other, 2 environment, 2 units, 1 quest; only MODEL); `DestructionEffect.ParticleEffectCfg = collapse_smoke.cfg` (`assets.xml:185575–185577`), `Sparseness` default 2 (`properties.xml:3261–3264`); `collapse_smoke.cfg` 2,909 B from `zz_patchfiles_150.rda`, 1 PARTICLE, TimeScale 1.2, scale 0.3, alpha 0.25, color 0.60382736, tracks 0..7166 (Type 2, Condition 32) and 1167..7167 (Type 1, ParticleID 0), no sound; `ghost.fx` 25 techniques, technique 13 `GhostCollapse` at line 2639, helpers 1442/1459/1474/1500/1558/1598, unused flags 207/1190, stateblock 2193, no `CollapseOutlined` technique; `0x14257adb0` maps 11/12 -> 13 only. **Small address correction:** Job 213B row (line 4914) writes `0x14375fa97 mov rdx,[rax+rbx*8+30h]` — `0x14375fa97` is `test rax,rax` (`48 85 c0`); the mov is at **`0x14375fa9c`** (`48 8b 54 d8 30`); function start `0x14375fa70` is right.
+- **Job 182 (117 doc lines 343, 3565–3626): collapse-smoke values confirmed** (`collapse_smoke.cfg` tracks/values above; state 5/6 kind 11/12 formula unchanged). No new WRONG in the parts this piece covers.
+- **Job 183 (117 doc lines 3663–3698): shipped `FadeDurationInMs 400` confirmed 2026-12-30** — `assets.xml:162983` in asset 142880's `BuildModeFeature` (`Template BuildmodeFeature` line 162978, with `MinimumAlpha 40`, `CheckRadius 8`). It is the build-ghost-mode fade, not a removal fade. Nothing else in Job 183 touches this job's five kinds. **Card 186** is Anno 1800 `export.bin`/InfoTips (`ANNO1800-ARCHIVE-FILEDB-MAP.md:363`), 1800-only and not re-read here; nothing in it applies to 117.
+- **Job 206 / `ANNO117-RENDER-CORE.md` §11.2 (line 1926) and §11.5 (1999): confirmed 2026-12-30** — DECAL reader `0x14232afa0` stores `FadeDuration` into `+0xb8` (`0x14232b262`); `FadeDuration` consumer is still **UNKNOWN** (protected `0x14addb360` update walker; my `117 field 0xb8 --in 0x142320000 0x142340000` found only the reader `0x14232b262` and unrelated structs; `--in 0x142560000 0x142580000` only unrelated structs). No proof that `FadeDuration` is a removal fade.
+- **`ANNO117-05-CONFIG.md` 107.3 / `ANNO117-13-PROP-DESCRIPTOR.md`: confirmed 2026-12-30** for the all-`.cfg` census: 19,444 files, 21 kinds occur, MATERIAL 90,333 uses, ANIMATION 237,902. **Add:** 117 uses **no `PROP`/`PROPCONTAINER` ConfigType at all**; its props are FILE nodes pointing to `.cfg` files (88,935/88,935 non-empty targets end `.cfg`).
+- **Job 205 / 173 (ghost preview): confirmed** — no CollapseOutlined / collapse constant is used by the placement techniques; ghost.fx technique 13 is the only collapse.
+
+#### 9. Viewer gaps (read-only, 2026-12-30)
+
+- `rust/files/src/collapse.rs` is **absent**; `rust/app/src/picture/taken_away.rs` is **absent**. `rust/app/src/picture/` has only `asked.rs bound.rs draws.rs feels.rs hole.rs hour.rs in_hand.rs limit.rs lines.rs mouse.rs opened.rs plays.rs set_down.rs thread.rs`.
+- No code in `rust/` names `DeconstructionEffectDuration`, `ForbidCollapseEffect`, `GhostCollapse`, `vsCollapseExplode`, or DECAL `FadeDuration` (grep 2026-12-30: 0 hits). `GhostCollapse` appears only in `rust/files/src/parts.rs:1226` as a comment, tied to `here.above.is_ruin` (`parts.rs:1227 let is_fallen = here.above.is_ruin && !is_cloth && !is_on(entry, "ignoreruinstate")` — the 1800 health-ruin look, address comment `0x141caaf31`, not 117 demolish).
+- Taking away is immediate and silent: `rust/app/src/desk/plot.rs:61` HOW text "Right-click takes away"; `pub fn takes` at `plot.rs:888-909` does `self.laid.remove(own)` (891) / `self.drawn.remove(own)` (902) with no state, no delay, no dust, no per-part effect. `rust/app/src/desk/building.rs:38` has the same HOW text; `:556/559/586` call `town.takes()`.
+- `rust/render/src/planned.rs:12-23` `Look` = `Plan, PlanComes, Built, Upgraded, Held` only; no collapse/state 5/kind 11-12 look; no `ghost.fx` technique 13 in `rust/render`.
+- `rust/app/src/dusty.rs` (`OF_117` lines 78-95) picks `collapse_smoke.cfg` as its own **burst** (`dusty.rs:89`), with own shading/paling; it is not driven by state 5/6 and does not spawn once-per-root by `MeshRadius`; `rust/files/src/parts.rs` `File::effects`/`stood` applies `AdaptTerrainHeight` at load only.
+- `rust/effects/src/leaving/mod.rs:18-19` own `HOLDS=0.15`, `GONE=0.65`; `Kind::Collapse` at `:23-36,183-185` is the viewer's own physics heap (`leaving/comes.rs` `PILES 0.16, HEAPED 1.3, CRUSHED 0.35, ASKEW 0.7, SPILLS 0.2`), not the engine's 3000 ms state 5 (`sink −0.1·u−3t³`, tilt ≤0.03927 rad, alpha last 30 %) + `ghost.fx` technique 13 (1.5× time).
+- **What the viewer would need (once 220A/220B/P name the per-kind exe readers):** (1) read `Mesh/DeconstructionEffectDuration` (default 3000 from `properties.xml`) and `ForbidCollapseEffect` and the per-MODEL `IgnoreRuinState` flag for 117 (not hard-coded); (2) create one timed state record per demolished object (start = clock + `trunc(30·d)`, len = D or D>>1, state 5 or 3) and propagate it to child FILE nodes with same delay/len; (3) for each of the five kinds implement only what the exe answers say (MODEL already has sink/tilt/alpha + ghost.fx GhostCollapse; FILE props whose prop cfg contains MODELs would follow the MODEL path; DECAL/CLOTH/LIGHT/PARTICLE currently have no proven state-5 look — do not invent fades; DECAL `FadeDuration` is unproven as removal fade); (4) spawn `collapse_smoke.cfg` once for root at transform × MeshRadius (`>0`), not per child, with effect layer bit `0x1000`; (5) keep the object drawn until the record ends (state 5 does not timer-expire; the object is removed after `Destruct`), not remove at click.
+
+#### 10. UNKNOWN / not read
+
+- Per-kind exe behaviour while state 5 runs (whether FILE/prop, DECAL, CLOTH, LIGHT, PARTICLE update functions query the visual-state list for state 5, and their order against MODEL): belongs to 220A/220B/P; **not read here**.
+- DECAL `FadeDuration` runtime consumer (`+0xb8` read into cfg; protected `0x14addb360` update walker and caller `0x14a4d3050` not read); whether it ever fades on removal — **UNKNOWN**, not inferred from 1800.
+- `CPropertyMesh+0x2d bit 6` writer (the only readable path to record bit 10 -> `node+0x88 & 0x7f00` -> kind 12), and which runtime states set `visualState+0x4c/+0x50` bits 9/12 in normal play — protected/UNKNOWN (writers at/above `0x1478ed000` not read).
+- Protected bodies `>= 0x1478ed000` (`0x14a27b610`, `0x1511c24c0`, `0x14a259670`, `0x14c5fc950`, `0x14addb360`, `0x1500668f0`/`0x150096b20` writers) not read: what they do to props/decals/cloth/lights/particles at the end (free, pop nodes, or leave records) is UNKNOWN.
+- `.fxo` compiled shader cache not read (source `.fx`/`.fxm` only); no game frame observed. 1800 leads (`0x141cbcc50`, `0x141cbbcf0`, `0x141c9d75c`, `0x141cc4740`) were not re-read and are **not** carried over.
+
+**Ran 2026-12-30:** `117 about/short/bytes/field` on all addresses above (all `< 0x1478ed000`); `both about` on `DeconstructionEffectDuration`, `ForbidCollapseEffect`, `IgnoreRuinState`, `HarborPropObject`, `StateEffects`, `DestructionTransform`, `RenderConditionIDs`, `FadeDuration`, `FadeTime`, `DelayFadeOut`, `Effect_EffectType`, `ActionSetObjectVisibility`, `EffectList`, `Effects`, `Effect`, `PreviewEffectList`, `EffectType`, `ShowDeconstructionEffect`, `ShowCollapseEffect`, `DeathEffectDuration`, `EffectDuration`, `TimedEffect`, `StartEffect`, `EffectsToSpawn`, `DeconstructEffect`, `CollapseEffect`, `TakenAway`, `Deconstruction`, `VisualState`; `117 files` extracted fresh `assets.xml`, `properties.xml`, `properties-meta.xml`, `templates.xml`, `datasets.xml`, all 19,444 `.cfg`, all 12,769 `.ifo`, all 417 `.rdp`, 296 shader files, `collapse_smoke.cfg`, `construct_dust.cfg`; all scratch data deleted, only `answer.md` kept. Static only; no game/Binary Ninja/viewer run; no repo file edited.
+
+---
+
+### Job 220 — parent own piece: the visual-state timing and order against the MODEL's 3000 ms (2026-12-30; installed `Anno117.exe` build 390 below `0x1478ed000`, raw `short`/`bytes`/`callers`/`refs`/`about` today; static only, no game or viewer frame run)
+
+**Short answer — one clock for the whole collapsing building.**
+
+1. **Destruct tick (`t_exec = next game tick` after the click; `0x1433814e0` → `0x14337fdb0`).** In `0x14337fdb0` the bit tests run in this code order: bit12 `0x14337fe1f`, bit4 `0x14337fef4`, bit5 `0x14337ff0b` (sound event 50 at `0x14337ff3d`), bit7 `0x14337ff44`, bit3 `0x14337ff7c`, bit13 `0x14337ffa5`, **bit14 `0x14337ffb9`** (distance `0x14337ffeb`, state/duration `0x143380023` via `0x14375fa70`), bit1 `0x14337fff9`, bit0 `0x143380028`, bit8 `0x14338005a`, bit17 `0x1433800ea`, bit9 `0x143380125`, bit11 `0x143380142`, bit16 `0x14338017f`. So sound event 50 is posted before the visual state record is created, and the state record is created before the bit8/17/9/11/16 cleanup.
+2. **Delay, duration and state (`0x143760880`).** `delay = int(f[comp403+0x48] * 30)` ms at `0x143760ce4` (`30.0f` at `0x1463243f0` bytes `00 00 f0 41`; `f[comp403+0x48]` from `0x143759c40`: `sqrt((x_obj−x_ref)²+(z_obj−z_ref)²)` in tiles, 0 if handle `0xffff`/no ref). `len = D` normal, `D >> 1` for blueprint (StateBits bit5), health-run-state flag (`0x14372edd0` true; delay set 0 at `0x143760cf5`), or `ForbidCollapseEffect` (`Mesh+0x54` != 0); `D = Mesh[+0x30] DeconstructionEffectDuration` (default 3000 ms; 0 on assets 154600/159107 and HarborPropObject → no record). State `v15 = arg3==0 ? 1 : (sil*2 + 3)` → demolish **5** (collapse) or **3** (fade). Spawn call at `0x143760dc1`: protected `0x14a27b610(world, time, objectId, u8(v15), &identityQuat, v14(len), v13(delay), 0xffffffff)` (body UNKNOWN; leads to type-0 record creation `0x1424d2030`).
+3. **Record creation (`0x1424d2030`).** `start = clock_ms[0x14746f0c8+0x320] + arg3(delay)` at `0x1424d20bc`; type-0 record fields: `state b[+0x18]`, `start i[+0x1c]`, `len i[+0x2c]`, `+0x44` flags; inserted at `node+0x30` list (`0x1424d2223..2230`); sets redraw bit `0x40` on the type-9 root (`0x1424d2259`). **Recursion over FILE children** (`0x1424d226e..22c`): for each child with `vt1(child)==1` (FILE kind 1) and `q[child+0x30]!=0`, recursively calls `0x1424d2030(q[child+0x30], state, delay, transform, len, arg6, arg7, 1)` at `0x1424d22be` — same state, delay, len, `arg8=1` suppresses a second dust. State 5/6 root record (`arg8==0`) spawns `collapse_smoke.cfg` particle via `0x1424d28bd 0x14255bd70(...,25,t19)` with `t19 = q[q[0x1472e7260]+0x20]` at `0x1424d2876` (no added delay), scale × `f[Mesh+0x78]` if >0; child records skip smoke.
+4. **Per-frame order before draw (`0x1424ca3e0`, layer tick called from `0x1424adcf0` at `0x1424adf88`).** (a) copies the object's 72-byte draw record into the node (`node+0x48..`, `0x1424ca422..432`); (b) if node has state list at `node+0x30`, calls `0x1424d3110` at `0x1424ca4ca`, receiving a 16-bit **skip mask** in `r12w`; (c) for non-FILE children (`kind !=1, !=8`) tests mask bit of child kind at `0x1424ca5da..5e4` — **bit set → skips calling child slot `+0x40`**; bit clear → calls child slot `+0x40` with a copy of the 72-byte record (`0x1424ca653`); (d) FILE children (kind 1) second loop calls their slot `+0x40` (`0x1424ca6eb`), which forwards the record into the nested root (`0x14232c850` at `0x14232ca0e`).
+5. **State expiry/mask (`0x1424d3110`, called only from `0x1424ca4ca`).** Sets `record+0x44 |= 0x80000000` at `0x1424d3147`; for state 5 writes `w[arg4]=255` (`0x1424d3186`), state 6 writes `223` (`0x1424d3190`), states 1/3/9 write 255, states 2/4/7/8 none. `0x1424d31a3` computes `start+len`, `0x1424d31a7 cmp` against `clock`, `0x1424d31a9 72 04 jb` skips zeroing when `start+len < clock`; `0x1424d31ab 66 45 89 39` writes **0 while running/waiting** (`start+len >= clock`). Therefore: **while the collapse runs mask = 0 (all child parts called), after `start+len < clock` mask = 255 (all non-FILE parts skipped; state 6 223 skips all except DECAL kind 5)**. State 5/6 expiry budget `v1 = 0x80000000 − len − start` (`0x1424d3159`) makes `v1+len+start = 0x80000000` (`0x1424d31b7 jae` keeps), so state 5/6 record never timer-frees; state 3 keeps 20000 ms grace; expired records unlink/free via protected `0x14adb0580` at `0x1424d31f5`.
+6. **MODEL draw callback (`0x1424b45f0`, vtable 0x145591018 slot +0x40 → `0x1424b4110` at `0x1424b462b`; also table slot `0x1424bd290` → `0x1424b4110` at `0x1424bd36b`).** `0x1424b4110` first copies the record locally (`0x1424b45f0` passes `&s_58`), checks visibility/colour (`0x1424b439c 44 39 75 44; 0x1424b43a0 7d 5c`); if `record+0x44 < 0` walks `[node+8]+0x30` for the type-0 record (`0x1424b43a2..43be`) and calls `0x1424bb7b0(node, rec, local_record, &colour, &sink)` at `0x1424b43e6`; then kind selector `0x1424bbd80` at `0x1424b440f`. `0x1424bb7b0` writes only local transform/colour (arg3/arg4), not the shared record; only MODEL nodes call `0x1424b4110` (only refs are MODEL table entries `0x145591058`→`0x1424b45f0`, `0x1455910d8`→`0x1424bd290` near MODEL class table `0x145591018`).
+7. **Formula — MODEL collapse in `0x1424bb7b0` state 5/6 (state−2 cases 3/4 at `0x1424bb854..856`).** `t = clamp((clock+0x320 − start) / u32(len), 0, 1)` (`0x1424bb82f..843`). If `Mesh cfg+0x192 & 2` (IgnoreRuinState; `0x1424bb985..990`) → return normal, no transform. Else kind `b[node+0x6c] = 11 + ((i[node+0x88]&0x7f00)!=0)` (11/12; `0x1424bba05 04 0b` + `0x1424bba0b 88 43 6c`), flags `node+0x50 = (old & 0xffbfffff) | 0x200000` (`0x1424bba07`), `b[rec+0x28]=0xFF`.
+   - **Sink:** `u = (clamp(t/0.05, 0, 1))²` (`powf` `0x1451db860` at `0x1424bba1d`; 0.05 at `0x14632388c`); `sink = −0.1·u − 3·t³` (`0x1424bba22` ×0.1 at `0x1463238f4`; `0x1424bba3e..48` t³×3; `0x1424bba50 vsubss`); add to `f[record+4]` (`0x1424bba5d vmovss [rdi+4],xmm0`); range 0 → −3.1 (t=1).
+   - **Tilt:** `hx=|f[record+0]|·0.5`, `hz=|f[record+8]|·0.5` (`0x146323af0`=0.5); `ax=2·frac(hx)−1`, `az=2·frac(hz)−1` (`frac` via `vroundss ...,1` at `0x1424bba91/97`); `n=sqrt(ax²+az²)` (`0x1451e58c8` at `0x1424bbad2`); `(u1,u2)= n>0 ? (az/n, ax/n) : (0,0)`; `k=clamp((t−0.1)/0.9,0,1)` (0.9 at `0x146323c28`); `θx=u1·k·(π/2)·0.05·0.5`, `θz=u2·k·(π/2)·0.05·0.5` (`π/2` at `0x146323e10`, 0.05 at `0x14632388c`); each `|θ| ≤ 0.0392699 rad ≈ 2.25°`; quaternion sin/cos `0x14076e070`/`0x14076e2d0` multiplied into record `+0xc..0x18` (`0x1424bbbf6..0x1424bbc66`).
+   - **Alpha:** `A = u8(i[record+0x2c]>>24)`; `fade = 1 − clamp((t−0.7)/0.3, 0, 1)` (0.7 at `0x146323b98`, 0.3 at `0x1463239f8`); `A' = int(fade·(A/255)·255)` (truncation, `0x1424bbcf4..bbcfc`); write `i[record+0x2c] = (A'<<24)|(old & 0xffffff)` (`0x1424bbcfe 89 06`); full alpha for t≤0.7, 0 at t≥1. Order in `0x1424bb7b0`: IgnoreRuinState test → kind/flags → sink → half-extent tilt quaternion → alpha.
+8. **Order against MODEL's 3000 ms (answer).** All parts share the one record's clock: `t_visual_start = t_exec + trunc(30·d)` ms (`d` tiles); `t_visual_end = start + len`, `len = D` (3000 ms default) or `D/2` (1500 ms) for fade state 3; model transform/alpha runs per draw via `0x1424b4110`→`0x1424bb7b0` in the same frame as layer tick; sink starts at `t=0`, tilt at `t=0.1` (`start+300 ms` for D=3000), alpha fade at `t=0.7` (`start+2100 ms`), alpha 0 at `t=1` (`start+3000 ms`); smoke cfg `collapse_smoke.cfg` plays 0..7166 ms (Type 2) and 1167..7167 ms (Type 1) from record creation/effect time `t19`. After `start+len < clock` the state-5 skip mask 255 stops calling every non-FILE child slot `+0x40`, while the state 5/6 record stays in the node list (budget `0x80000000`); state 3 expiry has 20000 ms grace after `start+len`.
+9. **What this means for the other kinds.** Props in 117 are nested FILE cfg parts and their inner MODEL parts get the same state-5 F5 transform (220A). Ground DECAL node `0x14556CD68` slot `+0x40` `0x14232a090` calls protected thunk `0x1424d2b50` → `0x14ab99120` (body at/above `0x1478ed000`, UNKNOWN) with `(owner, record, mode 0, 2.0f)` when state !=6; state 6 skips; skipped with all non-FILE parts after start+len (220A). Cloth/light/particle handlers: see 220B above. No per-kind "object effect list asked for type 5" exists in 117 below boundary (220A/220C).
+
+**Addresses (what code does · viewer today · finds again).** Viewer files `rust/files/src/collapse.rs` and `rust/app/src/picture/taken_away.rs` are absent in this checkout (confirmed); no viewer reader uses these addresses, so every row viewer = not used.
+
+| Address · bytes | What code does in the engine | Finds again |
+|---|---|---|
+| `0x14337fdb0`; bit14 `0x14337ffb9`; call `0x14337ffeb`, `0x143380023` | Destruct-flag handler: bit5 sound before bit14 visual state; bit14 distance + `0x14375fa70` state/duration; calls others cleanup after | byte tests listed above; `short 0x14337fdb0` |
+| `0x143760880`; `0x143760ce4`; `0x1463243f0 00 00 f0 41`; `0x143760dc1` | Computes delay `trunc(d·30)` ms, state 5/3 and len D or D/2, spawns via protected `0x14a27b610` | constant 30 address; `short 0x143760880` |
+| `0x1424d2030`; `0x1424d20bc`; `0x1424d21e4/ee/20e`; `0x1424d226e..22be`; `0x1424d28bd` | Creates type-0 visual-state record (`+0x18` state, `+0x1c` start, `+0x2c` len) in node+0x30 list; recurses FILE children (`vt1==1`, same state/delay/len, arg8=1); state 5/6 spawns `collapse_smoke.cfg` particle at `t19=q[q[0x1472e7260]+0x20]` with ×MeshRadius | call list; short/bytes; fields |
+| `0x1424d3110`; `0x1424d3147 41 09 68 44`; `0x1424d3186/3190`; `0x1424d31a3..31ab`; `0x1424d31f5` | Per-frame state tick: sets record+0x44 bit31; computes skip mask 0 while `start+len >= clock`, 255/223 after; state 5/6 budget `0x80000000−len−start` never timer-frees; state 3 grace 20000 ms; frees expired via protected `0x14adb0580` | bytes; short; call at `0x1424ca4ca` |
+| `0x1424ca3e0`; `0x1424ca4ca`; `0x1424ca5da..5e4`; `0x1424ca653/6eb` | Layer tick (from `0x1424adcf0`): copies 72-B record to node, calls state tick, tests child-kind skip mask and calls child slot `+0x40` with record copy; FILE children second loop | call from `0x1424adf88`; bytes `0f a3 c8 72`, `ff 50 40` |
+| `0x1424b45f0` / `0x1424b4110` / `0x1424bb7b0` / `0x1424bbd80` | MODEL draw path: local record copy; finds state record in `[node+8]+0x30`; `0x1424bb7b0` state 5/6 transform F5 (sink/tilt/alpha), local record only; then kind selector | refs `0x145591058`/`0x1455910d8`; call `0x1424b43e6`; state switch `0x1424bb854` |
+| `0x1424d2b50` thunk `e9 cb 65 6c 08` → protected `0x14ab99120` (UNKNOWN) | Shared state-5 colour/fade routine called by DECAL (and CLOTH/LIGHT/PARTICLE 220B) with owner, 72-B record, mode, 2.0f | thunk bytes; call sites |
+| `0x142320c40`, `0x142559e30`, `0x14255b5e0` | PropContainers reader: each prop (`0x504F5250` "PROP", `.cfg`/`.prp`) becomes nested FILE cfg part (`kind 1`), optional ORIENTATION_TRANSFORM; inner MODEL uses MODEL F5 (220A) | immediate `0x504F5250`; name table `0x146bdafe0` |
+
+**Old-doc checks (placed at old places; old text untouched).** Job 213 F6 main-body sentence "if `start+len < c` write `w[arg4]=0`" is **WRONG** (reversed): `0x1424d31a9 jb` skips zeroing when `start+len < clock`, so 0 is written while running/waiting and 255/223 stays after duration; checks' note at Job 213 lines 4838-4839 stands. Job 213 F4 (`0x143760880` delay/state/len), F5 (`0x1424bb7b0` sink/tilt/alpha), F7 recursion (`0x1424d2030` FILE children) confirmed 2026-12-30. Job 182 addition: FILE-child recursion/state-5 record; props nested FILE get same F5; DECAL calls protected `0x1424d2b50` when state !=6 (220A).
+
+**UNKNOWN (parent piece).** Protected bodies at/above `0x1478ed000`: `0x14a27b610` spawner, `0x14ab99120` shared colour/fade routine (decal/cloth/light/particle formula), `0x14adb0580` record free, `0x1511c24c0` destruct queue, `0x14e361a70` renderer removal, `0x14fc95b50` sound; exact object/node removal timing after renderer removal not read. `t_exec` is the next game tick (protected queue body); smoke spawn time value `t19` uses effect time; no game frame observed. Props inner MODEL parent-pointer link INFERRED by 220A; no separate 1800-style effect-list type 5 in 117 below boundary.

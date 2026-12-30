@@ -11,6 +11,8 @@ uniform float u_ground_axes;    // 1: the model's own axes are shown
 uniform vec3 u_ground_area;     // the ground that it works on: low x and z, how strong it is
 uniform ivec2 u_ground_area_size;      // its tiles along x and z; 0: none
 uniform int u_ground_area_tiles[512];  // four bits a tile, its quarters at +x, +z, -x and -z
+uniform vec3 u_ground_cover;    // the ground of a region on it: low x and z, how far its places are apart; 0: none
+uniform ivec2 u_ground_cover_size;     // its places: then the four bits are how much lies at each, in fifteenths
 
 struct Ground {
     float line;                 // how strong the line here is
@@ -80,6 +82,21 @@ float ground_in_area(vec2 at) {
     return float((u_ground_area_tiles[number / 8] >> (4 * (number % 8) + quarter)) & 1);
 }
 
+float ground_cover_at(ivec2 own) {
+    if (any(lessThan(own, ivec2(0))) || any(greaterThanEqual(own, u_ground_cover_size))) return 0.0;
+    int number = own.y * u_ground_cover_size.x + own.x;
+    return float((u_ground_area_tiles[number / 8] >> (4 * (number % 8))) & 15) / 15.0;
+}
+
+// How much ground of a region lies *at* a place (ground.rs Cover::at): no line is there.
+float ground_covered(vec2 at) {
+    if (u_ground_cover.z <= 0.0) return 0.0;
+    vec2 own = (at - u_ground_cover.xy) / u_ground_cover.z, part = fract(own);
+    ivec2 low = ivec2(floor(own));
+    return mix(mix(ground_cover_at(low), ground_cover_at(low + ivec2(1, 0)), part.x),
+               mix(ground_cover_at(low + ivec2(0, 1)), ground_cover_at(low + ivec2(1, 1)), part.x), part.y);
+}
+
 // How strong the area is *at* a place: its rim twice as strong as what lies in it.
 float ground_area(vec2 at, mat2 change) {
     if (u_ground_area_size.x == 0) return 0.0;
@@ -116,7 +133,7 @@ Ground ground_here() {
         found.shade = u_ground_look.w * (1.0 - smoothstep(-0.9, 1.1, plot.y));
     }
     float area = min(ground_area(at, change), 1.0);
-    found.line = area + found.line * (1.0 - area);
+    found.line = (area + found.line * (1.0 - area)) * (1.0 - ground_covered(at));
     if (u_ground_axes > 0.0) {      // the X axis is where z is 0
         float x_axis = ground_cover(u_ground_color.a, abs(at.y) / per.y) * fade;
         float z_axis = ground_cover(u_ground_color.a, abs(at.x) / per.x) * fade;

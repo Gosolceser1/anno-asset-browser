@@ -61,6 +61,13 @@ pub fn about(does: Does) -> &'static str {
         Does::Outside(super::outside::Act::Folder) => {
             "The folder of a mod: its files lie over the game's until you go back."
         }
+        Does::Outside(super::outside::Act::Beside) => {
+            "One ground, one light: between the buildings of the game that are nearest to it."
+        }
+        Does::Outside(super::outside::Act::Style) => {
+            "What will not work, what stands out and what fits: only the mod's own files are judged."
+        }
+        Does::Outside(super::outside::Act::Copies) => "The last comparison as text, to send it on.",
         Does::Outside(super::outside::Act::Back) => "Only the files of the game again.",
         Does::Building(super::building::Act::Shown) => {
             "What you choose in the list hangs on the mouse, over the tiles of the game: a click \
