@@ -1379,7 +1379,22 @@ It makes no opening shorter. The same tour as for D2, on no screen; a compiler r
 - **An hour with shows: nothing grows** (`checks`, 2026-12-29, 03:29 to 04:29; the program of the lines above; `anno_bench leaks <exe> <folder> --rounds 60 --stay 8 --minutes 60`, the same seven small farm buildings of Anno 1800, a random show with each
   opening, on no screen; other chats built and drew beside it). 155 objects, 22 whole rounds. One opening adds, from round 2 on: memory -0.11 MB (5 allowed), card memory +0.07 MB (5), handles -0.00 (1), threads -0.00 (0.3). Means of round 2 and
   22: memory 2,767 and 2,883 MB (highest 2,964 in round 8), card 1,132 and 1,127 MB, handles 594 and 592, threads 30.6 and 29.9. Memory rises until about round 8 and stays there. The middle opening took 77 to 105 ms, the last round 83.
-  NOT CHECKED: an hour with Anno 117, with large objects, or with a scene of many buildings.
+  NOT CHECKED: an hour with Anno 117, with large objects, or with a scene of many buildings. (Large objects and Anno 117: the next part.)
+
+**v0.0.18 with large objects, building and a mod: nothing grows** (`checks`, 2026-12-30, 04:41 to 06:10; the installed program, copied; Anno 117; each run at most 14 minutes, on no screen, with settings of its own; other chats
+built, tested and drew beside all of them, up to four at a time). Private memory and card in MB, means of a round:
+
+| What was repeated | Rounds | Memory | Card | Handles | Threads |
+| --- | --- | --- | --- | --- | --- |
+| Six objects with shows: `coliseum_large_02`, `tavern_01`, the Hippodrome, `theatre_01`, `residence_tier02_01`, `forum_01` | 12, 75 openings | 7,069 in round 2, 7,324 in 12 | 3,989 and 3,996 | 604 and 599 | 34.7 and 30.7 |
+| The chain Porridge with its carts (25 objects), "Build on one ground", a Bakery placed eight times (six in a pulled row), one taken away, Undo | 9 | 5,403 in round 2, 5,442 in 9 (highest mean 5,540) | 2,908 and 2,819 | 596 and 595 | 31.6 and 31.1 |
+| A mod's folder (`large_winery`, by its author) opened, closed, the Sheep Farm between | 23 | 5,062 in round 2, 5,213 in 23 (between 5,062 and 5,461) | 2,942 and 3,053 | 604 and 592 | 37.4 and 30.1 |
+| All of that in one round, with longer waits | 4 | 5,457 to 5,465 with the mod open, 5,341 to 5,397 with it closed | 3,034 and 3,025 | 593 | 30 |
+
+- First row: from round 2 on one opening adds 1.64 MB of memory (5 allowed), card +0.62 (5), handles -0.04 (1), threads -0.03 (0.3). Rounds 3 and 11, 7,243 and 7,183 MB, show how much of that is chance.
+- In the third row the memory is no higher in round 20 (5,121 MB) than in round 4 (5,098).
+- The Hippodrome needs up to 11.2 GB of private memory and 6.2 GB of the card, and opens in 1.9 to 3.1 s; the Amphitheatre up to 8.3 and 4.2 GB, in 1.1 to 2.6 s.
+- NOT CHECKED: v0.0.17 with the same objects beside it, Anno 1800 with large objects, and an hour in one go.
 
 **Second mend (D3, 2026-12-28): which corners each block of a model has is found by all cores.** `Reach::new` (`rust/render/src/reach.rs`) sorted the corners of every block; now a list of who was seen last does it
 without sorting, and the blocks are shared out among the cores (`rust/render/src/cores.rs`, from 100,000 corners on; below that one core does it). `Alike::new` (`gather.rs`) goes the same way, without a gain that shows.

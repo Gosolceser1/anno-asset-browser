@@ -675,6 +675,20 @@ looks` (0x143508a9e). `turn = turn before - q * 90 degrees`, h = `hash(..0x1617E
 That N is the length of the asset's list is taken from the job, not read. It is so for 12 of 59 modules, the pastures and the marsh; the other fields are drawn from
 a folder of pieces.
 
+**A scene holds buildings turned by 45 degrees (F58, 2026-12-30, Anno 117; `rust/files/src/scene.rs`).** `Stand::snapped` knew quarters only, and pulled every place
+to a whole metre. `Stand::snapped_on(piece, placement, off)` takes the nearest turn that the game lets that building have (`turns`), and there the tiles or
+the slanted grid of `placement.rs`; one that may lie on only one of the two slanted grids goes to that. `offset` says where the tiles of a
+scene begin: by its first straight building, as a slanted one fits also between the tiles. Tried on all buildings with a ground that the lists have:
+412 of 421 of Anno 117 may stand slantwise, none of 1,565 of Anno 1800; each stays where it was put, and each place is allowed. `desk/arrange.rs`
+uses both, with the tiles on which the scene stands now, and its choice of turns is that of the building.
+OPEN: `desk/town.rs` takes the tiles from the first building; when that stands slantwise, the straight ones can lie half a tile off.
+
+**A chain is saved with what it is (F57, 2026-12-30, both games; `Kept` in `scene.rs`, `desk/scenes.rs`).** The file of a scene has a line `chain`: the number of the last
+building and what helps there (modules, fertilizer, power). Carts are in no file. *Load…* lays the chain anew and compares: when all stands are the same, the chain comes
+back with its carts and its ride; else (the game or the program changed since) the scene is shown as the file has it, without carts, and a message says so. When something
+in a chain is moved, added or removed, it is a scene as any other: its carts go, and its file names no chain. `--check` of a scene's file
+shows no carts. Tried in the window with Porridge (Anno 117, 25 objects) and Bread (Anno 1800, 147): saved, cleared, loaded and saved again gives the same file. NOT saved: modules laid with "Lay out its modules"; they stand in the layouts of the user, and a scene does not show them.
+
 **What looks by its neighbours (2026-12-29, Anno 1800 only, `rust/files/src/joined_1800.rs`, asked with `Built::joins`; for "Lay out its modules").** A pier of
 the docklands, the pathway of the hacienda and seven more modules pick look and turn by what touches them (job 139; 0x140d198e0, 0x140d1a110 and 0x140c18770 read again,
 confirmed 2026-12-29; found again by the tags in the reader 0x14207af50). q = the quarters of `Direction` that the piece has:
@@ -1409,6 +1423,93 @@ files that nothing names (the coarser levels of a mesh, `_lod1` to `_lod4`, go w
 model without mesh or material is a fault: of the games' own files 86 models of 7,927 .cfg files (Anno 1800) and 463 of 19,444 (Anno
 117) are like that. Pictures of the menus are looked for as Anno 117 does it, which has them in another folder than the lists say.
 
+### Whether the style report can be trusted, and how fast it is (F55, F56, 2026-12-30)
+
+The report judged the games' own buildings as if a mod had brought them (`the_games_own_are_judged` in `rust/export/tests/style.rs`). This part
+is newer than the pieces 1 to 3 that follow; where they differ, this one is right.
+
+**Corrected on the same day:** the first version of this table spoke of three lots of 20 buildings for each game, the second and third as a check.
+WRONG: they were the same kinds, 14 buildings were in all three and only 85 of the 119 were different ones. The limits were set again by
+those 85, stricter, and tried on two lots of 40 that share no building with them or with each other. Only the rule for the packing of
+corners was made after lot 2 was seen; lot 3 was seen once, at the end.
+
+**Replaced on 2026-12-30 by the "Second mend" in this section: the table and the limits of this part are the state of e2897ae.**
+
+| | set by | lot 2 (40) | lot 3 (40) |
+|---|---|---|---|
+| Anno 1800, remarks (before: 63 on 20 buildings) | 18 on 46 | 15 | 12 |
+| Anno 117, remarks (before: 160 on 20 buildings) | 36 on 39 | 20 | 30 |
+
+What still speaks in the 80 new buildings of each game, by how many of them: Anno 117 the pixels on a tile (7), the shine (5), the strength of the
+normals (5), triangles (4), brightness, colours, detail levels (4 each), memory (3), all others at most 2; Anno 1800 the reach beyond the ground (5), contrast (3),
+smaller sizes of a picture, shine, brightness, colours, draws (2 each). A building of Anno 117 has about 20 materials, each asked for six things.
+
+What was changed (each number is our own choice):
+- **Metal** is only told. A lamp or a glass is of metal, and its hue does not say so: it stood out in 10 of 20 buildings of Anno 117.
+- **Other numbers of a picture** stand out only when they lie outside of the 40 kin by more than half of the way from their middle to that
+  end; the **strength of the normals** when it is 2.5 times more or less than the end (it is a slope: how many times counts).
+- **Form** stands out from 1.5 times beyond what is usual. Fewer draws, less memory, no overhang and a low height do no harm and are only told
+  (fields and pits are low). With 40 of its kind it is compared with those, else with all.
+- **Pixels on a tile**: from twice too few (one size of the picture), or four times too many. Below 8 a picture gives only its colour, and is not blamed.
+- **How the corners of a mesh are packed** stands out only when no building has it so: the games have rare ways, and they do no harm.
+- **Files**: a rule by which more than 10 of 100 of the game's own stand out is no longer called a weak sign; it blames nobody.
+
+**Second mend (2026-12-30): what one hardly sees is told and not blamed.**
+Both versions on the same buildings, 80 of each game; the lots 6 and 7 were seen by nobody before the last change:
+
+| | lots 4 and 5: remarks (buildings with one) | lots 6 and 7, unseen |
+|---|---|---|
+| Anno 117, before | 80 (38 of 80) | 51 (30 of 80) |
+| Anno 117, now | 16 (12) | 15 (8) |
+| Anno 1800, before | 42 (27) | 43 (27) |
+| Anno 1800, now | 9 (9) | 18 (13) |
+
+Why buildings of the game stood out, and what was done (each number is our own choice):
+- **Scraps**: a rope, the bark of a bush, a glass on a table counted as much as a wall. `Shape::shares` has the part of the whole surface that each picture
+  covers: `area of all triangles with it / area of all`. Below 2 of 100 (`SEEN`) it is told and not blamed. A picture that no mesh has as the object
+  stands (a decal, another state) is judged as before.
+- **Pixels on a tile** were compared with all pictures of all kinds: monuments, sand and ground are coarse. Now with the pictures that cover 2 of 100 and more, on
+  buildings of the same kind, or, when these are fewer than 40, of the same folder of the game (`buildings/production`, `public` and so on). There the usual is narrower
+  (from 421 instead of 352 for the winery), so 1.5 times too few is enough, not 2.
+- **Shine and normals** stood out on scraps and on pictures of the library. The rest is outside by more than three quarters of the way (0.5 before); normals as before.
+- **Pictures that lie ready for all buildings** (ropes, trees, roofs) are not judged as a building's own: of a mod, too, only its own pictures are. This
+  changes the test only, not the report on a mod.
+- **Form** from 2.5 times beyond what is usual (1.5 before), and a reach of less than one tile does no harm.
+- No fault any more: several detail levels where the game has one; one material of ten or more without a picture; a sequence that a kind of fewer than 20 plays.
+
+The large winery of a modder: found are the flat normal maps of its stone (1.2, usual from 7.2) and its wall (1.9, from 5.6), the strong colour of its ground, and again
+its blurred wall (252 pixels, usual 421 to 2,375, the middle 709), which the version before had lost. NOT found, before and now: its dark grapes. They have a brightness of
+21, and their 40 kin go down to 18; they cover 0.3 of 100 of its surface.
+
+What still speaks is partly true: Anno 1800 ships pictures without smaller sizes and meshes with one level, both games send people to places that are not there. Anno 1800's
+buildings without light at night are the most (4 of its 18).
+
+**Speed.** The winery took 63 s in the test (up to three minutes beside other work). The nearest buildings are looked for in one reading of the game for all
+objects (`neighbours::Town`), and what was measured of the game is kept in `style-1800.list` and `style-117.list` in the folder of the caches
+(`style_kept.rs`; 6 to 31 MB; "Clear cache" takes them). The first report takes 18 to 21 s, the next ones 3.4 s (winery) and 11 s
+(Community Bugfixes, 14 objects), with the same text. The file counts only for the same program and the same archives (name, size,
+time) and with its check sum; else all is measured anew. Which program that is, is asked at the first line of `main`, and the archives right
+after the game is opened: an update can put another file at the place of a program that still runs, and its measurements would pass for
+those of the new one. When the archives were changed before the end, nothing is kept. The game is measured without any mod, so a mod that replaces a file of the
+game is no longer compared with itself.
+
+### The style report on real building mods of Anno 1800 (F59, 2026-12-30)
+
+Tried on the Community Bugfixes, the one installed mod with buildings: a mezcal bar, three department stores, an orchard, a fan factory
+and eight units. What was wrong in the report, and is FIXED:
+
+- A mod that replaces a building was compared with everything but the original, as "never one of a mod" left it out: the fan factory got the
+  Hacienda Farm as its nearest, the drug store the Scooter Factory and 0 of its kind. The buildings now come from the game without mods
+  (`Town::new`, *bare*): the nearest are the Fan Factory, the Drug Store (18 of its kind) and the Orchard: Cinnamon. One that a mod
+  replaces at the same path has its original as the nearest ("the one that it replaces").
+- "WILL NOT WORK: nothing" stood under a building whose files are missing, as they were only told for the whole mod. Now each object names
+  what its own .cfg files lack: the drug store its flagpole, the fan factory and the orchard the grass on their ground.
+- The missing grass (`_decal_detail01.prp`) says why nobody finds that name, and what to do.
+- A number beyond the usual range stood under FITS with no word. It says now that this is no fault.
+
+What it finds in the mod: the mezcal bar takes 6.8 draws for each tile of ground, where 108 of 109 of its kind have less (usual up to 3.7).
+With changed lists the catalogue is read twice, so the report on this mod took 16 s with the kept file and 44 s without, beside other work.
+
 ### The game's buildings nearest to one of a modder (F53, piece 1, 2026-12-29)
 
 `rust/files/src/neighbours.rs`, called by `Shelf::neighbours(cfg, many)`: the viewer's own, and no rule of a game. Compared are the
@@ -1422,6 +1523,20 @@ buildings of the game's list that take ground (`BuildBlocker`), never those of a
   that the kind is guessed. It can be wrong: the winery comes out as "Infrastructure Building", since it borrows the props of the
   trading posts and warehouses.
 - Tried on seven objects: the granary gives the granaries of Egypt, a pagoda the Dragon Garden, the temple the marvels. 2 to 8 seconds.
+
+**Changed on 2026-12-30** (the winery stood between four trading posts on quays; where this differs, it is right):
+- What stands on land is compared only with what stands on land, and what has a `QuayArea`, an `InvisibleQuayArea` or a `WaterBlocker`
+  in its .ifo only with such. An object without a ground is asked neither.
+- The words in the names of the file and of its folder count like files do (`ln(N / n)`, shared through all of both), and are added to the
+  nearness. The kind is voted for by the square of the nearness, so that the one building that is the same outvotes eight that only
+  are of the same trade.
+- An object of the game's list is twice as near to a building that lays one of its modules or fields. A loose .cfg says nothing of fields.
+- One of each folder is given, as looks of one building stood side by side; `Near.is_guess` says that the kind is guessed.
+- The winery now has the Vintner as its nearest (157 files in common), then Brewery, Malthouse and Potter.
+
+**The kit of a region** (`neighbours::Kit`, `Shelf::kit`): `of(region)` gives the files that at least two buildings of the region name, themselves
+or through others, the most used first; `users(file)` the buildings that name a file. Read once: 1,900 buildings of Anno 1800 in
+1.2 s, 675 of Anno 117 in 1.2 s. Nothing of an open mod is in it, and units, which take no ground, are not counted.
 
 ### What of a mod stands out beside the game's own buildings (F53, piece 2, 2026-12-29)
 

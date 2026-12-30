@@ -190,7 +190,7 @@ fn looks(node: &Node, has: impl Fn(&str) -> bool) -> Vec<String> {
 }
 
 /// Anno 1800: the assets of the skins that an asset names.
-fn skins(node: &Node) -> Vec<i64> {
+pub fn skins(node: &Node) -> Vec<i64> {
     let mut found = Vec::new();
     gather(node, "skinassetguid", &mut found);
     found.iter().filter_map(|own| own.text.trim().parse().ok()).collect()

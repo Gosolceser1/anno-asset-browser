@@ -18,6 +18,7 @@ use crate::material::{self, DIFFUSE, METALLIC, Material, NORMAL};
 use crate::mesh_levels;
 use crate::rdm::{self, semantic};
 use crate::shaders::Class;
+use crate::style_kept::keeps;
 use crate::style_looks::Paint;
 use crate::style_work::{Failed, each};
 
@@ -31,14 +32,18 @@ const DEEPEST: usize = 12;
 /// What so few of a hundred buildings have is rare. Our own choice: so many of the game's own
 /// buildings are rare in each trait, too.
 const RARE: usize = 5;
+/// What a material has that names no picture of a kind.
+pub const NONE: &str = "names none";
+/// Fewer of its kind than this set no rule of what each of them plays. Our own choice.
+const KIND: usize = 20;
 
 /// How often an object has each value of each trait.
 type Counts = BTreeMap<String, BTreeMap<String, usize>>;
 
 /// What one .cfg has: the traits of its own parts with the file that has each, and the .cfg files
 /// that it names.
-#[derive(Default)]
-struct Sheet {
+#[derive(Clone, Default)]
+pub(crate) struct Sheet {
     /// The pictures of each material that has one of colours.
     paints: Vec<Paint>,
     traits: Vec<(String, String, String)>,
@@ -46,6 +51,7 @@ struct Sheet {
     states: BTreeSet<i64>,
     glows: bool,
 }
+keeps!(Sheet { paints, traits, names, states, glows });
 
 /// How much of the mod has a value, beside the game's buildings.
 #[derive(Clone, Debug, PartialEq)]
@@ -80,9 +86,10 @@ impl Odd {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Compared {
-    /// The .cfg files of the object that belong to the mod, and all of them.
+    /// How many .cfg files of the object belong to the mod, how many there are, and all of them.
     pub own: usize,
     pub all: usize,
+    pub files: BTreeSet<String>,
     /// Whether it says which tiles it takes, as every building does; units and props do not.
     pub has_ground: bool,
     /// The game's buildings that it was compared with.
@@ -178,7 +185,7 @@ fn of_material(
     ];
     for (role, names, file) in roles {
         let is_named = names.iter().any(|own| !node.value(own).is_empty());
-        let says = if is_named { "names a picture" } else { "names none" };
+        let says = if is_named { "names a picture" } else { NONE };
         into.traits.push((format!("{role} of a material with {effect}"), says.into(), cfg.into()));
         let Some(file) = file else { continue };
         let Some((format, sizes)) =
@@ -254,17 +261,34 @@ fn once<T: Clone>(kept: &Mutex<HashMap<String, T>>, file: &str, read: impl FnOnc
     })
 }
 
-/// The files that were read, each once for all objects that have it.
-#[derive(Default)]
-pub struct Sheets {
+/// The files of a game that were read, each once for all objects that have it.
+pub struct Sheets<'a> {
+    game: &'a Game,
     read: HashMap<String, Option<Arc<Sheet>>>,
     heads: Heads,
     pub(crate) failed: Failed,
 }
 
-impl Sheets {
+impl<'a> Sheets<'a> {
+    /// *kept*: what was read of the same game before.
+    pub(crate) fn new(game: &'a Game, kept: Vec<(String, Sheet)>) -> Self {
+        let read = kept.into_iter().map(|(name, own)| (name, Some(Arc::new(own)))).collect();
+        Self { game, read, heads: Heads::default(), failed: Failed::new() }
+    }
+
+    /// How many were read, and all that is worth to be kept.
+    pub(crate) fn count(&self) -> usize {
+        self.read.values().flatten().count()
+    }
+
+    pub(crate) fn kept(&self) -> Vec<(String, Sheet)> {
+        let all = self.read.iter();
+        all.filter_map(|(name, own)| Some((name.clone(), (**own.as_ref()?).clone()))).collect()
+    }
+
     /// Read these files and all that they name, on all cores.
-    fn reads(&mut self, all: &[String], game: &Game) {
+    fn reads(&mut self, all: &[String]) {
+        let game = self.game;
         let mut left: Vec<String> = all.to_vec();
         loop {
             left.retain(|own| !self.read.contains_key(own));
@@ -283,20 +307,20 @@ impl Sheets {
         }
     }
 
-    /// The materials of these objects: only those whose colours are of a mod, or only those of
-    /// the game.
-    pub fn paints(&mut self, all: &[String], is_mods: bool, game: &Game) -> BTreeSet<Paint> {
+    /// The materials of these objects; with *only_mods* those whose colours are of a mod.
+    pub fn paints(&mut self, all: &[String], only_mods: bool) -> BTreeSet<Paint> {
+        let game = self.game;
         let mut found = BTreeSet::new();
-        for own in all.iter().flat_map(|own| self.object(own, game)) {
-            let its = own.1.paints.iter().filter(|own| game.is_modded(&own.diffuse) == is_mods);
+        for own in all.iter().flat_map(|own| self.object(own)) {
+            let its = own.1.paints.iter().filter(|own| !only_mods || game.is_modded(&own.diffuse));
             found.extend(its.cloned());
         }
         found
     }
 
     /// The object *cfg*: all .cfg files that it is made of.
-    fn object(&mut self, cfg: &str, game: &Game) -> Vec<(String, Arc<Sheet>)> {
-        self.reads(&[cfg.to_owned()], game);
+    fn object(&mut self, cfg: &str) -> Vec<(String, Arc<Sheet>)> {
+        self.reads(&[cfg.to_owned()]);
         let mut found = Vec::new();
         let mut known = HashSet::from([cfg.to_owned()]);
         let mut left = vec![(cfg.to_owned(), 0)];
@@ -380,31 +404,33 @@ fn measured(own: &Counts, buildings: &[Counts]) -> Vec<Odd> {
 }
 
 /// Compare the object *cfg* of an open mod with the *buildings* of the game, and its states and
-/// its light at night with those of its *kind*.
+/// its light at night with those of its *kind*. *its*: what is read of the mod; *games*: of the game.
 pub fn compared(
-    game: &Game,
     cfg: &str,
     (buildings, kind): (&[String], &[String]),
-    sheets: &mut Sheets,
+    its: &mut Sheets,
+    games: &mut Sheets,
 ) -> Compared {
+    let game = its.game;
     let mut states: BTreeMap<i64, usize> = BTreeMap::new();
     let mut found =
         Compared { buildings: buildings.len(), kind: kind.len(), ..Compared::default() };
     let all: Vec<String> = buildings.iter().chain(kind).cloned().collect();
-    sheets.reads(&all, game);
+    games.reads(&all);
     let mut usual = Vec::new();
     for one in buildings {
-        let object = sheets.object(one, game);
+        let object = games.object(one);
         usual.push(counts(object.iter().map(|own| (own.0.as_str(), &*own.1))));
     }
     for one in kind {
-        let object = sheets.object(one, game);
+        let object = games.object(one);
         let its = object.first().map(|own| own.1.states.clone()).unwrap_or_default();
         its.into_iter().for_each(|own| *states.entry(own).or_default() += 1);
         found.glowing += usize::from(object.iter().any(|own| own.1.glows));
     }
-    let object = sheets.object(cfg, game);
+    let object = its.object(cfg);
     found.all = object.len();
+    found.files = object.iter().map(|own| own.0.clone()).collect();
     found.has_ground = Ground::read(cfg, game).is_some_and(|own| !own.tiles.is_empty());
     let is_own = |own: &&(String, Arc<Sheet>)| game.is_modded(&own.0) || !game.is_modded(cfg);
     found.own = object.iter().filter(is_own).count();
@@ -429,7 +455,7 @@ pub fn compared(
     }
     let its = object.first().map(|own| own.1.states.clone()).unwrap_or_default();
     let is_expected = |own: &(i64, usize)| {
-        kind.len() >= ENOUGH && own.1 * 10 >= kind.len() * MOST_OF_TEN && !its.contains(&own.0)
+        kind.len() >= KIND && own.1 * 10 >= kind.len() * MOST_OF_TEN && !its.contains(&own.0)
     };
     found.states = states.into_iter().filter(is_expected).collect();
     found

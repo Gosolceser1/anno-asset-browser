@@ -29,6 +29,8 @@ All entries below are migrated from Old docs and are leads until confirmed in An
 - Island doc element wide strings: AllNormalMapLevels, TintMapLevels, CoarseHeightMap, GritMap, SlushMap, ActiveMap, MaterialSetFileName — [LEAD (old doc, unconfirmed)] — src: Old docs/E/ENGINE-STREAMING.md:640-643
 - Corpus dumps range_144280000_1442a0000.c, range_141dd8000_141de4000.c — [LEAD] — src: Old docs/E/ENGINE-STREAMING.md:625-628
 
+> **[Job 221A, added 2026-12-30: confirmed 2026-12-30]** all-five gate `0x141caa610`/`0x141ed3850`/`0x141ed3b70` (`0x141ed3bd3`/`0x141ed3c2b`), streamer `0x141e7ee70` (`0x141e7ef46`, `0x141e7f082`, `0x141e7f0fc`), no coarsest-first mesh mode, active-level update only when slot data non-null `0x141cabcb0`, texture first-file selection `0x141ec1830`/`0x141ec0ee0` flags `0x72`, upgrade `0x141dece80` `<5` + budget + flags `0x62`, null default view `0x141d54590`/`0x141d42eb0` (format 28, mapping 0x1688, Texture2D at `+0x148`), material poll `0x141d5c270`/`0x141e7a870`, failure/test textures developer-gated off. See `docs/shared/fixes/animation-and-feedback.md`, "Job 221A".
+
 ## Loading while the game runs (job 71, 2026-12-27, installed Anno 1800 exe, raw `code`; addresses < 0x1478ed000)
 
 - **(a) Who asks for an object's files while the game runs, and on which threads they are read and unpacked (queue/pool, workers, setting).**

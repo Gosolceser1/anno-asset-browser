@@ -488,6 +488,8 @@ function. In the installed exe that address lies in `0x142606440` (a dev command
 `movzx ebp, byte [rax+0x1e8]` is at `0x142608130`. The older-build addresses in old notes must not be
 applied to the installed exe.
 
+> **[Job 221, added 2026-12-30 below `0x1478ed000`]** DefaultTexture `[device 0x1472e71c0]+0x298` built by `0x142388520` (zero 0x180-byte stack buffer, format 5 = R8G8B8A8_UNORM via table `0x14558dee0` index 5), material binder `0x142401c30` -> `0x1423a5910([device+0x298],255,255)` when `tex==0` or `q[tex+0x140]==0`, `0x142403130` fills 0x8000 slots, size-0 failure path `0x142392920` -> `0x142392e80`, and start-mip lines `0x142603cb0` (`0x14260421a..22a`, `0x142604253..318`) re-read and confirmed. Writer of `q[tex+0x140]` not found/re-traced = UNKNOWN. Settings table 5/6/7 and two-name lookup not re-read today. See `docs/shared/fixes/animation-and-feedback.md`, "Job 221" Anno 117 piece.
+
 ## 5. UNKNOWN (residual, tried)
 
 - **Protected code (>= `0x1478ed000`, not read):** `0x14afa5ab0` (the made-name builder behind

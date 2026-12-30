@@ -64,7 +64,7 @@ use crate::grove::Life;
 use crate::holes;
 use crate::laid_grid;
 use crate::lamplight::Lamplight;
-use crate::land::Laid;
+use crate::land::{Coming, Laid};
 use crate::living::Living;
 use crate::nothing::{self, ONLY_MOVES};
 use crate::opening_times::{self, Times};
@@ -141,6 +141,8 @@ pub struct Model {
     pub reach: Option<f64>,
     /// It stands on the ground of its region, which shows how far its area goes.
     pub is_on_ground: bool,
+    /// Where that lies on the grid.
+    pub cover: ground::Cover,
     /// The grid that its game lays on the ground while one builds.
     pub grid: Option<laid_grid::Own>,
     /// The light that it stands in; None: that of a studio.
@@ -232,6 +234,8 @@ pub struct Model {
 /// Which entry of which .cfg places a part.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Placed {
+    /// Which of the objects of a scene it belongs to (`Part::object`).
+    pub object: usize,
     pub cfg: String,
     pub kind: Kind,
     pub entry: usize,
@@ -499,10 +503,11 @@ impl Model {
         all: &[(Stand, Opening)],
         goes: &[(Actor, Place)],
         picks: Picks,
+        land: Option<Coming>,
     ) -> Result<Self, String> {
         opening_times::starts();
         let picks = Picks { level: picks.level, ..Picks::default() };
-        let opening = Opening { picks, ..Opening::default() };
+        let opening = Opening { picks, land, ..Opening::default() };
         let mut own = Self::made(game, SCENE, &opening, all, goes)?;
         (own.plays.sequences, own.plays.models) = Default::default();
         own.plays.stands = Arc::new(all.iter().map(|own| own.0.clone()).collect());
@@ -578,6 +583,7 @@ impl Model {
             area: ground::Area::default(),
             reach: None,
             is_on_ground: false,
+            cover: Default::default(),
             grid: None,
             day: None,
             lamps: None,
@@ -1115,6 +1121,7 @@ impl Model {
             .all
             .iter()
             .map(|own| Placed {
+                object: own.object,
                 cfg: own.cfg.clone(),
                 kind: own.kind,
                 entry: own.entry,
@@ -1549,6 +1556,7 @@ impl Model {
     /// The ground that it stands on, but where something cuts a hole. How far the model reaches stays what it was.
     fn lays(&mut self, land: Laid, making: &mut Making) {
         self.is_on_ground = true;
+        self.cover = if is_mirrored(making.game.which) { land.cover.mirrored() } else { land.cover };
         let (matrix, mut square) = (land.place.matrix(), flat_square());
         let side = if is_mirrored(making.game.which) { -1.0 } else { 1.0 };
         if let Some(left) = holes::left_of(&matrix, side, &self.holes) {

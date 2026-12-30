@@ -467,6 +467,7 @@ impl Scene {
             level: self.level(),
             plot: self.plot.clone(),
             area,
+            cover: self.cover.clone(),
             marked: self.wishes.plot,
             opened: self.opening.how_open(),
             there: self.ground_there(),
