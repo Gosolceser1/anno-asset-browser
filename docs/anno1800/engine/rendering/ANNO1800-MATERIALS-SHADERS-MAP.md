@@ -24,6 +24,7 @@
 - [Job 112 (Anno 1800, 2026-12-28, installed exe raw `short`/`code`/`bytes`/`about` + shipped `misc.fx`): the build grid pass (BuildGrid/BuildGridInactive) and GridHighlight — PROVEN unless marked](#job-112-anno-1800-2026-12-28-installed-exe-raw-shortcodebytesabout--shipped-miscfx-the-build-grid-pass-buildgridbuildgridinactive-and-gridhighlight--proven-unless-marked)
 - [Job 116 (Anno 1800, 2026-12-29, installed exe raw `short`/`code`/`bytes`/`about` + shipped `misc.fx`/`properties.xml`/`assets.xml`): when the build grid is sent, and how tiles and GridHighlight are coloured — PROVEN unless marked](#job-116-anno-1800-2026-12-29-installed-exe-raw-shortcodebytesabout--shipped-miscfxpropertiesxmlassetsxml-when-the-build-grid-is-sent-and-how-tiles-and-gridhighlight-are-coloured--proven-unless-marked)
 - [Job 187](#job-187)
+- [Job 206 — Anno 1800: how the ground plate of a building fades into the terrain (2026-12-30; installed `Anno1800.exe` raw `about`/`text`/`short`/`bytes` on decal & material functions + shipped 1800 `.fx`/`.fxh`/`.cfg` extracted with `files`; static only, no game run)](#job-206--anno-1800-how-the-ground-plate-of-a-building-fades-into-the-terrain-2026-12-30-installed-anno1800exe-raw-abouttextshortbytes-on-decal--material-functions--shipped-1800-fxfxhcfg-extracted-with-files-static-only-no-game-run)
 <!-- contents: end -->
 
 **Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
