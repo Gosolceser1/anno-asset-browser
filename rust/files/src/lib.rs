@@ -87,8 +87,6 @@ pub mod lamp_light;
 pub mod lamp_light_117;
 pub mod lamp_light_1800;
 pub mod lamp_shadow_117;
-pub mod land;
-pub mod land_rules;
 pub mod language;
 pub mod language_117;
 pub mod language_1800;

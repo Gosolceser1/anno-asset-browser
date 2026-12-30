@@ -63,7 +63,6 @@ use crate::grove::Life;
 use crate::holes;
 use crate::laid_grid;
 use crate::lamplight::Lamplight;
-use crate::land::Laid;
 use crate::living::Living;
 use crate::nothing::{self, ONLY_MOVES};
 use crate::opening_times::{self, Times};
@@ -981,11 +980,6 @@ impl Model {
         }
         self.sorts_holes();
         opening_times::took("holes");
-        if let Some(own) = opening.land.as_ref().and_then(|own| own.recv().ok()) {
-            // Before all others, so it lies below them; its number is that of no part.
-            making.part = found.all.len();
-            self.lays(own, making);
-        }
         for (number, part) in found.all.iter().enumerate() {
             steps::goes(Step::Prepares, number, found.all.len());
             making.slices.clone_from(&part.time_slices);
@@ -1509,19 +1503,6 @@ impl Model {
         if let Some(stills) = &mut self.stills {
             stills.tints(puts);
         }
-    }
-
-    /// The ground that it stands on, but where something cuts a hole. How far the model reaches stays what it was.
-    fn lays(&mut self, land: Laid, making: &mut Making) {
-        let (matrix, mut square) = (land.place.matrix(), flat_square());
-        let side = if is_mirrored(making.game.which) { -1.0 } else { 1.0 };
-        if let Some(left) = holes::left_of(&matrix, side, &self.holes) {
-            square.meshes = vec![flat(&left)];
-        }
-        let reach = (self.low, self.high, self.depth);
-        self.add(("", &square), &Rc::new(vec![land.material]), &matrix, making);
-        (self.low, self.high, self.depth) = reach;
-        self.pictures.extend(land.pictures);
     }
 
     /// The parts of the *figure* that only turn, grow or come and go lie on the ground like those

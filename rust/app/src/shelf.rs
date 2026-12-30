@@ -16,7 +16,7 @@ use anno_files::plans::Rules;
 use anno_files::quality;
 use anno_files::regions::{Regions, Why};
 use anno_files::scene::Stand;
-use anno_files::work_area::{Areas, Tile};
+use anno_files::work_area::Areas;
 use anno_sound::names::Names;
 
 use crate::card_facts::CardFacts;
@@ -222,18 +222,16 @@ impl Shelf {
     /// The .rdm or .cfg *file*, in the light of the region that it belongs to.
     /// *picks*: what the user picked for it in the player bar.
     pub fn model(&self, file: &str, picks: Picks) -> Result<Model, String> {
-        self.model_with(file, picks, Vec::new(), &[], None)
+        self.model_with(file, picks, Vec::new(), &[])
     }
 
-    /// The same with *more* on it than its asset puts there. *lives*: which of that are trees that fall and grow. *land*:
-    /// what it stands on.
+    /// The same with *more* on it than its asset puts there. *lives*: which of that are trees that fall and grow.
     pub fn model_with(
         &self,
         file: &str,
         picks: Picks,
         more: Vec<Mount>,
         lives: &[(usize, Life)],
-        land: Option<crate::land::Coming>,
     ) -> Result<Model, String> {
         if project::is_saved(file) {
             let mut model = project::model(self, file)?;
@@ -259,7 +257,6 @@ impl Shelf {
             let before = opening.mounts.len();
             opening.lives = lives.iter().map(|own| (before + own.0, own.1)).collect();
             opening.mounts.extend(more);
-            opening.land = land;
             opening_times::took("choosing what it plays");
             let model = Model::of(&self.game, file, &opening)?;
             let mut model = self.in_its_moment(file, picks, model);
@@ -398,14 +395,6 @@ impl Shelf {
         let [told, notes] = mounts.side_by_side(&mut there, &self.game);
         told.iter().for_each(|own| say(own));
         notes.iter().for_each(|own| say(&format!("NOT DRAWN: {own}")));
-    }
-
-    /// A flat piece of the ground of its region, under these *tiles* around it. Err: what was NOT FOUND.
-    pub fn land(&self, file: &str, tiles: &[Tile]) -> Result<crate::land::Laid, String> {
-        let regions = self.regions.as_ref().ok_or("the regions")?;
-        let (region, _) = self.placed(file).ok_or("its region")?;
-        let is_of = |map: &str| regions.choose(&[], map).is_some_and(|own| own.0 == region);
-        crate::land::laid(&self.game, region, tiles, is_of)
     }
 
     /// The region that *file* is shown in, and why there.
