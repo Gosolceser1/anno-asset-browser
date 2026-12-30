@@ -15,6 +15,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Mutex, PoisonError};
 
 use crate::game::Game;
+use crate::material::Material;
 
 /// So many of the game's pictures are the kin of one. Our own choice: of chance alone one of twenty
 /// lies outside of what forty others have.
@@ -49,6 +50,19 @@ pub struct Paint {
     pub metallic: Option<String>,
     /// `cGlossinessFactor` in parts of 1000; None: it could not be read.
     pub gloss: Option<i64>,
+}
+
+impl Paint {
+    /// None: the material has no picture of colours.
+    pub fn of(own: &Material) -> Option<Self> {
+        Some(Self {
+            effect: own.effect.rsplit('/').next().unwrap_or(&own.effect).into(),
+            diffuse: own.diffuse.clone()?,
+            normal: own.normal.clone(),
+            metallic: own.metallic.clone(),
+            gloss: own.surface.gloss_factor.map(|own| (own * 1000.0).round() as i64),
+        })
+    }
 }
 
 /// What the other two pictures say as means, from 0 to 1: the alpha, the red, and how far a normal

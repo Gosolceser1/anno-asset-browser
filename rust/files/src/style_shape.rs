@@ -17,6 +17,7 @@ use crate::material::Material;
 use crate::parts::{Around, Kind, Wish, whole};
 use crate::rdm::{self, Model};
 use crate::sequence::Play;
+use crate::style_looks::Paint;
 
 /// Our own choice.
 const EDGE: usize = 5;
@@ -56,6 +57,8 @@ pub struct Shape {
     pub own: [Option<f64>; 6],
     /// The pixels along a tile of surface for each picture of colours.
     pub pixels: BTreeMap<String, f64>,
+    /// The materials of all that stands on it, also of the props in a .prp.
+    paints: BTreeSet<Paint>,
 }
 
 /// Where a number lies among those of the game.
@@ -251,6 +254,11 @@ impl Shape {
                 slope,
             ],
             pixels: pixels.collect(),
+            paints: found
+                .all
+                .iter()
+                .flat_map(|own| own.materials.iter().filter_map(Paint::of))
+                .collect(),
         })
     }
 }
@@ -278,6 +286,14 @@ impl Shapes {
             all.into_iter().flat_map(|own| own.join().unwrap_or_default()).collect()
         });
         self.0.extend(found);
+    }
+
+    /// The materials of these objects, as `Sheets::paints`; nothing for what takes no ground.
+    pub fn paints(&mut self, all: &[String], is_mods: bool, game: &Game) -> BTreeSet<Paint> {
+        self.reads(all, game);
+        let all = all.iter().filter_map(|own| self.0.get(own)?.as_ref());
+        let all = all.flat_map(|own| &own.paints);
+        all.filter(|own| game.is_modded(&own.diffuse) == is_mods).cloned().collect()
     }
 
     /// The object *cfg* beside the *buildings* of the game. None: it takes no ground.

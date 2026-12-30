@@ -1419,7 +1419,7 @@ buildings of the game's list that take ground (`BuildBlocker`), never those of a
   1800: three flags whose mesh is nowhere, and three pictures that are there as .png only.
 - NOT measured: points that people need. The report says so.
 
-**Pictures of colours (`style_looks.rs`, F53, piece 3).** Each picture of the mod, also of a decal, beside those of the 120 buildings that the
+**Pictures of colours (`style_looks.rs`, F53, piece 3).** Each picture of the mod, also of a decal and of a prop in a .prp, beside those of the 120 buildings that the
 same shader draws, all looked at with at most 128 pixels a side. A stored colour becomes CIE L\*a\*b\* (sRGB, white D65).
 
 - Numbers: brightness = mean of L\*; contrast = standard deviation of L\*; strength of colour = mean of `sqrt(a*^2 + b*^2)`.

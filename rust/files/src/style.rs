@@ -169,6 +169,7 @@ fn of_material(
         return;
     }
     into.traits.push(("the shader of a material".into(), "known".into(), cfg.into()));
+    into.paints.extend(Paint::of(own));
     let roles = [
         ("colour", DIFFUSE, &own.diffuse),
         ("normals", NORMAL, &own.normal),
@@ -179,15 +180,6 @@ fn of_material(
         let says = if is_named { "names a picture" } else { "names none" };
         into.traits.push((format!("{role} of a material with {effect}"), says.into(), cfg.into()));
         let Some(file) = file else { continue };
-        if role == "colour" {
-            into.paints.push(Paint {
-                effect: effect.clone(),
-                diffuse: file.clone(),
-                normal: own.normal.clone(),
-                metallic: own.metallic.clone(),
-                gloss: own.surface.gloss_factor.map(|own| (own * 1000.0).round() as i64),
-            });
-        }
         let Some((format, sizes)) =
             once(&heads.pictures, file, || picture(&game.bytes(file).ok()?))
         else {

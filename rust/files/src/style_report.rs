@@ -252,8 +252,14 @@ pub fn reports(game: &Game, checked: &Checked, unpack: Unpack) -> Result<Vec<Rep
             report.about.push(format!("the nearest: {}: {}", first.name, first.why));
         }
         let mut report = sorted(&own, report);
-        let its = sheets.paints(std::slice::from_ref(cfg), true, game);
-        let games = sheets.paints(&names(&all), false, game);
+        // The files say what is painted, and what stands there says it of the props, too.
+        let mut its = sheets.paints(std::slice::from_ref(cfg), true, game);
+        its.extend(shapes.paints(std::slice::from_ref(cfg), true, game));
+        let mut games = BTreeSet::new();
+        if !its.is_empty() {
+            games = sheets.paints(&names(&all), false, game);
+            games.extend(shapes.paints(&names(&all), false, game));
+        }
         let (judged, left_out) = looks.judged(&its, &games, game);
         if !judged.is_empty() {
             report.about.push(
