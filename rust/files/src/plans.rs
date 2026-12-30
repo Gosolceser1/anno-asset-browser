@@ -33,11 +33,15 @@ pub struct Edges {
     pub without: Vec<u32>,
 }
 
-/// How thick the lines of a plan are drawn: to each side `wide * (6 + d^0.7) * tan(half the angle of the camera) / tall`,
+/// How thick the lines of a plan are drawn: to each side `wide * (near + d^power) * tan(half the angle of the camera) / tall`,
 /// with d the metres from the camera to where the line begins (gsGhostLines2 in ghost.fx of both games).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Thick {
     pub wide: f64,
+    pub near: f64,
+    pub power: f64,
+    /// So much of the depth, 0 to 1, they are pulled to the camera (zBias of vsGhost).
+    pub pull: f64,
     /// Anno 117 sizes them for a picture of that height, so that they keep their share of any (REFERENCE_VIEWPORT_HEIGHT
     /// in defines.fxh). None: Anno 1800 takes the height of the picture (cViewport.w): they keep their pixels.
     pub tall: Option<f64>,
@@ -51,6 +55,17 @@ impl Thick {
         };
         let effect = ShaderText::read(game, GHOST)?;
         let wide = number(effect.between(CALLS_LINES, ')')?, CALLS_LINES)?;
+        // near + AbsPow(length(...), power)
+        let body = effect.function(LINES)?;
+        let sum = body.split_once(DISTANCE).and_then(|own| own.1.split_once(';')).map(|own| own.0);
+        let parts = sum.and_then(|own| own.trim_start().strip_prefix('=')?.split_once('+'));
+        let (near, power) = parts.ok_or_else(|| format!("{DISTANCE} in {LINES}"))?;
+        let power = power.trim_end().trim_end_matches(')').rsplit(',').next().unwrap_or_default();
+        let (near, power) = (number(near, DISTANCE)?, number(power, DISTANCE)?);
+        // What is called before it in the same pass.
+        let before = effect.code().split_once(CALLS_LINES).and_then(|own| own.0.rsplit_once(CALLS_CORNERS));
+        let pull = before.and_then(|own| own.1.split(',').next()).unwrap_or_default();
+        let pull = number(pull, CALLS_CORNERS)?;
         let tall = match game.which {
             Which::Anno1800 => None,
             Which::Anno117 => {
@@ -58,13 +73,16 @@ impl Thick {
                 Some(number(line.rsplit(' ').next().unwrap_or_default(), TALL)?)
             }
         };
-        Ok(Self { wide, tall })
+        Ok(Self { wide, near, power, pull, tall })
     }
 }
 
 const GHOST: &str = "data/shaders/fx/ghost.fx";
 const DEFINES: &str = "data/shaders/include/defines.fxh";
 const CALLS_LINES: &str = "SetGeometryShader(gsGhostLines2(";
+const LINES: &str = "gsGhostLines2";
+const DISTANCE: &str = "camDistanceWS";
+const CALLS_CORNERS: &str = "vsGhost(";
 const TALL: &str = "REFERENCE_VIEWPORT_HEIGHT";
 
 /// What does not differ between the buildings of a game.
@@ -327,7 +345,7 @@ mod tests {
             assert!(near && own.edges.alike == 0.95 && (own.edges.angle - 1.047_197_6).abs() < 1e-6);
             assert_eq!(own.color, (game.which == Which::Anno117).then_some(u32::MAX));
             let tall = (game.which == Which::Anno117).then_some(1080.0);
-            assert_eq!(own.thick, Thick { wide: 3.5, tall });
+            assert_eq!(own.thick, Thick { wide: 3.5, near: 6.0, power: 0.7, pull: 0.0004, tall });
             assert!(crate::in_hand::tests::same(own.held.as_ref(), game.which == Which::Anno117));
         }
     }

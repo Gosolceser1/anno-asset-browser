@@ -122,10 +122,12 @@ impl Begun {
                 (gl.glShaderSource)(shader, 1, &texts, &length);
                 (gl.glCompileShader)(shader);
                 (gl.glAttachShader)(id, shader);
+                crate::pause::gives();
                 shader
             };
             let shaders = texts.iter().map(one).collect();
             (gl.glLinkProgram)(id);
+            crate::pause::gives();
             Self { id, shaders, title: title(texts), by }
         }
     }
@@ -151,6 +153,7 @@ impl Begun {
 
     fn waits(self, gl: &Gl) -> Result<Program, String> {
         let id = self.id;
+        crate::pause::until(|| self.is_built(gl));
         unsafe {
             let of = |own| told(own, COMPILE_STATUS, gl.glGetShaderiv, gl.glGetShaderInfoLog);
             let linked = || told(id, LINK_STATUS, gl.glGetProgramiv, gl.glGetProgramInfoLog);

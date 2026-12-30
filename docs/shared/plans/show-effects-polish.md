@@ -1432,6 +1432,36 @@ Read in today's `Anno117.exe` and its shipped shaders (`shaders.rda`); job 173 w
   (`cViewport.w`, its `ghost.fx:776`), so they keep their pixels. Both numbers are read from the shaders of the game. Until 2026-12-29 ours took the height of the picture in both games: 2.2 times too thin at 2400.
   Compared in 4K, before and after: Anno 117 has the same lines, thicker; Anno 1800, plan and red building, the same byte for byte.
 
+### Taking a building up without holding the picture (S25, 2026-12-30)
+
+**How it works, OURS** (the games bring what is new in small bits of their own). The building in hand is a whole model with all of
+its materials, and making it held the picture for 140 to 340 ms. It is made by the same code as before (`InHand::new`, `Shown::new`),
+but on a stack of its own in the thread that draws (`app/src/turns.rs`, a fiber of Windows): after 2 ms (`TURN`) it stops where it is,
+the picture goes on, and the next picture goes on with it.
+
+- It stops at each step that `opening_times::took` names, and inside the renderer at `render/src/pause.rs`: after a shader, after a
+  level of a picture, after a side of a sky, and while the driver builds programs. For all who do not work so, these do nothing.
+- What only calculates is done by a thread beside it (`turns::beside`): the pieces, the simpler meshes of people, `Moves::new`.
+- At each stop `bound::Middle` keeps what is bound to the card (program, vertex array, the active unit with its pictures, buffers,
+  framebuffer, viewport) and gives the scene its own back.
+- Its first movement, its first shadows and its first drawing come with three pictures, not with one (`InHand::begun`).
+- One clicks before it is there (`sets_down`): the rest is done at once. Another building is taken meanwhile: the first is ended and
+  dropped, then the next one begins. The scene goes: the work is given up in its thread (`Scene::gives_up_hand`).
+- What fails is told in the journal ("NOT DRAWN in the hand"), as `takes_in_hand` is through before it is known.
+
+**Measured** with `--check --hand .. --steps 1` (1920 x 1080, quick build, no window), in ms: the longest time that one picture waited.
+
+| building | before: in one picture | now: the longest turn | in so many pictures | its first pictures: the longest |
+|---|---|---|---|---|
+| Anno 1800, residence_tier05_01 | 202 to 220 | 14.7 to 15.0 | 27 to 29 | 22.7 to 26.7 (36.3 to 39.6 before `begun`) |
+| Anno 1800, heavy_06 | 265 to 297 | 15.8 to 17.5 | 38 | 25.0 to 32.2 (38.2 to 44.0) |
+| Anno 117, residence_tier02_01 | 141 to 228 | 13.8 to 14.0 | 32 to 33 | 24.1 to 26.2 (30.3 to 35.0) |
+| Anno 117, forest_wood | 303 to 342 | 12.7 to 15.9 | 58 to 66 | 22.4 to 23.9 (33.8 to 36.6) |
+
+Two runs each (three for "before"). In runs of the same day single turns also took 24 and 30 ms.
+
+What is left is one call of the driver for one shader, which cannot be cut. NOT measured: a window with the mouse moving.
+
 ## Who works on the fields of a farm (S21, 2026-12-29)
 
 What one sees when a farm is shown with its modules (the window's switch, `desk/farms.rs`, and `--fields`): people walk and work on the fields of a farm, in both games.

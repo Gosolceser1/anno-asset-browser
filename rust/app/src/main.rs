@@ -164,6 +164,7 @@ mod titles;
 mod together;
 mod tour;
 mod trace;
+mod turns;
 mod unit_scale;
 mod usage;
 mod views;

@@ -127,13 +127,13 @@ impl PlanLines {
 
     /// sbGhostLines2: nearer ones alone, and they leave their depth. What is held has
     /// sbGhostLines: as near ones too, and they leave none.
-    /// *wide* and *tall*: `anno_files::plans::Thick`.
+    /// *thick*: wide, near, power and pull of `anno_files::plans::Thick`, and its *tall*.
     pub fn draw(
         &mut self,
         gl: &Gl,
         settings: &Settings,
         look: Look,
-        (wide, tall): (f64, Option<f64>),
+        (thick, tall): ([f64; 4], Option<f64>),
     ) {
         let Some((program, array, _)) = self.made.as_mut().filter(|_| self.count > 0) else {
             return;
@@ -144,7 +144,8 @@ impl PlanLines {
             (gl.glUseProgram)(program.id);
             program.set(gl, settings);
             program.set_one(gl, "u_tall", &Value::Floats(1, vec![tall.map_or(spot[3] as f32, |own| own as f32)]));
-            program.set_one(gl, "u_wide", &Value::Floats(1, vec![wide as f32]));
+            let thick = thick.map(|own| own as f32).to_vec();
+            program.set_one(gl, "u_thick", &Value::Floats(4, thick));
             let is_held = look == Look::Held;
             begin(gl, if is_held { LEQUAL as u32 } else { LESS }, !is_held);
             (gl.glDisable)(CULL_FACE);

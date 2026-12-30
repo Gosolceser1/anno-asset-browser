@@ -151,6 +151,7 @@ fn fill(gl: &Gl, own: &Cube) {
             unsafe {
                 (gl.glTexImage2D)(face, level, RGBA16F, side, side, 0, RGBA, HALF_FLOAT, texels)
             };
+            crate::pause::gives();
         }
     }
 }

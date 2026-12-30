@@ -21,7 +21,7 @@ use crate::heard;
 use crate::planned::{Held, Hold};
 use crate::site_dust::SiteDust;
 
-use super::Scene;
+use super::{Scene, in_hand};
 
 /// So much of the time is over when it has sunk deepest: ConstructionDeform of both ghost.fx.
 const DEEPEST: f64 = 0.25;
@@ -50,12 +50,14 @@ impl Scene {
     /// comes, and one goes on holding it.
     pub fn sets_down(&mut self, own: &Stand) {
         let (now, level) = (self.last.unwrap_or(0.0), self.ground);
+        // One clicked before it was there: it comes now.
+        self.hand_is_there();
         let Some(hand) = &mut self.held else { return };
         let is_plan = hand.held.hold == Hold::Plan;
         let stands = [own.x, level, own.z, own.turn.to_radians()];
         let is_first = !hand.downs.iter().any(|own| own.hold == Hold::Down { since: now, is_plan });
         hand.downs.push(Held { hold: Hold::Down { since: now, is_plan }, stands });
-        hand.is_new = true;
+        (hand.is_new, hand.begun) = (true, in_hand::DRAWN);
         let noise = heard::Noise {
             number: 0,
             whose: Some(Whose::File(own.cfg.replace('\\', "/"))),

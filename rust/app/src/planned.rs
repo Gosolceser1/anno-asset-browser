@@ -403,7 +403,8 @@ impl Plans {
         let lines = self.now.filter(|own| own.look.has_lines());
         if let Some((now, own)) = lines.zip(self.own.as_ref()) {
             let thick = own.rules.thick;
-            self.lines.draw(gl, settings, now.look, (thick.wide, thick.tall));
+            let own = [thick.wide, thick.near, thick.power, thick.pull];
+            self.lines.draw(gl, settings, now.look, (own, thick.tall));
         }
     }
 }

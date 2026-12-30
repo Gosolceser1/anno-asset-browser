@@ -84,6 +84,7 @@ use crate::stills::Stills;
 use crate::sun_goes::SunGoes;
 use crate::swaying::{Blowing, Gale};
 use crate::tiny::Tiny;
+use crate::turns;
 use crate::wishes::{Time, Wishes};
 use anno_files::turning::View;
 use anno_files::wind::Wind;
@@ -547,7 +548,8 @@ impl Shown {
         let own = |block: &Block| {
             (block.corners.clone(), own(block).map_or(&[][..], |own| &numbers[own]))
         };
-        let moves = Moves::new(split, model.blocks.iter().filter(has_corners).map(own));
+        let blocks = model.blocks.iter().filter(has_corners).map(own);
+        let moves = turns::beside(|| Moves::new(split, blocks));
         renderer.shades = shade.as_ref().map(|own| own.which);
         renderer.stone_text = model.rocks;
         renderer.wind_text = model.winds;
@@ -569,7 +571,7 @@ impl Shown {
         renderer.lamp_texts = model.lamps.as_ref().and_then(Lamplight::shadow_texts);
         if let Some(own) = &mut model.living {
             let of = (&model.first_like[..], &model.blocks[..]);
-            renderer.simpler = own.simpler(of, &more);
+            renderer.simpler = turns::beside(|| own.simpler(of, &more));
         }
         opening_times::took("simpler meshes of people");
         let mut stills = model.stills.filter(|own| own.is_there() && !is_still("simpler"));
@@ -578,7 +580,9 @@ impl Shown {
             own.joins(&mut renderer.simpler, of, &more, model.each);
         }
         opening_times::took("simpler meshes of still parts");
-        renderer.model(&corners, model.blocks, materials)?;
+        renderer.begins(&corners, model.blocks, materials)?;
+        while !renderer.is_built() && turns::waits() {}
+        renderer.ends()?;
         renderer.has_skin(model.rules.skin.clone());
         opening_times::took("corners and shaders onto the card");
         renderer.live(dyed.places());

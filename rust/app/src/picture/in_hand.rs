@@ -5,6 +5,8 @@
 //!
 //! It has a light of its own hour, a shadow on itself and all of its materials. NOT there: its
 //! shadow on what stands beside it and the other way round, and its smoke.
+use std::time::Duration;
+
 use anno_effects::shape::{Pose, Spin};
 use anno_files::scene::Stand;
 use anno_render::gl::Gl;
@@ -16,10 +18,11 @@ use crate::pieces::Pieces;
 use crate::planned::{Held, Hold};
 use crate::shown::Shown;
 use crate::site_dust::SiteDust;
+use crate::turns::{self, Making};
 use crate::wishes::Time;
 
 use super::Scene;
-use super::bound::{self, Bound};
+use super::bound::{self, Bound, Middle};
 
 pub(super) struct InHand {
     pub(super) model: Shown,
@@ -37,9 +40,62 @@ pub(super) struct InHand {
     /// It is elsewhere, or looks otherwise, than in the last picture; and whether it was there yet.
     pub(super) is_new: bool,
     has_come: bool,
+    /// What it did already for the first time, which takes longest: 1 it moved, 2 it has its
+    /// shadows, 3 it is drawn. One of them comes with each picture.
+    pub(super) begun: u8,
     /// What it has bound for all pictures, while the scene has its own there (`bound`).
     card: bound::Card,
     bound: Bound,
+}
+
+/// OURS: so much of each picture's time goes into a building that comes. At 160 pictures a second
+/// one has 6.2 ms.
+const TURN: Duration = Duration::from_millis(2);
+
+/// `InHand::begun`.
+const SHONE: u8 = 2;
+pub(super) const DRAWN: u8 = 3;
+
+/// The building that comes to the card a little with every picture, and what it is to do there.
+#[derive(Default)]
+pub(super) struct Coming {
+    now: Option<Makes>,
+    /// Another one was taken meanwhile; `Some(None)`: none is wanted any more.
+    next: Option<Option<Box<Model>>>,
+    /// Where `moves_hand` wants it.
+    held: Option<Held>,
+}
+
+struct Makes {
+    work: Making<InHand>,
+    card: bound::Card,
+    /// What it had bound when it stopped.
+    bound: Bound,
+    middle: Middle,
+}
+
+impl Makes {
+    fn new(model: Box<Model>) -> Result<Self, String> {
+        let card = bound::Card::new()?;
+        let (bound, middle) = (card.now(), card.middle());
+        Ok(Self { work: Making::begins(move || InHand::new(*model))?, card, bound, middle })
+    }
+
+    /// One turn, or all that is left; the scene has its own bound to the card again afterwards.
+    fn goes(&mut self, lasts: Option<Duration>) -> Option<Result<InHand, String>> {
+        // The first says what is active, before the second goes through the units.
+        let middle = self.card.middle();
+        let before = self.card.change(&self.bound);
+        self.card.goes_on(&self.middle);
+        let done = match lasts {
+            Some(own) => self.work.goes(own),
+            None => Some(self.work.ends()),
+        };
+        self.middle = self.card.middle();
+        self.bound = self.card.change(&before);
+        self.card.goes_on(&middle);
+        done
+    }
 }
 
 /// How each of so many pieces stands there: all of them turn about the middle of the building.
@@ -58,8 +114,12 @@ impl InHand {
     fn new(mut model: Model) -> Result<Self, String> {
         let card = bound::Card::new()?;
         let before = card.now();
-        let pieces = Pieces::new(&mut model).ok_or("the model has no pieces")?;
-        model.carries(&pieces.split.numbers);
+        let pieces = turns::beside(|| {
+            let pieces = Pieces::new(&mut model)?;
+            model.carries(&pieces.split.numbers);
+            Some(pieces)
+        });
+        let pieces = pieces.ok_or("the model has no pieces")?;
         let ends = [model.low, model.high];
         let mut day = model.day.take();
         let dust = model.dust.take().and_then(|own| own.site);
@@ -80,6 +140,7 @@ impl InHand {
             dust,
             is_new: true,
             has_come: false,
+            begun: 0,
             card,
             bound,
         })
@@ -96,6 +157,11 @@ impl InHand {
     /// It is at the mouse, or stands somewhere.
     fn is_seen(&self) -> bool {
         self.has_come || !self.downs.is_empty()
+    }
+
+    /// Whether it takes part in that step of a picture (`begun`).
+    fn does(&self, step: u8) -> bool {
+        self.is_seen() && self.begun >= step
     }
 
     /// Whether one that was set down still goes down at the second *now*.
@@ -148,7 +214,8 @@ impl InHand {
 
 impl Scene {
     /// One takes that building into the hand; None: one places it or lets it go. It is seen from
-    /// the first `moves_hand` on.
+    /// the first `moves_hand` on, as soon as it has come to the card: that is done a little with
+    /// every picture (`hand_comes`), and what fails then is told in the journal.
     pub fn takes_in_hand(&mut self, own: Option<Model>) -> Result<(), String> {
         // It gives back what it has on the card before the next one comes, but for what it was set
         // down as: that stands there until the next scene.
@@ -156,8 +223,55 @@ impl Scene {
             before.has_come = false;
             self.put.push(before);
         }
-        self.held = own.map(InHand::new).transpose()?.map(Box::new);
+        self.coming.held = None;
+        let own = own.map(Box::new);
+        if self.coming.now.is_some() {
+            self.coming.next = Some(own); // one that is begun has to be ended first
+        } else {
+            self.coming.now = own.map(Makes::new).transpose()?;
+        }
+        Ok(())
+    }
+
+    /// The next turn of a building that comes to the card, or with *at_once* all of it. Whether
+    /// there is more to do.
+    pub fn hand_comes(&mut self, at_once: bool) -> bool {
+        while let Some(own) = &mut self.coming.now {
+            let done = own.goes((!at_once).then_some(TURN));
+            let Some(done) = done else { return true };
+            self.coming.now = None;
+            let came = match self.coming.next.take() {
+                None => done.and_then(|own| self.has_come(own)),
+                Some(None) => Ok(()),
+                Some(Some(own)) => Makes::new(own).map(|own| self.coming.now = Some(own)),
+            };
+            if let Err(why) = came {
+                crate::journal::tells(&format!("NOT DRAWN in the hand: {why}"));
+            }
+            if !at_once {
+                return self.coming.now.is_some();
+            }
+        }
+        false
+    }
+
+    /// Whoever wants to do something with it now waits until it has come.
+    pub(super) fn hand_is_there(&mut self) {
+        self.hand_comes(true);
+    }
+
+    /// This scene goes: what still comes to its card does not come any more.
+    pub fn gives_up_hand(&mut self) {
+        self.coming = Coming::default();
+    }
+
+    /// It is on the card.
+    fn has_come(&mut self, own: InHand) -> Result<(), String> {
+        self.held = Some(Box::new(own));
         if let Some(hand) = &mut self.held {
+            if let Some(held) = self.coming.held.take() {
+                (hand.held, hand.has_come) = (held, true);
+            }
             match (&mut hand.dust, &mut self.particles) {
                 (Some(dust), Some(to)) => dust.add(self.model.gl(), (to, &mut self.flights)),
                 _ => hand.dust = None, // nothing of this game's dust can be drawn
@@ -169,15 +283,19 @@ impl Scene {
     /// It stands there now, as it would stand in the scene that is made when it is placed, and may
     /// or may not stand there.
     pub fn moves_hand(&mut self, own: &Stand, hold: Hold) {
-        let level = self.ground;
-        let Some(hand) = &mut self.held else { return };
-        let held = Held { hold, stands: [own.x, level, own.z, own.turn.to_radians()] };
+        let held = Held { hold, stands: [own.x, self.ground, own.z, own.turn.to_radians()] };
+        let Some(hand) = &mut self.held else {
+            self.coming.held = Some(held);
+            return;
+        };
         hand.is_new |= hand.held != held || !hand.has_come;
         (hand.held, hand.has_come) = (held, true);
     }
 
     /// For a single picture: the lines of its plan are there.
     pub fn waits_for_hand(&mut self) -> Result<(), String> {
+        self.hand_is_there();
+        self.held.iter_mut().for_each(|own| own.begun = DRAWN);
         self.steps_hand(self.last.unwrap_or(0.0))?;
         self.held.iter_mut().for_each(|own| own.alone(|own| own.model.waits_for_plan()));
         Ok(())
@@ -196,15 +314,17 @@ impl Scene {
 
     /// Go on to *now*; whether there is another picture of it.
     pub(super) fn steps_hand(&mut self, now: f64) -> Result<bool, String> {
+        let comes = self.hand_comes(false);
         let (lived, pace) = (self.lived, self.model.pace);
         let (holds_sun, bright) = (self.model.holds_sun, self.model.bright);
         let (size, side) = (self.model.blasts.1, self.model.blasts.2);
         let stands = self.camera.stands();
         let mut wind = self.day.as_mut().and_then(|own| own.wind.as_mut());
         let is_dusty = |own: &SiteDust| own.is_seen(now);
-        let mut goes = self.settling.iter().any(is_dusty);
+        let mut goes = comes || self.settling.iter().any(is_dusty);
         for hand in self.put.iter_mut().chain(self.held.iter_mut()).filter(|own| own.is_seen()) {
-            goes |= hand.dust.as_ref().is_some_and(is_dusty);
+            goes |= hand.dust.as_ref().is_some_and(is_dusty) || hand.begun < DRAWN;
+            hand.begun = DRAWN.min(hand.begun + 1);
             goes |= hand.alone(|hand| {
                 let Some(place) = hand.places().pop() else { return Ok(false) };
                 let is_new = std::mem::take(&mut hand.is_new);
@@ -232,7 +352,7 @@ impl Scene {
     ) -> Result<(), String> {
         let of = &self.model;
         let (camera, unlit) = ((of.eye, of.shifted, of.straight), of.unlit);
-        for hand in self.put.iter_mut().chain(self.held.iter_mut()).filter(|own| own.is_seen()) {
+        for hand in self.put.iter_mut().chain(self.held.iter_mut()).filter(|own| own.does(SHONE)) {
             hand.alone(|hand| {
                 let own = &mut hand.model;
                 (own.eye, own.shifted, own.straight) = camera;
@@ -249,7 +369,7 @@ impl Scene {
 
     /// Draw it over all that is solid already.
     pub(super) fn draws_hand(&mut self, projection: &Matrix, view: &Matrix) -> Result<(), String> {
-        if !self.hands().any(InHand::is_seen) {
+        if !self.hands().any(|own| own.does(DRAWN)) {
             return Ok(());
         }
         crate::trace::mark(&mut self.trace, "the building in hand");
@@ -262,7 +382,7 @@ impl Scene {
             true => Err("lines need no copy".into()),
             false => Ok([finish.copy_scene(gl)?, finish.copy_depth(gl)?]),
         };
-        for hand in self.put.iter_mut().chain(self.held.iter_mut()).filter(|own| own.is_seen()) {
+        for hand in self.put.iter_mut().chain(self.held.iter_mut()).filter(|own| own.does(DRAWN)) {
             hand.alone(|hand| {
                 if hand.downs.is_empty() {
                     let rest = hand.model.draw(projection, view)?;
@@ -273,7 +393,7 @@ impl Scene {
                     hand.is_looked_at(stands, place.stands);
                     let into = hand.card.target();
                     hand.model.shine(projection, view, size, Vec::new(), |_| ())?;
-                    hand.card.draws_into(into);
+                    hand.card.draws_into(&into);
                     let rest = hand.model.draw(projection, view)?;
                     hand.model.draw_through(rest, projection, view, &mut behind)?;
                 }

@@ -223,6 +223,7 @@ pub struct Scene {
     hand: Option<Hand>,
     /// The building that one is about to place.
     held: Option<Box<in_hand::InHand>>,
+    coming: in_hand::Coming,
     /// Those that were let go while buildings stand there that were set down (`set_down`).
     put: Vec<Box<in_hand::InHand>>,
     /// Their dust from the scene before this one.
@@ -501,6 +502,7 @@ impl Scene {
             laying: None,
             hand: None,
             held: None,
+            coming: Default::default(),
             put: Vec::new(),
             settling: Vec::new(),
             thumps: Vec::new(),

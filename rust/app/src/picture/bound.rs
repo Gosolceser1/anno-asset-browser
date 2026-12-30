@@ -24,6 +24,9 @@ functions! { Functions:
     glBindTexture(kind: u32, texture: u32);
     glBindFramebuffer(kind: u32, buffer: u32);
     glViewport(x: i32, y: i32, across: i32, down: i32);
+    glUseProgram(program: u32);
+    glBindVertexArray(array: u32);
+    glBindBuffer(kind: u32, buffer: u32);
 }
 
 /// Those that are drawn into and read from: what they are, and how the card is asked for them.
@@ -35,6 +38,33 @@ pub(super) struct Target {
     buffers: [i32; 2],
     view: [i32; 4],
 }
+
+/// What a work has bound that is stopped in its middle (`turns`), or a picture that goes on then:
+/// the program, the picture of each kind in the unit that is active, and the buffers.
+pub(super) struct Middle {
+    unit: i32,
+    program: i32,
+    array: i32,
+    textures: [i32; 5],
+    buffers: [i32; 4],
+    into: Target,
+}
+
+const ACTIVE_TEXTURE: u32 = 0x84E0;
+const CURRENT_PROGRAM: u32 = 0x8B8D;
+const ARRAY_BINDING: u32 = 0x85B5;
+/// What they are, and how the card is asked for them: flat, a cube, layers, a volume, a buffer.
+const TEXTURES: [[u32; 2]; 5] = [
+    [TEXTURE_2D, TEXTURE_BINDING_2D],
+    [0x8513, 0x8514],
+    [0x8C1A, 0x8C1D],
+    [0x806F, 0x806A],
+    [0x8C2A, 0x8C2C],
+];
+/// The same: corners, what is copied to a picture, that of a picture, settings. The list of the
+/// corners goes with the array.
+const BUFFERS: [[u32; 2]; 4] =
+    [[0x8892, 0x8894], [0x88EC, 0x88EF], [0x8C2A, 0x8C2A], [UNIFORM_BUFFER, 0x8A28]];
 
 pub(super) struct Card(Functions);
 
@@ -71,6 +101,39 @@ impl Card {
         found
     }
 
+    /// All of that, to begin with; `goes_on` binds it again.
+    pub fn middle(&self) -> Middle {
+        let one = |asks: u32| {
+            let mut own = 0;
+            unsafe { (self.0.glGetIntegerv)(asks, &mut own) };
+            own
+        };
+        Middle {
+            unit: one(ACTIVE_TEXTURE),
+            program: one(CURRENT_PROGRAM),
+            array: one(ARRAY_BINDING),
+            textures: TEXTURES.map(|own| one(own[1])),
+            buffers: BUFFERS.map(|own| one(own[1])),
+            into: self.target(),
+        }
+    }
+
+    pub fn goes_on(&self, own: &Middle) {
+        let gl = &self.0;
+        self.draws_into(&own.into);
+        unsafe {
+            (gl.glActiveTexture)(own.unit as u32);
+            (gl.glUseProgram)(own.program as u32);
+            (gl.glBindVertexArray)(own.array as u32);
+            for (&texture, [kind, _]) in own.textures.iter().zip(TEXTURES) {
+                (gl.glBindTexture)(kind, texture as u32);
+            }
+            for (&buffer, [kind, _]) in own.buffers.iter().zip(BUFFERS) {
+                (gl.glBindBuffer)(kind, buffer as u32);
+            }
+        }
+    }
+
     pub fn target(&self) -> Target {
         let mut own = Target { buffers: [0; 2], view: [0; 4] };
         unsafe {
@@ -82,9 +145,9 @@ impl Card {
         own
     }
 
-    pub fn draws_into(&self, own: Target) {
+    pub fn draws_into(&self, own: &Target) {
         unsafe {
-            for (buffer, [kind, _]) in own.buffers.into_iter().zip(FRAMEBUFFERS) {
+            for (&buffer, [kind, _]) in own.buffers.iter().zip(FRAMEBUFFERS) {
                 (self.0.glBindFramebuffer)(kind, buffer as u32);
             }
             let [x, y, across, down] = own.view;
