@@ -5990,6 +5990,19 @@ nominal tile length). No fence piece covers a corner in the data; D13's `c` corn
 ---
 
 ## Job 218 — Anno 117: which street piece lies where (2026-12-30; installed `Anno117.exe` build 390 below `0x1478ed000`, raw `about`/`short`/`code`/`bytes`/`callers`/`refs`/`field`/`global`/`writers`/`text` + shipped `assets.xml` and street `.cfg` files; subagents 218A (kind list/neighbour rules) and 218B (turn/model/diagonal), parent raw-verified address/bytes/formulas and corrected two 218B points; nothing at or above `0x1478ed000` read; no game or viewer frame run)
+
+
+**Read again by `checks`, 2026-12-30, in today's `Anno117.exe`: it holds but for one place** (parts 218A and 218B).
+
+- **WRONG, 2026-12-30: "kind 10: writer UNKNOWN", "the producer writes only 0 to 9".** The same function `0x1423cfcd0` writes it: `0x1423cfe8d` to `0x1423cfe94` ask whether bit 7 of the node's flags (`+0xd8`) is set and the node has no link at all; then
+  `0x1423cfeb9` (`B0 0A`, `mov al,0Ah`) gives 10 where `slot_bit & 0x7d` is not 0, and `0x1423cfec3` gives 0 where it is (slot 1). So the piece `_1x1.cfg` is that of a tile with no neighbor and that flag. Who sets bit 7 was not looked for.
+  It stands between step 1 and step 2 of F3. "n = 0" in the rows of kinds 0 and 9 and in B2 is therefore true only where bit 7 is not set.
+- confirmed 2026-12-30: F3 otherwise, step by step: bits 1 and 6 give 0 at once (`0x1423cfe30` to `0x1423cfe40`); the branch for two links with its three ways out; kinds 7 and 6 are asked before `cl`, the others after it; the last resort is 9 for slots 0 and 6 and 0 for the others.
+- confirmed 2026-12-30: the eight limits of F2 (`0x14248a790`), the table of slots `0x145586ba0`, the widths `0x145586c20`, the masks `0x145588520` and the two rows at `0x145586c0f`, all byte by byte; the 11 places of `0x1423d46cc`.
+- confirmed 2026-12-30: which piece each kind lays and along which link (`0x1423d3c90`); the turn, `yaw = (heading - pi/2) mod 2 pi` with the heading turned by pi at the far end (`0x1423d5c0c` to `0x1423d5c3f`); the straight pieces and the one `_transition` of kind 8 with its four
+  conditions (`0x1423d5451` to `0x1423d548b`).
+- Not read again: the widths of kind 8 (B4.4), `0x1423d2110`, the fan of kind 9, the counts of the shipped files.
+- For our program: nothing of it is used yet. What can be built from it are kinds 1 to 7 and 10. The bend of kind 8 needs a factor, and the fan of kind 9 its pieces, from protected code: both are NOT FOUND and not drawn.
 ### Job 218A — Anno 117: the street piece kinds and the neighbour rule that picks each (exe side, letters a and b)
 
 *(installed `Anno117.exe`, build 390, 386,168 B, read 2026-12-30 below `0x1478ed000` only; static reading with `short`/`code`/`bytes`/`callers`/`refs`/`about`/`files`; nothing runtime-run. This is the exe half (a)+(b) of Job 218; turns/models (c) and diagonals (d) belong to the other half.)*
@@ -6837,6 +6850,14 @@ All addresses below were re-read in today's installed `Anno117.exe` with `about`
 ---
 
 ## Job 220 — Anno 117: what the props, ground decals, cloths, lights and particles of a building do while it is taken away (2026-12-30; installed `Anno117.exe` build 390 below `0x1478ed000`, raw `about`/`short`/`code`/`bytes`/`callers`/`refs`/`slots`/`text` + shipped data; subagents 220A props/decals exe, 220B cloth/lights/particles exe, 220C shipped data/shaders/viewer; parent own timing/order vs MODEL 3000 ms and raw cross-check; nothing at or above `0x1478ed000` read; no game or viewer frame run)
+
+
+**Read again by `checks`, 2026-12-30, in today's `Anno117.exe`: it holds** (220A and 220B; the shipped data of 220C and the parts named UNKNOWN there were not read again).
+
+- confirmed 2026-12-30: the record of the building goes with the same state, delay and length to every file mounted in it (`0x1424d2030` calls itself), so a prop's model sinks, tilts and fades by the formula of the building's own models (job 213), each about its own place. No text `PROPCONTAINER` in the exe: props do not fall over as in Anno 1800.
+- confirmed 2026-12-30: while the record runs, every part is still called (`0x1424d31ab` writes the mask 0); once `start + length` lies behind, the mask is 0xFF for state 5 (`0x1424d3186`) and 0xDF for state 6 (`0x1424d3190`), and what is no file is left out from then on.
+- confirmed 2026-12-30: cloth (`0x14231c88b`), light (`0x14232f9a2`), particles (`0x1424c5572`) and ground decals (`0x14232a14c`, not in state 6) hand the record to `0x1424d2b50`, which goes on to `0x14ab99120`, protected code nobody reads. **How they fade is UNKNOWN.** Our program may keep them as they are and end them with the building; it must not say that this is the game's way.
+- confirmed 2026-12-30: one `collapse_smoke.cfg` for the whole building, for the states 5 and 6 only (in `0x1424d2030`), not one for each prop.
 ### Job 220A — Anno 117: props and ground decals while a building is taken away (exe side below `0x1478ed000`)
 
 **Scope of this piece:** only the Anno 117 exe side (installed `Anno117.exe`, build 390) for **props** and **ground decals**, plus the state-list / state-5 dispatch that serves them; cloth, lights and particles are 220B; shipped data/shaders are 220C; timing/cross-check is the parent. All reads are below `0x1478ed000`; `0x14ab99120` and every other address at/above the boundary is marked UNKNOWN and its body was not used. 117 only; no Anno 1800 value was carried over. Static reads only (no game frame, no Binary Ninja).

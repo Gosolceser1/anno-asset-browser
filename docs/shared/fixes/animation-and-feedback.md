@@ -4105,6 +4105,18 @@ Walk speed factor in `0x143d618a0`: default `0.25`; if TrafficFeedbackUnit prope
 
 ## Job 216 (Anno 117 part, 216B) — Anno 117: the animals on a pasture
 
+
+**Read again by `checks`, 2026-12-30, in today's exes of both games: it holds** (parts 216A, 216B and "own piece").
+
+- confirmed 2026-12-30, Anno 117: how many come (`0x143c2d470`): the main object is asked nothing (`0x143c2d56b`); else a number of 0 to 99 is drawn and the group left out when it is larger than `CreateChance` (`0x143c2d586` to `0x143c2d5ba`), so a chance
+  of 70 means 71 of 100; the number is that of the dummies, or one from `ActorCount` to `MaxActorCount` (`0x143c2d6be`); the graphics setting thins them out, but not those with one of the bits 5 (`0x143c2d6e2` to `0x143c2d713`).
+- confirmed 2026-12-30, Anno 117: `0x1445726b0` takes the sequence from `SequenceEventID` alone and the time from `MinPlayTime`, else from the number of passes; `0x144571350` draws the angle from 0 to 2 pi and the way from 0 to `RandomRadiusF`, each evenly.
+- confirmed 2026-12-30, Anno 1800: `0x140ed4ab0` asks the chance and counts the dummies in the same way; `0x14402ef70` is the same circle; `0x144031740` a square of twice `RandomRadiusF` (`0x14403186e`, `0x1440318a6`) with a turn by chance where `UseRandomDirection` says so; showing takes
+  1,000 ms (`0x144035557`); `0x140d56890` takes the types of mask 0x91 up to 7.
+- confirmed 2026-12-30, the shipped files, 17 of them counted: sheep of Anno 117 in the wool pastures 11, 11 and 13 (Celtic), 9, 7 and 9 (Roman and Egyptian); Anno 1800 16 cattle in each of the three fields and 19 sheep in each of the five, and no dummy `Standing_Sheep` there.
+- Not read again: the other animals, the areas, the lengths of the sequences, the spline of the Sanga cow, which branch Anno 117 takes (its code is protected, UNKNOWN here as well).
+- For our program: people and animals of a pasture come from the same `.fc` reader and need nothing of each other. Where a chance is drawn, it is "larger than", not "larger or equal".
+
 (2026-12-30, installed `Anno117.exe`, build 390; `both about`, `117 about/short/code/bytes/callers`; shipped 117 `assets.xml`/`datasets.xml`/`templates.xml` data and `.fc`/`.cfg` files counted with `117 files`.)
 
 ### Short answer
@@ -4702,6 +4714,16 @@ Not used / not found in today's read: `IgnoreRootObjectXZRotation` bit1 has only
 ---
 
 ## Job 219 — Anno 1800 and Anno 117: how carts keep apart on a street (2026-12-30; installed `Anno1800.exe` and `Anno117.exe` build 390 below `0x1478ed000`, raw `about`/`short`/`code`/`bytes`/`callers`/`refs`/`text`/`slots` + shipped `properties.xml`/`assets.xml`/`templates.xml`/`datasets.xml`; subagents 219A (Anno 1800) and 219B (Anno 117), parent raw-verified lane constants/table/formulas/callers for both games; nothing at or above `0x1478ed000` read; no game or viewer frame run)
+
+
+**Read again by `checks`, 2026-12-30, in today's exes of both games: it holds, but for one formula of Anno 1800** (the cart's own step, marked WRONG in its section 3 below).
+
+- confirmed 2026-12-30, Anno 1800, carts do see each other: `0x140c07d83` sends everything but people to `0x140c081a0`; a vehicle has the radii 0.2 and 0.45 tiles (`0x140ee1959`, `0x140ee1963`) and looks at vehicles (`+0x71`) and buses (`0x140ee185e`). `0x140c08c00` answers nothing from 0.9 tiles on;
+  for the one ahead `max(0, (|Q - L| - 0.2) / 0.25)`, for the one behind `1.5 - 0.5 t`; one that comes straight towards it is left out (more than 0.985 ahead, turned by more than 0.8 of a half circle). The factor moves by 0.1 a call, by 0.2 towards 0 or 1.5 (`0x140c0870b`, `0x140c08715`).
+- One more way out than named, Anno 1800: where both answers hold and the other one has the higher priority, `0x140c09196` returns type 3 with the factor of the one behind. No matter for two carts: all vehicles have the priority 1.
+- confirmed 2026-12-30, both games, the way beside the middle: a quarter of the grid step to the right of the way driven, 0.25 tiles on a street (Anno 1800 `0x141beadd6` with the table `0x1451e1d90`, Anno 117 `0x1404d750b` with `0x14544a9a8`). Two carts that meet are 0.5 tiles apart.
+- Anno 117: the lane, its table and the flags `0x33`, `0x30`, `0x14` (`0x143b32f4c`, `0x143b330bc`, `0x143b33181`) were read again. That no cart there knows another was not searched again: it holds for the code below `0x1478ed000` only, so a rule of Anno 1800 is not to be switched on in Anno 117.
+- For our program: `ASIDE = 0.35` in `rust/app/src/chain_ways.rs` is ours; both games drive 0.25 beside the middle, to be read from the exe of the game.
 ### Job 219A — Anno 1800: how carts keep apart — following/stopping, side offset and crossings
 
 > Paste under `## Job 219` in `docs/shared/fixes/animation-and-feedback.md`.
@@ -4902,6 +4924,18 @@ Arguments: self position `P_s = (arg2)`, neighbour point `Q = (arg3)` (for Vehic
    2 = "I approach one ahead" (scalar 0–1); 3 = higher-priority overlap edge case.
 
 #### 3. From speed factor to cart motion (PROVEN)
+
+
+> **WRONG, 2026-12-30 (`checks`), the cursor step `0x14188e9a0` below: what stands there in today's `Anno1800.exe`.** Every step of 100 ms moves the cart along its own way, counted in ms of that way:
+>
+> - `t = arrival - now + 100` (ms, `+0xc8`); at `t <= 100` it takes all that is left (`0x14188e9d0`). `rest = total - cursor`; **`need = rest / t`** (`0x14188ea3e`): how fast it has to be to come in time. The text below divides by the whole way instead.
+> - `s = max(1 - clamp(t / 5000, 0, 1), clamp(2 (cursor / total - 0.5), 0, 1))` (`0x14188ea43` to `0x14188ea62`): 0 on the first half of the way, 1 at its end. The text below has it the other way round.
+> - `v` = the factor kept apart (`+0x28`) times the factor of the road (`0x14188ec9d`).
+> - With `t < 5000`, `need > 1.8` or `need < 0.6`: `p = max(q, s)`, where `q = clamp((need - 1.8) / 0.2, 0, 1)` for `need > 1`, else `q = 1 - clamp((need - 0.5) / 0.1, 0, 1)` (`0x14188eb21` to `0x14188eb61`).
+> - Else, when the factor is more than 0.3 away from 1: `p = 0`, the cart does only what the one ahead allows (`0x14188eafe`). Else `p = 0.5` and `v` becomes `v (1.2 (1 - s) + s)` (`0x14188eb00` to `0x14188eb1b`).
+> - **`step = min(trunc(100 ((1 - p) v + p need)), rest)`** (`0x14188eb65` to `0x14188eb8d`).
+>
+> What one sees then: a cart behind another waits, but not for ever. Once it would need more than 1.8 times the speed to come in time it pushes on, from twice the speed on without regard to the one ahead, and in the last 5 seconds of its way the timetable wins more and more.
 
 - **Actor update:** `0x140c074a0` (table `0x14510e298`, called from `0x140c0a600` at
   `0x140c0a611`) calls handler **vt25** at `0x140c07666`:
