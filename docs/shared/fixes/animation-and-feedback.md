@@ -1575,6 +1575,14 @@ Record: 0x20 bytes in vector `area+0x28..0x30`, cap `area+0x40=32`; `+0` state i
 
 ## Job 151 (Anno 1800, 2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`refs` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`.cfg`/`.fc`; subagent 151A, parent raw-verified `0x140efbfd0`, `0x141cc49c0`, `0x141cbbcf0`, `0x141cbba20`, `0x141cbcc50`, `0x140f08ce0`, `0x14186a060`, `0x14186a2f0`, `0x140efb530`, `0x140793990`, `0x140793df0`, `0x1407241d0`, `0x1400e9cf0`, `0x141cbea50` and the shipped `2001096` harvester entry today): how the crop of an Anno 1800 field grows and is cut
 
+> **Read again by `checks`, 2026-12-29** (`0x140efbfd0`, `0x141cc49c0`, `0x141cbba20`, `0x140f08ce0`, `0x140efb530`, `0x14186a2f0`,
+> `0x14186a060`, `0x140793df0`).
+> - confirmed 2026-12-29: a new field is full-grown (`0x141cbbab7`); for 60 s after the last touch each tick gives
+>   `max(0.2, 0.98 * h - 0.006)`, after that `min(1, h + 0.001)`; only the height changes; what was never touched has no entry and stays
+>   full; the touch every 300 ms, its box and the flag of the harvester; three callers of the touch, as it says.
+> - confirmed 2026-12-29: 48 ticks from 1 to 0.2 and 800 back, worked out again from the formulas.
+> - Not read again: that a tick is 100 ms (`0x1407241d0`), the shipped lists, what `+0x84` of the sub-object means ("not seen" is INFERRED).
+
 **Short answer — the Wanted points.**
 
 1. **No discrete crop states; one continuous Y scale.** `Farmfield` Grain Field 1010270 has 10 object variations (`agriculture_01_field_01..10.cfg`); each carries one crop `PROPCONTAINER` with **`AllowYScale 1`** (tag read into cfg `+0x70` at `0x141cbeae9`, reader `0x141cbea50`). No state tag swaps models or containers for growth. The crop's visible state is one continuous number: the container's **target byte `+0x7f` = `int(scale*255)`**, copied to displayed byte `+0x80`; `0x141cbbcf0` computes `g = float(i[container+0x80]) / 255` and applies it to **Y only** (and to the vertical offset), leaving XZ scale unchanged. The runtime constructor `0x141cbba20` sets `i[container+0x7d] = -1` (`0x141cbbab7`: `c7 41 7d ff ff ff ff`, so `+0x7f = +0x80 = 0xFF`), i.e. a newly placed field is **already full-grown**; 0.2..1.0 is the live range after a cut.

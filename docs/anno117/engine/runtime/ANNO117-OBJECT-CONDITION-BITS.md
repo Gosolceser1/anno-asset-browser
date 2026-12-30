@@ -2069,6 +2069,17 @@ Definitions:
 
 ## Job 147 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`refs` + shipped 117 `assets.xml`/`templates.xml`/`properties.xml`/`.cfg`/`.fc`; own work, scratch cleaned): how workers and animals come onto the fields of a farm in Anno 117 — PROVEN unless marked
 
+> **Read again by `checks`, 2026-12-29** (`0x143d4a5d0`, `0x1436000d0`, `0x143605ef0`, `0x143e314f0`, `0x143e31910`, `0x143e316e0`,
+> `0x143e1a8e0`, `0x143d62f30`).
+> - confirmed 2026-12-29: how many workers (the whole formula, rounded to the nearest, a half away from zero), the gate (only a building
+>   that is in `FarmFieldConfig` and whose field type is 1), the work time between Min and Max, sequence event 7 for the work, the way
+>   of 0.5 to 3 tiles with five tries.
+> - WRONG, 2026-12-29: "true -> keep working (return 2)". The 2 ends the worker: `0x143d6349f` asks for it and `0x143d634a4` calls
+>   `0x151084ed0`, by which an actor leaves. So: after each piece of work a number of 0 to 100 is drawn; below 5 x the pieces done so far
+>   the worker leaves the field (a new one comes for it, as the count is short then), else it walks to another place and works there. The
+>   chance grows by about 5 % with each piece. The same 2 comes when the place under the worker is no longer good (asked once a second).
+> - Not read again: where on the field a worker appears (`0x143d49790`), the pastures (part b), the shipped lists.
+
 **Short answer.** In 117 there are **two different mechanisms**:
 1. **Crop fields (`ModulePolygonField`, PlantFarm):** field workers do **not** walk from the farmhouse. The farm building's component tick (`0x1436000d0`, when the building is active and FarmType is `PlantFarm` with the building GUID in the region `FarmFieldConfig` map `B+0xc180`) calls `0x143605f60` → `0x143e2c810(areaManager, 10)` → `0x143e47b40` spawner (vtable `0x1457819c0`) attached to the farm building. Its desired count comes from `0x143d4a5d0`: `round( Σ Amount_Default × max(min(2, trunc(AmountNonIrrigatedModulesRequiredForInfolayer/4) / MainLimit), clamp(CurrentProductivity,1,2)) × min(1, CurrentProductivity) )`; each spawn (`0x143d4a440`) picks a unit class by weighted `Amount_Default`, draws a position **directly on the field's free shape** (`0x143d49790`) and yaws toward the owner; the visible handler is `INTERNAL_FarmWorker` case 5 (`0x143e463f0`, 1664 B, vtable `0x14578ceb0`) whose state machine starts at state 2, walks to random points on the field shape 0.5–3 tiles away (`0x143e316e0`), works for a random `[WorkingSequenceTimeMin, WorkingSequenceTimeMax]` ms (`0x143e31b07`), plays sequence event 7 = `CitylifeWorking` → `Work/Neutral/1` = **251691777** (packed `0x0F008301`), and never walks back to the building.
 2. **Pastures / animals (AnimalFarm, `ModuleField`):** the farm building and its `ModuleField` modules carry `.fc` feedback configs (reader `0x14456edb0`, runtime `0x144576c00`, spawner `0x143c2d470`, host `0x145779b30`), configured per region/asset by `FeedbackDescription` (`FarmFieldConfig` is only the worker list; pastures use `FeedbackSessionDescription` + per-module `.fc`). Each module `.fc` lists `FeedbackDefinition`s with `ActorCount`/`MaxActorCount`/`CreateChance`/`MultiplyActorByDummyCount`/`AssetVariationList`/`FeedbackLoops` (map sequence-type → definition). The module's own `FeedbackController` component 399 (`0x1437238a0`/`0x143724630`/`0x143725800`) spawns actors at dummies or at the owner when the building is working; `0x143726370` propagates the farm's working bit (`0x143725930`) to module controllers, so the module's `.fc` state switches with production. Shipped animals stay in the module tile / move between the module's dummy points; **no farm↔pasture travel**.
@@ -2140,6 +2151,29 @@ Definitions:
 
 
 ## Job 156 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `code`/`short`/`bytes`/`about`; own work): where a cart stops at a building turned by 45 degrees — the whole of `0x14226fdf0`
+
+> **Read again by `checks`, 2026-12-29** (`0x14226fdf0`, `0x1422674c0`, `0x143090870`, `0x143090b30`, `0x14ee62a50`, the end of
+> `0x14229fee0`; the table at `0x1463294a0`).
+> - confirmed 2026-12-29: the rectangle `u0, v0, u1, v1` with `u = x + z`, `v = z - x`; the four edges; the helper with its four modes; the pair is
+>   one and the same tile with two direction codes. In plain words: the wall cuts the tile from corner to corner, each code names one of
+>   its four quarters (0: +x, 1: +z, 2: -x, 3: -z), the main one lies outside the wall, the other one inside.
+> - The whole rule for a stop, all divisions exact or towards zero. `even` means that `u - v` of the unit is even:
+>
+>   | Edge | Unit outside | Tile and code when even | Tile and code when odd |
+>   |---|---|---|---|
+>   | `v = v0`, each `u` | `(u, v0-1)` | `((u-v)/2 - 1, (u+v)/2)`, 0 | `((u-v)/2, (u+v)/2 + 1)`, 3 |
+>   | `v = v1`, each `u` | `(u, v1)` | `((u-v)/2, (u+v)/2)`, 2 | `((u-v)/2, (u+v)/2)`, 1 |
+>   | `u = u0`, each `v` | `(u0-1, v)` | `((u-v)/2, (u+v)/2)`, 2 | `((u-v)/2, (u+v)/2 + 1)`, 3 |
+>   | `u = u1`, each `v` | `(u1, v)` | `((u-v)/2 - 1, (u+v)/2)`, 0 | `((u-v)/2, (u+v)/2)`, 1 |
+>
+>   The tile itself is half wall, so the stop is that tile plus the step of its code (`0x1430909b5`); when that one is not free, the
+>   same less the step of the inner code (`0x143090a9d`). The stop is the middle of the tile found.
+> - WRONG, 2026-12-29: "no bit 9/11 -> accepts, if not, it adds the offset". Bit 11, or bit 0 missing in a quarter, leads on to the
+>   next tile; bit 9 in all four quarters rejects the stop at once, without a second try (`0x143090956`, `0x143090a12`).
+> - Missing in it: before all this the filter looks at the outer quarter alone (`0x1430908a0`). When it is not free, `0x143090b30` takes the
+>   first free quarter that touches it and lies in another tile; none: no stop (`0x1430908d3`).
+> - WRONG, 2026-12-29: `(-1, 1)` is not in the table at `0x1463294a0`, which has the four steps only; the code writes it (`0x143090998`).
+> - Not read again: which of the eight directions count as turned, `0x14229e4d0` and `0x14229e310`.
 
 **Short answer.** For a building whose blocker is axis-aligned (even direction), `0x14229f7f0` returns the tile rectangle `{x0,z0,x1,z1}` and `0x142270670` enumerates the four sides: for every side step it hands over a **pair** of cells, first the outer side tile, second the inner tile beside it (`(x, z0−1)`/`(x, z0)` along the two z sides, `(x0−1, z)`/`(x0, z)` and `(x1, z)`/`(x1−1, z)` along the x sides), corners excluded. For a building **turned 45°** (odd direction; flag byte at `obj+8` in `0x14229fee0`), `0x14229fee0` returns the blocker rectangle in **rotated lattice coordinates** `(u,v)` (built from `0x14229e4d0`/`0x14229e310` and rounded with `0x1451dae3c`: `t7=(int(f3)+int(f4))/2`, `t8=(int(f3)−int(f4))/2`, `x0=t7,z0=t8,x1=t7+home_20,z1=t8+home_24`; `f3=round(2*t6)`, `f4=round(2*t5)`), and **`0x14226fdf0`** walks that rotated rectangle's four sides in `(u,v)`. For each step it converts `(u,v)` back to a tile cell by the half-sum/difference transform (integer division truncating toward zero) and emits a **pair of same-position cells carrying different 3-bit direction codes** (`0x20000000`, `0x40000000`, `0x60000000`); the callback chain `0x1422762d0 → 0x14226fc20` collects a 56-byte record `{main cell, vector{alternate cell}}`, and `0x14eed2f20 → 0x14ee62a50 → 0x143090870` tests the main cell in the path-layer grid; if it is not drivable it adds a direction offset from table `0x1463294a0` (`(1,0)`, `(0,1)`, `(−1,0)`, `(0,−1)`, `(−1,1)`) selected by the cell's high 3 bits, then tries the alternate direction from the vector, keeping the first valid cell (the outer side tile). The result is the **staircase ring of drivable tiles outside the 45° blocker**, instead of the four straight side rows; the cart then comes to the first reached target cell and stops in its centre `(cell_x+0.5, cell_z+0.5)` exactly as in the straight case (Job 145).
 
