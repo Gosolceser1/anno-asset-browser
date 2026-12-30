@@ -353,7 +353,8 @@ impl State {
         let shown = self.object.borrow().as_ref().map(|own| own_name(&own.file));
         let with = super::farms::With::of(&self.now.get().wishes);
         for file in first.iter().chain([&file]) {
-            let farm = (shown.as_ref() == Some(file)).then(|| super::farms::stands(&shelf, file, with));
+            let farm =
+                (shown.as_ref() == Some(file)).then(|| super::farms::stands(&shelf, file, with));
             let alone = || vec![Stand { cfg: file.clone(), ..Stand::default() }];
             let mut its = farm.flatten().unwrap_or_else(alone);
             its.iter_mut().for_each(|own| own.farm = 1);
