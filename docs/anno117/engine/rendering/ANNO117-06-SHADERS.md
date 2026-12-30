@@ -2299,6 +2299,14 @@ They are produced in `0x142576330` (from `0x142575c60` Visible Grass Tiles):
 
 ## Job 215 — Anno 117: how bright a blueprint is at night (2026-12-30, installed `Anno117.exe` build 390 below `0x1478ed000` raw `about`/`short`/`bytes` + shipped `ghost.fx`, `functions.fxh`, `functions_eye_adaptation.fxh`, `functions_undiscovered.fxh`, `defines.fxh`, `tonemap.fxh`, `posteffect_tonemap.fx`, `posteffect_resolve_darken.fx`, `posteffect_colorgrade.fx`, `composite.fx`, `eye_adaptation.fx`, `constants_eye_adaptation.fxh`, `constants_posteffect.fxh`, `default.pfx`, `globals.xml`, `amb_roman_01.xml`/`amb_egypt_01.xml`/`amb_celtic_01.xml`; parent own work; parent raw-verified every exe address and byte in the table): how bright a blueprint is at night — PROVEN unless marked; static only, no game frame observed.
 
+
+> **Read again by `checks`, 2026-12-30, in the shipped shaders and today's `Anno117.exe`: confirmed 2026-12-30.**
+> - `psDiffuse` and `psGhostLines` multiply by `1 / cExposureBuffer[6]`; `[6] = max(cMinExposure, unclamped)`; techniques 18 and 20 are drawn in the pass of `0x14250a960`, before the steps after the
+>   picture; `cExposure` comes from `+0x9c` (`0x142565a84`); the darkening is `+0x1b0` while a list of grids is not empty (`0x1425bb0a3..dc`).
+> - "Cancels exactly" holds only because `cExposureTargetRange` is 0: `0x1425b3fc5` writes `+0xca8 = 1.0` and `+0xcac = 0` in one go. `eye_adaptation.fx` would else let the eye rest beside its goal.
+>   Who writes `+0xcac` later was not looked for here.
+> - Our program (commit 16e949b, `Eye::direct` in `rust/render/src/eye.rs`) divides by the same `[6]`, so rule and program agree. The numbers of the example were not worked out again.
+
 **Short answer.** The blueprint look is `ghost.fx` techniques **18 `BluePrintBody`** (`psDiffuse`) and **20 `BluePrintLines`** (`gsGhostLines2(3.5)` + `psGhostLines(true, false, 6.0, 0.0, 0.25)`). They are **not laid on afterwards**: the pass **Ghost Transparent** (pass id `0x05`; `0x1422aeb90`→`0x14250a960` asks techniques including 18 and 20; the sibling "Ghost Opaque" `0x1422ae9f0` asks only 13) draws both **into `RTT_DEFAULT`** (colour `R11G11B10_FLOAT` + separate alpha `R8_UNORM`), over the scene, before the post chain. From there the pixels pass through **ResolveDarken** (`cDarkeningFactor` — `0.4` while a build grid exists), **ColorGrade**, **Tonemap** (eye exposure `× cExposureBuffer[0]`, static ambient exposure `× cExposure`, `FixLows`, `ApproxACES`, `FixBanding`) and final **`ExactLinearToGamma`** (`composite.fx`). 
 
 The ghost shaders pre-multiply their colour by **`GetUnshadedExposureFactor()`** = `1 / cExposureBuffer[6]` (when `GCF_EYE_ADAPT`). Tonemap later multiplies by `cExposureBuffer[0]`. In steady state with `raw ∈ [1, 12]`, `[0] = [6]` and **eye adaptation cancels exactly** (`[0]/[6] = 1`); at noon `raw < 1` gives `[0] = [6] = 1` too; only when `raw > 12` (clamp) or while the eye is still adapting does the blueprint dim by `[0]/[6] < 1`. The **static ambient exposure `cExposure`** (shipped Roman/Celtic 0.55, Egypt 0.28) and the **tone curve** always apply. Result: **BluePrintLines keep a constant brightness day and night** (white × 6 × 0.25 × 0.55 = 0.825 before darkening and the curve); **BluePrintBody is lit by `PbrLighting` with the scene's lights** (only GI/AO/reflections off), so the body dims at night with moon/ambient while the lines do not. The numbers at noon and midnight of Roman, and the differences in our viewer (`cDarkeningFactor` `0.4` missing; `[0]` used where the game uses `[6]`), stand below.
@@ -2450,6 +2458,11 @@ Reading: with a build grid active (building in hand) the game darkens the whole 
 ---
 
 ## Job 213 — Anno 117 collapse look in `ghost.fx` (shipped source, 2026-12-30; all addresses below `0x1478ed000`)
+
+
+> **Read again by `checks`, 2026-12-30, in the shipped `ghost.fx` of Anno 117 and in `0x14257aff0`: confirmed 2026-12-30.** The one pass of `GhostCollapse`, `CollapseExplodePosition`
+> (fall `(2t)^2`, sideways `sqrt(t)`, the last sinking from 0.85 to 1), `CollapseDissolve`, `psCollapseExplode` (holes where the noise is below 0.6, colour times 0.25) stand there word for word; the
+> time is `1.5 t` for groups 11 and 12 (`0x14257b168..188`, 1.5 at `0x146323dcc`). It is NOT the look of Anno 1800: that game has three passes with rooms inside, tilts twice as far and does not sink the model.
 
 **Files:** `data/shaders/fx/ghost.fx` (94,971 B), `constants_ghost.fxh` (1,063 B), `functions.fxh` (95,829 B),
 `functions_terrain.fxh` (`SampleTerrainHeightMap:366–400`). Full formulas and line numbers are in
