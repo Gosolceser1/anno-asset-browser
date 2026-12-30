@@ -427,6 +427,19 @@ and 2026-12-28: no step wrong; what they wrote was laid beside the table "The As
 
 | What was mended on 2026-12-27: "×8 (17)", the end of a long path, "Many matches: type more of the name, or select one.", the whole folder of a filter and name and folder of the game as hints, Space plays a sound (`w6_mended18`, `w6_mended117`, 48 steps each, 0 wrong, 2026-12-29) | each as written there; the sound of Anno 117 in `w7_glb117` (27 steps, 0 wrong) | SAME |
 
+The rest of the table, 2026-12-29 (`ra_assets18`, `ra_assets117`, 0 wrong steps, both games):
+
+| Control | What the tour showed | |
+|---|---|---|
+| Every kind in "All asset files", counted | Anno 1800: .cfg 6,129; .rdm 7,674; pictures 13,986 assets · 161,355 files; .prp 3,392; Config/Text 9,762; Everything 166,042. Anno 117: six kinds, no .prp, as it ships none | SAME |
+| A kind of one's own in Types: `wem` | the box says "Custom"; 70,997 files in Anno 1800, 69,044 in Anno 117 | SAME |
+| One letter, "a" | "Many matches: type more of the name, or select one." | SAME |
+| Down, End, Home, Page Up and Down, Left, Right in the list | each goes where the table says; Left and Right shut and open a section | SAME |
+| Favorites and Recent of two games | each game shows its own after a change to the other and back | SAME |
+| A name that stands for several looks, "Poplar" (`rb_assets18`, 32 steps, 0 wrong) | one row; a click opens it into its 5 .cfg and 6 .ifo; another click on one of these opens that look | SAME |
+| Island files, "moderate_c_01.a7m" (`rb_assets18`) | "Nothing found …", "Only some file types were searched."; "Search all file types" then finds 22 | SAME |
+| Theme Light and Dark with the list open (`rb_assets18`) | both pictures were taken and looked at | SAME |
+
 NOT SEEN: what Ctrl+K lists (a tour only tells that the box would open: it asks for a hand on it); the wheel with Shift.
 
 ### Extract page, Tools and Output (parts 2 and 3)
