@@ -292,6 +292,14 @@ impl Scene {
         (hand.held, hand.has_come) = (held, true);
     }
 
+    /// It is not seen until the next `moves_hand`; what was set down of it stays.
+    pub fn hides_hand(&mut self) {
+        self.coming.held = None;
+        if let Some(hand) = self.held.as_mut().filter(|own| own.has_come) {
+            (hand.is_new, hand.has_come) = (true, false);
+        }
+    }
+
     /// For a single picture: the lines of its plan are there.
     pub fn waits_for_hand(&mut self) -> Result<(), String> {
         self.hand_is_there();

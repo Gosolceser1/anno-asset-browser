@@ -2,10 +2,12 @@
 //! nothing changes it sleeps; while something moves it draws one picture for each refresh of the
 //! screen.
 
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use anno_effects::film_camera::Eye;
+use anno_files::scene::Stand;
 
 use crate::card::CARD;
 use crate::choice::{Held, Picked};
@@ -32,10 +34,15 @@ use crate::wishes::Wishes;
 use crate::{Button, Event, Told};
 
 use super::opened::Same;
+use super::set_down::InTheAir;
 use super::{SETTLES, Scene};
 
 /// What is said then of the whole object. The games leave it out there too.
 pub const TOO_FAR: &str = "is too small or too far away to be seen from here";
+
+/// OURS: so long a scene is held back at most because the user has built more since; the one with
+/// that comes a second later as a rule.
+const AT_MOST: Duration = Duration::from_secs(10);
 
 /// How the user saw an object when it was built anew.
 struct Before {
@@ -47,6 +54,7 @@ struct Before {
     rests: bool,
     held: Held,
     marks: Same,
+    dust: InTheAir,
 }
 
 /// How the pictures come.
@@ -174,10 +182,13 @@ fn shows(
     if let Some(before) = &before {
         scene.goes_on(before, is_wider);
     }
-    scene.holds_again(*kept, before.map(|own| own.marks).unwrap_or_default());
+    let (marks, dust) = before.map(|own| (own.marks, own.dust)).unzip();
+    scene.holds_again(*kept, marks.unwrap_or_default());
     scene.slice = *slice;
     scene.laying = plot.take();
     scene.laying.iter_mut().for_each(Plot::stands_anew);
+    dust.into_iter().for_each(|own| scene.takes_dust(own));
+    scene.lays_tiles(); // else the first picture has no grid
     opened(scene.opening.now);
     let begins = Instant::now();
     if show.is_none() && is_new && wishes.surprises {
@@ -195,6 +206,7 @@ fn shows(
     let mut coming: Option<Coming> = None;
     // Whether what comes is this same object: it goes on with what is laid here.
     let mut comes_same = true;
+    let (mut coming_stands, mut coming_since) = (Arc::<Vec<Stand>>::default(), begins);
     loop {
         let works = Instant::now();
         late.did(0);
@@ -259,7 +271,10 @@ fn shows(
         // Take all that has come meanwhile, so that one picture shows the last of it; when
         // nothing moves, sleep until something is another one.
         loop {
-            let there = coming.as_mut();
+            // What was set down comes to rest first, in the scene in which it was.
+            let is_early = scene.is_setting_down()
+                || coming_since.elapsed() < AT_MOST && scene.is_ahead_of(&coming_stands);
+            let there = coming.as_mut().filter(|_| !(comes_same && is_early));
             let there = there.and_then(|own| own.is_there(|| card.free()));
             if let Some(next) = there {
                 let next = next.unwrap_or_else(|why| instead(why, says));
@@ -276,6 +291,7 @@ fn shows(
                     rests: scene.rests,
                     held: scene.choice.held(),
                     marks: scene.marks_same(),
+                    dust: scene.leaves_dust(),
                 });
                 *kept = scene.opening.keeps(is_same);
                 *slice = if is_same { scene.slice } else { SliceTool::default() };
@@ -311,6 +327,8 @@ fn shows(
                     Told::Shows(next) => {
                         // Orders for one that is not shown any more.
                         comes_same = next.plays.is_same && (comes_same || coming.is_none());
+                        (coming_stands, coming_since) =
+                            (Arc::clone(&next.plays.stands), Instant::now());
                         later.retain(|own| {
                             let is_plot = matches!(own, Told::Plots(_));
                             next_scene::is_for_any(own) || is_plot && next.plays.is_same

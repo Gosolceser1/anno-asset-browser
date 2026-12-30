@@ -429,7 +429,8 @@ impl State {
         own.wants.into_iter().for_each(|own| self.reads_hand(own));
         its.says.replace(own.says);
         its.held.replace(own.held);
-        if *its.stands.borrow() != own.stands {
+        // The scene with a row comes when the row is laid: it is set down in the one before.
+        if !own.is_pulled && *its.stands.borrow() != own.stands {
             its.stands.replace(own.stands);
             unsafe { SetTimer(self.window.get(), PAUSE, PAUSE_MS, std::ptr::null()) };
         }
@@ -549,6 +550,9 @@ mod tests {
                 assert!(free.is_some());
                 let two = town.news().unwrap().stands;
                 assert_eq!(two.len(), 2);
+                assert!(town.sets_down().is_empty(), "nothing in the picture yet");
+                town.sees(true);
+                town.sets_down();
                 assert_eq!([two[1].x.rem_euclid(0.5), two[1].z.rem_euclid(0.5)], [0.0; 2]);
                 assert!(!town.lays(), "twice at one place");
                 // It went beside the first one: not all of it is where the mouse was.
@@ -581,7 +585,10 @@ mod tests {
                     assert!(turned || each.iter().all(is_same), "{each:?}");
                     town.goes(Some([60.4, 60.3]));
                     assert_eq!(town.news().unwrap().stands.len(), 2);
+                    assert!(town.sets_down().is_empty(), "still pulled");
                     town.lays_on(false);
+                    let said = town.news().unwrap();
+                    assert!(!said.is_pulled && town.sets_down() == said.stands[1..]);
                     town.goes(Some([60.3, 60.3]));
                     town.takes();
                     assert_eq!(town.news().unwrap().stands.len(), 1);

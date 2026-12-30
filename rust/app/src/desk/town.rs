@@ -158,6 +158,8 @@ struct Row {
 #[derive(Clone, Debug)]
 pub struct Shown {
     pub stands: Vec<Stand>,
+    /// The last of them are a row that the user still pulls.
+    pub is_pulled: bool,
     pub says: String,
     pub held: Option<Held>,
     /// The file whose model the picture needs, to show it in hand. None: it has it, or needs none.
@@ -196,8 +198,14 @@ pub struct Town {
     waits: Option<Waits>,
     /// Where one was put down just now: until the mouse goes on, nothing is said against it.
     fresh: Option<[f64; 2]>,
+    /// Where the mouse was then.
+    clicked: Option<[f64; 2]>,
     pub is_laying: bool,
     row: Option<Row>,
+    /// Put down since the picture was last told, of a pulled row all when it ends.
+    downs: Vec<Stand>,
+    /// They were put down before the picture had the model for the mouse.
+    are_late: bool,
     /// The file whose model hangs on the mouse in the picture.
     hand: Option<String>,
     /// The picture has that model and draws it; until then a frame shows where it goes.
@@ -248,8 +256,11 @@ impl Town {
             over: None,
             waits: None,
             fresh: None,
+            clicked: None,
             is_laying: false,
             row: None,
+            downs: Vec::new(),
+            are_late: false,
             hand: None,
             is_seen: false,
             is_new: true,
@@ -410,7 +421,9 @@ impl Town {
         self.is_laying = is_on;
         let was = self.row.take().filter(|own| self.all.len() > own.before);
         if let Some(row) = was.filter(|_| !is_on) {
-            self.fresh = self.waits.map(|own| own.place);
+            self.downs.extend(self.all[row.before..].iter().map(|own| own.own.clone()));
+            self.is_new = true; // `is_pulled` ends
+            (self.fresh, self.clicked) = (self.waits.map(|own| own.place), self.over);
             self.begins_next(row.place);
         }
     }
@@ -540,6 +553,7 @@ impl Town {
     pub fn stands_anew(&mut self) {
         (self.is_new, self.is_grid_new) = (true, true);
         self.hand = None; // its model went with the scene before
+        self.downs.clear(); // they stand in this one
     }
 
     fn map(&self, own: &Standing) -> [f64; 2] {
@@ -626,7 +640,10 @@ impl Town {
             }
             why => Waits { place, why },
         });
-        self.fresh = self.fresh.filter(|own| self.waits.is_some_and(|now| now.place == *own));
+        // The next look can go to another place with the mouse still there.
+        let is_there = self.over.is_some() && self.over == self.clicked;
+        let is_same = |own: &[f64; 2]| self.waits.is_some_and(|now| now.place == *own);
+        self.fresh = self.fresh.filter(|own| is_there || is_same(own));
         !is_same_else || before != self.waits
     }
 
@@ -651,7 +668,8 @@ impl Town {
         if !self.puts(place) {
             return false;
         }
-        self.fresh = Some(place);
+        self.downs.extend(self.all.last().map(|own| own.own.clone()));
+        (self.fresh, self.clicked) = (Some(place), self.over);
         if self.which == Which::Anno117 {
             // The next one has another look (0x143501ae6 asks 0x14f907c80 again after each).
             self.look = self.thing().map_or(0, |own| own.starts(self.which, &self.dice));
@@ -659,6 +677,26 @@ impl Town {
         self.changed();
         self.begins_next(place);
         true
+    }
+
+    /// What was put down since this was last asked, once there is a model for it in the picture.
+    /// One that had to wait for that is left to the next scene when another look has come.
+    pub fn sets_down(&mut self) -> Vec<Stand> {
+        if !self.is_seen {
+            self.are_late |= !self.downs.is_empty();
+            return Vec::new();
+        }
+        let mut all = std::mem::take(&mut self.downs);
+        if std::mem::take(&mut self.are_late) {
+            all.retain(|own| self.hand.as_ref() == Some(&own.cfg));
+        }
+        all
+    }
+
+    /// Whether what stands here is what that scene shows.
+    pub fn is_built(&self, stands: &[Stand]) -> bool {
+        let is_at = |own: &Stand| [own.x, own.z, own.turn];
+        self.all.iter().map(|own| is_at(&own.own)).eq(stands.iter().map(is_at))
     }
 
     /// Take away what stands under the mouse.
@@ -700,7 +738,8 @@ impl Town {
         });
         let stands = || self.all.iter().map(|own| own.own.clone()).collect();
         let wants = || self.piece().map(|own| &own.0).filter(|own| self.hand.as_ref() != Some(own));
-        is_new.then(|| Shown { stands: stands(), says, held, wants: wants().cloned() })
+        let is_pulled = self.row.is_some();
+        is_new.then(|| Shown { stands: stands(), is_pulled, says, held, wants: wants().cloned() })
     }
 
     /// The model of that file was read; whether it is what is in hand.
@@ -727,11 +766,14 @@ impl Town {
         self.is_seen = is_there;
     }
 
-    /// Where the model on the mouse stands, and whether it may stand there. One that was just put
-    /// down stays where it is until the mouse goes on, a row where it begins. None: there is none.
+    /// Where the model on the mouse stands, and whether it may stand there. In a row it stays
+    /// where that begins. None: there is none, or one was put down there and the mouse still is.
     pub fn hand(&self) -> Option<(Stand, bool)> {
         let cfg = self.hand.clone()?;
-        let there = self.row.map(|own| own.place).or(self.fresh);
+        let there = self.row.map(|own| own.place);
+        if there.is_none() && self.fresh.is_some() {
+            return None;
+        }
         let is_free = |own: &Waits| matches!(own.why, None | Some(Why::Unknown(_)));
         let (place, may) = match there {
             Some(place) => (place, true),

@@ -173,7 +173,8 @@ the list has *Add to scene* and the menu *Scene*: *Arrange…* moves, turns and 
 
 **Build with the mouse.** Switch on *Build on one ground* (above the build menu, or in the menu *Scene*). What you choose in the
 list now hangs on the mouse over the game's tiles instead of opening. A click builds it, a right-click takes a building
-away. `Shift`+drag builds a row, one beside the other without a gap. Held a little over another building, it goes to the
+away. What you build gives way under its own weight for a moment, raises dust and is heard, as in the games.
+`Shift`+drag builds a row, one beside the other without a gap; it stands when you let go of the mouse. Held a little over another building, it goes to the
 nearest free place beside it, as in the games. `R` turns it in the steps of the game (a quarter in Anno 1800, an eighth in Anno 117; with `Shift` back),
 `V` takes its next look where the game lets the player choose one. `Esc` or *Done* ends it. What you built is the scene: save it,
 arrange it, undo each step with `Ctrl+Z`. It is the building itself that
