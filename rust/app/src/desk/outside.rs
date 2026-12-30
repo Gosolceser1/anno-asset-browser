@@ -361,9 +361,12 @@ impl State {
                 lines.extend([String::new(), AROUND.into()]);
             }
             // It reads every file that is changed: seconds, with many mods.
+            let mods = shelf.iter().flat_map(|own| own.game.mods());
+            // Also a path that was refused, or a file that cannot be read: `said` names them.
+            let is_broken = mods.into_iter().any(|own| !own.problems.is_empty());
             let changed = shelf.map_or_else(Vec::new, |own| crate::modded::changed(&own.game));
             let is_bad = |own: &String| own.starts_with("PROBLEM") || own.starts_with("NOT DONE");
-            let has_problems = !own.nowhere.is_empty() || changed.iter().any(is_bad);
+            let has_problems = is_broken || !own.nowhere.is_empty() || changed.iter().any(is_bad);
             if !changed.is_empty() {
                 lines.extend([String::new(), "What it changes in the game's lists:".into()]);
                 lines.extend(changed.into_iter().map(|own| format!("  {own}")));
