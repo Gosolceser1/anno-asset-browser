@@ -1811,6 +1811,10 @@ Handler status codes (u8 return of vt28 `0x143d40350`): **0** keep ticking (loop
 
 ## Job 188 — Anno 1800, own exe: where a particle effect of a building is fastened, and its height (2026-12-29; installed `Anno1800.exe` + shipped `firework_platform_01.cfg`, `firework_platform_01_no_effects.cfg`, `anno_fireworks.cfg`, `.ifo`, `.fc`; read-only check of `rust/files/src/cfg.rs`, `parts.rs`, `emitter.rs`, `rust/app/src/smoke.rs`, `model.rs`, `putting.rs`, `choice.rs`, `ground.rs`; subagent 188, parent raw-verified `0x141cb2c30`, `0x141cb2e92`, `0x141ca413a`, `0x141cb5a92`; static only)
 
+> **Read again by `checks`, 2026-12-29, in today's `Anno1800.exe`: the formula is right.**
+> confirmed 2026-12-29: one step of a `<Transformer>` (`0x141cb2c30`, whole): the place moves by the old scale times the old turn of the step's place, then the turn is multiplied with the step's turn on the right, and the scale by the step's scale; and that a mounted file runs its list in the order of the file and stops at the first step that says no (`0x141ca0d50` to `0x141ca0d6d`).
+> NOT read again: the step with the ground's height, `H(x,z)`, the bone link, the adjuster of the placed object, and the numbers out of the firework's files.
+
 **Short answer.** The firework is not fastened to a dummy, not lifted by the platform model, and not lifted by terrain. Every emitter is attached only to the **building’s placed render state** through the CFG’s `<Transformer>` lists: root state → mounting `FILE` `anno_fireworks.cfg` → `PARTICLE` entry’s `ORIENTATION_TRANSFORM`. For all 17 firework particles both `FILE` and `PARTICLE` have `AdaptTerrainHeight 0`; `firework_platform_01.ifo` has no `<Dummy>`, and no `BONELINK_TRANSFORM` exists in the three CFGs. So the firework stands at `P0.y + Position.y`: `P0.y` is the building’s placed height (0 in viewer single-object preview), and `Position.y` is the shipped CFG value: 0.558370, 3.477375, 3.553017, 6.032711, 10.0, 12.571960, 18.045540. Platform mesh spans only y −0.006885..0.652405 (0.65929 high, 1.154122 wide), so 10.0/18.05 heights are shipped data, not reader error. Platform’s `FIREWORK` model/material live in a sibling `FILE`; a MODEL’s own position/scale never feeds a PARTICLE in engine or viewer. What the viewer misses is not the emitter transform but **camera framing** (mesh corners only; no `Smoke::reach()`/CFG bounds for a meshed object) and, when non-zero ground height is supplied, only adapting model vertices follow picked ground while non-adapting emitters stay at object-origin y.
 
 ### 1. Formula: emitter place
@@ -1930,6 +1934,10 @@ else:
 
 
 ## Job 192
+
+> **Read again by `checks`, 2026-12-29, in today's `Anno1800.exe`: right; `rust/files/src/skeleton.rs` (`poses`, `baked`) does the same.**
+> confirmed 2026-12-29: the number of steps is the length by 0.1 s rounded up (`0x1423a9800`), sampled at k T / N (`0x1423a9957`); two poses are mixed number by number, `(1 - frac) * ratio` and `frac * ratio`, and past the last one both are the last (`0x142399567` to `0x14239974b`); a joint without a table counts as the mesh itself times the ratio (`0x1423994ab` to `0x142399511`); the time goes around with `fmodf`, or stays at the end once the loops are used up (`0x142399760`, whole). So no pose is mixed between the end of a loop and its start.
+> NOT read again: the sum of the weights over all clips, the fades, the sequence clock, the switch between kept and live poses, and the counts in the files.
 
 **Anno 1800 baked poses (0.1 s table): how two entries are blended, and the end of a loop (PROVEN in installed Anno1800.exe, 2026-12-29; code/bytes checked, `run` checked on 0x142399760, shipped CFG counts; subagent 192, parent raw-verified `0x142398940`, `0x142399760`, `0x141dbc70d`, `0x1423a97f8`; scratch `job192` deleted).**
 

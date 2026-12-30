@@ -3356,6 +3356,10 @@ Route candidates (shared 0x143541690): straight/length weights from MeshGraphSty
 
 ## Job 184
 
+> **Read again by `checks`, 2026-12-29, in today's `Anno117.exe`: right; `rust/files/src/clock.rs` (`Clock::light`, `Clock::period`) does the same.**
+> confirmed 2026-12-29: the five pieces of the map from the clock's hour to the light's, and that it goes around at 24 where Anno 1800 cuts (`0x14f5fcc60`, whole); the parts of the day with progress and daylight for sunrise, day and sunset, and what is taken when the asset is missing (`0x14348c290` to `0x14348c4de`).
+> NOT read again: the night at the end of `0x14348c290`, the readers of the asset, the copy into the manager, the sound sender, and the lines of the files.
+
 **Anno 117, installed `Anno117.exe`, read again 2026-12-29; PROVEN in today's exe and shipped files unless marked.** All addresses below `0x1478ed000` (plain code). Static only. Parent raw-verified `0x14f5fcc60`, `0x14348c0c0`, `0x14348c290`, `0x14f600290`, `0x14348c2bf`, `0x14348c4e8`, `0x14348bd80`, `0x1434b9081`.
 
 **Answer in one line.** Two functions of `CDaytimeManager` take the game hour `H` (hours, `[0,24)`): `0x14f5fcc60` maps it to the renderer's day fraction (`renderer_hour / 24`) through the six `DayNightFeature/GameDaytimeToRendererDaytimeMapInfo` floats; `0x14348c290` cuts it into the four parts of the day (Sunrise 0, Day 1, Sunset 2, Night 3) with progress and daylight from the four `NightTimespans` floats. The second is the "people's hours": `rust/files/src/clock.rs` `Period`/`Part` calls its daylight "How far the day has come for the people and the sounds"; the proven exe consumer is the sound sender `0x1434b8d40` (SessionSoundConfig 9899004 states/RTPCs). No people/crowd schedule consumer located (old `ANNO117-ENGINE-MAP.md:1369` stands as UNKNOWN).
@@ -3524,6 +3528,11 @@ Checks: `H=7.2 -> 1,0,1`; `12 -> 1,0.3809524,1`; `18 -> 1,0.8571429,1`; `19.8 ->
 
 
 ## Job 182 — Anno 117: how a building builds up after it is placed (2026-12-29, installed `Anno117.exe`, build 390,386,168 B: raw `short`/`code`/`bytes`/`about`/`callers`/`refs`/`files` + shipped `ghost.fx`/`functions.fxh`/`construct_dust.cfg`/`construct_dust_rect.cfg`/`collapse_smoke.cfg`/`coliseum_stage_0.cfg`/`coliseum.cfg`/`hippodrome_stage_0.cfg`; subagent 182, parent raw-verified `0x1431516e7`, `0x14375f5d7`, `0x1424d256d`, `0x1424d2581`, `0x14314ae72`; scratch `job182` deleted) — PROVEN unless marked; static only, no game frame observed
+
+> **Read again by `checks`, 2026-12-29, in today's `Anno117.exe` and in this game's own `ghost.fx`: right but for one thing, the time that the shader gets.**
+> WRONG, 2026-12-29: `GhostParam0.w` is not `1 - t` for a building that builds up; it is t = clamp((clock - start) / length, 0, 1). The writer `0x14257aff0` compares the GROUP of a technique with 2 (`0x14257b150`), not the technique; the table of groups (`0x14558f550`, a byte for each technique: 0 0 1 1 1 3 9 10 ...) gives the techniques 2 and 3 the group 1, for which t stays as it is. So the dip is deepest at 25 % and over at 50 %, as said above, the light runs from the top down, and the flash comes from 50 % on. Whoever takes `1 - t` plays all of it backwards.
+> confirmed 2026-12-29: 0x66 or 0x47 (`0x1431516e7`); which duration, and the delay of 45 ms or 30 ms for each metre (`0x14375f431`, `0x14375f9d0`); the record's fields (`0x1424d21e4` on); which dust file, 1.3 and the signs of the quarter turn (`0x1424d23d2` to `0x1424d26ba`); that the types 2, 4, 7 and 8 end without a grace (`0x1424d3173`); which techniques each kind has (`0x14257adb0`); an upgrade with the flags 0x0F, its effect and its sound (`0x14338505d`, `0x143385253`, `0x143385284`); and in the shader `ConstructionDeform`, `psDiffuseHighlight` and `psUpgrade`, whose formulas are those of Anno 1800 line by line, apart from the exposure at the end.
+> NOT read again: the chain of the click, a plan made real, the collapse, the blueprint shaders, monuments, sounds, and the counts in the files.
 
 **Short answer.**
 - **No ordinary building site or scaffold asset in Anno 117.** The place click creates the permanent object at once in `CBuildModeManager::BuildGameObject 0x143150c30` with `StateBits 0x47` (GameLogic|Visible|BuildBlockPrediction|AllowSelectable) or, for blueprint mode / auto-blueprint, `0x66` (`0x47 | Blueprint 0x20`). No site object or scaffold is spawned; the building's own model is drawn.
