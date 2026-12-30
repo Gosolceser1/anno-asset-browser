@@ -135,8 +135,9 @@ fn all(shelf: &Shelf, place: Place, opened: u32) -> Result<(u32, bool), String> 
     let lamps = lamplight::shadow_texts(&shelf.game);
     let is_1800 = shelf.which() == Which::Anno1800; // only its damage burns holes
     let burnt = is_1800.then(|| anno_render::burnt::text(&shelf.game).ok()).flatten();
+    let collapse = anno_render::collapse::Texts::read(&shelf.game).ok();
     let mut is_all = true;
-    let mut begins = Some((shelf.which(), lamps.as_ref(), burnt.as_deref()));
+    let mut begins = Some((shelf.which(), lamps.as_ref(), burnt.as_deref(), collapse.as_ref()));
     while scene.builds_ahead(begins.take()) {
         thread::sleep(LOOKS);
         if opening_times::many() != opened || !is_chosen(shelf.which()) {

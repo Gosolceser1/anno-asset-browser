@@ -67,6 +67,7 @@ pub mod frames;
 pub mod game;
 pub mod gate;
 pub mod gbuffer_117;
+pub mod ghost_noise;
 pub mod ground;
 pub mod half;
 mod health_117;

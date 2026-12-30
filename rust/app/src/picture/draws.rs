@@ -1,7 +1,10 @@
 //! One picture, pass after pass.
-use anno_files::game::Which;
+use anno_effects::shape::HOME;
+use anno_files::game::{Game, Which};
+use anno_files::ghost_noise::GhostNoise;
 use anno_render::behind::Behind;
 use anno_render::build_grid::{Seen, Tiles};
+use anno_render::collapse::{self, Collapse};
 use anno_render::depth_blur::{self, DepthBlur};
 use anno_render::dust_shade::Falls;
 use anno_render::gl::FRAMEBUFFER;
@@ -20,6 +23,10 @@ use crate::limit::Without;
 use crate::trace::mark;
 
 use super::{GROUND, SETTLES, Scene};
+
+/// What `builds_ahead` begins: the game, and what its shaders have of its own.
+type Ahead<'a> =
+    (Which, Option<&'a lamp_shadows_117::Texts>, Option<&'a str>, Option<&'a collapse::Texts>);
 
 impl Scene {
     /// `draw`, on the window itself. What a new model makes ready (ripples, shadows) may have left
@@ -63,12 +70,39 @@ impl Scene {
     /// Begin what other objects of this game need of the card, or end one of it; false: none is left (`ahead`).
     pub fn builds_ahead(
         &self,
-        begins: Option<(Which, Option<&lamp_shadows_117::Texts>, Option<&str>)>,
+        begins: Option<Ahead>,
     ) -> bool {
-        if let Some((which, lamps, burnt)) = begins {
-            self.model.prepares(which, lamps, burnt);
+        if let Some((which, lamps, burnt, collapse)) = begins {
+            self.model.prepares(which, lamps, burnt, collapse);
         }
         self.model.finishes()
+    }
+
+    /// Let all of it fall as the *game* takes a building away, at that *time* of its shader (0 to 1.5), until the pieces are
+    /// moved again: for a look at the pass alone, without what a show adds (`--check .. --falls <time>`).
+    pub fn falls(&mut self, game: &Game, time: f64) -> Result<(), String> {
+        let texts = collapse::Texts::read(game)?;
+        let is_shadowed = texts.casts();
+        self.model.has_collapse(texts, &GhostNoise::read(game)?)?;
+        let own = |piece: &usize| !self.pieces.split.ground[*piece] && !self.pieces.bodies.contains(piece);
+        let all: Vec<usize> = (0..self.pieces.blocks.len()).filter(own).collect();
+        // Anno 117 draws the building besides, and it fades meanwhile: here evenly.
+        let faded = if is_shadowed { 1.0 } else { (time / 1.5).clamp(0.0, 1.0) };
+        let mut poses = vec![HOME; self.pieces.blocks.len()];
+        all.iter().for_each(|&own| poses[own].faded = faded);
+        self.model.take(&self.pieces, &poses, None, &[], None)?;
+        let ends = |axis: usize| {
+            let rooms = all.iter().map(|&own| &self.pieces.blocks[own]);
+            let low = rooms.clone().map(|own| own.low[axis]).fold(f64::MAX, f64::min);
+            (low, rooms.map(|own| own.high[axis]).fold(f64::MIN, f64::max))
+        };
+        let [x, y, z] = [ends(0), ends(1), ends(2)];
+        let ground = self.level();
+        let stands = [(x.0 + x.1) / 2.0, ground, (z.0 + z.1) / 2.0, 0.0];
+        let extents = [x, y, z].map(|(low, high)| (high - low) / 2.0);
+        let pieces = all.iter().map(|&own| own as u32).collect();
+        self.model.collapses(&[Collapse { pieces, time, stands, extents, ground }]);
+        Ok(())
     }
 
     /// Draw a picture that stands still, with as many before it as it takes.

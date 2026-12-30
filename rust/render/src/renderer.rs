@@ -7,12 +7,14 @@ use std::ops::Range;
 mod marks;
 
 use anno_files::game::Which;
+use anno_files::ghost_noise::GhostNoise;
 use anno_files::skin_117::SkinRules;
 use anno_files::surface_shader::SurfaceShader;
 use anno_files::water_shader::WaterShader;
 
 use crate::bones::Bones;
 use crate::burnt::{self, Burnt};
+use crate::collapse::{self, Collapse, Falls};
 use crate::corner_shade::{self, CornerShade};
 use crate::early::{self, Early};
 use crate::gather::{Alike, Gathered, casters, joined};
@@ -211,6 +213,8 @@ pub struct Renderer {
     pub surface_shader: Option<SurfaceShader>,
     /// The holes that damage burns into it (`burns`); before `model`.
     burnt: Option<Burnt>,
+    /// A building while it is taken away (`has_collapse`).
+    collapse: Option<Falls>,
     /// Reads the depths of the sun's map as they are, without comparing.
     plain: u32,
     /// One black dot for the units that nothing is in, or 0 before the first picture (`Renderer::fills`).
@@ -224,6 +228,8 @@ pub struct Renderer {
     seen: [Vec<usize>; 2],
     /// Of the depth pass, without and with bones.
     depth: [Option<Program>; 2],
+    /// The same while something falls.
+    falling_depth: [Option<Program>; 2],
     /// The same into the maps of the lamps.
     lamp_depth: [Option<Program>; 2],
     sun: SunMap,
@@ -308,6 +314,8 @@ struct Set {
     earth: bool,
     /// Skin leaves its soft light.
     skin: bool,
+    /// Only what falls is drawn, with that offset (`collapse::Texts::passes`).
+    falls: Option<f32>,
 }
 
 /// What the scene shader has to know of the shadow of the sun, and its map; None: there is none.
@@ -356,6 +364,8 @@ struct Things<'a> {
     early: &'a Early,
     wind: Option<&'a WindText>,
     burnt: Option<&'a Burnt>,
+    /// What falls, if it casts a shadow then.
+    collapse: Option<&'a Falls>,
 }
 
 /// Those of a renderer, whose other fields stay free.
@@ -376,6 +386,7 @@ macro_rules! things {
             early: &$own.early,
             wind: $own.wind_text.as_ref(),
             burnt: $own.burnt.as_ref(),
+            collapse: $own.collapse.as_ref().filter(|own| !own.is_empty() && own.texts().casts()),
         }
     };
 }
@@ -510,7 +521,9 @@ fn depth_pass<'a>(
     let program = match &mut programs[usize::from(skinned)] {
         Some(program) => program,
         none => {
-            let [vertex, fragment] = depth_texts(skinned, things.wind, things.burnt.map(Burnt::text));
+            let collapse = things.collapse.map(Falls::texts);
+            let burnt = things.burnt.map(Burnt::text);
+            let [vertex, fragment] = depth_texts(skinned, things.wind, burnt, collapse);
             let vertex = lamps.map_or_else(|| vertex.clone(), |own| own.caster(&vertex));
             let own = texts(things.table, [&vertex, &fragment], Use::Depth);
             none.insert(things.early.take(gl, own)?)
@@ -520,11 +533,20 @@ fn depth_pass<'a>(
 }
 
 /// Those of the depth pass, vertex and fragment: what is begun early has to be what the first shadow asks for.
-fn depth_texts(skinned: bool, wind: Option<&WindText>, burnt: Option<&str>) -> [String; 2] {
+fn depth_texts(
+    skinned: bool,
+    wind: Option<&WindText>,
+    burnt: Option<&str>,
+    collapse: Option<&collapse::Texts>,
+) -> [String; 2] {
     let vertex = winds(wind, if skinned { SKINNED_DEPTH_VERTEX } else { DEPTH_VERTEX });
-    match burnt {
+    let own = match burnt {
         Some(own) => burnt::casting(own, [&vertex, DEPTH_FRAGMENT]),
         None => [vertex.into_owned(), DEPTH_FRAGMENT.to_owned()],
+    };
+    match collapse {
+        Some(falls) => falls.casting([&own[0], &own[1]]),
+        None => own,
     }
 }
 
@@ -548,6 +570,7 @@ struct Own<'a> {
     stone: Option<&'a String>,
     wind: Option<&'a WindText>,
     burnt: Option<&'a str>,
+    collapse: Option<&'a collapse::Texts>,
     water: Option<&'a WaterShader>,
     surface: Option<&'a SurfaceShader>,
 }
@@ -565,12 +588,13 @@ fn scene_texts(
     version: Version,
     skinned: bool,
     writes: Writes,
-    Own { lamps, stone, wind, burnt, water, surface }: Own,
+    Own { lamps, stone, wind, burnt, collapse, water, surface }: Own,
 ) -> [String; 2] {
     let vertex = winds(wind, if skinned { SKINNED_VERTEX } else { VERTEX });
     let vertex = &*vertex;
     let burns = (version == Version::Burnt).then(|| burnt::seen_from(vertex));
-    let vertex = source(burns.as_deref().unwrap_or(vertex), version);
+    let falls = collapse.filter(|_| version == Version::Falls).map(|own| own.seen_from(vertex));
+    let vertex = source(burns.or(falls).as_deref().unwrap_or(vertex), version);
     let moves = matches!(writes, Writes::Movement | Writes::NormalsMoving);
     let vertex = if moves { movement::vertex(&vertex) } else { vertex };
     let vertex = vertex.replacen(WATER, &WaterShader::text(water), 1);
@@ -580,6 +604,7 @@ fn scene_texts(
     let own = |text: &str| {
         let text = source(text, version).replacen(ROCKS, stone.map_or("", String::as_str), 1);
         let text = text.replacen(burnt::PLACE, &burnt.map_or(String::new(), burnt::seen), 1);
+        let text = text.replacen(collapse::PLACE, collapse.map_or("", collapse::Texts::seen), 1);
         let covers = surface.map_or_else(|| SurfaceShader::default().text(), SurfaceShader::text);
         let text = text.replacen(SURFACE, &covers, 1);
         text.replacen(WATER, &WaterShader::text(water), 1)
@@ -769,6 +794,9 @@ impl DepthPass<'_> {
         }
         Mesh::begin(gl);
         if let Some(own) = things.burnt {
+            own.bind(gl);
+        }
+        if let Some(own) = things.collapse {
             own.bind(gl);
         }
         program.set(gl, frame.settings);
@@ -1023,6 +1051,7 @@ impl Renderer {
             water_shader: None,
             surface_shader: None,
             burnt: None,
+            collapse: None,
             plain: 0,
             empty: 0,
             lamp_depth: [None, None],
@@ -1032,6 +1061,7 @@ impl Renderer {
             lamp_casters: Vec::new(),
             seen: Default::default(),
             depth: [None, None],
+            falling_depth: [None, None],
             sun: SunMap::default(),
             parts: None,
             falls: None,
@@ -1297,7 +1327,8 @@ impl Renderer {
     fn begins_all(&self, writes: Writes) -> HashSet<Version> {
         let (skinned, table) = (self.mesh.skinned, self.table.as_ref());
         if writes == Writes::Light {
-            let [vertex, fragment] = depth_texts(skinned, self.wind_text.as_ref(), self.burnt.as_ref().map(Burnt::text));
+            let burnt = self.burnt.as_ref().map(Burnt::text);
+            let [vertex, fragment] = depth_texts(skinned, self.wind_text.as_ref(), burnt, None);
             let depth = texts(table, [&vertex, &fragment], Use::Depth);
             self.early.begin(&self.gl, depth); // the first shadow takes it
         }
@@ -1340,15 +1371,21 @@ impl Renderer {
     /// that for the next renderer, also for that of another start of the program. The texts go by the game and not by the
     /// object, but for the kinds of surfaces, joints, lamps that cast shadows (*lamps*) and holes that damage burns (*burnt*).
     /// Nothing waits for it.
-    pub fn prepares(&self, lamps: Option<&lamp_shadows_117::Texts>, burnt: Option<&str>) {
+    /// *collapse*: what draws a building that is taken away.
+    pub fn prepares(
+        &self,
+        lamps: Option<&lamp_shadows_117::Texts>,
+        burnt: Option<&str>,
+        collapse: Option<&collapse::Texts>,
+    ) {
         let Some(table) = &self.table else { return }; // without one the texts are short
         let begins = |own, skinned, writes, lamps| {
-            let what = Own { lamps, stone: None, burnt, ..self.own() };
+            let what = Own { lamps, stone: None, burnt, collapse, ..self.own() };
             self.early.later(scene_texts(Some(table), own, skinned, writes, what));
         };
         for skinned in [true, false] {
             for burnt in [None, burnt] {
-                let [vertex, fragment] = depth_texts(skinned, self.wind_text.as_ref(), burnt);
+                let [vertex, fragment] = depth_texts(skinned, self.wind_text.as_ref(), burnt, None);
                 let own = texts(Some(table), [&vertex, &fragment], Use::Depth);
                 self.early.later(own);
             }
@@ -1359,6 +1396,13 @@ impl Renderer {
             }
             if lamps.is_some() {
                 begins(Version::Surface, skinned, Writes::Light, lamps);
+            }
+            if collapse.is_some() {
+                begins(Version::Falls, skinned, Writes::Light, None);
+            }
+            if let Some(own) = collapse.filter(|own| own.casts()) {
+                let [vertex, fragment] = depth_texts(skinned, self.wind_text.as_ref(), None, Some(own));
+                self.early.later(texts(Some(table), [&vertex, &fragment], Use::Depth));
             }
         }
     }
@@ -1381,12 +1425,72 @@ impl Renderer {
         }
     }
 
+    /// What draws a building that is taken away, with the *noise* of its game: the driver begins with it now. After `model`;
+    /// before `collapses`, best long before.
+    pub fn has_collapse(&mut self, own: collapse::Texts, noise: &GhostNoise) -> Result<(), String> {
+        self.collapse.take().into_iter().for_each(|own| own.forget(&self.gl));
+        self.collapse = Some(Falls::new(&self.gl, own, noise)?);
+        let (skinned, table) = (self.mesh.skinned, self.table.as_ref());
+        let own = scene_texts(table, Version::Falls, skinned, Writes::Light, self.own());
+        self.early.begin(&self.gl, own);
+        if let Some(own) = self.falling_casts(skinned) {
+            self.early.begin(&self.gl, own);
+        }
+        Ok(())
+    }
+
+    fn falling_casts(&self, skinned: bool) -> Option<[String; 2]> {
+        let own = self.collapse.as_ref().map(Falls::texts).filter(|own| own.casts())?;
+        let burnt = self.burnt.as_ref().map(Burnt::text);
+        let [vertex, fragment] = depth_texts(skinned, self.wind_text.as_ref(), burnt, Some(own));
+        Some(texts(self.table.as_ref(), [&vertex, &fragment], Use::Depth))
+    }
+
+    /// *all* fall in the pictures that follow, until the next call; before `cast_parts` of the picture. Empty: nothing does.
+    /// Whether it `has_collapse`: if not, whoever shows it has to go on without.
+    pub fn collapses(&mut self, all: &[Collapse]) -> bool {
+        let Some(own) = &mut self.collapse else { return false };
+        if own.takes(&self.gl, all) {
+            self.moved();
+        }
+        true
+    }
+
+    /// Draw what falls, after `draw_solid`: how many draws. Nothing falls: nothing is done.
+    pub fn draw_collapse(&mut self, frame: &Frame) -> Result<usize, String> {
+        let Some(own) = self.collapse.as_ref().filter(|own| !own.is_empty()) else { return Ok(0) };
+        let passes = own.texts().passes.clone();
+        self.build(Version::Falls, self.mesh.skinned, Writes::Light)?;
+        let is_body = |at: &usize| {
+            let kind = self.blocks[*at].material;
+            !self.hidden[kind] && matches!(self.materials[kind].kind, Kind::Model | Kind::Glass)
+        };
+        let order: Vec<usize> = (0..self.blocks.len()).filter(is_body).collect();
+        // Both were worked out without what falls.
+        let shade = std::mem::take(&mut self.shade);
+        let contact = std::mem::take(&mut self.contact.1);
+        unsafe {
+            (self.gl.glEnable)(DEPTH_TEST);
+            (self.gl.glDepthFunc)(LEQUAL as u32);
+            (self.gl.glDepthMask)(1);
+            (self.gl.glDisable)(BLEND);
+        }
+        let done = passes.iter().try_for_each(|&offset| {
+            let set = Set { writes: Writes::Light, falls: Some(offset), ..Set::default() };
+            self.draw_with(&order, frame, set).map(|_| ())
+        });
+        unsafe { (self.gl.glDepthFunc)(LESS) };
+        (self.shade, self.contact.1) = (shade, contact);
+        done.map(|()| passes.len())
+    }
+
     fn own(&self) -> Own<'_> {
         Own {
             lamps: self.lamp_texts.as_ref(),
             stone: self.stone_text.as_ref(),
             wind: self.wind_text.as_ref(),
             burnt: self.burnt.as_ref().map(Burnt::text),
+            collapse: self.collapse.as_ref().map(Falls::texts),
             water: self.water_shader.as_ref(),
             surface: self.surface_shader.as_ref(),
         }
@@ -1400,6 +1504,7 @@ impl Renderer {
         for program in self
             .depth
             .iter_mut()
+            .chain(&mut self.falling_depth)
             .chain(&mut self.faces)
             .chain(&mut self.lamp_depth)
             .filter_map(Option::take)
@@ -1430,6 +1535,7 @@ impl Renderer {
             .into_iter()
             .chain(stone)
             .chain(self.burnt.as_ref().map(|_| Version::Burnt));
+        let falls = self.collapse.as_ref().map(|_| Version::Falls);
         let ways = [
             Writes::Light,
             Writes::Normals,
@@ -1450,9 +1556,20 @@ impl Renderer {
                 begun.push((what, Begun::new(&self.gl, &vertex, &fragment)));
             }
         }
+        for (own, skinned) in falls.into_iter().flat_map(|own| [(own, false), (own, true)]) {
+            for table in [None, self.table.as_ref()] {
+                let [vertex, fragment] = scene_texts(table, own, skinned, Writes::Light, self.own());
+                let what = format!("{own:?}, bones {skinned}, table {}", table.is_some());
+                begun.push((what, Begun::new(&self.gl, &vertex, &fragment)));
+            }
+            if let Some([vertex, fragment]) = self.falling_casts(skinned) {
+                let what = format!("the sun's map of what falls, bones {skinned}");
+                begun.push((what, Begun::new(&self.gl, &vertex, &fragment)));
+            }
+        }
         for skinned in [false, true] {
-            let [vertex, fragment] =
-                depth_texts(skinned, self.wind_text.as_ref(), self.burnt.as_ref().map(Burnt::text));
+            let burnt = self.burnt.as_ref().map(Burnt::text);
+            let [vertex, fragment] = depth_texts(skinned, self.wind_text.as_ref(), burnt, None);
             let lamps = self.lamp_texts.as_ref().map(|own| ("the lamps' maps", own.caster(&vertex)));
             for (what, vertex) in std::iter::once(("the sun's map", vertex)).chain(lamps) {
                 let own = texts(self.table.as_ref(), [&vertex, &fragment], Use::Depth);
@@ -1479,8 +1596,9 @@ impl Renderer {
     /// only when it has to be, or `moved` was called.
     pub fn cast(&mut self, own: &Shining, frame: &Frame) -> Result<(), String> {
         self.no_sun();
-        let (gl, depth) = (&self.gl, &mut self.depth);
+        let gl = &self.gl;
         let (things, bones, rounds) = (things!(self), &self.bones, &self.rounds);
+        let depth = if things.collapse.is_some() { &mut self.falling_depth } else { &mut self.depth };
         let mut pass = depth_pass(gl, depth, things, bones, rounds, frame, None)?;
         let slope = own.rules.slope_power;
         self.sun.update(&self.gl, own, self.changes, |into, way| {
@@ -1510,7 +1628,7 @@ impl Renderer {
         };
         parts.marks_cells = self.marks_cells;
         let costs = self.sun_costs;
-        let (gl, depth) = (&self.gl, &mut self.depth);
+        let gl = &self.gl;
         let (things, bones, rounds) = (things!(self), &self.bones, &self.rounds);
         let is_known = knows(things, rounds, frame)
             && !self.sorts_nothing
@@ -1528,6 +1646,7 @@ impl Renderer {
             self.casts_backs || !knows(things, rounds, frame) || cut.rise.is_none();
         let (reach, sorter) = (is_known.then_some(&self.reach), &mut self.sun_sort);
         let mut sorted: Option<Sorted> = None;
+        let depth = if things.collapse.is_some() { &mut self.falling_depth } else { &mut self.depth };
         let mut pass = depth_pass(gl, depth, things, bones, rounds, frame, None)?;
         let slope = own.rules.slope_power;
         let mut wrong = Ok(());
@@ -1584,9 +1703,10 @@ impl Renderer {
 
     /// Cast its shadow into the map that is being drawn.
     fn casts_too(&mut self, light: Light) -> Result<(), String> {
-        let (gl, depth) = (&self.gl, &mut self.depth);
+        let gl = &self.gl;
         let frame = Frame { settings: &Settings::new(), scrolled: 0.0 };
         let things = things!(self);
+        let depth = if things.collapse.is_some() { &mut self.falling_depth } else { &mut self.depth };
         let mut pass = depth_pass(gl, depth, things, &self.bones, &self.rounds, &frame, None)?;
         pass.draw(&self.casters, &[0.0; 16], Some(light));
         Ok(())
@@ -1603,7 +1723,9 @@ impl Renderer {
         frame: &Frame,
     ) -> Result<(), String> {
         let (gl, depth) = (&self.gl, &mut self.lamp_depth);
-        let (things, bones, rounds) = (things!(self), &self.bones, &self.rounds);
+        // What falls casts none there.
+        let things = Things { collapse: None, ..things!(self) };
+        let (bones, rounds) = (&self.bones, &self.rounds);
         let texts = self.lamp_texts.as_ref();
         if texts.is_none() {
             return Ok(());
@@ -2523,6 +2645,9 @@ impl Renderer {
         if let Some(burnt) = &self.burnt {
             burnt.bind(&self.gl);
         }
+        if let Some(own) = self.collapse.as_ref().filter(|_| set.falls.is_some()) {
+            own.bind(&self.gl);
+        }
         if self.mesh.skinned {
             self.bones.bind(&self.gl);
         }
@@ -2551,7 +2676,7 @@ impl Renderer {
                 (self.gl.glBindTexture)(TEXTURE_2D, self.skin_light);
             }
         }
-        let picture = self.shows_only(frame);
+        let picture = set.falls.is_none() && self.shows_only(frame);
         let picture = if picture { self.in_picture.take() } else { None };
         let rounds = std::mem::take(&mut self.rounds);
         let done: Result<(), String> = rounds::all(&rounds).try_for_each(|round| {
@@ -2652,7 +2777,7 @@ impl Renderer {
         let half = self.half(own[0]);
         let gl = &self.gl;
         let material = &self.materials[self.blocks[own[0]].material];
-        let version = version_of(material);
+        let version = if set.falls.is_some() { Version::Falls } else { version_of(material) };
         let program = self
             .programs
             .get_mut(&(version, self.mesh.skinned, set.writes))
@@ -2675,6 +2800,9 @@ impl Renderer {
             program.set_one(gl, crate::films::SECONDS, &scrolled);
             let skin = if set.skin { 1 } else { 2 * i32::from(self.skin_light != 0) };
             program.set_one(gl, "u_skin_pass", &Value::Ints(1, vec![skin]));
+            if let Some(offset) = set.falls {
+                program.set_one(gl, collapse::OFFSET, &Value::Floats(1, vec![offset]));
+            }
             set.version = Some(version);
         }
         if set.numbers {
@@ -2712,6 +2840,7 @@ impl Renderer {
             }
         }
         let bends = match set.writes {
+            _ if set.falls.is_some() => 0,
             Writes::Light if material.bends_light() => 1,
             Writes::Normals | Writes::NormalsMoving if material.bends_light() => 2,
             _ => 0,
@@ -2725,7 +2854,8 @@ impl Renderer {
         program.set_one(gl, "u_lays_ground", &Value::Ints(1, vec![set.earth.into()]));
         program.set_one(gl, "u_nearer", &Value::Floats(3, nearer.to_vec()));
         let decal = decal && nearer[0] == 0.0 && !set.earth;
-        let hides = material.hides_back_faces && !self.shows_inside;
+        // The walls with rooms behind them are seen from outside alone, what flies off them from both sides.
+        let hides = set.falls.map_or(material.hides_back_faces && !self.shows_inside, |own| own < 0.0);
         unsafe {
             if hides {
                 (gl.glEnable)(CULL_FACE);
@@ -2816,6 +2946,7 @@ impl Renderer {
         self.table.take().into_iter().for_each(|mut own| own.forget(&self.gl));
         self.parts.take().into_iter().for_each(|mut own| own.forget(&self.gl));
         self.sun_sort.take().into_iter().for_each(|mut own| own.forget(&self.gl));
+        self.collapse.take().into_iter().for_each(|own| own.forget(&self.gl));
         self.no_corners();
         self.has_skin(None);
         unsafe { (self.gl.glDeleteBuffers)(1, &self.found) };
@@ -2898,13 +3029,13 @@ mod tests {
     /// A place that nobody filled ends the whole program, like the movement, and with it what smooths the edges.
     #[test]
     fn no_shader_of_the_scene_keeps_a_place_for_numbers() {
-        use Version::{Burnt, Film, Ground, Planet, Stone, Surface, Water};
+        use Version::{Burnt, Falls, Film, Ground, Planet, Stone, Surface, Water};
         use Writes::{Depth, Faces, Light, Movement, Normals, NormalsMoving};
-        for version in [Surface, Ground, Water, Stone, Film, Planet, Burnt] {
+        for version in [Surface, Ground, Water, Stone, Film, Planet, Burnt, Falls] {
             for writes in [Light, Normals, Depth, Movement, NormalsMoving, Faces] {
                 for skinned in [false, true] {
                     let own =
-                        Own { lamps: None, stone: None, wind: None, burnt: None, water: None, surface: None };
+                        Own::default();
                     for text in scene_texts(None, version, skinned, writes, own) {
                         let left = text.lines().find(|own| own.trim_start().starts_with('@'));
                         assert_eq!(left, None, "{writes:?} {skinned}");

@@ -78,6 +78,7 @@ pub const FRONT_AND_BACK: u32 = 0x0408;
 pub const LINE: u32 = 0x1B01;
 pub const FILL: u32 = 0x1B02;
 pub const RGBA32F: i32 = 0x8814;
+pub const R32F: i32 = 0x822E;
 pub const UNSIGNED_BYTE: u32 = 0x1401;
 pub const UNSIGNED_INT: u32 = 0x1405;
 pub const FLOAT: u32 = 0x1406;

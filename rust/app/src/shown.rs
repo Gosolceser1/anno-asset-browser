@@ -14,6 +14,7 @@ use anno_effects::small::Lights;
 use anno_files::daylight::Hour;
 use anno_files::dirt_117::Dirt;
 use anno_files::environment::{Cube, Skies};
+use anno_files::ghost_noise::GhostNoise;
 use anno_files::lamp_light::Shining as LampShining;
 use anno_files::mirror_rules::{MirrorRules, Size};
 use anno_files::particle_shadow::ParticleShadow;
@@ -22,6 +23,7 @@ use anno_files::smooth_shine::SmoothShine;
 use anno_files::water::Waters;
 use anno_files::whole_object_117;
 use anno_render::bits::{Bits, BitsPass};
+use anno_render::collapse::{self, Collapse};
 use anno_render::contact_shade::ContactShade;
 use anno_render::corner_shade::CornerShade;
 use anno_render::cutouts::{NUMBERS, Openings};
@@ -303,10 +305,21 @@ impl Shown {
         which: anno_files::game::Which,
         lamps: Option<&lamp_shadows_117::Texts>,
         burnt: Option<&str>,
+        collapse: Option<&collapse::Texts>,
     ) {
-        self.renderer.prepares(lamps, burnt);
+        self.renderer.prepares(lamps, burnt, collapse);
         // Smoke and fire: who needs them tells why there are none.
         let _ = Particles::new(self.renderer.gl(), which);
+    }
+
+    /// What draws a building that is taken away as its game does, with the noise it reads (`collapse`).
+    pub fn has_collapse(&mut self, own: collapse::Texts, noise: &GhostNoise) -> Result<(), String> {
+        self.renderer.has_collapse(own, noise)
+    }
+
+    /// These fall in the pictures that follow, until the next call; false: `has_collapse` was not called or failed.
+    pub fn collapses(&mut self, all: &[Collapse]) -> bool {
+        self.renderer.collapses(all)
     }
 
     #[cfg(test)]
@@ -1942,6 +1955,7 @@ impl Shown {
             return Ok(Rest(false));
         }
         self.renderer.draw_solid(&frame)?;
+        self.renderer.draw_collapse(&frame)?;
         if self.scan.is_some() {
             let away = &self.away;
             self.renderer.draw_edges(&frame, view, |block| moved(block, away))?;

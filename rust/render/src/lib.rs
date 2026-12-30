@@ -8,6 +8,7 @@ mod bloom_117;
 mod bloom_1800;
 pub mod cores;
 pub mod bones;
+pub mod collapse;
 pub mod contact_shade;
 pub mod corner_shade;
 pub mod curves;

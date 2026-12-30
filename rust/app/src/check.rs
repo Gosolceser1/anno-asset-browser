@@ -121,6 +121,7 @@ fn one(card: &Card, model: Model, begins: Instant) -> Result<String, String> {
         lives(&mut scene)?;
         parts(&mut scene)?;
         sliced(&mut scene)?;
+        falling(&mut scene)?;
         // One more, only when it is timed: else a picture would no longer be that of older programs.
         if is_timed {
             scene.draw()?;
@@ -324,6 +325,14 @@ fn sliced(scene: &mut Scene) -> Result<(), String> {
         });
     }
     Ok(())
+}
+
+/// --falls <time>: the building is being taken away, at that time of its game's shader, 0 to 1.5.
+fn falling(scene: &mut Scene) -> Result<(), String> {
+    let Some(word) = crate::told("--falls").next() else { return Ok(()) };
+    let time = word.parse().map_err(|_| format!("--falls {word}: no time"))?;
+    let folder = crate::told("--model").next().ok_or("--falls needs the --model of a game")?;
+    scene.falls(&anno_files::game::Game::open(Path::new(&folder))?, time)
 }
 
 /// What the words after --sees ask for.

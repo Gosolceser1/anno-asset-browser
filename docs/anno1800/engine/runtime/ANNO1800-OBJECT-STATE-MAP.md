@@ -3920,4 +3920,22 @@ flags.
 - `0x141caadfb` (`flags bit15` branch, v26 = b[arg2+0x20]>>3) and other ghost modes not part of type 5.
 - No runtime frame/picture observed; static exe + shipped files only.
 
----
+### What our program draws of it (drawing, D22, 2026-12-30)
+
+`rust/render/src/collapse.rs` lays the shipped text of `data/shaders/fx/ghost.fx` into our scene shader and into that of the sun's map
+when the program runs; no number of it is typed. What each part does, and what one sees of it:
+
+- `technique GhostCollapse`, three draws: `vsCollapseInterior`/`psCollapseInterior` (the walls, with rooms behind their holes),
+  `vsCollapseExplode(0.0)` (what bursts off the walls at once) and `vsCollapseExplode(0.25)` (what crumbles off later). The offsets are
+  read from the technique. `GhostCollapseShadow` (`CollapseAnimate`, `CollapseDissolve`) goes into the map of the sun.
+- The corners that burst, `t` the shader's time (0 to 1.5), `o` the offset, `n` the normal, `p` the corner in the model, all in metres:
+  `at += n * min(1, (2.5 * clamp(t - o/2, 0, 1))^0.8) * (0.05 + 0.5 * fract(p.x + p.y + p.z)) * sqrt(1 - |n.y|)`, then
+  `at.y -= (3 * clamp(t - o/2, 0, 1))^2.5 + 1.6 * o`, then `at.y` is kept between `ground + 0.02 + 0.08 * fract(10 x + 10 z)` and `ground + 100`,
+  and what began under the ground goes 1 lower.
+- Which of the three noise pictures is where: `cNoiseTex` `0x141e6672b`, `cNoiseTex2` `0x141e6679a`, `cNoiseTex3D` `0x141e66807`, all in the function
+  that loads what every shader shares (`0x141e66650`). Each of these instructions hands the path of a file to the loader. Our program
+  reads the paths there (`files/src/ghost_noise.rs`); the patterns in that file find them again after an update.
+- OURS or left out: the ground is flat; the noise and the rooms lie by the place of the whole building, not of each of its models; no
+  shade in corners on what falls; the smoothing over time does not know how it moves; `GhostCollapseOutlined` is not drawn. How long it
+  takes, the storeys, sinking and leaning belong to the show (`shows`), not to this pass. Not compared with the running game: CLOSE.
+

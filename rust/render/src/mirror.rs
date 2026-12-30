@@ -33,7 +33,6 @@ const WALLS_117: &str = include_str!("../shaders/mirror_117_walls.frag");
 const PLACE_117: &str = include_str!("../shaders/mirror_117_place.frag");
 const TIME_117: &str = include_str!("../shaders/mirror_117_time.frag");
 const FIRST_UNIT: u32 = 8; // the materials of the scene bind these anew
-const R32F: i32 = 0x822E;
 const NEAREST_LEVEL: i32 = 0x2700; // GL_NEAREST_MIPMAP_NEAREST
 const BASE_LEVEL: u32 = 0x813C;
 

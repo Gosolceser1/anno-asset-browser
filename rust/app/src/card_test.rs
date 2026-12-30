@@ -53,7 +53,9 @@ fn the_card_builds_every_shader_with_the_texts_of_the_games() {
         let shelf = Shelf::read(folder.as_ref()).unwrap();
         for name in OBJECTS.into_iter().filter(|own| shelf.game.has(own)) {
             let model = shelf.model(name, Picks::default()).unwrap();
-            let (many, found) = picture::Scene::new(&card, model, None).unwrap().tries_all();
+            let mut scene = picture::Scene::new(&card, model, None).unwrap();
+            scene.falls(&shelf.game, 0.5).unwrap(); // with what draws a building that is taken away
+            let (many, found) = scene.tries_all();
             println!("{name}: {many} shaders, {} faults", found.len());
             faults.extend(found.into_iter().map(|own| format!("{name}: {own}")));
             objects += 1;

@@ -1773,6 +1773,13 @@ uniform sampler3D u_burnt_noise;        // cNoiseTex3D
 uniform sampler2DArray u_burnt_inside;  // cDamageInteriorDiffTex
 @BURNT_FUNCTIONS@
 #endif
+#ifdef FALLS
+// A building while it is taken away: ghost.fx, the shipped text (collapse.rs)
+@FALL_FUNCTIONS@
+const bool IS_FALLING = true;
+#else
+const bool IS_FALLING = false;
+#endif
 void drawn() {
     // A faded piece of the exploded view; clicks go through it.
     if (other_chunk() || u_pick == 1 && v_ghost > 0.5) discard;
@@ -1986,9 +1993,9 @@ void drawn() {
         frag = vec4(u_flat_color, 1.0);
         return;
     }
-    if (u_mode == 1 && c.a < hole_below() && u_plan.x < 0.5) discard;
+    if (u_mode == 1 && c.a < hole_below() && u_plan.x < 0.5 && !IS_FALLING) discard;
 #if defined(GL_ARB_sample_shading)
-    if (u_mode == 1 && u_plan.x < 0.5 && u_soft_alpha.y > 0.0 && gl_NumSamples > 1) {
+    if (u_mode == 1 && u_plan.x < 0.5 && !IS_FALLING && u_soft_alpha.y > 0.0 && gl_NumSamples > 1) {
         // functions.fxh:824 SoftwareAlphaToCoverage of lerp(cAlphaRef, alpha, 2) within 0 to 1.
         float shown = clamp(mix(u_soft_alpha.x, c.a, u_soft_alpha.y), 0.0, 1.0);
         if (shown <= 0.0) discard;
@@ -2640,6 +2647,17 @@ void drawn() {
             albedo *= 1.0 - clamp(planned_effect(tex, wn).x, 0.0, 1.0);
         }
     }
+#ifdef FALLS
+    // The picture as it is stored in Anno 1800, in light (.._SRGB) in Anno 117; no gloss, metal or normal of the material.
+    vec4 plain = texture(u_tex, v_uv);
+    if (u_anno_mode == 1) plain.rgb = pow(max(plain.rgb, vec3(0.0)), vec3(SURFACE_STORED));
+    wn = normalize(v_normal);
+    albedo = fall_colors(plain, v_uv, transpose(mat3(u_view)) * normalize(v_view_dir), wn);
+    roughness = 1.0 - FALL_SURFACE.x;
+    metallic = FALL_SURFACE.y;
+    texture_ao = 1.0;
+    self_shadow = 1.0;
+#endif
     if (g_crack > 0.0 || g_rim > 0.0) {     // the light takes the picture's own colour, not c
         albedo = pow(broken(pow(max(albedo, vec3(0.0)), vec3(1.0 / SURFACE_STORED))), vec3(SURFACE_STORED));
         metallic *= 1.0 - max(g_crack, g_rim);
@@ -2711,7 +2729,7 @@ void drawn() {
         float large = probe_darkening(v_world - v_apart, (u_probe_use & 8) != 0 ? geometric : wn);
         float ao = game_occlusion(texture_ao, large);
         // ghost.fx of Anno 117 turns AO and GI off, that of Anno 1800 nothing.
-        bool is_bare = is_117 && u_plan.x > 0.5;
+        bool is_bare = is_117 && (u_plan.x > 0.5 || IS_FALLING);
         if (is_bare) ao = 1.0;
         vec3 irradiance;
         if (is_117) {
@@ -2795,7 +2813,7 @@ void drawn() {
                 float so = mix(spec_occ, ao, roughness);
                 vec3 fres = fresnel_schlick_roughness(ndv, f0, roughness);
                 vec3 mirrored = spec_cube * so;
-                if (u_has_wall_mirror == 1 && u_kind == 0 && u_plan.x < 0.5) {     // SampleSpecular
+                if (u_has_wall_mirror == 1 && u_kind == 0 && u_plan.x < 0.5 && !IS_FALLING) {     // SampleSpecular
                     vec2 size = vec2(textureSize(u_ssao, 0));
                     vec4 own = texture(u_wall_mirror, gl_FragCoord.xy / size);
                     mirrored = mix(mirrored, own.rgb, own.a);
@@ -2880,6 +2898,10 @@ void drawn() {
             stone_frost.x, stone_frost.y, ivec2(gl_FragCoord.xy), v_home, stone_normal,
             stone_own_normal);
     }
+#endif
+#ifdef FALLS
+    frag = vec4(u_linear_out == 1 ? linear_lit : displayed(linear_lit), 1.0);
+    return;
 #endif
     if (u_plan.x > 0.5) {
         frag = planned(linear_lit, tex, wn);
