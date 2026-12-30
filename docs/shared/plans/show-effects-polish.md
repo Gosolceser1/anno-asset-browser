@@ -1258,7 +1258,7 @@ file (`.fc`) work in its yard. Those who go out to the trees are no part of the 
 | Fells | 3000 (`muscular_work_03` with the axe of its own, `work_03_axe`); 3006 with the second axe only in the file of dlc06 | event `CitylifeWoodcutterCut`: action Work, tag Axe, 251735041 (`work_hack_stone`, shows the axe by condition 16384, chips of wood from 1.1 s on) |
 | Plants | nobody is seen for it: he goes home as soon as the tree falls, and the new one stands there 5 s later (job 149) | event `CitylifeWoodcutterPlant`: `LegacyWork` 2, else he stands |
 | Carries wood back | nothing: his file has no load and no sequence for one (carrying is only in the file of dlc06: planks) | nothing: he goes home with the same walk, event 24 (job 150; the way back 0x143d40ba0 was not read again) |
-| Do we play them | **never: nobody sends them** | **never: nobody sends them** |
+| Do we play them | yes, since 2026-12-29 (work area on) | yes, since 2026-12-29 (work area on) |
 | How long he is out | way = walk's speed 0.6 of his `.cfg` * `UnitScaleFactor` 0.5 = 0.3 tiles a second (0x140c06510); he sets off so that he is there 5000 ms before the tree falls (0x14188786e), works until it falls (0x1418873f6) and goes home at once | a rule of its own (job 150, `confirmed 2026-12-29`): walk's speed 0.3 * scale 1 = 0.3 tiles a second; he sets off so that he is there 15000 ms before the tree falls (0x143d40979), works until it falls (0x143d403fd) and goes home at once |
 
 - So what is missing is one thing in both games: the people who go out. The way there is built already for the carts of a chain (`Actor::going`, `Timeline::of_steps`, `parts::walkers`), and the trees
@@ -1269,8 +1269,15 @@ file (`.fc`) work in its yard. Those who go out to the trees are no part of the 
 - How our program uses it: `files/src/woodcutters.rs` reads the events and the 15000 at run time, found again by their instruction bytes (the patterns stand there); `app/src/woodcutters.rs` makes the walk:
   `sets off = falls - waits - way / speed`, `arrives = falls - waits`, `leaves = falls`, all in ms.
 - LEFT OUT in Anno 117: who taps resin (events 184 and 183) and who gathers where no tree is cut (39 and 48): no tree falls for them.
-- Built, not switched on yet: who goes out (`files/src/woodcutters.rs`: 19 buildings of Anno 1800, 9 of Anno 117) and their walks (`app/src/woodcutters.rs`). It waits for drawing's trees that fall
-  (D16), whose `Round` says when each falls. Ours: they go straight and only round their own hut; 0.3 s to appear and to be gone.
+- **Switched on 2026-12-29** (`areas::opened`: the work area in the window, `--area`): 19 buildings of Anno 1800 and 9 of Anno 117 have people who go out
+  (`files/src/woodcutters.rs`). `woodcutters::felled` takes from drawing's `Round`s which tree falls when; `woodcutters::of` makes the walk of each man;
+  `Opening::goes` brings them into the picture of a single object, as `scene_with` does for a scene. Trees and people run by the same clock.
+- For a tree that is too young when a worker would arrive nobody is seen: Anno 1800 sends nobody there (0x140d61500).
+- Anno 117 counts a worker free as soon as the tree falls. With us he is seen going home first, and somebody else goes meanwhile.
+- **OURS:** they go straight, only round their own hut and through the trees; 0.3 s to appear and to be gone; they come out where the carts begin (`transporter_spawn` in the `.ifo`).
+- **Not there, by name:** in Anno 117 nobody is seen who was already on the way home when the building is opened; who taps resin or gathers without felling.
+
+- **Seen (2026-12-29):** `reports/screenshots/shows/woodcutters.png`, a hut of each game 0.3 s before the fall, 1 s and 5 s after it: the man strikes at the trunk, it goes over, he walks away; Anno 117 leaves the stump. To aim at one: the log names the first six falls with their second and place; an object opens some seconds into that clock (`Figure::opens_at`), so `--second` is the second of the fall less the one that the line `view_1` says at `--second 0`; the place in `--views` is `yaw,pitch,3m,-x,0.4,zt`.
 
 ## A production chain as a scene and a show (S17, 2026-12-29: findings and plan; steps 1 to 4 built)
 
@@ -1392,6 +1399,25 @@ What one is about to place is drawn as a second model in the same picture and go
 - **Not there, by name:** its shadow on what stands beside it and theirs on it; the light of its lamps on others and of theirs on it; its
   smoke; the simpler meshes from far away (it is always drawn whole); while the light glides to another hour it keeps the old one until the end.
 - **To see it without a window:** `--hand <game> <cfg> <x> <z> <degrees> [free | 0..5 | plan]` beside `--model ... --check`.
+
+### Anno 117's own look (S23, 2026-12-29: read, not built yet)
+
+Read in today's `Anno117.exe` and its shipped shaders (`shaders.rda`); job 173 with the mark of `checks`. What we do today is wrong in two things: every building in hand gets the blueprint, and it is too bright at night.
+
+- **Placed as a plan:** the blueprint, as we have it. **It may stand there:** the building as it always is (INFERRED: the writer of bit 1 of `mesh+0x2d` was not found).
+- **It may not stand there, or a warning (states 0 to 3):** no hologram as in Anno 1800, but the building itself, lit as always, with its surface multiplied by a colour:
+  `albedo = albedo * (floor(channel / 16) / 15)^linear`, each of red, green and blue from 0 to 255; the colour is `InvalidObjectBaseColor` of the region, with the beat of 750 ms.
+- **How that colour gets there** (what the code does, and where):
+  - `0x14375b1c0` makes the record of a mesh: with a colour of its own (`+0x48` is not 0x00FF00FF) it writes it and sets bit 31 (`0x14375b3e6`); only with bit 4 of `mesh+0x2c` also bit 18 (`0x14375b438`), mix instead of multiply.
+    The code that shows the building in hand (`0x143508d70`, `0x143505b00`, `0x150074f60`) sets no bit 4: multiply. INFERRED that nobody else does.
+  - `0x1424bbd80` chooses the kind of drawing: bit 7 the hologram, bit 19 the blueprint, none of them the usual one. Bit 31 alone chooses nothing.
+  - `0x1424b4110` packs the colour into 4 bits a channel and hands it to `0x1424b3870`, which keeps it in `node+0x54`, bits 8 to 19 (`0x1424b3d55`).
+  - `0x1424b3df0` (`CModelConfig::BuildInstanceData`) puts it into the instance data; bit 18 of the record becomes bit 23 of the third word (`0x1424b40f4`).
+  - `model_common.fxh`, "Respect object color": `GetLerpColor ? lerp(albedo, colour, share) : albedo *= colour`. State 0 also sets `mesh+0x2e` bit 2: only "do not adapt to the terrain" (`GetNoTerrainAdapt`).
+- **Not known:** what its cover (200 of 255) does on a wall that is not see-through; it is in the instance data as 12 of 15 (`UnpackModelAlpha`), and `functions_pbr.fxh` uses it for see-through materials and for the smoothing of edges.
+- **How bright what has no light is** (blueprint, build grid): `GetUnshadedExposureFactor() = 1 / cExposureBuffer[6]` (`functions_eye_adaptation.fxh`), and `[6] = max(cMinExposure, unclamped)` (`eye_adaptation.fx`, line 256), where
+  `unclamped = cExposureTarget / 2^(mean logarithm of the light)`: without the cap `cMaxExposure`, and not smoothed over time. Ours (`Shown::unshaded`) divides by the capped and smoothed value `[0]`. In a dark picture the game's lines are
+  therefore dimmer than ours by `most / unclamped`.
 
 ## Who works on the fields of a farm (S21, 2026-12-29)
 

@@ -7,10 +7,10 @@ use std::rc::Rc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anno_files::catalogue::Catalogue;
-use anno_files::cfg::Node;
+use anno_files::cfg::{Node, Place};
 use anno_files::game::{Game, Which};
 use anno_files::mounts::{Mount, Mounts};
-use anno_files::people::People;
+use anno_files::people::{Actor, People};
 use anno_files::program::Program;
 use anno_files::sequence::{Play, Sequences, Turns};
 
@@ -120,6 +120,8 @@ pub struct Opening {
     pub mounts: Vec<Mount>,
     /// Which of these are trees that fall and grow, by their numbers.
     pub lives: HashMap<usize, Life>,
+    /// Who goes out from it, each on a way that begins at its middle.
+    pub goes: Vec<(Actor, Place)>,
     /// The ships that share this hull, to choose from.
     pub ships: Vec<Choice>,
     /// They are troops of a soldier (Anno 117), and no ships.
@@ -195,6 +197,7 @@ pub fn picked(file: &str, game: &Game, catalogue: &Catalogue, picks: Picks) -> O
         people,
         mounts,
         lives: HashMap::new(),
+        goes: Vec::new(),
         ships,
         are_troops,
         limits,

@@ -32,7 +32,7 @@ const LITTLE: f64 = 1e-6;
 /// And so is that part of a tile.
 const LITTLE_WAY: f64 = 0.01;
 /// Where the carts of a building begin, in the .ifo of both games.
-const GATE: &str = "transporter_spawn";
+pub(crate) const GATE: &str = "transporter_spawn";
 
 /// The lowest and highest x and z of what stands there.
 #[derive(Clone, Copy, Debug, PartialEq)]

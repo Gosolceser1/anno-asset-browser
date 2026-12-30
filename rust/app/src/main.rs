@@ -170,7 +170,6 @@ mod volcano;
 mod ways_in;
 mod window;
 mod wishes;
-#[allow(dead_code)] // until the trees fall on main
 mod woodcutters;
 
 use std::path::Path;

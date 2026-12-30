@@ -4,6 +4,7 @@ use anno_files::cfg::Place;
 use anno_files::game::{Game, Which};
 use anno_files::markers::{BUILDS, Markers};
 use anno_files::mounts::Mount;
+use anno_files::people::Actor;
 use anno_files::planted::Planted;
 use anno_files::work_area::{Area, Tile, Trees, Works, is_whole};
 use anno_files::{felling_117, felling_1800};
@@ -14,7 +15,8 @@ use crate::grove::{Grove, Life, Stands};
 use crate::journal::tells;
 use crate::model::{Model, is_mirrored};
 use crate::plays::Picks;
-use crate::shelf::Shelf;
+use crate::shelf::{Beside, Shelf};
+use crate::woodcutters::{self, Felled, Hut};
 use crate::{grove_117, grove_1800};
 
 /// Which tile of a session the middle of the building lies on, and the seed of that session: by
@@ -33,15 +35,23 @@ fn is_built(outlines: &[&Vec<[f64; 2]>], [x, z]: [f64; 2]) -> bool {
     })
 }
 
-/// The trees on these *tiles*, as mounts of the building, and which of them fall and grow. *works*: what happens on so
-/// many tiles; None: nothing does.
+/// What stands on the tiles, as mounts of the building, which of it are trees that fall and grow, and who fells them.
+#[derive(Default)]
+struct Wood {
+    mounts: Vec<Mount>,
+    lives: Vec<(usize, Life)>,
+    felled: Vec<Felled>,
+    lasts: f64,
+}
+
+/// The trees on these *tiles*. *works*: what happens on so many tiles; None: nothing does.
 fn wood(
     planted: &Planted,
     trees: &Trees,
     tiles: &[Tile],
     dice: &Dice,
     works: impl Fn(usize) -> Option<Grove>,
-) -> (Vec<Mount>, Vec<(usize, Life)>) {
+) -> Wood {
     let chance = || f64::from(dice.roll()) / (f64::from(u32::MAX) + 1.0);
     let one = |own: &Tile| {
         // The corner of the tile in the session, and how far the building is from the start of it.
@@ -62,9 +72,10 @@ fn wood(
     };
     let Some(grove) = works(places.len()) else {
         let all = places.into_iter().filter_map(|own| one_of(&trees.objects, own));
-        return (all.collect(), Vec::new());
+        return Wood { mounts: all.collect(), ..Wood::default() };
     };
     tells(&grove.told());
+    let (felled, lasts) = (woodcutters::felled(&grove.rounds, &places), grove.lasts);
     let (mut all, mut lives) = (Vec::new(), Vec::new());
     for Stands { tile, is_stump, life } in grove.lives {
         let objects = if is_stump { &trees.stumps } else { &trees.objects };
@@ -77,7 +88,7 @@ fn wood(
         }
         all.push(own);
     }
-    (all, lives)
+    Wood { mounts: all, lives, felled, lasts }
 }
 
 /// What fells the trees there and lets new ones grow, by the rules of each game.
@@ -118,22 +129,14 @@ impl Does {
     }
 }
 
-/// That building with its area, for --area and for a test.
-pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
-    let game = &shelf.game;
-    let areas = shelf.areas()?;
-    let area = areas.of(cfg).ok_or_else(|| format!("NOT FOUND: a work area of {cfg}"))?;
-    let markers = Markers::read(cfg, game);
-    let whole = is_whole(&markers).ok_or_else(|| format!("NOT FOUND: the tiles of {cfg}"))?;
-    let tiles = areas.tiles(area, whole);
-    tells(&format!("work area of {}: {} tiles, {}", area.name, tiles.len(), area.kind));
-
+/// What stands on the free ones of these *tiles* around the building of that file.
+fn stands(game: &Game, area: &Area, (cfg, markers): (&str, &Markers), tiles: &[Tile]) -> Wood {
     let outlines: Vec<_> = markers.of_kind(BUILDS).collect();
     let free: Vec<Tile> =
         tiles.iter().filter(|own| !is_built(&outlines, own.middle)).copied().collect();
     let trees = area.trees.iter().find(|own| !own.objects.is_empty());
     let does = working(game, area, trees);
-    let (mounts, lives) = match (trees, Planted::read(game)) {
+    match (trees, Planted::read(game)) {
         (None, _) => {
             tells("NOT FOUND: trees that the game names for this ground");
             Default::default()
@@ -152,8 +155,39 @@ pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
             tells(&format!("NOT DRAWN: {}: {why}", own.name));
             Default::default()
         }
+    }
+}
+
+/// Who goes out to these trees and fells them.
+fn fellers(shelf: &Shelf, area: &Area, markers: &Markers, wood: &Wood) -> Vec<(Actor, Place)> {
+    if wood.felled.is_empty() {
+        return Vec::new();
+    }
+    let (found, said) = match shelf.woodcutters() {
+        Ok(own) => {
+            let felled = (&wood.felled[..], wood.lasts);
+            woodcutters::of(&shelf.game, own, area.guid, &Hut::of(markers), felled)
+        }
+        Err(why) => (Vec::new(), vec![format!("NOT DRAWN: who fells the trees: {why}")]),
     };
-    let mut model = shelf.model_with(cfg, picks, mounts, &lives)?;
+    said.iter().for_each(|own| tells(own));
+    found
+}
+
+/// That building with its area, for --area and for a test.
+pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
+    let game = &shelf.game;
+    let areas = shelf.areas()?;
+    let area = areas.of(cfg).ok_or_else(|| format!("NOT FOUND: a work area of {cfg}"))?;
+    let markers = Markers::read(cfg, game);
+    let whole = is_whole(&markers).ok_or_else(|| format!("NOT FOUND: the tiles of {cfg}"))?;
+    let tiles = areas.tiles(area, whole);
+    tells(&format!("work area of {}: {} tiles, {}", area.name, tiles.len(), area.kind));
+
+    let wood = stands(game, area, (cfg, &markers), &tiles);
+    let goes = if picks.is_ruin { Vec::new() } else { fellers(shelf, area, &markers, &wood) };
+    let beside = Beside { mounts: wood.mounts, lives: wood.lives, goes };
+    let mut model = shelf.model_with(cfg, picks, beside)?;
     let mirrored = is_mirrored(game.which);
     let seen = |own: &Tile| {
         let ([x, z], [right, up, left, down]) = (own.middle, own.quarters);
@@ -167,6 +201,48 @@ pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every building of the games that fells trees: at each that falls stands somebody who fells it.
+    #[test]
+    #[ignore = "needs the installed games: ANNO_GAMES"]
+    fn somebody_is_at_each_tree_that_falls() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(folder.as_ref()).unwrap();
+            let areas = shelf.areas().unwrap();
+            let plays = shelf.woodcutters().unwrap().plays.as_ref().unwrap();
+            for area in areas.all.iter().filter(|own| own.cuts) {
+                let Some(cfg) = area.files.first() else { continue };
+                let markers = Markers::read(cfg, &shelf.game);
+                let Some(whole) = is_whole(&markers) else { continue };
+                let wood = stands(&shelf.game, area, (cfg, &markers), &areas.tiles(area, whole));
+                let goes = fellers(&shelf, area, &markers, &wood);
+                let (mut seen, mut missed, mut farthest) = (0, 0, 0.0_f64);
+                let all = wood.felled.iter();
+                for own in all.filter(|own| own.falls > 100.0 && own.falls < wood.lasts) {
+                    let now = own.falls - 50.0;
+                    let away = |(one, _): &(Actor, Place)| {
+                        let [x, _, z] = one.timeline.place(now / 1000.0).position;
+                        (x - own.tree[0]).hypot(z - own.tree[1])
+                    };
+                    let least = goes.iter().min_by(|a, b| away(a).total_cmp(&away(b)));
+                    let is_at = least.filter(|one| {
+                        let own = one.0.timeline.clip(now / 1000.0).0;
+                        away(one) < 0.2 && own.is_some_and(|own| plays.fells.contains(&own))
+                    });
+                    *(if is_at.is_some() { &mut seen } else { &mut missed }) += 1;
+                    farthest = farthest.max(is_at.map_or(0.0, away));
+                }
+                let (which, name, all) = (shelf.game.which, &area.name, goes.len());
+                let first = wood.felled.iter().find(|own| own.falls > 0.0);
+                println!(
+                    "{which:?} {} {name}: {all} go out; at {seen} trees that fall, not at {missed}; \
+                     {farthest:.2} tiles off; first {first:?}; {cfg}",
+                    area.guid
+                );
+                assert!(all == 0 || missed == 0, "{name}");
+            }
+        }
+    }
 
     #[test]
     fn no_tree_stands_where_the_building_does() {
