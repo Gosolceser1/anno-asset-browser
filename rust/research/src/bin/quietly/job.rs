@@ -37,11 +37,7 @@ impl Job {
             let job = CreateJobObjectW(null(), null());
             let is_done = SetInformationJobObject(job, LIMITS, limits.as_ptr(), length) != 0
                 && AssignProcessToJobObject(job, process) != 0;
-            if is_done {
-                Ok(Self(job))
-            } else {
-                Err(io::Error::last_os_error())
-            }
+            if is_done { Ok(Self(job)) } else { Err(io::Error::last_os_error()) }
         }
     }
 

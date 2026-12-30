@@ -52,7 +52,11 @@ pub fn difference(a: &Picture, b: &Picture) -> Option<Difference> {
 
 /// Both beside each other, and what differs, stronger.
 fn shown(a: &Picture, b: &Picture) -> Picture {
-    let pixels = a.pixels.iter().zip(&b.pixels).map(|(a, b)| apart(a, b).map(|own| own.saturating_mul(STRONGER)));
+    let pixels = a
+        .pixels
+        .iter()
+        .zip(&b.pixels)
+        .map(|(a, b)| apart(a, b).map(|own| own.saturating_mul(STRONGER)));
     let third = Picture { size: a.size, pixels: pixels.collect() };
     let mut own = Picture::even([3 * a.size[0], a.size[1]], [0; 3]);
     for (at, one) in [a, b, &third].into_iter().enumerate() {
@@ -62,7 +66,9 @@ fn shown(a: &Picture, b: &Picture) -> Picture {
 }
 
 pub fn run(asked: &Asked) -> Result<bool, String> {
-    let (pairs, []) = asked.words.as_chunks::<2>() else { return Err("compare needs pairs of pictures".into()) };
+    let (pairs, []) = asked.words.as_chunks::<2>() else {
+        return Err("compare needs pairs of pictures".into());
+    };
     if pairs.is_empty() {
         return Err("compare needs two pictures".into());
     }

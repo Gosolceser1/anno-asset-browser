@@ -15,8 +15,14 @@ pub mod view;
 
 /// Called by the plugin with the open views and the text of a job.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn anno_binja_run(views: *const *mut core::View, count: usize, job: *const u8, length: usize) {
+pub unsafe extern "C" fn anno_binja_run(
+    views: *const *mut core::View,
+    count: usize,
+    job: *const u8,
+    length: usize,
+) {
     let views = if count == 0 { &[] } else { unsafe { std::slice::from_raw_parts(views, count) } };
-    let words = String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(job, length) }).into_owned();
+    let words =
+        String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(job, length) }).into_owned();
     job::run(views, &words);
 }

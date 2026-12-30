@@ -21,7 +21,11 @@ struct Destroyed {
 #[link(name = "binaryninjacore", kind = "raw-dylib")]
 #[allow(non_snake_case)]
 unsafe extern "C" {
-    fn BNRegisterBinaryViewEvent(kind: u8, call: extern "C" fn(*mut c_void, *mut c_void), context: *mut c_void);
+    fn BNRegisterBinaryViewEvent(
+        kind: u8,
+        call: extern "C" fn(*mut c_void, *mut c_void),
+        context: *mut c_void,
+    );
     fn BNRegisterObjectDestructionCallbacks(calls: *mut Destroyed);
     fn BNNewViewReference(view: *mut c_void) -> *mut c_void;
     fn BNFreeBinaryView(view: *mut c_void);
@@ -72,8 +76,11 @@ fn load(from: &Path, to: &Path) -> Option<Run> {
 /// The jobs in the order in which they were given: their names begin with the time.
 fn waiting(queue: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(queue) else { return Vec::new() };
-    let mut jobs: Vec<PathBuf> =
-        entries.flatten().map(|one| one.path()).filter(|path| path.extension().is_some_and(|end| end == "job")).collect();
+    let mut jobs: Vec<PathBuf> = entries
+        .flatten()
+        .map(|one| one.path())
+        .filter(|path| path.extension().is_some_and(|end| end == "job"))
+        .collect();
     jobs.sort();
     jobs
 }
@@ -105,7 +112,9 @@ fn serve() {
                 && loaded.is_none_or(|(known, _)| known != changed)
             {
                 count += 1;
-                if let Some(run) = load(Path::new(LIBRARY), &copies.join(format!("anno_binja-{count}.dll"))) {
+                if let Some(run) =
+                    load(Path::new(LIBRARY), &copies.join(format!("anno_binja-{count}.dll")))
+                {
                     loaded = Some((changed, run));
                 }
             }
@@ -141,7 +150,12 @@ pub extern "C" fn anno_binja_open(view: *mut c_void) {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn CorePluginInit() -> bool {
-    let calls = Box::new(Destroyed { context: std::ptr::null_mut(), view: closed, file: not_needed, function: not_needed });
+    let calls = Box::new(Destroyed {
+        context: std::ptr::null_mut(),
+        view: closed,
+        file: not_needed,
+        function: not_needed,
+    });
     unsafe {
         BNRegisterBinaryViewEvent(0, opened, std::ptr::null_mut());
         // Kept for ever: Binary Ninja calls these until it ends.

@@ -39,7 +39,8 @@ fn files(root: &Path) -> Result<Files, String> {
                 if name != BUILT {
                     walks(root, &path, found)?;
                 }
-            } else if !HALF.iter().any(|end| name.rsplit_once('.').is_some_and(|own| own.1 == *end)) {
+            } else if !HALF.iter().any(|end| name.rsplit_once('.').is_some_and(|own| own.1 == *end))
+            {
                 found.insert(path);
             }
         }
@@ -78,9 +79,11 @@ fn copy_all(from: &Path, to: &Path) -> Result<usize, String> {
 /// The project is where this program lies in tools/dev, or where it is started.
 fn project() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().ok();
-    let beside = exe.as_deref().and_then(|own| own.parent()?.parent()?.parent()).map(Path::to_owned);
+    let beside =
+        exe.as_deref().and_then(|own| own.parent()?.parent()?.parent()).map(Path::to_owned);
     let all = beside.into_iter().chain(std::env::current_dir());
-    let mut found = all.filter(|own| own.join("AGENTS.md").exists() && own.join("rust/Cargo.toml").exists());
+    let mut found =
+        all.filter(|own| own.join("AGENTS.md").exists() && own.join("rust/Cargo.toml").exists());
     found.next().ok_or("start it from the folder of the project".into())
 }
 
@@ -134,7 +137,8 @@ impl Places {
         let (before, now) = (files(&base)?, files(&self.project)?);
         let mut is_good = true;
         for file in &now {
-            let [theirs, old, own] = [&self.project, &base, &work].map(|root| read(&root.join(file)));
+            let [theirs, old, own] =
+                [&self.project, &base, &work].map(|root| read(&root.join(file)));
             let (Some(theirs), old, own) = (theirs?, old?, own?) else { continue };
             if old.as_ref() == Some(&theirs) {
                 continue;
@@ -182,7 +186,12 @@ impl Places {
         write(&mine, own)?;
         write(&other, theirs)?;
         let mut git = Command::new("git");
-        git.arg("merge-file").arg("-p").arg("-q").arg(&mine).arg(self.base().join(file)).arg(&other);
+        git.arg("merge-file")
+            .arg("-p")
+            .arg("-q")
+            .arg(&mine)
+            .arg(self.base().join(file))
+            .arg(&other);
         let done = git.output().map_err(|why| format!("git: {why}"))?;
         for path in [&mine, &other] {
             fs::remove_file(path).map_err(told(path))?;
@@ -211,7 +220,8 @@ impl Places {
                 println!("CHANGED BY OTHERS {file}: sync first");
                 is_good = false;
             }
-            parts[usize::from(there.is_some())].push((file, read(&work.join(file))?.unwrap_or_default()));
+            parts[usize::from(there.is_some())]
+                .push((file, read(&work.join(file))?.unwrap_or_default()));
         }
         if !is_good {
             return Ok(false);
@@ -230,7 +240,11 @@ impl Places {
             write(&base.join(file), own)?;
             println!("{file}");
         }
-        println!("{} files are in the project; what was there: {}", mine.own.len(), before.display());
+        println!(
+            "{} files are in the project; what was there: {}",
+            mine.own.len(),
+            before.display()
+        );
         for file in &mine.gone {
             println!("DELETED in the copy, still in the project: {file}");
         }
@@ -240,9 +254,13 @@ impl Places {
     /// Names that the project has and the copy has not. Whether there are none.
     fn lost(&self) -> Result<bool, String> {
         let mut is_good = true;
-        for file in files(&self.project)?.iter().filter(|own| own.ends_with(".rs") || own.contains("/shaders/")) {
+        for file in files(&self.project)?
+            .iter()
+            .filter(|own| own.ends_with(".rs") || own.contains("/shaders/"))
+        {
             let [theirs, own] = [&self.project, &self.work()].map(|root| read(&root.join(file)));
-            let names = |own: Option<Vec<u8>>| names(&String::from_utf8_lossy(&own.unwrap_or_default()));
+            let names =
+                |own: Option<Vec<u8>>| names(&String::from_utf8_lossy(&own.unwrap_or_default()));
             let lost: Vec<String> = names(theirs?).difference(&names(own?)).cloned().collect();
             if !lost.is_empty() {
                 println!("{file}: {}", lost.join(", "));
@@ -259,11 +277,22 @@ fn names(text: &str) -> BTreeSet<String> {
     for line in text.lines() {
         let words: Vec<&str> = line.split_whitespace().collect();
         for pair in words.windows(2).take(6) {
-            let is_kind =
-                matches!(pair[0], "fn" | "struct" | "enum" | "const" | "static" | "type" | "trait" | "mod" | "uniform");
+            let is_kind = matches!(
+                pair[0],
+                "fn" | "struct"
+                    | "enum"
+                    | "const"
+                    | "static"
+                    | "type"
+                    | "trait"
+                    | "mod"
+                    | "uniform"
+            );
             let place = if pair[0] == "uniform" { words.get(2) } else { Some(&pair[1]) };
             if let Some(name) = place.filter(|_| is_kind) {
-                let end = name.find(|own: char| !own.is_alphanumeric() && own != '_').unwrap_or(name.len());
+                let end = name
+                    .find(|own: char| !own.is_alphanumeric() && own != '_')
+                    .unwrap_or(name.len());
                 found.insert(name[..end].to_owned());
             }
         }
@@ -277,7 +306,11 @@ pub fn run(asked: &Asked) -> Result<bool, String> {
     let (command, folder, name) = match words[..] {
         [command @ ("new" | "diff" | "sync" | "lost"), folder] => (command, folder, ""),
         ["into", folder, name] => ("into", folder, name),
-        _ => return Err("copy new | diff | sync | lost <folder>, or copy into <folder> <name>".into()),
+        _ => {
+            return Err(
+                "copy new | diff | sync | lost <folder>, or copy into <folder> <name>".into()
+            );
+        }
     };
     let project = project()?;
     let folder = std::path::absolute(folder).map_err(told(Path::new(folder)))?;
@@ -308,8 +341,10 @@ mod tests {
 
     impl Tried {
         fn new(name: &str) -> Self {
-            let root = std::env::temp_dir().join(format!("anno_bench_{name}_{}", std::process::id()));
-            let own = Self(Places { project: root.join("project/rust"), folder: root.join("copy") });
+            let root =
+                std::env::temp_dir().join(format!("anno_bench_{name}_{}", std::process::id()));
+            let own =
+                Self(Places { project: root.join("project/rust"), folder: root.join("copy") });
             own.project("a.rs", "1\n2\n3\n4\n5\n");
             own.project("b.rs", "b\n");
             own.0.new_copy().unwrap();
@@ -325,8 +360,14 @@ mod tests {
         }
 
         fn has(&self, file: &str, [project, work]: [&str; 2]) {
-            let text = |own: PathBuf| String::from_utf8(read(&own.join(file)).unwrap().unwrap_or_default()).unwrap();
-            assert_eq!([text(self.0.project.clone()), text(self.0.work())], [project, work], "{file}");
+            let text = |own: PathBuf| {
+                String::from_utf8(read(&own.join(file)).unwrap().unwrap_or_default()).unwrap()
+            };
+            assert_eq!(
+                [text(self.0.project.clone()), text(self.0.work())],
+                [project, work],
+                "{file}"
+            );
         }
     }
 
@@ -351,7 +392,8 @@ mod tests {
         own.has("b.rs", ["others\n"; 2]);
         assert_eq!(own.0.mine().unwrap().own, ["a.rs", "new/c.rs"]);
         assert!(own.0.into_project("first").unwrap());
-        for (file, text) in [("a.rs", "one\n2\n3\n4\nfive\n"), ("new/c.rs", "c\n"), ("d.rs", "d\n")] {
+        for (file, text) in [("a.rs", "one\n2\n3\n4\nfive\n"), ("new/c.rs", "c\n"), ("d.rs", "d\n")]
+        {
             own.has(file, [text; 2]);
         }
         let before = read(&own.0.folder.join("before/first/a.rs")).unwrap().unwrap();
@@ -383,8 +425,9 @@ mod tests {
 
     #[test]
     fn the_names_of_a_source() {
-        let own =
-            names("pub(crate) const fn one(a: u8) {}\npub struct Two<T>(T);\nuniform vec4 u_three;\nlet four = 4;");
+        let own = names(
+            "pub(crate) const fn one(a: u8) {}\npub struct Two<T>(T);\nuniform vec4 u_three;\nlet four = 4;",
+        );
         assert_eq!(own.into_iter().collect::<Vec<_>>(), ["Two", "fn", "one", "u_three"]);
     }
 }

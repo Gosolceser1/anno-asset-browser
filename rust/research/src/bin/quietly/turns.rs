@@ -92,10 +92,7 @@ impl Turns {
 
     /// A picture keeps this build waiting: no other picture comes before it. With more than `HELD` of them one may.
     pub fn is_held(&self) -> Option<Held> {
-        let own = self
-            .held
-            .into_iter()
-            .find(|&own| takes(&[own], true, 0).is_ok());
+        let own = self.held.into_iter().find(|&own| takes(&[own], true, 0).is_ok());
         own.map(Held)
     }
 
@@ -239,12 +236,7 @@ mod tests {
         spawn(move || {
             let turns = ours("anno_test_turns");
             turns.next(LONG).unwrap();
-            if looks {
-                turns.look(LONG)
-            } else {
-                turns.build(LONG)
-            }
-            .unwrap();
+            if looks { turns.look(LONG) } else { turns.build(LONG) }.unwrap();
             if !looks {
                 turns.steps_aside();
             }
@@ -376,11 +368,7 @@ mod tests {
     fn who_steps_aside_lets_the_next_one_in() {
         let own = ours("anno_test_aside");
         own.next(LONG).unwrap();
-        let next = || {
-            spawn(|| ours("anno_test_aside").next(50).is_ok())
-                .join()
-                .unwrap()
-        };
+        let next = || spawn(|| ours("anno_test_aside").next(50).is_ok()).join().unwrap();
         assert!(!next());
         own.steps_aside();
         assert!(next());
@@ -412,9 +400,7 @@ mod tests {
     fn who_waits_too_long_hears_it() {
         let turns = ours("anno_test_late");
         turns.next(LONG).unwrap();
-        let late = spawn(|| ours("anno_test_late").next(50))
-            .join()
-            .unwrap();
+        let late = spawn(|| ours("anno_test_late").next(50)).join().unwrap();
         assert_eq!(late.unwrap_err().kind(), io::ErrorKind::TimedOut);
     }
 }

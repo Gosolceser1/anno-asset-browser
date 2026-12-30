@@ -20,11 +20,18 @@ pub fn text(words: &str) -> CString {
 
 /// Copy *count* entries of a list that Binary Ninja made.
 fn copied<T: Copy>(list: *const T, count: u64) -> Vec<T> {
-    if list.is_null() { Vec::new() } else { unsafe { std::slice::from_raw_parts(list, count as usize) }.to_vec() }
+    if list.is_null() {
+        Vec::new()
+    } else {
+        unsafe { std::slice::from_raw_parts(list, count as usize) }.to_vec()
+    }
 }
 
 pub fn joined(tokens: *const Token, count: u64) -> String {
-    copied(tokens, count).iter().map(|one| unsafe { CStr::from_ptr(one.text) }.to_string_lossy()).collect()
+    copied(tokens, count)
+        .iter()
+        .map(|one| unsafe { CStr::from_ptr(one.text) }.to_string_lossy())
+        .collect()
 }
 
 #[derive(Clone, Copy)]
@@ -92,14 +99,17 @@ impl Exe {
 
     pub fn read(&self, at: u64, length: usize) -> Vec<u8> {
         let mut data = vec![0u8; length];
-        let got = unsafe { BNReadViewData(self.raw, data.as_mut_ptr() as *mut c_void, at, length as u64) };
+        let got = unsafe {
+            BNReadViewData(self.raw, data.as_mut_ptr() as *mut c_void, at, length as u64)
+        };
         data.truncate(got as usize);
         data
     }
 
     pub fn number(&self, at: u64, bytes: usize) -> Option<u64> {
         let data = self.read(at, bytes);
-        (data.len() == bytes).then(|| data.iter().rev().fold(0, |sum, &byte| sum << 8 | u64::from(byte)))
+        (data.len() == bytes)
+            .then(|| data.iter().rev().fold(0, |sum, &byte| sum << 8 | u64::from(byte)))
     }
 
     pub fn functions(&self) -> Vec<Func> {
@@ -149,7 +159,9 @@ impl Exe {
         let list = unsafe { BNGetSymbols(self.raw, &mut count, null()) };
         let found = copied(list, count)
             .into_iter()
-            .map(|one| unsafe { (BNGetSymbolAddress(one), BNGetSymbolType(one), take(BNGetSymbolShortName(one))) })
+            .map(|one| unsafe {
+                (BNGetSymbolAddress(one), BNGetSymbolType(one), take(BNGetSymbolShortName(one)))
+            })
             .collect();
         unsafe { BNFreeSymbolList(list, count) };
         found
@@ -162,8 +174,10 @@ impl Exe {
         let found = copied(list, count)
             .into_iter()
             .map(|one| {
-                let function = (!one.function.is_null())
-                    .then(|| Func { raw: unsafe { BNNewFunctionReference(one.function) }, exe: *self });
+                let function = (!one.function.is_null()).then(|| Func {
+                    raw: unsafe { BNNewFunctionReference(one.function) },
+                    exe: *self,
+                });
                 (one.address, function)
             })
             .collect();
@@ -183,11 +197,17 @@ impl Exe {
         let data = self.read(found.start, found.length as usize);
         match found.kind {
             1 => String::from_utf16_lossy(
-                &data.chunks_exact(2).map(|two| u16::from_le_bytes([two[0], two[1]])).collect::<Vec<_>>(),
+                &data
+                    .chunks_exact(2)
+                    .map(|two| u16::from_le_bytes([two[0], two[1]]))
+                    .collect::<Vec<_>>(),
             ),
             2 => data
                 .chunks_exact(4)
-                .map(|four| char::from_u32(u32::from_le_bytes([four[0], four[1], four[2], four[3]])).unwrap_or('?'))
+                .map(|four| {
+                    char::from_u32(u32::from_le_bytes([four[0], four[1], four[2], four[3]]))
+                        .unwrap_or('?')
+                })
                 .collect(),
             _ => String::from_utf8_lossy(&data).into_owned(),
         }
@@ -209,7 +229,9 @@ impl Exe {
         let encodings = ["ascii", "utf-16", "utf-32", "utf-8"];
         found
             .into_iter()
-            .map(|one| (one.start, *encodings.get(usize::from(one.kind)).unwrap_or(&"?"), self.words(one)))
+            .map(|one| {
+                (one.start, *encodings.get(usize::from(one.kind)).unwrap_or(&"?"), self.words(one))
+            })
             .collect()
     }
 
@@ -246,7 +268,9 @@ impl Exe {
         let list = unsafe { BNGetSegments(self.raw, &mut count) };
         let found = copied(list, count)
             .into_iter()
-            .map(|one| unsafe { (BNSegmentGetStart(one), BNSegmentGetEnd(one), BNSegmentGetFlags(one)) })
+            .map(|one| unsafe {
+                (BNSegmentGetStart(one), BNSegmentGetEnd(one), BNSegmentGetFlags(one))
+            })
             .collect();
         unsafe { BNFreeSegmentList(list, count) };
         found
@@ -258,7 +282,11 @@ impl Exe {
             let id = unsafe { BNBeginUndoActions(file, true) };
             let made = make();
             unsafe {
-                if made.is_ok() { BNCommitUndoActions(file, id) } else { BNRevertUndoActions(file, id) }
+                if made.is_ok() {
+                    BNCommitUndoActions(file, id)
+                } else {
+                    BNRevertUndoActions(file, id)
+                }
                 BNFreeString(id);
             }
             made
@@ -271,7 +299,16 @@ impl Exe {
         for (at, name) in names {
             let name = text(name);
             unsafe {
-                let symbol = BNCreateSymbol(0, name.as_ptr(), name.as_ptr(), name.as_ptr(), *at, 0, null(), 0);
+                let symbol = BNCreateSymbol(
+                    0,
+                    name.as_ptr(),
+                    name.as_ptr(),
+                    name.as_ptr(),
+                    *at,
+                    0,
+                    null(),
+                    0,
+                );
                 BNDefineUserSymbol(self.raw, symbol);
                 BNFreeSymbol(symbol);
             }
@@ -337,11 +374,21 @@ impl Func {
 
     pub fn skipped(&self) -> Option<&'static str> {
         const REASONS: [&str; 9] = [
-            "no reason given", "always", "too large", "took too long", "updated too often", "new functions are off",
-            "basic analysis only", "intermediate analysis only", "analysis stopped",
+            "no reason given",
+            "always",
+            "too large",
+            "took too long",
+            "updated too often",
+            "new functions are off",
+            "basic analysis only",
+            "intermediate analysis only",
+            "analysis stopped",
         ];
-        unsafe { BNIsFunctionAnalysisSkipped(self.raw) }
-            .then(|| *REASONS.get(usize::from(unsafe { BNGetAnalysisSkipReason(self.raw) })).unwrap_or(&"unknown reason"))
+        unsafe { BNIsFunctionAnalysisSkipped(self.raw) }.then(|| {
+            *REASONS
+                .get(usize::from(unsafe { BNGetAnalysisSkipReason(self.raw) }))
+                .unwrap_or(&"unknown reason")
+        })
     }
 
     /// (address, text) of the machine code, in the order of the addresses.
@@ -349,8 +396,10 @@ impl Func {
         let architecture = unsafe { BNGetFunctionArchitecture(self.raw) };
         let mut count = 0;
         let list = unsafe { BNGetFunctionBasicBlockList(self.raw, &mut count) };
-        let blocks: BTreeSet<(u64, u64)> =
-            copied(list, count).iter().map(|&one| unsafe { (BNGetBasicBlockStart(one), BNGetBasicBlockEnd(one)) }).collect();
+        let blocks: BTreeSet<(u64, u64)> = copied(list, count)
+            .iter()
+            .map(|&one| unsafe { (BNGetBasicBlockStart(one), BNGetBasicBlockEnd(one)) })
+            .collect();
         unsafe { BNFreeBasicBlockList(list, count) };
         let mut lines = Vec::new();
         for (start, end) in blocks {
@@ -360,7 +409,14 @@ impl Func {
                 let (mut length, mut tokens, mut count) = ((data.len() - at) as u64, null_mut(), 0);
                 let here = start + at as u64;
                 let is = unsafe {
-                    BNGetInstructionText(architecture, data[at..].as_ptr(), here, &mut length, &mut tokens, &mut count)
+                    BNGetInstructionText(
+                        architecture,
+                        data[at..].as_ptr(),
+                        here,
+                        &mut length,
+                        &mut tokens,
+                        &mut count,
+                    )
                 };
                 if !is || length == 0 {
                     lines.push((here, "not readable".to_string()));
@@ -376,8 +432,11 @@ impl Func {
 
     /// Everything that the instruction at *at* refers to.
     pub fn from(&self, at: u64) -> Vec<u64> {
-        let mut source =
-            Reference { function: self.raw, architecture: unsafe { BNGetFunctionArchitecture(self.raw) }, address: at };
+        let mut source = Reference {
+            function: self.raw,
+            architecture: unsafe { BNGetFunctionArchitecture(self.raw) },
+            address: at,
+        };
         let mut count = 0;
         let list = unsafe { BNGetCodeReferencesFrom(self.exe.raw, &mut source, &mut count) };
         let found = copied(list, count);
@@ -396,7 +455,11 @@ impl Func {
         }
         let object = unsafe {
             match level {
-                "rust" => BNCreateLinearViewSingleFunctionLanguageRepresentation(self.raw, settings, c"Pseudo Rust".as_ptr()),
+                "rust" => BNCreateLinearViewSingleFunctionLanguageRepresentation(
+                    self.raw,
+                    settings,
+                    c"Pseudo Rust".as_ptr(),
+                ),
                 "hlil" => BNCreateLinearViewSingleFunctionHighLevelIL(self.raw, settings),
                 "mlil" => BNCreateLinearViewSingleFunctionMediumLevelIL(self.raw, settings),
                 "ssa" => BNCreateLinearViewSingleFunctionMediumLevelILSSAForm(self.raw, settings),
@@ -417,7 +480,10 @@ impl Func {
                 let mut count = 0;
                 let list = BNGetLinearViewCursorLines(cursor, &mut count);
                 for line in copied(list, count) {
-                    lines.push((line.contents.address, joined(line.contents.tokens, line.contents.count)));
+                    lines.push((
+                        line.contents.address,
+                        joined(line.contents.tokens, line.contents.count),
+                    ));
                 }
                 BNFreeLinearDisassemblyLines(list, count);
                 if !BNLinearViewCursorNext(cursor) {

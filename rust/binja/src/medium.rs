@@ -35,7 +35,9 @@ fn layout(operation: u8) -> (&'static [usize], Option<usize>) {
     match operation {
         15 | 16 | 48..=55 | 63 | 66 | 79 | 96..=105 | 139 | 140 | 149..=154 | 159 => (&[0], None),
         24 | 26 | 34 | 36 => (&[0, 1, 2], None),
-        23 | 25 | 27..=33 | 35 | 37..=47 | 68..=78 | 80 | 92..=95 | 106..=113 | 155..=158 => (&[0, 1], None),
+        23 | 25 | 27..=33 | 35 | 37..=47 | 68..=78 | 80 | 92..=95 | 106..=113 | 155..=158 => {
+            (&[0, 1], None)
+        }
         114 => (&[2], None),
         115 | 116 | 118 => (&[4], None),
         117 => (&[3], None),
@@ -110,7 +112,8 @@ impl<'f> Medium<'f> {
 
     fn list(&self, of: Part, place: usize) -> Vec<u64> {
         let mut count = 0;
-        let list = unsafe { BNMediumLevelILGetOperandList(self.raw, of.index, place as u64, &mut count) };
+        let list =
+            unsafe { BNMediumLevelILGetOperandList(self.raw, of.index, place as u64, &mut count) };
         if list.is_null() {
             return Vec::new();
         }
@@ -121,7 +124,8 @@ impl<'f> Medium<'f> {
 
     pub fn inside(&self, of: Part) -> Vec<Part> {
         let (single, list) = layout(of.is.operation);
-        let mut parts: Vec<Part> = single.iter().map(|&place| self.part(of.is.operands[place])).collect();
+        let mut parts: Vec<Part> =
+            single.iter().map(|&place| self.part(of.is.operands[place])).collect();
         if let Some(place) = list {
             parts.extend(self.list(of, place).into_iter().map(|index| self.part(index)));
         }
@@ -145,15 +149,27 @@ impl<'f> Medium<'f> {
 
     /// (what is called, what is handed over) of a call.
     pub fn call(&self, of: Part) -> Option<(Part, Vec<Part>)> {
-        matches!(of.is.operation, op::CALL | op::TAIL_CALL)
-            .then(|| (self.operand(of, 1), self.list(of, 2).into_iter().map(|index| self.part(index)).collect()))
+        matches!(of.is.operation, op::CALL | op::TAIL_CALL).then(|| {
+            (
+                self.operand(of, 1),
+                self.list(of, 2).into_iter().map(|index| self.part(index)).collect(),
+            )
+        })
     }
 
     pub fn words(&self, of: Part) -> String {
         let architecture = unsafe { BNGetFunctionArchitecture(self.function.raw) };
         let (mut tokens, mut count) = (null_mut(), 0);
-        let is =
-            unsafe { BNGetMediumLevelILExprText(self.raw, architecture, of.index, &mut tokens, &mut count, null_mut()) };
+        let is = unsafe {
+            BNGetMediumLevelILExprText(
+                self.raw,
+                architecture,
+                of.index,
+                &mut tokens,
+                &mut count,
+                null_mut(),
+            )
+        };
         if !is {
             return "(no text)".to_string();
         }
@@ -171,13 +187,18 @@ impl<'f> Medium<'f> {
 
     /// The numbers that a part can have, where it is not one alone, or "".
     pub fn choices(&self, of: Part) -> String {
-        let mut values = unsafe { BNGetMediumLevelILPossibleExprValues(self.raw, of.index, std::ptr::null(), 0) };
+        let mut values = unsafe {
+            BNGetMediumLevelILPossibleExprValues(self.raw, of.index, std::ptr::null(), 0)
+        };
         let words = match values.state {
             2 | 3 | 7 => format!("{:#x}", values.value),
             5 => format!("place {:#x} of the stack", values.value),
             10 | 11 if !values.spans.is_null() => {
-                let spans = unsafe { std::slice::from_raw_parts(values.spans, values.count as usize) };
-                let one = |span: &Span| format!("{:#x} to {:#x} by {:#x}", span.start, span.end, span.step);
+                let spans =
+                    unsafe { std::slice::from_raw_parts(values.spans, values.count as usize) };
+                let one = |span: &Span| {
+                    format!("{:#x} to {:#x} by {:#x}", span.start, span.end, span.step)
+                };
                 spans.iter().map(one).collect::<Vec<_>>().join(", ")
             }
             state @ (13 | 14) if !values.set.is_null() => {
@@ -205,7 +226,11 @@ impl<'f> Medium<'f> {
 
     fn variable_words(&self, variable: (u64, u64)) -> String {
         let own = unsafe { BNFromVariableIdentifier(variable.0) };
-        format!("{}#{}", take(unsafe { BNGetVariableNameOrDefault(self.function.raw, &own) }), variable.1)
+        format!(
+            "{}#{}",
+            take(unsafe { BNGetVariableNameOrDefault(self.function.raw, &own) }),
+            variable.1
+        )
     }
 
     fn parameter_of(&self, variable: (u64, u64)) -> Option<usize> {
@@ -277,13 +302,22 @@ impl<'f> Medium<'f> {
                         op::VARIABLE..=op::VARIABLE_ALIASED_FIELD => {
                             queue.push_back((Step::Variable(Self::variable(part)), on));
                         }
-                        op::SIGN | op::ZERO | op::LOW | op::FLOAT_WIDTH | op::LOAD | op::LOAD_FIELD => {
+                        op::SIGN
+                        | op::ZERO
+                        | op::LOW
+                        | op::FLOAT_WIDTH
+                        | op::LOAD
+                        | op::LOAD_FIELD => {
                             queue.push_back((Step::Value(self.operand(part, 0)), on));
                         }
                         op::ADD if self.constant(self.operand(part, 1)).is_some() => {
                             queue.push_back((Step::Value(self.operand(part, 0)), on));
                         }
-                        operation => found.push(Source { kind: kind(operation).to_string(), trail: here, parameter: None }),
+                        operation => found.push(Source {
+                            kind: kind(operation).to_string(),
+                            trail: here,
+                            parameter: None,
+                        }),
                     }
                 }
                 Step::Variable(variable) => {
@@ -294,8 +328,13 @@ impl<'f> Medium<'f> {
                     match self.set_by(variable) {
                         None => {
                             let parameter = self.parameter_of(variable);
-                            let kind = if parameter.is_some() { "parameter" } else { "not set here" };
-                            found.push(Source { kind: kind.to_string(), trail: trail + &name, parameter });
+                            let kind =
+                                if parameter.is_some() { "parameter" } else { "not set here" };
+                            found.push(Source {
+                                kind: kind.to_string(),
+                                trail: trail + &name,
+                                parameter,
+                            });
                         }
                         Some(set) if set.is.operation == op::PHI => {
                             for pair in self.list(set, 2).chunks_exact(2) {
@@ -309,7 +348,8 @@ impl<'f> Medium<'f> {
                         }
                         Some(set) => {
                             let kind = kind(set.is.operation).to_string();
-                            let trail = format!("{trail}{} @{:#x}", self.words(set), set.is.address);
+                            let trail =
+                                format!("{trail}{} @{:#x}", self.words(set), set.is.address);
                             found.push(Source { kind, trail, parameter: None });
                         }
                     }
@@ -337,8 +377,9 @@ impl<'f> Medium<'f> {
             .into_iter()
             .filter_map(|one| {
                 let branch = self.instruction(one.branch);
-                (branch.is.operation == op::IF && matches!(one.side, 1 | 2))
-                    .then(|| (self.words(self.operand(branch, 0)), one.side == 1, branch.is.address))
+                (branch.is.operation == op::IF && matches!(one.side, 1 | 2)).then(|| {
+                    (self.words(self.operand(branch, 0)), one.side == 1, branch.is.address)
+                })
             })
             .collect()
     }

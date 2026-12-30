@@ -11,7 +11,11 @@ fn words(name: &Name) -> String {
         return String::new();
     }
     let parts = unsafe { std::slice::from_raw_parts(name.parts, name.count as usize) };
-    parts.iter().map(|&part| unsafe { CStr::from_ptr(part) }.to_string_lossy()).collect::<Vec<_>>().join("::")
+    parts
+        .iter()
+        .map(|&part| unsafe { CStr::from_ptr(part) }.to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("::")
 }
 
 fn list<'a>(from: *const Parsed, count: u64) -> &'a [Parsed] {
@@ -34,18 +38,38 @@ pub fn types(ask: &Ask) -> Answer {
     }
     let game = ask.exe.game().to_lowercase();
     // The structures of one game are not those of the other.
-    if !path.to_lowercase().replace('\\', "/").rsplit('/').next().is_some_and(|name| name.starts_with(&game)) {
+    if !path
+        .to_lowercase()
+        .replace('\\', "/")
+        .rsplit('/')
+        .next()
+        .is_some_and(|name| name.starts_with(&game))
+    {
         return Err(format!("{path}: the name of a header for this exe begins with {game}"));
     }
     let source = text(&std::fs::read_to_string(path).map_err(|error| format!("{path}: {error}"))?);
     let mut found = Found {
-        types: null_mut(), variables: null_mut(), functions: null_mut(), type_count: 0, variable_count: 0,
+        types: null_mut(),
+        variables: null_mut(),
+        functions: null_mut(),
+        type_count: 0,
+        variable_count: 0,
         function_count: 0,
     };
-    let (mut errors, mut again): (*mut c_char, Names) = (null_mut(), Names { names: null_mut(), count: 0 });
+    let (mut errors, mut again): (*mut c_char, Names) =
+        (null_mut(), Names { names: null_mut(), count: 0 });
     let read = unsafe {
         BNParseTypesString(
-            ask.exe.raw, source.as_ptr(), null(), 0, null(), 0, &mut found, &mut errors, &mut again, true,
+            ask.exe.raw,
+            source.as_ptr(),
+            null(),
+            0,
+            null(),
+            0,
+            &mut found,
+            &mut errors,
+            &mut again,
+            true,
         )
     };
     let errors = take(errors);
@@ -55,14 +79,21 @@ pub fn types(ask: &Ask) -> Answer {
     let mut lines = Vec::new();
     let structures = list(found.types, found.type_count);
     for one in structures {
-        lines.push(format!("{}\t{:#x} bytes", words(&one.name), unsafe { BNGetTypeWidth(one.kind) }));
+        lines.push(format!("{}\t{:#x} bytes", words(&one.name), unsafe {
+            BNGetTypeWidth(one.kind)
+        }));
     }
     let mut functions: Vec<(Func, *mut Type)> = Vec::new();
     for one in list(found.functions, found.function_count) {
         let name = words(&one.name);
         match address(&name).and_then(|at| ask.exe.starting(at)) {
             Some(function) => {
-                lines.push(format!("{}\n    was {}\n    now {}", function.label(), function.declared(), told(one.kind)));
+                lines.push(format!(
+                    "{}\n    was {}\n    now {}",
+                    function.label(),
+                    function.declared(),
+                    told(one.kind)
+                ));
                 functions.push((function, one.kind));
             }
             None => lines.push(format!("{name}\tLEFT OUT: no function starts there")),
@@ -97,7 +128,8 @@ pub fn typed(ask: &Ask) -> Answer {
         return Err(format!("NOT FOUND: no type {name} in this database"));
     }
     unsafe { BNFreeType(kind) };
-    let mut offsets = ask.plain[1..].iter().map(|one| number(one)).collect::<Result<Vec<_>, _>>()?;
+    let mut offsets =
+        ask.plain[1..].iter().map(|one| number(one)).collect::<Result<Vec<_>, _>>()?;
     if offsets.is_empty() {
         let mut count = 0;
         let all = unsafe { BNGetAllFieldsReferenced(ask.exe.raw, &own, &mut count) };
@@ -108,17 +140,25 @@ pub fn typed(ask: &Ask) -> Answer {
         offsets.sort_unstable();
     }
     // Only code in which the type is set counts: nothing found is no proof that nobody uses the field.
-    let mut lines = vec![format!("{name}: {} fields; only code that has this type is seen", offsets.len())];
+    let mut lines =
+        vec![format!("{name}: {} fields; only code that has this type is seen", offsets.len())];
     for offset in offsets {
         let mut count = 0;
-        let uses = unsafe { BNGetCodeReferencesForTypeField(ask.exe.raw, &own, offset, &mut count, false, 0) };
+        let uses = unsafe {
+            BNGetCodeReferencesForTypeField(ask.exe.raw, &own, offset, &mut count, false, 0)
+        };
         lines.push(format!("+{offset:#x}: {count}"));
         if uses.is_null() {
             continue;
         }
         for one in unsafe { std::slice::from_raw_parts(uses, count as usize) } {
             let function = ask.exe.holding(one.address);
-            lines.push(format!("    {:#x}\t{}\t{} bytes", one.address, owner(function.as_ref()), one.size));
+            lines.push(format!(
+                "    {:#x}\t{}\t{} bytes",
+                one.address,
+                owner(function.as_ref()),
+                one.size
+            ));
         }
         unsafe { BNFreeTypeFieldReferences(uses, count) };
     }

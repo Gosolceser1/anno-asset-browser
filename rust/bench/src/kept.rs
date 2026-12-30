@@ -42,7 +42,10 @@ fn tour(on: [&str; 2], names: &[&str], times: usize, stay: f64) -> Result<String
         _ = write!(found, "open {own}\nwait {RESTS}\nopen {other}\nwait {RESTS}\n");
     }
     for name in names.iter().flat_map(|own| std::iter::repeat_n(own, times)) {
-        _ = write!(found, "open {own}\nwait 1\ndo {name}\nwait {stay}\nopen {other}\nwait {RESTS}\n");
+        _ = write!(
+            found,
+            "open {own}\nwait 1\ndo {name}\nwait {stay}\nopen {other}\nwait {RESTS}\n"
+        );
     }
     // Once more, so that the last level too is looked at just before the next object is asked for.
     _ = write!(found, "open {own}\nwait 1\n");
