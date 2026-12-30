@@ -7,10 +7,12 @@ use anno_crowd::motion::alone::Place as Alone;
 use anno_crowd::motion::named::Key;
 use anno_render::renderer::Spot;
 
-use crate::desk::in_hand::Plots;
+use crate::desk::in_hand::{Plot, Plots};
 use crate::desk::{CONTROL, SHIFT};
 use crate::hand::Hand;
+use crate::model::Model;
 use crate::naming::clicked::Click;
+use crate::planned::Hold;
 use crate::pulling::{Pulling, ground_at};
 use crate::slice_tool::{self};
 use crate::system::GetAsyncKeyState;
@@ -130,6 +132,30 @@ impl Scene {
         if let Some(own) = self.laying.as_mut().and_then(|own| own.grid(self.side)) {
             self.builds_on(Some(own));
         }
+        self.holds_building();
+    }
+
+    /// The building in hand stands where the mouse is, and looks as it may stand there.
+    fn holds_building(&mut self) {
+        let Some(Plot::Town(town)) = &mut self.laying else { return };
+        if town.leaves() {
+            self.hangs_up(None);
+        } else if let Some((stand, may)) = town.hand() {
+            // 0x140b33f20 of Anno 1800 makes 0 of what stands in the way; Anno 117 has no states.
+            self.moves_hand(&stand, if may { Hold::Free } else { Hold::State(0) });
+        }
+    }
+
+    fn hangs_up(&mut self, own: Option<Model>) {
+        let clock = Instant::now();
+        let is_there = own.is_some();
+        match self.takes_in_hand(own) {
+            Ok(()) if is_there => {
+                crate::journal::tells(&format!("on the mouse after {:.0?}", clock.elapsed()));
+            }
+            Ok(()) => {}
+            Err(why) => crate::journal::tells(&format!("NOT DRAWN in the hand: {why}")),
+        }
     }
 
     /// What the window wants of the tiles.
@@ -142,6 +168,9 @@ impl Scene {
                     own.goes_on(before);
                 }
                 self.laying = own.map(|own| *own);
+                if self.laying.is_none() {
+                    self.hangs_up(None);
+                }
                 self.builds_on(None); // `lays_tiles` goes on
                 if let Some(plot) = self.laying.as_ref().filter(|_| is_first) {
                     let most = self.camera.radius / plot.room();
@@ -152,6 +181,13 @@ impl Scene {
                             self.camera.takes(Event::Wheel { notches: -1.0, x, y });
                         }
                     }
+                }
+            }
+            Plots::Hand(cfg, model) => {
+                if let Some(Plot::Town(town)) = &mut self.laying
+                    && town.brings(&cfg)
+                {
+                    self.hangs_up(Some(*model));
                 }
             }
             own => {

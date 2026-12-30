@@ -16,7 +16,8 @@
 //! A pulled row lies edge to edge as the games count it (`Town::steps`). OURS: that every building
 //! can be pulled to one, and to one row only. Anno 1800 pulls only homes and what has a `PlazaSize`
 //! (0x140b2b5c0), by areas; how wide an area Anno 117 allows (+0xd4 of its tool) was not read.
-//! OURS too: the frames and their colours until the blueprint of the game is drawn here, Shift+V
+//! What hangs on the mouse is the building itself (`picture/in_hand.rs`), as soon as it was read.
+//! OURS too: the frames around what stands, and the one on the mouse until then; Shift+V
 //! for the look before, that the last building stays, and the dice.
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::f32::consts::FRAC_PI_4;
@@ -159,6 +160,8 @@ pub struct Shown {
     pub stands: Vec<Stand>,
     pub says: String,
     pub held: Option<Held>,
+    /// The file whose model the picture needs, to show it in hand. None: it has it, or needs none.
+    pub wants: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -195,6 +198,8 @@ pub struct Town {
     fresh: Option<[f64; 2]>,
     pub is_laying: bool,
     row: Option<Row>,
+    /// The file whose model hangs on the mouse in the picture.
+    hand: Option<String>,
     is_new: bool,
     is_grid_new: bool,
     said: String,
@@ -243,6 +248,7 @@ impl Town {
             fresh: None,
             is_laying: false,
             row: None,
+            hand: None,
             is_new: true,
             is_grid_new: true,
             said: String::new(),
@@ -287,6 +293,7 @@ impl Town {
         if self.which == before.which {
             self.things.clone_from(&before.things);
             self.turned.clone_from(&before.turned);
+            self.hand.clone_from(&before.hand);
             (self.held, self.look, self.turn) = (before.held, before.look, before.turn);
         }
     }
@@ -528,7 +535,8 @@ impl Town {
 
     /// The scene is another one: it has no grid yet.
     pub fn stands_anew(&mut self) {
-        self.is_grid_new = true;
+        (self.is_new, self.is_grid_new) = (true, true);
+        self.hand = None; // its model went with the scene before
     }
 
     fn map(&self, own: &Standing) -> [f64; 2] {
@@ -688,7 +696,41 @@ impl Town {
             needs: own.needs.clone(),
         });
         let stands = || self.all.iter().map(|own| own.own.clone()).collect();
-        is_new.then(|| Shown { stands: stands(), says, held })
+        let wants = || self.piece().map(|own| &own.0).filter(|own| self.hand.as_ref() != Some(own));
+        is_new.then(|| Shown { stands: stands(), says, held, wants: wants().cloned() })
+    }
+
+    /// The model of that file was read; whether it is what is in hand.
+    pub fn brings(&mut self, cfg: &str) -> bool {
+        let is_it = self.piece().is_some_and(|own| own.0 == cfg);
+        if is_it {
+            self.hand = Some(cfg.into());
+        }
+        is_it
+    }
+
+    /// Whether the model on the mouse is not what is in hand any more; it is forgotten then.
+    pub fn leaves(&mut self) -> bool {
+        let is_other = self.hand.is_some() && self.hand.as_ref() != self.piece().map(|own| &own.0);
+        if is_other {
+            self.hand = None;
+        }
+        is_other
+    }
+
+    /// Where the model on the mouse stands, and whether it may stand there. One that was just put
+    /// down stays where it is until the mouse goes on, a row where it begins. None: there is none.
+    pub fn hand(&self) -> Option<(Stand, bool)> {
+        let cfg = self.hand.clone()?;
+        let there = self.row.map(|own| own.place).or(self.fresh);
+        let is_free = |own: &Waits| matches!(own.why, None | Some(Why::Unknown(_)));
+        let (place, may) = match there {
+            Some(place) => (place, true),
+            None => self.waits.map(|own| (own.place, is_free(&own)))?,
+        };
+        let turn = f64::from(self.turn as f32 * FRAC_PI_4).to_degrees().round();
+        let ([x, z], off) = (place, self.off);
+        Some((Stand { cfg, x: off[0] - x, z: z - off[1], turn }, may))
     }
 
     /// The grid of the game around what is in hand, when it has to be laid anew. *side*: which way
@@ -736,11 +778,17 @@ impl Town {
         let mut each = self.all.iter().filter_map(of);
         let first = each.next().unwrap_or_default();
         let mut all = vec![(HOUSE, first), (LAID, each.flatten().collect())];
-        if let Some((own, waits)) = self.piece().zip(self.waiting()) {
-            let is_free = matches!(waits.why, None | Some(Why::Unknown(_)));
+        // The building itself hangs on the mouse: Anno 1800 colours it by what may be done there; of
+        // Anno 117 the red border stays, for how that game tells it is not decoded (job 173).
+        let is_free = |own: &Waits| matches!(own.why, None | Some(Why::Unknown(_)));
+        let has_hand = self.hand.is_some();
+        let waits = self.waiting().filter(|own| !has_hand || !self.is_1800() && !is_free(own));
+        if let Some((own, waits)) = self.piece().zip(waits) {
+            let is_free = is_free(&waits);
             let mut lines = raised(&border(&own.1, waits.place, self.turn));
-            // A cross in each tile: a thin line alone is hard to see on the ground.
-            for corners in own.1.tiles(&self.placement, waits.place, self.turn) {
+            // A cross in each tile, as long as its model is read: a thin line alone is hard to see.
+            let tiles = own.1.tiles(&self.placement, waits.place, self.turn);
+            for corners in tiles.into_iter().filter(|_| !has_hand) {
                 let at = |own: usize| {
                     let (own, other) = (corners[own], corners[(own + 2) % 4]);
                     let [x, z] = [0, 1].map(|axis| 0.9 * own[axis] + 0.1 * other[axis]);

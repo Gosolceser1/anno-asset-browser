@@ -3,6 +3,7 @@
 use super::{plot, town};
 use crate::ifo_lines::Colored;
 use crate::laid_grid;
+use crate::model::Model;
 
 pub enum Plot {
     Modules(Box<plot::Fields>),
@@ -21,6 +22,8 @@ pub enum Plots {
     Shown(Option<Box<Plot>>),
     Modules(plot::Order),
     Town(town::Order),
+    /// The model of that file, to hang on the mouse.
+    Hand(String, Box<Model>),
 }
 
 impl Plot {

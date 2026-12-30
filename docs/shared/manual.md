@@ -73,7 +73,9 @@ for the details, also for why one has a `?` instead. In Anno 1800 the switches a
 *Show this chain on the ground* puts the whole chain into the picture: as many of each building as the numbers say, with their
 fields and modules, one after the other in the order of the goods. The number of each building is the game's; where
 they stand is ours. It becomes the scene (see *Several objects*), so you can move, save and change it, and `Ctrl+Z` brings back the
-scene before. *Info* names what the game's files do not let us show. The longest chains take some seconds.
+scene before. The carts of the game drive between the buildings, as long as you change nothing in the scene. *Show* → *Camera* →
+*With the carts, from the first to the last* rides along with them. *Info* names what the game's files do not let us show. The
+longest chains take some seconds.
 
 ---
 
@@ -174,8 +176,9 @@ list now hangs on the mouse over the game's tiles instead of opening. A click bu
 away. `Shift`+drag builds a row, one beside the other without a gap. Held a little over another building, it goes to the
 nearest free place beside it, as in the games. `R` turns it in the steps of the game (a quarter in Anno 1800, an eighth in Anno 117; with `Shift` back),
 `V` takes its next look where the game lets the player choose one. `Esc` or *Done* ends it. What you built is the scene: save it,
-arrange it, undo each step with `Ctrl+Z`. The frame is green where the building fits and red on another building, as
-in the games. The ground here is flat, dry and empty: the bar tells where the game wants the building (on the coast, in a mine's
+arrange it, undo each step with `Ctrl+Z`. It is the building itself that
+hangs on the mouse; for the second until it is read, a frame shows its place. In Anno 1800 it turns red where another building is
+in the way, as in the game; in Anno 117 you see the game's blueprint, with a red frame where it does not fit. The ground here is flat, dry and empty: the bar tells where the game wants the building (on the coast, in a mine's
 place), and you may build it anyway.
 
 ---

@@ -350,16 +350,6 @@ pub fn with_carts(
     Ok(Whole { stands, goes, tour, said: std::iter::once(all).chain(said).collect() })
 }
 
-/// The same without what drives: its objects, and what is said about it.
-pub fn begins(
-    shelf: &Shelf,
-    chains: &Chains,
-    guid: i64,
-    added: Added,
-) -> Result<(Vec<Stand>, Vec<String>), String> {
-    with_carts(shelf, chains, guid, added).map(|own| (own.stands, own.said))
-}
-
 /// The chain with that number, for --chain.
 pub fn opened(shelf: &Shelf, guid: i64, picks: Picks) -> Result<Model, String> {
     let own = with_carts(shelf, &Chains::read(&shelf.game)?, guid, Added::default())?;

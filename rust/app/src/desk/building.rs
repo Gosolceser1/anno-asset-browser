@@ -25,6 +25,7 @@ use super::whole;
 use super::{News, State, leads};
 use crate::Told;
 use crate::journal;
+use crate::plays::Picks;
 use crate::shelf::Shelf;
 use crate::system::{KillTimer, Rect, SetTimer};
 use crate::wishes::Sees;
@@ -196,6 +197,8 @@ pub struct Building {
     stands: RefCell<Vec<Stand>>,
     held: RefCell<Option<Held>>,
     says: RefCell<String>,
+    /// The files whose models are being read for the mouse, and those that cannot be.
+    reads: Arc<Mutex<Vec<String>>>,
 }
 
 impl Building {
@@ -423,6 +426,7 @@ impl State {
         if !its.is_there.get() {
             return;
         }
+        own.wants.into_iter().for_each(|own| self.reads_hand(own));
         its.says.replace(own.says);
         its.held.replace(own.held);
         if *its.stands.borrow() != own.stands {
@@ -430,6 +434,35 @@ impl State {
             unsafe { SetTimer(self.window.get(), PAUSE, PAUSE_MS, std::ptr::null()) };
         }
         self.lay_out();
+    }
+
+    /// Read the model of that file for the mouse; until it is there the frame shows where it goes.
+    fn reads_hand(&self, cfg: String) {
+        let Some(shelf) = self.shelf() else { return };
+        let reads = self.building.reads.clone();
+        fn known(own: &Mutex<Vec<String>>) -> std::sync::MutexGuard<'_, Vec<String>> {
+            own.lock().unwrap_or_else(PoisonError::into_inner)
+        }
+        if known(&reads).contains(&cfg) {
+            return;
+        }
+        known(&reads).push(cfg.clone());
+        let tell = self.tell.clone();
+        std::thread::spawn(move || {
+            let clock = std::time::Instant::now();
+            match shelf.model(&cfg, Picks::default()) {
+                Ok(model) => {
+                    journal::notes(&format!(
+                        "for the mouse: {cfg} read in {:.0?}",
+                        clock.elapsed()
+                    ));
+                    // Before it is sent: the picture may ask for it anew right after.
+                    known(&reads).retain(|own| *own != cfg);
+                    let _ = tell.send(Told::Plots(Plots::Hand(cfg, Box::new(model))));
+                }
+                Err(why) => journal::tells(&format!("NOT DRAWN in the hand: {cfg}: {why}")),
+            }
+        });
     }
 
     /// The clicks paused, or it ends: the scene is made anew with what was built.
