@@ -10,6 +10,25 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ## Not released yet
 
+### Added
+- With its work area shown, the people of a woodcutter's or charcoal burner's hut walk out to the trees, strike at the trunk until it falls, and walk home, in both games.
+- "Build on one ground": at the click a building stands there, sinks under its weight and comes up, with dust at its foot, the game's sound and a bump by its size; a pulled row lands together. The flash at that moment is the games' own.
+- Open from outside the game > "Stand it beside the game's": a mod's building on one ground, in one light, between the four buildings of the game nearest to it; the camera rides round them once. "Compare its style with the game's" tells what will not work, what stands out and what fits, and "Copy the report" gives that text for others.
+- Open from outside the game > "A file..." also takes a mod packed as .zip, without unpacking it.
+
+### Changed
+- Anno 117, build mode: a building in your hand looks as in the game. Where it may stand it looks as it always does; where it may not, the whole building is tinted in the red of its region. The blueprint comes only when you place plans, with lines as thick as the game's.
+
+### Fixed
+- Anno 117: a blueprint at night no longer blazes white, and the lines of the build grid are much dimmer at night, as in the game.
+
+### Faster
+- In the build mode the picture goes on moving while you take up a building. It used to stand still for 140 to 340 ms; now a single picture waits about 15 ms while the building comes, and up to about 30 ms at times and when it appears.
+
+### Known problems
+- Beside a mod's building the nearest buildings of the game are chosen by a guessed kind (the card says so): a winery stands between warehouses, not farms.
+- Setting a building down: not seen in a window; the sound and the bump were not judged by ear and eye.
+
 ## v0.0.18, 2026-12-30, about 04:15
 
 ### Added
