@@ -931,7 +931,7 @@ kept under a **Conflicting leads (from Old docs)** note.
 - opcode 0x055 `OBJECT_SET_SPECIAL_COLOR` case `0x141c4926a` — [PROVEN] — src: Old docs/anno1800/archive/superseded-2026-11-27/engine/ANNO1800-RENDER-MESSAGES.md:179
 - opcode 0x056 `OBJECT_SET_RENDER_PROPERTIES` case `0x141c492f1` — [PROVEN] — src: Old docs/anno1800/archive/superseded-2026-11-27/engine/ANNO1800-RENDER-MESSAGES.md:180
 - opcode 0x057 `OBJECT_SET_RENDER_PROPERTIES_INTERPOLATED` case `0x141c49375` — [PROVEN] — src: Old docs/anno1800/archive/superseded-2026-11-27/engine/ANNO1800-RENDER-MESSAGES.md:181
-- opcode 0x058 `OBJECT_SET_PROPCONTAINER_YSCALE_INTERPOLATED` case `0x141c494a5` — [PROVEN] — src: Old docs/anno1800/archive/superseded-2026-11-27/engine/ANNO1800-RENDER-MESSAGES.md:182
+- opcode 0x058 `OBJECT_SET_PROPCONTAINER_YSCALE_INTERPOLATED` case `0x141c494a5` — [PROVEN] — src: Old docs/anno1800/archive/superseded-2026-11-27/engine/ANNO1800-RENDER-MESSAGES.md:182 — **confirmed 2026-12-29 (Job 151, animation-and-feedback.md): six payload values, calls `0x141c60170` at `0x141c495c9`; sent as game-message record type 14 by `0x140efbfd0` at `0x140efc251`.**
 - opcode 0x059 `OBJECT_START_SEQUENCE` case `0x141c495de` — [PROVEN] — src: Old docs/anno1800/archive/superseded-2026-11-27/engine/ANNO1800-RENDER-MESSAGES.md:183
 - opcode 0x05a `OBJECT_START_SEQUENCE_RELATIVE` case `0x141c49753` — [PROVEN] — src: Old docs/anno1800/archive/superseded-2026-11-27/engine/ANNO1800-RENDER-MESSAGES.md:184
 - opcode 0x05b `OBJECT_START_SEQUENCE_PAIR` case `0x141c49889` — [PROVEN] — src: Old docs/anno1800/archive/superseded-2026-11-27/engine/ANNO1800-RENDER-MESSAGES.md:185

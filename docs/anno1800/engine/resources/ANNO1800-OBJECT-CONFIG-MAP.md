@@ -300,7 +300,7 @@ Rust sources checked: `rust/files/src/cfg.rs`, `parts.rs`, `material.rs`, `gate.
 - `IgnoreRuinState` (MODEL): 627 of 18,054, in 349 files. `0x141caa610` leaves such a model as it is when its object is in state 5 (`0x141caa98a`) or has
   bit 0x20 (`0x141caaf3e`); all others get plan 0xB or 0xC there. That this is the ruin is INFERRED from the name. Our program shows no object in it, so nothing
   is seen differently; whoever builds ruins needs it.
-- `AllowYScale` (PROPCONTAINER): 69 of 7,561; counts for what grows in the field, which our program shows grown.
+- `AllowYScale` (PROPCONTAINER): 69 of 7,561; counts for what grows in the field, which our program shows grown. **WRONG, 2026-12-29 (Job 151, animation-and-feedback.md): not the farm's growth clock and not "grown in step with the farm". `AllowYScale` only lets the container accept the Y-scale byte `+0x7f` (`0x141cbeae9` reads it, `0x141cc49c0` writes it); ctor `0x141cbba20` sets `+0x7f/+0x80=0xFF` (full at spawn). A `ShrinksFieldsOnTouch` harvester unit touching the tile inserts/refreshes an entry in `AreaFeedbackManager+0xe8` (`0x140efb530` → `0x140f08ce0`), and `0x140efbfd0` decays `max(0.2, 0.98*old-0.006)` for 60 s then grows `min(1, old+0.001)` per 100 ms tick. Viewer still ignores it (shows full growth).**
 - `SpringEnabled`: 0 in all 1,429. `CollisionShapes`: in no file. `Points` of BILLBOARD: 5, all empty. Nothing to build.
 - `RestartEffects`: 1 of 12,769 (sequence 1000 of `aluminum_smelter.cfg`, which also has `DisableEffects` 1). Its reader at run time is UNKNOWN; not looked for
   further. `TrackID` only numbers the tracks, no use of it is known (UNKNOWN).

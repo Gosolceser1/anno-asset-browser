@@ -24,6 +24,7 @@
 - [Job 137 (Anno 1800, 2026-12-29, installed `Anno1800.exe` + shipped `assets.xml`/`templates.xml`/`properties.xml`/`properties-toolone.xml`/`datasets.xml`/`texts_english.xml`; subagent 137A, parent raw-verified `0x14109c520`, `0x14109c5d6`, `0x14109c63b`, `0x14108e269`, `0x14108e4d8`, `0x140d04780`, `0x14108dd86`, bytes `8b 79 58 ba 5b d0 03 00` / `f3 0f 59 40 10 f3 0f 2c c0 03 d8` / `49 83 44 24 08 f8`): placing rules of chained modules (Palace, zoo, museum, botanical garden) — PROVEN unless marked](#job-137-anno-1800-2026-12-29-installed-anno1800exe--shipped-assetsxmltemplatesxmlpropertiesxmlproperties-toolonexmldatasetsxmltexts_englishxml-subagent-137a-parent-raw-verified-0x14109c520-0x14109c5d6-0x14109c63b-0x14108e269-0x14108e4d8-0x140d04780-0x14108dd86-bytes-8b-79-58-ba-5b-d0-03-00--f3-0f-59-40-10-f3-0f-2c-c0-03-d8--49-83-44-24-08-f8-placing-rules-of-chained-modules-palace-zoo-museum-botanical-garden--proven-unless-marked)
 - [Job 139 (Anno 1800, 2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`files` + shipped `assets.xml` from `data33.rda`; own work, parent raw-verified `0x140d198e0`, `0x140d1a110`, `0x140c18180`, `0x140c16d20`, `0x140c18770`, `0x140c11c60`, bytes `0x140d19945`, `0x140d19c86`, `0x140d19e5a`, `0x140d19ec0`, `0x140d1a143`, `0x140d1a162`, `0x140d1a2ad`, `0x140c183bc`, `0x140c18460`, `0x140c187c5`, `0x140c178f3`, `0x140c17914`): which look and turn a module gets from its neighbours — PROVEN unless marked](#job-139-anno-1800-2026-12-29-installed-anno1800exe-raw-shortcodebytesaboutcallersfiles--shipped-assetsxml-from-data33rda-own-work-parent-raw-verified-0x140d198e0-0x140d1a110-0x140c18180-0x140c16d20-0x140c18770-0x140c11c60-bytes-0x140d19945-0x140d19c86-0x140d19e5a-0x140d19ec0-0x140d1a143-0x140d1a162-0x140d1a2ad-0x140c183bc-0x140c18460-0x140c187c5-0x140c178f3-0x140c17914-which-look-and-turn-a-module-gets-from-its-neighbours--proven-unless-marked)
 - [Job 140 (Anno 1800, 2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about`/`run` + shipped `assets.xml`/`harbor_main_01.ifo` from `data19.rda`; subagent 140A, parent raw-verified `0x141fbdd40`, `0x140cb1850`, `0x141fbe02b/036/080`, bytes `0x140cb199f/19bb`, `0x141fbdd40 48 8b c4 48 89 58 10 55 56 57 41 54 41 55 41 56`): how tiles are made of a BuildBlocker outline whose corner is not on the grid — PROVEN unless marked](#job-140-anno-1800-2026-12-29-installed-anno1800exe-raw-shortcodebytesaboutrun--shipped-assetsxmlharbor_main_01ifo-from-data19rda-subagent-140a-parent-raw-verified-0x141fbdd40-0x140cb1850-0x141fbe02b036080-bytes-0x140cb199f19bb-0x141fbdd40-48-8b-c4-48-89-58-10-55-56-57-41-54-41-55-41-56-how-tiles-are-made-of-a-buildblocker-outline-whose-corner-is-not-on-the-grid--proven-unless-marked)
+- [The looks of all modules (Anno 1800, 2026-12-29, shipped `assets.xml`, templates and `properties.xml`, read by `anno_files::modules`; job W31)](#the-looks-of-all-modules-anno-1800-2026-12-29-shipped-assetsxml-templates-and-propertiesxml-read-by-anno_filesmodules-job-w31)
 - [Job 144 (Anno 1800, 2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers`/`slots` + shipped `.ifo`/`assets.xml`/`properties.xml`; subagent 144A, parent raw-verified `0x141fad710` head, bytes `0x141fad860`, `0x141fad874`, `0x141fae12a`, `0x1410fe32a`, `0x1410fdae0`, `0x1410fdae9`): where a cart's way ends at the building it delivers to — PROVEN unless marked](#job-144-anno-1800-2026-12-29-installed-anno1800exe-raw-shortcodebytesaboutrefscallersslots--shipped-ifoassetsxmlpropertiesxml-subagent-144a-parent-raw-verified-0x141fad710-head-bytes-0x141fad860-0x141fad874-0x141fae12a-0x1410fe32a-0x1410fdae0-0x1410fdae9-where-a-carts-way-ends-at-the-building-it-delivers-to--proven-unless-marked)
 <!-- contents: end -->
 
@@ -723,9 +724,9 @@ confirmed 2026-12-28 by `checks`, read again in today's exe:
   - **Person count formula:** `r = 0x140c39c00(record, unitClassIndex)`; `factor = max(clamp(productivity,1,2), min(2, builtFields/base)) * min(1, productivity)`; `amount = (mask & 6) ? i[r+0xC] Amount_FertilizerOrHarvester : (mask & 1) ? i[r+8] Amount_RegularTractor : i[r+4] Amount_Default`; `count = round(amount * factor)` (`0x140beee17..7c`).
   - **Why 144 of 216:** Cotton cap = `144 + 72 (bit0) + 0 (bit1) + 0 (bit2) = 216`. At builtFields 144, `v4 = 0` → `total = round(1 * min(1,prod)) = 1` when productivity ≥ 1; active types bits 0 and 2 → round-robin gives 1 Tractor, 0 Fertilizer. At builtFields ≥ 180 ratio ≥ 0.5 → `(0.5*1 + 0.5*2) = 1.5` → round 2 → 1 Tractor + 1 Fertilizer; at 216, `v4=1` → total 2 → 1 each. Only barn active (no silo) → all to Tractor (1 at 144, 2 high). Barn/silo not working → mask bits 0 → target 0.
 - **Spawner tick `0x140bef4e0`** (table slot `0x14510fc70`): picks buildings with spawn slots below target; for motorized slots (`b[slot+0x29]!=0`) requires `now − buildingEntry+0x48 >= 10000 ms` (`0x140bef72f 48 3D 10 27 00 00 cmp rax,2710h`) since last spawn; resolves UnitClass via `0x140ee4160`/`0x140eff800`, spawns feedback unit via `0x141888b90`.
-- **Where the tractor drives:** `FarmWorkerMotorized` behaviour + `SpecialPathPlannerLayer FarmFields_Vehicle` (unit classes 269966/25312); `ShrinksFieldsOnTouch`, `DrivesRegularPattern`, `DrivesRectengularInGrid` are stored in the vehicle record (+0x10/+0x11/+0x12) but their path consumers were not traced (UNKNOWN); `ShrinksFieldsOnTouch` absent on Cotton's 269966 (present on Harvester entries of other farms e.g. Caoutchouc 1010333 using 269967).
+- **Where the tractor drives:** `FarmWorkerMotorized` behaviour + `SpecialPathPlannerLayer FarmFields_Vehicle` (unit classes 269966/25312); `ShrinksFieldsOnTouch`, `DrivesRegularPattern`, `DrivesRectengularInGrid` are stored in the vehicle record (+0x10/+0x11/+0x12) but their path consumers were not traced (UNKNOWN; **marked 2026-12-29, Job 151:** the `ShrinksFieldsOnTouch` consumer is PROVEN — `0x14186a060` sets behaviour `+0x6c` bit 1 from record byte `+0x0e`, `0x14186a2f0` every ≥300 ms calls `0x140efb530` → `0x140f08ce0` inserts in `AreaFeedbackManager+0xe8`, `0x140efbfd0` drives the `AllowYScale` byte and opcode 0x58; see animation-and-feedback.md Job 151; `DrivesRegularPattern`/`DrivesRectengularInGrid` and the field-tile path planner remain UNKNOWN**); `ShrinksFieldsOnTouch` absent on Cotton's 269966 (present on Harvester entries of other farms e.g. Caoutchouc 1010333 using 269967).
 - **Viewer:** draw barn/silo as one AdditionalModule + one FertilizerModule slot (ModuleBuildRadius 0 → no ModuleOwner radius check); max fields with working barn = `MainLimit + trunc(50*MainLimit/100)` = 216; tractor/fertilizer unit counts from spawner records + formulas above; motorized spawn interval ≥ 10 s. *Finds it again:* `0x14108cb1a`/`0x14108cc16` (slot match), `0x14108e478` (`+0x70` compare), `0x140ee664c`/`0x140ee676b` (bonus), `0x140beed5a`/`0x140bef72f` (counts/10 s), `0x1420128a6` (property 390), strings `TractorUnlock`/`SiloUnlock`/`FarmFieldConfig`/`VehicleSpawners`.
-- **Left over / UNKNOWN:** semantic names of Factory7/BuffFactory fields `+0x200` and `+0x13C` (gate/factor); VehicleType enum order (0 Tractor / 1 Harvester / 2 Fertilizer) inferred from dataset order/defaults; consumers of `ShrinksFieldsOnTouch`/`DrivesRegularPattern`/`DrivesRectengularInGrid` and the field-tile path planner; oriented-rect interior formula of `0x141faa980`; UI snapping beyond ModuleOwner for Cotton (no ModuleOwner-level constraint active).
+- **Left over / UNKNOWN:** semantic names of Factory7/BuffFactory fields `+0x200` and `+0x13C` (gate/factor); VehicleType enum order (0 Tractor / 1 Harvester / 2 Fertilizer) inferred from dataset order/defaults; consumers of `ShrinksFieldsOnTouch`/`DrivesRegularPattern`/`DrivesRectengularInGrid` and the field-tile path planner (**marked 2026-12-29, Job 151: `ShrinksFieldsOnTouch` consumer PROVEN — see animation-and-feedback.md Job 151; the other two and the path planner remain UNKNOWN**); oriented-rect interior formula of `0x141faa980`; UI snapping beyond ModuleOwner for Cotton (no ModuleOwner-level constraint active).
 
 ### Job 104 (c) `ModuleBuildRadius` in Anno 1800: unit and points measured (2026-12-28, raw `code`/`bytes` verified) — **confirmed 2026-12-29 (job 123): radius predicate `0x14108f3b0` inside>=outside, `0x140b36080` returns 1 when +0x80==0 && +0x84==0, `0x14108e400` GUID/count/limit formula and Cotton 216; radius skipped in `0x140b2d460`/`0x140b31da0` when R=0; web lead "fields must touch" WRONG for 1800 player placement (no Main-module adjacency test); see Job 123 below.**
 
@@ -1388,6 +1389,8 @@ Not read again: the touch chain `0x14108dcc0` and the refusals (both were read f
 
 ## Job 139 (Anno 1800, 2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`files` + shipped `assets.xml` from `data33.rda`; own work, parent raw-verified `0x140d198e0`, `0x140d1a110`, `0x140c18180`, `0x140c16d20`, `0x140c18770`, `0x140c11c60`, bytes `0x140d19945`, `0x140d19c86`, `0x140d19e5a`, `0x140d19ec0`, `0x140d1a143`, `0x140d1a162`, `0x140d1a2ad`, `0x140c183bc`, `0x140c18460`, `0x140c187c5`, `0x140c178f3`, `0x140c17914`): which look and turn a module gets from its neighbours — PROVEN unless marked
 
+**Read again by `window`, confirmed 2026-12-29:** the order of the sides (0x140d199da: middles of +X, +Z, -X, -Z of the tile box) and the turning of them for `KeepRotationInBlock` (0x140d19cc3); `desk/plot.rs` (`Site::sides`) and `files/src/joined_1800.rs` do the same, so that pathways and piers join.
+
 **Read again by `checks` in today's `Anno1800.exe`: confirmed 2026-12-29.** Whole: `0x140d1a110`, `0x140d198e0`, `0x140c18770`,
 `0x140c1d040`; the call at `0x140c17914`; the end of `0x140c11c60`; the tags of `0x14207a180` and `0x142079e40`. In short, for who builds it:
 
@@ -1578,6 +1581,82 @@ Inputs: `shape` (`info+0x90`), `P=(obj[+0x40],obj[+0x48])`, `D=obj[+0x4c]` (radi
 - Actual `Position`/`Direction` stamp parity of the Docklands main wharf in island placement was not traced; the 42-tile formula uses aligned placement `P=(k+0.5,m)` per outline parity. For any other `P`/`Direction` the general formulas above (floor/ceil rotated full box, or cell-centre bitmask + integer steps) are the engine rule; an arbitrary misaligned `P` can make the full-box path differ from centre sampling by an edge tile.
 - Multi-polygon `BuildBlocker` (multiple blocker records in one tag / multiple polygons) union + `all_cells` AND semantics are read from `0x141fbdd40` (`0x141fbe02b` OR bits, `0x141fbe036` AND all-cells) but not exercised on a shipped multi-polygon file here.
 - The malformed `<3`-point fallback (`0x141fbdb60`, square `(0,0)-(1,1)`) and empty/no-valid-polygon fallback (`0x140ef9dd0`, zero-size shape) were not hit by shipped Docklands data; described from code. Other callers of `0x141fbdd40`/`0x140cb1850` with non-1 scale or other shapes (e.g. `0x140d01b40`) were not traced beyond the `.ifo` BuildBlocker path.
+
+
+
+
+## The looks of all modules (Anno 1800, 2026-12-29, shipped `assets.xml`, templates and `properties.xml`, read by `anno_files::modules`; job W31)
+
+A farm, palace, zoo or harbour builds 240 modules. **55 have more than one look, 185 have one.** Of the 55, 54 may be changed by
+the player with the key (`AllowChangeVariation`); the Cyanide Pool may not. By the rule that picks the look when it is laid:
+
+- **by its tile / any: 43.** Laid many in one go (`PlazaSize` above 0), each gets the look of its tile: hash(x + (z << 16) + number)
+  % looks (0x140b339aa; whole formula and what finds it again: `rust/files/src/field_looks.rs`). One click takes any of them
+  (0x140b29e4d). All crop fields and animal pens are here, also the Pig Sty.
+- **any: 4.** Not laid in one go: each click takes any look.
+- **by its neighbours: 7.** Docklands and the pathway of the Hacienda (0x140d198e0, `rust/files/src/joined_1800.rs`).
+- **its start look: 1** (`BuildModeStartVariation`).
+
+What the game ships already laid says its looks itself (`Variation` in the stamps and maps): these we take as they stand. The game
+ships **no** arrangement of the Pig Farm, so there its pens stand only where the user lays them (`desk/plot.rs`).
+
+| Asset | Name | Looks (shipped) | Player may change it | Start look | Turns | Which look it gets |
+|---|---|---|---|---|---|---|
+| 6086 | Hacienda residence module tier03 | 2 | yes | - | - | any |
+| 24792 | Hacienda residence module tier01 | 3 | yes | - | any quarter | any |
+| 24793 | Hacienda residence module tier02 | 3 | yes | - | - | any |
+| 24845 | Cyanide Pool Module | 3 | no | - | - | any |
+| 25224 | Pathway module | 5 | yes | - | any quarter | by its neighbours |
+| 131777 | Dockland_Module_RepairCrane | 4 | yes | 0 | - | by its neighbours |
+| 131778 | Dockland_Module_SpeedUp | 4 | yes | 0 | - | by its neighbours |
+| 601460 | Dockland_Module_Pier | 4 | yes | 0 | - | by its neighbours |
+| 601461 | Dockland_Module_Item | 4 | yes | 0 | - | by its neighbours |
+| 601462 | Dockland_Module_Export | 4 | yes | 0 | - | by its neighbours |
+| 601463 | Dockland_Module_Storage | 4 | yes | 0 | - | by its neighbours |
+| 5464 | DLC12 agriculture_colony01_13_field (Herbs) | 7 | yes | - | half round | by its tile / any |
+| 5815 | DLC12 agriculture_colony01_14_field (Orchids) | 6 | yes | - | half round | by its tile / any |
+| 8026 | DLC12 industrialized_pasture_03 (Nandu) | 5 | yes | - | any quarter | by its tile / any |
+| 24770 | Courtyard module | 2 | yes | - | any quarter | by its tile / any |
+| 25890 | agriculture_colony01_12_field (Spice) | 5 | yes | - | half round | by its tile / any |
+| 100656 | agriculture_11_field (Pepper Field) | 7 | yes | - | half round | by its tile / any |
+| 100657 | agriculture_10_field (Vines) | 7 | yes | - | half round | by its tile / any |
+| 101253 | agriculture_colony01_07_field (Coffee Field) | 6 | yes | - | half round | by its tile / any |
+| 101280 | agriculture_colony01_08_field (Banana Field) | 6 | yes | - | half round | by its tile / any |
+| 101281 | agriculture_colony01_09_field (Cattle Pasture) | 4 (2) | yes | - | half round | by its tile / any |
+| 101282 | agriculture_colony01_10_field (Corn Field) | 11 | yes | - | half round | by its tile / any |
+| 101283 | agriculture_colony01_11_field (Alpaca Pasture) | 5 | yes | - | any quarter | by its tile / any |
+| 112677 | agriculture_arctic_05_field (Goose Field) | 3 | yes | - | half round | by its tile / any |
+| 112683 | agriculture_arctic_06_field (Husky Field) | 3 | yes | - | half round | by its tile / any |
+| 114293 | blue flower field - gentian | 4 | yes | - | half round | by its tile / any |
+| 114294 | orange flower field - plumeria aussi orange | 4 | yes | - | half round | by its tile / any |
+| 114295 | purple blue flower field - iris | 4 | yes | - | half round | by its tile / any |
+| 114296 | red white flower field - red white petunia | 4 | yes | - | half round | by its tile / any |
+| 114297 | yellow flower field - miracle daisy | 4 | yes | - | half round | by its tile / any |
+| 114298 | white flower field - blue heart lily | 4 | yes | - | half round | by its tile / any |
+| 114299 | light pink flower field - roses | 4 | yes | - | half round | by its tile / any |
+| 114300 | pink flower field - hibiscus | 4 | yes | - | half round | by its tile / any |
+| 114303 | sculpted trees | 6 | yes | - | half round | by its tile / any |
+| 114488 | agriculture_colony02_02_field (Hibiscus Field) | 3 | yes | - | half round | by its tile / any |
+| 114490 | agriculture_colony02_03_field (Linen Field) | 3 | yes | - | half round | by its tile / any |
+| 114492 | agriculture_colony02_05_field (Teff Grass Field) | 8 | yes | - | half round | by its tile / any |
+| 114494 | agriculture_colony02_07_field (Indigo Field) | 6 | yes | - | half round | by its tile / any |
+| 114495 | agriculture_colony02_08_field (Spices Field) | 5 | yes | - | half round | by its tile / any |
+| 114496 | agriculture_colony02_09_field (Honeycomb Field) | 7 | yes | - | half round | by its tile / any |
+| 114498 | animal_colony02_02_module (Goat Module) | 4 | yes | - | half round | by its tile / any |
+| 114499 | animal_colony02_01_module (Watusi Module) | 4 | yes | - | half round | by its tile / any |
+| 249950 | Palace_Module_01 (straight) | 4 | yes | - | - | by its tile / any; then the next of 6 pieces |
+| 1010270 | agriculture_01_field (Grain Field) | 10 | yes | - | any quarter | by its tile / any |
+| 1010271 | agriculture_02_field (Pasture) | 3 | yes | - | half round | by its tile / any |
+| 1010272 | agriculture_03_field (Hop Field) | 10 | yes | - | half round | by its tile / any |
+| 1010273 | agriculture_04_field (Potato Field) | 10 | yes | - | half round | by its tile / any |
+| 1010275 | agriculture_06_field (Sheepfold) | 5 | yes | - | any quarter | by its tile / any |
+| 1010277 | agriculture_08_field (Pig Sty) | 5 | yes | - | half round | by its tile / any |
+| 1010334 | agriculture_colony01_01_field (Sugar Cane Field) | 18 | yes | - | half round | by its tile / any |
+| 1010335 | agriculture_colony01_02_field (Tobacco Field) | 6 | yes | - | half round | by its tile / any |
+| 1010336 | agriculture_colony01_03_field (Cotton Field) | 7 | yes | - | half round | by its tile / any |
+| 1010337 | agriculture_colony01_04_field (Cocoa Field) | 10 | yes | - | half round | by its tile / any |
+| 1010338 | agriculture_colony01_05_field (Caoutchouc Field) | 5 | yes | - | any quarter | by its tile / any |
+| 113376 | culture_02_module_01_scepter | 2 | yes | 0 | - | its start look |
 
 
 

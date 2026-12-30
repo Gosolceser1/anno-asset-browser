@@ -540,7 +540,7 @@ table slot `0x1451ede48`, getter `0x1402b0f00` returns 4):
 | `Name` | `+0x48` string | `0x141cbeaa7` |
 | `VariationEnabled` | **`+0x68` bool** | `0x140077d90` at `0x141cbeabd` (default false) |
 | `VariationProbability` | **`+0x6c` int** | `0x1400903e0` at `0x141cbead3`; shipped default 100 (old doc) |
-| `AllowYScale` | `+0x70` bool | `0x141cbeae9` |
+| `AllowYScale` | `+0x70` bool (confirmed 2026-12-29, Job 151: runtime chain ctor `0x141cbba20` sets `+0x7f/+0x80=0xFF`, `0x141cc49c0` writes `+0x7f` at `0x141cc4a41`, `0x141cbcc50` copies to `+0x80` at `0x141cbd1f5`, `0x141cbbcf0` scales Y at `0x141cbbe64`) | `0x141cbeae9` |
 | `AdaptTerrainHeight` | `+0x90` bool | `0x141cbeb02` |
 | `Props` | vector `+0x78..+0x80` of 8-byte pointers | `0x141c98090` at `0x141cbeb18` |
 

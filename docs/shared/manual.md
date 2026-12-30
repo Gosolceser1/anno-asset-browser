@@ -128,8 +128,14 @@ fields, wings or enclosures.
 
 In Anno 1800 most pieces have several looks. *Look 1 of 4 (V)* in the bar or the key `V` takes the next one, `Shift+V` the one
 before; past the last look of a palace wing comes the next kind of wing. Fields that you lay in one go with `Shift` get their
-look and turn from their tile, as in the game. A piece of Anno 117 has the first look that the game ships. Most crop farms of Anno 117
-cannot be laid out yet, because the game draws the border of their fields freely.
+look and turn from their tile, as in the game. The piers and modules of the Docklands and the pathways of the Hacienda join what
+lies beside them: they become a corner, a crossing or an end by themselves.
+
+A farm that you laid with v0.0.17 or older has the same look for every piece. When you open it again its fields and pens get
+different looks by themselves; places and turns stay as you laid them.
+
+In Anno 117 a pasture gets another look with each click, and by its tile when you lay many with `Shift`. Most crop farms of Anno
+117 cannot be laid out yet, because the game draws the border of their fields freely.
 
 **Set the time of day.** *Light* → *Time of day* or *Light settings…*: type a time such as `13:05` or pull the slider, and
 sun, sky and lamps are those of the game at that hour. A double-click on the slider goes back to the game's day.
