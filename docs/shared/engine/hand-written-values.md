@@ -120,6 +120,8 @@ name) and gone through by name and value:
 
 Ours on purpose:
 
+- `rust/files/src/land.rs` `FLAT` 64, `PATIENCE` 12 and `rust/app/src/land.rs` `FINEST` 128, `WIDEST` 4096, `EDGE` 0.5, `STEPS` (the ground under a work area, 2026-12-29): how flat a piece of an
+  island has to be, how many islands are looked at, how finely it is painted and how it ends. No file says them; all numbers of the painting are read (`land_rules.rs`).
 - **rust/effects, all 657**: the looks of the shows and of the film camera. The crate does not know which game it is.
 - **rust/crowd, rust/cloth and the shows' files of rust/app** (gone through 2026-12-28 by `shows`, every constant and every number inside a formula):
   - `rust/crowd`: all of them are ours. What it does no game does: taking an object apart, its names and lines, the hologram, lamps that swing in a

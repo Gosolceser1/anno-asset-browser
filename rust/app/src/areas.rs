@@ -153,7 +153,17 @@ pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
             Default::default()
         }
     };
-    let mut model = shelf.model_with(cfg, picks, mounts, &lives)?;
+    let (gives, land) = std::sync::mpsc::channel();
+    let under = &tiles;
+    let paints = move || match shelf.land(cfg, under) {
+        Ok(own) => drop(gives.send(own)),
+        Err(why) => tells(&format!("NOT FOUND, no ground: {why}")),
+    };
+    let mut model = std::thread::scope(|scope| {
+        // It ends its sender with it, so that nobody waits for what was not found.
+        scope.spawn(paints);
+        shelf.model_with(cfg, picks, mounts, &lives, Some(land))
+    })?;
     let mirrored = is_mirrored(game.which);
     let seen = |own: &Tile| {
         let ([x, z], [right, up, left, down]) = (own.middle, own.quarters);
