@@ -72,10 +72,10 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 - [ ] D14 (2026-12-29): your rows of `docs/shared/engine/hand-written-values.md`.
 - [ ] Assemble shows draw the model up to 22 times a picture ("Lifted off": 4), which doubles the sun shadow's time (shows' count, checks' measurement on heavy_06): mend in `renderer.rs` without a change of looks.
 - [x] D13 (drawn fields of Anno 117, fences and walls, 21 farms and pastures), shaders built ahead mended, Assemble shows draw only what shows. **Merged 2a0ccdc, 2026-12-29.**
-- [>] D16 (2026-12-29; user: "lumberjack hut and other assets doesnt have real gameplay feedbacks"): trees fall and grow in both games (jobs 100, 121, 135 with checks' marks); with D15 and the slantwise rows of Anno 117 (692b8f1). Committed 70b3e66, 3d98f9d; not handed in.
-- [ ] D18 (2026-12-29; user: "can we get some kind of a real game terrain for the lumberjack"; "terrain only for the radius ... same style like the building"): the game's ground of the region inside a building's work radius, edged like a building's own ground plate. The list first (ANNO1800-TERRAIN-MAP.md, the 117 islands doc), then a flat patch read from a shipped island; a cut of a real island is a later job.
+- [x] D16 (2026-12-29; user: "lumberjack hut and other assets doesnt have real gameplay feedbacks"): trees fall and grow in both games (jobs 100, 121, 135 with checks' marks); with D15 and the slantwise rows of Anno 117 (692b8f1). **Merged f95de47, 2026-12-29 (db2eeb5).**
+- [>] D18 (2026-12-29; user: "can we get some kind of a real game terrain for the lumberjack"; "terrain only for the radius ... same style like the building"): the game's ground of the region inside a building's work radius, edged like a building's own ground plate. The list first (ANNO1800-TERRAIN-MAP.md, the 117 islands doc), then a flat patch read from a shipped island; a cut of a real island is a later job.
 - [ ] D17 (2026-12-29): diagnostic views for the style check (texel density, brightness outside the game's band, at night beside a game building); numbers from files' F53.
-- [ ] The first hologram's stutter.
+- [x] The first hologram's stutter: gone with 2a0ccdc, no code needed (54642b6).
 
 
 ## shows
