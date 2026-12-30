@@ -176,7 +176,9 @@ list now hangs on the mouse over the game's tiles instead of opening. A click bu
 away. What you build gives way under its own weight for a moment, raises dust and is heard, as in the games.
 `Shift`+drag builds a row, one beside the other without a gap; it stands when you let go of the mouse. Held a little over another building, it goes to the
 nearest free place beside it, as in the games. `R` turns it in the steps of the game (a quarter in Anno 1800, an eighth in Anno 117; with `Shift` back),
-`V` takes its next look where the game lets the player choose one. `Esc` or *Done* ends it. What you built is the scene: save it,
+`V` takes its next look where the game lets the player choose one. `C` over a building that stands there puts another one like it into your hand,
+turned the same way and with the same look; `M` moves that one: the next click puts it down, and right-click, `Esc` or *Leave it* leaves it where it was.
+`Esc` or *Done* ends building. What you built is the scene: save it,
 arrange it, undo each step with `Ctrl+Z`. It is the building itself that
 hangs on the mouse; for the second until it is read, a frame shows its place. In Anno 1800 it turns red where another building is
 in the way, as in the game; in Anno 117 you see the game's blueprint, with a red frame where it does not fit. The ground here is flat, dry and empty: the bar tells where the game wants the building (on the coast, in a mine's

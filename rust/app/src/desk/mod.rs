@@ -1245,9 +1245,18 @@ impl Desk {
             _ if key == usize::from(b'N') && state.has_view() => state.does(Does::Parts),
             _ if key == usize::from(b'I') => state.does(Does::Info),
             _ if key == usize::from(b'E') => state.does(Does::Exploded),
+            _ if key == usize::from(b'C') && state.building.is_on() => {
+                state.does(Does::Building(building::Act::Copies));
+            }
+            _ if key == usize::from(b'M') && state.building.is_on() => {
+                state.does(Does::Building(building::Act::Moves));
+            }
             _ if key == usize::from(b'C') => state.does(Does::Slicing),
             ESCAPE if state.now.get().is_exploded => {
                 let _ = state.tell.send(Told::Opens(Opens::Back));
+            }
+            ESCAPE if !writes && field.is_none() && state.is_moving() => {
+                state.does(Does::Building(building::Act::Drops));
             }
             ESCAPE if !writes && field.is_none() && state.building.is_on() => {
                 state.does(Does::Building(building::Act::Done));
