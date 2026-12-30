@@ -2,7 +2,7 @@
 //! time. What else it does stands by itself in `picture/`, one file for each thing.
 
 mod asked;
-mod bound;
+pub(crate) mod bound;
 mod draws;
 mod feels;
 mod hole;

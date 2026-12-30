@@ -7,6 +7,7 @@
 //! and splinters lie about its ruins. Which files and how many of each is the viewer's choice.
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Arc;
 
 use anno_effects::chips::Kind;
 use anno_effects::shards;
@@ -114,11 +115,12 @@ pub struct Rubble {
     /// Each with the number of its kind.
     pub blocks: Vec<(usize, Block)>,
     pub looks: Vec<Material>,
-    pub pictures: HashMap<String, Vec<u8>>,
+    /// Shared: each scene has the rubble for itself, and these are most of it.
+    pub pictures: HashMap<String, Arc<Vec<u8>>>,
     pub kinds: Vec<Kind>,
     pub offs: Vec<Off>,
     /// The pictures of a crack and of a dent.
-    pub scars: [Option<Vec<u8>>; 2],
+    pub scars: [Option<Arc<Vec<u8>>>; 2],
 }
 
 impl Rubble {
@@ -128,7 +130,7 @@ impl Rubble {
         let mut reads = Reads::new(&game)?;
         let scars = if game.which == Which::Anno1800 { SCARS_1800 } else { SCARS_117 };
         let scars = scars.map(|cfg| {
-            let found = picture(cfg?, &game);
+            let found = picture(cfg?, &game).map(Arc::new);
             found.map_err(|why| crate::window::say(&format!("NOT FOUND, a mark: {why}"))).ok()
         });
         let mut own = Self { scars, ..Self::default() };
@@ -242,7 +244,8 @@ impl Rubble {
             self.offs.push(source.off);
         }
         self.looks.extend(figure.looks);
-        self.pictures.extend(figure.pictures);
+        let pictures = figure.pictures.into_iter().map(|(name, own)| (name, Arc::new(own)));
+        self.pictures.extend(pictures);
     }
 }
 

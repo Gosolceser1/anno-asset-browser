@@ -3,10 +3,51 @@
 //! same picture would take the places of the first, and that one would have the shadow and the
 //! lamps of the second. So each step of the second begins with its own and ends with the first's.
 
+use std::time::Duration;
+
 use anno_render::usual;
 
 use crate::card::{address, functions};
 use crate::system::Pointer;
+use crate::turns::Making;
+
+/// OURS: so much of each picture's time goes into what comes to the card while others are drawn.
+/// At 160 pictures a second one has 6.2 ms.
+pub(crate) const TURN: Duration = Duration::from_millis(2);
+
+/// Something that comes to the card a little with every picture.
+pub(crate) struct Makes<T> {
+    work: Making<T>,
+    card: Card,
+    /// What it had bound when it stopped.
+    bound: Bound,
+    middle: Middle,
+}
+
+impl<T: 'static> Makes<T> {
+    /// An error: something else is on its way.
+    pub fn new(does: impl FnOnce() -> Result<T, String> + 'static) -> Result<Self, String> {
+        let card = Card::new()?;
+        let (bound, middle) = (card.now(), card.middle());
+        Ok(Self { work: Making::begins(does)?, card, bound, middle })
+    }
+
+    /// One turn, or all that is left; the scene has its own bound to the card again afterwards.
+    pub fn goes(&mut self, lasts: Option<Duration>) -> Option<Result<T, String>> {
+        // The first says what is active, before the second goes through the units.
+        let middle = self.card.middle();
+        let before = self.card.change(&self.bound);
+        self.card.goes_on(&self.middle);
+        let done = match lasts {
+            Some(own) => self.work.goes(own),
+            None => Some(self.work.ends()),
+        };
+        self.middle = self.card.middle();
+        self.bound = self.card.change(&before);
+        self.card.goes_on(&middle);
+        done
+    }
+}
 
 const UNIFORM_BUFFER: u32 = 0x8A11;
 const UNIFORM_BUFFER_BINDING: u32 = 0x8A28;

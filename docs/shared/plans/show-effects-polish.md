@@ -1490,6 +1490,18 @@ large one looks slow. `effects/src/razed.rs` has the motion and its numbers, `ap
 - **NOT there:** its water, pools and holes in the ground stay until the new scene comes; the one sound that Anno 1800
   plays for several at once (0x14027f0f6, not read again).
 
+### The rubble comes to the card in pieces (S30, 2026-12-30)
+
+The rubble that all breaking uses came to the card once for each opened scene, in one picture that one saw as a stutter. It is now a work in
+turns of 2 ms (`turns.rs`, as the building in the hand of S25; `picture/bound.rs`, `Makes`), with places to stop between two programs, around
+its mesh, and its first drawings each in a picture of their own (`debris.rs`). Its pictures are shared by all scenes and not copied for each.
+
+- **Measured** in 4K (`--check --times 5`, a residence of each game; the longest picture while it comes, without the scene's own first one):
+  Anno 1800 41 to 49 ms before, 12 to 16 after; Anno 117 45 to 53 before, 13 to 15 after. Two runs each beside no other job; one of each game
+  was thrown out (hundreds of ms in all pictures, also before the rubble began).
+- **One work at a time:** when a building is taken in the hand while the rubble still comes, the rubble gives back what it has and begins
+  again afterwards (`steps_aside`).
+
 ## Who works on the fields of a farm (S21, 2026-12-29)
 
 What one sees when a farm is shown with its modules (the window's switch, `desk/farms.rs`, and `--fields`): people walk and work on the fields of a farm, in both games.
