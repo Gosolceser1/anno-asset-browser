@@ -2,7 +2,8 @@
 // The build grid of a game: gsBuildGrid of its misc.fx, a corner at a time. What the game works out for a whole tile
 // (`build_grid.rs`) comes with the corner.
 layout(location = 0) in vec4 a_ends;      // x and z where this corner stands, and where the other end of its line does
-layout(location = 1) in vec3 a_how;       // 0: a tile, 1: a line, 2: the edge; to which side; 1: the end, not the start
+layout(location = 1) in vec4 a_how;       // 0: a tile, 1: a line, 2: the edge; to which side; 1: the end, not the start;
+                                          // the viewer's: how much is there, none under the ground of a region
 uniform mat4 u_proj;
 uniform mat4 u_view;
 uniform float u_level;                    // the height of the ground
@@ -11,6 +12,7 @@ uniform vec2 u_thick;                     // cBuildGridLineThickness, cBuildGrid
 uniform vec4 u_colors[3];
 flat out vec4 v_color;
 out vec2 v_from_middle;
+out float v_bare;
 
 vec4 seen(vec2 at) { return u_proj * u_view * vec4(at.x, u_level, at.y, 1.0); }
 
@@ -26,5 +28,6 @@ void main() {
     }
     gl_Position = own;
     v_color = u_colors[kind];
+    v_bare = a_how.w;
     v_from_middle = a_ends.xy - u_middle;
 }

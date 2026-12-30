@@ -90,6 +90,7 @@ pub mod lamp_light_117;
 pub mod lamp_light_1800;
 pub mod lamp_shadow_117;
 pub mod land;
+mod land_place;
 pub mod land_rules;
 pub mod language;
 pub mod language_117;
