@@ -13,8 +13,11 @@
 //! of them (Anno 1800). Normal = unit(-b, 1); Anno 1800 mixes that with the normal n of the materials: unit(-b' + n.xy,
 //! b'z n.z), b' being unit(b, 1).
 //!
-//! The viewer's own: the edge. There the ground ends as one material ends on another, by the same formula: c falls from
-//! 1 to 0 over the last half of a tile, so that a tree on the outermost tile still stands on it.
+//! The viewer's own: the edge, as in neither game the ground of an island ends. It is to look as that of a building's own
+//! plate (user, 2026-12-29), and that ends in two ways at once: soft, as `FadeDecalBorder` and the painted alpha of
+//! the plates do, and torn by the picture of the ground, as one material ends on another. So c falls from 1 to 0 across the
+//! border of the tiles, along a line that is rounded where the tiles make steps, by SmoothStep; the alpha is half of
+//! that and half of a(d, s, c) as above. A tree on the outermost tile still stands on ground.
 //! Left out, by name: BlendTerrainGrit and the cliffs, that lie on slopes; parallax, the shadow of the ground on
 //! itself and its normal pages, which are flat here; vegetation, slush and arctic ice, whose numbers come from the
 //! session; and the decals and props of the island.
@@ -33,8 +36,13 @@ use anno_render::unpacked::{Pixels, as_file};
 const FINEST: usize = 128;
 /// No picture of it is wider.
 const WIDEST: usize = 4096;
-/// Over so many metres it ends.
+/// So many metres past the tiles nothing is left of it.
+const BEYOND: f64 = 1.5;
+/// The line along which it ends is the mean of the tiles over so many metres, taken `ROUNDS` times; so steps vanish.
 const EDGE: f64 = 0.5;
+const ROUNDS: usize = 3;
+/// It ends between these two of such means: one half is the border of the tiles.
+const ENDS: [f32; 2] = [0.03, 0.6];
 /// Steps of the tables between stored colours and light, and how far the first one goes: a tint is up to twice what is
 /// stored and more.
 const LIGHTS: usize = 4096;
@@ -64,7 +72,7 @@ struct Own<'a> {
     pictures: [Option<Pixels>; 4],
 }
 
-/// How far a place is inside the area: 0 at its edge and outside, 1 from `EDGE` on.
+/// How much of the ground is left at a place: 1 well inside the area, 0 from `BEYOND` its tiles on.
 struct Inside {
     start: [f64; 2],
     side: usize,
@@ -93,7 +101,6 @@ impl Inside {
                 }
             }
         }
-        // The mean around a place is a half at a straight edge, and 1 where all is inside.
         let half = (EDGE * STEPS as f64) as i64;
         let along = |from: &[f32], step: usize| -> Vec<f32> {
             let mean = |at: usize| {
@@ -104,8 +111,12 @@ impl Inside {
             };
             (0..from.len()).map(mean).collect()
         };
-        let means = along(&along(&is_in, 1), side);
-        let shares = means.iter().zip(&is_in).map(|(mean, is_in)| is_in * (2.0 * mean - 1.0).max(0.0)).collect();
+        let means = (0..ROUNDS).fold(is_in, |own, _| along(&along(&own, 1), side));
+        let soft = |mean: &f32| {
+            let own = ((mean - ENDS[0]) / (ENDS[1] - ENDS[0])).clamp(0.0, 1.0);
+            own * own * (3.0 - 2.0 * own)
+        };
+        let shares = means.iter().map(soft).collect();
         Self { start, side, shares }
     }
 
@@ -205,9 +216,9 @@ impl<'a> Baker<'a> {
         let mut own = Painted { color: [base; 3], ends: [1.0, 1.0], ..Painted::default() };
         let mix = |from: &mut f64, to: f64, share: f64| *from += (to - *from) * share;
         let there = self.land.may_be(place);
+        let weights = self.rules.weights(self.land.away(place));
         for Own { paint, pictures } in self.all.iter().filter(|own| there >> own.paint.number & 1 == 1) {
-            let (away, shares) = self.land.around(paint.number, place);
-            let coverage = self.rules.coverage(away, shares);
+            let coverage = self.rules.coverage(&weights, self.land.around(paint.number, place));
             if coverage < self.rules.least {
                 continue;
             }
@@ -276,7 +287,12 @@ fn baked(baker: &Baker, inside: &Inside, side: usize) -> [Vec<u8>; 2] {
             three.clear();
             return;
         }
-        let of = |row: i64| -> Vec<Painted> { (-1..=side as i64).map(|x| paints(x, row)).collect() };
+        // What nobody sees is not painted, but what lies beside a seen pixel is: its height gives the slope there.
+        let of = |row: i64| -> Vec<Painted> {
+            let seen = |x: i64| (-1..=1).any(|by| is_in(x + by, row) > 0.0 || is_in(x, row + by) > 0.0);
+            let one = |x: i64| if seen(x) { paints(x, row) } else { Painted::default() };
+            (-1..=side as i64).map(one).collect()
+        };
         // The row before, this one and the next: two of them are those of the row above.
         if three.is_empty() {
             three.extend([of(row as i64 - 1), of(row as i64)]);
@@ -287,7 +303,8 @@ fn baked(baker: &Baker, inside: &Inside, side: usize) -> [Vec<u8>; 2] {
         let [before, mine, next] = [&three[0], &three[1], &three[2]];
         for x in 0..side {
             let own = &mine[x + 1];
-            let ends = baker.rules.blend(own.ends[0], is_in(x as i64, row as i64), own.ends[1]);
+            let left = is_in(x as i64, row as i64);
+            let ends = (left + baker.rules.blend(own.ends[0], left, own.ends[1])) / 2.0;
             let [red, green, blue] = own.color.map(|own| byte(of_table(&stored, own.sqrt())));
             colors[4 * x..][..4].copy_from_slice(&[red, green, blue, byte(ends)]);
             // The normal leans away from what rises, along the rows and down them, as the shipped ones do (the test).
@@ -354,8 +371,8 @@ pub fn laid(game: &Game, region: &str, tiles: &[Tile], is_of: impl Fn(&str) -> b
     let end = |axis: usize, pick: fn(f64, f64) -> f64| tiles.iter().map(|own| own.middle[axis]).reduce(pick);
     let ends = [0, 1].map(|axis| Some([end(axis, f64::min)? - 0.5, end(axis, f64::max)? + 0.5]));
     let [Some(across), Some(along)] = ends else { return Err("the tiles of the area".into()) };
-    let wide = (across[1] - across[0]).max(along[1] - along[0]);
-    let start = [across[0], along[0]];
+    let wide = (across[1] - across[0]).max(along[1] - along[0]) + 2.0 * BEYOND;
+    let start = [across[0] - BEYOND, along[0] - BEYOND];
     let begins = std::time::Instant::now();
     let land = Land::of(game, region, wide, is_of)?;
     let read = begins.elapsed().as_millis();
@@ -428,14 +445,16 @@ mod tests {
     fn the_ground_ends_at_the_edge_of_the_area() {
         let one = |x: i32, z: i32| Tile { middle: [f64::from(x) + 0.5, f64::from(z) + 0.5], quarters: [true; 4] };
         let tiles: Vec<Tile> = (0..64).map(|at| one(at % 8, at / 8)).collect();
-        let own = Inside::of(&tiles, [0.0, 0.0], 9.0);
-        assert!((own.at([4.0, 4.0]) - 1.0).abs() < 1e-6);
-        assert!(own.at([0.05, 4.0]) < 0.25 && own.at([8.5, 4.0]) == 0.0);
-        let along = [0.2, 0.5, 0.8, 1.2].map(|x| own.at([x, 4.0]));
-        assert!(along.is_sorted() && along[3] > 0.9, "{along:?}");
+        let own = Inside::of(&tiles, [-2.0, -2.0], 12.0);
+        assert!((own.at([4.0, 4.0]) - 1.0).abs() < 1e-6 && own.at([0.5, 4.0]) > 0.95);
+        assert!(own.at([-BEYOND - 0.1, 4.0]) == 0.0 && own.at([8.0 + BEYOND + 0.1, 4.0]) == 0.0);
+        let along = [-1.0, -0.5, 0.0, 0.5].map(|x| own.at([x, 4.0]));
+        assert!(along.is_sorted() && along[0] < 0.05 && along[2] > 0.5, "{along:?}");
+        // A corner is rounded.
+        assert!(own.at([0.0, 0.0]) < own.at([0.0, 4.0]) / 2.0);
         // Of a tile with one quarter only that one counts.
         let half = Tile { quarters: [true, false, false, false], ..one(0, 0) };
-        let own = Inside::of(&[half], [0.0, 0.0], 1.0);
-        assert!(own.shares[4 * own.side] == 0.0);
+        let own = Inside::of(&[half], [-1.0, -1.0], 3.0);
+        assert!(own.at([0.9, 0.5]) > 2.0 * own.at([0.1, 0.5]));
     }
 }

@@ -520,7 +520,7 @@ set):
    `GlobalAmbientName` values in the sample resolve at the 117 path (`amb_roman_01`,
    `amb_celtic_01`, `amb_egypt_01`); the fourth (`pbr_wetlands_rain_light_cold_02`, 2 islands) has
    **no file anywhere in the index**.
-4. **Prop-set path.** 1800 uses `data/config/engine/prop_sets/prop_sets.xml`; 117 ships
+4. **Prop-set path.** **[Job 205, confirmed 2026-12-30: 117 ships `data/base/config/engine/prop_sets.xml` 137,036 B extracted from config.rda; 1800 prop_sets/ path removed; see "Job 205".]** 1800 uses `data/config/engine/prop_sets/prop_sets.xml`; 117 ships
    `data/base/config/engine/prop_sets.xml` (one file). The vegetation prop set therefore resolves to
    `NOT FOUND` through the 1800 path table.
 5. **`.tmc` ground objects are empty in 117** (§4.2) — not a failure, a content change.
@@ -589,3 +589,5 @@ Used by `rust/files/src/land.rs`, `land_rules.rs` and `rust/app/src/land.rs`: on
 - **Heights** are metres: `DisplacementFloor` + (`DisplacementCeil` - `DisplacementFloor`) x the red of the height picture (BC4: one number a pixel); with `DisplacementAdd` they are added times a, else mixed by a.
 - **Normal** = unit(h - h(one pixel along), h - h(one pixel down), the width of a pixel) (`csGenerateNormalFromHeight`; the game takes the pixels before in place of the next, half a pixel or 4 mm off). The normal maps of the materials are not used for it.
 - **State: CLOSE.** INFERRED: that a later material lies over an earlier one (the blend state was not opened).
+- Job 180 (`ANNO117-OBJECT-CONDITION-BITS.md`), decoded apart from this, has the same map, mixing, start colour and sharpness. In the game loose grass also stands
+  inside the radius: every shipped template says `HideGrassInRange` 0. Ours has none of it: MISSING. (Anno 1800 hides it there.)

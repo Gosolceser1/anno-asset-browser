@@ -6,7 +6,7 @@ const ASKS: [&str; 2] = ["--help", "-h"];
 /// These begin a line that has its own words, and says itself which of them it does not know.
 const OWN_WORDS: [&str; 2] = ["--extract", "--ask"];
 /// The words of the program with a window, and of `--check`; the test below finds a missing one.
-const KNOWN: [&str; 45] = [
+const KNOWN: [&str; 46] = [
     "--area",
     "--as-from",
     "--called",
@@ -25,6 +25,7 @@ const KNOWN: [&str; 45] = [
     "--list-installs",
     "--live",
     "--model",
+    "--mods",
     "--moves",
     "--no-games",
     "--open",
@@ -75,6 +76,8 @@ pub const VERSION: &str = concat!("Anno Asset Browser v", env!("CARGO_PKG_VERSIO
 const TEXT: &str = "\
 anno_asset_browser                                  opens the window
 anno_asset_browser --model <game> <name>            opens it with that .cfg or .rdm
+anno_asset_browser --model <game> <file on the disk> opens a modder's .cfg, or a .zip, with the game behind it
+    [--mods <all, name or folder>...]               lays mods over the game
 anno_asset_browser --extract <game> <into> [words]  writes files of the game, without a window
 anno_asset_browser --ask <question> <game> [about]  answers one question of the page Tools
 anno_asset_browser --check [picture.tga]            draws without a window and says how it went

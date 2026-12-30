@@ -16,7 +16,7 @@ use crate::shelf::Shelf;
 pub type Read = Option<Result<Spots, String>>;
 
 /// The words of the game's data are written together: "GoldOre", "RiverSmall".
-fn apart(kind: &str) -> String {
+pub(super) fn apart(kind: &str) -> String {
     let mut found = String::new();
     for letter in kind.chars() {
         if letter.is_uppercase() && found.ends_with(char::is_lowercase) {
@@ -29,7 +29,7 @@ fn apart(kind: &str) -> String {
     found
 }
 
-fn spot(own: &Stand) -> String {
+pub(super) fn spot(own: &Stand) -> String {
     format!("a spot of the island: {}", apart(&own.kind))
 }
 

@@ -1464,7 +1464,7 @@ What is left is one call of the driver for one shader, which cannot be cut. NOT 
 
 ### Taking a building away (S27, 2026-12-30)
 
-**What one sees, OURS:** neither game's data say what it looks like (job 207 asks the exes; its answer is not marked yet). The building
+**What one sees, OURS:** what was read of both games names no look of its own for it (job 207, marked by `checks` 2026-12-30). The building
 gives way under its own weight while cracks run over it (0.24 s), breaks, and comes down, what is low a little before what is high (0.08 of the
 fall: with 0.4, as first built, halls and chimneys hung in the air over a gap). All of it is gone in the ground; the paving fades last. A fall takes `0.4 s + 0.12 s * sqrt(height in tiles)`, so a
 large one looks slow. `effects/src/razed.rs` has the motion and its numbers, `app/src/picture/taken_away.rs` the rest.
@@ -1476,8 +1476,8 @@ large one looks slow. `effects/src/razed.rs` has the motion and its numbers, `ap
 - **Dust:** that which the game raises when it builds there (`site_dust.rs`), at the moment of the break; bits as from a breaking floor.
 - **Sound:** Anno 1800 plays the `DestroySounds` of a building that is taken away alone. 0x14027ef72 hands the bits 37FF0h to 0x140c16b80,
   and bit 5 of them lets 0x140c14892 play event 7 (`mov edx,7; call 0x140db8630`). With more than one at [r15+0E8h] the bits are 37FD0h,
-  without bit 5 (0x14027ef5a to 0x14027ef6c), so of several none is heard here; that [r15+0E8h] counts the buildings is INFERRED by its
-  place. Confirmed 2026-12-30 in today's exe; what finds it again: `BA D0 7F 03 00 49 83 BF E8 00 00 00 01`. **Anno 117: silent**, what
+  without bit 5 (0x14027ef5a to 0x14027ef6c), so of several none is heard here; `checks` read the
+  same two values as one and several (job 207). Confirmed 2026-12-30 in today's exe; what finds it again: `BA D0 7F 03 00 49 83 BF E8 00 00 00 01`. **Anno 117: silent**, what
   starts a sound there is NOT FOUND (protected code); by its name it could be `OBJ_DestroyOrKill`, and a name is no proof.
 - **The ground:** its plot, with the soft shade that our ground has under it, goes at the break, while the paving and the dust hide it.
 - **Measured** (`--take-away 1 2.6 --steps 1`, 1920 x 1080 and 4K, quick build): the click holds 0.2 ms; the longest picture 14.0 ms in Anno
@@ -1502,7 +1502,7 @@ What one sees when a farm is shown with its modules (the window's switch, `desk/
   South America, the aurochs of Anno 117). The potato field of Anno 1800 has people of its own there too, besides the farm hands.
 - **OURS, and said so in the code:** the farm is at full work; straight ways round the farm building; all repeats after five minutes or a
   little more; in Anno 117 the next worker has the looks of the one before.
-- **Not there, by name:** the tractors, harvesters and fertilizer carts of Anno 1800 (`VehicleSpawners`; the log names them) and with them the
+- **Not there, by name:** the tractors, harvesters and fertilizer carts of Anno 1800 (`VehicleSpawners`; the log names them) **[Job 203, confirmed 2026-12-30: `rust/app/src/field_workers.rs:335-337` still logs only NOT DRAWN; no rendering/model code; see animation-and-feedback.md "Job 203".]** and with them the
   smaller number of hands; the factor of the quality setting; that nobody works in some weather (Anno 117, `0x143d4a5f4`). In a
   production chain (`chain_scene`) and in the build mode the farms have no hands yet: they lay the fields in a way of their own.
 - **Pictures:** `reports/screenshots/shows/fields_1800.png`, `fields_117.png` (seconds 0, 30, 60, 120), `fields_past.png` (0 and 60).

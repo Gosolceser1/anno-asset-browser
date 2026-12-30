@@ -205,7 +205,35 @@ impl Element {
     }
 }
 
+/// The whole .fc as a tree. None: its lists do not fit.
+pub(super) fn tree(raw: &[u8]) -> Option<Node> {
+    Some(Node::read(&text(raw)?))
+}
+
+/// All loops of the people of the file *root*. Those that are counted by a group without places are
+/// nobody (`MultiplyActorByDummyCount`): the studio left many behind.
+pub(super) fn loops(root: &Node, places: &Places) -> Vec<Loop> {
+    let configs = items(down(root, &["feedbackdefinition", "feedbackconfigs"]));
+    let is_there = |one: &&Node| {
+        let group = one.value("multiplyactorbydummycount");
+        group.is_empty() || places.count(group) > 0
+    };
+    let all = configs.filter(is_there).flat_map(|one| items(one.child("sequencedefinitions")));
+    let of = |one: &Node| {
+        let own = ["loop0", "loop1", "loop2"].map(|name| {
+            one.child(name).filter(|own| own.value("hasvalue") != "0").map(Loop::of)
+        });
+        own.into_iter().flatten().collect::<Vec<_>>()
+    };
+    all.flat_map(of).collect()
+}
+
 impl Loop {
+    /// The names of where it starts: the group and the dummy.
+    pub fn starts(&self) -> impl Iterator<Item = &str> {
+        [self.group.as_str(), self.dummy.as_str()].into_iter()
+    }
+
     fn of(node: &Node) -> Self {
         let nothing = Node::default();
         let state = node.child("defaultstate").unwrap_or(&nothing);
@@ -302,7 +330,7 @@ impl Group {
 }
 
 impl Places {
-    fn of(root: &Node) -> Self {
+    pub fn of(root: &Node) -> Self {
         let mut found = Self::default();
         if let Some(own) = root.child("dummyroot") {
             for group in items(own.child("groups")) {

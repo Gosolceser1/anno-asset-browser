@@ -488,7 +488,7 @@ bool/byte `0x140400350`; colour/float3 `0x1404fbe60`; float `0x14042e8e0`; wide 
 | `SkyBoxPathNight` | +0x274 | wide string |
 | `TempVignettePath` | +0x434 | wide string |
 | `TempVignetteMode` | +0x534 | int `0x140402180` |
-| `LUTTexturePath` | +0x538 | wide string |
+| `LUTTexturePath` | +0x538 | wide string | **[Job 199, confirmed 2026-12-29: 0x1422f5d20 reads LUTTexturePath at 0x1422f698e/69d8 and LUTTextureTwoPath at 0x1422f6a02/6a4e; see "Job 199".]**
 | `LUTTextureTwoPath` | +0x638 | wide string |
 | `WeatherMap` | +0x844 | wide string |
 | `PlanarCloudsDir` | +0x944 | wide string |
@@ -535,7 +535,7 @@ bool/byte `0x140400350`; colour/float3 `0x1404fbe60`; float `0x14042e8e0`; wide 
   `w = 1 - clamp((d - RadiusInner)/(RadiusOuter - RadiusInner), 0, 1)` up to `RadiusOuter`, 0 beyond
   (`0x142519153..0x1425191d4`; sum normalized at `0x1425192c1..0x1425192f3`); it scales/blends samples with
   `0x1422f4ec0` (weighted copy) and `0x1422f5480` (combine) and writes the result to `V+0x98` (`0x14251930e..0x142519320`).
-  A transition branch (`0x142518e09..0x142519034`) uses the frame clock `V+0x2c`, start/end `V+0x2028/0x2030` and the two
+  A transition branch (`0x142518e09..0x142519034`) uses the frame clock `V+0x2c`, start/end `V+0x2028/0x2030` **[Job 199, WRONG, 2026-12-29: 0x142518d90 receives V+0x50, so start/end are V+0x2078/V+0x2080 (output V+0x98, samples V+0xb38/V+0x15d8 correct); see "Job 199".]** and the two
   staged samples, and outputs the blended sample; `0x142519a50` gets `(manager, sample, weight)` and pushes the LUT
   paths (`+0x538`, `+0x638`) with time-of-day weight `w(t)` (see `docs/shared/engine/shaders-117-1800.md`).
   *Correction:* the old row's "weights 0x142518900" is inside the installed function `0x142518740`, called from

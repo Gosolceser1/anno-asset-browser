@@ -94,6 +94,7 @@ mod language;
 mod limit;
 mod living;
 mod model;
+mod modded;
 mod models_117;
 mod moves;
 mod named;
@@ -297,9 +298,14 @@ fn chosen(known: &mut Option<shelf::Shelf>) -> Result<model::Model, String> {
     let mut words = told("--model");
     match (words.next(), words.next()) {
         (Some(folder), Some(name)) => {
+            let name = modded::laid(Path::new(&folder), name)?;
             let shelf = match known {
                 Some(own) => own,
-                None => known.insert(shelf::Shelf::read(Path::new(&folder))?),
+                None => {
+                    let own = known.insert(shelf::Shelf::read(Path::new(&folder))?);
+                    modded::tells(&own.game);
+                    own
+                }
             };
             // Two pictures can be compared only when the same people and props are in both.
             if std::env::args().any(|own| own == "--check") {
@@ -338,6 +344,7 @@ fn run(checks: bool) -> Result<String, String> {
     let (tell, told) = mpsc::channel();
     // The desk is the window with the list beside the picture; a check has none.
     let test = if checks { None } else { test_place::Place::wanted() };
+    modded::asks_early();
     let desk = if checks { None } else { Some(desk::Desk::open(tell.clone())?) };
     let window = Window::open(tell, desk.as_ref().map(desk::Desk::window))?;
     let place = window.place();

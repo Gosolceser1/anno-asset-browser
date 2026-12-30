@@ -19,6 +19,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [A production chain with everything that stands in it (F40, 2026-12-28)](#a-production-chain-with-everything-that-stands-in-it-f40-2026-12-28)
 - [What the studio itself says a property is (2026-12-29)](#what-the-studio-itself-says-a-property-is-2026-12-29)
 - [The maps as XML for Blender (F46, 2026-12-29)](#the-maps-as-xml-for-blender-f46-2026-12-29)
+- [The mods that are installed here, and mods in the viewer (F51, 2026-12-29)](#the-mods-that-are-installed-here-and-mods-in-the-viewer-f51-2026-12-29)
 - [Whole-game audits](#whole-game-audits)
 - [Disk writes while viewing (AGENT_PRINCIPLES 2.7, 2026-12-14)](#disk-writes-while-viewing-agent_principles-27-2026-12-14)
 - [Big scenes, day and night parts, factories (2026-12-20, twenty-third pass)](#big-scenes-day-and-night-parts-factories-2026-12-20-twenty-third-pass)
@@ -32,9 +33,10 @@ Inside a section, entries are in the order they were written; a later one can co
 
 ## Open issues
 
+- OPEN, Anno 1800: what a mod changes in the tooltips (`export.bin.xml`) is not made, as that file is no text; nothing in the viewer reads it. See "The mods that are installed here, and mods in the viewer".
 - OPEN, both games: the modules of a building (fields, wings, enclosures) are named on the card and in the Debug report, not drawn beside it; see "Which modules a building owns: fields, wings, enclosures". Layouts from the games' own files can be read for 8 of 61 buildings of Anno 1800 and 21 of 45 of Anno 117. How the game lays them by itself waits for jobs 96 and 97.
 - OPEN, Anno 1800: 11 bridges and floors on a street that is only a flat picture show nothing of it (told as NOT DRAWN); see "Everything the game puts on an object: the list", row `GroundDecalAsset`.
-- OPEN, Anno 117: a troop has no leader, no banner and the chariot no wagon (told); same section, row `CompositeUnitActor`.
+- OPEN, Anno 117: a troop has no leader, no banner and the chariot no wagon (told); same section, row `CompositeUnitActor`. **[Job 198, 2026-12-29: leader answered = element index 0 / grid place 0, model Models[LeaderIndex] when HasLeader (0x1437feb30); 3D BannerCfg consumer NOT FOUND below 0x1478ed000 (UNKNOWN, protected >= boundary); leader carries roman_standard_01.cfg via BONELINK; 2D HUD UnitBannerIcon only other banner; see ANNO117-OBJECT-CONDITION-BITS.md "Job 198".]**
 - OPEN, Anno 1800: the rails of a mine and the water channels are not shown (told): they follow a curve that an island brings; same section, row `WorkAreaPath/AreaPathConfig`, and jobs 82 and 87.
 - NOT COUNTED: whether everybody that a `.fc` names is shown; objects that `VisualEffectConfig` of Anno 117 reaches; same section.
 - OPEN, from "Big scenes, day and night parts, factories (2026-12-20, twenty-third pass)": Blender exports hold both versions. Nothing here was compared with a game screenshot. Solved since: FILE heights, ABSOLUTE and vertex-colour-weighted terrain materials (`terrain_adapt.py`), and smoke takes the light of the studio world (`StudioLightTests`). Skinned parts: see the open entry in `ground-water-and-placement.md`.
@@ -138,7 +140,7 @@ pile), and the row marked "not counted".
 | `Attacker/Turrets/TurretCfg`: guns | 81 (126) | 56 with skins | 17 before, 0 now | `battle_cruiser_2070_01` | DONE; 3 airship platforms, counted here before, have an empty list of their own |
 | `ModuleOwner/AdditionalModule` | 41 | 38 | - | `production_colony02_01` | an object of its own, beside it; NAMED since 2026-12-28 on the card and in the Debug report, not drawn: "Which modules a building owns" |
 | `Attackable/RuinSmokeParticles`, `HasRuinState` | 19 (21), the others by their template | 146 smoke, 636 leave a ruin | 146 | `production_colony03_01` | READ by `files/src/ruins.rs` (`0x140cf46f3` confirmed 2026-12-27); SHOWN since 2026-12-28 with "As a ruin" in the player bar (`app/src/as_ruin.rs`). 95 of the 636 look different as a ruin: something in their `.cfg` waits for the bit that the game raises then (`Ruin` of `RenderConditionIDs`, `0x140cf05f0`) |
-| `WorkAreaPath/AreaPathConfig`: the rails of a mine | 13 | 13 | 13 | `mining_colony03_slot_01` | NOT SHOWN, and told on the object since 2026-12-28 (`files/src/mounts.rs`, `rails`): they follow a curve that an island brings, an object alone has none. INFERRED that the game draws none then (job 82) |
+| `WorkAreaPath/AreaPathConfig`: the rails of a mine | 13 | 13 | 13 | `mining_colony03_slot_01` | NOT SHOWN, and told on the object since 2026-12-28 (`files/src/mounts.rs`, `rails`): they follow a curve that an island brings, an object alone has none. INFERRED that the game draws none then (job 82) **[Job 197, 2026-12-29: 13 non-empty uses confirmed; full path chain/tiling/turn formulas proven — see "Job 197"; lone work area single-piece fallback still INFERRED.]** |
 | `FreeAreaProductivity/AdditionalTreeProp` | 5 | 5 | - | `tree_planter_cherry` | not on it: beside the trees of its area (`gameplay/free-area.md`, a lead) |
 | `FloorStackOwner/…/FloorCFG`, `RoofCFG`: storeys of skyscrapers | 8 | 12 ground floors | 12 before, 0 now | `residence_tier04_01_01` | DONE 2026-12-27, `files/src/floors_1800.rs`: 3 storeys on tier 4, 5 on tier 5, and the roof. Ours: the most storeys, as a ground floor belongs to several levels, and all of the big size, the likeliest at each roll; both told |
 | `Attacker/MuzzleEffectAssets`, `Attackable/ExplosionEffects` | 73 (203), 71 (125) | 53, 91 | - | `flagship_01` | only while it shoots or breaks: the shows |
@@ -282,8 +284,8 @@ them; and a field at the place 0, 0 was left out, because the format leaves out 
 - Anno 1800, 8 of 61 (one kind is in both sources): potato, banana, cattle (scenario), corn (scenario), alpaca, goose, sanga, airship platform. None for the Palace, a zoo, a museum
   or a garden. Anno 117, 21 of 45: Latium and Albion; none of the Egyptian and Greco-Roman ones.
 - FOUND IN THE DATA, not in the exe: a building tells its modules in `ModuleOwner/BinArray` as steps from one object number to the next (less 1;
-  the last entry is none). All 612 modules of `scenario03_l_04` with the part `BuildingModule` and all 1,353 of the cities are named that way, none twice, and no number leads nowhere.
-- `Direction` against `Mesh/Orientation`: the same turn for all 22,920 upright objects of the maps of Anno 1800 and all 259,436 of Anno 117.
+  the last entry is none). All 612 modules of `scenario03_l_04` with the part `BuildingModule` and all 1,353 of the cities are named that way, none twice, and no number leads nowhere. **[Job 200, WRONG on "the last entry is none" and on "not in the exe", 2026-12-29: last 8 bytes are two u32 special-module indices (AdditionalModule then FertilizerModule, 1-based; 0=none), not a sentinel/module; writer/loader found in both exes (1800 0x14108b5e0 save 0x14108c046..0x14108c2dd/load 0x14108bd71..; 117 0x143601720 save 0x143601aa5..0x143601c37/load 0x143601810..); all shipped examples have both 0; step formula confirmed; see ANNO1800-OBJECT-STATE-MAP.md / ANNO117-OBJECT-CONDITION-BITS.md "Job 200".]**
+- `Direction` against `Mesh/Orientation`: the same turn for all 22,920 upright objects of the maps of Anno 1800 and all 259,436 of Anno 117. **[Job 200, confirmed only for tag-form map documents, 2026-12-29: saves write Mesh/BinArray[0..15] (16 B quaternion, zero when within 0.001 of direction-derived quat) not Mesh/Orientation; 117 benchmark .a8s have 0 Mesh/Orientation under <Mesh>, 60,045 Mesh/BinArray; see "Job 200".]**
 - `Variation` is the place in the asset's list of looks, from 0. The function that gives an asset its look takes that entry; a number past the end
   counts on from the start: place = `Variation` modulo the number of looks (unsigned). Anno 1800 0x140ca60e0 (at 0x140ca618e), Anno 117 0x143794ac0 (at
   0x143794b51), jobs 96 (e) and 97 (e), confirmed 2026-12-28. `layouts.rs` uses it to say which `.cfg` stands there; it reads nothing of this in the exe.
@@ -1255,6 +1257,332 @@ with 1 to 99 props it was 0, and the import of the ground broke off with `ZeroDi
 (`anno_objects.py`, `IslandFile.xml_to_blender`). CHECKED in Blender 5.3 without a window, with made-up islands of 0, 5, 99, 100 and 250 props:
 before, 5 and 99 broke off with nothing imported; now all five end with every prop in its place, 100 and 250 as before.
 
+## The mods that are installed here, and mods in the viewer (F51, 2026-12-29)
+
+What modders make opens in the viewer: a mod lies over the game's files by path, as one more archive behind the last
+(`rust/files/src/mods.rs`), off unless it is asked for. How to ask:
+
+- `--model <game> <C:/any/where/x.cfg>`: a file on the disk. How the viewer finds what belongs to it, in this order; all but
+  the first is the viewer's own help and no rule of a game:
+  1. A folder around it is called `data`, and beside that lies a `modinfo.json`: the whole mod comes with it.
+  2. What the files say, as a modder sends a folder without the rest of its path: a file in it names
+     `data/me/graphics/inn/maps/x.psd`, the folder is called `inn`, and `maps/x_0.dds` is in it, so it is laid at
+     `data/me/graphics/inn`. The path for which the most files speak counts, and of folders in each other the outer one; it is
+     said in the log. Two paths with as many: it is not opened, and both are named.
+  3. What lies beside it of the files that it names: in its folder, or in a folder there called as in the path (`maps`, `rdm`).
+     It is called `data/mods/x.cfg` while it is open.
+  4. A folder around it that is only called `data`. Last, because any folder of a disk can be called so (one was, in the first
+     trial: the winery of a modder stood there without its walls). Only the file and what bears its name come from there: such
+     a folder can be half a disk (3480 files came along in a trial of the window).
+- A folder or a .zip in place of the .cfg: its first whole object opens (F52).
+- `--mods <all, a ModID, a name or a folder>...` beside `--model`: these mods lie over the game, in the order of the game itself.
+  `all` are those that the player has on; one that is named opens also when it is off.
+- `Game::open_with` and `mods::wants` for the rest of the program.
+- `--ask mods <game>` lists the installed ones, and why one is off. With a mod open the program says how many files the mod names, how many of
+  them it brings itself, how many the game has, and by name those that are nowhere.
+
+### A mod's lists of changes (step 3, 2026-12-29)
+
+An .xml of a mod is never laid over the game's: it is a list of changes (`<ModOps>`), and the games make them in their own file.
+The viewer does the same (`rust/files/src/patch/`), so a mod's building has its number, its name, its place in the list and in
+the build menu, and its texts and changed numbers count everywhere, without a change in any other part of the program.
+
+| File | What it does |
+|---|---|
+| `patch/tree.rs` | An XML text as a tree that can be changed. What nobody touched is not written anew: only the new pieces are kept |
+| `patch/xpath.rs` | The paths in which a mod says what it means (XPath 1.0 for elements and texts; the rest is refused by name) |
+| `patch/ops.rs` | The changes, each game by its own rules |
+| `patch/order.rs` | In which order the mods come, and which is left out |
+| `patch/changed.rs` | The changed files as one more archive over all others; a file is made when somebody first reads it |
+
+What each game does, read again in its exe (addresses: "Job 153" in `ANNO1800-FILE-TYPE-ENGINE-MAP.md`, "Job 154" in
+`ANNO117-07-EXECUTABLE.md`, with the marks of 2026-12-29):
+
+- Both: `add`, `addNextSibling`, `addPrevSibling`, `remove`, `replace`, `merge`, in capitals or not; `GUID` with several numbers,
+  `Template`, `Condition` with `!` and `#ModID`, `Content` with `ModOpContent`, `Skip`, `AllowNoMatch`, `Group`, `Include`.
+- Anno 117 only: the short form (`Add="path"`), `Property`, `<Asset>` with `BaseAssetGUID`, `<Assets>`, options
+  (`$name`), `MaxRepeat`, `ModValue`, `ModItem`.
+- `@123/path` is `path` in the values of asset 123, in both. In Anno 1800 (the reader of every path, `0x140190230`, looks for the
+  text `@%d` at `0x140190771` and puts `//Values[Standard/GUID='123']` before the rest) only where the change has no `GUID` of its
+  own, and the number has to stand as one writes it: `@0123` is none.
+- `ModItem` needs `Merge`: with only `Append` or `Prepend`, as some guides show it, Anno 117 refuses it ("ModItem needs attribute
+  'Merge'", `0x14074dab3`), and the viewer says the same.
+- A mod that says that it stands in for another (`DeprecateIds`; `Dependencies/Deprecate` in Anno 117) takes that one away whole:
+  before the games put the mods in order they leave out each whose `ModID` stands in such a list (`0x140172900` of 1800,
+  `0x14072a2a0` of 117). The viewer says which was left out, and for which.
+- Without a `ModID` a mod of Anno 1800 has the name of its folder for it (`0x1400b7cfb`: where the text is empty the name of the
+  folder is copied there) and takes its place among the others. Anno 117 does not load such a mod; here it comes on top.
+- The order: Anno 1800 goes by the names of the folders, Anno 117 by the titles (`[Category] Name`, both in English, which
+  `0x14044d303` writes over the name of the folder; only a mod without a name keeps that). First come those that want others
+  before them, each behind what it wants, then all others (`0x1401714bc` of 1800 and `0x14072940c` of 117 leave out in a first
+  round what wants nothing). Those with `*` in what they load after come behind all of these, by `ModID`, in the same two rounds.
+  The games write in their `mod-loader.log` what they load: our order is the same for all 37 mods of 1800 and all 4 of 117. Of two with the same `ModID` the lower version is left out. A folder that begins with `-` or `.` is
+  switched off (`0x1400a57fa` of 1800, `0x140405d09` of 117). That is so for `mods/.ubi` too, the four small mods that come with
+  Anno 117: the game looks there on its own, but does not take them by default (`0x1404053a2`). They open by their folder.
+  So `--mods` no longer lays mods in the order in which they are named; only loose files, and in Anno 117 what has no `ModID`, still
+  come on top in that order.
+
+Proof: all mods installed here. Anno 1800, 37 mods: 14 files, 938 changes in `assets.xml` (751 more wait for a mod or an asset that is
+not there), 58 in the English texts; Anno 117, the 4 mods that are on: 169 in `assets.xml`, 46 in each of 12 languages. Not one failed. The mod with
+floors for the quay of Anno 117 puts its category and its 37 quays into the build menu, all with names. A made-up building with
+its own number, name and .cfg is found by that name in both games. The largest file takes 5 to 8 seconds the first time with
+all 37 mods, 0.8 in Anno 117; without mods nothing is done.
+
+NOT DONE, and told where it shows:
+
+- `export.bin.xml` of Anno 1800 (11 mods): the tooltips lie in a file that is no text. Told as NOT DONE when the mods are open.
+- Anno 1800: mods that were switched off in the menu of the game, and those that mod.io brings into its own folder. The game keeps
+  that choice in an object in memory (`[0x14640f1e8]+0x138`); in which file it lies is UNKNOWN, so nothing is guessed.
+- `ModDependencies` that are missing are not told.
+- `$auto` in the lists of an `.fc`: the text is in neither exe, so it belongs to the loader of the community and not to the games. Left out.
+- Mods in a `.zip` that lie among the installed ones: not found by themselves; a .zip opens when it is named (F52).
+- NOT THE SAME: a mod's change is made in the file as it lies when all mods are there; the game makes it in the file as the
+  mods before it left it. It differs only where a later mod brings the same .cfg whole. No two mods here do that.
+- INFERRED, Anno 117: where a mod brings a .cfg under `data/`, that one is shown and not the game's copy under `shared/`
+  (`Game::loaded_cfg`). No mod here brings such a file.
+- Lua scripts, pictures for the menus and the native libraries that one mod has are not used.
+
+### Files that the game names itself (2026-12-30)
+
+FIXED: a mod's report said "0 nowhere" while the log said NOT FOUND for `<name>_decal_detail01.prp`. Anno 1800 makes this name itself for a
+flat decal with `HasDetails` (the grass that grows on it; the text at `0x141dff1c2`, `Shaders::detail`), so it stands in no file. Now it
+counts among the files that the mod names (`Shaders::details_of`). In the game's own files 1,097 of 1,122 such names are there. Anno 117
+has none. Also FIXED: a .cfg that is no XML is called damaged, and no longer empty.
+
+### The player's own lists: what is on, options, links (2026-12-29)
+
+`rust/files/src/mods_on.rs` reads them as the game does, and never writes. The names of the files and of their lines are read in the
+exe of the game; where one is not found, that is told and nothing of the list is used. In both games the outermost mod
+decides for those in it, and mods are looked for beside `maindata` and in the player's documents (`<the game>/mods`).
+
+- Anno 1800, `0x1400b7400` (asks whether a mod is on): off is what the list `disabledIds` in the `activations.json` of the same folder
+  names (`0x1400aae40` reads it; found again by these two texts).
+- Anno 117, `0x14044cb50` (the same question): `profile.txt` in the documents' `mods` has a line `ActiveProfile <name>`
+  (`0x14040c5c0`), and `profiles/<name>.txt` has a mod on each line (`0x14040a990`); found again by the texts `ActiveProfile ` and
+  `EnableNewMods`. The rule:
+  - `#` before a mod: off. `##`: a remark. What follows a `#` behind a name is left out, with the character before it.
+  - A mod that is not listed is on, unless `EnableNewMods` has a `#` before it. Those that come with the game (`mods/.ubi`,
+    `0x14046573b`) are on only when they are listed so.
+  - Without `profile.txt`, or without the list that it names, all are on (`0x14040c4c0`, `0x14040c540`); without a name in it none is
+    (`0x14040c470`).
+- Anno 117, options, `0x14040d410`: first each mod itself, by its ModID, is `true`; over it lies what the mods say
+  (`Options/<name>/default`, called `<ModID>.<name>`), and over that what the player set in `active-options.jsonc`, or in
+  `active-options.json` when that is not there: an object for each ModID with its names and values. Lists of changes ask for them
+  with `$` (`patch/ops.rs`).
+- Anno 1800, links, `0x1400a3ac0`: a file `x.dds.lnk` in a mod is a text with the name of another file. Who asks for `x.dds` gets that
+  one, as the game with all its mods has it (`0x1400aa027` in `0x1400a9dc0` asks for it anew, so a link can lead to a link). Not
+  used: whether a file of a stranger may stand for another one is the user's to say. Such a file is told as NOT DONE
+  (`mods::links`); found again by the text `.lnk`. No mod here has one.
+
+### A mod reads nothing outside its own folder (F54, 2026-12-29)
+
+FIXED: an `<Include File="...">` with enough `..`, or with a whole path, read a list anywhere on the disk; a .cfg opened alone took in
+files from outside its folder; a link in a mod's folder was followed; `\\server\x` would have called that computer. Mods come from
+strangers, so all paths of a mod go through one gate, `rust/files/src/inside.rs`. This is our own rule, not one of the games.
+
+- Refused by the text, before the disk is asked: `..` that leads out of the mod's folder, a drive or any `:`, a slash or backslash at
+  the beginning (`//server`, `\\?\`, `\\.\`), names of devices (`NUL`, `COM1`), names of dots and spaces. One `/` before the `File` of an
+  `<Include>` is the folder of the mod, as in the games.
+- Refused by the disk: a link (symbolic link or junction) that leads out. Links are followed by hand, step by step, and nothing
+  that one names outside is asked for. A link to a folder in the mod itself is not followed either: it could be the one around it.
+- Each is told as `refused: reaches outside the mod: <what it named>: <why>`, and the rest of the mod still opens.
+- What a .cfg names in a mod's folder is only looked up among the names of the game and its mods, never on the disk. A drive in such a
+  path is common in the studio's own files (`D:/.../data/x.psd`) and counts from its `data`.
+- A .cfg opened alone sees its own folder and what is below it, and only what it names. It took the whole folder that its names
+  spoke for, or any folder called `data` around it (3,765 files in one trial). When it needs files beside its folder, open
+  the folder around it.
+- In the player's own `mods` folder a link is the player's doing and is followed; one inside such a mod is not.
+- NOT covered: hard links, which Windows does not tell from the file itself. A .zip cannot bring one here, as nothing is unpacked.
+
+### A mod in a .zip, and what a modder wants to know before publishing (F52, 2026-12-29)
+
+`rust/files/src/disk.rs`: a path may lead through a .zip, which is then a folder like any other for all that reads mods. Nothing is
+unpacked to the disk; a file is unpacked in memory when it is read, and its sum is checked. Not taken, and told by name: names that
+lead out of it (`..`, a drive, a slash at the beginning), programs (`.exe`, `.dll`, `.bat`, ...: our own list), files with a
+password or packed in another way than the usual two. A size that cannot be true is refused before any memory is taken. ZIP64
+(over 4 GB) is not read, and says so.
+
+`--ask mod <1800 or 117> <folder or .zip>` (`rust/files/src/mod_check.rs`, `checked`) tells of a mod, each with its number and by name:
+its modinfo.json; files that it names and does not have, and by which file; paths that this game does not have, and how far it has
+them; pictures of the artist (`.psd`, `.png`, ...) without the `_0.dds` that the games read; models without a mesh or a material;
+files that nothing names (the coarser levels of a mesh, `_lod1` to `_lod4`, go with the finest); its whole objects; what was not taken. It says what the files say, and is no rule of a game. That a
+model without mesh or material is a fault: of the games' own files 86 models of 7,927 .cfg files (Anno 1800) and 463 of 19,444 (Anno
+117) are like that. Pictures of the menus are looked for as Anno 117 does it, which has them in another folder than the lists say.
+
+### The game's buildings nearest to one of a modder (F53, piece 1, 2026-12-29)
+
+`rust/files/src/neighbours.rs`, called by `Shelf::neighbours(cfg, many)`: the viewer's own, and no rule of a game. Compared are the
+buildings of the game's list that take ground (`BuildBlocker`), never those of a mod.
+
+- Near = shared x ground. Shared: the sum of `ln(N / n)` over the files that both name, through the same sum over all that either
+  names; N is the number of buildings, n how many of them name the file, so what all share counts nothing. Ground: the smaller
+  number of tiles through the larger.
+- Only the same kind (the group in the game's list) and region are given. An object that is in no list of the game, as a loose folder
+  of a modder, gets the kind and the region for which the 12 nearest vote, each as strongly as it is near, and the answer says
+  that the kind is guessed. It can be wrong: the winery comes out as "Infrastructure Building", since it borrows the props of the
+  trading posts and warehouses.
+- Tried on seven objects: the granary gives the granaries of Egypt, a pagoda the Dragon Garden, the temple the marvels. 2 to 8 seconds.
+
+### What of a mod stands out beside the game's own buildings (F53, piece 2, 2026-12-29)
+
+`rust/files/src/style.rs` measures, `rust/files/src/style_report.rs` puts it into words, `modded::style` is for the window and
+`--ask style`. All of this is the viewer's own, and no rule of a game. The game's values are read from the open game each time.
+
+- **Compared with** the 120 nearest buildings of the same region (`neighbours::among`); states and light at night with those of the
+  same kind. People, vehicles and props take no ground (no `BuildBlocker` in an .ifo): states and light are not asked of them.
+- **Judged** are the mod's own files only. The game's pieces that it borrows are as they are; both numbers are told.
+- **Measured** of the files, for each shader of its own: whether a material names a picture for colour, normals and metal; the format of
+  each of these pictures; whether the smaller sizes are all there; what a vertex of a mesh has; whether a mesh has simpler ones for
+  afar. A picture or a mesh counts once, however many materials use it.
+- **The rule**: a value has the share `count / all` in the mod. With `as_much` of `of` buildings having at least the same share of it, it
+  stands out when `as_much x 100 <= of x 5`; it is said that none has it when no building has it at all. Fewer than 10 buildings
+  with the trait say nothing. The 5 and the 10 are ours. The same rule is tried on each of the game's buildings against the rest, and the line
+  tells how many of them stand out, too; more than 10 of 100 is called a weak sign.
+- **States**: a SEQUENCE that 9 of 10 buildings of the kind have and the mod lacks. **Light**: more than half of its kind have a
+  material with `NIGHT_GLOW_ENABLED`, and nothing of the mod does.
+- **WILL NOT WORK** has only what cannot be found: files named and nowhere, pictures without their .dds, models without mesh or
+  material, a ShaderID that the game does not know.
+- The winery of a modder (Anno 117, 45 of 75 .cfg its own): nothing of its form stands out; seven files are nowhere. Its 32 meshes have
+  one level each, which 15 of 120 buildings of the game have as well: seldom, and no fault. The Community Bugfixes for Anno
+  1800: three flags whose mesh is nowhere, and three pictures that are there as .png only.
+- **Places of people** (`people/unmet.rs`): a loop whose people start at a dummy or group that the .fc does not have, a walk (`ElementType` 0) to a
+  `TargetDummy` that is not there, and a way (4) without its `SplineName`. People counted by a group without places
+  (`MultiplyActorByDummyCount`) are nobody and are left out: the studio left many such behind. How many files of the games
+  themselves are told: 9 of 2,017 in Anno 1800, 11 of 1,292 in Anno 117. So it is a sharp sign, and stands under STANDS OUT.
+
+**Pictures of colours (`style_looks.rs`, F53, piece 3).** Each picture of the mod, also of a decal and of a prop in a .prp, beside those of the 120 buildings that the
+same shader draws, all looked at with at most 128 pixels a side. A stored colour becomes CIE L\*a\*b\* (sRGB, white D65).
+
+- Numbers: brightness = mean of L\*; contrast = standard deviation of L\*; strength of colour = mean of `sqrt(a*^2 + b*^2)`.
+- Kin: the 40 pictures with the least sum of squared differences in (1) the shares of eight hues and of grey, and (2) the shares of
+  the variance of L\* that vanish with each of five halvings of the picture (how fine the pattern is). The three numbers are not
+  part of it, else a bright wall would only be compared with bright ones.
+- Shine, metal and the strength of the normals are compared with the same 40. Read in the shader source that each game ships, both alike
+  (2026-12-29): `model_common.fxh` takes the normal from red and green of the normal map as `2 v - 1` (blue is the glow) and adds up
+  its alpha as the gloss, `Gloss = alpha x cGlossinessFactor`; `functions_pbr.fxh` takes the metal from the red of the metal map,
+  its alpha is the shade of corners. Measured: shine = mean alpha x factor, at most 1; metal = mean red; strength = mean of
+  `sqrt(x^2 + y^2)`; each x 100.
+- A picture that cannot be read, or whose shader fewer than 41 of the game's pictures use, is named as NOT COMPARED.
+- The stone and the wall of the winery: their normal maps are nearly flat, 1.2 and 1.9, where their 40 have from 3.5 on, the middle 18.
+- Stands out: a number outside of all 40. Of the game's own 793 pictures 41 do so in brightness, 5 of 100.
+- "The nearest of the game" is the one with the least difference in all of it. It can show something else: for the grapes of the winery
+  it names a cloth, for its wine leaves the leaves of the game's own vines, for its ground the ground of a timber yard.
+
+**Form (`style_shape.rs`, F53, piece 3).** The whole object as it stands (`parts::whole`, no people), with the game's pieces on it.
+
+- For each tile of ground: triangles, and draws (groups of the meshes). Megabytes: the sizes of the files of all its pictures. Height: the highest
+  corner. Reach: the farthest corner beyond the rectangle around its tiles.
+- Slope of the roofs: the middle, by area, of the angles of all faces that look up, are between 10 and 70 degrees steep and lie above
+  a quarter of the height.
+- Pixels on a tile of surface, for each picture: `sqrt(width x height x area in the picture / area in tiles)`, summed over all triangles with
+  it. Materials with
+  `cEnableWorldSpaceTiling` are left out: their picture is not laid by the mesh.
+- Usual is what 90 of 100 of the buildings have (the pictures: of all their pictures). So up to 10 of 100 of the game's own stand out
+  in each number, by the way it is made.
+- The winery: its wall has 252 pixels on a tile, its juice 266 and its jars 214, where the middle of the game is 698: blurred. Triangles, height
+  and slopes are usual. Anno 1800: the slope of one factory (22 degrees, usual 23 to 50) and a cinnamon tree that is sharper than usual.
+- 60 to 140 seconds for the 14 objects of one mod, 35 to 80 for the four wineries, by what else runs, each building of the game being read once.
+
+### The first folder of a modder: a large winery for Anno 117
+
+A loose folder `large_winery` without a `modinfo.json`, opened by its `food_wine.cfg` and its three variants (`_albion`, `_dark`,
+`_egypt`). SEEN on 2026-12-29 in 4K, all four whole, with their walls, roofs, vines, people, water and smoke:
+`reports/screenshots/files/mod_winery_four_variants.png`.
+
+- Laid at `data/<modder>/graphics/aqueductindustry/large_winery`: 48 of the files that `food_wine.cfg` names there are in the folder
+  (47 for `_egypt`).
+- Of what its files name, 109 lie in the folder, 139 in the game, 7 nowhere.
+- Six of the 7 lie in a folder beside it that was not sent, `large_shared/props`: `aq_std_wheel`, `aq_std_tailcap`, `aq_std_falls`,
+  `aq_conn_win_l`, `aq_conn_win_r`, `fire_basket_04_daynight_nosmoke`. So the water wheel is missing. The seventh is a path that
+  Anno 117 does not have: `data/graphics/props/terrain_props/vegetation/grass/decal_grass_single_01.cfg`.
+
+Installed mods SEEN the same day: Anno 1800's cinnamon farm with a mod's tree, the shop signs of the department store, the bar with and without its mended flag;
+Anno 117's quay with a mod's mosaic.
+
+### What the files say (survey, 2026-12-29)
+
+Read only, nothing was changed. All files of the folder `mods` beside `maindata` were read and compared with the lists of all
+archives of the game. "Lists of changes" are .xml files with `<ModOps>` in them: all 219 .xml files of both games' mods are such
+lists, none replaces a file whole. The other six columns count without them.
+
+- PROVEN (files): a mod is a folder with a `modinfo.json` (four that come with Anno 117: `modinfo.jsonc`, with remarks in it, which
+  plain JSON does not allow) and a `data` folder, which has the paths of the game. No mod here is a zip.
+- PROVEN (files): mods lie in mods. The `Community_Patch` holds 35 others, two of them one level deeper; so a mod is found by its
+  `modinfo.json` and not by its place directly below `mods`.
+- Anno 117 has its own four examples in `mods/.ubi`. `how-to.txt`, which lies in the same folder, says that they are off unless
+  the player takes a `#` away in `active-profile.txt` in the documents, that other mods are on when they are placed, and that
+  mods can lie in the documents too. The file is called `profile.txt` today; the viewer reads it ("The player's own lists").
+- Fields of `modinfo.json`, Anno 1800 (of 37): ModID, Version, ModName, Category 37; Description 36; CreatorName 35;
+  IncompatibleIds, ModDependencies, CreatorContact 34; DLCDependencies 32; KnownIssues 26; LoadAfterIds 25; DeprecateIds,
+  ModioResourceId 15; Image 13; changelog 8; GuidRanges 1. `LoadAfterIds` can hold a `*`.
+- The same, Anno 117 (of 8): Anno (always 8), ModID, Version, Difficulty, Category, ModName, Description 8; GameSetup 7; Scripts 3;
+  Dependencies 2 (with Require, Optional, LoadAfter, Deprecate, Incompatible); Author, Options, Development and four fields of
+  the older form 1. The `modinfo.json` in the top folder of the game says `"Anno": 7` and no more than a name.
+- What a ModOp looks like. Anno 1800, 1,415 of them: `Type` always, beside it `GUID`, `Path`, `Content`, `Condition`, `Template`,
+  `AllowNoMatch`. Anno 117, 686: 557 in a shorter form that has the kind as the attribute (`Add="..."`, `Merge="..."`, with `GUID` or
+  `Property`), the others as Anno 1800. Beside them `Group` (with or without `Condition`) and, in Anno 1800, `Include File`.
+  The kinds are written with large and small letters (`AddNextSibling`, `addNextSibling`); counted here as one.
+- What they change: Anno 1800: texts 121 files, assets.xml 26, included files 29, `infotips/export.bin.xml` 11, templates.xml 2,
+  properties.xml 1. Anno 117: texts 24, assets.xml 5.
+- Mods with models: Anno 1800 five (`Taludas_FixedBarFlag`, `Taludas_CampherCinnamonTrees` with meshes and pictures of its own,
+  `Taludas_FixedFanFactory`, `Taludas_DLCTextureFixes`, `Taludas_DrugstoreFurnitureStoreIcons`), Anno 117 one
+  (`roman-quay-ground-patterns`: 333 .cfg that use the game's pictures).
+
+Anno 1800, 37 mods:
+
+| ModID, version | Files of its own | Over a file of the game | New | Lists of changes | ModOps by kind | What it says of other mods |
+|---|---|---|---|---|---|---|
+| `Community_Patch` 1.0263 | 1 lua | 0 | 1 | 3 | add 123, merge 35, remove 20, replace 12, addnextsibling 5 | LoadAfterIds \*, 1_TextBugfixes, CycleShipSkins; DeprecateIds Community_Patch_small, Community_Patch_big |
+| `1_TextBugfixes` 1.012 | - | 0 | 0 | 11 | replace 175, add 55 | - |
+| `Taludas_FixedBarFlag` 1.0.0 | 3 dds, 2 cfg, 2 ifo, 1 fc | 6 | 2 | 0 | - | - |
+| `Taludas_CampherCinnamonTrees` 1.21 | 5 rdm, 3 dds, 2 ifo, 2 prp, 1 png, 1 cfg, 1 fc | 1 | 14 | 12 | add 12, replace 6, remove 4, addnextsibling 3 | - |
+| `Taludas_ConsumerPriorityforMultifactories` 1.0.0 | - | 0 | 0 | 1 | add 1 | - |
+| `Taludas_DepartmentStoreIconSwap` 1.0.0 | - | 0 | 0 | 1 | replace 2 | - |
+| `Taludas_FixedFanFactory` 1.0.0 | 1 cfg, 1 fc, 1 ifo | 0 | 3 | 1 | replace 1 | - |
+| `Taludas_FixedFertiliserSiloUnlock` 1.0.1 | - | 0 | 0 | 1 | merge 1, add 1 | - |
+| `Taludas_HaciendaArtistaNeedRepositioning` 1.0.1 | - | 0 | 0 | 1 | addprevsibling 2, merge 2, remove 2 | LoadAfterIds \* |
+| `ToolTip_OtherResidences` 1 | - | 0 | 0 | 12 | add 11, replace 2 | - |
+| `Taludas_DLCTextureFixes` 1.0.0 | 8 bfg, 8 cfg, 8 ifo | 24 | 0 | 0 | - | - |
+| `Taludas_TransporterRange` 1.0.1 | - | 0 | 0 | 1 | merge 1 | - |
+| `Taludas_UnhideArtistaOilChain` 1.0.0 | - | 0 | 0 | 1 | add 1 | - |
+| `shared-pools-and-definitions` 10.16 | - | 0 | 0 | 20 | merge 150, addnextsibling 122, replace 87, remove 23, add 20, addprevsibling 3 | DeprecateIds jakob_shared_base |
+| `Taludas_DrugstoreFurnitureStoreIcons` 1.0.1 | 6 bfg, 6 cfg, 6 ifo, 3 fc, 2 png | 0 | 23 | 1 | replace 6 | - |
+| `Settle1stIslandDelay_Serp` 1.001 | - | 0 | 0 | 1 | merge 3 | - |
+| `CycleShipSkins` 0.0.1 | - | 0 | 0 | 12 | add 12 | - |
+| `Better_Pipette_and_Stamp_Tool_Serp` 1.011 | - | 0 | 0 | 1 | replace 2, merge 1 | - |
+| `MP_LaFortune_Peace_Serp` 1.0 | - | 0 | 0 | 1 | replace 1 | - |
+| `Harder_WinConditions_Serp` 1.011 | - | 0 | 0 | 1 | merge 1 | - |
+| `shared_IncompatibleModsPopUp` 1.023 | 2 lua | 0 | 2 | 12 | add 23, replace 1, addnextsibling 1 | ModDependencies shared_EventOnGameLoaded_Serp; LoadAfterIds shared_EventOnGameLoaded_Serp, shared_LuaTools_Medium_Serp |
+| `shared_EventOnGameLoaded_Serp` 1.02 | 1 lua | 0 | 1 | 1 | addnextsibling 1 | - |
+| `infotip-jakob` 1.0.2 | - | 0 | 0 | 1 | addprevsibling 1 | - |
+| `MoreInfoTooltipsNew_Serp` 1.0054 | - | 0 | 0 | 9 | addnextsibling 21, remove 15, replace 11, merge 8, add 6, addprevsibling 1 | ModDependencies TooltipBugFixes_Serp; LoadAfterIds TooltipBugFixes_Serp, ShipyardForBuffsTooltip_Serp, jakob-modular-factories |
+| `TooltipBugFixes_Serp` 1.0421 | - | 0 | 0 | 27 | add 88, replace 42, addnextsibling 35, remove 18, merge 11, addprevsibling 2 | LoadAfterIds lion053_Enbesa_Tourism; DeprecateIds FixPopTooltip_Serp, FixTooltipGodlikePermitBuildCosts_Serp |
+| `NumericSuccessChange_Serp` 1.031 | - | 0 | 0 | 11 | replace 132 | - |
+| `Repair_All_Ruins_Key_Serp` 1.003 | - | 0 | 0 | 1 | add 1 | - |
+| `shared_Downgrade_Keyind_Serp` 1.0 | - | 0 | 0 | 1 | add 1 | - |
+| `shared_ItemsetTooltip_Serp` 1.0 | - | 0 | 0 | 13 | add 25, merge 6, addnextsibling 2 | LoadAfterIds \*, mod_adjustments_production_works_kurila |
+| `Shorter_Notifications_Serp` 1.001 | - | 0 | 0 | 2 | merge 4 | LoadAfterIds \*, Community_Patch, NewHorizons, new_horizons_languages |
+| `ShowBuffTargetsTooltip_Serp` 1.0 | - | 0 | 0 | 1 | replace 1 | - |
+| `TradeRouteMinAmount0_Serp` 1.001 | - | 0 | 0 | 1 | replace 1 | - |
+| `shared-infotip-fix-tourist-buildings-lion053` 1.0 | - | 0 | 0 | 1 | replace 12 | - |
+| `shared_TT_MenuInputOutputAmounts_Serp` 1.12 | - | 0 | 0 | 12 | add 11, addprevsibling 2, remove 2 | - |
+| `TooltipSupportModPalaceMinistryHacienda_Serp` 1.0 | - | 0 | 0 | 1 | replace 4 | - |
+| `TT_MultipleInputAmountUpgrade` 1.02 | - | 0 | 0 | 13 | add 11, remove 3, addnextsibling 2, addprevsibling 1 | - |
+| `AnnoFixes_Test_LoadNewWorld` 0.1 | - | 0 | 0 | 1 | addnextsibling 1 | - |
+
+Anno 117, 8 mods:
+
+| ModID, version | Files of its own | Over a file of the game | New | Lists of changes | ModOps by kind | What it says of other mods |
+|---|---|---|---|---|---|---|
+| `free-farmfields-ubi` 1.0.1 | - | 0 | 0 | 1 | merge 1 | - |
+| `hot-reload-ubi` 1.0.1 | - | 0 | 0 | 1 | add 1 | - |
+| `infinite-material-ubi` 1.0 | - | 0 | 0 | 0 | - | - |
+| `infinite-money-ubi` 1.0.2 | - | 0 | 0 | 0 | - | - |
+| `roman-quay-ground-patterns` 1.3.0 | 333 bfg, 333 cfg | 0 | 666 | 13 | add 482, remove 2, merge 1, addprevsibling 1 | - |
+| `imperium-tools-taller-needs-list` 1.2.0 | 1 no ending | 1 | 0 | 0 | - | - |
+| `anno117-islands` 0.1 | - | 0 | 0 | 1 | - | - |
+| `cheat-keybinds-serp` 1.15.0 | 15 png, 1 lua | 0 | 16 | 13 | addnextsibling 94, add 73, replace 28, merge 3 | Dependencies/Optional console-ubi; Dependencies/LoadAfter hot-reload-ubi, console-ubi |
+
 ## Whole-game audits
 
 - CHECKED, not bugs: eoy21 FishPond white bridge (unshipped dev texture), Simplelife tractor holes (engine alpha test 0.3), Heavy 06 idle.
@@ -1463,7 +1791,7 @@ DeepSeek's own text for this place is not in the repository; its short form stan
   - **89 of the 97 objects' own first `.ifo` have the dummy `warflag`.** The **8 without** (all with flag asset 102303): `data/dlc03/graphics/buildings/special/airship_landing_platform/airship_landing_platform_v1.ifo` (112726), `..._v2.ifo` (116003), `..._v3.ifo` (116004); `data/graphics/buildings/special/harbor_12/harbor_12.ifo` (100781); `data/dlc06/graphics/buildings/storytelling/fortress/fortress_kontor.ifo` (123720); `data/graphics/buildings/production/coastal_colony01_01/coastal_colony01_01.ifo` (1010339); `data/graphics/buildings/special/harbor_01_colony_01/harbor_01_colony_01.ifo` (101278; its second cfg variation `harbor_01_colony_01_var02.ifo` does have `warflag`, the only one of the 8 with a warflag `.ifo` anywhere in its folder); `data/graphics/buildings/production/coastal_colony01_02/coastal_colony01_02.ifo` (101262). For these the consumer `0x140cf1bb0` takes the fallback (building position, yaw 0) when the dummy lookup at `0x140cf1ced` finds nothing.
   - The other **42 of 131**: **21** are non-first `<Filename>` variation `.ifo` files of the same 130 assets (`dlc07/graphics/buildings/special/harbor_module_01..06` corner/cross/tcross 18; `harbor_01_var02.ifo` for 1010519; `harbor_01_colony_01_var02.ifo` for 101278; `harbor_01_colony02_var02.ifo` for 117870) and **21** belong to no `<Filename>` `.cfg` of the 130 assets: `cdlc15` `kontor_01_01`, `kontor_02`, `kontor_03`, `kontor_04` (4); `dlc06` `kontor_01_colony_02/kontor_colony02_main_01` (1); `dlc10/scenario02` (11: coastal_01, coastal_02, coastal_colony01_02, harbor_01_colony_01_var02, harbor_02_colony01, harbor_07_colony_01, harbor_08_colony, harbor_office_colony01, kontor_colony01_01, kontor_colony01_02, kontor_colony01_03); `dlc11` `flak_cannon_tower_platform_arctic_no_decal` and `..._moderate_no_decal` (2); `dlc12` `game_object_beach_house_01` (1); `eoy21` `coastal_01` and `coastal_02/coastal_02_01` (2). If any variation of the 130 assets counts, 110 of 131 belong to them (and 90 of 97 objects have at least one `.cfg` whose `.ifo` has the dummy).
 
-## Anno 1800: the rails of a mine and the water channels — `WorkAreaPath/AreaPathConfig` (job 82, 2026-12-27, installed exe raw `code` + shipped files; PARTLY — step/turn algorithm and standalone rendering still open)
+## Anno 1800: the rails of a mine and the water channels — `WorkAreaPath/AreaPathConfig` (job 82, 2026-12-27, installed exe raw `code` + shipped files; PARTLY — step/turn algorithm and standalone rendering still open) **[Job 197, 2026-12-29: path chain, tiling/stretch, per-vertex bend/turn and standalone record/updater re-read and written whole; remaining UNKNOWN listed in "Job 197".]**
 
 - **Property and readers (PROVEN).** `WorkAreaPath` is property id **387 (`0x183`)**: property-name table built by `0x141ff4090` from base `0x145f0a110`; entry 387 at `0x145f0ad28` -> `0x14512b688` `"WorkAreaPath"`. Property-definition vtable `0x145116448`: slot 8 `0x140de3450` (`0x140de3465 lea rdx,[0x14512b688]` -> `0x14004f950`), slot 20 `0x140de3490` returns 387 (`0x183`). Type-id factory `0x141feb9b0` case 387 at `0x141feec2e`: alloc 24 B (`b9 18 00 00 00`), ctor `0x14212a750`. `AreaPathConfig` value class vtable `0x1452bfd28` (9 slots: ctor `0x14212a750`, dtor `0x14212a790`, reader `0x14212a8a0`, resolver slot 3 `0x14212a7f0`, clone slot 8 `0x14212a900`): layout `+0x00` vtable, `+0x08` parent, `+0x10` string pointer. Reader **`0x14212a8a0`** (95 B): `0x14212a8b6 48 8D 15 C3 14 19 03 lea rdx,[0x1452bbd80] "AreaPathConfig"`, `0x14212a8c0 E8 FB 22 F6 FD call 0x14008cbc0` (presence), clears/frees old `+0x10` (`0x14212a8c9/8cd`, free `0x1443d6500` at `0x14212a8da`), reads string `0x14212a8ed call 0x1420a1800(..., &this+0x10)` (`0x14212a8df lea r8,[rbx+10h]`). Getter `0x142012590`: `0x1420125a6 B8 83 01 00 00 mov eax,183h`, `0x1420125bb E8 90 C9 08 00 call 0x14209ef50`, returns `q[s_58+8]`; cfg path string at that object `+0x10`. Slot settings reader `0x1420d13f0` (vtable `0x1452c1c40`) reads `SnapsToSlot` `+0x10`, `SlotType` `+0x12`, `WorkArea` `+0x14`, `WorkAreaPathSnapDummy` string `+0x20` at `0x1420d1602` (`0x14008cbc0` presence at `0x1420d15d9`).
 - **Shipped data (PROVEN, files checked).** `AreaPathConfig` non-empty in **13** asset uses: 10x `data/graphics/buildings/production/mining_01/mining_rail_01.cfg`; 3 water channels: `data/dlc06/graphics/buildings/production/production_colony02_15/production_colony02_15_channel_01.cfg`, `.../production_colony02_23/production_colony02_23_channel_01.cfg`, `data/dlc06/graphics/buildings/special/river_mine_colony_02/riverslot_waterpump_channel_01.cfg`. Two mining WorkAreas have empty `AreaPathConfig` (e.g. 100418 clay); template default only `test_data/.../coal_mining_rail.cfg`. `mining_rail_01.cfg` (8951 B): `<Models>` MODEL 3 materials (`conveyor`, `conveyor2`, `material5`), `FileName data\graphics\buildings\production\mining_01\rdm\mining_rail_01.rdm` (116093 B), sequences 1000/3000; bounds Center `(0.001953,-1.171547,0.001831)`, Extent `(1.001953,1.199547,0.261841)` -> x≈`[-1.000,1.004]` (2.004), y≈`[-2.371,0.028]` (2.399 long), z≈`[-0.260,0.264]` (0.524 high): origin at y≈0 end, piece extends along -Y; [WRONG, 2026-12-28 (job 87): the piece's long axis is local X, aligned to the curve tangent; local Z is lateral, local Y is up; supports extend down -Y; see Job 87 below] `mining_rail_01.ifo` (1468 B) has no `<Dummy>`. Path carriers: `1000253` "slot mining workarea mountain" / `100419` "slot mining workarea cave" (Template `WorkAreaSlot`): Object Variation `mining_02_slot_01.cfg` / `mining_01_slot_01.cfg`; Slot `SlotType` `WorkAreaMountain`/`WorkAreaCave`, `WorkAreaPathSnapDummy=mining_mountain`, `BezierPath`: `StartPositionDummyName=mining_mountain`, `TransformOnlyStartPoint=1`, `CreatedInPathEditor=0`; `117742` "Riverslot_workarea" (Template `WorkAreaRiverSlot`): `WorkAreaPathSnapDummy=slot_station`, `WorkAreaStayVisibleWithoutSnapPartner=1`, `BezierPath/StartPositionDummyName=slot_station`, `TransformOnlyStartPoint=1`. Dummies: `mining_01.ifo` has `mining_ground` at `(0.547051, 0.06324143, 0.02491695)`; `mining_01_slot_01.ifo`, `mining_02_slot_01.ifo`, `mining_colony03_slot_01.ifo` have `mining_mountain`; `production_colony02_15_station_01.ifo`, `production_colony02_23_station_01.ifo`, `riverslot_waterpump_station_01.ifo` have `slot_station` (waterpump also `irrigation_connector`).
@@ -1485,9 +1813,9 @@ DeepSeek's own text for this place is not in the repository; its short form stan
 
 **Job 82 follow-up: step/turn along the BezierPath and standalone record (2026-12-27, installed exe `short`/`code`; addresses verified raw at `0x141ed7c0e`, `0x141ed96f5..0x141ed9733`, `0x140de36d2..0x140de36f5`, `0x1420d1624..0x1420d162e`).**
 
-- **(b) Path visual chain and step/turn math — PROVEN from `short` formulas (instruction addresses; raw `code` verified at key points).** Command **73 (`0x49`)** from `0x14f8ea5c0` is dispatched by `CRenderInterface::ProcessCommands 0x141c46150` (`case 73` at `0x141c48afb` -> `0x141c55260` at `0x141c48bdf`); `0x141c55260` finds the render object `t3` by id in `[arg1+0x178]`, checks flag byte `[arg1+0x190]` (`0x141c552cd..0x141c552d6`), and if `[t3+0x48]&1` (`0x141c552ed`) gets model record `r2=0x141cbfb90(t3,2,0)` (`0x141c55311`), lazily allocates 1032 B path mesh `r2+0xb0` (`0x141c55373 0x1443d5968(1032)`, ctor `0x141ed3620`, vtable `0x145206470` at `0x141c5538f`, subobject vtable `0x1450fd6d0` at `+0x380` `0x141c553a4`, reset `0x141fb5b10` at `0x141c553c2`), and calls **`0x141ed7b30(r2+0xb0, q[q[q[r2+0x10]+0xd0]+0x38], count, points, scalar)` at `0x141c5545b`**; bounds `0x141cad850` at `0x141c554b2`. `0x141ed7b30` resets curve `+0x380` (`0x141ed7b60`), stores scalar `f[+0x3a0]` (`0x141ed7b6e`), adds `arg3` points of 12 B via `0x141fb5c30` (`0x141ed7bf6`), **tessellates `0x141fb6420(curve,0)` at `0x141ed7c0e`** (`33 D2 xor edx,edx; 48 8D 8E 80 03 00 00 lea rcx,[rsi+380h]; E8 0D E8 0D 00 call 0x141fb6420`), builds mesh `0x141ed7cf0(this, modelConfig)` at `0x141ed7c6a`, bounds `0x14239bd60` (`0x141ed7c89`), slots `0x141ed45d0`/`0x141ed4e60`/`0x141ed5020`, LOD `0x141ed3850`. BezierCurve (`+0x380`) defaults `0x141fb5b10`: `+0x20=0.16666667`, `+0x24=0.1`, `+0x28=0.001`, `+0x2c=0`, `+0x30=0xffff00ff`, `+0x5c/+0x60/+0x64=1.0`, `+0x68=0` (total length) -> `f[this+0x3e8]` is curve length; samples vector `+0x38..+0x40`, 24-B samples (`0x141fb69f0`): distance +0, position +4/+8/+0xc. Arc-length parameterization: `eval_position 0x141fb69f0` (`0x141fb6a71`) uses `s = clamp(t,0,1)*f[curve+0x68]`, binary search `0x141fb7180`, linear interpolation; `eval_direction 0x141fb6b50` (`0x141fb6c25`) same and normalized `(p2-p1)/|p2-p1|` (`0x141fb6d55`). **Stepping (`0x141ed7cf0`):** model segments = `arg2+0x60..0x68`, mesh `+0x20..+0x28`, vertex count `+0x44`, index count `+0x48`, vertex bytes `+0x50`, indices `+0x58`; segment bounds `0x14239c0c0` (`0x141ed7f3f`, `0x141ed8052`, `0x141ed8195`); reference length `v48 = floor(extent*100)/100` of selected segment `s_19c` (bounds loop `0x141ed7e60..0x141ed8009`, picks largest; exact component unclear); piece length `f4/100 = floor(extent*100)/100` per segment (`0x141ed81bd`); total `L = f[arg1+0x3e8]`. **"ramp_" segments** (`0x14520e304 = 72 61 6d 70 5f 00`, `home_20` at `0x141ed80c6`/`0x141ed815e`): 2 copies (`s_188=2`), `v74 = 1` if `L >= 2*v48` else `L/(2*v48)`, placed at base distance 0 and `L - v74*v48` (`0x141ed86ac`, `0x141ed8748`). **Normal segments:** if `2*v48 >= L` -> 0 copies; else `t7 = max((L-2*v48)/(f4/100),1)`, `N=int(t7)`; if piece > remaining `v74=remaining/pieceLen`, else `v74=(t7-floor(t7))/N + 1` (`0x141ed81fa..0x141ed8271`); copies at base distance `d0 = v48` (or 0 if no selected segment) and step **`v74*(f4/100)`** (`0x141ed8758..0x141ed8812`) — N copies evenly distributed, stretched to fill `L-2*v48` between the end margins. **Per-vertex bend/turn (`0x141ed92d0` called per copy at `0x141ed86ac`/`0x141ed8748`/`0x141ed87ff`):** per vertex position read `0x141ed8ca0`, then `t25 = arg8*v6 + arg7`, `t26 = clamp(t25 / f[this+0x3e8], 0, 1)` (`0x141ed96f5 maxss/minss`, `0x141ed96fd`); `eval_direction(curve,&s_f0,t26)` at `0x141ed9700 E8 4B D4 0D 00 call 0x141fb6b50`; `eval_position(curve,&s_108,t26)` at `0x141ed971b E8 D0 D2 0D 00 call 0x141fb69f0`; yaw `f3 = 0x14499a608(s_e8, s_f0)` at `0x141ed972a E8 D9 0E AC 02 call 0x14499a608`, wrapped `[0,2π)` via `0x144b9bb0c` (`0x141ed9733`, fmodf, `6.28318548`), `sinf((v9^sign)*0.5)` `0x141ed9783`, `cosf(v9*0.5)` `0x141ed97a5`, quaternion-style rotation about Y applied to vertex offset then curve position added (`t48=...+s_108`, `t49=...+(s_104+v8)`, `t50=...+s_100` at `0x141ed9902..0x141ed990f`); bounds updated `0x141ed9916..0x141ed995e`; result written by `0x141ed8f70` at `0x141ed9974`; up to 3 extra vertex-attribute streams rotated same way (`0x141ed9995..0x141eda1c2`). Optional branch `u8(arg19)!=0` (`0x141ed9485..0x141ed96c3`) does extra angle-space rebuild with `sin/cos(±1.57079637)` (possible ramp/curve wrap) — not decoded. [solved 2026-12-28 (job 87): `arg19=1` only for the second ramp; mirrors x (`max.x - x`), negates z, keeps y] Buffer output size `vertexCount*copies*stride` (`0x141ed859a..`, stride `0x144289870(seg+0x20)`), copy via `0x1443d82b0` (`0x141ed943f`), offset `[arg3] += vcount*stride` (`0x141ed9320`). `f[this+0x3a0]` stored at `0x141ed7b6e` not read in `0x141ed7cf0` (consumer UNKNOWN); index remapping (`+0x58`) not seen; [job 87: indices are copied per piece by `0x141eda280`, adding the vertex base offset; see below] exact yaw formula inside `0x14499a608` INFERRED (tool hint `atan2(z1-z0,x1-x0)`) [confirmed 2026-12-28 (job 87): `yaw = atan2(dir.z, dir.x)`, PROVEN by running `0x14499a608`]; which bounds component is `v48` unknown. [solved 2026-12-28 (job 87): `v48 = floor((|min.x|+|max.x|)*100)/100` of the longest mesh before the first, whose name begins with `ramp_`; 0 if there is none]
+- **(b) Path visual chain and step/turn math — PROVEN from `short` formulas (instruction addresses; raw `code` verified at key points).** Command **73 (`0x49`)** from `0x14f8ea5c0` is dispatched by `CRenderInterface::ProcessCommands 0x141c46150` (`case 73` at `0x141c48afb` -> `0x141c55260` at `0x141c48bdf`); `0x141c55260` finds the render object `t3` by id in `[arg1+0x178]`, checks flag byte `[arg1+0x190]` (`0x141c552cd..0x141c552d6`), and if `[t3+0x48]&1` (`0x141c552ed`) gets model record `r2=0x141cbfb90(t3,2,0)` (`0x141c55311`), lazily allocates 1032 B path mesh `r2+0xb0` (`0x141c55373 0x1443d5968(1032)`, ctor `0x141ed3620`, vtable `0x145206470` at `0x141c5538f`, subobject vtable `0x1450fd6d0` at `+0x380` `0x141c553a4`, reset `0x141fb5b10` at `0x141c553c2`), and calls **`0x141ed7b30(r2+0xb0, q[q[q[r2+0x10]+0xd0]+0x38], count, points, scalar)` at `0x141c5545b`**; bounds `0x141cad850` at `0x141c554b2`. `0x141ed7b30` resets curve `+0x380` (`0x141ed7b60`), stores scalar `f[+0x3a0]` (`0x141ed7b6e`), adds `arg3` points of 12 B via `0x141fb5c30` (`0x141ed7bf6`), **tessellates `0x141fb6420(curve,0)` at `0x141ed7c0e`** (`33 D2 xor edx,edx; 48 8D 8E 80 03 00 00 lea rcx,[rsi+380h]; E8 0D E8 0D 00 call 0x141fb6420`), builds mesh `0x141ed7cf0(this, modelConfig)` at `0x141ed7c6a`, bounds `0x14239bd60` (`0x141ed7c89`), slots `0x141ed45d0`/`0x141ed4e60`/`0x141ed5020`, LOD `0x141ed3850`. BezierCurve (`+0x380`) defaults `0x141fb5b10`: `+0x20=0.16666667`, `+0x24=0.1`, `+0x28=0.001`, `+0x2c=0`, `+0x30=0xffff00ff`, `+0x5c/+0x60/+0x64=1.0`, `+0x68=0` (total length) -> `f[this+0x3e8]` is curve length; samples vector `+0x38..+0x40`, 24-B samples (`0x141fb69f0`): distance +0, position +4/+8/+0xc. Arc-length parameterization: `eval_position 0x141fb69f0` (`0x141fb6a71`) uses `s = clamp(t,0,1)*f[curve+0x68]`, binary search `0x141fb7180`, linear interpolation; `eval_direction 0x141fb6b50` (`0x141fb6c25`) same and normalized `(p2-p1)/|p2-p1|` (`0x141fb6d55`). **Stepping (`0x141ed7cf0`):** model segments = `arg2+0x60..0x68`, mesh `+0x20..+0x28`, vertex count `+0x44`, index count `+0x48`, vertex bytes `+0x50`, indices `+0x58`; segment bounds `0x14239c0c0` (`0x141ed7f3f`, `0x141ed8052`, `0x141ed8195`); reference length `v48 = floor(extent*100)/100` of selected segment `s_19c` (bounds loop `0x141ed7e60..0x141ed8009`, picks largest; exact component unclear); piece length `f4/100 = floor(extent*100)/100` per segment (`0x141ed81bd`); total `L = f[arg1+0x3e8]`. **"ramp_" segments** (`0x14520e304 = 72 61 6d 70 5f 00`, `home_20` at `0x141ed80c6`/`0x141ed815e`): 2 copies (`s_188=2`), `v74 = 1` if `L >= 2*v48` else `L/(2*v48)`, placed at base distance 0 and `L - v74*v48` (`0x141ed86ac`, `0x141ed8748`). **Normal segments:** if `2*v48 >= L` -> 0 copies; else `t7 = max((L-2*v48)/(f4/100),1)`, `N=int(t7)`; if piece > remaining `v74=remaining/pieceLen`, else `v74=(t7-floor(t7))/N + 1` (`0x141ed81fa..0x141ed8271`); copies at base distance `d0 = v48` (or 0 if no selected segment) and step **`v74*(f4/100)`** (`0x141ed8758..0x141ed8812`) — N copies evenly distributed, stretched to fill `L-2*v48` between the end margins. **Per-vertex bend/turn (`0x141ed92d0` called per copy at `0x141ed86ac`/`0x141ed8748`/`0x141ed87ff`):** per vertex position read `0x141ed8ca0`, then `t25 = arg8*v6 + arg7`, `t26 = clamp(t25 / f[this+0x3e8], 0, 1)` **[Job 197, WRONG incomplete, 2026-12-29: arguments adjusted first: +0.003 on arg8 (`0x141ed932b..9333`), -0.0015 on arg7 (`0x141ed93a5..93ad`), and v6 = x-min.x; station = (arg8+0.003)*(x-min.x)+(arg7-0.0015); see "Job 197".]** (`0x141ed96f5 maxss/minss`, `0x141ed96fd`); `eval_direction(curve,&s_f0,t26)` at `0x141ed9700 E8 4B D4 0D 00 call 0x141fb6b50`; `eval_position(curve,&s_108,t26)` at `0x141ed971b E8 D0 D2 0D 00 call 0x141fb69f0`; yaw `f3 = 0x14499a608(s_e8, s_f0)` at `0x141ed972a E8 D9 0E AC 02 call 0x14499a608`, wrapped `[0,2π)` via `0x144b9bb0c` (`0x141ed9733`, fmodf, `6.28318548`), `sinf((v9^sign)*0.5)` `0x141ed9783`, `cosf(v9*0.5)` `0x141ed97a5`, quaternion-style rotation about Y applied to vertex offset then curve position added (`t48=...+s_108`, `t49=...+(s_104+v8)`, `t50=...+s_100` at `0x141ed9902..0x141ed990f`); bounds updated `0x141ed9916..0x141ed995e`; result written by `0x141ed8f70` at `0x141ed9974`; up to 3 extra vertex-attribute streams rotated same way (`0x141ed9995..0x141eda1c2`). Optional branch `u8(arg19)!=0` (`0x141ed9485..0x141ed96c3`) does extra angle-space rebuild with `sin/cos(±1.57079637)` (possible ramp/curve wrap) — not decoded. [solved 2026-12-28 (job 87): `arg19=1` only for the second ramp; mirrors x (`max.x - x`), negates z, keeps y] Buffer output size `vertexCount*copies*stride` (`0x141ed859a..`, stride `0x144289870(seg+0x20)`), copy via `0x1443d82b0` (`0x141ed943f`), offset `[arg3] += vcount*stride` (`0x141ed9320`). `f[this+0x3a0]` stored at `0x141ed7b6e` not read in `0x141ed7cf0` (consumer UNKNOWN); index remapping (`+0x58`) not seen; [job 87: indices are copied per piece by `0x141eda280`, adding the vertex base offset; see below] exact yaw formula inside `0x14499a608` INFERRED (tool hint `atan2(z1-z0,x1-x0)`) [confirmed 2026-12-28 (job 87): `yaw = atan2(dir.z, dir.x)`, PROVEN by running `0x14499a608`]; which bounds component is `v48` unknown. [solved 2026-12-28 (job 87): `v48 = floor((|min.x|+|max.x|)*100)/100` of the longest mesh before the first, whose name begins with `ramp_`; 0 if there is none]
   - **confirmed 2026-12-27** (checks, read again in the installed exe): the pieces follow the curve by its length, each corner of a piece is set on the curve and turned by atan2(dz, dx) there (`0x141ed9700..0x141ed97a5`); at most 30 points, each less the first one (`0x14f8ea618..0x14f8ea6a0`).
-  - **2026-12-27, "exact component unclear" is found:** the length of a piece is |smallest x| + |largest x| of the mesh, cut to hundredths (`0x141ed8195..0x141ed81bd`). `s_19c` is the longest mesh whose name begins with `ramp_`, and only such a one (`0x141ed7ee8`, `0x141ed7f8a`); v48 is its length, and 0 when there is none (`0x141ed8041`).
+  - **2026-12-27, "exact component unclear" is found:** the length of a piece is |smallest x| + |largest x| of the mesh, cut to hundredths (`0x141ed8195..0x141ed81bd`). `s_19c` is the longest mesh whose name begins with `ramp_`, and only such a one **[Job 197, confirmed 2026-12-29; comparison uses abs masks on both bounds `0x141ed7f8a`; see "Job 197".]** (`0x141ed7ee8`, `0x141ed7f8a`); v48 is its length, and 0 when there is none (`0x141ed8041`).
   - In short, for a mesh that is no ramp, total length L, piece length p: rest = L - 2 * v48; no piece when there is a ramp and 2 * v48 >= L; n = the whole number of max(rest / p, 1); each piece stretched to rest / n, the first one at v48 (`0x141ed820d..0x141ed8293`, `0x141ed875d..0x141ed8812`). A ramp stands at both ends, shortened when L < 2 * v48.
 - **(c) Standalone / no work area — flows PROVEN, rendered result still UNKNOWN.** `WorkAreaStayVisibleWithoutSnapPartner`: slot reader `0x1420d13f0` line `0x1420d162e 0x140077d90(v1, "WorkAreaStayVisibleWithoutSnapPartner"@0x1452b7b40, arg1+0x29, 0)` (`0x1420d1624 lea rdx,[0x1452b7b40]`, `lea r8,[r13+29h]`) -> settings byte `+0x29`, default 0/false; siblings `WorkAreaSupportsLogistic` +0x28 (`0x1420d1618`), `WorkAreaPathSnapDummy` string +0x20 (`0x1420d1602`), `SlotType` +0x12, `WorkArea` +0x14, `AutoChangeVariation` +0x18, `HighlightOnSelection` +0x19, `SlotCategoryName` +0x1c. `0x140de34c0` calls `0x14f624960(arg1,arg2)` (`0x140de34c9`), `0x14f624720(arg1)` (`0x140de34d1`), compares `b[arg1+0x10]` with `(i[q[arg1+8]+0x58] >> 5) & 1` (`0x140de34e6`), if changed stores and calls `0x14f6266b0(arg1)` (`0x140de34ee`). `0x14f6266b0` sets flag word `+0x44`: bit `0x80000` from `b[+0x10]`, bit `0x40` from `b[+0xa4]`; uses `(i[parent+0x58]>>5)&1` unless `(b[parent+0x58]&0x21)!=0` then `0x1402b2560()+0x48`; sends cmd 72 `0x141c58a30(...,4,id)`, `0x14f8eb540` (`0x141c58d40`), cmd 0x4f `0x141c58e60(...,id,flags,-1)`, cmd 73 `0x14f8ea5c0(...,id,BezierPath+0x10)` at `0x14f626999`; render-side effect of flag bits 0x80000/0x40 NOT traced. `0x140de3660` (178 B): `0x140de3682 (b[q[arg1+8]+0x58] & 1)==0` returns immediately; gets WorkAreaPath 387 from `q[arg1+8]+0x18`, requires cfg string non-null/non-empty (`0x140de36a2/36a8`); saves/clears thread-local `q[q:thread[88]]+0x1570` (`0x140de36c2..36c8`, restored `0x140de36fb`); `r2=0x140de3500(arg1)` at `0x140de36c8`, return if 0; **if `arg2 != 0` -> `0x140bf6f10(r2, q[arg1+0x58])` at `0x140de36de E8 2D 38 E1 FF`**; **else (`arg2 == 0`, standalone) and `b[arg1+0xa4] == 0` -> `0x140bf5eb0(r2, q[arg1+0x58])` at `0x140de36f5 E8 B6 27 E1 FF`**; if `b[arg1+0xa4] != 0` nothing (`0x140de36e5..0x140de36ec`). Callers: `0x14026d190` at `0x14026d6b7` calls `(r21,0)`; `0x140931650` at `0x140931659` calls `(q[arg2],0)`; `0x140de3400` at `0x140de3430` calls `(arg1,1)`; `0x1410664a0` at `0x141066b64` calls `(r13,u8(v40))`. `0x140de3500` (87 B): needs `w[arg1+0x54]` nonzero, `(b[arg1+0x54]&0x3f)!=0`, `w[arg1+0x54] >= 8192` (`0x140de351e`), `0x1408f4ee0()`, `0x1408f6e40(rcx, w[+0x54])` (`0x140de3529`), requires `q[r1+0x98]`, returns `0x140ed8b60(q[r1+0x98], i[q[r1+0x98]+0xac])` (`0x140de354a`). `0x140bf6f10` (1152 B, remove): FNV-1a hash of 64-bit owner id (`0xcbf29ce484222325`/`0x100000001b3`), looks up table `arg1+0xc0/+0xd8`, compares 64-bit keys (`0x140bf7033`), removes matching entries from `arg1+0xa8` lists, calls `0x140bf7840` per child and `0x140c32770(t17+0x18)` (`0x140bf7347`), frees entry `0x1443d6500`, decrements `q[arg1+0xb8]` (numbers 1 and 1300 `0x14550df2c`). `0x140bf5eb0` (905 B, create record when alone): if no live entry for owner id -> `0x140885340()` / `0x14088a570(manager, arg2, 1)` (`0x140bf600e`) owner object by GUID; `r3 = owner.vt3(378,1)` BezierPath (`0x140bf602e`), return silently if 0; `0x140231d10`/`0x14026b970` resolve owner; `r6=0x14088a570(...,33)` (`0x140bf6081`); `0x1408f4ee0()` session, table `+0x38`, `+0x68cc8` entries count `+0x68d90`, stride 0x14, matched by `i[entry]==i[r6+8]` (`0x140bf60d3..60e3`), entry has 4 floats `t11` + int at +0x10 (`s_30`); inserts record via `0x140c2d120(arg1+0xa8,&s_40,&home_10)` (`0x140bf610b`; resets BezierCurve at `rec+0x20` via `0x141fb5b10` at `0x140c2d20d`); copies owner BezierPath settings **`0x140bf6240(rec+0x20, r3+0x10)` at `0x140bf611a`**; rec bounds `+0xb8..+0xd4` from BezierPath `f[r3+0x60..0x74]` ± constants **3.0 (`0x14550db48`) / 4.0 (`0x14550dbec`)** (`0x140bf6176..0x140bf61ae`); `rec+0xa8 = int(f[r3+0x78]/t11.z)*1000` (`0x140bf61d6`), `rec+0xb0 = int(f[r3+0x78]/t11.w)*1000` (`0x140bf61f2`); `i[rec+0x18]=i[r6+8]` (`0x140bf61ff`); `r9=r6.vt3(387,1)` (`0x140bf6205`); if nonzero `i[rec+0xd0]=i[r9+0x4c]` (`0x140bf621a`) = width/2 from cfg (`0x14f624720`). What is shown vs hidden when alone: with no snap partner (`arg2=0`) and `b[+0xa4]==0`, `0x140bf5eb0` attaches a BezierPath-following record to `r2` (copied BezierCurve, bounds from BezierPath, two durations from `f[BezierPath+0x78]/speeds`, width from WorkAreaPath `+0x4c`); when a partner exists (`arg2!=0`) `0x140bf6f10` removes it. **Consumer/rendering of that record (`r2` type, readers of `+0xa8/+0xb0/+0xb8..+0xd4/+0xd0`) and writer of `b[arg1+0xa4]` were NOT traced -> actual visible difference and whether `+0xa4` is StayVisible or its negation remain UNKNOWN.**
   - **2026-12-27, for our program:** the curve belongs to the place on the island (`BezierPath`). An object that is looked at alone has none, so there is no rail to draw for it (INFERRED: that no curve is made without an island was not followed); the report should say so.
@@ -1500,11 +1828,11 @@ DeepSeek's own text for this place is not in the repository; its short form stan
   - **Curve to the renderer (`0x14f8ea5c0`, called at `0x14f626999` with `BezierPath+0x10`):** count = `(q[arg4+0x10]-q[arg4+8])/60` (60-B points), capped at **30** (`0x14f8ea618..62f`); writes `p[i]-p[0]` as 12-B floats (`0x14f8ea683..6a0`); scalar `f[arg4+0x20]` = BezierCurve `+0x20` at BezierPath+0x10, default `0x3e2aaaab` = 1/6 (`0x141fb5b10`, read `0x14f8ea6ac`); sends **cmd 73** (`vt6(0x49)`) + id + count + points + scalar + flush.
   - **Render side:** ProcessCommands `0x141c46150` case 73 at `0x141c48afb -> 0x141c55260` at `0x141c48bdf`; `0x141c55260` gets render object `t3` by id, model part `r2=0x141cbfb90(t3,2,0)` (`0x141c55311`), allocs path mesh `r2+0xb0` (1032 B, ctor `0x141ed3620`, vtable `0x145206470`, BezierCurve subobject `+0x380` vtable `0x1450fd6d0`, reset `0x141fb5b10`), calls `0x141ed7b30(r2+0xb0, q[q[q[r2+0x10]+0xd0]+0x38], n, points, scalar)` at `0x141c5545b`. `0x141ed7b30`: resets curve `+0x380`, stores scalar `f[this+0x3a0]=arg5` (`0x141ed7b6e`), adds points `0x141fb5c30(curve, point, zeros...)` at `0x141ed7bf6` (point record 60 B; position only), tessellates `0x141fb6420(curve,0)` at `0x141ed7c0e`, builds mesh `0x141ed7cf0(this, modelData)` at `0x141ed7c6a`. `0x141fb6420`: per point `0x141fb5e80` tangents, per segment `0x141fb71d0` subdivide, open curve (`arg2=0` stored `+0x2c`), 24-B samples `+0x38..+0x40` (distance +0, pos +4/+8/+0xC), total length curve `+0x68` = `f[this+0x3e8]`. `eval_position 0x141fb69f0` = clamp(t,0,1)*f[curve+0x68] with binary search `0x141fb7180`/sample lookup `0x141fb7000`/`0x141fb70c0`, linear interpolation; `eval_direction 0x141fb6b50` = normalized `(p2-p1)`. `0x14239c0c0` = vertex min/max xyz (arg2 min, arg3 max; init ±FLT_MAX `0x14239c0f4..117`).
   - **Mesh placement and tiling (`0x141ed7cf0`, raw + formulas):**
-    1. **Ramp reference:** scan segments `q[arg2+0x60]..q[arg2+0x68]`; only those whose name starts with `"ramp_"` (`0x14520e304`; check `0x141ed7ee8`/`0x141ed8140..8167`) are considered; pick largest `max+min` bounds sum (`0x141ed7f3f..7f8f`), index `s_19c` or `-1`. `v48 = floor((|min.x|+|max.x|)*100)/100` of that segment else 0 (`0x141ed8041..8080`: `andps` sign mask `0x141ed805c/8065`, `*100` `0x141ed806d`, `floorf 0x144c0af48` `0x141ed8072`, `/100` `0x141ed807b`). This is the ramp stride / ordinary-piece margin; 0 when no ramp.
+    1. **Ramp reference:** scan segments `q[arg2+0x60]..q[arg2+0x68]`; only those whose name starts with `"ramp_"` (`0x14520e304`; check `0x141ed7ee8`/`0x141ed8140..8167`) are considered; pick largest `max+min` bounds sum **[Job 197, clarified 2026-12-29: comparison uses abs masks on both bounds = largest x-extent |min.x|+|max.x| (`0x141ed7f8a`); same quantity as v48; see "Job 197".]** (`0x141ed7f3f..7f8f`), index `s_19c` or `-1`. `v48 = floor((|min.x|+|max.x|)*100)/100` of that segment else 0 (`0x141ed8041..8080`: `andps` sign mask `0x141ed805c/8065`, `*100` `0x141ed806d`, `floorf 0x144c0af48` `0x141ed8072`, `/100` `0x141ed807b`). This is the ramp stride / ordinary-piece margin; 0 when no ramp.
     2. **Piece length:** per segment `f4 = floor((|min.x|+|max.x|)*100)` (`0x141ed8195..81bd`; abs mask `0x141ed81a7/81b0`; `call 0x144c0af48` at `0x141ed81bd`), so `p = f4/100` m (cut down to 0.01). `L = f[this+0x3e8]`.
     3. **Ramp segment:** always 2 copies (`s_188=2`): at distance 0 and `L - v74*v48`, with `v74 = 1` if `L >= 2*v48` else `L/(2*v48)` (`0x141ed81cd..8208`, `0x141ed86ac`, `0x141ed8748`).
     4. **Non-ramp segment:** if a ramp exists and `2*v48 >= L` → 0 copies (`0x141ed8228..822e`); else `rest = L-2*v48` (or `L` if no ramp), `t7 = max(rest/p, 1)`, `n = int(t7)`; if `p > rest` → `v74 = rest/p`, else `v74 = (t7-floor(t7))/n + 1` (`0x141ed8236..8271`). Copies at `d0 = (s_19c>=0 ? v48 : 0) + k * v74 * p`, `k=0..n-1` (`0x141ed875d..8812`; `0x141ed880a addss xmm6,xmm7` step `v74*p`), so `n*step = rest`: evenly stretched between margins.
-    5. **Per-vertex bend/turn `0x141ed92d0` (called at `0x141ed86ac/8748/87ff`):** 19th arg `[rbp+110h]` = 0 for first/ordinary copies (`0x141ed862c`, `0x141ed8780`), **1 only for the second ramp** (`0x141ed86d3`). Vertex `(x,y,z)` read `0x141ed8ca0`. Normal (`arg19=0`): `x'=x-min.x`, `z'=z`, `y'=y`. Second ramp (`arg19=1`, `0x141ed9459` non-zero): with `sin(-π/2)`/`cos(π/2)` (`0x14550e1e4`, `0x14550d938`) and `|max.x|+|min.x|`: `x' = (|max.x|+|min.x|) - (x-min.x)` (= `max.x - x` symmetric), `z' = -z`, `y' = y` (reversed end-for-end). Effective distance: `0x141ed932b movss xmm0,[rbp+0B8h]; addss xmm0,[0x14550d47c]` (+**0.003** on factor arg8) and `0x141ed93a5 movss xmm0,[rbp+0B0h]; subss xmm0,[0x14550d464]` (−**0.0015** on start distance arg7); `t25 = (arg8+0.003)*(x'-min.x) + (arg7-0.0015)`, `t26 = clamp(t25/L, 0, 1)` (`0x141ed96ca..96fd`: mulss, addss, divss `[rax+3E8h]`, maxss 0, minss 1). `eval_direction(curve,&s_f0,t26)` at `0x141ed9700`; `eval_position(curve,&s_108,t26)` at `0x141ed971b`. **Yaw:** `0x141ed9720 movss xmm1,[rbp-78h]` (dir.x), `0x141ed9725 movss xmm0,[rbp-70h]` (dir.z), `0x141ed972a call 0x14499a608`; `run 0x14499a608 xmm0=1,0,0,-1 xmm1=0,1,0,0` → `π/2,0,0,-π/2` → **return = atan2(xmm0,xmm1)**, so **`yaw = atan2(dir.z, dir.x)`**; wrapped `[0,2π)` via `fmodf 0x144b9bb0c(yaw,6.28318548)` at `0x141ed9733` plus `+2π` if negative / `2π→0` (`0x141ed973f..974e`). **Turn/placement:** `f5=sinf(-yaw/2)`, `f6=cosf(yaw/2)` (`0x141ed9774..97a5`, 0.5 at `0x14550d700`, sign flip via `xorps` `-0` at `0x14550f8c0`), then `world.x = pos.x - sin(yaw)*z'`, `world.y = pos.y + y'`, `world.z = pos.z + cos(yaw)*z'` (`0x141ed9902/9908/990f`; short: `pos.x - 2sc z'`, `pos.y + y'`, `pos.z + (c²-s²) z'`). So **local X is the arc station** (each vertex gets its own curve position/yaw), **local Z lateral** rotated `+z' → (-sin yaw, 0, cos yaw)`, **local Y up**; long axis follows tangent `(cos yaw,0,sin yaw)`. Bounds updated `0x141ed9916..995e`; result written `0x141ed8f70` (`0x141ed9974`); up to 3 extra attribute streams rotated with same quaternion (`0x141ed9995..0x141eda1c2`). Index buffer per copy via `0x141eda280` (copies mesh indices `q[mesh+0x58]`, count `i[mesh+0x48]`, adds vertex base offset; ramps `0x141ed891d/8962`, normal `0x141ed89bc`), size from stride table `0x1454daf50 + indexSize*4`; vertex bytes = `vertexCount*copies*stride` (`0x141ed8582..8600`), buffers allocated `0x141ed8a20`/copied `0x141ed8a32`.
+    5. **Per-vertex bend/turn `0x141ed92d0` (called at `0x141ed86ac/8748/87ff`):** **[Job 197, confirmed/refined 2026-12-29: arg19=1 second ramp mirrors x'=(|max.x|+|min.x|)-(x-min.x), z'=-z, y'=y; world rotation formula confirmed; see "Job 197".]** 19th arg `[rbp+110h]` = 0 for first/ordinary copies (`0x141ed862c`, `0x141ed8780`), **1 only for the second ramp** (`0x141ed86d3`). Vertex `(x,y,z)` read `0x141ed8ca0`. Normal (`arg19=0`): `x'=x-min.x`, `z'=z`, `y'=y`. Second ramp (`arg19=1`, `0x141ed9459` non-zero): with `sin(-π/2)`/`cos(π/2)` (`0x14550e1e4`, `0x14550d938`) and `|max.x|+|min.x|`: `x' = (|max.x|+|min.x|) - (x-min.x)` (= `max.x - x` symmetric), `z' = -z`, `y' = y` (reversed end-for-end). Effective distance: `0x141ed932b movss xmm0,[rbp+0B8h]; addss xmm0,[0x14550d47c]` (+**0.003** on factor arg8) and `0x141ed93a5 movss xmm0,[rbp+0B0h]; subss xmm0,[0x14550d464]` (−**0.0015** on start distance arg7); `t25 = (arg8+0.003)*(x'-min.x) + (arg7-0.0015)`, `t26 = clamp(t25/L, 0, 1)` (`0x141ed96ca..96fd`: mulss, addss, divss `[rax+3E8h]`, maxss 0, minss 1). `eval_direction(curve,&s_f0,t26)` at `0x141ed9700`; `eval_position(curve,&s_108,t26)` at `0x141ed971b`. **Yaw:** `0x141ed9720 movss xmm1,[rbp-78h]` (dir.x), `0x141ed9725 movss xmm0,[rbp-70h]` (dir.z), `0x141ed972a call 0x14499a608`; `run 0x14499a608 xmm0=1,0,0,-1 xmm1=0,1,0,0` → `π/2,0,0,-π/2` → **return = atan2(xmm0,xmm1)**, so **`yaw = atan2(dir.z, dir.x)`**; wrapped `[0,2π)` via `fmodf 0x144b9bb0c(yaw,6.28318548)` at `0x141ed9733` plus `+2π` if negative / `2π→0` (`0x141ed973f..974e`). **Turn/placement:** `f5=sinf(-yaw/2)`, `f6=cosf(yaw/2)` (`0x141ed9774..97a5`, 0.5 at `0x14550d700`, sign flip via `xorps` `-0` at `0x14550f8c0`), then `world.x = pos.x - sin(yaw)*z'`, `world.y = pos.y + y'`, `world.z = pos.z + cos(yaw)*z'` (`0x141ed9902/9908/990f`; short: `pos.x - 2sc z'`, `pos.y + y'`, `pos.z + (c²-s²) z'`). So **local X is the arc station** (each vertex gets its own curve position/yaw), **local Z lateral** rotated `+z' → (-sin yaw, 0, cos yaw)`, **local Y up**; long axis follows tangent `(cos yaw,0,sin yaw)`. Bounds updated `0x141ed9916..995e`; result written `0x141ed8f70` (`0x141ed9974`); up to 3 extra attribute streams rotated with same quaternion (`0x141ed9995..0x141eda1c2`). Index buffer per copy via `0x141eda280` (copies mesh indices `q[mesh+0x58]`, count `i[mesh+0x48]`, adds vertex base offset; ramps `0x141ed891d/8962`, normal `0x141ed89bc`), size from stride table `0x1454daf50 + indexSize*4`; vertex bytes = `vertexCount*copies*stride` (`0x141ed8582..8600`), buffers allocated `0x141ed8a20`/copied `0x141ed8a32`.
     6. **`f[this+0x3a0]`:** just BezierPath curve scalar `f[BezierPath+0x30] = curve+0x20` (default 1/6); written `0x141ed7b6e`, `field 0x3a0 --in 0x141ed0000 0x141ee0000` finds only that write plus unrelated stack slot in `0x141edd3f0`; not read in `0x141ed7cf0`/`0x141ed92d0`/`0x141fb5c30`/`0x141fb6420` → consumer NOT FOUND (likely unused/dead; global absence not proven).
   - **Checks' correction confirmed:** rail long = local X 2.004 m aligned to tangent, wide = local Z 0.524 m, Y up with supports down -Y; old "extends along -Y / 2.399 long" WRONG.
 - **(b) What is drawn where a piece has no partner (PROVEN for render object/flags; separate manager track partly).**

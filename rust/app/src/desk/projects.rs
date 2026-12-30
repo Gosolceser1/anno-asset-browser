@@ -40,7 +40,7 @@ impl State {
     }
 
     /// Show that file: the saved scene, or a file of the game. *stays*: seen from where it is now.
-    fn puts(&self, file: &str, stays: bool) {
+    pub(super) fn puts(&self, file: &str, stays: bool) {
         let Some(shelf) = self.shelf() else { return };
         self.asks_no_more(); // a chain that is still worked out does not take its place
         let lead = if is_saved(file) {
@@ -68,6 +68,7 @@ impl State {
             before: None,
             starts: None,
             stands: Vec::new(),
+            carts: None,
             is_wider: false,
             with: super::farms::With::of(&self.now.get().wishes),
         });

@@ -210,11 +210,11 @@ the full 32-byte head and the agreement count are in the CSV.
 | `.a7m` | 145 | 522,044,942 | 10 | `52 65 73 6f 75 72 63 65` `Resource` | container |
 | `.a7me` | 89 | 92,365 | 3 | `3c 41 6e 6e 6f 45 64 69` `<AnnoEdi` | config/text |
 | `.a7minfo` | 145 | 312,568 | 10 | `08 00 00 00 01 80 00 00` | island metadata |
-| `.a7s` | 12 | 17,888,608 | 0 | `78 da ed 7d 09 94 65 c7` `x..}..e.` | script |
+| `.a7s` | 12 | 17,888,608 | 0 | `78 da ed 7d 09 94 65 c7` `x..}..e.` | script | **[Job 200, 2026-12-29: for the 3 benchmark .a8s members data.a7s starts 78 da and inflates; remaining 9 .a7s not re-read; see "Job 200".]**
 | `.a7t` | 51 | 110,495,645 | 6 | `52 65 73 6f 75 72 63 65` `Resource` | container |
 | `.a7te` | 50 | 1,793,964 | 4 | `3c 41 6e 6e 6f 45 64 69` `<AnnoEdi` | config/text |
 | `.a7tinfo` | 51 | 260,576 | 6 | `00 00 00 00 02 00 00 00` | island metadata |
-| `.a8s` | 3 | 17,898,088 | 1 | `52 65 73 6f 75 72 63 65` `Resource` | container |
+| `.a8s` | 3 | 17,898,088 | 1 | `52 65 73 6f 75 72 63 65` `Resource` | container | **[Job 200, confirmed 2026-12-29: 3 benchmark files sizes 7,770,642 + 5,123,652 + 5,003,794 sum exactly 17,898,088; see "Job 200".]**
 | `.ani` | 36 | 14,166,370 | 3 | `52 49 46 46 9e 31 03 00` `RIFF....` | image/animation |
 | `.bat` | 1 | 2,853 | 1 | `40 65 63 68 6f 20 6f 66` `@echo of` | script |
 | `.bfg` | 19,464 | 200,159,744 | 22 | `00 00 00 00 02 00 00 00` | mesh |
@@ -294,7 +294,7 @@ container entry of their own:
 |---|---:|---|
 | `.a7m` | 145 | `gamedata.data` + `rd3d.data` — 145/145 |
 | `.a7t` | 51 | `gamedata.data` — 51/51 |
-| `.a8s` | 3 | `data.a7s` + `gamesetup.a7s` + `header.a7s` + `meta.a7s` — 3/3 |
+| `.a8s` | 3 | `data.a7s` + `gamesetup.a7s` + `header.a7s` + `meta.a7s` — 3/3 | **[Job 200, confirmed 2026-12-29 on 3 benchmark files; see "Job 200".]**
 
 Inner member magics, measured on all 341 `.data` and all 12 `.a7s`:
 

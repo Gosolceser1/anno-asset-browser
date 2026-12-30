@@ -11,7 +11,10 @@ use crate::logo_1800;
 use crate::lone::Users;
 use crate::mark_colors::{self, MarkColors};
 use crate::mesh_levels;
+use crate::mods::{self, Mod};
+use crate::mods_on;
 use crate::owner_color;
+use crate::patch::{changed, order};
 use crate::phases::Phases;
 use crate::placed::{self, Placed};
 use crate::ruins::{self, Ruin};
@@ -20,6 +23,15 @@ use crate::shaders::Shaders;
 use crate::slots::Slots;
 use crate::turning::Rules;
 use crate::variants::Variants;
+
+/// The program of the game in *folder*.
+pub(crate) fn exe_of(folder: &Path, which: Which) -> PathBuf {
+    let name = match which {
+        Which::Anno117 => "Anno117.exe",
+        Which::Anno1800 => "Anno1800.exe",
+    };
+    folder.join("Bin/Win64").join(name)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Which {
@@ -39,6 +51,11 @@ pub struct Game {
     pub folder: PathBuf,
     archives: Vec<Archive>,
     unread: Vec<Unread>,
+    /// What is laid over it, and what was asked for: `mods::wants`.
+    mods: Vec<Mod>,
+    wanted: Vec<PathBuf>,
+    /// What of them cannot be done.
+    undone: Vec<String>,
     /// For each file, in lower case, the archive and the entry that the game sees.
     files: HashMap<String, (usize, usize)>,
     shaders: OnceLock<Shaders>,
@@ -94,7 +111,9 @@ impl Game {
     pub fn shared(folder: &Path) -> Result<Arc<Self>, String> {
         // Whoever comes while it is opened waits for it.
         let mut open = OPEN.lock().unwrap_or_else(PoisonError::into_inner);
-        let known = open.iter().filter_map(Weak::upgrade).find(|own| own.folder == folder);
+        let wanted = mods::wanted(folder);
+        let is_it = |own: &Arc<Self>| own.folder == folder && own.wanted == wanted;
+        let known = open.iter().filter_map(Weak::upgrade).find(is_it);
         known.map_or_else(|| Self::for_all(&mut open, folder, &|_, _| ()), Ok)
     }
 
@@ -110,28 +129,54 @@ impl Game {
     }
 
     fn for_all(open: &mut Open, folder: &Path, told: &Told) -> Result<Arc<Self>, String> {
-        let own = Arc::new(Self::opens(folder, told)?);
+        let own = Arc::new(Self::opens(folder, told, mods::wanted(folder))?);
         open.retain(|known| known.upgrade().is_some_and(|known| known.folder != folder));
         open.push(Arc::downgrade(&own));
         Ok(own)
     }
 
-    /// Open the game that is installed in *folder*.
+    /// Open the game that is installed in *folder*, as it is.
     pub fn open(folder: &Path) -> Result<Self, String> {
-        Self::opens(folder, &|_, _| ())
+        Self::opens(folder, &|_, _| (), Vec::new())
     }
 
-    fn opens(folder: &Path, told: &Told) -> Result<Self, String> {
+    /// The same with these mods over it, in the game's own order: folders, or single .cfg files.
+    pub fn open_with(folder: &Path, mods: &[PathBuf]) -> Result<Self, String> {
+        Self::opens(folder, &|_, _| (), mods.into())
+    }
+
+    fn opens(folder: &Path, told: &Told, wanted: Vec<PathBuf>) -> Result<Self, String> {
         let data = folder.join("maindata");
         let which = crate::which::which(folder)
             .ok_or_else(|| format!("{}: neither Anno 117 nor Anno 1800", folder.display()))?;
-        let (archives, unread) = archive::opens(&data, told)?;
-        let files = archive::table(&archives);
+        // First, as a wrong path is told at once.
+        let (mods, mut undone) = order::ordered(which, mods::read(&wanted)?);
+        let (mut archives, unread) = archive::opens(&data, told)?;
+        archives.extend(mods.iter().map(Mod::archive));
+        let mut files = archive::table(&archives);
+        let chosen = if mods.is_empty() { Ok(Vec::new()) } else { mods_on::options(folder, which) };
+        let chosen = chosen.unwrap_or_else(|why| {
+            undone.push(why);
+            Vec::new()
+        });
+        let (changed, problems) = changed::archive(which, &mods, &archives, &files, chosen);
+        undone.extend(problems);
+        if let Some(own) = changed {
+            let places = own.entries.iter().enumerate();
+            files.extend(places.map(|(at, own)| (own.name.clone(), (archives.len(), at))));
+            archives.push(own);
+        }
+        if which == Which::Anno1800 {
+            undone.extend(mods::links(&mods));
+        }
         Ok(Self {
             which,
             folder: folder.into(),
             archives,
             unread,
+            mods,
+            wanted,
+            undone,
             files,
             shaders: OnceLock::new(),
             unsaid: OnceLock::new(),
@@ -155,11 +200,7 @@ impl Game {
     }
 
     pub fn exe(&self) -> PathBuf {
-        let name = match self.which {
-            Which::Anno117 => "Anno117.exe",
-            Which::Anno1800 => "Anno1800.exe",
-        };
-        self.folder.join("Bin/Win64").join(name)
+        exe_of(&self.folder, self.which)
     }
 
     pub fn archives(&self) -> &[Archive] {
@@ -174,6 +215,21 @@ impl Game {
     /// The names of the archives, as they lie in the folder of the game.
     pub fn archive_names(&self) -> impl Iterator<Item = &str> {
         self.archives.iter().map(|own| own.name.as_str())
+    }
+
+    /// The mods that lie over the game, in their order.
+    pub fn mods(&self) -> &[Mod] {
+        &self.mods
+    }
+
+    /// What of the mods the game would leave out, or cannot be done here.
+    pub fn undone(&self) -> &[String] {
+        &self.undone
+    }
+
+    /// Whether a mod brings a file, in lower case, or changes it.
+    pub fn is_modded(&self, name: &str) -> bool {
+        self.live(name).is_some_and(|own| !own.archive.loose.is_empty())
     }
 
     /// The archives that are damaged: the game goes without them.
@@ -408,11 +464,13 @@ impl Game {
             .flatten()
     }
 
-    /// Anno 117 loads the copy of a .cfg under shared/ in place of that under data/.
+    /// Anno 117 loads the copy of a .cfg under shared/ in place of that under data/. INFERRED: not where a mod
+    /// brings the one under data/, which nobody would see then (none of the mods here does; job 154).
     pub fn loaded_cfg(&self, name: &str) -> String {
         let shared = name.strip_prefix("data/").map(|rest| format!("shared/{rest}"));
         shared
             .filter(|path| self.which == Which::Anno117 && self.has(path))
+            .filter(|path| !self.is_modded(name) || self.is_modded(path))
             .unwrap_or_else(|| name.into())
     }
 }

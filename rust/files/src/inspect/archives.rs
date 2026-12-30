@@ -77,7 +77,9 @@ fn walk(path: &Path, own: &mut Audit) -> Result<(), String> {
 pub fn audit(game: &Game, samples: usize, stop: &AtomicBool, told: impl Fn(Progress) + Sync) -> Vec<Audit> {
     // Also those that could not be read when the game was opened.
     let mut archives: Vec<(&str, &Path)> = Vec::new();
-    archives.extend(game.archives().iter().map(|own| (own.name.as_str(), own.path.as_path())));
+    // The files of a mod lie in a folder, which is no archive to be checked.
+    let packed = game.archives().iter().filter(|own| own.loose.is_empty());
+    archives.extend(packed.map(|own| (own.name.as_str(), own.path.as_path())));
     archives.extend(game.unread().iter().map(|own| (own.name.as_str(), own.path.as_path())));
     let done = AtomicUsize::new(0);
     archive::each(&archives, |&(name, path)| {

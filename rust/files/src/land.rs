@@ -303,12 +303,15 @@ impl Land {
         self.near[z * self.side + x]
     }
 
-    /// Of the texels around that place on the island: how far it is from the first one, and the shares *of* them.
-    pub fn around(&self, material: u8, at: [f64; 2]) -> ([f64; 2], impl Fn(i64, i64) -> f64 + '_) {
-        let own = at.map(|own| own / self.texel);
-        let first = own.map(|own| own.floor() as i64);
-        let away = [0, 1].map(|axis| own[axis] - own[axis].floor());
-        (away, move |x, z| self.share(material, first[0] + x, first[1] + z))
+    /// How far that place on the island is from the texel before it to the next.
+    pub fn away(&self, at: [f64; 2]) -> [f64; 2] {
+        at.map(|own| (own / self.texel).fract())
+    }
+
+    /// The shares of a material in the texels around that place, counted from the one before it.
+    pub fn around(&self, material: u8, at: [f64; 2]) -> impl Fn(i64, i64) -> f64 + '_ {
+        let first = at.map(|own| (own / self.texel).floor() as i64);
+        move |x, z| self.share(material, first[0] + x, first[1] + z)
     }
 
     fn is_there(&self, material: u8) -> bool {

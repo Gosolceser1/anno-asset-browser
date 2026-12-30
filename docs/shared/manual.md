@@ -7,6 +7,7 @@
 - [Look at it](#look-at-it)
 - [Extract, convert, export](#extract-convert-export)
 - [Blender](#blender)
+- [Files from outside the game](#files-from-outside-the-game)
 - [Tools and messages](#tools-and-messages)
 - [Keyboard](#keyboard)
 - [Every menu](#every-menu)
@@ -72,7 +73,9 @@ for the details, also for why one has a `?` instead. In Anno 1800 the switches a
 *Show this chain on the ground* puts the whole chain into the picture: as many of each building as the numbers say, with their
 fields and modules, one after the other in the order of the goods. The number of each building is the game's; where
 they stand is ours. It becomes the scene (see *Several objects*), so you can move, save and change it, and `Ctrl+Z` brings back the
-scene before. *Info* names what the game's files do not let us show. The longest chains take some seconds.
+scene before. The carts of the game drive between the buildings, as long as you change nothing in the scene. *Show* → *Camera* →
+*With the carts, from the first to the last* rides along with them. *Info* names what the game's files do not let us show. The
+longest chains take some seconds.
 
 ---
 
@@ -126,6 +129,10 @@ fields, wings or enclosures.
 3. A green piece may stand there. At a red one the bar says why not. A right-click takes a piece away, *Take all away* takes all.
 4. *Done* hides the tiles. What you laid is kept, also after a restart: *View* → *As I laid it out* shows it again.
 
+In Anno 117 you draw the fields of a farm as in the game: hold `Shift`, press beside the building and pull a rectangle. What is green
+becomes a field when you let go. The game leaves out what is taken and what does not touch the farm or another field of it, and it
+keeps no more tiles than the farm may have. A click lays one tile, a right-click takes away a field that you drew in one go.
+
 In Anno 1800 most pieces have several looks. *Look 1 of 4 (V)* in the bar or the key `V` takes the next one, `Shift+V` the one
 before; past the last look of a palace wing comes the next kind of wing. Fields that you lay in one go with `Shift` get their
 look and turn from their tile, as in the game. The piers and modules of the Docklands and the pathways of the Hacienda join what
@@ -163,6 +170,16 @@ is yours again at once. *A random show for each object I open* is on at first: s
 **Several objects.** *Compare with another…* asks for a second object and shows both side by side. A right-click on an object in
 the list has *Add to scene* and the menu *Scene*: *Arrange…* moves, turns and removes the objects and adds more, *Save…* and
 *Load…* keep a scene, and `Ctrl+Z` undoes the last change.
+
+**Build with the mouse.** Switch on *Build on one ground* (above the build menu, or in the menu *Scene*). What you choose in the
+list now hangs on the mouse over the game's tiles instead of opening. A click builds it, a right-click takes a building
+away. `Shift`+drag builds a row, one beside the other without a gap. Held a little over another building, it goes to the
+nearest free place beside it, as in the games. `R` turns it in the steps of the game (a quarter in Anno 1800, an eighth in Anno 117; with `Shift` back),
+`V` takes its next look where the game lets the player choose one. `Esc` or *Done* ends it. What you built is the scene: save it,
+arrange it, undo each step with `Ctrl+Z`. It is the building itself that
+hangs on the mouse; for the second until it is read, a frame shows its place. In Anno 1800 it turns red where another building is
+in the way, as in the game; in Anno 117 you see the game's blueprint, with a red frame where it does not fit. The ground here is flat, dry and empty: the bar tells where the game wants the building (on the coast, in a mine's
+place), and you may build it anyway.
 
 ---
 
@@ -205,6 +222,22 @@ Blender…*. If you have none, it opens Blender's download page.
 - *Locate rdm4…*, *Locate texconv…* and *Locate FileDBReader…* tell the add-on where these converters are. The
   program itself needs none of them.
 - *Check the object in Blender* tests the hand-over.
+
+---
+
+## Files from outside the game
+
+A model that you or another modder made opens with the game's own files behind it: *☰* → *Open from outside the game*.
+
+- *A file…* opens a `.cfg` from anywhere on the disk; *A folder…* takes a whole mod and opens its first object.
+- Nothing is copied and nothing in the game's folder changes. The files lie over the game's only in this program, until
+  *Back to the game as it is* or until you close it.
+- The card (exploded view) says *From outside the game: 171 files. They name 109 of these, 139 of the game's, 7 found nowhere*.
+  Click the line for the names of the 7: those are the files that you forgot to pack, or whose path is written wrong.
+- The program finds out itself for which game the model was made, by the files that it names, and changes to that game.
+- A mod's lists of changes (`<ModOps>`) count, so its buildings stand in the list and in the build menu with their names
+  and prices. The list behind the card's line says what was changed, and what could not be.
+- Such an object is not kept under *Recent* and cannot be a favorite.
 
 ---
 
@@ -306,6 +339,7 @@ tab once something was said.
 | `I` | Info about the object, or close it |
 | `Alt+←` `Alt+→` | Previous or next object |
 | `Ctrl+Z` | Undo the last change to a scene |
+| `R`, `V`, `Esc` | While you build: turn, next look, end (with `Shift`: the other way round) |
 
 `Tab` and `Shift+Tab` reach every control, the timeline too.
 
@@ -320,6 +354,7 @@ A grey line has nothing to do for the open object; often it says why. *(1800)* o
 | Under | Lines |
 |---|---|
 | the menu itself | *Find anything…*, *Open output folder*, *Choose output folder…*, *Open Blender project…*, *Quit* |
+| *Open from outside the game* | *A file…*, *A folder…*, *Back to the game as it is* |
 | *Extract and check* | *Extract everything*, *Extract what patches changed*, *Extract everything for Blender*, *My own selection…*, *Trial run*, *Check the game files*, *Check an extraction…*, *Patched files…*, *Check the object in Blender*, *Folder sizes*, *Load order*, *Profile sizes*, *Audit descriptor chains* |
 | *Games and programs* | *Choose game folder…*, *Find installed games again*, *Locate Blender…*, *Locate rdm4…*, *Locate texconv…*, *Locate FileDBReader…* |
 | *Appearance* | *Larger text*, *A random show for each object I open*, *Reset window position*; *Theme*: *Dark*, *Light*, *High contrast* |

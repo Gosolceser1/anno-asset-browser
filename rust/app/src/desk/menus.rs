@@ -14,6 +14,7 @@ use super::extract::Act;
 use super::farms::{Ground, Known};
 use super::lighting::RUNS;
 use super::look::THEMES;
+use super::outside;
 use super::plot;
 use super::popup::Line;
 use super::scenes;
@@ -58,6 +59,8 @@ pub struct Now {
     pub has_mesh: bool,
     /// It is in the picture and has a time line.
     pub has_time: bool,
+    /// Something from outside lies over the game.
+    pub is_outside: bool,
     /// The object on show is starred.
     pub is_favorite: bool,
     /// Something was opened before what is on show, and after it.
@@ -160,6 +163,18 @@ pub fn main(now: Now) -> Vec<Line> {
         act("Open output folder", "", Act::OpenFolder),
         act("Choose output folder…", "", Act::Browse),
         act("Open Blender project…", "", Act::Looks(Task::OpensProject)),
+        inside(
+            "Open from outside the game",
+            vec![
+                Line::new("A file…", "", Does::Outside(outside::Act::File)),
+                Line::new("A folder…", "", Does::Outside(outside::Act::Folder)),
+                Line::Rule,
+                only(
+                    now.is_outside,
+                    Line::new("Back to the game as it is", "", Does::Outside(outside::Act::Back)),
+                ),
+            ],
+        ),
         Line::Rule,
         inside(
             "Extract and check",

@@ -3,10 +3,14 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
+use anno_effects::chain_ride::Ride;
+use anno_files::cfg::Place;
 use anno_files::facts::{self, Facts, Link};
 use anno_files::game::Which;
 use anno_files::markers::Markers;
+use anno_files::people::Actor;
 use anno_files::scene::{self, Extent, SCENE, SUFFIX, Stand};
 
 use super::does::Does;
@@ -14,6 +18,7 @@ use super::find::{self, Entry, Runs};
 use super::leads::{self, Lead};
 use super::popup::Line;
 use super::{Object, State, Wanted, is, journal};
+use crate::chain_scene::Whole;
 use crate::dialog;
 use crate::shelf::Shelf;
 
@@ -55,6 +60,14 @@ pub struct Scenes {
     asked: Cell<u32>,
     /// The chain that it is, and what of that is not shown.
     chain: RefCell<Option<Chain>>,
+    /// What drives between the buildings of that chain.
+    carts: RefCell<Option<Arc<Carts>>>,
+}
+
+/// The carts of a chain, and the ride of the camera with them.
+pub(super) struct Carts {
+    pub goes: Vec<(Actor, Place)>,
+    pub tour: Option<Ride>,
 }
 
 /// A chain of the build menu that is the scene, as long as nothing of it is changed.
@@ -93,6 +106,17 @@ impl Scenes {
         self.chain.borrow().clone()
     }
 
+    /// None: the scene is no chain, or not any more.
+    pub(super) fn carts(&self) -> Option<Arc<Carts>> {
+        self.carts.borrow().clone()
+    }
+
+    /// Something of the scene is another one: it is no chain any more.
+    fn ends_chain(&self) {
+        self.chain.take();
+        self.carts.take();
+    }
+
     /// Those of that game.
     fn stands(&self, which: Which) -> Vec<Stand> {
         let now = self.now.borrow();
@@ -111,7 +135,7 @@ impl Scenes {
         let extra = before.len().saturating_sub(STEPS);
         before.drain(..extra);
         self.now.replace((!all.is_empty()).then_some((which, all)));
-        self.chain.take();
+        self.ends_chain();
     }
 
     /// The change that would be undone in that game.
@@ -206,6 +230,9 @@ impl State {
             lines.push(Line::Rule);
             lines.push(line(&format!("Undo: {what}"), "Ctrl+Z", Act::Undo));
         }
+        lines.push(Line::Rule);
+        let does = Does::Building(super::building::Act::Shown);
+        lines.push(Line::switch(super::building::NAME, "", self.building.is_on(), does));
         let title = if many > 0 { format!("{KIND} ({many})") } else { KIND.into() };
         let own = self.object.borrow().as_ref().is_some_and(|own| own.file.ends_with(".cfg"));
         let adds = (own && !self.is_scene()).then(|| line("Add to scene", "", Act::Add));
@@ -224,6 +251,7 @@ impl State {
             Act::Load => self.loads_scene(),
             Act::Clear => {
                 if let Some(which) = self.which.get() {
+                    self.ends_building();
                     self.scenes.takes(which, Vec::new(), "Clear scene");
                     self.arranges_anew();
                     self.say("Scene cleared · Ctrl+Z brings it back".into());
@@ -251,6 +279,13 @@ impl State {
         } else {
             self.shows_scene(false);
         }
+    }
+
+    /// The same for what is built on it; *what* names the step to undo.
+    pub(super) fn changes_scene(&self, all: Vec<Stand>, what: &str) {
+        let Some(which) = self.which.get() else { return };
+        self.scenes.takes(which, all, what);
+        self.shows_scene(false);
     }
 
     /// The user pulled that object so far in the picture.
@@ -310,7 +345,7 @@ impl State {
     }
 
     /// Show all of them together. *is_wider*: something came to it.
-    fn shows_scene(&self, is_wider: bool) {
+    pub(super) fn shows_scene(&self, is_wider: bool) {
         self.asks_no_more();
         let (Some(shelf), stands) = (self.shelf(), self.stands()) else { return };
         if stands.is_empty() {
@@ -340,6 +375,7 @@ impl State {
             before: None,
             starts: None,
             stands,
+            carts: self.scenes.carts(),
             is_wider,
             with: super::farms::With::of(&self.now.get().wishes),
         });
@@ -369,12 +405,13 @@ impl State {
         if number != self.scenes.asked.get() || self.which.get() != Some(shelf.which()) {
             return; // something else was opened meanwhile
         }
-        let (all, said) = match read {
+        let Whole { stands, goes, tour, said } = match read {
             Ok(own) => own,
             Err(why) => return self.say(format!("The chain cannot be shown: {why}")),
         };
-        self.scenes.takes(shelf.which(), all, &format!("Show the chain {name}"));
+        self.scenes.takes(shelf.which(), stands, &format!("Show the chain {name}"));
         self.scenes.chain.replace(Some(Chain::of(name, &said)));
+        self.scenes.carts.replace(Some(Arc::new(Carts { goes, tour })));
         self.shows_scene(true);
     }
 
@@ -383,8 +420,11 @@ impl State {
         let own = self.undoes().and_then(|_| self.scenes.before.borrow_mut().pop());
         let Some((what, (which, all))) = own else { return };
         let is_empty = all.is_empty();
+        if is_empty {
+            self.ends_building();
+        }
         self.scenes.now.replace((!is_empty).then_some((which, all)));
-        self.scenes.chain.take();
+        self.scenes.ends_chain();
         if !is_empty {
             self.shows_scene(false);
         } else {
