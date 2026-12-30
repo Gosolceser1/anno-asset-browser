@@ -945,7 +945,7 @@ pastures (`Blocking/GroundPolygonAsset`, 8 `PolygonObject`). It works on the gri
 
 **The order of the files in a folder** (it decides which variant a number means): by name, letter by letter, the shorter one first. `0x142640ba0` lists them with `0x1482ef4b0`, which sorts by `0x1403afe70` (read by `checks`, the comparison confirmed 2026-12-29).
 
-**`PathDiagonal`:** answered under "Job 142". Not built yet: `rust/files/src/layouts.rs` has to read `IsDiagonal` first. 7 assets with `IsDirected` have such a folder (`modules_diagonal`).
+**`PathDiagonal`:** answered under "Job 142" and built there. 7 assets with `IsDirected` have such a folder (`modules_diagonal`).
 
 **OPEN:** Bytes +0x4b, +0x59 of the folder's record: UNKNOWN (+0x59 fills a second list at +0x98 with tile, turn and variant).
 
@@ -1455,7 +1455,22 @@ files `GrowTime` 1800000 and `StartScale` 0.15. For who builds it:
   `s(t) = min(1, 0.15 + t / GrowTime)`** (command 172 hands `GrowTime` to the drawing; the mark under "Job 150" in `docs/shared/fixes/animation-and-feedback.md`);
 - the way to the tree is not walked by this code: the feller has R / 0.3 seconds and 15 more, whatever tree it is. **(corrected 2026-12-29 — Job 150:** the FreeAreaProductivity worker is timer-only (`T=int(R/0.3*1000)+15000`; no walk), but a separate `INTERNAL_Woodcutter` feedback behaviour (`0x143d40780`/`0x143d40350`/`0x143d40ba0`, walk orders `0x143d3c2f0`) DOES walk the visible worker to the tile and back; no carried prop.)** **(confirmed 2026-12-29, `checks`: the man one sees walks there, `0x143d40780` -> `0x143d3c2f0`; the way back starts in state 4, `0x143d4041b` -> `0x143d40ba0`, itself not read to its end.)**
 
-Not read again: the look and turn of the stump, the messages to the drawing (173, 177), restoring from a save, and who starts the first feller.
+Not read again: the messages to the drawing (173, 177) and restoring from a save.
+
+**Who starts a feller, found 2026-12-29 by `drawing` (PROVEN), and the open point of the writer below is answered with it:** each production does. `0x14371fa40` ("OnProductionStart - Factory {} started new
+production cycle.") asks its building for component 857 (`0x14371fe74 mov edx,359h`), the area, and raises bit 1 of its byte +0x1c (`0x14371fe87 or byte [rax+1Ch],2`). The tick `0x1433c5b50` (twin
+`0x14ff46250`) sees the bit (`0x1433c5be6`), takes it down and lets one more set off (`0x14372a870`), as long as nobody else is just about to and no more than 32 are on the way. So one tree is felled for each `FactoryBase/CycleTime`,
+as long as the tile that chance gives has a grown one. Finds it again: the text above, and `80 48 1C 02`. The writer of +0x94, which has to be another number than 3 for it, is still UNKNOWN.
+**Confirmed 2026-12-29 by `drawing`** in today's exe: the way (`0x14372ae98` to `0x14372aead`), D / 5 (`0x142d6e064` to `0x142d6e08c`) and its 100 ms (`0x142d6e099`), the moment of the felling (`0x14372ab0a`), asset 99373 (`0x142ccc2b1`),
+the look and turn of the stump (`0x142ccc280`: one of its looks, turned by 0 to 2 pi, both by the tile and the seed of the session).
+**Our program:** `rust/files/src/felling_117.rs` reads the numbers, `rust/app/src/grove_117.rs` tells which tree falls when: one sees a tree tilt to one side and fade beside its new stump, and 6 minutes later a small tree that grows.
+> **How a felled tree tilts and fades, and how the small one grows** (job 150 and the marks of `checks` there, read again and confirmed 2026-12-29 by `drawing`; built from it, the same two files):
+> - Tilt: `0x1424602e0` makes the record (a second as 3E8h at `0x14246050e`), `0x142460560` goes on with it in each picture. t = seconds since the felling, w = min(1, 0.5 t^2) (`0x1424605cf` 1000, `0x1424605d7` 0.5).
+>   `0x14234a060` gives the plain sum `q = (1 - w) q0 + w q1` (q1: 90 degrees over to a side that comes from the tree's place). It does **not** bring q to length 1: the shader does (`QuaternionToMatrix`,
+>   `functions.fxh:926`, by `GetWorldMatrix`, `functions_model.fxh:228`). So the angle is `2 atan2(w sin 45, 1 - w + w cos 45)` and not `90 w`: 45 degrees at w = 0.5, but less than 90 w before and more after.
+> - Fade: from w = 1 (1000 * sqrt(2) = 1414 ms) the alpha falls evenly from 1 to 0 in 1000 ms (`0x142460726` to `0x14246076b`), then the tree is gone. `model_tree.fx:31` turns that alpha into holes.
+> - Growth: `s = min(1, StartScale + t / GrowTime)`, t since the small tree stands there: `0x1424608e0` begins it, `0x142458d8b` to `0x142458ddc` goes on, new only after a change of more than 0.001. `GrowTime` gets to
+>   `CPropManager+0x80` by `0x142ccd04c` or `0x1422e6637`; the 5000 that stands there at first is overwritten.
 
 **Short answer.** Anno 117 has no `PlantTree`/`GrowingTime` tags: tree growth is the per-building FreeAreaProductivity object's own regrow machinery. A tree's visual size is a continuous scale, not a stage/model switch: **`S(t) = m + ((t - start) * (1 - m)) / D`** (unitless scale; times ms), `m = StartScale` (Tree property `+0x1c`, default **0.15**), `D = GrowTime` (Tree property `+0x10`, shipped Template Tree **1,800,000 ms = 30 min**, missing asset fallback **10,000 ms**). A **fresh work-area tree** is spawned at scale `m` with start backdated `now - D/5 - 100` ms, so its record ends `4/5 D - 100 ms` after planting. **Felled** = the worker's FreeAreaProductivity task picks a random fully-free whole tile in the radius (`R = 0.3 tiles/s` trip time `int(R/0.3*1000)+15000 ms`), checks on arrival that the tree exists and is not still growing, then cuts instantly: tree prop removed, **`cut_tree_stump` asset 99373** placed, regrow record started at `now`. Then stump stands for `D/5` (= 360,000 ms = **6 min**); at `cut + D/5` (+100 ms window) stump is removed and young tree placed at scale `m`; at `cut + D` (= 1,800,000 ms = **30 min**) growth record dropped and tree grown/cuttable again. Total cut→cuttable = `D`. Live scaling between `m` and 1 in the renderer is partly UNKNOWN.
 
@@ -1810,8 +1825,8 @@ For laying Anno 117 pasture/module kinds in plot: read `Building` fields `Variat
 
 ## Job 142: which pieces a slantwise field takes, and who shares its fence (Anno 117, 2026-12-29)
 
-Read by `checks` in today's `Anno117.exe` (`short`, `code`, `callers`). Waits for it: `rust/files/src/layouts.rs` (does not read `IsDiagonal` yet) and `rust/app/src/fields.rs` with `fields/` (drawn fields; rows of
-lavender and grapes laid slantwise run straight there).
+Read by `checks` in today's `Anno117.exe` (`short`, `code`, `callers`). Built from it on 2026-12-29 by `drawing`, who read the named instructions again (confirmed 2026-12-29): `rust/files/src/layouts.rs` (`Drawn::is_diagonal`),
+`rust/files/src/modules.rs` (`Module::diagonal`) and `rust/app/src/fields.rs`; rows of lavender and grapes laid slantwise run slantwise. 41 of the 418 drawn fields of the shipped cities are laid so.
 
 **Short:** a drawn field that was laid slantwise (`IsDiagonal` 1 in the save) takes the pieces of the folder `PathDiagonal` instead of `Path`, if its asset has `IsDirected` 1. **[Job 169, confirmed 2026-12-29 for fields; WRONG if applied to streets: no Street asset has `Polygon/IsDirected` or `PathDiagonal` (117 assets.xml); street pulls use the six mesh-graph tools; see "Job 169".]** All else, the fence too, stays the same.
 

@@ -41,12 +41,17 @@ pub struct Module {
     pub looks: Vec<String>,
     /// Those that are shipped: of these the game takes one for each.
     pub files: Vec<String>,
-    /// Looks that its asset names and no archive has.
+    /// Looks that its asset names and no archive has, and folders in which no piece is.
     pub lost: Vec<String>,
     /// Anno 117: its asset names a folder of pieces instead (`Polygon/Path`); `files` are those.
     pub folder: Option<String>,
-    /// Anno 117: those pieces lie along a direction (`Polygon/IsDirected`, 0x14276f3c0).
+    /// Anno 117: those pieces lie along a direction (`Polygon/IsDirected`, 0x14276f3c0): rows, a pattern of stones. The
+    /// game then goes by its table for them, which asks for a file of its own where it else turns another one (0x142637b0a),
+    /// and by a second folder for slantwise. 7 assets say so: fields of grapes and of lavender, and grounds.
     pub is_directed: bool,
+    /// Anno 117: its pieces when its rows were laid slantwise (`Polygon/PathDiagonal`), in the order of their names. Only
+    /// with `is_directed`: the game asks for them then alone (0x1438c8126), and else takes the others.
+    pub diagonal: Vec<String>,
     /// Anno 1800: what an item can make of it, by number: `Owners::filled`.
     pub becomes: Vec<i64>,
     /// It is not among those that are chosen to be built (`ConstructionOptions`): it is added once.
@@ -172,7 +177,7 @@ fn module(assets: &mut Assets, guid: i64, says: &Says, game: &Game) -> Module {
     let built = Built::of(game.which, building.as_ref(), own.as_ref(), &says.lists, guid);
     let looks = assets.looks(&line).into_iter().next().unwrap_or_default();
     let named = looks.iter().filter(|own| !own.is_empty()).cloned();
-    let (mut files, lost): (Vec<_>, Vec<_>) = named.partition(|own| game.has(own));
+    let (mut files, mut lost): (Vec<_>, Vec<_>) = named.partition(|own| game.has(own));
     let path = |own: &Node| {
         let own = down(own, &["values", "polygon", "path"]).map(|own| own.text.trim());
         own.filter(|own| !own.is_empty()).map(|own| resolved("", own)).into_iter().collect()
@@ -183,11 +188,23 @@ fn module(assets: &mut Assets, guid: i64, says: &Says, game: &Game) -> Module {
         own.filter(|own| !own.is_empty()).map(|own| own.to_owned()).into_iter().collect()
     };
     let is_directed = assets.first(&line, directed).first().is_some_and(|own| own == "1");
-    if let Some(folder) = &folder {
-        files.extend(pieces(&format!("{}/", folder.trim_end_matches('/')), game));
-    }
+    let slantwise = |own: &Node| {
+        let own = down(own, &["values", "polygon", "pathdiagonal"]).map(|own| own.text.trim());
+        own.filter(|own| !own.is_empty()).map(|own| resolved("", own)).into_iter().collect()
+    };
+    let slantwise = assets.first(&line, slantwise).into_iter().next().filter(|_| is_directed);
+    let mut all = |folder: &Option<String>| {
+        let Some(folder) = folder else { return Vec::new() };
+        let found = pieces(&format!("{}/", folder.trim_end_matches('/')), game);
+        if found.is_empty() {
+            lost.push(folder.clone());
+        }
+        found
+    };
+    let diagonal = all(&slantwise);
+    files.extend(all(&folder));
     let (name, kind) = (name(assets, guid), kind.unwrap_or_default());
-    Module { guid, name, kind, looks, files, lost, folder, is_directed, built, ..Module::default() }
+    Module { guid, name, kind, looks, files, lost, folder, is_directed, diagonal, built, ..Module::default() }
 }
 
 /// The fences of a *module*: its own, and that of the ground it stands on (`Blocking/GroundPolygonAsset`).

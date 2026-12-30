@@ -27,6 +27,7 @@ use crate::desk::owner::Owners;
 use crate::explosions::Files;
 use crate::front::Told;
 use crate::graphics::Graphics;
+use crate::grove::Life;
 use crate::laid_grid;
 use crate::model::{Model, is_mirrored};
 use crate::opening_times;
@@ -221,15 +222,16 @@ impl Shelf {
     /// The .rdm or .cfg *file*, in the light of the region that it belongs to.
     /// *picks*: what the user picked for it in the player bar.
     pub fn model(&self, file: &str, picks: Picks) -> Result<Model, String> {
-        self.model_with(file, picks, Vec::new())
+        self.model_with(file, picks, Vec::new(), &[])
     }
 
-    /// The same with *more* on it than its asset puts there.
+    /// The same with *more* on it than its asset puts there. *lives*: which of that are trees that fall and grow.
     pub fn model_with(
         &self,
         file: &str,
         picks: Picks,
         more: Vec<Mount>,
+        lives: &[(usize, Life)],
     ) -> Result<Model, String> {
         if project::is_saved(file) {
             let mut model = project::model(self, file)?;
@@ -252,6 +254,8 @@ impl Shelf {
             let object = destroyed.clone();
             let explosion = own.spawn(move || Files::next(&self.game, object.as_ref()));
             let mut opening = cast::picked(file, &self.game, &self.catalogue, picks);
+            let before = opening.mounts.len();
+            opening.lives = lives.iter().map(|own| (before + own.0, own.1)).collect();
             opening.mounts.extend(more);
             opening_times::took("choosing what it plays");
             let model = Model::of(&self.game, file, &opening)?;
