@@ -4,13 +4,17 @@ use crate::cfg::Place;
 use crate::helps::Added;
 use crate::json::Json;
 use crate::markers::Markers;
+use crate::placement::Placement;
+use crate::plot::{Piece, eighths};
 
 /// What a scene is called where an object has its file. No archive has it.
 pub const SCENE: &str = "scene/__scene__.cfg";
 const GAP: f64 = 2.0; // metres between two footprints
 const WIDTH: f64 = 8.0; // of what has none
 pub const SNAP: f64 = 1.0; // a tile
-pub const TURNS: [f64; 4] = [0.0, 90.0, 180.0, 270.0]; // as buildings turn in the games
+/// As buildings turn in both games. What of Anno 117 may lie between them, `turns` tells.
+pub const TURNS: [f64; 4] = [0.0, 90.0, 180.0, 270.0];
+const EIGHTH: f64 = 45.0;
 const FORMAT: &str = "anno-asset-browser-scene";
 const VERSION: f64 = 1.0;
 pub const SUFFIX: &str = ".annoscene.json";
@@ -62,6 +66,32 @@ pub fn joined(all: &[Stand], extents: &[Extent], cfg: &str, own: Extent) -> Vec<
     all.iter().cloned().chain([own]).collect()
 }
 
+/// The turns in which the game lets that *piece* stand: quarters, and in Anno 117 also those between
+/// them. One without a ground turns by quarters.
+pub fn turns(piece: &Piece) -> Vec<f64> {
+    let may = piece.may_stand();
+    let may = if may == [false; 2] { [true, false] } else { may };
+    (0..8).filter(|own| may[own % 2]).map(|own| own as f64 * EIGHTH).collect()
+}
+
+/// Where the tiles of a scene begin, so that it need not move when it is put on them: by the first that
+/// has a ground. A straight one comes first, as a slanted one fits also between the tiles.
+pub fn offset(all: &[(&Stand, Option<&Piece>)], by: &Placement) -> [f64; 2] {
+    let of = |own: &(&Stand, Option<&Piece>)| {
+        let (stand, piece) = (own.0, own.1?);
+        let (at, turn) = (stand.on_map([0.0; 2]), eighths(stand.turn.to_radians() as f32));
+        let to = piece.snaps(by, at, turn)?;
+        Some((turn % 2, [0, 1].map(|axis| to[axis] - at[axis])))
+    };
+    let all: Vec<(i32, [f64; 2])> = all.iter().filter_map(of).collect();
+    all.iter().min_by_key(|own| own.0).map(|own| own.1).unwrap_or_default()
+}
+
+/// How far two turns are from each other, in degrees.
+fn apart(one: f64, other: f64) -> f64 {
+    ((one - other + 180.0).rem_euclid(360.0) - 180.0).abs()
+}
+
 /// A half goes to the even number, as in Python.
 fn stepped(own: f64) -> f64 {
     (own / SNAP).round_ties_even() * SNAP + 0.0
@@ -70,10 +100,34 @@ fn stepped(own: f64) -> f64 {
 impl Stand {
     /// On the next tile, turned to the next quarter.
     pub fn snapped(&self) -> Self {
-        let far = |turn: f64| ((self.turn - turn + 180.0).rem_euclid(360.0) - 180.0).abs();
-        let near = TURNS.into_iter().min_by(|one, other| far(*one).total_cmp(&far(*other)));
+        let far = |turn: &f64| apart(self.turn, *turn);
+        let near = TURNS.into_iter().min_by(|one, other| far(one).total_cmp(&far(other)));
         let turn = near.unwrap_or_default();
         Self { cfg: self.cfg.clone(), x: stepped(self.x), z: stepped(self.z), turn }
+    }
+
+    /// Its place on the map, where the tiles are: the picture is mirrored.
+    pub fn on_map(&self, off: [f64; 2]) -> [f64; 2] {
+        [off[0] - self.x, off[1] + self.z]
+    }
+
+    /// In the nearest turn that the game lets that *piece* have, and there on the tiles, or on the
+    /// nearer of the two slanted grids of Anno 117. One without a ground: as `snapped`. *off*: where
+    /// the tiles of the scene begin (`offset`).
+    pub fn snapped_on(&self, piece: &Piece, by: &Placement, off: [f64; 2]) -> Self {
+        let far = |turn: &f64| apart(self.turn, *turn);
+        let near = turns(piece).into_iter().min_by(|one, other| far(one).total_cmp(&far(other)));
+        let turn = near.unwrap_or_default();
+        let (held, eighths) = (self.on_map(off), eighths(turn.to_radians() as f32));
+        let snaps = |at| piece.snaps(by, at, eighths);
+        // One that may lie on only one of the two slanted grids goes over to that.
+        let beside = [[0.0; 2], [0.5, 0.5], [-0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]];
+        let beside = beside.map(|own| snaps([held[0] + own[0], held[1] + own[1]]));
+        let may = beside.into_iter().flatten().filter(|own| piece.may_be(by, *own, eighths));
+        let way = |own: &[f64; 2]| (own[0] - held[0]).hypot(own[1] - held[1]);
+        let at = may.min_by(|one, other| way(one).total_cmp(&way(other)));
+        let Some([x, z]) = at.or_else(|| snaps(held)) else { return self.snapped() };
+        Self { cfg: self.cfg.clone(), x: off[0] - x, z: z - off[1], turn }
     }
 
     /// Pulled so far in the picture.
