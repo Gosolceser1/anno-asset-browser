@@ -13,6 +13,7 @@ use anno_files::markers::Markers;
 use anno_files::people::Actor;
 use anno_files::scene::{self, Extent, SCENE, SUFFIX, Stand};
 
+use super::beside::BESIDE;
 use super::does::Does;
 use super::find::{self, Entry, Runs};
 use super::leads::{self, Lead};
@@ -407,9 +408,15 @@ impl State {
         }
         let Whole { stands, goes, tour, said } = match read {
             Ok(own) => own,
+            Err(why) if name.ends_with(BESIDE) => {
+                return self.say(format!("Its neighbors cannot be shown: {why}"));
+            }
             Err(why) => return self.say(format!("The chain cannot be shown: {why}")),
         };
-        self.scenes.takes(shelf.which(), stands, &format!("Show the chain {name}"));
+        let is_chain = !name.ends_with(BESIDE);
+        self.rounds.set(!is_chain);
+        let what = if is_chain { format!("Show the chain {name}") } else { name.clone() };
+        self.scenes.takes(shelf.which(), stands, &what);
         self.scenes.chain.replace(Some(Chain::of(name, &said)));
         self.scenes.carts.replace(Some(Arc::new(Carts { goes, tour })));
         self.shows_scene(true);

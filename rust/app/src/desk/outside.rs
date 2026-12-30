@@ -24,6 +24,12 @@ pub const FROM: &str = "From outside the game";
 pub enum Act {
     File,
     Folder,
+    /// The object on show between those of the game that are nearest to it.
+    Beside,
+    /// How what the mod brings compares with the game's own buildings.
+    Style,
+    /// That report, for others.
+    Copies,
     /// The game as it is.
     Back,
 }
@@ -141,7 +147,21 @@ fn chosen(
 }
 
 impl State {
+    /// Whether the object on show is one of a mod.
+    pub(super) fn is_modded(&self) -> bool {
+        let own = self.object.borrow();
+        let own = own.as_ref().filter(|own| own.is_shown && own.file.ends_with(".cfg"));
+        let shelf = own.and_then(|own| Some((self.shelf_of(own.which)?, &own.file)));
+        shelf.is_some_and(|(shelf, file)| shelf.game.is_modded(file))
+    }
+
     pub(super) fn does_outside(&self, own: Act) {
+        match own {
+            Act::Beside => return self.asks_beside(),
+            Act::Style => return self.compares_style(),
+            Act::Copies => return self.copies(&self.style_report()),
+            _ => {}
+        }
         let Some(which) = self.which.get() else {
             return self.say("Choose the game first that it belongs to".into());
         };
@@ -271,6 +291,32 @@ impl State {
         shelf.filter(|own| own.game.is_modded(file))?;
         let (brings, own) = self.reached()?;
         Some(line(brings, &own))
+    }
+
+    /// "Copy the report" has something to copy.
+    pub(super) fn has_style(&self) -> bool {
+        !self.style_report().is_empty()
+    }
+
+    fn style_report(&self) -> String {
+        self.style.lock().unwrap_or_else(|own| own.into_inner()).clone()
+    }
+
+    /// Compare each object of the mod with the game's own buildings, as a job: some seconds each.
+    pub(super) fn compares_style(&self) {
+        let own = self.outside.borrow().as_ref().map(|own| (own.which, own.from.clone()));
+        let own = own.and_then(|(which, from)| Some((self.shelf_of(which)?, from)));
+        let Some((shelf, from)) = own else {
+            return self.say("Open something from outside the game first".into());
+        };
+        let kept = self.style.clone();
+        self.starts("compare with the style of the game", "", None, move |works| {
+            works.cannot_stop();
+            let lines = crate::modded::style(&shelf.game, &from)?;
+            *kept.lock().unwrap_or_else(|own| own.into_inner()) = lines.join("\n");
+            let has_problems = lines.iter().any(|own| own.starts_with("WILL NOT WORK"));
+            Ok(End { lines, has_problems, ..End::default() })
+        });
     }
 
     /// The files that are nowhere, as the result of a job.

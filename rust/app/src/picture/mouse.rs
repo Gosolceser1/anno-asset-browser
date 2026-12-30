@@ -129,6 +129,9 @@ impl Scene {
 
     /// The grid of the game for what is laid now.
     pub(super) fn lays_tiles(&mut self) {
+        if let Some(Plot::Town(town)) = &mut self.laying {
+            town.sees(self.held.is_some());
+        }
         if let Some(own) = self.laying.as_mut().and_then(|own| own.grid(self.side)) {
             self.builds_on(Some(own));
         }
@@ -147,14 +150,8 @@ impl Scene {
     }
 
     fn hangs_up(&mut self, own: Option<Model>) {
-        let clock = Instant::now();
-        let is_there = own.is_some();
-        match self.takes_in_hand(own) {
-            Ok(()) if is_there => {
-                crate::journal::tells(&format!("on the mouse after {:.0?}", clock.elapsed()));
-            }
-            Ok(()) => {}
-            Err(why) => crate::journal::tells(&format!("NOT DRAWN in the hand: {why}")),
+        if let Err(why) = self.takes_in_hand(own) {
+            crate::journal::tells(&format!("NOT DRAWN in the hand: {why}"));
         }
     }
 
