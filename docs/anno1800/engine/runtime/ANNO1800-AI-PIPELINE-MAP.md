@@ -138,7 +138,7 @@ Participant sections merged from the former ANNO1800-PARTICIPANTS-AI-MAP.md (mig
   `0x140b2c650` (`0x140b2caf3..0x140b2cbfc`, adds a hash quarter × `BuildModeRandomRotation/90`); `0x140b2d460`;
   `0x140b33930`; `0x140b2a630` (copies entity direction); reset `0x140b2b3d0` (zeroing store `0x140b2b46c`) — [PROVEN
   addresses/functions; exact R-key handler [OPEN]; input-action lead `BuildModeRotateActionPress` `0x145079240` hash
-  `0x521C9CAE -> action id 0x16` at `0x14247b01a`/`0x14247b020` is not decoded].
+  `0x521C9CAE -> action id 0x16` **[Job 171, WRONG 2026-12-29: hash 0x521C9CAE belongs to BuildModeSecondaryActionRelease (name 0x1450792a0, hash stored 0x14425ba2f), ordinal 22; BuildModeRotateActionPress name 0x145079240 has hash 0x51C38609 -> ordinal 23; see ANNO1800-OBJECT-STATE-MAP.md "Job 171".]** at `0x14247b01a`/`0x14247b020` is not decoded].
 
 ### Build-menu picture and statistics picture: where the camera looks from
 - **No camera in Anno 1800 renders a building for the build-menu picture or the statistics screen — [NOT FOUND in exe /
