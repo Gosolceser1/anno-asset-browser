@@ -184,7 +184,12 @@ pub fn checked(game: &Game) -> Checked {
             named_by.entry(own).or_default().insert(&file.name);
         }
         if !is_list && ending(&file.name) == "cfg" {
-            let told = models(game, &file.name, &Node::read(&text));
+            let root = Node::read(&text);
+            // The game asks for these by a name that it makes itself.
+            for own in game.shaders().details_of(&file.name, &root) {
+                named_by.entry(own).or_default().insert(&file.name);
+            }
+            let told = models(game, &file.name, &root);
             found.models.extend(told.into_iter().map(|own| (file.name.clone(), own)));
         }
     }

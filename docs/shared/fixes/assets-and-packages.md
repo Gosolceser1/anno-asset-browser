@@ -1342,6 +1342,13 @@ NOT DONE, and told where it shows:
   (`Game::loaded_cfg`). No mod here brings such a file.
 - Lua scripts, pictures for the menus and the native libraries that one mod has are not used.
 
+### Files that the game names itself (2026-12-30)
+
+FIXED: a mod's report said "0 nowhere" while the log said NOT FOUND for `<name>_decal_detail01.prp`. Anno 1800 makes this name itself for a
+flat decal with `HasDetails` (the grass that grows on it; the text at `0x141dff1c2`, `Shaders::detail`), so it stands in no file. Now it
+counts among the files that the mod names (`Shaders::details_of`). In the game's own files 1,097 of 1,122 such names are there. Anno 117
+has none. Also FIXED: a .cfg that is no XML is called damaged, and no longer empty.
+
 ### The player's own lists: what is on, options, links (2026-12-29)
 
 `rust/files/src/mods_on.rs` reads them as the game does, and never writes. The names of the files and of their lines are read in the
