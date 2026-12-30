@@ -97,7 +97,10 @@ fn sorted(own: &Compared, mut report: Report) -> Report {
         if one.value.starts_with("unknown") {
             let files = named(&one.files);
             report.broken.push(format!("{what}: in {files}. {}", advice(one)));
-        } else if one.is_nowhere() || one.is_rare() && one.alarms * 100 <= of * WEAK {
+        } else if one.is_nowhere()
+            // The games have many ways to pack a corner, and rare ones do no harm.
+            || one.is_rare() && !one.what.starts_with("vertices of") && one.alarms * 100 <= of * WEAK
+        {
             let much = if one.is_nowhere() {
                 format!("none of {of} buildings of the game has it")
             } else {
@@ -278,11 +281,13 @@ pub fn judged(
     let (regions, _) = Regions::open(game)?;
     let of = |own: i64| regions.of(own).into_iter().map(String::from).collect::<Vec<_>>();
     let bare = Game::open(&game.folder)?;
+    let stamps = style_kept::stamps(&bare);
+    let stamps = stamps.as_deref();
     let is_other = game.is_modded(sources(game.which).assets);
     let its = if is_other { Some(Catalogue::read(&bare)?) } else { None };
     let town =
         Town::new((game, &catalogue), Some((&bare, its.as_ref().unwrap_or(&catalogue))), &of);
-    let kept: Option<Kept> = with.kept.and_then(|own| style_kept::read(own, &bare));
+    let kept: Option<Kept> = with.kept.and_then(|own| style_kept::read(own, stamps));
     let kept = kept.unwrap_or_default();
     let mut sheets = [Sheets::new(game, Vec::new()), Sheets::new(&bare, kept.0)];
     let mut shapes = [Shapes::new(game, Vec::new()), Shapes::new(&bare, kept.1)];
@@ -370,7 +375,7 @@ pub fn judged(
     let is_new = count != [sheets.count(), shapes.count(), looks.count()];
     let unkept = with.kept.filter(|_| is_new).and_then(|own| {
         let all: Kept = (sheets.kept(), shapes.kept(), looks.kept());
-        style_kept::write(own, &bare, &all).err()
+        style_kept::write(own, (&bare, stamps), &all).err()
     });
     Ok((found, unkept))
 }
@@ -394,6 +399,12 @@ fn lacks(checked: &Checked, own: &mut Report) {
     let models = checked.models.iter().filter(|one| own.files.contains(&one.0));
     let models = models.map(|one| format!("{}: {}", named(std::slice::from_ref(&one.0)), one.1));
     own.broken.extend(missing.chain(models).collect::<BTreeSet<_>>());
+}
+
+/// To be called when the program begins: what is kept for the next report belongs to this program, and
+/// an update can put another file at its place while it runs.
+pub fn begins() {
+    let _ = style_kept::program();
 }
 
 /// The whole answer: what holds for the mod as one, and then each object.

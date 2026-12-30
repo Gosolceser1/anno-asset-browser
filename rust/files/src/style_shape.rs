@@ -32,9 +32,9 @@ const LOW: f64 = 0.25;
 
 /// What is less or more than usual by less than this factor does not stand out. Our own choice, by the
 /// games' own buildings (`the_games_own_are_judged`).
-pub const CLEAR: f64 = 1.25;
-/// The same of the pixels on a tile. One that is twice as sharp is one size too large.
-pub const SHARP: [f64; 2] = [CLEAR, 2.0];
+pub const CLEAR: f64 = 1.5;
+/// The same of the pixels on a tile: one size of the picture too small, and two too large.
+pub const SHARP: [f64; 2] = [2.0, 4.0];
 /// A picture with fewer pixels on a tile than this gives only its colour. Our own choice.
 pub const PLAIN: f64 = 8.0;
 

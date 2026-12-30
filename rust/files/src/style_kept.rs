@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
+use std::sync::OnceLock;
 use std::time::UNIX_EPOCH;
 
 use crate::extract::crc32;
@@ -154,19 +155,26 @@ fn stamp(path: &Path) -> Option<String> {
     Some(format!("{} {}", own.len(), since.as_nanos()))
 }
 
-/// Which game this is, and which program. None: that cannot be said, and nothing is kept.
-fn stamps(game: &Game) -> Option<String> {
-    let program = std::env::current_exe().ok()?;
-    let mut all = vec![stamp(&program)?, stamp(&game.exe())?];
+/// The program that runs, as its file was at the first question. An update puts another file at the same
+/// place while this one still runs, so its own `main` asks at once.
+pub fn program() -> Option<&'static str> {
+    static OWN: OnceLock<Option<String>> = OnceLock::new();
+    OWN.get_or_init(|| stamp(&std::env::current_exe().ok()?)).as_deref()
+}
+
+/// Which game this is, and which program: to be asked as soon as the game is open. None: that cannot
+/// be said, and nothing is kept.
+pub(crate) fn stamps(game: &Game) -> Option<String> {
+    let mut all = vec![program()?.to_owned(), stamp(&game.exe())?];
     for own in game.archives() {
         all.push(format!("{} {}", own.name, stamp(&own.path)?));
     }
     Some(all.join("\n"))
 }
 
-/// What *file* keeps for this *game*, which has no mods.
-pub(crate) fn read<T: Keep>(file: &Path, game: &Game) -> Option<T> {
-    opened(&fs::read(file).ok()?, &stamps(game)?)
+/// What *file* keeps for the game with these `stamps`, which has no mods.
+pub(crate) fn read<T: Keep>(file: &Path, stamps: Option<&str>) -> Option<T> {
+    opened(&fs::read(file).ok()?, stamps?)
 }
 
 fn opened<T: Keep>(bytes: &[u8], stamps: &str) -> Option<T> {
@@ -177,21 +185,28 @@ fn opened<T: Keep>(bytes: &[u8], stamps: &str) -> Option<T> {
     T::takes(&mut left).filter(|_| left.is_empty())
 }
 
-fn closed<T: Keep>(own: &T, stamps: String) -> Vec<u8> {
+fn closed<T: Keep>(own: &T, stamps: &str) -> Vec<u8> {
     let mut bytes = Vec::new();
-    stamps.puts(&mut bytes);
+    stamps.to_owned().puts(&mut bytes);
     own.puts(&mut bytes);
     let sum = crc32(&bytes);
     bytes.splice(0..0, sum.to_le_bytes());
     bytes
 }
 
-/// Keep it. The file gets its name when it is whole.
-pub(crate) fn write<T: Keep>(file: &Path, game: &Game, own: &T) -> Result<(), String> {
-    let stamps = stamps(game).ok_or("the files of the game do not tell their age")?;
+/// Keep what was measured since the *game* had these stamps. The file gets its name when it is whole.
+pub(crate) fn write<T: Keep>(
+    file: &Path,
+    (game, since): (&Game, Option<&str>),
+    own: &T,
+) -> Result<(), String> {
+    let since = since.ok_or("the files of the game do not tell their age")?;
+    if stamps(game).as_deref() != Some(since) {
+        return Err("the files of the game were changed meanwhile".into());
+    }
     let new = file.with_extension(format!("{}.new", std::process::id()));
     let done = file.parent().map_or(Ok(()), fs::create_dir_all);
-    let done = done.and_then(|()| fs::write(&new, closed(own, stamps)));
+    let done = done.and_then(|()| fs::write(&new, closed(own, since)));
     done.and_then(|()| fs::rename(&new, file)).map_err(|why| {
         let _ = fs::remove_file(&new); // it may not be there
         format!("{}: {why}", file.display())
@@ -211,7 +226,7 @@ mod tests {
             [("a".to_string(), [0.1, f64::MAX])].into(),
             ([3, 1].into(), true),
         );
-        let bytes = closed(&own, "one".into());
+        let bytes = closed(&own, "one");
         assert_eq!(opened::<All>(&bytes, "one"), Some(own));
         assert_eq!(opened::<All>(&bytes, "two"), None, "another game");
         assert_eq!(opened::<All>(&bytes[..bytes.len() - 1], "one"), None, "cut off");

@@ -13,7 +13,7 @@ use anno_files::game::{Game, Which};
 use anno_files::layouts::Layouts;
 use anno_files::modules::Owners as Modules;
 use anno_files::mounts::Mount;
-use anno_files::neighbours::{Near, neighbours};
+use anno_files::neighbours::{Kit, Near, neighbours};
 use anno_files::options_menu::Menu;
 use anno_files::people::Actor;
 use anno_files::plans::Rules;
@@ -69,6 +69,7 @@ pub struct Shelf {
     /// The ground that buildings work on, once one of them is asked for.
     areas: OnceLock<Result<Areas, String>>,
     field_hands: OnceLock<Result<FieldHands, String>>,
+    kit: OnceLock<Kit>,
     /// The graphics settings, as the game has them and as they were changed here.
     pub graphics: Mutex<Graphics>,
     /// The options menus of the game, once they have been read.
@@ -145,6 +146,7 @@ impl Shelf {
             layouts: Layouts::default(),
             areas: OnceLock::new(),
             field_hands: OnceLock::new(),
+            kit: OnceLock::new(),
             graphics,
             menus,
             plans,
@@ -521,7 +523,15 @@ impl Shelf {
     pub fn neighbours(&self, cfg: &str, many: usize) -> Result<Vec<Near>, String> {
         let regions = self.regions.as_ref().ok_or("the regions of the game are not known")?;
         let of = |own: i64| regions.of(own).into_iter().map(String::from).collect();
-        neighbours(&self.game, &self.catalogue, &of, cfg, many)
+        neighbours(&self.game, &self.catalogue, &of, self.modules().ok(), (cfg, many))
+    }
+
+    /// What the buildings of each region share, and who uses a file. Read once, in some seconds.
+    #[allow(dead_code, reason = "the page of the window is to show it (W35)")]
+    pub fn kit(&self) -> Result<&Kit, String> {
+        let regions = self.regions.as_ref().ok_or("the regions of the game are not known")?;
+        let of = |own: i64| regions.of(own).into_iter().map(String::from).collect();
+        Ok(self.kit.get_or_init(|| Kit::read(&self.game, &self.catalogue, &of)))
     }
 
     pub fn which(&self) -> Which {

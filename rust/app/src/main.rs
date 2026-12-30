@@ -381,6 +381,7 @@ fn run(checks: bool) -> Result<String, String> {
 }
 
 fn main() -> ExitCode {
+    anno_files::style_report::begins();
     let words = || std::env::args().skip(1);
     if let Some((text, was_asked)) = usage::said(words()) {
         window::say(&text);

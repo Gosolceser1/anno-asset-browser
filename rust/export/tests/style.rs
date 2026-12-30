@@ -38,8 +38,9 @@ fn mods_are_told_what_differs() {
     }
 }
 
-/// So many buildings of each game, and from so many different kinds and regions as there are.
-const JUDGED: usize = 20;
+/// So many buildings of each game that no rule was set by, and so many kinds of the others.
+const JUDGED: usize = 40;
+const KINDS: usize = 20;
 
 /// The report must find little to say of the games' own work.
 #[test]
@@ -68,16 +69,29 @@ fn the_games_own_are_judged() {
             let place = regions.of(*guid).join(", ");
             kinds.entry((own.group.clone(), place)).or_default().push(cfg.clone());
         }
-        let step = (kinds.len() / JUDGED).max(1);
-        // The rules were set by the first 20 (2); others show whether they hold.
-        for part in [2, 1, 3] {
-            let all: BTreeSet<String> = kinds
-                .values()
-                .step_by(step)
-                .take(JUDGED)
-                .map(|own| own[own.len() * part / 4].clone())
-                .collect();
-            let all: Vec<String> = all.into_iter().collect();
+        let step = (kinds.len() / KINDS).max(1);
+        let some = || kinds.values().step_by(step).take(KINDS);
+        // The limits were set by these.
+        let known: BTreeSet<String> = [1, 2, 3]
+            .iter()
+            .flat_map(|at| some().map(move |own| own[own.len() * at / 4].clone()))
+            .collect();
+        // Whether they hold, only buildings can show that are not among them: each kind in turn.
+        let left: Vec<Vec<&String>> = kinds
+            .values()
+            .map(|own| own.iter().filter(|own| !known.contains(*own)).collect::<Vec<_>>())
+            .collect();
+        let most = left.iter().map(Vec::len).max().unwrap_or(0);
+        let others: Vec<&String> = (0..most)
+            .flat_map(|at| left.iter().filter_map(move |own| own.get(at).copied()))
+            .collect();
+        let far = (others.len() / JUDGED).max(1);
+        let others = |from: usize| -> Vec<String> {
+            others.iter().skip(from).step_by(far).take(JUDGED).map(|own| (*own).clone()).collect()
+        };
+        assert!(far > 1, "too few buildings for two lots");
+        for (part, all) in [(1, known.iter().cloned().collect()), (2, others(0)), (3, others(1))] {
+            let all: Vec<String> = all;
             let start = std::time::Instant::now();
             let found =
                 style_report::judged(&game, &all, With { unpack: &unpack, kept }).unwrap().0;
