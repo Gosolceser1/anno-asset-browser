@@ -7,6 +7,7 @@ use crate::catalogue::Catalogue;
 use crate::game::Game;
 use crate::mod_check::Checked;
 use crate::neighbours::among;
+use crate::people::unmet;
 use crate::regions::Regions;
 use crate::style::{Compared, Odd, Sheets, compared};
 use crate::style_looks::{Looks, MEASURES, Painted, Unpack};
@@ -214,6 +215,26 @@ fn shaped(own: &Shaped, report: &mut Report) {
     }
 }
 
+/// The places that the people of the object are sent to, and that its .fc does not have.
+fn peopled(cfg: &str, game: &Game, report: &mut Report) {
+    let file = format!("{}.fc", cfg.strip_suffix(".cfg").unwrap_or(cfg));
+    if !game.is_modded(&file) {
+        return;
+    }
+    let short = named(std::slice::from_ref(&file));
+    match game.bytes(&file).ok().and_then(|own| unmet(&own, game.which)) {
+        None => report.broken.push(format!("{short}: it cannot be read, so nobody is there")),
+        Some(own) if own.is_empty() => {
+            report.fits.push(format!("{short}: all places that its people are sent to are there"));
+        }
+        Some(own) => report.stands_out.push(format!(
+            "{short}: people are sent to {}, and there is no such place or way in it. Add it \
+             under DummyRoot or SplineData, or take another name.",
+            own.join(", ")
+        )),
+    }
+}
+
 /// Each whole object of the mods that lie over *game*, compared with the game's own buildings.
 /// *checked*: what `mod_check` said of the same mods. *unpack*: how a picture is read.
 pub fn reports(game: &Game, checked: &Checked, unpack: Unpack) -> Result<Vec<Report>, String> {
@@ -272,6 +293,7 @@ pub fn reports(game: &Game, checked: &Checked, unpack: Unpack) -> Result<Vec<Rep
             report.about.push(format!("NOT COMPARED: {}: {why}", named(&[file])));
         }
         painted(&judged, &mut report);
+        peopled(cfg, game, &mut report);
         if let Some(own) = shapes.judged(cfg, &names(&all), game) {
             report.about.push(
                 "its form is measured as it stands, with the pieces of the game on it: usual is \
@@ -305,7 +327,8 @@ pub fn lines(game: &Game, checked: &Checked, unpack: Unpack) -> Result<Vec<Strin
         lines.push(String::new());
     }
     lines.push(
-        "Not measured: points that people need. No program can measure the design itself or taste."
+        "Not measured: whether it reads well from the camera of the game, its design itself, and \
+         taste. No program can."
             .into(),
     );
     Ok(lines)

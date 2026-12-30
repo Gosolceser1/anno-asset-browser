@@ -1417,7 +1417,10 @@ buildings of the game's list that take ground (`BuildBlocker`), never those of a
 - The winery of a modder (Anno 117, 45 of 75 .cfg its own): nothing of its form stands out; seven files are nowhere. Its 32 meshes have
   one level each, which 15 of 120 buildings of the game have as well: seldom, and no fault. The Community Bugfixes for Anno
   1800: three flags whose mesh is nowhere, and three pictures that are there as .png only.
-- NOT measured: points that people need. The report says so.
+- **Places of people** (`people/unmet.rs`): a loop whose people start at a dummy or group that the .fc does not have, a walk (`ElementType` 0) to a
+  `TargetDummy` that is not there, and a way (4) without its `SplineName`. People counted by a group without places
+  (`MultiplyActorByDummyCount`) are nobody and are left out: the studio left many such behind. How many files of the games
+  themselves are told: 9 of 2,017 in Anno 1800, 11 of 1,292 in Anno 117. So it is a sharp sign, and stands under STANDS OUT.
 
 **Pictures of colours (`style_looks.rs`, F53, piece 3).** Each picture of the mod, also of a decal and of a prop in a .prp, beside those of the 120 buildings that the
 same shader draws, all looked at with at most 128 pixels a side. A stored colour becomes CIE L\*a\*b\* (sRGB, white D65).
