@@ -46,6 +46,51 @@ to redecode it to confirm it. because older agents didnt had skills be really we
    delete it, so that nobody builds on it again and everybody sees what it was. An old fact that you use and did not read again is
    `INFERRED (from <doc>, not read again)`, never `PROVEN`. The Claude chats send an answer back that leans on an unmarked old note.
 
+**Where your answers went wrong, and the check that would have caught each (user rule, 2026-12-30: "dont just let deepseek go wrong and
+guessing. teach him your knowlege").** The checks chat reads every answer again in the exe. Of jobs 209 to 221, seven held whole and six
+had one or more places WRONG; in all the docs stand 296 `WRONG` marks. They are of twelve kinds, and each kind has one cheap check. Run the
+twelve on every line you are about to write as PROVEN; a line that fails one is `INFERRED` or `UNKNOWN`, which are good answers. A guess
+written as PROVEN costs a Claude chat an hour and can put a wrong picture on the user's screen.
+
+1. **Which way a comparison goes.** Job 221: "a level is taken when the object is nearer" was the other way round (`0x1424b622c`
+   `vcomiss xmm7,xmm2`, then the jump). Check: write down *both* operands by name and the jump that follows, then say the sentence with
+   numbers: "distance 80, threshold 50: the jump is taken, so ...". `ja`/`jb`/`cmovb` are unsigned, `jg`/`jl` signed; after `vcomiss a,b`
+   `ja` means a > b. Never take the direction from what would make sense.
+2. **Is the address what you say it is?** `0x1422ad1b7` was a `lea` of a name, the call stood at `0x1422ad1d7`; `0x1424b1e00` lay *inside*
+   a 35-byte function that begins at `0x1424b1df0` and does something else. Check: `short <address>` names the function's first address;
+   cite that as the function, and cite a call by the address of its `call` instruction, read in `code`.
+3. **Two numberings of one thing.** "12 = INTERNAL_TransportationStreet" used the dataset's Id as the place in the switch; place 12 is
+   `Prey`. Check: whenever a number picks from a table, say which numbering it is (Id in assets.xml, index in the switch, place in the
+   vtable list, bit number) and show one row where the two differ.
+4. **Numbers are computed, not remembered.** A cap "32" was `0x14` = 20 (`48 C7 41 40 14 00 00 00`); the mask `0xC00A0` was given as bits
+   5, 7, 15, 26, 27 and is bits 5, 7, 18, 19. Check: copy the instruction bytes, convert the immediate yourself, and for a mask write the
+   sum (`0x20 + 0x80 + 0x40000 + 0x80000`).
+5. **The width of a write.** `w[unitMgr+0x6ba88] = 0x001C` was half of `i[...] = 0x2001C`. Check: read the operand size from the
+   instruction (`byte`/`word`/`dword`/`qword ptr`, or the prefix bytes) and say what the other bytes of the field are.
+6. **"There is none" needs a count.** "Event 39 has no entry" (it has one, assets.xml lines 178457 to 178470); "no shipped farm has
+   straight and slanted pieces together" (four of Anno 117 have). Check: NOT PRESENT is written only with the command that searched every
+   shipped file and its count (`anno_research <game> census`, `files`, `index`); else write "not found in <what you searched>".
+7. **Where a value comes from.** A "variant argument" was the local player's id read from thread storage; the function took four arguments,
+   not five. Check: follow the register *backwards* to its first write in this function (`short` gives it as a formula); an argument is
+   only what arrives in `rcx`, `rdx`, `r8`, `r9` or on the stack and is used before it is overwritten.
+8. **Two lists side by side.** `factory+0xe0` and `factory+0x38` were swapped (consumers and warehouse connections). Check: name a list by
+   the function that *adds* to it and the text that function uses, not by its size or its neighbour.
+9. **Every way into a block and every way out.** "Reset only when all five bits are set": an entry at `0x141ed3866` resets it before the
+   first test. "Or the speed differs starts the new sequence": that path calls something else and starts nothing. "Invalid session falls
+   back to single player": it returns empty. Check: for each condition you write, list all jumps that reach the block and follow each
+   path to its `ret`; `callers` and the jump targets in `code` give them.
+10. **A typed constant or a value from the data?** "5000 ms" was the default; the length is the tag `GrowTime`. Check: find the *writer*
+    of the field (`storers`); a constant in the constructor is the default that a reader of the game data overwrites.
+11. **What a function does, not what its name or neighbour suggests.** `0x14224a530` "reads the build mode's sounds": it reads the
+    gamepad's vibration effects. Check: list the texts and tags the function itself uses (`code ... | Select-String '"'`).
+12. **Our own code is read too.** "skeleton.rs does not build the table": it did, at lines 181 to 208. Check: before you write what the
+    viewer does or lacks, open the file and cite the lines; never from an older note.
+
+**Before `DONE` (two minutes):** (a) every formula once with real numbers from one shipped file, in units; (b) one subagent whose only
+job is to *refute*: give it your finished answer and the exe, "find the line that is wrong", and mark what it could not break as checked
+by a second read; (c) in the mail line say how many lines are PROVEN, INFERRED and UNKNOWN. An honest "UNKNOWN, with the address where I
+stopped" is worth more than a full-looking answer.
+
 **Mail (since 2026-12-27, 15:10; replaces `messages-to-main.md`):** after every finished job, and at once when you have a question or the queue is empty, add ONE line at the end of `docs/shared/plans/mail.md` with one shell command (how, and the kinds DONE, QUESTION, BLOCKED, IDLE, FOUND: the head of that file), addressed to the chat whose file waits for the answer and to `main`, for example `deepseek -> archives, main`. Read its last 20 lines before each new job: what the other chats ask of you or tell everybody stands there. Never wait for an answer.
 
 **New chat? Read from here to the heading "Finished jobs" before the first search** (about 47 KB: the open jobs, the four rules, the fast ways). A read
