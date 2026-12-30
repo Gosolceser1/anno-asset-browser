@@ -1394,7 +1394,11 @@ built, tested and drew beside all of them, up to four at a time). Private memory
 - First row: from round 2 on one opening adds 1.64 MB of memory (5 allowed), card +0.62 (5), handles -0.04 (1), threads -0.03 (0.3). Rounds 3 and 11, 7,243 and 7,183 MB, show how much of that is chance.
 - In the third row the memory is no higher in round 20 (5,121 MB) than in round 4 (5,098).
 - The Hippodrome needs up to 11.2 GB of private memory and 6.2 GB of the card, and opens in 1.9 to 3.1 s; the Amphitheatre up to 8.3 and 4.2 GB, in 1.1 to 2.6 s.
-- NOT CHECKED: v0.0.17 with the same objects beside it, Anno 1800 with large objects, and an hour in one go.
+- **v0.0.17 with the same six objects, for comparison** (2026-12-30, 16:41 to 16:55; 72 openings, 12 rounds; other chats drew beside it, which alone moves the level by 130 to 200 MB): memory 6,913 MB in round 2 and 7,086 in
+  round 12 (between 6,891 and 7,959), card 3,852 in round 3 and 3,979 in 12 (between 3,852 and 3,993), handles 589 and 582, threads 33.2 and 27.5. One opening adds 0.74 MB of memory, about 1.2 of the card, and no handle or
+  thread. So neither version grows, and the level of v0.0.18 (7,069 and 7,324 MB) is 156 to 238 MB higher, about as much as chance explains: no difference is claimed. The run itself ended with `card MB grow by NaN`: Windows
+  did not tell the card's memory once, at the end of one object in round 2, and the tool made no mean of that round. It now takes the mean of what was told and says how often nothing was (`rust/bench/src/leaks.rs`).
+- NOT CHECKED: Anno 1800 with large objects, and an hour in one go.
 
 **Second mend (D3, 2026-12-28): which corners each block of a model has is found by all cores.** `Reach::new` (`rust/render/src/reach.rs`) sorted the corners of every block; now a list of who was seen last does it
 without sorting, and the blocks are shared out among the cores (`rust/render/src/cores.rs`, from 100,000 corners on; below that one core does it). `Alike::new` (`gather.rs`) goes the same way, without a gain that shows.

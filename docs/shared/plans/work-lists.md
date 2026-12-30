@@ -33,6 +33,36 @@ to the owner of its crate or folder.
 `check.rs` and `usage.rs` belong to `main`: your module line, your `--check` branch and your switch ride in your commit as "Lines in
 others' files". The Python program `app/` is nobody's: it is not changed any more, only read.
 
+## R1, for every helper: proper Rust (user, 2026-12-30)
+
+Counted by main on 2026-12-30 on main 8107a01 (`cargo fmt --all -- --check`; `cargo clippy --workspace --all-targets --offline
+--keep-going -- -W clippy::correctness`; grep): 1,593 places not laid out by `rustfmt.toml`, 282 Clippy findings, about 1,770
+unsafe places of which 50 carry a `SAFETY:` line, about 2,340 `unwrap()`. The rule: AGENTS.md section 1, "Proper Rust, measured".
+Each owner, on its own files only, beside its other jobs, each step its own commit with nothing else in it:
+
+1. **Layout**: right after you took main in and before new work, `cargo fmt` on your files; say in the commit that it changes
+   no behaviour (the tests before and after). Not in the middle of a job that others wait for.
+2. **Clippy**: your crates and folders to nothing. Findings by crate: app 111 (desk 20), files 95, render 19, research 18,
+   sound 11, effects 8, binja 7, picture 3, export 3, crowd 3, bench 3, cloth 1. Real faults among them, first:
+   `binja/src/state.rs:130`, `view.rs:12` and `:13` (public functions read through a raw pointer and are not `unsafe fn`; checks);
+   `files/src/extract/island_xml.rs:346` (a test's `map(..unwrap()).count()` never runs the `unwrap`, so the test checks no
+   number; files); six typed approximations of constants in tests (`sound/src/side.rs:319`, `:371`, `effects/src/plan_lines.rs:106`,
+   `files/src/finished_sky_117.rs:221`, `files/src/plans.rs:345`: use `std::f32::consts`); `render/src/reach.rs:269` and `:363`
+   (a fold that starts from an empty range: write it as a pair of numbers; drawing).
+3. **Unsafe explained**: a `// SAFETY:` line above each block, most dangerous first: what crosses threads, what takes a length
+   or pointer from a file of the game. By crate: app 570 (11 explained), render 485 (0), picture 151 (0), crowd 150 (1),
+   binja 146 (0), effects 68 (0), research 63 (4), files 42 (1), screen 32 (14), cloth 23 (0), export 11 (6), sound 9 (8),
+   bench 9 (5), binja-host 7 (0), bridge 6 (0). Where many blocks only call the graphics card, put them behind one safe function
+   with one explanation (the Book 20.1: a safe abstraction) instead of a comment on each.
+   **Left out (main, 2026-12-30, after shows' remark): files that only hold the calls from Python** go with the Python program.
+   Counted in files with `no_mangle` or `extern "C" fn`: effects 68 of 68, cloth 23 of 23, screen 32 of 32, picture 147 of 151,
+   crowd 105 of 150, files 38 of 42, render 74 of 485, binja 14 of 146 (binja's are Binary Ninja's own calls and stay in R1).
+   What is left to explain: render about 411, app's own, binja 146, crowd 45, research 63, and a handful elsewhere.
+4. **`unwrap()` where bad input is expected**: readers of game and mod files return the error (files 1,044, app 743, sound 88,
+   research 86, export 80; most of them in tests, which stay).
+
+`checks` counts the four numbers at every version and tells `main`, which writes them here; they may only fall.
+
 ## How a job is done
 
 1. Read the job: its goal and what the user sees then, your files, what is NOT part of it, the leads, the check.
@@ -49,6 +79,7 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 
 ## drawing
 
+- [>] 2026-12-30, 17:30: D23 first (the user's bug of the first second; job 221 says how the games do it), then the yellow rim of the ground, D22 (the games' collapse shaders, for S31), D17 (colours for the style check; files' 8f04573 is on main), R1.
 - [>] 2026-12-30: D14 to D16 and D18 merged (f95de47, 891af89, c647b9e: ground of the region in a work radius with a soft rim). Next: D19 ground round any building opened alone (a switch in View), D20 ground under "Build on one ground", D21 the night look of Anno 117's blueprint, D17 its part of the style check. Open questions from main: the pale glow at the ground's rim, the bare gaps in a drawn field of Anno 117 (job 214).
 
 - [x] **D3 Mend the largest part that D2 found**, one mend a commit. The half-done "window stays alive" of the optimizations chat is **Done 2026-12-28: merged e1f980d (one step of the Hippodrome 0.9 s to 0.05 s, opens about 9 % sooner); a third mend (simpler meshes on all cores) waits for checks.**
@@ -84,6 +115,7 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 
 ## shows
 
+- [>] 2026-12-30, 17:30: S30 and S26 with checks; S28 hunters, S29 farm vehicles, S31 the games' own collapse (waits for D22), S32 carts 0.25 beside the middle read at run time; nothing in `surprise.rs` before the user's answer on D23; R1 without the calls from Python.
 - [x] **S11 Your docs and notes, sorted (user, 2026-12-28: "make sure every notes and all docs are polished and orginized").** **Done 2026-12-29: 2ed8f32, c8293ab.**
   Goal: a reader finds in each of your docs what holds today without reading it whole. In each file of `docs/` that your jobs wrote
   into: a contents list at the top that matches the headings; "Open issues" first and only what is open; one date form
@@ -105,6 +137,7 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 
 ## files
 
+- [>] 2026-12-30, 17:30: a farm goes into a scene with its modules (window's yes is given); the count beside each finding of the style report; job 222 when checks has read it; R1 (files has most of the layout and Clippy findings, and the test in `island_xml.rs:346` that checks nothing).
 - [>] 2026-12-30: F51 to F54 merged (b1db1c2, 74fdc1b: a mod never reads outside its folder or the game's files; `.lnk` of Anno 1800 NOT followed until the user says yes). F55 the style report on the games' own buildings (still about one remark for every two; name the measures), F56 its speed (24 s, then 8.5 s), F59 a real mod of Anno 1800: handed in, 631394c BACK for the stamp of the kept measurements. Then: neighbours of a mod's building (Vintner first), window's kit, F57 save and load of what is built, F58 a building of Anno 117 turned by 45 degrees.
 
 - [w] **F4 The ice floe** (user, 17:40: "why ice flow is not properly rendering?"; `Ice Floes static`, GUID 100809, Template IceFloe,
@@ -151,6 +184,7 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 
 ## window
 
+- [>] 2026-12-30, 17:30: its half of the gate of v0.0.19 (70 tours) FIRST; then 10ac06a with checks, the mend of the building missing after quick clicks (Anno 117), the tour step `firsts` for D23, the View switch for `--land`, S27's call, the half tile at 45 degrees (F58), R1.
 - [>] 2026-12-30: W32 to W34 merged (f67a771, e0efe3a); W35 first part and the .zip from the menu merged f15438b. Next: files' new neighbours in (its two stop-gap filters out, the picture again), checks' three small points ("Done" where a mod has a fault), the click on a line of the report (after D17), the game's kit of a region, the calls of S24, S27 and D19.
 
 - [ ] **W4 The double check of the Python window, next part** (user rule: the Python window is not deleted before every button, menu,
@@ -179,6 +213,7 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 
 ## checks
 
+- [>] 2026-12-30, 17:30: read job 221 first (D23 builds on it), then shows a86e76f and 2005fa5, window 10ac06a; C12 thin against fat LTO; R1: its own crates (binja's three functions that must be `unsafe fn`), the rule in every read, the four numbers at every version; v0.0.17's memory level.
 - [ ] **C6 DeepSeek's answers that a job waits for** (standing job, on the main chat's word). The main chat names the answer and
   the helper that waits. Read the instructions it cites again in today's exe (`anno_research.exe <game> code <address>`), write
   `confirmed <date>` or `WRONG, <date>: <what stands there>` under it in the doc, commit, and tell the helper and `main`.
@@ -240,8 +275,11 @@ Chat: c1588313-3f7a-40af-82a7-b195e072e416
   4. *Its life* as a show (shows, after S13): a ship idle, setting sail, sailing, furling; a mine from deposit to works; a farm from house to full fields; a chain as a row of its buildings handing goods on.
 - [x] v0.0.17: built from `main` 273b884, gate passed whole (465 tests; camera 121 shows, 0 leaps; leaks +2.21 MB an opening in the gate's short run and -0.03 over checks' 98 openings; nine pictures looked at), **INSTALLED and released 2026-12-29, about 03:10 (tag v0.0.17).** The gate's leak run has 14 rounds from now on.
 - [x] v0.0.18: built from `main` (tag v0.0.18), gate passed whole: camera 121 shows on three objects, 0 leaps, never through a wall; leaks level over 28 openings (memory -0.04 MB, card +0.10 MB an opening); nine pictures looked at; window's 68 tours, 2,464 steps, 1 wrong step that was the tour's own. **INSTALLED and released 2026-12-30, about 04:15.** In it: mods (folder, part file, lists, checks, style report by command), build on one ground with the building on the mouse, drawn fields of Anno 117, a woodcutter's trees on the region's ground, field workers, carts of a chain and the ride. NOT seen in a visible window. The long leak run (Anno 117, large objects, a chain) is with `checks`.
-- [>] DeepSeek (2026-12-30, 04:30): jobs 134 to 208 and 210 answered (15 blocked, 12 removed by the user). Open: 209 hunters of Anno 1800, 211 and 212 who goes out of work-area buildings, 213 a building taken away, 214 plants of a drawn field (117), 215 a blueprint at night (117), 216 animals on a pasture. The watcher wakes it while a job is open; `checks` reads each answer a helper waits for (C6).
-- [>] v0.0.19 (2026-12-30): on main after the tag: shows' S19, S23, S24, S25 (0138400) and window's W35 first part with a mod's .zip from the menu (f15438b). To come: shows' S27 and S30, files' F55 to F59 (its 631394c is BACK from checks for the stamp of the kept measurements), drawing's D19 to D21, window's kit of a region.
+- [>] DeepSeek (2026-12-30, 17:30): jobs 134 to 221 answered (15 blocked, 12 removed by the user). checks marked 209 to 220: 209, 210, 211, 215, 216, 217, 220 hold; 213 one place of Anno 117 WRONG; 212 one place wrong; 214 corrected by drawing (the oats' gaps are the game's); 218 one line wrong; 219's formula rewritten. 221 (what a game shows of an object not loaded yet: nothing until it is whole enough, no fade; for D23) waits for checks' read. Open: 222 (Anno 117, a farm and its fields in stamps and saves, for files), 223 (copying and moving a placed building, for window). The watcher wakes it when it idles.
+- [w] v0.0.19 (2026-12-30): built from `main` 4a49f97 (tag v0.0.19; 38,109,696 bytes; copy in my scratch `data/v0.0.19`). It has shows' S19, S23, S24, S25, window's W35 first part and a mod's .zip from the menu. Gate, my half PASSED: camera on three objects 0 leaps, never through a wall; leaks over 28 openings memory +0.13 MB, card +0.04 MB an opening; eight pictures looked at. Waits for window's 70 tours (18 through at 17:00), then install (the user's program closed) and the release.
+- [>] v0.0.20, on main after the tag (8107a01, workspace check clean, KNOWN 47): shows ed28a63 (S27), drawing up to 2108cea (D19, D20, `--land`), window up to 5158085 (setting down, copy, move), files up to 8f04573 (F55 to F59, neighbours, kit, saved chains with carts, 45 degrees). To come on checks' OK: shows a86e76f (S30), 2005fa5 (S26), S28, S29, S31 (waits for D22); window 10ac06a and its mend of the building missing after quick clicks (Anno 117); files' farm with its modules in a scene; drawing D22, the yellow rim, D17.
+- [?] **D23, the user's bug (2026-12-30: "the first second when i opening asset its shows weird shape or not rendering properly", at every opening).** Found by drawing on its own build: with "A random show for each object I open" on (his setting), 10 shows begin with a building that is not whole (4 of 30 openings wrong); with it off, whole from the first picture. Not explained: he says every opening. The user is asked: stand whole for a moment before the random show, or leave those 10 shows out of the draw; nobody changes `surprise.rs` or `thread.rs` before his answer. Going on meanwhile: drawing (installed exe, between two objects, his window size), window (a tour step `firsts` that keeps the first pictures), DeepSeek's 221.
+- [>] R1, proper Rust (user, 2026-12-30): counted, the rule in AGENTS.md, each helper has its part (the job above). C12 (checks): thin against fat LTO measured.
 
 ## Done
 
