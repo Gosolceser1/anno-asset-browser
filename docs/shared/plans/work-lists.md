@@ -57,8 +57,7 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 4. **`unwrap()` where bad input is expected**: readers of game and mod files return the error (files 1,044, app 743, sound 88,
    research 86, export 80; most of them in tests, which stay).
 
-`checks` counts the four numbers at every version and writes them into `docs/shared/fixes/performance.md`'s neighbour
-`docs/shared/rules/` is not for this: the numbers go into the commit of the version's gate.
+`checks` counts the four numbers at every version and tells `main`, which writes them here; they may only fall.
 
 ## How a job is done
 
