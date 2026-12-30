@@ -1213,7 +1213,7 @@ read again: the states of the worker one by one, what is taken away at replantin
 
 confirmed 2026-12-29 by `drawing` (D16), read again with `code` and `short`, and **used by** `rust/files/src/felling_1800.rs` (the numbers,
 read at run time, with the bytes that find them again) and `rust/app/src/grove_1800.rs` (who fells which tree and when; one sees a tree
-fall about every half minute round a Lumberjack's Hut, and small ones grow): the record of a new tree (0x1408d4788 to 0x1408d483d), the
+fall about every half minute round a Lumberjack's Hut, and small ones grow; pictures of `agriculture_05` without a window: one tree stands at 26 s, leans at 26.8, lies at 27.6 and is gone at 33): the record of a new tree (0x1408d4788 to 0x1408d483d), the
 growing (0x1408d5f23), the fall (0x141e93529 to 0x141e93623), the way (0x140d613be), the choice of a tile (0x140d60a00), all states of the
 worker (0x140d6059e to 0x140d609af, 0x140d5fce3 to 0x140d601bd). One thing is **WRONG** below, in state 2 of the table in (c): who comes
 to a tree that still grows gets the time of the way home, but the code goes on to 0x140d607e2 and writes `now + WorkerPause / 2` over it
