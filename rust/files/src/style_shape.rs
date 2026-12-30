@@ -8,7 +8,6 @@
 //! buildings have less, or at most so many have more. So up to twice as many of the game's own
 //! stand out in each number, by the way it is made.
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::sync::{Mutex, PoisonError};
 
 use crate::cfg::Place;
 use crate::footprints::Ground;
@@ -18,6 +17,7 @@ use crate::parts::{Around, Kind, Wish, whole};
 use crate::rdm::{self, Model};
 use crate::sequence::Play;
 use crate::style_looks::Paint;
+use crate::style_work::{Failed, each};
 
 /// Our own choice.
 const EDGE: usize = 5;
@@ -265,33 +265,24 @@ impl Shape {
 
 /// The shapes that were measured, each once.
 #[derive(Default)]
-pub struct Shapes(HashMap<String, Option<Shape>>);
+pub struct Shapes {
+    known: HashMap<String, Option<Shape>>,
+    pub(crate) failed: Failed,
+}
 
 impl Shapes {
     fn reads(&mut self, all: &[String], game: &Game) {
-        let left: BTreeSet<&String> = all.iter().filter(|own| !self.0.contains_key(*own)).collect();
-        let next = Mutex::new(left.into_iter());
-        let works = || {
-            let mut found = Vec::new();
-            loop {
-                let own = next.lock().unwrap_or_else(PoisonError::into_inner).next();
-                let Some(own) = own else { return found };
-                found.push((own.clone(), Shape::of(own, game)));
-            }
-        };
+        let left: BTreeSet<&String> =
+            all.iter().filter(|own| !self.known.contains_key(*own)).collect();
         // Each holds the meshes of a whole building.
-        let cores = std::thread::available_parallelism().map_or(1, usize::from).min(8);
-        let found: Vec<_> = std::thread::scope(|own| {
-            let all: Vec<_> = (0..cores).map(|_| own.spawn(works)).collect();
-            all.into_iter().flat_map(|own| own.join().unwrap_or_default()).collect()
-        });
-        self.0.extend(found);
+        let found = each(&left, 8, |own| Shape::of(own, game), &mut self.failed);
+        self.known.extend(found);
     }
 
     /// The materials of these objects, as `Sheets::paints`; nothing for what takes no ground.
     pub fn paints(&mut self, all: &[String], is_mods: bool, game: &Game) -> BTreeSet<Paint> {
         self.reads(all, game);
-        let all = all.iter().filter_map(|own| self.0.get(own)?.as_ref());
+        let all = all.iter().filter_map(|own| self.known.get(own)?.as_ref());
         let all = all.flat_map(|own| &own.paints);
         all.filter(|own| game.is_modded(&own.diffuse) == is_mods).cloned().collect()
     }
@@ -299,10 +290,10 @@ impl Shapes {
     /// The object *cfg* beside the *buildings* of the game. None: it takes no ground.
     pub fn judged(&mut self, cfg: &str, buildings: &[String], game: &Game) -> Option<Shaped> {
         self.reads(&[cfg.to_owned()], game);
-        let own = self.0.get(cfg)?.clone()?;
+        let own = self.known.get(cfg)?.clone()?;
         self.reads(buildings, game);
         let others: Vec<&Shape> =
-            buildings.iter().filter_map(|own| self.0.get(own)?.as_ref()).collect();
+            buildings.iter().filter_map(|own| self.known.get(own)?.as_ref()).collect();
         let measures = own.own.iter().enumerate().filter_map(|(at, own)| {
             let all = others.iter().filter_map(|own| own.own[at]).collect();
             Some((at, Among::new((*own)?, all)?))

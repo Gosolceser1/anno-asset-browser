@@ -12,10 +12,10 @@
 //! How often that happens to the game's own pictures
 //! among each other is counted, too (`Judged::alarms`).
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::sync::{Mutex, PoisonError};
 
 use crate::game::Game;
 use crate::material::Material;
+use crate::style_work::{Failed, each};
 
 /// So many of the game's pictures are the kin of one. Our own choice: of chance alone one of twenty
 /// lies outside of what forty others have.
@@ -253,34 +253,22 @@ pub struct Looks<'a> {
     known: HashMap<String, Option<(Option<Look>, Means)>>,
     /// The game's pictures that were compared last with each effect, and their `alarms`.
     alarms: HashMap<Vec<Paint>, [usize; 6]>,
+    pub(crate) failed: Failed,
 }
 
 impl<'a> Looks<'a> {
     pub fn new(unpack: Unpack<'a>) -> Self {
-        Self { unpack, known: HashMap::new(), alarms: HashMap::new() }
+        Self { unpack, known: HashMap::new(), alarms: HashMap::new(), failed: Failed::new() }
     }
 
     fn reads<'b>(&mut self, all: impl Iterator<Item = &'b String>, game: &Game) {
         let left: BTreeSet<&String> = all.filter(|own| !self.known.contains_key(*own)).collect();
-        let next = Mutex::new(left.into_iter());
-        let unpack = self.unpack;
-        let works = || {
-            let mut found = Vec::new();
-            loop {
-                let own = next.lock().unwrap_or_else(PoisonError::into_inner).next();
-                let Some(own) = own else { return found };
-                let pixels = game.bytes(own).ok().and_then(|own| unpack(&own));
-                let look =
-                    pixels.map(|(across, pixels)| (Look::of(across, &pixels), Means::of(&pixels)));
-                found.push((own.clone(), look));
-            }
+        let of = |own: &str| {
+            let (across, pixels) = game.bytes(own).ok().and_then(|own| (self.unpack)(&own))?;
+            Some((Look::of(across, &pixels), Means::of(&pixels)))
         };
         // A picture of the largest size takes about 20 MB until it is unpacked.
-        let cores = std::thread::available_parallelism().map_or(1, usize::from).min(8);
-        let found: Vec<_> = std::thread::scope(|own| {
-            let all: Vec<_> = (0..cores).map(|_| own.spawn(works)).collect();
-            all.into_iter().flat_map(|own| own.join().unwrap_or_default()).collect()
-        });
+        let found = each(&left, 8, of, &mut self.failed);
         self.known.extend(found);
     }
 
