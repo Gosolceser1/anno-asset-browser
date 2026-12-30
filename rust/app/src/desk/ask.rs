@@ -47,12 +47,12 @@ impl Question<'_> {
     }
 
     fn wait(&self) -> Option<usize> {
-        let mut message: Message = unsafe { std::mem::zeroed() };
-        let redraw = || unsafe { InvalidateRect(self.window, null(), 0) };
+        let mut message = Message::NONE;
+        let redraw = || draws_anew(self.window, None, false);
         loop {
-            if unsafe { GetMessageW(&mut message, null_mut(), 0, 0) } <= 0 {
+            if GetMessageW(&mut message, null_mut(), 0, 0) <= 0 {
                 // The program ends: its own loop has to hear of it.
-                unsafe { PostQuitMessage(0) };
+                PostQuitMessage(0);
                 return None;
             }
             let long = message.long;
@@ -63,7 +63,7 @@ impl Question<'_> {
                 (KEY_DOWN, ENTER | SPACE) => return Some(self.at.get()),
                 (KEY_DOWN, TAB | LEFT | RIGHT) => {
                     let many = self.buttons.len();
-                    let is_shifted = unsafe { GetKeyState(SHIFT) } < 0;
+                    let is_shifted = GetKeyState(SHIFT) < 0;
                     let is_back = message.word == LEFT || message.word == TAB && is_shifted;
                     let by = if is_back { many - 1 } else { 1 };
                     self.at.set((self.at.get() + by) % many);

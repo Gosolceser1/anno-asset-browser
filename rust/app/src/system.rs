@@ -48,6 +48,19 @@ pub struct Message {
     pub private: u32,
 }
 
+impl Message {
+    /// For GetMessageW to fill in.
+    pub const NONE: Self = Self {
+        window: std::ptr::null_mut(),
+        kind: 0,
+        word: 0,
+        long: 0,
+        time: 0,
+        point: Point { x: 0, y: 0 },
+        private: 0,
+    };
+}
+
 /// PIXELFORMATDESCRIPTOR
 #[repr(C)]
 #[derive(Default)]
@@ -102,6 +115,11 @@ pub const WHEEL: u32 = 0x20A;
 pub const SCALE_CHANGED: u32 = 0x2E0;
 pub const PICTURE_ENDED: u32 = 0x8000; // WM_APP: from the picture thread
 
+// `safe` is what cannot break the memory of the program, whatever it is given. A window, a device of
+// drawing, a brush or a cursor is no address but a number in a table of Windows, which looks it up and
+// answers 0 when there is none ("Handles and Objects" in the documentation of Windows); it is a
+// `Pointer` only because winuser.h says so. A place that is read or filled in is a reference here, so
+// that the compiler sees to it. What takes an address, a length or an unknown message stays unsafe.
 #[link(name = "user32")]
 unsafe extern "system" {
     pub fn RegisterClassExW(class: *const Class) -> u16;
@@ -120,28 +138,28 @@ unsafe extern "system" {
         own: Pointer,
     ) -> Pointer;
     pub fn DefWindowProcW(window: Pointer, kind: u32, word: usize, long: isize) -> isize;
-    pub fn GetMessageW(message: *mut Message, window: Pointer, first: u32, last: u32) -> i32;
+    pub safe fn GetMessageW(message: &mut Message, window: Pointer, first: u32, last: u32) -> i32;
     pub fn TranslateMessage(message: *const Message) -> i32;
     pub fn DispatchMessageW(message: *const Message) -> isize;
-    pub fn GetAncestor(window: Pointer, which: u32) -> Pointer;
+    pub safe fn GetAncestor(window: Pointer, which: u32) -> Pointer;
     pub fn PostMessageW(window: Pointer, kind: u32, word: usize, long: isize) -> i32;
-    pub fn PostQuitMessage(code: i32);
+    pub safe fn PostQuitMessage(code: i32);
     pub fn DestroyWindow(window: Pointer) -> i32;
-    pub fn ShowWindow(window: Pointer, how: i32) -> i32;
-    pub fn GetClientRect(window: Pointer, rect: *mut Rect) -> i32;
-    pub fn GetDC(window: Pointer) -> Pointer;
-    pub fn ReleaseDC(window: Pointer, device: Pointer) -> i32;
-    pub fn SetCapture(window: Pointer) -> Pointer;
-    pub fn EnableWindow(window: Pointer, is_on: i32) -> i32;
-    pub fn ReleaseCapture() -> i32;
-    pub fn ScreenToClient(window: Pointer, point: *mut Point) -> i32;
-    pub fn SetCursor(cursor: Pointer) -> Pointer;
-    pub fn LoadCursorW(module: Pointer, name: usize) -> Pointer;
-    pub fn SetProcessDpiAwarenessContext(how: isize) -> i32;
-    pub fn GetDpiForSystem() -> u32;
+    pub safe fn ShowWindow(window: Pointer, how: i32) -> i32;
+    pub safe fn GetClientRect(window: Pointer, rect: &mut Rect) -> i32;
+    pub safe fn GetDC(window: Pointer) -> Pointer;
+    pub safe fn ReleaseDC(window: Pointer, device: Pointer) -> i32;
+    pub safe fn SetCapture(window: Pointer) -> Pointer;
+    pub safe fn EnableWindow(window: Pointer, is_on: i32) -> i32;
+    pub safe fn ReleaseCapture() -> i32;
+    pub safe fn ScreenToClient(window: Pointer, point: &mut Point) -> i32;
+    pub safe fn SetCursor(cursor: Pointer) -> Pointer;
+    pub safe fn LoadCursorW(module: Pointer, name: usize) -> Pointer;
+    pub safe fn SetProcessDpiAwarenessContext(how: isize) -> i32;
+    pub safe fn GetDpiForSystem() -> u32;
     pub fn SetWindowLongPtrW(window: Pointer, which: i32, value: isize) -> isize;
-    pub fn GetWindowLongPtrW(window: Pointer, which: i32) -> isize;
-    pub fn SetWindowPos(
+    pub safe fn GetWindowLongPtrW(window: Pointer, which: i32) -> isize;
+    pub safe fn SetWindowPos(
         window: Pointer,
         after: Pointer,
         x: i32,
@@ -151,13 +169,13 @@ unsafe extern "system" {
         how: u32,
     ) -> i32;
     pub fn SendMessageW(window: Pointer, kind: u32, word: usize, long: isize) -> isize;
-    pub fn GetKeyState(key: i32) -> i16;
+    pub safe fn GetKeyState(key: i32) -> i16;
     /// The key and the shift keys that type that letter on the keyboard in use; -1: none.
-    pub fn VkKeyScanW(letter: u16) -> i16;
-    pub fn GetAsyncKeyState(key: i32) -> i16;
-    pub fn GetDoubleClickTime() -> u32;
-    pub fn SetFocus(window: Pointer) -> Pointer;
-    pub fn GetDpiForWindow(window: Pointer) -> u32;
+    pub safe fn VkKeyScanW(letter: u16) -> i16;
+    pub safe fn GetAsyncKeyState(key: i32) -> i16;
+    pub safe fn GetDoubleClickTime() -> u32;
+    pub safe fn SetFocus(window: Pointer) -> Pointer;
+    pub safe fn GetDpiForWindow(window: Pointer) -> u32;
     pub fn InvalidateRect(window: Pointer, rect: *const Rect, clears: i32) -> i32;
     pub fn GetWindowTextW(window: Pointer, text: *mut u16, most: i32) -> i32;
     pub fn FillRect(device: Pointer, rect: *const Rect, brush: Pointer) -> i32;
@@ -168,19 +186,19 @@ unsafe extern "system" {
         rect: *mut Rect,
         how: u32,
     ) -> i32;
-    pub fn GetWindowRect(window: Pointer, rect: *mut Rect) -> i32;
-    pub fn MonitorFromWindow(window: Pointer, how: u32) -> Pointer;
+    pub safe fn GetWindowRect(window: Pointer, rect: &mut Rect) -> i32;
+    pub safe fn MonitorFromWindow(window: Pointer, how: u32) -> Pointer;
     pub fn GetMonitorInfoW(monitor: Pointer, info: *mut Monitor) -> i32;
-    pub fn GetParent(window: Pointer) -> Pointer;
-    pub fn MonitorFromPoint(at: Point, how: u32) -> Pointer;
-    pub fn GetCursorPos(at: *mut Point) -> i32;
-    pub fn WindowFromPoint(at: Point) -> Pointer;
+    pub safe fn GetParent(window: Pointer) -> Pointer;
+    pub safe fn MonitorFromPoint(at: Point, how: u32) -> Pointer;
+    pub safe fn GetCursorPos(at: &mut Point) -> i32;
+    pub safe fn WindowFromPoint(at: Point) -> Pointer;
     /// The window has the region from then on.
-    pub fn SetWindowRgn(window: Pointer, region: Pointer, draws: i32) -> i32;
-    pub fn GetCapture() -> Pointer;
-    pub fn KillTimer(window: Pointer, number: usize) -> i32;
-    pub fn GetFocus() -> Pointer;
-    pub fn IsIconic(window: Pointer) -> i32;
+    pub safe fn SetWindowRgn(window: Pointer, region: Pointer, draws: i32) -> i32;
+    pub safe fn GetCapture() -> Pointer;
+    pub safe fn KillTimer(window: Pointer, number: usize) -> i32;
+    pub safe fn GetFocus() -> Pointer;
+    pub safe fn IsIconic(window: Pointer) -> i32;
     pub fn GetClassNameW(window: Pointer, name: *mut u16, most: i32) -> i32;
     pub fn SystemParametersInfoW(what: u32, word: u32, into: Pointer, how: u32) -> i32;
     pub fn FindWindowExW(
@@ -190,17 +208,18 @@ unsafe extern "system" {
         name: *const u16,
     ) -> Pointer;
     pub fn SetTimer(window: Pointer, number: usize, every: u32, calls: *const c_void) -> usize;
-    pub fn BeginPaint(window: Pointer, paint: *mut Paint) -> Pointer;
-    pub fn EndPaint(window: Pointer, paint: *const Paint) -> i32;
+    pub safe fn BeginPaint(window: Pointer, paint: &mut Paint) -> Pointer;
+    pub safe fn EndPaint(window: Pointer, paint: &Paint) -> i32;
+    fn IsWindowVisible(window: Pointer) -> i32;
     pub fn SetWindowTextW(window: Pointer, text: *const u16) -> i32;
-    pub fn TrackMouseEvent(track: *mut Track) -> i32;
-    pub fn ClientToScreen(window: Pointer, point: *mut Point) -> i32;
+    pub safe fn TrackMouseEvent(track: &mut Track) -> i32;
+    pub safe fn ClientToScreen(window: Pointer, point: &mut Point) -> i32;
     pub fn OpenClipboard(window: Pointer) -> i32;
     pub fn EmptyClipboard() -> i32;
     pub fn SetClipboardData(kind: u32, own: Pointer) -> Pointer;
     pub fn CloseClipboard() -> i32;
-    pub fn CreateIconIndirect(info: *const IconInfo) -> Pointer;
-    pub fn IsZoomed(window: Pointer) -> i32;
+    pub safe fn CreateIconIndirect(info: &IconInfo) -> Pointer;
+    pub safe fn IsZoomed(window: Pointer) -> i32;
     pub fn MessageBoxW(parent: Pointer, text: *const u16, title: *const u16, kind: u32) -> i32;
 }
 
@@ -245,10 +264,43 @@ pub struct IconInfo {
     pub color: Pointer,
 }
 
+/// That *part* of the *window* has to be drawn anew; None: all of it. *clears*: over nothing.
+pub fn draws_anew(window: Pointer, part: Option<&Rect>, clears: bool) {
+    let part = part.map_or(std::ptr::null(), std::ptr::from_ref);
+    // SAFETY: it is null, which means all of the window, or a reference that lives through the call.
+    unsafe { InvalidateRect(window, part, i32::from(clears)) };
+}
+
+/// Whether the *window* is one that is shown (it can lie behind others).
+pub fn is_seen(window: Pointer) -> bool {
+    // SAFETY: Windows looks the window up in its table; one that is gone is not seen.
+    unsafe { IsWindowVisible(window) != 0 }
+}
+
+/// Writes *text* in the title of the *window*, or in the field.
+pub fn labels(window: Pointer, text: &str) {
+    let text = wide(text);
+    // SAFETY: the letters end with a 0 (`wide`) and live through the call, which copies them.
+    unsafe { SetWindowTextW(window, text.as_ptr()) };
+}
+
+/// The *window* gets the message TIMER with that *number* so many thousandths of a second from now,
+/// and again and again until KillTimer.
+pub fn rings(window: Pointer, number: usize, every: u32) {
+    // SAFETY: null for what it calls means that it calls nothing and sends the message.
+    unsafe { SetTimer(window, number, every, std::ptr::null()) };
+}
+
+/// Fills that place of the drawing with the *brush*.
+pub fn fills(device: Pointer, place: &Rect, brush: Pointer) {
+    // SAFETY: the place is a reference, and the call only reads it.
+    unsafe { FillRect(device, place, brush) };
+}
+
 /// Draws the *window* as `draws` says, in one go and without flicker.
 pub fn paints(window: Pointer, draws: impl FnOnce(Pointer, Rect)) {
     let (mut paint, mut inside) = (Paint::default(), Rect::default());
-    unsafe {
+    {
         let device = BeginPaint(window, &mut paint);
         GetClientRect(window, &mut inside);
         let own = CreateCompatibleDC(device);
@@ -395,12 +447,12 @@ unsafe extern "system" {
     pub fn GlobalFree(own: Pointer) -> Pointer;
     pub fn GlobalLock(own: Pointer) -> Pointer;
     pub fn GlobalUnlock(own: Pointer) -> i32;
-    pub fn AttachConsole(process: u32) -> i32;
+    pub safe fn AttachConsole(process: u32) -> i32;
 }
 
 #[link(name = "gdi32")]
 unsafe extern "system" {
-    pub fn CreateRectRgn(left: i32, top: i32, right: i32, bottom: i32) -> Pointer;
+    pub safe fn CreateRectRgn(left: i32, top: i32, right: i32, bottom: i32) -> Pointer;
     pub fn ChoosePixelFormat(device: Pointer, pixels: *const Pixels) -> i32;
     pub fn SetPixelFormat(device: Pointer, format: i32, pixels: *const Pixels) -> i32;
     pub fn SwapBuffers(device: Pointer) -> i32;
@@ -411,12 +463,12 @@ unsafe extern "system" {
         bits: u32,
         pixels: *const c_void,
     ) -> Pointer;
-    pub fn GetStockObject(which: i32) -> Pointer;
-    pub fn SetDCBrushColor(device: Pointer, color: u32) -> u32;
-    pub fn CreateCompatibleDC(device: Pointer) -> Pointer;
-    pub fn DeleteDC(device: Pointer) -> i32;
-    pub fn CreateCompatibleBitmap(device: Pointer, wide: i32, high: i32) -> Pointer;
-    pub fn BitBlt(
+    pub safe fn GetStockObject(which: i32) -> Pointer;
+    pub safe fn SetDCBrushColor(device: Pointer, color: u32) -> u32;
+    pub safe fn CreateCompatibleDC(device: Pointer) -> Pointer;
+    pub safe fn DeleteDC(device: Pointer) -> i32;
+    pub safe fn CreateCompatibleBitmap(device: Pointer, wide: i32, high: i32) -> Pointer;
+    pub safe fn BitBlt(
         to: Pointer,
         x: i32,
         y: i32,
@@ -427,7 +479,7 @@ unsafe extern "system" {
         from_y: i32,
         how: u32,
     ) -> i32;
-    pub fn Ellipse(device: Pointer, left: i32, top: i32, right: i32, bottom: i32) -> i32;
+    pub safe fn Ellipse(device: Pointer, left: i32, top: i32, right: i32, bottom: i32) -> i32;
     pub fn GetTextExtentPoint32W(
         device: Pointer,
         text: *const u16,
@@ -442,9 +494,9 @@ unsafe extern "system" {
         none: Pointer,
         at: u32,
     ) -> Pointer;
-    pub fn IntersectClipRect(device: Pointer, l: i32, t: i32, r: i32, b: i32) -> i32;
-    pub fn SetStretchBltMode(device: Pointer, how: i32) -> i32;
-    pub fn StretchBlt(
+    pub safe fn IntersectClipRect(device: Pointer, l: i32, t: i32, r: i32, b: i32) -> i32;
+    pub safe fn SetStretchBltMode(device: Pointer, how: i32) -> i32;
+    pub safe fn StretchBlt(
         to: Pointer,
         x: i32,
         y: i32,
@@ -457,15 +509,15 @@ unsafe extern "system" {
         from_high: i32,
         how: u32,
     ) -> i32;
-    pub fn SaveDC(device: Pointer) -> i32;
-    pub fn RestoreDC(device: Pointer, which: i32) -> i32;
-    pub fn CreateSolidBrush(color: u32) -> Pointer;
-    pub fn SetTextColor(device: Pointer, color: u32) -> u32;
-    pub fn SetBkColor(device: Pointer, color: u32) -> u32;
-    pub fn SetBkMode(device: Pointer, how: i32) -> i32;
-    pub fn GdiFlush() -> i32;
-    pub fn SelectObject(device: Pointer, own: Pointer) -> Pointer;
-    pub fn DeleteObject(own: Pointer) -> i32;
+    pub safe fn SaveDC(device: Pointer) -> i32;
+    pub safe fn RestoreDC(device: Pointer, which: i32) -> i32;
+    pub safe fn CreateSolidBrush(color: u32) -> Pointer;
+    pub safe fn SetTextColor(device: Pointer, color: u32) -> u32;
+    pub safe fn SetBkColor(device: Pointer, color: u32) -> u32;
+    pub safe fn SetBkMode(device: Pointer, how: i32) -> i32;
+    pub safe fn GdiFlush() -> i32;
+    pub safe fn SelectObject(device: Pointer, own: Pointer) -> Pointer;
+    pub safe fn DeleteObject(own: Pointer) -> i32;
     pub fn CreateFontW(
         high: i32,
         wide: i32,
@@ -506,7 +558,7 @@ unsafe extern "system" {
 #[link(name = "msimg32")]
 unsafe extern "system" {
     /// How they are mixed is a structure of four bytes, which come in one number.
-    pub fn AlphaBlend(
+    pub safe fn AlphaBlend(
         to: Pointer,
         x: i32,
         y: i32,

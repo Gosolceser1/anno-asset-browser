@@ -192,7 +192,7 @@ impl Letters {
             let name = wide(name);
             unsafe { CreateFontW(high, 0, 0, 0, weight, 0, line, 0, 1, 0, 0, 5, 0, name.as_ptr()) }
         });
-        let device = unsafe { CreateCompatibleDC(null_mut()) };
+        let device = CreateCompatibleDC(null_mut());
         let mut own = Self { fonts, line: 0, high: 0, dpi, share, device };
         own.line = own.size("A", Font::Usual).1;
         own.high = (own.line + 8).max(LEAST_HIGH * dpi / 96 + 1);
@@ -336,11 +336,9 @@ fn cut(word: &str, has_room: impl Fn(&str) -> bool) -> Vec<String> {
 
 impl Drop for Letters {
     fn drop(&mut self) {
-        unsafe {
-            DeleteDC(self.device); // it holds one of the fonts
-            for own in self.fonts {
-                DeleteObject(own);
-            }
+        DeleteDC(self.device); // it holds one of the fonts
+        for own in self.fonts {
+            DeleteObject(own);
         }
     }
 }

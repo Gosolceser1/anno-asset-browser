@@ -10,13 +10,13 @@ const CONTENT: u32 = 1 | 2; // PW_CLIENTONLY, PW_RENDERFULLCONTENT
 
 #[link(name = "user32")]
 unsafe extern "system" {
-    fn PrintWindow(window: Pointer, device: Pointer, how: u32) -> i32;
+    safe fn PrintWindow(window: Pointer, device: Pointer, how: u32) -> i32;
 }
 
 /// Write what is inside of the *window* to the PNG file *to*; its size.
 pub fn keeps(window: Pointer, to: &Path) -> Result<[i32; 2], String> {
     let mut inside = Rect::default();
-    unsafe { GetClientRect(window, &mut inside) };
+    GetClientRect(window, &mut inside);
     let size = [inside.right, inside.bottom];
     let pixels = pixels(window, size).ok_or("the window gave no picture")?;
     let packed = png::packed(&pixels, size[0] as usize, 3).ok_or("it is no whole picture")?;

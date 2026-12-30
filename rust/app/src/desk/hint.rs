@@ -223,13 +223,13 @@ impl Resting {
         if over.is_some() {
             let is_next =
                 self.gone.get().is_some_and(|own| own.elapsed().as_millis() < NEXT_WITHIN_MS);
-            unsafe { SetTimer(window, Self::TIMER, if is_next { 1 } else { RESTS_MS }, null()) };
+            rings(window, Self::TIMER, if is_next { 1 } else { RESTS_MS });
         }
     }
 
     /// Put it away; it comes again when the mouse goes to something else.
     pub fn ends(&self, window: Pointer) {
-        unsafe { KillTimer(window, Self::TIMER) };
+        KillTimer(window, Self::TIMER);
         if self.hint.take().is_some() {
             self.gone.set(Some(Instant::now()));
         }
@@ -237,7 +237,7 @@ impl Resting {
 
     /// The timer has come: what the mouse is over.
     pub fn rested(&self, window: Pointer) -> Option<usize> {
-        unsafe { KillTimer(window, Self::TIMER) };
+        KillTimer(window, Self::TIMER);
         self.over.get()
     }
 
@@ -260,23 +260,16 @@ impl Resting {
 pub fn on_screen(window: Pointer, place: Rect) -> Rect {
     let mut from = Point { x: place.left, y: place.top };
     let mut to = Point { x: place.right, y: place.bottom };
-    unsafe {
-        ClientToScreen(window, &mut from);
-        ClientToScreen(window, &mut to);
-    }
+    ClientToScreen(window, &mut from);
+    ClientToScreen(window, &mut to);
     Rect { left: from.x, top: from.y, right: to.x, bottom: to.y }
 }
 
 /// Whether the mouse is in that part of the screen.
 fn holds_mouse(place: &Rect) -> bool {
     let mut at = Point { x: 0, y: 0 };
-    unsafe { GetCursorPos(&mut at) };
+    GetCursorPos(&mut at);
     (place.left..place.right).contains(&at.x) && (place.top..place.bottom).contains(&at.y)
-}
-
-#[link(name = "user32")]
-unsafe extern "system" {
-    fn IsWindowVisible(window: Pointer) -> i32;
 }
 
 pub struct Hint {
@@ -331,20 +324,20 @@ impl Hint {
             );
             SetWindowLongPtrW(own.window, USER_DATA, &raw const *own as isize);
             ShowWindow(own.window, 4); // SW_SHOWNOACTIVATE
-            SetTimer(own.window, LEFT, LEAVE_MS, null());
+            rings(own.window, LEFT, LEAVE_MS);
         }
         own
     }
 
     fn place(&self) -> Rect {
         let mut place = Rect::default();
-        unsafe { GetWindowRect(self.window, &mut place) };
+        GetWindowRect(self.window, &mut place);
         place
     }
 
     /// It has not put itself away.
     pub fn is_seen(&self) -> bool {
-        unsafe { IsWindowVisible(self.window) != 0 }
+        is_seen(self.window)
     }
 
     /// The mouse is on it: who shows it leaves it there.
@@ -363,10 +356,8 @@ impl Hint {
     }
 
     fn goes(&self) {
-        unsafe {
-            KillTimer(self.window, LEFT);
-            ShowWindow(self.window, 0); // SW_HIDE
-        }
+        KillTimer(self.window, LEFT);
+        ShowWindow(self.window, 0); // SW_HIDE
     }
 
     fn draw(&self, device: Pointer, whole: Rect) {

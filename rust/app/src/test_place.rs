@@ -132,6 +132,7 @@ impl Place {
         let looks = self.whole.had && !self.is_alone;
         OWN.set(Some(self));
         if looks {
+            // SAFETY: `look` has the form of a TIMERPROC, and it is there as long as the program.
             unsafe { SetTimer(window, LOOKS, LOOKS_MS, look as *const c_void) };
         }
     }
@@ -144,12 +145,12 @@ impl Place {
             true => [area.left, area.top, area.right - area.left, area.bottom - area.top],
             false => quarter(number, &area),
         };
-        unsafe { SetWindowPos(window, null_mut(), left, top, wide, high, KEEPS) };
+        SetWindowPos(window, null_mut(), left, top, wide, high, KEEPS);
     }
 }
 
 /// The timer: another test waits for a place, so this one goes to its quarter.
-unsafe extern "system" fn look(window: Pointer, _kind: u32, _number: usize, _time: u32) {
+extern "system" fn look(window: Pointer, _kind: u32, _number: usize, _time: u32) {
     OWN.with_borrow_mut(|own| {
         let Some(own) = own.as_mut().filter(|own| own.whole.had && somebody_waits()) else {
             return;

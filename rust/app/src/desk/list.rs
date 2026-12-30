@@ -758,10 +758,8 @@ impl List {
         let (leads, rows) = (self.leads.borrow(), self.rows.borrow());
         let (tree, step) = (self.tree.borrow(), letters.wide("▸ ", Font::Usual));
         let high = letters.line + 1;
-        unsafe {
-            SaveDC(on.device);
-            IntersectClipRect(on.device, place.left, place.top, place.right, place.bottom);
-        }
+        SaveDC(on.device);
+        IntersectClipRect(on.device, place.left, place.top, place.right, place.bottom);
         let seen = rows.iter().enumerate().skip(self.first.get());
         let mut beyond = 0;
         for (line, (at, row)) in seen.take(self.fits(&place, letters.line) + 1).enumerate() {
@@ -870,19 +868,17 @@ impl List {
             let text = if is_cut { ending(&text, room, measures) } else { text };
             // Not over the pictures of the things.
             let slid = Rect { left: row_place.left + aside - self.across.get(), ..row_place };
-            unsafe {
-                SaveDC(on.device);
-                IntersectClipRect(on.device, row_place.left, top, place.right, row_place.bottom);
-            }
+            SaveDC(on.device);
+            IntersectClipRect(on.device, row_place.left, top, place.right, row_place.bottom);
             on.text(&text, slid, Font::Usual, color, Side::Left);
             if let Some((aside, sign)) = sign {
                 let own = Rect { left: row_place.left + aside - self.across.get(), ..row_place };
                 on.text(&sign, own, Font::Usual, color, Side::Left);
             }
-            unsafe { RestoreDC(on.device, -1) };
+            RestoreDC(on.device, -1);
         }
         self.beyond.set(beyond.max(self.across.get()));
-        unsafe { RestoreDC(on.device, -1) };
+        RestoreDC(on.device, -1);
     }
 }
 

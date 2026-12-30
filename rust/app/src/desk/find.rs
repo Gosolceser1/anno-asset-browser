@@ -130,7 +130,7 @@ impl Finder<'_> {
 
     fn choose(&self, at: usize) {
         self.at.set(at);
-        unsafe { InvalidateRect(self.window, null(), 0) };
+        draws_anew(self.window, None, false);
     }
 
     fn rows(&self) -> Rect {
@@ -221,7 +221,7 @@ pub fn ask(
         window: null_mut(),
         edit: null_mut(),
         look,
-        field: unsafe { CreateSolidBrush(theme.field) },
+        field: CreateSolidBrush(theme.field),
         first,
         entries,
         foot,
@@ -293,16 +293,16 @@ pub fn ask(
 const SHOWN_WINDOW: i32 = 5; // SW_SHOW
 
 fn wait(own: &Finder) -> Option<Runs> {
-    let mut message: Message = unsafe { std::mem::zeroed() };
+    let mut message = Message::NONE;
     let taken = || own.hits.borrow().get(own.at.get()).map(|own| own.runs.clone());
     loop {
-        if unsafe { GetMessageW(&mut message, null_mut(), 0, 0) } <= 0 {
+        if GetMessageW(&mut message, null_mut(), 0, 0) <= 0 {
             // The program ends: its own loop has to hear of it.
-            unsafe { PostQuitMessage(0) };
+            PostQuitMessage(0);
             return None;
         }
         // A click elsewhere closes it.
-        if unsafe { GetFocus() } != own.edit {
+        if GetFocus() != own.edit {
             unsafe { DispatchMessageW(&message) };
             return None;
         }

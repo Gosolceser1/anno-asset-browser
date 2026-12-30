@@ -38,7 +38,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::path::PathBuf;
-use std::ptr::{null, null_mut};
+use std::ptr::null_mut;
 use std::time::{Duration, Instant};
 
 use super::does::Does;
@@ -89,13 +89,12 @@ unsafe extern "system" {
         each: unsafe extern "system" fn(Pointer, isize) -> i32,
         own: isize,
     ) -> i32;
-    fn IsWindowVisible(window: Pointer) -> i32;
     fn GetClassNameW(window: Pointer, name: *mut u16, most: i32) -> i32;
 }
 
 #[link(name = "kernel32")]
 unsafe extern "system" {
-    fn GetCurrentThreadId() -> u32;
+    safe fn GetCurrentThreadId() -> u32;
 }
 
 /// What is to be seen at one moment.
@@ -204,7 +203,7 @@ fn windows() -> (Vec<Pointer>, Vec<String>) {
         let own = own as *mut (Vec<Pointer>, Vec<String>);
         let (mut class, mut title) = ([0_u16; 64], [0_u16; 200]);
         unsafe {
-            if IsWindowVisible(window) != 0 {
+            if is_seen(window) {
                 (*own).0.push(window);
                 let long = GetClassNameW(window, class.as_mut_ptr(), 64).max(0) as usize;
                 let class = String::from_utf16_lossy(&class[..long]);
@@ -257,7 +256,7 @@ impl State {
     pub(super) fn begins_tour(&self) {
         if tour::is_on() {
             tour::begins();
-            unsafe { SetTimer(self.window.get(), TOUR, TICK_MS, null()) };
+            rings(self.window.get(), TOUR, TICK_MS);
         }
     }
 
@@ -328,7 +327,7 @@ impl State {
         own.quiet.set(0);
         own.begun.set(None);
         let Some(step) = tour::next() else {
-            unsafe { KillTimer(self.window.get(), TOUR) };
+            KillTimer(self.window.get(), TOUR);
             tells(&format!("The tour is over, {} steps went wrong", tour::wrong()));
             let _ = std::fs::remove_file(small());
             let _ = self.tell.send(Told::Does(Event::Close));
@@ -492,7 +491,7 @@ impl State {
                 let mut own = all.iter().filter(|own| own.is_used() && is_called(&own.text, name));
                 match own.nth(number.max(1) - 1).and_then(|own| own.does) {
                     Some(own) => {
-                        unsafe { SetFocus(window) }; // as a click does (`presses`)
+                        SetFocus(window); // as a click does (`presses`)
                         self.does(own);
                     }
                     None => fails("there is no such button, or it is grey"),
@@ -569,7 +568,7 @@ impl State {
                 const STEPS: u8 = 60;
                 let to = self.picture.get();
                 let mut inside = Rect::default();
-                unsafe { GetClientRect(to, &mut inside) };
+                GetClientRect(to, &mut inside);
                 let at = |step: u8| {
                     let share = f32::from(step) / f32::from(STEPS);
                     let x = inside.right as f32 * (from_x + (to_x - from_x) * share);
@@ -648,20 +647,18 @@ impl State {
                 at.map_or_else(|| fails("it is not there"), |own| self.does(Does::Game(own)));
             }
             "open" => self.opens_marked(Some(&(rest.into(), String::new()))),
-            "search" => unsafe {
+            "search" => {
                 SetFocus(self.search.get());
-                SetWindowTextW(self.search.get(), wide(rest).as_ptr());
-            },
+                labels(self.search.get(), rest);
+            }
             "filter" => {
                 let (name, text) = rest.split_once(' ').unwrap_or((rest, ""));
                 let Some(at) = super::filters::NAMES.iter().position(|own| *own == name) else {
                     return fails("there is no such filter");
                 };
                 let own = self.fields.get()[at];
-                unsafe {
-                    SetFocus(own);
-                    SetWindowTextW(own, wide(text).as_ptr());
-                }
+                SetFocus(own);
+                labels(own, text);
                 tour::comes_first(vec!["key enter".into()]);
             }
             "write" => {
@@ -782,10 +779,8 @@ impl State {
             "size" => {
                 let own = rest.split_once(' ').unwrap_or((rest, ""));
                 let [wide, high] = [own.0, own.1].map(|own| own.parse::<i32>().unwrap_or(0));
-                unsafe {
-                    ShowWindow(window, 1); // SW_SHOWNORMAL: a zoomed one keeps its size
-                    SetWindowPos(window, null_mut(), 40, 40, wide, high, NO_ACTIVATE_NO_ORDER);
-                }
+                ShowWindow(window, 1); // SW_SHOWNORMAL: a zoomed one keeps its size
+                SetWindowPos(window, null_mut(), 40, 40, wide, high, NO_ACTIVATE_NO_ORDER);
                 let own = self.inside();
                 tells(&format!("  inside it is {} x {}", own.right, own.bottom));
             }

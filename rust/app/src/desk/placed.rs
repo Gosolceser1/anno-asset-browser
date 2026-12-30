@@ -38,7 +38,7 @@ fn fitted(text: &str, free: Rect) -> Option<[i32; 4]> {
 /// Of the window as it is now; it must not fill the screen.
 pub fn written(window: Pointer) -> String {
     let mut own = Rect::default();
-    unsafe { GetWindowRect(window, &mut own) };
+    GetWindowRect(window, &mut own);
     let Rect { left, top, right, bottom } = own;
     format!("{}x{}+{left}+{top}", right - left, bottom - top)
 }

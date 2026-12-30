@@ -41,7 +41,7 @@ use crate::laid_grid;
 use crate::model::Model;
 use crate::plays::Picks;
 use crate::shelf::Shelf;
-use crate::system::{KillTimer, Rect, SetTimer};
+use crate::system::{KillTimer, Rect, rings};
 use crate::wishes::Sees;
 use crate::{Told, journal};
 
@@ -1485,7 +1485,7 @@ impl State {
         if is_new {
             keeps(site.which, &site.cfg, &own.laid);
             self.laying.laid.replace(own.laid);
-            unsafe { SetTimer(self.window.get(), PAUSE, PAUSE_MS, std::ptr::null()) };
+            rings(self.window.get(), PAUSE, PAUSE_MS);
         }
         self.lay_out();
     }
@@ -1493,7 +1493,7 @@ impl State {
     /// The clicks paused, or it ends: write it down, and build the farm anew.
     pub(super) fn pauses_plot(&self, is_shown: bool) {
         // Not zero: that timer ran.
-        if unsafe { KillTimer(self.window.get(), PAUSE) } == 0 {
+        if KillTimer(self.window.get(), PAUSE) == 0 {
             return;
         }
         if let Err(why) = writes() {

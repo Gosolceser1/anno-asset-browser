@@ -181,7 +181,7 @@ impl<'a> Pane<'a> {
     }
 
     fn redraw(&self) {
-        unsafe { InvalidateRect(self.window, null(), 0) };
+        draws_anew(self.window, None, false);
     }
 
     /// The next line that can be used, round the end.
@@ -280,7 +280,7 @@ pub fn class_twice(name: &str, answers: Answers) -> Vec<u16> {
 fn class_of(name: &str, answers: Answers, more: u32) -> Vec<u16> {
     // Made once, as handles: the pointers of Windows may not be shared between threads.
     static ICONS: OnceLock<[usize; 2]> = OnceLock::new();
-    let small = || 16 * unsafe { GetDpiForSystem() } as usize / 96;
+    let small = || 16 * GetDpiForSystem() as usize / 96;
     let icons = ICONS.get_or_init(|| [64, small()].map(|size| emblem::icon(size) as usize));
     let name = wide(name);
     let class = Class {
@@ -291,7 +291,7 @@ fn class_of(name: &str, answers: Answers, more: u32) -> Vec<u16> {
         window_extra: 0,
         module: unsafe { GetModuleHandleW(null()) },
         icon: icons[0] as Pointer,
-        cursor: unsafe { LoadCursorW(null_mut(), ARROW) },
+        cursor: LoadCursorW(null_mut(), ARROW),
         background: null_mut(),
         menu: null(),
         name: name.as_ptr(),
@@ -336,18 +336,16 @@ pub fn ask(
     if under.least > 0 {
         first.choose(lines.iter().position(Line::is_chosen)); // a list opens on its choice
     }
-    unsafe {
-        SetCapture(first.window);
-        SetTimer(first.window, 1, TICK, null());
-    }
+    SetCapture(first.window);
+    rings(first.window, 1, TICK);
     let mut panes = vec![first];
     let mut rests: Option<Instant> = None;
     let mut before = cursor();
-    let mut message: Message = unsafe { std::mem::zeroed() };
+    let mut message = Message::NONE;
     let taken = loop {
-        if unsafe { GetMessageW(&mut message, null_mut(), 0, 0) } <= 0 {
+        if GetMessageW(&mut message, null_mut(), 0, 0) <= 0 {
             // The program ends: its own loop has to hear of it.
-            unsafe { PostQuitMessage(0) };
+            PostQuitMessage(0);
             break None;
         }
         let at = cursor();
@@ -382,7 +380,7 @@ pub fn ask(
             }
             TIMER => {
                 // Somebody else has the mouse, or another program is in front.
-                if unsafe { GetCapture() } != panes[0].window {
+                if GetCapture() != panes[0].window {
                     break None;
                 }
                 if rests.is_some_and(|own| own.elapsed() >= RESTS) {
@@ -433,7 +431,7 @@ pub fn ask(
             },
         }
     };
-    unsafe { ReleaseCapture() };
+    ReleaseCapture();
     while panes.pop().is_some() {} // the innermost goes first
     taken
 }
@@ -464,15 +462,13 @@ fn edge_of(owner: Pointer, under: &Under) -> Option<i32> {
         return None;
     }
     let (mut inside, mut at) = (Rect::default(), Point::default());
-    unsafe {
-        GetClientRect(owner, &mut inside);
-        ClientToScreen(owner, &mut at);
-    }
+    GetClientRect(owner, &mut inside);
+    ClientToScreen(owner, &mut at);
     Some(at.x + inside.right - 4)
 }
 
 fn cursor() -> Point {
     let mut at = Point::default();
-    unsafe { GetCursorPos(&mut at) };
+    GetCursorPos(&mut at);
     at
 }

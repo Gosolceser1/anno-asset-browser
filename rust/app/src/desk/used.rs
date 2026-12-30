@@ -376,10 +376,8 @@ impl Used {
             let name = if name.is_empty() { LAST[self.last.get()] } else { name };
             line(own, name, title, (Font::Bold, theme.soft, side));
         }
-        unsafe {
-            SaveDC(on.device);
-            IntersectClipRect(on.device, place.left, title.bottom, place.right, place.bottom);
-        }
+        SaveDC(on.device);
+        IntersectClipRect(on.device, place.left, title.bottom, place.right, place.bottom);
         let (rows, found) = (self.rows.borrow(), self.found.borrow());
         let (open, chosen) = (self.open.borrow(), self.chosen.borrow());
         let most = Self::fits(&place, letters) + 2;
@@ -423,7 +421,7 @@ impl Used {
                 }
             }
         }
-        unsafe { RestoreDC(on.device, -1) };
+        RestoreDC(on.device, -1);
         if let Some((_, thumb)) = bar {
             on.fill(thumb, if self.is_held() { theme.accent } else { theme.line });
         }

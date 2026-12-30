@@ -4,7 +4,6 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashSet};
 use std::ops::Range;
-use std::ptr::null;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender};
 
@@ -659,9 +658,7 @@ impl Texts {
     /// Draw the numbers of the lines again.
     pub fn redraws(&self, owner: Pointer, place: Rect, letters: &Letters) {
         let beside = Rect { left: place.left - self.numbers(letters), right: place.left, ..place };
-        unsafe {
-            InvalidateRect(owner, if beside.left < beside.right { &beside } else { null() }, 0)
-        };
+        draws_anew(owner, (beside.left < beside.right).then_some(&beside), false);
     }
 }
 

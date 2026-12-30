@@ -70,7 +70,7 @@ unsafe extern "system" {
 
 #[link(name = "user32")]
 unsafe extern "system" {
-    fn GetWindowTextLengthW(window: Pointer) -> i32;
+    safe fn GetWindowTextLengthW(window: Pointer) -> i32;
 }
 
 impl Field {
@@ -206,7 +206,7 @@ impl Fields {
         for own in &self.0 {
             unsafe {
                 SetWindowTheme(own.get(), name.as_ptr(), null());
-                InvalidateRect(own.get(), null(), 1);
+                draws_anew(own.get(), None, true);
             }
         }
     }
@@ -230,12 +230,10 @@ impl Fields {
         for field in ALL {
             let window = self.window(field);
             let Some((_, frame)) = seen.iter().find(|own| own.0 == field) else {
-                unsafe {
-                    if GetFocus() == window {
-                        SetFocus(owner); // what is hidden must not get the keys
-                    }
-                    ShowWindow(window, 0);
+                if GetFocus() == window {
+                    SetFocus(owner); // what is hidden must not get the keys
                 }
+                ShowWindow(window, 0);
                 continue;
             };
             let up = if field.has_lines() {
@@ -248,10 +246,8 @@ impl Fields {
             let right = frame.right - if field.has_lines() { 2 } else { 7 };
             let (left, top) = (frame.left + 7, frame.top + up);
             let (across, high) = ((right - left).max(0), (frame.bottom - up - top).max(0));
-            unsafe {
-                SetWindowPos(window, null_mut(), left, top, across, high, NO_ACTIVATE_NO_ORDER);
-                ShowWindow(window, 4); // SW_SHOWNOACTIVATE
-            }
+            SetWindowPos(window, null_mut(), left, top, across, high, NO_ACTIVATE_NO_ORDER);
+            ShowWindow(window, 4); // SW_SHOWNOACTIVATE
         }
     }
 
@@ -262,7 +258,7 @@ impl Fields {
 
     fn letters_of(&self, field: Field) -> Vec<u16> {
         let window = self.window(field);
-        let mut text = vec![0_u16; unsafe { GetWindowTextLengthW(window) }.max(0) as usize + 1];
+        let mut text = vec![0_u16; GetWindowTextLengthW(window).max(0) as usize + 1];
         let long = unsafe { GetWindowTextW(window, text.as_mut_ptr(), text.len() as i32) };
         text.truncate(long.max(0) as usize);
         if field == Field::Messages {
@@ -282,8 +278,7 @@ impl Fields {
     }
 
     pub fn set(&self, field: Field, text: &str) {
-        let text = wide(&text.replace('\n', "\r\n"));
-        unsafe { SetWindowTextW(self.window(field), text.as_ptr()) };
+        labels(self.window(field), &text.replace('\n', "\r\n"));
         if field == Field::Messages {
             self.colors();
         }
@@ -298,11 +293,11 @@ impl Fields {
     /// Write *lines* under what stands in it, and begin anew when that is too long to be read.
     pub fn adds(&self, field: Field, lines: &str) {
         let window = self.window(field);
-        if unsafe { GetWindowTextLengthW(window) } > LONGEST {
+        if GetWindowTextLengthW(window) > LONGEST {
             self.set(field, "");
         }
         let text = wide(&format!("{lines}\n").replace('\n', "\r\n"));
-        let end = unsafe { GetWindowTextLengthW(window) };
+        let end = GetWindowTextLengthW(window);
         unsafe {
             SendMessageW(window, SELECT, end as usize, end as isize);
         }
@@ -328,17 +323,13 @@ impl Fields {
     }
 
     pub fn takes_keys(&self, field: Field) {
-        unsafe { SetFocus(self.window(field)) };
+        SetFocus(self.window(field));
         self.select_all(field);
     }
 
     /// The keys go to the field that comes after *from* on the *owner*, or before it: line by line
     /// and from the left. All that can be written in counts, also what is not among these.
     pub fn goes_on(owner: Pointer, from: Pointer, back: bool) {
-        #[link(name = "user32")]
-        unsafe extern "system" {
-            fn IsWindowVisible(window: Pointer) -> i32;
-        }
         let (class, mut own, mut all) = (wide("EDIT"), null_mut(), Vec::new());
         loop {
             own = unsafe { FindWindowExW(owner, own, class.as_ptr(), null()) };
@@ -346,7 +337,7 @@ impl Fields {
                 break;
             }
             let mut place = Rect::default();
-            if unsafe { IsWindowVisible(own) != 0 && GetWindowRect(own, &mut place) != 0 } {
+            if is_seen(own) && GetWindowRect(own, &mut place) != 0 {
                 all.push((place.top, place.left, own));
             }
         }

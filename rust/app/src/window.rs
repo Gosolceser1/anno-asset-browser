@@ -94,8 +94,8 @@ impl Window {
 
     /// Hands on what happens until the window is gone, but for what *takes* has dealt with.
     pub fn serve(&self, takes: impl Fn(&Message) -> bool) {
-        let mut message: Message = unsafe { std::mem::zeroed() };
-        while unsafe { GetMessageW(&mut message, null_mut(), 0, 0) } > 0 {
+        let mut message = Message::NONE;
+        while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
             if takes(&message) {
                 continue;
             }
@@ -114,13 +114,13 @@ pub fn failed(what: &str) -> String {
 /// How large the inside of the window is, never nothing.
 pub fn size_of_inside(place: Place) -> (i32, i32) {
     let mut rect = Rect::default();
-    unsafe { GetClientRect(place.pointer(), &mut rect) };
+    GetClientRect(place.pointer(), &mut rect);
     (rect.right.max(1), rect.bottom.max(1))
 }
 
 /// The milliseconds between the clicks of a double click, as the user has set them in Windows.
 pub fn double_click() -> u32 {
-    unsafe { GetDoubleClickTime() }
+    GetDoubleClickTime()
 }
 
 /// Two signed numbers of 16 bits in one.
@@ -145,12 +145,12 @@ fn event_of(window: Pointer, kind: u32, word: usize, long: isize) -> Option<Even
         WHEEL => {
             // The place is on the screen here, and not in the window as in all others.
             let mut point = Point { x, y };
-            unsafe { ScreenToClient(window, &mut point) };
+            ScreenToClient(window, &mut point);
             let notches = f64::from(halves(word as isize).1) / NOTCH;
             Some(Event::Wheel { notches, x: point.x, y: point.y })
         }
         KEY_DOWN if word != F11 => {
-            let with = if unsafe { GetKeyState(CONTROL) } < 0 { OPPOSITE } else { 0 };
+            let with = if GetKeyState(CONTROL) < 0 { OPPOSITE } else { 0 };
             Some(Event::Key(word as u32 | with))
         }
         CLOSE => Some(Event::Close),
@@ -165,7 +165,7 @@ pub static RESTS: AtomicBool = AtomicBool::new(false);
 const INSIDE: isize = 1; // of the window, not on its edge
 
 unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long: isize) -> isize {
-    let tells = unsafe { GetWindowLongPtrW(window, USER_DATA) } as *const Sender<Told>;
+    let tells = GetWindowLongPtrW(window, USER_DATA) as *const Sender<Told>;
     if let (Some(event), Some(tell)) =
         (event_of(window, kind, word, long), unsafe { tells.as_ref() })
     {
@@ -237,7 +237,7 @@ pub fn warn(why: &str) {
 
 /// Tell it to who started the program from a console, which a program with windows has none of.
 pub fn say(what: &str) {
-    unsafe { AttachConsole(CONSOLE_OF_PARENT) };
+    AttachConsole(CONSOLE_OF_PARENT);
     // The one who reads can be gone already (`| head`): no reason to stop.
     let _ = std::io::Write::write_fmt(&mut std::io::stdout(), format_args!("{what}\n"));
     crate::journal::notes(what);

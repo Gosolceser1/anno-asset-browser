@@ -117,10 +117,8 @@ pub const KNOB: i32 = 6;
 
 impl Brush<'_> {
     pub fn fill(&self, place: Rect, color: u32) {
-        unsafe {
-            SetDCBrushColor(self.device, color);
-            FillRect(self.device, &place, GetStockObject(DEVICE_BRUSH));
-        }
+        SetDCBrushColor(self.device, color);
+        fills(self.device, &place, GetStockObject(DEVICE_BRUSH));
     }
 
     pub fn frame(&self, place: Rect, line: u32, inside: u32) {
@@ -155,12 +153,10 @@ impl Brush<'_> {
 
     /// A filled circle.
     fn disc(&self, x: i32, y: i32, radius: i32, color: u32) {
-        unsafe {
-            SetDCBrushColor(self.device, color);
-            SelectObject(self.device, GetStockObject(DEVICE_BRUSH));
-            SelectObject(self.device, GetStockObject(NO_PEN));
-            Ellipse(self.device, x - radius, y - radius, x + radius + 1, y + radius + 1);
-        }
+        SetDCBrushColor(self.device, color);
+        SelectObject(self.device, GetStockObject(DEVICE_BRUSH));
+        SelectObject(self.device, GetStockObject(NO_PEN));
+        Ellipse(self.device, x - radius, y - radius, x + radius + 1, y + radius + 1);
     }
 
     /// The small arrow of a choice.

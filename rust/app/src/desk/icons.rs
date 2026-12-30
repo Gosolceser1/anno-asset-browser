@@ -96,7 +96,7 @@ impl Icon {
     /// In the middle of *place*.
     pub fn draw(&self, device: Pointer, place: Rect) {
         let ([wide, high], x, y) = (self.size, place.left + place.right, place.top + place.bottom);
-        unsafe {
+        {
             let own = CreateCompatibleDC(device);
             let before = SelectObject(own, self.bitmap);
             let (x, y) = ((x - wide) / 2, (y - high) / 2);
@@ -109,7 +109,7 @@ impl Icon {
 
 impl Drop for Icon {
     fn drop(&mut self) {
-        unsafe { DeleteObject(self.bitmap) };
+        DeleteObject(self.bitmap);
     }
 }
 

@@ -62,7 +62,7 @@ impl Note {
     pub fn lay(&self, (theme, letters): (&'static Theme, Letters), picture: Rect) {
         let room = picture.right - picture.left - 2 * EDGE;
         if self.text.borrow().is_empty() || room <= 0 {
-            unsafe { ShowWindow(self.window.get(), 0) };
+            ShowWindow(self.window.get(), 0);
             return;
         }
         let lines = broken(&self.text.borrow(), room - 2 * ASIDE - 2, &letters);
@@ -72,25 +72,25 @@ impl Note {
         self.lines.replace(lines);
         let left = if self.is_right { picture.right - EDGE - across } else { picture.left + EDGE };
         self.look.replace(Some((theme, letters)));
-        unsafe {
+        {
             let (window, top) = (self.window.get(), picture.top + EDGE);
             SetWindowPos(window, null_mut(), left, top, across, high, 0x10); // SWP_NOACTIVATE
             ShowWindow(window, 4); // SW_SHOWNOACTIVATE
-            InvalidateRect(window, null(), 0);
+            draws_anew(window, None, false);
         }
     }
 
     /// It stands over that place of the bar below, its middle at *x*; nothing to say: it is gone.
     pub fn stands_over(&self, (theme, letters): (&'static Theme, Letters), x: i32, bar: Rect) {
         if self.text.borrow().is_empty() {
-            unsafe { ShowWindow(self.window.get(), 0) };
+            ShowWindow(self.window.get(), 0);
             return;
         }
         self.lines.replace(vec![self.text.borrow().clone()]);
         let across = letters.wide(&self.text.borrow(), Font::Usual) + 2 * ASIDE + 2;
         let high = letters.line + 2 * ABOVE;
         self.look.replace(Some((theme, letters)));
-        unsafe {
+        {
             let (window, left) = (self.window.get(), x - across / 2);
             SetWindowPos(
                 window,
@@ -102,7 +102,7 @@ impl Note {
                 0x10,
             );
             ShowWindow(window, 4);
-            InvalidateRect(window, null(), 0);
+            draws_anew(window, None, false);
         }
     }
 

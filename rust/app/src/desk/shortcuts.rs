@@ -215,7 +215,7 @@ impl Shortcuts {
         let letters = self.letters.borrow();
         let Some(letters) = letters.as_ref() else { return };
         let mut inside = Rect::default();
-        unsafe { GetClientRect(self.window.get(), &mut inside) };
+        GetClientRect(self.window.get(), &mut inside);
         let columns = COLUMNS[self.columns.get()];
         let [_, high] = walks(&text_of(self.field.get()), columns, letters, |_, _, _| {});
         let room = inside.bottom - Self::top_of_list(letters) - AROUND[1];
@@ -225,7 +225,7 @@ impl Shortcuts {
     }
 
     fn redraws(&self) {
-        unsafe { InvalidateRect(self.window.get(), null(), 0) };
+        draws_anew(self.window.get(), None, false);
     }
 
     fn scrolls(&self, by: i32) {
@@ -248,7 +248,7 @@ impl Shortcuts {
             if text_of(self.field.get()).is_empty() {
                 self.shuts();
             } else {
-                unsafe { SetWindowTextW(self.field.get(), wide("").as_ptr()) };
+                labels(self.field.get(), "");
             }
             return true;
         }
@@ -264,17 +264,15 @@ impl State {
     pub(super) fn shows_shortcuts(&self) {
         let own = &self.shortcuts;
         if !own.window.get().is_null() {
-            unsafe { SetFocus(own.field.get()) };
+            SetFocus(own.field.get());
             return;
         }
         let letters = self.own_letters();
         let owner = self.window.get();
         let mut room = Rect::default();
         let mut corner = Point { x: 0, y: 0 };
-        unsafe {
-            GetClientRect(owner, &mut room);
-            ClientToScreen(owner, &mut corner);
-        }
+        GetClientRect(owner, &mut room);
+        ClientToScreen(owner, &mut corner);
         let sizes = COLUMNS.map(|own| walks("", own, &letters, |_, _, _| {}));
         let free = |own: &[i32; 2]| own[0] + 2 * (AROUND[0] + KEPT_FREE) <= room.right;
         let columns = sizes.iter().position(free).unwrap_or(COLUMNS.len() - 1);
@@ -403,7 +401,7 @@ impl State {
 }
 
 unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long: isize) -> isize {
-    let state = unsafe { GetWindowLongPtrW(window, USER_DATA) } as *const State;
+    let state = GetWindowLongPtrW(window, USER_DATA) as *const State;
     let Some(state) = (unsafe { state.as_ref() }) else {
         return unsafe { DefWindowProcW(window, kind, word, long) };
     };
@@ -413,12 +411,12 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
     match kind {
         PAINT => paints(window, |device, inside| state.draws_shortcuts(device, inside)),
         PAINT_BACKGROUND => return 1,
-        EDIT_COLORS => unsafe {
+        EDIT_COLORS => {
             let theme = state.theme();
             SetTextColor(word as Pointer, theme.text);
             SetBkColor(word as Pointer, theme.field);
             return state.field.get() as isize;
-        },
+        }
         COMMAND if word >> 16 & 0xFFFF == TEXT_CHANGED => own.measures(),
         MOUSE_MOVE => {
             let is_near = is_close();

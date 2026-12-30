@@ -125,7 +125,7 @@ impl Card {
     pub fn hides(&self) {
         self.taken.set([0; 2]);
         self.rests.ends(self.window.get());
-        unsafe { ShowWindow(self.window.get(), 0) };
+        ShowWindow(self.window.get(), 0);
     }
 
     pub fn takes(&self, number: usize) -> Option<Press> {
@@ -305,11 +305,9 @@ impl Card {
         self.look.replace(Some((theme, letters)));
         self.taken.set([edge + across, edge + down]);
         let (window, x, y) = (self.window.get(), picture.left + edge, picture.bottom - edge - down);
-        unsafe {
-            // Over the picture (HWND_TOP is 0), without taking the keyboard.
-            SetWindowPos(window, null_mut(), x, y, across, down, 0x10 | 0x40);
-            InvalidateRect(window, null(), 0);
-        }
+        // Over the picture (HWND_TOP is 0), without taking the keyboard.
+        SetWindowPos(window, null_mut(), x, y, across, down, 0x10 | 0x40);
+        draws_anew(window, None, false);
         true
     }
 

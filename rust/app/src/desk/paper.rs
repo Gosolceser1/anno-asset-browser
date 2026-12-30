@@ -179,7 +179,7 @@ impl Paper {
     fn lay(&self) {
         let (theme, letters) = (self.look.0, &self.look.1);
         let mut whole = Rect::default();
-        unsafe { GetClientRect(self.window, &mut whole) };
+        GetClientRect(self.window, &mut whole);
         let (left, right) = (AROUND, whole.right - AROUND);
         let mut parts = Vec::new();
         let foot = Rect {
@@ -235,14 +235,14 @@ impl Paper {
         self.parts.replace(parts);
         let text = self.rich.window();
         let inset = (letters.high - letters.line) / 2;
-        unsafe {
+        {
             let (wide, high) = (across - 12, letters.line);
             let top = bar.top + inset;
             SetWindowPos(self.field, null_mut(), left + 6, top, wide, high, NO_ACTIVATE_NO_ORDER);
             let (wide, high) = (right - left - 2, bar.top - 2 * AROUND - 2);
             let corner = AROUND + 1;
             SetWindowPos(text, null_mut(), corner, corner, wide, high, NO_ACTIVATE_NO_ORDER);
-            InvalidateRect(self.window, null(), 0);
+            draws_anew(self.window, None, false);
         }
     }
 
@@ -281,7 +281,7 @@ impl Paper {
             Act::Copy => {
                 crate::saved::text_to_clipboard(self.window, &self.text);
                 self.is_copied.set(true);
-                unsafe { SetTimer(self.window, COPIED, COPIED_MS, null()) };
+                rings(self.window, COPIED, COPIED_MS);
                 None
             }
             Act::Opens => path,
@@ -335,7 +335,7 @@ impl Paper {
 
     /// Whether that key was for this window.
     fn key(&self, key: usize, [is_shift, is_control]: [bool; 2]) -> bool {
-        let writes = unsafe { GetFocus() } == self.field;
+        let writes = GetFocus() == self.field;
         match key {
             _ if is_control && key == usize::from(b'F') => unsafe {
                 SetFocus(self.field);
@@ -343,10 +343,10 @@ impl Paper {
             },
             ENTER if writes => self.steps(!is_shift),
             F3 => self.steps(!is_shift),
-            ESCAPE if writes && !text_of(self.field).is_empty() => unsafe {
-                SetWindowTextW(self.field, wide("").as_ptr());
+            ESCAPE if writes && !text_of(self.field).is_empty() => {
+                labels(self.field, "");
                 SetFocus(self.rich.window());
-            },
+            }
             ESCAPE => self.does(Act::Close),
             _ => return false,
         }
@@ -355,12 +355,10 @@ impl Paper {
 
     fn paints_field(&self, device: Pointer) -> isize {
         let theme = self.look.0;
-        unsafe {
-            SetTextColor(device, theme.text);
-            SetBkColor(device, theme.field);
-            SetDCBrushColor(device, theme.field);
-            GetStockObject(DEVICE_BRUSH) as isize
-        }
+        SetTextColor(device, theme.text);
+        SetBkColor(device, theme.field);
+        SetDCBrushColor(device, theme.field);
+        GetStockObject(DEVICE_BRUSH) as isize
     }
 }
 
@@ -384,7 +382,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
             MOUSE_MOVE => {
                 let near = own.part_at(x, y);
                 if own.near.replace(near) != near {
-                    InvalidateRect(window, null(), 0);
+                    draws_anew(window, None, false);
                 }
             }
             LEFT_UP => {

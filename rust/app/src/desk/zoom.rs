@@ -77,7 +77,7 @@ struct Sheet {
 
 impl Drop for Sheet {
     fn drop(&mut self) {
-        unsafe { DeleteObject(self.bitmap) };
+        DeleteObject(self.bitmap);
     }
 }
 
@@ -226,7 +226,7 @@ impl Zoom {
         let many = [0, 1].map(|own| (last[own] - first[own]) as i32);
         let (left, top) = (to(0, first[0]), to(1, first[1]));
         let (wide, high) = (to(0, last[0]) - left, to(1, last[1]) - top);
-        unsafe {
+        {
             SaveDC(on.device);
             IntersectClipRect(on.device, place.left, place.top, place.right, place.bottom);
             let device = CreateCompatibleDC(on.device);

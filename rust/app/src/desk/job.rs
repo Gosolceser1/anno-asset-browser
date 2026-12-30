@@ -208,9 +208,9 @@ pub struct Jobs {
 pub fn stays_awake() {
     #[link(name = "kernel32")]
     unsafe extern "system" {
-        fn SetThreadExecutionState(how: u32) -> u32;
+        safe fn SetThreadExecutionState(how: u32) -> u32;
     }
-    unsafe { SetThreadExecutionState(0x8000_0001) }; // ES_CONTINUOUS, ES_SYSTEM_REQUIRED
+    SetThreadExecutionState(0x8000_0001); // ES_CONTINUOUS, ES_SYSTEM_REQUIRED
 }
 
 impl Jobs {

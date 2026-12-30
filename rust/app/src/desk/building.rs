@@ -27,7 +27,7 @@ use crate::Told;
 use crate::journal;
 use crate::plays::Picks;
 use crate::shelf::Shelf;
-use crate::system::{KillTimer, Rect, SetTimer};
+use crate::system::{KillTimer, Rect, rings};
 use crate::wishes::Sees;
 
 pub const PAUSE: usize = 94; // the timer
@@ -493,7 +493,7 @@ impl State {
         // The scene with a row comes when the row is laid: it is set down in the one before.
         if !own.is_pulled && *its.stands.borrow() != own.stands {
             its.stands.replace(own.stands);
-            unsafe { SetTimer(self.window.get(), PAUSE, PAUSE_MS, std::ptr::null()) };
+            rings(self.window.get(), PAUSE, PAUSE_MS);
         }
         self.lay_out();
     }
@@ -530,7 +530,7 @@ impl State {
     /// The clicks paused, or it ends: the scene is made anew with what was built.
     pub(super) fn pauses_building(&self, is_over: bool) {
         // Not zero: that timer ran.
-        if unsafe { KillTimer(self.window.get(), PAUSE) } == 0 {
+        if KillTimer(self.window.get(), PAUSE) == 0 {
             return;
         }
         let all = self.building.stands.borrow().clone();

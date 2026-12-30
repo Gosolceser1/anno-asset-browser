@@ -126,7 +126,7 @@ fn is_seen(row: &Row, own: &Graphics) -> bool {
 impl GraphicsPanel {
     fn redraws(&self) {
         if let Some(window) = self.window.get() {
-            unsafe { InvalidateRect(window, null(), 0) };
+            draws_anew(window, None, false);
         }
     }
 
@@ -155,7 +155,7 @@ impl State {
     pub(super) fn sets_graphics(&self) {
         let own = &self.graphics;
         if let Some(window) = own.window.get() {
-            unsafe { SetFocus(window) };
+            SetFocus(window);
             return;
         }
         own.letters.replace(Some(self.own_letters()));
@@ -181,7 +181,7 @@ impl State {
         }
         self.lays_graphics();
         if let Some(window) = own.window.get() {
-            unsafe { ShowWindow(window, SHOWN) };
+            ShowWindow(window, SHOWN);
         }
     }
 
@@ -285,7 +285,7 @@ impl State {
         };
         let (Some(place), Some(window)) = (place, self.graphics.window.get()) else { return };
         let mut at = Point { x: place.left, y: place.bottom };
-        unsafe { ClientToScreen(window, &mut at) };
+        ClientToScreen(window, &mut at);
         let (above, least) = (at.y - (place.bottom - place.top), place.right - place.left);
         let under = Under { x: at.x, y: at.y, above, least };
         let letters = self.own_letters();
@@ -367,7 +367,7 @@ impl State {
                 own.help.set(Rect::default());
             }
         }
-        unsafe {
+        {
             let (mut whole, mut before) = (Rect::default(), Rect::default());
             GetWindowRect(window, &mut whole);
             GetClientRect(window, &mut before);
@@ -375,7 +375,7 @@ impl State {
             let down = inside.bottom + (whole.bottom - whole.top) - before.bottom;
             let how = 0x2 | NO_ACTIVATE_NO_ORDER; // SWP_NOMOVE
             SetWindowPos(window, null_mut(), 0, 0, across, down, how);
-            SetWindowTextW(window, wide(&title).as_ptr());
+            labels(window, &title);
         }
         own.redraws();
     }
@@ -516,7 +516,7 @@ fn with<T>(shelf: &Shelf, does: impl FnOnce(&mut Graphics) -> T) -> T {
 }
 
 unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long: isize) -> isize {
-    let state = unsafe { GetWindowLongPtrW(window, USER_DATA) } as *const State;
+    let state = GetWindowLongPtrW(window, USER_DATA) as *const State;
     let Some(state) = (unsafe { state.as_ref() }) else {
         return unsafe { DefWindowProcW(window, kind, word, long) };
     };
@@ -527,7 +527,7 @@ unsafe extern "system" fn answers(window: Pointer, kind: u32, word: usize, long:
         PAINT_BACKGROUND => return 1,
         MOUSE_MOVE => own.nears(x, y),
         LEFT_DOWN | DOUBLE_CLICK => {
-            unsafe { SetFocus(window) };
+            SetFocus(window);
             if let Some(act) = own.act(x, y) {
                 state.does_graphics(act);
             }

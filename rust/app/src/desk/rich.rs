@@ -207,7 +207,7 @@ impl Rich {
             SendMessageW(self.0, SELECT, 0, before.as_ptr() as isize);
             SendMessageW(self.0, USER + 222, 0, &raw const seen as isize); // EM_SETSCROLLPOS
             SendMessageW(self.0, REDRAWS, 1, 0);
-            InvalidateRect(self.0, null(), 1);
+            draws_anew(self.0, None, true);
         }
     }
 
