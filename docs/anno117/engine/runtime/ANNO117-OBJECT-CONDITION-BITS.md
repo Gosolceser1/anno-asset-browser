@@ -5476,6 +5476,13 @@ pass p1 {
 > the counts in the shipped files, and the dark strips between the plants: that they are the ground's own picture was measured in OUR
 > picture, so it stays INFERRED until somebody has looked at the game.
 
+> **The bare gaps, settled by drawing, 2026-12-30: they are the game's own.** The field in `w34-drawn-field-117.png` is of oats, not of wheat. Each of the four
+> shipped pieces `oats_field_04x04_v1..v4` was drawn alone, straight from above: each has bare spots and strips between its clumps (most in v3 and v4),
+> with the soil of its ground plate in them (`reports/screenshots/drawing/oats-four-pieces-117.png`). The farm that the game itself arranges
+> (`data/script/benchmark/benchmark.a8s`) shows the same. The wheat field of that file (108 objects) has no such strips. So nothing is wrong in how we lay the pieces and
+> nothing is changed. **WRONG for oats, 2026-12-30:** "not holes in the crop mesh" in the short answer: that was looked up in the meshes of wheat.
+> Not checked: the running game beside it, and the other grains.
+
 **Target:** this section belongs in `docs/anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md`, under a heading `## Job 214`. Anno 117 only; no Anno 1800 rule is used.
 
 ### Short answer
