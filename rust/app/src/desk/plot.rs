@@ -1,5 +1,5 @@
 //! The building plot: the user lays the modules of a building himself, on the tiles of the game,
-//! and sees the farm whole. What is laid is kept in a file of its Some(left).filter(|own| *own > 0).ok_or(Why::Full(most))? beside the settings; nothing
+//! and sees the farm whole. What is laid is kept in a file of its own beside the settings; nothing
 //! goes into the game. Whether a piece may stand somewhere says `anno_files::plot`, by the files and
 //! the numbers of each game. The tiles are the game's own build grid (`laid_grid`). OURS: the
 //! frames of what is laid and of the piece at the mouse with their colours (which ones the games

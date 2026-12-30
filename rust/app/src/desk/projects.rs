@@ -68,6 +68,7 @@ impl State {
             before: None,
             starts: None,
             stands: Vec::new(),
+            carts: None,
             is_wider: false,
             with: super::farms::With::of(&self.now.get().wishes),
         });
