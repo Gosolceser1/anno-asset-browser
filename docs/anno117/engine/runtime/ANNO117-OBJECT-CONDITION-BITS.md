@@ -33,6 +33,7 @@
 - [Job 145 (Anno 117, 2026-12-29, installed `Anno117.exe`, build 390,386,168 B: raw `short`/`code`/`bytes`/`callers`/`refs`/`about` + shipped 117 `.ifo`/`assets.xml`/`templates.xml`; subagent 145A, parent raw-verified `0x143270c80` head, `0x1509f03d0`/`0x1509f05cc`, bytes `0x1509f05cc`, `0x143296c2b`, `0x143270fa4`, `0x143271591`): where a cart's way ends at the building it delivers to — PROVEN unless marked](#job-145-anno-117-2026-12-29-installed-anno117exe-build-390386168-b-raw-shortcodebytescallersrefsabout--shipped-117-ifoassetsxmltemplatesxml-subagent-145a-parent-raw-verified-0x143270c80-head-0x1509f03d00x1509f05cc-bytes-0x1509f05cc-0x143296c2b-0x143270fa4-0x143271591-where-a-carts-way-ends-at-the-building-it-delivers-to--proven-unless-marked)
 - [Job 143 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers` + shipped `properties.xml`/`assets.xml`; subagent 143A, parent raw-verified bytes `0x143e4d232`, `0x1510fc748`, `0x143b3175f`, `0x1432721d4`, `0x143272209`, `0x143532b44`, `0x143532b91`, `0x142d10631`, `0x142d10f20`): who writes `handler+0xA8` and the whole formula of a cart's step — PROVEN unless marked](#job-143-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesaboutrefscallers--shipped-propertiesxmlassetsxml-subagent-143a-parent-raw-verified-bytes-0x143e4d232-0x1510fc748-0x143b3175f-0x1432721d4-0x143272209-0x143532b44-0x143532b91-0x142d10631-0x142d10f20-who-writes-handler0xa8-and-the-whole-formula-of-a-carts-step--proven-unless-marked)
 - [Job 147 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`callers`/`refs` + shipped 117 `assets.xml`/`templates.xml`/`properties.xml`/`.cfg`/`.fc`; own work, scratch cleaned): how workers and animals come onto the fields of a farm in Anno 117 — PROVEN unless marked](#job-147-anno-117-2026-12-29-installed-anno117exe-raw-shortcodebytesaboutcallersrefs--shipped-117-assetsxmltemplatesxmlpropertiesxmlcfgfc-own-work-scratch-cleaned-how-workers-and-animals-come-onto-the-fields-of-a-farm-in-anno-117--proven-unless-marked)
+- [Job 156 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `code`/`short`/`bytes`/`about`; own work): where a cart stops at a building turned by 45 degrees — the whole of `0x14226fdf0`](#job-156-anno-117-2026-12-29-installed-anno117exe-raw-codeshortbytesabout-own-work-where-a-cart-stops-at-a-building-turned-by-45-degrees--the-whole-of-0x14226fdf0)
 <!-- contents: end -->
 
 Build read: installed `Anno117.exe`, 390,386,168 bytes, file date 2026-12-10 16:23:37,
@@ -1662,7 +1663,7 @@ Not read again: the marsh branch, the fields drawn as polygons, the count of loo
   else 0. Each unit of `q` subtracts **2 octants = 90°** from the direction byte (table `[6,7,0,1,2,3,4,5,8]`, i.e. `dir → (dir−2) mod 8`):
   **`dir_final = (dir_base − 2*q) mod 8`, `yaw = base_yaw − 90°*q (mod 360°)`**; `dir_base` is the build-mode/player direction in `+0x29` (restored to `+0x28` at `0x14350314e` before the hash call). Final placement quantizes to the 45° octant table `(0, π/4, π/2, 3π/4, π, 5π/4, 3π/2, 7π/4)` and recomputes `floor((yaw+π/8)/(π/4))*π/4 mod 2π` (`0x14351bd75..0x14351bdca`).
 - **Neighbours:** not read for any field/pasture module. `InfluencedByNeighbors` exists only on 8 residence assets in 117 (3087, 3141, 3142, 3145, 150586, 150587, 6475, 6514), none field/pasture; the neighbour chooser `0x143706710` is only called for such buildings (not decoded here).
-- **Random fallback (`0x14f907c80`, LCG `rand15 % N`) is NOT the placed pasture look:** it only sets the build-mode object's initial look on entering build mode (`0x1434fce80`, force=1) and the *next* ghost's starting look after a commit (`0x143501570` commit block, force=0, only when arg3=0). While hovering a tile for a `ByPlayer` field, `0x143502da0` → `0x1435088c0` overwrites `+0x8C` with the tile hash before the preview is created/updated; the placed object keeps that preview. It matters for `VariationControl` 0/5/6 buildings (and is skipped for 2 Religion, 3 MonumentEvent, 4 AqueductConsumer) and for the initial look of assets whose `VariationControl` is not `ByPlayer`.
+- **Random fallback (`0x14f907c80`, LCG `rand15 % N`) is NOT the placed pasture look:** it only sets the build-mode object's initial look on entering build mode (`0x1434fce80`, force=1) and the *next* ghost's starting look after a commit (`0x143501570` commit block, force=0, only when arg3=0). While hovering a tile for a `ByPlayer` field, `0x143502da0` → `0x1435088c0` overwrites `+0x8C` with the tile hash before the preview is created/updated; the placed object keeps that preview. It matters for `VariationControl` 0/5/6 buildings (and is skipped for 2 Religion, 3 MonumentEvent, 4 AqueductConsumer) and for the initial look of assets whose `VariationControl` is not `ByPlayer`. **Marked 2026-12-29 (Job 160): its exact draw is `Variation = (RNG15() + old) %u N`, `old = i[CBuildModeObject+0x8C]` before the store (`0x14f907d2a add eax,[rdi+8Ch]`, `0x14f907d32 div eax,esi`; 0 on a fresh build-mode object from ctor `0x1434fb090` zeroing qword `+0x88` at `0x1434fb0f4`); the three silos are `VariationControl Static` (0) and take their 0/1 look from this draw — see "Job 160" below.**
 - **Plant fields (`ModulePolygonField`, 33 assets, e.g. Roman Oats 2200/module 2220):** these carry **no `Object/Variations`** (0 looks; their appearance is the `Polygon/Path` polygon mesh built by the polygon field manager `0x143070960`, subtiles counted by `AddPolygonSubtiles 0x1436050d0`). They do carry `VariationControl ByPlayer` and `BuildModeRandomRotation` (template 180; 21 of 33 assets override 90), but the per-tile Variation picker has nothing to index; no per-tile CGameObject look/turn picker was found on the polygon path.
 - **MarshBuilding override (`0x14f930a70`):** when a placed asset carries property **356** (block fields `+0x10` bool, `+0x14/+0x18` assets; matches `MarshBuilding` `CanBePlacedOnNonMarsh`/`AllowLandPlacement`/`AllowMarshPlacement`, INFERRED name) with `+0x10 != 0`, record Variation is overwritten with 0/1 from the world water/marsh grid test `0x14304d580`. 9 shipped assets set `CanBePlacedOnNonMarsh 1` (4 Production Marsh, 3 CityInstitutionBuilding_Marsh, MeshlessConstructable, Slot_Marsh; templates `IrrigationPropagationSource_Marsh`, `Warehouse_Marsh`). **None of the 12 pasture/marsh modules is affected**: `ModuleField`/`ModuleIrrigatedPasture`/`ModulePolygonField` have no MarshBuilding block; `ModuleMarshField` 5861 inherits an empty `<MarshBuilding />` (default `CanBePlacedOnNonMarsh` false).
 
@@ -1708,7 +1709,7 @@ Variation = 0; N = skinLookCount(asset,skinSlot); if N == 0: return
 if force && BuildModeStartVariation != -1 && (u32)BuildModeStartVariation < N:
     Variation = BuildModeStartVariation
 else:
-    Variation = RNG15() %u N
+    Variation = RNG15() %u N   # WRONG/incomplete, 2026-12-29 (Job 160): raw 0x14f907d2a add eax,[rdi+8Ch] then 0x14f907d32 div eax,esi -> Variation = (RNG15() + old) %u N, old = i[CBuildModeObject+0x8C] before store (0 on a fresh ctor: 0x1434fb0f4 zeroes qword +0x88); first draw = RNG15() % N, after a placement = (placed + RNG15()) % N
 b[obj+0x94] = 0
 RNG15 (0x155c6eeb0 via 0x144f4c270):
     state = dword [threadRandomBlock(0x144f5dc60) + 0x28]
@@ -1828,16 +1829,16 @@ The buildings of Anno 117 have 59 modules: 43 fields with a drawn border, which 
 - **by its tile / any: the 12 pastures** (`VariationControl` is `ByPlayer`). Laid many in one go, each gets the look of its tile
   (0x1435088c0, asked at 0x1435031b8; whole formula and what finds it again: `rust/files/src/field_looks.rs`). One click keeps the
   look in the hand, and the next one is drawn anew after it (0x143501ae6 asks 0x14f907c80; confirmed 2026-12-29).
-- **the 3 silos: NOT DECODED** which look the game takes. They are added once, and we show the first one.
+- **the 3 silos: NOT DECODED** which look the game takes. They are added once, and we show the first one. **Answered 2026-12-29 (Job 160): chance — `look = (RNG15() + old) % 2` from `0x14f907c80` (VariationControl `Static` 0, so `0x1435088c0` returns early); no tile, farm, stored good or fill link; see "Job 160" below.**
 - **drawn fields**: which piece lies where is a rule of its own (`rust/app/src/fields`).
 
 What the game ships already laid says its looks itself (`Variation` in its cities): these we take as they stand.
 
 | Asset | Name | Looks (shipped) | Player may change it | Start look | Turns | Which look it gets |
 |---|---|---|---|---|---|---|
-| 77954 | Module Silo Roman | 2 | no such tag read | - | - | NOT DECODED, first look |
-| 77955 | Module Silo Roman Celtic | 2 | no such tag read | - | - | NOT DECODED, first look |
-| 152268 | Module Silo Greco Roman | 2 | no such tag read | - | - | NOT DECODED, first look |
+| 77954 | Module Silo Roman | 2 | no such tag read | - | - | NOT DECODED, first look (**Job 160: chance, `(RNG15()+old)%2` from `0x14f907c80`; Static 0**) |
+| 77955 | Module Silo Roman Celtic | 2 | no such tag read | - | - | NOT DECODED, first look (**Job 160: chance, `(RNG15()+old)%2` from `0x14f907c80`; Static 0**) |
+| 152268 | Module Silo Greco Roman | 2 | no such tag read | - | - | NOT DECODED, first look (**Job 160: chance, `(RNG15()+old)%2` from `0x14f907c80`; Static 0**) |
 | 2787 | Module Pasture Roman Wool | 3 | no such tag read | - | half round | by its tile / any |
 | 2788 | Module Pasture Roman Pigs | 3 | no such tag read | - | half round | by its tile / any |
 | 2789 | Module Pasture Roman Horses | 3 | no such tag read | - | half round | by its tile / any |
@@ -1859,7 +1860,7 @@ What the game ships already laid says its looks itself (`Variation` in its citie
 >   sides of the building's rectangle and hands over two places for each: the tile outside (`(x, z0 - 1)` and `(x, z1)`, `(x0 - 1, z)` and `(x1, z)`) and the one inside beside it. The function that takes them, `0x14eed2f20`
 >   (plain code: five instructions, then `0x14ee62a50`), keeps the first, the outer one. Corners are not among them. Then places where one cannot drive are thrown out (`0x142cc6904`).
 > - So the cart comes to the tile beside the wall that costs least on the way there, and stands in its middle, `(x + 0.5, z + 0.5)`. A building with a road piece of its own (`TileConnector`, bit 0) takes those tiles instead.
-> - A building turned by 45 degrees goes another way (`0x14226fdf0`): not read to its end. Not read again: `0x143271440`, the choice among equal tiles, `0x143271880`.
+> - A building turned by 45 degrees goes another way (`0x14226fdf0`): not read to its end. Not read again: `0x143271440`, the choice among equal tiles, `0x143271880`. **(answered 2026-12-29 — Job 156:** the whole `0x14226fdf0` is read; see heading "Job 156" below.)**
 
 **Short answer.** In Anno 117 the end point of a cart's path search at the destination building is **neither the destination's `transporter_spawn` dummy nor a fixed street tile**: it is the **centre of the first tile of the destination building's own cell set (WRONG, 2026-12-29: of the ring of tiles outside its wall, see the mark above) that the tile-grid path search reaches** (`0x143296ac0` / `0x143296d80`, cell centre `(x+0.5, z+0.5)` in `0x143271880`). That cell set is built per building by `0x14ee62530` from two functions:
 
@@ -1926,7 +1927,7 @@ The cart stops on the **last point of its route** = the target cell centre: `Arr
 
 - **End point (path target cell centre).** Let `S(B)` be destination building B's cell set:
   - if B has component 364 with `b[+0x88] & 1`: `S = { (x,y) ∈ 0x1436674d0(comp,0) | (word[0]&1) & (word[1]&1) & (word[2]&1) & (word[3]&1) = 1 }` where `word[0..3]` are the four `0x14308fd50(obj,·,entry)` samples of the connector network;
-  - else if B has component 338: `S = tiles of B's BuildBlocker rectangle` (tile-aligned `0x14229f7f0`, or direction-slanted via `0x14229fee0`, enumerated `0x14226fdf0`/`0x142270670`);
+  - else if B has component 338: `S = tiles of B's BuildBlocker rectangle` (tile-aligned `0x14229f7f0`, or direction-slanted via `0x14229fee0`, enumerated `0x14226fdf0`/`0x142270670`); **(45° case answered in Job 156 below.)**
   - else `S = { (trunc(f[B+0x9C]), trunc(f[B+0xA4])) }` (world tiles).
   Keep only cells with `(layerQuery(cell) & 3) != 1` and region number `r = (layerQuery(cell)>>2)&0xffffff` present in both start and target sets. Let `c* = argmin_{c ∈ S} pathCost(startCells → c)` under the A* (8-dir, step `64·g(layer)` tiles, diagonal `·1.41421354`, heuristic `42·(|Δx|+|Δz|)`); A* records the first reached `c*` as the target cell. Then **`x_end = cell_x + 0.5`**, **`z_end = cell_z + 0.5`** (world tiles; `0.5` @`0x146323af0`). Range: integer cell coordinates + 0.5.
 - **Arrival.** `CTransporter+0x98.x = x_end`, `+0x98.z = z_end` (copy of last point of `+0x48`; `0x1509f05cc`). Units: world tiles.
@@ -2217,3 +2218,159 @@ Definitions:
 - Writer of `i[area+0x94]` WoodworkerType for woodcutters not part of this job; for FarmWorker `DefaultBehaviour` place 5 confirmed via table by place.
 - No game frame observed; proof is exe code + shipped data only. Scratch `job147` deleted after answer.
 
+
+
+## Job 156 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `code`/`short`/`bytes`/`about`; own work): where a cart stops at a building turned by 45 degrees — the whole of `0x14226fdf0`
+
+**Short answer.** For a building whose blocker is axis-aligned (even direction), `0x14229f7f0` returns the tile rectangle `{x0,z0,x1,z1}` and `0x142270670` enumerates the four sides: for every side step it hands over a **pair** of cells, first the outer side tile, second the inner tile beside it (`(x, z0−1)`/`(x, z0)` along the two z sides, `(x0−1, z)`/`(x0, z)` and `(x1, z)`/`(x1−1, z)` along the x sides), corners excluded. For a building **turned 45°** (odd direction; flag byte at `obj+8` in `0x14229fee0`), `0x14229fee0` returns the blocker rectangle in **rotated lattice coordinates** `(u,v)` (built from `0x14229e4d0`/`0x14229e310` and rounded with `0x1451dae3c`: `t7=(int(f3)+int(f4))/2`, `t8=(int(f3)−int(f4))/2`, `x0=t7,z0=t8,x1=t7+home_20,z1=t8+home_24`; `f3=round(2*t6)`, `f4=round(2*t5)`), and **`0x14226fdf0`** walks that rotated rectangle's four sides in `(u,v)`. For each step it converts `(u,v)` back to a tile cell by the half-sum/difference transform (integer division truncating toward zero) and emits a **pair of same-position cells carrying different 3-bit direction codes** (`0x20000000`, `0x40000000`, `0x60000000`); the callback chain `0x1422762d0 → 0x14226fc20` collects a 56-byte record `{main cell, vector{alternate cell}}`, and `0x14eed2f20 → 0x14ee62a50 → 0x143090870` tests the main cell in the path-layer grid; if it is not drivable it adds a direction offset from table `0x1463294a0` (`(1,0)`, `(0,1)`, `(−1,0)`, `(0,−1)`, `(−1,1)`) selected by the cell's high 3 bits, then tries the alternate direction from the vector, keeping the first valid cell (the outer side tile). The result is the **staircase ring of drivable tiles outside the 45° blocker**, instead of the four straight side rows; the cart then comes to the first reached target cell and stops in its centre `(cell_x+0.5, cell_z+0.5)` exactly as in the straight case (Job 145).
+
+### The whole function `0x14226fdf0` (2171 B, `short`/`code` verified today)
+
+Input: `arg1` = rotated rect `{int x0=u0 at +0, int z0=v0 at +4, int x1=u1 at +8, int z1=v1 at +0xc}`; `arg2` = callback object (first qword vtable fn = `0x1422762d0`, context at `+0x10`). Output: repeated calls `fn(rcx=&cellMain (8 B), rdx=&vectorHeader (cell alt in vector), r8=callbackObj)`; function stops early and returns 0/1 if a callback returns false.
+
+1. **First loop — the two `v` edges (`v=v0` and `v=v1`), `u = u0 … u1−1`:**
+   - Running `r15 = u`; `r14 = u + v0 − 1`; constant `edx = −2·(v0−1)`.
+   - **Cell for edge `v=v0`:** `A = u − v0 + 1`, `B = u + v0 − 1`:
+     - if `A,B` both even (`u−v0` odd): `cellMain = (A/2 − 1, B/2)`; else (both odd, `u−v0` even): `cellMain = (A/2, B/2 + 1) | 0x60000000` on z (all divisions truncate toward zero). This is the tile cell `(floor((u−v0)/2), floor((u+v0)/2))` for non-negative coords.
+     - Alternate cell (same coords): `t = u−v0`, `s = u+v0`: if `t,s` even → `(t/2, s/2 | 0x40000000)`; if odd → `(t/2, s/2 | 0x20000000)`. Both are written into the record `{main, vector{alt}}` by the callback.
+   - **Cell for edge `v=v1`:** calls `0x1422674c0({u, v1}, mode 0)`; if invalid (odd parity) computes fallback `(t/2, s/2 | 0x20000000)` with `t=u−v1, s=u+v1`; alternate cell built via `0x1422674c0({u, v1−1}, mode 2)` and, if invalid, mode 1. Both give the same transformed tile `(floor((u−v1)/2), floor((u+v1)/2))` with complementary direction flags (codes 2/1/0/3).
+2. **Second loop — the two `u` edges (`u=u0` and `u=u1`), `v = v0 … v1−1`:** symmetric walk over `v`; cells built from `(u0, v)` and `(u1, v)` through the same transform helper (mode 0/2/1/3) and emitted as main + vector alternate with direction codes; left/right staircase tiles around the rotated rectangle.
+3. **Transform helper `0x1422674c0(x, z, mode)` (323 B):**
+   ```
+   t = x − z;  s = x + z              // truncated division toward zero
+   if (t & 1)==0 and (s & 1)==0:
+       mode 0 → ( t/2,  s/2 | 0x40000000 )
+       mode 2 → ( t/2 − 1, s/2 )
+   else if (t | 1) odd and s odd:
+       mode 1 → ( t/2,  s/2 + 1 | 0x60000000 )
+       mode 3 → ( t/2,  s/2 | 0x20000000 )
+   else invalid (invalid also for unknown mode)
+   ```
+   `0x14226fdf0` inlines the same transform for the `v`-edge pairs and calls the helper for `u`-edge / `v1` pairs.
+4. **Direction encoding and consumer (`0x14226fc20`, `0x14eed2f20`, `0x14ee62a50`, `0x143090870`):**
+   - High 3 bits of the packed cell's `z` dword (`>>29`) are the direction code; the offset table loaded at `0x1463294a0` gives:
+     `code 0 → (+1,0)`, `code 1 (0x20000000) → (0,+1)`, `code 2 (0x40000000) → (−1,0)`, `code 3 (0x60000000) → (0,−1)`, `code 4 → (−1,+1)`.
+   - `0x143090870` first samples the path-layer grid (`0x14308fd50`) at the main cell's coordinates `((cell<<3)>>3, ((cell>>32)<<3)>>3)`: all four quarter flags present and no bit 9/11 → accepts the main cell unchanged. If not, it adds the offset of the main direction code and samples again; if still not, and the vector has exactly one cell and same coordinate, it uses the alternate direction code from the vector (`i[q[vector+0x10]+4] >> 29`) and samples the offset-difference cell; only then rejects (returns byte 0). So for a 45° blocker the outer tile is picked among the staircase cell and its direction neighbours; the first accepted cell enters the target cell set.
+   - The later filters (`0x142cc6830`/`0x1432701df`, job 145) and A* (`0x143296ac0`/`0x143296d80`) then choose the first reached target cell; `ArriveAtNextWaypoint 0x1509f03d0` stores its centre (`x+0.5,z+0.5`).
+
+**What differs from the straight case (job 145, checks mark 2026-12-29):**
+
+| | Straight building (even direction) | Building turned 45° (odd direction) |
+|---|---|---|
+| Rect source | `0x14229f7f0` → axis-aligned tile rect `{x0,z0,x1,z1}` | `0x14229fee0` → rotated rect in `(u,v)` coords `{u0,v0,u1,v1}`, built via `0x14229e4d0`/`0x14229e310` + rounding |
+| Enumerator | `0x142270670` (976 B) | `0x14226fdf0` (2171 B) |
+| Side loop | `x=x0..x1−1` and `z=z0..z1−1` | `u=u0..u1−1` (edges `v=v0,v1`) and `v=v0..v1−1` (edges `u=u0,u1`) — 4 loops in `(u,v)` |
+| Emitted pair | main outer tile `(x, z0−1)` / `(x, z1)` / `(x0−1, z)` / `(x1, z)`, vector inner tile `(x, z0)` / `(x, z1−1)` / `(x0, z)` / `(x1−1, z)`; codes 1/3/2/.. | main + vector alternate **same tile** `transform(u,v,mode)` with parity-dependent direction codes 0..3 (half-sum/half-difference, integer trunc) |
+| Shape of candidate set | four straight side rows (corners excluded) | staircase ring around the diamond; each side step is one tile along the diagonal line `v=const` or `u=const`, offset to the outside by the direction table when the boundary tile is blocked |
+| Filter | `0x143090870` tests main, then direction offset; keeps first outer tile | same consumer, but uses the alternate cell's direction code from the callback vector for the second shift (`0x14eed2f20` keeps first valid) |
+| Stop point | centre `(x+0.5,z+0.5)` of first reached target tile | same: centre `(x+0.5,z+0.5)` of first reached target tile (no separate door leg) |
+
+### Address / byte table (what · viewer today · finds again)
+
+| Address / bytes | What the code does in the engine | Viewer today | Finds again |
+|---|---|---|---|
+| `0x14226fdf0` (`0x14226fe0d` inputs; loops `0x14226fe80`, `0x1422702c1`; callback `0x142270031`/`0x14227004c`, `0x1422701f2`) | Rotated-rectangle side enumerator: 4 loops in `(u,v)`, emits main + vector alternate tile pairs with direction codes | needed for slantwise cart stop in 117 (`chain_scene`); not used yet | start bytes `48 89 54 24 10 55 53 56 57 41`; callers `0x14226f87c` (`0x14226f790`) and `0x14226fd0e` (`0x14226fca0`) |
+| `0x14229fee0` (`0x1422a0065` store `t7`, `0x1422a0072` `t8`, `0x1422a007b/81` x1/z1) | Rotated blocker rect in `(u,v)` coordinate frame for odd directions: `t7=(int(round(2*t6))+int(round(2*t5)))/2`, `t8=(int(round(2*t6))−int(round(2*t5)))/2`, `u1=t7+home_20`, `v1=t8+home_24` | needed for 45° building | callers `0x14226f826`, `0x14226fcf7`; constants `0x14229e4d0`/`0x14229e310`/`0x1451dae3c`; bytes `0x1422a0065 44 89 0f ...` |
+| `0x14229f7f0` (897 B) | Axis-aligned blocker tile rectangle for even directions | needed | callers `0x14226f8a3`, `0x14226fd1a` |
+| `0x14226fca0` (333 B; `0x14226fcf7`/`0x14226fd0e` vs `0x14226fd1a`/`0x14226fd31`) | Chooses slanted vs straight enumerator: `b[obj+0x10+0x10] != 0` and direction table byte at `obj+8` → `0x14229fee0` + `0x14226fdf0`; else `0x14229f7f0` + `0x142270670` | dispatcher | callers `0x143270fa4`, `0x143271093` (`0x143270c80`) |
+| `0x142270670` (976 B) | Straight rect side enumerator: loops x0..x1−1 / z0..z1−1, emits outer+inner cell pairs | straight case | caller `0x14226fd31`; start bytes `48 89 5C ...` |
+| `0x1422674c0` (323 B) | Transform helper `(x,z,mode)` → `(t/2, s/2)` with parity modes 0/2/1/3 and flags 0x20000000/0x40000000/0x60000000 | needed for 45° cell formula | called at `0x142270093/110/12c`; start bytes `8b 02 4c 8b d1 8b 52 04 44 8d` |
+| `0x1422762d0` → `0x14226fc20` (104 B) | Callback: appends 56-byte record `{main cell, vector alternate cell}` to the collector (`0x142275c00`, `0x142273ae0`) | record shape | callers `0x1422762dd`; record copy `0x142275fe0` |
+| `0x14eed2f20` (5 instructions + jmp `0x14ee62a50`; bytes `4c 89 c0 49 89 d0 48 89 ca 48 8b 48 10 e9 ...`) | Callback wrapper that forwards context + main cell + vector to `0x14ee62a50`; plain code (not obfuscated) | needed | caller `0x1432a5c00` |
+| `0x14ee62a50` (235 B) → `0x143090870` (690 B) | Direction-aware validity filter: tests main cell in path grid (`0x14308fd50`), else shifts by direction table offset, else uses alternate vector direction; accepts first valid outer cell | needed for slantwise side tile choice | offset table `0x1463294a0` loaded at `0x14309097f`; table bytes `(1,0),(0,1),(−1,0),(0,−1),(−1,1)` |
+| `0x143270c80` (`0x143270fa4`, `0x143271093`; `0x143270f33` fn `0x1432a5c00`; `0x143270f2f` fn `0x1432a5bc0`) | Footprint/blocker cell collector for destination building; calls `0x14226fca0` for each ref/source with callback | not used | call bytes `0x143270fa4`, `0x143271093` |
+
+### Shipped data / checks
+
+- No shipped data changes here: geometry comes from `.ifo` `BuildBlocker` and object direction `f[obj+0xa8]` quantised by `0x142266620` (pi/8, pi/4 constants). Rust viewer: for slantwise buildings use the `(u,v)` transform above; for straight use the side-row rectangle; both end at the centre of the first reachable outer target tile (Job 145).
+- **Checks mark on job 145 (2026-12-29)** is confirmed/answered: `0x142270670` hands over outer+inner (`0x14eed2f20` keeps first outer), straight case keeps outer ring; this job reads `0x14226fdf0` to its end for the 45° case.
+
+### UNKNOWN / not checked
+
+- Exact mapping of the 8-bit direction table index in `0x14229fee0` (the `b[&s_5f + b[obj+8] - 0x29]` table) to the four cardinal/45° directions; only odd directions enter `0x14226fdf0`, even enter `0x142270670`.
+- Exact formulas of `0x14229e4d0`/`0x14229e310` alignment offset helpers beyond their use as `home_8/home_18`; and internal reason for the `0x143090870` second fallback direction subtraction (`t5 − offset[altDir]`) verified only as code path.
+- No game frame observed; proof is exe code + shipped data only. Scratch files `job156_*` deleted after answer.
+
+
+
+## Job 160 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`refs`/`callers`/`files` + shipped 117 `assets.xml`/`templates.xml`/`properties.xml`/silo cfgs/`.fc`; own work): which look a silo gets
+
+**Short answer.** The three two-look silos — **77954** `Module Silo Roman`, **77955** `Module Silo Roman Celtic`, **152268** `Module Silo Greco Roman`, all Template **`ProductionModuleSilo`** (`ModuleType AdditionalModule`) — are **Static** buildings, so their look is **chance, not the tile**: the tile-hash picker `0x1435088c0` returns early because their `VariationControl` is not `ByPlayer` (1), and the build-mode random chooser `0x14f907c80` draws look index 0 or 1 from the shared thread-local LCG at build-mode entry (`0x1434fce80` → `0x14f907c80(obj,1)` at `0x1434fcf4f`) and re-draws the next ghost after each placement (`0x143501570` → `0x14f907c80(obj,0)` at `0x143501ae6`). Nothing depends on the tile, the owner farm, the stored good or its fill.
+
+### Why the tile hash does not apply
+- Shipped values: all three silo assets' `<Building>` blocks carry only `BuildingType`, `BuildingCategoryName`, `FunctionalEffects` (no `VariationControl`, no `BuildModeStartVariation`, no `BuildModeRandomRotation`); Template `ProductionModuleSilo` (`templates.xml` line 6215) has an empty `<Building />`; `properties.xml` Building defaults: **`VariationControl Static`** (0, line 2606), **`BuildModeStartVariation -1`** (line 2598). All three assets have `<Object><Variations>` with **2** items, both `data/base/graphics/roman/buildings/production/pasture/modules/production_module_silo_01.cfg` and `production_module_silo_02.cfg` (assets lines 295754/295757, 320303/320306, 1709280/1709283; the `roman_celtic` silo cfg files exist in the archives but **no 117 asset references them**).
+- `0x1435088c0` (the `ByPlayer` tile look/turn picker, job 141) checks `if w[Building + 0x190] != 1 goto return` (short `0x14350899c`, bytes `0f 85 …`); for the silos `w[Building+0x190] = 0` (Static) → returns without writing `+0x8C`/direction. So `look = H(x,z,0xB0BF) % N` is **not** used for a silo.
+- 4th `ProductionModuleSilo` asset **153816** `Module Dovecote Egyptian` has only **1** look (`data/dlc03/graphics/roman_egypt/buildings/production/field/dovevote/egypt_dovecote_01.cfg`), so no choice there (`N = 1`).
+
+### What picks the silo look: `0x14f907c80` (chance), whole formula
+`0x1434fce80` (build-mode object init) sets the current asset id into `CBuildModeObject+8` (`0x1434fcf49`) and calls `0x14f907c80(obj, force=1)` at `0x1434fcf4f`; `0x143501570` (`PlaceObjects`) calls `0x14f907c80(obj, force=0)` at `0x143501ae6` after a placement (unless `0x1431509f0(...)` returns nonzero at `0x143501adb`; what `0x1431509f0` asks is not read here, as in job 141). `0x14f907c80` (216 B; thunk `0x1434fde00`; only these two call sites):
+
+```
+rng15():                                  # 0x155c6eeb0 (thunk 0x144f4c270)
+    block = TLS_random_block()            # 0x144f5dc60; state dword at block+0x28
+    state = state * 0x343FD + 0x269EC3    # 214013, 0x269ec3; 32-bit wrap
+    block.state = state
+    return (state >> 16) & 0x7FFF         # 0..32767; seed source UNKNOWN
+```
+
+`0x14f907c80(obj, force)`:
+1. `assetId = i[obj+8]`; `Building = 0x1429f5210(cfg(assetId))` (0 if none); `start = i[Building+0x144]` (`BuildModeStartVariation`, or -1 if none) — reads at `0x14f907ca2..cb5`.
+2. if `!force && start != -1` → return (no change); if `Building` exists and `w[Building+0x190] ∈ {2 Religion, 3 MonumentEvent, 4 AqueductConsumer}` → return (`0x14f907ce3..ced`). **Static (0) passes both** (silo).
+3. `i[obj+0x8C] = 0`; if `assetId == 0` → return; `N = 0x150198a90(assetId, i[obj+0x88])` (skin slot 0; `0x1437948d0` → `0x150198a90`: MeshGraphStyle prop 384 forces 1, else `(Object/Variations.end − begin)/8` — `0x150198b17`). If `N == 0` → return. For silos `N = 2`.
+4. if `force && start != -1 && (u32)start < N` → `V = start` (`0x14f907d23..d36` with `ebx = start`); else:
+   **`V = (rng15() + old) %u N`**, where `old = i[obj+0x8C]` before the store (`0x14f907d25 call rng15`; `0x14f907d2a 03 87 8c 00 00 00 add eax,[rdi+8Ch]`; `0x14f907d30 xor edx,edx`; `0x14f907d32 f7 f6 div eax,esi`; `0x14f907d34 mov ebx,edx`; `0x14f907d36 89 9f 8c 00 00 00 mov [rdi+8Ch],ebx`).
+5. `i[obj+0x8C] = V`; `b[obj+0x94] = 0`; return `V` in the placement key: key `CBuildModeObject+0x88` has `+0` skin slot, `+4` Variation = `+0x8C` (job 141, line 1573).
+
+**For a fresh build-mode object `old = 0`**: the constructor `0x1434fb090` zeroes the qword at `+0x88` (`0x1434fb0f4 48 89 b3 88 00 00 00`, and short `q[arg1+0x88] = 0`), so the first silo drawn gets **`V = rng15() % 2`** (uniform 0/1 over the LCG period: bit 16 of a full-period LCG is balanced). After a placement the stored `+0x8C` is the variation just placed, so the next ghost/silo in the same session gets **`V_next = (V_placed + rng15()) % 2`** — still 50/50 chance, not tile. If the build-mode object is re-initialised while `+0x8C` holds an old value, the same `(old + rng15()) % 2` applies. The TLS LCG seed (`0x144f5dc60` block `+0x28`, init `0x144f5da10` → `0x155d59760`) is **UNKNOWN**, so the exact look of one silo is not predictable from data; only the 0/1 chance formula is.
+
+### How that variation reaches the placed silo
+- Preview: `0x143502da0` (ghost validation) calls `0x143505b00(..., arg6 = arg1+0x88, ...)` at `0x14350330f`; inside, `i[arg6+4]` (= `CBuildModeObject+0x8C`, the value from `0x14f907c80`) is passed to **`SetVariation 0x143383a80(obj, i[arg6+4], 0)`** at `0x143505ffc` (short line `0x143505ff4`/`0x143505ffc`; it only overwrites key+4 from the dormant map at `CBuildModeObject+0x2B0` when a tile entry exists at `0x143505bee` — no writer of that map in this build, job 141 UNKNOWN 1). `0x143383a80` stores the raw index into object `+0x90` and rebuilds the model list (`0x143383b33`).
+- Placement: `0x143501570` builds the placement record (`0x143509c80`, copy `v[arg2+0x14] = v[arg1+0x88]` at `0x143509d03`) and finalization `0x14351b640` calls `SetVariation 0x143383a80(t14, i[v14+0x14], 0)` at `0x14351be83` with that recorded variation. So the silo object keeps the drawn index 0 or 1.
+- Other `SetVariation` callers (19 functions) are generic UI/skin/placement/save paths, not a silo rule; the silo asset has no `VariationControl` tag, so no UI "player may change it" was found either (table line 1758 "no such tag read").
+
+### What does NOT pick it (each checked)
+- **Tile:** not used (above: `VariationControl = Static (0)`, `0x1435088c0` early return at `0x14350899c`).
+- **Owner farm / culture:** the owner farm's `ModuleOwner/AdditionalModule` selects **which asset** is built (77954 for Roman farms, 77955 for Roman Celtic farms, 152268 for Greco-Roman/Egyptian farms; job 138 (e) counts 3/3/4 owners), not which of the two looks within that asset; `0x14f907c80` reads only `obj+8` asset id, `obj+0x88` skin slot, `obj+0x8C` old; `0x150198a90(assetId, skinSlot)` reads only asset/skin. No owner handle is passed.
+- **Stored good / fill:** all three silo assets declare the same `FactoryInputs Product 2069 "Good Wheat" Amount 1 StorageAmount 5`, `CycleTime 300`, `MaxTransporterRange 30`; the look is chosen at placement from the asset's 2-item `Object/Variations`; silo cfgs `production_module_silo_01.cfg`/`_02.cfg` contain 0 sequences (only `Conditions 0 x4` / `0 x6`, i.e. condition 0), and their `.fc` files contain only worker feedback groups (`static_shovel_01`, `static_farm_02`, `static_sit_03`, `walk_inspect_04`, …), 0 sequences — no look switch by production state, fill or stored product. `CSiloConsumptionData`/`SiloConsumption` (`SiloConsumption` block read by `0x14220e780`) are economy/UI data, not a Variation setter (no silo-specific `SetVariation` caller found).
+- **Night/other states:** not linked to variation; silo cfgs carry no `Conditions` other than 0.
+
+### Viewer consequence (`rust/app/src/desk/plot.rs`)
+When a silo (or any `VariationControl Static` asset without `BuildModeStartVariation`) is placed, the look should be **chance 0..N−1**, not the tile hash and not always 0: `look = random 0/1` (50/50; or the engine's `(rng15()+old)%2` if a game-like RNG stream is kept). The tile formula `H(x,z,0xB0BF)%N` stays only for `VariationControl ByPlayer` assets (pastures, job 141). Exact per-click reproduction of the retail game is not possible without the unknown TLS LCG seed; the distribution is uniform 0/1.
+
+### Address / byte table (what · viewer today · finds again)
+
+Viewer today: `rust/app/src/desk/plot.rs` keeps the first look of all modules; none of the silo functions below is read.
+
+| Address / bytes (today's `Anno117.exe`) | What the code does in the engine | Viewer | Finds again |
+|---|---|---|---|
+| `0x14f907c80` (216 B; thunk `0x1434fde00`; call sites `0x1434fcf4f`, `0x143501ae6`) | Random/start Variation chooser: skips on `!force && BuildModeStartVariation != -1` and on `VariationControl ∈ {2,3,4}`; sets `+0x8C = 0`; `N = 0x150198a90(assetId, skinSlot)`; uses `start` if force & valid, else **`(rng15() + old) % N`** (`0x14f907d2a` add `[rdi+8Ch]`, `0x14f907d32` div), stores `+0x8C`, clears `+0x94`. | not used | bytes at `0x14f907d2a 03 87 8c 00 00 00`, `0x14f907d32 f7 f6 89 d3 89 9f 8c 00 00 00`; calls `0x144f4c270`, `0x1437948d0`, `0x1429f5210`; call sites `0x1434fcf4f` / `0x143501ae6` |
+| `0x155c6eeb0` (41 B; thunk `0x144f4c270`), `0x144f5dc60` | Thread-local LCG: `state = state*0x343FD + 0x269EC3; return (state>>16) & 0x7FFF`; state at TLS block `+0x28`; seed/init UNKNOWN. | not used | constants `0x343fd`, `0x269ec3`; call `0x144f5dc60` at `0x155c6eeb4` |
+| `0x150198a90` (220 B; via `0x1437948d0`) | Look count N: MeshGraphStyle prop 384 → 1; skin slot 0 → `(Object/Variations.end − begin)/8` (`0x150198b17`); skin k > 0 → property 418 list count. Silo assets return 2 (dovecote 153816 returns 1). | count already built in rust/files | `0x150198ab5` call `0x14c52fc60`, `0x150198ae6` call `0x1429fa990`; `shr 3` at `0x150198b17` |
+| `0x1435088c0` (518 B) gate `0x14350899c 0f 85 10 01 00 00` | ByPlayer tile hash picker: returns unless `w[Building+0x190] == 1`; silos are Static (0) so never reach the hash; pastures use it (job 141). | not used for silos | gate compare `w[v2+0x190] != 1`; string classes from `0x145670520` |
+| `0x1434fb090` ctor; `0x1434fb0f4 48 89 b3 88 00 00 00` | Build-mode object ctor zeroes qword at `+0x88` (skin slot + Variation `+0x8C` start at 0) and byte `+0x94`. | not used | byte at `0x1434fb0f4`; short `q[arg1+0x88] = 0` |
+| `0x1434fce80` (485 B) build-mode init; call `0x14f907c80(arg1,1)` at `0x1434fcf4f` | Init of CBuildModeObject for the chosen asset: sets `+8` asset id, calls random Variation with force=1, base direction `0x1434fd070`. | not used | call at `0x1434fcf4f`; bytes `e8 ac 0e 00 00` |
+| `0x143501570` (2720 B) PlaceObjects; call `0x14f907c80(arg1,0)` at `0x143501ae6`; `0x143501adb` guard | Click placement: commits preview objects, clears preview pool, re-rolls the next ghost's Variation with force=0 (unless `0x1431509f0` returns nonzero), then re-hashes direction if `BuildModeRandomRotation != 0`. | not used | call at `0x143501ae6`; `0x143501adb` guard; record builder `0x143509c80` |
+| `0x143505b00` (1882 B) preview; `0x143505ffc e8 7f da e7 ff`; `0x143505bee` | Creates/updates preview object with placement key `arg6 = CBuildModeObject+0x88`: reads `key+4` Variation (`+0x8C`) and calls `SetVariation 0x143383a80` at `0x143505ffc`; dormant map `+0x2B0` can override key+4 at `0x143505bee` (map has no writer). | not used | call at `0x143505ffc`; key read `i[arg6+4]`; call from `0x14350330f`/`0x1435035c8` |
+| `0x14351b640` (9946 B) finalization; `0x14351be83` call `0x143383a80(t14, i[v14+0x14], 0)` | Creates placed objects from the placement record and sets each object's variation from record `+0x14` (copied from key `+4` by `0x143509c80`). | not used | call at `0x14351be83`; `0x143509d03` copy |
+| `0x143383a80` (354 B) `SetVariation` | Stores raw variation index into object `+0x90` and rebuilds the model/variation selection; callers 19 generic paths, none silo-specific. | not used | store `0x143383b33 89 af 90 00 00 00`; caller list |
+| `0x1429f5210` / `0x14568a008` / `0x14568eb48` | `Building` block getter + `VariationControl` / `BuildModeRandomRotation` readers (job 141 table); silo assets/template omit them → defaults `Static` (0), `BuildModeStartVariation -1` (properties.xml lines 2598/2606). | used by rust/files? (fields not read for silo) | strings `VariationControl` `0x14568a008`, `BuildModeRandomRotation` `0x14568eb48` |
+
+### Shipped data examples (re-read 2026-12-29)
+
+- `assets.xml`: 77954 line 295711 (`ProductionModuleSilo`, `Module Silo Roman`), 77955 line 320262, 152268 line 1709238, 153816 line 1709355 (Dovecote, 1 look). The three silos' `<Object><Variations>` each list exactly `production_module_silo_01.cfg` and `production_module_silo_02.cfg` under `data/base/graphics/roman/buildings/production/pasture/modules/`; no `VariationControl`, `BuildModeStartVariation` or `BuildModeRandomRotation` tag in their `<Building>` block; `ProductionModuleSilo` template `<Building />` empty (`templates.xml` line 6215); `properties.xml` lines 2598 (`BuildModeStartVariation -1`) and 2606 (`VariationControl Static`).
+- `assets.xml` silo `FactoryInputs`: Product 2069 `Good Wheat` (`assets.xml` GUID 2069 line ~?; `<Name>Good Wheat</Name>`), Amount 1, StorageAmount 5, CycleTime 300, MaxTransporterRange 30 (same all three).
+- `production_module_silo_01.cfg` (16,425 B) / `_02.cfg` (24,306 B) in `graphics_roman.rda`: 0 `<Sequence>`; `<Conditions>` value 0 (4 and 6 occurrences); models `basket_02.cfg` + `production_module_silo_02_main`/`_wall`, material textures `production_module_silo_pottery_grain_*`; `.fc` 25,505 / 29,194 B with 5 dummies/groups of static farm workers, 0 sequences.
+- `AssetPool All Silos` 83609 lists 77954, 77955, 152268 (line 1386670); referenced as `<Wonder>83609</Wonder>` by Patron Epona (line 1264631) — not a look rule.
+
+### Old-doc corrections (placed at the old lines)
+
+- `ANNO117-OBJECT-CONDITION-BITS.md` Job 141 formula lines 1623-1632, line 1585: **WRONG/incomplete, 2026-12-29 (Job 160):** the random path is **`Variation = (RNG15() + old) %u N`**, where `old = i[CBuildModeObject+0x8C]` before the store (`0x14f907d2a add eax,[rdi+8Ch]`; `0x14f907d32 div eax,esi`; `0x14f907d36` store), not `RNG15() %u N` alone. On a fresh build-mode object `old = 0` (ctor `0x1434fb090` zeroes qword `+0x88` at `0x1434fb0f4`), so the first draw equals `RNG15() % N`; after a placement/re-init the previous index is added mod N. The rest of Job 141 (ByPlayer tile hash, gates, preview/commit) stands confirmed 2026-12-29.
+- `ANNO117-OBJECT-CONDITION-BITS.md` "The looks of all modules" lines 1751 and 1758-1760: **answered 2026-12-29 (Job 160):** the 3 silos get look index 0 or 1 by **chance** from `0x14f907c80` (`RNG15() + old) % 2`, N = 2; they are `VariationControl Static` (0), so the tile hash `0x1435088c0` returns early; no dependence on tile, farm, stored good or fill; first look in the viewer should become a 50/50 choice at placement.
+
+### UNKNOWN / not checked
+
+- TLS LCG seed/source (`0x144f5dc60` +0x28, init `0x155d59760`) remains UNKNOWN (job 141); only the draw formula and the uniform 0/1 distribution over the LCG period are proven. Exact retail outcome of one placement therefore not predictable from data.
+- `0x1431509f0` guard at `0x143501adb` (whether the next ghost's Variation re-roll is skipped in some placement mode) not read; its effect is only on the next piece in the same build session, not on the already-placed silo (which got the entry draw).
+- Whether the game reuses one `CBuildModeObject` across different building-mode entries (so `old` at build-mode entry could carry a previous asset's index) was not traced; formula handles both (`old=0` fresh, `(old+RNG)%N` reused), and both keep the look chance-only.
+- `CSiloConsumptionData`/`SiloConsumption` UI code not traced; no Variation write found in its readers from the string xrefs.
+- No game frame or live run observed; proof is installed exe code + shipped 117 data.
