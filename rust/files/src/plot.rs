@@ -31,7 +31,7 @@ use std::collections::{HashMap, HashSet};
 use std::f32::consts::FRAC_PI_4;
 use std::f64::consts::FRAC_1_SQRT_2;
 
-use crate::footprints::{Ground, Rules};
+use crate::footprints::{Ground, Rule, Rules};
 use crate::game::{Game, Which};
 use crate::layouts::Placed;
 use crate::modules::Owner;
@@ -98,9 +98,9 @@ fn touches(one: Lies, other: Lies) -> bool {
         || a0 + b0 == z1_2 && is_in(a0 - b0, x0_2, x1_2)
 }
 
-/// What is known of a building or a module, by its look.
+/// What is known of a building or a module, by its look. Its places are those of the map.
 #[derive(Clone, Debug)]
-struct Piece {
+pub struct Piece {
     /// Which limit counts it.
     kind: String,
     ground: Option<Ground>,
@@ -165,8 +165,83 @@ fn is_rectangle(ground: &Ground) -> bool {
 }
 
 impl Piece {
+    fn new(kind: &str, ground: Option<Ground>, rule: Option<&Rule>) -> Self {
+        Self {
+            kind: kind.into(),
+            ground,
+            blocks: rule.is_none_or(|own| own.blocks),
+            grids: rule.and_then(|own| own.grids),
+        }
+    }
+
+    /// The building *guid* with its look *cfg*. Reads the .ifo: slow, to be made once.
+    pub fn read(cfg: &str, guid: i64, rules: &Rules, game: &Game) -> Self {
+        Self::new("", Ground::read(cfg, game), rules.of(guid))
+    }
+
+    pub fn has_ground(&self) -> bool {
+        self.ground.is_some()
+    }
+
+    /// Whether nothing else may stand where it does.
+    pub fn blocks(&self) -> bool {
+        self.blocks
+    }
+
+    /// Whether the game lets it stand straight, and an eighth of a turn from that.
+    pub fn may_stand(&self) -> [bool; 2] {
+        let grids = self.ground.as_ref().map(|_| self.grids);
+        grids.map_or([false; 2], |own| own.map_or([true, false], |[a, b, c]| [a, b || c]))
+    }
+
+    /// Where it goes that is held at *place*: the nearest where it lies on the tiles, or for odd
+    /// *eighths* on the nearer of the two slanted grids. None: it names no ground, or the game does
+    /// not turn it so.
+    pub fn snaps(&self, by: &Placement, place: [f64; 2], eighths: i32) -> Option<[f64; 2]> {
+        let ground = self.ground.as_ref()?;
+        let eighths = eighths.rem_euclid(8);
+        if eighths % 2 != 0 {
+            return by.snapped(ground, place, eighths);
+        }
+        let is_on_line = ground.turned(eighths / 2).is_on_line;
+        let to = |axis: usize| {
+            if is_on_line[axis] { place[axis].round() } else { place[axis].floor() + 0.5 }
+        };
+        Some([to(0), to(1)])
+    }
+
+    /// Its border as it lies there. Empty: it names none.
+    pub fn border(&self, place: [f64; 2], eighths: i32) -> Vec<Vec<[f64; 2]>> {
+        let ground = self.ground.as_ref().map(|own| own.turned(eighths.rem_euclid(8) / 2));
+        let all = ground.map(|own| own.outlines).unwrap_or_default().into_iter();
+        all.map(|own| own.into_iter().map(|at| turned(at, place, eighths)).collect()).collect()
+    }
+
+    /// What it takes as it lies there: its tiles, or the steps of the slanted grid, each by its
+    /// four corners. Empty: it names no ground, or may not be turned so.
+    pub fn tiles(&self, by: &Placement, place: [f64; 2], eighths: i32) -> Vec<[[f64; 2]; 4]> {
+        let (from, to, is_slanted) = match self.lies(by, place, eighths.rem_euclid(8)) {
+            Some(Lies::Straight(from, to)) => (from, to, false),
+            Some(Lies::Slanted(from, to)) => (from, to, true),
+            None => return Vec::new(),
+        };
+        let corner = |a: i64, b: i64| {
+            let (a, b) = (a as f64, b as f64);
+            if is_slanted { [(a - b) / 2.0, (a + b) / 2.0] } else { [a, b] }
+        };
+        let square =
+            |a, b| [corner(a, b), corner(a + 1, b), corner(a + 1, b + 1), corner(a, b + 1)];
+        let rows = from[1]..to[1];
+        rows.flat_map(|b| (from[0]..to[0]).map(move |a| square(a, b))).collect()
+    }
+
     /// What it takes, put down at that *place* of the map. Err: why that is not known.
-    fn takes(&self, by: &Placement, place: [f64; 2], eighths: i32) -> Result<Vec<Quarter>, Why> {
+    pub fn takes(
+        &self,
+        by: &Placement,
+        place: [f64; 2],
+        eighths: i32,
+    ) -> Result<Vec<Quarter>, Why> {
         let ground = self.ground.as_ref().ok_or(Why::NoGround)?;
         if eighths % 2 != 0 {
             let own = by.slanted(ground, place, eighths).ok_or(Why::NotOnThisGrid)?;
@@ -193,7 +268,8 @@ impl Piece {
         Some(Lies::Straight(from, [each(0).max()? + 1, each(1).max()? + 1]))
     }
 
-    fn may_be(&self, by: &Placement, place: [f64; 2], eighths: i32) -> bool {
+    /// Whether it may be turned so there.
+    pub fn may_be(&self, by: &Placement, place: [f64; 2], eighths: i32) -> bool {
         match (self.grids, eighths % 2 == 0) {
             (None, is_straight) => is_straight,
             (Some([straight, ..]), true) => straight,
@@ -216,13 +292,7 @@ impl Plot {
         placement: &Placement,
     ) -> Result<Self, String> {
         let piece = |guid: i64, kind: &str, ground: Option<Ground>| {
-            let rule = rules.of(guid);
-            Piece {
-                kind: kind.into(),
-                ground,
-                blocks: rule.is_none_or(|own| own.blocks),
-                grids: rule.and_then(|own| own.grids),
-            }
+            Piece::new(kind, ground, rules.of(guid))
         };
         let ground = Ground::read(cfg, game).ok_or("NOT FOUND: the ground of the building")?;
         let stands = ground.is_on_line.map(|own| if own { 0.0 } else { 0.5 });
@@ -268,16 +338,7 @@ impl Plot {
     /// for odd *eighths* on the nearer of the two slanted grids. None: it names no ground, or the
     /// game does not turn it so.
     pub fn snaps(&self, piece: (i64, usize), place: [f64; 2], eighths: i32) -> Option<[f64; 2]> {
-        let ground = self.piece(piece)?.ground.as_ref()?;
-        let (at, eighths) = (self.on_map(place), eighths.rem_euclid(8));
-        let to = if eighths % 2 != 0 {
-            self.placement.snapped(ground, at, eighths)?
-        } else {
-            let is_on_line = ground.turned(eighths / 2).is_on_line;
-            [0, 1].map(
-                |axis| if is_on_line[axis] { at[axis].round() } else { at[axis].floor() + 0.5 },
-            )
-        };
+        let to = self.piece(piece)?.snaps(&self.placement, self.on_map(place), eighths)?;
         Some([0, 1].map(|axis| to[axis] - self.stands[axis]))
     }
 
@@ -433,41 +494,21 @@ impl Plot {
 
     /// Whether the game lets it stand straight, and an eighth of a turn from that.
     pub fn may_stand(&self, piece: (i64, usize)) -> [bool; 2] {
-        let grids = self.piece(piece).filter(|own| own.ground.is_some()).map(|own| own.grids);
-        grids.map_or([false; 2], |own| own.map_or([true, false], |[a, b, c]| [a, b || c]))
+        self.piece(piece).map_or([false; 2], Piece::may_stand)
     }
 
     /// The border of a piece as it lies there, seen from the building. Empty: it names none.
     pub fn border(&self, piece: (i64, usize), place: [f64; 2], eighths: i32) -> Vec<Vec<[f64; 2]>> {
-        let ground = self.ground(piece, eighths).map(|own| own.outlines);
-        let all = ground.unwrap_or_default().into_iter();
-        all.map(|own| own.into_iter().map(|at| turned(at, place, eighths)).collect()).collect()
+        self.piece(piece).map(|own| own.border(place, eighths)).unwrap_or_default()
     }
 
     /// What a piece takes as it lies there, seen from the building: its tiles, or the steps of the
     /// slanted grid, each by its four corners. Empty: it names no ground, or may not be turned so.
     pub fn tiles(&self, piece: (i64, usize), place: [f64; 2], eighths: i32) -> Vec<[[f64; 2]; 4]> {
-        let (at, eighths) = (self.on_map(place), eighths.rem_euclid(8));
-        let lies = self.piece(piece).and_then(|own| own.lies(&self.placement, at, eighths));
-        let (from, to, is_slanted) = match lies {
-            Some(Lies::Straight(from, to)) => (from, to, false),
-            Some(Lies::Slanted(from, to)) => (from, to, true),
-            None => return Vec::new(),
-        };
-        let corner = |a: i64, b: i64| {
-            let (a, b) = (a as f64, b as f64);
-            let [x, z] = if is_slanted { [(a - b) / 2.0, (a + b) / 2.0] } else { [a, b] };
-            [x - self.stands[0], z - self.stands[1]]
-        };
-        let square =
-            |a, b| [corner(a, b), corner(a + 1, b), corner(a + 1, b + 1), corner(a, b + 1)];
-        let rows = from[1]..to[1];
-        rows.flat_map(|b| (from[0]..to[0]).map(move |a| square(a, b))).collect()
-    }
-
-    /// Turned by the quarters in *eighths*.
-    fn ground(&self, piece: (i64, usize), eighths: i32) -> Option<Ground> {
-        Some(self.piece(piece)?.ground.as_ref()?.turned(eighths.rem_euclid(8) / 2))
+        let own = self.piece(piece);
+        let own = own.map(|own| own.tiles(&self.placement, self.on_map(place), eighths));
+        let seen = |own: [f64; 2]| [own[0] - self.stands[0], own[1] - self.stands[1]];
+        own.unwrap_or_default().into_iter().map(|own| own.map(seen)).collect()
     }
 
     pub fn has_slanted_grid(&self) -> bool {

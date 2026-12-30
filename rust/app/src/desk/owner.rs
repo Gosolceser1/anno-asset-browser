@@ -40,8 +40,8 @@ fn archives(game: &Path) -> Option<String> {
 impl Owners {
     /// Those of the *game* that an earlier start has kept, else read now and kept.
     pub fn kept(game: &Game) -> Self {
-        // What is kept is of the whole game: not of one with a damaged archive.
-        if !game.unread().is_empty() {
+        // What is kept is of the whole game: not of one with a damaged archive or with a mod.
+        if !game.unread().is_empty() || !game.mods().is_empty() {
             return Self::read(game);
         }
         let name = match game.which {

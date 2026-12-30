@@ -7,6 +7,7 @@
 //!     light <number> <0 to 1 or twice>   a click on that slider of the Light settings, or two
 //!     panel tells | press <box or button> | write <number> <text>    in the Light settings
 //!     click <across> <down> [twice, right or over]   in the 3D picture, from 0 to 1 of its size
+//!     card <text>                   a click on that line of the card in the exploded view
 //!     sweep <across> <down> <across> <down>   there too, with Shift and the left button down
 //!     arrange [press <text> | <row> <x or z> <metres>]   in Arrange scene; tells its rows
 //!     choose <line>                 a line of the menu that was told last
@@ -523,6 +524,8 @@ impl State {
                 Some(all) => all.iter().for_each(|own| tells(&format!("  {own}"))),
                 None => fails("Arrange scene is not open, or has no such thing"),
             },
+            "card" if self.card.presses(|own| is_called(own, rest)) => {}
+            "card" => fails("the card has no such line that can be pressed"),
             // A click in the 3D picture, by shares of its width and height.
             "click" => {
                 let mut own = rest.split(' ');

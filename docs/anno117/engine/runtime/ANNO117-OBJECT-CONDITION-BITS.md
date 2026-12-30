@@ -987,27 +987,36 @@ marked it. *job N* alone = an answer that nobody read again: a lead. Nothing her
 11 Disembark, 12 Embark, 13 Escort, **14 MoveBuilding**, **15 Downgrade**, **16 Upgrade**, 17 SetRallyPoint, 18 UseItem, 19 Walk, 20 MoveFormation,
 21 CannotEmbark, 22 CannotAttack, 23 Note, 24 MultiEmbark.
 
+**Which places are tried (row 6; read by `window` in today's exe, 2026-12-29).** `0x143529f00`: first the place under the mouse itself, on the tiles
+(`0x14352a33c`), then those around it (`0x14352a677` to `0x14352ace2`). `R` = `SnapRadius` of `Building` (`+0x44`, whole number, default 2, 10 for
+harbour warehouses; `0x143530240` puts it into `+0x44` of the question), `r = 2 * int(R / 2)`, `p` = the place on the tiles. For dz and dx from -r to +r by
+half tiles, those with `dx^2 + dz^2 <= r^2`: on the straight grid only whole dx and dz, on a slanted one those whose sum is whole (the two flags at
+`0x14352a931` to `0x14352a94c`). `key = dx^2 + dz^2`; at the same key the one nearer to the mouse (`0x143577890`). The other seven turns are
+tried only right after the player turned it (`+0x20` not 0), each with a number added (`0x14352a728` to `0x14352a792`). The first that `0x14352af20`
+lets pass is taken. In a pulled row the radius is 0 (`0x143502fe2`). *Used for:* `desk/town.rs` (`Town::beside`, with `field_looks::Built::snap_radius`): a building that does not fit goes beside. *Found again:* the reader of
+`SnapRadius` (`0x142a78c40`), then who asks `+0x44`. *Not read:* the call with `+0x5d` and `+0x51` of the question, and `0x143529940`.
+
 **The list.**
 
 | No. | What the game does | Proven | What we have | Missing |
 |---|---|---|---|---|
 | 1 | The build menu: tiers, categories, chains | read from the files | `files/build_menu.rs`, `desk/build_menu.rs`, `desk/build_bar.rs` | a click opens the model; it does not take it in hand |
-| 2 | A click begins the mode of the asset `0x14314d520` | today | nothing | all |
-| 3 | The building in hand follows the mouse; `CBuildModeObject::PlaceObjects 0x143501570` | address; inside: job 124 | `plot.rs` does it for modules of one building | any building |
+| 2 | A click begins the mode of the asset `0x14314d520` | today | `desk/town.rs` and `desk/building.rs`: *Build on one ground* (W34, step 2) | - |
+| 3 | The building in hand follows the mouse; `CBuildModeObject::PlaceObjects 0x143501570` | address; inside: job 124 | `plot.rs` for modules, `town.rs` for any building | - |
 | 4 | Its look, by the answer of the tests | the blueprint that stands: job 111, checks; the preview's own look: **UNKNOWN** there | `app/planned.rs` + `render/planned.rs` (shows') draw the blueprint; `plot.rs` draws coloured frames, the colours are **ours** | the preview's look; no job yet |
-| 5 | The game's grid under it, straight or slanted | job 104 (the slanted grid) | `app/laid_grid.rs`, `files/build_grid.rs` (drawing's), used by `plot.rs` | the same call for any building |
+| 5 | The game's grid under it, straight or slanted | job 104 (the slanted grid) | `app/laid_grid.rs`, `files/build_grid.rs` (drawing's), used by `plot.rs` and `town.rs` | - |
 | 6 | Where it snaps to: tiles, and the middle or crossing of the slanted grid | job 104; read again for `files/placement.rs`, 2026-12-28 | `files/placement.rs`, `files/plot.rs` | slots |
 | 7 | Turning: slot 20, by eighths (45 degrees), and past those that `AllowXZ`, `AllowAQ00`, `AllowAQ10` forbid (`0x1434fd070`) | the forbidden ones: `files/placement.rs`; slot 20 itself: **not readable** (below) **[Job 171, WRONG/incomplete 2026-12-29: rotation by octants is slot 28 0x1434fd4d0 -> 0x1435174d0 -> slot 29 0x143515ab0 setting b[tool+0x28], driven by wheel slot 5 0x1434fbdb0, middle button slot 21 0x143509800 and Scripts:ChangeDirection wrapper 0x144319010; slot 20 0x1434fd460 is only a thunk to scrambled 0x14f905140; see "Job 171".]** | R in `plot.rs` | the turn both ways |
-| 8 | Next look: slot 22 `0x1434fd710` (formula) | **today** | `plot.rs` has the looks of a module | single buildings |
-| 9 | Which look and turn it begins with: `BuildModeStartVariation` `0x14f907c80`, `BuildModeRandomRotation` `0x1435088c0` | job 141, checks | `files/field_looks.rs` for modules | single buildings |
+| 8 | Next look: slot 22 `0x1434fd710` (formula) | **today** | `plot.rs`: each piece begins with one of its looks; V only where the game has a list (Anno 1800); `town.rs`: V for single buildings | - |
+| 9 | Which look and turn it begins with: `BuildModeStartVariation` `0x14f907c80`, `BuildModeRandomRotation` `0x1435088c0` | job 141, checks | `files/field_looks.rs` for modules, `town.rs` for single buildings | - |
 | 10 | **[Job 202, stale 2026-12-30: Job 167 is in this doc at 2778ff; arch/height is not in that list and is now in "Job 202".]** May it stand here: `0x143500c90`, `0x143502da0`, `0x143505080`, the fit `0x143529f00`, the ground `0x1435010f0`; the answer is a mask (`+0xF4`) whose bits the scripts name | modules: job 124, 134, checks; buildings: **open, job 167** | `files/plot.rs`: taken, too far, loose, full | ground, slope (`IsTerrainTooSteep`), water supply, coast, slot |
 | 11 | Refused only when one clicks: `BuildGameObject 0x143150c30` (no slot, place blocked, only one allowed, radius over another, too dear) | texts today; order: job 167 | nothing | all |
-| 12 | "Something stands there" | the quarters of a tile: read for `files/plot.rs`, 2026-12-29 | `plot.rs`; that two buildings refuse each other is **INFERRED** | job 167 |
-| 13 | A row or an area pulled: `DefaultBuildModeDragTypes` in asset 24782 (Default DragOnly, Streets and Fields Hybrid) | the setting: today; spacing: **open, job 171** **[Job 171, answered 2026-12-29: spacing 0x14f9314a0 footprint-basis projections, L=i[tool+0xd4], cap=max(L*30,100), copies=(n0+1)*(n1+1); see "Job 171".]** | Shift+drag in `plot.rs`: that it lays edge to edge is **ours** | rows of buildings |
+| 12 | "Something stands there" | the quarters of a tile: read for `files/plot.rs`, 2026-12-29 | `plot.rs`, `town.rs`; that two buildings refuse each other: **PROVEN 2026-12-29** by `window`: the test of a place `0x14352af20` asks `0x14352ba40` (at `0x14352b591`), which goes through all objects of the area, passes over those whose `BlocksBuilding` is 0 (`0x14352bbd8` `80 78 2B 00`; the default is 1), and refuses when `0x1436fbb80` finds a tile that lies in both grounds: first the two rectangles, then each tile of the one in hand (`0x14226e6c0`) against the ground of the other (`0x143772830`). *Used for:* `Town::refuses`. *Found again:* the reader of the tag `0x142a752b0`, then who asks `+0x2b` | two gates (`HasBuildableTilesBelowArch`, one asset) are compared by their whole rectangles (`0x14352bd7b`): not done |
+| 13 | A row or an area pulled: `DefaultBuildModeDragTypes` in asset 24782 (Default DragOnly, Streets and Fields Hybrid) | the setting: today; spacing: **open, job 171** **[Job 171, answered 2026-12-29: spacing 0x14f9314a0 footprint-basis projections, L=i[tool+0xd4], cap=max(L*30,100), copies=(n0+1)*(n1+1); see "Job 171".]** **[read again by `window`, 2026-12-29: `0x14f9314a0`; who writes L (`+0xd4`) was not read]** | `desk/town.rs` (`steps`, `pulls`): a row edge to edge, each with the look and turn of its tile; that it is one row only (L = 1) is **ours** | areas |
 | 14 | Streets: mode 2, straight and slantwise | **open, job 169** | nothing | all |
 | 15 | Aqueducts, walls, canals, hedges, sewers: modes 3, 4, 5, 7, 8 | the objects: today | nothing | all; no job yet |
 | 16 | Trees with a brush: mode 1 | the object: today | nothing | all; no job yet |
-| 17 | Drawn fields: mode 6, taken by `CBuildModePolygon::AcceptPolygon 0x14350d070` | job 142, checks (its pieces) | `app/fields.rs` shows the shipped ones | drawing one's own |
+| 17 | Drawn fields: mode 6, taken by `CBuildModePolygon::AcceptPolygon 0x14350d070` | its pieces: job 142, checks; how one is drawn: `window`, 2026-12-29, below the table | `app/fields.rs` lays the pieces, `desk/field.rs` draws one | the slanted one, filling a gap by a click, the ground |
 | 18 | Modules: number and radius | job 104, 138, checks | `plot.rs`, `files/modules.rs`, `files/plot.rs` | the limit of 0: waits for the user's word |
 | 19 | The reach shown round it, and which buildings light up | the setting `MaxHarbourAreaRenderCount`: today; **no job for Anno 117** (170 is Anno 1800 only) | `files/work_area.rs` for a building that is shown | all else |
 | 20 | Copy: tool 7, `CPipetteInfo::PlaceObjectsFinal` in `0x14351e8a0` | names today; rule: **open, job 171** **[Job 171, confirmed 2026-12-29: 0x14350be10 -> 0x143501570(...,1) -> 0x14351e8a0 CPipetteInfo final; starts target mode 14 on success (0x14350bf4b) or stops (0x142d1e0c0); see "Job 171".]** | *Add to scene* of the same file | all |
@@ -1025,7 +1034,32 @@ marked it. *job N* alone = an answer that nobody read again: a lead. Nothing her
 **Formula read today.** *Next look* (`0x1434fd710`, slot 22 of the vtable of mode 0; arg2 = direction, 0 does nothing). Only when the number at `+0x190`
 of the building's settings is 1 (`0x1434fd749`; `VariationControl` = ByPlayer after the note of job 138, not read again). `n` = number of looks
 (`0x1437948d0`), `look` = `+0x8c`: `look' = (look + (1 if arg2 is 1, else -1) + n) mod n` (`0x1434fd777`..`792`). There is no step over to another
-building here, as Anno 1800 has it. **[Job 171, confirmed 2026-12-29: re-read 0x1434fd710 bytes `66 83 b8 90 01 00 00 01` at 0x1434fd749, `div` at 0x1434fd790, store +0x8c at 0x1434fd792; see "Job 171".]** *Will be used for* the key V of the build mode in the viewer (W34, step 2; not used yet). *Found again:* from the vtable of mode 0, slot 22.
+building here, as Anno 1800 has it. **[Job 171, confirmed 2026-12-29: re-read 0x1434fd710 bytes `66 83 b8 90 01 00 00 01` at 0x1434fd749, `div` at 0x1434fd790, store +0x8c at 0x1434fd792; see "Job 171".]** *Will be used for* the key V of the build mode in the viewer (W34, step 2; not used yet: `plot.rs` lets nobody pick a look in Anno 117). *Found again:* from the vtable of mode 0, slot 22.
+
+**A field that the player draws (row 17), read 2026-12-29 by `window`.** What our program uses it for: `rust/app/src/desk/field.rs`,
+*Lay out its modules* in Anno 117: one sees while pulling exactly what of the rectangle becomes a field. Found again: from the text
+`rdgs::CBuildModePolygon::AcceptPolygon`. A tile has four parts: +X, +Z, -X, -Z (0 to 3); a grid holds one bit for each.
+
+1. **The rectangle** (`0x142fcad60`, called while the mouse moves; it gives the tool the tiles between the place where one pressed, `a`, and the mouse,
+   `b`). On each axis: `least = floor(min(a, b))`, `behind = ceil(max(a, b))`. When `behind - least > S` on one of the axes, each axis is counted from the
+   first tile instead: `first = trunc(a)`, `many = min(S, behind - least)`, and it takes `first .. first + many` for `b >= a`, else
+   `first + 1 - many .. first + 1` (`0x142fcaeb9` to `0x142fcaf54`). `S` = `BuildModeFeature/MultiMove/MaxRectSize` of asset 142880, today 80 tiles
+   (stored at `+0x28` by `0x142a845c1`, read at `0x142fcadbe`). For the slanted grid (`0x142fcb007`) the same with x + z and x - z; **not used**.
+2. **Part by part** (`0x14350e960`, for each part `0x14350ff80`): a part on which another field lies (`0x143078700`) or on which building is not allowed
+   (`0x14352ecd0`) is taken out (`0x142c9c210`); the rest stays. A drag is clipped, never refused as a whole.
+3. **What hangs on the building** (`0x142c78570`, called by `0x142c77930`): from the building it goes over the borders of the parts, through this field and
+   the other fields of the same building. A part has three borders: with the two parts beside it in its tile and with one of the next tile. What is not
+   reached is dropped. A corner is no border.
+4. **The limit** (`0x142c77e30`; how many parts are left comes from `0x143603c60`). It does something only while the field has more than `left + 3` parts
+   (`left + 1` on the slanted grid: `0x142c77ebe` to `0x142c77ed4`), and stops at that number. With `middle = (least + behind) / 2` (whole numbers, of the
+   rectangle around what step 2 left) and `d = middle - a`: the lines lie across the axis with the greater `|d|` (z where both are equal). They go from the
+   far side to `a`: from `behind - 1` down for `d > 0`, else from `least` up; in a line the tiles go the same way by the `d` of the other axis. Each step
+   takes a whole tile away (the four parts, `0x142c78400` to `0x142c784c5`).
+5. Step 3 once more, when step 4 took something away (`0x142c779a8`).
+
+**Not used, and not built:** the slanted rectangle; the ground (water, slope, fertile soil: `0x14352e250`), for the scene of the viewer has none; the click
+without pulling, which fills a gap up to `AutoFillMaxArea` by itself (`0x143530e60`, read only in part); what a click on a field that is there does to it.
+Right-click takes away the whole field that was drawn in one go: **ours**.
 
 **UNKNOWN, not followed:** slot 20 of mode 0 (`0x1434fd460`, goes on to `0x14f905140`) and slot 0 (`0x14f903290`): the code there is scrambled and `short`
 does not follow it, so the turn is known only from what it leaves (job 156, `0x1434fd070`). Slots 10, 11, 13, 17, 19 (`0x1434fd330` takes over a standing
