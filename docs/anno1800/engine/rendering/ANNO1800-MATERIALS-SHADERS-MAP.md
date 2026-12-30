@@ -23,6 +23,7 @@
 - [Burnt holes in damaged models: mask, hit places and voxel picture (job 53, 2026-12-27, installed exe + shipped shader)](#burnt-holes-in-damaged-models-mask-hit-places-and-voxel-picture-job-53-2026-12-27-installed-exe--shipped-shader)
 - [Job 112 (Anno 1800, 2026-12-28, installed exe raw `short`/`code`/`bytes`/`about` + shipped `misc.fx`): the build grid pass (BuildGrid/BuildGridInactive) and GridHighlight — PROVEN unless marked](#job-112-anno-1800-2026-12-28-installed-exe-raw-shortcodebytesabout--shipped-miscfx-the-build-grid-pass-buildgridbuildgridinactive-and-gridhighlight--proven-unless-marked)
 - [Job 116 (Anno 1800, 2026-12-29, installed exe raw `short`/`code`/`bytes`/`about` + shipped `misc.fx`/`properties.xml`/`assets.xml`): when the build grid is sent, and how tiles and GridHighlight are coloured — PROVEN unless marked](#job-116-anno-1800-2026-12-29-installed-exe-raw-shortcodebytesabout--shipped-miscfxpropertiesxmlassetsxml-when-the-build-grid-is-sent-and-how-tiles-and-gridhighlight-are-coloured--proven-unless-marked)
+- [Job 187](#job-187)
 <!-- contents: end -->
 
 **Which viewer.** Names like `Dx12Viewer`, `RO-...` and files ending in `.cs` belong to the old viewer (IslandEditor), which is not in this project.
