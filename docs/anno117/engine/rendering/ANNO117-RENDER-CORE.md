@@ -2678,6 +2678,10 @@ All addresses below are `< 0x1478ed000`; protected items are marked UNKNOWN and 
 
 ## Job 187
 
+> **Read again by `checks`, 2026-12-29, in the shader sources out of the installed Anno 117: right.**
+> confirmed 2026-12-29: the metal map's red is the metal and its alpha the ambient occlusion (`functions_pbr.fxh:208`, `:211`); of the normal map red and green are the normal, blue the glow, alpha the gloss (`model_common.fxh:810` to `:818`); the limit by the shape with the power 0.5, where Anno 1800 has 0.333 (`functions.fxh:1162`); the 0.6 of the simple shader (`model_common.fxh:944`); that the list in `model_pbr.fx:41` to `:61` does not name the switch; and that the gloss is multiplied by `cGlossinessFactor` only where `ENABLE_GLOSS_FACTOR_MATERIAL_PARAMETERS` is set (`model_base.fxh:52` to `:55`, `model_common.fxh:931`).
+> NOT read again: which effects set that switch, ray tracing, skin, glass, cloth and water.
+
 **Anno 117, shipped shader/material source only (PROVEN; no exe address/byte cited).** Sources extracted fresh from `maindata` (`273` `.fx`/`.fxh`/`.fxm`, 2026-12-29; parent re-extracted and re-read key lines). Paths below are under `data/shaders/`.
 
 ### Metal texture `cModelMetallicTex` (`PhysicallyBasedSubstance`)

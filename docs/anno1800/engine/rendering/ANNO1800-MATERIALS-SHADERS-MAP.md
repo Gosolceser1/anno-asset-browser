@@ -1963,6 +1963,11 @@ when the byte +8 is not 0) or the overlay of the selected one (0x14087203e to 0x
 
 ## Job 187
 
+> **Read again by `checks`, 2026-12-29, in the shader sources out of the installed Anno 1800: right.**
+> confirmed 2026-12-29: the metal map's red is the metal and its alpha the ambient occlusion, green and blue are read by nobody (`functions_pbr.fxh:96`, `:99`); of the normal map red and green are the normal, blue the glow, alpha the gloss (`model_common.fxh:428` to `:438`); the limit by the shape with the power 0.333 (`functions.fxh:773`) and the 0.6 of the simple shader (`model_common.fxh:543`); and that `model_pbr.fx:8` and `prop_simple_pbr.fx:23` switch `cGlossinessFactor` off.
+> What follows for a modder: on a building with the usual shader a higher `cGlossinessFactor` changes nothing, only the alpha of the normal map does.
+> NOT read again: glass, cloth, water, decals, the direction of green, and the snow.
+
 **Anno 1800, shipped shader source only (PROVEN; no exe address/byte cited).** Sources extracted fresh from `maindata` (`156` `.fx`/`.fxh`, 2026-12-29; parent re-extracted and re-read key lines). Paths below are under `data/shaders/`.
 
 ### Metal texture `cModelMetallicTex` (`mPhysicallyBasedSubstance`)
