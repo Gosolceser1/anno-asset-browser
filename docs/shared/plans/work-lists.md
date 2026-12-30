@@ -72,10 +72,10 @@ others' files". The Python program `app/` is nobody's: it is not changed any mor
 - [ ] D14 (2026-12-29): your rows of `docs/shared/engine/hand-written-values.md`.
 - [ ] Assemble shows draw the model up to 22 times a picture ("Lifted off": 4), which doubles the sun shadow's time (shows' count, checks' measurement on heavy_06): mend in `renderer.rs` without a change of looks.
 - [x] D13 (drawn fields of Anno 117, fences and walls, 21 farms and pastures), shaders built ahead mended, Assemble shows draw only what shows. **Merged 2a0ccdc, 2026-12-29.**
-- [>] D16 (2026-12-29; user: "lumberjack hut and other assets doesnt have real gameplay feedbacks"): trees fall and grow in both games (jobs 100, 121, 135 with checks' marks); with D15 and the slantwise rows of Anno 117 (692b8f1). Committed 70b3e66, 3d98f9d; not handed in.
-- [ ] D18 (2026-12-29; user: "can we get some kind of a real game terrain for the lumberjack"; "terrain only for the radius ... same style like the building"): the game's ground of the region inside a building's work radius, edged like a building's own ground plate. The list first (ANNO1800-TERRAIN-MAP.md, the 117 islands doc), then a flat patch read from a shipped island; a cut of a real island is a later job.
+- [x] D16 (2026-12-29; user: "lumberjack hut and other assets doesnt have real gameplay feedbacks"): trees fall and grow in both games (jobs 100, 121, 135 with checks' marks); with D15 and the slantwise rows of Anno 117 (692b8f1). **Merged f95de47, 2026-12-29 (db2eeb5).**
+- [>] D18 (2026-12-29; user: "can we get some kind of a real game terrain for the lumberjack"; "terrain only for the radius ... same style like the building"): the game's ground of the region inside a building's work radius, edged like a building's own ground plate. The list first (ANNO1800-TERRAIN-MAP.md, the 117 islands doc), then a flat patch read from a shipped island; a cut of a real island is a later job.
 - [ ] D17 (2026-12-29): diagnostic views for the style check (texel density, brightness outside the game's band, at night beside a game building); numbers from files' F53.
-- [ ] The first hologram's stutter.
+- [x] The first hologram's stutter: gone with 2a0ccdc, no code needed (54642b6).
 
 
 ## shows
@@ -415,19 +415,19 @@ open that our program needs, by owner; the place in brackets has the facts. The 
 - [ ] The Annoversary Rocket's firework stands far above its platform; the lighthouse's glow has hard edges.
 - [ ] The first opening with a driver that has none of our shaders: 0.3 to 5.0 s (Anno 117's sheep farm 4.2 s for 56 programs).
 - [ ] The Hippodrome: 21 ms a picture against 6.25 (D5, corners in the sun's shadow).
-- [ ] Particles that draw waves and foam into water (126 emitters skipped); lights on people; a person's one-shot effect ends too early (30 in Anno 1800).
+- [ ] Particles that draw waves and foam into water (126 emitters skipped); lights on people; a person's one-shot effect ends too early (30 in Anno 1800). **[Job 191, answered 2026-12-29 for 1800: one-shot effect end order = track EndTime OFF refcount (particles in air finish) -> sequence stop at S.end/takeover (not D clamp) -> non-looped .rdp emitter life trunc(FC*FrameTime*TimeScale*(1/speed)) (`0x141cb59be`); own effects start at node ctor clock not package clock (viewer bug); EffectRestartOffset does not exist in 1800; see animation-and-feedback.md "Job 191".]**
 - [ ] Anno 117: SMAA, the second colour table, the texture shift of DLSS (`cUpscaleMipBias`).
 - [ ] `heavy_04` orange at night in 3 of 12 runs: cause UNKNOWN. Two gun textures told NOT DRAWN.
 - [ ] Never run on an AMD or Intel card, and never for an hour.
 
 **Sound** (`sound.md`, Open issues)
 - [?] Anno 117: what an event sets before it plays (actions 0x1901): a small and a large building sound like a medium one. The code lies where the user has not said that it may be read.
-- [ ] Both games: voice limits (33 pairs in Anno 1800), echo sends, more than two loudspeakers, the actions that play nothing.
+- [ ] Both games: voice limits (33 pairs in Anno 1800), echo sends, more than two loudspeakers, the actions that play nothing. **[Job 194, 2026-12-29: voice limits decoded for 1800 (AdvSettings maxinst, per-key/global chain, priority formula `0x1449ff220`/`0x1449fa8d0`, victim 0x1449f97d0 lowest priority/oldest by bKillNewest, global 512) and 117 below boundary (limit +0xc2, priority 0x145036440/0x1450341a0, call 0x15617dcc0 protected); pairs recount 28/19 in 1800, 4/4 in 117 under viewer endless rule (old 33 not reproduced); echo sends/other items still open; see animation-and-feedback.md "Job 194".]**
 - [ ] Nothing was compared by ear beside the running game.
 
 **Animation** (`animation-and-feedback.md`)
-- [ ] The giant dromedary of Anno 117 opens without its animal (its files say sequence 0).
-- [ ] Anno 1800's baked poses: one entry each 0.1 s, how the game blends between two.
+- [ ] The giant dromedary of Anno 117 opens without its animal (its files say sequence 0). **[Job 193, answered 2026-12-29 for 117: Mesh default is 0 (Legacy/LegacyDefault v1 -> 0, hidden); visible rest sequence is 100691457 (Neutral Idle 1) from GlobalConfig/SequenceEvents/CitylifeDefaultIdle via ResidentCamInteraction/AppearSequence Radius 18; see animation-and-feedback.md "Job 193".]**
+- [ ] Anno 1800's baked poses: one entry each 0.1 s, how the game blends between two. **[Job 192, WRONG 2026-12-29: table has N=ceil(T/0.1) intervals and N+1 entries at k*T/N (spacing <=0.1 s), blended by linear component-wise 4x4 matrix mix; see animation-and-feedback.md "Job 192".]**
 
 **Blender and export** (`blender-and-export.md`)
 - [ ] Bumps upside down in Blender (the green of the normal maps counts down; INFERRED, 24 of 26 maps): not looked at in a Blender picture.

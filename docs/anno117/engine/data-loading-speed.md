@@ -728,7 +728,7 @@ record is allocated from the manager vector at `+0x200` by `0x142664eb0` (record
     Then `0x142330342..0x142330389`: `reach = sqrt(metric * strength[cgf+0xB8] *
     [render+0x130] / [render+0x12C])` and stores it at `light+0x7C` (the change flag is set
     when it differs by > 0.1). Cfg `Range` (`+0xA4`) is only `light+0x80 = xmm11 * Range`
-    (`0x14232fade`) used for culling; upload record `+0x28` = `light+0x7C` is the shader's
+    (`0x14232fade`) used for culling; **[Job 190, address WRONG, 2026-12-29: store light+0x80 is `0x14232faef` (`C5 FA 11 83 80 00 00 00`), multiply `0x14232face`; 0x14232fade is not that store; reach formula 0x142330342..0389 confirmed; see "Job 190".]** upload record `+0x28` = `light+0x7C` is the shader's
     Range. This matches `rust/files/src/lamp_light_117.rs`.
   - **AnimateOffset / AnimateSpeed are only in `0x1423307A0`** (called from upload at
     `0x142585109`): copies the light's world position `[light+0x40..+0x48]` to the output; if

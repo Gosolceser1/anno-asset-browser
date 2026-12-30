@@ -18,6 +18,7 @@ const KNOWN: [&str; 43] = [
     "--from",
     "--glide",
     "--ground",
+    "--hand",
     "--light",
     "--limit",
     "--list-installs",

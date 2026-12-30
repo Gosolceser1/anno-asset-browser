@@ -203,10 +203,6 @@ pub fn settings(projection: &Matrix, view: &Matrix, light: &Light, linear: bool)
             ("u_sun_ao", one(game.sun_occlusion)),
             ("u_spec_occ", one(game.shine_occlusion)),
             ("u_ao_intensity", one(game.occlusion)),
-            ("u_exposure", one(game.exposure)),
-            ("u_tm_lows", Value::Floats(2, game.lows.to_vec())),
-            ("u_tm_max", one(game.brightest)),
-            ("u_tm_white", one(game.white)),
         ]);
     }
     found.into_iter().map(|(name, value)| (name.to_owned(), value)).collect()

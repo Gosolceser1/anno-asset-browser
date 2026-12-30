@@ -120,6 +120,8 @@ name) and gone through by name and value:
 
 Ours on purpose:
 
+- `rust/files/src/land.rs` `FLAT` 64, `PATIENCE` 12 and `rust/app/src/land.rs` `FINEST` 128, `WIDEST` 4096, `EDGE` 0.5, `STEPS` (the ground under a work area, 2026-12-29): how flat a piece of an
+  island has to be, how many islands are looked at, how finely it is painted and how it ends. No file says them; all numbers of the painting are read (`land_rules.rs`).
 - **rust/effects, all 657**: the looks of the shows and of the film camera. The crate does not know which game it is.
 - **rust/crowd, rust/cloth and the shows' files of rust/app** (gone through 2026-12-28 by `shows`, every constant and every number inside a formula):
   - `rust/crowd`: all of them are ours. What it does no game does: taking an object apart, its names and lines, the hologram, lamps that swing in a
@@ -360,9 +362,9 @@ Area: `rust/render`, its shaders, and light, sky, shadow and finish of `rust/app
 | Place | Numbers (beside 0 to 4 and 0.5) | Where the game has it |
 |---|---|---|
 | wind: `compute_wind`, `compute_field_wind`, `wind_rand`, `wind_ripple_move`, `plant_wind`, `wind117_*`, each in `scene.vert`, `scene_skinned.vert`, `depth.vert`, `depth_skinned.vert` | 280, a quarter of it each time | 1800 `functions.fxh:720-765`, `functions_prop.fxh`, `functions_environment.fxh`; 117 `functions_wind.fxh`, `functions_vegetation.fxh`, `functions.fxh:1148` |
-| `scene.frag`, `main`: water, glass, surface, night glow | 127 | `model_water.fx`, `model_glass.fx`, `model_common.fxh`, `functions_pbr_lighting.fxh` of each game |
-| tone curves `anno117_tonemap`, `anno1800_tonemap`, `exact_linear_to_gamma` in `scene.frag` and `finish.frag` | 26 | `tonemap.fxh`, `functions.fxh` |
-| best levels when the settings file names none: `occlusion.rs` `BEST` 3, `shadow_parts.rs` `BEST` 4 | 2 | how many levels a setting has: in the tables that `quality.rs` reads; NOT CHECKED whether the count can be taken from there |
+| `scene.frag`, `main`: water, glass, surface, night glow | 127 | `model_water.fx`, `model_glass.fx`, `model_common.fxh`, `functions_pbr_lighting.fxh` of each game. DONE for water and surface (`water_shader.rs`, `surface_shader.rs`); since 2026-12-29 also the shine of sun and lamps (`D_GGX`, `Vis_Schlick`, `Fresnel_Schlick_Spherical`, `Fresnel_Schlick_Roughness`, the least size of a lamp of Anno 117, hair): `SURFACE_ROUGH_LEAST` and those beside it |
+| tone curves `anno117_tonemap`, `anno1800_tonemap`, `exact_linear_to_gamma` in `scene.frag` and `finish.frag` | 26 | `tonemap.fxh`, `functions.fxh`. DONE 2026-12-29: gone from `scene.frag`. The program always writes light there and bends it in the last pass, whose curves are the shipped text itself (`curves.rs`); the typed ones never ran |
+| best levels when the settings file names none: `occlusion.rs` `BEST` 3, `shadow_parts.rs` `BEST` 4 | 2 | how many levels a setting has: in the tables that `quality.rs` reads; checked 2026-12-29: no value of a game. It is how many levels the reader beside it has instructions for (`LEVELS_1800` in `shadow_parts.rs` has one row a level), and a level of the player above it is cut down to it. How many there are says `Setting::largest`, read from the exe |
 
 The 280, 127 and 26 are counted by a script (function by function); AgX, holograms, burning and waves of the shows are ours and not in it. Most rows further below that say "GAME formula" are single numbers of such formulas and are not counted one by one here.
 

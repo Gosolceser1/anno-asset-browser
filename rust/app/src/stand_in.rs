@@ -82,6 +82,7 @@ pub fn model() -> Model {
         which: None,
         folder: None,
         plot: Vec::new(),
+        tour: None,
         area: Default::default(),
         reach: None,
         grid: None,

@@ -17,6 +17,7 @@ use crate::heard;
 use crate::opening::Opens;
 use crate::planned;
 use crate::show::{self, Show};
+use crate::chain_tour::NO_CARTS;
 use crate::ways_in::NO_ROOM;
 
 use super::Scene;
@@ -77,7 +78,17 @@ impl Scene {
             self.says = Some(NO_ROOM);
             return false;
         }
+        if shot.tours && self.tour.is_none() {
+            self.says = Some(NO_CARTS);
+            return false;
+        }
         self.film_alone(shot, now);
+        if let Some(ride) = self.tour.clone().filter(|_| shot.tours) {
+            // Then the carts are where they wait for each other.
+            self.lived = ride.begins();
+            self.film.tours(&self.camera.eye(), ride);
+            return true;
+        }
         if self.opening.is_home() {
             let subject = self.ways_in.subject;
             self.film.look_for_subject(move || subject);

@@ -11,6 +11,9 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 ## Not released yet
 
 ### Added
+- A building with a work area (woodcutter, hunter, resin ...) stands on the ground of its region: grass, earth and flowers of a real island of the game, only within its radius, under the building's own plate. Each region has its own: Old World, New World, Arctic, Enbesa; Latium, Albion and Egypt.
+- A farm shown with its modules has its workers: in Anno 1800 they go from field to field and work there, in Anno 117 they work here and there on the field, leave, and others come.
+- A show that waits for the camera shows at once that it has begun: the building trembles once, dust comes out of its walls, its lamps flicker, and picture and sound tremble with it.
 - Open a woodcutter with its work area, and the wood is at work. Anno 1800: about every half minute a tree falls over, lies there for some seconds and is cleared away; a new one grows in its place over minutes. Anno 117: a felled tree tilts, slowly at first, and fades beside its stump; six minutes later a small tree stands there and grows evenly over half an hour.
 - Pens, pastures and fields of a farm have different looks, by each game's own rule: 55 of 240 modules of Anno 1800 and the 12 pastures of Anno 117 ship several.
 - Anno 1800: Hacienda pathways and Docklands piers join by themselves into corners and crossings.
@@ -35,6 +38,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - The Animation box shows a sequence's true length.
 
 ### Changed
+- The shine of the sun, of lamps and of hair takes its numbers from the shaders the open game ships; nothing looks different, and after an update of a game the light follows its files.
+- A woodcutter opens seen from another side than before; in Anno 117 that is the shaded side, so its trees look darker at first.
 - Where the game ships no layout, the grey line "Fields and modules" names the way that works: "Lay out its modules".
 
 ### Faster
@@ -42,6 +47,8 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 - Assemble shows take about 1 ms less a picture in 4K ("Whirlwind" 6.9 to 5.7 ms), with the same looks.
 
 ### Known problems
+- The ground in a work radius ends in straight steps along the tiles, not softly as a building's own plate does; it can take up to 128 MB of graphics memory. Not compared with the game itself.
+- Workers on the fields: the tractors, harvesters and fertilizer carts of Anno 1800 are not drawn; farms in a production chain and in the build mode have no workers yet.
 - A woodcutter's trees: nobody is seen felling yet, a falling tree makes no sound, and to which side a tree of Anno 117 falls is chance. After 30 minutes (Anno 1800) and 20 minutes (Anno 117) it begins again from the start.
 - The three silos of Anno 117 keep their first look (the rule is not decoded). Pathways laid before stay straight. What the neighbours do when a piece is taken away is not built.
 - Anno 117: barley has no shipped arrangement. Not compared with a picture of the game.

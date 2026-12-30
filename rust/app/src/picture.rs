@@ -2,10 +2,12 @@
 //! time. What else it does stands by itself in `picture/`, one file for each thing.
 
 mod asked;
+mod bound;
 mod draws;
 mod feels;
 mod hole;
 mod hour;
+mod in_hand;
 mod limit;
 mod lines;
 mod mouse;
@@ -23,6 +25,7 @@ use anno_crowd::motion::alone::Place as Alone;
 use anno_crowd::motion::named::Key;
 use anno_effects::air::Air;
 use anno_effects::film_camera::{FilmCamera, Plays};
+use anno_effects::first_sign;
 use anno_effects::manner::{Manner, PLAIN};
 use anno_effects::shape::{Block, Pose};
 use anno_effects::stone::{self, Stone};
@@ -195,6 +198,8 @@ pub struct Scene {
     last: Option<f64>,
     /// What moves for itself stands still.
     rests: bool,
+    /// The carts that the film camera can go with.
+    tour: Option<anno_effects::chain_ride::Ride>,
     /// The ground that the building takes.
     plot: Vec<Outline>,
     /// The ground that it works on.
@@ -215,6 +220,8 @@ pub struct Scene {
     pub(crate) laying: Option<Plot>,
     /// The hand on a part of the open model.
     hand: Option<Hand>,
+    /// The building that one is about to place.
+    held: Option<Box<in_hand::InHand>>,
     ifo: Arc<Markers>,
     signs: Arc<Signs>,
     /// What each of them stands on, and where all are while pieces are away; None: at home.
@@ -380,6 +387,7 @@ impl Scene {
         }
         stuff.iter_mut().for_each(|own| own.heap_of(&pieces));
         let plot = std::mem::take(&mut model.plot);
+        let tour = model.tour.take();
         let area = std::mem::take(&mut model.area);
         let of_grid = model.grid.take();
         let mut grid = of_grid.as_ref().and_then(|own| laid_grid::laid(own, &plot, model.reach));
@@ -473,6 +481,7 @@ impl Scene {
             lived,
             last: None,
             rests: false,
+            tour,
             plot,
             area,
             grid,
@@ -484,6 +493,7 @@ impl Scene {
             pulling: None,
             laying: None,
             hand: None,
+            held: None,
             ifo,
             hanging,
             carried: Carried::new(&pieces.split, signs.points(side)),
@@ -616,7 +626,8 @@ impl Scene {
         if jumps && let Some(own) = &mut self.finish.over_time {
             own.forgets_before();
         }
-        self.model.seen(&wishes, timed)
+        self.model.seen(&wishes, timed)?;
+        self.sees_hand()
     }
 
     /// Show it with one more wish.
@@ -680,6 +691,7 @@ impl Scene {
                 None => show.holds(now),
             }
         }
+        let is_held = self.steps_hand(now)?;
         let flight = self.show.as_ref().map(|show| (show as &dyn Plays, show.nears(now)));
         let scan = self.build_up.as_ref().and_then(|(own, began)| own.at((now - began).max(0.0)));
         if scan.is_none() {
@@ -695,9 +707,11 @@ impl Scene {
         });
         noises::tells(heard, |_| None);
         self.films = self.film.plays();
+        self.film.lives(self.lived);
         let moves = self.film.step(&mut eye, flight, now)
             || self.build_up.is_some()
             || is_planned
+            || is_held
             || is_dusty;
         let moves = moves || self.awaits.is_some();
         self.camera.follows(&eye);
@@ -787,7 +801,12 @@ impl Scene {
             drop(wind);
             show.thrown = thrown;
             heard::works(show.works(gone));
-            self.model.in_show(show.lights(gone));
+            self.model.in_show(show.lights(now));
+            let sign = show.sign(now);
+            if let Some((since, hard)) = sign {
+                let whole = self.pieces.whole();
+                first_sign::sways(&mut self.poses, &self.pieces.blocks, &whole, since, hard);
+            }
             self.model.take(&self.pieces, &self.poses, Some(&show.ruins), &show.thrown, floor)?;
             let (poses, thrown) = (&self.poses[..], &show.thrown[..]);
             let moved = Moved { poses, thrown, ruins: Some(&show.ruins), floor };
@@ -796,6 +815,9 @@ impl Scene {
             self.model.hold(self.lived, &self.poses, &show.thrown, Some(&show.ruins), stops);
             if let (Some(raises), Some(stuff)) = (&mut self.raises, &mut self.stuff) {
                 let seconds = raises.step(show, stuff, show.gone(now), &self.poses);
+                if let Some((since, hard)) = sign {
+                    raises.signs(since, hard);
+                }
                 self.debris.step(seconds, &raises.throws, show.gone_home(show.gone(now)));
                 self.debris.bursts(&show.shatters(show.gone(now)), &self.poses);
                 self.crumbled = Some(now);
