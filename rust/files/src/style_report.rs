@@ -310,6 +310,10 @@ pub fn reports(game: &Game, checked: &Checked, unpack: Unpack) -> Result<Vec<Rep
             );
             shaped(&own, &mut report);
         }
+        // Kept for the objects that follow: they are compared without these, too.
+        for own in [&sheets.failed, &looks.failed, &shapes.failed].into_iter().flatten() {
+            report.about.push(format!("NOT MEASURED: {own}: this program itself failed at it"));
+        }
         found.push(report);
     }
     Ok(found)

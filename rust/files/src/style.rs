@@ -19,6 +19,7 @@ use crate::mesh_levels;
 use crate::rdm::{self, semantic};
 use crate::shaders::Class;
 use crate::style_looks::Paint;
+use crate::style_work::{Failed, each};
 
 /// Fewer buildings than this say nothing. Our own choice.
 const ENOUGH: usize = 10;
@@ -258,6 +259,7 @@ fn once<T: Clone>(kept: &Mutex<HashMap<String, T>>, file: &str, read: impl FnOnc
 pub struct Sheets {
     read: HashMap<String, Option<Arc<Sheet>>>,
     heads: Heads,
+    pub(crate) failed: Failed,
 }
 
 impl Sheets {
@@ -271,21 +273,8 @@ impl Sheets {
             if left.is_empty() {
                 return;
             }
-            let next = Mutex::new(left.iter());
-            let heads = &self.heads;
-            let works = || {
-                let mut found = Vec::new();
-                loop {
-                    let own = next.lock().unwrap_or_else(PoisonError::into_inner).next();
-                    let Some(own) = own else { return found };
-                    found.push((own.clone(), sheet(own, game, heads).map(Arc::new)));
-                }
-            };
-            let cores = std::thread::available_parallelism().map_or(1, usize::from);
-            let found: Vec<(String, Option<Arc<Sheet>>)> = std::thread::scope(|own| {
-                let all: Vec<_> = (0..cores).map(|_| own.spawn(works)).collect();
-                all.into_iter().flat_map(|own| own.join().unwrap_or_default()).collect()
-            });
+            let of = |own: &str| sheet(own, game, &self.heads).map(Arc::new);
+            let found = each(&left.iter().collect(), usize::MAX, of, &mut self.failed);
             left.clear();
             left.extend(
                 found.iter().filter_map(|own| own.1.as_ref()).flat_map(|own| own.names.clone()),
