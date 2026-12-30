@@ -22,3 +22,7 @@ logs/
 # Leftovers of patch
 *.orig
 *.rej
+
+# A build folder never belongs to the project: builds go to a chat's scratch folder (CARGO_TARGET_DIR).
+# Named here so that one made by mistake is not committed with `git add -A`.
+target/
