@@ -216,11 +216,11 @@ A model that you or another modder made opens with the game's own files behind i
 - *A file…* opens a `.cfg` from anywhere on the disk; *A folder…* takes a whole mod and opens its first object.
 - Nothing is copied and nothing in the game's folder changes. The files lie over the game's only in this program, until
   *Back to the game as it is* or until you close it.
-- The card (exploded view) says *From outside the game: 109 of its own files, 139 of the game's, 7 found nowhere*. Click the line
-  for the names: those are the files that you forgot to pack, or whose path is written wrong.
+- The card (exploded view) says *From outside the game: 171 files. They name 109 of these, 139 of the game's, 7 found nowhere*.
+  Click the line for the names of the 7: those are the files that you forgot to pack, or whose path is written wrong.
 - The program finds out itself for which game the model was made, by the files that it names, and changes to that game.
-- A mod's lists of changes (`<ModOps>`) are not applied yet, so its objects have no name and no price here. The list
-  behind the card's line says how many there are.
+- A mod's lists of changes (`<ModOps>`) count, so its buildings stand in the list and in the build menu with their names
+  and prices. The list behind the card's line says what was changed, and what could not be.
 - Such an object is not kept under *Recent* and cannot be a favorite.
 
 ---

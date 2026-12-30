@@ -39,26 +39,24 @@ pub struct Outside {
     /// The game with it was read: a failure from now on is not its own.
     is_read: bool,
     said: Vec<String>,
+    /// How many files the mods bring.
+    brings: usize,
     reached: Option<Arc<Reached>>,
 }
 
-/// What the files name, and how many the mods bring. `Reached::own` is only what is named of these:
-/// none of a mod whose .cfg uses files of the game.
-pub(super) fn reached(game: &Game) -> Reached {
-    let own = game.mods().iter().map(|own| own.files.len()).sum();
-    Reached { own, ..mods::reached(game) }
-}
-
-/// "From outside the game: 109 of its own files, 139 of the game's, 7 found nowhere".
-fn line(own: &Reached) -> String {
-    let (own, games, nowhere) = (own.own, own.games, own.nowhere.len());
-    format!("{FROM}: {own} of its own files, {games} of the game's, {nowhere} found nowhere")
+/// "From outside the game: 171 files. They name 109 of these, 139 of the game's, 7 found nowhere".
+/// Both numbers: a mod whose .cfg uses only files of the game names none of its own.
+fn line(brings: usize, named: &Reached) -> String {
+    let (own, games, nowhere) = (named.own, named.games, named.nowhere.len());
+    let files =
+        if brings == 1 { "1 file. It names".into() } else { format!("{brings} files. They name") };
+    format!("{FROM}: {files} {own} of these, {games} of the game's, {nowhere} found nowhere")
 }
 
 /// The files that are nowhere, by name. *said*: `told`, which the line at the bottom shows only for
 /// a few seconds.
-fn nowhere(own: &Reached, said: &[String]) -> Vec<String> {
-    let mut lines = vec![line(own)];
+fn nowhere(brings: usize, own: &Reached, said: &[String]) -> Vec<String> {
+    let mut lines = vec![line(brings, own)];
     lines.extend(said.iter().cloned());
     lines.push(String::new());
     if own.nowhere.is_empty() {
@@ -78,8 +76,8 @@ fn told(game: &Game) -> Vec<String> {
         said.push(format!("{}: {} files{laid}", own.title(), own.files.len()));
         if !own.changes.is_empty() {
             said.push(match own.changes.len() {
-                1 => "1 list of changes is not applied".into(),
-                many => format!("{many} lists of changes are not applied"),
+                1 => "1 list of changes".into(),
+                many => format!("{many} lists of changes"),
             });
         }
         said.extend(own.problems.iter().cloned());
@@ -137,7 +135,8 @@ fn chosen(
     }
     let (which, folder, _) = games.get(belongs(&counts)).ok_or("no game was found on this PC")?;
     let (which, folder) = (*which, folder.clone());
-    let own = Outside { which, from, opens, is_read: false, said: Vec::new(), reached: None };
+    let own =
+        Outside { which, from, opens, is_read: false, said: Vec::new(), brings: 0, reached: None };
     Ok(Chosen { which, folder, with, own })
 }
 
@@ -227,6 +226,7 @@ impl State {
             };
             own.is_read = true;
             own.said = told(&shelf.game);
+            own.brings = shelf.game.mods().iter().map(|own| own.files.len()).sum();
             (own.opens.take(), own.said.join(" · "))
         };
         crate::journal::tells(&format!("{FROM}: {said}"));
@@ -260,23 +260,36 @@ impl State {
         self.lay_out();
     }
 
-    fn reached(&self) -> Option<Arc<Reached>> {
-        self.outside.borrow().as_ref()?.reached.clone()
+    fn reached(&self) -> Option<(usize, Arc<Reached>)> {
+        let outside = self.outside.borrow();
+        let own = outside.as_ref()?;
+        Some((own.brings, own.reached.clone()?))
     }
 
     /// The line of the card, for an object that is not the game's.
     pub(super) fn tells_outside(&self, shelf: Option<&Arc<Shelf>>, file: &str) -> Option<String> {
         shelf.filter(|own| own.game.is_modded(file))?;
-        Some(line(&*self.reached()?))
+        let (brings, own) = self.reached()?;
+        Some(line(brings, &own))
     }
 
     /// The files that are nowhere, as the result of a job.
     pub(super) fn lists_nowhere(&self) {
-        let Some(own) = self.reached() else { return };
+        let Some((brings, own)) = self.reached() else { return };
         let said = self.outside.borrow().as_ref().map_or_else(Vec::new, |own| own.said.clone());
+        let which = self.outside.borrow().as_ref().map(|own| own.which);
+        let shelf = which.and_then(|which| self.shelf_of(which));
         self.starts("files from outside the game", "", None, move |_| {
-            let has_problems = !own.nowhere.is_empty();
-            Ok(End { lines: nowhere(&own, &said), has_problems, ..End::default() })
+            let mut lines = nowhere(brings, &own, &said);
+            // It reads every file that is changed: seconds, with many mods.
+            let changed = shelf.map_or_else(Vec::new, |own| crate::modded::changed(&own.game));
+            let is_bad = |own: &String| own.starts_with("PROBLEM") || own.starts_with("NOT DONE");
+            let has_problems = !own.nowhere.is_empty() || changed.iter().any(is_bad);
+            if !changed.is_empty() {
+                lines.extend([String::new(), "What it changes in the game's lists:".into()]);
+                lines.extend(changed.into_iter().map(|own| format!("  {own}")));
+            }
+            Ok(End { lines, has_problems, ..End::default() })
         });
     }
 }
@@ -296,13 +309,16 @@ mod tests {
     #[test]
     fn the_card_says_what_is_nowhere() {
         let mut own = Reached { own: 109, games: 139, nowhere: vec!["data/a.psd".into(); 7] };
-        let told = "From outside the game: 109 of its own files, 139 of the game's, ";
-        assert_eq!(line(&own), format!("{told}7 found nowhere"));
+        let told = "From outside the game: 171 files. They name 109 of these, 139 of the game's, ";
+        assert_eq!(line(171, &own), format!("{told}7 found nowhere"));
         let said = ["Winery: 109 files".to_owned()];
-        assert_eq!(nowhere(&own, &said)[1], said[0]);
-        assert_eq!(nowhere(&own, &said).iter().filter(|own| own.contains("data/a.psd")).count(), 7);
+        assert_eq!(nowhere(171, &own, &said)[1], said[0]);
+        assert_eq!(
+            nowhere(171, &own, &said).iter().filter(|own| own.contains("data/a.psd")).count(),
+            7
+        );
         own.nowhere.clear();
-        assert_eq!(line(&own), format!("{told}0 found nowhere"));
-        assert!(nowhere(&own, &said).last().unwrap().starts_with("Every file"));
+        assert_eq!(line(171, &own), format!("{told}0 found nowhere"));
+        assert!(nowhere(171, &own, &said).last().unwrap().starts_with("Every file"));
     }
 }

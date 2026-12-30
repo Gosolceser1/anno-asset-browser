@@ -2659,7 +2659,7 @@ impl State {
             reporter.tell(News::Shelf(which, shelf));
             if let Some(own) = own {
                 if !own.game.mods().is_empty() {
-                    reporter.tell(News::Reached(which, outside::reached(&own.game)));
+                    reporter.tell(News::Reached(which, mods::reached(&own.game)));
                 }
                 own.whole.get_or_init(|| {
                     let all = leads::all(&own, "", &limits);
