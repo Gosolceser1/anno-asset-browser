@@ -57,6 +57,29 @@ fn down<'a>(node: &'a Node, path: &str) -> Option<&'a Node> {
     }
 }
 
+/// The items of a *list*; one that names an InheritedIndex goes on from that one of *before*.
+fn gone_on(list: &Node, before: &[Node]) -> Vec<Node> {
+    let items = list.children.iter().filter(|own| own.name == "item").map(|item| {
+        let index = down(item, "vectorelement/inheritedindex").and_then(|own| own.text.parse().ok());
+        let base = index.and_then(|index: usize| before.get(index)).cloned();
+        let mut own = base.unwrap_or_else(|| Node { name: "item".into(), ..Node::default() });
+        for field in item.children.iter().filter(|own| own.name != "vectorelement") {
+            let mut field = field.clone();
+            let at = own.children.iter().position(|own| own.name == field.name);
+            if field.child("item").is_some() {
+                let before = at.map_or(&[][..], |at| &own.children[at].children);
+                field.children = gone_on(&field, before);
+            }
+            match at {
+                Some(at) => own.children[at] = field,
+                None => own.children.push(field),
+            }
+        }
+        own
+    });
+    items.collect()
+}
+
 /// A text of the game without its markup, in one line.
 fn bare(text: &str) -> String {
     let mut found = String::new();
@@ -254,6 +277,12 @@ impl Entry<'_> {
             found = items.collect();
         }
         found
+    }
+
+    /// The same with the lists inside of the items, which go on from those of that item.
+    pub fn whole_items(&self, path: &str) -> Vec<Node> {
+        let lists = self.all(path).rev().filter_map(|level| down(level, path));
+        lists.fold(Vec::new(), |found, list| gone_on(list, &found))
     }
 
     /// The names of the regions that it belongs to, each once.

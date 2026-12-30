@@ -8,6 +8,7 @@ use anno_files::catalogue::{Catalogue, Thing};
 use anno_files::cfg::Place;
 use anno_files::clock::Clock;
 use anno_files::extract::{self, Named, named_by};
+use anno_files::field_hands::FieldHands;
 use anno_files::game::{Game, Which};
 use anno_files::layouts::Layouts;
 use anno_files::modules::Owners as Modules;
@@ -66,6 +67,7 @@ pub struct Shelf {
     pub layouts: Layouts,
     /// The ground that buildings work on, once one of them is asked for.
     areas: OnceLock<Result<Areas, String>>,
+    field_hands: OnceLock<Result<FieldHands, String>>,
     /// The graphics settings, as the game has them and as they were changed here.
     pub graphics: Mutex<Graphics>,
     /// The options menus of the game, once they have been read.
@@ -141,6 +143,7 @@ impl Shelf {
             modules,
             layouts: Layouts::default(),
             areas: OnceLock::new(),
+            field_hands: OnceLock::new(),
             graphics,
             menus,
             plans,
@@ -351,6 +354,12 @@ impl Shelf {
     /// The ground that buildings of this game work on; read once.
     pub fn areas(&self) -> Result<&Areas, &str> {
         self.areas.get_or_init(|| Areas::read(&self.game)).as_ref().map_err(String::as_str)
+    }
+
+    /// Who works on the fields of its farms; read once.
+    pub fn field_hands(&self) -> Result<&FieldHands, &str> {
+        let own = self.field_hands.get_or_init(|| FieldHands::read(&self.game));
+        own.as_ref().map_err(String::as_str)
     }
 
     /// How buildings of this game break; read once.

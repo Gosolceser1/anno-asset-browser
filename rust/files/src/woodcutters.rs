@@ -40,7 +40,7 @@ use crate::{assets, catalogue, opens_117, states_1800, street_units};
 const LIST: &str = "feedbacksessiondescription/woodcutterconfig/woodcutterbuildings";
 
 /// Takes the place of the walk, between the jumps of its neighbours.
-const WALKS: (u64, &str) = (0x1_4186_D10A, "8d47ffe9????????b8????????e9????????bf09000000");
+pub(crate) const WALKS: (u64, &str) = (0x1_4186_D10A, "8d47ffe9????????b8????????e9????????bf09000000");
 /// Takes the place of what is played at the tree: for kind 2, 1 and 0.
 const FELLS: (u64, &str) = (
     0x1_4F7B_DCA6,

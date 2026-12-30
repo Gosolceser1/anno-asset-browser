@@ -59,6 +59,7 @@ mod early_pictures;
 mod explosions;
 mod fades;
 mod fading;
+mod field_workers;
 mod fields;
 mod figure;
 mod film_sounds;
