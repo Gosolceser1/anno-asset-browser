@@ -4702,6 +4702,434 @@ Not used / not found in today's read: `IgnoreRootObjectXZRotation` bit1 has only
 ---
 
 ## Job 219 — Anno 1800 and Anno 117: how carts keep apart on a street (2026-12-30; installed `Anno1800.exe` and `Anno117.exe` build 390 below `0x1478ed000`, raw `about`/`short`/`code`/`bytes`/`callers`/`refs`/`text`/`slots` + shipped `properties.xml`/`assets.xml`/`templates.xml`/`datasets.xml`; subagents 219A (Anno 1800) and 219B (Anno 117), parent raw-verified lane constants/table/formulas/callers for both games; nothing at or above `0x1478ed000` read; no game or viewer frame run)
+### Job 219A — Anno 1800: how carts keep apart — following/stopping, side offset and crossings
+
+> Paste under `## Job 219` in `docs/shared/fixes/animation-and-feedback.md`.
+> **Game:** Anno 1800 only (today's installed `Anno1800.exe`, read 2026-12-30 with
+> `tools/dev/anno_research.exe 1800 code/short/bytes`). **Not carried to Anno 117:** 117's
+> `FeedbackUnitType` is a different list (`both about UnitType`), so nothing here is a 117
+> rule. **Evidence level:** static exe proof only — no game run, no picture, no live measurement.
+> Every cited instruction was read today; see the last section for what stayed UNKNOWN.
+
+#### Short answer
+
+**(a) Does a cart know other carts? — YES (PROVEN).** Every moving cart is put on a per-area
+spatial grid; on the area feedback tick `0x140ed9390` → `0x140edb270` each unit in a cell gets
+its 3×3-cell neighbours and calls `0x140c07a90`, which for a unit whose `UnitType` is not
+Person (here `Vehicle`, enum value 1) takes the vehicle branch `0x140c081a0`. That function
+reads each neighbour's position `(f[U+0x38], f[U+0x40])`, yaw `f[U+0x48]` and its own
+parameter block, evaluates `0x140c08c00`, and writes a **speed factor** into the cart handler
+at `handler+0x28` through `0x141884880`. The cart's next cursor step (`0x14188e710` →
+`0x14188eba0` → `0x14188e9a0`) multiplies by that factor. So a cart does not just avoid
+geometry; it slows for a cart ahead and speeds up for a cart tailgating it.
+
+**(b) Slowing/stopping distance (PROVEN, per-UnitType radii from `0x140ee1610`).**
+For Vehicle (`UnitType` 1) the block constants are `R0 = 0.2` tiles (`block+0x80`) and
+`R1 = 0.45` tiles (`block+0x84`). Two Vehicle blocks are identical, so:
+- detection hard radius: centre distance `< R1_s + R1_n = 0.9` tiles (at `>= 0.9` the
+  response is 0 immediately, `0x140c08cc4`);
+- a cart **starts slowing** when the cart ahead is within **0.65 tiles** centre-to-centre on
+  a straight line (`dist(L_s, P_n) < R1_n` with look-ahead point `L_s = P_s + 0.2·F_s`);
+- it is **stopped** (factor 0) when the cart ahead is within **0.4 tiles** centre-to-centre
+  (`dist(L_s, P_n) <= R0_n`); the speed factor then rises linearly with distance to 1.0 at
+  0.65 tiles:
+  `f_slow(d) = clamp((d - 0.4) / 0.25, 0, 1)` for a cart directly ahead (`d` = centre
+  distance along self heading), zero/1 outside the lateral and forward conditions;
+- lateral gate: perpendicular distance of the other cart to self's heading ray must be
+  `< R0_n = 0.2` tiles, and the other cart must be ahead (`dot(F_s, P_n - P_s) > 0`);
+- tailgater boost: if another Vehicle is **behind within 0.25 tiles** centre distance
+  (`dist(P_s, L_n) < R1_s`, `L_n = P_n + R0_n·F_n`), on self's rear ray
+  (`dot(F_n, P_s - P_n) > 0`, perp `< R0_s = 0.2`), the factor rises up to **1.5**:
+  `f_boost(d_behind) = 1.5 - 0.5·clamp(d_behind / 0.25, 0, 1)`, where `d_behind` =
+  `dist(P_s, L_n) - R0_s` in centre-line terms (1.5 at coincidence, 1.0 at 0.25 tiles behind);
+- the speed factor is stepped toward the target by at most **0.1 per call** (0.2 when the
+  target is 0 or 1.5) in `0x141884880`.
+
+**(c) Side/offset formula (PROVEN, `0x141bead30`).** A cart drives **to the right of its
+travel direction**. With `G` = tiles per lane cell (`G = 1 / table[block+0]`,
+`0x1451e1d90[2] = 1` for Vehicle → `G = 1.0` tile), offset `L = 0.25·G = 0.25` tiles
+(0.25 at `0x14550d614`). Right normal for unit travel direction `d = (dx, dz)` is
+**`n(d) = (dz, -dx)`**. First point is snapped to its cell centre plus the right offset:
+`S(P0) + L·n(d0)` with `S(x,z) = (floor(x/G)·G + G/2, floor(z/G)·G + G/2)`; interior
+vertices are the miter intersection of the adjacent offset lines, clamped to
+`2L = 0.5` tiles from the original vertex; the last point of a cart path (mode 1) is left raw
+(`arg7 = (mode == 0)` is 0); mode 2 (train feedback type 3) has no offset
+(`arg10 = (mode != 2)` is 0). So two opposite-direction carts on the same 1-tile street are
+0.5 tiles apart laterally and normally never trigger each other (`0.5 > 0.2`), on top of an
+explicit head-on skip in `0x140c08c00`.
+
+**(d) Crossing rule — NOT PRESENT in the decoded traffic/steering path.** There is no
+reservation, queue, yield, lock or crossing lookup. The only coupling between carts is the
+local response above; `0x1410fd7a0` (ArriveAtNextWaypoint) only records the last path point at
+`+0x98` (`0x1410fdae9`) and `0x1410fe940` computes a wait; `0x1411015f0` sets a timeout
+`now + max(15000, 3·wait)`; no grid/edge claim is taken. Text search found no cart avoidance,
+grid reservation or crossing-rule string: `Avoidance` only hits `PirateAvoidanceRange`;
+`Reservation` hits are logistic/UPnP (`Reservation Grid`, `ApplyReservation`, …), not
+traffic. **Scope of NOT PRESENT:** proven for the call graph of unit movement/steering and
+stops checked here; anything outside that graph was not exhaustively searched (marked UNKNOWN
+if it matters later). Whether the path search picks a stop tile on a ring is a separate
+subject (Job 204 lead, not re-decoded here beyond the stop write).
+
+---
+
+#### 1. The steering system, step by step (PROVEN today)
+
+1. **Parameter blocks per UnitType.** `0x140ee1610` (called from `0x1408f6b20` at
+   `0x1408f6c21`, bytes around `0x1408f6c23: e8 ea a9 5e 00`) initialises **9 blocks of
+   0x98 (152) bytes** at `unitManager + 0x624e8 + UnitType·0x98` (blocks 0..8 =
+   Person, Vehicle, Train, MineLorry, Ship, ParadeTrain, ShipBig, Bus, Canal).
+   Vehicle is block 1 at `+0x62580`; Person block 0 at `+0x624e8`.
+   Vehicle block fields proven:
+   - `+0x00` byte = 2 (`0x140ee1747: c6 04 24 02`), lane-table index `0x1451e1d90[2] = 1`
+     → `G = 1.0`;
+   - `+0x6d` byte = 0x2F (`0x140ee1930: 66 c7 81 ec 25 06 00 02 2f`; bit 0x40 clear →
+     normal cart tick branch);
+   - `+0x70..+0x78` neighbour-enable bytes indexed by neighbour `UnitType`
+     (`0x140c081a0` reads `byte[selfBlock + 0x70 + nbType]`): from init writes
+     `+0x70 = 0` (Person), `+0x71 = 1` (Vehicle), `+0x72 = 1` (Train),
+     `+0x73..+0x76 = 0` (MineLorry/Ship/ParadeTrain/ShipBig),
+     `+0x77 = 1` (`0x140ee185e: c6 81 f7 25 06 00 01`, Bus); `+0x78` (Canal) is not
+     written in this function (value UNKNOWN, likely zero);
+   - `+0x79` byte priority = 1, `+0x7a` byte = 1 look-ahead point count
+     (`0x140ee1944: 66 c7 81 f9 25 06 00 01 01` → `+0x79=1, +0x7a=1`);
+   - `+0x7c` dword written from `edx` (used only for units with `+0x7a > 1`; not used for
+     Vehicle);
+   - `+0x80` float = `0x3e4ccccd` = **0.2 tiles** (`R0`), `+0x84` float = `0x3ee66666`
+     = **0.45 tiles** (`R1`) (`0x140ee1959` writes `0x62600`=0.2, `0x140ee1963` writes
+     `0x62604`=0.45; Vehicle block1 `+0x80`/`+0x84`). Person block 0 has its own smaller values at its
+     `+0x80`/`+0x84` (`0x62568`/`0x6256c` = `0x3d75c28f`≈0.06, `0x3e19999a`=0.15; not
+     used by the cart answer).
+2. **Unit type is `U+0x58`.** `0x141888ea5: 0f b6 48 06 88 4f 58` copies
+   `byte[classRecord + 6]` to `byte[U + 0x58]`. The class record comes from
+   `0x140ee4160(unitManager+0x38, classIndex)` (96-byte records; UnitType is word at +6,
+   `w[classRec+6]`, reader `0x142113c30`). **Correction to Job 204:** `b[U+0x58]` is
+   `TrafficFeedbackUnit.UnitType`, not a path layer.
+3. **Branch select.** `0x1418829c0` at `0x141882a75` computes
+   `b[handler+0x44] = (b[U+0x58] == 0 ? 2 : 0) | (old & 0xfd)` — bit 1 set **only for
+   Person**. `0x140c07a90` checks `b[handler+0x44] & 2`: Person → `0x140c07d90`
+   (person integrator `0x141884a00`); else Vehicle → **`0x140c081a0`** (call at
+   `0x140c07d83`, `e8 18 04 00 00`). `0x140c07a90` also requires handler vt7 nonzero,
+   vt5 nonzero (`handler+0x40 != -1`, moving) and `b[U+0x55] != 3`.
+4. **Neighbour gathering.** `0x140edb270` (called from tick `0x140ed9390` at `0x140ed95f7`)
+   walks the spatial grid at `q[area+0x58]` (dims `+0x18`/`+0x1c`, cells `+0x28` stride 16),
+   builds the 3×3-cell neighbour unit list and calls `0x140c07a90(unit, list)` at
+   `0x140edb6ab` (`e8 e0 c3 d2 ff`). Insertion `0x140c05670` computes the cell index as
+   `floor((pos - gridOrigin(+0x08)) / cellSize(grid+0x20))` (cell size value not decoded,
+   UNKNOWN — see end).
+5. **Neighbour look-ahead points.** `0x140c081a0` calls `0x140c099d0(U, outList)` for self
+   (`0x140c0831e`) and for each neighbour (`0x140c0843b`). In `0x140c099d0`, when
+   `byte[block+0x7a] <= 1` (Vehicle = 1), it takes branch `0x140c09cb5` and returns **one
+   point = the unit's current position `(f[U+0x38], f[U+0x40])`** (stride 12, angle flag 1).
+   For units with more look-ahead points the loop `0x140c081a0` evaluates every point.
+6. **Per-neighbour filters in `0x140c081a0`.** Self position `P_s=(f[U+0x38], f[U+0x40])`,
+   yaw `yaw_s=f[U+0x48]`; heading `F_s=(cos yaw_s, sin yaw_s)` approximated by the engine's
+   sine polynomial (`x·1.27323949 - |x|·x·0.405284703`) at `0x140c08280..0x140c08315`;
+   `L_s = P_s + R0_s·F_s` (`R0_s = selfBlock+0x80 = 0.2`). For each neighbour `Nb`:
+   - skip self;
+   - skip if `selfBlock[0x70 + nbType] == 0` (Vehicle ignores Person; reacts to
+     Vehicle/Train/Bus);
+   - if self priority (`f[selfBlock+0x79]`) > neighbour priority
+     (`byte[nbBlock+0x79]`, here 1 = 1) → require neighbour handler vt5 moving; for equal
+     priority no such gate (code checks `selfPrio > nbPrio` then calls vt5);
+   - read `R0_n = nbBlock+0x80 (0.2)`, `R1_n = nbBlock+0x84 (0.45)`, `yaw_n=f[Nb+0x48]`;
+   - for each neighbour point `Q` call `0x140c08c00(U_self, &P_s, Q, yaw_s, yaw_n, &F_s,
+     &L_s, R0_s, R0_n, R1_s, R1_n, &outScalar, nbPrio > selfPrio)` at `0x140c084eb`
+     (`e8 10 07 00 00`). If it returns 0 → next point.
+7. **Selection of the strongest response** (`0x140c084f0..0x140c08663`):
+   - initial best scalar 1.0, best type 0, best priority -1;
+   - higher type number wins (`type 1 < type 2 < type 3`); for equal type the response with
+     larger `|1 - scalar|` wins (strongest slowdown or boost); a candidate with lower
+     neighbour priority and different type is skipped; higher neighbour priority and a
+     different type replaces (subject to the near-zero special check);
+   - near-zero special check (`scalar < 0.01`, `0x140c08556..0x140c08652`): if equal
+     priority, neighbour vt7 true, neighbour's stored speed factor also near 0, yaw
+     difference `<= π/2`, and distance `< min(R0_s,R0_n)·0.5 = 0.1` tiles → skip accepting;
+     else replace. (These are edge guards; document as observed, not needed for the main
+     formulas.)
+8. **Target and ramp.** After all points/neighbours, if the best scalar is 0, step = 0.2;
+   if it is 1.5, step = 0.2; otherwise step = 0.1 (`0x140c086fd..0x140c08715`). Calls
+   `0x141884880(handler, target, step)` at `0x140c08725`; that function decodes the 15-bit
+   custom float in `word[handler+0x28]`, moves it toward `target` by at most `step`, and
+   re-encodes it (`0x3c00` encodes 1.0). So the avoidance response is a **speed factor**,
+   not an acceleration or direct position change.
+
+#### 2. Response formulas of `0x140c08c00` (PROVEN; whole math)
+
+Arguments: self position `P_s = (arg2)`, neighbour point `Q = (arg3)` (for Vehicle:
+`Q = P_n`, neighbour's current position), self yaw `yaw_s` (`arg4`), neighbour yaw `yaw_n`
+(`arg5`), self heading `F_s = (cos yaw_s, sin yaw_s)` (`arg6`), self look-ahead
+`L_s = P_s + R0_s·F_s` (`arg7`), self radii `R0_s=arg8`, `R0_n=arg9`, `R1_s=arg10`,
+`R1_n=arg11`, output scalar `*arg12`, flag `arg13 = (prio_n > prio_s)`.
+
+1. **Hard radius.** Let `d = |Q - P_s|`. If `d² >= (R1_s + R1_n)²` → return 0. For
+   Vehicle–Vehicle: `d >= 0.9` tiles → no response.
+2. **Branch A — self approaching a point ahead** (`sil` flag).
+   Condition:
+   - `|Q - L_s| < R1_n` (neighbour point within 0.45 tiles of self's 0.2-ahead point);
+   - `dot(F_s, Q - P_s) > 0` (ahead of self);
+   - perpendicular distance of `Q` to the ray `P_s + t·F_s` is `< R0_n` (0.2 tiles).
+   Scalar:
+   `t_A = max(0, (|Q - L_s| - R0_n) / (R1_n - R0_n))`, output in `[0,1)`.
+   With Vehicle values `t_A = clamp((|Q - L_s| - 0.2) / 0.25, 0, 1)`; straight-ahead
+   centre distance `d`: `|Q - L_s| = d - 0.2` → `t_A = clamp((d - 0.4)/0.25, 0, 1)`.
+   Response type **2**, scalar `t_A` (0 = stop, 1 = full speed).
+3. **Branch B — another unit behind approaching self** (`r15b` flag).
+   Let `W = Q + R0_n·(cos yaw_n, sin yaw_n) = Q + R0_n·F_n` (for Vehicle: neighbour's
+   forward point `L_n`). Condition:
+   - `|P_s - W| < R1_s` (self within 0.45 tiles of neighbour's forward point);
+   - `dot(F_n, P_s - Q) > 0` (self is behind the neighbour along its heading);
+   - perpendicular distance of `P_s` to the ray from `Q` along `F_n` is `< R0_s` (0.2).
+   Scalar:
+   `t_B = max(0, (|P_s - W| - R0_s) / (R1_s - R0_s))`,
+   `scalar = 1.5 - 0.5·t_B` → in `[1.0, 1.5]`.
+   Response type **1**, scalar `1.5 - 0.5·clamp(...)` (speed-up).
+4. **Head-on skip.** Let `dir = (Q - P_s)/|Q - P_s|` (if `|Q - P_s| <= 0.001` tile, the
+   engine instead uses an integer at `U_self+0x50` converted to a wrapped angle — UNKNOWN
+   writer, only in coincident case). Compute `yawDiff = wrap(yaw_n - yaw_s)` into `(-π,π]`.
+   If `dot(F_s, dir) > 0.985` **and** `|yawDiff|/π > 0.8` → return 0. (Opposite-facing unit
+   almost straight ahead is ignored; oncoming traffic is handled by lanes instead.)
+5. **Combination when both A and B triggered.**
+   - If `arg13` false (equal priority, the cart–cart case): compute 2D cross
+     `F_s.z·dir.x - F_s.x·dir.z` (code uses `F_s.y*dir.x - F_s.x*dir.y` in x/z layout).
+     If `> 0` → response type **2** (slow scalar `t_A`); else return 0.
+   - If `arg13` true (neighbour priority > self priority): branch at `0x140c090d5`; only
+     when the extra cross/dot checks pass and distance ratio is at the lower boundary,
+     writes type **3** scalar `0.5·(1 - t) + 1 = 1.5` for `t = 0` (`t =
+     (d - (R0_s+R0_n)) / ((R1_s+R1_n) - (R0_s+R0_n))`, and code requires `1 - t == 1`).
+     Type 3 is rare and **not reachable for equal-priority Vehicle–Vehicle** (all Vehicle
+     blocks have priority 1); exact general conditions are partly short-read (see UNKNOWN).
+6. **Type semantics:** 0 = none; 1 = "other approaches me from behind" (scalar 1.0–1.5);
+   2 = "I approach one ahead" (scalar 0–1); 3 = higher-priority overlap edge case.
+
+#### 3. From speed factor to cart motion (PROVEN)
+
+- **Actor update:** `0x140c074a0` (table `0x14510e298`, called from `0x140c0a600` at
+  `0x140c0a611`) calls handler **vt25** at `0x140c07666`:
+  `call qword ptr [rax+0xC8]` on the cart handler. For a cart behaviour the slot
+  `0x14519b5c0 + 0xC8 = 0x14519b688` holds **`0x14188e710`**.
+  `arg2` = 0 for a normal single tick; if the frame counter gap `u16(frame+1 -
+  w[actor+0x56]) > 1`, `0x140c074a0` passes a pointer to `gap·100` ms
+  (`0x140c07632..0x140c07637`, `b[arg1+0x5c] |= 0x20` at `0x140c07657`).
+- **Cart tick `0x14188e710`:** if cursor `i[handler+0x40] == -1` return 0.
+  - Normal branch (`arg2 == 0` and `(block+0x62555 & 0x40) == 0`; for Vehicle
+    block+0x6d = 0x2F so bit clear): calls `0x14188eba0(handler, now)` at `0x14188e80e`,
+    adds the returned step to cursor `handler+0x40`, clamps to total path length
+    `i[path+0x20]`; then `0x141885310(handler, step/100.0)`, `0x141885760(handler, 0)`
+    (visual position/yaw), `0x141882c80(handler)`.
+  - Catch-up/resync branch (`arg2 != 0` or block bit 0x40 set): sets
+    `word[handler+0x28] = 0x3c00` (factor 1.0) and sets cursor directly from schedule:
+    `clamp((now - handler+0x50)/(handler+0xC8 - handler+0x50), 0, 1) · total`
+    (`0x14188e89b..0x14188e94f`). Avoidance is bypassed only on this catch-up path.
+- **Speed factor × road factor `0x14188eba0`:** if `byte[handler+0x60] & 0x10`, road factor
+  = `cellSpeedFactor(x, z)` (`0x1408ccb70`) / `decode(word[handler+0xc0])`, else 1
+  (`0x14188ebb4..0x14188ec4b`); decode `word[handler+0x28]`; call
+  `0x14188e9a0(handler, decoded_factor · road_factor, now)` (tail call at
+  `0x14188ecae`). The road factor denominator `word[handler+0xc0]` is written by
+  `0x14188e550` from `f[actor+0xb8]` (average road factor) at `0x14188e621`.
+- **Cursor step `0x14188e9a0`:**
+  - `t1 = (handler+0xC8 - now) + 100`; if `t1 <= 100` (ms) → return
+    `remaining = total - cursor` (snap to end).
+  - else `f = cursor / total`; `sched = max(1 - clamp(max(0, 2f-1),0,1),
+    clamp(t1/5000, 0, 1))` (how late/early vs schedule);
+  - decode `word[handler+0x28]` → `factor`; `delta = min(|factor - 1|, 1)`;
+  - `fracRemaining = (total - cursor) / total`;
+  - if `t1 < 5000` OR `fracRemaining < 0.6` OR `delta > 0.3`: schedule/end blend
+    `blend = blendPart·fracRemaining + (1 - blendPart)·arg2` where `blendPart` comes from
+    `fracRemaining` (0.5..0.6 ramp) and `sched`; else near-normal path:
+    `blend = arg2 · (sched + 1.2·(1 - sched))`;
+  - return `min(floor(100 · blend), remaining)`. (Constants: 0.5, 0.6, 0.1@0x14550d588,
+    0.2@0x14550d608, 0.3@0x14550d630, 1.2@0x14550d8b8, 1.8@0x14550d9c0, 5000@0x14550df70,
+    100@0x14550db80; 15-bit custom float decode bit layout in `0x14188e9a0`/
+    `0x141884880`.)
+  - Consequence: on a normal tick a cart's path advance is proportional to the decoded
+    avoidance speed factor (0.0 stops it, 0.4 = 40 %, 1.5 = 150 %), blended with the
+    schedule correction near the end or when far off schedule. Note the schedule catch-up
+    itself can multiply speed up to 1.2× and force snap at end, so avoided speed is not
+    always the only term. Exact units of one "call" (tick cadence) were not measured; the
+    path cursor is in ms (total `path+0x20`, arrival `+0xC8`).
+
+#### 4. Side offset `0x141bead30` (PROVEN; whole formula)
+
+Called from `0x14188ecc0` at `0x14188edc8` (`e8 63 bf 35 00`) for planning a cart path.
+Argument list there: `(pathPts, outPts, G, startPoint, (arg4^1), 1, (mode==0),
+lastPointPtr, 0, (mode!=2))`, with `G = 1 / table[byte[block+0]]` (table `0x1451e1d90`
+bytes `01 00 00 00 01 00 00 00 01 00 00 00 01 00 00 00 04 00 00 00 01 00 00 00 01 00 00 00
+01 00 00 00` = `[1,1,1,1,4,1,1,1]`; Vehicle block index 2 → `G=1.0` tile; Person block
+index 4 → `G=0.25` tile; mode 2 disables offset; mode 1 enables it).
+- `L = 0.25·G` (0.25@`0x14550d614`; for Vehicle `L = 0.25` tile; for Person `0.0625` tile).
+- For segment direction `d = (dx, dz)` (unit): right normal **`n(d) = (dz, -dx)`**; offset
+  points lie at `P + L·n(d)` (in code: x' = x + (dy/len)·L, y' = y - (dx/len)·L with x/y
+  the engine's ground-plane x/z pair).
+- Snap cell centre: `S(x,z) = (floor(x/G)·G + G/2, floor(z/G)·G + G/2)` (`floorf`
+  `0x144c0af48`, 0.5@`0x14550d700`, eps 1e-6@`0x14550d424`).
+- First point (when snapped): `S(P0) + L·n(d0)` (also adds raw start point if passed; code
+  drops a first point within `0.15·G` of the raw start, 0.15@`0x14550d5cc`).
+- Interior vertex `P_i`: intersection of offset lines of incoming/outgoing segments
+  (`P_{i-1}+L·n(d_{i-1})` and `P_{i+1}+L·n(d_i)`); if `|intersection - P_i| > 2L`
+  (`2L = 0.5` tile, squared at `s_13c`), replace by
+  `P_i + 2L · (intersection - P_i)/|intersection - P_i|` (clamp to 2L radius; 0.5@
+  `0x14550d700`).
+- Last point: raw `P_last` for mode 1 (`arg7 = (mode==0)` false); for mode 0 snapped
+  `S(P_last) + L·n(d_last)`. Optional end pull-in (`arg9`) is 0 for carts; constants 8 and
+  0.8 (`0x14550dc80`, `0x14550d7c8`) are in that unused branch.
+- **Viewer meaning:** a cart's street line is 0.25 tiles to the **right** of the tile-centre
+  line along travel direction; left/right lanes of one 1-tile street are therefore 0.5 tiles
+  apart. Crossing from one street into another keeps the offset through the clamped miter
+  corner rather than an arbitrary arc.
+
+#### 5. Stops and no reservation (confirmed today, corrects/keeps Job 204 parts)
+
+- `0x1410fd7a0` (ArriveAtNextWaypoint) at `0x1410fdae9`:
+  `movups xmm0,[rax-8]` / `movsd [rdi/rsi+0x98], xmm0` — stores the **last path point** in
+  the transporter's `+0x98` (the stop position used for standing). It does not consult or
+  write any shared stop/reservation table. (Bytes at `0x1410fdae5: 0f 10 40 f8 f2 0f 11 86`;
+  write at `0x1410fdae9`.)
+- `0x1410fe940` computes the loading/unloading wait; `0x1411015f0` sets
+  `q[arg1+0xa8] = now + max(15000, 3·arg2)` (bytes `0x141101662: 48 89 91 a8 00 00 00`,
+  `max(15000, arg2*3)`; 15000 = 0x3a98).
+- Two carts heading to the same stop therefore converge to the same last path point; only
+  the local steering above can hold one behind the other (and exact coincidence returns 0
+  because both `dot > 0` gates fail at zero offset). Stop tile choice by the path planner is
+  outside this note (UNKNOWN here).
+
+---
+
+#### 6. Address / byte / consumer table
+
+| Address (bytes or call site) | What the engine code there does | Viewer today (`rust/app/src/`, read-only) | Finds it again |
+|---|---|---|---|
+| `0x140ed9390` → call `0x140edb270` at `0x140ed95f7` (`e8 74 1c 00 00`) | Area feedback tick: one step calls the traffic grid update for all units. | not used; viewer has no per-tick unit grid (`chain_scene.rs`/`chain_carts.rs` drive time only). | call instruction `calls 0x140edb270`; tick caller `0x140ed9390`; surrounding area feedback manager (Job 204/feedback map) |
+| `0x140edb270` → call `0x140c07a90` at `0x140edb6ab` (`e8 e0 c3 d2 ff`) | Iterates grid cells (grid at `q[area+0x58]`, dims `+0x18/+0x1c`, cells `+0x28` stride 16), builds 3×3-cell unit list, runs steering per unit (reads `arg1+{58q}`, numbers 1/1300). | not used. | call `0x140edb6ab`; function size 378 B; grid offsets in `0x140edb2a9..` |
+| `0x140c05670` (insertion; cell formula ~`0x140c057e9`) | Inserts a unit into the spatial grid: `floor((pos - grid+8)/int[grid+0x20])` index in `grid+0x18 × grid+0x1c`, cell pointer stored at unit `+0x10`; also copies block bits to `b[U+0x5d]`. | not used. | grid `+8/+0x18/+0x1c/+0x20/+0x28`; caller chain of `0x140c05670` |
+| `0x140c07a90` → `0x140c07d83` (`e8 18 04 00 00`) | Steering dispatcher: requires handler vt7, vt5, `b[U+0x55]!=3`; `b[handler+0x44] & 2` Person → `0x140c07d90`, else Vehicle → `0x140c081a0`. | not used. | 762 B function; branch on `b[q[arg1+0x18]+0x44] & 2` at `0x140c07b05`; call in `0x140c081a0.txt` |
+| `0x1418829c0`; store at `0x141882a75` (`88 4e 44`; preceding bytes from `0x141882a6d`: `0f b6 46 44 24 fd 0a c8`; nearby `cmp b[+0x58],0`) | Sets `handler+0x44` bit 1 iff `b[U+0x58]==0` (Person), clears it for all other UnitTypes (Vehicle). | not used. | bytes `40 38 6a 58 0f 44 c8 ... 24 fd`; called from many behaviour constructors (refs `0x1418650c9` etc.) |
+| `0x141888ea5` (`0f b6 48 06 88 4f 58`) | Copies UnitType byte from class record `+6` to `U+0x58`; class record via `0x140ee4160` (stride 0x60, UnitType word at +6). | not used; `rust/files/src/carts.rs` reads cart cfg speeds/waits but no UnitType grid. | bytes at `0x141888e98..0x141888eac`; `0x140ee4160` refs; UnitType reader `0x142113c30` |
+| `0x140ee1610` (call from `0x1408f6b20` at `0x1408f6c21`, call bytes at `0x1408f6c23: e8 ea a9 5e 00`) | Initialises 9×0x98-byte per-UnitType traffic blocks at `manager+0x624e8`: lane index, enables, priority, count, radii. Vehicle block `+0x62580`: index 2, priority 1, count 1, R0=0.2 (`+0x80`), R1=0.45 (`+0x84`), enable bytes `+0x70..+0x77`. | not used; viewer has no per-UnitType block. | init writes `0x140ee1747`, `0x140ee181c/1826`, `0x140ee1857/185e`, `0x140ee1930..0x140ee1977`; callers of `0x140ee1610` |
+| `0x140c099d0` (branch `0x140c09cb5`) | Builds look-ahead points of a unit; for `block+0x7a <= 1` returns single point = current position `(f[U+0x38],f[U+0x40])` flag 1; for more points uses block+0x7c distance. | not used. | call at `0x140c0831e` and `0x140c0843b`; branch compare `b[block+0x62562] <= 1` |
+| `0x140c081a0` → `0x140c08c00` at `0x140c084eb` (`e8 10 07 00 00`); → `0x141884880` at `0x140c08725` | Vehicle steering: heading+lookahead, neighbour filter (`selfBlock+0x70+nbType`, priorities, radii), calls response for each neighbour point, picks best by priority/type/`|1-scalar|`, computes step 0.2/0.1 and calls `0x141884880`. | not used; `chain_carts.rs` has timeline/speed only, no neighbour loop or speed factor; carts pass through each other. | call sites `0x140c084eb`, `0x140c08725`; bytes header `0x140c081a0: 48 8b c4 4c 89 48 20...` |
+| `0x140c08c00` (1589 B; constants `0x14550d9e8`=0.985, `0x14550d7c8`=0.8, `0x14550d908`=1.5, `0x14550d700`=0.5, `0x14550d424`=1e-6) | Pure response function: hard radius `(R1s+R1n)²`; branch A slowdown `max(0,(|Q-L_s|-R0n)/(R1n-R0n))`; branch B boost `1.5-0.5·max(0,(|P_s-(Q+R0n·F_n)|-R0s)/(R1s-R0s))`; head-on skip `dot>0.985 && |Δyaw|/π>0.8`; equal-priority double-trigger cross rule; type 1/2/3. | not used. | function header `48 8b c4 f3 0f 11 58 20...`; call at `0x140c084eb`; constants addresses above |
+| `0x141884880` (369 B; `w[handler+0x28]`, `0x3c00`=1.0; step args in xmm1/xmm2) | Decodes/moves/encodes the fixed-point speed factor at handler+0x28 by at most `step` toward target; called from `0x140c081a0` at `0x140c08725`, from Person `0x141884a00` at `0x1418850e0`, from `0x141882c80` at `0x141882c99`. | not used. | bytes `0x141884880: 0f b7 51 28...`; call sites above; fixed-point encode at `0x1418849eb` |
+| `0x14188e710` (used at tables `0x14519abf8`, `0x14519b688`, `0x14519b8c0`) | Cart/actor behaviour **vt25**: normal tick (arg2==0, block+0x6d bit 0x40 clear) calls `0x14188eba0`, advances path cursor `+0x40` capped at `path+0x20`, updates visual (`0x141885760`) and `0x141882c80`; resync branch sets factor `0x3c00` and cursor from schedule fraction. | not used; viewer positions carts by its own `chain_carts.rs` timeline and `driven()` in `chain_ways.rs`. | table refs above; call `0x14188e80e` (`e8 8d 03 00 00`); vtable slot 25 (`+0xC8`) in cart table `0x14519b5c0` |
+| `0x140c074a0` (table `0x14510e298`; call from `0x140c0a600` at `0x140c0a611`) | Traffic actor update: calls handler vt27/vt26; at `0x140c07666` calls handler vt25 with `arg2=0` on one-tick gap, or with `&gap·100ms` when frame gap >1 (`0x140c07632..0x140c07637`). | not used. | bytes at `0x140c07665: ff 90 c8 00 00 00` (call [rax+0xC8]); frame gap `u16(v2-w[arg1+0x56])` |
+| `0x14188eba0` (tail call `0x14188e9a0` at `0x14188ecae`) | Speed factor × road factor: if `handler+0x60 & 0x10`, divide `cellSpeedFactor(x,z)` (`0x1408ccb70`) by decoded `word[handler+0xc0]`, else 1; decodes `word[handler+0x28]`; passes product to `0x14188e9a0(handler, factor, now)`. | not used. | bytes `0x14188eba0: 48 89 5c 24 10 57 48 83...`; decode macro at `0x14188ec06/0x14188ec68`; number 1@`0x14550d868` |
+| `0x14188e9a0` (502 B; numbers at `0x14550d588`, `d608`, `d630`, `d700`, `d74c`, `d868`, `d8b8`, `d9c0`, `db80`, `df70`) | Cursor step: remaining time `t1=(+0xC8-now)+100`; if `<=100` return remaining; schedule `sched` from fraction and `t1/5000`; speed factor decode and `min(|f-1|,1)`; near-end/off-schedule blend else `f·(sched+1.2(1-sched))`; return `min(floor(100·blend), remaining)`. | not used. | bytes `0x14188e9a0: 48 83 ec 38 48 8b 41 20...`; call/tail at `0x14188ecae`; constants above |
+| `0x14188e550` (call to `0x14188ecc0` at `0x14188e57d`) | Schedules/plans cart movement: calls `0x14188ecc0` with mode `(b[handler+0x60]>>5)&3`; stores `word[handler+0xc0]` from `actor+0xb8` at `0x14188e621`, `handler+0xc8 = handler+0x58` at `0x14188e616`, sets `+0x40` cursor from schedule fraction when close to next tick. | not used. | bytes `0x14188e550` call/flow; `w[arg1+0xc0]` write `0x14188e621`; caller `0x141881eb0`, etc. |
+| `0x14188ecc0` → call `0x141bead30` at `0x14188edc8` (`e8 63 bf 35 00`) | Planner: computes `G = 1/float(table[block+0])` at `0x14188ed2b`, lane offset, then motion build `0x141883e30`; mode 2 no offset, mode 1 cart mode. | not used; viewer uses `chain_ways.rs` `driven()` with `ASIDE=0.35`, `BEND=0.3`, `STEPS=6`. | call bytes `0x14188edc8: e8 63 bf 35 00`; table address `0x1451e1d90`; call args line visible in `0x14188ecc0` short |
+| `0x141bead30` (2844 B; constants `0x14550d614`=0.25, `0x14550d5cc`=0.15, `0x14550d700`=0.5, `0x14550dc80`=8, `0x14550d7c8`=0.8, `0x14550d424`=1e-6, `0x144c0af48`=floorf) | Builds lane-offset polyline: `L=0.25·G`, right normal `(dz,-dx)`, cell snap centre `floor(P/G)·G+0.5G`, first snapped+offset, interior miter clamped to `2L=0.5`, last raw for mode 1; table 0x1451e1d90. | `chain_ways.rs:10 const ASIDE 0.35` (ours, wrong value), `:12 BEND 0.3`, `:13 STEPS 6` (ours arc smoothing, not game miter), `:16 APART 2.5`, `:18 BESIDE 0.3`, `stop()` `:140` with `taken` list. | constants addresses & `0x1451e1d90` bytes; floorf `0x144c0af48`; call at `0x14188edc8`; `chain_ways.rs` constants |
+| `0x1410fd7a0`; write at `0x1410fdae9` (`f2 0f 11 86 ...`) | ArriveAtNextWaypoint stores last path point into transporter `+0x98` (stop position), no reservation table. | viewer `chain_ways.rs::stop()` chooses a free spot away from `taken` (`APART=2.5`) — no game rule; `chain_scene.rs:267..289` fills `taken` and calls `stop()`. | bytes `0x1410fdae5: 0f 10 40 f8 f2 0f 11 86`; function notes `q[arg1+0x50]-8`; callers `0x140983610` |
+| `0x1410fe940` (482 B) | Computes loading/unloading wait from Transporter properties (`0x14202be90` getter property 796 Transporter block; reads counts in `+0x30..+0x38`). | viewer `chain_carts.rs:25 const STANDS=[4.0,4.0]` (ours; 1800 waits come from Loading/UnloadingTime, not 4 s). | call at `0x1410f0903`; strings/property readers in notes; function header `40 57 41 54 41 55 41 56 41 57 48 83` |
+| `0x1411015f0` (122 B) | Sets timeout `q[arg1+0xa8] = now + max(15000, 3·arg2)`, sets `b[arg1+0xb0]=1`. | not used. | bytes `0x141101662: 48 89 91 a8 00 00 00`; 15000=0x3a98; table ref `0x14514b820` |
+
+**Viewer files checked (read-only):** `rust/app/src/chain_ways.rs`, `rust/app/src/chain_carts.rs`,
+`rust/app/src/chain_scene.rs`, `rust/files/src/carts.rs`. No viewer code changed.
+
+#### 7. Shipped-data checks (Anno 1800 assets/settings, today)
+
+- `TrafficFeedbackUnit/UnitType` (`both about UnitType`): choice default `Person`; enum
+  `FeedbackUnitType`: Person, Vehicle, Train, MineLorry, Ship, ParadeTrain, ShipBig, Bus,
+  Canal (indices 0..8). In 1800 `assets.xml` 147 uses: **Vehicle 91**, Ship 24, MineLorry
+  18, Canal 8, Bus 3, ParadeTrain 1, ShipBig 1, Train 1; `properties.xml` default Person.
+  Reader `0x142113c30` takes UnitType. (117 has a different enum list — do not copy.)
+- Radii/offsets are **exe-initialised constants** in `0x140ee1610` (0.2/0.45 tiles,
+  priority 1, count 1, enable bytes), not typed into our code; the only shipped value is
+  the type (Vehicle) and the unit scale factor (`UnitScaleFactor 0.5`, assets.xml line
+  696915) used by speed resolution, and cart cfg speeds (`assets.xml` assets 120028/120027
+  1.4, 120025 2.5, 120062 1.2; default `TransporterSpeed` 0.7).
+- Lane factor table `0x1451e1d90` bytes read today: `[1,1,1,1,4,1,1,1]` (Vehicle index 2
+  → `G = 1.0`; Person index 4 → `G = 0.25`).
+- Stops/timeouts: `LoadingTime`/`UnloadingTime` default 20 (shipped overrides 2/2/10);
+  358 `transporter_spawn` `.ifo` files (Job 204 lead confirmed by review); `PathLayers`
+  default `Street`. Wait formula and timeout are read from the transporter properties/exe,
+  not fixed 4 s.
+
+#### 8. Old-doc corrections (Job 204, `ANNO1800-OBJECT-STATE-MAP.md:3570`)
+
+1. **“No avoidance/follow distance” — WRONG (2026-12-30).** The unit-grid steering
+   system exists and is proven above (`0x140edb270 → 0x140c07a90 → 0x140c081a0 →
+   0x140c08c00 → 0x141884880`); a cart does read other carts and slows/stops at 0.4/0.65
+   tiles ahead and boosts up to 1.5 for a tailgater within 0.25 tiles. The old negative was
+   a search-without-find (INFERRED), not a proof of absence.
+2. **“`b[U+0x58]` is path layer” — WRONG (2026-12-30).** It is
+   `TrafficFeedbackUnit.UnitType` low byte (`0x141888ea5` copies class record `+6`;
+   reader `0x142113c30` parses the `UnitType` tag; enum list above). The lane `G` formula
+   from that byte is right in value, but its source is the UnitType parameter block
+   (`block+0` table index, not a path-layer id).
+3. **Lane offset 0.25·G (`0x141bead30`) — confirmed 2026-12-30**, formula whole above
+   (right-hand side, snapped first point, miter clamp 2L, raw last point for carts, mode 2
+   train no offset).
+4. **No stop reservation; stop = last path point; timeout `max(15000, 3·wait)`; owner
+   spawn dummy `transporter_spawn` — confirmed/kept as leads (2026-12-30)** for the
+   decoded portions (`0x1410fd7a0` write `+0x98`, `0x1410fe940`, `0x1411015f0`,
+   `0x1410fd4c0`); no reservation structure exists in the steering or stop code.
+
+#### 9. Viewer gaps (what our program does today vs the engine)
+
+1. **`chain_ways.rs`:** `ASIDE = 0.35` is ours (`chain_ways.rs:10`); game is
+   `L = 0.25·G = 0.25` tiles for carts. `BEND = 0.3` / `STEPS = 6` are ours (arc
+   smoothing, `:12-13`); game uses line offset + miter intersection clamped to
+   `2L = 0.5` tiles. `APART = 2.5` (`:16`) / `BESIDE = 0.3` (`:18`) and `stop()`'s
+   `taken` reservation (`:140-155`; `chain_scene.rs:267-289`) are ours; game has no
+   reservation and stops at the planner's last path point. `driven()` (`:178`) should
+   consume `0x141bead30`-style points with the game's `G`/table and mode flags (mode 1
+   cart; do not apply to 117 without checking 117 exe).
+2. **`chain_carts.rs`:** timeline has no unit grid, neighbour reading, response function,
+   or speed-factor ramp. `STANDS = [4.0, 4.0]` (`:25`) is ours; 1800 uses
+   Loading/UnloadingTime from assets plus wait formula `0x1410fe940` and timeout
+   `0x1411015f0`. Speed is derived from cfg windows; game multiplies path speed by the
+   nearest/candidate avoidance factor (0–1, up to 1.5) via `handler+0x28`, with schedule
+   blend (`0x14188e9a0`).
+3. **Needed additions to match engine behaviour:** per-`UnitType` block (9×0x98, values
+   from exec/reader, not typed in Rust unless as read constants from exe/data), spatial
+   grid 3×3 neighbour gathering, response formulas/head-on skip/cross rule, speed-factor
+   ramp in handler+0x28, cursor step × factor, stop at last path point without `taken`.
+4. **Not to port from 1800 to 117:** unit-type enum, radii/priority constants and
+   block table are 1800 exe data; check 117's own exe if implementing both (rule in
+   AGENTS section 6).
+
+#### 10. UNKNOWN / INFERRED / NOT PRESENT (with evidence scope)
+
+- **Grid cell size (UNKNOWN):** `grid+0x20` is read in insertion `0x140c05670`
+  (`0x140c057e9`) as cell size; its value/initialisation was not decoded. It does not
+  enter the response math; only whether a neighbour at distance `< 0.9` tiles is always in
+  the 3×3 cells (if cell size is small, could it be missed? no evidence either way).
+  Marked UNKNOWN, not a viewer number.
+- **`U_self+0x50` fallback direction (UNKNOWN):** read only in `0x140c08c00` when
+  `|Q-P_s|² <= 1e-6` (coincident point) and in person `0x140c06d90`; stored integer
+  converted to float and wrapped to `[0,2π)`. Writer/meaning not decoded; affects only
+  near-exact overlap.
+- **Vehicle block `+0x78` (UNKNOWN):** not written by `0x140ee1610` in the decoded writes;
+  likely zero from allocation, but not observed. Not read for Vehicle–Vehicle (Vehicle is
+  type 1; enable bytes needed are `+0x71`, `+0x72`, `+0x77`, all proven 1; `+0x70` proven 0).
+- **Type 3 priority branch (partly decoded, UNKNOWN general conditions):** reachable only
+  when neighbour priority > self priority (`arg13` true); exact full geometry of
+  `0x140c090db..0x140c09175` was short-read, and `t == 0` gate yields scalar 1.5. For all
+  Vehicle–Vehicle pairs priority is 1 = 1, so `arg13` is false and type 3 is never used;
+  cart-cart answer does not depend on it.
+- **Speed factor 15-bit float encode/decode:** bit layout read in `0x141884880` and
+  `0x14188e9a0` (word at handler+0x28; `0x3c00`=1.0); exact mathematical format not
+  written out here as a formula, marked INFERRED (fixed-point with 10-bit mantissa/5-bit
+  exponent, bias 0x70) until written from the instruction layout; values 0..1.5 are
+  handled through this encode/decode path.
+- **Tick cadence / real-time speed:** no game run; cursor units are ms (`path+0x20`,
+  `+0xC8`, `now`), but how often the actor update runs and whether `0x14188e9a0`'s
+  `100·blend` corresponds to exactly one tick per 100 ms unit was not measured. Static
+  formulas above are proven; a runtime measurement is required for wall-clock seconds.
+- **Search-without-find claims:** there is no crossing/queue/yield/reservation find in the
+  decoded traffic call graph and no matching engine text except logistic `Reservation`
+  and `PirateAvoidanceRange`; that is evidence for **NOT PRESENT in the decoded path**, not
+  a proof over every unrelated subsystem (e.g. road/network path planner not re-decoded
+  here). Stop tile selection on a ring and the planner's own grid remain outside this
+  job's proof (Job 204 lead kept as lead).
+- **Game run / picture:** none; all evidence is static exe + shipped asset strings.
+- **One sample cart type?** The response constants are the engine's Vehicle block
+  (`UnitType 1`), not per-asset; all 91 Vehicle assets share block 1. Other types (Ship,
+  Train, Bus, Person) were only touched enough to prove branch selection and table rows,
+  not fully decoded (marked out of scope for Job 219A).
+
+> **Parent raw check 2026-12-30:** bytes/calls confirmed below boundary: `0x140ed95f7 e8 74 1c 00 00` -> `0x140edb270`; `0x140edb6ab e8 e0 c3 d2 ff` -> `0x140c07a90`; `0x140c07d83 e8 18 04 00 00` -> `0x140c081a0`; `0x140c084eb e8 10 07 00 00` -> `0x140c08c00`; `0x140c08725 e8 56 c1 c7 00` -> `0x141884880`; `0x140ee1959` writes 0.2 at `+0x62600` and `0x140ee1963` writes 0.45 at `+0x62604` (Vehicle block base `+0x62580`; +0x80/+0x84); `0x141888ea5 0f b6 48 06 88 4f 58` copies UnitType; `0x14188e80e e8 8d 03 00 00` calls `0x14188eba0`; `0x140c08c00` short shows hard radius `(arg10+arg11)^2`, branch A `max(0,(v16-arg9)/(arg11-arg9))`, branch B `(1-t)*1.5+t`, angular constants 0.985 / 0.8; `0x141884880` decodes/steps/encodes `w[handler+0x28]`; `0x14188e9a0` schedule blend with 0.5/0.6/0.3/1.2/5000/100 constants. 1800 ONLY; 117 219B remains NOT PRESENT below boundary.
+
+---
+
 ### Job 219B — Anno 117: how carts keep apart on a street (219B)
 
 > **Target file:** `docs/anno117/engine/runtime/ANNO117-OBJECT-CONDITION-BITS.md` (append after `## Job 204`); the same subsection can be pasted under `## Job 219` in `docs/shared/fixes/animation-and-feedback.md`. **Anno 117 only**, installed `Anno117.exe` (build 390), read 2026-12-30 from `short`/`callers`/`refs`/`bytes`/`about`/`text`/`slots` + shipped `properties.xml`/`assets.xml`/`templates.xml`; **nothing at or above `0x1478ed000` was read** (paths there are marked UNKNOWN); no game or viewer frame was run. All addresses below are below `0x1478ed000` unless marked "above boundary".
