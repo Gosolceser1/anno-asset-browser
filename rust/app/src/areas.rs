@@ -18,9 +18,13 @@ use crate::shelf::Shelf;
 use crate::{grove_117, grove_1800};
 
 /// Which tile of a session the middle of the building lies on, and the seed of that session: by
-/// these the game decides where trees stand. The viewer's own choice, as no file says it.
+/// these the game decides where trees stand. Both are the viewer's own choice: a player builds where they like, and a
+/// new game of Anno 1800 draws its seed by the clock, 100 + (32 random bits * 9901 >> 32), so 100 to 10000. That is
+/// done by 0x140342e80, which sets up a new game (`imul rcx, rcx, 26ADh; shr rcx, 20h; add ecx, 64h` at 0x140342f92;
+/// confirmed 2026-12-29); nothing is read there, it only says which seeds there can be. Whether a new game of Anno 117
+/// draws the same way: NOT CHECKED.
 const STANDS_ON: i32 = 200;
-const SEED: u32 = 0;
+const SEED: u32 = 1800;
 
 /// Whether *at* lies in one of the outlines: there stands the building.
 fn is_built(outlines: &[&Vec<[f64; 2]>], [x, z]: [f64; 2]) -> bool {
@@ -153,7 +157,17 @@ pub fn opened(shelf: &Shelf, cfg: &str, picks: Picks) -> Result<Model, String> {
             Default::default()
         }
     };
-    let mut model = shelf.model_with(cfg, picks, mounts, &lives)?;
+    let (gives, land) = std::sync::mpsc::channel();
+    let under = &tiles;
+    let paints = move || match shelf.land(cfg, under) {
+        Ok(own) => drop(gives.send(own)),
+        Err(why) => tells(&format!("NOT FOUND, no ground: {why}")),
+    };
+    let mut model = std::thread::scope(|scope| {
+        // It ends its sender with it, so that nobody waits for what was not found.
+        scope.spawn(paints);
+        shelf.model_with(cfg, picks, mounts, &lives, Some(land))
+    })?;
     let mirrored = is_mirrored(game.which);
     let seen = |own: &Tile| {
         let ([x, z], [right, up, left, down]) = (own.middle, own.quarters);

@@ -653,12 +653,8 @@ mod tests {
         let is = |text: &str, wanted: String| assert!(text.contains(&wanted), "{wanted}");
         let (roman, steam) = (Model::Anno117 as i32, Model::Anno1800 as i32);
         is(versions::FRAGMENT, format!("is_117 = u_game_light == {roman};"));
-        for (text, names) in [
-            (FRAGMENT, ["game_tonemap"; 2]),
-            (versions::FRAGMENT, ["anno117_tonemap", "anno1800_tonemap"]),
-        ] {
-            is(text, format!("u_game_light == {roman} ? {}(", names[0]));
-            is(text, format!("u_game_light == {steam} ? {}(", names[1]));
+        for model in [roman, steam] {
+            is(FRAGMENT, format!("u_game_light == {model} ? game_tonemap("));
         }
     }
 

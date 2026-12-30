@@ -131,16 +131,43 @@ impl Pixels {
         Some(Self { across, down, own }.smaller(most as usize))
     }
 
+    /// The same, and those of one and of two numbers a pixel too, in red and green (BC4, BC5), as heights are.
+    pub fn read_all(file: &[u8], most: u32) -> Option<Self> {
+        if let Some(own) = Self::read(file, most) {
+            return Some(own);
+        }
+        let dds = Dds::read(file)?;
+        let fits = |own: &&(u32, u32, &[u8])| own.0 <= most && own.1 <= most;
+        let &(across, down, blocks) = dds.levels.iter().find(fits).or(dds.levels.last())?;
+        let (across, down) = (across as usize, down as usize);
+        let block = |of: &dyn Fn(usize) -> [u8; 2]| {
+            std::array::from_fn(|at| {
+                let [red, green] = of(at);
+                [red, green, 0, 255]
+            })
+        };
+        let own = match dds.format {
+            0x8DBB => unpack(blocks, across, down, 8, |own| block(&|at| [blended(own, at), 0]))?,
+            0x8DBD => unpack(blocks, across, down, 16, |own| {
+                block(&|at| [blended(own, at), blended(&own[8..], at)])
+            })?,
+            _ => return None,
+        };
+        Some(Self { across, down, own }.smaller(most as usize))
+    }
+
     /// Its colours from 0 to 1 at that place, between its pixels; it goes on on all sides.
     pub fn between(&self, u: f64, v: f64) -> [f64; 4] {
         let [x, y] = [u * self.across as f64 - 0.5, v * self.down as f64 - 0.5];
         let ([left, top], [right, low]) = ([x.floor(), y.floor()], [x - x.floor(), y - y.floor()]);
-        let pixel = |x: f64, y: f64| {
-            let [x, y] = [x.rem_euclid(self.across as f64), y.rem_euclid(self.down as f64)];
-            self.own[y as usize * self.across + x as usize].map(|own| f64::from(own) / 255.0)
+        // The two beside each other, the second past the last one is the first again.
+        let two = |own: f64, side: usize| {
+            let first = (own as i64).rem_euclid(side as i64) as usize;
+            [first, if first + 1 == side { 0 } else { first + 1 }]
         };
-        let [a, b] = [pixel(left, top), pixel(left + 1.0, top)];
-        let [c, d] = [pixel(left, top + 1.0), pixel(left + 1.0, top + 1.0)];
+        let ([x, right_x], [y, low_y]) = (two(left, self.across), two(top, self.down));
+        let pixel = |x: usize, y: usize| self.own[y * self.across + x].map(|own| f64::from(own) / 255.0);
+        let [a, b, c, d] = [pixel(x, y), pixel(right_x, y), pixel(x, low_y), pixel(right_x, low_y)];
         std::array::from_fn(|at| {
             let [above, below] = [a[at] + (b[at] - a[at]) * right, c[at] + (d[at] - c[at]) * right];
             above + (below - above) * low
@@ -247,6 +274,20 @@ pub fn blended(own: &[u8], at: usize) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn heights_are_pictures_of_one_number() {
+        let mut file = vec![0; 128];
+        file[..8].copy_from_slice(b"DDS \x7C\0\0\0");
+        for (at, own) in [(12, 4_u32), (16, 4), (28, 1), (80, 4), (84, u32::from_le_bytes(*b"BC4U"))] {
+            file[at..at + 4].copy_from_slice(&own.to_le_bytes());
+        }
+        // From 200 to 40: the first pixel has the first of them, the second one the other, all others the first.
+        file.extend([200, 40, 0b1000, 0, 0, 0, 0, 0]);
+        assert!(Pixels::read(&file, 4).is_none());
+        let own = Pixels::read_all(&file, 4).unwrap();
+        assert_eq!(own.own[..3], [[200, 0, 0, 255], [40, 0, 0, 255], [200, 0, 0, 255]]);
+    }
 
     #[test]
     fn a_palette_is_plain_pixels_in_a_dds() {
