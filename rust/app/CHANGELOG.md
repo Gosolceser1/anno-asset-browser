@@ -10,6 +10,31 @@ number and the date. The parts of a version: **Added**, **Changed**, **Fixed**, 
 
 ## Not released yet
 
+### Added
+- "Build on one ground": a building that you take away gives way, breaks and comes down with dust; the paving goes last and the neighbours stay. In Anno 1800 with the game's own sound.
+- "Build on one ground": copy a building that stands (C) and move it (M); Undo puts it back.
+- A saved production chain comes back with its carts driving, in both games.
+- Anno 117: "Arrange scene" turns a building by 45 degrees where the game lets it stand so.
+- By the word `--land` a building opened alone, or a whole scene, stands on the ground of its region, in both games (the switch in View follows).
+- Beside a mod's building now stand the game's buildings of its own kind: beside a winery the Vintner first.
+
+### Changed
+- The style report makes far fewer remarks on buildings that are the game's own: large surfaces are compared with large ones of the same kind of building, and scraps such as ropes no longer count like walls.
+- The ground of a region ends softer, and the grid's lines stop before it.
+
+### Fixed
+- A mod that names a file outside its own folder ends with "Ended with problems" and names the file.
+- A style report asked for after a new version was installed no longer takes the old version's measurements.
+
+### Faster
+- The style report on a mod: about 24 s the first time and 8.5 s after that, where it took up to three minutes.
+
+### Known problems
+- A building that is taken away: the motion is ours for now, not yet the games' own collapse; Anno 117 has no sound for it.
+- The rim of a region's ground is more yellow than the ground inside.
+- The style report still makes a remark on about one in six of the games' own buildings.
+- In Anno 117, a second building clicked while the first is still landing can leave its place empty for some seconds.
+
 ## v0.0.19, 2026-12-30, about 17:30
 
 ### Added
