@@ -13,6 +13,7 @@ use anno_files::markers::Markers;
 use anno_files::people::Actor;
 use anno_files::scene::{self, Extent, SCENE, SUFFIX, Stand};
 
+use super::beside::BESIDE;
 use super::does::Does;
 use super::find::{self, Entry, Runs};
 use super::leads::{self, Lead};
@@ -27,6 +28,8 @@ const NAMED: usize = 12; // of those that are missing
 const KIND: &str = "Scene";
 /// How `chain_scene` begins what it says of something that is missing.
 const LACKS: &str = "NOT DRAWN: ";
+/// How `beside` begins what it says when the kind of a building was guessed.
+pub(super) const GUESSED: &str = "GUESSED: ";
 const EMPTY: &str = "The scene is empty. More > Compare with another… puts two objects in it";
 
 /// What a scene is changed by.
@@ -75,6 +78,8 @@ pub(super) struct Carts {
 pub(super) struct Chain {
     name: String,
     lacks: Vec<String>,
+    /// The kind of the building in its middle, when nothing of the game says it.
+    guess: Option<String>,
 }
 
 impl Chain {
@@ -89,7 +94,8 @@ impl Chain {
                 all.push(own);
             }
         }
-        Self { name, lacks: all }
+        let guess = said.iter().find_map(|own| own.strip_prefix(GUESSED)).map(str::to_owned);
+        Self { name, lacks: all, guess }
     }
 }
 
@@ -190,6 +196,8 @@ pub(super) fn about(shelf: &Shelf, stands: &[Stand], chain: Option<&Chain>) -> F
         text: own.clone(),
         copies: None,
     }));
+    let guess = chain.and_then(|own| own.guess.clone());
+    lines.extend(guess.map(|text| facts::Line { label: "Kind guessed", text, copies: None }));
     Facts {
         name: chain.map_or(KIND, |own| &own.name).into(),
         lines,
@@ -407,9 +415,15 @@ impl State {
         }
         let Whole { stands, goes, tour, said } = match read {
             Ok(own) => own,
+            Err(why) if name.ends_with(BESIDE) => {
+                return self.say(format!("Its neighbors cannot be shown: {why}"));
+            }
             Err(why) => return self.say(format!("The chain cannot be shown: {why}")),
         };
-        self.scenes.takes(shelf.which(), stands, &format!("Show the chain {name}"));
+        let is_chain = !name.ends_with(BESIDE);
+        self.rounds.set(!is_chain);
+        let what = if is_chain { format!("Show the chain {name}") } else { name.clone() };
+        self.scenes.takes(shelf.which(), stands, &what);
         self.scenes.chain.replace(Some(Chain::of(name, &said)));
         self.scenes.carts.replace(Some(Arc::new(Carts { goes, tour })));
         self.shows_scene(true);

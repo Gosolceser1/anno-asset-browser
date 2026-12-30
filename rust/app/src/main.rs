@@ -166,6 +166,7 @@ mod titles;
 mod together;
 mod tour;
 mod trace;
+mod turns;
 mod unit_scale;
 mod usage;
 mod views;
@@ -173,7 +174,6 @@ mod volcano;
 mod ways_in;
 mod window;
 mod wishes;
-#[allow(dead_code)] // until the trees fall on main
 mod woodcutters;
 
 use std::path::Path;

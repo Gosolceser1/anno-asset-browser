@@ -248,6 +248,8 @@ LowProductivity, Cheer, Boosted, Riot, RiotSpecial01, RiotSpecial02, RiotSpecial
 RiotSpecial01=6, RiotSpecial02=7, RiotSpecial03=8; the runtime table is `[0x1462da328]+0x4E4+type*4`
 (0..8). `[0x1462da328]+0xEA0` is the `SequenceIDs` (SequenceType -> CFG/Mesh SequenceID) table used by
 `0x141543cd0`/`0x141600d90`; `+0xEA4` (not working), `+0xF7C` (working), `+0xF84` (Shipyard progress)
+>
+> **Job 209, clarified 2026-12-30:** `+0xF7C` is not one global sequence id: the table at `[0x1462da328]+0xEA0` is indexed by SequenceType **place** (`+0xEA0 + place*4`); `+0xF7C = +0xEA0 + 55*4` = `SequenceIDs[55]` = `work01` = 3000. Hunter/prey sequences: Hunter 11, Prey 12; death01 place 6, walk02 38, walk03 39, work01 55 (full answer "Job 209" in `docs/shared/fixes/animation-and-feedback.md`).
 are global Mesh sequence IDs. In shipped properties the FeedbackSequenceIDs values equal the enum
 indices 0..8.
 
@@ -826,6 +828,8 @@ Speed inside `0x141883570` → `0x140c06510(actor, class=17, baseSpeed=-1.0f, &o
 - **properties.xml**: PersonSpawners defaults `UnitClass 0`, `Amount_Default 8`, `Amount_RegularTractor 4`, `SuitableWorkSequences work03;work04;work05`, `WorkingSequenceTimeMin 30000`, `WorkingSequenceTimeMax 60000`; VehicleSpawners defaults `Amount_BaseModulesCount 1`, `Amount_AdditionalModulesCount 2`, `DrivesRegularPattern 1`, `DrivesRectengularInGrid 1`, `VehicleType Tractor`; GlobalConfig SequenceIDs: `idle01 1000`, `walk01 2000`, `work03 3002`, `work04 3003`, `work05 3004`, `stand01 4000`.
 - **datasets.xml**: FeedbackBehaviour items in place order (FarmWorker at place 7 with Id 25, FarmWorkerMotorized place 8 Id 33, INTERNAL_TransportationStreet place 18 Id 12); SequenceType places 57/58/59 work03/04/05, 74 stand01 (Id 61), 105 idleLoaded01 (Id 93), 106 walkingLoaded01 (Id 94); FeedbackSpecialLayer places Fishery 0, FarmFields_Person 1, FarmFields_Vehicle 2, Lumberjack 3, Hunter 4, CleanCanal 5.
 - **Exe name tables**: `0x1452d2690` 35 names: 7 FarmWorker, 8 FarmWorkerMotorized, 18 INTERNAL_TransportationStreet; `0x1452c4020` 113 names: 0 default, 1 idle01, 2 idle02, 37 walk01, 55–73 work01..work19 (57 work03, 58 work04, 59 work05), 74 stand01, 105 idleLoaded01, 106 walkingLoaded01; `0x1452d2658` 3 names Tractor/Harvester/Fertilizer.
+>
+> **Job 209, confirmed/corrected 2026-12-30:** dataset `FeedbackBehaviour` places **11 = `Hunter`** (Id 29), **12 = `Prey`** (Id 30), 18 = `INTERNAL_TransportationStreet` (Id 12); places 7/8/18 confirmed; `0x1452d2690` 35 names and `0x142112c21 66 45 89 66 10` reader confirmed; `FeedbackSpecialLayer` Hunter = place **4** (Id 5) confirmed; `142762 Hunters` has no `DefaultBehaviour` (inherits `ResidencePerson`), but spawner `0x140bf4f70` forces places 11/12. Speed resolver `0x140c06510` formula and `0x14186cf20` cases 17→37, 31→38 confirmed; **add** 32→37, 33→39, 0→[1,2,3,4,74,14,15]; hunter/prey default TakeFromCFG → sequence speed × UnitScaleFactor 0.5. Full names: Hunter 11, Prey 12; death01 6, work01 55, walk02 38, walk03 39.
 
 ### Address / byte table (what code does · viewer today/not used · finds again)
 
@@ -883,4 +887,3 @@ Viewer today: **not used** for all rows — `rust/app/src/fields.rs` only builds
 - Farm worker walk speed numeric value: formula proven via `0x140c06510` (CFG walk sequence speed × UnitScaleFactor 0.5); the worker cfg's sequence speed float was not extracted; no game frame observed.
 - Only grain field 1010270 and cattle pasture 1010271 were checked in shipped data; other farm fields/pastures (sheep, pig, hops, cotton, etc.) were not surveyed for sibling `.fc` or variations.
 - Scratch `job146` deleted; no repository files were edited.
-

@@ -119,8 +119,11 @@ pub fn larger(radius: f64) -> f64 {
 /// That of one object, and when it has begun.
 pub struct SiteDust {
     kind: Kind,
-    matrix: Matrix,
-    began: Vec<f64>,
+    /// How many times as large as its file, and how it is turned beside the object.
+    large: f64,
+    turn: f64,
+    /// Since when, and where.
+    began: Vec<(f64, Matrix)>,
     /// When the show began that plans or builds it.
     show: f64,
 }
@@ -141,8 +144,17 @@ impl SiteDust {
         ));
         // Where the viewer has x the other way round, a turn goes the other way too.
         let turn = if is_mirrored(game.which) { -turn } else { turn };
-        let matrix = placed([0.0; 3], large, turn, 1.0);
-        Ok(Self { kind: Kind::read(file, game)?, matrix, began: Vec::new(), show: 0.0 })
+        Ok(Self { kind: Kind::read(file, game)?, large, turn, began: Vec::new(), show: 0.0 })
+    }
+
+    /// The object is set down at the second *now* where that says (x, y, z and its turn).
+    pub fn falls(&mut self, [x, y, z, turn]: [f64; 4], now: f64) {
+        self.began.push((now, placed([x, y, z], self.large, turn + self.turn, 1.0)));
+    }
+
+    /// It goes on in a scene whose clock is so many seconds ahead of the one before.
+    pub fn goes_on(&mut self, shift: f64) {
+        self.began.iter_mut().for_each(|own| own.0 += shift);
     }
 
     /// Bring it to the card.
@@ -160,18 +172,19 @@ impl SiteDust {
     /// is heard of the show says when.
     pub fn comes_with(&mut self, heard: &[(Moment, f64)]) {
         let built = heard.iter().filter(|own| own.0.what == What::Built);
-        self.began.extend(built.map(|own| self.show + own.0.at));
+        let matrix = placed([0.0; 3], self.large, self.turn, 1.0);
+        self.began.extend(built.map(|own| (self.show + own.0.at, matrix)));
     }
 
     /// Whether some is in the air at the second *now*, or is still to come.
     pub fn is_seen(&self, now: f64) -> bool {
-        self.began.iter().any(|own| now - own < self.kind.lasts())
+        self.began.iter().any(|own| now - own.0 < self.kind.lasts())
     }
 
     /// What is seen of it at the second *now*, in that light and wind.
     pub fn now(&mut self, now: f64, around: (&Hour, Option<([f64; 2], f64, f64)>)) -> Vec<Stands> {
-        let (kind, matrix) = (&mut self.kind, &self.matrix);
-        self.began.iter().flat_map(|own| kind.struck(around, matrix, now - own)).collect()
+        let kind = &mut self.kind;
+        self.began.iter().flat_map(|own| kind.struck(around, &own.1, now - own.0)).collect()
     }
 }
 

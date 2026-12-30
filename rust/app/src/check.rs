@@ -1,9 +1,10 @@
 //! Tries the program without showing a window: what it draws, the camera, and all shows.
 use std::path::Path;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use anno_crowd::opening::spread::Direction;
 use anno_effects::shots::ALONE;
+use anno_files::scene::Stand;
 
 use crate::card::*;
 use crate::choice::Part;
@@ -430,6 +431,7 @@ fn lives(scene: &mut Scene) -> Result<(), String> {
 
 /// --hand <game> <cfg> <x> <z> <degrees> [state]: one holds that building over the scene. *state*:
 /// nothing or free, a number of Anno 1800 (`planned::Hold`), or plan.
+/// With --steps: how long each step of it took.
 fn in_hand(scene: &mut Scene) -> Result<(), String> {
     let words: Vec<_> = crate::told("--hand").take_while(|own| !own.starts_with("--")).collect();
     let [game, name, x, z, turn, state @ ..] = &words[..] else {
@@ -443,13 +445,76 @@ fn in_hand(scene: &mut Scene) -> Result<(), String> {
     };
     let shelf = crate::shelf::Shelf::read(Path::new(game))?;
     let model = shelf.model(name, crate::plays::Picks::default())?;
+    let is_timed = std::env::args().any(|word| word == "--steps");
+    if is_timed {
+        opening_times::goes_on(&model.times);
+        opening_times::took("rest of reading");
+    }
+    if is_timed {
+        crate::window::say(&format!("in the hand: before it {}", pictures(scene, 6)?));
+    }
     let begins = Instant::now();
     scene.takes_in_hand(Some(model))?;
     let took = begins.elapsed().as_secs_f64() * 1000.0;
-    crate::window::say(&format!("the building in hand came to the card in {took:.0} ms"));
-    let own = anno_files::scene::Stand { cfg: name.clone(), x: number(x)?, z: number(z)?, turn: number(turn)? };
+    if is_timed {
+        // As while pictures are drawn: a turn for each, and how long the picture waits for it.
+        let mut turns = Vec::new();
+        loop {
+            let turn = Instant::now();
+            let is_more = scene.hand_comes(false);
+            turns.push(turn.elapsed().as_secs_f64() * 1000.0);
+            if !is_more {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(4)); // the rest of the picture
+        }
+        turns.sort_by(|a, b| b.total_cmp(a));
+        let longest: Vec<_> = turns.iter().take(8).map(|own| format!("{own:.1}")).collect();
+        let (longest, all) = (longest.join(", "), turns.len());
+        crate::window::say(&format!("in the hand: {}", opening_times::told()));
+        crate::window::say(&format!("in {all} turns, the longest {longest} ms"));
+        let held = crate::turns::longest(8).join("; ");
+        crate::window::say(&format!("in the hand: held by {held}"));
+    }
+    crate::window::say(&format!("the building in hand held the picture for {took:.1} ms"));
+    let own = Stand { cfg: name.clone(), x: number(x)?, z: number(z)?, turn: number(turn)? };
     scene.moves_hand(&own, hold);
-    scene.waits_for_hand()
+    if is_timed {
+        crate::window::say(&format!("in the hand: its pictures {}", pictures(scene, 6)?));
+    }
+    scene.waits_for_hand()?;
+    sets_down(scene, name)
+}
+
+/// How long each of the next *many* pictures holds the thread that draws, in milliseconds.
+fn pictures(scene: &mut Scene, many: u32) -> Result<String, String> {
+    let from = scene.second();
+    let mut one = |number| {
+        let begins = Instant::now();
+        scene.step(from + f64::from(number) / PACE)?;
+        scene.draw()?;
+        Ok(format!("{:.1}", begins.elapsed().as_secs_f64() * 1000.0))
+    };
+    let all: Result<Vec<_>, String> = (1..=many).map(&mut one).collect();
+    Ok(format!("{} ms", all?.join(", ")))
+}
+
+/// --set-down <x> <z> <degrees> [and more of them] <seconds>: what one holds is set down there,
+/// and the picture is that many seconds later.
+fn sets_down(scene: &mut Scene, name: &str) -> Result<(), String> {
+    let words: Vec<_> = crate::told("--set-down")
+        .map_while(|own| own.parse::<f64>().ok())
+        .collect();
+    let Some((seconds, places)) = words.split_last() else { return Ok(()) };
+    for own in places.chunks_exact(3) {
+        let own = Stand { cfg: name.into(), x: own[0], z: own[1], turn: own[2] };
+        scene.sets_down(&own);
+    }
+    let from = scene.second();
+    for step in 0..=(seconds * PACE).round() as i64 {
+        scene.step(from + step as f64 / PACE)?;
+    }
+    Ok(())
 }
 
 /// The show and the second that were asked for.

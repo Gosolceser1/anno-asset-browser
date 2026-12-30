@@ -136,6 +136,8 @@ At +0x20 the tick also stores `needed% * asset[+0x38] * tiles / 10000`, probably
 | 8 | reset; waits WorkerPause (+0x30) |
 
 Trip time, `sub_140d61390`: `InfluenceRadius / 0.3 * 1000 + 2000` ms. This uses the raw, uncapped radius, so a radius above 30 makes workers slower without enlarging the area. Radius 30 gives 102 s.
+>
+> **Job 211, confirmed 2026-12-30:** trip formula `InfluenceRadius/0.3*1000+2000 ms` (raw radius; R9=31999, R11=38666, R13=45333); `AdditionalTreePropPercent` default 0 and `0x140d61660` returns for `<=0`; 19 buildings use 4 Woodcutter classes + 2 SA FruitCollector classes, `MaxWorkerAmount` 2/3 and `AdditionalWorkerForForestation` 3/4/6/9 per asset; worker timings/routes/sequences and cycle tie in `docs/shared/fixes/animation-and-feedback.md` "Job 211".
 
 ## Tree props
 
@@ -319,6 +321,8 @@ Corrections to the earlier table:
 
 Game data (4 regions, from assets.xml):
 - Lumberjack, Hunter and Hunter2 share one tree GUID per region. PlantPercent is 80 in two regions, 50 in one and 40 in one.
+>
+> **Job 209, confirmed 2026-12-30:** hunter rows re-read against extracted `assets.xml`: 1010558 R11 Hunter W2 A9 P10000 CutTree0; Arctic 112667 R11 Hunter W2 A6 P10000 Init%5 CutTree0; 112673 R13 Hunter2 W2 A6 P10000 Init%5 CutTree0; 116034 R11 Hunter W2 A6 P10000 Init%5 CutTree0. Their `FactoryBase/FactoryOutputs` `CycleTime` 60/60/90/15 s are NOT read by hunter feedback code (hunters walk out on their own; see "Job 209" in `docs/shared/fixes/animation-and-feedback.md`).
 - Coconut, Camphor and Citrus have Prio 1, 2 and 3, with PlantPercent 100 (Camphor 50 in one region). These are the only types with Prio.
 - LeafTrees, FirTrees and CypressTrees have PlantPercent 60 down to 10 and no Prio.
 - **No region has Mod1–Mod10 entries.** A mod that uses those types needs a Region `Trees` entry (tree GUID, PlantPercent), or nothing gets planted. INFERRED from GUID 0 / PlantPercent 0.

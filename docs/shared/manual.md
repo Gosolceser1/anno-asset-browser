@@ -229,7 +229,8 @@ Blender…*. If you have none, it opens Blender's download page.
 
 A model that you or another modder made opens with the game's own files behind it: *☰* → *Open from outside the game*.
 
-- *A file…* opens a `.cfg` from anywhere on the disk; *A folder…* takes a whole mod and opens its first object.
+- *A file…* opens a `.cfg` from anywhere on the disk, or a whole mod packed as `.zip`; *A folder…* takes a whole mod.
+  Of a mod its first object opens. A `.cfg` alone finds only what lies beside it: if files are missing, open the folder.
 - Nothing is copied and nothing in the game's folder changes. The files lie over the game's only in this program, until
   *Back to the game as it is* or until you close it.
 - The card (exploded view) says *From outside the game: 171 files. They name 109 of these, 139 of the game's, 7 found nowhere*.
@@ -237,6 +238,12 @@ A model that you or another modder made opens with the game's own files behind i
 - The program finds out itself for which game the model was made, by the files that it names, and changes to that game.
 - A mod's lists of changes (`<ModOps>`) count, so its buildings stand in the list and in the build menu with their names
   and prices. The list behind the card's line says what was changed, and what could not be.
+- *Stand it beside the game's* puts the building on one ground between the four different buildings of the game that are nearest to
+  it (its kind, its region, its size), in the same light, and the camera rides round them once. For a building on land none at
+  the water is taken. *Info* says *Kind guessed* when no list of the game knows the building: then they can be the wrong ones.
+- *Compare its style with the game's*, also a line of the card, tells in three groups what will not work, what stands out
+  and what fits. Only the mod's own files are judged. It takes some seconds for each object; *Copy the report* takes the
+  text along.
 - Such an object is not kept under *Recent* and cannot be a favorite.
 
 ---
@@ -354,7 +361,7 @@ A grey line has nothing to do for the open object; often it says why. *(1800)* o
 | Under | Lines |
 |---|---|
 | the menu itself | *Find anything…*, *Open output folder*, *Choose output folder…*, *Open Blender project…*, *Quit* |
-| *Open from outside the game* | *A file…*, *A folder…*, *Back to the game as it is* |
+| *Open from outside the game* | *A file…*, *A folder…*, *Stand it beside the game's*, *Compare its style with the game's*, *Copy the report*, *Back to the game as it is* |
 | *Extract and check* | *Extract everything*, *Extract what patches changed*, *Extract everything for Blender*, *My own selection…*, *Trial run*, *Check the game files*, *Check an extraction…*, *Patched files…*, *Check the object in Blender*, *Folder sizes*, *Load order*, *Profile sizes*, *Audit descriptor chains* |
 | *Games and programs* | *Choose game folder…*, *Find installed games again*, *Locate Blender…*, *Locate rdm4…*, *Locate texconv…*, *Locate FileDBReader…* |
 | *Appearance* | *Larger text*, *A random show for each object I open*, *Reset window position*; *Theme*: *Dark*, *Light*, *High contrast* |

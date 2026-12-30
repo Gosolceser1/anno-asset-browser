@@ -5,18 +5,25 @@
 //! and how far from it they stop is the game's (`anno_files::woodcutters`). OURS: they go straight
 //! and only round their own building, not round the trees, and they come and go in a moment
 //! (`FADES`): the way that the game finds for them was not read.
+use std::collections::HashMap;
+
 use anno_files::carts::Look;
 use anno_files::cfg::{Node, Place};
 use anno_files::game::Game;
+use anno_files::markers::{BUILDS, Markers};
 use anno_files::people::{Actor, Step, Timeline};
 use anno_files::sequence::Sequences;
 use anno_files::woodcutters::{Plays, Woodcutters};
 
 use crate::chain_carts::picked;
+use crate::chain_scene::GATE;
 use crate::dice::Dice;
+use crate::grove::Round;
 
 /// OURS, thousandths of a second: so long they take to appear and to be gone.
 const FADES: i64 = 300;
+/// So many falls are told in the log.
+const TOLD: usize = 6;
 /// OURS, tiles: so far from the walls of their building they go.
 const BESIDE: f64 = 0.3;
 
@@ -27,6 +34,24 @@ pub struct Felled {
     pub worker: usize,
     pub tree: [f64; 2],
     pub falls: f64,
+}
+
+/// The trees that these *rounds* fell, whose tiles have these *places*. Anno 117 says of nobody when
+/// they are home again, and counts them free once the tree falls: whoever is seen goes home first,
+/// as long as the way out takes, and somebody else goes meanwhile. Nobody is seen for a tree that
+/// is too young: Anno 1800 sends nobody there (0x140d61500).
+pub fn felled(rounds: &[Round], places: &[[f64; 3]]) -> Vec<Felled> {
+    let mut busy: Vec<f64> = Vec::new();
+    let mut found = Vec::new();
+    for own in rounds {
+        let (Some(falls), Some([x, _, z])) = (own.fells, places.get(own.tile)) else { continue };
+        let free = busy.iter().position(|until| *until <= own.leaves);
+        let worker = free.unwrap_or(busy.len());
+        busy.resize(busy.len().max(worker + 1), 0.0);
+        busy[worker] = own.home.max(falls + own.arrives - own.leaves);
+        found.push(Felled { worker, tree: [*x, *z], falls });
+    }
+    found
 }
 
 /// Where they come from.
@@ -64,6 +89,19 @@ fn crosses(one: [f64; 2], other: [f64; 2], ground: [[f64; 2]; 2]) -> bool {
 }
 
 impl Hut {
+    /// Where its carts begin (its .ifo); without that they come out of its middle.
+    pub fn of(markers: &Markers) -> Self {
+        let gate = markers.boxes.iter().find(|own| own.name == GATE);
+        let gate = gate.map_or([0.0; 2], |own| [own.place[0], own.place[2]]);
+        let mut corners = markers.of_kind(BUILDS).flatten().peekable();
+        let ground = corners.peek().is_some().then(|| {
+            corners.fold([[f64::INFINITY, f64::NEG_INFINITY]; 2], |own, at| {
+                [0, 1].map(|axis| [own[axis][0].min(at[axis]), own[axis][1].max(at[axis])])
+            })
+        });
+        Self { gate, ground }
+    }
+
     /// The way to a point: straight, or by the corners of the building if that is in the way.
     pub(crate) fn way(&self, to: [f64; 2]) -> Vec<[f64; 2]> {
         let straight = vec![self.gate, to];
@@ -229,9 +267,11 @@ pub fn of(
     let (mut found, mut said) = (Vec::new(), Vec::new());
     let dice = Dice::of("woodcutters");
     let many = felled.iter().map(|own| own.worker + 1).max().unwrap_or(0);
+    let mut does_as = HashMap::new();
     for worker in 0..many {
         let Some(Look { file, .. }) = picked(looks, dice.roll()) else { continue };
-        let Some(does) = does(game, file, plays, size) else {
+        let does = *does_as.entry(file.clone()).or_insert_with(|| does(game, file, plays, size));
+        let Some(does) = does else {
             said.push(format!("NOT DRAWN: {file}: it does not walk or fells nothing"));
             continue;
         };
@@ -248,7 +288,14 @@ pub fn of(
             found.push((Actor::going(file.clone(), told.sized(size)), Place::default()));
         }
     }
-    said.insert(0, format!("{} go out to fell trees", found.len()));
+    let mut falls: Vec<_> = felled.iter().filter(|own| own.falls > 0.0).collect();
+    falls.sort_by(|a, b| a.falls.total_cmp(&b.falls));
+    let first = falls.iter().take(TOLD).map(|own| {
+        let (seconds, [x, z]) = (own.falls / 1000.0, own.tree);
+        format!("; one falls at {seconds:.1} s of its clock, {x:.1} and {z:.1} from the middle")
+    });
+    let first: String = first.collect();
+    said.insert(0, format!("{} go out to fell trees{first}", found.len()));
     said.dedup();
     (found, said)
 }
@@ -270,6 +317,24 @@ mod tests {
 
     const DOES: Does = Does { speed: 0.3, walks: 2000, fells: 3000, waits: 5000.0, stops: 0.15 };
     const HUT: Hut = Hut { gate: [1.5, 0.0], ground: Some([[-2.0, 2.0], [-1.5, 1.5]]) };
+
+    #[test]
+    fn who_walks_home_is_not_sent_again() {
+        let one = |tile, leaves: f64, fells| {
+            let arrives = leaves + 20.0;
+            Round { worker: 0, tile, leaves, arrives, fells, home: arrives }
+        };
+        let rounds = [
+            one(0, 0.0, Some(20.0)),
+            one(1, 25.0, Some(45.0)),
+            one(1, 40.0, None),
+            one(0, 41.0, Some(61.0)),
+        ];
+        let found = felled(&rounds, &[[1.0, 0.0, 2.0], [3.0, 0.0, 4.0]]);
+        let own: Vec<_> = found.iter().map(|own| (own.worker, own.tree, own.falls)).collect();
+        let [near, away] = [[1.0, 2.0], [3.0, 4.0]];
+        assert_eq!(own, [(0, near, 20.0), (1, away, 45.0), (0, near, 61.0)]);
+    }
 
     fn at(own: &Timeline, ms: f64) -> [f64; 2] {
         let [x, _, z] = own.place(ms / 1000.0).position;

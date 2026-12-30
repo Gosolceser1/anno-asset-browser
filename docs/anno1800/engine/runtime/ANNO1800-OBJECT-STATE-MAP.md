@@ -45,6 +45,7 @@
 - [Job 207 — Anno 1800: taking a building away and moving one in the build mode (2026-12-30, installed `Anno1800.exe` raw `about`/`short`/`callers`/`slots`/`code`/`bytes` + shipped `datasets.xml`/`assets.xml`/`properties-toolone.xml`/`texts_english.xml`; static only, nothing runtime-run) — PROVEN unless marked](#job-207--anno-1800-taking-a-building-away-and-moving-one-in-the-build-mode-2026-12-30-installed-anno1800exe-raw-aboutshortcallersslotscodebytes--shipped-datasetsxmlassetsxmlproperties-toolonexmltexts_englishxml-static-only-nothing-runtime-run--proven-unless-marked)
 - [Job 202 — Anno 1800: how tall a building may be under the arch of a gate or a bridge (2026-12-30, installed `Anno1800.exe` raw `short`/`code`/`callers`/`bytes`/`about` + shipped `assets.xml`/`properties.xml`/`.ifo`; subagent refs `0x140b20f00`, `0x140b1d410`, `0x140d04680`, `0x140b1c020`, `0x140ca9660`/`0x140cab8f0`, `0x141fa9c70`; static only, nothing runtime-run) — PROVEN unless marked](#job-202--anno-1800-how-tall-a-building-may-be-under-the-arch-of-a-gate-or-a-bridge-2026-12-30-installed-anno1800exe-raw-shortcodecallersbytesabout--shipped-assetsxmlpropertiesxmlifo-subagent-refs-0x140b20f00-0x140b1d410-0x140d04680-0x140b1c020-0x140ca96600x140cab8f0-0x141fa9c70-static-only-nothing-runtime-run--proven-unless-marked)
 - [Job 204 (Anno 1800, 2026-12-30, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`floats`/`field`/`callers`/`both about` + shipped `properties.xml`/`assets.xml`; no game run): how carts and people on a street keep from going through each other — PROVEN unless marked](#job-204-anno-1800-2026-12-30-installed-anno1800exe-raw-shortcodebytesfloatsfieldcallersboth-about--shipped-propertiesxmlassetsxml-no-game-run-how-carts-and-people-on-a-street-keep-from-going-through-each-other--proven-unless-marked)
+- [Job 213 — Anno 1800: what one sees while a building is taken away (parent own piece, 2026-12-30)](#job-213--anno-1800-what-one-sees-while-a-building-is-taken-away-parent-own-piece-2026-12-30)
 <!-- contents: end -->
 
 Anno 1800 per-object runtime state: condition mask, running sequence, transformer gates. Entries migrated from Old docs are leads until confirmed in Anno1800.exe (AGENTS.md 3).
@@ -862,6 +863,11 @@ confirmed 2026-12-28 by `checks`, read again in today's exe:
 - **`0x140ee8c50`** fills unit manager hash map **+0x6D0F8** per building GUID: bit 1 (2) if PersonSpawners non-empty, bit 2 (4) if VehicleSpawners non-empty; lookup **`0x140ef8600`** returns flags word.
 - **`0x140bee030`** builds area spawn-slot list **[Job 203, confirmed 2026-12-30: vehicle slot +0x29=1, +0x2A word VehicleType; initial timestamp now-0x267A; see "Job 203".]** (entries 0x30 B): person slot `+0x29=0`; vehicle slot **`+0x29=1`**, **`+0x2A` word VehicleType** from record+0x14 (`0x140bee5b8..d5`).
 - **Target recompute `0x140beeb00` / `0x140beeea0` / `0x140beec00`:** `0x140beeb00` calls `0x140beeea0` and sums person targets × quality factor `0x140ee4340` (vector +0x624C0, shipped 0.3/0.6/1/1.2/1.5) into area +0xC0. Mask bits: **bit 0** = AdditionalModule (+0x28 pair) alive/working and building record has VehicleSpawner VehicleType 0 (Tractor); **bit 1** = same VehicleType 1 (Harvester); **bit 2** = FertilizerModule (+0x38 pair) alive/working. alive = `0x140ae19a0(handle)` and `b[moduleObj+0x58]&1`; working = `0x140c0fe70(moduleObj)` non-null, `b[+0x200]==0`, `f[+0x13C] > 0`; farm factor `xmm7 = b[obj+0x200]!=0 ? 0 : f[obj+0x13C]`. `arg3 = i[ModuleOwnerObject+0x58]` = built Main fields count (`0x140bef031..1a8`).
+>
+> **[Job 209, confirmed/corrected 2026-12-30 in today's `Anno1800.exe` and shipped files; see "Job 209" in `docs/shared/fixes/animation-and-feedback.md`.]**
+> - **incomplete, 2026-12-30:** `0x142239600` parses the whole FeedbackSessionDescription block: HunterConfig vector `+0x268`, `HunterPerBuilding +0x280`, `MemoryLimitGroup +0x284`, then FarmFieldConfig `+0x288/+0x290/+0x2A0`; `0x142234f00` is FarmFieldConfig builder only.
+> - **add, 2026-12-30:** `0x140ee43a0` also loads `HunterConfig` (`block+0x268..+0x290`): map `unitManager+0x6b9f8` keyed `HunterBuilding` → bytes `+0x14` animal class index, `+0x15` hunter class index; `i[unitManager+0x6ba38] = HunterPerBuilding` (`0x140ee5e82`); `w[unitManager+0x6b9f4] = MemoryLimitGroup`; and WoodcutterConfig maps `+0x6ba90`/`+0x6bad0`. `w[unitManager+0x6ba88]` is dword `0x0002001C` (`0x140ee5e89`), WoodcutterConfig list, unrelated to Hunter.
+> - **incomplete, 2026-12-30:** `0x140ee8c50` flag map `+0x6d0f8` also inserts/updates FisheryConfig/WoodcutterConfig entries and sets **bit 4 (`0x10`)** for HunterConfig buildings at `0x140ee945a 8B 48 14; 0x140ee945d 0F BA E9 04; 0x140ee9461 89 48 14`, plus bit 8 (`0x8`) WoodcutterConfig buildings and bit 1 (`0x1`) Fishery buildings (bits 1/2 person/vehicle spawners as written).
   - **Vehicle count formula (`0x140beec00`):** `t = w[slot+0x2A]`; if `t >= 3` throw; if `mask bit t == 0` → 0; if `builtFields < 20` → 0; `base = i[record+0x40]`; `cap = base + Σ_{k=0..2, bit k in mask} i[record+0x44+4k]`; if `cap > base`: `v4 = clamp((builtFields − base) / (cap − base), 0, 1)` else `v4 = 1`; `r = 0x140c39b60(record, unitClassIndex)`; `B = i[r+4]` (Amount_BaseModulesCount), `A = i[r+8]` (Amount_AdditionalModulesCount); **`total = round( ((1−v4)*B + v4*A) * min(1, productivity) )`** (`0x140beed5a f2 = 0x14499c6a4(...)`); if `min(1, productivity) > 0.2` and `B > 0` and `total < 1` → `total = 1` (`0x140beed6b..6f`); distribute `total` round-robin one by one over active types in order k=0,1,2 (bits in mask), return count for slot type t (`0x140beed7d..de7`).
   - **Person count formula:** `r = 0x140c39c00(record, unitClassIndex)`; `factor = max(clamp(productivity,1,2), min(2, builtFields/base)) * min(1, productivity)`; `amount = (mask & 6) ? i[r+0xC] Amount_FertilizerOrHarvester : (mask & 1) ? i[r+8] Amount_RegularTractor : i[r+4] Amount_Default`; `count = round(amount * factor)` (`0x140beee17..7c`).
   - **Why 144 of 216:** Cotton cap = `144 + 72 (bit0) + 0 (bit1) + 0 (bit2) = 216`. At builtFields 144, `v4 = 0` → `total = round(1 * min(1,prod)) = 1` when productivity ≥ 1; active types bits 0 and 2 → round-robin gives 1 Tractor, 0 Fertilizer. At builtFields ≥ 180 ratio ≥ 0.5 → `(0.5*1 + 0.5*2) = 1.5` → round 2 → 1 Tractor + 1 Fertilizer; at 216, `v4=1` → total 2 → 1 each. Only barn active (no silo) → all to Tractor (1 at 144, 2 high). Barn/silo not working → mask bits 0 → target 0.
@@ -1355,6 +1361,10 @@ Viewer today for every row: **not used**; `about` reports “Our code (rust): no
 > stands at 105, `walkingLoaded01` Id 94 at 106, `INTERNAL_TransportationStreet` Id 12 at 18. So a building's cart is made by case 18 of
 > `0x140eff800` (table `0x14519b5c0`), not by case 12 (`0x140f0a410`, `0x1451320e0`), and its slot 35 is not `0x140bfa300`.
 > Not read again: the carts of the colonies and the electric ones.
+>
+> **[Job 209, confirmed/corrected 2026-12-30 in today's `Anno1800.exe` and shipped files; full answer in `docs/shared/fixes/animation-and-feedback.md` "Job 209".]**
+> - **WRONG, 2026-12-30:** this block's "case 12 = Prey" confusion: place **12** in `FeedbackBehaviour` item order is **`Prey`** (Id 30), case 12 `0x140f0a410` = Prey (vtable `0x1451320e0`); place **11 = `Hunter`** (Id 29) → `0x140f0a2b0`, vtable `0x1451321f0`; `INTERNAL_TransportationStreet` is place **18** (Id 12). The WRONG note at line 1354-1356 stays right: case 12 is Prey, not the cart.
+> - Confirmed 2026-12-30: the vehicles/carts text above is unaffected; hunter/prey are forced places 11/12 by spawner `0x140bf4f70` (classes `142762 Hunters` has no `DefaultBehaviour`), not the `DefaultBehaviour` string table.
 
 
 ## Job 136 (Anno 1800, 2026-12-29, installed `Anno1800.exe` raw `short`/`code`/`bytes`/`about` + shipped `assets.xml`/`properties.xml`/`.cfg`/`.ifo`; subagent 136A, parent raw-verified `0x140c68f00`, `0x140c69150`, `0x141dc7350`, `0x141dc7428`, `0x141dc7468`, `0x141dc795d`, bytes `42 0f b6 0c 02` / `c1 e8 19 83 e0 03` / `e8 2e 56 00 00`): where the border pieces of a field or module are put — PROVEN unless marked
@@ -3149,6 +3159,9 @@ else:
 - **Blueprint `psDiffuse` (techniques 20/21) + `psGhostLines` (22/23):** body `alpha=diffuse.a*ghostColor.a`; `clip(alpha-0.01)`; `rgb=PbrLighting(...Gloss 0.1,Metallic 0,Glow 0)`; `rgb=ApplyUndiscovered/ApplyScattering`; `rgb*=alpha`; RGB tint line commented out. Lines: `a=ghostColor.a*0.25`; `clip(a-0.01)`; `rgb=ghostColor.rgb*6 + GhostFlash(PositionWS)*ghostColor.rgb*8`, `GhostFlash(p)=AbsPow(sin((p.x+p.y+p.z)*0.1+timer.x*0.8)*0.5+0.5,200)`; cloud `GetCloudNoise=(sin(timer.x+p.x*2)*0.5+0.5)*(sin(timer.x+p.y*1.17)*0.5+0.5)`; `rgb*=cloud*0.5+0.5`; sparkle 0; `rgb*=a`; line width `thickness=3.5*(6+|p0-cam|^0.7)*tanFOV/(viewportHeight*cUpscaleFactor)`.
 - **`psUpgrade`/`psUpgradeShadow` (type 6, kind 14, techniques 16/17):** `raw=saturate((y-y0)/(1.8*extents.y))`; `heightGradient=raw^0.6`; `noise=cNoiseTex2.a(xz*1.3+timer.x*0.15)`; `progress=ghostTime+noise*0.05`; `h1=1-smoothstep(0,0.2,abs(progress-heightGradient))`; if `progress<heightGradient` `alpha*=h1`; `clip(alpha-0.01)`; `h2=(1-smoothstep(0,0.3,abs(progress-heightGradient)))*AbsPow(noise,1.4)`; `ramp=0 (<0.8)`, `(t-0.8)*20 (0.8..0.85)`, `1-saturate((t-0.85)/0.1) (>0.85)`; `highlight2=1+ramp*raw*15`; `Glow=(1,0.6,0.1, progress*h2²*texLumi²*1.5)`; `rgb=PbrLighting(...)*highlight2`; shadow `alpha=(saturate(t)<heightGradient)?0:1; clip(alpha-0.1)`.
 - **Type 3 fade (1000 ms, grace 20000; trigger `0x140cb1780`, gameplay meaning not decoded):** plan alpha `trunc((alphaGhost/255)*(1-t)*255)`; non-plan main alpha fade + draw list; alpha fold at `0x141caad27..68`.
+>
+> **[Job 213, clarified 2026-12-30 in today's `Anno1800.exe` and shipped files; full answer "Job 213" at the end of this file.]**
+> - For player demolish the type-3 fade comes from `0x14106bba0` with duration `D0/2` (1500 ms default from `DeconstructionEffectDuration`) and delay `trunc(f[MeshProperty+0x44]*30)` when `ForbidCollapseEffect`, blueprint (state bit5) or `Attackable+0x3c & 4`; normal demolish is **type 5 GhostCollapse** (kind 11/12; `0x141064a90` + `0x14106bba0(meshProp, q[Mesh+0x28], 1)` from `0x140c14650` flag bit14 + kind 2). `0x140cb1780` is a separate 1000 ms caller. `DeconstructionEffectDuration` consumer resolved; no corpse/ruin left.
 - **Dust (`0x141cc4080`):** type 2 chooses `construct_dust_rect.cfg` (`0x1451eb8e0`) if `x>=1.3z || z>=1.3x` else `construct_dust.cfg` (`0x1451eb950`) (MeshExtent `+0x68/+0x70` of first part); if long and `x>z` quaternion multiplied by `(0, sin(-0.785398), 0, cos(0.785398))` = **−90° yaw** (not 45°); `scale = transform-record scale (arg7+0x1c, default 1.0) * MeshRadius (Mesh+0x74)` if `MeshRadius>0`; spawned via `0x141e659b0` (`0x141cc4577/45ba/464a`); cfg sequences: `construct_dust.cfg` two particles 0..2693/2020 ms, end track 2693..3693; `construct_dust_rect.cfg` 0..2020/2693, end track 2900..3900; **0 `<Sound>` entries**.
 - **Blueprint make-real / upgrade:** `0x140c1b1d0` → `0x140c1b9c0`: if arg5 true plays event **4** `ConstructionSounds/BuildUpgrade` at `0x140c1bac4`; tests plan bit5, calls `0x140870970` to rebuild at same place; `0x140870f00` destroys old plan (`0x140c160f0`) and calls `BuildGameObject` with flags `((arg5^1)+1)*32 | arg6 | 0x80` = `0xC0`/`0x2C0` real or `0x20`/`0x2A0` plan (bit0 clear so event 3 also plays; bit1 clear so new state 2 + dust). `0x140c13f10 ChangeState` stores state `+0x58`; fires `BlueprintStateChangedEvent` when bit5 changes.
 - **Upgrade (non-blueprint):** `0x14106ace0` type 6 duration ChangeGUIDEffectDuration `+0x38` default 850 ms; ghost kind 14 → techniques 16/17; sound event **4** at `0x140c1b9c0`/`0x140c1bac4` (new-object 1800 path? `0x140c1b1d0`); ends by time grace 0.
@@ -3683,3 +3696,214 @@ Inputs: `P[0..n−1]` route points in world tiles (`x,z`, each 8 bytes); `G` (fl
 - 117 `0x143d3c2f0` full walk-order body and all 38 callers' mode values not classified individually (spot list given); `0x143d3cec0` interpolation/planner internals from job 112/143 not re-read in full.
 - No live game frame/run verified; no picture; nothing at/above 117 boundary analyzed per rule.
 
+---
+
+## Job 213 — Anno 1800: what one sees while a building is taken away (parent own piece, 2026-12-30)
+
+Installed `Anno1800.exe` + shipped files (`ghost.fx`, `constants_ghost.fxh`, `functions.fxh`, `collapse_smoke.cfg`),
+static only, nothing runtime-run. Addresses/marks 2026-12-30.
+
+### Short answer (1800)
+
+- **Marked before the click.** In Delete mode the cursor is `2001030 CursorDelete` (target on a deletable object
+  `2001036 CursorDeleteActive`, animated `animated/distruct.ani`; job 207). The mark on the ground is the UI
+  selection circle / drag rectangle in demolish colours from ColorConfig asset 140577:
+  `SelectionCircleColors/BorderColorDemolish = -4173747 = 0xFFC0504D` (RGBA 1.0, 0.753, 0.314, 0.302) and
+  `SelectionRectangleColors/LineColorDemolish = -63488 = 0xFFFF0800` (RGBA 1.0, 1.0, 0.031, 0.0), parsed by
+  `0x14208eff0`→`0x14208eeb0` (and `0x14208f560`/`0x1420909a0`), draw consumer UNKNOWN (UI overlay). The building
+  model itself is **not** tinted or turned into a hologram while hovered: `0x14027e880` only collects targets, builds
+  the refund/cost preview records `TargetManager+0xf8/+0x100` (`0x140d18470`), and ticks two preview ghost objects
+  (`0x14027fa33 0x140b21000`, `0x140b21490` at `0x14027fa4b`/`0x14027fa62`, `0x1402771f0` at `0x14027fa7f`,
+  `0x140ad4bc0(6,1)` at `0x14027fa8d`) for the cost/refund display. Buildings with
+  `Building/DestructionConfirmation 1` (8 assets: 6 TowerRestaurant, 1 PowerplantBuilding, 1
+  ResidenceBuilding-Unique) ask for confirmation first.
+- **Click → destroy command.** Single click or drag rect both go through `0x14027e880`; it calls
+  `0x140c16b80(obj, flags)` with `flags = 0x37FF0` when the rect holds at most 1 selected object (`q[rect+0xe8] <= 1`)
+  and `0x37FD0` when more than 1 (`0x14027ef5a..72`). `0x140c16b80` queues the destroy stream command
+  (`0x140b7aaf0(..., kind=2, flags, u16(v4))`); main-thread handler `0x1414ed750` resolves the object and calls
+  `CGameObject::Destruct 0x140c160f0(obj, 2, flags, look/variant)`.
+- **What Destruct does with these flags (`0x140c14650`, kind arg2 = 2).**
+  - **bit 5 (`0x20`, set only in `0x37FF0` single):** if the object has component 665 and `b[obj+0x58] & 0x21`,
+    `0x140db8630(meshComp, event 7, u16(arg5))` plays SoundEmitter **`DestroySounds`** (job 208). For a rect holding
+    >1 object (`0x37FD0`, bit 5 cleared) the per-object sound is suppressed and `0x14027e880` instead calls
+    `0x14076b270(soundMgr, assetGuid 0x140280ed0(target), 7)` once at `0x14027f0f6` — a **MultiAction** batch
+    event 7 through `0x14076b630` (RTPCs 200918/200919, switch group 200783; job 208) with anchor asset of the
+    first candidate.
+  - **bit 14 (`0x4000`, set in BOTH `0x37FF0` and `0x37FD0`) and kind == 2:** `0x140c14af3` gets Mesh property
+    `obj.vt3(338,1)`, calls `0x141064a90(meshProp, u16(arg5))` (writes MeshProperty `+0x44` = 2D distance to the
+    stored map entry for 16-bit key arg5), then calls **`0x14106bba0(meshProp, Mesh+0x28 DeconstructionEffectDuration,
+    1)`** (or duration 0 when the asset has no Mesh record). This is the **deconstruction / collapse effect
+    starter** — the consumer of `DeconstructionEffectDuration` that Job 181 listed UNKNOWN.
+  - **bit 3 (`0x8`) is NOT set** by either demolish flag (`0x37FF0`, `0x37FD0` low nibble 0), so
+    `0x140c156f0` (death01 sequence + type 5 smoke) is **not** run for normal player demolish; it runs only on
+    paths whose flags have bit 3 (e.g. `0x37FFC`/`0x33FFC`).
+  - **bit 4 (`0x10`)** fires ObjectDestroyed/BlueprintStateChanged events (`0x140c14e30`); **bit 7/8/9/11/12/13/17**
+    do UI/refund/bookkeeping (`0x140c14a51..c6b`, `0x140d18470` refund preview — job 207); **bit 14** also sets
+    the deconstruction effect. Then `0x140c164a9 0x14088bbe0` removes the object from the area manager list and
+    `0x140c164b1 0x14088b130` container removal → `0x140c0e200` CGameObject::Destroy logs "Destroy!" and clears
+    fields; collision/footprint is freed at once.
+- **The look: collapse, not a fade (default).** `0x14106bba0` prepares MeshProperty state 5 (`0x1410661c0`,
+  `0x141c58a30` render cmd 72), computes the ripple delay
+  `t6 = trunc(f[MeshProperty+0x44] * 30.0) ms` (30 at `0x14550dd38`; `f[+0x44]` = distance in tiles from
+  `0x141064a90`), picks the timed visual state, and queues it with `0x141c59870` (`type, payload (0,1),
+  duration, delay, colour 0xFFFFFFFF`):
+  - **normal building** (not blueprint, Attackable `+0x3c & 4` clear, `Mesh+0x4c ForbidCollapseEffect == 0`):
+    **type 5 = collapse**, `duration = D0 = Mesh+0x28 DeconstructionEffectDuration` (reader `0x1422b25a0`, default
+    **3000 ms**; if 0 the timed-record maker substitutes `D[5] = 4000 ms` from `0x1451f1838`), `delay = t6` ms.
+  - **`ForbidCollapseEffect` != 0** (Mesh byte `+0x4c`; description in properties-toolone: "The collapse shader looks
+    shitty on some rare meshes … replace it with something similar like a simple fadeout"): **type 3 = fade**,
+    `duration = D0 / 2 = 1500 ms`, `delay = t6`.
+  - **blueprint** (`obj state bit5`): type 3 fade, `duration = D0/2 = 1500 ms`, `delay = t6`.
+  - **Attackable `+0x3c & 4`:** type 3 fade, `duration = D0/2 = 1500 ms`, `delay = 0`.
+- **Floors (FloorStackOwner, multi-storey houses).** When the chosen type is 5 and the object has component 285
+  (`FloorStackOwner`) with at least one 16-byte entry in its vector (`(q[+0x18]-q[+0x10])>>4 > 0`),
+  `0x140d59a20(comp285, D0, t6)` queues a **separate type-5 collapse record per floor object id**, staggered:
+  - `k = 0`: object id `i[comp285+0x2c]` (skipped if -1), position y offset `f[comp285+0x34]`, delay `t6`,
+    duration `D0`;
+  - `k = 1..m`, walking the vector **backwards** from its end by 0x10: id `i[entry+4]`, y offset `f[entry+0xc]`,
+    `delay_k = t6 + k * DestructionDelayPerFloor`, `duration_k = D0 + k * DestructionDurationPerFloor`;
+  - after those calls the whole-object type-5 record for the object itself is queued at
+    `delay = t6 + (m+1) * DestructionDelayPerFloor`, `duration = D0`.
+  - Defaults (`properties.xml` 2702-2703, FloorStackOwner reader `0x142245810` stores `+0x9c`/`+0xa0`):
+    **DestructionDelayPerFloor = 100 ms**, **DestructionDurationPerFloor = -75 ms** (the code adds them to the
+    running delay/duration ints; duration therefore shrinks by 75 ms per floor step, signed 32-bit).
+  - `0x140d59c30` also updates the per-floor render/object position (float offset added to the y coordinate at
+    record+4), calls `0x14106b4a0(..., 3, 0, 1)` (roof/floor bookkeeping) and `0x1407b9eb0(session, id,
+    duration+delay, 1, 0, -1)` (entry in list `+0x598/+0x5a0`, purpose not read). `0x14106bba0` also calls
+    `0x14106bff0` (removes/updates old roof entries) and `0x1407b9eb0(... , total, 0, ...)`.
+- **What the type-5 collapse is drawn as (`0x141caa610` + shipped `ghost.fx`).**
+  - Draw node: if model `IgnoreRuinState` (MODEL config `+0x15a`, read by `0x141caa982`) is set, the collapse kind is
+    skipped; otherwise ghost kind = **11 + ((recordFlags+0x30 & 0x3F00) != 0)**, i.e. **11 = GhostCollapse**
+    (techniques 13 GhostCollapse + 14 GhostCollapseShadow) or **12 = GhostCollapseOutlined** (technique 15).
+  - CPU tilt (`0x141caa990..0x141caacb2`): progress `t = clamp((clock − start)/duration, 0, 1)` (`0x141c9bdf0`);
+    `t17 = clamp(3.5 * t, 0, 1)`; from saved model coordinates `A = |f[arg2+0]|`, `B = |f[arg2+8]|`:
+    `p = 2·frac(A·0.5) − 1`, `q = 2·frac(B·0.5) − 1`, `len = sqrt(p²+q²)`, `(u,v) = (q/len, p/len)` if len>0
+    else `(0,0)`; angles `a = v·t17·π/2·0.1·0.5 = v·t17·π/40`, `b = u·t17·π/40` (max 4.5° each way); the node's
+    quaternion (`arg2+0x0c..0x18`) is rotated by the small two-axis tilt (cos/sin at `0x141caaa c1..b28`).
+  - Shader `ghost.fx`: **GhostCollapse** passes: p0 interior mapping (`vsCollapseInterior` + `psCollapseInterior`:
+    `CollapseAnimate` + procedural wall/window interior, noise dissolve), p1 `vs/psCollapseExplode(0.0)`, p2
+    `vs/psCollapseExplode(0.25)` (facade fragments burst out then crumble); **GhostCollapseShadow** renders the same
+    deformed/dissolving mesh into the shadow map; **GhostCollapseOutlined** adds ghost outline passes (stencil
+    mark in p0, `CollapseDissolveApproximate` fixed noise 0.4, outline widths 2.5/5.0, alpha 0.9/0.1).
+  - `CollapseAnimate(positionWS, instanceID, posOS)` (vertex):
+    `tH = max(0.8, terrainHeight(x,z))`; `beneath = positionWS.y < tH ? 1 : 0`;
+    `ext = max(extentsWS.x, extentsWS.z)`;
+    `heightMin = min(y, tH + 0.01 + |sin((x+z)·4/ext)|·0.25 − 0.25·|frac((x+z)·0.2)|)`;
+    `y_out = max(y, heightMin) − beneath`. (Clamps the sinking mesh to a low irregular rubble shell near the
+    terrain; vertices originally below terrain stay 1 unit below.)
+  - `CollapseDissolve` (pixel clip): `noise = saturate(0.8·N3D(posOS·0.3) + 0.2·N3D(posOS·1.5))`;
+    `clip(noise − |saturate(tG − 1)·2|^0.3 · 1.01)` with `tG = GetGhostTime(instanceID)` = ghost time written by
+    the CPU writer (`cGhostParam0.w`; for collapse techniques `0x141e3bad0` writes `1.5·t`; `tG` goes 0→1.5).
+    Until `tG > 1` (last third of the duration) nothing is clipped; at `tG = 1.5` (duration end) threshold
+    1.01 > noise max 1 → whole mesh clipped, gone by the end of the timed length.
+  - Explode passes (`vsCollapseExplode(offset)`): `side = pow(1−|nWS.y|, 0.5)`;
+    `posWS += nWS · saturate(|saturate(tG − offset·0.5)·2.5|^0.8) · (0.05 + frac(posOS.x+posOS.y+posOS.z)·0.5) ·
+    side`; `posWS.y −= |saturate(tG − offset·0.5)·3|^2.5`; `posWS.y −= offset·1.6`; then
+    `y = clamp(y, terrainY(x,z) + 0.02 + frac(x·10+z·10)·0.08, terrainY + 100) − beneathTerrain`. Pixel:
+    only where `facadeNoise(posOS) = N3D(posOS·0.2)·N3D(posOS·1.0) ≥ 0.25 + offset·0.1`; for offset 0.25 extra
+    `clip(noise − (1 − tG/0.75))`; `diffuse.rgb = max(0, diffuse.rgb·0.65 − offset·0.5)`, lit with PBR
+    Gloss 0.1 Metallic 0, alpha 1, undiscovered/scattering, CompressLDR.
+  - **Type 3 fade** (ForbidCollapseEffect / blueprint / Attackable+0x3c&4): non-plan main alpha fade
+    `alpha' = (1 − t)·alpha` (plan: `trunc((alphaGhost/255)(1−t)·255)`), 1000 ms base length unless the caller
+    passes 1500 ms here (timed record length = D0/2); model drawn normally fading out.
+  - **Dust:** `0x141cc4080` for type 5 (top-level record, `arg8 == 0`, if `MeshRadius (Mesh+0x74) > 0`) scales the
+    dust transform by `MeshRadius` and spawns **`data/graphics/effects/feedback/collapse_smoke.cfg`**
+    (`0x141cc461d`, `0x141e659b0`) once per timed record. Shipped `collapse_smoke.cfg` (2184 B): one particle
+    `dust_building_crumble_01.rdp`, Transform Scale 0.16, TimeScale 1.2, Color (0.685206, 0.525718, 0.407579),
+    Alpha 0.6, ReceiveShadows 1, SoftParticlesEnabled 1, AdaptTerrainHeight 1, IsEmitterBound 1; sequence 0:
+    Track Type 2 Condition 32 0..4197 ms, Track Type 1 ParticleID 0 0..4040 ms; no sounds.
+- **What stays on the ground afterwards.** **Nothing** of the building: no rubble/corpse prop, no ground decal or
+  ruin is spawned by this path; collision/grid tile is freed immediately in Destruct; the collapse mesh and dust
+  fade/are clipped out during the timed length (records stay in the object's timed-state list for the type-5
+  grace **20000 ms** — `0x141cc4ad1..e2` — but are wholly dissolved by `tG=1.5`, then freed
+  `0x141cc4af0..b4d`). For normal 3000 ms duration, dust runs 4.04 s; tile is empty afterwards. (The building's
+  own Factory/building record is gone through `0x14088bbe0`/`0x140c0e200`.)
+
+### Shipped checks (1800)
+
+- `properties.xml`: `Mesh/DeconstructionEffectDuration` default **3000** (`0x1452e6958`, reader `0x1422b25a0` →
+  Mesh `+0x28`), `Mesh/ForbidCollapseEffect` default 0 (`0x1452e6818`, Mesh `+0x4c`), `FloorStackOwner/
+  DestructionDelayPerFloor` default **100** (`0x1452de8e8`, block `+0x9c`), `DestructionDurationPerFloor` default
+  **-75** (`0x1452de8c8`, block `+0xa0`).
+- `assets.xml`: explicit `DeconstructionEffectDuration 0` on 33 assets (QuestObjectFeedback 9, PositionMarker 8,
+  QuestObject 5, VisualQuestSessionObject 5, CollectablePicturePuzzleWithPropRemoval 3, Collectable 1,
+  ExplodingProjectile 1, TradeShip 1), templates DivingBellObject/HarborPropObject 0; `ForbidCollapseEffect 1`
+  on 96 assets (95 OrnamentalBuilding + 1 ExplodingProjectile; assetspc 77) — Job 181/`*Collapse*` count; asset
+  140577 "ColorConfig" (assets.xml line 743299/743341): `BorderColorDemolish -4173747 = 0xFFC0504D`,
+  `LineColorDemolish -63488 = 0xFFFF0800`; `DestructionConfirmation 1` 8 assets (6 TowerRestaurant, 1
+  PowerplantBuilding, 1 ResidenceBuilding-Unique); `DestroySounds` SoundEmitter present 928 times (job 208/default
+  9818756 etc).
+- Exe tables: timed-state default lengths `D = [1000,1000,600,3000,3000,4000,850,1000]` ms at `0x1451f1838`
+  (type 5 default 4000); Constants `30` at `0x14550dd38`, `1.29999995` at `0x14550d8c8`, `3.5` at
+  `0x14550db90`, `0.1` at `0x14550d580`, `π/2` at `0x14550d938`, `0.5` at `0x14550d700`, `20000` (0x4e20) ms
+  type-5 grace.
+- Shipped shader: `data/shaders/fx/ghost.fx` (98,284 B, data1.rda) techniques 13 `GhostCollapse` (passes
+  p0 vsCollapseInterior/psCollapseInterior(true), p1 vs/psCollapseExplode(0.0), p2 vs/psCollapseExplode(0.25)),
+  14 `GhostCollapseShadow` (p0 sbShadow, vs/psCollapseShadow), 15 `GhostCollapseOutlined` (p0
+  sbCollapseOutlinedMarkStencil, p1/p2 explode, p3/p4 outline stencil passes with
+  `VS_GHOST_COLLAPSE_ANIMATE`, gsGhostOutline widths 2.5/5.0, alphas 0.9/0.1); `constants_ghost.fxh`:
+  `cGhostParam0` xyz center/w time, `cGhostParam1` xyz extents/w matrix index, `cGhostParam2` xyz direction/w
+  object Y, `cGhostParam3` x colour/y no-terrain flag.
+
+### Address / byte table (what does · viewer today · finds again)
+
+Viewer today (read-only): `rust/app/src/desk/plot.rs:58` right-click removal is ours, no target mode Delete, no
+marked look/refund preview, no collapse; `rust/app/src/picture/` has no demolition show; `rust/sound/src/
+rules_1800.rs:8` comment claims "what is destroyed (0x140c14650) … shows death01 (0x140c156f0)" — not for demolish
+flags.
+
+| Address · bytes (today's exe) | What the code does in the engine | Viewer | Finds again |
+|---|---|---|---|
+| `0x14027e880` (4816 B) `0x14027ef5a BA D0 7F 03 00` / `0x14027ef67 B8 F0 7F 03 00` / `0x14027ef6c 0F 46 D0` / `0x14027ef72 E8 09 7C 99 00` | TargetMode Delete apply/preview: rect tiles floor/ceil, collect objects, demolishable checks, refund preview, flags 0x37FD0 if count>1 else 0x37FF0, call `0x140c16b80`; preview ghost objects `0x14027fa33/4b/62/7f/8d`; batch MultiAction sound at `0x14027f0f6`. | not used | bytes; callers `0x1402780fc`, `0x14027b6ad`; immediates 0x37FD0/0x37FF0 |
+| `0x140c16b80` (415 B) `0x140c16b92 C1 E8 0F` / `0x140c16b9b A8 01` / `0x140c16d0f E8 DC 2E EF FF` | Destroy command: optional module recursion only if flag bit15 (not set for 0x37FF0/0x37FD0); writes destroy stream `0x140b7aaf0(&ctx, kind=2, flags, u16(v4))` with hashes 0x9FF09E6D/0x84CB8F43. | not used | bytes; stream writer `0x140b7aaf0`; `0x1414ed750` reader |
+| `0x140b7aaf0` (268 B) `0x140b7ab32..43`; `0x1414ed750` (695 B) `0x1414ed95b E8 B0 63 F0 FF` | Destroy stream writer/reader: payload `{OID 8, kind=2 u16, flags 4, look/variant u16}`; handler calls `0x140c160f0(obj, 2, flags, u16)`. | not used | immediates 0x9ff09e6d/0x84cb8f43; call at `0x1414ed95b` |
+| `0x140c160f0` (993 B) `0x140c16487 E8 C4 E1 FF FF`; `0x140c14650` (2013 B) | CGameObject::Destruct: logs, calls What-is-destroyed `0x140c14650`, removes from area `0x14088bbe0`, container remove `0x14088b130`. | not used | call at `0x140c16487`; strings `rdgs::CGameObject::Destruct` |
+| `0x140c14650` `0x140c14884 F6 47 58 21` / `0x140c14892 E8 99 3D 1A 00`; `0x140c14af3..0x140c14b39` `0x140c14b2d 74 11` / `0x140c14b39 E8 62 70 45 00`; `0x140c14a99..abb` bit3 → `0x140c156f0` | Flag dispatch: bit5 sound event 7 `0x140db8630` (single only); bit14 + kind==2 → `0x141064a90` + `0x14106bba0(meshProp, Mesh+0x28 DeconstructionEffectDuration, 1)` (or 0); bit3 (not set by demolish) → `0x140c156f0` death01/collapse smoke; bit4 events `0x140c14e30`; refund/bookkeeping bits. | not used | byte tests `(arg3 >> n) & 1` at listed sites; call `0x14106bba0` |
+| `0x140c14e30` (2237 B) | `DestructHelper_FireObjectDestroyedEvent`: fires BlueprintStateChangedEvent / ObjectDestroyedEvent (no visual). | not used | string `rdgs::CGameObject::DestructHelper_FireObjectDestroyedEvent` `0x14510d478` |
+| `0x140c156f0` (1480 B) `0x140c157d0` creates object 1001521, `0x140c159e0 0x141c59870(...,5,...3000)` | Death01 + collapse: only called when destroy flags bit3 set (e.g. 0x37FFC/0x33FFC), NOT player demolish (0x37FF0/0x37FD0). Spawns type-5 record and manipulates component 356/338 etc. | not used | bytes; call at `0x140c14abb`; bit3 test `0x140c14a99` |
+| `0x14106bba0` (846 B) `0x14106bd03`, `0x14106bd2c 80 78 4C 00` / `0x14106bd30 74 11`, `0x14106bd8f E8 8C DC CE FF`, `0x14106be28 E8 43 DA BE 00` | Deconstruction/collapse starter: sets MeshProperty state 5 (`0x1410661c0`, `0x141c58a30`), delay `trunc(f[MeshProperty+0x44]*30)` (30 ms/tile), chooses type 5 collapse (normal) or type 3 fade half-length (ForbidCollapseEffect/blueprint/Attackable+0x3c&4), floor-by-floor via `0x140d59a20` when FloorStackOwner has entries, queues via `0x141c59870`, `0x14106bff0`, `0x1407b9eb0`. | not used | bytes/immediates; callers `0x140c14b39/49`, `0x140c14bc5`, `0x141064900`, `0x140c1cd60` |
+| `0x141064a90` (77 B) `0x141064b9c F3 0F 11 75 44`; `0x14200f490` Mesh block getter | `0x141064a90` writes MeshProperty `+0x44` = 2D distance (tiles) to stored map entry for 16-bit key (hash map `0x1402b2560()+0xa0`), zero if absent; `0x14200f490` returns asset Mesh record. | not used | store `+0x44`; 30 multiplier `0x14550dd38` |
+| `0x140d59a20` (513 B) `0x140d59b1f..`, `0x140d59bfc E8 2F 00 00 00`, `0x140d59c11 8B 45 67`; `0x140d59c30` (511 B) `0x140d59db3`, `0x140d59e11 8B 88 9C 00 00 00` / `0x140d59e21 8B 88 A0 00 00 00` | Floor-by-floor collapse: builds record at object position, loops component 285's vector backwards; per floor starts type-5 timed state at delay `t6 + k*DestructionDelayPerFloor`, duration `D0 + k*DestructionDurationPerFloor`; returns accumulated delay; base type-5 record after floors. | not used | bytes; reader `0x142245810` stores +0x9c/+0xa0; defaults 100/-75 |
+| `0x141c59870` (279 B); `0x141cc4080` (1564 B) `0x141cc45c5 41 80 FE 05`, `0x141cc461d..4a`; `0x141cc4a90` `0x141cc4ae2` | Timed record queue/maker: type field +0x18, start = clock+delay, length = duration or table D[type] (type5 4000), colour 0xffffffff; type 5 dust spawns `collapse_smoke.cfg` when MeshRadius>0, scaled by MeshRadius; type-5 grace 20000 ms; per-frame types 2..5 copy transform, type 0/1 alpha. | not used | table `0x1451f1838`; strings `collapse_smoke.cfg` `0x1451eb9e0`; grace 0x4e20 |
+| `0x141caa610` (3299 B) `0x141caa982 41 80 BF 5A 01 00 00 00`; `0x141caa990..9cd`; `0x141caa9dd..acb2`; `0x141caa947..979`; `0x141caaed6..eef1` | Model draw node timed-state switch: type 5 → kind 11/12 collapse (skipped if MODEL `IgnoreRuinState` `+0x15a`), CPU tilt quaternion from `t17=clamp(3.5t,0,1)` and `p,q=2frac(|coord|/2)−1` normalized, angles `π/40` each; type 6 upgrade kind 14; type 2 construction kind 1/16; type 3 fade alpha (1−t). | not used | switch bytes at `0x141caa947`; constants `3.5`,`0.1`,`π/2`,`0.5` |
+| `0x141e3bad0` ghost cb writer | Writes per-instance ghost params; groups 11/12 get time `1.5·t`; group 1/14 get t; group 15 blueprints skipped. | not used | Job 181 table; `0x145208d10`/`0x145208ec8` |
+| `0x141c58a30` (45 B), `0x14106bff0` (522 B), `0x1407b9eb0` (347 B) | Mesh/render cmds 72/76/4 for deconstruction; `0x14106bff0` clears old roof/floor entries; `0x1407b9eb0` adds an entry `(time=now+arg3+0xc8 ms, id, ...)` to session list `+0x598/+0x5a0` and optionally type-1 record (purpose UNKNOWN). | not used | calls in `0x14106bba0`/`0x14106b4a0`/`0x140d59c30` |
+| `0x140db8630` (313 B) `0x140db865c F6 41 28 20`; `0x14076b270` (224 B) / `0x14076b630` (754 B) | Sound event 7 `DestroySounds` per object (via `0x140db97c0` dispatcher, job 208); batch MultiAction sound `0x14076b270`→`0x14076b630` RTPCs 200918/200919, switch group 200783. | `rust/sound` rules exist (job 208) | call at `0x140c14892`; call at `0x14027f0f6`; `0x14076b630` |
+| `0x14208eff0` / `0x14208eeb0` / `0x14208f560` / `0x1420909a0` | ColorConfig 140577 parsers: SelectionCircleColors BorderColorDemolish `-4173747` (0xFFC0504D), SelectionRectangleColors LineColorDemolish `-63488` (0xFFFF0800). | not used | strings `BorderColorDemolish` 0x1452b4850, `LineColorDemolish` 0x1452b47f8; asset 140577 lines 743299/743341 |
+| `0x14106c340` in `0x140c156f0`; `0x141d59…` no; `0x141caa610` ghost kind map `0x141d8c5e0` | Kind 11→{13,14}, 12→{15,14}, 13→{16,17}; export names GhostCollapse/GhostCollapseShadow/GhostCollapseOutlined. | not used | Job 181 table; shipped `ghost.fx` |
+
+### Old-doc corrections (place inline by parent; do not edit old text)
+
+1. `docs/anno1800/engine/rendering/ANNO1800-MATERIALS-SHADERS-MAP.md` line **946-948** ("Type 3 callers …
+   consumer of Mesh `+0x28 DeconstructionEffectDuration` not found today (UNKNOWN)"): **resolved 2026-12-30** —
+   consumer is `0x140c14650` flag bit14 + kind==2 → `0x141064a90` + `0x14106bba0(meshProp, q[Mesh+0x28], 1)`;
+   normal result is **type 5 collapse** (GhostCollapse), type 3 fade only when `ForbidCollapseEffect` / blueprint /
+   Attackable `+0x3c&4`.
+2. `docs/anno1800/engine/runtime/ANNO1800-OBJECT-STATE-MAP.md` line **3151** ("Type 3 fade (1000 ms, grace 20000;
+   trigger `0x140cb1780`, gameplay meaning not decoded)"): **clarified 2026-12-30** — for player demolish the type-3
+   fade comes from `0x14106bba0` with length D0/2 (1500 ms default) and delay `trunc(f[+0x44]*30)`, for
+   `ForbidCollapseEffect`/blueprint/Attackable; `0x140cb1780` is a separate 1000 ms caller.
+3. `rust/sound/src/rules_1800.rs:8` / `docs/shared/fixes/sound.md` old comment "what is destroyed … shows
+   death01 (0x140c156f0)": **WRONG for normal demolish 2026-12-30** — flags 0x37FF0/0x37FD0 clear bit3, so
+   `0x140c156f0` is not called; player demolish shows **collapse ghost kind 11/12** via bit14/kind=2; death01 is
+   only for flags with bit3 (e.g. 0x37FFC, 0x33FFC).
+4. Confirmed for this job: Job 181 kind map/pass order/shaders/dust counts; Job 207 destroy tool/refund/flags;
+   Job 208 DestroySounds event 7 and MultiAction RTPCs; `ForbidCollapseEffect`/`IgnoreRuinState` defaults and
+   asset counts (96 / 95+1); ColorConfig demolish colours lines.
+
+### UNKNOWN / not read
+
+- Draw consumer of selection-circle/rectangle demolish colours (UI overlay code not traced).
+- Meaning of `b[obj+0x15a]` in the context of `0x141caa610` is taken as MODEL `IgnoreRuinState` (`0x141caa982` reads
+  `t8+0x15a` where t8 is the model config; OBJECT-CONFIG-MAP line 202 gives MODEL `+0x15a` = IgnoreRuinState).
+- Exact purpose and consumer of the session list `+0x598/+0x5a0` filled by `0x1407b9eb0`.
+- Whether module objects (child of a demolished building) get their own collapse record in the live destroy
+  stream: flag bit15 is clear for 0x37FF0/0x37FD0 so `0x140c16b80` recursion does not run; which other path
+  resolves module handles in `0x14027e880` and how their look ends was not traced. (Job 207 says modules component
+  291 destroyed with building; not re-verified here.)
+- Exact floor order (top/bottom) of FloorStackOwner vector and the behaviour when `DestructionDurationPerFloor`
+  drives a duration ≤ 0; `0x140d59a20` entry +0x00/+0x08 model coordinates meaning (used only in tilt triangle).
+- `0x141caadfb` (`flags bit15` branch, v26 = b[arg2+0x20]>>3) and other ghost modes not part of type 5.
+- No runtime frame/picture observed; static exe + shipped files only.
+
+---

@@ -946,6 +946,8 @@ NOT read again: the monuments, the sequences while building, the modules' build 
   - Type 3 callers: `0x140cb1780` (from `0x140da83d0`, `0x141ae1c00`) calls `0x141c59870(..., type=3, &payload, 1000,
     0, 0xffffffff)` with hardcoded **1000 ms** (`0x140cb182b`); consumer of Mesh `+0x28 DeconstructionEffectDuration`
     not found today (UNKNOWN).
+>
+> **Job 213, resolved 2026-12-30:** consumer of Mesh `+0x28 DeconstructionEffectDuration` is `0x140c14650` flag bit14 + kind==2 → `0x141064a90` + `0x14106bba0(meshProp, q[Mesh+0x28], 1)`; normal result is **type 5 collapse** (GhostCollapse kind 11/12), type 3 fade only for `ForbidCollapseEffect` (Mesh `+0x4c`, 96 assets) / blueprint / `Attackable+0x3c&4`; `0x140cb1780`'s 1000 ms call is separate. Full answer in `ANNO1800-OBJECT-STATE-MAP.md` "Job 213".
 - **Record maker/update:** `0x141c59870` (279 B) sends direct via vt6/7/8 if `q[renderMgr+0x70]+playerId*8` has object
   (`0x141c59893..935`), else `0x141c60e70` at `0x141c5997c`; `0x141c60e70` bounds-checks object index in render manager
   list `q[arg1+0x178]`, checks flags byte bit 0x20 clear and low5 == 0 (`0x141c60eb2..bc`), skip `b[t3+0x70]&0x10`, if
@@ -2067,4 +2069,3 @@ Sources: `decal_pbr.fx:127-269` (row0 133-135, terrain height/normal 150-182, de
 **Old-doc marks.** `ANNO1800-OBJECT-STATE-MAP.md:2624-2650,2706-2707` **confirmed 2026-12-29** (formula, shader lines, row0 builder; PreZ uses raw UV and input.Color.a includes age fade); `:2722-2726` **confirmed 2026-12-29**; `hand-written-values.md:586` **confirmed 2026-12-29**; `rendering-and-materials.md:105-106` is 117 (confirmed 1800 lacks it).
 
 **UNKNOWN.** Who fills runtime decal record `[+0x14..+0x20]` colour/alpha; whether `Age`/`UVCoverage`/`Aspect` are nonzero for building decals; texture DDS alpha content not re-extracted today.
-
