@@ -1482,6 +1482,11 @@ Log sinks: `0x140742e30`/`0x140742f00` → `0x140750f20` (location-aware error/w
 
 ## Job 159 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`refs` + shipped 117 `config.rda` text files and `assets.xml`; own work): how a mod's texts and its localized name reach the game
 
+> **Read again by `checks`, 2026-12-29, in today's `Anno117.exe`: right.**
+> - confirmed 2026-12-29: the file of the language `data/base/config/gui/texts_<language>.xml`, and the whole English file only if that file is missing or the number is over 11 (`0x14fd08322`..`0x14fd083d8`); a text is
+>   found by its `LineId`, an empty one is left out (`0x1436a3dc2`, `0x1436a3e42`, `0x1436a3f91`); one that the language lacks is looked for in one stand-in table, then "... missing." (`0x143005fdb`..`0x143006032`).
+> - NOT read again: how a mod's file finds the game's file it changes, the numbers counted in `assets.xml`, what fills the stand-in table.
+
 **Short answer — the four Wanted points.**
 
 1. **Which files of a mod are read as texts, for which language.**
@@ -1625,6 +1630,11 @@ Viewer today: `rust/files/src/catalogue.rs` lines 43/49 hardcode `data/config/gu
 - No live game/mod run; proof is exe code + shipped files. Scratch `job157` deleted.
 
 ## Job 165 (Anno 117, 2026-12-29, installed `Anno117.exe` raw `short`/`code`/`bytes`/`about`/`text`/`twin`; own work, parent raw-verified `0x1425583fd`, `0x142558443`, `0x1425584da`, `0x142558479`, `0x1403debc0`, `0x1403deb2e`, `0x1403debb6`, `0x1403dec1b`, `0x1403dcf12`, `0x1403dcf3e`, `0x1403dcf80`, `0x142421540`, `0x1403deaa0`, `0x1404655b0` call sites and `1800 text "shared/"`=0): a mod's file under `data/` against the game's own copy under `shared/` — which is loaded, the VFS source order, and what a folder type decides — PROVEN unless marked
+
+> **Read again by `checks`, 2026-12-29, in today's `Anno117.exe`: right in what decides it.**
+> - confirmed 2026-12-29: a path that begins with `data/` is asked for under `shared/` first, and read there if it exists (`0x142558404`..`0x1425584da`, the change of the name in `0x142421540`); a path is asked in the
+>   files of the mods before the game's own (`0x1403deaf6`, `0x1403deb2e`, `0x1403deb7b`).
+> - NOT read again: where the switch 0x20 is set, that the later mod wins, the patches `.cfg.xml`, the order of the archives.
 
 **Short answer.** `data/` against `shared/` is decided **before the VFS**, inside `rd3d::CConfigManager::LoadConfigData 0x142557d40` (`0x142557d40`, 2230 B, debug string `0x145599fc0` at `0x1425587de`): the path is normalised, `.prp` is rewritten to `.cfg`, and if the switch is on (`byte [q[0x14746f0c8]+0x81] & 0x20`, set in the engine constructor; a second older switch is bit 49 (`0x2000000000000`) of `[0x14746f0c8]+0x220`, off by default) the loader computes `shared/...` from `data/...` (`0x142421540`), asks the VFS whether that candidate exists (`0x142558443` → `0x1403acaa0` → `0x1403deaa0`), and then reads the `shared/...` path instead of the `data/...` path. The VFS for one exact path asks, in this hard-coded order: (1) an optional hidden-path filter `0x1403e22d0` (gated by `[client+0x18a]`, forced 0 at startup `0x140463b59`), (2) the **mod file map** at `client+0x218` (`CModArchive`)+`0x68` via `0x1404096a0` (`0x1403deaa0` call at `0x1403deb2e`; open side `0x140409360` at `0x1403dcf12`), (3) the **game archive index** via `0x1403e0110` (`0x1403deaa0` call at `0x1403debb6`; entry counts only if byte `+0x15` bit 3 is clear — tombstone flag `0x08` inverted at `0x1403debc0` `0f b6 78 15 40 c0 ef 03 40 f6 d7 40 80 e7 01`; open/size side `0x1403dd800` at `0x1403dcf3e`), (4) a **loose file on local disk** via `0x1403dec60` (`0x1403deaa0` call at `0x1403dec1b`; `0x1403dcf80` → `0x1403dd270` thunk → `0x1480ebd20`) only when `b[client+0x148]==0`.
 
