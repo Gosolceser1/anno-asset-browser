@@ -1536,6 +1536,32 @@ screen, RTX 4090, driver 621.47. Builds of other chats ran beside it on half of 
   the state in which this PC is.
 - NOT checked: Anno 1800 in v0.0.19 (two openings only, 20:09 and 20:11, 4.1 and 2.6 s of shaders); how much of the time the builds beside it cost.
 
+### The mend: a store of our own for what the driver builds (D24, 2026-12-30, by `drawing`)
+
+**The cause.** NVIDIA's driver (621.47) keeps what it built for all OpenGL programs in one store of at most 1,025 MB. When the store reaches that while a program runs, nothing that this program builds from then on is found again, not even
+by its next object; at the next start the driver throws out old files, and it works until it is full once more. That is the session of 20:56 to 21:29. Seen in one trial, not proven in the driver: a copy of the user's store filled up to
+1,292 MB (first start: cut down to 1,025; from then on `agriculture_colony01_06` and `_07`, one after the other, 4,999 and 4,341 ms of shaders, first pictures 2,585 and 2,177; second start, 1,021 MB: 155 and 82 ms). The trial above that
+said "the full store is not the cause" had a copy of 1,020 MiB, which was not yet at the limit.
+
+**The mend** (`rust/app/src/card/driver_store.rs`): the driver looks for its store in `AppData/Local/NVIDIA` below USERPROFILE when the first context of a program is made. For that moment USERPROFILE leads to `AppData/Local/anno-rda-extract/driver`,
+then it is what it was. Above 400 MB the store begins anew at a start. Other makers' drivers: not looked at, nothing changes for them.
+
+Same trial, the same store of 1,292 MB beside it (which the new program leaves as it is), ms in all / shaders / first picture; other chats' jobs ran beside, no window on a screen:
+
+| Object | Before, 1st start | Before, 2nd | Now, 1st start | Now, 2nd |
+| --- | --- | --- | --- | --- |
+| `food_bakery` (117) | 8,588 / 2,402 / 1,310 | 1,973 / 71 / 90 | 9,938 / 2,767 / 1,895 | 3,629 / 163 / 108 |
+| `tavern_01` (117) | 9,018 / 5,281 / 1,765 | 5,656 / 4,439 / 156 | 7,525 / 5,684 / 442 | 1,215 / 104 / 133 |
+| `forest_coal` (117) | 1,260 / 147 / 260 | 770 / 203 / 70 | 1,605 / 295 / 678 | 611 / 134 / 69 |
+| `food_bakery` again | 2,728 / 261 / 173 | 815 / 128 / 75 | 699 / 56 / 121 | 1,066 / 89 / 211 |
+| `agriculture_colony01_06` (1800) | 13,681 / 4,999 / 2,585 | 5,203 / 3,317 / 84 | 6,622 / 4,174 / 956 | 2,005 / 70 / 106 |
+| `agriculture_colony01_07` (1800) | 7,790 / 4,341 / 2,177 | 537 / 155 / 94 | 633 / 153 / 68 | 696 / 90 / 83 |
+
+- The store has 14 MB after both starts. The stop 1 to 6 s after the first picture (`early.rs:52`) is one more program that is built once; it is gone with the second object that asks for it.
+- Still so: the first object of a new kind after the first start of a version pays 2.4 to 5.7 s of shaders, when it is opened before `ahead.rs` is through (15 to 26 s a game).
+- **TRIED, HALF A MEND, left out:** keeping the built programs ourselves (`glGetProgramBinary`, files of our own). With a driver that keeps nothing: shaders 126, 79 and 315 ms instead of 7,745, 5,478 and 6,645, but the first picture still
+  takes 3 to 4 s and stops of 1 to 1.6 s stay: the driver ends a program only when it is first drawn, and what it hands out does not have that part, also when it is asked again after 400 pictures (first picture 3,137 and 3,266 ms).
+
 ### A session in which the store works (2026-12-30, 21:41 to 21:56)
 
 The user's own journal, v0.0.19, Anno 117, no mod. Builds of the chats ran beside it on half of the cores (one of mine, 21:45 to 21:56), a second window of the program was open from 21:42 on.
