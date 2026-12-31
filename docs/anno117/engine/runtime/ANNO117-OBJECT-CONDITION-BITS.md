@@ -7285,6 +7285,19 @@ All below `0x1478ed000`. Viewer is read-only state today (`rust/files/src/collap
 > - confirmed 2026-12-30, carts: layer 2 is asked for (`0x14d27e9be`); a step costs `trunc(f * 64)`, `f` by the two bits 26..27 of the tile, slantwise * 1.41421354 (`0x143296270`); `f = 1 / max(0.1, LogicisticSpeedFactor)`
 >   (`0x142d10f37`), 1.25 when there is none (`0x142d11291`). In the settings 1.5 stands ten times, 1 is the default.
 > - NOT read again: who picks the door's piece 0..3, the emitter of the pieces, the axis bits 28..31 and the 42 of the search, the kinds 8 and 9. Which piece lies where is Job 201 and 218.
+> **Read by `files`, 2026-12-30, in today's `Anno117.exe`: how the way between two nodes is filled** (open in Jobs 201 and 218). *Used for:* `rust/files/src/streets_117.rs`
+> (`Streets::lay`): the pieces of a street that somebody lays; the window calls it.
+> - `0x14248cf00` takes one link: `f1`, `f2` = how much of it the pieces of its two nodes take (`0x1423d5830`), and hands them to `0x14248bc10` with the ending `_straight.cfg`.
+>   With `len` = distance of the nodes along x and z: nothing where `len - f1 - f2 < 1e-6`; else `s = f1`, and while `s < len - f2`: piece = `0x1423d6690(rem = len - f2 - s, first one or not)`,
+>   put at `A + (B - A) * s / len`, `yaw = atan2(dz, dx) - pi/2`, `s += length of the piece`. A width of exactly 0.1 counts as 0 (`0x14248bd28`). What the pieces are too long or too short
+>   goes into the link as a stretch factor (`+0x1c`); we do not stretch.
+> - `0x1423d6690`: the longest piece with `length <= rem`; when none fits the **shortest** one if `rem > 0.5 * shortest` or it is the first of the link, else none. **WRONG** in 228A: "pick second element".
+> - confirmed 2026-12-30: the kinds of `0x1423cfcd0` (Job 218) for the net of streets; one more test first: a right angle that is the corner of a square whose sides are at most 1 long
+>   (`0x1423d1a20`, `0x1423d1ccf`: 1.0) makes the node a fan (kind 9).
+> - Every number is read from the program at run time: the endings from the function `0x140344590` (its 26 texts in order), the bounds of the eighths from `0x14248a790`, the kinds' endings and
+>   the tables of the nets (`0x145586ba0`) and widths (`0x145586c20`) from the code at `0x1423d5fd1`. *Found again:* those instruction bytes, written beside each reader in our file.
+> - NOT FOUND, and said by the program: the pieces of a fan (protected `0x14a7e72f0`). CLOSE: the row across a corner is as long as the way between its ends; the game multiplies with a factor by
+>   the angle (protected `0x14a7e0af0`). Not known: which of two different streets gives the piece where they meet.
 
 **First, what was open (the list asked for).** Jobs 169/178/201/130–156 left open: (1) who produces the building-door wedge selector 0..3 (0x142ee3520/0x142ee1df0); (2) which candidate way wins for a dragged street (Job 169 candidate records/weights, where weights enter the search); (3) how a length 01..40 is chosen for a stretch; (4) crossings (River/Sea/Coast/Sewer CrossingReplacements) runtime consumer; (5) what makes a street a way for a cart (the path layer); plus graph node/edge creation/headings, kind-9 fan / kind-8 scale protected helpers, _building_connector emitter, kind 10 writer, slot flags, cart wait/rate protected callees.
 
