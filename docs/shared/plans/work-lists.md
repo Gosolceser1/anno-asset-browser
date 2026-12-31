@@ -146,6 +146,10 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   stays CLOSE, and says so). Known, as leads: what is left out is counted in `rust/export/src/lib.rs` (lines 180, 313) and `unsaid.rs`
   (11 kinds); glTF has no word for most of it, so the data rides in the file's extras and as named vertex attributes and the add-on
   builds it in Blender. Formulas come from each game's shipped shader source, per game, never from the other one.
+  Read first: `docs/shared/fixes/blender-and-export.md`, "What Blender's own source says we can lean on" (main, 2026-12-30): the
+  importer makes a mesh attribute of every glTF attribute named `_...` by itself, writes extras as custom properties, and has hooks
+  (`gather_import_mesh_after_hook`, `gather_import_node_after_hook`) our add-on can build in; every Geometry Nodes node the plan needs
+  is in the source. A lead until step 0 has tried it in the installed Blender.
   Steps, each its own commit, in this order (the first decides the rest):
   0. **What the installed Blender can do, tried and not guessed:** one script run without a window in the installed Blender (5.3):
      named mesh attributes read by Geometry Nodes; a simulation zone that emits, moves and ends points; instances that face the
