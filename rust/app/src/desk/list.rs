@@ -206,7 +206,8 @@ impl List {
         let Some(&Row::Branch(at)) = rows.get(self.chosen.get()?) else { return None };
         let own = tree.as_ref()?.get(at)?;
         let is_empty = own.file.is_none() && !own.has_rows(at);
-        is_empty.then(|| format!("{} has no model: the game's data names no file for it", own.name))
+        is_empty
+            .then(|| format!("{}: streets, rails and the like cannot be built here yet", own.name))
     }
 
     /// The rows that are seen, as they are written.
@@ -1196,7 +1197,7 @@ mod tests {
         assert_eq!((own.picked(), own.why_not()), (vec!["data/Mill.cfg".into()], None));
         // One without a file says so and opens nothing.
         assert_eq!(own.press(at(2), &PLACE, 25, false), None);
-        assert!(own.why_not().unwrap().starts_with("Road has no model"));
+        assert!(own.why_not().unwrap().starts_with("Road: streets, rails"));
         assert!(own.picked().is_empty() && own.section_at(at(2), &PLACE, 25).is_none());
         assert_eq!(own.counted(), "6 buildings · 1 chain");
     }

@@ -124,7 +124,8 @@ impl Book {
         if !is_of {
             // A file that no building names as its look: it stands there by itself.
             let piece = self.piece(shelf, 0, &own.file);
-            let piece = piece.ok_or("its file names no ground; Add to scene takes it")?;
+            let piece =
+                piece.ok_or("its file names no ground, as with streets; Add to scene takes it")?;
             let thing = Thing {
                 guid: 0,
                 name: own.lead.name.clone(),
@@ -348,6 +349,11 @@ impl State {
             return false;
         }
         if self.stands().is_empty() {
+        if is_on && own.file.ends_with(".prp") {
+            // To open it alone would take what was built out of the view.
+            self.say(format!("{}: trees cannot be planted by hand here yet", own.lead.name));
+            return true;
+        }
             self.first_building(own.file.clone());
         }
         let Some(shelf) = self.shelf() else { return false };

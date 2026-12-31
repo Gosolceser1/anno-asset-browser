@@ -43,7 +43,18 @@ pub enum What {
     Helper,
 }
 
+/// What the hint of a street says. The entries without a file, by name (both games, 2026-12-30):
+/// streets, rails, quays, canals, sewers, and the greenery and lakes of Anno 1800.
+const NO_FILE: &str = "\nStreets, rails and what else is pulled tile by tile cannot be built \
+    here yet: the game's data names no single model for it.";
+const NO_TREES: &str = "\nTrees cannot be planted by hand here yet: a click shows it.";
+
 impl Branch {
+    /// Whether it is one tree or plant of the games' own kind of file.
+    fn is_tree(&self) -> bool {
+        self.file.as_ref().is_some_and(|own| own.ends_with(".prp"))
+    }
+
     pub fn has_rows(&self, at: usize) -> bool {
         self.ends > at + 1
     }
@@ -53,9 +64,8 @@ impl Branch {
         let more = match self.is {
             What::Chain => "\nA chain: click to see who delivers to whom.",
             What::Helper => "\nHelps the chain and delivers nothing.",
-            _ if self.file.is_none() && !self.has_rows(at) => {
-                "\nIt has no model: the game's data names no file for it."
-            }
+            _ if self.file.is_none() && !self.has_rows(at) => NO_FILE,
+            _ if self.is_tree() => NO_TREES,
             _ => "",
         };
         format!("{}{more}", self.name)
