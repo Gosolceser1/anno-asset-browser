@@ -45,6 +45,11 @@ impl Home {
     pub fn has(&self, guid: i64) -> bool {
         self.looks.values().any(|own| own.0 == guid)
     }
+
+    /// The module of its own that this file shows.
+    pub fn module(&self, cfg: &str) -> Option<i64> {
+        self.looks.get(cfg).map(|own| own.0)
+    }
 }
 
 /// One that stands there, with the modules that it has.

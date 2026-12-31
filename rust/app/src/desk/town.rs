@@ -529,6 +529,12 @@ impl Town {
             own.stands_beside(self.beside_group(false, &[]));
             own.turns(0, &group::asks(self.placement));
         }
+        let has_room = own.tiles.iter().any(Option::is_some);
+        if own.moves && has_room && own.refused() == self.all.len() {
+            // Only its streets have room: all buildings would be torn down.
+            (self.asks_group, self.group) = (LAST.into(), Some(own));
+            return false;
+        }
         if let Err(why) = own.clicks(which, many) {
             (self.asks_group, self.group) = (why, Some(own));
             return false;
@@ -537,6 +543,9 @@ impl Town {
         let last = self.all.iter().map(|own| own.own.farm).max().unwrap_or(0);
         let mut farms: Vec<u32> = Vec::new();
         let mut downs = Vec::new();
+        // By their places in the list, looked up before anything goes: with a building that goes
+        // its modules get another farm, and would not be found again.
+        let mut gone = Vec::new();
         for (its, lies) in own.all.iter().zip(&own.lies) {
             let turn = f64::from(lies.turn as f32 * FRAC_PI_4).to_degrees().round();
             let [x, z] = lies.place;
@@ -549,7 +558,7 @@ impl Town {
                         downs.push(stand.clone());
                         self.all[at].own = stand;
                     }
-                    None => before.into_iter().for_each(|at| self.goes_from(at)),
+                    None => gone.extend(before),
                 }
                 continue;
             }
@@ -568,6 +577,11 @@ impl Town {
                 self.all.push(Standing { own: stand, piece: its.piece.clone() });
             }
         }
+        // A module that has room moves also when its building is torn down: Anno 1800 destroys
+        // the list of those without room one by one (0x140b48061, by 0x140c16b80 with the flags
+        // 0x37ff0; it would go through the modules of each only with bit 15, 0x140c16b92).
+        gone.sort_unstable();
+        gone.into_iter().rev().for_each(|at| self.goes_from(at));
         self.is_put_back = own.moves;
         self.carried.puts(downs); // the picture sets each down, with its weight and its sound
         if own.moves {
@@ -598,7 +612,7 @@ impl Town {
     /// All that the frame had in it is taken away; the last building stays.
     fn takes_chosen(&mut self) -> Vec<Stand> {
         let (mut stands, streets) = std::mem::take(&mut self.chosen);
-        if stands.len() == self.all.len() {
+        if !stands.is_empty() && stands.len() == self.all.len() {
             stands.remove(0);
             self.note = Some(LAST);
         }

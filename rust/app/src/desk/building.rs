@@ -231,7 +231,12 @@ impl Book {
         stand: &Stand,
         there: &[Stand],
     ) -> Result<Vec<Arc<Thing>>, String> {
-        let (lead, file) = (leads::of(shelf, &stand.cfg), stand.cfg.clone());
+        let (mut lead, file) = (leads::of(shelf, &stand.cfg), stand.cfg.clone());
+        if let Some(own) = self.module(shelf, stand, there)? {
+            let called = shelf.catalogue.things.iter().find(|one| one.guids.contains(&own));
+            lead.name = called.map_or(lead.name, |own| own.name.clone());
+            lead.guid = Some(own);
+        }
         let name = lead.name.clone();
         let fails = |why| format!("{name} cannot be taken up: {why}");
         let mut all = self.things(shelf, &Chosen { lead, file }, there).map_err(fails)?;
@@ -244,6 +249,17 @@ impl Book {
             own.asked = None;
         }
         Ok(all)
+    }
+
+    /// Which module of its building it is. An ornament can have the same file, as with the wings
+    /// of the palace: that one belongs to no building.
+    fn module(&self, shelf: &Shelf, stand: &Stand, there: &[Stand]) -> Result<Option<i64>, String> {
+        if stand.farm == 0 {
+            return Ok(None);
+        }
+        let its: Vec<_> = there.iter().filter(|own| own.farm == stand.farm).cloned().collect();
+        let homes = self.homes(shelf, &its)?;
+        Ok(homes.iter().find_map(|own| own.module(&stand.cfg)))
     }
 
     /// None: that is no street.
@@ -718,17 +734,19 @@ mod tests {
         assert!(how("coast").ends_with("it stands on coast: not checked here"));
     }
 
+    /// Shift+drag over the ground with an empty hand.
+    fn frames(town: &mut Town, from: [f64; 2], to: [f64; 2]) -> Shown {
+        town.goes(Some(from));
+        town.lays_on(true);
+        town.lays();
+        town.goes(Some(to));
+        town.lays_on(false);
+        town.news().unwrap()
+    }
+
     /// One building stands there, over the middle: with another it is framed, and both are copied,
     /// moved, turned and taken away.
     fn frames_and_moves(book: &Book, shelf: &Shelf, town: &mut Town) {
-        let frames = |town: &mut Town, from, to| {
-            town.goes(Some(from));
-            town.lays_on(true);
-            town.lays();
-            town.goes(Some(to));
-            town.lays_on(false);
-            town.news().unwrap()
-        };
         let stand = town.news().map_or_else(|| town.all_stands(), |own| own.stands).remove(0);
         let things = book.stood(shelf, &stand, &[]).unwrap();
         town.does(Order::Brings { things, stand, moves: false });
@@ -792,7 +810,10 @@ mod tests {
             let owners = shelf.modules().unwrap();
             for house in shelf.catalogue.things.iter().flat_map(|own| &own.files) {
                 let Some(owner) = owners.of(house).filter(|_| many < 12) else { continue };
-                let there = vec![Stand { cfg: house.clone(), ..Stand::default() }];
+                // Another one like it, far away.
+                let there =
+                    [0.0, 300.0].map(|z| Stand { cfg: house.clone(), z, ..Stand::default() });
+                let there = there.to_vec();
                 let first = |own: &&modules::Module| own.folder.is_none() && !own.files.is_empty();
                 let Some(module) = owner.modules.iter().find(first) else { continue };
                 let stand = Stand { cfg: module.files[0].clone(), ..Stand::default() };
@@ -815,11 +836,102 @@ mod tests {
                 assert!(is_laid, "{house}: {} has no place", module.name);
                 let all = town.news().unwrap().stands;
                 let farms: Vec<_> = all.iter().map(|own| own.farm).collect();
-                assert_eq!(farms, [1, 1], "{house}");
+                assert_eq!(farms, [1, 0, 1], "{house}");
+                moves_onto_the_other(&mut town, &all, shelf.which());
                 println!("  {} at {}", module.name, owner.name);
                 many += 1;
             }
             assert!(many > 5, "{many}");
+        }
+    }
+
+    /// A building and its module are moved so that the building lies on *all*[1], another like it:
+    /// it has no room, and its module has.
+    fn moves_onto_the_other(town: &mut Town, all: &[Stand], which: Which) {
+        town.does(Order::Drops);
+        let places = [&all[0], &all[2]].map(|own| [-own.x, own.z]);
+        let end = |axis: usize| {
+            let own = places.map(|own| own[axis]);
+            [own[0].min(own[1]), own[0].max(own[1])]
+        };
+        let ([low, high], [near, far]) = (end(0), end(1));
+        frames(town, [low - 0.6, near - 0.6], [high + 0.6, far + 0.6]);
+        town.does(Order::Picks { moves: true });
+        town.goes(Some([0.5 * (low + high), 0.5 * (near + far) + 300.0]));
+        let own = town.news().unwrap();
+        assert!(own.held.is_some_and(|own| own.name == "2 buildings"));
+        assert!(!town.lays(), "it asks first");
+        assert!(town.news().unwrap().says.starts_with("1 of 2 cannot"));
+        let is_laid = town.lays();
+        let now = town.news().map_or_else(|| town.all_stands(), |own| own.stands);
+        if which == Which::Anno117 {
+            return assert!(!is_laid && now == all, "there all must have a place");
+        }
+        let module = Stand { z: all[2].z + 300.0, farm: 0, ..all[2].clone() };
+        assert!(is_laid && now == [all[1].clone(), module], "{now:?}");
+    }
+
+    /// A frame that has only a street in it takes that away and no building.
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES"]
+    fn a_street_alone_is_framed_and_goes() {
+        for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+            let shelf = Shelf::read(folder.as_ref()).unwrap();
+            let book = Book::read(&shelf).unwrap();
+            let mut files = shelf.catalogue.things.iter().flat_map(|own| &own.files);
+            let house = files.find(|own| shelf.modules().unwrap().of(own).is_some()).unwrap();
+            let there = vec![Stand { cfg: house.clone(), ..Stand::default() }];
+            // On the map one lies at 30, 0 and one at 0, 200.
+            let laid = Laid::from([([-122, 2], 7), ([-2, 802], 7)]);
+            let mut town = book.town(&shelf, there.clone(), &laid);
+            let town = &mut town;
+            frames(town, [29.6, -0.6], [31.6, 0.9]);
+            town.goes(Some([30.5, 0.5]));
+            assert!(town.takes(false).is_empty());
+            let own = town.news().unwrap();
+            assert_eq!((own.stands.len(), own.streets.len()), (1, 1));
+        }
+    }
+
+    /// The palace has sides that no wing may touch: somewhere around it one may lie. A wing that
+    /// belongs to it is taken up as a wing, the ornament with the same file as that.
+    #[test]
+    #[ignore = "needs the games: ANNO_GAMES"]
+    fn a_wing_goes_to_the_palace() {
+        let folders = std::env::var("ANNO_GAMES").unwrap();
+        let folder = folders.split(';').next().unwrap();
+        let shelf = Shelf::read(folder.as_ref()).unwrap();
+        assert_eq!(shelf.which(), Which::Anno1800);
+        let book = Book::read(&shelf).unwrap();
+        let owners = shelf.modules().unwrap();
+        let files = || shelf.catalogue.things.iter().flat_map(|own| &own.files);
+        let house = files().find(|own| own.ends_with("/palace_main_building.cfg")).unwrap();
+        let owner = owners.of(house).unwrap();
+        for module in owner.modules.iter().filter(|own| !own.looks.is_empty()) {
+            let there = vec![Stand { cfg: house.clone(), farm: 1, ..Stand::default() }];
+            let alone = Stand { cfg: module.looks[0].clone(), ..Stand::default() };
+            if let Ok(own) = book.stood(&shelf, &alone, &there) {
+                println!("WING {}: by itself it is {}", module.name, own[0].guid);
+            }
+            let stand = Stand { farm: 1, ..alone };
+            let things = book.stood(&shelf, &stand, &there).unwrap();
+            assert_eq!((things[0].guid, things[0].homes.len()), (module.guid, 1));
+            let mut town = book.town(&shelf, there, &Laid::new());
+            town.does(Order::Holds(things));
+            let mut now = String::new();
+            let mut says = std::collections::BTreeMap::<String, (usize, [i32; 2])>::new();
+            for _ in 0..4 {
+                for at in (0..81 * 81).map(|own| [own % 81 - 40, own / 81 - 40]) {
+                    town.goes(Some(at.map(|own| f64::from(own) * 0.5 + 0.1)));
+                    if let Some(own) = town.news() {
+                        now = own.says;
+                    }
+                    says.entry(now.clone()).or_insert((0, at)).0 += 1;
+                }
+                town.does(Order::Turns(1));
+            }
+            println!("WING {}: {says:?}", module.name);
+            assert!(says.len() > 1 && says.contains_key(""), "{}", module.name);
         }
     }
 
