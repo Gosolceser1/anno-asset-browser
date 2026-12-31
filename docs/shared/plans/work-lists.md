@@ -122,6 +122,10 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
 
 ## shows
 
+- [ ] **S35 In a whole chain every building that needs free land gets its own (user, 2026-12-30: "anything related to radius it
+  cannot overlap", "we need those").** Anno 1800: the 28 `FreeAreaProductivity` assets (`InfluenceRadius`, `NeededAreaPercent`;
+  `free-area.md`, read again first). Measure how many work areas overlap in today's chain scenes and each one's free share; place
+  them so each reaches its threshold, radius from the asset; count again: none below it. Anno 117 only what job 230 (d) proves.
 - [ ] **S34 The people on a farm's fields are different from one another, as in the games (user, 2026-12-30: "on the farm fields
   feedbacks are incorrect. they look the same in the game all different").** Goal: on a field the hands differ as in the game: which
   unit of the class each one is (man, woman, clothes), which work it does, and when; not copies in step. First count what ours does
