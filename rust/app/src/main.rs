@@ -23,6 +23,7 @@ mod artillery;
 mod as_ruin;
 mod before;
 mod blender;
+mod blender_sounds;
 mod bringing;
 mod burn;
 mod burns;

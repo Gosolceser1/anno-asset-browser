@@ -142,6 +142,12 @@ pub struct Rule {
     pub states: Vec<String>,
     /// Another building may not stand where it does (`BlocksBuilding`).
     pub blocks: bool,
+    /// Anno 1800, a gate: buildings up to so many tiles high may stand below it (`ArchHeight`, where
+    /// `HasBuildableTilesBelowArch` is set).
+    pub arch: Option<f64>,
+    /// Anno 1800: how high it counts there, whatever its model says (`BelowArchBuildHeight`, where
+    /// `OverwriteBelowArchBuildHeight` is set).
+    pub counts_as: Option<f64>,
     /// `PlazaSize`: above 0 many of it are laid in one go, as the fields of a farm. What the number
     /// itself means is not looked up.
     pub plaza: u32,
@@ -211,10 +217,17 @@ impl Rules {
             };
             let grids = own.and_then(|own| own.child("buildmodeplacement"));
             let grids = grids.filter(|_| game.which == Which::Anno117);
+            let its = its.as_ref();
+            let height = |is_on: &str, tag: &str| {
+                let is_on = game.which == Which::Anno1800 && is_said(its, is_on);
+                its.filter(|_| is_on).map(|own| own.value(tag).trim().parse().unwrap_or(0.0))
+            };
             let rule = Rule {
                 grounds: names(own, ground),
                 states: names(own, "canbebuildonareaswithstate"),
-                blocks: is_said(its.as_ref(), "blocksbuilding"),
+                blocks: is_said(its, "blocksbuilding"),
+                arch: height("hasbuildabletilesbelowarch", "archheight"),
+                counts_as: height("overwritebelowarchbuildheight", "belowarchbuildheight"),
                 plaza: plaza.unwrap_or(0),
                 grids: grids.map(|own| {
                     ["allowxz", "allowaq00", "allowaq10"].map(|tag| is_said(Some(own), tag))

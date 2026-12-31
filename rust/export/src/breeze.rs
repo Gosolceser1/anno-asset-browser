@@ -58,13 +58,13 @@ pub fn light(game: &Game, name: &str) -> Result<String, String> {
 pub fn told(
     game: &Game,
     name: &str,
-    materials: &[&Material],
+    (materials, has_smoke): (&[&Material], bool),
     pictures: &mut Pictures,
     glb: &mut Glb,
 ) -> Result<Option<Json>, String> {
     let used: BTreeSet<&str> =
         materials.iter().flat_map(|own| [wind::moves(own), waves::draws(own)]).flatten().collect();
-    if used.is_empty() {
+    if used.is_empty() && !has_smoke {
         return Ok(None);
     }
     let light = light(game, name)?;
@@ -90,6 +90,8 @@ pub fn told(
         ("programs", wind::told(&all)),
         ("textures", Json::Object(own)),
         ("light", light.as_str().into()),
+        // The strongest that carries smoke.
+        ("limit", rules.limit.into()),
         ("every", course.every.into()),
         ("strength", Json::from_iter(course.strength)),
         ("blown", Json::from_iter(course.blown)),

@@ -55,6 +55,12 @@ from .shaders.glass_shader import GlassShader
 log = logging.getLogger("AnnoObjects")
 
 
+def without_balls() -> dict:
+    """Blender draws a grey ball for each joint that has none after it: a mesh among those of the object."""
+    known = bpy.ops.import_scene.gltf.get_rna_type().properties.keys()
+    return {"disable_bone_shape": True} if "disable_bone_shape" in known else {}
+
+
 ANNO_NAME_KEY = "anno_name"
 ANNO_NAME_ABSENT_KEY = "anno_name_absent"
 ANNO_NAME_OBJECT_KEY = "anno_name_object"
@@ -144,7 +150,7 @@ def _import_model_to_scene(data_path: Union[str, Path, None]) -> BlenderObject:
         if glb_path is None or not glb_path.is_file():
             log.warning("Could not find or convert GLB for Anno model %s", data_path)
             return None
-        ret = bpy.ops.import_scene.gltf(filepath=str(glb_path))
+        ret = bpy.ops.import_scene.gltf(filepath=str(glb_path), **without_balls())
     if not ret or "FINISHED" not in ret:
         log.warning("Blender did not import GLB for Anno model %s", data_path)
         return None
@@ -288,7 +294,7 @@ def import_animated_model_to_scene(model_data_path: Union[str, Path, None], anim
             temp_folder.cleanup()
         return None
     try:
-        ret = bpy.ops.import_scene.gltf(filepath=str(glb_path))
+        ret = bpy.ops.import_scene.gltf(filepath=str(glb_path), **without_balls())
     finally:
         if temp_folder is not None:
             temp_folder.cleanup()

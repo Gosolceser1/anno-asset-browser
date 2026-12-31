@@ -313,6 +313,9 @@ impl Library {
                 states = own.map(|own| own.1.clone());
             }
             (Whose::Sound(own), _) => sounds = plain(vec![*own]),
+            _ if self.rules.everywhere(what).is_some() => {
+                sounds = plain(self.rules.everywhere(what).into_iter().collect());
+            }
             (_, Some((own, list))) => {
                 sounds = plain(self.rules.index().sounds(own, list));
                 values = self.rules.values(own, what);
@@ -811,6 +814,39 @@ mod tests {
                 // Anno 117 nothing explodes.
                 let is_heard = names.values().any(|own: &(usize, usize, bool)| own.1 > 0);
                 has_all &= is_heard != (what == if is_old { Shakes } else { Explodes });
+            }
+            use What::{
+                Copied, GivenBack, Left, MoveBegun, Moved, Refused, Selected, Turned, WayBegun,
+                WayGivenUp,
+            };
+            // What a player hears while building: how many buildings, and how many streets, have which sound for it.
+            let is_street =
+                |own: &&i64| index.template_of.get(own).is_some_and(|own| own.as_str() == "Street");
+            let streets: Vec<Whose> =
+                index.template_of.keys().filter(is_street).map(|own| Whose::Asset(*own)).collect();
+            let buildings: Vec<Whose> =
+                all.iter().map(|own| Whose::File((**own).clone())).collect();
+            for (what, all) in [
+                (Refused, &buildings),
+                (MoveBegun, &buildings),
+                (Moved, &buildings),
+                (GivenBack, &buildings),
+                (Turned, &buildings),
+                (Copied, &buildings),
+                (Left, &buildings),
+                (Selected, &buildings),
+                (WayBegun, &streets),
+                (WayGivenUp, &streets),
+                (Built, &streets),
+            ] {
+                let mut names = BTreeMap::<String, usize>::new();
+                for own_sounds in all.iter().map(|one| own.happens(one, what, &Around::default())) {
+                    own_sounds.into_iter().for_each(|one| *names.entry(one.name).or_default() += 1);
+                }
+                eprintln!("{what:?} of {}: {names:?}", all.len());
+                // The lists for these are empty in the shipped files: silent in the game too.
+                let is_silent = what == if is_old { WayGivenUp } else { GivenBack };
+                has_all &= names.is_empty() == is_silent;
             }
             eprintln!("problems {:?}", own.problems());
             assert!(has_all, "nothing to play");

@@ -20,16 +20,23 @@ Inside a section, entries are in the order they were written; a later one can co
 - [What the corners say of wind and ground is in the file (F60, step 1, 2026-12-30)](#what-the-corners-say-of-wind-and-ground-is-in-the-file-f60-step-1-2026-12-30)
 - [The wind moves plants, fields and rippling cloth in Blender (F60, step 2, 2026-12-30)](#the-wind-moves-plants-fields-and-rippling-cloth-in-blender-f60-step-2-2026-12-30)
 - [Windows by night, brighter gusts and small waves in Blender (F60, step 3, 2026-12-30)](#windows-by-night-brighter-gusts-and-small-waves-in-blender-f60-step-3-2026-12-30)
+- [Depth by a map of heights in Blender (F60, step 3, 2026-12-30)](#depth-by-a-map-of-heights-in-blender-f60-step-3-2026-12-30)
+- [Bumps stood upside down in Blender (2026-12-30)](#bumps-stood-upside-down-in-blender-2026-12-30)
+- [Second pictures, rooms, and pictures that change or slide in Blender (F60, step 3, 2026-12-31)](#second-pictures-rooms-and-pictures-that-change-or-slide-in-blender-f60-step-3-2026-12-31)
+- [The scene in Blender against the viewer (2026-12-31)](#the-scene-in-blender-against-the-viewer-2026-12-31)
+- [Smoke, fire and sparks in Blender (F60, step 4, 2026-12-31)](#smoke-fire-and-sparks-in-blender-f60-step-4-2026-12-31)
+- [Every movement as an action (F60, step 5, 2026-12-31)](#every-movement-as-an-action-f60-step-5-2026-12-31)
+- [Sounds as speakers (F60, step 6, 2026-12-31)](#sounds-as-speakers-f60-step-6-2026-12-31)
 
 ## Open issues
 
-- OPEN 2026-12-24 (both games, bumps upside down in Blender, INFERRED): the green of the games' normal maps counts down the
+- SOLVED 2026-12-30 ("Bumps stood upside down in Blender"), was OPEN 2026-12-24 (both games, bumps upside down in Blender, INFERRED): the green of the games' normal maps counts down the
   picture (measured on 26 random building maps by the rule that a height field has no curl: 14 of 14 in 1800, 10 of 12 clearly in 117, 2 undecided, 0 the
   other way). Blender and glTF expect it to count up. Neither `add_normal` (`shaders/shader_node_templates.py`) nor the normal
   map builder in `glb_materials.py` turns it, so light from above would shade bumps as dents. Read back from a saved `.blend`: green
   goes into the Normal Map node unturned. Not yet looked at in a Blender picture; a fix changes every exported material. The rocks' stone is not affected, it has its own turned direction.
 - OPEN 2026-12-24: the round-trip check says OK when props are missing; it does not count the add-on's warnings.
-- OPEN, from "Open in Blender looked soft and flat (2026-12-23)": parallax depth (`cParallaxScale`, 117 `functions_parallax.fxh`) is not drawn in Blender.
+- SOLVED 2026-12-30 ("Depth by a map of heights in Blender"), was OPEN, from "Open in Blender looked soft and flat (2026-12-23)": parallax depth (`cParallaxScale`, 117 `functions_parallax.fxh`) is not drawn in Blender.
 - OPEN, from the same section: `cEmissiveColor` is not made linear in the add-on, because its glow strength (x10) is itself an invented preview value. LEAD (2026-12-23): 117's `globals.xml` has `GlowFactor` 10, but the engine also multiplies by `GlowBrightness` ^ 2.2 (see "Glow strength of both games" in rendering-and-materials.md); the add-on is unchanged.
 - OPEN, from the same section: custom normals of a mesh modelled from scratch (no `anno_keep_normals` property) are bent when it is exported to RDM.
 - OPEN, from "The same joint rule in Blender exports (2026-12-20, sixteenth pass)": a ready-made `<model>_a_<clip>.glb` beside the model is used as it is.
@@ -358,3 +365,146 @@ What follows for the next steps:
 - **CLOSE, not exact:** what glows by day too keeps its colour there by night, the games tint it with the windows. The strengths N and B are those of
   midnight at every hour. Our lamps in Blender are not the game's light, so how bright windows look beside the walls differs.
 - NOT checked: a rendered picture and a look in Blender's window; a cloth of Anno 117 with such waves (none among those looked at).
+
+## Depth by a map of heights in Blender (F60, step 3, 2026-12-30)
+
+Joints of a wall, planks and barrels have depth when the camera moves, as in the viewer (parallax mapping). By far the most common
+line of "Not in the file": 1,241 .cfg files of Anno 1800 and 9,771 of Anno 117 have such a material.
+
+**The formula** (`ParallaxOcclusionMapping`, `include/functions_parallax.fxh` of each game; the call: `fx/model_pbr.fx` of
+Anno 1800, `ApplyParallaxAndSelfShadow` in the same include of Anno 117). `rust/files/src/nodes/relief.rs` takes it out of the
+shipped source as two lists of steps, what stands before the loop and what one turn of it does; no number is typed. All lengths
+in metres, places in widths of the picture:
+
+- `view = normalize(dot(P - camera, T), dot(P - camera, B), dot(P - camera, N))`. T runs along the picture's u, B down its v:
+  both games store them the other way round and their vertex shader turns them ("our assets need it", model_common.fxh of 117).
+  Measured over 1,500 models of each game: stored against u and v in 99 of 100 triangles.
+- Depth `s = cParallaxScale * fade`. Anno 1800: `fade = clamp((60 - distance) / 16, 0, 1)`; Anno 117:
+  `clamp(60 - distance / 16, 0, 1)`, so there it fades between 944 and 960 m and in fact never (as shipped).
+- Turns `n = trunc(lerp(m, 3, max(-view.z, 0)^2))` with `m = 12 * s` (Anno 1800), `m = max(6, 6 * s)` (Anno 117; 16 under
+  HIGH_QUALITY_PARALLAX, which is not taken).
+- `way = -view.xy / view.z * s * 0.01`; it starts at `offset = -way / 2`, `height = 1` and goes `offset += way / n`,
+  `height -= 1 / n` until the map is higher than `height`; between the last two places it takes
+  `(map - height) / ((map - height) + (height + 1 / n - last map))` of the way back. All pictures are read at `uv + offset`.
+- At the edge of the map Anno 1800 goes on with its last pixels (`cLinearClampSampler`), Anno 117 begins again.
+
+**In the file**: `asset.extras.annoRda.relief` {before, each, changes, samples, endsAtEdge}; a material's
+`extras.annoRda.relief` {texture, numbers}. `tools/blender-scripts/blender_relief.py` makes a node group with Blender's own loop
+(a repeat zone) of it and puts it before every picture of the material, for the GLB and for the add-on's own import.
+
+**Measured** (baked by Cycles as the camera sees it, from three sides, against the shader text worked out by hand; error in
+widths of the picture, beside how far the depth moves it):
+
+| Object | Pixels | Moves up to | Wrong, 99 of 100 | Wrong, 999 of 1000 | Most |
+|---|---|---|---|---|---|
+| 1800 portrait of an island | 502 | 0.034 | 6.8e-5 | 1.1e-4 | 1.2e-4 |
+| 1800 drummer of a marching band | 128,997 | 0.017 | 5.7e-8 | 5.5e-4 | 3.0e-3 |
+| 117 Celtic statue | 40,726 | 9.1e-5 | 2.5e-6 | 3.6e-5 | 5.8e-5 |
+| 117 hippodrome, first stage | 180,547 | 0.020 | 1.7e-4 | 3.6e-3 | one pixel at a seam |
+
+The larger ones lie where the number of turns changes from one pixel to the next. Looks flatter than about 12 degrees are not
+compared: there Blender's bake turns the look away from the surface.
+
+**Saving and exporting**: Blender 5.3's glTF exporter makes one flat list of a material's nodes first
+(`InlineShaderNodes.from_material`, `io_scene_gltf2/blender/exp/material/materials.py`), with each turn of the loop written out, and
+then walks every way through it one by one: the memory was full after half a minute (found when our project was saved, which writes a
+.glb). A material that holds a group called "glTF Material Output..." is read as it stands instead, and of a group the exporter follows
+the FIRST output node where Blender itself takes the active one. So the relief group has a first, inactive output that hands the places
+through. The saved .glb is then the same with and without the depth (18,101,696 bytes, equal materials).
+
+NOT in Blender: the shadow that the depth throws into itself (the games ask where their sun stands; a surface in Blender is not told
+of the lamps), and the depth of a decal; both are counted in "Not in the file". NOT checked: EEVEE's picture and its speed.
+
+## Bumps stood upside down in Blender (2026-12-30)
+
+BUG FIXED, both games and both ways of opening: the joints of a wall stood out and its stones lay deep, seen by where the light falls.
+
+- **Why**: the green of the games' normal maps counts down the picture, that of Blender and glTF up. PROVEN: the pixel shader takes
+  `normalTS.y` along the bitangent (`MUL(normalTS, mtxTangent)`, `include/model_common.fxh` of both games); the vertex shader turns
+  the stored tangent and bitangent (`-input.Bitangent.xyz`, 1800 `model_common.fxh:180`, 117 `model_common.fxh:91`); stored, they
+  run against the picture's u and v in 99 of 100 triangles (1,500 models of each game), so turned they run with them, v downward.
+- **Mended**: the normal map in our GLB has its green turned (`export/src/pictures.rs`), and its TANGENT is the turned one with the side
+  that belongs to it (`shapes.rs`); the add-on turns the green in its node group (`NormalGreenUp`, `shader_node_templates.py`), the
+  picture itself stays as the game has it, so what is written back to the game does not change. A project that was saved in Blender says
+  by `extras.annoRda.isGreenUp` of its materials which way its green counts, and our own picture of it follows
+  (`export/src/opened.rs`, `app/src/project/mod.rs`).
+- **Measured** in Blender (normals baked, against the axes worked out from the triangles themselves): four objects of the GLB, 65,901
+  pixels: 99.9 of 100 or more lie on the game's side and not on the upside-down one; half of them within 0.015 of it (before:
+  within 0.4).
+- NOT changed: the exports of the old Python program (`app/glb_materials.py`), which goes.
+
+## Second pictures, rooms, and pictures that change or slide in Blender (F60, step 3, 2026-12-31)
+
+Four more things that a material of the games does, taken from the shipped shader sources as steps, as for the wind and the depth:
+
+- **A second picture over the first** (dirt, moss, painted signs): `export/src/overlaid.rs`, `files/src/nodes/second.rs`;
+  `blender_pictures.configure_anno_second`.
+- **Rooms behind windows**: `files/src/nodes/rooms.rs`; `configure_anno_rooms`. It comes before the night, as a dark room shines less.
+- **A picture that changes to others by the time**: `files/src/nodes/changes.rs`; `configure_anno_changes`.
+- **A picture that slides**: `configure_anno_slides`, after the depth, whose places slide with it.
+
+Each is said once in `asset.extras.annoRda` and by its numbers in the material's own extras. What cannot be read is counted in
+"Not in the file" and the first picture stays.
+
+## The scene in Blender against the viewer (2026-12-31)
+
+BUG FIXED (user: "Steel Beams" opened in Blender with grey balls on the people and without the ground of the kiln and the steelworks).
+
+- **Grey balls**: Blender's importer draws the joints of a figure as spheres; the script takes that shape off (`disable_bone_shape`).
+- **Ground missing**: a ground whose `Extents.y` is 0 in its .cfg gives a matrix with an empty column. glTF asks that a node's matrix can
+  be turned round, and Blender drops what is held by one that cannot. `ground::with_a_height` gives such a ground the height 1: it is
+  a flat square, so nothing of it changes.
+
+## Smoke, fire and sparks in Blender (F60, step 4, 2026-12-31)
+
+An .rdp of the games holds the whole way of each particle, a row for each frame of its life. So Blender gets no simulation and no
+baked cache: the rows go into the file, and geometry nodes work out from the time alone where each particle is. Every frame can be
+shown at once, forward and backward.
+
+- **In the file** (`rust/export/src/smoke.rs`): `asset.extras.annoRda.smoke` {leastAlpha, effects: name, frames, isLooped, isLit,
+  ticks (rows of 16 numbers), parts: one for each material}; the node of each effect stands at its place or on its joint and says in
+  `extras.annoRda.smoke` its colour, speed, when it is switched on and off, and after how long that begins again.
+- **The formula** (`rust/render/shaders/particles.vert`, after `fx/particle.fx` of Anno 1800 and `fx/particle_bindless.fx` of Anno 117):
+  `frame = fract((t + later) / period) * frames`; `moment = frame - (1 - late)`; `age = (moment - start) mod frames`; it lives while
+  `age < span`; its place, size, colour and turn lie between the rows `floor(age)` and the next by `fract(moment)`. In the wind it is
+  carried `(age / span)^2 * span * wind * strength` metres, with the strength of the scene and at most `limit`.
+- **In Blender** (`tools/blender-scripts/blender_smoke.py`): the collection "Anno smoke", and "Anno smoke by night" for what only
+  burns by night, which is switched off as the object opens by day. What adds its light shines, the rest covers what is behind it.
+- Label CLOSE. NOT there, counted by name in "Not in the file": lines and trails, what only bends the picture behind it, waves on
+  water, when an effect comes and goes by a condition, and the effects that people have with them. NOT done: the soft edge where
+  smoke meets a wall, thinning from afar, the shadow of smoke in itself, the light of lamps on it by the games' own rule (Blender's
+  own light falls on it).
+
+## Every movement as an action (F60, step 5, 2026-12-31)
+
+The .glb holds every sequence of the object's .cfg as an animation of its own, named by its number and, for Anno 1800, by its name in
+`<SequenceIDs>` ("1000 work01"); Blender makes an action of each. The file opens with the same one as before.
+
+- Who starts a sequence in the games does it in each file mounted on the object, by its number (`Sequences::handed`: Anno 1800
+  0x141cc1370, Anno 117 0x1424ce3e0); so a mounted figure moves in those of the same number and keeps still in the others.
+- **What comes and goes** (hot steel, a load on a hook, a lamp) has its times in the file: the gates of the games
+  (`anno_files::gate`) are asked 30 times a second through one round of what plays, and the node says {round, keys} in
+  `extras.annoRda.comes` (`rust/export/src/comes.rs`; `blender_comes.py` makes keys of it that begin again with each round). A lamp that
+  is dark as the object opens was left out before; now it is there as strong as it ever is, with its times.
+- **What is there only by night** is in a second scene of the file, "By night"; programs open the first one. In Blender it is a
+  collection of that name, switched off. NOT there: a part of the night that hangs on a joint.
+- NOT there: of a sequence with several clips one after the other the later ones ("N more clips of its sequence"); of several objects
+  in one file all but the first movements; people keep to theirs. What another sequence shows or puts away does not follow its action, and
+  people's own things keep no times.
+
+**FIXED 2026-12-31: lamps were 683 times too weak in Blender.** Its glTF importer takes a lamp's strength as lumens and divides by
+683 unless it is told `export_import_convert_lighting_mode="COMPAT"`; the strength in our file counts from a white surface as 1
+(`rust/export/src/shines.rs`), which is that mode's unit. The furnaces of the steelworks, its street lamps and the braziers of the
+gateway mod light what is around them now (pictures by dim light, looked at 2026-12-31).
+
+Measured 2026-12-31, one object a run, `NOT IN THE FILE` lines: steelworks heavy_01 5 (9 before the times of its beams and its lamp),
+gateway mod 1 (heat that bends the picture behind it), 41 of 41 parts. Most memory of Blender: 3,968 MB for one object, 4,839 MB for the
+"Steel Beams" scene.
+
+## Sounds as speakers (F60, step 6, 2026-12-31)
+
+`rust/app/src/blender_sounds.rs` writes a folder `<name>.sounds` beside the .glb: one minute of what sounds as long as the object stands
+there, and one file for each sound of its sequence that holds the whole round with every time that it comes (a round longer than 300
+seconds, the viewer's choice: one entry for each time). The steelworks had 157 speakers before that, most beyond the end of the scene. `tools/blender-scripts/blender_sounds.py` makes a
+speaker of each, so they play with the timeline and are in a rendered film. The mix is that of the window without a distance; how it
+gets quieter with the distance is Blender's own way (APPROXIMATE).

@@ -9,13 +9,15 @@ import sys
 
 import bpy
 import node_program
-from blender_preview_utils import _anno_extra, _glb_texture_image
-from blender_wind import said_by_file
+from blender_nodes import ends, passes, read_as_it_stands, told_by_file, ways_of
+from blender_preview_utils import _glb_texture_image
+from blender_wind import _surface
 
 NIGHT = "Anno night"
 HANDLE = "Night"
 DARK, ELECTRIC = "night", "electricity"
 DAY, GROUP, COLOR, PLACES = "Day", "Windows", "Color", "UV"
+STRENGTH, SHARE = "Strength", "Share"
 # The picture of the windows as the add-on's own shader takes it (it shines by day too).
 OF_ADDON = "cNightGlow"
 
@@ -25,16 +27,8 @@ def configure_anno_night(meshes, glb, is_native=False):
 
     *is_native*: the add-on made them from the .cfg; what they lack is taken from *glb*, which
     holds the same object."""
-    told = (((glb.doc or {}).get("asset") or {}).get("extras") or {}).get("annoRda") or {}
-    night = told.get("night")
-    if not night:
-        return 0
-    if is_native:
-        ways = said_by_file(meshes, glb, "night")
-    else:
-        ways = [(material, _anno_extra(material, "night"))
-                for own in meshes for material in own.data.materials if material is not None]
-    ways = {material: way for material, way in ways if isinstance(way, dict)}
+    night = told_by_file(glb, "night")
+    ways = ways_of(meshes, glb, "night", is_native) if night else {}
     if not ways:
         return 0
     shared, images, lit = _shared(night), {}, 0
@@ -138,33 +132,21 @@ class _Builder(node_program._Builder):
 
 def _light(material, windows):
     """*material* shines with *windows* besides all that it has."""
-    tree = material.node_tree
-    end = tree.get_output_node("ALL") or tree.get_output_node("EEVEE")
-    if end is None or not end.inputs["Surface"].links:
-        raise LookupError("a surface")
-    surface = end.inputs["Surface"].links[0].from_socket
-    shader = surface.node
+    # The add-on's own shader is a group: its light by night goes, this one is added.
+    old = next((own.inputs[OF_ADDON] for own in material.node_tree.nodes
+                if own.type == "GROUP" and OF_ADDON in own.inputs), None)
+    if old is not None:
+        for link in list(old.links):
+            material.node_tree.links.remove(link)
+        old.default_value = (0.0, 0.0, 0.0, 1.0) if old.type == "RGBA" else (0.0, 0.0, 0.0)
+    tree, principled = _surface(material)
     group = tree.nodes.new("ShaderNodeGroup")
     group.node_tree = windows
     group.label = NIGHT
-    group.location = (shader.location.x - 250.0, shader.location.y - 700.0)
-    principled = next((own for own in tree.nodes if own.type == "BSDF_PRINCIPLED"), None)
+    group.location = (principled.location.x - 450.0, principled.location.y - 700.0)
     tree.links.new(_places(tree, principled), group.inputs[PLACES])
-    if principled is not None:
-        _add(tree, principled, group.outputs[NIGHT])
-        return
-    # The add-on's own shader is a group: its light by night goes, this one is added.
-    old = shader.inputs.get(OF_ADDON)
-    if old is not None:
-        for link in list(old.links):
-            tree.links.remove(link)
-        old.default_value = (0.0, 0.0, 0.0, 1.0) if old.type == "RGBA" else (0.0, 0.0, 0.0)
-    shines = tree.nodes.new("ShaderNodeEmission")
-    tree.links.new(group.outputs[NIGHT], shines.inputs["Color"])
-    both = tree.nodes.new("ShaderNodeAddShader")
-    tree.links.new(surface, both.inputs[0])
-    tree.links.new(shines.outputs[0], both.inputs[1])
-    tree.links.new(both.outputs[0], end.inputs["Surface"])
+    _add(tree, principled, group.outputs[NIGHT])
+    read_as_it_stands(material.node_tree)
 
 
 def _places(tree, principled):
@@ -177,19 +159,52 @@ def _places(tree, principled):
 
 
 def _add(tree, principled, light):
-    """*light* on top of what *principled* shines by day."""
+    """*light* on top of what *principled* shines by day, which is all that a glTF can hold."""
     color, strength = principled.inputs["Emission Color"], principled.inputs["Emission Strength"]
-    own = tree.nodes.new("ShaderNodeVectorMath")
-    own.operation = "MULTIPLY_ADD"
-    if color.links:
-        tree.links.new(color.links[0].from_socket, own.inputs[0])
-    else:
-        own.inputs[0].default_value = color.default_value[:3]
+    both = _both()
+    node = tree.nodes.new("ShaderNodeGroup")
+    node.node_tree, node.label = both, NIGHT
+    node.location = (principled.location.x - 220.0, principled.location.y - 500.0)
+    own = node.inputs[COLOR]
     if strength.links:
-        tree.links.new(strength.links[0].from_socket, own.inputs[1])
+        tree.links.new(strength.links[0].from_socket, node.inputs[STRENGTH])
         tree.links.remove(strength.links[0])
+        strength.default_value = 1.0
+    elif strength.default_value > 0.0 and color.links:
+        # It stays, because a glTF has it apart from the picture.
+        node.inputs[SHARE].default_value = 1.0 / strength.default_value
     else:
-        own.inputs[1].default_value = [strength.default_value] * 3
-    tree.links.new(light, own.inputs[2])
-    tree.links.new(own.outputs[0], color)
-    strength.default_value = 1.0
+        shines = [part * strength.default_value for part in color.default_value[:3]]
+        if color.links:
+            tree.links.remove(color.links[0])
+        color.default_value = (*shines, 1.0)
+        strength.default_value = 1.0
+    if color.links:
+        tree.links.new(color.links[0].from_socket, own)
+    else:
+        own.default_value = color.default_value
+    tree.links.new(light, node.inputs[NIGHT])
+    tree.links.new(node.outputs[COLOR], color)
+
+
+def _both():
+    """The node group that adds the light by night to that by day."""
+    name = f"{NIGHT} and day"
+    tree = bpy.data.node_groups.get(name)
+    if tree is not None:
+        return tree
+    tree = bpy.data.node_groups.new(name, "ShaderNodeTree")
+    for own, kind, value in ((COLOR, "Color", (0.0, 0.0, 0.0, 1.0)), (STRENGTH, "Float", 1.0),
+                             (NIGHT, "Color", (0.0, 0.0, 0.0, 1.0)), (SHARE, "Float", 1.0)):
+        socket = tree.interface.new_socket(name=own, in_out="INPUT",
+                                           socket_type=f"NodeSocket{kind}")
+        socket.default_value = value
+    tree.interface.new_socket(name=COLOR, in_out="OUTPUT", socket_type="NodeSocketColor")
+    start = tree.nodes.new("NodeGroupInput").outputs
+    passes(tree, [(start[COLOR], COLOR)])
+    builder = node_program._Builder(tree, {}, {}, 1.0)
+    day, = builder._step("scale", [start[COLOR], start[STRENGTH]])
+    night, = builder._step("scale", [start[NIGHT], start[SHARE]])
+    found, = builder._step("vadd", [day, night])
+    tree.links.new(found, ends(tree, builder.right + 250.0).inputs[COLOR])
+    return tree

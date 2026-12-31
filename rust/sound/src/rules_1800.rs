@@ -43,6 +43,8 @@ const MOVING: &str = "vehiclesounds/movementstart";
 const DESTROYED: &str = "destroysounds";
 /// The part of an asset that says `HasRuinState` (0x142069260: +0x50).
 const BODY: &str = "attackable";
+/// The part of an asset that says what the screen itself plays.
+const SCREEN: &str = "uisoundconfig";
 /// A number of a sequence in the table of the engine has so many bytes: the *4 with which the table is read.
 const ENTRY: i64 = 4;
 /// Banks that are kept.
@@ -208,6 +210,8 @@ pub struct Sounds {
     unsaid: Option<Unsaid>,
     known: Option<Known>,
     buses: Option<Arc<Bank>>,
+    /// The sounds that belong to no asset that stands somewhere.
+    everywhere: Vec<(What, i64)>,
     /// The last ones that were read.
     banks: Mutex<Banks>,
     notes: Vec<String>,
@@ -220,6 +224,7 @@ struct One {
     files: Vec<String>,
     session: Option<Node>,
     meta: Option<Node>,
+    screen: Option<Node>,
 }
 
 fn one(node: &Node) -> One {
@@ -235,8 +240,31 @@ fn one(node: &Node) -> One {
     values.child("object").into_iter().for_each(|own| gather(own, "filename", &mut files));
     let files = files.iter().map(|own| resolved("", &own.text));
     let files = files.filter(|own| own.ends_with(".cfg")).collect();
-    let [session, meta] = [SESSION, META].map(|own| values.child(own).cloned());
-    One { audio, said: Said::of(values, BODY), files, session, meta }
+    let [session, meta, screen] = [SESSION, META, SCREEN].map(|own| values.child(own).cloned());
+    One { audio, said: Said::of(values, BODY), files, session, meta, screen }
+}
+
+/// What the build mode plays whatever is in hand. The program asks two assets for it by their numbers, which stand in
+/// it: when something is turned (0x140b42b40), when it is put away and nothing else is taken (0x140b42fd0), and when a
+/// building that stands is copied (0x14028269a, which has the asset from 0x14076eb50). Read 2026-12-30.
+fn everywhere(
+    code: &Code,
+    sessions: &HashMap<i64, Node>,
+    screens: &HashMap<i64, Node>,
+) -> Result<Vec<(What, i64)>, String> {
+    let turned = "ba????????488b01ff50184885c0742a488bc8e8????????4885c0741d8b903c030000";
+    let left = "ba????????488b01ff50184885c07435488bc8e8????????4885c07428488b0d????????4885c9";
+    let copied = "ba????????488b01ff50184885c0740c488bc84883c428e9";
+    let of = |at, piece: &str, all: &HashMap<i64, Node>, name: &str| {
+        let asset = code.number(at, piece)?;
+        let own = all.get(&asset).ok_or_else(|| format!("the asset {asset} is not there"))?;
+        own.value(name).parse::<i64>().map_err(|_| format!("{asset} says no {name}"))
+    };
+    Ok(vec![
+        (What::Turned, of(0x140B42B65, turned, screens, "buildmoderotatesound")?),
+        (What::Left, of(0x140B42FFB, left, screens, "constructionmodeend")?),
+        (What::Copied, of(0x14076EB5B, copied, sessions, "pipettepick")?),
+    ])
 }
 
 fn hushed(bank: Bank, unsaid: Option<Unsaid>) -> Bank {
@@ -268,11 +296,13 @@ impl Sounds {
             "<Filename>",
             "<SessionSoundConfig>",
             "<MetaSoundConfig>",
+            "<UISoundConfig>",
         ];
         let all =
             assets(&raw, &tags, one).ok_or_else(|| format!("{}: not readable", from.assets))?;
         let mut index = Index { body: BODY, ..Index::default() };
         let (mut sessions, mut metas) = (HashMap::new(), HashMap::new());
+        let mut screens = HashMap::new();
         for (entry, own) in all {
             if entry.base != -1 {
                 index.base.insert(entry.guid, entry.base);
@@ -285,6 +315,7 @@ impl Sounds {
             index.audio.extend(own.audio.map(|own| (entry.guid, own)));
             sessions.extend(own.session.map(|own| (entry.guid, own)));
             metas.extend(own.meta.map(|own| (entry.guid, own)));
+            screens.extend(own.screen.map(|own| (entry.guid, own)));
             index.said.insert(entry.guid, own.said);
             for file in own.files {
                 let known = index.shown.entry(file).or_default();
@@ -317,6 +348,8 @@ impl Sounds {
         let known = known(&code, &metas, &sessions, &index.audio);
         let known =
             known.map_err(|why| told("how sounds learn of the place and the time", why)).ok();
+        let everywhere = everywhere(&code, &sessions, &screens);
+        let everywhere = everywhere.map_err(|why| told("what turning and copying sound like", why));
         let buses = buses
             .ok_or_else(|| format!("{list} has none"))
             .and_then(|name| Bank::read(game.bytes(&format!("{ROOT}{name}"))?, &name));
@@ -339,6 +372,7 @@ impl Sounds {
             unsaid,
             known,
             buses,
+            everywhere: everywhere.unwrap_or_default(),
             banks,
             notes,
         })
@@ -435,7 +469,21 @@ impl Rules for Sounds {
             What::Moves => &[MOVING],
             What::Implodes | What::Plays => &[],
             What::Lands | What::Knocks | What::Blows | What::Pulls => &[],
+            // The build mode asks the same table: 1, 2, 17 and 18, and 26 and 25 for a corner of a street and its end
+            // (0x140b42c9e: 25, one more unless it is taken back). Confirmed 2026-12-30.
+            What::Refused => &["constructionsounds/buildfailed"],
+            What::MoveBegun => &["constructionsounds/buildmovestart"],
+            What::Moved => &["constructionsounds/buildmovesuccess"],
+            What::GivenBack => &["constructionsounds/buildmoveend"],
+            What::WayBegun => &["constructionstreetsounds/buildaddwaypoint"],
+            What::WayGivenUp => &["constructionstreetsounds/buildcancelwaypoint"],
+            What::Selected => &["selectionsounds"],
+            What::Turned | What::Copied | What::Left => &[], // no asset's: `everywhere`
         }
+    }
+
+    fn everywhere(&self, what: What) -> Option<i64> {
+        self.everywhere.iter().find(|own| own.0 == what).map(|own| own.1)
     }
 
     /// Ours, picked by their length and their tones (sound.md, "The shows that were silent").
@@ -461,7 +509,17 @@ impl Rules for Sounds {
             | What::Volley
             | What::Erupts
             | What::Moves
-            | What::Plays => StandsIn::Silence,
+            | What::Plays
+            | What::Refused
+            | What::MoveBegun
+            | What::Moved
+            | What::GivenBack
+            | What::Turned
+            | What::Copied
+            | What::Left
+            | What::WayBegun
+            | What::WayGivenUp
+            | What::Selected => StandsIn::Silence,
             _ => StandsIn::Usual,
         }
     }

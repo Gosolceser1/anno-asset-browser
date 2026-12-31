@@ -112,9 +112,22 @@ fn found(file: &[u8]) -> Counts {
         _ => Vec::new(),
     };
     let whole = |own: &Json, path: &[&str]| own.at(path)?.number().map(|own| own as usize);
-    let nodes = list(&own, "nodes");
+    // Without what is there only by night: the second root and all under it.
+    let mut nodes = list(&own, "nodes");
+    let is_night = |own: &Json| own.get("name").and_then(Json::text) == Some("By night");
+    if let Some(root) = nodes.iter().position(is_night) {
+        let mut waiting = vec![root];
+        while let Some(at) = waiting.pop() {
+            let under = list(&nodes[at], "children");
+            waiting.extend(under.iter().filter_map(Json::number).map(|own| own as usize));
+            nodes[at] = Json::Object(Vec::new());
+        }
+        nodes.pop();
+    }
+    // Only the animation that the file opens with; the others have numbers.
     let moved: HashSet<usize> = list(&own, "animations")
         .iter()
+        .filter(|own| own.get("name").and_then(Json::text) == Some("sequence"))
         .flat_map(|own| list(own, "channels"))
         .filter_map(|own| whole(&own, &["target", "node"]))
         .collect();
@@ -203,11 +216,12 @@ fn differs(game: &Game, name: &str, mounts: &[Mount]) -> Option<String> {
     }
     let (wanted, found) = (wanted(game, &order), found(&file));
     println!(
-        "GLB {:?} {name}: {} bytes, {} materials and {} pictures in the file\n  game {}\n  file {}\n  told {:?}",
+        "GLB {:?} {name}: {} bytes, {} materials, {} pictures and {} further movements in the file\n  game {}\n  file {}\n  told {:?}",
         game.which,
         file.len(),
         report.materials,
         report.pictures,
+        report.movements,
         many(&wanted),
         many(&found),
         report.left_out
@@ -429,6 +443,122 @@ fn windows_that_shine_by_night_are_in_a_file() {
                 told.get("many"),
                 report.left_out
             );
+        }
+    }
+}
+
+/// For ANNO_GLB: the smallest object with depth by a map of heights, and one with many such materials.
+#[test]
+#[ignore = "needs the games"]
+fn depth_by_heights_is_in_a_file() {
+    use anno_files::nodes::relief;
+    const LOOKED: usize = 1500;
+    for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+        let game = Game::open(folder.as_ref()).unwrap();
+        let mut names: Vec<&str> = game.names().filter(|own| own.ends_with(".cfg")).collect();
+        names.sort_unstable();
+        let step = (names.len() / LOOKED).max(1);
+        let (mut found, mut scales) = (Vec::new(), std::collections::BTreeMap::new());
+        for name in names.into_iter().step_by(step) {
+            let wish = Wish { play: Play::default(), variant: 0, ground: 0.0, random: &|| 0 };
+            let parts = whole(name, &Around::default(), &wish, &game).all;
+            let own = parts.iter().flat_map(|own| own.materials.iter());
+            let deep: Vec<f64> = own.filter_map(relief::of).map(|own| own.0).collect();
+            deep.iter().for_each(|own| *scales.entry(format!("{own}")).or_insert(0) += 1);
+            if !deep.is_empty() {
+                found.push((parts.len(), deep.len(), name));
+            }
+        }
+        found.sort_unstable();
+        println!("DEPTH {:?}: {} objects, scales {scales:?}", game.which, found.len());
+        let most = found.iter().filter(|own| own.0 < 60).max_by_key(|own| own.1);
+        for (which, &(parts, deep, name)) in [found.first(), most].into_iter().flatten().enumerate()
+        {
+            let order = Order {
+                name,
+                starts: None,
+                preferred: vec![],
+                around: Around::default(),
+                parts: None,
+                random: &|| 0,
+                side: Some(256),
+            };
+            let (file, report) = made(&game, &order, &AtomicBool::new(false), |_| {}).unwrap();
+            if let Ok(folder) = std::env::var("ANNO_GLB") {
+                std::fs::write(format!("{folder}/{:?}_depth{which}.glb", game.which), &file)
+                    .unwrap();
+            }
+            let size = u32::from_le_bytes(file[12..16].try_into().unwrap()) as usize;
+            let own = Json::read(std::str::from_utf8(&file[20..20 + size]).unwrap()).unwrap();
+            let told = own.at(&["asset", "extras", "annoRda", "relief", "each", "steps"]);
+            assert!(told.is_some(), "{name}: no depth: {:?}", report.left_out);
+            println!("DEPTH {name}: {parts} parts, {deep} materials, told {:?}", report.left_out);
+        }
+    }
+}
+
+/// Second pictures, rooms behind windows and pictures that slide. With ANNO_GLB the files are kept there.
+#[test]
+#[ignore = "needs the games, and goes through many objects"]
+fn pictures_over_pictures_are_in_a_file() {
+    use anno_files::nodes::rooms;
+    const LOOKED: usize = 2500;
+    type Has = fn(&anno_files::material::Material) -> bool;
+    let kinds: [(&str, Has); 4] = [
+        ("second", |own| own.layers.second.is_some()),
+        ("room", |own| rooms::of(own).is_some()),
+        ("slides", |own| own.layers.scroll.is_some()),
+        ("changes", |own| own.layers.cycle.is_some()),
+    ];
+    for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
+        let game = Game::open(folder.as_ref()).unwrap();
+        let mut names: Vec<&str> = game.names().filter(|own| own.ends_with(".cfg")).collect();
+        names.sort_unstable();
+        let step = (names.len() / LOOKED).max(1);
+        let mut found: [Vec<(usize, &str)>; 4] = Default::default();
+        for name in names.into_iter().step_by(step) {
+            let wish = Wish { play: Play::default(), variant: 0, ground: 0.0, random: &|| 0 };
+            let parts = whole(name, &Around::default(), &wish, &game).all;
+            for (found, (_, has)) in found.iter_mut().zip(&kinds) {
+                if parts.iter().flat_map(|own| own.materials.iter()).any(has) {
+                    found.push((parts.len(), name));
+                }
+            }
+        }
+        for (found, (kind, _)) in found.iter_mut().zip(&kinds) {
+            found.sort_unstable();
+            println!("OVER {:?} {kind}: {} objects", game.which, found.len());
+            let middle = found.get(found.len() / 3).filter(|own| own.0 < 60);
+            for (which, &(parts, name)) in [found.first(), middle].into_iter().flatten().enumerate()
+            {
+                let order = Order {
+                    name,
+                    starts: None,
+                    preferred: vec![],
+                    around: Around::default(),
+                    parts: None,
+                    random: &|| 0,
+                    side: Some(512),
+                };
+                let (file, report) = made(&game, &order, &AtomicBool::new(false), |_| {}).unwrap();
+                if let Ok(folder) = std::env::var("ANNO_GLB") {
+                    std::fs::write(format!("{folder}/{:?}_{kind}{which}.glb", game.which), &file)
+                        .unwrap();
+                }
+                let size = u32::from_le_bytes(file[12..16].try_into().unwrap()) as usize;
+                let own = Json::read(std::str::from_utf8(&file[20..20 + size]).unwrap()).unwrap();
+                let rules = match *kind {
+                    "second" => Some("second"),
+                    "room" => Some("rooms"),
+                    "changes" => Some("changes"),
+                    _ => None,
+                };
+                if let Some(rules) = rules {
+                    let told = own.at(&["asset", "extras", "annoRda", rules]);
+                    assert!(told.is_some(), "{name}: {:?}", report.left_out);
+                }
+                println!("OVER {name}: {parts} parts, told {:?}", report.left_out);
+            }
         }
     }
 }

@@ -213,11 +213,24 @@ class ShaderTemplate:
                                             2 : 0.5,
                                         },
                                     )
+        # The games' green counts down the picture, Blender's up.
+        green_up = self.add_shader_node(self.anno_shader, "ShaderNodeMath",
+                                        position = (3.75, 3),
+                                        operation = "MULTIPLY_ADD",
+                                        name = "NormalGreenUp",
+                                        inputs = {
+                                            0 : separate_normal.outputs["Green"],
+                                        },
+                                        default_inputs = {
+                                            1 : -1.0,
+                                            2 : 1.0,
+                                        },
+                                    )
         combine_normal = self.add_shader_node(self.anno_shader, "ShaderNodeCombineColor",
                                         position = (4, 2),
                                         inputs = {
                                             "Red" : separate_normal.outputs["Red"],
-                                            "Green" : separate_normal.outputs["Green"],
+                                            "Green" : green_up.outputs["Value"],
                                             "Blue" : encoded_z.outputs["Value"],
                                         },
                                     )
