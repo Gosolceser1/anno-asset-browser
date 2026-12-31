@@ -17,12 +17,14 @@ const OF_1800: [&str; 5] = [
 /// Each cuts a hole into ground or water.
 const HOLE_1800: &str = "data/graphics/buildings/production/heavy_02/heavy_02.cfg";
 const HOLE_117: &str = "data/base/graphics/celtic/units/ships/voada_ship/voada_ship_03.cfg";
-const OF_117: [&str; 5] = [
+const OF_117: [&str; 6] = [
     "data/base/graphics/roman/buildings/residences/residence_tier01_01/residence_tier01_01.cfg",
     "data/base/graphics/roman/buildings/public/theatre/theatre_01.cfg",
     "data/base/graphics/celtic/units/ships/voada_ship/voada_ship_03.cfg",
     "data/base/graphics/library/wildlife/cow/cow_01.cfg",
     "data/base/graphics/library/props/flags/animated_flags/flag_anim_horizontal_var09.cfg",
+    // Its corners say much of wind and ground.
+    "data/base/graphics/celtic/buildings/ornaments/systems/wall_01/wall_gate.cfg",
 ];
 
 /// How many there are of each thing.
@@ -36,17 +38,20 @@ struct Counts {
     /// The name of each, and whether it has a picture and a normal map. The file can have one of them in several
     /// colours, or with the logo of an owner at several places, each as a material of its own: they count once.
     materials: BTreeSet<(String, bool, bool)>,
+    /// The different colours of corners.
+    said: BTreeSet<[u8; 4]>,
 }
 
 fn many(own: &Counts) -> String {
     let with = |has: fn(&(String, bool, bool)) -> bool| {
         own.materials.iter().filter(|own| has(own)).count()
     };
+    let said = own.said.len();
     let (all, pictures, normals) = (own.materials.len(), with(|own| own.1), with(|own| own.2));
     let Counts { parts, triangles, moved, .. } = own;
     format!(
         "{parts} parts, {triangles} triangles, {moved} moved, {all} materials, {pictures} with a picture, {normals} \
-         with a normal map"
+         with a normal map, {said} colours of corners"
     )
 }
 
@@ -61,6 +66,7 @@ fn wanted(game: &Game, order: &Order) -> Counts {
             Kind::Decal => shapes::flat_square(),
             _ => rdm::read(&game.bytes(&part.mesh).unwrap(), true).unwrap(),
         };
+        own.said.extend(model.meshes.iter().flat_map(|own| &own.colors));
         let is_seen =
             |slot: u32| part.materials.get(slot as usize).is_none_or(|own| own.alpha != Alpha::Cut);
         let groups =
@@ -135,6 +141,10 @@ fn found(file: &[u8]) -> Counts {
             .map(|own| (own.name.clone(), own.diffuse.is_some(), own.normal.is_some()))
             .collect(),
         moved: nodes.iter().filter(|own| is_moved(own)).count(),
+        said: opened::said(file, shapes::SAID)
+            .iter()
+            .map(|own| own.map(|own| (own * 255.0).round() as u8))
+            .collect(),
     }
 }
 
@@ -187,6 +197,10 @@ fn differs(game: &Game, name: &str, mounts: &[Mount]) -> Option<String> {
         side: Some(256),
     };
     let (file, report) = made(game, &order, &AtomicBool::new(false), |_| {}).unwrap();
+    if let Ok(folder) = std::env::var("ANNO_GLB") {
+        let name = name.rsplit(['/', '.']).nth(1).unwrap();
+        std::fs::write(format!("{folder}/{name}.glb"), &file).unwrap();
+    }
     let (wanted, found) = (wanted(game, &order), found(&file));
     println!(
         "GLB {:?} {name}: {} bytes, {} materials and {} pictures in the file\n  game {}\n  file {}\n  told {:?}",
@@ -209,7 +223,7 @@ fn what_is_written_is_what_the_game_has() {
     let mut lost = Vec::new();
     for folder in folders.split(';') {
         let game = Game::open(folder.as_ref()).unwrap();
-        let all = if game.which == Which::Anno1800 { OF_1800 } else { OF_117 };
+        let all = if game.which == Which::Anno1800 { &OF_1800[..] } else { &OF_117[..] };
         lost.extend(all.iter().filter_map(|name| differs(&game, name, &[])));
     }
     assert!(lost.is_empty(), "{}", lost.join("\n"));

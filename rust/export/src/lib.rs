@@ -7,6 +7,7 @@
 //!   what is there only at night (it is the model by day), when what comes and goes is there, effects;
 //! - lamps shine as at night, by the rules of glTF (shines.rs);
 //! - only for Blender, in the extras (blends.rs): colours of palettes, layers of a ground, edges that fade;
+//! - also for Blender: what the corners say of wind and ground (`shapes::SAID`);
 //! - counted by kind (unsaid.rs): second layers, wind, ripples, water, what glows at night (named in the extras).
 pub mod any;
 mod blends;
@@ -173,14 +174,7 @@ pub fn made(
     });
     let root = own.glb.nodes.len() - 1;
 
-    let Maker { glb, pictures, mut report, materials, models, .. } = own;
-    let has_colors = |own: &&Rc<Model>| own.meshes.iter().any(|mesh| !mesh.colors.is_empty());
-    let colored = models.values().flatten().filter(has_colors).count();
-    if colored > 0 {
-        let what = "with what the corners say of wind and ground";
-        let word = if colored == 1 { "mesh" } else { "meshes" };
-        report.left_out.push(format!("{colored} {word} {what}"));
-    }
+    let Maker { glb, pictures, mut report, materials, .. } = own;
     report.pictures = pictures.count();
     report.materials = glb.materials.len();
     report.is_animated = glb.is_moved();

@@ -17,6 +17,7 @@ Inside a section, entries are in the order they were written; a later one can co
 - [Slow import of large assets (2026-12-24)](#slow-import-of-large-assets-2026-12-24)
 - [What Blender's own source says we can lean on (2026-12-30)](#what-blenders-own-source-says-we-can-lean-on-read-on-githubcomblenderblender-branch-main-2026-12-30)
 - [What the installed Blender 5.3.1 can do (F60, step 0, tried 2026-12-30)](#what-the-installed-blender-531-can-do-f60-step-0-tried-2026-12-30)
+- [What the corners say of wind and ground is in the file (F60, step 1, 2026-12-30)](#what-the-corners-say-of-wind-and-ground-is-in-the-file-f60-step-1-2026-12-30)
 
 ## Open issues
 
@@ -232,3 +233,19 @@ What follows for the next steps:
   middle, sees the right number then; a simulation zone shows that only after it was played from the start.
 - The corners' data is written as floats.
 - Speakers can be made and placed; whether one hears them in the window is said when somebody has heard it.
+
+## What the corners say of wind and ground is in the file (F60, step 1, 2026-12-30)
+
+- **DONE, both games:** each mesh that has colours at its corners carries them in the GLB as `_ANNO_COLOR`, four floats from 0 to 1 in the
+  order of the game's file (red, green, blue, alpha as `rdm.rs` reads them). Blender makes a mesh attribute of that name by itself. What
+  each number means is different for each game and shader; nothing in Blender uses it before step 2 (wind).
+  Code: `rust/export/src/shapes.rs` (`SAID`). `_ANNO_PIVOT` (three floats) stands beside it only where a mesh of flying pieces has larger
+  numbers there than a colour holds; none of the eleven objects below has one, so it is tried by a small test only.
+- The line "N meshes with what the corners say of wind and ground" is gone from "Not in the file". The lines for materials that the wind
+  moves stay until step 2.
+- **Measured:** eleven shipped objects (5 of Anno 1800, 6 of Anno 117) have in the file the same colours as in the game's meshes (0 to 513
+  different ones; test `what_is_written_is_what_the_game_has`). Four of them opened in Blender 5.3.1: 756, 300 and 5,706 corners of triangles
+  with a largest difference of 0; the theatre of Anno 117 has 432 fewer there, because the game's mesh has 144 triangles twice and
+  Blender keeps one of each. The script of "Open in Blender" keeps the data: 9 of 23 meshes of the clipper, as in the file.
+- A file grows by 16 bytes for each corner that has a colour.
+- NOT checked: the "Greco gateway", which belongs to a mod; a look in Blender's window.

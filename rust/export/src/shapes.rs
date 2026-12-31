@@ -109,6 +109,10 @@ pub fn stood(
     is_changed.then_some(found)
 }
 
+/// The colour of each corner, and what broken pieces fly by where that is more than a colour.
+pub const SAID: &str = "_ANNO_COLOR";
+const PIVOT: &str = "_ANNO_PIVOT";
+
 fn corners(own: &Mesh, is_held: bool, glb: &mut Glb) -> Vec<(String, Json)> {
     let count = own.positions.len();
     let mut found =
@@ -131,6 +135,18 @@ fn corners(own: &Mesh, is_held: bool, glb: &mut Glb) -> Vec<(String, Json)> {
     for (number, places) in [&own.uvs, &own.second_uvs].into_iter().enumerate() {
         if places.len() == count {
             add(format!("TEXCOORD_{number}"), glb.floats(places, Some(CORNERS), false));
+        }
+    }
+    // What the corners say of wind and ground, 0 to 1 as the shaders of the games read it. Blender makes an attribute of
+    // every name that begins with "_"; as floats, because it does not read bytes exactly.
+    if own.colors.len() == count && count > 0 {
+        let shares: Vec<[f32; 4]> =
+            own.colors.iter().map(|own| own.map(|own| f32::from(own) / 255.0)).collect();
+        add(SAID.into(), glb.floats(&shares, Some(CORNERS), false));
+        // Pieces that fly do so by the same numbers, which can be larger than a colour holds.
+        let is_more = |(own, share): (&[f32; 3], &[f32; 4])| own[..] != share[..3];
+        if own.pivots.len() == count && own.pivots.iter().zip(&shares).any(is_more) {
+            add(PIVOT.into(), glb.floats(&own.pivots, Some(CORNERS), false));
         }
     }
     if is_held {
@@ -234,6 +250,24 @@ pub fn flat_square() -> Model {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_the_corners_say_is_written() {
+        let mesh = |pivots: Vec<[f32; 3]>| Mesh {
+            positions: vec![[0.0; 3]; 2],
+            colors: vec![[0, 51, 255, 102], [255, 0, 0, 0]],
+            pivots,
+            ..Mesh::default()
+        };
+        let names = |own: Mesh| -> Vec<String> {
+            corners(&own, false, &mut Glb::default()).into_iter().map(|own| own.0).collect()
+        };
+        assert_eq!(names(mesh(vec![])), ["POSITION", SAID]);
+        let same = vec![[0.0, 0.2, 1.0], [1.0, 0.0, 0.0]];
+        assert_eq!(names(mesh(same)), ["POSITION", SAID]);
+        assert_eq!(names(mesh(vec![[-3.0, 0.0, 9.0]; 2])), ["POSITION", SAID, PIVOT]);
+        assert_eq!(names(Mesh { colors: vec![], ..mesh(vec![]) }), ["POSITION"]);
+    }
 
     #[test]
     fn what_follows_the_ground_goes_down_with_it() {
