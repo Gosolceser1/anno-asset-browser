@@ -24,6 +24,8 @@ const FLIGHT: f64 = 1.5; // seconds a heavy piece is on its way
 const APART: f64 = 0.13; // seconds between two hits, where all take less than those from the
 const SPREAD: f64 = 6.0; // first piece's start to the last one's hit, at most
 const WIND: [f64; 2] = [0.5, 0.9]; // seconds in which a whirlwind comes and goes
+const ENOUGH: f64 = 0.05; // of all that comes: one notices when so much of it is to be seen,
+const WAITS_FOR: f64 = 0.35; // and for so many seconds one does not wait for that
 const LEAVES: f64 = 0.35; // seconds in which the building leaves its place, before all else
 const GROUND: f64 = 0.8; // seconds in which the ground comes up, when there is nothing else
 const RUMBLES: [f64; 2] = [1.2, 0.5]; // seconds until the ground shakes as hard as it does, and
@@ -169,10 +171,26 @@ fn comes(
     let mut ways = come(late)?;
     let below = style.kind.from_below();
     if below || style.kind.from_above() {
-        // The first of it is seen at once, not after a way in the ground or in the sky.
-        let reach = |own: &Group| [own.reach.low[1], own.reach.high[1]];
-        let out = ways.iter().zip(&found).map(|(way, own)| way.comes_out(reach(own), below));
-        let hidden = out.reduce(f64::min).map_or(0.0, |out| out - style.waits);
+        // The first of it is seen at once, not after a way in the ground or in the sky, and what
+        // one notices comes soon after that: of a field a few stalks are out long before the rest.
+        let mut out: Vec<([f64; 2], f64)> = ways
+            .iter()
+            .zip(&found)
+            .map(|(way, own)| {
+                let reach = [own.reach.low[1], own.reach.high[1]];
+                (way.comes_out(reach, below), own.block.diagonal().powi(2))
+            })
+            .collect();
+        out.sort_by(|one, other| one.0[1].total_cmp(&other.0[1]));
+        let enough = ENOUGH * out.iter().map(|own| own.1).sum::<f64>();
+        let mut seen = 0.0;
+        let noticed = out.iter().find(|own| {
+            seen += own.1;
+            seen >= enough
+        });
+        let first = out.iter().map(|own| own.0[0]).fold(f64::INFINITY, f64::min);
+        let begins = noticed.map_or(first, |own| first.max(own.0[1] - WAITS_FOR));
+        let hidden = if begins.is_finite() { begins - style.waits } else { 0.0 };
         ways = come(late - hidden)?;
     }
     let mut ways: Vec<Option<Box<dyn Coming>>> = ways.into_iter().map(Some).collect();
@@ -473,6 +491,17 @@ mod tests {
             };
             let edge = 0.5 * show.site.scene.size;
             assert!(lowest(LEAVES + 0.25) < edge, "{}", style.name);
+        }
+        // One stalk in the middle, which is out long before the rest: one does not wait for that.
+        let stalk = Block { low: [-0.1, 0.0, -0.1], high: [0.1, 2.0, 0.1] };
+        let blocks = [blocks[0], blocks[1], stalk, blocks[3]];
+        let whole = Block { high: [9.0, 2.0, 9.0], ..ground };
+        let model = Model { blocks: &blocks, reaches: &blocks, whole, ..model };
+        for style in STYLES.iter().filter(|own| own.kind.from_below()) {
+            let show = Together::new(style.name, &model, &PLAIN).unwrap();
+            let mut poses = Vec::new();
+            show.at(LEAVES + WAITS_FOR + 0.1, &mut poses);
+            assert!([1, 3].iter().any(|own| poses[*own].faded < 0.5), "{}", style.name);
         }
     }
 

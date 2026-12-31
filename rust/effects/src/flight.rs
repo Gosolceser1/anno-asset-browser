@@ -43,7 +43,9 @@ impl Flight {
         settle(&scene, &mut ways);
         let weights: Vec<f64> = ways.iter().map(|way| way.core().weight).collect();
         let own = pieces.iter().filter_map(|piece| Some((piece.way?, piece.block)));
-        let home = WayHome::new(&weights, own);
+        let ends = ways.iter().map(|way| way.core().ends).fold(0.0, f64::max);
+        let unseen = ways.iter().map(|way| way.at(ends + 1.0).faded >= 1.0).collect();
+        let home = WayHome::new(&weights, unseen, own);
         let (sweep, throws, staggers) = (Sweep::Nobody, Vec::new(), Staggers::default());
         Self { sweep, throws, staggers, scene, ways, pieces, ground, home }
     }
@@ -72,7 +74,10 @@ impl Flight {
         found.extend(self.pieces.iter().map(|piece| {
             let pose = self.pose(piece, then, moved.as_ref());
             if gone > 0.0 {
-                left(&nearer(pose, self.scene.size), self.home.share(piece.way, gone))
+                left(
+                    &nearer(pose, self.scene.size, piece.block.high[1] - self.scene.ground),
+                    self.home.share(piece.way, gone),
+                )
             } else {
                 pose
             }
@@ -89,7 +94,7 @@ impl Flight {
         let sweep = comes.min_by(|a, b| a.0.total_cmp(&b.0)).map_or(&self.sweep, |own| own.1);
         let pose = sweep.push_one(&self.scene, then, feet, first);
         let pose = self.staggers.with(pose, self.scene.size, then, feet)?;
-        let from = nearer(pose, self.scene.size);
+        let from = nearer(pose, self.scene.size, feet[1] - self.scene.ground);
         Some(if gone > 0.0 { left(&from, self.home.share(None, gone)) } else { pose })
     }
 
