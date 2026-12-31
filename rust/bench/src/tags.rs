@@ -38,7 +38,8 @@ pub fn run(asked: &Asked) -> Result<bool, String> {
         match bytes {
             None => println!("{count:9} {path}"),
             Some((least, most, first)) => {
-                let size = if least == most { least.to_string() } else { format!("{least} to {most}") };
+                let size =
+                    if least == most { least.to_string() } else { format!("{least} to {most}") };
                 let first: String = first.iter().map(|own| format!("{own:02x}")).collect();
                 println!("{count:9} {path}: {size} bytes, the first {first}");
             }

@@ -118,10 +118,10 @@ fn sorted(own: &Compared, mut report: Report) -> Report {
                 format!("only {} of {of} buildings of the game have as much of it", one.as_much)
             };
             report.stands_out.push(format!(
-                "{what}: {much}. {} In {}. ({} of the game's own stand out here, too.)",
+                "{what}: {much}. {} In {}. {}",
                 advice(one),
                 named(&one.files),
-                one.alarms
+                too(one.alarms, of)
             ));
         } else if one.of > one.as_much || one.value != one.usual {
             report.fits.push(format!("{what}: {} of {of} buildings as much", one.as_much));
@@ -137,19 +137,23 @@ fn sorted(own: &Compared, mut report: Report) -> Report {
         );
         return report;
     }
+    // What too many of the game's own lack is told, too, and blames nobody.
+    let mut lacks = |what: String, count: usize, advice: &str| {
+        let lack = own.kind - count;
+        let says = format!("{what}: {count} of {} buildings of its kind do", own.kind);
+        if lack * 100 > own.kind * WEAK {
+            report.fits.push(says);
+        } else {
+            report.stands_out.push(format!("{says}. {advice} {}", too(lack, own.kind)));
+        }
+    };
     for (state, count) in &own.states {
-        report.stands_out.push(format!(
-            "it plays nothing for sequence {state}: {count} of {} buildings of its kind do. Add a \
-             SEQUENCE with this SequenceID.",
-            own.kind
-        ));
+        let what = format!("it plays nothing for sequence {state}");
+        lacks(what, *count, "Add a SEQUENCE with this SequenceID.");
     }
     if !own.glows && own.glowing * 2 > own.kind {
-        report.stands_out.push(format!(
-            "nothing of it glows at night: {} of {} buildings of its kind do. Give a material \
-             NIGHT_GLOW_ENABLED and a cNightGlowMap.",
-            own.glowing, own.kind
-        ));
+        let advice = "Give a material NIGHT_GLOW_ENABLED and a cNightGlowMap.";
+        lacks("nothing of it glows at night".into(), own.glowing, advice);
     }
     report
 }
@@ -194,8 +198,8 @@ fn painted(all: &[Painted], shares: &BTreeMap<String, f64>, report: &mut Report)
             };
             report.stands_out.push(format!(
                 "{file}: {name} {:.1}, theirs {least:.1} to {most:.1}, the middle {middle:.1}. {}{or}. \
-                 The nearest of the game, to use or to compare: {}. ({} of {} \
-                 pictures of the game stand out like this, too.)",
+                 The nearest of the game, to use or to compare: {}. ({} of {} pictures of the \
+                 game's own get this too.)",
                 one.own,
                 advice[usize::from(is_more)],
                 own.nearest,
@@ -231,33 +235,37 @@ fn covers(file: &String, shares: &BTreeMap<String, f64>) -> (String, bool) {
 /// The form of a mod in words.
 fn shaped(own: &Shaped, shares: &BTreeMap<String, f64>, report: &mut Report) {
     let round = |own: f64| if own < 10.0 { format!("{own:.2}") } else { format!("{own:.0}") };
-    let mut tells = |what: &str, one: &Among, is_more: Option<bool>, advice: [&str; 2]| {
-        let [least, middle, most] = one.usual.map(round);
-        let says = format!("{what}: {} (usual {least} to {most})", round(one.own));
-        // Beyond what is usual, and not by so much that it stands out.
-        let is_near = is_more.is_none() && one.is_more([1.0; 2]).is_some();
-        match is_more {
-            None if is_near => {
-                report.fits.push(format!("{says}: beyond what is usual, and no fault"))
+    let mut tells =
+        |what: &str, one: &Among, is_more: Option<bool>, (advice, same): ([&str; 2], usize)| {
+            let [least, middle, most] = one.usual.map(round);
+            let says = format!("{what}: {} (usual {least} to {most})", round(one.own));
+            // Beyond what is usual, and not by so much that it stands out.
+            let is_near = is_more.is_none() && one.is_more([1.0; 2]).is_some();
+            match is_more {
+                None if is_near => {
+                    report.fits.push(format!("{says}: beyond what is usual, and no fault"))
+                }
+                None => report.fits.push(says),
+                // What does no harm has no advice.
+                Some(is_more) if advice[usize::from(is_more)].is_empty() => {
+                    report.fits.push(format!("{says}: that does no harm"));
+                }
+                Some(is_more) => report.stands_out.push(format!(
+                    "{says}, {} than {} of {} of the game's, the middle is {middle}. {}. {}",
+                    if is_more { "more" } else { "less" },
+                    if is_more { one.less } else { one.more },
+                    one.of,
+                    advice[usize::from(is_more)],
+                    too(same, one.of)
+                )),
             }
-            None => report.fits.push(says),
-            // What does no harm has no advice.
-            Some(is_more) if advice[usize::from(is_more)].is_empty() => {
-                report.fits.push(format!("{says}: that does no harm"));
-            }
-            Some(is_more) => report.stands_out.push(format!(
-                "{says}, {} than {} of {} of the game's, the middle is {middle}. {}.",
-                if is_more { "more" } else { "less" },
-                if is_more { one.less } else { one.more },
-                one.of,
-                advice[usize::from(is_more)]
-            )),
-        }
-    };
+        };
     for (at, one) in &own.measures {
         let (what, advice) = style_shape::MEASURES[*at];
         let is_small = *at == REACH.0 && one.own < REACH.1;
-        tells(what, one, one.is_more([CLEAR; 2]).filter(|_| !is_small), advice);
+        let from = if *at == REACH.0 { REACH.1 } else { 0.0 };
+        let same = one.alike([CLEAR; 2], from);
+        tells(what, one, one.is_more([CLEAR; 2]).filter(|_| !is_small), (advice, same));
     }
     for (file, one) in &own.pixels {
         let (name, is_seen) = covers(file, shares);
@@ -268,16 +276,19 @@ fn shaped(own: &Shaped, shares: &BTreeMap<String, f64>, report: &mut Report) {
             &what,
             one,
             is_more,
-            [
-                "It looks blurred beside the game's: use a larger picture or repeat it more often",
-                "It is sharper than the game's: use a smaller picture or repeat it less often",
-            ],
+            (
+                [
+                    "It looks blurred beside the game's: use a larger picture or repeat it more often",
+                    "It is sharper than the game's: use a smaller picture or repeat it less often",
+                ],
+                one.alike(SHARP, PLAIN),
+            ),
         );
     }
 }
 
 /// The places that the people of the object are sent to, and that its .fc does not have.
-fn peopled(cfg: &str, game: &Game, report: &mut Report) {
+fn peopled(cfg: &str, game: &Game, (bare, kin): (&Game, &[String]), report: &mut Report) {
     let file = format!("{}.fc", cfg.strip_suffix(".cfg").unwrap_or(cfg));
     if !game.has(&file) || game.is_modded(cfg) && !game.is_modded(&file) {
         return;
@@ -288,12 +299,26 @@ fn peopled(cfg: &str, game: &Game, report: &mut Report) {
         Some(own) if own.is_empty() => {
             report.fits.push(format!("{short}: all places that its people are sent to are there"));
         }
-        Some(own) => report.stands_out.push(format!(
-            "{short}: people are sent to {}, and there is no such place or way in it. Add it \
-             under DummyRoot or SplineData, or take another name.",
-            own.join(", ")
-        )),
+        Some(own) => {
+            // Read only now: most objects need no such count.
+            let file = |own: &String| format!("{}.fc", own.strip_suffix(".cfg").unwrap_or(own));
+            let read = |own: String| unmet(&bare.bytes(&own).ok()?, bare.which);
+            let its: Vec<_> =
+                kin.iter().map(file).filter(|own| bare.has(own)).filter_map(read).collect();
+            let same = its.iter().filter(|own| !own.is_empty()).count();
+            report.stands_out.push(format!(
+                "{short}: people are sent to {}, and there is no such place or way in it. Add it \
+                 under DummyRoot or SplineData, or take another name. {}",
+                own.join(", "),
+                too(same, its.len())
+            ));
+        }
     }
+}
+
+/// How many of the game's own get the same remark: by that one can weigh it.
+fn too(same: usize, of: usize) -> String {
+    format!("({same} of {of} of the game's own get this too.)")
 }
 
 /// How a picture is read, and the file for what was measured of the game (`style_kept`).
@@ -397,7 +422,7 @@ pub fn judged(
         }
         let shares = its_shapes.shares(cfg).unwrap_or_default();
         painted(&judged, &shares, &mut report);
-        peopled(cfg, game, &mut report);
+        peopled(cfg, game, (&bare, &names(&all)), &mut report);
         // A field is lower than a house: with enough of its own kind it is compared with those.
         // Anno 117 has small kinds: then with those of the same folder, such as buildings/production.
         let nearest = all.first().filter(|_| is_mods).map_or(cfg, |own| &own.cfg);
@@ -550,7 +575,15 @@ mod tests {
 
     #[test]
     fn a_form_is_told_in_words() {
-        let one = |own| Among { own, less: 98, more: 1, of: 99, usual: [1.0, 4.0, 12.5] };
+        let all: Vec<f64> = [4.0; 97].into_iter().chain([1000.0, 2000.0]).collect();
+        let one = |own| Among {
+            own,
+            less: 98,
+            more: 1,
+            of: 99,
+            usual: [1.0, 4.0, 12.5],
+            all: all.clone(),
+        };
         let own = Shaped {
             measures: vec![(3, one(40.0)), (5, one(5.0))],
             pixels: [
@@ -580,7 +613,10 @@ mod tests {
         );
         assert!(low.stands_out.is_empty() && low.fits[0].ends_with("that does no harm"));
         assert!(report.stands_out[0].contains("40 (usual 1.00 to 12), more than 98 of 99"));
-        assert!(report.stands_out[0].ends_with("the middle is 4.00. Make it lower."));
+        assert!(
+            report.stands_out[0]
+                .ends_with("4.00. Make it lower. (2 of 99 of the game's own get this too.)")
+        );
         assert!(
             report.stands_out[1].starts_with("b.dds, on 20 % of its surface: pixels")
                 && report.stands_out[1].contains("blurred")
@@ -592,7 +628,7 @@ mod tests {
         let own = Compared {
             kind: 20,
             has_ground: true,
-            glowing: 15,
+            glowing: 19,
             states: vec![(5, 19)],
             odd: vec![
                 odd("the shader of a material", "unknown: 7", 0, 0),

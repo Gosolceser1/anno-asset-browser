@@ -67,7 +67,7 @@ fn draws(words: &[&str], here: Option<&str>) -> bool {
     match name {
         "cargo" => cargo(words, here),
         // Copies of the viewer have a name of their own behind it.
-        _ if DRAWS.iter().any(|own| is_test(&own)) => has(&WITH_IGNORED),
+        _ if DRAWS.iter().any(is_test) => has(&WITH_IGNORED),
         _ if name.starts_with(VIEWER) => !has(&TALKS),
         _ => false,
     }

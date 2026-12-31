@@ -21,7 +21,11 @@ struct Destroyed {
 #[link(name = "binaryninjacore", kind = "raw-dylib")]
 #[allow(non_snake_case)]
 unsafe extern "C" {
-    fn BNRegisterBinaryViewEvent(kind: u8, call: extern "C" fn(*mut c_void, *mut c_void), context: *mut c_void);
+    fn BNRegisterBinaryViewEvent(
+        kind: u8,
+        call: extern "C" fn(*mut c_void, *mut c_void),
+        context: *mut c_void,
+    );
     fn BNRegisterObjectDestructionCallbacks(calls: *mut Destroyed);
     fn BNNewViewReference(view: *mut c_void) -> *mut c_void;
     fn BNFreeBinaryView(view: *mut c_void);
@@ -59,6 +63,9 @@ type Run = unsafe extern "C" fn(*const *mut c_void, usize, *const u8, usize);
 fn load(from: &Path, to: &Path) -> Option<Run> {
     std::fs::copy(from, to).ok()?;
     let path = CString::new(to.to_str()?).ok()?;
+    // SAFETY: both texts end with a 0 and outlive the calls. The library is only ever the project's
+    // own `anno_binja.dll`, whose `anno_binja_run` has the signature `Run`; it is never unloaded,
+    // so the function stays.
     unsafe {
         let library = LoadLibraryA(path.as_ptr());
         if library.is_null() {
@@ -72,15 +79,23 @@ fn load(from: &Path, to: &Path) -> Option<Run> {
 /// The jobs in the order in which they were given: their names begin with the time.
 fn waiting(queue: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(queue) else { return Vec::new() };
-    let mut jobs: Vec<PathBuf> =
-        entries.flatten().map(|one| one.path()).filter(|path| path.extension().is_some_and(|end| end == "job")).collect();
+    let mut jobs: Vec<PathBuf> = entries
+        .flatten()
+        .map(|one| one.path())
+        .filter(|path| path.extension().is_some_and(|end| end == "job"))
+        .collect();
     jobs.sort();
     jobs
 }
 
 fn give(run: Run, job: &str) {
     let held: Vec<*mut c_void> =
+        // SAFETY: `views` holds only open ones: `closed` takes a view out, under the same lock,
+        // before Binary Ninja frees it. From here on the job owns a reference. Not shown: what
+        // Binary Ninja does when a view is being closed at this very moment.
         views().iter().map(|&view| unsafe { BNNewViewReference(view as *mut c_void) }).collect();
+    // SAFETY: the list and the text live until `run` returns, and their lengths are told with them;
+    // each reference of above is given back once.
     unsafe {
         run(held.as_ptr(), held.len(), job.as_ptr(), job.len());
         for view in held {
@@ -105,7 +120,9 @@ fn serve() {
                 && loaded.is_none_or(|(known, _)| known != changed)
             {
                 count += 1;
-                if let Some(run) = load(Path::new(LIBRARY), &copies.join(format!("anno_binja-{count}.dll"))) {
+                if let Some(run) =
+                    load(Path::new(LIBRARY), &copies.join(format!("anno_binja-{count}.dll")))
+                {
                     loaded = Some((changed, run));
                 }
             }
@@ -141,7 +158,14 @@ pub extern "C" fn anno_binja_open(view: *mut c_void) {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn CorePluginInit() -> bool {
-    let calls = Box::new(Destroyed { context: std::ptr::null_mut(), view: closed, file: not_needed, function: not_needed });
+    let calls = Box::new(Destroyed {
+        context: std::ptr::null_mut(),
+        view: closed,
+        file: not_needed,
+        function: not_needed,
+    });
+    // SAFETY: the functions are in this library, which Binary Ninja never unloads; `calls` is never
+    // freed.
     unsafe {
         BNRegisterBinaryViewEvent(0, opened, std::ptr::null_mut());
         // Kept for ever: Binary Ninja calls these until it ends.

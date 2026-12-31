@@ -73,7 +73,7 @@ pub struct Shape {
 keeps!(Shape { own, pixels, shares, paints });
 
 /// Where a number lies among those of the game.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Among {
     pub own: f64,
     /// So many of `of` have less, and so many have more.
@@ -82,19 +82,27 @@ pub struct Among {
     pub of: usize,
     /// The least of what is usual, the middle, and the most.
     pub usual: [f64; 3],
+    /// Those of the game, by size.
+    pub all: Vec<f64>,
+}
+
+/// The least of what is usual among *all*, which are sorted, the middle, and the most.
+fn usual(all: &[f64]) -> [f64; 3] {
+    let (of, edge) = (all.len(), all.len() * EDGE / 100);
+    [all[edge], all[of / 2], all[of - 1 - edge]]
 }
 
 impl Among {
     fn new(own: f64, mut all: Vec<f64>) -> Option<Self> {
         all.sort_by(f64::total_cmp);
         let of = all.len();
-        let edge = of * EDGE / 100;
         (of >= ENOUGH).then(|| Self {
             own,
             less: all.iter().filter(|one| **one < own).count(),
             more: all.iter().filter(|one| **one > own).count(),
             of,
-            usual: [all[edge], all[of / 2], all[of - 1 - edge]],
+            usual: usual(&all),
+            all,
         })
     }
 
@@ -106,6 +114,19 @@ impl Among {
             return Some(false);
         }
         (self.own > most * above).then_some(true)
+    }
+
+    /// How many of the game's own `is_more` calls the same as this one, each compared with the others.
+    /// Only those that have *from* and more are asked.
+    pub fn alike(&self, by: [f64; 2], from: f64) -> usize {
+        let same = self.is_more(by);
+        let is_alike = |at: &usize| {
+            let mut others = self.all.clone();
+            let own = others.remove(*at);
+            let one = Self { own, usual: usual(&others), all: others, ..*self };
+            own >= from && one.is_more(by) == same
+        };
+        (0..self.all.len()).filter(is_alike).count()
     }
 }
 
@@ -404,6 +425,15 @@ mod tests {
         assert!((sums.slopes.iter().map(|own| own[1]).sum::<f64>() - 32_f64.sqrt()).abs() < 1e-6);
         sums.adds(&[], &model(-1.0), place, ground);
         assert_eq!((sums.triangles, sums.slopes.len()), (4, 2));
+    }
+
+    #[test]
+    fn those_of_the_game_that_get_the_same_are_counted() {
+        let mut all = vec![10.0; 97];
+        all.extend([1.0, 100.0, 200.0]);
+        let of = |own| Among::new(own, all.clone()).unwrap();
+        assert_eq!([500.0, 0.5].map(|own| of(own).alike([CLEAR; 2], 0.0)), [2, 1]);
+        assert_eq!(of(500.0).alike([CLEAR; 2], 150.0), 1);
     }
 
     #[test]

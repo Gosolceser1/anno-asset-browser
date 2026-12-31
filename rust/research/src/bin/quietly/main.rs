@@ -137,19 +137,18 @@ unsafe extern "system" {
 
 /// The last of the cores that are *allowed*, one of every `SHARE`, but at least one.
 fn share(allowed: usize) -> usize {
-    let cores: Vec<u32> = (0..usize::BITS)
-        .filter(|own| allowed >> own & 1 == 1)
-        .collect();
+    let cores: Vec<u32> = (0..usize::BITS).filter(|own| allowed >> own & 1 == 1).collect();
     let many = (cores.len() / SHARE).max(1).min(cores.len());
-    cores[cores.len() - many..]
-        .iter()
-        .fold(0, |all, own| all | 1 << own)
+    cores[cores.len() - many..].iter().fold(0, |all, own| all | 1 << own)
 }
 
 /// The cores that this program may use.
 fn cores() -> Option<usize> {
     let (mut allowed, mut whole) = (0, 0);
-    let is_told = unsafe { GetProcessAffinityMask(GetCurrentProcess(), &mut allowed, &mut whole) } != 0;
+    let is_told =
+        // SAFETY: Windows writes one number into each of the two; the program's own handle is
+        // always valid.
+        unsafe { GetProcessAffinityMask(GetCurrentProcess(), &mut allowed, &mut whole) } != 0;
     (is_told && allowed != 0).then_some(allowed)
 }
 
@@ -157,6 +156,7 @@ fn cores() -> Option<usize> {
 /// cores something else has the processor for itself.
 fn steps_back(half: bool) {
     let allowed = cores().filter(|_| half);
+    // SAFETY: the program's own handle is always valid, and only numbers are handed over.
     unsafe {
         let own = GetCurrentProcess();
         SetPriorityClass(own, IDLE);
@@ -168,10 +168,8 @@ fn steps_back(half: bool) {
 
 /// GB of the memory that nobody uses.
 fn free() -> f64 {
-    let mut memory = Memory {
-        length: size_of::<Memory>() as u32,
-        ..Memory::default()
-    };
+    let mut memory = Memory { length: size_of::<Memory>() as u32, ..Memory::default() };
+    // SAFETY: `memory` has the layout that Windows writes, and `length` tells its size.
     unsafe { GlobalMemoryStatusEx(&mut memory) };
     memory.free as f64 / f64::from(1 << 30)
 }
@@ -320,11 +318,7 @@ fn waits(turn: Turn, command: &[OsString]) -> io::Result<(Turns, Option<Holder>)
         }
         turns.steps_aside();
         if left() == 0 {
-            return Err(io::Error::other(format!(
-                "{:.1} of {} GB were free",
-                free(),
-                needs()
-            )));
+            return Err(io::Error::other(format!("{:.1} of {} GB were free", free(), needs())));
         }
         sleep(Duration::from_secs(2));
     }
@@ -360,6 +354,7 @@ fn guards(
     halves: bool,
 ) -> io::Result<Ended> {
     // The child keeps the low class it began with; the guard itself must not wait for a core.
+    // SAFETY: the program's own handle is always valid, and only numbers are handed over.
     unsafe { SetPriorityClass(GetCurrentProcess(), NORMAL) };
     let tries = Tries::new("anno_quietly");
     let (mut worked, mut held, mut low) = (Duration::ZERO, None::<Instant>, None::<Instant>);
@@ -398,18 +393,16 @@ fn guards(
             } else {
                 // Told once; such a job can still be ended as the last way out.
                 cannot = true;
-                eprintln!(
-                    "quietly: cannot hold the job back: {}",
-                    io::Error::last_os_error()
-                );
+                eprintln!("quietly: cannot hold the job back: {}", io::Error::last_os_error());
             }
         } else if let Some(since) = held {
             let may = left > LEAST + EASE || (since.elapsed() > HOLD && left > AT_ONCE);
-            if may && let Some(turn) = tries.turn() {
-                if job.slows(false) {
-                    (held, trial) = (None, Some((turn, Instant::now())));
-                    eprintln!("quietly: goes on, {left:.1} GB are free");
-                }
+            if may
+                && let Some(turn) = tries.turn()
+                && job.slows(false)
+            {
+                (held, trial) = (None, Some((turn, Instant::now())));
+                eprintln!("quietly: goes on, {left:.1} GB are free");
             }
         }
         // The next held one may try when this one has shown what it takes.
@@ -419,11 +412,7 @@ fn guards(
         if held.is_none() {
             worked += TICK;
         }
-        low = if left < FLOOR {
-            low.or(Some(Instant::now()))
-        } else {
-            None
-        };
+        low = if left < FLOOR { low.or(Some(Instant::now())) } else { None };
         // Held jobs give nothing back: when all stand and the room stays under `AT_ONCE`, nobody
         // would ever go on. Then one of them ends too, and may ask again.
         tight = match (held.is_some() && left < AT_ONCE, tight) {
@@ -473,11 +462,7 @@ enum Ended {
 /// Run a build that is still at the gate: with little memory left the next one comes forward only
 /// when this one has shown how much it takes. It is guarded from its first moment.
 fn builds(mut command: Command, turns: &Turns) -> io::Result<Ended> {
-    let grows = if free() < 2.0 * BUILD_NEEDS {
-        GROWS
-    } else {
-        Duration::ZERO
-    };
+    let grows = if free() < 2.0 * BUILD_NEEDS { GROWS } else { Duration::ZERO };
     let (began, mut child) = (Instant::now(), command.spawn()?);
     let job = Job::of(child.as_raw_handle().cast())?;
     guards(&job, &mut child, began, None, Some((turns, grows)), true)
@@ -485,9 +470,7 @@ fn builds(mut command: Command, turns: &Turns) -> io::Result<Ended> {
 
 /// Windows has more than 255 of them; what is no success must not become one.
 fn answer(code: Option<i32>) -> ExitCode {
-    code.and_then(|own| u8::try_from(own).ok())
-        .unwrap_or(1)
-        .into()
+    code.and_then(|own| u8::try_from(own).ok()).unwrap_or(1).into()
 }
 
 fn main() -> ExitCode {
@@ -553,7 +536,8 @@ fn main() -> ExitCode {
     };
     match ended {
         Ok(Ended::Itself(own, notes)) => {
-            let code = own.code().map_or("ended from outside".into(), |own| format!("exit code {own}"));
+            let code =
+                own.code().map_or("ended from outside".into(), |own| format!("exit code {own}"));
             tells(waited, code, notes);
             answer(own.code())
         }
@@ -588,10 +572,7 @@ mod tests {
 
     #[test]
     fn a_job_ends_what_it_holds() {
-        let mut child = Command::new("ping")
-            .args(["-n", "30", "127.0.0.1"])
-            .spawn()
-            .unwrap();
+        let mut child = Command::new("ping").args(["-n", "30", "127.0.0.1"]).spawn().unwrap();
         Job::of(child.as_raw_handle().cast()).unwrap().ends();
         assert!(!child.wait().unwrap().success());
     }
@@ -605,6 +586,8 @@ mod tests {
     fn worked(child: &Child) -> u64 {
         let (mut a, mut b, mut inside, mut own) = (0, 0, 0, 0);
         let process = child.as_raw_handle().cast();
+        // SAFETY: the child is held by the caller, and Windows writes one number into each of the
+        // four.
         unsafe { GetProcessTimes(process, &mut a, &mut b, &mut inside, &mut own) };
         inside + own
     }
@@ -631,10 +614,7 @@ mod tests {
         let again = during(Duration::from_secs(1));
         job.ends();
         assert!(free > 5_000_000, "it worked {free} of 10,000,000");
-        assert!(
-            held * 20 < free,
-            "held it worked {held} in two seconds, free {free} in one"
-        );
+        assert!(held * 20 < free, "held it worked {held} in two seconds, free {free} in one");
         assert!(again * 2 > free, "it goes on: {again} after {free}");
     }
 
@@ -645,10 +625,7 @@ mod tests {
     fn a_viewer_that_is_held_while_it_draws_still_ends_well() {
         let line = std::env::var("QUIETLY_HOLDS").expect("QUIETLY_HOLDS names the program");
         let mut words = line.split('|');
-        let mut child = Command::new(words.next().unwrap())
-            .args(words)
-            .spawn()
-            .unwrap();
+        let mut child = Command::new(words.next().unwrap()).args(words).spawn().unwrap();
         let job = Job::of(child.as_raw_handle().cast()).unwrap();
         for wait in [3, 2, 2] {
             sleep(Duration::from_secs(wait));
@@ -665,10 +642,7 @@ mod tests {
         let (here, other) = (Tries::new(&name), name.clone());
         let turn = here.turn().expect("nobody has it");
         let taken = std::thread::spawn(move || Tries::new(&other).turn().is_some());
-        assert!(
-            !taken.join().unwrap(),
-            "another one would go on at the same time"
-        );
+        assert!(!taken.join().unwrap(), "another one would go on at the same time");
         drop(turn);
         let free = std::thread::spawn(move || Tries::new(&name).turn().is_some());
         assert!(free.join().unwrap());

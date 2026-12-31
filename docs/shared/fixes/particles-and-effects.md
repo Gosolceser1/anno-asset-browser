@@ -2874,3 +2874,77 @@ are present in `rust/files` and `rust/render`; this section records the proofs a
   (scale 2), the lamps that flash 0.27, 5.86, 8.38 and 17.73. **[Job 188, confirmed values 2026-12-29 as four FILE light entries Position.y 0.273941/5.858204/8.381182/17.732878 scales 4/12/10/10; CORRECTION: they are light files (`street_lamp_02.cfg` ×3, `ship_lamp_small_blue_01.cfg`), not particles; 0.273941 one has AdaptTerrainHeight 1, other three 0; see "Job 188".]** The platform itself is 0.65 units high and 1.2 wide (MeshExtent of
   `firework_platform_01_no_effects.cfg`), so the letters stand about 15 times as high as it does. **[Job 188, confirmed 2026-12-29: mesh spans y −0.006885..0.652405 = 0.65929 high, 1.154122 wide; MeshExtent is half-size (0.577061,0.329645,0.372217), center y 0.322760; 10/0.65929=15.17; nothing of ours in between; see "Job 188".]** Nothing of ours is in between.
 - Not checked: the running game beside it.
+
+## Weather: what both games ship (game data, read by main on 2026-12-30)
+
+The user, 2026-12-30: "we have weather and all this good things in the game. possible to decode?", then "go to the gamedata files and
+find it all". Read in the shipped files of the installed games (Steam) with `anno_research <game> about` and `files`. **PROVEN (data)**
+is what stands in a shipped file. The addresses are what the tool names as readers: **leads, not read in `code` yet** (DeepSeek's
+jobs 224 and 225 read them). Nothing of this is drawn by the viewer today (`rust`: no reader of any of these tags; only the wind's
+turning of asset 140832 is read, `files/src/wind.rs`).
+
+### Anno 1800
+
+**1. How strong the weather is and when it changes: asset 140832 `WeatherFeature`** (assets.xml line 737776; Template `WeatherFeature`).
+- `WeatherPresets`: `Default`, `Storm`, `Apocalyptic` (and more), each with `WeatherConfigs` for the three `WeatherEffectType`s `Snow`,
+  `Rain`, `SnowRain`, and with `Wind`. Each config: `MinDensity`, `MaxDensity`, `MinDensityChange`, `MaxDensityChange`,
+  `MinTimeUntilNextDensityUpdate`, `MaxTimeUntilNextDensityUpdate` (ms). Default: Rain change 0.03 to 0.07, at most 0.3, next update in
+  150,000 to 300,000 ms; Snow 0.9 to 0.9, next in 10,000 to 15,000 ms. Storm: Rain change 0.06 to 0.09, 0.3 to 0.5, next in 50,000 to
+  70,000 ms; Snow change -0.05 to 0.05, 0.3 to 0.5.
+- `RainFadeInDenominator` 35 (line 737926), `RainFadeOutDenominator`, `WindIndicatorDecalCfg`
+  `data/graphics/effects/feedback/wind_direction_decal.cfg` (line 737927; the arrow on the water that shows the wind).
+- Readers named by the tool: `0x142129050` (takes `WindIndicatorDecalCfg`, `RainFadeInDenominator`), `0x1421285c0` (takes the six
+  density tags into `[rbx+0x0..0x10]`).
+**2. Where it may rain:** `Region/AllowedWeather` (Flags of `WeatherEffectType`): `Rain` for asset 5000000 "Region Moderate" and
+  5000001 "Region South America"; no other region names one. Reader: `0x142364fd0`.
+**3. Who switches it on:** the action `ActionSetWeather` (`WeatherTypes`, `ChangeMirageEffect`, `SetMirageEffect`): items 105796 "QI
+  Weather Snow", 105803 "QI Weather Rain", 105802 "QI Weather Stop" (empty: stops it); quest 138575 "Event18_AcidRain" (Rain), 138581
+  "Event19_Heatwave" (mirage). Readers: `0x14153e1e0`, `0x141bd0f50` (`WeatherTypes` into `[rcx+0x40]`), `0x14205a5c0`.
+**4. What a region's light file says** (`data/config/engine/ambientsettings/**.xml`, `AmbientArea > Info > Atmosphere`): `Debris`,
+  `Wetness`, `Rain`, `RainGust`, and `Snow`; 80 and more files have them, nearly all 0. Not 0: `moderate_01_uncle_rain.xml` and
+  `moderate_01_uncle_rain_heavy.xml` (heavy: `Wetness` 1, `Rain` 1, `RainGust` 1, `WindStrength` 3, `SkyCloudDensity` 0),
+  `fpp_storm_test.xml`, `south_america_amazon_gc_2018.xml`, `south_america_amazon_campaign_fishing.xml`; snow in the `dlc03_*` files
+  (the Arctic). Reader: `0x141c6e030` (`Debris` -> `[r14+0x3b4]`, `Wetness` -> `+0x3b8`, `Rain` -> `+0x3bc`, `RainGust` -> `+0x3c0`).
+**5. What draws it:** `data/shaders/fx/environment.fx` (1,999 lines): snow as points in a cell around the camera (`vsSnow`, `gsSnow`,
+  `psSnow`; `SNOW_CELL_SIZE`, `SNOW_CELL_EXTENDS`, `cSnowTimer`, `cSnowTex`, `cWeatherCellPosition`); rain as particles that the card
+  itself moves, kept in two textures (`cRainPositions`, `cRainVelocities`; `vsRainParticle`/`psRainParticle` move them,
+  `vsRain`/`gsRain`/`psRain` draw them; `cRainParticleCount`, `cRainDensity`, `cRainGustIntensity`, `GetRainWindDir`), with splashes
+  where a drop meets a collider (`RAIN_SPLASHES_ENABLED`); `cDebrisTex` for blown debris. Snow lying on things: material `mSnow` in
+  `include/functions_snow.fxh` (`SNOW_ENABLED`, `cSnowScale`, `cSnowDensity`, `cRooftopSnow`, `cSnowRoughness`, `cSnowMaskTex`).
+  Drifting snow over the ground: post effect `data/config/engine/posteffects/post/snowdrift.pfx` with `posteffect_snowdrift.fx`,
+  `data/graphics/effects/environment/snowdrift.dds` and `noise/noise01.png`. Cloud pictures `data/graphics/effects/clouds/weather_0.dds`
+  and `weather1..4_0.dds` (4 MB each). Snow decals `data/graphics/landscape/terrain/decals/snow/`.
+
+### Anno 117
+
+Anno 117 **has weather**; the word `weather` only does not stand in its settings (first guess of main on 2026-12-30 was wrong).
+**1. Seasons:** assets of the kind `Season` in a `SeasonPool`: 150490 "DrySeason" (`SeasonDuration` 10,800,000 ms), 150491
+  "FloodSeason" (`SeasonType FloodSeason`, 7,200,000 ms), four in all; `SeasonType` is `DrySeason` or `FloodSeason`. Each has
+  `SeasonEffects` and a `VisualEffectConfiguration`: an array by `EnvironmentEffectType` (`SnowDensity`, `RainDensity`, `RainGusts`,
+  `AirQuality`, `SoilQuality`, `WaterQuality`, `Wetness`) with `ActivateVisualEffect`, `EffectStrengthSeasonEnter`,
+  `EffectStrengthSeasonExit`, `AdditionalEffectStrengths`. Readers named by the tool: `0x1427f94e0`, `0x1427fa170`.
+**2. The volcano's phases** (DLC 1): `VolcanoPhase > EnvironmentSettings > EnvironmentEffect`, by `EnvironmentEffectType2`
+  (`FoliageDensity`, `AshDensity`, `RainDensity`) with `IsActive`, `FadeStartEffectStrength`, `FadeEndEffectStrength`, `MaximumValue`
+  and points in time (`AdditionalStrengthPoints`: `Strength`, `AtPhaseTime` ms): 144837 "Phase 2 - Eruption" (ash to 0.4), 145212
+  "Phase 3 - Winter", 145213 "Phase 4 - Bloom". Reader: `0x1439b9ad0`.
+**3. What a region's light file says** (`data/base/config/engine/ambientsettings/amb_*.xml`): `RainParticles`, `RainWetness`,
+  `RainGust`, `Snow`, `SnowInfo` (`Speed` and more), `SnowDrift` (`Color` and more), `UseAsh`, `AshGlowBrightness`, `AshGlowChance`,
+  `MinWetness`, `MaxTerrainGrassGlossiness`, `MaxTerrainNonGrassGlossiness`, `WindStrength`. About 70 files; `Snow` is 0 in nearly
+  all, 0.999 in `amb_roman_dlc01_01` and the three `volcanicwinter` files (with `UseAsh` 1: the snow is ash), 0.936 in the two
+  `eruption` files, 0.118 in `portrait_light_rain`. Reader: `0x1422f5d20` (`RainGust` -> `[arg1+0x200]`, `Snow` -> `+0x204`,
+  `RainParticles` -> `+0x37c`, `RainWetness` -> `+0x37d`, `MinWetness` -> `+0xa50`); `UseAsh` by `0x1422f4720` (`+0x2c`).
+**4. For the whole game** (`data/base/config/engine/globals.xml`): `Rain` (`StrengthNear` 0.005, `StrengthFar` 0.01, `FarDist` 90,
+  `FadeDist` 50, `FallSpeed` 0.02, `Brightness` 0.5; reader `0x142578210` into `[arg1+0x380..]`), `Fog` (`FadeInStart` 0.13,
+  `FadeInEnd` 0.19, `FadeOutStart` 0.21, `FadeOutEnd` 0.3), `Snowdrift` (three reductions for Egypt), and before them the wetness of
+  surfaces (`BaseColorDarkening` 0.75, of trees 0.95, of grass 0.72, of water 0.75, `WetGlossiness`, `GlossFadeStart` 15,
+  `GlossFadeRange` 50, `DistantGloss` 0.5, `StreakStrength`).
+**5. What draws it:** `data/shaders/fx/environment.fx` (5,814 lines): the same rain particles as Anno 1800 grown on
+  (`cRainParticleCount`, `cRainGustIntensity`, `cRainAddDensity`, `RAIN_SPLASHES_ENABLED`, `RAIN_WIND_FACTOR 20`), rainbows
+  (`SCATTER_RAINBOWS`, `RAIN_RAINBOW_STRENGTH 0.3`, `RAINBOW_MAX_DISTANCE 1000`), and switches `EF_ASH_SNOW`,
+  `EF_DISABLE_WEATHER_FX` (fog, snow and rain off for accessibility), `EF_DISABLE_RAIN_WETNESS`, `EF_DISABLE_WEATHER_RAIN` ("rain
+  particles from weather map": so a map says where it rains). Files: `data/base/graphics/engine/environment/snow_0.dds`,
+  `snowdrift.dds`; `data/base/graphics/library/effects/water/snow.cfg` with `rdp/snow_flakes_slow_fall.rdp`. A manager of its own
+  is named in the game's scripts: `rdgs.CWeatherManager` (`data/script/types/generated/rdgs/cweathermanagerluabindings.lua`).
+**NOT FOUND in the files of either game:** lightning or thunder as weather (Anno 117: 0 files named `thunder`; `lightning` only a
+  menu picture and a statue's mesh; Anno 1800 not searched for these two yet).
+

@@ -7,7 +7,8 @@ const BEHIND: [u8; 3] = [0; 3];
 
 /// Each row as high as the highest picture in it.
 fn sheet(rows: &[Vec<Picture>], wide: usize) -> Picture {
-    let highs: Vec<usize> = rows.iter().map(|own| own.iter().map(|own| own.size[1]).max().unwrap_or(0)).collect();
+    let highs: Vec<usize> =
+        rows.iter().map(|own| own.iter().map(|own| own.size[1]).max().unwrap_or(0)).collect();
     let most = rows.iter().map(Vec::len).max().unwrap_or(0);
     let mut own = Picture::even([most * wide, highs.iter().sum()], BEHIND);
     let mut top = 0;
@@ -24,12 +25,16 @@ pub fn run(asked: &Asked) -> Result<bool, String> {
     let Some((out, rows)) = asked.words.split_first().filter(|own| !own.1.is_empty()) else {
         return Err("sheet needs a name for itself and one row of pictures".into());
     };
-    let [wide] = asked.numbers("--wide", &[WIDE])?[..] else { return Err("--wide needs one number".into()) };
+    let [wide] = asked.numbers("--wide", &[WIDE])?[..] else {
+        return Err("--wide needs one number".into());
+    };
     if wide == 0 {
         return Err("--wide needs a number above 0".into());
     }
     let row = |own: &String| {
-        own.split(',').map(|one| Ok(Picture::read(one)?.as_wide_as(wide as usize))).collect::<Result<Vec<_>, String>>()
+        own.split(',')
+            .map(|one| Ok(Picture::read(one)?.as_wide_as(wide as usize)))
+            .collect::<Result<Vec<_>, String>>()
     };
     let own = sheet(&rows.iter().map(row).collect::<Result<Vec<_>, _>>()?, wide as usize);
     own.write(out)?;

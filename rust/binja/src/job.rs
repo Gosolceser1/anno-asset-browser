@@ -141,7 +141,8 @@ impl Ask {
         if let Ok(at) = number(words) {
             return self.exe.holding(at).ok_or_else(|| format!("no function has {at:#x}"));
         }
-        let mut found: Vec<Func> = self.exe.functions().into_iter().filter(|one| one.name() == words).collect();
+        let mut found: Vec<Func> =
+            self.exe.functions().into_iter().filter(|one| one.name() == words).collect();
         match found.len() {
             1 => Ok(found.remove(0)),
             count => Err(format!("{words}: {count} functions have this name")),
@@ -149,9 +150,14 @@ impl Ask {
     }
 
     pub fn tell(&self, words: &str) -> Result<(), String> {
+        // SAFETY: the task is alive as long as the job (`run` frees it at the end), and the text outlives the call.
         unsafe {
             BNSetBackgroundTaskProgressText(self.task, text(words).as_ptr());
-            if BNIsBackgroundTaskCancelled(self.task) { Err("stopped in Binary Ninja".to_string()) } else { Ok(()) }
+            if BNIsBackgroundTaskCancelled(self.task) {
+                Err("stopped in Binary Ninja".to_string())
+            } else {
+                Ok(())
+            }
         }
     }
 
@@ -165,7 +171,8 @@ impl Ask {
         };
         let mut spans = Vec::new();
         for part in words.split(',') {
-            let (first, last) = part.split_once('-').map_or((part, None), |(first, last)| (first, Some(last)));
+            let (first, last) =
+                part.split_once('-').map_or((part, None), |(first, last)| (first, Some(last)));
             let first = number(first)?;
             spans.push((first, last.map_or(Ok(first + 1), number)?));
         }
@@ -175,13 +182,20 @@ impl Ask {
     }
 
     /// Ask about each function, with the progress in the window. It can be stopped there.
-    pub fn over(&self, functions: &[Func], mut ask: impl FnMut(&Func) -> Result<(), String>) -> Result<(), String> {
+    pub fn over(
+        &self,
+        functions: &[Func],
+        mut ask: impl FnMut(&Func) -> Result<(), String>,
+    ) -> Result<(), String> {
         for (at, function) in functions.iter().enumerate() {
             if at % 256 == 0 {
                 self.tell(&format!("{at} of {} functions", functions.len()))?;
                 let free = state::memory().0;
                 if free < 3.0 {
-                    return Err(format!("stopped at {at} of {} functions: {free:.1} GB free", functions.len()));
+                    return Err(format!(
+                        "stopped at {at} of {} functions: {free:.1} GB free",
+                        functions.len()
+                    ));
                 }
             }
             ask(function)?;
@@ -199,9 +213,14 @@ fn inside(path: &str) -> bool {
 }
 
 fn choose(views: &[*mut View], game: &str) -> Result<Exe, String> {
-    let all: Vec<Exe> = views.iter().map(|&raw| Exe { raw }).filter(|one| one.kind() != "Raw").collect();
-    let own: Vec<&Exe> =
-        all.iter().filter(|one| inside(&one.path()) && (game.is_empty() || one.game() == format!("Anno{game}"))).collect();
+    let all: Vec<Exe> =
+        views.iter().map(|&raw| Exe { raw }).filter(|one| one.kind() != "Raw").collect();
+    let own: Vec<&Exe> = all
+        .iter()
+        .filter(|one| {
+            inside(&one.path()) && (game.is_empty() || one.game() == format!("Anno{game}"))
+        })
+        .collect();
     match own.as_slice() {
         [one] => Ok(**one),
         [] => Err(format!(
@@ -217,12 +236,21 @@ fn answer(views: &[*mut View], game: &str, words: &[String], task: *mut Task) ->
     let (question, rest) = words.split_first().ok_or("no question")?;
     if question == "views" {
         let open = views.iter().map(|&raw| Exe { raw });
-        return Ok(open.map(|one| format!("{}\t{}", one.kind(), one.path())).collect::<Vec<_>>().join("\n"));
+        return Ok(open
+            .map(|one| format!("{}\t{}", one.kind(), one.path()))
+            .collect::<Vec<_>>()
+            .join("\n"));
     }
-    let mut ask =
-        Ask { exe: choose(views, game)?, plain: Vec::new(), options: BTreeMap::new(), apply: false, task };
+    let mut ask = Ask {
+        exe: choose(views, game)?,
+        plain: Vec::new(),
+        options: BTreeMap::new(),
+        apply: false,
+        task,
+    };
     const OPTIONS: [&str; 13] = [
-        "level", "find", "around", "in", "depth", "only", "of", "writes", "at", "exact", "least", "limit", "all",
+        "level", "find", "around", "in", "depth", "only", "of", "writes", "at", "exact", "least",
+        "limit", "all",
     ];
     for word in rest {
         match word.split_once('=') {
@@ -279,7 +307,10 @@ fn answer(views: &[*mut View], game: &str, words: &[String], task: *mut Task) ->
 }
 
 /// Answer one job. An error, also one of this program, is an answer too: Binary Ninja must go on.
-pub fn run(views: &[*mut View], job: &str) {
+///
+/// # Safety
+/// Each of the *views* is one of Binary Ninja's, and the caller owns a reference of it until this returns.
+pub unsafe fn run(views: &[*mut View], job: &str) {
     let (mut id, mut game, mut words) = ("", "", Vec::new());
     for line in job.lines() {
         match line.split_once(' ') {
@@ -293,18 +324,26 @@ pub fn run(views: &[*mut View], job: &str) {
     if id.is_empty() || !id.chars().all(|letter| letter.is_ascii_alphanumeric() || letter == '-') {
         return;
     }
+    // SAFETY: nothing of ours is handed over but a text that ends with a 0, if any; the answer is
+    // freed below.
     let version = unsafe { BNGetCurrentCoreABIVersion() };
     let said = if version != INTERFACE {
-        Err(format!("this Binary Ninja has interface {version}, these questions were written for {INTERFACE}"))
+        Err(format!(
+            "this Binary Ninja has interface {version}, these questions were written for {INTERFACE}"
+        ))
     } else {
         let title = text(&format!("Anno: {}", words.join(" ")));
+        // SAFETY: the title ends with a 0 and outlives the call; the task is freed below.
         let task = unsafe { BNBeginBackgroundTask(title.as_ptr(), true) };
-        let said = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| answer(views, game, &words, task)))
-            .unwrap_or_else(|error| {
-                let words = error.downcast_ref::<String>().cloned();
-                let words = words.or_else(|| error.downcast_ref::<&str>().map(|one| one.to_string()));
-                Err(format!("an error in anno_binja: {}", words.unwrap_or_default()))
-            });
+        let said = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            answer(views, game, &words, task)
+        }))
+        .unwrap_or_else(|error| {
+            let words = error.downcast_ref::<String>().cloned();
+            let words = words.or_else(|| error.downcast_ref::<&str>().map(|one| one.to_string()));
+            Err(format!("an error in anno_binja: {}", words.unwrap_or_default()))
+        });
+        // SAFETY: the task of above; the job that used it has ended, also when it panicked.
         unsafe {
             BNFinishBackgroundTask(task);
             BNFreeBackgroundTask(task);

@@ -862,7 +862,7 @@ NOT read again: the monuments, the sequences while building, the modules' build 
   const `0x14550f580`; 4 owner vt3(381) + `0x1468bcf20` at `0x140b34152..78`; packed to AARRGGBB by `0x141067530(comp,
   &colour)` at `0x140b3414b` into colour block `+0x38` (`0x1410675cd`), reset by `0x1410675f0(comp, arg3)` at `0x140b3417b`)
   and `0x14026faf0` (state-66 object). Other flags read by `0x1410664a0`: `comp+0x28 bit4` hover (`0x140b2a630`
-  slot24 sets/clears at `0x140b2a753/803`, `0x140b2adbc..ae1b`; `0x140b47970` sets/clears at `0x140b479fa`) -> colour
+  slot24 sets/clears at `0x140b2a753/803`, `0x140b2adbc..ae1b`; `0x140b47970` sets/clears at `0x140b479fa`) -> colour **[Job 223, confirmed 2026-12-30: 0x1410667c7..7d1 sets colour 0x80808080 and mask 0x80000000; kind 0 at 0x141caaf0b..0d; 0x141d8c5e0 case 0 appends techniques 0 GhostSolid + 1 GhostLines; see "Job 223".]**
   `0x80808080`, mask `0x80000000`; `comp+0x29 bit2` asset IgnoreDamageDesaturation -> mask `0x8000`; `comp+0x29 bit5` ->
   mask `0x400` + region colour `ColorConfig+idx*4+0xd4`; owner `+0x58 bit3` -> mask `0x20000`; colour block `+0x38` ->
   bit31+colour, `+0x3c` -> 0x200, `+0x40` -> 0x1000 (`0x141066817..8d2`). *Viewer:* none used; own approximations in
