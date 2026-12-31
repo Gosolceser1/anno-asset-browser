@@ -4448,6 +4448,16 @@ Needed fields per action record:
 
 ## Job 244 — Anno 1800: 5.1/7.1 panning equations and echo send slots 6..10 + Init bank plug-in parameters (subagent 244; merged 2026-12-31)
 
+
+**Read again by checks, 2026-12-31, in today's Anno1800.exe:**
+- **confirmed 2026-12-31:** the inputs of `0x144a2e890` (x and y times 0.005 plus 0.5, kept in 0 to 1; spread times 0.01, not kept in
+  a range) and the equations of `0x144a37310` for one channel in: stereo, 3.0, 5.1 and 7.1, term by term. In the viewer: how loud a
+  sound is in each speaker (stereo is `sqrt(1 − p)` left and `sqrt(p)` right).
+- **confirmed 2026-12-31:** `0x144a01e00`: four numbers go into a list of their own at +0xA0, made only when one of them is not 0, and a
+  fifth to +0xB4.
+- Not read again: the helpers for 6.1 and quad (`0x144a3c620`, `0x144a3c4b0`), mode 0, the slots 6 to 10, the Init bank and its
+  effects.
+
 Date: 2026-12-31. Scope: Anno 1800 only (installed Anno1800.exe, shipped Init bank `1355168291.bnk`/`.xml`/`.txt`/`.json`,
 `plugininfo.xml` extracted into scratch `job244/bank/`). Anno 117 was not read at all in this job.
 
