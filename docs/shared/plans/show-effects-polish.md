@@ -1387,6 +1387,11 @@ shows what takes minutes in the game, and the camera. Numbers like 1.5 of a buil
      So 20 tiles take 32.4 s, 0.62 tiles in a second and not 0.7. `C`, Anno 1800, read 2026-12-30: the search for the way adds the cost of each tile that it enters (0x140c85778, the +0x28 of the
      kind of street) and nothing for the first one; that cost is whole(12 / `SpeedFactor`) (0x140c683ef: * 12, 0x140c683f7: cut to a whole number), 12 for a street of factor 1. So C = the steps from
      tile to tile, as `chain_carts.rs` `round` counts. Anno 117 makes 64ths of a tile; whether its first tile counts is INFERRED from Anno 1800's rule, not read.
+   - **Feet and wheels (S33, last part, 2026-12-31).** Anno 1800, `app/src/figure/paced.rs`: 0x141885310 gives the walking clip the speed over the ground only while less than 2000 ms of the way
+     are gone or left (0x14188531f loads the 2000, `files/src/cart_traffic.rs` `way_ends` reads it there); factor = speed / (`SEQUENCE.Speed` * `UnitScaleFactor`) when it is 1 or more (0x1408f98d4),
+     else 1; in the middle of the way the clip plays as its .cfg says (0x141885396). So in the game itself hooves slide a little in the middle of a long way: kept so. Measured: 505 carts of all
+     chains, at the ends 1.04 to 2.47 times as fast. Who goes as fast as the .cfg says (woodcutters, field hands) stays at 1. Anno 117: the clip never follows the speed (0x1424ceffc), as ours.
+     NOT built: a cart that another one slows or hurries by more than a fifth follows its speed in the middle too; the share of a slower sequence below the factor 1 (0x1408f9914).
    - **Only on streets (S36, first part, 2026-12-30; user: "that cart guy needs to carry on the road not on the empty space like a game").** Anno 1800 enters no tile whose kind of street has not bit 0
      at +0x34 (`IsLogicRoad`; 0x140c8570a `test byte [rax+34h],1`, read 2026-12-30; found again by the four sides at 0x1452a4708 that the same loop reads). `chain_ways.rs` now lays the tiles of
      each way as street, and a tile without one costs a cart 1 more (OURS), so that carts share theirs: `Laid::roads`, 8,319 tiles in the 115 chains of Anno 1800, 5,066 in the 128 of Anno 117.

@@ -9,6 +9,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use anno_files::animation::{Animation, Animations};
+use anno_files::cart_traffic;
 use anno_files::cfg::{Joint, Node, Place};
 use anno_files::clip::Clip;
 use anno_files::daylight::Hour;
@@ -29,6 +30,7 @@ use anno_render::looks;
 use anno_render::matrix::{Matrix, Point, back, moved, times, unit};
 use anno_render::scene::Block;
 
+use self::paced::Paced;
 use crate::cloth::Woven;
 use crate::cloth::woven::Loom;
 use crate::dice::Dice;
@@ -47,6 +49,7 @@ use crate::unit_scale::{self, Eye, Size};
 
 pub mod hook;
 pub mod orders;
+mod paced;
 
 /// Numbers of a corner: place, texture place, normal, joints, weights.
 pub const EACH: usize = 16;
@@ -223,6 +226,8 @@ const HELPERS: usize = 8;
 /// Somebody of a .fc: where they are on their object and what they do.
 struct Role {
     timeline: Timeline,
+    /// How much further its clips run; None: they do not.
+    paced: Option<Paced>,
     /// When they are out; None: always.
     night: Option<Night>,
     /// Where the object stands, and back from where they are put at first.
@@ -247,6 +252,7 @@ impl Role {
         let timeline = own.actor.timeline.clone();
         Some(Self {
             timeline,
+            paced: None,
             night: own.night,
             owner: own.owner,
             back,
@@ -853,6 +859,7 @@ impl Figure {
             ..Self::default()
         };
         own.gets_sizes(reads, name, found);
+        own.gets_paces(reads, found);
         own.left_out.extend(reads.no_spans.clone());
         if !found.people.is_empty() {
             let fade = Fade::read(reads.game);
@@ -1099,6 +1106,29 @@ impl Figure {
             (packed != [0.0; 2]).then_some((own.first..own.first + own.bones, packed))
         };
         self.members.iter().filter_map(one).collect()
+    }
+
+    /// Those who go about on a way that no .fc says: carts, hunters, people of the fields.
+    fn gets_paces(&mut self, reads: &mut Reads, found: &Parts) {
+        let is_on_its_own = |own: &Person| own.actor.guid == 0;
+        // Anno 117 asks for no speed over the ground.
+        if reads.game.which == Which::Anno117 || !found.people.iter().any(is_on_its_own) {
+            return;
+        }
+        let Some(ends) = cart_traffic::way_ends(reads.game) else {
+            let why = "NOT FOUND in the exe: where on their way feet and wheels follow the speed";
+            self.left_out.push(why.into());
+            return;
+        };
+        for (role, person) in self.roles.iter_mut().zip(&found.people) {
+            let (Some(role), Some(cfg)) = (role, &person.actor.cfg) else { continue };
+            if !is_on_its_own(person) {
+                continue;
+            }
+            let Ok(all) = reads.root(cfg) else { continue };
+            let speed = |id| Some(all.1.all.iter().find(|own| own.id == id)?.speed);
+            role.paced = Paced::of(&role.timeline, ends, speed);
+        }
     }
 
     /// Find how large the game draws the object *name* itself, the people and the parts that have a
@@ -1868,7 +1898,13 @@ impl Figure {
     fn plays(&self, own: &Member, seconds: f64) -> Vec<fades::Layer> {
         let is_cut = |played, lasted| own.moves_in(played).is_some_and(|own| own.is_cut(lasted));
         match own.role.and_then(|role| self.roles[role].as_ref()) {
-            Some(role) => fades::layers(&role.timeline, seconds, self.fade, is_cut),
+            Some(role) => {
+                let mut found = fades::layers(&role.timeline, seconds, self.fade, is_cut);
+                if let Some(paced) = &role.paced {
+                    found.iter_mut().for_each(|own| own.1 = paced.run(seconds, own.1));
+                }
+                found
+            }
             None => vec![(None, seconds, 1.0)],
         }
     }

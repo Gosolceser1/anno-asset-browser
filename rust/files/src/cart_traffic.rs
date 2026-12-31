@@ -29,6 +29,8 @@ use crate::operands::{loads, place, written};
 use crate::program::Program;
 
 const ASIDE_1800: (u64, &str) = (0x1_41BE_ADD2, "450f28f4f3440f5935????????eb04450f57f6");
+/// Loads how much of a way has to be gone, or left, that its clip no longer follows the speed.
+const WAY_ENDS: (u64, &str) = (0x1_4188_531F, "f30f1015????????f3490f2ac0410fbe51590f2fd0771b");
 const ASIDE_117: (u64, &str) = (0x1_404D_7509, "7408c51a5935????????c57a11b5");
 /// Writes the two radii of the kind Vehicle.
 const RADII: (u64, &str) = (0x1_40EE_1959, "c78100260600????????c78104260600????????");
@@ -62,6 +64,14 @@ pub fn aside(game: &Game) -> Option<f64> {
         Which::Anno117 => loads(&program, ASIDE_117.0, ASIDE_117.1, [10])?,
     };
     (own > 0.0 && own < 0.5).then_some(own)
+}
+
+/// So many seconds at the beginning and at the end of a way the clip of a street unit plays as fast
+/// as it goes over the ground, and between them as its file says. None: Anno 117 has no such rule.
+pub fn way_ends(game: &Game) -> Option<f64> {
+    (game.which == Which::Anno1800).then_some(())?;
+    let [own] = loads(&Program::open(&game.exe()).ok()?, WAY_ENDS.0, WAY_ENDS.1, [8])?;
+    Some(own / 1000.0).filter(|own| *own > 0.0)
 }
 
 /// Where a cart is and which way it looks: x and z of the game, the way one long.
@@ -348,6 +358,7 @@ mod tests {
         for folder in std::env::var("ANNO_GAMES").unwrap().split(';') {
             let game = Game::open(folder.as_ref()).unwrap();
             assert_eq!(aside(&game), Some(0.25));
+            assert_eq!(way_ends(&game), (game.which == Which::Anno1800).then_some(2.0));
             let found = Paces::read(&game).unwrap();
             assert_eq!(found.is_some(), game.which == Which::Anno1800);
             let Some(found) = found else { continue };
