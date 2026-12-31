@@ -22,12 +22,14 @@ use super::look::{Font, Letters, Theme};
 use super::part::{Kind as Shape, Part, Side};
 use super::town::{Held, Order, Shown, Starts, Thing, Town};
 use super::whole;
-use super::{News, State, leads};
+use super::{News, State, leads, output, piece};
 use crate::Told;
 use crate::journal;
+use crate::naming::words::headline;
 use crate::plays::Picks;
 use crate::shelf::Shelf;
 use crate::system::{KillTimer, Rect, rings};
+use crate::titles;
 use crate::wishes::Sees;
 
 pub const PAUSE: usize = 94; // the timer
@@ -35,7 +37,7 @@ const PAUSE_MS: u32 = 700; // clicking on: the scene is made once for all of it
 
 pub const NAME: &str = "Build on one ground";
 const CHOOSE: &str = "Choose a building in the list: it hangs on the mouse · C copies, M moves \
-                      the one under the mouse";
+                      the one under the mouse · A click on a building tells about it";
 const HOW: &str =
     "Click builds · Shift+drag builds many · Right-click takes away · C copies, M moves";
 
@@ -225,6 +227,8 @@ pub struct Building {
     /// What stands there, as the picture has it.
     stands: RefCell<Vec<Stand>>,
     held: RefCell<Option<Held>>,
+    /// The building that the card tells about.
+    pub(super) clicked: RefCell<Option<Stand>>,
     says: RefCell<String>,
     /// The files whose models are being read for the mouse, and those that cannot be.
     reads: Arc<Mutex<Vec<String>>>,
@@ -345,15 +349,15 @@ impl State {
     /// What was chosen in the list goes into the hand; whether it does.
     pub(super) fn takes_in_hand(&self, own: &Chosen) -> bool {
         let is_on = self.building.on.get().is_some_and(|own| self.which.get() == Some(own));
-        if !is_on || !own.file.ends_with(".cfg") {
-            return false;
-        }
-        if self.stands().is_empty() {
         if is_on && own.file.ends_with(".prp") {
             // To open it alone would take what was built out of the view.
             self.say(format!("{}: trees cannot be planted by hand here yet", own.lead.name));
             return true;
         }
+        if !is_on || !own.file.ends_with(".cfg") {
+            return false;
+        }
+        if self.stands().is_empty() {
             self.first_building(own.file.clone());
         }
         let Some(shelf) = self.shelf() else { return false };
@@ -475,6 +479,7 @@ impl State {
             self.building.waits.take();
             self.building.things.take();
             self.building.held.take();
+            self.building.clicked.take();
             self.building.says.take();
             self.tells_building(Plots::Shown(None));
             let _ = self.tell.send(Told::Sees(Sees::Grid(self.now.get().wishes.grid)));
@@ -495,6 +500,12 @@ impl State {
         }
         own.wants.into_iter().for_each(|own| self.reads_hand(own));
         its.says.replace(own.says);
+        if let Some(own) = own.clicked {
+            its.clicked.replace(own);
+        }
+        if own.held.is_some() {
+            its.clicked.take();
+        }
         its.held.replace(own.held);
         // The scene with a row comes when the row is laid: it is set down in the one before.
         if !own.is_pulled && *its.stands.borrow() != own.stands {
@@ -502,6 +513,17 @@ impl State {
             rings(self.window.get(), PAUSE, PAUSE_MS);
         }
         self.lay_out();
+    }
+
+    /// The card of the building that was clicked, as long as it stands.
+    pub(super) fn card_of_building(&self) -> Option<piece::Shown> {
+        let own = self.building.clicked.borrow().clone()?;
+        let shelf = self.shelf()?;
+        let file = own.cfg.rsplit('/').next().unwrap_or(&own.cfg);
+        let stem = file.rsplit_once('.').map_or(file, |own| own.0);
+        let name = shelf.name_of(&own.cfg).map(str::to_owned);
+        let name = name.unwrap_or_else(|| headline(&titles::words(stem)));
+        output::card(&name, &self.building.stands.borrow(), &own)
     }
 
     /// Read the model of that file for the mouse; until it is there the frame shows where it goes.

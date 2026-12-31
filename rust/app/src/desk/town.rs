@@ -200,6 +200,8 @@ pub struct Shown {
     pub picks: Option<(Stand, bool)>,
     /// The hand was emptied, and stays so.
     pub is_dropped: bool,
+    /// Clicked with nothing in hand: the building there, or none.
+    pub clicked: Option<Option<Stand>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -247,6 +249,8 @@ pub struct Town {
     /// For `Shown`.
     picks: Option<(Stand, bool)>,
     is_dropped: bool,
+    /// For `Shown`.
+    asks: Option<Option<Stand>>,
     pub(super) is_new: bool,
     is_grid_new: bool,
     said: String,
@@ -295,6 +299,7 @@ impl Town {
             moved: None,
             picks: None,
             is_dropped: false,
+            asks: None,
             is_new: true,
             is_grid_new: true,
             said: String::new(),
@@ -745,6 +750,11 @@ impl Town {
 
     /// Put it down; whether that was done.
     pub fn lays(&mut self) -> bool {
+        if self.thing().is_none() {
+            self.asks = Some(self.under().map(|own| self.all[own].own.clone()));
+            self.is_new = true;
+            return false;
+        }
         self.fresh = None; // a second click there says why not
         let Some(place) = self.waits.map(|own| own.place) else { return false };
         if self.is_laying && self.moved.is_none() {
@@ -838,7 +848,8 @@ impl Town {
         }
         let (stands, wants) = (stands(), self.carried.wants(self.cfg()));
         let (picks, is_dropped) = (self.picks.take(), std::mem::take(&mut self.is_dropped));
-        Some(Shown { stands, is_pulled, says, held, wants, picks, is_dropped })
+        let clicked = self.asks.take();
+        Some(Shown { stands, is_pulled, says, held, wants, picks, is_dropped, clicked })
     }
 
     /// The file of what is in hand.

@@ -51,6 +51,7 @@ mod mounted;
 mod near;
 mod note;
 mod outline;
+mod output;
 mod outside;
 pub mod owner;
 mod pages;
@@ -1896,6 +1897,10 @@ impl State {
 
     /// The card stands in the picture while the exploded view is on.
     fn lay_card(&self, picture: Rect) {
+        if let Some(own) = self.card_of_building().filter(|_| picture.right > picture.left) {
+            let look = (self.theme(), self.own_letters());
+            return self.card.tells(look, picture, &own, &self.smalls);
+        }
         let object = self.object.borrow();
         let now = self.now.get();
         let is_seen = now.is_exploded && now.wishes.facts && picture.right > picture.left;

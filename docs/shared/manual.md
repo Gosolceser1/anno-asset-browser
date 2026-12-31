@@ -187,7 +187,9 @@ turned the same way and with the same look; `M` moves that one: the next click p
 arrange it, undo each step with `Ctrl+Z`. It is the building itself that
 hangs on the mouse; for the second until it is read, a frame shows its place. In Anno 1800 it turns red where another building is
 in the way, as in the game; in Anno 117 you see the game's blueprint, with a red frame where it does not fit. The ground here is flat, dry and empty: the bar tells where the game wants the building (on the coast, in a mine's
-place), and you may build it anyway.
+place), and you may build it anyway. With nothing in your hand, a click on a building opens its card: goods a minute, productivity and
+what holds it back; these numbers are not counted yet, and the card says so.
+Streets, rails, quays and single trees cannot be built by hand yet: choose one, and the bottom line says so.
 
 ---
 
