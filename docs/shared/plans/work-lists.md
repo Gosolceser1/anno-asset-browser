@@ -369,6 +369,9 @@ Each owner, on its own files only, beside its other jobs, each step its own comm
   of the next. So also wanted: a building whose asset asks for coast or water stands at a shore with the sea before it (the ground
   kind of each asset is in the data: Anno 1800 `Building/TerrainType`; Anno 117 by its own tag, to look up), and no two buildings'
   grounds ever overlap (count it over all chains of both games, as S35 does for work areas).
+  **The sea under coast buildings: NOT NOW (user, 2026-12-30, asked with his picture of Anno 117's fisher's hut: "Not now").** It
+  stays as he chose on 2026-12-20 (no sea drawn). Nobody builds a shore or sea, for one building or a chain, until he asks; S35
+  only counts which chain buildings ask for coast or water.
 
 Chat: c1588313-3f7a-40af-82a7-b195e072e416
 
