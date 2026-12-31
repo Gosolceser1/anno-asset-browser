@@ -16,6 +16,11 @@
 //!   - one comes from behind, the same seen from it: 1.5 (1 - u) + u with its own u;
 //!   - ahead goes before behind; where both hold it is ahead only if F.z d.x - F.x d.z > 0, else
 //!     nothing (d: the way to the other one).
+//!   - a cart that would have to stop (less than 0.01, 0x140c08556) heeds the other only while that
+//!     one goes (its own share 0.01 or more), or, if it stands too, when the two look less than a
+//!     quarter of a circle apart and are not nearer than half of R0 (0x140c08611, 0x140c08624):
+//!     so two that block each other drive on. The question before it, slot 7 of what moves the
+//!     other one, is always yes for a cart (0x14006b010).
 //! - Its step of 100 ms along its way, counted in ms of that way (0x14188e9a0): see `Paces::step`.
 //!   A cart that waited comes in time all the same.
 //! - Anno 117: no cart knows of another in the code that can be read, so nothing slows down there.
@@ -31,6 +36,11 @@ const BOOST: (u64, &str) = (0x1_40C0_8FAE, "f3440f5ce0f3440f5925????????f3440f58
 const AHEAD: (u64, &str) = (0x1_40C0_90A5, "410f5ac6660f2f05????????7618");
 const TURNED: (u64, &str) = (0x1_40C0_90BA, "f30f5eca0f2f0d????????0f87");
 const HASTE: (u64, &str) = (0x1_40C0_870B, "f30f1015????????eb08f30f1015????????410f28ca");
+/// Below this share a cart stands; then what two that stand may be turned, and what of the smaller
+/// radius lies between them.
+const STANDS: (u64, &str) = (0x1_40C0_839A, "f3440f1025????????450f57ed");
+const APART: (u64, &str) = (0x1_40C0_8611, "0f2f05????????7743f30f105580");
+const NEXT_TO: (u64, &str) = (0x1_40C0_8624, "f30f5915????????f30f104590");
 /// Takes what of a second one step is, and how long before the end the timetable begins to win.
 const STEP: (u64, &str) = (0x1_4188_E9B3, "492bd04883c2??0f29742420");
 const LAST: (u64, &str) = (0x1_4188_EA06, "f3440f100d????????0f57dbf30f5ed0");
@@ -70,6 +80,9 @@ pub struct Paces {
     boost: f64,
     ahead: f64,
     turned: f64,
+    stands: f64,
+    apart: f64,
+    next_to: f64,
     /// So much its share changes at most in one step: towards a stop or the boost, and else.
     haste: [f64; 2],
     /// One step, in ms.
@@ -125,6 +138,9 @@ impl Paces {
             boost: one(BOOST, 14)?[0],
             ahead,
             turned: one(TURNED, 11)?[0],
+            stands: one(STANDS, 9)?[0],
+            apart: one(APART, 7)?[0],
+            next_to: one(NEXT_TO, 8)?[0],
             haste: loads(program, HASTE.0, HASTE.1, [8, 18])?,
             every: f64::from(step[6]),
             last: one(LAST, 9)?[0],
@@ -176,10 +192,29 @@ impl Paces {
         }
     }
 
-    /// The share of its speed that a cart has one step later, among all *others*.
-    pub fn share(&self, share: f64, own: Drives, others: impl Iterator<Item = Drives>) -> f64 {
+    /// Whether it heeds what the *other* one *says*, that goes with that *share* of its speed.
+    fn heeds(&self, own: Drives, (other, share): (Drives, f64), says: Says) -> bool {
+        let (Says::Ahead(wanted) | Says::Behind(wanted)) = says;
+        if wanted >= self.stands || share >= self.stands {
+            return true;
+        }
+        let away = less(own.at, other.at);
+        let turned = dot(own.looks, other.looks).clamp(-1.0, 1.0).acos();
+        turned <= self.apart && away[0].hypot(away[1]) >= self.next_to * self.radii[0]
+    }
+
+    /// The share of its speed that a cart has one step later, among all *others* and their shares.
+    pub fn share(
+        &self,
+        share: f64,
+        own: Drives,
+        others: impl Iterator<Item = (Drives, f64)>,
+    ) -> f64 {
         let mut best = None;
-        for says in others.filter_map(|other| self.says(own, other)) {
+        let says = others.filter_map(|other| {
+            self.says(own, other.0).filter(|says| self.heeds(own, other, *says))
+        });
+        for says in says {
             let strength = |own: Says| match own {
                 Says::Behind(own) => (0, (1.0 - own).abs()),
                 Says::Ahead(own) => (1, (1.0 - own).abs()),
@@ -236,6 +271,9 @@ mod tests {
             boost: 1.5,
             ahead: 0.985,
             turned: 0.8,
+            stands: 0.01,
+            apart: std::f64::consts::FRAC_PI_2,
+            next_to: 0.5,
             haste: [0.2, 0.1],
             every: 100.0,
             last: 5000.0,
@@ -275,10 +313,14 @@ mod tests {
     fn its_share_changes_step_by_step() {
         let own = paces();
         let first = at(0.0, 0.0, [1.0, 0.0]);
-        let stop = || std::iter::once(at(0.3, 0.0, [1.0, 0.0]));
+        let stop = || std::iter::once((at(0.3, 0.0, [1.0, 0.0]), 1.0));
         assert!((own.share(1.0, first, stop()) - 0.8).abs() < 1e-9);
         assert!((own.share(0.1, first, stop())).abs() < 1e-9);
         assert!((own.share(0.5, first, std::iter::empty()) - 0.6).abs() < 1e-9);
+        // One that stands holds it up in its own direction, but not when they stand across.
+        let stands = |looks| std::iter::once((at(0.3, 0.0, looks), 0.0));
+        assert!((own.share(1.0, first, stands([1.0, 0.0])) - 0.8).abs() < 1e-9);
+        assert!((own.share(0.5, first, stands([-0.1, 0.995])) - 0.6).abs() < 1e-9);
     }
 
     /// Alone or held up for a while: each comes at its time.
@@ -320,7 +362,9 @@ mod tests {
             let numbers = |own: &Paces| {
                 let [a, b, c, d] = [own.boost, own.ahead, own.turned, own.every];
                 let [e, f, g, h] = [own.last, own.half, own.most, own.least];
-                [a, b, c, d, e, f, g, h, own.away, own.even[0], own.over, own.under[0]]
+                let more = [own.stands, own.apart, own.next_to];
+                let all = [a, b, c, d, e, f, g, h, own.away, own.even[0], own.over, own.under[0]];
+                [&all[..], &more].concat()
             };
             numbers(&found).into_iter().zip(numbers(&wanted)).for_each(|own| near(own.0, own.1));
         }

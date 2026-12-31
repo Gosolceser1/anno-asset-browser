@@ -174,16 +174,16 @@ pub fn together(paces: &Paces, carts: &[Cart]) -> Vec<Whole> {
     let mut now = -(first / paces.every).ceil() * paces.every;
     while all.iter().zip(&froms).any(|(own, from)| own.on(*from).is_some()) {
         now += paces.every;
-        let drives: Vec<Option<Drives>> = all
+        let drives: Vec<Option<(Drives, f64)>> = all
             .iter()
             .zip(&froms)
             .map(|(own, from)| {
                 let (way, began) = own.on(*from)?;
-                (now - paces.every >= began).then(|| own.drives(way))
+                (now - paces.every >= began).then(|| (own.drives(way), own.share))
             })
             .collect();
         for (number, own) in all.iter_mut().enumerate() {
-            let Some(at) = drives[number] else { continue };
+            let Some((at, _)) = drives[number] else { continue };
             let Some((way, began)) = own.on(froms[number]) else { continue };
             let takes = way.takes;
             let others = drives.iter().enumerate().filter(|other| other.0 != number);
