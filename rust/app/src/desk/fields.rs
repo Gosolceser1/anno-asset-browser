@@ -64,7 +64,7 @@ const SHOW_SELECTED: u32 = 0xB7; // EM_SCROLLCARET
 
 #[link(name = "uxtheme")]
 unsafe extern "system" {
-    pub fn SetWindowTheme(window: Pointer, name: *const u16, of: *const u16) -> i32;
+    fn SetWindowTheme(window: Pointer, name: *const u16, of: *const u16) -> i32;
 }
 
 /// The *window* looks as those of Windows with that *name* do ("DarkMode_Explorer").
